@@ -180,6 +180,21 @@ Class of Mergeable is Array of T{
 		return n;
 	}
 
+	## Cold out-of-bounds panic helper kept out of `get` so the hot path stays inlineable.
+	local Function is panicIndexOutOfBounds(Int is index, Int is curLen){
+		Mem:panic(msg: 'Array index out of bounds: index ' . (index as String) . ' for length ' . (curLen as String));
+	}
+
+	## Direct element load for frozen arrays when [index] is already in bounds.
+	local Function of T is getFrozenAt(Int is index){
+		local Int is valAddr: Mem:loadI64(ptr: :items, byteOffset: index * 8);
+		if({ :elemKind == 1 && valAddr != 0 }, {
+			Mem:retainAddr(objAddr: valAddr);
+			Mem:claimPoolAddr(objAddr: valAddr);
+		});
+		return Mem:addrToObj(addr: valAddr);
+	}
+
 	## Retrieves an element at the specified zero-based index (panics if out of bounds).
 	##
 	## @param index: Zero-based position.
@@ -190,7 +205,7 @@ Class of Mergeable is Array of T{
 		if({ index < 0 || index >= :len }, {
 			local Int is curLen: :len;
 			if({ !isFrozen }, { :lock:unlock(); });
-			Mem:panic(msg: 'Array index out of bounds: index ' . (index as String) . ' for length ' . (curLen as String));
+			:panicIndexOutOfBounds(index: index, curLen: curLen);
 			return Mem:addrToObj(addr: 0);
 		});
 		local Int is valAddr: Mem:loadI64(ptr: :items, byteOffset: index * 8);
@@ -504,6 +519,15 @@ Class of Mergeable is Array of T{
 	##
 	## @param action: Function invoked for each item.
 	Function is each(Function is action){
+		if({ :frozen }, {
+			local Int is len: :len;
+			local Int is i: 0;
+			while({ i < len }, {
+				action(:getFrozenAt(index: i));
+				i: i + 1;
+			});
+			return;
+		});
 		local Int is len: :length();
 		local Int is i: 0;
 		while({ i < len }, {
@@ -517,6 +541,17 @@ Class of Mergeable is Array of T{
 	## @param predicate: Function returning `true` for a match.
 	## @return: `true` if any element matches, `false` otherwise.
 	Function of Boolean is any(Function of Boolean is predicate){
+		if({ :frozen }, {
+			local Int is len: :len;
+			local Int is i: 0;
+			while({ i < len }, {
+				if({ predicate(:getFrozenAt(index: i)) }, {
+					return true;
+				});
+				i: i + 1;
+			});
+			return false;
+		});
 		local Int is len: :length();
 		local Int is i: 0;
 		while({ i < len }, {
@@ -533,6 +568,18 @@ Class of Mergeable is Array of T{
 	## @param predicate: Function returning `true` for elements to count.
 	## @return: Count of matching elements.
 	Function of Int is count(Function of Boolean is predicate){
+		if({ :frozen }, {
+			local Int is len: :len;
+			local Int is total: 0;
+			local Int is i: 0;
+			while({ i < len }, {
+				if({ predicate(:getFrozenAt(index: i)) }, {
+					total: total + 1;
+				});
+				i: i + 1;
+			});
+			return total;
+		});
 		local Int is len: :length();
 		local Int is total: 0;
 		local Int is i: 0;
@@ -551,6 +598,18 @@ Class of Mergeable is Array of T{
 	## @return: Filtered [Array].
 	Function of Array of T is filter(Function of Boolean is predicate){
 		local Array of T is out: :newLike();
+		if({ :frozen }, {
+			local Int is len: :len;
+			local Int is i: 0;
+			while({ i < len }, {
+				local T is item: :getFrozenAt(index: i);
+				if({ predicate(item) }, {
+					out:add(item: item);
+				});
+				i: i + 1;
+			});
+			return out;
+		});
 		local Int is len: :length();
 		local Int is i: 0;
 		while({ i < len }, {
@@ -700,6 +759,18 @@ Class of Mergeable is Array of T{
 	## @param predicate: Function returning `true` for matching elements.
 	## @return: `true` if all elements match, `false` otherwise.
 	Function of Boolean is all(Function of Boolean is predicate){
+		if({ :frozen }, {
+			local Int is len: :len;
+			local Boolean is ok: true;
+			local Int is i: 0;
+			while({ ok && i < len }, {
+				if({ !predicate(:getFrozenAt(index: i)) }, {
+					ok: false;
+				});
+				i: i + 1;
+			});
+			return ok;
+		});
 		local Int is len: :length();
 		local Boolean is ok: true;
 		local Int is i: 0;
@@ -717,6 +788,18 @@ Class of Mergeable is Array of T{
 	## @param predicate: Function returning `true` for matching elements.
 	## @return: `true` if zero elements match, `false` otherwise.
 	Function of Boolean is none(Function of Boolean is predicate){
+		if({ :frozen }, {
+			local Int is len: :len;
+			local Boolean is ok: true;
+			local Int is i: 0;
+			while({ ok && i < len }, {
+				if({ predicate(:getFrozenAt(index: i)) }, {
+					ok: false;
+				});
+				i: i + 1;
+			});
+			return ok;
+		});
 		local Int is len: :length();
 		local Boolean is ok: true;
 		local Int is i: 0;

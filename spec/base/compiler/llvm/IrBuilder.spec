@@ -4115,7 +4115,8 @@ Class is IrBuilder{
 							], default: {});
 						});
 						if({ recvStruct != '' }, {
-							outCalls:add(item: recvStruct . '_' . cnm);
+							local String is ovSuf: if({ call:overloadIndex > 0 }, { '_' . ((call:overloadIndex + 1) as String) }, { '' });
+							outCalls:add(item: recvStruct . '_' . cnm . ovSuf);
 						}, {
 							outCalls:add(item: '__ANY__:' . cnm);
 						});
@@ -4132,7 +4133,10 @@ Class is IrBuilder{
 
 	local Function is markMethodCanUnwind(ClassInfo is cls, String is sname, String is bareName, String is fnSym){
 		:canUnwindCallees:set(key: fnSym, value: true);
-		:canUnwindCallees:set(key: sname . '_' . bareName, value: true);
+		local String is basePrefix: sname . '_' . bareName;
+		local String is ovSuf: if({ fnSym:length() > basePrefix:length() && fnSym:startsWith(prefix: basePrefix) }, {
+			fnSym:substring(start: basePrefix:length(), end: fnSym:length())
+		}, { '' });
 		if({ bareName != 'init' }, {
 			:canUnwindMethodNames:set(key: bareName, value: true);
 			local Array of String is ancs: Array();
@@ -4146,7 +4150,7 @@ Class is IrBuilder{
 			times(count: ancs:length(), worker: local Function(Int is ai){
 				local String is anc: ancs:get(index: ai, default: '');
 				if({ anc != '' }, {
-					:canUnwindCallees:set(key: :cStructName(qname: anc) . '_' . bareName, value: true);
+					:canUnwindCallees:set(key: :cStructName(qname: anc) . '_' . bareName . ovSuf, value: true);
 				});
 			});
 		});
