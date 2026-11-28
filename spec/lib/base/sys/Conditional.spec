@@ -54,8 +54,9 @@ Class is Conditional{
 	## @param then: The closure for the `false` case.
 	## @param else: The closure for the `true` case.
 	Function is unless(Function of Boolean is check, Function is then, Function is else){
-		base:sysinternal:Conditional:branch(check: { return !check(); }, then: then);
-		base:sysinternal:Conditional:branch(check: check, then: else);
+		local Boolean is cond: check();
+		base:sysinternal:Conditional:branch(check: { return !cond; }, then: then);
+		base:sysinternal:Conditional:branch(check: { return cond; }, then: else);
 	}
 
 	## Runs [body]; if it unwinds with a `SpecError`, runs [guard] with that

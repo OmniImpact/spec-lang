@@ -3220,42 +3220,54 @@ Class is IrBuilder{
 		});
 	}
 
-	## Resolves a call targeting [Loops] to its concrete [Member] when it can
-	## be structurally inlined at the call site: every `Function`-typed parameter
-	## receives an inline closure literal, at least one such parameter exists,
-	## and the method is not already being inlined (cycle guard).
+	## Resolves a call targeting [Loops] or [Conditional] to its concrete [Member]
+	## when it can be structurally inlined at the call site: every `Function`-typed
+	## parameter receives an inline closure literal, at least one such parameter
+	## exists, and the method is not already being inlined (cycle guard).
 	Function of Member is resolveInlineLoopMember(CallData is call){
 		local Member is empty: Member(kind: MemberKind:METHOD);
 		local String is nm: call:name;
-		if({ nm == '' || nm == 'init' || nm == 'while' || nm == 'loop' || nm == 'repeat' || nm == 'until' }, {
-			return empty;
+		if({ nm == '' || nm == 'init' }, { return empty; });
+		if({ call:bareProvider:endsWith(suffix: ':sysinternal:Loops') || call:bareProvider:endsWith(suffix: ':sysinternal:Conditional') }, { return empty; });
+		local String is clsName: '';
+		if({ call:bareProvider == 'Loops' || call:bareProvider:endsWith(suffix: ':Loops') || call:target:getSemType():baseName() == 'Loops' }, {
+			clsName: 'Loops';
 		});
-		if({ call:bareProvider:endsWith(suffix: ':sysinternal:Loops') }, { return empty; });
-		local Boolean is isLoopsTarget: call:bareProvider == 'Loops' || call:bareProvider:endsWith(suffix: ':Loops') || call:target:getSemType():baseName() == 'Loops';
-		if({ !isLoopsTarget }, {
+		if({ clsName == '' && (call:bareProvider == 'Conditional' || call:bareProvider:endsWith(suffix: ':Conditional') || call:target:getSemType():baseName() == 'Conditional') }, {
+			clsName: 'Conditional';
+		});
+		if({ clsName == '' }, {
 			match(on: call:target, when: [
 				Expression:Ident: local Function(String is tn){
-					if({ tn == 'Loops' }, { isLoopsTarget: true; });
+					if({ tn == 'Loops' || tn == 'Conditional' }, { clsName: tn; });
 				},
 				Expression:Path: local Function([String] is segs){
 					local Int is n: segs:length();
-					if({ n >= 1 && segs:get(index: n - 1) == 'Loops' && !(n >= 2 && segs:get(index: n - 2) == 'sysinternal') }, {
-						isLoopsTarget: true;
+					if({ n >= 1 && !(n >= 2 && segs:get(index: n - 2) == 'sysinternal') }, {
+						local String is last: segs:get(index: n - 1);
+						if({ last == 'Loops' || last == 'Conditional' }, { clsName: last; });
 					});
 				},
 				Expression:FieldAccess: local Function(Expression is _obj, String is mem){
-					if({ mem == 'Loops' || mem == '_import_Loops' }, { isLoopsTarget: true; });
+					if({ mem == 'Loops' || mem == '_import_Loops' }, { clsName: 'Loops'; });
+					if({ mem == 'Conditional' || mem == '_import_Conditional' }, { clsName: 'Conditional'; });
 				}
 			], default: {});
 		});
-		if({ !isLoopsTarget }, { return empty; });
-		local ClassInfo is loopsCls: :clsMap:get(key: 'Loops', default: ClassInfo:EMPTY);
-		if({ loopsCls:name == '' }, { return empty; });
+		if({ clsName == '' }, { return empty; });
+		if({ clsName == 'Loops' && (nm == 'while' || nm == 'loop' || nm == 'repeat' || nm == 'until') }, {
+			return empty;
+		});
+		if({ clsName == 'Conditional' && (nm == 'if' || nm == 'branch' || nm == 'try' || nm == 'match' || nm == 'noneOf' || nm == 'noneOfScan' || nm == 'dispatchScan') }, {
+			return empty;
+		});
+		local ClassInfo is targetCls: :clsMap:get(key: clsName, default: ClassInfo:EMPTY);
+		if({ targetCls:name == '' }, { return empty; });
 		local Int is wantIdx: if({ call:overloadIndex >= 0 }, { call:overloadIndex }, { 0 });
 		local Int is seenIdx: 0;
 		local Member is found: empty;
-		while([Int is mi: 0], { found:name == '' && mi < loopsCls:members:length() }, {
-			local Member is cand: loopsCls:members:get(index: mi);
+		while([Int is mi: 0], { found:name == '' && mi < targetCls:members:length() }, {
+			local Member is cand: targetCls:members:get(index: mi);
 			if({ cand:kind == MemberKind:METHOD && cand:name == nm && !cand:hasModifier(kw: Keyword:HELD) }, {
 				if({ seenIdx == wantIdx }, {
 					found: cand;
@@ -3267,7 +3279,7 @@ Class is IrBuilder{
 		if({ found:name == '' || found:body:length() == 0 || found:params:length() == 0 }, {
 			return empty;
 		});
-		local String is mKey: 'Loops:' . found:name . '#' . (wantIdx as String);
+		local String is mKey: clsName . ':' . found:name . '#' . (wantIdx as String);
 		if({ :inlineActiveMethods:has(key: mKey) }, { return empty; });
 		local Boolean is allPos: true;
 		while([Int is ai: 0], { allPos && ai < call:args:length() }, {

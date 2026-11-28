@@ -91,6 +91,20 @@ Class of SpecUnitTest is TestStdlibParity{
 			x: 20;
 		});
 		Assert:areEqualInt(20, x);
+
+		# Verify check() is evaluated exactly once in 3-arg unless.
+		local Int is evals: 0;
+		local Int is branch: 0;
+		unless(check: {
+			evals: evals + 1;
+			return false;
+		}, then: {
+			branch: 1;
+		}, else: {
+			branch: 2;
+		});
+		Assert:areEqualInt(1, evals);
+		Assert:areEqualInt(1, branch);
 	}
 
 	Function is testLoopHelpers(){
