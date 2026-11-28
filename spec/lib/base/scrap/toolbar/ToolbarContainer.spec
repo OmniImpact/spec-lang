@@ -89,6 +89,11 @@ Class of SewNode is ToolbarContainer{
 		return toolbar:onPointerClick(x: x, y: y);
 	}
 
+	replace Function of Boolean is onOverlayPointerClickMod(Int is x, Int is y, Int is mods: 0){
+		if({ !hasToolbar }, { return false; });
+		return toolbar:onOverlayPointerClickMod(x: x, y: y, mods: mods);
+	}
+
 	replace Function is paint(DrawContext is ctx){
 		if({ hasToolbar }, { toolbar:paint(ctx: ctx); });
 	}

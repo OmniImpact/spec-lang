@@ -5,8 +5,8 @@ Class of BaseView is InterfaceSettingsView{
 	replace [String] is namespace: ['specedit', 'view', 'settings'];
 
 	merge [[String]] is using: [
-		['base', 'sew', Grid],
-		['base', 'scrap', [Frame, Switch]],
+		['base', 'sew', [Grid, Row]],
+		['base', 'scrap', [Frame, NumberInput, ScrapButton, Switch]],
 		['specedit', 'view', BaseView],
 		['specedit', 'viewmodel', SettingsViewModel]
 	];
@@ -15,6 +15,7 @@ Class of BaseView is InterfaceSettingsView{
 	Switch is monoSwitch: Switch();
 	Switch is wrapSwitch: Switch();
 	Switch is treeSwitch: Switch();
+	NumberInput is undoLimitInput: NumberInput();
 
 	## Initializes the Interface settings view with [vm].
 	##
@@ -42,6 +43,29 @@ Class of BaseView is InterfaceSettingsView{
 			tooltip: SpecEditStrings:TOOLTIP_SHOW_TREE,
 			onToggle: local Function(Boolean is _next){ vm:toggleDefaultShowFileTree(); }
 		);
+		:undoLimitInput: NumberInput(
+			value: vm:model:undoLimit as Float,
+			minVal: SpecEditNumerics:UNDO_LIMIT_MIN as Float,
+			maxVal: SpecEditNumerics:UNDO_LIMIT_MAX as Float,
+			step: SpecEditNumerics:UNDO_LIMIT_STEP as Float,
+			decimals: 0,
+			minWidthPt: SpecEditNumerics:NUMBER_INPUT_MIN_WIDTH_PT,
+			tooltip: SpecEditStrings:TOOLTIP_UNDO_LIMIT,
+			onChange: local Function(Float is nextVal){ vm:setUndoLimit(nextVal: (nextVal + 0.5) as Int); }
+		);
+
+		local Row is undoLimitRow: Row(
+			gapPt: SpecEditNumerics:CONTROL_ROW_GAP_PT,
+			children: Array([
+				undoLimitInput,
+				ScrapButton(
+					label: SpecEditStrings:BTN_RESET,
+					minWidthPt: SpecEditNumerics:RESET_BTN_WIDTH_PT,
+					tooltip: SpecEditStrings:TOOLTIP_RESET_UNDO_LIMIT,
+					onClick: local Function(){ vm:resetUndoLimit(); }
+				)
+			])
+		);
 
 		local Grid is defaultsGrid: Grid(
 			columns: 2,
@@ -54,7 +78,9 @@ Class of BaseView is InterfaceSettingsView{
 				:settingLabel(title: SpecEditStrings:LABEL_DEFAULT_WRAP, subtitle: SpecEditStrings:DESC_DEFAULT_WRAP),
 				wrapSwitch,
 				:settingLabel(title: SpecEditStrings:LABEL_SHOW_TREE, subtitle: SpecEditStrings:DESC_SHOW_TREE),
-				treeSwitch
+				treeSwitch,
+				:settingLabel(title: SpecEditStrings:LABEL_UNDO_LIMIT, subtitle: SpecEditStrings:DESC_UNDO_LIMIT),
+				undoLimitRow
 			])
 		);
 
@@ -76,5 +102,6 @@ Class of BaseView is InterfaceSettingsView{
 		monoSwitch:setChecked(next: vm:model:defaultMonospace);
 		wrapSwitch:setChecked(next: vm:model:defaultWrap);
 		treeSwitch:setChecked(next: vm:model:defaultShowFileTree);
+		undoLimitInput:setValue(next: vm:model:undoLimit as Float);
 	}
 }

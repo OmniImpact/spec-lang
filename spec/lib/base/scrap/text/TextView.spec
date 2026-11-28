@@ -14,7 +14,7 @@ Class of SewNode is TextView{
 		['base', 'signal', BoolEmitter],
 		['base', 'sew', SewNode],
 		['base', 'fabric', Color],
-		['base', 'scrap', TextEditBridge],
+		['base', 'scrap', [TextEditBridge, TextEditOp, UndoHistory]],
 		['base', 'scrap', 'highlighter', Highlighter]
 	];
 
@@ -49,6 +49,7 @@ Class of SewNode is TextView{
 	Int is lastClickLine: -1;
 	Int is lastClickCol: -1;
 	Time is clock: Time();
+	UndoHistory is history: UndoHistory(maxSteps: 100, useLineCol: true);
 	Boolean is wrapCached: false;
 	Boolean is lineNumsCached: false;
 	Boolean is monoCached: false;
@@ -839,31 +840,69 @@ Class of SewNode is TextView{
 		local String is out: rawLines:get(index: sl):substring(start: sc, end: rawLines:get(index: sl):length());
 		local Int is i: sl + 1;
 		while({ i < el }, {
-			out: out . '\n' . rawLines:get(index: i);
+			out: out . "\n" . rawLines:get(index: i);
 			i: i + 1;
 		});
-		out: out . '\n' . rawLines:get(index: el):substring(start: 0, end: ec);
+		out: out . "\n" . rawLines:get(index: el):substring(start: 0, end: ec);
 		return out;
 	}
 
-	local Function is replaceSelection(String is replacement){
-		if({ readOnly:current() }, { return; });
-		local Int is sl: cursorLine;
-		local Int is sc: cursorCol;
-		local Int is el: cursorLine;
-		local Int is ec: cursorCol;
-		if({ :hasNonEmptySelection() }, {
-			local Array of Int is r: :orderedSelection();
-			sl: r:get(index: 0);
-			sc: r:get(index: 1);
-			el: r:get(index: 2);
-			ec: r:get(index: 3);
+	Function of UndoHistory is undoHistory(){
+		return history;
+	}
+
+	Function is setUndoHistory(UndoHistory is next){
+		:history: next;
+	}
+
+	Function is setUndoLimit(Int is maxSteps){
+		history:setLimit(maxSteps: maxSteps);
+	}
+
+	Function is setUndoPauseMs(Int is ms){
+		history:setPauseMs(ms: ms);
+	}
+
+	Function is clearUndoHistory(){
+		history:clear();
+	}
+
+	Function of Boolean is canUndo(){
+		return history:canUndo();
+	}
+
+	Function of Boolean is canRedo(){
+		return history:canRedo();
+	}
+
+	local Function of Array of Int is spanEndForText(Int is startLine, Int is startCol, String is text){
+		local Int is nlCount: 0;
+		local Int is lastNl: -1;
+		local Int is k: 0;
+		while({ k < text:length() }, {
+			if({ text:byteAt(index: k) == 10 }, {
+				nlCount: nlCount + 1;
+				lastNl: k;
+			});
+			k: k + 1;
 		});
-		local String is prefix: rawLines:get(index: sl):substring(start: 0, end: sc);
-		local String is suffix: rawLines:get(index: el):substring(start: ec, end: rawLines:get(index: el):length());
+		local Int is endLine: startLine + nlCount;
+		local Int is endCol: if({ nlCount == 0 }, { startCol + text:length() }, { text:length() - (lastNl + 1) });
+		return Array([endLine, endCol]);
+	}
+
+	local Function of Boolean is applySpanEdit(Int is sl, Int is sc, Int is el, Int is ec, String is replacement, Boolean is notify: true){
+		local Int is maxL: Math:max(a: rawLines:length() - 1, b: 0);
+		local Int is csl: Math:clamp(val: sl, minVal: 0, maxVal: maxL);
+		local Int is cel: Math:clamp(val: el, minVal: csl, maxVal: maxL);
+		local String is startStr: rawLines:get(index: csl);
+		local String is endStr: rawLines:get(index: cel);
+		local Int is csc: Math:clamp(val: sc, minVal: 0, maxVal: startStr:length());
+		local Int is cec: Math:clamp(val: ec, minVal: 0, maxVal: endStr:length());
+		local String is prefix: startStr:substring(start: 0, end: csc);
+		local String is suffix: endStr:substring(start: cec, end: endStr:length());
 		local String is combined: prefix . replacement . suffix;
 
-		## Split replacement to find final cursor line/col
 		local Int is repLines: 0;
 		local Int is lastNl: -1;
 		local Int is k: 0;
@@ -875,14 +914,12 @@ Class of SewNode is TextView{
 			k: k + 1;
 		});
 
-		## Fast path: single-line edit without newlines updates rawLines in-place (O(1))
-		if({ sl == el && repLines == 0 }, {
-			rawLines:set(index: sl, item: combined);
+		if({ csl == cel && repLines == 0 }, {
+			rawLines:set(index: csl, item: combined);
 		}, {
-			## Rebuild rawLines with [sl..el] replaced by split(combined)
 			local Array of String is nextRaw: Array();
 			local Int is i: 0;
-			while({ i < sl }, {
+			while({ i < csl }, {
 				nextRaw:add(item: rawLines:get(index: i));
 				i: i + 1;
 			});
@@ -898,7 +935,7 @@ Class of SewNode is TextView{
 				j: j + 1;
 			});
 			nextRaw:add(item: combined:substring(start: start, end: combined:length()));
-			i: el + 1;
+			i: cel + 1;
 			while({ i < rawLines:length() }, {
 				nextRaw:add(item: rawLines:get(index: i));
 				i: i + 1;
@@ -906,14 +943,95 @@ Class of SewNode is TextView{
 			rawLines: nextRaw;
 		});
 
-		cursorLine: sl + repLines;
+		cursorLine: csl + repLines;
 		if({ repLines == 0 }, {
-			cursorCol: sc + replacement:length();
+			cursorCol: csc + replacement:length();
 		}, {
 			cursorCol: replacement:length() - (lastNl + 1);
 		});
 		hasSelection: false;
-		local Boolean is kept: :updateWrapCacheForEdit(sl: sl, el: el, newEndLine: sl + repLines);
+		local Boolean is kept: :updateWrapCacheForEdit(sl: csl, el: cel, newEndLine: csl + repLines);
+		if({ notify }, {
+			:notifyEdited(keepWrapCache: kept);
+		});
+		return kept;
+	}
+
+	Function of Boolean is undo(){
+		if({ readOnly:current() || !history:canUndo() }, { return false; });
+		local TextEditOp is op: history:stepUndo();
+		local Array of Int is endPos: :spanEndForText(startLine: op:line, startCol: op:col, text: op:insertedText);
+		:applySpanEdit(sl: op:line, sc: op:col, el: endPos:get(index: 0), ec: endPos:get(index: 1), replacement: op:deletedText);
+		cursorLine: op:beforeLine;
+		cursorCol: op:beforeCol;
+		selAnchorLine: op:beforeAnchorLine;
+		selAnchorCol: op:beforeAnchorCol;
+		hasSelection: op:beforeHasSel;
+		:emitCursorStatus();
+		invalidate();
+		return true;
+	}
+
+	Function of Boolean is redo(){
+		if({ readOnly:current() || !history:canRedo() }, { return false; });
+		local TextEditOp is op: history:stepRedo();
+		local Array of Int is endPos: :spanEndForText(startLine: op:line, startCol: op:col, text: op:deletedText);
+		:applySpanEdit(sl: op:line, sc: op:col, el: endPos:get(index: 0), ec: endPos:get(index: 1), replacement: op:insertedText);
+		cursorLine: op:afterLine;
+		cursorCol: op:afterCol;
+		selAnchorLine: op:afterAnchorLine;
+		selAnchorCol: op:afterAnchorCol;
+		hasSelection: op:afterHasSel;
+		:emitCursorStatus();
+		invalidate();
+		return true;
+	}
+
+	Function is restoreHistoryIndex(Int is index){
+		local Int is target: Math:clamp(val: index, minVal: 0, maxVal: history:count());
+		while({ history:cursor > target }, { :undo(); });
+		while({ history:cursor < target }, { :redo(); });
+	}
+
+	local Function is replaceSelection(String is replacement, Int is editKind: 0){
+		if({ readOnly:current() }, { return; });
+		local Int is beforeL: cursorLine;
+		local Int is beforeC: cursorCol;
+		local Int is beforeAL: selAnchorLine;
+		local Int is beforeAC: selAnchorCol;
+		local Boolean is beforeSel: hasSelection;
+		local Int is sl: cursorLine;
+		local Int is sc: cursorCol;
+		local Int is el: cursorLine;
+		local Int is ec: cursorCol;
+		local String is deleted: '';
+		if({ :hasNonEmptySelection() }, {
+			local Array of Int is r: :orderedSelection();
+			sl: r:get(index: 0);
+			sc: r:get(index: 1);
+			el: r:get(index: 2);
+			ec: r:get(index: 3);
+			deleted: :selectedText();
+		});
+		if({ deleted == '' && replacement == '' }, { return; });
+		local Boolean is kept: :applySpanEdit(sl: sl, sc: sc, el: el, ec: ec, replacement: replacement, notify: false);
+		history:record(op: TextEditOp(
+			line: sl,
+			col: sc,
+			deletedText: deleted,
+			insertedText: replacement,
+			kind: editKind,
+			beforeLine: beforeL,
+			beforeCol: beforeC,
+			beforeAnchorLine: beforeAL,
+			beforeAnchorCol: beforeAC,
+			beforeHasSel: beforeSel,
+			afterLine: cursorLine,
+			afterCol: cursorCol,
+			afterAnchorLine: selAnchorLine,
+			afterAnchorCol: selAnchorCol,
+			afterHasSel: hasSelection
+		));
 		:notifyEdited(keepWrapCache: kept);
 	}
 
@@ -1071,8 +1189,84 @@ Class of SewNode is TextView{
 	}
 
 	Boolean is selectingDrag: false;
+	Boolean is draggingSelection: false;
+	Boolean is didDragSelectionMove: false;
+	Int is dragDropLine: -1;
+	Int is dragDropCol: -1;
+
+	local Function of Boolean is isPosInSelection(Int is rLine, Int is rCol){
+		if({ !:hasNonEmptySelection() }, { return false; });
+		local Array of Int is r: :orderedSelection();
+		local Int is sl: r:get(index: 0);
+		local Int is sc: r:get(index: 1);
+		local Int is el: r:get(index: 2);
+		local Int is ec: r:get(index: 3);
+		if({ rLine < sl || rLine > el }, { return false; });
+		if({ rLine == sl && rCol < sc }, { return false; });
+		if({ rLine == el && rCol > ec }, { return false; });
+		return true;
+	}
+
+	local Function of Array of Int is hitTestLineCol(Int is x, Int is y, Boolean is requireInside){
+		local Rect is b: bounds();
+		if({ requireInside && (x < b:x || x >= b:x + b:width || y < b:y || y >= b:y + b:height) }, {
+			return Array();
+		});
+		local Int is fpx: :fontPx();
+		local Int is gapPx: activeScale:px(pt: if({ lineGapPt > 0.0 }, { lineGapPt }, { activeTheme:lineGapPt }));
+		local Int is padPx: activeScale:px(pt: if({ padPt > 0.0 }, { padPt }, { activeTheme:editorPadPt }));
+		local Int is rowH: fpx + gapPx;
+		local Int is gw: :gutterWidthPx(fpx: fpx);
+		if({ requireInside && lineNumsCached && gw > 0 && x < b:x + gw }, {
+			return Array();
+		});
+		local Int is count: dispLines:length();
+		if({ count == 0 || rowH <= 0 }, { return Array(); });
+
+		local Int is dispIdx: (y - (b:y + padPx)) / rowH;
+		if({ dispIdx < 0 }, { dispIdx: 0; });
+		if({ dispIdx >= count }, { dispIdx: count - 1; });
+
+		local Int is relX: x - (b:x + gw + padPx);
+		local String is seg: dispLines:get(index: dispIdx);
+		local Int is bestCol: 0;
+		if({ relX > 0 && seg:length() > 0 }, {
+			local Int is lo: 1;
+			local Int is hi: seg:length();
+			local Int is geIdx: seg:length();
+			while({ lo <= hi }, {
+				local Int is mid: lo + (hi - lo) / 2;
+				local Int is mw: :measureLinePrefix(ctx: DrawContext:shared, lineStr: seg, col: mid, fpx: fpx);
+				if({ mw >= relX }, {
+					geIdx: mid;
+					hi: mid - 1;
+				}, {
+					lo: mid + 1;
+				});
+			});
+			local Int is prevIdx: geIdx - 1;
+			local Int is wGe: :measureLinePrefix(ctx: DrawContext:shared, lineStr: seg, col: geIdx, fpx: fpx);
+			local Int is wPrev: if({ prevIdx > 0 }, { :measureLinePrefix(ctx: DrawContext:shared, lineStr: seg, col: prevIdx, fpx: fpx) }, { 0 });
+			local Int is dGe: if({ wGe >= relX }, { wGe - relX }, { relX - wGe });
+			local Int is dPrev: if({ wPrev >= relX }, { wPrev - relX }, { relX - wPrev });
+			bestCol: if({ dGe <= dPrev }, { geIdx }, { prevIdx });
+		});
+		local Int is rLine: dispRawLine:get(index: dispIdx);
+		local Int is rCol: dispRawStart:get(index: dispIdx) + bestCol;
+		return Array([rLine, rCol]);
+	}
 
 	replace Function of Boolean is onPointerDrag(Int is x, Int is y, Int is mods: 0){
+		if({ draggingSelection }, {
+			local Array of Int is pos: :hitTestLineCol(x: x, y: y, requireInside: false);
+			if({ pos:length() == 2 }, {
+				:didDragSelectionMove: true;
+				:dragDropLine: pos:get(index: 0);
+				:dragDropCol: pos:get(index: 1);
+				invalidate();
+			});
+			return true;
+		});
 		if({ !selectingDrag }, {
 			local Rect is b: bounds();
 			if({ x < b:x || x >= b:x + b:width || y < b:y || y >= b:y + b:height }, { return false; });
@@ -1082,6 +1276,68 @@ Class of SewNode is TextView{
 
 	replace Function of Boolean is onPointerUp(Int is x, Int is y){
 		selectingDrag: false;
+		if({ draggingSelection }, {
+			:draggingSelection: false;
+			local Boolean is moved: didDragSelectionMove;
+			local Int is dl: dragDropLine;
+			local Int is dc: dragDropCol;
+			:didDragSelectionMove: false;
+			:dragDropLine: -1;
+			:dragDropCol: -1;
+			if({ !moved }, {
+				if({ dl >= 0 }, { :moveCursor(line: dl, col: dc, extendSel: false); });
+				return true;
+			});
+			if({ dl < 0 || :isPosInSelection(rLine: dl, rCol: dc) || readOnly:current() }, {
+				invalidate();
+				return true;
+			});
+			local Array of Int is r: :orderedSelection();
+			local Int is sl: r:get(index: 0);
+			local Int is sc: r:get(index: 1);
+			local Int is el: r:get(index: 2);
+			local Int is ec: r:get(index: 3);
+			local String is movedText: :selectedText();
+			if({ movedText == '' }, { return true; });
+			local Int is beforeL: cursorLine;
+			local Int is beforeC: cursorCol;
+			local Int is beforeAL: selAnchorLine;
+			local Int is beforeAC: selAnchorCol;
+			local Boolean is beforeSel: hasSelection;
+			local Int is tl: dl;
+			local Int is tc: dc;
+			if({ dl > el || (dl == el && dc > ec) }, {
+				tl: dl - (el - sl);
+				if({ dl == el }, {
+					tc: sc + (dc - ec);
+				});
+			});
+			:applySpanEdit(sl: sl, sc: sc, el: el, ec: ec, replacement: '', notify: false);
+			history:record(op: TextEditOp(
+				line: sl, col: sc,
+				deletedText: movedText, insertedText: '', kind: 0,
+				beforeLine: beforeL, beforeCol: beforeC,
+				beforeAnchorLine: beforeAL, beforeAnchorCol: beforeAC, beforeHasSel: beforeSel,
+				afterLine: cursorLine, afterCol: cursorCol,
+				afterAnchorLine: selAnchorLine, afterAnchorCol: selAnchorCol, afterHasSel: hasSelection
+			));
+			local Int is midL: cursorLine;
+			local Int is midC: cursorCol;
+			local Boolean is kept: :applySpanEdit(sl: tl, sc: tc, el: tl, ec: tc, replacement: movedText, notify: false);
+			selAnchorLine: tl;
+			selAnchorCol: tc;
+			hasSelection: true;
+			history:record(op: TextEditOp(
+				line: tl, col: tc,
+				deletedText: '', insertedText: movedText, kind: 0,
+				beforeLine: midL, beforeCol: midC,
+				beforeAnchorLine: midL, beforeAnchorCol: midC, beforeHasSel: false,
+				afterLine: cursorLine, afterCol: cursorCol,
+				afterAnchorLine: tl, afterAnchorCol: tc, afterHasSel: true
+			));
+			:notifyEdited(keepWrapCache: kept);
+			return true;
+		});
 		return false;
 	}
 
@@ -1141,52 +1397,10 @@ Class of SewNode is TextView{
 	}
 
 	replace Function of Boolean is onPointerClickMod(Int is x, Int is y, Int is mods: 0){
-		local Rect is b: bounds();
-		if({ !selectingDrag && (x < b:x || x >= b:x + b:width || y < b:y || y >= b:y + b:height) }, {
-			return false;
-		});
-		local Int is fpx: :fontPx();
-		local Int is gapPx: activeScale:px(pt: if({ lineGapPt > 0.0 }, { lineGapPt }, { activeTheme:lineGapPt }));
-		local Int is padPx: activeScale:px(pt: if({ padPt > 0.0 }, { padPt }, { activeTheme:editorPadPt }));
-		local Int is rowH: fpx + gapPx;
-		local Int is gw: :gutterWidthPx(fpx: fpx);
-		if({ lineNumsCached && gw > 0 && x < b:x + gw }, {
-			return false;
-		});
-		local Int is count: dispLines:length();
-		if({ count == 0 || rowH <= 0 }, { return false; });
-
-		local Int is dispIdx: (y - (b:y + padPx)) / rowH;
-		if({ dispIdx < 0 }, { dispIdx: 0; });
-		if({ dispIdx >= count }, { dispIdx: count - 1; });
-
-		local Int is relX: x - (b:x + gw + padPx);
-		local String is seg: dispLines:get(index: dispIdx);
-		local Int is bestCol: 0;
-		if({ relX > 0 && seg:length() > 0 }, {
-			local Int is lo: 1;
-			local Int is hi: seg:length();
-			local Int is geIdx: seg:length();
-			while({ lo <= hi }, {
-				local Int is mid: lo + (hi - lo) / 2;
-				local Int is mw: :measureLinePrefix(ctx: DrawContext:shared, lineStr: seg, col: mid, fpx: fpx);
-				if({ mw >= relX }, {
-					geIdx: mid;
-					hi: mid - 1;
-				}, {
-					lo: mid + 1;
-				});
-			});
-			local Int is prevIdx: geIdx - 1;
-			local Int is wGe: :measureLinePrefix(ctx: DrawContext:shared, lineStr: seg, col: geIdx, fpx: fpx);
-			local Int is wPrev: if({ prevIdx > 0 }, { :measureLinePrefix(ctx: DrawContext:shared, lineStr: seg, col: prevIdx, fpx: fpx) }, { 0 });
-			local Int is dGe: if({ wGe >= relX }, { wGe - relX }, { relX - wGe });
-			local Int is dPrev: if({ wPrev >= relX }, { wPrev - relX }, { relX - wPrev });
-			bestCol: if({ dGe <= dPrev }, { geIdx }, { prevIdx });
-		});
-
-		local Int is rLine: dispRawLine:get(index: dispIdx);
-		local Int is rCol: dispRawStart:get(index: dispIdx) + bestCol;
+		local Array of Int is pos: :hitTestLineCol(x: x, y: y, requireInside: !selectingDrag);
+		if({ pos:length() < 2 }, { return false; });
+		local Int is rLine: pos:get(index: 0);
+		local Int is rCol: pos:get(index: 1);
 		if({ (mods & 1) != 0 }, {
 			:clickStreak: 1;
 			:lastClickMs: 0;
@@ -1213,6 +1427,14 @@ Class of SewNode is TextView{
 		if({ clickStreak == 3 }, {
 			selectingDrag: false;
 			:selectLineAt(rLine: rLine);
+			return true;
+		});
+		if({ !readOnly:current() && :isPosInSelection(rLine: rLine, rCol: rCol) }, {
+			:draggingSelection: true;
+			:didDragSelectionMove: false;
+			:dragDropLine: rLine;
+			:dragDropCol: rCol;
+			selectingDrag: false;
 			return true;
 		});
 		selectingDrag: true;
@@ -1257,6 +1479,14 @@ Class of SewNode is TextView{
 				:pasteText();
 				return true;
 			});
+			if({ key == 122 || key == 90 || key == 26 }, {
+				if({ shift }, { :redo(); }, { :undo(); });
+				return true;
+			});
+			if({ key == 121 || key == 89 || key == 25 }, {
+				:redo();
+				return true;
+			});
 			return false;
 		});
 
@@ -1299,7 +1529,7 @@ Class of SewNode is TextView{
 			return true;
 		});
 		if({ key == 13 }, {
-			:replaceSelection(replacement: '\n');
+			:replaceSelection(replacement: "\n");
 			return true;
 		});
 		if({ key == 9 }, {
@@ -1315,14 +1545,14 @@ Class of SewNode is TextView{
 				selAnchorLine: cursorLine;
 				selAnchorCol: cursorCol - 1;
 				hasSelection: true;
-				:replaceSelection(replacement: '');
+				:replaceSelection(replacement: '', editKind: 2);
 				return true;
 			});
 			if({ cursorLine > 0 }, {
 				selAnchorLine: cursorLine - 1;
 				selAnchorCol: rawLines:get(index: cursorLine - 1):length();
 				hasSelection: true;
-				:replaceSelection(replacement: '');
+				:replaceSelection(replacement: '', editKind: 2);
 				return true;
 			});
 			return true;
@@ -1337,14 +1567,14 @@ Class of SewNode is TextView{
 				selAnchorLine: cursorLine;
 				selAnchorCol: cursorCol + 1;
 				hasSelection: true;
-				:replaceSelection(replacement: '');
+				:replaceSelection(replacement: '', editKind: 3);
 				return true;
 			});
 			if({ cursorLine + 1 < rawLines:length() }, {
 				selAnchorLine: cursorLine + 1;
 				selAnchorCol: 0;
 				hasSelection: true;
-				:replaceSelection(replacement: '');
+				:replaceSelection(replacement: '', editKind: 3);
 				return true;
 			});
 			return true;
@@ -1356,7 +1586,8 @@ Class of SewNode is TextView{
 		if({ !focused || readOnly:current() }, { return false; });
 		if({ (mods & 2) != 0 || (mods & 4) != 0 || (mods & 8) != 0 }, { return false; });
 		if({ ch == '' }, { return false; });
-		:replaceSelection(replacement: ch);
+		local Int is editKind: if({ :hasNonEmptySelection() }, { 0 }, { 1 });
+		:replaceSelection(replacement: ch, editKind: editKind);
 		return true;
 	}
 
@@ -1478,6 +1709,18 @@ Class of SewNode is TextView{
 								local Int is caretW: activeScale:px(pt: 1.0);
 								if({ caretW < 1 }, { caretW: 1; });
 								ctx:fillRect(x: cx, y: ly, w: caretW, h: fpx, color: caretCol);
+							});
+						});
+					});
+					if({ draggingSelection && didDragSelectionMove && rLine == dragDropLine && dragDropCol >= rStart && dragDropCol <= rEnd }, {
+						local Boolean is isLastDropSeg: (i + 1 >= count) || (dispRawLine:get(index: i + 1) != rLine);
+						if({ dragDropCol < rEnd || isLastDropSeg }, {
+							local Int is dLocalCol: dragDropCol - rStart;
+							local Int is dcx: textStartX + :measureLinePrefix(ctx: ctx, lineStr: lineStr, col: dLocalCol, fpx: fpx);
+							if({ dcx >= minX + gw }, {
+								local Int is dropW: activeScale:px(pt: 2.0);
+								if({ dropW < 2 }, { dropW: 2; });
+								ctx:fillRect(x: dcx, y: ly, w: dropW, h: fpx, color: activeTheme:textAccent);
 							});
 						});
 					});

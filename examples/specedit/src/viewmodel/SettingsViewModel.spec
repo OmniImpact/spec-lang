@@ -21,6 +21,7 @@ Class of BaseViewModel is SettingsViewModel{
 	Function is docDeltaHandler: local Function(Float is _d){};
 	Function is pinnedChangeHandler: local Function(){};
 	Function is defaultsChangeHandler: local Function(Boolean is _mono, Boolean is _wrap, Boolean is _tree){};
+	Function is undoLimitChangeHandler: local Function(Int is _limit){};
 	Array of Function is viewRefreshListeners: Array();
 	Array of Function is pendingApplies: Array();
 	Function is addLocationHandler: local Function(){};
@@ -292,5 +293,28 @@ Class of BaseViewModel is SettingsViewModel{
 	Function is toggleDefaultShowFileTree(){
 		model:defaultShowFileTree: !model:defaultShowFileTree;
 		:commitInterfaceDefaults();
+	}
+
+	Function is bindUndoLimitHandler(Function is onUndoLimitChange){
+		:undoLimitChangeHandler: onUndoLimitChange;
+	}
+
+	Function is setUndoLimit(Int is nextVal){
+		local Int is clamped: nextVal;
+		if({ clamped < SpecEditNumerics:UNDO_LIMIT_MIN }, { clamped: SpecEditNumerics:UNDO_LIMIT_MIN; });
+		if({ clamped > SpecEditNumerics:UNDO_LIMIT_MAX }, { clamped: SpecEditNumerics:UNDO_LIMIT_MAX; });
+		if({ clamped != model:undoLimit }, {
+			model:undoLimit: clamped;
+			:notifyRefresh();
+			:enqueueApply(work: local Function(){
+				model:save();
+				local Function is cb: undoLimitChangeHandler;
+				cb(clamped);
+			});
+		});
+	}
+
+	Function is resetUndoLimit(){
+		:setUndoLimit(nextVal: SpecEditNumerics:UNDO_LIMIT_DEFAULT);
 	}
 }

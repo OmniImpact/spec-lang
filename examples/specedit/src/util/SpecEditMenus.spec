@@ -40,6 +40,11 @@ Class is SpecEditMenus{
 		return MenuItemConfig(id: id, label: label, iconSvg: iconSvg, enabled: enabled, onClick: onClick);
 	}
 
+	## Builds a menu separator [MenuItemConfig].
+	held Function of MenuItemConfig is separator(){
+		return MenuItemConfig(id: '__sep__', label: '', enabled: false, kind: MenuItemKind:SEPARATOR);
+	}
+
 	## Builds a checkable toggle [MenuItemConfig].
 	held Function of MenuItemConfig is toggle(
 		String is id,
@@ -100,6 +105,18 @@ Class is SpecEditMenus{
 
 	held Function of MenuItemConfig is quit(String is iconSvg: '', Function is onClick: local Function(){}){
 		return SpecEditMenus:action(id: SpecEditStrings:ITEM_QUIT_ID, label: SpecEditStrings:ITEM_QUIT_LABEL, iconSvg: iconSvg, onClick: onClick);
+	}
+
+	held Function of MenuItemConfig is undo(Boolean is enabled: false, Function is onClick: local Function(){}){
+		return SpecEditMenus:action(id: SpecEditStrings:ITEM_UNDO_ID, label: SpecEditStrings:ITEM_UNDO_LABEL, enabled: enabled, onClick: onClick);
+	}
+
+	held Function of MenuItemConfig is redo(Boolean is enabled: false, Function is onClick: local Function(){}){
+		return SpecEditMenus:action(id: SpecEditStrings:ITEM_REDO_ID, label: SpecEditStrings:ITEM_REDO_LABEL, enabled: enabled, onClick: onClick);
+	}
+
+	held Function of MenuItemConfig is undoHistory(Boolean is checked: false, Function is onClick: local Function(){}){
+		return SpecEditMenus:toggle(id: SpecEditStrings:ITEM_UNDO_HISTORY_ID, label: SpecEditStrings:ITEM_UNDO_HISTORY_LABEL, checked: checked, onClick: onClick);
 	}
 
 	held Function of MenuItemConfig is copy(String is iconSvg: '', Boolean is enabled: false, Function is onClick: local Function(){}){
@@ -170,9 +187,12 @@ Class is SpecEditMenus{
 		);
 	}
 
-	## Builds the Edit menu from pre-bound clipboard/selection items.
+	## Builds the Edit menu from pre-bound undo/history and clipboard/selection items.
 	held Function of MenuConfig is editMenu(
 		Boolean is visible,
+		MenuItemConfig is undoItem,
+		MenuItemConfig is redoItem,
+		MenuItemConfig is undoHistoryItem,
 		MenuItemConfig is copyItem,
 		MenuItemConfig is cutItem,
 		MenuItemConfig is pasteItem,
@@ -182,7 +202,7 @@ Class is SpecEditMenus{
 			id: SpecEditStrings:MENU_EDIT_ID,
 			label: SpecEditStrings:MENU_EDIT_LABEL,
 			visible: visible,
-			items: Array([copyItem, cutItem, pasteItem, selectAllItem])
+			items: Array([undoItem, redoItem, undoHistoryItem, SpecEditMenus:separator(), copyItem, cutItem, pasteItem, selectAllItem])
 		);
 	}
 

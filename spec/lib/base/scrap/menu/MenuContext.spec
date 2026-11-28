@@ -229,52 +229,64 @@ Class of SewNode is MenuContext{
 		local Int is fpx: :fontPx();
 		local Int is th: ctx:measureTextHeight(pixelHeight: fpx);
 		local Int is padX: activeScale:px(pt: activeTheme:paddingMediumPt);
+		local Int is iconPadLeft: activeScale:px(pt: 6.0);
+		local Int is iconGapAfter: activeScale:px(pt: 5.0);
 		local Boolean is hasInd: :hasIndicators();
-		local Int is indW: if({ hasInd }, { activeScale:px(pt: activeTheme:iconSizePt + activeTheme:paddingPt) }, { 0 });
 		local Int is iconSz: activeScale:px(pt: 12.0);
 		if({ iconSz < 10 }, { iconSz: 10; });
 		local Int is i: 0;
 		while({ i < items:length() }, {
 			local MenuItemConfig is item: items:get(index: i);
 			local Int is iy: my + i * ih;
-			if({ hoverIdx == i && item:enabled }, {
-				ctx:fillRect(x: mx + 1, y: iy + 1, w: mw - 2, h: ih - 2, color: activeTheme:hoverBg);
-			});
-			local Int is ty: iy + (ih - th) / 2;
-			local Int is txtColor: if({ item:enabled }, { activeTheme:textPrimary }, { activeTheme:textMuted });
-			if({ hasInd }, {
-				local Int is icoY: iy + (ih - iconSz) / 2;
-				if({ item:iconSvg != '' }, {
-					SvgRenderer:shared:draw(ctx: ctx, svgSrc: item:iconSvg, x: mx + padX, y: icoY, widthPx: iconSz, heightPx: iconSz, tintColor: txtColor, useTint: true);
-				}, {
-					if({ item:kind == MenuItemKind:RADIO }, {
-						local String is rSvg: if({ item:checked }, { radioOnIconSvg }, { radioOffIconSvg });
-						if({ rSvg != '' }, {
-							SvgRenderer:shared:draw(ctx: ctx, svgSrc: rSvg, x: mx + padX, y: icoY, widthPx: iconSz, heightPx: iconSz, tintColor: txtColor, useTint: true);
-						}, {
-							RadioButton:paintIndicator(
-								ctx: ctx, theme: activeTheme, scale: activeScale,
-								x: mx + padX, y: icoY, sizePx: iconSz,
-								selected: item:checked, enabled: item:enabled, hovered: (hoverIdx == i), focused: false
-							);
-						});
+			if({ item:kind == MenuItemKind:SEPARATOR }, {
+				local Int is divPx: activeTheme:dividerPx(scaleFactor: activeScale:factor);
+				if({ divPx < 1 }, { divPx: 1; });
+				local Int is inset: activeScale:px(pt: 6.0);
+				ctx:drawDivider(
+					x: mx + inset, y: iy + ih / 2, w: mw - inset * 2, h: divPx,
+					color: activeTheme:dividerColorArgb(), thickness: divPx, style: activeTheme:dividerStyle
+				);
+			}, {
+				if({ hoverIdx == i && item:enabled }, {
+					ctx:fillRect(x: mx + 1, y: iy + 1, w: mw - 2, h: ih - 2, color: activeTheme:hoverBg);
+				});
+				local Int is ty: iy + (ih - th) / 2;
+				local Int is txtColor: if({ item:enabled }, { activeTheme:textPrimary }, { activeTheme:textMuted });
+				local Int is textX: if({ hasInd }, { mx + iconPadLeft + iconSz + iconGapAfter }, { mx + padX });
+				if({ hasInd }, {
+					local Int is icoY: iy + (ih - iconSz) / 2;
+					if({ item:iconSvg != '' }, {
+						SvgRenderer:shared:draw(ctx: ctx, svgSrc: item:iconSvg, x: mx + iconPadLeft, y: icoY, widthPx: iconSz, heightPx: iconSz, tintColor: txtColor, useTint: true);
 					}, {
-						if({ item:kind == MenuItemKind:TOGGLE }, {
-							local String is cSvg: if({ item:checked }, { checkboxOnIconSvg }, { checkboxOffIconSvg });
-							if({ cSvg != '' }, {
-								SvgRenderer:shared:draw(ctx: ctx, svgSrc: cSvg, x: mx + padX, y: icoY, widthPx: iconSz, heightPx: iconSz, tintColor: txtColor, useTint: true);
+						if({ item:kind == MenuItemKind:RADIO }, {
+							local String is rSvg: if({ item:checked }, { radioOnIconSvg }, { radioOffIconSvg });
+							if({ rSvg != '' }, {
+								SvgRenderer:shared:draw(ctx: ctx, svgSrc: rSvg, x: mx + iconPadLeft, y: icoY, widthPx: iconSz, heightPx: iconSz, tintColor: txtColor, useTint: true);
 							}, {
-								Checkbox:paintIndicator(
+								RadioButton:paintIndicator(
 									ctx: ctx, theme: activeTheme, scale: activeScale,
-									x: mx + padX, y: icoY, sizePx: iconSz,
-									checked: item:checked, enabled: item:enabled, hovered: (hoverIdx == i), focused: false
+									x: mx + iconPadLeft, y: icoY, sizePx: iconSz,
+									selected: item:checked, enabled: item:enabled, hovered: (hoverIdx == i), focused: false
 								);
+							});
+						}, {
+							if({ item:kind == MenuItemKind:TOGGLE }, {
+								local String is cSvg: if({ item:checked }, { checkboxOnIconSvg }, { checkboxOffIconSvg });
+								if({ cSvg != '' }, {
+									SvgRenderer:shared:draw(ctx: ctx, svgSrc: cSvg, x: mx + iconPadLeft, y: icoY, widthPx: iconSz, heightPx: iconSz, tintColor: txtColor, useTint: true);
+								}, {
+									Checkbox:paintIndicator(
+										ctx: ctx, theme: activeTheme, scale: activeScale,
+										x: mx + iconPadLeft, y: icoY, sizePx: iconSz,
+										checked: item:checked, enabled: item:enabled, hovered: (hoverIdx == i), focused: false
+									);
+								});
 							});
 						});
 					});
 				});
+				ctx:drawText(x: textX, y: ty, text: item:label, color: txtColor, pixelHeight: fpx);
 			});
-			ctx:drawText(x: mx + padX + indW, y: ty, text: item:label, color: txtColor, pixelHeight: fpx);
 			i: i + 1;
 		});
 	}

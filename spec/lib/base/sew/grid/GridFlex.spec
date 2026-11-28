@@ -259,6 +259,64 @@ Class of SewNode is GridFlex{
 		});
 	}
 
+	replace Function is paintOverlay(DrawContext is ctx){
+		times(count: panels:length(), worker: local Function(Int is i){
+			local GridFlexPanel is p: panels:get(index: i);
+			if({ p:visible }, { p:child:paintOverlay(ctx: ctx); });
+		});
+	}
+
+	replace Function of Boolean is closePopupsOutside(Int is x, Int is y){
+		local Boolean is closedAny: false;
+		times(count: panels:length(), worker: local Function(Int is i){
+			local GridFlexPanel is p: panels:get(index: i);
+			if({ p:visible && p:child:closePopupsOutside(x: x, y: y) }, { closedAny: true; });
+		});
+		return closedAny;
+	}
+
+	replace Function of Boolean is onOverlayPointerClickMod(Int is x, Int is y, Int is mods: 0){
+		local Boolean is handled: false;
+		local Int is i: panels:length() - 1;
+		while({ !handled && i >= 0 }, {
+			local GridFlexPanel is p: panels:get(index: i);
+			if({ p:visible && p:child:onOverlayPointerClickMod(x: x, y: y, mods: mods) }, { handled: true; });
+			i: i - 1;
+		});
+		return handled;
+	}
+
+	replace Function of Boolean is onOverlayPointerMove(Int is x, Int is y){
+		local Boolean is changed: false;
+		times(count: panels:length(), worker: local Function(Int is i){
+			local GridFlexPanel is p: panels:get(index: i);
+			if({ p:visible && p:child:onOverlayPointerMove(x: x, y: y) }, { changed: true; });
+		});
+		return changed;
+	}
+
+	replace Function of Boolean is onOverlayPointerDrag(Int is x, Int is y, Int is mods: 0){
+		local Boolean is handled: false;
+		local Int is i: panels:length() - 1;
+		while({ !handled && i >= 0 }, {
+			local GridFlexPanel is p: panels:get(index: i);
+			if({ p:visible && p:child:onOverlayPointerDrag(x: x, y: y, mods: mods) }, { handled: true; });
+			i: i - 1;
+		});
+		return handled;
+	}
+
+	replace Function of Boolean is onOverlayPointerUp(Int is x, Int is y){
+		local Boolean is handled: false;
+		local Int is i: panels:length() - 1;
+		while({ !handled && i >= 0 }, {
+			local GridFlexPanel is p: panels:get(index: i);
+			if({ p:visible && p:child:onOverlayPointerUp(x: x, y: y) }, { handled: true; });
+			i: i - 1;
+		});
+		return handled;
+	}
+
 	local Function of Int is dividerAt(Int is x, Int is y){
 		if({ !movable }, { return -1; });
 		local Rect is b: bounds();

@@ -6,5 +6,6 @@ Enum is MenuItemKind{
 
 	ACTION,
 	TOGGLE,
-	RADIO
+	RADIO,
+	SEPARATOR
 }

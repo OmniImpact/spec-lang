@@ -76,6 +76,12 @@ Class is SpecEditNumerics{
 	held Int is FILE_MONITOR_INTERVAL_MS: 500;
 	held Int is TREE_MONITOR_INTERVAL_MS: 2000;
 
+	## Undo history bounds / default
+	held Int is UNDO_LIMIT_DEFAULT: 200;
+	held Int is UNDO_LIMIT_MIN: 10;
+	held Int is UNDO_LIMIT_MAX: 1000;
+	held Int is UNDO_LIMIT_STEP: 25;
+
 	held Function of Array of Int is zoomPresets(){
 		return Array([70, 100, 115, 130]);
 	}

@@ -8,7 +8,9 @@ Class of SewNode is TextArea{
 		['base', 'sys', Time],
 		['base', 'fabric', FillStyle],
 		['base', 'sew', SewNode],
-		['base', 'scrap', TextEditBridge]
+		['base', 'scrap', TextEditBridge],
+		['base', 'scrap', TextEditOp],
+		['base', 'scrap', UndoHistory]
 	];
 
 	String is text: '';
@@ -31,6 +33,7 @@ Class of SewNode is TextArea{
 	Int is lastClickPos: -1;
 	Boolean is selectingDrag: false;
 	Time is clock: Time();
+	UndoHistory is history: UndoHistory(maxSteps: 100);
 
 	replace Function is init(
 		String is text: '',
@@ -117,10 +120,40 @@ Class of SewNode is TextArea{
 		});
 	}
 
-	local Function is cutSelection(){
-		if({ !:hasSelection() }, { return; });
-		:copySelection();
-		:deleteSelection();
+	local Function of Int is lineOfOffset(Int is offset){
+		local Int is ln: 0;
+		local Int is lim: Math:clamp(val: offset, minVal: 0, maxVal: text:length());
+		times(count: lim, worker: local Function(Int is i){
+			if({ text:byteAt(index: i, default: 0) == 10 }, { ln: ln + 1; });
+		});
+		return ln;
+	}
+
+	local Function is applyEdit(Int is start, Int is end, String is inserted, Int is kind){
+		local Int is s0: Math:clamp(val: start, minVal: 0, maxVal: text:length());
+		local Int is s1: Math:clamp(val: end, minVal: s0, maxVal: text:length());
+		local String is deleted: text:substring(start: s0, end: s1);
+		if({ deleted == '' && inserted == '' }, { return; });
+		local Int is prevCur: cursorPos;
+		local Int is prevAnc: selAnchor;
+		local Int is ln: :lineOfOffset(offset: s0);
+		:text: text:substring(start: 0, end: s0) . inserted . text:substring(start: s1, end: text:length());
+		:cursorPos: s0 + inserted:length();
+		:selAnchor: cursorPos;
+		history:record(op: TextEditOp(
+			offset: s0,
+			line: ln,
+			deletedText: deleted,
+			insertedText: inserted,
+			kind: kind,
+			beforeCursor: prevCur,
+			beforeAnchor: prevAnc,
+			afterCursor: cursorPos,
+			afterAnchor: selAnchor
+		));
+	}
+
+	local Function is notifyEdited(){
 		:caretVisible: true;
 		:caretBlinkMs: 0;
 		:ensureCursorVisible();
@@ -129,22 +162,74 @@ Class of SewNode is TextArea{
 		:invalidate();
 	}
 
+	Function of UndoHistory is undoHistory(){
+		return history;
+	}
+
+	Function is setUndoLimit(Int is maxSteps){
+		history:setLimit(maxSteps: maxSteps);
+	}
+
+	Function is setUndoPauseMs(Int is ms){
+		history:setPauseMs(ms: ms);
+	}
+
+	Function is clearUndoHistory(){
+		history:clear();
+	}
+
+	Function of Boolean is canUndo(){
+		return history:canUndo();
+	}
+
+	Function of Boolean is canRedo(){
+		return history:canRedo();
+	}
+
+	Function of Boolean is undo(){
+		if({ !history:canUndo() }, { return false; });
+		local TextEditOp is op: history:stepUndo();
+		local Int is s0: Math:clamp(val: op:offset, minVal: 0, maxVal: text:length());
+		local Int is s1: Math:clamp(val: s0 + op:insertedText:length(), minVal: s0, maxVal: text:length());
+		:text: text:substring(start: 0, end: s0) . op:deletedText . text:substring(start: s1, end: text:length());
+		:cursorPos: Math:clamp(val: op:beforeCursor, minVal: 0, maxVal: text:length());
+		:selAnchor: Math:clamp(val: op:beforeAnchor, minVal: 0, maxVal: text:length());
+		:notifyEdited();
+		return true;
+	}
+
+	Function of Boolean is redo(){
+		if({ !history:canRedo() }, { return false; });
+		local TextEditOp is op: history:stepRedo();
+		local Int is s0: Math:clamp(val: op:offset, minVal: 0, maxVal: text:length());
+		local Int is s1: Math:clamp(val: s0 + op:deletedText:length(), minVal: s0, maxVal: text:length());
+		:text: text:substring(start: 0, end: s0) . op:insertedText . text:substring(start: s1, end: text:length());
+		:cursorPos: Math:clamp(val: op:afterCursor, minVal: 0, maxVal: text:length());
+		:selAnchor: Math:clamp(val: op:afterAnchor, minVal: 0, maxVal: text:length());
+		:notifyEdited();
+		return true;
+	}
+
+	Function is restoreHistoryIndex(Int is index){
+		local Int is target: Math:clamp(val: index, minVal: 0, maxVal: history:count());
+		while({ history:cursor > target }, { :undo(); });
+		while({ history:cursor < target }, { :redo(); });
+	}
+
+	local Function is cutSelection(){
+		if({ !:hasSelection() }, { return; });
+		:copySelection();
+		:applyEdit(start: :selStart(), end: :selEnd(), inserted: '', kind: 0);
+		:notifyEdited();
+	}
+
 	local Function is pasteText(){
 		local String is clip: TextEditBridge:shared:readClipboard();
 		if({ clip == '' }, { return; });
-		if({ :hasSelection() }, { :deleteSelection(); });
-		local Int is n: text:length();
-		if({ cursorPos < 0 }, { :cursorPos: 0; });
-		if({ cursorPos > n }, { :cursorPos: n; });
-		:text: text:substring(start: 0, end: cursorPos) . clip . text:substring(start: cursorPos, end: n);
-		:cursorPos: cursorPos + clip:length();
-		:selAnchor: cursorPos;
-		:caretVisible: true;
-		:caretBlinkMs: 0;
-		:ensureCursorVisible();
-		local Function is cb: :onChange;
-		cb(text);
-		:invalidate();
+		local Int is s0: if({ :hasSelection() }, { :selStart() }, { cursorPos });
+		local Int is s1: if({ :hasSelection() }, { :selEnd() }, { cursorPos });
+		:applyEdit(start: s0, end: s1, inserted: clip, kind: 0);
+		:notifyEdited();
 	}
 
 	local Function of Int is posAtPoint(Int is x, Int is y){
@@ -168,9 +253,7 @@ Class of SewNode is TextArea{
 		local Int is s0: :selStart();
 		local Int is s1: :selEnd();
 		if({ s1 <= s0 }, { return; });
-		:text: text:substring(start: 0, end: s0) . text:substring(start: s1, end: text:length());
-		:cursorPos: s0;
-		:selAnchor: s0;
+		:applyEdit(start: s0, end: s1, inserted: '', kind: 0);
 	}
 
 	Function is setText(String is next){
@@ -487,21 +570,11 @@ Class of SewNode is TextArea{
 
 	replace Function of Boolean is onText(String is ch, Int is mods){
 		if({ !focused || ch == '' }, { return false; });
-		if({ :hasSelection() }, { :deleteSelection(); });
-		local Int is n: text:length();
-		if({ cursorPos < 0 }, { :cursorPos: 0; });
-		if({ cursorPos > n }, { :cursorPos: n; });
-		local String is before: text:substring(start: 0, end: cursorPos);
-		local String is after: text:substring(start: cursorPos, end: n);
-		:text: before . ch . after;
-		:cursorPos: cursorPos + ch:length();
-		:selAnchor: cursorPos;
-		:caretVisible: true;
-		:caretBlinkMs: 0;
-		:ensureCursorVisible();
-		local Function is cb: :onChange;
-		cb(text);
-		:invalidate();
+		local Int is s0: if({ :hasSelection() }, { :selStart() }, { cursorPos });
+		local Int is s1: if({ :hasSelection() }, { :selEnd() }, { cursorPos });
+		local Int is editKind: if({ s1 > s0 }, { 0 }, { 1 });
+		:applyEdit(start: s0, end: s1, inserted: ch, kind: editKind);
+		:notifyEdited();
 		return true;
 	}
 
@@ -524,6 +597,14 @@ Class of SewNode is TextArea{
 				:pasteText();
 				return true;
 			});
+			if({ key == 122 || key == 90 || key == 26 }, {
+				if({ (mods & 1) != 0 }, { :redo(); }, { :undo(); });
+				return true;
+			});
+			if({ key == 121 || key == 89 || key == 25 }, {
+				:redo();
+				return true;
+			});
 			return false;
 		});
 		local Int is n: text:length();
@@ -532,43 +613,21 @@ Class of SewNode is TextArea{
 
 		# Enter -> insert newline
 		if({ key == 10 || key == 13 || key == 36 }, {
-			if({ :hasSelection() }, { :deleteSelection(); n: text:length(); });
-			local String is before: text:substring(start: 0, end: cursorPos);
-			local String is after: text:substring(start: cursorPos, end: n);
-			:text: before . '\n' . after;
-			:cursorPos: cursorPos + 1;
-			:selAnchor: cursorPos;
-			:caretVisible: true;
-			:caretBlinkMs: 0;
-			:ensureCursorVisible();
-			local Function is cb: :onChange;
-			cb(text);
-			:invalidate();
+			local Int is s0: if({ :hasSelection() }, { :selStart() }, { cursorPos });
+			local Int is s1: if({ :hasSelection() }, { :selEnd() }, { cursorPos });
+			:applyEdit(start: s0, end: s1, inserted: '\n', kind: 0);
+			:notifyEdited();
 			return true;
 		});
 		# Backspace
 		if({ key == 8 || key == 22 }, {
 			if({ :hasSelection() }, {
 				:deleteSelection();
-				:caretVisible: true;
-				:caretBlinkMs: 0;
-				:ensureCursorVisible();
-				local Function is cb: :onChange;
-				cb(text);
-				:invalidate();
+				:notifyEdited();
 			}, {
 			if({ cursorPos > 0 }, {
-				local String is before: text:substring(start: 0, end: cursorPos - 1);
-				local String is after: text:substring(start: cursorPos, end: n);
-				:text: before . after;
-				:cursorPos: cursorPos - 1;
-				:clearSelection();
-				:caretVisible: true;
-				:caretBlinkMs: 0;
-				:ensureCursorVisible();
-				local Function is cb: :onChange;
-				cb(text);
-				:invalidate();
+				:applyEdit(start: cursorPos - 1, end: cursorPos, inserted: '', kind: 2);
+				:notifyEdited();
 			}); });
 			return true;
 		});
@@ -576,23 +635,11 @@ Class of SewNode is TextArea{
 		if({ key == 127 || key == 119 }, {
 			if({ :hasSelection() }, {
 				:deleteSelection();
-				:caretVisible: true;
-				:caretBlinkMs: 0;
-				:ensureCursorVisible();
-				local Function is cb: :onChange;
-				cb(text);
-				:invalidate();
+				:notifyEdited();
 			}, {
 			if({ cursorPos < n }, {
-				local String is before: text:substring(start: 0, end: cursorPos);
-				local String is after: text:substring(start: cursorPos + 1, end: n);
-				:text: before . after;
-				:clearSelection();
-				:caretVisible: true;
-				:caretBlinkMs: 0;
-				local Function is cb: :onChange;
-				cb(text);
-				:invalidate();
+				:applyEdit(start: cursorPos, end: cursorPos + 1, inserted: '', kind: 3);
+				:notifyEdited();
 			}); });
 			return true;
 		});

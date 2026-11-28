@@ -26,6 +26,7 @@ Class is SettingsModel{
 	Boolean is defaultMonospace: false;
 	Boolean is defaultWrap: false;
 	Boolean is defaultShowFileTree: true;
+	Int is undoLimit: SpecEditNumerics:UNDO_LIMIT_DEFAULT;
 
 	Function of String is configPath(){
 		local Uri is u: Uri();
@@ -67,6 +68,10 @@ Class is SettingsModel{
 		:defaultMonospace: j:getBool(obj: obj, key: 'defaultMonospace', default: false);
 		:defaultWrap: j:getBool(obj: obj, key: 'defaultWrap', default: false);
 		:defaultShowFileTree: j:getBool(obj: obj, key: 'defaultShowFileTree', default: true);
+		local Int is ul: j:getInt(obj: obj, key: 'undoLimit', default: SpecEditNumerics:UNDO_LIMIT_DEFAULT);
+		if({ ul < SpecEditNumerics:UNDO_LIMIT_MIN }, { ul: SpecEditNumerics:UNDO_LIMIT_MIN; });
+		if({ ul > SpecEditNumerics:UNDO_LIMIT_MAX }, { ul: SpecEditNumerics:UNDO_LIMIT_MAX; });
+		:undoLimit: ul;
 	}
 
 	Function is save(){
@@ -78,6 +83,7 @@ Class is SettingsModel{
 		obj:set(key: 'defaultMonospace', value: JsonBool(value: defaultMonospace));
 		obj:set(key: 'defaultWrap', value: JsonBool(value: defaultWrap));
 		obj:set(key: 'defaultShowFileTree', value: JsonBool(value: defaultShowFileTree));
+		obj:set(key: 'undoLimit', value: JsonNumber(rawText: undoLimit as String, isFloating: false));
 		local String is jsonStr: Json():format(value: obj, indent: 2) . "\n";
 		fileWrite(
 			path: :configPath(),

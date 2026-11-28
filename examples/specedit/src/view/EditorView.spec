@@ -5,11 +5,14 @@ Class of BaseView is EditorView{
 	replace [String] is namespace: ['specedit', 'view'];
 
 	merge [[String]] is using: [
+		['base', 'sys', [DateTime, Time]],
+		['base', 'sys', as DateTime()],
 		['base', 'signal', TextEmitter],
+		['base', 'sew', [Row, SewNode]],
 		['base', 'sew', 'nav', [NavStack, NavRoute]],
 		['base', 'sew', 'grid', [GridFlexH, GridFlexPanel]],
-		['base', 'fabric', Theme],
-		['base', 'scrap', [ToolkitContainer, ScrollView, Bar]],
+		['base', 'fabric', [TextStyle, Theme]],
+		['base', 'scrap', [Bar, Label, Popover, ScrapButton, ScrollView, TableView, TextAlign, TextEditOp, ToolkitContainer, UndoHistory]],
 		['base', 'scrap', 'toolbar', [ToolbarContainer, Toolbar]],
 		['base', 'scrap', 'menu', MenuConfig],
 		['base', 'scrap', 'tab', TabBar],
@@ -28,6 +31,10 @@ Class of BaseView is EditorView{
 	TabBar is tabBar: TabBar();
 	FileTree is fileTree: FileTree();
 	GridFlexH is splitGrid: GridFlexH();
+	Column is undoHistoryPanel: Column(gapPt: 6.0);
+	TableView is undoHistoryTable: TableView();
+	Popover is undoHistoryPopover: Popover();
+	Time is historyClock: Time();
 
 	replace Function is init(EditorViewModel is vm){
 		:vm: vm;
@@ -40,7 +47,10 @@ Class of BaseView is EditorView{
 			monospace: vm:monospaceEnabled,
 			readOnly: vm:conflictVm:readOnlyMode,
 			cursorStatus: vm:cursorStatus,
-			onTextChange: local Function(String is next){ vm:onDocumentEdited(text: next); },
+			onTextChange: local Function(String is next){
+				vm:onDocumentEdited(text: next);
+				if({ undoHistoryPopover:open }, { :refreshUndoHistoryList(); });
+			},
 			onRightClickMenu: local Function(Int is x, Int is y){ vm:showEditorContextMenu(x: x, y: y); },
 			onClipboardWrite: local Function(String is txt){ container:setClipboard(text: txt); },
 			onClipboardRead: local Function of String(){ container:getClipboard() }
@@ -63,14 +73,144 @@ Class of BaseView is EditorView{
 			onOpenFile: local Function(String is path){ vm:openFiles(paths: Array([path])); }
 		);
 		vm:bindFileTree(tree: fileTree);
+		:undoHistoryTable: TableView(
+			columns: Array(['Time', 'Type', 'Change', 'Action']),
+			colWidthsPt: Array([56.0, 64.0, 200.0, 68.0]),
+			sortable: false,
+			autoSort: false,
+			expand: true,
+			headerAlign: TextAlign:CENTER,
+			shrinkCols: Array([true, true, false, true]),
+			flexCol: 2,
+			maxCellLines: 3,
+			emptyText: SpecEditStrings:UNDO_HISTORY_EMPTY,
+			rowHeightPt: 26.0,
+			minWidthPt: 380.0,
+			heightPt: 240.0
+		);
+		:undoHistoryPanel: Column(
+			children: Array([
+				undoHistoryTable as SewNode,
+				Row(
+					children: Array([
+						SewNode(),
+						Label(text: SpecEditStrings:UNDO_HISTORY_TITLE, style: TextStyle:OVERLINE, muted: true)
+					]),
+					flexFlags: Array([true, false])
+				) as SewNode
+			]),
+			flexFlags: Array([true, false])
+		);
+		:undoHistoryPopover: Popover(
+			anchor: editorScroll,
+			content: undoHistoryPanel,
+			scrollable: false,
+			toggleOnAnchorClick: false,
+			closeOnOutsideClick: false,
+			resizable: true,
+			maxWidthPt: 432.0,
+			maxHeightPt: 320.0,
+			onOpenChange: local Function(Boolean is isOpen){
+				vm:setUndoHistoryOpen(open: isOpen);
+			}
+		);
+		vm:bindUndoHistoryRefresh(onRefresh: local Function(){
+			:refreshUndoHistoryList();
+		});
 		vm:bindEditorActions(
+			onUndo: local Function(){
+				editorBody:undo();
+				if({ undoHistoryPopover:open }, { :refreshUndoHistoryList(); });
+			},
+			onRedo: local Function(){
+				editorBody:redo();
+				if({ undoHistoryPopover:open }, { :refreshUndoHistoryList(); });
+			},
+			onOpenUndoHistory: local Function(){ :toggleUndoHistoryPopover(); },
 			onCopy: local Function(){ editorBody:copySelection(); },
 			onCut: local Function(){ editorBody:cutSelection(); },
 			onPaste: local Function(){ editorBody:pasteText(); },
 			onSelectAll: local Function(){ editorBody:selectAll(); },
+			canUndo: local Function of Boolean(){ editorBody:canUndo() },
+			canRedo: local Function of Boolean(){ editorBody:canRedo() },
 			canCopy: local Function of Boolean(){ editorBody:hasSelectedText() },
 			canPaste: local Function of Boolean(){ editorBody:hasClipboardText() }
 		);
+	}
+
+	local Function of String is formatHistoryTime(Int is tsMs, Int is nowMs){
+		if({ tsMs <= 0 }, { return '—'; });
+		local Int is diffSec: (nowMs - tsMs) / 1000;
+		if({ diffSec < 1 }, { return 'now'; });
+		if({ diffSec < 60 }, { return (diffSec as String) . 's'; });
+		if({ diffSec <= 600 }, { return ((diffSec / 60) as String) . 'm'; });
+		local DateTime is dt: DateTime:fromLocalEpochMs(epochMs: tsMs);
+		local Int is h24: dt:getHour();
+		local Int is min: dt:getMinute();
+		local String is ampm: if({ h24 >= 12 }, { 'pm' }, { 'am' });
+		local Int is h12: dt:hour12();
+		local String is minStr: if({ min < 10 }, { '0' . (min as String) }, { min as String });
+		return (h12 as String) . ':' . minStr . ' ' . ampm;
+	}
+
+	local Function of SewNode is historyActionButton(Int is stepIdx, Int is cursorIdx){
+		local String is btnLabel: match(when: [
+			{ stepIdx == cursorIdx }: { 'Current' },
+			{ stepIdx < cursorIdx }:  { 'Revert' },
+			else:                     { 'Apply' }
+		]);
+		return ScrapButton(
+			label: btnLabel,
+			enabled: stepIdx != cursorIdx,
+			compact: true,
+			onClick: local Function(){
+				vm:restoreUndoHistory(index: stepIdx);
+				:refreshUndoHistoryList();
+			}
+		);
+	}
+
+	local Function is refreshUndoHistoryList(){
+		local UndoHistory is hist: editorBody:undoHistory();
+		local Array of TextEditOp is ops: hist:entries();
+		local Int is nowMs: historyClock:nowMs();
+		local Int is curIdx: hist:cursor;
+		local Array of Array of String is nextRows: Array();
+		local Array of Int is stepIndices: Array();
+		undoHistoryTable:clearCellWidgets();
+		if({ ops:length() > 0 }, {
+			# Newest edits first, followed by Original State (step 0)
+			downto(start: ops:length() - 1, end: 0, worker: local Function(Int is i){
+				local Int is stepIdx: i + 1;
+				local TextEditOp is op: ops:get(index: i);
+				local String is tStr: :formatHistoryTime(tsMs: op:timestampMs, nowMs: nowMs);
+				local String is cStr: if({ op:changeSummary != '' }, { op:changeSummary }, { op:label });
+				nextRows:add(item: Array([tStr, op:changeType, cStr, '']));
+				stepIndices:add(item: stepIdx);
+			});
+			nextRows:add(item: Array(['—', 'Initial', SpecEditStrings:UNDO_HISTORY_INITIAL, '']));
+			stepIndices:add(item: 0);
+		});
+		undoHistoryTable:setRows(next: nextRows);
+		times(count: stepIndices:length(), worker: local Function(Int is r){
+			local Int is sIdx: stepIndices:get(index: r);
+			undoHistoryTable:setCellWidget(row: r, col: 3, widget: :historyActionButton(stepIdx: sIdx, cursorIdx: curIdx));
+		});
+		undoHistoryTable:invalidate();
+		undoHistoryPanel:invalidate();
+	}
+
+	local Function is toggleUndoHistoryPopover(){
+		if({ undoHistoryPopover:open }, {
+			undoHistoryPopover:setOpen(next: false);
+		}, {
+			:refreshUndoHistoryList();
+			undoHistoryPopover:hasPinnedPos: true;
+			undoHistoryPopover:pinnedX: 48;
+			undoHistoryPopover:pinnedY: 64;
+			undoHistoryPopover:setOpen(next: true);
+		});
+		container:isDirty: true;
 	}
 
 	local Function of FileDialog is openFileDialog(){
@@ -97,7 +237,7 @@ Class of BaseView is EditorView{
 					onOverwrite: local Function(){ vm:requestOverwriteConfirm(); },
 					onOpenNew: local Function(){ vm:openConflictAsNewTab(); }
 				) as SewNode,
-				editorScroll as SewNode
+				undoHistoryPopover as SewNode
 			]),
 			flexFlags: Array([false, false, true])
 		)

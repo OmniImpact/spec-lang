@@ -382,6 +382,9 @@ Class of SewNode is ToolkitContainer{
 			:lastClickInOverlay: true;
 			return contextMenu:handlePointerClick(x: x, y: y, viewW: loopW, viewH: loopH);
 		});
+		if({ hasToolbarSlot && toolbarSlot:onOverlayPointerClickMod(x: x, y: y, mods: mods) }, {
+			return true;
+		});
 		if({ hasBody && !useVulkan && bodyPanel:onOverlayPointerClickMod(x: x, y: y, mods: mods) }, {
 			return true;
 		});
@@ -440,8 +443,8 @@ Class of SewNode is ToolkitContainer{
 		if({ hasTabBar }, { tabBar:paint(ctx: ctx); });
 		if({ hasBottomBar }, { bottomBar:paint(ctx: ctx); });
 		if({ hasToolbarSlot }, { toolbarSlot:paint(ctx: ctx); });
-		if({ hasToolbarSlot }, { toolbarSlot:paintOverlay(ctx: ctx); });
 		if({ hasBody && !useVulkan }, { bodyPanel:paintOverlay(ctx: ctx); });
+		if({ hasToolbarSlot }, { toolbarSlot:paintOverlay(ctx: ctx); });
 		contextMenu:paint(ctx: ctx);
 		DragDropState:shared:paintOverlay(ctx: ctx, theme: theme, scale: scale, winW: loopW, winH: loopH);
 		if({ tooltipVisible && activeTooltip != '' && lastPtrX >= 0 && lastPtrY >= 0 }, {

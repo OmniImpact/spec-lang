@@ -41,6 +41,15 @@ Class is SpecEditStrings{
 
 	held String is MENU_EDIT_ID: 'edit';
 	held String is MENU_EDIT_LABEL: 'Edit';
+	held String is ITEM_UNDO_ID: 'undo';
+	held String is ITEM_UNDO_LABEL: 'Undo';
+	held String is ITEM_REDO_ID: 'redo';
+	held String is ITEM_REDO_LABEL: 'Redo';
+	held String is ITEM_UNDO_HISTORY_ID: 'undo_history';
+	held String is ITEM_UNDO_HISTORY_LABEL: 'Undo History';
+	held String is UNDO_HISTORY_TITLE: 'Undo History';
+	held String is UNDO_HISTORY_EMPTY: 'No edits recorded yet.';
+	held String is UNDO_HISTORY_INITIAL: 'Original State';
 	held String is ITEM_COPY_ID: 'copy';
 	held String is ITEM_COPY_LABEL: 'Copy';
 	held String is ITEM_CUT_ID: 'cut';
@@ -158,6 +167,10 @@ Class is SpecEditStrings{
 	held String is UNSAVED_CLOSE_MSG_SUFFIX: '" without saving? Your changes will be lost.';
 	held String is UNSAVED_CLOSE_MULTI_MSG: 'Close tabs with unsaved changes? Your changes will be lost.';
 	held String is UNSAVED_CLOSE_CONFIRM: 'Close Without Saving';
+	held String is LABEL_UNDO_LIMIT: 'Undo History Limit';
+	held String is DESC_UNDO_LIMIT: 'Maximum number of diff steps kept per document (10 - 1000).';
+	held String is TOOLTIP_UNDO_LIMIT: 'Maximum undo steps per document';
+	held String is TOOLTIP_RESET_UNDO_LIMIT: 'Reset undo limit to 200';
 
 	held Function of Array of SettingsCategory is settingsCategories(){
 		return Array([

@@ -10,6 +10,7 @@ Class of BaseViewModel is EditorViewModel{
 		['base', 'scrap', 'toolbar', ToolbarConfig],
 		['base', 'scrap', 'menu', [MenuConfig, MenuItemConfig, MenuContext]],
 		['base', 'scrap', 'tab', [TabBar, TabItemConfig]],
+		['base', 'scrap', [TextEditOp, UndoHistory]],
 		['base', 'scrap', 'text', CodeEditorView],
 		['base', 'scrap', 'highlighter', Highlighter],
 		['base', 'wardrobe', 'file', FileTree],
@@ -62,6 +63,9 @@ Class of BaseViewModel is EditorViewModel{
 
 	MenuItemConfig is saveItem: SpecEditMenus:emptyItem();
 	MenuItemConfig is saveAsItem: SpecEditMenus:emptyItem();
+	MenuItemConfig is undoItem: SpecEditMenus:emptyItem();
+	MenuItemConfig is redoItem: SpecEditMenus:emptyItem();
+	MenuItemConfig is undoHistoryItem: SpecEditMenus:emptyItem();
 	MenuItemConfig is cutItem: SpecEditMenus:emptyItem();
 	MenuItemConfig is copyItem: SpecEditMenus:emptyItem();
 	MenuItemConfig is pasteItem: SpecEditMenus:emptyItem();
@@ -71,10 +75,17 @@ Class of BaseViewModel is EditorViewModel{
 	MenuItemConfig is monospaceItem: SpecEditMenus:emptyItem();
 	MenuItemConfig is fileTreeItem: SpecEditMenus:emptyItem();
 
+	Function is undoHandler: local Function(){};
+	Function is redoHandler: local Function(){};
+	Function is undoHistoryOpenHandler: local Function(){};
+	Function is undoHistoryRefreshHandler: local Function(){};
+	Boolean is undoHistoryOpen: false;
 	Function is copyHandler: local Function(){};
 	Function is cutHandler: local Function(){};
 	Function is pasteHandler: local Function(){};
 	Function is selectAllHandler: local Function(){};
+	Function is canUndoHandler: local Function of Boolean(){ false };
+	Function is canRedoHandler: local Function of Boolean(){ false };
 	Function is canCopyHandler: local Function of Boolean(){ false };
 	Function is canPasteHandler: local Function of Boolean(){ false };
 
@@ -88,6 +99,9 @@ Class of BaseViewModel is EditorViewModel{
 		:aboutVm: AboutViewModel();
 		:conflictVm: ConflictViewModel();
 		:settingsVm: SettingsViewModel();
+		:settingsVm:bindUndoLimitHandler(onUndoLimitChange: local Function(Int is nextLimit){
+			:applyUndoLimit(limit: nextLimit);
+		});
 		# Seed editor toggles from persisted interface defaults so new sessions match user preferences.
 		wrapEnabled: BoolEmitter(initial: settingsVm:model:defaultWrap);
 		monospaceEnabled: BoolEmitter(initial: settingsVm:model:defaultMonospace);
@@ -166,7 +180,20 @@ Class of BaseViewModel is EditorViewModel{
 	Function is bindCodeEditor(CodeEditorView is editor){
 		:boundCodeEditor: editor;
 		:hasBoundCodeEditor: true;
+		editor:setUndoHistory(next: model:undoHistory);
+		editor:setUndoLimit(maxSteps: settingsVm:model:undoLimit);
 		:syncSyntaxState();
+	}
+
+	Function is applyUndoLimit(Int is limit){
+		model:undoHistory:setLimit(maxSteps: limit);
+		documents:each(action: local Function(EditorModel is d){
+			d:undoHistory:setLimit(maxSteps: limit);
+		});
+		if({ hasBoundCodeEditor }, {
+			boundCodeEditor:setUndoLimit(maxSteps: limit);
+		});
+		:refreshMenuStates();
 	}
 
 	## Sets an explicit syntax language override for the active document.
@@ -216,6 +243,14 @@ Class of BaseViewModel is EditorViewModel{
 		if({ idx < 0 || idx >= documents:length() }, { return; });
 		activeDocIdx: idx;
 		model: documents:get(index: idx);
+		model:undoHistory:setLimit(maxSteps: settingsVm:model:undoLimit);
+		if({ hasBoundCodeEditor }, {
+			boundCodeEditor:setUndoHistory(next: model:undoHistory);
+		});
+		if({ undoHistoryOpen }, {
+			local Function is rfn: undoHistoryRefreshHandler;
+			rfn();
+		});
 		activeRoute:emit(value: SpecEditStrings:ROUTE_FILES);
 		documentText:emit(value: model:text);
 		activeFilePath:emit(value: model:filePath);
@@ -234,14 +269,22 @@ Class of BaseViewModel is EditorViewModel{
 	Function is refreshMenuStates(){
 		local Boolean is hasDoc: :hasOpenDocument();
 		local Boolean is writable: hasDoc && !model:readOnly;
+		local Function is undoQ: canUndoHandler;
+		local Function is redoQ: canRedoHandler;
 		local Function is copyQ: canCopyHandler;
 		local Function is pasteQ: canPasteHandler;
+		local Boolean is hasUndo: if({ writable }, { undoQ() }, { false });
+		local Boolean is hasRedo: if({ writable }, { redoQ() }, { false });
 		local Boolean is hasSel: if({ hasDoc }, { copyQ() }, { false });
 		local Boolean is hasClip: if({ writable }, { pasteQ() }, { false });
 		editMenu:visible: hasDoc;
 		viewMenu:visible: hasDoc;
 		saveItem:enabled: hasDoc && model:dirty;
 		saveAsItem:enabled: hasDoc;
+		undoItem:enabled: hasUndo;
+		redoItem:enabled: hasRedo;
+		undoHistoryItem:enabled: hasDoc;
+		undoHistoryItem:checked: undoHistoryOpen;
 		cutItem:enabled: hasSel && writable;
 		copyItem:enabled: hasSel;
 		pasteItem:enabled: hasClip;
@@ -265,6 +308,16 @@ Class of BaseViewModel is EditorViewModel{
 		saveAsItem: SpecEditMenus:saveAs(
 			iconSvg: icons:fileSaveAs,
 			onClick: local Function(){ :requestSaveAs(); }
+		);
+		undoItem: SpecEditMenus:undo(
+			onClick: local Function(){ :requestUndo(); }
+		);
+		redoItem: SpecEditMenus:redo(
+			onClick: local Function(){ :requestRedo(); }
+		);
+		undoHistoryItem: SpecEditMenus:undoHistory(
+			checked: undoHistoryOpen,
+			onClick: local Function(){ :requestUndoHistory(); }
 		);
 		copyItem: SpecEditMenus:copy(
 			iconSvg: icons:editCopy,
@@ -301,6 +354,9 @@ Class of BaseViewModel is EditorViewModel{
 
 		:editMenu: SpecEditMenus:editMenu(
 			visible: :hasOpenDocument(),
+			undoItem: undoItem,
+			redoItem: redoItem,
+			undoHistoryItem: undoHistoryItem,
 			copyItem: copyItem,
 			cutItem: cutItem,
 			pasteItem: pasteItem,
@@ -337,7 +393,7 @@ Class of BaseViewModel is EditorViewModel{
 
 	## Opens a fresh untitled document tab and switches to the Files workspace route.
 	Function is newDocument(){
-		local EditorModel is doc: EditorModel(documentName: SpecEditStrings:UNTITLED);
+		local EditorModel is doc: EditorModel(documentName: SpecEditStrings:UNTITLED, undoLimit: settingsVm:model:undoLimit);
 		documents:add(item: doc);
 		:activateDocument(idx: documents:length() - 1);
 	}
@@ -420,6 +476,7 @@ Class of BaseViewModel is EditorViewModel{
 			model:diskText: model:text;
 			model:diskSize: Dir():fileSize(path: path);
 			model:dirty: false;
+			model:savedCursor: model:undoHistory:cursor;
 			model:conflictPending: false;
 			model:readOnly: false;
 			conflictVm:clear();
@@ -467,7 +524,7 @@ Class of BaseViewModel is EditorViewModel{
 					model:readOnly: false;
 					:activateDocument(idx: 0);
 				}, {
-					local EditorModel is doc: EditorModel(documentName: :baseName(path: path));
+					local EditorModel is doc: EditorModel(documentName: :baseName(path: path), undoLimit: settingsVm:model:undoLimit);
 					doc:filePath: path;
 					doc:text: content;
 					doc:diskText: content;
@@ -632,9 +689,9 @@ Class of BaseViewModel is EditorViewModel{
 		local Boolean is hasSel: if({ hasDoc }, { copyQ() }, { false });
 		local Boolean is hasClip: if({ writable }, { pasteQ() }, { false });
 		local Array of MenuItemConfig is items: Array([
-			SpecEditMenus:cut(enabled: hasSel && writable, onClick: local Function(){ :requestCut(); }),
-			SpecEditMenus:copy(enabled: hasSel, onClick: local Function(){ :requestCopy(); }),
-			SpecEditMenus:paste(enabled: hasClip, onClick: local Function(){ :requestPaste(); })
+			SpecEditMenus:cut(iconSvg: icons:editCut, enabled: hasSel && writable, onClick: local Function(){ :requestCut(); }),
+			SpecEditMenus:copy(iconSvg: icons:editCopy, enabled: hasSel, onClick: local Function(){ :requestCopy(); }),
+			SpecEditMenus:paste(iconSvg: icons:editPaste, enabled: hasClip, onClick: local Function(){ :requestPaste(); })
 		]);
 		contextMenu:open(x: x, y: y, items: items);
 	}
@@ -645,8 +702,12 @@ Class of BaseViewModel is EditorViewModel{
 	Function is onDocumentEdited(String is text){
 		if({ !:hasOpenDocument() || model:readOnly }, { return; });
 		model:text: text;
-		if({ !model:dirty }, {
-			model:dirty: true;
+		local String is normText: text:replaceAll(search: "\r\n", replacement: "\n");
+		local String is normDisk: model:diskText:replaceAll(search: "\r\n", replacement: "\n");
+		local Boolean is atSavedCursor: (model:savedCursor >= 0 && model:undoHistory:cursor == model:savedCursor);
+		local Boolean is nextDirty: (!atSavedCursor) && (normText != normDisk);
+		if({ nextDirty != model:dirty }, {
+			model:dirty: nextDirty;
 			title:emit(value: :computeTitle());
 			:syncTabs();
 			:syncFileTreeDirtyPaths();
@@ -707,6 +768,7 @@ Class of BaseViewModel is EditorViewModel{
 		model:diskText: diskNow;
 		model:diskSize: Dir():fileSize(path: model:filePath);
 		model:dirty: false;
+		model:savedCursor: 0;
 		model:conflictPending: false;
 		model:readOnly: false;
 		documentText:emit(value: diskNow);
@@ -726,7 +788,7 @@ Class of BaseViewModel is EditorViewModel{
 	Function is openConflictAsNewTab(){
 		if({ !:hasOpenDocument() }, { return; });
 		local String is origName: model:documentName;
-		local EditorModel is copyDoc: EditorModel(documentName: origName . SpecEditStrings:COPY_SUFFIX);
+		local EditorModel is copyDoc: EditorModel(documentName: origName . SpecEditStrings:COPY_SUFFIX, undoLimit: settingsVm:model:undoLimit);
 		copyDoc:text: model:text;
 		copyDoc:dirty: true;
 		copyDoc:languageOverride: model:languageOverride;
@@ -745,19 +807,61 @@ Class of BaseViewModel is EditorViewModel{
 	## @param canCopy: Query returning `true` when text is selected.
 	## @param canPaste: Query returning `true` when clipboard has pasteable text.
 	Function is bindEditorActions(
+		Function is onUndo,
+		Function is onRedo,
+		Function is onOpenUndoHistory,
 		Function is onCopy,
 		Function is onCut,
 		Function is onPaste,
 		Function is onSelectAll,
+		Function is canUndo,
+		Function is canRedo,
 		Function is canCopy,
 		Function is canPaste
 	){
+		undoHandler: onUndo;
+		redoHandler: onRedo;
+		undoHistoryOpenHandler: onOpenUndoHistory;
 		copyHandler: onCopy;
 		cutHandler: onCut;
 		pasteHandler: onPaste;
 		selectAllHandler: onSelectAll;
+		canUndoHandler: canUndo;
+		canRedoHandler: canRedo;
 		canCopyHandler: canCopy;
 		canPasteHandler: canPaste;
+		:refreshMenuStates();
+	}
+
+	Function is requestUndo(){
+		local Function is fn: undoHandler;
+		fn();
+		:refreshMenuStates();
+	}
+
+	Function is requestRedo(){
+		local Function is fn: redoHandler;
+		fn();
+		:refreshMenuStates();
+	}
+
+	Function is setUndoHistoryOpen(Boolean is open){
+		:undoHistoryOpen: open;
+		:refreshMenuStates();
+	}
+
+	Function is bindUndoHistoryRefresh(Function is onRefresh){
+		:undoHistoryRefreshHandler: onRefresh;
+	}
+
+	Function is requestUndoHistory(){
+		local Function is fn: undoHistoryOpenHandler;
+		fn();
+	}
+
+	Function is restoreUndoHistory(Int is index){
+		if({ !:hasOpenDocument() || !hasBoundCodeEditor || model:readOnly }, { return; });
+		boundCodeEditor:restoreHistoryIndex(index: index);
 		:refreshMenuStates();
 	}
 

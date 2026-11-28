@@ -5,6 +5,8 @@ Class is EditorModel{
 	replace [String] is namespace: ['specedit', 'model'];
 
 	replace [[String]] is using: [
+		['base', 'scrap', UndoHistory],
+		['specedit', 'util', SpecEditNumerics],
 		['specedit', 'util', SpecEditStrings]
 	];
 
@@ -17,8 +19,10 @@ Class is EditorModel{
 	Boolean is conflictPending: false;
 	Boolean is readOnly: false;
 	String is languageOverride: '';
+	Int is savedCursor: 0;
+	UndoHistory is undoHistory: UndoHistory(maxSteps: SpecEditNumerics:UNDO_LIMIT_DEFAULT, useLineCol: true);
 
-	replace Function is init(String is documentName: SpecEditStrings:UNTITLED){
+	replace Function is init(String is documentName: SpecEditStrings:UNTITLED, Int is undoLimit: SpecEditNumerics:UNDO_LIMIT_DEFAULT){
 		:filePath: '';
 		:documentName: documentName;
 		dirty: false;
@@ -28,5 +32,7 @@ Class is EditorModel{
 		conflictPending: false;
 		readOnly: false;
 		languageOverride: '';
+		:savedCursor: 0;
+		:undoHistory: UndoHistory(maxSteps: undoLimit, useLineCol: true);
 	}
 }

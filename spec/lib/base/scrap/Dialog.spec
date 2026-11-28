@@ -349,7 +349,8 @@ Class is Dialog{
 		Float is heightPt: 200.0,
 		Float is minWidthPt: 300.0,
 		Float is minHeightPt: 140.0,
-		Float is padPt: 18.0,
+		Float is padPt: 24.0,
+		Boolean is centerMessage: true,
 		Boolean is closeOnAction: true
 	){
 		local Array of SewNode is rowItems: Array([SewNode()]);
@@ -372,10 +373,20 @@ Class is Dialog{
 			i: i + 1;
 		});
 		local Row is buttonRow: Row(children: rowItems, flexFlags: rowFlex, gapPt: 8.0);
+		local SewNode is bodyMsg: Conditional:if(
+			check: { centerMessage },
+			then: {
+				Column(
+					children: Array([SewNode(), message, SewNode()]),
+					flexFlags: Array([true, false, true])
+				) as SewNode
+			},
+			else: { message }
+		);
 		local SewNode is body: Padding(
 			padPt: padPt,
 			child: Column(
-				children: Array([message, buttonRow]),
+				children: Array([bodyMsg, buttonRow]),
 				flexFlags: Array([true, false]),
 				gapPt: 16.0
 			)

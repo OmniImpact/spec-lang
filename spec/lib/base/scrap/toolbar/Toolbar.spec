@@ -102,7 +102,48 @@ Class of SewNode is Toolbar{
 	}
 
 	local Function of Int is dropdownItemHeightPx(){
-		return scale:px(pt: theme:menuItemHeightPt);
+		return scale:px(pt: theme:menuItemHeightPt + 4.0);
+	}
+
+	local Function of Int is itemRowHeightPx(MenuItemConfig is item){
+		if({ item:kind == MenuItemKind:SEPARATOR }, {
+			local Int is sh: scale:px(pt: 7.0);
+			return if({ sh < 5 }, { 5 }, { sh });
+		});
+		return :dropdownItemHeightPx();
+	}
+
+	local Function of Int is listHeightPx(Array of MenuItemConfig is list){
+		local Int is total: 0;
+		local Int is i: 0;
+		while({ i < list:length() }, {
+			total: total + :itemRowHeightPx(item: list:get(index: i));
+			i: i + 1;
+		});
+		return total;
+	}
+
+	local Function of Int is itemOffsetYPx(Array of MenuItemConfig is list, Int is idx){
+		local Int is off: 0;
+		local Int is i: 0;
+		while({ i < idx && i < list:length() }, {
+			off: off + :itemRowHeightPx(item: list:get(index: i));
+			i: i + 1;
+		});
+		return off;
+	}
+
+	local Function of Int is itemIndexAtY(Array of MenuItemConfig is list, Int is baseY, Int is y){
+		if({ y < baseY }, { return -1; });
+		local Int is curY: baseY;
+		local Int is i: 0;
+		while({ i < list:length() }, {
+			local Int is h: :itemRowHeightPx(item: list:get(index: i));
+			if({ y >= curY && y < curY + h }, { return i; });
+			curY: curY + h;
+			i: i + 1;
+		});
+		return -1;
 	}
 
 	replace Function of Size is measure(Constraints is c){
@@ -151,28 +192,27 @@ Class of SewNode is Toolbar{
 			local Int is dx: :menuButtonX(idx: openMenuIdx);
 			local Int is dy: b:y + b:height;
 			local Int is dw: :dropdownWidthPx();
-			local Int is ih: :dropdownItemHeightPx();
-			local Int is dh: om:items:length() * ih;
+			local Int is dh: :listHeightPx(list: om:items);
 
 			if({ openSubMenuIdx >= 0 && openSubMenuIdx < om:items:length() }, {
 				local MenuItemConfig is parentItem: om:items:get(index: openSubMenuIdx);
 				if({ parentItem:subItems:length() > 0 }, {
 					local Int is sdx: dx + dw;
-					local Int is sdy: dy + openSubMenuIdx * ih;
-					local Int is sdh: parentItem:subItems:length() * ih;
+					local Int is sdy: dy + :itemOffsetYPx(list: om:items, idx: openSubMenuIdx);
+					local Int is sdh: :listHeightPx(list: parentItem:subItems);
 					if({ x >= sdx && x < sdx + dw && y >= sdy && y < sdy + sdh }, {
-						hoverSubItemIdx: (y - sdy) / ih;
+						hoverSubItemIdx: :itemIndexAtY(list: parentItem:subItems, baseY: sdy, y: y);
 						hoverItemIdx: openSubMenuIdx;
 					});
 				});
 			});
 
 			if({ hoverSubItemIdx < 0 && x >= dx && x < dx + dw && y >= dy && y < dy + dh }, {
-				local Int is idx: (y - dy) / ih;
+				local Int is idx: :itemIndexAtY(list: om:items, baseY: dy, y: y);
 				hoverItemIdx: idx;
 				if({ idx >= 0 && idx < om:items:length() }, {
 					local MenuItemConfig is item: om:items:get(index: idx);
-					if({ item:enabled && item:subItems:length() > 0 }, {
+					if({ item:kind != MenuItemKind:SEPARATOR && item:enabled && item:subItems:length() > 0 }, {
 						openSubMenuIdx: idx;
 					}, {
 						openSubMenuIdx: -1;
@@ -193,15 +233,14 @@ Class of SewNode is Toolbar{
 			local Int is dx: :menuButtonX(idx: openMenuIdx);
 			local Int is dy: b:y + b:height;
 			local Int is dw: :dropdownWidthPx();
-			local Int is ih: :dropdownItemHeightPx();
-			local Int is dh: om:items:length() * ih;
+			local Int is dh: :listHeightPx(list: om:items);
 			if({ x >= dx && x < dx + dw && y >= dy && y < dy + dh }, { return true; });
 			if({ openSubMenuIdx >= 0 && openSubMenuIdx < om:items:length() }, {
 				local MenuItemConfig is parentItem: om:items:get(index: openSubMenuIdx);
 				if({ parentItem:subItems:length() > 0 }, {
 					local Int is sdx: dx + dw;
-					local Int is sdy: dy + openSubMenuIdx * ih;
-					local Int is sdh: parentItem:subItems:length() * ih;
+					local Int is sdy: dy + :itemOffsetYPx(list: om:items, idx: openSubMenuIdx);
+					local Int is sdh: :listHeightPx(list: parentItem:subItems);
 					if({ x >= sdx && x < sdx + dw && y >= sdy && y < sdy + sdh }, { return true; });
 				});
 			});
@@ -255,20 +294,19 @@ Class of SewNode is Toolbar{
 			local Int is dx: :menuButtonX(idx: openMenuIdx);
 			local Int is dy: b:y + b:height;
 			local Int is dw: :dropdownWidthPx();
-			local Int is ih: :dropdownItemHeightPx();
-			local Int is dh: om:items:length() * ih;
+			local Int is dh: :listHeightPx(list: om:items);
 
 			if({ openSubMenuIdx >= 0 && openSubMenuIdx < om:items:length() }, {
 				local MenuItemConfig is parentItem: om:items:get(index: openSubMenuIdx);
 				if({ parentItem:subItems:length() > 0 }, {
 					local Int is sdx: dx + dw;
-					local Int is sdy: dy + openSubMenuIdx * ih;
-					local Int is sdh: parentItem:subItems:length() * ih;
+					local Int is sdy: dy + :itemOffsetYPx(list: om:items, idx: openSubMenuIdx);
+					local Int is sdh: :listHeightPx(list: parentItem:subItems);
 					if({ x >= sdx && x < sdx + dw && y >= sdy && y < sdy + sdh }, {
-						local Int is subIdx: (y - sdy) / ih;
+						local Int is subIdx: :itemIndexAtY(list: parentItem:subItems, baseY: sdy, y: y);
 						if({ subIdx >= 0 && subIdx < parentItem:subItems:length() }, {
 							local MenuItemConfig is subItem: parentItem:subItems:get(index: subIdx);
-							if({ !subItem:enabled }, { return true; });
+							if({ subItem:kind == MenuItemKind:SEPARATOR || !subItem:enabled }, { return true; });
 							openMenuIdx: -1;
 							openSubMenuIdx: -1;
 							local Function is scb: subItem:onClick;
@@ -280,9 +318,10 @@ Class of SewNode is Toolbar{
 			});
 
 			if({ x >= dx && x < dx + dw && y >= dy && y < dy + dh }, {
-				local Int is itemIdx: (y - dy) / ih;
+				local Int is itemIdx: :itemIndexAtY(list: om:items, baseY: dy, y: y);
 				if({ itemIdx >= 0 && itemIdx < om:items:length() }, {
 					local MenuItemConfig is item: om:items:get(index: itemIdx);
+					if({ item:kind == MenuItemKind:SEPARATOR || !item:enabled }, { return true; });
 					if({ !item:enabled }, { return true; });
 					if({ item:subItems:length() > 0 }, {
 						openSubMenuIdx: itemIdx;
@@ -357,23 +396,36 @@ Class of SewNode is Toolbar{
 		Boolean is hovered,
 		Boolean is reserveInd
 	){
+		if({ item:kind == MenuItemKind:SEPARATOR }, {
+			local Int is lineY: y + h / 2;
+			local Int is divPx: theme:dividerPx(scaleFactor: scale:factor);
+			if({ divPx < 1 }, { divPx: 1; });
+			local Int is inset: scale:px(pt: 6.0);
+			ctx:drawDivider(
+				x: x + inset, y: lineY, w: w - inset * 2, h: divPx,
+				color: theme:dividerColorArgb(), thickness: divPx, style: theme:dividerStyle
+			);
+			return;
+		});
 		if({ hovered && item:enabled }, {
 			ctx:fillRect(x: x + 1, y: y + 1, w: w - 2, h: h - 2, color: theme:hoverBg);
 		});
 		local Int is fgCol: if({ item:enabled }, { theme:textPrimary }, { theme:textMuted });
-		local Int is indW: if({ reserveInd }, { scale:px(pt: 18.0) }, { 0 });
+		local Int is iconPadLeft: scale:px(pt: 6.0);
+		local Int is iconGapAfter: scale:px(pt: 5.0);
 		local Int is cy: y + h / 2;
 		local Int is iconSz: scale:px(pt: 12.0);
 		if({ iconSz < 10 }, { iconSz: 10; });
 		local Int is iy: cy - iconSz / 2;
+		local Int is textX: if({ reserveInd }, { x + iconPadLeft + iconSz + iconGapAfter }, { x + padX });
 		if({ item:kind == MenuItemKind:RADIO }, {
 			local String is rSvg: if({ item:checked }, { config:radioOnIconSvg }, { config:radioOffIconSvg });
 			if({ rSvg != '' }, {
-				SvgRenderer:shared:draw(ctx: ctx, svgSrc: rSvg, x: x + padX, y: iy, widthPx: iconSz, heightPx: iconSz, tintColor: fgCol, useTint: true);
+				SvgRenderer:shared:draw(ctx: ctx, svgSrc: rSvg, x: x + iconPadLeft, y: iy, widthPx: iconSz, heightPx: iconSz, tintColor: fgCol, useTint: true);
 			}, {
 				RadioButton:paintIndicator(
 					ctx: ctx, theme: theme, scale: scale,
-					x: x + padX, y: iy, sizePx: iconSz,
+					x: x + iconPadLeft, y: iy, sizePx: iconSz,
 					selected: item:checked, enabled: item:enabled, hovered: hovered, focused: false
 				);
 			});
@@ -381,22 +433,22 @@ Class of SewNode is Toolbar{
 			if({ item:kind == MenuItemKind:TOGGLE }, {
 				local String is cSvg: if({ item:checked }, { config:checkboxOnIconSvg }, { config:checkboxOffIconSvg });
 				if({ cSvg != '' }, {
-					SvgRenderer:shared:draw(ctx: ctx, svgSrc: cSvg, x: x + padX, y: iy, widthPx: iconSz, heightPx: iconSz, tintColor: fgCol, useTint: true);
+					SvgRenderer:shared:draw(ctx: ctx, svgSrc: cSvg, x: x + iconPadLeft, y: iy, widthPx: iconSz, heightPx: iconSz, tintColor: fgCol, useTint: true);
 				}, {
 					Checkbox:paintIndicator(
 						ctx: ctx, theme: theme, scale: scale,
-						x: x + padX, y: iy, sizePx: iconSz,
+						x: x + iconPadLeft, y: iy, sizePx: iconSz,
 						checked: item:checked, enabled: item:enabled, hovered: hovered, focused: false
 					);
 				});
 			}, {
 				if({ item:iconSvg != '' }, {
-					SvgRenderer:shared:draw(ctx: ctx, svgSrc: item:iconSvg, x: x + padX, y: iy, widthPx: iconSz, heightPx: iconSz, tintColor: fgCol, useTint: true);
+					SvgRenderer:shared:draw(ctx: ctx, svgSrc: item:iconSvg, x: x + iconPadLeft, y: iy, widthPx: iconSz, heightPx: iconSz, tintColor: fgCol, useTint: true);
 				});
 			});
 		});
 		local Int is ty: y + (h - th) / 2;
-		ctx:drawText(x: x + padX + indW, y: ty, text: item:label, color: fgCol, pixelHeight: fpx);
+		ctx:drawText(x: textX, y: ty, text: item:label, color: fgCol, pixelHeight: fpx);
 	}
 
 	## Paints the open dropdown menu popup (and any open sub-menu) above the body layer.
@@ -410,8 +462,7 @@ Class of SewNode is Toolbar{
 		local Int is dx: :menuButtonX(idx: openMenuIdx);
 		local Int is dy: b:y + b:height;
 		local Int is dw: :dropdownWidthPx();
-		local Int is ih: :dropdownItemHeightPx();
-		local Int is dh: count * ih;
+		local Int is dh: :listHeightPx(list: om:items);
 
 		local Int is strokePx: theme:borderPx(scaleFactor: scale:factor);
 		ctx:fillRect(x: dx, y: dy, w: dw, h: dh, color: theme:menuBg);
@@ -424,27 +475,29 @@ Class of SewNode is Toolbar{
 		local Int is padX: scale:px(pt: 12.0);
 		local Boolean is mainInd: :listHasIndicators(list: om:items);
 
+		local Int is curY: dy;
 		times(count: count, worker: local Function(Int is i){
 			local MenuItemConfig is item: om:items:get(index: i);
-			local Int is iy: dy + i * ih;
+			local Int is rowH: :itemRowHeightPx(item: item);
 			:paintMenuItem(
 				ctx: ctx,
 				item: item,
 				x: dx,
-				y: iy,
+				y: curY,
 				w: dw,
-				h: ih,
+				h: rowH,
 				fpx: fpx,
 				th: th,
 				padX: padX,
 				hovered: (hoverItemIdx == i || openSubMenuIdx == i),
 				reserveInd: mainInd
 			);
-			if({ item:subItems:length() > 0 }, {
-				local Int is ty: iy + (ih - th) / 2;
+			if({ item:kind != MenuItemKind:SEPARATOR && item:subItems:length() > 0 }, {
+				local Int is ty: curY + (rowH - th) / 2;
 				local Int is aw: ctx:measureTextWidth(text: '...', pixelHeight: fpx);
 				ctx:drawText(x: dx + dw - padX - aw, y: ty, text: '...', color: theme:textMuted, pixelHeight: fpx);
 			});
+			curY: curY + rowH;
 		});
 
 		if({ openSubMenuIdx >= 0 && openSubMenuIdx < count }, {
@@ -452,29 +505,31 @@ Class of SewNode is Toolbar{
 			local Int is scount: parentItem:subItems:length();
 			if({ scount > 0 }, {
 				local Int is sdx: dx + dw;
-				local Int is sdy: dy + openSubMenuIdx * ih;
-				local Int is sdh: scount * ih;
+				local Int is sdy: dy + :itemOffsetYPx(list: om:items, idx: openSubMenuIdx);
+				local Int is sdh: :listHeightPx(list: parentItem:subItems);
 				ctx:fillRect(x: sdx, y: sdy, w: dw, h: sdh, color: theme:menuBg);
 				if({ strokePx > 0 }, {
 					ctx:strokeRect(x: sdx, y: sdy, w: dw, h: sdh, color: theme:menuBorder, thickness: strokePx);
 				});
 				local Boolean is subInd: :listHasIndicators(list: parentItem:subItems);
+				local Int is scurY: sdy;
 				times(count: scount, worker: local Function(Int is j){
 					local MenuItemConfig is sub: parentItem:subItems:get(index: j);
-					local Int is siy: sdy + j * ih;
+					local Int is srowH: :itemRowHeightPx(item: sub);
 					:paintMenuItem(
 						ctx: ctx,
 						item: sub,
 						x: sdx,
-						y: siy,
+						y: scurY,
 						w: dw,
-						h: ih,
+						h: srowH,
 						fpx: fpx,
 						th: th,
 						padX: padX,
 						hovered: (hoverSubItemIdx == j),
 						reserveInd: subInd
 					);
+					scurY: scurY + srowH;
 				});
 			});
 		});

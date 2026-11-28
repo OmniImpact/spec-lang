@@ -36,13 +36,19 @@ Class of Dialog is ConflictAlertDialogView{
 			onClick: local Function(){ vm:confirmAlert(); }
 		);
 		:content: Padding(
-			useThemePad: true,
-			padScale: 1.0,
+			padPt: 24.0,
 			child: Column(
-				gapPt: 10.0,
+				gapPt: 14.0,
 				flexFlags: Array([true, false]),
 				children: Array([
-					TextScrap(text: vm:alertMessage, align: HAlign:CENTER, wrap: true) as SewNode,
+					Column(
+						flexFlags: Array([true, false, true]),
+						children: Array([
+							SewNode(),
+							TextScrap(text: vm:alertMessage, align: HAlign:CENTER, wrap: true) as SewNode,
+							SewNode()
+						])
+					) as SewNode,
 					Row(
 						gapPt: 8.0,
 						flexFlags: Array([true, false, false]),

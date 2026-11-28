@@ -7,9 +7,9 @@ Class of SewNode is TableView{
 
 	merge [[String]] is using: [
 		['base', 'suit', KeyCode],
+		['base', 'fabric', DrawContext],
 		['base', 'sew', SewNode],
-		['base', 'scrap', ScrollView],
-		['base', 'scrap', TableBody]
+		['base', 'scrap', [ScrollView, TableBody, TextAlign]]
 	];
 
 	Array of String is columns: Array();
@@ -21,6 +21,11 @@ Class of SewNode is TableView{
 	Boolean is sortable: true;
 	Boolean is autoSort: true;
 	Boolean is expand: false;
+	TextAlign is headerAlign: TextAlign:LEFT;
+	Array of TextAlign is headerAligns: Array();
+	Array of Boolean is shrinkCols: Array();
+	Int is flexCol: -1;
+	Int is maxCellLines: 1;
 	String is emptyText: '';
 	Float is rowHeightPt: 0.0;
 	Float is minWidthPt: 240.0;
@@ -37,6 +42,7 @@ Class of SewNode is TableView{
 	Array of Array of Boolean is hasSortNum: Array();
 	TableBody is bodyNode: TableBody();
 	ScrollView is bodyScroll: ScrollView(child: TableBody());
+	Array of Int is computedColWidthsPx: Array();
 	Int is hoverCol: -1;
 	Int is hoverDividerCol: -1;
 	Int is resizeCol: -1;
@@ -56,6 +62,11 @@ Class of SewNode is TableView{
 		Boolean is sortable: true,
 		Boolean is autoSort: true,
 		Boolean is expand: false,
+		TextAlign is headerAlign: TextAlign:LEFT,
+		Array of TextAlign is headerAligns: Array(),
+		Array of Boolean is shrinkCols: Array(),
+		Int is flexCol: -1,
+		Int is maxCellLines: 1,
 		String is emptyText: '',
 		Float is rowHeightPt: 0.0,
 		Float is minWidthPt: 240.0,
@@ -74,6 +85,11 @@ Class of SewNode is TableView{
 		:sortable: sortable;
 		:autoSort: autoSort;
 		:expand: expand;
+		:headerAlign: headerAlign;
+		:headerAligns: headerAligns;
+		:shrinkCols: shrinkCols;
+		:flexCol: flexCol;
+		:maxCellLines: maxCellLines;
 		:emptyText: emptyText;
 		:rowHeightPt: rowHeightPt;
 		:minWidthPt: minWidthPt;
@@ -105,20 +121,78 @@ Class of SewNode is TableView{
 		:syncBodyState();
 	}
 
-	local Function is syncBodyState(){
+	local Function of Int is baseColWidthPx(Int is colIdx){
+		local Int is baseW: activeScale:px(pt: 110.0);
+		if({ colIdx >= 0 && colIdx < colWidthsPt:length() }, {
+			local Float is wPt: colWidthsPt:get(index: colIdx);
+			if({ wPt > 0.0 }, {
+				local Int is px: activeScale:px(pt: wPt);
+				baseW: if({ px < 36 }, { 36 }, { px });
+			});
+		});
+		return baseW;
+	}
+
+	local Function of Int is shrinkColWidthPx(Int is colIdx){
+		local Int is fontPx: activeScale:px(pt: activeTheme:baseTextPt);
+		local Int is padX: activeScale:px(pt: activeTheme:paddingPt);
+		local Int is rh: :rowHeightPx();
+		local String is hdrStr: if({ colIdx >= 0 && colIdx < columns:length() }, { columns:get(index: colIdx) }, { '' });
+		local Int is maxW: DrawContext:measureWidth(text: hdrStr, pixelHeight: fontPx) + fontPx / 3 + padX;
+		local Int is ri: 0;
+		while({ ri < rows:length() }, {
+			local Boolean is hasWgt: false;
+			if({ ri < hasCellWidget:length() }, {
+				local Array of Boolean is hb: hasCellWidget:get(index: ri);
+				if({ colIdx < hb:length() && hb:get(index: colIdx) }, { hasWgt: true; });
+			});
+			if({ hasWgt }, {
+				local SewNode is cwgt: cellWidgets:get(index: ri):get(index: colIdx);
+				cwgt:applyTheme(theme: activeTheme);
+				cwgt:setScale(scale: activeScale);
+				local Size is csz: cwgt:measure(c: Constraints(minW: 0, maxW: 1000, minH: 0, maxH: rh));
+				local Int is ww: csz:width + 8;
+				if({ ww > maxW }, { maxW: ww; });
+			}, {
+				local Array of String is r: rows:get(index: ri);
+				if({ colIdx < r:length() }, {
+					local String is ct: r:get(index: colIdx);
+					if({ ct != '' }, {
+						local Int is tw: DrawContext:measureWidth(text: ct, pixelHeight: fontPx) + padX;
+						if({ tw > maxW }, { maxW: tw; });
+					});
+				});
+			});
+			ri: ri + 1;
+		});
+		return if({ maxW < 28 }, { 28 }, { maxW });
+	}
+
+	local Function is syncBodyState(Int is availInnerW: 0){
 		:bodyNode:columns: columns;
 		:bodyNode:rows: rows;
 		:bodyNode:cellWidgets: cellWidgets;
 		:bodyNode:hasCellWidget: hasCellWidget;
 		:bodyNode:rowHeight: :rowHeightPx();
+		:bodyNode:maxCellLines: maxCellLines;
 		:bodyNode:selectedIndex: selectedIndex;
 		:bodyNode:emptyText: emptyText;
 		local Array of Int is cwPx: Array();
+		local Int is otherW: 0;
 		local Int is i: 0;
 		while({ i < columns:length() }, {
-			cwPx:add(item: :colWidthPx(colIdx: i));
+			local Boolean is doShrink: (i < shrinkCols:length() && shrinkCols:get(index: i));
+			local Int is w: if({ doShrink }, { :shrinkColWidthPx(colIdx: i) }, { :baseColWidthPx(colIdx: i) });
+			cwPx:add(item: w);
+			if({ i != flexCol }, { otherW: otherW + w; });
 			i: i + 1;
 		});
+		if({ flexCol >= 0 && flexCol < cwPx:length() && availInnerW > 0 }, {
+			local Int is remW: availInnerW - otherW;
+			local Int is minFlexW: activeScale:px(pt: 60.0);
+			cwPx:set(index: flexCol, item: if({ remW > minFlexW }, { remW }, { minFlexW }));
+		});
+		:computedColWidthsPx: cwPx;
 		:bodyNode:colWidthsPx: cwPx;
 	}
 
@@ -236,15 +310,10 @@ Class of SewNode is TableView{
 	}
 
 	local Function of Int is colWidthPx(Int is colIdx){
-		local Int is baseW: activeScale:px(pt: 110.0);
-		if({ colIdx >= 0 && colIdx < colWidthsPt:length() }, {
-			local Float is wPt: colWidthsPt:get(index: colIdx);
-			if({ wPt > 0.0 }, {
-				local Int is px: activeScale:px(pt: wPt);
-				baseW: if({ px < 36 }, { 36 }, { px });
-			});
+		if({ colIdx >= 0 && colIdx < computedColWidthsPx:length() }, {
+			return computedColWidthsPx:get(index: colIdx);
 		});
-		return baseW;
+		return :baseColWidthPx(colIdx: colIdx);
 	}
 
 	local Function of Int is dividerHitAt(Int is x, Int is y){
@@ -465,9 +534,9 @@ Class of SewNode is TableView{
 		local Int is innerY: bounds:y + bw + rh;
 		local Int is innerW: if({ bounds:width > bw * 2 }, { bounds:width - bw * 2 }, { 0 });
 		local Int is innerH: if({ bounds:height > bw * 2 + rh }, { bounds:height - bw * 2 - rh }, { 0 });
+		:syncBodyState(availInnerW: innerW);
 		bodyScroll:measure(c: Constraints(minW: innerW, maxW: innerW, minH: 0, maxH: innerH));
 		bodyScroll:arrange(bounds: Rect(x: innerX, y: innerY, width: innerW, height: innerH));
-		:syncBodyState();
 	}
 
 	replace Function is paint(DrawContext is ctx){
@@ -493,11 +562,14 @@ Class of SewNode is TableView{
 		local Int is fontPx: activeScale:px(pt: activeTheme:baseTextPt);
 		local Int is padX: activeScale:px(pt: activeTheme:paddingPt);
 
-		:syncBodyState();
+		:syncBodyState(availInnerW: innerW);
 		ctx:setClip(x: innerX, y: innerY, w: innerW, h: innerH);
 
 		# Sticky Header row
 		local Int is hdrH: if({ rh < innerH }, { rh }, { innerH });
+		local Int is bodyH: if({ innerH > hdrH }, { innerH - hdrH }, { 0 });
+		bodyScroll:measure(c: Constraints(minW: innerW, maxW: innerW, minH: 0, maxH: bodyH));
+		bodyScroll:arrange(bounds: Rect(x: innerX, y: innerY + hdrH, width: innerW, height: bodyH));
 		ctx:fillRect(x: innerX, y: innerY, w: innerW, h: hdrH, color: activeTheme:hoverBg);
 		local Int is cx: innerX - bodyScroll:scrollX;
 		local Int is ci: 0;
@@ -511,10 +583,22 @@ Class of SewNode is TableView{
 				local String is ind: if({ sortAscending }, { String:fromCodePoint(code: 9652) }, { String:fromCodePoint(code: 9662) });
 				colText: colText . ' ' . ind;
 			});
+			local TextAlign is colAlign: if({ ci < headerAligns:length() }, { headerAligns:get(index: ci) }, { headerAlign });
 			local Int is cellPad: padX / 2;
+			local Int is textX: cx + cellPad;
+			if({ colAlign != TextAlign:LEFT }, {
+				local Int is hdrW: ctx:measureTextWidth(text: colText, pixelHeight: fontPx, bold: true);
+				if({ colAlign == TextAlign:CENTER }, {
+					local Int is centeredX: cx + (cw - hdrW) / 2;
+					if({ centeredX > textX }, { textX: centeredX; });
+				}, {
+					local Int is rightX: cx + cw - cellPad - hdrW;
+					if({ rightX > textX }, { textX: rightX; });
+				});
+			});
 			ctx:setClip(x: cx, y: innerY, w: cw, h: hdrH);
 			ctx:drawText(
-				x: cx + cellPad,
+				x: textX,
 				y: innerY + (hdrH - fontPx) / 2,
 				text: colText,
 				color: activeTheme:textPrimary,

@@ -43,6 +43,7 @@ Class of SewNode is Popover{
 	Int is pinnedY: 0;
 	Int is lastPtrX: -1;
 	Int is lastPtrY: -1;
+	Boolean is popupFocused: false;
 	Rect is popupRect: Rect();
 	Int is lastViewW: 0;
 	Int is lastViewH: 0;
@@ -98,11 +99,42 @@ Class of SewNode is Popover{
 				:resizeMode: 0;
 				:hoverResizeMode: 0;
 				:hasPinnedPos: false;
+				:clearPopupFocus();
 			});
 			local Function is cb: onOpenChange;
 			cb(open);
 			invalidate();
 		});
+	}
+
+	local Function of Boolean is hasFocusInPopup(){
+		if({ !open }, { return false; });
+		if({ popupFocused }, { return true; });
+		local Array of SewNode is focusables: Array();
+		:popupRoot():collectFocusables(out: focusables);
+		local Int is i: 0;
+		while({ i < focusables:length() }, {
+			local SewNode is fn: focusables:get(index: i);
+			if({ fn:isFocused() }, { return true; });
+			i: i + 1;
+		});
+		return false;
+	}
+
+	local Function is clearPopupFocus(){
+		:popupFocused: false;
+		local Array of SewNode is focusables: Array();
+		:popupRoot():collectFocusables(out: focusables);
+		local Int is i: 0;
+		while({ i < focusables:length() }, {
+			local SewNode is fn: focusables:get(index: i);
+			if({ fn:isFocused() }, { fn:setFocused(next: false); });
+			i: i + 1;
+		});
+	}
+
+	Function is toggle(){
+		:setOpen(next: !open);
 	}
 
 
@@ -252,12 +284,12 @@ Class of SewNode is Popover{
 	}
 
 	replace Function of Boolean is onScroll(Int is deltaY){
-		if({ open && :popupRoot():onScroll(deltaY: deltaY) }, { return true; });
+		if({ open && popupRect:contains(px: lastPtrX, py: lastPtrY) && :popupRoot():onScroll(deltaY: deltaY) }, { return true; });
 		return anchor:onScroll(deltaY: deltaY);
 	}
 
 	replace Function of Boolean is onScrollX(Int is deltaX){
-		if({ open && :popupRoot():onScrollX(deltaX: deltaX) }, { return true; });
+		if({ open && popupRect:contains(px: lastPtrX, py: lastPtrY) && :popupRoot():onScrollX(deltaX: deltaX) }, { return true; });
 		return anchor:onScrollX(deltaX: deltaX);
 	}
 
@@ -326,6 +358,7 @@ Class of SewNode is Popover{
 
 	replace Function of Boolean is onPointerClickMod(Int is x, Int is y, Int is mods: 0){
 		if({ anchor:containsPoint(x: x, y: y) }, {
+			:clearPopupFocus();
 			local Boolean is handled: anchor:onPointerClickMod(x: x, y: y, mods: mods);
 			if({ toggleOnAnchorClick }, {
 				:setOpen(next: !open);
@@ -365,7 +398,7 @@ Class of SewNode is Popover{
 		if({ open && popupRect:contains(px: x, py: y) }, {
 			return :popupRoot():onPointerDrag(x: x, y: y, mods: mods);
 		});
-		return false;
+		return anchor:onPointerDrag(x: x, y: y, mods: mods);
 	}
 
 	replace Function of Boolean is onPointerUp(Int is x, Int is y){
@@ -377,7 +410,7 @@ Class of SewNode is Popover{
 		if({ open && popupRect:contains(px: x, py: y) }, {
 			return :popupRoot():onPointerUp(x: x, y: y);
 		});
-		return false;
+		return anchor:onPointerUp(x: x, y: y);
 	}
 
 	replace Function of Boolean is closePopupsOutside(Int is x, Int is y){
@@ -391,6 +424,7 @@ Class of SewNode is Popover{
 
 	replace Function of Boolean is onOverlayPointerClickMod(Int is x, Int is y, Int is mods: 0){
 		if({ open && :inGrip(x: x, y: y) }, {
+			:popupFocused: true;
 			:dragging: true;
 			:dragStartPtrX: x;
 			:dragStartPtrY: y;
@@ -401,6 +435,7 @@ Class of SewNode is Popover{
 		});
 		local Int is re: :hitResizeEdge(x: x, y: y);
 		if({ re != 0 }, {
+			:popupFocused: true;
 			:resizeMode: re;
 			:resizeStartPtrX: x;
 			:resizeStartPtrY: y;
@@ -415,9 +450,11 @@ Class of SewNode is Popover{
 			return true;
 		});
 		if({ open && popupRect:contains(px: x, py: y) }, {
+			:popupFocused: true;
 			:popupRoot():onPointerClickMod(x: x, y: y, mods: mods);
 			return true;
 		});
+		:clearPopupFocus();
 		return false;
 	}
 
@@ -490,14 +527,14 @@ Class of SewNode is Popover{
 	}
 
 	replace Function of Boolean is onKey(Int is key, Int is mods){
-		if({ open }, {
+		if({ :hasFocusInPopup() }, {
 			return :popupRoot():onKey(key: key, mods: mods);
 		});
 		return anchor:onKey(key: key, mods: mods);
 	}
 
 	replace Function of Boolean is onText(String is ch, Int is mods){
-		if({ open }, {
+		if({ :hasFocusInPopup() }, {
 			return :popupRoot():onText(ch: ch, mods: mods);
 		});
 		return anchor:onText(ch: ch, mods: mods);

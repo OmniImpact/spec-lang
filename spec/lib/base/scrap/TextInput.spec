@@ -16,7 +16,9 @@ Class of SewNode is TextInput{
 		['base', 'scrap', Clickable],
 		['base', 'scrap', Label],
 		['base', 'scrap', ScrollView],
-		['base', 'scrap', TextEditBridge]
+		['base', 'scrap', TextEditBridge],
+		['base', 'scrap', TextEditOp],
+		['base', 'scrap', UndoHistory]
 	];
 
 	held String is ICON_SEARCH_SVG: "<svg viewBox=\"0 0 16 16\"><circle cx=\"7\" cy=\"7\" r=\"4.5\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"1.6\"/><path d=\"M10.5 10.5L14 14\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"1.6\" stroke-linecap=\"round\"/></svg>";
@@ -48,6 +50,7 @@ Class of SewNode is TextInput{
 	Int is clickStreak: 0;
 	Int is lastClickPos: -1;
 	Time is clock: Time();
+	UndoHistory is history: UndoHistory(maxSteps: 20);
 	Float is minWidthPt: 0.0;
 	Float is heightPt: 0.0;
 	Boolean is expand: false;
@@ -214,10 +217,29 @@ Class of SewNode is TextInput{
 		});
 	}
 
-	local Function is cutSelection(){
-		if({ !:hasSelection() }, { return; });
-		:copySelection();
-		:deleteSelection();
+	local Function is applyEdit(Int is start, Int is end, String is inserted, Int is kind){
+		local Int is s0: Math:clamp(val: start, minVal: 0, maxVal: text:length());
+		local Int is s1: Math:clamp(val: end, minVal: s0, maxVal: text:length());
+		local String is deleted: text:substring(start: s0, end: s1);
+		if({ deleted == '' && inserted == '' }, { return; });
+		local Int is prevCur: cursorPos;
+		local Int is prevAnc: selAnchor;
+		:text: text:substring(start: 0, end: s0) . inserted . text:substring(start: s1, end: text:length());
+		:cursorPos: s0 + inserted:length();
+		:selAnchor: cursorPos;
+		history:record(op: TextEditOp(
+			offset: s0,
+			deletedText: deleted,
+			insertedText: inserted,
+			kind: kind,
+			beforeCursor: prevCur,
+			beforeAnchor: prevAnc,
+			afterCursor: cursorPos,
+			afterAnchor: selAnchor
+		));
+	}
+
+	local Function is notifyEdited(){
 		:caretVisible: true;
 		:caretBlinkMs: 0;
 		local Function is cb: onChange;
@@ -226,31 +248,81 @@ Class of SewNode is TextInput{
 		invalidate();
 	}
 
+	Function of UndoHistory is undoHistory(){
+		return history;
+	}
+
+	Function is setUndoLimit(Int is maxSteps){
+		history:setLimit(maxSteps: maxSteps);
+	}
+
+	Function is setUndoPauseMs(Int is ms){
+		history:setPauseMs(ms: ms);
+	}
+
+	Function is clearUndoHistory(){
+		history:clear();
+	}
+
+	Function of Boolean is canUndo(){
+		return history:canUndo();
+	}
+
+	Function of Boolean is canRedo(){
+		return history:canRedo();
+	}
+
+	Function of Boolean is undo(){
+		if({ !history:canUndo() }, { return false; });
+		local TextEditOp is op: history:stepUndo();
+		local Int is s0: Math:clamp(val: op:offset, minVal: 0, maxVal: text:length());
+		local Int is s1: Math:clamp(val: s0 + op:insertedText:length(), minVal: s0, maxVal: text:length());
+		:text: text:substring(start: 0, end: s0) . op:deletedText . text:substring(start: s1, end: text:length());
+		:cursorPos: Math:clamp(val: op:beforeCursor, minVal: 0, maxVal: text:length());
+		:selAnchor: Math:clamp(val: op:beforeAnchor, minVal: 0, maxVal: text:length());
+		:notifyEdited();
+		return true;
+	}
+
+	Function of Boolean is redo(){
+		if({ !history:canRedo() }, { return false; });
+		local TextEditOp is op: history:stepRedo();
+		local Int is s0: Math:clamp(val: op:offset, minVal: 0, maxVal: text:length());
+		local Int is s1: Math:clamp(val: s0 + op:deletedText:length(), minVal: s0, maxVal: text:length());
+		:text: text:substring(start: 0, end: s0) . op:insertedText . text:substring(start: s1, end: text:length());
+		:cursorPos: Math:clamp(val: op:afterCursor, minVal: 0, maxVal: text:length());
+		:selAnchor: Math:clamp(val: op:afterAnchor, minVal: 0, maxVal: text:length());
+		:notifyEdited();
+		return true;
+	}
+
+	Function is restoreHistoryIndex(Int is index){
+		local Int is target: Math:clamp(val: index, minVal: 0, maxVal: history:count());
+		while({ history:cursor > target }, { :undo(); });
+		while({ history:cursor < target }, { :redo(); });
+	}
+
+	local Function is cutSelection(){
+		if({ !:hasSelection() }, { return; });
+		:copySelection();
+		:applyEdit(start: :selStart(), end: :selEnd(), inserted: '', kind: 0);
+		:notifyEdited();
+	}
+
 	local Function is pasteText(){
 		local String is clip: TextEditBridge:shared:readClipboard();
 		if({ clip == '' }, { return; });
-		if({ :hasSelection() }, { :deleteSelection(); });
-		local Int is cPos: cursorPos;
-		if({ cPos < 0 }, { cPos: 0; });
-		if({ cPos > text:length() }, { cPos: text:length(); });
-		:text: text:substring(start: 0, end: cPos) . clip . text:substring(start: cPos, end: text:length());
-		:cursorPos: cPos + clip:length();
-		:selAnchor: cursorPos;
-		:caretVisible: true;
-		:caretBlinkMs: 0;
-		local Function is cb: onChange;
-		cb(text);
-		:refreshAutocomplete();
-		invalidate();
+		local Int is s0: if({ :hasSelection() }, { :selStart() }, { cursorPos });
+		local Int is s1: if({ :hasSelection() }, { :selEnd() }, { cursorPos });
+		:applyEdit(start: s0, end: s1, inserted: clip, kind: 0);
+		:notifyEdited();
 	}
 
 	local Function is deleteSelection(){
 		local Int is s0: :selStart();
 		local Int is s1: :selEnd();
 		if({ s1 <= s0 }, { return; });
-		:text: text:substring(start: 0, end: s0) . text:substring(start: s1, end: text:length());
-		:cursorPos: s0;
-		:selAnchor: s0;
+		:applyEdit(start: s0, end: s1, inserted: '', kind: 0);
 	}
 
 	Function is setText(String is next){
@@ -729,6 +801,14 @@ Class of SewNode is TextInput{
 				:pasteText();
 				return true;
 			});
+			if({ key == 122 || key == 90 || key == 26 }, {
+				if({ (mods & 1) != 0 }, { :redo(); }, { :undo(); });
+				return true;
+			});
+			if({ key == 121 || key == 89 || key == 25 }, {
+				:redo();
+				return true;
+			});
 			return false;
 		});
 		if({ acOpen }, {
@@ -831,45 +911,22 @@ Class of SewNode is TextInput{
 		if({ key == KeyCode:BACKSPACE }, {
 			if({ :hasSelection() }, {
 				:deleteSelection();
-				:caretVisible: true;
-				:caretBlinkMs: 0;
-				local Function is cb: onChange;
-				cb(text);
-				:refreshAutocomplete();
-				invalidate();
+				:notifyEdited();
 			}, {
 			if({ cursorPos > 0 }, {
-				:text: text:substring(start: 0, end: cursorPos - 1) . text:substring(start: cursorPos, end: text:length());
-				:cursorPos: cursorPos - 1;
-				:clearSelection();
-				:caretVisible: true;
-				:caretBlinkMs: 0;
-				local Function is cb: onChange;
-				cb(text);
-				:refreshAutocomplete();
-				invalidate();
+				:applyEdit(start: cursorPos - 1, end: cursorPos, inserted: '', kind: 2);
+				:notifyEdited();
 			}); });
 			return true;
 		});
 		if({ key == KeyCode:DELETE }, {
 			if({ :hasSelection() }, {
 				:deleteSelection();
-				:caretVisible: true;
-				:caretBlinkMs: 0;
-				local Function is cb: onChange;
-				cb(text);
-				:refreshAutocomplete();
-				invalidate();
+				:notifyEdited();
 			}, {
 			if({ cursorPos < text:length() }, {
-				:text: text:substring(start: 0, end: cursorPos) . text:substring(start: cursorPos + 1, end: text:length());
-				:clearSelection();
-				:caretVisible: true;
-				:caretBlinkMs: 0;
-				local Function is cb: onChange;
-				cb(text);
-				:refreshAutocomplete();
-				invalidate();
+				:applyEdit(start: cursorPos, end: cursorPos + 1, inserted: '', kind: 3);
+				:notifyEdited();
 			}); });
 			return true;
 		});
@@ -883,19 +940,11 @@ Class of SewNode is TextInput{
 
 	replace Function of Boolean is onText(String is ch, Int is mods){
 		if({ !focused || ch == '' }, { return false; });
-		if({ :hasSelection() }, { :deleteSelection(); });
-		local Int is cPos: cursorPos;
-		if({ cPos < 0 }, { cPos: 0; });
-		if({ cPos > text:length() }, { cPos: text:length(); });
-		:text: text:substring(start: 0, end: cPos) . ch . text:substring(start: cPos, end: text:length());
-		:cursorPos: cPos + ch:length();
-		:selAnchor: cursorPos;
-		:caretVisible: true;
-		:caretBlinkMs: 0;
-		local Function is cb: onChange;
-		cb(text);
-		:refreshAutocomplete();
-		invalidate();
+		local Int is s0: if({ :hasSelection() }, { :selStart() }, { cursorPos });
+		local Int is s1: if({ :hasSelection() }, { :selEnd() }, { cursorPos });
+		local Int is editKind: if({ s1 > s0 }, { 0 }, { 1 });
+		:applyEdit(start: s0, end: s1, inserted: ch, kind: editKind);
+		:notifyEdited();
 		return true;
 	}
 

@@ -146,7 +146,7 @@ Class of SewNode is Clickable{
 	}
 
 	replace Function of Size is measure(Constraints is c){
-		local Float is pxPt: if({ compact }, { 0.0 }, { if({ padXPt > 0.0 }, { padXPt }, { activeTheme:paddingMediumPt }) });
+		local Float is pxPt: if({ padXPt > 0.0 }, { padXPt }, { if({ compact }, { 4.0 }, { activeTheme:paddingMediumPt }) });
 		local Int is padPx: activeScale:px(pt: pxPt * 2.0);
 		local Int is minW: if({ hasWidthUnit }, { :unitPx(unit: widthUnit) }, {
 			if({ compact }, {
@@ -184,7 +184,7 @@ Class of SewNode is Clickable{
 	replace Function is arrange(Rect is bounds){
 		layoutBounds: bounds;
 		if({ hasChild }, {
-			local Float is pxPt: if({ compact }, { 0.0 }, { if({ padXPt > 0.0 }, { padXPt }, { activeTheme:paddingMediumPt }) });
+			local Float is pxPt: if({ padXPt > 0.0 }, { padXPt }, { if({ compact }, { 4.0 }, { activeTheme:paddingMediumPt }) });
 			local Int is padOne: activeScale:px(pt: pxPt);
 			local Int is cw: if({ bounds:width > padOne * 2 }, { bounds:width - padOne * 2 }, { bounds:width });
 			local Int is cx: if({ bounds:width > padOne * 2 }, { bounds:x + padOne }, { bounds:x });
