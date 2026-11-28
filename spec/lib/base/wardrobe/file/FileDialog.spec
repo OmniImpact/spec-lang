@@ -1148,11 +1148,7 @@ Class is FileDialog{
 		:bindTextBridge();
 		:rebuildContent();
 		:loadDirectory(dirPath: initialDir);
-		if({ saveMode:current() }, {
-			:setFocusTarget(target: nameInput);
-		}, {
-			:setFocusTarget(target: fileGrid);
-		});
+		:setFocusTarget(target: fileGrid);
 		:paintDialog();
 	}
 

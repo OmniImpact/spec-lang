@@ -2494,15 +2494,6 @@ long long spec_pal_window_open_ex(long long title_cstr, long long width, long lo
     w->width = req_w;
     w->height = req_h;
     w->scale_milli = _spec_win32_compute_scale_milli(hwnd);
-    if (w->scale_milli > 1000) {
-        int scaled_w = (req_w * w->scale_milli + 500) / 1000;
-        int scaled_h = (req_h * w->scale_milli + 500) / 1000;
-        RECT s_rc = { 0, 0, scaled_w, scaled_h };
-        AdjustWindowRectEx(&s_rc, style, FALSE, 0);
-        w->width = scaled_w;
-        w->height = scaled_h;
-        SetWindowPos(hwnd, NULL, 0, 0, s_rc.right - s_rc.left, s_rc.bottom - s_rc.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
-    }
 
     SetWindowLongPtrW(hwnd, GWLP_USERDATA, (LONG_PTR)w);
     ShowWindow(hwnd, SW_SHOW);

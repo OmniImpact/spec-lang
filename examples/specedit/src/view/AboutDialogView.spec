@@ -20,6 +20,7 @@ Class of Dialog is AboutDialogView{
 		:open: vm:open;
 		:widthPt: vm:widthPt;
 		:heightPt: vm:heightPt;
+		:hasContent: true;
 		:onTick: local Function(Int is nowMs){ vm:stepStats(nowMs: nowMs); };
 		:content: Center(
 			child: Column(
