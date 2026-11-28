@@ -388,7 +388,7 @@ Class of SewNode is TableBody{
 		local Int is rIdx: :rowAtPoint(x: x, y: y);
 		if({ rIdx < 0 }, { return false; });
 		local Int is nowMs: clickClock:monotonicMs();
-		local Boolean is isDouble: (rIdx == lastClickRow) && ((nowMs - lastClickMs) <= 450);
+		local Boolean is isDouble: (rIdx == lastClickRow) && ((nowMs - lastClickMs) <= 500);
 		:lastClickRow: rIdx;
 		:lastClickMs: nowMs;
 		:selectedIndex: rIdx;

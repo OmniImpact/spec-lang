@@ -148,6 +148,8 @@ Class is SuitWindow{
 	Function is setIcon(Int is pixelsAddr, Int is width, Int is height){ native:setIcon(pixelsAddr: pixelsAddr, width: width, height: height); }
 	Function is setClipboard(String is text){ native:setClipboard(text: text); }
 	Function of String is getClipboard(){ return native:getClipboard(); }
+	Function is setInterceptClose(Boolean is enabled){ native:setInterceptClose(enabled: enabled); }
+	Function of Boolean is consumeCloseRequested(){ return native:consumeCloseRequested(); }
 
 	## Presents [canvas] pixels to the window surface.
 	Function of Boolean is present(SuitCanvas is canvas){

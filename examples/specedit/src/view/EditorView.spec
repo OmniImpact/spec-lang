@@ -314,7 +314,10 @@ Class of BaseView is EditorView{
 			hasFileDialog: true,
 			contextMenu: vm:contextMenu,
 			onTick: local Function(Int is nowMs){ vm:stepFileMonitor(nowMs: nowMs); },
-			onKey: local Function of Boolean(Int is key, Int is mods){ vm:handleShortcut(key: key, mods: mods) }
+			onKey: local Function of Boolean(Int is key, Int is mods){ vm:handleShortcut(key: key, mods: mods) },
+			interceptClose: true,
+			closeOnEscape: false,
+			onCloseRequest: local Function of Boolean(){ vm:requestWindowClose() }
 		);
 		container:addDialog(d: SettingsDialogView(vm: vm:settingsVm));
 		container:addDialog(d: ConflictAlertDialogView(vm: vm:conflictVm));

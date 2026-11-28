@@ -20,14 +20,15 @@ Class of Dialog is ConflictAlertDialogView{
 		:vm: vm;
 		:title: vm:alertTitle:current();
 		:open: vm:alertOpen;
-		:widthPt: 350.0;
-		:heightPt: 128.0;
-		:minWidthPt: 300.0;
-		:minHeightPt: 112.0;
+		:widthPt: 380.0;
+		:heightPt: 156.0;
+		:minWidthPt: 320.0;
+		:minHeightPt: 136.0;
 		:hasContent: true;
 		:cancelBtn: ScrapButton(
 			label: SpecEditStrings:CONFLICT_CANCEL,
 			minWidthPt: 68.0,
+			enabled: vm:alertShowCancel:current(),
 			onClick: local Function(){ vm:dismissAlert(); }
 		);
 		:confirmBtn: ScrapButton(
@@ -80,8 +81,8 @@ Class of Dialog is ConflictAlertDialogView{
 		signalBag:track(
 			slot: 'alert_show_cancel',
 			emitter: vm:alertShowCancel,
-			collector: vm:alertShowCancel:collect(onEmit: local Function(Boolean is show){
-				cancelBtn:setEnabled(next: show);
+			collector: vm:alertShowCancel:collect(onEmit: local Function(){
+				cancelBtn:setEnabled(next: vm:alertShowCancel:current());
 				:isDirty: true;
 			})
 		);

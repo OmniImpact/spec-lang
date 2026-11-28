@@ -82,6 +82,9 @@ Class of SewNode is ToolkitContainer{
 	Function is onDispose: local Function(){};
 	Function is onTick: local Function(Int is _nowMs){};
 	Function of Boolean is onAppKey: local Function of Boolean(Int is key, Int is mods){ false };
+	Boolean is interceptClose: false;
+	Boolean is closeOnEscape: true;
+	Function of Boolean is onCloseRequest: local Function of Boolean(){ true };
 
 	replace Function is init(
 		TextEmitter is title: TextEmitter(initial: 'Suit'),
@@ -108,7 +111,10 @@ Class of SewNode is ToolkitContainer{
 		Function is onFrame: local Function(VulkanSurface is s, Int is elapsedMs, Int is width, Int is height){},
 		Function is onDispose: local Function(){},
 		Function is onTick: local Function(Int is _nowMs){},
-		Function of Boolean is onKey: local Function of Boolean(Int is key, Int is mods){ false }
+		Function of Boolean is onKey: local Function of Boolean(Int is key, Int is mods){ false },
+		Boolean is interceptClose: false,
+		Boolean is closeOnEscape: true,
+		Function of Boolean is onCloseRequest: local Function of Boolean(){ true }
 	){
 		:title: title;
 		:iconSvg: iconSvg;
@@ -139,6 +145,9 @@ Class of SewNode is ToolkitContainer{
 		:onDispose: onDispose;
 		:onTick: onTick;
 		:onAppKey: onKey;
+		:interceptClose: interceptClose;
+		:closeOnEscape: closeOnEscape;
+		:onCloseRequest: onCloseRequest;
 		:applyTheme(theme: theme);
 	}
 
@@ -506,6 +515,7 @@ Class of SewNode is ToolkitContainer{
 		});
 
 		scale: Scale(factor: win:scaleFactor() * uiZoom);
+		if({ interceptClose }, { win:setInterceptClose(enabled: true); });
 		if({ iconSvg != '' }, {
 			local Int is iconPx: scale:px(pt: 32.0);
 			if({ iconPx < 32 }, { iconPx: 32; });
@@ -636,6 +646,16 @@ Class of SewNode is ToolkitContainer{
 		});
 
 		local Boolean is hadActivity: isDirty;
+		if({ running:current() && interceptClose && win:consumeCloseRequested() }, {
+			hadActivity: true;
+			local Function of Boolean is closeFn: onCloseRequest;
+			if({ closeFn() }, {
+				closedByWm: true;
+				running:emit(value: false);
+			}, {
+				:isDirty: true;
+			});
+		});
 		local Int is curMods: win:mods();
 		if({ running:current() }, {
 			local Int is key: win:nextKey();
@@ -646,7 +666,14 @@ Class of SewNode is ToolkitContainer{
 						contextMenu:close();
 						:isDirty: true;
 					}, {
-						running:emit(value: false);
+						if({ closeOnEscape }, {
+							local Function of Boolean is escCloseFn: onCloseRequest;
+							if({ !interceptClose || escCloseFn() }, {
+								running:emit(value: false);
+							}, {
+								:isDirty: true;
+							});
+						});
 					});
 				}, {
 					local Function of Boolean is appKeyFn: onAppKey;

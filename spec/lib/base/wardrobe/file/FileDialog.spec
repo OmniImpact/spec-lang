@@ -14,10 +14,11 @@ Class is FileDialog{
 		['base', 'struct', Array],
 		['base', 'signal', [BoolEmitter, TextEmitter, SignalBag]],
 		['base', 'suit', [SuitWindow, SuitCanvas, KeyCode, KeyMod]],
-		['base', 'sew', [SewNode, FocusNav, CursorShape, Constraints, Rect, Scale, Pt, Column, Row, Padding, ZStack]],
+		['base', 'sew', [SewNode, FocusNav, CursorShape, Constraints, Rect, Scale, Pt, Column, Row, Padding, ZStack, HAlign]],
 		['base', 'sew', 'grid', [GridFlexH, GridFlexPanel]],
 		['base', 'fabric', [Theme, ThemePreset, DrawContext]],
-		['base', 'scrap', [ScrapPanel, ScrapButton, TextInput, Label, SelectDropdown, TableView, Tooltip, TextEditBridge]],
+		['base', 'scrap', [ScrapPanel, ScrapButton, TextInput, Label, SelectDropdown, TableView, Tooltip, TextEditBridge, Dialog, DialogButton]],
+		['base', 'scrap', 'text', TextScrap],
 		['base', 'scrap', 'menu', [MenuItemConfig, MenuContext]],
 		['base', 'wardrobe', 'file', [FilePinnedLocations, FilePinnedPane]]
 	];
@@ -71,6 +72,8 @@ Class is FileDialog{
 	String is statusMessage: '';
 	Boolean is newFolderOpen: false;
 	String is overwritePendingPath: '';
+	Dialog is overwriteDialog: Dialog();
+	BoolEmitter is overwriteDialogOpen: BoolEmitter(initial: false);
 
 	Int is dragRowCandidate: -1;
 	Int is dragStartX: 0;
@@ -78,6 +81,9 @@ Class is FileDialog{
 	Boolean is isDraggingFolder: false;
 	String is dragFolderName: '';
 	String is dragFolderPath: '';
+	Time is dirClickClock: Time();
+	Int is lastDirClickRow: -1;
+	Int is lastDirClickMs: 0;
 
 	MenuContext is contextMenu: MenuContext();
 	ScrapButton is backBtn: ScrapButton();
@@ -684,39 +690,6 @@ Class is FileDialog{
 			colFlex:add(item: false);
 		});
 
-		if({ overwritePendingPath != '' }, {
-			local Row is owRow: Row(
-				children: Array([
-					Label(text: 'File exists. Overwrite "' . :dirLabelOf(p: overwritePendingPath) . '"?') as SewNode,
-					ScrapPanel(bgColor: 0, useThemeBg: false, heightPt: 1.0) as SewNode,
-					ScrapButton(
-						label: 'Overwrite',
-						selected: true,
-						minWidthPt: 76.0,
-						heightPt: 22.0,
-						onClick: local Function(){
-							local String is confirmed: overwritePendingPath;
-							:overwritePendingPath: '';
-							:completeWithPaths(paths: Array([confirmed]));
-						}
-					) as SewNode,
-					ScrapButton(
-						label: 'Cancel',
-						minWidthPt: 60.0,
-						heightPt: 22.0,
-						onClick: local Function(){
-							:overwritePendingPath: '';
-							:rebuildContent();
-						}
-					) as SewNode
-				]),
-				flexFlags: Array([false, true, false, false]),
-				gapPt: 6.0
-			);
-			colItems:add(item: Padding(left: scale:px(pt: 6.0), right: scale:px(pt: 6.0), top: scale:px(pt: 3.0), bottom: scale:px(pt: 3.0), shrinkToChild: false, child: owRow) as SewNode);
-			colFlex:add(item: false);
-		});
-
 		if({ statusMessage != '' }, {
 			colItems:add(item: Padding(
 				left: scale:px(pt: 6.0),
@@ -790,8 +763,10 @@ Class is FileDialog{
 
 	local Function of Boolean is canConfirm(){
 		if({ directoryMode:current() }, { return true; });
-		if({ saveMode:current() }, { return fileName != ''; });
-		return fileName != '' || selectedPaths:length() > 0;
+		if({ saveMode:current() }, { return fileName:trim() != ''; });
+		if({ fileName:trim() != '' || selectedPaths:length() > 0 }, { return true; });
+		local Int is srow: fileGrid:selectedIndex;
+		return srow >= 0 && srow < entryIsDir:length() && entryIsDir:get(index: srow);
 	}
 
 	local Function of Boolean is matchesFilter(String is name){
@@ -997,6 +972,8 @@ Class is FileDialog{
 		:statusMessage: '';
 		:dragRowCandidate: -1;
 		:isDraggingFolder: false;
+		:lastDirClickRow: -1;
+		:lastDirClickMs: 0;
 
 		fileGrid:setSelectedIndex(index: -1);
 		fileGrid:setRows(next: gridRows);
@@ -1005,11 +982,28 @@ Class is FileDialog{
 		i: 0;
 		while({ i < entryNames:length() }, {
 			if({ entryIsDir:get(index: i) }, {
+				local Int is rowIdx: i;
 				local String is dirLabel: entryNames:get(index: i);
 				fileGrid:setCellWidget(
 					row: i,
 					col: 0,
-					widget: ScrapButton(label: dirLabel, compact: true, expand: true) as SewNode
+					widget: ScrapButton(
+						label: dirLabel,
+						compact: true,
+						expand: true,
+						onClick: local Function(){
+							local Int is nowMs: dirClickClock:monotonicMs();
+							local Boolean is isDouble: (rowIdx == lastDirClickRow) && ((nowMs - lastDirClickMs) <= 500);
+							:lastDirClickRow: rowIdx;
+							:lastDirClickMs: nowMs;
+							fileGrid:setSelectedIndex(index: rowIdx);
+							if({ isDouble }, {
+								:onGridDoubleClick(idx: rowIdx);
+							}, {
+								:onGridSelect(idx: rowIdx, mods: 0);
+							});
+						}
+					) as SewNode
 				);
 			});
 			i: i + 1;
@@ -1163,6 +1157,10 @@ Class is FileDialog{
 	}
 
 	Function is closeWindow(){
+		if({ overwriteDialogOpen:current() }, {
+			overwriteDialogOpen:emit(value: false);
+			overwriteDialog:closeWindow();
+		});
 		if({ !isShown }, { return; });
 		:isShown: false;
 		contextMenu:close();
@@ -1196,16 +1194,56 @@ Class is FileDialog{
 		});
 
 		if({ saveMode:current() }, {
-			if({ fileName == '' }, { return; });
-			local String is saveName: fileName;
+			local String is saveName: fileName:trim();
+			if({ saveName == '' }, { return; });
 			if({ defaultExt != '' && !saveName:contains(needle: '.') }, {
 				local String is dotExt: if({ defaultExt:startsWith(prefix: '.') }, { defaultExt }, { '.' . defaultExt });
 				saveName: saveName . dotExt;
 			});
 			local String is target: if({ saveName:byteAt(index: 0) == 47 }, { saveName }, { :joinPath(dir: curDir, name: saveName) });
+			if({ Dir():isDir(path: target) }, {
+				:navigateTo(dirPath: target, recordHistory: true);
+				return;
+			});
 			if({ fileExists(path: target) && overwritePendingPath != target }, {
 				:overwritePendingPath: target;
-				:rebuildContent();
+				:overwriteDialogOpen:emit(value: true);
+				:overwriteDialog: Dialog:compose(
+					title: 'Confirm Save As',
+					message: TextScrap(
+						content: 'File "' . :dirLabelOf(p: target) . "\" already exists.\nDo you want to replace it?",
+						align: HAlign:CENTER,
+						wrap: true
+					) as SewNode,
+					buttons: Array([
+						DialogButton(
+							title: 'Cancel',
+							onClick: local Function(){
+								:overwritePendingPath: '';
+								:overwriteDialogOpen:emit(value: false);
+							}
+						),
+						DialogButton(
+							title: 'Overwrite',
+							primary: true,
+							onClick: local Function(){
+								local String is confirmed: overwritePendingPath;
+								:overwritePendingPath: '';
+								:overwriteDialogOpen:emit(value: false);
+								if({ confirmed != '' }, {
+									:completeWithPaths(paths: Array([confirmed]));
+								});
+							}
+						)
+					]),
+					open: overwriteDialogOpen,
+					theme: theme,
+					scale: scale,
+					widthPt: 380.0,
+					heightPt: 164.0,
+					minWidthPt: 300.0,
+					minHeightPt: 140.0
+				);
 				return;
 			});
 			:completeWithPaths(paths: Array([target]));
@@ -1214,14 +1252,21 @@ Class is FileDialog{
 
 		local Array of String is chosen: selectedPaths;
 		if({ chosen:length() == 0 }, {
-			if({ fileName == '' }, { return; });
-			local String is resolved: if({ fileName:byteAt(index: 0) == 47 }, { fileName }, { :joinPath(dir: curDir, name: fileName) });
+			local String is trimmedName: fileName:trim();
+			if({ trimmedName == '' }, {
+				local Int is srow: fileGrid:selectedIndex;
+				if({ srow >= 0 && srow < entryIsDir:length() && entryIsDir:get(index: srow) }, {
+					:navigateTo(dirPath: :joinPath(dir: curDir, name: entryNames:get(index: srow)), recordHistory: true);
+				});
+				return;
+			});
+			local String is resolved: if({ trimmedName:byteAt(index: 0) == 47 }, { trimmedName }, { :joinPath(dir: curDir, name: trimmedName) });
 			if({ Dir():isDir(path: resolved) }, {
 				:navigateTo(dirPath: resolved, recordHistory: true);
 				return;
 			});
 			if({ !fileExists(path: resolved) }, {
-				:setStatus(msg: 'File does not exist: ' . fileName);
+				:setStatus(msg: 'File does not exist: ' . trimmedName);
 				return;
 			});
 			chosen: Array([resolved]);
@@ -1248,6 +1293,10 @@ Class is FileDialog{
 		});
 
 		local Boolean is active: isDirty;
+		if({ overwriteDialog:poll() }, {
+			active: true;
+		});
+		if({ !isShown }, { return true; });
 		if({ win:width() != lastW || win:height() != lastH }, {
 			:layoutDirty: true;
 			:isDirty: true;

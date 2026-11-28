@@ -440,6 +440,8 @@ typedef struct SpecWaylandWindow {
     bool in_use;
     bool configured;
     bool should_close;
+    bool intercept_close;
+    bool close_requested;
     bool use_vulkan;
     bool use_xdg;
     int width;
@@ -1278,7 +1280,12 @@ static void _spec_frame_configure(struct libdecor_frame* frame, struct libdecor_
 static void _spec_frame_close(struct libdecor_frame* frame, void* user_data) {
     (void)frame;
     SpecWaylandWindow* w = (SpecWaylandWindow*)user_data;
-    w->should_close = true;
+    if (!w) return;
+    if (w->intercept_close) {
+        w->close_requested = true;
+    } else {
+        w->should_close = true;
+    }
 }
 
 static void _spec_frame_commit(struct libdecor_frame* frame, void* user_data) {
@@ -1352,7 +1359,12 @@ static void _spec_xdg_top_configure(void* data, void* top, int32_t width, int32_
 static void _spec_xdg_top_close(void* data, void* top) {
     (void)top;
     SpecWaylandWindow* w = (SpecWaylandWindow*)data;
-    if (w) w->should_close = true;
+    if (!w) return;
+    if (w->intercept_close) {
+        w->close_requested = true;
+    } else {
+        w->should_close = true;
+    }
 }
 static void _spec_xdg_top_bounds(void* d, void* t, int32_t w, int32_t h) { (void)d;(void)t;(void)w;(void)h; }
 static void _spec_xdg_top_caps(void* d, void* t, void* a) { (void)d;(void)t;(void)a; }
@@ -1987,6 +1999,21 @@ long long spec_pal_window_set_icon(long long handle, long long pixels_addr, long
     return 0;
 }
 
+long long spec_pal_window_set_intercept_close(long long handle, long long enabled) {
+    SpecWaylandWindow* w = _spec_get_window(handle);
+    if (!w) return 0;
+    w->intercept_close = enabled != 0;
+    if (!w->intercept_close) w->close_requested = false;
+    return 1;
+}
+
+long long spec_pal_window_consume_close_request(long long handle) {
+    SpecWaylandWindow* w = _spec_get_window(handle);
+    if (!w || !w->close_requested) return 0;
+    w->close_requested = false;
+    return 1;
+}
+
 #elif defined(_WIN32)
 
 #ifndef WM_DPICHANGED
@@ -2006,6 +2033,8 @@ typedef struct {
 typedef struct {
     bool active;
     bool closed;
+    bool intercept_close;
+    bool close_requested;
     bool pointer_down;
     bool pointer_on_surface;
     bool has_click;
@@ -2193,6 +2222,12 @@ static LRESULT CALLBACK _spec_win32_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPAR
 
     switch (msg) {
         case WM_CLOSE:
+            if (w->intercept_close) {
+                w->close_requested = true;
+                return 0;
+            }
+            w->closed = true;
+            return 0;
         case WM_DESTROY:
             w->closed = true;
             return 0;
@@ -2831,6 +2866,21 @@ long long spec_pal_window_present(long long handle, long long pixels_addr, long 
     return drawn > 0 ? 1 : 0;
 }
 
+long long spec_pal_window_set_intercept_close(long long handle, long long enabled) {
+    SpecWin32Window* w = _spec_win32_get(handle);
+    if (!w) return 0;
+    w->intercept_close = enabled != 0;
+    if (!w->intercept_close) w->close_requested = false;
+    return 1;
+}
+
+long long spec_pal_window_consume_close_request(long long handle) {
+    SpecWin32Window* w = _spec_win32_get(handle);
+    if (!w || !w->close_requested) return 0;
+    w->close_requested = false;
+    return 1;
+}
+
 #elif defined(__APPLE__) && defined(__MACH__)
 
 #include <objc/objc.h>
@@ -3404,6 +3454,16 @@ long long spec_pal_window_present(long long handle, long long pixels_addr, long 
     return img ? 1 : 0;
 }
 
+long long spec_pal_window_set_intercept_close(long long handle, long long enabled) {
+    (void)handle; (void)enabled;
+    return 0;
+}
+
+long long spec_pal_window_consume_close_request(long long handle) {
+    (void)handle;
+    return 0;
+}
+
 #else
 
 long long spec_pal_window_open(long long title_cstr, long long width, long long height, long long decorated) {
@@ -3484,6 +3544,8 @@ long long spec_pal_window_set_app_id(long long handle, long long app_id_cstr) { 
 long long spec_pal_window_set_icon(long long handle, long long pixels_addr, long long width, long long height) { (void)handle; (void)pixels_addr; (void)width; (void)height; return 0; }
 long long spec_pal_window_set_clipboard(long long handle, long long text_cstr) { (void)handle; (void)text_cstr; return 0; }
 long long spec_pal_window_get_clipboard(long long handle) { (void)handle; return 0; }
+long long spec_pal_window_set_intercept_close(long long handle, long long enabled) { (void)handle; (void)enabled; return 0; }
+long long spec_pal_window_consume_close_request(long long handle) { (void)handle; return 0; }
 
 long long spec_pal_window_present(long long handle, long long pixels_addr, long long width, long long height) {
     (void)handle; (void)pixels_addr; (void)width; (void)height;

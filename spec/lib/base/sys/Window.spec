@@ -219,6 +219,16 @@ Class is Window{
 		return Mem:strFromBytes(srcAddr: ptr, len: Mem:cstrLen(cstrAddr: ptr));
 	}
 
+	Function is setInterceptClose(Boolean is enabled){
+		if({ handle <= 0 }, { return; });
+		base:sysinternal:Window:pal_window_set_intercept_close(handle: handle, enabled: if({ enabled }, { 1 }, { 0 }));
+	}
+
+	Function of Boolean is consumeCloseRequested(){
+		if({ handle <= 0 }, { return false; });
+		return base:sysinternal:Window:pal_window_consume_close_request(handle: handle) != 0;
+	}
+
 	## Presents an ARGB8888 pixel buffer at [pixelsAddr] to the window.
 	Function of Boolean is present(Int is pixelsAddr, Int is width, Int is height){
 		if({ handle <= 0 || pixelsAddr == 0 }, { return false; });

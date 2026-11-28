@@ -54,6 +54,7 @@ Class of SewNode is TextInput{
 	Float is minWidthPt: 0.0;
 	Float is heightPt: 0.0;
 	Boolean is expand: false;
+	Boolean is submitOnBlur: false;
 	Function is onChange: local Function(String is _next){};
 	Function is onSubmit: local Function(String is _val){};
 	Function is onUp: local Function(){};
@@ -87,6 +88,7 @@ Class of SewNode is TextInput{
 		Float is minWidthPt: 0.0,
 		Float is heightPt: 0.0,
 		Boolean is expand: false,
+		Boolean is submitOnBlur: false,
 		Function is onChange: local Function(String is _next){},
 		Function is onSubmit: local Function(String is _val){},
 		Function is onUp: local Function(){},
@@ -119,6 +121,7 @@ Class of SewNode is TextInput{
 		:minWidthPt: minWidthPt;
 		:heightPt: heightPt;
 		:expand: expand;
+		:submitOnBlur: submitOnBlur;
 		:onChange: onChange;
 		:onSubmit: onSubmit;
 		:onUp: onUp;
@@ -357,8 +360,10 @@ Class of SewNode is TextInput{
 				:acOpen: false;
 				:acHighlight: -1;
 				:acHover: -1;
-				local Function is scb: onSubmit;
-				scb(text);
+				if({ submitOnBlur }, {
+					local Function is scb: onSubmit;
+					scb(text);
+				});
 				:text: :ensureSuffix(s: text);
 				:cursorPos: 0;
 				:scrollX: 0;

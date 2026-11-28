@@ -431,7 +431,7 @@ Class of BaseViewModel is EditorViewModel{
 	## Opens the file-chooser dialog in Save As mode with a suggested filename.
 	Function is requestSaveAs(){
 		if({ !:hasOpenDocument() }, { return; });
-		local String is suggested: if({ model:filePath != '' }, { :baseName(path: model:filePath) }, { model:documentName });
+		local String is suggested: if({ model:filePath != '' }, { :baseName(path: model:filePath) }, { '' });
 		fileDialogSaveMode:emit(value: true);
 		fileDialogTitle:emit(value: SpecEditStrings:SAVE_DIALOG_TITLE);
 		fileDialogSuggestedName:emit(value: suggested);
@@ -936,9 +936,34 @@ Class of BaseViewModel is EditorViewModel{
 		aboutVm:requestOpen();
 	}
 
+	## Handles OS window close requests; returns `true` to close immediately, or `false` to hold for confirmation.
+	Function of Boolean is requestWindowClose(){
+		local Int is dirtyCount: 0;
+		local String is firstDirtyName: '';
+		documents:each(action: local Function(EditorModel is d){
+			if({ d:dirty }, {
+				dirtyCount: dirtyCount + 1;
+				if({ firstDirtyName == '' }, { firstDirtyName: d:documentName; });
+			});
+		});
+		if({ dirtyCount == 0 }, { return true; });
+		local String is msg: if({ dirtyCount == 1 }, {
+			SpecEditStrings:UNSAVED_CLOSE_MSG_PREFIX . firstDirtyName . SpecEditStrings:UNSAVED_CLOSE_MSG_SUFFIX
+		}, {
+			SpecEditStrings:UNSAVED_CLOSE_MULTI_MSG
+		});
+		conflictVm:requestUnsavedCloseConfirm(
+			message: msg,
+			onConfirm: local Function(){ running:emit(value: false); }
+		);
+		return false;
+	}
+
 	## Command invoked by menu/keyboard bindings to exit the application.
 	Function is requestQuit(){
-		running:emit(value: false);
+		if({ :requestWindowClose() }, {
+			running:emit(value: false);
+		});
 	}
 
 	## Handles system-wide keyboard shortcuts across Welcome and Files containers.

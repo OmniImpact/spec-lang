@@ -249,6 +249,8 @@ Class of SewNode is TableView{
 			:selectedIndex: rows:length() - 1;
 		});
 		:bodyNode:hoverRow: -1;
+		:bodyNode:lastClickRow: -1;
+		:bodyNode:lastClickMs: 0;
 		:syncBodyState();
 		:invalidate();
 	}
