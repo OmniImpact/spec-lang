@@ -4,20 +4,12 @@
 Class of Dialog is SettingsDialogView{
 	replace [String] is namespace: ['specedit', 'view', 'settings'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'struct', Array],
-		['base', 'sew', SewNode],
-		['base', 'sew', Column],
-		['base', 'sew', Row],
-		['base', 'sew', Padding],
+	merge [[String]] is using: [
 		['base', 'sew', 'nav', NavStack],
 		['base', 'sew', 'nav', NavRoute],
 		['base', 'fabric', TextStyle],
-		['base', 'scrap', Dialog],
 		['base', 'scrap', Clickable],
 		['base', 'scrap', Label],
-		['base', 'scrap', ScrapButton],
 		['base', 'scrap', ScrollView],
 		['base', 'scrap', Frame],
 		['base', 'scrap', SectionV],

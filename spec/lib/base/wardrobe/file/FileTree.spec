@@ -191,6 +191,65 @@ Class of SewNode is FileTree{
 		:invalidate();
 	}
 
+	local Function of Boolean is syncNodeList(Array of TreeNode is current, String is dirPath){
+		if({ dirPath == '' || !Dir():isDir(path: dirPath) }, { return false; });
+		local Array of TreeNode is fresh: :loadDirectoryNodes(dirPath: dirPath);
+		local Boolean is same: current:length() == fresh:length();
+		local Int is i: 0;
+		while({ same && i < current:length() }, {
+			local TreeNode is cur: current:get(index: i);
+			local TreeNode is nxt: fresh:get(index: i);
+			if({ cur:id != nxt:id || cur:expandable != nxt:expandable }, { same: false; });
+			i: i + 1;
+		});
+		local Boolean is changed: !same;
+		if({ !same }, {
+			i: 0;
+			while({ i < fresh:length() }, {
+				local TreeNode is nxt: fresh:get(index: i);
+				if({ nxt:expandable }, {
+					local Int is j: 0;
+					while({ j < current:length() }, {
+						local TreeNode is old: current:get(index: j);
+						if({ old:id == nxt:id }, {
+							nxt:expanded: old:expanded;
+							nxt:loaded: old:loaded;
+							nxt:children: old:children;
+							j: current:length();
+						});
+						j: j + 1;
+					});
+				});
+				i: i + 1;
+			});
+			current:clear();
+			i: 0;
+			while({ i < fresh:length() }, {
+				current:add(item: fresh:get(index: i));
+				i: i + 1;
+			});
+		});
+		i: 0;
+		while({ i < current:length() }, {
+			local TreeNode is ch: current:get(index: i);
+			if({ ch:expandable && ch:expanded && ch:loaded }, {
+				if({ :syncNodeList(current: ch:children, dirPath: ch:id) }, {
+					changed: true;
+				});
+			});
+			i: i + 1;
+		});
+		return changed;
+	}
+
+	## Refreshes the root directory and any expanded subdirectories against the filesystem.
+	Function is refreshOpenNodes(){
+		if({ :syncNodeList(current: treeView:roots, dirPath: rootDir) }, {
+			treeView:setRoots(roots: treeView:roots);
+			:invalidate();
+		});
+	}
+
 	local Function is handleToggle(TreeNode is node){
 		if({ node:expandable && node:expanded && !node:loaded }, {
 			node:children: :loadDirectoryNodes(dirPath: node:id);

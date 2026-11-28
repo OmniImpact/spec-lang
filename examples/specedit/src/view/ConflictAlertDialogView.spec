@@ -4,33 +4,26 @@
 Class of Dialog is ConflictAlertDialogView{
 	replace [String] is namespace: ['specedit', 'view'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'struct', Array],
-		['base', 'sew', SewNode],
-		['base', 'sew', Column],
-		['base', 'sew', Row],
-		['base', 'sew', Padding],
-		['base', 'scrap', Dialog],
-		['base', 'scrap', ScrapButton],
+	merge [[String]] is using: [
+		['base', 'sew', HAlign],
 		['base', 'scrap', ScrapPanel],
 		['base', 'scrap', 'text', TextScrap],
-		['specedit', 'viewmodel', EditorViewModel],
+		['specedit', 'viewmodel', ConflictViewModel],
 		['specedit', 'util', SpecEditStrings]
 	];
 
-	EditorViewModel is vm: EditorViewModel();
+	ConflictViewModel is vm: ConflictViewModel();
 	ScrapButton is cancelBtn: ScrapButton();
 	ScrapButton is confirmBtn: ScrapButton();
 
-	replace Function is init(EditorViewModel is vm){
+	replace Function is init(ConflictViewModel is vm){
 		:vm: vm;
 		:title: vm:alertTitle:current();
 		:open: vm:alertOpen;
-		:widthPt: 400.0;
-		:heightPt: 150.0;
-		:minWidthPt: 340.0;
-		:minHeightPt: 130.0;
+		:widthPt: 350.0;
+		:heightPt: 128.0;
+		:minWidthPt: 300.0;
+		:minHeightPt: 112.0;
 		:hasContent: true;
 		:cancelBtn: ScrapButton(
 			label: SpecEditStrings:CONFLICT_CANCEL,
@@ -44,12 +37,12 @@ Class of Dialog is ConflictAlertDialogView{
 		);
 		:content: Padding(
 			useThemePad: true,
-			padScale: 1.5,
+			padScale: 1.0,
 			child: Column(
-				gapPt: 12.0,
+				gapPt: 10.0,
 				flexFlags: Array([true, false]),
 				children: Array([
-					TextScrap(text: vm:alertMessage, wrap: true) as SewNode,
+					TextScrap(text: vm:alertMessage, align: HAlign:CENTER, wrap: true) as SewNode,
 					Row(
 						gapPt: 8.0,
 						flexFlags: Array([true, false, false]),

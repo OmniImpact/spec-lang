@@ -1,35 +1,21 @@
 #! Package specedit:viewmodel
 #! Pure ViewModel for SpecEdit: owns multi-document tabs, reactive Emitters, ToolbarConfig, context menus, and commands.
 
-Class is EditorViewModel{
+Class of BaseViewModel is EditorViewModel{
 	replace [String] is namespace: ['specedit', 'viewmodel'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
-		['base', 'sys', as File()],
-		['base', 'sys', as Process()],
-		['base', 'sys', Dir],
-		['base', 'struct', Array],
+	merge [[String]] is using: [
+		['base', 'sys', [as File(), as Process(), Dir]],
 		['base', 'suit', KeyMod],
-		['base', 'signal', BoolEmitter],
-		['base', 'signal', TextEmitter],
 		['base', 'scrap', 'toolbar', ToolbarConfig],
-		['base', 'scrap', 'menu', MenuConfig],
-		['base', 'scrap', 'menu', MenuItemConfig],
-		['base', 'scrap', 'menu', MenuItemKind],
-		['base', 'scrap', 'tab', TabBar],
-		['base', 'scrap', 'tab', TabItemConfig],
-		['base', 'scrap', 'menu', MenuContext],
+		['base', 'scrap', 'menu', [MenuConfig, MenuItemConfig, MenuContext]],
+		['base', 'scrap', 'tab', [TabBar, TabItemConfig]],
 		['base', 'scrap', 'text', CodeEditorView],
 		['base', 'scrap', 'highlighter', Highlighter],
 		['base', 'wardrobe', 'file', FileTree],
 		['specedit', 'model', EditorModel],
-		['specedit', 'viewmodel', SettingsViewModel],
-		['specedit', 'util', SpecEditMenus],
-		['specedit', 'util', SpecEditNumerics],
-		['specedit', 'util', SpecEditStrings],
-		['specedit', 'util', EditorIcons]
+		['specedit', 'viewmodel', [AboutViewModel, ConflictViewModel, SettingsViewModel]],
+		['specedit', 'util', [SpecEditMenus, EditorIcons]]
 	];
 
 	EditorModel is model: EditorModel();
@@ -58,31 +44,17 @@ Class is EditorViewModel{
 	BoolEmitter is lineNumbersEnabled: BoolEmitter(initial: false);
 	BoolEmitter is monospaceEnabled: BoolEmitter(initial: true);
 	BoolEmitter is fileTreeEnabled: BoolEmitter(initial: false);
-	BoolEmitter is readOnlyMode: BoolEmitter(initial: false);
-	BoolEmitter is diskConflictOpen: BoolEmitter(initial: false);
-	TextEmitter is diskConflictMessage: TextEmitter(initial: '');
-	BoolEmitter is alertOpen: BoolEmitter(initial: false);
-	TextEmitter is alertTitle: TextEmitter(initial: '');
-	TextEmitter is alertMessage: TextEmitter(initial: '');
-	TextEmitter is alertConfirmLabel: TextEmitter(initial: SpecEditStrings:CONFLICT_OK);
-	BoolEmitter is alertShowCancel: BoolEmitter(initial: false);
-	Function is pendingAlertConfirm: local Function(){};
-	Int is lastFileMonitorMs: 0;
 	TextEmitter is documentText: TextEmitter(initial: '');
 	TextEmitter is activeFilePath: TextEmitter(initial: '');
 	TextEmitter is activeLanguage: TextEmitter(initial: '');
 	TextEmitter is cursorStatus: TextEmitter(initial: '');
 	TextEmitter is syntaxStatus: TextEmitter(initial: '');
-	TextEmitter is processStatsText: TextEmitter(initial: '');
-	Int is statsWindowWallMs: 0;
-	Int is statsWindowCpuUs: 0;
-	Float is emaCpuPct: 0.0;
 	Float is windowWidthPt: 800.0;
 	Float is windowHeightPt: 600.0;
+	AboutViewModel is aboutVm: AboutViewModel();
+	ConflictViewModel is conflictVm: ConflictViewModel();
 	SettingsViewModel is settingsVm: SettingsViewModel();
-	String is aboutTitle: SpecEditStrings:ABOUT_TITLE;
-	Float is aboutWidthPt: 420.0;
-	Float is aboutHeightPt: 255.0;
+	Int is lastTreeMonitorMs: 0;
 	Boolean is allowMultipleFiles: false;
 	ToolbarConfig is toolbarConfig: SpecEditMenus:emptyToolbar();
 	MenuConfig is editMenu: SpecEditMenus:emptyMenu();
@@ -113,15 +85,14 @@ Class is EditorViewModel{
 		:model: EditorModel(documentName: SpecEditStrings:UNTITLED);
 		:documents: Array();
 		:activeDocIdx: -1;
+		:aboutVm: AboutViewModel();
+		:conflictVm: ConflictViewModel();
 		:settingsVm: SettingsViewModel();
 		# Seed editor toggles from persisted interface defaults so new sessions match user preferences.
 		wrapEnabled: BoolEmitter(initial: settingsVm:model:defaultWrap);
 		monospaceEnabled: BoolEmitter(initial: settingsVm:model:defaultMonospace);
 		fileTreeEnabled: BoolEmitter(initial: settingsVm:model:defaultShowFileTree);
 		title: TextEmitter(initial: :computeTitle());
-		statsWindowWallMs: Process:clockMs();
-		statsWindowCpuUs: Process:cpuTimeUs();
-		emaCpuPct: 0.0;
 		toolbarConfig: :buildToolbarConfig();
 		:refreshMenuStates();
 	}
@@ -249,13 +220,7 @@ Class is EditorViewModel{
 		documentText:emit(value: model:text);
 		activeFilePath:emit(value: model:filePath);
 		cursorStatus:emit(value: SpecEditStrings:DEFAULT_CURSOR_STATUS);
-		readOnlyMode:emit(value: model:readOnly);
-		if({ model:conflictPending }, {
-			diskConflictMessage:emit(value: SpecEditStrings:CONFLICT_BANNER_PREFIX . model:documentName . SpecEditStrings:CONFLICT_BANNER_SUFFIX);
-			diskConflictOpen:emit(value: true);
-		}, {
-			diskConflictOpen:emit(value: false);
-		});
+		conflictVm:syncForDocument(doc: model);
 		title:emit(value: :computeTitle());
 		:syncSyntaxState();
 		:syncTabs();
@@ -457,8 +422,7 @@ Class is EditorViewModel{
 			model:dirty: false;
 			model:conflictPending: false;
 			model:readOnly: false;
-			readOnlyMode:emit(value: false);
-			diskConflictOpen:emit(value: false);
+			conflictVm:clear();
 			activeFilePath:emit(value: path);
 			title:emit(value: :computeTitle());
 			:syncSyntaxState();
@@ -552,13 +516,10 @@ Class is EditorViewModel{
 		:syncTabs();
 	}
 
-	## Closes the tab at [index], returning to the Welcome route if it was the last tab.
-	##
-	## @param index: Zero-based tab index to close.
-	Function is closeTab(Int is index){
+	local Function is performCloseTab(Int is index){
 		if({ index < 0 || index >= documents:length() }, { return; });
 		if({ documents:length() == 1 }, {
-			:closeAllTabs();
+			:performCloseAllTabs();
 			return;
 		});
 		documents:removeAt(index: index);
@@ -572,18 +533,14 @@ Class is EditorViewModel{
 		:activateDocument(idx: nextActive);
 	}
 
-	## Closes every open tab except [keepIndex].
-	##
-	## @param keepIndex: Index of the tab to keep open.
-	Function is closeOtherTabs(Int is keepIndex){
+	local Function is performCloseOtherTabs(Int is keepIndex){
 		if({ keepIndex < 0 || keepIndex >= documents:length() }, { return; });
 		local EditorModel is kept: documents:get(index: keepIndex);
 		documents: Array([kept]);
 		:activateDocument(idx: 0);
 	}
 
-	## Closes all open tabs and returns the workspace to the Welcome route.
-	Function is closeAllTabs(){
+	local Function is performCloseAllTabs(){
 		documents: Array();
 		activeDocIdx: -1;
 		model: EditorModel(documentName: SpecEditStrings:UNTITLED);
@@ -591,13 +548,63 @@ Class is EditorViewModel{
 		documentText:emit(value: '');
 		activeFilePath:emit(value: '');
 		cursorStatus:emit(value: '');
-		readOnlyMode:emit(value: false);
-		diskConflictOpen:emit(value: false);
+		conflictVm:clear();
 		title:emit(value: :computeTitle());
 		:syncSyntaxState();
 		:syncTabs();
 		:syncFileTreeDirtyPaths();
 		:refreshMenuStates();
+	}
+
+	## Closes the tab at [index], prompting first if it has unsaved changes.
+	##
+	## @param index: Zero-based tab index to close.
+	Function is closeTab(Int is index){
+		if({ index < 0 || index >= documents:length() }, { return; });
+		local EditorModel is doc: documents:get(index: index);
+		if({ doc:dirty }, {
+			conflictVm:requestUnsavedCloseConfirm(
+				message: SpecEditStrings:UNSAVED_CLOSE_MSG_PREFIX . doc:documentName . SpecEditStrings:UNSAVED_CLOSE_MSG_SUFFIX,
+				onConfirm: local Function(){ :performCloseTab(index: index); }
+			);
+			return;
+		});
+		:performCloseTab(index: index);
+	}
+
+	## Closes every open tab except [keepIndex], prompting first if any targeted tab is unsaved.
+	##
+	## @param keepIndex: Index of the tab to keep open.
+	Function is closeOtherTabs(Int is keepIndex){
+		if({ keepIndex < 0 || keepIndex >= documents:length() }, { return; });
+		local Boolean is anyDirty: false;
+		times(count: documents:length(), worker: local Function(Int is i){
+			if({ i != keepIndex && documents:get(index: i):dirty }, { anyDirty: true; });
+		});
+		if({ anyDirty }, {
+			conflictVm:requestUnsavedCloseConfirm(
+				message: SpecEditStrings:UNSAVED_CLOSE_MULTI_MSG,
+				onConfirm: local Function(){ :performCloseOtherTabs(keepIndex: keepIndex); }
+			);
+			return;
+		});
+		:performCloseOtherTabs(keepIndex: keepIndex);
+	}
+
+	## Closes all open tabs and returns to Welcome, prompting first if any tab has unsaved changes.
+	Function is closeAllTabs(){
+		local Boolean is anyDirty: false;
+		documents:each(action: local Function(EditorModel is d){
+			if({ d:dirty }, { anyDirty: true; });
+		});
+		if({ anyDirty }, {
+			conflictVm:requestUnsavedCloseConfirm(
+				message: SpecEditStrings:UNSAVED_CLOSE_MULTI_MSG,
+				onConfirm: local Function(){ :performCloseAllTabs(); }
+			);
+			return;
+		});
+		:performCloseAllTabs();
 	}
 
 	## Opens the right-click context menu for the tab at [index] at ([x], [y]).
@@ -658,58 +665,34 @@ Class is EditorViewModel{
 			default: model:diskText
 		);
 		if({ diskNow != model:diskText }, {
-			model:conflictPending: true;
-			model:readOnly: true;
-			readOnlyMode:emit(value: true);
-			diskConflictMessage:emit(value: SpecEditStrings:CONFLICT_BANNER_PREFIX . model:documentName . SpecEditStrings:CONFLICT_BANNER_SUFFIX);
-			diskConflictOpen:emit(value: true);
+			conflictVm:triggerConflict(doc: model);
 			:refreshMenuStates();
 		});
 	}
 
-	## Polls the active focused file for external disk modifications at a fixed interval.
+	## Polls the active focused file for disk changes (500 ms) and open file-tree leaves (2 s).
 	##
 	## @param nowMs: Current monotonic clock in milliseconds.
 	Function is stepFileMonitor(Int is nowMs){
-		if({ nowMs - lastFileMonitorMs < SpecEditNumerics:FILE_MONITOR_INTERVAL_MS }, { return; });
-		lastFileMonitorMs: nowMs;
-		:checkActiveFileChanges();
+		if({ conflictVm:shouldPollMonitor(nowMs: nowMs) }, {
+			:checkActiveFileChanges();
+		});
+		if({ hasBoundFileTree && fileTreeEnabled:current() && (nowMs - lastTreeMonitorMs >= SpecEditNumerics:TREE_MONITOR_INTERVAL_MS) }, {
+			lastTreeMonitorMs: nowMs;
+			boundFileTree:refreshOpenNodes();
+		});
 	}
 
 	## Opens a confirmation alert dialog before reloading from disk over unsaved changes.
 	Function is requestReloadConfirm(){
 		if({ !:hasOpenDocument() }, { return; });
-		alertTitle:emit(value: SpecEditStrings:CONFLICT_RELOAD_TITLE);
-		alertMessage:emit(value: SpecEditStrings:CONFLICT_RELOAD_MSG_PREFIX . model:documentName . SpecEditStrings:CONFLICT_RELOAD_MSG_SUFFIX);
-		alertConfirmLabel:emit(value: SpecEditStrings:CONFLICT_RELOAD_CONFIRM);
-		alertShowCancel:emit(value: true);
-		:pendingAlertConfirm: local Function(){ :reloadActiveFromDisk(); };
-		alertOpen:emit(value: true);
+		conflictVm:requestReloadConfirm(docName: model:documentName, onConfirm: local Function(){ :reloadActiveFromDisk(); });
 	}
 
 	## Opens a confirmation alert dialog before overwriting external disk changes.
 	Function is requestOverwriteConfirm(){
 		if({ !:hasOpenDocument() }, { return; });
-		alertTitle:emit(value: SpecEditStrings:CONFLICT_OVERWRITE_TITLE);
-		alertMessage:emit(value: SpecEditStrings:CONFLICT_OVERWRITE_MSG_PREFIX . model:documentName . SpecEditStrings:CONFLICT_OVERWRITE_MSG_SUFFIX);
-		alertConfirmLabel:emit(value: SpecEditStrings:CONFLICT_OVERWRITE_CONFIRM);
-		alertShowCancel:emit(value: true);
-		:pendingAlertConfirm: local Function(){ :overwriteDiskFromActive(); };
-		alertOpen:emit(value: true);
-	}
-
-	## Executes the pending confirmation action and closes the alert dialog.
-	Function is confirmAlert(){
-		alertOpen:emit(value: false);
-		local Function is fn: pendingAlertConfirm;
-		:pendingAlertConfirm: local Function(){};
-		fn();
-	}
-
-	## Dismisses the alert dialog without running the pending action.
-	Function is dismissAlert(){
-		alertOpen:emit(value: false);
-		:pendingAlertConfirm: local Function(){};
+		conflictVm:requestOverwriteConfirm(docName: model:documentName, onConfirm: local Function(){ :overwriteDiskFromActive(); });
 	}
 
 	local Function is reloadActiveFromDisk(){
@@ -727,8 +710,7 @@ Class is EditorViewModel{
 		model:conflictPending: false;
 		model:readOnly: false;
 		documentText:emit(value: diskNow);
-		readOnlyMode:emit(value: false);
-		diskConflictOpen:emit(value: false);
+		conflictVm:clear();
 		title:emit(value: :computeTitle());
 		:syncTabs();
 		:syncFileTreeDirtyPaths();
@@ -750,12 +732,7 @@ Class is EditorViewModel{
 		copyDoc:languageOverride: model:languageOverride;
 		documents:add(item: copyDoc);
 		:reloadActiveFromDisk();
-		alertTitle:emit(value: SpecEditStrings:CONFLICT_OPEN_NEW_TITLE);
-		alertMessage:emit(value: SpecEditStrings:CONFLICT_OPEN_NEW_MSG_PREFIX . origName . SpecEditStrings:CONFLICT_OPEN_NEW_MSG_SUFFIX);
-		alertConfirmLabel:emit(value: SpecEditStrings:CONFLICT_OK);
-		alertShowCancel:emit(value: false);
-		:pendingAlertConfirm: local Function(){};
-		alertOpen:emit(value: true);
+		conflictVm:showBackgroundCopyNotice(docName: origName);
 	}
 
 	## Binds View-owned editor text actions (copy/cut/paste/selectAll) without coupling VM to `TextView`.
@@ -850,52 +827,9 @@ Class is EditorViewModel{
 		fileTreeItem:checked: next;
 	}
 
-	local Function is emitProcessStats(Int is pid, Int is cpuMs, Int is cpuPct, Int is memKb){
-		local Int is memMb: memKb / 1024;
-		local Int is memTenths: ((memKb % 1024) * 10) / 1024;
-		processStatsText:emit(
-			value: 'PID ' . (pid as String)
-				. '  |  CPU ' . (cpuMs as String) . ' ms (' . (cpuPct as String) . '%)'
-				. '  |  Mem ' . (memMb as String) . '.' . (memTenths as String) . ' MB'
-		);
-	}
-
-	## Samples process CPU/memory stats when at least 250 ms have elapsed and updates the About dialog.
-	##
-	## @param nowMs: Current monotonic clock in milliseconds.
-	Function is stepAboutStats(Int is nowMs){
-		local Int is elapsed: nowMs - statsWindowWallMs;
-		if({ elapsed < 250 }, { return; });
-		local Int is pid: Process:getPid();
-		local Int is cpuUs: Process:cpuTimeUs();
-		local Int is memKb: Process:currentMemoryKb();
-		local Int is dCpuUs: cpuUs - statsWindowCpuUs;
-		local Float is instPct: ((dCpuUs as Float) / ((elapsed as Float) * 10.0));
-		if({ emaCpuPct <= 0.0 }, {
-			emaCpuPct: instPct;
-		}, {
-			emaCpuPct: (emaCpuPct * 0.6) + (instPct * 0.4);
-		});
-		statsWindowWallMs: nowMs;
-		statsWindowCpuUs: cpuUs;
-		:emitProcessStats(pid: pid, cpuMs: cpuUs / 1000, cpuPct: (emaCpuPct + 0.5) as Int, memKb: memKb);
-	}
-
-	## Immediately refreshes PID, CPU, and RSS memory counters for the About dialog.
-	Function is refreshAboutStats(){
-		local Int is nowMs: Process:clockMs();
-		local Int is pid: Process:getPid();
-		local Int is cpuUs: Process:cpuTimeUs();
-		local Int is memKb: Process:currentMemoryKb();
-		statsWindowWallMs: nowMs;
-		statsWindowCpuUs: cpuUs;
-		:emitProcessStats(pid: pid, cpuMs: cpuUs / 1000, cpuPct: (emaCpuPct + 0.5) as Int, memKb: memKb);
-	}
-
 	## Refreshes process stats and opens the About dialog.
 	Function is requestAbout(){
-		:refreshAboutStats();
-		aboutOpen:emit(value: true);
+		aboutVm:requestOpen();
 	}
 
 	## Command invoked by menu/keyboard bindings to exit the application.

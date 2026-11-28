@@ -153,6 +153,11 @@ Class is SpecEditStrings{
 	held String is CONFLICT_CANCEL: 'Cancel';
 	held String is CONFLICT_OK: 'OK';
 	held String is COPY_SUFFIX: ' (Unsaved)';
+	held String is UNSAVED_CLOSE_TITLE: 'Unsaved Changes';
+	held String is UNSAVED_CLOSE_MSG_PREFIX: 'Close "';
+	held String is UNSAVED_CLOSE_MSG_SUFFIX: '" without saving? Your changes will be lost.';
+	held String is UNSAVED_CLOSE_MULTI_MSG: 'Close tabs with unsaved changes? Your changes will be lost.';
+	held String is UNSAVED_CLOSE_CONFIRM: 'Close Without Saving';
 
 	held Function of Array of SettingsCategory is settingsCategories(){
 		return Array([

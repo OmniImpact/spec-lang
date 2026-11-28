@@ -1,23 +1,14 @@
 #! Package specedit:view:settings
 #! Theme preset and UI zoom section of Appearance settings.
 
-Class is ThemeScaleSection{
+Class of BaseView is ThemeScaleSection{
 	replace [String] is namespace: ['specedit', 'view', 'settings'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'struct', Array],
-		['base', 'sew', SewNode],
-		['base', 'sew', Column],
+	merge [[String]] is using: [
 		['base', 'sew', Grid],
-		['base', 'scrap', Frame],
-		['base', 'scrap', Label],
-		['base', 'scrap', SectionH],
-		['base', 'fabric', Theme],
-		['base', 'fabric', ThemePreset],
-		['base', 'fabric', TextStyle],
-		['specedit', 'util', SpecEditNumerics],
-		['specedit', 'util', SpecEditStrings],
+		['base', 'scrap', [Frame, SectionH]],
+		['base', 'fabric', [Theme, ThemePreset]],
+		['specedit', 'view', BaseView],
 		['specedit', 'viewmodel', SettingsViewModel]
 	];
 
@@ -26,6 +17,9 @@ Class is ThemeScaleSection{
 	SectionH is zoomSection: SectionH();
 	Array of Int is zoomValues: SpecEditNumerics:zoomPresets();
 
+	## Initializes the Theme & Scale section with [vm].
+	##
+	## @param vm: Parent [SettingsViewModel].
 	replace Function is init(SettingsViewModel is vm){
 		:vm: vm;
 		:themeSection: SectionH();
@@ -51,16 +45,9 @@ Class is ThemeScaleSection{
 		return SpecEditNumerics:DEFAULT_ZOOM_PRESET_IDX;
 	}
 
-	local Function of SewNode is settingLabel(String is title, String is subtitle){
-		return Column(
-			gapPt: SpecEditNumerics:LABEL_PAIR_GAP_PT,
-			children: Array([
-				Label(text: title),
-				Label(text: subtitle, style: TextStyle:CAPTION, muted: true)
-			])
-		);
-	}
-
+	## Builds the Theme & Scale frame with theme preset and UI zoom segmented controls.
+	##
+	## @return: Configured [Frame] node.
 	Function of SewNode is build(){
 		local Array of ThemePreset is presets: Theme:presets();
 		local Array of String is themeLabels: Array();
@@ -116,6 +103,7 @@ Class is ThemeScaleSection{
 		);
 	}
 
+	## Syncs theme and zoom segmented controls with the current model values.
 	Function is sync(){
 		themeSection:setSelectedIndex(index: :presetIndex(preset: vm:model:themePreset));
 		zoomSection:setSelectedIndex(index: :zoomIndex(pct: vm:model:uiZoomPct));

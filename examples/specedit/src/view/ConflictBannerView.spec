@@ -4,48 +4,44 @@
 Class of SewNode is ConflictBannerView{
 	replace [String] is namespace: ['specedit', 'view'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'struct', Array],
-		['base', 'sew', SewNode],
-		['base', 'sew', Size],
-		['base', 'sew', Rect],
-		['base', 'sew', Constraints],
-		['base', 'sew', Scale],
+	merge [[String]] is using: [
 		['base', 'sew', Row],
 		['base', 'sew', Padding],
-		['base', 'fabric', Theme],
-		['base', 'fabric', DrawContext],
 		['base', 'scrap', Label],
 		['base', 'scrap', ScrapButton],
 		['base', 'scrap', ToastKind],
-		['specedit', 'viewmodel', EditorViewModel],
+		['specedit', 'viewmodel', ConflictViewModel],
 		['specedit', 'util', SpecEditStrings]
 	];
 
-	EditorViewModel is vm: EditorViewModel();
+	ConflictViewModel is vm: ConflictViewModel();
 	Label is msgLabel: Label();
 	Row is contentRow: Row();
 	Padding is innerPad: Padding(child: SewNode());
 
-	replace Function is init(EditorViewModel is vm){
+	replace Function is init(
+		ConflictViewModel is vm,
+		Function is onReload: local Function(){},
+		Function is onOverwrite: local Function(){},
+		Function is onOpenNew: local Function(){}
+	){
 		:vm: vm;
-		:msgLabel: Label(text: vm:diskConflictMessage:current(), ellipsize: true);
+		:msgLabel: Label(text: vm:bannerMessage:current(), ellipsize: true);
 		:contentRow: Row(
 			gapPt: 6.0,
 			children: Array([
 				msgLabel as SewNode,
 				ScrapButton(
 					label: SpecEditStrings:CONFLICT_BTN_RELOAD,
-					onClick: local Function(){ vm:requestReloadConfirm(); }
+					onClick: onReload
 				) as SewNode,
 				ScrapButton(
 					label: SpecEditStrings:CONFLICT_BTN_OVERWRITE,
-					onClick: local Function(){ vm:requestOverwriteConfirm(); }
+					onClick: onOverwrite
 				) as SewNode,
 				ScrapButton(
 					label: SpecEditStrings:CONFLICT_BTN_OPEN_NEW,
-					onClick: local Function(){ vm:openConflictAsNewTab(); }
+					onClick: onOpenNew
 				) as SewNode
 			]),
 			flexFlags: Array([true, false, false, false])
@@ -53,16 +49,16 @@ Class of SewNode is ConflictBannerView{
 		:innerPad: Padding(left: 10, right: 8, top: 4, bottom: 4, shrinkToChild: false, child: contentRow);
 		signalBag:track(
 			slot: 'conflict_open',
-			emitter: vm:diskConflictOpen,
-			collector: vm:diskConflictOpen:collect(onEmit: local Function(){
-				msgLabel:setText(text: vm:diskConflictMessage:current());
+			emitter: vm:bannerOpen,
+			collector: vm:bannerOpen:collect(onEmit: local Function(){
+				msgLabel:setText(text: vm:bannerMessage:current());
 				invalidate();
 			})
 		);
 		signalBag:track(
 			slot: 'conflict_msg',
-			emitter: vm:diskConflictMessage,
-			collector: vm:diskConflictMessage:collect(onEmit: local Function(String is next){
+			emitter: vm:bannerMessage,
+			collector: vm:bannerMessage:collect(onEmit: local Function(String is next){
 				msgLabel:setText(text: next);
 				invalidate();
 			})
@@ -85,7 +81,7 @@ Class of SewNode is ConflictBannerView{
 	}
 
 	replace Function of Size is measure(Constraints is c){
-		if({ !vm:diskConflictOpen:current() }, {
+		if({ !vm:bannerOpen:current() }, {
 			desiredSize: Size(width: 0, height: 0);
 			return desiredSize;
 		});
@@ -95,12 +91,12 @@ Class of SewNode is ConflictBannerView{
 
 	replace Function is arrange(Rect is bounds){
 		layoutBounds: bounds;
-		if({ !vm:diskConflictOpen:current() }, { return; });
+		if({ !vm:bannerOpen:current() }, { return; });
 		innerPad:arrange(bounds: bounds);
 	}
 
 	replace Function is paint(DrawContext is ctx){
-		if({ !vm:diskConflictOpen:current() }, { return; });
+		if({ !vm:bannerOpen:current() }, { return; });
 		local Rect is b: bounds();
 		if({ b:width <= 0 || b:height <= 0 }, { return; });
 		ctx:fillRect(x: b:x, y: b:y, w: b:width, h: b:height, color: activeTheme:panelBg);
@@ -115,12 +111,12 @@ Class of SewNode is ConflictBannerView{
 	}
 
 	replace Function of Boolean is onPointerMove(Int is x, Int is y){
-		if({ !vm:diskConflictOpen:current() }, { return false; });
+		if({ !vm:bannerOpen:current() }, { return false; });
 		return innerPad:onPointerMove(x: x, y: y);
 	}
 
 	replace Function of Boolean is onPointerClickMod(Int is x, Int is y, Int is mods: 0){
-		if({ !vm:diskConflictOpen:current() }, { return false; });
+		if({ !vm:bannerOpen:current() }, { return false; });
 		return innerPad:onPointerClickMod(x: x, y: y, mods: mods);
 	}
 }

@@ -1,22 +1,19 @@
 #! Package specedit:view
 #! Empty-state welcome view shown when no documents are open.
 
-Class is WelcomeView{
+Class of BaseView is WelcomeView{
 	replace [String] is namespace: ['specedit', 'view'];
 
-	replace [[String]] is using: [
-		['base', 'struct', Array],
-		['base', 'sew', SewNode],
-		['base', 'sew', Center],
-		['base', 'sew', Row],
-		['base', 'sew', ZStack],
+	merge [[String]] is using: [
+		['base', 'sew', [Center, ZStack]],
 		['base', 'scrap', ScrapPanel],
-		['base', 'scrap', ScrapButton],
-		['specedit', 'viewmodel', EditorViewModel],
-		['specedit', 'util', SpecEditNumerics],
-		['specedit', 'util', SpecEditStrings]
+		['specedit', 'viewmodel', EditorViewModel]
 	];
 
+	## Builds the empty-state welcome view with Open and New Document actions.
+	##
+	## @param vm: Main [EditorViewModel] handling open/new commands.
+	## @return: Centered [SewNode] layout.
 	Function of SewNode is build(EditorViewModel is vm){
 		return ZStack(
 			children: Array([

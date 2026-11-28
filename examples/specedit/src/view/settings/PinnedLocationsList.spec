@@ -4,14 +4,8 @@
 Class of SewNode is PinnedLocationsList{
 	replace [String] is namespace: ['specedit', 'view', 'settings'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
+	merge [[String]] is using: [
 		['base', 'sys', as Loops()],
-		['base', 'sew', SewNode],
-		['base', 'sew', Size],
-		['base', 'sew', Rect],
-		['base', 'sew', Constraints],
-		['base', 'fabric', DrawContext],
 		['specedit', 'util', SpecEditNumerics],
 		['specedit', 'util', SpecEditStrings],
 		['specedit', 'viewmodel', SettingsViewModel]

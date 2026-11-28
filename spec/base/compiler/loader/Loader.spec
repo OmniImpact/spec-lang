@@ -177,6 +177,51 @@ Class is Loader{
 			});
 			mi++;
 		});
+		# Also load same-package base classes so `Class of Base is Sub` with
+		# `merge [[String]] is using:` resolves Base's file and inherited imports
+		# even when Base is not explicitly listed in Sub's `using`.
+		local Array of String is ownNs: c:namespaceSegments();
+		if({ ownNs:length() > 0 }, {
+			each(list: c:baseClasses, action: local Function(String is baseName){
+				if({ baseName != '' && baseName != 'Class' && baseName != 'Enum' && baseName != 'Any' && :findLoadedClass(name: baseName):name == '' }, {
+					:tryLoadSamePackageBase(parts: ownNs, termClass: baseName);
+				});
+			});
+		});
+	}
+
+	## Attempts to load [termClass] from the same namespace [parts] as an
+	## inheriting subclass without emitting an error if [termClass] lives
+	## elsewhere (e.g., later in the same file or in another package).
+	Function is tryLoadSamePackageBase(Array of String is parts, String is termClass){
+		if({ !:indexBuilt }, {
+			:buildScanIndex();
+		});
+		local String is nsJoined: '';
+		parts:each(action: local Function(String is seg){
+			if({ nsJoined == '' }, {
+				nsJoined: seg;
+			}, {
+				nsJoined: nsJoined . ':' . seg;
+			});
+		});
+		if({ :provides(nsJoined: nsJoined, className: termClass) }, {
+			return;
+		});
+		local Array of String is cands: :candidatesFor(className: termClass);
+		local Boolean is resolved: false;
+		cands:each(action: local Function(String is cand){
+			if({ !resolved && !:loadedFiles:has(key: cand) }, {
+				local Int is classBefore: :loadedClasses:length();
+				:loadFile(filePath: cand);
+				if({ :providesFrom(startIdx: classBefore, nsJoined: nsJoined, className: termClass) }, {
+					resolved: true;
+				}, {
+					:unloadClassesFrom(index: classBefore);
+					:loadedFiles:remove(key: cand);
+				});
+			});
+		});
 	}
 
 	## Resolves one array-form using entry against the scan roots (the spec
@@ -701,11 +746,15 @@ Class is Loader{
 	## @param visited: The visited-class set — the walk marks on entry and
 	## terminates on revisit (any depth, cycles included).
 	Function is synthesizeInheritedImports(ClassInfo is cls, Map of String to String is visited: Map:init()){
-		if({ visited:has(key: cls:name) }, {
+		:synthesizeInheritedImportsFrom(target: cls, cur: cls, visited: visited);
+	}
+
+	Function is synthesizeInheritedImportsFrom(ClassInfo is target, ClassInfo is cur, Map of String to String is visited){
+		if({ visited:has(key: cur:name) }, {
 			return;
 		});
-		visited:set(key: cls:name, value: 'true');
-		each(list: cls:baseClasses, action: local Function(String is baseName){
+		visited:set(key: cur:name, value: 'true');
+		each(list: cur:baseClasses, action: local Function(String is baseName){
 			local ClassInfo is base: :findLoadedClass(name: baseName);
 			if({ base:name != '' }, {
 				times(count: base:members:length(), worker: local Function(Int is mi){
@@ -721,14 +770,27 @@ Class is Loader{
 												local Expression is seg: subItems:get(index: si);
 												match(on: seg, when: [
 													Expression:StringLit: local Function(String is value){
-														if({ pkgPrefix == '' }, {
-															pkgPrefix: value;
-														}, {
-															pkgPrefix: pkgPrefix . ':' . value;
+														if({ value != '*' }, {
+															if({ pkgPrefix == '' }, {
+																pkgPrefix: value;
+															}, {
+																pkgPrefix: pkgPrefix . ':' . value;
+															});
 														});
 													},
 													Expression:UsingAs: local Function(String is className, [NamedArg] is args){
-														:synthesizeFor(c: cls, asExpr: seg, pkgPrefix: pkgPrefix);
+														:synthesizeFor(c: target, asExpr: seg, pkgPrefix: pkgPrefix);
+													},
+													Expression:ArrayLit: local Function([Expression] is grpItems){
+														times(count: grpItems:length(), worker: local Function(Int is gi){
+															local Expression is g: grpItems:get(index: gi);
+															match(on: g, when: [
+																Expression:UsingAs: local Function(String is gclassName, [NamedArg] is gargs){
+																	:synthesizeFor(c: target, asExpr: g, pkgPrefix: pkgPrefix);
+																},
+																else: {}
+															]);
+														});
 													},
 													else: {}
 												]);
@@ -742,7 +804,7 @@ Class is Loader{
 						]);
 					});
 				});
-				:synthesizeInheritedImports(cls: base, visited: visited);
+				:synthesizeInheritedImportsFrom(target: target, cur: base, visited: visited);
 			});
 		});
 	}

@@ -1,20 +1,14 @@
 #! Package specedit:viewmodel
 #! ViewModel for the SpecEdit Settings dialog (Appearance, Locations, Interface).
 
-Class is SettingsViewModel{
+Class of BaseViewModel is SettingsViewModel{
 	replace [String] is namespace: ['specedit', 'viewmodel'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
+	merge [[String]] is using: [
 		['base', 'sys', Dir],
-		['base', 'struct', Array],
-		['base', 'signal', BoolEmitter],
-		['base', 'signal', TextEmitter],
-		['base', 'fabric', Theme],
-		['base', 'fabric', ThemePreset],
+		['base', 'fabric', [Theme, ThemePreset]],
 		['base', 'wardrobe', 'file', FilePinnedLocations],
-		['specedit', 'model', SettingsModel],
-		['specedit', 'util', SpecEditStrings]
+		['specedit', 'model', SettingsModel]
 	];
 
 	SettingsModel is model: SettingsModel();

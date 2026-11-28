@@ -74,6 +74,7 @@ Class is SpecEditNumerics{
 	held Int is DEFAULT_UI_ZOOM_PCT: 100;
 	held Int is DEFAULT_ZOOM_PRESET_IDX: 1;
 	held Int is FILE_MONITOR_INTERVAL_MS: 500;
+	held Int is TREE_MONITOR_INTERVAL_MS: 2000;
 
 	held Function of Array of Int is zoomPresets(){
 		return Array([70, 100, 115, 130]);

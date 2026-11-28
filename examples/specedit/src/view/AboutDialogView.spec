@@ -4,26 +4,23 @@
 Class of Dialog is AboutDialogView{
 	replace [String] is namespace: ['specedit', 'view'];
 
-	replace [[String]] is using: [
-		['base', 'struct', Array],
-		['base', 'sew', SewNode],
+	merge [[String]] is using: [
 		['base', 'sew', HAlign],
 		['base', 'sew', Center],
-		['base', 'sew', Column],
-		['base', 'scrap', Dialog],
 		['base', 'scrap', 'text', TextScrap],
 		['base', 'scrap', 'icon', ImageSvg],
-		['specedit', 'viewmodel', EditorViewModel],
+		['specedit', 'viewmodel', AboutViewModel],
+		['specedit', 'util', EditorIcons],
 		['specedit', 'util', SpecEditNumerics],
 		['specedit', 'util', SpecEditStrings]
 	];
 
-	replace Function is init(EditorViewModel is vm){
-		:title: vm:aboutTitle;
-		:open: vm:aboutOpen;
-		:widthPt: vm:aboutWidthPt;
-		:heightPt: vm:aboutHeightPt;
-		:onTick: local Function(Int is nowMs){ vm:stepAboutStats(nowMs: nowMs); };
+	replace Function is init(AboutViewModel is vm, EditorIcons is icons){
+		:title: vm:title;
+		:open: vm:open;
+		:widthPt: vm:widthPt;
+		:heightPt: vm:heightPt;
+		:onTick: local Function(Int is nowMs){ vm:stepStats(nowMs: nowMs); };
 		:content: Center(
 			child: Column(
 				gapPt: SpecEditNumerics:ABOUT_GAP_PT,
@@ -31,7 +28,7 @@ Class of Dialog is AboutDialogView{
 				children: Array([
 					Center(
 						child: ImageSvg(
-							svg: vm:icons:appIcon,
+							svg: icons:appIcon,
 							widthPt: SpecEditNumerics:ABOUT_ICON_SIZE_PT,
 							heightPt: SpecEditNumerics:ABOUT_ICON_SIZE_PT
 						) as SewNode

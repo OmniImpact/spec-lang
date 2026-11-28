@@ -1,20 +1,12 @@
 #! Package specedit:view:settings
 #! Locations settings category view using Row, Column, Frame, and PinnedLocationsList.
 
-Class is LocationsSettingsView{
+Class of BaseView is LocationsSettingsView{
 	replace [String] is namespace: ['specedit', 'view', 'settings'];
 
-	replace [[String]] is using: [
-		['base', 'struct', Array],
-		['base', 'sew', SewNode],
-		['base', 'sew', Column],
-		['base', 'sew', Row],
-		['base', 'fabric', TextStyle],
+	merge [[String]] is using: [
 		['base', 'scrap', Frame],
-		['base', 'scrap', Label],
-		['base', 'scrap', ScrapButton],
-		['specedit', 'util', SpecEditNumerics],
-		['specedit', 'util', SpecEditStrings],
+		['specedit', 'view', BaseView],
 		['specedit', 'viewmodel', SettingsViewModel],
 		['specedit', 'view', 'settings', PinnedLocationsList]
 	];
@@ -22,11 +14,17 @@ Class is LocationsSettingsView{
 	SettingsViewModel is vm: SettingsViewModel();
 	PinnedLocationsList is listView: PinnedLocationsList(vm: SettingsViewModel());
 
+	## Initializes the Locations settings view with [vm].
+	##
+	## @param vm: Parent [SettingsViewModel].
 	replace Function is init(SettingsViewModel is vm){
 		:vm: vm;
 		:listView: PinnedLocationsList(vm: vm);
 	}
 
+	## Builds the Locations category layout with Pin Current / Add Location actions and reorderable list.
+	##
+	## @return: Root [SewNode] for the Locations route.
 	Function of SewNode is build(){
 		:listView: PinnedLocationsList(vm: vm);
 
@@ -74,6 +72,7 @@ Class is LocationsSettingsView{
 		);
 	}
 
+	## Invalidates the pinned-locations list so newly added/reordered entries repaint.
 	Function is sync(){
 		listView:invalidate();
 	}

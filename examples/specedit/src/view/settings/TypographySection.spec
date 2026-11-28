@@ -1,22 +1,13 @@
 #! Package specedit:view:settings
 #! Typography section (document font offset and base UI font size) of Appearance settings.
 
-Class is TypographySection{
+Class of BaseView is TypographySection{
 	replace [String] is namespace: ['specedit', 'view', 'settings'];
 
-	replace [[String]] is using: [
-		['base', 'struct', Array],
-		['base', 'sew', SewNode],
-		['base', 'sew', Column],
-		['base', 'sew', Row],
+	merge [[String]] is using: [
 		['base', 'sew', Grid],
-		['base', 'scrap', Frame],
-		['base', 'scrap', Label],
-		['base', 'scrap', ScrapButton],
-		['base', 'scrap', NumberInput],
-		['base', 'fabric', TextStyle],
-		['specedit', 'util', SpecEditNumerics],
-		['specedit', 'util', SpecEditStrings],
+		['base', 'scrap', [Frame, NumberInput]],
+		['specedit', 'view', BaseView],
 		['specedit', 'viewmodel', SettingsViewModel]
 	];
 
@@ -24,22 +15,18 @@ Class is TypographySection{
 	NumberInput is docDeltaInput: NumberInput();
 	NumberInput is baseTextInput: NumberInput();
 
+	## Initializes the Typography section with [vm].
+	##
+	## @param vm: Parent [SettingsViewModel].
 	replace Function is init(SettingsViewModel is vm){
 		:vm: vm;
 		:docDeltaInput: NumberInput();
 		:baseTextInput: NumberInput();
 	}
 
-	local Function of SewNode is settingLabel(String is title, String is subtitle){
-		return Column(
-			gapPt: SpecEditNumerics:LABEL_PAIR_GAP_PT,
-			children: Array([
-				Label(text: title),
-				Label(text: subtitle, style: TextStyle:CAPTION, muted: true)
-			])
-		);
-	}
-
+	## Builds the Typography frame with document font-offset and base UI font-size inputs.
+	##
+	## @return: Configured [Frame] node.
 	Function of SewNode is build(){
 		:docDeltaInput: NumberInput(
 			value: vm:model:docTextDeltaPt,
@@ -111,6 +98,7 @@ Class is TypographySection{
 		);
 	}
 
+	## Syncs both font-size inputs with the current model values.
 	Function is sync(){
 		docDeltaInput:setValue(next: vm:model:docTextDeltaPt);
 		baseTextInput:setValue(next: vm:model:baseTextPt);

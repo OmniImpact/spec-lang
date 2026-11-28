@@ -1,37 +1,23 @@
 #! Package specedit:view
 #! Pure declarative MVVM View for SpecEdit (ViewModel wired in `init`; `build` is a single View expression).
 
-Class is EditorView{
+Class of BaseView is EditorView{
 	replace [String] is namespace: ['specedit', 'view'];
 
-	replace [[String]] is using: [
-		['base', 'struct', Array],
+	merge [[String]] is using: [
 		['base', 'signal', TextEmitter],
-		['base', 'sew', SewNode],
-		['base', 'sew', Column],
-		['base', 'sew', 'nav', NavStack],
-		['base', 'sew', 'nav', NavRoute],
-		['base', 'sew', 'grid', GridFlexH],
-		['base', 'sew', 'grid', GridFlexPanel],
+		['base', 'sew', 'nav', [NavStack, NavRoute]],
+		['base', 'sew', 'grid', [GridFlexH, GridFlexPanel]],
 		['base', 'fabric', Theme],
-		['base', 'scrap', ToolkitContainer],
-		['base', 'scrap', 'toolbar', ToolbarContainer],
-		['base', 'scrap', 'toolbar', Toolbar],
+		['base', 'scrap', [ToolkitContainer, ScrollView, Bar]],
+		['base', 'scrap', 'toolbar', [ToolbarContainer, Toolbar]],
 		['base', 'scrap', 'menu', MenuConfig],
 		['base', 'scrap', 'tab', TabBar],
-		['base', 'scrap', ScrollView],
 		['base', 'scrap', 'text', CodeEditorView],
-		['base', 'scrap', Bar],
-		['base', 'wardrobe', 'file', FileDialog],
-		['base', 'wardrobe', 'file', FileTree],
-		['specedit', 'view', AboutDialogView],
-		['specedit', 'view', ConflictAlertDialogView],
-		['specedit', 'view', ConflictBannerView],
-		['specedit', 'view', WelcomeView],
+		['base', 'wardrobe', 'file', [FileDialog, FileTree]],
+		['specedit', 'view', [AboutDialogView, ConflictAlertDialogView, ConflictBannerView, WelcomeView]],
 		['specedit', 'view', 'settings', SettingsDialogView],
 		['specedit', 'viewmodel', EditorViewModel],
-		['specedit', 'util', SpecEditNumerics],
-		['specedit', 'util', SpecEditStrings],
 		['specedit', 'util', EditorSignalSlot]
 	];
 
@@ -52,7 +38,7 @@ Class is EditorView{
 			wrap: vm:wrapEnabled,
 			lineNumbers: vm:lineNumbersEnabled,
 			monospace: vm:monospaceEnabled,
-			readOnly: vm:readOnlyMode,
+			readOnly: vm:conflictVm:readOnlyMode,
 			cursorStatus: vm:cursorStatus,
 			onTextChange: local Function(String is next){ vm:onDocumentEdited(text: next); },
 			onRightClickMenu: local Function(Int is x, Int is y){ vm:showEditorContextMenu(x: x, y: y); },
@@ -105,7 +91,12 @@ Class is EditorView{
 		Column(
 			children: Array([
 				tabBar as SewNode,
-				ConflictBannerView(vm: vm) as SewNode,
+				ConflictBannerView(
+					vm: vm:conflictVm,
+					onReload: local Function(){ vm:requestReloadConfirm(); },
+					onOverwrite: local Function(){ vm:requestOverwriteConfirm(); },
+					onOpenNew: local Function(){ vm:openConflictAsNewTab(); }
+				) as SewNode,
 				editorScroll as SewNode
 			]),
 			flexFlags: Array([false, false, true])
@@ -177,7 +168,7 @@ Class is EditorView{
 				onRightClick: local Function(Int is x, Int is y){ vm:showSyntaxMenu(x: x, y: y); }
 			),
 			hasBottomBar: true,
-			dialog: AboutDialogView(vm: vm),
+			dialog: AboutDialogView(vm: vm:aboutVm, icons: vm:icons),
 			hasDialog: true,
 			fileDialog: :openFileDialog(),
 			hasFileDialog: true,
@@ -186,7 +177,7 @@ Class is EditorView{
 			onKey: local Function of Boolean(Int is key, Int is mods){ vm:handleShortcut(key: key, mods: mods) }
 		);
 		container:addDialog(d: SettingsDialogView(vm: vm:settingsVm));
-		container:addDialog(d: ConflictAlertDialogView(vm: vm));
+		container:addDialog(d: ConflictAlertDialogView(vm: vm:conflictVm));
 		container:setZoom(zoomFactor: vm:settingsVm:model:zoomFactor());
 		editorBody:setDocTextDeltaPt(deltaPt: vm:settingsVm:model:docTextDeltaPt);
 		vm:settingsVm:bindHandlers(

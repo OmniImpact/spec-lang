@@ -1,20 +1,13 @@
 #! Package specedit:view:settings
 #! Interface settings category view using Grid, Frame, Label, and Switch.
 
-Class is InterfaceSettingsView{
+Class of BaseView is InterfaceSettingsView{
 	replace [String] is namespace: ['specedit', 'view', 'settings'];
 
-	replace [[String]] is using: [
-		['base', 'struct', Array],
-		['base', 'sew', SewNode],
-		['base', 'sew', Column],
+	merge [[String]] is using: [
 		['base', 'sew', Grid],
-		['base', 'fabric', TextStyle],
-		['base', 'scrap', Frame],
-		['base', 'scrap', Label],
-		['base', 'scrap', Switch],
-		['specedit', 'util', SpecEditNumerics],
-		['specedit', 'util', SpecEditStrings],
+		['base', 'scrap', [Frame, Switch]],
+		['specedit', 'view', BaseView],
 		['specedit', 'viewmodel', SettingsViewModel]
 	];
 
@@ -23,10 +16,16 @@ Class is InterfaceSettingsView{
 	Switch is wrapSwitch: Switch();
 	Switch is treeSwitch: Switch();
 
+	## Initializes the Interface settings view with [vm].
+	##
+	## @param vm: Parent [SettingsViewModel].
 	replace Function is init(SettingsViewModel is vm){
 		:vm: vm;
 	}
 
+	## Builds the Interface defaults frame with monospace, wrap, and file-tree switches.
+	##
+	## @return: Root [SewNode] for the Interface route.
 	Function of SewNode is build(){
 		:monoSwitch: Switch(
 			checked: vm:model:defaultMonospace,
@@ -50,29 +49,11 @@ Class is InterfaceSettingsView{
 			rowGapPt: SpecEditNumerics:INTERFACE_ROW_GAP_PT,
 			flexCols: Array([true, false]),
 			children: Array([
-				Column(
-					gapPt: SpecEditNumerics:LABEL_PAIR_GAP_PT,
-					children: Array([
-						Label(text: SpecEditStrings:LABEL_DEFAULT_MONO),
-						Label(text: SpecEditStrings:DESC_DEFAULT_MONO, style: TextStyle:CAPTION, muted: true)
-					])
-				),
+				:settingLabel(title: SpecEditStrings:LABEL_DEFAULT_MONO, subtitle: SpecEditStrings:DESC_DEFAULT_MONO),
 				monoSwitch,
-				Column(
-					gapPt: SpecEditNumerics:LABEL_PAIR_GAP_PT,
-					children: Array([
-						Label(text: SpecEditStrings:LABEL_DEFAULT_WRAP),
-						Label(text: SpecEditStrings:DESC_DEFAULT_WRAP, style: TextStyle:CAPTION, muted: true)
-					])
-				),
+				:settingLabel(title: SpecEditStrings:LABEL_DEFAULT_WRAP, subtitle: SpecEditStrings:DESC_DEFAULT_WRAP),
 				wrapSwitch,
-				Column(
-					gapPt: SpecEditNumerics:LABEL_PAIR_GAP_PT,
-					children: Array([
-						Label(text: SpecEditStrings:LABEL_SHOW_TREE),
-						Label(text: SpecEditStrings:DESC_SHOW_TREE, style: TextStyle:CAPTION, muted: true)
-					])
-				),
+				:settingLabel(title: SpecEditStrings:LABEL_SHOW_TREE, subtitle: SpecEditStrings:DESC_SHOW_TREE),
 				treeSwitch
 			])
 		);
@@ -90,6 +71,7 @@ Class is InterfaceSettingsView{
 		);
 	}
 
+	## Syncs all three default switches with the current model flags.
 	Function is sync(){
 		monoSwitch:setChecked(next: vm:model:defaultMonospace);
 		wrapSwitch:setChecked(next: vm:model:defaultWrap);
