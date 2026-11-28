@@ -20,6 +20,7 @@ Class of SewNode is Label{
 	Boolean is heading: false;
 	Boolean is muted: false;
 	Boolean is boxed: false;
+	Boolean is ellipsize: false;
 	Float is minWidthPt: 0.0;
 	Float is outlinePt: 0.0;
 	Color is outlineColor: Color(r: 0, g: 0, b: 0, a: 220);
@@ -35,6 +36,7 @@ Class of SewNode is Label{
 		Boolean is heading: false,
 		Boolean is muted: false,
 		Boolean is boxed: false,
+		Boolean is ellipsize: false,
 		Float is minWidthPt: 0.0,
 		Float is outlinePt: 0.0,
 		Color is outlineColor: Color(r: 0, g: 0, b: 0, a: 220),
@@ -49,6 +51,7 @@ Class of SewNode is Label{
 		:heading: heading;
 		:muted: muted;
 		:boxed: boxed;
+		:ellipsize: ellipsize;
 		:minWidthPt: minWidthPt;
 		:outlinePt: outlinePt;
 		:outlineColor: outlineColor;
@@ -100,6 +103,29 @@ Class of SewNode is Label{
 		return if({ px < 10 }, { 10 }, { px });
 	}
 
+	local Function of String is ellipsizedText(String is s, Int is maxPx, Int is fpx){
+		if({ !ellipsize || s == '' || maxPx <= 0 }, { return s; });
+		local Int is boldPad: if({ :isBold() }, { fpx / 3 }, { 0 });
+		if({ DrawContext:measureWidth(text: s, pixelHeight: fpx) + boldPad <= maxPx }, { return s; });
+		local Int is ellW: DrawContext:measureWidth(text: '...', pixelHeight: fpx) + boldPad;
+		if({ maxPx < ellW }, { return ''; });
+		local Int is target: maxPx - ellW;
+		local Int is lo: 0;
+		local Int is hi: s:length();
+		local Int is best: 0;
+		while({ lo <= hi }, {
+			local Int is mid: lo + (hi - lo) / 2;
+			local Int is w: DrawContext:measureWidth(text: s:substring(start: 0, end: mid), pixelHeight: fpx);
+			if({ w <= target }, {
+				best: mid;
+				lo: mid + 1;
+			}, {
+				hi: mid - 1;
+			});
+		});
+		return s:substring(start: 0, end: best) . '...';
+	}
+
 	replace Function of Size is measure(Constraints is c){
 		local Int is fpx: :fontPx();
 		local Int is outPx: if({ outlinePt > 0.0 }, { activeScale:px(pt: outlinePt) }, { 0 });
@@ -108,6 +134,7 @@ Class of SewNode is Label{
 		local Int is padY: if({ boxed }, { activeScale:px(pt: activeTheme:paddingPt * 0.75) }, { activeScale:px(pt: 4.0) });
 		local Int is minW: activeScale:px(pt: minWidthPt);
 		local Int is w: if({ tw + padX * 2 > minW }, { tw + padX * 2 }, { minW });
+		if({ ellipsize && c:isBoundedW() && w > c:maxW }, { w: c:maxW; });
 		local Int is h: DrawContext:measureHeight(pixelHeight: fpx) + padY * 2 + outPx * 2;
 		desiredSize: Size(width: c:clampW(w: w), height: c:clampH(h: h));
 		return desiredSize;
@@ -128,6 +155,8 @@ Class of SewNode is Label{
 		local Int is th: DrawContext:measureHeight(pixelHeight: fpx);
 		local Int is fg: if({ :isMutedStyle() }, { activeTheme:textMuted }, { activeTheme:textPrimary });
 		local Int is outPx: if({ outlinePt > 0.0 }, { activeScale:px(pt: outlinePt) }, { 0 });
+		local Int is availTextW: b:width - padX * 2 - outPx * 2;
+		local String is drawStr: :ellipsizedText(s: text, maxPx: availTextW, fpx: fpx);
 		local Int is shOffX: activeScale:px(pt: shadowOffsetXPt);
 		local Int is shOffY: activeScale:px(pt: shadowOffsetYPt);
 		local Int is shBlur: activeScale:px(pt: shadowBlurPt);
@@ -135,13 +164,13 @@ Class of SewNode is Label{
 			local Int is outCol: if({ useCustomOutlineColor }, { outlineColor:toArgb() }, { activeTheme:background:toArgb() });
 			local Int is shCol: (shadowAlpha & 255) << 24;
 			ctx:drawTextStyled(
-				x: b:x + padX + outPx, y: b:y + (b:height - th) / 2, text: text, color: fg,
+				x: b:x + padX + outPx, y: b:y + (b:height - th) / 2, text: drawStr, color: fg,
 				pixelHeight: fpx, bold: :isBold(), mono: :isMono(),
 				outlinePx: outPx, outlineColor: outCol,
 				shadowOffsetX: shOffX, shadowOffsetY: shOffY, shadowBlur: shBlur, shadowColor: shCol
 			);
 		}, {
-			ctx:drawText(x: b:x + padX, y: b:y + (b:height - th) / 2, text: text, color: fg, pixelHeight: fpx, bold: :isBold(), mono: :isMono());
+			ctx:drawText(x: b:x + padX, y: b:y + (b:height - th) / 2, text: drawStr, color: fg, pixelHeight: fpx, bold: :isBold(), mono: :isMono());
 		});
 	}
 }

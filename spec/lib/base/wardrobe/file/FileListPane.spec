@@ -165,20 +165,20 @@ Class of SewNode is FileListPane{
 	}
 
 	local Function of Int is fontPx(){
-		local Int is px: activeScale:px(pt: activeTheme:scaledTextPt(defaultPt: 15.0));
+		local Int is px: activeScale:px(pt: activeTheme:scaledTextPt(defaultPt: 13.0));
 		return if({ px < 10 }, { 10 }, { px });
 	}
 
 	local Function of Int is headerHeightPx(){
-		return activeScale:px(pt: 28.0);
+		return activeScale:px(pt: 22.0);
 	}
 
 	local Function of Int is rowHeightPx(){
-		return activeScale:px(pt: 30.0);
+		return activeScale:px(pt: 22.0);
 	}
 
 	local Function of Int is sbWidthPx(){
-		return activeScale:px(pt: 12.0);
+		return activeScale:px(pt: 10.0);
 	}
 
 	local Function of Boolean is isPathSelected(String is fullPath){
@@ -370,7 +370,7 @@ Class of SewNode is FileListPane{
 		local Int is typeW: :typeColWidth(bodyW: bodyW);
 		local Int is sizeW: :sizeColWidth(bodyW: bodyW);
 		local Int is nameW: bodyW - typeW - sizeW;
-		local Int is padX: activeScale:px(pt: 10.0);
+		local Int is padX: activeScale:px(pt: 7.0);
 		local Int is th: ctx:measureTextHeight(pixelHeight: fpx);
 		local Int is ty: by + (hdrH - th) / 2;
 
@@ -386,6 +386,9 @@ Class of SewNode is FileListPane{
 			if({ hoverHeaderCol == 1 }, {
 				ctx:fillRect(x: tx, y: by, w: typeW, h: hdrH - linePx, color: activeTheme:hoverBg);
 			});
+			if({ linePx > 0 }, {
+				ctx:fillRect(x: tx, y: by, w: linePx, h: hdrH, color: activeTheme:toolbarBorder);
+			});
 			local String is typeLbl: if({ sortColumn == 1 }, { 'Type' . arrow }, { 'Type' });
 			ctx:drawText(x: tx + activeScale:px(pt: 6.0), y: ty, text: typeLbl, color: activeTheme:textMuted, pixelHeight: fpx);
 		});
@@ -393,6 +396,9 @@ Class of SewNode is FileListPane{
 			local Int is sx: bx + nameW + typeW;
 			if({ hoverHeaderCol == 2 }, {
 				ctx:fillRect(x: sx, y: by, w: sizeW, h: hdrH - linePx, color: activeTheme:hoverBg);
+			});
+			if({ linePx > 0 }, {
+				ctx:fillRect(x: sx, y: by, w: linePx, h: hdrH, color: activeTheme:toolbarBorder);
 			});
 			local String is sizeLbl: if({ sortColumn == 2 }, { 'Size' . arrow }, { 'Size' });
 			local Int is sw: ctx:measureTextWidth(text: sizeLbl, pixelHeight: fpx);
@@ -412,7 +418,7 @@ Class of SewNode is FileListPane{
 		local Int is bodyH: if({ b:height > hdrH }, { b:height - hdrH }, { 0 });
 		local Int is fpx: :fontPx();
 		local Int is th: ctx:measureTextHeight(pixelHeight: fpx);
-		local Int is padX: activeScale:px(pt: 10.0);
+		local Int is padX: activeScale:px(pt: 7.0);
 
 		ctx:fillRect(x: b:x, y: b:y, w: b:width, h: b:height, color: activeTheme:windowBg);
 		:paintHeader(ctx: ctx, bx: b:x, by: b:y, bodyW: bodyW, hdrH: hdrH, linePx: linePx, fpx: fpx);
@@ -451,31 +457,30 @@ Class of SewNode is FileListPane{
 				local Boolean is isSel: if({ rowDisabled }, { false }, { if({ isD }, { selectedRow == i }, { :isPathSelected(fullPath: full) || selectedRow == i }) });
 				local Boolean is isHov: !rowDisabled && hoverRow == i;
 
-				local Int is rx: b:x + activeScale:px(pt: 4.0);
-				local Int is rw: bodyW - activeScale:px(pt: 8.0);
-				local Int is rh: rowH - activeScale:px(pt: 4.0);
-				local Int is rTop: ry + activeScale:px(pt: 2.0);
+				if({ isSel }, {
+					ctx:fillRect(x: b:x, y: ry, w: bodyW, h: rowH, color: activeTheme:activeBg);
+				}, {
+					if({ isHov }, {
+						ctx:fillRect(x: b:x, y: ry, w: bodyW, h: rowH, color: activeTheme:hoverBg);
+					});
+				});
 
 				if({ isD }, {
-					## Button design on directory rows
+					## Button design for folders inside the Name datagrid cell
+					local Int is bxBtn: b:x + activeScale:px(pt: 3.0);
+					local Int is bwBtn: if({ nameW > activeScale:px(pt: 6.0) }, { nameW - activeScale:px(pt: 6.0) }, { nameW });
+					local Int is byBtn: ry + activeScale:px(pt: 2.0);
+					local Int is bhBtn: if({ rowH > activeScale:px(pt: 4.0) }, { rowH - activeScale:px(pt: 4.0) }, { rowH });
 					local FillStyle is dirFill: activeTheme:resolveButtonFill(
 						enabled: true,
 						selected: isSel,
 						hovered: isHov,
 						focused: focused && selectedRow == i
 					);
-					ctx:fillRoundRectStyled(x: rx, y: rTop, w: rw, h: rh, radius: radPx, fill: dirFill);
+					ctx:fillRoundRectStyled(x: bxBtn, y: byBtn, w: bwBtn, h: bhBtn, radius: radPx, fill: dirFill);
 					if({ btnPx > 0 }, {
 						local Int is bCol: if({ isSel }, { activeTheme:textAccent }, { activeTheme:buttonBorder });
-						ctx:strokeRoundRect(x: rx, y: rTop, w: rw, h: rh, radius: radPx, color: bCol, thickness: btnPx);
-					});
-				}, {
-					if({ isSel }, {
-						ctx:fillRoundRect(x: rx, y: rTop, w: rw, h: rh, radius: radPx, color: activeTheme:activeBg);
-					}, {
-						if({ isHov }, {
-							ctx:fillRoundRect(x: rx, y: rTop, w: rw, h: rh, radius: radPx, color: activeTheme:hoverBg);
-						});
+						ctx:strokeRoundRect(x: bxBtn, y: byBtn, w: bwBtn, h: bhBtn, radius: radPx, color: bCol, thickness: btnPx);
 					});
 				});
 
@@ -488,13 +493,24 @@ Class of SewNode is FileListPane{
 				ctx:setClip(x: b:x, y: bodyY, w: bodyW, h: bodyH);
 
 				if({ typeW > 0 }, {
+					if({ linePx > 0 }, {
+						ctx:fillRect(x: b:x + nameW, y: ry, w: linePx, h: rowH, color: activeTheme:toolbarBorder);
+					});
 					local String is typeStr: if({ isD }, { 'Folder' }, { :fileExtension(name: name) });
 					ctx:drawText(x: b:x + nameW + activeScale:px(pt: 6.0), y: textY, text: typeStr, color: activeTheme:textMuted, pixelHeight: fpx);
 				});
-				if({ sizeW > 0 && !isD }, {
-					local String is sizeStr: :formatSize(bytes: sz);
-					local Int is sw: ctx:measureTextWidth(text: sizeStr, pixelHeight: fpx);
-					ctx:drawText(x: b:x + nameW + typeW + sizeW - padX - sw, y: textY, text: sizeStr, color: activeTheme:textMuted, pixelHeight: fpx);
+				if({ sizeW > 0 }, {
+					if({ linePx > 0 }, {
+						ctx:fillRect(x: b:x + nameW + typeW, y: ry, w: linePx, h: rowH, color: activeTheme:toolbarBorder);
+					});
+					if({ !isD }, {
+						local String is sizeStr: :formatSize(bytes: sz);
+						local Int is sw: ctx:measureTextWidth(text: sizeStr, pixelHeight: fpx);
+						ctx:drawText(x: b:x + nameW + typeW + sizeW - padX - sw, y: textY, text: sizeStr, color: activeTheme:textMuted, pixelHeight: fpx);
+					});
+				});
+				if({ linePx > 0 }, {
+					ctx:fillRect(x: b:x, y: ry + rowH - linePx, w: bodyW, h: linePx, color: activeTheme:toolbarBorder);
 				});
 				i: i + 1;
 			});

@@ -1,5 +1,6 @@
 #! Package base:scrap
-#! Data grid / table widget with sticky sortable header, row selection, and vertical/horizontal scrolling.
+#! Data grid / table widget with sticky sortable header, row selection, cell widgets,
+#! and a standard [ScrollView] for the scrollable rows body.
 
 Class of SewNode is TableView{
 	replace [String] is namespace: ['base', 'scrap'];
@@ -8,7 +9,6 @@ Class of SewNode is TableView{
 		['base', 'sys', as Conditional()],
 		['base', 'struct', Array],
 		['base', 'fabric', Theme],
-		['base', 'fabric', FillStyle],
 		['base', 'fabric', DrawContext],
 		['base', 'suit', KeyCode],
 		['base', 'sew', SewNode],
@@ -16,7 +16,9 @@ Class of SewNode is TableView{
 		['base', 'sew', Size],
 		['base', 'sew', Rect],
 		['base', 'sew', Constraints],
-		['base', 'sew', Scale]
+		['base', 'sew', Scale],
+		['base', 'scrap', ScrollView],
+		['base', 'scrap', TableBody]
 	];
 
 	Array of String is columns: Array();
@@ -26,20 +28,32 @@ Class of SewNode is TableView{
 	Int is sortColumn: -1;
 	Boolean is sortAscending: true;
 	Boolean is sortable: true;
+	Boolean is autoSort: true;
+	Boolean is expand: false;
+	String is emptyText: '';
 	Float is rowHeightPt: 0.0;
 	Float is minWidthPt: 240.0;
 	Float is heightPt: 200.0;
 	Function is onSelect: local Function(Int is _idx){};
+	Function is onSelectMod: local Function(Int is _idx, Int is _mods){};
+	Function is onDoubleClick: local Function(Int is _idx){};
 	Function is onSort: local Function(Int is _col, Boolean is _asc){};
 
-	Int is hoverRow: -1;
+	Array of Array of SewNode is cellWidgets: Array();
+	Array of Array of Boolean is hasCellWidget: Array();
+	Array of Array of String is sortKeys: Array();
+	Array of Array of Int is sortNums: Array();
+	Array of Array of Boolean is hasSortNum: Array();
+	TableBody is bodyNode: TableBody();
+	ScrollView is bodyScroll: ScrollView(child: TableBody());
 	Int is hoverCol: -1;
+	Int is hoverDividerCol: -1;
+	Int is resizeCol: -1;
+	Int is resizeStartX: 0;
+	Float is resizeStartWPt: 0.0;
+	Boolean is didResizeDrag: false;
 	Boolean is hovered: false;
 	Boolean is focused: false;
-	Int is scrollY: 0;
-	Int is maxScrollY: 0;
-	Int is scrollX: 0;
-	Int is maxScrollX: 0;
 
 	replace Function is init(
 		Array of String is columns: Array(),
@@ -49,10 +63,15 @@ Class of SewNode is TableView{
 		Int is sortColumn: -1,
 		Boolean is sortAscending: true,
 		Boolean is sortable: true,
+		Boolean is autoSort: true,
+		Boolean is expand: false,
+		String is emptyText: '',
 		Float is rowHeightPt: 0.0,
 		Float is minWidthPt: 240.0,
 		Float is heightPt: 200.0,
 		Function is onSelect: local Function(Int is _idx){},
+		Function is onSelectMod: local Function(Int is _idx, Int is _mods){},
+		Function is onDoubleClick: local Function(Int is _idx){},
 		Function is onSort: local Function(Int is _col, Boolean is _asc){}
 	){
 		:columns: columns;
@@ -62,25 +81,154 @@ Class of SewNode is TableView{
 		:sortColumn: sortColumn;
 		:sortAscending: sortAscending;
 		:sortable: sortable;
+		:autoSort: autoSort;
+		:expand: expand;
+		:emptyText: emptyText;
 		:rowHeightPt: rowHeightPt;
 		:minWidthPt: minWidthPt;
 		:heightPt: heightPt;
 		:onSelect: onSelect;
+		:onSelectMod: onSelectMod;
+		:onDoubleClick: onDoubleClick;
 		:onSort: onSort;
+		:cellWidgets: Array();
+		:hasCellWidget: Array();
+		:sortKeys: Array();
+		:sortNums: Array();
+		:hasSortNum: Array();
+		:bodyNode: TableBody(
+			onRowClick: local Function(Int is rIdx, Int is mods, Boolean is isDouble){
+				:selectedIndex: rIdx;
+				local Function is cb: :onSelect;
+				cb(rIdx);
+				local Function is mcb: :onSelectMod;
+				mcb(rIdx, mods);
+				if({ isDouble }, {
+					local Function is dcb: :onDoubleClick;
+					dcb(rIdx);
+				});
+				:invalidate();
+			}
+		);
+		:bodyScroll: ScrollView(child: bodyNode);
+		:syncBodyState();
+	}
+
+	local Function is syncBodyState(){
+		:bodyNode:columns: columns;
+		:bodyNode:rows: rows;
+		:bodyNode:cellWidgets: cellWidgets;
+		:bodyNode:hasCellWidget: hasCellWidget;
+		:bodyNode:rowHeight: :rowHeightPx();
+		:bodyNode:selectedIndex: selectedIndex;
+		:bodyNode:emptyText: emptyText;
+		local Array of Int is cwPx: Array();
+		local Int is i: 0;
+		while({ i < columns:length() }, {
+			cwPx:add(item: :colWidthPx(colIdx: i));
+			i: i + 1;
+		});
+		:bodyNode:colWidthsPx: cwPx;
+	}
+
+	replace Function is applyTheme(Theme is theme){
+		:activeTheme: theme;
+		bodyScroll:applyTheme(theme: theme);
+	}
+
+	replace Function is setScale(Scale is scale){
+		:activeScale: scale;
+		bodyScroll:setScale(scale: scale);
+	}
+
+	replace Function is bindDirty(Function is cb){
+		:dirtyListeners: Array([cb]);
+		bodyScroll:bindDirty(cb: cb);
+	}
+
+	Function is clearCellWidgets(){
+		:cellWidgets: Array();
+		:hasCellWidget: Array();
+		:syncBodyState();
+		:invalidate();
+	}
+
+	Function is setCellWidget(Int is row, Int is col, SewNode is widget){
+		if({ row < 0 || col < 0 }, { return; });
+		while({ cellWidgets:length() <= row }, {
+			:cellWidgets:add(item: Array());
+			:hasCellWidget:add(item: Array());
+		});
+		local Array of SewNode is rw: cellWidgets:get(index: row);
+		local Array of Boolean is hb: hasCellWidget:get(index: row);
+		while({ rw:length() <= col }, {
+			rw:add(item: SewNode());
+			hb:add(item: false);
+		});
+		widget:applyTheme(theme: activeTheme);
+		widget:setScale(scale: activeScale);
+		rw:set(index: col, item: widget);
+		hb:set(index: col, item: true);
+		:syncBodyState();
+		:invalidate();
 	}
 
 	Function is setRows(Array of Array of String is next){
 		:rows: next;
+		:cellWidgets: Array();
+		:hasCellWidget: Array();
+		:sortKeys: Array();
+		:sortNums: Array();
+		:hasSortNum: Array();
 		if({ selectedIndex >= rows:length() }, {
 			:selectedIndex: rows:length() - 1;
 		});
-		:hoverRow: -1;
+		:bodyNode:hoverRow: -1;
+		:syncBodyState();
 		:invalidate();
+	}
+
+	Function is setSortKeys(Array of Array of String is next){
+		:sortKeys: next;
+	}
+
+	Function is setSortNums(Array of Array of Int is next, Array of Array of Boolean is hasMask){
+		:sortNums: next;
+		:hasSortNum: hasMask;
+	}
+
+	Function is setCellSortKey(Int is row, Int is col, String is key){
+		if({ row < 0 || col < 0 }, { return; });
+		while({ sortKeys:length() <= row }, {
+			:sortKeys:add(item: Array());
+		});
+		local Array of String is kr: sortKeys:get(index: row);
+		while({ kr:length() <= col }, {
+			kr:add(item: '');
+		});
+		kr:set(index: col, item: key);
+	}
+
+	Function is setCellSortNum(Int is row, Int is col, Int is num){
+		if({ row < 0 || col < 0 }, { return; });
+		while({ sortNums:length() <= row }, {
+			:sortNums:add(item: Array());
+			:hasSortNum:add(item: Array());
+		});
+		local Array of Int is nr: sortNums:get(index: row);
+		local Array of Boolean is hr: hasSortNum:get(index: row);
+		while({ nr:length() <= col }, {
+			nr:add(item: 0);
+			hr:add(item: false);
+		});
+		nr:set(index: col, item: num);
+		hr:set(index: col, item: true);
 	}
 
 	Function is setSelectedIndex(Int is index){
 		if({ index < -1 || index >= rows:length() }, { return; });
 		:selectedIndex: index;
+		:bodyNode:selectedIndex: index;
 		:invalidate();
 	}
 
@@ -97,14 +245,31 @@ Class of SewNode is TableView{
 	}
 
 	local Function of Int is colWidthPx(Int is colIdx){
+		local Int is baseW: activeScale:px(pt: 110.0);
 		if({ colIdx >= 0 && colIdx < colWidthsPt:length() }, {
 			local Float is wPt: colWidthsPt:get(index: colIdx);
 			if({ wPt > 0.0 }, {
 				local Int is px: activeScale:px(pt: wPt);
-				return if({ px < 40 }, { 40 }, { px });
+				baseW: if({ px < 36 }, { 36 }, { px });
 			});
 		});
-		return activeScale:px(pt: 110.0);
+		return baseW;
+	}
+
+	local Function of Int is dividerHitAt(Int is x, Int is y){
+		local Rect is b: bounds();
+		local Int is bw: activeTheme:panelBorderPx(scaleFactor: activeScale:factor);
+		local Int is rh: :rowHeightPx();
+		if({ y < b:y + bw || y >= b:y + bw + rh }, { return -1; });
+		local Int is cx: b:x + bw - bodyScroll:scrollX;
+		local Int is i: 0;
+		while({ i < columns:length() }, {
+			cx: cx + :colWidthPx(colIdx: i);
+			local Int is dist: if({ x >= cx }, { x - cx }, { cx - x });
+			if({ dist <= 4 }, { return i; });
+			i: i + 1;
+		});
+		return -1;
 	}
 
 	local Function of Int is totalColsWidthPx(){
@@ -136,54 +301,129 @@ Class of SewNode is TableView{
 		return 0;
 	}
 
+	local Function of Boolean is cellHasNum(Int is rowIdx, Int is colIdx){
+		if({ rowIdx < 0 || rowIdx >= hasSortNum:length() || rowIdx >= sortNums:length() }, { return false; });
+		local Array of Boolean is hr: hasSortNum:get(index: rowIdx);
+		local Array of Int is nr: sortNums:get(index: rowIdx);
+		if({ colIdx < 0 || colIdx >= hr:length() || colIdx >= nr:length() }, { return false; });
+		return hr:get(index: colIdx);
+	}
+
+	local Function of String is cellSortKey(Int is rowIdx, Int is colIdx){
+		if({ rowIdx >= 0 && rowIdx < sortKeys:length() }, {
+			local Array of String is kr: sortKeys:get(index: rowIdx);
+			if({ colIdx >= 0 && colIdx < kr:length() }, {
+				return kr:get(index: colIdx);
+			});
+		});
+		if({ rowIdx >= 0 && rowIdx < rows:length() }, {
+			local Array of String is dr: rows:get(index: rowIdx);
+			if({ colIdx >= 0 && colIdx < dr:length() }, {
+				return dr:get(index: colIdx);
+			});
+		});
+		return '';
+	}
+
+	local Function of Int is compareCellsAt(Int is rowA, Int is rowB, Int is colIdx){
+		local Boolean is aNum: :cellHasNum(rowIdx: rowA, colIdx: colIdx);
+		local Boolean is bNum: :cellHasNum(rowIdx: rowB, colIdx: colIdx);
+		if({ aNum && bNum }, {
+			local Int is va: sortNums:get(index: rowA):get(index: colIdx);
+			local Int is vb: sortNums:get(index: rowB):get(index: colIdx);
+			if({ va < vb }, { return -1; });
+			if({ va > vb }, { return 1; });
+			return 0;
+		});
+		local String is ka: :cellSortKey(rowIdx: rowA, colIdx: colIdx);
+		local String is kb: :cellSortKey(rowIdx: rowB, colIdx: colIdx);
+		return :compareStrings(a: ka, b: kb);
+	}
+
+	local Function of Boolean is rowShouldSwap(Int is rowA, Int is rowB, Int is colIdx, Boolean is ascending){
+		local Int is c: :compareCellsAt(rowA: rowA, rowB: rowB, colIdx: colIdx);
+		if({ c == 0 && colIdx != 0 }, {
+			local Int is tie: :compareCellsAt(rowA: rowA, rowB: rowB, colIdx: 0);
+			return tie > 0;
+		});
+		return if({ ascending }, { c > 0 }, { c < 0 });
+	}
+
 	Function is sortBy(Int is colIdx, Boolean is ascending){
 		if({ colIdx < 0 || colIdx >= columns:length() }, { return; });
 		:sortColumn: colIdx;
 		:sortAscending: ascending;
 		local Int is n: rows:length();
-		local Array of String is selRow: Array();
-		local Boolean is hasSel: selectedIndex >= 0 && selectedIndex < n;
-		if({ hasSel }, { selRow: rows:get(index: selectedIndex); });
-
-		local Int is i: 1;
+		local Array of Int is order: Array();
+		local Int is i: 0;
 		while({ i < n }, {
-			local Array of String is keyRow: rows:get(index: i);
-			local String is keyVal: if({ colIdx < keyRow:length() }, { keyRow:get(index: colIdx) }, { '' });
+			order:add(item: i);
+			i: i + 1;
+		});
+
+		i: 1;
+		while({ i < n }, {
+			local Int is keyIdx: order:get(index: i);
 			local Int is j: i - 1;
 			local Boolean is shifting: true;
 			while({ j >= 0 && shifting }, {
-				local Array of String is cmpRow: rows:get(index: j);
-				local String is cmpVal: if({ colIdx < cmpRow:length() }, { cmpRow:get(index: colIdx) }, { '' });
-				local Int is c: :compareStrings(a: cmpVal, b: keyVal);
-				local Boolean is shouldSwap: if({ ascending }, { c > 0 }, { c < 0 });
-				if({ shouldSwap }, {
-					rows:set(index: j + 1, item: cmpRow);
+				local Int is cmpIdx: order:get(index: j);
+				if({ :rowShouldSwap(rowA: cmpIdx, rowB: keyIdx, colIdx: colIdx, ascending: ascending) }, {
+					order:set(index: j + 1, item: cmpIdx);
 					j: j - 1;
 				}, {
 					shifting: false;
 				});
 			});
-			rows:set(index: j + 1, item: keyRow);
+			order:set(index: j + 1, item: keyIdx);
 			i: i + 1;
 		});
 
-		if({ hasSel }, {
-			local Int is k: 0;
-			while({ k < n }, {
-				if({ rows:get(index: k) == selRow }, {
-					:selectedIndex: k;
-					k: n;
-				});
-				k: k + 1;
+		local Array of Array of String is nextRows: Array();
+		local Array of Array of String is nextKeys: Array();
+		local Array of Array of Int is nextNums: Array();
+		local Array of Array of Boolean is nextHasNum: Array();
+		local Array of Array of SewNode is nextWidgets: Array();
+		local Array of Array of Boolean is nextHasWidget: Array();
+		local Boolean is hasK: sortKeys:length() == n;
+		local Boolean is hasN: sortNums:length() == n && hasSortNum:length() == n;
+		local Boolean is hasW: cellWidgets:length() == n && hasCellWidget:length() == n;
+		local Int is nextSel: -1;
+		i: 0;
+		while({ i < n }, {
+			local Int is src: order:get(index: i);
+			if({ src == selectedIndex }, { nextSel: i; });
+			nextRows:add(item: rows:get(index: src));
+			if({ hasK }, { nextKeys:add(item: sortKeys:get(index: src)); });
+			if({ hasN }, {
+				nextNums:add(item: sortNums:get(index: src));
+				nextHasNum:add(item: hasSortNum:get(index: src));
 			});
+			if({ hasW }, {
+				nextWidgets:add(item: cellWidgets:get(index: src));
+				nextHasWidget:add(item: hasCellWidget:get(index: src));
+			});
+			i: i + 1;
 		});
+		:rows: nextRows;
+		if({ hasK }, { :sortKeys: nextKeys; });
+		if({ hasN }, {
+			:sortNums: nextNums;
+			:hasSortNum: nextHasNum;
+		});
+		if({ hasW }, {
+			:cellWidgets: nextWidgets;
+			:hasCellWidget: nextHasWidget;
+		});
+		:selectedIndex: nextSel;
+		:syncBodyState();
 		:invalidate();
 	}
 
 	local Function of Int is headerColAtX(Int is x){
 		local Rect is b: bounds();
 		local Int is bw: activeTheme:panelBorderPx(scaleFactor: activeScale:factor);
-		local Int is relX: x - (b:x + bw) + scrollX;
+		local Int is relX: x - (b:x + bw) + bodyScroll:scrollX;
 		if({ relX < 0 }, { return -1; });
 		local Int is cx: 0;
 		local Int is i: 0;
@@ -196,31 +436,33 @@ Class of SewNode is TableView{
 		return -1;
 	}
 
-	local Function of Int is bodyRowAtY(Int is y){
-		local Rect is b: bounds();
-		local Int is bw: activeTheme:panelBorderPx(scaleFactor: activeScale:factor);
-		local Int is rh: :rowHeightPx();
-		local Int is bodyTop: b:y + bw + rh;
-		local Int is relY: y - bodyTop + scrollY;
-		if({ y < bodyTop || relY < 0 || rh <= 0 }, { return -1; });
-		local Int is idx: relY / rh;
-		if({ idx < 0 || idx >= rows:length() }, { return -1; });
-		return idx;
+	Function of Int is rowAtPoint(Int is x, Int is y){
+		return bodyNode:rowAtPoint(x: x, y: y);
 	}
 
 	replace Function of Size is measure(Constraints is c){
+		:syncBodyState();
 		local Int is bw: activeTheme:panelBorderPx(scaleFactor: activeScale:factor);
 		local Int is rh: :rowHeightPx();
 		local Int is colsW: :totalColsWidthPx() + bw * 2;
 		local Int is minW: activeScale:px(pt: minWidthPt);
 		local Int is prefW: if({ colsW > minW }, { colsW }, { minW });
-		local Int is contentH: (rows:length() + 1) * rh + bw * 2;
-		local Int is prefH: if({ heightPt > 0.0 }, {
-			activeScale:px(pt: heightPt)
+		if({ expand && c:maxW < 100000 && c:maxW > prefW }, { prefW: c:maxW; });
+		local Int is prefH: if({ expand && c:maxH < 100000 }, {
+			c:maxH
 		}, {
-			contentH
+			if({ heightPt > 0.0 }, {
+				activeScale:px(pt: heightPt)
+			}, {
+				(rows:length() + 1) * rh + bw * 2
+			})
 		});
-		desiredSize: Size(width: c:clampW(w: prefW), height: c:clampH(h: prefH));
+		local Int is outW: c:clampW(w: prefW);
+		local Int is outH: c:clampH(h: prefH);
+		local Int is innerW: if({ outW > bw * 2 }, { outW - bw * 2 }, { 0 });
+		local Int is bodyH: if({ outH > bw * 2 + rh }, { outH - bw * 2 - rh }, { 0 });
+		bodyScroll:measure(c: Constraints(minW: innerW, maxW: innerW, minH: 0, maxH: bodyH));
+		desiredSize: Size(width: outW, height: outH);
 		return desiredSize;
 	}
 
@@ -228,18 +470,13 @@ Class of SewNode is TableView{
 		layoutBounds: bounds;
 		local Int is bw: activeTheme:panelBorderPx(scaleFactor: activeScale:factor);
 		local Int is rh: :rowHeightPx();
-		local Int is viewW: bounds:width - bw * 2;
-		local Int is viewH: bounds:height - bw * 2 - rh;
-		local Int is contentW: :totalColsWidthPx();
-		local Int is contentH: rows:length() * rh;
-		local Int is msX: contentW - viewW;
-		local Int is msY: contentH - viewH;
-		:maxScrollX: if({ msX > 0 }, { msX }, { 0 });
-		:maxScrollY: if({ msY > 0 }, { msY }, { 0 });
-		if({ scrollX > maxScrollX }, { :scrollX: maxScrollX; });
-		if({ scrollX < 0 }, { :scrollX: 0; });
-		if({ scrollY > maxScrollY }, { :scrollY: maxScrollY; });
-		if({ scrollY < 0 }, { :scrollY: 0; });
+		local Int is innerX: bounds:x + bw;
+		local Int is innerY: bounds:y + bw + rh;
+		local Int is innerW: if({ bounds:width > bw * 2 }, { bounds:width - bw * 2 }, { 0 });
+		local Int is innerH: if({ bounds:height > bw * 2 + rh }, { bounds:height - bw * 2 - rh }, { 0 });
+		bodyScroll:measure(c: Constraints(minW: innerW, maxW: innerW, minH: 0, maxH: innerH));
+		bodyScroll:arrange(bounds: Rect(x: innerX, y: innerY, width: innerW, height: innerH));
+		:syncBodyState();
 	}
 
 	replace Function is paint(DrawContext is ctx){
@@ -265,12 +502,13 @@ Class of SewNode is TableView{
 		local Int is fontPx: activeScale:px(pt: activeTheme:baseTextPt);
 		local Int is padX: activeScale:px(pt: activeTheme:paddingPt);
 
+		:syncBodyState();
 		ctx:setClip(x: innerX, y: innerY, w: innerW, h: innerH);
 
-		# Header row
+		# Sticky Header row
 		local Int is hdrH: if({ rh < innerH }, { rh }, { innerH });
 		ctx:fillRect(x: innerX, y: innerY, w: innerW, h: hdrH, color: activeTheme:hoverBg);
-		local Int is cx: innerX - scrollX;
+		local Int is cx: innerX - bodyScroll:scrollX;
 		local Int is ci: 0;
 		while({ ci < columns:length() }, {
 			local Int is cw: :colWidthPx(colIdx: ci);
@@ -279,7 +517,8 @@ Class of SewNode is TableView{
 			});
 			local String is colText: columns:get(index: ci);
 			if({ ci == sortColumn }, {
-				colText: colText . if({ sortAscending }, { ' ▲' }, { ' ▼' });
+				local String is ind: if({ sortAscending }, { String:fromCodePoint(code: 9652) }, { String:fromCodePoint(code: 9662) });
+				colText: colText . ' ' . ind;
 			});
 			local Int is cellPad: padX / 2;
 			ctx:setClip(x: cx, y: innerY, w: cw, h: hdrH);
@@ -310,75 +549,8 @@ Class of SewNode is TableView{
 			);
 		});
 
-		# Body rows
-		local Int is bodyY: innerY + hdrH;
-		local Int is bodyH: innerH - hdrH;
-		if({ bodyH > 0 }, {
-			ctx:setClip(x: innerX, y: bodyY, w: innerW, h: bodyH);
-			local Int is n: rows:length();
-			local Int is ri: if({ rh > 0 && scrollY > 0 }, { scrollY / rh }, { 0 });
-			if({ ri < 0 }, { ri: 0; });
-			while({ ri < n }, {
-				local Int is ry: bodyY + ri * rh - scrollY;
-				if({ ry >= bodyY + bodyH }, { ri: n; }, {
-				if({ ry + rh > bodyY }, {
-					local Boolean is isSel: ri == selectedIndex;
-					local Boolean is isHov: ri == hoverRow;
-					if({ isSel || isHov }, {
-						local FillStyle is rowFill: activeTheme:resolveButtonFill(
-							enabled: true, selected: isSel, hovered: isHov, focused: false
-						);
-						ctx:drawStyledBoxFill(
-							x: innerX, y: ry, w: innerW, h: rh,
-							fill: rowFill, borderColor: 0, thickness: 0, radius: 0,
-							style: activeTheme:buttonBorderStyle
-						);
-					});
-					local Array of String is r: rows:get(index: ri);
-					local Int is cellX: innerX - scrollX;
-					local Int is cj: 0;
-					while({ cj < columns:length() }, {
-						local Int is cw: :colWidthPx(colIdx: cj);
-						local String is cellText: if({ cj < r:length() }, { r:get(index: cj) }, { '' });
-						ctx:setClip(x: cellX, y: ry, w: cw, h: rh);
-						ctx:drawText(
-							x: cellX + padX / 2,
-							y: ry + (rh - fontPx) / 2,
-							text: cellText,
-							color: if({ isSel }, { activeTheme:textPrimary }, { activeTheme:textMuted }),
-							pixelHeight: fontPx,
-							bold: isSel,
-							italic: false,
-							mono: false
-						);
-						ctx:clearClip();
-						cellX: cellX + cw;
-						cj: cj + 1;
-					});
-					if({ divPx > 0 && ri + 1 < n }, {
-						ctx:drawDivider(
-							x: innerX, y: ry + rh - divPx, w: innerW, h: divPx,
-							color: activeTheme:dividerColorArgb(), thickness: divPx, style: activeTheme:dividerStyle
-						);
-					});
-				});
-				ri: ri + 1;
-				});
-			});
-
-			if({ maxScrollY > 0 }, {
-				local Int is barW: activeScale:px(pt: 4.0);
-				if({ barW < 3 }, { barW: 3; });
-				local Int is contentH: n * rh;
-				local Int is thumbH: (bodyH * bodyH) / contentH;
-				if({ thumbH < 16 }, { thumbH: 16; });
-				if({ thumbH > bodyH }, { thumbH: bodyH; });
-				local Int is trackH: bodyH - thumbH;
-				local Int is thumbY: bodyY + if({ maxScrollY > 0 }, { (scrollY * trackH) / maxScrollY }, { 0 });
-				ctx:fillRect(x: innerX + innerW - barW - 1, y: thumbY, w: barW, h: thumbH, color: activeTheme:textMuted);
-			});
-			ctx:clearClip();
-		});
+		# Scrollable rows body via standard ScrollView
+		bodyScroll:paint(ctx: ctx);
 
 		ctx:clearClip();
 		if({ focused && bw > 0 }, {
@@ -392,10 +564,11 @@ Class of SewNode is TableView{
 
 	replace Function of Boolean is onPointerMove(Int is x, Int is y){
 		if({ !:containsPoint(x: x, y: y) }, {
-			if({ hoverRow != -1 || hoverCol != -1 || hovered }, {
-				:hoverRow: -1;
+			if({ hoverCol != -1 || hoverDividerCol != -1 || hovered }, {
 				:hoverCol: -1;
+				:hoverDividerCol: -1;
 				:hovered: false;
+				bodyScroll:clearHover();
 				:invalidate();
 			});
 			return false;
@@ -405,32 +578,74 @@ Class of SewNode is TableView{
 		local Int is bw: activeTheme:panelBorderPx(scaleFactor: activeScale:factor);
 		local Int is rh: :rowHeightPx();
 		local Int is hdrBot: b:y + bw + rh;
-		local Int is nextRow: -1;
 		local Int is nextCol: -1;
+		local Int is nextDiv: :dividerHitAt(x: x, y: y);
 		if({ y >= b:y + bw && y < hdrBot }, {
-			nextCol: :headerColAtX(x: x);
+			if({ nextDiv < 0 }, { nextCol: :headerColAtX(x: x); });
+			bodyScroll:clearHover();
 		}, {
-			nextRow: :bodyRowAtY(y: y);
+			bodyScroll:onPointerMove(x: x, y: y);
 		});
-		if({ nextRow != hoverRow || nextCol != hoverCol }, {
-			:hoverRow: nextRow;
+		if({ nextCol != hoverCol || nextDiv != hoverDividerCol }, {
 			:hoverCol: nextCol;
+			:hoverDividerCol: nextDiv;
 			:invalidate();
 		});
 		return true;
 	}
 
 	replace Function is clearHover(){
-		if({ hoverRow != -1 || hoverCol != -1 || hovered }, {
-			:hoverRow: -1;
+		bodyScroll:clearHover();
+		if({ hoverCol != -1 || hoverDividerCol != -1 || hovered }, {
 			:hoverCol: -1;
+			:hoverDividerCol: -1;
 			:hovered: false;
 			:invalidate();
 		});
 	}
 
+	replace Function of Boolean is onPointerDrag(Int is x, Int is y, Int is mods: 0){
+		if({ resizeCol >= 0 }, {
+			local Float is scf: if({ activeScale:factor > 0.0 }, { activeScale:factor }, { 1.0 });
+			local Float is deltaPt: ((x - resizeStartX) as Float) / scf;
+			local Float is nextPt: resizeStartWPt + deltaPt;
+			if({ nextPt < 36.0 }, { nextPt: 36.0; });
+			while({ colWidthsPt:length() <= resizeCol }, {
+				:colWidthsPt:add(item: 110.0);
+			});
+			:colWidthsPt:set(index: resizeCol, item: nextPt);
+			:didResizeDrag: true;
+			:syncBodyState();
+			:arrange(bounds: bounds());
+			:invalidate();
+			return true;
+		});
+		local Int is divHit: :dividerHitAt(x: x, y: y);
+		if({ divHit >= 0 }, {
+			:resizeCol: divHit;
+			:resizeStartX: x;
+			:resizeStartWPt: if({ divHit < colWidthsPt:length() && colWidthsPt:get(index: divHit) > 0.0 }, { colWidthsPt:get(index: divHit) }, { 110.0 });
+			:didResizeDrag: false;
+			return true;
+		});
+		return bodyScroll:onPointerDrag(x: x, y: y, mods: mods);
+	}
+
+	replace Function of Boolean is onPointerUp(Int is x, Int is y){
+		if({ resizeCol >= 0 }, {
+			:resizeCol: -1;
+			return true;
+		});
+		return bodyScroll:onPointerUp(x: x, y: y);
+	}
+
 	replace Function of Boolean is onPointerClickMod(Int is x, Int is y, Int is mods: 0){
 		if({ !:containsPoint(x: x, y: y) }, { return false; });
+		if({ didResizeDrag }, {
+			:didResizeDrag: false;
+			return true;
+		});
+		if({ :dividerHitAt(x: x, y: y) >= 0 }, { return true; });
 		local Rect is b: bounds();
 		local Int is bw: activeTheme:panelBorderPx(scaleFactor: activeScale:factor);
 		local Int is rh: :rowHeightPx();
@@ -440,51 +655,37 @@ Class of SewNode is TableView{
 				local Int is colIdx: :headerColAtX(x: x);
 				if({ colIdx >= 0 }, {
 					local Boolean is nextAsc: if({ sortColumn == colIdx }, { !sortAscending }, { true });
-					:sortBy(colIdx: colIdx, ascending: nextAsc);
+					if({ autoSort }, {
+						:sortBy(colIdx: colIdx, ascending: nextAsc);
+					}, {
+						:sortColumn: colIdx;
+						:sortAscending: nextAsc;
+						:invalidate();
+					});
 					local Function is scb: :onSort;
 					scb(colIdx, nextAsc);
 				});
 			});
 			return true;
 		});
-		local Int is rIdx: :bodyRowAtY(y: y);
-		if({ rIdx >= 0 }, {
-			:selectedIndex: rIdx;
-			local Function is cb: :onSelect;
-			cb(rIdx);
-			:invalidate();
-		});
-		return true;
+		return bodyScroll:onPointerClickMod(x: x, y: y, mods: mods);
 	}
 
 	replace Function of Boolean is onScroll(Int is deltaY){
-		if({ !hovered || maxScrollY <= 0 }, { return false; });
-		local Int is step: activeScale:px(pt: 28.0);
-		local Int is next: scrollY - deltaY * step;
-		if({ next < 0 }, { next: 0; });
-		if({ next > maxScrollY }, { next: maxScrollY; });
-		if({ next != scrollY }, {
-			:scrollY: next;
-			:invalidate();
-		});
-		return true;
+		return bodyScroll:onScroll(deltaY: deltaY);
 	}
 
 	replace Function of Boolean is onScrollX(Int is deltaX){
-		if({ !hovered || maxScrollX <= 0 }, { return false; });
-		local Int is step: activeScale:px(pt: 28.0);
-		local Int is next: scrollX - deltaX * step;
-		if({ next < 0 }, { next: 0; });
-		if({ next > maxScrollX }, { next: maxScrollX; });
-		if({ next != scrollX }, {
-			:scrollX: next;
-			:invalidate();
-		});
-		return true;
+		return bodyScroll:onScrollX(deltaX: deltaX);
 	}
 
 	replace Function of Boolean is onKey(Int is key, Int is mods){
 		if({ !focused || rows:length() == 0 }, { return false; });
+		if({ KeyCode:isEnter(key: key) && selectedIndex >= 0 && selectedIndex < rows:length() }, {
+			local Function is dcb: :onDoubleClick;
+			dcb(selectedIndex);
+			return true;
+		});
 		local Int is n: rows:length();
 		local Int is next: selectedIndex;
 		if({ key == KeyCode:UP }, {
@@ -499,19 +700,46 @@ Class of SewNode is TableView{
 		if({ key == KeyCode:END }, {
 			next: n - 1;
 		}, {
-			return false;
-		}); }); }); });
-		if({ next != selectedIndex }, {
-			:selectedIndex: next;
+		if({ key == KeyCode:PAGE_UP || key == KeyCode:PAGE_DOWN }, {
 			local Int is bw: activeTheme:panelBorderPx(scaleFactor: activeScale:factor);
 			local Int is rh: :rowHeightPx();
 			local Int is bodyH: bounds():height - bw * 2 - rh;
-			local Int is rowTop: next * rh;
-			local Int is rowBot: rowTop + rh;
-			if({ rowTop < scrollY }, { :scrollY: rowTop; });
-			if({ rowBot > scrollY + bodyH && bodyH > 0 }, { :scrollY: rowBot - bodyH; });
+			local Int is step: if({ rh > 0 && bodyH > 0 }, { bodyH / rh }, { 5 });
+			if({ step < 1 }, { step: 1; });
+			local Int is base: if({ selectedIndex < 0 }, { 0 }, { selectedIndex });
+			next: if({ key == KeyCode:PAGE_UP }, { base - step }, { base + step });
+			if({ next < 0 }, { next: 0; });
+			if({ next >= n }, { next: n - 1; });
+		}, {
+			return false;
+		}); }); }); }); });
+		if({ next != selectedIndex }, {
+			:selectedIndex: next;
+			:bodyNode:selectedIndex: next;
+			local Rect is sb: bodyScroll:bounds();
+			local Int is rh: :rowHeightPx();
+			local Int is viewH: sb:height;
+			if({ viewH > 0 && rh > 0 }, {
+				local Int is topY: next * rh;
+				local Int is botY: topY + rh;
+				local Int is curY: bodyScroll:scrollY;
+				local Int is nextY: curY;
+				if({ topY < curY }, {
+					nextY: topY;
+				}, {
+					if({ botY > curY + viewH }, {
+						nextY: botY - viewH;
+					});
+				});
+				if({ nextY != curY }, {
+					:bodyScroll:scrollY: nextY;
+					:bodyScroll:arrange(bounds: sb);
+				});
+			});
 			local Function is cb: :onSelect;
 			cb(next);
+			local Function is mcb: :onSelectMod;
+			mcb(next, mods);
 			:invalidate();
 		});
 		return true;
@@ -532,7 +760,11 @@ Class of SewNode is TableView{
 
 	replace Function of CursorShape is cursorAt(Int is x, Int is y){
 		if({ !:containsPoint(x: x, y: y) }, { return CursorShape:DEFAULT; });
-		if({ (sortable && hoverCol >= 0) || hoverRow >= 0 }, { return CursorShape:POINTER; });
-		return CursorShape:DEFAULT;
+		if({ resizeCol >= 0 || hoverDividerCol >= 0 }, { return CursorShape:EW_RESIZE; });
+		local Rect is b: bounds();
+		local Int is bw: activeTheme:panelBorderPx(scaleFactor: activeScale:factor);
+		local Int is rh: :rowHeightPx();
+		if({ sortable && y >= b:y + bw && y < b:y + bw + rh && hoverCol >= 0 }, { return CursorShape:POINTER; });
+		return bodyScroll:cursorAt(x: x, y: y);
 	}
 }

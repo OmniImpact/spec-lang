@@ -23,6 +23,10 @@ Class of SewNode is ScrapButton{
 
 	replace Function is init(
 		String is label: '',
+		SewNode is child: SewNode(),
+		Boolean is hasChild: false,
+		Boolean is expand: false,
+		Boolean is compact: false,
 		Function is onClick: local Function(){},
 		Float is minWidthPt: 0.0,
 		Float is heightPt: 0.0,
@@ -37,6 +41,10 @@ Class of SewNode is ScrapButton{
 	){
 		:inner: Clickable(
 			label: label,
+			child: child,
+			hasChild: hasChild,
+			expand: expand,
+			compact: compact,
 			onClick: onClick,
 			minWidthPt: minWidthPt,
 			heightPt: heightPt,
@@ -123,6 +131,10 @@ Class of SewNode is ScrapButton{
 
 	replace Function of CursorShape is cursorAt(Int is x, Int is y){
 		return inner:cursorAt(x: x, y: y);
+	}
+
+	replace Function of String is tooltipAt(Int is x, Int is y){
+		return inner:tooltipAt(x: x, y: y);
 	}
 
 	replace Function is paint(DrawContext is ctx){

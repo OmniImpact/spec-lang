@@ -4662,27 +4662,41 @@ Class is TypeChecker{
 					});
 				});
 			});
-			if({ !isBranchCall && callArgExp == '' && :isIfCallExpr(e: arg:value) }, {
+			if({ !isBranchCall && callArgExp == '' }, {
 				local String is paramOwner: targetType;
 				if({ paramOwner == '' || paramOwner == :names:selfIdent() }, {
 					paramOwner: if({ call:isBareCall && call:bareProvider != '' }, { call:bareProvider }, { :currentClassName });
 				});
-				local Member is pCallee: :lookupAnyMember(className: paramOwner, methodName: method);
-				if({ pCallee:name == '' }, {
-					pCallee: :findHeldMethod(className: paramOwner, methodName: method);
+				local SemType is ownerSem: :parseSemType(s: paramOwner);
+				local Boolean is isNonLitArg: match(on: arg:value, when: [
+					Expression:ArrayLit: local Function of Boolean([Expression] is _items){ return false; },
+					else: { true }
+				]);
+				if({ ownerSem:isArray() && ownerSem:isGeneric() && method == 'add' && argIdx == 0 && isNonLitArg }, {
+					callArgExp: ownerSem:elemType():toKey();
 				});
-				if({ pCallee:name != '' }, {
-					local Int is pIdx: 0;
-					while({ pIdx < pCallee:params:length() && callArgExp == '' }, {
-						local Parameter is cp2: pCallee:params:get(index: pIdx);
-						local Boolean is pHit: if({ arg:name != '' }, { cp2:name == arg:name }, { pIdx == argIdx });
-						if({ pHit && cp2:paramType:name != '' && !:isVoid(t: cp2:paramType:name) }, {
-							callArgExp: :formatTypeString(t: cp2:paramType);
+				local String is paramRoot: :memberLookupRoot(className: paramOwner);
+				local Member is pCallee: if({ callArgExp == '' }, { :lookupAnyMember(className: paramRoot, methodName: method) }, { Member:init(kind: MemberKind:FIELD) });
+				if({ callArgExp == '' && pCallee:name == '' }, {
+					pCallee: :findHeldMethod(className: paramRoot, methodName: method);
+				});
+				if({ callArgExp == '' && pCallee:name != '' }, {
+					local ClassInfo is ownerCls: :findClass(name: ownerSem:baseName());
+					if({ ownerCls:typeParams:length() == 0 || ownerSem:allArgs():length() >= ownerCls:typeParams:length() }, {
+						local Int is pIdx: 0;
+						while({ pIdx < pCallee:params:length() && callArgExp == '' }, {
+							local Parameter is cp2: pCallee:params:get(index: pIdx);
+							local Boolean is pHit: if({ arg:name != '' }, { cp2:name == arg:name }, { pIdx == argIdx });
+							if({ pHit && cp2:paramType:name != '' && !:isVoid(t: cp2:paramType:name) }, {
+								local SemType is rawPSem: :parseSemType(s: :formatTypeString(t: cp2:paramType));
+								local SemType is subPSem: :substituteSemType(rawSem: rawPSem, cls: ownerCls, typeArgs: ownerSem:allArgs());
+								callArgExp: subPSem:toKey();
+							});
+							pIdx++;
 						});
-						pIdx++;
 					});
 				});
-				if({ callArgExp == '' }, {
+				if({ callArgExp == '' && :isIfCallExpr(e: arg:value) }, {
 					callArgExp: Primitive:ANY:value();
 				});
 			});

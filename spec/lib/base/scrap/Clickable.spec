@@ -6,12 +6,14 @@ Class of SewNode is Clickable{
 
 	replace [[String]] is using: [
 		['base', 'sys', as Conditional()],
+		['base', 'struct', Array],
 		['base', 'suit', KeyCode],
 		['base', 'sew', SewNode],
 		['base', 'sew', CursorShape],
 		['base', 'sew', Size],
 		['base', 'sew', Rect],
 		['base', 'sew', Constraints],
+		['base', 'sew', Scale],
 		['base', 'sew', SuitUnit],
 		['base', 'sew', Pt],
 		['base', 'fabric', Theme],
@@ -20,6 +22,10 @@ Class of SewNode is Clickable{
 	];
 
 	String is label: '';
+	SewNode is child: SewNode();
+	Boolean is hasChild: false;
+	Boolean is expand: false;
+	Boolean is compact: false;
 	Function is onClick: local Function(){};
 	Float is minWidthPt: 0.0;
 	Float is heightPt: 0.0;
@@ -43,6 +49,10 @@ Class of SewNode is Clickable{
 
 	replace Function is init(
 		String is label: '',
+		SewNode is child: SewNode(),
+		Boolean is hasChild: false,
+		Boolean is expand: false,
+		Boolean is compact: false,
 		Function is onClick: local Function(){},
 		Float is minWidthPt: 0.0,
 		Float is heightPt: 0.0,
@@ -56,6 +66,10 @@ Class of SewNode is Clickable{
 		String is tooltip: ''
 	){
 		:label: label;
+		:child: child;
+		:hasChild: hasChild;
+		:expand: expand;
+		:compact: compact;
 		:onClick: onClick;
 		:minWidthPt: minWidthPt;
 		:heightPt: heightPt;
@@ -130,23 +144,71 @@ Class of SewNode is Clickable{
 		return x >= b:x && x < b:x + b:width && y >= b:y && y < b:y + b:height;
 	}
 
+	replace Function is applyTheme(Theme is theme){
+		:activeTheme: theme;
+		if({ hasChild }, { child:applyTheme(theme: theme); });
+	}
+
+	replace Function is setScale(Scale is scale){
+		:activeScale: scale;
+		if({ hasChild }, { child:setScale(scale: scale); });
+	}
+
+	replace Function is bindDirty(Function is cb){
+		:dirtyListeners: Array([cb]);
+		if({ hasChild }, { child:bindDirty(cb: cb); });
+	}
+
 	replace Function of Size is measure(Constraints is c){
-		local Int is fpx: :fontPx();
-		local Int is tw: DrawContext:measureWidth(text: label, pixelHeight: fpx);
-		local Float is pxPt: if({ padXPt > 0.0 }, { padXPt }, { activeTheme:paddingMediumPt });
+		local Float is pxPt: if({ compact }, { 0.0 }, { if({ padXPt > 0.0 }, { padXPt }, { activeTheme:paddingMediumPt }) });
 		local Int is padPx: activeScale:px(pt: pxPt * 2.0);
 		local Int is minW: if({ hasWidthUnit }, { :unitPx(unit: widthUnit) }, {
-			activeScale:px(pt: if({ minWidthPt > 0.0 }, { minWidthPt }, { activeTheme:buttonMinWidthPt }))
+			if({ compact }, {
+				if({ minWidthPt > 0.0 }, { activeScale:px(pt: minWidthPt) }, { 0 })
+			}, {
+				activeScale:px(pt: if({ minWidthPt > 0.0 }, { minWidthPt }, { activeTheme:buttonMinWidthPt }))
+			})
 		});
-		local Int is w: if({ tw + padPx > minW }, { tw + padPx }, { minW });
+		local Int is contentW: 0;
+		local Int is contentH: 0;
+		local Int is fpx: :fontPx();
+		if({ hasChild }, {
+			local Constraints is childC: c:deflate(dw: padPx, dh: 0);
+			local Size is cs: child:measure(c: childC);
+			contentW: cs:width;
+			contentH: cs:height;
+		}, {
+			contentW: DrawContext:measureWidth(text: label, pixelHeight: fpx);
+			contentH: DrawContext:measureHeight(pixelHeight: fpx);
+		});
+		local Int is w: if({ contentW + padPx > minW }, { contentW + padPx }, { minW });
+		if({ expand && c:maxW < 100000 && c:maxW > w }, { w: c:maxW; });
 		local Int is h: if({ hasHeightUnit }, { :unitPx(unit: heightUnit) }, {
-			activeScale:px(pt: if({ heightPt > 0.0 }, { heightPt }, { activeTheme:buttonHeightPt }))
+			if({ heightPt > 0.0 }, {
+				activeScale:px(pt: heightPt)
+			}, {
+				if({ compact }, { contentH + 4 }, { activeScale:px(pt: activeTheme:buttonHeightPt) })
+			})
 		});
+		if({ hasChild && contentH > h }, { h: contentH; });
 		desiredSize: Size(width: c:clampW(w: w), height: c:clampH(h: h));
 		return desiredSize;
 	}
 
+	replace Function is arrange(Rect is bounds){
+		layoutBounds: bounds;
+		if({ hasChild }, {
+			local Float is pxPt: if({ compact }, { 0.0 }, { if({ padXPt > 0.0 }, { padXPt }, { activeTheme:paddingMediumPt }) });
+			local Int is padOne: activeScale:px(pt: pxPt);
+			local Int is cw: if({ bounds:width > padOne * 2 }, { bounds:width - padOne * 2 }, { bounds:width });
+			local Int is cx: if({ bounds:width > padOne * 2 }, { bounds:x + padOne }, { bounds:x });
+			child:measure(c: Constraints(minW: cw, maxW: cw, minH: 0, maxH: bounds:height));
+			child:arrange(bounds: Rect(x: cx, y: bounds:y, width: cw, height: bounds:height));
+		});
+	}
+
 	replace Function is clearHover(){
+		if({ hasChild }, { child:clearHover(); });
 		if({ hovered }, {
 			:hovered: false;
 			invalidate();
@@ -154,17 +216,21 @@ Class of SewNode is Clickable{
 	}
 
 	replace Function of Boolean is onPointerMove(Int is x, Int is y){
+		local Boolean is childChanged: if({ hasChild }, { child:onPointerMove(x: x, y: y) }, { false });
 		local Boolean is inside: enabled && :contains(x: x, y: y);
 		if({ inside != hovered }, {
 			hovered: inside;
 			invalidate();
 			return true;
 		});
-		return false;
+		return childChanged;
 	}
 
 	replace Function of Boolean is onPointerClickMod(Int is x, Int is y, Int is mods: 0){
 		if({ enabled && :contains(x: x, y: y) }, {
+			if({ hasChild && child:onPointerClickMod(x: x, y: y, mods: mods) }, {
+				return true;
+			});
 			local Function is cb: onClick;
 			cb();
 			return true;
@@ -173,8 +239,23 @@ Class of SewNode is Clickable{
 	}
 
 	replace Function of CursorShape is cursorAt(Int is x, Int is y){
-		if({ enabled && :contains(x: x, y: y) }, { return CursorShape:POINTER; });
+		if({ enabled && :contains(x: x, y: y) }, {
+			if({ hasChild }, {
+				local CursorShape is cs: child:cursorAt(x: x, y: y);
+				if({ cs != CursorShape:DEFAULT }, { return cs; });
+			});
+			return CursorShape:POINTER;
+		});
 		return CursorShape:DEFAULT;
+	}
+
+	replace Function of String is tooltipAt(Int is x, Int is y){
+		if({ hasChild }, {
+			local String is ctip: child:tooltipAt(x: x, y: y);
+			if({ ctip != '' }, { return ctip; });
+		});
+		if({ tooltip != '' && :contains(x: x, y: y) }, { return tooltip; });
+		return '';
 	}
 
 	replace Function is paint(DrawContext is ctx){
@@ -207,6 +288,10 @@ Class of SewNode is Clickable{
 				ctx:fillRoundRectStyled(x: fx - padL, y: fy - padT, w: fw + padL + padR, h: fh + padT + padB, radius: fillRad, fill: fill);
 				ctx:clearClip();
 			}); });
+		});
+		if({ hasChild }, {
+			child:paint(ctx: ctx);
+			return;
 		});
 		local Int is fpx: :fontPx();
 		local Int is tw: ctx:measureTextWidth(text: label, pixelHeight: fpx);

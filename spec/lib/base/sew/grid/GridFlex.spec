@@ -498,6 +498,21 @@ Class of SewNode is GridFlex{
 		return CursorShape:DEFAULT;
 	}
 
+	replace Function is collectFocusables(Array of SewNode is out){
+		local Int is i: 0;
+		while({ i < panels:length() }, {
+			local GridFlexPanel is p: panels:get(index: i);
+			if({ p:visible }, {
+				if({ p:child:canFocus() }, {
+					out:add(item: p:child);
+				}, {
+					p:child:collectFocusables(out: out);
+				});
+			});
+			i: i + 1;
+		});
+	}
+
 	replace Function of Boolean is onKey(Int is key, Int is mods){
 		local Int is i: 0;
 		while({ i < panels:length() }, {

@@ -8,6 +8,8 @@ Class of SewNode is MenuContext{
 		['base', 'sys', as Conditional()],
 		['base', 'struct', Array],
 		['base', 'sew', SewNode],
+		['base', 'sew', Rect],
+		['base', 'sew', CursorShape],
 		['base', 'sew', Scale],
 		['base', 'fabric', Theme],
 		['base', 'fabric', DrawContext],
@@ -136,9 +138,61 @@ Class of SewNode is MenuContext{
 		});
 		if({ nextHover != hoverIdx }, {
 			hoverIdx: nextHover;
+			invalidate();
 			return true;
 		});
 		return false;
+	}
+
+	local Function of Int is effViewW(){
+		local Rect is b: bounds();
+		local Int is w: b:x + b:width;
+		return if({ w > 0 }, { w }, { 100000 });
+	}
+
+	local Function of Int is effViewH(){
+		local Rect is b: bounds();
+		local Int is h: b:y + b:height;
+		return if({ h > 0 }, { h }, { 100000 });
+	}
+
+	replace Function of Boolean is onPointerMove(Int is x, Int is y){
+		if({ !isOpen }, { return false; });
+		:handlePointerMove(x: x, y: y, viewW: :effViewW(), viewH: :effViewH());
+		return true;
+	}
+
+	replace Function of Boolean is onPointerUp(Int is x, Int is y){
+		return isOpen;
+	}
+
+	replace Function of Boolean is onPointerClickMod(Int is x, Int is y, Int is mods: 0){
+		if({ !isOpen }, { return false; });
+		return :handlePointerClick(x: x, y: y, viewW: :effViewW(), viewH: :effViewH());
+	}
+
+	replace Function of Boolean is onScroll(Int is deltaY){
+		return isOpen;
+	}
+
+	replace Function of Boolean is onScrollX(Int is deltaX){
+		return isOpen;
+	}
+
+	replace Function of CursorShape is cursorAt(Int is x, Int is y){
+		if({ !isOpen || items:length() == 0 }, { return CursorShape:DEFAULT; });
+		local Int is mw: :menuWidthPx();
+		local Int is ih: :itemHeightPx();
+		local Int is mh: items:length() * ih;
+		local Int is mx: :clampedX(viewW: :effViewW(), mw: mw);
+		local Int is my: :clampedY(viewH: :effViewH(), mh: mh);
+		if({ x >= mx && x < mx + mw && y >= my && y < my + mh && ih > 0 }, {
+			local Int is idx: (y - my) / ih;
+			if({ idx >= 0 && idx < items:length() && items:get(index: idx):enabled }, {
+				return CursorShape:POINTER;
+			});
+		});
+		return CursorShape:DEFAULT;
 	}
 
 	Function of Boolean is handlePointerClick(Int is x, Int is y, Int is viewW, Int is viewH){

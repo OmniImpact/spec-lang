@@ -25,6 +25,7 @@ Class of SewNode is ScrollView{
 	Int is contentW: 0;
 	Int is contentH: 0;
 	Float is barWidthPt: 0.0;
+	Boolean is compact: false;
 	Float is heightPt: 0.0;
 	Boolean is fitContentWidth: false;
 	Boolean is allowHScroll: false;
@@ -41,6 +42,7 @@ Class of SewNode is ScrollView{
 	replace Function is init(
 		SewNode is child,
 		Float is barWidthPt: 0.0,
+		Boolean is compact: false,
 		DockSide is scrollbarSide: DockSide:RIGHT,
 		Float is heightPt: 0.0,
 		Boolean is fitContentWidth: false,
@@ -50,6 +52,7 @@ Class of SewNode is ScrollView{
 	){
 		:child: child;
 		:barWidthPt: barWidthPt;
+		:compact: compact;
 		:heightPt: heightPt;
 		:fitContentWidth: fitContentWidth;
 		:allowHScroll: allowHScroll;
@@ -77,8 +80,15 @@ Class of SewNode is ScrollView{
 		child:bindDirty(cb: cb);
 	}
 
+	local Function of Int is effBarWidthPx(){
+		local Float is ptW: if({ barWidthPt > 0.0 }, { barWidthPt }, {
+			if({ compact }, { activeTheme:scrollbarWidthPt * 0.5 }, { activeTheme:scrollbarWidthPt })
+		});
+		return activeScale:px(pt: ptW);
+	}
+
 	replace Function of Size is measure(Constraints is c){
-		local Int is bw: activeScale:px(pt: if({ barWidthPt > 0.0 }, { barWidthPt }, { activeTheme:scrollbarWidthPt }));
+		local Int is bw: :effBarWidthPx();
 		local Int is availW: if({ alwaysShowVScroll && c:maxW > bw }, { c:maxW - bw }, { c:maxW });
 		local Int is childMaxW: if({ allowHScroll || alwaysShowHScroll }, { 1000000 }, { availW });
 		local Size is cs: child:measure(c: Constraints(minW: if({ fitContentWidth }, { 0 }, { availW }), maxW: childMaxW, minH: 0, maxH: 1000000));
@@ -99,14 +109,14 @@ Class of SewNode is ScrollView{
 	}
 
 	local Function of Int is viewWidth(Rect is b){
-		local Int is bw: activeScale:px(pt: if({ barWidthPt > 0.0 }, { barWidthPt }, { activeTheme:scrollbarWidthPt }));
+		local Int is bw: :effBarWidthPx();
 		if({ bw <= 2 || b:width <= bw }, { return b:width; });
 		local Boolean is needV: alwaysShowVScroll || contentH > b:height || ((alwaysShowHScroll || contentW > b:width - bw) && contentH > b:height - bw);
 		return if({ needV }, { b:width - bw }, { b:width });
 	}
 
 	local Function of Int is viewHeight(Rect is b){
-		local Int is bw: activeScale:px(pt: if({ barWidthPt > 0.0 }, { barWidthPt }, { activeTheme:scrollbarWidthPt }));
+		local Int is bw: :effBarWidthPx();
 		local Int is vw: :viewWidth(b: b);
 		if({ bw > 2 && (alwaysShowHScroll || contentW > vw) && b:height > bw }, {
 			return b:height - bw;
@@ -116,7 +126,7 @@ Class of SewNode is ScrollView{
 
 	replace Function is arrange(Rect is bounds){
 		layoutBounds: bounds;
-		local Int is bw: activeScale:px(pt: if({ barWidthPt > 0.0 }, { barWidthPt }, { activeTheme:scrollbarWidthPt }));
+		local Int is bw: :effBarWidthPx();
 		local Int is vw: :viewWidth(b: bounds);
 		local Int is vh: :viewHeight(b: bounds);
 		local Int is cx: if({ scrollbarSide == DockSide:LEFT && vw < bounds:width }, { bounds:x + bw }, { bounds:x });
@@ -203,7 +213,7 @@ Class of SewNode is ScrollView{
 	replace Function of Boolean is onPointerClickMod(Int is x, Int is y, Int is mods: 0){
 		local Rect is b: bounds();
 		if({ x < b:x || x >= b:x + b:width || y < b:y || y >= b:y + b:height }, { return false; });
-		local Int is bw: activeScale:px(pt: if({ barWidthPt > 0.0 }, { barWidthPt }, { activeTheme:scrollbarWidthPt }));
+		local Int is bw: :effBarWidthPx();
 		local Int is vw: :viewWidth(b: b);
 		local Int is vh: :viewHeight(b: b);
 		local Int is vsx: if({ scrollbarSide == DockSide:LEFT }, { b:x }, { b:x + vw });
@@ -255,7 +265,7 @@ Class of SewNode is ScrollView{
 
 	replace Function of Boolean is onPointerDrag(Int is x, Int is y, Int is mods: 0){
 		local Rect is b: bounds();
-		local Int is bw: activeScale:px(pt: if({ barWidthPt > 0.0 }, { barWidthPt }, { activeTheme:scrollbarWidthPt }));
+		local Int is bw: :effBarWidthPx();
 		local Int is vw: :viewWidth(b: b);
 		local Int is vh: :viewHeight(b: b);
 		local Int is cx: if({ scrollbarSide == DockSide:LEFT && vw < b:width }, { b:x + bw }, { b:x });
@@ -306,7 +316,7 @@ Class of SewNode is ScrollView{
 	replace Function of Boolean is onPointerMove(Int is x, Int is y){
 		local Rect is b: bounds();
 		:pointerInside: :containsPoint(x: x, y: y);
-		local Int is bw: activeScale:px(pt: if({ barWidthPt > 0.0 }, { barWidthPt }, { activeTheme:scrollbarWidthPt }));
+		local Int is bw: :effBarWidthPx();
 		local Int is vw: :viewWidth(b: b);
 		local Int is vh: :viewHeight(b: b);
 		local Int is vsx: if({ scrollbarSide == DockSide:LEFT }, { b:x }, { b:x + vw });
@@ -365,7 +375,7 @@ Class of SewNode is ScrollView{
 
 	replace Function of String is tooltipAt(Int is x, Int is y){
 		local Rect is b: bounds();
-		local Int is bw: activeScale:px(pt: if({ barWidthPt > 0.0 }, { barWidthPt }, { activeTheme:scrollbarWidthPt }));
+		local Int is bw: :effBarWidthPx();
 		local Int is vw: :viewWidth(b: b);
 		local Int is vh: :viewHeight(b: b);
 		local Int is cx: if({ scrollbarSide == DockSide:LEFT && vw < b:width }, { b:x + bw }, { b:x });
@@ -375,7 +385,7 @@ Class of SewNode is ScrollView{
 
 	replace Function of CursorShape is cursorAt(Int is x, Int is y){
 		local Rect is b: bounds();
-		local Int is bw: activeScale:px(pt: if({ barWidthPt > 0.0 }, { barWidthPt }, { activeTheme:scrollbarWidthPt }));
+		local Int is bw: :effBarWidthPx();
 		local Int is vw: :viewWidth(b: b);
 		local Int is vh: :viewHeight(b: b);
 		local Int is cx: if({ scrollbarSide == DockSide:LEFT && vw < b:width }, { b:x + bw }, { b:x });
@@ -390,7 +400,7 @@ Class of SewNode is ScrollView{
 
 		ctx:fillRect(x: b:x, y: b:y, w: b:width, h: b:height, color: activeTheme:windowBg);
 
-		local Int is bw: activeScale:px(pt: if({ barWidthPt > 0.0 }, { barWidthPt }, { activeTheme:scrollbarWidthPt }));
+		local Int is bw: :effBarWidthPx();
 		local Int is vw: :viewWidth(b: b);
 		local Int is vh: :viewHeight(b: b);
 		local Int is cx: if({ scrollbarSide == DockSide:LEFT && vw < b:width }, { b:x + bw }, { b:x });

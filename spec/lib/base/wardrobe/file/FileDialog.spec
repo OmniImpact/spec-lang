@@ -1,9 +1,10 @@
 #! Package base:wardrobe
 #! Reusable non-blocking file picker dialog built on `base:sew` and `base:scrap` widgets.
-#! Supports Open/Save/Directory modes, Back/Forward/Up navigation history, editable Path and
-#! Name inputs, New Folder creation, Save overwrite confirmation, extension filters, sortable
-#! file table with button-styled directory rows, single-click select / double-click open,
-#! keyboard navigation, and a scrollable Pinned favorites sidebar with drag-to-pin and unpinning.
+#! Supports Open/Save/Directory modes, Unicode Back/Forward/Up navigation history,
+#! autocompleting Path (with Unicode reset icon) and Name inputs, equal-width New Folder/Hidden
+#! toolbar buttons, a Pinned favorites sidebar (buttons, drag-to-pin, right-click Pin/Remove),
+#! an enhanced `TableView` datagrid with `ScrapButton` folder cells, single-click select /
+#! double-click open, optional file-type filters, and Save overwrite confirmation.
 
 Class is FileDialog{
 	replace [String] is namespace: ['base', 'wardrobe', 'file'];
@@ -29,10 +30,12 @@ Class is FileDialog{
 		['base', 'sew', Constraints],
 		['base', 'sew', Rect],
 		['base', 'sew', Scale],
+		['base', 'sew', Pt],
 		['base', 'sew', Column],
 		['base', 'sew', Row],
 		['base', 'sew', Padding],
 		['base', 'sew', ZStack],
+		['base', 'sew', 'grid', [GridFlexH, GridFlexPanel]],
 		['base', 'fabric', Theme],
 		['base', 'fabric', ThemePreset],
 		['base', 'fabric', DrawContext],
@@ -41,12 +44,13 @@ Class is FileDialog{
 		['base', 'scrap', TextInput],
 		['base', 'scrap', Label],
 		['base', 'scrap', SelectDropdown],
+		['base', 'scrap', TableView],
 		['base', 'scrap', Tooltip],
 		['base', 'scrap', TextEditBridge],
+		['base', 'scrap', 'menu', MenuItemConfig],
 		['base', 'scrap', 'menu', MenuContext],
 		['base', 'wardrobe', 'file', FilePinnedLocations],
-		['base', 'wardrobe', 'file', FilePinnedPane],
-		['base', 'wardrobe', 'file', FileListPane]
+		['base', 'wardrobe', 'file', FilePinnedPane]
 	];
 
 	String is title: 'Open File';
@@ -61,8 +65,8 @@ Class is FileDialog{
 	String is defaultExt: '';
 	Theme is theme: Theme:forPreset(preset: ThemePreset:LIGHT);
 	Scale is scale: Scale(factor: 1.0);
-	Float is widthPt: 700.0;
-	Float is heightPt: 480.0;
+	Float is widthPt: 580.0;
+	Float is heightPt: 380.0;
 	Function is onSelect: local Function(Array of String is _paths){};
 	Function is onCancel: local Function(){};
 
@@ -84,7 +88,13 @@ Class is FileDialog{
 	String is fileName: '';
 	Boolean is showHidden: false;
 	Int is activeFilterIdx: 0;
+	Array of String is entryNames: Array();
+	Array of Boolean is entryIsDir: Array();
+	Array of Int is entrySizes: Array();
 	Array of String is selectedPaths: Array();
+	Int is sortColumn: 0;
+	Boolean is sortAscending: true;
+	Boolean is userSorted: false;
 	Array of String is historyBack: Array();
 	Array of String is historyForward: Array();
 	FilePinnedLocations is pinned: FilePinnedLocations();
@@ -92,6 +102,13 @@ Class is FileDialog{
 	String is statusMessage: '';
 	Boolean is newFolderOpen: false;
 	String is overwritePendingPath: '';
+
+	Int is dragRowCandidate: -1;
+	Int is dragStartX: 0;
+	Int is dragStartY: 0;
+	Boolean is isDraggingFolder: false;
+	String is dragFolderName: '';
+	String is dragFolderPath: '';
 
 	MenuContext is contextMenu: MenuContext();
 	ScrapButton is backBtn: ScrapButton();
@@ -101,7 +118,7 @@ Class is FileDialog{
 	ScrapButton is newFolderBtn: ScrapButton();
 	ScrapButton is hiddenBtn: ScrapButton();
 	FilePinnedPane is pinnedPane: FilePinnedPane();
-	FileListPane is listPane: FileListPane();
+	TableView is fileGrid: TableView();
 	TextInput is newFolderInput: TextInput();
 	TextInput is nameInput: TextInput();
 	SelectDropdown is filterDropdown: SelectDropdown();
@@ -122,8 +139,8 @@ Class is FileDialog{
 		String is defaultExt: '',
 		Theme is theme: Theme:forPreset(preset: ThemePreset:LIGHT),
 		Scale is scale: Scale(factor: 1.0),
-		Float is widthPt: 700.0,
-		Float is heightPt: 480.0,
+		Float is widthPt: 580.0,
+		Float is heightPt: 380.0,
 		Function is onSelect: local Function(Array of String is _paths){},
 		Function is onCancel: local Function(){}
 	){
@@ -146,6 +163,9 @@ Class is FileDialog{
 		:onCancel: onCancel;
 		:pinned: FilePinnedLocations();
 		:pinned:load();
+		:entryNames: Array();
+		:entryIsDir: Array();
+		:entrySizes: Array();
 		:selectedPaths: Array();
 		:historyBack: Array();
 		:historyForward: Array();
@@ -197,32 +217,181 @@ Class is FileDialog{
 		return p;
 	}
 
+	local Function of String is fileExtension(String is name){
+		local Int is len: name:length();
+		local Int is i: len - 1;
+		while({ i > 0 }, {
+			if({ name:byteAt(index: i) == 46 }, {
+				if({ i + 1 < len }, {
+					return name:substring(start: i + 1, end: len):toUpper();
+				});
+				return 'File';
+			});
+			i: i - 1;
+		});
+		return 'File';
+	}
+
+	local Function of String is formatSize(Int is bytes){
+		if({ bytes < 0 }, { return ''; });
+		if({ bytes < 1024 }, { return (bytes as String) . ' B'; });
+		local Int is kb10: (bytes * 10) / 1024;
+		if({ kb10 < 10240 }, {
+			local Int is whole: kb10 / 10;
+			local Int is frac: kb10 - whole * 10;
+			return (whole as String) . '.' . (frac as String) . ' KB';
+		});
+		local Int is mb10: (bytes * 10) / (1024 * 1024);
+		if({ mb10 < 10240 }, {
+			local Int is whole: mb10 / 10;
+			local Int is frac: mb10 - whole * 10;
+			return (whole as String) . '.' . (frac as String) . ' MB';
+		});
+		local Int is gb10: (bytes * 10) / (1024 * 1024 * 1024);
+		local Int is whole: gb10 / 10;
+		local Int is frac: gb10 - whole * 10;
+		return (whole as String) . '.' . (frac as String) . ' GB';
+	}
+
+	local Function of String is resolveDirCaseInsensitive(String is dirPath){
+		if({ dirPath == '' }, { return curDir; });
+		if({ Dir():isDir(path: dirPath) }, { return dirPath; });
+		local Boolean is isAbs: dirPath:byteAt(index: 0) == 47;
+		local Array of String is parts: dirPath:split(delimiter: '/');
+		local String is cur: if({ isAbs }, { '/' }, { curDir });
+		local Dir is d: Dir();
+		local Int is pi: 0;
+		while({ pi < parts:length() }, {
+			local String is seg: parts:get(index: pi);
+			if({ seg != '' && seg != '.' }, {
+				if({ seg == '..' }, {
+					cur: :parentDir(dir: cur);
+				}, {
+					local String is direct: :joinPath(dir: cur, name: seg);
+					if({ d:isDir(path: direct) }, {
+						cur: direct;
+					}, {
+						local Array of String is entries: d:dirList(path: cur);
+						local String is lowSeg: seg:toLower();
+						local String is matched: '';
+						local Int is ei: 0;
+						while({ ei < entries:length() && matched == '' }, {
+							local String is cand: entries:get(index: ei);
+							if({ cand:toLower() == lowSeg }, {
+								local String is candFull: :joinPath(dir: cur, name: cand);
+								if({ d:isDir(path: candFull) }, { matched: candFull; });
+							});
+							ei: ei + 1;
+						});
+						if({ matched == '' }, { return ''; });
+						cur: matched;
+					});
+				});
+			});
+			pi: pi + 1;
+		});
+		return if({ d:isDir(path: cur) }, { cur }, { '' });
+	}
+
+	local Function of Array of String is pathAutocomplete(String is query){
+		local Array of String is out: Array();
+		if({ query == '' }, { return out; });
+		local Int is slash: -1;
+		local Int is i: query:length() - 1;
+		while({ i >= 0 }, {
+			if({ query:byteAt(index: i) == 47 }, {
+				slash: i;
+				i: -1;
+			}, {
+				i: i - 1;
+			});
+		});
+		local String is rawBase: if({ slash < 0 }, { curDir }, {
+			if({ slash == 0 }, { '/' }, { query:substring(start: 0, end: slash) })
+		});
+		local String is baseDir: :resolveDirCaseInsensitive(dirPath: rawBase);
+		local String is rawPrefix: if({ slash < 0 }, { query }, { query:substring(start: slash + 1, end: query:length()) });
+		local String is prefix: rawPrefix:toLower();
+		if({ baseDir == '' || !Dir():isDir(path: baseDir) }, { return out; });
+		local Dir is d: Dir();
+		local Array of String is raw: d:dirList(path: baseDir);
+		local Int is k: 0;
+		while({ k < raw:length() }, {
+			local String is nm: raw:get(index: k);
+			if({ nm != '.' && nm != '..' && (showHidden || !nm:startsWith(prefix: '.')) }, {
+				local String is full: :joinPath(dir: baseDir, name: nm);
+				if({ d:isDir(path: full) && (prefix == '' || nm:toLower():startsWith(prefix: prefix)) }, {
+					out:add(item: full);
+				});
+			});
+			k: k + 1;
+		});
+		:sortParallel(names: out, isDirs: Array(), sizes: Array(), col: 0, asc: true);
+		return out;
+	}
+
+	local Function of Array of String is nameAutocomplete(String is query){
+		local Array of String is out: Array();
+		local String is low: query:toLower();
+		local Int is i: 0;
+		while({ i < entryNames:length() }, {
+			local String is nm: entryNames:get(index: i);
+			local Boolean is isD: i < entryIsDir:length() && entryIsDir:get(index: i);
+			if({ (!directoryMode:current() || isD) && (low == '' || nm:toLower():startsWith(prefix: low)) }, {
+				out:add(item: nm);
+			});
+			i: i + 1;
+		});
+		return out;
+	}
+
 	local Function is initWidgets(){
 		:contextMenu: MenuContext();
 		:backBtn: ScrapButton(
-			label: '<',
-			minWidthPt: 30.0,
+			label: String:fromCodePoint(code: 8592),
+			compact: true,
+			minWidthPt: 18.0,
+			heightPt: 18.0,
 			tooltip: 'Back',
 			enabled: false,
 			onClick: local Function(){ :goBack(); }
 		);
 		:fwdBtn: ScrapButton(
-			label: '>',
-			minWidthPt: 30.0,
+			label: String:fromCodePoint(code: 8594),
+			compact: true,
+			minWidthPt: 18.0,
+			heightPt: 18.0,
 			tooltip: 'Forward',
 			enabled: false,
 			onClick: local Function(){ :goForward(); }
 		);
 		:upBtn: ScrapButton(
-			label: 'Up',
-			minWidthPt: 42.0,
+			label: String:fromCodePoint(code: 8593),
+			compact: true,
+			minWidthPt: 18.0,
+			heightPt: 18.0,
 			tooltip: 'Parent directory',
 			onClick: local Function(){ :navigateTo(dirPath: :parentDir(dir: curDir), recordHistory: true); }
 		);
 		:pathInput: TextInput(
 			text: curDir,
 			placeholder: 'Directory path...',
+			heightPt: 22.0,
 			expand: true,
+			rightButtonText: String:fromCodePoint(code: 8634),
+			rightButtonTooltip: 'Reset path to current directory',
+			onRightButtonClick: local Function(){
+				pathInput:setText(next: curDir);
+				:statusMessage: '';
+				:isDirty: true;
+			},
+			hasAutocomplete: true,
+			autocompleteProvider: local Function of Array of String(String is q){ return :pathAutocomplete(query: q); },
+			onAutocompleteSelect: local Function(String is val){
+				if({ val != '' && Dir():isDir(path: val) }, {
+					:navigateTo(dirPath: val, recordHistory: true);
+				});
+			},
 			onSubmit: local Function(String is val){
 				if({ val != '' && Dir():isDir(path: val) }, {
 					:navigateTo(dirPath: val, recordHistory: true);
@@ -233,13 +402,19 @@ Class is FileDialog{
 		);
 		:newFolderBtn: ScrapButton(
 			label: 'New Folder',
-			minWidthPt: 86.0,
+			width: Pt(value: 78.0),
+			hasWidth: true,
+			heightPt: 22.0,
+			padXPt: 6.0,
 			tooltip: 'Create a new folder in the current directory',
 			onClick: local Function(){ :openNewFolderPrompt(); }
 		);
 		:hiddenBtn: ScrapButton(
 			label: 'Hidden',
-			minWidthPt: 64.0,
+			width: Pt(value: 78.0),
+			hasWidth: true,
+			heightPt: 22.0,
+			padXPt: 6.0,
 			selected: showHidden,
 			tooltip: 'Show hidden dotfiles',
 			onClick: local Function(){
@@ -262,41 +437,47 @@ Class is FileDialog{
 				:isDirty: true;
 			}
 		);
-		:listPane: FileListPane(
-			onSelectionChanged: local Function(String is nextName, Array of String is paths){
-				:selectedPaths: paths;
-				if({ nextName != '' || !saveMode:current() }, {
-					:fileName: nextName;
-					nameInput:setText(next: nextName);
-				});
-				:overwritePendingPath: '';
-				:statusMessage: '';
-				:syncConfirmButton();
-				:isDirty: true;
+		:fileGrid: TableView(
+			columns: Array(['Name', 'Type', 'Size']),
+			colWidthsPt: Array([120.0, 58.0, 66.0]),
+			sortColumn: 0,
+			sortAscending: true,
+			sortable: true,
+			autoSort: false,
+			expand: true,
+			emptyText: 'Empty folder',
+			rowHeightPt: 20.0,
+			onSelectMod: local Function(Int is idx, Int is mods){
+				:onGridSelect(idx: idx, mods: mods);
 			},
-			onOpenDir: local Function(String is fullPath){
-				:navigateTo(dirPath: fullPath, recordHistory: true);
+			onDoubleClick: local Function(Int is idx){
+				:onGridDoubleClick(idx: idx);
 			},
-			onActivateFile: local Function(String is _fullPath){
-				:finishOpen();
-			},
-			onGoUp: local Function(){
-				:navigateTo(dirPath: :parentDir(dir: curDir), recordHistory: true);
-			},
-			onSortChanged: local Function(Int is _col, Boolean is _asc){
+			onSort: local Function(Int is col, Boolean is asc){
+				:sortColumn: col;
+				:sortAscending: asc;
+				:userSorted: true;
 				:loadDirectory(dirPath: curDir);
 			}
 		);
 		:newFolderInput: TextInput(
 			text: '',
 			placeholder: 'New folder name...',
+			heightPt: 22.0,
 			expand: true,
 			onSubmit: local Function(String is _val){ :confirmNewFolder(); }
 		);
 		:nameInput: TextInput(
 			text: fileName,
 			placeholder: 'File name...',
+			heightPt: 22.0,
 			expand: true,
+			hasAutocomplete: true,
+			autocompleteProvider: local Function of Array of String(String is q){ return :nameAutocomplete(query: q); },
+			onAutocompleteSelect: local Function(String is val){
+				:fileName: val;
+				:syncConfirmButton();
+			},
 			onChange: local Function(String is next){
 				:fileName: next;
 				if({ !saveMode:current() }, {
@@ -319,7 +500,8 @@ Class is FileDialog{
 		:filterDropdown: SelectDropdown(
 			options: filterOpts,
 			selectedIndex: 0,
-			minWidthPt: 110.0,
+			minWidthPt: 100.0,
+			heightPt: 22.0,
 			onSelect: local Function(Int is idx, String is _val){
 				:activeFilterIdx: idx;
 				:loadDirectory(dirPath: curDir);
@@ -327,21 +509,94 @@ Class is FileDialog{
 		);
 		:cancelBtn: ScrapButton(
 			label: 'Cancel',
-			minWidthPt: 86.0,
+			width: Pt(value: 76.0),
+			hasWidth: true,
+			heightPt: 22.0,
 			onClick: local Function(){ :finishCancel(); }
 		);
 		:confirmBtn: ScrapButton(
 			label: 'Open',
-			minWidthPt: 86.0,
+			width: Pt(value: 76.0),
+			hasWidth: true,
+			heightPt: 22.0,
 			selected: true,
 			onClick: local Function(){ :finishOpen(); }
 		);
 		:rebuildContent();
 	}
 
-	local Function is setStatus(String is msg){
-		:statusMessage: msg;
-		:rebuildContent();
+	local Function is onGridSelect(Int is idx, Int is mods){
+		if({ idx < 0 || idx >= entryNames:length() }, { return; });
+		local String is name: entryNames:get(index: idx);
+		local Boolean is isD: idx < entryIsDir:length() && entryIsDir:get(index: idx);
+		if({ directoryMode:current() && !isD }, { return; });
+
+		if({ isD }, {
+			if({ !allowMultiple }, { :selectedPaths: Array(); });
+			if({ directoryMode:current() }, {
+				:fileName: name;
+				nameInput:setText(next: name);
+			}, {
+				if({ !saveMode:current() }, {
+					:fileName: '';
+					nameInput:setText(next: '');
+				});
+			});
+			:dragRowCandidate: idx;
+			:dragStartX: win:pointerX();
+			:dragStartY: win:pointerY();
+			:dragFolderName: name;
+			:dragFolderPath: :joinPath(dir: curDir, name: name);
+			:overwritePendingPath: '';
+			:statusMessage: '';
+			:syncConfirmButton();
+			:isDirty: true;
+			return;
+		});
+
+		:dragRowCandidate: -1;
+		local String is full: :joinPath(dir: curDir, name: name);
+		if({ allowMultiple && !saveMode:current() && KeyMod:hasCtrl(mods: mods) }, {
+			local Int is found: -1;
+			local Int is i: 0;
+			while({ i < selectedPaths:length() }, {
+				if({ selectedPaths:get(index: i) == full }, { found: i; });
+				i: i + 1;
+			});
+			if({ found >= 0 }, {
+				:selectedPaths:removeAt(index: found);
+			}, {
+				:selectedPaths:add(item: full);
+			});
+		}, {
+			if({ !saveMode:current() }, {
+				:selectedPaths: Array([full]);
+			});
+		});
+		:fileName: name;
+		nameInput:setText(next: name);
+		:overwritePendingPath: '';
+		:statusMessage: '';
+		:syncConfirmButton();
+		:isDirty: true;
+	}
+
+	local Function is onGridDoubleClick(Int is idx){
+		if({ idx < 0 || idx >= entryNames:length() }, { return; });
+		local String is name: entryNames:get(index: idx);
+		local Boolean is isD: idx < entryIsDir:length() && entryIsDir:get(index: idx);
+		local String is full: :joinPath(dir: curDir, name: name);
+		if({ isD }, {
+			:navigateTo(dirPath: full, recordHistory: true);
+			return;
+		});
+		if({ directoryMode:current() }, { return; });
+		if({ !saveMode:current() }, {
+			:selectedPaths: Array([full]);
+		});
+		:fileName: name;
+		nameInput:setText(next: name);
+		:finishOpen();
 	}
 
 	local Function is setFocusTarget(SewNode is target){
@@ -356,11 +611,16 @@ Class is FileDialog{
 	}
 
 	local Function of Int is cursorKindOf(CursorShape is shape){
-		if({ shape == CursorShape:POINTER }, { return 1; });
-		if({ shape == CursorShape:TEXT }, { return 2; });
+		if({ shape == CursorShape:TEXT }, { return 1; });
+		if({ shape == CursorShape:POINTER }, { return 2; });
 		if({ shape == CursorShape:EW_RESIZE }, { return 3; });
 		if({ shape == CursorShape:NS_RESIZE }, { return 4; });
 		return 0;
+	}
+
+	local Function is setStatus(String is msg){
+		:statusMessage: msg;
+		:rebuildContent();
 	}
 
 	local Function is openNewFolderPrompt(){
@@ -409,17 +669,20 @@ Class is FileDialog{
 				hiddenBtn as SewNode
 			]),
 			flexFlags: Array([false, false, false, true, false, false]),
-			gapPt: 6.0
+			gapPt: 4.0
 		);
 
-		local Row is bodySplit: Row(
-			children: Array([pinnedPane as SewNode, listPane as SewNode]),
-			flexFlags: Array([false, true]),
-			gapPt: 0.0
+		local GridFlexH is bodySplit: GridFlexH(
+			panels: Array([
+				GridFlexPanel(child: pinnedPane as SewNode, sizePt: 132.0, minSizePt: 70.0, maxSizePt: 280.0, flex: false),
+				GridFlexPanel(child: fileGrid as SewNode, minSizePt: 120.0, flex: true)
+			]),
+			spacingPt: 4.0,
+			movable: true
 		);
 
 		local Array of SewNode is colItems: Array([
-			Padding(padPt: 8.0, child: topBar) as SewNode,
+			Padding(padPt: 5.0, shrinkToChild: false, child: topBar) as SewNode,
 			bodySplit as SewNode
 		]);
 		local Array of Boolean is colFlex: Array([false, true]);
@@ -432,31 +695,34 @@ Class is FileDialog{
 					ScrapButton(
 						label: 'Create',
 						selected: true,
-						minWidthPt: 74.0,
+						minWidthPt: 64.0,
+						heightPt: 22.0,
 						onClick: local Function(){ :confirmNewFolder(); }
 					) as SewNode,
 					ScrapButton(
 						label: 'Cancel',
-						minWidthPt: 70.0,
+						minWidthPt: 60.0,
+						heightPt: 22.0,
 						onClick: local Function(){ :closeNewFolderPrompt(); }
 					) as SewNode
 				]),
 				flexFlags: Array([false, true, false, false]),
-				gapPt: 8.0
+				gapPt: 6.0
 			);
-			colItems:add(item: Padding(left: scale:px(pt: 10.0), right: scale:px(pt: 10.0), top: scale:px(pt: 4.0), bottom: scale:px(pt: 4.0), child: nfRow) as SewNode);
+			colItems:add(item: Padding(left: scale:px(pt: 6.0), right: scale:px(pt: 6.0), top: scale:px(pt: 3.0), bottom: scale:px(pt: 3.0), shrinkToChild: false, child: nfRow) as SewNode);
 			colFlex:add(item: false);
 		});
 
 		if({ overwritePendingPath != '' }, {
 			local Row is owRow: Row(
 				children: Array([
-					Label(text: 'File already exists. Overwrite "' . :dirLabelOf(p: overwritePendingPath) . '"?') as SewNode,
-					SewNode(),
+					Label(text: 'File exists. Overwrite "' . :dirLabelOf(p: overwritePendingPath) . '"?') as SewNode,
+					ScrapPanel(bgColor: 0, useThemeBg: false, heightPt: 1.0) as SewNode,
 					ScrapButton(
 						label: 'Overwrite',
 						selected: true,
-						minWidthPt: 88.0,
+						minWidthPt: 76.0,
+						heightPt: 22.0,
 						onClick: local Function(){
 							local String is confirmed: overwritePendingPath;
 							:overwritePendingPath: '';
@@ -465,7 +731,8 @@ Class is FileDialog{
 					) as SewNode,
 					ScrapButton(
 						label: 'Cancel',
-						minWidthPt: 70.0,
+						minWidthPt: 60.0,
+						heightPt: 22.0,
 						onClick: local Function(){
 							:overwritePendingPath: '';
 							:rebuildContent();
@@ -473,18 +740,19 @@ Class is FileDialog{
 					) as SewNode
 				]),
 				flexFlags: Array([false, true, false, false]),
-				gapPt: 8.0
+				gapPt: 6.0
 			);
-			colItems:add(item: Padding(left: scale:px(pt: 10.0), right: scale:px(pt: 10.0), top: scale:px(pt: 4.0), bottom: scale:px(pt: 4.0), child: owRow) as SewNode);
+			colItems:add(item: Padding(left: scale:px(pt: 6.0), right: scale:px(pt: 6.0), top: scale:px(pt: 3.0), bottom: scale:px(pt: 3.0), shrinkToChild: false, child: owRow) as SewNode);
 			colFlex:add(item: false);
 		});
 
 		if({ statusMessage != '' }, {
 			colItems:add(item: Padding(
-				left: scale:px(pt: 10.0),
-				right: scale:px(pt: 10.0),
-				top: scale:px(pt: 4.0),
+				left: scale:px(pt: 6.0),
+				right: scale:px(pt: 6.0),
+				top: scale:px(pt: 2.0),
 				bottom: scale:px(pt: 2.0),
+				shrinkToChild: false,
 				child: Label(text: statusMessage, muted: true)
 			) as SewNode);
 			colFlex:add(item: false);
@@ -499,7 +767,7 @@ Class is FileDialog{
 			nameRowItems:add(item: filterDropdown as SewNode);
 			nameRowFlex:add(item: false);
 		});
-		local Row is nameRow: Row(children: nameRowItems, flexFlags: nameRowFlex, gapPt: 8.0);
+		local Row is nameRow: Row(children: nameRowItems, flexFlags: nameRowFlex, gapPt: 6.0);
 
 		local String is selHint: if({ selectedPaths:length() > 1 }, {
 			(selectedPaths:length() as String) . ' files selected'
@@ -507,20 +775,20 @@ Class is FileDialog{
 		local Row is btnRow: Row(
 			children: Array([
 				Label(text: selHint, muted: true) as SewNode,
-				SewNode(),
+				ScrapPanel(bgColor: 0, useThemeBg: false, heightPt: 1.0) as SewNode,
 				cancelBtn as SewNode,
 				confirmBtn as SewNode
 			]),
 			flexFlags: Array([false, true, false, false]),
-			gapPt: 8.0
+			gapPt: 6.0
 		);
 
 		local Column is footerCol: Column(
 			children: Array([nameRow as SewNode, btnRow as SewNode]),
 			flexFlags: Array([false, false]),
-			gapPt: 8.0
+			gapPt: 5.0
 		);
-		colItems:add(item: Padding(padPt: 10.0, child: footerCol) as SewNode);
+		colItems:add(item: Padding(padPt: 6.0, shrinkToChild: false, child: footerCol) as SewNode);
 		colFlex:add(item: false);
 
 		local Column is mainCol: Column(children: colItems, flexFlags: colFlex, gapPt: 0.0);
@@ -531,7 +799,7 @@ Class is FileDialog{
 		]));
 		rootNode:applyTheme(theme: theme);
 		rootNode:setScale(scale: scale);
-		rootNode:bindDirty(cb: local Function(){ :isDirty: true; });
+		rootNode:bindDirty(cb: local Function(){ :layoutDirty: true; :isDirty: true; });
 		:syncNavButtons();
 		:syncConfirmButton();
 		:layoutDirty: true;
@@ -566,8 +834,8 @@ Class is FileDialog{
 	}
 
 	local Function of Boolean is entryLess(
-		String is aName, Int is aSize,
-		String is bName, Int is bSize,
+		String is aName, Boolean is aIsDir, Int is aSize,
+		String is bName, Boolean is bIsDir, Int is bSize,
 		Int is col, Boolean is asc
 	){
 		local Int is cmp: 0;
@@ -577,8 +845,8 @@ Class is FileDialog{
 			local String is aKey: aName:toLower();
 			local String is bKey: bName:toLower();
 			if({ col == 1 }, {
-				aKey: :extLower(name: aName);
-				bKey: :extLower(name: bName);
+				aKey: if({ aIsDir }, { '0' }, { '1:' . :extLower(name: aName) });
+				bKey: if({ bIsDir }, { '0' }, { '1:' . :extLower(name: bName) });
 			});
 			cmp: if({ aKey < bKey }, { -1 }, { if({ aKey > bKey }, { 1 }, { 0 }) });
 		});
@@ -586,6 +854,7 @@ Class is FileDialog{
 			local String is al: aName:toLower();
 			local String is bl: bName:toLower();
 			cmp: if({ al < bl }, { -1 }, { if({ al > bl }, { 1 }, { 0 }) });
+			return cmp < 0;
 		});
 		return if({ asc }, { cmp < 0 }, { cmp > 0 });
 	}
@@ -601,20 +870,25 @@ Class is FileDialog{
 		return '';
 	}
 
-	local Function is sortParallel(Array of String is names, Array of Int is sizes, Int is col, Boolean is asc){
+	local Function is sortParallel(Array of String is names, Array of Boolean is isDirs, Array of Int is sizes, Int is col, Boolean is asc){
 		local Int is n: names:length();
+		local Boolean is hasDirs: isDirs:length() == n;
+		local Boolean is hasSizes: sizes:length() == n;
 		local Int is i: 1;
 		while({ i < n }, {
 			local String is kName: names:get(index: i);
-			local Int is kSize: sizes:get(index: i);
+			local Boolean is kDir: if({ hasDirs }, { isDirs:get(index: i) }, { false });
+			local Int is kSize: if({ hasSizes }, { sizes:get(index: i) }, { 0 });
 			local Int is j: i - 1;
-			while({ j >= 0 && :entryLess(aName: kName, aSize: kSize, bName: names:get(index: j), bSize: sizes:get(index: j), col: col, asc: asc) }, {
+			while({ j >= 0 && :entryLess(aName: kName, aIsDir: kDir, aSize: kSize, bName: names:get(index: j), bIsDir: if({ hasDirs }, { isDirs:get(index: j) }, { false }), bSize: if({ hasSizes }, { sizes:get(index: j) }, { 0 }), col: col, asc: asc) }, {
 				names:set(index: j + 1, item: names:get(index: j));
-				sizes:set(index: j + 1, item: sizes:get(index: j));
+				if({ hasDirs }, { isDirs:set(index: j + 1, item: isDirs:get(index: j)); });
+				if({ hasSizes }, { sizes:set(index: j + 1, item: sizes:get(index: j)); });
 				j: j - 1;
 			});
 			names:set(index: j + 1, item: kName);
-			sizes:set(index: j + 1, item: kSize);
+			if({ hasDirs }, { isDirs:set(index: j + 1, item: kDir); });
+			if({ hasSizes }, { sizes:set(index: j + 1, item: kSize); });
 			i: i + 1;
 		});
 	}
@@ -649,7 +923,7 @@ Class is FileDialog{
 		:loadDirectory(dirPath: next);
 	}
 
-	local Function is loadDirectory(String is dirPath){
+	Function is loadDirectory(String is dirPath){
 		local Dir is d: Dir();
 		local Array of String is raw: d:dirList(path: dirPath);
 		local Array of String is dirs: Array();
@@ -677,24 +951,64 @@ Class is FileDialog{
 			i: i + 1;
 		});
 
-		:sortParallel(names: dirs, sizes: dirSizes, col: listPane:sortColumn, asc: listPane:sortAscending);
-		:sortParallel(names: files, sizes: fileSizes, col: listPane:sortColumn, asc: listPane:sortAscending);
-
-		local Array of String is outNames: Array();
-		local Array of Boolean is outIsDir: Array();
-		local Array of Int is outSizes: Array();
-		i: 0;
-		while({ i < dirs:length() }, {
-			outNames:add(item: dirs:get(index: i));
-			outIsDir:add(item: true);
-			outSizes:add(item: -1);
-			i: i + 1;
+		:entryNames: Array();
+		:entryIsDir: Array();
+		:entrySizes: Array();
+		if({ userSorted }, {
+			i: 0;
+			while({ i < dirs:length() }, {
+				entryNames:add(item: dirs:get(index: i));
+				entryIsDir:add(item: true);
+				entrySizes:add(item: -1);
+				i: i + 1;
+			});
+			i: 0;
+			while({ i < files:length() }, {
+				entryNames:add(item: files:get(index: i));
+				entryIsDir:add(item: false);
+				entrySizes:add(item: fileSizes:get(index: i));
+				i: i + 1;
+			});
+			:sortParallel(names: entryNames, isDirs: entryIsDir, sizes: entrySizes, col: sortColumn, asc: sortAscending);
+		}, {
+			:sortParallel(names: dirs, isDirs: Array(), sizes: dirSizes, col: 0, asc: true);
+			:sortParallel(names: files, isDirs: Array(), sizes: fileSizes, col: 0, asc: true);
+			i: 0;
+			while({ i < dirs:length() }, {
+				entryNames:add(item: dirs:get(index: i));
+				entryIsDir:add(item: true);
+				entrySizes:add(item: -1);
+				i: i + 1;
+			});
+			i: 0;
+			while({ i < files:length() }, {
+				entryNames:add(item: files:get(index: i));
+				entryIsDir:add(item: false);
+				entrySizes:add(item: fileSizes:get(index: i));
+				i: i + 1;
+			});
 		});
+
+		local Array of Array of String is gridRows: Array();
+		local Array of Array of String is gridSortKeys: Array();
+		local Array of Array of Int is gridSortNums: Array();
+		local Array of Array of Boolean is gridHasSortNum: Array();
 		i: 0;
-		while({ i < files:length() }, {
-			outNames:add(item: files:get(index: i));
-			outIsDir:add(item: false);
-			outSizes:add(item: fileSizes:get(index: i));
+		while({ i < entryNames:length() }, {
+			local String is en: entryNames:get(index: i);
+			local String is enLow: en:toLower();
+			if({ entryIsDir:get(index: i) }, {
+				gridRows:add(item: Array([en, 'Folder', '']));
+				gridSortKeys:add(item: Array([enLow, '0', '']));
+				gridSortNums:add(item: Array([0, 0, -1]));
+				gridHasSortNum:add(item: Array([false, false, true]));
+			}, {
+				local Int is szBytes: entrySizes:get(index: i);
+				gridRows:add(item: Array([en, :fileExtension(name: en), :formatSize(bytes: szBytes)]));
+				gridSortKeys:add(item: Array([enLow, '1:' . :extLower(name: en), '']));
+				gridSortNums:add(item: Array([0, 0, szBytes]));
+				gridHasSortNum:add(item: Array([false, false, true]));
+			});
 			i: i + 1;
 		});
 
@@ -710,11 +1024,61 @@ Class is FileDialog{
 		});
 		:overwritePendingPath: '';
 		:statusMessage: '';
-		listPane:setMode(directoryMode: directoryMode:current(), saveMode: saveMode:current(), allowMultiple: allowMultiple);
-		listPane:setEntries(curDir: dirPath, names: outNames, isDirs: outIsDir, sizes: outSizes);
+		:dragRowCandidate: -1;
+		:isDraggingFolder: false;
+
+		fileGrid:setSelectedIndex(index: -1);
+		fileGrid:setRows(next: gridRows);
+		fileGrid:setSortKeys(next: gridSortKeys);
+		fileGrid:setSortNums(next: gridSortNums, hasMask: gridHasSortNum);
+		i: 0;
+		while({ i < entryNames:length() }, {
+			if({ entryIsDir:get(index: i) }, {
+				local String is dirLabel: entryNames:get(index: i);
+				fileGrid:setCellWidget(
+					row: i,
+					col: 0,
+					widget: ScrapButton(label: dirLabel, compact: true, expand: true) as SewNode
+				);
+			});
+			i: i + 1;
+		});
+
 		:syncNavButtons();
 		:syncConfirmButton();
+		:layoutDirty: true;
 		:isDirty: true;
+	}
+
+	local Function of Boolean is openGridContextMenu(Int is x, Int is y){
+		local Int is idx: fileGrid:rowAtPoint(x: x, y: y);
+		if({ idx < 0 || idx >= entryNames:length() }, { return false; });
+		if({ !entryIsDir:get(index: idx) }, { return false; });
+
+		local String is dirName: entryNames:get(index: idx);
+		local String is full: :joinPath(dir: curDir, name: dirName);
+		local Array of MenuItemConfig is items: Array([
+			MenuItemConfig(
+				id: 'grid_open',
+				label: 'Open',
+				onClick: local Function(){
+					:navigateTo(dirPath: full, recordHistory: true);
+				}
+			),
+			MenuItemConfig(
+				id: 'grid_pin',
+				label: 'Pin',
+				onClick: local Function(){
+					if({ pinned:add(name: dirName, path: full) }, {
+						pinned:save();
+						pinnedPane:rebuildItems();
+						:isDirty: true;
+					});
+				}
+			)
+		]);
+		contextMenu:open(x: x, y: y, items: items);
+		return true;
 	}
 
 	Function is applyTheme(Theme is theme){
@@ -752,16 +1116,16 @@ Class is FileDialog{
 		rootNode:paint(ctx: ctx);
 		rootNode:paintOverlay(ctx: ctx);
 
-		if({ listPane:isDraggingFolder && listPane:dragFolderName != '' }, {
-			local Int is fpx: scale:px(pt: theme:scaledTextPt(defaultPt: 14.0));
+		if({ isDraggingFolder && dragFolderName != '' }, {
+			local Int is fpx: scale:px(pt: theme:scaledTextPt(defaultPt: 13.0));
 			local Int is th: ctx:measureTextHeight(pixelHeight: fpx);
 			local Int is dx: win:pointerX() + 10;
 			local Int is dy: win:pointerY() + 10;
-			local Int is dw: ctx:measureTextWidth(text: listPane:dragFolderName, pixelHeight: fpx) + scale:px(pt: 16.0);
-			local Int is dh: scale:px(pt: 24.0);
+			local Int is dw: ctx:measureTextWidth(text: dragFolderName, pixelHeight: fpx) + scale:px(pt: 14.0);
+			local Int is dh: scale:px(pt: 22.0);
 			ctx:fillRoundRect(x: dx, y: dy, w: dw, h: dh, radius: 4, color: theme:menuBg);
 			ctx:strokeRoundRect(x: dx, y: dy, w: dw, h: dh, radius: 4, color: theme:textAccent);
-			ctx:drawText(x: dx + scale:px(pt: 8.0), y: dy + (dh - th) / 2, text: listPane:dragFolderName, color: theme:textPrimary, pixelHeight: fpx);
+			ctx:drawText(x: dx + scale:px(pt: 7.0), y: dy + (dh - th) / 2, text: dragFolderName, color: theme:textPrimary, pixelHeight: fpx);
 		});
 
 		if({ activeTooltip != '' && lastPtrX >= 0 && lastPtrY >= 0 }, {
@@ -809,7 +1173,7 @@ Class is FileDialog{
 			ccb();
 			return;
 		});
-		win:setMinSize(minW: scale:px(pt: 500.0), minH: scale:px(pt: 340.0));
+		win:setMinSize(minW: scale:px(pt: 440.0), minH: scale:px(pt: 280.0));
 		:canvas: SuitCanvas(width: win:width(), height: win:height());
 		:isShown: true;
 		:lastPtrX: -1;
@@ -822,7 +1186,7 @@ Class is FileDialog{
 		if({ saveMode:current() }, {
 			:setFocusTarget(target: nameInput);
 		}, {
-			:setFocusTarget(target: listPane);
+			:setFocusTarget(target: fileGrid);
 		});
 		:paintDialog();
 	}
@@ -852,9 +1216,9 @@ Class is FileDialog{
 	local Function is finishOpen(){
 		if({ directoryMode:current() }, {
 			local String is chosenDir: curDir;
-			local Int is srow: listPane:selectedRow;
-			if({ srow >= 0 && srow < listPane:entryIsDir:length() && listPane:entryIsDir:get(index: srow) }, {
-				chosenDir: :joinPath(dir: curDir, name: listPane:entryNames:get(index: srow));
+			local Int is srow: fileGrid:selectedIndex;
+			if({ srow >= 0 && srow < entryIsDir:length() && entryIsDir:get(index: srow) }, {
+				chosenDir: :joinPath(dir: curDir, name: entryNames:get(index: srow));
 			});
 			:completeWithPaths(paths: Array([chosenDir]));
 			return;
@@ -950,9 +1314,12 @@ Class is FileDialog{
 				});
 			}, {
 				:bindTextBridge();
+				if({ key == KeyCode:BACKSPACE && fileGrid:isFocused() }, {
+					:navigateTo(dirPath: :parentDir(dir: curDir), recordHistory: true);
+				}, {
 				if({ rootNode:onKey(key: key, mods: curMods) }, {
 					:isDirty: true;
-				});
+				}); });
 			}); });
 			key: win:nextKey();
 		});
@@ -971,7 +1338,7 @@ Class is FileDialog{
 		local Int is sy: win:pollScrollY();
 		if({ sy != 0 }, {
 			active: true;
-			if({ rootNode:onScroll(deltaY: sy) }, {
+			if({ rootNode:onOverlayScroll(deltaY: sy) || rootNode:onScroll(deltaY: sy) }, {
 				:isDirty: true;
 			});
 		});
@@ -990,16 +1357,23 @@ Class is FileDialog{
 			:lastPtrY: py;
 			active: true;
 			if({ ptrDown }, {
+				if({ dragRowCandidate >= 0 && !isDraggingFolder }, {
+					local Int is dx: px - dragStartX;
+					local Int is dy: py - dragStartY;
+					if({ dx * dx + dy * dy > 36 }, {
+						:isDraggingFolder: true;
+					});
+				});
+				if({ isDraggingFolder }, {
+					pinnedPane:setDragOver(over: pinnedPane:hasPoint(x: px, y: py));
+					:isDirty: true;
+				});
 				if({ rootNode:onOverlayPointerDrag(x: px, y: py, mods: curMods) }, {
 					:isDirty: true;
 				}, {
 				if({ rootNode:onPointerDrag(x: px, y: py, mods: curMods) }, {
 					:isDirty: true;
 				}); });
-				if({ listPane:isDraggingFolder }, {
-					pinnedPane:setDragOver(over: pinnedPane:hasPoint(x: px, y: py));
-					:isDirty: true;
-				});
 			});
 			if({ rootNode:onOverlayPointerMove(x: px, y: py) }, {
 				:isDirty: true;
@@ -1016,11 +1390,16 @@ Class is FileDialog{
 		});
 		if({ !ptrDown && wasPtrDown }, {
 			active: true;
-			if({ listPane:isDraggingFolder && pinnedPane:hasPoint(x: px, y: py) }, {
-				if({ pinned:add(name: listPane:dragFolderName, path: listPane:dragFolderPath) }, {
+			if({ isDraggingFolder && pinnedPane:hasPoint(x: px, y: py) }, {
+				if({ pinned:add(name: dragFolderName, path: dragFolderPath) }, {
 					pinned:save();
+					pinnedPane:rebuildItems();
 				});
 			});
+			:dragRowCandidate: -1;
+			:isDraggingFolder: false;
+			:dragFolderName: '';
+			:dragFolderPath: '';
 			pinnedPane:setDragOver(over: false);
 			if({ rootNode:onOverlayPointerUp(x: px, y: py) }, {
 				:isDirty: true;
@@ -1038,6 +1417,10 @@ Class is FileDialog{
 			:bindTextBridge();
 			if({ pinnedPane:hasPoint(x: rcx, y: rcy) }, {
 				if({ pinnedPane:openContextMenuAt(x: rcx, y: rcy) }, {
+					:isDirty: true;
+				});
+			}, {
+				if({ :openGridContextMenu(x: rcx, y: rcy) }, {
 					:isDirty: true;
 				});
 			});

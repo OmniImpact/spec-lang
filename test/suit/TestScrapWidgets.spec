@@ -8,10 +8,10 @@ Class of SpecUnitTest is TestScrapWidgets{
 		['base', 'signal', TextEmitter],
 		['base', 'suit', [KeyCode, KeyMod, SuitCanvas]],
 		['base', 'fabric', [DrawContext, Color, Theme, ThemePreset]],
-		['base', 'sew', [Rect, Constraints, Size, CursorShape, Scale]],
+		['base', 'sew', [Rect, Constraints, Size, CursorShape, Scale, Row, ZStack]],
 		['base', 'scrap', [SelectDropdown, ListView, TableView, Slider, Clickable, ScrapButton, DropTarget, DragDropState, Toast, ToastKind, Label, ColorSwatchHistory, Switch, Spinner, SectionH, SectionV, TextInput, TextArea, NumberInput, Popover, Checkbox, RadioButton]],
 		['base', 'scrap', 'text', TextView],
-		['base', 'scrap', 'menu', [MenuConfig, MenuItemConfig, MenuItemKind]],
+		['base', 'scrap', 'menu', [MenuConfig, MenuItemConfig, MenuItemKind, MenuContext]],
 		['base', 'scrap', 'toolbar', ToolbarConfig],
 		['base', 'scrap', 'tab', [TabBar, TabItemConfig]],
 		['base', 'scrap', 'tree', [TreeNode, TreeView]]
@@ -94,6 +94,93 @@ Class of SpecUnitTest is TestScrapWidgets{
 		tv:paint(ctx: ctx);
 		Assert:isFalse(ctx:hasClip);
 		canvas:dispose();
+	}
+
+	Function is testTableViewSortMetadata(){
+		local TableView is tv: TableView(
+			columns: Array(['Name', 'Type', 'Size']),
+			rows: Array([
+				Array(['README', 'File', '500 B']),
+				Array(['docs', 'Folder', '']),
+				Array(['big.bin', 'BIN', '2.0 KB']),
+				Array(['tiny.txt', 'TXT', '12 B'])
+			]),
+			selectedIndex: 0
+		);
+		tv:setSortKeys(next: Array([
+			Array(['readme', '1:', '']),
+			Array(['docs', '0', '']),
+			Array(['big.bin', '1:bin', '']),
+			Array(['tiny.txt', '1:txt', ''])
+		]));
+		tv:setSortNums(
+			next: Array([
+				Array([0, 0, 500]),
+				Array([0, 0, -1]),
+				Array([0, 0, 2048]),
+				Array([0, 0, 12])
+			]),
+			hasMask: Array([
+				Array([false, false, true]),
+				Array([false, false, true]),
+				Array([false, false, true]),
+				Array([false, false, true])
+			])
+		);
+		tv:sortBy(colIdx: 1, ascending: true);
+		Assert:areEqualString('docs', tv:rows:get(index: 0):get(index: 0));
+		Assert:areEqualString('README', tv:rows:get(index: 1):get(index: 0));
+		Assert:areEqualString('big.bin', tv:rows:get(index: 2):get(index: 0));
+		Assert:areEqualString('tiny.txt', tv:rows:get(index: 3):get(index: 0));
+		Assert:areEqualInt(1, tv:selectedIndex);
+
+		tv:sortBy(colIdx: 2, ascending: false);
+		Assert:areEqualString('big.bin', tv:rows:get(index: 0):get(index: 0));
+		Assert:areEqualString('README', tv:rows:get(index: 1):get(index: 0));
+		Assert:areEqualString('tiny.txt', tv:rows:get(index: 2):get(index: 0));
+		Assert:areEqualString('docs', tv:rows:get(index: 3):get(index: 0));
+		Assert:areEqualInt(1, tv:selectedIndex);
+	}
+
+	Function is testLabelEllipsizeInRow(){
+		local Label is lbl: Label(text: 'VeryLongPinnedFolderNameThatMustEllipsize', ellipsize: true);
+		local ScrapButton is closeBtn: ScrapButton(label: 'x', compact: true, minWidthPt: 14.0, heightPt: 14.0);
+		local Row is row: Row(
+			children: Array([lbl as SewNode, closeBtn as SewNode]),
+			flexFlags: Array([true, false]),
+			gapPt: 4.0
+		);
+		local Size is sz: row:measure(c: Constraints(minW: 0, maxW: 110, minH: 0, maxH: 30));
+		Assert:isTrue(sz:width <= 110);
+		row:arrange(bounds: Rect(x: 0, y: 0, width: 110, height: 24));
+		Assert:isTrue(lbl:bounds():width < 110);
+		Assert:isTrue(closeBtn:bounds():x + closeBtn:bounds():width <= 110);
+		local SuitCanvas is canvas: SuitCanvas(width: 120, height: 30);
+		local DrawContext is ctx: DrawContext(canvas: canvas);
+		row:paint(ctx: ctx);
+		Assert:isFalse(ctx:hasClip);
+		canvas:dispose();
+	}
+
+	Function is testMenuContextSewNodePointerDispatch(){
+		local Int is clicked: 0;
+		local MenuContext is mc: MenuContext();
+		local ZStack is zs: ZStack(children: Array([mc as SewNode]));
+		zs:arrange(bounds: Rect(x: 0, y: 0, width: 400, height: 300));
+		mc:open(x: 40, y: 50, items: Array([
+			MenuItemConfig(id: 'a', label: 'Open', onClick: local Function(){ clicked: clicked + 1; }),
+			MenuItemConfig(id: 'b', label: 'Disabled', enabled: false)
+		]));
+		Assert:isTrue(mc:isOpen);
+		Assert:isTrue(zs:onPointerMove(x: 60, y: 60));
+		Assert:areEqualInt(0, mc:hoverIdx);
+		Assert:isTrue(zs:cursorAt(x: 60, y: 60) == CursorShape:POINTER);
+		Assert:isTrue(zs:onPointerMove(x: 60, y: 75));
+		Assert:areEqualInt(1, mc:hoverIdx);
+		Assert:isTrue(zs:cursorAt(x: 60, y: 75) == CursorShape:DEFAULT);
+		Assert:isTrue(zs:onPointerClickMod(x: 60, y: 60, mods: 0));
+		Assert:areEqualInt(1, clicked);
+		Assert:isFalse(mc:isOpen);
 	}
 
 	Function is testSliderKeyNavigationAndNoopGuard(){

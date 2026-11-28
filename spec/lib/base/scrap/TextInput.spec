@@ -14,10 +14,17 @@ Class of SewNode is TextInput{
 		['base', 'sew', Size],
 		['base', 'sew', Rect],
 		['base', 'sew', Constraints],
+		['base', 'sew', Scale],
+		['base', 'sew', Column],
+		['base', 'sew', Padding],
+		['base', 'fabric', Theme],
 		['base', 'fabric', FillStyle],
 		['base', 'fabric', DrawContext],
 		['base', 'fabric', 'svg', SvgRenderer],
 		['base', 'scrap', DropdownPopup],
+		['base', 'scrap', Clickable],
+		['base', 'scrap', Label],
+		['base', 'scrap', ScrollView],
 		['base', 'scrap', TextEditBridge]
 	];
 
@@ -29,6 +36,7 @@ Class of SewNode is TextInput{
 	String is suffix: '';
 	String is leftIconSvg: '';
 	String is rightButtonIconSvg: '';
+	String is rightButtonText: '';
 	String is rightButtonTooltip: '';
 	Boolean is rightButtonOnlyWhenNonEmpty: false;
 	Boolean is clearable: false;
@@ -57,6 +65,8 @@ Class of SewNode is TextInput{
 	Function is onUp: local Function(){};
 	Function is onDown: local Function(){};
 	Array of String is suggestions: Array();
+	Array of Clickable is acButtons: Array();
+	ScrollView is acScroll: ScrollView(child: Column(), compact: true);
 	Boolean is acOpen: false;
 	Int is acHighlight: -1;
 	Int is acHover: -1;
@@ -70,6 +80,7 @@ Class of SewNode is TextInput{
 		String is suffix: '',
 		String is leftIconSvg: '',
 		String is rightButtonIconSvg: '',
+		String is rightButtonText: '',
 		String is rightButtonTooltip: '',
 		Boolean is rightButtonOnlyWhenNonEmpty: false,
 		Boolean is clearable: false,
@@ -103,6 +114,7 @@ Class of SewNode is TextInput{
 		}, {
 			:rightButtonTooltip: rightButtonTooltip;
 		});
+		:rightButtonText: rightButtonText;
 		:rightButtonOnlyWhenNonEmpty: rightButtonOnlyWhenNonEmpty || clearable;
 		:onRightButtonClick: onRightButtonClick;
 		:hasAutocomplete: hasAutocomplete;
@@ -298,7 +310,7 @@ Class of SewNode is TextInput{
 	}
 
 	local Function of Boolean is rightButtonVisible(){
-		if({ rightButtonIconSvg == '' }, { return false; });
+		if({ rightButtonIconSvg == '' && rightButtonText == '' }, { return false; });
 		if({ rightButtonOnlyWhenNonEmpty && text == '' }, { return false; });
 		return true;
 	}
@@ -332,6 +344,73 @@ Class of SewNode is TextInput{
 		return b:x + b:width - padX;
 	}
 
+	local Function is rebuildAcScroll(){
+		:acButtons: Array();
+		local Column is col: Column(gapPt: 0.0);
+		local Float is rhPt: activeTheme:scaledTextPt(defaultPt: 14.0) + activeTheme:paddingPt * 1.5;
+		if({ rhPt < 20.0 }, { rhPt: 20.0; });
+		local Int is i: 0;
+		while({ i < suggestions:length() }, {
+			local Int is idx: i;
+			local String is itemText: suggestions:get(index: idx);
+			local Clickable is itemBtn: Clickable(
+				hasChild: true,
+				expand: true,
+				compact: true,
+				heightPt: rhPt,
+				selected: idx == acHighlight,
+				child: Padding(
+					left: activeScale:px(pt: activeTheme:paddingPt),
+					right: activeScale:px(pt: activeTheme:paddingPt),
+					top: 0,
+					bottom: 0,
+					shrinkToChild: false,
+					child: Label(text: itemText)
+				) as SewNode,
+				onClick: local Function(){
+					:acceptAutocomplete(idx: idx);
+				}
+			);
+			:acButtons:add(item: itemBtn);
+			col:addChild(child: itemBtn as SewNode, expand: false);
+			i: i + 1;
+		});
+		:acScroll: ScrollView(child: col, compact: true);
+		:acScroll:applyTheme(theme: activeTheme);
+		:acScroll:setScale(scale: activeScale);
+	}
+
+	local Function is syncAcHighlight(Boolean is ensureVisible){
+		local Int is i: 0;
+		while({ i < acButtons:length() }, {
+			acButtons:get(index: i):setSelected(next: i == acHighlight);
+			i: i + 1;
+		});
+		if({ ensureVisible && acHighlight >= 0 && acHighlight < acButtons:length() }, {
+			local Rect is sb: acScroll:bounds();
+			local Int is rh: acButtons:get(index: acHighlight):bounds():height;
+			if({ rh <= 0 }, { rh: :acRowHeightPx(); });
+			local Int is topY: acHighlight * rh;
+			local Int is botY: topY + rh;
+			local Int is viewH: sb:height;
+			if({ viewH > 0 }, {
+				local Int is curY: acScroll:scrollY;
+				local Int is nextY: curY;
+				if({ topY < curY }, {
+					nextY: topY;
+				}, {
+					if({ botY > curY + viewH }, {
+						nextY: botY - viewH;
+					});
+				});
+				if({ nextY != curY }, {
+					:acScroll:scrollY: nextY;
+					:acScroll:arrange(bounds: sb);
+				});
+			});
+		});
+	}
+
 	Function is refreshAutocomplete(){
 		if({ !hasAutocomplete || !focused }, {
 			:acOpen: false;
@@ -346,6 +425,7 @@ Class of SewNode is TextInput{
 			:acOpen: true;
 			:acHighlight: 0;
 			:acHover: -1;
+			:rebuildAcScroll();
 		}, {
 			:acOpen: false;
 			:acHighlight: -1;
@@ -394,6 +474,12 @@ Class of SewNode is TextInput{
 			viewH: lastViewH,
 			gapPx: 2
 		);
+		local Int is iw: if({ acPopupRect:width > bw * 2 }, { acPopupRect:width - bw * 2 }, { 0 });
+		local Int is ih: if({ acPopupRect:height > bw * 2 }, { acPopupRect:height - bw * 2 }, { 0 });
+		:acScroll:applyTheme(theme: activeTheme);
+		:acScroll:setScale(scale: activeScale);
+		:acScroll:measure(c: Constraints(minW: iw, maxW: iw, minH: 0, maxH: ih));
+		:acScroll:arrange(bounds: Rect(x: acPopupRect:x + bw, y: acPopupRect:y + bw, width: iw, height: ih));
 	}
 
 	local Function of Int is fontPx(){
@@ -447,7 +533,20 @@ Class of SewNode is TextInput{
 			local Int is rix: rbr:x + (rbr:width - iconSz) / 2;
 			local Int is riy: rbr:y + (rbr:height - iconSz) / 2;
 			local Int is rCol: if({ rightBtnHovered }, { activeTheme:textPrimary }, { activeTheme:textMuted });
-			SvgRenderer:shared:draw(ctx: ctx, svgSrc: rightButtonIconSvg, x: rix, y: riy, widthPx: iconSz, heightPx: iconSz, tintColor: rCol, useTint: true);
+			if({ rightButtonText != '' }, {
+				local Int is rfpx: :fontPx();
+				local Int is rtw: DrawContext:measureWidth(text: rightButtonText, pixelHeight: rfpx);
+				local Int is rth: DrawContext:measureHeight(pixelHeight: rfpx);
+				ctx:drawText(
+					x: rbr:x + (rbr:width - rtw) / 2,
+					y: rbr:y + (rbr:height - rth) / 2,
+					text: rightButtonText,
+					color: rCol,
+					pixelHeight: rfpx
+				);
+			}, {
+				SvgRenderer:shared:draw(ctx: ctx, svgSrc: rightButtonIconSvg, x: rix, y: riy, widthPx: iconSz, heightPx: iconSz, tintColor: rCol, useTint: true);
+			});
 		});
 
 		local Int is fpx: :fontPx();
@@ -647,7 +746,6 @@ Class of SewNode is TextInput{
 		});
 		if({ acOpen }, {
 			local Int is vis: suggestions:length();
-			if({ vis > autocompleteMaxVisible }, { vis: autocompleteMaxVisible; });
 			if({ key == KeyCode:ESC }, {
 				:acOpen: false;
 				:acHighlight: -1;
@@ -658,6 +756,7 @@ Class of SewNode is TextInput{
 			if({ key == KeyCode:UP }, {
 				if({ vis > 0 }, {
 					:acHighlight: if({ acHighlight > 0 }, { acHighlight - 1 }, { vis - 1 });
+					:syncAcHighlight(ensureVisible: true);
 					invalidate();
 				});
 				return true;
@@ -665,6 +764,7 @@ Class of SewNode is TextInput{
 			if({ key == KeyCode:DOWN }, {
 				if({ vis > 0 }, {
 					:acHighlight: if({ acHighlight + 1 < vis }, { acHighlight + 1 }, { 0 });
+					:syncAcHighlight(ensureVisible: true);
 					invalidate();
 				});
 				return true;
@@ -844,25 +944,40 @@ Class of SewNode is TextInput{
 		return true;
 	}
 
+	replace Function of Boolean is onOverlayScroll(Int is deltaY){
+		if({ !acOpen }, { return false; });
+		if({ acScroll:onScroll(deltaY: deltaY) }, {
+			invalidate();
+			return true;
+		});
+		return false;
+	}
+
+	replace Function of Boolean is onOverlayPointerDrag(Int is x, Int is y, Int is mods: 0){
+		if({ !acOpen }, { return false; });
+		if({ acScroll:onPointerDrag(x: x, y: y, mods: mods) }, {
+			invalidate();
+			return true;
+		});
+		return acPopupRect:contains(px: x, py: y);
+	}
+
+	replace Function of Boolean is onOverlayPointerUp(Int is x, Int is y){
+		if({ !acOpen }, { return false; });
+		if({ acScroll:onPointerUp(x: x, y: y) }, {
+			invalidate();
+			return true;
+		});
+		return false;
+	}
+
 	replace Function of Boolean is onOverlayPointerMove(Int is x, Int is y){
 		if({ !acOpen }, { return false; });
 		if({ !acPopupRect:contains(px: x, py: y) }, {
-			if({ acHover != -1 }, {
-				:acHover: -1;
-				invalidate();
-				return true;
-			});
+			acScroll:clearHover();
 			return false;
 		});
-		local Int is bw: activeTheme:panelBorderPx(scaleFactor: activeScale:factor);
-		local Int is rh: :acRowHeightPx();
-		local Int is idx: (y - (acPopupRect:y + bw)) / rh;
-		local Int is vis: suggestions:length();
-		if({ vis > autocompleteMaxVisible }, { vis: autocompleteMaxVisible; });
-		if({ idx < 0 || idx >= vis }, { idx: -1; });
-		if({ idx != acHover }, {
-			:acHover: idx;
-			if({ idx >= 0 }, { :acHighlight: idx; });
+		if({ acScroll:onPointerMove(x: x, y: y) }, {
 			invalidate();
 		});
 		return true;
@@ -871,13 +986,8 @@ Class of SewNode is TextInput{
 	replace Function of Boolean is onOverlayPointerClickMod(Int is x, Int is y, Int is mods: 0){
 		if({ !acOpen }, { return false; });
 		if({ !acPopupRect:contains(px: x, py: y) }, { return false; });
-		local Int is bw: activeTheme:panelBorderPx(scaleFactor: activeScale:factor);
-		local Int is rh: :acRowHeightPx();
-		local Int is idx: (y - (acPopupRect:y + bw)) / rh;
-		local Int is vis: suggestions:length();
-		if({ vis > autocompleteMaxVisible }, { vis: autocompleteMaxVisible; });
-		if({ idx >= 0 && idx < vis }, {
-			:acceptAutocomplete(idx: idx);
+		if({ acScroll:onPointerClickMod(x: x, y: y, mods: mods) }, {
+			invalidate();
 		});
 		return true;
 	}
@@ -894,34 +1004,6 @@ Class of SewNode is TextInput{
 			bgColor: activeTheme:panelBg, borderColor: activeTheme:panelBorderColorArgb(),
 			thickness: bw, radius: radPx, style: activeTheme:panelBorderStyle
 		);
-		local Int is rh: :acRowHeightPx();
-		local Int is fpx: :fontPx();
-		local Int is th: ctx:measureTextHeight(pixelHeight: fpx);
-		local Int is padX: activeScale:px(pt: activeTheme:paddingPt);
-		local Int is vis: suggestions:length();
-		if({ vis > autocompleteMaxVisible }, { vis: autocompleteMaxVisible; });
-		ctx:setClip(x: pr:x + bw, y: pr:y + bw, w: pr:width - bw * 2, h: pr:height - bw * 2);
-		local Int is i: 0;
-		while({ i < vis }, {
-			local Int is ry: pr:y + bw + i * rh;
-			local Boolean is isHi: (i == acHighlight || i == acHover);
-			if({ isHi }, {
-				local FillStyle is rowFill: activeTheme:resolveButtonFill(enabled: true, selected: (i == acHighlight), hovered: (i == acHover), focused: false);
-				ctx:drawStyledBoxFill(
-					x: pr:x + bw, y: ry, w: pr:width - bw * 2, h: rh,
-					fill: rowFill, borderColor: 0, thickness: 0, radius: 0,
-					style: activeTheme:buttonBorderStyle
-				);
-			});
-			ctx:drawText(
-				x: pr:x + bw + padX,
-				y: ry + (rh - th) / 2,
-				text: suggestions:get(index: i),
-				color: activeTheme:textPrimary,
-				pixelHeight: fpx
-			);
-			i: i + 1;
-		});
-		ctx:clearClip();
+		acScroll:paint(ctx: ctx);
 	}
 }
