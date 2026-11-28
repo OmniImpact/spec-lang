@@ -4,18 +4,10 @@
 Class of SewNode is Accordion{
 	replace [String] is namespace: ['base', 'scrap'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'struct', Array],
+	merge [[String]] is using: [
 		['base', 'suit', KeyCode],
 		['base', 'sew', SewNode],
-		['base', 'sew', Size],
-		['base', 'sew', Rect],
-		['base', 'sew', Constraints],
-		['base', 'sew', Scale],
-		['base', 'fabric', Theme],
 		['base', 'fabric', FillStyle],
-		['base', 'fabric', DrawContext],
 		['base', 'fabric', 'svg', SvgRenderer]
 	];
 
@@ -94,10 +86,6 @@ Class of SewNode is Accordion{
 		return false;
 	}
 
-	local Function of Int is fontPx(){
-		local Int is px: activeScale:px(pt: activeTheme:scaledTextPt(defaultPt: 14.0));
-		return if({ px < 10 }, { 10 }, { px });
-	}
 
 	local Function of Int is headerHeightPx(){
 		local Int is px: activeScale:px(pt: activeTheme:scaledTextPt(defaultPt: 14.0) + activeTheme:paddingPt * 2.5);
@@ -130,7 +118,7 @@ Class of SewNode is Accordion{
 
 	replace Function of Size is measure(Constraints is c){
 		local Int is hh: :headerHeightPx();
-		local Int is fpx: :fontPx();
+		local Int is fpx: :scaledTextPx();
 		local Int is padX: activeScale:px(pt: activeTheme:paddingLargePt);
 		local Int is minHeaderW: padX * 3 + DrawContext:measureWidth(text: title, pixelHeight: fpx);
 		if({ !expanded }, {
@@ -206,7 +194,7 @@ Class of SewNode is Accordion{
 			);
 		});
 
-		local Int is fpx: :fontPx();
+		local Int is fpx: :scaledTextPx();
 		local Int is th: ctx:measureTextHeight(pixelHeight: fpx);
 		local Int is padX: activeScale:px(pt: activeTheme:paddingLargePt);
 		local Int is ty: headerBounds:y + (headerBounds:height - th) / 2;

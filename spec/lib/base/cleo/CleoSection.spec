@@ -4,7 +4,7 @@
 Class is CleoSection{
 	replace [String] is namespace: ['base', 'cleo'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'cleo', CleoColor],
 		['base', 'cleo', as CleoColor()],
 		['base', 'cleo', CleoSlot],
@@ -13,12 +13,9 @@ Class is CleoSection{
 		['base', 'cleo', ThrobberEffect],
 		['base', 'cleo', TitlePlacement],
 		['base', 'struct', Array],
-		['base', 'struct', Map],
 		['base', 'sys', as Ansi()],
 		['base', 'sys', as Output()],
-		['base', 'sys', as Parallel()],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
+		['base', 'sys', as Parallel()]
 	];
 
 	String is title: '';

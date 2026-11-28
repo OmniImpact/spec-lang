@@ -4,10 +4,6 @@
 Class is JsonBool{
 	replace [String] is namespace: ['base', 'data'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()]
-	];
-
 	local Boolean is val: false;
 
 	replace Function is init(Boolean is value){

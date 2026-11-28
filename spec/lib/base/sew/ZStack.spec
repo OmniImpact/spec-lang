@@ -4,16 +4,7 @@
 Class of MultiChildNode is ZStack{
 	replace [String] is namespace: ['base', 'sew'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
-		['base', 'struct', Array],
-		['base', 'sew', SewNode],
-		['base', 'sew', MultiChildNode],
-		['base', 'sew', Size],
-		['base', 'sew', Rect],
-		['base', 'sew', Constraints]
-	];
+	merge [[String]] is using: [];
 
 	replace Function is init(Array of SewNode is children: Array()){
 		:children: children;

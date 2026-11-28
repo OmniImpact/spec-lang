@@ -5,8 +5,7 @@
 Class is X509TrustStore{
 	replace [String] is namespace: ['base', 'math', 'crypto'];
 
-	replace [[String]] is using: [
-		['base', 'struct', Map],
+	merge [[String]] is using: [
 		['base', 'struct', Array]
 	];
 
@@ -17,16 +16,11 @@ Class is X509TrustStore{
 Class is X509{
 	replace [String] is namespace: ['base', 'math', 'crypto'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'math', 'crypto', X509Cert],
-		['base', 'core', SpecError],
-		['base', 'sys', FileError],
 		['base', 'math', 'crypto', as Sha256()],
-		['base', 'struct', Array],
-		['base', 'struct', List],
-		['base', 'struct', Map],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
+		['base', 'struct', [Array, List]],
+		['base', 'sys', FileError],
 		['base', 'sys', as File()],
 		['base', 'sys', as Parallel()]
 	];

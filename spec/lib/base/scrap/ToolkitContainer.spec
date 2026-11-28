@@ -5,12 +5,10 @@
 Class of SewNode is ToolkitContainer{
 	replace [String] is namespace: ['base', 'scrap'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
+	merge [[String]] is using: [
 		['base', 'sys', Stderr],
 		['base', 'sys', Process],
 		['base', 'sys', Time],
-		['base', 'struct', Array],
 		['base', 'signal', BoolEmitter],
 		['base', 'signal', BoolCollector],
 		['base', 'signal', IntEmitter],
@@ -23,15 +21,8 @@ Class of SewNode is ToolkitContainer{
 		['base', 'sew', SewNode],
 		['base', 'sew', FocusNav],
 		['base', 'sew', Column],
-		['base', 'sew', Size],
-		['base', 'sew', Rect],
-		['base', 'sew', Constraints],
-		['base', 'sew', Scale],
-		['base', 'sew', CursorShape],
 		['base', 'fabric', Color],
-		['base', 'fabric', Theme],
 		['base', 'fabric', ThemePreset],
-		['base', 'fabric', DrawContext],
 		['base', 'scrap', DragDropState],
 		['base', 'fabric', 'svg', SvgRenderer],
 		['base', 'fabric', 'svg', SvgBitmap],
@@ -270,20 +261,24 @@ Class of SewNode is ToolkitContainer{
 	Time is tipClock: Time();
 
 	local Function of Int is cursorKindOf(CursorShape is shape){
-		if({ shape == CursorShape:TEXT }, { return 1; });
-		if({ shape == CursorShape:POINTER }, { return 2; });
-		if({ shape == CursorShape:EW_RESIZE }, { return 3; });
-		if({ shape == CursorShape:NS_RESIZE }, { return 4; });
-		return 0;
+		return match(on: shape, when: [
+			DEFAULT:   { 0 },
+			TEXT:      { 1 },
+			POINTER:   { 2 },
+			EW_RESIZE: { 3 },
+			NS_RESIZE: { 4 }
+		]);
 	}
 
 	local Function of CursorShape is resolveCursorAt(Int is x, Int is y){
-		if({ contextMenu:isOpen }, { return CursorShape:DEFAULT; });
-		if({ hasToolbarSlot && toolbarSlot:blocksPointerAt(x: x, y: y) }, { return CursorShape:POINTER; });
-		if({ hasTabBar && tabBar:blocksPointerAt(x: x, y: y) }, { return CursorShape:POINTER; });
-		if({ hasBottomBar && bottomBar:blocksPointerAt(x: x, y: y) }, { return bottomBar:cursorAt(x: x, y: y); });
-		if({ hasBody && !useVulkan }, { return bodyPanel:cursorAt(x: x, y: y); });
-		return CursorShape:DEFAULT;
+		return match(when: [
+			{ contextMenu:isOpen }: { CursorShape:DEFAULT },
+			{ hasToolbarSlot && toolbarSlot:blocksPointerAt(x: x, y: y) }: { CursorShape:POINTER },
+			{ hasTabBar && tabBar:blocksPointerAt(x: x, y: y) }: { CursorShape:POINTER },
+			{ hasBottomBar && bottomBar:blocksPointerAt(x: x, y: y) }: { bottomBar:cursorAt(x: x, y: y) },
+			{ hasBody && !useVulkan }: { bodyPanel:cursorAt(x: x, y: y) },
+			else: { CursorShape:DEFAULT }
+		]);
 	}
 
 	local Function of String is resolveTooltipAt(Int is x, Int is y){

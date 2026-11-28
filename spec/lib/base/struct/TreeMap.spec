@@ -5,11 +5,9 @@
 Class is TreeMap of K to V{
 	replace [String] is namespace: ['base', 'struct'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'sys', as Mem()],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
+		['base', 'sys', as Mem()]
 	];
 
 	local Int is nodes: 0;

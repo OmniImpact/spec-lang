@@ -4,7 +4,7 @@
 Class of Widget is Spacer{
 	replace [String] is namespace: ['base', 'theo'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'theo', Widget]
 	];
 

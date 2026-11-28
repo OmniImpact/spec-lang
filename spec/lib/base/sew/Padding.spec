@@ -4,14 +4,7 @@
 Class of SingleChildNode is Padding{
 	replace [String] is namespace: ['base', 'sew'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'sew', SewNode],
-		['base', 'sew', SingleChildNode],
-		['base', 'sew', Size],
-		['base', 'sew', Rect],
-		['base', 'sew', Constraints],
-		['base', 'sew', SuitUnit],
+	merge [[String]] is using: [
 		['base', 'sew', Pt]
 	];
 

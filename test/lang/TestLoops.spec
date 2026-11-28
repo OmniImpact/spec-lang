@@ -230,6 +230,26 @@ Class of SpecUnitTest is TestLoops{
 		Assert:areEqualString('alpha-beta-gamma', joined);
 	}
 
+	## Structurally inlined Loops:downto inclusive reverse loop.
+	Function is testDownto(){
+		local Int is sum: 0;
+		local Int is last: -1;
+		downto(start: 4, end: 1, worker: local Function(Int is i){
+			sum: sum + i;
+			last: i;
+		});
+		# 4 + 3 + 2 + 1 = 10
+		Assert:areEqualInt(10, sum);
+		Assert:areEqualInt(1, last);
+
+		# Empty when start < end.
+		local Int is ran: 0;
+		downto(start: 0, end: 3, worker: local Function(Int is _i){
+			ran: ran + 1;
+		});
+		Assert:areEqualInt(0, ran);
+	}
+
 	## Runtime fallback: passing a Function variable (non-literal) still works.
 	Function is testRuntimeClosureFallback(){
 		local Int is acc: 0;

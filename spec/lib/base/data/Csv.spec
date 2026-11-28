@@ -4,10 +4,8 @@
 Class is Csv{
 	replace [String] is namespace: ['base', 'data'];
 
-	replace [[String]] is using: [
-		['base', 'struct', Array],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
+	merge [[String]] is using: [
+		['base', 'struct', Array]
 	];
 
 	## Parses RFC 4180 CSV [text] into rows of fields.

@@ -4,19 +4,12 @@
 Class of SewNode is Bar{
 	replace [String] is namespace: ['base', 'scrap'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
+	merge [[String]] is using: [
 		['base', 'signal', TextEmitter],
 		['base', 'signal', TextCollector],
 		['base', 'sew', SewNode],
-		['base', 'sew', Size],
-		['base', 'sew', Rect],
-		['base', 'sew', Constraints],
-		['base', 'sew', Scale],
 		['base', 'sew', DockSide],
-		['base', 'fabric', Theme],
 		['base', 'fabric', ThemePreset],
-		['base', 'fabric', DrawContext],
 		['base', 'fabric', 'svg', SvgRenderer]
 	];
 

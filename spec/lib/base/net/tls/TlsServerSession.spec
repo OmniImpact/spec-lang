@@ -6,8 +6,7 @@
 Class is TlsServerSession{
 	replace [String] is namespace: ['base', 'net', 'tls'];
 
-	replace [[String]] is using: [
-		['base', 'core', SpecError],
+	merge [[String]] is using: [
 		['base', 'net', Socket],
 		['base', 'net', NetError],
 		['base', 'net', 'tls', TlsError],
@@ -18,8 +17,6 @@ Class is TlsServerSession{
 		['base', 'math', 'crypto', as Aes128Gcm()],
 		['base', 'struct', Array],
 		['base', 'struct', List],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
 		['base', 'sys', as Mem()]
 	];
 

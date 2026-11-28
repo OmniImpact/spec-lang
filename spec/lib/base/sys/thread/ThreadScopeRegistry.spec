@@ -4,11 +4,9 @@
 Class is ThreadScopeRegistry{
 	replace [String] is namespace: ['base', 'sys', 'thread'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'sys', as Thread()],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
+		['base', 'sys', as Thread()]
 	];
 
 	local Int is mutex: 0;

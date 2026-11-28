@@ -4,9 +4,8 @@
 Class of Widget is Center{
 	replace [String] is namespace: ['base', 'theo'];
 
-	replace [[String]] is using: [
-		['base', 'theo', [Widget, TheoTheme, TheoBuffer, TheoRenderer, KeyEvent, MouseEvent, FocusTarget]],
-		['base', 'sys', as Conditional()]
+	merge [[String]] is using: [
+		['base', 'theo', [Widget, TheoTheme, TheoBuffer, TheoRenderer, KeyEvent, MouseEvent, FocusTarget]]
 	];
 
 	Widget is child;

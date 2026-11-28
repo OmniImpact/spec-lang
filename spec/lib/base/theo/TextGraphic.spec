@@ -4,11 +4,9 @@
 Class of Widget is TextGraphic{
 	replace [String] is namespace: ['base', 'theo'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'theo', Widget],
 		['base', 'theo', TheoColor],
-		['base', 'theo', TheoBuffer],
-		['base', 'theo', TheoRenderer],
 		['base', 'sys', [as Conditional(), as Loops()]]
 	];
 

@@ -4,13 +4,10 @@
 Class is Theme{
 	replace [String] is namespace: ['base', 'fabric'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
+	merge [[String]] is using: [
 		['base', 'sys', Conditional],
-		['base', 'sys', as Introspection()],
 		['base', 'core', Result],
 		['base', 'struct', Array],
-		['base', 'struct', Map],
 		['base', 'data', Json],
 		['base', 'data', JsonNumber],
 		['base', 'data', JsonBool],

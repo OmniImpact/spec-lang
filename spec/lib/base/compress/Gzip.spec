@@ -4,13 +4,11 @@
 Class is Gzip{
 	replace [String] is namespace: ['base', 'compress'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'compress', as Crc32()],
 		['base', 'compress', Deflate],
 		['base', 'struct', Array],
-		['base', 'struct', List],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
+		['base', 'struct', List]
 	];
 
 	local Function of Array of Int is strToBytes(String is text){

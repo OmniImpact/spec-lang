@@ -4,10 +4,9 @@
 Class of TextArea is CodeTextArea{
 	replace [String] is namespace: ['base', 'theo'];
 
-	replace [[String]] is using: [
-		['base', 'theo', [TextArea, FocusTarget, TheoBuffer, SyntaxHighlighter, SyntaxTheme]],
-		['base', 'signal', [TextEmitter, TextCollector]],
-		['base', 'sys', as Conditional()]
+	merge [[String]] is using: [
+		['base', 'theo', [TextArea, SyntaxHighlighter, SyntaxTheme]],
+		['base', 'signal', [TextEmitter, TextCollector]]
 	];
 
 	SyntaxHighlighter is highlighter: SyntaxHighlighter();

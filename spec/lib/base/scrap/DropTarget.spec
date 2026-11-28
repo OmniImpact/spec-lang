@@ -4,13 +4,9 @@
 Class of SingleChildNode is DropTarget{
 	replace [String] is namespace: ['base', 'scrap'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'sew', SewNode],
+	merge [[String]] is using: [
 		['base', 'sew', SingleChildNode],
-		['base', 'sew', Rect],
 		['base', 'fabric', FillStyle],
-		['base', 'fabric', DrawContext],
 		['base', 'scrap', DragDropState]
 	];
 

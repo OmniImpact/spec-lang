@@ -4,11 +4,7 @@
 Class of Highlighter is HighlighterSpec{
 	replace [String] is namespace: ['base', 'scrap', 'highlighter'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
-		['base', 'fabric', Theme],
-		['base', 'fabric', DrawContext],
+	merge [[String]] is using: [
 		['base', 'scrap', 'highlighter', Highlighter]
 	];
 

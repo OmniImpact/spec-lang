@@ -4,15 +4,10 @@
 Class of SewNode is Slider{
 	replace [String] is namespace: ['base', 'scrap'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
+	merge [[String]] is using: [
 		['base', 'suit', KeyCode],
 		['base', 'suit', KeyMod],
 		['base', 'sew', SewNode],
-		['base', 'sew', Size],
-		['base', 'sew', Rect],
-		['base', 'sew', Constraints],
-		['base', 'fabric', DrawContext],
 		['base', 'fabric', StrokeStyle]
 	];
 
@@ -73,10 +68,6 @@ Class of SewNode is Slider{
 		});
 	}
 
-	local Function of Boolean is contains(Int is x, Int is y){
-		local Rect is b: bounds();
-		return x >= b:x && x < b:x + b:width && y >= b:y && y < b:y + b:height;
-	}
 
 	replace Function of Size is measure(Constraints is c){
 		local Int is w: activeScale:px(pt: minWidthPt);
@@ -108,7 +99,7 @@ Class of SewNode is Slider{
 	}
 
 	replace Function of Boolean is onPointerMove(Int is x, Int is y){
-		local Boolean is inside: :contains(x: x, y: y);
+		local Boolean is inside: :containsPoint(x: x, y: y);
 		if({ inside != hovered }, {
 			:hovered: inside;
 			invalidate();
@@ -125,7 +116,7 @@ Class of SewNode is Slider{
 	}
 
 	replace Function of Boolean is onPointerClickMod(Int is x, Int is y, Int is mods: 0){
-		if({ :contains(x: x, y: y) }, {
+		if({ :containsPoint(x: x, y: y) }, {
 			:dragging: true;
 			:updateFromX(x: x);
 			return true;
@@ -134,7 +125,7 @@ Class of SewNode is Slider{
 	}
 
 	replace Function of Boolean is onPointerDrag(Int is x, Int is y, Int is mods: 0){
-		if({ dragging || :contains(x: x, y: y) }, {
+		if({ dragging || :containsPoint(x: x, y: y) }, {
 			:dragging: true;
 			return :updateFromX(x: x);
 		});

@@ -4,7 +4,7 @@
 Class of Widget is Dropdown{
 	replace [String] is namespace: ['base', 'theo'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'theo', [Widget, Frame, Overlay, Surface, Panel, ListView, FocusTarget, KeyEvent, MouseEvent, TheoColor, TheoBuffer, TheoRenderer, TheoTheme]],
 		['base', 'sys', [as Conditional(), as Loops()]]
 	];

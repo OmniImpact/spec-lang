@@ -4,11 +4,9 @@
 Class is AudioDevice{
 	replace [String] is namespace: ['base', 'sys'];
 
-	replace [[String]] is using: [
-		['base', 'core', SpecError],
+	merge [[String]] is using: [
 		['base', 'sys', AudioError],
 		['base', 'struct', List],
-		['base', 'sys', as Conditional()],
 		['base', 'sys', as Mem()],
 		['base', 'sysinternal', Audio]
 	];

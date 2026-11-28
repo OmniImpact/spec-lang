@@ -4,18 +4,12 @@
 Class is SewNode{
 	replace [String] is namespace: ['base', 'sew'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
+	merge [[String]] is using: [
+		['base', 'math', as Math()],
 		['base', 'struct', Array],
 		['base', 'signal', SignalBag],
-		['base', 'fabric', Theme],
-		['base', 'fabric', DrawContext],
-		['base', 'sew', Size],
-		['base', 'sew', Rect],
-		['base', 'sew', Constraints],
-		['base', 'sew', Scale],
-		['base', 'sew', SuitUnit],
-		['base', 'sew', CursorShape]
+		['base', 'fabric', [Theme, DrawContext]],
+		['base', 'sew', [Size, Rect, Constraints, Scale, SuitUnit, CursorShape]]
 	];
 
 	held Theme is defaultTheme: Theme();
@@ -83,6 +77,11 @@ Class is SewNode{
 	## Converts a [SuitUnit] ([Pt] or [Em]) to physical pixels using current scale and theme.
 	Function of Int is unitPx(SuitUnit is unit){
 		return unit:toPx(scale: activeScale, emPx: :emPx());
+	}
+
+	## Returns the scaled text pixel height for [defaultPt], clamped to at least `10`.
+	Function of Int is scaledTextPx(Float is defaultPt: 14.0){
+		return Math:max(a: activeScale:px(pt: activeTheme:scaledTextPt(defaultPt: defaultPt)), b: 10);
 	}
 
 	## Paints this node into [ctx].

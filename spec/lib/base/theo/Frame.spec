@@ -4,9 +4,8 @@
 Class of Widget is Frame{
 	replace [String] is namespace: ['base', 'theo'];
 
-	replace [[String]] is using: [
-		['base', 'theo', [Widget, Overlay, TheoBuffer, TheoRenderer, TheoTheme, KeyEvent, MouseEvent, FocusTarget]],
-		['base', 'sys', as Conditional()]
+	merge [[String]] is using: [
+		['base', 'theo', [Widget, Overlay, TheoBuffer, TheoRenderer, TheoTheme, KeyEvent, MouseEvent, FocusTarget]]
 	];
 
 	Boolean is built: false;

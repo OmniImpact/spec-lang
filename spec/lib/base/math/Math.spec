@@ -10,11 +10,9 @@
 Class is Math{
 	replace [String] is namespace: ['base', 'math'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'sysinternal', Math],
-		['base', 'sys', as Mem()],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
+		['base', 'sys', as Mem()]
 	];
 
 	## Rounds a floating point number to the nearest whole integer (half away from zero).
@@ -286,6 +284,18 @@ Class is Math{
 		return value;
 	}
 
+	## Computes the minimum of two integers.
+	##
+	## @param a: First operand.
+	## @param b: Second operand.
+	## @return: Smaller of [a] and [b].
+	Function of Int is min(Int is a, Int is b){
+		if({ a < b }, {
+			return a;
+		});
+		return b;
+	}
+
 	## Computes the minimum of two values.
 	##
 	## @param a: First operand.
@@ -315,6 +325,18 @@ Class is Math{
 		return best;
 	}
 
+	## Computes the maximum of two integers.
+	##
+	## @param a: First operand.
+	## @param b: Second operand.
+	## @return: Larger of [a] and [b].
+	Function of Int is max(Int is a, Int is b){
+		if({ a > b }, {
+			return a;
+		});
+		return b;
+	}
+
 	## Computes the maximum of two values.
 	##
 	## @param a: First operand.
@@ -342,6 +364,28 @@ Class is Math{
 			idx: idx + 1;
 		});
 		return best;
+	}
+
+	## Restricts [val] to lie within the closed integer range [minVal, maxVal].
+	##
+	## @param val: Value to clamp.
+	## @param minVal: Lower bound.
+	## @param maxVal: Upper bound.
+	## @return: Clamped integer value.
+	Function of Int is clamp(Int is val, Int is minVal, Int is maxVal){
+		return match(when: [
+			{ val < minVal }: { minVal },
+			{ val > maxVal }: { maxVal },
+			else:             { val }
+		]);
+	}
+
+	## Restricts [val] to lie within the closed range [0.0, 1.0].
+	##
+	## @param val: Value to clamp.
+	## @return: Clamped value in [0.0, 1.0].
+	Function of Float is clamp01(Float is val){
+		return :clamp(val: val, minVal: 0.0, maxVal: 1.0);
 	}
 
 	## Restricts [val] to lie within the closed range [minVal, maxVal].

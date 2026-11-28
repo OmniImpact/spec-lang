@@ -5,12 +5,10 @@
 Class is Stats{
 	replace [String] is namespace: ['base', 'math'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'math', as Math()],
-		['base', 'math', Vector],
-		['base', 'sys', as Loops()],
-		['base', 'sys', as Conditional()]
+		['base', 'math', Vector]
 	];
 
 	## Returns the sum of all integers in [values] (`0` when empty).

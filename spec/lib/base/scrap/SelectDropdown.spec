@@ -4,19 +4,10 @@
 Class of SewNode is SelectDropdown{
 	replace [String] is namespace: ['base', 'scrap'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'struct', Array],
-		['base', 'fabric', Theme],
+	merge [[String]] is using: [
 		['base', 'fabric', FillStyle],
-		['base', 'fabric', DrawContext],
 		['base', 'suit', KeyCode],
 		['base', 'sew', SewNode],
-		['base', 'sew', CursorShape],
-		['base', 'sew', Size],
-		['base', 'sew', Rect],
-		['base', 'sew', Constraints],
-		['base', 'sew', Scale],
 		['base', 'scrap', DropdownPopup]
 	];
 
@@ -172,9 +163,6 @@ Class of SewNode is SelectDropdown{
 		);
 	}
 
-	local Function of Boolean is inRect(Rect is r, Int is x, Int is y){
-		return x >= r:x && x < r:x + r:width && y >= r:y && y < r:y + r:height;
-	}
 
 	local Function of Int is posAtPopupY(Int is y){
 		local Int is bw: activeTheme:panelBorderPx(scaleFactor: activeScale:factor);
@@ -361,7 +349,7 @@ Class of SewNode is SelectDropdown{
 	}
 
 	replace Function of Boolean is onOverlayPointerClickMod(Int is x, Int is y, Int is mods: 0){
-		if({ open && :inRect(r: popupRect, x: x, y: y) }, {
+		if({ open && popupRect:contains(px: x, py: y) }, {
 			local Int is pos: :posAtPopupY(y: y);
 			if({ pos >= 0 }, {
 				:chooseFilteredPos(pos: pos);
@@ -372,7 +360,7 @@ Class of SewNode is SelectDropdown{
 	}
 
 	replace Function of Boolean is onOverlayPointerMove(Int is x, Int is y){
-		if({ open && :inRect(r: popupRect, x: x, y: y) }, {
+		if({ open && popupRect:contains(px: x, py: y) }, {
 			local Int is pos: :posAtPopupY(y: y);
 			if({ pos != hoverPos }, {
 				:hoverPos: pos;
@@ -385,12 +373,12 @@ Class of SewNode is SelectDropdown{
 	}
 
 	replace Function of Boolean is onOverlayPointerDrag(Int is x, Int is y, Int is mods: 0){
-		if({ open && :inRect(r: popupRect, x: x, y: y) }, { return true; });
+		if({ open && popupRect:contains(px: x, py: y) }, { return true; });
 		return false;
 	}
 
 	replace Function of Boolean is onOverlayPointerUp(Int is x, Int is y){
-		if({ open && :inRect(r: popupRect, x: x, y: y) }, { return true; });
+		if({ open && popupRect:contains(px: x, py: y) }, { return true; });
 		return false;
 	}
 
@@ -491,7 +479,7 @@ Class of SewNode is SelectDropdown{
 
 	replace Function of CursorShape is cursorAt(Int is x, Int is y){
 		if({ :containsPoint(x: x, y: y) }, { return CursorShape:POINTER; });
-		if({ open && :inRect(r: popupRect, x: x, y: y) }, { return CursorShape:POINTER; });
+		if({ open && popupRect:contains(px: x, py: y) }, { return CursorShape:POINTER; });
 		return CursorShape:DEFAULT;
 	}
 }

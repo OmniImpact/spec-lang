@@ -4,18 +4,9 @@
 Class of SewNode is ScrapButton{
 	replace [String] is namespace: ['base', 'scrap'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
+	merge [[String]] is using: [
 		['base', 'sew', SewNode],
-		['base', 'sew', CursorShape],
-		['base', 'sew', Size],
-		['base', 'sew', Rect],
-		['base', 'sew', Constraints],
-		['base', 'sew', Scale],
-		['base', 'sew', SuitUnit],
 		['base', 'sew', Pt],
-		['base', 'fabric', Theme],
-		['base', 'fabric', DrawContext],
 		['base', 'scrap', Clickable]
 	];
 

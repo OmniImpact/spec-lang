@@ -4,16 +4,8 @@
 Class of SewNode is Toast{
 	replace [String] is namespace: ['base', 'scrap'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'fabric', Theme],
-		['base', 'fabric', DrawContext],
+	merge [[String]] is using: [
 		['base', 'sew', SewNode],
-		['base', 'sew', CursorShape],
-		['base', 'sew', Size],
-		['base', 'sew', Rect],
-		['base', 'sew', Constraints],
-		['base', 'sew', Scale],
 		['base', 'scrap', ScrapButton],
 		['base', 'scrap', ToastKind]
 	];
@@ -90,10 +82,12 @@ Class of SewNode is Toast{
 	}
 
 	local Function of Int is stripeColor(){
-		if({ kind == ToastKind:SUCCESS }, { return activeTheme:positive:toArgb(); });
-		if({ kind == ToastKind:WARNING }, { return -2651608; });
-		if({ kind == ToastKind:ERROR }, { return activeTheme:negative:toArgb(); });
-		return activeTheme:textAccent;
+		return match(on: kind, when: [
+			SUCCESS: { activeTheme:positive:toArgb() },
+			WARNING: { -2651608 },
+			ERROR:   { activeTheme:negative:toArgb() },
+			else:    { activeTheme:textAccent }
+		]);
 	}
 
 	replace Function of Boolean is tick(Int is nowMs){

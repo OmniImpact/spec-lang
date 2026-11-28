@@ -5,11 +5,9 @@
 Class is Ed25519{
 	replace [String] is namespace: ['base', 'math', 'crypto'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'math', 'crypto', as Sha512()],
-		['base', 'struct', Array],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
+		['base', 'struct', Array]
 	];
 
 	local Function of Array of Int is gfZero(){

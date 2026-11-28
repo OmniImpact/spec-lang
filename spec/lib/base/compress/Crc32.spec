@@ -4,10 +4,8 @@
 Class is Crc32{
 	replace [String] is namespace: ['base', 'compress'];
 
-	replace [[String]] is using: [
-		['base', 'struct', Array],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
+	merge [[String]] is using: [
+		['base', 'struct', Array]
 	];
 
 	## Computes the IEEE 802.3 CRC-32 checksum over byte array [data] (`0..255`).

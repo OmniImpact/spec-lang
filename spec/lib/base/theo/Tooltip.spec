@@ -4,9 +4,8 @@
 Class of Widget is Tooltip{
 	replace [String] is namespace: ['base', 'theo'];
 
-	replace [[String]] is using: [
-		['base', 'theo', [Widget, Frame, Overlay, Surface, Panel, TextLine, TooltipSide, FocusTarget, KeyEvent, MouseEvent, TheoColor, TheoBuffer, TheoRenderer, TheoTheme]],
-		['base', 'sys', as Conditional()]
+	merge [[String]] is using: [
+		['base', 'theo', [Widget, Frame, Overlay, Surface, Panel, TextLine, TooltipSide, FocusTarget, KeyEvent, MouseEvent, TheoColor, TheoBuffer, TheoRenderer, TheoTheme]]
 	];
 
 	Widget is child;

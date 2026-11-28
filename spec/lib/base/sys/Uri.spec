@@ -9,10 +9,8 @@
 Class is Uri{
 	replace [String] is namespace: ['base', 'sys'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
 		['base', 'sys', as Process()]
 	];
 

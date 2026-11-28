@@ -4,15 +4,8 @@
 Class of SewNode is MenuContext{
 	replace [String] is namespace: ['base', 'scrap', 'menu'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'struct', Array],
+	merge [[String]] is using: [
 		['base', 'sew', SewNode],
-		['base', 'sew', Rect],
-		['base', 'sew', CursorShape],
-		['base', 'sew', Scale],
-		['base', 'fabric', Theme],
-		['base', 'fabric', DrawContext],
 		['base', 'fabric', 'svg', SvgRenderer],
 		['base', 'scrap', Checkbox],
 		['base', 'scrap', RadioButton],

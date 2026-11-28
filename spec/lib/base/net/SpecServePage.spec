@@ -4,10 +4,6 @@
 Class is SpecServePage{
 	replace [String] is namespace: ['base', 'net'];
 
-	replace [[String]] is using: [
-		['base', 'struct', Map]
-	];
-
 	## Initializes the page with decoded URL query ([getArgs]) and form/POST ([postArgs]) parameters.
 	replace Function is init(Map of String to String is getArgs: Map:init(), Map of String to String is postArgs: Map:init()){
 		return;

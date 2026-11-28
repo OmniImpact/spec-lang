@@ -4,12 +4,8 @@
 Class of LineStyle is BorderStyleBox{
 	replace [String] is namespace: ['base', 'fabric'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'fabric', Color],
-		['base', 'fabric', LineStyle],
-		['base', 'fabric', ShadowStyle],
-		['base', 'fabric', StrokeStyle]
+	merge [[String]] is using: [
+		['base', 'fabric', [LineStyle, ShadowStyle]]
 	];
 
 	Float is radiusPt: 0.0;

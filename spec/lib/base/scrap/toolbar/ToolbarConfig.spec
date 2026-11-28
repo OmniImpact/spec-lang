@@ -4,8 +4,7 @@
 Class is ToolbarConfig{
 	replace [String] is namespace: ['base', 'scrap', 'toolbar'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
+	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'scrap', 'menu', MenuConfig]
 	];

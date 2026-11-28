@@ -4,14 +4,12 @@
 Class is TheoRenderer{
 	replace [String] is namespace: ['base', 'theo'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'theo', TheoBuffer],
 		['base', 'theo', TheoCell],
 		['base', 'theo', TheoColor],
 		['base', 'sys', as Ansi()],
-		['base', 'sys', as Output()],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
+		['base', 'sys', as Output()]
 	];
 
 	Boolean is cursorVisible: false;

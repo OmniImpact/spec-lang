@@ -4,15 +4,10 @@
 Class of SewNode is ColorSelector{
 	replace [String] is namespace: ['base', 'scrap'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
+	merge [[String]] is using: [
 		['base', 'math', as Math()],
 		['base', 'sew', SewNode],
-		['base', 'sew', Size],
-		['base', 'sew', Rect],
-		['base', 'sew', Constraints],
-		['base', 'fabric', Color],
-		['base', 'fabric', DrawContext]
+		['base', 'fabric', Color]
 	];
 
 	Color is color: Color(r: 100, g: 180, b: 255);

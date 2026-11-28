@@ -4,12 +4,9 @@
 Class of Emitter is TextEmitter{
 	replace [String] is namespace: ['base', 'signal'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'signal', Emitter],
-		['base', 'signal', Collector],
-		['base', 'signal', TextCollector],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
+		['base', 'signal', TextCollector]
 	];
 
 	String is textValue: '';

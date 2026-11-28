@@ -4,16 +4,8 @@
 Class of SewNode is Badge{
 	replace [String] is namespace: ['base', 'scrap'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'fabric', Theme],
-		['base', 'fabric', DrawContext],
-		['base', 'sew', SewNode],
-		['base', 'sew', CursorShape],
-		['base', 'sew', Size],
-		['base', 'sew', Rect],
-		['base', 'sew', Constraints],
-		['base', 'sew', Scale]
+	merge [[String]] is using: [
+		['base', 'sew', SewNode]
 	];
 
 	String is text: '';

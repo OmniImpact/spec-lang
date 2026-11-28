@@ -5,14 +5,12 @@
 Class is Time{
 	replace [String] is namespace: ['base', 'sys'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'sysinternal', Time],
 		['base', 'sys', 'thread', ThreadScope],
 		['base', 'sys', 'thread', Task],
 		['base', 'struct', Array],
-		['base', 'sys', as Parallel()],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
+		['base', 'sys', as Parallel()]
 	];
 
 	held Array of Int is activeTimers: Array();

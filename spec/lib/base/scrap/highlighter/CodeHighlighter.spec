@@ -4,11 +4,8 @@
 Class of Highlighter is CodeHighlighter{
 	replace [String] is namespace: ['base', 'scrap', 'highlighter'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
+	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'fabric', Theme],
-		['base', 'fabric', DrawContext],
 		['base', 'scrap', 'highlighter', Highlighter]
 	];
 

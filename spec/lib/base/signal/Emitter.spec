@@ -4,10 +4,8 @@
 Class is Emitter{
 	replace [String] is namespace: ['base', 'signal'];
 
-	replace [[String]] is using: [
-		['base', 'signal', Collector],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
+	merge [[String]] is using: [
+		['base', 'signal', Collector]
 	];
 
 	Int is replayCount: 1;

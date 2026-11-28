@@ -4,12 +4,9 @@
 Class is CliArgs{
 	replace [String] is namespace: ['base', 'sys'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'struct', Map],
-		['base', 'sys', as Mem()],
-		['base', 'sys', as Loops()],
-		['base', 'sys', as Conditional()]
+		['base', 'sys', as Mem()]
 	];
 
 	## Constructs the CLI args map from the raw argc/argv that the entry

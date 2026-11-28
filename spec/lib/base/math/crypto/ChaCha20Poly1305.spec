@@ -4,10 +4,8 @@
 Class is ChaCha20Poly1305{
 	replace [String] is namespace: ['base', 'math', 'crypto'];
 
-	replace [[String]] is using: [
-		['base', 'struct', Array],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
+	merge [[String]] is using: [
+		['base', 'struct', Array]
 	];
 
 	local Function of UInt32 is rotl32(UInt32 is x, Int is n){

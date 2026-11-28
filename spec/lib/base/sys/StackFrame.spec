@@ -6,9 +6,8 @@
 Class is StackFrame{
 	replace [String] is namespace: ['base', 'sys'];
 
-	replace [[String]] is using: [
-		['base', 'sys', SourceLocation],
-		['base', 'sys', as Conditional()]
+	merge [[String]] is using: [
+		['base', 'sys', SourceLocation]
 	];
 
 	## Source coordinate of this call frame.

@@ -4,16 +4,10 @@
 Class of SewNode is Switch{
 	replace [String] is namespace: ['base', 'scrap'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
+	merge [[String]] is using: [
 		['base', 'suit', KeyCode],
 		['base', 'sew', SewNode],
-		['base', 'sew', CursorShape],
-		['base', 'sew', Size],
-		['base', 'sew', Rect],
-		['base', 'sew', Constraints],
-		['base', 'fabric', FillStyle],
-		['base', 'fabric', DrawContext]
+		['base', 'fabric', FillStyle]
 	];
 
 	Boolean is checked: false;
@@ -64,10 +58,6 @@ Class of SewNode is Switch{
 		});
 	}
 
-	local Function of Boolean is contains(Int is x, Int is y){
-		local Rect is b: bounds();
-		return x >= b:x && x < b:x + b:width && y >= b:y && y < b:y + b:height;
-	}
 
 	replace Function of Size is measure(Constraints is c){
 		local Int is h: activeScale:px(pt: activeTheme:buttonHeightPt);
@@ -96,13 +86,9 @@ Class of SewNode is Switch{
 			shadowOffsetX: shOffX, shadowOffsetY: shOffY, shadowBlur: shBlur, shadowColor: shCol
 		);
 
-		local Int is pad: activeScale:px(pt: activeTheme:padPt(pct: 0.5));
-		local Int is minPad: bw + 1;
-		if({ pad < minPad }, { pad: minPad; });
-		local Int is sq: b:height - pad * 2;
-		if({ sq < 4 }, { sq: 4; });
-		local Int is innerRad: radPx;
-		if({ innerRad > sq / 2 }, { innerRad: sq / 2; });
+		local Int is pad: Math:max(a: activeScale:px(pt: activeTheme:padPt(pct: 0.5)), b: bw + 1);
+		local Int is sq: Math:max(a: b:height - pad * 2, b: 4);
+		local Int is innerRad: Math:min(a: radPx, b: sq / 2);
 
 		if({ checked }, {
 			local Int is rx: b:x + b:width - pad - sq;
@@ -129,7 +115,7 @@ Class of SewNode is Switch{
 	}
 
 	replace Function of Boolean is onPointerMove(Int is x, Int is y){
-		local Boolean is h: :contains(x: x, y: y);
+		local Boolean is h: :containsPoint(x: x, y: y);
 		if({ h != hovered }, {
 			:hovered: h;
 			invalidate();
@@ -146,7 +132,7 @@ Class of SewNode is Switch{
 	}
 
 	replace Function of Boolean is onPointerClickMod(Int is x, Int is y, Int is mods: 0){
-		if({ enabled && :contains(x: x, y: y) }, {
+		if({ enabled && :containsPoint(x: x, y: y) }, {
 			:checked: !checked;
 			local Function is cb: onToggle;
 			cb(checked);
@@ -157,7 +143,7 @@ Class of SewNode is Switch{
 	}
 
 	replace Function of CursorShape is cursorAt(Int is x, Int is y){
-		if({ enabled && :contains(x: x, y: y) }, { return CursorShape:POINTER; });
+		if({ enabled && :containsPoint(x: x, y: y) }, { return CursorShape:POINTER; });
 		return CursorShape:DEFAULT;
 	}
 }

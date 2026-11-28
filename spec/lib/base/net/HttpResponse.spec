@@ -4,10 +4,6 @@
 Class is HttpResponse{
 	replace [String] is namespace: ['base', 'net'];
 
-	replace [[String]] is using: [
-		['base', 'struct', Map]
-	];
-
 	Int is status: 0;
 	String is statusText: '';
 	Map of String to String is headers: Map:init();

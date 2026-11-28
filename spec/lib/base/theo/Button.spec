@@ -4,7 +4,7 @@
 Class of Widget is Button{
 	replace [String] is namespace: ['base', 'theo'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'theo', [Widget, FocusTarget, KeyEvent, MouseEvent, ShortcutKey, TheoColor, TheoBuffer, TheoRenderer]],
 		['base', 'sys', [as Conditional(), as Loops()]]
 	];

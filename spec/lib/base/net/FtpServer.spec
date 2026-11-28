@@ -5,13 +5,10 @@
 Class is FtpServer{
 	replace [String] is namespace: ['base', 'net'];
 
-	replace [[String]] is using: [
-		['base', 'core', SpecError],
+	merge [[String]] is using: [
 		['base', 'net', Socket],
 		['base', 'net', NetError],
 		['base', 'struct', Array],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
 		['base', 'sys', as File()],
 		['base', 'sys', as Dir()],
 		['base', 'sys', as Process()],

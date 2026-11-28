@@ -4,9 +4,7 @@
 Class is SpirvBuilder{
 	replace [String] is namespace: ['base', 'mold'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
+	merge [[String]] is using: [
 		['base', 'sys', as Mem()],
 		['base', 'struct', Array]
 	];

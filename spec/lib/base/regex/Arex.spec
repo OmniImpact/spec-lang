@@ -12,14 +12,12 @@
 Class is Arex{
 	replace [String] is namespace: ['base', 'regex'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'core', Str],
 		['base', 'core', String],
-		['base', 'core', SpecError],
 		['base', 'regex', RegexError],
 		['base', 'regex', ArexPattern],
-		['base', 'sys', 'thread', ThreadScope],
-		['base', 'sys', as Conditional()]
+		['base', 'sys', 'thread', ThreadScope]
 	];
 
 	local Str is defaultFlags: '';

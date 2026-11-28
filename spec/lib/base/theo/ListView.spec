@@ -4,7 +4,7 @@
 Class of Widget is ListView{
 	replace [String] is namespace: ['base', 'theo'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'theo', [Widget, FocusTarget, KeyEvent, MouseEvent, TheoColor, TheoBuffer, TheoRenderer]],
 		['base', 'signal', [ListEmitter, BoolCollector]],
 		['base', 'sys', [as Conditional(), as Loops()]]

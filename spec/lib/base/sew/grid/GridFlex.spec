@@ -4,19 +4,9 @@
 Class of SewNode is GridFlex{
 	replace [String] is namespace: ['base', 'sew', 'grid'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
-		['base', 'struct', Array],
-		['base', 'fabric', Theme],
-		['base', 'fabric', DrawContext],
+	merge [[String]] is using: [
 		['base', 'sew', SewNode],
-		['base', 'sew', CursorShape],
-		['base', 'sew', 'grid', GridFlexPanel],
-		['base', 'sew', Size],
-		['base', 'sew', Rect],
-		['base', 'sew', Constraints],
-		['base', 'sew', Scale]
+		['base', 'sew', 'grid', GridFlexPanel]
 	];
 
 	Array of GridFlexPanel is panels: Array();
@@ -73,19 +63,16 @@ Class of SewNode is GridFlex{
 
 	local Function of Int is spacingPx(){
 		local Float is pt: if({ spacingPt > 0.0 }, { spacingPt }, { activeTheme:splitterSpacingPt });
-		local Int is px: activeScale:px(pt: pt);
-		return if({ px < 1 }, { 1 }, { px });
+		return Math:max(a: activeScale:px(pt: pt), b: 1);
 	}
 
 	local Function of Int is clampPanelPx(GridFlexPanel is p, Int is px, Int is totalAvail){
 		local Int is minPx: if({ p:minSizePt > 0.0 }, { activeScale:px(pt: p:minSizePt) }, { 0 });
-		local Int is maxPx: if({ p:maxSizePt > 0.0 }, { activeScale:px(pt: p:maxSizePt) }, { totalAvail });
-		if({ maxPx < minPx }, { maxPx: minPx; });
-		local Int is r: px;
-		if({ r < minPx }, { r: minPx; });
-		if({ r > maxPx }, { r: maxPx; });
-		if({ r < 0 }, { r: 0; });
-		return r;
+		local Int is maxPx: Math:max(
+			a: if({ p:maxSizePt > 0.0 }, { activeScale:px(pt: p:maxSizePt) }, { totalAvail }),
+			b: minPx
+		);
+		return Math:max(a: Math:clamp(val: px, minVal: minPx, maxVal: maxPx), b: 0);
 	}
 
 	local Function of Array of Int is computeSizes(Int is totalMain){
@@ -402,12 +389,9 @@ Class of SewNode is GridFlex{
 			local Int is minB: activeScale:px(pt: pB:minSizePt);
 			local Int is maxA: if({ pA:maxSizePt > 0.0 }, { activeScale:px(pt: pA:maxSizePt) }, { combined });
 			local Int is maxB: if({ pB:maxSizePt > 0.0 }, { activeScale:px(pt: pB:maxSizePt) }, { combined });
-			local Int is nextA: dragStartSizeA + delta;
-			if({ nextA < minA }, { nextA: minA; });
-			if({ nextA > maxA }, { nextA: maxA; });
-			if({ combined - nextA < minB }, { nextA: combined - minB; });
-			if({ combined - nextA > maxB }, { nextA: combined - maxB; });
-			if({ nextA < 0 }, { nextA: 0; });
+			local Int is loA: Math:max(a: Math:max(a: minA, b: combined - maxB), b: 0);
+			local Int is hiA: Math:min(a: maxA, b: combined - minB);
+			local Int is nextA: Math:clamp(val: dragStartSizeA + delta, minVal: loA, maxVal: Math:max(a: hiA, b: loA));
 			local Int is nextB: combined - nextA;
 			pA:sizePt: :pxToPt(px: nextA);
 			if({ !pB:flex }, {

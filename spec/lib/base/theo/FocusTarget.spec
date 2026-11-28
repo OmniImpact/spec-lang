@@ -4,11 +4,6 @@
 Class is FocusTarget{
 	replace [String] is namespace: ['base', 'theo'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
-	];
-
 	Boolean is focused: false;
 	Boolean is initial: false;
 	Boolean is hovered: false;

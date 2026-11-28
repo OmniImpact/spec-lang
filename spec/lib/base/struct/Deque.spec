@@ -5,10 +5,8 @@
 Class is Deque of T{
 	replace [String] is namespace: ['base', 'struct'];
 
-	replace [[String]] is using: [
-		['base', 'struct', Array],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
+	merge [[String]] is using: [
+		['base', 'struct', Array]
 	];
 
 	local Array of T is buf: Array();

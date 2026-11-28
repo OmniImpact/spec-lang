@@ -4,8 +4,7 @@
 Class is CubeMesh{
 	replace [String] is namespace: ['base', 'mold'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
+	merge [[String]] is using: [
 		['base', 'sys', as Mem()],
 		['base', 'sys', Vulkan]
 	];

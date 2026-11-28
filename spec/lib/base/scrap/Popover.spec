@@ -4,16 +4,8 @@
 Class of SewNode is Popover{
 	replace [String] is namespace: ['base', 'scrap'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
+	merge [[String]] is using: [
 		['base', 'sew', SewNode],
-		['base', 'sew', CursorShape],
-		['base', 'sew', Size],
-		['base', 'sew', Rect],
-		['base', 'sew', Constraints],
-		['base', 'sew', Scale],
-		['base', 'fabric', Theme],
-		['base', 'fabric', DrawContext],
 		['base', 'scrap', DropdownPopup],
 		['base', 'scrap', ScrollView]
 	];
@@ -113,9 +105,6 @@ Class of SewNode is Popover{
 		});
 	}
 
-	local Function of Boolean is inRect(Rect is r, Int is x, Int is y){
-		return x >= r:x && x < r:x + r:width && y >= r:y && y < r:y + r:height;
-	}
 
 	local Function of Int is gripHeight(){
 		if({ !draggable }, { return 0; });
@@ -276,7 +265,7 @@ Class of SewNode is Popover{
 		if({ !open }, { return false; });
 		local SewNode is root: :popupRoot();
 		if({ root:onOverlayScroll(deltaY: deltaY) }, { return true; });
-		if({ :inRect(r: popupRect, x: lastPtrX, y: lastPtrY) }, {
+		if({ popupRect:contains(px: lastPtrX, py: lastPtrY) }, {
 			root:onScroll(deltaY: deltaY);
 			return true;
 		});
@@ -287,7 +276,7 @@ Class of SewNode is Popover{
 		if({ !open }, { return false; });
 		local SewNode is root: :popupRoot();
 		if({ root:onOverlayScrollX(deltaX: deltaX) }, { return true; });
-		if({ :inRect(r: popupRect, x: lastPtrX, y: lastPtrY) }, {
+		if({ popupRect:contains(px: lastPtrX, py: lastPtrY) }, {
 			root:onScrollX(deltaX: deltaX);
 			return true;
 		});
@@ -308,7 +297,7 @@ Class of SewNode is Popover{
 	replace Function of Boolean is blocksPointerAt(Int is x, Int is y){
 		if({ pointerTransparent }, { return false; });
 		if({ anchor:blocksPointerAt(x: x, y: y) }, { return true; });
-		if({ open && (dragging || resizeMode != 0 || :inRect(r: popupRect, x: x, y: y)) }, { return true; });
+		if({ open && (dragging || resizeMode != 0 || popupRect:contains(px: x, py: y)) }, { return true; });
 		return false;
 	}
 
@@ -354,7 +343,7 @@ Class of SewNode is Popover{
 				invalidate();
 				return true;
 			});
-			if({ :inRect(r: popupRect, x: x, y: y) }, {
+			if({ popupRect:contains(px: x, py: y) }, {
 				return :popupRoot():onPointerClickMod(x: x, y: y, mods: mods);
 			});
 			if({ closeOnOutsideClick }, {
@@ -373,7 +362,7 @@ Class of SewNode is Popover{
 			invalidate();
 			return true;
 		});
-		if({ open && :inRect(r: popupRect, x: x, y: y) }, {
+		if({ open && popupRect:contains(px: x, py: y) }, {
 			return :popupRoot():onPointerDrag(x: x, y: y, mods: mods);
 		});
 		return false;
@@ -385,7 +374,7 @@ Class of SewNode is Popover{
 			invalidate();
 			return true;
 		});
-		if({ open && :inRect(r: popupRect, x: x, y: y) }, {
+		if({ open && popupRect:contains(px: x, py: y) }, {
 			return :popupRoot():onPointerUp(x: x, y: y);
 		});
 		return false;
@@ -425,7 +414,7 @@ Class of SewNode is Popover{
 			invalidate();
 			return true;
 		});
-		if({ open && :inRect(r: popupRect, x: x, y: y) }, {
+		if({ open && popupRect:contains(px: x, py: y) }, {
 			:popupRoot():onPointerClickMod(x: x, y: y, mods: mods);
 			return true;
 		});
@@ -442,7 +431,7 @@ Class of SewNode is Popover{
 			:hoverResizeMode: rEdge;
 			invalidate();
 		});
-		if({ open && :inRect(r: popupRect, x: x, y: y) }, {
+		if({ open && popupRect:contains(px: x, py: y) }, {
 			:popupRoot():onPointerMove(x: x, y: y);
 			return true;
 		});
@@ -468,7 +457,7 @@ Class of SewNode is Popover{
 			invalidate();
 			return true;
 		});
-		if({ open && :inRect(r: popupRect, x: x, y: y) }, {
+		if({ open && popupRect:contains(px: x, py: y) }, {
 			:popupRoot():onPointerDrag(x: x, y: y, mods: mods);
 			return true;
 		});
@@ -486,7 +475,7 @@ Class of SewNode is Popover{
 			invalidate();
 			return true;
 		});
-		if({ open && :inRect(r: popupRect, x: x, y: y) }, {
+		if({ open && popupRect:contains(px: x, py: y) }, {
 			:popupRoot():onPointerUp(x: x, y: y);
 			return true;
 		});
@@ -494,7 +483,7 @@ Class of SewNode is Popover{
 	}
 
 	replace Function of Boolean is onRightClickMod(Int is x, Int is y, Int is mods: 0){
-		if({ open && :inRect(r: popupRect, x: x, y: y) }, {
+		if({ open && popupRect:contains(px: x, py: y) }, {
 			return :popupRoot():onRightClickMod(x: x, y: y, mods: mods);
 		});
 		return anchor:onRightClickMod(x: x, y: y, mods: mods);
@@ -525,13 +514,13 @@ Class of SewNode is Popover{
 		local Int is re: if({ resizeMode != 0 }, { resizeMode }, { :hitResizeEdge(x: x, y: y) });
 		if({ re == 1 || re == 3 }, { return CursorShape:EW_RESIZE; });
 		if({ re == 2 }, { return CursorShape:NS_RESIZE; });
-		if({ open && :inRect(r: popupRect, x: x, y: y) }, { return :popupRoot():cursorAt(x: x, y: y); });
+		if({ open && popupRect:contains(px: x, py: y) }, { return :popupRoot():cursorAt(x: x, y: y); });
 		return anchor:cursorAt(x: x, y: y);
 	}
 
 	replace Function of String is tooltipAt(Int is x, Int is y){
 		if({ :inGrip(x: x, y: y) && !dragging }, { return 'Drag to move'; });
-		if({ open && :inRect(r: popupRect, x: x, y: y) }, {
+		if({ open && popupRect:contains(px: x, py: y) }, {
 			return :popupRoot():tooltipAt(x: x, y: y);
 		});
 		return anchor:tooltipAt(x: x, y: y);

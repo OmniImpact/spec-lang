@@ -4,12 +4,10 @@
 Class is Audio{
 	replace [String] is namespace: ['base', 'audio'];
 
-	replace [[String]] is using: [
-		['base', 'core', SpecError],
+	merge [[String]] is using: [
 		['base', 'sys', AudioError],
 		['base', 'struct', List],
-		['base', 'sys', as AudioDevice()],
-		['base', 'sys', as Conditional()]
+		['base', 'sys', as AudioDevice()]
 	];
 
 	local Int is handle: -1;

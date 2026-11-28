@@ -4,8 +4,8 @@
 Class is CleoWidth{
 	replace [String] is namespace: ['base', 'cleo'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()]
+	merge [[String]] is using: [
+		['base', 'math', as Math()]
 	];
 
 	Int is kind: 0;
@@ -41,9 +41,7 @@ Class is CleoWidth{
 		local Int is tw: if({ termWidth > 0 }, { termWidth }, { 78 });
 		local Int is target: tw;
 		if({ :kind == 0 }, {
-			local Int is pct: :value;
-			if({ pct < 1 }, { pct: 1; });
-			if({ pct > 100 }, { pct: 100; });
+			local Int is pct: Math:clamp(val: :value, minVal: 1, maxVal: 100);
 			target: (tw * pct) / 100;
 		});
 		if({ :kind == 1 }, {
@@ -52,11 +50,7 @@ Class is CleoWidth{
 		if({ :kind == 2 }, {
 			target: :value;
 		});
-		if({ maxCols > 0 && target > maxCols }, { target: maxCols; });
-		if({ target > tw }, { target: tw; });
-		if({ target < minCols }, {
-			target: if({ tw < minCols }, { tw }, { minCols });
-		});
-		return target;
+		if({ maxCols > 0 }, { target: Math:min(a: target, b: maxCols); });
+		return Math:clamp(val: target, minVal: Math:min(a: tw, b: minCols), maxVal: tw);
 	}
 }

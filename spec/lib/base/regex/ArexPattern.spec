@@ -9,13 +9,11 @@
 Class is ArexPattern{
 	replace [String] is namespace: ['base', 'regex'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'core', Str],
 		['base', 'core', String],
 		['base', 'struct', Array],
-		['base', 'sys', 'thread', ThreadScope],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
+		['base', 'sys', 'thread', ThreadScope]
 	];
 
 	# NFA opcodes:

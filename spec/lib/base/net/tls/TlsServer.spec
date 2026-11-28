@@ -4,14 +4,12 @@
 Class is TlsServer{
 	replace [String] is namespace: ['base', 'net', 'tls'];
 
-	replace [[String]] is using: [
-		['base', 'core', SpecError],
+	merge [[String]] is using: [
 		['base', 'net', Socket],
 		['base', 'net', NetError],
 		['base', 'net', 'tls', TlsServerSession],
 		['base', 'math', 'crypto', as Pem()],
-		['base', 'struct', Array],
-		['base', 'sys', as Conditional()]
+		['base', 'struct', Array]
 	];
 
 	local Socket is listener: Socket:init();

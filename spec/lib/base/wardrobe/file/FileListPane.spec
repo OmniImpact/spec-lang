@@ -5,22 +5,11 @@
 Class of SewNode is FileListPane{
 	replace [String] is namespace: ['base', 'wardrobe', 'file'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
+	merge [[String]] is using: [
 		['base', 'sys', Time],
-		['base', 'struct', Array],
-		['base', 'suit', KeyCode],
-		['base', 'suit', KeyMod],
+		['base', 'suit', [KeyCode, KeyMod]],
 		['base', 'sew', SewNode],
-		['base', 'sew', CursorShape],
-		['base', 'sew', Size],
-		['base', 'sew', Rect],
-		['base', 'sew', Constraints],
-		['base', 'sew', Scale],
-		['base', 'fabric', Theme],
-		['base', 'fabric', FillStyle],
-		['base', 'fabric', DrawContext]
+		['base', 'fabric', FillStyle]
 	];
 
 	String is curDir: '.';

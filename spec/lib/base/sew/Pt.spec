@@ -4,9 +4,8 @@
 Class of SuitUnit is Pt{
 	replace [String] is namespace: ['base', 'sew'];
 
-	replace [[String]] is using: [
-		['base', 'sew', SuitUnit],
-		['base', 'sew', Scale]
+	merge [[String]] is using: [
+		['base', 'sew', [SuitUnit, Scale]]
 	];
 
 	Float is value: 0.0;

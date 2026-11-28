@@ -5,12 +5,9 @@
 Class is HashSet of T{
 	replace [String] is namespace: ['base', 'struct'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'sys', as Mem()],
-		['base', 'sys', as Introspection()],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
+		['base', 'sys', as Mem()]
 	];
 
 	local Int is buckets: 0;

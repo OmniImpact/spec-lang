@@ -4,19 +4,11 @@
 Class of SewNode is DateDropdown{
 	replace [String] is namespace: ['base', 'scrap'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'sys', DateTime],
 		['base', 'sys', as DateTime()],
-		['base', 'sys', as Conditional()],
 		['base', 'sew', SewNode],
-		['base', 'sew', CursorShape],
-		['base', 'sew', Size],
-		['base', 'sew', Rect],
-		['base', 'sew', Constraints],
-		['base', 'sew', Scale],
-		['base', 'fabric', Theme],
 		['base', 'fabric', FillStyle],
-		['base', 'fabric', DrawContext],
 		['base', 'scrap', DropdownPopup],
 		['base', 'scrap', DateSelector],
 		['base', 'fabric', 'svg', SvgRenderer]
@@ -98,17 +90,10 @@ Class of SewNode is DateDropdown{
 		invalidate();
 	}
 
-	local Function of Int is fontPx(){
-		local Int is px: activeScale:px(pt: activeTheme:scaledTextPt(defaultPt: 14.0));
-		return if({ px < 10 }, { 10 }, { px });
-	}
 
-	local Function of Boolean is inRect(Rect is r, Int is x, Int is y){
-		return x >= r:x && x < r:x + r:width && y >= r:y && y < r:y + r:height;
-	}
 
 	local Function of Boolean is hitSelf(Int is x, Int is y){
-		return :inRect(r: bounds(), x: x, y: y);
+		return bounds():contains(px: x, py: y);
 	}
 
 	local Function is layoutPopup(Int is viewW, Int is viewH){
@@ -145,7 +130,7 @@ Class of SewNode is DateDropdown{
 	}
 
 	replace Function of Size is measure(Constraints is c){
-		local Int is fpx: :fontPx();
+		local Int is fpx: :scaledTextPx();
 		local Int is pad: activeScale:px(pt: activeTheme:paddingPt);
 		local Int is h: activeScale:px(pt: activeTheme:buttonHeightPt);
 		local Int is dw: DrawContext:measureWidth(text: '2026-12-31  ▾', pixelHeight: fpx);
@@ -162,7 +147,7 @@ Class of SewNode is DateDropdown{
 	replace Function of Boolean is blocksPointerAt(Int is x, Int is y){
 		if({ pointerTransparent }, { return false; });
 		if({ :hitSelf(x: x, y: y) }, { return true; });
-		if({ open && :inRect(r: popupRect, x: x, y: y) }, { return true; });
+		if({ open && popupRect:contains(px: x, py: y) }, { return true; });
 		return false;
 	}
 
@@ -199,7 +184,7 @@ Class of SewNode is DateDropdown{
 			return true;
 		});
 		if({ open }, {
-			if({ :inRect(r: popupRect, x: x, y: y) }, {
+			if({ popupRect:contains(px: x, py: y) }, {
 				return selector:onPointerClickMod(x: x, y: y, mods: mods);
 			});
 			:open: false;
@@ -219,7 +204,7 @@ Class of SewNode is DateDropdown{
 	}
 
 	replace Function of Boolean is onOverlayPointerClickMod(Int is x, Int is y, Int is mods: 0){
-		if({ open && :inRect(r: popupRect, x: x, y: y) }, {
+		if({ open && popupRect:contains(px: x, py: y) }, {
 			selector:onPointerClickMod(x: x, y: y, mods: mods);
 			return true;
 		});
@@ -227,7 +212,7 @@ Class of SewNode is DateDropdown{
 	}
 
 	replace Function of Boolean is onOverlayPointerMove(Int is x, Int is y){
-		if({ open && :inRect(r: popupRect, x: x, y: y) }, {
+		if({ open && popupRect:contains(px: x, py: y) }, {
 			selector:onPointerMove(x: x, y: y);
 			return true;
 		});
@@ -235,12 +220,12 @@ Class of SewNode is DateDropdown{
 	}
 
 	replace Function of Boolean is onOverlayPointerDrag(Int is x, Int is y, Int is mods: 0){
-		if({ open && :inRect(r: popupRect, x: x, y: y) }, { return true; });
+		if({ open && popupRect:contains(px: x, py: y) }, { return true; });
 		return false;
 	}
 
 	replace Function of Boolean is onOverlayPointerUp(Int is x, Int is y){
-		if({ open && :inRect(r: popupRect, x: x, y: y) }, { return true; });
+		if({ open && popupRect:contains(px: x, py: y) }, { return true; });
 		return false;
 	}
 
@@ -261,7 +246,7 @@ Class of SewNode is DateDropdown{
 			ctx: ctx, theme: activeTheme, scale: activeScale, bounds: b,
 			selected: open, hovered: hovered, focused: focused
 		);
-		local Int is fpx: :fontPx();
+		local Int is fpx: :scaledTextPx();
 		local Int is th: ctx:measureTextHeight(pixelHeight: fpx);
 		local Int is pad: activeScale:px(pt: activeTheme:paddingPt);
 		local String is txt: value:formatDate();

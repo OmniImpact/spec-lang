@@ -9,10 +9,8 @@
 Class is Stack of T{
 	replace [String] is namespace: ['base', 'struct'];
 
-	replace [[String]] is using: [
-		['base', 'struct', Array],
-		['base', 'sys', as Loops()],
-		['base', 'sys', as Conditional()]
+	merge [[String]] is using: [
+		['base', 'struct', Array]
 	];
 
 	local Array of T is storage: Array();

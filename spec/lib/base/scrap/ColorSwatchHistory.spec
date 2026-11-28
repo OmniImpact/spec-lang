@@ -4,15 +4,9 @@
 Class of SewNode is ColorSwatchHistory{
 	replace [String] is namespace: ['base', 'scrap'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'struct', Array],
+	merge [[String]] is using: [
 		['base', 'sew', SewNode],
-		['base', 'sew', Size],
-		['base', 'sew', Rect],
-		['base', 'sew', Constraints],
-		['base', 'fabric', Color],
-		['base', 'fabric', DrawContext]
+		['base', 'fabric', Color]
 	];
 
 	Array of Color is colors: Array();

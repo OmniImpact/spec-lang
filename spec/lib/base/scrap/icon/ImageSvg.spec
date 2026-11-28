@@ -4,14 +4,9 @@
 Class of SewNode is ImageSvg{
 	replace [String] is namespace: ['base', 'scrap', 'icon'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'fabric', DrawContext],
+	merge [[String]] is using: [
 		['base', 'fabric', 'svg', SvgRenderer],
-		['base', 'sew', SewNode],
-		['base', 'sew', Size],
-		['base', 'sew', Rect],
-		['base', 'sew', Constraints]
+		['base', 'sew', SewNode]
 	];
 
 	String is svg: '';

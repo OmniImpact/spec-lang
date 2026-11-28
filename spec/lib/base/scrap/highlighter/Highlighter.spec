@@ -4,12 +4,9 @@
 Class is Highlighter{
 	replace [String] is namespace: ['base', 'scrap', 'highlighter'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
+	merge [[String]] is using: [
 		['base', 'sys', as Mem()],
-		['base', 'fabric', Theme],
-		['base', 'fabric', DrawContext]
+		['base', 'fabric', [Theme, DrawContext]]
 	];
 
 	Boolean is monoMode: false;

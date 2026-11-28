@@ -4,21 +4,11 @@
 Class of SewNode is Clickable{
 	replace [String] is namespace: ['base', 'scrap'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'struct', Array],
+	merge [[String]] is using: [
 		['base', 'suit', KeyCode],
 		['base', 'sew', SewNode],
-		['base', 'sew', CursorShape],
-		['base', 'sew', Size],
-		['base', 'sew', Rect],
-		['base', 'sew', Constraints],
-		['base', 'sew', Scale],
-		['base', 'sew', SuitUnit],
 		['base', 'sew', Pt],
-		['base', 'fabric', Theme],
-		['base', 'fabric', FillStyle],
-		['base', 'fabric', DrawContext]
+		['base', 'fabric', FillStyle]
 	];
 
 	String is label: '';
@@ -139,10 +129,6 @@ Class of SewNode is Clickable{
 		return if({ px < 10 }, { 10 }, { px });
 	}
 
-	local Function of Boolean is contains(Int is x, Int is y){
-		local Rect is b: bounds();
-		return x >= b:x && x < b:x + b:width && y >= b:y && y < b:y + b:height;
-	}
 
 	replace Function is applyTheme(Theme is theme){
 		:activeTheme: theme;
@@ -217,7 +203,7 @@ Class of SewNode is Clickable{
 
 	replace Function of Boolean is onPointerMove(Int is x, Int is y){
 		local Boolean is childChanged: if({ hasChild }, { child:onPointerMove(x: x, y: y) }, { false });
-		local Boolean is inside: enabled && :contains(x: x, y: y);
+		local Boolean is inside: enabled && :containsPoint(x: x, y: y);
 		if({ inside != hovered }, {
 			hovered: inside;
 			invalidate();
@@ -227,7 +213,7 @@ Class of SewNode is Clickable{
 	}
 
 	replace Function of Boolean is onPointerClickMod(Int is x, Int is y, Int is mods: 0){
-		if({ enabled && :contains(x: x, y: y) }, {
+		if({ enabled && :containsPoint(x: x, y: y) }, {
 			if({ hasChild && child:onPointerClickMod(x: x, y: y, mods: mods) }, {
 				return true;
 			});
@@ -239,7 +225,7 @@ Class of SewNode is Clickable{
 	}
 
 	replace Function of CursorShape is cursorAt(Int is x, Int is y){
-		if({ enabled && :contains(x: x, y: y) }, {
+		if({ enabled && :containsPoint(x: x, y: y) }, {
 			if({ hasChild }, {
 				local CursorShape is cs: child:cursorAt(x: x, y: y);
 				if({ cs != CursorShape:DEFAULT }, { return cs; });
@@ -254,7 +240,7 @@ Class of SewNode is Clickable{
 			local String is ctip: child:tooltipAt(x: x, y: y);
 			if({ ctip != '' }, { return ctip; });
 		});
-		if({ tooltip != '' && :contains(x: x, y: y) }, { return tooltip; });
+		if({ tooltip != '' && :containsPoint(x: x, y: y) }, { return tooltip; });
 		return '';
 	}
 

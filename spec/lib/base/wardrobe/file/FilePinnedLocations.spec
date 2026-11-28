@@ -4,15 +4,12 @@
 Class is FilePinnedLocations{
 	replace [String] is namespace: ['base', 'wardrobe', 'file'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
+	merge [[String]] is using: [
 		['base', 'sys', as File()],
 		['base', 'sys', Dir],
 		['base', 'sys', Process],
 		['base', 'sys', Uri],
 		['base', 'struct', Array],
-		['base', 'struct', Map],
 		['base', 'core', Result],
 		['base', 'data', Json]
 	];

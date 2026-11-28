@@ -4,11 +4,9 @@
 Class is TheoBuffer{
 	replace [String] is namespace: ['base', 'theo'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'theo', TheoCell],
-		['base', 'theo', TheoColor],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
+		['base', 'theo', TheoColor]
 	];
 
 	Int is width: 80;

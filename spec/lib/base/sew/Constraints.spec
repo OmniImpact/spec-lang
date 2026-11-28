@@ -4,10 +4,6 @@
 Class is Constraints{
 	replace [String] is namespace: ['base', 'sew'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()]
-	];
-
 	held Int is UNBOUNDED: 1000000000;
 
 	Int is minW: 0;

@@ -4,10 +4,8 @@
 Class is Pem{
 	replace [String] is namespace: ['base', 'math', 'crypto'];
 
-	replace [[String]] is using: [
-		['base', 'struct', Array],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
+	merge [[String]] is using: [
+		['base', 'struct', Array]
 	];
 
 	local Function of Int is b64Val(Int is ch){

@@ -4,16 +4,12 @@
 Class is Json{
 	replace [String] is namespace: ['base', 'data'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'core', Result],
-		['base', 'core', SpecError],
 		['base', 'data', JsonError],
 		['base', 'data', JsonNull],
 		['base', 'data', JsonBool],
-		['base', 'data', JsonNumber],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
-		['base', 'sys', as Introspection()]
+		['base', 'data', JsonNumber]
 	];
 
 	local Int is parsePos: 0;

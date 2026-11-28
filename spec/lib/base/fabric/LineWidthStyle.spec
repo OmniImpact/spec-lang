@@ -4,10 +4,6 @@
 Class is LineWidthStyle{
 	replace [String] is namespace: ['base', 'fabric'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()]
-	];
-
 	Float is widthPt: 0.7;
 	Boolean is hasWidth: false;
 

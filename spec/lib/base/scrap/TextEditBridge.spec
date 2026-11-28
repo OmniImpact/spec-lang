@@ -4,8 +4,7 @@
 Class is TextEditBridge{
 	replace [String] is namespace: ['base', 'scrap'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
+	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'scrap', 'menu', MenuItemConfig]
 	];

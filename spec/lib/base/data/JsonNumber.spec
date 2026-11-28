@@ -4,11 +4,6 @@
 Class is JsonNumber{
 	replace [String] is namespace: ['base', 'data'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
-	];
-
 	local String is raw: '0';
 	local Boolean is isFloat: false;
 

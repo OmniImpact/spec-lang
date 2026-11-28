@@ -9,13 +9,10 @@
 Class is Process{
 	replace [String] is namespace: ['base', 'sys'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'struct', Map],
 		['base', 'sys', CliArgs],
 		['base', 'sys', 'thread', ThreadScope],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
 		['base', 'sys', as Mem()],
 		['base', 'sysinternal', Process]
 	];

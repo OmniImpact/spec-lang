@@ -4,16 +4,7 @@
 Class of MultiChildNode is Column{
 	replace [String] is namespace: ['base', 'sew'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
-		['base', 'struct', Array],
-		['base', 'sew', SewNode],
-		['base', 'sew', MultiChildNode],
-		['base', 'sew', Size],
-		['base', 'sew', Rect],
-		['base', 'sew', Constraints]
-	];
+	merge [[String]] is using: [];
 
 	Array of Boolean is flexFlags: Array();
 	Float is gapPt: 0.0;
@@ -25,7 +16,7 @@ Class of MultiChildNode is Column{
 			:flexFlags: flexFlags;
 		}, {
 			:flexFlags: Array();
-			times(count: children:length(), worker: local Function(Int is _i){
+			repeat(count: children:length(), worker: {
 				:flexFlags:add(item: false);
 			});
 		});

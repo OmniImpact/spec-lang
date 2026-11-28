@@ -4,10 +4,6 @@
 Class is CliOption{
 	replace [String] is namespace: ['base', 'cli'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()]
-	];
-
 	String is shortName: '';
 	String is longName: '';
 	String is optType: 'string';

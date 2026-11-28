@@ -4,11 +4,6 @@
 Class is Url{
 	replace [String] is namespace: ['base', 'net'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
-	];
-
 	String is scheme: 'http';
 	String is host: '';
 	Int is port: 80;

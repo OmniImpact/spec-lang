@@ -4,10 +4,7 @@
 Class of Collector is IntCollector{
 	replace [String] is namespace: ['base', 'signal'];
 
-	replace [[String]] is using: [
-		['base', 'signal', Collector],
-		['base', 'sys', as Conditional()]
-	];
+	merge [[String]] is using: [];
 
 	Function is cb;
 

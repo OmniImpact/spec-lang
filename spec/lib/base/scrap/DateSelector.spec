@@ -4,17 +4,11 @@
 Class of SewNode is DateSelector{
 	replace [String] is namespace: ['base', 'scrap'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'sys', DateTime],
 		['base', 'sys', as DateTime()],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
 		['base', 'sew', SewNode],
-		['base', 'sew', Size],
-		['base', 'sew', Rect],
-		['base', 'sew', Constraints],
 		['base', 'fabric', FillStyle],
-		['base', 'fabric', DrawContext],
 		['base', 'fabric', 'svg', SvgRenderer]
 	];
 
@@ -97,16 +91,13 @@ Class of SewNode is DateSelector{
 		return Rect(x: b:x + b:width - pad - cs - pad / 2 - tw, y: b:y + pad, width: tw, height: cs);
 	}
 
-	local Function of Boolean is inRect(Rect is r, Int is x, Int is y){
-		return x >= r:x && x < r:x + r:width && y >= r:y && y < r:y + r:height;
-	}
 
 	local Function of Int is hitPartAt(Int is x, Int is y){
 		local Rect is b: bounds();
 		if({ x < b:x || x >= b:x + b:width || y < b:y || y >= b:y + b:height }, { return 0; });
-		if({ :inRect(r: :prevRect(b: b), x: x, y: y) }, { return 1; });
-		if({ :inRect(r: :nextRect(b: b), x: x, y: y) }, { return 2; });
-		if({ :inRect(r: :todayRect(b: b), x: x, y: y) }, { return 3; });
+		if({ :prevRect(b: b):contains(px: x, py: y) }, { return 1; });
+		if({ :nextRect(b: b):contains(px: x, py: y) }, { return 2; });
+		if({ :todayRect(b: b):contains(px: x, py: y) }, { return 3; });
 
 		local Int is pad: :padPx();
 		local Int is cs: :cellSizePx();

@@ -4,7 +4,7 @@
 Class is CleoSlot{
 	replace [String] is namespace: ['base', 'cleo'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'cleo', CleoColor],
 		['base', 'cleo', as CleoColor()],
 		['base', 'cleo', as CleoText()],
@@ -12,8 +12,8 @@ Class is CleoSlot{
 		['base', 'cleo', ThrobberShape],
 		['base', 'cleo', ThrobberEffect],
 		['base', 'struct', Array],
-		['base', 'sys', as Ansi()],
-		['base', 'sys', as Conditional()]
+		['base', 'math', as Math()],
+		['base', 'sys', as Ansi()]
 	];
 
 	Int is id: 0;
@@ -55,27 +55,26 @@ Class is CleoSlot{
 	}
 
 	Function of String is shapeOnGlyph(ThrobberShape is sh){
-		if({ sh == ThrobberShape:DOT }, { return '●'; });
-		if({ sh == ThrobberShape:CIRCLE }, { return '●'; });
-		if({ sh == ThrobberShape:CIRCLE_DOT }, { return '◉'; });
-		if({ sh == ThrobberShape:DIAMOND }, { return '◆'; });
-		if({ sh == ThrobberShape:SQUARE }, { return '■'; });
-		if({ sh == ThrobberShape:STAR }, { return '★'; });
-		if({ sh == ThrobberShape:TRIANGLE }, { return '▲'; });
-		if({ sh == ThrobberShape:ASCII_DOT }, { return '*'; });
-		return '●';
+		return match(on: sh, when: [
+			CIRCLE_DOT: { '◉' },
+			DIAMOND:    { '◆' },
+			SQUARE:     { '■' },
+			STAR:       { '★' },
+			TRIANGLE:   { '▲' },
+			ASCII_DOT:  { '*' },
+			else:       { '●' }
+		]);
 	}
 
 	Function of String is shapeOffGlyph(ThrobberShape is sh){
-		if({ sh == ThrobberShape:DOT }, { return ' '; });
-		if({ sh == ThrobberShape:CIRCLE }, { return '○'; });
-		if({ sh == ThrobberShape:CIRCLE_DOT }, { return '○'; });
-		if({ sh == ThrobberShape:DIAMOND }, { return '◇'; });
-		if({ sh == ThrobberShape:SQUARE }, { return '□'; });
-		if({ sh == ThrobberShape:STAR }, { return '☆'; });
-		if({ sh == ThrobberShape:TRIANGLE }, { return '△'; });
-		if({ sh == ThrobberShape:ASCII_DOT }, { return ' '; });
-		return ' ';
+		return match(on: sh, when: [
+			[CIRCLE, CIRCLE_DOT]: { '○' },
+			DIAMOND:  { '◇' },
+			SQUARE:   { '□' },
+			STAR:     { '☆' },
+			TRIANGLE: { '△' },
+			else:     { ' ' }
+		]);
 	}
 
 	Function of String is effectivePrefix(Int is tick, CleoColor is fallbackFg){
@@ -165,31 +164,21 @@ Class is CleoSlot{
 				local String is header: :formatRowWithRight(leftPart: :text, rightPart: :rightText, innerW: innerW);
 				out:add(item: :styleLine(raw: header, innerW: innerW, secFg: secFg, secBg: secBg));
 			});
-			local Float is s1: :stage1;
-			if({ s1 < 0.0 }, { s1: 0.0; });
-			if({ s1 > 1.0 }, { s1: 1.0; });
-			local Float is s2: :stage2;
-			if({ s2 < s1 }, { s2: s1; });
-			if({ s2 > 1.0 }, { s2: 1.0; });
+			local Float is s1: Math:clamp01(val: :stage1);
+			local Float is s2: Math:clamp(val: :stage2, minVal: s1, maxVal: 1.0);
 
 			local Int is p1: ((s1 * 100.0) + 0.5) as Int;
 			local Int is p2: ((s2 * 100.0) + 0.5) as Int;
-			local String is pctLabel: '';
-			if({ :showTwoStagePercent }, {
-				pctLabel: '  ' . (p1 as String) . '% (' . (p2 as String) . '%)';
-			});
-			if({ !:showTwoStagePercent }, {
-				pctLabel: '  ' . (p1 as String) . '%';
+			local String is pctLabel: if({ :showTwoStagePercent }, {
+				'  ' . (p1 as String) . '% (' . (p2 as String) . '%)'
+			}, {
+				'  ' . (p1 as String) . '%'
 			});
 			local Int is labelW: CleoText:displayWidth(text: pctLabel);
-			local Int is barW: innerW - labelW;
-			if({ barW < 4 }, { barW: 4; });
+			local Int is barW: Math:max(a: innerW - labelW, b: 4);
 
-			local Int is c1: ((s1 * (barW as Float)) + 0.5) as Int;
-			local Int is c2: ((s2 * (barW as Float)) + 0.5) as Int;
-			if({ c1 > barW }, { c1: barW; });
-			if({ c2 < c1 }, { c2: c1; });
-			if({ c2 > barW }, { c2: barW; });
+			local Int is c1: Math:min(a: ((s1 * (barW as Float)) + 0.5) as Int, b: barW);
+			local Int is c2: Math:clamp(val: ((s2 * (barW as Float)) + 0.5) as Int, minVal: c1, maxVal: barW);
 			local Int is c3: barW - c2;
 
 			local String is bar: '';

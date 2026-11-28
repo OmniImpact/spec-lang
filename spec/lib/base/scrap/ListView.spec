@@ -4,19 +4,10 @@
 Class of SewNode is ListView{
 	replace [String] is namespace: ['base', 'scrap'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'struct', Array],
-		['base', 'fabric', Theme],
+	merge [[String]] is using: [
 		['base', 'fabric', FillStyle],
-		['base', 'fabric', DrawContext],
 		['base', 'suit', KeyCode],
 		['base', 'sew', SewNode],
-		['base', 'sew', CursorShape],
-		['base', 'sew', Size],
-		['base', 'sew', Rect],
-		['base', 'sew', Constraints],
-		['base', 'sew', Scale],
 		['base', 'scrap', DragDropState]
 	];
 

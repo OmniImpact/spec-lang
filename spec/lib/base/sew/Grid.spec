@@ -4,16 +4,7 @@
 Class of MultiChildNode is Grid{
 	replace [String] is namespace: ['base', 'sew'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
-		['base', 'struct', Array],
-		['base', 'sew', SewNode],
-		['base', 'sew', MultiChildNode],
-		['base', 'sew', Size],
-		['base', 'sew', Rect],
-		['base', 'sew', Constraints]
-	];
+	merge [[String]] is using: [];
 
 	Int is columns: 2;
 	Float is colGapPt: 8.0;
@@ -33,7 +24,7 @@ Class of MultiChildNode is Grid{
 		Boolean is expandRows: false,
 		Array of Boolean is flexCols: Array()
 	){
-		:columns: if({ columns < 1 }, { 1 }, { columns });
+		:columns: Math:max(a: columns, b: 1);
 		:children: children;
 		:colGapPt: colGapPt;
 		:rowGapPt: rowGapPt;
@@ -49,7 +40,7 @@ Class of MultiChildNode is Grid{
 	}
 
 	local Function of Int is effectiveCols(){
-		return if({ columns < 1 }, { 1 }, { columns });
+		return Math:max(a: columns, b: 1);
 	}
 
 	local Function of Boolean is isColFlex(Int is col){
@@ -68,19 +59,18 @@ Class of MultiChildNode is Grid{
 
 		colWidthsPx: Array();
 		rowHeightsPx: Array();
-		times(count: cols, worker: local Function(Int is _c){
+		repeat(count: cols, worker: {
 			colWidthsPx:add(item: 0);
 		});
-		times(count: rows, worker: local Function(Int is _r){
+		repeat(count: rows, worker: {
 			rowHeightsPx:add(item: 0);
 		});
 
 		local Int is cellMaxW: c:maxW;
 		if({ equalCols && c:maxW > 0 }, {
 			local Int is totalGapW: if({ cols > 1 }, { (cols - 1) * colGapPx }, { 0 });
-			local Int is availW: if({ c:maxW > totalGapW }, { c:maxW - totalGapW }, { 0 });
-			cellMaxW: availW / cols;
-			if({ cellMaxW < 1 }, { cellMaxW: 1; });
+			local Int is availW: Math:max(a: c:maxW - totalGapW, b: 0);
+			cellMaxW: Math:max(a: availW / cols, b: 1);
 		});
 		local Constraints is loose: Constraints(minW: 0, maxW: cellMaxW, minH: 0, maxH: c:maxH);
 

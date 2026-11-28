@@ -4,23 +4,16 @@
 Class is DrawContext{
 	replace [String] is namespace: ['base', 'fabric'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
+	merge [[String]] is using: [
 		['base', 'sys', as Cpu()],
 		['base', 'sys', as Mem()],
 		['base', 'sys', as Simd()],
 		['base', 'sys', Font],
 		['base', 'sys', 'thread', ThreadScope],
-		['base', 'core', SpecError],
 		['base', 'math', as Math()],
 		['base', 'struct', Array],
 		['base', 'suit', SuitCanvas],
-		['base', 'fabric', Color],
-		['base', 'fabric', FillMode],
-		['base', 'fabric', GradientBounds],
-		['base', 'fabric', FillStyle],
-		['base', 'fabric', StrokeStyle]
+		['base', 'fabric', [Color, FillMode, GradientBounds, FillStyle, StrokeStyle]]
 	];
 
 	held Font is sharedFont: Font();
@@ -305,22 +298,16 @@ Class is DrawContext{
 		:fillRect(x: x + w - t, y: y, w: t, h: h, color: color);
 	}
 
-	local Function of Float is clamp01(Float is v){
-		if({ v < 0.0 }, { return 0.0; });
-		if({ v > 1.0 }, { return 1.0; });
-		return v;
-	}
-
 	local Function of Float is roundBoxSd(Float is px, Float is py, Float is cx, Float is cy, Float is halfW, Float is halfH, Float is r){
-		local Float is dxAbs: if({ px >= cx }, { px - cx }, { cx - px });
-		local Float is dyAbs: if({ py >= cy }, { py - cy }, { cy - py });
+		local Float is dxAbs: Math:abs(value: px - cx);
+		local Float is dyAbs: Math:abs(value: py - cy);
 		local Float is dx: dxAbs - (halfW - r);
 		local Float is dy: dyAbs - (halfH - r);
-		local Float is qx: if({ dx > 0.0 }, { dx }, { 0.0 });
-		local Float is qy: if({ dy > 0.0 }, { dy }, { 0.0 });
+		local Float is qx: Math:max(a: dx, b: 0.0);
+		local Float is qy: Math:max(a: dy, b: 0.0);
 		local Float is outD: sqrt(value: qx * qx + qy * qy);
-		local Float is maxD: if({ dx > dy }, { dx }, { dy });
-		local Float is inD: if({ maxD < 0.0 }, { maxD }, { 0.0 });
+		local Float is maxD: Math:max(a: dx, b: dy);
+		local Float is inD: Math:min(a: maxD, b: 0.0);
 		return outD + inD - r;
 	}
 
@@ -351,7 +338,7 @@ Class is DrawContext{
 			while({ dx < r }, {
 				local Float is cxf: rf - 0.5 - (dx as Float);
 				local Float is d: sqrt(value: cxf * cxf + cyf * cyf);
-				local Float is cov: :clamp01(v: rf - d + 0.5);
+				local Float is cov: Math:clamp01(val: rf - d + 0.5);
 				local Int is ab: (((baseA as Float) * cov) + 0.5) as Int;
 				if({ ab > 0 }, {
 					local Int is pxCol: if({ ab >= baseA }, { color }, { baseC:withAlphaByte(a: ab):toArgb() });
@@ -457,7 +444,7 @@ Class is DrawContext{
 		local Float is hf: h as Float;
 		local Boolean is isRadial: fill:mode == FillMode:RADIAL;
 		local Boolean is isCircum: fill:bounds == GradientBounds:CIRCUMSCRIBE;
-		local Float is b: :clamp01(v: fill:blendWidth);
+		local Float is b: Math:clamp01(val: fill:blendWidth);
 		local Float is lo: if({ b > 0.5 }, { (b - 0.5) * 2.0 }, { 0.0 });
 		local Float is hi: if({ b > 0.5 }, { 1.0 }, { b * 2.0 });
 		local Float is spanR: if({ hi - lo < 0.001 }, { 0.001 }, { hi - lo });
@@ -563,7 +550,7 @@ Class is DrawContext{
 				local Float is cov: 1.0;
 				if({ r > 0 }, {
 					local Float is sd: :roundBoxSd(px: (px as Float) + 0.5, py: (py as Float) + 0.5, cx: cx, cy: cy, halfW: halfW, halfH: halfH, r: rf);
-					cov: :clamp01(v: 0.5 - sd);
+					cov: Math:clamp01(val: 0.5 - sd);
 				});
 				if({ cov > 0.0 }, {
 					local Float is u: ((px - x) as Float + 0.5) / wf;
@@ -578,7 +565,7 @@ Class is DrawContext{
 						if({ b >= 0.999 }, {
 							t: 0.0;
 						}, {
-							t: :clamp01(v: (dist - lo) / spanR);
+							t: Math:clamp01(val: (dist - lo) / spanR);
 						}); });
 						if({ refl }, { t: 1.0 - t; });
 					}, {
@@ -592,7 +579,7 @@ Class is DrawContext{
 							if({ b >= 0.999 }, {
 								t: 1.0;
 							}, {
-								t: 1.0 - :clamp01(v: (dist - lo) / spanR);
+								t: 1.0 - Math:clamp01(val: (dist - lo) / spanR);
 							}); });
 						}, {
 							local Float is pos: 0.5 + proj / (2.0 * linHalfSpan);
@@ -604,15 +591,15 @@ Class is DrawContext{
 							}, {
 							if({ b > 0.5 }, {
 								if({ pos <= linEdge }, {
-									t: :clamp01(v: pos / linEdge) * 0.5;
+									t: Math:clamp01(val: pos / linEdge) * 0.5;
 								}, {
 								if({ pos >= b }, {
-									t: 0.5 + :clamp01(v: (pos - b) / linEdge) * 0.5;
+									t: 0.5 + Math:clamp01(val: (pos - b) / linEdge) * 0.5;
 								}, {
 									t: 0.5;
 								}); });
 							}, {
-								t: :clamp01(v: (pos - linLo) / linSpan);
+								t: Math:clamp01(val: (pos - linLo) / linSpan);
 							}); }); });
 						});
 					});
@@ -731,13 +718,13 @@ Class is DrawContext{
 				local Float is outerCov: 1.0;
 				if({ dx < r && dy < r }, {
 					local Float is dOut: sqrt(value: cxf * cxf + cyf * cyf);
-					outerCov: :clamp01(v: rf - dOut + 0.5);
+					outerCov: Math:clamp01(val: rf - dOut + 0.5);
 				});
 				local Float is innerCov: 1.0;
 				if({ dx >= t && dy >= t }, {
 					if({ r > t }, {
 						local Float is dIn: sqrt(value: cxf * cxf + cyf * cyf);
-						innerCov: :clamp01(v: dIn - inRf + 0.5);
+						innerCov: Math:clamp01(val: dIn - inRf + 0.5);
 					}, {
 						innerCov: 0.0;
 					});
@@ -763,13 +750,13 @@ Class is DrawContext{
 					}, {
 						local Float is cxPos: if({ cxf > 0.0 }, { cxf }, { 0.0 });
 						local Float is cyPos: if({ cyf > 0.0 }, { cyf }, { 0.0 });
-						local Float is tMixTR: :clamp01(v: atan2(y: cxPos, x: cyPos) / halfPi);
+						local Float is tMixTR: Math:clamp01(val: atan2(y: cxPos, x: cyPos) / halfPi);
 						local Color is trC: tlC:mix(other: brC, t: tMixTR);
 						local Int is abTR: (((trC:alpha() as Float) * cov) + 0.5) as Int;
 						if({ abTR > 0 }, {
 							:fillRect(x: x + w - 1 - dx, y: y + dy, w: 1, h: 1, color: trC:withAlphaByte(a: abTR):toArgb());
 						});
-						local Float is tMixBL: :clamp01(v: atan2(y: cyPos, x: cxPos) / halfPi);
+						local Float is tMixBL: Math:clamp01(val: atan2(y: cyPos, x: cxPos) / halfPi);
 						local Color is blC: tlC:mix(other: brC, t: tMixBL);
 						local Int is abBL: (((blC:alpha() as Float) * cov) + 0.5) as Int;
 						if({ abBL > 0 }, {
@@ -840,7 +827,7 @@ Class is DrawContext{
 			local Int is ey: sy - blur;
 			while({ ey < midY0 }, {
 				local Float is sd: (sy as Float) - ((ey as Float) + 0.5);
-				local Float is u: :clamp01(v: 1.0 - (sd + blurF * 0.25) / denom);
+				local Float is u: Math:clamp01(val: 1.0 - (sd + blurF * 0.25) / denom);
 				if({ u > 0.0 }, {
 					local Float is smooth: u * u * (3.0 - 2.0 * u);
 					local Int is ab: (((baseA as Float) * smooth) + 0.5) as Int;
@@ -859,7 +846,7 @@ Class is DrawContext{
 			local Int is ex: sx - blur;
 			while({ ex < midX0 }, {
 				local Float is sd: (sx as Float) - ((ex as Float) + 0.5);
-				local Float is u: :clamp01(v: 1.0 - (sd + blurF * 0.25) / denom);
+				local Float is u: Math:clamp01(val: 1.0 - (sd + blurF * 0.25) / denom);
 				if({ u > 0.0 }, {
 					local Float is smooth: u * u * (3.0 - 2.0 * u);
 					local Int is ab: (((baseA as Float) * smooth) + 0.5) as Int;
@@ -937,7 +924,7 @@ Class is DrawContext{
 				local Float is maxD: if({ qx > qy }, { qx }, { qy });
 				local Float is inD: if({ maxD < 0.0 }, { maxD }, { 0.0 });
 				local Float is sd: sqrt(value: ox * ox + oy * oy) + inD - rf;
-				local Float is u: :clamp01(v: 1.0 - (sd + blurF * 0.25) / denom);
+				local Float is u: Math:clamp01(val: 1.0 - (sd + blurF * 0.25) / denom);
 				:blendShadowCorner4Way(pixelsPtr: pixelsPtr, strideW: strideW, sx: sx, sy: sy, w: w, h: h, blur: blur, dx: dx, dy: dy, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: srcR, srcG: srcG, srcB: srcB, baseA: baseA, u: u);
 				dx: dx + 1;
 			});
@@ -1003,13 +990,13 @@ Class is DrawContext{
 					local Float is pxf: (px as Float) + 0.5;
 					local Float is pyf: (py as Float) + 0.5;
 					local Float is sdShape: :roundBoxSd(px: pxf, py: pyf, cx: cx, cy: cy, halfW: halfW, halfH: halfH, r: rf);
-					local Float is shapeCov: :clamp01(v: 0.5 - sdShape);
+					local Float is shapeCov: Math:clamp01(val: 0.5 - sdShape);
 					if({ shapeCov > 0.0 }, {
 						local Float is sdShift: :roundBoxSd(px: pxf - ox, py: pyf - oy, cx: cx, cy: cy, halfW: halfW, halfH: halfH, r: rf);
 						local Float is u: if({ blur <= 0 }, {
 							if({ sdShift >= 0.0 }, { 1.0 }, { 0.0 })
 						}, {
-							:clamp01(v: (sdShift + blurF) / (blurF * 1.25))
+							Math:clamp01(val: (sdShift + blurF) / (blurF * 1.25))
 						});
 						if({ u > 0.0 }, {
 							local Float is smooth: u * u * (3.0 - 2.0 * u);

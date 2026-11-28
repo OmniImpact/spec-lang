@@ -4,15 +4,10 @@
 Class of SewNode is Label{
 	replace [String] is namespace: ['base', 'scrap'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
+	merge [[String]] is using: [
 		['base', 'sew', SewNode],
-		['base', 'sew', Size],
-		['base', 'sew', Rect],
-		['base', 'sew', Constraints],
 		['base', 'fabric', Color],
-		['base', 'fabric', TextStyle],
-		['base', 'fabric', DrawContext]
+		['base', 'fabric', TextStyle]
 	];
 
 	String is text: '';
@@ -89,18 +84,18 @@ Class of SewNode is Label{
 	}
 
 	local Function of Int is fontPx(){
-		local TextStyle is s: :effectiveStyle();
-		local Float is pt: 15.0;
-		if({ s == TextStyle:DISPLAY }, { pt: 26.0; });
-		if({ s == TextStyle:H1 }, { pt: 22.0; });
-		if({ s == TextStyle:H2 }, { pt: 18.5; });
-		if({ s == TextStyle:H3 }, { pt: 16.0; });
-		if({ s == TextStyle:SUBTITLE }, { pt: 15.5; });
-		if({ s == TextStyle:CAPTION }, { pt: 12.5; });
-		if({ s == TextStyle:OVERLINE }, { pt: 11.5; });
-		if({ s == TextStyle:CODE }, { pt: 14.0; });
-		local Int is px: activeScale:px(pt: activeTheme:scaledTextPt(defaultPt: pt));
-		return if({ px < 10 }, { 10 }, { px });
+		local Float is pt: match(on: :effectiveStyle(), when: [
+			DISPLAY:  { 26.0 },
+			H1:       { 22.0 },
+			H2:       { 18.5 },
+			H3:       { 16.0 },
+			SUBTITLE: { 15.5 },
+			CAPTION:  { 12.5 },
+			OVERLINE: { 11.5 },
+			CODE:     { 14.0 },
+			else:     { 15.0 }
+		]);
+		return :scaledTextPx(defaultPt: pt);
 	}
 
 	local Function of String is ellipsizedText(String is s, Int is maxPx, Int is fpx){

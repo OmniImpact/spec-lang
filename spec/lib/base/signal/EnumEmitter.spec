@@ -4,12 +4,9 @@
 Class of Emitter is EnumEmitter of T{
 	replace [String] is namespace: ['base', 'signal'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'signal', Emitter],
-		['base', 'signal', Collector],
-		['base', 'signal', BoolCollector],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
+		['base', 'signal', BoolCollector]
 	];
 
 	T is enumValue;

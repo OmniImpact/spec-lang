@@ -4,9 +4,8 @@
 Class is TheoScreen{
 	replace [String] is namespace: ['base', 'theo'];
 
-	replace [[String]] is using: [
-		['base', 'theo', Frame],
-		['base', 'sys', as Conditional()]
+	merge [[String]] is using: [
+		['base', 'theo', Frame]
 	];
 
 	Array of Frame is stack: Array();

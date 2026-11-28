@@ -4,20 +4,11 @@
 Class of SewNode is TreeView{
 	replace [String] is namespace: ['base', 'scrap', 'tree'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
+	merge [[String]] is using: [
 		['base', 'sys', as Mem()],
 		['base', 'sys', Time],
-		['base', 'struct', Array],
 		['base', 'struct', TreeSet],
-		['base', 'fabric', Theme],
-		['base', 'fabric', DrawContext],
 		['base', 'sew', SewNode],
-		['base', 'sew', Size],
-		['base', 'sew', Rect],
-		['base', 'sew', Constraints],
-		['base', 'sew', Scale],
 		['base', 'fabric', 'svg', SvgRenderer],
 		['base', 'scrap', 'tree', TreeNode]
 	];

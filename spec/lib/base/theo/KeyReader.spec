@@ -4,12 +4,10 @@
 Class is KeyReader{
 	replace [String] is namespace: ['base', 'theo'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'theo', [KeyEvent, KeyKind, KeyAction, MouseEvent, MouseKind]],
 		['base', 'sys', as Input()],
-		['base', 'sys', as Mem()],
-		['base', 'sys', as Loops()],
-		['base', 'sys', as Conditional()]
+		['base', 'sys', as Mem()]
 	];
 
 	MouseEvent is lastMouse: MouseEvent();
@@ -49,13 +47,8 @@ Class is KeyReader{
 			});
 			if({ b1 == 91 }, {
 				local Int is b2: pollByte(timeoutMs: 15);
-				if({ b2 == 65 }, { return KeyEvent(kind: KeyKind:UP); });
-				if({ b2 == 66 }, { return KeyEvent(kind: KeyKind:DOWN); });
-				if({ b2 == 67 }, { return KeyEvent(kind: KeyKind:RIGHT); });
-				if({ b2 == 68 }, { return KeyEvent(kind: KeyKind:LEFT); });
-				if({ b2 == 72 }, { return KeyEvent(kind: KeyKind:HOME); });
-				if({ b2 == 70 }, { return KeyEvent(kind: KeyKind:END); });
-				if({ b2 == 90 }, { return KeyEvent(kind: KeyKind:BACKTAB); });
+				local KeyKind is navKind: :csiNavKind(code: b2);
+				if({ navKind != KeyKind:NONE }, { return KeyEvent(kind: navKind); });
 				if({ b2 == 60 }, {
 					# SGR mouse event: ESC [ < btn ; col ; row M/m
 					local Int is btn: 0;
@@ -150,34 +143,31 @@ Class is KeyReader{
 						local Int is modBits2: if({ hasSemi && p2 > 0 }, { p2 - 1 }, { 0 });
 						local Boolean is isCtrl2: (modBits2 % 8) >= 4;
 						local Boolean is isAlt2: (modBits2 % 4) >= 2;
-						local KeyAction is act2: KeyAction:PRESS;
-						if({ p3 == 2 }, { act2: KeyAction:REPEAT; });
-						if({ p3 == 3 }, { act2: KeyAction:RELEASE; });
-						if({ term == 65 }, { return KeyEvent(kind: KeyKind:UP, ctrl: isCtrl2, alt: isAlt2, action: act2); });
-						if({ term == 66 }, { return KeyEvent(kind: KeyKind:DOWN, ctrl: isCtrl2, alt: isAlt2, action: act2); });
-						if({ term == 67 }, { return KeyEvent(kind: KeyKind:RIGHT, ctrl: isCtrl2, alt: isAlt2, action: act2); });
-						if({ term == 68 }, { return KeyEvent(kind: KeyKind:LEFT, ctrl: isCtrl2, alt: isAlt2, action: act2); });
-						if({ term == 72 }, { return KeyEvent(kind: KeyKind:HOME, ctrl: isCtrl2, alt: isAlt2, action: act2); });
-						if({ term == 70 }, { return KeyEvent(kind: KeyKind:END, ctrl: isCtrl2, alt: isAlt2, action: act2); });
-						if({ term == 90 }, { return KeyEvent(kind: KeyKind:BACKTAB, ctrl: isCtrl2, alt: isAlt2, action: act2); });
+						local KeyAction is act2: :actionForP3(p3: p3);
+						local KeyKind is navKind2: :csiNavKind(code: term);
+						if({ navKind2 != KeyKind:NONE }, {
+							return KeyEvent(kind: navKind2, ctrl: isCtrl2, alt: isAlt2, action: act2);
+						});
 					});
 					if({ term == 126 }, {
-						local KeyAction is actT: KeyAction:PRESS;
-						if({ p3 == 2 }, { actT: KeyAction:REPEAT; });
-						if({ p3 == 3 }, { actT: KeyAction:RELEASE; });
-						if({ p1 == 3 }, { return KeyEvent(kind: KeyKind:DELETE, action: actT); });
-						if({ p1 == 5 }, { return KeyEvent(kind: KeyKind:PAGE_UP, action: actT); });
-						if({ p1 == 6 }, { return KeyEvent(kind: KeyKind:PAGE_DOWN, action: actT); });
-						if({ p1 == 1 || p1 == 7 }, { return KeyEvent(kind: KeyKind:HOME, action: actT); });
-						if({ p1 == 4 || p1 == 8 }, { return KeyEvent(kind: KeyKind:END, action: actT); });
+						local KeyAction is actT: :actionForP3(p3: p3);
+						local KeyKind is tildeKind: match(when: [
+							{ p1 == 3 }: { KeyKind:DELETE },
+							{ p1 == 5 }: { KeyKind:PAGE_UP },
+							{ p1 == 6 }: { KeyKind:PAGE_DOWN },
+							{ p1 == 1 || p1 == 7 }: { KeyKind:HOME },
+							{ p1 == 4 || p1 == 8 }: { KeyKind:END },
+							else: { KeyKind:NONE }
+						]);
+						if({ tildeKind != KeyKind:NONE }, {
+							return KeyEvent(kind: tildeKind, action: actT);
+						});
 					});
 					if({ term == 117 }, {
 						local Int is modBits: if({ hasSemi && p2 > 0 }, { p2 - 1 }, { 0 });
 						local Boolean is isCtrl: (modBits % 8) >= 4;
 						local Boolean is isAlt: (modBits % 4) >= 2;
-						local KeyAction is act: KeyAction:PRESS;
-						if({ p3 == 2 }, { act: KeyAction:REPEAT; });
-						if({ p3 == 3 }, { act: KeyAction:RELEASE; });
+						local KeyAction is act: :actionForP3(p3: p3);
 						if({ p1 == 13 && !isCtrl && !isAlt }, { return KeyEvent(kind: KeyKind:ENTER, action: act); });
 						if({ p1 == 9 && !isCtrl && !isAlt }, { return KeyEvent(kind: KeyKind:TAB, action: act); });
 						if({ p1 == 27 && !isCtrl && !isAlt }, { return KeyEvent(kind: KeyKind:ESC, action: act); });
@@ -243,5 +233,26 @@ Class is KeyReader{
 			count: count + 1;
 		});
 		return batch;
+	}
+
+	local Function of KeyKind is csiNavKind(Int is code){
+		return match(when: [
+			{ code == 65 }: { KeyKind:UP },
+			{ code == 66 }: { KeyKind:DOWN },
+			{ code == 67 }: { KeyKind:RIGHT },
+			{ code == 68 }: { KeyKind:LEFT },
+			{ code == 72 }: { KeyKind:HOME },
+			{ code == 70 }: { KeyKind:END },
+			{ code == 90 }: { KeyKind:BACKTAB },
+			else: { KeyKind:NONE }
+		]);
+	}
+
+	local Function of KeyAction is actionForP3(Int is p3){
+		return match(when: [
+			{ p3 == 2 }: { KeyAction:REPEAT },
+			{ p3 == 3 }: { KeyAction:RELEASE },
+			else: { KeyAction:PRESS }
+		]);
 	}
 }

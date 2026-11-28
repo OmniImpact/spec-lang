@@ -4,9 +4,8 @@
 Class is SyntaxHighlighter{
 	replace [String] is namespace: ['base', 'theo'];
 
-	replace [[String]] is using: [
-		['base', 'theo', [TheoBuffer, TheoColor, SyntaxTheme]],
-		['base', 'sys', [as Conditional(), as Loops()]]
+	merge [[String]] is using: [
+		['base', 'theo', [TheoBuffer, TheoColor, SyntaxTheme]]
 	];
 
 	String is language: 'plain';
@@ -21,15 +20,17 @@ Class is SyntaxHighlighter{
 
 	Function is setLanguageFromPath(String is path){
 		local String is p: path:toLower();
-		if({ p:endsWith(suffix: '.spec') }, { :language: 'spec'; return; });
-		if({ p:endsWith(suffix: '.json') }, { :language: 'json'; return; });
-		if({ p:endsWith(suffix: '.md') || p:endsWith(suffix: '.markdown') }, { :language: 'markdown'; return; });
-		if({ p:endsWith(suffix: '.c') || p:endsWith(suffix: '.h') || p:endsWith(suffix: '.cpp') || p:endsWith(suffix: '.hpp') || p:endsWith(suffix: '.cc') }, { :language: 'c'; return; });
-		if({ p:endsWith(suffix: '.py') }, { :language: 'python'; return; });
-		if({ p:endsWith(suffix: '.java') }, { :language: 'java'; return; });
-		if({ p:endsWith(suffix: '.rb') }, { :language: 'ruby'; return; });
-		if({ p:endsWith(suffix: '.rs') }, { :language: 'rust'; return; });
-		:language: 'plain';
+		:language: match(when: [
+			{ p:endsWith(suffix: '.spec') }: { 'spec' },
+			{ p:endsWith(suffix: '.json') }: { 'json' },
+			{ p:endsWith(suffix: '.md') || p:endsWith(suffix: '.markdown') }: { 'markdown' },
+			{ p:endsWith(suffix: '.c') || p:endsWith(suffix: '.h') || p:endsWith(suffix: '.cpp') || p:endsWith(suffix: '.hpp') || p:endsWith(suffix: '.cc') }: { 'c' },
+			{ p:endsWith(suffix: '.py') }: { 'python' },
+			{ p:endsWith(suffix: '.java') }: { 'java' },
+			{ p:endsWith(suffix: '.rb') }: { 'ruby' },
+			{ p:endsWith(suffix: '.rs') }: { 'rust' },
+			else: { 'plain' }
+		]);
 	}
 
 	local Function of Boolean is isDigit(String is ch){ ch >= '0' && ch <= '9' }

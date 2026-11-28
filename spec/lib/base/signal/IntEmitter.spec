@@ -4,13 +4,10 @@
 Class of Emitter is IntEmitter{
 	replace [String] is namespace: ['base', 'signal'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'signal', Emitter],
-		['base', 'signal', Collector],
 		['base', 'signal', IntCollector],
-		['base', 'signal', TextEmitter],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
+		['base', 'signal', TextEmitter]
 	];
 
 	Int is intValue: 0;

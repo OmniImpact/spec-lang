@@ -5,9 +5,7 @@
 Class is Logger{
 	replace [String] is namespace: ['base', 'sys'];
 
-	replace [[String]] is using: [
-		['base', 'core', SpecError],
-		['base', 'sys', as Conditional()],
+	merge [[String]] is using: [
 		['base', 'sys', as Output()],
 		['base', 'sys', as Stderr()],
 		['base', 'sys', as File()],

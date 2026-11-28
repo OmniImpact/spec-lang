@@ -4,10 +4,6 @@
 Class is HttpRequest{
 	replace [String] is namespace: ['base', 'net'];
 
-	replace [[String]] is using: [
-		['base', 'struct', Map]
-	];
-
 	String is method: 'GET';
 	String is url: '';
 	Map of String to String is headers: Map:init();

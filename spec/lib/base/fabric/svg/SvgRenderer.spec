@@ -4,19 +4,14 @@
 Class is SvgRenderer{
 	replace [String] is namespace: ['base', 'fabric', 'svg'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
+	merge [[String]] is using: [
 		['base', 'sys', as Mem()],
 		['base', 'math', as Math()],
 		['base', 'struct', Array],
-		['base', 'struct', Map],
 		['base', 'data', Xml],
 		['base', 'data', XmlNode],
-		['base', 'fabric', DrawContext],
-		['base', 'fabric', 'svg', SvgShape],
-		['base', 'fabric', 'svg', SvgDoc],
-		['base', 'fabric', 'svg', SvgBitmap]
+		['base', 'fabric', [Color, DrawContext]],
+		['base', 'fabric', 'svg', [SvgShape, SvgDoc, SvgBitmap]]
 	];
 
 	held SvgRenderer is shared: SvgRenderer();
@@ -106,13 +101,6 @@ Class is SvgRenderer{
 		return out;
 	}
 
-	local Function of Int is hexVal(Int is b){
-		if({ b >= 48 && b <= 57 }, { return b - 48; });
-		if({ b >= 65 && b <= 70 }, { return b - 55; });
-		if({ b >= 97 && b <= 102 }, { return b - 87; });
-		return 0;
-	}
-
 	local Function of Int is parseColor(String is raw, Int is defColor){
 		local String is s: raw:trim():toLower();
 		if({ s == '' || s == 'none' }, { return 0; });
@@ -120,18 +108,7 @@ Class is SvgRenderer{
 		if({ s == 'black' }, { return -16777216; });
 		if({ s == 'white' }, { return -1; });
 		if({ s:startsWith(prefix: '#') }, {
-			if({ s:length() == 4 }, {
-				local Int is r: :hexVal(b: s:byteAt(index: 1) & 255);
-				local Int is g: :hexVal(b: s:byteAt(index: 2) & 255);
-				local Int is bl: :hexVal(b: s:byteAt(index: 3) & 255);
-				return (255 << 24) | ((r * 17) << 16) | ((g * 17) << 8) | (bl * 17);
-			});
-			if({ s:length() == 7 }, {
-				local Int is r: :hexVal(b: s:byteAt(index: 1) & 255) * 16 + :hexVal(b: s:byteAt(index: 2) & 255);
-				local Int is g: :hexVal(b: s:byteAt(index: 3) & 255) * 16 + :hexVal(b: s:byteAt(index: 4) & 255);
-				local Int is bl: :hexVal(b: s:byteAt(index: 5) & 255) * 16 + :hexVal(b: s:byteAt(index: 6) & 255);
-				return (255 << 24) | (r << 16) | (g << 8) | bl;
-			});
+			return Color:fromHex(hex: s, fallback: Color:fromArgb(argb: defColor)):toArgb();
 		});
 		return defColor;
 	}

@@ -4,20 +4,11 @@
 Class of SewNode is TextScrap{
 	replace [String] is namespace: ['base', 'scrap', 'text'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
-		['base', 'struct', Array],
+	merge [[String]] is using: [
 		['base', 'signal', TextEmitter],
 		['base', 'signal', TextCollector],
 		['base', 'sew', SewNode],
 		['base', 'sew', HAlign],
-		['base', 'sew', Size],
-		['base', 'sew', Rect],
-		['base', 'sew', Constraints],
-		['base', 'sew', Scale],
-		['base', 'fabric', Theme],
-		['base', 'fabric', DrawContext],
 		['base', 'suit', SuitCanvas]
 	];
 

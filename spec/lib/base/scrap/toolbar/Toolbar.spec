@@ -4,19 +4,10 @@
 Class of SewNode is Toolbar{
 	replace [String] is namespace: ['base', 'scrap', 'toolbar'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
-		['base', 'struct', Array],
+	merge [[String]] is using: [
 		['base', 'sew', SewNode],
-		['base', 'sew', Size],
-		['base', 'sew', Rect],
-		['base', 'sew', Constraints],
-		['base', 'sew', Scale],
 		['base', 'sew', DockSide],
-		['base', 'fabric', Theme],
 		['base', 'fabric', ThemePreset],
-		['base', 'fabric', DrawContext],
 		['base', 'suit', SuitCanvas],
 		['base', 'scrap', Bar],
 		['base', 'scrap', Checkbox],

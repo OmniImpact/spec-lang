@@ -4,10 +4,9 @@
 Class is Widget{
 	replace [String] is namespace: ['base', 'theo'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'theo', [TheoBuffer, TheoRenderer, TheoTheme, KeyEvent, MouseEvent, FocusTarget]],
-		['base', 'signal', [Emitter, Collector, SignalBag]],
-		['base', 'sys', as Conditional()]
+		['base', 'signal', [Emitter, Collector, SignalBag]]
 	];
 
 	Int is boxX: 0;

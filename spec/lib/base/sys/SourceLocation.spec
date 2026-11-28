@@ -8,10 +8,6 @@
 Class is SourceLocation{
 	replace [String] is namespace: ['base', 'sys'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()]
-	];
-
 	## File path or URI of the source file.
 	local String is file: '';
 

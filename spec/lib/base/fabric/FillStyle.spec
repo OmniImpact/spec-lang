@@ -4,8 +4,7 @@
 Class is FillStyle{
 	replace [String] is namespace: ['base', 'fabric'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
+	merge [[String]] is using: [
 		['base', 'math', as Math()],
 		['base', 'fabric', Color],
 		['base', 'fabric', FillMode],

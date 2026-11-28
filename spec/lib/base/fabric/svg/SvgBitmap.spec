@@ -4,9 +4,8 @@
 Class is SvgBitmap{
 	replace [String] is namespace: ['base', 'fabric', 'svg'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Mem()],
-		['base', 'sys', as Conditional()]
+	merge [[String]] is using: [
+		['base', 'sys', as Mem()]
 	];
 
 	Int is width: 0;

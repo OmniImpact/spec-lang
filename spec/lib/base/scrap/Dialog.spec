@@ -4,31 +4,13 @@
 Class is Dialog{
 	replace [String] is namespace: ['base', 'scrap'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'sys', Conditional],
-		['base', 'sys', Loops],
+	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'signal', BoolEmitter],
-		['base', 'signal', SignalBag],
-		['base', 'suit', SuitWindow],
-		['base', 'suit', SuitCanvas],
-		['base', 'suit', KeyCode],
-		['base', 'suit', KeyMod],
-		['base', 'sew', SewNode],
-		['base', 'sew', FocusNav],
-		['base', 'sew', Constraints],
-		['base', 'sew', Rect],
-		['base', 'sew', Scale],
-		['base', 'sew', Column],
-		['base', 'sew', Row],
-		['base', 'sew', Padding],
-		['base', 'fabric', Theme],
-		['base', 'fabric', ThemePreset],
-		['base', 'fabric', DrawContext],
-		['base', 'scrap', Tooltip],
-		['base', 'scrap', DialogButton],
-		['base', 'scrap', ScrapButton]
+		['base', 'signal', [BoolEmitter, SignalBag]],
+		['base', 'suit', [SuitWindow, SuitCanvas, KeyCode, KeyMod]],
+		['base', 'sew', [SewNode, FocusNav, Constraints, Rect, Scale, Column, Row, Padding]],
+		['base', 'fabric', [Theme, ThemePreset, DrawContext]],
+		['base', 'scrap', [Tooltip, DialogButton, ScrapButton]]
 	];
 
 	String is title: 'Dialog';

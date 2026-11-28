@@ -4,11 +4,9 @@
 Class is CleoImage{
 	replace [String] is namespace: ['base', 'cleo'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'sys', as Ansi()],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
+		['base', 'sys', as Ansi()]
 	];
 
 	Int is pixelWidth: 0;

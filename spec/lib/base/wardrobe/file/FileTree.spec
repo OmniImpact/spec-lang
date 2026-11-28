@@ -4,26 +4,13 @@
 Class of SewNode is FileTree{
 	replace [String] is namespace: ['base', 'wardrobe', 'file'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
-		['base', 'sys', Dir],
-		['base', 'sys', Process],
-		['base', 'struct', Array],
-		['base', 'fabric', Theme],
-		['base', 'fabric', DrawContext],
+	merge [[String]] is using: [
+		['base', 'sys', [Dir, Process]],
 		['base', 'sew', SewNode],
-		['base', 'sew', Size],
-		['base', 'sew', Rect],
-		['base', 'sew', Constraints],
-		['base', 'sew', Scale],
-		['base', 'scrap', 'tree', TreeNode],
-		['base', 'scrap', 'tree', TreeView],
+		['base', 'scrap', 'tree', [TreeNode, TreeView]],
 		['base', 'scrap', ScrollView],
 		['base', 'fabric', 'svg', SvgRenderer],
-		['base', 'scrap', 'menu', MenuItemConfig],
-		['base', 'scrap', 'menu', MenuItemKind],
-		['base', 'scrap', 'menu', MenuContext],
+		['base', 'scrap', 'menu', [MenuItemConfig, MenuItemKind, MenuContext]],
 		['base', 'wardrobe', 'file', FilePinnedLocations]
 	];
 

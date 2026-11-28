@@ -4,9 +4,8 @@
 Class is TheoApp{
 	replace [String] is namespace: ['base', 'theo'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'theo', [TheoScreen, Frame, Widget, FocusTarget, TheoTheme, TheoBuffer, TheoRenderer, KeyEvent, KeyAction, MouseEvent, KeyReader]],
-		['base', 'struct', Map],
 		['base', 'sys', [Process, as Ansi(), as Input(), as Conditional(), as Loops()]]
 	];
 

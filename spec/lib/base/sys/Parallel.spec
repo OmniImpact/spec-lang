@@ -10,17 +10,13 @@
 Class is Parallel{
 	replace [String] is namespace: ['base', 'sys'];
 
-	replace [[String]] is using: [
-		['base', 'core', SpecError],
+	merge [[String]] is using: [
 		['base', 'sys', 'thread', ThreadScope],
 		['base', 'sys', 'thread', Task],
 		['base', 'sys', as Defer()],
 		['base', 'sys', as Thread()],
 		['base', 'sys', as Mem()],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
-		['base', 'struct', Array],
-		['base', 'struct', Map]
+		['base', 'struct', Array]
 	];
 
 	held Int is tableMutex: Thread:mutexCreate();

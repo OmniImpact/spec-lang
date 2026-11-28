@@ -4,19 +4,10 @@
 Class of SewNode is RadioGroup{
 	replace [String] is namespace: ['base', 'scrap'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
-		['base', 'struct', Array],
+	merge [[String]] is using: [
 		['base', 'sew', SewNode],
-		['base', 'sew', Size],
-		['base', 'sew', Rect],
-		['base', 'sew', Constraints],
-		['base', 'sew', Scale],
 		['base', 'sew', Row],
 		['base', 'sew', Column],
-		['base', 'fabric', Theme],
-		['base', 'fabric', DrawContext],
 		['base', 'scrap', RadioButton]
 	];
 

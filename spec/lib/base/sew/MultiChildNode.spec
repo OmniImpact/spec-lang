@@ -4,16 +4,8 @@
 Class of SewNode is MultiChildNode{
 	replace [String] is namespace: ['base', 'sew'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
-		['base', 'struct', Array],
-		['base', 'fabric', Theme],
-		['base', 'fabric', DrawContext],
-		['base', 'sew', SewNode],
-		['base', 'sew', CursorShape],
-		['base', 'sew', Rect],
-		['base', 'sew', Scale]
+	merge [[String]] is using: [
+		['base', 'sew', SewNode]
 	];
 
 	Array of SewNode is children: Array();

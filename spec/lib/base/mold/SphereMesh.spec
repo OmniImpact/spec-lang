@@ -4,8 +4,7 @@
 Class is SphereMesh{
 	replace [String] is namespace: ['base', 'mold'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
+	merge [[String]] is using: [
 		['base', 'sys', as Mem()],
 		['base', 'math', as Math()],
 		['base', 'sys', Vulkan]

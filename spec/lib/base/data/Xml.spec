@@ -4,14 +4,11 @@
 Class is Xml{
 	replace [String] is namespace: ['base', 'data'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'core', Result],
-		['base', 'core', SpecError],
 		['base', 'data', XmlError],
 		['base', 'data', XmlNode],
-		['base', 'struct', Array],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
+		['base', 'struct', Array]
 	];
 
 	local Int is pos: 0;

@@ -4,9 +4,8 @@
 Class is TheoColor{
 	replace [String] is namespace: ['base', 'theo'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Ansi()],
-		['base', 'sys', as Conditional()]
+	merge [[String]] is using: [
+		['base', 'sys', as Ansi()]
 	];
 
 	Int is kind: 0;

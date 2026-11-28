@@ -4,22 +4,16 @@
 Class of SewNode is TextView{
 	replace [String] is namespace: ['base', 'scrap', 'text'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
+	merge [[String]] is using: [
 		['base', 'sys', as Mem()],
 		['base', 'sys', Process],
 		['base', 'sys', Font],
 		['base', 'sys', Parallel],
 		['base', 'sys', Time],
-		['base', 'struct', Array],
 		['base', 'signal', TextEmitter],
 		['base', 'signal', BoolEmitter],
 		['base', 'sew', SewNode],
-		['base', 'sew', Size],
-		['base', 'sew', Constraints],
-		['base', 'sew', Rect],
 		['base', 'fabric', Color],
-		['base', 'fabric', DrawContext],
 		['base', 'scrap', TextEditBridge],
 		['base', 'scrap', 'highlighter', Highlighter]
 	];

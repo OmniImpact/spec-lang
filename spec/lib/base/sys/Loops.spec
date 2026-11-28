@@ -136,7 +136,7 @@ Class is Loops{
 	## Executes [worker](index) for each integer in `[start, end)`.
 	##
 	## @param start: Inclusive start integer.
-	## @param end: Exclusive end integer.
+	## @param end: Exclusive end bound.
 	## @param worker: Closure receiving the current `Int` index.
 	Function is range(Int is start, Int is end, Function is worker){
 		local Int is idx: start;
@@ -145,6 +145,22 @@ Class is Loops{
 			iterate: {
 				worker(idx);
 				idx: idx + 1;
+			}
+		);
+	}
+
+	## Executes [worker](index) for each integer from [start] down to [end] inclusive.
+	##
+	## @param start: Inclusive start integer.
+	## @param end: Inclusive end integer.
+	## @param worker: Closure receiving the current `Int` index.
+	Function is downto(Int is start, Int is end, Function is worker){
+		local Int is idx: start;
+		base:sysinternal:Loops:while(
+			evaluate: { return idx >= end; },
+			iterate: {
+				worker(idx);
+				idx: idx - 1;
 			}
 		);
 	}

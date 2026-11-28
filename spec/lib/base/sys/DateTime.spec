@@ -5,9 +5,8 @@
 Class is DateTime{
 	replace [String] is namespace: ['base', 'sys'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Time()],
-		['base', 'sys', as Conditional()]
+	merge [[String]] is using: [
+		['base', 'sys', as Time()]
 	];
 
 	local Int is epochMs: 0;
@@ -261,48 +260,54 @@ Class is DateTime{
 
 	## Returns the full English month name for [month] (1..12).
 	Function of String is monthName(Int is month){
-		if({ month == 1 }, { return "January"; });
-		if({ month == 2 }, { return "February"; });
-		if({ month == 3 }, { return "March"; });
-		if({ month == 4 }, { return "April"; });
-		if({ month == 5 }, { return "May"; });
-		if({ month == 6 }, { return "June"; });
-		if({ month == 7 }, { return "July"; });
-		if({ month == 8 }, { return "August"; });
-		if({ month == 9 }, { return "September"; });
-		if({ month == 10 }, { return "October"; });
-		if({ month == 11 }, { return "November"; });
-		if({ month == 12 }, { return "December"; });
-		return "";
+		return match(when: [
+			{ month == 1 }:  { "January" },
+			{ month == 2 }:  { "February" },
+			{ month == 3 }:  { "March" },
+			{ month == 4 }:  { "April" },
+			{ month == 5 }:  { "May" },
+			{ month == 6 }:  { "June" },
+			{ month == 7 }:  { "July" },
+			{ month == 8 }:  { "August" },
+			{ month == 9 }:  { "September" },
+			{ month == 10 }: { "October" },
+			{ month == 11 }: { "November" },
+			{ month == 12 }: { "December" },
+			else: { "" }
+		]);
 	}
 
 	## Returns the 3-letter English month abbreviation for [month] (1..12).
 	Function of String is monthShortName(Int is month){
-		if({ month == 1 }, { return "Jan"; });
-		if({ month == 2 }, { return "Feb"; });
-		if({ month == 3 }, { return "Mar"; });
-		if({ month == 4 }, { return "Apr"; });
-		if({ month == 5 }, { return "May"; });
-		if({ month == 6 }, { return "Jun"; });
-		if({ month == 7 }, { return "Jul"; });
-		if({ month == 8 }, { return "Aug"; });
-		if({ month == 9 }, { return "Sep"; });
-		if({ month == 10 }, { return "Oct"; });
-		if({ month == 11 }, { return "Nov"; });
-		if({ month == 12 }, { return "Dec"; });
-		return "";
+		return match(when: [
+			{ month == 1 }:  { "Jan" },
+			{ month == 2 }:  { "Feb" },
+			{ month == 3 }:  { "Mar" },
+			{ month == 4 }:  { "Apr" },
+			{ month == 5 }:  { "May" },
+			{ month == 6 }:  { "Jun" },
+			{ month == 7 }:  { "Jul" },
+			{ month == 8 }:  { "Aug" },
+			{ month == 9 }:  { "Sep" },
+			{ month == 10 }: { "Oct" },
+			{ month == 11 }: { "Nov" },
+			{ month == 12 }: { "Dec" },
+			else: { "" }
+		]);
 	}
 
 	## Returns the 2-letter weekday header for [dow] (0=Sun .. 6=Sat).
 	Function of String is weekdayShortName(Int is dow){
-		if({ dow == 0 }, { return "Su"; });
-		if({ dow == 1 }, { return "Mo"; });
-		if({ dow == 2 }, { return "Tu"; });
-		if({ dow == 3 }, { return "We"; });
-		if({ dow == 4 }, { return "Th"; });
-		if({ dow == 5 }, { return "Fr"; });
-		if({ dow == 6 }, { return "Sa"; });
-		return "";
+		return match(when: [
+			{ dow == 0 }: { "Su" },
+			{ dow == 1 }: { "Mo" },
+			{ dow == 2 }: { "Tu" },
+			{ dow == 3 }: { "We" },
+			{ dow == 4 }: { "Th" },
+			{ dow == 5 }: { "Fr" },
+			{ dow == 6 }: { "Sa" },
+			else: { "" }
+		]);
 	}
 
 	## Returns the signed difference in milliseconds (`self - other`).

@@ -4,9 +4,8 @@
 Class is ShortcutKey{
 	replace [String] is namespace: ['base', 'theo'];
 
-	replace [[String]] is using: [
-		['base', 'theo', [KeyEvent, KeyKind]],
-		['base', 'sys', as Conditional()]
+	merge [[String]] is using: [
+		['base', 'theo', [KeyEvent, KeyKind]]
 	];
 
 	String is key: '';

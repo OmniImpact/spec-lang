@@ -5,18 +5,9 @@
 Class of SewNode is TableView{
 	replace [String] is namespace: ['base', 'scrap'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'struct', Array],
-		['base', 'fabric', Theme],
-		['base', 'fabric', DrawContext],
+	merge [[String]] is using: [
 		['base', 'suit', KeyCode],
 		['base', 'sew', SewNode],
-		['base', 'sew', CursorShape],
-		['base', 'sew', Size],
-		['base', 'sew', Rect],
-		['base', 'sew', Constraints],
-		['base', 'sew', Scale],
 		['base', 'scrap', ScrollView],
 		['base', 'scrap', TableBody]
 	];

@@ -5,12 +5,9 @@
 Class is TreeNode of T{
 	replace [String] is namespace: ['base', 'struct'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'struct', Map],
-		['base', 'sys', as Mem()],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
+		['base', 'sys', as Mem()]
 	];
 
 	T is value;

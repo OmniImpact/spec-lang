@@ -4,18 +4,11 @@
 Class of SewNode is VulkanViewport{
 	replace [String] is namespace: ['base', 'scrap'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
+	merge [[String]] is using: [
 		['base', 'sys', as Mem()],
 		['base', 'sys', Vulkan],
 		['base', 'fabric', Color],
-		['base', 'fabric', Theme],
-		['base', 'fabric', DrawContext],
 		['base', 'sew', SewNode],
-		['base', 'sew', Size],
-		['base', 'sew', Rect],
-		['base', 'sew', Constraints],
-		['base', 'sew', Scale],
 		['base', 'mold', SpirvBuilder],
 		['base', 'mold', CubeMesh],
 		['base', 'mold', SphereMesh],

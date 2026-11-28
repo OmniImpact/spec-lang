@@ -4,15 +4,12 @@
 Class of SewNode is VulkanSurface{
 	replace [String] is namespace: ['base', 'scrap'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
+	merge [[String]] is using: [
 		['base', 'sys', as Mem()],
 		['base', 'sys', Vulkan],
 		['base', 'suit', SuitWindow],
 		['base', 'suit', SuitCanvas],
 		['base', 'sew', SewNode],
-		['base', 'sew', Size],
-		['base', 'sew', Constraints],
 		['base', 'mold', SpirvBuilder],
 		['base', 'mold', CubeMesh],
 		['base', 'mold', Mat4]

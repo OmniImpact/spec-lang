@@ -4,9 +4,8 @@
 Class is Input{
 	replace [String] is namespace: ['base', 'sys'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'sys', InputHandler],
-		['base', 'sys', as Conditional()],
 		['base', 'sys', as Mem()],
 		['base', 'sysinternal', Console]
 	];

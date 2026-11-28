@@ -4,9 +4,8 @@
 Class is CleoColor{
 	replace [String] is namespace: ['base', 'cleo'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Ansi()],
-		['base', 'sys', as Conditional()]
+	merge [[String]] is using: [
+		['base', 'sys', as Ansi()]
 	];
 
 	Int is kind: 0;

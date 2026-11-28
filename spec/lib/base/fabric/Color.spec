@@ -4,10 +4,9 @@
 Class is Color{
 	replace [String] is namespace: ['base', 'fabric'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'sys', Conditional],
-		['base', 'sys', Loops]
+	merge [[String]] is using: [
+		['base', 'sys', [Conditional, Loops]],
+		['base', 'math', as Math()]
 	];
 
 	Int is argb: -16777216;
@@ -21,15 +20,11 @@ Class is Color{
 	}
 
 	held Function of Int is clampByte(Int is v){
-		return Conditional:if(check: { v < 0 }, then: { 0 }, else: {
-			Conditional:if(check: { v > 255 }, then: { 255 }, else: { v })
-		});
+		return Math:clamp(val: v, minVal: 0, maxVal: 255);
 	}
 
 	held Function of Float is clamp01(Float is v){
-		return Conditional:if(check: { v < 0.0 }, then: { 0.0 }, else: {
-			Conditional:if(check: { v > 1.0 }, then: { 1.0 }, else: { v })
-		});
+		return Math:clamp01(val: v);
 	}
 
 	held Function of Color is fromArgb(Int is argb){
@@ -101,31 +96,15 @@ Class is Color{
 		local Float is r: (:red() as Float) / 255.0;
 		local Float is g: (:green() as Float) / 255.0;
 		local Float is b: (:blue() as Float) / 255.0;
-		local Float is maxC: r;
-		if({ g > maxC }, { maxC: g; });
-		if({ b > maxC }, { maxC: b; });
-		local Float is minC: r;
-		if({ g < minC }, { minC: g; });
-		if({ b < minC }, { minC: b; });
+		local Float is maxC: Math:max(a: r, b: Math:max(a: g, b: b));
+		local Float is minC: Math:min(a: r, b: Math:min(a: g, b: b));
 		local Float is l: (maxC + minC) * 0.5;
 		local Float is d: maxC - minC;
 		if({ d <= 0.00001 }, {
 			return Color:fromArgb(argb: argb);
 		});
 		local Float is s: if({ l > 0.5 }, { d / (2.0 - maxC - minC) }, { d / (maxC + minC) });
-		local Float is h: 0.0;
-		if({ maxC == r }, {
-			h: ((g - b) / d) + (if({ g < b }, { 6.0 }, { 0.0 }));
-		}, {
-			if({ maxC == g }, {
-				h: ((b - r) / d) + 2.0;
-			}, {
-				h: ((r - g) / d) + 4.0;
-			});
-		});
-		h: h / 6.0;
-		local Float is shift: degrees / 360.0;
-		h: h + shift;
+		local Float is h: (:hueDeg() / 360.0) + (degrees / 360.0);
 		while({ h < 0.0 }, { h: h + 1.0; });
 		while({ h >= 1.0 }, { h: h - 1.0; });
 
@@ -178,24 +157,15 @@ Class is Color{
 		local Float is r: (:red() as Float) / 255.0;
 		local Float is g: (:green() as Float) / 255.0;
 		local Float is b: (:blue() as Float) / 255.0;
-		local Float is maxC: r;
-		if({ g > maxC }, { maxC: g; });
-		if({ b > maxC }, { maxC: b; });
-		local Float is minC: r;
-		if({ g < minC }, { minC: g; });
-		if({ b < minC }, { minC: b; });
+		local Float is maxC: Math:max(a: r, b: Math:max(a: g, b: b));
+		local Float is minC: Math:min(a: r, b: Math:min(a: g, b: b));
 		local Float is d: maxC - minC;
 		if({ d <= 0.00001 }, { return 0.0; });
-		local Float is h: 0.0;
-		if({ maxC == r }, {
-			h: ((g - b) / d) + (if({ g < b }, { 6.0 }, { 0.0 }));
-		}, {
-			if({ maxC == g }, {
-				h: ((b - r) / d) + 2.0;
-			}, {
-				h: ((r - g) / d) + 4.0;
-			});
-		});
+		local Float is h: match(when: [
+			{ maxC == r }: { ((g - b) / d) + if({ g < b }, { 6.0 }, { 0.0 }) },
+			{ maxC == g }: { ((b - r) / d) + 2.0 },
+			else:          { ((r - g) / d) + 4.0 }
+		]);
 		return h * 60.0;
 	}
 
@@ -203,12 +173,8 @@ Class is Color{
 		local Float is r: (:red() as Float) / 255.0;
 		local Float is g: (:green() as Float) / 255.0;
 		local Float is b: (:blue() as Float) / 255.0;
-		local Float is maxC: r;
-		if({ g > maxC }, { maxC: g; });
-		if({ b > maxC }, { maxC: b; });
-		local Float is minC: r;
-		if({ g < minC }, { minC: g; });
-		if({ b < minC }, { minC: b; });
+		local Float is maxC: Math:max(a: r, b: Math:max(a: g, b: b));
+		local Float is minC: Math:min(a: r, b: Math:min(a: g, b: b));
 		local Float is d: maxC - minC;
 		if({ d <= 0.00001 }, { return 0.0; });
 		local Float is l: (maxC + minC) * 0.5;
@@ -219,12 +185,8 @@ Class is Color{
 		local Float is r: (:red() as Float) / 255.0;
 		local Float is g: (:green() as Float) / 255.0;
 		local Float is b: (:blue() as Float) / 255.0;
-		local Float is maxC: r;
-		if({ g > maxC }, { maxC: g; });
-		if({ b > maxC }, { maxC: b; });
-		local Float is minC: r;
-		if({ g < minC }, { minC: g; });
-		if({ b < minC }, { minC: b; });
+		local Float is maxC: Math:max(a: r, b: Math:max(a: g, b: b));
+		local Float is minC: Math:min(a: r, b: Math:min(a: g, b: b));
 		return (maxC + minC) * 0.5;
 	}
 

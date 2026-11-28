@@ -5,7 +5,7 @@
 Class is Cleo{
 	replace [String] is namespace: ['base', 'cleo'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'cleo', BorderStyle],
 		['base', 'cleo', BorderGlyphs],
 		['base', 'cleo', as BorderGlyphs()],
@@ -21,11 +21,8 @@ Class is Cleo{
 		['base', 'cleo', ThrobberEffect],
 		['base', 'cleo', TitlePlacement],
 		['base', 'struct', Array],
-		['base', 'struct', Map],
 		['base', 'sys', as Ansi()],
 		['base', 'sys', as Output()],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
 		['base', 'sys', as Parallel()],
 		['base', 'sys', as Time()],
 		['base', 'sys', 'thread', ThreadScope]
@@ -711,15 +708,7 @@ Class is Cleo{
 		if(check: { :altScreen }, then: {
 			out: out . Ansi:moveTo(row: 1, col: 1) . Ansi:eraseToEnd();
 		}, else: {
-			local Int is prevVisCap: if({ :prevTermH > 1 }, { :prevTermH - 1 }, { visCap });
-			local Int is drawnPrevLines: if({ prevCount > prevVisCap }, { prevVisCap }, { prevCount });
-			local Int is prevVisRows: drawnPrevLines;
-			if({ drawnPrevLines > 0 && termW > 0 && prevFrameW > termW }, {
-				local Int is wrapFactor: ((prevFrameW - 1) / termW) + 1;
-				prevVisRows: drawnPrevLines * wrapFactor;
-			});
-
-			local Int is upCount: if({ prevVisRows > visCap }, { visCap }, { prevVisRows });
+			local Int is upCount: :computeRewindLines(prevCount: prevCount, prevFrameW: prevFrameW, termW: termW, visCap: visCap);
 			if({ pinningNow && upCount >= 2 }, {
 				upCount: upCount - 2;
 			});
@@ -806,15 +795,7 @@ Class is Cleo{
 			local Boolean is resized: (:prevTermW > 0 && termW != :prevTermW) || (:prevTermH > 0 && termH != :prevTermH);
 			local String is out: Ansi:beginSyncUpdate();
 
-			local Int is prevVisCap: if({ :prevTermH > 1 }, { :prevTermH - 1 }, { visCap });
-			local Int is drawnPrevLines: if({ prevCount > prevVisCap }, { prevVisCap }, { prevCount });
-			local Int is prevVisRows: drawnPrevLines;
-			if({ drawnPrevLines > 0 && termW > 0 && prevFrameW > termW }, {
-				local Int is wrapFactor: ((prevFrameW - 1) / termW) + 1;
-				prevVisRows: drawnPrevLines * wrapFactor;
-			});
-
-			local Int is upCount: if({ prevVisRows > visCap }, { visCap }, { prevVisRows });
+			local Int is upCount: :computeRewindLines(prevCount: prevCount, prevFrameW: prevFrameW, termW: termW, visCap: visCap);
 
 			if({ upCount > 0 }, {
 				out: out . Ansi:cursorUp(n: upCount) . Ansi:carriageReturn();
@@ -845,10 +826,19 @@ Class is Cleo{
 	## without starting a ThreadScope, timer, or cursor control.
 	Function is render(){
 		local Array of String is lines: :buildFrameLines();
-		local Int is i: 0;
-		while({ i < lines:length() }, {
+		times(count: lines:length(), worker: local Function(Int is i){
 			Output:line(text: lines:get(index: i, default: ''));
-			i: i + 1;
 		});
+	}
+
+	local Function of Int is computeRewindLines(Int is prevCount, Int is prevFrameW, Int is termW, Int is visCap){
+		local Int is prevVisCap: if({ :prevTermH > 1 }, { :prevTermH - 1 }, { visCap });
+		local Int is drawnPrevLines: if({ prevCount > prevVisCap }, { prevVisCap }, { prevCount });
+		local Int is prevVisRows: drawnPrevLines;
+		if({ drawnPrevLines > 0 && termW > 0 && prevFrameW > termW }, {
+			local Int is wrapFactor: ((prevFrameW - 1) / termW) + 1;
+			prevVisRows: drawnPrevLines * wrapFactor;
+		});
+		return if({ prevVisRows > visCap }, { visCap }, { prevVisRows });
 	}
 }

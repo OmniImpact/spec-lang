@@ -4,8 +4,7 @@
 Class is HttpServer{
 	replace [String] is namespace: ['base', 'net'];
 
-	replace [[String]] is using: [
-		['base', 'core', SpecError],
+	merge [[String]] is using: [
 		['base', 'net', Socket],
 		['base', 'net', NetError],
 		['base', 'net', HttpRequest],
@@ -14,9 +13,6 @@ Class is HttpServer{
 		['base', 'net', 'tls', TlsServerSession],
 		['base', 'struct', Array],
 		['base', 'struct', List],
-		['base', 'struct', Map],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
 		['base', 'sys', as File()],
 		['base', 'sys', as Mem()],
 		['base', 'sys', 'thread', ThreadScope]
@@ -89,17 +85,18 @@ Class is HttpServer{
 	}
 
 	local Function of String is defaultStatusText(Int is code){
-		if({ code == 200 }, { return 'OK'; });
-		if({ code == 201 }, { return 'Created'; });
-		if({ code == 204 }, { return 'No Content'; });
-		if({ code == 301 }, { return 'Moved Permanently'; });
-		if({ code == 302 }, { return 'Found'; });
-		if({ code == 400 }, { return 'Bad Request'; });
-		if({ code == 403 }, { return 'Forbidden'; });
-		if({ code == 404 }, { return 'Not Found'; });
-		if({ code == 405 }, { return 'Method Not Allowed'; });
-		if({ code == 500 }, { return 'Internal Server Error'; });
-		return 'OK';
+		return match(when: [
+			{ code == 201 }: { 'Created' },
+			{ code == 204 }: { 'No Content' },
+			{ code == 301 }: { 'Moved Permanently' },
+			{ code == 302 }: { 'Found' },
+			{ code == 400 }: { 'Bad Request' },
+			{ code == 403 }: { 'Forbidden' },
+			{ code == 404 }: { 'Not Found' },
+			{ code == 405 }: { 'Method Not Allowed' },
+			{ code == 500 }: { 'Internal Server Error' },
+			else: { 'OK' }
+		]);
 	}
 
 	local Function of HttpRequest is parseRawRequest(String is raw){

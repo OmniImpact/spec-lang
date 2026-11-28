@@ -4,14 +4,7 @@
 Class of SingleChildNode is Center{
 	replace [String] is namespace: ['base', 'sew'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'sew', SewNode],
-		['base', 'sew', SingleChildNode],
-		['base', 'sew', Size],
-		['base', 'sew', Rect],
-		['base', 'sew', Constraints]
-	];
+	merge [[String]] is using: [];
 
 	Float is padXPt: -1.0;
 

@@ -5,12 +5,9 @@
 Class is Unicode{
 	replace [String] is namespace: ['base', 'unicode'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'sys', as Lazy()],
-		['base', 'sys', as Loops()],
-		['base', 'sys', as Conditional()],
-		['base', 'struct', Array],
-		['base', 'struct', Map]
+		['base', 'struct', Array]
 	];
 
 	## Lazily initialized map of irregular uppercase -> lowercase code points.

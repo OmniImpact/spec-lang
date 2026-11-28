@@ -5,10 +5,8 @@
 Class is Sort{
 	replace [String] is namespace: ['base', 'struct'];
 
-	replace [[String]] is using: [
-		['base', 'struct', Array],
-		['base', 'sys', as Loops()],
-		['base', 'sys', as Conditional()]
+	merge [[String]] is using: [
+		['base', 'struct', Array]
 	];
 
 	## Sorts [values] in place in ascending integer order using quicksort.

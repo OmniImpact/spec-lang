@@ -4,11 +4,7 @@
 Class of GridFlex is GridFlexH{
 	replace [String] is namespace: ['base', 'sew', 'grid'];
 
-	replace [[String]] is using: [
-		['base', 'struct', Array],
-		['base', 'sew', 'grid', GridFlex],
-		['base', 'sew', 'grid', GridFlexPanel]
-	];
+	merge [[String]] is using: [];
 
 	replace Function is init(
 		Array of GridFlexPanel is panels: Array(),

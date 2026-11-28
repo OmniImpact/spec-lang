@@ -6,26 +6,10 @@
 Class of SewNode is FilePinnedPane{
 	replace [String] is namespace: ['base', 'wardrobe', 'file'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'struct', Array],
-		['base', 'sew', SewNode],
-		['base', 'sew', CursorShape],
-		['base', 'sew', Size],
-		['base', 'sew', Rect],
-		['base', 'sew', Constraints],
-		['base', 'sew', Scale],
-		['base', 'sew', Column],
-		['base', 'sew', Row],
-		['base', 'sew', Padding],
-		['base', 'fabric', Theme],
-		['base', 'fabric', DrawContext],
-		['base', 'scrap', ScrapButton],
-		['base', 'scrap', ScrapPanel],
-		['base', 'scrap', Label],
-		['base', 'scrap', ScrollView],
-		['base', 'scrap', 'menu', MenuItemConfig],
-		['base', 'scrap', 'menu', MenuContext],
+	merge [[String]] is using: [
+		['base', 'sew', [SewNode, Column, Row, Padding]],
+		['base', 'scrap', [ScrapButton, ScrapPanel, Label, ScrollView]],
+		['base', 'scrap', 'menu', [MenuItemConfig, MenuContext]],
 		['base', 'wardrobe', 'file', FilePinnedLocations]
 	];
 

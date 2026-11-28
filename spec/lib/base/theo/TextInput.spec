@@ -4,10 +4,9 @@
 Class of Widget is TextInput{
 	replace [String] is namespace: ['base', 'theo'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'theo', [Widget, FocusTarget, KeyEvent, MouseEvent, TheoColor, TheoBuffer, TheoRenderer]],
-		['base', 'signal', [TextEmitter, TextCollector]],
-		['base', 'sys', as Conditional()]
+		['base', 'signal', [TextEmitter, TextCollector]]
 	];
 
 	String is text: '';

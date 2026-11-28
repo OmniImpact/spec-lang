@@ -4,10 +4,8 @@
 Class is LineStyle{
 	replace [String] is namespace: ['base', 'fabric'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'fabric', Color],
-		['base', 'fabric', StrokeStyle]
+	merge [[String]] is using: [
+		['base', 'fabric', [Color, StrokeStyle]]
 	];
 
 	Float is widthPt: 0.7;

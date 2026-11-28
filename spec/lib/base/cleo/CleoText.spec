@@ -4,29 +4,26 @@
 Class is CleoText{
 	replace [String] is namespace: ['base', 'cleo'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Ansi()],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
+	merge [[String]] is using: [
+		['base', 'sys', as Ansi()]
 	];
 
 	Function of String is repeatStr(String is s, Int is count){
 		if({ count <= 0 || s == '' }, { return ''; });
 		local String is out: '';
-		local Int is i: 0;
-		while({ i < count }, {
+		repeat(count: count, worker: {
 			out: out . s;
-			i: i + 1;
 		});
 		return out;
 	}
 
 	Function of Int is utf8SeqLen(Int is b0){
-		if({ b0 < 128 }, { return 1; });
-		if({ b0 >= 192 && b0 < 224 }, { return 2; });
-		if({ b0 >= 224 && b0 < 240 }, { return 3; });
-		if({ b0 >= 240 }, { return 4; });
-		return 1;
+		return match(when: [
+			{ b0 < 128 }:  { 1 },
+			{ b0 < 224 }:  { 2 },
+			{ b0 < 240 }:  { 3 },
+			else:          { 4 }
+		]);
 	}
 
 	Function of Int is charDisplayWidth(String is s, Int is idx, Int is len){

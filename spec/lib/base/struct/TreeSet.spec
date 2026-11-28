@@ -4,11 +4,9 @@
 Class is TreeSet of T{
 	replace [String] is namespace: ['base', 'struct'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'struct', TreeMap],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
+		['base', 'struct', TreeMap]
 	];
 
 	local TreeMap of T to Boolean is map: TreeMap();

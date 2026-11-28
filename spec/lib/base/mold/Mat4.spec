@@ -5,9 +5,7 @@
 Class is Mat4{
 	replace [String] is namespace: ['base', 'mold'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
+	merge [[String]] is using: [
 		['base', 'sys', as Cpu()],
 		['base', 'sys', as Mem()],
 		['base', 'sys', as Simd()],

@@ -4,9 +4,7 @@
 Class is OpenTypeGpos{
 	replace [String] is namespace: ['base', 'sys'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
+	merge [[String]] is using: [
 		['base', 'sys', as Mem()],
 		['base', 'struct', Array]
 	];

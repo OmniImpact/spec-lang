@@ -9,48 +9,17 @@
 Class is FileDialog{
 	replace [String] is namespace: ['base', 'wardrobe', 'file'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
-		['base', 'sys', Dir],
-		['base', 'sys', as File()],
-		['base', 'sys', Process],
-		['base', 'sys', Time],
+	merge [[String]] is using: [
+		['base', 'sys', [Dir, as File(), Process, Time]],
 		['base', 'struct', Array],
-		['base', 'signal', BoolEmitter],
-		['base', 'signal', TextEmitter],
-		['base', 'signal', SignalBag],
-		['base', 'suit', SuitWindow],
-		['base', 'suit', SuitCanvas],
-		['base', 'suit', KeyCode],
-		['base', 'suit', KeyMod],
-		['base', 'sew', SewNode],
-		['base', 'sew', FocusNav],
-		['base', 'sew', CursorShape],
-		['base', 'sew', Constraints],
-		['base', 'sew', Rect],
-		['base', 'sew', Scale],
-		['base', 'sew', Pt],
-		['base', 'sew', Column],
-		['base', 'sew', Row],
-		['base', 'sew', Padding],
-		['base', 'sew', ZStack],
+		['base', 'signal', [BoolEmitter, TextEmitter, SignalBag]],
+		['base', 'suit', [SuitWindow, SuitCanvas, KeyCode, KeyMod]],
+		['base', 'sew', [SewNode, FocusNav, CursorShape, Constraints, Rect, Scale, Pt, Column, Row, Padding, ZStack]],
 		['base', 'sew', 'grid', [GridFlexH, GridFlexPanel]],
-		['base', 'fabric', Theme],
-		['base', 'fabric', ThemePreset],
-		['base', 'fabric', DrawContext],
-		['base', 'scrap', ScrapPanel],
-		['base', 'scrap', ScrapButton],
-		['base', 'scrap', TextInput],
-		['base', 'scrap', Label],
-		['base', 'scrap', SelectDropdown],
-		['base', 'scrap', TableView],
-		['base', 'scrap', Tooltip],
-		['base', 'scrap', TextEditBridge],
-		['base', 'scrap', 'menu', MenuItemConfig],
-		['base', 'scrap', 'menu', MenuContext],
-		['base', 'wardrobe', 'file', FilePinnedLocations],
-		['base', 'wardrobe', 'file', FilePinnedPane]
+		['base', 'fabric', [Theme, ThemePreset, DrawContext]],
+		['base', 'scrap', [ScrapPanel, ScrapButton, TextInput, Label, SelectDropdown, TableView, Tooltip, TextEditBridge]],
+		['base', 'scrap', 'menu', [MenuItemConfig, MenuContext]],
+		['base', 'wardrobe', 'file', [FilePinnedLocations, FilePinnedPane]]
 	];
 
 	String is title: 'Open File';
@@ -611,11 +580,13 @@ Class is FileDialog{
 	}
 
 	local Function of Int is cursorKindOf(CursorShape is shape){
-		if({ shape == CursorShape:TEXT }, { return 1; });
-		if({ shape == CursorShape:POINTER }, { return 2; });
-		if({ shape == CursorShape:EW_RESIZE }, { return 3; });
-		if({ shape == CursorShape:NS_RESIZE }, { return 4; });
-		return 0;
+		return match(on: shape, when: [
+			DEFAULT:   { 0 },
+			TEXT:      { 1 },
+			POINTER:   { 2 },
+			EW_RESIZE: { 3 },
+			NS_RESIZE: { 4 }
+		]);
 	}
 
 	local Function is setStatus(String is msg){

@@ -5,12 +5,10 @@
 Class is TlsVerifier{
 	replace [String] is namespace: ['base', 'net', 'tls'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'math', 'crypto', X509Cert],
 		['base', 'math', 'crypto', as X509()],
-		['base', 'struct', Array],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
+		['base', 'struct', Array]
 	];
 
 	## RFC 6125 hostname matching (exact or single-label wildcard `*.domain`).

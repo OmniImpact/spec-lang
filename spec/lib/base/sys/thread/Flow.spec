@@ -5,13 +5,11 @@
 Class is Flow of T{
 	replace [String] is namespace: ['base', 'sys', 'thread'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'sys', 'thread', ThreadScope],
 		['base', 'sys', 'thread', Task],
 		['base', 'sys', 'thread', Channel],
 		['base', 'sys', as Mem()],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
 		['base', 'struct', Array]
 	];
 

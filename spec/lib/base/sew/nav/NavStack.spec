@@ -4,20 +4,10 @@
 Class of SewNode is NavStack{
 	replace [String] is namespace: ['base', 'sew', 'nav'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
-		['base', 'struct', Array],
+	merge [[String]] is using: [
 		['base', 'signal', TextEmitter],
-		['base', 'fabric', Theme],
-		['base', 'fabric', DrawContext],
 		['base', 'sew', SewNode],
-		['base', 'sew', CursorShape],
-		['base', 'sew', 'nav', NavRoute],
-		['base', 'sew', Size],
-		['base', 'sew', Rect],
-		['base', 'sew', Constraints],
-		['base', 'sew', Scale]
+		['base', 'sew', 'nav', NavRoute]
 	];
 
 	TextEmitter is route: TextEmitter(initial: '');

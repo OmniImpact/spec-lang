@@ -4,17 +4,10 @@
 Class of SewNode is TabBar{
 	replace [String] is namespace: ['base', 'scrap', 'tab'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'struct', Array],
+	merge [[String]] is using: [
 		['base', 'sew', SewNode],
-		['base', 'sew', CursorShape],
-		['base', 'sew', Size],
-		['base', 'sew', Rect],
-		['base', 'sew', Constraints],
 		['base', 'sew', DockSide],
 		['base', 'fabric', FillStyle],
-		['base', 'fabric', DrawContext],
 		['base', 'scrap', DragDropState],
 		['base', 'scrap', 'tab', TabAlign],
 		['base', 'scrap', 'tab', TabItemConfig]
@@ -129,10 +122,6 @@ Class of SewNode is TabBar{
 		:setTabs(tabs: next, activeIndex: nextActive);
 	}
 
-	local Function of Int is fontPx(){
-		local Int is px: activeScale:px(pt: activeTheme:scaledTextPt(defaultPt: 14.0));
-		return if({ px < 10 }, { 10 }, { px });
-	}
 
 	local Function of Int is tabWidthPx(Int is totalW){
 		local Int is count: tabs:length();
@@ -167,10 +156,14 @@ Class of SewNode is TabBar{
 
 	local Function of Rect is tabsAreaRect(Rect is b){
 		local Int is p: :outerPadPx();
-		if({ dockSide == DockSide:BOTTOM }, { return Rect(x: b:x, y: b:y, width: b:width, height: if({ b:height > p }, { b:height - p }, { b:height })); });
-		if({ dockSide == DockSide:LEFT }, { return Rect(x: b:x + p, y: b:y, width: if({ b:width > p }, { b:width - p }, { b:width }), height: b:height); });
-		if({ dockSide == DockSide:RIGHT }, { return Rect(x: b:x, y: b:y, width: if({ b:width > p }, { b:width - p }, { b:width }), height: b:height); });
-		return Rect(x: b:x, y: b:y + p, width: b:width, height: if({ b:height > p }, { b:height - p }, { b:height }));
+		local Int is h: if({ b:height > p }, { b:height - p }, { b:height });
+		local Int is w: if({ b:width > p }, { b:width - p }, { b:width });
+		return match(on: dockSide, when: [
+			BOTTOM: { Rect(x: b:x, y: b:y, width: b:width, height: h) },
+			LEFT:   { Rect(x: b:x + p, y: b:y, width: w, height: b:height) },
+			RIGHT:  { Rect(x: b:x, y: b:y, width: w, height: b:height) },
+			else:   { Rect(x: b:x, y: b:y + p, width: b:width, height: h) }
+		]);
 	}
 
 	local Function of Boolean is pointInCloseBtn(Int is x, Int is y, Int is tabX, Int is tabW, Rect is area){
@@ -389,7 +382,7 @@ Class of SewNode is TabBar{
 			local Rect is area: :tabsAreaRect(b: b);
 			local Int is tw: :tabWidthPx(totalW: area:width);
 			local Int is startX: :tabsStartX(area: area, tw: tw);
-			local Int is fpx: :fontPx();
+			local Int is fpx: :scaledTextPx();
 			local Int is th: ctx:measureTextHeight(pixelHeight: fpx);
 			local Int is padL: activeScale:px(pt: activeTheme:paddingPt * 1.5);
 			local Int is padR: activeScale:px(pt: activeTheme:paddingSmallPt * 2.0);

@@ -4,8 +4,7 @@
 Class is Scale{
 	replace [String] is namespace: ['base', 'sew'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
+	merge [[String]] is using: [
 		['base', 'math', Math]
 	];
 

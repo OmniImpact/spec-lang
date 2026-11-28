@@ -4,22 +4,13 @@
 Class of SewNode is TextInput{
 	replace [String] is namespace: ['base', 'scrap'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
+	merge [[String]] is using: [
 		['base', 'sys', Time],
-		['base', 'struct', Array],
 		['base', 'suit', KeyCode],
 		['base', 'sew', SewNode],
-		['base', 'sew', CursorShape],
-		['base', 'sew', Size],
-		['base', 'sew', Rect],
-		['base', 'sew', Constraints],
-		['base', 'sew', Scale],
 		['base', 'sew', Column],
 		['base', 'sew', Padding],
-		['base', 'fabric', Theme],
 		['base', 'fabric', FillStyle],
-		['base', 'fabric', DrawContext],
 		['base', 'fabric', 'svg', SvgRenderer],
 		['base', 'scrap', DropdownPopup],
 		['base', 'scrap', Clickable],
@@ -487,10 +478,6 @@ Class of SewNode is TextInput{
 		return if({ px < 10 }, { 10 }, { px });
 	}
 
-	local Function of Boolean is contains(Int is x, Int is y){
-		local Rect is b: bounds();
-		return x >= b:x && x < b:x + b:width && y >= b:y && y < b:y + b:height;
-	}
 
 	replace Function of Size is measure(Constraints is c){
 		local Int is minW: activeScale:px(pt: if({ minWidthPt > 0.0 }, { minWidthPt }, { activeTheme:inputMinWidthPt }));
@@ -603,7 +590,7 @@ Class of SewNode is TextInput{
 	}
 
 	replace Function of Boolean is onPointerMove(Int is x, Int is y){
-		local Boolean is h: :contains(x: x, y: y);
+		local Boolean is h: :containsPoint(x: x, y: y);
 		local Boolean is rbh: :rightButtonVisible() && :rightButtonRect():contains(px: x, py: y);
 		if({ h != hovered || rbh != rightBtnHovered }, {
 			:hovered: h;
@@ -625,7 +612,7 @@ Class of SewNode is TextInput{
 	replace Function of CursorShape is cursorAt(Int is x, Int is y){
 		if({ acOpen && acPopupRect:contains(px: x, py: y) }, { return CursorShape:POINTER; });
 		if({ :rightButtonVisible() && :rightButtonRect():contains(px: x, py: y) }, { return CursorShape:POINTER; });
-		if({ :contains(x: x, y: y) }, { return CursorShape:TEXT; });
+		if({ :containsPoint(x: x, y: y) }, { return CursorShape:TEXT; });
 		return CursorShape:DEFAULT;
 	}
 
@@ -633,12 +620,12 @@ Class of SewNode is TextInput{
 		if({ :rightButtonVisible() && rightButtonTooltip != '' && :rightButtonRect():contains(px: x, py: y) }, {
 			return rightButtonTooltip;
 		});
-		if({ tooltip != '' && :contains(x: x, y: y) }, { return tooltip; });
+		if({ tooltip != '' && :containsPoint(x: x, y: y) }, { return tooltip; });
 		return '';
 	}
 
 	replace Function of Boolean is onPointerClickMod(Int is x, Int is y, Int is mods: 0){
-		local Boolean is inside: :contains(x: x, y: y);
+		local Boolean is inside: :containsPoint(x: x, y: y);
 		if({ inside && :rightButtonVisible() && :rightButtonRect():contains(px: x, py: y) }, {
 			if({ clearable }, {
 				:text: '';
@@ -913,7 +900,7 @@ Class of SewNode is TextInput{
 	}
 
 	replace Function of Boolean is onRightClickMod(Int is x, Int is y, Int is mods: 0){
-		if({ !:contains(x: x, y: y) }, { return false; });
+		if({ !:containsPoint(x: x, y: y) }, { return false; });
 		local Boolean is hasSel: :hasSelection();
 		TextEditBridge:shared:openEditMenu(
 			x: x,
@@ -931,12 +918,12 @@ Class of SewNode is TextInput{
 
 	replace Function of Boolean is blocksPointerAt(Int is x, Int is y){
 		if({ acOpen && acPopupRect:contains(px: x, py: y) }, { return true; });
-		return :contains(x: x, y: y);
+		return :containsPoint(x: x, y: y);
 	}
 
 	replace Function of Boolean is closePopupsOutside(Int is x, Int is y){
 		if({ !acOpen }, { return false; });
-		if({ acPopupRect:contains(px: x, py: y) || :contains(x: x, y: y) }, { return false; });
+		if({ acPopupRect:contains(px: x, py: y) || :containsPoint(x: x, y: y) }, { return false; });
 		:acOpen: false;
 		:acHighlight: -1;
 		:acHover: -1;

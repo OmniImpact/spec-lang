@@ -9,14 +9,11 @@
 Class is ThreadScope{
 	replace [String] is namespace: ['base', 'sys', 'thread'];
 
-	replace [[String]] is using: [
-		['base', 'core', SpecError],
+	merge [[String]] is using: [
 		['base', 'sys', 'thread', Task],
 		['base', 'sys', 'thread', ThreadScopeRegistry],
 		['base', 'sys', as Thread()],
 		['base', 'sys', as Mem()],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
 		['base', 'struct', Array]
 	];
 

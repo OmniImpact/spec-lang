@@ -4,9 +4,8 @@
 Class is BorderGlyphs{
 	replace [String] is namespace: ['base', 'cleo'];
 
-	replace [[String]] is using: [
-		['base', 'cleo', BorderStyle],
-		['base', 'sys', as Conditional()]
+	merge [[String]] is using: [
+		['base', 'cleo', BorderStyle]
 	];
 
 	String is topLeft: '';

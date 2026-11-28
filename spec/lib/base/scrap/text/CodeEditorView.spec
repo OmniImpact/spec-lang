@@ -4,30 +4,14 @@
 Class of TextView is CodeEditorView{
 	replace [String] is namespace: ['base', 'scrap', 'text'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'struct', Array],
-		['base', 'signal', BoolEmitter],
-		['base', 'signal', TextEmitter],
-		['base', 'fabric', DrawContext],
-		['base', 'scrap', 'text', TextView],
-		['base', 'scrap', 'highlighter', Highlighter],
-		['base', 'scrap', 'highlighter', HighlighterSpec],
-		['base', 'scrap', 'highlighter', HighlighterMarkdown],
-		['base', 'scrap', 'highlighter', HighlighterJson],
-		['base', 'scrap', 'highlighter', HighlighterC],
-		['base', 'scrap', 'highlighter', HighlighterPython],
-		['base', 'scrap', 'highlighter', HighlighterJava],
-		['base', 'scrap', 'highlighter', HighlighterRuby],
-		['base', 'scrap', 'highlighter', HighlighterRust],
-		['base', 'scrap', 'highlighter', HighlighterJavaScript],
-		['base', 'scrap', 'highlighter', HighlighterKotlin],
-		['base', 'scrap', 'highlighter', HighlighterCss],
-		['base', 'scrap', 'highlighter', HighlighterCSharp],
-		['base', 'scrap', 'highlighter', HighlighterPhp],
-		['base', 'scrap', 'highlighter', HighlighterSql],
-		['base', 'scrap', 'highlighter', HighlighterHtml],
-		['base', 'scrap', 'highlighter', HighlighterXml]
+	merge [[String]] is using: [
+		['base', 'scrap', 'highlighter', [
+			Highlighter, HighlighterSpec, HighlighterMarkdown, HighlighterJson,
+			HighlighterC, HighlighterPython, HighlighterJava, HighlighterRuby,
+			HighlighterRust, HighlighterJavaScript, HighlighterKotlin, HighlighterCss,
+			HighlighterCSharp, HighlighterPhp, HighlighterSql, HighlighterHtml,
+			HighlighterXml
+		]]
 	];
 
 	TextEmitter is filePath: TextEmitter(initial: '');

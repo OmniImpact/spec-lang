@@ -4,8 +4,7 @@
 Class of CodeHighlighter is HighlighterPython{
 	replace [String] is namespace: ['base', 'scrap', 'highlighter'];
 
-	replace [[String]] is using: [
-		['base', 'struct', Array],
+	merge [[String]] is using: [
 		['base', 'scrap', 'highlighter', CodeHighlighter]
 	];
 

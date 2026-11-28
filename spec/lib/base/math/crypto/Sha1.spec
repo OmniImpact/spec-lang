@@ -4,10 +4,8 @@
 Class is Sha1{
 	replace [String] is namespace: ['base', 'math', 'crypto'];
 
-	replace [[String]] is using: [
-		['base', 'struct', Array],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
+	merge [[String]] is using: [
+		['base', 'struct', Array]
 	];
 
 	local Function of Int is u32(Int is x){ x & 4294967295 }

@@ -4,11 +4,7 @@
 Class of Flow is FlowH{
 	replace [String] is namespace: ['base', 'sew'];
 
-	replace [[String]] is using: [
-		['base', 'struct', Array],
-		['base', 'sew', SewNode],
-		['base', 'sew', Flow]
-	];
+	merge [[String]] is using: [];
 
 	replace Function is init(
 		Array of SewNode is children: Array(),

@@ -5,13 +5,10 @@
 Class is Tree of T{
 	replace [String] is namespace: ['base', 'struct'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'struct', Map],
 		['base', 'struct', TreeNode],
-		['base', 'sys', as Mem()],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
+		['base', 'sys', as Mem()]
 	];
 
 	local Array of TreeNode of T is rootSlot: Array();

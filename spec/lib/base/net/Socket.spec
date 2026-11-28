@@ -4,11 +4,9 @@
 Class is Socket{
 	replace [String] is namespace: ['base', 'net'];
 
-	replace [[String]] is using: [
-		['base', 'core', SpecError],
+	merge [[String]] is using: [
 		['base', 'net', NetError],
 		['base', 'struct', List],
-		['base', 'sys', as Conditional()],
 		['base', 'sys', as Mem()],
 		['base', 'sysinternal', Socket]
 	];

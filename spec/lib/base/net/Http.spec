@@ -5,8 +5,7 @@
 Class is Http{
 	replace [String] is namespace: ['base', 'net'];
 
-	replace [[String]] is using: [
-		['base', 'core', SpecError],
+	merge [[String]] is using: [
 		['base', 'net', HttpError],
 		['base', 'net', Url],
 		['base', 'net', HttpRequest],
@@ -16,12 +15,9 @@ Class is Http{
 		['base', 'net', 'tls', TlsError],
 		['base', 'sys', 'thread', ThreadScope],
 		['base', 'sys', 'thread', Task],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
 		['base', 'sys', as Mem()],
 		['base', 'struct', Array],
-		['base', 'struct', List],
-		['base', 'struct', Map]
+		['base', 'struct', List]
 	];
 
 	local Function of String is decodeChunked(String is raw){

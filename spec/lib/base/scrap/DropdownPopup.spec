@@ -4,8 +4,7 @@
 Class is DropdownPopup{
 	replace [String] is namespace: ['base', 'scrap'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
+	merge [[String]] is using: [
 		['base', 'sew', Rect],
 		['base', 'sew', Scale],
 		['base', 'fabric', Theme],

@@ -4,20 +4,11 @@
 Class of SewNode is ColorSwatchDropdown{
 	replace [String] is namespace: ['base', 'scrap'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'struct', Array],
+	merge [[String]] is using: [
 		['base', 'sew', SewNode],
-		['base', 'sew', CursorShape],
-		['base', 'sew', Size],
-		['base', 'sew', Rect],
-		['base', 'sew', Constraints],
-		['base', 'sew', Scale],
 		['base', 'sew', Column],
 		['base', 'fabric', Color],
-		['base', 'fabric', Theme],
 		['base', 'fabric', FillStyle],
-		['base', 'fabric', DrawContext],
 		['base', 'scrap', DropdownPopup],
 		['base', 'scrap', ColorSelector],
 		['base', 'scrap', ColorSwatchHistory]
@@ -166,14 +157,10 @@ Class of SewNode is ColorSwatchDropdown{
 		popupCol:bindDirty(cb: cb);
 	}
 
-	local Function of Int is fontPx(){
-		local Int is px: activeScale:px(pt: activeTheme:scaledTextPt(defaultPt: 14.0));
-		return if({ px < 10 }, { 10 }, { px });
-	}
 
 	replace Function of Size is measure(Constraints is c){
 		local Int is sw: activeScale:px(pt: 20.0);
-		local Int is fpx: :fontPx();
+		local Int is fpx: :scaledTextPx();
 		local String is sampleHex: if({ showAlpha }, { '#RRGGBBAA' }, { '#RRGGBB' });
 		local Int is tw: DrawContext:measureWidth(text: sampleHex, pixelHeight: fpx);
 		local Int is pad: activeScale:px(pt: activeTheme:paddingPt);
@@ -205,14 +192,11 @@ Class of SewNode is ColorSwatchDropdown{
 		popupCol:arrange(bounds: Rect(x: placed:x + pad, y: placed:y + pad, width: cs:width, height: cs:height));
 	}
 
-	local Function of Boolean is inRect(Rect is r, Int is x, Int is y){
-		return x >= r:x && x < r:x + r:width && y >= r:y && y < r:y + r:height;
-	}
 
 	replace Function of Boolean is blocksPointerAt(Int is x, Int is y){
 		if({ pointerTransparent }, { return false; });
 		if({ :containsPoint(x: x, y: y) }, { return true; });
-		if({ open && :inRect(r: popupRect, x: x, y: y) }, { return true; });
+		if({ open && popupRect:contains(px: x, py: y) }, { return true; });
 		return false;
 	}
 
@@ -249,7 +233,7 @@ Class of SewNode is ColorSwatchDropdown{
 			return true;
 		});
 		if({ open }, {
-			if({ :inRect(r: popupRect, x: x, y: y) }, {
+			if({ popupRect:contains(px: x, py: y) }, {
 				return popupCol:onPointerClickMod(x: x, y: y, mods: mods);
 			});
 			:open: false;
@@ -269,7 +253,7 @@ Class of SewNode is ColorSwatchDropdown{
 	}
 
 	replace Function of Boolean is onOverlayPointerClickMod(Int is x, Int is y, Int is mods: 0){
-		if({ open && :inRect(r: popupRect, x: x, y: y) }, {
+		if({ open && popupRect:contains(px: x, py: y) }, {
 			popupCol:onPointerClickMod(x: x, y: y, mods: mods);
 			return true;
 		});
@@ -277,7 +261,7 @@ Class of SewNode is ColorSwatchDropdown{
 	}
 
 	replace Function of Boolean is onOverlayPointerMove(Int is x, Int is y){
-		if({ open && :inRect(r: popupRect, x: x, y: y) }, {
+		if({ open && popupRect:contains(px: x, py: y) }, {
 			popupCol:onPointerMove(x: x, y: y);
 			return true;
 		});
@@ -287,7 +271,7 @@ Class of SewNode is ColorSwatchDropdown{
 	replace Function of Boolean is onOverlayPointerDrag(Int is x, Int is y, Int is mods: 0){
 		if({ open }, {
 			local Boolean is handled: popupCol:onPointerDrag(x: x, y: y, mods: mods);
-			if({ handled || :inRect(r: popupRect, x: x, y: y) }, {
+			if({ handled || popupRect:contains(px: x, py: y) }, {
 				return true;
 			});
 		});
@@ -297,7 +281,7 @@ Class of SewNode is ColorSwatchDropdown{
 	replace Function of Boolean is onOverlayPointerUp(Int is x, Int is y){
 		if({ open }, {
 			local Boolean is handled: popupCol:onPointerUp(x: x, y: y);
-			if({ handled || :inRect(r: popupRect, x: x, y: y) }, {
+			if({ handled || popupRect:contains(px: x, py: y) }, {
 				return true;
 			});
 		});
@@ -319,7 +303,7 @@ Class of SewNode is ColorSwatchDropdown{
 	}
 
 	replace Function of String is tooltipAt(Int is x, Int is y){
-		if({ open && :inRect(r: popupRect, x: x, y: y) }, {
+		if({ open && popupRect:contains(px: x, py: y) }, {
 			return popupCol:tooltipAt(x: x, y: y);
 		});
 		if({ tooltip != '' && :containsPoint(x: x, y: y) }, { return tooltip; });
@@ -363,7 +347,7 @@ Class of SewNode is ColorSwatchDropdown{
 		if({ bw > 0 }, {
 			ctx:strokeRect(x: sx, y: sy, w: sw, h: sw, color: activeTheme:buttonBorder, thickness: bw);
 		});
-		local Int is fpx: :fontPx();
+		local Int is fpx: :scaledTextPx();
 		local Int is th: ctx:measureTextHeight(pixelHeight: fpx);
 		local String is hexTxt: if({ showAlpha }, { color:toHexAlpha() }, { color:toHex() });
 		ctx:drawText(x: b:x + pad * 2 + sw, y: b:y + (b:height - th) / 2, text: hexTxt, color: activeTheme:textPrimary, pixelHeight: fpx);

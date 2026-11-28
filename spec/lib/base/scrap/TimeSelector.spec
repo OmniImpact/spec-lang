@@ -4,16 +4,11 @@
 Class of SewNode is TimeSelector{
 	replace [String] is namespace: ['base', 'scrap'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'sys', DateTime],
 		['base', 'sys', as DateTime()],
-		['base', 'sys', as Conditional()],
 		['base', 'sew', SewNode],
-		['base', 'sew', Size],
-		['base', 'sew', Rect],
-		['base', 'sew', Constraints],
-		['base', 'fabric', FillStyle],
-		['base', 'fabric', DrawContext]
+		['base', 'fabric', FillStyle]
 	];
 
 	DateTime is value: DateTime:now();
@@ -49,10 +44,6 @@ Class of SewNode is TimeSelector{
 		invalidate();
 	}
 
-	local Function of Int is fontPx(){
-		local Int is px: activeScale:px(pt: activeTheme:scaledTextPt(defaultPt: 14.0));
-		return if({ px < 10 }, { 10 }, { px });
-	}
 
 	local Function of Int is colW(){
 		local Int is px: activeScale:px(pt: activeTheme:scaledTextPt(defaultPt: 14.0) + activeTheme:paddingPt * 4.5);
@@ -72,9 +63,6 @@ Class of SewNode is TimeSelector{
 		return if({ n < 10 }, { '0' . (n as String) }, { n as String });
 	}
 
-	local Function of Boolean is inRect(Rect is r, Int is x, Int is y){
-		return x >= r:x && x < r:x + r:width && y >= r:y && y < r:y + r:height;
-	}
 
 	local Function of Rect is partRect(Rect is b, Int is part){
 		local Int is pad: :padPx();
@@ -91,20 +79,22 @@ Class of SewNode is TimeSelector{
 		local Int is sx: mx + cw + sepW;
 		local Int is ax: if({ showSeconds }, { sx + cw + pad }, { mx + cw + pad });
 
-		if({ part == 1 }, { return Rect(x: hx, y: yUp, width: cw, height: bh); });
-		if({ part == 2 }, { return Rect(x: hx, y: yDn, width: cw, height: bh); });
-		if({ part == 3 }, { return Rect(x: mx, y: yUp, width: cw, height: bh); });
-		if({ part == 4 }, { return Rect(x: mx, y: yDn, width: cw, height: bh); });
-		if({ part == 5 }, { return Rect(x: sx, y: yUp, width: cw, height: bh); });
-		if({ part == 6 }, { return Rect(x: sx, y: yDn, width: cw, height: bh); });
-		if({ part == 7 }, { return Rect(x: ax, y: yVal, width: cw + pad, height: bh); });
-		if({ part == 8 }, { return Rect(x: ax, y: yDn, width: cw + pad, height: bh); });
-		return Rect();
+		return match(when: [
+			{ part == 1 }: { Rect(x: hx, y: yUp, width: cw, height: bh) },
+			{ part == 2 }: { Rect(x: hx, y: yDn, width: cw, height: bh) },
+			{ part == 3 }: { Rect(x: mx, y: yUp, width: cw, height: bh) },
+			{ part == 4 }: { Rect(x: mx, y: yDn, width: cw, height: bh) },
+			{ part == 5 }: { Rect(x: sx, y: yUp, width: cw, height: bh) },
+			{ part == 6 }: { Rect(x: sx, y: yDn, width: cw, height: bh) },
+			{ part == 7 }: { Rect(x: ax, y: yVal, width: cw + pad, height: bh) },
+			{ part == 8 }: { Rect(x: ax, y: yDn, width: cw + pad, height: bh) },
+			else: { Rect() }
+		]);
 	}
 
 	local Function of Int is hitPartAt(Int is x, Int is y){
 		local Rect is b: bounds();
-		if({ x < b:x || x >= b:x + b:width || y < b:y || y >= b:y + b:height }, { return 0; });
+		if({ !b:contains(px: x, py: y) }, { return 0; });
 		local Int is p: 1;
 		local Int is maxP: 8;
 		while({ p <= maxP }, {
@@ -135,7 +125,7 @@ Class of SewNode is TimeSelector{
 	local Function is drawBtn(DrawContext is ctx, Rect is r, String is lbl, Boolean is hov, Boolean is sel: false){
 		local Int is btnPx: activeTheme:buttonBorderPx(scaleFactor: activeScale:factor);
 		local Int is radPx: activeScale:px(pt: activeTheme:buttonCornerRadiusPt);
-		local Int is fpx: :fontPx();
+		local Int is fpx: :scaledTextPx();
 		local Int is th: ctx:measureTextHeight(pixelHeight: fpx);
 		ctx:drawStyledBoxFill(
 			x: r:x, y: r:y, w: r:width, h: r:height,
@@ -155,7 +145,7 @@ Class of SewNode is TimeSelector{
 		local Int is bh: :btnH();
 		local Int is gap: pad / 2;
 		if({ gap < 2 }, { gap: 2; });
-		local Int is fpx: :fontPx();
+		local Int is fpx: :scaledTextPx();
 		local Int is th: ctx:measureTextHeight(pixelHeight: fpx);
 		local Int is radPx: activeScale:px(pt: activeTheme:buttonCornerRadiusPt);
 		local Int is panelPx: activeTheme:panelBorderPx(scaleFactor: activeScale:factor);

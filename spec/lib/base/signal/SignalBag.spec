@@ -4,9 +4,8 @@
 Class is SignalBag{
 	replace [String] is namespace: ['base', 'signal'];
 
-	replace [[String]] is using: [
-		['base', 'signal', [Emitter, Collector]],
-		['base', 'sys', as Conditional()]
+	merge [[String]] is using: [
+		['base', 'signal', [Emitter, Collector]]
 	];
 
 	[String] is slots: [];

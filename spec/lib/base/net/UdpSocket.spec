@@ -4,14 +4,11 @@
 Class is UdpSocket{
 	replace [String] is namespace: ['base', 'net'];
 
-	replace [[String]] is using: [
-		['base', 'core', SpecError],
+	merge [[String]] is using: [
 		['base', 'net', NetError],
 		['base', 'net', Socket],
 		['base', 'net', UdpPacket],
 		['base', 'struct', List],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
 		['base', 'sys', as Mem()]
 	];
 
