@@ -6,6 +6,7 @@ Class is EditorViewModel{
 
 	replace [[String]] is using: [
 		['base', 'sys', as Conditional()],
+		['base', 'sys', as Loops()],
 		['base', 'sys', as File()],
 		['base', 'sys', as Process()],
 		['base', 'struct', Array],
@@ -124,12 +125,10 @@ Class is EditorViewModel{
 	local Function is syncTabs(){
 		if({ !hasBoundTabBar }, { return; });
 		local Array of TabItemConfig is items: Array();
-		local Int is i: 0;
-		while({ i < documents:length() }, {
+		times(count: documents:length(), worker: local Function(Int is i){
 			local EditorModel is d: documents:get(index: i);
 			local String is tid: if({ d:filePath != '' }, { d:filePath }, { SpecEditStrings:UNTITLED . ':' . i });
 			items:add(item: TabItemConfig(id: tid, label: d:documentName, closable: true, dirty: d:dirty));
-			i: i + 1;
 		});
 		boundTabBar:setTabs(tabs: items, activeIndex: activeDocIdx);
 	}
@@ -181,9 +180,7 @@ Class is EditorViewModel{
 			onClick: local Function(){ :setDocumentLanguage(langId: 'plain'); }
 		));
 		local Array of Highlighter is registered: boundCodeEditor:registeredHighlighters();
-		local Int is i: 0;
-		while({ i < registered:length() }, {
-			local Highlighter is h: registered:get(index: i);
+		registered:each(action: local Function(Highlighter is h){
 			local String is lid: h:languageId();
 			items:add(item: MenuItemConfig(
 				id: 'syntax_' . lid,
@@ -192,7 +189,6 @@ Class is EditorViewModel{
 				kind: MenuItemKind:RADIO,
 				onClick: local Function(){ :setDocumentLanguage(langId: lid); }
 			));
-			i: i + 1;
 		});
 		contextMenu:open(x: x, y: y, items: items);
 	}
@@ -460,9 +456,7 @@ Class is EditorViewModel{
 	Function is openFiles(Array of String is paths){
 		fileDialogOpen:emit(value: false);
 		if({ paths:length() == 0 }, { return; });
-		local Int is pIdx: 0;
-		while({ pIdx < paths:length() }, {
-			local String is path: paths:get(index: pIdx);
+		paths:each(action: local Function(String is path){
 			local Int is existingIdx: -1;
 			local Int is k: 0;
 			while({ k < documents:length() && existingIdx < 0 }, {
@@ -497,7 +491,6 @@ Class is EditorViewModel{
 					:activateDocument(idx: documents:length() - 1);
 				});
 			});
-			pIdx: pIdx + 1;
 		});
 	}
 
@@ -510,12 +503,10 @@ Class is EditorViewModel{
 		if({ fromIdx < 0 || fromIdx >= n || toIdx < 0 || toIdx >= n || fromIdx == toIdx }, { return; });
 		local EditorModel is moved: documents:get(index: fromIdx);
 		local Array of EditorModel is nextDocs: Array();
-		local Int is i: 0;
-		while({ i < n }, {
+		times(count: n, worker: local Function(Int is i){
 			if({ i == toIdx && toIdx < fromIdx }, { nextDocs:add(item: moved); });
 			if({ i != fromIdx }, { nextDocs:add(item: documents:get(index: i)); });
 			if({ i == toIdx && toIdx > fromIdx }, { nextDocs:add(item: moved); });
-			i: i + 1;
 		});
 		documents: nextDocs;
 		if({ activeDocIdx == fromIdx }, {
@@ -536,15 +527,7 @@ Class is EditorViewModel{
 			:closeAllTabs();
 			return;
 		});
-		local Array of EditorModel is nextDocs: Array();
-		local Int is i: 0;
-		while({ i < documents:length() }, {
-			if({ i != index }, {
-				nextDocs:add(item: documents:get(index: i));
-			});
-			i: i + 1;
-		});
-		documents: nextDocs;
+		documents:removeAt(index: index);
 		local Int is nextActive: activeDocIdx;
 		if({ index < activeDocIdx }, {
 			nextActive: activeDocIdx - 1;

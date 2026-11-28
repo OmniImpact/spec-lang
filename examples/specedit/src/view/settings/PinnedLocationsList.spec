@@ -6,6 +6,7 @@ Class of SewNode is PinnedLocationsList{
 
 	replace [[String]] is using: [
 		['base', 'sys', as Conditional()],
+		['base', 'sys', as Loops()],
 		['base', 'sew', SewNode],
 		['base', 'sew', Size],
 		['base', 'sew', Rect],
@@ -88,8 +89,7 @@ Class of SewNode is PinnedLocationsList{
 		local Int is dotGap: dotSz + activeScale:px(pt: 2.0);
 		local Int is gripW: dotGap * 2 + pad;
 
-		local Int is i: 0;
-		while({ i < count }, {
+		times(count: count, worker: local Function(Int is i){
 			local Int is ry: b:y + i * rh;
 			local Boolean is isDragged: (i == dragFromIdx);
 			if({ isDragged }, {
@@ -103,14 +103,10 @@ Class of SewNode is PinnedLocationsList{
 			local Int is gx: b:x + pad / 2;
 			local Int is gy: ry + (rh - dotGap * 2 - dotSz) / 2;
 			local Int is gCol: if({ isDragged || i == hoverRow }, { activeTheme:textPrimary }, { activeTheme:textMuted });
-			local Int is r: 0;
-			while({ r < 3 }, {
-				local Int is cIdx: 0;
-				while({ cIdx < 2 }, {
+			times(count: 3, worker: local Function(Int is r){
+				times(count: 2, worker: local Function(Int is cIdx){
 					ctx:fillRect(x: gx + cIdx * dotGap, y: gy + r * dotGap, w: dotSz, h: dotSz, color: gCol);
-					cIdx: cIdx + 1;
 				});
-				r: r + 1;
 			});
 
 			## Label: Name (Path)
@@ -152,7 +148,6 @@ Class of SewNode is PinnedLocationsList{
 			if({ i + 1 < count && linePx > 0 }, {
 				ctx:fillRect(x: b:x, y: ry + rh - linePx, w: b:width, h: linePx, color: activeTheme:toolbarBorder);
 			});
-			i: i + 1;
 		});
 
 		## Insertion indicator when dragging to reorder

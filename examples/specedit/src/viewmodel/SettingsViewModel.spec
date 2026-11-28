@@ -62,12 +62,7 @@ Class is SettingsViewModel{
 	}
 
 	local Function is notifyRefresh(){
-		local Int is i: 0;
-		while({ i < viewRefreshListeners:length() }, {
-			local Function is cb: viewRefreshListeners:get(index: i);
-			cb();
-			i: i + 1;
-		});
+		viewRefreshListeners:each(action: local Function(Function is cb){ cb(); });
 	}
 
 	Function of Theme is currentTheme(){

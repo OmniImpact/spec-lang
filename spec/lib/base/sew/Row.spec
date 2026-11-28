@@ -17,10 +17,12 @@ Class of MultiChildNode is Row{
 
 	Array of Boolean is flexFlags: Array();
 	Float is gapPt: 0.0;
+	Boolean is centerY: true;
 
-	replace Function is init(Array of SewNode is children: Array(), Float is gapPt: 0.0, Array of Boolean is flexFlags: Array()){
+	replace Function is init(Array of SewNode is children: Array(), Float is gapPt: 0.0, Array of Boolean is flexFlags: Array(), Boolean is centerY: true){
 		:children: children;
 		:gapPt: gapPt;
+		:centerY: centerY;
 		if({ flexFlags:length() == children:length() }, {
 			:flexFlags: flexFlags;
 		}, {
@@ -90,7 +92,7 @@ Class of MultiChildNode is Row{
 			local Boolean is isFlex: i < flexFlags:length() && flexFlags:get(index: i);
 			local Int is h: if({ isFlex }, { bounds:height }, { ch:desiredSize:height });
 			if({ h > bounds:height }, { h: bounds:height; });
-			local Int is cy: if({ isFlex }, { bounds:y }, { bounds:y + (bounds:height - h) / 2 });
+			local Int is cy: if({ isFlex || !centerY }, { bounds:y }, { bounds:y + (bounds:height - h) / 2 });
 			ch:arrange(bounds: Rect(x: curX, y: cy, width: w, height: h));
 			curX: curX + w + gapPx;
 		});

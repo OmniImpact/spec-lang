@@ -63,12 +63,7 @@ Class of Dialog is SettingsDialogView{
 	}
 
 	local Function of Int is routeIndex(String is routeName){
-		local Int is i: 0;
-		while({ i < categoryRoutes:length() }, {
-			if({ categoryRoutes:get(index: i) == routeName }, { return i; });
-			i: i + 1;
-		});
-		return 0;
+		return categoryRoutes:indexOf(search: routeName, default: 0);
 	}
 
 	local Function of SewNode is buildContent(){
@@ -85,17 +80,26 @@ Class of Dialog is SettingsDialogView{
 			segmented: true,
 			options: Array(['Appearance', 'Locations', 'Interface']),
 			selectedIndex: :routeIndex(routeName: vm:selectedRoute:current()),
-			itemMinWidthPt: 112.0,
+			itemMinWidthPt: 96.0,
 			itemHeightPt: 24.0,
 			onSelect: local Function(Int is idx){
 				vm:selectRoute(routeName: categoryRoutes:get(index: idx));
 			}
 		);
 
-		local Row is bodyRow: Row(
-			gapPt: 12.0,
+		local Column is sidebarCol: Column(
+			gapPt: 4.0,
 			children: Array([
-				Column(children: Array([categorySection])),
+				Label(text: 'SETTINGS', style: TextStyle:OVERLINE, muted: true) as SewNode,
+				categorySection as SewNode
+			])
+		);
+
+		local Row is bodyRow: Row(
+			gapPt: 6.0,
+			centerY: false,
+			children: Array([
+				sidebarCol,
 				Frame(padPt: 0.0, fillBg: true, child: navStack)
 			]),
 			flexFlags: Array([false, true])

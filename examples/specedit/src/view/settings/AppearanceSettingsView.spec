@@ -58,10 +58,8 @@ Class is AppearanceSettingsView{
 	Function of SewNode is build(){
 		local Array of ThemePreset is presets: Theme:presets();
 		local Array of String is themeLabels: Array();
-		local Int is ti: 0;
-		while({ ti < presets:length() }, {
-			themeLabels:add(item: Theme:presetLabel(preset: presets:get(index: ti)));
-			ti: ti + 1;
+		presets:each(action: local Function(ThemePreset is p){
+			themeLabels:add(item: Theme:presetLabel(preset: p));
 		});
 		:themeSection: SectionH(
 			segmented: true,
@@ -127,10 +125,8 @@ Class is AppearanceSettingsView{
 		);
 
 		local Array of String is zoomLabels: Array();
-		local Int is zi: 0;
-		while({ zi < zoomValues:length() }, {
-			zoomLabels:add(item: (zoomValues:get(index: zi) as String) . '%');
-			zi: zi + 1;
+		zoomValues:each(action: local Function(Int is z){
+			zoomLabels:add(item: (z as String) . '%');
 		});
 		:zoomSection: SectionH(
 			segmented: true,
