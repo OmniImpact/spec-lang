@@ -15,13 +15,14 @@ Class is SettingsModel{
 		['base', 'data', JsonNumber],
 		['base', 'data', JsonBool],
 		['base', 'fabric', Theme],
-		['base', 'fabric', ThemePreset]
+		['base', 'fabric', ThemePreset],
+		['specedit', 'util', SpecEditNumerics]
 	];
 
 	ThemePreset is themePreset: ThemePreset:LIGHT;
-	Float is docTextDeltaPt: 0.0;
-	Float is baseTextPt: 10.0;
-	Int is uiZoomPct: 100;
+	Float is docTextDeltaPt: SpecEditNumerics:DOC_DELTA_DEFAULT_PT;
+	Float is baseTextPt: SpecEditNumerics:BASE_TEXT_DEFAULT_PT;
+	Int is uiZoomPct: SpecEditNumerics:DEFAULT_UI_ZOOM_PCT;
 	Boolean is defaultMonospace: false;
 	Boolean is defaultWrap: false;
 	Boolean is defaultShowFileTree: true;
@@ -54,10 +55,10 @@ Class is SettingsModel{
 		], default: {});
 		local String is presetStr: j:getString(obj: obj, key: 'theme', default: 'light');
 		:themePreset: Theme:presetFromString(name: presetStr);
-		:docTextDeltaPt: j:getFloat(obj: obj, key: 'docTextDeltaPt', default: 0.0);
-		local Float is bpt: j:getFloat(obj: obj, key: 'baseTextPt', default: 10.0);
-		:baseTextPt: if({ bpt < 8.0 }, { 8.0 }, { if({ bpt > 20.0 }, { 20.0 }, { bpt }) });
-		local Int is zp: j:getInt(obj: obj, key: 'uiZoomPct', default: 100);
+		:docTextDeltaPt: j:getFloat(obj: obj, key: 'docTextDeltaPt', default: SpecEditNumerics:DOC_DELTA_DEFAULT_PT);
+		local Float is bpt: j:getFloat(obj: obj, key: 'baseTextPt', default: SpecEditNumerics:BASE_TEXT_DEFAULT_PT);
+		:baseTextPt: if({ bpt < SpecEditNumerics:BASE_TEXT_MIN_PT }, { SpecEditNumerics:BASE_TEXT_MIN_PT }, { if({ bpt > SpecEditNumerics:BASE_TEXT_MAX_PT }, { SpecEditNumerics:BASE_TEXT_MAX_PT }, { bpt }) });
+		local Int is zp: j:getInt(obj: obj, key: 'uiZoomPct', default: SpecEditNumerics:DEFAULT_UI_ZOOM_PCT);
 		if({ zp == 70 || zp == 100 || zp == 115 || zp == 130 }, {
 			:uiZoomPct: zp;
 		}, {

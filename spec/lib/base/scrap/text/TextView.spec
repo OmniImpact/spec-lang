@@ -28,6 +28,7 @@ Class of SewNode is TextView{
 	BoolEmitter is wrap: BoolEmitter(initial: false);
 	BoolEmitter is lineNumbers: BoolEmitter(initial: false);
 	BoolEmitter is monospace: BoolEmitter(initial: false);
+	BoolEmitter is readOnly: BoolEmitter(initial: false);
 	TextEmitter is cursorStatus: TextEmitter(initial: 'Ln 1, Col 1');
 	Function is onTextChange: local Function(String is _next){};
 	Function is onRightClickMenu: local Function(Int is _x, Int is _y){};
@@ -70,6 +71,7 @@ Class of SewNode is TextView{
 		BoolEmitter is wrap: BoolEmitter(initial: false),
 		BoolEmitter is lineNumbers: BoolEmitter(initial: false),
 		BoolEmitter is monospace: BoolEmitter(initial: false),
+		BoolEmitter is readOnly: BoolEmitter(initial: false),
 		TextEmitter is cursorStatus: TextEmitter(initial: 'Ln 1, Col 1'),
 		Function is onTextChange: local Function(String is _next){},
 		Function is onRightClickMenu: local Function(Int is _x, Int is _y){},
@@ -83,6 +85,7 @@ Class of SewNode is TextView{
 			wrap: wrap,
 			lineNumbers: lineNumbers,
 			monospace: monospace,
+			readOnly: readOnly,
 			cursorStatus: cursorStatus,
 			onTextChange: onTextChange,
 			onRightClickMenu: onRightClickMenu,
@@ -98,6 +101,7 @@ Class of SewNode is TextView{
 		BoolEmitter is wrap: BoolEmitter(initial: false),
 		BoolEmitter is lineNumbers: BoolEmitter(initial: false),
 		BoolEmitter is monospace: BoolEmitter(initial: false),
+		BoolEmitter is readOnly: BoolEmitter(initial: false),
 		TextEmitter is cursorStatus: TextEmitter(initial: 'Ln 1, Col 1'),
 		Function is onTextChange: local Function(String is _next){},
 		Function is onRightClickMenu: local Function(Int is _x, Int is _y){},
@@ -110,6 +114,7 @@ Class of SewNode is TextView{
 		:wrap: wrap;
 		:lineNumbers: lineNumbers;
 		:monospace: monospace;
+		:readOnly: readOnly;
 		:cursorStatus: cursorStatus;
 		:onTextChange: onTextChange;
 		:onRightClickMenu: onRightClickMenu;
@@ -848,6 +853,7 @@ Class of SewNode is TextView{
 	}
 
 	local Function is replaceSelection(String is replacement){
+		if({ readOnly:current() }, { return; });
 		local Int is sl: cursorLine;
 		local Int is sc: cursorCol;
 		local Int is el: cursorLine;
@@ -944,6 +950,7 @@ Class of SewNode is TextView{
 
 	## Cuts the active selection into the clipboard buffer and removes it.
 	Function of String is cutSelection(){
+		if({ readOnly:current() }, { return ''; });
 		local String is sel: :selectedText();
 		if({ sel == '' }, { return ''; });
 		clipboardText: sel;
@@ -956,6 +963,7 @@ Class of SewNode is TextView{
 
 	## Pastes [clip] (or the system/internal clipboard when empty) at the cursor/selection.
 	Function is pasteText(String is clip: ''){
+		if({ readOnly:current() }, { return; });
 		local String is src: clip;
 		if({ src == '' }, {
 			local Function of String is readFn: onClipboardRead;
@@ -1351,7 +1359,7 @@ Class of SewNode is TextView{
 	}
 
 	replace Function of Boolean is onText(String is ch, Int is mods){
-		if({ !focused }, { return false; });
+		if({ !focused || readOnly:current() }, { return false; });
 		if({ (mods & 2) != 0 || (mods & 4) != 0 || (mods & 8) != 0 }, { return false; });
 		if({ ch == '' }, { return false; });
 		:replaceSelection(replacement: ch);

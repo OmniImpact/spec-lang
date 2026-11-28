@@ -6,7 +6,9 @@ Class is SpecEditStrings{
 
 	replace [[String]] is using: [
 		['base', 'sys', Conditional],
-		['base', 'sys', Loops]
+		['base', 'sys', Loops],
+		['base', 'struct', Array],
+		['specedit', 'util', SettingsCategory]
 	];
 
 	held String is APP_NAME: 'SpecEdit';
@@ -68,6 +70,121 @@ Class is SpecEditStrings{
 	held String is ITEM_CLOSE_OTHERS_LABEL: 'Close Others';
 	held String is ITEM_CLOSE_ALL_ID: 'close_all';
 	held String is ITEM_CLOSE_ALL_LABEL: 'Close All';
+
+	held String is PIN_LOCATION_DIALOG_TITLE: 'Select Location to Pin';
+
+	held String is SYNTAX_PLAIN_ID: 'plain';
+	held String is SYNTAX_PLAIN_LABEL: 'Plain Text';
+	held String is SYNTAX_MENU_AUTO_ID: 'syntax_auto';
+	held String is SYNTAX_MENU_PLAIN_ID: 'syntax_plain';
+	held String is SYNTAX_MENU_PREFIX: 'syntax_';
+	held String is SYNTAX_AUTO_PREFIX: 'Auto-Detect (';
+	held String is SYNTAX_AUTO_SUFFIX: ')';
+
+	held String is SETTINGS_TITLE: 'Settings';
+	held String is SETTINGS_EYEBROW: 'SETTINGS';
+	held String is SETTINGS_ROUTE_APPEARANCE: 'appearance';
+	held String is SETTINGS_ROUTE_LOCATIONS: 'locations';
+	held String is SETTINGS_ROUTE_INTERFACE: 'interface';
+	held String is SETTINGS_LABEL_APPEARANCE: 'Appearance';
+	held String is SETTINGS_LABEL_LOCATIONS: 'Locations';
+	held String is SETTINGS_LABEL_INTERFACE: 'Interface';
+	held String is SETTINGS_FOOTER_HINT: 'Changes apply immediately and are saved automatically.';
+	held String is SETTINGS_CLOSE_LABEL: 'Close';
+	held String is SETTINGS_CLOSE_TOOLTIP: 'Close Settings dialog (Esc)';
+
+	held String is UNIT_PERCENT: '%';
+	held String is UNIT_PT_SUFFIX: ' pt';
+	held String is BTN_RESET: 'Reset';
+	held String is BTN_RESET_ALL: 'Reset All';
+	held String is BTN_REMOVE: 'Remove';
+	held String is BTN_PIN_CURRENT: 'Pin Current Folder';
+	held String is BTN_ADD_LOCATION: 'Add Location...';
+
+	held String is SECTION_THEME_SCALE: 'Theme & Scale';
+	held String is SECTION_TYPOGRAPHY: 'Typography';
+	held String is SECTION_PINNED_LOCATIONS: 'Pinned Locations';
+	held String is SECTION_INTERFACE_DEFAULTS: 'Editor & Workspace Defaults';
+
+	held String is LABEL_COLOR_THEME: 'Color Theme';
+	held String is DESC_COLOR_THEME: 'Switch between light and dark palettes';
+	held String is LABEL_UI_ZOOM: 'UI Zoom';
+	held String is DESC_UI_ZOOM: 'Scale interface controls and spacing';
+	held String is LABEL_DOC_FONT_OFFSET: 'Document Font Offset';
+	held String is DESC_DOC_FONT_OFFSET: 'Relative to default editor font size';
+	held String is TOOLTIP_DOC_FONT_OFFSET: 'Adjust editor font size offset (-6 to +16 pt)';
+	held String is TOOLTIP_RESET_DOC_FONT: 'Reset document font offset to 0 pt';
+	held String is LABEL_UI_FONT_SIZE: 'Interface Font Size';
+	held String is DESC_UI_FONT_SIZE: 'Default theme text size in points';
+	held String is TOOLTIP_UI_FONT_SIZE: 'Set base UI font size in points (8 to 20 pt)';
+	held String is TOOLTIP_RESET_UI_FONT: 'Reset default theme text size to 10 pt';
+	held String is TOOLTIP_RESET_APPEARANCE: 'Restore all appearance settings to defaults';
+
+	held String is TOOLTIP_PIN_CURRENT: 'Pin the currently open folder to quick-access locations';
+	held String is TOOLTIP_ADD_LOCATION: 'Browse for a folder to pin';
+	held String is HINT_REORDER_PINNED: 'Drag a row by its gripper handle to reorder pinned folders.';
+
+	held String is LABEL_DEFAULT_MONO: 'Default Monospace Font';
+	held String is DESC_DEFAULT_MONO: 'Use a fixed-width font for newly opened documents';
+	held String is TOOLTIP_DEFAULT_MONO: 'Use monospace font by default for new documents';
+	held String is LABEL_DEFAULT_WRAP: 'Default Word Wrap';
+	held String is DESC_DEFAULT_WRAP: 'Wrap long lines to fit the editor viewport width';
+	held String is TOOLTIP_DEFAULT_WRAP: 'Enable word wrapping by default for new documents';
+	held String is LABEL_SHOW_TREE: 'Show File Tree on Startup';
+	held String is DESC_SHOW_TREE: 'Open the workspace file tree sidebar when launching';
+	held String is TOOLTIP_SHOW_TREE: 'Show the file tree sidebar on startup';
+
+	held String is CONFLICT_BANNER_PREFIX: 'File changed on disk: ';
+	held String is CONFLICT_BANNER_SUFFIX: ' (read-only)';
+	held String is CONFLICT_BTN_RELOAD: 'Reload From Disk';
+	held String is CONFLICT_BTN_OVERWRITE: 'Overwrite Disk';
+	held String is CONFLICT_BTN_OPEN_NEW: 'Open As New';
+	held String is CONFLICT_RELOAD_TITLE: 'Confirm Reload From Disk';
+	held String is CONFLICT_RELOAD_MSG_PREFIX: 'Reload "';
+	held String is CONFLICT_RELOAD_MSG_SUFFIX: '" from disk? Unsaved editor changes will be overwritten.';
+	held String is CONFLICT_RELOAD_CONFIRM: 'Reload';
+	held String is CONFLICT_OVERWRITE_TITLE: 'Confirm Overwrite Disk';
+	held String is CONFLICT_OVERWRITE_MSG_PREFIX: 'Overwrite "';
+	held String is CONFLICT_OVERWRITE_MSG_SUFFIX: '" on disk? External changes will be overwritten.';
+	held String is CONFLICT_OVERWRITE_CONFIRM: 'Overwrite';
+	held String is CONFLICT_OPEN_NEW_TITLE: 'Opened in Background Tab';
+	held String is CONFLICT_OPEN_NEW_MSG_PREFIX: 'Your changes to "';
+	held String is CONFLICT_OPEN_NEW_MSG_SUFFIX: '" were copied to a new background tab, and the file was reloaded from disk.';
+	held String is CONFLICT_CANCEL: 'Cancel';
+	held String is CONFLICT_OK: 'OK';
+	held String is COPY_SUFFIX: ' (Unsaved)';
+
+	held Function of Array of SettingsCategory is settingsCategories(){
+		return Array([
+			SettingsCategory:APPEARANCE,
+			SettingsCategory:LOCATIONS,
+			SettingsCategory:INTERFACE
+		]);
+	}
+
+	held Function of String is settingsCategoryRoute(SettingsCategory is cat){
+		Conditional:if(check: { cat == SettingsCategory:LOCATIONS }, then: { return SpecEditStrings:SETTINGS_ROUTE_LOCATIONS; });
+		Conditional:if(check: { cat == SettingsCategory:INTERFACE }, then: { return SpecEditStrings:SETTINGS_ROUTE_INTERFACE; });
+		return SpecEditStrings:SETTINGS_ROUTE_APPEARANCE;
+	}
+
+	held Function of String is settingsCategoryLabel(SettingsCategory is cat){
+		Conditional:if(check: { cat == SettingsCategory:LOCATIONS }, then: { return SpecEditStrings:SETTINGS_LABEL_LOCATIONS; });
+		Conditional:if(check: { cat == SettingsCategory:INTERFACE }, then: { return SpecEditStrings:SETTINGS_LABEL_INTERFACE; });
+		return SpecEditStrings:SETTINGS_LABEL_APPEARANCE;
+	}
+
+	held Function of Int is settingsCategoryIndex(String is routeName){
+		Conditional:if(check: { routeName == SpecEditStrings:SETTINGS_ROUTE_LOCATIONS }, then: { return 1; });
+		Conditional:if(check: { routeName == SpecEditStrings:SETTINGS_ROUTE_INTERFACE }, then: { return 2; });
+		return 0;
+	}
+
+	held Function of Boolean is isValidSettingsRoute(String is routeName){
+		return routeName == SpecEditStrings:SETTINGS_ROUTE_APPEARANCE ||
+			routeName == SpecEditStrings:SETTINGS_ROUTE_LOCATIONS ||
+			routeName == SpecEditStrings:SETTINGS_ROUTE_INTERFACE;
+	}
 
 	held Function of String is baseTitle(String is documentName){
 		SpecEditStrings:APP_NAME . SpecEditStrings:TITLE_SEP . documentName

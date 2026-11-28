@@ -5,7 +5,7 @@ Class of SpecUnitTest is TestScrapWidgets{
 		['specunit', [SpecUnitTest, as Assert()]],
 		['base', 'sys', as Conditional()],
 		['base', 'sys', as Mem()],
-		['base', 'signal', TextEmitter],
+		['base', 'signal', [TextEmitter, BoolEmitter]],
 		['base', 'suit', [KeyCode, KeyMod, SuitCanvas]],
 		['base', 'fabric', [DrawContext, Color, Theme, ThemePreset]],
 		['base', 'sew', [Rect, Constraints, Size, CursorShape, Scale, Row, ZStack]],
@@ -181,6 +181,25 @@ Class of SpecUnitTest is TestScrapWidgets{
 		Assert:isTrue(zs:onPointerClickMod(x: 60, y: 60, mods: 0));
 		Assert:areEqualInt(1, clicked);
 		Assert:isFalse(mc:isOpen);
+	}
+
+	Function is testTextViewReadOnlyBlocksEdits(){
+		local BoolEmitter is ro: BoolEmitter(initial: false);
+		local TextView is tv: TextView(text: TextEmitter(initial: 'hello'), readOnly: ro);
+		tv:setFocused(next: true);
+		Assert:isTrue(tv:onText(ch: '!', mods: 0));
+		Assert:areEqualString('!hello', tv:text:current());
+		ro:emit(value: true);
+		Assert:isFalse(tv:onText(ch: 'X', mods: 0));
+		Assert:areEqualString('!hello', tv:text:current());
+		tv:pasteText(clip: 'ZZ');
+		Assert:areEqualString('!hello', tv:text:current());
+		tv:selectAll();
+		Assert:areEqualString('', tv:cutSelection());
+		Assert:areEqualString('!hello', tv:text:current());
+		ro:emit(value: false);
+		Assert:isTrue(tv:onText(ch: '>', mods: 0));
+		Assert:areEqualString('>', tv:text:current());
 	}
 
 	Function is testSliderKeyNavigationAndNoopGuard(){

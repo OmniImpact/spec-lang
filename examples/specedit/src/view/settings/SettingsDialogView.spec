@@ -21,6 +21,9 @@ Class of Dialog is SettingsDialogView{
 		['base', 'scrap', ScrollView],
 		['base', 'scrap', Frame],
 		['base', 'scrap', SectionV],
+		['specedit', 'util', SettingsCategory],
+		['specedit', 'util', SpecEditNumerics],
+		['specedit', 'util', SpecEditStrings],
 		['specedit', 'viewmodel', SettingsViewModel],
 		['specedit', 'view', 'settings', AppearanceSettingsView],
 		['specedit', 'view', 'settings', LocationsSettingsView],
@@ -31,18 +34,18 @@ Class of Dialog is SettingsDialogView{
 	AppearanceSettingsView is appearanceView: AppearanceSettingsView(vm: SettingsViewModel());
 	LocationsSettingsView is locationsView: LocationsSettingsView(vm: SettingsViewModel());
 	InterfaceSettingsView is interfaceView: InterfaceSettingsView(vm: SettingsViewModel());
-	Array of String is categoryRoutes: Array(['appearance', 'locations', 'interface']);
+	Array of SettingsCategory is categories: SpecEditStrings:settingsCategories();
 	SectionV is categorySection: SectionV();
 	NavStack is navStack: NavStack();
 
 	replace Function is init(SettingsViewModel is vm){
 		:vm: vm;
-		:title: 'Settings';
+		:title: SpecEditStrings:SETTINGS_TITLE;
 		:open: vm:open;
-		:widthPt: 580.0;
-		:heightPt: 400.0;
-		:minWidthPt: 480.0;
-		:minHeightPt: 320.0;
+		:widthPt: SpecEditNumerics:SETTINGS_WIDTH_PT;
+		:heightPt: SpecEditNumerics:SETTINGS_HEIGHT_PT;
+		:minWidthPt: SpecEditNumerics:SETTINGS_MIN_WIDTH_PT;
+		:minHeightPt: SpecEditNumerics:SETTINGS_MIN_HEIGHT_PT;
 		:hasContent: true;
 		:appearanceView: AppearanceSettingsView(vm: vm);
 		:locationsView: LocationsSettingsView(vm: vm);
@@ -50,6 +53,8 @@ Class of Dialog is SettingsDialogView{
 		:categorySection: SectionV();
 		:navStack: NavStack();
 		:content: :buildContent();
+		# Drain one deferred SettingsViewModel apply callback per frame tick so theme/zoom
+		# updates run safely outside widget pointer/input dispatch.
 		:onTick: local Function(Int is _ms){
 			if({ vm:stepPending() }, {
 				:isDirty: true;
@@ -63,40 +68,46 @@ Class of Dialog is SettingsDialogView{
 	}
 
 	local Function of Int is routeIndex(String is routeName){
-		return categoryRoutes:indexOf(search: routeName, default: 0);
+		return SpecEditStrings:settingsCategoryIndex(routeName: routeName);
 	}
 
 	local Function of SewNode is buildContent(){
 		:navStack: NavStack(
 			route: vm:selectedRoute,
 			routes: Array([
-				NavRoute(name: 'appearance', child: ScrollView(child: Padding(useThemePad: true, child: appearanceView:build()))),
-				NavRoute(name: 'locations', child: ScrollView(child: Padding(useThemePad: true, child: locationsView:build()))),
-				NavRoute(name: 'interface', child: ScrollView(child: Padding(useThemePad: true, child: interfaceView:build())))
+				NavRoute(name: SpecEditStrings:SETTINGS_ROUTE_APPEARANCE, child: ScrollView(child: Padding(useThemePad: true, child: appearanceView:build()))),
+				NavRoute(name: SpecEditStrings:SETTINGS_ROUTE_LOCATIONS, child: ScrollView(child: Padding(useThemePad: true, child: locationsView:build()))),
+				NavRoute(name: SpecEditStrings:SETTINGS_ROUTE_INTERFACE, child: ScrollView(child: Padding(useThemePad: true, child: interfaceView:build())))
 			])
 		);
 
+		local Array of String is catLabels: Array();
+		categories:each(action: local Function(SettingsCategory is cat){
+			catLabels:add(item: SpecEditStrings:settingsCategoryLabel(cat: cat));
+		});
 		:categorySection: SectionV(
 			segmented: true,
-			options: Array(['Appearance', 'Locations', 'Interface']),
+			options: catLabels,
 			selectedIndex: :routeIndex(routeName: vm:selectedRoute:current()),
-			itemMinWidthPt: 96.0,
-			itemHeightPt: 24.0,
+			itemMinWidthPt: SpecEditNumerics:SETTINGS_NAV_WIDTH_PT,
+			itemHeightPt: SpecEditNumerics:SETTINGS_NAV_HEIGHT_PT,
 			onSelect: local Function(Int is idx){
-				vm:selectRoute(routeName: categoryRoutes:get(index: idx));
+				if({ idx >= 0 && idx < categories:length() }, {
+					vm:selectRoute(routeName: SpecEditStrings:settingsCategoryRoute(cat: categories:get(index: idx)));
+				});
 			}
 		);
 
 		local Column is sidebarCol: Column(
-			gapPt: 4.0,
+			gapPt: SpecEditNumerics:SETTINGS_SIDEBAR_GAP_PT,
 			children: Array([
-				Label(text: 'SETTINGS', style: TextStyle:OVERLINE, muted: true) as SewNode,
+				Label(text: SpecEditStrings:SETTINGS_EYEBROW, style: TextStyle:OVERLINE, muted: true) as SewNode,
 				categorySection as SewNode
 			])
 		);
 
 		local Row is bodyRow: Row(
-			gapPt: 6.0,
+			gapPt: SpecEditNumerics:SETTINGS_COLUMNS_GAP_PT,
 			centerY: false,
 			children: Array([
 				sidebarCol,
@@ -106,18 +117,18 @@ Class of Dialog is SettingsDialogView{
 		);
 
 		local Row is footerRow: Row(
-			gapPt: 8.0,
+			gapPt: SpecEditNumerics:SETTINGS_FOOTER_GAP_PT,
 			children: Array([
 				Label(
-					text: 'Changes apply immediately and are saved automatically.',
+					text: SpecEditStrings:SETTINGS_FOOTER_HINT,
 					style: TextStyle:CAPTION,
 					muted: true
 				),
 				ScrapButton(
-					label: 'Close',
-					minWidthPt: 72.0,
-					heightPt: 24.0,
-					tooltip: 'Close Settings dialog (Esc)',
+					label: SpecEditStrings:SETTINGS_CLOSE_LABEL,
+					minWidthPt: SpecEditNumerics:SETTINGS_CLOSE_WIDTH_PT,
+					heightPt: SpecEditNumerics:SETTINGS_CLOSE_HEIGHT_PT,
+					tooltip: SpecEditStrings:SETTINGS_CLOSE_TOOLTIP,
 					onClick: local Function(){ vm:closeSettings(); }
 				)
 			]),
@@ -125,7 +136,7 @@ Class of Dialog is SettingsDialogView{
 		);
 
 		local Column is root: Column(
-			gapPt: 8.0,
+			gapPt: SpecEditNumerics:SETTINGS_ROOT_GAP_PT,
 			children: Array([
 				bodyRow,
 				footerRow
@@ -133,9 +144,10 @@ Class of Dialog is SettingsDialogView{
 			flexFlags: Array([true, false])
 		);
 
-		return Padding(useThemePad: true, padScale: 1.5, child: root);
+		return Padding(useThemePad: true, padScale: SpecEditNumerics:SETTINGS_DIALOG_PAD_SCALE, child: root);
 	}
 
+	## Syncs all category sub-views and the navigation sectional with current model state.
 	Function is sync(){
 		categorySection:setSelectedIndex(index: :routeIndex(routeName: vm:selectedRoute:current()));
 		appearanceView:sync();

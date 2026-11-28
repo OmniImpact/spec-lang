@@ -8,11 +8,7 @@ Class is EditorView{
 		['base', 'struct', Array],
 		['base', 'signal', TextEmitter],
 		['base', 'sew', SewNode],
-		['base', 'sew', HAlign],
-		['base', 'sew', Center],
 		['base', 'sew', Column],
-		['base', 'sew', Row],
-		['base', 'sew', ZStack],
 		['base', 'sew', 'nav', NavStack],
 		['base', 'sew', 'nav', NavRoute],
 		['base', 'sew', 'grid', GridFlexH],
@@ -25,16 +21,16 @@ Class is EditorView{
 		['base', 'scrap', 'tab', TabBar],
 		['base', 'scrap', ScrollView],
 		['base', 'scrap', 'text', CodeEditorView],
-		['base', 'scrap', 'text', TextScrap],
-		['base', 'scrap', ScrapPanel],
-		['base', 'scrap', ScrapButton],
 		['base', 'scrap', Bar],
-		['base', 'scrap', Dialog],
-		['base', 'scrap', 'icon', ImageSvg],
 		['base', 'wardrobe', 'file', FileDialog],
 		['base', 'wardrobe', 'file', FileTree],
+		['specedit', 'view', AboutDialogView],
+		['specedit', 'view', ConflictAlertDialogView],
+		['specedit', 'view', ConflictBannerView],
+		['specedit', 'view', WelcomeView],
 		['specedit', 'view', 'settings', SettingsDialogView],
 		['specedit', 'viewmodel', EditorViewModel],
+		['specedit', 'util', SpecEditNumerics],
 		['specedit', 'util', SpecEditStrings],
 		['specedit', 'util', EditorSignalSlot]
 	];
@@ -56,6 +52,7 @@ Class is EditorView{
 			wrap: vm:wrapEnabled,
 			lineNumbers: vm:lineNumbersEnabled,
 			monospace: vm:monospaceEnabled,
+			readOnly: vm:readOnlyMode,
 			cursorStatus: vm:cursorStatus,
 			onTextChange: local Function(String is next){ vm:onDocumentEdited(text: next); },
 			onRightClickMenu: local Function(Int is x, Int is y){ vm:showEditorContextMenu(x: x, y: y); },
@@ -79,6 +76,7 @@ Class is EditorView{
 			minusIconSvg: vm:icons:treeMinus,
 			onOpenFile: local Function(String is path){ vm:openFiles(paths: Array([path])); }
 		);
+		vm:bindFileTree(tree: fileTree);
 		vm:bindEditorActions(
 			onCopy: local Function(){ editorBody:copySelection(); },
 			onCut: local Function(){ editorBody:cutSelection(); },
@@ -87,34 +85,6 @@ Class is EditorView{
 			canCopy: local Function of Boolean(){ editorBody:hasSelectedText() },
 			canPaste: local Function of Boolean(){ editorBody:hasClipboardText() }
 		);
-	}
-
-	local Function of Dialog is aboutDialog(){
-		Dialog(
-			title: vm:aboutTitle,
-			open: vm:aboutOpen,
-			widthPt: vm:aboutWidthPt,
-			heightPt: vm:aboutHeightPt,
-			onTick: local Function(Int is nowMs){ vm:stepAboutStats(nowMs: nowMs); },
-			content: Center(
-				child: Column(
-					gapPt: 8.0,
-					padPt: 20.0,
-					children: Array([
-						Center(
-							child: ImageSvg(
-								svg: vm:icons:appIcon,
-								widthPt: 48.0,
-								heightPt: 48.0
-							) as SewNode
-						) as SewNode,
-						TextScrap(content: SpecEditStrings:VERSION_TEXT, align: HAlign:CENTER) as SewNode,
-						TextScrap(content: SpecEditStrings:DESCRIPTION_TEXT, align: HAlign:CENTER, wrap: true, muted: true) as SewNode,
-						TextScrap(text: vm:processStatsText, align: HAlign:CENTER, muted: true) as SewNode
-					])
-				)
-			)
-		)
 	}
 
 	local Function of FileDialog is openFileDialog(){
@@ -131,36 +101,14 @@ Class is EditorView{
 		)
 	}
 
-	local Function of SewNode is welcomeContainer(){
-		ZStack(
-			children: Array([
-				ScrapPanel() as SewNode,
-				Center(
-					child: Row(
-						gapPt: 14.0,
-						children: Array([
-							ScrapButton(
-								label: SpecEditStrings:ITEM_OPEN_LABEL,
-								onClick: local Function(){ vm:requestOpen(); }
-							) as SewNode,
-							ScrapButton(
-								label: SpecEditStrings:ITEM_NEW_LABEL,
-								onClick: local Function(){ vm:newDocument(); }
-							) as SewNode
-						])
-					)
-				) as SewNode
-			])
-		)
-	}
-
 	local Function of SewNode is filesContainer(){
 		Column(
 			children: Array([
 				tabBar as SewNode,
+				ConflictBannerView(vm: vm) as SewNode,
 				editorScroll as SewNode
 			]),
-			flexFlags: Array([false, true])
+			flexFlags: Array([false, false, true])
 		)
 	}
 
@@ -168,7 +116,7 @@ Class is EditorView{
 		local NavStack is nav: NavStack(
 			route: vm:activeRoute,
 			routes: Array([
-				NavRoute(name: SpecEditStrings:ROUTE_WELCOME, child: :welcomeContainer()),
+				NavRoute(name: SpecEditStrings:ROUTE_WELCOME, child: WelcomeView():build(vm: vm)),
 				NavRoute(name: SpecEditStrings:ROUTE_FILES, child: :filesContainer())
 			])
 		);
@@ -176,21 +124,23 @@ Class is EditorView{
 			panels: Array([
 				GridFlexPanel(
 					child: fileTree as SewNode,
-					sizePt: 220.0,
-					minSizePt: 140.0,
-					maxSizePt: 480.0,
+					sizePt: SpecEditNumerics:FILE_TREE_WIDTH_PT,
+					minSizePt: SpecEditNumerics:FILE_TREE_MIN_WIDTH_PT,
+					maxSizePt: SpecEditNumerics:FILE_TREE_MAX_WIDTH_PT,
 					flex: false,
 					visible: vm:fileTreeEnabled:current()
 				),
 				GridFlexPanel(
 					child: nav as SewNode,
-					minSizePt: 200.0,
+					minSizePt: SpecEditNumerics:EDITOR_MIN_WIDTH_PT,
 					flex: true
 				)
 			]),
-			spacingPt: 6.0,
+			spacingPt: SpecEditNumerics:SPLIT_SPACING_PT,
 			movable: true
 		);
+		# Track fileTreeEnabled on splitGrid's SignalBag so the subscription is automatically
+		# disposed if splitGrid is torn down.
 		splitGrid:signalBag:track(
 			slot: EditorSignalSlot:FILE_TREE_VISIBLE as String,
 			emitter: vm:fileTreeEnabled,
@@ -201,6 +151,9 @@ Class is EditorView{
 		return splitGrid;
 	}
 
+	## Builds the main application [ToolkitContainer] and binds SettingsDialogView handlers.
+	##
+	## @return: Configured [ToolkitContainer] ready to run.
 	Function of ToolkitContainer is build(){
 		:container: ToolkitContainer(
 			title: vm:title,
@@ -224,14 +177,16 @@ Class is EditorView{
 				onRightClick: local Function(Int is x, Int is y){ vm:showSyntaxMenu(x: x, y: y); }
 			),
 			hasBottomBar: true,
-			dialog: :aboutDialog(),
+			dialog: AboutDialogView(vm: vm),
 			hasDialog: true,
 			fileDialog: :openFileDialog(),
 			hasFileDialog: true,
 			contextMenu: vm:contextMenu,
+			onTick: local Function(Int is nowMs){ vm:stepFileMonitor(nowMs: nowMs); },
 			onKey: local Function of Boolean(Int is key, Int is mods){ vm:handleShortcut(key: key, mods: mods) }
 		);
 		container:addDialog(d: SettingsDialogView(vm: vm:settingsVm));
+		container:addDialog(d: ConflictAlertDialogView(vm: vm));
 		container:setZoom(zoomFactor: vm:settingsVm:model:zoomFactor());
 		editorBody:setDocTextDeltaPt(deltaPt: vm:settingsVm:model:docTextDeltaPt);
 		vm:settingsVm:bindHandlers(

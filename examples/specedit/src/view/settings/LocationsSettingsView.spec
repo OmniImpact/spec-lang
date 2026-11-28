@@ -13,6 +13,8 @@ Class is LocationsSettingsView{
 		['base', 'scrap', Frame],
 		['base', 'scrap', Label],
 		['base', 'scrap', ScrapButton],
+		['specedit', 'util', SpecEditNumerics],
+		['specedit', 'util', SpecEditStrings],
 		['specedit', 'viewmodel', SettingsViewModel],
 		['specedit', 'view', 'settings', PinnedLocationsList]
 	];
@@ -29,23 +31,23 @@ Class is LocationsSettingsView{
 		:listView: PinnedLocationsList(vm: vm);
 
 		local Row is headerRow: Row(
-			gapPt: 8.0,
+			gapPt: SpecEditNumerics:SECTION_HEADER_GAP_PT,
 			flexFlags: Array([true, false]),
 			children: Array([
-				Label(text: 'Locations', heading: true),
+				Label(text: SpecEditStrings:SETTINGS_LABEL_LOCATIONS, heading: true),
 				Row(
-					gapPt: 6.0,
+					gapPt: SpecEditNumerics:CONTROL_ROW_GAP_PT,
 					children: Array([
 						ScrapButton(
-							label: 'Pin Current Folder',
-							minWidthPt: 110.0,
-							tooltip: 'Pin the currently open folder to quick-access locations',
+							label: SpecEditStrings:BTN_PIN_CURRENT,
+							minWidthPt: SpecEditNumerics:PIN_CURRENT_BTN_WIDTH_PT,
+							tooltip: SpecEditStrings:TOOLTIP_PIN_CURRENT,
 							onClick: local Function(){ vm:pinCurrentDirectory(); }
 						),
 						ScrapButton(
-							label: 'Add Location...',
-							minWidthPt: 96.0,
-							tooltip: 'Browse for a folder to pin',
+							label: SpecEditStrings:BTN_ADD_LOCATION,
+							minWidthPt: SpecEditNumerics:ADD_LOCATION_BTN_WIDTH_PT,
+							tooltip: SpecEditStrings:TOOLTIP_ADD_LOCATION,
 							onClick: local Function(){ vm:requestAddLocation(); }
 						)
 					])
@@ -54,17 +56,17 @@ Class is LocationsSettingsView{
 		);
 
 		return Column(
-			gapPt: 10.0,
+			gapPt: SpecEditNumerics:SECTION_GAP_PT,
 			children: Array([
 				headerRow,
 				Frame(
-					title: 'Pinned Locations',
+					title: SpecEditStrings:SECTION_PINNED_LOCATIONS,
 					fillBg: true,
-					padPt: 4.0,
+					padPt: SpecEditNumerics:PINNED_FRAME_PAD_PT,
 					child: listView
 				),
 				Label(
-					text: 'Drag a row by its gripper handle to reorder pinned folders.',
+					text: SpecEditStrings:HINT_REORDER_PINNED,
 					style: TextStyle:CAPTION,
 					muted: true
 				)

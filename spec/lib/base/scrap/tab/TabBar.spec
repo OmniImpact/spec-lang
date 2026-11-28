@@ -435,7 +435,7 @@ Class of SewNode is TabBar{
 
 					local Int is textStartX: tx + padL + gripW;
 					local Int is closeReserve: if({ showCloseButton && tab:closable }, { cs + padR * 2 }, { padR });
-					local String is rawTitle: if({ tab:dirty }, { tab:label . ' *' }, { tab:label });
+					local String is rawTitle: if({ tab:dirty }, { String:fromCodePoint(code: 8226) . ' ' . tab:label }, { tab:label });
 					local String is disp: :fitLabel(label: rawTitle, maxTextW: tw - padL - gripW - closeReserve, fpx: fpx);
 					local Int is ty: area:y + (area:height - th) / 2;
 					ctx:drawText(x: textStartX, y: ty, text: disp, color: tcol, pixelHeight: fpx);

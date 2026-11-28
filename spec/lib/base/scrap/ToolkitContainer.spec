@@ -89,6 +89,7 @@ Class of SewNode is ToolkitContainer{
 	Function is onInitVulkan: local Function(VulkanSurface is s){};
 	Function is onFrame: local Function(VulkanSurface is s, Int is elapsedMs, Int is width, Int is height){};
 	Function is onDispose: local Function(){};
+	Function is onTick: local Function(Int is _nowMs){};
 	Function of Boolean is onAppKey: local Function of Boolean(Int is key, Int is mods){ false };
 
 	replace Function is init(
@@ -115,6 +116,7 @@ Class of SewNode is ToolkitContainer{
 		Function is onInitVulkan: local Function(VulkanSurface is s){},
 		Function is onFrame: local Function(VulkanSurface is s, Int is elapsedMs, Int is width, Int is height){},
 		Function is onDispose: local Function(){},
+		Function is onTick: local Function(Int is _nowMs){},
 		Function of Boolean is onKey: local Function of Boolean(Int is key, Int is mods){ false }
 	){
 		:title: title;
@@ -144,6 +146,7 @@ Class of SewNode is ToolkitContainer{
 		:onInitVulkan: onInitVulkan;
 		:onFrame: onFrame;
 		:onDispose: onDispose;
+		:onTick: onTick;
 		:onAppKey: onKey;
 		:applyTheme(theme: theme);
 	}
@@ -870,6 +873,8 @@ Class of SewNode is ToolkitContainer{
 			});
 
 			local Int is frameNowMs: clock:monotonicMs();
+			local Function is tickCb: onTick;
+			tickCb(frameNowMs);
 			if({ !tooltipVisible && activeTooltip != '' && lastPtrX >= 0 && lastPtrY >= 0 && (frameNowMs - tooltipHoverStartMs >= 480) }, {
 				:tooltipVisible: true;
 				:isDirty: true;

@@ -20,7 +20,7 @@ Class is SettingsViewModel{
 	SettingsModel is model: SettingsModel();
 	FilePinnedLocations is pinned: FilePinnedLocations();
 	BoolEmitter is open: BoolEmitter(initial: false);
-	TextEmitter is selectedRoute: TextEmitter(initial: 'appearance');
+	TextEmitter is selectedRoute: TextEmitter(initial: SpecEditStrings:SETTINGS_ROUTE_APPEARANCE);
 
 	Function is themeChangeHandler: local Function(Theme is _t){};
 	Function is zoomChangeHandler: local Function(Float is _z){};
@@ -32,6 +32,7 @@ Class is SettingsViewModel{
 	Function is addLocationHandler: local Function(){};
 	Function of String is activeDirProvider: local Function of String(){ '' };
 
+	## Loads persisted settings and pinned locations on startup.
 	replace Function is init(){
 		:model: SettingsModel();
 		:model:load();
@@ -39,6 +40,15 @@ Class is SettingsViewModel{
 		:pinned:load();
 	}
 
+	## Binds host callbacks used to apply settings changes to the main editor container.
+	##
+	## @param onThemeChange: Invoked with the updated [Theme] after preset or font-size changes.
+	## @param onZoomChange: Invoked with the new zoom scale factor (e.g. `1.0` for 100%).
+	## @param onDocTextDeltaChange: Invoked with the document font offset in points.
+	## @param onPinnedChange: Invoked after pinned locations are added, removed, or reordered.
+	## @param onDefaultsChange: Invoked when default monospace, wrap, or file-tree flags change.
+	## @param onAddLocation: Invoked when the user requests browsing for a folder to pin.
+	## @param getActiveDir: Provider returning the file tree's current root directory path.
 	Function is bindHandlers(
 		Function is onThemeChange,
 		Function is onZoomChange,
@@ -57,6 +67,9 @@ Class is SettingsViewModel{
 		:activeDirProvider: getActiveDir;
 	}
 
+	## Registers a listener invoked whenever settings state changes so views can resync.
+	##
+	## @param onRefresh: Zero-arg callback run after state updates.
 	Function is bindViewRefresh(Function is onRefresh){
 		viewRefreshListeners:add(item: onRefresh);
 	}
@@ -65,30 +78,43 @@ Class is SettingsViewModel{
 		viewRefreshListeners:each(action: local Function(Function is cb){ cb(); });
 	}
 
+	## Returns a [Theme] configured with the current preset and base UI font size.
+	##
+	## @return: Active [Theme] instance.
 	Function of Theme is currentTheme(){
 		return Theme:forPreset(preset: model:themePreset, baseTextPt: model:baseTextPt);
 	}
 
+	## Opens the Settings dialog and refreshes all bound category views.
 	Function is openSettings(){
 		pinned:load();
 		open:emit(value: true);
 		:notifyRefresh();
 	}
 
+	## Closes the Settings dialog.
 	Function is closeSettings(){
 		open:emit(value: false);
 	}
 
+	## Switches the active Settings category route if [routeName] is valid.
+	##
+	## @param routeName: Route identifier from [SpecEditStrings].
 	Function is selectRoute(String is routeName){
-		if({ routeName != 'appearance' && routeName != 'locations' && routeName != 'interface' }, { return; });
+		if({ !SpecEditStrings:isValidSettingsRoute(routeName: routeName) }, { return; });
 		selectedRoute:emit(value: routeName);
 		:notifyRefresh();
 	}
 
+	# Queue container-level updates (theme/zoom/persistence) so they run on the next
+	# frame tick rather than mid-event-dispatch while a control is still handling input.
 	local Function is enqueueApply(Function is work){
 		pendingApplies:add(item: work);
 	}
 
+	## Runs at most one queued apply callback per frame tick.
+	##
+	## @return: `true` if a pending callback was executed, `false` when the queue is empty.
 	Function of Boolean is stepPending(){
 		if({ pendingApplies:length() == 0 }, { return false; });
 		local Function is work: pendingApplies:get(index: 0);
@@ -97,6 +123,9 @@ Class is SettingsViewModel{
 		return true;
 	}
 
+	## Selects a theme [preset], persists it, and queues a container theme update.
+	##
+	## @param preset: Target [ThemePreset].
 	Function is selectTheme(ThemePreset is preset){
 		model:themePreset: preset;
 		:notifyRefresh();
@@ -108,6 +137,9 @@ Class is SettingsViewModel{
 		});
 	}
 
+	## Updates the editor document font-size offset (clamped to `[-6, 16]` pt).
+	##
+	## @param nextVal: Requested offset in points.
 	Function is setDocTextDelta(Float is nextVal){
 		local Float is next: nextVal;
 		if({ next < -6.0 }, { next: -6.0; });
@@ -121,6 +153,9 @@ Class is SettingsViewModel{
 		});
 	}
 
+	## Updates the base UI font size (clamped to `[8, 20]` pt) and refreshes the theme.
+	##
+	## @param nextVal: Requested base text size in points.
 	Function is setBaseTextPt(Float is nextVal){
 		local Float is next: nextVal;
 		if({ next < 8.0 }, { next: 8.0; });
@@ -135,6 +170,9 @@ Class is SettingsViewModel{
 		});
 	}
 
+	## Applies a supported UI zoom percentage (`70`, `100`, `115`, `130`).
+	##
+	## @param pct: Zoom percentage.
 	Function is selectZoomPct(Int is pct){
 		if({ pct != 70 && pct != 100 && pct != 115 && pct != 130 }, { return; });
 		model:uiZoomPct: pct;
@@ -147,18 +185,22 @@ Class is SettingsViewModel{
 		});
 	}
 
+	## Resets the document font-size offset to `0.0` pt.
 	Function is resetDocTextDelta(){
 		:setDocTextDelta(nextVal: 0.0);
 	}
 
+	## Resets the base UI font size to `10.0` pt.
 	Function is resetBaseTextPt(){
 		:setBaseTextPt(nextVal: 10.0);
 	}
 
+	## Resets the UI zoom percentage to `100%`.
 	Function is resetZoomPct(){
 		:selectZoomPct(pct: 100);
 	}
 
+	## Restores all appearance settings (theme, font sizes, and zoom) to defaults.
 	Function is resetAppearance(){
 		model:themePreset: ThemePreset:LIGHT;
 		model:docTextDeltaPt: 0.0;
@@ -177,6 +219,9 @@ Class is SettingsViewModel{
 		});
 	}
 
+	## Removes the user-pinned location at [index] and saves the updated list.
+	##
+	## @param index: Zero-based index in `pinned:paths`.
 	Function is removePinned(Int is index){
 		if({ pinned:removeAt(index: index) }, {
 			pinned:save();
@@ -186,6 +231,10 @@ Class is SettingsViewModel{
 		});
 	}
 
+	## Moves a pinned location from [fromIdx] to [toIdx] and saves the updated order.
+	##
+	## @param fromIdx: Source index.
+	## @param toIdx: Destination index.
 	Function is movePinned(Int is fromIdx, Int is toIdx){
 		if({ pinned:move(fromIdx: fromIdx, toIdx: toIdx) }, {
 			pinned:save();
@@ -195,6 +244,9 @@ Class is SettingsViewModel{
 		});
 	}
 
+	## Pins a valid directory [path] if it is not already pinned.
+	##
+	## @param path: Directory path to pin.
 	Function is pinPath(String is path){
 		if({ path == '' || !Dir():isDir(path: path) }, { return; });
 		local String is name: SpecEditStrings:baseName(path: path, fallback: path);
@@ -206,11 +258,13 @@ Class is SettingsViewModel{
 		});
 	}
 
+	## Triggers the host's folder-picker dialog to pin a new location.
 	Function is requestAddLocation(){
 		local Function is cb: addLocationHandler;
 		cb();
 	}
 
+	## Pins the file tree's currently active directory.
 	Function is pinCurrentDirectory(){
 		local Function of String is dirFn: activeDirProvider;
 		:pinPath(path: dirFn());
@@ -228,16 +282,19 @@ Class is SettingsViewModel{
 		});
 	}
 
+	## Toggles the default monospace setting for newly opened documents.
 	Function is toggleDefaultMonospace(){
 		model:defaultMonospace: !model:defaultMonospace;
 		:commitInterfaceDefaults();
 	}
 
+	## Toggles the default word-wrap setting for newly opened documents.
 	Function is toggleDefaultWrap(){
 		model:defaultWrap: !model:defaultWrap;
 		:commitInterfaceDefaults();
 	}
 
+	## Toggles whether the file tree sidebar is visible on startup.
 	Function is toggleDefaultShowFileTree(){
 		model:defaultShowFileTree: !model:defaultShowFileTree;
 		:commitInterfaceDefaults();

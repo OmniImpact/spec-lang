@@ -12,6 +12,8 @@ Class of SewNode is PinnedLocationsList{
 		['base', 'sew', Rect],
 		['base', 'sew', Constraints],
 		['base', 'fabric', DrawContext],
+		['specedit', 'util', SpecEditNumerics],
+		['specedit', 'util', SpecEditStrings],
 		['specedit', 'viewmodel', SettingsViewModel]
 	];
 
@@ -26,13 +28,13 @@ Class of SewNode is PinnedLocationsList{
 	}
 
 	local Function of Int is fontPx(){
-		local Int is px: activeScale:px(pt: activeTheme:scaledTextPt(defaultPt: 14.0));
-		return if({ px < 10 }, { 10 }, { px });
+		local Int is px: activeScale:px(pt: activeTheme:scaledTextPt(defaultPt: SpecEditNumerics:PINNED_TEXT_PT));
+		return if({ px < SpecEditNumerics:PINNED_MIN_FONT_PX }, { SpecEditNumerics:PINNED_MIN_FONT_PX }, { px });
 	}
 
 	local Function of Int is rowHeightPx(){
-		local Int is h: activeScale:px(pt: activeTheme:scaledTextPt(defaultPt: 14.0) + activeTheme:paddingPt * 1.75);
-		return if({ h < 24 }, { 24 }, { h });
+		local Int is h: activeScale:px(pt: activeTheme:scaledTextPt(defaultPt: SpecEditNumerics:PINNED_TEXT_PT) + activeTheme:paddingPt * SpecEditNumerics:PINNED_ROW_PAD_MULT);
+		return if({ h < SpecEditNumerics:PINNED_MIN_ROW_PX }, { SpecEditNumerics:PINNED_MIN_ROW_PX }, { h });
 	}
 
 	local Function of Int is rowIndexAt(Int is y){
@@ -49,9 +51,9 @@ Class of SewNode is PinnedLocationsList{
 		local Int is rh: :rowHeightPx();
 		local Int is ry: b:y + rowIdx * rh;
 		local Int is pad: activeScale:px(pt: activeTheme:paddingPt * 0.5);
-		local Int is btnW: activeScale:px(pt: 68.0);
+		local Int is btnW: activeScale:px(pt: SpecEditNumerics:PINNED_REMOVE_WIDTH_PT);
 		local Int is btnH: rh - pad;
-		if({ btnH < 16 }, { btnH: 16; });
+		if({ btnH < SpecEditNumerics:PINNED_REMOVE_MIN_HEIGHT_PX }, { btnH: SpecEditNumerics:PINNED_REMOVE_MIN_HEIGHT_PX; });
 		local Int is bx: b:x + b:width - btnW - pad;
 		local Int is by: ry + (rh - btnH) / 2;
 		return Rect(x: bx, y: by, width: btnW, height: btnH);
@@ -135,11 +137,11 @@ Class of SewNode is PinnedLocationsList{
 					radius: radPx,
 					style: activeTheme:buttonBorderStyle
 				);
-				local Int is rw: DrawContext:measureWidth(text: 'Remove', pixelHeight: fpx);
+				local Int is rw: DrawContext:measureWidth(text: SpecEditStrings:BTN_REMOVE, pixelHeight: fpx);
 				ctx:drawText(
 					x: btnR:x + (btnR:width - rw) / 2,
 					y: btnR:y + (btnR:height - th) / 2,
-					text: 'Remove',
+					text: SpecEditStrings:BTN_REMOVE,
 					color: activeTheme:textPrimary,
 					pixelHeight: fpx
 				);

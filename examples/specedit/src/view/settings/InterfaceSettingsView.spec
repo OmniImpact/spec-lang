@@ -13,6 +13,8 @@ Class is InterfaceSettingsView{
 		['base', 'scrap', Frame],
 		['base', 'scrap', Label],
 		['base', 'scrap', Switch],
+		['specedit', 'util', SpecEditNumerics],
+		['specedit', 'util', SpecEditStrings],
 		['specedit', 'viewmodel', SettingsViewModel]
 	];
 
@@ -28,47 +30,47 @@ Class is InterfaceSettingsView{
 	Function of SewNode is build(){
 		:monoSwitch: Switch(
 			checked: vm:model:defaultMonospace,
-			tooltip: 'Use monospace font by default for new documents',
+			tooltip: SpecEditStrings:TOOLTIP_DEFAULT_MONO,
 			onToggle: local Function(Boolean is _next){ vm:toggleDefaultMonospace(); }
 		);
 		:wrapSwitch: Switch(
 			checked: vm:model:defaultWrap,
-			tooltip: 'Enable word wrapping by default for new documents',
+			tooltip: SpecEditStrings:TOOLTIP_DEFAULT_WRAP,
 			onToggle: local Function(Boolean is _next){ vm:toggleDefaultWrap(); }
 		);
 		:treeSwitch: Switch(
 			checked: vm:model:defaultShowFileTree,
-			tooltip: 'Show the file tree sidebar on startup',
+			tooltip: SpecEditStrings:TOOLTIP_SHOW_TREE,
 			onToggle: local Function(Boolean is _next){ vm:toggleDefaultShowFileTree(); }
 		);
 
 		local Grid is defaultsGrid: Grid(
 			columns: 2,
-			colGapPt: 12.0,
-			rowGapPt: 10.0,
+			colGapPt: SpecEditNumerics:GRID_COL_GAP_PT,
+			rowGapPt: SpecEditNumerics:INTERFACE_ROW_GAP_PT,
 			flexCols: Array([true, false]),
 			children: Array([
 				Column(
-					gapPt: 1.0,
+					gapPt: SpecEditNumerics:LABEL_PAIR_GAP_PT,
 					children: Array([
-						Label(text: 'Default Monospace Font'),
-						Label(text: 'Use a fixed-width font for newly opened documents', style: TextStyle:CAPTION, muted: true)
+						Label(text: SpecEditStrings:LABEL_DEFAULT_MONO),
+						Label(text: SpecEditStrings:DESC_DEFAULT_MONO, style: TextStyle:CAPTION, muted: true)
 					])
 				),
 				monoSwitch,
 				Column(
-					gapPt: 1.0,
+					gapPt: SpecEditNumerics:LABEL_PAIR_GAP_PT,
 					children: Array([
-						Label(text: 'Default Word Wrap'),
-						Label(text: 'Wrap long lines to fit the editor viewport width', style: TextStyle:CAPTION, muted: true)
+						Label(text: SpecEditStrings:LABEL_DEFAULT_WRAP),
+						Label(text: SpecEditStrings:DESC_DEFAULT_WRAP, style: TextStyle:CAPTION, muted: true)
 					])
 				),
 				wrapSwitch,
 				Column(
-					gapPt: 1.0,
+					gapPt: SpecEditNumerics:LABEL_PAIR_GAP_PT,
 					children: Array([
-						Label(text: 'Show File Tree on Startup'),
-						Label(text: 'Open the workspace file tree sidebar when launching', style: TextStyle:CAPTION, muted: true)
+						Label(text: SpecEditStrings:LABEL_SHOW_TREE),
+						Label(text: SpecEditStrings:DESC_SHOW_TREE, style: TextStyle:CAPTION, muted: true)
 					])
 				),
 				treeSwitch
@@ -76,11 +78,11 @@ Class is InterfaceSettingsView{
 		);
 
 		return Column(
-			gapPt: 10.0,
+			gapPt: SpecEditNumerics:SECTION_GAP_PT,
 			children: Array([
-				Label(text: 'Interface', heading: true),
+				Label(text: SpecEditStrings:SETTINGS_LABEL_INTERFACE, heading: true),
 				Frame(
-					title: 'Editor & Workspace Defaults',
+					title: SpecEditStrings:SECTION_INTERFACE_DEFAULTS,
 					fillBg: true,
 					child: defaultsGrid
 				)

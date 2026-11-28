@@ -38,6 +38,7 @@ Class of SewNode is FileTree{
 	TreeView is treeView: TreeView();
 	ScrollView is treeScroll: ScrollView(child: TreeView());
 	MenuContext is contextMenu: MenuContext();
+	Array of String is dirtyPaths: Array();
 	Function is onOpenFile: local Function(String is _path){};
 
 	replace Function is init(
@@ -148,14 +149,46 @@ Class of SewNode is FileTree{
 		i: 0;
 		while({ i < files:length() }, {
 			local String is fname: files:get(index: i);
+			local String is fullPath: :joinPath(dir: dirPath, name: fname);
+			local String is dispName: if({ :isDirtyPath(path: fullPath) }, { fname . ' ' . String:fromCodePoint(code: 8226) }, { fname });
 			nodes:add(item: TreeNode(
-				id: :joinPath(dir: dirPath, name: fname),
-				label: fname,
+				id: fullPath,
+				label: dispName,
 				expandable: false
 			));
 			i: i + 1;
 		});
 		return nodes;
+	}
+
+	local Function of Boolean is isDirtyPath(String is path){
+		local Int is i: 0;
+		while({ i < dirtyPaths:length() }, {
+			if({ dirtyPaths:get(index: i) == path }, { return true; });
+			i: i + 1;
+		});
+		return false;
+	}
+
+	local Function is syncNodeDirtyLabels(Array of TreeNode is nodes){
+		local Int is i: 0;
+		while({ i < nodes:length() }, {
+			local TreeNode is n: nodes:get(index: i);
+			if({ !n:expandable }, {
+				local String is base: :baseName(path: n:id);
+				n:label: if({ :isDirtyPath(path: n:id) }, { base . ' ' . String:fromCodePoint(code: 8226) }, { base });
+			});
+			if({ n:children:length() > 0 }, {
+				:syncNodeDirtyLabels(nodes: n:children);
+			});
+			i: i + 1;
+		});
+	}
+
+	Function is setDirtyPaths(Array of String is paths){
+		:dirtyPaths: paths;
+		:syncNodeDirtyLabels(nodes: treeView:roots);
+		:invalidate();
 	}
 
 	local Function is handleToggle(TreeNode is node){
