@@ -96,6 +96,8 @@ Class is IrBuilder{
 	Map of String to Expression is inlineFnParams: Map();
 	Map of String to Boolean is inlineActiveMethods: Map();
 	Boolean is inlineCallerInInline: false;
+	String is inlineCallerClass: '';
+	ClassInfo is inlineCallerClassInfo: ClassInfo(name: '', baseClass: '', members: []);
 	Map of String to Expression is inlineCallerFnParams: Map();
 	Map of String to Boolean is inlineCallerActiveMethods: Map();
 	Map of String to String is inlineCallerSlots: Map();
@@ -3220,15 +3222,13 @@ Class is IrBuilder{
 		});
 	}
 
-	## Resolves a call targeting [Loops] or [Conditional] to its concrete [Member]
-	## when it can be structurally inlined at the call site: every `Function`-typed
-	## parameter receives an inline closure literal, at least one such parameter
-	## exists, and the method is not already being inlined (cycle guard).
-	Function of Member is resolveInlineLoopMember(CallData is call){
-		local Member is empty: Member(kind: MemberKind:METHOD);
+	## Resolves the target class key in [clsMap] for a call eligible for
+	## structural control-flow / container-iteration inlining (`Loops`,
+	## `Conditional`, or a leaf `Array` / `Array__*` specialization).
+	Function of String is resolveInlineTargetClass(CallData is call){
 		local String is nm: call:name;
-		if({ nm == '' || nm == 'init' }, { return empty; });
-		if({ call:bareProvider:endsWith(suffix: ':sysinternal:Loops') || call:bareProvider:endsWith(suffix: ':sysinternal:Conditional') }, { return empty; });
+		if({ nm == '' || nm == 'init' }, { return ''; });
+		if({ call:bareProvider:endsWith(suffix: ':sysinternal:Loops') || call:bareProvider:endsWith(suffix: ':sysinternal:Conditional') }, { return ''; });
 		local String is clsName: '';
 		if({ call:bareProvider == 'Loops' || call:bareProvider:endsWith(suffix: ':Loops') || call:target:getSemType():baseName() == 'Loops' }, {
 			clsName: 'Loops';
@@ -3254,6 +3254,104 @@ Class is IrBuilder{
 				}
 			], default: {});
 		});
+		if({ clsName == '' && !call:isBareCall }, {
+			local SemType is recvSem: call:target:getSemType();
+			local String is recvKey: recvSem:toKey();
+			local Boolean is isArrRecv: recvKey == 'Array' || :specBaseMap:get(key: recvKey, default: '') == 'Array';
+			if({ isArrRecv && :clsMap:has(key: recvKey) }, {
+				clsName: recvKey;
+			});
+		});
+		return clsName;
+	}
+
+	## Structural safety check for receiver-bearing inlined methods (e.g. Array):
+	## ensures Function parameters are only invoked directly (never forwarded as
+	## closure values to other calls), untyped Function parameters are never
+	## consumed as values, and the body does not declare `local Any` temporaries.
+	local Function of Boolean is inlineReceiverBodySafe([Statement] is stmts, Map of String to Boolean is fnParams, Map of String to Boolean is untypedFnParams){
+		local Boolean is safe: true;
+		while([Int is si: 0], { safe && si < stmts:length() }, {
+			local Statement is st: stmts:get(index: si);
+			match(on: st, when: [
+				Statement:VarDecl: local Function([String] is _m, Type is vt, String is _vn, Expression is initExpr, Boolean is hasInit){
+					if({ vt:name == 'Any' }, { safe: false; });
+					if({ safe && hasInit }, {
+						safe: :inlineReceiverExprSafe(expr: initExpr, fnParams: fnParams, untypedFnParams: untypedFnParams, asStmt: false);
+					});
+				},
+				Statement:Assign: local Function(Expression is t, Expression is v){
+					safe: :inlineReceiverExprSafe(expr: t, fnParams: fnParams, untypedFnParams: untypedFnParams, asStmt: false) &&
+						:inlineReceiverExprSafe(expr: v, fnParams: fnParams, untypedFnParams: untypedFnParams, asStmt: false);
+				},
+				Statement:Expr: local Function(Expression is e){
+					safe: :inlineReceiverExprSafe(expr: e, fnParams: fnParams, untypedFnParams: untypedFnParams, asStmt: true);
+				},
+				Statement:Return: local Function(Expression is e, Boolean is hr){
+					if({ hr }, {
+						safe: :inlineReceiverExprSafe(expr: e, fnParams: fnParams, untypedFnParams: untypedFnParams, asStmt: false);
+					});
+				}
+			], default: {});
+			si++;
+		});
+		return safe;
+	}
+
+	local Function of Boolean is inlineReceiverExprSafe(Expression is expr, Map of String to Boolean is fnParams, Map of String to Boolean is untypedFnParams, Boolean is asStmt){
+		local Boolean is safe: true;
+		match(on: expr, when: [
+			Expression:Ident: local Function(String is id){
+				if({ fnParams:has(key: id) }, { safe: false; });
+			},
+			Expression:Unary: local Function(String is _op, Expression is operand){
+				safe: :inlineReceiverExprSafe(expr: operand, fnParams: fnParams, untypedFnParams: untypedFnParams, asStmt: false);
+			},
+			Expression:Binary: local Function(String is _op, Expression is left, Expression is right){
+				safe: :inlineReceiverExprSafe(expr: left, fnParams: fnParams, untypedFnParams: untypedFnParams, asStmt: false) &&
+					:inlineReceiverExprSafe(expr: right, fnParams: fnParams, untypedFnParams: untypedFnParams, asStmt: false);
+			},
+			Expression:Cast: local Function(Expression is inner, String is _t, [Expression] is args){
+				safe: :inlineReceiverExprSafe(expr: inner, fnParams: fnParams, untypedFnParams: untypedFnParams, asStmt: false);
+				while([Int is ai: 0], { safe && ai < args:length() }, {
+					safe: :inlineReceiverExprSafe(expr: args:get(index: ai), fnParams: fnParams, untypedFnParams: untypedFnParams, asStmt: false);
+					ai++;
+				});
+			},
+			Expression:FieldAccess: local Function(Expression is target, String is _f){
+				safe: :inlineReceiverExprSafe(expr: target, fnParams: fnParams, untypedFnParams: untypedFnParams, asStmt: false);
+			},
+			Expression:Index: local Function(Expression is target, Expression is index){
+				safe: :inlineReceiverExprSafe(expr: target, fnParams: fnParams, untypedFnParams: untypedFnParams, asStmt: false) &&
+					:inlineReceiverExprSafe(expr: index, fnParams: fnParams, untypedFnParams: untypedFnParams, asStmt: false);
+			},
+			Expression:Call: local Function(CallData is c){
+				if({ c:isBareCall && fnParams:has(key: c:name) }, {
+					if({ !asStmt && untypedFnParams:has(key: c:name) }, { safe: false; });
+				}, {
+					safe: :inlineReceiverExprSafe(expr: c:target, fnParams: fnParams, untypedFnParams: untypedFnParams, asStmt: false);
+				});
+				while([Int is ai: 0], { safe && ai < c:args:length() }, {
+					safe: :inlineReceiverExprSafe(expr: c:args:get(index: ai):value, fnParams: fnParams, untypedFnParams: untypedFnParams, asStmt: false);
+					ai++;
+				});
+			},
+			Expression:AnonFn: local Function(Type is _rt, [Parameter] is _ps, [Statement] is bd){
+				safe: :inlineReceiverBodySafe(stmts: bd, fnParams: fnParams, untypedFnParams: untypedFnParams);
+			}
+		], default: {});
+		return safe;
+	}
+
+	## Resolves a call targeting [Loops], [Conditional], or a leaf [Array]
+	## specialization to its concrete [Member] when it can be structurally
+	## inlined at the call site: every `Function`-typed parameter receives an
+	## inline closure literal, at least one such parameter exists, and the
+	## method is not already being inlined (cycle guard).
+	Function of Member is resolveInlineLoopMember(CallData is call){
+		local Member is empty: Member(kind: MemberKind:METHOD);
+		local String is nm: call:name;
+		local String is clsName: :resolveInlineTargetClass(call: call);
 		if({ clsName == '' }, { return empty; });
 		if({ clsName == 'Loops' && (nm == 'while' || nm == 'loop' || nm == 'repeat' || nm == 'until') }, {
 			return empty;
@@ -3288,6 +3386,8 @@ Class is IrBuilder{
 		});
 		local Int is fnCount: 0;
 		local Boolean is ok: true;
+		local Map of String to Boolean is fnParamSet: Map();
+		local Map of String to Boolean is untypedFnParamSet: Map();
 		while([Int is pi: 0], { ok && pi < found:params:length() }, {
 			local Parameter is p: found:params:get(index: pi);
 			local Boolean is hasArg: false;
@@ -3314,6 +3414,10 @@ Class is IrBuilder{
 				]);
 				if({ isAnon }, {
 					fnCount++;
+					fnParamSet:set(key: p:name, value: true);
+					if({ p:paramType:params:length() == 0 }, {
+						untypedFnParamSet:set(key: p:name, value: true);
+					});
 				}, {
 					ok: false;
 				});
@@ -3324,7 +3428,15 @@ Class is IrBuilder{
 			});
 			pi++;
 		});
-		if({ ok && fnCount > 0 }, { return found; });
+		if({ ok && fnCount > 0 }, {
+			if({ clsName != 'Loops' && clsName != 'Conditional' }, {
+				if({ found:returnType:name == 'Any' }, { return empty; });
+				if({ !:inlineReceiverBodySafe(stmts: found:body, fnParams: fnParamSet, untypedFnParams: untypedFnParamSet) }, {
+					return empty;
+				});
+			});
+			return found;
+		});
 		return empty;
 	}
 
@@ -3470,6 +3582,20 @@ Class is IrBuilder{
 				}
 			], default: {});
 		});
+	}
+
+	## Returns the set of parameter names in [params] that are actually captured
+	## by any non-inlined closure inside [stmts]. Prevents unrelated closures
+	## elsewhere in the enclosing method from forcing heap SpecBox allocation on
+	## an inlined loop parameter that happens to share the same variable name.
+	Function of Map of String to Boolean is computeCapturedParamNames([Parameter] is params, [Statement] is stmts){
+		local Map of String to Boolean is decls: Map();
+		times(count: params:length(), worker: local Function(Int is pi){
+			decls:set(key: params:get(index: pi):name, value: true);
+		});
+		local Map of String to Boolean is out: Map();
+		:collectAllAnonCapturesInStmts(stmts: stmts, decls: decls, out: out);
+		return out;
 	}
 
 	local Function is collectAllAnonCapturesInExpr(Expression is expr, Map of String to Boolean is decls, Map of String to Boolean is out){

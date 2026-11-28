@@ -932,8 +932,15 @@ Class of CallLowerer is ControlFlowCallLowerer{
 	## caller's lexical scope (zero closure allocation).
 	local Function of String is lowerStructuralLoopCall(IrBuilder is b, Expression is expr, CallData is call, Member is m){
 		local Int is wantIdx: if({ call:overloadIndex >= 0 }, { call:overloadIndex }, { 0 });
-		local String is clsPrefix: if({ :isBareOrConditionalTarget(call: call) }, { 'Conditional:' }, { 'Loops:' });
-		local String is mKey: clsPrefix . m:name . '#' . (wantIdx as String);
+		local String is clsName: b:resolveInlineTargetClass(call: call);
+		local ClassInfo is targetCls: b:clsMap:get(key: clsName, default: ClassInfo:EMPTY);
+		local Boolean is hasRecv: clsName != 'Loops' && clsName != 'Conditional';
+		local String is mKey: clsName . ':' . m:name . '#' . (wantIdx as String);
+
+		local String is recvVal: '';
+		if({ hasRecv }, {
+			recvVal: b:lowerExpr(expr: call:target);
+		});
 
 		local Boolean is allPos: true;
 		while([Int is ai: 0], { allPos && ai < call:args:length() }, {
@@ -988,8 +995,12 @@ Class of CallLowerer is ControlFlowCallLowerer{
 
 		# 2. Snapshot caller's lexical scope and any outer inline-loop state.
 		local Boolean is prevInInline: b:inInlineLoopCallee;
+		local String is prevClass: b:currentClass;
+		local ClassInfo is prevClassInfo: b:currentClassInfo;
 		local Map of String to Expression is prevFnParams: b:inlineFnParams;
 		local Boolean is prevCallerInInline: b:inlineCallerInInline;
+		local String is prevCallerClass: b:inlineCallerClass;
+		local ClassInfo is prevCallerClassInfo: b:inlineCallerClassInfo;
 		local Map of String to Expression is prevCallerFnParams: b:inlineCallerFnParams;
 		local Map of String to Boolean is prevCallerActiveMethods: b:inlineCallerActiveMethods;
 		local Map of String to Boolean is callerActiveMethods: b:inlineActiveMethods;
@@ -1031,6 +1042,8 @@ Class of CallLowerer is ControlFlowCallLowerer{
 
 		# 3. Install caller snapshot and a clean lexical scope for the callee body.
 		b:inlineCallerInInline: prevInInline;
+		b:inlineCallerClass: prevClass;
+		b:inlineCallerClassInfo: prevClassInfo;
 		b:inlineCallerFnParams: prevFnParams;
 		b:inlineCallerActiveMethods: callerActiveMethods;
 		b:inlineCallerSlots: callerSlots;
@@ -1078,8 +1091,19 @@ Class of CallLowerer is ControlFlowCallLowerer{
 		calleeActive:set(key: mKey, value: true);
 		b:inlineActiveMethods: calleeActive;
 
-		# 4. Bind non-Function parameters into the callee's clean scope.
+		# 4. Bind receiver (if any) and non-Function parameters into the callee's clean scope.
+		if({ hasRecv }, {
+			b:currentClass: clsName;
+			b:currentClassInfo: targetCls;
+		});
 		b:pushScope();
+		if({ hasRecv }, {
+			local String is _stmp: b:nextTmp();
+			local String is selfSlot: '%ilp_self_' . (b:tmpCounter as String);
+			b:bindLocal(name: ':', slot: selfSlot, ty: IrType:Ptr, isArc: false, specType: clsName, isBoxed: false);
+			b:emit(inst: IrInst:Alloca(slot: selfSlot, ty: IrType:Ptr));
+			b:emit(inst: IrInst:Store(slot: selfSlot, val: recvVal, ty: IrType:Ptr));
+		});
 		times(count: bindNames:length(), worker: local Function(Int is bi){
 			local String is bn: bindNames:get(index: bi);
 			local String is bv: bindVals:get(index: bi);
@@ -1151,8 +1175,12 @@ Class of CallLowerer is ControlFlowCallLowerer{
 		b:scopeMarkStack: callerScopeMarks;
 
 		b:inInlineLoopCallee: prevInInline;
+		b:currentClass: prevClass;
+		b:currentClassInfo: prevClassInfo;
 		b:inlineFnParams: prevFnParams;
 		b:inlineCallerInInline: prevCallerInInline;
+		b:inlineCallerClass: prevCallerClass;
+		b:inlineCallerClassInfo: prevCallerClassInfo;
 		b:inlineCallerFnParams: prevCallerFnParams;
 		b:inlineCallerActiveMethods: prevCallerActiveMethods;
 		b:inlineCallerSlots: prevCallerSlots;
@@ -1216,6 +1244,8 @@ Class of CallLowerer is ControlFlowCallLowerer{
 
 		# 2. Save callee scope and switch to caller's lexical scope.
 		local Boolean is calleeInInline: b:inInlineLoopCallee;
+		local String is calleeClass: b:currentClass;
+		local ClassInfo is calleeClassInfo: b:currentClassInfo;
 		local Map of String to Expression is calleeFnParams: b:inlineFnParams;
 		local Map of String to Boolean is calleeActiveMethods: b:inlineActiveMethods;
 		local Map of String to String is calleeSlots: b:localSlots;
@@ -1237,6 +1267,8 @@ Class of CallLowerer is ControlFlowCallLowerer{
 		local [Int] is calleeScopeMarks: b:scopeMarkStack;
 
 		b:inInlineLoopCallee: b:inlineCallerInInline;
+		b:currentClass: b:inlineCallerClass;
+		b:currentClassInfo: b:inlineCallerClassInfo;
 		b:inlineFnParams: b:inlineCallerFnParams;
 		b:inlineActiveMethods: b:inlineCallerActiveMethods;
 		b:localSlots: b:inlineCallerSlots;
@@ -1262,6 +1294,7 @@ Class of CallLowerer is ControlFlowCallLowerer{
 		match(on: fnExpr, when: [
 			Expression:AnonFn: local Function(Type is rt, [Parameter] is ps, [Statement] is bd){
 				b:pushScope();
+				local Map of String to Boolean is paramCaptured: b:computeCapturedParamNames(params: ps, stmts: bd);
 				times(count: ps:length(), worker: local Function(Int is pi){
 					local Parameter is p: ps:get(index: pi);
 					local Int is matchIdx: -1;
@@ -1278,7 +1311,7 @@ Class of CallLowerer is ControlFlowCallLowerer{
 						local IrType is pty: if({ hasDeclTy }, { b:irTypeForNode(t: p:paramType) }, { aty });
 						local String is pSpec: if({ hasDeclTy }, { p:paramType:name }, { aspec });
 						local Boolean is pArc: if({ hasDeclTy }, { b:isArcTypeNode(t: p:paramType) }, { pty == IrType:Ptr });
-						local Boolean is pBoxed: b:capturedNames:has(key: p:name);
+						local Boolean is pBoxed: paramCaptured:has(key: p:name);
 						local String is boundVal: b:castIfNeeded(val: av, fromTy: aty, toTy: pty);
 						local String is _ptmp: b:nextTmp();
 						local String is slot: '%lidx_' . p:name . '_' . (b:tmpCounter as String);
@@ -1345,6 +1378,8 @@ Class of CallLowerer is ControlFlowCallLowerer{
 
 		# 4. Restore callee scope.
 		b:inInlineLoopCallee: calleeInInline;
+		b:currentClass: calleeClass;
+		b:currentClassInfo: calleeClassInfo;
 		b:inlineFnParams: calleeFnParams;
 		b:inlineActiveMethods: calleeActiveMethods;
 		b:localSlots: calleeSlots;
