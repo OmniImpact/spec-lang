@@ -7,14 +7,18 @@ Class of SewNode is TabBar{
 	merge [[String]] is using: [
 		['base', 'sew', SewNode],
 		['base', 'sew', DockSide],
-		['base', 'fabric', FillStyle],
+		['base', 'fabric', [FillStyle, AnimTrack]],
+		['base', 'fabric', 'svg', SvgRenderer],
 		['base', 'scrap', DragDropState],
 		['base', 'scrap', Gripper],
 		['base', 'scrap', 'tab', TabAlign],
 		['base', 'scrap', 'tab', TabItemConfig]
 	];
 
+	held String is ICON_CLOSE_SVG: "<svg viewBox=\"0 0 16 16\"><path d=\"M4.5 4.5L11.5 11.5M11.5 4.5L4.5 11.5\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"1.7\" stroke-linecap=\"round\"/></svg>";
+
 	Array of TabItemConfig is tabs: Array();
+	Array of AnimTrack is tabOffsets: Array();
 	Int is activeIndex: 0;
 	Float is heightPt: 0.0;
 	Float is outerPadPt: -1.0;
@@ -260,9 +264,44 @@ Class of SewNode is TabBar{
 			:activeIndex: activeIndex + 1;
 		}); }); });
 		:hoverTabIdx: toIdx;
+		local Int is tw: :tabWidthPx(totalW: :tabsAreaRect(b: bounds()):width);
+		local Array of AnimTrack is nextOffs: Array();
+		local Int is ai: 0;
+		while({ ai < n }, {
+			local AnimTrack is tr: AnimTrack();
+			local Int is oldPos: ai;
+			if({ ai == toIdx }, {
+				oldPos: fromIdx;
+			}, {
+				if({ fromIdx < toIdx && ai >= fromIdx && ai < toIdx }, {
+					oldPos: ai + 1;
+				}, {
+					if({ fromIdx > toIdx && ai > toIdx && ai <= fromIdx }, {
+						oldPos: ai - 1;
+					});
+				});
+			});
+			local Float is dx: ((oldPos - ai) * tw) as Float;
+			if({ dx != 0.0 }, {
+				tr:animate(startVal: dx, endVal: 0.0, durationMs: 180);
+			});
+			nextOffs:add(item: tr);
+			ai: ai + 1;
+		});
+		:tabOffsets: nextOffs;
 		local Function is rcb: onReorderTab;
 		rcb(fromIdx, toIdx);
 		invalidate();
+	}
+
+	replace Function of Boolean is tick(Int is nowMs){
+		local Boolean is changed: :stepAnim(nowMs: nowMs);
+		local Int is i: 0;
+		while({ i < tabOffsets:length() }, {
+			if({ tabOffsets:get(index: i):step(nowMs: nowMs) }, { changed: true; });
+			i: i + 1;
+		});
+		return changed;
 	}
 
 	replace Function of Boolean is onPointerDrag(Int is x, Int is y, Int is mods: 0){
@@ -392,10 +431,15 @@ Class of SewNode is TabBar{
 			local Int is gripH: Gripper:shared:gridHeightPx(rows: 3);
 			local Int is gripW: if({ showGrip }, { Gripper:shared:gridWidthPx(cols: 2) + activeScale:px(pt: 6.0) }, { 0 });
 
+			local Boolean is hasTabAnim: tabOffsets:length() == count;
 			ctx:setClip(x: area:x, y: area:y, w: area:width, h: area:height);
 			local Int is i: 0;
 			while({ i < count }, {
-				local Int is tx: startX + i * tw;
+				local Int is offX: if({ hasTabAnim }, {
+					local AnimTrack is tr: tabOffsets:get(index: i);
+					tr:current as Int
+				}, { 0 });
+				local Int is tx: startX + i * tw + offX;
 				if({ tx < area:x + area:width && tx + tw > area:x }, {
 					local TabItemConfig is tab: tabs:get(index: i);
 					local Boolean is isActive: i == activeIndex;
@@ -435,8 +479,13 @@ Class of SewNode is TabBar{
 								thickness: btnPx, radius: btnRad, style: activeTheme:buttonBorderStyle
 							);
 						});
-						local Int is xw: ctx:measureTextWidth(text: 'x', pixelHeight: fpx);
-						ctx:drawText(x: cx + (cs - xw) / 2, y: cy + (cs - th) / 2, text: 'x', color: tcol, pixelHeight: fpx);
+						local Int is iconSz: (cs * 7) / 10;
+						if({ iconSz < 6 }, { iconSz: 6; });
+						SvgRenderer:shared:draw(
+							ctx: ctx, svgSrc: TabBar:ICON_CLOSE_SVG,
+							x: cx + (cs - iconSz) / 2, y: cy + (cs - iconSz) / 2, widthPx: iconSz, heightPx: iconSz,
+							tintColor: tcol, useTint: true
+						);
 					});
 				});
 				i: i + 1;
