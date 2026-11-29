@@ -136,6 +136,21 @@ Class of SewNode is ColorSwatchHistory{
 		return '';
 	}
 
+	local Function is drawCheckerRect(DrawContext is ctx, Int is x, Int is y, Int is w, Int is h){
+		local Int is cy: 0;
+		while({ cy < h }, {
+			local Int is ch: if({ cy + 4 <= h }, { 4 }, { h - cy });
+			local Int is cx: 0;
+			while({ cx < w }, {
+				local Int is cw: if({ cx + 4 <= w }, { 4 }, { w - cx });
+				local Int is col: if({ ((((x + cx) >> 2) + ((y + cy) >> 2)) & 1) == 0 }, { -3618616 }, { -8224126 });
+				ctx:fillRect(x: x + cx, y: y + cy, w: cw, h: ch, color: col);
+				cx: cx + 4;
+			});
+			cy: cy + 4;
+		});
+	}
+
 	replace Function is paint(DrawContext is ctx){
 		local Rect is b: bounds();
 		local Int is n: colors:length();
@@ -151,7 +166,11 @@ Class of SewNode is ColorSwatchHistory{
 			local Int is row: i / cols;
 			local Int is sx: b:x + col * cell;
 			local Int is sy: b:y + row * cell;
-			ctx:fillRect(x: sx, y: sy, w: sw, h: sw, color: colors:get(index: i):toArgb());
+			local Color is c: colors:get(index: i);
+			if({ c:alpha() < 255 }, {
+				:drawCheckerRect(ctx: ctx, x: sx, y: sy, w: sw, h: sw);
+			});
+			ctx:fillRect(x: sx, y: sy, w: sw, h: sw, color: c:toArgb());
 			if({ bw > 0 }, {
 				local Int is borderCol: if({ i == hoverIdx }, { activeTheme:textAccent }, { activeTheme:buttonBorder });
 				ctx:strokeRect(x: sx, y: sy, w: sw, h: sw, color: borderCol, thickness: bw);

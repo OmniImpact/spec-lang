@@ -364,7 +364,7 @@ Class of SewNode is ColorSwatchDropdown{
 		if({ sw < 10 }, { sw: 10; });
 		local Int is sx: b:x + pad;
 		local Int is sy: b:y + (b:height - sw) / 2;
-		if({ showAlpha }, {
+		if({ showAlpha || color:alpha() < 255 }, {
 			local Int is cy: 0;
 			while({ cy < sw }, {
 				local Int is ch: if({ cy + 4 <= sw }, { 4 }, { sw - cy });

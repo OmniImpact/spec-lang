@@ -5,10 +5,13 @@ Class of SewNode is ColorSelector{
 	replace [String] is namespace: ['base', 'scrap'];
 
 	merge [[String]] is using: [
+		['base', 'sys', as Mem()],
 		['base', 'math', as Math()],
 		['base', 'sew', SewNode],
 		['base', 'fabric', Color]
 	];
+
+	held Array of Int is hueLutCache: Array();
 
 	Color is color: Color(r: 100, g: 180, b: 255);
 	Color is currentColor: Color(r: 100, g: 180, b: 255);
@@ -23,6 +26,30 @@ Class of SewNode is ColorSelector{
 	Int is dragTarget: 0;
 	Function is onChange: local Function(Color is _c){};
 	Function is onCommit: local Function(Color is _c){};
+
+	## Cached circular pixel buffers (hue ring + inner rings/center)
+	Array of Int is hueCache: Array();
+	Int is cachedHueSide: 0;
+	Int is cachedHueOutR: -1;
+	Int is cachedHueInR: -1;
+	Float is cachedHueBw: -1.0;
+	Int is cachedHueBorder: 0;
+
+	Array of Int is innerCache: Array();
+	Int is cachedInSide: 0;
+	Int is cachedInOutR: -1;
+	Int is cachedInInR: -1;
+	Int is cachedCenterR: -1;
+	Float is cachedInHue: -1.0;
+	Float is cachedInSat: -1.0;
+	Float is cachedInLight: -1.0;
+	Float is cachedInAlpha: -1.0;
+	Boolean is cachedInShowAlpha: false;
+	Boolean is cachedInHasCur: false;
+	Int is cachedInCurArgb: 0;
+	Int is cachedInColArgb: 0;
+	Float is cachedInBw: -1.0;
+	Int is cachedInBorder: 0;
 
 	replace Function is init(
 		Color is color: Color(r: 100, g: 180, b: 255),
@@ -153,6 +180,176 @@ Class of SewNode is ColorSelector{
 		});
 	}
 
+	local Function of Array of Int is getHueLut(){
+		if({ ColorSelector:hueLutCache:length() == 256 }, {
+			return ColorSelector:hueLutCache;
+		});
+		local Int is i: 0;
+		while({ i < 256 }, {
+			local Color is hc: Color:fromHsl(hDeg: ((i as Float) * 360.0) / 256.0, s: 1.0, l: 0.5);
+			ColorSelector:hueLutCache:add(item: hc:toArgb());
+			i: i + 1;
+		});
+		return ColorSelector:hueLutCache;
+	}
+
+	local Function of Int is hueLutArgb(Float is deg){
+		local Array of Int is lut: :getHueLut();
+		local Int is idx: (((deg * 256.0) / 360.0) + 0.5) as Int;
+		return lut:get(index: idx & 255);
+	}
+
+	local Function of Int is mixArgb(Int is c1, Int is c2, Float is t){
+		local Int is it: ((t * 256.0) + 0.5) as Int;
+		if({ it <= 0 }, { return c1; });
+		if({ it >= 256 }, { return c2; });
+		local Int is inv: 256 - it;
+		local Int is r: (((c1 >> 16) & 255) * inv + ((c2 >> 16) & 255) * it) >> 8;
+		local Int is g: (((c1 >> 8) & 255) * inv + ((c2 >> 8) & 255) * it) >> 8;
+		local Int is b: ((c1 & 255) * inv + (c2 & 255) * it) >> 8;
+		return (255 << 24) | (r << 16) | (g << 8) | b;
+	}
+
+	local Function of Int is withAlphaArgb(Int is c, Int is aByte){
+		return ((aByte & 255) << 24) | (c & 16777215);
+	}
+
+	local Function of Int is checkerArgbAt(Int is px, Int is py){
+		if({ (((px >> 2) + (py >> 2)) & 1) == 0 }, { return -3618616; });
+		return -8224126;
+	}
+
+	local Function of Int is aaBorderedArgb(Int is fillArgb, Int is borderArgb, Float is edgeDist, Float is bw){
+		if({ edgeDist >= bw + 0.75 }, { return fillArgb; });
+		local Float is alpha: Color:clamp01(val: edgeDist + 0.75);
+		local Int is ab: ((alpha * 255.0) + 0.5) as Int;
+		if({ ab <= 0 }, { return 0; });
+		local Float is bBlend: if({ edgeDist >= bw }, {
+			1.0 - Color:clamp01(val: (edgeDist - bw) / 0.75)
+		}, { 1.0 });
+		local Int is outArgb: :mixArgb(c1: fillArgb, c2: borderArgb, t: bBlend);
+		return :withAlphaArgb(c: outArgb, aByte: ab);
+	}
+
+	local Function is fillRectDirect(DrawContext is ctx, Int is x, Int is y, Int is w, Int is h, Int is color){
+		if({ w <= 0 || h <= 0 }, { return; });
+		if({ ctx:hasVisual && (ctx:visScaleX != 1.0 || ctx:visScaleY != 1.0) }, {
+			ctx:fillRect(x: x, y: y, w: w, h: h, color: color);
+			return;
+		});
+		local Int is pixelsPtr: ctx:canvas:pixelsAddr();
+		if({ pixelsPtr == 0 }, { return; });
+		local Int is strideW: ctx:canvas:width;
+		local Int is cX0: 0;
+		local Int is cY0: 0;
+		local Int is cX1: strideW;
+		local Int is cY1: ctx:canvas:height;
+		if({ ctx:hasClip }, {
+			if({ cX0 < ctx:clipX }, { cX0: ctx:clipX; });
+			if({ cY0 < ctx:clipY }, { cY0: ctx:clipY; });
+			if({ cX1 > ctx:clipX + ctx:clipW }, { cX1: ctx:clipX + ctx:clipW; });
+			if({ cY1 > ctx:clipY + ctx:clipH }, { cY1: ctx:clipY + ctx:clipH; });
+		});
+		local Int is sx0: x + if({ ctx:hasVisual }, { (ctx:visOffsetX + 0.5) as Int }, { 0 });
+		local Int is sy0: y + if({ ctx:hasVisual }, { (ctx:visOffsetY + 0.5) as Int }, { 0 });
+		local Int is sx1: sx0 + w;
+		local Int is sy1: sy0 + h;
+		if({ sx0 < cX0 }, { sx0: cX0; });
+		if({ sy0 < cY0 }, { sy0: cY0; });
+		if({ sx1 > cX1 }, { sx1: cX1; });
+		if({ sy1 > cY1 }, { sy1: cY1; });
+		if({ sx0 >= sx1 || sy0 >= sy1 }, { return; });
+
+		local Float is visOp: if({ ctx:hasVisual }, { ctx:visOpacity }, { 1.0 });
+		local Int is srcA: (color >> 24) & 255;
+		if({ visOp < 0.999 }, {
+			srcA: (((srcA as Float) * visOp) + 0.5) as Int;
+		});
+		if({ srcA <= 0 }, { return; });
+		local Int is effCol: ((srcA & 255) << 24) | (color & 16777215);
+		local Int is srcR: (effCol >> 16) & 255;
+		local Int is srcG: (effCol >> 8) & 255;
+		local Int is srcB: effCol & 255;
+		local Int is invA: 255 - srcA;
+		local Int is py: sy0;
+		while({ py < sy1 }, {
+			local Int is rowBase: py * strideW;
+			local Int is px: sx0;
+			if({ srcA >= 255 }, {
+				while({ px < sx1 }, {
+					Mem:storeI32(ptr: pixelsPtr, byteOffset: (rowBase + px) * 4, val: effCol);
+					px: px + 1;
+				});
+			}, {
+				while({ px < sx1 }, {
+					local Int is off: (rowBase + px) * 4;
+					local Int is dst: Mem:loadI32(ptr: pixelsPtr, byteOffset: off);
+					local Int is outR: (srcR * srcA + ((dst >> 16) & 255) * invA) / 255;
+					local Int is outG: (srcG * srcA + ((dst >> 8) & 255) * invA) / 255;
+					local Int is outB: (srcB * srcA + (dst & 255) * invA) / 255;
+					Mem:storeI32(ptr: pixelsPtr, byteOffset: off, val: (255 << 24) | (outR << 16) | (outG << 8) | outB);
+					px: px + 1;
+				});
+			});
+			py: py + 1;
+		});
+	}
+
+	local Function is blitCacheBuf(DrawContext is ctx, Array of Int is buf, Int is side, Int is x0, Int is y0){
+		if({ side <= 0 || buf:length() < side * side }, { return; });
+		local Int is pixelsPtr: ctx:canvas:pixelsAddr();
+		if({ pixelsPtr == 0 }, { return; });
+		local Int is strideW: ctx:canvas:width;
+		local Int is cX0: 0;
+		local Int is cY0: 0;
+		local Int is cX1: strideW;
+		local Int is cY1: ctx:canvas:height;
+		if({ ctx:hasClip }, {
+			if({ cX0 < ctx:clipX }, { cX0: ctx:clipX; });
+			if({ cY0 < ctx:clipY }, { cY0: ctx:clipY; });
+			if({ cX1 > ctx:clipX + ctx:clipW }, { cX1: ctx:clipX + ctx:clipW; });
+			if({ cY1 > ctx:clipY + ctx:clipH }, { cY1: ctx:clipY + ctx:clipH; });
+		});
+		local Int is dx0: x0 + if({ ctx:hasVisual }, { (ctx:visOffsetX + 0.5) as Int }, { 0 });
+		local Int is dy0: y0 + if({ ctx:hasVisual }, { (ctx:visOffsetY + 0.5) as Int }, { 0 });
+		local Float is visOp: if({ ctx:hasVisual }, { ctx:visOpacity }, { 1.0 });
+		local Int is startRy: if({ dy0 < cY0 }, { cY0 - dy0 }, { 0 });
+		local Int is endRy: if({ dy0 + side > cY1 }, { cY1 - dy0 }, { side });
+		local Int is startRx: if({ dx0 < cX0 }, { cX0 - dx0 }, { 0 });
+		local Int is endRx: if({ dx0 + side > cX1 }, { cX1 - dx0 }, { side });
+		local Int is ry: startRy;
+		while({ ry < endRy }, {
+			local Int is py: dy0 + ry;
+			local Int is dstRow: py * strideW;
+			local Int is srcRow: ry * side;
+			local Int is rx: startRx;
+			while({ rx < endRx }, {
+				local Int is col: buf:get(index: srcRow + rx);
+				if({ col != 0 }, {
+					local Int is a: (col >> 24) & 255;
+					if({ visOp < 0.999 }, {
+						a: (((a as Float) * visOp) + 0.5) as Int;
+					});
+					local Int is off: (dstRow + dx0 + rx) * 4;
+					if({ a >= 255 }, {
+						Mem:storeI32(ptr: pixelsPtr, byteOffset: off, val: col);
+					}, {
+						if({ a > 0 }, {
+							local Int is dst: Mem:loadI32(ptr: pixelsPtr, byteOffset: off);
+							local Int is invA: 255 - a;
+							local Int is outR: (((col >> 16) & 255) * a + ((dst >> 16) & 255) * invA) / 255;
+							local Int is outG: (((col >> 8) & 255) * a + ((dst >> 8) & 255) * invA) / 255;
+							local Int is outB: ((col & 255) * a + (dst & 255) * invA) / 255;
+							Mem:storeI32(ptr: pixelsPtr, byteOffset: off, val: (255 << 24) | (outR << 16) | (outG << 8) | outB);
+						});
+					});
+				});
+				rx: rx + 1;
+			});
+			ry: ry + 1;
+		});
+	}
+
 	local Function is drawLinear(DrawContext is ctx, Rect is b){
 		local Int is barH: activeScale:px(pt: if({ compact }, { 8.0 }, { 16.0 }));
 		local Int is gap: activeScale:px(pt: if({ compact }, { 3.0 }, { 6.0 }));
@@ -167,7 +364,11 @@ Class of SewNode is ColorSelector{
 		local Int is th: ctx:measureTextHeight(pixelHeight: fpx);
 		local Int is bw: activeTheme:borderPx(scaleFactor: activeScale:factor);
 		local Int is barCount: if({ showAlpha }, { 4 }, { 3 });
-		local Color is baseCol: Color:fromHsl(hDeg: hueDeg, s: sat, l: light);
+		local Int is baseColArgb: Color:fromHsl(hDeg: hueDeg, s: sat, l: light):toArgb();
+		local Int is grayL: Color:fromHsl(hDeg: hueDeg, s: 0.0, l: light):toArgb();
+		local Int is satFull: Color:fromHsl(hDeg: hueDeg, s: 1.0, l: light):toArgb();
+		local Int is litMid: Color:fromHsl(hDeg: hueDeg, s: sat, l: 0.5):toArgb();
+		local Float is invDenom: 1.0 / ((barW - 1) as Float);
 
 		## Row 0: Hue, Row 1: Saturation, Row 2: Lightness, optional Row 3: Alpha
 		local Int is row: 0;
@@ -182,22 +383,27 @@ Class of SewNode is ColorSelector{
 			});
 			local Int is xi: 0;
 			while({ xi < barW }, {
-				local Float is t: (xi as Float) / ((barW - 1) as Float);
-				local Color is segC: if({ row == 0 }, {
-					Color:fromHsl(hDeg: t * 360.0, s: 1.0, l: 0.5)
+				local Int is segW: if({ xi + 2 <= barW }, { 2 }, { barW - xi });
+				local Float is t: ((xi as Float) + 0.5 * ((segW - 1) as Float)) * invDenom;
+				local Int is segArgb: if({ row == 0 }, {
+					:hueLutArgb(deg: t * 360.0)
 				}, {
 					if({ row == 1 }, {
-						Color:fromHsl(hDeg: hueDeg, s: t, l: light)
+						:mixArgb(c1: grayL, c2: satFull, t: t)
 					}, {
 						if({ row == 2 }, {
-							Color:fromHsl(hDeg: hueDeg, s: sat, l: t)
+							if({ t <= 0.5 }, {
+								:mixArgb(c1: -16777216, c2: litMid, t: t * 2.0)
+							}, {
+								:mixArgb(c1: litMid, c2: -1, t: (t - 0.5) * 2.0)
+							})
 						}, {
-							baseCol:withAlpha(a: t)
+							:withAlphaArgb(c: baseColArgb, aByte: ((t * 255.0) + 0.5) as Int)
 						})
 					})
 				});
-				ctx:fillRect(x: barX + xi, y: ry, w: 1, h: barH, color: segC:toArgb());
-				xi: xi + 1;
+				:fillRectDirect(ctx: ctx, x: barX + xi, y: ry, w: segW, h: barH, color: segArgb);
+				xi: xi + 2;
 			});
 			if({ bw > 0 }, {
 				ctx:strokeRect(x: barX, y: ry, w: barW, h: barH, color: activeTheme:buttonBorder, thickness: bw);
@@ -212,8 +418,10 @@ Class of SewNode is ColorSelector{
 			if({ hasCurrent }, {
 				local Int is barsH: barH * barCount + gap * (barCount - 1);
 				local Int is rightX: b:x + b:width - swatchW;
-				if({ showAlpha }, {
+				if({ showAlpha || currentColor:alpha() < 255 }, {
 					:drawCheckerRect(ctx: ctx, x: b:x, y: b:y, w: swatchW, h: barsH);
+				});
+				if({ showAlpha || color:alpha() < 255 }, {
 					:drawCheckerRect(ctx: ctx, x: rightX, y: b:y, w: swatchW, h: barsH);
 				});
 				ctx:fillRect(x: b:x, y: b:y, w: swatchW, h: barsH, color: currentColor:toArgb());
@@ -229,7 +437,7 @@ Class of SewNode is ColorSelector{
 		## Preview (current left | new right) lined up with the color bars + hex code
 		local Int is py: b:y + barCount * (barH + gap);
 		local Int is prevW: activeScale:px(pt: 56.0);
-		if({ showAlpha }, {
+		if({ showAlpha || color:alpha() < 255 || (hasCurrent && currentColor:alpha() < 255) }, {
 			:drawCheckerRect(ctx: ctx, x: barX, y: py, w: prevW, h: prevH);
 		});
 		if({ hasCurrent }, {
@@ -380,7 +588,7 @@ Class of SewNode is ColorSelector{
 		local Float is halfGapF: ringGap * 0.5;
 		local Float is bw: activeTheme:borderPx(scaleFactor: activeScale:factor) as Float;
 		if({ bw < 1.0 }, { bw: 1.0; });
-		local Color is borderC: Color:fromArgb(argb: activeTheme:buttonBorder);
+		local Int is borderArgb: activeTheme:buttonBorder;
 		local Int is cx: b:x + b:width / 2;
 		local Int is cy: b:y + ringD / 2;
 		local Float is piVal: pi();
@@ -391,92 +599,189 @@ Class of SewNode is ColorSelector{
 		local Float is alpEnd: piVal / 2.0;
 		local Float is litStart: piVal / 2.0;
 		local Float is litEnd: 7.0 * piVal / 6.0;
-		local Color is baseCol: Color:fromHsl(hDeg: hueDeg, s: sat, l: light);
 
-		local Int is dy: 0 - (outerR + 1);
-		while({ dy <= outerR + 1 }, {
-			local Int is dx: 0 - (outerR + 1);
-			while({ dx <= outerR + 1 }, {
-				local Int is d2: dx * dx + dy * dy;
-				local Float is rf: sqrt(value: d2 as Float);
-				local Float is outerEdge: (outerR as Float) - rf;
-				local Float is outerInEdge: rf - (outerInR as Float);
-				local Float is hueDist: if({ outerEdge < outerInEdge }, { outerEdge }, { outerInEdge });
-				if({ hueDist >= -0.75 }, {
-					local Float is deg: (atan2(y: dy as Float, x: dx as Float) * 180.0) / piVal;
-					if({ deg < 0.0 }, { deg: deg + 360.0; });
-					local Color is hc: Color:fromHsl(hDeg: deg, s: 1.0, l: 0.5);
-					:paintAaBorderedPixel(ctx: ctx, px: cx + dx, py: cy + dy, fillC: hc, borderC: borderC, edgeDist: hueDist, bw: bw);
-				}, {
-					local Float is inOutEdge: (innerOutR as Float) - rf;
-					local Float is inInEdge: rf - (innerInR as Float);
-					local Float is inRadDist: if({ inOutEdge < inInEdge }, { inOutEdge }, { inInEdge });
-					if({ showAlpha }, {
-						local Float is dSat: :sectorGapDist(dx: dx as Float, dy: dy as Float, aStart: satStart, aEnd: satEnd, halfGapF: halfGapF);
-						local Float is dAlp: :sectorGapDist(dx: dx as Float, dy: dy as Float, aStart: alpStart, aEnd: alpEnd, halfGapF: halfGapF);
-						local Float is dLit: :sectorGapDist(dx: dx as Float, dy: dy as Float, aStart: litStart, aEnd: litEnd, halfGapF: halfGapF);
-						local Float is maxGap: if({ dSat >= dAlp && dSat >= dLit }, { dSat }, { if({ dAlp >= dLit }, { dAlp }, { dLit }) });
-						local Float is thirdDist: if({ inRadDist < maxGap }, { inRadDist }, { maxGap });
-						if({ thirdDist >= -0.75 }, {
-							if({ dSat >= dAlp && dSat >= dLit }, {
-								local Float is t: :sectorT(dx: dx as Float, dy: dy as Float, aStart: satStart, trim: 0.0, span: thirdSpan);
-								local Color is sc: Color:fromHsl(hDeg: hueDeg, s: t, l: light);
-								:paintAaBorderedPixel(ctx: ctx, px: cx + dx, py: cy + dy, fillC: sc, borderC: borderC, edgeDist: thirdDist, bw: bw);
-							}, {
-								if({ dAlp >= dLit }, {
-									local Float is t: :sectorT(dx: dx as Float, dy: dy as Float, aStart: alpStart, trim: 0.0, span: thirdSpan);
-									local Color is chkBg: :checkerAt(px: cx + dx, py: cy + dy);
-									local Color is ac: chkBg:mix(other: baseCol, t: 1.0 - t);
-									:paintAaBorderedPixel(ctx: ctx, px: cx + dx, py: cy + dy, fillC: ac, borderC: borderC, edgeDist: thirdDist, bw: bw);
-								}, {
-									local Float is t: :sectorT(dx: dx as Float, dy: dy as Float, aStart: litStart, trim: 0.0, span: thirdSpan);
-									local Color is lc: Color:fromHsl(hDeg: hueDeg, s: sat, l: t);
-									:paintAaBorderedPixel(ctx: ctx, px: cx + dx, py: cy + dy, fillC: lc, borderC: borderC, edgeDist: thirdDist, bw: bw);
-								});
-							});
-						}, {
-							local Float is centerDist: (centerR as Float) - rf;
-							if({ centerDist >= -0.75 }, {
-								local Color is pcol: if({ hasCurrent && dx < 0 }, { currentColor }, { color });
-								local Color is chkBg: :checkerAt(px: cx + dx, py: cy + dy);
-								local Color is pcolDraw: chkBg:mix(other: pcol, t: pcol:alphaF());
-								:paintAaBorderedPixel(ctx: ctx, px: cx + dx, py: cy + dy, fillC: pcolDraw, borderC: borderC, edgeDist: centerDist, bw: bw);
-							});
-						});
-					}, {
-						local Int is absDyInt: if({ dy < 0 }, { 0 - dy }, { dy });
-						local Float is absDy: absDyInt as Float;
-						local Float is gapEdge: absDy - halfGapF;
-						local Float is halfRingDist: if({ inRadDist < gapEdge }, { inRadDist }, { gapEdge });
-						if({ halfRingDist >= -0.75 }, {
-							if({ dy <= 0 }, {
-								local Float is adjDy: ((0 - dy) as Float) - halfGapF;
-								if({ adjDy < 0.0 }, { adjDy: 0.0; });
-								local Float is ang: atan2(y: adjDy, x: (0 - dx) as Float);
-								local Float is t: Color:clamp01(v: ang / piVal);
-								local Color is sc: Color:fromHsl(hDeg: hueDeg, s: t, l: light);
-								:paintAaBorderedPixel(ctx: ctx, px: cx + dx, py: cy + dy, fillC: sc, borderC: borderC, edgeDist: halfRingDist, bw: bw);
-							}, {
-								local Float is adjDy: (dy as Float) - halfGapF;
-								if({ adjDy < 0.0 }, { adjDy: 0.0; });
-								local Float is ang: atan2(y: adjDy, x: (0 - dx) as Float);
-								local Float is t: Color:clamp01(v: ang / piVal);
-								local Color is lc: Color:fromHsl(hDeg: hueDeg, s: sat, l: t);
-								:paintAaBorderedPixel(ctx: ctx, px: cx + dx, py: cy + dy, fillC: lc, borderC: borderC, edgeDist: halfRingDist, bw: bw);
-							});
-						}, {
-							local Float is centerDist: (centerR as Float) - rf;
-							if({ centerDist >= -0.75 }, {
-								local Color is pcol: if({ hasCurrent && dx < 0 }, { currentColor }, { color });
-								:paintAaBorderedPixel(ctx: ctx, px: cx + dx, py: cy + dy, fillC: pcol, borderC: borderC, edgeDist: centerDist, bw: bw);
+		## 1. Hue ring cache (invariant to color changes)
+		local Int is huePad: outerR + 1;
+		local Int is hueSide: huePad * 2 + 1;
+		if({ cachedHueSide != hueSide || cachedHueOutR != outerR || cachedHueInR != outerInR || cachedHueBw != bw || cachedHueBorder != borderArgb || hueCache:length() != hueSide * hueSide }, {
+			local Array of Int is nextHue: Array();
+			local Int is totalH: hueSide * hueSide;
+			local Int is hi: 0;
+			while({ hi < totalH }, {
+				nextHue:add(item: 0);
+				hi: hi + 1;
+			});
+			local Int is rOutMax2: (outerR + 2) * (outerR + 2);
+			local Int is rInMin2: if({ outerInR > 2 }, { (outerInR - 2) * (outerInR - 2) }, { 0 });
+			local Int is dy: 0 - huePad;
+			while({ dy <= huePad }, {
+				local Int is rowOff: (dy + huePad) * hueSide;
+				local Int is dx: 0 - huePad;
+				while({ dx <= huePad }, {
+					local Int is d2: dx * dx + dy * dy;
+					if({ d2 <= rOutMax2 && d2 >= rInMin2 }, {
+						local Float is rf: sqrt(value: d2 as Float);
+						local Float is outerEdge: (outerR as Float) - rf;
+						local Float is outerInEdge: rf - (outerInR as Float);
+						local Float is hueDist: if({ outerEdge < outerInEdge }, { outerEdge }, { outerInEdge });
+						if({ hueDist >= -0.75 }, {
+							local Float is deg: (atan2(y: dy as Float, x: dx as Float) * 180.0) / piVal;
+							if({ deg < 0.0 }, { deg: deg + 360.0; });
+							local Int is hcArgb: :hueLutArgb(deg: deg);
+							local Int is outPx: :aaBorderedArgb(fillArgb: hcArgb, borderArgb: borderArgb, edgeDist: hueDist, bw: bw);
+							if({ outPx != 0 }, {
+								nextHue:set(index: rowOff + dx + huePad, item: outPx);
 							});
 						});
 					});
+					dx: dx + 1;
 				});
-				dx: dx + 1;
+				dy: dy + 1;
 			});
-			dy: dy + 1;
+			:hueCache: nextHue;
+			:cachedHueSide: hueSide;
+			:cachedHueOutR: outerR;
+			:cachedHueInR: outerInR;
+			:cachedHueBw: bw;
+			:cachedHueBorder: borderArgb;
 		});
+		:blitCacheBuf(ctx: ctx, buf: hueCache, side: cachedHueSide, x0: cx - huePad, y0: cy - huePad);
+
+		## 2. Inner rings + center cache (rebuilt only when color or geometry changes)
+		local Int is inPad: innerOutR + 1;
+		local Int is inSide: inPad * 2 + 1;
+		local Int is curArgb: currentColor:toArgb();
+		local Int is colArgb: color:toArgb();
+		if({
+			cachedInSide != inSide || cachedInOutR != innerOutR || cachedInInR != innerInR ||
+			cachedCenterR != centerR || cachedInHue != hueDeg || cachedInSat != sat ||
+			cachedInLight != light || cachedInAlpha != alpha || cachedInShowAlpha != showAlpha ||
+			cachedInHasCur != hasCurrent || cachedInCurArgb != curArgb || cachedInColArgb != colArgb ||
+			cachedInBw != bw || cachedInBorder != borderArgb || innerCache:length() != inSide * inSide
+		}, {
+			local Array of Int is nextIn: Array();
+			local Int is totalIn: inSide * inSide;
+			local Int is ii: 0;
+			while({ ii < totalIn }, {
+				nextIn:add(item: 0);
+				ii: ii + 1;
+			});
+			local Int is baseColArgb: Color:fromHsl(hDeg: hueDeg, s: sat, l: light):toArgb();
+			local Int is grayL: Color:fromHsl(hDeg: hueDeg, s: 0.0, l: light):toArgb();
+			local Int is satFull: Color:fromHsl(hDeg: hueDeg, s: 1.0, l: light):toArgb();
+			local Int is litMid: Color:fromHsl(hDeg: hueDeg, s: sat, l: 0.5):toArgb();
+			local Int is inOutMax2: (innerOutR + 2) * (innerOutR + 2);
+			local Int is inInMin2: if({ innerInR > 2 }, { (innerInR - 2) * (innerInR - 2) }, { 0 });
+			local Int is cenMax2: (centerR + 2) * (centerR + 2);
+			local Float is pcolAlphaF: color:alphaF();
+			local Float is curAlphaF: currentColor:alphaF();
+			local Int is dy: 0 - inPad;
+			while({ dy <= inPad }, {
+				local Int is rowOff: (dy + inPad) * inSide;
+				local Int is dx: 0 - inPad;
+				while({ dx <= inPad }, {
+					local Int is d2: dx * dx + dy * dy;
+					if({ d2 <= inOutMax2 && (d2 >= inInMin2 || d2 <= cenMax2) }, {
+						local Float is rf: sqrt(value: d2 as Float);
+						local Float is inOutEdge: (innerOutR as Float) - rf;
+						local Float is inInEdge: rf - (innerInR as Float);
+						local Float is inRadDist: if({ inOutEdge < inInEdge }, { inOutEdge }, { inInEdge });
+						if({ showAlpha }, {
+							local Float is dSat: :sectorGapDist(dx: dx as Float, dy: dy as Float, aStart: satStart, aEnd: satEnd, halfGapF: halfGapF);
+							local Float is dAlp: :sectorGapDist(dx: dx as Float, dy: dy as Float, aStart: alpStart, aEnd: alpEnd, halfGapF: halfGapF);
+							local Float is dLit: :sectorGapDist(dx: dx as Float, dy: dy as Float, aStart: litStart, aEnd: litEnd, halfGapF: halfGapF);
+							local Float is maxGap: if({ dSat >= dAlp && dSat >= dLit }, { dSat }, { if({ dAlp >= dLit }, { dAlp }, { dLit }) });
+							local Float is thirdDist: if({ inRadDist < maxGap }, { inRadDist }, { maxGap });
+							if({ thirdDist >= -0.75 }, {
+								local Int is fillArgb: 0;
+								if({ dSat >= dAlp && dSat >= dLit }, {
+									local Float is t: :sectorT(dx: dx as Float, dy: dy as Float, aStart: satStart, trim: 0.0, span: thirdSpan);
+									fillArgb: :mixArgb(c1: grayL, c2: satFull, t: t);
+								}, {
+									if({ dAlp >= dLit }, {
+										local Float is t: :sectorT(dx: dx as Float, dy: dy as Float, aStart: alpStart, trim: 0.0, span: thirdSpan);
+										local Int is chkBg: :checkerArgbAt(px: cx + dx, py: cy + dy);
+										fillArgb: :mixArgb(c1: chkBg, c2: baseColArgb, t: 1.0 - t);
+									}, {
+										local Float is t: :sectorT(dx: dx as Float, dy: dy as Float, aStart: litStart, trim: 0.0, span: thirdSpan);
+										fillArgb: if({ t <= 0.5 }, {
+											:mixArgb(c1: -16777216, c2: litMid, t: t * 2.0)
+										}, {
+											:mixArgb(c1: litMid, c2: -1, t: (t - 0.5) * 2.0)
+										});
+									});
+								});
+								local Int is outPx: :aaBorderedArgb(fillArgb: fillArgb, borderArgb: borderArgb, edgeDist: thirdDist, bw: bw);
+								if({ outPx != 0 }, { nextIn:set(index: rowOff + dx + inPad, item: outPx); });
+							}, {
+								local Float is centerDist: (centerR as Float) - rf;
+								if({ centerDist >= -0.75 }, {
+									local Boolean is isCurSide: hasCurrent && dx < 0;
+									local Int is pcolA: if({ isCurSide }, { curArgb }, { colArgb });
+									local Float is pA: if({ isCurSide }, { curAlphaF }, { pcolAlphaF });
+									local Int is chkBg: :checkerArgbAt(px: cx + dx, py: cy + dy);
+									local Int is pcolDraw: :mixArgb(c1: chkBg, c2: pcolA, t: pA);
+									local Int is outPx: :aaBorderedArgb(fillArgb: pcolDraw, borderArgb: borderArgb, edgeDist: centerDist, bw: bw);
+									if({ outPx != 0 }, { nextIn:set(index: rowOff + dx + inPad, item: outPx); });
+								});
+							});
+						}, {
+							local Int is absDyInt: if({ dy < 0 }, { 0 - dy }, { dy });
+							local Float is absDy: absDyInt as Float;
+							local Float is gapEdge: absDy - halfGapF;
+							local Float is halfRingDist: if({ inRadDist < gapEdge }, { inRadDist }, { gapEdge });
+							if({ halfRingDist >= -0.75 }, {
+								local Int is fillArgb: 0;
+								if({ dy <= 0 }, {
+									local Float is adjDy: ((0 - dy) as Float) - halfGapF;
+									if({ adjDy < 0.0 }, { adjDy: 0.0; });
+									local Float is ang: atan2(y: adjDy, x: (0 - dx) as Float);
+									local Float is t: Color:clamp01(v: ang / piVal);
+									fillArgb: :mixArgb(c1: grayL, c2: satFull, t: t);
+								}, {
+									local Float is adjDy: (dy as Float) - halfGapF;
+									if({ adjDy < 0.0 }, { adjDy: 0.0; });
+									local Float is ang: atan2(y: adjDy, x: (0 - dx) as Float);
+									local Float is t: Color:clamp01(v: ang / piVal);
+									fillArgb: if({ t <= 0.5 }, {
+										:mixArgb(c1: -16777216, c2: litMid, t: t * 2.0)
+									}, {
+										:mixArgb(c1: litMid, c2: -1, t: (t - 0.5) * 2.0)
+									});
+								});
+								local Int is outPx: :aaBorderedArgb(fillArgb: fillArgb, borderArgb: borderArgb, edgeDist: halfRingDist, bw: bw);
+								if({ outPx != 0 }, { nextIn:set(index: rowOff + dx + inPad, item: outPx); });
+							}, {
+								local Float is centerDist: (centerR as Float) - rf;
+								if({ centerDist >= -0.75 }, {
+									local Int is pcolA: if({ hasCurrent && dx < 0 }, { curArgb }, { colArgb });
+									local Int is outPx: :aaBorderedArgb(fillArgb: pcolA, borderArgb: borderArgb, edgeDist: centerDist, bw: bw);
+									if({ outPx != 0 }, { nextIn:set(index: rowOff + dx + inPad, item: outPx); });
+								});
+							});
+						});
+					});
+					dx: dx + 1;
+				});
+				dy: dy + 1;
+			});
+			:innerCache: nextIn;
+			:cachedInSide: inSide;
+			:cachedInOutR: innerOutR;
+			:cachedInInR: innerInR;
+			:cachedCenterR: centerR;
+			:cachedInHue: hueDeg;
+			:cachedInSat: sat;
+			:cachedInLight: light;
+			:cachedInAlpha: alpha;
+			:cachedInShowAlpha: showAlpha;
+			:cachedInHasCur: hasCurrent;
+			:cachedInCurArgb: curArgb;
+			:cachedInColArgb: colArgb;
+			:cachedInBw: bw;
+			:cachedInBorder: borderArgb;
+		});
+		:blitCacheBuf(ctx: ctx, buf: innerCache, side: cachedInSide, x0: cx - inPad, y0: cy - inPad);
 
 		## Rotating slotted handles on Hue + inner segments
 		local Float is hueRad: (hueDeg * piVal) / 180.0;
