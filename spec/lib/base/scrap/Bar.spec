@@ -85,7 +85,7 @@ Class of SewNode is Bar{
 	}
 
 	local Function of Int is fontPx(){
-		local Int is px: scale:px(pt: theme:scaledTextPt(defaultPt: 18.0));
+		local Int is px: scale:px(pt: theme:baseTextPt);
 		return if({ px < 10 }, { 10 }, { px });
 	}
 

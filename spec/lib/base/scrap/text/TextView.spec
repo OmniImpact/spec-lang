@@ -180,7 +180,7 @@ Class of SewNode is TextView{
 	}
 
 	local Function of Int is fontPx(){
-		local Float is docPt: activeTheme:scaledTextPt(defaultPt: 18.0) + docTextDeltaPt;
+		local Float is docPt: activeTheme:baseTextPt + docTextDeltaPt;
 		local Float is clampedPt: if({ docPt < 8.0 }, { 8.0 }, { docPt });
 		local Int is px: activeScale:px(pt: clampedPt);
 		return if({ px < 10 }, { 10 }, { px });

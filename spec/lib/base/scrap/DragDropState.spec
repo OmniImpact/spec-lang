@@ -58,7 +58,7 @@ Class is DragDropState{
 
 	Function is paintOverlay(DrawContext is ctx, Theme is theme, Scale is scale, Int is winW, Int is winH){
 		if({ !active || label == '' || ptrX < 0 || ptrY < 0 }, { return; });
-		local Int is fpx: scale:px(pt: theme:scaledTextPt(defaultPt: 13.0));
+		local Int is fpx: scale:px(pt: theme:baseTextPt);
 		if({ fpx < 10 }, { fpx: 10; });
 		local Int is padX: scale:px(pt: theme:paddingLargePt);
 		local Int is padY: scale:px(pt: theme:paddingSmallPt);

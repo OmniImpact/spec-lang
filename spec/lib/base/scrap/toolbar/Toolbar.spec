@@ -7,6 +7,7 @@ Class of SewNode is Toolbar{
 	merge [[String]] is using: [
 		['base', 'sew', SewNode],
 		['base', 'sew', DockSide],
+		['base', 'sew', Em],
 		['base', 'fabric', ThemePreset],
 		['base', 'suit', SuitCanvas],
 		['base', 'scrap', Bar],
@@ -18,6 +19,8 @@ Class of SewNode is Toolbar{
 		['base', 'scrap', 'menu', MenuItemConfig],
 		['base', 'scrap', 'menu', MenuItemKind]
 	];
+
+	held Float is DEFAULT_DROPDOWN_WIDTH_EM: 14.0;
 
 	Bar is bar: Bar(borderSide: DockSide:BOTTOM);
 	Theme is theme: Theme:forPreset(preset: ThemePreset:LIGHT);
@@ -76,13 +79,13 @@ Class of SewNode is Toolbar{
 	}
 
 	local Function of Int is fontPx(){
-		local Int is px: scale:px(pt: theme:scaledTextPt(defaultPt: 18.0));
+		local Int is px: scale:px(pt: theme:baseTextPt);
 		return if({ px < 10 }, { 10 }, { px });
 	}
 
 	local Function of Int is menuButtonWidthPx(MenuConfig is menu){
 		local Int is tw: DrawContext:measureWidth(text: menu:label, pixelHeight: :fontPx());
-		return tw + scale:px(pt: theme:paddingMediumPt * 2.0);
+		return tw + scale:px(pt: theme:paddingPt * 2.0);
 	}
 
 	local Function of Int is menuButtonX(Int is idx){
@@ -98,16 +101,16 @@ Class of SewNode is Toolbar{
 	}
 
 	local Function of Int is dropdownWidthPx(){
-		return scale:px(pt: 150.0);
+		return Em(value: Toolbar:DEFAULT_DROPDOWN_WIDTH_EM):toPx(scale: scale, emPx: scale:px(pt: theme:baseTextPt) as Float);
 	}
 
 	local Function of Int is dropdownItemHeightPx(){
-		return scale:px(pt: theme:menuItemHeightPt + 4.0);
+		return scale:px(pt: theme:menuItemHeightPt);
 	}
 
 	local Function of Int is itemRowHeightPx(MenuItemConfig is item){
 		if({ item:kind == MenuItemKind:SEPARATOR }, {
-			local Int is sh: scale:px(pt: 7.0);
+			local Int is sh: scale:px(pt: theme:paddingMediumPt);
 			return if({ sh < 5 }, { 5 }, { sh });
 		});
 		return :dropdownItemHeightPx();
@@ -352,7 +355,7 @@ Class of SewNode is Toolbar{
 		local Int is fpx: :fontPx();
 		local Int is th: ctx:measureTextHeight(pixelHeight: fpx);
 		local Int is textY: b:y + (b:height - th) / 2;
-		local Int is padX: scale:px(pt: theme:paddingMediumPt);
+		local Int is padX: scale:px(pt: theme:paddingPt);
 
 		times(count: config:menus:length(), worker: local Function(Int is i){
 			local MenuConfig is m: config:menus:get(index: i);
@@ -411,10 +414,10 @@ Class of SewNode is Toolbar{
 			ctx:fillRect(x: x + 1, y: y + 1, w: w - 2, h: h - 2, color: theme:hoverBg);
 		});
 		local Int is fgCol: if({ item:enabled }, { theme:textPrimary }, { theme:textMuted });
-		local Int is iconPadLeft: scale:px(pt: 6.0);
-		local Int is iconGapAfter: scale:px(pt: 5.0);
+		local Int is iconPadLeft: scale:px(pt: theme:paddingPt);
+		local Int is iconGapAfter: scale:px(pt: theme:paddingPt);
 		local Int is cy: y + h / 2;
-		local Int is iconSz: scale:px(pt: 12.0);
+		local Int is iconSz: scale:px(pt: theme:iconSizePt);
 		if({ iconSz < 10 }, { iconSz: 10; });
 		local Int is iy: cy - iconSz / 2;
 		local Int is textX: if({ reserveInd }, { x + iconPadLeft + iconSz + iconGapAfter }, { x + padX });
@@ -472,7 +475,7 @@ Class of SewNode is Toolbar{
 
 		local Int is fpx: :fontPx();
 		local Int is th: ctx:measureTextHeight(pixelHeight: fpx);
-		local Int is padX: scale:px(pt: 12.0);
+		local Int is padX: scale:px(pt: theme:paddingMediumPt);
 		local Boolean is mainInd: :listHasIndicators(list: om:items);
 
 		local Int is curY: dy;

@@ -67,10 +67,6 @@ Class is SpecEditNumerics{
 	held Float is DOC_DELTA_MAX_PT: 16.0;
 	held Float is FONT_STEP_PT: 1.0;
 
-	held Float is BASE_TEXT_DEFAULT_PT: 13.0;
-	held Float is BASE_TEXT_MIN_PT: 8.0;
-	held Float is BASE_TEXT_MAX_PT: 20.0;
-
 	held Int is DEFAULT_UI_ZOOM_PCT: 100;
 	held Int is DEFAULT_ZOOM_PRESET_IDX: 1;
 	held Int is FILE_MONITOR_INTERVAL_MS: 500;

@@ -40,7 +40,7 @@ Class of SingleChildNode is MouseFollow{
 				ctx:fillRect(x: b:x, y: followY, w: b:width, h: linePx, color: activeTheme:accentSubtle(alpha: 0.45));
 			});
 			if({ badgeText != '' }, {
-				local Int is fpx: activeScale:px(pt: activeTheme:scaledTextPt(defaultPt: 12.0));
+				local Int is fpx: activeScale:px(pt: activeTheme:baseTextPt);
 				if({ fpx < 10 }, { fpx: 10; });
 				local Int is padX: activeScale:px(pt: activeTheme:paddingPt);
 				local Int is padY: activeScale:px(pt: activeTheme:paddingSmallPt);

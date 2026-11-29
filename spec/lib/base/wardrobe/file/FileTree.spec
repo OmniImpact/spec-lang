@@ -8,20 +8,19 @@ Class of SewNode is FileTree{
 		['base', 'sys', [Dir, Process]],
 		['base', 'sew', SewNode],
 		['base', 'scrap', 'tree', [TreeNode, TreeView]],
-		['base', 'scrap', ScrollView],
-		['base', 'fabric', 'svg', SvgRenderer],
-		['base', 'scrap', 'menu', [MenuItemConfig, MenuItemKind, MenuContext]],
+		['base', 'scrap', [ScrollView, SelectDropdown]],
+		['base', 'scrap', 'menu', MenuContext],
 		['base', 'wardrobe', 'file', FilePinnedLocations]
 	];
 
 	String is rootDir: '';
 	String is rootLabel: '';
 	Boolean is showHidden: false;
-	Boolean is headerHover: false;
 	String is dropdownIconSvg: '';
 	String is plusIconSvg: '';
 	String is minusIconSvg: '';
 	FilePinnedLocations is pinned: FilePinnedLocations();
+	SelectDropdown is locationDropdown: SelectDropdown();
 	TreeView is treeView: TreeView();
 	ScrollView is treeScroll: ScrollView(child: TreeView());
 	MenuContext is contextMenu: MenuContext();
@@ -55,6 +54,15 @@ Class of SewNode is FileTree{
 			}
 		);
 		:treeScroll: ScrollView(child: treeView);
+		:locationDropdown: SelectDropdown(
+			minWidthPt: 0.0,
+			placeholder: rootLabel,
+			onSelect: local Function(Int is idx, String is _val){
+				if({ idx >= 0 && idx < pinned:paths:length() }, {
+					:setRootDir(dirPath: pinned:paths:get(index: idx));
+				});
+			}
+		);
 		local String is startDir: rootDir;
 		if({ startDir == '' || !Dir():isDir(path: startDir) }, {
 			local String is pwd: Process():getEnv(key: 'PWD', default: '');
@@ -244,43 +252,59 @@ Class of SewNode is FileTree{
 		});
 	}
 
+	local Function is syncLocationDropdown(){
+		pinned:load();
+		local Array of String is names: Array();
+		local Int is selIdx: -1;
+		local Int is i: 0;
+		while({ i < pinned:paths:length() }, {
+			names:add(item: pinned:names:get(index: i));
+			if({ pinned:paths:get(index: i) == rootDir }, { selIdx: i; });
+			i: i + 1;
+		});
+		locationDropdown:placeholder: rootLabel;
+		locationDropdown:setOptions(next: names);
+		locationDropdown:setSelectedIndex(index: selIdx);
+	}
+
 	Function is setRootDir(String is dirPath){
 		if({ dirPath == '' || !Dir():isDir(path: dirPath) }, { return; });
 		:rootDir: dirPath;
 		:rootLabel: :baseName(path: dirPath);
+		:syncLocationDropdown();
 		treeView:setRoots(roots: :loadDirectoryNodes(dirPath: dirPath));
 		invalidate();
 	}
 
 	local Function of Int is headerHeightPx(){
-		local Int is h: activeScale:px(pt: activeTheme:menuItemHeightPt);
-		return if({ h < 16 }, { 16 }, { h });
-	}
-
-	local Function of Int is headerFontPx(){
-		local Int is px: activeScale:px(pt: activeTheme:scaledTextPt(defaultPt: 14.0));
-		return if({ px < 10 }, { 10 }, { px });
+		local Int is h: locationDropdown:desiredSize:height;
+		if({ h > 0 }, { return h; });
+		return activeScale:px(pt: activeTheme:buttonHeightPt);
 	}
 
 	replace Function is applyTheme(Theme is theme){
 		:activeTheme: theme;
+		locationDropdown:applyTheme(theme: theme);
 		treeScroll:applyTheme(theme: theme);
 	}
 
 	replace Function is setScale(Scale is scale){
 		:activeScale: scale;
+		locationDropdown:setScale(scale: scale);
 		treeScroll:setScale(scale: scale);
 	}
 
 	replace Function is bindDirty(Function is cb){
 		:dirtyListeners: Array([cb]);
+		locationDropdown:bindDirty(cb: cb);
 		treeScroll:bindDirty(cb: cb);
 	}
 
 	replace Function of Size is measure(Constraints is c){
 		local Int is w: c:clampW(w: c:maxW);
 		local Int is h: c:clampH(h: c:maxH);
-		local Int is hh: :headerHeightPx();
+		local Size is ddSz: locationDropdown:measure(c: Constraints(minW: w, maxW: w, minH: 0, maxH: h));
+		local Int is hh: ddSz:height;
 		local Int is th: if({ h > hh }, { h - hh }, { 0 });
 		treeScroll:measure(c: Constraints(minW: w, maxW: w, minH: th, maxH: th));
 		desiredSize: Size(width: w, height: h);
@@ -291,103 +315,62 @@ Class of SewNode is FileTree{
 		layoutBounds: bounds;
 		local Int is hh: :headerHeightPx();
 		local Int is th: if({ bounds:height > hh }, { bounds:height - hh }, { 0 });
+		locationDropdown:arrange(bounds: Rect(x: bounds:x, y: bounds:y, width: bounds:width, height: hh));
 		treeScroll:arrange(bounds: Rect(x: bounds:x, y: bounds:y + hh, width: bounds:width, height: th));
 	}
 
 	replace Function is paint(DrawContext is ctx){
 		local Rect is b: bounds();
 		if({ b:width <= 0 || b:height <= 0 }, { return; });
-		local Int is hh: :headerHeightPx();
-		local Int is bg: if({ headerHover }, { activeTheme:hoverBg }, { activeTheme:toolbarBg });
-		local Int is linePx: activeTheme:borderPx(scaleFactor: activeScale:factor);
-		ctx:fillRect(x: b:x, y: b:y, w: b:width, h: hh, color: bg);
-		ctx:fillRect(x: b:x, y: b:y + hh - linePx, w: b:width, h: linePx, color: activeTheme:toolbarBorder);
-
-		local Int is fpx: :headerFontPx();
-		local Int is th: ctx:measureTextHeight(pixelHeight: fpx);
-		local Int is padX: activeScale:px(pt: activeTheme:paddingPt);
-		local Int is chevSz: activeScale:px(pt: 11.0);
-		if({ chevSz < 9 }, { chevSz: 9; });
-		ctx:setClip(x: b:x, y: b:y, w: b:width, h: hh);
-		ctx:drawText(
-			x: b:x + padX,
-			y: b:y + (hh - th) / 2,
-			text: rootLabel,
-			color: activeTheme:textPrimary,
-			pixelHeight: fpx,
-			bold: true
-		);
-		local Int is lw: ctx:measureTextWidth(text: rootLabel, pixelHeight: fpx, bold: true);
-		local Int is chevX: b:x + padX + lw + activeScale:px(pt: 4.0);
-		if({ dropdownIconSvg != '' && chevX + chevSz <= b:x + b:width - 4 }, {
-			SvgRenderer:shared:draw(
-				ctx: ctx,
-				svgSrc: dropdownIconSvg,
-				x: chevX,
-				y: b:y + (hh - chevSz) / 2,
-				widthPx: chevSz,
-				heightPx: chevSz,
-				tintColor: activeTheme:textMuted,
-				useTint: true
-			);
-		});
-		ctx:clearClip();
-
+		locationDropdown:paint(ctx: ctx);
 		treeScroll:paint(ctx: ctx);
 	}
 
-	local Function is openPinnedDropdown(Int is x, Int is y){
-		pinned:load();
-		local Array of MenuItemConfig is items: Array();
-		local Int is i: 0;
-		while({ i < pinned:paths:length() }, {
-			local String is pname: pinned:names:get(index: i);
-			local String is ppath: pinned:paths:get(index: i);
-			items:add(item: MenuItemConfig(
-				id: 'pin_' . (i as String),
-				label: pname,
-				checked: (ppath == rootDir),
-				kind: MenuItemKind:RADIO,
-				onClick: local Function(){ :setRootDir(dirPath: ppath); }
-			));
-			i: i + 1;
-		});
-		if({ items:length() > 0 }, {
-			local Rect is b: bounds();
-			contextMenu:open(x: b:x + 2, y: b:y + :headerHeightPx(), items: items);
-		});
+	replace Function is paintOverlay(DrawContext is ctx){
+		locationDropdown:paintOverlay(ctx: ctx);
 	}
 
 	replace Function of Boolean is onPointerMove(Int is x, Int is y){
-		local Rect is b: bounds();
-		local Int is hh: :headerHeightPx();
-		local Boolean is nextHover: x >= b:x && x < b:x + b:width && y >= b:y && y < b:y + hh;
 		local Boolean is changed: false;
-		if({ nextHover != headerHover }, {
-			headerHover: nextHover;
-			invalidate();
-			changed: true;
-		});
+		if({ locationDropdown:onPointerMove(x: x, y: y) }, { changed: true; });
 		if({ treeScroll:onPointerMove(x: x, y: y) }, { changed: true; });
 		return changed;
 	}
 
 	replace Function is clearHover(){
-		if({ headerHover }, {
-			headerHover: false;
-			invalidate();
-		});
+		locationDropdown:clearHover();
 		treeScroll:clearHover();
 	}
 
 	replace Function of Boolean is onPointerClickMod(Int is x, Int is y, Int is mods: 0){
-		local Rect is b: bounds();
-		local Int is hh: :headerHeightPx();
-		if({ x >= b:x && x < b:x + b:width && y >= b:y && y < b:y + hh }, {
-			:openPinnedDropdown(x: x, y: y);
+		if({ locationDropdown:onPointerClickMod(x: x, y: y, mods: mods) }, {
 			return true;
 		});
 		return treeScroll:onPointerClickMod(x: x, y: y, mods: mods);
+	}
+
+	replace Function of Boolean is onOverlayPointerClickMod(Int is x, Int is y, Int is mods: 0){
+		return locationDropdown:onOverlayPointerClickMod(x: x, y: y, mods: mods);
+	}
+
+	replace Function of Boolean is onOverlayPointerMove(Int is x, Int is y){
+		return locationDropdown:onOverlayPointerMove(x: x, y: y);
+	}
+
+	replace Function of Boolean is onOverlayPointerDrag(Int is x, Int is y, Int is mods: 0){
+		return locationDropdown:onOverlayPointerDrag(x: x, y: y, mods: mods);
+	}
+
+	replace Function of Boolean is onOverlayPointerUp(Int is x, Int is y){
+		return locationDropdown:onOverlayPointerUp(x: x, y: y);
+	}
+
+	replace Function of Boolean is onOverlayScroll(Int is deltaY){
+		return locationDropdown:onOverlayScroll(deltaY: deltaY);
+	}
+
+	replace Function of Boolean is onKey(Int is key, Int is mods){
+		return locationDropdown:onKey(key: key, mods: mods);
 	}
 
 	replace Function of Boolean is onPointerDrag(Int is x, Int is y, Int is mods: 0){
@@ -399,6 +382,7 @@ Class of SewNode is FileTree{
 	}
 
 	replace Function of Boolean is onScroll(Int is deltaY){
+		if({ locationDropdown:onScroll(deltaY: deltaY) }, { return true; });
 		return treeScroll:onScroll(deltaY: deltaY);
 	}
 

@@ -5,6 +5,7 @@ Class of BaseView is TypographySection{
 	replace [String] is namespace: ['specedit', 'view', 'settings'];
 
 	merge [[String]] is using: [
+		['base', 'fabric', Theme],
 		['base', 'sew', Grid],
 		['base', 'scrap', [Frame, NumberInput]],
 		['specedit', 'view', BaseView],
@@ -42,8 +43,8 @@ Class of BaseView is TypographySection{
 
 		:baseTextInput: NumberInput(
 			value: vm:model:baseTextPt,
-			minVal: SpecEditNumerics:BASE_TEXT_MIN_PT,
-			maxVal: SpecEditNumerics:BASE_TEXT_MAX_PT,
+			minVal: Theme:MIN_BASE_TEXT_PT,
+			maxVal: Theme:MAX_BASE_TEXT_PT,
 			step: SpecEditNumerics:FONT_STEP_PT,
 			decimals: 0,
 			suffix: SpecEditStrings:UNIT_PT_SUFFIX,

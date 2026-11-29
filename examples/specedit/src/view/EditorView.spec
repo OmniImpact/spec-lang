@@ -286,6 +286,10 @@ Class of BaseView is EditorView{
 	##
 	## @return: Configured [ToolkitContainer] ready to run.
 	Function of ToolkitContainer is build(){
+		local Boolean is hadConfig: vm:settingsVm:model:hasPersistedConfig;
+		if({ !hadConfig }, {
+			vm:settingsVm:model:save();
+		});
 		:container: ToolkitContainer(
 			title: vm:title,
 			iconSvg: vm:icons:appIcon,
@@ -296,6 +300,7 @@ Class of BaseView is EditorView{
 			widthPct: 70.0,
 			heightPct: 70.0,
 			centered: true,
+			hasWindowConfig: hadConfig,
 			toolbar: ToolbarContainer(
 				toolbar: Toolbar(
 					config: vm:toolbarConfig,

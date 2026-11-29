@@ -197,7 +197,7 @@ Class of SewNode is StyledBox{
 			);
 		});
 		if({ label != '' }, {
-			local Int is fpx: activeScale:px(pt: activeTheme:scaledTextPt(defaultPt: 13.0));
+			local Int is fpx: activeScale:px(pt: activeTheme:baseTextPt);
 			if({ fpx < 10 }, { fpx: 10; });
 			local Int is tw: ctx:measureTextWidth(text: label, pixelHeight: fpx);
 			local Int is th: ctx:measureTextHeight(pixelHeight: fpx);

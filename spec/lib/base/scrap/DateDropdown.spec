@@ -130,7 +130,7 @@ Class of SewNode is DateDropdown{
 	}
 
 	replace Function of Size is measure(Constraints is c){
-		local Int is fpx: :scaledTextPx();
+		local Int is fpx: activeScale:px(pt: activeTheme:baseTextPt);
 		local Int is pad: activeScale:px(pt: activeTheme:paddingPt);
 		local Int is h: activeScale:px(pt: activeTheme:buttonHeightPt);
 		local Int is dw: DrawContext:measureWidth(text: '2026-12-31  ▾', pixelHeight: fpx);
@@ -246,7 +246,7 @@ Class of SewNode is DateDropdown{
 			ctx: ctx, theme: activeTheme, scale: activeScale, bounds: b,
 			selected: open, hovered: hovered, focused: focused
 		);
-		local Int is fpx: :scaledTextPx();
+		local Int is fpx: activeScale:px(pt: activeTheme:baseTextPt);
 		local Int is th: ctx:measureTextHeight(pixelHeight: fpx);
 		local Int is pad: activeScale:px(pt: activeTheme:paddingPt);
 		local String is txt: value:formatDate();

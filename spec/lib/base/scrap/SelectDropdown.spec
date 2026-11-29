@@ -349,11 +349,16 @@ Class of SewNode is SelectDropdown{
 	}
 
 	replace Function of Boolean is onOverlayPointerClickMod(Int is x, Int is y, Int is mods: 0){
-		if({ open && popupRect:contains(px: x, py: y) }, {
+		if({ !open }, { return false; });
+		if({ popupRect:contains(px: x, py: y) }, {
 			local Int is pos: :posAtPopupY(y: y);
 			if({ pos >= 0 }, {
 				:chooseFilteredPos(pos: pos);
 			});
+			return true;
+		});
+		:closePopup();
+		if({ :containsPoint(x: x, y: y) }, {
 			return true;
 		});
 		return false;

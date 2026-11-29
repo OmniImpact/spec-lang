@@ -46,12 +46,12 @@ Class of SewNode is TimeSelector{
 
 
 	local Function of Int is colW(){
-		local Int is px: activeScale:px(pt: activeTheme:scaledTextPt(defaultPt: 14.0) + activeTheme:paddingPt * 4.5);
+		local Int is px: activeScale:px(pt: activeTheme:baseTextPt + activeTheme:paddingLargePt * 2.0);
 		return if({ px < 28 }, { 28 }, { px });
 	}
 
 	local Function of Int is btnH(){
-		local Int is px: activeScale:px(pt: activeTheme:scaledTextPt(defaultPt: 14.0) + activeTheme:paddingPt * 1.75);
+		local Int is px: activeScale:px(pt: activeTheme:buttonHeightPt);
 		return if({ px < 20 }, { 20 }, { px });
 	}
 
@@ -125,7 +125,7 @@ Class of SewNode is TimeSelector{
 	local Function is drawBtn(DrawContext is ctx, Rect is r, String is lbl, Boolean is hov, Boolean is sel: false){
 		local Int is btnPx: activeTheme:buttonBorderPx(scaleFactor: activeScale:factor);
 		local Int is radPx: activeScale:px(pt: activeTheme:buttonCornerRadiusPt);
-		local Int is fpx: :scaledTextPx();
+		local Int is fpx: activeScale:px(pt: activeTheme:baseTextPt);
 		local Int is th: ctx:measureTextHeight(pixelHeight: fpx);
 		ctx:drawStyledBoxFill(
 			x: r:x, y: r:y, w: r:width, h: r:height,
@@ -145,7 +145,7 @@ Class of SewNode is TimeSelector{
 		local Int is bh: :btnH();
 		local Int is gap: pad / 2;
 		if({ gap < 2 }, { gap: 2; });
-		local Int is fpx: :scaledTextPx();
+		local Int is fpx: activeScale:px(pt: activeTheme:baseTextPt);
 		local Int is th: ctx:measureTextHeight(pixelHeight: fpx);
 		local Int is radPx: activeScale:px(pt: activeTheme:buttonCornerRadiusPt);
 		local Int is panelPx: activeTheme:panelBorderPx(scaleFactor: activeScale:factor);

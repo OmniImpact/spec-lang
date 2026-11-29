@@ -415,7 +415,7 @@ Class of SewNode is TextInput{
 	local Function is rebuildAcScroll(){
 		:acButtons: Array();
 		local Column is col: Column(gapPt: 0.0);
-		local Float is rhPt: activeTheme:scaledTextPt(defaultPt: 14.0) + activeTheme:paddingPt * 1.5;
+		local Float is rhPt: activeTheme:buttonHeightPt;
 		if({ rhPt < 20.0 }, { rhPt: 20.0; });
 		local Int is i: 0;
 		while({ i < suggestions:length() }, {
@@ -521,7 +521,7 @@ Class of SewNode is TextInput{
 	}
 
 	local Function of Int is acRowHeightPx(){
-		local Int is h: activeScale:px(pt: activeTheme:scaledTextPt(defaultPt: 14.0) + activeTheme:paddingPt * 1.5);
+		local Int is h: activeScale:px(pt: activeTheme:buttonHeightPt);
 		return if({ h < 20 }, { 20 }, { h });
 	}
 
@@ -551,7 +551,7 @@ Class of SewNode is TextInput{
 	}
 
 	local Function of Int is fontPx(){
-		local Int is px: activeScale:px(pt: activeTheme:scaledTextPt(defaultPt: 15.0));
+		local Int is px: activeScale:px(pt: activeTheme:baseTextPt);
 		return if({ px < 10 }, { 10 }, { px });
 	}
 

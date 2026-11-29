@@ -85,17 +85,14 @@ Class of SewNode is Label{
 
 	local Function of Int is fontPx(){
 		local Float is pt: match(on: :effectiveStyle(), when: [
-			DISPLAY:  { 26.0 },
-			H1:       { 22.0 },
-			H2:       { 18.5 },
-			H3:       { 16.0 },
-			SUBTITLE: { 15.5 },
-			CAPTION:  { 12.5 },
-			OVERLINE: { 11.5 },
-			CODE:     { 14.0 },
-			else:     { 15.0 }
+			DISPLAY:  { activeTheme:textLargePt },
+			H1:       { activeTheme:textLargePt },
+			H2:       { activeTheme:textMediumPt },
+			H3:       { activeTheme:textMediumPt },
+			SUBTITLE: { activeTheme:textMediumPt },
+			else:     { activeTheme:baseTextPt }
 		]);
-		return :scaledTextPx(defaultPt: pt);
+		return activeScale:px(pt: pt);
 	}
 
 	local Function of String is ellipsizedText(String is s, Int is maxPx, Int is fpx){

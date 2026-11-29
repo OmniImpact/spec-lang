@@ -22,12 +22,12 @@ Class of SewNode is PinnedLocationsList{
 	}
 
 	local Function of Int is fontPx(){
-		local Int is px: activeScale:px(pt: activeTheme:scaledTextPt(defaultPt: SpecEditNumerics:PINNED_TEXT_PT));
+		local Int is px: activeScale:px(pt: activeTheme:baseTextPt);
 		return if({ px < SpecEditNumerics:PINNED_MIN_FONT_PX }, { SpecEditNumerics:PINNED_MIN_FONT_PX }, { px });
 	}
 
 	local Function of Int is rowHeightPx(){
-		local Int is h: activeScale:px(pt: activeTheme:scaledTextPt(defaultPt: SpecEditNumerics:PINNED_TEXT_PT) + activeTheme:paddingPt * SpecEditNumerics:PINNED_ROW_PAD_MULT);
+		local Int is h: activeScale:px(pt: activeTheme:buttonHeightPt);
 		return if({ h < SpecEditNumerics:PINNED_MIN_ROW_PX }, { SpecEditNumerics:PINNED_MIN_ROW_PX }, { h });
 	}
 

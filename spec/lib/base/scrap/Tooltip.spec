@@ -24,7 +24,7 @@ Class is Tooltip{
 		Int is winH
 	){
 		if({ text == '' || winW <= 0 || winH <= 0 }, { return; });
-		local Int is fpx: scale:px(pt: theme:scaledTextPt(defaultPt: 13.0));
+		local Int is fpx: scale:px(pt: theme:baseTextPt);
 		if({ fpx < 10 }, { fpx: 10; });
 		local Int is padX: scale:px(pt: theme:paddingPt);
 		local Int is padY: scale:px(pt: theme:paddingSmallPt);

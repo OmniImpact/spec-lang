@@ -1082,7 +1082,7 @@ Class is FileDialog{
 		rootNode:paintOverlay(ctx: ctx);
 
 		if({ isDraggingFolder && dragFolderName != '' }, {
-			local Int is fpx: scale:px(pt: theme:scaledTextPt(defaultPt: 13.0));
+			local Int is fpx: scale:px(pt: theme:baseTextPt);
 			local Int is th: ctx:measureTextHeight(pixelHeight: fpx);
 			local Int is dx: win:pointerX() + 10;
 			local Int is dy: win:pointerY() + 10;

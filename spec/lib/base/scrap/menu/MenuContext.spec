@@ -59,7 +59,7 @@ Class of SewNode is MenuContext{
 	}
 
 	local Function of Int is fontPx(){
-		local Int is px: activeScale:px(pt: activeTheme:scaledTextPt(defaultPt: 15.0));
+		local Int is px: activeScale:px(pt: activeTheme:baseTextPt);
 		return if({ px < 10 }, { 10 }, { px });
 	}
 

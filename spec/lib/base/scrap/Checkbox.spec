@@ -76,14 +76,14 @@ Class of SewNode is Checkbox{
 
 
 	local Function of Int is boxSizePx(){
-		local Int is px: activeScale:px(pt: activeTheme:scaledTextPt(defaultPt: 14.0));
+		local Int is px: activeScale:px(pt: activeTheme:baseTextPt);
 		return if({ px < 12 }, { 12 }, { px });
 	}
 
 
 	replace Function of Size is measure(Constraints is c){
 		local Int is boxPx: :boxSizePx();
-		local Int is fpx: :scaledTextPx();
+		local Int is fpx: activeScale:px(pt: activeTheme:baseTextPt);
 		local Int is padX: activeScale:px(pt: activeTheme:paddingPt);
 		local Int is textW: if({ label != '' }, { padX + DrawContext:measureWidth(text: label, pixelHeight: fpx) }, { 0 });
 		local Int is textH: if({ label != '' }, { DrawContext:measureHeight(pixelHeight: fpx) }, { 0 });
@@ -158,7 +158,7 @@ Class of SewNode is Checkbox{
 		);
 
 		if({ label != '' }, {
-			local Int is fpx: :scaledTextPx();
+			local Int is fpx: activeScale:px(pt: activeTheme:baseTextPt);
 			local Int is th: ctx:measureTextHeight(pixelHeight: fpx);
 			local Int is padX: activeScale:px(pt: activeTheme:paddingPt);
 			local Int is tcol: if({ enabled }, { activeTheme:textPrimary }, { activeTheme:textMuted });

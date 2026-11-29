@@ -488,6 +488,7 @@ typedef struct SpecWaylandWindow {
     int output_scale;
     int output_phys_w_mm;
     int output_mode_w;
+    int output_mode_h;
     int fractional_scale_120;
     int surface_pref_scale;
     void* frac_mgr;
@@ -1105,9 +1106,12 @@ static void _spec_output_geometry(void* data, void* output, int32_t x, int32_t y
 }
 
 static void _spec_output_mode(void* data, void* output, uint32_t flags, int32_t width, int32_t height, int32_t refresh) {
-    (void)output; (void)height; (void)refresh;
+    (void)output; (void)refresh;
     SpecWaylandWindow* w = (SpecWaylandWindow*)data;
-    if (w && (flags & 1) && width > 0 && w->output_mode_w == 0) w->output_mode_w = width;
+    if (w && (flags & 1)) {
+        if (width > 0 && w->output_mode_w == 0) w->output_mode_w = width;
+        if (height > 0 && w->output_mode_h == 0) w->output_mode_h = height;
+    }
 }
 
 static void _spec_output_done(void* data, void* output) {
@@ -2223,7 +2227,16 @@ long long spec_pal_window_set_size(long long handle, long long width, long long 
     w->logical_h = (int)((height * 1000LL + sm / 2) / sm);
     if (w->logical_w <= 0) w->logical_w = 1;
     if (w->logical_h <= 0) w->logical_h = 1;
+    w->pending_w = w->logical_w;
+    w->pending_h = w->logical_h;
     _spec_sync_buffer_scale_and_size(w);
+    if (w->configured && !w->use_xdg && w->frame && _libdecor_state_new && _libdecor_frame_commit && _libdecor_state_free) {
+        struct libdecor_state* st = _libdecor_state_new(w->logical_w, w->logical_h);
+        _libdecor_frame_commit(w->frame, st, NULL);
+        _libdecor_state_free(st);
+    } else if (w->configured && !w->use_vulkan && w->buffer) {
+        _spec_surface_present(w);
+    }
     _wl_display_flush(w->display);
     return 1;
 }

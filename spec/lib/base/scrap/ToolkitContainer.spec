@@ -52,6 +52,7 @@ Class of SewNode is ToolkitContainer{
 	Float is widthPct: 0.0;
 	Float is heightPct: 0.0;
 	Boolean is centered: false;
+	Boolean is hasWindowConfig: false;
 	Boolean is maximized: false;
 	Boolean is useVulkan: false;
 	Boolean is gpuPresent: false;
@@ -102,6 +103,7 @@ Class of SewNode is ToolkitContainer{
 		Float is widthPct: 0.0,
 		Float is heightPct: 0.0,
 		Boolean is centered: false,
+		Boolean is hasWindowConfig: false,
 		Boolean is maximized: false,
 		Boolean is useVulkan: false,
 		ToolbarContainer is toolbar: ToolbarContainer(hasToolbar: false),
@@ -136,6 +138,7 @@ Class of SewNode is ToolkitContainer{
 		:widthPct: widthPct;
 		:heightPct: heightPct;
 		:centered: centered;
+		:hasWindowConfig: hasWindowConfig;
 		:maximized: maximized;
 		:useVulkan: useVulkan;
 		:toolbarSlot: toolbar;
@@ -532,21 +535,30 @@ Class of SewNode is ToolkitContainer{
 		if({ maximized }, {
 			win:maximize();
 		}, {
-			local Int is targetW: if({ widthPct > 0.0 }, {
-				((win:screenWidth() as Float) * (widthPct / 100.0)) as Int
-			}, {
-				scale:px(pt: widthPt)
-			});
-			local Int is targetH: if({ heightPct > 0.0 }, {
-				((win:screenHeight() as Float) * (heightPct / 100.0)) as Int
-			}, {
-				scale:px(pt: heightPt)
-			});
-			if({ targetW > 0 && targetH > 0 && (targetW != win:width() || targetH != win:height()) }, {
-				win:setSize(width: targetW, height: targetH);
-			});
-			if({ centered }, {
-				win:center();
+			local Int is scrW: win:screenWidth();
+			local Int is scrH: win:screenHeight();
+			local Int is curW: win:width();
+			local Int is curH: win:height();
+			local Int is minVisW: ((scrW as Float) * 0.05) as Int;
+			local Int is minVisH: ((scrH as Float) * 0.05) as Int;
+			local Boolean is needsFallback: (!hasWindowConfig) || (curW < minVisW) || (curH < minVisH) || (curW > scrW) || (curH > scrH);
+			if({ needsFallback }, {
+				local Int is targetW: if({ widthPct > 0.0 }, {
+					((scrW as Float) * (widthPct / 100.0)) as Int
+				}, {
+					scale:px(pt: widthPt)
+				});
+				local Int is targetH: if({ heightPct > 0.0 }, {
+					((scrH as Float) * (heightPct / 100.0)) as Int
+				}, {
+					scale:px(pt: heightPt)
+				});
+				if({ targetW > 0 && targetH > 0 && (targetW != curW || targetH != curH) }, {
+					win:setSize(width: targetW, height: targetH);
+				});
+				if({ centered }, {
+					win:center();
+				});
 			});
 		});
 		if({ interceptClose }, { win:setInterceptClose(enabled: true); });

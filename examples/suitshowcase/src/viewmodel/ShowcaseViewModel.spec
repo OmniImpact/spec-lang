@@ -23,7 +23,7 @@ Class is ShowcaseViewModel{
 	TextEmitter is statusText: TextEmitter(initial: 'SuitShowcase ready — press Tab to navigate controls');
 	ThemePreset is basePreset: ThemePreset:LIGHT;
 	Theme is activeTheme: Theme:forPreset(preset: ThemePreset:LIGHT);
-	Float is baseTextPt: 13.0;
+	Float is baseTextPt: Theme:DEFAULT_BASE_TEXT_PT;
 	String is borderStyle: 'solid';
 	Int is windowAlphaPct: 100;
 	Int is surfFillStyleIdx: 0;
@@ -142,19 +142,19 @@ Class is ShowcaseViewModel{
 	Function is setPanelBorderStyle(StrokeStyle is style){
 		activeTheme:setPanelBorderStyle(style: style);
 		:notifyThemeChange();
-		statusText:emit(value: 'Panel border style: ' . Theme:strokeStyleToString(s: style));
+		statusText:emit(value: 'Panel border style: ' . style:value());
 	}
 
 	Function is setDividerStyle(StrokeStyle is style){
 		activeTheme:setDividerStyle(style: style);
 		:notifyThemeChange();
-		statusText:emit(value: 'Divider style: ' . Theme:strokeStyleToString(s: style));
+		statusText:emit(value: 'Divider style: ' . style:value());
 	}
 
 	Function is setButtonBorderStyle(StrokeStyle is style){
 		activeTheme:setButtonBorderStyle(style: style);
 		:notifyThemeChange();
-		statusText:emit(value: 'Button border style: ' . Theme:strokeStyleToString(s: style));
+		statusText:emit(value: 'Button border style: ' . style:value());
 	}
 
 	Function of Int is toTenths(Float is pt){
@@ -384,8 +384,8 @@ Class is ShowcaseViewModel{
 
 	Function is adjustBaseTextPt(Float is delta){
 		local Float is next: baseTextPt + delta;
-		if({ next < 8.0 }, { next: 8.0; });
-		if({ next > 20.0 }, { next: 20.0; });
+		if({ next < Theme:MIN_BASE_TEXT_PT }, { next: Theme:MIN_BASE_TEXT_PT; });
+		if({ next > Theme:MAX_BASE_TEXT_PT }, { next: Theme:MAX_BASE_TEXT_PT; });
 		:baseTextPt: next;
 		:applyCurrentTheme();
 		statusText:emit(value: 'Base text size: ' . :baseTextLabel());
@@ -394,8 +394,8 @@ Class is ShowcaseViewModel{
 	Function is setBaseTextPtFromText(String is raw){
 		local Int is parsed: raw:trim():parseInt(base: 10, default: (baseTextPt as Int));
 		local Float is next: parsed as Float;
-		if({ next < 8.0 }, { next: 8.0; });
-		if({ next > 20.0 }, { next: 20.0; });
+		if({ next < Theme:MIN_BASE_TEXT_PT }, { next: Theme:MIN_BASE_TEXT_PT; });
+		if({ next > Theme:MAX_BASE_TEXT_PT }, { next: Theme:MAX_BASE_TEXT_PT; });
 		:baseTextPt: next;
 		:applyCurrentTheme();
 		statusText:emit(value: 'Base text size: ' . :baseTextLabel());

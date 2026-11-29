@@ -79,11 +79,6 @@ Class is SewNode{
 		return unit:toPx(scale: activeScale, emPx: :emPx());
 	}
 
-	## Returns the scaled text pixel height for [defaultPt], clamped to at least `10`.
-	Function of Int is scaledTextPx(Float is defaultPt: 14.0){
-		return Math:max(a: activeScale:px(pt: activeTheme:scaledTextPt(defaultPt: defaultPt)), b: 10);
-	}
-
 	## Paints this node into [ctx].
 	Function is paint(DrawContext is ctx){
 		local Int is _noop: 0;

@@ -382,7 +382,7 @@ Class of SewNode is TabBar{
 			local Rect is area: :tabsAreaRect(b: b);
 			local Int is tw: :tabWidthPx(totalW: area:width);
 			local Int is startX: :tabsStartX(area: area, tw: tw);
-			local Int is fpx: :scaledTextPx();
+			local Int is fpx: activeScale:px(pt: activeTheme:baseTextPt);
 			local Int is th: ctx:measureTextHeight(pixelHeight: fpx);
 			local Int is padL: activeScale:px(pt: activeTheme:paddingPt * 1.5);
 			local Int is padR: activeScale:px(pt: activeTheme:paddingSmallPt * 2.0);

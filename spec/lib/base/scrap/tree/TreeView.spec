@@ -110,12 +110,12 @@ Class of SewNode is TreeView{
 	}
 
 	local Function of Int is rowHeightPx(){
-		local Int is h: activeScale:px(pt: activeTheme:scaledTextPt(defaultPt: 15.0) + activeTheme:paddingPt);
+		local Int is h: activeScale:px(pt: activeTheme:baseTextPt + activeTheme:paddingPt);
 		return if({ h < 14 }, { 14 }, { h });
 	}
 
 	local Function of Int is fontPx(){
-		local Int is px: activeScale:px(pt: activeTheme:scaledTextPt(defaultPt: 15.0));
+		local Int is px: activeScale:px(pt: activeTheme:baseTextPt);
 		return if({ px < 10 }, { 10 }, { px });
 	}
 

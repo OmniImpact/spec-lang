@@ -59,12 +59,12 @@ Class of SewNode is DateSelector{
 	}
 
 	local Function of Int is fontPx(){
-		local Int is px: activeScale:px(pt: activeTheme:scaledTextPt(defaultPt: 13.0));
+		local Int is px: activeScale:px(pt: activeTheme:baseTextPt);
 		return if({ px < 10 }, { 10 }, { px });
 	}
 
 	local Function of Int is cellSizePx(){
-		local Int is px: activeScale:px(pt: activeTheme:scaledTextPt(defaultPt: 14.0) + activeTheme:paddingPt * 2.5);
+		local Int is px: activeScale:px(pt: activeTheme:baseTextPt + activeTheme:paddingLargePt);
 		return if({ px < 22 }, { 22 }, { px });
 	}
 

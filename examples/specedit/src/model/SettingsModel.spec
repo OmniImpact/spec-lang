@@ -21,12 +21,13 @@ Class is SettingsModel{
 
 	ThemePreset is themePreset: ThemePreset:LIGHT;
 	Float is docTextDeltaPt: SpecEditNumerics:DOC_DELTA_DEFAULT_PT;
-	Float is baseTextPt: SpecEditNumerics:BASE_TEXT_DEFAULT_PT;
+	Float is baseTextPt: Theme:DEFAULT_BASE_TEXT_PT;
 	Int is uiZoomPct: SpecEditNumerics:DEFAULT_UI_ZOOM_PCT;
 	Boolean is defaultMonospace: false;
 	Boolean is defaultWrap: false;
 	Boolean is defaultShowFileTree: true;
 	Int is undoLimit: SpecEditNumerics:UNDO_LIMIT_DEFAULT;
+	Boolean is hasPersistedConfig: false;
 
 	Function of String is configPath(){
 		local Uri is u: Uri();
@@ -48,7 +49,11 @@ Class is SettingsModel{
 			onError: local Function(Any is _err){},
 			default: ''
 		);
-		if({ raw == '' }, { return; });
+		if({ raw == '' }, {
+			:hasPersistedConfig: false;
+			return;
+		});
+		:hasPersistedConfig: true;
 		local Json is j: Json();
 		local Map of String to Any is obj: Map:init();
 		match(on: j:parseMapResult(text: raw), when: [
@@ -57,8 +62,8 @@ Class is SettingsModel{
 		local String is presetStr: j:getString(obj: obj, key: 'theme', default: 'light');
 		:themePreset: Theme:presetFromString(name: presetStr);
 		:docTextDeltaPt: j:getFloat(obj: obj, key: 'docTextDeltaPt', default: SpecEditNumerics:DOC_DELTA_DEFAULT_PT);
-		local Float is bpt: j:getFloat(obj: obj, key: 'baseTextPt', default: SpecEditNumerics:BASE_TEXT_DEFAULT_PT);
-		:baseTextPt: if({ bpt < SpecEditNumerics:BASE_TEXT_MIN_PT }, { SpecEditNumerics:BASE_TEXT_MIN_PT }, { if({ bpt > SpecEditNumerics:BASE_TEXT_MAX_PT }, { SpecEditNumerics:BASE_TEXT_MAX_PT }, { bpt }) });
+		local Float is bpt: j:getFloat(obj: obj, key: 'baseTextPt', default: Theme:DEFAULT_BASE_TEXT_PT);
+		:baseTextPt: if({ bpt < Theme:MIN_BASE_TEXT_PT }, { Theme:MIN_BASE_TEXT_PT }, { if({ bpt > Theme:MAX_BASE_TEXT_PT }, { Theme:MAX_BASE_TEXT_PT }, { bpt }) });
 		local Int is zp: j:getInt(obj: obj, key: 'uiZoomPct', default: SpecEditNumerics:DEFAULT_UI_ZOOM_PCT);
 		if({ zp == 70 || zp == 100 || zp == 115 || zp == 130 }, {
 			:uiZoomPct: zp;
@@ -91,5 +96,6 @@ Class is SettingsModel{
 			onSuccess: local Function(Int is _n){},
 			onError: local Function(Any is _err){}
 		);
+		:hasPersistedConfig: true;
 	}
 }

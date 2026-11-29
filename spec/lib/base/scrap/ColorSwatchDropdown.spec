@@ -160,7 +160,7 @@ Class of SewNode is ColorSwatchDropdown{
 
 	replace Function of Size is measure(Constraints is c){
 		local Int is sw: activeScale:px(pt: 20.0);
-		local Int is fpx: :scaledTextPx();
+		local Int is fpx: activeScale:px(pt: activeTheme:baseTextPt);
 		local String is sampleHex: if({ showAlpha }, { '#RRGGBBAA' }, { '#RRGGBB' });
 		local Int is tw: DrawContext:measureWidth(text: sampleHex, pixelHeight: fpx);
 		local Int is pad: activeScale:px(pt: activeTheme:paddingPt);
@@ -347,7 +347,7 @@ Class of SewNode is ColorSwatchDropdown{
 		if({ bw > 0 }, {
 			ctx:strokeRect(x: sx, y: sy, w: sw, h: sw, color: activeTheme:buttonBorder, thickness: bw);
 		});
-		local Int is fpx: :scaledTextPx();
+		local Int is fpx: activeScale:px(pt: activeTheme:baseTextPt);
 		local Int is th: ctx:measureTextHeight(pixelHeight: fpx);
 		local String is hexTxt: if({ showAlpha }, { color:toHexAlpha() }, { color:toHex() });
 		ctx:drawText(x: b:x + pad * 2 + sw, y: b:y + (b:height - th) / 2, text: hexTxt, color: activeTheme:textPrimary, pixelHeight: fpx);

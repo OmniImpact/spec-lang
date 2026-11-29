@@ -6,6 +6,7 @@ Class is Theme{
 
 	merge [[String]] is using: [
 		['base', 'sys', Conditional],
+		['base', 'sys', as Loops()],
 		['base', 'core', Result],
 		['base', 'struct', Array],
 		['base', 'data', Json],
@@ -77,35 +78,44 @@ Class is Theme{
 	Int is synComment: 0;
 	Int is synPunct: 0;
 	Int is synHeading: 0;
-	Float is toolbarHeightPt: 20.0;
-	Float is menuItemHeightPt: 20.0;
-	Float is basePaddingPt: 4.0;
-	Float is paddingTinyPt: 1.0;
-	Float is paddingSmallPt: 2.0;
-	Float is paddingPt: 4.0;
-	Float is paddingMediumPt: 6.0;
-	Float is paddingLargePt: 8.0;
-	Float is sectionPaddingPt: 4.0;
-	Float is dialogPaddingPt: 8.0;
-	Float is buttonMinWidthPt: 65.0;
-	Float is buttonHeightPt: 22.0;
-	Float is inputMinWidthPt: 130.0;
-	Float is inputHeightPt: 22.0;
-	Float is tabBarHeightPt: 24.0;
-	Float is tabMinWidthPt: 94.25;
-	Float is tabMaxWidthPt: 208.0;
-	Float is barHeightPt: 19.0;
-	Float is scrollbarWidthPt: 10.0;
-	Float is splitterSpacingPt: 2.0;
-	Float is panelMinSizePt: 42.25;
-	Float is iconSizePt: 14.3;
-	Float is lineGapPt: 4.0;
-	Float is editorPadPt: 4.0;
-	Float is borderThicknessPt: 0.7;
-	Float is lineThicknessPt: 0.7;
+	held Float is DEFAULT_BASE_TEXT_PT: 10.0;
+	held Float is MIN_BASE_TEXT_PT: 8.0;
+	held Float is MAX_BASE_TEXT_PT: 20.0;
+	held Float is DEFAULT_BASE_PADDING_PT: 4.0;
+	held Float is MIN_BASE_PADDING_PT: 1.0;
+	held Float is MAX_BASE_PADDING_PT: 24.0;
+	held Float is DEFAULT_BORDER_THICKNESS_PT: 0.7;
+	held Float is DEFAULT_DIVIDER_THICKNESS_PT: 0.5;
+
+	Float is toolbarHeightPt: 0.0;
+	Float is menuItemHeightPt: 0.0;
+	Float is basePaddingPt: Theme:DEFAULT_BASE_PADDING_PT;
+	Float is paddingTinyPt: 0.0;
+	Float is paddingSmallPt: 0.0;
+	Float is paddingPt: 0.0;
+	Float is paddingMediumPt: 0.0;
+	Float is paddingLargePt: 0.0;
+	Float is sectionPaddingPt: 0.0;
+	Float is dialogPaddingPt: 0.0;
+	Float is buttonMinWidthPt: 0.0;
+	Float is buttonHeightPt: 0.0;
+	Float is inputMinWidthPt: 0.0;
+	Float is inputHeightPt: 0.0;
+	Float is tabBarHeightPt: 0.0;
+	Float is tabMinWidthPt: 0.0;
+	Float is tabMaxWidthPt: 0.0;
+	Float is barHeightPt: 0.0;
+	Float is scrollbarWidthPt: 0.0;
+	Float is splitterSpacingPt: 0.0;
+	Float is panelMinSizePt: 0.0;
+	Float is iconSizePt: 0.0;
+	Float is lineGapPt: 0.0;
+	Float is editorPadPt: 0.0;
+	Float is borderThicknessPt: 0.0;
+	Float is lineThicknessPt: 0.0;
 	String is borderStyle: 'solid';
 	StrokeStyle is panelBorderStyle: StrokeStyle:SINGLE;
-	Float is panelBorderThicknessPt: 0.7;
+	Float is panelBorderThicknessPt: 0.0;
 	Float is panelCornerRadiusPt: 0.0;
 	Float is panelShadowBlurPt: 0.0;
 	Float is panelShadowOffsetXPt: 0.0;
@@ -114,15 +124,20 @@ Class is Theme{
 	Float is panelInnerShadowOffsetXPt: 0.0;
 	Float is panelInnerShadowOffsetYPt: 0.0;
 	StrokeStyle is dividerStyle: StrokeStyle:SINGLE;
-	Float is dividerThicknessPt: 0.5;
+	Float is dividerThicknessPt: 0.0;
 	StrokeStyle is buttonBorderStyle: StrokeStyle:SINGLE;
-	Float is buttonBorderThicknessPt: 0.7;
-	Float is buttonCornerRadiusPt: 2.0;
+	Float is buttonBorderThicknessPt: 0.0;
+	Float is buttonCornerRadiusPt: 0.0;
 	Float is buttonShadowBlurPt: 0.0;
 	Float is buttonShadowOffsetXPt: 0.0;
 	Float is buttonShadowOffsetYPt: 0.0;
 	Float is uiScaleFactor: 1.0;
-	Float is baseTextPt: 13.0;
+	Float is baseTextPt: Theme:DEFAULT_BASE_TEXT_PT;
+	Float is textTinyPt: 0.0;
+	Float is textSmallPt: 0.0;
+	Float is textPt: 0.0;
+	Float is textMediumPt: 0.0;
+	Float is textLargePt: 0.0;
 	Boolean is customMetrics: false;
 
 	replace Function is init(String is preset: 'dark'){
@@ -156,42 +171,7 @@ Class is Theme{
 		);
 	}
 
-	held Function of StrokeStyle is strokeStyleFromString(String is name){
-		local String is low: name:toLower();
-		return Conditional:if(
-			check: { low == 'none' }, then: { StrokeStyle:NONE },
-			else: { Conditional:if(
-				check: { low == 'double' }, then: { StrokeStyle:DOUBLE },
-				else: { Conditional:if(
-					check: { low == 'bevel' }, then: { StrokeStyle:BEVEL },
-					else: { Conditional:if(
-						check: { low == 'groove' }, then: { StrokeStyle:GROOVE },
-						else: { Conditional:if(
-							check: { low == 'inset' }, then: { StrokeStyle:INSET },
-							else: { Conditional:if(
-								check: { low == 'outset' }, then: { StrokeStyle:OUTSET },
-								else: { StrokeStyle:SINGLE }
-							) }
-						) }
-					) }
-				) }
-			) }
-		);
-	}
-
-	held Function of String is strokeStyleToString(StrokeStyle is s){
-		return Conditional:match(on: s, when: [
-			StrokeStyle:NONE: { 'none' },
-			StrokeStyle:SINGLE: { 'single' },
-			StrokeStyle:DOUBLE: { 'double' },
-			StrokeStyle:BEVEL: { 'bevel' },
-			StrokeStyle:GROOVE: { 'groove' },
-			StrokeStyle:INSET: { 'inset' },
-			StrokeStyle:OUTSET: { 'outset' }
-		]);
-	}
-
-	held Function of Theme is forPreset(ThemePreset is preset, Float is baseTextPt: 13.0){
+	held Function of Theme is forPreset(ThemePreset is preset, Float is baseTextPt: Theme:DEFAULT_BASE_TEXT_PT){
 		local Theme is t: Theme();
 		t:setBaseTextPt(pt: baseTextPt);
 		t:applyPreset(preset: preset);
@@ -199,23 +179,36 @@ Class is Theme{
 	}
 
 	Function is setBaseTextPt(Float is pt){
-		local Float is clamped: if({ pt < 8.0 }, { 8.0 }, { if({ pt > 20.0 }, { 20.0 }, { pt }) });
+		local Float is clamped: if({ pt < Theme:MIN_BASE_TEXT_PT }, { Theme:MIN_BASE_TEXT_PT }, { if({ pt > Theme:MAX_BASE_TEXT_PT }, { Theme:MAX_BASE_TEXT_PT }, { pt }) });
 		if({ clamped != baseTextPt }, {
 			:baseTextPt: clamped;
-			if({ !customMetrics }, { :deriveMetrics(); });
+			if({ !customMetrics }, {
+				:deriveMetrics();
+			}, {
+				:textTinyPt: clamped * 0.25;
+				:textSmallPt: clamped * 0.5;
+				:textPt: clamped;
+				:textMediumPt: clamped * 1.5;
+				:textLargePt: clamped * 2.0;
+			});
 		});
 		:deriveColors();
 	}
 
 	Function is setBasePaddingPt(Float is pt){
-		local Float is clamped: if({ pt < 1.0 }, { 1.0 }, { if({ pt > 24.0 }, { 24.0 }, { pt }) });
-		:customMetrics: true;
-		:basePaddingPt: clamped;
-		:paddingTinyPt: clamped * 0.25;
-		:paddingSmallPt: clamped * 0.50;
-		:paddingPt: clamped;
-		:paddingMediumPt: clamped * 1.50;
-		:paddingLargePt: clamped * 2.00;
+		local Float is clamped: if({ pt < Theme:MIN_BASE_PADDING_PT }, { Theme:MIN_BASE_PADDING_PT }, { if({ pt > Theme:MAX_BASE_PADDING_PT }, { Theme:MAX_BASE_PADDING_PT }, { pt }) });
+		if({ clamped != basePaddingPt }, {
+			:basePaddingPt: clamped;
+			if({ !customMetrics }, {
+				:deriveMetrics();
+			}, {
+				:paddingTinyPt: clamped * 0.25;
+				:paddingSmallPt: clamped * 0.5;
+				:paddingPt: clamped;
+				:paddingMediumPt: clamped * 1.5;
+				:paddingLargePt: clamped * 2.0;
+			});
+		});
 	}
 
 	Function is setSectionPaddingPt(Float is pt){
@@ -257,13 +250,13 @@ Class is Theme{
 			:borderThicknessPt: 0.0;
 		}, {
 		if({ style == 'bold' }, {
-			:borderThicknessPt: 1.4;
+			:borderThicknessPt: Theme:DEFAULT_BORDER_THICKNESS_PT * 2.0;
 		}, {
-			:borderThicknessPt: 0.7;
+			:borderThicknessPt: Theme:DEFAULT_BORDER_THICKNESS_PT;
 		}); });
 		if({ !customMetrics }, {
 			:panelBorderThicknessPt: borderThicknessPt;
-			:dividerThicknessPt: if({ style == 'none' }, { 0.0 }, { if({ style == 'bold' }, { 1.0 }, { 0.5 }) });
+			:dividerThicknessPt: if({ style == 'none' }, { 0.0 }, { if({ style == 'bold' }, { Theme:DEFAULT_DIVIDER_THICKNESS_PT * 2.0 }, { Theme:DEFAULT_DIVIDER_THICKNESS_PT }) });
 			:buttonBorderThicknessPt: borderThicknessPt;
 		});
 		:deriveColors();
@@ -276,7 +269,7 @@ Class is Theme{
 			:panelBorderThicknessPt: 0.0;
 		}, {
 		if({ panelBorderThicknessPt <= 0.0 }, {
-			:panelBorderThicknessPt: 0.7;
+			:panelBorderThicknessPt: Theme:DEFAULT_BORDER_THICKNESS_PT;
 		}); });
 	}
 
@@ -327,7 +320,7 @@ Class is Theme{
 			:dividerThicknessPt: 0.0;
 		}, {
 		if({ dividerThicknessPt <= 0.0 }, {
-			:dividerThicknessPt: 0.5;
+			:dividerThicknessPt: Theme:DEFAULT_DIVIDER_THICKNESS_PT;
 		}); });
 	}
 
@@ -343,7 +336,7 @@ Class is Theme{
 			:buttonBorderThicknessPt: 0.0;
 		}, {
 		if({ buttonBorderThicknessPt <= 0.0 }, {
-			:buttonBorderThicknessPt: 0.7;
+			:buttonBorderThicknessPt: Theme:DEFAULT_BORDER_THICKNESS_PT;
 		}); });
 	}
 
@@ -651,11 +644,6 @@ Class is Theme{
 		return if({ px < 1 }, { 1 }, { px });
 	}
 
-	Function of Float is scaledTextPt(Float is defaultPt){
-		local Float is v: defaultPt * (baseTextPt / 14.0);
-		return if({ v < 7.0 }, { 7.0 }, { v });
-	}
-
 	## Context-sensitive padding in points, computed as [pct] of [basePaddingPt] (e.g. 0.5 = 50%, 1.0 = 100%, 1.5 = 150%).
 	Function of Float is padPt(Float is pct: 1.0){
 		return basePaddingPt * pct;
@@ -796,32 +784,37 @@ Class is Theme{
 	}
 
 	Function is deriveMetrics(){
-		basePaddingPt: 4.0 * (baseTextPt / 13.0);
+		textTinyPt: baseTextPt * 0.25;
+		textSmallPt: baseTextPt * 0.5;
+		textPt: baseTextPt;
+		textMediumPt: baseTextPt * 1.5;
+		textLargePt: baseTextPt * 2.0;
+
 		paddingTinyPt: basePaddingPt * 0.25;
-		paddingSmallPt: basePaddingPt * 0.50;
+		paddingSmallPt: basePaddingPt * 0.5;
 		paddingPt: basePaddingPt;
-		paddingMediumPt: basePaddingPt * 1.50;
-		paddingLargePt: basePaddingPt * 2.00;
+		paddingMediumPt: basePaddingPt * 1.5;
+		paddingLargePt: basePaddingPt * 2.0;
 		sectionPaddingPt: basePaddingPt;
 		dialogPaddingPt: paddingLargePt;
 
-		toolbarHeightPt: baseTextPt + basePaddingPt * 1.75;
-		menuItemHeightPt: baseTextPt + basePaddingPt * 1.75;
+		toolbarHeightPt: baseTextPt + paddingPt;
+		menuItemHeightPt: baseTextPt + paddingMediumPt;
 		buttonMinWidthPt: baseTextPt * 5.0;
-		buttonHeightPt: baseTextPt + basePaddingPt * 2.25;
+		buttonHeightPt: baseTextPt + paddingMediumPt;
 		inputMinWidthPt: baseTextPt * 10.0;
-		inputHeightPt: baseTextPt + basePaddingPt * 2.25;
-		tabBarHeightPt: baseTextPt + basePaddingPt * 2.75;
-		tabMinWidthPt: baseTextPt * 7.25;
+		inputHeightPt: baseTextPt + paddingLargePt;
+		tabBarHeightPt: baseTextPt + paddingLargePt;
+		tabMinWidthPt: baseTextPt * 7.0;
 		tabMaxWidthPt: baseTextPt * 16.0;
-		barHeightPt: baseTextPt + basePaddingPt * 1.50;
-		scrollbarWidthPt: basePaddingPt * 2.5;
-		splitterSpacingPt: basePaddingPt * 0.50;
-		panelMinSizePt: baseTextPt * 3.25;
-		iconSizePt: baseTextPt * 1.1;
+		barHeightPt: buttonHeightPt;
+		scrollbarWidthPt: baseTextPt;
+		splitterSpacingPt: paddingSmallPt;
+		panelMinSizePt: baseTextPt * 3.0;
+		iconSizePt: baseTextPt;
 		lineGapPt: basePaddingPt;
 		editorPadPt: basePaddingPt;
-		local Float is baseBorder: 0.7 * (baseTextPt / 13.0);
+		local Float is baseBorder: Theme:DEFAULT_BORDER_THICKNESS_PT;
 		if({ borderStyle == 'none' }, {
 			borderThicknessPt: 0.0;
 		}, {
@@ -832,8 +825,9 @@ Class is Theme{
 		}); });
 		lineThicknessPt: baseBorder;
 		panelBorderThicknessPt: borderThicknessPt;
-		dividerThicknessPt: if({ borderStyle == 'none' }, { 0.0 }, { if({ borderStyle == 'bold' }, { 1.0 }, { 0.5 }) }) * (baseTextPt / 13.0);
+		dividerThicknessPt: if({ borderStyle == 'none' }, { 0.0 }, { if({ borderStyle == 'bold' }, { Theme:DEFAULT_DIVIDER_THICKNESS_PT * 2.0 }, { Theme:DEFAULT_DIVIDER_THICKNESS_PT }) });
 		buttonBorderThicknessPt: borderThicknessPt;
+		buttonCornerRadiusPt: paddingSmallPt;
 	}
 
 	Function is deriveTokens(){
@@ -992,7 +986,7 @@ Class is Theme{
 		obj:set(key: 'customDividerColor', value: JsonNumber(rawText: customDividerColor as String, isFloating: false));
 		obj:set(key: 'customButtonBorderColor', value: JsonNumber(rawText: customButtonBorderColor as String, isFloating: false));
 		obj:set(key: 'borderStyle', value: borderStyle);
-		obj:set(key: 'panelBorderStyle', value: Theme:strokeStyleToString(s: panelBorderStyle));
+		obj:set(key: 'panelBorderStyle', value: panelBorderStyle:value());
 		obj:set(key: 'panelBorderThicknessPt', value: JsonNumber(rawText: panelBorderThicknessPt as String, isFloating: true));
 		obj:set(key: 'panelCornerRadiusPt', value: JsonNumber(rawText: panelCornerRadiusPt as String, isFloating: true));
 		obj:set(key: 'panelShadowBlurPt', value: JsonNumber(rawText: panelShadowBlurPt as String, isFloating: true));
@@ -1001,9 +995,9 @@ Class is Theme{
 		obj:set(key: 'panelInnerShadowBlurPt', value: JsonNumber(rawText: panelInnerShadowBlurPt as String, isFloating: true));
 		obj:set(key: 'panelInnerShadowOffsetXPt', value: JsonNumber(rawText: panelInnerShadowOffsetXPt as String, isFloating: true));
 		obj:set(key: 'panelInnerShadowOffsetYPt', value: JsonNumber(rawText: panelInnerShadowOffsetYPt as String, isFloating: true));
-		obj:set(key: 'dividerStyle', value: Theme:strokeStyleToString(s: dividerStyle));
+		obj:set(key: 'dividerStyle', value: dividerStyle:value());
 		obj:set(key: 'dividerThicknessPt', value: JsonNumber(rawText: dividerThicknessPt as String, isFloating: true));
-		obj:set(key: 'buttonBorderStyle', value: Theme:strokeStyleToString(s: buttonBorderStyle));
+		obj:set(key: 'buttonBorderStyle', value: buttonBorderStyle:value());
 		obj:set(key: 'buttonBorderThicknessPt', value: JsonNumber(rawText: buttonBorderThicknessPt as String, isFloating: true));
 		obj:set(key: 'buttonCornerRadiusPt', value: JsonNumber(rawText: buttonCornerRadiusPt as String, isFloating: true));
 		obj:set(key: 'buttonShadowBlurPt', value: JsonNumber(rawText: buttonShadowBlurPt as String, isFloating: true));
@@ -1013,6 +1007,19 @@ Class is Theme{
 		obj:set(key: 'uiScaleFactor', value: JsonNumber(rawText: uiScaleFactor as String, isFloating: true));
 		obj:set(key: 'customMetrics', value: JsonBool(value: customMetrics));
 		return Json():format(value: obj, indent: 2);
+	}
+
+	local Function of StrokeStyle is strokeStyleFromJson(Json is j, Map of String to Any is obj, String is key, StrokeStyle is fallback){
+		if({ !obj:has(key: key) }, { return fallback; });
+		local String is raw: j:getString(obj: obj, key: key, default: fallback:value()):toLower();
+		local [StrokeStyle] is all: StrokeStyle:values();
+		local Int is i: 0;
+		while({ i < all:length() }, {
+			local StrokeStyle is candidate: all:get(index: i);
+			if({ candidate:value() == raw }, { return candidate; });
+			i: i + 1;
+		});
+		return fallback;
 	}
 
 	## Restores theme properties from a JSON string produced by [toJson], returning true on valid JSON object.
@@ -1058,7 +1065,7 @@ Class is Theme{
 		:customDividerColor: j:getInt(obj: obj, key: 'customDividerColor', default: customDividerColor);
 		:customButtonBorderColor: j:getInt(obj: obj, key: 'customButtonBorderColor', default: customButtonBorderColor);
 		:borderStyle: j:getString(obj: obj, key: 'borderStyle', default: borderStyle);
-		:panelBorderStyle: Theme:strokeStyleFromString(name: j:getString(obj: obj, key: 'panelBorderStyle', default: Theme:strokeStyleToString(s: panelBorderStyle)));
+		:panelBorderStyle: :strokeStyleFromJson(j: j, obj: obj, key: 'panelBorderStyle', fallback: panelBorderStyle);
 		:panelBorderThicknessPt: j:getFloat(obj: obj, key: 'panelBorderThicknessPt', default: panelBorderThicknessPt);
 		:panelCornerRadiusPt: j:getFloat(obj: obj, key: 'panelCornerRadiusPt', default: panelCornerRadiusPt);
 		:panelShadowBlurPt: j:getFloat(obj: obj, key: 'panelShadowBlurPt', default: panelShadowBlurPt);
@@ -1067,9 +1074,9 @@ Class is Theme{
 		:panelInnerShadowBlurPt: j:getFloat(obj: obj, key: 'panelInnerShadowBlurPt', default: panelInnerShadowBlurPt);
 		:panelInnerShadowOffsetXPt: j:getFloat(obj: obj, key: 'panelInnerShadowOffsetXPt', default: panelInnerShadowOffsetXPt);
 		:panelInnerShadowOffsetYPt: j:getFloat(obj: obj, key: 'panelInnerShadowOffsetYPt', default: panelInnerShadowOffsetYPt);
-		:dividerStyle: Theme:strokeStyleFromString(name: j:getString(obj: obj, key: 'dividerStyle', default: Theme:strokeStyleToString(s: dividerStyle)));
+		:dividerStyle: :strokeStyleFromJson(j: j, obj: obj, key: 'dividerStyle', fallback: dividerStyle);
 		:dividerThicknessPt: j:getFloat(obj: obj, key: 'dividerThicknessPt', default: dividerThicknessPt);
-		:buttonBorderStyle: Theme:strokeStyleFromString(name: j:getString(obj: obj, key: 'buttonBorderStyle', default: Theme:strokeStyleToString(s: buttonBorderStyle)));
+		:buttonBorderStyle: :strokeStyleFromJson(j: j, obj: obj, key: 'buttonBorderStyle', fallback: buttonBorderStyle);
 		:buttonBorderThicknessPt: j:getFloat(obj: obj, key: 'buttonBorderThicknessPt', default: buttonBorderThicknessPt);
 		:buttonCornerRadiusPt: j:getFloat(obj: obj, key: 'buttonCornerRadiusPt', default: buttonCornerRadiusPt);
 		:buttonShadowBlurPt: j:getFloat(obj: obj, key: 'buttonShadowBlurPt', default: buttonShadowBlurPt);

@@ -144,7 +144,7 @@ Class of SewNode is TimeDropdown{
 	}
 
 	replace Function of Size is measure(Constraints is c){
-		local Int is fpx: :scaledTextPx();
+		local Int is fpx: activeScale:px(pt: activeTheme:baseTextPt);
 		local Int is pad: activeScale:px(pt: activeTheme:paddingPt);
 		local Int is h: activeScale:px(pt: activeTheme:buttonHeightPt);
 		local String is sample: if({ use24Hour }, { if({ showSeconds }, { '23:59:59  ▾' }, { '23:59  ▾' }) }, { if({ showSeconds }, { '12:59:59 PM  ▾' }, { '12:59 PM  ▾' }) });
@@ -261,7 +261,7 @@ Class of SewNode is TimeDropdown{
 			ctx: ctx, theme: activeTheme, scale: activeScale, bounds: b,
 			selected: open, hovered: hovered, focused: focused
 		);
-		local Int is fpx: :scaledTextPx();
+		local Int is fpx: activeScale:px(pt: activeTheme:baseTextPt);
 		local Int is th: ctx:measureTextHeight(pixelHeight: fpx);
 		local Int is pad: activeScale:px(pt: activeTheme:paddingPt);
 		local String is txt: :formattedText();

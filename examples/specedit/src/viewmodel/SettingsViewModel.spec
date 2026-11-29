@@ -153,8 +153,8 @@ Class of BaseViewModel is SettingsViewModel{
 	## @param nextVal: Requested base text size in points.
 	Function is setBaseTextPt(Float is nextVal){
 		local Float is next: nextVal;
-		if({ next < 8.0 }, { next: 8.0; });
-		if({ next > 20.0 }, { next: 20.0; });
+		if({ next < Theme:MIN_BASE_TEXT_PT }, { next: Theme:MIN_BASE_TEXT_PT; });
+		if({ next > Theme:MAX_BASE_TEXT_PT }, { next: Theme:MAX_BASE_TEXT_PT; });
 		model:baseTextPt: next;
 		:notifyRefresh();
 		local Theme is nextTheme: :currentTheme();
@@ -187,7 +187,7 @@ Class of BaseViewModel is SettingsViewModel{
 
 	## Resets the base UI font size to `10.0` pt.
 	Function is resetBaseTextPt(){
-		:setBaseTextPt(nextVal: 10.0);
+		:setBaseTextPt(nextVal: Theme:DEFAULT_BASE_TEXT_PT);
 	}
 
 	## Resets the UI zoom percentage to `100%`.
@@ -199,7 +199,7 @@ Class of BaseViewModel is SettingsViewModel{
 	Function is resetAppearance(){
 		model:themePreset: ThemePreset:LIGHT;
 		model:docTextDeltaPt: 0.0;
-		model:baseTextPt: SpecEditNumerics:BASE_TEXT_DEFAULT_PT;
+		model:baseTextPt: Theme:DEFAULT_BASE_TEXT_PT;
 		model:uiZoomPct: 100;
 		:notifyRefresh();
 		local Theme is nextTheme: :currentTheme();
