@@ -293,6 +293,9 @@ Class of BaseView is EditorView{
 			theme: vm:settingsVm:currentTheme(),
 			widthPt: vm:windowWidthPt,
 			heightPt: vm:windowHeightPt,
+			widthPct: 70.0,
+			heightPct: 70.0,
+			centered: true,
 			toolbar: ToolbarContainer(
 				toolbar: Toolbar(
 					config: vm:toolbarConfig,

@@ -49,6 +49,10 @@ Class of SewNode is ToolkitContainer{
 	Float is lastWinScale: 1.0;
 	Float is widthPt: 800.0;
 	Float is heightPt: 600.0;
+	Float is widthPct: 0.0;
+	Float is heightPct: 0.0;
+	Boolean is centered: false;
+	Boolean is maximized: false;
 	Boolean is useVulkan: false;
 	Boolean is gpuPresent: false;
 	ToolbarContainer is toolbarSlot: ToolbarContainer(hasToolbar: false);
@@ -95,6 +99,10 @@ Class of SewNode is ToolkitContainer{
 		Theme is theme: Theme:forPreset(preset: ThemePreset:LIGHT),
 		Float is widthPt: 800.0,
 		Float is heightPt: 600.0,
+		Float is widthPct: 0.0,
+		Float is heightPct: 0.0,
+		Boolean is centered: false,
+		Boolean is maximized: false,
 		Boolean is useVulkan: false,
 		ToolbarContainer is toolbar: ToolbarContainer(hasToolbar: false),
 		TabBar is tabBar: TabBar(),
@@ -125,6 +133,10 @@ Class of SewNode is ToolkitContainer{
 		:scale: Scale(factor: 1.0);
 		:widthPt: widthPt;
 		:heightPt: heightPt;
+		:widthPct: widthPct;
+		:heightPct: heightPct;
+		:centered: centered;
+		:maximized: maximized;
 		:useVulkan: useVulkan;
 		:toolbarSlot: toolbar;
 		:tabBar: tabBar;
@@ -517,6 +529,26 @@ Class of SewNode is ToolkitContainer{
 
 		:lastWinScale: win:scaleFactor();
 		scale: Scale(factor: lastWinScale * uiZoom);
+		if({ maximized }, {
+			win:maximize();
+		}, {
+			local Int is targetW: if({ widthPct > 0.0 }, {
+				((win:screenWidth() as Float) * (widthPct / 100.0)) as Int
+			}, {
+				scale:px(pt: widthPt)
+			});
+			local Int is targetH: if({ heightPct > 0.0 }, {
+				((win:screenHeight() as Float) * (heightPct / 100.0)) as Int
+			}, {
+				scale:px(pt: heightPt)
+			});
+			if({ targetW > 0 && targetH > 0 && (targetW != win:width() || targetH != win:height()) }, {
+				win:setSize(width: targetW, height: targetH);
+			});
+			if({ centered }, {
+				win:center();
+			});
+		});
 		if({ interceptClose }, { win:setInterceptClose(enabled: true); });
 		if({ iconSvg != '' }, {
 			local Int is iconPx: scale:px(pt: 32.0);

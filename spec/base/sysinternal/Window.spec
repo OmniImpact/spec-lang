@@ -80,6 +80,11 @@ Class is Window{
 	Function of Int is pal_window_get_clipboard(Int is handle);
 	Function of Int is pal_window_set_intercept_close(Int is handle, Int is enabled);
 	Function of Int is pal_window_consume_close_request(Int is handle);
+	Function of Int is pal_window_screen_width(Int is handle);
+	Function of Int is pal_window_screen_height(Int is handle);
+	Function of Int is pal_window_set_size(Int is handle, Int is width, Int is height);
+	Function of Int is pal_window_center(Int is handle);
+	Function of Int is pal_window_maximize(Int is handle);
 
 	## Presents an ARGB8888 pixel buffer at [pixels_addr] to the window.
 	## Bound to `spec_pal_window_present`.

@@ -776,6 +776,25 @@ static const struct spec_wl_keyboard_listener _spec_kb_listener = {
     _spec_kb_repeat
 };
 
+static long long _spec_effective_scale_milli(SpecWaylandWindow* w) {
+    const char* env = getenv("SPEC_UI_SCALE");
+    if (!env || !*env) env = getenv("GDK_SCALE");
+    if (!env || !*env) env = getenv("QT_SCALE_FACTOR");
+    if (env && *env) {
+        double v = atof(env);
+        if (v > 0.25 && v < 8.0) return (long long)(v * 1000.0 + 0.5);
+    }
+    if (!w) return 1000;
+    if (w->fractional_scale_120 > 0) {
+        return ((long long)w->fractional_scale_120 * 1000LL + 60LL) / 120LL;
+    }
+    if (w->surface_pref_scale > 0) {
+        return (long long)w->surface_pref_scale * 1000LL;
+    }
+    if (w->output_scale > 1) return (long long)w->output_scale * 1000LL;
+    return 1000;
+}
+
 static long long _spec_effective_dpi(SpecWaylandWindow* w) {
     const char* env = getenv("SPEC_UI_SCALE");
     if (!env || !*env) env = getenv("GDK_SCALE");
@@ -784,26 +803,14 @@ static long long _spec_effective_dpi(SpecWaylandWindow* w) {
         double v = atof(env);
         if (v > 0.25 && v < 8.0) return (long long)(v * 96.0 + 0.5);
     }
-    if (!w) return 96;
-    if (w->fractional_scale_120 > 0) {
-        return ((long long)w->fractional_scale_120 * 96LL + 60LL) / 120LL;
-    }
-    if (w->surface_pref_scale > 0) {
-        return (long long)w->surface_pref_scale * 96LL;
-    }
-    if (w->output_scale > 1) return (long long)w->output_scale * 96LL;
-    if (w->output_phys_w_mm > 0 && w->output_mode_w > 0) {
+    if (w && w->output_phys_w_mm > 0 && w->output_mode_w > 0) {
         double dpi = ((double)w->output_mode_w * 25.4) / (double)w->output_phys_w_mm;
-        if (dpi > 110.0) {
+        if (dpi > 0.0) {
             return (long long)(dpi + 0.5);
         }
     }
-    return 96;
-}
-
-static long long _spec_effective_scale_milli(SpecWaylandWindow* w) {
-    long long dpi = _spec_effective_dpi(w);
-    return (dpi * 1000LL + 48LL) / 96LL;
+    long long sm = _spec_effective_scale_milli(w);
+    return (sm * 96LL + 500LL) / 1000LL;
 }
 
 static inline int _spec_scale_fixed(SpecWaylandWindow* w, int32_t fixed_val) {
@@ -2197,6 +2204,46 @@ long long spec_pal_window_consume_close_request(long long handle) {
     return 1;
 }
 
+long long spec_pal_window_screen_width(long long handle) {
+    SpecWaylandWindow* w = _spec_get_window(handle);
+    return (w && w->output_mode_w > 0) ? (long long)w->output_mode_w : 1920;
+}
+
+long long spec_pal_window_screen_height(long long handle) {
+    SpecWaylandWindow* w = _spec_get_window(handle);
+    return (w && w->output_mode_h > 0) ? (long long)w->output_mode_h : 1080;
+}
+
+long long spec_pal_window_set_size(long long handle, long long width, long long height) {
+    SpecWaylandWindow* w = _spec_get_window(handle);
+    if (!w || width <= 0 || height <= 0) return 0;
+    long long sm = _spec_effective_scale_milli(w);
+    if (sm <= 0) sm = 1000;
+    w->logical_w = (int)((width * 1000LL + sm / 2) / sm);
+    w->logical_h = (int)((height * 1000LL + sm / 2) / sm);
+    if (w->logical_w <= 0) w->logical_w = 1;
+    if (w->logical_h <= 0) w->logical_h = 1;
+    _spec_sync_buffer_scale_and_size(w);
+    _wl_display_flush(w->display);
+    return 1;
+}
+
+long long spec_pal_window_center(long long handle) {
+    (void)handle;
+    return 0;
+}
+
+long long spec_pal_window_maximize(long long handle) {
+    SpecWaylandWindow* w = _spec_get_window(handle);
+    if (!w) return 0;
+    if (w->use_xdg && w->xdg_toplevel) {
+        _wl_proxy_marshal_flags((struct wl_proxy*)w->xdg_toplevel, 9 /* SET_MAXIMIZED */, NULL, 1, 0);
+        _wl_display_flush(w->display);
+        return 1;
+    }
+    return 0;
+}
+
 #elif defined(_WIN32)
 
 #ifndef WM_DPICHANGED
@@ -2230,7 +2277,7 @@ typedef struct {
     int height;
     int min_w;
     int min_h;
-    int scale_milli;
+    int dpi;
     int pointer_x;
     int pointer_y;
     int click_x;
@@ -2361,42 +2408,53 @@ static int _spec_win32_vk_to_nav(WPARAM vk) {
     return 0;
 }
 
-static int _spec_win32_compute_scale_milli(HWND hwnd) {
+static int _spec_win32_compute_dpi(HWND hwnd) {
     const char* env = getenv("SPEC_UI_SCALE");
     if (env && *env) {
         double v = atof(env);
-        if (v > 0.25 && v < 8.0) return (int)(v * 1000.0 + 0.5);
+        if (v > 0.25 && v < 8.0) return (int)(v * 96.0 + 0.5);
     }
-    int os_dpi = 96;
+    HMODULE shcore = LoadLibraryA("shcore.dll");
+    if (shcore) {
+        typedef HRESULT (WINAPI *PFN_GetDpiForMonitor)(HMONITOR, int, UINT*, UINT*);
+        PFN_GetDpiForMonitor pGetMonDpi = (PFN_GetDpiForMonitor)GetProcAddress(shcore, "GetDpiForMonitor");
+        if (pGetMonDpi) {
+            HMONITOR mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+            if (mon) {
+                UINT dpiX = 0, dpiY = 0;
+                if (pGetMonDpi(mon, 2 /* MDT_RAW_DPI */, &dpiX, &dpiY) == 0 && dpiX > 0) {
+                    FreeLibrary(shcore);
+                    return (int)dpiX;
+                }
+            }
+        }
+        FreeLibrary(shcore);
+    }
+    HDC hdc = GetDC(hwnd);
+    if (hdc) {
+        int horz_res = GetDeviceCaps(hdc, HORZRES);
+        int horz_mm = GetDeviceCaps(hdc, HORZSIZE);
+        if (horz_res > 0 && horz_mm > 0) {
+            double phys_dpi = ((double)horz_res * 25.4) / (double)horz_mm;
+            if (phys_dpi > 0.0) {
+                ReleaseDC(hwnd, hdc);
+                return (int)(phys_dpi + 0.5);
+            }
+        }
+        int cap_dpi = GetDeviceCaps(hdc, LOGPIXELSX);
+        ReleaseDC(hwnd, hdc);
+        if (cap_dpi > 0) return cap_dpi;
+    }
     HMODULE u32 = GetModuleHandleA("user32.dll");
     if (u32) {
         typedef UINT (WINAPI *PFN_GetDpiForWindow)(HWND);
         PFN_GetDpiForWindow pGetDpi = (PFN_GetDpiForWindow)GetProcAddress(u32, "GetDpiForWindow");
         if (pGetDpi) {
             UINT dpi = pGetDpi(hwnd);
-            if (dpi > 0) os_dpi = (int)dpi;
+            if (dpi > 0) return (int)dpi;
         }
     }
-    HDC hdc = GetDC(hwnd);
-    if (hdc) {
-        if (os_dpi <= 96) {
-            int cap_dpi = GetDeviceCaps(hdc, LOGPIXELSX);
-            if (cap_dpi > os_dpi) os_dpi = cap_dpi;
-        }
-        if (os_dpi <= 96) {
-            int horz_res = GetDeviceCaps(hdc, HORZRES);
-            int horz_mm = GetDeviceCaps(hdc, HORZSIZE);
-            if (horz_res > 0 && horz_mm > 0) {
-                double phys_dpi = ((double)horz_res * 25.4) / (double)horz_mm;
-                if (phys_dpi > 110.0) {
-                    ReleaseDC(hwnd, hdc);
-                    return (int)((phys_dpi / 96.0) * 1000.0 + 0.5);
-                }
-            }
-        }
-        ReleaseDC(hwnd, hdc);
-    }
-    return (os_dpi * 1000 + 48) / 96;
+    return 96;
 }
 
 static LRESULT CALLBACK _spec_win32_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
@@ -2461,8 +2519,7 @@ static LRESULT CALLBACK _spec_win32_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPAR
             }
             break;
         case WM_DPICHANGED: {
-            UINT dpi = HIWORD(wp);
-            if (dpi > 0) w->scale_milli = (int)((dpi * 1000U + 48U) / 96U);
+            w->dpi = _spec_win32_compute_dpi(hwnd);
             RECT* pr = (RECT*)lp;
             if (pr) {
                 SetWindowPos(hwnd, NULL, pr->left, pr->top, pr->right - pr->left, pr->bottom - pr->top, SWP_NOZORDER | SWP_NOACTIVATE);
@@ -2676,7 +2733,7 @@ long long spec_pal_window_open_ex(long long title_cstr, long long width, long lo
     w->cur_cursor = LoadCursorW(NULL, (LPCWSTR)IDC_ARROW);
     w->width = req_w;
     w->height = req_h;
-    w->scale_milli = _spec_win32_compute_scale_milli(hwnd);
+    w->dpi = _spec_win32_compute_dpi(hwnd);
 
     SetWindowLongPtrW(hwnd, GWLP_USERDATA, (LONG_PTR)w);
     ShowWindow(hwnd, SW_SHOW);
@@ -2700,13 +2757,13 @@ long long spec_pal_window_surface_handle(long long handle) {
 
 long long spec_pal_window_dpi(long long handle) {
     SpecWin32Window* w = _spec_win32_get(handle);
-    if (!w || w->scale_milli <= 0) return 96;
-    return ((long long)w->scale_milli * 96LL + 500LL) / 1000LL;
+    return (w && w->dpi > 0) ? (long long)w->dpi : 96;
 }
 
 long long spec_pal_window_scale_milli(long long handle) {
     SpecWin32Window* w = _spec_win32_get(handle);
-    return w ? (long long)w->scale_milli : 1000;
+    long long d = (w && w->dpi > 0) ? (long long)w->dpi : 96;
+    return (d * 1000LL + 48LL) / 96LL;
 }
 
 static VOID CALLBACK _spec_win32_msg_fiber_proc(LPVOID param) {
@@ -3061,6 +3118,96 @@ long long spec_pal_window_consume_close_request(long long handle) {
     return 1;
 }
 
+long long spec_pal_window_screen_width(long long handle) {
+    SpecWin32Window* w = _spec_win32_get(handle);
+    if (w && w->hwnd) {
+        HMONITOR mon = MonitorFromWindow(w->hwnd, MONITOR_DEFAULTTONEAREST);
+        if (mon) {
+            MONITORINFO mi;
+            memset(&mi, 0, sizeof(mi));
+            mi.cbSize = sizeof(mi);
+            if (GetMonitorInfoW(mon, &mi)) {
+                return (long long)(mi.rcWork.right - mi.rcWork.left);
+            }
+        }
+    }
+    int cx = GetSystemMetrics(SM_CXSCREEN);
+    return cx > 0 ? (long long)cx : 1920;
+}
+
+long long spec_pal_window_screen_height(long long handle) {
+    SpecWin32Window* w = _spec_win32_get(handle);
+    if (w && w->hwnd) {
+        HMONITOR mon = MonitorFromWindow(w->hwnd, MONITOR_DEFAULTTONEAREST);
+        if (mon) {
+            MONITORINFO mi;
+            memset(&mi, 0, sizeof(mi));
+            mi.cbSize = sizeof(mi);
+            if (GetMonitorInfoW(mon, &mi)) {
+                return (long long)(mi.rcWork.bottom - mi.rcWork.top);
+            }
+        }
+    }
+    int cy = GetSystemMetrics(SM_CYSCREEN);
+    return cy > 0 ? (long long)cy : 1080;
+}
+
+long long spec_pal_window_set_size(long long handle, long long width, long long height) {
+    SpecWin32Window* w = _spec_win32_get(handle);
+    if (!w || !w->hwnd || width <= 0 || height <= 0) return 0;
+    DWORD style = (DWORD)GetWindowLongPtrW(w->hwnd, GWL_STYLE);
+    DWORD exStyle = (DWORD)GetWindowLongPtrW(w->hwnd, GWL_EXSTYLE);
+    RECT rc = { 0, 0, (LONG)width, (LONG)height };
+    AdjustWindowRectEx(&rc, style, FALSE, exStyle);
+    SetWindowPos(w->hwnd, NULL, 0, 0, rc.right - rc.left, rc.bottom - rc.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+    RECT cr;
+    if (GetClientRect(w->hwnd, &cr)) {
+        w->width = (int)(cr.right - cr.left);
+        w->height = (int)(cr.bottom - cr.top);
+    } else {
+        w->width = (int)width;
+        w->height = (int)height;
+    }
+    return 1;
+}
+
+long long spec_pal_window_center(long long handle) {
+    SpecWin32Window* w = _spec_win32_get(handle);
+    if (!w || !w->hwnd) return 0;
+    RECT wr;
+    if (!GetWindowRect(w->hwnd, &wr)) return 0;
+    int win_w = (int)(wr.right - wr.left);
+    int win_h = (int)(wr.bottom - wr.top);
+    RECT work = { 0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN) };
+    HMONITOR mon = MonitorFromWindow(w->hwnd, MONITOR_DEFAULTTONEAREST);
+    if (mon) {
+        MONITORINFO mi;
+        memset(&mi, 0, sizeof(mi));
+        mi.cbSize = sizeof(mi);
+        if (GetMonitorInfoW(mon, &mi)) {
+            work = mi.rcWork;
+        }
+    }
+    int x = (int)work.left + (((int)(work.right - work.left) - win_w) / 2);
+    int y = (int)work.top + (((int)(work.bottom - work.top) - win_h) / 2);
+    if (x < (int)work.left) x = (int)work.left;
+    if (y < (int)work.top) y = (int)work.top;
+    SetWindowPos(w->hwnd, NULL, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    return 1;
+}
+
+long long spec_pal_window_maximize(long long handle) {
+    SpecWin32Window* w = _spec_win32_get(handle);
+    if (!w || !w->hwnd) return 0;
+    ShowWindow(w->hwnd, SW_MAXIMIZE);
+    RECT cr;
+    if (GetClientRect(w->hwnd, &cr)) {
+        w->width = (int)(cr.right - cr.left);
+        w->height = (int)(cr.bottom - cr.top);
+    }
+    return 1;
+}
+
 #elif defined(__APPLE__) && defined(__MACH__)
 
 #include <objc/objc.h>
@@ -3085,7 +3232,7 @@ typedef struct SpecMacWindow {
     int height;
     int min_w;
     int min_h;
-    int scale_milli;
+    int dpi;
     int pointer_x;
     int pointer_y;
     int pointer_down;
@@ -3650,6 +3797,12 @@ long long spec_pal_window_consume_close_request(long long handle) {
     return 0;
 }
 
+long long spec_pal_window_screen_width(long long handle) { (void)handle; return 1920; }
+long long spec_pal_window_screen_height(long long handle) { (void)handle; return 1080; }
+long long spec_pal_window_set_size(long long handle, long long width, long long height) { (void)handle; (void)width; (void)height; return 0; }
+long long spec_pal_window_center(long long handle) { (void)handle; return 0; }
+long long spec_pal_window_maximize(long long handle) { (void)handle; return 0; }
+
 #else
 
 long long spec_pal_window_open(long long title_cstr, long long width, long long height, long long decorated) {
@@ -3737,6 +3890,11 @@ long long spec_pal_window_set_clipboard(long long handle, long long text_cstr) {
 long long spec_pal_window_get_clipboard(long long handle) { (void)handle; return 0; }
 long long spec_pal_window_set_intercept_close(long long handle, long long enabled) { (void)handle; (void)enabled; return 0; }
 long long spec_pal_window_consume_close_request(long long handle) { (void)handle; return 0; }
+long long spec_pal_window_screen_width(long long handle) { (void)handle; return 1920; }
+long long spec_pal_window_screen_height(long long handle) { (void)handle; return 1080; }
+long long spec_pal_window_set_size(long long handle, long long width, long long height) { (void)handle; (void)width; (void)height; return 0; }
+long long spec_pal_window_center(long long handle) { (void)handle; return 0; }
+long long spec_pal_window_maximize(long long handle) { (void)handle; return 0; }
 
 long long spec_pal_window_present(long long handle, long long pixels_addr, long long width, long long height) {
     (void)handle; (void)pixels_addr; (void)width; (void)height;

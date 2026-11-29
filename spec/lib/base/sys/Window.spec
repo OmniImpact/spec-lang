@@ -233,6 +233,31 @@ Class is Window{
 		return base:sysinternal:Window:pal_window_consume_close_request(handle: handle) != 0;
 	}
 
+	Function of Int is screenWidth(){
+		if({ handle <= 0 }, { return 1920; });
+		return base:sysinternal:Window:pal_window_screen_width(handle: handle);
+	}
+
+	Function of Int is screenHeight(){
+		if({ handle <= 0 }, { return 1080; });
+		return base:sysinternal:Window:pal_window_screen_height(handle: handle);
+	}
+
+	Function is setSize(Int is width, Int is height){
+		if({ handle <= 0 }, { return; });
+		base:sysinternal:Window:pal_window_set_size(handle: handle, width: width, height: height);
+	}
+
+	Function is center(){
+		if({ handle <= 0 }, { return; });
+		base:sysinternal:Window:pal_window_center(handle: handle);
+	}
+
+	Function is maximize(){
+		if({ handle <= 0 }, { return; });
+		base:sysinternal:Window:pal_window_maximize(handle: handle);
+	}
+
 	## Presents an ARGB8888 pixel buffer at [pixelsAddr] to the window.
 	Function of Boolean is present(Int is pixelsAddr, Int is width, Int is height){
 		if({ handle <= 0 || pixelsAddr == 0 }, { return false; });
