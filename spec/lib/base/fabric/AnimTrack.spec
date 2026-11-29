@@ -100,7 +100,7 @@ Class is AnimTrack{
 			local Function is cb: onComplete;
 			:onComplete: local Function(){};
 			cb();
-			return false;
+			return true;
 		});
 		local Float is e: :applyEasing(t: t);
 		:current: fromVal + (toVal - fromVal) * e;

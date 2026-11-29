@@ -958,11 +958,27 @@ Class of SewNode is ToolkitContainer{
 				:tooltipVisible: true;
 				:isDirty: true;
 			});
-			if({ hasBody && !useVulkan }, {
+			if({ hasToolbarSlot && toolbarSlot:tick(nowMs: frameNowMs) }, {
+				hadActivity: true;
+				:isDirty: true;
+			});
+			if({ hasTabBar && tabBar:tick(nowMs: frameNowMs) }, {
+				hadActivity: true;
+				:isDirty: true;
+			});
+			if({ hasBody }, {
 				if({ bodyPanel:tick(nowMs: frameNowMs) }, {
 					hadActivity: true;
 					:isDirty: true;
 				});
+			});
+			if({ hasBottomBar && bottomBar:tick(nowMs: frameNowMs) }, {
+				hadActivity: true;
+				:isDirty: true;
+			});
+			if({ contextMenu:tick(nowMs: frameNowMs) }, {
+				hadActivity: true;
+				:isDirty: true;
 			});
 			if({ hasDialog }, {
 				if({ dialog:tick(nowMs: frameNowMs) }, {

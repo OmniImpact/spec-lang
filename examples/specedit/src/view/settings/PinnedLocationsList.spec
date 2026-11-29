@@ -6,6 +6,7 @@ Class of SewNode is PinnedLocationsList{
 
 	merge [[String]] is using: [
 		['base', 'sys', as Loops()],
+		['base', 'fabric', AnimTrack],
 		['base', 'scrap', Gripper],
 		['specedit', 'util', SpecEditNumerics],
 		['specedit', 'util', SpecEditStrings],
@@ -17,6 +18,7 @@ Class of SewNode is PinnedLocationsList{
 	Int is hoverRemoveRow: -1;
 	Int is dragFromIdx: -1;
 	Int is dragToIdx: -1;
+	Array of AnimTrack is rowOffsets: Array();
 
 	replace Function is init(SettingsViewModel is vm){
 		:vm: vm;
@@ -86,7 +88,11 @@ Class of SewNode is PinnedLocationsList{
 		local Int is gripW: Gripper:shared:gridWidthPx(cols: 2) + pad;
 
 		times(count: count, worker: local Function(Int is i){
-			local Int is ry: b:y + i * rh;
+			local Int is offY: if({ rowOffsets:length() == count }, {
+				local AnimTrack is tr: rowOffsets:get(index: i);
+				tr:current as Int
+			}, { 0 });
+			local Int is ry: b:y + i * rh + offY;
 			local Boolean is isDragged: (i == dragFromIdx);
 			if({ isDragged }, {
 				ctx:fillRect(x: b:x, y: ry, w: b:width, h: rh, color: activeTheme:activeBg);
@@ -103,7 +109,8 @@ Class of SewNode is PinnedLocationsList{
 
 			## Label: Name (Path)
 			local Boolean is canRemove: !vm:pinned:isDefaultAt(index: i);
-			local Rect is btnR: :removeBtnRect(b: b, rowIdx: i);
+			local Rect is baseBtnR: :removeBtnRect(b: b, rowIdx: i);
+			local Rect is btnR: Rect(x: baseBtnR:x, y: baseBtnR:y + offY, width: baseBtnR:width, height: baseBtnR:height);
 			local String is nm: vm:pinned:names:get(index: i);
 			local String is pp: vm:pinned:paths:get(index: i);
 			local Int is tx: b:x + gripW;
@@ -198,6 +205,46 @@ Class of SewNode is PinnedLocationsList{
 		return false;
 	}
 
+	local Function is startReorderAnim(Int is fromIdx, Int is toIdx){
+		local Int is n: vm:pinned:names:length();
+		if({ fromIdx < 0 || fromIdx >= n || toIdx < 0 || toIdx >= n || fromIdx == toIdx }, { return; });
+		local Int is rh: :rowHeightPx();
+		local Array of AnimTrack is nextOffs: Array();
+		local Int is ai: 0;
+		while({ ai < n }, {
+			local AnimTrack is tr: AnimTrack();
+			local Int is oldPos: ai;
+			if({ ai == toIdx }, {
+				oldPos: fromIdx;
+			}, {
+				if({ fromIdx < toIdx && ai >= fromIdx && ai < toIdx }, {
+					oldPos: ai + 1;
+				}, {
+					if({ fromIdx > toIdx && ai > toIdx && ai <= fromIdx }, {
+						oldPos: ai - 1;
+					});
+				});
+			});
+			local Float is dy: ((oldPos - ai) * rh) as Float;
+			if({ dy != 0.0 }, {
+				tr:animate(startVal: dy, endVal: 0.0, durationMs: 180);
+			});
+			nextOffs:add(item: tr);
+			ai: ai + 1;
+		});
+		:rowOffsets: nextOffs;
+	}
+
+	replace Function of Boolean is tick(Int is nowMs){
+		local Boolean is changed: :stepAnim(nowMs: nowMs);
+		local Int is i: 0;
+		while({ i < rowOffsets:length() }, {
+			if({ rowOffsets:get(index: i):step(nowMs: nowMs) }, { changed: true; });
+			i: i + 1;
+		});
+		return changed;
+	}
+
 	replace Function of Boolean is onPointerUp(Int is x, Int is y){
 		if({ dragFromIdx >= 0 }, {
 			local Int is fromIdx: dragFromIdx;
@@ -205,6 +252,7 @@ Class of SewNode is PinnedLocationsList{
 			:dragFromIdx: -1;
 			:dragToIdx: -1;
 			if({ toIdx >= 0 && toIdx != fromIdx }, {
+				:startReorderAnim(fromIdx: fromIdx, toIdx: toIdx);
 				vm:movePinned(fromIdx: fromIdx, toIdx: toIdx);
 			}, {
 				invalidate();

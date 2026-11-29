@@ -88,6 +88,12 @@ Class of SewNode is Draggable{
 		child:paint(ctx: ctx);
 	}
 
+	replace Function of Boolean is tick(Int is nowMs){
+		local Boolean is c1: :stepAnim(nowMs: nowMs);
+		local Boolean is c2: child:tick(nowMs: nowMs);
+		return c1 || c2;
+	}
+
 	replace Function of CursorShape is cursorAt(Int is x, Int is y){
 		if({ :containsPoint(x: x, y: y) }, { return CursorShape:POINTER; });
 		return child:cursorAt(x: x, y: y);

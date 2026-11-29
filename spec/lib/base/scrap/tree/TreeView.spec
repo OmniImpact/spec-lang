@@ -9,6 +9,7 @@ Class of SewNode is TreeView{
 		['base', 'sys', Time],
 		['base', 'struct', TreeSet],
 		['base', 'sew', SewNode],
+		['base', 'fabric', AnimTrack],
 		['base', 'fabric', 'svg', SvgRenderer],
 		['base', 'scrap', 'tree', TreeNode]
 	];
@@ -25,6 +26,10 @@ Class of SewNode is TreeView{
 	Time is clock: Time();
 	String is plusIconSvg: '';
 	String is minusIconSvg: '';
+	Int is animStartIdx: -1;
+	Int is animEndIdx: -1;
+	Boolean is animCollapsing: false;
+	AnimTrack is revealT: AnimTrack(initial: 1.0);
 	Function is onSelect: local Function(TreeNode is _node){};
 	Function is onActivate: local Function(TreeNode is _node){};
 	Function is onToggle: local Function(TreeNode is _node){};
@@ -49,8 +54,28 @@ Class of SewNode is TreeView{
 	Function is setRoots(Array of TreeNode is roots){
 		:roots: roots;
 		:hoverIdx: -1;
+		:animStartIdx: -1;
+		:animEndIdx: -1;
+		:animCollapsing: false;
+		:revealT:stop(snapVal: 1.0);
 		:rebuildFlat();
 		invalidate();
+	}
+
+	local Function of Int is subtreeEndIndex(Int is parentIdx){
+		if({ parentIdx < 0 || parentIdx >= flatDepths:length() }, { return parentIdx + 1; });
+		local Int is pDepth: flatDepths:get(index: parentIdx);
+		local Int is j: parentIdx + 1;
+		while({ j < flatDepths:length() && flatDepths:get(index: j) > pDepth }, {
+			j: j + 1;
+		});
+		return j;
+	}
+
+	replace Function of Boolean is tick(Int is nowMs){
+		local Boolean is c1: :stepAnim(nowMs: nowMs);
+		local Boolean is c2: :revealT:step(nowMs: nowMs);
+		return c1 || c2;
 	}
 
 	local Function is appendFlat(TreeNode is node, Int is depth, Boolean is isLast, Array of Boolean is ancestors, TreeSet of Int is visited){
@@ -168,16 +193,36 @@ Class of SewNode is TreeView{
 		local Int is lineCol: activeTheme:textMuted;
 
 		local Int is totalNodes: flatNodes:length();
+		local Boolean is hasSubAnim: animStartIdx >= 0 && animEndIdx > animStartIdx && animEndIdx <= totalNodes;
+		local Int is fullSubH: if({ hasSubAnim }, { (animEndIdx - animStartIdx) * rowH }, { 0 });
+		local Int is visSubH: if({ hasSubAnim }, { ((fullSubH as Float) * revealT:current + 0.5) as Int }, { 0 });
+		local Int is shiftUp: fullSubH - visSubH;
+
 		local Int is i: 0;
 		local Int is clipTop: if({ ctx:hasClip }, { ctx:clipY }, { b:y });
 		local Int is clipBot: if({ ctx:hasClip }, { ctx:clipY + ctx:clipH }, { b:y + b:height });
-		if({ rowH > 0 && clipTop > b:y }, {
+		if({ !hasSubAnim && rowH > 0 && clipTop > b:y }, {
 			i: (clipTop - b:y) / rowH;
 			if({ i < 0 }, { i: 0; });
 		});
+		local Boolean is subClipped: false;
 		while({ i < totalNodes }, {
-			local Int is ry: b:y + (i * rowH);
-			if({ ry >= clipBot }, { i: totalNodes; }, {
+			if({ hasSubAnim && i == animStartIdx && !subClipped }, {
+				local Int is subTop: b:y + animStartIdx * rowH;
+				local Int is vTop: if({ subTop > clipTop }, { subTop }, { clipTop });
+				local Int is vBot: if({ subTop + visSubH < clipBot }, { subTop + visSubH }, { clipBot });
+				local Int is vH: if({ vBot > vTop }, { vBot - vTop }, { 0 });
+				ctx:setClip(x: b:x, y: vTop, w: b:width, h: vH);
+				ctx:pushVisual(opacity: revealT:current);
+				subClipped: true;
+			});
+			if({ subClipped && i >= animEndIdx }, {
+				ctx:popVisual();
+				ctx:clearClip();
+				subClipped: false;
+			});
+			local Int is ry: b:y + (i * rowH) - if({ hasSubAnim && i >= animStartIdx }, { shiftUp }, { 0 });
+			if({ ry >= clipBot && (!hasSubAnim || i >= animEndIdx) }, { i: totalNodes; }, {
 			if({ ry + rowH > clipTop }, {
 				local TreeNode is node: flatNodes:get(index: i);
 				local Int is depth: flatDepths:get(index: i);
@@ -262,6 +307,10 @@ Class of SewNode is TreeView{
 			i: i + 1;
 			});
 		});
+		if({ subClipped }, {
+			ctx:popVisual();
+			ctx:clearClip();
+		});
 	}
 
 	local Function of Int is rowAt(Int is x, Int is y){
@@ -269,7 +318,16 @@ Class of SewNode is TreeView{
 		if({ x < b:x || x >= b:x + b:width || y < b:y || y >= b:y + b:height }, { return -1; });
 		local Int is rowH: :rowHeightPx();
 		if({ rowH <= 0 }, { return -1; });
-		local Int is idx: (y - b:y) / rowH;
+		local Int is effY: y;
+		if({ animStartIdx >= 0 && animEndIdx > animStartIdx }, {
+			local Int is subTop: b:y + animStartIdx * rowH;
+			local Int is fullSubH: (animEndIdx - animStartIdx) * rowH;
+			local Int is visSubH: ((fullSubH as Float) * revealT:current + 0.5) as Int;
+			if({ y >= subTop + visSubH }, {
+				effY: y + (fullSubH - visSubH);
+			});
+		});
+		local Int is idx: (effY - b:y) / rowH;
 		if({ idx >= 0 && idx < flatNodes:length() }, { return idx; });
 		return -1;
 	}
@@ -301,10 +359,56 @@ Class of SewNode is TreeView{
 		if({ node:expandable }, {
 			:lastClickId: '';
 			:lastClickMs: 0;
-			node:expanded: !node:expanded;
-			local Function is togCb: onToggle;
-			togCb(node);
-			:rebuildFlat();
+			if({ animCollapsing }, {
+				:animStartIdx: -1;
+				:animEndIdx: -1;
+				:animCollapsing: false;
+				:revealT:stop(snapVal: 1.0);
+				:rebuildFlat();
+				idx: :rowAt(x: x, y: y);
+				if({ idx < 0 || idx >= flatNodes:length() }, { return true; });
+				node: flatNodes:get(index: idx);
+			});
+			if({ !node:expanded }, {
+				node:expanded: true;
+				local Function is togCb: onToggle;
+				togCb(node);
+				:rebuildFlat();
+				local Int is endIdx: :subtreeEndIndex(parentIdx: idx);
+				if({ endIdx > idx + 1 }, {
+					:animStartIdx: idx + 1;
+					:animEndIdx: endIdx;
+					:animCollapsing: false;
+					:revealT:animate(startVal: 0.0, endVal: 1.0, durationMs: 140, onComplete: {
+						:animStartIdx: -1;
+						:animEndIdx: -1;
+						:animCollapsing: false;
+						invalidate();
+					});
+				}, {
+					:animStartIdx: -1;
+					:animEndIdx: -1;
+				});
+			}, {
+				local Int is endIdx: :subtreeEndIndex(parentIdx: idx);
+				node:expanded: false;
+				local Function is togCb: onToggle;
+				togCb(node);
+				if({ endIdx > idx + 1 }, {
+					:animStartIdx: idx + 1;
+					:animEndIdx: endIdx;
+					:animCollapsing: true;
+					:revealT:animate(startVal: 1.0, endVal: 0.0, durationMs: 120, onComplete: {
+						:animStartIdx: -1;
+						:animEndIdx: -1;
+						:animCollapsing: false;
+						:rebuildFlat();
+						invalidate();
+					});
+				}, {
+					:rebuildFlat();
+				});
+			});
 		}, {
 			local Int is nowMs: clock:monotonicMs();
 			local Boolean is isDouble: (node:id == lastClickId) && ((nowMs - lastClickMs) <= 450);

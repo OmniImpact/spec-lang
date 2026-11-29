@@ -155,6 +155,12 @@ Class of SewNode is Accordion{
 		});
 	}
 
+	replace Function of Boolean is tick(Int is nowMs){
+		local Boolean is c1: :stepAnim(nowMs: nowMs);
+		local Boolean is c2: if({ expanded }, { child:tick(nowMs: nowMs) }, { false });
+		return c1 || c2;
+	}
+
 	replace Function is paint(DrawContext is ctx){
 		local Rect is b: bounds();
 		if({ b:width <= 0 || b:height <= 0 }, { return; });

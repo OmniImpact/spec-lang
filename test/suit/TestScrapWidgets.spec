@@ -9,6 +9,8 @@ Class of SpecUnitTest is TestScrapWidgets{
 		['base', 'suit', [KeyCode, KeyMod, SuitCanvas]],
 		['base', 'fabric', [DrawContext, Color, Theme, ThemePreset]],
 		['base', 'sew', [Rect, Constraints, Size, CursorShape, Scale, Row, ZStack]],
+		['base', 'sew', 'grid', [GridFlexH, GridFlexPanel]],
+		['base', 'wardrobe', 'file', FileTree],
 		['base', 'scrap', [SelectDropdown, ListView, TableView, Slider, Clickable, ScrapButton, DropTarget, DragDropState, Toast, ToastKind, Label, ColorSwatchHistory, Switch, Spinner, SectionH, SectionV, TextInput, TextArea, NumberInput, Popover, Checkbox, RadioButton]],
 		['base', 'scrap', 'text', TextView],
 		['base', 'scrap', 'menu', [MenuConfig, MenuItemConfig, MenuItemKind, MenuContext]],
@@ -505,5 +507,28 @@ Class of SpecUnitTest is TestScrapWidgets{
 		tv:setFocused(next: true);
 		Assert:isTrue(pop:onKey(key: 97, mods: KeyMod:CTRL));
 		Assert:areEqualString('Alpha\nBeta', tv:selectedText());
+	}
+
+	Function is testFileTreeDropdownFadeAndClose(){
+		local FileTree is ft: FileTree();
+		local GridFlexH is split: GridFlexH(
+			panels: Array([
+				GridFlexPanel(child: ft as SewNode, sizePt: 200.0, flex: true)
+			])
+		);
+		split:arrange(bounds: Rect(x: 0, y: 0, width: 220, height: 300));
+		local Rect is ddb: ft:locationDropdown:bounds();
+		Assert:isTrue(ddb:width > 0);
+		Assert:isTrue(split:onPointerClickMod(x: ddb:x + 8, y: ddb:y + 8, mods: KeyMod:NONE));
+		Assert:isTrue(ft:locationDropdown:open);
+		Assert:isTrue(split:tick(nowMs: 100));
+		Assert:isTrue(split:tick(nowMs: 250));
+		Assert:isFalse(split:closePopupsOutside(x: ddb:x + 8, y: ddb:y + 8));
+		Assert:isTrue(split:closePopupsOutside(x: 500, y: 500));
+		Assert:isFalse(ft:locationDropdown:open);
+		Assert:isTrue(ft:locationDropdown:closing);
+		Assert:isTrue(split:tick(nowMs: 300));
+		Assert:isTrue(split:tick(nowMs: 450));
+		Assert:isFalse(ft:locationDropdown:closing);
 	}
 }

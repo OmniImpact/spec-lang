@@ -330,6 +330,17 @@ Class of SewNode is FileTree{
 		locationDropdown:paintOverlay(ctx: ctx);
 	}
 
+	replace Function of Boolean is closePopupsOutside(Int is x, Int is y){
+		return locationDropdown:closePopupsOutside(x: x, y: y);
+	}
+
+	replace Function of Boolean is tick(Int is nowMs){
+		local Boolean is changed: :stepAnim(nowMs: nowMs);
+		if({ locationDropdown:tick(nowMs: nowMs) }, { changed: true; });
+		if({ treeScroll:tick(nowMs: nowMs) }, { changed: true; });
+		return changed;
+	}
+
 	replace Function of Boolean is onPointerMove(Int is x, Int is y){
 		local Boolean is changed: false;
 		if({ locationDropdown:onPointerMove(x: x, y: y) }, { changed: true; });
