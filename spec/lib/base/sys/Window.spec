@@ -65,12 +65,16 @@ Class is Window{
 		return true;
 	}
 
-	## Returns the screen density scale factor (`1.0` = 96 DPI).
+	## Returns the display DPI (`96` = 100%, `144` = 150%, `192` = 200%).
+	Function of Int is dpi(){
+		if({ handle <= 0 }, { return 96; });
+		local Int is d: base:sysinternal:Window:pal_window_dpi(handle: handle);
+		return if({ d > 0 }, { d }, { 96 });
+	}
+
+	## Returns the typographic point-to-pixel scale factor (`dpi / 72.0`, since 1pt = 1/72 inch).
 	Function of Float is scaleFactor(){
-		if({ handle <= 0 }, { return 1.0; });
-		local Int is milli: base:sysinternal:Window:pal_window_scale_milli(handle: handle);
-		if({ milli <= 0 }, { return 1.0; });
-		return (milli as Float) / 1000.0;
+		return (:dpi() as Float) / 72.0;
 	}
 
 	## Closes the window if open.

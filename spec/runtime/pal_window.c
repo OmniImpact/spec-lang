@@ -314,6 +314,41 @@ static const struct spec_wl_interface_def _spec_wp_cursor_dev_iface_def = {
     "wp_cursor_shape_device_v1", 1, 2, _spec_wp_cursor_dev_reqs, 0, NULL
 };
 
+static const struct wl_interface* _spec_wp_frac_get_types[2] = { NULL, NULL };
+static const struct spec_wl_message _spec_wp_frac_mgr_reqs[] = {
+    { "destroy", "", _spec_null_types },
+    { "get_fractional_scale", "no", _spec_wp_frac_get_types }
+};
+static const struct spec_wl_interface_def _spec_wp_frac_mgr_iface_def = {
+    "wp_fractional_scale_manager_v1", 1, 2, _spec_wp_frac_mgr_reqs, 0, NULL
+};
+static const struct spec_wl_message _spec_wp_frac_scale_reqs[] = {
+    { "destroy", "", _spec_null_types }
+};
+static const struct spec_wl_message _spec_wp_frac_scale_evts[] = {
+    { "preferred_scale", "u", _spec_null_types }
+};
+static const struct spec_wl_interface_def _spec_wp_frac_scale_iface_def = {
+    "wp_fractional_scale_v1", 1, 1, _spec_wp_frac_scale_reqs, 1, _spec_wp_frac_scale_evts
+};
+
+static const struct wl_interface* _spec_wp_vp_get_types[2] = { NULL, NULL };
+static const struct spec_wl_message _spec_wp_viewporter_reqs[] = {
+    { "destroy", "", _spec_null_types },
+    { "get_viewport", "no", _spec_wp_vp_get_types }
+};
+static const struct spec_wl_interface_def _spec_wp_viewporter_iface_def = {
+    "wp_viewporter", 1, 2, _spec_wp_viewporter_reqs, 0, NULL
+};
+static const struct spec_wl_message _spec_wp_viewport_reqs[] = {
+    { "destroy", "", _spec_null_types },
+    { "set_source", "ffff", _spec_null_types },
+    { "set_destination", "ii", _spec_null_types }
+};
+static const struct spec_wl_interface_def _spec_wp_viewport_iface_def = {
+    "wp_viewport", 1, 3, _spec_wp_viewport_reqs, 0, NULL
+};
+
 static struct libdecor* (*_libdecor_new)(struct wl_display*, struct spec_libdecor_interface*) = NULL;
 static void (*_libdecor_unref)(struct libdecor*) = NULL;
 static struct libdecor_frame* (*_libdecor_decorate)(struct libdecor*, struct wl_surface*, struct spec_libdecor_frame_interface*, void*) = NULL;
@@ -446,11 +481,19 @@ typedef struct SpecWaylandWindow {
     bool use_xdg;
     int width;
     int height;
+    int logical_w;
+    int logical_h;
     int pending_w;
     int pending_h;
     int output_scale;
     int output_phys_w_mm;
     int output_mode_w;
+    int fractional_scale_120;
+    int surface_pref_scale;
+    void* frac_mgr;
+    void* frac_scale;
+    void* viewporter;
+    void* viewport;
     struct wl_display* display;
     struct wl_registry* registry;
     struct wl_compositor* compositor;
@@ -733,14 +776,50 @@ static const struct spec_wl_keyboard_listener _spec_kb_listener = {
     _spec_kb_repeat
 };
 
+static long long _spec_effective_dpi(SpecWaylandWindow* w) {
+    const char* env = getenv("SPEC_UI_SCALE");
+    if (!env || !*env) env = getenv("GDK_SCALE");
+    if (!env || !*env) env = getenv("QT_SCALE_FACTOR");
+    if (env && *env) {
+        double v = atof(env);
+        if (v > 0.25 && v < 8.0) return (long long)(v * 96.0 + 0.5);
+    }
+    if (!w) return 96;
+    if (w->fractional_scale_120 > 0) {
+        return ((long long)w->fractional_scale_120 * 96LL + 60LL) / 120LL;
+    }
+    if (w->surface_pref_scale > 0) {
+        return (long long)w->surface_pref_scale * 96LL;
+    }
+    if (w->output_scale > 1) return (long long)w->output_scale * 96LL;
+    if (w->output_phys_w_mm > 0 && w->output_mode_w > 0) {
+        double dpi = ((double)w->output_mode_w * 25.4) / (double)w->output_phys_w_mm;
+        if (dpi > 110.0) {
+            return (long long)(dpi + 0.5);
+        }
+    }
+    return 96;
+}
+
+static long long _spec_effective_scale_milli(SpecWaylandWindow* w) {
+    long long dpi = _spec_effective_dpi(w);
+    return (dpi * 1000LL + 48LL) / 96LL;
+}
+
+static inline int _spec_scale_fixed(SpecWaylandWindow* w, int32_t fixed_val) {
+    long long sm = _spec_effective_scale_milli(w);
+    double v = ((double)fixed_val / 256.0) * ((double)sm / 1000.0);
+    return (int)(v >= 0.0 ? (v + 0.5) : (v - 0.5));
+}
+
 static void _spec_ptr_enter(void* data, struct wl_pointer* ptr, uint32_t serial, struct wl_surface* surface, int32_t sx, int32_t sy) {
     (void)ptr; (void)serial;
     SpecWaylandWindow* w = (SpecWaylandWindow*)data;
     if (w && surface == w->surface) {
         w->pointer_on_surface = true;
         w->last_ptr_serial = serial;
-        w->pointer_x = sx >> 8;
-        w->pointer_y = sy >> 8;
+        w->pointer_x = _spec_scale_fixed(w, sx);
+        w->pointer_y = _spec_scale_fixed(w, sy);
         _spec_push_event(w, 10, 1, w->pointer_x, w->pointer_y, 0);
     } else if (w) {
         w->pointer_on_surface = false;
@@ -758,8 +837,8 @@ static void _spec_ptr_motion(void* data, struct wl_pointer* ptr, uint32_t time, 
     (void)ptr; (void)time;
     SpecWaylandWindow* w = (SpecWaylandWindow*)data;
     if (w && w->pointer_on_surface) {
-        w->pointer_x = sx >> 8;
-        w->pointer_y = sy >> 8;
+        w->pointer_x = _spec_scale_fixed(w, sx);
+        w->pointer_y = _spec_scale_fixed(w, sy);
         _spec_push_event(w, 1, w->pointer_x, w->pointer_y, 0, 0);
     }
 }
@@ -826,7 +905,7 @@ static void _spec_touch_down(void* data, struct wl_touch* touch, uint32_t serial
         w->last_input_serial = serial;
         if (surface == w->surface) {
             w->touch_on_surface = true;
-            _spec_push_event(w, 6, id, sx >> 8, sy >> 8, 0);
+            _spec_push_event(w, 6, id, _spec_scale_fixed(w, sx), _spec_scale_fixed(w, sy), 0);
         }
     }
 }
@@ -841,7 +920,7 @@ static void _spec_touch_motion(void* data, struct wl_touch* touch, uint32_t time
     (void)touch; (void)time;
     SpecWaylandWindow* w = (SpecWaylandWindow*)data;
     if (w && w->touch_on_surface) {
-        _spec_push_event(w, 8, id, sx >> 8, sy >> 8, 0);
+        _spec_push_event(w, 8, id, _spec_scale_fixed(w, sx), _spec_scale_fixed(w, sy), 0);
     }
 }
 static void _spec_touch_frame(void* data, struct wl_touch* touch) { (void)data; (void)touch; }
@@ -1041,10 +1120,49 @@ static const struct spec_wl_output_listener _spec_output_listener = {
     _spec_output_scale
 };
 
+static void _spec_sync_buffer_scale_and_size(SpecWaylandWindow* w);
+
+static void _spec_surf_enter(void* d, void* surf, void* out) { (void)d; (void)surf; (void)out; }
+static void _spec_surf_leave(void* d, void* surf, void* out) { (void)d; (void)surf; (void)out; }
+static void _spec_surf_pref_scale(void* data, void* surf, int32_t factor) {
+    (void)surf;
+    SpecWaylandWindow* w = (SpecWaylandWindow*)data;
+    if (w && factor > 0 && w->surface_pref_scale != factor) {
+        w->surface_pref_scale = factor;
+        if (w->configured) _spec_sync_buffer_scale_and_size(w);
+    }
+}
+static void _spec_surf_pref_transform(void* d, void* surf, uint32_t t) { (void)d; (void)surf; (void)t; }
+static const struct {
+    void (*enter)(void*, void*, void*);
+    void (*leave)(void*, void*, void*);
+    void (*preferred_buffer_scale)(void*, void*, int32_t);
+    void (*preferred_buffer_transform)(void*, void*, uint32_t);
+} _spec_wl_surface_listener = {
+    _spec_surf_enter,
+    _spec_surf_leave,
+    _spec_surf_pref_scale,
+    _spec_surf_pref_transform
+};
+
+static void _spec_frac_pref_scale(void* data, void* fs, uint32_t scale_120) {
+    (void)fs;
+    SpecWaylandWindow* w = (SpecWaylandWindow*)data;
+    if (w && scale_120 > 0 && w->fractional_scale_120 != (int)scale_120) {
+        w->fractional_scale_120 = (int)scale_120;
+        if (w->configured) _spec_sync_buffer_scale_and_size(w);
+    }
+}
+static const struct {
+    void (*preferred_scale)(void*, void*, uint32_t);
+} _spec_wp_frac_scale_listener = {
+    _spec_frac_pref_scale
+};
+
 static void _spec_wl_reg_global(void* data, struct wl_registry* reg, uint32_t name, const char* iface, uint32_t version) {
     SpecWaylandWindow* w = (SpecWaylandWindow*)data;
     if (strcmp(iface, "wl_compositor") == 0 && _wl_compositor_iface) {
-        uint32_t v = version < 4 ? version : 4;
+        uint32_t v = version < 6 ? version : 6;
         w->compositor = (struct wl_compositor*)_wl_proxy_marshal_flags(
             (struct wl_proxy*)reg, 0 /* WL_REGISTRY_BIND */, _wl_compositor_iface, v, 0,
             name, iface, v, NULL);
@@ -1094,6 +1212,16 @@ static void _spec_wl_reg_global(void* data, struct wl_registry* reg, uint32_t na
         w->icon_mgr = _wl_proxy_marshal_flags(
             (struct wl_proxy*)reg, 0 /* WL_REGISTRY_BIND */,
             (const struct wl_interface*)&_spec_xdg_icon_mgr_iface_def, 1, 0,
+            name, iface, 1, NULL);
+    } else if (strcmp(iface, "wp_fractional_scale_manager_v1") == 0 && !w->frac_mgr) {
+        w->frac_mgr = _wl_proxy_marshal_flags(
+            (struct wl_proxy*)reg, 0 /* WL_REGISTRY_BIND */,
+            (const struct wl_interface*)&_spec_wp_frac_mgr_iface_def, 1, 0,
+            name, iface, 1, NULL);
+    } else if (strcmp(iface, "wp_viewporter") == 0 && !w->viewporter) {
+        w->viewporter = _wl_proxy_marshal_flags(
+            (struct wl_proxy*)reg, 0 /* WL_REGISTRY_BIND */,
+            (const struct wl_interface*)&_spec_wp_viewporter_iface_def, 1, 0,
             name, iface, 1, NULL);
     }
 }
@@ -1234,9 +1362,47 @@ static bool _spec_ensure_shm_buffer(SpecWaylandWindow* w, int width, int height)
     return true;
 }
 
+static void _spec_sync_buffer_scale_and_size(SpecWaylandWindow* w) {
+    if (!w) return;
+    if (w->logical_w <= 0) w->logical_w = 800;
+    if (w->logical_h <= 0) w->logical_h = 600;
+    long long sm = _spec_effective_scale_milli(w);
+    int pw = (int)(((long long)w->logical_w * sm + 500LL) / 1000LL);
+    int ph = (int)(((long long)w->logical_h * sm + 500LL) / 1000LL);
+    if (pw <= 0) pw = w->logical_w;
+    if (ph <= 0) ph = w->logical_h;
+    if (w->viewport) {
+        _wl_proxy_marshal_flags((struct wl_proxy*)w->viewport, 2 /* SET_DESTINATION */, NULL, 1, 0, (int32_t)w->logical_w, (int32_t)w->logical_h);
+    } else if (w->surface) {
+        uint32_t sv = _wl_proxy_get_version((struct wl_proxy*)w->surface);
+        if (sv >= 3) {
+            int32_t int_scale = (sm >= 1500 && (sm % 1000) == 0) ? (int32_t)(sm / 1000LL) : 1;
+            _wl_proxy_marshal_flags((struct wl_proxy*)w->surface, 8 /* WL_SURFACE_SET_BUFFER_SCALE */, NULL, sv, 0, int_scale);
+            if (int_scale > 1) {
+                pw = w->logical_w * int_scale;
+                ph = w->logical_h * int_scale;
+            } else {
+                pw = w->logical_w;
+                ph = w->logical_h;
+            }
+        }
+    }
+    if (!w->use_vulkan) {
+        if (!w->buffer || pw != w->width || ph != w->height) {
+            _spec_ensure_shm_buffer(w, pw, ph);
+        }
+    } else {
+        w->width = pw;
+        w->height = ph;
+    }
+}
+
 static void _spec_surface_present(SpecWaylandWindow* w) {
     if (!w->surface || !w->buffer) return;
     uint32_t sv = _wl_proxy_get_version((struct wl_proxy*)w->surface);
+    if (w->viewport && w->logical_w > 0 && w->logical_h > 0) {
+        _wl_proxy_marshal_flags((struct wl_proxy*)w->viewport, 2 /* SET_DESTINATION */, NULL, 1, 0, (int32_t)w->logical_w, (int32_t)w->logical_h);
+    }
     _wl_proxy_marshal_flags((struct wl_proxy*)w->surface, 1 /* WL_SURFACE_ATTACH */, NULL, sv, 0, w->buffer, 0, 0);
     if (sv >= 4) {
         _wl_proxy_marshal_flags((struct wl_proxy*)w->surface, 9 /* WL_SURFACE_DAMAGE_BUFFER */, NULL, sv, 0, 0, 0, w->width, w->height);
@@ -1246,8 +1412,8 @@ static void _spec_surface_present(SpecWaylandWindow* w) {
 
 static void _spec_frame_configure(struct libdecor_frame* frame, struct libdecor_configuration* cfg, void* user_data) {
     SpecWaylandWindow* w = (SpecWaylandWindow*)user_data;
-    int cw = w->width;
-    int ch = w->height;
+    int cw = w->logical_w > 0 ? w->logical_w : w->width;
+    int ch = w->logical_h > 0 ? w->logical_h : w->height;
     if (_libdecor_configuration_get_content_size && cfg) {
         int gw = 0, gh = 0;
         if (_libdecor_configuration_get_content_size(cfg, frame, &gw, &gh) && gw > 0 && gh > 0) {
@@ -1257,9 +1423,11 @@ static void _spec_frame_configure(struct libdecor_frame* frame, struct libdecor_
     }
     if (cw <= 0) cw = 800;
     if (ch <= 0) ch = 600;
+    w->logical_w = cw;
+    w->logical_h = ch;
 
+    _spec_sync_buffer_scale_and_size(w);
     if (!w->use_vulkan) {
-        _spec_ensure_shm_buffer(w, cw, ch);
         uint32_t sv = _wl_proxy_get_version((struct wl_proxy*)w->surface);
         if (w->buffer) {
             _wl_proxy_marshal_flags((struct wl_proxy*)w->surface, 1 /* WL_SURFACE_ATTACH */, NULL, sv, 0, w->buffer, 0, 0);
@@ -1267,9 +1435,6 @@ static void _spec_frame_configure(struct libdecor_frame* frame, struct libdecor_
                 _wl_proxy_marshal_flags((struct wl_proxy*)w->surface, 9 /* WL_SURFACE_DAMAGE_BUFFER */, NULL, sv, 0, 0, 0, w->width, w->height);
             }
         }
-    } else {
-        w->width = cw;
-        w->height = ch;
     }
     struct libdecor_state* st = _libdecor_state_new(cw, ch);
     _libdecor_frame_commit(frame, st, cfg);
@@ -1321,24 +1486,19 @@ static void _spec_xdg_surf_configure(void* data, void* xdg_surf, uint32_t serial
     uint32_t v = _wl_proxy_get_version((struct wl_proxy*)xdg_surf);
     _wl_proxy_marshal_flags((struct wl_proxy*)xdg_surf, 4 /* XDG_SURFACE_ACK_CONFIGURE */, NULL, v, 0, serial);
     if (!w) return;
-    int cw = w->pending_w > 0 ? w->pending_w : w->width;
-    int ch = w->pending_h > 0 ? w->pending_h : w->height;
+    int cw = w->pending_w > 0 ? w->pending_w : (w->logical_w > 0 ? w->logical_w : w->width);
+    int ch = w->pending_h > 0 ? w->pending_h : (w->logical_h > 0 ? w->logical_h : w->height);
     if (cw <= 0) cw = 800;
     if (ch <= 0) ch = 600;
-    if (!w->use_vulkan) {
-        if (!w->configured || cw != w->width || ch != w->height) {
-            _spec_ensure_shm_buffer(w, cw, ch);
-            if (w->buffer) {
-                uint32_t sv = _wl_proxy_get_version((struct wl_proxy*)w->surface);
-                _wl_proxy_marshal_flags((struct wl_proxy*)w->surface, 1 /* WL_SURFACE_ATTACH */, NULL, sv, 0, w->buffer, 0, 0);
-                if (sv >= 4) {
-                    _wl_proxy_marshal_flags((struct wl_proxy*)w->surface, 9 /* WL_SURFACE_DAMAGE_BUFFER */, NULL, sv, 0, 0, 0, w->width, w->height);
-                }
-            }
+    w->logical_w = cw;
+    w->logical_h = ch;
+    _spec_sync_buffer_scale_and_size(w);
+    if (!w->use_vulkan && w->buffer) {
+        uint32_t sv = _wl_proxy_get_version((struct wl_proxy*)w->surface);
+        _wl_proxy_marshal_flags((struct wl_proxy*)w->surface, 1 /* WL_SURFACE_ATTACH */, NULL, sv, 0, w->buffer, 0, 0);
+        if (sv >= 4) {
+            _wl_proxy_marshal_flags((struct wl_proxy*)w->surface, 9 /* WL_SURFACE_DAMAGE_BUFFER */, NULL, sv, 0, 0, 0, w->width, w->height);
         }
-    } else {
-        w->width = cw;
-        w->height = ch;
     }
     if (w->surface && (!w->use_vulkan || !w->configured)) {
         uint32_t sv = _wl_proxy_get_version((struct wl_proxy*)w->surface);
@@ -1431,6 +1591,18 @@ long long spec_pal_window_close(long long handle) {
     if (w->pointer && _wl_proxy_destroy) _wl_proxy_destroy((struct wl_proxy*)w->pointer);
     if (w->keyboard && _wl_proxy_destroy) _wl_proxy_destroy((struct wl_proxy*)w->keyboard);
     if (w->seat && _wl_proxy_destroy) _wl_proxy_destroy((struct wl_proxy*)w->seat);
+    if (w->viewport && _wl_proxy_destroy) {
+        _wl_proxy_marshal_flags((struct wl_proxy*)w->viewport, 0 /* DESTROY */, NULL, 1, 1);
+    }
+    if (w->viewporter && _wl_proxy_destroy) {
+        _wl_proxy_marshal_flags((struct wl_proxy*)w->viewporter, 0 /* DESTROY */, NULL, 1, 1);
+    }
+    if (w->frac_scale && _wl_proxy_destroy) {
+        _wl_proxy_marshal_flags((struct wl_proxy*)w->frac_scale, 0 /* DESTROY */, NULL, 1, 1);
+    }
+    if (w->frac_mgr && _wl_proxy_destroy) {
+        _wl_proxy_marshal_flags((struct wl_proxy*)w->frac_mgr, 0 /* DESTROY */, NULL, 1, 1);
+    }
     if (w->surface && _wl_proxy_destroy) _wl_proxy_destroy((struct wl_proxy*)w->surface);
     if (w->shm && _wl_proxy_destroy) _wl_proxy_destroy((struct wl_proxy*)w->shm);
     if (w->compositor && _wl_proxy_destroy) _wl_proxy_destroy((struct wl_proxy*)w->compositor);
@@ -1490,6 +1662,24 @@ long long spec_pal_window_open_ex(long long title_cstr, long long width, long lo
         free(w);
         return -1;
     }
+    if (cv >= 6) {
+        _wl_proxy_add_listener((struct wl_proxy*)w->surface, (void (**)(void))&_spec_wl_surface_listener, w);
+    }
+    if (w->frac_mgr) {
+        w->frac_scale = _wl_proxy_marshal_flags(
+            (struct wl_proxy*)w->frac_mgr, 1 /* GET_FRACTIONAL_SCALE */,
+            (const struct wl_interface*)&_spec_wp_frac_scale_iface_def, 1, 0, NULL, w->surface);
+        if (w->frac_scale) {
+            _wl_proxy_add_listener((struct wl_proxy*)w->frac_scale, (void (**)(void))&_spec_wp_frac_scale_listener, w);
+        }
+    }
+    if (w->viewporter) {
+        w->viewport = _wl_proxy_marshal_flags(
+            (struct wl_proxy*)w->viewporter, 1 /* GET_VIEWPORT */,
+            (const struct wl_interface*)&_spec_wp_viewport_iface_def, 1, 0, NULL, w->surface);
+    }
+    w->logical_w = (int)width;
+    w->logical_h = (int)height;
 
     if (w->xdg_wm_base && w->decor_mgr) {
         w->use_xdg = true;
@@ -1623,24 +1813,14 @@ long long spec_pal_window_surface_handle(long long handle) {
     return w ? (long long)(intptr_t)w->surface : 0;
 }
 
-long long spec_pal_window_scale_milli(long long handle) {
-    const char* env = getenv("SPEC_UI_SCALE");
-    if (!env || !*env) env = getenv("GDK_SCALE");
-    if (!env || !*env) env = getenv("QT_SCALE_FACTOR");
-    if (env && *env) {
-        double v = atof(env);
-        if (v > 0.25 && v < 8.0) return (long long)(v * 1000.0 + 0.5);
-    }
+long long spec_pal_window_dpi(long long handle) {
     SpecWaylandWindow* w = _spec_get_window(handle);
-    if (!w) return 1000;
-    if (w->output_scale > 1) return (long long)w->output_scale * 1000;
-    if (w->output_phys_w_mm > 0 && w->output_mode_w > 0) {
-        double dpi = ((double)w->output_mode_w * 25.4) / (double)w->output_phys_w_mm;
-        if (dpi > 110.0) {
-            return (long long)((dpi / 96.0) * 1000.0 + 0.5);
-        }
-    }
-    return 1000;
+    return _spec_effective_dpi(w);
+}
+
+long long spec_pal_window_scale_milli(long long handle) {
+    SpecWaylandWindow* w = _spec_get_window(handle);
+    return _spec_effective_scale_milli(w);
 }
 
 long long spec_pal_window_poll_timeout(long long handle, long long timeout_ms) {
@@ -1932,7 +2112,10 @@ long long spec_pal_window_set_min_size(long long handle, long long min_w, long l
     SpecWaylandWindow* w = _spec_get_window(handle);
     if (!w) return 0;
     if (w->use_xdg && w->xdg_toplevel) {
-        _wl_proxy_marshal_flags((struct wl_proxy*)w->xdg_toplevel, 8 /* SET_MIN_SIZE */, NULL, 1, 0, (int32_t)min_w, (int32_t)min_h);
+        long long sm = _spec_effective_scale_milli(w);
+        int32_t lmin_w = (int32_t)((min_w * 1000LL + sm / 2) / (sm > 0 ? sm : 1000LL));
+        int32_t lmin_h = (int32_t)((min_h * 1000LL + sm / 2) / (sm > 0 ? sm : 1000LL));
+        _wl_proxy_marshal_flags((struct wl_proxy*)w->xdg_toplevel, 8 /* SET_MIN_SIZE */, NULL, 1, 0, lmin_w, lmin_h);
         _wl_display_flush(w->display);
         return 1;
     }
@@ -2513,6 +2696,12 @@ long long spec_pal_window_display_handle(long long handle) {
 long long spec_pal_window_surface_handle(long long handle) {
     SpecWin32Window* w = _spec_win32_get(handle);
     return w ? (long long)(intptr_t)w->hwnd : 0;
+}
+
+long long spec_pal_window_dpi(long long handle) {
+    SpecWin32Window* w = _spec_win32_get(handle);
+    if (!w || w->scale_milli <= 0) return 96;
+    return ((long long)w->scale_milli * 96LL + 500LL) / 1000LL;
 }
 
 long long spec_pal_window_scale_milli(long long handle) {
@@ -3141,6 +3330,12 @@ long long spec_pal_window_surface_handle(long long handle) {
     return w ? (long long)(intptr_t)w->metal_layer : 0;
 }
 
+long long spec_pal_window_dpi(long long handle) {
+    SpecMacWindow* w = (SpecMacWindow*)(intptr_t)handle;
+    if (!w || w->scale_milli <= 0) return 96;
+    return ((long long)w->scale_milli * 96LL + 500LL) / 1000LL;
+}
+
 long long spec_pal_window_scale_milli(long long handle) {
     SpecMacWindow* w = (SpecMacWindow*)(intptr_t)handle;
     return w ? (long long)w->scale_milli : 1000;
@@ -3476,6 +3671,11 @@ long long spec_pal_window_display_handle(long long handle) {
 long long spec_pal_window_surface_handle(long long handle) {
     (void)handle;
     return 0;
+}
+
+long long spec_pal_window_dpi(long long handle) {
+    (void)handle;
+    return 96;
 }
 
 long long spec_pal_window_scale_milli(long long handle) {

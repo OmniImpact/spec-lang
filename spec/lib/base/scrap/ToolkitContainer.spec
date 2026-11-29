@@ -46,6 +46,7 @@ Class of SewNode is ToolkitContainer{
 	Theme is theme: Theme:forPreset(preset: ThemePreset:LIGHT);
 	Scale is scale: Scale(factor: 1.0);
 	Float is uiZoom: 1.0;
+	Float is lastWinScale: 1.0;
 	Float is widthPt: 800.0;
 	Float is heightPt: 600.0;
 	Boolean is useVulkan: false;
@@ -514,7 +515,8 @@ Class of SewNode is ToolkitContainer{
 			});
 		});
 
-		scale: Scale(factor: win:scaleFactor() * uiZoom);
+		:lastWinScale: win:scaleFactor();
+		scale: Scale(factor: lastWinScale * uiZoom);
 		if({ interceptClose }, { win:setInterceptClose(enabled: true); });
 		if({ iconSvg != '' }, {
 			local Int is iconPx: scale:px(pt: 32.0);
@@ -646,6 +648,14 @@ Class of SewNode is ToolkitContainer{
 		});
 
 		local Boolean is hadActivity: isDirty;
+		local Float is curWinScale: win:scaleFactor();
+		if({ curWinScale != lastWinScale }, {
+			:lastWinScale: curWinScale;
+			:scale: Scale(factor: curWinScale * uiZoom);
+			:applyScaleToChildren();
+			:isDirty: true;
+			hadActivity: true;
+		});
 		if({ running:current() && interceptClose && win:consumeCloseRequested() }, {
 			hadActivity: true;
 			local Function of Boolean is closeFn: onCloseRequest;

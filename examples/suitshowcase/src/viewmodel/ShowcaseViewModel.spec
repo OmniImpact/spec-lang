@@ -23,7 +23,7 @@ Class is ShowcaseViewModel{
 	TextEmitter is statusText: TextEmitter(initial: 'SuitShowcase ready — press Tab to navigate controls');
 	ThemePreset is basePreset: ThemePreset:LIGHT;
 	Theme is activeTheme: Theme:forPreset(preset: ThemePreset:LIGHT);
-	Float is baseTextPt: 10.0;
+	Float is baseTextPt: 13.0;
 	String is borderStyle: 'solid';
 	Int is windowAlphaPct: 100;
 	Int is surfFillStyleIdx: 0;
@@ -72,9 +72,9 @@ Class is ShowcaseViewModel{
 	Array of Function is refreshListeners: Array();
 
 	replace Function is init(){
-		:activeTheme: Theme:forPreset(preset: ThemePreset:LIGHT, baseTextPt: 10.0);
+		:activeTheme: Theme:forPreset(preset: ThemePreset:LIGHT);
 		:basePreset: ThemePreset:LIGHT;
-		:baseTextPt: 10.0;
+		:baseTextPt: activeTheme:baseTextPt;
 		:borderStyle: 'solid';
 	}
 
@@ -251,7 +251,8 @@ Class is ShowcaseViewModel{
 
 	Function is loadPreset(ThemePreset is preset){
 		:basePreset: preset;
-		:activeTheme: Theme:forPreset(preset: preset, baseTextPt: baseTextPt);
+		:activeTheme: Theme:forPreset(preset: preset);
+		:baseTextPt: activeTheme:baseTextPt;
 		:surfFillStyleIdx: 0;
 		:useSurfColorB: false;
 		:btnFillStyleIdx: 0;

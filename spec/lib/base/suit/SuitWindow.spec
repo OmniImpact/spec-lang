@@ -82,7 +82,12 @@ Class is SuitWindow{
 		return native:height();
 	}
 
-	## Returns the logical point-to-pixel scale factor (1.0 = 1px per pt).
+	## Returns the display DPI for this window.
+	Function of Int is dpi(){
+		return native:dpi();
+	}
+
+	## Returns the typographic point-to-pixel scale factor (`dpi / 72.0`).
 	Function of Float is scaleFactor(){
 		return native:scaleFactor();
 	}

@@ -77,30 +77,30 @@ Class is Theme{
 	Int is synComment: 0;
 	Int is synPunct: 0;
 	Int is synHeading: 0;
-	Float is toolbarHeightPt: 19.0;
-	Float is menuItemHeightPt: 18.0;
+	Float is toolbarHeightPt: 20.0;
+	Float is menuItemHeightPt: 20.0;
 	Float is basePaddingPt: 4.0;
 	Float is paddingTinyPt: 1.0;
 	Float is paddingSmallPt: 2.0;
 	Float is paddingPt: 4.0;
 	Float is paddingMediumPt: 6.0;
 	Float is paddingLargePt: 8.0;
-	Float is sectionPaddingPt: 6.0;
+	Float is sectionPaddingPt: 4.0;
 	Float is dialogPaddingPt: 8.0;
-	Float is buttonMinWidthPt: 56.0;
-	Float is buttonHeightPt: 20.0;
-	Float is inputMinWidthPt: 110.0;
-	Float is inputHeightPt: 20.0;
-	Float is tabBarHeightPt: 19.0;
-	Float is tabMinWidthPt: 80.0;
-	Float is tabMaxWidthPt: 180.0;
-	Float is barHeightPt: 18.0;
+	Float is buttonMinWidthPt: 65.0;
+	Float is buttonHeightPt: 22.0;
+	Float is inputMinWidthPt: 130.0;
+	Float is inputHeightPt: 22.0;
+	Float is tabBarHeightPt: 24.0;
+	Float is tabMinWidthPt: 94.25;
+	Float is tabMaxWidthPt: 208.0;
+	Float is barHeightPt: 19.0;
 	Float is scrollbarWidthPt: 10.0;
-	Float is splitterSpacingPt: 4.0;
-	Float is panelMinSizePt: 36.0;
-	Float is iconSizePt: 12.0;
-	Float is lineGapPt: 3.0;
-	Float is editorPadPt: 8.0;
+	Float is splitterSpacingPt: 2.0;
+	Float is panelMinSizePt: 42.25;
+	Float is iconSizePt: 14.3;
+	Float is lineGapPt: 4.0;
+	Float is editorPadPt: 4.0;
 	Float is borderThicknessPt: 0.7;
 	Float is lineThicknessPt: 0.7;
 	String is borderStyle: 'solid';
@@ -122,7 +122,7 @@ Class is Theme{
 	Float is buttonShadowOffsetXPt: 0.0;
 	Float is buttonShadowOffsetYPt: 0.0;
 	Float is uiScaleFactor: 1.0;
-	Float is baseTextPt: 10.0;
+	Float is baseTextPt: 13.0;
 	Boolean is customMetrics: false;
 
 	replace Function is init(String is preset: 'dark'){
@@ -191,7 +191,7 @@ Class is Theme{
 		]);
 	}
 
-	held Function of Theme is forPreset(ThemePreset is preset, Float is baseTextPt: 10.0){
+	held Function of Theme is forPreset(ThemePreset is preset, Float is baseTextPt: 13.0){
 		local Theme is t: Theme();
 		t:setBaseTextPt(pt: baseTextPt);
 		t:applyPreset(preset: preset);
@@ -796,13 +796,13 @@ Class is Theme{
 	}
 
 	Function is deriveMetrics(){
-		basePaddingPt: 4.0 * (baseTextPt / 11.0);
+		basePaddingPt: 4.0 * (baseTextPt / 13.0);
 		paddingTinyPt: basePaddingPt * 0.25;
 		paddingSmallPt: basePaddingPt * 0.50;
 		paddingPt: basePaddingPt;
 		paddingMediumPt: basePaddingPt * 1.50;
 		paddingLargePt: basePaddingPt * 2.00;
-		sectionPaddingPt: paddingMediumPt;
+		sectionPaddingPt: basePaddingPt;
 		dialogPaddingPt: paddingLargePt;
 
 		toolbarHeightPt: baseTextPt + basePaddingPt * 1.75;
@@ -816,12 +816,12 @@ Class is Theme{
 		tabMaxWidthPt: baseTextPt * 16.0;
 		barHeightPt: baseTextPt + basePaddingPt * 1.50;
 		scrollbarWidthPt: basePaddingPt * 2.5;
-		splitterSpacingPt: basePaddingPt;
+		splitterSpacingPt: basePaddingPt * 0.50;
 		panelMinSizePt: baseTextPt * 3.25;
 		iconSizePt: baseTextPt * 1.1;
-		lineGapPt: basePaddingPt * 0.75;
-		editorPadPt: paddingLargePt;
-		local Float is baseBorder: 0.7 * (baseTextPt / 10.0);
+		lineGapPt: basePaddingPt;
+		editorPadPt: basePaddingPt;
+		local Float is baseBorder: 0.7 * (baseTextPt / 13.0);
 		if({ borderStyle == 'none' }, {
 			borderThicknessPt: 0.0;
 		}, {
@@ -832,7 +832,7 @@ Class is Theme{
 		}); });
 		lineThicknessPt: baseBorder;
 		panelBorderThicknessPt: borderThicknessPt;
-		dividerThicknessPt: if({ borderStyle == 'none' }, { 0.0 }, { if({ borderStyle == 'bold' }, { 1.0 }, { 0.5 }) }) * (baseTextPt / 10.0);
+		dividerThicknessPt: if({ borderStyle == 'none' }, { 0.0 }, { if({ borderStyle == 'bold' }, { 1.0 }, { 0.5 }) }) * (baseTextPt / 13.0);
 		buttonBorderThicknessPt: borderThicknessPt;
 	}
 

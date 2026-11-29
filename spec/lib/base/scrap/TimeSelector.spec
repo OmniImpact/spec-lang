@@ -101,7 +101,7 @@ Class of SewNode is TimeSelector{
 			local Boolean is activePart: true;
 			if({ (p == 5 || p == 6) && !showSeconds }, { activePart: false; });
 			if({ p == 7 && use24Hour }, { activePart: false; });
-			if({ activePart && :inRect(r: :partRect(b: b, part: p), x: x, y: y) }, {
+			if({ activePart && :partRect(b: b, part: p):contains(px: x, py: y) }, {
 				return p;
 			});
 			p: p + 1;

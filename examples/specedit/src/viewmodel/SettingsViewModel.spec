@@ -199,7 +199,7 @@ Class of BaseViewModel is SettingsViewModel{
 	Function is resetAppearance(){
 		model:themePreset: ThemePreset:LIGHT;
 		model:docTextDeltaPt: 0.0;
-		model:baseTextPt: 10.0;
+		model:baseTextPt: SpecEditNumerics:BASE_TEXT_DEFAULT_PT;
 		model:uiZoomPct: 100;
 		:notifyRefresh();
 		local Theme is nextTheme: :currentTheme();
