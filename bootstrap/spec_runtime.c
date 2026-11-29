@@ -3499,6 +3499,7 @@ typedef struct SpecWaylandWindow {
     int output_scale;
     int output_phys_w_mm;
     int output_mode_w;
+    int output_mode_h;
     int fractional_scale_120;
     int surface_pref_scale;
     void* frac_mgr;
@@ -4116,9 +4117,12 @@ static void _spec_output_geometry(void* data, void* output, int32_t x, int32_t y
 }
 
 static void _spec_output_mode(void* data, void* output, uint32_t flags, int32_t width, int32_t height, int32_t refresh) {
-    (void)output; (void)height; (void)refresh;
+    (void)output; (void)refresh;
     SpecWaylandWindow* w = (SpecWaylandWindow*)data;
-    if (w && (flags & 1) && width > 0 && w->output_mode_w == 0) w->output_mode_w = width;
+    if (w && (flags & 1)) {
+        if (width > 0 && w->output_mode_w == 0) w->output_mode_w = width;
+        if (height > 0 && w->output_mode_h == 0) w->output_mode_h = height;
+    }
 }
 
 static void _spec_output_done(void* data, void* output) {
@@ -5234,7 +5238,16 @@ long long spec_pal_window_set_size(long long handle, long long width, long long 
     w->logical_h = (int)((height * 1000LL + sm / 2) / sm);
     if (w->logical_w <= 0) w->logical_w = 1;
     if (w->logical_h <= 0) w->logical_h = 1;
+    w->pending_w = w->logical_w;
+    w->pending_h = w->logical_h;
     _spec_sync_buffer_scale_and_size(w);
+    if (w->configured && !w->use_xdg && w->frame && _libdecor_state_new && _libdecor_frame_commit && _libdecor_state_free) {
+        struct libdecor_state* st = _libdecor_state_new(w->logical_w, w->logical_h);
+        _libdecor_frame_commit(w->frame, st, NULL);
+        _libdecor_state_free(st);
+    } else if (w->configured && !w->use_vulkan && w->buffer) {
+        _spec_surface_present(w);
+    }
     _wl_display_flush(w->display);
     return 1;
 }
@@ -6244,6 +6257,7 @@ typedef struct SpecMacWindow {
     int min_w;
     int min_h;
     int dpi;
+    int scale_milli;
     int pointer_x;
     int pointer_y;
     int pointer_down;
@@ -7326,6 +7340,89 @@ long long spec_pal_font_find_path(long long mono, long long bold, long long ital
 long long spec_pal_font_default_path(long long out_buf, long long out_cap) {
     return spec_pal_font_find_path(0, 0, 0, out_buf, out_cap);
 }
+#elif defined(__APPLE__)
+static long long _spec_mac_pick_font_path(const char* const* candidates, int count, long long out_buf, long long out_cap) {
+    if (!out_buf || out_cap <= 1) return 0;
+    for (int i = 0; i < count; i++) {
+        if (access(candidates[i], R_OK) == 0) {
+            size_t len = strlen(candidates[i]);
+            if (len > (size_t)(out_cap - 1)) len = (size_t)(out_cap - 1);
+            memcpy((char*)(intptr_t)out_buf, candidates[i], len);
+            ((char*)(intptr_t)out_buf)[len] = '\0';
+            return (long long)len;
+        }
+    }
+    return 0;
+}
+
+long long spec_pal_font_find_path(long long mono, long long bold, long long italic, long long out_buf, long long out_cap) {
+    if (mono != 0) {
+        if (bold != 0 && italic != 0) {
+            static const char* cands[] = {
+                "/System/Library/Fonts/Supplemental/Courier New Bold Italic.ttf",
+                "/System/Library/Fonts/Supplemental/Courier New Bold.ttf",
+                "/System/Library/Fonts/SFNSMono.ttf"
+            };
+            return _spec_mac_pick_font_path(cands, 3, out_buf, out_cap);
+        }
+        if (bold != 0) {
+            static const char* cands[] = {
+                "/System/Library/Fonts/Supplemental/Courier New Bold.ttf",
+                "/System/Library/Fonts/SFNSMono.ttf",
+                "/System/Library/Fonts/Supplemental/Courier New.ttf"
+            };
+            return _spec_mac_pick_font_path(cands, 3, out_buf, out_cap);
+        }
+        if (italic != 0) {
+            static const char* cands[] = {
+                "/System/Library/Fonts/Supplemental/Courier New Italic.ttf",
+                "/System/Library/Fonts/SFNSMonoItalic.ttf",
+                "/System/Library/Fonts/SFNSMono.ttf"
+            };
+            return _spec_mac_pick_font_path(cands, 3, out_buf, out_cap);
+        }
+        static const char* cands[] = {
+            "/System/Library/Fonts/SFNSMono.ttf",
+            "/System/Library/Fonts/Supplemental/Courier New.ttf",
+            "/System/Library/Fonts/Supplemental/Andale Mono.ttf"
+        };
+        return _spec_mac_pick_font_path(cands, 3, out_buf, out_cap);
+    }
+    if (bold != 0 && italic != 0) {
+        static const char* cands[] = {
+            "/System/Library/Fonts/Supplemental/Arial Bold Italic.ttf",
+            "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+            "/System/Library/Fonts/Supplemental/Arial.ttf"
+        };
+        return _spec_mac_pick_font_path(cands, 3, out_buf, out_cap);
+    }
+    if (bold != 0) {
+        static const char* cands[] = {
+            "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+            "/System/Library/Fonts/Supplemental/Arial.ttf",
+            "/System/Library/Fonts/SFNS.ttf"
+        };
+        return _spec_mac_pick_font_path(cands, 3, out_buf, out_cap);
+    }
+    if (italic != 0) {
+        static const char* cands[] = {
+            "/System/Library/Fonts/Supplemental/Arial Italic.ttf",
+            "/System/Library/Fonts/SFNSItalic.ttf",
+            "/System/Library/Fonts/Supplemental/Arial.ttf"
+        };
+        return _spec_mac_pick_font_path(cands, 3, out_buf, out_cap);
+    }
+    static const char* cands[] = {
+        "/System/Library/Fonts/Supplemental/Arial.ttf",
+        "/System/Library/Fonts/SFNS.ttf",
+        "/System/Library/Fonts/Geneva.ttf"
+    };
+    return _spec_mac_pick_font_path(cands, 3, out_buf, out_cap);
+}
+
+long long spec_pal_font_default_path(long long out_buf, long long out_cap) {
+    return spec_pal_font_find_path(0, 0, 0, out_buf, out_cap);
+}
 #else
 long long spec_pal_font_find_path(long long mono, long long bold, long long italic, long long out_buf, long long out_cap) {
     (void)mono; (void)bold; (void)italic; (void)out_buf; (void)out_cap;
@@ -7336,6 +7433,446 @@ long long spec_pal_font_default_path(long long out_buf, long long out_cap) {
     return 0;
 }
 #endif
+
+#else
+
+#if defined(__APPLE__)
+#include <math.h>
+
+typedef double SpecCGFloat;
+typedef struct { SpecCGFloat x; SpecCGFloat y; } SpecCGPoint;
+typedef struct { SpecCGFloat width; SpecCGFloat height; } SpecCGSize;
+typedef struct { SpecCGPoint origin; SpecCGSize size; } SpecCGRect;
+typedef uint16_t SpecUniChar;
+typedef uint16_t SpecCGGlyph;
+
+typedef void* (*PFN_SpecMac_CGDataProviderCreateWithData)(void*, const void*, size_t, void (*)(void*, const void*, size_t));
+typedef void (*PFN_SpecMac_CGDataProviderRelease)(void*);
+typedef void* (*PFN_SpecMac_CGFontCreateWithDataProvider)(void*);
+typedef void (*PFN_SpecMac_CGFontRelease)(void*);
+typedef int (*PFN_SpecMac_CGFontGetUnitsPerEm)(void*);
+typedef int (*PFN_SpecMac_CGFontGetAscent)(void*);
+typedef int (*PFN_SpecMac_CGFontGetDescent)(void*);
+typedef int (*PFN_SpecMac_CGFontGetLeading)(void*);
+typedef bool (*PFN_SpecMac_CGFontGetGlyphAdvances)(void*, const SpecCGGlyph*, size_t, int*);
+typedef bool (*PFN_SpecMac_CGFontGetGlyphBBoxes)(void*, const SpecCGGlyph*, size_t, SpecCGRect*);
+typedef void* (*PFN_SpecMac_CGBitmapContextCreate)(void*, size_t, size_t, size_t, size_t, void*, uint32_t);
+typedef void (*PFN_SpecMac_CGContextRelease)(void*);
+typedef void (*PFN_SpecMac_CGContextSetGrayFillColor)(void*, SpecCGFloat, SpecCGFloat);
+typedef void (*PFN_SpecMac_CGContextSetShouldAntialias)(void*, bool);
+typedef void (*PFN_SpecMac_CGContextSetAllowsAntialiasing)(void*, bool);
+
+typedef void* (*PFN_SpecMac_CTFontCreateWithGraphicsFont)(void*, SpecCGFloat, const void*, void*);
+typedef bool (*PFN_SpecMac_CTFontGetGlyphsForCharacters)(void*, const SpecUniChar*, SpecCGGlyph*, long);
+typedef void (*PFN_SpecMac_CTFontDrawGlyphs)(void*, const SpecCGGlyph*, const SpecCGPoint*, size_t, void*);
+typedef void (*PFN_SpecMac_CFRelease)(void*);
+
+static void* _spec_mac_cg_lib = NULL;
+static void* _spec_mac_ct_lib = NULL;
+static void* _spec_mac_cf_lib = NULL;
+static bool _spec_mac_font_init_done = false;
+static bool _spec_mac_font_init_ok = false;
+
+static PFN_SpecMac_CGDataProviderCreateWithData pCGDataProviderCreateWithData = NULL;
+static PFN_SpecMac_CGDataProviderRelease pCGDataProviderRelease = NULL;
+static PFN_SpecMac_CGFontCreateWithDataProvider pCGFontCreateWithDataProvider = NULL;
+static PFN_SpecMac_CGFontRelease pCGFontRelease = NULL;
+static PFN_SpecMac_CGFontGetUnitsPerEm pCGFontGetUnitsPerEm = NULL;
+static PFN_SpecMac_CGFontGetAscent pCGFontGetAscent = NULL;
+static PFN_SpecMac_CGFontGetDescent pCGFontGetDescent = NULL;
+static PFN_SpecMac_CGFontGetLeading pCGFontGetLeading = NULL;
+static PFN_SpecMac_CGFontGetGlyphAdvances pCGFontGetGlyphAdvances = NULL;
+static PFN_SpecMac_CGFontGetGlyphBBoxes pCGFontGetGlyphBBoxes = NULL;
+static PFN_SpecMac_CGBitmapContextCreate pCGBitmapContextCreate = NULL;
+static PFN_SpecMac_CGContextRelease pCGContextRelease = NULL;
+static PFN_SpecMac_CGContextSetGrayFillColor pCGContextSetGrayFillColor = NULL;
+static PFN_SpecMac_CGContextSetShouldAntialias pCGContextSetShouldAntialias = NULL;
+static PFN_SpecMac_CGContextSetAllowsAntialiasing pCGContextSetAllowsAntialiasing = NULL;
+static PFN_SpecMac_CTFontCreateWithGraphicsFont pCTFontCreateWithGraphicsFont = NULL;
+static PFN_SpecMac_CTFontGetGlyphsForCharacters pCTFontGetGlyphsForCharacters = NULL;
+static PFN_SpecMac_CTFontDrawGlyphs pCTFontDrawGlyphs = NULL;
+static PFN_SpecMac_CFRelease pCFRelease = NULL;
+
+static bool _spec_mac_font_ensure_init(void) {
+    if (_spec_mac_font_init_done) return _spec_mac_font_init_ok;
+    _spec_mac_font_init_done = true;
+    /* Load AppKit globally first so UIFoundation registers NSFont/CTFont bridging before CoreText initializes. */
+    dlopen("/System/Library/Frameworks/AppKit.framework/AppKit", RTLD_LAZY | RTLD_GLOBAL);
+    _spec_mac_cg_lib = dlopen("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics", RTLD_LAZY | RTLD_GLOBAL);
+    _spec_mac_ct_lib = dlopen("/System/Library/Frameworks/CoreText.framework/CoreText", RTLD_LAZY | RTLD_GLOBAL);
+    _spec_mac_cf_lib = dlopen("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation", RTLD_LAZY | RTLD_GLOBAL);
+    if (!_spec_mac_cg_lib || !_spec_mac_ct_lib || !_spec_mac_cf_lib) {
+        _spec_set_font_error("Failed to load macOS CoreGraphics/CoreText/CoreFoundation");
+        return false;
+    }
+    pCGDataProviderCreateWithData = (PFN_SpecMac_CGDataProviderCreateWithData)dlsym(_spec_mac_cg_lib, "CGDataProviderCreateWithData");
+    pCGDataProviderRelease = (PFN_SpecMac_CGDataProviderRelease)dlsym(_spec_mac_cg_lib, "CGDataProviderRelease");
+    pCGFontCreateWithDataProvider = (PFN_SpecMac_CGFontCreateWithDataProvider)dlsym(_spec_mac_cg_lib, "CGFontCreateWithDataProvider");
+    pCGFontRelease = (PFN_SpecMac_CGFontRelease)dlsym(_spec_mac_cg_lib, "CGFontRelease");
+    pCGFontGetUnitsPerEm = (PFN_SpecMac_CGFontGetUnitsPerEm)dlsym(_spec_mac_cg_lib, "CGFontGetUnitsPerEm");
+    pCGFontGetAscent = (PFN_SpecMac_CGFontGetAscent)dlsym(_spec_mac_cg_lib, "CGFontGetAscent");
+    pCGFontGetDescent = (PFN_SpecMac_CGFontGetDescent)dlsym(_spec_mac_cg_lib, "CGFontGetDescent");
+    pCGFontGetLeading = (PFN_SpecMac_CGFontGetLeading)dlsym(_spec_mac_cg_lib, "CGFontGetLeading");
+    pCGFontGetGlyphAdvances = (PFN_SpecMac_CGFontGetGlyphAdvances)dlsym(_spec_mac_cg_lib, "CGFontGetGlyphAdvances");
+    pCGFontGetGlyphBBoxes = (PFN_SpecMac_CGFontGetGlyphBBoxes)dlsym(_spec_mac_cg_lib, "CGFontGetGlyphBBoxes");
+    pCGBitmapContextCreate = (PFN_SpecMac_CGBitmapContextCreate)dlsym(_spec_mac_cg_lib, "CGBitmapContextCreate");
+    pCGContextRelease = (PFN_SpecMac_CGContextRelease)dlsym(_spec_mac_cg_lib, "CGContextRelease");
+    pCGContextSetGrayFillColor = (PFN_SpecMac_CGContextSetGrayFillColor)dlsym(_spec_mac_cg_lib, "CGContextSetGrayFillColor");
+    pCGContextSetShouldAntialias = (PFN_SpecMac_CGContextSetShouldAntialias)dlsym(_spec_mac_cg_lib, "CGContextSetShouldAntialias");
+    pCGContextSetAllowsAntialiasing = (PFN_SpecMac_CGContextSetAllowsAntialiasing)dlsym(_spec_mac_cg_lib, "CGContextSetAllowsAntialiasing");
+    pCTFontCreateWithGraphicsFont = (PFN_SpecMac_CTFontCreateWithGraphicsFont)dlsym(_spec_mac_ct_lib, "CTFontCreateWithGraphicsFont");
+    pCTFontGetGlyphsForCharacters = (PFN_SpecMac_CTFontGetGlyphsForCharacters)dlsym(_spec_mac_ct_lib, "CTFontGetGlyphsForCharacters");
+    pCTFontDrawGlyphs = (PFN_SpecMac_CTFontDrawGlyphs)dlsym(_spec_mac_ct_lib, "CTFontDrawGlyphs");
+    pCFRelease = (PFN_SpecMac_CFRelease)dlsym(_spec_mac_cf_lib, "CFRelease");
+    if (!pCGDataProviderCreateWithData || !pCGDataProviderRelease || !pCGFontCreateWithDataProvider ||
+        !pCGFontRelease || !pCGFontGetUnitsPerEm || !pCGFontGetAscent || !pCGFontGetDescent ||
+        !pCGFontGetLeading || !pCGFontGetGlyphAdvances || !pCGFontGetGlyphBBoxes ||
+        !pCGBitmapContextCreate || !pCGContextRelease || !pCGContextSetGrayFillColor ||
+        !pCTFontCreateWithGraphicsFont || !pCTFontGetGlyphsForCharacters || !pCTFontDrawGlyphs || !pCFRelease) {
+        _spec_set_font_error("Missing CoreGraphics/CoreText symbol");
+        return false;
+    }
+    _spec_mac_font_init_ok = true;
+    return true;
+}
+
+typedef struct SpecMacFont {
+    unsigned char* ttf_data;
+    void* cg_font;
+    void* ct_font_ref;
+    int units_per_em;
+    int ascent;
+    int descent;
+    int leading;
+} SpecMacFont;
+
+static SpecMacFont** _spec_mac_fonts = NULL;
+static size_t _spec_mac_fonts_cap = 0;
+
+static SpecMacFont* _spec_mac_get_font(long long handle) {
+    if (handle <= 0) return NULL;
+    size_t idx = (size_t)(handle - 1);
+    if (idx >= _spec_mac_fonts_cap) return NULL;
+    return _spec_mac_fonts[idx];
+}
+
+static long long _spec_mac_alloc_font_slot(SpecMacFont* f) {
+    for (size_t i = 0; i < _spec_mac_fonts_cap; i++) {
+        if (_spec_mac_fonts[i] == NULL) {
+            _spec_mac_fonts[i] = f;
+            return (long long)(i + 1);
+        }
+    }
+    size_t new_cap = _spec_mac_fonts_cap == 0 ? 16 : _spec_mac_fonts_cap * 2;
+    SpecMacFont** next = (SpecMacFont**)realloc(_spec_mac_fonts, new_cap * sizeof(SpecMacFont*));
+    if (!next) return -1;
+    for (size_t i = _spec_mac_fonts_cap; i < new_cap; i++) next[i] = NULL;
+    size_t idx = _spec_mac_fonts_cap;
+    _spec_mac_fonts = next;
+    _spec_mac_fonts_cap = new_cap;
+    _spec_mac_fonts[idx] = f;
+    return (long long)(idx + 1);
+}
+
+static bool _spec_mac_cp_to_glyph(SpecMacFont* f, long long cp, SpecCGGlyph* out_glyph) {
+    if (!f || !f->ct_font_ref || cp < 0 || cp > 0x10FFFF) return false;
+    SpecUniChar u[2];
+    SpecCGGlyph g[2] = {0, 0};
+    long count = 1;
+    if (cp <= 0xFFFF) {
+        u[0] = (SpecUniChar)cp;
+    } else {
+        uint32_t v = (uint32_t)(cp - 0x10000);
+        u[0] = (SpecUniChar)(0xD800 + (v >> 10));
+        u[1] = (SpecUniChar)(0xDC00 + (v & 0x3FF));
+        count = 2;
+    }
+    bool ok = pCTFontGetGlyphsForCharacters(f->ct_font_ref, u, g, count);
+    if (!ok || g[0] == 0) return false;
+    *out_glyph = g[0];
+    return true;
+}
+
+static double _spec_mac_font_scale_val(SpecMacFont* f, long long pixel_height) {
+    if (!f || pixel_height <= 0) return 0.0;
+    int span = f->ascent - f->descent;
+    if (span > 0) return (double)pixel_height / (double)span;
+    return f->units_per_em > 0 ? ((double)pixel_height / (double)f->units_per_em) : 0.0;
+}
+
+long long spec_pal_font_init_memory(long long data_ptr, long long data_len) {
+    if (!_spec_mac_font_ensure_init()) return -1;
+    if (!data_ptr || data_len <= 0) {
+        _spec_set_font_error("Invalid font buffer");
+        return -1;
+    }
+    unsigned char* copy = (unsigned char*)malloc((size_t)data_len);
+    if (!copy) {
+        _spec_set_font_error("Out of memory");
+        return -1;
+    }
+    memcpy(copy, (const void*)(intptr_t)data_ptr, (size_t)data_len);
+    void* provider = pCGDataProviderCreateWithData(NULL, copy, (size_t)data_len, NULL);
+    if (!provider) {
+        free(copy);
+        _spec_set_font_error("CGDataProviderCreateWithData failed");
+        return -1;
+    }
+    void* cg_font = pCGFontCreateWithDataProvider(provider);
+    pCGDataProviderRelease(provider);
+    if (!cg_font) {
+        free(copy);
+        _spec_set_font_error("CGFontCreateWithDataProvider failed");
+        return -1;
+    }
+    int upem = pCGFontGetUnitsPerEm(cg_font);
+    if (upem <= 0) upem = 1000;
+    void* ct_ref = pCTFontCreateWithGraphicsFont(cg_font, (SpecCGFloat)upem, NULL, NULL);
+    if (!ct_ref) {
+        pCGFontRelease(cg_font);
+        free(copy);
+        _spec_set_font_error("CTFontCreateWithGraphicsFont failed");
+        return -1;
+    }
+    SpecMacFont* f = (SpecMacFont*)calloc(1, sizeof(SpecMacFont));
+    if (!f) {
+        pCFRelease(ct_ref);
+        pCGFontRelease(cg_font);
+        free(copy);
+        _spec_set_font_error("Out of memory");
+        return -1;
+    }
+    f->ttf_data = copy;
+    f->cg_font = cg_font;
+    f->ct_font_ref = ct_ref;
+    f->units_per_em = upem;
+    f->ascent = pCGFontGetAscent(cg_font);
+    f->descent = pCGFontGetDescent(cg_font);
+    f->leading = pCGFontGetLeading(cg_font);
+    long long h = _spec_mac_alloc_font_slot(f);
+    if (h <= 0) {
+        pCFRelease(ct_ref);
+        pCGFontRelease(cg_font);
+        free(copy);
+        free(f);
+        _spec_set_font_error("Out of font slots");
+        return -1;
+    }
+    return h;
+}
+
+long long spec_pal_font_close(long long handle) {
+    if (handle <= 0) return 0;
+    size_t idx = (size_t)(handle - 1);
+    if (idx >= _spec_mac_fonts_cap || !_spec_mac_fonts[idx]) return 0;
+    SpecMacFont* f = _spec_mac_fonts[idx];
+    _spec_mac_fonts[idx] = NULL;
+    if (f->ct_font_ref && pCFRelease) pCFRelease(f->ct_font_ref);
+    if (f->cg_font && pCGFontRelease) pCGFontRelease(f->cg_font);
+    if (f->ttf_data) free(f->ttf_data);
+    free(f);
+    return 0;
+}
+
+double spec_pal_font_scale(long long handle, long long pixel_height) {
+    SpecMacFont* f = _spec_mac_get_font(handle);
+    return _spec_mac_font_scale_val(f, pixel_height);
+}
+
+long long spec_pal_font_vmetrics(long long handle, long long out_3_i32_ptr) {
+    SpecMacFont* f = _spec_mac_get_font(handle);
+    if (!f || !out_3_i32_ptr) return 0;
+    int32_t* out = (int32_t*)(intptr_t)out_3_i32_ptr;
+    out[0] = (int32_t)f->ascent;
+    out[1] = (int32_t)f->descent;
+    out[2] = (int32_t)f->leading;
+    return 1;
+}
+
+long long spec_pal_font_hmetrics(long long handle, long long cp, long long out_2_i32_ptr) {
+    SpecMacFont* f = _spec_mac_get_font(handle);
+    if (!f || !out_2_i32_ptr) return 0;
+    SpecCGGlyph glyph = 0;
+    if (!_spec_mac_cp_to_glyph(f, cp, &glyph)) {
+        int32_t* out = (int32_t*)(intptr_t)out_2_i32_ptr;
+        out[0] = f->units_per_em / 2;
+        out[1] = 0;
+        return 1;
+    }
+    int adv = 0;
+    pCGFontGetGlyphAdvances(f->cg_font, &glyph, 1, &adv);
+    SpecCGRect bbox;
+    memset(&bbox, 0, sizeof(bbox));
+    pCGFontGetGlyphBBoxes(f->cg_font, &glyph, 1, &bbox);
+    int32_t* out = (int32_t*)(intptr_t)out_2_i32_ptr;
+    out[0] = (int32_t)adv;
+    out[1] = (int32_t)floor(bbox.origin.x);
+    return 1;
+}
+
+long long spec_pal_font_kern_advance(long long handle, long long cp1, long long cp2) {
+    (void)handle; (void)cp1; (void)cp2;
+    return 0;
+}
+
+long long spec_pal_font_glyph_box_subpixel(long long handle, long long cp, long long pixel_height, double shift_x, long long out_4_i32_ptr) {
+    SpecMacFont* f = _spec_mac_get_font(handle);
+    if (!f || !out_4_i32_ptr || pixel_height <= 0) return 0;
+    int32_t* out = (int32_t*)(intptr_t)out_4_i32_ptr;
+    SpecCGGlyph glyph = 0;
+    if (!_spec_mac_cp_to_glyph(f, cp, &glyph)) {
+        out[0] = out[1] = out[2] = out[3] = 0;
+        return 1;
+    }
+    SpecCGRect bbox;
+    memset(&bbox, 0, sizeof(bbox));
+    if (!pCGFontGetGlyphBBoxes(f->cg_font, &glyph, 1, &bbox) || bbox.size.width <= 0.0 || bbox.size.height <= 0.0) {
+        out[0] = out[1] = out[2] = out[3] = 0;
+        return 1;
+    }
+    double s = _spec_mac_font_scale_val(f, pixel_height);
+    int x0 = (int)floor(bbox.origin.x * s + shift_x) - 1;
+    int y0 = (int)floor(-(bbox.origin.y + bbox.size.height) * s) - 1;
+    int x1 = (int)ceil((bbox.origin.x + bbox.size.width) * s + shift_x) + 1;
+    int y1 = (int)ceil(-bbox.origin.y * s) + 1;
+    out[0] = (int32_t)x0;
+    out[1] = (int32_t)y0;
+    out[2] = (int32_t)x1;
+    out[3] = (int32_t)y1;
+    return 1;
+}
+
+long long spec_pal_font_glyph_box(long long handle, long long cp, long long pixel_height, long long out_4_i32_ptr) {
+    return spec_pal_font_glyph_box_subpixel(handle, cp, pixel_height, 0.0, out_4_i32_ptr);
+}
+
+long long spec_pal_font_rasterize_glyph_subpixel(long long handle, long long cp, long long pixel_height, double shift_x, long long dst_ptr, long long gw, long long gh) {
+    SpecMacFont* f = _spec_mac_get_font(handle);
+    if (!f || !dst_ptr || pixel_height <= 0 || gw <= 0 || gh <= 0) return 0;
+    memset((void*)(intptr_t)dst_ptr, 0, (size_t)gw * (size_t)gh);
+    SpecCGGlyph glyph = 0;
+    if (!_spec_mac_cp_to_glyph(f, cp, &glyph)) return 1;
+    SpecCGRect bbox;
+    memset(&bbox, 0, sizeof(bbox));
+    if (!pCGFontGetGlyphBBoxes(f->cg_font, &glyph, 1, &bbox) || bbox.size.width <= 0.0 || bbox.size.height <= 0.0) {
+        return 1;
+    }
+    double s = _spec_mac_font_scale_val(f, pixel_height);
+    int x0 = (int)floor(bbox.origin.x * s + shift_x) - 1;
+    int y0 = (int)floor(-(bbox.origin.y + bbox.size.height) * s) - 1;
+    SpecCGFloat pt_size = (SpecCGFloat)(s * (double)f->units_per_em);
+    void* ct = pCTFontCreateWithGraphicsFont(f->cg_font, pt_size, NULL, NULL);
+    if (!ct) return 0;
+    void* ctx = pCGBitmapContextCreate((void*)(intptr_t)dst_ptr, (size_t)gw, (size_t)gh, 8, (size_t)gw, NULL, 7 /* kCGImageAlphaOnly */);
+    if (!ctx) {
+        pCFRelease(ct);
+        return 0;
+    }
+    if (pCGContextSetShouldAntialias) pCGContextSetShouldAntialias(ctx, true);
+    if (pCGContextSetAllowsAntialiasing) pCGContextSetAllowsAntialiasing(ctx, true);
+    pCGContextSetGrayFillColor(ctx, 1.0, 1.0);
+    SpecCGPoint pos;
+    pos.x = (SpecCGFloat)(-x0) + (SpecCGFloat)shift_x;
+    pos.y = (SpecCGFloat)(gh + y0);
+    pCTFontDrawGlyphs(ct, &glyph, &pos, 1, ctx);
+    pCGContextRelease(ctx);
+    pCFRelease(ct);
+    return 1;
+}
+
+long long spec_pal_font_rasterize_glyph(long long handle, long long cp, long long pixel_height, long long dst_ptr, long long gw, long long gh) {
+    return spec_pal_font_rasterize_glyph_subpixel(handle, cp, pixel_height, 0.0, dst_ptr, gw, gh);
+}
+
+long long spec_pal_font_has_glyph(long long handle, long long cp) {
+    SpecMacFont* f = _spec_mac_get_font(handle);
+    if (!f) return 0;
+    SpecCGGlyph glyph = 0;
+    return _spec_mac_cp_to_glyph(f, cp, &glyph) ? 1 : 0;
+}
+
+static long long _spec_mac_pick_font_path(const char* const* candidates, int count, long long out_buf, long long out_cap) {
+    if (!out_buf || out_cap <= 1) return 0;
+    for (int i = 0; i < count; i++) {
+        if (access(candidates[i], R_OK) == 0) {
+            size_t len = strlen(candidates[i]);
+            if (len > (size_t)(out_cap - 1)) len = (size_t)(out_cap - 1);
+            memcpy((char*)(intptr_t)out_buf, candidates[i], len);
+            ((char*)(intptr_t)out_buf)[len] = '\0';
+            return (long long)len;
+        }
+    }
+    return 0;
+}
+
+long long spec_pal_font_find_path(long long mono, long long bold, long long italic, long long out_buf, long long out_cap) {
+    if (mono != 0) {
+        if (bold != 0 && italic != 0) {
+            static const char* cands[] = {
+                "/System/Library/Fonts/Supplemental/Courier New Bold Italic.ttf",
+                "/System/Library/Fonts/Supplemental/Courier New Bold.ttf",
+                "/System/Library/Fonts/SFNSMono.ttf"
+            };
+            return _spec_mac_pick_font_path(cands, 3, out_buf, out_cap);
+        }
+        if (bold != 0) {
+            static const char* cands[] = {
+                "/System/Library/Fonts/Supplemental/Courier New Bold.ttf",
+                "/System/Library/Fonts/SFNSMono.ttf",
+                "/System/Library/Fonts/Supplemental/Courier New.ttf"
+            };
+            return _spec_mac_pick_font_path(cands, 3, out_buf, out_cap);
+        }
+        if (italic != 0) {
+            static const char* cands[] = {
+                "/System/Library/Fonts/Supplemental/Courier New Italic.ttf",
+                "/System/Library/Fonts/SFNSMonoItalic.ttf",
+                "/System/Library/Fonts/SFNSMono.ttf"
+            };
+            return _spec_mac_pick_font_path(cands, 3, out_buf, out_cap);
+        }
+        static const char* cands[] = {
+            "/System/Library/Fonts/SFNSMono.ttf",
+            "/System/Library/Fonts/Supplemental/Courier New.ttf",
+            "/System/Library/Fonts/Supplemental/Andale Mono.ttf"
+        };
+        return _spec_mac_pick_font_path(cands, 3, out_buf, out_cap);
+    }
+    if (bold != 0 && italic != 0) {
+        static const char* cands[] = {
+            "/System/Library/Fonts/Supplemental/Arial Bold Italic.ttf",
+            "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+            "/System/Library/Fonts/Supplemental/Arial.ttf"
+        };
+        return _spec_mac_pick_font_path(cands, 3, out_buf, out_cap);
+    }
+    if (bold != 0) {
+        static const char* cands[] = {
+            "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+            "/System/Library/Fonts/Supplemental/Arial.ttf",
+            "/System/Library/Fonts/SFNS.ttf"
+        };
+        return _spec_mac_pick_font_path(cands, 3, out_buf, out_cap);
+    }
+    if (italic != 0) {
+        static const char* cands[] = {
+            "/System/Library/Fonts/Supplemental/Arial Italic.ttf",
+            "/System/Library/Fonts/SFNSItalic.ttf",
+            "/System/Library/Fonts/Supplemental/Arial.ttf"
+        };
+        return _spec_mac_pick_font_path(cands, 3, out_buf, out_cap);
+    }
+    static const char* cands[] = {
+        "/System/Library/Fonts/Supplemental/Arial.ttf",
+        "/System/Library/Fonts/SFNS.ttf",
+        "/System/Library/Fonts/Geneva.ttf"
+    };
+    return _spec_mac_pick_font_path(cands, 3, out_buf, out_cap);
+}
+
+long long spec_pal_font_default_path(long long out_buf, long long out_cap) {
+    return spec_pal_font_find_path(0, 0, 0, out_buf, out_cap);
+}
 
 #else
 
@@ -7358,6 +7895,8 @@ long long spec_pal_font_default_path(long long out_buf, long long out_cap) { (vo
 long long spec_pal_font_find_path(long long mono, long long bold, long long italic, long long out_buf, long long out_cap) { (void)mono; (void)bold; (void)italic; (void)out_buf; (void)out_cap; return 0; }
 
 #endif
+
+#endif
 /* Runtime Vulkan backend for Linux (Wayland WSI), Windows (Win32 WSI), and macOS (Metal WSI).
  * Loads libvulkan / vulkan-1.dll / libMoltenVK.dylib dynamically; zero compile-time dependency on <vulkan/vulkan.h>.
  */
@@ -7372,8 +7911,22 @@ long long spec_pal_font_find_path(long long mono, long long bold, long long ital
 static inline void* _spec_vk_dlopen(void) {
     void* h = dlopen("libvulkan.1.dylib", RTLD_NOW | RTLD_LOCAL);
     if (!h) h = dlopen("libMoltenVK.dylib", RTLD_NOW | RTLD_LOCAL);
+    if (!h) {
+        const char* sdk = getenv("VULKAN_SDK");
+        if (sdk && *sdk) {
+            char buf[512];
+            snprintf(buf, sizeof(buf), "%s/lib/libvulkan.1.dylib", sdk);
+            h = dlopen(buf, RTLD_NOW | RTLD_LOCAL);
+            if (!h) {
+                snprintf(buf, sizeof(buf), "%s/lib/libMoltenVK.dylib", sdk);
+                h = dlopen(buf, RTLD_NOW | RTLD_LOCAL);
+            }
+        }
+    }
     if (!h) h = dlopen("/opt/homebrew/lib/libvulkan.1.dylib", RTLD_NOW | RTLD_LOCAL);
+    if (!h) h = dlopen("/opt/homebrew/lib/libMoltenVK.dylib", RTLD_NOW | RTLD_LOCAL);
     if (!h) h = dlopen("/usr/local/lib/libvulkan.1.dylib", RTLD_NOW | RTLD_LOCAL);
+    if (!h) h = dlopen("/usr/local/lib/libMoltenVK.dylib", RTLD_NOW | RTLD_LOCAL);
     return h;
 }
 #define _spec_vk_dlsym(lib, name) dlsym((lib), (name))
@@ -7598,6 +8151,11 @@ typedef struct {
     SpecVkFlags flags;
     const void* pLayer;
 } SpecVkMetalSurfaceCreateInfoEXT;
+
+typedef struct {
+    char extensionName[256];
+    uint32_t specVersion;
+} SpecVkExtensionProperties;
 #endif
 
 typedef struct {
@@ -8167,6 +8725,7 @@ typedef SpecVkResult (*PFN_spec_vkCreateWaylandSurfaceKHR)(SpecVkInstance, const
 typedef SpecVkResult (*PFN_spec_vkCreateWin32SurfaceKHR)(SpecVkInstance, const SpecVkWin32SurfaceCreateInfoKHR*, const void*, SpecVkSurfaceKHR*);
 #elif defined(__APPLE__)
 typedef SpecVkResult (*PFN_spec_vkCreateMetalSurfaceEXT)(SpecVkInstance, const SpecVkMetalSurfaceCreateInfoEXT*, const void*, SpecVkSurfaceKHR*);
+typedef SpecVkResult (*PFN_spec_vkEnumerateDeviceExtensionProperties)(SpecVkPhysicalDevice, const char*, uint32_t*, SpecVkExtensionProperties*);
 #endif
 typedef void (*PFN_spec_vkDestroySurfaceKHR)(SpecVkInstance, SpecVkSurfaceKHR, const void*);
 typedef SpecVkResult (*PFN_spec_vkEnumeratePhysicalDevices)(SpecVkInstance, uint32_t*, SpecVkPhysicalDevice*);
@@ -8255,6 +8814,7 @@ typedef struct {
     PFN_spec_vkCreateWin32SurfaceKHR vkCreateWin32SurfaceKHR;
 #elif defined(__APPLE__)
     PFN_spec_vkCreateMetalSurfaceEXT vkCreateMetalSurfaceEXT;
+    PFN_spec_vkEnumerateDeviceExtensionProperties vkEnumerateDeviceExtensionProperties;
 #endif
     PFN_spec_vkDestroySurfaceKHR vkDestroySurfaceKHR;
     PFN_spec_vkEnumeratePhysicalDevices vkEnumeratePhysicalDevices;
@@ -8470,6 +9030,7 @@ static int _spec_vk_load_instance_procs(SpecVulkanCtx* ctx) {
     LOAD_IPROC_KHR(vkCreateWin32SurfaceKHR);
 #elif defined(__APPLE__)
     LOAD_IPROC_KHR(vkCreateMetalSurfaceEXT);
+    ctx->vkEnumerateDeviceExtensionProperties = (PFN_spec_vkEnumerateDeviceExtensionProperties)ctx->vkGetInstanceProcAddr(inst, "vkEnumerateDeviceExtensionProperties");
 #else
     LOAD_IPROC_KHR(vkCreateWaylandSurfaceKHR);
 #endif
@@ -8828,6 +9389,7 @@ long long spec_pal_vulkan_create(
 #elif defined(__APPLE__)
     const char* inst_exts[3] = { "VK_KHR_surface", "VK_EXT_metal_surface", "VK_KHR_portability_enumeration" };
     uint32_t ext_count = 3U;
+    const char* offscreen_inst_exts[1] = { "VK_KHR_portability_enumeration" };
 #else
     const char* inst_exts[2] = { "VK_KHR_surface", "VK_KHR_wayland_surface" };
     uint32_t ext_count = 2U;
@@ -8837,10 +9399,14 @@ long long spec_pal_vulkan_create(
     ici.sType = SPEC_VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
 #if defined(__APPLE__)
     ici.flags = 0x00000001U; /* VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR */
-#endif
+    ici.pApplicationInfo = &app;
+    ici.enabledExtensionCount = is_offscreen ? 1U : ext_count;
+    ici.ppEnabledExtensionNames = is_offscreen ? offscreen_inst_exts : inst_exts;
+#else
     ici.pApplicationInfo = &app;
     ici.enabledExtensionCount = is_offscreen ? 0U : ext_count;
     ici.ppEnabledExtensionNames = is_offscreen ? NULL : inst_exts;
+#endif
 
     if (ctx->vkCreateInstance(&ici, NULL, &ctx->instance) != SPEC_VK_SUCCESS) {
         _spec_vk_set_error("vkCreateInstance failed");
@@ -8932,14 +9498,36 @@ long long spec_pal_vulkan_create(
     dqci.queueCount = 1;
     dqci.pQueuePriorities = &q_prio;
 
-    const char* dev_exts[1] = { "VK_KHR_swapchain" };
+    const char* dev_exts[2];
+    uint32_t dev_ext_count = 0U;
+    if (!is_offscreen) {
+        dev_exts[dev_ext_count++] = "VK_KHR_swapchain";
+    }
+#if defined(__APPLE__)
+    if (ctx->vkEnumerateDeviceExtensionProperties) {
+        uint32_t prop_count = 0U;
+        ctx->vkEnumerateDeviceExtensionProperties(ctx->phys, NULL, &prop_count, NULL);
+        if (prop_count > 0U) {
+            SpecVkExtensionProperties* props = (SpecVkExtensionProperties*)calloc(prop_count, sizeof(SpecVkExtensionProperties));
+            if (props && ctx->vkEnumerateDeviceExtensionProperties(ctx->phys, NULL, &prop_count, props) == SPEC_VK_SUCCESS) {
+                for (uint32_t i = 0U; i < prop_count; i++) {
+                    if (strcmp(props[i].extensionName, "VK_KHR_portability_subset") == 0) {
+                        dev_exts[dev_ext_count++] = "VK_KHR_portability_subset";
+                        break;
+                    }
+                }
+            }
+            free(props);
+        }
+    }
+#endif
     SpecVkDeviceCreateInfo dci;
     memset(&dci, 0, sizeof(dci));
     dci.sType = SPEC_VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
     dci.queueCreateInfoCount = 1;
     dci.pQueueCreateInfos = &dqci;
-    dci.enabledExtensionCount = is_offscreen ? 0U : 1U;
-    dci.ppEnabledExtensionNames = is_offscreen ? NULL : dev_exts;
+    dci.enabledExtensionCount = dev_ext_count;
+    dci.ppEnabledExtensionNames = dev_ext_count > 0U ? dev_exts : NULL;
     if (ctx->vkCreateDevice(ctx->phys, &dci, NULL, &ctx->device) != SPEC_VK_SUCCESS) {
         _spec_vk_set_error("vkCreateDevice failed");
         goto fail;

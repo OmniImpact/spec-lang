@@ -12,8 +12,22 @@
 static inline void* _spec_vk_dlopen(void) {
     void* h = dlopen("libvulkan.1.dylib", RTLD_NOW | RTLD_LOCAL);
     if (!h) h = dlopen("libMoltenVK.dylib", RTLD_NOW | RTLD_LOCAL);
+    if (!h) {
+        const char* sdk = getenv("VULKAN_SDK");
+        if (sdk && *sdk) {
+            char buf[512];
+            snprintf(buf, sizeof(buf), "%s/lib/libvulkan.1.dylib", sdk);
+            h = dlopen(buf, RTLD_NOW | RTLD_LOCAL);
+            if (!h) {
+                snprintf(buf, sizeof(buf), "%s/lib/libMoltenVK.dylib", sdk);
+                h = dlopen(buf, RTLD_NOW | RTLD_LOCAL);
+            }
+        }
+    }
     if (!h) h = dlopen("/opt/homebrew/lib/libvulkan.1.dylib", RTLD_NOW | RTLD_LOCAL);
+    if (!h) h = dlopen("/opt/homebrew/lib/libMoltenVK.dylib", RTLD_NOW | RTLD_LOCAL);
     if (!h) h = dlopen("/usr/local/lib/libvulkan.1.dylib", RTLD_NOW | RTLD_LOCAL);
+    if (!h) h = dlopen("/usr/local/lib/libMoltenVK.dylib", RTLD_NOW | RTLD_LOCAL);
     return h;
 }
 #define _spec_vk_dlsym(lib, name) dlsym((lib), (name))
@@ -238,6 +252,11 @@ typedef struct {
     SpecVkFlags flags;
     const void* pLayer;
 } SpecVkMetalSurfaceCreateInfoEXT;
+
+typedef struct {
+    char extensionName[256];
+    uint32_t specVersion;
+} SpecVkExtensionProperties;
 #endif
 
 typedef struct {
@@ -807,6 +826,7 @@ typedef SpecVkResult (*PFN_spec_vkCreateWaylandSurfaceKHR)(SpecVkInstance, const
 typedef SpecVkResult (*PFN_spec_vkCreateWin32SurfaceKHR)(SpecVkInstance, const SpecVkWin32SurfaceCreateInfoKHR*, const void*, SpecVkSurfaceKHR*);
 #elif defined(__APPLE__)
 typedef SpecVkResult (*PFN_spec_vkCreateMetalSurfaceEXT)(SpecVkInstance, const SpecVkMetalSurfaceCreateInfoEXT*, const void*, SpecVkSurfaceKHR*);
+typedef SpecVkResult (*PFN_spec_vkEnumerateDeviceExtensionProperties)(SpecVkPhysicalDevice, const char*, uint32_t*, SpecVkExtensionProperties*);
 #endif
 typedef void (*PFN_spec_vkDestroySurfaceKHR)(SpecVkInstance, SpecVkSurfaceKHR, const void*);
 typedef SpecVkResult (*PFN_spec_vkEnumeratePhysicalDevices)(SpecVkInstance, uint32_t*, SpecVkPhysicalDevice*);
@@ -895,6 +915,7 @@ typedef struct {
     PFN_spec_vkCreateWin32SurfaceKHR vkCreateWin32SurfaceKHR;
 #elif defined(__APPLE__)
     PFN_spec_vkCreateMetalSurfaceEXT vkCreateMetalSurfaceEXT;
+    PFN_spec_vkEnumerateDeviceExtensionProperties vkEnumerateDeviceExtensionProperties;
 #endif
     PFN_spec_vkDestroySurfaceKHR vkDestroySurfaceKHR;
     PFN_spec_vkEnumeratePhysicalDevices vkEnumeratePhysicalDevices;
@@ -1110,6 +1131,7 @@ static int _spec_vk_load_instance_procs(SpecVulkanCtx* ctx) {
     LOAD_IPROC_KHR(vkCreateWin32SurfaceKHR);
 #elif defined(__APPLE__)
     LOAD_IPROC_KHR(vkCreateMetalSurfaceEXT);
+    ctx->vkEnumerateDeviceExtensionProperties = (PFN_spec_vkEnumerateDeviceExtensionProperties)ctx->vkGetInstanceProcAddr(inst, "vkEnumerateDeviceExtensionProperties");
 #else
     LOAD_IPROC_KHR(vkCreateWaylandSurfaceKHR);
 #endif
@@ -1468,6 +1490,7 @@ long long spec_pal_vulkan_create(
 #elif defined(__APPLE__)
     const char* inst_exts[3] = { "VK_KHR_surface", "VK_EXT_metal_surface", "VK_KHR_portability_enumeration" };
     uint32_t ext_count = 3U;
+    const char* offscreen_inst_exts[1] = { "VK_KHR_portability_enumeration" };
 #else
     const char* inst_exts[2] = { "VK_KHR_surface", "VK_KHR_wayland_surface" };
     uint32_t ext_count = 2U;
@@ -1477,10 +1500,14 @@ long long spec_pal_vulkan_create(
     ici.sType = SPEC_VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
 #if defined(__APPLE__)
     ici.flags = 0x00000001U; /* VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR */
-#endif
+    ici.pApplicationInfo = &app;
+    ici.enabledExtensionCount = is_offscreen ? 1U : ext_count;
+    ici.ppEnabledExtensionNames = is_offscreen ? offscreen_inst_exts : inst_exts;
+#else
     ici.pApplicationInfo = &app;
     ici.enabledExtensionCount = is_offscreen ? 0U : ext_count;
     ici.ppEnabledExtensionNames = is_offscreen ? NULL : inst_exts;
+#endif
 
     if (ctx->vkCreateInstance(&ici, NULL, &ctx->instance) != SPEC_VK_SUCCESS) {
         _spec_vk_set_error("vkCreateInstance failed");
@@ -1572,14 +1599,36 @@ long long spec_pal_vulkan_create(
     dqci.queueCount = 1;
     dqci.pQueuePriorities = &q_prio;
 
-    const char* dev_exts[1] = { "VK_KHR_swapchain" };
+    const char* dev_exts[2];
+    uint32_t dev_ext_count = 0U;
+    if (!is_offscreen) {
+        dev_exts[dev_ext_count++] = "VK_KHR_swapchain";
+    }
+#if defined(__APPLE__)
+    if (ctx->vkEnumerateDeviceExtensionProperties) {
+        uint32_t prop_count = 0U;
+        ctx->vkEnumerateDeviceExtensionProperties(ctx->phys, NULL, &prop_count, NULL);
+        if (prop_count > 0U) {
+            SpecVkExtensionProperties* props = (SpecVkExtensionProperties*)calloc(prop_count, sizeof(SpecVkExtensionProperties));
+            if (props && ctx->vkEnumerateDeviceExtensionProperties(ctx->phys, NULL, &prop_count, props) == SPEC_VK_SUCCESS) {
+                for (uint32_t i = 0U; i < prop_count; i++) {
+                    if (strcmp(props[i].extensionName, "VK_KHR_portability_subset") == 0) {
+                        dev_exts[dev_ext_count++] = "VK_KHR_portability_subset";
+                        break;
+                    }
+                }
+            }
+            free(props);
+        }
+    }
+#endif
     SpecVkDeviceCreateInfo dci;
     memset(&dci, 0, sizeof(dci));
     dci.sType = SPEC_VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
     dci.queueCreateInfoCount = 1;
     dci.pQueueCreateInfos = &dqci;
-    dci.enabledExtensionCount = is_offscreen ? 0U : 1U;
-    dci.ppEnabledExtensionNames = is_offscreen ? NULL : dev_exts;
+    dci.enabledExtensionCount = dev_ext_count;
+    dci.ppEnabledExtensionNames = dev_ext_count > 0U ? dev_exts : NULL;
     if (ctx->vkCreateDevice(ctx->phys, &dci, NULL, &ctx->device) != SPEC_VK_SUCCESS) {
         _spec_vk_set_error("vkCreateDevice failed");
         goto fail;

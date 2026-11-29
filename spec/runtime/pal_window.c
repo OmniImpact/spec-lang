@@ -3246,6 +3246,7 @@ typedef struct SpecMacWindow {
     int min_w;
     int min_h;
     int dpi;
+    int scale_milli;
     int pointer_x;
     int pointer_y;
     int pointer_down;
