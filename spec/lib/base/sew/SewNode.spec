@@ -8,7 +8,7 @@ Class is SewNode{
 		['base', 'math', as Math()],
 		['base', 'struct', Array],
 		['base', 'signal', SignalBag],
-		['base', 'fabric', [Theme, DrawContext]],
+		['base', 'fabric', [Theme, DrawContext, AnimEasing, AnimKind, AnimTrack, AnimState]],
 		['base', 'sew', [Size, Rect, Constraints, Scale, SuitUnit, CursorShape]]
 	];
 
@@ -22,6 +22,8 @@ Class is SewNode{
 	SignalBag is signalBag: SignalBag();
 	Array of Function is dirtyListeners: Array();
 	String is tooltip: '';
+	Boolean is hasAnim: false;
+	AnimState is anim: AnimState();
 
 	## Returns `true` when this node is currently selected (used by segmented containers).
 	Function of Boolean is isSelected(){
@@ -175,9 +177,86 @@ Class is SewNode{
 		return false;
 	}
 
+	## Returns or enables the lazy [AnimState] on this node.
+	Function of AnimState is ensureAnim(){
+		:hasAnim: true;
+		return anim;
+	}
+
+	## Triggers an explicit [SLIDE] offset animation toward rest (0, 0).
+	Function is animateSlide(Float is dx, Float is dy, Int is durationMs: 180, AnimEasing is easing: AnimEasing:EASE_OUT, Function is onComplete: local Function(){}){
+		local AnimState is st: :ensureAnim();
+		st:offsetX:animate(startVal: dx, endVal: 0.0, durationMs: durationMs, easing: easing, onComplete: onComplete);
+		st:offsetY:animate(startVal: dy, endVal: 0.0, durationMs: durationMs, easing: easing);
+		:invalidate();
+	}
+
+	## Triggers an explicit [SCALE] animation along X and Y.
+	Function is animateScale(Float is fromX, Float is fromY, Float is toX: 1.0, Float is toY: 1.0, Int is durationMs: 160, AnimEasing is easing: AnimEasing:EASE_OUT, Function is onComplete: local Function(){}){
+		local AnimState is st: :ensureAnim();
+		st:scaleX:animate(startVal: fromX, endVal: toX, durationMs: durationMs, easing: easing, onComplete: onComplete);
+		st:scaleY:animate(startVal: fromY, endVal: toY, durationMs: durationMs, easing: easing);
+		:invalidate();
+	}
+
+	## Triggers an explicit [OPACITY] animation.
+	Function is animateOpacity(Float is fromOpacity, Float is toOpacity, Int is durationMs: 140, AnimEasing is easing: AnimEasing:EASE_OUT, Function is onComplete: local Function(){}){
+		local AnimState is st: :ensureAnim();
+		st:opacity:animate(startVal: fromOpacity, endVal: toOpacity, durationMs: durationMs, easing: easing, onComplete: onComplete);
+		:invalidate();
+	}
+
+	## Generic explicit animation trigger for any [AnimKind].
+	Function is animate(AnimKind is kind, Float is fromVal, Float is toVal, Int is durationMs: 150, AnimEasing is easing: AnimEasing:EASE_OUT, Function is onComplete: local Function(){}){
+		local AnimState is st: :ensureAnim();
+		if({ kind == AnimKind:SCALE }, {
+			st:scaleX:animate(startVal: fromVal, endVal: toVal, durationMs: durationMs, easing: easing, onComplete: onComplete);
+			st:scaleY:animate(startVal: fromVal, endVal: toVal, durationMs: durationMs, easing: easing);
+		}, {
+			if({ kind == AnimKind:SCALE_H }, {
+				st:scaleX:animate(startVal: fromVal, endVal: toVal, durationMs: durationMs, easing: easing, onComplete: onComplete);
+			}, {
+				if({ kind == AnimKind:SCALE_V }, {
+					st:scaleY:animate(startVal: fromVal, endVal: toVal, durationMs: durationMs, easing: easing, onComplete: onComplete);
+				}, {
+					if({ kind == AnimKind:OPACITY }, {
+						st:opacity:animate(startVal: fromVal, endVal: toVal, durationMs: durationMs, easing: easing, onComplete: onComplete);
+					}, {
+						if({ kind == AnimKind:BRIGHTNESS }, {
+							st:brightness:animate(startVal: fromVal, endVal: toVal, durationMs: durationMs, easing: easing, onComplete: onComplete);
+						}, {
+							if({ kind == AnimKind:SATURATION }, {
+								st:saturation:animate(startVal: fromVal, endVal: toVal, durationMs: durationMs, easing: easing, onComplete: onComplete);
+							}, {
+								st:offsetX:animate(startVal: fromVal, endVal: toVal, durationMs: durationMs, easing: easing, onComplete: onComplete);
+							});
+						});
+					});
+				});
+			});
+		});
+		:invalidate();
+	}
+
+	## Advances active node animations to [nowMs]; returns `true` if redraw is needed.
+	Function of Boolean is stepAnim(Int is nowMs){
+		if({ !hasAnim }, { return false; });
+		return anim:step(nowMs: nowMs);
+	}
+
+	## Pushes this node's animated visual transform/opacity onto [ctx] if active; returns `true` when popped is needed.
+	Function of Boolean is pushAnimVisual(DrawContext is ctx){
+		if({ !hasAnim }, { return false; });
+		if({ !anim:hasTransform() }, { return false; });
+		local Float is ax: (layoutBounds:x + layoutBounds:width / 2) as Float;
+		local Float is ay: (layoutBounds:y + layoutBounds:height / 2) as Float;
+		ctx:pushVisual(opacity: anim:opacity:current, offsetX: anim:offsetX:current, offsetY: anim:offsetY:current, scaleX: anim:scaleX:current, scaleY: anim:scaleY:current, anchorX: ax, anchorY: ay);
+		return true;
+	}
+
 	## Periodic frame tick in monotonic milliseconds; returns `true` if redraw is needed.
 	Function of Boolean is tick(Int is nowMs){
-		return false;
+		return :stepAnim(nowMs: nowMs);
 	}
 
 	## Handles key press ([key], [mods]); returns `true` if redraw is needed.

@@ -8,7 +8,7 @@ Class of SewNode is Clickable{
 		['base', 'suit', KeyCode],
 		['base', 'sew', SewNode],
 		['base', 'sew', Pt],
-		['base', 'fabric', FillStyle]
+		['base', 'fabric', [FillStyle, AnimState]]
 	];
 
 	String is label: '';
@@ -197,6 +197,8 @@ Class of SewNode is Clickable{
 		if({ hasChild }, { child:clearHover(); });
 		if({ hovered }, {
 			:hovered: false;
+			local AnimState is st: :ensureAnim();
+			st:hoverT:animateTo(target: 0.0, durationMs: 120);
 			invalidate();
 		});
 	}
@@ -206,6 +208,8 @@ Class of SewNode is Clickable{
 		local Boolean is inside: enabled && :containsPoint(x: x, y: y);
 		if({ inside != hovered }, {
 			hovered: inside;
+			local AnimState is st: :ensureAnim();
+			st:hoverT:animateTo(target: if({ inside }, { 1.0 }, { 0.0 }), durationMs: 110);
 			invalidate();
 			return true;
 		});
@@ -217,11 +221,19 @@ Class of SewNode is Clickable{
 			if({ hasChild && child:onPointerClickMod(x: x, y: y, mods: mods) }, {
 				return true;
 			});
+			local AnimState is st: :ensureAnim();
+			st:pressT:animate(startVal: 1.0, endVal: 0.0, durationMs: 180);
 			local Function is cb: onClick;
 			cb();
 			return true;
 		});
 		return false;
+	}
+
+	replace Function of Boolean is tick(Int is nowMs){
+		local Boolean is selfTick: :stepAnim(nowMs: nowMs);
+		local Boolean is childTick: if({ hasChild }, { child:tick(nowMs: nowMs) }, { false });
+		return selfTick || childTick;
 	}
 
 	replace Function of CursorShape is cursorAt(Int is x, Int is y){
@@ -247,7 +259,10 @@ Class of SewNode is Clickable{
 	replace Function is paint(DrawContext is ctx){
 		local Rect is b: bounds();
 		if({ b:width <= 0 || b:height <= 0 }, { return; });
-		local FillStyle is fill: activeTheme:resolveButtonFill(enabled: enabled, selected: selected, hovered: hovered, focused: focused);
+		local Boolean is pushedVis: :pushAnimVisual(ctx: ctx);
+		local Float is hT: if({ hasAnim }, { anim:hoverT:current }, { if({ hovered }, { 1.0 }, { 0.0 }) });
+		local Float is pT: if({ hasAnim }, { anim:pressT:current }, { 0.0 });
+		local FillStyle is fill: activeTheme:resolveButtonFillAnimated(enabled: enabled, selected: selected, hoverT: hT, pressT: pT, focused: focused);
 		local Int is btnPx: activeTheme:buttonBorderPx(scaleFactor: activeScale:factor);
 		local Int is iL: if({ insetLeft }, { btnPx }, { 0 });
 		local Int is iR: if({ insetRight }, { btnPx }, { 0 });
@@ -277,6 +292,7 @@ Class of SewNode is Clickable{
 		});
 		if({ hasChild }, {
 			child:paint(ctx: ctx);
+			if({ pushedVis }, { ctx:popVisual(); });
 			return;
 		});
 		local Int is fpx: :fontPx();
@@ -286,5 +302,6 @@ Class of SewNode is Clickable{
 		local Int is ty: b:y + (b:height - th) / 2;
 		local Int is fg: if({ !enabled }, { activeTheme:textMuted }, { activeTheme:textPrimary });
 		ctx:drawText(x: tx, y: ty, text: label, color: fg, pixelHeight: fpx);
+		if({ pushedVis }, { ctx:popVisual(); });
 	}
 }

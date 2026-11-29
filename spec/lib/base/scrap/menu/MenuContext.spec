@@ -6,14 +6,17 @@ Class of SewNode is MenuContext{
 
 	merge [[String]] is using: [
 		['base', 'sew', SewNode],
+		['base', 'fabric', AnimState],
 		['base', 'fabric', 'svg', SvgRenderer],
 		['base', 'scrap', Checkbox],
 		['base', 'scrap', RadioButton],
+		['base', 'scrap', DropdownPopup],
 		['base', 'scrap', 'menu', MenuItemConfig],
 		['base', 'scrap', 'menu', MenuItemKind]
 	];
 
 	Boolean is isOpen: false;
+	Boolean is closing: false;
 	Int is posX: 0;
 	Int is posY: 0;
 	Int is hoverIdx: -1;
@@ -46,15 +49,28 @@ Class of SewNode is MenuContext{
 		:posY: y;
 		:items: items;
 		:hoverIdx: -1;
+		:closing: false;
 		:isOpen: items:length() > 0;
+		if({ isOpen }, {
+			local AnimState is st: :ensureAnim();
+			st:opacity:animate(startVal: 0.0, endVal: 1.0, durationMs: 120);
+			st:offsetY:animate(startVal: -4.0, endVal: 0.0, durationMs: 120);
+		});
 		invalidate();
 	}
 
 	## Closes the context menu and invalidates.
 	Function is close(){
-		if({ !isOpen }, { return; });
-		isOpen: false;
-		hoverIdx: -1;
+		if({ !isOpen || closing }, { return; });
+		:closing: true;
+		:hoverIdx: -1;
+		local AnimState is st: :ensureAnim();
+		st:opacity:animate(startVal: st:opacity:current, endVal: 0.0, durationMs: 110, onComplete: {
+			:isOpen: false;
+			:closing: false;
+			invalidate();
+		});
+		st:offsetY:animate(startVal: st:offsetY:current, endVal: -3.0, durationMs: 110);
 		invalidate();
 	}
 
@@ -150,17 +166,17 @@ Class of SewNode is MenuContext{
 	}
 
 	replace Function of Boolean is onPointerMove(Int is x, Int is y){
-		if({ !isOpen }, { return false; });
+		if({ !isOpen || closing }, { return false; });
 		:handlePointerMove(x: x, y: y, viewW: :effViewW(), viewH: :effViewH());
 		return true;
 	}
 
 	replace Function of Boolean is onPointerUp(Int is x, Int is y){
-		return isOpen;
+		return isOpen && !closing;
 	}
 
 	replace Function of Boolean is onPointerClickMod(Int is x, Int is y, Int is mods: 0){
-		if({ !isOpen }, { return false; });
+		if({ !isOpen || closing }, { return false; });
 		return :handlePointerClick(x: x, y: y, viewW: :effViewW(), viewH: :effViewH());
 	}
 
@@ -212,6 +228,10 @@ Class of SewNode is MenuContext{
 
 	replace Function is paint(DrawContext is ctx){
 		if({ !isOpen || items:length() == 0 }, { return; });
+		local Float is alpha: if({ hasAnim }, { anim:opacity:current }, { 1.0 });
+		local Float is offY: if({ hasAnim }, { anim:offsetY:current }, { 0.0 });
+		local Boolean is pushedVis: alpha < 0.999 || offY != 0.0;
+		if({ pushedVis }, { ctx:pushVisual(opacity: alpha, offsetY: offY); });
 		local Int is viewW: ctx:canvas:width;
 		local Int is viewH: ctx:canvas:height;
 		local Int is mw: :menuWidthPx();
@@ -221,6 +241,10 @@ Class of SewNode is MenuContext{
 		local Int is my: :clampedY(viewH: viewH, mh: mh);
 
 		local Int is linePx: activeTheme:borderPx(scaleFactor: activeScale:factor);
+		DropdownPopup:shared:drawLayeredShadow(
+			ctx: ctx, theme: activeTheme, scale: activeScale,
+			x: mx, y: my, w: mw, h: mh, radius: 0
+		);
 		ctx:fillRect(x: mx, y: my, w: mw, h: mh, color: activeTheme:menuBg);
 		if({ linePx > 0 }, {
 			ctx:strokeRect(x: mx, y: my, w: mw, h: mh, color: activeTheme:menuBorder, thickness: linePx);
@@ -289,5 +313,6 @@ Class of SewNode is MenuContext{
 			});
 			i: i + 1;
 		});
+		if({ pushedVis }, { ctx:popVisual(); });
 	}
 }

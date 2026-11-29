@@ -8,9 +8,7 @@ Class of SewNode is Checkbox{
 		['base', 'sys', Conditional],
 		['base', 'suit', KeyCode],
 		['base', 'sew', SewNode],
-		['base', 'fabric', Color],
-		['base', 'fabric', FillMode],
-		['base', 'fabric', FillStyle]
+		['base', 'fabric', [Color, FillMode, FillStyle, AnimTrack, AnimState]]
 	];
 
 	Boolean is checked: false;
@@ -18,6 +16,7 @@ Class of SewNode is Checkbox{
 	Boolean is enabled: true;
 	Boolean is hovered: false;
 	Boolean is focused: false;
+	AnimTrack is checkT: AnimTrack();
 	Function is onToggle: local Function(Boolean is _next){};
 
 	replace Function is init(
@@ -32,6 +31,7 @@ Class of SewNode is Checkbox{
 		:enabled: enabled;
 		:hovered: false;
 		:focused: false;
+		:checkT: AnimTrack(initial: if({ checked }, { 1.0 }, { 0.0 }));
 		:onToggle: onToggle;
 		:tooltip: tooltip;
 	}
@@ -54,6 +54,7 @@ Class of SewNode is Checkbox{
 	Function is setChecked(Boolean is next){
 		if({ checked != next }, {
 			:checked: next;
+			:checkT:animateTo(target: if({ next }, { 1.0 }, { 0.0 }), durationMs: 130);
 			invalidate();
 		});
 	}
@@ -61,6 +62,7 @@ Class of SewNode is Checkbox{
 	local Function is toggleValue(){
 		if({ !enabled }, { return; });
 		:checked: !checked;
+		:checkT:animateTo(target: if({ checked }, { 1.0 }, { 0.0 }), durationMs: 130);
 		local Function is cb: onToggle;
 		cb(checked);
 		invalidate();
@@ -104,28 +106,36 @@ Class of SewNode is Checkbox{
 		Boolean is checked,
 		Boolean is enabled: true,
 		Boolean is hovered: false,
-		Boolean is focused: false
+		Boolean is focused: false,
+		Float is hoverT: -1.0,
+		Float is checkT: -1.0
 	){
 		local Int is btnPx: theme:buttonBorderPx(scaleFactor: scale:factor);
 		local Int is radPx: scale:px(pt: theme:buttonCornerRadiusPt);
-		local FillStyle is fill: theme:resolveButtonFill(enabled: enabled, selected: checked, hovered: hovered, focused: focused);
+		local Float is effHover: Conditional:if(check: { hoverT >= 0.0 }, then: { hoverT }, else: { Conditional:if(check: { hovered }, then: { 1.0 }, else: { 0.0 }) });
+		local Float is effCheck: Conditional:if(check: { checkT >= 0.0 }, then: { checkT }, else: { Conditional:if(check: { checked }, then: { 1.0 }, else: { 0.0 }) });
+		local FillStyle is fill: theme:resolveButtonFillAnimated(enabled: enabled, selected: checked, hoverT: effHover, focused: focused);
 		ctx:drawStyledBoxFill(
 			x: x, y: y, w: sizePx, h: sizePx,
 			fill: fill, borderColor: theme:buttonBorderColorArgb(),
 			thickness: btnPx, radius: radPx, style: theme:buttonBorderStyle
 		);
-		Conditional:if(check: { checked }, then: {
+		Conditional:if(check: { effCheck > 0.01 }, then: {
 			local Int is ckCol: Conditional:if(check: { enabled }, then: { theme:textPrimary }, else: { theme:textMuted });
+			Conditional:if(check: { effCheck < 0.999 }, then: {
+				ckCol: Color:fromArgb(argb: ckCol):withAlpha(a: effCheck):toArgb();
+			});
 			local Int is inset: (sizePx * 22) / 100;
 			local Int is minInset: btnPx + 1;
 			Conditional:if(check: { inset < minInset }, then: { inset: minInset; });
 			local Int is maxInset: (sizePx - 4) / 2;
 			Conditional:if(check: { maxInset < 1 }, then: { maxInset: 1; });
 			Conditional:if(check: { inset > maxInset }, then: { inset: maxInset; });
-			local Int is innerPx: sizePx - inset * 2;
+			local Int is fullInner: sizePx - inset * 2;
+			local Int is innerPx: Conditional:if(check: { effCheck >= 0.999 }, then: { fullInner }, else: { ((fullInner as Float) * effCheck + 0.5) as Int });
 			Conditional:if(check: { innerPx > 0 }, then: {
-				local Int is ix: x + inset;
-				local Int is iy: y + inset;
+				local Int is ix: x + (sizePx - innerPx) / 2;
+				local Int is iy: y + (sizePx - innerPx) / 2;
 				local Int is maxOuterRad: sizePx / 2;
 				local Int is clampedRad: Conditional:if(check: { radPx > maxOuterRad }, then: { maxOuterRad }, else: { radPx });
 				local Int is innerRad: 0;
@@ -151,10 +161,12 @@ Class of SewNode is Checkbox{
 		local Int is boxPx: :boxSizePx();
 		local Int is bx: b:x;
 		local Int is by: b:y + (b:height - boxPx) / 2;
+		local Float is hT: if({ hasAnim }, { anim:hoverT:current }, { if({ hovered }, { 1.0 }, { 0.0 }) });
 		Checkbox:paintIndicator(
 			ctx: ctx, theme: activeTheme, scale: activeScale,
 			x: bx, y: by, sizePx: boxPx,
-			checked: checked, enabled: enabled, hovered: hovered, focused: focused
+			checked: checked, enabled: enabled, hovered: hovered, focused: focused,
+			hoverT: hT, checkT: checkT:current
 		);
 
 		if({ label != '' }, {
@@ -166,10 +178,18 @@ Class of SewNode is Checkbox{
 		});
 	}
 
+	replace Function of Boolean is tick(Int is nowMs){
+		local Boolean is c1: :stepAnim(nowMs: nowMs);
+		local Boolean is c2: :checkT:step(nowMs: nowMs);
+		return c1 || c2;
+	}
+
 	replace Function of Boolean is onPointerMove(Int is x, Int is y){
 		local Boolean is h: enabled && :containsPoint(x: x, y: y);
 		if({ h != hovered }, {
 			:hovered: h;
+			local AnimState is st: :ensureAnim();
+			st:hoverT:animateTo(target: if({ h }, { 1.0 }, { 0.0 }), durationMs: 110);
 			invalidate();
 			return true;
 		});
@@ -179,6 +199,8 @@ Class of SewNode is Checkbox{
 	replace Function is clearHover(){
 		if({ hovered }, {
 			:hovered: false;
+			local AnimState is st: :ensureAnim();
+			st:hoverT:animateTo(target: 0.0, durationMs: 120);
 			invalidate();
 		});
 	}

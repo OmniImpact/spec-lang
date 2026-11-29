@@ -102,6 +102,10 @@ Class of SewNode is RadioGroup{
 		:rootNode():paint(ctx: ctx);
 	}
 
+	replace Function of Boolean is tick(Int is nowMs){
+		return :rootNode():tick(nowMs: nowMs);
+	}
+
 	replace Function of Boolean is onPointerMove(Int is x, Int is y){
 		return :rootNode():onPointerMove(x: x, y: y);
 	}

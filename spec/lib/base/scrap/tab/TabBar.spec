@@ -9,6 +9,7 @@ Class of SewNode is TabBar{
 		['base', 'sew', DockSide],
 		['base', 'fabric', FillStyle],
 		['base', 'scrap', DragDropState],
+		['base', 'scrap', Gripper],
 		['base', 'scrap', 'tab', TabAlign],
 		['base', 'scrap', 'tab', TabItemConfig]
 	];
@@ -388,10 +389,8 @@ Class of SewNode is TabBar{
 			local Int is padR: activeScale:px(pt: activeTheme:paddingSmallPt * 2.0);
 			local Int is cs: :closeBoxSizePx();
 			local Boolean is showGrip: reorderable && count > 1;
-			local Int is dotSz: activeScale:px(pt: 2.0);
-			if({ dotSz < 2 }, { dotSz: 2; });
-			local Int is dotGap: dotSz + 2;
-			local Int is gripW: if({ showGrip }, { dotGap * 2 + activeScale:px(pt: 6.0) }, { 0 });
+			local Int is gripH: Gripper:shared:gridHeightPx(rows: 3);
+			local Int is gripW: if({ showGrip }, { Gripper:shared:gridWidthPx(cols: 2) + activeScale:px(pt: 6.0) }, { 0 });
 
 			ctx:setClip(x: area:x, y: area:y, w: area:width, h: area:height);
 			local Int is i: 0;
@@ -413,17 +412,9 @@ Class of SewNode is TabBar{
 					local Int is tcol: if({ isActive }, { activeTheme:textPrimary }, { activeTheme:textMuted });
 					if({ showGrip }, {
 						local Int is gx: tx + padL / 2;
-						local Int is gy: area:y + (area:height - (dotSz * 3 + 4)) / 2;
+						local Int is gy: area:y + (area:height - gripH) / 2;
 						local Int is gcol: if({ isActive || isHov }, { activeTheme:textPrimary }, { activeTheme:textMuted });
-						local Int is gr: 0;
-						while({ gr < 3 }, {
-							local Int is gc: 0;
-							while({ gc < 2 }, {
-								ctx:fillRect(x: gx + gc * dotGap, y: gy + gr * dotGap, w: dotSz, h: dotSz, color: gcol);
-								gc: gc + 1;
-							});
-							gr: gr + 1;
-						});
+						Gripper:shared:draw(ctx: ctx, x: gx, y: gy, color: gcol);
 					});
 
 					local Int is textStartX: tx + padL + gripW;

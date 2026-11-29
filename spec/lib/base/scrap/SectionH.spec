@@ -220,23 +220,12 @@ Class of SewNode is SectionH{
 					});
 				});
 				if({ reorderable }, {
-					local Int is dotSz: 2;
-					local Int is dotGap: 4;
 					local Int is padX: activeScale:px(pt: activeTheme:paddingSmallPt);
+					local Int is gh: Gripper:shared:gridHeightPx(rows: 3);
 					local Int is gi: 0;
 					while({ gi < count }, {
 						local Rect is cb: row:children:get(index: gi):bounds();
-						local Int is gx: cb:x + btnPx + padX;
-						local Int is gy: cb:y + (cb:height - (dotSz * 3 + 4)) / 2;
-						local Int is gr: 0;
-						while({ gr < 3 }, {
-							local Int is gc: 0;
-							while({ gc < 2 }, {
-								ctx:fillRect(x: gx + gc * dotGap, y: gy + gr * dotGap, w: dotSz, h: dotSz, color: activeTheme:textMuted);
-								gc: gc + 1;
-							});
-							gr: gr + 1;
-						});
+						Gripper:shared:draw(ctx: ctx, x: cb:x + btnPx + padX, y: cb:y + (cb:height - gh) / 2, color: activeTheme:textMuted);
 						gi: gi + 1;
 					});
 				});
@@ -273,6 +262,12 @@ Class of SewNode is SectionH{
 			j: j + 1;
 		});
 		if({ !inserted }, { finalSegs:add(item: moved); });
+		local Array of Int is oldXs: Array();
+		local Int is oi: 0;
+		while({ oi < finalSegs:length() }, {
+			oldXs:add(item: finalSegs:get(index: oi):bounds():x);
+			oi: oi + 1;
+		});
 		:segmentItems: finalSegs;
 
 		if({ selectedIndex == fromIdx }, {
@@ -312,6 +307,14 @@ Class of SewNode is SectionH{
 			k: k + 1;
 		});
 		row:children: newChildren;
+		:arrange(bounds: bounds());
+		local Int is ai: 0;
+		while({ ai < finalSegs:length() }, {
+			local Clickable is seg: finalSegs:get(index: ai);
+			local Float is dx: (oldXs:get(index: ai) - seg:bounds():x) as Float;
+			if({ dx != 0.0 }, { seg:animateSlide(dx: dx, dy: 0.0, durationMs: 180); });
+			ai: ai + 1;
+		});
 		:invalidate();
 	}
 

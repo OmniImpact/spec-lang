@@ -6,6 +6,7 @@ Class of SewNode is PinnedLocationsList{
 
 	merge [[String]] is using: [
 		['base', 'sys', as Loops()],
+		['base', 'scrap', Gripper],
 		['specedit', 'util', SpecEditNumerics],
 		['specedit', 'util', SpecEditStrings],
 		['specedit', 'viewmodel', SettingsViewModel]
@@ -81,9 +82,8 @@ Class of SewNode is PinnedLocationsList{
 
 		local Int is rh: :rowHeightPx();
 		local Int is pad: activeScale:px(pt: activeTheme:paddingPt);
-		local Int is dotSz: linePx + 1;
-		local Int is dotGap: dotSz + activeScale:px(pt: 2.0);
-		local Int is gripW: dotGap * 2 + pad;
+		local Int is gripH: Gripper:shared:gridHeightPx(rows: 3);
+		local Int is gripW: Gripper:shared:gridWidthPx(cols: 2) + pad;
 
 		times(count: count, worker: local Function(Int is i){
 			local Int is ry: b:y + i * rh;
@@ -97,13 +97,9 @@ Class of SewNode is PinnedLocationsList{
 
 			## Draw 6-dot gripper handle on the left
 			local Int is gx: b:x + pad / 2;
-			local Int is gy: ry + (rh - dotGap * 2 - dotSz) / 2;
+			local Int is gy: ry + (rh - gripH) / 2;
 			local Int is gCol: if({ isDragged || i == hoverRow }, { activeTheme:textPrimary }, { activeTheme:textMuted });
-			times(count: 3, worker: local Function(Int is r){
-				times(count: 2, worker: local Function(Int is cIdx){
-					ctx:fillRect(x: gx + cIdx * dotGap, y: gy + r * dotGap, w: dotSz, h: dotSz, color: gCol);
-				});
-			});
+			Gripper:shared:draw(ctx: ctx, x: gx, y: gy, color: gCol);
 
 			## Label: Name (Path)
 			local Boolean is canRemove: !vm:pinned:isDefaultAt(index: i);

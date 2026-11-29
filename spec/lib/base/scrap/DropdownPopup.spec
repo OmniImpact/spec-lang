@@ -22,7 +22,8 @@ Class is DropdownPopup{
 		Rect is bounds,
 		Boolean is selected: false,
 		Boolean is hovered: false,
-		Boolean is focused: false
+		Boolean is focused: false,
+		Float is hoverT: -1.0
 	){
 		local Int is btnPx: theme:buttonBorderPx(scaleFactor: scale:factor);
 		local Float is btnPxF: theme:buttonBorderPxF(scaleFactor: scale:factor);
@@ -31,8 +32,9 @@ Class is DropdownPopup{
 		local Int is shOffX: scale:px(pt: theme:buttonShadowOffsetXPt);
 		local Int is shOffY: scale:px(pt: theme:buttonShadowOffsetYPt);
 		local Int is shCol: if({ shBlur > 0 || shOffX != 0 || shOffY != 0 }, { 1426063360 }, { 0 });
-		local FillStyle is fill: theme:resolveButtonFill(
-			enabled: true, selected: selected, hovered: hovered, focused: focused
+		local Float is effHover: if({ hoverT >= 0.0 }, { hoverT }, { if({ hovered }, { 1.0 }, { 0.0 }) });
+		local FillStyle is fill: theme:resolveButtonFillAnimated(
+			enabled: true, selected: selected, hoverT: effHover, focused: focused
 		);
 		local Int is borderCol: if({ focused || selected }, { theme:textAccent }, { theme:buttonBorderColorArgb() });
 		ctx:drawStyledBoxFill(
@@ -70,5 +72,30 @@ Class is DropdownPopup{
 		});
 		if({ y < 2 }, { y: 2; });
 		return Rect(x: x, y: y, width: popupW, height: popupH);
+	}
+
+	## Draws the theme's optional layered-surface shadow for dropdowns, popovers, and toolbar menus.
+	Function is drawLayeredShadow(
+		DrawContext is ctx,
+		Theme is theme,
+		Scale is scale,
+		Int is x,
+		Int is y,
+		Int is w,
+		Int is h,
+		Int is radius: 0
+	){
+		if({ !theme:layeredSurfaceShadow || w <= 0 || h <= 0 }, { return; });
+		local Int is col: theme:layeredShadowColorArgb();
+		if({ col == 0 }, { return; });
+		local Int is blurPx: scale:px(pt: theme:layeredShadowBlurPt);
+		local Int is offX: scale:px(pt: theme:layeredShadowOffsetXPt);
+		local Int is offY: scale:px(pt: theme:layeredShadowOffsetYPt);
+		local Int is spreadPx: scale:px(pt: theme:layeredShadowSpreadPt);
+		if({ blurPx == 0 && offX == 0 && offY == 0 && spreadPx == 0 }, { return; });
+		ctx:drawShadow(
+			x: x, y: y, w: w, h: h, radius: radius,
+			offsetX: offX, offsetY: offY, blurRadius: blurPx, color: col, spread: spreadPx
+		);
 	}
 }

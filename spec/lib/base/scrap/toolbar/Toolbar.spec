@@ -8,11 +8,12 @@ Class of SewNode is Toolbar{
 		['base', 'sew', SewNode],
 		['base', 'sew', DockSide],
 		['base', 'sew', Em],
-		['base', 'fabric', ThemePreset],
+		['base', 'fabric', [ThemePreset, AnimState]],
 		['base', 'suit', SuitCanvas],
 		['base', 'scrap', Bar],
 		['base', 'scrap', Checkbox],
 		['base', 'scrap', RadioButton],
+		['base', 'scrap', DropdownPopup],
 		['base', 'fabric', 'svg', SvgRenderer],
 		['base', 'scrap', 'toolbar', ToolbarConfig],
 		['base', 'scrap', 'menu', MenuConfig],
@@ -27,6 +28,7 @@ Class of SewNode is Toolbar{
 	Scale is scale: Scale(factor: 1.0);
 	ToolbarConfig is config: ToolbarConfig();
 	Int is openMenuIdx: -1;
+	Int is closingMenuIdx: -1;
 	Int is hoverMenuIdx: -1;
 	Int is hoverItemIdx: -1;
 	Int is openSubMenuIdx: -1;
@@ -261,6 +263,30 @@ Class of SewNode is Toolbar{
 	}
 
 	## Handles a left-click at ([x], [y]); returns `true` if visual state changed.
+	local Function is openMenu(Int is idx){
+		:openMenuIdx: idx;
+		:closingMenuIdx: -1;
+		:openSubMenuIdx: -1;
+		local AnimState is st: :ensureAnim();
+		st:opacity:animate(startVal: if({ hasAnim }, { st:opacity:current }, { 0.0 }), endVal: 1.0, durationMs: 120);
+		st:offsetY:animate(startVal: -4.0, endVal: 0.0, durationMs: 120);
+		invalidate();
+	}
+
+	local Function is closeMenu(){
+		if({ openMenuIdx < 0 }, { return; });
+		:closingMenuIdx: openMenuIdx;
+		:openMenuIdx: -1;
+		:openSubMenuIdx: -1;
+		local AnimState is st: :ensureAnim();
+		st:opacity:animate(startVal: st:opacity:current, endVal: 0.0, durationMs: 100, onComplete: {
+			:closingMenuIdx: -1;
+			invalidate();
+		});
+		st:offsetY:animate(startVal: st:offsetY:current, endVal: -3.0, durationMs: 100);
+		invalidate();
+	}
+
 	replace Function of Boolean is onPointerClickMod(Int is x, Int is y, Int is mods: 0){
 		return :onPointerClick(x: x, y: y);
 	}
@@ -277,11 +303,9 @@ Class of SewNode is Toolbar{
 					local Int is bw: :menuButtonWidthPx(menu: m);
 					if({ x >= bx && x < bx + bw }, {
 						if({ openMenuIdx == i }, {
-							openMenuIdx: -1;
-							openSubMenuIdx: -1;
+							:closeMenu();
 						}, {
-							openMenuIdx: i;
-							openSubMenuIdx: -1;
+							:openMenu(idx: i);
 							local Function is ocb: onMenuOpen;
 							ocb(m);
 						});
@@ -310,8 +334,7 @@ Class of SewNode is Toolbar{
 						if({ subIdx >= 0 && subIdx < parentItem:subItems:length() }, {
 							local MenuItemConfig is subItem: parentItem:subItems:get(index: subIdx);
 							if({ subItem:kind == MenuItemKind:SEPARATOR || !subItem:enabled }, { return true; });
-							openMenuIdx: -1;
-							openSubMenuIdx: -1;
+							:closeMenu();
 							local Function is scb: subItem:onClick;
 							scb();
 							return true;
@@ -330,15 +353,13 @@ Class of SewNode is Toolbar{
 						openSubMenuIdx: itemIdx;
 						return true;
 					});
-					openMenuIdx: -1;
-					openSubMenuIdx: -1;
+					:closeMenu();
 					local Function is cb: item:onClick;
 					cb();
 					return true;
 				});
 			});
-			openMenuIdx: -1;
-			openSubMenuIdx: -1;
+			:closeMenu();
 			return true;
 		});
 
@@ -457,18 +478,28 @@ Class of SewNode is Toolbar{
 
 	## Paints the open dropdown menu popup (and any open sub-menu) above the body layer.
 	replace Function is paintOverlay(DrawContext is ctx){
-		if({ openMenuIdx < 0 || openMenuIdx >= config:menus:length() }, { return; });
+		local Int is activeIdx: if({ openMenuIdx >= 0 }, { openMenuIdx }, { closingMenuIdx });
+		if({ activeIdx < 0 || activeIdx >= config:menus:length() }, { return; });
 		local Rect is b: bounds();
-		local MenuConfig is om: config:menus:get(index: openMenuIdx);
+		local MenuConfig is om: config:menus:get(index: activeIdx);
 		local Int is count: om:items:length();
 		if({ count <= 0 }, { return; });
 
-		local Int is dx: :menuButtonX(idx: openMenuIdx);
+		local Float is alpha: if({ hasAnim }, { anim:opacity:current }, { 1.0 });
+		local Float is offY: if({ hasAnim }, { anim:offsetY:current }, { 0.0 });
+		local Boolean is pushedVis: alpha < 0.999 || offY != 0.0;
+		if({ pushedVis }, { ctx:pushVisual(opacity: alpha, offsetY: offY); });
+
+		local Int is dx: :menuButtonX(idx: activeIdx);
 		local Int is dy: b:y + b:height;
 		local Int is dw: :dropdownWidthPx();
 		local Int is dh: :listHeightPx(list: om:items);
 
 		local Int is strokePx: theme:borderPx(scaleFactor: scale:factor);
+		DropdownPopup:shared:drawLayeredShadow(
+			ctx: ctx, theme: theme, scale: scale,
+			x: dx, y: dy, w: dw, h: dh, radius: 0
+		);
 		ctx:fillRect(x: dx, y: dy, w: dw, h: dh, color: theme:menuBg);
 		if({ strokePx > 0 }, {
 			ctx:strokeRect(x: dx, y: dy, w: dw, h: dh, color: theme:menuBorder, thickness: strokePx);
@@ -511,6 +542,10 @@ Class of SewNode is Toolbar{
 				local Int is sdx: dx + dw;
 				local Int is sdy: dy + :itemOffsetYPx(list: om:items, idx: openSubMenuIdx);
 				local Int is sdh: :listHeightPx(list: parentItem:subItems);
+				DropdownPopup:shared:drawLayeredShadow(
+					ctx: ctx, theme: theme, scale: scale,
+					x: sdx, y: sdy, w: dw, h: sdh, radius: 0
+				);
 				ctx:fillRect(x: sdx, y: sdy, w: dw, h: sdh, color: theme:menuBg);
 				if({ strokePx > 0 }, {
 					ctx:strokeRect(x: sdx, y: sdy, w: dw, h: sdh, color: theme:menuBorder, thickness: strokePx);
@@ -537,6 +572,7 @@ Class of SewNode is Toolbar{
 				});
 			});
 		});
+		if({ pushedVis }, { ctx:popVisual(); });
 	}
 
 	replace Function of String is tooltipAt(Int is x, Int is y){
@@ -552,9 +588,7 @@ Class of SewNode is Toolbar{
 
 	replace Function of Boolean is closePopupsOutside(Int is x, Int is y){
 		if({ openMenuIdx >= 0 && !:blocksPointerAt(x: x, y: y) }, {
-			openMenuIdx: -1;
-			openSubMenuIdx: -1;
-			invalidate();
+			:closeMenu();
 			return true;
 		});
 		return false;

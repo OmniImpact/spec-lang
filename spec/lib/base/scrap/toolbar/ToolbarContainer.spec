@@ -94,6 +94,11 @@ Class of SewNode is ToolbarContainer{
 		return toolbar:onOverlayPointerClickMod(x: x, y: y, mods: mods);
 	}
 
+	replace Function of Boolean is tick(Int is nowMs){
+		if({ !hasToolbar }, { return false; });
+		return toolbar:tick(nowMs: nowMs);
+	}
+
 	replace Function is paint(DrawContext is ctx){
 		if({ hasToolbar }, { toolbar:paint(ctx: ctx); });
 	}

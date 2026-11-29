@@ -10,7 +10,7 @@ Class of SewNode is TextInput{
 		['base', 'sew', SewNode],
 		['base', 'sew', Column],
 		['base', 'sew', Padding],
-		['base', 'fabric', FillStyle],
+		['base', 'fabric', [FillStyle, AnimState]],
 		['base', 'fabric', 'svg', SvgRenderer],
 		['base', 'scrap', DropdownPopup],
 		['base', 'scrap', Clickable],
@@ -64,6 +64,7 @@ Class of SewNode is TextInput{
 	Array of Clickable is acButtons: Array();
 	ScrollView is acScroll: ScrollView(child: Column(), compact: true);
 	Boolean is acOpen: false;
+	Boolean is acClosing: false;
 	Int is acHighlight: -1;
 	Int is acHover: -1;
 	Rect is acPopupRect: Rect();
@@ -360,9 +361,7 @@ Class of SewNode is TextInput{
 				:selAnchor: cursorPos;
 				:refreshAutocomplete();
 			}, {
-				:acOpen: false;
-				:acHighlight: -1;
-				:acHover: -1;
+				:closeAcPopup();
 				if({ submitOnBlur }, {
 					local Function is scb: onSubmit;
 					scb(text);
@@ -482,25 +481,48 @@ Class of SewNode is TextInput{
 		});
 	}
 
+	local Function is openAcPopup(){
+		local Boolean is wasClosed: !acOpen;
+		:acOpen: true;
+		:acClosing: false;
+		if({ wasClosed }, {
+			local AnimState is st: :ensureAnim();
+			st:opacity:animate(startVal: if({ hasAnim }, { st:opacity:current }, { 0.0 }), endVal: 1.0, durationMs: 120);
+			st:offsetY:animate(startVal: -4.0, endVal: 0.0, durationMs: 120);
+			invalidate();
+		});
+	}
+
+	local Function is closeAcPopup(){
+		:acHighlight: -1;
+		:acHover: -1;
+		if({ !acOpen }, { return; });
+		:acOpen: false;
+		:acClosing: true;
+		local AnimState is st: :ensureAnim();
+		st:opacity:animate(startVal: st:opacity:current, endVal: 0.0, durationMs: 100, onComplete: {
+			:acClosing: false;
+			invalidate();
+		});
+		st:offsetY:animate(startVal: st:offsetY:current, endVal: -3.0, durationMs: 100);
+		invalidate();
+	}
+
 	Function is refreshAutocomplete(){
 		if({ !hasAutocomplete || !focused }, {
-			:acOpen: false;
-			:acHighlight: -1;
-			:acHover: -1;
+			:closeAcPopup();
 			return;
 		});
 		local Function of Array of String is prov: autocompleteProvider;
 		local Array of String is res: prov(text);
 		:suggestions: res;
 		if({ res:length() > 0 }, {
-			:acOpen: true;
+			:openAcPopup();
 			:acHighlight: 0;
 			:acHover: -1;
 			:rebuildAcScroll();
 		}, {
-			:acOpen: false;
-			:acHighlight: -1;
-			:acHover: -1;
+			:closeAcPopup();
 		});
 	}
 
@@ -511,9 +533,7 @@ Class of SewNode is TextInput{
 		:cursorPos: text:length();
 		:selAnchor: cursorPos;
 		:scrollX: 0;
-		:acOpen: false;
-		:acHighlight: -1;
-		:acHover: -1;
+		:closeAcPopup();
 		:caretVisible: true;
 		:caretBlinkMs: 0;
 		local Function is cb: onChange;
@@ -714,9 +734,7 @@ Class of SewNode is TextInput{
 				:cursorPos: 0;
 				:selAnchor: 0;
 				:scrollX: 0;
-				:acOpen: false;
-				:acHighlight: -1;
-				:acHover: -1;
+				:closeAcPopup();
 				local Function is cb: onChange;
 				cb('');
 			});
@@ -774,14 +792,15 @@ Class of SewNode is TextInput{
 	}
 
 	replace Function of Boolean is tick(Int is nowMs){
+		local Boolean is animChanged: :stepAnim(nowMs: nowMs);
 		if({ !focused }, {
 			:caretBlinkMs: 0;
 			:caretVisible: true;
-			return false;
+			return animChanged;
 		});
 		if({ caretBlinkMs == 0 }, {
 			:caretBlinkMs: nowMs;
-			return false;
+			return animChanged;
 		});
 		if({ nowMs - caretBlinkMs >= 530 }, {
 			:caretBlinkMs: nowMs;
@@ -789,7 +808,7 @@ Class of SewNode is TextInput{
 			invalidate();
 			return true;
 		});
-		return false;
+		return animChanged;
 	}
 
 	replace Function of Boolean is onKey(Int is key, Int is mods){
@@ -824,9 +843,7 @@ Class of SewNode is TextInput{
 		if({ acOpen }, {
 			local Int is vis: suggestions:length();
 			if({ key == KeyCode:ESC }, {
-				:acOpen: false;
-				:acHighlight: -1;
-				:acHover: -1;
+				:closeAcPopup();
 				invalidate();
 				return true;
 			});
@@ -983,10 +1000,7 @@ Class of SewNode is TextInput{
 	replace Function of Boolean is closePopupsOutside(Int is x, Int is y){
 		if({ !acOpen }, { return false; });
 		if({ acPopupRect:contains(px: x, py: y) || :containsPoint(x: x, y: y) }, { return false; });
-		:acOpen: false;
-		:acHighlight: -1;
-		:acHover: -1;
-		invalidate();
+		:closeAcPopup();
 		return true;
 	}
 
@@ -1039,17 +1053,29 @@ Class of SewNode is TextInput{
 	}
 
 	replace Function is paintOverlay(DrawContext is ctx){
-		if({ !acOpen || suggestions:length() == 0 }, { return; });
+		if({ (!acOpen && !acClosing) || suggestions:length() == 0 }, { return; });
+		local Float is alpha: if({ hasAnim }, { anim:opacity:current }, { 1.0 });
+		local Float is offY: if({ hasAnim }, { anim:offsetY:current }, { 0.0 });
+		local Boolean is pushedVis: alpha < 0.999 || offY != 0.0;
+		if({ pushedVis }, { ctx:pushVisual(opacity: alpha, offsetY: offY); });
 		:layoutAcPopup(viewW: ctx:canvas:width, viewH: ctx:canvas:height);
 		local Rect is pr: acPopupRect;
-		if({ pr:width <= 0 || pr:height <= 0 }, { return; });
+		if({ pr:width <= 0 || pr:height <= 0 }, {
+			if({ pushedVis }, { ctx:popVisual(); });
+			return;
+		});
 		local Int is bw: activeTheme:panelBorderPx(scaleFactor: activeScale:factor);
 		local Int is radPx: activeScale:px(pt: activeTheme:panelCornerRadiusPt);
+		DropdownPopup:shared:drawLayeredShadow(
+			ctx: ctx, theme: activeTheme, scale: activeScale,
+			x: pr:x, y: pr:y, w: pr:width, h: pr:height, radius: radPx
+		);
 		ctx:drawStyledBox(
 			x: pr:x, y: pr:y, w: pr:width, h: pr:height,
 			bgColor: activeTheme:panelBg, borderColor: activeTheme:panelBorderColorArgb(),
 			thickness: bw, radius: radPx, style: activeTheme:panelBorderStyle
 		);
 		acScroll:paint(ctx: ctx);
+		if({ pushedVis }, { ctx:popVisual(); });
 	}
 }

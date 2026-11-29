@@ -243,6 +243,38 @@ Class is ShowcaseViewModel{
 		:notifyThemeChange();
 	}
 
+	Function is setLayeredSurfaceShadow(Boolean is enabled){
+		activeTheme:setLayeredSurfaceShadow(enabled: enabled);
+		:notifyThemeChange();
+	}
+
+	Function is setLayeredShadowBlur(Int is tenths){
+		local Float is pt: (tenths as Float) / 10.0;
+		activeTheme:layeredShadowBlurPt: if({ pt < 0.0 }, { 0.0 }, { pt });
+		:notifyThemeChange();
+	}
+
+	Function is setLayeredShadowOffsetX(Int is tenths){
+		activeTheme:layeredShadowOffsetXPt: (tenths as Float) / 10.0;
+		:notifyThemeChange();
+	}
+
+	Function is setLayeredShadowOffsetY(Int is tenths){
+		activeTheme:layeredShadowOffsetYPt: (tenths as Float) / 10.0;
+		:notifyThemeChange();
+	}
+
+	Function is setLayeredShadowSpread(Int is tenths){
+		activeTheme:layeredShadowSpreadPt: (tenths as Float) / 10.0;
+		:notifyThemeChange();
+	}
+
+	Function is setLayeredShadowColor(Color is next){
+		activeTheme:customLayeredShadowColor: true;
+		activeTheme:layeredShadowColor: next:toArgb();
+		:notifyThemeChange();
+	}
+
 	Function is selectRoute(String is routeName){
 		selectedRoute:emit(value: routeName);
 		statusText:emit(value: 'Section: ' . routeName);

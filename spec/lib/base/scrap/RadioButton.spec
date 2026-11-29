@@ -8,9 +8,7 @@ Class of SewNode is RadioButton{
 		['base', 'sys', Conditional],
 		['base', 'suit', KeyCode],
 		['base', 'sew', SewNode],
-		['base', 'fabric', Color],
-		['base', 'fabric', FillMode],
-		['base', 'fabric', FillStyle]
+		['base', 'fabric', [Color, FillMode, FillStyle, AnimTrack, AnimState]]
 	];
 
 	Boolean is selected: false;
@@ -18,6 +16,7 @@ Class of SewNode is RadioButton{
 	Boolean is enabled: true;
 	Boolean is hovered: false;
 	Boolean is focused: false;
+	AnimTrack is selectT: AnimTrack();
 	Function is onSelect: local Function(){};
 
 	replace Function is init(
@@ -32,6 +31,7 @@ Class of SewNode is RadioButton{
 		:enabled: enabled;
 		:hovered: false;
 		:focused: false;
+		:selectT: AnimTrack(initial: if({ selected }, { 1.0 }, { 0.0 }));
 		:onSelect: onSelect;
 		:tooltip: tooltip;
 	}
@@ -54,6 +54,7 @@ Class of SewNode is RadioButton{
 	Function is setSelected(Boolean is next){
 		if({ selected != next }, {
 			:selected: next;
+			:selectT:animateTo(target: if({ next }, { 1.0 }, { 0.0 }), durationMs: 140);
 			invalidate();
 		});
 	}
@@ -61,6 +62,7 @@ Class of SewNode is RadioButton{
 	local Function is selectSelf(){
 		if({ !enabled }, { return; });
 		:selected: true;
+		:selectT:animateTo(target: 1.0, durationMs: 140);
 		local Function is cb: onSelect;
 		cb();
 		invalidate();
@@ -104,27 +106,35 @@ Class of SewNode is RadioButton{
 		Boolean is selected,
 		Boolean is enabled: true,
 		Boolean is hovered: false,
-		Boolean is focused: false
+		Boolean is focused: false,
+		Float is hoverT: -1.0,
+		Float is selectT: -1.0
 	){
 		local Int is btnPx: theme:buttonBorderPx(scaleFactor: scale:factor);
-		local FillStyle is fill: theme:resolveButtonFill(enabled: enabled, selected: selected, hovered: hovered, focused: focused);
+		local Float is effHover: Conditional:if(check: { hoverT >= 0.0 }, then: { hoverT }, else: { Conditional:if(check: { hovered }, then: { 1.0 }, else: { 0.0 }) });
+		local Float is effSel: Conditional:if(check: { selectT >= 0.0 }, then: { selectT }, else: { Conditional:if(check: { selected }, then: { 1.0 }, else: { 0.0 }) });
+		local FillStyle is fill: theme:resolveButtonFillAnimated(enabled: enabled, selected: selected, hoverT: effHover, focused: focused);
 		ctx:drawStyledBoxFill(
 			x: x, y: y, w: sizePx, h: sizePx,
 			fill: fill, borderColor: theme:buttonBorderColorArgb(),
 			thickness: btnPx, radius: sizePx / 2, style: theme:buttonBorderStyle
 		);
-		Conditional:if(check: { selected }, then: {
+		Conditional:if(check: { effSel > 0.01 }, then: {
 			local Int is inset: (sizePx * 22) / 100;
 			local Int is minInset: btnPx + 1;
 			Conditional:if(check: { inset < minInset }, then: { inset: minInset; });
 			local Int is maxInset: (sizePx - 4) / 2;
 			Conditional:if(check: { maxInset < 1 }, then: { maxInset: 1; });
 			Conditional:if(check: { inset > maxInset }, then: { inset: maxInset; });
-			local Int is dotPx: sizePx - inset * 2;
+			local Int is fullDot: sizePx - inset * 2;
+			local Int is dotPx: Conditional:if(check: { effSel >= 0.999 }, then: { fullDot }, else: { ((fullDot as Float) * effSel + 0.5) as Int });
 			Conditional:if(check: { dotPx > 0 }, then: {
-				local Int is dx: x + inset;
-				local Int is dy: y + inset;
+				local Int is dx: x + (sizePx - dotPx) / 2;
+				local Int is dy: y + (sizePx - dotPx) / 2;
 				local Int is dotCol: Conditional:if(check: { enabled }, then: { theme:textPrimary }, else: { theme:textMuted });
+				Conditional:if(check: { effSel < 0.999 }, then: {
+					dotCol: Color:fromArgb(argb: dotCol):withAlpha(a: effSel):toArgb();
+				});
 				ctx:fillRoundRectStyled(
 					x: dx, y: dy, w: dotPx, h: dotPx,
 					radius: dotPx / 2,
@@ -141,10 +151,12 @@ Class of SewNode is RadioButton{
 		local Int is circPx: :circleSizePx();
 		local Int is cx: b:x;
 		local Int is cy: b:y + (b:height - circPx) / 2;
+		local Float is hT: if({ hasAnim }, { anim:hoverT:current }, { if({ hovered }, { 1.0 }, { 0.0 }) });
 		RadioButton:paintIndicator(
 			ctx: ctx, theme: activeTheme, scale: activeScale,
 			x: cx, y: cy, sizePx: circPx,
-			selected: selected, enabled: enabled, hovered: hovered, focused: focused
+			selected: selected, enabled: enabled, hovered: hovered, focused: focused,
+			hoverT: hT, selectT: selectT:current
 		);
 
 		if({ label != '' }, {
@@ -156,10 +168,18 @@ Class of SewNode is RadioButton{
 		});
 	}
 
+	replace Function of Boolean is tick(Int is nowMs){
+		local Boolean is c1: :stepAnim(nowMs: nowMs);
+		local Boolean is c2: :selectT:step(nowMs: nowMs);
+		return c1 || c2;
+	}
+
 	replace Function of Boolean is onPointerMove(Int is x, Int is y){
 		local Boolean is h: enabled && :containsPoint(x: x, y: y);
 		if({ h != hovered }, {
 			:hovered: h;
+			local AnimState is st: :ensureAnim();
+			st:hoverT:animateTo(target: if({ h }, { 1.0 }, { 0.0 }), durationMs: 110);
 			invalidate();
 			return true;
 		});
@@ -169,6 +189,8 @@ Class of SewNode is RadioButton{
 	replace Function is clearHover(){
 		if({ hovered }, {
 			:hovered: false;
+			local AnimState is st: :ensureAnim();
+			st:hoverT:animateTo(target: 0.0, durationMs: 120);
 			invalidate();
 		});
 	}

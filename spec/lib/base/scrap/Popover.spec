@@ -6,6 +6,7 @@ Class of SewNode is Popover{
 
 	merge [[String]] is using: [
 		['base', 'sew', SewNode],
+		['base', 'fabric', AnimState],
 		['base', 'scrap', DropdownPopup],
 		['base', 'scrap', ScrollView]
 	];
@@ -15,6 +16,7 @@ Class of SewNode is Popover{
 	Boolean is scrollable: true;
 	ScrollView is contentScroll: ScrollView(child: SewNode());
 	Boolean is open: false;
+	Boolean is closing: false;
 	Boolean is toggleOnAnchorClick: true;
 	Boolean is closeOnOutsideClick: false;
 	Float is padPt: 6.0;
@@ -87,22 +89,37 @@ Class of SewNode is Popover{
 	}
 
 	Function is setOpen(Boolean is next){
-		if({ open != next }, {
-			:open: next;
-			if({ open }, {
+		if({ next }, {
+			if({ !open || closing }, {
+				:closing: false;
+				:open: true;
 				:layoutPopup(viewW: lastViewW, viewH: lastViewH);
-			}, {
-				:dragging: false;
-				:gripHovered: false;
+				local AnimState is st: :ensureAnim();
+				st:opacity:animate(startVal: if({ hasAnim }, { st:opacity:current }, { 0.0 }), endVal: 1.0, durationMs: 130);
+				local Function is cb: onOpenChange;
+				cb(true);
+				invalidate();
+			});
+			return;
+		});
+		if({ open && !closing }, {
+			:closing: true;
+			:dragging: false;
+			:gripHovered: false;
+			:resizeMode: 0;
+			:hoverResizeMode: 0;
+			:clearPopupFocus();
+			local AnimState is st: :ensureAnim();
+			st:opacity:animate(startVal: st:opacity:current, endVal: 0.0, durationMs: 110, onComplete: {
+				:open: false;
+				:closing: false;
 				:dragOffsetX: 0;
 				:dragOffsetY: 0;
-				:resizeMode: 0;
-				:hoverResizeMode: 0;
 				:hasPinnedPos: false;
-				:clearPopupFocus();
+				local Function is cb: onOpenChange;
+				cb(false);
+				invalidate();
 			});
-			local Function is cb: onOpenChange;
-			cb(open);
 			invalidate();
 		});
 	}
@@ -541,7 +558,8 @@ Class of SewNode is Popover{
 	}
 
 	replace Function of Boolean is tick(Int is nowMs){
-		local Boolean is changed: anchor:tick(nowMs: nowMs);
+		local Boolean is changed: :stepAnim(nowMs: nowMs);
+		if({ anchor:tick(nowMs: nowMs) }, { changed: true; });
 		if({ open && :popupRoot():tick(nowMs: nowMs) }, { changed: true; });
 		return changed;
 	}
@@ -569,9 +587,16 @@ Class of SewNode is Popover{
 
 	replace Function is paintOverlay(DrawContext is ctx){
 		if({ !open }, { return; });
+		local Float is alpha: if({ hasAnim }, { anim:opacity:current }, { 1.0 });
+		local Boolean is pushedVis: alpha < 0.999;
+		if({ pushedVis }, { ctx:pushVisual(opacity: alpha); });
 		:layoutPopup(viewW: ctx:canvas:width, viewH: ctx:canvas:height);
 		local Int is bw: activeTheme:panelBorderPx(scaleFactor: activeScale:factor);
 		local Int is radPx: activeScale:px(pt: activeTheme:panelCornerRadiusPt);
+		DropdownPopup:shared:drawLayeredShadow(
+			ctx: ctx, theme: activeTheme, scale: activeScale,
+			x: popupRect:x, y: popupRect:y, w: popupRect:width, h: popupRect:height, radius: radPx
+		);
 		ctx:drawStyledBox(
 			x: popupRect:x, y: popupRect:y, w: popupRect:width, h: popupRect:height,
 			bgColor: activeTheme:menuBg, borderColor: activeTheme:menuBorder,
@@ -586,24 +611,8 @@ Class of SewNode is Popover{
 				});
 			});
 			ctx:fillRect(x: popupRect:x, y: popupRect:y + gh - 1, w: popupRect:width, h: 1, color: activeTheme:menuBorder);
-			local Int is dot: activeScale:px(pt: 2.0);
-			if({ dot < 2 }, { dot: 2; });
-			local Int is stepX: dot * 2;
-			local Int is stepY: dot * 2;
-			local Int is gridW: stepX * 3 + dot;
-			local Int is gridH: stepY + dot;
-			local Int is gx0: popupRect:x + (popupRect:width - gridW) / 2;
-			local Int is gy0: popupRect:y + (gh - gridH) / 2;
 			local Int is dotCol: if({ dragging || gripHovered }, { activeTheme:textPrimary }, { activeTheme:textMuted });
-			local Int is r: 0;
-			while({ r < 2 }, {
-				local Int is c: 0;
-				while({ c < 4 }, {
-					ctx:fillRect(x: gx0 + c * stepX, y: gy0 + r * stepY, w: dot, h: dot, color: dotCol);
-					c: c + 1;
-				});
-				r: r + 1;
-			});
+			Gripper:shared:drawCentered(ctx: ctx, x: popupRect:x, y: popupRect:y, w: popupRect:width, h: gh, color: dotCol, cols: 4, rows: 2);
 		});
 		:popupRoot():paint(ctx: ctx);
 		:popupRoot():paintOverlay(ctx: ctx);
@@ -629,5 +638,6 @@ Class of SewNode is Popover{
 			ctx:fillRect(x: rx - step, y: by, w: sz, h: sz, color: gCol);
 			ctx:fillRect(x: rx, y: by - step, w: sz, h: sz, color: gCol);
 		});
+		if({ pushedVis }, { ctx:popVisual(); });
 	}
 }

@@ -7,13 +7,14 @@ Class of SewNode is Switch{
 	merge [[String]] is using: [
 		['base', 'suit', KeyCode],
 		['base', 'sew', SewNode],
-		['base', 'fabric', FillStyle]
+		['base', 'fabric', [FillStyle, AnimTrack, AnimState, Color]]
 	];
 
 	Boolean is checked: false;
 	Boolean is enabled: true;
 	Boolean is hovered: false;
 	Boolean is focused: false;
+	AnimTrack is toggleT: AnimTrack();
 	Function is onToggle: local Function(Boolean is _next){};
 
 	replace Function is init(Boolean is checked: false, Boolean is enabled: true, Function is onToggle: local Function(Boolean is _next){}, String is tooltip: ''){
@@ -22,6 +23,7 @@ Class of SewNode is Switch{
 		:onToggle: onToggle;
 		:hovered: false;
 		:focused: false;
+		:toggleT: AnimTrack(initial: if({ checked }, { 1.0 }, { 0.0 }));
 		:tooltip: tooltip;
 	}
 
@@ -43,6 +45,7 @@ Class of SewNode is Switch{
 	replace Function of Boolean is onKey(Int is key, Int is mods){
 		if({ enabled && focused && (KeyCode:isEnter(key: key) || key == KeyCode:SPACE) }, {
 			:checked: !checked;
+			:toggleT:animateTo(target: if({ checked }, { 1.0 }, { 0.0 }), durationMs: 140);
 			local Function is cb: onToggle;
 			cb(checked);
 			invalidate();
@@ -54,6 +57,7 @@ Class of SewNode is Switch{
 	Function is setChecked(Boolean is next){
 		if({ checked != next }, {
 			:checked: next;
+			:toggleT:animateTo(target: if({ checked }, { 1.0 }, { 0.0 }), durationMs: 140);
 			invalidate();
 		});
 	}
@@ -75,8 +79,10 @@ Class of SewNode is Switch{
 		local Int is shOffX: activeScale:px(pt: activeTheme:buttonShadowOffsetXPt);
 		local Int is shOffY: activeScale:px(pt: activeTheme:buttonShadowOffsetYPt);
 		local Int is shCol: if({ shBlur > 0 || shOffX != 0 || shOffY != 0 }, { 1426063360 }, { 0 });
-		local FillStyle is fill: activeTheme:resolveButtonFill(
-			enabled: enabled, selected: checked, hovered: hovered, focused: focused
+		local Float is hT: if({ hasAnim }, { anim:hoverT:current }, { if({ hovered }, { 1.0 }, { 0.0 }) });
+		local Float is t: toggleT:current;
+		local FillStyle is fill: activeTheme:resolveButtonFillAnimated(
+			enabled: enabled, selected: checked, hoverT: hT, focused: focused
 		);
 		local Int is borderCol: if({ focused }, { activeTheme:textAccent }, { activeTheme:buttonBorderColorArgb() });
 		ctx:drawStyledBoxFill(
@@ -90,34 +96,59 @@ Class of SewNode is Switch{
 		local Int is sq: Math:max(a: b:height - pad * 2, b: 4);
 		local Int is innerRad: Math:min(a: radPx, b: sq / 2);
 
-		if({ checked }, {
-			local Int is rx: b:x + b:width - pad - sq;
-			local Int is ry: b:y + (b:height - sq) / 2;
+		local Int is lx: b:x + pad;
+		local Int is rx: b:x + b:width - pad - sq;
+		local Int is ky: b:y + (b:height - sq) / 2;
+		local Int is offW: Math:max(a: sq / 2, b: 3);
+		local Int is offRad: if({ innerRad > offW / 2 }, { offW / 2 }, { innerRad });
+		local Int is offStroke: if({ bw > 0 }, { bw }, { activeTheme:linePx(scaleFactor: activeScale:factor) });
+
+		if({ t >= 0.999 }, {
 			ctx:drawStyledBox(
-				x: rx, y: ry, w: sq, h: sq,
+				x: rx, y: ky, w: sq, h: sq,
 				bgColor: activeTheme:textPrimary, borderColor: activeTheme:buttonBorderColorArgb(),
 				thickness: bw, radius: innerRad, style: activeTheme:buttonBorderStyle
 			);
 		}, {
-			local Int is lx: b:x + pad;
-			local Int is ly: b:y + (b:height - sq) / 2;
-			local Int is offW: sq / 2;
-			if({ offW < 3 }, { offW: 3; });
-			local Int is offRad: if({ innerRad > offW / 2 }, { offW / 2 }, { innerRad });
-			local Int is offStroke: if({ bw > 0 }, { bw }, { activeTheme:linePx(scaleFactor: activeScale:factor) });
-			local Int is offCol: if({ hovered }, { activeTheme:textPrimary }, { activeTheme:textMuted });
-			ctx:drawStyledBox(
-				x: lx, y: ly, w: offW, h: sq,
-				bgColor: 0, borderColor: offCol, thickness: offStroke,
-				radius: offRad, style: activeTheme:buttonBorderStyle
-			);
+			if({ t <= 0.001 }, {
+				local Int is offCol: Color:fromArgb(argb: activeTheme:textMuted):mix(
+					other: Color:fromArgb(argb: activeTheme:textPrimary), t: hT
+				):toArgb();
+				ctx:drawStyledBox(
+					x: lx, y: ky, w: offW, h: sq,
+					bgColor: 0, borderColor: offCol, thickness: offStroke,
+					radius: offRad, style: activeTheme:buttonBorderStyle
+				);
+			}, {
+				local Int is kx: lx + (((rx - lx) as Float) * t + 0.5) as Int;
+				local Int is kw: offW + (((sq - offW) as Float) * t + 0.5) as Int;
+				local Int is kRad: offRad + (((innerRad - offRad) as Float) * t + 0.5) as Int;
+				local Int is fillBg: Color:fromArgb(argb: activeTheme:textPrimary):withAlpha(a: t):toArgb();
+				local Int is kStroke: offStroke + (((bw - offStroke) as Float) * t + 0.5) as Int;
+				local Int is kBorder: Color:fromArgb(argb: activeTheme:textMuted):mix(
+					other: Color:fromArgb(argb: activeTheme:buttonBorderColorArgb()), t: t
+				):toArgb();
+				ctx:drawStyledBox(
+					x: kx, y: ky, w: kw, h: sq,
+					bgColor: fillBg, borderColor: kBorder, thickness: kStroke,
+					radius: kRad, style: activeTheme:buttonBorderStyle
+				);
+			});
 		});
+	}
+
+	replace Function of Boolean is tick(Int is nowMs){
+		local Boolean is c1: :stepAnim(nowMs: nowMs);
+		local Boolean is c2: :toggleT:step(nowMs: nowMs);
+		return c1 || c2;
 	}
 
 	replace Function of Boolean is onPointerMove(Int is x, Int is y){
 		local Boolean is h: :containsPoint(x: x, y: y);
 		if({ h != hovered }, {
 			:hovered: h;
+			local AnimState is st: :ensureAnim();
+			st:hoverT:animateTo(target: if({ h }, { 1.0 }, { 0.0 }), durationMs: 110);
 			invalidate();
 			return true;
 		});
@@ -127,6 +158,8 @@ Class of SewNode is Switch{
 	replace Function is clearHover(){
 		if({ hovered }, {
 			:hovered: false;
+			local AnimState is st: :ensureAnim();
+			st:hoverT:animateTo(target: 0.0, durationMs: 120);
 			invalidate();
 		});
 	}
@@ -134,6 +167,7 @@ Class of SewNode is Switch{
 	replace Function of Boolean is onPointerClickMod(Int is x, Int is y, Int is mods: 0){
 		if({ enabled && :containsPoint(x: x, y: y) }, {
 			:checked: !checked;
+			:toggleT:animateTo(target: if({ checked }, { 1.0 }, { 0.0 }), durationMs: 140);
 			local Function is cb: onToggle;
 			cb(checked);
 			invalidate();

@@ -131,6 +131,13 @@ Class is Theme{
 	Float is buttonShadowBlurPt: 0.0;
 	Float is buttonShadowOffsetXPt: 0.0;
 	Float is buttonShadowOffsetYPt: 0.0;
+	Boolean is layeredSurfaceShadow: true;
+	Float is layeredShadowBlurPt: 0.5;
+	Float is layeredShadowOffsetXPt: 0.0;
+	Float is layeredShadowOffsetYPt: 0.5;
+	Float is layeredShadowSpreadPt: 0.5;
+	Boolean is customLayeredShadowColor: false;
+	Int is layeredShadowColor: 0;
 	Float is uiScaleFactor: 1.0;
 	Float is baseTextPt: Theme:DEFAULT_BASE_TEXT_PT;
 	Float is textTinyPt: 0.0;
@@ -348,6 +355,43 @@ Class is Theme{
 	Function is setButtonCornerRadiusPt(Float is pt){
 		:customMetrics: true;
 		:buttonCornerRadiusPt: if({ pt < 0.0 }, { 0.0 }, { if({ pt > 20.0 }, { 20.0 }, { pt }) });
+	}
+
+	Function of Int is layeredShadowColorArgb(){
+		if({ customLayeredShadowColor }, { return layeredShadowColor; });
+		return Color:fromArgb(argb: textPrimary):withAlpha(a: 0.1):toArgb();
+	}
+
+	Function of ShadowStyle is layeredSurfaceShadowStyle(){
+		if({ !layeredSurfaceShadow }, {
+			return ShadowStyle(blurPt: 0.0, offsetXPt: 0.0, offsetYPt: 0.0, spreadPt: 0.0, color: Color:fromArgb(argb: 0));
+		});
+		return ShadowStyle(
+			blurPt: layeredShadowBlurPt,
+			offsetXPt: layeredShadowOffsetXPt,
+			offsetYPt: layeredShadowOffsetYPt,
+			spreadPt: layeredShadowSpreadPt,
+			color: Color:fromArgb(argb: :layeredShadowColorArgb())
+		);
+	}
+
+	Function is setLayeredSurfaceShadow(Boolean is enabled){
+		:layeredSurfaceShadow: enabled;
+	}
+
+	Function is setLayeredShadowStyle(ShadowStyle is shadow){
+		:layeredSurfaceShadow: shadow:isActive();
+		:layeredShadowBlurPt: if({ shadow:blurPt < 0.0 }, { 0.0 }, { shadow:blurPt });
+		:layeredShadowOffsetXPt: shadow:offsetXPt;
+		:layeredShadowOffsetYPt: shadow:offsetYPt;
+		:layeredShadowSpreadPt: shadow:spreadPt;
+		:customLayeredShadowColor: true;
+		:layeredShadowColor: shadow:shadowColor:toArgb();
+	}
+
+	Function is clearLayeredShadowColor(){
+		:customLayeredShadowColor: false;
+		:layeredShadowColor: 0;
 	}
 
 	Function is setButtonShadowBlurPt(Float is pt){
@@ -643,6 +687,54 @@ Class is Theme{
 		);
 	}
 
+	## Resolves animated button fill using continuous [hoverT] and [pressT] in 0..1.
+	Function of FillStyle is resolveButtonFillAnimated(Boolean is enabled, Boolean is selected, Float is hoverT, Float is pressT: 0.0, Boolean is focused: false){
+		if({ !enabled }, {
+			return FillStyle(mode: FillMode:SOLID, colorA: Color:fromArgb(argb: toolbarBg));
+		});
+		local FillStyle is baseFill: if({ customButtonFill }, { buttonFill }, {
+			FillStyle(mode: FillMode:SOLID, colorA: Color:fromArgb(argb: menuBg))
+		});
+		if({ !selected && !focused && hoverT <= 0.001 && pressT <= 0.001 }, {
+			return baseFill;
+		});
+		local Float is bri: baseFill:brightness;
+		local Float is tint: baseFill:tintShiftDeg;
+		local Float is sat: baseFill:saturationShift;
+		if({ selected }, {
+			bri: bri + selectedBrightness;
+			tint: tint + selectedTintShiftDeg;
+			sat: sat + selectedSaturationShift;
+		});
+		if({ focused }, {
+			bri: bri + focusBrightness;
+			tint: tint + focusTintShiftDeg;
+			sat: sat + focusSaturationShift;
+		});
+		if({ hoverT > 0.001 }, {
+			bri: bri + hoverBrightness * hoverT;
+			tint: tint + hoverTintShiftDeg * hoverT;
+			sat: sat + hoverSaturationShift * hoverT;
+		});
+		if({ pressT > 0.001 }, {
+			bri: bri - 0.08 * pressT;
+		});
+		return FillStyle(
+			mode: baseFill:mode,
+			bounds: baseFill:bounds,
+			colorA: baseFill:colorA,
+			colorB: baseFill:colorB,
+			centerX: baseFill:centerX,
+			centerY: baseFill:centerY,
+			angleDeg: baseFill:angleDeg,
+			blendWidth: baseFill:blendWidth,
+			reflected: baseFill:reflected,
+			brightness: bri,
+			tintShiftDeg: tint,
+			saturationShift: sat
+		);
+	}
+
 	## Resolves the fill style for a tab item, keeping the active tab elevated/brighter
 	## and inactive tabs recessed in both light and dark themes.
 	Function of FillStyle is resolveTabFill(Boolean is active, Boolean is hovered: false){
@@ -720,6 +812,13 @@ Class is Theme{
 		:buttonShadowBlurPt: 0.0;
 		:buttonShadowOffsetXPt: 0.0;
 		:buttonShadowOffsetYPt: 0.0;
+		:layeredSurfaceShadow: true;
+		:layeredShadowBlurPt: 0.5;
+		:layeredShadowOffsetXPt: 0.0;
+		:layeredShadowOffsetYPt: 0.5;
+		:layeredShadowSpreadPt: 0.5;
+		:customLayeredShadowColor: false;
+		:layeredShadowColor: 0;
 		:deriveTokens();
 	}
 
@@ -1021,6 +1120,13 @@ Class is Theme{
 		obj:set(key: 'buttonShadowBlurPt', value: JsonNumber(rawText: buttonShadowBlurPt as String, isFloating: true));
 		obj:set(key: 'buttonShadowOffsetXPt', value: JsonNumber(rawText: buttonShadowOffsetXPt as String, isFloating: true));
 		obj:set(key: 'buttonShadowOffsetYPt', value: JsonNumber(rawText: buttonShadowOffsetYPt as String, isFloating: true));
+		obj:set(key: 'layeredSurfaceShadow', value: JsonBool(value: layeredSurfaceShadow));
+		obj:set(key: 'layeredShadowBlurPt', value: JsonNumber(rawText: layeredShadowBlurPt as String, isFloating: true));
+		obj:set(key: 'layeredShadowOffsetXPt', value: JsonNumber(rawText: layeredShadowOffsetXPt as String, isFloating: true));
+		obj:set(key: 'layeredShadowOffsetYPt', value: JsonNumber(rawText: layeredShadowOffsetYPt as String, isFloating: true));
+		obj:set(key: 'layeredShadowSpreadPt', value: JsonNumber(rawText: layeredShadowSpreadPt as String, isFloating: true));
+		obj:set(key: 'customLayeredShadowColor', value: JsonBool(value: customLayeredShadowColor));
+		obj:set(key: 'layeredShadowColor', value: JsonNumber(rawText: layeredShadowColor as String, isFloating: false));
 		obj:set(key: 'baseTextPt', value: JsonNumber(rawText: baseTextPt as String, isFloating: true));
 		obj:set(key: 'uiScaleFactor', value: JsonNumber(rawText: uiScaleFactor as String, isFloating: true));
 		obj:set(key: 'customMetrics', value: JsonBool(value: customMetrics));
@@ -1100,6 +1206,13 @@ Class is Theme{
 		:buttonShadowBlurPt: j:getFloat(obj: obj, key: 'buttonShadowBlurPt', default: buttonShadowBlurPt);
 		:buttonShadowOffsetXPt: j:getFloat(obj: obj, key: 'buttonShadowOffsetXPt', default: buttonShadowOffsetXPt);
 		:buttonShadowOffsetYPt: j:getFloat(obj: obj, key: 'buttonShadowOffsetYPt', default: buttonShadowOffsetYPt);
+		:layeredSurfaceShadow: j:getBool(obj: obj, key: 'layeredSurfaceShadow', default: layeredSurfaceShadow);
+		:layeredShadowBlurPt: j:getFloat(obj: obj, key: 'layeredShadowBlurPt', default: layeredShadowBlurPt);
+		:layeredShadowOffsetXPt: j:getFloat(obj: obj, key: 'layeredShadowOffsetXPt', default: layeredShadowOffsetXPt);
+		:layeredShadowOffsetYPt: j:getFloat(obj: obj, key: 'layeredShadowOffsetYPt', default: layeredShadowOffsetYPt);
+		:layeredShadowSpreadPt: j:getFloat(obj: obj, key: 'layeredShadowSpreadPt', default: layeredShadowSpreadPt);
+		:customLayeredShadowColor: j:getBool(obj: obj, key: 'customLayeredShadowColor', default: customLayeredShadowColor);
+		:layeredShadowColor: j:getInt(obj: obj, key: 'layeredShadowColor', default: layeredShadowColor);
 		:baseTextPt: j:getFloat(obj: obj, key: 'baseTextPt', default: baseTextPt);
 		:uiScaleFactor: j:getFloat(obj: obj, key: 'uiScaleFactor', default: uiScaleFactor);
 		:customMetrics: j:getBool(obj: obj, key: 'customMetrics', default: customMetrics);

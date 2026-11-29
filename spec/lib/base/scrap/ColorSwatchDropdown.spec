@@ -7,8 +7,7 @@ Class of SewNode is ColorSwatchDropdown{
 	merge [[String]] is using: [
 		['base', 'sew', SewNode],
 		['base', 'sew', Column],
-		['base', 'fabric', Color],
-		['base', 'fabric', FillStyle],
+		['base', 'fabric', [Color, FillStyle, AnimState]],
 		['base', 'scrap', DropdownPopup],
 		['base', 'scrap', ColorSelector],
 		['base', 'scrap', ColorSwatchHistory]
@@ -16,6 +15,7 @@ Class of SewNode is ColorSwatchDropdown{
 
 	Color is color: Color(r: 100, g: 180, b: 255);
 	Boolean is open: false;
+	Boolean is closing: false;
 	Boolean is hovered: false;
 	Boolean is focused: false;
 	Boolean is showPicker: true;
@@ -90,8 +90,7 @@ Class of SewNode is ColorSwatchDropdown{
 				:setColor(next: next);
 				local Function is cb: :onChange;
 				cb(next);
-				:open: false;
-				invalidate();
+				:closePopup();
 			}
 		);
 
@@ -205,15 +204,47 @@ Class of SewNode is ColorSwatchDropdown{
 		return false;
 	}
 
+	local Function is openPopup(){
+		:closing: false;
+		:open: true;
+		picker:setCurrentColor(next: color, hasCurrent: true);
+		:layoutPopup(viewW: lastViewW, viewH: lastViewH);
+		local AnimState is st: :ensureAnim();
+		st:opacity:animate(startVal: if({ hasAnim }, { st:opacity:current }, { 0.0 }), endVal: 1.0, durationMs: 120);
+		st:offsetY:animate(startVal: -4.0, endVal: 0.0, durationMs: 120);
+		invalidate();
+	}
+
+	local Function is closePopup(){
+		if({ !open }, { return; });
+		:open: false;
+		:closing: true;
+		local AnimState is st: :ensureAnim();
+		st:opacity:animate(startVal: st:opacity:current, endVal: 0.0, durationMs: 100, onComplete: {
+			:closing: false;
+			invalidate();
+		});
+		st:offsetY:animate(startVal: st:offsetY:current, endVal: -3.0, durationMs: 100);
+		invalidate();
+	}
+
+	replace Function of Boolean is tick(Int is nowMs){
+		local Boolean is c1: :stepAnim(nowMs: nowMs);
+		local Boolean is c2: if({ open }, { popupCol:tick(nowMs: nowMs) }, { false });
+		return c1 || c2;
+	}
+
 	replace Function of Boolean is onPointerMove(Int is x, Int is y){
 		local Boolean is h: :containsPoint(x: x, y: y);
 		local Boolean is changed: false;
 		if({ h != hovered }, {
 			:hovered: h;
+			local AnimState is st: :ensureAnim();
+			st:hoverT:animateTo(target: if({ h }, { 1.0 }, { 0.0 }), durationMs: 110);
 			invalidate();
 			changed: true;
 		});
-		if({ open }, {
+		if({ open && !closing }, {
 			if({ popupCol:onPointerMove(x: x, y: y) }, { changed: true; });
 		});
 		return changed;
@@ -222,6 +253,8 @@ Class of SewNode is ColorSwatchDropdown{
 	replace Function is clearHover(){
 		if({ hovered }, {
 			:hovered: false;
+			local AnimState is st: :ensureAnim();
+			st:hoverT:animateTo(target: 0.0, durationMs: 120);
 			invalidate();
 		});
 		popupCol:clearHover();
@@ -229,29 +262,26 @@ Class of SewNode is ColorSwatchDropdown{
 
 	replace Function of Boolean is onPointerClickMod(Int is x, Int is y, Int is mods: 0){
 		if({ :containsPoint(x: x, y: y) }, {
-			:open: !open;
-			if({ open }, {
-				picker:setCurrentColor(next: color, hasCurrent: true);
-				:layoutPopup(viewW: lastViewW, viewH: lastViewH);
+			if({ open && !closing }, {
+				:closePopup();
+			}, {
+				:openPopup();
 			});
-			invalidate();
 			return true;
 		});
-		if({ open }, {
+		if({ open && !closing }, {
 			if({ popupRect:contains(px: x, py: y) }, {
 				return popupCol:onPointerClickMod(x: x, y: y, mods: mods);
 			});
-			:open: false;
-			invalidate();
+			:closePopup();
 			return true;
 		});
 		return false;
 	}
 
 	replace Function of Boolean is closePopupsOutside(Int is x, Int is y){
-		if({ open && !:blocksPointerAt(x: x, y: y) }, {
-			:open: false;
-			invalidate();
+		if({ open && !closing && !:blocksPointerAt(x: x, y: y) }, {
+			:closePopup();
 			return true;
 		});
 		return false;
@@ -324,9 +354,10 @@ Class of SewNode is ColorSwatchDropdown{
 		local Rect is b: bounds();
 		if({ b:width <= 0 || b:height <= 0 }, { return; });
 		local Int is bw: activeTheme:buttonBorderPx(scaleFactor: activeScale:factor);
+		local Float is hT: if({ hasAnim }, { anim:hoverT:current }, { if({ hovered }, { 1.0 }, { 0.0 }) });
 		DropdownPopup:shared:paintButtonBox(
 			ctx: ctx, theme: activeTheme, scale: activeScale, bounds: b,
-			selected: open, hovered: hovered, focused: focused
+			selected: open && !closing, hovered: hovered, focused: focused, hoverT: hT
 		);
 		local Int is pad: activeScale:px(pt: activeTheme:paddingPt);
 		local Int is sw: b:height - pad * 2;
@@ -359,15 +390,24 @@ Class of SewNode is ColorSwatchDropdown{
 	}
 
 	replace Function is paintOverlay(DrawContext is ctx){
-		if({ !open }, { return; });
+		if({ !open && !closing }, { return; });
+		local Float is alpha: if({ hasAnim }, { anim:opacity:current }, { 1.0 });
+		local Float is offY: if({ hasAnim }, { anim:offsetY:current }, { 0.0 });
+		local Boolean is pushedVis: alpha < 0.999 || offY != 0.0;
+		if({ pushedVis }, { ctx:pushVisual(opacity: alpha, offsetY: offY); });
 		:layoutPopup(viewW: ctx:canvas:width, viewH: ctx:canvas:height);
 		local Int is bw: activeTheme:panelBorderPx(scaleFactor: activeScale:factor);
 		local Int is radPx: activeScale:px(pt: activeTheme:panelCornerRadiusPt);
+		DropdownPopup:shared:drawLayeredShadow(
+			ctx: ctx, theme: activeTheme, scale: activeScale,
+			x: popupRect:x, y: popupRect:y, w: popupRect:width, h: popupRect:height, radius: radPx
+		);
 		ctx:drawStyledBox(
 			x: popupRect:x, y: popupRect:y, w: popupRect:width, h: popupRect:height,
 			bgColor: activeTheme:menuBg, borderColor: activeTheme:menuBorder,
 			thickness: bw, radius: radPx, style: activeTheme:panelBorderStyle
 		);
 		popupCol:paint(ctx: ctx);
+		if({ pushedVis }, { ctx:popVisual(); });
 	}
 }

@@ -5,7 +5,7 @@ Class of SewNode is ListView{
 	replace [String] is namespace: ['base', 'scrap'];
 
 	merge [[String]] is using: [
-		['base', 'fabric', FillStyle],
+		['base', 'fabric', [FillStyle, AnimTrack]],
 		['base', 'suit', KeyCode],
 		['base', 'sew', SewNode],
 		['base', 'scrap', DragDropState]
@@ -28,6 +28,7 @@ Class of SewNode is ListView{
 	Int is maxScrollY: 0;
 	Int is dragIdx: -1;
 	Int is dragTargetIdx: -1;
+	Array of AnimTrack is rowOffsets: Array();
 	Int is dragStartY: 0;
 	Boolean is dragMoved: false;
 
@@ -134,6 +135,42 @@ Class of SewNode is ListView{
 				});
 			});
 		});
+
+		local Int is rh: :rowHeightPx();
+		local Array of AnimTrack is nextOffs: Array();
+		local Int is ai: 0;
+		while({ ai < n }, {
+			local AnimTrack is tr: AnimTrack();
+			local Int is oldPos: ai;
+			if({ ai == toIdx }, {
+				oldPos: fromIdx;
+			}, {
+				if({ fromIdx < toIdx && ai >= fromIdx && ai < toIdx }, {
+					oldPos: ai + 1;
+				}, {
+					if({ fromIdx > toIdx && ai > toIdx && ai <= fromIdx }, {
+						oldPos: ai - 1;
+					});
+				});
+			});
+			local Float is dy: ((oldPos - ai) * rh) as Float;
+			if({ dy != 0.0 }, {
+				tr:animate(startVal: dy, endVal: 0.0, durationMs: 180);
+			});
+			nextOffs:add(item: tr);
+			ai: ai + 1;
+		});
+		:rowOffsets: nextOffs;
+	}
+
+	replace Function of Boolean is tick(Int is nowMs){
+		local Boolean is changed: :stepAnim(nowMs: nowMs);
+		local Int is i: 0;
+		while({ i < rowOffsets:length() }, {
+			if({ rowOffsets:get(index: i):step(nowMs: nowMs) }, { changed: true; });
+			i: i + 1;
+		});
+		return changed;
 	}
 
 	replace Function of Size is measure(Constraints is c){
@@ -201,16 +238,19 @@ Class of SewNode is ListView{
 		local Int is padX: activeScale:px(pt: activeTheme:paddingPt);
 		local Int is gripW: if({ reorderable }, { activeScale:px(pt: 16.0) }, { 0 });
 		local Int is divPx: activeTheme:dividerPx(scaleFactor: activeScale:factor);
-		local Int is dotSz: activeScale:px(pt: 2.0);
-		if({ dotSz < 2 }, { dotSz: 2; });
-		local Int is dotGap: dotSz + 2;
+		local Int is gripH: Gripper:shared:gridHeightPx(rows: 3);
 
 		local Int is n: items:length();
-		local Int is i: if({ rh > 0 && scrollY > 0 }, { scrollY / rh }, { 0 });
+		local Boolean is hasRowAnim: rowOffsets:length() == n;
+		local Int is i: if({ rh > 0 && scrollY > 0 && !hasRowAnim }, { scrollY / rh }, { 0 });
 		if({ i < 0 }, { i: 0; });
 		while({ i < n }, {
-			local Int is ry: clipY + i * rh - scrollY;
-			if({ ry >= clipY + clipH }, { i: n; }, {
+			local Int is offY: if({ hasRowAnim }, {
+				local AnimTrack is tr: rowOffsets:get(index: i);
+				tr:current as Int
+			}, { 0 });
+			local Int is ry: clipY + i * rh - scrollY + offY;
+			if({ ry >= clipY + clipH && !hasRowAnim }, { i: n; }, {
 			if({ ry + rh > clipY }, {
 				local Boolean is isSel: i == selectedIndex;
 				local Boolean is isHov: i == hoverIdx;
@@ -230,17 +270,9 @@ Class of SewNode is ListView{
 				});
 				if({ reorderable }, {
 					local Int is gx: clipX + padX / 2;
-					local Int is gy: ry + (rh - (dotSz * 3 + 4)) / 2;
+					local Int is gy: ry + (rh - gripH) / 2;
 					local Int is gripCol: if({ isSel || isHov }, { activeTheme:textPrimary }, { activeTheme:textMuted });
-					local Int is gr: 0;
-					while({ gr < 3 }, {
-						local Int is gc: 0;
-						while({ gc < 2 }, {
-							ctx:fillRect(x: gx + gc * dotGap, y: gy + gr * dotGap, w: dotSz, h: dotSz, color: gripCol);
-							gc: gc + 1;
-						});
-						gr: gr + 1;
-					});
+					Gripper:shared:draw(ctx: ctx, x: gx, y: gy, color: gripCol);
 				});
 				local Int is textX: clipX + padX + gripW;
 				local Int is textY: ry + (rh - fontPx) / 2;

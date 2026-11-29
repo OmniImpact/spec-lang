@@ -120,6 +120,12 @@ Class of SewNode is ScrapButton{
 		return inner:onPointerClickMod(x: x, y: y, mods: mods);
 	}
 
+	replace Function of Boolean is tick(Int is nowMs){
+		local Boolean is selfTick: :stepAnim(nowMs: nowMs);
+		local Boolean is innerTick: inner:tick(nowMs: nowMs);
+		return selfTick || innerTick;
+	}
+
 	replace Function of CursorShape is cursorAt(Int is x, Int is y){
 		return inner:cursorAt(x: x, y: y);
 	}

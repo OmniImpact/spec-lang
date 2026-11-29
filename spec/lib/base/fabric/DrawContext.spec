@@ -38,6 +38,22 @@ Class is DrawContext{
 	Array of Int is clipStackY: Array();
 	Array of Int is clipStackW: Array();
 	Array of Int is clipStackH: Array();
+	Boolean is hasVisual: false;
+	Float is visOpacity: 1.0;
+	Float is visOffsetX: 0.0;
+	Float is visOffsetY: 0.0;
+	Float is visScaleX: 1.0;
+	Float is visScaleY: 1.0;
+	Float is visAnchorX: 0.0;
+	Float is visAnchorY: 0.0;
+	Array of Boolean is visStackHas: Array();
+	Array of Float is visStackOp: Array();
+	Array of Float is visStackOx: Array();
+	Array of Float is visStackOy: Array();
+	Array of Float is visStackSx: Array();
+	Array of Float is visStackSy: Array();
+	Array of Float is visStackAx: Array();
+	Array of Float is visStackAy: Array();
 
 	replace Function is init(SuitCanvas is canvas){
 		:canvas: canvas;
@@ -47,6 +63,14 @@ Class is DrawContext{
 		:clipStackY: Array();
 		:clipStackW: Array();
 		:clipStackH: Array();
+		:hasVisual: false;
+		:visOpacity: 1.0;
+		:visOffsetX: 0.0;
+		:visOffsetY: 0.0;
+		:visScaleX: 1.0;
+		:visScaleY: 1.0;
+		:visAnchorX: 0.0;
+		:visAnchorY: 0.0;
 	}
 
 	## Rebinds this context to [canvas] and resets clip state without allocating a new context.
@@ -58,6 +82,102 @@ Class is DrawContext{
 		:clipStackY: Array();
 		:clipStackW: Array();
 		:clipStackH: Array();
+		:hasVisual: false;
+		:visOpacity: 1.0;
+		:visOffsetX: 0.0;
+		:visOffsetY: 0.0;
+		:visScaleX: 1.0;
+		:visScaleY: 1.0;
+		:visAnchorX: 0.0;
+		:visAnchorY: 0.0;
+	}
+
+	## Pushes a visual transform/opacity layer onto this context (for paint-time animations).
+	Function is pushVisual(
+		Float is opacity: 1.0,
+		Float is offsetX: 0.0,
+		Float is offsetY: 0.0,
+		Float is scaleX: 1.0,
+		Float is scaleY: 1.0,
+		Float is anchorX: 0.0,
+		Float is anchorY: 0.0
+	){
+		visStackHas:add(item: hasVisual);
+		visStackOp:add(item: visOpacity);
+		visStackOx:add(item: visOffsetX);
+		visStackOy:add(item: visOffsetY);
+		visStackSx:add(item: visScaleX);
+		visStackSy:add(item: visScaleY);
+		visStackAx:add(item: visAnchorX);
+		visStackAy:add(item: visAnchorY);
+		:visOpacity: visOpacity * Math:clamp01(val: opacity);
+		:visOffsetX: visOffsetX + offsetX;
+		:visOffsetY: visOffsetY + offsetY;
+		:visScaleX: visScaleX * scaleX;
+		:visScaleY: visScaleY * scaleY;
+		:visAnchorX: anchorX;
+		:visAnchorY: anchorY;
+		:hasVisual: visOpacity < 0.999 || visOffsetX != 0.0 || visOffsetY != 0.0 || visScaleX != 1.0 || visScaleY != 1.0;
+	}
+
+	## Restores the previous visual transform/opacity layer.
+	Function is popVisual(){
+		local Int is n: visStackHas:length();
+		if({ n <= 0 }, {
+			:hasVisual: false;
+			:visOpacity: 1.0;
+			:visOffsetX: 0.0;
+			:visOffsetY: 0.0;
+			:visScaleX: 1.0;
+			:visScaleY: 1.0;
+			return;
+		});
+		local Int is last: n - 1;
+		:hasVisual: visStackHas:get(index: last);
+		:visOpacity: visStackOp:get(index: last);
+		:visOffsetX: visStackOx:get(index: last);
+		:visOffsetY: visStackOy:get(index: last);
+		:visScaleX: visStackSx:get(index: last);
+		:visScaleY: visStackSy:get(index: last);
+		:visAnchorX: visStackAx:get(index: last);
+		:visAnchorY: visStackAy:get(index: last);
+		visStackHas:pop();
+		visStackOp:pop();
+		visStackOx:pop();
+		visStackOy:pop();
+		visStackSx:pop();
+		visStackSy:pop();
+		visStackAx:pop();
+		visStackAy:pop();
+	}
+
+	local Function of Int is txX(Int is x){
+		if({ !hasVisual }, { return x; });
+		local Float is v: visAnchorX + ((x as Float) - visAnchorX) * visScaleX + visOffsetX;
+		return if({ v >= 0.0 }, { (v + 0.5) as Int }, { (v - 0.5) as Int });
+	}
+
+	local Function of Int is txY(Int is y){
+		if({ !hasVisual }, { return y; });
+		local Float is v: visAnchorY + ((y as Float) - visAnchorY) * visScaleY + visOffsetY;
+		return if({ v >= 0.0 }, { (v + 0.5) as Int }, { (v - 0.5) as Int });
+	}
+
+	local Function of Int is txW(Int is w){
+		if({ !hasVisual || visScaleX == 1.0 }, { return w; });
+		local Int is v: (((w as Float) * visScaleX) + 0.5) as Int;
+		return if({ w > 0 && v < 1 }, { 1 }, { v });
+	}
+
+	local Function of Int is txH(Int is h){
+		if({ !hasVisual || visScaleY == 1.0 }, { return h; });
+		local Int is v: (((h as Float) * visScaleY) + 0.5) as Int;
+		return if({ h > 0 && v < 1 }, { 1 }, { v });
+	}
+
+	local Function of Int is txColor(Int is color){
+		if({ !hasVisual || visOpacity >= 0.999 }, { return color; });
+		return :scaleColorAlpha(color: color, cov: visOpacity);
 	}
 
 	## Returns the process-wide shared default system `Font` (lazily loaded once).
@@ -81,10 +201,10 @@ Class is DrawContext{
 		clipStackY:add(item: clipY);
 		clipStackW:add(item: clipW);
 		clipStackH:add(item: clipH);
-		local Int is nx: x;
-		local Int is ny: y;
-		local Int is nw: w;
-		local Int is nh: h;
+		local Int is nx: :txX(x: x);
+		local Int is ny: :txY(y: y);
+		local Int is nw: :txW(w: w);
+		local Int is nh: :txH(h: h);
 		if({ hasClip }, {
 			local Int is nx2: nx + nw;
 			local Int is ny2: ny + nh;
@@ -192,10 +312,11 @@ Class is DrawContext{
 
 	## Fills an axis-aligned rectangle (respecting active clip bounds).
 	Function is fillRect(Int is x, Int is y, Int is w, Int is h, Int is color){
-		local Int is rx: x;
-		local Int is ry: y;
-		local Int is rw: w;
-		local Int is rh: h;
+		local Int is rx: :txX(x: x);
+		local Int is ry: :txY(y: y);
+		local Int is rw: :txW(w: w);
+		local Int is rh: :txH(h: h);
+		local Int is effColor: :txColor(color: color);
 		if({ hasClip }, {
 			local Int is x2: rx + rw;
 			local Int is y2: ry + rh;
@@ -209,18 +330,18 @@ Class is DrawContext{
 			rh: y2 - ry;
 		});
 		if({ rw <= 0 || rh <= 0 }, { return; });
-		local Int is srcA: (color >> 24) & 255;
+		local Int is srcA: (effColor >> 24) & 255;
 		if({ srcA == 0 }, { return; });
 		if({ srcA >= 255 }, {
-			canvas:fillRect(x: rx, y: ry, w: rw, h: rh, color: color);
+			canvas:fillRect(x: rx, y: ry, w: rw, h: rh, color: effColor);
 			return;
 		});
 		local Int is pixelsPtr: canvas:pixelsAddr();
 		if({ pixelsPtr == 0 }, { return; });
 		local Int is bw: canvas:width;
-		local Int is srcR: (color >> 16) & 255;
-		local Int is srcG: (color >> 8) & 255;
-		local Int is srcB: color & 255;
+		local Int is srcR: (effColor >> 16) & 255;
+		local Int is srcG: (effColor >> 8) & 255;
+		local Int is srcB: effColor & 255;
 		local Int is invA: 255 - srcA;
 		local Int is py: ry;
 		while({ py < ry + rh }, {
@@ -839,8 +960,15 @@ Class is DrawContext{
 		:strokeRoundRectSplit(x: x, y: y, w: w, h: h, radius: radius, topLeftColor: color, botRightColor: color, thickness: thickness, thicknessF: thicknessF);
 	}
 
-	## Draws a soft drop shadow for a rounded rectangle with offset and blur radius (9-slice + 4-way symmetric corner SDF).
-	Function is drawShadow(Int is x, Int is y, Int is w, Int is h, Int is radius: 0, Int is offsetX: 0, Int is offsetY: 4, Int is blurRadius: 8, Int is color: 1426063360){
+	## Draws a soft drop shadow for a rounded rectangle with offset, spread, and blur radius (9-slice + 4-way symmetric corner SDF).
+	Function is drawShadow(Int is x, Int is y, Int is w, Int is h, Int is radius: 0, Int is offsetX: 0, Int is offsetY: 4, Int is blurRadius: 8, Int is color: 1426063360, Int is spread: 0){
+		if({ spread != 0 }, {
+			local Int is ew: w + spread * 2;
+			local Int is eh: h + spread * 2;
+			local Int is er: if({ radius > 0 }, { Math:max(a: 0, b: radius + spread) }, { 0 });
+			:drawShadow(x: x - spread, y: y - spread, w: ew, h: eh, radius: er, offsetX: offsetX, offsetY: offsetY, blurRadius: blurRadius, color: color, spread: 0);
+			return;
+		});
 		if({ w <= 0 || h <= 0 || color == 0 }, { return; });
 		local Int is sx: x + offsetX;
 		local Int is sy: y + offsetY;
@@ -1090,6 +1218,7 @@ Class is DrawContext{
 		Int is shadowOffsetY: 0,
 		Int is shadowBlur: 0,
 		Int is shadowColor: 1426063360,
+		Int is shadowSpread: 0,
 		Int is innerShadowOffsetX: 0,
 		Int is innerShadowOffsetY: 0,
 		Int is innerShadowBlur: 0,
@@ -1097,8 +1226,8 @@ Class is DrawContext{
 		Float is thicknessF: -1.0
 	){
 		if({ w <= 0 || h <= 0 }, { return; });
-		if({ shadowColor != 0 && (shadowBlur > 0 || shadowOffsetX != 0 || shadowOffsetY != 0) }, {
-			:drawShadow(x: x, y: y, w: w, h: h, radius: radius, offsetX: shadowOffsetX, offsetY: shadowOffsetY, blurRadius: shadowBlur, color: shadowColor);
+		if({ shadowColor != 0 && (shadowBlur > 0 || shadowOffsetX != 0 || shadowOffsetY != 0 || shadowSpread != 0) }, {
+			:drawShadow(x: x, y: y, w: w, h: h, radius: radius, offsetX: shadowOffsetX, offsetY: shadowOffsetY, blurRadius: shadowBlur, color: shadowColor, spread: shadowSpread);
 		});
 		local Float is tEff: if({ thicknessF >= 0.0 }, { thicknessF }, { thickness as Float });
 		local Boolean is hasBorder: tEff > 0.0 && borderColor != 0 && style != StrokeStyle:NONE;
@@ -1180,6 +1309,7 @@ Class is DrawContext{
 		Int is shadowOffsetY: 0,
 		Int is shadowBlur: 0,
 		Int is shadowColor: 1426063360,
+		Int is shadowSpread: 0,
 		Int is innerShadowOffsetX: 0,
 		Int is innerShadowOffsetY: 0,
 		Int is innerShadowBlur: 0,
@@ -1187,8 +1317,8 @@ Class is DrawContext{
 		Float is thicknessF: -1.0
 	){
 		if({ w <= 0 || h <= 0 }, { return; });
-		if({ shadowColor != 0 && (shadowBlur > 0 || shadowOffsetX != 0 || shadowOffsetY != 0) }, {
-			:drawShadow(x: x, y: y, w: w, h: h, radius: radius, offsetX: shadowOffsetX, offsetY: shadowOffsetY, blurRadius: shadowBlur, color: shadowColor);
+		if({ shadowColor != 0 && (shadowBlur > 0 || shadowOffsetX != 0 || shadowOffsetY != 0 || shadowSpread != 0) }, {
+			:drawShadow(x: x, y: y, w: w, h: h, radius: radius, offsetX: shadowOffsetX, offsetY: shadowOffsetY, blurRadius: shadowBlur, color: shadowColor, spread: shadowSpread);
 		});
 		local Float is tEff: if({ thicknessF >= 0.0 }, { thicknessF }, { thickness as Float });
 		local Boolean is hasBorder: tEff > 0.0 && borderColor != 0 && style != StrokeStyle:NONE;
@@ -1359,15 +1489,22 @@ Class is DrawContext{
 		if({ !f:isLoaded() }, { return 0; });
 		local Boolean is hasBold: if({ mono }, { DrawContext:sharedMonoBoldFont:isLoaded() }, { DrawContext:sharedBoldFont:isLoaded() });
 		local Float is wOverride: if({ bold && !hasBold }, { 0.75 }, { -1.0 });
+		local Int is effPxH: pixelHeight;
+		if({ hasVisual && (visScaleX != 1.0 || visScaleY != 1.0) }, {
+			effPxH: (((pixelHeight as Float) * ((visScaleX + visScaleY) * 0.5)) + 0.5) as Int;
+			if({ effPxH < 1 }, { effPxH: 1; });
+		});
+		local Int is effColor: :txColor(color: color);
+		if({ ((effColor >> 24) & 255) == 0 }, { return 0; });
 		f:drawText(
 			pixelsAddr: canvas:pixelsAddr(),
 			bufW: canvas:width,
 			bufH: canvas:height,
-			x: x,
-			y: y,
+			x: :txX(x: x),
+			y: :txY(y: y),
 			text: text,
-			pixelHeight: pixelHeight,
-			argbColor: color,
+			pixelHeight: effPxH,
+			argbColor: effColor,
 			weight: wOverride,
 			clipX: if({ hasClip }, { clipX }, { 0 }),
 			clipY: if({ hasClip }, { clipY }, { 0 }),
@@ -1383,15 +1520,22 @@ Class is DrawContext{
 		if({ !f:isLoaded() }, { return; });
 		local Boolean is hasBold: if({ mono }, { DrawContext:sharedMonoBoldFont:isLoaded() }, { DrawContext:sharedBoldFont:isLoaded() });
 		local Float is wOverride: if({ bold && !hasBold }, { 0.75 }, { -1.0 });
+		local Int is effPxH: pixelHeight;
+		if({ hasVisual && (visScaleX != 1.0 || visScaleY != 1.0) }, {
+			effPxH: (((pixelHeight as Float) * ((visScaleX + visScaleY) * 0.5)) + 0.5) as Int;
+			if({ effPxH < 1 }, { effPxH: 1; });
+		});
+		local Int is effColor: :txColor(color: color);
+		if({ ((effColor >> 24) & 255) == 0 }, { return 0; });
 		f:drawText(
 			pixelsAddr: canvas:pixelsAddr(),
 			bufW: canvas:width,
 			bufH: canvas:height,
-			x: x,
-			y: y,
+			x: :txX(x: x),
+			y: :txY(y: y),
 			text: text,
-			pixelHeight: pixelHeight,
-			argbColor: color,
+			pixelHeight: effPxH,
+			argbColor: effColor,
 			weight: wOverride,
 			clipX: if({ hasClip }, { clipX }, { 0 }),
 			clipY: if({ hasClip }, { clipY }, { 0 }),

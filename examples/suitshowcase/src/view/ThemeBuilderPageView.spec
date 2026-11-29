@@ -115,6 +115,12 @@ Class is ThemeBuilderPageView{
 	Slider is buttonShadowSlider: Slider();
 	Slider is buttonShadowXSlider: Slider();
 	Slider is buttonShadowYSlider: Slider();
+	Checkbox is layeredShadowCheck: Checkbox();
+	Slider is layeredShadowBlurSlider: Slider();
+	Slider is layeredShadowXSlider: Slider();
+	Slider is layeredShadowYSlider: Slider();
+	Slider is layeredShadowSpreadSlider: Slider();
+	ColorSwatchDropdown is layeredShadowColorSwatch: ColorSwatchDropdown();
 	TextEmitter is panelThickLabel: TextEmitter(initial: '1.0 pt');
 	TextEmitter is panelRadiusLabel: TextEmitter(initial: '0.0 pt');
 	TextEmitter is panelShadowLabel: TextEmitter(initial: '0.0 pt');
@@ -129,6 +135,10 @@ Class is ThemeBuilderPageView{
 	TextEmitter is buttonShadowLabel: TextEmitter(initial: '0.0 pt');
 	TextEmitter is buttonShadowXLabel: TextEmitter(initial: '0.0 pt');
 	TextEmitter is buttonShadowYLabel: TextEmitter(initial: '0.0 pt');
+	TextEmitter is layeredShadowBlurLabel: TextEmitter(initial: '0.5 pt');
+	TextEmitter is layeredShadowXLabel: TextEmitter(initial: '0.0 pt');
+	TextEmitter is layeredShadowYLabel: TextEmitter(initial: '0.5 pt');
+	TextEmitter is layeredShadowSpreadLabel: TextEmitter(initial: '0.5 pt');
 	Slider is alphaSlider: Slider();
 	TextEmitter is alphaLabel: TextEmitter(initial: '100%');
 	DecoratedTextInput is baseTextInput: DecoratedTextInput();
@@ -250,6 +260,16 @@ Class is ThemeBuilderPageView{
 		:buttonShadowSlider: Slider(minVal: 0, maxVal: 140, value: vm:toTenths(pt: vm:activeTheme:buttonShadowBlurPt), minWidthPt: 110.0, onChange: local Function(Int is v){ vm:setButtonShadowBlur(tenths: v); });
 		:buttonShadowXSlider: Slider(minVal: -120, maxVal: 120, value: vm:toTenths(pt: vm:activeTheme:buttonShadowOffsetXPt), minWidthPt: 110.0, onChange: local Function(Int is v){ vm:setButtonShadowOffsetX(tenths: v); });
 		:buttonShadowYSlider: Slider(minVal: -120, maxVal: 120, value: vm:toTenths(pt: vm:activeTheme:buttonShadowOffsetYPt), minWidthPt: 110.0, onChange: local Function(Int is v){ vm:setButtonShadowOffsetY(tenths: v); });
+		:layeredShadowCheck: Checkbox(checked: vm:activeTheme:layeredSurfaceShadow, label: 'Enabled', onToggle: local Function(Boolean is next){ vm:setLayeredSurfaceShadow(enabled: next); });
+		:layeredShadowBlurSlider: Slider(minVal: 0, maxVal: 140, value: vm:toTenths(pt: vm:activeTheme:layeredShadowBlurPt), minWidthPt: 110.0, onChange: local Function(Int is v){ vm:setLayeredShadowBlur(tenths: v); });
+		:layeredShadowXSlider: Slider(minVal: -120, maxVal: 120, value: vm:toTenths(pt: vm:activeTheme:layeredShadowOffsetXPt), minWidthPt: 110.0, onChange: local Function(Int is v){ vm:setLayeredShadowOffsetX(tenths: v); });
+		:layeredShadowYSlider: Slider(minVal: -120, maxVal: 120, value: vm:toTenths(pt: vm:activeTheme:layeredShadowOffsetYPt), minWidthPt: 110.0, onChange: local Function(Int is v){ vm:setLayeredShadowOffsetY(tenths: v); });
+		:layeredShadowSpreadSlider: Slider(minVal: -60, maxVal: 100, value: vm:toTenths(pt: vm:activeTheme:layeredShadowSpreadPt), minWidthPt: 110.0, onChange: local Function(Int is v){ vm:setLayeredShadowSpread(tenths: v); });
+		:layeredShadowColorSwatch: ColorSwatchDropdown(
+			color: Color:fromArgb(argb: vm:activeTheme:layeredShadowColorArgb()),
+			showAlpha: true,
+			onChange: local Function(Color is next){ vm:setLayeredShadowColor(next: next); }
+		);
 		panelThickLabel:emit(value: vm:tenthsLabel(tenths: vm:toTenths(pt: vm:activeTheme:panelBorderThicknessPt)));
 		panelRadiusLabel:emit(value: vm:tenthsLabel(tenths: vm:toTenths(pt: vm:activeTheme:panelCornerRadiusPt)));
 		panelShadowLabel:emit(value: vm:tenthsLabel(tenths: vm:toTenths(pt: vm:activeTheme:panelShadowBlurPt)));
@@ -264,6 +284,10 @@ Class is ThemeBuilderPageView{
 		buttonShadowLabel:emit(value: vm:tenthsLabel(tenths: vm:toTenths(pt: vm:activeTheme:buttonShadowBlurPt)));
 		buttonShadowXLabel:emit(value: vm:tenthsLabel(tenths: vm:toTenths(pt: vm:activeTheme:buttonShadowOffsetXPt)));
 		buttonShadowYLabel:emit(value: vm:tenthsLabel(tenths: vm:toTenths(pt: vm:activeTheme:buttonShadowOffsetYPt)));
+		layeredShadowBlurLabel:emit(value: vm:tenthsLabel(tenths: vm:toTenths(pt: vm:activeTheme:layeredShadowBlurPt)));
+		layeredShadowXLabel:emit(value: vm:tenthsLabel(tenths: vm:toTenths(pt: vm:activeTheme:layeredShadowOffsetXPt)));
+		layeredShadowYLabel:emit(value: vm:tenthsLabel(tenths: vm:toTenths(pt: vm:activeTheme:layeredShadowOffsetYPt)));
+		layeredShadowSpreadLabel:emit(value: vm:tenthsLabel(tenths: vm:toTenths(pt: vm:activeTheme:layeredShadowSpreadPt)));
 		surfCXLabel:emit(value: (vm:surfCenterXPct as String) . '%');
 		surfCYLabel:emit(value: (vm:surfCenterYPct as String) . '%');
 		surfAngLabel:emit(value: (vm:surfAngleDeg as String) . ' deg');
@@ -734,6 +758,22 @@ Class is ThemeBuilderPageView{
 							Label(text: 'Thickness'), dividerThickSlider, TextScrap(text: dividerThickLabel, muted: true)
 						])
 					)
+				),
+				Frame(
+					title: 'Layered Surface Shadow',
+					child: Grid(
+						columns: 3,
+						colGapPt: 8.0,
+						rowGapPt: 6.0,
+						children: Array([
+							Label(text: 'Shadow'), layeredShadowCheck, Label(text: ''),
+							Label(text: 'Color'), layeredShadowColorSwatch, Label(text: ''),
+							Label(text: 'Blur'), layeredShadowBlurSlider, TextScrap(text: layeredShadowBlurLabel, muted: true),
+							Label(text: 'Offset X'), layeredShadowXSlider, TextScrap(text: layeredShadowXLabel, muted: true),
+							Label(text: 'Offset Y'), layeredShadowYSlider, TextScrap(text: layeredShadowYLabel, muted: true),
+							Label(text: 'Spread'), layeredShadowSpreadSlider, TextScrap(text: layeredShadowSpreadLabel, muted: true)
+						])
+					)
 				)
 			])
 		);
@@ -841,6 +881,12 @@ Class is ThemeBuilderPageView{
 		buttonShadowSlider:setValue(next: vm:toTenths(pt: vm:activeTheme:buttonShadowBlurPt));
 		buttonShadowXSlider:setValue(next: vm:toTenths(pt: vm:activeTheme:buttonShadowOffsetXPt));
 		buttonShadowYSlider:setValue(next: vm:toTenths(pt: vm:activeTheme:buttonShadowOffsetYPt));
+		layeredShadowCheck:setChecked(next: vm:activeTheme:layeredSurfaceShadow);
+		layeredShadowBlurSlider:setValue(next: vm:toTenths(pt: vm:activeTheme:layeredShadowBlurPt));
+		layeredShadowXSlider:setValue(next: vm:toTenths(pt: vm:activeTheme:layeredShadowOffsetXPt));
+		layeredShadowYSlider:setValue(next: vm:toTenths(pt: vm:activeTheme:layeredShadowOffsetYPt));
+		layeredShadowSpreadSlider:setValue(next: vm:toTenths(pt: vm:activeTheme:layeredShadowSpreadPt));
+		layeredShadowColorSwatch:setColor(next: Color:fromArgb(argb: vm:activeTheme:layeredShadowColorArgb()));
 		panelThickLabel:emit(value: vm:tenthsLabel(tenths: vm:toTenths(pt: vm:activeTheme:panelBorderThicknessPt)));
 		panelRadiusLabel:emit(value: vm:tenthsLabel(tenths: vm:toTenths(pt: vm:activeTheme:panelCornerRadiusPt)));
 		panelShadowLabel:emit(value: vm:tenthsLabel(tenths: vm:toTenths(pt: vm:activeTheme:panelShadowBlurPt)));
@@ -855,6 +901,10 @@ Class is ThemeBuilderPageView{
 		buttonShadowLabel:emit(value: vm:tenthsLabel(tenths: vm:toTenths(pt: vm:activeTheme:buttonShadowBlurPt)));
 		buttonShadowXLabel:emit(value: vm:tenthsLabel(tenths: vm:toTenths(pt: vm:activeTheme:buttonShadowOffsetXPt)));
 		buttonShadowYLabel:emit(value: vm:tenthsLabel(tenths: vm:toTenths(pt: vm:activeTheme:buttonShadowOffsetYPt)));
+		layeredShadowBlurLabel:emit(value: vm:tenthsLabel(tenths: vm:toTenths(pt: vm:activeTheme:layeredShadowBlurPt)));
+		layeredShadowXLabel:emit(value: vm:tenthsLabel(tenths: vm:toTenths(pt: vm:activeTheme:layeredShadowOffsetXPt)));
+		layeredShadowYLabel:emit(value: vm:tenthsLabel(tenths: vm:toTenths(pt: vm:activeTheme:layeredShadowOffsetYPt)));
+		layeredShadowSpreadLabel:emit(value: vm:tenthsLabel(tenths: vm:toTenths(pt: vm:activeTheme:layeredShadowSpreadPt)));
 		surfFillDropdown:setSelectedIndex(index: vm:surfFillStyleIdx);
 		surfBoundsDropdown:setSelectedIndex(index: if({ vm:surfBounds == GradientBounds:CIRCUMSCRIBE }, { 1 }, { 0 }));
 		surfColorASwatch:setColor(next: vm:colorAtSlot(slot: 0));

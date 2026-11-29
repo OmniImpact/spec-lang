@@ -5,7 +5,7 @@ Class of SewNode is SelectDropdown{
 	replace [String] is namespace: ['base', 'scrap'];
 
 	merge [[String]] is using: [
-		['base', 'fabric', FillStyle],
+		['base', 'fabric', [FillStyle, AnimState]],
 		['base', 'suit', KeyCode],
 		['base', 'sew', SewNode],
 		['base', 'scrap', DropdownPopup]
@@ -21,6 +21,7 @@ Class of SewNode is SelectDropdown{
 	Function is onSelect: local Function(Int is _idx, String is _val){};
 
 	Boolean is open: false;
+	Boolean is closing: false;
 	Boolean is hovered: false;
 	Boolean is focused: false;
 	Int is highlightPos: 0;
@@ -109,6 +110,7 @@ Class of SewNode is SelectDropdown{
 	}
 
 	local Function is openPopup(){
+		:closing: false;
 		:open: true;
 		:filterText: '';
 		:rebuildFilter();
@@ -123,13 +125,23 @@ Class of SewNode is SelectDropdown{
 		});
 		:scrollY: 0;
 		:hoverPos: -1;
+		local AnimState is st: :ensureAnim();
+		st:opacity:animate(startVal: if({ hasAnim }, { st:opacity:current }, { 0.0 }), endVal: 1.0, durationMs: 120);
+		st:offsetY:animate(startVal: -4.0, endVal: 0.0, durationMs: 120);
 		:invalidate();
 	}
 
 	local Function is closePopup(){
 		if({ !open }, { return; });
 		:open: false;
+		:closing: true;
 		:hoverPos: -1;
+		local AnimState is st: :ensureAnim();
+		st:opacity:animate(startVal: st:opacity:current, endVal: 0.0, durationMs: 100, onComplete: {
+			:closing: false;
+			:invalidate();
+		});
+		st:offsetY:animate(startVal: st:offsetY:current, endVal: -3.0, durationMs: 100);
 		:invalidate();
 	}
 
@@ -137,11 +149,9 @@ Class of SewNode is SelectDropdown{
 		if({ pos < 0 || pos >= filteredIndices:length() }, { return; });
 		local Int is realIdx: filteredIndices:get(index: pos);
 		:selectedIndex: realIdx;
-		:open: false;
-		:hoverPos: -1;
+		:closePopup();
 		local Function is cb: :onSelect;
 		cb(realIdx, options:get(index: realIdx));
-		:invalidate();
 	}
 
 	local Function is layoutPopup(Int is viewW, Int is viewH){
@@ -190,9 +200,10 @@ Class of SewNode is SelectDropdown{
 	replace Function is paint(DrawContext is ctx){
 		local Rect is b: bounds();
 		if({ b:width <= 0 || b:height <= 0 }, { return; });
+		local Float is hT: if({ hasAnim }, { anim:hoverT:current }, { if({ hovered }, { 1.0 }, { 0.0 }) });
 		DropdownPopup:shared:paintButtonBox(
 			ctx: ctx, theme: activeTheme, scale: activeScale, bounds: b,
-			selected: open, hovered: hovered, focused: focused
+			selected: open, hovered: hovered, focused: focused, hoverT: hT
 		);
 		local Int is fpx: :fontPx();
 		local Int is th: ctx:measureTextHeight(pixelHeight: fpx);
@@ -224,7 +235,11 @@ Class of SewNode is SelectDropdown{
 	}
 
 	replace Function is paintOverlay(DrawContext is ctx){
-		if({ !open }, { return; });
+		if({ !open && !closing }, { return; });
+		local Float is alpha: if({ hasAnim }, { anim:opacity:current }, { 1.0 });
+		local Float is offY: if({ hasAnim }, { anim:offsetY:current }, { 0.0 });
+		local Boolean is pushedVis: alpha < 0.999 || offY != 0.0;
+		if({ pushedVis }, { ctx:pushVisual(opacity: alpha, offsetY: offY); });
 		:layoutPopup(viewW: ctx:canvas:width, viewH: ctx:canvas:height);
 		local Rect is pr: popupRect;
 		if({ pr:width <= 0 || pr:height <= 0 }, { return; });
@@ -233,6 +248,10 @@ Class of SewNode is SelectDropdown{
 		local Int is rad: activeScale:px(pt: activeTheme:panelCornerRadiusPt);
 		local Int is divPx: activeTheme:dividerPx(scaleFactor: activeScale:factor);
 		local Float is divPxF: activeTheme:dividerPxF(scaleFactor: activeScale:factor);
+		DropdownPopup:shared:drawLayeredShadow(
+			ctx: ctx, theme: activeTheme, scale: activeScale,
+			x: pr:x, y: pr:y, w: pr:width, h: pr:height, radius: rad
+		);
 		ctx:drawStyledBox(
 			x: pr:x, y: pr:y, w: pr:width, h: pr:height,
 			bgColor: activeTheme:surfaceBg, borderColor: activeTheme:panelBorderColorArgb(),
@@ -317,12 +336,15 @@ Class of SewNode is SelectDropdown{
 			ctx:clearClip();
 		});
 		ctx:clearClip();
+		if({ pushedVis }, { ctx:popVisual(); });
 	}
 
 	replace Function of Boolean is onPointerMove(Int is x, Int is y){
 		local Boolean is inside: :containsPoint(x: x, y: y);
 		if({ inside != hovered }, {
 			:hovered: inside;
+			local AnimState is st: :ensureAnim();
+			st:hoverT:animateTo(target: if({ inside }, { 1.0 }, { 0.0 }), durationMs: 110);
 			:invalidate();
 		});
 		return inside;
@@ -331,6 +353,8 @@ Class of SewNode is SelectDropdown{
 	replace Function is clearHover(){
 		if({ hovered }, {
 			:hovered: false;
+			local AnimState is st: :ensureAnim();
+			st:hoverT:animateTo(target: 0.0, durationMs: 120);
 			:invalidate();
 		});
 	}

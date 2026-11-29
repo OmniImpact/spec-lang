@@ -41,11 +41,8 @@ Class of SewNode is Draggable{
 
 	local Function of Int is gripWidthPx(){
 		if({ !showGrip }, { return 0; });
-		local Int is linePx: activeTheme:linePx(scaleFactor: activeScale:factor);
 		local Int is pad: activeScale:px(pt: activeTheme:paddingPt);
-		local Int is dotSz: linePx + 1;
-		local Int is dotGap: dotSz + activeScale:px(pt: 2.0);
-		return dotGap * 2 + pad;
+		return Gripper:shared:gridWidthPx(cols: 2) + pad;
 	}
 
 	replace Function is applyTheme(Theme is theme){
@@ -82,22 +79,11 @@ Class of SewNode is Draggable{
 		local Rect is b: bounds();
 		if({ b:width <= 0 || b:height <= 0 }, { return; });
 		if({ showGrip }, {
-			local Int is linePx: activeTheme:linePx(scaleFactor: activeScale:factor);
 			local Int is pad: activeScale:px(pt: activeTheme:paddingPt);
-			local Int is dotSz: linePx + 1;
-			local Int is dotGap: dotSz + activeScale:px(pt: 2.0);
 			local Int is gx: b:x + pad / 2;
-			local Int is gy: b:y + (b:height - dotGap * 2 - dotSz) / 2;
+			local Int is gy: b:y + (b:height - Gripper:shared:gridHeightPx(rows: 3)) / 2;
 			local Int is gCol: if({ dragging }, { activeTheme:textAccent }, { activeTheme:textMuted });
-			local Int is r: 0;
-			while({ r < 3 }, {
-				local Int is cIdx: 0;
-				while({ cIdx < 2 }, {
-					ctx:fillRect(x: gx + cIdx * dotGap, y: gy + r * dotGap, w: dotSz, h: dotSz, color: gCol);
-					cIdx: cIdx + 1;
-				});
-				r: r + 1;
-			});
+			Gripper:shared:draw(ctx: ctx, x: gx, y: gy, color: gCol);
 		});
 		child:paint(ctx: ctx);
 	}
