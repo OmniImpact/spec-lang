@@ -20,6 +20,7 @@ Class of SewNode is ColorSwatchDropdown{
 	Boolean is focused: false;
 	Boolean is showPicker: true;
 	Boolean is showHistory: true;
+	Boolean is linearPicker: false;
 	Boolean is compactPicker: false;
 	Boolean is showAlpha: false;
 	ColorSelector is picker: ColorSelector();
@@ -34,6 +35,7 @@ Class of SewNode is ColorSwatchDropdown{
 		Color is color: Color(r: 100, g: 180, b: 255),
 		Boolean is showPicker: true,
 		Boolean is showHistory: true,
+		Boolean is linearPicker: false,
 		Boolean is compactPicker: false,
 		Boolean is showAlpha: false,
 		Array of Color is historyColors: Array(),
@@ -46,6 +48,7 @@ Class of SewNode is ColorSwatchDropdown{
 		:focused: false;
 		:showPicker: showPicker;
 		:showHistory: showHistory;
+		:linearPicker: linearPicker;
 		:compactPicker: compactPicker;
 		:showAlpha: showAlpha;
 		:onChange: onChange;
@@ -55,6 +58,7 @@ Class of SewNode is ColorSwatchDropdown{
 			color: color,
 			currentColor: color,
 			hasCurrent: true,
+			linear: linearPicker,
 			compact: compactPicker,
 			showAlpha: showAlpha,
 			onChange: local Function(Color is next){
@@ -81,6 +85,7 @@ Class of SewNode is ColorSwatchDropdown{
 		});
 		:history: ColorSwatchHistory(
 			colors: initHist,
+			compact: compactPicker,
 			onSelect: local Function(Color is next){
 				:setColor(next: next);
 				local Function is cb: :onChange;
@@ -97,7 +102,7 @@ Class of SewNode is ColorSwatchDropdown{
 		local Array of SewNode is items: Array();
 		if({ showPicker }, { items:add(item: picker); });
 		if({ showHistory }, { items:add(item: history); });
-		:popupCol: Column(children: items, gapPt: 8.0);
+		:popupCol: Column(children: items, gapPt: if({ compactPicker }, { 4.0 }, { 8.0 }));
 		popupCol:applyTheme(theme: activeTheme);
 		popupCol:setScale(scale: activeScale);
 	}

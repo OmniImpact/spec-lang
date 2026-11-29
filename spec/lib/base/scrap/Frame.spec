@@ -131,11 +131,12 @@ Class of SewNode is Frame{
 				child:paint(ctx: ctx);
 				ctx:clearClip();
 			});
-			if({ bw > 0 && pStyle != StrokeStyle:NONE }, {
+			local Float is bwF: activeTheme:panelBorderPxF(scaleFactor: activeScale:factor);
+			if({ bwF > 0.0 && pStyle != StrokeStyle:NONE }, {
 				ctx:drawStyledBox(
 					x: b:x, y: b:y, w: b:width, h: b:height,
 					bgColor: 0, borderColor: border, thickness: bw,
-					radius: radPx, style: pStyle
+					radius: radPx, style: pStyle, thicknessF: bwF
 				);
 			});
 		}, {
@@ -148,7 +149,9 @@ Class of SewNode is Frame{
 				local Int is titlePad: activeScale:px(pt: activeTheme:paddingLargePt);
 				local Int is titleX: b:x + bw + radPx + titlePad;
 				local Int is gapPad: activeScale:px(pt: 4.0);
-				local Boolean is simpleSingle: pStyle == StrokeStyle:SINGLE && radPx <= 0 && shBlur <= 0 && shOffX == 0 && shOffY == 0 && inShBlur <= 0 && inShOffX == 0 && inShOffY == 0 && !useGradFill;
+				local Float is bwF: activeTheme:panelBorderPxF(scaleFactor: activeScale:factor);
+				local Float is bwFrac: bwF - ((bwF as Int) as Float);
+				local Boolean is simpleSingle: pStyle == StrokeStyle:SINGLE && radPx <= 0 && shBlur <= 0 && shOffX == 0 && shOffY == 0 && inShBlur <= 0 && inShOffX == 0 && inShOffY == 0 && !useGradFill && bwFrac <= 0.001;
 				if({ !simpleSingle }, {
 					if({ useGradFill }, {
 						ctx:drawStyledBoxFill(
@@ -193,11 +196,11 @@ Class of SewNode is Frame{
 					ctx:fillRect(x: b:x + b:width - bw, y: topY, w: bw, h: boxH, color: border);
 					ctx:fillRect(x: b:x, y: b:y + b:height - bw, w: b:width, h: bw, color: border);
 				}, {
-					if({ bw > 0 && pStyle != StrokeStyle:NONE }, {
+					if({ bwF > 0.0 && pStyle != StrokeStyle:NONE }, {
 						ctx:drawStyledBox(
 							x: b:x, y: topY, w: b:width, h: boxH,
 							bgColor: 0, borderColor: border, thickness: bw,
-							radius: radPx, style: pStyle
+							radius: radPx, style: pStyle, thicknessF: bwF
 						);
 					});
 					local Int is pillH: if({ th > bw + 2 }, { th }, { bw + 2 });

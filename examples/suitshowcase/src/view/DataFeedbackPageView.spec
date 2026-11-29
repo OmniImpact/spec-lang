@@ -19,17 +19,11 @@ Class is DataFeedbackPageView{
 		['base', 'scrap', SectionV],
 		['base', 'scrap', ListView],
 		['base', 'scrap', TableView],
-		['base', 'scrap', SelectDropdown],
-		['base', 'scrap', TextArea],
-		['base', 'scrap', NumberInput],
-		['base', 'scrap', ProgressBar],
-		['base', 'scrap', Spinner],
 		['base', 'scrap', Badge],
 		['base', 'scrap', Toast],
 		['base', 'scrap', ToastKind],
 		['base', 'scrap', Dialog],
 		['base', 'scrap', DialogButton],
-		['base', 'scrap', Popover],
 		['base', 'scrap', Draggable],
 		['base', 'scrap', DropTarget],
 		['base', 'scrap', 'text', TextScrap],
@@ -113,67 +107,6 @@ Class is DataFeedbackPageView{
 			}
 		);
 
-		local SelectDropdown is comboStandard: SelectDropdown(
-			options: Array(['Light Grayscale', 'Dark Slate', 'Ocean Breeze', 'Warm Sand']),
-			selectedIndex: 0,
-			minWidthPt: 160.0,
-			tooltip: 'Standard SelectDropdown',
-			onSelect: local Function(Int is _i, String is val){
-				vm:statusText:emit(value: 'SelectDropdown chose: ' . val);
-			}
-		);
-
-		local SelectDropdown is comboSearch: SelectDropdown(
-			options: Array(['Afghanistan', 'Brazil', 'Canada', 'Denmark', 'Finland', 'Germany', 'Japan', 'Norway', 'Spain', 'Sweden']),
-			selectedIndex: 2,
-			searchable: true,
-			minWidthPt: 170.0,
-			tooltip: 'Searchable ComboBox — type to filter',
-			onSelect: local Function(Int is _i, String is val){
-				vm:statusText:emit(value: 'Searchable ComboBox chose: ' . val);
-			}
-		);
-
-		local ProgressBar is detBar: ProgressBar(value: 0.45, showLabel: true, minWidthPt: 180.0);
-		local ProgressBar is indetBar: ProgressBar(indeterminate: true, minWidthPt: 180.0);
-		local Spinner is spinWidget: Spinner(sizePt: 28.0, indeterminate: true, label: 'Working...');
-		local Spinner is detRing: Spinner(sizePt: 46.0, indeterminate: false, progress: 0.45, showLabel: true);
-
-		local NumberInput is intSpin: NumberInput(
-			value: 45.0,
-			minVal: 0.0,
-			maxVal: 100.0,
-			step: 5.0,
-			decimals: 0,
-			suffix: '%',
-			onChange: local Function(Float is v){
-				detBar:setValue(next: v / 100.0);
-				detRing:setProgress(next: v / 100.0);
-				vm:statusText:emit(value: 'Progress set to ' . (v as String) . '%');
-			}
-		);
-
-		local NumberInput is decSpin: NumberInput(
-			value: 1.5,
-			minVal: 0.0,
-			maxVal: 10.0,
-			step: 0.25,
-			decimals: 2,
-			suffix: 'x',
-			onChange: local Function(Float is v){
-				vm:statusText:emit(value: 'Scale multiplier: ' . (v as String));
-			}
-		);
-
-		local TextArea is notesArea: TextArea(
-			text: "Multi-line TextArea\nSupports Enter, arrows, Home/End,\nand vertical wheel scrolling.",
-			minLines: 4,
-			minWidthPt: 260.0,
-			onChange: local Function(String is next){
-				vm:statusText:emit(value: 'TextArea length: ' . (next:length() as String));
-			}
-		);
-
 		local Toast is toastBanner: Toast(
 			title: 'Toolkit Ready',
 			message: 'Click the buttons below to trigger different Toast severities.',
@@ -250,22 +183,6 @@ Class is DataFeedbackPageView{
 			theme: vm:activeTheme
 		);
 
-		local Popover is demoPopover: Popover(
-			anchor: ScrapButton(label: 'Toggle Popover', tooltip: 'Opens a draggable floating Popover card'),
-			content: Frame(
-				title: 'Popover Card',
-				child: Column(
-					gapPt: 6.0,
-					children: Array([
-						Label(text: 'Drag the top grip to move.'),
-						ScrapButton(label: 'Action inside Popover', onClick: local Function(){
-							vm:statusText:emit(value: 'Popover action clicked');
-						})
-					])
-				)
-			)
-		);
-
 		local TextEmitter is dropLabel: TextEmitter(initial: 'Drop payload here');
 		local Draggable is dragTile: Draggable(
 			payload: 'WidgetPayload#42',
@@ -316,22 +233,10 @@ Class is DataFeedbackPageView{
 					)
 				),
 				Frame(
-					title: 'SelectDropdown, NumberInput & TextArea',
+					title: 'Badges & Toast',
 					child: Column(
 						gapPt: 10.0,
 						children: Array([
-							Row(gapPt: 10.0, children: Array([comboStandard, comboSearch])),
-							Row(gapPt: 10.0, children: Array([intSpin, decSpin])),
-							notesArea
-						])
-					)
-				),
-				Frame(
-					title: 'Progress, Spinner, Badges & Toast',
-					child: Column(
-						gapPt: 10.0,
-						children: Array([
-							Row(gapPt: 12.0, children: Array([detBar, indetBar, detRing, spinWidget])),
 							Row(
 								gapPt: 8.0,
 								children: Array([
@@ -354,7 +259,7 @@ Class is DataFeedbackPageView{
 					)
 				),
 				Frame(
-					title: 'Dialogs, Popover & Drag-Drop',
+					title: 'Dialogs & Drag-Drop',
 					child: Column(
 						gapPt: 10.0,
 						children: Array([
@@ -362,8 +267,7 @@ Class is DataFeedbackPageView{
 								gapPt: 8.0,
 								children: Array([
 									ScrapButton(label: 'Open Notice Dialog', onClick: local Function(){ alertOpen:emit(value: true); }),
-									ScrapButton(label: 'Open Action Dialog', onClick: local Function(){ confirmOpen:emit(value: true); }),
-									demoPopover
+									ScrapButton(label: 'Open Action Dialog', onClick: local Function(){ confirmOpen:emit(value: true); })
 								])
 							),
 							Row(

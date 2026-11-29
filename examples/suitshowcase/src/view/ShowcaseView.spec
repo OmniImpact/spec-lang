@@ -96,7 +96,7 @@ Class is ShowcaseView{
 
 		local SectionV is sidebar: SectionV(
 			segmented: true,
-			options: Array(['Intro', 'Theme Builder', 'Grid Layout', 'Flow Layout', 'Buttons & Sections', 'Inputs & Toggles', 'Sliders', 'Bars & Toolbars', 'Dropdowns', 'Color Selector', 'Date & Time', 'Text Styles', 'Lines & Borders', 'Fill & Effects', 'Text & Tree', 'Data & Feedback', '3D Vulkan']),
+			options: Array(['Intro', 'Theme Builder', 'Grid Layout', 'Flow Layout', 'Buttons & Sections', 'Inputs & Toggles', 'Sliders & Progress', 'Bars & Toolbars', 'Dropdowns', 'Color Selector', 'Date & Time', 'Text Styles', 'Lines & Borders', 'Fill & Effects', 'Advanced', 'Data & Feedback', '3D Vulkan']),
 			selectedIndex: :routeIndex(routeName: vm:selectedRoute:current()),
 			itemMinWidthPt: 132.0,
 			itemHeightPt: 24.0,
@@ -131,6 +131,8 @@ Class is ShowcaseView{
 			heightPt: 520.0,
 			hasToolbar: false,
 			body: body,
+			fileDialog: textPage:fileDlg,
+			hasFileDialog: true,
 			bottomBar: Bar(leftText: vm:statusText),
 			hasBottomBar: true
 		);

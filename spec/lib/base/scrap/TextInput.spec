@@ -55,6 +55,7 @@ Class of SewNode is TextInput{
 	Float is heightPt: 0.0;
 	Boolean is expand: false;
 	Boolean is submitOnBlur: false;
+	Boolean is borderless: false;
 	Function is onChange: local Function(String is _next){};
 	Function is onSubmit: local Function(String is _val){};
 	Function is onUp: local Function(){};
@@ -89,6 +90,7 @@ Class of SewNode is TextInput{
 		Float is heightPt: 0.0,
 		Boolean is expand: false,
 		Boolean is submitOnBlur: false,
+		Boolean is borderless: false,
 		Function is onChange: local Function(String is _next){},
 		Function is onSubmit: local Function(String is _val){},
 		Function is onUp: local Function(){},
@@ -122,6 +124,7 @@ Class of SewNode is TextInput{
 		:heightPt: heightPt;
 		:expand: expand;
 		:submitOnBlur: submitOnBlur;
+		:borderless: borderless;
 		:onChange: onChange;
 		:onSubmit: onSubmit;
 		:onUp: onUp;
@@ -574,9 +577,11 @@ Class of SewNode is TextInput{
 		local Int is border: if({ focused }, { activeTheme:textAccent }, {
 			if({ hovered }, { activeTheme:textMuted }, { activeTheme:buttonBorder })
 		});
-		ctx:fillRect(x: b:x, y: b:y, w: b:width, h: b:height, color: activeTheme:windowBg);
-		if({ bw > 0 }, {
-			ctx:strokeRect(x: b:x, y: b:y, w: b:width, h: b:height, color: border, thickness: bw);
+		if({ !borderless }, {
+			ctx:fillRect(x: b:x, y: b:y, w: b:width, h: b:height, color: activeTheme:windowBg);
+			if({ bw > 0 }, {
+				ctx:strokeRect(x: b:x, y: b:y, w: b:width, h: b:height, color: border, thickness: bw);
+			});
 		});
 
 		local Int is padX: activeScale:px(pt: activeTheme:paddingPt);

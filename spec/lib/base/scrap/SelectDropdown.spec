@@ -229,12 +229,14 @@ Class of SewNode is SelectDropdown{
 		local Rect is pr: popupRect;
 		if({ pr:width <= 0 || pr:height <= 0 }, { return; });
 		local Int is bw: activeTheme:panelBorderPx(scaleFactor: activeScale:factor);
+		local Float is bwF: activeTheme:panelBorderPxF(scaleFactor: activeScale:factor);
 		local Int is rad: activeScale:px(pt: activeTheme:panelCornerRadiusPt);
 		local Int is divPx: activeTheme:dividerPx(scaleFactor: activeScale:factor);
+		local Float is divPxF: activeTheme:dividerPxF(scaleFactor: activeScale:factor);
 		ctx:drawStyledBox(
 			x: pr:x, y: pr:y, w: pr:width, h: pr:height,
 			bgColor: activeTheme:surfaceBg, borderColor: activeTheme:panelBorderColorArgb(),
-			thickness: bw, radius: rad, style: activeTheme:panelBorderStyle
+			thickness: bw, radius: rad, style: activeTheme:panelBorderStyle, thicknessF: bwF
 		);
 
 		local Int is innerX: pr:x + bw;
@@ -258,7 +260,7 @@ Class of SewNode is SelectDropdown{
 			if({ divPx > 0 }, {
 				ctx:drawDivider(
 					x: innerX, y: innerY + searchH - divPx, w: innerW, h: divPx,
-					color: activeTheme:dividerColorArgb(), thickness: divPx, style: activeTheme:dividerStyle
+					color: activeTheme:dividerColorArgb(), thickness: divPx, style: activeTheme:dividerStyle, thicknessF: divPxF
 				);
 			});
 		});

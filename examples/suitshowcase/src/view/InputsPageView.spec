@@ -8,6 +8,7 @@ Class is InputsPageView{
 		['base', 'struct', Array],
 		['base', 'signal', TextEmitter],
 		['base', 'sew', SewNode],
+		['base', 'sew', Row],
 		['base', 'fabric', TextStyle],
 		['base', 'scrap', Frame],
 		['base', 'scrap', Label],
@@ -18,6 +19,8 @@ Class is InputsPageView{
 		['base', 'scrap', Accordion],
 		['base', 'scrap', TextInput],
 		['base', 'scrap', DecoratedTextInput],
+		['base', 'scrap', NumberInput],
+		['base', 'scrap', TextArea],
 		['base', 'scrap', SectionV],
 		['base', 'scrap', SectionH],
 		['base', 'scrap', 'text', TextScrap],
@@ -83,13 +86,32 @@ Class is InputsPageView{
 			}
 		);
 
+		local String is copySvg: "<svg viewBox=\"0 0 16 16\"><rect x=\"5\" y=\"5\" width=\"8\" height=\"9\" rx=\"1.2\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"1.4\"/><path d=\"M3 11V3.2C3 2.5 3.5 2 4.2 2H10\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"1.4\" stroke-linecap=\"round\"/></svg>";
+		local String is pasteSvg: "<svg viewBox=\"0 0 16 16\"><rect x=\"3\" y=\"3.5\" width=\"10\" height=\"10.5\" rx=\"1.2\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"1.4\"/><rect x=\"5.5\" y=\"1.5\" width=\"5\" height=\"2.8\" rx=\"0.8\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"1.3\"/><path d=\"M5.5 7.5h5M5.5 10.2h3.5\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"1.3\" stroke-linecap=\"round\"/></svg>";
 		:stepperInput: DecoratedTextInput(
-			text: (vm:stepperVal as String) . ' px',
-			suffix: ' px',
-			tooltip: 'Type a number or press Up/Down arrows',
-			onLeftClick: local Function(){ vm:adjustStepper(delta: -1); },
-			onRightClick: local Function(){ vm:adjustStepper(delta: 1); },
-			onSubmit: local Function(String is raw){ vm:setStepperFromText(raw: raw); }
+			text: 'Copy or paste text',
+			placeholder: 'Enter text...',
+			leftIconSvg: copySvg,
+			rightIconSvg: pasteSvg,
+			inputMinWidthPt: 140.0,
+			tooltip: 'Copy (left) or Paste (right)',
+			onLeftClick: local Function(){
+				local String is txt: stepperInput:currentText();
+				vm:writeClipboard(text: txt);
+				vm:statusText:emit(value: 'Copied to clipboard: ' . txt);
+			},
+			onRightClick: local Function(){
+				local String is clip: vm:readClipboard();
+				if({ clip != '' }, {
+					stepperInput:setText(next: clip);
+					vm:statusText:emit(value: 'Pasted from clipboard: ' . clip);
+				}, {
+					vm:statusText:emit(value: 'Clipboard is empty');
+				});
+			},
+			onChange: local Function(String is next){
+				echoLabel:emit(value: 'DecoratedTextInput: ' . next);
+			}
 		);
 
 		:swA: Switch(
@@ -163,16 +185,51 @@ Class is InputsPageView{
 			)
 		);
 
+		local NumberInput is intSpin: NumberInput(
+			value: 45.0,
+			minVal: 0.0,
+			maxVal: 100.0,
+			step: 5.0,
+			decimals: 0,
+			suffix: '%',
+			onChange: local Function(Float is v){
+				vm:statusText:emit(value: 'Integer NumberInput: ' . (v as String) . '%');
+			}
+		);
+
+		local NumberInput is decSpin: NumberInput(
+			value: 1.5,
+			minVal: 0.0,
+			maxVal: 10.0,
+			step: 0.25,
+			decimals: 2,
+			suffix: 'x',
+			onChange: local Function(Float is v){
+				vm:statusText:emit(value: 'Scale multiplier: ' . (v as String));
+			}
+		);
+
+		local TextArea is notesArea: TextArea(
+			text: "Multi-line TextArea\nSupports Enter, arrows, Home/End,\nand vertical wheel scrolling.",
+			minLines: 4,
+			minWidthPt: 260.0,
+			onChange: local Function(String is next){
+				vm:statusText:emit(value: 'TextArea length: ' . (next:length() as String));
+			}
+		);
+
 		return SectionV(
 			children: Array([
 				Label(text: 'Inputs & Toggles', style: TextStyle:H1),
 				Frame(
-					title: 'TextInput & DecoratedTextInput',
+					title: 'TextInput, DecoratedTextInput, NumberInput & TextArea',
 					child: SectionV(
 						children: Array([
 							SectionV(title: 'Single-Line TextInput', children: Array([textBox])),
 							SectionV(title: 'Search TextInput (Left Icon + Clear Button + Autocomplete)', children: Array([searchBox])),
-							SectionV(title: 'DecoratedTextInput (with suffix + Up/Down)', children: Array([stepperInput])),
+							SectionV(title: 'DecoratedTextInput (Copy & Paste Icons)', children: Array([stepperInput])),
+							SectionV(title: 'NumberInput (Integer & Decimal)', children: Array([Row(gapPt: 10.0, children: Array([intSpin, decSpin]))])),
+							SectionV(title: 'Multi-Line TextArea', children: Array([notesArea])),
 							TextScrap(text: echoLabel, muted: true)
 						])
 					)
@@ -201,8 +258,7 @@ Class is InputsPageView{
 	}
 
 	Function is sync(){
-		stepperInput:setText(next: (vm:stepperVal as String) . ' px');
-		echoLabel:emit(value: 'Text: ' . vm:sampleInputText:current() . ' | Stepper: ' . (vm:stepperVal as String));
+		echoLabel:emit(value: 'Text: ' . vm:sampleInputText:current());
 		swA:setChecked(next: vm:switchA:current());
 		swB:setChecked(next: vm:switchB:current());
 	}

@@ -14,6 +14,7 @@ Class is DropdownsPageView{
 		['base', 'fabric', TextStyle],
 		['base', 'scrap', Frame],
 		['base', 'scrap', Label],
+		['base', 'scrap', SelectDropdown],
 		['base', 'scrap', ColorSwatchDropdown],
 		['base', 'scrap', DateDropdown],
 		['base', 'scrap', TimeDropdown],
@@ -67,6 +68,42 @@ Class is DropdownsPageView{
 				Label(text: 'Dropdowns', style: TextStyle:H1),
 				TextScrap(text: statusLabel, muted: true),
 				Frame(
+					title: 'SelectDropdown & Searchable ComboBox',
+					child: SectionH(
+						children: Array([
+							SectionV(
+								title: 'Standard SelectDropdown',
+								children: Array([
+									SelectDropdown(
+										options: Array(['Light Grayscale', 'Dark Slate', 'Ocean Breeze', 'Warm Sand']),
+										selectedIndex: 0,
+										minWidthPt: 160.0,
+										tooltip: 'Standard SelectDropdown',
+										onSelect: local Function(Int is _i, String is val){
+											statusLabel:emit(value: 'SelectDropdown chose: ' . val);
+										}
+									)
+								])
+							),
+							SectionV(
+								title: 'Searchable ComboBox',
+								children: Array([
+									SelectDropdown(
+										options: Array(['Afghanistan', 'Brazil', 'Canada', 'Denmark', 'Finland', 'Germany', 'Japan', 'Norway', 'Spain', 'Sweden']),
+										selectedIndex: 2,
+										searchable: true,
+										minWidthPt: 170.0,
+										tooltip: 'Searchable ComboBox — type to filter',
+										onSelect: local Function(Int is _i, String is val){
+											statusLabel:emit(value: 'Searchable ComboBox chose: ' . val);
+										}
+									)
+								])
+							)
+						])
+					)
+				),
+				Frame(
 					title: 'Menu & Submenu Dropdowns (Toolbar)',
 					child: Frame(padPt: 0.0, child: menuBar)
 				),
@@ -81,7 +118,7 @@ Class is DropdownsPageView{
 										color: c1,
 										showPicker: true,
 										showHistory: true,
-										compactPicker: false,
+										linearPicker: false,
 										tooltip: 'Concentric ring color picker + swatch history',
 										onChange: local Function(Color is c){ statusLabel:emit(value: 'Ring + History: ' . c:toHex()); }
 									)
@@ -94,7 +131,7 @@ Class is DropdownsPageView{
 										color: c2,
 										showPicker: true,
 										showHistory: true,
-										compactPicker: true,
+										linearPicker: true,
 										tooltip: 'Compact 3-bar picker + swatch history',
 										onChange: local Function(Color is c){ statusLabel:emit(value: 'Compact + History: ' . c:toHex()); }
 									)
@@ -126,7 +163,7 @@ Class is DropdownsPageView{
 										color: c1,
 										showPicker: true,
 										showHistory: false,
-										compactPicker: true,
+										linearPicker: true,
 										tooltip: 'History disabled; compact picker only',
 										onChange: local Function(Color is c){ statusLabel:emit(value: 'Picker Only: ' . c:toHex()); }
 									)

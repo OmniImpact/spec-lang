@@ -1,5 +1,5 @@
 #! Package suitshowcase:view
-#! Showcase page exercising standalone ColorSelector (full ring + compact), ColorSwatchHistory, and ColorSwatchDropdown modes.
+#! Showcase page exercising ColorSelector (large/compact x circular/linear) and ColorSwatchDropdown (with/without swatches).
 
 Class is ColorPageView{
 	replace [String] is namespace: ['suitshowcase', 'view'];
@@ -8,6 +8,7 @@ Class is ColorPageView{
 		['base', 'struct', Array],
 		['base', 'signal', TextEmitter],
 		['base', 'sew', SewNode],
+		['base', 'sew', FlowH],
 		['base', 'fabric', Color],
 		['base', 'fabric', TextStyle],
 		['base', 'scrap', Frame],
@@ -16,7 +17,6 @@ Class is ColorPageView{
 		['base', 'scrap', ColorSwatchHistory],
 		['base', 'scrap', ColorSwatchDropdown],
 		['base', 'scrap', SectionV],
-		['base', 'scrap', SectionH],
 		['base', 'scrap', 'text', TextScrap],
 		['suitshowcase', 'viewmodel', ShowcaseViewModel]
 	];
@@ -28,52 +28,96 @@ Class is ColorPageView{
 		:vm: vm;
 	}
 
+	local Function of SewNode is styleSection(
+		String is sectionTitle,
+		Boolean is isLinear,
+		Boolean is isCompact,
+		Color is initialCol,
+		Color is alphaInitCol,
+		Color is prevCol
+	){
+		local ColorSelector is noSwatches: ColorSelector(
+			color: initialCol,
+			hasCurrent: false,
+			linear: isLinear,
+			compact: isCompact,
+			onChange: local Function(Color is c){
+				pickedLabel:emit(value: sectionTitle . ' (No Swatches): ' . c:toHex());
+			}
+		);
+		local ColorSelector is withSwatches: ColorSelector(
+			color: initialCol,
+			currentColor: prevCol,
+			hasCurrent: true,
+			linear: isLinear,
+			compact: isCompact,
+			onChange: local Function(Color is c){
+				pickedLabel:emit(value: sectionTitle . ' (Before/After): ' . c:toHex());
+			}
+		);
+		local ColorSelector is withAlpha: ColorSelector(
+			color: alphaInitCol,
+			currentColor: prevCol:withAlphaByte(a: 200),
+			hasCurrent: true,
+			linear: isLinear,
+			compact: isCompact,
+			showAlpha: true,
+			onChange: local Function(Color is c){
+				pickedLabel:emit(value: sectionTitle . ' (+Alpha): ' . c:toHexAlpha());
+			}
+		);
+		local ColorSwatchDropdown is ddSwatches: ColorSwatchDropdown(
+			color: initialCol,
+			showPicker: true,
+			showHistory: true,
+			linearPicker: isLinear,
+			compactPicker: isCompact,
+			tooltip: sectionTitle . ' dropdown with swatches',
+			onChange: local Function(Color is c){
+				pickedLabel:emit(value: sectionTitle . ' Dropdown (Swatches): ' . c:toHex());
+			}
+		);
+		local ColorSwatchDropdown is ddNoSwatches: ColorSwatchDropdown(
+			color: initialCol,
+			showPicker: true,
+			showHistory: false,
+			linearPicker: isLinear,
+			compactPicker: isCompact,
+			tooltip: sectionTitle . ' dropdown without swatches',
+			onChange: local Function(Color is c){
+				pickedLabel:emit(value: sectionTitle . ' Dropdown (No Swatches): ' . c:toHex());
+			}
+		);
+		return Frame(
+			title: sectionTitle,
+			child: SectionV(
+				children: Array([
+					FlowH(
+						gapPt: 8.0,
+						lineGapPt: 8.0,
+						children: Array([
+							Frame(title: 'Without Swatches', child: noSwatches),
+							Frame(title: 'With Before / After', child: withSwatches),
+							Frame(title: 'With Alpha', child: withAlpha)
+						])
+					),
+					FlowH(
+						gapPt: 8.0,
+						lineGapPt: 8.0,
+						children: Array([
+							SectionV(title: 'Dropdown (With Swatches)', children: Array([ddSwatches])),
+							SectionV(title: 'Dropdown (Without Swatches)', children: Array([ddNoSwatches]))
+						])
+					)
+				])
+			)
+		);
+	}
+
 	Function of SewNode is build(){
 		local Color is initialCol: Color(r: 100, g: 180, b: 255);
 		local Color is alphaInitCol: Color(r: 100, g: 180, b: 255, a: 180);
 		local Color is prevCol: Color(r: 239, g: 83, b: 80);
-
-		local ColorSelector is fullPicker: ColorSelector(
-			color: initialCol,
-			currentColor: prevCol,
-			hasCurrent: true,
-			compact: false,
-			onChange: local Function(Color is c){
-				pickedLabel:emit(value: 'Selected (Full Ring): ' . c:toHex());
-			}
-		);
-
-		local ColorSelector is fullAlphaPicker: ColorSelector(
-			color: alphaInitCol,
-			currentColor: prevCol:withAlphaByte(a: 200),
-			hasCurrent: true,
-			compact: false,
-			showAlpha: true,
-			onChange: local Function(Color is c){
-				pickedLabel:emit(value: 'Selected (Ring + Alpha): ' . c:toHexAlpha());
-			}
-		);
-
-		local ColorSelector is compactPicker: ColorSelector(
-			color: initialCol,
-			currentColor: prevCol,
-			hasCurrent: true,
-			compact: true,
-			onChange: local Function(Color is c){
-				pickedLabel:emit(value: 'Selected (Compact): ' . c:toHex());
-			}
-		);
-
-		local ColorSelector is compactAlphaPicker: ColorSelector(
-			color: alphaInitCol,
-			currentColor: prevCol:withAlphaByte(a: 200),
-			hasCurrent: true,
-			compact: true,
-			showAlpha: true,
-			onChange: local Function(Color is c){
-				pickedLabel:emit(value: 'Selected (Compact + Alpha): ' . c:toHexAlpha());
-			}
-		);
 
 		local ColorSwatchHistory is standaloneHist: ColorSwatchHistory(
 			colors: Array([
@@ -85,48 +129,22 @@ Class is ColorPageView{
 				Color(r: 171, g: 71, b: 188)
 			]),
 			onSelect: local Function(Color is c){
-				fullPicker:setColor(next: c);
-				compactPicker:setColor(next: c);
 				pickedLabel:emit(value: 'Swatch clicked: ' . c:toHex());
 			}
 		);
 
-		local ColorSwatchDropdown is fullDropdown: ColorSwatchDropdown(
-			color: initialCol,
-			showPicker: true,
-			showHistory: true,
-			compactPicker: false,
-			tooltip: 'Full picker + swatch history dropdown',
-			onChange: local Function(Color is c){
-				pickedLabel:emit(value: 'Dropdown (Full + History): ' . c:toHex());
-			}
-		);
-
-		local ColorSwatchDropdown is swatchOnlyDropdown: ColorSwatchDropdown(
-			color: prevCol,
-			showPicker: false,
-			showHistory: true,
-			historyColors: Array([
+		local ColorSwatchHistory is compactHist: ColorSwatchHistory(
+			colors: Array([
 				Color(r: 239, g: 83, b: 80),
-				Color(r: 76, g: 175, b: 80),
-				Color(r: 66, g: 133, b: 244),
-				Color(r: 255, g: 193, b: 7)
+				Color(r: 255, g: 167, b: 38),
+				Color(r: 255, g: 238, b: 88),
+				Color(r: 102, g: 187, b: 106),
+				Color(r: 66, g: 165, b: 245),
+				Color(r: 171, g: 71, b: 188)
 			]),
-			tooltip: 'Swatch-only dropdown (picker disabled)',
-			onChange: local Function(Color is c){
-				pickedLabel:emit(value: 'Swatch-only Dropdown: ' . c:toHex());
-			}
-		);
-
-		local ColorSwatchDropdown is alphaDropdown: ColorSwatchDropdown(
-			color: alphaInitCol,
-			showPicker: true,
-			showHistory: true,
-			compactPicker: false,
-			showAlpha: true,
-			tooltip: 'Full picker + alpha + swatch history dropdown',
-			onChange: local Function(Color is c){
-				pickedLabel:emit(value: 'Dropdown (Alpha): ' . c:toHexAlpha());
+			compact: true,
+			onSelect: local Function(Color is c){
+				pickedLabel:emit(value: 'Compact Swatch clicked: ' . c:toHex());
 			}
 		);
 
@@ -134,25 +152,18 @@ Class is ColorPageView{
 			children: Array([
 				Label(text: 'Color Selector', style: TextStyle:H1),
 				TextScrap(text: pickedLabel, muted: true),
-				SectionH(
-					children: Array([
-						Frame(title: 'Concentric Ring Mode', child: fullPicker),
-						Frame(title: 'Concentric Ring + Alpha (Thirds)', child: fullAlphaPicker),
-						Frame(title: 'Compact Mode', child: compactPicker),
-						Frame(title: 'Compact + Alpha', child: compactAlphaPicker)
-					])
-				),
+				:styleSection(sectionTitle: 'Large Circular', isLinear: false, isCompact: false, initialCol: initialCol, alphaInitCol: alphaInitCol, prevCol: prevCol),
+				:styleSection(sectionTitle: 'Compact Circular', isLinear: false, isCompact: true, initialCol: initialCol, alphaInitCol: alphaInitCol, prevCol: prevCol),
+				:styleSection(sectionTitle: 'Large Linear', isLinear: true, isCompact: false, initialCol: initialCol, alphaInitCol: alphaInitCol, prevCol: prevCol),
+				:styleSection(sectionTitle: 'Compact Linear', isLinear: true, isCompact: true, initialCol: initialCol, alphaInitCol: alphaInitCol, prevCol: prevCol),
 				Frame(
-					title: 'Standalone ColorSwatchHistory',
-					child: standaloneHist
-				),
-				Frame(
-					title: 'ColorSwatchDropdown Variants',
-					child: SectionH(
+					title: 'Standalone ColorSwatchHistory (Standard & Compact)',
+					child: FlowH(
+						gapPt: 12.0,
+						lineGapPt: 8.0,
 						children: Array([
-							SectionV(title: 'Picker + History', children: Array([fullDropdown])),
-							SectionV(title: 'Picker + Alpha', children: Array([alphaDropdown])),
-							SectionV(title: 'Swatches Only', children: Array([swatchOnlyDropdown]))
+							SectionV(title: 'Standard', children: Array([standaloneHist])),
+							SectionV(title: 'Compact', children: Array([compactHist]))
 						])
 					)
 				)

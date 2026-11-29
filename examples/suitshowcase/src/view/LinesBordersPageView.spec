@@ -33,14 +33,14 @@ Class is LinesBordersPageView{
 	Array of String is styleNames: Array(['single', 'double', 'bevel', 'groove', 'inset', 'outset']);
 	Array of String is styleLabels: Array(['Single', 'Double', 'Bevel', 'Groove', 'Inset', 'Outset']);
 	StyledBox is previewBox: StyledBox();
-	TextEmitter is thickLabel: TextEmitter(initial: '3 pt');
-	TextEmitter is radiusLabel: TextEmitter(initial: '8 pt');
-	TextEmitter is offXLabel: TextEmitter(initial: '0 pt');
-	TextEmitter is offYLabel: TextEmitter(initial: '4 pt');
-	TextEmitter is blurLabel: TextEmitter(initial: '8 pt');
-	TextEmitter is inOffXLabel: TextEmitter(initial: '0 pt');
-	TextEmitter is inOffYLabel: TextEmitter(initial: '0 pt');
-	TextEmitter is inBlurLabel: TextEmitter(initial: '0 pt');
+	TextEmitter is thickLabel: TextEmitter(initial: '3.0 pt');
+	TextEmitter is radiusLabel: TextEmitter(initial: '8.0 pt');
+	TextEmitter is offXLabel: TextEmitter(initial: '0.0 pt');
+	TextEmitter is offYLabel: TextEmitter(initial: '4.0 pt');
+	TextEmitter is blurLabel: TextEmitter(initial: '8.0 pt');
+	TextEmitter is inOffXLabel: TextEmitter(initial: '0.0 pt');
+	TextEmitter is inOffYLabel: TextEmitter(initial: '0.0 pt');
+	TextEmitter is inBlurLabel: TextEmitter(initial: '0.0 pt');
 	Int is selStyleIdx: 0;
 
 	replace Function is init(ShowcaseViewModel is vm){
@@ -80,7 +80,7 @@ Class is LinesBordersPageView{
 
 		local ColorSwatchDropdown is colorPick: ColorSwatchDropdown(
 			color: previewBox:lineColor,
-			compactPicker: true,
+			linearPicker: true,
 			tooltip: 'Pick border/line color',
 			onChange: local Function(Color is c){
 				previewBox:lineColor: c;
@@ -90,97 +90,97 @@ Class is LinesBordersPageView{
 		);
 
 		local Slider is thickSlider: Slider(
-			minVal: 1,
-			maxVal: 12,
-			value: previewBox:thicknessPt as Int,
+			minVal: 0,
+			maxVal: 120,
+			value: vm:toTenths(pt: previewBox:thicknessPt),
 			minWidthPt: 140.0,
 			onChange: local Function(Int is v){
-				previewBox:thicknessPt: v as Float;
-				thickLabel:emit(value: (v as String) . ' pt');
+				previewBox:thicknessPt: (v as Float) / 10.0;
+				thickLabel:emit(value: vm:tenthsLabel(tenths: v));
 				previewBox:invalidate();
 			}
 		);
 
 		local Slider is radiusSlider: Slider(
 			minVal: 0,
-			maxVal: 24,
-			value: previewBox:radiusPt as Int,
+			maxVal: 240,
+			value: vm:toTenths(pt: previewBox:radiusPt),
 			minWidthPt: 140.0,
 			onChange: local Function(Int is v){
-				previewBox:radiusPt: v as Float;
-				radiusLabel:emit(value: (v as String) . ' pt');
+				previewBox:radiusPt: (v as Float) / 10.0;
+				radiusLabel:emit(value: vm:tenthsLabel(tenths: v));
 				previewBox:invalidate();
 			}
 		);
 
 		local Slider is offXSlider: Slider(
-			minVal: -14,
-			maxVal: 14,
-			value: previewBox:shadowOffsetXPt as Int,
+			minVal: -140,
+			maxVal: 140,
+			value: vm:toTenths(pt: previewBox:shadowOffsetXPt),
 			minWidthPt: 140.0,
 			onChange: local Function(Int is v){
-				previewBox:shadowOffsetXPt: v as Float;
-				offXLabel:emit(value: (v as String) . ' pt');
+				previewBox:shadowOffsetXPt: (v as Float) / 10.0;
+				offXLabel:emit(value: vm:tenthsLabel(tenths: v));
 				previewBox:invalidate();
 			}
 		);
 
 		local Slider is offYSlider: Slider(
-			minVal: -14,
-			maxVal: 14,
-			value: previewBox:shadowOffsetYPt as Int,
+			minVal: -140,
+			maxVal: 140,
+			value: vm:toTenths(pt: previewBox:shadowOffsetYPt),
 			minWidthPt: 140.0,
 			onChange: local Function(Int is v){
-				previewBox:shadowOffsetYPt: v as Float;
-				offYLabel:emit(value: (v as String) . ' pt');
+				previewBox:shadowOffsetYPt: (v as Float) / 10.0;
+				offYLabel:emit(value: vm:tenthsLabel(tenths: v));
 				previewBox:invalidate();
 			}
 		);
 
 		local Slider is blurSlider: Slider(
 			minVal: 0,
-			maxVal: 20,
-			value: previewBox:shadowBlurPt as Int,
+			maxVal: 200,
+			value: vm:toTenths(pt: previewBox:shadowBlurPt),
 			minWidthPt: 140.0,
 			onChange: local Function(Int is v){
-				previewBox:shadowBlurPt: v as Float;
-				blurLabel:emit(value: (v as String) . ' pt');
+				previewBox:shadowBlurPt: (v as Float) / 10.0;
+				blurLabel:emit(value: vm:tenthsLabel(tenths: v));
 				previewBox:invalidate();
 			}
 		);
 
 		local Slider is inOffXSlider: Slider(
-			minVal: -14,
-			maxVal: 14,
-			value: previewBox:innerShadowOffsetXPt as Int,
+			minVal: -140,
+			maxVal: 140,
+			value: vm:toTenths(pt: previewBox:innerShadowOffsetXPt),
 			minWidthPt: 140.0,
 			onChange: local Function(Int is v){
-				previewBox:innerShadowOffsetXPt: v as Float;
-				inOffXLabel:emit(value: (v as String) . ' pt');
+				previewBox:innerShadowOffsetXPt: (v as Float) / 10.0;
+				inOffXLabel:emit(value: vm:tenthsLabel(tenths: v));
 				previewBox:invalidate();
 			}
 		);
 
 		local Slider is inOffYSlider: Slider(
-			minVal: -14,
-			maxVal: 14,
-			value: previewBox:innerShadowOffsetYPt as Int,
+			minVal: -140,
+			maxVal: 140,
+			value: vm:toTenths(pt: previewBox:innerShadowOffsetYPt),
 			minWidthPt: 140.0,
 			onChange: local Function(Int is v){
-				previewBox:innerShadowOffsetYPt: v as Float;
-				inOffYLabel:emit(value: (v as String) . ' pt');
+				previewBox:innerShadowOffsetYPt: (v as Float) / 10.0;
+				inOffYLabel:emit(value: vm:tenthsLabel(tenths: v));
 				previewBox:invalidate();
 			}
 		);
 
 		local Slider is inBlurSlider: Slider(
 			minVal: 0,
-			maxVal: 20,
-			value: previewBox:innerShadowBlurPt as Int,
+			maxVal: 200,
+			value: vm:toTenths(pt: previewBox:innerShadowBlurPt),
 			minWidthPt: 140.0,
 			onChange: local Function(Int is v){
-				previewBox:innerShadowBlurPt: v as Float;
-				inBlurLabel:emit(value: (v as String) . ' pt');
+				previewBox:innerShadowBlurPt: (v as Float) / 10.0;
+				inBlurLabel:emit(value: vm:tenthsLabel(tenths: v));
 				previewBox:invalidate();
 			}
 		);

@@ -140,12 +140,13 @@ Class of SewNode is ScrapButton{
 		});
 		inner:paint(ctx: ctx);
 		local Int is linePx: activeTheme:buttonBorderPx(scaleFactor: activeScale:factor);
-		if({ linePx > 0 }, {
+		local Float is linePxF: activeTheme:buttonBorderPxF(scaleFactor: activeScale:factor);
+		if({ linePxF > 0.0 }, {
 			local Int is border: activeTheme:buttonBorderColorArgb();
 			ctx:drawStyledBox(
 				x: b:x, y: b:y, w: b:width, h: b:height,
 				bgColor: 0, borderColor: border, thickness: linePx,
-				radius: radPx, style: activeTheme:buttonBorderStyle
+				radius: radPx, style: activeTheme:buttonBorderStyle, thicknessF: linePxF
 			);
 		});
 	}

@@ -25,6 +25,7 @@ Class is DropdownPopup{
 		Boolean is focused: false
 	){
 		local Int is btnPx: theme:buttonBorderPx(scaleFactor: scale:factor);
+		local Float is btnPxF: theme:buttonBorderPxF(scaleFactor: scale:factor);
 		local Int is radPx: scale:px(pt: theme:buttonCornerRadiusPt);
 		local Int is shBlur: scale:px(pt: theme:buttonShadowBlurPt);
 		local Int is shOffX: scale:px(pt: theme:buttonShadowOffsetXPt);
@@ -38,7 +39,8 @@ Class is DropdownPopup{
 			x: bounds:x, y: bounds:y, w: bounds:width, h: bounds:height,
 			fill: fill, borderColor: borderCol, thickness: btnPx, radius: radPx,
 			style: theme:buttonBorderStyle,
-			shadowOffsetX: shOffX, shadowOffsetY: shOffY, shadowBlur: shBlur, shadowColor: shCol
+			shadowOffsetX: shOffX, shadowOffsetY: shOffY, shadowBlur: shBlur, shadowColor: shCol,
+			thicknessF: btnPxF
 		);
 	}
 

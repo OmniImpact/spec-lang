@@ -12,6 +12,7 @@ Class of SewNode is ColorSwatchHistory{
 	Array of Color is colors: Array();
 	Int is maxColors: 12;
 	Float is swatchSizePt: 18.0;
+	Boolean is compact: false;
 	Int is hoverIdx: -1;
 	Function is onSelect: local Function(Color is _c){};
 
@@ -19,11 +20,13 @@ Class of SewNode is ColorSwatchHistory{
 		Array of Color is colors: Array(),
 		Int is maxColors: 12,
 		Float is swatchSizePt: 18.0,
+		Boolean is compact: false,
 		Function is onSelect: local Function(Color is _c){}
 	){
 		:colors: colors;
 		:maxColors: if({ maxColors > 0 }, { maxColors }, { 12 });
 		:swatchSizePt: swatchSizePt;
+		:compact: compact;
 		:hoverIdx: -1;
 		:onSelect: onSelect;
 	}
@@ -44,13 +47,17 @@ Class of SewNode is ColorSwatchHistory{
 	}
 
 	local Function of Int is swatchPx(){
-		local Int is px: activeScale:px(pt: swatchSizePt);
-		return if({ px < 12 }, { 12 }, { px });
+		local Float is pt: if({ compact }, { swatchSizePt * 0.5 }, { swatchSizePt });
+		local Int is minPx: if({ compact }, { 8 }, { 12 });
+		local Int is px: activeScale:px(pt: pt);
+		return if({ px < minPx }, { minPx }, { px });
 	}
 
 	local Function of Int is gapPx(){
-		local Int is g: activeScale:px(pt: activeTheme:paddingSmallPt);
-		return if({ g < 3 }, { 3 }, { g });
+		local Float is pt: if({ compact }, { activeTheme:paddingTinyPt }, { activeTheme:paddingSmallPt });
+		local Int is minPx: if({ compact }, { 2 }, { 3 });
+		local Int is g: activeScale:px(pt: pt);
+		return if({ g < minPx }, { minPx }, { g });
 	}
 
 	local Function of Int is colsForWidth(Int is availW, Int is sw, Int is gap){

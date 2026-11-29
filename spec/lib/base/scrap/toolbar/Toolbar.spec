@@ -402,11 +402,12 @@ Class of SewNode is Toolbar{
 		if({ item:kind == MenuItemKind:SEPARATOR }, {
 			local Int is lineY: y + h / 2;
 			local Int is divPx: theme:dividerPx(scaleFactor: scale:factor);
+			local Float is divPxF: theme:dividerPxF(scaleFactor: scale:factor);
 			if({ divPx < 1 }, { divPx: 1; });
 			local Int is inset: scale:px(pt: 6.0);
 			ctx:drawDivider(
 				x: x + inset, y: lineY, w: w - inset * 2, h: divPx,
-				color: theme:dividerColorArgb(), thickness: divPx, style: theme:dividerStyle
+				color: theme:dividerColorArgb(), thickness: divPx, style: theme:dividerStyle, thicknessF: divPxF
 			);
 			return;
 		});

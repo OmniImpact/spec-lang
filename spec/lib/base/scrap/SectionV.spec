@@ -175,7 +175,9 @@ Class of SewNode is SectionV{
 			col:paint(ctx: ctx);
 		}, {
 			local Int is btnPx: activeTheme:buttonBorderPx(scaleFactor: activeScale:factor);
+			local Float is btnPxF: activeTheme:buttonBorderPxF(scaleFactor: activeScale:factor);
 			local Int is divPx: activeTheme:dividerPx(scaleFactor: activeScale:factor);
+			local Float is divPxF: activeTheme:dividerPxF(scaleFactor: activeScale:factor);
 			local Int is radPx: activeScale:px(pt: activeTheme:buttonCornerRadiusPt);
 			local Int is startIdx: if({ title != '' }, { 1 }, { 0 });
 			local Int is count: col:children:length();
@@ -201,24 +203,45 @@ Class of SewNode is SectionV{
 				if({ clippedInner }, {
 					ctx:clearClip();
 				});
-				if({ gw > 0 && gh > 0 && btnPx > 0 }, {
+				if({ gw > 0 && gh > 0 && btnPxF > 0.0 }, {
 					ctx:drawStyledBox(
 						x: gx, y: gy, w: gw, h: gh,
 						bgColor: 0, borderColor: activeTheme:buttonBorderColorArgb(),
-						thickness: btnPx, radius: radPx, style: activeTheme:buttonBorderStyle
+						thickness: btnPx, radius: radPx, style: activeTheme:buttonBorderStyle, thicknessF: btnPxF
 					);
 				});
-				if({ divPx > 0 }, {
+				if({ divPxF > 0.0 }, {
 					local Int is di: startIdx + 1;
 					while({ di < count }, {
 						local Rect is cb: col:children:get(index: di):bounds();
 						if({ cb:width > btnPx * 2 }, {
 							ctx:drawDivider(
 								x: cb:x + btnPx, y: cb:y, w: cb:width - btnPx * 2, h: divPx,
-								color: activeTheme:dividerColorArgb(), thickness: divPx, style: activeTheme:dividerStyle
+								color: activeTheme:dividerColorArgb(), thickness: divPx, style: activeTheme:dividerStyle, thicknessF: divPxF
 							);
 						});
 						di: di + 1;
+					});
+				});
+				if({ reorderable }, {
+					local Int is dotSz: 2;
+					local Int is dotGap: 4;
+					local Int is padX: activeScale:px(pt: activeTheme:paddingSmallPt);
+					local Int is gi: startIdx;
+					while({ gi < count }, {
+						local Rect is cb: col:children:get(index: gi):bounds();
+						local Int is gx: cb:x + btnPx + padX;
+						local Int is gy: cb:y + (cb:height - (dotSz * 3 + 4)) / 2;
+						local Int is gr: 0;
+						while({ gr < 3 }, {
+							local Int is gc: 0;
+							while({ gc < 2 }, {
+								ctx:fillRect(x: gx + gc * dotGap, y: gy + gr * dotGap, w: dotSz, h: dotSz, color: activeTheme:textMuted);
+								gc: gc + 1;
+							});
+							gr: gr + 1;
+						});
+						gi: gi + 1;
 					});
 				});
 			});

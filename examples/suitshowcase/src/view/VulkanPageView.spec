@@ -48,7 +48,7 @@ Class is VulkanPageView{
 
 		local ColorSwatchDropdown is sphereColorPicker: ColorSwatchDropdown(
 			color: initSphereCol,
-			compactPicker: true,
+			linearPicker: true,
 			tooltip: 'Pick sphere color',
 			onChange: local Function(Color is nextCol){
 				sphereCubeView:setSphereColor(next: nextCol);

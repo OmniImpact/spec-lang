@@ -160,6 +160,7 @@ Class of SewNode is StyledBox{
 		local Int is sCol: if({ shadowAlpha > 0 }, { Color(r: 0, g: 0, b: 0, a: shadowAlpha):toArgb() }, { 0 });
 		local Int is tPx: if({ thicknessPt > 0.0 }, { activeScale:px(pt: thicknessPt) }, { 0 });
 		if({ thicknessPt > 0.0 && tPx < 1 }, { tPx: 1; });
+		local Float is tPxF: if({ thicknessPt > 0.0 }, { thicknessPt * activeTheme:uiScaleFactor * activeScale:factor }, { 0.0 });
 		local Int is rPx: if({ radiusPt > 0.0 }, { activeScale:px(pt: radiusPt) }, { 0 });
 		local Int is sxPx: activeScale:px(pt: shadowOffsetXPt);
 		local Int is syPx: activeScale:px(pt: shadowOffsetYPt);
@@ -173,7 +174,8 @@ Class of SewNode is StyledBox{
 				x: bx, y: by, w: bw, h: bh,
 				fill: fillStyle, borderColor: bCol, thickness: tPx, radius: rPx, style: borderStyle,
 				shadowOffsetX: sxPx, shadowOffsetY: syPx, shadowBlur: sbPx, shadowColor: sCol,
-				innerShadowOffsetX: isxPx, innerShadowOffsetY: isyPx, innerShadowBlur: isbPx, innerShadowColor: inSCol
+				innerShadowOffsetX: isxPx, innerShadowOffsetY: isyPx, innerShadowBlur: isbPx, innerShadowColor: inSCol,
+				thicknessF: tPxF
 			);
 		}, {
 			ctx:drawStyledBox(
@@ -193,7 +195,8 @@ Class of SewNode is StyledBox{
 				innerShadowOffsetX: isxPx,
 				innerShadowOffsetY: isyPx,
 				innerShadowBlur: isbPx,
-				innerShadowColor: inSCol
+				innerShadowColor: inSCol,
+				thicknessF: tPxF
 			);
 		});
 		if({ label != '' }, {

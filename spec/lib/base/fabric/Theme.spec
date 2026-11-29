@@ -379,6 +379,12 @@ Class is Theme{
 		return if({ px < 1 }, { 1 }, { px });
 	}
 
+	Function of Float is panelBorderPxF(Float is scaleFactor: 1.0){
+		if({ panelBorderStyle == StrokeStyle:NONE || panelBorderThicknessPt <= 0.0 }, { return 0.0; });
+		local Float is sf: if({ scaleFactor > 0.0 }, { scaleFactor }, { 1.0 });
+		return panelBorderThicknessPt * uiScaleFactor * sf;
+	}
+
 	Function of Int is dividerPx(Float is scaleFactor: 1.0){
 		if({ dividerStyle == StrokeStyle:NONE || dividerThicknessPt <= 0.0 }, { return 0; });
 		local Float is sf: if({ scaleFactor > 0.0 }, { scaleFactor }, { 1.0 });
@@ -386,11 +392,23 @@ Class is Theme{
 		return if({ px < 1 }, { 1 }, { px });
 	}
 
+	Function of Float is dividerPxF(Float is scaleFactor: 1.0){
+		if({ dividerStyle == StrokeStyle:NONE || dividerThicknessPt <= 0.0 }, { return 0.0; });
+		local Float is sf: if({ scaleFactor > 0.0 }, { scaleFactor }, { 1.0 });
+		return dividerThicknessPt * uiScaleFactor * sf;
+	}
+
 	Function of Int is buttonBorderPx(Float is scaleFactor: 1.0){
 		if({ buttonBorderStyle == StrokeStyle:NONE || buttonBorderThicknessPt <= 0.0 }, { return 0; });
 		local Float is sf: if({ scaleFactor > 0.0 }, { scaleFactor }, { 1.0 });
 		local Int is px: ((buttonBorderThicknessPt * uiScaleFactor * sf) + 0.5) as Int;
 		return if({ px < 1 }, { 1 }, { px });
+	}
+
+	Function of Float is buttonBorderPxF(Float is scaleFactor: 1.0){
+		if({ buttonBorderStyle == StrokeStyle:NONE || buttonBorderThicknessPt <= 0.0 }, { return 0.0; });
+		local Float is sf: if({ scaleFactor > 0.0 }, { scaleFactor }, { 1.0 });
+		return buttonBorderThicknessPt * uiScaleFactor * sf;
 	}
 
 	Function of Int is panelBorderColorArgb(){

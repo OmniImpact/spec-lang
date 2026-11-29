@@ -286,6 +286,40 @@ Class is DrawContext{
 		});
 	}
 
+	local Function of Int is scaleColorAlpha(Int is color, Float is cov){
+		if({ cov >= 0.999 }, { return color; });
+		if({ cov <= 0.0 || color == 0 }, { return 0; });
+		local Color is c: Color:fromArgb(argb: color);
+		local Int is a: (((c:alpha() as Float) * cov) + 0.5) as Int;
+		if({ a <= 0 }, { return 0; });
+		return c:withAlphaByte(a: a):toArgb();
+	}
+
+	## Draws an outline around ([x], [y], [w], [h]), antialiasing fractional thickness from the inside.
+	Function is strokeRectF(Int is x, Int is y, Int is w, Int is h, Int is color, Float is thicknessF){
+		if({ w <= 0 || h <= 0 || thicknessF <= 0.0 || color == 0 }, { return; });
+		local Int is maxTi: if({ w < h }, { w / 2 }, { h / 2 });
+		local Float is maxT: maxTi as Float;
+		local Float is tF: if({ thicknessF > maxT }, { maxT }, { thicknessF });
+		local Int is whole: tF as Int;
+		local Float is frac: tF - (whole as Float);
+		if({ whole > 0 }, {
+			:strokeRect(x: x, y: y, w: w, h: h, color: color, thickness: whole);
+		});
+		if({ frac > 0.001 }, {
+			local Int is ix: x + whole;
+			local Int is iy: y + whole;
+			local Int is iw: w - whole * 2;
+			local Int is ih: h - whole * 2;
+			if({ iw > 0 && ih > 0 }, {
+				local Int is aaCol: :scaleColorAlpha(color: color, cov: frac);
+				if({ aaCol != 0 }, {
+					:strokeRect(x: ix, y: iy, w: iw, h: ih, color: aaCol, thickness: 1);
+				});
+			});
+		});
+	}
+
 	## Draws a 1px outline around ([x], [y], [w], [h]).
 	Function is strokeRect(Int is x, Int is y, Int is w, Int is h, Int is color, Int is thickness: 1){
 		if({ w <= 0 || h <= 0 || thickness <= 0 }, { return; });
@@ -669,22 +703,34 @@ Class is DrawContext{
 	}
 
 	## Strokes a rounded rectangle with anti-aliased corners, optionally using separate [topLeftColor] and [botRightColor].
-	Function is strokeRoundRectSplit(Int is x, Int is y, Int is w, Int is h, Int is radius, Int is topLeftColor, Int is botRightColor, Int is thickness: 1){
-		if({ w <= 0 || h <= 0 || thickness <= 0 }, { return; });
+	Function is strokeRoundRectSplit(Int is x, Int is y, Int is w, Int is h, Int is radius, Int is topLeftColor, Int is botRightColor, Int is thickness: 1, Float is thicknessF: -1.0){
+		local Float is tRaw: if({ thicknessF >= 0.0 }, { thicknessF }, { thickness as Float });
+		if({ w <= 0 || h <= 0 || tRaw <= 0.0 }, { return; });
 		local Int is halfMin: if({ w < h }, { w / 2 }, { h / 2 });
-		local Int is t: if({ thickness > halfMin }, { halfMin }, { thickness });
-		if({ t < 1 }, { t: 1; });
+		local Float is halfMinF: halfMin as Float;
+		local Float is tF: if({ tRaw > halfMinF }, { halfMinF }, { tRaw });
+		local Int is t: tF as Int;
+		local Float is tFrac: tF - (t as Float);
+		local Int is tCeil: if({ tFrac > 0.001 }, { t + 1 }, { t });
+		if({ tCeil > halfMin }, { tCeil: halfMin; });
+		if({ radius <= 0 && topLeftColor == botRightColor }, {
+			:strokeRectF(x: x, y: y, w: w, h: h, color: topLeftColor, thicknessF: tF);
+			return;
+		});
 		if({ radius <= 0 }, {
-			:fillRect(x: x, y: y, w: w - t, h: t, color: topLeftColor);
-			:fillRect(x: x, y: y + t, w: t, h: h - t, color: topLeftColor);
-			:fillRect(x: x + t, y: y + h - t, w: w - t, h: t, color: botRightColor);
-			:fillRect(x: x + w - t, y: y + t, w: t, h: h - 2 * t, color: botRightColor);
+			local Int is tDraw: if({ t < 1 }, { 1 }, { t });
+			local Int is tlUse: if({ t < 1 }, { :scaleColorAlpha(color: topLeftColor, cov: tFrac) }, { topLeftColor });
+			local Int is brUse: if({ t < 1 }, { :scaleColorAlpha(color: botRightColor, cov: tFrac) }, { botRightColor });
+			:fillRect(x: x, y: y, w: w - tDraw, h: tDraw, color: tlUse);
+			:fillRect(x: x, y: y + tDraw, w: tDraw, h: h - tDraw, color: tlUse);
+			:fillRect(x: x + tDraw, y: y + h - tDraw, w: w - tDraw, h: tDraw, color: brUse);
+			:fillRect(x: x + w - tDraw, y: y + tDraw, w: tDraw, h: h - 2 * tDraw, color: brUse);
 			local Int is mdy: 0;
-			while({ mdy < t }, {
+			while({ mdy < tDraw }, {
 				local Int is mdx: 0;
-				while({ mdx < t }, {
-					:fillRect(x: x + w - t + mdx, y: y + mdy, w: 1, h: 1, color: if({ mdx + mdy < t }, { topLeftColor }, { botRightColor }));
-					:fillRect(x: x + mdx, y: y + h - t + mdy, w: 1, h: 1, color: if({ mdx + mdy < t }, { topLeftColor }, { botRightColor }));
+				while({ mdx < tDraw }, {
+					:fillRect(x: x + w - tDraw + mdx, y: y + mdy, w: 1, h: 1, color: if({ mdx + mdy < tDraw }, { tlUse }, { brUse }));
+					:fillRect(x: x + mdx, y: y + h - tDraw + mdy, w: 1, h: 1, color: if({ mdx + mdy < tDraw }, { tlUse }, { brUse }));
 					mdx: mdx + 1;
 				});
 				mdy: mdy + 1;
@@ -692,14 +738,30 @@ Class is DrawContext{
 			return;
 		});
 		local Int is r: if({ radius > halfMin }, { halfMin }, { radius });
-		local Int is box: if({ r > t }, { r }, { t });
+		local Int is box: if({ r > tCeil }, { r }, { tCeil });
 		if({ w > 2 * box }, {
-			:fillRect(x: x + box, y: y, w: w - 2 * box, h: t, color: topLeftColor);
-			:fillRect(x: x + box, y: y + h - t, w: w - 2 * box, h: t, color: botRightColor);
+			if({ t > 0 }, {
+				:fillRect(x: x + box, y: y, w: w - 2 * box, h: t, color: topLeftColor);
+				:fillRect(x: x + box, y: y + h - t, w: w - 2 * box, h: t, color: botRightColor);
+			});
+			if({ tFrac > 0.001 && h > t * 2 }, {
+				local Int is tlAA: :scaleColorAlpha(color: topLeftColor, cov: tFrac);
+				local Int is brAA: :scaleColorAlpha(color: botRightColor, cov: tFrac);
+				if({ tlAA != 0 }, { :fillRect(x: x + box, y: y + t, w: w - 2 * box, h: 1, color: tlAA); });
+				if({ brAA != 0 }, { :fillRect(x: x + box, y: y + h - 1 - t, w: w - 2 * box, h: 1, color: brAA); });
+			});
 		});
 		if({ h > 2 * box }, {
-			:fillRect(x: x, y: y + box, w: t, h: h - 2 * box, color: topLeftColor);
-			:fillRect(x: x + w - t, y: y + box, w: t, h: h - 2 * box, color: botRightColor);
+			if({ t > 0 }, {
+				:fillRect(x: x, y: y + box, w: t, h: h - 2 * box, color: topLeftColor);
+				:fillRect(x: x + w - t, y: y + box, w: t, h: h - 2 * box, color: botRightColor);
+			});
+			if({ tFrac > 0.001 && w > t * 2 }, {
+				local Int is tlAA: :scaleColorAlpha(color: topLeftColor, cov: tFrac);
+				local Int is brAA: :scaleColorAlpha(color: botRightColor, cov: tFrac);
+				if({ tlAA != 0 }, { :fillRect(x: x + t, y: y + box, w: 1, h: h - 2 * box, color: tlAA); });
+				if({ brAA != 0 }, { :fillRect(x: x + w - 1 - t, y: y + box, w: 1, h: h - 2 * box, color: brAA); });
+			});
 		});
 
 		local Color is tlC: Color:fromArgb(argb: topLeftColor);
@@ -707,7 +769,7 @@ Class is DrawContext{
 		local Int is tlA: tlC:alpha();
 		local Int is brA: brC:alpha();
 		local Float is rf: r as Float;
-		local Float is inRf: (r - t) as Float;
+		local Float is inRf: rf - tF;
 		local Float is halfPi: pi() * 0.5;
 		local Int is dy: 0;
 		while({ dy < box }, {
@@ -722,11 +784,13 @@ Class is DrawContext{
 				});
 				local Float is innerCov: 1.0;
 				if({ dx >= t && dy >= t }, {
-					if({ r > t }, {
+					if({ rf > tF }, {
 						local Float is dIn: sqrt(value: cxf * cxf + cyf * cyf);
 						innerCov: Math:clamp01(val: dIn - inRf + 0.5);
 					}, {
-						innerCov: 0.0;
+						local Float is covX: Math:clamp01(val: tF - (dx as Float));
+						local Float is covY: Math:clamp01(val: tF - (dy as Float));
+						innerCov: Math:max(a: covX, b: covY);
 					});
 				});
 				local Float is cov: if({ outerCov < innerCov }, { outerCov }, { innerCov });
@@ -771,8 +835,8 @@ Class is DrawContext{
 	}
 
 	## Strokes a rounded rectangle outline with anti-aliased corners.
-	Function is strokeRoundRect(Int is x, Int is y, Int is w, Int is h, Int is radius, Int is color, Int is thickness: 1){
-		:strokeRoundRectSplit(x: x, y: y, w: w, h: h, radius: radius, topLeftColor: color, botRightColor: color, thickness: thickness);
+	Function is strokeRoundRect(Int is x, Int is y, Int is w, Int is h, Int is radius, Int is color, Int is thickness: 1, Float is thicknessF: -1.0){
+		:strokeRoundRectSplit(x: x, y: y, w: w, h: h, radius: radius, topLeftColor: color, botRightColor: color, thickness: thickness, thicknessF: thicknessF);
 	}
 
 	## Draws a soft drop shadow for a rounded rectangle with offset and blur radius (9-slice + 4-way symmetric corner SDF).
@@ -1029,15 +1093,17 @@ Class is DrawContext{
 		Int is innerShadowOffsetX: 0,
 		Int is innerShadowOffsetY: 0,
 		Int is innerShadowBlur: 0,
-		Int is innerShadowColor: 1426063360
+		Int is innerShadowColor: 1426063360,
+		Float is thicknessF: -1.0
 	){
 		if({ w <= 0 || h <= 0 }, { return; });
 		if({ shadowColor != 0 && (shadowBlur > 0 || shadowOffsetX != 0 || shadowOffsetY != 0) }, {
 			:drawShadow(x: x, y: y, w: w, h: h, radius: radius, offsetX: shadowOffsetX, offsetY: shadowOffsetY, blurRadius: shadowBlur, color: shadowColor);
 		});
-		local Boolean is hasBorder: thickness > 0 && borderColor != 0 && style != StrokeStyle:NONE;
+		local Float is tEff: if({ thicknessF >= 0.0 }, { thicknessF }, { thickness as Float });
+		local Boolean is hasBorder: tEff > 0.0 && borderColor != 0 && style != StrokeStyle:NONE;
 		if({ bgColor != 0 }, {
-			if({ hasBorder && w > 2 && h > 2 }, {
+			if({ hasBorder && tEff >= 1.0 && w > 2 && h > 2 }, {
 				local Int is bgRad: if({ radius > 1 }, { radius - 1 }, { 0 });
 				:fillRoundRect(x: x + 1, y: y + 1, w: w - 2, h: h - 2, radius: bgRad, color: bgColor);
 			}, {
@@ -1079,11 +1145,11 @@ Class is DrawContext{
 			return;
 		});
 		if({ style == StrokeStyle:OUTSET }, {
-			:strokeRoundRectSplit(x: x, y: y, w: w, h: h, radius: radius, topLeftColor: lightC, botRightColor: darkC, thickness: thickness);
+			:strokeRoundRectSplit(x: x, y: y, w: w, h: h, radius: radius, topLeftColor: lightC, botRightColor: darkC, thickness: thickness, thicknessF: thicknessF);
 			return;
 		});
 		if({ style == StrokeStyle:INSET }, {
-			:strokeRoundRectSplit(x: x, y: y, w: w, h: h, radius: radius, topLeftColor: darkC, botRightColor: lightC, thickness: thickness);
+			:strokeRoundRectSplit(x: x, y: y, w: w, h: h, radius: radius, topLeftColor: darkC, botRightColor: lightC, thickness: thickness, thicknessF: thicknessF);
 			return;
 		});
 		if({ style == StrokeStyle:GROOVE }, {
@@ -1096,7 +1162,7 @@ Class is DrawContext{
 			});
 			return;
 		});
-		:strokeRoundRect(x: x, y: y, w: w, h: h, radius: radius, color: borderColor, thickness: thickness);
+		:strokeRoundRect(x: x, y: y, w: w, h: h, radius: radius, color: borderColor, thickness: thickness, thicknessF: thicknessF);
 	}
 
 	## Draws a styled box using a [FillStyle] background plus optional drop/inner shadows and styled border.
@@ -1117,14 +1183,16 @@ Class is DrawContext{
 		Int is innerShadowOffsetX: 0,
 		Int is innerShadowOffsetY: 0,
 		Int is innerShadowBlur: 0,
-		Int is innerShadowColor: 1426063360
+		Int is innerShadowColor: 1426063360,
+		Float is thicknessF: -1.0
 	){
 		if({ w <= 0 || h <= 0 }, { return; });
 		if({ shadowColor != 0 && (shadowBlur > 0 || shadowOffsetX != 0 || shadowOffsetY != 0) }, {
 			:drawShadow(x: x, y: y, w: w, h: h, radius: radius, offsetX: shadowOffsetX, offsetY: shadowOffsetY, blurRadius: shadowBlur, color: shadowColor);
 		});
-		local Boolean is hasBorder: thickness > 0 && borderColor != 0 && style != StrokeStyle:NONE;
-		if({ hasBorder && w > 2 && h > 2 }, {
+		local Float is tEff: if({ thicknessF >= 0.0 }, { thicknessF }, { thickness as Float });
+		local Boolean is hasBorder: tEff > 0.0 && borderColor != 0 && style != StrokeStyle:NONE;
+		if({ hasBorder && tEff >= 1.0 && w > 2 && h > 2 }, {
 			local Int is bgRad: if({ radius > 1 }, { radius - 1 }, { 0 });
 			:fillRoundRectStyled(x: x + 1, y: y + 1, w: w - 2, h: h - 2, radius: bgRad, fill: fill);
 		}, {
@@ -1136,18 +1204,37 @@ Class is DrawContext{
 		:drawStyledBox(
 			x: x, y: y, w: w, h: h,
 			bgColor: 0, borderColor: borderColor, thickness: thickness,
-			radius: radius, style: style
+			radius: radius, style: style, thicknessF: thicknessF
 		);
 	}
 
 	## Draws a horizontal or vertical divider line using [style] ([StrokeStyle]).
-	Function is drawDivider(Int is x, Int is y, Int is w, Int is h, Int is color, Int is thickness: 1, StrokeStyle is style: StrokeStyle:SINGLE){
-		if({ w <= 0 || h <= 0 || thickness <= 0 || color == 0 || style == StrokeStyle:NONE }, { return; });
+	Function is drawDivider(Int is x, Int is y, Int is w, Int is h, Int is color, Int is thickness: 1, StrokeStyle is style: StrokeStyle:SINGLE, Float is thicknessF: -1.0){
+		local Float is tEff: if({ thicknessF >= 0.0 }, { thicknessF }, { thickness as Float });
+		if({ w <= 0 || h <= 0 || tEff <= 0.0 || color == 0 || style == StrokeStyle:NONE }, { return; });
+		local Boolean is horiz: w >= h;
 		if({ style == StrokeStyle:SINGLE }, {
+			if({ thicknessF >= 0.0 }, {
+				local Int is whole: thicknessF as Int;
+				local Float is frac: thicknessF - (whole as Float);
+				if({ horiz }, {
+					if({ whole > 0 }, { :fillRect(x: x, y: y, w: w, h: whole, color: color); });
+					if({ frac > 0.001 }, {
+						local Int is aaCol: :scaleColorAlpha(color: color, cov: frac);
+						if({ aaCol != 0 }, { :fillRect(x: x, y: y + whole, w: w, h: 1, color: aaCol); });
+					});
+				}, {
+					if({ whole > 0 }, { :fillRect(x: x, y: y, w: whole, h: h, color: color); });
+					if({ frac > 0.001 }, {
+						local Int is aaCol: :scaleColorAlpha(color: color, cov: frac);
+						if({ aaCol != 0 }, { :fillRect(x: x + whole, y: y, w: 1, h: h, color: aaCol); });
+					});
+				});
+				return;
+			});
 			:fillRect(x: x, y: y, w: w, h: h, color: color);
 			return;
 		});
-		local Boolean is horiz: w >= h;
 		local Color is bc: Color:fromArgb(argb: color);
 		local Int is lightC: bc:lighten(amount: 0.38):toArgb();
 		local Int is darkC: bc:darken(amount: 0.42):toArgb();

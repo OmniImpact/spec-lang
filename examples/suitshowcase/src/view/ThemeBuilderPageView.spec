@@ -287,7 +287,7 @@ Class is ThemeBuilderPageView{
 		);
 		:surfColorASwatch: ColorSwatchDropdown(
 			color: vm:colorAtSlot(slot: 0),
-			compactPicker: true,
+			linearPicker: true,
 			tooltip: 'Primary surface gradient color (Background)',
 			onChange: local Function(Color is c){ vm:setColorSlot(slot: 0, nextCol: c); }
 		);
@@ -297,7 +297,7 @@ Class is ThemeBuilderPageView{
 		);
 		:surfColorBSwatch: ColorSwatchDropdown(
 			color: vm:surfColorB,
-			compactPicker: true,
+			linearPicker: true,
 			tooltip: 'Optional second surface gradient color',
 			onChange: local Function(Color is c){ vm:setSurfColorB(col: c); }
 		);
@@ -320,7 +320,7 @@ Class is ThemeBuilderPageView{
 		);
 		:btnColorASwatch: ColorSwatchDropdown(
 			color: vm:colorAtSlot(slot: 1),
-			compactPicker: true,
+			linearPicker: true,
 			tooltip: 'Primary button gradient color (Surface)',
 			onChange: local Function(Color is c){ vm:setColorSlot(slot: 1, nextCol: c); }
 		);
@@ -330,7 +330,7 @@ Class is ThemeBuilderPageView{
 		);
 		:btnColorBSwatch: ColorSwatchDropdown(
 			color: vm:btnColorB,
-			compactPicker: true,
+			linearPicker: true,
 			tooltip: 'Optional second button gradient color',
 			onChange: local Function(Color is c){ vm:setBtnColorB(col: c); }
 		);
@@ -394,7 +394,7 @@ Class is ThemeBuilderPageView{
 			);
 			local ColorSwatchDropdown is sw: ColorSwatchDropdown(
 				color: vm:colorAtSlot(slot: slot),
-				compactPicker: true,
+				linearPicker: true,
 				tooltip: 'Pick color from compact picker or swatch history',
 				onChange: local Function(Color is c){ vm:setColorSlot(slot: slot, nextCol: c); }
 			);

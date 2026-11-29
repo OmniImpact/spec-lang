@@ -126,7 +126,7 @@ Class is FillEffectsPageView{
 
 		local ColorSwatchDropdown is colAPick: ColorSwatchDropdown(
 			color: liveFill:colorA,
-			compactPicker: true,
+			linearPicker: true,
 			tooltip: 'Primary / outer color (Color A)',
 			onChange: local Function(Color is c){
 				liveFill:colorA: c;
@@ -136,7 +136,7 @@ Class is FillEffectsPageView{
 
 		local ColorSwatchDropdown is colBPick: ColorSwatchDropdown(
 			color: liveFill:colorB,
-			compactPicker: true,
+			linearPicker: true,
 			tooltip: 'Secondary / center color (Color B)',
 			onChange: local Function(Color is c){
 				liveFill:colorB: c;

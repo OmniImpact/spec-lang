@@ -233,12 +233,18 @@ Class of SewNode is TreeView{
 						SvgRenderer:shared:draw(ctx: ctx, svgSrc: boxSvg, x: bx, y: by, widthPx: boxSz, heightPx: boxSz, tintColor: activeTheme:textPrimary, useTint: true);
 					}, {
 						ctx:strokeRect(x: bx, y: by, w: boxSz, h: boxSz, color: lineCol, thickness: linePx);
-						local Int is arm: boxSz - 4;
+						local Int is innerW: boxSz - linePx * 2;
+						local Int is arm: innerW / 2;
+						if({ (arm & 1) == 0 }, { arm: arm + 1; });
+						if({ arm > innerW - 2 }, { arm: innerW - 2; });
 						if({ arm < 3 }, { arm: 3; });
+						local Int is armThick: linePx;
+						if({ armThick > 1 && (armThick & 1) == 0 }, { armThick: armThick - 1; });
+						if({ armThick < 1 }, { armThick: 1; });
 						local Int is armOff: (boxSz - arm) / 2;
-						ctx:fillRect(x: bx + armOff, y: cy - linePx / 2, w: arm, h: linePx, color: activeTheme:textPrimary);
+						ctx:fillRect(x: bx + armOff, y: cy - armThick / 2, w: arm, h: armThick, color: activeTheme:textPrimary);
 						if({ !node:expanded }, {
-							ctx:fillRect(x: cx - linePx / 2, y: by + armOff, w: linePx, h: arm, color: activeTheme:textPrimary);
+							ctx:fillRect(x: cx - armThick / 2, y: by + armOff, w: armThick, h: arm, color: activeTheme:textPrimary);
 						});
 					});
 				}, {

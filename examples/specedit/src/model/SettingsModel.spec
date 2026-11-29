@@ -6,11 +6,10 @@ Class is SettingsModel{
 
 	replace [[String]] is using: [
 		['base', 'sys', as Conditional()],
-		['base', 'sys', as File()],
-		['base', 'sys', Dir],
 		['base', 'sys', Uri],
 		['base', 'struct', Map],
 		['base', 'core', Result],
+		['base', 'data', AppConfig],
 		['base', 'data', Json],
 		['base', 'data', JsonNumber],
 		['base', 'data', JsonBool],
@@ -28,14 +27,16 @@ Class is SettingsModel{
 	Boolean is defaultShowFileTree: true;
 	Int is undoLimit: SpecEditNumerics:UNDO_LIMIT_DEFAULT;
 	Boolean is hasPersistedConfig: false;
+	AppConfig is cfg: AppConfig(
+		appName: 'specedit',
+		legacyPaths: Array([
+			Uri():appConfigDir(appName: 'spec') . '/specedit.json',
+			Uri():configDir() . '/specedit_settings.json'
+		])
+	);
 
 	Function of String is configPath(){
-		local Uri is u: Uri();
-		local String is appDir: u:appConfigDir(appName: 'spec');
-		if({ Dir():isDir(path: appDir) }, {
-			return appDir . '/specedit.json';
-		});
-		return u:configDir() . '/specedit_settings.json';
+		return cfg:path();
 	}
 
 	Function of Float is zoomFactor(){
@@ -43,12 +44,7 @@ Class is SettingsModel{
 	}
 
 	Function is load(){
-		local String is raw: fileRead(
-			path: :configPath(),
-			onSuccess: local Function(String is _s){},
-			onError: local Function(Any is _err){},
-			default: ''
-		);
+		local String is raw: cfg:loadText();
 		if({ raw == '' }, {
 			:hasPersistedConfig: false;
 			return;
@@ -89,13 +85,7 @@ Class is SettingsModel{
 		obj:set(key: 'defaultWrap', value: JsonBool(value: defaultWrap));
 		obj:set(key: 'defaultShowFileTree', value: JsonBool(value: defaultShowFileTree));
 		obj:set(key: 'undoLimit', value: JsonNumber(rawText: undoLimit as String, isFloating: false));
-		local String is jsonStr: Json():format(value: obj, indent: 2) . "\n";
-		fileWrite(
-			path: :configPath(),
-			content: jsonStr,
-			onSuccess: local Function(Int is _n){},
-			onError: local Function(Any is _err){}
-		);
+		cfg:saveMap(obj: obj);
 		:hasPersistedConfig: true;
 	}
 }

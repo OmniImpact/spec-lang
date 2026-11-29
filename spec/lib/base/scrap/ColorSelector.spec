@@ -1,5 +1,5 @@
 #! Package base:scrap
-#! Standalone HSL/RGB color selector supporting `compact: true` (3 slotted bars + preview/hex) and default (concentric hue/sat/lightness rings + center preview + Hex/RGB/HSL).
+#! Standalone HSL/RGB color selector supporting circular (concentric rings) and `linear: true` (3/4 slotted bars) modes, each with a `compact: true` (~1/2 size, no text/hex) variant.
 
 Class of SewNode is ColorSelector{
 	replace [String] is namespace: ['base', 'scrap'];
@@ -13,6 +13,7 @@ Class of SewNode is ColorSelector{
 	Color is color: Color(r: 100, g: 180, b: 255);
 	Color is currentColor: Color(r: 100, g: 180, b: 255);
 	Boolean is hasCurrent: false;
+	Boolean is linear: false;
 	Boolean is compact: false;
 	Boolean is showAlpha: false;
 	Float is hueDeg: 210.0;
@@ -27,6 +28,7 @@ Class of SewNode is ColorSelector{
 		Color is color: Color(r: 100, g: 180, b: 255),
 		Color is currentColor: Color(r: 100, g: 180, b: 255),
 		Boolean is hasCurrent: false,
+		Boolean is linear: false,
 		Boolean is compact: false,
 		Boolean is showAlpha: false,
 		Function is onChange: local Function(Color is _c){},
@@ -34,6 +36,7 @@ Class of SewNode is ColorSelector{
 	){
 		:currentColor: currentColor;
 		:hasCurrent: hasCurrent;
+		:linear: linear;
 		:compact: compact;
 		:showAlpha: showAlpha;
 		:onChange: onChange;
@@ -75,14 +78,28 @@ Class of SewNode is ColorSelector{
 	}
 
 	replace Function of Size is measure(Constraints is c){
-		if({ compact }, {
+		if({ linear }, {
+			local Int is barCount: if({ showAlpha }, { 4 }, { 3 });
+			if({ compact }, {
+				local Int is w: activeScale:px(pt: 120.0);
+				local Int is barH: activeScale:px(pt: 8.0);
+				local Int is gap: activeScale:px(pt: 3.0);
+				local Int is h: barH * barCount + gap * (barCount - 1);
+				desiredSize: Size(width: c:clampW(w: w), height: c:clampH(h: h));
+				return desiredSize;
+			});
 			local Int is w: activeScale:px(pt: 200.0);
 			local Int is barH: activeScale:px(pt: 16.0);
 			local Int is gap: activeScale:px(pt: 6.0);
 			local Int is prevH: activeScale:px(pt: 20.0);
-			local Int is barCount: if({ showAlpha }, { 4 }, { 3 });
 			local Int is h: barH * barCount + gap * barCount + prevH;
 			desiredSize: Size(width: c:clampW(w: w), height: c:clampH(h: h));
+			return desiredSize;
+		});
+		if({ compact }, {
+			local Int is ringD: activeScale:px(pt: 85.0);
+			local Int is w: ringD + activeScale:px(pt: 8.0);
+			desiredSize: Size(width: c:clampW(w: w), height: c:clampH(h: ringD));
 			return desiredSize;
 		});
 		local Int is ringD: activeScale:px(pt: 170.0);
@@ -97,12 +114,12 @@ Class of SewNode is ColorSelector{
 	}
 
 	local Function is drawSlottedThumb(DrawContext is ctx, Int is cx, Int is topY, Int is barH){
-		local Int is slotW: activeScale:px(pt: 4.0);
-		if({ slotW < 3 }, { slotW: 3; });
-		local Int is wall: activeScale:px(pt: 2.0);
-		if({ wall < 2 }, { wall: 2; });
-		local Int is padY: activeScale:px(pt: 2.0);
-		if({ padY < 2 }, { padY: 2; });
+		local Int is slotW: activeScale:px(pt: if({ compact }, { 2.0 }, { 4.0 }));
+		if({ slotW < 2 }, { slotW: 2; });
+		local Int is wall: activeScale:px(pt: if({ compact }, { 1.0 }, { 2.5 }));
+		if({ wall < 1 }, { wall: 1; });
+		local Int is padY: activeScale:px(pt: if({ compact }, { 1.0 }, { 2.0 }));
+		if({ padY < 1 }, { padY: 1; });
 		local Int is x0: cx - slotW / 2 - wall;
 		local Int is y0: topY - padY;
 		local Int is w0: slotW + wall * 2;
@@ -136,13 +153,15 @@ Class of SewNode is ColorSelector{
 		});
 	}
 
-	local Function is drawCompact(DrawContext is ctx, Rect is b){
-		local Int is barH: activeScale:px(pt: 16.0);
-		local Int is gap: activeScale:px(pt: 6.0);
+	local Function is drawLinear(DrawContext is ctx, Rect is b){
+		local Int is barH: activeScale:px(pt: if({ compact }, { 8.0 }, { 16.0 }));
+		local Int is gap: activeScale:px(pt: if({ compact }, { 3.0 }, { 6.0 }));
 		local Int is prevH: activeScale:px(pt: 20.0);
-		local Int is labelW: activeScale:px(pt: 16.0);
-		local Int is barX: b:x + labelW;
-		local Int is barW: b:width - labelW - activeScale:px(pt: 4.0);
+		local Int is labelW: if({ compact }, { 0 }, { activeScale:px(pt: 16.0) });
+		local Int is swatchW: if({ compact && hasCurrent }, { barH }, { 0 });
+		local Int is swatchGap: if({ compact && hasCurrent }, { gap }, { 0 });
+		local Int is barX: b:x + labelW + swatchW + swatchGap;
+		local Int is barW: if({ compact }, { b:width - (swatchW + swatchGap) * 2 }, { b:width - labelW - activeScale:px(pt: 4.0) });
 		if({ barW < 20 }, { return; });
 		local Int is fpx: :fontPx();
 		local Int is th: ctx:measureTextHeight(pixelHeight: fpx);
@@ -154,8 +173,10 @@ Class of SewNode is ColorSelector{
 		local Int is row: 0;
 		while({ row < barCount }, {
 			local Int is ry: b:y + row * (barH + gap);
-			local String is lbl: if({ row == 0 }, { 'H' }, { if({ row == 1 }, { 'S' }, { if({ row == 2 }, { 'L' }, { 'A' }) }) });
-			ctx:drawText(x: b:x, y: ry + (barH - th) / 2, text: lbl, color: activeTheme:textMuted, pixelHeight: fpx);
+			if({ !compact }, {
+				local String is lbl: if({ row == 0 }, { 'H' }, { if({ row == 1 }, { 'S' }, { if({ row == 2 }, { 'L' }, { 'A' }) }) });
+				ctx:drawText(x: b:x, y: ry + (barH - th) / 2, text: lbl, color: activeTheme:textMuted, pixelHeight: fpx);
+			});
 			if({ row == 3 }, {
 				:drawCheckerRect(ctx: ctx, x: barX, y: ry, w: barW, h: barH);
 			});
@@ -187,24 +208,42 @@ Class of SewNode is ColorSelector{
 			row: row + 1;
 		});
 
-		## Preview (current left | new right) + hex code
+		if({ compact }, {
+			if({ hasCurrent }, {
+				local Int is barsH: barH * barCount + gap * (barCount - 1);
+				local Int is rightX: b:x + b:width - swatchW;
+				if({ showAlpha }, {
+					:drawCheckerRect(ctx: ctx, x: b:x, y: b:y, w: swatchW, h: barsH);
+					:drawCheckerRect(ctx: ctx, x: rightX, y: b:y, w: swatchW, h: barsH);
+				});
+				ctx:fillRect(x: b:x, y: b:y, w: swatchW, h: barsH, color: currentColor:toArgb());
+				ctx:fillRect(x: rightX, y: b:y, w: swatchW, h: barsH, color: color:toArgb());
+				if({ bw > 0 }, {
+					ctx:strokeRect(x: b:x, y: b:y, w: swatchW, h: barsH, color: activeTheme:buttonBorder, thickness: bw);
+					ctx:strokeRect(x: rightX, y: b:y, w: swatchW, h: barsH, color: activeTheme:buttonBorder, thickness: bw);
+				});
+			});
+			return;
+		});
+
+		## Preview (current left | new right) lined up with the color bars + hex code
 		local Int is py: b:y + barCount * (barH + gap);
 		local Int is prevW: activeScale:px(pt: 56.0);
 		if({ showAlpha }, {
-			:drawCheckerRect(ctx: ctx, x: b:x, y: py, w: prevW, h: prevH);
+			:drawCheckerRect(ctx: ctx, x: barX, y: py, w: prevW, h: prevH);
 		});
 		if({ hasCurrent }, {
 			local Int is halfW: prevW / 2;
-			ctx:fillRect(x: b:x, y: py, w: halfW, h: prevH, color: currentColor:toArgb());
-			ctx:fillRect(x: b:x + halfW, y: py, w: prevW - halfW, h: prevH, color: color:toArgb());
+			ctx:fillRect(x: barX, y: py, w: halfW, h: prevH, color: currentColor:toArgb());
+			ctx:fillRect(x: barX + halfW, y: py, w: prevW - halfW, h: prevH, color: color:toArgb());
 		}, {
-			ctx:fillRect(x: b:x, y: py, w: prevW, h: prevH, color: color:toArgb());
+			ctx:fillRect(x: barX, y: py, w: prevW, h: prevH, color: color:toArgb());
 		});
 		if({ bw > 0 }, {
-			ctx:strokeRect(x: b:x, y: py, w: prevW, h: prevH, color: activeTheme:buttonBorder, thickness: bw);
+			ctx:strokeRect(x: barX, y: py, w: prevW, h: prevH, color: activeTheme:buttonBorder, thickness: bw);
 		});
 		local String is hexTxt: if({ showAlpha }, { color:toHexAlpha() }, { color:toHex() });
-		ctx:drawText(x: b:x + prevW + activeScale:px(pt: 8.0), y: py + (prevH - th) / 2, text: hexTxt, color: activeTheme:textPrimary, pixelHeight: fpx);
+		ctx:drawText(x: barX + prevW + activeScale:px(pt: 8.0), y: py + (prevH - th) / 2, text: hexTxt, color: activeTheme:textPrimary, pixelHeight: fpx);
 	}
 
 	local Function is drawRingSlottedHandle(DrawContext is ctx, Int is cx, Int is cy, Float is angleRad, Int is rIn, Int is rOut, Float is shiftX: 0.0, Float is shiftY: 0.0){
@@ -212,9 +251,10 @@ Class of SewNode is ColorSelector{
 		local Float is uy: sin(value: angleRad);
 		local Float is px: 0.0 - uy;
 		local Float is py: ux;
-		local Float is halfSlot: activeScale:px(pt: 2.0) as Float;
-		if({ halfSlot < 2.0 }, { halfSlot: 2.0; });
-		local Float is wall: 2.0;
+		local Float is halfSlot: activeScale:px(pt: if({ compact }, { 1.5 }, { 2.0 })) as Float;
+		if({ halfSlot < 1.5 }, { halfSlot: 1.5; });
+		local Float is wall: activeScale:px(pt: if({ compact }, { 1.0 }, { 2.5 })) as Float;
+		if({ wall < 1.0 }, { wall: 1.0; });
 		local Float is rShift: shiftX * ux + shiftY * uy;
 		local Float is rMin: (rIn as Float) - 1.5 - rShift;
 		local Float is rMax: (rOut as Float) + 1.5 - rShift;
@@ -275,9 +315,11 @@ Class of SewNode is ColorSelector{
 	}
 
 	local Function of Float is innerRingEdgeAngle(Int is innerInR, Float is halfGapF){
-		local Float is halfSlot: activeScale:px(pt: 2.0) as Float;
-		if({ halfSlot < 2.0 }, { halfSlot: 2.0; });
-		local Float is halfOuter: halfSlot + 2.0;
+		local Float is halfSlot: activeScale:px(pt: if({ compact }, { 1.5 }, { 2.0 })) as Float;
+		if({ halfSlot < 1.5 }, { halfSlot: 1.5; });
+		local Float is wall: activeScale:px(pt: if({ compact }, { 1.0 }, { 2.5 })) as Float;
+		if({ wall < 1.0 }, { wall: 1.0; });
+		local Float is halfOuter: halfSlot + wall;
 		local Float is rMin: (innerInR as Float) - 1.5;
 		if({ rMin < 1.0 }, { rMin: 1.0; });
 		local Float is ratio: (halfGapF + halfOuter) / rMin;
@@ -320,14 +362,13 @@ Class of SewNode is ColorSelector{
 		return Color:clamp01(v: (rel - trim) / span);
 	}
 
-	local Function is drawFull(DrawContext is ctx, Rect is b){
+	local Function is drawCircular(DrawContext is ctx, Rect is b){
 		local Int is fpx: :fontPx();
-		local Int is th: ctx:measureTextHeight(pixelHeight: fpx);
 		local Int is gap: activeScale:px(pt: 6.0);
-		local Int is textH: (fpx + activeScale:px(pt: 3.0)) * 3;
-		local Int is availH: b:height - gap - textH;
+		local Int is textH: if({ compact }, { 0 }, { (fpx + activeScale:px(pt: 3.0)) * 3 });
+		local Int is availH: if({ compact }, { b:height }, { b:height - gap - textH });
 		local Int is ringD: if({ b:width < availH }, { b:width }, { availH });
-		if({ ringD < 60 }, { return; });
+		if({ ringD < 36 }, { return; });
 
 		local Int is outerR: ringD / 2 - 4;
 		local Int is outerInR: (outerR * 74) / 100;
@@ -455,43 +496,47 @@ Class of SewNode is ColorSelector{
 			:drawRingSlottedHandle(ctx: ctx, cx: cx, cy: cy, angleRad: lightRad, rIn: innerInR, rOut: innerOutR, shiftY: halfGapF * lightCos * lightCos);
 		});
 
-		## Readouts below: Hex, RGB/RGBA, HSL
-		local Int is ty0: b:y + ringD + gap;
-		local Int is lineStep: fpx + activeScale:px(pt: 3.0);
-		local Int is hInt: (hueDeg + 0.5) as Int;
-		local Int is sInt: (sat * 100.0 + 0.5) as Int;
-		local Int is lInt: (light * 100.0 + 0.5) as Int;
-		local Int is aInt: (alpha * 100.0 + 0.5) as Int;
-		local String is sHex: 'Hex: ' . if({ showAlpha }, { color:toHexAlpha() }, { color:toHex() });
-		local String is sRgb: if({ showAlpha }, {
-			'RGBA: ' . (color:red() as String) . ', ' . (color:green() as String) . ', ' . (color:blue() as String) . ', ' . (aInt as String) . '%'
-		}, {
-			'RGB: ' . (color:red() as String) . ', ' . (color:green() as String) . ', ' . (color:blue() as String)
+		## Readouts below: Hex, RGB/RGBA, HSL (omitted in compact mode)
+		if({ !compact }, {
+			local Int is ty0: b:y + ringD + gap;
+			local Int is lineStep: fpx + activeScale:px(pt: 3.0);
+			local Int is hInt: (hueDeg + 0.5) as Int;
+			local Int is sInt: (sat * 100.0 + 0.5) as Int;
+			local Int is lInt: (light * 100.0 + 0.5) as Int;
+			local Int is aInt: (alpha * 100.0 + 0.5) as Int;
+			local String is sHex: 'Hex: ' . if({ showAlpha }, { color:toHexAlpha() }, { color:toHex() });
+			local String is sRgb: if({ showAlpha }, {
+				'RGBA: ' . (color:red() as String) . ', ' . (color:green() as String) . ', ' . (color:blue() as String) . ', ' . (aInt as String) . '%'
+			}, {
+				'RGB: ' . (color:red() as String) . ', ' . (color:green() as String) . ', ' . (color:blue() as String)
+			});
+			local String is sHsl: 'HSL: ' . (hInt as String) . 'deg, ' . (sInt as String) . '%, ' . (lInt as String) . '%';
+			ctx:drawText(x: b:x + activeScale:px(pt: 4.0), y: ty0, text: sHex, color: activeTheme:textPrimary, pixelHeight: fpx);
+			ctx:drawText(x: b:x + activeScale:px(pt: 4.0), y: ty0 + lineStep, text: sRgb, color: activeTheme:textMuted, pixelHeight: fpx);
+			ctx:drawText(x: b:x + activeScale:px(pt: 4.0), y: ty0 + lineStep * 2, text: sHsl, color: activeTheme:textMuted, pixelHeight: fpx);
 		});
-		local String is sHsl: 'HSL: ' . (hInt as String) . 'deg, ' . (sInt as String) . '%, ' . (lInt as String) . '%';
-		ctx:drawText(x: b:x + activeScale:px(pt: 4.0), y: ty0, text: sHex, color: activeTheme:textPrimary, pixelHeight: fpx);
-		ctx:drawText(x: b:x + activeScale:px(pt: 4.0), y: ty0 + lineStep, text: sRgb, color: activeTheme:textMuted, pixelHeight: fpx);
-		ctx:drawText(x: b:x + activeScale:px(pt: 4.0), y: ty0 + lineStep * 2, text: sHsl, color: activeTheme:textMuted, pixelHeight: fpx);
 	}
 
 	replace Function is paint(DrawContext is ctx){
 		local Rect is b: bounds();
 		if({ b:width <= 0 || b:height <= 0 }, { return; });
-		if({ compact }, {
-			:drawCompact(ctx: ctx, b: b);
+		if({ linear }, {
+			:drawLinear(ctx: ctx, b: b);
 		}, {
-			:drawFull(ctx: ctx, b: b);
+			:drawCircular(ctx: ctx, b: b);
 		});
 	}
 
 	local Function of Boolean is handlePointer(Int is x, Int is y, Boolean is isPress){
 		local Rect is b: bounds();
-		if({ compact }, {
-			local Int is barH: activeScale:px(pt: 16.0);
-			local Int is gap: activeScale:px(pt: 6.0);
-			local Int is labelW: activeScale:px(pt: 16.0);
-			local Int is barX: b:x + labelW;
-			local Int is barW: b:width - labelW - activeScale:px(pt: 4.0);
+		if({ linear }, {
+			local Int is barH: activeScale:px(pt: if({ compact }, { 8.0 }, { 16.0 }));
+			local Int is gap: activeScale:px(pt: if({ compact }, { 3.0 }, { 6.0 }));
+			local Int is labelW: if({ compact }, { 0 }, { activeScale:px(pt: 16.0) });
+			local Int is swatchW: if({ compact && hasCurrent }, { barH }, { 0 });
+			local Int is swatchGap: if({ compact && hasCurrent }, { gap }, { 0 });
+			local Int is barX: b:x + labelW + swatchW + swatchGap;
+			local Int is barW: if({ compact }, { b:width - (swatchW + swatchGap) * 2 }, { b:width - labelW - activeScale:px(pt: 4.0) });
 			if({ barW <= 1 }, { return false; });
 			local Int is barCount: if({ showAlpha }, { 4 }, { 3 });
 			if({ isPress }, {
@@ -518,10 +563,10 @@ Class of SewNode is ColorSelector{
 
 		local Int is gap: activeScale:px(pt: 6.0);
 		local Int is fpx: :fontPx();
-		local Int is textH: (fpx + activeScale:px(pt: 3.0)) * 3;
-		local Int is availH: b:height - gap - textH;
+		local Int is textH: if({ compact }, { 0 }, { (fpx + activeScale:px(pt: 3.0)) * 3 });
+		local Int is availH: if({ compact }, { b:height }, { b:height - gap - textH });
 		local Int is ringD: if({ b:width < availH }, { b:width }, { availH });
-		if({ ringD < 60 }, { return false; });
+		if({ ringD < 36 }, { return false; });
 		local Int is outerR: ringD / 2 - 4;
 		local Int is outerInR: (outerR * 74) / 100;
 		local Int is innerOutR: (outerR * 68) / 100;

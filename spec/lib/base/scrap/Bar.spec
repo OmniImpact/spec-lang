@@ -102,12 +102,13 @@ Class of SewNode is Bar{
 
 		ctx:fillRect(x: b:x, y: b:y, w: b:width, h: b:height, color: theme:toolbarBg);
 		local Int is borderH: theme:dividerPx(scaleFactor: scale:factor);
-		if({ borderH > 0 }, {
+		local Float is borderHF: theme:dividerPxF(scaleFactor: scale:factor);
+		if({ borderHF > 0.0 }, {
 			if({ borderSide == DockSide:TOP }, {
-				ctx:drawDivider(x: b:x, y: b:y, w: b:width, h: borderH, color: theme:dividerColorArgb(), thickness: borderH, style: theme:dividerStyle);
+				ctx:drawDivider(x: b:x, y: b:y, w: b:width, h: borderH, color: theme:dividerColorArgb(), thickness: borderH, style: theme:dividerStyle, thicknessF: borderHF);
 			}, {
 				if({ borderSide == DockSide:BOTTOM }, {
-					ctx:drawDivider(x: b:x, y: b:y + b:height - borderH, w: b:width, h: borderH, color: theme:dividerColorArgb(), thickness: borderH, style: theme:dividerStyle);
+					ctx:drawDivider(x: b:x, y: b:y + b:height - borderH, w: b:width, h: borderH, color: theme:dividerColorArgb(), thickness: borderH, style: theme:dividerStyle, thicknessF: borderHF);
 				});
 			});
 		});

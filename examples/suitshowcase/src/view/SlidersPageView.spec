@@ -12,6 +12,8 @@ Class is SlidersPageView{
 		['base', 'scrap', Frame],
 		['base', 'scrap', Label],
 		['base', 'scrap', Slider],
+		['base', 'scrap', ProgressBar],
+		['base', 'scrap', Spinner],
 		['base', 'scrap', SectionV],
 		['base', 'scrap', SectionH],
 		['base', 'scrap', 'text', TextScrap],
@@ -63,9 +65,14 @@ Class is SlidersPageView{
 			}
 		);
 
+		local ProgressBar is detBar: ProgressBar(value: 0.45, showLabel: true, minWidthPt: 180.0);
+		local ProgressBar is indetBar: ProgressBar(indeterminate: true, minWidthPt: 180.0);
+		local Spinner is spinWidget: Spinner(sizePt: 28.0, indeterminate: true, label: 'Working...');
+		local Spinner is detRing: Spinner(sizePt: 46.0, indeterminate: false, progress: 0.45, showLabel: true);
+
 		return SectionV(
 			children: Array([
-				Label(text: 'Sliders', style: TextStyle:H1),
+				Label(text: 'Sliders & Progress', style: TextStyle:H1),
 				TextScrap(
 					text: TextEmitter(initial: 'Drag along any Slider track, or Tab to focus and use Left/Right arrows (Shift for +/- 5) or Home/End.'),
 					wrap: true,
@@ -95,6 +102,17 @@ Class is SlidersPageView{
 						children: Array([
 							rgbSlider,
 							TextScrap(text: rgbLabel, muted: true)
+						])
+					)
+				),
+				Frame(
+					title: 'Progress Bars & Spinners',
+					child: SectionH(
+						children: Array([
+							detBar,
+							indetBar,
+							detRing,
+							spinWidget
 						])
 					)
 				)
