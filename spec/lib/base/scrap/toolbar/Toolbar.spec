@@ -5,16 +5,17 @@ Class of SewNode is Toolbar{
 	replace [String] is namespace: ['base', 'scrap', 'toolbar'];
 
 	merge [[String]] is using: [
+		['base', 'struct', Array],
 		['base', 'sew', SewNode],
 		['base', 'sew', DockSide],
 		['base', 'sew', Em],
 		['base', 'fabric', [ThemePreset, AnimState]],
-		['base', 'suit', SuitCanvas],
+		['base', 'suit', [SuitCanvas, SuitWindow]],
 		['base', 'scrap', Bar],
 		['base', 'scrap', Checkbox],
 		['base', 'scrap', RadioButton],
 		['base', 'scrap', DropdownPopup],
-		['base', 'fabric', 'svg', SvgRenderer],
+		['base', 'fabric', 'svg', [SvgRenderer, SvgBitmap]],
 		['base', 'scrap', 'toolbar', ToolbarConfig],
 		['base', 'scrap', 'menu', MenuConfig],
 		['base', 'scrap', 'menu', MenuItemConfig],
@@ -34,6 +35,13 @@ Class of SewNode is Toolbar{
 	Int is openSubMenuIdx: -1;
 	Int is hoverSubItemIdx: -1;
 	Function is onMenuOpen: local Function(MenuConfig is menu){};
+	Boolean is useOsMenuBar: false;
+	Boolean is osMenuDirty: false;
+	String is osMenuSig: '';
+	Array of MenuItemConfig is osMenuItems: Array();
+	Array of String is osMenuLastLabels: Array();
+	Array of Boolean is osMenuLastChecked: Array();
+	Array of Boolean is osMenuLastEnabled: Array();
 
 	replace Function is init(
 		Theme is theme: Theme:forPreset(preset: ThemePreset:LIGHT),
@@ -61,6 +69,7 @@ Class of SewNode is Toolbar{
 		hoverItemIdx: -1;
 		openSubMenuIdx: -1;
 		hoverSubItemIdx: -1;
+		osMenuDirty: true;
 		invalidate();
 	}
 
@@ -152,14 +161,177 @@ Class of SewNode is Toolbar{
 	}
 
 	replace Function of Size is measure(Constraints is c){
+		if({ useOsMenuBar }, {
+			desiredSize: Size(width: c:clampW(w: 0), height: c:clampH(h: 0));
+			return desiredSize;
+		});
 		local Float is hPt: if({ config:heightPt > 0.0 }, { config:heightPt }, { theme:toolbarHeightPt });
 		local Int is h: scale:px(pt: hPt);
 		desiredSize: Size(width: c:clampW(w: c:maxW), height: c:clampH(h: h));
 		return desiredSize;
 	}
 
+	Function is setUseOsMenuBar(Boolean is enabled){
+		if({ useOsMenuBar != enabled }, {
+			:useOsMenuBar: enabled;
+			if({ enabled }, { :closeMenu(); });
+			invalidate();
+		});
+	}
+
+	local Function of Int is menuKindToInt(MenuItemKind is kind){
+		return match(on: kind, when: [
+			ACTION:    { 0 },
+			TOGGLE:    { 1 },
+			RADIO:     { 2 },
+			SEPARATOR: { 3 }
+		]);
+	}
+
+	local Function is syncOsMenuItems(SuitWindow is win, Int is parentHandle, Array of MenuItemConfig is items, Int is iconPx){
+		local Int is i: 0;
+		while({ i < items:length() }, {
+			local MenuItemConfig is item: items:get(index: i);
+			local Int is kindInt: :menuKindToInt(kind: item:kind);
+			if({ item:kind == MenuItemKind:SEPARATOR }, {
+				win:menuAddItem(parentMenuHandle: parentHandle, itemUid: 0, label: '', kind: 3);
+			}, {
+				osMenuItems:add(item: item);
+				osMenuLastLabels:add(item: item:label);
+				osMenuLastChecked:add(item: item:checked);
+				osMenuLastEnabled:add(item: item:enabled);
+				local Int is uid: osMenuItems:length();
+				local Int is pixAddr: 0;
+				local Int is pixW: 0;
+				local Int is pixH: 0;
+				local SvgBitmap is bmp: SvgBitmap();
+				if({ item:iconSvg != '' }, {
+					bmp: SvgRenderer:shared:rasterize(svgSrc: item:iconSvg, widthPx: iconPx, heightPx: iconPx);
+					if({ bmp:argbAddr != 0 }, {
+						pixAddr: bmp:argbAddr;
+						pixW: bmp:width;
+						pixH: bmp:height;
+					});
+				});
+				local Boolean is hasSub: item:subItems:length() > 0;
+				local Int is subHandle: win:menuAddItem(
+					parentMenuHandle: parentHandle,
+					itemUid: uid,
+					label: item:label,
+					kind: kindInt,
+					checked: item:checked,
+					enabled: item:enabled,
+					iconPixelsAddr: pixAddr,
+					iconW: pixW,
+					iconH: pixH,
+					hasSubmenu: hasSub
+				);
+				if({ bmp:argbAddr != 0 }, {
+					bmp:destroy();
+				});
+				if({ hasSub && subHandle > 0 }, {
+					:syncOsMenuItems(win: win, parentHandle: subHandle, items: item:subItems, iconPx: iconPx);
+				});
+			});
+			i: i + 1;
+		});
+	}
+
+	local Function of String is computeItemsSignature(Array of MenuItemConfig is items){
+		local String is sig: (items:length() as String) . '[';
+		local Int is i: 0;
+		while({ i < items:length() }, {
+			local MenuItemConfig is it: items:get(index: i);
+			sig: sig . (:menuKindToInt(kind: it:kind) as String) . ':' . (if({ it:iconSvg != '' }, { '1' }, { '0' })) . ':' . :computeItemsSignature(items: it:subItems) . ';';
+			i: i + 1;
+		});
+		return sig . ']';
+	}
+
+	local Function of String is computeOsMenuSignature(){
+		local String is sig: (config:menus:length() as String) . '|';
+		local Int is mi: 0;
+		while({ mi < config:menus:length() }, {
+			local MenuConfig is m: config:menus:get(index: mi);
+			sig: sig . m:label . ':' . (if({ m:visible }, { '1' }, { '0' })) . ':' . :computeItemsSignature(items: m:items) . '|';
+			mi: mi + 1;
+		});
+		return sig;
+	}
+
+	## Pushes all visible menus, items, submenus, and icons into the OS-level menu bar.
+	Function is syncToOsMenuBar(SuitWindow is win, String is appTitle){
+		if({ !win:supportsOsMenuBar() }, { return; });
+		:osMenuDirty: false;
+		:osMenuItems: Array();
+		:osMenuLastLabels: Array();
+		:osMenuLastChecked: Array();
+		:osMenuLastEnabled: Array();
+		win:menuBegin(appTitle: appTitle);
+		local Int is iconPx: scale:px(pt: 16.0);
+		if({ iconPx < 16 }, { iconPx: 16; });
+		local Int is mi: 0;
+		while({ mi < config:menus:length() }, {
+			local MenuConfig is m: config:menus:get(index: mi);
+			local Function is ocb: onMenuOpen;
+			ocb(m);
+			if({ m:visible }, {
+				local Int is mh: win:menuAddMenu(title: m:label);
+				if({ mh > 0 }, {
+					:syncOsMenuItems(win: win, parentHandle: mh, items: m:items, iconPx: iconPx);
+				});
+			});
+			mi: mi + 1;
+		});
+		:osMenuSig: :computeOsMenuSignature();
+		win:menuCommit();
+	}
+
+	## Refreshes dynamic item labels, checked states, and enabled flags on the OS-level menu bar,
+	## rebuilding the OS menu bar automatically if menu visibility or structure changed.
+	Function is syncOsMenuStates(SuitWindow is win, String is appTitle: ''){
+		if({ !useOsMenuBar || !win:supportsOsMenuBar() }, { return; });
+		local Int is mi: 0;
+		while({ mi < config:menus:length() }, {
+			local MenuConfig is m: config:menus:get(index: mi);
+			local Function is ocb: onMenuOpen;
+			ocb(m);
+			mi: mi + 1;
+		});
+		local String is nextSig: :computeOsMenuSignature();
+		if({ osMenuDirty || nextSig != osMenuSig }, {
+			:syncToOsMenuBar(win: win, appTitle: appTitle);
+			return;
+		});
+		local Int is i: 0;
+		while({ i < osMenuItems:length() }, {
+			local MenuItemConfig is item: osMenuItems:get(index: i);
+			local String is prevL: osMenuLastLabels:get(index: i, default: '');
+			local Boolean is prevC: osMenuLastChecked:get(index: i, default: false);
+			local Boolean is prevE: osMenuLastEnabled:get(index: i, default: true);
+			if({ item:label != prevL || item:checked != prevC || item:enabled != prevE }, {
+				osMenuLastLabels:set(index: i, item: item:label);
+				osMenuLastChecked:set(index: i, item: item:checked);
+				osMenuLastEnabled:set(index: i, item: item:enabled);
+				win:menuUpdateItem(itemUid: i + 1, label: item:label, checked: item:checked, enabled: item:enabled);
+			});
+			i: i + 1;
+		});
+	}
+
+	## Dispatches an OS menu bar item click by [uid]; returns `true` if handled.
+	Function of Boolean is handleOsMenuAction(Int is uid){
+		if({ uid <= 0 || uid > osMenuItems:length() }, { return false; });
+		local MenuItemConfig is item: osMenuItems:get(index: uid - 1);
+		if({ !item:enabled || item:kind == MenuItemKind:SEPARATOR }, { return false; });
+		local Function is cb: item:onClick;
+		cb();
+		return true;
+	}
+
 	## Updates hover state; returns `true` if visual state changed.
 	replace Function of Boolean is onPointerMove(Int is x, Int is y){
+		if({ useOsMenuBar }, { return false; });
 		local Int is prevMenu: hoverMenuIdx;
 		local Int is prevItem: hoverItemIdx;
 		local Int is prevSubOpen: openSubMenuIdx;
@@ -292,6 +464,7 @@ Class of SewNode is Toolbar{
 	}
 
 	Function of Boolean is onPointerClick(Int is x, Int is y){
+		if({ useOsMenuBar }, { return false; });
 		local Rect is b: bounds();
 		local Boolean is handled: false;
 
@@ -368,6 +541,7 @@ Class of SewNode is Toolbar{
 
 	## Paints the underlying `Bar` overlaid with menu trigger buttons.
 	replace Function is paint(DrawContext is ctx){
+		if({ useOsMenuBar }, { return; });
 		local Rect is b: bounds();
 		if({ b:width <= 0 || b:height <= 0 }, { return; });
 
@@ -576,7 +750,7 @@ Class of SewNode is Toolbar{
 	}
 
 	replace Function of String is tooltipAt(Int is x, Int is y){
-		if({ openMenuIdx >= 0 }, { return ''; });
+		if({ useOsMenuBar || openMenuIdx >= 0 }, { return ''; });
 		local Rect is b: bounds();
 		if({ x < b:x || x >= b:x + b:width || y < b:y || y >= b:y + b:height }, { return ''; });
 		if({ hoverMenuIdx >= 0 && hoverMenuIdx < config:menus:length() }, {

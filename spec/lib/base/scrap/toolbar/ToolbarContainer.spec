@@ -6,6 +6,7 @@ Class of SewNode is ToolbarContainer{
 
 	merge [[String]] is using: [
 		['base', 'sew', SewNode],
+		['base', 'suit', SuitWindow],
 		['base', 'scrap', 'toolbar', Toolbar],
 		['base', 'scrap', 'toolbar', ToolbarConfig],
 		['base', 'scrap', 'menu', MenuConfig],
@@ -52,6 +53,23 @@ Class of SewNode is ToolbarContainer{
 			});
 		});
 		toolbar:setConfig(config: config);
+	}
+
+	Function is setUseOsMenuBar(Boolean is enabled){
+		if({ hasToolbar }, { toolbar:setUseOsMenuBar(enabled: enabled); });
+	}
+
+	Function is syncToOsMenuBar(SuitWindow is win, String is appTitle){
+		if({ hasToolbar }, { toolbar:syncToOsMenuBar(win: win, appTitle: appTitle); });
+	}
+
+	Function is syncOsMenuStates(SuitWindow is win, String is appTitle: ''){
+		if({ hasToolbar }, { toolbar:syncOsMenuStates(win: win, appTitle: appTitle); });
+	}
+
+	Function of Boolean is handleOsMenuAction(Int is uid){
+		if({ !hasToolbar }, { return false; });
+		return toolbar:handleOsMenuAction(uid: uid);
 	}
 
 	replace Function of Size is measure(Constraints is c){

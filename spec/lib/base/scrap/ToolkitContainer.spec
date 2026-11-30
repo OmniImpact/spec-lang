@@ -571,6 +571,10 @@ Class of SewNode is ToolkitContainer{
 			});
 		});
 		:applyScaleToChildren();
+		if({ hasToolbarSlot && win:supportsOsMenuBar() }, {
+			toolbarSlot:setUseOsMenuBar(enabled: true);
+			toolbarSlot:syncToOsMenuBar(win: win, appTitle: curTitle);
+		});
 
 		:isDirty: false;
 		:bindDirty(cb: local Function(){ :isDirty: true; });
@@ -711,6 +715,26 @@ Class of SewNode is ToolkitContainer{
 			});
 		});
 		local Int is curMods: win:mods();
+		if({ running:current() && hasToolbarSlot && win:supportsOsMenuBar() }, {
+			local Int is menuUid: win:pollMenuAction();
+			while({ menuUid != 0 }, {
+				hadActivity: true;
+				if({ menuUid == -1 }, {
+					local Function of Boolean is macQuitFn: onCloseRequest;
+					if({ !interceptClose || macQuitFn() }, {
+						closedByWm: true;
+						running:emit(value: false);
+					}, {
+						:isDirty: true;
+					});
+				}, {
+					if({ toolbarSlot:handleOsMenuAction(uid: menuUid) }, {
+						:isDirty: true;
+					});
+				});
+				menuUid: win:pollMenuAction();
+			});
+		});
 		if({ running:current() }, {
 			local Int is key: win:nextKey();
 			while({ key != 0 }, {
@@ -837,6 +861,12 @@ Class of SewNode is ToolkitContainer{
 			});
 
 			local Int is sy: win:pollScrollY();
+			if({ sy != 0 && contextMenu:isOpen }, {
+				hadActivity: true;
+				if({ contextMenu:handleScroll(deltaY: sy, viewH: loopH) }, {
+					:isDirty: true;
+				});
+			}, {
 			if({ sy != 0 && hasBody && !useVulkan }, {
 				hadActivity: true;
 				if({ (curMods & 1) != 0 }, {
@@ -848,7 +878,7 @@ Class of SewNode is ToolkitContainer{
 						:isDirty: true;
 					});
 				});
-			});
+			}); });
 
 			local Int is sx: win:pollScrollX();
 			if({ sx != 0 && hasBody && !useVulkan }, {
@@ -961,6 +991,9 @@ Class of SewNode is ToolkitContainer{
 			if({ hasToolbarSlot && toolbarSlot:tick(nowMs: frameNowMs) }, {
 				hadActivity: true;
 				:isDirty: true;
+			});
+			if({ hadActivity && hasToolbarSlot && win:supportsOsMenuBar() }, {
+				toolbarSlot:syncOsMenuStates(win: win, appTitle: title:current());
 			});
 			if({ hasTabBar && tabBar:tick(nowMs: frameNowMs) }, {
 				hadActivity: true;

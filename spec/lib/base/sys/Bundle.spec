@@ -18,7 +18,15 @@ Class is Bundle{
 		if({ autoLoad }, {
 			local String is exe: exePath();
 			if({ exe != '' }, {
-				loadFromFile(path: exe);
+				if({ !loadFromFile(path: exe) }, {
+					local String is dir: exeDir();
+					if({ dir != '' }, {
+						local String is sidecar: dir . '/../Resources/spec.bundle';
+						if({ fileExists(path: sidecar) }, {
+							loadFromFile(path: sidecar);
+						});
+					});
+				});
 			});
 		});
 	}

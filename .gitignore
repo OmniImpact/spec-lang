@@ -29,3 +29,6 @@ skills/
 jetbrains/.gradle/
 jetbrains/.intellijPlatform/
 jetbrains/build/
+
+# macOS Finder metadata
+.DS_Store

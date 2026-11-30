@@ -176,6 +176,7 @@ long long spec_pal_vm_realloc(long long addr, long long old_bytes, long long new
     return np;
 }
 #elif defined(__APPLE__) && defined(__MACH__)
+#define _XOPEN_SOURCE 600
 #define _DARWIN_C_SOURCE
 #include <sys/types.h>
 #include <mach-o/dyld.h>
@@ -5268,6 +5269,20 @@ long long spec_pal_window_maximize(long long handle) {
     return 0;
 }
 
+long long spec_pal_window_supports_os_menu_bar(void) { return 0; }
+long long spec_pal_window_menu_begin(long long app_title_cstr) { (void)app_title_cstr; return 0; }
+long long spec_pal_window_menu_add_menu(long long title_cstr) { (void)title_cstr; return 0; }
+long long spec_pal_window_menu_add_item(long long parent_menu_handle, long long item_uid, long long label_cstr, long long kind, long long checked, long long enabled, long long icon_pixels_addr, long long icon_w, long long icon_h, long long has_submenu) {
+    (void)parent_menu_handle; (void)item_uid; (void)label_cstr; (void)kind; (void)checked; (void)enabled; (void)icon_pixels_addr; (void)icon_w; (void)icon_h; (void)has_submenu;
+    return 0;
+}
+long long spec_pal_window_menu_update_item(long long item_uid, long long label_cstr, long long checked, long long enabled) {
+    (void)item_uid; (void)label_cstr; (void)checked; (void)enabled;
+    return 0;
+}
+long long spec_pal_window_menu_commit(void) { return 0; }
+long long spec_pal_window_poll_menu_action(void) { return 0; }
+
 #elif defined(_WIN32)
 
 #ifndef WM_DPICHANGED
@@ -6232,10 +6247,25 @@ long long spec_pal_window_maximize(long long handle) {
     return 1;
 }
 
+long long spec_pal_window_supports_os_menu_bar(void) { return 0; }
+long long spec_pal_window_menu_begin(long long app_title_cstr) { (void)app_title_cstr; return 0; }
+long long spec_pal_window_menu_add_menu(long long title_cstr) { (void)title_cstr; return 0; }
+long long spec_pal_window_menu_add_item(long long parent_menu_handle, long long item_uid, long long label_cstr, long long kind, long long checked, long long enabled, long long icon_pixels_addr, long long icon_w, long long icon_h, long long has_submenu) {
+    (void)parent_menu_handle; (void)item_uid; (void)label_cstr; (void)kind; (void)checked; (void)enabled; (void)icon_pixels_addr; (void)icon_w; (void)icon_h; (void)has_submenu;
+    return 0;
+}
+long long spec_pal_window_menu_update_item(long long item_uid, long long label_cstr, long long checked, long long enabled) {
+    (void)item_uid; (void)label_cstr; (void)checked; (void)enabled;
+    return 0;
+}
+long long spec_pal_window_menu_commit(void) { return 0; }
+long long spec_pal_window_poll_menu_action(void) { return 0; }
+
 #elif defined(__APPLE__) && defined(__MACH__)
 
 #include <objc/objc.h>
 #include <CoreGraphics/CoreGraphics.h>
+#include <ucontext.h>
 
 typedef struct {
     int type;
@@ -6288,9 +6318,64 @@ static void* _spec_mac_objc = NULL;
 static void* _spec_mac_appkit = NULL;
 static void* _spec_mac_quartz = NULL;
 static void* _spec_mac_cg = NULL;
+static void* _spec_mac_cf = NULL;
 static id _spec_mac_nsapp = nil;
 static id _spec_mac_default_mode = nil;
 static id _spec_mac_pb_string_type = nil;
+static id _spec_mac_gravity_topleft = nil;
+
+typedef void* (*PFN_CFRunLoopGetMain)(void);
+typedef void (*PFN_CFRunLoopObserverCallBack)(void* observer, unsigned long activity, void* info);
+typedef void* (*PFN_CFRunLoopObserverCreate)(void* allocator, unsigned long activities, signed char repeats, long order, PFN_CFRunLoopObserverCallBack callout, void* context);
+typedef void (*PFN_CFRunLoopAddObserver)(void* rl, void* observer, void* mode);
+
+static PFN_CFRunLoopGetMain _spec_cf_rl_main = NULL;
+static PFN_CFRunLoopObserverCreate _spec_cf_obs_create = NULL;
+static PFN_CFRunLoopAddObserver _spec_cf_rl_add_obs = NULL;
+static void* _spec_cf_common_modes = NULL;
+
+static ucontext_t _spec_mac_main_ctx;
+static ucontext_t _spec_mac_ev_ctx;
+static void* _spec_mac_ev_stack = NULL;
+static bool _spec_mac_fiber_ready = false;
+static bool _spec_mac_in_send_event = false;
+static SpecMacWindow* _spec_mac_poll_win = NULL;
+static long long _spec_mac_poll_timeout_ms = 0;
+
+#define SPEC_MAC_MAX_WINDOWS 32
+static SpecMacWindow* _spec_mac_windows[SPEC_MAC_MAX_WINDOWS];
+
+static void _spec_mac_register_win(SpecMacWindow* w) {
+    if (!w) return;
+    for (int i = 0; i < SPEC_MAC_MAX_WINDOWS; i++) {
+        if (_spec_mac_windows[i] == w) return;
+    }
+    for (int i = 0; i < SPEC_MAC_MAX_WINDOWS; i++) {
+        if (_spec_mac_windows[i] == NULL) {
+            _spec_mac_windows[i] = w;
+            return;
+        }
+    }
+}
+
+static void _spec_mac_unregister_win(SpecMacWindow* w) {
+    if (!w) return;
+    for (int i = 0; i < SPEC_MAC_MAX_WINDOWS; i++) {
+        if (_spec_mac_windows[i] == w) {
+            _spec_mac_windows[i] = NULL;
+        }
+    }
+    if (_spec_mac_poll_win == w) _spec_mac_poll_win = NULL;
+}
+
+static SpecMacWindow* _spec_mac_find_by_nswindow(id nswin) {
+    if (!nswin) return NULL;
+    for (int i = 0; i < SPEC_MAC_MAX_WINDOWS; i++) {
+        SpecMacWindow* w = _spec_mac_windows[i];
+        if (w && !w->closed && w->nswindow == nswin) return w;
+    }
+    return NULL;
+}
 
 typedef id (*PFN_spec_objc_getClass)(const char*);
 typedef SEL (*PFN_spec_sel_registerName)(const char*);
@@ -6299,6 +6384,7 @@ static PFN_spec_sel_registerName _spec_sel_registerName = NULL;
 static void* _spec_objc_msgSend = NULL;
 #if defined(__x86_64__)
 static void* _spec_objc_msgSend_stret = NULL;
+static void* _spec_objc_msgSend_fpret = NULL;
 #endif
 
 typedef CGColorSpaceRef (*PFN_CGColorSpaceCreateDeviceRGB)(void);
@@ -6322,12 +6408,32 @@ static PFN_CGImageRelease _spec_cg_img_rel = NULL;
 #define _spec_m1_u64(o, s, a) ((id (*)(id, SEL, unsigned long))_spec_objc_msgSend)((id)(o), _spec_sel_registerName(s), (unsigned long)(a))
 #define _spec_m1_bool(o, s, a) ((void (*)(id, SEL, signed char))_spec_objc_msgSend)((id)(o), _spec_sel_registerName(s), (signed char)(a))
 #define _spec_m1_dbl(o, s, a) ((id (*)(id, SEL, double))_spec_objc_msgSend)((id)(o), _spec_sel_registerName(s), (double)(a))
+#define _spec_m1_void_dbl(o, s, a) ((void (*)(id, SEL, double))_spec_objc_msgSend)((id)(o), _spec_sel_registerName(s), (double)(a))
 #define _spec_m0_ll(o, s) ((long long (*)(id, SEL))_spec_objc_msgSend)((id)(o), _spec_sel_registerName(s))
 #define _spec_m0_u64(o, s) ((unsigned long (*)(id, SEL))_spec_objc_msgSend)((id)(o), _spec_sel_registerName(s))
+#if defined(__x86_64__)
+#define _spec_m0_dbl(o, s) ((double (*)(id, SEL))_spec_objc_msgSend_fpret)((id)(o), _spec_sel_registerName(s))
+#else
 #define _spec_m0_dbl(o, s) ((double (*)(id, SEL))_spec_objc_msgSend)((id)(o), _spec_sel_registerName(s))
+#endif
 #define _spec_m0_bool(o, s) ((signed char (*)(id, SEL))_spec_objc_msgSend)((id)(o), _spec_sel_registerName(s))
 #define _spec_m0_cstr(o, s) ((const char* (*)(id, SEL))_spec_objc_msgSend)((id)(o), _spec_sel_registerName(s))
 #define _spec_m0_pt(o, s) ((CGPoint (*)(id, SEL))_spec_objc_msgSend)((id)(o), _spec_sel_registerName(s))
+
+static inline int _spec_mac_round_px(double v) {
+    return (int)(v >= 0.0 ? (v + 0.5) : (v - 0.5));
+}
+
+static inline double _spec_mac_scale(SpecMacWindow* w) {
+    if (w && w->scale_milli > 0) return (double)w->scale_milli / 1000.0;
+    return 1.0;
+}
+
+static void _spec_mac_free_pixels(void* info, const void* data, size_t size) {
+    (void)info;
+    (void)size;
+    free((void*)data);
+}
 
 static inline CGRect _spec_m0_rect(id o, const char* s) {
 #if defined(__x86_64__)
@@ -6339,12 +6445,62 @@ static inline CGRect _spec_m0_rect(id o, const char* s) {
 #endif
 }
 
+static void _spec_mac_sync_metrics(SpecMacWindow* w) {
+    if (!w || !w->nswindow || !w->content_view) return;
+    double sf = _spec_m0_dbl(w->nswindow, "backingScaleFactor");
+    if (sf <= 0.0) sf = 1.0;
+    w->scale_milli = (int)(sf * 1000.0 + 0.5);
+    CGRect cr = _spec_m0_rect(w->content_view, "bounds");
+    if (cr.size.width > 0.0 && cr.size.height > 0.0) {
+        int pw = _spec_mac_round_px(cr.size.width * sf);
+        int ph = _spec_mac_round_px(cr.size.height * sf);
+        if (pw > 0 && ph > 0) {
+            w->width = pw;
+            w->height = ph;
+        }
+    }
+    id layer = w->use_vulkan ? w->metal_layer : _spec_m0(w->content_view, "layer");
+    if (layer) {
+        _spec_m1_void_dbl(layer, "setContentsScale:", sf);
+        if (_spec_mac_gravity_topleft) {
+            _spec_m1_id(layer, "setContentsGravity:", _spec_mac_gravity_topleft);
+        }
+        _spec_m1_bool(layer, "setMasksToBounds:", 1);
+        if (w->use_vulkan && w->width > 0 && w->height > 0) {
+            CGSize dsz = CGSizeMake((double)w->width, (double)w->height);
+            ((void (*)(id, SEL, CGSize))_spec_objc_msgSend)(layer, _spec_sel_registerName("setDrawableSize:"), dsz);
+        }
+    }
+}
+
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+
+static void _spec_mac_runloop_cb(void* observer, unsigned long activity, void* info) {
+    (void)observer; (void)activity; (void)info;
+    if (!_spec_mac_in_send_event) return;
+    bool resizing = false;
+    for (int i = 0; i < SPEC_MAC_MAX_WINDOWS; i++) {
+        SpecMacWindow* w = _spec_mac_windows[i];
+        if (w && !w->closed && w->nswindow && _spec_m0_bool(w->nswindow, "inLiveResize")) {
+            _spec_mac_sync_metrics(w);
+            resizing = true;
+        }
+    }
+    if (resizing) {
+        swapcontext(&_spec_mac_ev_ctx, &_spec_mac_main_ctx);
+    }
+}
+
+#pragma clang diagnostic pop
+
 static bool _spec_mac_ensure_init(void) {
     if (_spec_mac_nsapp) return true;
     _spec_mac_objc = dlopen("/usr/lib/libobjc.A.dylib", RTLD_LAZY | RTLD_GLOBAL);
     _spec_mac_appkit = dlopen("/System/Library/Frameworks/AppKit.framework/AppKit", RTLD_LAZY | RTLD_GLOBAL);
     _spec_mac_quartz = dlopen("/System/Library/Frameworks/QuartzCore.framework/QuartzCore", RTLD_LAZY | RTLD_GLOBAL);
     _spec_mac_cg = dlopen("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics", RTLD_LAZY | RTLD_GLOBAL);
+    _spec_mac_cf = dlopen("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation", RTLD_LAZY | RTLD_GLOBAL);
     if (!_spec_mac_objc || !_spec_mac_appkit || !_spec_mac_quartz || !_spec_mac_cg) {
         _spec_set_win_error("Failed to dlopen macOS libobjc/AppKit/QuartzCore/CoreGraphics frameworks");
         return false;
@@ -6354,6 +6510,7 @@ static bool _spec_mac_ensure_init(void) {
     _spec_objc_msgSend = dlsym(_spec_mac_objc, "objc_msgSend");
 #if defined(__x86_64__)
     _spec_objc_msgSend_stret = dlsym(_spec_mac_objc, "objc_msgSend_stret");
+    _spec_objc_msgSend_fpret = dlsym(_spec_mac_objc, "objc_msgSend_fpret");
 #endif
     if (!_spec_objc_getClass || !_spec_sel_registerName || !_spec_objc_msgSend) {
         _spec_set_win_error("Failed to resolve libobjc runtime symbols");
@@ -6365,6 +6522,21 @@ static bool _spec_mac_ensure_init(void) {
     _spec_cg_dp_rel = (PFN_CGDataProviderRelease)dlsym(_spec_mac_cg, "CGDataProviderRelease");
     _spec_cg_img_create = (PFN_CGImageCreate)dlsym(_spec_mac_cg, "CGImageCreate");
     _spec_cg_img_rel = (PFN_CGImageRelease)dlsym(_spec_mac_cg, "CGImageRelease");
+
+    if (_spec_mac_cf) {
+        _spec_cf_rl_main = (PFN_CFRunLoopGetMain)dlsym(_spec_mac_cf, "CFRunLoopGetMain");
+        _spec_cf_obs_create = (PFN_CFRunLoopObserverCreate)dlsym(_spec_mac_cf, "CFRunLoopObserverCreate");
+        _spec_cf_rl_add_obs = (PFN_CFRunLoopAddObserver)dlsym(_spec_mac_cf, "CFRunLoopAddObserver");
+        void** pCommon = (void**)dlsym(_spec_mac_cf, "kCFRunLoopCommonModes");
+        if (pCommon) _spec_cf_common_modes = *pCommon;
+        if (_spec_cf_rl_main && _spec_cf_obs_create && _spec_cf_rl_add_obs && _spec_cf_common_modes) {
+            void* rl = _spec_cf_rl_main();
+            void* obs = _spec_cf_obs_create(NULL, 32 /* kCFRunLoopBeforeWaiting */, 1, 0, _spec_mac_runloop_cb, NULL);
+            if (rl && obs) {
+                _spec_cf_rl_add_obs(rl, obs, _spec_cf_common_modes);
+            }
+        }
+    }
 
     id cls_app = (id)_spec_objc_getClass("NSApplication");
     if (!cls_app) {
@@ -6381,6 +6553,8 @@ static bool _spec_mac_ensure_init(void) {
     _spec_m0(_spec_mac_default_mode, "retain");
     _spec_mac_pb_string_type = _spec_m1_ptr(cls_str, "stringWithUTF8String:", "public.utf8-plain-text");
     _spec_m0(_spec_mac_pb_string_type, "retain");
+    _spec_mac_gravity_topleft = _spec_m1_ptr(cls_str, "stringWithUTF8String:", "topLeft");
+    _spec_m0(_spec_mac_gravity_topleft, "retain");
     return true;
 }
 
@@ -6483,8 +6657,9 @@ long long spec_pal_window_open_ex(long long title_cstr, long long width, long lo
     sw->width = wpx;
     sw->height = hpx;
     sw->use_vulkan = use_vulkan ? 1 : 0;
-    double sf = _spec_m0_dbl(win, "backingScaleFactor");
-    sw->scale_milli = sf > 0.0 ? (int)(sf * 1000.0 + 0.5) : 1000;
+    sw->scale_milli = 1000;
+    _spec_mac_sync_metrics(sw);
+    _spec_mac_register_win(sw);
     return (long long)(intptr_t)sw;
 }
 
@@ -6513,6 +6688,97 @@ long long spec_pal_window_scale_milli(long long handle) {
     return w ? (long long)w->scale_milli : 1000;
 }
 
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+
+static void _spec_mac_ev_fiber_proc(void) {
+    for (;;) {
+        SpecMacWindow* w = _spec_mac_poll_win;
+        if (w && !w->closed) {
+            id until = nil;
+            if (_spec_mac_poll_timeout_ms > 0) {
+                until = _spec_m1_dbl((id)_spec_objc_getClass("NSDate"), "dateWithTimeIntervalSinceNow:", (double)_spec_mac_poll_timeout_ms / 1000.0);
+            } else {
+                until = _spec_m0((id)_spec_objc_getClass("NSDate"), "distantPast");
+            }
+
+            for (;;) {
+                id ev = ((id (*)(id, SEL, unsigned long, id, id, signed char))_spec_objc_msgSend)(
+                    _spec_mac_nsapp,
+                    _spec_sel_registerName("nextEventMatchingMask:untilDate:inMode:dequeue:"),
+                    0xFFFFFFFFFFFFFFFFULL, until, _spec_mac_default_mode, 1
+                );
+                if (!ev) break;
+                until = _spec_m0((id)_spec_objc_getClass("NSDate"), "distantPast");
+
+                unsigned long etype = _spec_m0_u64(ev, "type");
+                unsigned long mflags = _spec_m0_u64(ev, "modifierFlags");
+                id ev_win = _spec_m0(ev, "window");
+                SpecMacWindow* target = ev_win ? _spec_mac_find_by_nswindow(ev_win) : NULL;
+                if (!target) {
+                    id kw = _spec_m0(_spec_mac_nsapp, "keyWindow");
+                    if (kw) target = _spec_mac_find_by_nswindow(kw);
+                }
+                if (!target) target = w;
+
+                target->mods = _spec_mac_translate_mods(mflags);
+                _spec_mac_sync_metrics(target);
+                double sf = _spec_mac_scale(target);
+
+                if (etype == 1 || etype == 2 || etype == 3 || etype == 5 || etype == 6 || etype == 7) {
+                    CGPoint pt = _spec_m0_pt(ev, "locationInWindow");
+                    int px = _spec_mac_round_px(pt.x * sf);
+                    int py = target->height - _spec_mac_round_px(pt.y * sf);
+                    target->pointer_x = px;
+                    target->pointer_y = py;
+                    if (etype == 1) {
+                        target->pointer_down = 1;
+                        target->click_pending = 1;
+                        target->click_x = px;
+                        target->click_y = py;
+                        _spec_mac_push_ev(target, 1, px, py, 1, target->mods);
+                    } else if (etype == 2) {
+                        target->pointer_down = 0;
+                        _spec_mac_push_ev(target, 2, px, py, 1, target->mods);
+                    } else if (etype == 3) {
+                        target->rclick_pending = 1;
+                        target->rclick_x = px;
+                        target->rclick_y = py;
+                        _spec_mac_push_ev(target, 1, px, py, 2, target->mods);
+                    } else {
+                        _spec_mac_push_ev(target, 3, px, py, 0, target->mods);
+                    }
+                } else if (etype == 10) { /* KeyDown */
+                    unsigned short kc = (unsigned short)_spec_m0_u64(ev, "keyCode");
+                    int tk = _spec_mac_translate_keycode(kc);
+                    _spec_mac_push_key(target, tk);
+                    _spec_mac_push_ev(target, 4, tk, 1, target->mods, 0);
+                    id chars = _spec_m0(ev, "characters");
+                    const char* u8 = chars ? _spec_m0_cstr(chars, "UTF8String") : NULL;
+                    if (u8 && (unsigned char)u8[0] >= 32 && (unsigned char)u8[0] != 127) {
+                        _spec_mac_push_char(target, (unsigned char)u8[0]);
+                    }
+                } else if (etype == 22) { /* ScrollWheel */
+                    double dx = _spec_m0_dbl(ev, "scrollingDeltaX");
+                    double dy = _spec_m0_dbl(ev, "scrollingDeltaY");
+                    target->scroll_x += (int)dx;
+                    target->scroll_y += (int)dy;
+                }
+
+                _spec_mac_in_send_event = true;
+                _spec_m1_id(_spec_mac_nsapp, "sendEvent:", ev);
+                _spec_mac_in_send_event = false;
+            }
+            _spec_m0(_spec_mac_nsapp, "updateWindows");
+            for (int i = 0; i < SPEC_MAC_MAX_WINDOWS; i++) {
+                SpecMacWindow* mw = _spec_mac_windows[i];
+                if (mw && !mw->closed) _spec_mac_sync_metrics(mw);
+            }
+        }
+        swapcontext(&_spec_mac_ev_ctx, &_spec_mac_main_ctx);
+    }
+}
+
 long long spec_pal_window_poll_timeout(long long handle, long long timeout_ms) {
     SpecMacWindow* w = (SpecMacWindow*)(intptr_t)handle;
     if (!w || w->closed) return 0;
@@ -6521,77 +6787,24 @@ long long spec_pal_window_poll_timeout(long long handle, long long timeout_ms) {
         return 0;
     }
 
-    id until = nil;
-    if (timeout_ms > 0) {
-        until = _spec_m1_dbl((id)_spec_objc_getClass("NSDate"), "dateWithTimeIntervalSinceNow:", (double)timeout_ms / 1000.0);
-    } else {
-        until = _spec_m0((id)_spec_objc_getClass("NSDate"), "distantPast");
-    }
-
-    for (;;) {
-        id ev = ((id (*)(id, SEL, unsigned long, id, id, signed char))_spec_objc_msgSend)(
-            _spec_mac_nsapp,
-            _spec_sel_registerName("nextEventMatchingMask:untilDate:inMode:dequeue:"),
-            0xFFFFFFFFFFFFFFFFULL, until, _spec_mac_default_mode, 1
-        );
-        if (!ev) break;
-        until = _spec_m0((id)_spec_objc_getClass("NSDate"), "distantPast");
-
-        unsigned long etype = _spec_m0_u64(ev, "type");
-        unsigned long mflags = _spec_m0_u64(ev, "modifierFlags");
-        w->mods = _spec_mac_translate_mods(mflags);
-
-        CGRect cr = _spec_m0_rect(w->content_view, "bounds");
-        if (cr.size.width > 0 && cr.size.height > 0) {
-            w->width = (int)cr.size.width;
-            w->height = (int)cr.size.height;
+    _spec_mac_poll_win = w;
+    _spec_mac_poll_timeout_ms = timeout_ms;
+    if (!_spec_mac_fiber_ready) {
+        if (!_spec_mac_ev_stack) {
+            _spec_mac_ev_stack = malloc(2 * 1024 * 1024);
         }
-        double sf = _spec_m0_dbl(w->nswindow, "backingScaleFactor");
-        if (sf > 0.0) w->scale_milli = (int)(sf * 1000.0 + 0.5);
-
-        if (etype == 1 || etype == 2 || etype == 3 || etype == 5 || etype == 6 || etype == 7) {
-            CGPoint pt = _spec_m0_pt(ev, "locationInWindow");
-            int px = (int)pt.x;
-            int py = w->height - (int)pt.y;
-            w->pointer_x = px;
-            w->pointer_y = py;
-            if (etype == 1) {
-                w->pointer_down = 1;
-                w->click_pending = 1;
-                w->click_x = px;
-                w->click_y = py;
-                _spec_mac_push_ev(w, 1, px, py, 1, w->mods);
-            } else if (etype == 2) {
-                w->pointer_down = 0;
-                _spec_mac_push_ev(w, 2, px, py, 1, w->mods);
-            } else if (etype == 3) {
-                w->rclick_pending = 1;
-                w->rclick_x = px;
-                w->rclick_y = py;
-                _spec_mac_push_ev(w, 1, px, py, 2, w->mods);
-            } else {
-                _spec_mac_push_ev(w, 3, px, py, 0, w->mods);
-            }
-        } else if (etype == 10) { /* KeyDown */
-            unsigned short kc = (unsigned short)_spec_m0_u64(ev, "keyCode");
-            int tk = _spec_mac_translate_keycode(kc);
-            _spec_mac_push_key(w, tk);
-            _spec_mac_push_ev(w, 4, tk, 1, w->mods, 0);
-            id chars = _spec_m0(ev, "characters");
-            const char* u8 = chars ? _spec_m0_cstr(chars, "UTF8String") : NULL;
-            if (u8 && (unsigned char)u8[0] >= 32 && (unsigned char)u8[0] != 127) {
-                _spec_mac_push_char(w, (unsigned char)u8[0]);
-            }
-        } else if (etype == 22) { /* ScrollWheel */
-            double dx = _spec_m0_dbl(ev, "scrollingDeltaX");
-            double dy = _spec_m0_dbl(ev, "scrollingDeltaY");
-            w->scroll_x += (int)dx;
-            w->scroll_y += (int)dy;
+        if (_spec_mac_ev_stack) {
+            getcontext(&_spec_mac_ev_ctx);
+            _spec_mac_ev_ctx.uc_stack.ss_sp = _spec_mac_ev_stack;
+            _spec_mac_ev_ctx.uc_stack.ss_size = 2 * 1024 * 1024;
+            _spec_mac_ev_ctx.uc_link = &_spec_mac_main_ctx;
+            makecontext(&_spec_mac_ev_ctx, _spec_mac_ev_fiber_proc, 0);
+            _spec_mac_fiber_ready = true;
         }
-
-        _spec_m1_id(_spec_mac_nsapp, "sendEvent:", ev);
     }
-    _spec_m0(_spec_mac_nsapp, "updateWindows");
+    if (_spec_mac_fiber_ready) {
+        swapcontext(&_spec_mac_main_ctx, &_spec_mac_ev_ctx);
+    }
 
     if (!_spec_m0_bool(w->nswindow, "isVisible")) {
         w->closed = 1;
@@ -6600,6 +6813,8 @@ long long spec_pal_window_poll_timeout(long long handle, long long timeout_ms) {
     return 1;
 }
 
+#pragma clang diagnostic pop
+
 long long spec_pal_window_poll(long long handle) {
     return spec_pal_window_poll_timeout(handle, 0);
 }
@@ -6607,6 +6822,7 @@ long long spec_pal_window_poll(long long handle) {
 long long spec_pal_window_close(long long handle) {
     SpecMacWindow* w = (SpecMacWindow*)(intptr_t)handle;
     if (!w) return 0;
+    _spec_mac_unregister_win(w);
     if (!w->closed && w->nswindow) {
         _spec_m1_id(w->nswindow, "close", nil);
         _spec_m0(w->nswindow, "release");
@@ -6736,8 +6952,8 @@ long long spec_pal_window_set_cursor(long long handle, long long kind) {
     id cls = (id)_spec_objc_getClass("NSCursor");
     if (!cls) return 0;
     id cur = nil;
-    if (kind == 1) cur = _spec_m0(cls, "pointingHandCursor");
-    else if (kind == 2) cur = _spec_m0(cls, "IBeamCursor");
+    if (kind == 1) cur = _spec_m0(cls, "IBeamCursor");
+    else if (kind == 2) cur = _spec_m0(cls, "pointingHandCursor");
     else if (kind == 3) cur = _spec_m0(cls, "resizeLeftRightCursor");
     else if (kind == 4) cur = _spec_m0(cls, "resizeUpDownCursor");
     else cur = _spec_m0(cls, "arrowCursor");
@@ -6750,7 +6966,10 @@ long long spec_pal_window_set_min_size(long long handle, long long min_w, long l
     if (!w || !w->nswindow) return 0;
     w->min_w = (int)min_w;
     w->min_h = (int)min_h;
-    CGSize sz = CGSizeMake((double)(min_w > 0 ? min_w : 0), (double)(min_h > 0 ? min_h : 0));
+    double sf = _spec_mac_scale(w);
+    double pt_w = min_w > 0 ? ((double)min_w / sf) : 0.0;
+    double pt_h = min_h > 0 ? ((double)min_h / sf) : 0.0;
+    CGSize sz = CGSizeMake(pt_w, pt_h);
     ((void (*)(id, SEL, CGSize))_spec_objc_msgSend)(w->nswindow, _spec_sel_registerName("setContentMinSize:"), sz);
     return 1;
 }
@@ -6761,8 +6980,43 @@ long long spec_pal_window_set_app_id(long long handle, long long app_id_cstr) {
 }
 
 long long spec_pal_window_set_icon(long long handle, long long pixels_addr, long long width, long long height) {
-    (void)handle; (void)pixels_addr; (void)width; (void)height;
-    return 1;
+    (void)handle;
+    if (!_spec_mac_nsapp || !pixels_addr || width <= 0 || height <= 0) return 0;
+    if (!_spec_cg_cs_rgb || !_spec_cg_dp_create || !_spec_cg_img_create) return 0;
+    size_t byte_len = (size_t)width * (size_t)height * 4;
+    void* copy = malloc(byte_len);
+    if (!copy) return 0;
+    memcpy(copy, (const void*)(intptr_t)pixels_addr, byte_len);
+    CGColorSpaceRef cs = _spec_cg_cs_rgb();
+    CGDataProviderRef dp = _spec_cg_dp_create(NULL, copy, byte_len, _spec_mac_free_pixels);
+    if (!dp) {
+        free(copy);
+        if (cs) _spec_cg_cs_rel(cs);
+        return 0;
+    }
+    CGImageRef img = _spec_cg_img_create(
+        (size_t)width, (size_t)height, 8, 32, (size_t)width * 4,
+        cs, (CGBitmapInfo)(kCGBitmapByteOrder32Little | kCGImageAlphaFirst),
+        dp, NULL, true, kCGRenderingIntentDefault
+    );
+    if (img) {
+        id cls_img = (id)_spec_objc_getClass("NSImage");
+        if (cls_img) {
+            id nsimg = _spec_m0(cls_img, "alloc");
+            CGSize sz = CGSizeMake((double)width, (double)height);
+            nsimg = ((id (*)(id, SEL, CGImageRef, CGSize))_spec_objc_msgSend)(
+                nsimg, _spec_sel_registerName("initWithCGImage:size:"), img, sz
+            );
+            if (nsimg) {
+                _spec_m1_id(_spec_mac_nsapp, "setApplicationIconImage:", nsimg);
+                _spec_m0(nsimg, "release");
+            }
+        }
+        _spec_cg_img_rel(img);
+    }
+    _spec_cg_dp_rel(dp);
+    if (cs) _spec_cg_cs_rel(cs);
+    return img ? 1 : 0;
 }
 
 long long spec_pal_window_set_clipboard(long long handle, long long text_cstr) {
@@ -6796,10 +7050,21 @@ long long spec_pal_window_present(long long handle, long long pixels_addr, long 
     if (!_spec_cg_cs_rgb || !_spec_cg_dp_create || !_spec_cg_img_create) return 0;
     id layer = _spec_m0(w->content_view, "layer");
     if (!layer) return 0;
+    double sf = _spec_mac_scale(w);
+    _spec_m1_void_dbl(layer, "setContentsScale:", sf);
+    size_t byte_len = (size_t)width * (size_t)height * 4;
+    void* copy = malloc(byte_len);
+    if (!copy) return 0;
+    memcpy(copy, (const void*)(intptr_t)pixels_addr, byte_len);
     CGColorSpaceRef cs = _spec_cg_cs_rgb();
-    CGDataProviderRef dp = _spec_cg_dp_create(NULL, (const void*)(intptr_t)pixels_addr, (size_t)(width * height * 4), NULL);
+    CGDataProviderRef dp = _spec_cg_dp_create(NULL, copy, byte_len, _spec_mac_free_pixels);
+    if (!dp) {
+        free(copy);
+        if (cs) _spec_cg_cs_rel(cs);
+        return 0;
+    }
     CGImageRef img = _spec_cg_img_create(
-        (size_t)width, (size_t)height, 8, 32, (size_t)(width * 4),
+        (size_t)width, (size_t)height, 8, 32, (size_t)width * 4,
         cs, (CGBitmapInfo)(kCGBitmapByteOrder32Little | kCGImageAlphaNoneSkipFirst),
         dp, NULL, false, kCGRenderingIntentDefault
     );
@@ -6807,7 +7072,7 @@ long long spec_pal_window_present(long long handle, long long pixels_addr, long 
         _spec_m1_ptr(layer, "setContents:", (const void*)img);
         _spec_cg_img_rel(img);
     }
-    if (dp) _spec_cg_dp_rel(dp);
+    _spec_cg_dp_rel(dp);
     if (cs) _spec_cg_cs_rel(cs);
     return img ? 1 : 0;
 }
@@ -6822,11 +7087,331 @@ long long spec_pal_window_consume_close_request(long long handle) {
     return 0;
 }
 
-long long spec_pal_window_screen_width(long long handle) { (void)handle; return 1920; }
-long long spec_pal_window_screen_height(long long handle) { (void)handle; return 1080; }
-long long spec_pal_window_set_size(long long handle, long long width, long long height) { (void)handle; (void)width; (void)height; return 0; }
-long long spec_pal_window_center(long long handle) { (void)handle; return 0; }
-long long spec_pal_window_maximize(long long handle) { (void)handle; return 0; }
+static id _spec_mac_screen_for_window(SpecMacWindow* w) {
+    id scr = (w && w->nswindow) ? _spec_m0(w->nswindow, "screen") : nil;
+    if (!scr) {
+        id cls_scr = (id)_spec_objc_getClass("NSScreen");
+        if (cls_scr) scr = _spec_m0(cls_scr, "mainScreen");
+    }
+    return scr;
+}
+
+long long spec_pal_window_screen_width(long long handle) {
+    SpecMacWindow* w = (SpecMacWindow*)(intptr_t)handle;
+    id scr = _spec_mac_screen_for_window(w);
+    if (!scr) return 1920;
+    CGRect fr = _spec_m0_rect(scr, "frame");
+    double sf = _spec_m0_dbl(scr, "backingScaleFactor");
+    if (sf <= 0.0) sf = _spec_mac_scale(w);
+    int pw = _spec_mac_round_px(fr.size.width * sf);
+    return pw > 0 ? (long long)pw : 1920;
+}
+
+long long spec_pal_window_screen_height(long long handle) {
+    SpecMacWindow* w = (SpecMacWindow*)(intptr_t)handle;
+    id scr = _spec_mac_screen_for_window(w);
+    if (!scr) return 1080;
+    CGRect fr = _spec_m0_rect(scr, "frame");
+    double sf = _spec_m0_dbl(scr, "backingScaleFactor");
+    if (sf <= 0.0) sf = _spec_mac_scale(w);
+    int ph = _spec_mac_round_px(fr.size.height * sf);
+    return ph > 0 ? (long long)ph : 1080;
+}
+
+long long spec_pal_window_set_size(long long handle, long long width, long long height) {
+    SpecMacWindow* w = (SpecMacWindow*)(intptr_t)handle;
+    if (!w || !w->nswindow || width <= 0 || height <= 0) return 0;
+    double sf = _spec_mac_scale(w);
+    double pt_w = (double)width / sf;
+    double pt_h = (double)height / sf;
+    if (pt_w < 1.0) pt_w = 1.0;
+    if (pt_h < 1.0) pt_h = 1.0;
+    CGSize sz = CGSizeMake(pt_w, pt_h);
+    ((void (*)(id, SEL, CGSize))_spec_objc_msgSend)(w->nswindow, _spec_sel_registerName("setContentSize:"), sz);
+    _spec_mac_sync_metrics(w);
+    return 1;
+}
+
+long long spec_pal_window_center(long long handle) {
+    SpecMacWindow* w = (SpecMacWindow*)(intptr_t)handle;
+    if (!w || !w->nswindow) return 0;
+    _spec_m0(w->nswindow, "center");
+    return 1;
+}
+
+long long spec_pal_window_maximize(long long handle) {
+    SpecMacWindow* w = (SpecMacWindow*)(intptr_t)handle;
+    if (!w || !w->nswindow) return 0;
+    if (!_spec_m0_bool(w->nswindow, "isZoomed")) {
+        _spec_m1_id(w->nswindow, "zoom:", nil);
+    }
+    _spec_mac_sync_metrics(w);
+    return 1;
+}
+
+#define SPEC_MAC_MENU_QUEUE_CAP 64
+#define SPEC_MAC_MAX_MENU_HANDLES 128
+#define SPEC_MAC_MAX_MENU_ITEMS 512
+
+typedef id (*PFN_spec_objc_allocateClassPair)(id, const char*, size_t);
+typedef signed char (*PFN_spec_class_addMethod)(id, SEL, void*, const char*);
+typedef void (*PFN_spec_objc_registerClassPair)(id);
+
+static id _spec_mac_menu_target = nil;
+static id _spec_mac_main_menu = nil;
+static id _spec_mac_menu_handles[SPEC_MAC_MAX_MENU_HANDLES];
+static int _spec_mac_menu_handle_count = 0;
+static id _spec_mac_menu_items[SPEC_MAC_MAX_MENU_ITEMS];
+static long long _spec_mac_menu_queue[SPEC_MAC_MENU_QUEUE_CAP];
+static int _spec_mac_menu_q_head = 0;
+static int _spec_mac_menu_q_tail = 0;
+
+static void _spec_mac_menu_action_imp(id self, SEL _cmd, id sender) {
+    (void)self; (void)_cmd;
+    if (!sender) return;
+    long long tag = _spec_m0_ll(sender, "tag");
+    if (tag == 0) return;
+    int next = (_spec_mac_menu_q_tail + 1) % SPEC_MAC_MENU_QUEUE_CAP;
+    if (next != _spec_mac_menu_q_head) {
+        _spec_mac_menu_queue[_spec_mac_menu_q_tail] = tag;
+        _spec_mac_menu_q_tail = next;
+    }
+}
+
+static void _spec_mac_ensure_menu_target(void) {
+    if (_spec_mac_menu_target) return;
+    if (!_spec_mac_ensure_init()) return;
+    id cls_obj = (id)_spec_objc_getClass("NSObject");
+    id existing = (id)_spec_objc_getClass("SpecMacMenuTarget");
+    if (!existing && cls_obj) {
+        PFN_spec_objc_allocateClassPair pAlloc = (PFN_spec_objc_allocateClassPair)dlsym(_spec_mac_objc, "objc_allocateClassPair");
+        PFN_spec_class_addMethod pAdd = (PFN_spec_class_addMethod)dlsym(_spec_mac_objc, "class_addMethod");
+        PFN_spec_objc_registerClassPair pReg = (PFN_spec_objc_registerClassPair)dlsym(_spec_mac_objc, "objc_registerClassPair");
+        if (pAlloc && pAdd && pReg) {
+            id cls = pAlloc(cls_obj, "SpecMacMenuTarget", 0);
+            if (cls) {
+                pAdd(cls, _spec_sel_registerName("onMenuItem:"), (void*)_spec_mac_menu_action_imp, "v@:@");
+                pReg(cls);
+                existing = cls;
+            }
+        }
+    }
+    if (existing) {
+        _spec_mac_menu_target = _spec_m0(_spec_m0(existing, "alloc"), "init");
+    }
+}
+
+static id _spec_mac_nsimage_from_argb(long long pixels_addr, long long width, long long height, double pt_w, double pt_h) {
+    if (!pixels_addr || width <= 0 || height <= 0) return nil;
+    if (!_spec_cg_cs_rgb || !_spec_cg_dp_create || !_spec_cg_img_create) return nil;
+    size_t byte_len = (size_t)width * (size_t)height * 4;
+    void* copy = malloc(byte_len);
+    if (!copy) return nil;
+    memcpy(copy, (const void*)(intptr_t)pixels_addr, byte_len);
+    CGColorSpaceRef cs = _spec_cg_cs_rgb();
+    CGDataProviderRef dp = _spec_cg_dp_create(NULL, copy, byte_len, _spec_mac_free_pixels);
+    if (!dp) {
+        free(copy);
+        if (cs) _spec_cg_cs_rel(cs);
+        return nil;
+    }
+    CGImageRef img = _spec_cg_img_create(
+        (size_t)width, (size_t)height, 8, 32, (size_t)width * 4,
+        cs, (CGBitmapInfo)(kCGBitmapByteOrder32Little | kCGImageAlphaFirst),
+        dp, NULL, true, kCGRenderingIntentDefault
+    );
+    id nsimg = nil;
+    if (img) {
+        id cls_img = (id)_spec_objc_getClass("NSImage");
+        if (cls_img) {
+            nsimg = _spec_m0(cls_img, "alloc");
+            CGSize sz = CGSizeMake(pt_w, pt_h);
+            nsimg = ((id (*)(id, SEL, CGImageRef, CGSize))_spec_objc_msgSend)(
+                nsimg, _spec_sel_registerName("initWithCGImage:size:"), img, sz
+            );
+        }
+        _spec_cg_img_rel(img);
+    }
+    _spec_cg_dp_rel(dp);
+    if (cs) _spec_cg_cs_rel(cs);
+    return nsimg;
+}
+
+long long spec_pal_window_supports_os_menu_bar(void) {
+    return 1;
+}
+
+long long spec_pal_window_menu_begin(long long app_title_cstr) {
+    _spec_mac_ensure_menu_target();
+    if (!_spec_mac_nsapp) return 0;
+    if (_spec_mac_main_menu) {
+        _spec_m0(_spec_mac_main_menu, "release");
+        _spec_mac_main_menu = nil;
+    }
+    memset(_spec_mac_menu_handles, 0, sizeof(_spec_mac_menu_handles));
+    memset(_spec_mac_menu_items, 0, sizeof(_spec_mac_menu_items));
+    _spec_mac_menu_handle_count = 0;
+
+    id cls_str = (id)_spec_objc_getClass("NSString");
+    id cls_menu = (id)_spec_objc_getClass("NSMenu");
+    id cls_mi = (id)_spec_objc_getClass("NSMenuItem");
+    if (!cls_str || !cls_menu || !cls_mi) return 0;
+
+    id empty = _spec_m1_ptr(cls_str, "stringWithUTF8String:", "");
+    _spec_mac_main_menu = _spec_m1_id(_spec_m0(cls_menu, "alloc"), "initWithTitle:", empty);
+    _spec_m1_bool(_spec_mac_main_menu, "setAutoenablesItems:", 0);
+
+    const char* app_t = app_title_cstr ? (const char*)(intptr_t)app_title_cstr : "App";
+    if (!*app_t) app_t = "App";
+    id ns_app_t = _spec_m1_ptr(cls_str, "stringWithUTF8String:", app_t);
+    id app_mi = _spec_m0(cls_mi, "alloc");
+    app_mi = ((id (*)(id, SEL, id, SEL, id))_spec_objc_msgSend)(
+        app_mi, _spec_sel_registerName("initWithTitle:action:keyEquivalent:"), empty, (SEL)0, empty
+    );
+    id app_sub = _spec_m1_id(_spec_m0(cls_menu, "alloc"), "initWithTitle:", ns_app_t);
+    _spec_m1_bool(app_sub, "setAutoenablesItems:", 0);
+
+    char quit_buf[256];
+    snprintf(quit_buf, sizeof(quit_buf), "Quit %s", app_t);
+    id ns_quit = _spec_m1_ptr(cls_str, "stringWithUTF8String:", quit_buf);
+    id ns_q = _spec_m1_ptr(cls_str, "stringWithUTF8String:", "q");
+    id quit_mi = _spec_m0(cls_mi, "alloc");
+    quit_mi = ((id (*)(id, SEL, id, SEL, id))_spec_objc_msgSend)(
+        quit_mi, _spec_sel_registerName("initWithTitle:action:keyEquivalent:"),
+        ns_quit, _spec_sel_registerName("onMenuItem:"), ns_q
+    );
+    if (_spec_mac_menu_target) _spec_m1_id(quit_mi, "setTarget:", _spec_mac_menu_target);
+    _spec_m1_ll(quit_mi, "setTag:", -1);
+    _spec_m1_id(app_sub, "addItem:", quit_mi);
+    _spec_m0(quit_mi, "release");
+
+    _spec_m1_id(app_mi, "setSubmenu:", app_sub);
+    _spec_m0(app_sub, "release");
+    _spec_m1_id(_spec_mac_main_menu, "addItem:", app_mi);
+    _spec_m0(app_mi, "release");
+    return 1;
+}
+
+long long spec_pal_window_menu_add_menu(long long title_cstr) {
+    if (!_spec_mac_main_menu || _spec_mac_menu_handle_count >= SPEC_MAC_MAX_MENU_HANDLES) return 0;
+    id cls_str = (id)_spec_objc_getClass("NSString");
+    id cls_menu = (id)_spec_objc_getClass("NSMenu");
+    id cls_mi = (id)_spec_objc_getClass("NSMenuItem");
+    const char* t = title_cstr ? (const char*)(intptr_t)title_cstr : "";
+    id ns_t = _spec_m1_ptr(cls_str, "stringWithUTF8String:", t);
+    id empty = _spec_m1_ptr(cls_str, "stringWithUTF8String:", "");
+
+    id top_mi = _spec_m0(cls_mi, "alloc");
+    top_mi = ((id (*)(id, SEL, id, SEL, id))_spec_objc_msgSend)(
+        top_mi, _spec_sel_registerName("initWithTitle:action:keyEquivalent:"), ns_t, (SEL)0, empty
+    );
+    id sub = _spec_m1_id(_spec_m0(cls_menu, "alloc"), "initWithTitle:", ns_t);
+    _spec_m1_bool(sub, "setAutoenablesItems:", 0);
+    _spec_m1_id(top_mi, "setSubmenu:", sub);
+    _spec_m1_id(_spec_mac_main_menu, "addItem:", top_mi);
+    _spec_m0(top_mi, "release");
+
+    int idx = _spec_mac_menu_handle_count++;
+    _spec_mac_menu_handles[idx] = sub;
+    _spec_m0(sub, "release");
+    return (long long)(idx + 1);
+}
+
+long long spec_pal_window_menu_add_item(
+    long long parent_menu_handle,
+    long long item_uid,
+    long long label_cstr,
+    long long kind,
+    long long checked,
+    long long enabled,
+    long long icon_pixels_addr,
+    long long icon_w,
+    long long icon_h,
+    long long has_submenu
+) {
+    if (!_spec_mac_main_menu || parent_menu_handle <= 0 || parent_menu_handle > _spec_mac_menu_handle_count) return 0;
+    id parent = _spec_mac_menu_handles[parent_menu_handle - 1];
+    if (!parent) return 0;
+
+    id cls_mi = (id)_spec_objc_getClass("NSMenuItem");
+    if (kind == 3) {
+        id sep = _spec_m0(cls_mi, "separatorItem");
+        if (sep) _spec_m1_id(parent, "addItem:", sep);
+        return 0;
+    }
+
+    id cls_str = (id)_spec_objc_getClass("NSString");
+    id cls_menu = (id)_spec_objc_getClass("NSMenu");
+    const char* lbl = label_cstr ? (const char*)(intptr_t)label_cstr : "";
+    id ns_lbl = _spec_m1_ptr(cls_str, "stringWithUTF8String:", lbl);
+    id empty = _spec_m1_ptr(cls_str, "stringWithUTF8String:", "");
+
+    SEL act = has_submenu ? (SEL)0 : _spec_sel_registerName("onMenuItem:");
+    id mi = _spec_m0(cls_mi, "alloc");
+    mi = ((id (*)(id, SEL, id, SEL, id))_spec_objc_msgSend)(
+        mi, _spec_sel_registerName("initWithTitle:action:keyEquivalent:"), ns_lbl, act, empty
+    );
+    if (!has_submenu && _spec_mac_menu_target) {
+        _spec_m1_id(mi, "setTarget:", _spec_mac_menu_target);
+    }
+    _spec_m1_ll(mi, "setTag:", item_uid);
+    _spec_m1_bool(mi, "setEnabled:", enabled ? 1 : 0);
+    _spec_m1_ll(mi, "setState:", checked ? 1 : 0);
+
+    if (icon_pixels_addr != 0 && icon_w > 0 && icon_h > 0) {
+        id nsimg = _spec_mac_nsimage_from_argb(icon_pixels_addr, icon_w, icon_h, 16.0, 16.0);
+        if (nsimg) {
+            _spec_m1_id(mi, "setImage:", nsimg);
+            _spec_m0(nsimg, "release");
+        }
+    }
+
+    long long sub_handle = 0;
+    if (has_submenu && _spec_mac_menu_handle_count < SPEC_MAC_MAX_MENU_HANDLES) {
+        id sub = _spec_m1_id(_spec_m0(cls_menu, "alloc"), "initWithTitle:", ns_lbl);
+        _spec_m1_bool(sub, "setAutoenablesItems:", 0);
+        _spec_m1_id(mi, "setSubmenu:", sub);
+        int idx = _spec_mac_menu_handle_count++;
+        _spec_mac_menu_handles[idx] = sub;
+        _spec_m0(sub, "release");
+        sub_handle = (long long)(idx + 1);
+    }
+
+    _spec_m1_id(parent, "addItem:", mi);
+    if (item_uid > 0 && item_uid < SPEC_MAC_MAX_MENU_ITEMS) {
+        _spec_mac_menu_items[item_uid] = mi;
+    }
+    _spec_m0(mi, "release");
+    return sub_handle;
+}
+
+long long spec_pal_window_menu_update_item(long long item_uid, long long label_cstr, long long checked, long long enabled) {
+    if (item_uid <= 0 || item_uid >= SPEC_MAC_MAX_MENU_ITEMS) return 0;
+    id mi = _spec_mac_menu_items[item_uid];
+    if (!mi) return 0;
+    if (label_cstr) {
+        const char* lbl = (const char*)(intptr_t)label_cstr;
+        id ns_lbl = _spec_m1_ptr((id)_spec_objc_getClass("NSString"), "stringWithUTF8String:", lbl);
+        _spec_m1_id(mi, "setTitle:", ns_lbl);
+    }
+    _spec_m1_bool(mi, "setEnabled:", enabled ? 1 : 0);
+    _spec_m1_ll(mi, "setState:", checked ? 1 : 0);
+    return 1;
+}
+
+long long spec_pal_window_menu_commit(void) {
+    if (!_spec_mac_nsapp || !_spec_mac_main_menu) return 0;
+    _spec_m1_id(_spec_mac_nsapp, "setMainMenu:", _spec_mac_main_menu);
+    _spec_m0(_spec_mac_main_menu, "update");
+    return 1;
+}
+
+long long spec_pal_window_poll_menu_action(void) {
+    if (_spec_mac_menu_q_head == _spec_mac_menu_q_tail) return 0;
+    long long uid = _spec_mac_menu_queue[_spec_mac_menu_q_head];
+    _spec_mac_menu_q_head = (_spec_mac_menu_q_head + 1) % SPEC_MAC_MENU_QUEUE_CAP;
+    return uid;
+}
 
 #else
 
@@ -6920,6 +7505,19 @@ long long spec_pal_window_screen_height(long long handle) { (void)handle; return
 long long spec_pal_window_set_size(long long handle, long long width, long long height) { (void)handle; (void)width; (void)height; return 0; }
 long long spec_pal_window_center(long long handle) { (void)handle; return 0; }
 long long spec_pal_window_maximize(long long handle) { (void)handle; return 0; }
+long long spec_pal_window_supports_os_menu_bar(void) { return 0; }
+long long spec_pal_window_menu_begin(long long app_title_cstr) { (void)app_title_cstr; return 0; }
+long long spec_pal_window_menu_add_menu(long long title_cstr) { (void)title_cstr; return 0; }
+long long spec_pal_window_menu_add_item(long long parent_menu_handle, long long item_uid, long long label_cstr, long long kind, long long checked, long long enabled, long long icon_pixels_addr, long long icon_w, long long icon_h, long long has_submenu) {
+    (void)parent_menu_handle; (void)item_uid; (void)label_cstr; (void)kind; (void)checked; (void)enabled; (void)icon_pixels_addr; (void)icon_w; (void)icon_h; (void)has_submenu;
+    return 0;
+}
+long long spec_pal_window_menu_update_item(long long item_uid, long long label_cstr, long long checked, long long enabled) {
+    (void)item_uid; (void)label_cstr; (void)checked; (void)enabled;
+    return 0;
+}
+long long spec_pal_window_menu_commit(void) { return 0; }
+long long spec_pal_window_poll_menu_action(void) { return 0; }
 
 long long spec_pal_window_present(long long handle, long long pixels_addr, long long width, long long height) {
     (void)handle; (void)pixels_addr; (void)width; (void)height;
@@ -7443,6 +8041,7 @@ typedef double SpecCGFloat;
 typedef struct { SpecCGFloat x; SpecCGFloat y; } SpecCGPoint;
 typedef struct { SpecCGFloat width; SpecCGFloat height; } SpecCGSize;
 typedef struct { SpecCGPoint origin; SpecCGSize size; } SpecCGRect;
+typedef struct { long location; long length; } SpecCFRange;
 typedef uint16_t SpecUniChar;
 typedef uint16_t SpecCGGlyph;
 
@@ -7465,6 +8064,9 @@ typedef void (*PFN_SpecMac_CGContextSetAllowsAntialiasing)(void*, bool);
 typedef void* (*PFN_SpecMac_CTFontCreateWithGraphicsFont)(void*, SpecCGFloat, const void*, void*);
 typedef bool (*PFN_SpecMac_CTFontGetGlyphsForCharacters)(void*, const SpecUniChar*, SpecCGGlyph*, long);
 typedef void (*PFN_SpecMac_CTFontDrawGlyphs)(void*, const SpecCGGlyph*, const SpecCGPoint*, size_t, void*);
+typedef void* (*PFN_SpecMac_CTFontCreateForString)(void*, void*, SpecCFRange);
+typedef void* (*PFN_SpecMac_CTFontCopyGraphicsFont)(void*, void*);
+typedef void* (*PFN_SpecMac_CFStringCreateWithCharacters)(void*, const SpecUniChar*, long);
 typedef void (*PFN_SpecMac_CFRelease)(void*);
 
 static void* _spec_mac_cg_lib = NULL;
@@ -7491,6 +8093,9 @@ static PFN_SpecMac_CGContextSetAllowsAntialiasing pCGContextSetAllowsAntialiasin
 static PFN_SpecMac_CTFontCreateWithGraphicsFont pCTFontCreateWithGraphicsFont = NULL;
 static PFN_SpecMac_CTFontGetGlyphsForCharacters pCTFontGetGlyphsForCharacters = NULL;
 static PFN_SpecMac_CTFontDrawGlyphs pCTFontDrawGlyphs = NULL;
+static PFN_SpecMac_CTFontCreateForString pCTFontCreateForString = NULL;
+static PFN_SpecMac_CTFontCopyGraphicsFont pCTFontCopyGraphicsFont = NULL;
+static PFN_SpecMac_CFStringCreateWithCharacters pCFStringCreateWithCharacters = NULL;
 static PFN_SpecMac_CFRelease pCFRelease = NULL;
 
 static bool _spec_mac_font_ensure_init(void) {
@@ -7523,6 +8128,9 @@ static bool _spec_mac_font_ensure_init(void) {
     pCTFontCreateWithGraphicsFont = (PFN_SpecMac_CTFontCreateWithGraphicsFont)dlsym(_spec_mac_ct_lib, "CTFontCreateWithGraphicsFont");
     pCTFontGetGlyphsForCharacters = (PFN_SpecMac_CTFontGetGlyphsForCharacters)dlsym(_spec_mac_ct_lib, "CTFontGetGlyphsForCharacters");
     pCTFontDrawGlyphs = (PFN_SpecMac_CTFontDrawGlyphs)dlsym(_spec_mac_ct_lib, "CTFontDrawGlyphs");
+    pCTFontCreateForString = (PFN_SpecMac_CTFontCreateForString)dlsym(_spec_mac_ct_lib, "CTFontCreateForString");
+    pCTFontCopyGraphicsFont = (PFN_SpecMac_CTFontCopyGraphicsFont)dlsym(_spec_mac_ct_lib, "CTFontCopyGraphicsFont");
+    pCFStringCreateWithCharacters = (PFN_SpecMac_CFStringCreateWithCharacters)dlsym(_spec_mac_cf_lib, "CFStringCreateWithCharacters");
     pCFRelease = (PFN_SpecMac_CFRelease)dlsym(_spec_mac_cf_lib, "CFRelease");
     if (!pCGDataProviderCreateWithData || !pCGDataProviderRelease || !pCGFontCreateWithDataProvider ||
         !pCGFontRelease || !pCGFontGetUnitsPerEm || !pCGFontGetAscent || !pCGFontGetDescent ||
@@ -7536,6 +8144,16 @@ static bool _spec_mac_font_ensure_init(void) {
     return true;
 }
 
+#define SPEC_MAC_MAX_FALLBACKS 16
+
+typedef struct SpecMacFallbackFace {
+    void* cg_font;
+    void* ct_font_ref;
+    int units_per_em;
+    int ascent;
+    int descent;
+} SpecMacFallbackFace;
+
 typedef struct SpecMacFont {
     unsigned char* ttf_data;
     void* cg_font;
@@ -7544,6 +8162,8 @@ typedef struct SpecMacFont {
     int ascent;
     int descent;
     int leading;
+    SpecMacFallbackFace fallbacks[SPEC_MAC_MAX_FALLBACKS];
+    int fallback_count;
 } SpecMacFont;
 
 static SpecMacFont** _spec_mac_fonts = NULL;
@@ -7574,30 +8194,105 @@ static long long _spec_mac_alloc_font_slot(SpecMacFont* f) {
     return (long long)(idx + 1);
 }
 
-static bool _spec_mac_cp_to_glyph(SpecMacFont* f, long long cp, SpecCGGlyph* out_glyph) {
+static long long _spec_mac_cp_to_utf16(long long cp, SpecUniChar out_u[2]) {
+    if (cp <= 0xFFFF) {
+        out_u[0] = (SpecUniChar)cp;
+        return 1;
+    }
+    uint32_t v = (uint32_t)(cp - 0x10000);
+    out_u[0] = (SpecUniChar)(0xD800 + (v >> 10));
+    out_u[1] = (SpecUniChar)(0xDC00 + (v & 0x3FF));
+    return 2;
+}
+
+static bool _spec_mac_resolve_glyph(
+    SpecMacFont* f,
+    long long cp,
+    void** out_cg_font,
+    int* out_upem,
+    int* out_ascent,
+    int* out_descent,
+    SpecCGGlyph* out_glyph
+) {
     if (!f || !f->ct_font_ref || cp < 0 || cp > 0x10FFFF) return false;
     SpecUniChar u[2];
     SpecCGGlyph g[2] = {0, 0};
-    long count = 1;
-    if (cp <= 0xFFFF) {
-        u[0] = (SpecUniChar)cp;
-    } else {
-        uint32_t v = (uint32_t)(cp - 0x10000);
-        u[0] = (SpecUniChar)(0xD800 + (v >> 10));
-        u[1] = (SpecUniChar)(0xDC00 + (v & 0x3FF));
-        count = 2;
+    long count = _spec_mac_cp_to_utf16(cp, u);
+    if (pCTFontGetGlyphsForCharacters(f->ct_font_ref, u, g, count) && g[0] != 0) {
+        *out_cg_font = f->cg_font;
+        *out_upem = f->units_per_em;
+        *out_ascent = f->ascent;
+        *out_descent = f->descent;
+        *out_glyph = g[0];
+        return true;
     }
-    bool ok = pCTFontGetGlyphsForCharacters(f->ct_font_ref, u, g, count);
-    if (!ok || g[0] == 0) return false;
-    *out_glyph = g[0];
-    return true;
+    for (int i = 0; i < f->fallback_count; i++) {
+        SpecMacFallbackFace* fb = &f->fallbacks[i];
+        g[0] = g[1] = 0;
+        if (fb->ct_font_ref && pCTFontGetGlyphsForCharacters(fb->ct_font_ref, u, g, count) && g[0] != 0) {
+            *out_cg_font = fb->cg_font;
+            *out_upem = fb->units_per_em;
+            *out_ascent = fb->ascent;
+            *out_descent = fb->descent;
+            *out_glyph = g[0];
+            return true;
+        }
+    }
+    if (pCTFontCreateForString && pCTFontCopyGraphicsFont && pCFStringCreateWithCharacters) {
+        void* cf_str = pCFStringCreateWithCharacters(NULL, u, count);
+        if (cf_str) {
+            SpecCFRange rng = { 0, count };
+            void* fb_ct_raw = pCTFontCreateForString(f->ct_font_ref, cf_str, rng);
+            pCFRelease(cf_str);
+            if (fb_ct_raw) {
+                g[0] = g[1] = 0;
+                bool ok = pCTFontGetGlyphsForCharacters(fb_ct_raw, u, g, count) && g[0] != 0;
+                void* fb_cg = ok ? pCTFontCopyGraphicsFont(fb_ct_raw, NULL) : NULL;
+                if (ok && fb_cg) {
+                    int fb_upem = pCGFontGetUnitsPerEm(fb_cg);
+                    if (fb_upem <= 0) fb_upem = 1000;
+                    int fb_asc = pCGFontGetAscent(fb_cg);
+                    int fb_desc = pCGFontGetDescent(fb_cg);
+                    void* fb_ct = pCTFontCreateWithGraphicsFont(fb_cg, (SpecCGFloat)fb_upem, NULL, NULL);
+                    if (fb_ct && f->fallback_count < SPEC_MAC_MAX_FALLBACKS) {
+                        SpecMacFallbackFace* slot = &f->fallbacks[f->fallback_count++];
+                        slot->cg_font = fb_cg;
+                        slot->ct_font_ref = fb_ct;
+                        slot->units_per_em = fb_upem;
+                        slot->ascent = fb_asc;
+                        slot->descent = fb_desc;
+                    } else {
+                        if (fb_ct) pCFRelease(fb_ct);
+                        pCGFontRelease(fb_cg);
+                        fb_cg = NULL;
+                    }
+                    if (fb_cg) {
+                        *out_cg_font = fb_cg;
+                        *out_upem = fb_upem;
+                        *out_ascent = fb_asc;
+                        *out_descent = fb_desc;
+                        *out_glyph = g[0];
+                        pCFRelease(fb_ct_raw);
+                        return true;
+                    }
+                }
+                pCFRelease(fb_ct_raw);
+            }
+        }
+    }
+    return false;
+}
+
+static double _spec_mac_face_scale(int ascent, int descent, int upem, long long pixel_height) {
+    if (pixel_height <= 0) return 0.0;
+    int span = ascent - descent;
+    if (span > 0) return (double)pixel_height / (double)span;
+    return upem > 0 ? ((double)pixel_height / (double)upem) : 0.0;
 }
 
 static double _spec_mac_font_scale_val(SpecMacFont* f, long long pixel_height) {
-    if (!f || pixel_height <= 0) return 0.0;
-    int span = f->ascent - f->descent;
-    if (span > 0) return (double)pixel_height / (double)span;
-    return f->units_per_em > 0 ? ((double)pixel_height / (double)f->units_per_em) : 0.0;
+    if (!f) return 0.0;
+    return _spec_mac_face_scale(f->ascent, f->descent, f->units_per_em, pixel_height);
 }
 
 long long spec_pal_font_init_memory(long long data_ptr, long long data_len) {
@@ -7667,6 +8362,10 @@ long long spec_pal_font_close(long long handle) {
     if (idx >= _spec_mac_fonts_cap || !_spec_mac_fonts[idx]) return 0;
     SpecMacFont* f = _spec_mac_fonts[idx];
     _spec_mac_fonts[idx] = NULL;
+    for (int i = 0; i < f->fallback_count; i++) {
+        if (f->fallbacks[i].ct_font_ref && pCFRelease) pCFRelease(f->fallbacks[i].ct_font_ref);
+        if (f->fallbacks[i].cg_font && pCGFontRelease) pCGFontRelease(f->fallbacks[i].cg_font);
+    }
     if (f->ct_font_ref && pCFRelease) pCFRelease(f->ct_font_ref);
     if (f->cg_font && pCGFontRelease) pCGFontRelease(f->cg_font);
     if (f->ttf_data) free(f->ttf_data);
@@ -7692,21 +8391,31 @@ long long spec_pal_font_vmetrics(long long handle, long long out_3_i32_ptr) {
 long long spec_pal_font_hmetrics(long long handle, long long cp, long long out_2_i32_ptr) {
     SpecMacFont* f = _spec_mac_get_font(handle);
     if (!f || !out_2_i32_ptr) return 0;
+    void* cg_font = NULL;
+    int upem = 0, asc = 0, desc = 0;
     SpecCGGlyph glyph = 0;
-    if (!_spec_mac_cp_to_glyph(f, cp, &glyph)) {
+    if (!_spec_mac_resolve_glyph(f, cp, &cg_font, &upem, &asc, &desc, &glyph)) {
         int32_t* out = (int32_t*)(intptr_t)out_2_i32_ptr;
         out[0] = f->units_per_em / 2;
         out[1] = 0;
         return 1;
     }
     int adv = 0;
-    pCGFontGetGlyphAdvances(f->cg_font, &glyph, 1, &adv);
+    pCGFontGetGlyphAdvances(cg_font, &glyph, 1, &adv);
     SpecCGRect bbox;
     memset(&bbox, 0, sizeof(bbox));
-    pCGFontGetGlyphBBoxes(f->cg_font, &glyph, 1, &bbox);
+    pCGFontGetGlyphBBoxes(cg_font, &glyph, 1, &bbox);
+    double ratio = 1.0;
+    if (cg_font != f->cg_font) {
+        double p_span = (double)(f->ascent - f->descent);
+        double f_span = (double)(asc - desc);
+        if (p_span <= 0.0) p_span = (double)f->units_per_em;
+        if (f_span <= 0.0) f_span = (double)upem;
+        if (f_span > 0.0) ratio = p_span / f_span;
+    }
     int32_t* out = (int32_t*)(intptr_t)out_2_i32_ptr;
-    out[0] = (int32_t)adv;
-    out[1] = (int32_t)floor(bbox.origin.x);
+    out[0] = (int32_t)floor((double)adv * ratio + 0.5);
+    out[1] = (int32_t)floor(bbox.origin.x * ratio);
     return 1;
 }
 
@@ -7719,18 +8428,20 @@ long long spec_pal_font_glyph_box_subpixel(long long handle, long long cp, long 
     SpecMacFont* f = _spec_mac_get_font(handle);
     if (!f || !out_4_i32_ptr || pixel_height <= 0) return 0;
     int32_t* out = (int32_t*)(intptr_t)out_4_i32_ptr;
+    void* cg_font = NULL;
+    int upem = 0, asc = 0, desc = 0;
     SpecCGGlyph glyph = 0;
-    if (!_spec_mac_cp_to_glyph(f, cp, &glyph)) {
+    if (!_spec_mac_resolve_glyph(f, cp, &cg_font, &upem, &asc, &desc, &glyph)) {
         out[0] = out[1] = out[2] = out[3] = 0;
         return 1;
     }
     SpecCGRect bbox;
     memset(&bbox, 0, sizeof(bbox));
-    if (!pCGFontGetGlyphBBoxes(f->cg_font, &glyph, 1, &bbox) || bbox.size.width <= 0.0 || bbox.size.height <= 0.0) {
+    if (!pCGFontGetGlyphBBoxes(cg_font, &glyph, 1, &bbox) || bbox.size.width <= 0.0 || bbox.size.height <= 0.0) {
         out[0] = out[1] = out[2] = out[3] = 0;
         return 1;
     }
-    double s = _spec_mac_font_scale_val(f, pixel_height);
+    double s = _spec_mac_face_scale(asc, desc, upem, pixel_height);
     int x0 = (int)floor(bbox.origin.x * s + shift_x) - 1;
     int y0 = (int)floor(-(bbox.origin.y + bbox.size.height) * s) - 1;
     int x1 = (int)ceil((bbox.origin.x + bbox.size.width) * s + shift_x) + 1;
@@ -7750,18 +8461,20 @@ long long spec_pal_font_rasterize_glyph_subpixel(long long handle, long long cp,
     SpecMacFont* f = _spec_mac_get_font(handle);
     if (!f || !dst_ptr || pixel_height <= 0 || gw <= 0 || gh <= 0) return 0;
     memset((void*)(intptr_t)dst_ptr, 0, (size_t)gw * (size_t)gh);
+    void* cg_font = NULL;
+    int upem = 0, asc = 0, desc = 0;
     SpecCGGlyph glyph = 0;
-    if (!_spec_mac_cp_to_glyph(f, cp, &glyph)) return 1;
+    if (!_spec_mac_resolve_glyph(f, cp, &cg_font, &upem, &asc, &desc, &glyph)) return 1;
     SpecCGRect bbox;
     memset(&bbox, 0, sizeof(bbox));
-    if (!pCGFontGetGlyphBBoxes(f->cg_font, &glyph, 1, &bbox) || bbox.size.width <= 0.0 || bbox.size.height <= 0.0) {
+    if (!pCGFontGetGlyphBBoxes(cg_font, &glyph, 1, &bbox) || bbox.size.width <= 0.0 || bbox.size.height <= 0.0) {
         return 1;
     }
-    double s = _spec_mac_font_scale_val(f, pixel_height);
+    double s = _spec_mac_face_scale(asc, desc, upem, pixel_height);
     int x0 = (int)floor(bbox.origin.x * s + shift_x) - 1;
     int y0 = (int)floor(-(bbox.origin.y + bbox.size.height) * s) - 1;
-    SpecCGFloat pt_size = (SpecCGFloat)(s * (double)f->units_per_em);
-    void* ct = pCTFontCreateWithGraphicsFont(f->cg_font, pt_size, NULL, NULL);
+    SpecCGFloat pt_size = (SpecCGFloat)(s * (double)upem);
+    void* ct = pCTFontCreateWithGraphicsFont(cg_font, pt_size, NULL, NULL);
     if (!ct) return 0;
     void* ctx = pCGBitmapContextCreate((void*)(intptr_t)dst_ptr, (size_t)gw, (size_t)gh, 8, (size_t)gw, NULL, 7 /* kCGImageAlphaOnly */);
     if (!ctx) {
@@ -7787,8 +8500,10 @@ long long spec_pal_font_rasterize_glyph(long long handle, long long cp, long lon
 long long spec_pal_font_has_glyph(long long handle, long long cp) {
     SpecMacFont* f = _spec_mac_get_font(handle);
     if (!f) return 0;
+    void* cg_font = NULL;
+    int upem = 0, asc = 0, desc = 0;
     SpecCGGlyph glyph = 0;
-    return _spec_mac_cp_to_glyph(f, cp, &glyph) ? 1 : 0;
+    return _spec_mac_resolve_glyph(f, cp, &cg_font, &upem, &asc, &desc, &glyph) ? 1 : 0;
 }
 
 static long long _spec_mac_pick_font_path(const char* const* candidates, int count, long long out_buf, long long out_cap) {

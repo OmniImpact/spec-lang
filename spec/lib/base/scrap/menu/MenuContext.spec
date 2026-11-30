@@ -20,6 +20,7 @@ Class of SewNode is MenuContext{
 	Int is posX: 0;
 	Int is posY: 0;
 	Int is hoverIdx: -1;
+	Int is scrollY: 0;
 	Array of MenuItemConfig is items: Array();
 	String is radioOffIconSvg: '';
 	String is radioOnIconSvg: '';
@@ -49,6 +50,7 @@ Class of SewNode is MenuContext{
 		:posY: y;
 		:items: items;
 		:hoverIdx: -1;
+		:scrollY: 0;
 		:closing: false;
 		:isOpen: items:length() > 0;
 		if({ isOpen }, {
@@ -134,16 +136,32 @@ Class of SewNode is MenuContext{
 		});
 	}
 
+	local Function of Int is effMenuH(Int is viewH, Int is totalH){
+		if({ viewH > 8 && totalH > viewH - 4 }, { return viewH - 4; });
+		return totalH;
+	}
+
+	local Function of Int is clampedScrollY(Int is totalH, Int is effH){
+		local Int is maxScroll: totalH - effH;
+		if({ maxScroll <= 0 }, { return 0; });
+		local Int is sy: scrollY;
+		if({ sy < 0 }, { sy: 0; });
+		if({ sy > maxScroll }, { sy: maxScroll; });
+		return sy;
+	}
+
 	Function of Boolean is handlePointerMove(Int is x, Int is y, Int is viewW, Int is viewH){
 		if({ !isOpen }, { return false; });
 		local Int is mw: :menuWidthPx();
 		local Int is ih: :itemHeightPx();
-		local Int is mh: items:length() * ih;
+		local Int is totalH: items:length() * ih;
+		local Int is mh: :effMenuH(viewH: viewH, totalH: totalH);
+		local Int is sy: :clampedScrollY(totalH: totalH, effH: mh);
 		local Int is mx: :clampedX(viewW: viewW, mw: mw);
 		local Int is my: :clampedY(viewH: viewH, mh: mh);
 		local Int is nextHover: -1;
 		if({ x >= mx && x < mx + mw && y >= my && y < my + mh && ih > 0 }, {
-			nextHover: (y - my) / ih;
+			nextHover: (y - my + sy) / ih;
 		});
 		if({ nextHover != hoverIdx }, {
 			hoverIdx: nextHover;
@@ -180,8 +198,25 @@ Class of SewNode is MenuContext{
 		return :handlePointerClick(x: x, y: y, viewW: :effViewW(), viewH: :effViewH());
 	}
 
+	Function of Boolean is handleScroll(Int is deltaY, Int is viewH){
+		if({ !isOpen }, { return false; });
+		local Int is ih: :itemHeightPx();
+		local Int is totalH: items:length() * ih;
+		local Int is mh: :effMenuH(viewH: viewH, totalH: totalH);
+		local Int is maxScroll: totalH - mh;
+		if({ maxScroll <= 0 }, { return true; });
+		local Int is nextSy: scrollY + deltaY * 24;
+		if({ nextSy < 0 }, { nextSy: 0; });
+		if({ nextSy > maxScroll }, { nextSy: maxScroll; });
+		if({ nextSy != scrollY }, {
+			:scrollY: nextSy;
+			invalidate();
+		});
+		return true;
+	}
+
 	replace Function of Boolean is onScroll(Int is deltaY){
-		return isOpen;
+		return :handleScroll(deltaY: deltaY, viewH: :effViewH());
 	}
 
 	replace Function of Boolean is onScrollX(Int is deltaX){
@@ -208,11 +243,13 @@ Class of SewNode is MenuContext{
 		if({ !isOpen }, { return false; });
 		local Int is mw: :menuWidthPx();
 		local Int is ih: :itemHeightPx();
-		local Int is mh: items:length() * ih;
+		local Int is totalH: items:length() * ih;
+		local Int is mh: :effMenuH(viewH: viewH, totalH: totalH);
+		local Int is sy: :clampedScrollY(totalH: totalH, effH: mh);
 		local Int is mx: :clampedX(viewW: viewW, mw: mw);
 		local Int is my: :clampedY(viewH: viewH, mh: mh);
 		if({ x >= mx && x < mx + mw && y >= my && y < my + mh && ih > 0 }, {
-			local Int is idx: (y - my) / ih;
+			local Int is idx: (y - my + sy) / ih;
 			if({ idx >= 0 && idx < items:length() }, {
 				local MenuItemConfig is item: items:get(index: idx);
 				if({ !item:enabled }, { return true; });
@@ -236,7 +273,9 @@ Class of SewNode is MenuContext{
 		local Int is viewH: ctx:canvas:height;
 		local Int is mw: :menuWidthPx();
 		local Int is ih: :itemHeightPx();
-		local Int is mh: items:length() * ih;
+		local Int is totalH: items:length() * ih;
+		local Int is mh: :effMenuH(viewH: viewH, totalH: totalH);
+		local Int is sy: :clampedScrollY(totalH: totalH, effH: mh);
 		local Int is mx: :clampedX(viewW: viewW, mw: mw);
 		local Int is my: :clampedY(viewH: viewH, mh: mh);
 
@@ -249,6 +288,7 @@ Class of SewNode is MenuContext{
 		if({ linePx > 0 }, {
 			ctx:strokeRect(x: mx, y: my, w: mw, h: mh, color: activeTheme:menuBorder, thickness: linePx);
 		});
+		ctx:setClip(x: mx + 1, y: my + 1, w: mw - 2, h: mh - 2);
 
 		local Int is fpx: :fontPx();
 		local Int is th: ctx:measureTextHeight(pixelHeight: fpx);
@@ -261,7 +301,8 @@ Class of SewNode is MenuContext{
 		local Int is i: 0;
 		while({ i < items:length() }, {
 			local MenuItemConfig is item: items:get(index: i);
-			local Int is iy: my + i * ih;
+			local Int is iy: my + i * ih - sy;
+			if({ iy + ih > my && iy < my + mh }, {
 			if({ item:kind == MenuItemKind:SEPARATOR }, {
 				local Int is divPx: activeTheme:dividerPx(scaleFactor: activeScale:factor);
 				if({ divPx < 1 }, { divPx: 1; });
@@ -311,8 +352,10 @@ Class of SewNode is MenuContext{
 				});
 				ctx:drawText(x: textX, y: ty, text: item:label, color: txtColor, pixelHeight: fpx);
 			});
+			});
 			i: i + 1;
 		});
+		ctx:clearClip();
 		if({ pushedVis }, { ctx:popVisual(); });
 	}
 }

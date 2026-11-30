@@ -514,6 +514,7 @@ typedef double SpecCGFloat;
 typedef struct { SpecCGFloat x; SpecCGFloat y; } SpecCGPoint;
 typedef struct { SpecCGFloat width; SpecCGFloat height; } SpecCGSize;
 typedef struct { SpecCGPoint origin; SpecCGSize size; } SpecCGRect;
+typedef struct { long location; long length; } SpecCFRange;
 typedef uint16_t SpecUniChar;
 typedef uint16_t SpecCGGlyph;
 
@@ -536,6 +537,9 @@ typedef void (*PFN_SpecMac_CGContextSetAllowsAntialiasing)(void*, bool);
 typedef void* (*PFN_SpecMac_CTFontCreateWithGraphicsFont)(void*, SpecCGFloat, const void*, void*);
 typedef bool (*PFN_SpecMac_CTFontGetGlyphsForCharacters)(void*, const SpecUniChar*, SpecCGGlyph*, long);
 typedef void (*PFN_SpecMac_CTFontDrawGlyphs)(void*, const SpecCGGlyph*, const SpecCGPoint*, size_t, void*);
+typedef void* (*PFN_SpecMac_CTFontCreateForString)(void*, void*, SpecCFRange);
+typedef void* (*PFN_SpecMac_CTFontCopyGraphicsFont)(void*, void*);
+typedef void* (*PFN_SpecMac_CFStringCreateWithCharacters)(void*, const SpecUniChar*, long);
 typedef void (*PFN_SpecMac_CFRelease)(void*);
 
 static void* _spec_mac_cg_lib = NULL;
@@ -562,6 +566,9 @@ static PFN_SpecMac_CGContextSetAllowsAntialiasing pCGContextSetAllowsAntialiasin
 static PFN_SpecMac_CTFontCreateWithGraphicsFont pCTFontCreateWithGraphicsFont = NULL;
 static PFN_SpecMac_CTFontGetGlyphsForCharacters pCTFontGetGlyphsForCharacters = NULL;
 static PFN_SpecMac_CTFontDrawGlyphs pCTFontDrawGlyphs = NULL;
+static PFN_SpecMac_CTFontCreateForString pCTFontCreateForString = NULL;
+static PFN_SpecMac_CTFontCopyGraphicsFont pCTFontCopyGraphicsFont = NULL;
+static PFN_SpecMac_CFStringCreateWithCharacters pCFStringCreateWithCharacters = NULL;
 static PFN_SpecMac_CFRelease pCFRelease = NULL;
 
 static bool _spec_mac_font_ensure_init(void) {
@@ -594,6 +601,9 @@ static bool _spec_mac_font_ensure_init(void) {
     pCTFontCreateWithGraphicsFont = (PFN_SpecMac_CTFontCreateWithGraphicsFont)dlsym(_spec_mac_ct_lib, "CTFontCreateWithGraphicsFont");
     pCTFontGetGlyphsForCharacters = (PFN_SpecMac_CTFontGetGlyphsForCharacters)dlsym(_spec_mac_ct_lib, "CTFontGetGlyphsForCharacters");
     pCTFontDrawGlyphs = (PFN_SpecMac_CTFontDrawGlyphs)dlsym(_spec_mac_ct_lib, "CTFontDrawGlyphs");
+    pCTFontCreateForString = (PFN_SpecMac_CTFontCreateForString)dlsym(_spec_mac_ct_lib, "CTFontCreateForString");
+    pCTFontCopyGraphicsFont = (PFN_SpecMac_CTFontCopyGraphicsFont)dlsym(_spec_mac_ct_lib, "CTFontCopyGraphicsFont");
+    pCFStringCreateWithCharacters = (PFN_SpecMac_CFStringCreateWithCharacters)dlsym(_spec_mac_cf_lib, "CFStringCreateWithCharacters");
     pCFRelease = (PFN_SpecMac_CFRelease)dlsym(_spec_mac_cf_lib, "CFRelease");
     if (!pCGDataProviderCreateWithData || !pCGDataProviderRelease || !pCGFontCreateWithDataProvider ||
         !pCGFontRelease || !pCGFontGetUnitsPerEm || !pCGFontGetAscent || !pCGFontGetDescent ||
@@ -607,6 +617,16 @@ static bool _spec_mac_font_ensure_init(void) {
     return true;
 }
 
+#define SPEC_MAC_MAX_FALLBACKS 16
+
+typedef struct SpecMacFallbackFace {
+    void* cg_font;
+    void* ct_font_ref;
+    int units_per_em;
+    int ascent;
+    int descent;
+} SpecMacFallbackFace;
+
 typedef struct SpecMacFont {
     unsigned char* ttf_data;
     void* cg_font;
@@ -615,6 +635,8 @@ typedef struct SpecMacFont {
     int ascent;
     int descent;
     int leading;
+    SpecMacFallbackFace fallbacks[SPEC_MAC_MAX_FALLBACKS];
+    int fallback_count;
 } SpecMacFont;
 
 static SpecMacFont** _spec_mac_fonts = NULL;
@@ -645,30 +667,105 @@ static long long _spec_mac_alloc_font_slot(SpecMacFont* f) {
     return (long long)(idx + 1);
 }
 
-static bool _spec_mac_cp_to_glyph(SpecMacFont* f, long long cp, SpecCGGlyph* out_glyph) {
+static long long _spec_mac_cp_to_utf16(long long cp, SpecUniChar out_u[2]) {
+    if (cp <= 0xFFFF) {
+        out_u[0] = (SpecUniChar)cp;
+        return 1;
+    }
+    uint32_t v = (uint32_t)(cp - 0x10000);
+    out_u[0] = (SpecUniChar)(0xD800 + (v >> 10));
+    out_u[1] = (SpecUniChar)(0xDC00 + (v & 0x3FF));
+    return 2;
+}
+
+static bool _spec_mac_resolve_glyph(
+    SpecMacFont* f,
+    long long cp,
+    void** out_cg_font,
+    int* out_upem,
+    int* out_ascent,
+    int* out_descent,
+    SpecCGGlyph* out_glyph
+) {
     if (!f || !f->ct_font_ref || cp < 0 || cp > 0x10FFFF) return false;
     SpecUniChar u[2];
     SpecCGGlyph g[2] = {0, 0};
-    long count = 1;
-    if (cp <= 0xFFFF) {
-        u[0] = (SpecUniChar)cp;
-    } else {
-        uint32_t v = (uint32_t)(cp - 0x10000);
-        u[0] = (SpecUniChar)(0xD800 + (v >> 10));
-        u[1] = (SpecUniChar)(0xDC00 + (v & 0x3FF));
-        count = 2;
+    long count = _spec_mac_cp_to_utf16(cp, u);
+    if (pCTFontGetGlyphsForCharacters(f->ct_font_ref, u, g, count) && g[0] != 0) {
+        *out_cg_font = f->cg_font;
+        *out_upem = f->units_per_em;
+        *out_ascent = f->ascent;
+        *out_descent = f->descent;
+        *out_glyph = g[0];
+        return true;
     }
-    bool ok = pCTFontGetGlyphsForCharacters(f->ct_font_ref, u, g, count);
-    if (!ok || g[0] == 0) return false;
-    *out_glyph = g[0];
-    return true;
+    for (int i = 0; i < f->fallback_count; i++) {
+        SpecMacFallbackFace* fb = &f->fallbacks[i];
+        g[0] = g[1] = 0;
+        if (fb->ct_font_ref && pCTFontGetGlyphsForCharacters(fb->ct_font_ref, u, g, count) && g[0] != 0) {
+            *out_cg_font = fb->cg_font;
+            *out_upem = fb->units_per_em;
+            *out_ascent = fb->ascent;
+            *out_descent = fb->descent;
+            *out_glyph = g[0];
+            return true;
+        }
+    }
+    if (pCTFontCreateForString && pCTFontCopyGraphicsFont && pCFStringCreateWithCharacters) {
+        void* cf_str = pCFStringCreateWithCharacters(NULL, u, count);
+        if (cf_str) {
+            SpecCFRange rng = { 0, count };
+            void* fb_ct_raw = pCTFontCreateForString(f->ct_font_ref, cf_str, rng);
+            pCFRelease(cf_str);
+            if (fb_ct_raw) {
+                g[0] = g[1] = 0;
+                bool ok = pCTFontGetGlyphsForCharacters(fb_ct_raw, u, g, count) && g[0] != 0;
+                void* fb_cg = ok ? pCTFontCopyGraphicsFont(fb_ct_raw, NULL) : NULL;
+                if (ok && fb_cg) {
+                    int fb_upem = pCGFontGetUnitsPerEm(fb_cg);
+                    if (fb_upem <= 0) fb_upem = 1000;
+                    int fb_asc = pCGFontGetAscent(fb_cg);
+                    int fb_desc = pCGFontGetDescent(fb_cg);
+                    void* fb_ct = pCTFontCreateWithGraphicsFont(fb_cg, (SpecCGFloat)fb_upem, NULL, NULL);
+                    if (fb_ct && f->fallback_count < SPEC_MAC_MAX_FALLBACKS) {
+                        SpecMacFallbackFace* slot = &f->fallbacks[f->fallback_count++];
+                        slot->cg_font = fb_cg;
+                        slot->ct_font_ref = fb_ct;
+                        slot->units_per_em = fb_upem;
+                        slot->ascent = fb_asc;
+                        slot->descent = fb_desc;
+                    } else {
+                        if (fb_ct) pCFRelease(fb_ct);
+                        pCGFontRelease(fb_cg);
+                        fb_cg = NULL;
+                    }
+                    if (fb_cg) {
+                        *out_cg_font = fb_cg;
+                        *out_upem = fb_upem;
+                        *out_ascent = fb_asc;
+                        *out_descent = fb_desc;
+                        *out_glyph = g[0];
+                        pCFRelease(fb_ct_raw);
+                        return true;
+                    }
+                }
+                pCFRelease(fb_ct_raw);
+            }
+        }
+    }
+    return false;
+}
+
+static double _spec_mac_face_scale(int ascent, int descent, int upem, long long pixel_height) {
+    if (pixel_height <= 0) return 0.0;
+    int span = ascent - descent;
+    if (span > 0) return (double)pixel_height / (double)span;
+    return upem > 0 ? ((double)pixel_height / (double)upem) : 0.0;
 }
 
 static double _spec_mac_font_scale_val(SpecMacFont* f, long long pixel_height) {
-    if (!f || pixel_height <= 0) return 0.0;
-    int span = f->ascent - f->descent;
-    if (span > 0) return (double)pixel_height / (double)span;
-    return f->units_per_em > 0 ? ((double)pixel_height / (double)f->units_per_em) : 0.0;
+    if (!f) return 0.0;
+    return _spec_mac_face_scale(f->ascent, f->descent, f->units_per_em, pixel_height);
 }
 
 long long spec_pal_font_init_memory(long long data_ptr, long long data_len) {
@@ -738,6 +835,10 @@ long long spec_pal_font_close(long long handle) {
     if (idx >= _spec_mac_fonts_cap || !_spec_mac_fonts[idx]) return 0;
     SpecMacFont* f = _spec_mac_fonts[idx];
     _spec_mac_fonts[idx] = NULL;
+    for (int i = 0; i < f->fallback_count; i++) {
+        if (f->fallbacks[i].ct_font_ref && pCFRelease) pCFRelease(f->fallbacks[i].ct_font_ref);
+        if (f->fallbacks[i].cg_font && pCGFontRelease) pCGFontRelease(f->fallbacks[i].cg_font);
+    }
     if (f->ct_font_ref && pCFRelease) pCFRelease(f->ct_font_ref);
     if (f->cg_font && pCGFontRelease) pCGFontRelease(f->cg_font);
     if (f->ttf_data) free(f->ttf_data);
@@ -763,21 +864,31 @@ long long spec_pal_font_vmetrics(long long handle, long long out_3_i32_ptr) {
 long long spec_pal_font_hmetrics(long long handle, long long cp, long long out_2_i32_ptr) {
     SpecMacFont* f = _spec_mac_get_font(handle);
     if (!f || !out_2_i32_ptr) return 0;
+    void* cg_font = NULL;
+    int upem = 0, asc = 0, desc = 0;
     SpecCGGlyph glyph = 0;
-    if (!_spec_mac_cp_to_glyph(f, cp, &glyph)) {
+    if (!_spec_mac_resolve_glyph(f, cp, &cg_font, &upem, &asc, &desc, &glyph)) {
         int32_t* out = (int32_t*)(intptr_t)out_2_i32_ptr;
         out[0] = f->units_per_em / 2;
         out[1] = 0;
         return 1;
     }
     int adv = 0;
-    pCGFontGetGlyphAdvances(f->cg_font, &glyph, 1, &adv);
+    pCGFontGetGlyphAdvances(cg_font, &glyph, 1, &adv);
     SpecCGRect bbox;
     memset(&bbox, 0, sizeof(bbox));
-    pCGFontGetGlyphBBoxes(f->cg_font, &glyph, 1, &bbox);
+    pCGFontGetGlyphBBoxes(cg_font, &glyph, 1, &bbox);
+    double ratio = 1.0;
+    if (cg_font != f->cg_font) {
+        double p_span = (double)(f->ascent - f->descent);
+        double f_span = (double)(asc - desc);
+        if (p_span <= 0.0) p_span = (double)f->units_per_em;
+        if (f_span <= 0.0) f_span = (double)upem;
+        if (f_span > 0.0) ratio = p_span / f_span;
+    }
     int32_t* out = (int32_t*)(intptr_t)out_2_i32_ptr;
-    out[0] = (int32_t)adv;
-    out[1] = (int32_t)floor(bbox.origin.x);
+    out[0] = (int32_t)floor((double)adv * ratio + 0.5);
+    out[1] = (int32_t)floor(bbox.origin.x * ratio);
     return 1;
 }
 
@@ -790,18 +901,20 @@ long long spec_pal_font_glyph_box_subpixel(long long handle, long long cp, long 
     SpecMacFont* f = _spec_mac_get_font(handle);
     if (!f || !out_4_i32_ptr || pixel_height <= 0) return 0;
     int32_t* out = (int32_t*)(intptr_t)out_4_i32_ptr;
+    void* cg_font = NULL;
+    int upem = 0, asc = 0, desc = 0;
     SpecCGGlyph glyph = 0;
-    if (!_spec_mac_cp_to_glyph(f, cp, &glyph)) {
+    if (!_spec_mac_resolve_glyph(f, cp, &cg_font, &upem, &asc, &desc, &glyph)) {
         out[0] = out[1] = out[2] = out[3] = 0;
         return 1;
     }
     SpecCGRect bbox;
     memset(&bbox, 0, sizeof(bbox));
-    if (!pCGFontGetGlyphBBoxes(f->cg_font, &glyph, 1, &bbox) || bbox.size.width <= 0.0 || bbox.size.height <= 0.0) {
+    if (!pCGFontGetGlyphBBoxes(cg_font, &glyph, 1, &bbox) || bbox.size.width <= 0.0 || bbox.size.height <= 0.0) {
         out[0] = out[1] = out[2] = out[3] = 0;
         return 1;
     }
-    double s = _spec_mac_font_scale_val(f, pixel_height);
+    double s = _spec_mac_face_scale(asc, desc, upem, pixel_height);
     int x0 = (int)floor(bbox.origin.x * s + shift_x) - 1;
     int y0 = (int)floor(-(bbox.origin.y + bbox.size.height) * s) - 1;
     int x1 = (int)ceil((bbox.origin.x + bbox.size.width) * s + shift_x) + 1;
@@ -821,18 +934,20 @@ long long spec_pal_font_rasterize_glyph_subpixel(long long handle, long long cp,
     SpecMacFont* f = _spec_mac_get_font(handle);
     if (!f || !dst_ptr || pixel_height <= 0 || gw <= 0 || gh <= 0) return 0;
     memset((void*)(intptr_t)dst_ptr, 0, (size_t)gw * (size_t)gh);
+    void* cg_font = NULL;
+    int upem = 0, asc = 0, desc = 0;
     SpecCGGlyph glyph = 0;
-    if (!_spec_mac_cp_to_glyph(f, cp, &glyph)) return 1;
+    if (!_spec_mac_resolve_glyph(f, cp, &cg_font, &upem, &asc, &desc, &glyph)) return 1;
     SpecCGRect bbox;
     memset(&bbox, 0, sizeof(bbox));
-    if (!pCGFontGetGlyphBBoxes(f->cg_font, &glyph, 1, &bbox) || bbox.size.width <= 0.0 || bbox.size.height <= 0.0) {
+    if (!pCGFontGetGlyphBBoxes(cg_font, &glyph, 1, &bbox) || bbox.size.width <= 0.0 || bbox.size.height <= 0.0) {
         return 1;
     }
-    double s = _spec_mac_font_scale_val(f, pixel_height);
+    double s = _spec_mac_face_scale(asc, desc, upem, pixel_height);
     int x0 = (int)floor(bbox.origin.x * s + shift_x) - 1;
     int y0 = (int)floor(-(bbox.origin.y + bbox.size.height) * s) - 1;
-    SpecCGFloat pt_size = (SpecCGFloat)(s * (double)f->units_per_em);
-    void* ct = pCTFontCreateWithGraphicsFont(f->cg_font, pt_size, NULL, NULL);
+    SpecCGFloat pt_size = (SpecCGFloat)(s * (double)upem);
+    void* ct = pCTFontCreateWithGraphicsFont(cg_font, pt_size, NULL, NULL);
     if (!ct) return 0;
     void* ctx = pCGBitmapContextCreate((void*)(intptr_t)dst_ptr, (size_t)gw, (size_t)gh, 8, (size_t)gw, NULL, 7 /* kCGImageAlphaOnly */);
     if (!ctx) {
@@ -858,8 +973,10 @@ long long spec_pal_font_rasterize_glyph(long long handle, long long cp, long lon
 long long spec_pal_font_has_glyph(long long handle, long long cp) {
     SpecMacFont* f = _spec_mac_get_font(handle);
     if (!f) return 0;
+    void* cg_font = NULL;
+    int upem = 0, asc = 0, desc = 0;
     SpecCGGlyph glyph = 0;
-    return _spec_mac_cp_to_glyph(f, cp, &glyph) ? 1 : 0;
+    return _spec_mac_resolve_glyph(f, cp, &cg_font, &upem, &asc, &desc, &glyph) ? 1 : 0;
 }
 
 static long long _spec_mac_pick_font_path(const char* const* candidates, int count, long long out_buf, long long out_cap) {
