@@ -161,6 +161,45 @@ Class is SuitWindow{
 	Function is center(){ native:center(); }
 	Function is maximize(){ native:maximize(); }
 
+	## Returns `true` when the host OS provides an OS-level menu bar (e.g. macOS).
+	held Function of Boolean is osMenuBarSupported(){ return Window:osMenuBarSupported(); }
+
+	## Returns `true` when the host OS provides an OS-level menu bar (e.g. macOS).
+	Function of Boolean is supportsOsMenuBar(){ return native:supportsOsMenuBar(); }
+
+	Function of Boolean is menuBegin(String is appTitle: ''){ return native:menuBegin(appTitle: appTitle); }
+	Function of Int is menuAddMenu(String is title){ return native:menuAddMenu(title: title); }
+	Function of Int is menuAddItem(
+		Int is parentMenuHandle,
+		Int is itemUid,
+		String is label,
+		Int is kind: 0,
+		Boolean is checked: false,
+		Boolean is enabled: true,
+		Int is iconPixelsAddr: 0,
+		Int is iconW: 0,
+		Int is iconH: 0,
+		Boolean is hasSubmenu: false
+	){
+		return native:menuAddItem(
+			parentMenuHandle: parentMenuHandle,
+			itemUid: itemUid,
+			label: label,
+			kind: kind,
+			checked: checked,
+			enabled: enabled,
+			iconPixelsAddr: iconPixelsAddr,
+			iconW: iconW,
+			iconH: iconH,
+			hasSubmenu: hasSubmenu
+		);
+	}
+	Function of Boolean is menuUpdateItem(Int is itemUid, String is label, Boolean is checked, Boolean is enabled){
+		return native:menuUpdateItem(itemUid: itemUid, label: label, checked: checked, enabled: enabled);
+	}
+	Function of Boolean is menuCommit(){ return native:menuCommit(); }
+	Function of Int is pollMenuAction(){ return native:pollMenuAction(); }
+
 	## Presents [canvas] pixels to the window surface.
 	Function of Boolean is present(SuitCanvas is canvas){
 		return native:present(pixelsAddr: canvas:pixelsAddr(), width: canvas:width, height: canvas:height);

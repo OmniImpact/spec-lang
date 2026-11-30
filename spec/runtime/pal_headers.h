@@ -176,6 +176,7 @@ long long spec_pal_vm_realloc(long long addr, long long old_bytes, long long new
     return np;
 }
 #elif defined(__APPLE__) && defined(__MACH__)
+#define _XOPEN_SOURCE 600
 #define _DARWIN_C_SOURCE
 #include <sys/types.h>
 #include <mach-o/dyld.h>

@@ -193,7 +193,7 @@ Class is SpecBuild{
 		return out;
 	}
 
-	local Function is appendBundle(String is configDir, String is output, Array is bundledCfg, String is appName, String is appVersion, String is appDescription, CleoSection is bSec){
+	local Function of String is buildBundleBlob(String is configDir, Array is bundledCfg, String is appName, String is appVersion, String is appDescription, CleoSection is bSec){
 		local Array of String is dests: Array();
 		local Array of String is payloads: Array();
 		local Boolean is hasCliJson: false;
@@ -222,7 +222,7 @@ Class is SpecBuild{
 				collectBundleEntry(srcPath: autoCli, destPath: 'cli.json', dests: dests, payloads: payloads);
 			});
 		});
-		if({ dests:length() == 0 }, { return; });
+		if({ dests:length() == 0 }, { return ''; });
 		local Int is pi: 0;
 		while({ pi < dests:length() }, {
 			local String is dPath: dests:get(index: pi, default: '');
@@ -238,6 +238,12 @@ Class is SpecBuild{
 			pi: pi + 1;
 		});
 		local String is blob: Bundle(autoLoad: false):pack(destPaths: dests, payloads: payloads);
+		bSec:addLine(text: "Bundled {{dests:length()}} asset(s)", color: CleoColor:ansi(code: 250), rightText: 'SPECBNDL');
+		return blob;
+	}
+
+	local Function is appendBundleBlob(String is output, String is blob, CleoSection is bSec){
+		if({ blob == '' }, { return; });
 		local Boolean is ok: File:fileAppend(
 			path: output,
 			content: blob,
@@ -248,7 +254,6 @@ Class is SpecBuild{
 			bSec:addLine(text: "Failed to append bundle to {{output}}", color: CleoColor:ansi(code: 203), rightText: '✖ FAILED');
 			Process:exit(status: 1);
 		});
-		bSec:addLine(text: "Bundled {{dests:length()}} asset(s)", color: CleoColor:ansi(code: 250), rightText: 'SPECBNDL');
 	}
 
 	Function is printHelp() {
@@ -433,16 +438,24 @@ Class is SpecBuild{
 			if({ output == '' }, {
 				output: :resolvePath(baseDir: configDir, relPath: 'bin/' . name);
 			});
+			local Boolean is cleanedAny: false;
 			if({ fileExists(path: output) }, {
 				File:fileRemove(path: output);
 				Output:line('[specbuild] Removed: ' . output);
-			}, {
-				if({ fileExists(path: output . '.exe') }, {
-					File:fileRemove(path: output . '.exe');
-					Output:line('[specbuild] Removed: ' . output . '.exe');
-				}, {
-					Output:line('[specbuild] Clean: target ' . output . ' does not exist.');
-				});
+				cleanedAny: true;
+			});
+			if({ fileExists(path: output . '.exe') }, {
+				File:fileRemove(path: output . '.exe');
+				Output:line('[specbuild] Removed: ' . output . '.exe');
+				cleanedAny: true;
+			});
+			if({ Process:osName() == 'macos' && fileExists(path: output . '.app/Contents/Info.plist') }, {
+				Process:execute(command: 'rm', args: Array(['-rf', output . '.app']));
+				Output:line('[specbuild] Removed: ' . output . '.app');
+				cleanedAny: true;
+			});
+			if({ !cleanedAny }, {
+				Output:line('[specbuild] Clean: target ' . output . ' does not exist.');
 			});
 			Process:exit(status: 0);
 		});
@@ -591,15 +604,34 @@ Class is SpecBuild{
 			ui:render();
 			Process:exit(status: exitCode);
 		});
-		appendBundle(
+		local String is bundleBlob: :buildBundleBlob(
 			configDir: configDir,
-			output: output,
 			bundledCfg: bundledCfg,
 			appName: name,
 			appVersion: version,
 			appDescription: description,
 			bSec: bSec
 		);
+		local String is builtAppBundle: '';
+		if({ Process:osName() == 'macos' && (resolvedIcon != '' || category != '' || fileExtsCfg:length() > 0) }, {
+			local String is appBundlePath: output . '.app';
+			local Boolean is bundledApp: :packageMacosAppBundle(
+				bundlePath: appBundlePath,
+				name: name,
+				version: version,
+				description: description,
+				cleanExe: output,
+				bundleBlob: bundleBlob,
+				iconPath: resolvedIcon,
+				fileExtsCfg: fileExtsCfg
+			);
+			if({ bundledApp }, {
+				builtAppBundle: appBundlePath;
+				bSec:addLine(text: 'App bundle -> ' . appBundlePath, color: CleoColor:ansi(code: 250), rightText: 'APP');
+			});
+		});
+		local String is cleanMacExe: if({ builtAppBundle != '' }, { builtAppBundle . '/Contents/MacOS/' . name }, { output });
+		:appendBundleBlob(output: output, blob: bundleBlob, bSec: bSec);
 		bSec:addLine(text: 'Build succeeded -> ' . output, color: CleoColor:ansi(code: 252), rightText: '✔ BUILT');
 		ui:render();
 
@@ -612,8 +644,11 @@ Class is SpecBuild{
 			local String is iconPath: if({ rawIcon != '' }, { :resolvePath(baseDir: configDir, relPath: rawIcon) }, { '' });
 			:installApp(
 				name: name,
+				version: version,
 				description: description,
 				output: output,
+				cleanMacExe: cleanMacExe,
+				bundleBlob: bundleBlob,
 				iconPath: iconPath,
 				category: category,
 				fileExtsCfg: fileExtsCfg,
@@ -823,10 +858,257 @@ Class is SpecBuild{
 		return resPath;
 	}
 
+	local Function of String is escapeXml(String is s){
+		return s:replaceAll(search: '&', replacement: '&amp;'):replaceAll(search: '<', replacement: '&lt;'):replaceAll(search: '>', replacement: '&gt;');
+	}
+
+	local Function of Boolean is writeTgaFromBitmap(SvgBitmap is bmp, String is tgaPath){
+		if({ bmp:argbAddr == 0 || bmp:width <= 0 || bmp:height <= 0 }, { return false; });
+		local Int is w: bmp:width;
+		local Int is h: bmp:height;
+		local List of Byte is tga: List(byteMode: true);
+		tga:push(item: 0 as Byte);
+		tga:push(item: 0 as Byte);
+		tga:push(item: 2 as Byte);
+		local Int is zi: 0;
+		while({ zi < 9 }, {
+			tga:push(item: 0 as Byte);
+			zi: zi + 1;
+		});
+		:pushIcoU16(buf: tga, val: w);
+		:pushIcoU16(buf: tga, val: h);
+		tga:push(item: 32 as Byte);
+		tga:push(item: 40 as Byte);
+		local Int is totalBytes: w * h * 4;
+		local Int is bi: 0;
+		while({ bi < totalBytes }, {
+			tga:push(item: (Mem:loadByte(ptr: bmp:argbAddr, byteOffset: bi) & 255) as Byte);
+			bi: bi + 1;
+		});
+		return fileWrite(path: tgaPath, content: tga:toString());
+	}
+
+	local Function is pushBeU32(List of Byte is buf, Int is val){
+		buf:push(item: ((val >> 24) & 255) as Byte);
+		buf:push(item: ((val >> 16) & 255) as Byte);
+		buf:push(item: ((val >> 8) & 255) as Byte);
+		buf:push(item: (val & 255) as Byte);
+	}
+
+	local Function of Boolean is buildMacosIcns(String is iconPath, String is destIcns){
+		if({ iconPath == '' || !fileExists(path: iconPath) }, { return false; });
+		local String is low: iconPath:toLower();
+		if({ low:endsWith(suffix: '.icns') }, {
+			return Process:execute(command: 'cp', args: Array(['-f', iconPath, destIcns])) == 0;
+		});
+		if({ !low:endsWith(suffix: '.svg') && !low:endsWith(suffix: '.png') }, {
+			return false;
+		});
+
+		local String is tmpDir: Uri:systemTempDir();
+		local String is pidStr: Process:getPid() as String;
+		local Array of Int is sizes: Array([32, 64, 128, 256, 512]);
+		local Array of String is tags: Array(['ic11', 'ic12', 'ic07', 'ic08', 'ic09']);
+		local Array of String is chunkTags: Array();
+		local Array of String is chunkData: Array();
+
+		local String is svgText: '';
+		if({ low:endsWith(suffix: '.svg') }, {
+			svgText: fileRead(path: iconPath, default: '');
+			if({ svgText == '' }, { return false; });
+		});
+
+		local Int is si: 0;
+		while({ si < sizes:length() }, {
+			local Int is sz: sizes:get(index: si, default: 0);
+			local String is tag: tags:get(index: si, default: '');
+			local String is szStr: sz as String;
+			local String is pngPath: tmpDir . '/spec_icon_' . pidStr . '_' . szStr . '.png';
+			local Boolean is madePng: false;
+			if({ svgText != '' }, {
+				local SvgBitmap is bmp: SvgRenderer:shared:rasterize(svgSrc: svgText, widthPx: sz, heightPx: sz);
+				local String is tgaPath: tmpDir . '/spec_icon_' . pidStr . '_' . szStr . '.tga';
+				if({ :writeTgaFromBitmap(bmp: bmp, tgaPath: tgaPath) }, {
+					local Int is sc: Process:execute(command: '/bin/sh', args: Array(['-c', 'sips -s format png "$1" --out "$2" >/dev/null 2>&1', '_', tgaPath, pngPath]));
+					fileRemove(path: tgaPath, onError: local Function(SpecError of FileError is _e){});
+					madePng: (sc == 0 && fileExists(path: pngPath));
+				});
+				bmp:destroy();
+			}, {
+				local Int is sc: Process:execute(command: '/bin/sh', args: Array(['-c', 'sips -z "$1" "$1" "$2" --out "$3" >/dev/null 2>&1', '_', szStr, iconPath, pngPath]));
+				madePng: (sc == 0 && fileExists(path: pngPath));
+			});
+			if({ madePng }, {
+				local String is pngBytes: fileRead(path: pngPath, default: '');
+				fileRemove(path: pngPath, onError: local Function(SpecError of FileError is _e){});
+				if({ pngBytes:byteLength() > 0 }, {
+					chunkTags:add(item: tag);
+					chunkData:add(item: pngBytes);
+					if({ sz == 256 }, {
+						chunkTags:add(item: 'ic13');
+						chunkData:add(item: pngBytes);
+					});
+					if({ sz == 512 }, {
+						chunkTags:add(item: 'ic14');
+						chunkData:add(item: pngBytes);
+					});
+				});
+			});
+			si: si + 1;
+		});
+
+		if({ chunkTags:length() == 0 }, { return false; });
+		local Int is totalLen: 8;
+		local Int is ci: 0;
+		while({ ci < chunkData:length() }, {
+			totalLen: totalLen + 8 + chunkData:get(index: ci, default: ''):byteLength();
+			ci: ci + 1;
+		});
+
+		local List of Byte is icns: List(byteMode: true);
+		icns:appendString(value: 'icns');
+		:pushBeU32(buf: icns, val: totalLen);
+		ci: 0;
+		while({ ci < chunkTags:length() }, {
+			local String is cTag: chunkTags:get(index: ci, default: '');
+			local String is cDat: chunkData:get(index: ci, default: '');
+			icns:appendString(value: cTag);
+			:pushBeU32(buf: icns, val: 8 + cDat:byteLength());
+			icns:appendString(value: cDat);
+			ci: ci + 1;
+		});
+		return fileWrite(path: destIcns, content: icns:toString());
+	}
+
+	local Function of Boolean is packageMacosAppBundle(
+		String is bundlePath,
+		String is name,
+		String is version,
+		String is description,
+		String is cleanExe,
+		String is bundleBlob,
+		String is iconPath,
+		Array is fileExtsCfg
+	){
+		local String is contentsDir: bundlePath . '/Contents';
+		local String is macosDir: contentsDir . '/MacOS';
+		local String is resDir: contentsDir . '/Resources';
+		Process:execute(command: 'rm', args: Array(['-rf', bundlePath]));
+		if({ Process:execute(command: 'mkdir', args: Array(['-p', macosDir, resDir])) != 0 }, {
+			return false;
+		});
+
+		local String is destBin: macosDir . '/' . name;
+		if({ Process:execute(command: 'cp', args: Array(['-f', cleanExe, destBin])) != 0 }, {
+			return false;
+		});
+		Process:execute(command: 'chmod', args: Array(['755', destBin]));
+
+		if({ bundleBlob != '' }, {
+			if({ !fileWrite(path: resDir . '/spec.bundle', content: bundleBlob) }, {
+				return false;
+			});
+		});
+		fileWrite(path: contentsDir . '/PkgInfo', content: 'APPL????');
+
+		local Boolean is hasIcon: false;
+		if({ iconPath != '' && fileExists(path: iconPath) }, {
+			local String is destIcns: resDir . '/' . name . '.icns';
+			hasIcon: :buildMacosIcns(iconPath: iconPath, destIcns: destIcns);
+		});
+
+		local String is safeName: :escapeXml(s: name);
+		local String is safeVer: :escapeXml(s: if({ version != '' }, { version }, { '0.1.0' }));
+		local String is bundleId: 'org.speclang.' . name:toLower():replaceAll(search: ' ', replacement: '-');
+		local String is plist: "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+			. "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
+			. "<plist version=\"1.0\">\n"
+			. "<dict>\n"
+			. "  <key>CFBundleDevelopmentRegion</key>\n"
+			. "  <string>en</string>\n"
+			. "  <key>CFBundleExecutable</key>\n"
+			. "  <string>" . safeName . "</string>\n"
+			. "  <key>CFBundleIdentifier</key>\n"
+			. "  <string>" . :escapeXml(s: bundleId) . "</string>\n"
+			. "  <key>CFBundleInfoDictionaryVersion</key>\n"
+			. "  <string>6.0</string>\n"
+			. "  <key>CFBundleName</key>\n"
+			. "  <string>" . safeName . "</string>\n"
+			. "  <key>CFBundleDisplayName</key>\n"
+			. "  <string>" . safeName . "</string>\n"
+			. "  <key>CFBundlePackageType</key>\n"
+			. "  <string>APPL</string>\n"
+			. "  <key>CFBundleShortVersionString</key>\n"
+			. "  <string>" . safeVer . "</string>\n"
+			. "  <key>CFBundleVersion</key>\n"
+			. "  <string>" . safeVer . "</string>\n"
+			. "  <key>LSMinimumSystemVersion</key>\n"
+			. "  <string>11.0</string>\n"
+			. "  <key>NSHighResolutionCapable</key>\n"
+			. "  <true/>\n"
+			. "  <key>NSSupportsAutomaticGraphicsSwitching</key>\n"
+			. "  <true/>\n";
+		if({ hasIcon }, {
+			plist: plist
+				. "  <key>CFBundleIconFile</key>\n"
+				. "  <string>" . safeName . ".icns</string>\n";
+		});
+
+		local Array of String is bareExts: Array();
+		local Int is ei: 0;
+		while({ ei < fileExtsCfg:length() }, {
+			local String is rawExt: Json:getStringAt(arr: fileExtsCfg, index: ei, default: '');
+			local String is ext: '';
+			if({ rawExt != '' }, {
+				ext: :normalizeExt(ext: rawExt);
+			}, {
+				local Map is obj: Json:getObjectAt(arr: fileExtsCfg, index: ei);
+				ext: :normalizeExt(ext: Json:getString(obj: obj, key: 'ext', default: ''));
+			});
+			if({ ext:startsWith(prefix: '.') && ext:length() > 1 }, {
+				:appendUniqueStr(list: bareExts, val: ext:substring(start: 1, end: ext:length()));
+			});
+			ei: ei + 1;
+		});
+		if({ bareExts:length() > 0 }, {
+			local String is roleName: if({ description != '' }, { :escapeXml(s: description) }, { safeName . ' Document' });
+			plist: plist
+				. "  <key>CFBundleDocumentTypes</key>\n"
+				. "  <array>\n"
+				. "    <dict>\n"
+				. "      <key>CFBundleTypeName</key>\n"
+				. "      <string>" . roleName . "</string>\n"
+				. "      <key>CFBundleTypeRole</key>\n"
+				. "      <string>Editor</string>\n"
+				. "      <key>CFBundleTypeExtensions</key>\n"
+				. "      <array>\n";
+			local Int is bi: 0;
+			while({ bi < bareExts:length() }, {
+				plist: plist . "        <string>" . :escapeXml(s: bareExts:get(index: bi, default: '')) . "</string>\n";
+				bi: bi + 1;
+			});
+			plist: plist
+				. "      </array>\n"
+				. "    </dict>\n"
+				. "  </array>\n";
+		});
+
+		plist: plist . "</dict>\n</plist>\n";
+		local String is plistPath: contentsDir . '/Info.plist';
+		if({ !fileWrite(path: plistPath, content: plist) }, {
+			return false;
+		});
+		Process:execute(command: '/bin/sh', args: Array(['-c', 'codesign --force --deep -s - "$1" >/dev/null 2>&1', '_', bundlePath]));
+		return true;
+	}
+
 	local Function is installApp(
 		String is name,
+		String is version,
 		String is description,
 		String is output,
+		String is cleanMacExe,
+		String is bundleBlob,
 		String is iconPath,
 		String is category,
 		Array is fileExtsCfg,
@@ -834,7 +1116,15 @@ Class is SpecBuild{
 	){
 		local String is os: Process:osName();
 		if({ os == 'macos' }, {
-			:installMacos(name: name, output: output);
+			:installMacos(
+				name: name,
+				version: version,
+				description: description,
+				cleanExe: cleanMacExe,
+				bundleBlob: bundleBlob,
+				iconPath: iconPath,
+				fileExtsCfg: fileExtsCfg
+			);
 			return;
 		});
 		if({ os == 'windows' }, {
@@ -858,8 +1148,40 @@ Class is SpecBuild{
 		);
 	}
 
-	local Function is installMacos(String is name, String is output){
-		Output:line('[specbuild] macOS install stub: packaging "' . name . '" (' . output . ') into ~/Applications/' . name . '.app is not yet implemented.');
+	local Function is installMacos(
+		String is name,
+		String is version,
+		String is description,
+		String is cleanExe,
+		String is bundleBlob,
+		String is iconPath,
+		Array is fileExtsCfg
+	){
+		local String is home: Uri:homeDir();
+		if({ home == '' }, {
+			Stderr:line('[specbuild] Error: Could not determine user home directory for macOS install.');
+			Process:exit(status: 1);
+		});
+		local String is appsDir: home . '/Applications';
+		Process:execute(command: 'mkdir', args: Array(['-p', appsDir]));
+		local String is bundlePath: appsDir . '/' . name . '.app';
+		if({ !:packageMacosAppBundle(
+			bundlePath: bundlePath,
+			name: name,
+			version: version,
+			description: description,
+			cleanExe: cleanExe,
+			bundleBlob: bundleBlob,
+			iconPath: iconPath,
+			fileExtsCfg: fileExtsCfg
+		) }, {
+			Stderr:line('[specbuild] Error: Failed to package macOS app bundle at ' . bundlePath);
+			Process:exit(status: 1);
+		});
+		local Cleo is instUi: Cleo:toolUi(title: ' specbuild ');
+		local CleoSection is iSec: instUi:addToolSection(title: ' Install · ' . name . ' (macOS) ');
+		iSec:addLine(text: 'App bundle -> ' . bundlePath, color: CleoColor:ansi(code: 250), rightText: '✔ APP');
+		instUi:render();
 	}
 
 	local Function is installWindows(

@@ -86,6 +86,28 @@ Class is Window{
 	Function of Int is pal_window_center(Int is handle);
 	Function of Int is pal_window_maximize(Int is handle);
 
+	## Returns `1` when the host OS provides a native top-level menu bar (e.g. macOS).
+	## Bound to `spec_pal_window_supports_os_menu_bar`.
+	Function of Int is pal_window_supports_os_menu_bar();
+
+	Function of Int is pal_window_menu_begin(Int is app_title_cstr);
+	Function of Int is pal_window_menu_add_menu(Int is title_cstr);
+	Function of Int is pal_window_menu_add_item(
+		Int is parent_menu_handle,
+		Int is item_uid,
+		Int is label_cstr,
+		Int is kind,
+		Int is checked,
+		Int is enabled,
+		Int is icon_pixels_addr,
+		Int is icon_w,
+		Int is icon_h,
+		Int is has_submenu
+	);
+	Function of Int is pal_window_menu_update_item(Int is item_uid, Int is label_cstr, Int is checked, Int is enabled);
+	Function of Int is pal_window_menu_commit();
+	Function of Int is pal_window_poll_menu_action();
+
 	## Presents an ARGB8888 pixel buffer at [pixels_addr] to the window.
 	## Bound to `spec_pal_window_present`.
 	Function of Int is pal_window_present(Int is handle, Int is pixels_addr, Int is width, Int is height);

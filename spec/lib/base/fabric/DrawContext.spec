@@ -330,6 +330,17 @@ Class is DrawContext{
 			rh: y2 - ry;
 		});
 		if({ rw <= 0 || rh <= 0 }, { return; });
+		local Int is cw: canvas:width;
+		local Int is ch: canvas:height;
+		local Int is x2c: rx + rw;
+		local Int is y2c: ry + rh;
+		if({ rx < 0 }, { rx: 0; });
+		if({ ry < 0 }, { ry: 0; });
+		if({ x2c > cw }, { x2c: cw; });
+		if({ y2c > ch }, { y2c: ch; });
+		rw: x2c - rx;
+		rh: y2c - ry;
+		if({ rw <= 0 || rh <= 0 }, { return; });
 		local Int is srcA: (effColor >> 24) & 255;
 		if({ srcA == 0 }, { return; });
 		if({ srcA >= 255 }, {

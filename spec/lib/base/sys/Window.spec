@@ -258,6 +258,67 @@ Class is Window{
 		base:sysinternal:Window:pal_window_maximize(handle: handle);
 	}
 
+	## Returns `true` when the host OS provides an OS-level menu bar (e.g. macOS).
+	held Function of Boolean is osMenuBarSupported(){
+		return base:sysinternal:Window:pal_window_supports_os_menu_bar() != 0;
+	}
+
+	## Returns `true` when the host OS provides an OS-level menu bar (e.g. macOS).
+	Function of Boolean is supportsOsMenuBar(){
+		return Window:osMenuBarSupported();
+	}
+
+	Function of Boolean is menuBegin(String is appTitle: ''){
+		return base:sysinternal:Window:pal_window_menu_begin(app_title_cstr: :cstrAddr(s: appTitle)) != 0;
+	}
+
+	Function of Int is menuAddMenu(String is title){
+		return base:sysinternal:Window:pal_window_menu_add_menu(title_cstr: :cstrAddr(s: title));
+	}
+
+	Function of Int is menuAddItem(
+		Int is parentMenuHandle,
+		Int is itemUid,
+		String is label,
+		Int is kind: 0,
+		Boolean is checked: false,
+		Boolean is enabled: true,
+		Int is iconPixelsAddr: 0,
+		Int is iconW: 0,
+		Int is iconH: 0,
+		Boolean is hasSubmenu: false
+	){
+		return base:sysinternal:Window:pal_window_menu_add_item(
+			parent_menu_handle: parentMenuHandle,
+			item_uid: itemUid,
+			label_cstr: :cstrAddr(s: label),
+			kind: kind,
+			checked: if({ checked }, { 1 }, { 0 }),
+			enabled: if({ enabled }, { 1 }, { 0 }),
+			icon_pixels_addr: iconPixelsAddr,
+			icon_w: iconW,
+			icon_h: iconH,
+			has_submenu: if({ hasSubmenu }, { 1 }, { 0 })
+		);
+	}
+
+	Function of Boolean is menuUpdateItem(Int is itemUid, String is label, Boolean is checked, Boolean is enabled){
+		return base:sysinternal:Window:pal_window_menu_update_item(
+			item_uid: itemUid,
+			label_cstr: :cstrAddr(s: label),
+			checked: if({ checked }, { 1 }, { 0 }),
+			enabled: if({ enabled }, { 1 }, { 0 })
+		) != 0;
+	}
+
+	Function of Boolean is menuCommit(){
+		return base:sysinternal:Window:pal_window_menu_commit() != 0;
+	}
+
+	Function of Int is pollMenuAction(){
+		return base:sysinternal:Window:pal_window_poll_menu_action();
+	}
+
 	## Presents an ARGB8888 pixel buffer at [pixelsAddr] to the window.
 	Function of Boolean is present(Int is pixelsAddr, Int is width, Int is height){
 		if({ handle <= 0 || pixelsAddr == 0 }, { return false; });
