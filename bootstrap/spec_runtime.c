@@ -9441,6 +9441,7 @@ typedef SpecVkResult (*PFN_spec_vkCreateWin32SurfaceKHR)(SpecVkInstance, const S
 #elif defined(__APPLE__)
 typedef SpecVkResult (*PFN_spec_vkCreateMetalSurfaceEXT)(SpecVkInstance, const SpecVkMetalSurfaceCreateInfoEXT*, const void*, SpecVkSurfaceKHR*);
 typedef SpecVkResult (*PFN_spec_vkEnumerateDeviceExtensionProperties)(SpecVkPhysicalDevice, const char*, uint32_t*, SpecVkExtensionProperties*);
+typedef SpecVkResult (*PFN_spec_vkEnumerateInstanceExtensionProperties)(const char*, uint32_t*, SpecVkExtensionProperties*);
 #endif
 typedef void (*PFN_spec_vkDestroySurfaceKHR)(SpecVkInstance, SpecVkSurfaceKHR, const void*);
 typedef SpecVkResult (*PFN_spec_vkEnumeratePhysicalDevices)(SpecVkInstance, uint32_t*, SpecVkPhysicalDevice*);
@@ -10063,6 +10064,38 @@ long long spec_pal_vulkan_destroy(long long handle);
 long long spec_pal_vulkan_set_blend_mesh(long long handle, long long vert_ptr, long long vert_bytes, long long idx_ptr, long long idx_bytes, long long idx_count);
 long long spec_pal_vulkan_render_to_pixels(long long handle, long long mvp_f32_ptr, long long out_bgra_ptr, long long width, long long height);
 
+/* Return 1 if SPIR-V vertex shader declares an Input variable at Location >= 2. */
+static int _spec_vk_vert_has_attr2(const uint32_t* words, size_t word_count) {
+    if (!words || word_count < 5 || words[0] != 0x07230203U) return 0;
+    uint32_t loc_ids[64];
+    size_t loc_count = 0;
+    size_t i = 5;
+    while (i < word_count) {
+        uint32_t op = words[i] & 0xFFFFU;
+        uint32_t wc = words[i] >> 16;
+        if (wc == 0 || i + wc > word_count) break;
+        if (op == 71U && wc >= 4U && words[i + 2] == 30U && words[i + 3] >= 2U) {
+            if (loc_count < 64U) loc_ids[loc_count++] = words[i + 1];
+        }
+        i += wc;
+    }
+    if (loc_count == 0) return 0;
+    i = 5;
+    while (i < word_count) {
+        uint32_t op = words[i] & 0xFFFFU;
+        uint32_t wc = words[i] >> 16;
+        if (wc == 0 || i + wc > word_count) break;
+        if (op == 59U && wc >= 4U && words[i + 3] == 1U) {
+            uint32_t id = words[i + 2];
+            for (size_t k = 0; k < loc_count; k++) {
+                if (loc_ids[k] == id) return 1;
+            }
+        }
+        i += wc;
+    }
+    return 0;
+}
+
 long long spec_pal_vulkan_create(
     long long wl_display,
     long long wl_surface,
@@ -10102,8 +10135,27 @@ long long spec_pal_vulkan_create(
     const char* inst_exts[2] = { "VK_KHR_surface", "VK_KHR_win32_surface" };
     uint32_t ext_count = 2U;
 #elif defined(__APPLE__)
+    bool has_portability_enum = false;
+    PFN_spec_vkEnumerateInstanceExtensionProperties pEnumInstExt =
+        (PFN_spec_vkEnumerateInstanceExtensionProperties)ctx->vkGetInstanceProcAddr(NULL, "vkEnumerateInstanceExtensionProperties");
+    if (pEnumInstExt) {
+        uint32_t iprop_count = 0U;
+        pEnumInstExt(NULL, &iprop_count, NULL);
+        if (iprop_count > 0U) {
+            SpecVkExtensionProperties* iprops = (SpecVkExtensionProperties*)calloc(iprop_count, sizeof(SpecVkExtensionProperties));
+            if (iprops && pEnumInstExt(NULL, &iprop_count, iprops) == SPEC_VK_SUCCESS) {
+                for (uint32_t i = 0U; i < iprop_count; i++) {
+                    if (strcmp(iprops[i].extensionName, "VK_KHR_portability_enumeration") == 0) {
+                        has_portability_enum = true;
+                        break;
+                    }
+                }
+            }
+            free(iprops);
+        }
+    }
     const char* inst_exts[3] = { "VK_KHR_surface", "VK_EXT_metal_surface", "VK_KHR_portability_enumeration" };
-    uint32_t ext_count = 3U;
+    uint32_t ext_count = has_portability_enum ? 3U : 2U;
     const char* offscreen_inst_exts[1] = { "VK_KHR_portability_enumeration" };
 #else
     const char* inst_exts[2] = { "VK_KHR_surface", "VK_KHR_wayland_surface" };
@@ -10113,10 +10165,15 @@ long long spec_pal_vulkan_create(
     memset(&ici, 0, sizeof(ici));
     ici.sType = SPEC_VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
 #if defined(__APPLE__)
-    ici.flags = 0x00000001U; /* VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR */
+    ici.flags = has_portability_enum ? 0x00000001U : 0U; /* VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR */
     ici.pApplicationInfo = &app;
-    ici.enabledExtensionCount = is_offscreen ? 1U : ext_count;
-    ici.ppEnabledExtensionNames = is_offscreen ? offscreen_inst_exts : inst_exts;
+    if (is_offscreen) {
+        ici.enabledExtensionCount = has_portability_enum ? 1U : 0U;
+        ici.ppEnabledExtensionNames = has_portability_enum ? offscreen_inst_exts : NULL;
+    } else {
+        ici.enabledExtensionCount = ext_count;
+        ici.ppEnabledExtensionNames = inst_exts;
+    }
 #else
     ici.pApplicationInfo = &app;
     ici.enabledExtensionCount = is_offscreen ? 0U : ext_count;
@@ -10458,12 +10515,18 @@ long long spec_pal_vulkan_create(
     gpci.pDynamicState = &dyn;
     gpci.layout = ctx->pipe_layout;
     gpci.renderPass = ctx->render_pass;
-    if (ctx->vkCreateGraphicsPipelines(ctx->device, SPEC_VK_NULL_HANDLE, 1, &gpci, NULL, &ctx->pipeline) != SPEC_VK_SUCCESS) {
-        _spec_vk_set_error("vkCreateGraphicsPipelines failed");
-        goto fail;
+    int has_attr2 = _spec_vk_vert_has_attr2((const uint32_t*)(intptr_t)vert_spv_ptr, (size_t)vert_spv_bytes / 4U);
+    if (!is_offscreen || !has_attr2) {
+        if (ctx->vkCreateGraphicsPipelines(ctx->device, SPEC_VK_NULL_HANDLE, 1, &gpci, NULL, &ctx->pipeline) != SPEC_VK_SUCCESS) {
+            ctx->pipeline = SPEC_VK_NULL_HANDLE;
+            if (!is_offscreen) {
+                _spec_vk_set_error("vkCreateGraphicsPipelines failed");
+                goto fail;
+            }
+        }
     }
 
-    if (is_offscreen) {
+    if (is_offscreen && has_attr2) {
         SpecVkVertexInputBindingDescription bvbind = { 0, 36, SPEC_VK_VERTEX_INPUT_RATE_VERTEX };
         SpecVkVertexInputAttributeDescription bvattrs[3] = {
             { 0, 0, SPEC_VK_FORMAT_R32G32B32_SFLOAT, 0 },
@@ -10493,7 +10556,13 @@ long long spec_pal_vulkan_create(
         bgpci.pVertexInputState = &bvi;
         bgpci.pDepthStencilState = &bds;
         bgpci.pColorBlendState = &bcb;
-        ctx->vkCreateGraphicsPipelines(ctx->device, SPEC_VK_NULL_HANDLE, 1, &bgpci, NULL, &ctx->blend_pipeline);
+        if (ctx->vkCreateGraphicsPipelines(ctx->device, SPEC_VK_NULL_HANDLE, 1, &bgpci, NULL, &ctx->blend_pipeline) != SPEC_VK_SUCCESS) {
+            ctx->blend_pipeline = SPEC_VK_NULL_HANDLE;
+        }
+    }
+    if (!ctx->pipeline && !ctx->blend_pipeline) {
+        _spec_vk_set_error("vkCreateGraphicsPipelines failed");
+        goto fail;
     }
 
     SpecVkCommandPoolCreateInfo cpci;
@@ -11245,7 +11314,7 @@ long long spec_pal_vulkan_render_to_pixels(long long handle, long long mvp_f32_p
     ctx->vkCmdSetViewport(cmd, 0, 1, &vp);
     ctx->vkCmdSetScissor(cmd, 0, 1, &sc);
 
-    SpecVkPipeline active_pipe = (ctx->blend_pipeline && ctx->blend_index_count > 0) ? ctx->blend_pipeline : ctx->pipeline;
+    SpecVkPipeline active_pipe = (ctx->blend_pipeline && (ctx->blend_index_count > 0 || !ctx->pipeline)) ? ctx->blend_pipeline : ctx->pipeline;
     if (ctx->vertex_buf && ctx->index_buf && ctx->index_count > 0 && mvp_f32_ptr) {
         SpecVkDeviceSize voff = 0;
         ctx->vkCmdBindPipeline(cmd, SPEC_VK_PIPELINE_BIND_POINT_GRAPHICS, active_pipe);
