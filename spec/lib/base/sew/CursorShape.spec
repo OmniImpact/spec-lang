@@ -8,5 +8,6 @@ Enum is CursorShape{
 	TEXT,
 	POINTER,
 	EW_RESIZE,
-	NS_RESIZE
+	NS_RESIZE,
+	NWSE_RESIZE
 }

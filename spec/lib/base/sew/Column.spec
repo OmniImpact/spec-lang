@@ -29,17 +29,39 @@ Class of MultiChildNode is Column{
 	}
 
 	replace Function of Size is measure(Constraints is c){
-		local Int is totalH: 0;
-		local Int is maxW: 0;
 		local Int is count: children:length();
 		local Int is gapPx: activeScale:px(pt: gapPt);
+		local Int is totalGap: if({ count > 1 }, { gapPx * (count - 1) }, { 0 });
+		local Int is fixedH: 0;
+		local Int is flexCount: 0;
+		local Int is maxW: 0;
 		local Constraints is loose: Constraints(minW: 0, maxW: c:maxW, minH: 0, maxH: c:maxH);
 		times(count: count, worker: local Function(Int is i){
-			local SewNode is ch: children:get(index: i);
-			local Size is sz: ch:measure(c: loose);
-			if({ sz:width > maxW }, { maxW: sz:width; });
-			totalH: totalH + sz:height;
-			if({ i > 0 }, { totalH: totalH + gapPx; });
+			local Boolean is isFlex: i < flexFlags:length() && flexFlags:get(index: i);
+			if({ isFlex }, {
+				flexCount: flexCount + 1;
+			}, {
+				local Size is sz: children:get(index: i):measure(c: loose);
+				fixedH: fixedH + sz:height;
+				if({ sz:width > maxW }, { maxW: sz:width; });
+			});
+		});
+		local Int is totalH: fixedH + totalGap;
+		if({ flexCount > 0 }, {
+			local Constraints is flexC: loose;
+			if({ c:isBoundedH() }, {
+				local Int is remH: c:maxH - fixedH - totalGap;
+				if({ remH < 0 }, { remH: 0; });
+				local Int is eachH: remH / flexCount;
+				flexC: Constraints(minW: 0, maxW: c:maxW, minH: eachH, maxH: eachH);
+			});
+			times(count: count, worker: local Function(Int is i){
+				if({ i < flexFlags:length() && flexFlags:get(index: i) }, {
+					local Size is sz: children:get(index: i):measure(c: flexC);
+					totalH: totalH + sz:height;
+					if({ sz:width > maxW }, { maxW: sz:width; });
+				});
+			});
 		});
 		desiredSize: Size(width: c:clampW(w: maxW), height: c:clampH(h: totalH));
 		return desiredSize;

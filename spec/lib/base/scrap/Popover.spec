@@ -567,8 +567,9 @@ Class of SewNode is Popover{
 	replace Function of CursorShape is cursorAt(Int is x, Int is y){
 		if({ dragging || :inGrip(x: x, y: y) }, { return CursorShape:POINTER; });
 		local Int is re: if({ resizeMode != 0 }, { resizeMode }, { :hitResizeEdge(x: x, y: y) });
-		if({ re == 1 || re == 3 }, { return CursorShape:EW_RESIZE; });
+		if({ re == 1 }, { return CursorShape:EW_RESIZE; });
 		if({ re == 2 }, { return CursorShape:NS_RESIZE; });
+		if({ re == 3 }, { return CursorShape:NWSE_RESIZE; });
 		if({ open && popupRect:contains(px: x, py: y) }, { return :popupRoot():cursorAt(x: x, y: y); });
 		return anchor:cursorAt(x: x, y: y);
 	}

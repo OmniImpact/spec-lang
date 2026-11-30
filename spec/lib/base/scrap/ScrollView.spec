@@ -102,14 +102,14 @@ Class of SewNode is ScrollView{
 	local Function of Int is viewWidth(Rect is b){
 		local Int is bw: :effBarWidthPx();
 		if({ bw <= 2 || b:width <= bw }, { return b:width; });
-		local Boolean is needV: alwaysShowVScroll || contentH > b:height || ((alwaysShowHScroll || contentW > b:width - bw) && contentH > b:height - bw);
+		local Boolean is needV: alwaysShowVScroll || contentH > b:height || ((alwaysShowHScroll || (allowHScroll && contentW > b:width - bw)) && contentH > b:height - bw);
 		return if({ needV }, { b:width - bw }, { b:width });
 	}
 
 	local Function of Int is viewHeight(Rect is b){
 		local Int is bw: :effBarWidthPx();
 		local Int is vw: :viewWidth(b: b);
-		if({ bw > 2 && (alwaysShowHScroll || contentW > vw) && b:height > bw }, {
+		if({ bw > 2 && (alwaysShowHScroll || (allowHScroll && contentW > vw)) && b:height > bw }, {
 			return b:height - bw;
 		});
 		return b:height;
@@ -127,7 +127,7 @@ Class of SewNode is ScrollView{
 		if({ scrollX < 0 }, { scrollX: 0; });
 		if({ scrollY > maxScrollY }, { scrollY: maxScrollY; });
 		if({ scrollY < 0 }, { scrollY: 0; });
-		local Int is cw: if({ contentW > vw }, { contentW }, { vw });
+		local Int is cw: if({ (allowHScroll || alwaysShowHScroll) && contentW > vw }, { contentW }, { vw });
 		local Int is ch: if({ contentH > vh }, { contentH }, { vh });
 		child:arrange(bounds: Rect(x: cx - scrollX, y: bounds:y - scrollY, width: cw, height: ch));
 	}
@@ -154,6 +154,7 @@ Class of SewNode is ScrollView{
 	replace Function of Boolean is onScrollX(Int is deltaX){
 		if({ !pointerInside }, { return false; });
 		if({ child:onScrollX(deltaX: deltaX) }, { return true; });
+		if({ !allowHScroll && !alwaysShowHScroll }, { return false; });
 		local Rect is b: bounds();
 		local Int is vw: :viewWidth(b: b);
 		local Int is maxScroll: if({ contentW > vw }, { contentW - vw }, { 0 });

@@ -591,7 +591,8 @@ Class is FileDialog{
 			TEXT:      { 1 },
 			POINTER:   { 2 },
 			EW_RESIZE: { 3 },
-			NS_RESIZE: { 4 }
+			NS_RESIZE: { 4 },
+			NWSE_RESIZE: { 5 }
 		]);
 	}
 
