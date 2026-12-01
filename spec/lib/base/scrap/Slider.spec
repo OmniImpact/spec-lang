@@ -8,7 +8,9 @@ Class of SewNode is Slider{
 		['base', 'suit', KeyCode],
 		['base', 'suit', KeyMod],
 		['base', 'sew', SewNode],
-		['base', 'fabric', StrokeStyle]
+		['base', 'fabric', StrokeStyle],
+		['base', 'fabric', FillStyle],
+		['base', 'fabric', SolidFill]
 	];
 
 	Int is minVal: 0;
@@ -207,8 +209,9 @@ Class of SewNode is Slider{
 		local Int is span: maxVal - minVal;
 		local Int is fillW: if({ span > 0 }, { ((value - minVal) * trackW) / span }, { 0 });
 		if({ fillW > 0 }, {
+			local FillStyle is trackFill: activeTheme:resolveButtonFill(enabled: true, selected: true, hovered: false);
 			ctx:setClip(x: tx, y: ty, w: fillW, h: trackH);
-			ctx:fillRoundRect(x: tx, y: ty, w: trackW, h: trackH, radius: trackRad, color: activeTheme:highlight:toArgb());
+			ctx:fillRoundRectStyled(x: tx, y: ty, w: trackW, h: trackH, radius: trackRad, fill: trackFill);
 			ctx:clearClip();
 		});
 		if({ bw > 0 && bStyle != StrokeStyle:NONE }, {
@@ -226,11 +229,11 @@ Class of SewNode is Slider{
 		if({ thumbH < 12 }, { thumbH: 12; });
 		local Int is kx: tx + fillW - thumbW / 2;
 		local Int is ky: b:y + (b:height - thumbH) / 2;
-		local Int is kBg: if({ hovered || dragging }, { activeTheme:hoverBg }, { activeTheme:menuBg });
+		local FillStyle is kFill: activeTheme:resolveButtonFill(enabled: true, selected: dragging, hovered: hovered, focused: focused);
 		local Int is kBorder: if({ focused || dragging }, { activeTheme:textAccent }, { activeTheme:buttonBorderColorArgb() });
-		ctx:drawStyledBox(
+		ctx:drawStyledBoxFill(
 			x: kx, y: ky, w: thumbW, h: thumbH,
-			bgColor: kBg, borderColor: kBorder, thickness: bw,
+			fill: kFill, borderColor: kBorder, thickness: bw,
 			radius: radPx, style: bStyle,
 			shadowOffsetX: shOffX, shadowOffsetY: shOffY, shadowBlur: shBlur, shadowColor: shCol
 		);

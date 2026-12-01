@@ -66,10 +66,12 @@ Class is ThemeBuilderPageView{
 	Slider is surfCYSlider: Slider();
 	Slider is surfAngSlider: Slider();
 	Slider is surfBwSlider: Slider();
+	Slider is surfSmoothSlider: Slider();
 	TextEmitter is surfCXLabel: TextEmitter(initial: '50%');
 	TextEmitter is surfCYLabel: TextEmitter(initial: '50%');
 	TextEmitter is surfAngLabel: TextEmitter(initial: '35 deg');
 	TextEmitter is surfBwLabel: TextEmitter(initial: '50%');
+	TextEmitter is surfSmoothLabel: TextEmitter(initial: '50%');
 	SelectDropdown is btnFillDropdown: SelectDropdown();
 	SelectDropdown is btnBoundsDropdown: SelectDropdown();
 	ColorSwatchDropdown is btnColorASwatch: ColorSwatchDropdown();
@@ -79,10 +81,12 @@ Class is ThemeBuilderPageView{
 	Slider is btnCYSlider: Slider();
 	Slider is btnAngSlider: Slider();
 	Slider is btnBwSlider: Slider();
+	Slider is btnSmoothSlider: Slider();
 	TextEmitter is btnCXLabel: TextEmitter(initial: '50%');
 	TextEmitter is btnCYLabel: TextEmitter(initial: '50%');
 	TextEmitter is btnAngLabel: TextEmitter(initial: '35 deg');
 	TextEmitter is btnBwLabel: TextEmitter(initial: '50%');
+	TextEmitter is btnSmoothLabel: TextEmitter(initial: '50%');
 	Slider is hoverBriSlider: Slider();
 	Slider is hoverTintSlider: Slider();
 	Slider is hoverSatSlider: Slider();
@@ -156,7 +160,7 @@ Class is ThemeBuilderPageView{
 	Array of String is borderStyles: Array(['none', 'solid', 'bold']);
 	Array of StrokeStyle is targetBorderStyles: Array([StrokeStyle:NONE, StrokeStyle:SINGLE, StrokeStyle:DOUBLE, StrokeStyle:BEVEL, StrokeStyle:GROOVE, StrokeStyle:INSET, StrokeStyle:OUTSET]);
 	Array of String is targetBorderLabels: Array(['None', 'Single', 'Double', 'Bevel', 'Groove', 'Inset', 'Outset']);
-	Array of String is fillStyleLabels: Array(['Solid', 'Linear', 'Lin Refl', 'Radial', 'Rad Refl']);
+	Array of String is fillStyleLabels: Array(['Solid', 'Linear', 'Lin Refl', 'Radial', 'Rad Refl', 'Grain', 'Voronoi', 'Clouds', 'Noise', 'Perlin']);
 	Array of String is boundsLabels: Array(['Inscribe', 'Circumscribe']);
 
 	replace Function is init(ShowcaseViewModel is vm){
@@ -165,7 +169,11 @@ Class is ThemeBuilderPageView{
 	}
 
 	local Function of Int is presetIndex(ThemePreset is p){
-		return if({ p == ThemePreset:DARK }, { 1 }, { 0 });
+		return Conditional:match(on: p, when: [
+			ThemePreset:LIGHT: { 0 },
+			ThemePreset:DARK: { 1 },
+			ThemePreset:MARBLE: { 2 }
+		]);
 	}
 
 	local Function of Int is borderIndex(String is style){
@@ -193,11 +201,14 @@ Class is ThemeBuilderPageView{
 
 		:presetSection: SectionH(
 			segmented: true,
-			options: Array(['Light', 'Dark']),
+			options: Array(['Light', 'Dark', 'Marble']),
 			selectedIndex: :presetIndex(p: vm:basePreset),
 			itemMinWidthPt: 64.0,
 			onSelect: local Function(Int is idx){
-				vm:loadPreset(preset: if({ idx == 1 }, { ThemePreset:DARK }, { ThemePreset:LIGHT }));
+				local ThemePreset is next: if({ idx == 2 }, { ThemePreset:MARBLE }, {
+					if({ idx == 1 }, { ThemePreset:DARK }, { ThemePreset:LIGHT })
+				});
+				vm:loadPreset(preset: next);
 			}
 		);
 
@@ -329,6 +340,7 @@ Class is ThemeBuilderPageView{
 		:surfCYSlider: Slider(minVal: 0, maxVal: 100, value: vm:surfCenterYPct, minWidthPt: 105.0, onChange: local Function(Int is v){ vm:setSurfCenterY(pct: v); });
 		:surfAngSlider: Slider(minVal: 0, maxVal: 360, value: vm:surfAngleDeg, minWidthPt: 105.0, onChange: local Function(Int is v){ vm:setSurfAngle(deg: v); });
 		:surfBwSlider: Slider(minVal: 0, maxVal: 100, value: vm:surfBlendPct, minWidthPt: 105.0, onChange: local Function(Int is v){ vm:setSurfBlend(pct: v); });
+		:surfSmoothSlider: Slider(minVal: 0, maxVal: 100, value: vm:surfSmoothPct, minWidthPt: 105.0, onChange: local Function(Int is v){ vm:setSurfSmooth(pct: v); });
 
 		:btnFillDropdown: SelectDropdown(
 			options: fillStyleLabels,
@@ -362,22 +374,23 @@ Class is ThemeBuilderPageView{
 		:btnCYSlider: Slider(minVal: 0, maxVal: 100, value: vm:btnCenterYPct, minWidthPt: 105.0, onChange: local Function(Int is v){ vm:setBtnCenterY(pct: v); });
 		:btnAngSlider: Slider(minVal: 0, maxVal: 360, value: vm:btnAngleDeg, minWidthPt: 105.0, onChange: local Function(Int is v){ vm:setBtnAngle(deg: v); });
 		:btnBwSlider: Slider(minVal: 0, maxVal: 100, value: vm:btnBlendPct, minWidthPt: 105.0, onChange: local Function(Int is v){ vm:setBtnBlend(pct: v); });
+		:btnSmoothSlider: Slider(minVal: 0, maxVal: 100, value: vm:btnSmoothPct, minWidthPt: 105.0, onChange: local Function(Int is v){ vm:setBtnSmooth(pct: v); });
 
-		:hoverBriSlider: Slider(minVal: -60, maxVal: 60, value: vm:hoverBriPct, minWidthPt: 110.0, onChange: local Function(Int is v){ vm:setHoverBrightness(pct: v); });
+		:hoverBriSlider: Slider(minVal: -100, maxVal: 100, value: vm:hoverBriPct, minWidthPt: 110.0, onChange: local Function(Int is v){ vm:setHoverBrightness(pct: v); });
 		:hoverTintSlider: Slider(minVal: -180, maxVal: 180, value: vm:hoverTintDeg, minWidthPt: 110.0, onChange: local Function(Int is v){ vm:setHoverTint(deg: v); });
 		:hoverSatSlider: Slider(minVal: -100, maxVal: 100, value: vm:hoverSatPct, minWidthPt: 110.0, onChange: local Function(Int is v){ vm:setHoverSaturation(pct: v); });
 		hoverBriLabel:emit(value: (vm:hoverBriPct as String) . '%');
 		hoverTintLabel:emit(value: (vm:hoverTintDeg as String) . ' deg');
 		hoverSatLabel:emit(value: (vm:hoverSatPct as String) . '%');
 
-		:selectedBriSlider: Slider(minVal: -60, maxVal: 60, value: vm:selectedBriPct, minWidthPt: 110.0, onChange: local Function(Int is v){ vm:setSelectedBrightness(pct: v); });
+		:selectedBriSlider: Slider(minVal: -100, maxVal: 100, value: vm:selectedBriPct, minWidthPt: 110.0, onChange: local Function(Int is v){ vm:setSelectedBrightness(pct: v); });
 		:selectedTintSlider: Slider(minVal: -180, maxVal: 180, value: vm:selectedTintDeg, minWidthPt: 110.0, onChange: local Function(Int is v){ vm:setSelectedTint(deg: v); });
 		:selectedSatSlider: Slider(minVal: -100, maxVal: 100, value: vm:selectedSatPct, minWidthPt: 110.0, onChange: local Function(Int is v){ vm:setSelectedSaturation(pct: v); });
 		selectedBriLabel:emit(value: (vm:selectedBriPct as String) . '%');
 		selectedTintLabel:emit(value: (vm:selectedTintDeg as String) . ' deg');
 		selectedSatLabel:emit(value: (vm:selectedSatPct as String) . '%');
 
-		:focusBriSlider: Slider(minVal: -60, maxVal: 60, value: vm:focusBriPct, minWidthPt: 110.0, onChange: local Function(Int is v){ vm:setFocusBrightness(pct: v); });
+		:focusBriSlider: Slider(minVal: -100, maxVal: 100, value: vm:focusBriPct, minWidthPt: 110.0, onChange: local Function(Int is v){ vm:setFocusBrightness(pct: v); });
 		:focusTintSlider: Slider(minVal: -180, maxVal: 180, value: vm:focusTintDeg, minWidthPt: 110.0, onChange: local Function(Int is v){ vm:setFocusTint(deg: v); });
 		:focusSatSlider: Slider(minVal: -100, maxVal: 100, value: vm:focusSatPct, minWidthPt: 110.0, onChange: local Function(Int is v){ vm:setFocusSaturation(pct: v); });
 		focusBriLabel:emit(value: (vm:focusBriPct as String) . '%');
@@ -635,7 +648,8 @@ Class is ThemeBuilderPageView{
 									Label(text: 'Center X'), surfCXSlider, TextScrap(text: surfCXLabel, muted: true),
 									Label(text: 'Center Y'), surfCYSlider, TextScrap(text: surfCYLabel, muted: true),
 									Label(text: 'Linear Angle'), surfAngSlider, TextScrap(text: surfAngLabel, muted: true),
-									Label(text: 'Blend Width'), surfBwSlider, TextScrap(text: surfBwLabel, muted: true)
+									Label(text: 'Blend Width'), surfBwSlider, TextScrap(text: surfBwLabel, muted: true),
+									Label(text: 'Smooth'), surfSmoothSlider, TextScrap(text: surfSmoothLabel, muted: true)
 								])
 							)
 						])
@@ -656,7 +670,8 @@ Class is ThemeBuilderPageView{
 									Label(text: 'Center X'), btnCXSlider, TextScrap(text: btnCXLabel, muted: true),
 									Label(text: 'Center Y'), btnCYSlider, TextScrap(text: btnCYLabel, muted: true),
 									Label(text: 'Linear Angle'), btnAngSlider, TextScrap(text: btnAngLabel, muted: true),
-									Label(text: 'Blend Width'), btnBwSlider, TextScrap(text: btnBwLabel, muted: true)
+									Label(text: 'Blend Width'), btnBwSlider, TextScrap(text: btnBwLabel, muted: true),
+									Label(text: 'Smooth'), btnSmoothSlider, TextScrap(text: btnSmoothLabel, muted: true)
 								])
 							)
 						])
@@ -914,10 +929,12 @@ Class is ThemeBuilderPageView{
 		surfCYSlider:setValue(next: vm:surfCenterYPct);
 		surfAngSlider:setValue(next: vm:surfAngleDeg);
 		surfBwSlider:setValue(next: vm:surfBlendPct);
+		surfSmoothSlider:setValue(next: vm:surfSmoothPct);
 		surfCXLabel:emit(value: (vm:surfCenterXPct as String) . '%');
 		surfCYLabel:emit(value: (vm:surfCenterYPct as String) . '%');
 		surfAngLabel:emit(value: (vm:surfAngleDeg as String) . ' deg');
 		surfBwLabel:emit(value: (vm:surfBlendPct as String) . '%');
+		surfSmoothLabel:emit(value: (vm:surfSmoothPct as String) . '%');
 		btnFillDropdown:setSelectedIndex(index: vm:btnFillStyleIdx);
 		btnBoundsDropdown:setSelectedIndex(index: if({ vm:btnBounds == GradientBounds:CIRCUMSCRIBE }, { 1 }, { 0 }));
 		btnColorASwatch:setColor(next: vm:colorAtSlot(slot: 1));
@@ -927,16 +944,30 @@ Class is ThemeBuilderPageView{
 		btnCYSlider:setValue(next: vm:btnCenterYPct);
 		btnAngSlider:setValue(next: vm:btnAngleDeg);
 		btnBwSlider:setValue(next: vm:btnBlendPct);
+		btnSmoothSlider:setValue(next: vm:btnSmoothPct);
 		btnCXLabel:emit(value: (vm:btnCenterXPct as String) . '%');
 		btnCYLabel:emit(value: (vm:btnCenterYPct as String) . '%');
 		btnAngLabel:emit(value: (vm:btnAngleDeg as String) . ' deg');
 		btnBwLabel:emit(value: (vm:btnBlendPct as String) . '%');
+		btnSmoothLabel:emit(value: (vm:btnSmoothPct as String) . '%');
 		hoverBriSlider:setValue(next: vm:hoverBriPct);
 		hoverTintSlider:setValue(next: vm:hoverTintDeg);
 		hoverSatSlider:setValue(next: vm:hoverSatPct);
 		hoverBriLabel:emit(value: (vm:hoverBriPct as String) . '%');
 		hoverTintLabel:emit(value: (vm:hoverTintDeg as String) . ' deg');
 		hoverSatLabel:emit(value: (vm:hoverSatPct as String) . '%');
+		selectedBriSlider:setValue(next: vm:selectedBriPct);
+		selectedTintSlider:setValue(next: vm:selectedTintDeg);
+		selectedSatSlider:setValue(next: vm:selectedSatPct);
+		selectedBriLabel:emit(value: (vm:selectedBriPct as String) . '%');
+		selectedTintLabel:emit(value: (vm:selectedTintDeg as String) . ' deg');
+		selectedSatLabel:emit(value: (vm:selectedSatPct as String) . '%');
+		focusBriSlider:setValue(next: vm:focusBriPct);
+		focusTintSlider:setValue(next: vm:focusTintDeg);
+		focusSatSlider:setValue(next: vm:focusSatPct);
+		focusBriLabel:emit(value: (vm:focusBriPct as String) . '%');
+		focusTintLabel:emit(value: (vm:focusTintDeg as String) . ' deg');
+		focusSatLabel:emit(value: (vm:focusSatPct as String) . '%');
 		baseTextInput:setText(next: vm:baseTextLabel());
 		alphaSlider:setValue(next: vm:windowAlphaPct);
 		alphaLabel:emit(value: (vm:windowAlphaPct as String) . '%');

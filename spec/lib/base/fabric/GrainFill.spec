@@ -1,0 +1,368 @@
+#! Package base:fabric
+#! Procedural noise grain fill style with independent X/Y grain spacing, rotation, smoothness, and brightness/hue variation.
+
+Class of FillStyle, FillStyleBase is GrainFill{
+	replace [String] is namespace: ['base', 'fabric'];
+
+	merge [[String]] is using: [
+		['base', 'math', as Math()],
+		['base', 'struct', Map],
+		['base', 'data', [JsonNumber]],
+		['base', 'fabric', Color],
+		['base', 'fabric', FillMode],
+		['base', 'fabric', FillStyle],
+		['base', 'fabric', FillStyleBase]
+	];
+
+	Color is colorA: Color(r: 40, g: 44, b: 56);
+	Color is colorB: Color(r: 90, g: 150, b: 235);
+	Float is centerX: 0.5;
+	Float is centerY: 0.5;
+	Float is angleDeg: 0.0;
+	Float is blendWidth: 0.5;
+	Float is smooth: 0.5;
+	Float is brightness: 0.0;
+	Float is tintShiftDeg: 0.0;
+	Float is saturationShift: 0.0;
+
+	replace Function is init(
+		Color is colorA: Color(r: 40, g: 44, b: 56),
+		Color is colorB: Color(r: 90, g: 150, b: 235),
+		Float is centerX: 0.5,
+		Float is centerY: 0.5,
+		Float is angleDeg: 0.0,
+		Float is blendWidth: 0.5,
+		Float is smooth: 0.5,
+		Float is brightness: 0.0,
+		Float is tintShiftDeg: 0.0,
+		Float is saturationShift: 0.0
+	){
+		:colorA: colorA;
+		:colorB: colorB;
+		:centerX: Color:clamp01(v: centerX);
+		:centerY: Color:clamp01(v: centerY);
+		:angleDeg: angleDeg;
+		:blendWidth: Color:clamp01(v: blendWidth);
+		:smooth: Color:clamp01(v: smooth);
+		:brightness: brightness;
+		:tintShiftDeg: tintShiftDeg;
+		:saturationShift: saturationShift;
+	}
+
+	replace Function of FillMode is fillMode(){ return FillMode:GRAIN; }
+	replace Function of Boolean is isSolid(){ return false; }
+	replace Function of Boolean is isScreenSpace(){ return true; }
+	replace Function of String is cacheKey(){
+		return 'grain|' . (colorA:toArgb() as String) . '|' . (colorB:toArgb() as String) . '|' . (centerX as String) . '|' . (centerY as String) . '|' . (angleDeg as String) . '|' . (blendWidth as String) . '|' . (smooth as String) . '|' . (brightness as String) . '|' . (tintShiftDeg as String) . '|' . (saturationShift as String);
+	}
+	replace Function of Color is baseColorA(){ return colorA; }
+	replace Function of Color is baseColorB(){ return colorB; }
+	replace Function of Float is effectBrightness(){ return brightness; }
+	replace Function of Float is effectTintShiftDeg(){ return tintShiftDeg; }
+	replace Function of Float is effectSaturationShift(){ return saturationShift; }
+	replace Function of Float is effectSmooth(){ return smooth; }
+
+	replace Function of Color is applyEffects(Color is c){
+		return :applyColorEffects(c: c, effTintDeg: tintShiftDeg, effSat: saturationShift, effBri: brightness);
+	}
+
+	## Maps normalized spacing control [norm] in [0, 1] to grain-to-grain distance in pixels (1..256).
+	Function of Int is grainSizePx(Float is norm){
+		local Float is c: Color:clamp01(v: norm);
+		return 1 + (((c * c) * 255.0 + 0.5) as Int);
+	}
+
+	## Fast deterministic integer hash for a 2D grain cell.
+	Function of Int is grainHash(Int is gx, Int is gy){
+		local Int is h: ((gx * 374761393 + gy * 668265263) ^ 1274126177) & 2147483647;
+		h: ((h ^ (h >> 13)) * 1274126177) & 2147483647;
+		return (h ^ (h >> 16)) & 2147483647;
+	}
+
+	## Maps fractional position [f] in [0, 1) to a smoothstep blend factor over [s] of the cell spacing.
+	Function of Float is blendAxis(Float is f, Float is s){
+		if({ s <= 0.001 }, { return 0.0; });
+		local Float is start: 1.0 - s;
+		if({ f <= start }, { return 0.0; });
+		local Float is t: (f - start) / s;
+		if({ t >= 1.0 }, { return 1.0; });
+		return t * t * (3.0 - 2.0 * t);
+	}
+
+	local Function of Int is floorToInt(Float is v){
+		local Int is i: v as Int;
+		if({ (i as Float) > v }, { return i - 1; });
+		return i;
+	}
+
+	local Function of Color is evalNoiseColor(Float is nMix, Float is nBri, Float is nHue){
+		local Float is b: Color:clamp01(v: blendWidth);
+		local Float is briAmt: Color:clamp01(v: b * 2.0);
+		local Float is hueAmt: Color:clamp01(v: (b - 0.5) * 2.0);
+		local Color is base: colorA:mix(other: colorB, t: nMix);
+		if({ hueAmt > 0.001 }, {
+			base: base:saturate(amount: hueAmt * 0.35);
+		});
+		return :applyColorEffects(
+			c: base,
+			effTintDeg: tintShiftDeg + nHue * hueAmt * 120.0,
+			effSat: saturationShift,
+			effBri: brightness + nBri * briAmt * 0.28
+		);
+	}
+
+	## Samples a single grain cell ([gx], [gy]) with colorA/colorB mix and blendWidth brightness/hue noise.
+	Function of Color is sampleGrainCell(Int is gx, Int is gy){
+		local Int is h: :grainHash(gx: gx, gy: gy);
+		local Int is h2: ((h ^ (h >> 7)) * 2246822519) & 2147483647;
+		local Float is nMix: ((h & 65535) as Float) / 65535.0;
+		local Float is nBri: ((((h >> 15) & 65535) as Float) / 32767.5) - 1.0;
+		local Float is nHue: (((h2 & 65535) as Float) / 32767.5) - 1.0;
+		return :evalNoiseColor(nMix: nMix, nBri: nBri, nHue: nHue);
+	}
+
+	## Samples grain at rotated float coordinates ([rx], [ry]) in pixel space, blending between grains over [smooth].
+	Function of Color is sampleAtCoord(Float is rx, Float is ry){
+		local Int is gw: :grainSizePx(norm: centerX);
+		local Int is gh: :grainSizePx(norm: centerY);
+		local Float is cx: rx / (gw as Float);
+		local Float is cy: ry / (gh as Float);
+		local Int is gx: :floorToInt(v: cx);
+		local Int is gy: :floorToInt(v: cy);
+		if({ smooth <= 0.001 }, {
+			return :sampleGrainCell(gx: gx, gy: gy);
+		});
+		local Float is sx: :blendAxis(f: cx - (gx as Float), s: smooth);
+		local Float is sy: :blendAxis(f: cy - (gy as Float), s: smooth);
+		if({ sx <= 0.0001 && sy <= 0.0001 }, {
+			return :sampleGrainCell(gx: gx, gy: gy);
+		});
+
+		local Int is h00: :grainHash(gx: gx, gy: gy);
+		local Int is h10: :grainHash(gx: gx + 1, gy: gy);
+		local Int is h01: :grainHash(gx: gx, gy: gy + 1);
+		local Int is h11: :grainHash(gx: gx + 1, gy: gy + 1);
+
+		local Float is m00: ((h00 & 65535) as Float) / 65535.0;
+		local Float is m10: ((h10 & 65535) as Float) / 65535.0;
+		local Float is m01: ((h01 & 65535) as Float) / 65535.0;
+		local Float is m11: ((h11 & 65535) as Float) / 65535.0;
+		local Float is m0: m00 + (m10 - m00) * sx;
+		local Float is m1: m01 + (m11 - m01) * sx;
+		local Float is nMix: m0 + (m1 - m0) * sy;
+
+		local Float is b00: ((((h00 >> 15) & 65535) as Float) / 32767.5) - 1.0;
+		local Float is b10: ((((h10 >> 15) & 65535) as Float) / 32767.5) - 1.0;
+		local Float is b01: ((((h01 >> 15) & 65535) as Float) / 32767.5) - 1.0;
+		local Float is b11: ((((h11 >> 15) & 65535) as Float) / 32767.5) - 1.0;
+		local Float is br0: b00 + (b10 - b00) * sx;
+		local Float is br1: b01 + (b11 - b01) * sx;
+		local Float is nBri: br0 + (br1 - br0) * sy;
+
+		local Int is j00: ((h00 ^ (h00 >> 7)) * 2246822519) & 2147483647;
+		local Int is j10: ((h10 ^ (h10 >> 7)) * 2246822519) & 2147483647;
+		local Int is j01: ((h01 ^ (h01 >> 7)) * 2246822519) & 2147483647;
+		local Int is j11: ((h11 ^ (h11 >> 7)) * 2246822519) & 2147483647;
+		local Float is u00: (((j00 & 65535) as Float) / 32767.5) - 1.0;
+		local Float is u10: (((j10 & 65535) as Float) / 32767.5) - 1.0;
+		local Float is u01: (((j01 & 65535) as Float) / 32767.5) - 1.0;
+		local Float is u11: (((j11 & 65535) as Float) / 32767.5) - 1.0;
+		local Float is hu0: u00 + (u10 - u00) * sx;
+		local Float is hu1: u01 + (u11 - u01) * sx;
+		local Float is nHue: hu0 + (hu1 - hu0) * sy;
+
+		return :evalNoiseColor(nMix: nMix, nBri: nBri, nHue: nHue);
+	}
+
+	replace Function of Color is sampleAt(Float is u, Float is v){
+		return :sampleAtPx(lx: (Color:clamp01(v: u) * 256.0) as Int, ly: (Color:clamp01(v: v) * 256.0) as Int, w: 256, h: 256);
+	}
+
+	replace Function of Color is sampleAtPx(Int is lx, Int is ly, Int is w, Int is h){
+		if({ angleDeg == 0.0 }, {
+			return :sampleAtCoord(rx: lx as Float, ry: ly as Float);
+		});
+		local Float is rad: ((0.0 - angleDeg) * pi()) / 180.0;
+		local Float is ca: cos(value: rad);
+		local Float is sa: sin(value: rad);
+		local Float is lxf: lx as Float;
+		local Float is lyf: ly as Float;
+		return :sampleAtCoord(rx: lxf * ca - lyf * sa, ry: lxf * sa + lyf * ca);
+	}
+
+	replace Function of FillStyle is withEffects(Float is brightness, Float is tintShiftDeg, Float is saturationShift){
+		return GrainFill(
+			colorA: colorA,
+			colorB: colorB,
+			centerX: centerX,
+			centerY: centerY,
+			angleDeg: angleDeg,
+			blendWidth: blendWidth,
+			smooth: smooth,
+			brightness: brightness,
+			tintShiftDeg: tintShiftDeg,
+			saturationShift: saturationShift
+		);
+	}
+
+	replace Function of Map of String to Any is toJsonMap(){
+		local Map of String to Any is m: Map:init();
+		m:set(key: 'mode', value: 'grain');
+		m:set(key: 'colorA', value: :colorToJsonMap(c: colorA));
+		m:set(key: 'colorB', value: :colorToJsonMap(c: colorB));
+		m:set(key: 'centerX', value: JsonNumber(rawText: centerX as String, isFloating: true));
+		m:set(key: 'centerY', value: JsonNumber(rawText: centerY as String, isFloating: true));
+		m:set(key: 'angleDeg', value: JsonNumber(rawText: angleDeg as String, isFloating: true));
+		m:set(key: 'blendWidth', value: JsonNumber(rawText: blendWidth as String, isFloating: true));
+		m:set(key: 'smooth', value: JsonNumber(rawText: smooth as String, isFloating: true));
+		m:set(key: 'brightness', value: JsonNumber(rawText: brightness as String, isFloating: true));
+		m:set(key: 'tintShiftDeg', value: JsonNumber(rawText: tintShiftDeg as String, isFloating: true));
+		m:set(key: 'saturationShift', value: JsonNumber(rawText: saturationShift as String, isFloating: true));
+		return m;
+	}
+
+	replace Function is renderRows(
+		Int is pixelsPtr, Int is strideW,
+		Int is x, Int is y, Int is w, Int is h,
+		Int is yStart, Int is yEnd,
+		Int is cX0, Int is cY0, Int is cX1, Int is cY1,
+		Int is r
+	){
+		local Float is halfW: (w as Float) * 0.5;
+		local Float is halfH: (h as Float) * 0.5;
+		local Float is cx: (x as Float) + halfW;
+		local Float is cy: (y as Float) + halfH;
+		local Float is rf: r as Float;
+		local Int is gw: :grainSizePx(norm: centerX);
+		local Int is gh: :grainSizePx(norm: centerY);
+		local Float is invGw: 1.0 / (gw as Float);
+		local Float is invGh: 1.0 / (gh as Float);
+		local Float is b: Color:clamp01(v: blendWidth);
+		local Float is briAmt: Color:clamp01(v: b * 2.0);
+		local Float is hueAmt: Color:clamp01(v: (b - 0.5) * 2.0);
+		local Float is sm: Color:clamp01(v: smooth);
+		local Float is rad: (angleDeg * pi()) / 180.0;
+		local Float is ux: cos(value: rad);
+		local Float is uy: sin(value: rad);
+		local Boolean is fastFx: tintShiftDeg == 0.0 && saturationShift == 0.0;
+		local Int is aR: colorA:red();
+		local Int is aG: colorA:green();
+		local Int is aB: colorA:blue();
+		local Int is aA: colorA:alpha();
+		local Int is bR: colorB:red();
+		local Int is bG: colorB:green();
+		local Int is bB: colorB:blue();
+		local Int is bA: colorB:alpha();
+		local Int is py: yStart;
+		while({ py < yEnd }, {
+			local Float is lyf: (py - y) as Float;
+			local Int is px: cX0;
+			while({ px < cX1 }, {
+				local Float is cov: 1.0;
+				if({ r > 0 }, {
+					local Float is sd: :roundBoxSd(px: (px as Float) + 0.5, py: (py as Float) + 0.5, cx: cx, cy: cy, halfW: halfW, halfH: halfH, r: rf);
+					cov: Math:clamp01(val: 0.5 - sd);
+				});
+				if({ cov > 0.0 }, {
+					local Float is lxf: (px - x) as Float;
+					local Float is rx: if({ angleDeg == 0.0 }, { lxf }, { lxf * ux + lyf * uy });
+					local Float is ry: if({ angleDeg == 0.0 }, { lyf }, { (0.0 - lxf) * uy + lyf * ux });
+					if({ fastFx }, {
+						local Float is gcx: rx * invGw;
+						local Float is gcy: ry * invGh;
+						local Int is gx: :floorToInt(v: gcx);
+						local Int is gyc: :floorToInt(v: gcy);
+						local Float is sx: :blendAxis(f: gcx - (gx as Float), s: sm);
+						local Float is sy: :blendAxis(f: gcy - (gyc as Float), s: sm);
+						local Int is h00: :grainHash(gx: gx, gy: gyc);
+						local Float is nMix: ((h00 & 65535) as Float) / 65535.0;
+						local Float is nBri: ((((h00 >> 15) & 65535) as Float) / 32767.5) - 1.0;
+						local Int is j00: ((h00 ^ (h00 >> 7)) * 2246822519) & 2147483647;
+						local Float is nHue: (((j00 & 65535) as Float) / 32767.5) - 1.0;
+						if({ sx > 0.0001 || sy > 0.0001 }, {
+							local Int is h10: :grainHash(gx: gx + 1, gy: gyc);
+							local Int is h01: :grainHash(gx: gx, gy: gyc + 1);
+							local Int is h11: :grainHash(gx: gx + 1, gy: gyc + 1);
+							local Float is m10: ((h10 & 65535) as Float) / 65535.0;
+							local Float is m01: ((h01 & 65535) as Float) / 65535.0;
+							local Float is m11: ((h11 & 65535) as Float) / 65535.0;
+							local Float is m0: nMix + (m10 - nMix) * sx;
+							local Float is m1: m01 + (m11 - m01) * sx;
+							nMix: m0 + (m1 - m0) * sy;
+							local Float is b10: ((((h10 >> 15) & 65535) as Float) / 32767.5) - 1.0;
+							local Float is b01: ((((h01 >> 15) & 65535) as Float) / 32767.5) - 1.0;
+							local Float is b11: ((((h11 >> 15) & 65535) as Float) / 32767.5) - 1.0;
+							local Float is br0: nBri + (b10 - nBri) * sx;
+							local Float is br1: b01 + (b11 - b01) * sx;
+							nBri: br0 + (br1 - br0) * sy;
+							if({ hueAmt > 0.001 }, {
+								local Int is j10: ((h10 ^ (h10 >> 7)) * 2246822519) & 2147483647;
+								local Int is j01: ((h01 ^ (h01 >> 7)) * 2246822519) & 2147483647;
+								local Int is j11: ((h11 ^ (h11 >> 7)) * 2246822519) & 2147483647;
+								local Float is u10: (((j10 & 65535) as Float) / 32767.5) - 1.0;
+								local Float is u01: (((j01 & 65535) as Float) / 32767.5) - 1.0;
+								local Float is u11: (((j11 & 65535) as Float) / 32767.5) - 1.0;
+								local Float is hu0: nHue + (u10 - nHue) * sx;
+								local Float is hu1: u01 + (u11 - u01) * sx;
+								nHue: hu0 + (hu1 - hu0) * sy;
+							});
+						});
+						local Float is effBri: brightness + nBri * briAmt * 0.28;
+						if({ hueAmt <= 0.001 }, {
+							:blendFastFxPixel(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, aR: aR, aG: aG, aB: aB, aA: aA, bR: bR, bG: bG, bB: bB, bA: bA, bri: effBri, t: nMix, cov: cov);
+						}, {
+							local Float is rr: (aR as Float) + ((bR - aR) as Float) * nMix;
+							local Float is gg: (aG as Float) + ((bG - aG) as Float) * nMix;
+							local Float is bb: (aB as Float) + ((bB - aB) as Float) * nMix;
+							local Float is aa: (aA as Float) + ((bA - aA) as Float) * nMix;
+							local Float is avg: (rr + gg + bb) * 0.3333333;
+							local Float is dr: rr - avg;
+							local Float is dg: gg - avg;
+							local Float is db: bb - avg;
+							local Float is adSum: (if({ dr < 0.0 }, { 0.0 - dr }, { dr })) + (if({ dg < 0.0 }, { 0.0 - dg }, { dg })) + (if({ db < 0.0 }, { 0.0 - db }, { db }));
+							if({ adSum < 24.0 }, {
+								dr: dr + hueAmt * 42.0;
+								dg: dg - hueAmt * 21.0;
+								db: db - hueAmt * 21.0;
+							});
+							local Float is theta: nHue * hueAmt * 2.1;
+							local Float is ct: cos(value: theta);
+							local Float is st: sin(value: theta) * 0.577350269;
+							rr: avg + dr * ct + st * (db - dg);
+							gg: avg + dg * ct + st * (dr - db);
+							bb: avg + db * ct + st * (dg - dr);
+							if({ effBri > 0.0 }, {
+								local Float is amt: if({ effBri > 1.0 }, { 1.0 }, { effBri });
+								rr: rr + (255.0 - rr) * amt;
+								gg: gg + (255.0 - gg) * amt;
+								bb: bb + (255.0 - bb) * amt;
+							}, {
+							if({ effBri < 0.0 }, {
+								local Float is amt: if({ effBri < -1.0 }, { 1.0 }, { 0.0 - effBri });
+								local Float is keep: 1.0 - amt;
+								rr: rr * keep;
+								gg: gg * keep;
+								bb: bb * keep;
+							}); });
+							local Int is ir: (rr + 0.5) as Int;
+							local Int is ig: (gg + 0.5) as Int;
+							local Int is ib: (bb + 0.5) as Int;
+							local Int is ia: ((aa * cov) + 0.5) as Int;
+							if({ ir < 0 }, { ir: 0; }); if({ ir > 255 }, { ir: 255; });
+							if({ ig < 0 }, { ig: 0; }); if({ ig > 255 }, { ig: 255; });
+							if({ ib < 0 }, { ib: 0; }); if({ ib > 255 }, { ib: 255; });
+							if({ ia < 0 }, { ia: 0; }); if({ ia > 255 }, { ia: 255; });
+							:blendDirect(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: ir, srcG: ig, srcB: ib, srcA: ia);
+						});
+					}, {
+						local Color is gc: :sampleAtCoord(rx: rx, ry: ry);
+						local Int is ab: (((gc:alpha() as Float) * cov) + 0.5) as Int;
+						:blendDirect(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: gc:red(), srcG: gc:green(), srcB: gc:blue(), srcA: ab);
+					});
+				});
+				px: px + 1;
+			});
+			py: py + 1;
+		});
+	}
+}

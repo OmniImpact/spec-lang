@@ -10,23 +10,26 @@ Class of SewNode is ColorSwatchHistory{
 	];
 
 	Array of Color is colors: Array();
-	Int is maxColors: 12;
+	Int is maxColors: 10;
 	Float is swatchSizePt: 18.0;
 	Boolean is compact: false;
+	Boolean is showEmptySlots: false;
 	Int is hoverIdx: -1;
 	Function is onSelect: local Function(Color is _c){};
 
 	replace Function is init(
 		Array of Color is colors: Array(),
-		Int is maxColors: 12,
+		Int is maxColors: 10,
 		Float is swatchSizePt: 18.0,
 		Boolean is compact: false,
+		Boolean is showEmptySlots: false,
 		Function is onSelect: local Function(Color is _c){}
 	){
 		:colors: colors;
-		:maxColors: if({ maxColors > 0 }, { maxColors }, { 12 });
+		:maxColors: if({ maxColors > 0 }, { maxColors }, { 10 });
 		:swatchSizePt: swatchSizePt;
 		:compact: compact;
+		:showEmptySlots: showEmptySlots;
 		:hoverIdx: -1;
 		:onSelect: onSelect;
 	}
@@ -68,7 +71,7 @@ Class of SewNode is ColorSwatchHistory{
 	}
 
 	replace Function of Size is measure(Constraints is c){
-		local Int is n: colors:length();
+		local Int is n: if({ showEmptySlots }, { if({ maxColors > colors:length() }, { maxColors }, { colors:length() }) }, { colors:length() });
 		if({ n == 0 }, {
 			desiredSize: Size(width: c:clampW(w: 0), height: c:clampH(h: 0));
 			return desiredSize;
@@ -153,27 +156,37 @@ Class of SewNode is ColorSwatchHistory{
 
 	replace Function is paint(DrawContext is ctx){
 		local Rect is b: bounds();
-		local Int is n: colors:length();
+		local Int is filled: colors:length();
+		local Int is n: if({ showEmptySlots }, { if({ maxColors > filled }, { maxColors }, { filled }) }, { filled });
 		if({ n == 0 || b:width <= 0 || b:height <= 0 }, { return; });
 		local Int is sw: :swatchPx();
 		local Int is gap: :gapPx();
 		local Int is cols: :colsForWidth(availW: b:width, sw: sw, gap: gap);
 		local Int is cell: sw + gap;
 		local Int is bw: activeTheme:borderPx(scaleFactor: activeScale:factor);
+		local Int is emptyBg: activeTheme:background:mix(other: activeTheme:surface, t: 0.35):toArgb();
+		local Int is emptyBorder: Color:fromArgb(argb: activeTheme:buttonBorder):withAlphaByte(a: 110):toArgb();
 		local Int is i: 0;
 		while({ i < n }, {
 			local Int is col: i % cols;
 			local Int is row: i / cols;
 			local Int is sx: b:x + col * cell;
 			local Int is sy: b:y + row * cell;
-			local Color is c: colors:get(index: i);
-			if({ c:alpha() < 255 }, {
-				:drawCheckerRect(ctx: ctx, x: sx, y: sy, w: sw, h: sw);
-			});
-			ctx:fillRect(x: sx, y: sy, w: sw, h: sw, color: c:toArgb());
-			if({ bw > 0 }, {
-				local Int is borderCol: if({ i == hoverIdx }, { activeTheme:textAccent }, { activeTheme:buttonBorder });
-				ctx:strokeRect(x: sx, y: sy, w: sw, h: sw, color: borderCol, thickness: bw);
+			if({ i < filled }, {
+				local Color is c: colors:get(index: i);
+				if({ c:alpha() < 255 }, {
+					:drawCheckerRect(ctx: ctx, x: sx, y: sy, w: sw, h: sw);
+				});
+				ctx:fillRect(x: sx, y: sy, w: sw, h: sw, color: c:toArgb());
+				if({ bw > 0 }, {
+					local Int is borderCol: if({ i == hoverIdx }, { activeTheme:textAccent }, { activeTheme:buttonBorder });
+					ctx:strokeRect(x: sx, y: sy, w: sw, h: sw, color: borderCol, thickness: bw);
+				});
+			}, {
+				ctx:fillRect(x: sx, y: sy, w: sw, h: sw, color: emptyBg);
+				if({ bw > 0 }, {
+					ctx:strokeRect(x: sx, y: sy, w: sw, h: sw, color: emptyBorder, thickness: bw);
+				});
 			});
 			i: i + 1;
 		});

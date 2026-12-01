@@ -6,5 +6,10 @@ Enum is FillMode{
 
 	SOLID,
 	LINEAR,
-	RADIAL
+	RADIAL,
+	GRAIN,
+	VORONOI,
+	CLOUDS,
+	NOISE,
+	PERLIN
 }

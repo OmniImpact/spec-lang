@@ -332,6 +332,30 @@ Class of Any is Introspection{
 		return :findFieldMeta(obj: obj, name: name) != 0;
 	}
 
+	## Declared instance field names on [obj]'s class in layout order.
+	Function of Array of String is fieldNames(Any is obj){
+		local Array of String is out: Array();
+		local Int is objAddr: Mem:objToAddr(obj: obj);
+		if({ objAddr < 4096 }, { return out; });
+		local Int is tnCstr: Mem:loadI64(ptr: objAddr, byteOffset: 0);
+		if({ tnCstr == 0 }, { return out; });
+		local Int is clsMeta: :findClassMeta(className: Mem:cstrToStr(cstrAddr: tnCstr));
+		if({ clsMeta == 0 }, { return out; });
+		local Int is fCount: Mem:loadI32(ptr: clsMeta, byteOffset: 64);
+		local Int is fArr: Mem:loadI64(ptr: clsMeta, byteOffset: 56);
+		if({ fArr == 0 || fCount <= 0 }, { return out; });
+		local Int is i: 0;
+		while({ i < fCount }, {
+			local Int is fAddr: fArr + (i * 24);
+			local Int is fnCstr: Mem:loadI64(ptr: fAddr, byteOffset: 0);
+			if({ fnCstr != 0 }, {
+				out:add(item: Mem:cstrToStr(cstrAddr: fnCstr));
+			});
+			i: i + 1;
+		});
+		return out;
+	}
+
 	## Declared Spec type name of field [name] on [obj], or '' when absent.
 	Function of String is fieldType(Any is obj, String is name){
 		local Int is fm: :findFieldMeta(obj: obj, name: name);

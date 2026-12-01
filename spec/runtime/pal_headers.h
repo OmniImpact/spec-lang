@@ -213,6 +213,9 @@ long long spec_pal_vm_realloc(long long addr, long long old_bytes, long long new
 #include <fcntl.h>
 #include <termios.h>
 #include <stdatomic.h>
+#include <sys/event.h>
+#include <pwd.h>
+#include <grp.h>
 
 static bool spec_pal_get_exe_path(char* buf, size_t size) {
     uint32_t bufsize = (uint32_t)size;
@@ -358,6 +361,9 @@ long long spec_pal_vm_realloc(long long addr, long long old_bytes, long long new
 #include <fcntl.h>
 #include <termios.h>
 #include <stdatomic.h>
+#include <sys/inotify.h>
+#include <pwd.h>
+#include <grp.h>
 
 static bool spec_pal_get_exe_path(char* buf, size_t size) {
     ssize_t n = readlink("/proc/self/exe", buf, size - 1);

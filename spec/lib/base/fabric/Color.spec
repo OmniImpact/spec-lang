@@ -117,11 +117,18 @@ Class is Color{
 	}
 
 	Function of Color is saturate(Float is amount){
-		local Float is k: Color:clamp01(v: amount);
 		local Int is avg: (:red() + :green() + :blue()) / 3;
-		local Int is r: Color:clampByte(v: :red() + ((((:red() - avg) as Float) * k) as Int));
-		local Int is g: Color:clampByte(v: :green() + ((((:green() - avg) as Float) * k) as Int));
-		local Int is b: Color:clampByte(v: :blue() + ((((:blue() - avg) as Float) * k) as Int));
+		if({ amount < 0.0 }, {
+			local Float is k: Color:clamp01(v: 0.0 - amount);
+			local Int is r: Color:clampByte(v: :red() + ((((avg - :red()) as Float) * k) + 0.5) as Int);
+			local Int is g: Color:clampByte(v: :green() + ((((avg - :green()) as Float) * k) + 0.5) as Int);
+			local Int is b: Color:clampByte(v: :blue() + ((((avg - :blue()) as Float) * k) + 0.5) as Int);
+			return Color(r: r, g: g, b: b, a: :alpha());
+		});
+		local Float is k: Color:clamp01(v: amount) * 2.0;
+		local Int is r: Color:clampByte(v: :red() + ((((:red() - avg) as Float) * k) + 0.5) as Int);
+		local Int is g: Color:clampByte(v: :green() + ((((:green() - avg) as Float) * k) + 0.5) as Int);
+		local Int is b: Color:clampByte(v: :blue() + ((((:blue() - avg) as Float) * k) + 0.5) as Int);
 		return Color(r: r, g: g, b: b, a: :alpha());
 	}
 

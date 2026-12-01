@@ -73,10 +73,11 @@ Class of SewNode is ColorSelector{
 	}
 
 	Function is setColor(Color is next){
+		if({ dragTarget != 0 || next:toArgb() == :color:toArgb() }, { return; });
 		:color: next;
 		local Float is s: next:saturation();
 		local Float is l: next:lightness();
-		if({ s > 0.001 }, {
+		if({ s > 0.001 && l > 0.001 && l < 0.999 }, {
 			:hueDeg: next:hueDeg();
 		});
 		:sat: s;

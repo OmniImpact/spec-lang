@@ -6,6 +6,8 @@ Class of SewNode is ProgressBar{
 
 	merge [[String]] is using: [
 		['base', 'fabric', StrokeStyle],
+		['base', 'fabric', FillStyle],
+		['base', 'fabric', SolidFill],
 		['base', 'sew', SewNode]
 	];
 
@@ -95,7 +97,7 @@ Class of SewNode is ProgressBar{
 		local Int is trackW: b:width - ins * 2;
 		local Int is trackH: b:height - ins * 2;
 		if({ trackW > 0 && trackH > 0 }, {
-			local Int is fillCol: activeTheme:highlight:toArgb();
+			local FillStyle is barFill: activeTheme:resolveButtonFill(enabled: true, selected: true, hovered: false);
 			local Int is fillRad: if({ rad > ins }, { rad - ins }, { 0 });
 			if({ fillRad > trackH / 2 }, { fillRad: trackH / 2; });
 			ctx:setClip(x: trackX, y: trackY, w: trackW, h: trackH);
@@ -110,13 +112,13 @@ Class of SewNode is ProgressBar{
 				if({ sx2 > trackX + trackW }, { sx2: trackX + trackW; });
 				local Int is visW: sx2 - sx;
 				if({ visW > 0 }, {
-					ctx:fillRoundRect(x: sx, y: trackY, w: visW, h: trackH, radius: fillRad, color: fillCol);
+					ctx:fillRoundRectStyled(x: sx, y: trackY, w: visW, h: trackH, radius: fillRad, fill: barFill);
 				});
 			}, {
 				local Int is fillW: (((trackW as Float) * value) + 0.5) as Int;
 				if({ fillW > trackW }, { fillW: trackW; });
 				if({ fillW > 0 }, {
-					ctx:fillRoundRect(x: trackX, y: trackY, w: fillW, h: trackH, radius: fillRad, color: fillCol);
+					ctx:fillRoundRectStyled(x: trackX, y: trackY, w: fillW, h: trackH, radius: fillRad, fill: barFill);
 				});
 			});
 			ctx:clearClip();

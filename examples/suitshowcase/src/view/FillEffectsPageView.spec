@@ -17,6 +17,14 @@ Class is FillEffectsPageView{
 		['base', 'fabric', FillMode],
 		['base', 'fabric', GradientBounds],
 		['base', 'fabric', FillStyle],
+		['base', 'fabric', SolidFill],
+		['base', 'fabric', LinearFill],
+		['base', 'fabric', RadialFill],
+		['base', 'fabric', GrainFill],
+		['base', 'fabric', VoronoiFill],
+		['base', 'fabric', CloudsFill],
+		['base', 'fabric', NoiseFill],
+		['base', 'fabric', PerlinFill],
 		['base', 'scrap', Frame],
 		['base', 'scrap', Label],
 		['base', 'scrap', Slider],
@@ -30,14 +38,25 @@ Class is FillEffectsPageView{
 	];
 
 	ShowcaseViewModel is vm: ShowcaseViewModel();
-	Array of FillMode is modeValues: Array([FillMode:SOLID, FillMode:LINEAR, FillMode:RADIAL]);
-	Array of String is modeLabels: Array(['Solid', 'Linear', 'Radial']);
+	Array of FillMode is modeValues: Array([FillMode:SOLID, FillMode:LINEAR, FillMode:RADIAL, FillMode:GRAIN, FillMode:VORONOI, FillMode:CLOUDS, FillMode:NOISE, FillMode:PERLIN]);
+	Array of String is modeLabels: Array(['Solid', 'Linear', 'Radial', 'Grain', 'Voronoi', 'Clouds', 'Noise', 'Perlin']);
 	Array of String is boundsLabels: Array(['Inscribe', 'Circumscribe']);
 	Int is selModeIdx: 1;
 	Int is selBoundsIdx: 0;
 	StyledBox is previewBox: StyledBox();
-	FillStyle is liveFill: FillStyle(
-		mode: FillMode:LINEAR,
+	GradientBounds is liveBounds: GradientBounds:INSCRIBE;
+	Color is liveColorA: Color(r: 40, g: 64, b: 120);
+	Color is liveColorB: Color(r: 110, g: 205, b: 255);
+	Float is liveCenterX: 0.5;
+	Float is liveCenterY: 0.5;
+	Float is liveAngleDeg: 35.0;
+	Float is liveBlendWidth: 0.5;
+	Boolean is liveReflected: false;
+	Float is liveSmooth: 0.5;
+	Float is liveBri: 0.0;
+	Float is liveTint: 0.0;
+	Float is liveSat: 0.0;
+	FillStyle is liveFill: LinearFill(
 		bounds: GradientBounds:INSCRIBE,
 		colorA: Color(r: 40, g: 64, b: 120),
 		colorB: Color(r: 110, g: 205, b: 255),
@@ -52,12 +71,29 @@ Class is FillEffectsPageView{
 	TextEmitter is cyLabel: TextEmitter(initial: '50%');
 	TextEmitter is angLabel: TextEmitter(initial: '35 deg');
 	TextEmitter is bwLabel: TextEmitter(initial: '50%');
+	TextEmitter is smoothLabel: TextEmitter(initial: '50%');
 	TextEmitter is briLabel: TextEmitter(initial: '0.00');
 	TextEmitter is tintLabel: TextEmitter(initial: '0 deg');
 	TextEmitter is satLabel: TextEmitter(initial: '0.00');
 
 	replace Function is init(ShowcaseViewModel is vm){
 		:vm: vm;
+	}
+
+	local Function is syncLiveFill(){
+		local FillMode is m: modeValues:get(index: selModeIdx);
+		:liveFill: Conditional:match(on: m, when: [
+			FillMode:SOLID: { SolidFill(colorA: liveColorA, brightness: liveBri, tintShiftDeg: liveTint, saturationShift: liveSat) as FillStyle },
+			FillMode:LINEAR: { LinearFill(bounds: liveBounds, colorA: liveColorA, colorB: liveColorB, centerX: liveCenterX, centerY: liveCenterY, angleDeg: liveAngleDeg, blendWidth: liveBlendWidth, reflected: liveReflected, smooth: liveSmooth, brightness: liveBri, tintShiftDeg: liveTint, saturationShift: liveSat) as FillStyle },
+			FillMode:RADIAL: { RadialFill(bounds: liveBounds, colorA: liveColorA, colorB: liveColorB, centerX: liveCenterX, centerY: liveCenterY, blendWidth: liveBlendWidth, reflected: liveReflected, smooth: liveSmooth, brightness: liveBri, tintShiftDeg: liveTint, saturationShift: liveSat) as FillStyle },
+			FillMode:GRAIN: { GrainFill(colorA: liveColorA, colorB: liveColorB, centerX: liveCenterX, centerY: liveCenterY, angleDeg: liveAngleDeg, blendWidth: liveBlendWidth, smooth: liveSmooth, brightness: liveBri, tintShiftDeg: liveTint, saturationShift: liveSat) as FillStyle },
+			FillMode:VORONOI: { VoronoiFill(colorA: liveColorA, colorB: liveColorB, centerX: liveCenterX, centerY: liveCenterY, angleDeg: liveAngleDeg, blendWidth: liveBlendWidth, smooth: liveSmooth, brightness: liveBri, tintShiftDeg: liveTint, saturationShift: liveSat) as FillStyle },
+			FillMode:CLOUDS: { CloudsFill(colorA: liveColorA, colorB: liveColorB, centerX: liveCenterX, centerY: liveCenterY, angleDeg: liveAngleDeg, blendWidth: liveBlendWidth, smooth: liveSmooth, brightness: liveBri, tintShiftDeg: liveTint, saturationShift: liveSat) as FillStyle },
+			FillMode:NOISE: { NoiseFill(colorA: liveColorA, colorB: liveColorB, centerX: liveCenterX, centerY: liveCenterY, angleDeg: liveAngleDeg, blendWidth: liveBlendWidth, smooth: liveSmooth, brightness: liveBri, tintShiftDeg: liveTint, saturationShift: liveSat) as FillStyle },
+			FillMode:PERLIN: { PerlinFill(colorA: liveColorA, colorB: liveColorB, centerX: liveCenterX, centerY: liveCenterY, angleDeg: liveAngleDeg, blendWidth: liveBlendWidth, smooth: liveSmooth, brightness: liveBri, tintShiftDeg: liveTint, saturationShift: liveSat) as FillStyle }
+		]);
+		previewBox:fillStyle: liveFill;
+		previewBox:invalidate();
 	}
 
 	local Function of String is fmtTenths(Int is val){
@@ -96,8 +132,7 @@ Class is FillEffectsPageView{
 			onSelect: local Function(Int is idx){
 				if({ idx >= 0 && idx < modeValues:length() }, {
 					:selModeIdx: idx;
-					liveFill:mode: modeValues:get(index: idx);
-					previewBox:invalidate();
+					:syncLiveFill();
 					vm:statusText:emit(value: 'Fill mode: ' . modeLabels:get(index: idx));
 				});
 			}
@@ -110,100 +145,109 @@ Class is FillEffectsPageView{
 			itemMinWidthPt: 76.0,
 			onSelect: local Function(Int is idx){
 				:selBoundsIdx: idx;
-				liveFill:bounds: if({ idx == 1 }, { GradientBounds:CIRCUMSCRIBE }, { GradientBounds:INSCRIBE });
-				previewBox:invalidate();
+				:liveBounds: if({ idx == 1 }, { GradientBounds:CIRCUMSCRIBE }, { GradientBounds:INSCRIBE });
+				:syncLiveFill();
 				vm:statusText:emit(value: 'Gradient bounds: ' . boundsLabels:get(index: idx));
 			}
 		);
 
 		local Switch is reflSwitch: Switch(
-			checked: liveFill:reflected,
+			checked: liveReflected,
 			onChange: local Function(Boolean is on){
-				liveFill:reflected: on;
-				previewBox:invalidate();
+				:liveReflected: on;
+				:syncLiveFill();
 			}
 		);
 
 		local ColorSwatchDropdown is colAPick: ColorSwatchDropdown(
-			color: liveFill:colorA,
+			color: liveColorA,
 			linearPicker: true,
 			tooltip: 'Primary / outer color (Color A)',
 			onChange: local Function(Color is c){
-				liveFill:colorA: c;
-				previewBox:invalidate();
+				:liveColorA: c;
+				:syncLiveFill();
 			}
 		);
 
 		local ColorSwatchDropdown is colBPick: ColorSwatchDropdown(
-			color: liveFill:colorB,
+			color: liveColorB,
 			linearPicker: true,
 			tooltip: 'Secondary / center color (Color B)',
 			onChange: local Function(Color is c){
-				liveFill:colorB: c;
-				previewBox:invalidate();
+				:liveColorB: c;
+				:syncLiveFill();
 			}
 		);
 
 		local Slider is cxSlider: Slider(
 			minVal: 0, maxVal: 100, value: 50, minWidthPt: 130.0,
 			onChange: local Function(Int is v){
-				liveFill:centerX: (v as Float) / 100.0;
+				:liveCenterX: (v as Float) / 100.0;
 				cxLabel:emit(value: (v as String) . '%');
-				previewBox:invalidate();
+				:syncLiveFill();
 			}
 		);
 
 		local Slider is cySlider: Slider(
 			minVal: 0, maxVal: 100, value: 50, minWidthPt: 130.0,
 			onChange: local Function(Int is v){
-				liveFill:centerY: (v as Float) / 100.0;
+				:liveCenterY: (v as Float) / 100.0;
 				cyLabel:emit(value: (v as String) . '%');
-				previewBox:invalidate();
+				:syncLiveFill();
 			}
 		);
 
 		local Slider is angSlider: Slider(
 			minVal: 0, maxVal: 360, value: 35, minWidthPt: 130.0,
 			onChange: local Function(Int is v){
-				liveFill:angleDeg: v as Float;
+				:liveAngleDeg: v as Float;
 				angLabel:emit(value: (v as String) . ' deg');
-				previewBox:invalidate();
+				:syncLiveFill();
 			}
 		);
 
 		local Slider is bwSlider: Slider(
 			minVal: 0, maxVal: 100, value: 50, minWidthPt: 130.0,
 			onChange: local Function(Int is v){
-				liveFill:blendWidth: (v as Float) / 100.0;
+				:liveBlendWidth: (v as Float) / 100.0;
 				bwLabel:emit(value: (v as String) . '%');
-				previewBox:invalidate();
+				:syncLiveFill();
+			}
+		);
+
+		local Slider is smoothSlider: Slider(
+			minVal: 0, maxVal: 100, value: 50, minWidthPt: 130.0,
+			onChange: local Function(Int is v){
+				:liveSmooth: (v as Float) / 100.0;
+				smoothLabel:emit(value: (v as String) . '%');
+				:syncLiveFill();
 			}
 		);
 
 		local Slider is briSlider: Slider(
-			minVal: -80, maxVal: 80, value: 0, minWidthPt: 130.0,
+			minVal: -100, maxVal: 100, value: 0, minWidthPt: 130.0,
 			onChange: local Function(Int is v){
-				liveFill:brightness: (v as Float) / 100.0;
+				:liveBri: (v as Float) / 100.0;
 				briLabel:emit(value: :fmtTenths(val: v));
-				previewBox:invalidate();
+				:syncLiveFill();
 			}
 		);
 
 		local Slider is tintSlider: Slider(
 			minVal: -180, maxVal: 180, value: 0, minWidthPt: 130.0,
 			onChange: local Function(Int is v){
-				liveFill:tintShiftDeg: v as Float;
+				:liveTint: v as Float;
 				tintLabel:emit(value: (v as String) . ' deg');
-				previewBox:invalidate();
+				:syncLiveFill();
 			}
 		);
 
 		local Slider is satSlider: Slider(
 			minVal: -100, maxVal: 100, value: 0, minWidthPt: 130.0,
 			onChange: local Function(Int is v){
-				liveFill:saturationShift: (v as Float) / 100.0;
+				:liveSat: (v as Float) / 100.0;
 				satLabel:emit(value: :fmtTenths(val: v));
-				previewBox:invalidate();
+				:syncLiveFill();
 			}
 		);
 
@@ -220,6 +264,7 @@ Class is FillEffectsPageView{
 				Label(text: 'Center Y'), cySlider, TextScrap(text: cyLabel, muted: true),
 				Label(text: 'Linear Angle'), angSlider, TextScrap(text: angLabel, muted: true),
 				Label(text: 'Blend Width'), bwSlider, TextScrap(text: bwLabel, muted: true),
+				Label(text: 'Smooth'), smoothSlider, TextScrap(text: smoothLabel, muted: true),
 				Label(text: 'Brightness'), briSlider, TextScrap(text: briLabel, muted: true),
 				Label(text: 'Tint Shift'), tintSlider, TextScrap(text: tintLabel, muted: true),
 				Label(text: 'Saturation Shift'), satSlider, TextScrap(text: satLabel, muted: true)
@@ -231,27 +276,27 @@ Class is FillEffectsPageView{
 
 		local StyledBox is g1: StyledBox(label: 'Linear', radiusPt: 6.0, shadowOffsetYPt: 2.0, shadowBlurPt: 4.0, minWidthPt: 120.0, minHeightPt: 64.0);
 		g1:useCustomFill: true;
-		g1:fillStyle: FillStyle(mode: FillMode:LINEAR, colorA: c1, colorB: c2, angleDeg: 0.0, blendWidth: 0.5);
+		g1:fillStyle: LinearFill(colorA: c1, colorB: c2, angleDeg: 0.0, blendWidth: 0.5);
 
 		local StyledBox is g2: StyledBox(label: 'Lin Reflected', radiusPt: 6.0, shadowOffsetYPt: 2.0, shadowBlurPt: 4.0, minWidthPt: 120.0, minHeightPt: 64.0);
 		g2:useCustomFill: true;
-		g2:fillStyle: FillStyle(mode: FillMode:LINEAR, colorA: c1, colorB: c2, angleDeg: 0.0, blendWidth: 0.5, reflected: true);
+		g2:fillStyle: LinearFill(colorA: c1, colorB: c2, angleDeg: 0.0, blendWidth: 0.5, reflected: true);
 
 		local StyledBox is g3: StyledBox(label: 'Radial', radiusPt: 6.0, shadowOffsetYPt: 2.0, shadowBlurPt: 4.0, minWidthPt: 120.0, minHeightPt: 64.0);
 		g3:useCustomFill: true;
-		g3:fillStyle: FillStyle(mode: FillMode:RADIAL, colorA: c1, colorB: c2, centerX: 0.35, centerY: 0.35, blendWidth: 0.5);
+		g3:fillStyle: RadialFill(colorA: c1, colorB: c2, centerX: 0.35, centerY: 0.35, blendWidth: 0.5);
 
 		local StyledBox is g4: StyledBox(label: 'Rad Reflected', radiusPt: 6.0, shadowOffsetYPt: 2.0, shadowBlurPt: 4.0, minWidthPt: 120.0, minHeightPt: 64.0);
 		g4:useCustomFill: true;
-		g4:fillStyle: FillStyle(mode: FillMode:RADIAL, colorA: c1, colorB: c2, centerX: 0.5, centerY: 0.5, blendWidth: 0.5, reflected: true);
+		g4:fillStyle: RadialFill(colorA: c1, colorB: c2, centerX: 0.5, centerY: 0.5, blendWidth: 0.5, reflected: true);
 
 		local StyledBox is g5: StyledBox(label: 'Brightness +', radiusPt: 6.0, shadowOffsetYPt: 2.0, shadowBlurPt: 4.0, minWidthPt: 120.0, minHeightPt: 64.0);
 		g5:useCustomFill: true;
-		g5:fillStyle: FillStyle(mode: FillMode:LINEAR, colorA: c1, colorB: c2, angleDeg: 45.0, brightness: 0.35);
+		g5:fillStyle: LinearFill(colorA: c1, colorB: c2, angleDeg: 45.0, brightness: 0.35);
 
 		local StyledBox is g6: StyledBox(label: 'Tint + Sat', radiusPt: 6.0, shadowOffsetYPt: 2.0, shadowBlurPt: 4.0, minWidthPt: 120.0, minHeightPt: 64.0);
 		g6:useCustomFill: true;
-		g6:fillStyle: FillStyle(mode: FillMode:LINEAR, colorA: c1, colorB: c2, angleDeg: 45.0, tintShiftDeg: 95.0, saturationShift: 0.45);
+		g6:fillStyle: LinearFill(colorA: c1, colorB: c2, angleDeg: 45.0, tintShiftDeg: 95.0, saturationShift: 0.45);
 
 		local Grid is galleryGrid: Grid(
 			columns: 3,

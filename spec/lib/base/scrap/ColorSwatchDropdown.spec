@@ -85,7 +85,9 @@ Class of SewNode is ColorSwatchDropdown{
 		});
 		:history: ColorSwatchHistory(
 			colors: initHist,
+			maxColors: 10,
 			compact: compactPicker,
+			showEmptySlots: true,
 			onSelect: local Function(Color is next){
 				:setColor(next: next);
 				local Function is cb: :onChange;

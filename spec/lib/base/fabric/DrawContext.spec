@@ -48,6 +48,12 @@ Class is DrawContext{
 	Float is visAnchorY: 0.0;
 	Array of Boolean is visStackHas: Array();
 	Array of Float is visStackOp: Array();
+	Array of String is fillTexKeys: Array();
+	Array of Int is fillTexPtr: Array();
+	Int is patOffX: 0;
+	Int is patOffY: 0;
+	Array of Int is patStackX: Array();
+	Array of Int is patStackY: Array();
 	Array of Float is visStackOx: Array();
 	Array of Float is visStackOy: Array();
 	Array of Float is visStackSx: Array();
@@ -601,197 +607,119 @@ Class is DrawContext{
 		Int is r,
 		FillStyle is fill
 	){
+		fill:renderRows(pixelsPtr: pixelsPtr, strideW: strideW, x: x, y: y, w: w, h: h, yStart: yStart, yEnd: yEnd, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, r: r);
+	}
+
+	## Pushes a pattern scroll offset ([dx], [dy]) onto the stack so procedural fills move with scrolled content.
+	Function is pushPatternOffset(Int is dx, Int is dy){
+		patStackX:add(item: patOffX);
+		patStackY:add(item: patOffY);
+		patOffX: patOffX + dx;
+		patOffY: patOffY + dy;
+	}
+
+	## Restores the previous pattern scroll offset from the stack.
+	Function is popPatternOffset(){
+		local Int is n: patStackX:length();
+		if({ n <= 0 }, { return; });
+		patOffX: patStackX:get(index: n - 1);
+		patOffY: patStackY:get(index: n - 1);
+		patStackX:removeAt(index: n - 1);
+		patStackY:removeAt(index: n - 1);
+	}
+
+	local Function of Int is getOrBuildPatternChunk(FillStyle is fill, String is baseKey, Int is chunkX, Int is chunkY){
+		local String is key: baseKey . '|' . (chunkX as String) . '|' . (chunkY as String);
+		local Int is i: 0;
+		while({ i < fillTexKeys:length() }, {
+			if({ fillTexKeys:get(index: i) == key }, {
+				return fillTexPtr:get(index: i);
+			});
+			i: i + 1;
+		});
+		if({ fillTexPtr:length() >= 64 }, {
+			local Int is oldPtr: fillTexPtr:get(index: 0);
+			if({ oldPtr != 0 }, { Mem:free(ptr: oldPtr); });
+			fillTexKeys:removeAt(index: 0);
+			fillTexPtr:removeAt(index: 0);
+		});
+		local Int is chunkSize: 256;
+		local Int is originX: 0 - chunkX * chunkSize;
+		local Int is originY: 0 - chunkY * chunkSize;
+		local Int is texPtr: Mem:alloc(bytes: chunkSize * chunkSize * 4);
+		ThreadScope:open(
+			onError: local Function of Boolean(SpecError is _err){ return false; },
+			body: local Function(ThreadScope is scope){
+				scope:spawn(task: local Function(){ fill:renderRows(pixelsPtr: texPtr, strideW: chunkSize, x: originX, y: originY, w: chunkSize, h: chunkSize, yStart: 0, yEnd: 64, cX0: 0, cY0: 0, cX1: chunkSize, cY1: chunkSize, r: 0); });
+				scope:spawn(task: local Function(){ fill:renderRows(pixelsPtr: texPtr, strideW: chunkSize, x: originX, y: originY, w: chunkSize, h: chunkSize, yStart: 64, yEnd: 128, cX0: 0, cY0: 0, cX1: chunkSize, cY1: chunkSize, r: 0); });
+				scope:spawn(task: local Function(){ fill:renderRows(pixelsPtr: texPtr, strideW: chunkSize, x: originX, y: originY, w: chunkSize, h: chunkSize, yStart: 128, yEnd: 192, cX0: 0, cY0: 0, cX1: chunkSize, cY1: chunkSize, r: 0); });
+				scope:spawn(task: local Function(){ fill:renderRows(pixelsPtr: texPtr, strideW: chunkSize, x: originX, y: originY, w: chunkSize, h: chunkSize, yStart: 192, yEnd: 256, cX0: 0, cY0: 0, cX1: chunkSize, cY1: chunkSize, r: 0); });
+			}
+		);
+		fillTexKeys:add(item: key);
+		fillTexPtr:add(item: texPtr);
+		return texPtr;
+	}
+
+	local Function is blitChunkRows(
+		Int is pixelsPtr, Int is chunkGridPtr, Int is minChunkX, Int is minChunkY, Int is gridW,
+		Int is strideW,
+		Int is x, Int is y, Int is w, Int is h,
+		Int is yStart, Int is yEnd,
+		Int is cX0, Int is cY0, Int is cX1, Int is cY1,
+		Int is r,
+		Int is offX, Int is offY
+	){
 		local Float is halfW: (w as Float) * 0.5;
 		local Float is halfH: (h as Float) * 0.5;
 		local Float is cx: (x as Float) + halfW;
 		local Float is cy: (y as Float) + halfH;
 		local Float is rf: r as Float;
-		local Float is wf: w as Float;
-		local Float is hf: h as Float;
-		local Boolean is isRadial: fill:mode == FillMode:RADIAL;
-		local Boolean is isCircum: fill:bounds == GradientBounds:CIRCUMSCRIBE;
-		local Float is b: Math:clamp01(val: fill:blendWidth);
-		local Float is lo: if({ b > 0.5 }, { (b - 0.5) * 2.0 }, { 0.0 });
-		local Float is hi: if({ b > 0.5 }, { 1.0 }, { b * 2.0 });
-		local Float is spanR: if({ hi - lo < 0.001 }, { 0.001 }, { hi - lo });
-		local Float is linLo: 0.5 - b;
-		local Float is linHi: 0.5 + b;
-		local Float is linSpan: if({ linHi - linLo < 0.001 }, { 0.001 }, { linHi - linLo });
-		local Float is linEdge: 1.0 - b;
-		local Float is rad: (fill:angleDeg * pi()) / 180.0;
-		local Float is ux: cos(value: rad);
-		local Float is uy: sin(value: rad);
-		local Float is fcx: fill:centerX;
-		local Float is fcy: fill:centerY;
-		local Float is radMaxD: 0.5;
-		local Float is linHalfSpan: 0.5;
-		if({ isCircum }, {
-			local Float is mx: if({ fcx > 1.0 - fcx }, { fcx }, { 1.0 - fcx });
-			local Float is my: if({ fcy > 1.0 - fcy }, { fcy }, { 1.0 - fcy });
-			radMaxD: sqrt(value: mx * mx + my * my);
-			if({ radMaxD < 0.001 }, { radMaxD: 0.001; });
-			local Float is p00: (0.0 - fcx) * ux + (0.0 - fcy) * uy;
-			local Float is p10: (1.0 - fcx) * ux + (0.0 - fcy) * uy;
-			local Float is p01: (0.0 - fcx) * ux + (1.0 - fcy) * uy;
-			local Float is p11: (1.0 - fcx) * ux + (1.0 - fcy) * uy;
-			local Float is a00: if({ p00 < 0.0 }, { 0.0 - p00 }, { p00 });
-			local Float is a10: if({ p10 < 0.0 }, { 0.0 - p10 }, { p10 });
-			local Float is a01: if({ p01 < 0.0 }, { 0.0 - p01 }, { p01 });
-			local Float is a11: if({ p11 < 0.0 }, { 0.0 - p11 }, { p11 });
-			linHalfSpan: a00;
-			if({ a10 > linHalfSpan }, { linHalfSpan: a10; });
-			if({ a01 > linHalfSpan }, { linHalfSpan: a01; });
-			if({ a11 > linHalfSpan }, { linHalfSpan: a11; });
-			if({ linHalfSpan < 0.001 }, { linHalfSpan: 0.001; });
-		});
-		local Boolean is refl: fill:reflected;
-		local Boolean is fastFx: fill:tintShiftDeg == 0.0 && fill:saturationShift == 0.0;
-		local Int is aR: fill:colorA:red();
-		local Int is aG: fill:colorA:green();
-		local Int is aB: fill:colorA:blue();
-		local Int is aA: fill:colorA:alpha();
-		local Int is bR: fill:colorB:red();
-		local Int is bG: fill:colorB:green();
-		local Int is bB: fill:colorB:blue();
-		local Int is bA: fill:colorB:alpha();
-		local Float is bri: fill:brightness;
-
-		local Boolean is useRadialSimd: Cpu:hasSimd() && isRadial && fastFx && b > 0.001 && b < 0.999 && (cX1 - cX0) >= 4;
-		local Int is simdScratch: 0;
-		local Int is sDx: 0;
-		local Int is sDy2: 0;
-		local Int is sDist: 0;
-		local Int is sLo: 0;
-		local Int is sT: 0;
-		local Float is invWf: 1.0 / wf;
-		local Float is invRadMaxD: 1.0 / radMaxD;
-		local Float is invSpanR: 1.0 / spanR;
-		if({ useRadialSimd }, {
-			simdScratch: Mem:alloc(bytes: 160);
-			sDx: simdScratch;
-			sDy2: simdScratch + 32;
-			sDist: simdScratch + 64;
-			sLo: simdScratch + 96;
-			sT: simdScratch + 128;
-			Simd:fill4(dst: sLo, val: lo);
-		});
-
 		local Int is py: yStart;
 		while({ py < yEnd }, {
-			local Float is v: ((py - y) as Float + 0.5) / hf;
-			local Int is inX0: cX0;
-			local Int is inX1: cX1;
-			if({ r > 0 && (py < y + r || py >= y + h - r) }, {
-				if({ x + r > inX0 }, { inX0: x + r; });
-				if({ x + w - r < inX1 }, { inX1: x + w - r; });
-			});
-			if({ useRadialSimd }, {
-				local Float is dyRow: v - fcy;
-				Simd:fill4(dst: sDy2, val: dyRow * dyRow);
-			});
+			local Int is rowOff: py * strideW;
+			local Int is wy: py + offY;
+			local Int is chunkY: wy >> 8;
+			local Int is localY: wy & 255;
+			local Int is chunkRowOff: (chunkY - minChunkY) * gridW;
+			local Int is texRow: localY << 8;
 			local Int is px: cX0;
 			while({ px < cX1 }, {
-				if({ useRadialSimd && px >= inX0 && px + 4 <= inX1 }, {
-					local Float is dx0: ((px - x) as Float + 0.5) * invWf - fcx;
-					Mem:storeF64(ptr: sDx, byteOffset: 0, val: dx0);
-					Mem:storeF64(ptr: sDx, byteOffset: 8, val: dx0 + invWf);
-					Mem:storeF64(ptr: sDx, byteOffset: 16, val: dx0 + invWf * 2.0);
-					Mem:storeF64(ptr: sDx, byteOffset: 24, val: dx0 + invWf * 3.0);
-					Simd:mul4(dst: sDist, a: sDx, b: sDx);
-					Simd:add4(dst: sDist, a: sDist, b: sDy2);
-					Simd:sqrt4(dst: sDist, a: sDist);
-					Simd:scale4(dst: sDist, a: sDist, scalar: invRadMaxD);
-					Simd:sub4(dst: sT, a: sDist, b: sLo);
-					Simd:scale4(dst: sT, a: sT, scalar: invSpanR);
-					Simd:clamp4(dst: sT, a: sT, lo: 0.0, hi: 1.0);
-					local Int is lane: 0;
-					while({ lane < 4 }, {
-						local Float is tl: Mem:loadF64(ptr: sT, byteOffset: lane * 8);
-						if({ refl }, { tl: 1.0 - tl; });
-						:blendFastFxPixel(pixelsPtr: pixelsPtr, strideW: strideW, px: px + lane, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, aR: aR, aG: aG, aB: aB, aA: aA, bR: bR, bG: bG, bB: bB, bA: bA, bri: bri, t: tl, cov: 1.0);
-						lane: lane + 1;
+				local Int is wx: px + offX;
+				local Int is chunkX: wx >> 8;
+				local Int is chunkPtr: Mem:loadI64(ptr: chunkGridPtr, byteOffset: (chunkRowOff + (chunkX - minChunkX)) * 8);
+				local Int is spanEnd: px + (256 - (wx & 255));
+				if({ spanEnd > cX1 }, { spanEnd: cX1; });
+				while({ px < spanEnd }, {
+					local Float is cov: 1.0;
+					if({ r > 0 }, {
+						local Float is sd: :roundBoxSd(px: (px as Float) + 0.5, py: (py as Float) + 0.5, cx: cx, cy: cy, halfW: halfW, halfH: halfH, r: rf);
+						cov: Math:clamp01(val: 0.5 - sd);
 					});
-					px: px + 4;
-				}, {
-				local Float is cov: 1.0;
-				if({ r > 0 }, {
-					local Float is sd: :roundBoxSd(px: (px as Float) + 0.5, py: (py as Float) + 0.5, cx: cx, cy: cy, halfW: halfW, halfH: halfH, r: rf);
-					cov: Math:clamp01(val: 0.5 - sd);
-				});
-				if({ cov > 0.0 }, {
-					local Float is u: ((px - x) as Float + 0.5) / wf;
-					local Float is t: 0.0;
-					if({ isRadial }, {
-						local Float is dx: u - fcx;
-						local Float is dy: v - fcy;
-						local Float is dist: sqrt(value: dx * dx + dy * dy) / radMaxD;
-						if({ b <= 0.001 }, {
-							t: if({ dist <= 0.001 }, { 0.0 }, { 1.0 });
+					if({ cov > 0.0 }, {
+						local Int is localX: (px + offX) & 255;
+						local Int is argb: Mem:loadI32(ptr: chunkPtr, byteOffset: (texRow | localX) * 4);
+						local Int is sa: (argb >> 24) & 255;
+						local Int is off: (rowOff + px) * 4;
+						if({ cov >= 1.0 && sa == 255 }, {
+							Mem:storeI32(ptr: pixelsPtr, byteOffset: off, val: argb);
 						}, {
-						if({ b >= 0.999 }, {
-							t: 0.0;
-						}, {
-							t: Math:clamp01(val: (dist - lo) / spanR);
-						}); });
-						if({ refl }, { t: 1.0 - t; });
-					}, {
-						local Float is proj: (u - fcx) * ux + (v - fcy) * uy;
-						if({ refl }, {
-							local Float is absP: if({ proj < 0.0 }, { 0.0 - proj }, { proj });
-							local Float is dist: absP / linHalfSpan;
-							if({ b <= 0.001 }, {
-								t: if({ dist <= 0.01 }, { 1.0 }, { 0.0 });
-							}, {
-							if({ b >= 0.999 }, {
-								t: 1.0;
-							}, {
-								t: 1.0 - Math:clamp01(val: (dist - lo) / spanR);
-							}); });
-						}, {
-							local Float is pos: 0.5 + proj / (2.0 * linHalfSpan);
-							if({ b <= 0.001 }, {
-								t: if({ pos >= 0.5 }, { 1.0 }, { 0.0 });
-							}, {
-							if({ b >= 0.999 }, {
-								t: 0.5;
-							}, {
-							if({ b > 0.5 }, {
-								if({ pos <= linEdge }, {
-									t: Math:clamp01(val: pos / linEdge) * 0.5;
-								}, {
-								if({ pos >= b }, {
-									t: 0.5 + Math:clamp01(val: (pos - b) / linEdge) * 0.5;
-								}, {
-									t: 0.5;
-								}); });
-							}, {
-								t: Math:clamp01(val: (pos - linLo) / linSpan);
-							}); }); });
+							local Int is ab: (((sa as Float) * cov) + 0.5) as Int;
+							:blendDirect(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: (argb >> 16) & 255, srcG: (argb >> 8) & 255, srcB: argb & 255, srcA: ab);
 						});
 					});
-					if({ fastFx }, {
-						:blendFastFxPixel(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, aR: aR, aG: aG, aB: aB, aA: aA, bR: bR, bG: bG, bB: bB, bA: bA, bri: bri, t: t, cov: cov);
-					}, {
-						local Color is c: fill:sampleAt(u: u, v: v);
-						local Int is ab: (((c:alpha() as Float) * cov) + 0.5) as Int;
-						:blendDirect(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: c:red(), srcG: c:green(), srcB: c:blue(), srcA: ab);
-					});
-				});
-				px: px + 1;
+					px: px + 1;
 				});
 			});
 			py: py + 1;
 		});
-		if({ simdScratch != 0 }, {
-			Mem:free(ptr: simdScratch);
-		});
 	}
 
-	## Fills a rounded rectangle using a [FillStyle] (solid, linear, or radial gradient + color effects).
+	## Fills a rounded rectangle using a [FillStyle] (solid, linear, radial, or chunked procedural texture + color effects).
 	Function is fillRoundRectStyled(Int is x, Int is y, Int is w, Int is h, Int is radius, FillStyle is fill){
 		if({ w <= 0 || h <= 0 }, { return; });
 		if({ fill:isSolid() }, {
-			:fillRoundRect(x: x, y: y, w: w, h: h, radius: radius, color: fill:applyEffects(c: fill:colorA):toArgb());
+			:fillRoundRect(x: x, y: y, w: w, h: h, radius: radius, color: fill:applyEffects(c: fill:baseColorA()):toArgb());
 			return;
 		});
 		local Int is pixelsPtr: canvas:pixelsAddr();
@@ -813,6 +741,50 @@ Class is DrawContext{
 
 		local Int is spanH: cY1 - cY0;
 		local Int is area: (cX1 - cX0) * spanH;
+		if({ fill:isScreenSpace() }, {
+			local Int is offX: patOffX;
+			local Int is offY: patOffY;
+			local Int is minChunkX: (cX0 + offX) >> 8;
+			local Int is maxChunkX: (cX1 - 1 + offX) >> 8;
+			local Int is minChunkY: (cY0 + offY) >> 8;
+			local Int is maxChunkY: (cY1 - 1 + offY) >> 8;
+			local Int is gridW: maxChunkX - minChunkX + 1;
+			local Int is gridH: maxChunkY - minChunkY + 1;
+			local Int is chunkGridPtr: Mem:alloc(bytes: gridW * gridH * 8);
+			local String is baseKey: fill:cacheKey();
+			local Int is cy: minChunkY;
+			while({ cy <= maxChunkY }, {
+				local Int is cxIdx: minChunkX;
+				while({ cxIdx <= maxChunkX }, {
+					local Int is cp: :getOrBuildPatternChunk(fill: fill, baseKey: baseKey, chunkX: cxIdx, chunkY: cy);
+					Mem:storeI64(ptr: chunkGridPtr, byteOffset: ((cy - minChunkY) * gridW + (cxIdx - minChunkX)) * 8, val: cp);
+					cxIdx: cxIdx + 1;
+				});
+				cy: cy + 1;
+			});
+			if({ area >= 16384 && spanH >= 16 }, {
+				local Int is band: spanH / 4;
+				local Int is y0: cY0;
+				local Int is y1: cY0 + band;
+				local Int is y2: cY0 + band * 2;
+				local Int is y3: cY0 + band * 3;
+				local Int is y4: cY1;
+				ThreadScope:open(
+					onError: local Function of Boolean(SpecError is _err){ return false; },
+					body: local Function(ThreadScope is scope){
+						scope:spawn(task: local Function(){ :blitChunkRows(pixelsPtr: pixelsPtr, chunkGridPtr: chunkGridPtr, minChunkX: minChunkX, minChunkY: minChunkY, gridW: gridW, strideW: strideW, x: x, y: y, w: w, h: h, yStart: y0, yEnd: y1, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, r: r, offX: offX, offY: offY); });
+						scope:spawn(task: local Function(){ :blitChunkRows(pixelsPtr: pixelsPtr, chunkGridPtr: chunkGridPtr, minChunkX: minChunkX, minChunkY: minChunkY, gridW: gridW, strideW: strideW, x: x, y: y, w: w, h: h, yStart: y1, yEnd: y2, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, r: r, offX: offX, offY: offY); });
+						scope:spawn(task: local Function(){ :blitChunkRows(pixelsPtr: pixelsPtr, chunkGridPtr: chunkGridPtr, minChunkX: minChunkX, minChunkY: minChunkY, gridW: gridW, strideW: strideW, x: x, y: y, w: w, h: h, yStart: y2, yEnd: y3, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, r: r, offX: offX, offY: offY); });
+						scope:spawn(task: local Function(){ :blitChunkRows(pixelsPtr: pixelsPtr, chunkGridPtr: chunkGridPtr, minChunkX: minChunkX, minChunkY: minChunkY, gridW: gridW, strideW: strideW, x: x, y: y, w: w, h: h, yStart: y3, yEnd: y4, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, r: r, offX: offX, offY: offY); });
+					}
+				);
+				Mem:free(ptr: chunkGridPtr);
+				return;
+			});
+			:blitChunkRows(pixelsPtr: pixelsPtr, chunkGridPtr: chunkGridPtr, minChunkX: minChunkX, minChunkY: minChunkY, gridW: gridW, strideW: strideW, x: x, y: y, w: w, h: h, yStart: cY0, yEnd: cY1, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, r: r, offX: offX, offY: offY);
+			Mem:free(ptr: chunkGridPtr);
+			return;
+		});
 		if({ area >= 16384 && spanH >= 16 }, {
 			local Int is band: spanH / 4;
 			local Int is y0: cY0;

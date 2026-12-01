@@ -397,7 +397,9 @@ Class of SewNode is ScrollView{
 		local Int is vh: :viewHeight(b: b);
 		local Int is cx: if({ scrollbarSide == DockSide:LEFT && vw < b:width }, { b:x + bw }, { b:x });
 		ctx:setClip(x: cx, y: b:y, w: vw, h: vh);
+		ctx:pushPatternOffset(dx: scrollX, dy: scrollY);
 		child:paint(ctx: ctx);
+		ctx:popPatternOffset();
 		ctx:clearClip();
 
 		## Vertical scrollbar track & thumb on specified side ('right' default or 'left')

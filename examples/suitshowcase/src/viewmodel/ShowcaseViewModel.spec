@@ -16,7 +16,14 @@ Class is ShowcaseViewModel{
 		['base', 'fabric', ThemePreset],
 		['base', 'fabric', FillMode],
 		['base', 'fabric', GradientBounds],
-		['base', 'fabric', FillStyle]
+		['base', 'fabric', FillStyle],
+		['base', 'fabric', LinearFill],
+		['base', 'fabric', RadialFill],
+		['base', 'fabric', GrainFill],
+		['base', 'fabric', VoronoiFill],
+		['base', 'fabric', CloudsFill],
+		['base', 'fabric', NoiseFill],
+		['base', 'fabric', PerlinFill]
 	];
 
 	TextEmitter is selectedRoute: TextEmitter(initial: 'intro');
@@ -34,6 +41,7 @@ Class is ShowcaseViewModel{
 	Int is surfCenterYPct: 50;
 	Int is surfAngleDeg: 35;
 	Int is surfBlendPct: 50;
+	Int is surfSmoothPct: 50;
 	Int is btnFillStyleIdx: 0;
 	GradientBounds is btnBounds: GradientBounds:INSCRIBE;
 	Boolean is useBtnColorB: false;
@@ -42,6 +50,7 @@ Class is ShowcaseViewModel{
 	Int is btnCenterYPct: 50;
 	Int is btnAngleDeg: 35;
 	Int is btnBlendPct: 50;
+	Int is btnSmoothPct: 50;
 	Int is hoverBriPct: 12;
 	Int is hoverTintDeg: 0;
 	Int is hoverSatPct: 0;
@@ -285,21 +294,82 @@ Class is ShowcaseViewModel{
 		:basePreset: preset;
 		:activeTheme: Theme:forPreset(preset: preset);
 		:baseTextPt: activeTheme:baseTextPt;
-		:surfFillStyleIdx: 0;
-		:useSurfColorB: false;
-		:btnFillStyleIdx: 0;
-		:useBtnColorB: false;
-		:hoverBriPct: if({ preset == ThemePreset:LIGHT }, { -8 }, { 12 });
-		:hoverTintDeg: 0;
-		:hoverSatPct: 0;
-		:selectedBriPct: if({ preset == ThemePreset:LIGHT }, { -16 }, { 22 });
-		:selectedTintDeg: 0;
-		:selectedSatPct: 0;
-		:focusBriPct: if({ preset == ThemePreset:LIGHT }, { -10 }, { 14 });
-		:focusTintDeg: 0;
-		:focusSatPct: 0;
+		if({ preset == ThemePreset:MARBLE }, {
+			:surfFillStyleIdx: 1;
+			:surfColorB: Color(r: 220, g: 233, b: 251);
+			:useSurfColorB: true;
+			:surfAngleDeg: 90;
+			:surfBlendPct: 50;
+			:surfSmoothPct: 50;
+			:btnFillStyleIdx: 9;
+			:btnColorB: Color(r: 206, g: 214, b: 227);
+			:useBtnColorB: true;
+			:btnAngleDeg: 35;
+			:btnBlendPct: 6;
+			:btnSmoothPct: 6;
+			:hoverBriPct: -16;
+			:hoverTintDeg: 0;
+			:hoverSatPct: 0;
+			:selectedBriPct: -1;
+			:selectedTintDeg: 0;
+			:selectedSatPct: -100;
+			:focusBriPct: -10;
+			:focusTintDeg: 0;
+			:focusSatPct: 0;
+		}, {
+			:surfFillStyleIdx: 0;
+			:useSurfColorB: false;
+			:btnFillStyleIdx: 0;
+			:useBtnColorB: false;
+			:hoverBriPct: if({ preset == ThemePreset:LIGHT }, { -8 }, { 12 });
+			:hoverTintDeg: 0;
+			:hoverSatPct: 0;
+			:selectedBriPct: if({ preset == ThemePreset:LIGHT }, { -16 }, { 22 });
+			:selectedTintDeg: 0;
+			:selectedSatPct: 0;
+			:focusBriPct: if({ preset == ThemePreset:LIGHT }, { -10 }, { 14 });
+			:focusTintDeg: 0;
+			:focusSatPct: 0;
+		});
 		:applyCurrentTheme();
 		statusText:emit(value: 'Loaded ' . Theme:presetLabel(preset: preset) . ' preset');
+	}
+
+	local Function of FillStyle is buildFillForStyle(
+		Int is styleIdx,
+		GradientBounds is bounds,
+		Color is colA,
+		Color is colB,
+		Int is cxPct,
+		Int is cyPct,
+		Int is angDeg,
+		Int is bwPct,
+		Int is smPct
+	){
+		local Float is cx: (cxPct as Float) / 100.0;
+		local Float is cy: (cyPct as Float) / 100.0;
+		local Float is bw: (bwPct as Float) / 100.0;
+		local Float is sm: (smPct as Float) / 100.0;
+		if({ styleIdx == 5 }, {
+			return GrainFill(colorA: colA, colorB: colB, centerX: cx, centerY: cy, angleDeg: angDeg as Float, blendWidth: bw, smooth: sm);
+		});
+		if({ styleIdx == 6 }, {
+			return VoronoiFill(colorA: colA, colorB: colB, centerX: cx, centerY: cy, angleDeg: angDeg as Float, blendWidth: bw, smooth: sm);
+		});
+		if({ styleIdx == 7 }, {
+			return CloudsFill(colorA: colA, colorB: colB, centerX: cx, centerY: cy, angleDeg: angDeg as Float, blendWidth: bw, smooth: sm);
+		});
+		if({ styleIdx == 8 }, {
+			return NoiseFill(colorA: colA, colorB: colB, centerX: cx, centerY: cy, angleDeg: angDeg as Float, blendWidth: bw, smooth: sm);
+		});
+		if({ styleIdx == 9 }, {
+			return PerlinFill(colorA: colA, colorB: colB, centerX: cx, centerY: cy, angleDeg: angDeg as Float, blendWidth: bw, smooth: sm);
+		});
+		local Boolean is refl: styleIdx == 2 || styleIdx == 4;
+		if({ styleIdx == 3 || styleIdx == 4 }, {
+			return RadialFill(bounds: bounds, colorA: colA, colorB: colB, centerX: cx, centerY: cy, blendWidth: bw, reflected: refl, smooth: sm);
+		});
+		return LinearFill(bounds: bounds, colorA: colA, colorB: colB, centerX: cx, centerY: cy, angleDeg: angDeg as Float, blendWidth: bw, reflected: refl, smooth: sm);
 	}
 
 	local Function is applySurfaceFill(){
@@ -308,16 +378,10 @@ Class is ShowcaseViewModel{
 			activeTheme:deriveColors();
 			return;
 		});
-		local FillMode is fMode: if({ surfFillStyleIdx == 3 || surfFillStyleIdx == 4 }, { FillMode:RADIAL }, { FillMode:LINEAR });
-		local Boolean is fRefl: surfFillStyleIdx == 2 || surfFillStyleIdx == 4;
 		local Color is colB: if({ useSurfColorB }, { surfColorB }, { activeTheme:highlight });
-		activeTheme:setSurfaceFill(fill: FillStyle(
-			mode: fMode, bounds: surfBounds, colorA: activeTheme:background, colorB: colB,
-			centerX: (surfCenterXPct as Float) / 100.0,
-			centerY: (surfCenterYPct as Float) / 100.0,
-			angleDeg: surfAngleDeg as Float,
-			blendWidth: (surfBlendPct as Float) / 100.0,
-			reflected: fRefl
+		activeTheme:setSurfaceFill(fill: :buildFillForStyle(
+			styleIdx: surfFillStyleIdx, bounds: surfBounds, colA: activeTheme:background, colB: colB,
+			cxPct: surfCenterXPct, cyPct: surfCenterYPct, angDeg: surfAngleDeg, bwPct: surfBlendPct, smPct: surfSmoothPct
 		));
 	}
 
@@ -332,17 +396,11 @@ Class is ShowcaseViewModel{
 			activeTheme:deriveColors();
 			return;
 		});
-		local FillMode is fMode: if({ btnFillStyleIdx == 3 || btnFillStyleIdx == 4 }, { FillMode:RADIAL }, { FillMode:LINEAR });
-		local Boolean is fRefl: btnFillStyleIdx == 2 || btnFillStyleIdx == 4;
 		local Color is btnA: Color:fromArgb(argb: activeTheme:menuBg);
 		local Color is colB: if({ useBtnColorB }, { btnColorB }, { activeTheme:highlight });
-		activeTheme:setButtonFill(fill: FillStyle(
-			mode: fMode, bounds: btnBounds, colorA: btnA, colorB: colB,
-			centerX: (btnCenterXPct as Float) / 100.0,
-			centerY: (btnCenterYPct as Float) / 100.0,
-			angleDeg: btnAngleDeg as Float,
-			blendWidth: (btnBlendPct as Float) / 100.0,
-			reflected: fRefl
+		activeTheme:setButtonFill(fill: :buildFillForStyle(
+			styleIdx: btnFillStyleIdx, bounds: btnBounds, colA: btnA, colB: colB,
+			cxPct: btnCenterXPct, cyPct: btnCenterYPct, angDeg: btnAngleDeg, bwPct: btnBlendPct, smPct: btnSmoothPct
 		));
 	}
 
@@ -359,6 +417,7 @@ Class is ShowcaseViewModel{
 	Function is setSurfCenterY(Int is pct){ :surfCenterYPct: pct; :syncSurfaceFill(); }
 	Function is setSurfAngle(Int is deg){ :surfAngleDeg: deg; :syncSurfaceFill(); }
 	Function is setSurfBlend(Int is pct){ :surfBlendPct: pct; :syncSurfaceFill(); }
+	Function is setSurfSmooth(Int is pct){ :surfSmoothPct: pct; :syncSurfaceFill(); }
 
 	Function is setBtnFillStyleIndex(Int is idx){ :btnFillStyleIdx: idx; :syncButtonFill(); }
 	Function is setBtnBounds(GradientBounds is bounds){ :btnBounds: bounds; :syncButtonFill(); }
@@ -368,6 +427,7 @@ Class is ShowcaseViewModel{
 	Function is setBtnCenterY(Int is pct){ :btnCenterYPct: pct; :syncButtonFill(); }
 	Function is setBtnAngle(Int is deg){ :btnAngleDeg: deg; :syncButtonFill(); }
 	Function is setBtnBlend(Int is pct){ :btnBlendPct: pct; :syncButtonFill(); }
+	Function is setBtnSmooth(Int is pct){ :btnSmoothPct: pct; :syncButtonFill(); }
 
 	local Function is syncHoverEffects(){
 		activeTheme:setHoverEffects(

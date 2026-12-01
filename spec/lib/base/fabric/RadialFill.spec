@@ -1,0 +1,283 @@
+#! Package base:fabric
+#! Radial gradient fill style with centerpoint, blend width, reflected mode, and color effects.
+
+Class of FillStyle, FillStyleBase is RadialFill{
+	replace [String] is namespace: ['base', 'fabric'];
+
+	merge [[String]] is using: [
+		['base', 'sys', as Cpu()],
+		['base', 'sys', as Mem()],
+		['base', 'sys', as Simd()],
+		['base', 'math', as Math()],
+		['base', 'struct', Map],
+		['base', 'data', [JsonNumber, JsonBool]],
+		['base', 'fabric', Color],
+		['base', 'fabric', FillMode],
+		['base', 'fabric', GradientBounds],
+		['base', 'fabric', FillStyle],
+		['base', 'fabric', FillStyleBase]
+	];
+
+	GradientBounds is bounds: GradientBounds:INSCRIBE;
+	Color is colorA: Color(r: 40, g: 44, b: 56);
+	Color is colorB: Color(r: 90, g: 150, b: 235);
+	Float is centerX: 0.5;
+	Float is centerY: 0.5;
+	Float is blendWidth: 0.5;
+	Boolean is reflected: false;
+	Float is smooth: 0.5;
+	Float is brightness: 0.0;
+	Float is tintShiftDeg: 0.0;
+	Float is saturationShift: 0.0;
+
+	replace Function is init(
+		GradientBounds is bounds: GradientBounds:INSCRIBE,
+		Color is colorA: Color(r: 40, g: 44, b: 56),
+		Color is colorB: Color(r: 90, g: 150, b: 235),
+		Float is centerX: 0.5,
+		Float is centerY: 0.5,
+		Float is blendWidth: 0.5,
+		Boolean is reflected: false,
+		Float is smooth: 0.5,
+		Float is brightness: 0.0,
+		Float is tintShiftDeg: 0.0,
+		Float is saturationShift: 0.0
+	){
+		:bounds: bounds;
+		:colorA: colorA;
+		:colorB: colorB;
+		:centerX: Color:clamp01(v: centerX);
+		:centerY: Color:clamp01(v: centerY);
+		:blendWidth: Color:clamp01(v: blendWidth);
+		:reflected: reflected;
+		:smooth: Color:clamp01(v: smooth);
+		:brightness: brightness;
+		:tintShiftDeg: tintShiftDeg;
+		:saturationShift: saturationShift;
+	}
+
+	replace Function of FillMode is fillMode(){ return FillMode:RADIAL; }
+	replace Function of Boolean is isSolid(){ return false; }
+	replace Function of Boolean is isScreenSpace(){ return false; }
+	replace Function of String is cacheKey(){ return ''; }
+	replace Function of Color is baseColorA(){ return colorA; }
+	replace Function of Color is baseColorB(){ return colorB; }
+	replace Function of Float is effectBrightness(){ return brightness; }
+	replace Function of Float is effectTintShiftDeg(){ return tintShiftDeg; }
+	replace Function of Float is effectSaturationShift(){ return saturationShift; }
+	replace Function of Float is effectSmooth(){ return smooth; }
+
+	replace Function of Color is applyEffects(Color is c){
+		return :applyColorEffects(c: c, effTintDeg: tintShiftDeg, effSat: saturationShift, effBri: brightness);
+	}
+
+	replace Function of Color is sampleAt(Float is u, Float is v){
+		local Float is b: Color:clamp01(v: blendWidth);
+		local Float is t: 0.0;
+		local Float is dx: u - centerX;
+		local Float is dy: v - centerY;
+		local Float is radMaxD: 0.5;
+		if({ bounds == GradientBounds:CIRCUMSCRIBE }, {
+			local Float is mx: if({ centerX > 1.0 - centerX }, { centerX }, { 1.0 - centerX });
+			local Float is my: if({ centerY > 1.0 - centerY }, { centerY }, { 1.0 - centerY });
+			radMaxD: sqrt(value: mx * mx + my * my);
+			if({ radMaxD < 0.001 }, { radMaxD: 0.001; });
+		});
+		local Float is dist: sqrt(value: dx * dx + dy * dy) / radMaxD;
+		if({ b <= 0.001 }, {
+			t: if({ dist <= 0.001 }, { 0.0 }, { 1.0 });
+		}, {
+		if({ b >= 0.999 }, {
+			t: 0.0;
+		}, {
+			local Float is lo: if({ b > 0.5 }, { (b - 0.5) * 2.0 }, { 0.0 });
+			local Float is hi: if({ b > 0.5 }, { 1.0 }, { b * 2.0 });
+			local Float is span: if({ hi - lo < 0.001 }, { 0.001 }, { hi - lo });
+			t: Color:clamp01(v: (dist - lo) / span);
+		}); });
+		if({ reflected }, { t: 1.0 - t; });
+		return :applyEffects(c: colorA:mix(other: colorB, t: :quantizeSmooth(t: t, smooth: smooth)));
+	}
+
+	replace Function of Color is sampleAtPx(Int is lx, Int is ly, Int is w, Int is h){
+		local Float is u: if({ w > 0 }, { ((lx as Float) + 0.5) / (w as Float) }, { 0.5 });
+		local Float is v: if({ h > 0 }, { ((ly as Float) + 0.5) / (h as Float) }, { 0.5 });
+		return :sampleAt(u: u, v: v);
+	}
+
+	replace Function of FillStyle is withEffects(Float is brightness, Float is tintShiftDeg, Float is saturationShift){
+		return RadialFill(
+			bounds: bounds,
+			colorA: colorA,
+			colorB: colorB,
+			centerX: centerX,
+			centerY: centerY,
+			blendWidth: blendWidth,
+			reflected: reflected,
+			smooth: smooth,
+			brightness: brightness,
+			tintShiftDeg: tintShiftDeg,
+			saturationShift: saturationShift
+		);
+	}
+
+	replace Function of Map of String to Any is toJsonMap(){
+		local Map of String to Any is m: Map:init();
+		local String is boundsStr: if({ bounds == GradientBounds:CIRCUMSCRIBE }, { 'circumscribe' }, { 'inscribe' });
+		m:set(key: 'mode', value: 'radial');
+		m:set(key: 'bounds', value: boundsStr);
+		m:set(key: 'colorA', value: :colorToJsonMap(c: colorA));
+		m:set(key: 'colorB', value: :colorToJsonMap(c: colorB));
+		m:set(key: 'centerX', value: JsonNumber(rawText: centerX as String, isFloating: true));
+		m:set(key: 'centerY', value: JsonNumber(rawText: centerY as String, isFloating: true));
+		m:set(key: 'blendWidth', value: JsonNumber(rawText: blendWidth as String, isFloating: true));
+		m:set(key: 'reflected', value: JsonBool(value: reflected));
+		m:set(key: 'smooth', value: JsonNumber(rawText: smooth as String, isFloating: true));
+		m:set(key: 'brightness', value: JsonNumber(rawText: brightness as String, isFloating: true));
+		m:set(key: 'tintShiftDeg', value: JsonNumber(rawText: tintShiftDeg as String, isFloating: true));
+		m:set(key: 'saturationShift', value: JsonNumber(rawText: saturationShift as String, isFloating: true));
+		return m;
+	}
+
+	replace Function is renderRows(
+		Int is pixelsPtr, Int is strideW,
+		Int is x, Int is y, Int is w, Int is h,
+		Int is yStart, Int is yEnd,
+		Int is cX0, Int is cY0, Int is cX1, Int is cY1,
+		Int is r
+	){
+		local Float is halfW: (w as Float) * 0.5;
+		local Float is halfH: (h as Float) * 0.5;
+		local Float is cx: (x as Float) + halfW;
+		local Float is cy: (y as Float) + halfH;
+		local Float is rf: r as Float;
+		local Float is wf: w as Float;
+		local Float is hf: h as Float;
+		local Float is b: Color:clamp01(v: blendWidth);
+		local Float is lo: if({ b > 0.5 }, { (b - 0.5) * 2.0 }, { 0.0 });
+		local Float is hi: if({ b > 0.5 }, { 1.0 }, { b * 2.0 });
+		local Float is spanR: if({ hi - lo < 0.001 }, { 0.001 }, { hi - lo });
+		local Float is radMaxD: 0.5;
+		if({ bounds == GradientBounds:CIRCUMSCRIBE }, {
+			local Float is mx: if({ centerX > 1.0 - centerX }, { centerX }, { 1.0 - centerX });
+			local Float is my: if({ centerY > 1.0 - centerY }, { centerY }, { 1.0 - centerY });
+			radMaxD: sqrt(value: mx * mx + my * my);
+			if({ radMaxD < 0.001 }, { radMaxD: 0.001; });
+		});
+		local Float is sm: Color:clamp01(v: smooth);
+		local Boolean is useQuant: sm < 0.99;
+		local Int is qSteps: 2 + (((sm * sm) * 254.0 + 0.5) as Int);
+		local Float is qMaxIdx: (qSteps - 1) as Float;
+		local Boolean is fastFx: tintShiftDeg == 0.0 && saturationShift == 0.0;
+		local Int is aR: colorA:red();
+		local Int is aG: colorA:green();
+		local Int is aB: colorA:blue();
+		local Int is aA: colorA:alpha();
+		local Int is bR: colorB:red();
+		local Int is bG: colorB:green();
+		local Int is bB: colorB:blue();
+		local Int is bA: colorB:alpha();
+
+		local Boolean is useRadialSimd: Cpu:hasSimd() && fastFx && b > 0.001 && b < 0.999 && (cX1 - cX0) >= 4;
+		local Int is simdScratch: 0;
+		local Int is sDx: 0;
+		local Int is sDy2: 0;
+		local Int is sDist: 0;
+		local Int is sLo: 0;
+		local Int is sT: 0;
+		local Float is invWf: 1.0 / wf;
+		local Float is invRadMaxD: 1.0 / radMaxD;
+		local Float is invSpanR: 1.0 / spanR;
+		if({ useRadialSimd }, {
+			simdScratch: Mem:alloc(bytes: 160);
+			sDx: simdScratch;
+			sDy2: simdScratch + 32;
+			sDist: simdScratch + 64;
+			sLo: simdScratch + 96;
+			sT: simdScratch + 128;
+			Simd:fill4(dst: sLo, val: lo);
+		});
+
+		local Int is py: yStart;
+		while({ py < yEnd }, {
+			local Float is v: ((py - y) as Float + 0.5) / hf;
+			local Int is inX0: cX0;
+			local Int is inX1: cX1;
+			if({ r > 0 && (py < y + r || py >= y + h - r) }, {
+				if({ x + r > inX0 }, { inX0: x + r; });
+				if({ x + w - r < inX1 }, { inX1: x + w - r; });
+			});
+			if({ useRadialSimd }, {
+				local Float is dyRow: v - centerY;
+				Simd:fill4(dst: sDy2, val: dyRow * dyRow);
+			});
+			local Int is px: cX0;
+			while({ px < cX1 }, {
+				if({ useRadialSimd && px >= inX0 && px + 4 <= inX1 }, {
+					local Float is dx0: ((px - x) as Float + 0.5) * invWf - centerX;
+					Mem:storeF64(ptr: sDx, byteOffset: 0, val: dx0);
+					Mem:storeF64(ptr: sDx, byteOffset: 8, val: dx0 + invWf);
+					Mem:storeF64(ptr: sDx, byteOffset: 16, val: dx0 + invWf * 2.0);
+					Mem:storeF64(ptr: sDx, byteOffset: 24, val: dx0 + invWf * 3.0);
+					Simd:mul4(dst: sDist, a: sDx, b: sDx);
+					Simd:add4(dst: sDist, a: sDist, b: sDy2);
+					Simd:sqrt4(dst: sDist, a: sDist);
+					Simd:scale4(dst: sDist, a: sDist, scalar: invRadMaxD);
+					Simd:sub4(dst: sT, a: sDist, b: sLo);
+					Simd:scale4(dst: sT, a: sT, scalar: invSpanR);
+					Simd:clamp4(dst: sT, a: sT, lo: 0.0, hi: 1.0);
+					local Int is lane: 0;
+					while({ lane < 4 }, {
+						local Float is tl: Mem:loadF64(ptr: sT, byteOffset: lane * 8);
+						if({ reflected }, { tl: 1.0 - tl; });
+						if({ useQuant }, {
+							local Int is qi: ((tl * qMaxIdx) + 0.5) as Int;
+							tl: (qi as Float) / qMaxIdx;
+						});
+						:blendFastFxPixel(pixelsPtr: pixelsPtr, strideW: strideW, px: px + lane, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, aR: aR, aG: aG, aB: aB, aA: aA, bR: bR, bG: bG, bB: bB, bA: bA, bri: brightness, t: tl, cov: 1.0);
+						lane: lane + 1;
+					});
+					px: px + 4;
+				}, {
+				local Float is cov: 1.0;
+				if({ r > 0 }, {
+					local Float is sd: :roundBoxSd(px: (px as Float) + 0.5, py: (py as Float) + 0.5, cx: cx, cy: cy, halfW: halfW, halfH: halfH, r: rf);
+					cov: Math:clamp01(val: 0.5 - sd);
+				});
+				if({ cov > 0.0 }, {
+					local Float is u: ((px - x) as Float + 0.5) / wf;
+					if({ fastFx }, {
+						local Float is dx: u - centerX;
+						local Float is dy: v - centerY;
+						local Float is dist: sqrt(value: dx * dx + dy * dy) / radMaxD;
+						local Float is t: 0.0;
+						if({ b <= 0.001 }, {
+							t: if({ dist <= 0.001 }, { 0.0 }, { 1.0 });
+						}, {
+						if({ b >= 0.999 }, {
+							t: 0.0;
+						}, {
+							t: Color:clamp01(v: (dist - lo) / spanR);
+						}); });
+						if({ reflected }, { t: 1.0 - t; });
+						if({ useQuant }, {
+							local Int is qi: ((t * qMaxIdx) + 0.5) as Int;
+							t: (qi as Float) / qMaxIdx;
+						});
+						:blendFastFxPixel(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, aR: aR, aG: aG, aB: aB, aA: aA, bR: bR, bG: bG, bB: bB, bA: bA, bri: brightness, t: t, cov: cov);
+					}, {
+						local Color is c: :sampleAt(u: u, v: v);
+						local Int is ab: (((c:alpha() as Float) * cov) + 0.5) as Int;
+						:blendDirect(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: c:red(), srcG: c:green(), srcB: c:blue(), srcA: ab);
+					});
+				});
+				px: px + 1;
+				});
+			});
+			py: py + 1;
+		});
+		if({ simdScratch != 0 }, {
+			Mem:free(ptr: simdScratch);
+		});
+	}
+}

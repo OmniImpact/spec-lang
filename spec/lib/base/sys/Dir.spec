@@ -11,6 +11,7 @@ Class is Dir{
 		['base', 'sys', as Conditional()],
 		['base', 'sys', as Loops()],
 		['base', 'sys', as Mem()],
+		['base', 'sys', FileInfo],
 		['base', 'sysinternal', Dir]
 	];
 
@@ -138,5 +139,36 @@ Class is Dir{
 		local Int is pc: :cstrOf(s: path);
 		if({ pc == 0 }, { return false; });
 		return base:sysinternal:Dir:pal_dir_rmdir(path_cstr: pc);
+	}
+
+	## Queries full metadata (`size`, `modifiedNs`, `createdNs`, `ownerUid`/`ownerName`, etc.) for [path].
+	Function of FileInfo is fileInfo(String is path){
+		local FileInfo is info: FileInfo(path: path);
+		local Int is pc: :cstrOf(s: path);
+		if({ pc == 0 }, { return info; });
+		local Int is buf: Mem:alloc(bytes: 64);
+		local Boolean is ok: base:sysinternal:Dir:pal_file_stat_cstr(path_cstr: pc, out_buf_addr: buf);
+		if({ ok }, {
+			info:exists: Mem:loadI64(ptr: buf, byteOffset: 0) != 0;
+			info:isDir: Mem:loadI64(ptr: buf, byteOffset: 8) != 0;
+			info:size: Mem:loadI64(ptr: buf, byteOffset: 16);
+			info:modifiedNs: Mem:loadI64(ptr: buf, byteOffset: 24);
+			info:createdNs: Mem:loadI64(ptr: buf, byteOffset: 32);
+			info:ownerUid: Mem:loadI64(ptr: buf, byteOffset: 40);
+			info:ownerGid: Mem:loadI64(ptr: buf, byteOffset: 48);
+			info:mode: Mem:loadI64(ptr: buf, byteOffset: 56);
+			local Int is nameBuf: Mem:alloc(bytes: 256);
+			local Int is uLen: base:sysinternal:Dir:pal_uid_name(uid: info:ownerUid, out_buf_addr: nameBuf, cap: 256);
+			if({ uLen > 0 }, {
+				info:ownerName: Mem:strFromBytes(srcAddr: nameBuf, len: uLen);
+			});
+			local Int is gLen: base:sysinternal:Dir:pal_gid_name(gid: info:ownerGid, out_buf_addr: nameBuf, cap: 256);
+			if({ gLen > 0 }, {
+				info:groupName: Mem:strFromBytes(srcAddr: nameBuf, len: gLen);
+			});
+			Mem:free(ptr: nameBuf);
+		});
+		Mem:free(ptr: buf);
+		return info;
 	}
 }

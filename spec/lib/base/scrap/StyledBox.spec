@@ -13,7 +13,8 @@ Class of SewNode is StyledBox{
 		['base', 'fabric', LineStyle],
 		['base', 'fabric', BorderStyleBox],
 		['base', 'fabric', StrokeStyle],
-		['base', 'fabric', FillStyle]
+		['base', 'fabric', FillStyle],
+		['base', 'fabric', SolidFill]
 	];
 
 	String is label: '';
@@ -30,7 +31,7 @@ Class of SewNode is StyledBox{
 	Float is innerShadowOffsetYPt: 0.0;
 	Float is innerShadowBlurPt: 0.0;
 	Int is innerShadowAlpha: 96;
-	FillStyle is fillStyle: FillStyle();
+	FillStyle is fillStyle: SolidFill();
 	Boolean is useCustomFill: false;
 	Float is minWidthPt: 96.0;
 	Float is minHeightPt: 52.0;

@@ -22,7 +22,12 @@ Class is Theme{
 		['base', 'fabric', StrokeStyle],
 		['base', 'fabric', FillMode],
 		['base', 'fabric', GradientBounds],
-		['base', 'fabric', FillStyle]
+		['base', 'fabric', FillStyle],
+		['base', 'fabric', FillStyleParams],
+		['base', 'fabric', as FillStyleRegistry()],
+		['base', 'fabric', SolidFill],
+		['base', 'fabric', LinearFill],
+		['base', 'fabric', PerlinFill]
 	];
 
 	## Baseline theme colors
@@ -53,8 +58,8 @@ Class is Theme{
 	Int is customPanelBorderColor: 0;
 	Int is customDividerColor: 0;
 	Int is customButtonBorderColor: 0;
-	FillStyle is surfaceFill: FillStyle();
-	FillStyle is buttonFill: FillStyle();
+	FillStyle is surfaceFill: SolidFill();
+	FillStyle is buttonFill: SolidFill();
 	Boolean is customSurfaceFill: false;
 	Boolean is customButtonFill: false;
 	Float is hoverBrightness: 0.08;
@@ -152,20 +157,22 @@ Class is Theme{
 	}
 
 	held Function of Array of ThemePreset is presets(){
-		return Array([ThemePreset:LIGHT, ThemePreset:DARK]);
+		return Array([ThemePreset:LIGHT, ThemePreset:DARK, ThemePreset:MARBLE]);
 	}
 
 	held Function of String is presetLabel(ThemePreset is preset){
 		return Conditional:match(on: preset, when: [
 			ThemePreset:LIGHT: { 'Light' },
-			ThemePreset:DARK: { 'Dark' }
+			ThemePreset:DARK: { 'Dark' },
+			ThemePreset:MARBLE: { 'Marble' }
 		]);
 	}
 
 	held Function of String is presetId(ThemePreset is preset){
 		return Conditional:match(on: preset, when: [
 			ThemePreset:LIGHT: { 'light' },
-			ThemePreset:DARK: { 'dark' }
+			ThemePreset:DARK: { 'dark' },
+			ThemePreset:MARBLE: { 'marble' }
 		]);
 	}
 
@@ -174,7 +181,13 @@ Class is Theme{
 		return Conditional:if(
 			check: { low == 'light' || low == 'light_grayscale' },
 			then: { ThemePreset:LIGHT },
-			else: { ThemePreset:DARK }
+			else: {
+				Conditional:if(
+					check: { low == 'marble' },
+					then: { ThemePreset:MARBLE },
+					else: { ThemePreset:DARK }
+				)
+			}
 		);
 	}
 
@@ -643,19 +656,13 @@ Class is Theme{
 		:deriveColors();
 	}
 
-	Function of FillStyle is resolveButtonFill(Boolean is enabled, Boolean is selected, Boolean is hovered, Boolean is focused: false){
-		if({ !enabled }, {
-			return FillStyle(mode: FillMode:SOLID, colorA: Color:fromArgb(argb: toolbarBg));
-		});
-		local FillStyle is baseFill: if({ customButtonFill }, { buttonFill }, {
-			FillStyle(mode: FillMode:SOLID, colorA: Color:fromArgb(argb: menuBg))
-		});
+	local Function of FillStyle is applyStateEffects(FillStyle is baseFill, Boolean is selected, Boolean is hovered, Boolean is focused){
 		if({ !selected && !hovered && !focused }, {
 			return baseFill;
 		});
-		local Float is bri: baseFill:brightness;
-		local Float is tint: baseFill:tintShiftDeg;
-		local Float is sat: baseFill:saturationShift;
+		local Float is bri: baseFill:effectBrightness();
+		local Float is tint: baseFill:effectTintShiftDeg();
+		local Float is sat: baseFill:effectSaturationShift();
 		if({ selected }, {
 			bri: bri + selectedBrightness;
 			tint: tint + selectedTintShiftDeg;
@@ -671,36 +678,33 @@ Class is Theme{
 			tint: tint + hoverTintShiftDeg;
 			sat: sat + hoverSaturationShift;
 		});
-		return FillStyle(
-			mode: baseFill:mode,
-			bounds: baseFill:bounds,
-			colorA: baseFill:colorA,
-			colorB: baseFill:colorB,
-			centerX: baseFill:centerX,
-			centerY: baseFill:centerY,
-			angleDeg: baseFill:angleDeg,
-			blendWidth: baseFill:blendWidth,
-			reflected: baseFill:reflected,
-			brightness: bri,
-			tintShiftDeg: tint,
-			saturationShift: sat
-		);
+		return baseFill:withEffects(brightness: bri, tintShiftDeg: tint, saturationShift: sat);
+	}
+
+	Function of FillStyle is resolveButtonFill(Boolean is enabled, Boolean is selected, Boolean is hovered, Boolean is focused: false){
+		if({ !enabled }, {
+			return SolidFill(colorA: Color:fromArgb(argb: toolbarBg));
+		});
+		local FillStyle is baseFill: if({ customButtonFill }, { buttonFill }, {
+			SolidFill(colorA: Color:fromArgb(argb: menuBg))
+		});
+		return :applyStateEffects(baseFill: baseFill, selected: selected, hovered: hovered, focused: focused);
 	}
 
 	## Resolves animated button fill using continuous [hoverT] and [pressT] in 0..1.
 	Function of FillStyle is resolveButtonFillAnimated(Boolean is enabled, Boolean is selected, Float is hoverT, Float is pressT: 0.0, Boolean is focused: false){
 		if({ !enabled }, {
-			return FillStyle(mode: FillMode:SOLID, colorA: Color:fromArgb(argb: toolbarBg));
+			return SolidFill(colorA: Color:fromArgb(argb: toolbarBg));
 		});
 		local FillStyle is baseFill: if({ customButtonFill }, { buttonFill }, {
-			FillStyle(mode: FillMode:SOLID, colorA: Color:fromArgb(argb: menuBg))
+			SolidFill(colorA: Color:fromArgb(argb: menuBg))
 		});
 		if({ !selected && !focused && hoverT <= 0.001 && pressT <= 0.001 }, {
 			return baseFill;
 		});
-		local Float is bri: baseFill:brightness;
-		local Float is tint: baseFill:tintShiftDeg;
-		local Float is sat: baseFill:saturationShift;
+		local Float is bri: baseFill:effectBrightness();
+		local Float is tint: baseFill:effectTintShiftDeg();
+		local Float is sat: baseFill:effectSaturationShift();
 		if({ selected }, {
 			bri: bri + selectedBrightness;
 			tint: tint + selectedTintShiftDeg;
@@ -719,32 +723,20 @@ Class is Theme{
 		if({ pressT > 0.001 }, {
 			bri: bri - 0.08 * pressT;
 		});
-		return FillStyle(
-			mode: baseFill:mode,
-			bounds: baseFill:bounds,
-			colorA: baseFill:colorA,
-			colorB: baseFill:colorB,
-			centerX: baseFill:centerX,
-			centerY: baseFill:centerY,
-			angleDeg: baseFill:angleDeg,
-			blendWidth: baseFill:blendWidth,
-			reflected: baseFill:reflected,
-			brightness: bri,
-			tintShiftDeg: tint,
-			saturationShift: sat
-		);
+		return baseFill:withEffects(brightness: bri, tintShiftDeg: tint, saturationShift: sat);
 	}
 
 	## Resolves the fill style for a tab item, keeping the active tab elevated/brighter
-	## and inactive tabs recessed in both light and dark themes.
+	## and inactive tabs recessed in both light and dark themes while sharing the same fill style.
 	Function of FillStyle is resolveTabFill(Boolean is active, Boolean is hovered: false){
-		if({ background:isLight() }, {
-			if({ active }, {
-				return if({ customSurfaceFill }, { surfaceFill }, { FillStyle(mode: FillMode:SOLID, colorA: surface) });
-			});
-			return :resolveButtonFill(enabled: true, selected: true, hovered: hovered);
+		local Boolean is isLight: background:isLight();
+		local FillStyle is baseFill: if({ customButtonFill }, { buttonFill }, {
+			if({ customSurfaceFill }, { surfaceFill }, {
+				if({ isLight }, { SolidFill(colorA: surface) }, { SolidFill(colorA: Color:fromArgb(argb: menuBg)) })
+			})
 		});
-		return :resolveButtonFill(enabled: true, selected: active, hovered: hovered);
+		local Boolean is useSelectedFx: if({ isLight }, { !active }, { active });
+		return :applyStateEffects(baseFill: baseFill, selected: useSelectedFx, hovered: hovered, focused: false);
 	}
 
 	Function of Int is linePx(Float is scaleFactor: 1.0){
@@ -760,65 +752,140 @@ Class is Theme{
 	}
 
 	Function is applyPreset(ThemePreset is preset){
-		if({ preset == ThemePreset:LIGHT }, {
-			:background: Color(r: 255, g: 255, b: 255, a: 255);
-			:surface: Color(r: 238, g: 238, b: 238, a: 255);
-			:primary: Color(r: 28, g: 28, b: 28, a: 255);
-			:secondary: Color(r: 96, g: 96, b: 96, a: 255);
-			:accent: Color(r: 40, g: 40, b: 40, a: 255);
-			:highlight: Color(r: 156, g: 156, b: 156, a: 255);
-			:detail: Color(r: 201, g: 201, b: 201, a: 255);
-			:positive: Color(r: 46, g: 125, b: 50, a: 255);
-			:negative: Color(r: 198, g: 40, b: 40, a: 255);
-			:neutral: Color(r: 115, g: 115, b: 115, a: 255);
-		}, {
-			:background: Color(r: 28, g: 28, b: 28, a: 255);
-			:surface: Color(r: 41, g: 41, b: 41, a: 255);
-			:primary: Color(r: 235, g: 235, b: 235, a: 255);
-			:secondary: Color(r: 152, g: 152, b: 152, a: 255);
-			:accent: Color(r: 85, g: 85, b: 85, a: 255);
-			:highlight: Color(r: 130, g: 130, b: 130, a: 255);
-			:detail: Color(r: 76, g: 76, b: 76, a: 255);
-			:positive: Color(r: 76, g: 175, b: 80, a: 255);
-			:negative: Color(r: 239, g: 83, b: 80, a: 255);
-			:neutral: Color(r: 146, g: 152, b: 166, a: 255);
-		});
-		:customMetrics: false;
+		Conditional:match(on: preset, when: [
+			ThemePreset:LIGHT: {
+				:background: Color(r: 255, g: 255, b: 255, a: 255);
+				:surface: Color(r: 238, g: 238, b: 238, a: 255);
+				:primary: Color(r: 28, g: 28, b: 28, a: 255);
+				:secondary: Color(r: 96, g: 96, b: 96, a: 255);
+				:accent: Color(r: 40, g: 40, b: 40, a: 255);
+				:highlight: Color(r: 156, g: 156, b: 156, a: 255);
+				:detail: Color(r: 201, g: 201, b: 201, a: 255);
+				:positive: Color(r: 46, g: 125, b: 50, a: 255);
+				:negative: Color(r: 198, g: 40, b: 40, a: 255);
+				:neutral: Color(r: 115, g: 115, b: 115, a: 255);
+			},
+			ThemePreset:DARK: {
+				:background: Color(r: 28, g: 28, b: 28, a: 255);
+				:surface: Color(r: 41, g: 41, b: 41, a: 255);
+				:primary: Color(r: 235, g: 235, b: 235, a: 255);
+				:secondary: Color(r: 152, g: 152, b: 152, a: 255);
+				:accent: Color(r: 85, g: 85, b: 85, a: 255);
+				:highlight: Color(r: 130, g: 130, b: 130, a: 255);
+				:detail: Color(r: 76, g: 76, b: 76, a: 255);
+				:positive: Color(r: 76, g: 175, b: 80, a: 255);
+				:negative: Color(r: 239, g: 83, b: 80, a: 255);
+				:neutral: Color(r: 146, g: 152, b: 166, a: 255);
+			},
+			ThemePreset:MARBLE: {
+				:background: Color(r: 255, g: 255, b: 255, a: 255);
+				:surface: Color(r: 238, g: 238, b: 238, a: 255);
+				:primary: Color(r: 28, g: 28, b: 28, a: 255);
+				:secondary: Color(r: 95, g: 118, b: 141, a: 255);
+				:accent: Color(r: 173, g: 173, b: 173, a: 255);
+				:highlight: Color(r: 197, g: 216, b: 234, a: 255);
+				:detail: Color(r: 215, g: 215, b: 215, a: 255);
+				:positive: Color(r: 46, g: 125, b: 50, a: 255);
+				:negative: Color(r: 198, g: 40, b: 40, a: 255);
+				:neutral: Color(r: 115, g: 115, b: 115, a: 255);
+			}
+		]);
 		:customPanelBorderColor: 0;
 		:customDividerColor: 0;
 		:customButtonBorderColor: 0;
-		:customSurfaceFill: false;
-		:customButtonFill: false;
-		:hoverBrightness: if({ preset == ThemePreset:LIGHT }, { -0.08 }, { 0.12 });
-		:hoverTintShiftDeg: 0.0;
-		:hoverSaturationShift: 0.0;
-		:selectedBrightness: if({ preset == ThemePreset:LIGHT }, { -0.16 }, { 0.22 });
-		:selectedTintShiftDeg: 0.0;
-		:selectedSaturationShift: 0.0;
-		:focusBrightness: if({ preset == ThemePreset:LIGHT }, { -0.10 }, { 0.14 });
-		:focusTintShiftDeg: 0.0;
-		:focusSaturationShift: 0.0;
-		:panelBorderStyle: StrokeStyle:SINGLE;
-		:panelCornerRadiusPt: 0.0;
-		:panelShadowBlurPt: 0.0;
-		:panelShadowOffsetXPt: 0.0;
-		:panelShadowOffsetYPt: 0.0;
-		:panelInnerShadowBlurPt: 0.0;
-		:panelInnerShadowOffsetXPt: 0.0;
-		:panelInnerShadowOffsetYPt: 0.0;
-		:dividerStyle: StrokeStyle:SINGLE;
-		:buttonBorderStyle: StrokeStyle:SINGLE;
-		:buttonCornerRadiusPt: 2.0;
-		:buttonShadowBlurPt: 0.0;
-		:buttonShadowOffsetXPt: 0.0;
-		:buttonShadowOffsetYPt: 0.0;
-		:layeredSurfaceShadow: true;
-		:layeredShadowBlurPt: 0.5;
-		:layeredShadowOffsetXPt: 0.0;
-		:layeredShadowOffsetYPt: 0.5;
-		:layeredShadowSpreadPt: 0.5;
 		:customLayeredShadowColor: false;
 		:layeredShadowColor: 0;
+		if({ preset == ThemePreset:MARBLE }, {
+			:customMetrics: true;
+			:uiScaleFactor: 1.0;
+			:baseTextPt: 10.0;
+			:borderStyle: 'solid';
+			:customSurfaceFill: true;
+			:surfaceFill: LinearFill(
+				bounds: GradientBounds:INSCRIBE,
+				colorA: Color(r: 255, g: 255, b: 255, a: 255),
+				colorB: Color(r: 220, g: 233, b: 251, a: 255),
+				centerX: 0.5,
+				centerY: 0.5,
+				angleDeg: 90.0,
+				blendWidth: 0.5,
+				reflected: false,
+				smooth: 0.5
+			);
+			:customButtonFill: true;
+			:buttonFill: PerlinFill(
+				colorA: Color(r: 244, g: 244, b: 244, a: 255),
+				colorB: Color(r: 206, g: 214, b: 227, a: 255),
+				centerX: 0.5,
+				centerY: 0.5,
+				angleDeg: 35.0,
+				blendWidth: 0.06,
+				smooth: 0.06
+			);
+			:hoverBrightness: -0.16;
+			:hoverTintShiftDeg: 0.0;
+			:hoverSaturationShift: 0.0;
+			:selectedBrightness: -0.01;
+			:selectedTintShiftDeg: 0.0;
+			:selectedSaturationShift: -1.0;
+			:focusBrightness: -0.10;
+			:focusTintShiftDeg: 0.0;
+			:focusSaturationShift: 0.0;
+			:panelBorderStyle: StrokeStyle:GROOVE;
+			:panelBorderThicknessPt: 1.1;
+			:panelCornerRadiusPt: 0.0;
+			:panelShadowBlurPt: 0.0;
+			:panelShadowOffsetXPt: 0.0;
+			:panelShadowOffsetYPt: 0.0;
+			:panelInnerShadowBlurPt: 0.0;
+			:panelInnerShadowOffsetXPt: 0.0;
+			:panelInnerShadowOffsetYPt: 0.0;
+			:dividerStyle: StrokeStyle:SINGLE;
+			:dividerThicknessPt: 0.5;
+			:buttonBorderStyle: StrokeStyle:SINGLE;
+			:buttonBorderThicknessPt: 0.7;
+			:buttonCornerRadiusPt: 7.8;
+			:buttonShadowBlurPt: 0.0;
+			:buttonShadowOffsetXPt: 1.0;
+			:buttonShadowOffsetYPt: 0.8;
+			:layeredSurfaceShadow: true;
+			:layeredShadowBlurPt: 0.5;
+			:layeredShadowOffsetXPt: 0.0;
+			:layeredShadowOffsetYPt: 0.5;
+			:layeredShadowSpreadPt: 0.5;
+		}, {
+			:customMetrics: false;
+			:customSurfaceFill: false;
+			:customButtonFill: false;
+			:hoverBrightness: if({ preset == ThemePreset:LIGHT }, { -0.08 }, { 0.12 });
+			:hoverTintShiftDeg: 0.0;
+			:hoverSaturationShift: 0.0;
+			:selectedBrightness: if({ preset == ThemePreset:LIGHT }, { -0.16 }, { 0.22 });
+			:selectedTintShiftDeg: 0.0;
+			:selectedSaturationShift: 0.0;
+			:focusBrightness: if({ preset == ThemePreset:LIGHT }, { -0.10 }, { 0.14 });
+			:focusTintShiftDeg: 0.0;
+			:focusSaturationShift: 0.0;
+			:panelBorderStyle: StrokeStyle:SINGLE;
+			:panelCornerRadiusPt: 0.0;
+			:panelShadowBlurPt: 0.0;
+			:panelShadowOffsetXPt: 0.0;
+			:panelShadowOffsetYPt: 0.0;
+			:panelInnerShadowBlurPt: 0.0;
+			:panelInnerShadowOffsetXPt: 0.0;
+			:panelInnerShadowOffsetYPt: 0.0;
+			:dividerStyle: StrokeStyle:SINGLE;
+			:buttonBorderStyle: StrokeStyle:SINGLE;
+			:buttonCornerRadiusPt: 2.0;
+			:buttonShadowBlurPt: 0.0;
+			:buttonShadowOffsetXPt: 0.0;
+			:buttonShadowOffsetYPt: 0.0;
+			:layeredSurfaceShadow: true;
+			:layeredShadowBlurPt: 0.5;
+			:layeredShadowOffsetXPt: 0.0;
+			:layeredShadowOffsetYPt: 0.5;
+			:layeredShadowSpreadPt: 0.5;
+		});
 		:deriveTokens();
 	}
 
@@ -853,8 +920,8 @@ Class is Theme{
 		local Boolean is light: background:isLight();
 		windowBg: background:toArgb();
 		surfaceBg: surface:toArgb();
-		local Color is surfBase: if({ customSurfaceFill && surfaceFill:mode != FillMode:SOLID }, {
-			surfaceFill:colorA:mix(other: surfaceFill:colorB, t: 0.5)
+		local Color is surfBase: if({ customSurfaceFill && surfaceFill:fillMode() != FillMode:SOLID }, {
+			surfaceFill:baseColorA():mix(other: surfaceFill:baseColorB(), t: 0.5)
 		}, {
 			surface
 		});
@@ -865,14 +932,14 @@ Class is Theme{
 		menuBg: if({ light }, { background:mix(other: surface, t: 0.65):toArgb() }, { surface:lighten(amount: 0.04):toArgb() });
 		menuBorder: if({ light }, { surface:darken(amount: 0.23):toArgb() }, { highlight:lighten(amount: 0.08):toArgb() });
 		local Color is menuColor: Color:fromArgb(argb: menuBg);
-		local FillStyle is hoverFx: FillStyle(brightness: hoverBrightness, tintShiftDeg: hoverTintShiftDeg, saturationShift: hoverSaturationShift);
-		local FillStyle is selectedFx: FillStyle(brightness: selectedBrightness, tintShiftDeg: selectedTintShiftDeg, saturationShift: selectedSaturationShift);
+		local FillStyle is hoverFx: SolidFill(brightness: hoverBrightness, tintShiftDeg: hoverTintShiftDeg, saturationShift: hoverSaturationShift);
+		local FillStyle is selectedFx: SolidFill(brightness: selectedBrightness, tintShiftDeg: selectedTintShiftDeg, saturationShift: selectedSaturationShift);
 		hoverBg: hoverFx:applyEffects(c: menuColor):toArgb();
 		if({ !customSurfaceFill }, {
-			:surfaceFill: FillStyle(mode: FillMode:SOLID, colorA: surface);
+			:surfaceFill: SolidFill(colorA: surface);
 		});
 		if({ !customButtonFill }, {
-			:buttonFill: FillStyle(mode: FillMode:SOLID, colorA: menuColor);
+			:buttonFill: SolidFill(colorA: menuColor);
 		});
 		activeBg: selectedFx:applyEffects(c: menuColor):toArgb();
 		panelBg: surface:toArgb();
@@ -1018,29 +1085,7 @@ Class is Theme{
 	}
 
 	local Function of Map of String to Any is fillToMap(FillStyle is fs){
-		local Map of String to Any is m: Map:init();
-		local String is modeStr: Conditional:match(on: fs:mode, when: [
-			FillMode:SOLID: { 'solid' },
-			FillMode:LINEAR: { 'linear' },
-			FillMode:RADIAL: { 'radial' }
-		]);
-		local String is boundsStr: Conditional:match(on: fs:bounds, when: [
-			GradientBounds:INSCRIBE: { 'inscribe' },
-			GradientBounds:CIRCUMSCRIBE: { 'circumscribe' }
-		]);
-		m:set(key: 'mode', value: modeStr);
-		m:set(key: 'bounds', value: boundsStr);
-		m:set(key: 'colorA', value: :colorToMap(c: fs:colorA));
-		m:set(key: 'colorB', value: :colorToMap(c: fs:colorB));
-		m:set(key: 'centerX', value: JsonNumber(rawText: fs:centerX as String, isFloating: true));
-		m:set(key: 'centerY', value: JsonNumber(rawText: fs:centerY as String, isFloating: true));
-		m:set(key: 'angleDeg', value: JsonNumber(rawText: fs:angleDeg as String, isFloating: true));
-		m:set(key: 'blendWidth', value: JsonNumber(rawText: fs:blendWidth as String, isFloating: true));
-		m:set(key: 'reflected', value: JsonBool(value: fs:reflected));
-		m:set(key: 'brightness', value: JsonNumber(rawText: fs:brightness as String, isFloating: true));
-		m:set(key: 'tintShiftDeg', value: JsonNumber(rawText: fs:tintShiftDeg as String, isFloating: true));
-		m:set(key: 'saturationShift', value: JsonNumber(rawText: fs:saturationShift as String, isFloating: true));
-		return m;
+		return fs:toJsonMap();
 	}
 
 	local Function of FillStyle is fillFromMap(Json is j, Map of String to Any is obj, String is key, FillStyle is fallback){
@@ -1049,25 +1094,34 @@ Class is Theme{
 		if({ Introspection:typeIdentity(obj: raw) != 'Map' }, { return fallback; });
 		local Map of String to Any is m: raw as Map;
 		local String is modeStr: j:getString(obj: m, key: 'mode', default: 'solid');
-		local FillMode is fm: if({ modeStr == 'linear' }, { FillMode:LINEAR }, {
-			if({ modeStr == 'radial' }, { FillMode:RADIAL }, { FillMode:SOLID })
-		});
 		local String is boundsStr: j:getString(obj: m, key: 'bounds', default: 'inscribe');
 		local GradientBounds is gb: if({ boundsStr == 'circumscribe' }, { GradientBounds:CIRCUMSCRIBE }, { GradientBounds:INSCRIBE });
-		return FillStyle(
-			mode: fm,
+		local Color is ca: :colorFromMap(j: j, obj: m, key: 'colorA', fallback: fallback:baseColorA());
+		local Color is cb: :colorFromMap(j: j, obj: m, key: 'colorB', fallback: fallback:baseColorB());
+		local Float is cx: j:getFloat(obj: m, key: 'centerX', default: 0.5);
+		local Float is cy: j:getFloat(obj: m, key: 'centerY', default: 0.5);
+		local Float is ang: j:getFloat(obj: m, key: 'angleDeg', default: 0.0);
+		local Float is bw: j:getFloat(obj: m, key: 'blendWidth', default: 0.5);
+		local Boolean is refl: j:getBool(obj: m, key: 'reflected', default: false);
+		local Float is sm: j:getFloat(obj: m, key: 'smooth', default: 0.5);
+		local Float is bri: j:getFloat(obj: m, key: 'brightness', default: fallback:effectBrightness());
+		local Float is tint: j:getFloat(obj: m, key: 'tintShiftDeg', default: fallback:effectTintShiftDeg());
+		local Float is sat: j:getFloat(obj: m, key: 'saturationShift', default: fallback:effectSaturationShift());
+		local FillStyleParams is params: FillStyleParams(
 			bounds: gb,
-			colorA: :colorFromMap(j: j, obj: m, key: 'colorA', fallback: fallback:colorA),
-			colorB: :colorFromMap(j: j, obj: m, key: 'colorB', fallback: fallback:colorB),
-			centerX: j:getFloat(obj: m, key: 'centerX', default: fallback:centerX),
-			centerY: j:getFloat(obj: m, key: 'centerY', default: fallback:centerY),
-			angleDeg: j:getFloat(obj: m, key: 'angleDeg', default: fallback:angleDeg),
-			blendWidth: j:getFloat(obj: m, key: 'blendWidth', default: fallback:blendWidth),
-			reflected: j:getBool(obj: m, key: 'reflected', default: fallback:reflected),
-			brightness: j:getFloat(obj: m, key: 'brightness', default: fallback:brightness),
-			tintShiftDeg: j:getFloat(obj: m, key: 'tintShiftDeg', default: fallback:tintShiftDeg),
-			saturationShift: j:getFloat(obj: m, key: 'saturationShift', default: fallback:saturationShift)
+			colorA: ca,
+			colorB: cb,
+			centerX: cx,
+			centerY: cy,
+			angleDeg: ang,
+			blendWidth: bw,
+			reflected: refl,
+			smooth: sm,
+			brightness: bri,
+			tintShiftDeg: tint,
+			saturationShift: sat
 		);
+		return FillStyleRegistry:create(key: modeStr, params: params);
 	}
 
 	## Serializes this theme (colors, fills, state effects, borders, shadows, metrics) to a formatted JSON string.

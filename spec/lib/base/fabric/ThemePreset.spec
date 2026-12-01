@@ -5,5 +5,6 @@ Enum is ThemePreset{
 	replace [String] is namespace: ['base', 'fabric'];
 
 	LIGHT,
-	DARK
+	DARK,
+	MARBLE
 }

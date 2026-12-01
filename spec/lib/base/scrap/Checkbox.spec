@@ -8,7 +8,7 @@ Class of SewNode is Checkbox{
 		['base', 'sys', Conditional],
 		['base', 'suit', KeyCode],
 		['base', 'sew', SewNode],
-		['base', 'fabric', [Color, FillMode, FillStyle, AnimTrack, AnimState]]
+		['base', 'fabric', [Color, FillMode, FillStyle, SolidFill, AnimTrack, AnimState]]
 	];
 
 	Boolean is checked: false;
@@ -148,7 +148,7 @@ Class of SewNode is Checkbox{
 				ctx:fillRoundRectStyled(
 					x: ix, y: iy, w: innerPx, h: innerPx,
 					radius: innerRad,
-					fill: FillStyle(mode: FillMode:SOLID, colorA: Color:fromArgb(argb: ckCol))
+					fill: SolidFill(colorA: Color:fromArgb(argb: ckCol))
 				);
 			});
 		});

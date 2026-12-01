@@ -8,7 +8,7 @@ Class of SewNode is RadioButton{
 		['base', 'sys', Conditional],
 		['base', 'suit', KeyCode],
 		['base', 'sew', SewNode],
-		['base', 'fabric', [Color, FillMode, FillStyle, AnimTrack, AnimState]]
+		['base', 'fabric', [Color, FillMode, FillStyle, SolidFill, AnimTrack, AnimState]]
 	];
 
 	Boolean is selected: false;
@@ -138,7 +138,7 @@ Class of SewNode is RadioButton{
 				ctx:fillRoundRectStyled(
 					x: dx, y: dy, w: dotPx, h: dotPx,
 					radius: dotPx / 2,
-					fill: FillStyle(mode: FillMode:SOLID, colorA: Color:fromArgb(argb: dotCol))
+					fill: SolidFill(colorA: Color:fromArgb(argb: dotCol))
 				);
 			});
 		});
