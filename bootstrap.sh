@@ -23,7 +23,8 @@ CLANG_BIN="${CLANG:-clang}"
 DRIVER="spec/base/compiler/driver/Driver.spec"
 
 EXTRA_LIBS=""
-case "$(uname -s)" in
+OS_NAME="$(uname -s)"
+case "$OS_NAME" in
 	MINGW*|MSYS*|CYGWIN*)
 		CUR_DRIVE="$(pwd | cut -d/ -f2)"
 		mkdir -p "/${CUR_DRIVE}/tmp" /tmp /c/tmp /d/tmp 2>/dev/null || true
@@ -39,6 +40,87 @@ case "$(uname -s)" in
 		EXTRA_LIBS="-ldl -no-pie"
 		;;
 esac
+
+suggest_install() {
+	echo "" >&2
+	echo "Suggested installation:" >&2
+	case "$OS_NAME" in
+		Linux*)
+			if command -v apt-get >/dev/null 2>&1; then
+				echo "  sudo apt-get update && sudo apt-get install -y clang libc6-dev diffutils" >&2
+			elif command -v dnf >/dev/null 2>&1; then
+				echo "  sudo dnf install -y clang glibc-devel diffutils" >&2
+			elif command -v yum >/dev/null 2>&1; then
+				echo "  sudo yum install -y clang glibc-devel diffutils" >&2
+			elif command -v pacman >/dev/null 2>&1; then
+				echo "  sudo pacman -S --needed clang base-devel diffutils" >&2
+			elif command -v zypper >/dev/null 2>&1; then
+				echo "  sudo zypper install -y clang glibc-devel diffutils" >&2
+			elif command -v apk >/dev/null 2>&1; then
+				echo "  sudo apk add clang musl-dev diffutils" >&2
+			else
+				echo "  Install 'clang', C development headers/libraries (libc/pthread), and 'diffutils' using your distribution's package manager." >&2
+			fi
+			;;
+		Darwin*)
+			echo "  xcode-select --install" >&2
+			echo "  # Or with Homebrew: brew install llvm diffutils" >&2
+			;;
+		MINGW*|MSYS*|CYGWIN*)
+			if command -v pacman >/dev/null 2>&1; then
+				echo "  pacman -S --needed mingw-w64-ucrt-x86_64-clang mingw-w64-ucrt-x86_64-gcc-libs diffutils" >&2
+				echo "  # (Or mingw-w64-x86_64-clang if using the MINGW64 environment)" >&2
+			else
+				echo "  Install MSYS2 (https://www.msys2.org/) and run inside an MSYS2/MINGW64/UCRT64 shell:" >&2
+				echo "    pacman -S --needed mingw-w64-ucrt-x86_64-clang diffutils" >&2
+			fi
+			;;
+		*)
+			echo "  Install '${CLANG_BIN}', C/pthread development headers, and 'cmp' or 'diff' for your OS (${OS_NAME})." >&2
+			;;
+	esac
+}
+
+check_dependencies() {
+	local missing=()
+
+	if ! command -v "${CLANG_BIN}" >/dev/null 2>&1; then
+		missing+=("${CLANG_BIN} (LLVM C/IR compiler)")
+	else
+		local probe_c="/tmp/spec_dep_probe_$$.c"
+		local probe_bin="/tmp/spec_dep_probe_$$"
+		cat > "$probe_c" <<'EOF'
+#include <stdio.h>
+#include <math.h>
+#include <pthread.h>
+int main(void) { return 0; }
+EOF
+		if ! "${CLANG_BIN}" -O0 "$probe_c" -o "$probe_bin" -pthread -lm ${EXTRA_LIBS} >/dev/null 2>&1; then
+			missing+=("C/pthread/system development headers or libraries required by ${CLANG_BIN}")
+		fi
+		rm -f "$probe_c" "$probe_bin"
+	fi
+
+	if ! command -v cmp >/dev/null 2>&1 && ! command -v diff >/dev/null 2>&1; then
+		if ! command -v wc >/dev/null 2>&1 || ! command -v sha256sum >/dev/null 2>&1; then
+			missing+=("cmp or diff (diffutils) for fixed-point seed verification")
+		fi
+	fi
+
+	if [ "${#missing[@]}" -gt 0 ]; then
+		echo "Error: Missing required bootstrap dependencies for ${OS_NAME}:" >&2
+		for dep in "${missing[@]}"; do
+			echo "  - ${dep}" >&2
+		done
+		suggest_install
+		echo "" >&2
+		echo "Exiting without modifying the workspace." >&2
+		exit 1
+	fi
+}
+
+check_dependencies
+mkdir -p bin
 
 file_cmp() {
 	if command -v cmp >/dev/null 2>&1; then
