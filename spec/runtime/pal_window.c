@@ -778,13 +778,6 @@ static const struct spec_wl_keyboard_listener _spec_kb_listener = {
 };
 
 static long long _spec_effective_scale_milli(SpecWaylandWindow* w) {
-    const char* env = getenv("SPEC_UI_SCALE");
-    if (!env || !*env) env = getenv("GDK_SCALE");
-    if (!env || !*env) env = getenv("QT_SCALE_FACTOR");
-    if (env && *env) {
-        double v = atof(env);
-        if (v > 0.25 && v < 8.0) return (long long)(v * 1000.0 + 0.5);
-    }
     if (!w) return 1000;
     if (w->fractional_scale_120 > 0) {
         return ((long long)w->fractional_scale_120 * 1000LL + 60LL) / 120LL;
@@ -1834,8 +1827,17 @@ long long spec_pal_window_dpi(long long handle) {
 }
 
 long long spec_pal_window_scale_milli(long long handle) {
+    const char* env = getenv("SPEC_UI_SCALE");
+    if (!env || !*env) env = getenv("GDK_SCALE");
+    if (!env || !*env) env = getenv("QT_SCALE_FACTOR");
+    if (env && *env) {
+        double v = atof(env);
+        if (v > 0.25 && v < 8.0) return (long long)(v * 1000.0 + 0.5);
+    }
     SpecWaylandWindow* w = _spec_get_window(handle);
-    return _spec_effective_scale_milli(w);
+    long long d = _spec_effective_dpi(w);
+    if (d <= 0) d = 96;
+    return (d * 1000LL + 36LL) / 72LL;
 }
 
 long long spec_pal_window_poll_timeout(long long handle, long long timeout_ms) {
