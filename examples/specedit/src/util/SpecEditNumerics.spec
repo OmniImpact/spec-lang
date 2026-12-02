@@ -9,8 +9,8 @@ Class is SpecEditNumerics{
 	];
 
 	## Main editor workspace layout
-	held Float is FILE_TREE_WIDTH_PT: 220.0;
-	held Float is FILE_TREE_MIN_WIDTH_PT: 140.0;
+	held Float is FILE_TREE_WIDTH_PT: 132.0;
+	held Float is FILE_TREE_MIN_WIDTH_PT: 100.0;
 	held Float is FILE_TREE_MAX_WIDTH_PT: 480.0;
 	held Float is EDITOR_MIN_WIDTH_PT: 200.0;
 	held Float is SPLIT_SPACING_PT: 6.0;

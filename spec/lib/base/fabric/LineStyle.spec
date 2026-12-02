@@ -12,12 +12,15 @@ Class is LineStyle{
 	Boolean is hasWidth: false;
 	Color is lineColor: Color(r: 120, g: 130, b: 150);
 	Boolean is hasColor: false;
+	Color is secondaryColor: Color(r: 0, g: 0, b: 0, a: 0);
+	Boolean is hasSecondaryColor: false;
 	StrokeStyle is style: StrokeStyle:SINGLE;
 	Boolean is hasStyle: false;
 
 	replace Function is init(
 		Float is widthPt: -1.0,
 		Color is color: Color(r: 0, g: 0, b: 0, a: 0),
+		Color is secondaryColor: Color(r: 0, g: 0, b: 0, a: 0),
 		StrokeStyle is style: StrokeStyle:SINGLE,
 		Boolean is hasStyle: false
 	){
@@ -35,6 +38,13 @@ Class is LineStyle{
 			:lineColor: Color(r: 120, g: 130, b: 150);
 			:hasColor: false;
 		});
+		if({ secondaryColor:alpha() > 0 }, {
+			:secondaryColor: secondaryColor;
+			:hasSecondaryColor: true;
+		}, {
+			:secondaryColor: Color(r: 0, g: 0, b: 0, a: 0);
+			:hasSecondaryColor: false;
+		});
 		:style: style;
 		:hasStyle: hasStyle || style != StrokeStyle:SINGLE;
 	}
@@ -50,5 +60,11 @@ Class is LineStyle{
 	}
 	Function of Boolean is isColorSet(){
 		return :hasColor;
+	}
+	Function of Color is getSecondaryColor(){
+		return :secondaryColor;
+	}
+	Function of Boolean is isSecondaryColorSet(){
+		return :hasSecondaryColor;
 	}
 }

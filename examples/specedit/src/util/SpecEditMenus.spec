@@ -1,234 +1,205 @@
 #! Package specedit:util
-#! Concise factory helpers for SpecEdit menu bars, toggles, and context-menu items.
+#! Concise factory helpers for SpecEdit [MenuBar] entries and menus.
 
 Class is SpecEditMenus{
 	replace [String] is namespace: ['specedit', 'util'];
 
 	replace [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'scrap', 'menu', MenuConfig],
-		['base', 'scrap', 'menu', MenuItemConfig],
-		['base', 'scrap', 'menu', MenuItemKind],
-		['base', 'scrap', 'toolbar', ToolbarConfig],
-		['specedit', 'util', EditorIcons],
+		['base', 'scrap', [MenuEntry, MenuEntryKind]],
 		['specedit', 'util', SpecEditStrings]
 	];
 
-	## Returns a placeholder [MenuItemConfig] for class field initialization.
-	held Function of MenuItemConfig is emptyItem(){
-		return MenuItemConfig(id: '', label: '');
+	## Returns a placeholder [MenuEntry] for class field initialization.
+	held Function of MenuEntry is emptyItem(){
+		return MenuEntry(label: '');
 	}
 
-	## Returns a placeholder [MenuConfig] for class field initialization.
-	held Function of MenuConfig is emptyMenu(){
-		return MenuConfig(id: '', label: '');
-	}
-
-	## Returns an empty [ToolbarConfig] placeholder for class field initialization.
-	held Function of ToolbarConfig is emptyToolbar(){
-		return ToolbarConfig();
-	}
-
-	## Builds a standard clickable [MenuItemConfig].
-	held Function of MenuItemConfig is action(
-		String is id,
+	## Builds a standard clickable [MenuEntry].
+	held Function of MenuEntry is action(
 		String is label,
-		String is iconSvg: '',
+		String is shortcut: '',
 		Boolean is enabled: true,
-		Function is onClick: local Function(){}
+		Function is onSelect: local Function(){}
 	){
-		return MenuItemConfig(id: id, label: label, iconSvg: iconSvg, enabled: enabled, onClick: onClick);
+		return MenuEntry(label: label, shortcut: shortcut, enabled: enabled, onSelect: onSelect);
 	}
 
-	## Builds a menu separator [MenuItemConfig].
-	held Function of MenuItemConfig is separator(){
-		return MenuItemConfig(id: '__sep__', label: '', enabled: false, kind: MenuItemKind:SEPARATOR);
+	## Builds a menu separator [MenuEntry].
+	held Function of MenuEntry is separator(){
+		return MenuEntry(kind: MenuEntryKind:SEPARATOR);
 	}
 
-	## Builds a checkable toggle [MenuItemConfig].
-	held Function of MenuItemConfig is toggle(
-		String is id,
+	## Builds a checkable toggle [MenuEntry].
+	held Function of MenuEntry is toggle(
 		String is label,
 		Boolean is checked: false,
-		Function is onClick: local Function(){}
+		String is shortcut: '',
+		Function is onSelect: local Function(){}
 	){
-		return MenuItemConfig(id: id, label: label, checked: checked, kind: MenuItemKind:TOGGLE, onClick: onClick);
+		return MenuEntry(label: label, kind: MenuEntryKind:TOGGLE, checked: checked, shortcut: shortcut, onSelect: onSelect);
 	}
 
-	## Builds a checkable radio [MenuItemConfig].
-	held Function of MenuItemConfig is radio(
-		String is id,
+	## Builds a checkable radio [MenuEntry].
+	held Function of MenuEntry is radio(
 		String is label,
 		Boolean is checked: false,
-		Function is onClick: local Function(){}
+		Function is onSelect: local Function(){}
 	){
-		return MenuItemConfig(id: id, label: label, checked: checked, kind: MenuItemKind:RADIO, onClick: onClick);
+		return MenuEntry(label: label, kind: MenuEntryKind:RADIO, checked: checked, onSelect: onSelect);
 	}
 
-	## Builds a top-level [MenuConfig] containing [items].
-	held Function of MenuConfig is menu(
-		String is id,
+	## Builds a top-level [MenuEntry] menu containing [items].
+	held Function of MenuEntry is menu(
 		String is label,
-		Boolean is visible: true,
-		Array of MenuItemConfig is items: Array()
+		String is shortcut: '',
+		Array of MenuEntry is items: Array()
 	){
-		return MenuConfig(id: id, label: label, visible: visible, items: items);
+		return MenuEntry(label: label, shortcut: shortcut, children: items);
 	}
 
-	## Builds a [ToolbarConfig] from [menus] and optional [heightPt].
-	held Function of ToolbarConfig is toolbar(
-		Array of MenuConfig is menus: Array(),
-		Float is heightPt: 0.0
-	){
-		return ToolbarConfig(menus: menus, heightPt: heightPt);
+	held Function of MenuEntry is newDoc(Function is onSelect: local Function(){}){
+		return SpecEditMenus:action(label: SpecEditStrings:ITEM_NEW_LABEL, shortcut: 'Ctrl+N', onSelect: onSelect);
 	}
 
-	held Function of MenuItemConfig is newDoc(String is iconSvg: '', Function is onClick: local Function(){}){
-		return SpecEditMenus:action(id: SpecEditStrings:ITEM_NEW_ID, label: SpecEditStrings:ITEM_NEW_LABEL, iconSvg: iconSvg, onClick: onClick);
+	held Function of MenuEntry is open(Function is onSelect: local Function(){}){
+		return SpecEditMenus:action(label: SpecEditStrings:ITEM_OPEN_LABEL, shortcut: 'Ctrl+O', onSelect: onSelect);
 	}
 
-	held Function of MenuItemConfig is open(String is iconSvg: '', Function is onClick: local Function(){}){
-		return SpecEditMenus:action(id: SpecEditStrings:ITEM_OPEN_ID, label: SpecEditStrings:ITEM_OPEN_LABEL, iconSvg: iconSvg, onClick: onClick);
+	held Function of MenuEntry is save(Boolean is enabled: false, Function is onSelect: local Function(){}){
+		return SpecEditMenus:action(label: SpecEditStrings:ITEM_SAVE_LABEL, shortcut: 'Ctrl+S', enabled: enabled, onSelect: onSelect);
 	}
 
-	held Function of MenuItemConfig is save(String is iconSvg: '', Boolean is enabled: false, Function is onClick: local Function(){}){
-		return SpecEditMenus:action(id: SpecEditStrings:ITEM_SAVE_ID, label: SpecEditStrings:ITEM_SAVE_LABEL, iconSvg: iconSvg, enabled: enabled, onClick: onClick);
+	held Function of MenuEntry is saveAs(Boolean is enabled: false, Function is onSelect: local Function(){}){
+		return SpecEditMenus:action(label: SpecEditStrings:ITEM_SAVE_AS_LABEL, shortcut: 'Ctrl+Shift+S', enabled: enabled, onSelect: onSelect);
 	}
 
-	held Function of MenuItemConfig is saveAs(String is iconSvg: '', Boolean is enabled: false, Function is onClick: local Function(){}){
-		return SpecEditMenus:action(id: SpecEditStrings:ITEM_SAVE_AS_ID, label: SpecEditStrings:ITEM_SAVE_AS_LABEL, iconSvg: iconSvg, enabled: enabled, onClick: onClick);
+	held Function of MenuEntry is settings(Function is onSelect: local Function(){}){
+		return SpecEditMenus:action(label: SpecEditStrings:ITEM_SETTINGS_LABEL, onSelect: onSelect);
 	}
 
-	held Function of MenuItemConfig is settings(String is iconSvg: '', Function is onClick: local Function(){}){
-		return SpecEditMenus:action(id: SpecEditStrings:ITEM_SETTINGS_ID, label: SpecEditStrings:ITEM_SETTINGS_LABEL, iconSvg: iconSvg, onClick: onClick);
+	held Function of MenuEntry is quit(Function is onSelect: local Function(){}){
+		return SpecEditMenus:action(label: SpecEditStrings:ITEM_QUIT_LABEL, shortcut: 'Ctrl+Q', onSelect: onSelect);
 	}
 
-	held Function of MenuItemConfig is quit(String is iconSvg: '', Function is onClick: local Function(){}){
-		return SpecEditMenus:action(id: SpecEditStrings:ITEM_QUIT_ID, label: SpecEditStrings:ITEM_QUIT_LABEL, iconSvg: iconSvg, onClick: onClick);
+	held Function of MenuEntry is undo(Boolean is enabled: false, Function is onSelect: local Function(){}){
+		return SpecEditMenus:action(label: SpecEditStrings:ITEM_UNDO_LABEL, shortcut: 'Ctrl+Z', enabled: enabled, onSelect: onSelect);
 	}
 
-	held Function of MenuItemConfig is undo(Boolean is enabled: false, Function is onClick: local Function(){}){
-		return SpecEditMenus:action(id: SpecEditStrings:ITEM_UNDO_ID, label: SpecEditStrings:ITEM_UNDO_LABEL, enabled: enabled, onClick: onClick);
+	held Function of MenuEntry is redo(Boolean is enabled: false, Function is onSelect: local Function(){}){
+		return SpecEditMenus:action(label: SpecEditStrings:ITEM_REDO_LABEL, shortcut: 'Ctrl+Y', enabled: enabled, onSelect: onSelect);
 	}
 
-	held Function of MenuItemConfig is redo(Boolean is enabled: false, Function is onClick: local Function(){}){
-		return SpecEditMenus:action(id: SpecEditStrings:ITEM_REDO_ID, label: SpecEditStrings:ITEM_REDO_LABEL, enabled: enabled, onClick: onClick);
+	held Function of MenuEntry is undoHistory(Boolean is checked: false, Function is onSelect: local Function(){}){
+		return SpecEditMenus:toggle(label: SpecEditStrings:ITEM_UNDO_HISTORY_LABEL, checked: checked, onSelect: onSelect);
 	}
 
-	held Function of MenuItemConfig is undoHistory(Boolean is checked: false, Function is onClick: local Function(){}){
-		return SpecEditMenus:toggle(id: SpecEditStrings:ITEM_UNDO_HISTORY_ID, label: SpecEditStrings:ITEM_UNDO_HISTORY_LABEL, checked: checked, onClick: onClick);
+	held Function of MenuEntry is copy(Boolean is enabled: false, Function is onSelect: local Function(){}){
+		return SpecEditMenus:action(label: SpecEditStrings:ITEM_COPY_LABEL, shortcut: 'Ctrl+C', enabled: enabled, onSelect: onSelect);
 	}
 
-	held Function of MenuItemConfig is copy(String is iconSvg: '', Boolean is enabled: false, Function is onClick: local Function(){}){
-		return SpecEditMenus:action(id: SpecEditStrings:ITEM_COPY_ID, label: SpecEditStrings:ITEM_COPY_LABEL, iconSvg: iconSvg, enabled: enabled, onClick: onClick);
+	held Function of MenuEntry is cut(Boolean is enabled: false, Function is onSelect: local Function(){}){
+		return SpecEditMenus:action(label: SpecEditStrings:ITEM_CUT_LABEL, shortcut: 'Ctrl+X', enabled: enabled, onSelect: onSelect);
 	}
 
-	held Function of MenuItemConfig is cut(String is iconSvg: '', Boolean is enabled: false, Function is onClick: local Function(){}){
-		return SpecEditMenus:action(id: SpecEditStrings:ITEM_CUT_ID, label: SpecEditStrings:ITEM_CUT_LABEL, iconSvg: iconSvg, enabled: enabled, onClick: onClick);
+	held Function of MenuEntry is paste(Boolean is enabled: false, Function is onSelect: local Function(){}){
+		return SpecEditMenus:action(label: SpecEditStrings:ITEM_PASTE_LABEL, shortcut: 'Ctrl+V', enabled: enabled, onSelect: onSelect);
 	}
 
-	held Function of MenuItemConfig is paste(String is iconSvg: '', Boolean is enabled: false, Function is onClick: local Function(){}){
-		return SpecEditMenus:action(id: SpecEditStrings:ITEM_PASTE_ID, label: SpecEditStrings:ITEM_PASTE_LABEL, iconSvg: iconSvg, enabled: enabled, onClick: onClick);
+	held Function of MenuEntry is selectAll(Boolean is enabled: false, Function is onSelect: local Function(){}){
+		return SpecEditMenus:action(label: SpecEditStrings:ITEM_SELECT_ALL_LABEL, shortcut: 'Ctrl+A', enabled: enabled, onSelect: onSelect);
 	}
 
-	held Function of MenuItemConfig is selectAll(String is iconSvg: '', Boolean is enabled: false, Function is onClick: local Function(){}){
-		return SpecEditMenus:action(id: SpecEditStrings:ITEM_SELECT_ALL_ID, label: SpecEditStrings:ITEM_SELECT_ALL_LABEL, iconSvg: iconSvg, enabled: enabled, onClick: onClick);
+	held Function of MenuEntry is wrap(Boolean is checked: false, Function is onSelect: local Function(){}){
+		return SpecEditMenus:toggle(label: SpecEditStrings:ITEM_WRAP_LABEL, checked: checked, onSelect: onSelect);
 	}
 
-	held Function of MenuItemConfig is wrap(Boolean is checked: false, Function is onClick: local Function(){}){
-		return SpecEditMenus:toggle(id: SpecEditStrings:ITEM_WRAP_ID, label: SpecEditStrings:ITEM_WRAP_LABEL, checked: checked, onClick: onClick);
+	held Function of MenuEntry is lineNums(Boolean is checked: false, Function is onSelect: local Function(){}){
+		return SpecEditMenus:toggle(label: SpecEditStrings:ITEM_LINE_NUMS_LABEL, checked: checked, onSelect: onSelect);
 	}
 
-	held Function of MenuItemConfig is lineNums(Boolean is checked: false, Function is onClick: local Function(){}){
-		return SpecEditMenus:toggle(id: SpecEditStrings:ITEM_LINE_NUMS_ID, label: SpecEditStrings:ITEM_LINE_NUMS_LABEL, checked: checked, onClick: onClick);
+	held Function of MenuEntry is monospace(Boolean is checked: false, Function is onSelect: local Function(){}){
+		return SpecEditMenus:toggle(label: SpecEditStrings:ITEM_MONOSPACE_LABEL, checked: checked, onSelect: onSelect);
 	}
 
-	held Function of MenuItemConfig is monospace(Boolean is checked: false, Function is onClick: local Function(){}){
-		return SpecEditMenus:toggle(id: SpecEditStrings:ITEM_MONOSPACE_ID, label: SpecEditStrings:ITEM_MONOSPACE_LABEL, checked: checked, onClick: onClick);
+	held Function of MenuEntry is fileTree(Boolean is checked: false, Function is onSelect: local Function(){}){
+		return SpecEditMenus:toggle(label: SpecEditStrings:ITEM_FILE_TREE_LABEL, checked: checked, onSelect: onSelect);
 	}
 
-	held Function of MenuItemConfig is fileTree(Boolean is checked: false, Function is onClick: local Function(){}){
-		return SpecEditMenus:toggle(id: SpecEditStrings:ITEM_FILE_TREE_ID, label: SpecEditStrings:ITEM_FILE_TREE_LABEL, checked: checked, onClick: onClick);
+	held Function of MenuEntry is about(Function is onSelect: local Function(){}){
+		return SpecEditMenus:action(label: SpecEditStrings:ITEM_ABOUT_LABEL, onSelect: onSelect);
 	}
 
-	held Function of MenuItemConfig is about(String is iconSvg: '', Function is onClick: local Function(){}){
-		return SpecEditMenus:action(id: SpecEditStrings:ITEM_ABOUT_ID, label: SpecEditStrings:ITEM_ABOUT_LABEL, iconSvg: iconSvg, onClick: onClick);
+	held Function of MenuEntry is closeOthers(Boolean is enabled: false, Function is onSelect: local Function(){}){
+		return SpecEditMenus:action(label: SpecEditStrings:ITEM_CLOSE_OTHERS_LABEL, enabled: enabled, onSelect: onSelect);
 	}
 
-	held Function of MenuItemConfig is closeOthers(Boolean is enabled: false, Function is onClick: local Function(){}){
-		return SpecEditMenus:action(id: SpecEditStrings:ITEM_CLOSE_OTHERS_ID, label: SpecEditStrings:ITEM_CLOSE_OTHERS_LABEL, enabled: enabled, onClick: onClick);
-	}
-
-	held Function of MenuItemConfig is closeAll(Boolean is enabled: false, Function is onClick: local Function(){}){
-		return SpecEditMenus:action(id: SpecEditStrings:ITEM_CLOSE_ALL_ID, label: SpecEditStrings:ITEM_CLOSE_ALL_LABEL, enabled: enabled, onClick: onClick);
+	held Function of MenuEntry is closeAll(Boolean is enabled: false, Function is onSelect: local Function(){}){
+		return SpecEditMenus:action(label: SpecEditStrings:ITEM_CLOSE_ALL_LABEL, enabled: enabled, onSelect: onSelect);
 	}
 
 	## Builds the File menu with New, Open, Save, Save As, Settings, and Quit items.
-	held Function of MenuConfig is fileMenu(
-		EditorIcons is icons,
-		MenuItemConfig is saveItem,
-		MenuItemConfig is saveAsItem,
+	held Function of MenuEntry is fileMenu(
+		MenuEntry is saveItem,
+		MenuEntry is saveAsItem,
 		Function is onNew,
 		Function is onOpen,
 		Function is onSettings,
 		Function is onQuit
 	){
 		return SpecEditMenus:menu(
-			id: SpecEditStrings:MENU_FILE_ID,
 			label: SpecEditStrings:MENU_FILE_LABEL,
+			shortcut: 'Alt+F',
 			items: Array([
-				SpecEditMenus:newDoc(iconSvg: icons:fileNew, onClick: onNew),
-				SpecEditMenus:open(iconSvg: icons:fileOpen, onClick: onOpen),
+				SpecEditMenus:newDoc(onSelect: onNew),
+				SpecEditMenus:open(onSelect: onOpen),
 				saveItem,
 				saveAsItem,
-				SpecEditMenus:settings(iconSvg: icons:settings, onClick: onSettings),
-				SpecEditMenus:quit(iconSvg: icons:quit, onClick: onQuit)
+				SpecEditMenus:separator(),
+				SpecEditMenus:settings(onSelect: onSettings),
+				SpecEditMenus:quit(onSelect: onQuit)
 			])
 		);
 	}
 
 	## Builds the Edit menu from pre-bound undo/history and clipboard/selection items.
-	held Function of MenuConfig is editMenu(
-		Boolean is visible,
-		MenuItemConfig is undoItem,
-		MenuItemConfig is redoItem,
-		MenuItemConfig is undoHistoryItem,
-		MenuItemConfig is copyItem,
-		MenuItemConfig is cutItem,
-		MenuItemConfig is pasteItem,
-		MenuItemConfig is selectAllItem
+	held Function of MenuEntry is editMenu(
+		MenuEntry is undoItem,
+		MenuEntry is redoItem,
+		MenuEntry is undoHistoryItem,
+		MenuEntry is copyItem,
+		MenuEntry is cutItem,
+		MenuEntry is pasteItem,
+		MenuEntry is selectAllItem
 	){
 		return SpecEditMenus:menu(
-			id: SpecEditStrings:MENU_EDIT_ID,
 			label: SpecEditStrings:MENU_EDIT_LABEL,
-			visible: visible,
+			shortcut: 'Alt+E',
 			items: Array([undoItem, redoItem, undoHistoryItem, SpecEditMenus:separator(), copyItem, cutItem, pasteItem, selectAllItem])
 		);
 	}
 
 	## Builds the View menu from pre-bound editor toggle items.
-	held Function of MenuConfig is viewMenu(
-		Boolean is visible,
-		MenuItemConfig is wrapItem,
-		MenuItemConfig is lineNumsItem,
-		MenuItemConfig is monospaceItem,
-		MenuItemConfig is fileTreeItem
+	held Function of MenuEntry is viewMenu(
+		MenuEntry is wrapItem,
+		MenuEntry is lineNumsItem,
+		MenuEntry is monospaceItem,
+		MenuEntry is fileTreeItem
 	){
 		return SpecEditMenus:menu(
-			id: SpecEditStrings:MENU_VIEW_ID,
 			label: SpecEditStrings:MENU_VIEW_LABEL,
-			visible: visible,
+			shortcut: 'Alt+V',
 			items: Array([wrapItem, lineNumsItem, monospaceItem, fileTreeItem])
 		);
 	}
 
 	## Builds the Help menu containing the About item.
-	held Function of MenuConfig is helpMenu(EditorIcons is icons, Function is onAbout){
+	held Function of MenuEntry is helpMenu(Function is onAbout){
 		return SpecEditMenus:menu(
-			id: SpecEditStrings:MENU_HELP_ID,
 			label: SpecEditStrings:MENU_HELP_LABEL,
+			shortcut: 'Alt+H',
 			items: Array([
-				SpecEditMenus:about(iconSvg: icons:infoAbout, onClick: onAbout)
+				SpecEditMenus:about(onSelect: onAbout)
 			])
 		);
 	}

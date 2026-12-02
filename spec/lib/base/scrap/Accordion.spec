@@ -1,19 +1,19 @@
 #! Package base:scrap
-#! Collapsible accordion section (`SewNode`) with a clickable/focusable header and expandable body content.
+#! Collapsible accordion section (`Node`) with a clickable/focusable header and expandable body content.
 
-Class of SewNode is Accordion{
+Class of Node is Accordion{
 	replace [String] is namespace: ['base', 'scrap'];
 
 	merge [[String]] is using: [
-		['base', 'suit', KeyCode],
-		['base', 'sew', SewNode],
-		['base', 'fabric', FillStyle],
-		['base', 'fabric', 'svg', SvgRenderer]
+		['base', 'suit', [InputEvent, KeyCode]],
+		['base', 'fabric', DrawContext],
+		['base', 'suit', EffectConfig],
+		['base', 'suit', 'layout', [Node, Size, Rect, Constraints]],
+		['base', 'scrap', [Icon, ParsedEvent, Triangle]]
 	];
 
 	String is title: 'Section';
 	Boolean is expanded: false;
-	SewNode is child: SewNode();
 	Float is padPt: -1.0;
 	String is collapsedIconSvg: '';
 	String is expandedIconSvg: '';
@@ -27,7 +27,7 @@ Class of SewNode is Accordion{
 	replace Function is init(
 		String is title: 'Section',
 		Boolean is expanded: false,
-		SewNode is child: SewNode(),
+		Node is child: Node(),
 		Float is padPt: -1.0,
 		String is collapsedIconSvg: '',
 		String is expandedIconSvg: '',
@@ -36,14 +36,13 @@ Class of SewNode is Accordion{
 	){
 		:title: title;
 		:expanded: expanded;
-		:child: child;
 		:padPt: padPt;
 		:collapsedIconSvg: collapsedIconSvg;
 		:expandedIconSvg: expandedIconSvg;
 		:onToggle: onToggle;
-		:hovered: false;
-		:focused: false;
 		:tooltip: tooltip;
+		:addChild(child: child);
+		if({ !expanded }, { child:visible: false; });
 	}
 
 	replace Function of Boolean is canFocus(){
@@ -51,215 +50,176 @@ Class of SewNode is Accordion{
 	}
 
 	replace Function of Boolean is isFocused(){
-		return focused;
+		return :focused;
 	}
 
 	replace Function is setFocused(Boolean is next){
-		if({ focused != next }, {
-			:focused: next;
-			invalidate();
-		});
+		:focused: next;
 	}
 
+	## Sets the expanded state programmatically.
 	Function is setExpanded(Boolean is next){
-		if({ expanded != next }, {
+		if({ :expanded != next }, {
 			:expanded: next;
-			invalidate();
+			if({ :children:length() > 0 }, {
+				:children:get(index: 0):visible: next;
+			});
+			:markLayoutDirty();
 		});
 	}
 
 	local Function is toggleExpanded(){
-		:expanded: !expanded;
-		local Function is cb: onToggle;
-		cb(expanded);
-		invalidate();
-	}
-
-	replace Function of Boolean is onKey(Int is key, Int is mods){
-		if({ focused && (KeyCode:isEnter(key: key) || key == KeyCode:SPACE) }, {
-			:toggleExpanded();
-			return true;
+		:expanded: !:expanded;
+		if({ :children:length() > 0 }, {
+			:children:get(index: 0):visible: :expanded;
 		});
-		if({ expanded }, {
-			return child:onKey(key: key, mods: mods);
-		});
-		return false;
+		local Function is cb: :onToggle;
+		cb(:expanded);
+		:markLayoutDirty();
 	}
-
 
 	local Function of Int is headerHeightPx(){
-		local Int is px: activeScale:px(pt: activeTheme:baseTextPt + activeTheme:paddingLargePt);
+		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
+		local Int is px: :px(pt: (:activeTheme:sizes:baseTextPt + :activeTheme:sizes:controlPaddingPt * 2.5) * uiSf);
 		return if({ px < 22 }, { 22 }, { px });
 	}
 
 	local Function of Int is bodyPadPx(){
-		local Float is pt: if({ padPt >= 0.0 }, { padPt }, { activeTheme:sectionPaddingPt });
-		return activeScale:px(pt: pt);
+		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
+		local Float is pt: if({ :padPt >= 0.0 }, { :padPt }, { :activeTheme:sizes:containerPaddingPt });
+		return :px(pt: pt * uiSf);
 	}
 
-	local Function of Boolean is inHeader(Int is x, Int is y){
-		return x >= headerBounds:x && x < headerBounds:x + headerBounds:width && y >= headerBounds:y && y < headerBounds:y + headerBounds:height;
-	}
-
-	replace Function is applyTheme(Theme is theme){
-		:activeTheme: theme;
-		child:applyTheme(theme: theme);
-	}
-
-	replace Function is setScale(Scale is scale){
-		:activeScale: scale;
-		child:setScale(scale: scale);
-	}
-
-	replace Function is bindDirty(Function is cb){
-		:dirtyListeners: Array([cb]);
-		child:bindDirty(cb: cb);
-	}
-
-	replace Function of Size is measure(Constraints is c){
+	replace Function of Size is onMeasure(Constraints is c){
+		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Int is hh: :headerHeightPx();
-		local Int is fpx: activeScale:px(pt: activeTheme:baseTextPt);
-		local Int is padX: activeScale:px(pt: activeTheme:paddingLargePt);
-		local Int is minHeaderW: padX * 3 + DrawContext:measureWidth(text: title, pixelHeight: fpx);
-		if({ !expanded }, {
-			local Int is w: if({ c:maxW < 100000 }, { c:maxW }, { minHeaderW });
+		local Int is fpx: :px(pt: :activeTheme:sizes:baseTextPt * uiSf);
+		local Int is padX: :px(pt: :activeTheme:sizes:controlPaddingPt * 2.0 * uiSf);
+		local Int is minHeaderW: padX * 3 + DrawContext:measureWidth(text: :title, pixelHeight: fpx);
+		if({ !:expanded || :children:length() == 0 }, {
+			local Int is w: if({ c:isBoundedW() }, { c:maxW }, { minHeaderW });
 			if({ w < minHeaderW }, { w: minHeaderW; });
-			desiredSize: Size(width: c:clampW(w: w), height: c:clampH(h: hh));
-			return desiredSize;
+			return Size(width: c:clampW(w: w), height: c:clampH(h: hh));
 		});
 		local Int is pad: :bodyPadPx();
-		local Int is availW: if({ c:maxW > pad * 2 }, { c:maxW - pad * 2 }, { 0 });
-		local Int is availH: if({ c:maxH > hh + pad * 2 }, { c:maxH - hh - pad * 2 }, { 0 });
-		local Size is cs: child:measure(c: Constraints(minW: 0, maxW: availW, minH: 0, maxH: availH));
+		local Int is availW: if({ c:isBoundedW() }, {
+			if({ c:maxW > pad * 2 }, { c:maxW - pad * 2 }, { 0 })
+		}, { Constraints:UNBOUNDED });
+		local Int is availH: if({ c:isBoundedH() }, {
+			if({ c:maxH > hh + pad * 2 }, { c:maxH - hh - pad * 2 }, { 0 })
+		}, { Constraints:UNBOUNDED });
+		local Size is cs: :children:get(index: 0):measure(c: Constraints(minW: 0, maxW: availW, minH: 0, maxH: availH));
 		local Int is contentW: cs:width + pad * 2;
 		local Int is totalW: if({ contentW > minHeaderW }, { contentW }, { minHeaderW });
-		if({ c:maxW < 100000 && c:maxW > totalW }, { totalW: c:maxW; });
+		if({ c:isBoundedW() && c:maxW > totalW }, { totalW: c:maxW; });
 		local Int is totalH: hh + cs:height + pad * 2;
-		desiredSize: Size(width: c:clampW(w: totalW), height: c:clampH(h: totalH));
-		return desiredSize;
+		return Size(width: c:clampW(w: totalW), height: c:clampH(h: totalH));
 	}
 
-	replace Function is arrange(Rect is bounds){
-		layoutBounds: bounds;
+	replace Function is onArrange(Rect is bounds){
 		local Int is hh: :headerHeightPx();
 		if({ hh > bounds:height }, { hh: bounds:height; });
 		:headerBounds: Rect(x: bounds:x, y: bounds:y, width: bounds:width, height: hh);
-		if({ expanded && bounds:height > hh }, {
+		if({ :expanded && :children:length() > 0 }, {
+			local Node is ch: :children:get(index: 0);
+			ch:visible: true;
 			local Int is pad: :bodyPadPx();
-			:bodyBounds: Rect(x: bounds:x, y: bounds:y + hh, width: bounds:width, height: bounds:height - hh);
-			local Int is cw: if({ bodyBounds:width > pad * 2 }, { bodyBounds:width - pad * 2 }, { 0 });
-			local Int is ch: if({ bodyBounds:height > pad * 2 }, { bodyBounds:height - pad * 2 }, { 0 });
-			child:arrange(bounds: Rect(x: bodyBounds:x + pad, y: bodyBounds:y + pad, width: cw, height: ch));
+			local Int is bh: if({ bounds:height > hh }, { bounds:height - hh }, { 0 });
+			:bodyBounds: Rect(x: bounds:x, y: bounds:y + hh, width: bounds:width, height: bh);
+			local Int is cw: if({ :bodyBounds:width > pad * 2 }, { :bodyBounds:width - pad * 2 }, { 0 });
+			local Int is chH: if({ :bodyBounds:height > pad * 2 }, { :bodyBounds:height - pad * 2 }, { 0 });
+			ch:arrange(bounds: Rect(x: :bodyBounds:x + pad, y: :bodyBounds:y + pad, width: cw, height: chH));
 		}, {
 			:bodyBounds: Rect();
+			if({ :children:length() > 0 }, {
+				:children:get(index: 0):visible: false;
+			});
 		});
-	}
-
-	replace Function of Boolean is tick(Int is nowMs){
-		local Boolean is c1: :stepAnim(nowMs: nowMs);
-		local Boolean is c2: if({ expanded }, { child:tick(nowMs: nowMs) }, { false });
-		return c1 || c2;
 	}
 
 	replace Function is paint(DrawContext is ctx){
-		local Rect is b: bounds();
-		if({ b:width <= 0 || b:height <= 0 }, { return; });
-		local Int is btnPx: activeTheme:buttonBorderPx(scaleFactor: activeScale:factor);
-		local Int is panelPx: activeTheme:panelBorderPx(scaleFactor: activeScale:factor);
-		local Int is radPx: activeScale:px(pt: activeTheme:buttonCornerRadiusPt);
+		if({ !:visible }, { return; });
+		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
+		local Float is sf: :activeScale:factor * uiSf;
+		local EffectConfig is fx: if({ :hovered }, { :activeTheme:effects:hover }, {
+			if({ :focused }, { :activeTheme:effects:focus }, { EffectConfig() })
+		});
+		:activeTheme:button:render(
+			ctx: ctx,
+			x: :headerBounds:x,
+			y: :headerBounds:y,
+			w: :headerBounds:width,
+			h: :headerBounds:height,
+			scaleFactor: sf,
+			effect: fx
+		);
 
-		local FillStyle is hFill: activeTheme:resolveButtonFill(enabled: true, selected: expanded, hovered: hovered, focused: focused);
-		if({ expanded && bodyBounds:height > 0 }, {
-			local Int is hx: headerBounds:x + panelPx;
-			local Int is hy: headerBounds:y + panelPx;
-			local Int is hw: if({ headerBounds:width > panelPx * 2 }, { headerBounds:width - panelPx * 2 }, { headerBounds:width });
-			local Int is hh: if({ headerBounds:height > panelPx }, { headerBounds:height - panelPx }, { headerBounds:height });
-			local Int is innerRad: if({ radPx > panelPx }, { radPx - panelPx }, { 0 });
-			ctx:drawStyledBox(
-				x: b:x, y: b:y, w: b:width, h: b:height,
-				bgColor: activeTheme:panelBg, borderColor: activeTheme:panelBorderColorArgb(),
-				thickness: panelPx, radius: radPx, style: activeTheme:panelBorderStyle
-			);
-			if({ hw > 0 && hh > 0 }, {
-				ctx:setClip(x: hx, y: hy, w: hw, h: hh);
-				ctx:fillRoundRectStyled(x: hx, y: hy, w: hw, h: hh + innerRad, radius: innerRad, fill: hFill);
-				ctx:clearClip();
-			});
-			if({ btnPx > 0 && hw > 0 }, {
-				ctx:drawDivider(
-					x: hx, y: headerBounds:y + headerBounds:height - btnPx, w: hw, h: btnPx,
-					color: activeTheme:dividerColorArgb(), thickness: btnPx, style: activeTheme:dividerStyle
-				);
-			});
-			child:paint(ctx: ctx);
+		local Int is padX: :px(pt: :activeTheme:sizes:controlPaddingPt * 2.0 * uiSf);
+		local Int is fpx: :px(pt: :activeTheme:sizes:baseTextPt * uiSf);
+		local Int is iconSz: :px(pt: (:activeTheme:sizes:baseTextPt * 0.85) * uiSf);
+		if({ iconSz < 6 }, { iconSz: 6; });
+		local Int is iconX: :headerBounds:x + padX;
+		local Int is iconY: :headerBounds:y + ((:headerBounds:height - iconSz) / 2);
+		local String is customSvg: if({ :expanded }, { :expandedIconSvg }, { :collapsedIconSvg });
+		if({ customSvg != '' }, {
+			Icon:draw(ctx: ctx, svg: customSvg, x: iconX, y: iconY, w: iconSz, h: iconSz, tint: :activeTheme:foreground);
 		}, {
-			ctx:drawStyledBoxFill(
-				x: headerBounds:x, y: headerBounds:y, w: headerBounds:width, h: headerBounds:height,
-				fill: hFill, borderColor: activeTheme:buttonBorderColorArgb(),
-				thickness: btnPx, radius: radPx, style: activeTheme:buttonBorderStyle
+			local Int is fg: :activeTheme:foreground:background:fill:baseColorA():toArgb();
+			local Int is dir: if({ :expanded }, { Triangle:DOWN }, { Triangle:RIGHT });
+			Triangle:draw(ctx: ctx, x: iconX, y: iconY, w: iconSz, h: iconSz, color: fg, direction: dir);
+		});
+
+		local Int is th: DrawContext:measureHeight(pixelHeight: fpx);
+		local Int is textX: iconX + iconSz + padX;
+		local Int is textY: :headerBounds:y + ((:headerBounds:height - th) / 2);
+		ctx:drawText(
+			x: textX,
+			y: textY,
+			text: :title,
+			color: :activeTheme:foreground:background:fill:baseColorA():toArgb(),
+			pixelHeight: fpx,
+			bold: true
+		);
+
+		if({ :expanded && :bodyBounds:height > 0 && :children:length() > 0 }, {
+			:activeTheme:panel:render(
+				ctx: ctx,
+				x: :bodyBounds:x,
+				y: :bodyBounds:y,
+				w: :bodyBounds:width,
+				h: :bodyBounds:height,
+				scaleFactor: sf
 			);
-		});
-
-		local Int is fpx: activeScale:px(pt: activeTheme:baseTextPt);
-		local Int is th: ctx:measureTextHeight(pixelHeight: fpx);
-		local Int is padX: activeScale:px(pt: activeTheme:paddingLargePt);
-		local Int is ty: headerBounds:y + (headerBounds:height - th) / 2;
-		local String is ico: if({ expanded }, { expandedIconSvg }, { collapsedIconSvg });
-		if({ ico != '' }, {
-			local Int is isz: activeScale:px(pt: activeTheme:iconSizePt);
-			if({ isz < 10 }, { isz: 10; });
-			SvgRenderer:shared:draw(ctx: ctx, svgSrc: ico, x: headerBounds:x + padX, y: headerBounds:y + (headerBounds:height - isz) / 2, widthPx: isz, heightPx: isz, tintColor: activeTheme:textMuted, useTint: true);
-			ctx:drawText(x: headerBounds:x + padX * 2 + isz, y: ty, text: title, color: activeTheme:textPrimary, pixelHeight: fpx);
-		}, {
-			ctx:drawText(x: headerBounds:x + padX, y: ty, text: title, color: activeTheme:textPrimary, pixelHeight: fpx);
+			ctx:setClip(x: :bodyBounds:x, y: :bodyBounds:y, w: :bodyBounds:width, h: :bodyBounds:height);
+			:children:get(index: 0):paint(ctx: ctx);
+			ctx:clearClip();
 		});
 	}
 
-	replace Function of Boolean is onPointerMove(Int is x, Int is y){
-		local Boolean is h: :inHeader(x: x, y: y);
-		local Boolean is changed: false;
-		if({ h != hovered }, {
-			:hovered: h;
-			invalidate();
-			changed: true;
+	replace Function of Boolean is onEvent(InputEvent is ev){
+		if({ !:visible }, { return false; });
+		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
+		if({ pe:kind == 1 }, {
+			:hovered: :headerBounds:contains(px: pe:x, py: pe:y);
 		});
-		if({ expanded }, {
-			if({ child:onPointerMove(x: x, y: y) }, { changed: true; });
+		if({ pe:kind == 2 && pe:isLeftButton() && :headerBounds:contains(px: pe:x, py: pe:y) }, {
+			if({ !pe:pressed }, {
+				:toggleExpanded();
+			});
+			return true;
 		});
-		return changed;
+		if({ :expanded && :children:length() > 0 }, {
+			if({ :children:get(index: 0):onEvent(ev: ev) }, { return true; });
+		});
+		return :onHandleEvent(ev: ev);
 	}
 
-	replace Function is clearHover(){
-		if({ hovered }, {
-			:hovered: false;
-			invalidate();
-		});
-		if({ expanded }, { child:clearHover(); });
-	}
-
-	replace Function of Boolean is onPointerClickMod(Int is x, Int is y, Int is mods: 0){
-		if({ :inHeader(x: x, y: y) }, {
+	replace Function of Boolean is onHandleEvent(InputEvent is ev){
+		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
+		if({ pe:kind == 4 && pe:pressed && :focused && (pe:key == KeyCode:ENTER || pe:key == KeyCode:SPACE) }, {
 			:toggleExpanded();
 			return true;
 		});
-		if({ expanded }, {
-			return child:onPointerClickMod(x: x, y: y, mods: mods);
-		});
 		return false;
-	}
-
-	replace Function of String is tooltipAt(Int is x, Int is y){
-		if({ expanded }, {
-			local String is ct: child:tooltipAt(x: x, y: y);
-			if({ ct != '' }, { return ct; });
-		});
-		if({ tooltip != '' && :inHeader(x: x, y: y) }, { return tooltip; });
-		return '';
-	}
-
-	replace Function is collectFocusables(Array of SewNode is out){
-		if({ expanded }, {
-			child:collectFocusables(out: out);
-		});
 	}
 }

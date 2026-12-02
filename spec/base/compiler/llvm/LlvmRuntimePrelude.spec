@@ -16,6 +16,7 @@ Class is LlvmRuntimePrelude{
 	Function of Str is emitArcAndPool(){
 		return '''
 @_spec_tls_i64 = internal thread_local global [16 x i64] zeroinitializer
+@_spec_arc_prune_state = internal global [8 x i64] zeroinitializer, align 8
 @g_spec_active_threads = external global i32
 @.str.oom = private unnamed_addr constant [14 x i8] c"Out of memory\00"
 %struct.SpecHeader = type { i32, i32, ptr }
@@ -114,6 +115,18 @@ fast_chk0:
 fast_store:
   %rc1 = sub i32 %rc, 1
   store i32 %rc1, ptr %h, align 4
+  %skip_pr = and i32 %sf, 12
+  %is_skip_pr = icmp ne i32 %skip_pr, 0
+  br i1 %is_skip_pr, label %done, label %fast_chk_pr
+fast_chk_pr:
+  %has_df = icmp ne i64 %df, 0
+  %buf_df = ptrtoint ptr @spec_buf_destroy to i64
+  %not_buf = icmp ne i64 %df, %buf_df
+  %do_pr = and i1 %has_df, %not_buf
+  br i1 %do_pr, label %fast_add_pr, label %done
+fast_add_pr:
+  %oa_pr = ptrtoint ptr %obj to i64
+  call void @Arc_addPossibleRoot(ptr null, i64 %oa_pr)
   br label %done
 atomic_path:
   %sfp2 = getelementptr inbounds %struct.SpecHeader, ptr %h, i32 0, i32 1
@@ -128,7 +141,21 @@ atomic_chk0:
 atomic_dec:
   %old = atomicrmw sub ptr %h, i32 1 acq_rel, align 4
   %is1 = icmp eq i32 %old, 1
-  br i1 %is1, label %atomic_destroy, label %done
+  br i1 %is1, label %atomic_destroy, label %atomic_chk_pr
+atomic_chk_pr:
+  %skip_pr2 = and i32 %sf2, 12
+  %is_skip_pr2 = icmp ne i32 %skip_pr2, 0
+  br i1 %is_skip_pr2, label %done, label %atomic_chk_pr2
+atomic_chk_pr2:
+  %has_df2 = icmp ne i64 %df, 0
+  %buf_df2 = ptrtoint ptr @spec_buf_destroy to i64
+  %not_buf2 = icmp ne i64 %df, %buf_df2
+  %do_pr2 = and i1 %has_df2, %not_buf2
+  br i1 %do_pr2, label %atomic_add_pr, label %done
+atomic_add_pr:
+  %oa_pr2 = ptrtoint ptr %obj to i64
+  call void @Arc_addPossibleRoot(ptr null, i64 %oa_pr2)
+  br label %done
 atomic_destroy:
   %oa2 = ptrtoint ptr %obj to i64
   call void @Arc_destroyObj(ptr null, i64 %oa2)
@@ -173,7 +200,7 @@ define void @spec_pool_thread_cleanup() nounwind {
 	Function of Str is emitClosuresAndBoxes(){
 		return '''
 %struct.SpecClosure = type { ptr, ptr, ptr }
-define internal void @__spec_closure_destroy(ptr %self) {
+define void @__spec_closure_destroy(ptr %self) {
   %isnull = icmp eq ptr %self, null
   br i1 %isnull, label %done, label %chk
 chk:
@@ -192,6 +219,27 @@ call_d:
 done:
   ret void
 }
+define void @__spec_closure_visit(ptr %self, ptr %cb) {
+  %isnull = icmp eq ptr %self, null
+  br i1 %isnull, label %done, label %chk
+chk:
+  %ep = getelementptr inbounds %struct.SpecClosure, ptr %self, i32 0, i32 1
+  %env = load ptr, ptr %ep
+  %dp = getelementptr inbounds %struct.SpecClosure, ptr %self, i32 0, i32 2
+  %d = load ptr, ptr %dp
+  %has_env = icmp ne ptr %env, null
+  %has_d = icmp ne ptr %d, null
+  %both = and i1 %has_env, %has_d
+  br i1 %both, label %call_v, label %done
+call_v:
+  %da = ptrtoint ptr %d to i64
+  %ea = ptrtoint ptr %env to i64
+  %cba = ptrtoint ptr %cb to i64
+  call void @Arc_visitByDestroy(ptr null, i64 %da, i64 %ea, i64 %cba)
+  br label %done
+done:
+  ret void
+}
 define internal ptr @spec_rt_closure_new(ptr %fn, ptr %env, ptr %destroy_env) {
   %c = call ptr @spec_rt_alloc(i64 24, ptr @__spec_closure_destroy)
   %fp = getelementptr inbounds %struct.SpecClosure, ptr %c, i32 0, i32 0
@@ -203,7 +251,7 @@ define internal ptr @spec_rt_closure_new(ptr %fn, ptr %env, ptr %destroy_env) {
   ret ptr %c
 }
 %struct.SpecBox = type { i64, i1 }
-define internal void @__spec_box_destroy(ptr %self) {
+define void @__spec_box_destroy(ptr %self) {
   %isnull = icmp eq ptr %self, null
   br i1 %isnull, label %done, label %chk
 chk:
@@ -219,6 +267,24 @@ do_rel:
   %vptr = inttoptr i64 %vi to ptr
   call void @spec_rt_release(ptr %vptr)
   store i64 0, ptr %vp
+  br label %done
+done:
+  ret void
+}
+define void @__spec_box_visit(ptr %self, ptr %cb) {
+  %isnull = icmp eq ptr %self, null
+  br i1 %isnull, label %done, label %chk
+chk:
+  %ap = getelementptr inbounds %struct.SpecBox, ptr %self, i32 0, i32 1
+  %is_arc = load i1, ptr %ap
+  br i1 %is_arc, label %vis, label %done
+vis:
+  %vp = getelementptr inbounds %struct.SpecBox, ptr %self, i32 0, i32 0
+  %vi = load i64, ptr %vp
+  %nz = icmp ne i64 %vi, 0
+  br i1 %nz, label %do_vis, label %done
+do_vis:
+  call void %cb(i64 %vi)
   br label %done
 done:
   ret void
@@ -605,6 +671,28 @@ define internal void @__spec_mem_call_destroy(i64 %fnAddr, i64 %objAddr) alwaysi
   call void %fn(ptr %obj)
   ret void
 }
+define internal void @__spec_arc_visit_edge(i64 %child) {
+  call void @Arc_onVisitEdge(ptr null, i64 %child)
+  ret void
+}
+define internal void @__spec_mem_call_visit(i64 %fnAddr, i64 %objAddr, i64 %cbAddr) alwaysinline {
+  %fn = inttoptr i64 %fnAddr to ptr
+  %obj = inttoptr i64 %objAddr to ptr
+  %cb = inttoptr i64 %cbAddr to ptr
+  call void %fn(ptr %obj, ptr %cb)
+  ret void
+}
+define internal void @__spec_mem_call_visit_arc(i64 %fnAddr, i64 %objAddr) alwaysinline {
+  %fn = inttoptr i64 %fnAddr to ptr
+  %obj = inttoptr i64 %objAddr to ptr
+  call void %fn(ptr %obj, ptr @__spec_arc_visit_edge)
+  ret void
+}
+define internal void @__spec_mem_call_visit_cb(i64 %cbAddr, i64 %childAddr) alwaysinline {
+  %cb = inttoptr i64 %cbAddr to ptr
+  call void %cb(i64 %childAddr)
+  ret void
+}
 define internal ptr @__spec_mem_call_construct(i64 %fnAddr) alwaysinline {
   %fn = inttoptr i64 %fnAddr to ptr
   %obj = call ptr %fn()
@@ -621,6 +709,19 @@ define internal i64 @__spec_mem_class_reg_count() alwaysinline {
 }
 define internal i64 @__spec_mem_held_reg_addr() alwaysinline {
   %a = ptrtoint ptr @spec_held_registry to i64
+  ret i64 %a
+}
+define internal i64 @__spec_mem_visit_reg_addr() alwaysinline {
+  %a = ptrtoint ptr @spec_visit_registry to i64
+  ret i64 %a
+}
+define internal i64 @__spec_mem_visit_reg_count() alwaysinline {
+  %c32 = call i32 @spec_visit_registry_count()
+  %c64 = zext i32 %c32 to i64
+  ret i64 %c64
+}
+define internal i64 @__spec_mem_arc_prune_state_addr() alwaysinline {
+  %a = ptrtoint ptr @_spec_arc_prune_state to i64
   ret i64 %a
 }
 define internal ptr @__spec_mem_cstr_to_str(i64 %cstrAddr) alwaysinline {
@@ -1210,18 +1311,24 @@ define internal void @spec_simd_max4(i64 %dst, i64 %a, i64 %b) alwaysinline {
 		local Str is text: :emitAll();
 		if({ isPrimary }, {
 			text: text:replaceAll(search: '@_spec_tls_i64 = internal thread_local global [16 x i64] zeroinitializer', replacement: '@_spec_tls_i64 = hidden thread_local global [16 x i64] zeroinitializer');
+			text: text:replaceAll(search: '@_spec_arc_prune_state = internal global [8 x i64] zeroinitializer, align 8', replacement: '@_spec_arc_prune_state = hidden global [8 x i64] zeroinitializer, align 8');
 			text: text:replaceAll(search: '@_spec_intern_state = internal global [2 x i64] zeroinitializer, align 8', replacement: '@_spec_intern_state = hidden global [2 x i64] zeroinitializer, align 8');
 			text: text:replaceAll(search: '@_spec_atomic_levels = internal global [54 x ptr] zeroinitializer, align 8', replacement: '@_spec_atomic_levels = hidden global [54 x ptr] zeroinitializer, align 8');
 			text: text:replaceAll(search: '@_spec_atomic_lock = internal global i32 0, align 4', replacement: '@_spec_atomic_lock = hidden global i32 0, align 4');
 			return text;
 		});
 		text: text:replaceAll(search: '@_spec_tls_i64 = internal thread_local global [16 x i64] zeroinitializer', replacement: '@_spec_tls_i64 = external hidden thread_local global [16 x i64]');
+		text: text:replaceAll(search: '@_spec_arc_prune_state = internal global [8 x i64] zeroinitializer, align 8', replacement: '@_spec_arc_prune_state = external hidden global [8 x i64]');
 		text: text:replaceAll(search: '@_spec_intern_state = internal global [2 x i64] zeroinitializer, align 8', replacement: '@_spec_intern_state = external hidden global [2 x i64]');
 		text: text:replaceAll(search: '@_spec_atomic_levels = internal global [54 x ptr] zeroinitializer, align 8', replacement: '@_spec_atomic_levels = external hidden global [54 x ptr]');
 		text: text:replaceAll(search: '@_spec_atomic_lock = internal global i32 0, align 4', replacement: '@_spec_atomic_lock = external hidden global i32');
 		text: text:replaceAll(search: 'define void @spec_pool_thread_cleanup() nounwind {', replacement: 'define available_externally void @spec_pool_thread_cleanup() nounwind {');
 		text: text:replaceAll(search: 'define void @spec_buf_destroy(ptr %self) nounwind {', replacement: 'define available_externally void @spec_buf_destroy(ptr %self) nounwind {');
 		text: text:replaceAll(search: 'define void @spec_fast_random_seed(i64 %idx) nounwind {', replacement: 'define available_externally void @spec_fast_random_seed(i64 %idx) nounwind {');
+		text: text:replaceAll(search: 'define void @__spec_closure_destroy(ptr %self) {', replacement: 'define available_externally void @__spec_closure_destroy(ptr %self) {');
+		text: text:replaceAll(search: 'define void @__spec_closure_visit(ptr %self, ptr %cb) {', replacement: 'define available_externally void @__spec_closure_visit(ptr %self, ptr %cb) {');
+		text: text:replaceAll(search: 'define void @__spec_box_destroy(ptr %self) {', replacement: 'define available_externally void @__spec_box_destroy(ptr %self) {');
+		text: text:replaceAll(search: 'define void @__spec_box_visit(ptr %self, ptr %cb) {', replacement: 'define available_externally void @__spec_box_visit(ptr %self, ptr %cb) {');
 		return text;
 	}
 }

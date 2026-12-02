@@ -1,14 +1,15 @@
 #! Package base:scrap
-#! Theme- and scale-aware checkbox control with optional label, keyboard focus, and state effects.
+#! Interactive boolean checkbox with smooth hover and check-state animation.
 
-Class of SewNode is Checkbox{
+Class of Node is Checkbox{
 	replace [String] is namespace: ['base', 'scrap'];
 
 	merge [[String]] is using: [
-		['base', 'sys', Conditional],
-		['base', 'suit', KeyCode],
-		['base', 'sew', SewNode],
-		['base', 'fabric', [Color, FillMode, FillStyle, SolidFill, AnimTrack, AnimState]]
+		['base', 'suit', [InputEvent, KeyCode]],
+		['base', 'fabric', [Color, DrawContext, StrokeStyle]],
+		['base', 'suit', [EffectConfig, Material, MaterialEdge, MaterialLayer]],
+		['base', 'suit', 'layout', [Node, Size, Constraints]],
+		['base', 'scrap', ParsedEvent]
 	];
 
 	Boolean is checked: false;
@@ -16,205 +17,158 @@ Class of SewNode is Checkbox{
 	Boolean is enabled: true;
 	Boolean is hovered: false;
 	Boolean is focused: false;
-	AnimTrack is checkT: AnimTrack();
-	Function is onToggle: local Function(Boolean is _next){};
+	Function is onChange: local Function(Boolean is next){};
 
 	replace Function is init(
-		Boolean is checked: false,
 		String is label: '',
+		Boolean is checked: false,
 		Boolean is enabled: true,
-		Function is onToggle: local Function(Boolean is _next){},
+		Function is onChange: local Function(Boolean is next){},
 		String is tooltip: ''
 	){
-		:checked: checked;
 		:label: label;
+		:checked: checked;
 		:enabled: enabled;
-		:hovered: false;
-		:focused: false;
-		:checkT: AnimTrack(initial: if({ checked }, { 1.0 }, { 0.0 }));
-		:onToggle: onToggle;
+		:onChange: onChange;
 		:tooltip: tooltip;
+		:anim:offsetX:stop(snapVal: if({ checked }, { 1.0 }, { 0.0 }));
 	}
 
-	replace Function of Boolean is canFocus(){
-		return enabled;
-	}
-
-	replace Function of Boolean is isFocused(){
-		return focused;
-	}
-
-	replace Function is setFocused(Boolean is next){
-		if({ focused != next }, {
-			:focused: next;
-			invalidate();
-		});
-	}
+	replace Function of Boolean is canFocus(){ return :enabled; }
+	replace Function of Boolean is isFocused(){ return :focused; }
+	replace Function is setFocused(Boolean is next){ :focused: next; }
 
 	Function is setChecked(Boolean is next){
-		if({ checked != next }, {
+		if({ :checked != next }, {
 			:checked: next;
-			:checkT:animateTo(target: if({ next }, { 1.0 }, { 0.0 }), durationMs: 130);
-			invalidate();
+			:anim:offsetX:animateTo(target: if({ next }, { 1.0 }, { 0.0 }), durationMs: 130);
 		});
 	}
-
-	local Function is toggleValue(){
-		if({ !enabled }, { return; });
-		:checked: !checked;
-		:checkT:animateTo(target: if({ checked }, { 1.0 }, { 0.0 }), durationMs: 130);
-		local Function is cb: onToggle;
-		cb(checked);
-		invalidate();
-	}
-
-	replace Function of Boolean is onKey(Int is key, Int is mods){
-		if({ enabled && focused && (KeyCode:isEnter(key: key) || key == KeyCode:SPACE) }, {
-			:toggleValue();
-			return true;
-		});
-		return false;
-	}
-
 
 	local Function of Int is boxSizePx(){
-		local Int is px: activeScale:px(pt: activeTheme:baseTextPt);
+		local Int is px: :px(pt: :activeTheme:sizes:baseTextPt * :activeTheme:sizes:uiScaleFactor);
 		return if({ px < 12 }, { 12 }, { px });
 	}
 
-
-	replace Function of Size is measure(Constraints is c){
-		local Int is boxPx: :boxSizePx();
-		local Int is fpx: activeScale:px(pt: activeTheme:baseTextPt);
-		local Int is padX: activeScale:px(pt: activeTheme:paddingPt);
-		local Int is textW: if({ label != '' }, { padX + DrawContext:measureWidth(text: label, pixelHeight: fpx) }, { 0 });
-		local Int is textH: if({ label != '' }, { DrawContext:measureHeight(pixelHeight: fpx) }, { 0 });
-		local Int is h: if({ textH > boxPx }, { textH }, { boxPx }) + activeScale:px(pt: activeTheme:paddingSmallPt) * 2;
-		local Int is w: boxPx + textW + activeScale:px(pt: activeTheme:paddingSmallPt);
-		desiredSize: Size(width: c:clampW(w: w), height: c:clampH(h: h));
-		return desiredSize;
+	replace Function of Size is onMeasure(Constraints is c){
+		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
+		local Int is box: :boxSizePx();
+		local Int is ph: :px(pt: :activeTheme:sizes:baseTextPt * uiSf);
+		local Int is padX: :px(pt: :activeTheme:sizes:controlPaddingPt * uiSf);
+		local Int is padSmall: :px(pt: :activeTheme:sizes:compactControlPaddingPt * uiSf);
+		local Int is textW: if({ :label != '' }, { padX + DrawContext:measureWidth(text: :label, pixelHeight: ph) }, { 0 });
+		local Int is textH: if({ :label != '' }, { DrawContext:measureHeight(pixelHeight: ph) }, { 0 });
+		local Int is h: if({ textH > box }, { textH }, { box }) + (padSmall * 2);
+		local Int is w: box + textW + padSmall;
+		return Size(width: c:clampW(w: w), height: c:clampH(h: h));
 	}
 
-	## Paints the themed checkbox indicator square at ([x], [y]) with size [sizePx].
-	held Function is paintIndicator(
-		DrawContext is ctx,
-		Theme is theme,
-		Scale is scale,
-		Int is x,
-		Int is y,
-		Int is sizePx,
-		Boolean is checked,
-		Boolean is enabled: true,
-		Boolean is hovered: false,
-		Boolean is focused: false,
-		Float is hoverT: -1.0,
-		Float is checkT: -1.0
-	){
-		local Int is btnPx: theme:buttonBorderPx(scaleFactor: scale:factor);
-		local Int is radPx: scale:px(pt: theme:buttonCornerRadiusPt);
-		local Float is effHover: Conditional:if(check: { hoverT >= 0.0 }, then: { hoverT }, else: { Conditional:if(check: { hovered }, then: { 1.0 }, else: { 0.0 }) });
-		local Float is effCheck: Conditional:if(check: { checkT >= 0.0 }, then: { checkT }, else: { Conditional:if(check: { checked }, then: { 1.0 }, else: { 0.0 }) });
-		local FillStyle is fill: theme:resolveButtonFillAnimated(enabled: enabled, selected: checked, hoverT: effHover, focused: focused);
-		ctx:drawStyledBoxFill(
-			x: x, y: y, w: sizePx, h: sizePx,
-			fill: fill, borderColor: theme:buttonBorderColorArgb(),
-			thickness: btnPx, radius: radPx, style: theme:buttonBorderStyle
-		);
-		Conditional:if(check: { effCheck > 0.01 }, then: {
-			local Int is ckCol: Conditional:if(check: { enabled }, then: { theme:textPrimary }, else: { theme:textMuted });
-			Conditional:if(check: { effCheck < 0.999 }, then: {
-				ckCol: Color:fromArgb(argb: ckCol):withAlpha(a: effCheck):toArgb();
-			});
-			local Int is inset: (sizePx * 22) / 100;
+	replace Function is onPaint(DrawContext is ctx){
+		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
+		local Float is sf: :activeScale:factor * uiSf;
+		local Int is box: :boxSizePx();
+		local Int is bx: :bounds:x;
+		local Int is by: :bounds:y + ((:bounds:height - box) / 2);
+
+		local EffectConfig is fx: if({ :enabled }, {
+			:blendInteractiveEffect(effects: :activeTheme:effects, active: :checked)
+		}, { EffectConfig() });
+		:activeTheme:button:render(ctx: ctx, x: bx, y: by, w: box, h: box, scaleFactor: sf, effect: fx);
+
+		local MaterialEdge is ed: :activeTheme:button:resolvedEdge();
+		local Int is btnPx: if({ ed:style != StrokeStyle:NONE && ed:thicknessPt > 0.0 }, {
+			local Int is t: :px(pt: ed:thicknessPt * uiSf);
+			if({ t < 1 }, { 1 }, { t })
+		}, { 0 });
+		local Int is radPx: :px(pt: ed:cornerRadiusPt * uiSf);
+
+		local Float is effCheck: :anim:offsetX:current;
+		if({ effCheck > 0.01 }, {
+			local Int is inset: (box * 22) / 100;
 			local Int is minInset: btnPx + 1;
-			Conditional:if(check: { inset < minInset }, then: { inset: minInset; });
-			local Int is maxInset: (sizePx - 4) / 2;
-			Conditional:if(check: { maxInset < 1 }, then: { maxInset: 1; });
-			Conditional:if(check: { inset > maxInset }, then: { inset: maxInset; });
-			local Int is fullInner: sizePx - inset * 2;
-			local Int is innerPx: Conditional:if(check: { effCheck >= 0.999 }, then: { fullInner }, else: { ((fullInner as Float) * effCheck + 0.5) as Int });
-			Conditional:if(check: { innerPx > 0 }, then: {
-				local Int is ix: x + (sizePx - innerPx) / 2;
-				local Int is iy: y + (sizePx - innerPx) / 2;
-				local Int is maxOuterRad: sizePx / 2;
-				local Int is clampedRad: Conditional:if(check: { radPx > maxOuterRad }, then: { maxOuterRad }, else: { radPx });
+			if({ inset < minInset }, { inset: minInset; });
+			local Int is maxInset: (box - 4) / 2;
+			if({ maxInset < 1 }, { maxInset: 1; });
+			if({ inset > maxInset }, { inset: maxInset; });
+			local Int is fullInner: box - (inset * 2);
+			local Int is innerPx: if({ effCheck >= 0.999 }, { fullInner }, { ((fullInner as Float) * effCheck + 0.5) as Int });
+			if({ innerPx > 0 }, {
+				local Int is ix: bx + ((box - innerPx) / 2);
+				local Int is iy: by + ((box - innerPx) / 2);
+				local Int is maxOuterRad: box / 2;
+				local Int is clampedRad: if({ radPx > maxOuterRad }, { maxOuterRad }, { radPx });
 				local Int is innerRad: 0;
-				Conditional:if(check: { clampedRad > 0 }, then: {
-					innerRad: (clampedRad * innerPx + sizePx / 2) / sizePx;
-					Conditional:if(check: { innerRad < 1 }, then: { innerRad: 1; });
+				if({ clampedRad > 0 }, {
+					innerRad: (clampedRad * innerPx + (box / 2)) / box;
+					if({ innerRad < 1 }, { innerRad: 1; });
 					local Int is maxInnerRad: innerPx / 2;
-					Conditional:if(check: { innerRad > maxInnerRad }, then: { innerRad: maxInnerRad; });
+					if({ innerRad > maxInnerRad }, { innerRad: maxInnerRad; });
 				});
-				ctx:fillRoundRectStyled(
-					x: ix, y: iy, w: innerPx, h: innerPx,
-					radius: innerRad,
-					fill: SolidFill(colorA: Color:fromArgb(argb: ckCol))
-				);
+				if({ :enabled && effCheck >= 0.999 }, {
+					local Float is innerRadPt: if({ sf > 0.0 }, { (innerRad as Float) / sf }, { 0.0 });
+					local Material is acc: :activeTheme:accent;
+					local Material is fillMat: Material(
+						name: 'checkboxFill',
+						background: acc:resolvedBackground(),
+						edge: MaterialEdge(style: StrokeStyle:NONE, thicknessPt: 0.0, cornerRadiusPt: innerRadPt),
+						layer: MaterialLayer()
+					);
+					if({ acc:hasAnchor() }, { fillMat:setAnchor(anchor: acc:anchorMaterial()); });
+					fillMat:render(ctx: ctx, x: ix, y: iy, w: innerPx, h: innerPx, scaleFactor: sf, effect: fx, useCache: false);
+				}, {
+					local Color is baseCk: if({ :enabled }, {
+						:activeTheme:accent:resolvedBackground():fill:baseColorA()
+					}, {
+						:activeTheme:foreground:edge:color
+					});
+					local Int is ckCol: if({ effCheck < 0.999 }, {
+						baseCk:withAlpha(a: effCheck):toArgb()
+					}, { baseCk:toArgb() });
+					ctx:fillRoundRect(x: ix, y: iy, w: innerPx, h: innerPx, radius: innerRad, color: ckCol);
+				});
 			});
 		});
-	}
 
-	replace Function is paint(DrawContext is ctx){
-		local Rect is b: bounds();
-		if({ b:width <= 0 || b:height <= 0 }, { return; });
-
-		local Int is boxPx: :boxSizePx();
-		local Int is bx: b:x;
-		local Int is by: b:y + (b:height - boxPx) / 2;
-		local Float is hT: if({ hasAnim }, { anim:hoverT:current }, { if({ hovered }, { 1.0 }, { 0.0 }) });
-		Checkbox:paintIndicator(
-			ctx: ctx, theme: activeTheme, scale: activeScale,
-			x: bx, y: by, sizePx: boxPx,
-			checked: checked, enabled: enabled, hovered: hovered, focused: focused,
-			hoverT: hT, checkT: checkT:current
-		);
-
-		if({ label != '' }, {
-			local Int is fpx: activeScale:px(pt: activeTheme:baseTextPt);
-			local Int is th: ctx:measureTextHeight(pixelHeight: fpx);
-			local Int is padX: activeScale:px(pt: activeTheme:paddingPt);
-			local Int is tcol: if({ enabled }, { activeTheme:textPrimary }, { activeTheme:textMuted });
-			ctx:drawText(x: bx + boxPx + padX, y: b:y + (b:height - th) / 2, text: label, color: tcol, pixelHeight: fpx);
+		if({ :label != '' }, {
+			local Int is ph: :px(pt: :activeTheme:sizes:baseTextPt * uiSf);
+			local Int is th: DrawContext:measureHeight(pixelHeight: ph);
+			local Int is padX: :px(pt: :activeTheme:sizes:controlPaddingPt * uiSf);
+			local Int is fg: if({ :enabled }, {
+				:activeTheme:foreground:background:fill:baseColorA():toArgb()
+			}, {
+				:activeTheme:foreground:edge:color:toArgb()
+			});
+			ctx:drawText(
+				x: bx + box + padX,
+				y: :bounds:y + ((:bounds:height - th) / 2),
+				text: :label,
+				color: fg,
+				pixelHeight: ph
+			);
 		});
 	}
 
-	replace Function of Boolean is tick(Int is nowMs){
-		local Boolean is c1: :stepAnim(nowMs: nowMs);
-		local Boolean is c2: :checkT:step(nowMs: nowMs);
-		return c1 || c2;
-	}
-
-	replace Function of Boolean is onPointerMove(Int is x, Int is y){
-		local Boolean is h: enabled && :containsPoint(x: x, y: y);
-		if({ h != hovered }, {
-			:hovered: h;
-			local AnimState is st: :ensureAnim();
-			st:hoverT:animateTo(target: if({ h }, { 1.0 }, { 0.0 }), durationMs: 110);
-			invalidate();
+	replace Function of Boolean is onHandleEvent(InputEvent is ev){
+		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
+		if({ pe:kind == 1 }, {
+			local Boolean is inside: :enabled && :containsPoint(x: pe:x, y: pe:y);
+			if({ inside != :hovered }, {
+				:hovered: inside;
+				:anim:hoverT:animateTo(target: if({ inside }, { 1.0 }, { 0.0 }), durationMs: 110);
+			});
+			return false;
+		});
+		if({ !:enabled }, { return false; });
+		if({ pe:kind == 2 && pe:isLeftButton() && !pe:pressed && :containsPoint(x: pe:x, y: pe:y) }, {
+			:setChecked(next: !:checked);
+			:onChange(:checked);
+			return true;
+		});
+		if({ pe:kind == 4 && pe:pressed && :focused && (KeyCode:isEnter(key: pe:key) || pe:key == KeyCode:SPACE) }, {
+			:setChecked(next: !:checked);
+			:onChange(:checked);
 			return true;
 		});
 		return false;
-	}
-
-	replace Function is clearHover(){
-		if({ hovered }, {
-			:hovered: false;
-			local AnimState is st: :ensureAnim();
-			st:hoverT:animateTo(target: 0.0, durationMs: 120);
-			invalidate();
-		});
-	}
-
-	replace Function of Boolean is onPointerClickMod(Int is x, Int is y, Int is mods: 0){
-		if({ enabled && :containsPoint(x: x, y: y) }, {
-			:toggleValue();
-			return true;
-		});
-		return false;
-	}
-
-	replace Function of CursorShape is cursorAt(Int is x, Int is y){
-		if({ enabled && :containsPoint(x: x, y: y) }, { return CursorShape:POINTER; });
-		return CursorShape:DEFAULT;
 	}
 }

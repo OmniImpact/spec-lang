@@ -1,5 +1,5 @@
 #! Package specedit:view
-#! Pure declarative MVVM View for SpecEdit (ViewModel wired in `init`; `build` is a single View expression).
+#! Pure declarative MVVM View for SpecEdit built on [SuitApp], [base:scrap], and [base:wardrobe].
 
 Class of BaseView is EditorView{
 	replace [String] is namespace: ['specedit', 'view'];
@@ -7,17 +7,14 @@ Class of BaseView is EditorView{
 	merge [[String]] is using: [
 		['base', 'sys', [DateTime, Time]],
 		['base', 'sys', as DateTime()],
-		['base', 'signal', TextEmitter],
-		['base', 'sew', [Row, SewNode]],
-		['base', 'sew', 'nav', [NavStack, NavRoute]],
-		['base', 'sew', 'grid', [GridFlexH, GridFlexPanel]],
-		['base', 'fabric', [TextStyle, Theme]],
-		['base', 'scrap', [Bar, Label, Popover, ScrapButton, ScrollView, TableView, TextAlign, TextEditOp, ToolkitContainer, UndoHistory]],
-		['base', 'scrap', 'toolbar', [ToolbarContainer, Toolbar]],
-		['base', 'scrap', 'menu', MenuConfig],
-		['base', 'scrap', 'tab', TabBar],
-		['base', 'scrap', 'text', CodeEditorView],
-		['base', 'wardrobe', 'file', [FileDialog, FileTree]],
+		['base', 'sys', as Conditional()],
+		['base', 'signal', [TextEmitter, SignalBag]],
+		['base', 'suit', [SuitApp, SuitCanvas, InputEvent, Theme]],
+		['base', 'suit', 'layout', [Node, Rect, Constraints, Scale, Row, Column, NavStack, NavRoute, GridFlexH, GridFlexPanel]],
+		['base', 'fabric', [DrawContext, TextStyle]],
+		['base', 'scrap', [Bar, Button, Dialog, Label, MenuBar, MenuContext, MenuEntry, ScrollView, SelectDropdown, TabBar, TextEditOp, TextEditUtil, Tooltip, UndoHistory]],
+		['base', 'wardrobe', [CodeEditorView, FileTreeView, Popover, TableView, TextAlign]],
+		['base', 'wardrobe', 'file', FileDialog],
 		['specedit', 'view', [AboutDialogView, ConflictAlertDialogView, ConflictBannerView, WelcomeView]],
 		['specedit', 'view', 'settings', SettingsDialogView],
 		['specedit', 'viewmodel', EditorViewModel],
@@ -25,20 +22,26 @@ Class of BaseView is EditorView{
 	];
 
 	EditorViewModel is vm: EditorViewModel();
-	ToolkitContainer is container: ToolkitContainer();
+	Theme is activeTheme: Theme();
+	Scale is activeScale: Scale(factor: 1.0);
 	CodeEditorView is editorBody: CodeEditorView(text: TextEmitter(initial: ''));
 	ScrollView is editorScroll: ScrollView(child: CodeEditorView(text: TextEmitter(initial: '')));
 	TabBar is tabBar: TabBar();
-	FileTree is fileTree: FileTree();
+	FileTreeView is fileTree: FileTreeView();
 	GridFlexH is splitGrid: GridFlexH();
 	Column is undoHistoryPanel: Column(gapPt: 6.0);
 	TableView is undoHistoryTable: TableView();
 	Popover is undoHistoryPopover: Popover();
+	Bar is bottomBar: Bar();
 	Time is historyClock: Time();
+	SignalBag is signalBag: SignalBag();
 
 	replace Function is init(EditorViewModel is vm){
 		:vm: vm;
-		editorBody: CodeEditorView(
+		:activeTheme: vm:settingsVm:currentTheme();
+		:activeScale: Scale(factor: vm:settingsVm:model:zoomFactor());
+
+		:editorBody: CodeEditorView(
 			text: vm:documentText,
 			filePath: vm:activeFilePath,
 			language: vm:activeLanguage,
@@ -49,61 +52,64 @@ Class of BaseView is EditorView{
 			cursorStatus: vm:cursorStatus,
 			onTextChange: local Function(String is next){
 				vm:onDocumentEdited(text: next);
-				if({ undoHistoryPopover:open }, { :refreshUndoHistoryList(); });
+				if({ :undoHistoryPopover:isOpen }, { :refreshUndoHistoryList(); });
 			},
 			onRightClickMenu: local Function(Int is x, Int is y){ vm:showEditorContextMenu(x: x, y: y); },
-			onClipboardWrite: local Function(String is txt){ container:setClipboard(text: txt); },
-			onClipboardRead: local Function of String(){ container:getClipboard() }
+			defaultContextMenu: false,
+			onClipboardWrite: local Function(String is txt){ TextEditUtil:shared:writeClipboard(text: txt); },
+			onClipboardRead: local Function of String(){ TextEditUtil:shared:readClipboard() }
 		);
-		editorBody:setFocused(next: true);
-		editorScroll: ScrollView(child: editorBody);
-		tabBar: TabBar(
-			onSelectTab: local Function(Int is idx){ vm:selectTab(index: idx); },
-			onCloseTab: local Function(Int is idx){ vm:closeTab(index: idx); },
-			onRightClickTab: local Function(Int is idx, Int is x, Int is y){ vm:showTabContextMenu(index: idx, x: x, y: y); },
-			onReorderTab: local Function(Int is fromIdx, Int is toIdx){ vm:reorderTab(fromIdx: fromIdx, toIdx: toIdx); }
+		:editorBody:setFocused(next: true);
+		:editorBody:setDocTextDeltaPt(deltaPt: vm:settingsVm:model:docTextDeltaPt);
+		:editorScroll: ScrollView(child: :editorBody, horizontal: !vm:wrapEnabled:current(), compact: true, showEndCaps: true, showJumpButtons: true);
+		vm:wrapEnabled:collect(onEmit: local Function(){
+			:editorScroll:setHorizontal(next: !vm:wrapEnabled:current());
+		});
+
+		:tabBar: TabBar(
+			draggable: true,
+			onSelect: local Function(Int is idx){ vm:selectTab(index: idx); },
+			onReorder: local Function(Int is fromIdx, Int is toIdx){ vm:reorderTab(fromIdx: fromIdx, toIdx: toIdx); },
+			onRightClickTab: local Function(Int is idx, Int is x, Int is y){ vm:showTabContextMenu(index: idx, x: x, y: y); }
 		);
-		vm:bindTabBar(tabBar: tabBar);
-		vm:bindCodeEditor(editor: editorBody);
-		fileTree: FileTree(
-			contextMenu: vm:contextMenu,
-			dropdownIconSvg: vm:icons:chevronDown,
-			plusIconSvg: vm:icons:treePlus,
-			minusIconSvg: vm:icons:treeMinus,
+		vm:bindTabBar(tabBar: :tabBar);
+		vm:bindCodeEditor(editor: :editorBody);
+
+		:fileTree: FileTreeView(
+			minWidthPt: SpecEditNumerics:FILE_TREE_MIN_WIDTH_PT,
 			onOpenFile: local Function(String is path){ vm:openFiles(paths: Array([path])); }
 		);
-		vm:bindFileTree(tree: fileTree);
+		vm:bindFileTree(tree: :fileTree);
+
 		:undoHistoryTable: TableView(
 			columns: Array(['Time', 'Type', 'Change', 'Action']),
 			colWidthsPt: Array([56.0, 64.0, 200.0, 68.0]),
 			sortable: false,
 			autoSort: false,
-			expand: true,
 			headerAlign: TextAlign:CENTER,
-			shrinkCols: Array([true, true, false, true]),
 			flexCol: 2,
-			maxCellLines: 3,
 			emptyText: SpecEditStrings:UNDO_HISTORY_EMPTY,
 			rowHeightPt: 26.0,
 			minWidthPt: 380.0,
 			heightPt: 240.0
 		);
 		:undoHistoryPanel: Column(
+			gapPt: 6.0,
+			flexFlags: Array([true, false]),
 			children: Array([
-				undoHistoryTable as SewNode,
+				:undoHistoryTable,
 				Row(
+					flexFlags: Array([true, false]),
 					children: Array([
-						SewNode(),
-						Label(text: SpecEditStrings:UNDO_HISTORY_TITLE, style: TextStyle:OVERLINE, muted: true)
-					]),
-					flexFlags: Array([true, false])
-				) as SewNode
-			]),
-			flexFlags: Array([true, false])
+						Node(),
+						Label(text: SpecEditStrings:UNDO_HISTORY_TITLE, style: TextStyle:OVERLINE, useTextStyle: true, muted: true)
+					])
+				)
+			])
 		);
 		:undoHistoryPopover: Popover(
-			anchor: editorScroll,
-			content: undoHistoryPanel,
+			anchor: :editorScroll,
+			content: :undoHistoryPanel,
 			scrollable: false,
 			toggleOnAnchorClick: false,
 			closeOnOutsideClick: false,
@@ -114,27 +120,28 @@ Class of BaseView is EditorView{
 				vm:setUndoHistoryOpen(open: isOpen);
 			}
 		);
+
 		vm:bindUndoHistoryRefresh(onRefresh: local Function(){
 			:refreshUndoHistoryList();
 		});
 		vm:bindEditorActions(
 			onUndo: local Function(){
-				editorBody:undo();
-				if({ undoHistoryPopover:open }, { :refreshUndoHistoryList(); });
+				:editorBody:undo();
+				if({ :undoHistoryPopover:isOpen }, { :refreshUndoHistoryList(); });
 			},
 			onRedo: local Function(){
-				editorBody:redo();
-				if({ undoHistoryPopover:open }, { :refreshUndoHistoryList(); });
+				:editorBody:redo();
+				if({ :undoHistoryPopover:isOpen }, { :refreshUndoHistoryList(); });
 			},
 			onOpenUndoHistory: local Function(){ :toggleUndoHistoryPopover(); },
-			onCopy: local Function(){ editorBody:copySelection(); },
-			onCut: local Function(){ editorBody:cutSelection(); },
-			onPaste: local Function(){ editorBody:pasteText(); },
-			onSelectAll: local Function(){ editorBody:selectAll(); },
-			canUndo: local Function of Boolean(){ editorBody:canUndo() },
-			canRedo: local Function of Boolean(){ editorBody:canRedo() },
-			canCopy: local Function of Boolean(){ editorBody:hasSelectedText() },
-			canPaste: local Function of Boolean(){ editorBody:hasClipboardText() }
+			onCopy: local Function(){ :editorBody:copySelection(); },
+			onCut: local Function(){ :editorBody:cutSelection(); },
+			onPaste: local Function(){ :editorBody:pasteText(); },
+			onSelectAll: local Function(){ :editorBody:selectAll(); },
+			canUndo: local Function of Boolean(){ :editorBody:canUndo() },
+			canRedo: local Function of Boolean(){ :editorBody:canRedo() },
+			canCopy: local Function of Boolean(){ :editorBody:hasSelectedText() },
+			canPaste: local Function of Boolean(){ :editorBody:hasClipboardText() }
 		);
 	}
 
@@ -153,33 +160,32 @@ Class of BaseView is EditorView{
 		return (h12 as String) . ':' . minStr . ' ' . ampm;
 	}
 
-	local Function of SewNode is historyActionButton(Int is stepIdx, Int is cursorIdx){
+	local Function of Node is historyActionButton(Int is stepIdx, Int is cursorIdx){
 		local String is btnLabel: match(when: [
 			{ stepIdx == cursorIdx }: { 'Current' },
 			{ stepIdx < cursorIdx }:  { 'Revert' },
 			else:                     { 'Apply' }
 		]);
-		return ScrapButton(
+		Button(
 			label: btnLabel,
 			enabled: stepIdx != cursorIdx,
 			compact: true,
 			onClick: local Function(){
-				vm:restoreUndoHistory(index: stepIdx);
+				:vm:restoreUndoHistory(index: stepIdx);
 				:refreshUndoHistoryList();
 			}
-		);
+		)
 	}
 
 	local Function is refreshUndoHistoryList(){
-		local UndoHistory is hist: editorBody:undoHistory();
-		local Array of TextEditOp is ops: hist:entries();
-		local Int is nowMs: historyClock:nowMs();
+		local UndoHistory is hist: :editorBody:undoHistory();
+		local Array of TextEditOp is ops: hist:ops;
+		local Int is nowMs: :historyClock:nowMs();
 		local Int is curIdx: hist:cursor;
 		local Array of Array of String is nextRows: Array();
 		local Array of Int is stepIndices: Array();
-		undoHistoryTable:clearCellWidgets();
+		:undoHistoryTable:cellWidgets: Array();
 		if({ ops:length() > 0 }, {
-			# Newest edits first, followed by Original State (step 0)
 			downto(start: ops:length() - 1, end: 0, worker: local Function(Int is i){
 				local Int is stepIdx: i + 1;
 				local TextEditOp is op: ops:get(index: i);
@@ -191,78 +197,60 @@ Class of BaseView is EditorView{
 			nextRows:add(item: Array(['—', 'Initial', SpecEditStrings:UNDO_HISTORY_INITIAL, '']));
 			stepIndices:add(item: 0);
 		});
-		undoHistoryTable:setRows(next: nextRows);
+		:undoHistoryTable:setRows(next: nextRows);
 		times(count: stepIndices:length(), worker: local Function(Int is r){
 			local Int is sIdx: stepIndices:get(index: r);
-			undoHistoryTable:setCellWidget(row: r, col: 3, widget: :historyActionButton(stepIdx: sIdx, cursorIdx: curIdx));
+			:undoHistoryTable:setCellWidget(row: r, col: 3, widget: :historyActionButton(stepIdx: sIdx, cursorIdx: curIdx));
 		});
-		undoHistoryTable:invalidate();
-		undoHistoryPanel:invalidate();
+		:undoHistoryTable:markLayoutDirty();
+		:undoHistoryPanel:markLayoutDirty();
 	}
 
 	local Function is toggleUndoHistoryPopover(){
-		if({ undoHistoryPopover:open }, {
-			undoHistoryPopover:setOpen(next: false);
+		if({ :undoHistoryPopover:isOpen }, {
+			:undoHistoryPopover:setOpen(next: false);
 		}, {
 			:refreshUndoHistoryList();
-			undoHistoryPopover:hasPinnedPos: true;
-			undoHistoryPopover:pinnedX: 48;
-			undoHistoryPopover:pinnedY: 64;
-			undoHistoryPopover:setOpen(next: true);
+			:undoHistoryPopover:setOpen(next: true);
 		});
-		container:isDirty: true;
 	}
 
-	local Function of FileDialog is openFileDialog(){
-		FileDialog(
-			title: vm:fileDialogTitle:current(),
-			open: vm:fileDialogOpen,
-			saveMode: vm:fileDialogSaveMode,
-			directoryMode: vm:fileDialogDirMode,
-			dialogTitle: vm:fileDialogTitle,
-			suggestedName: vm:fileDialogSuggestedName,
-			allowMultiple: vm:allowMultipleFiles,
-			onSelect: local Function(Array of String is paths){ vm:onFileDialogSelected(paths: paths); },
-			onCancel: local Function(){ vm:cancelOpen(); }
-		)
-	}
-
-	local Function of SewNode is filesContainer(){
+	local Function of Node is filesContainer(){
 		Column(
+			flexFlags: Array([false, false, true]),
 			children: Array([
-				tabBar as SewNode,
+				:tabBar,
 				ConflictBannerView(
-					vm: vm:conflictVm,
-					onReload: local Function(){ vm:requestReloadConfirm(); },
-					onOverwrite: local Function(){ vm:requestOverwriteConfirm(); },
-					onOpenNew: local Function(){ vm:openConflictAsNewTab(); }
-				) as SewNode,
-				undoHistoryPopover as SewNode
-			]),
-			flexFlags: Array([false, false, true])
+					vm: :vm:conflictVm,
+					onReload: local Function(){ :vm:requestReloadConfirm(); },
+					onOverwrite: local Function(){ :vm:requestOverwriteConfirm(); },
+					onOpenNew: local Function(){ :vm:openConflictAsNewTab(); }
+				),
+				:undoHistoryPopover
+			])
 		)
 	}
 
-	local Function of SewNode is buildSplitBody(){
+	local Function of Node is buildSplitBody(){
 		local NavStack is nav: NavStack(
-			route: vm:activeRoute,
+			route: :vm:activeRoute,
 			routes: Array([
-				NavRoute(name: SpecEditStrings:ROUTE_WELCOME, child: WelcomeView():build(vm: vm)),
+				NavRoute(name: SpecEditStrings:ROUTE_WELCOME, child: WelcomeView():build(vm: :vm)),
 				NavRoute(name: SpecEditStrings:ROUTE_FILES, child: :filesContainer())
 			])
 		);
 		:splitGrid: GridFlexH(
 			panels: Array([
 				GridFlexPanel(
-					child: fileTree as SewNode,
+					child: :fileTree,
 					sizePt: SpecEditNumerics:FILE_TREE_WIDTH_PT,
 					minSizePt: SpecEditNumerics:FILE_TREE_MIN_WIDTH_PT,
 					maxSizePt: SpecEditNumerics:FILE_TREE_MAX_WIDTH_PT,
 					flex: false,
-					visible: vm:fileTreeEnabled:current()
+					visible: :vm:fileTreeEnabled:current()
 				),
 				GridFlexPanel(
-					child: nav as SewNode,
+					child: nav,
 					minSizePt: SpecEditNumerics:EDITOR_MIN_WIDTH_PT,
 					flex: true
 				)
@@ -270,81 +258,190 @@ Class of BaseView is EditorView{
 			spacingPt: SpecEditNumerics:SPLIT_SPACING_PT,
 			movable: true
 		);
-		# Track fileTreeEnabled on splitGrid's SignalBag so the subscription is automatically
-		# disposed if splitGrid is torn down.
-		splitGrid:signalBag:track(
+		:signalBag:track(
 			slot: EditorSignalSlot:FILE_TREE_VISIBLE as String,
-			emitter: vm:fileTreeEnabled,
-			collector: vm:fileTreeEnabled:collect(onEmit: local Function(){
-				splitGrid:setPanelVisible(index: 0, visible: vm:fileTreeEnabled:current());
+			emitter: :vm:fileTreeEnabled,
+			collector: :vm:fileTreeEnabled:collect(onEmit: local Function(){
+				:splitGrid:setPanelVisible(index: 0, visible: :vm:fileTreeEnabled:current());
 			})
 		);
-		return splitGrid;
+		:splitGrid
 	}
 
-	## Builds the main application [ToolkitContainer] and binds SettingsDialogView handlers.
-	##
-	## @return: Configured [ToolkitContainer] ready to run.
-	Function of ToolkitContainer is build(){
-		local Boolean is hadConfig: vm:settingsVm:model:hasPersistedConfig;
+	Function of SuitApp is build(){
+		local Boolean is hadConfig: :vm:settingsVm:model:hasPersistedConfig;
 		if({ !hadConfig }, {
-			vm:settingsVm:model:save();
+			:vm:settingsVm:model:save();
 		});
-		:container: ToolkitContainer(
-			title: vm:title,
-			iconSvg: vm:icons:appIcon,
-			running: vm:running,
-			theme: vm:settingsVm:currentTheme(),
-			widthPt: vm:windowWidthPt,
-			heightPt: vm:windowHeightPt,
-			widthPct: 70.0,
-			heightPct: 70.0,
-			centered: true,
-			hasWindowConfig: hadConfig,
-			toolbar: ToolbarContainer(
-				toolbar: Toolbar(
-					config: vm:toolbarConfig,
-					onMenuOpen: local Function(MenuConfig is _m){ vm:refreshMenuStates(); }
-				)
-			),
-			body: :buildSplitBody(),
-			bottomBar: Bar(
-				leftText: vm:cursorStatus,
-				rightText: vm:syntaxStatus,
-				rightInteractive: true,
-				rightIconSvg: vm:icons:chevronDown,
-				onRightClick: local Function(Int is x, Int is y){ vm:showSyntaxMenu(x: x, y: y); }
-			),
-			hasBottomBar: true,
-			dialog: AboutDialogView(vm: vm:aboutVm, icons: vm:icons),
-			hasDialog: true,
-			fileDialog: :openFileDialog(),
-			hasFileDialog: true,
-			contextMenu: vm:contextMenu,
-			onTick: local Function(Int is nowMs){ vm:stepFileMonitor(nowMs: nowMs); },
-			onKey: local Function of Boolean(Int is key, Int is mods){ vm:handleShortcut(key: key, mods: mods) },
-			interceptClose: true,
-			closeOnEscape: false,
-			onCloseRequest: local Function of Boolean(){ vm:requestWindowClose() }
+
+		local SuitApp is app: SuitApp(
+			title: :vm:title:current(),
+			width: 1024,
+			height: 680,
+			minWidth: 640,
+			minHeight: 420,
+			screenWidthRatio: 0.80,
+			screenHeightRatio: 0.90,
+			centerOnOpen: true,
+			useVulkan: false,
+			iconSvg: :vm:icons:appIcon
 		);
-		container:addDialog(d: SettingsDialogView(vm: vm:settingsVm));
-		container:addDialog(d: ConflictAlertDialogView(vm: vm:conflictVm));
-		container:setZoom(zoomFactor: vm:settingsVm:model:zoomFactor());
-		editorBody:setDocTextDeltaPt(deltaPt: vm:settingsVm:model:docTextDeltaPt);
-		vm:settingsVm:bindHandlers(
-			onThemeChange: local Function(Theme is t){ container:setTheme(nextTheme: t); },
-			onZoomChange: local Function(Float is z){ container:setZoom(zoomFactor: z); },
+
+		local MenuBar is topBar: MenuBar(menus: :vm:menuBarMenus, useOsMenuBar: true, drawChrome: true);
+		local SelectDropdown is syntaxDropdown: SelectDropdown(
+			compact: true,
+			options: :vm:syntaxOptionLabels(),
+			selectedIndex: :vm:syntaxSelectedIndex(),
+			onSelect: local Function(Int is idx){
+				:vm:selectSyntaxByIndex(idx: idx);
+				app:requestUiRedraw();
+			}
+		);
+		syntaxDropdown:setVisible(next: :vm:hasOpenDocument());
+		:bottomBar: Bar(
+			leftText: :vm:cursorStatus:current(),
+			rightWidgets: Array([syntaxDropdown])
+		);
+		:signalBag:track(
+			slot: 'cursor_status',
+			emitter: :vm:cursorStatus,
+			collector: :vm:cursorStatus:collect(onEmit: local Function(String is next){
+				:bottomBar:setLeftText(next: next);
+				app:requestUiRedraw();
+			})
+		);
+		:signalBag:track(
+			slot: 'syntax_status',
+			emitter: :vm:syntaxStatus,
+			collector: :vm:syntaxStatus:collect(onEmit: local Function(String is _next){
+				syntaxDropdown:options: :vm:syntaxOptionLabels();
+				syntaxDropdown:selectedIndex: :vm:syntaxSelectedIndex();
+				syntaxDropdown:setVisible(next: :vm:hasOpenDocument());
+				syntaxDropdown:updatePopupHeight();
+				syntaxDropdown:markLayoutDirty();
+				app:requestUiRedraw();
+			})
+		);
+
+		local Tooltip is tipOverlay: Tooltip();
+		local MenuContext is ctxMenu: MenuContext();
+		ctxMenu:registerShared();
+		:vm:onContextMenu: local Function(Int is x, Int is y, Array of MenuEntry is items){
+			ctxMenu:open(x: x, y: y, items: items);
+			app:requestUiRedraw();
+		};
+		local Column is root: Column(
+			gapPt: 0.0,
+			flexFlags: Array([false, true, false, false, false]),
+			children: Array([
+				topBar,
+				:buildSplitBody(),
+				:bottomBar,
+				tipOverlay,
+				ctxMenu
+			])
+		);
+		tipOverlay:setTarget(root: root);
+		root:applyTheme(theme: :activeTheme);
+		root:setScale(scale: :activeScale);
+		app:setRoot(root: root);
+		app:setMenuBar(menuBar: topBar);
+
+		local AboutDialogView is aboutDlg: AboutDialogView(vm: :vm:aboutVm, icons: :vm:icons);
+		local SettingsDialogView is settingsDlg: SettingsDialogView(vm: :vm:settingsVm);
+		local ConflictAlertDialogView is conflictDlg: ConflictAlertDialogView(vm: :vm:conflictVm);
+		local FileDialog is fileDlg: FileDialog(
+			open: :vm:fileDialogOpen,
+			saveMode: :vm:fileDialogSaveMode,
+			directoryMode: :vm:fileDialogDirMode,
+			dialogTitle: :vm:fileDialogTitle,
+			suggestedName: :vm:fileDialogSuggestedName,
+			allowMultiple: :vm:allowMultipleFiles,
+			onSelect: local Function(Array of String is paths){ :vm:onFileDialogSelected(paths: paths); },
+			onCancel: local Function(){ :vm:cancelOpen(); }
+		);
+		aboutDlg:applyTheme(theme: :activeTheme);
+		settingsDlg:applyTheme(theme: :activeTheme);
+		conflictDlg:applyTheme(theme: :activeTheme);
+		fileDlg:applyTheme(theme: :activeTheme);
+		app:addDialog(dlg: aboutDlg);
+		app:addDialog(dlg: settingsDlg);
+		app:addDialog(dlg: conflictDlg);
+		app:addDialog(dlg: fileDlg);
+
+		:vm:settingsVm:bindHandlers(
+			onThemeChange: local Function(Theme is t){
+				:activeTheme: t;
+				root:applyTheme(theme: t);
+				aboutDlg:applyTheme(theme: t);
+				settingsDlg:applyTheme(theme: t);
+				conflictDlg:applyTheme(theme: t);
+				fileDlg:applyTheme(theme: t);
+				app:requestUiRedraw();
+			},
+			onZoomChange: local Function(Float is z){
+				:activeScale: Scale(factor: z);
+				root:setScale(scale: :activeScale);
+				aboutDlg:setScale(scale: :activeScale);
+				settingsDlg:setScale(scale: :activeScale);
+				conflictDlg:setScale(scale: :activeScale);
+				fileDlg:setScale(scale: :activeScale);
+				app:requestUiRedraw();
+			},
 			onDocTextDeltaChange: local Function(Float is d){
-				editorBody:setDocTextDeltaPt(deltaPt: d);
-				container:isDirty: true;
+				:editorBody:setDocTextDeltaPt(deltaPt: d);
+				app:requestUiRedraw();
 			},
-			onPinnedChange: local Function(){ fileTree:invalidate(); },
+			onPinnedChange: local Function(){
+				:fileTree:markLayoutDirty();
+				app:requestUiRedraw();
+			},
 			onDefaultsChange: local Function(Boolean is mono, Boolean is wrap, Boolean is showTree){
-				vm:applyInterfaceDefaults(mono: mono, wrap: wrap, showTree: showTree);
+				:vm:applyInterfaceDefaults(mono: mono, wrap: wrap, showTree: showTree);
+				app:requestUiRedraw();
 			},
-			onAddLocation: local Function(){ vm:requestPinLocation(); },
-			getActiveDir: local Function of String(){ fileTree:rootPath }
+			onAddLocation: local Function(){ :vm:requestPinLocation(); },
+			getActiveDir: local Function of String(){ :fileTree:rootDir }
 		);
-		container
+
+		app:onInput: local Function(InputEvent is ev){
+			local Boolean is handled: false;
+			Conditional:match(on: ev, when: [
+				InputEvent:Key: local Function(Int is key, Boolean is pressed, Int is mods){
+					if({ pressed && :vm:handleShortcut(key: key, mods: mods) }, {
+						handled: true;
+					});
+				},
+				else: {}
+			]);
+			if({ !handled }, {
+				handled: root:onOverlayEvent(ev: ev) || root:onEvent(ev: ev);
+			});
+			if({ handled }, {
+				:vm:refreshMenuStates();
+				app:requestUiRedraw();
+			});
+		};
+
+		local DrawContext is uiCtx: DrawContext(canvas: SuitCanvas:EMPTY);
+		app:onRenderUi: local Function(SuitCanvas is canvas, Int is w, Int is h, Float is scale){
+			if({ !:vm:running:current() }, { app:stop(); return; });
+			:vm:stepFileMonitor(nowMs: :historyClock:nowMs());
+			topBar:viewportW: w;
+			topBar:viewportH: h;
+			ctxMenu:viewportW: w;
+			ctxMenu:viewportH: h;
+
+			uiCtx:rebind(canvas: canvas);
+			local DrawContext is ctx: uiCtx;
+			:activeTheme:background:render(ctx: ctx, x: 0, y: 0, w: w, h: h, scaleFactor: scale * :activeScale:factor);
+
+			root:measure(c: Constraints(minW: w, maxW: w, minH: h, maxH: h));
+			root:arrange(bounds: Rect(x: 0, y: 0, width: w, height: h));
+			root:paint(ctx: ctx);
+			root:paintOverlay(ctx: ctx);
+		};
+
+		app
 	}
 }

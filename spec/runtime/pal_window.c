@@ -877,11 +877,15 @@ static void _spec_ptr_axis(void* d, struct wl_pointer* p, uint32_t t, uint32_t a
     (void)p; (void)t;
     SpecWaylandWindow* w = (SpecWaylandWindow*)d;
     if (w && w->pointer_on_surface) {
-        _spec_push_event(w, 3, (int32_t)a, v >> 8, 0, 0);
-        if (a == 0 /* WL_POINTER_AXIS_VERTICAL_SCROLL */) {
-            w->scroll_y += (v >> 8);
-        } else if (a == 1 /* WL_POINTER_AXIS_HORIZONTAL_SCROLL */) {
-            w->scroll_x += (v >> 8);
+        int32_t dv = v >> 8;
+        if (dv == 0 && v != 0) dv = (v > 0) ? 1 : -1;
+        uint32_t eff_axis = a;
+        if (eff_axis == 0 && (w->mods & 1)) eff_axis = 1;
+        _spec_push_event(w, 3, (int32_t)eff_axis, dv, 0, 0);
+        if (eff_axis == 0 /* WL_POINTER_AXIS_VERTICAL_SCROLL */) {
+            w->scroll_y += dv;
+        } else if (eff_axis == 1 /* WL_POINTER_AXIS_HORIZONTAL_SCROLL */) {
+            w->scroll_x += dv;
         }
     }
 }
@@ -2630,8 +2634,9 @@ static LRESULT CALLBACK _spec_win32_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPAR
         }
         case WM_MOUSEWHEEL: {
             int delta = -((int)(short)HIWORD(wp)) / 12;
-            w->scroll_y += delta;
-            _spec_win32_push_event(w, 3, 0, delta, 0, 0);
+            int axis = (GetKeyState(VK_SHIFT) & 0x8000) ? 1 : 0;
+            if (axis == 1) { w->scroll_x += delta; } else { w->scroll_y += delta; }
+            _spec_win32_push_event(w, 3, axis, delta, 0, 0);
             return 0;
         }
         case WM_MOUSEHWHEEL: {

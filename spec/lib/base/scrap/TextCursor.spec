@@ -1,0 +1,117 @@
+#! Package base:scrap
+#! Reusable blinking text cursor widget styled by [Theme:cursor] (`LineStyle`).
+
+Class of Node is TextCursor{
+	replace [String] is namespace: ['base', 'scrap'];
+
+	merge [[String]] is using: [
+		['base', 'fabric', [Color, DrawContext, StrokeStyle]],
+		['base', 'suit', Theme],
+		['base', 'suit', 'layout', [Node, Size, Constraints]]
+	];
+
+	Boolean is visibleBlink: true;
+	Int is alphaByte: 255;
+	Int is blinkIntervalMs: 530;
+	local Int is blinkMs: 0;
+
+	replace Function is init(Int is blinkIntervalMs: 530){
+		:blinkIntervalMs: blinkIntervalMs;
+		:visibleBlink: true;
+		:alphaByte: 255;
+		:blinkMs: 0;
+	}
+
+	## Resets the blink phase to visible immediately after cursor movement or typing.
+	Function is resetBlink(){
+		:visibleBlink: true;
+		:alphaByte: 255;
+		:blinkMs: 0;
+	}
+
+	## Hides the cursor and clears blink state when focus is lost.
+	Function is clearFocus(){
+		:visibleBlink: false;
+		:alphaByte: 0;
+		:blinkMs: 0;
+	}
+
+	## Advances cursor blink state at [nowMs] while [active] is true.
+	Function of Boolean is stepBlink(Int is nowMs, Boolean is active){
+		if({ !active }, {
+			:blinkMs: 0;
+			:visibleBlink: false;
+			:alphaByte: 0;
+			return false;
+		});
+		if({ :blinkMs == 0 }, {
+			:blinkMs: nowMs;
+			:visibleBlink: true;
+			:alphaByte: 255;
+			return true;
+		});
+		local Int is cycleMs: if({ :blinkIntervalMs > 0 }, { :blinkIntervalMs * 2 }, { 1000 });
+		local Int is fadeMs: (cycleMs * 12) / 100;
+		if({ fadeMs < 1 }, { fadeMs: 1; });
+		local Int is onMs: (cycleMs / 2) - fadeMs;
+		if({ onMs < 0 }, { onMs: 0; });
+		local Int is offEndMs: cycleMs - fadeMs;
+		local Int is phase: (nowMs - :blinkMs) % cycleMs;
+		local Int is nextAlpha: 255;
+		if({ phase < onMs }, {
+			nextAlpha: 255;
+		}, {
+		if({ phase < onMs + fadeMs }, {
+			nextAlpha: ((onMs + fadeMs - phase) * 255) / fadeMs;
+		}, {
+		if({ phase < offEndMs }, {
+			nextAlpha: 0;
+		}, {
+			nextAlpha: ((phase - offEndMs) * 255) / fadeMs;
+		}); }); });
+		if({ nextAlpha < 0 }, { nextAlpha: 0; });
+		if({ nextAlpha > 255 }, { nextAlpha: 255; });
+		:alphaByte: nextAlpha;
+		:visibleBlink: nextAlpha > 0;
+		return true;
+	}
+
+	## Pixel width of the cursor stroke from [theme:cursor] and [scaleFactor].
+	Function of Int is widthPx(Theme is theme, Float is scaleFactor){
+		local Float is pt: if({ theme:cursor:isWidthSet() }, { theme:cursor:getWidthPt() }, { 1.0 });
+		local Int is px: ((pt * scaleFactor) + 0.5) as Int;
+		local StrokeStyle is st: theme:cursor:style;
+		local Int is minW: if({ st == StrokeStyle:DOUBLE }, { 3 }, {
+			if({ st == StrokeStyle:SINGLE || st == StrokeStyle:NONE }, { 1 }, { 2 })
+		});
+		return if({ px < minW }, { minW }, { px });
+	}
+
+	## Paints the cursor bar at ([x], [y]) with height [h] if currently visible in its blink cycle.
+	Function is paintAt(DrawContext is ctx, Int is x, Int is y, Int is h, Theme is theme, Float is scaleFactor){
+		local StrokeStyle is st: theme:cursor:style;
+		if({ :alphaByte <= 0 || h <= 0 || st == StrokeStyle:NONE }, { return; });
+		local Int is w: :widthPx(theme: theme, scaleFactor: scaleFactor);
+		local Color is baseCol: if({ theme:cursor:isColorSet() }, {
+			theme:cursor:getLineColor()
+		}, {
+			theme:foreground:background:fill:baseColorA()
+		});
+		local Int is col: baseCol:withAlphaByte(a: (baseCol:alpha() * :alphaByte) / 255):toArgb();
+		local Int is secCol: if({ theme:cursor:isSecondaryColorSet() }, {
+			local Color is sc: theme:cursor:getSecondaryColor();
+			sc:withAlphaByte(a: (sc:alpha() * :alphaByte) / 255):toArgb()
+		}, { 0 });
+		ctx:drawDivider(x: x, y: y, w: w, h: h, color: col, thickness: w, style: st, secondaryColor: secCol);
+	}
+
+	replace Function of Size is onMeasure(Constraints is c){
+		local Int is w: :widthPx(theme: :activeTheme, scaleFactor: :activeTheme:sizes:uiScaleFactor);
+		local Int is h: :px(pt: :activeTheme:sizes:baseTextPt * :activeTheme:sizes:uiScaleFactor);
+		return Size(width: c:clampW(w: w), height: c:clampH(h: h));
+	}
+
+	replace Function is onPaint(DrawContext is ctx){
+		:paintAt(ctx: ctx, x: :bounds:x, y: :bounds:y, h: :bounds:height, theme: :activeTheme, scaleFactor: :activeTheme:sizes:uiScaleFactor);
+	}
+}

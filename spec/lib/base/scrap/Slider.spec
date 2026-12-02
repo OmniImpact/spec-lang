@@ -1,241 +1,173 @@
 #! Package base:scrap
-#! Horizontal integer range slider widget participating in Sew layout, Theme, and FocusNav.
+#! Numeric range slider using [Theme:groove] for the track, [Theme:accent] for the filled bar, and [Theme:button] for the thumb.
 
-Class of SewNode is Slider{
+Class of Node is Slider{
 	replace [String] is namespace: ['base', 'scrap'];
 
 	merge [[String]] is using: [
-		['base', 'suit', KeyCode],
-		['base', 'suit', KeyMod],
-		['base', 'sew', SewNode],
-		['base', 'fabric', StrokeStyle],
-		['base', 'fabric', FillStyle],
-		['base', 'fabric', SolidFill]
+		['base', 'suit', [InputEvent, KeyCode]],
+		['base', 'fabric', [DrawContext, StrokeStyle]],
+		['base', 'suit', [EffectConfig, Material, MaterialEdge, MaterialLayer]],
+		['base', 'suit', 'layout', [Node, Size, Constraints]],
+		['base', 'scrap', ParsedEvent]
 	];
 
-	Int is minVal: 0;
-	Int is maxVal: 100;
-	Int is value: 100;
-	Float is minWidthPt: 140.0;
-	Function is onChange: local Function(Int is _val){};
-	Boolean is dragging: false;
+	Float is minVal: 0.0;
+	Float is maxVal: 100.0;
+	Float is value: 50.0;
+	Float is step: 0.0;
 	Boolean is hovered: false;
+	Boolean is dragging: false;
 	Boolean is focused: false;
+	Function is onChange: local Function(Float is next){};
 
 	replace Function is init(
-		Int is minVal: 0,
-		Int is maxVal: 100,
-		Int is value: 100,
-		Float is minWidthPt: 140.0,
-		Function is onChange: local Function(Int is _val){},
-		String is tooltip: ''
+		Float is minVal: 0.0,
+		Float is maxVal: 100.0,
+		Float is value: 50.0,
+		Float is step: 0.0,
+		Function is onChange: local Function(Float is next){}
 	){
 		:minVal: minVal;
-		:maxVal: if({ maxVal > minVal }, { maxVal }, { minVal + 1 });
-		:value: :clampVal(v: value);
-		:minWidthPt: minWidthPt;
+		:maxVal: maxVal;
+		:step: step;
 		:onChange: onChange;
-		:dragging: false;
-		:hovered: false;
-		:focused: false;
-		:tooltip: tooltip;
+		:setValue(next: value);
 	}
 
-	local Function of Int is clampVal(Int is v){
-		if({ v < minVal }, { return minVal; });
-		if({ v > maxVal }, { return maxVal; });
-		return v;
-	}
+	replace Function of Boolean is canFocus(){ return true; }
+	replace Function of Boolean is isFocused(){ return :focused; }
+	replace Function is setFocused(Boolean is next){ :focused: next; }
 
-	Function is setValue(Int is next){
-		local Int is c: :clampVal(v: next);
-		if({ c != value }, {
-			:value: c;
-			invalidate();
+	Function is setValue(Float is next){
+		local Float is v: next;
+		if({ v < :minVal }, { v: :minVal; });
+		if({ v > :maxVal }, { v: :maxVal; });
+		if({ :step > 0.0 }, {
+			local Int is steps: (((v - :minVal) / :step) + 0.5) as Int;
+			v: :minVal + ((steps as Float) * :step);
+			if({ v > :maxVal }, { v: :maxVal; });
 		});
+		:value: v;
 	}
 
-	replace Function of Boolean is canFocus(){
-		return true;
+	local Function of Float is norm(){
+		local Float is span: :maxVal - :minVal;
+		if({ span <= 0.000001 }, { return 0.0; });
+		local Float is t: (:value - :minVal) / span;
+		if({ t < 0.0 }, { return 0.0; });
+		if({ t > 1.0 }, { return 1.0; });
+		return t;
 	}
 
-	replace Function of Boolean is isFocused(){
-		return focused;
+	replace Function of Size is onMeasure(Constraints is c){
+		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
+		local Int is w: if({ c:isBoundedW() }, { c:maxW }, { :px(pt: (:activeTheme:sizes:baseTextPt * 14.0) * uiSf) });
+		local Int is h: :px(pt: (:activeTheme:sizes:baseTextPt + :activeTheme:sizes:compactControlPaddingPt * 2.0) * uiSf);
+		if({ h < 12 }, { h: 12; });
+		return Size(width: c:clampW(w: w), height: c:clampH(h: h));
 	}
 
-	replace Function is setFocused(Boolean is next){
-		if({ focused != next }, {
-			:focused: next;
-			invalidate();
-		});
-	}
+	replace Function is onPaint(DrawContext is ctx){
+		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
+		local Float is sf: :activeScale:factor * uiSf;
+		local Int is th: :px(pt: (:activeTheme:sizes:baseTextPt * 0.4) * uiSf);
+		if({ th < 3 }, { th: 3; });
+		local Int is thumbW: :px(pt: :activeTheme:sizes:baseTextPt * uiSf);
+		if({ thumbW < 6 }, { thumbW: 6; });
+		local Int is trackX: :bounds:x + (thumbW / 2);
+		local Int is trackW: :bounds:width - thumbW;
+		if({ trackW < 4 }, { trackW: 4; });
+		local Int is trackY: :bounds:y + ((:bounds:height - th) / 2);
 
+		:activeTheme:groove:render(ctx: ctx, x: trackX, y: trackY, w: trackW, h: th, scaleFactor: sf);
 
-	replace Function of Size is measure(Constraints is c){
-		local Int is w: activeScale:px(pt: minWidthPt);
-		local Int is h: activeScale:px(pt: activeTheme:buttonHeightPt);
-		if({ h < 18 }, { h: 18; });
-		desiredSize: Size(width: c:clampW(w: w), height: c:clampH(h: h));
-		return desiredSize;
-	}
-
-	local Function of Boolean is updateFromX(Int is x){
-		local Rect is b: bounds();
-		local Int is padX: activeScale:px(pt: 6.0);
-		local Int is trackW: b:width - padX * 2;
-		if({ trackW <= 0 }, { return false; });
-		local Int is rel: x - (b:x + padX);
-		if({ rel < 0 }, { rel: 0; });
-		if({ rel > trackW }, { rel: trackW; });
-		local Int is span: maxVal - minVal;
-		local Int is next: minVal + ((rel * span + trackW / 2) / trackW);
-		next: :clampVal(v: next);
-		if({ next != value }, {
-			:value: next;
-			local Function is cb: onChange;
-			cb(value);
-			invalidate();
-			return true;
-		});
-		return false;
-	}
-
-	replace Function of Boolean is onPointerMove(Int is x, Int is y){
-		local Boolean is inside: :containsPoint(x: x, y: y);
-		if({ inside != hovered }, {
-			:hovered: inside;
-			invalidate();
-			return true;
-		});
-		return false;
-	}
-
-	replace Function is clearHover(){
-		if({ hovered }, {
-			:hovered: false;
-			invalidate();
-		});
-	}
-
-	replace Function of Boolean is onPointerClickMod(Int is x, Int is y, Int is mods: 0){
-		if({ :containsPoint(x: x, y: y) }, {
-			:dragging: true;
-			:updateFromX(x: x);
-			return true;
-		});
-		return false;
-	}
-
-	replace Function of Boolean is onPointerDrag(Int is x, Int is y, Int is mods: 0){
-		if({ dragging || :containsPoint(x: x, y: y) }, {
-			:dragging: true;
-			return :updateFromX(x: x);
-		});
-		return false;
-	}
-
-	replace Function of Boolean is onPointerUp(Int is x, Int is y){
-		if({ dragging }, {
-			:dragging: false;
-			return true;
-		});
-		return false;
-	}
-
-	replace Function of Boolean is onKey(Int is key, Int is mods){
-		if({ !focused }, { return false; });
-		local Int is step: if({ KeyMod:hasShift(mods: mods) }, { 5 }, { 1 });
-		if({ key == KeyCode:LEFT || key == KeyCode:DOWN }, {
-			local Int is next: :clampVal(v: value - step);
-			if({ next != value }, {
-				:value: next;
-				local Function is cb: onChange;
-				cb(value);
-				invalidate();
-			});
-			return true;
-		});
-		if({ key == KeyCode:RIGHT || key == KeyCode:UP }, {
-			local Int is next: :clampVal(v: value + step);
-			if({ next != value }, {
-				:value: next;
-				local Function is cb: onChange;
-				cb(value);
-				invalidate();
-			});
-			return true;
-		});
-		if({ key == KeyCode:HOME }, {
-			local Int is next: :clampVal(v: minVal);
-			if({ next != value }, {
-				:setValue(next: next);
-				local Function is cb: onChange;
-				cb(value);
-			});
-			return true;
-		});
-		if({ key == KeyCode:END }, {
-			local Int is next: :clampVal(v: maxVal);
-			if({ next != value }, {
-				:setValue(next: next);
-				local Function is cb: onChange;
-				cb(value);
-			});
-			return true;
-		});
-		return false;
-	}
-
-	replace Function is paint(DrawContext is ctx){
-		local Rect is b: bounds();
-		if({ b:width <= 0 || b:height <= 0 }, { return; });
-		local Int is padX: activeScale:px(pt: 6.0);
-		local Int is trackW: b:width - padX * 2;
-		if({ trackW <= 4 }, { return; });
-		local Int is trackH: activeScale:px(pt: 4.0);
-		if({ trackH < 4 }, { trackH: 4; });
-		local Int is tx: b:x + padX;
-		local Int is ty: b:y + (b:height - trackH) / 2;
-		local Int is bw: activeTheme:buttonBorderPx(scaleFactor: activeScale:factor);
-		local Int is radPx: activeScale:px(pt: activeTheme:buttonCornerRadiusPt);
-		local Int is trackRad: if({ radPx > trackH / 2 }, { trackH / 2 }, { radPx });
-		local Int is shBlur: activeScale:px(pt: activeTheme:buttonShadowBlurPt);
-		local Int is shOffX: activeScale:px(pt: activeTheme:buttonShadowOffsetXPt);
-		local Int is shOffY: activeScale:px(pt: activeTheme:buttonShadowOffsetYPt);
-		local Int is shCol: if({ shBlur > 0 || shOffX != 0 || shOffY != 0 }, { 1426063360 }, { 0 });
-		local StrokeStyle is bStyle: activeTheme:buttonBorderStyle;
-
-		ctx:fillRoundRect(x: tx, y: ty, w: trackW, h: trackH, radius: trackRad, color: activeTheme:panelBg);
-		local Int is span: maxVal - minVal;
-		local Int is fillW: if({ span > 0 }, { ((value - minVal) * trackW) / span }, { 0 });
+		local Int is fillW: ((trackW as Float) * :norm() + 0.5) as Int;
 		if({ fillW > 0 }, {
-			local FillStyle is trackFill: activeTheme:resolveButtonFill(enabled: true, selected: true, hovered: false);
-			ctx:setClip(x: tx, y: ty, w: fillW, h: trackH);
-			ctx:fillRoundRectStyled(x: tx, y: ty, w: trackW, h: trackH, radius: trackRad, fill: trackFill);
-			ctx:clearClip();
-		});
-		if({ bw > 0 && bStyle != StrokeStyle:NONE }, {
-			local Int is borderCol: if({ focused }, { activeTheme:textAccent }, { activeTheme:buttonBorderColorArgb() });
-			ctx:drawStyledBox(
-				x: tx, y: ty, w: trackW, h: trackH,
-				bgColor: 0, borderColor: borderCol, thickness: bw,
-				radius: trackRad, style: bStyle
+			local MaterialEdge is grEd: :activeTheme:groove:resolvedEdge();
+			local Material is acc: :activeTheme:accent;
+			local Material is fillMat: Material(
+				name: 'sliderFill',
+				background: acc:resolvedBackground(),
+				edge: MaterialEdge(style: StrokeStyle:NONE, thicknessPt: 0.0, cornerRadiusPt: grEd:cornerRadiusPt),
+				layer: MaterialLayer()
 			);
+			if({ acc:hasAnchor() }, { fillMat:setAnchor(anchor: acc:anchorMaterial()); });
+			fillMat:render(ctx: ctx, x: trackX, y: trackY, w: fillW, h: th, scaleFactor: sf, useCache: false);
 		});
 
-		local Int is thumbW: activeScale:px(pt: 10.0);
-		if({ thumbW < 8 }, { thumbW: 8; });
-		local Int is thumbH: activeScale:px(pt: 14.0);
-		if({ thumbH < 12 }, { thumbH: 12; });
-		local Int is kx: tx + fillW - thumbW / 2;
-		local Int is ky: b:y + (b:height - thumbH) / 2;
-		local FillStyle is kFill: activeTheme:resolveButtonFill(enabled: true, selected: dragging, hovered: hovered, focused: focused);
-		local Int is kBorder: if({ focused || dragging }, { activeTheme:textAccent }, { activeTheme:buttonBorderColorArgb() });
-		ctx:drawStyledBoxFill(
-			x: kx, y: ky, w: thumbW, h: thumbH,
-			fill: kFill, borderColor: kBorder, thickness: bw,
-			radius: radPx, style: bStyle,
-			shadowOffsetX: shOffX, shadowOffsetY: shOffY, shadowBlur: shBlur, shadowColor: shCol
-		);
+		local Int is thumbH: :bounds:height - 2;
+		if({ thumbH < 8 }, { thumbH: 8; });
+		local Int is thumbX: trackX + fillW - (thumbW / 2);
+		local EffectConfig is fx: if({ :dragging }, { :activeTheme:effects:press }, {
+			if({ :hovered }, { :activeTheme:effects:hover }, {
+				if({ :focused }, { :activeTheme:effects:focus }, { EffectConfig() })
+			})
+		});
+		:activeTheme:button:render(ctx: ctx, x: thumbX, y: :bounds:y + 1, w: thumbW, h: thumbH, scaleFactor: sf, effect: fx);
+	}
+
+	local Function is updateFromX(Int is mx){
+		local Int is thumbW: :px(pt: :activeTheme:sizes:baseTextPt * :activeTheme:sizes:uiScaleFactor);
+		if({ thumbW < 6 }, { thumbW: 6; });
+		local Int is trackX: :bounds:x + (thumbW / 2);
+		local Int is trackW: :bounds:width - thumbW;
+		if({ trackW <= 0 }, { return; });
+		local Float is t: ((mx - trackX) as Float) / (trackW as Float);
+		if({ t < 0.0 }, { t: 0.0; });
+		if({ t > 1.0 }, { t: 1.0; });
+		local Float is prev: :value;
+		:setValue(next: :minVal + (:maxVal - :minVal) * t);
+		if({ :value != prev }, { :onChange(:value); });
+	}
+
+	replace Function of Boolean is onHandleEvent(InputEvent is ev){
+		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
+		if({ pe:kind == 1 }, {
+			:hovered: :containsPoint(x: pe:x, y: pe:y);
+			if({ :dragging }, {
+				:updateFromX(mx: pe:x);
+				return true;
+			});
+			return false;
+		});
+		if({ pe:kind == 2 && pe:isLeftButton() }, {
+			if({ pe:pressed && :containsPoint(x: pe:x, y: pe:y) }, {
+				:dragging: true;
+				:updateFromX(mx: pe:x);
+				return true;
+			});
+			if({ !pe:pressed && :dragging }, {
+				:dragging: false;
+				return true;
+			});
+		});
+		if({ pe:kind == 4 && pe:pressed && :focused }, {
+			local Float is span: :maxVal - :minVal;
+			local Float is inc: if({ :step > 0.0 }, { :step }, { span / 20.0 });
+			if({ inc <= 0.0 }, { inc: 1.0; });
+			local Float is prev: :value;
+			if({ pe:key == KeyCode:LEFT || pe:key == KeyCode:DOWN }, {
+				:setValue(next: :value - inc);
+				if({ :value != prev }, { :onChange(:value); });
+				return true;
+			});
+			if({ pe:key == KeyCode:RIGHT || pe:key == KeyCode:UP }, {
+				:setValue(next: :value + inc);
+				if({ :value != prev }, { :onChange(:value); });
+				return true;
+			});
+			if({ pe:key == KeyCode:HOME }, {
+				:setValue(next: :minVal);
+				if({ :value != prev }, { :onChange(:value); });
+				return true;
+			});
+			if({ pe:key == KeyCode:END }, {
+				:setValue(next: :maxVal);
+				if({ :value != prev }, { :onChange(:value); });
+				return true;
+			});
+		});
+		return false;
 	}
 }

@@ -11,6 +11,7 @@ Class is Mem{
 	replace [[String]] is using: [
 		['base', 'sysinternal', Mem],
 		['base', 'sysinternal', Pool],
+		['base', 'sysinternal', Arc],
 		['base', 'sys', as Conditional()]
 	];
 
@@ -178,6 +179,16 @@ Class is Mem{
 
 	Function is callDestroy(Int is fnPtr, Int is objPtr){
 		base:sysinternal:Mem:callDestroy(fnPtr: fnPtr, objPtr: objPtr);
+	}
+
+	Function is callVisitCb(Int is cbPtr, Int is childAddr){
+		base:sysinternal:Mem:callVisitCb(cbPtr: cbPtr, childAddr: childAddr);
+	}
+
+	## Reclaims unreachable ARC reference cycles on demand using trial deletion.
+	## Returns the number of cyclic objects reclaimed (0 while worker threads are active).
+	Function of Int is prune(){
+		return base:sysinternal:Arc:prune();
 	}
 
 	Function of Any is callConstruct(Int is fnAddr){

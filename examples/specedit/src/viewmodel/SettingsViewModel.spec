@@ -6,7 +6,8 @@ Class of BaseViewModel is SettingsViewModel{
 
 	merge [[String]] is using: [
 		['base', 'sys', Dir],
-		['base', 'fabric', [Theme, ThemePreset]],
+		['base', 'fabric', ThemePreset],
+		['base', 'suit', Theme],
 		['base', 'wardrobe', 'file', FilePinnedLocations],
 		['specedit', 'model', SettingsModel]
 	];
@@ -77,7 +78,9 @@ Class of BaseViewModel is SettingsViewModel{
 	##
 	## @return: Active [Theme] instance.
 	Function of Theme is currentTheme(){
-		return Theme:forPreset(preset: model:themePreset, baseTextPt: model:baseTextPt);
+		local Theme is t: Theme:forPreset(preset: :model:themePreset);
+		t:sizes:baseTextPt: :model:baseTextPt;
+		return t;
 	}
 
 	## Opens the Settings dialog and refreshes all bound category views.
@@ -153,8 +156,8 @@ Class of BaseViewModel is SettingsViewModel{
 	## @param nextVal: Requested base text size in points.
 	Function is setBaseTextPt(Float is nextVal){
 		local Float is next: nextVal;
-		if({ next < Theme:MIN_BASE_TEXT_PT }, { next: Theme:MIN_BASE_TEXT_PT; });
-		if({ next > Theme:MAX_BASE_TEXT_PT }, { next: Theme:MAX_BASE_TEXT_PT; });
+		if({ next < 8.0 }, { next: 8.0; });
+		if({ next > 20.0 }, { next: 20.0; });
 		model:baseTextPt: next;
 		:notifyRefresh();
 		local Theme is nextTheme: :currentTheme();
@@ -187,7 +190,7 @@ Class of BaseViewModel is SettingsViewModel{
 
 	## Resets the base UI font size to `10.0` pt.
 	Function is resetBaseTextPt(){
-		:setBaseTextPt(nextVal: Theme:DEFAULT_BASE_TEXT_PT);
+		:setBaseTextPt(nextVal: 10.0);
 	}
 
 	## Resets the UI zoom percentage to `100%`.
@@ -199,7 +202,7 @@ Class of BaseViewModel is SettingsViewModel{
 	Function is resetAppearance(){
 		model:themePreset: ThemePreset:LIGHT;
 		model:docTextDeltaPt: 0.0;
-		model:baseTextPt: Theme:DEFAULT_BASE_TEXT_PT;
+		model:baseTextPt: 10.0;
 		model:uiZoomPct: 100;
 		:notifyRefresh();
 		local Theme is nextTheme: :currentTheme();

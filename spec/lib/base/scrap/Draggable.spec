@@ -1,15 +1,17 @@
 #! Package base:scrap
-#! Draggable wrapper (`SewNode`) that initiates a [DragDropState] mouse-follow drag with optional 6-dot grip indicator.
+#! Draggable wrapper (`Node`) that initiates a [DragDropState] mouse-follow drag with optional 6-dot grip indicator.
 
-Class of SewNode is Draggable{
+Class of Node is Draggable{
 	replace [String] is namespace: ['base', 'scrap'];
 
 	merge [[String]] is using: [
-		['base', 'sew', SewNode],
-		['base', 'scrap', DragDropState]
+		['base', 'suit', InputEvent],
+		['base', 'fabric', DrawContext],
+		['base', 'suit', 'layout', [Node, Size, Rect, Constraints]],
+		['base', 'scrap', [DragDropState, Gripper, ParsedEvent]]
 	];
 
-	SewNode is child: SewNode();
+	Node is child: Node();
 	String is payload: '';
 	String is dragLabel: '';
 	Boolean is showGrip: true;
@@ -22,7 +24,7 @@ Class of SewNode is Draggable{
 	Boolean is startedThreshold: false;
 
 	replace Function is init(
-		SewNode is child: SewNode(),
+		Node is child: Node(),
 		String is payload: '',
 		String is dragLabel: '',
 		Boolean is showGrip: true,
@@ -37,127 +39,120 @@ Class of SewNode is Draggable{
 		:onDragStart: onDragStart;
 		:onDragEnd: onDragEnd;
 		:tooltip: tooltip;
+		:addChild(child: child);
 	}
 
 	local Function of Int is gripWidthPx(){
-		if({ !showGrip }, { return 0; });
-		local Int is pad: activeScale:px(pt: activeTheme:paddingPt);
-		return Gripper:shared:gridWidthPx(cols: 2) + pad;
+		if({ !:showGrip }, { return 0; });
+		local Float is sf: :activeScale:factor * :activeTheme:sizes:uiScaleFactor;
+		local Int is pad: :px(pt: :activeTheme:sizes:controlPaddingPt * :activeTheme:sizes:uiScaleFactor);
+		if({ pad < 2 }, { pad: 2; });
+		return Gripper:shared:gridWidthPx(cols: 2, baseTextPt: :activeTheme:sizes:baseTextPt, scaleFactor: sf) + (pad * 2);
 	}
 
-	replace Function is applyTheme(Theme is theme){
-		:activeTheme: theme;
-		child:applyTheme(theme: theme);
-	}
-
-	replace Function is setScale(Scale is scale){
-		:activeScale: scale;
-		child:setScale(scale: scale);
-	}
-
-	replace Function is bindDirty(Function is cb){
-		:dirtyListeners: Array([cb]);
-		child:bindDirty(cb: cb);
-	}
-
-	replace Function of Size is measure(Constraints is c){
+	replace Function of Size is onMeasure(Constraints is c){
 		local Int is gw: :gripWidthPx();
-		local Int is availW: if({ c:maxW > gw }, { c:maxW - gw }, { 0 });
-		local Size is cs: child:measure(c: Constraints(minW: 0, maxW: availW, minH: c:minH, maxH: c:maxH));
-		desiredSize: Size(width: c:clampW(w: cs:width + gw), height: c:clampH(h: cs:height));
-		return desiredSize;
+		local Int is availW: if({ c:isBoundedW() }, {
+			if({ c:maxW > gw }, { c:maxW - gw }, { 0 })
+		}, { Constraints:UNBOUNDED });
+		local Size is cs: :child:measure(c: Constraints(minW: 0, maxW: availW, minH: c:minH, maxH: c:maxH));
+		return Size(width: c:clampW(w: cs:width + gw), height: c:clampH(h: cs:height));
 	}
 
-	replace Function is arrange(Rect is bounds){
-		layoutBounds: bounds;
+	replace Function is onArrange(Rect is bounds){
 		local Int is gw: :gripWidthPx();
 		local Int is cw: if({ bounds:width > gw }, { bounds:width - gw }, { 0 });
-		child:arrange(bounds: Rect(x: bounds:x + gw, y: bounds:y, width: cw, height: bounds:height));
+		:child:arrange(bounds: Rect(x: bounds:x + gw, y: bounds:y, width: cw, height: bounds:height));
 	}
 
-	replace Function is paint(DrawContext is ctx){
-		local Rect is b: bounds();
-		if({ b:width <= 0 || b:height <= 0 }, { return; });
-		if({ showGrip }, {
-			local Int is pad: activeScale:px(pt: activeTheme:paddingPt);
-			local Int is gx: b:x + pad / 2;
-			local Int is gy: b:y + (b:height - Gripper:shared:gridHeightPx(rows: 3)) / 2;
-			local Int is gCol: if({ dragging }, { activeTheme:textAccent }, { activeTheme:textMuted });
-			Gripper:shared:draw(ctx: ctx, x: gx, y: gy, color: gCol);
-		});
-		child:paint(ctx: ctx);
-	}
-
-	replace Function of Boolean is tick(Int is nowMs){
-		local Boolean is c1: :stepAnim(nowMs: nowMs);
-		local Boolean is c2: child:tick(nowMs: nowMs);
-		return c1 || c2;
-	}
-
-	replace Function of CursorShape is cursorAt(Int is x, Int is y){
-		if({ :containsPoint(x: x, y: y) }, { return CursorShape:POINTER; });
-		return child:cursorAt(x: x, y: y);
-	}
-
-	replace Function of Boolean is onPointerMove(Int is x, Int is y){
-		return child:onPointerMove(x: x, y: y);
-	}
-
-	replace Function is clearHover(){
-		child:clearHover();
-	}
-
-	replace Function of Boolean is onPointerDrag(Int is x, Int is y, Int is mods: 0){
-		if({ !dragging }, {
-			if({ !:containsPoint(x: x, y: y) }, { return false; });
-			:dragging: true;
-			:startX: x;
-			:startY: y;
-			:startedThreshold: false;
-			return true;
-		});
-		if({ !startedThreshold }, {
-			local Int is dx: if({ x >= startX }, { x - startX }, { startX - x });
-			local Int is dy: if({ y >= startY }, { y - startY }, { startY - y });
-			local Int is thresh: activeScale:px(pt: 4.0);
-			if({ thresh < 3 }, { thresh: 3; });
-			if({ dx + dy >= thresh }, {
-				:startedThreshold: true;
-				local String is lbl: if({ dragLabel != '' }, { dragLabel }, { payload });
-				DragDropState:shared:beginDrag(payload: payload, label: lbl, x: x, y: y);
-				local Function is scb: onDragStart;
-				scb(payload);
+	replace Function is onPaint(DrawContext is ctx){
+		if({ :showGrip }, {
+			local Float is sf: :activeScale:factor * :activeTheme:sizes:uiScaleFactor;
+			local Int is pad: :px(pt: :activeTheme:sizes:controlPaddingPt * :activeTheme:sizes:uiScaleFactor);
+			if({ pad < 2 }, { pad: 2; });
+			local Int is gx: :bounds:x + pad;
+			local Int is gy: :bounds:y + ((:bounds:height - Gripper:shared:gridHeightPx(rows: 3, baseTextPt: :activeTheme:sizes:baseTextPt, scaleFactor: sf)) / 2);
+			local Int is gCol: if({ :dragging }, {
+				:activeTheme:accent:resolvedBackground():fill:baseColorA():toArgb()
+			}, {
+				:activeTheme:foreground:edge:color:toArgb()
 			});
-		}, {
-			DragDropState:shared:updatePointer(x: x, y: y);
+			Gripper:shared:draw(ctx: ctx, x: gx, y: gy, color: gCol, baseTextPt: :activeTheme:sizes:baseTextPt, scaleFactor: sf);
 		});
-		invalidate();
-		return true;
 	}
 
-	replace Function of Boolean is onPointerUp(Int is x, Int is y){
-		if({ dragging }, {
-			local Boolean is wasActive: startedThreshold;
+	replace Function is paintOverlay(DrawContext is ctx){
+		if({ !:visible }, { return; });
+		local Int is i: 0;
+		while({ i < :children:length() }, {
+			:children:get(index: i):paintOverlay(ctx: ctx);
+			i: i + 1;
+		});
+		if({ :startedThreshold && DragDropState:shared:active }, {
+			DragDropState:shared:paintOverlay(ctx: ctx, theme: :activeTheme, scale: :activeScale);
+		});
+	}
+
+	replace Function of Boolean is onOverlayEvent(InputEvent is ev){
+		if({ !:visible }, { return false; });
+		local Int is i: :children:length() - 1;
+		while({ i >= 0 }, {
+			if({ :children:get(index: i):onOverlayEvent(ev: ev) }, { return true; });
+			i: i - 1;
+		});
+		if({ !:dragging }, { return false; });
+		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
+		if({ pe:kind == 1 }, {
+			if({ !:startedThreshold }, {
+				local Int is dx: if({ pe:x >= :startX }, { pe:x - :startX }, { :startX - pe:x });
+				local Int is dy: if({ pe:y >= :startY }, { pe:y - :startY }, { :startY - pe:y });
+				local Int is thresh: :px(pt: (:activeTheme:sizes:baseTextPt * 0.4) * :activeTheme:sizes:uiScaleFactor);
+				if({ thresh < 3 }, { thresh: 3; });
+				if({ dx + dy >= thresh }, {
+					:startedThreshold: true;
+					local String is lbl: if({ :dragLabel != '' }, { :dragLabel }, { :payload });
+					DragDropState:shared:beginDrag(payload: :payload, label: lbl, x: pe:x, y: pe:y);
+					local Function is scb: :onDragStart;
+					scb(:payload);
+				});
+			}, {
+				DragDropState:shared:updatePointer(x: pe:x, y: pe:y);
+			});
+			return false;
+		});
+		if({ pe:kind == 2 && pe:isLeftButton() && !pe:pressed }, {
+			local Boolean is wasActive: :startedThreshold;
 			:dragging: false;
 			:startedThreshold: false;
 			if({ wasActive }, {
-				local Function is ecb: onDragEnd;
-				ecb(payload);
+				DragDropState:shared:finishDrag();
+				local Function is ecb: :onDragEnd;
+				ecb(:payload);
 			});
-			invalidate();
 			return true;
 		});
 		return false;
 	}
 
-	replace Function of Boolean is onPointerClickMod(Int is x, Int is y, Int is mods: 0){
-		return child:onPointerClickMod(x: x, y: y, mods: mods);
-	}
-
-	replace Function of String is tooltipAt(Int is x, Int is y){
-		local String is ct: child:tooltipAt(x: x, y: y);
-		if({ ct != '' }, { return ct; });
-		if({ tooltip != '' && :containsPoint(x: x, y: y) }, { return tooltip; });
-		return '';
+	replace Function of Boolean is onEvent(InputEvent is ev){
+		if({ !:visible }, { return false; });
+		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
+		if({ pe:kind == 2 && pe:isLeftButton() && pe:pressed && :containsPoint(x: pe:x, y: pe:y) }, {
+			local Int is gw: :gripWidthPx();
+			if({ gw > 0 && pe:x < :bounds:x + gw }, {
+				:dragging: true;
+				:startX: pe:x;
+				:startY: pe:y;
+				:startedThreshold: false;
+				return true;
+			});
+			if({ :child:onEvent(ev: ev) }, { return true; });
+			:dragging: true;
+			:startX: pe:x;
+			:startY: pe:y;
+			:startedThreshold: false;
+			return true;
+		});
+		return :child:onEvent(ev: ev);
 	}
 }

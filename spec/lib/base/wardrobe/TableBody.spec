@@ -1,0 +1,416 @@
+#! Package base:wardrobe
+#! Scrollable row body node used inside [TableView] (wrapped in a [ScrollView] below the sticky header).
+
+Class of Node is TableBody{
+	replace [String] is namespace: ['base', 'wardrobe'];
+
+	merge [[String]] is using: [
+		['base', 'sys', as Time()],
+		['base', 'struct', Array],
+		['base', 'suit', InputEvent],
+		['base', 'fabric', [Color, DrawContext]],
+		['base', 'suit', Theme],
+		['base', 'suit', 'layout', [Node, Size, Rect, Constraints, Scale]],
+		['base', 'scrap', ParsedEvent]
+	];
+
+	Array of String is columns: Array();
+	Array of Int is colWidthsPx: Array();
+	Array of Array of String is rows: Array();
+	Array of Array of Node is cellWidgets: Array();
+	Array of Array of Boolean is hasCellWidget: Array();
+	Int is rowHeight: 24;
+	Int is maxCellLines: 1;
+	Array of Int is rowHeightsPx: Array();
+	Array of Int is rowYsPx: Array();
+	Int is selectedIndex: -1;
+	Int is hoverRow: -1;
+	String is emptyText: '';
+	local Int is lastClickRow: -1;
+	local Int is lastClickMs: 0;
+
+	Function is onRowClick: local Function(Int is _idx, Int is _mods, Boolean is _isDouble){};
+	Function is onRowRightClick: local Function(Int is _idx, Int is _x, Int is _y){};
+
+	replace Function is init(
+		Function is onRowClick: local Function(Int is _idx, Int is _mods, Boolean is _isDouble){},
+		Function is onRowRightClick: local Function(Int is _idx, Int is _x, Int is _y){}
+	){
+		:onRowClick: onRowClick;
+		:onRowRightClick: onRowRightClick;
+	}
+
+	local Function of Boolean is hasWidgetAt(Int is row, Int is col){
+		if({ row < 0 || row >= :hasCellWidget:length() }, { return false; });
+		local Array of Boolean is hb: :hasCellWidget:get(index: row);
+		if({ col < 0 || col >= hb:length() }, { return false; });
+		return hb:get(index: col);
+	}
+
+	local Function of Node is widgetAt(Int is row, Int is col){
+		return :cellWidgets:get(index: row):get(index: col);
+	}
+
+	local Function of String is ellipsizeLine(String is s, Int is maxPx, Int is fpx){
+		if({ s == '' || maxPx <= 0 }, { return ''; });
+		if({ DrawContext:measureWidth(text: s, pixelHeight: fpx) <= maxPx }, { return s; });
+		local Int is ellW: DrawContext:measureWidth(text: '...', pixelHeight: fpx);
+		if({ maxPx < ellW }, { return ''; });
+		local Int is target: maxPx - ellW;
+		local Int is lo: 0;
+		local Int is hi: s:length();
+		local Int is best: 0;
+		while({ lo <= hi }, {
+			local Int is mid: lo + (hi - lo) / 2;
+			local Int is w: DrawContext:measureWidth(text: s:substring(start: 0, end: mid), pixelHeight: fpx);
+			if({ w <= target }, {
+				best: mid;
+				lo: mid + 1;
+			}, {
+				hi: mid - 1;
+			});
+		});
+		return s:substring(start: 0, end: best) . '...';
+	}
+
+	local Function of String is flattenNewlines(String is s){
+		local Int is p: s:indexOf(search: "\n");
+		if({ p < 0 }, { return s; });
+		local String is out: '';
+		local String is rem: s;
+		while({ p >= 0 }, {
+			out: out . rem:substring(start: 0, end: p) . ' ';
+			rem: rem:substring(start: p + 1, end: rem:length());
+			p: rem:indexOf(search: "\n");
+		});
+		return out . rem;
+	}
+
+	local Function of Array of String is wrapAndEllipsizeLines(String is text, Int is maxPx, Int is fpx, Int is maxLines){
+		local Array of String is out: Array();
+		if({ text == '' || maxPx <= 0 }, {
+			out:add(item: '');
+			return out;
+		});
+		if({ maxLines <= 1 }, {
+			local String is flat: :flattenNewlines(s: text);
+			out:add(item: :ellipsizeLine(s: flat, maxPx: maxPx, fpx: fpx));
+			return out;
+		});
+		local String is rem: text;
+		local Int is lineIdx: 0;
+		while({ lineIdx < maxLines && rem:length() > 0 }, {
+			local Int is nlPos: rem:indexOf(search: "\n");
+			local Boolean is isLast: lineIdx == maxLines - 1;
+			if({ isLast }, {
+				local String is tail: :flattenNewlines(s: rem);
+				out:add(item: :ellipsizeLine(s: tail, maxPx: maxPx, fpx: fpx));
+				return out;
+			});
+			local String is seg: if({ nlPos >= 0 }, { rem:substring(start: 0, end: nlPos) }, { rem });
+			if({ DrawContext:measureWidth(text: seg, pixelHeight: fpx) <= maxPx }, {
+				out:add(item: seg);
+				if({ nlPos >= 0 }, {
+					rem: rem:substring(start: nlPos + 1, end: rem:length());
+				}, {
+					rem: '';
+				});
+			}, {
+				local Int is lo: 1;
+				local Int is hi: seg:length();
+				local Int is best: 1;
+				while({ lo <= hi }, {
+					local Int is mid: lo + (hi - lo) / 2;
+					local Int is w: DrawContext:measureWidth(text: seg:substring(start: 0, end: mid), pixelHeight: fpx);
+					if({ w <= maxPx }, {
+						best: mid;
+						lo: mid + 1;
+					}, {
+						hi: mid - 1;
+					});
+				});
+				out:add(item: seg:substring(start: 0, end: best));
+				rem: rem:substring(start: best, end: rem:length());
+			});
+			lineIdx: lineIdx + 1;
+		});
+		if({ out:length() == 0 }, { out:add(item: ''); });
+		return out;
+	}
+
+	Function is syncWidgetStyles(){
+		local Int is r: 0;
+		while({ r < :cellWidgets:length() }, {
+			local Array of Node is rowW: :cellWidgets:get(index: r);
+			local Int is c: 0;
+			while({ c < rowW:length() }, {
+				if({ :hasWidgetAt(row: r, col: c) }, {
+					local Node is w: rowW:get(index: c);
+					w:applyTheme(theme: :activeTheme);
+					w:setScale(scale: :activeScale);
+				});
+				c: c + 1;
+			});
+			r: r + 1;
+		});
+	}
+
+	replace Function is applyTheme(Theme is theme){
+		:activeTheme: theme;
+		:syncWidgetStyles();
+	}
+
+	replace Function is setScale(Scale is scale){
+		:activeScale: scale;
+		:layoutDirty: true;
+		:syncWidgetStyles();
+	}
+
+	replace Function of Boolean is stepAnimations(Int is nowMs){
+		local Boolean is changed: false;
+		local Int is r: 0;
+		while({ r < :cellWidgets:length() }, {
+			local Array of Node is rowW: :cellWidgets:get(index: r);
+			local Int is c: 0;
+			while({ c < rowW:length() }, {
+				if({ :hasWidgetAt(row: r, col: c) }, {
+					if({ rowW:get(index: c):stepAnimations(nowMs: nowMs) }, { changed: true; });
+				});
+				c: c + 1;
+			});
+			r: r + 1;
+		});
+		return changed;
+	}
+
+	local Function of Int is rowHeightAt(Int is r){
+		if({ r >= 0 && r < :rowHeightsPx:length() }, { return :rowHeightsPx:get(index: r); });
+		return :rowHeight;
+	}
+
+	local Function of Int is rowYAt(Int is r){
+		if({ r >= 0 && r < :rowYsPx:length() }, { return :rowYsPx:get(index: r); });
+		return r * :rowHeight;
+	}
+
+	local Function of Int is rowAtLocalY(Int is relY){
+		if({ relY < 0 || :rows:length() == 0 }, { return -1; });
+		local Int is n: :rows:length();
+		if({ :rowYsPx:length() != n }, {
+			local Int is idx: relY / :rowHeight;
+			return if({ idx >= 0 && idx < n }, { idx }, { -1 });
+		});
+		local Int is r: 0;
+		while({ r < n }, {
+			local Int is ry: :rowYsPx:get(index: r);
+			local Int is rh: :rowHeightAt(r: r);
+			if({ relY >= ry && relY < ry + rh }, { return r; });
+			r: r + 1;
+		});
+		return -1;
+	}
+
+	replace Function of Size is onMeasure(Constraints is c){
+		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
+		local Int is fpx: :px(pt: :activeTheme:sizes:baseTextPt * uiSf);
+		local Int is padX: :px(pt: :activeTheme:sizes:controlPaddingPt * uiSf) + 2;
+		local Int is lineH: DrawContext:measureHeight(pixelHeight: fpx) + 2;
+		local Int is totalW: 0;
+		local Int is ci: 0;
+		while({ ci < :colWidthsPx:length() }, {
+			totalW: totalW + :colWidthsPx:get(index: ci);
+			ci: ci + 1;
+		});
+
+		local Array of Int is rHeights: Array();
+		local Array of Int is rYs: Array();
+		local Int is curY: 0;
+		local Int is r: 0;
+		while({ r < :rows:length() }, {
+			local Array of String is row: :rows:get(index: r);
+			local Int is rh: :rowHeight;
+			local Int is colIdx: 0;
+			while({ colIdx < :columns:length() && colIdx < :colWidthsPx:length() }, {
+				local Int is cw: :colWidthsPx:get(index: colIdx);
+				if({ :hasWidgetAt(row: r, col: colIdx) }, {
+					local Node is w: :widgetAt(row: r, col: colIdx);
+					local Int is maxW: cw - padX * 2;
+					if({ maxW < 4 }, { maxW: 4; });
+					local Size is ws: w:measure(c: Constraints(minW: 0, maxW: maxW, minH: 0, maxH: :rowHeight * 4));
+					if({ ws:height + 4 > rh }, { rh: ws:height + 4; });
+				}, {
+					if({ :maxCellLines > 1 && colIdx < row:length() }, {
+						local Array of String is lines: :wrapAndEllipsizeLines(text: row:get(index: colIdx), maxPx: cw - padX * 2, fpx: fpx, maxLines: :maxCellLines);
+						local Int is neededH: lines:length() * lineH + 8;
+						if({ neededH > rh }, { rh: neededH; });
+					});
+				});
+				colIdx: colIdx + 1;
+			});
+			rHeights:add(item: rh);
+			rYs:add(item: curY);
+			curY: curY + rh;
+			r: r + 1;
+		});
+		:rowHeightsPx: rHeights;
+		:rowYsPx: rYs;
+		local Int is totalH: curY;
+		if({ totalH == 0 && :emptyText != '' }, { totalH: :rowHeight * 2; });
+		return Size(width: c:clampW(w: totalW), height: c:clampH(h: totalH));
+	}
+
+	replace Function is onArrange(Rect is bounds){
+		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
+		local Int is padX: :px(pt: :activeTheme:sizes:controlPaddingPt * uiSf) + 2;
+		local Int is r: 0;
+		while({ r < :rows:length() }, {
+			local Int is ry: bounds:y + :rowYAt(r: r);
+			local Int is rh: :rowHeightAt(r: r);
+			local Int is cx: bounds:x;
+			local Int is c: 0;
+			while({ c < :columns:length() && c < :colWidthsPx:length() }, {
+				local Int is cw: :colWidthsPx:get(index: c);
+				if({ :hasWidgetAt(row: r, col: c) }, {
+					local Node is w: :widgetAt(row: r, col: c);
+					local Int is maxW: cw - padX * 2;
+					if({ maxW < 4 }, { maxW: 4; });
+					local Size is ws: w:measure(c: Constraints(minW: 0, maxW: maxW, minH: 0, maxH: rh - 2));
+					local Int is ww: if({ ws:width < maxW }, { ws:width }, { maxW });
+					local Int is wh: if({ ws:height < rh - 2 }, { ws:height }, { rh - 2 });
+					w:arrange(bounds: Rect(x: cx + padX, y: ry + (rh - wh) / 2, width: ww, height: wh));
+				});
+				cx: cx + cw;
+				c: c + 1;
+			});
+			r: r + 1;
+		});
+	}
+
+	replace Function is onPaint(DrawContext is ctx){
+		if({ :bounds:width <= 0 || :bounds:height <= 0 }, { return; });
+		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
+		local Float is sf: :activeScale:factor * uiSf;
+		local Int is fpx: :px(pt: :activeTheme:sizes:baseTextPt * uiSf);
+		local Int is th: DrawContext:measureHeight(pixelHeight: fpx);
+		local Int is lineH: th + 2;
+		local Int is padX: :px(pt: :activeTheme:sizes:controlPaddingPt * uiSf) + 2;
+		local Int is fg: :activeTheme:foreground:background:fill:baseColorA():toArgb();
+		local Int is muted: :activeTheme:foreground:background:fill:baseColorA():withAlphaByte(a: 150):toArgb();
+		local Color is accCol: :activeTheme:accent:background:fill:baseColorA();
+		local Int is accArgb: accCol:toArgb();
+		local Int is accTextCol: if({ accCol:luminance() > 0.55 }, { Color(r: 20, g: 22, b: 26):toArgb() }, { Color(r: 255, g: 255, b: 255):toArgb() });
+		local Int is divCol: :activeTheme:foreground:background:fill:baseColorA():withAlphaByte(a: 30):toArgb();
+
+		if({ :rows:length() == 0 && :emptyText != '' }, {
+			local Int is ew: DrawContext:measureWidth(text: :emptyText, pixelHeight: fpx);
+			ctx:drawText(x: :bounds:x + (:bounds:width - ew) / 2, y: :bounds:y + (:bounds:height - th) / 2, text: :emptyText, color: muted, pixelHeight: fpx);
+			return;
+		});
+
+		local Int is r: 0;
+		while({ r < :rows:length() }, {
+			local Int is ry: :bounds:y + :rowYAt(r: r);
+			local Int is rh: :rowHeightAt(r: r);
+			local Boolean is isSel: r == :selectedIndex;
+			local Boolean is isHov: r == :hoverRow && !isSel;
+			if({ isSel }, {
+				ctx:fillRect(x: :bounds:x, y: ry, w: :bounds:width, h: rh, color: accArgb);
+			}, {
+				if({ isHov }, {
+					:activeTheme:highlight:render(ctx: ctx, x: :bounds:x, y: ry, w: :bounds:width, h: rh, scaleFactor: sf);
+				});
+			});
+
+			local Array of String is row: :rows:get(index: r);
+			local Int is cx: :bounds:x;
+			local Int is c: 0;
+			while({ c < :columns:length() && c < :colWidthsPx:length() }, {
+				local Int is cw: :colWidthsPx:get(index: c);
+				if({ :hasWidgetAt(row: r, col: c) }, {
+					:widgetAt(row: r, col: c):paint(ctx: ctx);
+				}, {
+					if({ c < row:length() && cw > padX * 2 }, {
+						local Int is tCol: if({ isSel }, { accTextCol }, { fg });
+						local Array of String is lines: :wrapAndEllipsizeLines(text: row:get(index: c), maxPx: cw - padX * 2, fpx: fpx, maxLines: :maxCellLines);
+						local Int is totalTextH: lines:length() * lineH;
+						local Int is startY: ry + (rh - totalTextH) / 2;
+						local Int is li: 0;
+						while({ li < lines:length() }, {
+							ctx:drawText(x: cx + padX, y: startY + li * lineH, text: lines:get(index: li), color: tCol, pixelHeight: fpx);
+							li: li + 1;
+						});
+					});
+				});
+				cx: cx + cw;
+				c: c + 1;
+			});
+
+			ctx:fillRect(x: :bounds:x, y: ry + rh - 1, w: :bounds:width, h: 1, color: divCol);
+			r: r + 1;
+		});
+	}
+
+	replace Function of Boolean is onHandleEvent(InputEvent is ev){
+		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
+		if({ pe:kind == 1 }, {
+			local Int is r: 0;
+			while({ r < :cellWidgets:length() }, {
+				local Array of Node is rowW: :cellWidgets:get(index: r);
+				local Int is c: 0;
+				while({ c < rowW:length() }, {
+					if({ :hasWidgetAt(row: r, col: c) }, {
+						rowW:get(index: c):onEvent(ev: ev);
+					});
+					c: c + 1;
+				});
+				r: r + 1;
+			});
+			local Int is nextHov: if({ :bounds:contains(px: pe:x, py: pe:y) }, { :rowAtLocalY(relY: pe:y - :bounds:y) }, { -1 });
+			local Boolean is ch: nextHov != :hoverRow;
+			:hoverRow: nextHov;
+			return ch;
+		});
+
+		if({ pe:kind == 2 && pe:isRightButton() && !pe:pressed && :bounds:contains(px: pe:x, py: pe:y) }, {
+			local Int is rIdx: :rowAtLocalY(relY: pe:y - :bounds:y);
+			if({ rIdx >= 0 }, {
+				:selectedIndex: rIdx;
+				local Function is rcb: :onRowRightClick;
+				rcb(rIdx, pe:x, pe:y);
+				return true;
+			});
+		});
+
+		if({ pe:kind == 2 && pe:isLeftButton() && :bounds:contains(px: pe:x, py: pe:y) }, {
+			local Int is r: 0;
+			while({ r < :cellWidgets:length() }, {
+				local Array of Node is rowW: :cellWidgets:get(index: r);
+				local Int is c: 0;
+				while({ c < rowW:length() }, {
+					if({ :hasWidgetAt(row: r, col: c) }, {
+						local Node is w: rowW:get(index: c);
+						if({ w:bounds:contains(px: pe:x, py: pe:y) && w:onEvent(ev: ev) }, {
+							return true;
+						});
+					});
+					c: c + 1;
+				});
+				r: r + 1;
+			});
+			if({ !pe:pressed }, {
+				local Int is idx: :rowAtLocalY(relY: pe:y - :bounds:y);
+				if({ idx >= 0 }, {
+					local Int is nowMs: Time:monotonicMs();
+					local Boolean is isDouble: (idx == :lastClickRow) && (nowMs - :lastClickMs <= 350);
+					:lastClickRow: idx;
+					:lastClickMs: nowMs;
+					:selectedIndex: idx;
+					local Function is cb: :onRowClick;
+					cb(idx, pe:mods, isDouble);
+					return true;
+				});
+			});
+		});
+		return false;
+	}
+}

@@ -16,11 +16,13 @@ Class of FillStyle, FillStyleBase is PerlinFill{
 
 	Color is colorA: Color(r: 40, g: 44, b: 56);
 	Color is colorB: Color(r: 90, g: 150, b: 235);
-	Float is centerX: 0.5;
-	Float is centerY: 0.5;
+	Float is scaleX: 0.5;
+	Float is scaleY: 0.5;
 	Float is angleDeg: 0.0;
-	Float is blendWidth: 0.5;
-	Float is smooth: 0.5;
+	Float is contrast: 0.5;
+	Float is smoothness: 0.5;
+	Int is octaves: 1;
+	Int is seed: 0;
 	Float is brightness: 0.0;
 	Float is tintShiftDeg: 0.0;
 	Float is saturationShift: 0.0;
@@ -28,22 +30,26 @@ Class of FillStyle, FillStyleBase is PerlinFill{
 	replace Function is init(
 		Color is colorA: Color(r: 40, g: 44, b: 56),
 		Color is colorB: Color(r: 90, g: 150, b: 235),
-		Float is centerX: 0.5,
-		Float is centerY: 0.5,
+		Float is scaleX: 0.5,
+		Float is scaleY: 0.5,
 		Float is angleDeg: 0.0,
-		Float is blendWidth: 0.5,
-		Float is smooth: 0.5,
+		Float is contrast: 0.5,
+		Float is smoothness: 0.5,
+		Int is octaves: 1,
+		Int is seed: 0,
 		Float is brightness: 0.0,
 		Float is tintShiftDeg: 0.0,
 		Float is saturationShift: 0.0
 	){
 		:colorA: colorA;
 		:colorB: colorB;
-		:centerX: Color:clamp01(v: centerX);
-		:centerY: Color:clamp01(v: centerY);
+		:scaleX: Color:clamp01(v: scaleX);
+		:scaleY: Color:clamp01(v: scaleY);
 		:angleDeg: angleDeg;
-		:blendWidth: Color:clamp01(v: blendWidth);
-		:smooth: Color:clamp01(v: smooth);
+		:contrast: Color:clamp01(v: contrast);
+		:smoothness: Color:clamp01(v: smoothness);
+		:octaves: if({ octaves < 1 }, { 1 }, { if({ octaves > 4 }, { 4 }, { octaves }) });
+		:seed: seed;
 		:brightness: brightness;
 		:tintShiftDeg: tintShiftDeg;
 		:saturationShift: saturationShift;
@@ -53,14 +59,14 @@ Class of FillStyle, FillStyleBase is PerlinFill{
 	replace Function of Boolean is isSolid(){ return false; }
 	replace Function of Boolean is isScreenSpace(){ return true; }
 	replace Function of String is cacheKey(){
-		return 'perlin|' . (colorA:toArgb() as String) . '|' . (colorB:toArgb() as String) . '|' . (centerX as String) . '|' . (centerY as String) . '|' . (angleDeg as String) . '|' . (blendWidth as String) . '|' . (smooth as String) . '|' . (brightness as String) . '|' . (tintShiftDeg as String) . '|' . (saturationShift as String);
+		return 'perlin|' . (colorA:toArgb() as String) . '|' . (colorB:toArgb() as String) . '|' . (scaleX as String) . '|' . (scaleY as String) . '|' . (angleDeg as String) . '|' . (contrast as String) . '|' . (smoothness as String) . '|' . (octaves as String) . '|' . (seed as String) . '|' . (brightness as String) . '|' . (tintShiftDeg as String) . '|' . (saturationShift as String);
 	}
 	replace Function of Color is baseColorA(){ return colorA; }
 	replace Function of Color is baseColorB(){ return colorB; }
 	replace Function of Float is effectBrightness(){ return brightness; }
 	replace Function of Float is effectTintShiftDeg(){ return tintShiftDeg; }
 	replace Function of Float is effectSaturationShift(){ return saturationShift; }
-	replace Function of Float is effectSmooth(){ return smooth; }
+	replace Function of Float is effectSmooth(){ return smoothness; }
 
 	replace Function of Color is applyEffects(Color is c){
 		return :applyColorEffects(c: c, effTintDeg: tintShiftDeg, effSat: saturationShift, effBri: brightness);
@@ -74,7 +80,7 @@ Class of FillStyle, FillStyleBase is PerlinFill{
 
 	## Dot product of hashed 8-direction gradient at ([gx], [gy]) with offset ([dx], [dy]).
 	local Function of Float is gradDot(Int is gx, Int is gy, Float is dx, Float is dy){
-		local Int is h: ((gx * 374761393 + gy * 668265263) ^ 1274126177) & 2147483647;
+		local Int is h: ((gx * 374761393 + gy * 668265263 + :seed * 1442695041) ^ 1274126177) & 2147483647;
 		h: ((h ^ (h >> 13)) * 1274126177) & 2147483647;
 		local Int is g: (h ^ (h >> 16)) & 7;
 		if({ g == 0 }, { return dx + dy; });
@@ -87,8 +93,7 @@ Class of FillStyle, FillStyleBase is PerlinFill{
 		return 0.0 - dy;
 	}
 
-	## Evaluates classic 2D Perlin gradient noise mapped to [0, 1] with blendWidth contrast and smooth quantization.
-	Function of Float is perlinAt(Float is x, Float is y){
+	local Function of Float is singlePerlinAt(Float is x, Float is y){
 		local Int is ix: x as Int;
 		if({ (ix as Float) > x }, { ix: ix - 1; });
 		local Int is iy: y as Int;
@@ -105,11 +110,28 @@ Class of FillStyle, FillStyleBase is PerlinFill{
 
 		local Float is nx0: n00 + (n10 - n00) * u;
 		local Float is nx1: n01 + (n11 - n01) * u;
-		local Float is raw: 0.5 + 0.5 * (nx0 + (nx1 - nx0) * v);
+		return 0.5 + 0.5 * (nx0 + (nx1 - nx0) * v);
+	}
+
+	## Evaluates classic 2D Perlin gradient noise mapped to [0, 1] with octaves, contrast, and smoothness quantization.
+	Function of Float is perlinAt(Float is x, Float is y){
+		local Float is sum: 0.0;
+		local Float is amp: 1.0;
+		local Float is freq: 1.0;
+		local Float is totalW: 0.0;
+		local Int is oct: 0;
+		while({ oct < :octaves }, {
+			sum: sum + :singlePerlinAt(x: x * freq + (oct as Float) * 19.7, y: y * freq + (oct as Float) * 37.3) * amp;
+			totalW: totalW + amp;
+			amp: amp * 0.5;
+			freq: freq * 2.03;
+			oct: oct + 1;
+		});
+		local Float is raw: if({ totalW > 0.0 }, { sum / totalW }, { 0.5 });
 		local Float is val: Color:clamp01(v: raw);
 		local Float is dist: (if({ val < 0.5 }, { 0.5 - val }, { val - 0.5 })) * 2.0;
 
-		local Float is b: Color:clamp01(v: blendWidth);
+		local Float is b: Color:clamp01(v: contrast);
 		local Float is t: 0.0;
 		if({ b <= 0.001 }, {
 			t: if({ dist <= 0.02 }, { 1.0 }, { 0.0 });
@@ -122,7 +144,7 @@ Class of FillStyle, FillStyleBase is PerlinFill{
 			local Float is span: if({ hi - lo < 0.001 }, { 0.001 }, { hi - lo });
 			t: 1.0 - Color:clamp01(v: (dist - lo) / span);
 		}); });
-		return :quantizeSmooth(t: t, smooth: smooth);
+		return :quantizeSmooth(t: t, smooth: smoothness);
 	}
 
 	replace Function of Color is sampleAt(Float is u, Float is v){
@@ -130,8 +152,8 @@ Class of FillStyle, FillStyleBase is PerlinFill{
 	}
 
 	replace Function of Color is sampleAtPx(Int is lx, Int is ly, Int is w, Int is h){
-		local Int is gw: :scalePx(norm: centerX);
-		local Int is gh: :scalePx(norm: centerY);
+		local Int is gw: :scalePx(norm: scaleX);
+		local Int is gh: :scalePx(norm: scaleY);
 		local Float is lxf: lx as Float;
 		local Float is lyf: ly as Float;
 		local Float is rx: lxf;
@@ -151,11 +173,13 @@ Class of FillStyle, FillStyleBase is PerlinFill{
 		return PerlinFill(
 			colorA: colorA,
 			colorB: colorB,
-			centerX: centerX,
-			centerY: centerY,
+			scaleX: scaleX,
+			scaleY: scaleY,
 			angleDeg: angleDeg,
-			blendWidth: blendWidth,
-			smooth: smooth,
+			contrast: contrast,
+			smoothness: smoothness,
+			octaves: octaves,
+			seed: seed,
 			brightness: brightness,
 			tintShiftDeg: tintShiftDeg,
 			saturationShift: saturationShift
@@ -167,11 +191,13 @@ Class of FillStyle, FillStyleBase is PerlinFill{
 		m:set(key: 'mode', value: 'perlin');
 		m:set(key: 'colorA', value: :colorToJsonMap(c: colorA));
 		m:set(key: 'colorB', value: :colorToJsonMap(c: colorB));
-		m:set(key: 'centerX', value: JsonNumber(rawText: centerX as String, isFloating: true));
-		m:set(key: 'centerY', value: JsonNumber(rawText: centerY as String, isFloating: true));
+		m:set(key: 'scaleX', value: JsonNumber(rawText: scaleX as String, isFloating: true));
+		m:set(key: 'scaleY', value: JsonNumber(rawText: scaleY as String, isFloating: true));
 		m:set(key: 'angleDeg', value: JsonNumber(rawText: angleDeg as String, isFloating: true));
-		m:set(key: 'blendWidth', value: JsonNumber(rawText: blendWidth as String, isFloating: true));
-		m:set(key: 'smooth', value: JsonNumber(rawText: smooth as String, isFloating: true));
+		m:set(key: 'contrast', value: JsonNumber(rawText: contrast as String, isFloating: true));
+		m:set(key: 'smoothness', value: JsonNumber(rawText: smoothness as String, isFloating: true));
+		m:set(key: 'octaves', value: JsonNumber(rawText: octaves as String, isFloating: false));
+		m:set(key: 'seed', value: JsonNumber(rawText: seed as String, isFloating: false));
 		m:set(key: 'brightness', value: JsonNumber(rawText: brightness as String, isFloating: true));
 		m:set(key: 'tintShiftDeg', value: JsonNumber(rawText: tintShiftDeg as String, isFloating: true));
 		m:set(key: 'saturationShift', value: JsonNumber(rawText: saturationShift as String, isFloating: true));
@@ -190,8 +216,8 @@ Class of FillStyle, FillStyleBase is PerlinFill{
 		local Float is cx: (x as Float) + halfW;
 		local Float is cy: (y as Float) + halfH;
 		local Float is rf: r as Float;
-		local Int is gw: :scalePx(norm: centerX);
-		local Int is gh: :scalePx(norm: centerY);
+		local Int is gw: :scalePx(norm: scaleX);
+		local Int is gh: :scalePx(norm: scaleY);
 		local Float is invGw: 1.0 / (gw as Float);
 		local Float is invGh: 1.0 / (gh as Float);
 		local Float is rad: (angleDeg * pi()) / 180.0;

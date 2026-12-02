@@ -1,52 +1,106 @@
 #! Package base:scrap
-#! Shared 80%-opaque tooltip renderer for `Dialog` and `ToolkitContainer` overlays.
+#! Overlay tooltip renderer querying [Node:tooltipAt] on pointer motion and painting over `theme:layer`.
 
-Class is Tooltip{
+Class of Node is Tooltip{
 	replace [String] is namespace: ['base', 'scrap'];
 
 	merge [[String]] is using: [
-		['base', 'sew', Scale],
-		['base', 'fabric', Color],
-		['base', 'fabric', Theme],
-		['base', 'fabric', DrawContext]
+		['base', 'sys', as Mem()],
+		['base', 'suit', InputEvent],
+		['base', 'fabric', DrawContext],
+		['base', 'suit', 'layout', [Node, Size, Constraints]],
+		['base', 'scrap', ParsedEvent]
 	];
 
-	held Tooltip is shared: Tooltip();
+	String is activeText: '';
+	Int is ptrX: -1;
+	Int is ptrY: -1;
+	local String is closingText: '';
+	local Any is targetRef: Mem:addrToObj(addr: 0);
 
-	Function is paint(
-		DrawContext is ctx,
-		Theme is theme,
-		Scale is scale,
-		String is text,
-		Int is ptrX,
-		Int is ptrY,
-		Int is winW,
-		Int is winH
-	){
-		if({ text == '' || winW <= 0 || winH <= 0 }, { return; });
-		local Int is fpx: scale:px(pt: theme:baseTextPt);
-		if({ fpx < 10 }, { fpx: 10; });
-		local Int is padX: scale:px(pt: theme:paddingPt);
-		local Int is padY: scale:px(pt: theme:paddingSmallPt);
-		if({ padX < 4 }, { padX: 4; });
-		if({ padY < 2 }, { padY: 2; });
-		local Int is tw: ctx:measureTextWidth(text: text, pixelHeight: fpx);
-		local Int is th: ctx:measureTextHeight(pixelHeight: fpx);
-		local Int is boxW: tw + padX * 2;
-		local Int is boxH: th + padY * 2;
-		local Int is tx: ptrX + scale:px(pt: 12.0);
-		local Int is ty: ptrY + scale:px(pt: 18.0);
-		if({ tx + boxW > winW - 2 }, { tx: winW - boxW - 2; });
-		if({ ty + boxH > winH - 2 }, { ty: ptrY - boxH - scale:px(pt: 6.0); });
-		if({ tx < 2 }, { tx: 2; });
-		if({ ty < 2 }, { ty: 2; });
-		local Int is bg: Color:fromArgb(argb: theme:menuBg):withAlphaByte(a: 204):toArgb();
-		local Int is border: Color:fromArgb(argb: theme:panelBorder):withAlphaByte(a: 204):toArgb();
-		local Int is bw: theme:borderPx(scaleFactor: scale:factor);
-		ctx:fillRect(x: tx, y: ty, w: boxW, h: boxH, color: bg);
-		if({ bw > 0 }, {
-			ctx:strokeRect(x: tx, y: ty, w: boxW, h: boxH, color: border, thickness: bw);
+	replace Function is init(){
+		:pointerTransparent: true;
+	}
+
+	## Attaches the root [Node] to query for [tooltipAt].
+	Function is setTarget(Node is root){
+		:targetRef: Mem:addrToObj(addr: Mem:objToAddr(obj: root));
+	}
+
+	replace Function of Size is onMeasure(Constraints is c){
+		return Size(width: 0, height: 0);
+	}
+
+	replace Function of Boolean is onHandleEvent(InputEvent is ev){
+		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
+		if({ pe:kind == 1 }, {
+			:ptrX: pe:x;
+			:ptrY: pe:y;
+			if({ Mem:objToAddr(obj: :targetRef) >= 4096 }, {
+				local Node is target: :targetRef as Node;
+				local String is nextText: target:tooltipAt(x: pe:x, y: pe:y);
+				if({ nextText != :activeText }, {
+					if({ nextText != '' }, {
+						if({ :activeText == '' }, {
+							:closingText: '';
+							:anim:opacity:animate(startVal: 0.0, endVal: 1.0, durationMs: 110);
+							:anim:offsetY:animate(startVal: 3.0, endVal: 0.0, durationMs: 110);
+						});
+					}, {
+						if({ :activeText != '' }, {
+							:closingText: :activeText;
+							:anim:opacity:animateTo(target: 0.0, durationMs: 100, onComplete: Function(){
+								:closingText: '';
+							});
+							:anim:offsetY:animateTo(target: 2.0, durationMs: 100);
+						});
+					});
+					:activeText: nextText;
+				});
+			});
 		});
-		ctx:drawText(x: tx + padX, y: ty + padY, text: text, color: theme:textPrimary, pixelHeight: fpx);
+		return false;
+	}
+
+	replace Function is paintOverlay(DrawContext is ctx){
+		local String is text: if({ :activeText != '' }, { :activeText }, { :closingText });
+		if({ !:visible || text == '' || :ptrX < 0 || :ptrY < 0 }, { return; });
+		local Float is alpha: :anim:opacity:current;
+		if({ alpha <= 0.001 }, { return; });
+		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
+		local Float is sf: :activeScale:factor * uiSf;
+		local Int is ph: :px(pt: (:activeTheme:sizes:baseTextPt * 0.9) * uiSf);
+		local Int is padX: :px(pt: :activeTheme:sizes:compactControlPaddingPt * 2.0 * uiSf);
+		local Int is padY: :px(pt: :activeTheme:sizes:compactControlPaddingPt * uiSf);
+		local Int is tw: DrawContext:measureWidth(text: text, pixelHeight: ph);
+		local Int is th: DrawContext:measureHeight(pixelHeight: ph);
+		local Int is bw: tw + (padX * 2);
+		local Int is bh: th + (padY * 2);
+		local Int is gapX: :px(pt: (:activeTheme:sizes:baseTextPt * 0.6) * uiSf);
+		local Int is gapY: :px(pt: (:activeTheme:sizes:baseTextPt * 0.6) * uiSf);
+		local Int is bx: :ptrX + gapX;
+		local Int is by: :ptrY - bh - gapY;
+		if({ by < 2 }, {
+			by: :ptrY + :px(pt: (:activeTheme:sizes:baseTextPt * 1.2) * uiSf);
+		});
+		if({ Mem:objToAddr(obj: :targetRef) >= 4096 }, {
+			local Node is target: :targetRef as Node;
+			local Int is winW: target:bounds:width;
+			local Int is winH: target:bounds:height;
+			if({ winW > 0 && bx + bw > winW - 2 }, { bx: winW - bw - 2; });
+			if({ winH > 0 && by + bh > winH - 2 }, { by: winH - bh - 2; });
+			if({ bx < 2 }, { bx: 2; });
+			if({ by < 2 }, { by: 2; });
+		});
+		ctx:pushVisual(opacity: alpha, offsetY: :anim:offsetY:current);
+		:activeTheme:layer:render(ctx: ctx, x: bx, y: by, w: bw, h: bh, scaleFactor: sf);
+		ctx:drawText(
+			x: bx + padX,
+			y: by + padY,
+			text: text,
+			color: :activeTheme:foreground:background:fill:baseColorA():toArgb(),
+			pixelHeight: ph
+		);
+		ctx:popVisual();
 	}
 }

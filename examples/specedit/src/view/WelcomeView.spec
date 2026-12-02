@@ -5,35 +5,32 @@ Class of BaseView is WelcomeView{
 	replace [String] is namespace: ['specedit', 'view'];
 
 	merge [[String]] is using: [
-		['base', 'sew', [Center, ZStack]],
-		['base', 'scrap', ScrapPanel],
+		['base', 'suit', 'layout', [Center, ZStack]],
+		['base', 'scrap', Panel],
 		['specedit', 'viewmodel', EditorViewModel]
 	];
 
 	## Builds the empty-state welcome view with Open and New Document actions.
-	##
-	## @param vm: Main [EditorViewModel] handling open/new commands.
-	## @return: Centered [SewNode] layout.
-	Function of SewNode is build(EditorViewModel is vm){
-		return ZStack(
+	Function of Node is build(EditorViewModel is vm){
+		ZStack(
 			children: Array([
-				ScrapPanel() as SewNode,
+				Panel(),
 				Center(
 					child: Row(
 						gapPt: SpecEditNumerics:WELCOME_BTN_GAP_PT,
 						children: Array([
-							ScrapButton(
+							Button(
 								label: SpecEditStrings:ITEM_OPEN_LABEL,
 								onClick: local Function(){ vm:requestOpen(); }
-							) as SewNode,
-							ScrapButton(
+							),
+							Button(
 								label: SpecEditStrings:ITEM_NEW_LABEL,
 								onClick: local Function(){ vm:newDocument(); }
-							) as SewNode
+							)
 						])
 					)
-				) as SewNode
+				)
 			])
-		);
+		)
 	}
 }

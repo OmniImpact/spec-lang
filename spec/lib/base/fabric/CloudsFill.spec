@@ -16,11 +16,15 @@ Class of FillStyle, FillStyleBase is CloudsFill{
 
 	Color is colorA: Color(r: 40, g: 44, b: 56);
 	Color is colorB: Color(r: 90, g: 150, b: 235);
-	Float is centerX: 0.5;
-	Float is centerY: 0.5;
+	Float is cloudWidth: 0.5;
+	Float is cloudHeight: 0.5;
 	Float is angleDeg: 0.0;
-	Float is blendWidth: 0.5;
-	Float is smooth: 0.5;
+	Float is contrast: 0.5;
+	Float is smoothness: 0.5;
+	Int is octaves: 3;
+	Float is persistence: 0.5;
+	Float is lacunarity: 2.03;
+	Int is seed: 0;
 	Float is brightness: 0.0;
 	Float is tintShiftDeg: 0.0;
 	Float is saturationShift: 0.0;
@@ -28,22 +32,30 @@ Class of FillStyle, FillStyleBase is CloudsFill{
 	replace Function is init(
 		Color is colorA: Color(r: 40, g: 44, b: 56),
 		Color is colorB: Color(r: 90, g: 150, b: 235),
-		Float is centerX: 0.5,
-		Float is centerY: 0.5,
+		Float is cloudWidth: 0.5,
+		Float is cloudHeight: 0.5,
 		Float is angleDeg: 0.0,
-		Float is blendWidth: 0.5,
-		Float is smooth: 0.5,
+		Float is contrast: 0.5,
+		Float is smoothness: 0.5,
+		Int is octaves: 3,
+		Float is persistence: 0.5,
+		Float is lacunarity: 2.03,
+		Int is seed: 0,
 		Float is brightness: 0.0,
 		Float is tintShiftDeg: 0.0,
 		Float is saturationShift: 0.0
 	){
 		:colorA: colorA;
 		:colorB: colorB;
-		:centerX: Color:clamp01(v: centerX);
-		:centerY: Color:clamp01(v: centerY);
+		:cloudWidth: Color:clamp01(v: cloudWidth);
+		:cloudHeight: Color:clamp01(v: cloudHeight);
 		:angleDeg: angleDeg;
-		:blendWidth: Color:clamp01(v: blendWidth);
-		:smooth: Color:clamp01(v: smooth);
+		:contrast: Color:clamp01(v: contrast);
+		:smoothness: Color:clamp01(v: smoothness);
+		:octaves: if({ octaves < 1 }, { 1 }, { if({ octaves > 6 }, { 6 }, { octaves }) });
+		:persistence: Math:clamp(val: persistence, minVal: 0.1, maxVal: 0.9);
+		:lacunarity: Math:clamp(val: lacunarity, minVal: 1.2, maxVal: 3.5);
+		:seed: seed;
 		:brightness: brightness;
 		:tintShiftDeg: tintShiftDeg;
 		:saturationShift: saturationShift;
@@ -53,14 +65,14 @@ Class of FillStyle, FillStyleBase is CloudsFill{
 	replace Function of Boolean is isSolid(){ return false; }
 	replace Function of Boolean is isScreenSpace(){ return true; }
 	replace Function of String is cacheKey(){
-		return 'clouds|' . (colorA:toArgb() as String) . '|' . (colorB:toArgb() as String) . '|' . (centerX as String) . '|' . (centerY as String) . '|' . (angleDeg as String) . '|' . (blendWidth as String) . '|' . (smooth as String) . '|' . (brightness as String) . '|' . (tintShiftDeg as String) . '|' . (saturationShift as String);
+		return 'clouds|' . (colorA:toArgb() as String) . '|' . (colorB:toArgb() as String) . '|' . (cloudWidth as String) . '|' . (cloudHeight as String) . '|' . (angleDeg as String) . '|' . (contrast as String) . '|' . (smoothness as String) . '|' . (octaves as String) . '|' . (persistence as String) . '|' . (lacunarity as String) . '|' . (seed as String) . '|' . (brightness as String) . '|' . (tintShiftDeg as String) . '|' . (saturationShift as String);
 	}
 	replace Function of Color is baseColorA(){ return colorA; }
 	replace Function of Color is baseColorB(){ return colorB; }
 	replace Function of Float is effectBrightness(){ return brightness; }
 	replace Function of Float is effectTintShiftDeg(){ return tintShiftDeg; }
 	replace Function of Float is effectSaturationShift(){ return saturationShift; }
-	replace Function of Float is effectSmooth(){ return smooth; }
+	replace Function of Float is effectSmooth(){ return smoothness; }
 
 	replace Function of Color is applyEffects(Color is c){
 		return :applyColorEffects(c: c, effTintDeg: tintShiftDeg, effSat: saturationShift, effBri: brightness);
@@ -74,7 +86,7 @@ Class of FillStyle, FillStyleBase is CloudsFill{
 
 	## Fast deterministic hash in [0, 1] for integer lattice point ([gx], [gy]).
 	local Function of Float is latticeVal(Int is gx, Int is gy){
-		local Int is h: ((gx * 374761393 + gy * 668265263) ^ 1274126177) & 2147483647;
+		local Int is h: ((gx * 374761393 + gy * 668265263 + :seed * 1442695041) ^ 1274126177) & 2147483647;
 		h: ((h ^ (h >> 13)) * 1274126177) & 2147483647;
 		h: (h ^ (h >> 16)) & 2147483647;
 		return ((h & 65535) as Float) / 65535.0;
@@ -99,20 +111,29 @@ Class of FillStyle, FillStyleBase is CloudsFill{
 		return vx0 + (vx1 - vx0) * sy;
 	}
 
-	## Evaluates fast 3-octave fractal noise in [0, 1] at lattice coordinates ([cx], [cy]).
+	## Evaluates fractal Brownian motion noise in [0, 1] at lattice coordinates ([cx], [cy]).
 	Function of Float is fractalFbm(Float is cx, Float is cy){
-		local Float is n0: :vnoise(x: cx, y: cy);
-		local Float is n1: :vnoise(x: cx * 2.03 + 17.3, y: cy * 2.03 + 31.7);
-		local Float is n2: :vnoise(x: cx * 4.07 + 53.1, y: cy * 4.07 + 11.9);
-		local Float is v: (n0 * 4.0 + n1 * 2.0 + n2) * 0.14285714;
-		local Float is b: Color:clamp01(v: blendWidth);
+		local Float is sum: 0.0;
+		local Float is amp: 1.0;
+		local Float is freq: 1.0;
+		local Float is totalW: 0.0;
+		local Int is oct: 0;
+		while({ oct < :octaves }, {
+			sum: sum + :vnoise(x: cx * freq + (oct as Float) * 17.3, y: cy * freq + (oct as Float) * 31.7) * amp;
+			totalW: totalW + amp;
+			amp: amp * :persistence;
+			freq: freq * :lacunarity;
+			oct: oct + 1;
+		});
+		local Float is v: if({ totalW > 0.0 }, { sum / totalW }, { 0.5 });
+		local Float is b: Color:clamp01(v: contrast);
 		if({ b <= 0.001 }, {
 			v: if({ v >= 0.5 }, { 1.0 }, { 0.0 });
 		}, {
 			local Float is halfB: b * 0.5;
 			v: Color:clamp01(v: (v - (0.5 - halfB)) / b);
 		});
-		return :quantizeSmooth(t: v, smooth: smooth);
+		return :quantizeSmooth(t: v, smooth: smoothness);
 	}
 
 	replace Function of Color is sampleAt(Float is u, Float is v){
@@ -120,8 +141,8 @@ Class of FillStyle, FillStyleBase is CloudsFill{
 	}
 
 	replace Function of Color is sampleAtPx(Int is lx, Int is ly, Int is w, Int is h){
-		local Int is gw: :scalePx(norm: centerX);
-		local Int is gh: :scalePx(norm: centerY);
+		local Int is gw: :scalePx(norm: cloudWidth);
+		local Int is gh: :scalePx(norm: cloudHeight);
 		local Float is lxf: lx as Float;
 		local Float is lyf: ly as Float;
 		local Float is rx: lxf;
@@ -141,11 +162,15 @@ Class of FillStyle, FillStyleBase is CloudsFill{
 		return CloudsFill(
 			colorA: colorA,
 			colorB: colorB,
-			centerX: centerX,
-			centerY: centerY,
+			cloudWidth: cloudWidth,
+			cloudHeight: cloudHeight,
 			angleDeg: angleDeg,
-			blendWidth: blendWidth,
-			smooth: smooth,
+			contrast: contrast,
+			smoothness: smoothness,
+			octaves: octaves,
+			persistence: persistence,
+			lacunarity: lacunarity,
+			seed: seed,
 			brightness: brightness,
 			tintShiftDeg: tintShiftDeg,
 			saturationShift: saturationShift
@@ -157,11 +182,15 @@ Class of FillStyle, FillStyleBase is CloudsFill{
 		m:set(key: 'mode', value: 'clouds');
 		m:set(key: 'colorA', value: :colorToJsonMap(c: colorA));
 		m:set(key: 'colorB', value: :colorToJsonMap(c: colorB));
-		m:set(key: 'centerX', value: JsonNumber(rawText: centerX as String, isFloating: true));
-		m:set(key: 'centerY', value: JsonNumber(rawText: centerY as String, isFloating: true));
+		m:set(key: 'cloudWidth', value: JsonNumber(rawText: cloudWidth as String, isFloating: true));
+		m:set(key: 'cloudHeight', value: JsonNumber(rawText: cloudHeight as String, isFloating: true));
 		m:set(key: 'angleDeg', value: JsonNumber(rawText: angleDeg as String, isFloating: true));
-		m:set(key: 'blendWidth', value: JsonNumber(rawText: blendWidth as String, isFloating: true));
-		m:set(key: 'smooth', value: JsonNumber(rawText: smooth as String, isFloating: true));
+		m:set(key: 'contrast', value: JsonNumber(rawText: contrast as String, isFloating: true));
+		m:set(key: 'smoothness', value: JsonNumber(rawText: smoothness as String, isFloating: true));
+		m:set(key: 'octaves', value: JsonNumber(rawText: octaves as String, isFloating: false));
+		m:set(key: 'persistence', value: JsonNumber(rawText: persistence as String, isFloating: true));
+		m:set(key: 'lacunarity', value: JsonNumber(rawText: lacunarity as String, isFloating: true));
+		m:set(key: 'seed', value: JsonNumber(rawText: seed as String, isFloating: false));
 		m:set(key: 'brightness', value: JsonNumber(rawText: brightness as String, isFloating: true));
 		m:set(key: 'tintShiftDeg', value: JsonNumber(rawText: tintShiftDeg as String, isFloating: true));
 		m:set(key: 'saturationShift', value: JsonNumber(rawText: saturationShift as String, isFloating: true));
@@ -180,8 +209,8 @@ Class of FillStyle, FillStyleBase is CloudsFill{
 		local Float is cx: (x as Float) + halfW;
 		local Float is cy: (y as Float) + halfH;
 		local Float is rf: r as Float;
-		local Int is gw: :scalePx(norm: centerX);
-		local Int is gh: :scalePx(norm: centerY);
+		local Int is gw: :scalePx(norm: cloudWidth);
+		local Int is gh: :scalePx(norm: cloudHeight);
 		local Float is invGw: 1.0 / (gw as Float);
 		local Float is invGh: 1.0 / (gh as Float);
 		local Float is rad: (angleDeg * pi()) / 180.0;

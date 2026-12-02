@@ -43,6 +43,17 @@ Class of Mergeable is List of T{
 		});
 	}
 
+	Function is visitArc(Int is cb){
+		if({ :data != 0 && !:byteMode && :elemKind == 1 }, {
+			local Int is i: 0;
+			while({ i < :len }, {
+				local Int is it: Mem:loadI64(ptr: :data, byteOffset: i * 8);
+				if({ it != 0 }, { Mem:callVisitCb(cbPtr: cb, childAddr: it); });
+				i: i + 1;
+			});
+		});
+	}
+
 	## Returns the raw backing buffer address (for low-level I/O bridges).
 	Function of Int is rawDataAddr(){
 		return :data;
@@ -111,13 +122,7 @@ Class of Mergeable is List of T{
 	}
 
 	## Returns the element at [index], panicking if out of bounds.
-	##
-	## @param index: Zero-based position.
-	Function of T is get(Int is index){
-		if({ index < 0 || index >= :len }, {
-			Mem:panic(msg: 'List index out of bounds: index ' . (index as String) . ' for length ' . (:len as String));
-			return Mem:addrToObj(addr: 0);
-		});
+	local Function of T is getAt(Int is index){
 		if({ :byteMode }, {
 			return Mem:addrToObj(addr: Mem:loadByte(ptr: :data, byteOffset: index));
 		});
@@ -127,6 +132,28 @@ Class of Mergeable is List of T{
 			Mem:claimPoolAddr(objAddr: valAddr);
 		});
 		return Mem:addrToObj(addr: valAddr);
+	}
+
+	## Returns the element at [index], panicking if out of bounds.
+	##
+	## @param index: Zero-based position.
+	Function of T is get(Int is index){
+		if({ index < 0 || index >= :len }, {
+			Mem:panic(msg: 'List index out of bounds: index ' . (index as String) . ' for length ' . (:len as String));
+			return Mem:addrToObj(addr: 0);
+		});
+		return :getAt(index: index);
+	}
+
+	## Returns the element at [index], or [default] if out of bounds.
+	##
+	## @param index: Zero-based position.
+	## @param default: Fallback value returned if [index] is out of bounds.
+	Function of T is get(Int is index, T is default){
+		if({ index < 0 || index >= :len }, {
+			return default;
+		});
+		return :getAt(index: index);
 	}
 
 	## Overwrites the element at [index], panicking if out of bounds.

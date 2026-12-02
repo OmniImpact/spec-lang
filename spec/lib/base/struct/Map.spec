@@ -58,6 +58,28 @@ Class of Mergeable is Map of K to V{
 		:buckets: 0;
 	}
 
+	Function is visitArc(Int is cb){
+		if({ :buckets == 0 }, { return; });
+		local Int is i: 0;
+		while({ i < :nbuckets }, {
+			local Int is curr: Mem:loadI64(ptr: :buckets, byteOffset: i * 8);
+			while({ curr != 0 }, {
+				local Int is next: Mem:loadI64(ptr: curr, byteOffset: 24);
+				local Int is kBits: Mem:loadI64(ptr: curr, byteOffset: 0);
+				if({ :keyKind == 0 && kBits != 0 }, {
+					Mem:callVisitCb(cbPtr: cb, childAddr: kBits);
+				});
+				local Int is vBits: Mem:loadI64(ptr: curr, byteOffset: 8);
+				local Int is isArc: Mem:loadByte(ptr: curr, byteOffset: 16);
+				if({ (isArc != 0 || :valKind == 1) && vBits != 0 }, {
+					Mem:callVisitCb(cbPtr: cb, childAddr: vBits);
+				});
+				curr: next;
+			});
+			i: i + 1;
+		});
+	}
+
 	local Function of Int is hashString(Int is strAddr, Int is nb){
 		if({ strAddr == 0 }, { return 0; });
 		local Int is data: Mem:loadI64(ptr: strAddr, byteOffset: 0);

@@ -1,20 +1,22 @@
 #! Package base:scrap
-#! Drop zone wrapper (`SewNode`) that highlights when a [Draggable] hovers during a drag and fires [onDrop] on release.
+#! Drop zone wrapper (`Node`) that highlights when a [Draggable] hovers during a drag and fires [onDrop] on release.
 
-Class of SingleChildNode is DropTarget{
+Class of Node is DropTarget{
 	replace [String] is namespace: ['base', 'scrap'];
 
 	merge [[String]] is using: [
-		['base', 'sew', SingleChildNode],
-		['base', 'fabric', FillStyle],
-		['base', 'scrap', DragDropState]
+		['base', 'suit', InputEvent],
+		['base', 'fabric', DrawContext],
+		['base', 'suit', 'layout', [Node, Size, Rect, Constraints]],
+		['base', 'scrap', [DragDropState, ParsedEvent]]
 	];
 
+	Node is child: Node();
 	Function is onDrop: local Function(String is _payload){};
 	Boolean is dragHover: false;
 
 	replace Function is init(
-		SewNode is child: SewNode(),
+		Node is child: Node(),
 		Function is onDrop: local Function(String is _payload){},
 		String is tooltip: ''
 	){
@@ -22,75 +24,58 @@ Class of SingleChildNode is DropTarget{
 		:onDrop: onDrop;
 		:dragHover: false;
 		:tooltip: tooltip;
+		:addChild(child: child);
+	}
+
+	replace Function of Size is onMeasure(Constraints is c){
+		local Size is cs: :child:measure(c: c);
+		return Size(width: c:clampW(w: cs:width), height: c:clampH(h: cs:height));
+	}
+
+	replace Function is onArrange(Rect is bounds){
+		:child:arrange(bounds: bounds);
 	}
 
 	replace Function is paint(DrawContext is ctx){
-		local Rect is b: bounds();
-		if({ b:width <= 0 || b:height <= 0 }, { return; });
-		child:paint(ctx: ctx);
-		if({ dragHover && DragDropState:shared:active }, {
-			local Int is bw: activeTheme:panelBorderPx(scaleFactor: activeScale:factor);
+		if({ !:visible }, { return; });
+		local Int is i: 0;
+		while({ i < :children:length() }, {
+			:children:get(index: i):paint(ctx: ctx);
+			i: i + 1;
+		});
+		if({ :dragHover && DragDropState:shared:active }, {
+			local Int is bw: :px(pt: (:activeTheme:panel:resolvedEdge():thicknessPt * 2.0) * :activeTheme:sizes:uiScaleFactor);
 			if({ bw < 2 }, { bw: 2; });
-			local Int is radPx: activeScale:px(pt: activeTheme:panelCornerRadiusPt);
-			ctx:drawStyledBox(
-				x: b:x, y: b:y, w: b:width, h: b:height,
-				bgColor: 0, borderColor: activeTheme:textAccent,
-				thickness: bw, radius: radPx, style: activeTheme:panelBorderStyle
-			);
+			local Int is radPx: :px(pt: :activeTheme:panel:resolvedEdge():cornerRadiusPt * :activeTheme:sizes:uiScaleFactor);
+			local Int is col: :activeTheme:accent:resolvedBackground():fill:baseColorA():toArgb();
+			ctx:strokeRoundRect(x: :bounds:x, y: :bounds:y, w: :bounds:width, h: :bounds:height, radius: radPx, color: col, thickness: bw);
 		});
 	}
 
-	replace Function of Boolean is onPointerMove(Int is x, Int is y){
-		local Boolean is over: :containsPoint(x: x, y: y);
+	replace Function of Boolean is onOverlayEvent(InputEvent is ev){
+		if({ !:visible }, { return false; });
+		local Int is i: :children:length() - 1;
+		while({ i >= 0 }, {
+			if({ :children:get(index: i):onOverlayEvent(ev: ev) }, { return true; });
+			i: i - 1;
+		});
+		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 		if({ DragDropState:shared:active }, {
-			if({ over }, {
-				DragDropState:shared:setDropTarget(accepted: true, handler: onDrop);
-			});
-			if({ over != dragHover }, {
+			if({ pe:kind == 1 }, {
+				local Boolean is over: :containsPoint(x: pe:x, y: pe:y);
+				if({ over }, {
+					DragDropState:shared:setDropTarget(accepted: true, bounds: :bounds, handler: :onDrop);
+				});
 				:dragHover: over;
-				invalidate();
-				return true;
+				return false;
+			});
+			if({ pe:kind == 2 && pe:isLeftButton() && !pe:pressed }, {
+				:dragHover: false;
+				return false;
 			});
 		}, {
-			if({ dragHover }, {
-				:dragHover: false;
-				invalidate();
-			});
+			if({ :dragHover }, { :dragHover: false; });
 		});
-		return child:onPointerMove(x: x, y: y);
-	}
-
-	replace Function is clearHover(){
-		if({ dragHover }, {
-			:dragHover: false;
-			invalidate();
-		});
-		child:clearHover();
-	}
-
-	replace Function of Boolean is onPointerUp(Int is x, Int is y){
-		if({ DragDropState:shared:active && :containsPoint(x: x, y: y) }, {
-			:dragHover: false;
-			DragDropState:shared:setDropTarget(accepted: true, handler: onDrop);
-			DragDropState:shared:finishDrag();
-			invalidate();
-			return true;
-		});
-		if({ dragHover }, {
-			:dragHover: false;
-			invalidate();
-		});
-		return child:onPointerUp(x: x, y: y);
-	}
-
-	replace Function of Boolean is onPointerClickMod(Int is x, Int is y, Int is mods: 0){
-		return child:onPointerClickMod(x: x, y: y, mods: mods);
-	}
-
-	replace Function of String is tooltipAt(Int is x, Int is y){
-		local String is ct: child:tooltipAt(x: x, y: y);
-		if({ ct != '' }, { return ct; });
-		if({ tooltip != '' && :containsPoint(x: x, y: y) }, { return tooltip; });
-		return '';
+		return false;
 	}
 }

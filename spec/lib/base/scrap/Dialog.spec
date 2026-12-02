@@ -1,16 +1,19 @@
 #! Package base:scrap
-#! Generic non-blocking secondary dialog window host bound to a `BoolEmitter` and a `SewNode` content tree.
+#! Generic non-blocking secondary dialog window host bound to a [BoolEmitter] and a [Node] content tree.
 
 Class is Dialog{
 	replace [String] is namespace: ['base', 'scrap'];
 
 	merge [[String]] is using: [
+		['base', 'sys', as Conditional()],
+		['base', 'sys', as Loops()],
 		['base', 'struct', Array],
-		['base', 'signal', [BoolEmitter, SignalBag]],
-		['base', 'suit', [SuitWindow, SuitCanvas, KeyCode, KeyMod]],
-		['base', 'sew', [SewNode, FocusNav, Constraints, Rect, Scale, Column, Row, Padding]],
-		['base', 'fabric', [Theme, ThemePreset, DrawContext]],
-		['base', 'scrap', [Tooltip, DialogButton, ScrapButton]]
+		['base', 'signal', BoolEmitter],
+		['base', 'suit', [SuitWindow, SuitCanvas, InputEvent, KeyCode, KeyMod]],
+		['base', 'fabric', [ThemePreset, DrawContext]],
+		['base', 'suit', [FocusNav, Theme]],
+		['base', 'suit', 'layout', [Node, Size, Constraints, Rect, Scale, Column, Row, Padding]],
+		['base', 'scrap', [Button, DialogButton, Tooltip]]
 	];
 
 	String is title: 'Dialog';
@@ -21,24 +24,20 @@ Class is Dialog{
 	Float is heightPt: 180.0;
 	Float is minWidthPt: 320.0;
 	Float is minHeightPt: 140.0;
-	SewNode is content: SewNode();
+	Node is content: Node();
 	Boolean is hasContent: false;
 	Function is onPaint: local Function(DrawContext is ctx, Int is w, Int is h, Theme is theme, Scale is scale){};
 	Function is onTick: local Function(Int is _nowMs){};
 
-	SuitWindow is win: SuitWindow();
-	SuitCanvas is canvas: SuitCanvas(width: 1, height: 1);
-	DrawContext is paintCtx: DrawContext(canvas: SuitCanvas(width: 1, height: 1));
-	Boolean is isShown: false;
-	Boolean is isDirty: false;
-	Boolean is layoutDirty: true;
-	Int is lastW: 0;
-	Int is lastH: 0;
-	Int is lastPtrX: -1;
-	Int is lastPtrY: -1;
-	Boolean is wasPtrDown: false;
-	String is activeTooltip: '';
-	SignalBag is signalBag: SignalBag();
+	local SuitWindow is win: SuitWindow();
+	local SuitCanvas is canvas: SuitCanvas(width: 1, height: 1);
+	local DrawContext is paintCtx: DrawContext(canvas: SuitCanvas:EMPTY);
+	local Tooltip is tipOverlay: Tooltip();
+	local Boolean is isShown: false;
+	local Boolean is isDirty: false;
+	local Boolean is layoutDirty: true;
+	local Int is lastW: 0;
+	local Int is lastH: 0;
 
 	replace Function is init(
 		String is title: 'Dialog',
@@ -49,7 +48,7 @@ Class is Dialog{
 		Float is heightPt: 180.0,
 		Float is minWidthPt: 320.0,
 		Float is minHeightPt: 140.0,
-		SewNode is content: SewNode(),
+		Node is content: Node(),
 		Boolean is hasContent: true,
 		Function is onPaint: local Function(DrawContext is ctx, Int is w, Int is h, Theme is theme, Scale is scale){},
 		Function is onTick: local Function(Int is _nowMs){}
@@ -66,281 +65,231 @@ Class is Dialog{
 		:hasContent: hasContent;
 		:onPaint: onPaint;
 		:onTick: onTick;
-		isShown: false;
-		isDirty: false;
-		lastW: 0;
-		lastH: 0;
+		:isShown: false;
+		:isDirty: false;
+		:lastW: 0;
+		:lastH: 0;
 	}
 
+	## Applies [theme] to the dialog and its content subtree.
 	Function is applyTheme(Theme is theme){
 		:theme: theme;
-		if({ hasContent }, { content:applyTheme(theme: theme); });
-		layoutDirty: true;
-		isDirty: true;
+		if({ :hasContent }, { :content:applyTheme(theme: theme); });
+		:tipOverlay:applyTheme(theme: theme);
+		:layoutDirty: true;
+		:isDirty: true;
 	}
 
+	## Applies [scale] to the dialog and its content subtree.
 	Function is setScale(Scale is scale){
 		:scale: scale;
-		if({ hasContent }, { content:setScale(scale: scale); });
-		layoutDirty: true;
-		isDirty: true;
+		if({ :hasContent }, { :content:setScale(scale: scale); });
+		:tipOverlay:setScale(scale: scale);
+		:layoutDirty: true;
+		:isDirty: true;
+	}
+
+	## Marks the dialog canvas dirty so it repaints on the next poll.
+	Function is requestRedraw(){
+		:isDirty: true;
+	}
+
+	## Marks the dialog content layout and canvas dirty so it re-measures and repaints on the next poll.
+	Function is markLayoutDirty(){
+		:layoutDirty: true;
+		:isDirty: true;
 	}
 
 	local Function is paintDialog(){
-		local Int is w: win:width();
-		local Int is h: win:height();
+		local Int is w: :win:width();
+		local Int is h: :win:height();
 		if({ w <= 0 || h <= 0 }, { return; });
-		if({ w != lastW || h != lastH }, {
-			canvas:resize(width: w, height: h);
-			layoutDirty: true;
+		if({ w != :lastW || h != :lastH }, {
+			:canvas:resize(width: w, height: h);
+			:layoutDirty: true;
 		});
-		paintCtx:rebind(canvas: canvas);
-		local DrawContext is ctx: paintCtx;
-		ctx:fillRect(x: 0, y: 0, w: w, h: h, color: theme:windowBg);
-		if({ hasContent }, {
-			if({ layoutDirty }, {
-				content:applyTheme(theme: theme);
-				content:setScale(scale: scale);
-				content:measure(c: Constraints(minW: w, maxW: w, minH: h, maxH: h));
-				content:arrange(bounds: Rect(x: 0, y: 0, width: w, height: h));
-				layoutDirty: false;
+		:paintCtx:rebind(canvas: :canvas);
+		local DrawContext is ctx: :paintCtx;
+		:theme:background:render(ctx: ctx, x: 0, y: 0, w: w, h: h, scaleFactor: :scale:factor * :theme:sizes:uiScaleFactor);
+		if({ :hasContent }, {
+			if({ :layoutDirty }, {
+				:content:applyTheme(theme: :theme);
+				:content:setScale(scale: :scale);
+				:content:measure(c: Constraints(minW: w, maxW: w, minH: h, maxH: h));
+				:content:arrange(bounds: Rect(x: 0, y: 0, width: w, height: h));
+				:tipOverlay:applyTheme(theme: :theme);
+				:tipOverlay:setScale(scale: :scale);
+				:tipOverlay:setTarget(root: :content);
+				:layoutDirty: false;
 			});
-			content:paint(ctx: ctx);
-			content:paintOverlay(ctx: ctx);
-			if({ activeTooltip != '' && lastPtrX >= 0 && lastPtrY >= 0 }, {
-				Tooltip:shared:paint(ctx: ctx, theme: theme, scale: scale, text: activeTooltip, ptrX: lastPtrX, ptrY: lastPtrY, winW: w, winH: h);
-			});
+			:content:paint(ctx: ctx);
+			:content:paintOverlay(ctx: ctx);
+			:tipOverlay:paintOverlay(ctx: ctx);
 		}, {
-			local Function is cb: onPaint;
-			cb(ctx, w, h, theme, scale);
+			local Function is cb: :onPaint;
+			cb(ctx, w, h, :theme, :scale);
 		});
-		win:present(canvas: canvas);
-		lastW: w;
-		lastH: h;
-		isDirty: false;
+		:win:present(canvas: :canvas);
+		:lastW: w;
+		:lastH: h;
+		:isDirty: false;
 	}
 
 	local Function is openWindow(){
-		if({ isShown }, { return; });
-		win: SuitWindow(
-			title: title,
-			width: scale:px(pt: widthPt),
-			height: scale:px(pt: heightPt),
+		if({ :isShown }, { return; });
+		local Float is uiSf: :theme:sizes:uiScaleFactor;
+		local Int is initW: ((:widthPt * uiSf) + 0.5) as Int;
+		local Int is initH: ((:heightPt * uiSf) + 0.5) as Int;
+		if({ :hasContent && (:widthPt <= 0.0 || :heightPt <= 0.0) }, {
+			:content:applyTheme(theme: :theme);
+			:content:setScale(scale: Scale(factor: 1.0));
+			local Int is capW: if({ :widthPt > 0.0 }, { initW }, { 900 });
+			local Int is capH: if({ :heightPt > 0.0 }, { initH }, { 700 });
+			local Size is csz: :content:measure(c: Constraints(minW: 0, maxW: capW, minH: 0, maxH: capH));
+			if({ :widthPt <= 0.0 }, { initW: csz:width; });
+			if({ :heightPt <= 0.0 }, { initH: csz:height; });
+		});
+		local Int is minW: ((:minWidthPt * uiSf) + 0.5) as Int;
+		local Int is minH: ((:minHeightPt * uiSf) + 0.5) as Int;
+		if({ initW < minW }, { initW: minW; });
+		if({ initH < minH }, { initH: minH; });
+		:win: SuitWindow(
+			title: :title,
+			width: initW,
+			height: initH,
 			decorated: true,
 			useVulkan: false
 		);
-		if({ !win:open() }, {
-			open:emit(value: false);
+		if({ !:win:open() }, {
+			:open:emit(value: false);
 			return;
 		});
-		if({ minWidthPt > 0.0 || minHeightPt > 0.0 }, {
-			win:setMinSize(minW: scale:px(pt: minWidthPt), minH: scale:px(pt: minHeightPt));
+		local Float is winSc: :win:scaleFactor();
+		if({ winSc > 0.0 }, {
+			:scale: Scale(factor: winSc);
 		});
-		if({ hasContent }, {
-			content:bindDirty(cb: local Function(){ :isDirty: true; });
+		if({ minW > 0 || minH > 0 }, {
+			:win:setMinSize(minW: minW, minH: minH);
 		});
-		canvas: SuitCanvas(width: win:width(), height: win:height());
-		lastPtrX: -1;
-		lastPtrY: -1;
-		wasPtrDown: false;
-		activeTooltip: '';
-		layoutDirty: true;
-		isShown: true;
+		:canvas: SuitCanvas(width: :win:width(), height: :win:height());
+		:layoutDirty: true;
+		:isShown: true;
 		:paintDialog();
 	}
 
+	## Closes the native dialog window if open.
 	Function is closeWindow(){
-		if({ !isShown }, { return; });
-		isShown: false;
-		canvas:dispose();
-		win:close();
+		if({ !:isShown }, { return; });
+		:isShown: false;
+		:canvas:dispose();
+		:win:close();
 	}
 
+	## Advances dialog tick callback and content animations; returns `true` if a repaint is needed.
 	Function of Boolean is tick(Int is nowMs){
-		if({ !isShown }, { return false; });
-		local Boolean is wasDirty: isDirty;
-		local Function is cb: onTick;
+		if({ !:isShown }, { return false; });
+		local Boolean is wasDirty: :isDirty;
+		local Function is cb: :onTick;
 		cb(nowMs);
-		if({ hasContent && content:tick(nowMs: nowMs) }, {
-			isDirty: true;
+		if({ :hasContent && :content:stepAnimations(nowMs: nowMs) }, {
+			:isDirty: true;
 			return true;
 		});
-		return !wasDirty && isDirty;
+		return !wasDirty && :isDirty;
 	}
 
-	local Function of Boolean is stepFocusTab(Boolean is reverse){
-		if({ !hasContent }, { return false; });
-		local Array of SewNode is focusables: Array();
-		content:collectFocusables(out: focusables);
-		return FocusNav:shared:stepTab(focusables: focusables, reverse: reverse);
-	}
-
-	local Function is syncFocusOnClick(Int is x, Int is y){
-		if({ !hasContent }, { return; });
-		local Array of SewNode is focusables: Array();
-		content:collectFocusables(out: focusables);
-		if({ FocusNav:shared:syncClick(focusables: focusables, x: x, y: y) }, {
-			isDirty: true;
-		});
-	}
-
-	## Polled once per frame by `ToolkitContainer:run`. Returns `true` when activity or redraw occurred.
+	## Polls window events and repaints when needed; returns `true` when activity occurred.
 	Function of Boolean is poll(){
-		local Boolean is wantOpen: open:current();
-		if({ wantOpen && !isShown }, {
+		local Boolean is wantOpen: :open:current();
+		if({ wantOpen && !:isShown }, {
 			:openWindow();
 			return true;
 		});
-		if({ !wantOpen && isShown }, {
+		if({ !wantOpen && :isShown }, {
 			:closeWindow();
 			return true;
 		});
-		if({ !isShown }, { return false; });
+		if({ !:isShown }, { return false; });
 
-		if({ !win:pollTimeout(timeoutMs: 0) }, {
+		if({ !:win:pollTimeout(timeoutMs: 0) || :win:consumeCloseRequested() }, {
 			:closeWindow();
-			open:emit(value: false);
+			:open:emit(value: false);
 			return true;
 		});
 
-		local Boolean is active: isDirty;
-		if({ win:width() != lastW || win:height() != lastH }, {
-			layoutDirty: true;
-			isDirty: true;
+		local Boolean is active: :isDirty;
+		local Float is winSc: :win:scaleFactor();
+		if({ winSc > 0.0 && winSc != :scale:factor }, {
+			:setScale(scale: Scale(factor: winSc));
 			active: true;
 		});
-		if({ isDirty }, {
-			:paintDialog();
+		if({ :win:width() != :lastW || :win:height() != :lastH }, {
+			:layoutDirty: true;
+			:isDirty: true;
+			active: true;
 		});
 
-		local Int is curMods: win:mods();
-		local Int is key: win:nextKey();
-		while({ key != 0 }, {
-			active: true;
-			if({ key == KeyCode:ESC }, {
-				:closeWindow();
-				open:emit(value: false);
-				return true;
-			});
-			if({ hasContent }, {
-				if({ key == KeyCode:TAB }, {
-					if({ :stepFocusTab(reverse: KeyMod:hasShift(mods: curMods)) }, {
-						isDirty: true;
-					});
-				}, {
-					if({ content:onKey(key: key, mods: curMods) }, {
-						isDirty: true;
-					});
-				});
-			});
-			key: win:nextKey();
-		});
-
-		local Int is cp: win:nextChar();
-		while({ cp != 0 }, {
-			active: true;
-			if({ hasContent && cp >= 32 }, {
-				if({ content:onText(ch: String:fromCodePoint(code: cp), mods: curMods) }, {
-					isDirty: true;
-				});
-			});
-			cp: win:nextChar();
-		});
-
-		local Int is sy: win:pollScrollY();
-		if({ sy != 0 && hasContent }, {
-			active: true;
-			if({ content:onScroll(deltaY: sy) }, {
-				isDirty: true;
-			});
-		});
-
-		local Boolean is ptrDown: win:pointerDown();
-		local Int is px: win:pointerX();
-		local Int is py: win:pointerY();
-		if({ ptrDown && !wasPtrDown && hasContent }, {
-			active: true;
-			if({ content:onPointerDrag(x: px, y: py, mods: curMods) }, {
-				isDirty: true;
-			});
-		});
-		if({ px != lastPtrX || py != lastPtrY }, {
-			lastPtrX: px;
-			lastPtrY: py;
-			active: true;
-			if({ hasContent }, {
-				if({ ptrDown }, {
-					if({ content:onOverlayPointerDrag(x: px, y: py, mods: curMods) }, {
-						isDirty: true;
-					}, {
-					if({ content:onPointerDrag(x: px, y: py, mods: curMods) }, {
-						isDirty: true;
-					}); });
-				});
-				if({ content:onOverlayPointerMove(x: px, y: py) }, {
-					isDirty: true;
-				}, {
-				if({ content:onPointerMove(x: px, y: py) }, {
-					isDirty: true;
-				}); });
-				local String is nextTip: content:tooltipAt(x: px, y: py);
-				if({ nextTip != activeTooltip }, {
-					:activeTooltip: nextTip;
-					isDirty: true;
-				});
-			});
-		});
-		if({ !ptrDown && wasPtrDown && hasContent }, {
-			active: true;
-			if({ content:onOverlayPointerUp(x: px, y: py) }, {
-				isDirty: true;
+		local Boolean is polling: true;
+		local Int is drained: 0;
+		while({ polling && drained < 256 }, {
+			local InputEvent is ev: :win:pollEvent();
+			if({ ev:ordinal() == 0 }, {
+				polling: false;
 			}, {
-			if({ content:onPointerUp(x: px, y: py) }, {
-				isDirty: true;
-			}); });
-		});
-		wasPtrDown: ptrDown;
-
-		if({ win:pollClick() }, {
-			active: true;
-			if({ hasContent }, {
-				local Int is cx: win:clickX();
-				local Int is cy: win:clickY();
-				if({ content:closePopupsOutside(x: cx, y: cy) }, {
-					isDirty: true;
+				drained: drained + 1;
+				active: true;
+				local Boolean is escPressed: false;
+				Conditional:match(on: ev, when: [
+					InputEvent:Key: local Function(Int is key, Boolean is pressed, Int is mods){
+						if({ pressed && key == KeyCode:ESC }, {
+							escPressed: true;
+						});
+						if({ !escPressed && :hasContent && pressed && key == KeyCode:TAB }, {
+							if({ FocusNav:shared:stepTab(root: :content, reverse: KeyMod:hasShift(mods: mods)) }, {
+								:isDirty: true;
+							});
+						});
+					},
+					InputEvent:PointerButton: local Function(Int is button, Boolean is pressed, Int is x, Int is y){
+						if({ :hasContent && pressed && (button == 1 || button == 272) }, {
+							if({ FocusNav:shared:syncClick(root: :content, x: x, y: y) }, {
+								:isDirty: true;
+							});
+						});
+					},
+					else: local Function(){
+						local Int is _noop: 0;
+					}
+				]);
+				if({ escPressed }, {
+					:closeWindow();
+					:open:emit(value: false);
+					return true;
 				});
-				if({ content:onOverlayPointerClickMod(x: cx, y: cy, mods: curMods) }, {
-					isDirty: true;
-				}, {
-				if({ content:onPointerClickMod(x: cx, y: cy, mods: curMods) }, {
-					isDirty: true;
-				}); });
-				:syncFocusOnClick(x: cx, y: cy);
+				if({ :hasContent }, {
+					if({ :tipOverlay:onOverlayEvent(ev: ev) || :content:onOverlayEvent(ev: ev) || :content:onEvent(ev: ev) }, {
+						:isDirty: true;
+					});
+				});
 			});
 		});
 
-		if({ win:width() != lastW || win:height() != lastH }, {
-			layoutDirty: true;
-			isDirty: true;
-			active: true;
-		});
-
-		if({ isDirty }, {
+		if({ :isDirty }, {
 			:paintDialog();
 			active: true;
 		});
 		return active;
 	}
 
+	## Releases native window and canvas resources.
 	Function is dispose(){
-		signalBag:clear();
 		:closeWindow();
 	}
 
-	## Builds a generic dialog window with a title, a composed `SewNode` message body, and an array of `DialogButton` actions.
+	## Builds a generic dialog window with a title, a [Node] message body, and [DialogButton] actions.
 	held Function of Dialog is compose(
 		String is title: 'Dialog',
-		SewNode is message: SewNode(),
+		Node is message: Node(),
 		Array of DialogButton is buttons: Array(),
 		BoolEmitter is open: BoolEmitter(initial: false),
 		Theme is theme: Theme:forPreset(preset: ThemePreset:LIGHT),
@@ -349,42 +298,41 @@ Class is Dialog{
 		Float is heightPt: 200.0,
 		Float is minWidthPt: 300.0,
 		Float is minHeightPt: 140.0,
-		Float is padPt: 24.0,
+		Float is padPt: 20.0,
 		Boolean is centerMessage: true,
 		Boolean is closeOnAction: true
 	){
-		local Array of SewNode is rowItems: Array([SewNode()]);
+		local Array of Node is rowItems: Array([Node()]);
 		local Array of Boolean is rowFlex: Array([true]);
 		local Int is i: 0;
-		Loops:while(check: { i < buttons:length() }, body: {
-			local DialogButton is btn: buttons[i];
-			rowItems:add(item: ScrapButton(
+		Loops:while({ i < buttons:length() }, {
+			local DialogButton is btn: buttons:get(index: i);
+			local Button is b: Button(
 				label: btn:title,
-				tooltip: btn:description,
 				selected: btn:primary,
-				minWidthPt: 84.0,
+				padXPt: 16.0,
 				onClick: local Function(){
-					Conditional:if(check: { closeOnAction }, then: { open:emit(value: false); });
+					Conditional:if({ closeOnAction }, { open:emit(value: false); });
 					local Function is cb: btn:onClick;
 					cb();
 				}
-			));
+			);
+			b:tooltip: btn:description;
+			rowItems:add(item: b);
 			rowFlex:add(item: false);
 			i: i + 1;
 		});
 		local Row is buttonRow: Row(children: rowItems, flexFlags: rowFlex, gapPt: 8.0);
-		local SewNode is bodyMsg: Conditional:if(
-			check: { centerMessage },
-			then: {
-				Column(
-					children: Array([SewNode(), message, SewNode()]),
-					flexFlags: Array([true, false, true])
-				) as SewNode
-			},
-			else: { message }
-		);
-		local SewNode is body: Padding(
-			padPt: padPt,
+		local Node is bodyMsg: Conditional:if({ centerMessage }, {
+			Column(
+				children: Array([Node(), message, Node()]),
+				flexFlags: Array([true, false, true])
+			) as Node
+		}, {
+			message
+		});
+		local Node is body: Padding(
+			all: padPt,
 			child: Column(
 				children: Array([bodyMsg, buttonRow]),
 				flexFlags: Array([true, false]),

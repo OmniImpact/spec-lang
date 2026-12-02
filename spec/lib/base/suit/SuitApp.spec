@@ -1,0 +1,479 @@
+#! Package base:suit
+#! Multi-threaded 3-layer application runner:
+#! - Main thread: OS event polling/forwarding, Layer 2/3 coordination, final composition & present.
+#! - Secondary UI thread: drains [InputQueue], renders Layer 1 2D UI, and publishes double-buffered frames.
+
+Class is SuitApp{
+	replace [String] is namespace: ['base', 'suit'];
+
+	merge [[String]] is using: [
+		['base', 'sys', as Conditional()],
+		['base', 'sys', as Mem()],
+		['base', 'sys', as Time()],
+		['base', 'sys', SpinLock],
+		['base', 'sys', 'thread', ThreadScope],
+		['base', 'sys', 'thread', Task],
+		['base', 'struct', Array],
+		['base', 'fabric', 'svg', [SvgRenderer, SvgBitmap]],
+		['base', 'suit', [SuitWindow, SuitCanvas, InputEvent, KeyCode, KeyMod]],
+		['base', 'suit', [FocusNav, InputQueue, LayerBuffer, LayerCompositor]],
+		['base', 'suit', 'layout', [Node, Scale]],
+		['base', 'scrap', [MenuBar, Dialog]]
+	];
+
+	String is title: 'Suit';
+	Int is width: 0;
+	Int is height: 0;
+	Int is minWidth: 0;
+	Int is minHeight: 0;
+	Float is screenWidthRatio: 0.0;
+	Float is screenHeightRatio: 0.0;
+	Boolean is centerOnOpen: false;
+	Float is scaleFactor: 1.0;
+	Boolean is decorated: true;
+	Boolean is useVulkan: false;
+	String is iconSvg: '';
+
+	LayerCompositor is compositor: LayerCompositor();
+	InputQueue is inputQueue: InputQueue();
+
+	Function is onInput: local Function(InputEvent is ev){};
+	Function is onRenderUi: local Function(SuitCanvas is canvas, Int is w, Int is h, Float is scale){};
+	Function is onRenderVulkan: local Function(LayerBuffer is layer, Int is w, Int is h, Int is nowMs){};
+	Function is onRenderOverlay: local Function(SuitCanvas is canvas, Int is w, Int is h, Float is fps, Int is frameUs){};
+	Boolean is hasOverlay: false;
+	Boolean is hasVulkan: false;
+	Boolean is keyboardNav: true;
+
+	local SpinLock is stateLock: SpinLock:init();
+	local Boolean is running: false;
+	local Boolean is uiDirty: true;
+	local Int is targetW: 1024;
+	local Int is targetH: 680;
+	local Float is targetScale: 1.0;
+	local Any is rootRef: Mem:addrToObj(addr: 0);
+	local Any is menuBarRef: Mem:addrToObj(addr: 0);
+	local Array of Dialog is dialogs: Array();
+	local Float is appliedScale: 0.0;
+	local Int is targetCursor: 0;
+	local Boolean is cursorDirty: true;
+	local Int is uiRenderUs: 0;
+	local Int is uiRenderGen: 0;
+
+	replace Function is init(
+		String is title: 'Suit',
+		Int is width: 0,
+		Int is height: 0,
+		Int is minWidth: 0,
+		Int is minHeight: 0,
+		Float is screenWidthRatio: 0.0,
+		Float is screenHeightRatio: 0.0,
+		Boolean is centerOnOpen: false,
+		Boolean is decorated: true,
+		Boolean is useVulkan: false,
+		String is iconSvg: ''
+	){
+		:title: title;
+		:width: width;
+		:height: height;
+		:minWidth: minWidth;
+		:minHeight: minHeight;
+		:screenWidthRatio: screenWidthRatio;
+		:screenHeightRatio: screenHeightRatio;
+		:centerOnOpen: centerOnOpen;
+		:targetW: if({ width > 0 }, { width }, { 800 });
+		:targetH: if({ height > 0 }, { height }, { 600 });
+		:decorated: decorated;
+		:useVulkan: useVulkan;
+		:iconSvg: iconSvg;
+		:compositor: LayerCompositor();
+		:inputQueue: InputQueue();
+		:stateLock: SpinLock:init();
+	}
+
+	## Attaches a root [Node] whose DPI [Scale] is managed automatically by [SuitApp]
+	## (keeping `ThemeSizes:uiScaleFactor = 1.0` as the user zoom multiplier).
+	Function is setRoot(Node is root){
+		:rootRef: Mem:addrToObj(addr: Mem:objToAddr(obj: root));
+		:appliedScale: 0.0;
+		:requestUiRedraw();
+	}
+
+	## Registers the application [MenuBar] for macOS OS menu bar delegation and global shortcut dispatch.
+	Function is setMenuBar(MenuBar is menuBar){
+		:menuBarRef: menuBar as Any;
+	}
+
+	## Registers a non-blocking secondary [Dialog] to be polled and ticked on the main thread.
+	Function is addDialog(Dialog is dlg){
+		:dialogs:add(item: dlg);
+	}
+
+	## Requests a Layer 1 UI re-render on the secondary UI thread.
+	Function is requestUiRedraw(){
+		:stateLock:lock();
+		:uiDirty: true;
+		:stateLock:unlock();
+	}
+
+	## Last measured Layer 1 UI render duration in microseconds.
+	Function of Int is lastUiRenderUs(){
+		:stateLock:lock();
+		local Int is us: :uiRenderUs;
+		:stateLock:unlock();
+		return us;
+	}
+
+	## Last published Layer 1 frame generation.
+	Function of Int is lastUiGen(){
+		:stateLock:lock();
+		local Int is g: :uiRenderGen;
+		:stateLock:unlock();
+		return g;
+	}
+
+	## Stops the running event/UI loops cleanly.
+	Function is stop(){
+		:stateLock:lock();
+		:running: false;
+		:stateLock:unlock();
+	}
+
+	local Function of Boolean is isRunning(){
+		:stateLock:lock();
+		local Boolean is r: :running;
+		:stateLock:unlock();
+		return r;
+	}
+
+	local Function is uiWorkerLoop(){
+		local Array of InputEvent is batch: Array();
+		while({ :isRunning() }, {
+			batch:clear();
+			:inputQueue:drain(out: batch);
+			local Boolean is hadInput: batch:length() > 0;
+			local Int is i: 0;
+			while({ i < batch:length() }, {
+				local InputEvent is ev: batch:get(index: i, default: InputEvent:None);
+				local Boolean is overlayWasOpen: false;
+				if({ Mem:objToAddr(obj: :rootRef) >= 4096 }, {
+					local Node is rnPre: :rootRef as Node;
+					overlayWasOpen: rnPre:hasOpenOverlay();
+					if({ !overlayWasOpen }, {
+						Conditional:match(on: ev, when: [
+							InputEvent:PointerButton: local Function(Int is button, Boolean is pressed, Int is x, Int is y){
+								if({ :keyboardNav && pressed && (button == 1 || button == 272) }, {
+									if({ FocusNav:shared:syncClick(root: rnPre, x: x, y: y) }, { :requestUiRedraw(); });
+								});
+							},
+							else: {}
+						]);
+					});
+				});
+				:onInput(ev);
+				if({ Mem:objToAddr(obj: :rootRef) >= 4096 }, {
+					local Node is rnNav: :rootRef as Node;
+					Conditional:match(on: ev, when: [
+						InputEvent:PointerEnter: local Function(Boolean is entered, Int is x, Int is y){
+							local Int is curShape: 0;
+							if({ entered }, {
+								curShape: rnNav:cursorOverlayAt(x: x, y: y);
+								if({ curShape == 0 }, { curShape: rnNav:cursorAt(x: x, y: y); });
+							});
+							:stateLock:lock();
+							:targetCursor: curShape;
+							:cursorDirty: true;
+							:stateLock:unlock();
+						},
+						InputEvent:PointerMotion: local Function(Int is x, Int is y){
+							local Int is curShape: rnNav:cursorOverlayAt(x: x, y: y);
+							if({ curShape == 0 }, { curShape: rnNav:cursorAt(x: x, y: y); });
+							:stateLock:lock();
+							:targetCursor: curShape;
+							:stateLock:unlock();
+						},
+						InputEvent:Key: local Function(Int is key, Boolean is pressed, Int is mods){
+							if({ :keyboardNav && pressed && key == KeyCode:TAB }, {
+								if({ FocusNav:shared:stepTab(root: rnNav, reverse: KeyMod:hasShift(mods: mods)) }, {
+									:requestUiRedraw();
+								});
+							});
+							if({ :keyboardNav && pressed && Mem:objToAddr(obj: :menuBarRef) >= 4096 && (KeyMod:hasCtrl(mods: mods) || KeyMod:hasAlt(mods: mods) || KeyMod:hasSuper(mods: mods)) }, {
+								local MenuBar is mbKey: :menuBarRef as MenuBar;
+								if({ mbKey:handleShortcut(key: key, mods: mods) }, {
+									:requestUiRedraw();
+								});
+							});
+						},
+						else: local Function(){
+							local Int is _noop: 0;
+						}
+					]);
+				});
+				i: i + 1;
+			});
+
+			:stateLock:lock();
+			local Boolean is dirty: :uiDirty || hadInput;
+			:uiDirty: false;
+			local Int is w: :targetW;
+			local Int is h: :targetH;
+			local Float is sc: :targetScale;
+			:stateLock:unlock();
+
+			if({ dirty && w > 0 && h > 0 }, {
+				if({ Mem:objToAddr(obj: :rootRef) >= 4096 && sc != :appliedScale }, {
+					:appliedScale: sc;
+					local Node is rn: :rootRef as Node;
+					rn:setScale(scale: Scale(factor: sc));
+				});
+				local Int is t0: Time:monotonicUs();
+				local SuitCanvas is back: :compositor:uiLayer:acquireBack(width: w, height: h);
+				:onRenderUi(back, w, h, sc);
+				local Int is gen: :compositor:uiLayer:publish(x: 0, y: 0);
+				local Int is elapsedUs: Time:monotonicUs() - t0;
+				local Boolean is animating: false;
+				if({ Mem:objToAddr(obj: :rootRef) >= 4096 }, {
+					local Node is rnAnim: :rootRef as Node;
+					animating: rnAnim:stepAnimations(nowMs: Time:monotonicMs());
+				});
+				:stateLock:lock();
+				:uiRenderUs: elapsedUs;
+				:uiRenderGen: gen;
+				if({ animating }, { :uiDirty: true; });
+				:stateLock:unlock();
+			}, {
+				Time:sleepMs(ms: 4);
+			});
+		});
+	}
+
+	## Runs the full windowed loop: main thread handles OS events + composition/present,
+	## secondary UI thread handles [InputQueue] + Layer 1 rendering.
+	Function is run(Int is durationMs: 0){
+		local SuitWindow is win: SuitWindow(
+			title: :title,
+			width: :width,
+			height: :height,
+			decorated: :decorated,
+			useVulkan: :useVulkan
+		);
+		if({ !win:open() }, { return; });
+		if({ :screenWidthRatio > 0.0 || :screenHeightRatio > 0.0 }, {
+			local Int is sw: win:screenWidth();
+			local Int is sh: win:screenHeight();
+			local Int is rw: if({ :screenWidthRatio > 0.0 && sw > 0 }, { ((sw as Float) * :screenWidthRatio) as Int }, { win:width() });
+			local Int is rh: if({ :screenHeightRatio > 0.0 && sh > 0 }, { ((sh as Float) * :screenHeightRatio) as Int }, { win:height() });
+			if({ :minWidth > 0 && rw < :minWidth }, { rw: :minWidth; });
+			if({ :minHeight > 0 && rh < :minHeight }, { rh: :minHeight; });
+			win:setSize(width: rw, height: rh);
+		});
+		if({ :centerOnOpen }, { win:center(); });
+		if({ :minWidth > 0 || :minHeight > 0 }, {
+			win:setMinSize(minW: :minWidth, minH: :minHeight);
+		});
+		if({ :iconSvg:length() > 0 }, {
+			local Float is ws: win:scaleFactor();
+			local Int is iconPx: (32.0 * ws) as Int;
+			if({ iconPx < 32 }, { iconPx: 32; });
+			local SvgBitmap is iconBmp: SvgRenderer:shared:rasterize(svgSrc: :iconSvg, widthPx: iconPx, heightPx: iconPx);
+			if({ iconBmp:argbAddr != 0 }, {
+				win:setIcon(pixelsAddr: iconBmp:argbAddr, width: iconBmp:width, height: iconBmp:height);
+			});
+		});
+
+		if({ Mem:objToAddr(obj: :menuBarRef) >= 4096 && win:supportsOsMenuBar() }, {
+			local MenuBar is mbInit: :menuBarRef as MenuBar;
+			mbInit:syncToOsMenuBar(win: win, appTitle: :title);
+		});
+
+		:stateLock:lock();
+		:targetW: win:width();
+		:targetH: win:height();
+		:targetScale: win:scaleFactor();
+		:scaleFactor: :targetScale;
+		:running: true;
+		:uiDirty: true;
+		:stateLock:unlock();
+
+		local SuitCanvas is presentCanvas: SuitCanvas(width: :targetW, height: :targetH);
+		presentCanvas:clear(color: (255 << 24) | (24 << 16) | (24 << 8) | 28);
+		win:present(canvas: presentCanvas);
+
+		local Int is startMs: Time:monotonicMs();
+		local Int is lastFrameUs: Time:monotonicUs();
+		local Float is smoothFps: 60.0;
+		local Int is lastAppliedCursor: 0;
+
+		ThreadScope:open(onError: local Function of Boolean(Any is e){ return false; }, body: local Function(ThreadScope is scope){
+			local Task of Void is uiTask: scope:spawn(task: local Function(){
+				:uiWorkerLoop();
+			});
+
+			while({ :isRunning() && win:isOpen() }, {
+				local Int is nowMs: Time:monotonicMs();
+				if({ durationMs > 0 && (nowMs - startMs) >= durationMs }, {
+					:stop();
+				}, {
+					if({ !win:pollTimeout(timeoutMs: 8) }, {
+						:stop();
+					}, {
+						if({ win:consumeCloseRequested() }, {
+							:stop();
+						}, {
+							# Forward all pending OS events to the UI thread
+							local Boolean is polling: true;
+							local Int is drained: 0;
+							while({ polling && drained < 512 }, {
+								local InputEvent is ev: win:pollEvent();
+								if({ ev:ordinal() == 0 }, {
+									polling: false;
+								}, {
+									:inputQueue:push(ev: ev);
+									drained: drained + 1;
+								});
+							});
+							if({ Mem:objToAddr(obj: :menuBarRef) >= 4096 && win:supportsOsMenuBar() }, {
+								local MenuBar is mbLoop: :menuBarRef as MenuBar;
+								local Int is actUid: win:pollMenuAction();
+								while({ actUid > 0 }, {
+									if({ mbLoop:handleOsMenuAction(uid: actUid) }, { :requestUiRedraw(); });
+									actUid: win:pollMenuAction();
+								});
+								mbLoop:syncOsMenuStates(win: win, appTitle: :title);
+							});
+							local Int is di: 0;
+							while({ di < :dialogs:length() }, {
+								local Dialog is dlg: :dialogs:get(index: di);
+								dlg:tick(nowMs: nowMs);
+								dlg:poll();
+								di: di + 1;
+							});
+
+							# Propagate resize to UI thread if window dimensions changed
+							local Int is curW: win:width();
+							local Int is curH: win:height();
+							local Float is curSc: win:scaleFactor();
+							:stateLock:lock();
+							local Int is wantCur: :targetCursor;
+							local Boolean is forceCur: :cursorDirty;
+							:cursorDirty: false;
+							if({ curW != :targetW || curH != :targetH || curSc != :targetScale }, {
+								:targetW: curW;
+								:targetH: curH;
+								:targetScale: curSc;
+								:scaleFactor: curSc;
+								:uiDirty: true;
+							});
+							:stateLock:unlock();
+							if({ wantCur != lastAppliedCursor || forceCur }, {
+								lastAppliedCursor: wantCur;
+								win:setCursor(kind: wantCur);
+							});
+
+							if({ curW > 0 && curH > 0 }, {
+								presentCanvas:resize(width: curW, height: curH);
+
+								if({ :hasVulkan }, {
+									:compositor:vulkanLayer:visible: true;
+									:onRenderVulkan(:compositor:vulkanLayer, curW, curH, nowMs);
+								}, {
+									if({ :compositor:vulkanLayer:hasBuffers() }, {
+										:compositor:vulkanLayer:dispose();
+									});
+								});
+
+								local Int is nowUs: Time:monotonicUs();
+								local Int is dtUs: nowUs - lastFrameUs;
+								lastFrameUs: nowUs;
+								if({ dtUs > 0 }, {
+									local Float is instFps: 1000000.0 / (dtUs as Float);
+									smoothFps: (smoothFps * 0.9) + (instFps * 0.1);
+								});
+
+								if({ :hasOverlay }, {
+									:compositor:overlayLayer:visible: true;
+									local SuitCanvas is ovBack: :compositor:overlayLayer:acquireBack(width: 0, height: 0);
+									:onRenderOverlay(ovBack, curW, curH, smoothFps, dtUs);
+									:compositor:overlayLayer:publish();
+								}, {
+									if({ :compositor:overlayLayer:hasBuffers() }, {
+										:compositor:overlayLayer:dispose();
+									});
+								});
+
+								if({ :compositor:composite(target: presentCanvas) }, {
+									win:present(canvas: presentCanvas);
+								});
+							});
+						});
+					});
+				});
+			});
+
+			:stop();
+			uiTask:await();
+		});
+
+		local Int is diEnd: 0;
+		while({ diEnd < :dialogs:length() }, {
+			:dialogs:get(index: diEnd):dispose();
+			diEnd: diEnd + 1;
+		});
+		presentCanvas:dispose();
+		:compositor:dispose();
+		win:close();
+	}
+
+	## Headless multi-threaded execution for CI/unit tests: exercises [InputQueue], UI thread,
+	## optional Layer 2/3 hooks, and [LayerCompositor] without requiring a window server.
+	Function of Int is runHeadless(Int is durationMs: 80){
+		local Int is hw: if({ :width > 0 }, { :width }, { 800 });
+		local Int is hh: if({ :height > 0 }, { :height }, { 600 });
+		:stateLock:lock();
+		:targetW: hw;
+		:targetH: hh;
+		:targetScale: :scaleFactor;
+		:running: true;
+		:uiDirty: true;
+		:stateLock:unlock();
+
+		local SuitCanvas is presentCanvas: SuitCanvas(width: hw, height: hh);
+		local Int is composites: 0;
+		local Int is startMs: Time:monotonicMs();
+
+		ThreadScope:open(onError: local Function of Boolean(Any is e){ return false; }, body: local Function(ThreadScope is scope){
+			local Task of Void is uiTask: scope:spawn(task: local Function(){
+				:uiWorkerLoop();
+			});
+
+			while({ :isRunning() }, {
+				local Int is nowMs: Time:monotonicMs();
+				if({ (nowMs - startMs) >= durationMs }, {
+					:stop();
+				}, {
+					if({ :hasVulkan }, {
+						:compositor:vulkanLayer:visible: true;
+						:onRenderVulkan(:compositor:vulkanLayer, hw, hh, nowMs);
+					});
+					if({ :hasOverlay }, {
+						:compositor:overlayLayer:visible: true;
+						local SuitCanvas is ovBack: :compositor:overlayLayer:acquireBack(width: 160, height: 40);
+						:onRenderOverlay(ovBack, hw, hh, 60.0, 16667);
+						:compositor:overlayLayer:publish(x: 16, y: 16);
+					});
+					if({ :compositor:composite(target: presentCanvas) }, {
+						composites: composites + 1;
+					});
+					Time:sleepMs(ms: 4);
+				});
+			});
+
+			:stop();
+			uiTask:await();
+		});
+
+		presentCanvas:dispose();
+		return composites;
+	}
+}

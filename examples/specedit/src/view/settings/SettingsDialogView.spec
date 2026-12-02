@@ -5,21 +5,13 @@ Class of Dialog is SettingsDialogView{
 	replace [String] is namespace: ['specedit', 'view', 'settings'];
 
 	merge [[String]] is using: [
-		['base', 'sew', 'nav', NavStack],
-		['base', 'sew', 'nav', NavRoute],
+		['base', 'signal', SignalBag],
 		['base', 'fabric', TextStyle],
-		['base', 'scrap', Clickable],
-		['base', 'scrap', Label],
-		['base', 'scrap', ScrollView],
-		['base', 'scrap', Frame],
-		['base', 'scrap', SectionV],
-		['specedit', 'util', SettingsCategory],
-		['specedit', 'util', SpecEditNumerics],
-		['specedit', 'util', SpecEditStrings],
+		['base', 'suit', 'layout', [Node, Column, Row, Padding, NavStack, NavRoute]],
+		['base', 'scrap', [Dialog, Button, Label, Panel, ScrollView, SectionV]],
+		['specedit', 'util', [SettingsCategory, SpecEditNumerics, SpecEditStrings]],
 		['specedit', 'viewmodel', SettingsViewModel],
-		['specedit', 'view', 'settings', AppearanceSettingsView],
-		['specedit', 'view', 'settings', LocationsSettingsView],
-		['specedit', 'view', 'settings', InterfaceSettingsView]
+		['specedit', 'view', 'settings', [AppearanceSettingsView, LocationsSettingsView, InterfaceSettingsView]]
 	];
 
 	SettingsViewModel is vm: SettingsViewModel();
@@ -29,6 +21,7 @@ Class of Dialog is SettingsDialogView{
 	Array of SettingsCategory is categories: SpecEditStrings:settingsCategories();
 	SectionV is categorySection: SectionV();
 	NavStack is navStack: NavStack();
+	SignalBag is signalBag: SignalBag();
 
 	replace Function is init(SettingsViewModel is vm){
 		:vm: vm;
@@ -45,17 +38,14 @@ Class of Dialog is SettingsDialogView{
 		:categorySection: SectionV();
 		:navStack: NavStack();
 		:content: :buildContent();
-		# Drain one deferred SettingsViewModel apply callback per frame tick so theme/zoom
-		# updates run safely outside widget pointer/input dispatch.
 		:onTick: local Function(Int is _ms){
 			if({ vm:stepPending() }, {
-				:isDirty: true;
+				:requestRedraw();
 			});
 		};
 		vm:bindViewRefresh(onRefresh: local Function(){
 			:sync();
-			:layoutDirty: true;
-			:isDirty: true;
+			:markLayoutDirty();
 		});
 	}
 
@@ -63,88 +53,80 @@ Class of Dialog is SettingsDialogView{
 		return SpecEditStrings:settingsCategoryIndex(routeName: routeName);
 	}
 
-	local Function of SewNode is buildContent(){
+	local Function of Node is buildContent(){
 		:navStack: NavStack(
-			route: vm:selectedRoute,
+			route: :vm:selectedRoute,
 			routes: Array([
-				NavRoute(name: SpecEditStrings:SETTINGS_ROUTE_APPEARANCE, child: ScrollView(child: Padding(useThemePad: true, child: appearanceView:build()))),
-				NavRoute(name: SpecEditStrings:SETTINGS_ROUTE_LOCATIONS, child: ScrollView(child: Padding(useThemePad: true, child: locationsView:build()))),
-				NavRoute(name: SpecEditStrings:SETTINGS_ROUTE_INTERFACE, child: ScrollView(child: Padding(useThemePad: true, child: interfaceView:build())))
+				NavRoute(name: SpecEditStrings:SETTINGS_ROUTE_APPEARANCE, child: ScrollView(child: Padding(all: 8.0, child: :appearanceView:build()), compact: true, showEndCaps: true, showJumpButtons: true)),
+				NavRoute(name: SpecEditStrings:SETTINGS_ROUTE_LOCATIONS, child: ScrollView(child: Padding(all: 8.0, child: :locationsView:build()), compact: true, showEndCaps: true, showJumpButtons: true)),
+				NavRoute(name: SpecEditStrings:SETTINGS_ROUTE_INTERFACE, child: ScrollView(child: Padding(all: 8.0, child: :interfaceView:build()), compact: true, showEndCaps: true, showJumpButtons: true))
 			])
 		);
 
 		local Array of String is catLabels: Array();
-		categories:each(action: local Function(SettingsCategory is cat){
+		:categories:each(action: local Function(SettingsCategory is cat){
 			catLabels:add(item: SpecEditStrings:settingsCategoryLabel(cat: cat));
 		});
 		:categorySection: SectionV(
 			segmented: true,
 			options: catLabels,
-			selectedIndex: :routeIndex(routeName: vm:selectedRoute:current()),
-			itemMinWidthPt: SpecEditNumerics:SETTINGS_NAV_WIDTH_PT,
-			itemHeightPt: SpecEditNumerics:SETTINGS_NAV_HEIGHT_PT,
+			selectedIndex: :routeIndex(routeName: :vm:selectedRoute:current()),
 			onSelect: local Function(Int is idx){
-				if({ idx >= 0 && idx < categories:length() }, {
-					vm:selectRoute(routeName: SpecEditStrings:settingsCategoryRoute(cat: categories:get(index: idx)));
+				if({ idx >= 0 && idx < :categories:length() }, {
+					:vm:selectRoute(routeName: SpecEditStrings:settingsCategoryRoute(cat: :categories:get(index: idx)));
 				});
 			}
 		);
 
-		local Column is sidebarCol: Column(
-			gapPt: SpecEditNumerics:SETTINGS_SIDEBAR_GAP_PT,
-			children: Array([
-				Label(text: SpecEditStrings:SETTINGS_EYEBROW, style: TextStyle:OVERLINE, muted: true) as SewNode,
-				categorySection as SewNode
-			])
+		local Button is closeBtn: Button(
+			label: SpecEditStrings:SETTINGS_CLOSE_LABEL,
+			onClick: local Function(){ :vm:closeSettings(); }
 		);
+		closeBtn:tooltip: SpecEditStrings:SETTINGS_CLOSE_TOOLTIP;
 
-		local Row is bodyRow: Row(
-			gapPt: SpecEditNumerics:SETTINGS_COLUMNS_GAP_PT,
-			centerY: false,
-			children: Array([
-				sidebarCol,
-				Frame(padPt: 0.0, fillBg: true, child: navStack)
-			]),
-			flexFlags: Array([false, true])
-		);
-
-		local Row is footerRow: Row(
-			gapPt: SpecEditNumerics:SETTINGS_FOOTER_GAP_PT,
-			children: Array([
-				Label(
-					text: SpecEditStrings:SETTINGS_FOOTER_HINT,
-					style: TextStyle:CAPTION,
-					muted: true
-				),
-				ScrapButton(
-					label: SpecEditStrings:SETTINGS_CLOSE_LABEL,
-					minWidthPt: SpecEditNumerics:SETTINGS_CLOSE_WIDTH_PT,
-					heightPt: SpecEditNumerics:SETTINGS_CLOSE_HEIGHT_PT,
-					tooltip: SpecEditStrings:SETTINGS_CLOSE_TOOLTIP,
-					onClick: local Function(){ vm:closeSettings(); }
-				)
-			]),
-			flexFlags: Array([true, false])
-		);
-
-		local Column is root: Column(
-			gapPt: SpecEditNumerics:SETTINGS_ROOT_GAP_PT,
-			children: Array([
-				bodyRow,
-				footerRow
-			]),
-			flexFlags: Array([true, false])
-		);
-
-		return Padding(useThemePad: true, padScale: SpecEditNumerics:SETTINGS_DIALOG_PAD_SCALE, child: root);
+		Padding(
+			all: 12.0,
+			child: Column(
+				gapPt: SpecEditNumerics:SETTINGS_ROOT_GAP_PT,
+				flexFlags: Array([true, false]),
+				children: Array([
+					Row(
+						gapPt: SpecEditNumerics:SETTINGS_COLUMNS_GAP_PT,
+						flexFlags: Array([false, true]),
+						children: Array([
+							Column(
+								gapPt: SpecEditNumerics:SETTINGS_SIDEBAR_GAP_PT,
+								children: Array([
+									Label(text: SpecEditStrings:SETTINGS_EYEBROW, style: TextStyle:OVERLINE, useTextStyle: true, muted: true),
+									:categorySection
+								])
+							),
+							Panel(paddingPt: 0.0, child: :navStack)
+						])
+					),
+					Row(
+						gapPt: SpecEditNumerics:SETTINGS_FOOTER_GAP_PT,
+						flexFlags: Array([true, false]),
+						children: Array([
+							Label(
+								text: SpecEditStrings:SETTINGS_FOOTER_HINT,
+								style: TextStyle:CAPTION,
+								useTextStyle: true,
+								muted: true
+							),
+							closeBtn
+						])
+					)
+				])
+			)
+		)
 	}
 
-	## Syncs all category sub-views and the navigation sectional with current model state.
 	Function is sync(){
-		categorySection:setSelectedIndex(index: :routeIndex(routeName: vm:selectedRoute:current()));
-		appearanceView:sync();
-		locationsView:sync();
-		interfaceView:sync();
-		navStack:invalidate();
+		:categorySection:setSelectedIndex(index: :routeIndex(routeName: :vm:selectedRoute:current()));
+		:appearanceView:sync();
+		:locationsView:sync();
+		:interfaceView:sync();
+		:navStack:markLayoutDirty();
 	}
 }

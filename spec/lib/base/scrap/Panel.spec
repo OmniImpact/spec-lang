@@ -1,0 +1,55 @@
+#! Package base:scrap
+#! Container widget rendering [Theme:panel] behind its optional child, with optional fixed width/height in points.
+
+Class of Node is Panel{
+	replace [String] is namespace: ['base', 'scrap'];
+
+	merge [[String]] is using: [
+		['base', 'fabric', DrawContext],
+		['base', 'suit', 'layout', [Node, Size, Rect, Constraints]]
+	];
+
+	Float is widthPt: 0.0;
+	Float is heightPt: 0.0;
+
+	replace Function is init(
+		Node is child: Node(),
+		Float is widthPt: 0.0,
+		Float is heightPt: 0.0,
+		Float is paddingPt: 8.0
+	){
+		:widthPt: widthPt;
+		:heightPt: heightPt;
+		:setPaddingPt(all: paddingPt);
+		:addChild(child: child);
+	}
+
+	replace Function of Size is onMeasure(Constraints is c){
+		local Int is padX: :px(pt: :padLeftPt) + :px(pt: :padRightPt);
+		local Int is padY: :px(pt: :padTopPt) + :px(pt: :padBottomPt);
+		local Int is fw: if({ :widthPt > 0.0 }, { :px(pt: :widthPt * :activeTheme:sizes:uiScaleFactor) }, { 0 });
+		local Int is fh: if({ :heightPt > 0.0 }, { :px(pt: :heightPt * :activeTheme:sizes:uiScaleFactor) }, { 0 });
+
+		local Int is w: fw;
+		local Int is h: fh;
+		if({ :children:length() > 0 }, {
+			local Constraints is inner: c:deflate(dw: padX, dh: padY);
+			local Size is csz: :children:get(index: 0):measure(c: inner);
+			if({ fw <= 0 }, { w: csz:width + padX; });
+			if({ fh <= 0 }, { h: csz:height + padY; });
+		});
+		return Size(width: c:clampW(w: w), height: c:clampH(h: h));
+	}
+
+	replace Function is onPaint(DrawContext is ctx){
+		local Float is sf: :activeScale:factor * :activeTheme:sizes:uiScaleFactor;
+		:activeTheme:panel:render(
+			ctx: ctx,
+			x: :bounds:x,
+			y: :bounds:y,
+			w: :bounds:width,
+			h: :bounds:height,
+			scaleFactor: sf
+		);
+	}
+}

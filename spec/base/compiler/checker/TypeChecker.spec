@@ -1829,6 +1829,31 @@ Class is TypeChecker{
 			});
 			return;
 		});
+		if({ !:isBindingDeclaration(cls: recvCls) && displayTarget != 'Conditional' && displayTarget != 'Loops' }, {
+			local Boolean is hasVarMap: false;
+			times(count: params:length(), worker: local Function(Int is vpi){
+				local Parameter is vp: params:get(index: vpi);
+				if({ vp:isVariadic && vp:paramType:name != 'Array' }, {
+					hasVarMap: true;
+				});
+			});
+			if({ !hasVarMap }, {
+				times(count: cd:args:length(), worker: local Function(Int is uai){
+					local NamedArg is ua: cd:args:get(index: uai);
+					if({ ua:name != '' }, {
+						local Boolean is matchedParam: false;
+						times(count: params:length(), worker: local Function(Int is upi){
+							if({ params:get(index: upi):name == ua:name }, {
+								matchedParam: true;
+							});
+						});
+						if({ !matchedParam }, {
+							:addError(line: :currentLine, msg: "Unknown named argument '" . ua:name . "' in call to '" . displayTarget . "." . cd:name . "'.");
+						});
+					});
+				});
+			});
+		});
 		local [String] is recvTypeParams: recvCls:typeParams;
 		local Int is pIdx: 0;
 		while({ pIdx < params:length() }, {
@@ -3584,12 +3609,21 @@ Class is TypeChecker{
 		local Int is pIdx: 1;
 		while({ !chainResolved && currType != '' && pIdx < segs:length() }, {
 			local String is seg: segs:get(index: pIdx);
+			local String is prevType: currType;
 			pIdx: pIdx + 1;
 			if({ !:allEnumNames:has(key: currType) }, {
 				if({ heldAdmitted && pIdx == 2 }, {
 					currType: :lookupHeldFieldType(className: currType, fieldName: seg);
 				}, {
 					currType: :lookupFieldType(className: currType, fieldName: seg);
+				});
+				if({ currType == '' && !(heldAdmitted && pIdx == 2) }, {
+					local String is pBase: prevType:split(delimiter: ':'):get(index: 0);
+					if({ pBase != '' && pBase != Primitive:ANY:value() && :registeredClasses:has(key: pBase) && !:isBindingDeclaration(cls: :findClass(name: pBase)) }, {
+						if({ :findHeldMember(className: pBase, memberName: seg):name == '' }, {
+							:addError(line: :currentLine, msg: :errText:errMemberNotDeclared(member: seg, targetType: pBase));
+						});
+					});
 				});
 			});
 		});
@@ -3843,8 +3877,14 @@ Class is TypeChecker{
 			:checkMemberVisibility(ownerClass: fOwner, member: :findAncestorMember(className: faBase, memberName: fName), memberName: fName);
 		});
 		local SemType is fSem: :lookupFieldSemType(recvSem: leftSem, fieldName: fName);
-		if({ fSem:isEmpty() && :registeredClasses:has(key: faBase) && :findHeldMember(className: faBase, memberName: fName):name != '' }, {
-			:addError(line: :currentLine, msg: 'Held member \'' . faBase . ':' . fName . '\' is class-scoped: reach it through the class name, not an instance.');
+		if({ fSem:isEmpty() && :registeredClasses:has(key: faBase) }, {
+			if({ :findHeldMember(className: faBase, memberName: fName):name != '' }, {
+				:addError(line: :currentLine, msg: 'Held member \'' . faBase . ':' . fName . '\' is class-scoped: reach it through the class name, not an instance.');
+			}, {
+				if({ !:allEnumNames:has(key: faBase) && !:isBindingDeclaration(cls: :findClass(name: faBase)) }, {
+					:addError(line: :currentLine, msg: :errText:errMemberNotDeclared(member: fName, targetType: faBase));
+				});
+			});
 		});
 		return if({ !fSem:isEmpty() }, { fSem }, { SemTypes:ANY });
 	}
@@ -5484,10 +5524,6 @@ Class is TypeChecker{
 				:validateTypeAccess(t: varType, line: stmt:line);
 				local SemType is varSem: :semTypeFromAst(t: varType);
 				local String is fullType: varSem:toKey();
-				:localVars:set(key: varName, value: varSem);
-				if({ :inLazyBlock }, {
-					:lazyLocalVars:set(key: varName, value: fullType);
-				});
 
 				if({ fullType == 'List' }, {
 					local String is msg: 'Bare List type requires [T] element syntax.';
@@ -5521,6 +5557,11 @@ Class is TypeChecker{
 					if({ !isValuePrim && !isAutoInitList }, {
 						:addError(line: stmt:line, msg: "Local variable '" . varName . "' of type '" . :displayType(t: fullType) . "' must be initialized (Spec does not have null).");
 					});
+				});
+
+				:localVars:set(key: varName, value: varSem);
+				if({ :inLazyBlock }, {
+					:lazyLocalVars:set(key: varName, value: fullType);
 				});
 			},
 			Statement:Assign: local Function(Expression is assignTarget, Expression is assignValue){

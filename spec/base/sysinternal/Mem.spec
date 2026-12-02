@@ -56,10 +56,16 @@ Class is Mem{
 	Function of Boolean is atomicCasI64(Int is addr, Int is expected, Int is desired);
 
 	Function is callDestroy(Int is fnPtr, Int is objPtr);
+	Function is callVisit(Int is fnPtr, Int is objPtr, Int is cbPtr);
+	Function is callVisitArc(Int is fnPtr, Int is objPtr);
+	Function is callVisitCb(Int is cbPtr, Int is childAddr);
 	Function of Any is callConstruct(Int is fnAddr);
 	Function of Int is classRegistryAddr();
 	Function of Int is classRegistryCount();
 	Function of Int is heldRegistryAddr();
+	Function of Int is visitRegistryAddr();
+	Function of Int is visitRegistryCount();
+	Function of Int is arcPruneStateAddr();
 	Function of String is cstrToStr(Int is cstrAddr);
 	Function of String is typeNameOf(Any is obj);
 	Function of Int is tlsGetI64(Int is slot);

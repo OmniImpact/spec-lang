@@ -52,6 +52,17 @@ Class of Mergeable is Array of T{
 		});
 	}
 
+	Function is visitArc(Int is cb){
+		if({ :items != 0 && :elemKind == 1 }, {
+			local Int is i: 0;
+			while({ i < :len }, {
+				local Int is it: Mem:loadI64(ptr: :items, byteOffset: i * 8);
+				if({ it != 0 }, { Mem:callVisitCb(cbPtr: cb, childAddr: it); });
+				i: i + 1;
+			});
+		});
+	}
+
 	local Function is notifyError(Function is error, String is msg){
 		if({ Mem:hasClosure(cb: error) }, {
 			error(msg);

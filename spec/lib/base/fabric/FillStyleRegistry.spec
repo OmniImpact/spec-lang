@@ -62,8 +62,8 @@ Class is FillStyleRegistry{
 			creator: local Function of FillStyle(FillStyleParams is p){
 				return GrainFill(
 					colorA: p:colorA, colorB: p:colorB,
-					centerX: p:centerX, centerY: p:centerY, angleDeg: p:angleDeg,
-					blendWidth: p:blendWidth, smooth: p:smooth,
+					grainWidth: p:centerX, grainHeight: p:centerY, angleDeg: p:angleDeg,
+					colorVariation: p:blendWidth, edgeSoftness: p:smooth,
 					brightness: p:brightness, tintShiftDeg: p:tintShiftDeg, saturationShift: p:saturationShift
 				);
 			}
@@ -74,8 +74,8 @@ Class is FillStyleRegistry{
 			creator: local Function of FillStyle(FillStyleParams is p){
 				return VoronoiFill(
 					colorA: p:colorA, colorB: p:colorB,
-					centerX: p:centerX, centerY: p:centerY, angleDeg: p:angleDeg,
-					blendWidth: p:blendWidth, smooth: p:smooth,
+					cellWidth: p:centerX, cellHeight: p:centerY, angleDeg: p:angleDeg,
+					colorVariation: p:blendWidth, borderBlend: p:smooth,
 					brightness: p:brightness, tintShiftDeg: p:tintShiftDeg, saturationShift: p:saturationShift
 				);
 			}
@@ -86,8 +86,8 @@ Class is FillStyleRegistry{
 			creator: local Function of FillStyle(FillStyleParams is p){
 				return CloudsFill(
 					colorA: p:colorA, colorB: p:colorB,
-					centerX: p:centerX, centerY: p:centerY, angleDeg: p:angleDeg,
-					blendWidth: p:blendWidth, smooth: p:smooth,
+					cloudWidth: p:centerX, cloudHeight: p:centerY, angleDeg: p:angleDeg,
+					contrast: p:blendWidth, smoothness: p:smooth,
 					brightness: p:brightness, tintShiftDeg: p:tintShiftDeg, saturationShift: p:saturationShift
 				);
 			}
@@ -98,8 +98,8 @@ Class is FillStyleRegistry{
 			creator: local Function of FillStyle(FillStyleParams is p){
 				return NoiseFill(
 					colorA: p:colorA, colorB: p:colorB,
-					centerX: p:centerX, centerY: p:centerY, angleDeg: p:angleDeg,
-					blendWidth: p:blendWidth, smooth: p:smooth,
+					tileWidth: p:centerX, tileHeight: p:centerY, angleDeg: p:angleDeg,
+					colorVariation: p:blendWidth, smoothness: p:smooth,
 					brightness: p:brightness, tintShiftDeg: p:tintShiftDeg, saturationShift: p:saturationShift
 				);
 			}
@@ -110,8 +110,8 @@ Class is FillStyleRegistry{
 			creator: local Function of FillStyle(FillStyleParams is p){
 				return PerlinFill(
 					colorA: p:colorA, colorB: p:colorB,
-					centerX: p:centerX, centerY: p:centerY, angleDeg: p:angleDeg,
-					blendWidth: p:blendWidth, smooth: p:smooth,
+					scaleX: p:centerX, scaleY: p:centerY, angleDeg: p:angleDeg,
+					contrast: p:blendWidth, smoothness: p:smooth,
 					brightness: p:brightness, tintShiftDeg: p:tintShiftDeg, saturationShift: p:saturationShift
 				);
 			}

@@ -13,14 +13,13 @@ Class is SettingsModel{
 		['base', 'data', Json],
 		['base', 'data', JsonNumber],
 		['base', 'data', JsonBool],
-		['base', 'fabric', Theme],
 		['base', 'fabric', ThemePreset],
 		['specedit', 'util', SpecEditNumerics]
 	];
 
 	ThemePreset is themePreset: ThemePreset:LIGHT;
 	Float is docTextDeltaPt: SpecEditNumerics:DOC_DELTA_DEFAULT_PT;
-	Float is baseTextPt: Theme:DEFAULT_BASE_TEXT_PT;
+	Float is baseTextPt: 10.0;
 	Int is uiZoomPct: SpecEditNumerics:DEFAULT_UI_ZOOM_PCT;
 	Boolean is defaultMonospace: false;
 	Boolean is defaultWrap: false;
@@ -55,11 +54,11 @@ Class is SettingsModel{
 		match(on: j:parseMapResult(text: raw), when: [
 			Result:Ok: local Function(Map of String to Any is m){ obj: m; }
 		], default: {});
-		local String is presetStr: j:getString(obj: obj, key: 'theme', default: 'light');
-		:themePreset: Theme:presetFromString(name: presetStr);
+		local String is presetStr: j:getString(obj: obj, key: 'theme', default: 'light'):toLower();
+		:themePreset: if({ presetStr == 'dark' }, { ThemePreset:DARK }, { ThemePreset:LIGHT });
 		:docTextDeltaPt: j:getFloat(obj: obj, key: 'docTextDeltaPt', default: SpecEditNumerics:DOC_DELTA_DEFAULT_PT);
-		local Float is bpt: j:getFloat(obj: obj, key: 'baseTextPt', default: Theme:DEFAULT_BASE_TEXT_PT);
-		:baseTextPt: if({ bpt < Theme:MIN_BASE_TEXT_PT }, { Theme:MIN_BASE_TEXT_PT }, { if({ bpt > Theme:MAX_BASE_TEXT_PT }, { Theme:MAX_BASE_TEXT_PT }, { bpt }) });
+		local Float is bpt: j:getFloat(obj: obj, key: 'baseTextPt', default: 10.0);
+		:baseTextPt: if({ bpt < 8.0 }, { 8.0 }, { if({ bpt > 20.0 }, { 20.0 }, { bpt }) });
 		local Int is zp: j:getInt(obj: obj, key: 'uiZoomPct', default: SpecEditNumerics:DEFAULT_UI_ZOOM_PCT);
 		if({ zp == 70 || zp == 100 || zp == 115 || zp == 130 }, {
 			:uiZoomPct: zp;
@@ -77,7 +76,7 @@ Class is SettingsModel{
 
 	Function is save(){
 		local Map of String to Any is obj: Map:init();
-		obj:set(key: 'theme', value: Theme:presetId(preset: themePreset));
+		obj:set(key: 'theme', value: if({ :themePreset == ThemePreset:DARK }, { 'dark' }, { 'light' }));
 		obj:set(key: 'docTextDeltaPt', value: JsonNumber(rawText: docTextDeltaPt as String, isFloating: true));
 		obj:set(key: 'baseTextPt', value: JsonNumber(rawText: baseTextPt as String, isFloating: true));
 		obj:set(key: 'uiZoomPct', value: JsonNumber(rawText: uiZoomPct as String, isFloating: false));

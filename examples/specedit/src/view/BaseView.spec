@@ -6,26 +6,22 @@ Class is BaseView{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'sew', [SewNode, Column, Row]],
+		['base', 'suit', 'layout', [Node, Column, Row]],
 		['base', 'fabric', TextStyle],
-		['base', 'scrap', [Label, ScrapButton]],
+		['base', 'scrap', [Label, Button]],
 		['specedit', 'util', [SpecEditNumerics, SpecEditStrings]]
 	];
 
 	replace Function is init(){}
 
 	## Builds a standard two-line settings label with a primary title and muted caption subtitle.
-	##
-	## @param title: Setting title text.
-	## @param subtitle: Explanatory caption shown beneath [title].
-	## @return: Vertical [Column] containing both labels.
-	Function of SewNode is settingLabel(String is title, String is subtitle){
-		return Column(
+	Function of Node is settingLabel(String is title, String is subtitle){
+		Column(
 			gapPt: SpecEditNumerics:LABEL_PAIR_GAP_PT,
 			children: Array([
 				Label(text: title),
-				Label(text: subtitle, style: TextStyle:CAPTION, muted: true)
+				Label(text: subtitle, style: TextStyle:CAPTION, useTextStyle: true, muted: true)
 			])
-		);
+		)
 	}
 }

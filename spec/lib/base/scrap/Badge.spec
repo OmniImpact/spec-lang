@@ -1,152 +1,154 @@
 #! Package base:scrap
-#! Compact pill/tag badge widget with optional close button.
+#! Compact status/count badge pill styled with `theme:button` or a custom accent color.
 
-Class of SewNode is Badge{
+Class of Node is Badge{
 	replace [String] is namespace: ['base', 'scrap'];
 
 	merge [[String]] is using: [
-		['base', 'sew', SewNode]
+		['base', 'suit', InputEvent],
+		['base', 'fabric', [Color, DrawContext, FillStyle, SolidFill]],
+		['base', 'suit', [EffectConfig, Material, MaterialBackground, MaterialEdge]],
+		['base', 'suit', 'layout', [Node, Size, Constraints]],
+		['base', 'scrap', ParsedEvent]
 	];
 
 	String is text: '';
+	Color is accentColor: Color(r: 0, g: 0, b: 0, a: 0);
+	String is tint: '';
 	Boolean is accent: false;
 	Boolean is closable: false;
-	Int is customBgColor: 0;
-	Int is customTextColor: 0;
 	Function is onClose: local Function(){};
-
-	Boolean is hoveredClose: false;
+	local Boolean is hoveredClose: false;
 
 	replace Function is init(
 		String is text: '',
+		Color is accentColor: Color(r: 0, g: 0, b: 0, a: 0),
+		String is tint: '',
 		Boolean is accent: false,
 		Boolean is closable: false,
-		Int is bgColor: 0,
-		Int is textColor: 0,
 		String is tooltip: '',
 		Function is onClose: local Function(){}
 	){
 		:text: text;
+		:accentColor: accentColor;
+		:tint: tint;
 		:accent: accent;
 		:closable: closable;
-		:customBgColor: bgColor;
-		:customTextColor: textColor;
 		:tooltip: tooltip;
 		:onClose: onClose;
+		:pointerTransparent: !closable;
 	}
 
 	Function is setText(String is next){
-		:text: next;
-		:invalidate();
+		if({ :text != next }, {
+			:text: next;
+			:markLayoutDirty();
+		});
 	}
 
 	local Function of Int is fontPx(){
-		local Int is px: activeScale:px(pt: activeTheme:baseTextPt * 0.85);
+		local Int is px: :px(pt: (:activeTheme:sizes:baseTextPt * 0.85) * :activeTheme:sizes:uiScaleFactor);
 		return if({ px < 9 }, { 9 }, { px });
 	}
 
 	local Function of Int is closeZoneW(){
-		if({ !closable }, { return 0; });
-		return activeScale:px(pt: 14.0);
+		if({ !:closable }, { return 0; });
+		return :px(pt: (:activeTheme:sizes:baseTextPt + :activeTheme:sizes:compactControlPaddingPt) * :activeTheme:sizes:uiScaleFactor);
 	}
 
-	replace Function of Size is measure(Constraints is c){
-		local Int is fpx: :fontPx();
-		local Int is padX: activeScale:px(pt: activeTheme:paddingPt);
-		local Int is padY: activeScale:px(pt: activeTheme:paddingSmallPt);
-		local Int is tw: (text:length() * fpx * 6) / 10 + 4;
+	replace Function of Size is onMeasure(Constraints is c){
+		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
+		local Int is ph: :fontPx();
+		local Int is tw: DrawContext:measureWidth(text: :text, pixelHeight: ph, bold: :accent || :accentColor:alpha() > 0);
+		local Int is th: DrawContext:measureHeight(pixelHeight: ph);
+		local Int is padX: :px(pt: :activeTheme:sizes:controlPaddingPt * uiSf);
+		local Int is padY: :px(pt: :activeTheme:sizes:compactControlPaddingPt * uiSf);
 		local Int is cw: :closeZoneW();
-		local Int is w: tw + padX * 2 + cw;
-		local Int is h: fpx + padY * 2;
-		desiredSize: Size(width: c:clampW(w: w), height: c:clampH(h: h));
-		return desiredSize;
+		return Size(width: c:clampW(w: tw + (padX * 2) + cw), height: c:clampH(h: th + (padY * 2)));
 	}
 
-	replace Function is paint(DrawContext is ctx){
-		local Rect is b: bounds();
-		if({ b:width <= 0 || b:height <= 0 }, { return; });
-		local Int is bw: activeTheme:buttonBorderPx(scaleFactor: activeScale:factor);
-		local Int is rad: b:height / 2;
-		local Int is bg: if({ customBgColor != 0 }, {
-			customBgColor
+	replace Function is onPaint(DrawContext is ctx){
+		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
+		local Float is sf: :activeScale:factor * uiSf;
+		local Material is btn: :activeTheme:button;
+		local MaterialEdge is btnEd: btn:resolvedEdge();
+		local Float is pillRadPt: if({ sf > 0.0 }, { ((:bounds:height as Float) * 0.5) / sf }, { (:bounds:height as Float) * 0.5 });
+
+		if({ :tint != '' }, {
+			local FillStyle is tf: :activeTheme:tints:byName(name: :tint);
+			local Material is tintMat: Material(
+				name: 'badgeTint',
+				background: MaterialBackground(fill: tf),
+				edge: MaterialEdge(style: btnEd:style, thicknessPt: btnEd:thicknessPt, color: btnEd:color, cornerRadiusPt: pillRadPt),
+				layer: btn:resolvedLayer()
+			);
+			tintMat:render(ctx: ctx, x: :bounds:x, y: :bounds:y, w: :bounds:width, h: :bounds:height, scaleFactor: sf, useCache: false);
 		}, {
-			if({ accent }, { activeTheme:textAccent }, { activeTheme:hoverBg })
-		});
-		local Int is fg: if({ customTextColor != 0 }, {
-			customTextColor
+		if({ :accentColor:alpha() > 0 }, {
+			local Material is accMat: Material(
+				name: 'badgeAccent',
+				background: MaterialBackground(fill: SolidFill(colorA: :accentColor)),
+				edge: MaterialEdge(style: btnEd:style, thicknessPt: btnEd:thicknessPt, color: :accentColor, cornerRadiusPt: pillRadPt),
+				layer: btn:resolvedLayer()
+			);
+			accMat:render(ctx: ctx, x: :bounds:x, y: :bounds:y, w: :bounds:width, h: :bounds:height, scaleFactor: sf, useCache: false);
 		}, {
-			if({ accent }, { activeTheme:surfaceBg }, { activeTheme:textPrimary })
+			local Material is pillMat: Material(
+				name: 'badgePill',
+				background: btn:resolvedBackground(),
+				edge: MaterialEdge(style: btnEd:style, thicknessPt: btnEd:thicknessPt, color: btnEd:color, cornerRadiusPt: pillRadPt),
+				layer: btn:resolvedLayer()
+			);
+			if({ btn:hasAnchor() }, { pillMat:setAnchor(anchor: btn:anchorMaterial()); });
+			local EffectConfig is fx: if({ :accent }, { :activeTheme:effects:active }, { EffectConfig() });
+			pillMat:render(ctx: ctx, x: :bounds:x, y: :bounds:y, w: :bounds:width, h: :bounds:height, scaleFactor: sf, effect: fx, useCache: false);
+		}); });
+
+		local Int is ph: :fontPx();
+		local Int is th: DrawContext:measureHeight(pixelHeight: ph);
+		local Int is padX: :px(pt: :activeTheme:sizes:controlPaddingPt * uiSf);
+		local Int is fg: if({ :accentColor:alpha() > 0 }, {
+			Color(r: 255, g: 255, b: 255, a: 255):toArgb()
+		}, {
+			:activeTheme:foreground:background:fill:baseColorA():toArgb()
 		});
-		local Int is brd: if({ accent }, { activeTheme:textAccent }, { activeTheme:buttonBorderColorArgb() });
-		ctx:drawStyledBox(
-			x: b:x, y: b:y, w: b:width, h: b:height,
-			bgColor: bg, borderColor: brd,
-			thickness: bw, radius: rad, style: activeTheme:buttonBorderStyle
-		);
-		local Int is fpx: :fontPx();
-		local Int is th: ctx:measureTextHeight(pixelHeight: fpx);
-		local Int is padX: activeScale:px(pt: activeTheme:paddingPt);
 		ctx:drawText(
-			x: b:x + padX,
-			y: b:y + (b:height - th) / 2,
-			text: text,
+			x: :bounds:x + padX,
+			y: :bounds:y + ((:bounds:height - th) / 2),
+			text: :text,
 			color: fg,
-			pixelHeight: fpx,
-			bold: accent,
-			italic: false,
-			mono: false
+			pixelHeight: ph,
+			bold: :accent || :accentColor:alpha() > 0
 		);
-		if({ closable }, {
+		if({ :closable }, {
 			local Int is cw: :closeZoneW();
-			local Int is xW: ctx:measureTextWidth(text: '×', pixelHeight: fpx);
-			local Int is xCol: if({ hoveredClose }, { activeTheme:textAccent }, { fg });
+			local Int is xW: DrawContext:measureWidth(text: 'x', pixelHeight: ph);
+			local Int is xCol: if({ :hoveredClose }, { :activeTheme:effects:hover:applyToColor(c: Color:fromArgb(argb: fg)):toArgb() }, { fg });
 			ctx:drawText(
-				x: b:x + b:width - padX / 2 - cw / 2 - xW / 2,
-				y: b:y + (b:height - th) / 2,
-				text: '×',
+				x: :bounds:x + :bounds:width - (padX / 2) - (cw / 2) - (xW / 2),
+				y: :bounds:y + ((:bounds:height - th) / 2),
+				text: 'x',
 				color: xCol,
-				pixelHeight: fpx
+				pixelHeight: ph
 			);
 		});
 	}
 
-	replace Function of Boolean is onPointerMove(Int is x, Int is y){
-		if({ !closable || !:containsPoint(x: x, y: y) }, {
-			if({ hoveredClose }, { :hoveredClose: false; :invalidate(); });
+	replace Function of Boolean is onHandleEvent(InputEvent is ev){
+		if({ !:closable }, { return false; });
+		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
+		local Int is cw: :closeZoneW() + :px(pt: :activeTheme:sizes:compactControlPaddingPt * :activeTheme:sizes:uiScaleFactor);
+		if({ pe:kind == 1 }, {
+			local Boolean is overX: :containsPoint(x: pe:x, y: pe:y) && pe:x >= :bounds:x + :bounds:width - cw;
+			if({ overX != :hoveredClose }, { :hoveredClose: overX; });
 			return false;
 		});
-		local Rect is b: bounds();
-		local Int is cw: :closeZoneW() + activeScale:px(pt: activeTheme:paddingSmallPt);
-		local Boolean is overX: x >= b:x + b:width - cw;
-		if({ overX != hoveredClose }, {
-			:hoveredClose: overX;
-			:invalidate();
-		});
-		return true;
-	}
-
-	replace Function is clearHover(){
-		if({ hoveredClose }, { :hoveredClose: false; :invalidate(); });
-	}
-
-	replace Function of Boolean is onPointerClickMod(Int is x, Int is y, Int is mods: 0){
-		if({ !closable || !:containsPoint(x: x, y: y) }, { return false; });
-		local Rect is b: bounds();
-		local Int is cw: :closeZoneW() + activeScale:px(pt: activeTheme:paddingSmallPt);
-		if({ x >= b:x + b:width - cw }, {
-			local Function is cb: :onClose;
-			cb();
-			return true;
+		if({ pe:kind == 2 && pe:isLeftButton() && !pe:pressed && :containsPoint(x: pe:x, y: pe:y) }, {
+			if({ pe:x >= :bounds:x + :bounds:width - cw }, {
+				:onClose();
+				return true;
+			});
 		});
 		return false;
-	}
-
-	replace Function of CursorShape is cursorAt(Int is x, Int is y){
-		if({ closable && :containsPoint(x: x, y: y) }, {
-			local Rect is b: bounds();
-			local Int is cw: :closeZoneW() + activeScale:px(pt: activeTheme:paddingSmallPt);
-			if({ x >= b:x + b:width - cw }, { return CursorShape:POINTER; });
-		});
-		return CursorShape:DEFAULT;
 	}
 }

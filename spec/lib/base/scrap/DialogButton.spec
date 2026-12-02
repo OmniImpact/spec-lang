@@ -1,5 +1,5 @@
 #! Package base:scrap
-#! Button descriptor (title, description tooltip, primary flag, and click callback) for generic [Dialog:compose] windows.
+#! Button descriptor (title, description tooltip, primary flag, and click callback) for [Dialog:compose].
 
 Class is DialogButton{
 	replace [String] is namespace: ['base', 'scrap'];

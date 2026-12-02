@@ -1,5 +1,5 @@
 #! Package specedit
-#! Composition root for SpecEdit (wires Model -> ViewModel -> View -> ToolkitContainer).
+#! Composition root for SpecEdit (wires Model -> ViewModel -> View -> SuitApp).
 
 Class is SpecEdit{
 	replace [String] is namespace: ['specedit'];
@@ -8,7 +8,7 @@ Class is SpecEdit{
 		['base', 'struct', Array],
 		['base', 'struct', Map],
 		['base', 'cli', Cli],
-		['base', 'scrap', ToolkitContainer],
+		['base', 'suit', SuitApp],
 		['specedit', 'viewmodel', EditorViewModel],
 		['specedit', 'view', EditorView]
 	];
@@ -20,10 +20,14 @@ Class is SpecEdit{
 
 		local EditorViewModel is vm: EditorViewModel();
 		local EditorView is view: EditorView(vm: vm);
-		local ToolkitContainer is container: view:build();
+		local SuitApp is app: view:build();
 		if({ files:length() > 0 }, {
 			vm:openFiles(paths: files);
 		});
-		container:run(durationMs: durationMs);
+		if({ durationMs > 0 }, {
+			app:runHeadless(durationMs: durationMs);
+		}, {
+			app:run(durationMs: 0);
+		});
 	}
 }

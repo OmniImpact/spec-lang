@@ -1,168 +1,173 @@
 #! Package base:scrap
-#! Theme- and scale-aware text label widget participating in Sew layout and painting via Fabric.
+#! Text display widget styled from the active [Theme]'s `foreground` material and `sizes`.
 
-Class of SewNode is Label{
+Class of Node is Label{
 	replace [String] is namespace: ['base', 'scrap'];
 
 	merge [[String]] is using: [
-		['base', 'sew', SewNode],
-		['base', 'fabric', Color],
-		['base', 'fabric', TextStyle]
+		['base', 'struct', Array],
+		['base', 'fabric', [Color, DrawContext, TextStyle]],
+		['base', 'suit', TextStyleSpec],
+		['base', 'suit', 'layout', [Node, Size, Constraints]]
 	];
 
 	String is text: '';
-	TextStyle is style: TextStyle:BODY;
-	Boolean is heading: false;
+	Float is sizeMultiplier: 1.0;
+	Boolean is bold: false;
 	Boolean is muted: false;
-	Boolean is boxed: false;
-	Boolean is ellipsize: false;
-	Float is minWidthPt: 0.0;
-	Float is outlinePt: 0.0;
-	Color is outlineColor: Color(r: 0, g: 0, b: 0, a: 220);
-	Boolean is useCustomOutlineColor: false;
-	Float is shadowOffsetXPt: 0.0;
-	Float is shadowOffsetYPt: 0.0;
-	Float is shadowBlurPt: 0.0;
-	Int is shadowAlpha: 120;
+	TextStyle is style: TextStyle:BODY;
+	Boolean is useTextStyle: false;
+	Boolean is wrap: false;
+	Float is maxWidthPt: 0.0;
 
 	replace Function is init(
 		String is text: '',
-		TextStyle is style: TextStyle:BODY,
-		Boolean is heading: false,
+		Float is sizeMultiplier: 1.0,
+		Boolean is bold: false,
 		Boolean is muted: false,
-		Boolean is boxed: false,
-		Boolean is ellipsize: false,
-		Float is minWidthPt: 0.0,
-		Float is outlinePt: 0.0,
-		Color is outlineColor: Color(r: 0, g: 0, b: 0, a: 220),
-		Boolean is useCustomOutlineColor: false,
-		Float is shadowOffsetXPt: 0.0,
-		Float is shadowOffsetYPt: 0.0,
-		Float is shadowBlurPt: 0.0,
-		Int is shadowAlpha: 120
+		TextStyle is style: TextStyle:BODY,
+		Boolean is useTextStyle: false,
+		Boolean is wrap: false,
+		Float is maxWidthPt: 0.0
 	){
 		:text: text;
-		:style: style;
-		:heading: heading;
+		:sizeMultiplier: sizeMultiplier;
+		:bold: bold;
 		:muted: muted;
-		:boxed: boxed;
-		:ellipsize: ellipsize;
-		:minWidthPt: minWidthPt;
-		:outlinePt: outlinePt;
-		:outlineColor: outlineColor;
-		:useCustomOutlineColor: useCustomOutlineColor;
-		:shadowOffsetXPt: shadowOffsetXPt;
-		:shadowOffsetYPt: shadowOffsetYPt;
-		:shadowBlurPt: shadowBlurPt;
-		:shadowAlpha: shadowAlpha;
+		:style: style;
+		:useTextStyle: useTextStyle;
+		:wrap: wrap;
+		:maxWidthPt: maxWidthPt;
+		:pointerTransparent: true;
 	}
 
-	Function is setText(String is text){
-		if({ :text != text }, {
-			:text: text;
-			invalidate();
+	Function is setText(String is next){
+		if({ :text != next }, {
+			:text: next;
+			:markLayoutDirty();
 		});
 	}
 
-	local Function of TextStyle is effectiveStyle(){
-		if({ heading && style == TextStyle:BODY }, { return TextStyle:H1; });
-		return style;
+	local Function of Int is pixelHeight(){
+		if({ :useTextStyle }, {
+			local TextStyleSpec is sp: :activeTheme:textStyles:forStyle(style: :style);
+			return sp:resolvedPx(sizes: :activeTheme:sizes, windowScale: :activeScale:factor);
+		});
+		local Int is ph: :px(pt: :activeTheme:sizes:baseTextPt * :activeTheme:sizes:uiScaleFactor * :sizeMultiplier);
+		return if({ ph < 8 }, { 8 }, { ph });
 	}
 
-	local Function of Boolean is isBold(){
-		local TextStyle is s: :effectiveStyle();
-		return s == TextStyle:DISPLAY || s == TextStyle:H1 || s == TextStyle:H2 || s == TextStyle:H3 || s == TextStyle:OVERLINE;
+	local Function of Boolean is effectiveBold(){
+		if({ :useTextStyle }, { return :activeTheme:textStyles:forStyle(style: :style):bold; });
+		return :bold;
 	}
 
-	local Function of Boolean is isMono(){
-		return :effectiveStyle() == TextStyle:CODE;
+	local Function of Boolean is effectiveItalic(){
+		if({ :useTextStyle }, { return :activeTheme:textStyles:forStyle(style: :style):italic; });
+		return false;
 	}
 
-	local Function of Boolean is isMutedStyle(){
-		local TextStyle is s: :effectiveStyle();
-		return muted || s == TextStyle:SUBTITLE || s == TextStyle:CAPTION || s == TextStyle:OVERLINE;
+	local Function of Boolean is effectiveMono(){
+		if({ :useTextStyle }, { return :activeTheme:textStyles:forStyle(style: :style):mono; });
+		return false;
 	}
 
-	local Function of Int is fontPx(){
-		local Float is pt: match(on: :effectiveStyle(), when: [
-			DISPLAY:  { activeTheme:textLargePt },
-			H1:       { activeTheme:textLargePt },
-			H2:       { activeTheme:textMediumPt },
-			H3:       { activeTheme:textMediumPt },
-			SUBTITLE: { activeTheme:textMediumPt },
-			else:     { activeTheme:baseTextPt }
-		]);
-		return activeScale:px(pt: pt);
+	local Function of Boolean is effectiveMuted(){
+		return :muted;
 	}
 
-	local Function of String is ellipsizedText(String is s, Int is maxPx, Int is fpx){
-		if({ !ellipsize || s == '' || maxPx <= 0 }, { return s; });
-		local Int is boldPad: if({ :isBold() }, { fpx / 3 }, { 0 });
-		if({ DrawContext:measureWidth(text: s, pixelHeight: fpx) + boldPad <= maxPx }, { return s; });
-		local Int is ellW: DrawContext:measureWidth(text: '...', pixelHeight: fpx) + boldPad;
-		if({ maxPx < ellW }, { return ''; });
-		local Int is target: maxPx - ellW;
-		local Int is lo: 0;
-		local Int is hi: s:length();
-		local Int is best: 0;
-		while({ lo <= hi }, {
-			local Int is mid: lo + (hi - lo) / 2;
-			local Int is w: DrawContext:measureWidth(text: s:substring(start: 0, end: mid), pixelHeight: fpx);
-			if({ w <= target }, {
-				best: mid;
-				lo: mid + 1;
+	local Function of Int is wrapCapPx(){
+		if({ :maxWidthPt <= 0.0 }, { return 0; });
+		return :px(pt: :maxWidthPt * :activeTheme:sizes:uiScaleFactor);
+	}
+
+	local Function of Array of String is wrapLines(Int is maxPx, Int is ph){
+		local Array of String is lines: Array();
+		if({ :text == '' }, { return lines; });
+		if({ maxPx <= 0 }, {
+			lines:add(item: :text);
+			return lines;
+		});
+		local Boolean is b: :effectiveBold();
+		local Boolean is it: :effectiveItalic();
+		local Boolean is mo: :effectiveMono();
+		local Array of String is words: :text:split(delimiter: ' ');
+		local String is cur: '';
+		local Int is i: 0;
+		while({ i < words:length() }, {
+			local String is w: words:get(index: i);
+			if({ cur == '' }, {
+				cur: w;
 			}, {
-				hi: mid - 1;
+				local String is cand: cur . ' ' . w;
+				local Int is cw: DrawContext:measureWidth(text: cand, pixelHeight: ph, bold: b, italic: it, mono: mo);
+				if({ cw <= maxPx }, {
+					cur: cand;
+				}, {
+					lines:add(item: cur);
+					cur: w;
+				});
 			});
+			i: i + 1;
 		});
-		return s:substring(start: 0, end: best) . '...';
+		if({ cur != '' }, { lines:add(item: cur); });
+		if({ lines:length() == 0 }, { lines:add(item: :text); });
+		return lines;
 	}
 
-	replace Function of Size is measure(Constraints is c){
-		local Int is fpx: :fontPx();
-		local Int is outPx: if({ outlinePt > 0.0 }, { activeScale:px(pt: outlinePt) }, { 0 });
-		local Int is tw: DrawContext:measureWidth(text: text, pixelHeight: fpx) + (if({ :isBold() }, { fpx / 3 }, { 0 })) + outPx * 2;
-		local Int is padX: if({ boxed }, { activeScale:px(pt: activeTheme:paddingPt) }, { 0 });
-		local Int is padY: if({ boxed }, { activeScale:px(pt: activeTheme:paddingPt * 0.75) }, { activeScale:px(pt: 4.0) });
-		local Int is minW: activeScale:px(pt: minWidthPt);
-		local Int is w: if({ tw + padX * 2 > minW }, { tw + padX * 2 }, { minW });
-		if({ ellipsize && c:isBoundedW() && w > c:maxW }, { w: c:maxW; });
-		local Int is h: DrawContext:measureHeight(pixelHeight: fpx) + padY * 2 + outPx * 2;
-		desiredSize: Size(width: c:clampW(w: w), height: c:clampH(h: h));
-		return desiredSize;
+	replace Function of Size is onMeasure(Constraints is c){
+		local Int is ph: :pixelHeight();
+		local Int is lineH: DrawContext:measureHeight(pixelHeight: ph);
+		if({ :wrap || :maxWidthPt > 0.0 }, {
+			local Int is capW: :wrapCapPx();
+			local Int is availW: capW;
+			if({ c:isBoundedW() && (availW <= 0 || c:maxW < availW) }, {
+				availW: c:maxW;
+			});
+			local Array of String is lines: :wrapLines(maxPx: availW, ph: ph);
+			local Int is maxW: 0;
+			local Int is i: 0;
+			while({ i < lines:length() }, {
+				local Int is lw: DrawContext:measureWidth(text: lines:get(index: i), pixelHeight: ph, bold: :effectiveBold(), italic: :effectiveItalic(), mono: :effectiveMono());
+				if({ lw > maxW }, { maxW: lw; });
+				i: i + 1;
+			});
+			local Int is totalH: lineH * lines:length();
+			return Size(width: c:clampW(w: maxW), height: c:clampH(h: totalH));
+		});
+		local Int is w: DrawContext:measureWidth(text: :text, pixelHeight: ph, bold: :effectiveBold(), italic: :effectiveItalic(), mono: :effectiveMono());
+		return Size(width: c:clampW(w: w), height: c:clampH(h: lineH));
 	}
 
-	replace Function is paint(DrawContext is ctx){
-		local Rect is b: bounds();
-		if({ b:width <= 0 || b:height <= 0 }, { return; });
-		local Int is padX: if({ boxed }, { activeScale:px(pt: activeTheme:paddingPt) }, { 0 });
-		if({ boxed }, {
-			ctx:fillRect(x: b:x, y: b:y, w: b:width, h: b:height, color: activeTheme:panelBg);
-			local Int is bw: activeTheme:borderPx(scaleFactor: activeScale:factor);
-			if({ bw > 0 }, {
-				ctx:strokeRect(x: b:x, y: b:y, w: b:width, h: b:height, color: activeTheme:panelBorder, thickness: bw);
-			});
-		});
-		local Int is fpx: :fontPx();
-		local Int is th: DrawContext:measureHeight(pixelHeight: fpx);
-		local Int is fg: if({ :isMutedStyle() }, { activeTheme:textMuted }, { activeTheme:textPrimary });
-		local Int is outPx: if({ outlinePt > 0.0 }, { activeScale:px(pt: outlinePt) }, { 0 });
-		local Int is availTextW: b:width - padX * 2 - outPx * 2;
-		local String is drawStr: :ellipsizedText(s: text, maxPx: availTextW, fpx: fpx);
-		local Int is shOffX: activeScale:px(pt: shadowOffsetXPt);
-		local Int is shOffY: activeScale:px(pt: shadowOffsetYPt);
-		local Int is shBlur: activeScale:px(pt: shadowBlurPt);
-		if({ outPx > 0 || shOffX != 0 || shOffY != 0 || shBlur > 0 }, {
-			local Int is outCol: if({ useCustomOutlineColor }, { outlineColor:toArgb() }, { activeTheme:background:toArgb() });
-			local Int is shCol: (shadowAlpha & 255) << 24;
-			ctx:drawTextStyled(
-				x: b:x + padX + outPx, y: b:y + (b:height - th) / 2, text: drawStr, color: fg,
-				pixelHeight: fpx, bold: :isBold(), mono: :isMono(),
-				outlinePx: outPx, outlineColor: outCol,
-				shadowOffsetX: shOffX, shadowOffsetY: shOffY, shadowBlur: shBlur, shadowColor: shCol
+	replace Function is onPaint(DrawContext is ctx){
+		if({ :text == '' }, { return; });
+		if({ :useTextStyle && !:muted }, {
+			:activeTheme:textStyles:forStyle(style: :style):draw(
+				ctx: ctx, x: :bounds:x, y: :bounds:y, text: :text,
+				sizes: :activeTheme:sizes, windowScale: :activeScale:factor,
+				foreground: :activeTheme:foreground
 			);
-		}, {
-			ctx:drawText(x: b:x + padX, y: b:y + (b:height - th) / 2, text: drawStr, color: fg, pixelHeight: fpx, bold: :isBold(), mono: :isMono());
+			return;
 		});
+		local Int is ph: :pixelHeight();
+		local Int is fgArgb: if({ :effectiveMuted() }, {
+			:activeTheme:foreground:edge:color:toArgb()
+		}, {
+			:activeTheme:foreground:background:fill:baseColorA():toArgb()
+		});
+		if({ :wrap || :maxWidthPt > 0.0 }, {
+			local Int is capW: :wrapCapPx();
+			local Int is availW: :bounds:width;
+			if({ capW > 0 && (availW <= 0 || capW < availW) }, { availW: capW; });
+			local Array of String is lines: :wrapLines(maxPx: availW, ph: ph);
+			local Int is lineH: DrawContext:measureHeight(pixelHeight: ph);
+			local Int is i: 0;
+			while({ i < lines:length() }, {
+				ctx:drawText(x: :bounds:x, y: :bounds:y + i * lineH, text: lines:get(index: i), color: fgArgb, pixelHeight: ph, bold: :effectiveBold(), italic: :effectiveItalic(), mono: :effectiveMono());
+				i: i + 1;
+			});
+			return;
+		});
+		ctx:drawText(x: :bounds:x, y: :bounds:y, text: :text, color: fgArgb, pixelHeight: ph, bold: :effectiveBold(), italic: :effectiveItalic(), mono: :effectiveMono());
 	}
 }

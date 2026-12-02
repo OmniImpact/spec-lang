@@ -1,0 +1,620 @@
+#! Package base:wardrobe
+#! Data grid / table widget with sticky sortable header, column resize dividers,
+#! row selection, cell widgets, and a [ScrollView] body.
+
+Class of Node is TableView{
+	replace [String] is namespace: ['base', 'wardrobe'];
+
+	merge [[String]] is using: [
+		['base', 'struct', Array],
+		['base', 'suit', [InputEvent, KeyCode]],
+		['base', 'fabric', [Color, DrawContext]],
+		['base', 'suit', [Theme, EffectConfig]],
+		['base', 'suit', 'layout', [Node, Size, Rect, Constraints, Scale]],
+		['base', 'scrap', [ScrollView, ParsedEvent, as Triangle()]],
+		['base', 'wardrobe', [TableBody, TextAlign]]
+	];
+
+	Array of String is columns: Array();
+	Array of Float is colWidthsPt: Array();
+	Array of Array of String is rows: Array();
+	Int is selectedIndex: -1;
+	Int is sortColumn: -1;
+	Boolean is sortAscending: true;
+	Boolean is sortable: true;
+	Boolean is autoSort: true;
+	Boolean is expand: false;
+	TextAlign is headerAlign: TextAlign:LEFT;
+	Array of TextAlign is headerAligns: Array();
+	Int is flexCol: -1;
+	Int is maxCellLines: 1;
+	String is emptyText: '';
+	Float is rowHeightPt: 0.0;
+	Float is minWidthPt: 240.0;
+	Float is heightPt: 200.0;
+	Function is onSelect: local Function(Int is _idx){};
+	Function is onSelectMod: local Function(Int is _idx, Int is _mods){};
+	Function is onDoubleClick: local Function(Int is _idx){};
+	Function is onRightClickRow: local Function(Int is _idx, Int is _x, Int is _y){};
+	Function is onSort: local Function(Int is _col, Boolean is _asc){};
+
+	local Array of Array of Node is cellWidgets: Array();
+	local Array of Array of Boolean is hasCellWidget: Array();
+	local Array of Array of String is sortKeys: Array();
+	local Array of Array of Int is sortNums: Array();
+	local Array of Array of Boolean is hasSortNum: Array();
+	local TableBody is bodyNode: TableBody();
+	local ScrollView is bodyScroll: ScrollView();
+	local Array of Int is computedColWidthsPx: Array();
+	local Int is hoverCol: -1;
+	local Int is hoverDividerCol: -1;
+	local Int is resizeCol: -1;
+	local Int is resizeStartX: 0;
+	local Float is resizeStartWPt: 0.0;
+	local Boolean is didResizeDrag: false;
+	local Boolean is focused: false;
+
+	replace Function is init(
+		Array of String is columns: Array(),
+		Array of Float is colWidthsPt: Array(),
+		Array of Array of String is rows: Array(),
+		Int is selectedIndex: -1,
+		Int is sortColumn: -1,
+		Boolean is sortAscending: true,
+		Boolean is sortable: true,
+		Boolean is autoSort: true,
+		Boolean is expand: false,
+		TextAlign is headerAlign: TextAlign:LEFT,
+		Array of TextAlign is headerAligns: Array(),
+		Int is flexCol: -1,
+		Int is maxCellLines: 1,
+		String is emptyText: '',
+		Float is rowHeightPt: 0.0,
+		Float is minWidthPt: 240.0,
+		Float is heightPt: 200.0,
+		Function is onSelect: local Function(Int is _idx){},
+		Function is onSelectMod: local Function(Int is _idx, Int is _mods){},
+		Function is onDoubleClick: local Function(Int is _idx){},
+		Function is onRightClickRow: local Function(Int is _idx, Int is _x, Int is _y){},
+		Function is onSort: local Function(Int is _col, Boolean is _asc){},
+		String is tooltip: ''
+	){
+		:columns: columns;
+		:colWidthsPt: colWidthsPt;
+		:rows: rows;
+		:selectedIndex: selectedIndex;
+		:sortColumn: sortColumn;
+		:sortAscending: sortAscending;
+		:sortable: sortable;
+		:autoSort: autoSort;
+		:expand: expand;
+		:headerAlign: headerAlign;
+		:headerAligns: headerAligns;
+		:flexCol: flexCol;
+		:maxCellLines: maxCellLines;
+		:emptyText: emptyText;
+		:rowHeightPt: rowHeightPt;
+		:minWidthPt: minWidthPt;
+		:heightPt: heightPt;
+		:onSelect: onSelect;
+		:onSelectMod: onSelectMod;
+		:onDoubleClick: onDoubleClick;
+		:onRightClickRow: onRightClickRow;
+		:onSort: onSort;
+		:tooltip: tooltip;
+
+		:bodyNode: TableBody(
+			onRowClick: local Function(Int is rIdx, Int is mods, Boolean is isDouble){
+				:selectedIndex: rIdx;
+				local Function is cb: :onSelect;
+				cb(rIdx);
+				local Function is mcb: :onSelectMod;
+				mcb(rIdx, mods);
+				if({ isDouble }, {
+					local Function is dcb: :onDoubleClick;
+					dcb(rIdx);
+				});
+			},
+			onRowRightClick: local Function(Int is rIdx, Int is x, Int is y){
+				:selectedIndex: rIdx;
+				local Function is rcb: :onRightClickRow;
+				rcb(rIdx, x, y);
+			}
+		);
+		:bodyScroll: ScrollView(child: :bodyNode, horizontal: true, compact: true, showEndCaps: true, showJumpButtons: true);
+		:addChild(child: :bodyScroll);
+		:syncBody();
+	}
+
+	replace Function of Boolean is canFocus(){ return :visible; }
+	replace Function of Boolean is isFocused(){ return :focused; }
+	replace Function is setFocused(Boolean is next){ :focused: next; }
+
+	local Function is syncBody(){
+		:bodyNode:columns: :columns;
+		:bodyNode:rows: :rows;
+		:bodyNode:cellWidgets: :cellWidgets;
+		:bodyNode:hasCellWidget: :hasCellWidget;
+		:bodyNode:selectedIndex: :selectedIndex;
+		:bodyNode:maxCellLines: :maxCellLines;
+		:bodyNode:emptyText: :emptyText;
+		:bodyNode:rowHeight: :rowHeightPx();
+	}
+
+	## Replaces all table rows and clears cell widgets and sort metadata.
+	Function is setRows(Array of Array of String is next){
+		:rows: next;
+		:cellWidgets: Array();
+		:hasCellWidget: Array();
+		:sortKeys: Array();
+		:sortNums: Array();
+		:hasSortNum: Array();
+		if({ :selectedIndex >= :rows:length() }, {
+			:selectedIndex: :rows:length() - 1;
+		});
+		:syncBody();
+		:layoutDirty: true;
+	}
+
+	## Returns the current row index containing [widget], or `-1` if not found.
+	Function of Int is rowOfWidget(Node is widget){
+		local Int is r: 0;
+		while({ r < :cellWidgets:length() }, {
+			local Array of Node is rW: :cellWidgets:get(index: r);
+			local Array of Boolean is rH: :hasCellWidget:get(index: r);
+			local Int is c: 0;
+			while({ c < rW:length() && c < rH:length() }, {
+				if({ rH:get(index: c) && rW:get(index: c) == widget }, {
+					return r;
+				});
+				c: c + 1;
+			});
+			r: r + 1;
+		});
+		return -1;
+	}
+
+	## Sets an explicit string sort key for cell ([row], [col]), re-sorting if sorted by [col].
+	Function is setCellSortKey(Int is row, Int is col, String is key){
+		while({ :sortKeys:length() <= row }, { :sortKeys:add(item: Array()); });
+		local Array of String is rk: :sortKeys:get(index: row);
+		while({ rk:length() <= col }, { rk:add(item: ''); });
+		rk:set(index: col, item: key);
+		if({ :autoSort && :sortColumn == col }, {
+			:sortByColumn(col: :sortColumn, ascending: :sortAscending);
+		});
+	}
+
+	## Sets an explicit numeric sort value for cell ([row], [col]), re-sorting if sorted by [col].
+	Function is setCellSortNum(Int is row, Int is col, Int is num){
+		while({ :sortNums:length() <= row }, {
+			:sortNums:add(item: Array());
+			:hasSortNum:add(item: Array());
+		});
+		local Array of Int is rn: :sortNums:get(index: row);
+		local Array of Boolean is rh: :hasSortNum:get(index: row);
+		while({ rn:length() <= col }, {
+			rn:add(item: 0);
+			rh:add(item: false);
+		});
+		rn:set(index: col, item: num);
+		rh:set(index: col, item: true);
+		if({ :autoSort && :sortColumn == col }, {
+			:sortByColumn(col: :sortColumn, ascending: :sortAscending);
+		});
+	}
+
+	## Updates numeric sort metadata for the row currently holding [widget] and re-sorts if needed.
+	Function is setCellSortNumForWidget(Node is widget, Int is col, Int is num){
+		local Int is row: :rowOfWidget(widget: widget);
+		if({ row >= 0 }, { :setCellSortNum(row: row, col: col, num: num); });
+	}
+
+	## Updates string sort metadata for the row currently holding [widget] and re-sorts if needed.
+	Function is setCellSortKeyForWidget(Node is widget, Int is col, String is key){
+		local Int is row: :rowOfWidget(widget: widget);
+		if({ row >= 0 }, { :setCellSortKey(row: row, col: col, key: key); });
+	}
+
+	## Attaches a custom [Node] widget to cell ([row], [col]) with optional sort metadata.
+	Function is setCellWidget(Int is row, Int is col, Node is widget, String is sortKey: '', Int is sortNum: 0, Boolean is hasSortNum: false){
+		while({ :cellWidgets:length() <= row }, {
+			:cellWidgets:add(item: Array());
+			:hasCellWidget:add(item: Array());
+		});
+		local Array of Node is rW: :cellWidgets:get(index: row);
+		local Array of Boolean is rH: :hasCellWidget:get(index: row);
+		while({ rW:length() <= col }, {
+			rW:add(item: Node());
+			rH:add(item: false);
+		});
+		rW:set(index: col, item: widget);
+		rH:set(index: col, item: true);
+		if({ sortKey != '' }, { :setCellSortKey(row: row, col: col, key: sortKey); });
+		if({ hasSortNum }, { :setCellSortNum(row: row, col: col, num: sortNum); });
+		widget:applyTheme(theme: :activeTheme);
+		widget:setScale(scale: :activeScale);
+		:syncBody();
+		:layoutDirty: true;
+	}
+
+	## Updates [selectedIndex] and syncs [TableBody].
+	Function is setSelectedIndex(Int is index){
+		if({ index < -1 || index >= :rows:length() }, { return; });
+		:selectedIndex: index;
+		:bodyNode:selectedIndex: index;
+	}
+
+	local Function of Int is compareStrings(String is a, String is b){
+		local String is la: a:toLower();
+		local String is lb: b:toLower();
+		local Int is na: la:runeCount();
+		local Int is nb: lb:runeCount();
+		local Int is minN: if({ na < nb }, { na }, { nb });
+		local Int is i: 0;
+		while({ i < minN }, {
+			local Int is ca: la:codePointAtRune(runeIndex: i);
+			local Int is cb: lb:codePointAtRune(runeIndex: i);
+			if({ ca < cb }, { return -1; });
+			if({ ca > cb }, { return 1; });
+			i: i + 1;
+		});
+		if({ na < nb }, { return -1; });
+		if({ na > nb }, { return 1; });
+		return 0;
+	}
+
+	local Function of Boolean is cellHasNum(Int is rowIdx, Int is colIdx){
+		if({ rowIdx < 0 || rowIdx >= :hasSortNum:length() || rowIdx >= :sortNums:length() }, { return false; });
+		local Array of Boolean is hr: :hasSortNum:get(index: rowIdx);
+		if({ colIdx < 0 || colIdx >= hr:length() }, { return false; });
+		return hr:get(index: colIdx);
+	}
+
+	local Function of Int is cellSortNumAt(Int is rowIdx, Int is colIdx){
+		return :sortNums:get(index: rowIdx):get(index: colIdx);
+	}
+
+	local Function of String is cellSortKeyAt(Int is rowIdx, Int is colIdx){
+		if({ rowIdx >= 0 && rowIdx < :sortKeys:length() }, {
+			local Array of String is rk: :sortKeys:get(index: rowIdx);
+			if({ colIdx >= 0 && colIdx < rk:length() && rk:get(index: colIdx) != '' }, {
+				return rk:get(index: colIdx);
+			});
+		});
+		local Array of String is r: :rows:get(index: rowIdx);
+		return if({ colIdx >= 0 && colIdx < r:length() }, { r:get(index: colIdx) }, { '' });
+	}
+
+	local Function of Int is compareRowsAt(Int is rowA, Int is rowB, Int is colIdx){
+		if({ :cellHasNum(rowIdx: rowA, colIdx: colIdx) && :cellHasNum(rowIdx: rowB, colIdx: colIdx) }, {
+			local Int is na: :cellSortNumAt(rowIdx: rowA, colIdx: colIdx);
+			local Int is nb: :cellSortNumAt(rowIdx: rowB, colIdx: colIdx);
+			if({ na < nb }, { return -1; });
+			if({ na > nb }, { return 1; });
+			return 0;
+		});
+		return :compareStrings(a: :cellSortKeyAt(rowIdx: rowA, colIdx: colIdx), b: :cellSortKeyAt(rowIdx: rowB, colIdx: colIdx));
+	}
+
+	local Function is swapRowData(Int is i, Int is j){
+		local Array of String is ri: :rows:get(index: i);
+		:rows:set(index: i, item: :rows:get(index: j));
+		:rows:set(index: j, item: ri);
+		if({ i < :cellWidgets:length() && j < :cellWidgets:length() }, {
+			local Array of Node is wi: :cellWidgets:get(index: i);
+			:cellWidgets:set(index: i, item: :cellWidgets:get(index: j));
+			:cellWidgets:set(index: j, item: wi);
+			local Array of Boolean is hi: :hasCellWidget:get(index: i);
+			:hasCellWidget:set(index: i, item: :hasCellWidget:get(index: j));
+			:hasCellWidget:set(index: j, item: hi);
+		});
+		if({ i < :sortKeys:length() && j < :sortKeys:length() }, {
+			local Array of String is ki: :sortKeys:get(index: i);
+			:sortKeys:set(index: i, item: :sortKeys:get(index: j));
+			:sortKeys:set(index: j, item: ki);
+		});
+		if({ i < :sortNums:length() && j < :sortNums:length() }, {
+			local Array of Int is ni: :sortNums:get(index: i);
+			:sortNums:set(index: i, item: :sortNums:get(index: j));
+			:sortNums:set(index: j, item: ni);
+			local Array of Boolean is nhi: :hasSortNum:get(index: i);
+			:hasSortNum:set(index: i, item: :hasSortNum:get(index: j));
+			:hasSortNum:set(index: j, item: nhi);
+		});
+		if({ :selectedIndex == i }, { :selectedIndex: j; }, {
+			if({ :selectedIndex == j }, { :selectedIndex: i; });
+		});
+	}
+
+	## Sorts rows by column [col] (using numeric/key metadata when present) when [autoSort] is enabled.
+	Function is sortByColumn(Int is col, Boolean is ascending){
+		if({ col < 0 || col >= :columns:length() }, { return; });
+		:sortColumn: col;
+		:sortAscending: ascending;
+		if({ :autoSort && :rows:length() > 1 }, {
+			local Int is n: :rows:length();
+			while({ :cellWidgets:length() > 0 && :cellWidgets:length() < n }, {
+				:cellWidgets:add(item: Array());
+				:hasCellWidget:add(item: Array());
+			});
+			while({ :sortKeys:length() > 0 && :sortKeys:length() < n }, { :sortKeys:add(item: Array()); });
+			while({ :sortNums:length() > 0 && :sortNums:length() < n }, {
+				:sortNums:add(item: Array());
+				:hasSortNum:add(item: Array());
+			});
+			local Int is i: 0;
+			while({ i < n - 1 }, {
+				local Int is j: i + 1;
+				while({ j < n }, {
+					local Int is cmp: :compareRowsAt(rowA: i, rowB: j, colIdx: col);
+					local Boolean is swap: if({ ascending }, { cmp > 0 }, { cmp < 0 });
+					if({ swap }, {
+						:swapRowData(i: i, j: j);
+					});
+					j: j + 1;
+				});
+				i: i + 1;
+			});
+			:syncBody();
+			:bodyNode:layoutDirty: true;
+			:layoutDirty: true;
+		});
+	}
+
+	local Function of Int is rowHeightPx(){
+		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
+		if({ :rowHeightPt > 0.0 }, {
+			local Int is h: :px(pt: :rowHeightPt * uiSf);
+			return if({ h < 18 }, { 18 }, { h });
+		});
+		local Int is fpx: :px(pt: :activeTheme:sizes:baseTextPt * uiSf);
+		local Int is pad: :px(pt: :activeTheme:sizes:compactControlPaddingPt * uiSf);
+		local Int is h: fpx + pad * 2 + 4;
+		return if({ h < 20 }, { 20 }, { h });
+	}
+
+	local Function of Int is headerHeightPx(){
+		local Int is h: :rowHeightPx() + 2;
+		return if({ h < 22 }, { 22 }, { h });
+	}
+
+	local Function of Array of Int is computeColWidths(Int is availW){
+		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
+		local Int is n: :columns:length();
+		local Array of Int is out: Array();
+		if({ n == 0 }, { return out; });
+		local Int is padX: :px(pt: :activeTheme:sizes:controlPaddingPt * uiSf) * 2 + 8;
+		local Int is fpx: :px(pt: :activeTheme:sizes:baseTextPt * uiSf);
+		local Int is sumW: 0;
+		local Int is i: 0;
+		while({ i < n }, {
+			local Int is cw: if({ i < :colWidthsPt:length() && :colWidthsPt:get(index: i) > 0.0 }, {
+				:px(pt: :colWidthsPt:get(index: i) * uiSf)
+			}, {
+				DrawContext:measureWidth(text: :columns:get(index: i), pixelHeight: fpx) + padX + 12
+			});
+			if({ cw < 36 }, { cw: 36; });
+			out:add(item: cw);
+			sumW: sumW + cw;
+			i: i + 1;
+		});
+		if({ availW > sumW }, {
+			local Int is extra: availW - sumW;
+			local Int is targetCol: if({ :flexCol >= 0 && :flexCol < n }, { :flexCol }, { n - 1 });
+			out:set(index: targetCol, item: out:get(index: targetCol) + extra);
+		});
+		return out;
+	}
+
+	replace Function of Size is onMeasure(Constraints is c){
+		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
+		local Int is minW: :px(pt: :minWidthPt * uiSf);
+		local Array of Int is cws: :computeColWidths(availW: 0);
+		local Int is sumW: 2;
+		local Int is i: 0;
+		while({ i < cws:length() }, {
+			sumW: sumW + cws:get(index: i);
+			i: i + 1;
+		});
+		local Int is prefW: if({ sumW > minW }, { sumW }, { minW });
+		local Int is hdrH: :headerHeightPx();
+		local Int is prefH: if({ :heightPt > 0.0 }, { :px(pt: :heightPt * uiSf) }, { hdrH + :rows:length() * :rowHeightPx() + 4 });
+		return Size(width: c:clampW(w: prefW), height: c:clampH(h: prefH));
+	}
+
+	replace Function is onArrange(Rect is bounds){
+		local Int is ins: 1;
+		local Int is hdrH: :headerHeightPx();
+		local Int is innerW: bounds:width - ins * 2;
+		local Int is innerH: bounds:height - ins * 2 - hdrH;
+		if({ innerW < 0 }, { innerW: 0; });
+		if({ innerH < 0 }, { innerH: 0; });
+		:computedColWidthsPx: :computeColWidths(availW: innerW);
+		:bodyNode:colWidthsPx: :computedColWidthsPx;
+		:bodyNode:rowHeight: :rowHeightPx();
+		:bodyScroll:measure(c: Constraints(minW: innerW, maxW: innerW, minH: innerH, maxH: innerH));
+		:bodyScroll:arrange(bounds: Rect(x: bounds:x + ins, y: bounds:y + ins + hdrH, width: innerW, height: innerH));
+	}
+
+	replace Function is onPaint(DrawContext is ctx){
+		if({ :bounds:width <= 0 || :bounds:height <= 0 }, { return; });
+		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
+		local Float is sf: :activeScale:factor * uiSf;
+		local EffectConfig is fx: if({ :focused }, { :activeTheme:effects:focus }, { EffectConfig() });
+		:activeTheme:surface:render(ctx: ctx, x: :bounds:x, y: :bounds:y, w: :bounds:width, h: :bounds:height, scaleFactor: sf, effect: fx);
+
+		local Int is ins: 1;
+		local Int is hdrH: :headerHeightPx();
+		local Int is hx: :bounds:x + ins;
+		local Int is hy: :bounds:y + ins;
+		local Int is hw: :bounds:width - ins * 2;
+		if({ hw <= 0 }, { return; });
+
+		:activeTheme:panel:render(ctx: ctx, x: hx, y: hy, w: hw, h: hdrH, scaleFactor: sf);
+
+		local Int is fpx: :px(pt: :activeTheme:sizes:baseTextPt * uiSf);
+		local Int is th: DrawContext:measureHeight(pixelHeight: fpx);
+		local Int is padX: :px(pt: :activeTheme:sizes:controlPaddingPt * uiSf) + 2;
+		local Int is fg: :activeTheme:foreground:background:fill:baseColorA():toArgb();
+		local Int is divCol: :activeTheme:foreground:background:fill:baseColorA():withAlphaByte(a: 45):toArgb();
+
+		ctx:setClip(x: hx, y: hy, w: hw, h: hdrH);
+		local Int is cx: hx - :bodyScroll:scrollX;
+		local Int is i: 0;
+		while({ i < :columns:length() && i < :computedColWidthsPx:length() }, {
+			local Int is cw: :computedColWidthsPx:get(index: i);
+			if({ i == :hoverCol && :sortable }, {
+				:activeTheme:highlight:render(ctx: ctx, x: cx, y: hy, w: cw, h: hdrH, scaleFactor: sf);
+			});
+			local String is title: :columns:get(index: i);
+			local Int is tw: DrawContext:measureWidth(text: title, pixelHeight: fpx);
+			local TextAlign is al: if({ i < :headerAligns:length() }, { :headerAligns:get(index: i) }, { :headerAlign });
+			local Int is tx: match(on: al, when: [
+				TextAlign:CENTER: { cx + (cw - tw) / 2 },
+				TextAlign:RIGHT:  { cx + cw - padX - tw },
+				else:             { cx + padX }
+			]);
+			ctx:drawText(x: tx, y: hy + (hdrH - th) / 2, text: title, color: fg, pixelHeight: fpx, bold: true);
+
+			if({ :sortable && i == :sortColumn }, {
+				local Int is aw: :px(pt: 6.0 * uiSf);
+				if({ aw < 6 }, { aw: 6; });
+				local Int is ah: :px(pt: 4.0 * uiSf);
+				if({ ah < 4 }, { ah: 4; });
+				local Int is dir: if({ :sortAscending }, { Triangle:UP }, { Triangle:DOWN });
+				Triangle:draw(ctx: ctx, x: cx + cw - padX - aw, y: hy + (hdrH - ah) / 2, w: aw, h: ah, color: fg, direction: dir);
+			});
+
+			if({ i < :columns:length() - 1 }, {
+				ctx:fillRect(x: cx + cw - 1, y: hy + 3, w: 1, h: hdrH - 6, color: divCol);
+			});
+			cx: cx + cw;
+			i: i + 1;
+		});
+		ctx:fillRect(x: hx, y: hy + hdrH - 1, w: hw, h: 1, color: divCol);
+		ctx:clearClip();
+	}
+
+	local Function of Int is dividerAtX(Int is mx){
+		if({ mx < :bounds:x + 1 || mx >= :bounds:x + :bounds:width - 1 }, { return -1; });
+		local Int is cx: :bounds:x + 1 - :bodyScroll:scrollX;
+		local Int is i: 0;
+		while({ i < :computedColWidthsPx:length() - 1 }, {
+			cx: cx + :computedColWidthsPx:get(index: i);
+			if({ mx >= cx - 4 && mx <= cx + 4 }, { return i; });
+			i: i + 1;
+		});
+		return -1;
+	}
+
+	local Function of Int is colAtX(Int is mx){
+		if({ mx < :bounds:x + 1 || mx >= :bounds:x + :bounds:width - 1 }, { return -1; });
+		local Int is cx: :bounds:x + 1 - :bodyScroll:scrollX;
+		local Int is i: 0;
+		while({ i < :computedColWidthsPx:length() }, {
+			local Int is cw: :computedColWidthsPx:get(index: i);
+			if({ mx >= cx && mx < cx + cw }, { return i; });
+			cx: cx + cw;
+			i: i + 1;
+		});
+		return -1;
+	}
+
+	replace Function of Int is cursorAt(Int is x, Int is y){
+		if({ !:visible || !:containsPoint(x: x, y: y) }, { return 0; });
+		if({ :resizeCol >= 0 || :hoverDividerCol >= 0 }, { return 3; });
+		local Int is hy: :bounds:y + 1;
+		local Int is hdrH: :headerHeightPx();
+		if({ y >= hy && y < hy + hdrH && :dividerAtX(mx: x) >= 0 }, { return 3; });
+		return :bodyScroll:cursorAt(x: x, y: y);
+	}
+
+	replace Function of Boolean is onHandleEvent(InputEvent is ev){
+		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
+		local Int is ins: 1;
+		local Int is hdrH: :headerHeightPx();
+		local Int is hy: :bounds:y + ins;
+
+		if({ pe:kind == 1 }, {
+			if({ :resizeCol >= 0 }, {
+				local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
+				local Int is dx: pe:x - :resizeStartX;
+				local Float is dxPt: (dx as Float) / (:activeScale:factor * uiSf);
+				local Float is nextW: :resizeStartWPt + dxPt;
+				if({ nextW < 36.0 }, { nextW: 36.0; });
+				while({ :colWidthsPt:length() <= :resizeCol }, {
+					:colWidthsPt:add(item: 80.0);
+				});
+				:colWidthsPt:set(index: :resizeCol, item: nextW);
+				:didResizeDrag: true;
+				:layoutDirty: true;
+				return true;
+			});
+			if({ :bounds:contains(px: pe:x, py: pe:y) && pe:y >= hy && pe:y < hy + hdrH }, {
+				local Int is divC: :dividerAtX(mx: pe:x);
+				:hoverDividerCol: divC;
+				:hoverCol: if({ divC >= 0 }, { -1 }, { :colAtX(mx: pe:x) });
+				return true;
+			});
+			local Boolean is hadHov: :hoverCol >= 0 || :hoverDividerCol >= 0;
+			:hoverCol: -1;
+			:hoverDividerCol: -1;
+			return hadHov;
+		});
+
+		if({ pe:kind == 2 && pe:isLeftButton() && pe:pressed }, {
+			if({ :bounds:contains(px: pe:x, py: pe:y) && pe:y >= hy && pe:y < hy + hdrH }, {
+				local Int is divC: :dividerAtX(mx: pe:x);
+				if({ divC >= 0 }, {
+					:resizeCol: divC;
+					:resizeStartX: pe:x;
+					:didResizeDrag: false;
+					local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
+					local Int is curPx: if({ divC < :computedColWidthsPx:length() }, { :computedColWidthsPx:get(index: divC) }, { 80 });
+					:resizeStartWPt: (curPx as Float) / (:activeScale:factor * uiSf);
+					return true;
+				});
+			});
+		});
+
+		if({ pe:kind == 2 && pe:isLeftButton() && !pe:pressed }, {
+			if({ :resizeCol >= 0 }, {
+				:resizeCol: -1;
+				if({ :didResizeDrag }, {
+					:didResizeDrag: false;
+					return true;
+				});
+			});
+			if({ :sortable && :bounds:contains(px: pe:x, py: pe:y) && pe:y >= hy && pe:y < hy + hdrH }, {
+				local Int is col: :colAtX(mx: pe:x);
+				if({ col >= 0 }, {
+					local Boolean is nextAsc: if({ :sortColumn == col }, { !:sortAscending }, { true });
+					:sortByColumn(col: col, ascending: nextAsc);
+					local Function is scb: :onSort;
+					scb(col, nextAsc);
+					return true;
+				});
+			});
+		});
+
+		if({ pe:kind == 4 && pe:pressed && :focused && :rows:length() > 0 }, {
+			local Int is n: :rows:length();
+			if({ pe:key == KeyCode:UP }, {
+				local Int is next: if({ :selectedIndex <= 0 }, { 0 }, { :selectedIndex - 1 });
+				:setSelectedIndex(index: next);
+				local Function is cb: :onSelect;
+				cb(next);
+				return true;
+			});
+			if({ pe:key == KeyCode:DOWN }, {
+				local Int is next: if({ :selectedIndex < 0 }, { 0 }, { if({ :selectedIndex >= n - 1 }, { n - 1 }, { :selectedIndex + 1 }) });
+				:setSelectedIndex(index: next);
+				local Function is cb: :onSelect;
+				cb(next);
+				return true;
+			});
+		});
+		return false;
+	}
+}

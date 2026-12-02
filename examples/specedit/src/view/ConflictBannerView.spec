@@ -1,23 +1,22 @@
 #! Package specedit:view
-#! Top toast banner displayed when the active file changes externally on disk.
+#! Top warning banner displayed when the active file changes externally on disk.
 
-Class of SewNode is ConflictBannerView{
+Class of Node is ConflictBannerView{
 	replace [String] is namespace: ['specedit', 'view'];
 
 	merge [[String]] is using: [
-		['base', 'sew', Row],
-		['base', 'sew', Padding],
-		['base', 'scrap', Label],
-		['base', 'scrap', ScrapButton],
-		['base', 'scrap', ToastKind],
+		['base', 'signal', SignalBag],
+		['base', 'fabric', DrawContext],
+		['base', 'suit', 'layout', [Node, Size, Constraints, Rect, Row, Padding]],
+		['base', 'scrap', [Label, Button]],
 		['specedit', 'viewmodel', ConflictViewModel],
 		['specedit', 'util', SpecEditStrings]
 	];
 
 	ConflictViewModel is vm: ConflictViewModel();
 	Label is msgLabel: Label();
-	Row is contentRow: Row();
-	Padding is innerPad: Padding(child: SewNode());
+	Padding is innerPad: Padding();
+	SignalBag is signalBag: SignalBag();
 
 	replace Function is init(
 		ConflictViewModel is vm,
@@ -26,97 +25,64 @@ Class of SewNode is ConflictBannerView{
 		Function is onOpenNew: local Function(){}
 	){
 		:vm: vm;
-		:msgLabel: Label(text: vm:bannerMessage:current(), ellipsize: true);
-		:contentRow: Row(
-			gapPt: 6.0,
-			children: Array([
-				msgLabel as SewNode,
-				ScrapButton(
-					label: SpecEditStrings:CONFLICT_BTN_RELOAD,
-					onClick: onReload
-				) as SewNode,
-				ScrapButton(
-					label: SpecEditStrings:CONFLICT_BTN_OVERWRITE,
-					onClick: onOverwrite
-				) as SewNode,
-				ScrapButton(
-					label: SpecEditStrings:CONFLICT_BTN_OPEN_NEW,
-					onClick: onOpenNew
-				) as SewNode
-			]),
-			flexFlags: Array([true, false, false, false])
+		:msgLabel: Label(text: vm:bannerMessage:current());
+		:innerPad: Padding(
+			top: 4.0,
+			right: 8.0,
+			bottom: 4.0,
+			left: 10.0,
+			child: Row(
+				gapPt: 6.0,
+				flexFlags: Array([true, false, false, false]),
+				children: Array([
+					:msgLabel,
+					Button(label: SpecEditStrings:CONFLICT_BTN_RELOAD, compact: true, onClick: onReload),
+					Button(label: SpecEditStrings:CONFLICT_BTN_OVERWRITE, compact: true, onClick: onOverwrite),
+					Button(label: SpecEditStrings:CONFLICT_BTN_OPEN_NEW, compact: true, onClick: onOpenNew)
+				])
+			)
 		);
-		:innerPad: Padding(left: 10, right: 8, top: 4, bottom: 4, shrinkToChild: false, child: contentRow);
-		signalBag:track(
+		:addChild(child: :innerPad);
+		:signalBag:track(
 			slot: 'conflict_open',
 			emitter: vm:bannerOpen,
 			collector: vm:bannerOpen:collect(onEmit: local Function(){
-				msgLabel:setText(text: vm:bannerMessage:current());
-				invalidate();
+				:msgLabel:setText(next: vm:bannerMessage:current());
+				:markLayoutDirty();
 			})
 		);
-		signalBag:track(
+		:signalBag:track(
 			slot: 'conflict_msg',
 			emitter: vm:bannerMessage,
 			collector: vm:bannerMessage:collect(onEmit: local Function(String is next){
-				msgLabel:setText(text: next);
-				invalidate();
+				:msgLabel:setText(next: next);
+				:markLayoutDirty();
 			})
 		);
 	}
 
-	replace Function is applyTheme(Theme is theme){
-		:activeTheme: theme;
-		innerPad:applyTheme(theme: theme);
-	}
-
-	replace Function is setScale(Scale is scale){
-		:activeScale: scale;
-		innerPad:setScale(scale: scale);
-	}
-
-	replace Function is bindDirty(Function is cb){
-		:dirtyListeners: Array([cb]);
-		innerPad:bindDirty(cb: cb);
-	}
-
-	replace Function of Size is measure(Constraints is c){
-		if({ !vm:bannerOpen:current() }, {
-			desiredSize: Size(width: 0, height: 0);
-			return desiredSize;
+	replace Function of Size is onMeasure(Constraints is c){
+		if({ !:vm:bannerOpen:current() }, {
+			return Size(width: 0, height: 0);
 		});
-		desiredSize: innerPad:measure(c: c);
-		return desiredSize;
+		return :innerPad:measure(c: c);
 	}
 
-	replace Function is arrange(Rect is bounds){
-		layoutBounds: bounds;
-		if({ !vm:bannerOpen:current() }, { return; });
-		innerPad:arrange(bounds: bounds);
+	replace Function is onArrange(Rect is bounds){
+		if({ !:vm:bannerOpen:current() }, { return; });
+		:innerPad:arrange(bounds: bounds);
 	}
 
-	replace Function is paint(DrawContext is ctx){
-		if({ !vm:bannerOpen:current() }, { return; });
-		local Rect is b: bounds();
-		if({ b:width <= 0 || b:height <= 0 }, { return; });
-		ctx:fillRect(x: b:x, y: b:y, w: b:width, h: b:height, color: activeTheme:panelBg);
-		local Int is stripeW: activeScale:px(pt: 4.0);
+	replace Function is onPaint(DrawContext is ctx){
+		if({ !:vm:bannerOpen:current() }, { return; });
+		if({ :bounds:width <= 0 || :bounds:height <= 0 }, { return; });
+		ctx:fillRect(x: :bounds:x, y: :bounds:y, w: :bounds:width, h: :bounds:height, color: :activeTheme:panel:background:fill:baseColorA():toArgb());
+		local Int is stripeW: :px(pt: 4.0 * :activeTheme:sizes:uiScaleFactor);
 		if({ stripeW < 3 }, { stripeW: 3; });
-		ctx:fillRect(x: b:x, y: b:y, w: stripeW, h: b:height, color: -2651608);
-		local Int is bw: activeTheme:borderPx(scaleFactor: activeScale:factor);
+		ctx:fillRect(x: :bounds:x, y: :bounds:y, w: stripeW, h: :bounds:height, color: :activeTheme:tints:alert:baseColorA():toArgb());
+		local Int is bw: :px(pt: :activeTheme:panel:edge:thicknessPt * :activeTheme:sizes:uiScaleFactor);
 		if({ bw > 0 }, {
-			ctx:fillRect(x: b:x, y: b:y + b:height - bw, w: b:width, h: bw, color: activeTheme:panelBorder);
+			ctx:fillRect(x: :bounds:x, y: :bounds:y + :bounds:height - bw, w: :bounds:width, h: bw, color: :activeTheme:panel:edge:color:toArgb());
 		});
-		innerPad:paint(ctx: ctx);
-	}
-
-	replace Function of Boolean is onPointerMove(Int is x, Int is y){
-		if({ !vm:bannerOpen:current() }, { return false; });
-		return innerPad:onPointerMove(x: x, y: y);
-	}
-
-	replace Function of Boolean is onPointerClickMod(Int is x, Int is y, Int is mods: 0){
-		if({ !vm:bannerOpen:current() }, { return false; });
-		return innerPad:onPointerClickMod(x: x, y: y, mods: mods);
 	}
 }

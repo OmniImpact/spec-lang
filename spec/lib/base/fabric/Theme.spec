@@ -816,11 +816,11 @@ Class is Theme{
 			:buttonFill: PerlinFill(
 				colorA: Color(r: 244, g: 244, b: 244, a: 255),
 				colorB: Color(r: 206, g: 214, b: 227, a: 255),
-				centerX: 0.5,
-				centerY: 0.5,
+				scaleX: 0.5,
+				scaleY: 0.5,
 				angleDeg: 35.0,
-				blendWidth: 0.06,
-				smooth: 0.06
+				contrast: 0.06,
+				smoothness: 0.06
 			);
 			:hoverBrightness: -0.16;
 			:hoverTintShiftDeg: 0.0;

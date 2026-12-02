@@ -6,6 +6,7 @@ Enum of String is StrokeStyle{
 
 	NONE: 'none',
 	SINGLE: 'single',
+	DOTTED: 'dotted',
 	DOUBLE: 'double',
 	BEVEL: 'bevel',
 	GROOVE: 'groove',

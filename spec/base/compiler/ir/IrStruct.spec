@@ -22,6 +22,7 @@ Class is IrStruct{
 	[String] is baseNames: [];
 	String is constructFn: 'null';
 	String is destroyFn: 'null';
+	String is visitFn: 'null';
 	[String] is metaMethodNames: [];
 	[String] is metaMethodFns: [];
 	[Int] is metaMethodFlags: [];

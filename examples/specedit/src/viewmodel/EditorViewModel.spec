@@ -7,13 +7,9 @@ Class of BaseViewModel is EditorViewModel{
 	merge [[String]] is using: [
 		['base', 'sys', [as File(), as Process(), Dir]],
 		['base', 'suit', KeyMod],
-		['base', 'scrap', 'toolbar', ToolbarConfig],
-		['base', 'scrap', 'menu', [MenuConfig, MenuItemConfig, MenuContext]],
-		['base', 'scrap', 'tab', [TabBar, TabItemConfig]],
-		['base', 'scrap', [TextEditOp, UndoHistory]],
-		['base', 'scrap', 'text', CodeEditorView],
-		['base', 'scrap', 'highlighter', Highlighter],
-		['base', 'wardrobe', 'file', FileTree],
+		['base', 'scrap', [MenuEntry, MenuEntryKind, TabBar, TextEditOp, UndoHistory]],
+		['base', 'wardrobe', [CodeEditorView, FileTreeView]],
+		['base', 'wardrobe', 'highlighter', Highlighter],
 		['specedit', 'model', EditorModel],
 		['specedit', 'viewmodel', [AboutViewModel, ConflictViewModel, SettingsViewModel]],
 		['specedit', 'util', [SpecEditMenus, EditorIcons]]
@@ -26,10 +22,10 @@ Class of BaseViewModel is EditorViewModel{
 	Boolean is hasBoundTabBar: false;
 	CodeEditorView is boundCodeEditor: CodeEditorView(text: TextEmitter(initial: ''));
 	Boolean is hasBoundCodeEditor: false;
-	FileTree is boundFileTree: FileTree();
+	FileTreeView is boundFileTree: FileTreeView();
 	Boolean is hasBoundFileTree: false;
 	EditorIcons is icons: EditorIcons();
-	MenuContext is contextMenu: MenuContext();
+	Function is onContextMenu: local Function(Int is _x, Int is _y, Array of MenuEntry is _items){};
 
 	TextEmitter is title: TextEmitter(initial: SpecEditStrings:APP_NAME);
 	BoolEmitter is running: BoolEmitter(initial: true);
@@ -57,23 +53,23 @@ Class of BaseViewModel is EditorViewModel{
 	SettingsViewModel is settingsVm: SettingsViewModel();
 	Int is lastTreeMonitorMs: 0;
 	Boolean is allowMultipleFiles: false;
-	ToolbarConfig is toolbarConfig: SpecEditMenus:emptyToolbar();
-	MenuConfig is editMenu: SpecEditMenus:emptyMenu();
-	MenuConfig is viewMenu: SpecEditMenus:emptyMenu();
+	Array of MenuEntry is menuBarMenus: Array();
+	MenuEntry is editMenu: SpecEditMenus:emptyItem();
+	MenuEntry is viewMenu: SpecEditMenus:emptyItem();
 
-	MenuItemConfig is saveItem: SpecEditMenus:emptyItem();
-	MenuItemConfig is saveAsItem: SpecEditMenus:emptyItem();
-	MenuItemConfig is undoItem: SpecEditMenus:emptyItem();
-	MenuItemConfig is redoItem: SpecEditMenus:emptyItem();
-	MenuItemConfig is undoHistoryItem: SpecEditMenus:emptyItem();
-	MenuItemConfig is cutItem: SpecEditMenus:emptyItem();
-	MenuItemConfig is copyItem: SpecEditMenus:emptyItem();
-	MenuItemConfig is pasteItem: SpecEditMenus:emptyItem();
-	MenuItemConfig is selectAllItem: SpecEditMenus:emptyItem();
-	MenuItemConfig is wrapItem: SpecEditMenus:emptyItem();
-	MenuItemConfig is lineNumsItem: SpecEditMenus:emptyItem();
-	MenuItemConfig is monospaceItem: SpecEditMenus:emptyItem();
-	MenuItemConfig is fileTreeItem: SpecEditMenus:emptyItem();
+	MenuEntry is saveItem: SpecEditMenus:emptyItem();
+	MenuEntry is saveAsItem: SpecEditMenus:emptyItem();
+	MenuEntry is undoItem: SpecEditMenus:emptyItem();
+	MenuEntry is redoItem: SpecEditMenus:emptyItem();
+	MenuEntry is undoHistoryItem: SpecEditMenus:emptyItem();
+	MenuEntry is cutItem: SpecEditMenus:emptyItem();
+	MenuEntry is copyItem: SpecEditMenus:emptyItem();
+	MenuEntry is pasteItem: SpecEditMenus:emptyItem();
+	MenuEntry is selectAllItem: SpecEditMenus:emptyItem();
+	MenuEntry is wrapItem: SpecEditMenus:emptyItem();
+	MenuEntry is lineNumsItem: SpecEditMenus:emptyItem();
+	MenuEntry is monospaceItem: SpecEditMenus:emptyItem();
+	MenuEntry is fileTreeItem: SpecEditMenus:emptyItem();
 
 	Function is undoHandler: local Function(){};
 	Function is redoHandler: local Function(){};
@@ -92,7 +88,6 @@ Class of BaseViewModel is EditorViewModel{
 	## Initializes ViewModel state, loads user settings defaults, and builds the menu toolbar.
 	replace Function is init(){
 		:icons: EditorIcons();
-		:contextMenu: MenuContext();
 		:model: EditorModel(documentName: SpecEditStrings:UNTITLED);
 		:documents: Array();
 		:activeDocIdx: -1;
@@ -107,7 +102,7 @@ Class of BaseViewModel is EditorViewModel{
 		monospaceEnabled: BoolEmitter(initial: settingsVm:model:defaultMonospace);
 		fileTreeEnabled: BoolEmitter(initial: settingsVm:model:defaultShowFileTree);
 		title: TextEmitter(initial: :computeTitle());
-		toolbarConfig: :buildToolbarConfig();
+		:menuBarMenus: :buildMenuBarMenus();
 		:refreshMenuStates();
 	}
 
@@ -128,10 +123,8 @@ Class of BaseViewModel is EditorViewModel{
 		return SpecEditStrings:baseName(path: path, fallback: SpecEditStrings:UNTITLED);
 	}
 
-	## Binds the workspace [FileTree] so dirty file markers stay synchronized.
-	##
-	## @param tree: Workspace [FileTree] widget.
-	Function is bindFileTree(FileTree is tree){
+	## Binds the workspace [FileTreeView] so dirty file markers stay synchronized.
+	Function is bindFileTree(FileTreeView is tree){
 		:boundFileTree: tree;
 		:hasBoundFileTree: true;
 		:syncFileTreeDirtyPaths();
@@ -149,14 +142,18 @@ Class of BaseViewModel is EditorViewModel{
 	}
 
 	local Function is syncTabs(){
-		if({ !hasBoundTabBar }, { return; });
-		local Array of TabItemConfig is items: Array();
-		times(count: documents:length(), worker: local Function(Int is i){
-			local EditorModel is d: documents:get(index: i);
-			local String is tid: if({ d:filePath != '' }, { d:filePath }, { SpecEditStrings:UNTITLED . ':' . i });
-			items:add(item: TabItemConfig(id: tid, label: d:documentName, closable: true, dirty: d:dirty));
+		if({ !:hasBoundTabBar }, { return; });
+		local Array of String is labels: Array();
+		times(count: :documents:length(), worker: local Function(Int is i){
+			local EditorModel is d: :documents:get(index: i);
+			local String is lbl: if({ d:dirty }, { '* ' . d:documentName }, { d:documentName });
+			labels:add(item: lbl);
 		});
-		boundTabBar:setTabs(tabs: items, activeIndex: activeDocIdx);
+		:boundTabBar:tabs: labels;
+		if({ :activeDocIdx >= 0 && :activeDocIdx < labels:length() }, {
+			:boundTabBar:setSelectedIndex(idx: :activeDocIdx);
+		});
+		:boundTabBar:markLayoutDirty();
 	}
 
 	local Function is syncSyntaxState(){
@@ -210,33 +207,79 @@ Class of BaseViewModel is EditorViewModel{
 	## @param x: Pointer X coordinate.
 	## @param y: Pointer Y coordinate.
 	Function is showSyntaxMenu(Int is x, Int is y){
-		if({ !:hasOpenDocument() || !hasBoundCodeEditor }, { return; });
-		local Highlighter is detected: boundCodeEditor:highlighterFor(langOverride: '', path: model:filePath);
-		local String is curOverride: model:languageOverride;
-		local Array of MenuItemConfig is items: Array();
+		if({ !:hasOpenDocument() || !:hasBoundCodeEditor }, { return; });
+		local Highlighter is detected: :boundCodeEditor:highlighterFor(langOverride: '', path: :model:filePath);
+		local String is curOverride: :model:languageOverride;
+		local Array of MenuEntry is items: Array();
 		items:add(item: SpecEditMenus:radio(
-			id: SpecEditStrings:SYNTAX_MENU_AUTO_ID,
 			label: SpecEditStrings:SYNTAX_AUTO_PREFIX . detected:displayName() . SpecEditStrings:SYNTAX_AUTO_SUFFIX,
 			checked: (curOverride == ''),
-			onClick: local Function(){ :setDocumentLanguage(langId: ''); }
+			onSelect: local Function(){ :setDocumentLanguage(langId: ''); }
 		));
 		items:add(item: SpecEditMenus:radio(
-			id: SpecEditStrings:SYNTAX_MENU_PLAIN_ID,
 			label: SpecEditStrings:SYNTAX_PLAIN_LABEL,
 			checked: (curOverride == SpecEditStrings:SYNTAX_PLAIN_ID),
-			onClick: local Function(){ :setDocumentLanguage(langId: SpecEditStrings:SYNTAX_PLAIN_ID); }
+			onSelect: local Function(){ :setDocumentLanguage(langId: SpecEditStrings:SYNTAX_PLAIN_ID); }
 		));
-		local Array of Highlighter is registered: boundCodeEditor:registeredHighlighters();
+		local Array of Highlighter is registered: :boundCodeEditor:registeredHighlighters();
 		registered:each(action: local Function(Highlighter is h){
 			local String is lid: h:languageId();
 			items:add(item: SpecEditMenus:radio(
-				id: SpecEditStrings:SYNTAX_MENU_PREFIX . lid,
 				label: h:displayName(),
 				checked: (curOverride == lid),
-				onClick: local Function(){ :setDocumentLanguage(langId: lid); }
+				onSelect: local Function(){ :setDocumentLanguage(langId: lid); }
 			));
 		});
-		contextMenu:open(x: x, y: y, items: items);
+		local Function is cb: :onContextMenu;
+		cb(x, y, items);
+	}
+
+	## Returns display labels for the syntax-language [SelectDropdown].
+	Function of Array of String is syntaxOptionLabels(){
+		local Array of String is out: Array();
+		if({ !:hasOpenDocument() || !:hasBoundCodeEditor }, { return out; });
+		local Highlighter is detected: :boundCodeEditor:highlighterFor(langOverride: '', path: :model:filePath);
+		out:add(item: SpecEditStrings:SYNTAX_AUTO_PREFIX . detected:displayName() . SpecEditStrings:SYNTAX_AUTO_SUFFIX);
+		out:add(item: SpecEditStrings:SYNTAX_PLAIN_LABEL);
+		local Array of Highlighter is registered: :boundCodeEditor:registeredHighlighters();
+		registered:each(action: local Function(Highlighter is h){
+			out:add(item: h:displayName());
+		});
+		return out;
+	}
+
+	## Returns language IDs corresponding to [syntaxOptionLabels].
+	Function of Array of String is syntaxOptionIds(){
+		local Array of String is out: Array();
+		if({ !:hasOpenDocument() || !:hasBoundCodeEditor }, { return out; });
+		out:add(item: '');
+		out:add(item: SpecEditStrings:SYNTAX_PLAIN_ID);
+		local Array of Highlighter is registered: :boundCodeEditor:registeredHighlighters();
+		registered:each(action: local Function(Highlighter is h){
+			out:add(item: h:languageId());
+		});
+		return out;
+	}
+
+	## Returns the selected option index in [syntaxOptionLabels] for the active document.
+	Function of Int is syntaxSelectedIndex(){
+		if({ !:hasOpenDocument() }, { return 0; });
+		local Array of String is ids: :syntaxOptionIds();
+		local String is cur: :model:languageOverride;
+		local Int is i: 0;
+		while({ i < ids:length() }, {
+			if({ ids:get(index: i) == cur }, { return i; });
+			i: i + 1;
+		});
+		return 0;
+	}
+
+	## Selects a syntax-language override by [SelectDropdown] index.
+	Function is selectSyntaxByIndex(Int is idx){
+		local Array of String is ids: :syntaxOptionIds();
+		if({ idx >= 0 && idx < ids:length() }, {
+			:setDocumentLanguage(langId: ids:get(index: idx));
+		});
 	}
 
 	local Function is activateDocument(Int is idx){
@@ -277,8 +320,8 @@ Class of BaseViewModel is EditorViewModel{
 		local Boolean is hasRedo: if({ writable }, { redoQ() }, { false });
 		local Boolean is hasSel: if({ hasDoc }, { copyQ() }, { false });
 		local Boolean is hasClip: if({ writable }, { pasteQ() }, { false });
-		editMenu:visible: hasDoc;
-		viewMenu:visible: hasDoc;
+		:editMenu:enabled: hasDoc;
+		:viewMenu:enabled: hasDoc;
 		saveItem:enabled: hasDoc && model:dirty;
 		saveAsItem:enabled: hasDoc;
 		undoItem:enabled: hasUndo;
@@ -300,95 +343,83 @@ Class of BaseViewModel is EditorViewModel{
 		:syncTabs();
 	}
 
-	local Function of ToolbarConfig is buildToolbarConfig(){
-		saveItem: SpecEditMenus:save(
-			iconSvg: icons:fileSave,
-			onClick: local Function(){ :requestSave(); }
+	local Function of Array of MenuEntry is buildMenuBarMenus(){
+		:saveItem: SpecEditMenus:save(
+			onSelect: local Function(){ :requestSave(); }
 		);
-		saveAsItem: SpecEditMenus:saveAs(
-			iconSvg: icons:fileSaveAs,
-			onClick: local Function(){ :requestSaveAs(); }
+		:saveAsItem: SpecEditMenus:saveAs(
+			onSelect: local Function(){ :requestSaveAs(); }
 		);
-		undoItem: SpecEditMenus:undo(
-			onClick: local Function(){ :requestUndo(); }
+		:undoItem: SpecEditMenus:undo(
+			onSelect: local Function(){ :requestUndo(); }
 		);
-		redoItem: SpecEditMenus:redo(
-			onClick: local Function(){ :requestRedo(); }
+		:redoItem: SpecEditMenus:redo(
+			onSelect: local Function(){ :requestRedo(); }
 		);
-		undoHistoryItem: SpecEditMenus:undoHistory(
-			checked: undoHistoryOpen,
-			onClick: local Function(){ :requestUndoHistory(); }
+		:undoHistoryItem: SpecEditMenus:undoHistory(
+			checked: :undoHistoryOpen,
+			onSelect: local Function(){ :requestUndoHistory(); }
 		);
-		copyItem: SpecEditMenus:copy(
-			iconSvg: icons:editCopy,
-			onClick: local Function(){ :requestCopy(); }
+		:copyItem: SpecEditMenus:copy(
+			onSelect: local Function(){ :requestCopy(); }
 		);
-		cutItem: SpecEditMenus:cut(
-			iconSvg: icons:editCut,
-			onClick: local Function(){ :requestCut(); }
+		:cutItem: SpecEditMenus:cut(
+			onSelect: local Function(){ :requestCut(); }
 		);
-		pasteItem: SpecEditMenus:paste(
-			iconSvg: icons:editPaste,
-			onClick: local Function(){ :requestPaste(); }
+		:pasteItem: SpecEditMenus:paste(
+			onSelect: local Function(){ :requestPaste(); }
 		);
-		selectAllItem: SpecEditMenus:selectAll(
-			iconSvg: icons:editSelectAll,
-			onClick: local Function(){ :requestSelectAll(); }
+		:selectAllItem: SpecEditMenus:selectAll(
+			onSelect: local Function(){ :requestSelectAll(); }
 		);
-		wrapItem: SpecEditMenus:wrap(
-			checked: wrapEnabled:current(),
-			onClick: local Function(){ :toggleWrap(); }
+		:wrapItem: SpecEditMenus:wrap(
+			checked: :wrapEnabled:current(),
+			onSelect: local Function(){ :toggleWrap(); }
 		);
-		lineNumsItem: SpecEditMenus:lineNums(
-			checked: lineNumbersEnabled:current(),
-			onClick: local Function(){ :toggleLineNumbers(); }
+		:lineNumsItem: SpecEditMenus:lineNums(
+			checked: :lineNumbersEnabled:current(),
+			onSelect: local Function(){ :toggleLineNumbers(); }
 		);
-		monospaceItem: SpecEditMenus:monospace(
-			checked: monospaceEnabled:current(),
-			onClick: local Function(){ :toggleMonospace(); }
+		:monospaceItem: SpecEditMenus:monospace(
+			checked: :monospaceEnabled:current(),
+			onSelect: local Function(){ :toggleMonospace(); }
 		);
-		fileTreeItem: SpecEditMenus:fileTree(
-			checked: fileTreeEnabled:current(),
-			onClick: local Function(){ :toggleFileTree(); }
+		:fileTreeItem: SpecEditMenus:fileTree(
+			checked: :fileTreeEnabled:current(),
+			onSelect: local Function(){ :toggleFileTree(); }
 		);
 
 		:editMenu: SpecEditMenus:editMenu(
-			visible: :hasOpenDocument(),
-			undoItem: undoItem,
-			redoItem: redoItem,
-			undoHistoryItem: undoHistoryItem,
-			copyItem: copyItem,
-			cutItem: cutItem,
-			pasteItem: pasteItem,
-			selectAllItem: selectAllItem
+			undoItem: :undoItem,
+			redoItem: :redoItem,
+			undoHistoryItem: :undoHistoryItem,
+			copyItem: :copyItem,
+			cutItem: :cutItem,
+			pasteItem: :pasteItem,
+			selectAllItem: :selectAllItem
 		);
 		:viewMenu: SpecEditMenus:viewMenu(
-			visible: :hasOpenDocument(),
-			wrapItem: wrapItem,
-			lineNumsItem: lineNumsItem,
-			monospaceItem: monospaceItem,
-			fileTreeItem: fileTreeItem
+			wrapItem: :wrapItem,
+			lineNumsItem: :lineNumsItem,
+			monospaceItem: :monospaceItem,
+			fileTreeItem: :fileTreeItem
 		);
 
-		return SpecEditMenus:toolbar(
-			menus: Array([
-				SpecEditMenus:fileMenu(
-					icons: icons,
-					saveItem: saveItem,
-					saveAsItem: saveAsItem,
-					onNew: local Function(){ :newDocument(); },
-					onOpen: local Function(){ :requestOpen(); },
-					onSettings: local Function(){ settingsVm:openSettings(); },
-					onQuit: local Function(){ :requestQuit(); }
-				),
-				editMenu,
-				viewMenu,
-				SpecEditMenus:helpMenu(
-					icons: icons,
-					onAbout: local Function(){ :requestAbout(); }
-				)
-			])
-		);
+		return Array([
+			SpecEditMenus:fileMenu(
+				saveItem: :saveItem,
+				saveAsItem: :saveAsItem,
+				onNew: local Function(){ :newDocument(); },
+				onOpen: local Function(){ :requestOpen(); },
+				onSettings: local Function(){ :settingsVm:openSettings(); },
+				onQuit: local Function(){ :requestQuit(); }
+			),
+			:editMenu,
+			:viewMenu,
+			SpecEditMenus:helpMenu(
+				onAbout: local Function(){ :requestAbout(); }
+			)
+		]);
 	}
 
 	## Opens a fresh untitled document tab and switches to the Files workspace route.
@@ -670,30 +701,29 @@ Class of BaseViewModel is EditorViewModel{
 	## @param x: Pointer X coordinate.
 	## @param y: Pointer Y coordinate.
 	Function is showTabContextMenu(Int is index, Int is x, Int is y){
-		local Array of MenuItemConfig is items: Array([
-			SpecEditMenus:closeOthers(enabled: documents:length() > 1, onClick: local Function(){ :closeOtherTabs(keepIndex: index); }),
-			SpecEditMenus:closeAll(enabled: documents:length() > 0, onClick: local Function(){ :closeAllTabs(); })
+		local Array of MenuEntry is items: Array([
+			SpecEditMenus:closeOthers(enabled: :documents:length() > 1, onSelect: local Function(){ :closeOtherTabs(keepIndex: index); }),
+			SpecEditMenus:closeAll(enabled: :documents:length() > 0, onSelect: local Function(){ :closeAllTabs(); })
 		]);
-		contextMenu:open(x: x, y: y, items: items);
+		local Function is cb: :onContextMenu;
+		cb(x, y, items);
 	}
 
-	## Opens the editor body right-click context menu (Cut/Copy/Paste/Select All) at ([x], [y]).
-	##
-	## @param x: Pointer X coordinate.
-	## @param y: Pointer Y coordinate.
+	## Opens the editor body right-click context menu (Cut/Copy/Paste) at ([x], [y]).
 	Function is showEditorContextMenu(Int is x, Int is y){
 		local Boolean is hasDoc: :hasOpenDocument();
-		local Boolean is writable: hasDoc && !model:readOnly;
-		local Function is copyQ: canCopyHandler;
-		local Function is pasteQ: canPasteHandler;
+		local Boolean is writable: hasDoc && !:model:readOnly;
+		local Function is copyQ: :canCopyHandler;
+		local Function is pasteQ: :canPasteHandler;
 		local Boolean is hasSel: if({ hasDoc }, { copyQ() }, { false });
 		local Boolean is hasClip: if({ writable }, { pasteQ() }, { false });
-		local Array of MenuItemConfig is items: Array([
-			SpecEditMenus:cut(iconSvg: icons:editCut, enabled: hasSel && writable, onClick: local Function(){ :requestCut(); }),
-			SpecEditMenus:copy(iconSvg: icons:editCopy, enabled: hasSel, onClick: local Function(){ :requestCopy(); }),
-			SpecEditMenus:paste(iconSvg: icons:editPaste, enabled: hasClip, onClick: local Function(){ :requestPaste(); })
+		local Array of MenuEntry is items: Array([
+			SpecEditMenus:cut(enabled: hasSel && writable, onSelect: local Function(){ :requestCut(); }),
+			SpecEditMenus:copy(enabled: hasSel, onSelect: local Function(){ :requestCopy(); }),
+			SpecEditMenus:paste(enabled: hasClip, onSelect: local Function(){ :requestPaste(); })
 		]);
-		contextMenu:open(x: x, y: y, items: items);
+		local Function is cb: :onContextMenu;
+		cb(x, y, items);
 	}
 
 	## Syncs edited buffer text from the editor view into the active [EditorModel] and marks it dirty.

@@ -1,14 +1,17 @@
 #! Package base:scrap
-#! Mouse-follow container primitive (`SewNode`) that tracks pointer position inside its bounds and paints an optional follower badge.
+#! Mouse-follow container primitive (`Node`) that tracks pointer position inside its bounds and paints an optional crosshair and follower badge.
 
-Class of SingleChildNode is MouseFollow{
+Class of Node is MouseFollow{
 	replace [String] is namespace: ['base', 'scrap'];
 
 	merge [[String]] is using: [
-		['base', 'sew', SingleChildNode],
-		['base', 'fabric', FillStyle]
+		['base', 'suit', InputEvent],
+		['base', 'fabric', DrawContext],
+		['base', 'suit', 'layout', [Node, Size, Rect, Constraints]],
+		['base', 'scrap', ParsedEvent]
 	];
 
+	Node is child: Node();
 	String is badgeText: '';
 	Boolean is showCrosshair: false;
 	Function is onFollow: local Function(Int is _x, Int is _y){};
@@ -18,7 +21,7 @@ Class of SingleChildNode is MouseFollow{
 	Int is followY: -1;
 
 	replace Function is init(
-		SewNode is child: SewNode(),
+		Node is child: Node(),
 		String is badgeText: '',
 		Boolean is showCrosshair: false,
 		Function is onFollow: local Function(Int is _x, Int is _y){}
@@ -27,78 +30,76 @@ Class of SingleChildNode is MouseFollow{
 		:badgeText: badgeText;
 		:showCrosshair: showCrosshair;
 		:onFollow: onFollow;
+		:addChild(child: child);
+	}
+
+	replace Function of Size is onMeasure(Constraints is c){
+		local Size is cs: :child:measure(c: c);
+		return Size(width: c:clampW(w: cs:width), height: c:clampH(h: cs:height));
+	}
+
+	replace Function is onArrange(Rect is bounds){
+		:child:arrange(bounds: bounds);
 	}
 
 	replace Function is paint(DrawContext is ctx){
-		local Rect is b: bounds();
-		if({ b:width <= 0 || b:height <= 0 }, { return; });
-		child:paint(ctx: ctx);
-		if({ inside && followX >= b:x && followY >= b:y }, {
-			if({ showCrosshair }, {
-				local Int is linePx: activeTheme:linePx(scaleFactor: activeScale:factor);
-				ctx:fillRect(x: followX, y: b:y, w: linePx, h: b:height, color: activeTheme:accentSubtle(alpha: 0.45));
-				ctx:fillRect(x: b:x, y: followY, w: b:width, h: linePx, color: activeTheme:accentSubtle(alpha: 0.45));
+		if({ !:visible }, { return; });
+		local Int is i: 0;
+		while({ i < :children:length() }, {
+			:children:get(index: i):paint(ctx: ctx);
+			i: i + 1;
+		});
+		if({ :inside && :followX >= :bounds:x && :followY >= :bounds:y }, {
+			local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
+			local Float is sf: :activeScale:factor * uiSf;
+			if({ :showCrosshair }, {
+				local Int is linePx: :px(pt: (:activeTheme:sizes:baseTextPt * 0.1) * uiSf);
+				if({ linePx < 1 }, { linePx: 1; });
+				local Int is crossCol: :activeTheme:accent:resolvedBackground():fill:baseColorA():withAlpha(a: 0.45):toArgb();
+				ctx:fillRect(x: :followX, y: :bounds:y, w: linePx, h: :bounds:height, color: crossCol);
+				ctx:fillRect(x: :bounds:x, y: :followY, w: :bounds:width, h: linePx, color: crossCol);
 			});
-			if({ badgeText != '' }, {
-				local Int is fpx: activeScale:px(pt: activeTheme:baseTextPt);
+			if({ :badgeText != '' }, {
+				local Int is fpx: :px(pt: :activeTheme:sizes:baseTextPt * uiSf);
 				if({ fpx < 10 }, { fpx: 10; });
-				local Int is padX: activeScale:px(pt: activeTheme:paddingPt);
-				local Int is padY: activeScale:px(pt: activeTheme:paddingSmallPt);
-				local Int is tw: ctx:measureTextWidth(text: badgeText, pixelHeight: fpx);
-				local Int is th: ctx:measureTextHeight(pixelHeight: fpx);
+				local Int is padX: :px(pt: :activeTheme:sizes:controlPaddingPt * uiSf);
+				local Int is padY: :px(pt: :activeTheme:sizes:compactControlPaddingPt * uiSf);
+				local Int is tw: DrawContext:measureWidth(text: :badgeText, pixelHeight: fpx);
+				local Int is th: DrawContext:measureHeight(pixelHeight: fpx);
 				local Int is bw: tw + padX * 2;
 				local Int is bh: th + padY * 2;
-				local Int is bx: followX + activeScale:px(pt: 10.0);
-				local Int is by: followY + activeScale:px(pt: 12.0);
-				if({ bx + bw > b:x + b:width - 2 }, { bx: b:x + b:width - bw - 2; });
-				if({ by + bh > b:y + b:height - 2 }, { by: followY - bh - activeScale:px(pt: 6.0); });
-				if({ bx < b:x + 2 }, { bx: b:x + 2; });
-				if({ by < b:y + 2 }, { by: b:y + 2; });
-				local Int is btnPx: activeTheme:buttonBorderPx(scaleFactor: activeScale:factor);
-				local Int is radPx: activeScale:px(pt: activeTheme:buttonCornerRadiusPt);
-				ctx:drawStyledBoxFill(
-					x: bx, y: by, w: bw, h: bh,
-					fill: activeTheme:resolveButtonFill(enabled: true, selected: false, hovered: false),
-					borderColor: activeTheme:panelBorderColorArgb(), thickness: btnPx, radius: radPx, style: activeTheme:buttonBorderStyle
-				);
-				ctx:drawText(x: bx + padX, y: by + padY, text: badgeText, color: activeTheme:textPrimary, pixelHeight: fpx);
+				local Int is bx: :followX + :px(pt: :activeTheme:sizes:baseTextPt * uiSf);
+				local Int is by: :followY + :px(pt: (:activeTheme:sizes:baseTextPt * 1.2) * uiSf);
+				if({ bx + bw > :bounds:x + :bounds:width - 2 }, { bx: :bounds:x + :bounds:width - bw - 2; });
+				if({ by + bh > :bounds:y + :bounds:height - 2 }, { by: :followY - bh - :px(pt: :activeTheme:sizes:containerSpacingPt * uiSf); });
+				if({ bx < :bounds:x + 2 }, { bx: :bounds:x + 2; });
+				if({ by < :bounds:y + 2 }, { by: :bounds:y + 2; });
+				:activeTheme:button:render(ctx: ctx, x: bx, y: by, w: bw, h: bh, scaleFactor: sf);
+				local Int is fg: :activeTheme:foreground:background:fill:baseColorA():toArgb();
+				ctx:drawText(x: bx + padX, y: by + padY, text: :badgeText, color: fg, pixelHeight: fpx);
 			});
 		});
 	}
 
-	replace Function of Boolean is onPointerMove(Int is x, Int is y){
-		local Boolean is over: :containsPoint(x: x, y: y);
-		local Boolean is childChanged: child:onPointerMove(x: x, y: y);
-		if({ over }, {
-			local Boolean is moved: (!inside) || (followX != x) || (followY != y);
-			:inside: true;
-			:followX: x;
-			:followY: y;
-			if({ moved }, {
-				local Function is cb: onFollow;
-				cb(x - bounds():x, y - bounds():y);
-				invalidate();
-				return true;
+	replace Function of Boolean is onEvent(InputEvent is ev){
+		if({ !:visible }, { return false; });
+		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
+		local Boolean is childHandled: :child:onEvent(ev: ev);
+		if({ pe:kind == 1 }, {
+			local Boolean is over: :containsPoint(x: pe:x, y: pe:y);
+			if({ over }, {
+				local Boolean is moved: (!:inside) || (:followX != pe:x) || (:followY != pe:y);
+				:inside: true;
+				:followX: pe:x;
+				:followY: pe:y;
+				if({ moved }, {
+					local Function is cb: :onFollow;
+					cb(pe:x - :bounds:x, pe:y - :bounds:y);
+				});
+			}, {
+				:inside: false;
 			});
-			return childChanged;
 		});
-		if({ inside }, {
-			:inside: false;
-			invalidate();
-			return true;
-		});
-		return childChanged;
-	}
-
-	replace Function is clearHover(){
-		if({ inside }, {
-			:inside: false;
-			invalidate();
-		});
-		child:clearHover();
-	}
-
-	replace Function of Boolean is onPointerClickMod(Int is x, Int is y, Int is mods: 0){
-		return child:onPointerClickMod(x: x, y: y, mods: mods);
+		return childHandled;
 	}
 }

@@ -5,9 +5,9 @@ Class of BaseView is ThemeScaleSection{
 	replace [String] is namespace: ['specedit', 'view', 'settings'];
 
 	merge [[String]] is using: [
-		['base', 'sew', Grid],
-		['base', 'scrap', [Frame, SectionH]],
-		['base', 'fabric', [Theme, ThemePreset]],
+		['base', 'suit', 'layout', [Node, Column, Grid]],
+		['base', 'scrap', [Panel, SectionH]],
+		['base', 'fabric', ThemePreset],
 		['specedit', 'view', BaseView],
 		['specedit', 'viewmodel', SettingsViewModel]
 	];
@@ -17,17 +17,22 @@ Class of BaseView is ThemeScaleSection{
 	SectionH is zoomSection: SectionH();
 	Array of Int is zoomValues: SpecEditNumerics:zoomPresets();
 
-	## Initializes the Theme & Scale section with [vm].
-	##
-	## @param vm: Parent [SettingsViewModel].
 	replace Function is init(SettingsViewModel is vm){
 		:vm: vm;
 		:themeSection: SectionH();
 		:zoomSection: SectionH();
 	}
 
+	local Function of Array of ThemePreset is allPresets(){
+		return Array([ThemePreset:LIGHT, ThemePreset:DARK]);
+	}
+
+	local Function of String is labelOfPreset(ThemePreset is p){
+		return if({ p == ThemePreset:DARK }, { 'Dark' }, { 'Light' });
+	}
+
 	local Function of Int is presetIndex(ThemePreset is preset){
-		local Array of ThemePreset is presets: Theme:presets();
+		local Array of ThemePreset is presets: :allPresets();
 		local Int is i: 0;
 		while({ i < presets:length() }, {
 			if({ presets:get(index: i) == preset }, { return i; });
@@ -38,74 +43,72 @@ Class of BaseView is ThemeScaleSection{
 
 	local Function of Int is zoomIndex(Int is pct){
 		local Int is i: 0;
-		while({ i < zoomValues:length() }, {
-			if({ zoomValues:get(index: i) == pct }, { return i; });
+		while({ i < :zoomValues:length() }, {
+			if({ :zoomValues:get(index: i) == pct }, { return i; });
 			i: i + 1;
 		});
 		return SpecEditNumerics:DEFAULT_ZOOM_PRESET_IDX;
 	}
 
-	## Builds the Theme & Scale frame with theme preset and UI zoom segmented controls.
-	##
-	## @return: Configured [Frame] node.
-	Function of SewNode is build(){
-		local Array of ThemePreset is presets: Theme:presets();
+	Function of Node is build(){
+		local Array of ThemePreset is presets: :allPresets();
 		local Array of String is themeLabels: Array();
 		presets:each(action: local Function(ThemePreset is p){
-			themeLabels:add(item: Theme:presetLabel(preset: p));
+			themeLabels:add(item: :labelOfPreset(p: p));
 		});
 		:themeSection: SectionH(
 			segmented: true,
 			options: themeLabels,
-			selectedIndex: :presetIndex(preset: vm:model:themePreset),
-			itemMinWidthPt: SpecEditNumerics:THEME_OPT_MIN_WIDTH_PT,
+			selectedIndex: :presetIndex(preset: :vm:model:themePreset),
 			onSelect: local Function(Int is idx){
-				local Array of ThemePreset is ps: Theme:presets();
+				local Array of ThemePreset is ps: :allPresets();
 				if({ idx >= 0 && idx < ps:length() }, {
-					vm:selectTheme(preset: ps:get(index: idx));
+					:vm:selectTheme(preset: ps:get(index: idx));
 				});
 			}
 		);
 
 		local Array of String is zoomLabels: Array();
-		zoomValues:each(action: local Function(Int is z){
+		:zoomValues:each(action: local Function(Int is z){
 			zoomLabels:add(item: (z as String) . SpecEditStrings:UNIT_PERCENT);
 		});
 		:zoomSection: SectionH(
 			segmented: true,
 			options: zoomLabels,
-			selectedIndex: :zoomIndex(pct: vm:model:uiZoomPct),
-			itemMinWidthPt: SpecEditNumerics:ZOOM_OPT_MIN_WIDTH_PT,
+			selectedIndex: :zoomIndex(pct: :vm:model:uiZoomPct),
 			onSelect: local Function(Int is idx){
-				if({ idx >= 0 && idx < zoomValues:length() }, {
-					vm:selectZoomPct(pct: zoomValues:get(index: idx));
+				if({ idx >= 0 && idx < :zoomValues:length() }, {
+					:vm:selectZoomPct(pct: :zoomValues:get(index: idx));
 				});
 			}
 		);
 
 		:sync();
 
-		return Frame(
-			title: SpecEditStrings:SECTION_THEME_SCALE,
-			fillBg: true,
-			child: Grid(
-				columns: 2,
-				colGapPt: SpecEditNumerics:GRID_COL_GAP_PT,
-				rowGapPt: SpecEditNumerics:GRID_ROW_GAP_PT,
-				flexCols: Array([true, false]),
-				children: Array([
-					:settingLabel(title: SpecEditStrings:LABEL_COLOR_THEME, subtitle: SpecEditStrings:DESC_COLOR_THEME),
-					themeSection,
-					:settingLabel(title: SpecEditStrings:LABEL_UI_ZOOM, subtitle: SpecEditStrings:DESC_UI_ZOOM),
-					zoomSection
-				])
-			)
-		);
+		Column(
+			gapPt: 6.0,
+			children: Array([
+				Label(text: SpecEditStrings:SECTION_THEME_SCALE, bold: true),
+				Panel(
+					child: Grid(
+						columns: 2,
+						colGapPt: SpecEditNumerics:GRID_COL_GAP_PT,
+						rowGapPt: SpecEditNumerics:GRID_ROW_GAP_PT,
+						fitColumns: true,
+						children: Array([
+							:settingLabel(title: SpecEditStrings:LABEL_COLOR_THEME, subtitle: SpecEditStrings:DESC_COLOR_THEME),
+							:themeSection,
+							:settingLabel(title: SpecEditStrings:LABEL_UI_ZOOM, subtitle: SpecEditStrings:DESC_UI_ZOOM),
+							:zoomSection
+						])
+					)
+				)
+			])
+		)
 	}
 
-	## Syncs theme and zoom segmented controls with the current model values.
 	Function is sync(){
-		themeSection:setSelectedIndex(index: :presetIndex(preset: vm:model:themePreset));
-		zoomSection:setSelectedIndex(index: :zoomIndex(pct: vm:model:uiZoomPct));
+		:themeSection:setSelectedIndex(index: :presetIndex(preset: :vm:model:themePreset));
+		:zoomSection:setSelectedIndex(index: :zoomIndex(pct: :vm:model:uiZoomPct));
 	}
 }

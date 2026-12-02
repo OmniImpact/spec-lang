@@ -1,42 +1,38 @@
-#! Package base:wardrobe
+#! Package base:wardrobe:file
 #! Left "Pinned" favorites sidebar widget for [FileDialog], backed by [FilePinnedLocations].
-#! Composes [ScrapButton] items (with an inline Unicode `×` Unpin icon button on user-added pins)
-#! inside a standard [ScrollView], plus right-click [MenuContext] and folder drag-and-drop pinning.
 
-Class of SewNode is FilePinnedPane{
+Class of Node is FilePinnedPane{
 	replace [String] is namespace: ['base', 'wardrobe', 'file'];
 
 	merge [[String]] is using: [
-		['base', 'sew', [SewNode, Column, Row, Padding]],
-		['base', 'scrap', [ScrapButton, ScrapPanel, Label, ScrollView]],
-		['base', 'scrap', 'menu', [MenuItemConfig, MenuContext]],
+		['base', 'suit', InputEvent],
+		['base', 'fabric', [Color, DrawContext]],
+		['base', 'suit', 'layout', [Node, Size, Constraints, Rect, Column, Row, Padding]],
+		['base', 'scrap', [Button, Label, MenuContext, MenuEntry, ParsedEvent, ScrollView]],
 		['base', 'wardrobe', 'file', FilePinnedLocations]
 	];
 
 	FilePinnedLocations is pinned: FilePinnedLocations();
-	MenuContext is contextMenu: MenuContext();
 	String is curDir: '.';
 	Float is widthPt: 132.0;
 	Boolean is dragOver: false;
 
-	Array of ScrapButton is itemButtons: Array();
+	Array of Button is itemButtons: Array();
 	Column is listCol: Column(gapPt: 3.0);
-	ScrollView is listScroll: ScrollView(child: Column());
-	Label is hdrLabel: Label(text: 'Pinned', muted: true);
-	Column is rootCol: Column();
+	ScrollView is listScroll: ScrollView();
+	Label is hdrLabel: Label();
+	Column is rootCol: Column(gapPt: 0.0);
 
 	Function is onSelectPin: local Function(String is _path){};
 	Function is onPinnedChanged: local Function(){};
 
 	replace Function is init(
 		FilePinnedLocations is pinned: FilePinnedLocations(),
-		MenuContext is contextMenu: MenuContext(),
 		Float is widthPt: 132.0,
 		Function is onSelectPin: local Function(String is _path){},
 		Function is onPinnedChanged: local Function(){}
 	){
 		:pinned: pinned;
-		:contextMenu: contextMenu;
 		:widthPt: widthPt;
 		:onSelectPin: onSelectPin;
 		:onPinnedChanged: onPinnedChanged;
@@ -44,257 +40,171 @@ Class of SewNode is FilePinnedPane{
 	}
 
 	Function is rebuildItems(){
+		:clearChildren();
 		:itemButtons: Array();
 		:listCol: Column(gapPt: 3.0);
 		local Int is i: 0;
-		while({ i < pinned:names:length() }, {
+		while({ i < :pinned:names:length() }, {
 			local Int is idx: i;
-			local String is pinName: pinned:names:get(index: idx);
-			local String is pinPath: pinned:paths:get(index: idx);
-			local Boolean is isCur: pinPath == curDir;
-			local Boolean is canUnpin: !pinned:isDefaultAt(index: idx);
+			local String is pinName: :pinned:names:get(index: idx);
+			local String is pinPath: :pinned:paths:get(index: idx);
+			local Boolean is isCur: pinPath == :curDir;
+			local Boolean is canUnpin: !:pinned:isDefaultAt(index: idx);
 
-			local Array of SewNode is rowChildren: Array([
-				Label(text: pinName, ellipsize: true) as SewNode
-			]);
-			local Array of Boolean is rowFlex: Array([true]);
-			if({ canUnpin }, {
-				rowChildren:add(item: ScrapButton(
-					label: String:fromCodePoint(code: 215),
-					compact: true,
-					minWidthPt: 14.0,
-					heightPt: 14.0,
-					tooltip: 'Unpin',
-					onClick: local Function(){
-						if({ pinned:removeAt(index: idx) }, {
-							pinned:save();
-							:rebuildItems();
-							local Function is pcb: onPinnedChanged;
-							pcb();
-							invalidate();
-						});
-					}
-				) as SewNode);
-				rowFlex:add(item: false);
-			});
-
-			local ScrapButton is btn: ScrapButton(
-				hasChild: true,
-				expand: true,
+			local Button is btn: Button(
+				label: pinName,
 				compact: true,
-				heightPt: 20.0,
 				selected: isCur,
-				tooltip: pinPath,
-				child: Padding(
-					left: activeScale:px(pt: 6.0),
-					right: activeScale:px(pt: 3.0),
-					top: 0,
-					bottom: 0,
-					shrinkToChild: false,
-					child: Row(children: rowChildren, flexFlags: rowFlex, gapPt: 4.0)
-				) as SewNode,
 				onClick: local Function(){
-					local Function is cb: onSelectPin;
+					local Function is cb: :onSelectPin;
 					cb(pinPath);
 				}
 			);
+			btn:tooltip: pinPath;
 			:itemButtons:add(item: btn);
-			:listCol:addChild(child: btn as SewNode, expand: false);
+
+			if({ canUnpin }, {
+				local Button is unpinBtn: Button(
+					label: '×',
+					compact: true,
+					padXPt: 3.0,
+					padYPt: 0.0,
+					onClick: local Function(){
+						if({ :pinned:removeAt(index: idx) }, {
+							:pinned:save();
+							:rebuildItems();
+							local Function is pcb: :onPinnedChanged;
+							pcb();
+						});
+					}
+				);
+				unpinBtn:tooltip: 'Unpin';
+				:listCol:addChild(child: Row(gapPt: 2.0, flexFlags: Array([true, false]), children: Array([btn, unpinBtn])));
+			}, {
+				:listCol:addChild(child: btn);
+			});
 			i: i + 1;
 		});
 
-		:listScroll: ScrollView(child: Padding(padPt: 4.0, shrinkToChild: false, child: listCol));
-		:hdrLabel: Label(text: if({ dragOver }, { 'Drop to Pin' }, { 'Pinned' }), muted: !dragOver);
+		:listScroll: ScrollView(child: Padding(all: 4.0, child: :listCol), compact: true, showEndCaps: true, showJumpButtons: true);
+		:hdrLabel: Label(text: if({ :dragOver }, { 'Drop to Pin' }, { 'Pinned' }), muted: !:dragOver, bold: true);
 		:rootCol: Column(
-			children: Array([
-				Padding(left: activeScale:px(pt: 8.0), right: activeScale:px(pt: 6.0), top: activeScale:px(pt: 5.0), bottom: activeScale:px(pt: 4.0), shrinkToChild: false, child: hdrLabel) as SewNode,
-				listScroll as SewNode
-			]),
+			gapPt: 0.0,
 			flexFlags: Array([false, true]),
-			gapPt: 0.0
+			children: Array([
+				Padding(top: 5.0, right: 6.0, bottom: 4.0, left: 8.0, child: :hdrLabel),
+				:listScroll
+			])
 		);
-		:rootCol:applyTheme(theme: activeTheme);
-		:rootCol:setScale(scale: activeScale);
-		if({ dirtyListeners:length() > 0 }, {
-			:rootCol:bindDirty(cb: dirtyListeners:get(index: 0));
-		});
-		invalidate();
+		:addChild(child: :rootCol);
+		:rootCol:applyTheme(theme: :activeTheme);
+		:rootCol:setScale(scale: :activeScale);
+		:markLayoutDirty();
 	}
 
 	Function is setCurDir(String is path){
-		if({ curDir != path }, {
+		if({ :curDir != path }, {
 			:curDir: path;
 			local Int is i: 0;
-			while({ i < itemButtons:length() && i < pinned:paths:length() }, {
-				itemButtons:get(index: i):setSelected(next: pinned:paths:get(index: i) == curDir);
+			while({ i < :itemButtons:length() && i < :pinned:paths:length() }, {
+				:itemButtons:get(index: i):selected: (:pinned:paths:get(index: i) == :curDir);
 				i: i + 1;
 			});
-			invalidate();
+			:markLayoutDirty();
 		});
 	}
 
 	Function is setDragOver(Boolean is over){
-		if({ dragOver != over }, {
+		if({ :dragOver != over }, {
 			:dragOver: over;
-			:hdrLabel:text: if({ dragOver }, { 'Drop to Pin' }, { 'Pinned' });
-			:hdrLabel:muted: !dragOver;
-			invalidate();
+			:hdrLabel:setText(next: if({ :dragOver }, { 'Drop to Pin' }, { 'Pinned' }));
+			:hdrLabel:muted: !:dragOver;
 		});
 	}
 
 	Function of Boolean is hasPoint(Int is x, Int is y){
-		local Rect is b: bounds();
-		return x >= b:x && x < b:x + b:width && y >= b:y && y < b:y + b:height;
+		return :containsPoint(x: x, y: y);
 	}
 
-	replace Function is applyTheme(Theme is theme){
-		:activeTheme: theme;
-		rootCol:applyTheme(theme: theme);
-	}
-
-	replace Function is setScale(Scale is scale){
-		:activeScale: scale;
-		rootCol:setScale(scale: scale);
-	}
-
-	replace Function is bindDirty(Function is cb){
-		:dirtyListeners: Array([cb]);
-		rootCol:bindDirty(cb: cb);
-	}
-
-	replace Function of Size is measure(Constraints is c){
-		local Int is w: if({ c:maxW < 100000 }, { c:maxW }, { activeScale:px(pt: widthPt) });
-		local Int is h: if({ c:maxH >= 100000 }, { activeScale:px(pt: 260.0) }, { c:maxH });
+	replace Function of Size is onMeasure(Constraints is c){
+		local Int is w: if({ c:maxW < 100000 }, { c:maxW }, { :px(pt: :widthPt * :activeTheme:sizes:uiScaleFactor) });
+		local Int is h: if({ c:maxH >= 100000 }, { :px(pt: 260.0 * :activeTheme:sizes:uiScaleFactor) }, { c:maxH });
 		local Int is outW: c:clampW(w: w);
 		local Int is outH: c:clampH(h: h);
 		if({ outW > 0 && outH > 0 }, {
-			rootCol:measure(c: Constraints(minW: outW, maxW: outW, minH: 0, maxH: outH));
+			:rootCol:measure(c: Constraints(minW: outW, maxW: outW, minH: 0, maxH: outH));
 		});
-		desiredSize: Size(width: outW, height: outH);
-		return desiredSize;
+		return Size(width: outW, height: outH);
 	}
 
-	replace Function is arrange(Rect is bounds){
-		layoutBounds: bounds;
-		local Int is linePx: activeTheme:borderPx(scaleFactor: activeScale:factor);
+	replace Function is onArrange(Rect is bounds){
+		local Int is linePx: :px(pt: 1.0 * :activeTheme:sizes:uiScaleFactor);
+		if({ linePx < 1 }, { linePx: 1; });
 		local Int is cw: if({ bounds:width > linePx }, { bounds:width - linePx }, { bounds:width });
-		rootCol:measure(c: Constraints(minW: cw, maxW: cw, minH: 0, maxH: bounds:height));
-		rootCol:arrange(bounds: Rect(x: bounds:x, y: bounds:y, width: cw, height: bounds:height));
+		:rootCol:measure(c: Constraints(minW: cw, maxW: cw, minH: 0, maxH: bounds:height));
+		:rootCol:arrange(bounds: Rect(x: bounds:x, y: bounds:y, width: cw, height: bounds:height));
 	}
 
-	replace Function is paint(DrawContext is ctx){
-		local Rect is b: bounds();
-		if({ b:width <= 0 || b:height <= 0 }, { return; });
-		local Int is linePx: activeTheme:borderPx(scaleFactor: activeScale:factor);
-		local Int is bg: if({ dragOver }, { activeTheme:activeBg }, { activeTheme:menuBg });
-		ctx:fillRect(x: b:x, y: b:y, w: b:width, h: b:height, color: bg);
+	replace Function is onPaint(DrawContext is ctx){
+		if({ :bounds:width <= 0 || :bounds:height <= 0 }, { return; });
+		local Int is linePx: :px(pt: 1.0 * :activeTheme:sizes:uiScaleFactor);
+		if({ linePx < 1 }, { linePx: 1; });
+		local Color is baseBg: :activeTheme:panel:background:fill:baseColorA();
+		local Int is bg: if({ :dragOver }, { :activeTheme:effects:active:applyToColor(c: baseBg):toArgb() }, { baseBg:toArgb() });
+		ctx:fillRect(x: :bounds:x, y: :bounds:y, w: :bounds:width, h: :bounds:height, color: bg);
 		if({ linePx > 0 }, {
-			ctx:fillRect(x: b:x + b:width - linePx, y: b:y, w: linePx, h: b:height, color: activeTheme:toolbarBorder);
+			ctx:fillRect(x: :bounds:x + :bounds:width - linePx, y: :bounds:y, w: linePx, h: :bounds:height, color: :activeTheme:panel:edge:color:toArgb());
 		});
-		rootCol:paint(ctx: ctx);
 	}
 
-	replace Function is clearHover(){
-		rootCol:clearHover();
-	}
-
-	replace Function of Boolean is onScroll(Int is deltaY){
-		return rootCol:onScroll(deltaY: deltaY);
-	}
-
-	replace Function of Boolean is onPointerMove(Int is x, Int is y){
-		return rootCol:onPointerMove(x: x, y: y);
-	}
-
-	replace Function of Boolean is onPointerDrag(Int is x, Int is y, Int is mods: 0){
-		return rootCol:onPointerDrag(x: x, y: y, mods: mods);
-	}
-
-	replace Function of Boolean is onPointerUp(Int is x, Int is y){
-		return rootCol:onPointerUp(x: x, y: y);
-	}
-
-	replace Function of Boolean is onPointerClickMod(Int is x, Int is y, Int is mods: 0){
-		return rootCol:onPointerClickMod(x: x, y: y, mods: mods);
-	}
-
-	replace Function of CursorShape is cursorAt(Int is x, Int is y){
-		return rootCol:cursorAt(x: x, y: y);
-	}
-
-	replace Function of String is tooltipAt(Int is x, Int is y){
-		return rootCol:tooltipAt(x: x, y: y);
-	}
-
-	local Function of Int is indexAt(Int is x, Int is y){
-		local Int is i: 0;
-		while({ i < itemButtons:length() }, {
-			local Rect is br: itemButtons:get(index: i):bounds();
-			if({ x >= br:x && x < br:x + br:width && y >= br:y && y < br:y + br:height }, {
-				return i;
-			});
-			i: i + 1;
-		});
-		return -1;
-	}
-
-	Function of Boolean is openContextMenuAt(Int is x, Int is y){
-		local Int is idx: :indexAt(x: x, y: y);
-		if({ idx < 0 }, { return false; });
-		local Int is count: pinned:names:length();
-		local Array of MenuItemConfig is items: Array();
-		items:add(item: MenuItemConfig(
-			id: 'pin_open',
-			label: 'Open',
-			onClick: local Function(){
-				local Function is cb: onSelectPin;
-				cb(pinned:paths:get(index: idx));
-			}
-		));
-		items:add(item: MenuItemConfig(
-			id: 'pin_up',
-			label: 'Move Up',
-			enabled: idx > 0,
-			onClick: local Function(){
-				if({ pinned:move(fromIdx: idx, toIdx: idx - 1) }, {
-					pinned:save();
-					:rebuildItems();
-					local Function is pcb: onPinnedChanged;
-					pcb();
-					invalidate();
-				});
-			}
-		));
-		items:add(item: MenuItemConfig(
-			id: 'pin_down',
-			label: 'Move Down',
-			enabled: idx + 1 < count,
-			onClick: local Function(){
-				if({ pinned:move(fromIdx: idx, toIdx: idx + 1) }, {
-					pinned:save();
-					:rebuildItems();
-					local Function is pcb: onPinnedChanged;
-					pcb();
-					invalidate();
-				});
-			}
-		));
-		if({ !pinned:isDefaultAt(index: idx) }, {
-			items:add(item: MenuItemConfig(
-				id: 'pin_unpin',
-				label: 'Unpin',
-				onClick: local Function(){
-					if({ pinned:removeAt(index: idx) }, {
-						pinned:save();
-						:rebuildItems();
-						local Function is pcb: onPinnedChanged;
-						pcb();
-						invalidate();
+	replace Function of Boolean is onHandleEvent(InputEvent is ev){
+		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
+		if({ pe:kind == 2 && pe:isRightButton() && !pe:pressed && :containsPoint(x: pe:x, y: pe:y) }, {
+			local Int is i: 0;
+			while({ i < :itemButtons:length() && i < :pinned:paths:length() }, {
+				local Button is btn: :itemButtons:get(index: i);
+				if({ btn:containsPoint(x: pe:x, y: pe:y) }, {
+					local Int is idx: i;
+					local Int is count: :pinned:names:length();
+					local String is pinPath: :pinned:paths:get(index: idx);
+					local Array of MenuEntry is items: Array([
+						MenuEntry(label: 'Open', onSelect: local Function(){
+							local Function is cb: :onSelectPin;
+							cb(pinPath);
+						}),
+						MenuEntry(label: 'Move Up', enabled: idx > 0, onSelect: local Function(){
+							if({ :pinned:move(fromIdx: idx, toIdx: idx - 1) }, {
+								:pinned:save();
+								:rebuildItems();
+								local Function is pcb: :onPinnedChanged;
+								pcb();
+							});
+						}),
+						MenuEntry(label: 'Move Down', enabled: idx + 1 < count, onSelect: local Function(){
+							if({ :pinned:move(fromIdx: idx, toIdx: idx + 1) }, {
+								:pinned:save();
+								:rebuildItems();
+								local Function is pcb: :onPinnedChanged;
+								pcb();
+							});
+						})
+					]);
+					if({ !:pinned:isDefaultAt(index: idx) }, {
+						items:add(item: MenuEntry(label: 'Unpin', onSelect: local Function(){
+							if({ :pinned:removeAt(index: idx) }, {
+								:pinned:save();
+								:rebuildItems();
+								local Function is pcb: :onPinnedChanged;
+								pcb();
+							});
+						}));
 					});
-				}
-			));
+					MenuContext:openShared(x: pe:x, y: pe:y, items: items);
+					return true;
+				});
+				i: i + 1;
+			});
 		});
-		contextMenu:open(x: x, y: y, items: items);
-		return true;
+		return false;
 	}
 }

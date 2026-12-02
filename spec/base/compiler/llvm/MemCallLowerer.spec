@@ -32,10 +32,10 @@ Class of SysinternalCallLowerer is MemCallLowerer{
 		local Int is argc: call:args:length();
 		local Boolean is ok: false;
 		match(on: call:name, when: [
-			['init', 'classRegistryAddr', 'classRegistryCount', 'heldRegistryAddr', 'slabAlloc', 'isMultithreaded']: { ok: true; },
+			['init', 'classRegistryAddr', 'classRegistryCount', 'heldRegistryAddr', 'visitRegistryAddr', 'visitRegistryCount', 'arcPruneStateAddr', 'slabAlloc', 'isMultithreaded']: { ok: true; },
 			['alloc', 'free', 'slabFree', 'vmAlloc', 'cstrLen', 'objToAddr', 'addrToObj', 'retainAddr', 'releaseAddr', 'claimPoolAddr', 'internStr', 'panic', 'floatToBits', 'bitsToFloat', 'atomicLoadI32', 'atomicLoadI64', 'callConstruct', 'cstrToStr', 'typeNameOf', 'tlsGetI64']: { ok: true; },
-			['realloc', 'vmFree', 'strFromBytes', 'loadI64', 'loadI32', 'loadU32', 'loadS32', 'loadByte', 'loadPtr', 'loadF64', 'atomicStoreI32', 'atomicAddI32', 'atomicSubI32', 'atomicStoreI64', 'atomicAddI64', 'callDestroy', 'tlsSetI64', 'randomBytes']: { ok: argc >= 2; },
-			['copy', 'move', 'set', 'cmp', 'vmRealloc', 'storeI64', 'storeI32', 'storeByte', 'storePtr', 'storeF64', 'atomicCasI64']: { ok: argc >= 3; }
+			['realloc', 'vmFree', 'strFromBytes', 'loadI64', 'loadI32', 'loadU32', 'loadS32', 'loadByte', 'loadPtr', 'loadF64', 'atomicStoreI32', 'atomicAddI32', 'atomicSubI32', 'atomicStoreI64', 'atomicAddI64', 'callDestroy', 'callVisitArc', 'callVisitCb', 'tlsSetI64', 'randomBytes']: { ok: argc >= 2; },
+			['copy', 'move', 'set', 'cmp', 'vmRealloc', 'storeI64', 'storeI32', 'storeByte', 'storePtr', 'storeF64', 'atomicCasI64', 'callVisit']: { ok: argc >= 3; }
 		]);
 		return ok;
 	}
@@ -291,6 +291,22 @@ Class of SysinternalCallLowerer is MemCallLowerer{
 				local String is obj: :lowerNamedArg(b: b, call: call, argName: 'objPtr', posIdx: 1, defVal: '0');
 				res: :emitSysCall(b: b, retType: IrType:Void, callee: '__spec_mem_call_destroy', argTypes: [IrType:I64, IrType:I64], args: [fn, obj]);
 			},
+			'callVisit': {
+				local String is fn: :lowerNamedArg(b: b, call: call, argName: 'fnPtr', posIdx: 0, defVal: '0');
+				local String is obj: :lowerNamedArg(b: b, call: call, argName: 'objPtr', posIdx: 1, defVal: '0');
+				local String is cb: :lowerNamedArg(b: b, call: call, argName: 'cbPtr', posIdx: 2, defVal: '0');
+				res: :emitSysCall(b: b, retType: IrType:Void, callee: '__spec_mem_call_visit', argTypes: [IrType:I64, IrType:I64, IrType:I64], args: [fn, obj, cb]);
+			},
+			'callVisitArc': {
+				local String is fn: :lowerNamedArg(b: b, call: call, argName: 'fnPtr', posIdx: 0, defVal: '0');
+				local String is obj: :lowerNamedArg(b: b, call: call, argName: 'objPtr', posIdx: 1, defVal: '0');
+				res: :emitSysCall(b: b, retType: IrType:Void, callee: '__spec_mem_call_visit_arc', argTypes: [IrType:I64, IrType:I64], args: [fn, obj]);
+			},
+			'callVisitCb': {
+				local String is cb: :lowerNamedArg(b: b, call: call, argName: 'cbPtr', posIdx: 0, defVal: '0');
+				local String is ch: :lowerNamedArg(b: b, call: call, argName: 'childAddr', posIdx: 1, defVal: '0');
+				res: :emitSysCall(b: b, retType: IrType:Void, callee: '__spec_mem_call_visit_cb', argTypes: [IrType:I64, IrType:I64], args: [cb, ch]);
+			},
 			'callConstruct': {
 				local String is fn: :lowerNamedArg(b: b, call: call, argName: 'fnAddr', posIdx: 0, defVal: '0');
 				res: :emitSysCall(b: b, retType: IrType:Ptr, callee: '__spec_mem_call_construct', argTypes: [IrType:I64], args: [fn]);
@@ -303,6 +319,15 @@ Class of SysinternalCallLowerer is MemCallLowerer{
 			},
 			'heldRegistryAddr': {
 				res: :emitSysCall(b: b, retType: IrType:I64, callee: '__spec_mem_held_reg_addr', argTypes: [], args: []);
+			},
+			'visitRegistryAddr': {
+				res: :emitSysCall(b: b, retType: IrType:I64, callee: '__spec_mem_visit_reg_addr', argTypes: [], args: []);
+			},
+			'visitRegistryCount': {
+				res: :emitSysCall(b: b, retType: IrType:I64, callee: '__spec_mem_visit_reg_count', argTypes: [], args: []);
+			},
+			'arcPruneStateAddr': {
+				res: :emitSysCall(b: b, retType: IrType:I64, callee: '__spec_mem_arc_prune_state_addr', argTypes: [], args: []);
 			},
 			'cstrToStr': {
 				local String is ca: :lowerNamedArg(b: b, call: call, argName: 'cstrAddr', posIdx: 0, defVal: '0');

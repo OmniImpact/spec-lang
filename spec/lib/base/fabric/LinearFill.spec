@@ -59,7 +59,9 @@ Class of FillStyle, FillStyleBase is LinearFill{
 	replace Function of FillMode is fillMode(){ return FillMode:LINEAR; }
 	replace Function of Boolean is isSolid(){ return false; }
 	replace Function of Boolean is isScreenSpace(){ return false; }
-	replace Function of String is cacheKey(){ return ''; }
+	replace Function of String is cacheKey(){
+		return 'linear|' . (bounds:ordinal() as String) . '|' . (colorA:toArgb() as String) . '|' . (colorB:toArgb() as String) . '|' . (centerX as String) . '|' . (centerY as String) . '|' . (angleDeg as String) . '|' . (blendWidth as String) . '|' . (reflected as String) . '|' . (smooth as String) . '|' . (brightness as String) . '|' . (tintShiftDeg as String) . '|' . (saturationShift as String);
+	}
 	replace Function of Color is baseColorA(){ return colorA; }
 	replace Function of Color is baseColorB(){ return colorB; }
 	replace Function of Float is effectBrightness(){ return brightness; }

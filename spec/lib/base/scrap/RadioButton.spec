@@ -1,210 +1,173 @@
 #! Package base:scrap
-#! Theme- and scale-aware circular radio button control with optional label, keyboard focus, and state effects.
+#! Interactive radio button with animated hover and selection indicator.
 
-Class of SewNode is RadioButton{
+Class of Node is RadioButton{
 	replace [String] is namespace: ['base', 'scrap'];
 
 	merge [[String]] is using: [
-		['base', 'sys', Conditional],
-		['base', 'suit', KeyCode],
-		['base', 'sew', SewNode],
-		['base', 'fabric', [Color, FillMode, FillStyle, SolidFill, AnimTrack, AnimState]]
+		['base', 'suit', [InputEvent, KeyCode]],
+		['base', 'fabric', [Color, DrawContext, StrokeStyle]],
+		['base', 'suit', [EffectConfig, Material, MaterialEdge, MaterialLayer]],
+		['base', 'suit', 'layout', [Node, Size, Constraints]],
+		['base', 'scrap', ParsedEvent]
 	];
 
-	Boolean is selected: false;
 	String is label: '';
+	Boolean is selected: false;
 	Boolean is enabled: true;
 	Boolean is hovered: false;
 	Boolean is focused: false;
-	AnimTrack is selectT: AnimTrack();
 	Function is onSelect: local Function(){};
 
 	replace Function is init(
-		Boolean is selected: false,
 		String is label: '',
+		Boolean is selected: false,
 		Boolean is enabled: true,
 		Function is onSelect: local Function(){},
 		String is tooltip: ''
 	){
-		:selected: selected;
 		:label: label;
+		:selected: selected;
 		:enabled: enabled;
-		:hovered: false;
-		:focused: false;
-		:selectT: AnimTrack(initial: if({ selected }, { 1.0 }, { 0.0 }));
 		:onSelect: onSelect;
 		:tooltip: tooltip;
+		:anim:offsetX:stop(snapVal: if({ selected }, { 1.0 }, { 0.0 }));
 	}
 
-	replace Function of Boolean is canFocus(){
-		return enabled;
-	}
-
-	replace Function of Boolean is isFocused(){
-		return focused;
-	}
-
-	replace Function is setFocused(Boolean is next){
-		if({ focused != next }, {
-			:focused: next;
-			invalidate();
-		});
-	}
+	replace Function of Boolean is canFocus(){ return :enabled; }
+	replace Function of Boolean is isFocused(){ return :focused; }
+	replace Function is setFocused(Boolean is next){ :focused: next; }
 
 	Function is setSelected(Boolean is next){
-		if({ selected != next }, {
+		if({ :selected != next }, {
 			:selected: next;
-			:selectT:animateTo(target: if({ next }, { 1.0 }, { 0.0 }), durationMs: 140);
-			invalidate();
+			:anim:offsetX:animateTo(target: if({ next }, { 1.0 }, { 0.0 }), durationMs: 140);
 		});
 	}
-
-	local Function is selectSelf(){
-		if({ !enabled }, { return; });
-		:selected: true;
-		:selectT:animateTo(target: 1.0, durationMs: 140);
-		local Function is cb: onSelect;
-		cb();
-		invalidate();
-	}
-
-	replace Function of Boolean is onKey(Int is key, Int is mods){
-		if({ enabled && focused && (KeyCode:isEnter(key: key) || key == KeyCode:SPACE) }, {
-			:selectSelf();
-			return true;
-		});
-		return false;
-	}
-
 
 	local Function of Int is circleSizePx(){
-		local Int is px: activeScale:px(pt: activeTheme:baseTextPt);
+		local Int is px: :px(pt: :activeTheme:sizes:baseTextPt * :activeTheme:sizes:uiScaleFactor);
 		return if({ px < 12 }, { 12 }, { px });
 	}
 
-
-	replace Function of Size is measure(Constraints is c){
-		local Int is circPx: :circleSizePx();
-		local Int is fpx: activeScale:px(pt: activeTheme:baseTextPt);
-		local Int is padX: activeScale:px(pt: activeTheme:paddingPt);
-		local Int is textW: if({ label != '' }, { padX + DrawContext:measureWidth(text: label, pixelHeight: fpx) }, { 0 });
-		local Int is textH: if({ label != '' }, { DrawContext:measureHeight(pixelHeight: fpx) }, { 0 });
-		local Int is h: if({ textH > circPx }, { textH }, { circPx }) + activeScale:px(pt: activeTheme:paddingSmallPt) * 2;
-		local Int is w: circPx + textW + activeScale:px(pt: activeTheme:paddingSmallPt);
-		desiredSize: Size(width: c:clampW(w: w), height: c:clampH(h: h));
-		return desiredSize;
+	replace Function of Size is onMeasure(Constraints is c){
+		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
+		local Int is dia: :circleSizePx();
+		local Int is ph: :px(pt: :activeTheme:sizes:baseTextPt * uiSf);
+		local Int is padX: :px(pt: :activeTheme:sizes:controlPaddingPt * uiSf);
+		local Int is padSmall: :px(pt: :activeTheme:sizes:compactControlPaddingPt * uiSf);
+		local Int is textW: if({ :label != '' }, { padX + DrawContext:measureWidth(text: :label, pixelHeight: ph) }, { 0 });
+		local Int is textH: if({ :label != '' }, { DrawContext:measureHeight(pixelHeight: ph) }, { 0 });
+		local Int is h: if({ textH > dia }, { textH }, { dia }) + (padSmall * 2);
+		local Int is w: dia + textW + padSmall;
+		return Size(width: c:clampW(w: w), height: c:clampH(h: h));
 	}
 
-	## Paints the themed circular radio indicator at ([x], [y]) with diameter [sizePx].
-	held Function is paintIndicator(
-		DrawContext is ctx,
-		Theme is theme,
-		Scale is scale,
-		Int is x,
-		Int is y,
-		Int is sizePx,
-		Boolean is selected,
-		Boolean is enabled: true,
-		Boolean is hovered: false,
-		Boolean is focused: false,
-		Float is hoverT: -1.0,
-		Float is selectT: -1.0
-	){
-		local Int is btnPx: theme:buttonBorderPx(scaleFactor: scale:factor);
-		local Float is effHover: Conditional:if(check: { hoverT >= 0.0 }, then: { hoverT }, else: { Conditional:if(check: { hovered }, then: { 1.0 }, else: { 0.0 }) });
-		local Float is effSel: Conditional:if(check: { selectT >= 0.0 }, then: { selectT }, else: { Conditional:if(check: { selected }, then: { 1.0 }, else: { 0.0 }) });
-		local FillStyle is fill: theme:resolveButtonFillAnimated(enabled: enabled, selected: selected, hoverT: effHover, focused: focused);
-		ctx:drawStyledBoxFill(
-			x: x, y: y, w: sizePx, h: sizePx,
-			fill: fill, borderColor: theme:buttonBorderColorArgb(),
-			thickness: btnPx, radius: sizePx / 2, style: theme:buttonBorderStyle
+	replace Function is onPaint(DrawContext is ctx){
+		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
+		local Float is sf: :activeScale:factor * uiSf;
+		local Int is dia: :circleSizePx();
+		local Int is bx: :bounds:x;
+		local Int is by: :bounds:y + ((:bounds:height - dia) / 2);
+
+		local EffectConfig is fx: if({ :enabled }, {
+			:blendInteractiveEffect(effects: :activeTheme:effects, active: :selected)
+		}, { EffectConfig() });
+		local Material is btn: :activeTheme:button;
+		local MaterialEdge is ed: btn:resolvedEdge();
+		local Float is radPt: if({ sf > 0.0 }, { ((dia as Float) * 0.5) / sf }, { (dia as Float) * 0.5 });
+		local Material is circMat: Material(
+			name: 'radioOuter',
+			background: btn:resolvedBackground(),
+			edge: MaterialEdge(style: ed:style, thicknessPt: ed:thicknessPt, color: ed:color, cornerRadiusPt: radPt),
+			layer: btn:resolvedLayer()
 		);
-		Conditional:if(check: { effSel > 0.01 }, then: {
-			local Int is inset: (sizePx * 22) / 100;
+		if({ btn:hasAnchor() }, { circMat:setAnchor(anchor: btn:anchorMaterial()); });
+		circMat:render(ctx: ctx, x: bx, y: by, w: dia, h: dia, scaleFactor: sf, effect: fx, useCache: false);
+
+		local Int is btnPx: if({ ed:style != StrokeStyle:NONE && ed:thicknessPt > 0.0 }, {
+			local Int is t: :px(pt: ed:thicknessPt * uiSf);
+			if({ t < 1 }, { 1 }, { t })
+		}, { 0 });
+
+		local Float is effSel: :anim:offsetX:current;
+		if({ effSel > 0.01 }, {
+			local Int is inset: (dia * 22) / 100;
 			local Int is minInset: btnPx + 1;
-			Conditional:if(check: { inset < minInset }, then: { inset: minInset; });
-			local Int is maxInset: (sizePx - 4) / 2;
-			Conditional:if(check: { maxInset < 1 }, then: { maxInset: 1; });
-			Conditional:if(check: { inset > maxInset }, then: { inset: maxInset; });
-			local Int is fullDot: sizePx - inset * 2;
-			local Int is dotPx: Conditional:if(check: { effSel >= 0.999 }, then: { fullDot }, else: { ((fullDot as Float) * effSel + 0.5) as Int });
-			Conditional:if(check: { dotPx > 0 }, then: {
-				local Int is dx: x + (sizePx - dotPx) / 2;
-				local Int is dy: y + (sizePx - dotPx) / 2;
-				local Int is dotCol: Conditional:if(check: { enabled }, then: { theme:textPrimary }, else: { theme:textMuted });
-				Conditional:if(check: { effSel < 0.999 }, then: {
-					dotCol: Color:fromArgb(argb: dotCol):withAlpha(a: effSel):toArgb();
+			if({ inset < minInset }, { inset: minInset; });
+			local Int is maxInset: (dia - 4) / 2;
+			if({ maxInset < 1 }, { maxInset: 1; });
+			if({ inset > maxInset }, { inset: maxInset; });
+			local Int is fullDot: dia - (inset * 2);
+			local Int is dot: if({ effSel >= 0.999 }, { fullDot }, { ((fullDot as Float) * effSel + 0.5) as Int });
+			if({ dot > 0 }, {
+				local Int is dx: bx + ((dia - dot) / 2);
+				local Int is dy: by + ((dia - dot) / 2);
+				if({ :enabled && effSel >= 0.999 }, {
+					local Float is dotRadPt: if({ sf > 0.0 }, { ((dot as Float) * 0.5) / sf }, { (dot as Float) * 0.5 });
+					local Material is acc: :activeTheme:accent;
+					local Material is dotMat: Material(
+						name: 'radioDot',
+						background: acc:resolvedBackground(),
+						edge: MaterialEdge(style: StrokeStyle:NONE, thicknessPt: 0.0, cornerRadiusPt: dotRadPt),
+						layer: MaterialLayer()
+					);
+					if({ acc:hasAnchor() }, { dotMat:setAnchor(anchor: acc:anchorMaterial()); });
+					dotMat:render(ctx: ctx, x: dx, y: dy, w: dot, h: dot, scaleFactor: sf, effect: fx, useCache: false);
+				}, {
+					local Color is baseDot: if({ :enabled }, {
+						:activeTheme:accent:resolvedBackground():fill:baseColorA()
+					}, {
+						:activeTheme:foreground:edge:color
+					});
+					local Int is dotCol: if({ effSel < 0.999 }, {
+						baseDot:withAlpha(a: effSel):toArgb()
+					}, { baseDot:toArgb() });
+					ctx:fillRoundRect(x: dx, y: dy, w: dot, h: dot, radius: dot / 2, color: dotCol);
 				});
-				ctx:fillRoundRectStyled(
-					x: dx, y: dy, w: dotPx, h: dotPx,
-					radius: dotPx / 2,
-					fill: SolidFill(colorA: Color:fromArgb(argb: dotCol))
-				);
 			});
 		});
-	}
 
-	replace Function is paint(DrawContext is ctx){
-		local Rect is b: bounds();
-		if({ b:width <= 0 || b:height <= 0 }, { return; });
-
-		local Int is circPx: :circleSizePx();
-		local Int is cx: b:x;
-		local Int is cy: b:y + (b:height - circPx) / 2;
-		local Float is hT: if({ hasAnim }, { anim:hoverT:current }, { if({ hovered }, { 1.0 }, { 0.0 }) });
-		RadioButton:paintIndicator(
-			ctx: ctx, theme: activeTheme, scale: activeScale,
-			x: cx, y: cy, sizePx: circPx,
-			selected: selected, enabled: enabled, hovered: hovered, focused: focused,
-			hoverT: hT, selectT: selectT:current
-		);
-
-		if({ label != '' }, {
-			local Int is fpx: activeScale:px(pt: activeTheme:baseTextPt);
-			local Int is th: ctx:measureTextHeight(pixelHeight: fpx);
-			local Int is padX: activeScale:px(pt: activeTheme:paddingPt);
-			local Int is tcol: if({ enabled }, { activeTheme:textPrimary }, { activeTheme:textMuted });
-			ctx:drawText(x: cx + circPx + padX, y: b:y + (b:height - th) / 2, text: label, color: tcol, pixelHeight: fpx);
+		if({ :label != '' }, {
+			local Int is ph: :px(pt: :activeTheme:sizes:baseTextPt * uiSf);
+			local Int is th: DrawContext:measureHeight(pixelHeight: ph);
+			local Int is padX: :px(pt: :activeTheme:sizes:controlPaddingPt * uiSf);
+			local Int is fg: if({ :enabled }, {
+				:activeTheme:foreground:background:fill:baseColorA():toArgb()
+			}, {
+				:activeTheme:foreground:edge:color:toArgb()
+			});
+			ctx:drawText(
+				x: bx + dia + padX,
+				y: :bounds:y + ((:bounds:height - th) / 2),
+				text: :label,
+				color: fg,
+				pixelHeight: ph
+			);
 		});
 	}
 
-	replace Function of Boolean is tick(Int is nowMs){
-		local Boolean is c1: :stepAnim(nowMs: nowMs);
-		local Boolean is c2: :selectT:step(nowMs: nowMs);
-		return c1 || c2;
-	}
-
-	replace Function of Boolean is onPointerMove(Int is x, Int is y){
-		local Boolean is h: enabled && :containsPoint(x: x, y: y);
-		if({ h != hovered }, {
-			:hovered: h;
-			local AnimState is st: :ensureAnim();
-			st:hoverT:animateTo(target: if({ h }, { 1.0 }, { 0.0 }), durationMs: 110);
-			invalidate();
+	replace Function of Boolean is onHandleEvent(InputEvent is ev){
+		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
+		if({ pe:kind == 1 }, {
+			local Boolean is inside: :enabled && :containsPoint(x: pe:x, y: pe:y);
+			if({ inside != :hovered }, {
+				:hovered: inside;
+				:anim:hoverT:animateTo(target: if({ inside }, { 1.0 }, { 0.0 }), durationMs: 110);
+			});
+			return false;
+		});
+		if({ !:enabled }, { return false; });
+		if({ pe:kind == 2 && pe:isLeftButton() && !pe:pressed && :containsPoint(x: pe:x, y: pe:y) }, {
+			:setSelected(next: true);
+			:onSelect();
+			return true;
+		});
+		if({ pe:kind == 4 && pe:pressed && :focused && (KeyCode:isEnter(key: pe:key) || pe:key == KeyCode:SPACE) }, {
+			:setSelected(next: true);
+			:onSelect();
 			return true;
 		});
 		return false;
-	}
-
-	replace Function is clearHover(){
-		if({ hovered }, {
-			:hovered: false;
-			local AnimState is st: :ensureAnim();
-			st:hoverT:animateTo(target: 0.0, durationMs: 120);
-			invalidate();
-		});
-	}
-
-	replace Function of Boolean is onPointerClickMod(Int is x, Int is y, Int is mods: 0){
-		if({ enabled && :containsPoint(x: x, y: y) }, {
-			:selectSelf();
-			return true;
-		});
-		return false;
-	}
-
-	replace Function of CursorShape is cursorAt(Int is x, Int is y){
-		if({ enabled && :containsPoint(x: x, y: y) }, { return CursorShape:POINTER; });
-		return CursorShape:DEFAULT;
 	}
 }

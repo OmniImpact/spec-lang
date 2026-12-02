@@ -1,25 +1,28 @@
 #! Package base:scrap
-#! Antialiased circular ring progress / throbber widget using the same theme background, border, and fill as [ProgressBar].
+#! Compact animated loading spinner driven by [Node:stepAnimations].
 
-Class of SewNode is Spinner{
+Class of Node is Spinner{
 	replace [String] is namespace: ['base', 'scrap'];
 
 	merge [[String]] is using: [
 		['base', 'math', as Math()],
-		['base', 'fabric', Color],
-		['base', 'sew', SewNode]
+		['base', 'fabric', [Color, DrawContext, StrokeStyle]],
+		['base', 'suit', MaterialEdge],
+		['base', 'suit', 'layout', [Node, Size, Constraints]]
 	];
 
+	Boolean is active: true;
 	Float is sizePt: 26.0;
 	Boolean is indeterminate: true;
 	Float is progress: 0.0;
 	Boolean is showLabel: false;
 	String is label: '';
 
-	Float is animPhase: 0.0;
-	Int is lastTickMs: 0;
+	local Float is animPhase: 0.0;
+	local Int is lastTickMs: 0;
 
 	replace Function is init(
+		Boolean is active: true,
 		Float is sizePt: 26.0,
 		Boolean is indeterminate: true,
 		Float is progress: 0.0,
@@ -27,12 +30,14 @@ Class of SewNode is Spinner{
 		String is label: '',
 		String is tooltip: ''
 	){
+		:active: active;
 		:sizePt: sizePt;
 		:indeterminate: indeterminate;
 		:progress: :clamp01(v: progress);
 		:showLabel: showLabel;
 		:label: label;
 		:tooltip: tooltip;
+		:pointerTransparent: true;
 	}
 
 	local Function of Float is clamp01(Float is v){
@@ -43,7 +48,6 @@ Class of SewNode is Spinner{
 
 	Function is setProgress(Float is next){
 		:progress: :clamp01(v: next);
-		:invalidate();
 	}
 
 	Function is setValue(Float is next){
@@ -51,35 +55,27 @@ Class of SewNode is Spinner{
 	}
 
 	Function is setIndeterminate(Boolean is next){
-		if({ indeterminate != next }, {
+		if({ :indeterminate != next }, {
 			:indeterminate: next;
 			:lastTickMs: 0;
-			:invalidate();
 		});
 	}
 
-	replace Function of Boolean is tick(Int is nowMs){
-		if({ !indeterminate }, { return false; });
-		if({ lastTickMs > 0 }, {
-			local Int is dt: nowMs - lastTickMs;
+	replace Function of Boolean is stepAnimations(Int is nowMs){
+		if({ !:active || !:indeterminate }, { return false; });
+		if({ :lastTickMs > 0 }, {
+			local Int is dt: nowMs - :lastTickMs;
 			if({ dt > 0 && dt < 500 }, {
-				:animPhase: animPhase + (dt as Float) / 1100.0;
-				while({ animPhase >= 1.0 }, { :animPhase: animPhase - 1.0; });
+				:animPhase: :animPhase + (dt as Float) / 1100.0;
+				while({ :animPhase >= 1.0 }, { :animPhase: :animPhase - 1.0; });
 			});
 		});
 		:lastTickMs: nowMs;
-		:invalidate();
 		return true;
 	}
 
-	local Function of Float is fClamp01(Float is v){
-		if({ v < 0.0 }, { return 0.0; });
-		if({ v > 1.0 }, { return 1.0; });
-		return v;
-	}
-
 	local Function of Int is blendArgb(Int is c0, Int is c1, Float is t){
-		local Float is k: :fClamp01(v: t);
+		local Float is k: :clamp01(v: t);
 		local Int is a0: (c0 >> 24) & 255;
 		local Int is r0: (c0 >> 16) & 255;
 		local Int is g0: (c0 >> 8) & 255;
@@ -96,7 +92,7 @@ Class of SewNode is Spinner{
 	}
 
 	local Function of Int is scaleAlpha(Int is argb, Float is alpha){
-		local Float is k: :fClamp01(v: alpha);
+		local Float is k: :clamp01(v: alpha);
 		local Int is srcA: (argb >> 24) & 255;
 		local Int is a: ((((srcA as Float) * k)) + 0.5) as Int;
 		if({ a <= 0 }, { return 0; });
@@ -104,39 +100,43 @@ Class of SewNode is Spinner{
 		return (a << 24) | (argb & 16777215);
 	}
 
-	replace Function of Size is measure(Constraints is c){
-		local Int is sz: activeScale:px(pt: sizePt);
+	replace Function of Size is onMeasure(Constraints is c){
+		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
+		local Int is sz: :px(pt: :sizePt * uiSf);
 		if({ sz < 16 }, { sz: 16; });
 		local Int is w: sz;
-		if({ label != '' }, {
-			local Int is fpx: activeScale:px(pt: activeTheme:baseTextPt);
-			local Int is gap: activeScale:px(pt: activeTheme:paddingSmallPt);
-			w: w + gap + (label:length() * fpx * 6) / 10;
+		if({ :label != '' }, {
+			local Int is ph: :px(pt: :activeTheme:sizes:baseTextPt * uiSf);
+			local Int is gap: :px(pt: :activeTheme:sizes:compactControlPaddingPt * uiSf);
+			w: w + gap + DrawContext:measureWidth(text: :label, pixelHeight: ph);
 		});
-		desiredSize: Size(width: c:clampW(w: w), height: c:clampH(h: sz));
-		return desiredSize;
+		return Size(width: c:clampW(w: w), height: c:clampH(h: sz));
 	}
 
-	replace Function is paint(DrawContext is ctx){
-		local Rect is b: bounds();
-		if({ b:width <= 0 || b:height <= 0 }, { return; });
-		local Int is sz: activeScale:px(pt: sizePt);
+	replace Function is onPaint(DrawContext is ctx){
+		if({ !:active }, { return; });
+		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
+		local Int is sz: :px(pt: :sizePt * uiSf);
 		if({ sz < 16 }, { sz: 16; });
 
-		local Float is cx: (b:x as Float) + (sz as Float) * 0.5;
-		local Float is cy: (b:y as Float) + (b:height as Float) * 0.5;
+		local Float is cx: (:bounds:x as Float) + (sz as Float) * 0.5;
+		local Float is cy: (:bounds:y as Float) + (:bounds:height as Float) * 0.5;
 		local Float is outerR: (sz as Float) * 0.45;
 		local Float is innerR: outerR * 0.60;
-		local Int is bwPx: activeTheme:buttonBorderPx(scaleFactor: activeScale:factor);
+		local MaterialEdge is ed: :activeTheme:button:resolvedEdge();
+		local Int is bwPx: if({ ed:style != StrokeStyle:NONE && ed:thicknessPt > 0.0 }, {
+			local Int is t: :px(pt: ed:thicknessPt * uiSf);
+			if({ t < 1 }, { 1 }, { t })
+		}, { 0 });
 		local Float is borderW: if({ bwPx > 0 }, { bwPx as Float }, { 1.0 });
 
-		local Int is trackCol: activeTheme:hoverBg;
-		local Int is fillCol: activeTheme:highlight:toArgb();
-		local Int is borderCol: activeTheme:buttonBorderColorArgb();
+		local Int is trackCol: :activeTheme:groove:resolvedBackground():fill:baseColorA():toArgb();
+		local Int is fillCol: :activeTheme:accent:resolvedBackground():fill:baseColorA():toArgb();
+		local Int is borderCol: ed:color:toArgb();
 
 		local Float is twoPi: 6.283185307;
-		local Float is startAng: if({ indeterminate }, { animPhase * twoPi }, { 0.0 });
-		local Float is sweepAng: if({ indeterminate }, { 1.75 }, { progress * twoPi });
+		local Float is startAng: if({ :indeterminate }, { :animPhase * twoPi }, { 0.0 });
+		local Float is sweepAng: if({ :indeterminate }, { 1.75 }, { :progress * twoPi });
 		local Float is midR: (outerR + innerR) * 0.5;
 		local Float is aaAng: if({ midR > 1.0 }, { 1.0 / midR }, { 0.08 });
 
@@ -154,12 +154,11 @@ Class of SewNode is Spinner{
 			while({ px <= xEnd }, {
 				local Float is dx: ((px as Float) + 0.5) - cx;
 				local Float is dist: Math:sqrt(value: dx * dx + dy * dy);
-				local Float is outerCov: :fClamp01(v: (outerR + 0.5) - dist);
-				local Float is innerCov: :fClamp01(v: dist - (innerR - 0.5));
+				local Float is outerCov: :clamp01(v: (outerR + 0.5) - dist);
+				local Float is innerCov: :clamp01(v: dist - (innerR - 0.5));
 				local Float is ringCov: outerCov * innerCov;
 
 				if({ ringCov > 0.01 }, {
-					# Angle clockwise from 12 o'clock (-Y axis)
 					local Float is ang: Math:atan2(y: dx, x: 0.0 - dy);
 					if({ ang < 0.0 }, { ang: ang + twoPi; });
 
@@ -171,17 +170,18 @@ Class of SewNode is Spinner{
 					if({ sweepAng >= twoPi - 0.001 }, {
 						arcCov: 1.0;
 					}, {
-					if({ sweepAng > 0.001 }, {
-						local Float is covStart: :fClamp01(v: rel / aaAng + 0.5);
-						local Float is covEnd: :fClamp01(v: (sweepAng - rel) / aaAng + 0.5);
-						if({ rel <= sweepAng + aaAng }, {
-							arcCov: if({ covStart < covEnd }, { covStart }, { covEnd });
+						if({ sweepAng > 0.001 }, {
+							local Float is covStart: :clamp01(v: rel / aaAng + 0.5);
+							local Float is covEnd: :clamp01(v: (sweepAng - rel) / aaAng + 0.5);
+							if({ rel <= sweepAng + aaAng }, {
+								arcCov: if({ covStart < covEnd }, { covStart }, { covEnd });
+							});
 						});
-					}); });
+					});
 
 					local Int is interiorCol: :blendArgb(c0: trackCol, c1: fillCol, t: arcCov);
-					local Float is bOuter: :fClamp01(v: dist - (outerR - borderW - 0.5));
-					local Float is bInner: :fClamp01(v: (innerR + borderW + 0.5) - dist);
+					local Float is bOuter: :clamp01(v: dist - (outerR - borderW - 0.5));
+					local Float is bInner: :clamp01(v: (innerR + borderW + 0.5) - dist);
 					local Float is bCov: if({ bOuter > bInner }, { bOuter }, { bInner });
 					local Int is pxCol: :blendArgb(c0: interiorCol, c1: borderCol, t: bCov);
 					local Int is outArgb: :scaleAlpha(argb: pxCol, alpha: ringCov);
@@ -194,35 +194,33 @@ Class of SewNode is Spinner{
 			py: py + 1;
 		});
 
-		if({ showLabel && !indeterminate }, {
-			local Int is pct: ((progress * 100.0) + 0.5) as Int;
+		if({ :showLabel && !:indeterminate }, {
+			local Int is pct: ((:progress * 100.0) + 0.5) as Int;
 			local String is pctTxt: (pct as String) . '%';
-			local Int is fpx: activeScale:px(pt: activeTheme:baseTextPt * 0.78);
-			if({ fpx < 8 }, { fpx: 8; });
-			local Int is tw: ctx:measureTextWidth(text: pctTxt, pixelHeight: fpx);
-			local Int is th: ctx:measureTextHeight(pixelHeight: fpx);
+			local Int is ph: :px(pt: (:activeTheme:sizes:baseTextPt * 0.78) * uiSf);
+			if({ ph < 8 }, { ph: 8; });
+			local Int is tw: DrawContext:measureWidth(text: pctTxt, pixelHeight: ph, bold: true);
+			local Int is th: DrawContext:measureHeight(pixelHeight: ph);
 			ctx:drawText(
-				x: (cx as Int) - tw / 2,
-				y: (cy as Int) - th / 2,
+				x: (cx as Int) - (tw / 2),
+				y: (cy as Int) - (th / 2),
 				text: pctTxt,
-				color: activeTheme:textPrimary,
-				pixelHeight: fpx,
-				bold: true,
-				italic: false,
-				mono: false
+				color: :activeTheme:foreground:background:fill:baseColorA():toArgb(),
+				pixelHeight: ph,
+				bold: true
 			);
 		});
 
-		if({ label != '' }, {
-			local Int is fpx: activeScale:px(pt: activeTheme:baseTextPt);
-			local Int is th: ctx:measureTextHeight(pixelHeight: fpx);
-			local Int is gap: activeScale:px(pt: activeTheme:paddingSmallPt);
+		if({ :label != '' }, {
+			local Int is ph: :px(pt: :activeTheme:sizes:baseTextPt * uiSf);
+			local Int is th: DrawContext:measureHeight(pixelHeight: ph);
+			local Int is gap: :px(pt: :activeTheme:sizes:compactControlPaddingPt * uiSf);
 			ctx:drawText(
-				x: b:x + sz + gap,
-				y: b:y + (b:height - th) / 2,
-				text: label,
-				color: activeTheme:textMuted,
-				pixelHeight: fpx
+				x: :bounds:x + sz + gap,
+				y: :bounds:y + ((:bounds:height - th) / 2),
+				text: :label,
+				color: :activeTheme:foreground:edge:color:toArgb(),
+				pixelHeight: ph
 			);
 		});
 	}

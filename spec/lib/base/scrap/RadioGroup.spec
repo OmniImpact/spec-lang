@@ -1,128 +1,83 @@
 #! Package base:scrap
-#! Mutually-exclusive group of [RadioButton] controls arranged vertically or horizontally.
+#! Mutually exclusive group of [RadioButton] items arranged along [axis].
 
-Class of SewNode is RadioGroup{
+Class of Node is RadioGroup{
 	replace [String] is namespace: ['base', 'scrap'];
 
 	merge [[String]] is using: [
-		['base', 'sew', SewNode],
-		['base', 'sew', Row],
-		['base', 'sew', Column],
+		['base', 'struct', Array],
+		['base', 'suit', 'layout', [Node, Size, Rect, Constraints, Axis, Flex, Align]],
 		['base', 'scrap', RadioButton]
 	];
 
 	Array of String is options: Array();
 	Int is selectedIndex: 0;
-	Boolean is horizontal: false;
+	Axis is axis: Axis:VERTICAL;
 	Float is gapPt: 0.0;
-	Function is onSelect: local Function(Int is _idx){};
-	Array of RadioButton is items: Array();
-	Row is row: Row();
-	Column is col: Column();
+	Function is onSelect: local Function(Int is idx){};
+	Array of RadioButton is buttons: Array();
+	local Flex is container: Flex();
 
 	replace Function is init(
 		Array of String is options: Array(),
 		Int is selectedIndex: 0,
-		Boolean is horizontal: false,
+		Axis is axis: Axis:VERTICAL,
 		Float is gapPt: 0.0,
-		Function is onSelect: local Function(Int is _idx){}
+		Function is onSelect: local Function(Int is idx){}
 	){
 		:options: options;
 		:selectedIndex: selectedIndex;
-		:horizontal: horizontal;
+		:axis: axis;
 		:gapPt: gapPt;
 		:onSelect: onSelect;
-		:items: Array();
-		local Array of SewNode is nodes: Array();
+		:buttons: Array();
+		local Float is initGap: if({ gapPt > 0.0 }, { gapPt }, { if({ axis == Axis:HORIZONTAL }, { 6.0 }, { 3.0 }) });
+		:container: Flex(axis: axis, gapPt: initGap, crossAlign: Align:START);
+
 		local Int is i: 0;
 		while({ i < options:length() }, {
 			local Int is idx: i;
 			local RadioButton is rb: RadioButton(
-				label: options:get(index: idx),
-				selected: idx == selectedIndex,
+				label: options:get(index: i, default: ''),
+				selected: i == selectedIndex,
 				onSelect: local Function(){
-					:setSelectedIndex(index: idx);
-					local Function is cb: :onSelect;
-					cb(idx);
+					:selectIndex(idx: idx);
 				}
 			);
-			items:add(item: rb);
-			nodes:add(item: rb);
+			:buttons:add(item: rb);
+			:container:addChild(child: rb);
 			i: i + 1;
 		});
-		if({ horizontal }, {
-			:row: Row(children: nodes, gapPt: gapPt);
-		}, {
-			:col: Column(children: nodes, gapPt: gapPt);
-		});
+		:addChild(child: :container);
 	}
 
-	local Function of SewNode is rootNode(){
-		return if({ horizontal }, { row as SewNode }, { col as SewNode });
+	Function is selectIndex(Int is idx){
+		if({ idx < 0 || idx >= :buttons:length() }, { return; });
+		:selectedIndex: idx;
+		local Int is i: 0;
+		while({ i < :buttons:length() }, {
+			:buttons:get(index: i):setSelected(next: i == idx);
+			i: i + 1;
+		});
+		:onSelect(idx);
 	}
 
 	Function is setSelectedIndex(Int is index){
-		:selectedIndex: index;
-		local Int is i: 0;
-		while({ i < items:length() }, {
-			items:get(index: i):setSelected(next: i == index);
-			i: i + 1;
+		:selectIndex(idx: index);
+	}
+
+	replace Function of Size is onMeasure(Constraints is c){
+		if({ :gapPt <= 0.0 }, {
+			:container:gapPt: if({ :axis == Axis:HORIZONTAL }, {
+				:activeTheme:sizes:containerSpacingPt * :activeTheme:sizes:uiScaleFactor
+			}, {
+				:activeTheme:sizes:compactControlPaddingPt * :activeTheme:sizes:uiScaleFactor
+			});
 		});
-		invalidate();
+		return :container:measure(c: c);
 	}
 
-	replace Function is applyTheme(Theme is theme){
-		:activeTheme: theme;
-		local Float is g: if({ gapPt > 0.0 }, { gapPt }, { if({ horizontal }, { theme:paddingLargePt }, { theme:paddingSmallPt }) });
-		if({ horizontal }, { row:gapPt: g; }, { col:gapPt: g; });
-		:rootNode():applyTheme(theme: theme);
-	}
-
-	replace Function is setScale(Scale is scale){
-		:activeScale: scale;
-		:rootNode():setScale(scale: scale);
-	}
-
-	replace Function is bindDirty(Function is cb){
-		:dirtyListeners: Array([cb]);
-		:rootNode():bindDirty(cb: cb);
-	}
-
-	replace Function of Size is measure(Constraints is c){
-		desiredSize: :rootNode():measure(c: c);
-		return desiredSize;
-	}
-
-	replace Function is arrange(Rect is bounds){
-		layoutBounds: bounds;
-		:rootNode():arrange(bounds: bounds);
-	}
-
-	replace Function is paint(DrawContext is ctx){
-		:rootNode():paint(ctx: ctx);
-	}
-
-	replace Function of Boolean is tick(Int is nowMs){
-		return :rootNode():tick(nowMs: nowMs);
-	}
-
-	replace Function of Boolean is onPointerMove(Int is x, Int is y){
-		return :rootNode():onPointerMove(x: x, y: y);
-	}
-
-	replace Function is clearHover(){
-		:rootNode():clearHover();
-	}
-
-	replace Function of Boolean is onPointerClickMod(Int is x, Int is y, Int is mods: 0){
-		return :rootNode():onPointerClickMod(x: x, y: y, mods: mods);
-	}
-
-	replace Function of String is tooltipAt(Int is x, Int is y){
-		return :rootNode():tooltipAt(x: x, y: y);
-	}
-
-	replace Function is collectFocusables(Array of SewNode is out){
-		:rootNode():collectFocusables(out: out);
+	replace Function is onArrange(Rect is bounds){
+		:container:arrange(bounds: bounds);
 	}
 }

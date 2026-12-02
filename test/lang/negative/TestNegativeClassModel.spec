@@ -118,3 +118,21 @@ Class of SpecUnitTest is TestUnconstructible{
 	replace Function is init(Int is seed){
 	}
 }
+
+#! case: testVarDeclSelfReferenceInClosure
+#! expect: Undefined identifier 'selfRef'
+Class is VarDeclSelfRefHelper{
+	Function is cb: local Function(){};
+	replace Function is init(Function is cb){
+		:cb: cb;
+	}
+	Function is ping(){}
+}
+
+Class is VarDeclSelfRef{
+	replace Function is init(){
+		local VarDeclSelfRefHelper is selfRef: VarDeclSelfRefHelper(cb: local Function(){
+			selfRef:ping();
+		});
+	}
+}

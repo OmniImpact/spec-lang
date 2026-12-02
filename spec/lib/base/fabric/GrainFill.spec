@@ -16,11 +16,13 @@ Class of FillStyle, FillStyleBase is GrainFill{
 
 	Color is colorA: Color(r: 40, g: 44, b: 56);
 	Color is colorB: Color(r: 90, g: 150, b: 235);
-	Float is centerX: 0.5;
-	Float is centerY: 0.5;
+	Float is grainWidth: 0.5;
+	Float is grainHeight: 0.5;
 	Float is angleDeg: 0.0;
-	Float is blendWidth: 0.5;
-	Float is smooth: 0.5;
+	Float is colorVariation: 0.5;
+	Float is edgeSoftness: 0.5;
+	Float is hueVariation: 0.5;
+	Int is seed: 0;
 	Float is brightness: 0.0;
 	Float is tintShiftDeg: 0.0;
 	Float is saturationShift: 0.0;
@@ -28,22 +30,26 @@ Class of FillStyle, FillStyleBase is GrainFill{
 	replace Function is init(
 		Color is colorA: Color(r: 40, g: 44, b: 56),
 		Color is colorB: Color(r: 90, g: 150, b: 235),
-		Float is centerX: 0.5,
-		Float is centerY: 0.5,
+		Float is grainWidth: 0.5,
+		Float is grainHeight: 0.5,
 		Float is angleDeg: 0.0,
-		Float is blendWidth: 0.5,
-		Float is smooth: 0.5,
+		Float is colorVariation: 0.5,
+		Float is edgeSoftness: 0.5,
+		Float is hueVariation: 0.5,
+		Int is seed: 0,
 		Float is brightness: 0.0,
 		Float is tintShiftDeg: 0.0,
 		Float is saturationShift: 0.0
 	){
 		:colorA: colorA;
 		:colorB: colorB;
-		:centerX: Color:clamp01(v: centerX);
-		:centerY: Color:clamp01(v: centerY);
+		:grainWidth: Color:clamp01(v: grainWidth);
+		:grainHeight: Color:clamp01(v: grainHeight);
 		:angleDeg: angleDeg;
-		:blendWidth: Color:clamp01(v: blendWidth);
-		:smooth: Color:clamp01(v: smooth);
+		:colorVariation: Color:clamp01(v: colorVariation);
+		:edgeSoftness: Color:clamp01(v: edgeSoftness);
+		:hueVariation: Color:clamp01(v: hueVariation);
+		:seed: seed;
 		:brightness: brightness;
 		:tintShiftDeg: tintShiftDeg;
 		:saturationShift: saturationShift;
@@ -53,14 +59,14 @@ Class of FillStyle, FillStyleBase is GrainFill{
 	replace Function of Boolean is isSolid(){ return false; }
 	replace Function of Boolean is isScreenSpace(){ return true; }
 	replace Function of String is cacheKey(){
-		return 'grain|' . (colorA:toArgb() as String) . '|' . (colorB:toArgb() as String) . '|' . (centerX as String) . '|' . (centerY as String) . '|' . (angleDeg as String) . '|' . (blendWidth as String) . '|' . (smooth as String) . '|' . (brightness as String) . '|' . (tintShiftDeg as String) . '|' . (saturationShift as String);
+		return 'grain|' . (colorA:toArgb() as String) . '|' . (colorB:toArgb() as String) . '|' . (grainWidth as String) . '|' . (grainHeight as String) . '|' . (angleDeg as String) . '|' . (colorVariation as String) . '|' . (edgeSoftness as String) . '|' . (hueVariation as String) . '|' . (seed as String) . '|' . (brightness as String) . '|' . (tintShiftDeg as String) . '|' . (saturationShift as String);
 	}
 	replace Function of Color is baseColorA(){ return colorA; }
 	replace Function of Color is baseColorB(){ return colorB; }
 	replace Function of Float is effectBrightness(){ return brightness; }
 	replace Function of Float is effectTintShiftDeg(){ return tintShiftDeg; }
 	replace Function of Float is effectSaturationShift(){ return saturationShift; }
-	replace Function of Float is effectSmooth(){ return smooth; }
+	replace Function of Float is effectSmooth(){ return edgeSoftness; }
 
 	replace Function of Color is applyEffects(Color is c){
 		return :applyColorEffects(c: c, effTintDeg: tintShiftDeg, effSat: saturationShift, effBri: brightness);
@@ -74,7 +80,7 @@ Class of FillStyle, FillStyleBase is GrainFill{
 
 	## Fast deterministic integer hash for a 2D grain cell.
 	Function of Int is grainHash(Int is gx, Int is gy){
-		local Int is h: ((gx * 374761393 + gy * 668265263) ^ 1274126177) & 2147483647;
+		local Int is h: ((gx * 374761393 + gy * 668265263 + :seed * 1442695041) ^ 1274126177) & 2147483647;
 		h: ((h ^ (h >> 13)) * 1274126177) & 2147483647;
 		return (h ^ (h >> 16)) & 2147483647;
 	}
@@ -96,9 +102,9 @@ Class of FillStyle, FillStyleBase is GrainFill{
 	}
 
 	local Function of Color is evalNoiseColor(Float is nMix, Float is nBri, Float is nHue){
-		local Float is b: Color:clamp01(v: blendWidth);
+		local Float is b: Color:clamp01(v: colorVariation);
 		local Float is briAmt: Color:clamp01(v: b * 2.0);
-		local Float is hueAmt: Color:clamp01(v: (b - 0.5) * 2.0);
+		local Float is hueAmt: Color:clamp01(v: (b - 0.5) * 2.0) * (:hueVariation * 2.0);
 		local Color is base: colorA:mix(other: colorB, t: nMix);
 		if({ hueAmt > 0.001 }, {
 			base: base:saturate(amount: hueAmt * 0.35);
@@ -123,17 +129,17 @@ Class of FillStyle, FillStyleBase is GrainFill{
 
 	## Samples grain at rotated float coordinates ([rx], [ry]) in pixel space, blending between grains over [smooth].
 	Function of Color is sampleAtCoord(Float is rx, Float is ry){
-		local Int is gw: :grainSizePx(norm: centerX);
-		local Int is gh: :grainSizePx(norm: centerY);
+		local Int is gw: :grainSizePx(norm: grainWidth);
+		local Int is gh: :grainSizePx(norm: grainHeight);
 		local Float is cx: rx / (gw as Float);
 		local Float is cy: ry / (gh as Float);
 		local Int is gx: :floorToInt(v: cx);
 		local Int is gy: :floorToInt(v: cy);
-		if({ smooth <= 0.001 }, {
+		if({ edgeSoftness <= 0.001 }, {
 			return :sampleGrainCell(gx: gx, gy: gy);
 		});
-		local Float is sx: :blendAxis(f: cx - (gx as Float), s: smooth);
-		local Float is sy: :blendAxis(f: cy - (gy as Float), s: smooth);
+		local Float is sx: :blendAxis(f: cx - (gx as Float), s: edgeSoftness);
+		local Float is sy: :blendAxis(f: cy - (gy as Float), s: edgeSoftness);
 		if({ sx <= 0.0001 && sy <= 0.0001 }, {
 			return :sampleGrainCell(gx: gx, gy: gy);
 		});
@@ -194,11 +200,13 @@ Class of FillStyle, FillStyleBase is GrainFill{
 		return GrainFill(
 			colorA: colorA,
 			colorB: colorB,
-			centerX: centerX,
-			centerY: centerY,
+			grainWidth: grainWidth,
+			grainHeight: grainHeight,
 			angleDeg: angleDeg,
-			blendWidth: blendWidth,
-			smooth: smooth,
+			colorVariation: colorVariation,
+			edgeSoftness: edgeSoftness,
+			hueVariation: hueVariation,
+			seed: seed,
 			brightness: brightness,
 			tintShiftDeg: tintShiftDeg,
 			saturationShift: saturationShift
@@ -210,11 +218,13 @@ Class of FillStyle, FillStyleBase is GrainFill{
 		m:set(key: 'mode', value: 'grain');
 		m:set(key: 'colorA', value: :colorToJsonMap(c: colorA));
 		m:set(key: 'colorB', value: :colorToJsonMap(c: colorB));
-		m:set(key: 'centerX', value: JsonNumber(rawText: centerX as String, isFloating: true));
-		m:set(key: 'centerY', value: JsonNumber(rawText: centerY as String, isFloating: true));
+		m:set(key: 'grainWidth', value: JsonNumber(rawText: grainWidth as String, isFloating: true));
+		m:set(key: 'grainHeight', value: JsonNumber(rawText: grainHeight as String, isFloating: true));
 		m:set(key: 'angleDeg', value: JsonNumber(rawText: angleDeg as String, isFloating: true));
-		m:set(key: 'blendWidth', value: JsonNumber(rawText: blendWidth as String, isFloating: true));
-		m:set(key: 'smooth', value: JsonNumber(rawText: smooth as String, isFloating: true));
+		m:set(key: 'colorVariation', value: JsonNumber(rawText: colorVariation as String, isFloating: true));
+		m:set(key: 'edgeSoftness', value: JsonNumber(rawText: edgeSoftness as String, isFloating: true));
+		m:set(key: 'hueVariation', value: JsonNumber(rawText: hueVariation as String, isFloating: true));
+		m:set(key: 'seed', value: JsonNumber(rawText: seed as String, isFloating: false));
 		m:set(key: 'brightness', value: JsonNumber(rawText: brightness as String, isFloating: true));
 		m:set(key: 'tintShiftDeg', value: JsonNumber(rawText: tintShiftDeg as String, isFloating: true));
 		m:set(key: 'saturationShift', value: JsonNumber(rawText: saturationShift as String, isFloating: true));
@@ -233,14 +243,14 @@ Class of FillStyle, FillStyleBase is GrainFill{
 		local Float is cx: (x as Float) + halfW;
 		local Float is cy: (y as Float) + halfH;
 		local Float is rf: r as Float;
-		local Int is gw: :grainSizePx(norm: centerX);
-		local Int is gh: :grainSizePx(norm: centerY);
+		local Int is gw: :grainSizePx(norm: grainWidth);
+		local Int is gh: :grainSizePx(norm: grainHeight);
 		local Float is invGw: 1.0 / (gw as Float);
 		local Float is invGh: 1.0 / (gh as Float);
-		local Float is b: Color:clamp01(v: blendWidth);
+		local Float is b: Color:clamp01(v: colorVariation);
 		local Float is briAmt: Color:clamp01(v: b * 2.0);
-		local Float is hueAmt: Color:clamp01(v: (b - 0.5) * 2.0);
-		local Float is sm: Color:clamp01(v: smooth);
+		local Float is hueAmt: Color:clamp01(v: (b - 0.5) * 2.0) * (:hueVariation * 2.0);
+		local Float is sm: Color:clamp01(v: edgeSoftness);
 		local Float is rad: (angleDeg * pi()) / 180.0;
 		local Float is ux: cos(value: rad);
 		local Float is uy: sin(value: rad);

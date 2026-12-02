@@ -948,7 +948,7 @@ Class is IrBuilder{
 				times(count: params:length(), worker: local Function(Int is pi){
 					local Parameter is p: params:get(index: pi);
 					if({ p:hasDefault }, {
-						:collectRefsInExpr(expr: p:defaultValue, curSname: curSname, knownStructs: knownStructs, parentsOf: parentsOf, childrenOf: childrenOf, headByKey: headByKey, ownersByName: ownersByName, seenKeys: seenKeys, queue: queue);
+						:collectRefsInExpr(expr: p:defaultExpr, curSname: curSname, knownStructs: knownStructs, parentsOf: parentsOf, childrenOf: childrenOf, headByKey: headByKey, ownersByName: ownersByName, seenKeys: seenKeys, queue: queue);
 					});
 				});
 				:collectRefsInStmts(stmts: body, curSname: curSname, knownStructs: knownStructs, parentsOf: parentsOf, childrenOf: childrenOf, headByKey: headByKey, ownersByName: ownersByName, seenKeys: seenKeys, queue: queue);
@@ -1088,7 +1088,7 @@ Class is IrBuilder{
 					local Int is ovSeed: mCountsSeed:get(key: m:name, default: 0);
 					mCountsSeed:set(key: m:name, value: ovSeed + 1);
 					local String is vkeySeed: if({ ovSeed > 0 }, { m:name . '_' . ((ovSeed + 1) as String) }, { m:name });
-					if({ keepAll || m:name == 'init' || m:name == 'destroy' || m:name == 'toString' || m:name == 'SpecErrorHandler' || m:name == 'resolveHeld' || m:hasModifier(kw: Keyword:REPLACE) || m:hasModifier(kw: Keyword:MERGE) || :globalVtableMap:has(key: vkeySeed) }, {
+					if({ keepAll || m:name == 'init' || m:name == 'destroy' || m:name == 'visitArc' || m:name == 'toString' || m:name == 'SpecErrorHandler' || m:name == 'resolveHeld' || m:hasModifier(kw: Keyword:REPLACE) || m:hasModifier(kw: Keyword:MERGE) || :globalVtableMap:has(key: vkeySeed) }, {
 						:enqueueReachKey(cmKey: sname . ':' . m:name, seenKeys: seenKeys, queue: queue);
 					});
 				});
@@ -1109,7 +1109,7 @@ Class is IrBuilder{
 				times(count: mm:params:length(), worker: local Function(Int is pi){
 					local Parameter is p: mm:params:get(index: pi);
 					if({ p:hasDefault }, {
-						:collectRefsInExpr(expr: p:defaultValue, curSname: ownerSn, knownStructs: knownStructs, parentsOf: parentsOf, childrenOf: childrenOf, headByKey: headByKey, ownersByName: ownersByName, seenKeys: seenKeys, queue: queue);
+						:collectRefsInExpr(expr: p:defaultExpr, curSname: ownerSn, knownStructs: knownStructs, parentsOf: parentsOf, childrenOf: childrenOf, headByKey: headByKey, ownersByName: ownersByName, seenKeys: seenKeys, queue: queue);
 					});
 				});
 				:collectRefsInStmts(stmts: mm:body, curSname: ownerSn, knownStructs: knownStructs, parentsOf: parentsOf, childrenOf: childrenOf, headByKey: headByKey, ownersByName: ownersByName, seenKeys: seenKeys, queue: queue);
@@ -1321,8 +1321,15 @@ Class is IrBuilder{
 				local Map of String to Boolean is dVis: Map:init();
 				:collectDestroyChain(cls: cls, clsMap: clsMap, visited: dVis, outFns: destroyChain);
 				local Boolean is hasUserDestroy: destroyChain:length() > 0;
-				if({ hasArcField || hasUserDestroy }, {
+				local Array of String is visitChain: Array();
+				local Map of String to Boolean is vVis: Map:init();
+				:collectVisitChain(cls: cls, clsMap: clsMap, visited: vVis, outFns: visitChain);
+				local Boolean is hasUserVisit: visitChain:length() > 0;
+				if({ hasArcField || hasUserDestroy || hasUserVisit }, {
 					st:destroyFn: sname . '__destroy';
+				});
+				if({ hasArcField || hasUserVisit }, {
+					st:visitFn: sname . '__visit';
 				});
 				local Map of String to Int is mCounts: Map:init();
 				times(count: cls:members:length(), worker: local Function(Int is mmi){
@@ -1434,7 +1441,7 @@ Class is IrBuilder{
 						fnName: sname . '_' . m:name . '_' . ((ovIdx + 1) as String);
 					});
 					local String is vkeyChk: if({ ovIdx > 0 }, { m:name . '_' . ((ovIdx + 1) as String) }, { m:name });
-					local Boolean is isKeepMethod: entryClass == '' || :isAlwaysKeepReachClass(sname: sname, isSysCls: isSysCls) || m:name == 'init' || m:name == 'destroy' || m:name == 'toString' || m:name == 'SpecErrorHandler' || m:name == 'resolveHeld' || :globalVtableMap:has(key: vkeyChk) || reachableClassMethods:has(key: sname . ':' . m:name);
+					local Boolean is isKeepMethod: entryClass == '' || :isAlwaysKeepReachClass(sname: sname, isSysCls: isSysCls) || m:name == 'init' || m:name == 'destroy' || m:name == 'visitArc' || m:name == 'toString' || m:name == 'SpecErrorHandler' || m:name == 'resolveHeld' || :globalVtableMap:has(key: vkeyChk) || reachableClassMethods:has(key: sname . ':' . m:name);
 					if({ isKeepMethod && (!isSysCls || m:body:length() > 0) && !seenFns:has(key: fnName) }, {
 						seenFns:set(key: fnName, value: true);
 						:buildMethod(cls: cls, m: m, fnName: fnName);
@@ -1455,6 +1462,11 @@ Class is IrBuilder{
 			if({ st2:destroyFn != 'null' && !seenFns:has(key: st2:destroyFn) }, {
 				seenFns:set(key: st2:destroyFn, value: true);
 				:buildDestroyHelper(st: st2, cls: cls, sname: sname, destroyFn: st2:destroyFn);
+			});
+			if({ st2:visitFn != 'null' && !seenFns:has(key: st2:visitFn) }, {
+				seenFns:set(key: st2:visitFn, value: true);
+				:buildVisitHelper(st: st2, cls: cls, sname: sname, visitFn: st2:visitFn);
+				:mod:addVisitEntry(destroyFn: st2:destroyFn, visitFn: st2:visitFn);
 			});
 			if({ st2:constructFn != 'null' && !seenFns:has(key: st2:constructFn) }, {
 				seenFns:set(key: st2:constructFn, value: true);
@@ -1611,6 +1623,73 @@ Class is IrBuilder{
 				:emit(inst: IrInst:Load(dst: fval, slot: fptr, ty: IrType:Ptr));
 				:emit(inst: IrInst:Release(val: fval));
 				:emit(inst: IrInst:Store(slot: fptr, val: 'null', ty: IrType:Ptr));
+			});
+		});
+		:terminate(inst: IrInst:Ret(hasVal: false, val: '', ty: IrType:Void));
+		:mod:addFunction(fn: fn);
+	}
+
+	local Function is collectVisitChain(ClassInfo is cls, Map of String to ClassInfo is clsMap, Map of String to Boolean is visited, Array of String is outFns){
+		local String is fkey: :fullClassKey(cls: cls);
+		if({ cls:name == '' || visited:has(key: fkey) }, { return; });
+		visited:set(key: fkey, value: true);
+		local String is csname: :irStructNameForClass(cls: cls);
+		times(count: cls:members:length(), worker: local Function(Int is vmi){
+			local Member is vm: cls:members:get(index: vmi);
+			if({ vm:kind == MemberKind:METHOD && vm:name == 'visitArc' && vm:params:length() == 1 && !vm:hasModifier(kw: Keyword:HELD) }, {
+				outFns:add(item: csname . '_visitArc');
+			});
+		});
+		times(count: cls:baseClasses:length(), worker: local Function(Int is bi){
+			local String is bname: cls:baseClasses:get(index: bi);
+			local ClassInfo is bcls: :resolveBaseClass(cls: cls, bname: bname, clsMap: clsMap);
+			if({ :fullClassKey(cls: bcls) != fkey }, {
+				:collectVisitChain(cls: bcls, clsMap: clsMap, visited: visited, outFns: outFns);
+			});
+		});
+	}
+
+	local Function is buildVisitHelper(IrStruct is st, ClassInfo is cls, String is sname, String is visitFn){
+		local IrFunction is fn: IrFunction:init(name: visitFn, retType: IrType:Void);
+		fn:addParam(name: '%self', ty: IrType:Ptr);
+		fn:addParam(name: '%cb', ty: IrType:Ptr);
+		local IrBlock is entry: fn:addBlock(label: 'entry');
+		:curFn: fn;
+		:switchBlock(blk: entry);
+		:tmpCounter: 0;
+		:lblCounter: 0;
+		:curPoolMark: '';
+		local Array of String is visitChain: Array();
+		local Map of String to Boolean is vVis: Map:init();
+		:collectVisitChain(cls: cls, clsMap: :clsMap, visited: vVis, outFns: visitChain);
+		if({ visitChain:length() > 0 }, {
+			local String is cbAddr: :nextTmp();
+			:emit(inst: IrInst:IrCast(dst: cbAddr, val: '%cb', fromType: IrType:Ptr, toType: IrType:I64));
+			local Int is vi: 0;
+			while({ vi < visitChain:length() }, {
+				:emit(inst: IrInst:IrCall(dst: '', hasDst: false, retType: IrType:Void, callee: visitChain:get(index: vi), argTypes: [IrType:Ptr, IrType:I64], args: ['%self', cbAddr]));
+				vi++;
+			});
+		});
+		range(start: 2, end: st:fieldTypes:length(), worker: local Function(Int is fi){
+			if({ st:fieldIsArc:get(index: fi) }, {
+				local String is fptr: :nextTmp();
+				:emit(inst: IrInst:FieldPtr(dst: fptr, objPtr: '%self', structName: st:name, fieldIndex: fi));
+				local String is fval: :nextTmp();
+				:emit(inst: IrInst:Load(dst: fval, slot: fptr, ty: IrType:Ptr));
+				local String is faddr: :nextTmp();
+				:emit(inst: IrInst:IrCast(dst: faddr, val: fval, fromType: IrType:Ptr, toType: IrType:I64));
+				local String is nz: :nextTmp();
+				:emit(inst: IrInst:Cmp(dst: nz, op: '!=', lhs: faddr, rhs: '0', ty: IrType:I64));
+				local String is callLbl: :nextLabel(prefix: 'vis_call');
+				local String is nextLbl: :nextLabel(prefix: 'vis_next');
+				:terminate(inst: IrInst:CondBr(cond: nz, thenLabel: callLbl, elseLabel: nextLbl));
+				local IrBlock is callBlk: fn:addBlock(label: callLbl);
+				:switchBlock(blk: callBlk);
+				:emit(inst: IrInst:IndirectCall(dst: '', hasDst: false, retType: IrType:Void, fnPtr: '%cb', argTypes: [IrType:I64], args: [faddr]));
+				:terminate(inst: IrInst:Br(target: nextLbl));
+				local IrBlock is nextBlk: fn:addBlock(label: nextLbl);
+				:switchBlock(blk: nextBlk);
 			});
 		});
 		:terminate(inst: IrInst:Ret(hasVal: false, val: '', ty: IrType:Void));
@@ -3430,7 +3509,7 @@ Class is IrBuilder{
 		});
 		if({ ok && fnCount > 0 }, {
 			if({ clsName != 'Loops' && clsName != 'Conditional' }, {
-				if({ found:returnType:name == 'Any' }, { return empty; });
+				if({ found:memberType:name == 'Any' }, { return empty; });
 				if({ !:inlineReceiverBodySafe(stmts: found:body, fnParams: fnParamSet, untypedFnParams: untypedFnParamSet) }, {
 					return empty;
 				});
@@ -3890,7 +3969,7 @@ Class is IrBuilder{
 			:localSpecTypes:set(key: ':', value: :currentClass);
 			:emit(inst: IrInst:Alloca(slot: '%self_slot', ty: IrType:Ptr));
 			:emit(inst: IrInst:Store(slot: '%self_slot', val: '%self', ty: IrType:Ptr));
-			if({ !:isUnmanagedClass && :clsQNameMap:has(key: 'Pool') && m:name != 'SpecErrorHandler' && m:name != 'destroy' }, {
+			if({ !:isUnmanagedClass && :clsQNameMap:has(key: 'Pool') && m:name != 'SpecErrorHandler' && m:name != 'destroy' && m:name != 'visitArc' }, {
 				local String is errCallee: :findCustomErrorHandlerCallee(clsName: cls:qualifiedName());
 				if({ errCallee != '' }, {
 					:curFnErrHandlerCallee: errCallee;
@@ -4247,7 +4326,7 @@ Class is IrBuilder{
 	local Function of Boolean is shouldEmitUnwindCheck(String is callee){
 		if({ :isUnmanagedClass }, { return false; });
 		if({ !:clsQNameMap:has(key: 'Pool') }, { return false; });
-		if({ :currentMethod == 'destroy' || :currentMethod:endsWith(suffix: '__ensure') || :currentMethod:endsWith(suffix: '__lazy_init') }, {
+		if({ :currentMethod == 'destroy' || :currentMethod == 'visitArc' || :currentMethod:endsWith(suffix: '__ensure') || :currentMethod:endsWith(suffix: '__lazy_init') }, {
 			return false;
 		});
 		if({ callee == '__indirect__' }, {
@@ -6082,6 +6161,44 @@ Class is IrBuilder{
 			:emit(inst: IrInst:IrCall(dst: '', hasDst: false, retType: IrType:Void, callee: 'spec_rt_release', argTypes: [IrType:Ptr], args: ['%env']));
 			:terminate(inst: IrInst:Ret(hasVal: false, val: '', ty: IrType:Void));
 			:mod:addFunction(fn: dFn);
+
+			local String is visitName: envStructName . '_visit';
+			local IrFunction is vFn: IrFunction:init(name: visitName, retType: IrType:Void);
+			vFn:sourceFile: savedFn:sourceFile;
+			vFn:line: :currentLine;
+			vFn:addParam(name: '%env', ty: IrType:Ptr);
+			vFn:addParam(name: '%cb', ty: IrType:Ptr);
+			local IrBlock is vEntry: vFn:addBlock(label: 'entry');
+			:curFn: vFn;
+			:switchBlock(blk: vEntry);
+			:tmpCounter: 0;
+			:lblCounter: 0;
+			times(count: captures:length(), worker: local Function(Int is vci){
+				local String is cname: captures:get(index: vci, default: '');
+				local Boolean is cArc: savedIsArc:get(key: cname, default: false);
+				if({ (cname == ':' && cArc) || savedBoxed:has(key: cname) }, {
+					local String is vfPtr: :nextTmp();
+					:emit(inst: IrInst:FieldPtr(dst: vfPtr, objPtr: '%env', structName: envStructName, fieldIndex: vci + 2));
+					local String is vVal: :nextTmp();
+					:emit(inst: IrInst:Load(dst: vVal, slot: vfPtr, ty: IrType:Ptr));
+					local String is vAddr: :nextTmp();
+					:emit(inst: IrInst:IrCast(dst: vAddr, val: vVal, fromType: IrType:Ptr, toType: IrType:I64));
+					local String is vNz: :nextTmp();
+					:emit(inst: IrInst:Cmp(dst: vNz, op: '!=', lhs: vAddr, rhs: '0', ty: IrType:I64));
+					local String is vCallLbl: :nextLabel(prefix: 'cvis_call');
+					local String is vNextLbl: :nextLabel(prefix: 'cvis_next');
+					:terminate(inst: IrInst:CondBr(cond: vNz, thenLabel: vCallLbl, elseLabel: vNextLbl));
+					local IrBlock is vCallBlk: vFn:addBlock(label: vCallLbl);
+					:switchBlock(blk: vCallBlk);
+					:emit(inst: IrInst:IndirectCall(dst: '', hasDst: false, retType: IrType:Void, fnPtr: '%cb', argTypes: [IrType:I64], args: [vAddr]));
+					:terminate(inst: IrInst:Br(target: vNextLbl));
+					local IrBlock is vNextBlk: vFn:addBlock(label: vNextLbl);
+					:switchBlock(blk: vNextBlk);
+				});
+			});
+			:terminate(inst: IrInst:Ret(hasVal: false, val: '', ty: IrType:Void));
+			:mod:addFunction(fn: vFn);
+			:mod:addVisitEntry(destroyFn: destroyName, visitFn: visitName);
 		});
 
 		# Restore outer method builder state

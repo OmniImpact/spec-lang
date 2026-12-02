@@ -21,9 +21,16 @@ Class is IrModule{
 	[String] is globalNames: [];
 	[IrType] is globalTypes: [];
 	[String] is globalInits: [];
+	[String] is visitDestroyFns: [];
+	[String] is visitFns: [];
 	String is entryFunction: '';
 
 	replace Function is init(){
+	}
+
+	Function is addVisitEntry(String is destroyFn, String is visitFn){
+		:visitDestroyFns:push(item: destroyFn);
+		:visitFns:push(item: visitFn);
 	}
 
 	Function is addGlobal(String is name, IrType is ty, String is initVal){

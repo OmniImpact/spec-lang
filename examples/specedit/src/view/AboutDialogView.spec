@@ -5,15 +5,17 @@ Class of Dialog is AboutDialogView{
 	replace [String] is namespace: ['specedit', 'view'];
 
 	merge [[String]] is using: [
-		['base', 'sew', HAlign],
-		['base', 'sew', Center],
-		['base', 'scrap', 'text', TextScrap],
-		['base', 'scrap', 'icon', ImageSvg],
+		['base', 'signal', SignalBag],
+		['base', 'suit', 'layout', [Column, Center, Padding]],
+		['base', 'scrap', [Dialog, Label, ImageSvg]],
 		['specedit', 'viewmodel', AboutViewModel],
 		['specedit', 'util', EditorIcons],
 		['specedit', 'util', SpecEditNumerics],
 		['specedit', 'util', SpecEditStrings]
 	];
+
+	Label is statsLbl: Label();
+	SignalBag is signalBag: SignalBag();
 
 	replace Function is init(AboutViewModel is vm, EditorIcons is icons){
 		:title: vm:title;
@@ -22,22 +24,33 @@ Class of Dialog is AboutDialogView{
 		:heightPt: vm:heightPt;
 		:hasContent: true;
 		:onTick: local Function(Int is nowMs){ vm:stepStats(nowMs: nowMs); };
+		:statsLbl: Label(text: vm:processStatsText:current(), muted: true);
+		:signalBag:track(
+			slot: 'about_stats',
+			emitter: vm:processStatsText,
+			collector: vm:processStatsText:collect(onEmit: local Function(String is next){
+				:statsLbl:setText(next: next);
+				:requestRedraw();
+			})
+		);
 		:content: Center(
-			child: Column(
-				gapPt: SpecEditNumerics:ABOUT_GAP_PT,
-				padPt: SpecEditNumerics:ABOUT_PAD_PT,
-				children: Array([
-					Center(
-						child: ImageSvg(
-							svg: icons:appIcon,
-							widthPt: SpecEditNumerics:ABOUT_ICON_SIZE_PT,
-							heightPt: SpecEditNumerics:ABOUT_ICON_SIZE_PT
-						) as SewNode
-					) as SewNode,
-					TextScrap(content: SpecEditStrings:VERSION_TEXT, align: HAlign:CENTER) as SewNode,
-					TextScrap(content: SpecEditStrings:DESCRIPTION_TEXT, align: HAlign:CENTER, wrap: true, muted: true) as SewNode,
-					TextScrap(text: vm:processStatsText, align: HAlign:CENTER, muted: true) as SewNode
-				])
+			child: Padding(
+				all: SpecEditNumerics:ABOUT_PAD_PT,
+				child: Column(
+					gapPt: SpecEditNumerics:ABOUT_GAP_PT,
+					children: Array([
+						Center(
+							child: ImageSvg(
+								svg: icons:appIcon,
+								widthPt: SpecEditNumerics:ABOUT_ICON_SIZE_PT,
+								heightPt: SpecEditNumerics:ABOUT_ICON_SIZE_PT
+							)
+						),
+						Center(child: Label(text: SpecEditStrings:VERSION_TEXT, bold: true)),
+						Center(child: Label(text: SpecEditStrings:DESCRIPTION_TEXT, wrap: true, muted: true)),
+						Center(child: :statsLbl)
+					])
+				)
 			)
 		);
 	}

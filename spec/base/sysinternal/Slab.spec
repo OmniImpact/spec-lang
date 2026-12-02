@@ -322,6 +322,23 @@ Class is Slab{
 		});
 	}
 
+	Function is trimSpares(){
+		local Int is myState: Mem:tlsGetI64(slot: 14);
+		if({ myState == 0 }, { return; });
+		local Int is c: 0;
+		while({ c < 10 }, {
+			local Int is base: myState + (c * 24);
+			local Int is sp: Mem:loadI64(ptr: base, byteOffset: 16);
+			Mem:storeI64(ptr: base, byteOffset: 16, val: 0);
+			while({ sp != 0 }, {
+				local Int is spNxt: Mem:loadI64(ptr: sp, byteOffset: 56);
+				base:sysinternal:Mem:slabFree(ptr: sp);
+				sp: spNxt;
+			});
+			c: c + 1;
+		});
+	}
+
 	Function is threadCleanup(){
 		local Int is myState: Mem:tlsGetI64(slot: 14);
 		if({ myState == 0 }, { return; });

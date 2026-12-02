@@ -25,9 +25,9 @@ Class is DrawContext{
 	held Font is sharedMonoItalicFont: Font();
 	held Font is sharedMonoBoldItalicFont: Font();
 	held Array of Int is sharedFontState: Array([0, 0, 0, 0, 0, 0, 0, 0]);
-	held DrawContext is shared: DrawContext(canvas: SuitCanvas(width: 1, height: 1));
+	held DrawContext is shared: DrawContext(canvas: SuitCanvas:EMPTY);
 
-	SuitCanvas is canvas: SuitCanvas(width: 1, height: 1);
+	SuitCanvas is canvas: SuitCanvas:EMPTY;
 	Boolean is hasClip: false;
 	Int is clipX: 0;
 	Int is clipY: 0;
@@ -48,8 +48,8 @@ Class is DrawContext{
 	Float is visAnchorY: 0.0;
 	Array of Boolean is visStackHas: Array();
 	Array of Float is visStackOp: Array();
-	Array of String is fillTexKeys: Array();
-	Array of Int is fillTexPtr: Array();
+	held Array of String is fillTexKeys: Array();
+	held Array of Int is fillTexPtr: Array();
 	Int is patOffX: 0;
 	Int is patOffY: 0;
 	Array of Int is patStackX: Array();
@@ -83,11 +83,11 @@ Class is DrawContext{
 	Function is rebind(SuitCanvas is canvas){
 		:canvas: canvas;
 		:hasClip: false;
-		:clipStackHas: Array();
-		:clipStackX: Array();
-		:clipStackY: Array();
-		:clipStackW: Array();
-		:clipStackH: Array();
+		:clipStackHas:clear();
+		:clipStackX:clear();
+		:clipStackY:clear();
+		:clipStackW:clear();
+		:clipStackH:clear();
 		:hasVisual: false;
 		:visOpacity: 1.0;
 		:visOffsetX: 0.0;
@@ -96,6 +96,18 @@ Class is DrawContext{
 		:visScaleY: 1.0;
 		:visAnchorX: 0.0;
 		:visAnchorY: 0.0;
+		:visStackHas:clear();
+		:visStackOp:clear();
+		:visStackOx:clear();
+		:visStackOy:clear();
+		:visStackSx:clear();
+		:visStackSy:clear();
+		:visStackAx:clear();
+		:visStackAy:clear();
+		:patOffX: 0;
+		:patOffY: 0;
+		:patStackX:clear();
+		:patStackY:clear();
 	}
 
 	## Pushes a visual transform/opacity layer onto this context (for paint-time animations).
@@ -192,8 +204,8 @@ Class is DrawContext{
 	}
 
 	## Measures UTF-8 [text] width at [pixelHeight] using the shared singleton context (no canvas allocation).
-	held Function of Int is measureWidth(String is text, Int is pixelHeight: 15){
-		return DrawContext:shared:measureTextWidth(text: text, pixelHeight: pixelHeight);
+	held Function of Int is measureWidth(String is text, Int is pixelHeight: 15, Boolean is bold: false, Boolean is italic: false, Boolean is mono: false){
+		return DrawContext:shared:measureTextWidth(text: text, pixelHeight: pixelHeight, bold: bold, italic: italic, mono: mono);
 	}
 
 	## Measures line height for [pixelHeight] without allocating a context.
@@ -631,17 +643,17 @@ Class is DrawContext{
 	local Function of Int is getOrBuildPatternChunk(FillStyle is fill, String is baseKey, Int is chunkX, Int is chunkY){
 		local String is key: baseKey . '|' . (chunkX as String) . '|' . (chunkY as String);
 		local Int is i: 0;
-		while({ i < fillTexKeys:length() }, {
-			if({ fillTexKeys:get(index: i) == key }, {
-				return fillTexPtr:get(index: i);
+		while({ i < DrawContext:fillTexKeys:length() }, {
+			if({ DrawContext:fillTexKeys:get(index: i) == key }, {
+				return DrawContext:fillTexPtr:get(index: i);
 			});
 			i: i + 1;
 		});
-		if({ fillTexPtr:length() >= 64 }, {
-			local Int is oldPtr: fillTexPtr:get(index: 0);
+		if({ DrawContext:fillTexPtr:length() >= 64 }, {
+			local Int is oldPtr: DrawContext:fillTexPtr:get(index: 0);
 			if({ oldPtr != 0 }, { Mem:free(ptr: oldPtr); });
-			fillTexKeys:removeAt(index: 0);
-			fillTexPtr:removeAt(index: 0);
+			DrawContext:fillTexKeys:removeAt(index: 0);
+			DrawContext:fillTexPtr:removeAt(index: 0);
 		});
 		local Int is chunkSize: 256;
 		local Int is originX: 0 - chunkX * chunkSize;
@@ -656,8 +668,8 @@ Class is DrawContext{
 				scope:spawn(task: local Function(){ fill:renderRows(pixelsPtr: texPtr, strideW: chunkSize, x: originX, y: originY, w: chunkSize, h: chunkSize, yStart: 192, yEnd: 256, cX0: 0, cY0: 0, cX1: chunkSize, cY1: chunkSize, r: 0); });
 			}
 		);
-		fillTexKeys:add(item: key);
-		fillTexPtr:add(item: texPtr);
+		DrawContext:fillTexKeys:add(item: key);
+		DrawContext:fillTexPtr:add(item: texPtr);
 		return texPtr;
 	}
 
@@ -1321,8 +1333,81 @@ Class is DrawContext{
 		);
 	}
 
-	## Draws a horizontal or vertical divider line using [style] ([StrokeStyle]).
-	Function is drawDivider(Int is x, Int is y, Int is w, Int is h, Int is color, Int is thickness: 1, StrokeStyle is style: StrokeStyle:SINGLE, Float is thicknessF: -1.0){
+	## Draws an anti-aliased line segment from ([x0], [y0]) to ([x1], [y1]) with [thickness] in pixels.
+	Function is drawLine(Int is x0, Int is y0, Int is x1, Int is y1, Int is color, Float is thickness: 1.0){
+		if({ thickness <= 0.0 || color == 0 }, { return; });
+		local Int is pixelsPtr: :canvas:pixelsAddr();
+		local Int is cw: :canvas:width;
+		local Int is ch: :canvas:height;
+		if({ pixelsPtr == 0 || cw <= 0 || ch <= 0 }, { return; });
+		local Int is col: :txColor(color: color);
+		local Int is baseA: (col >> 24) & 255;
+		if({ baseA == 0 }, { return; });
+
+		local Float is ax0: (:txX(x: x0) as Float) + 0.5;
+		local Float is ay0: (:txY(y: y0) as Float) + 0.5;
+		local Float is ax1: (:txX(x: x1) as Float) + 0.5;
+		local Float is ay1: (:txY(y: y1) as Float) + 0.5;
+		local Float is halfT: thickness * 0.5;
+		local Int is pad: (halfT + 1.5) as Int;
+
+		local Int is minX: if({ ax0 < ax1 }, { ax0 as Int }, { ax1 as Int }) - pad;
+		local Int is maxX: if({ ax0 > ax1 }, { ax0 as Int }, { ax1 as Int }) + pad;
+		local Int is minY: if({ ay0 < ay1 }, { ay0 as Int }, { ay1 as Int }) - pad;
+		local Int is maxY: if({ ay0 > ay1 }, { ay0 as Int }, { ay1 as Int }) + pad;
+
+		local Int is cX0: 0;
+		local Int is cY0: 0;
+		local Int is cX1: cw;
+		local Int is cY1: ch;
+		if({ :hasClip }, {
+			if({ :clipX > cX0 }, { cX0: :clipX; });
+			if({ :clipY > cY0 }, { cY0: :clipY; });
+			if({ :clipX + :clipW < cX1 }, { cX1: :clipX + :clipW; });
+			if({ :clipY + :clipH < cY1 }, { cY1: :clipY + :clipH; });
+		});
+		if({ minX < cX0 }, { minX: cX0; });
+		if({ minY < cY0 }, { minY: cY0; });
+		if({ maxX >= cX1 }, { maxX: cX1 - 1; });
+		if({ maxY >= cY1 }, { maxY: cY1 - 1; });
+		if({ minX > maxX || minY > maxY }, { return; });
+
+		local Float is vx: ax1 - ax0;
+		local Float is vy: ay1 - ay0;
+		local Float is lenSq: vx * vx + vy * vy;
+		local Int is srcR: (col >> 16) & 255;
+		local Int is srcG: (col >> 8) & 255;
+		local Int is srcB: col & 255;
+
+		local Int is py: minY;
+		while({ py <= maxY }, {
+			local Float is pcy: (py as Float) + 0.5;
+			local Int is px: minX;
+			while({ px <= maxX }, {
+				local Float is pcx: (px as Float) + 0.5;
+				local Float is dx: pcx - ax0;
+				local Float is dy: pcy - ay0;
+				local Float is t: if({ lenSq > 0.0001 }, {
+					Math:clamp01(val: (dx * vx + dy * vy) / lenSq)
+				}, { 0.0 });
+				local Float is qx: dx - vx * t;
+				local Float is qy: dy - vy * t;
+				local Float is dist: sqrt(value: qx * qx + qy * qy);
+				local Float is cov: Math:clamp01(val: halfT + 0.5 - dist);
+				if({ cov > 0.001 }, {
+					local Int is a: (((baseA as Float) * cov) + 0.5) as Int;
+					if({ a > 0 }, {
+						:blendDirect(pixelsPtr: pixelsPtr, strideW: cw, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: srcR, srcG: srcG, srcB: srcB, srcA: a);
+					});
+				});
+				px: px + 1;
+			});
+			py: py + 1;
+		});
+	}
+
+	## Draws a horizontal or vertical divider line using [style] ([StrokeStyle]) and optional [secondaryColor].
+	Function is drawDivider(Int is x, Int is y, Int is w, Int is h, Int is color, Int is thickness: 1, StrokeStyle is style: StrokeStyle:SINGLE, Float is thicknessF: -1.0, Int is secondaryColor: 0){
 		local Float is tEff: if({ thicknessF >= 0.0 }, { thicknessF }, { thickness as Float });
 		if({ w <= 0 || h <= 0 || tEff <= 0.0 || color == 0 || style == StrokeStyle:NONE }, { return; });
 		local Boolean is horiz: w >= h;
@@ -1348,6 +1433,28 @@ Class is DrawContext{
 			:fillRect(x: x, y: y, w: w, h: h, color: color);
 			return;
 		});
+		if({ style == StrokeStyle:DOTTED }, {
+			local Int is dotSz: if({ horiz }, { h }, { w });
+			if({ dotSz < 1 }, { dotSz: 1; });
+			local Int is step: dotSz * 3;
+			if({ step < 3 }, { step: 3; });
+			if({ horiz }, {
+				local Int is dx: x;
+				while({ dx < x + w }, {
+					local Int is dw: if({ dx + dotSz <= x + w }, { dotSz }, { x + w - dx });
+					:fillRect(x: dx, y: y, w: dw, h: h, color: color);
+					dx: dx + step;
+				});
+			}, {
+				local Int is dy: y;
+				while({ dy < y + h }, {
+					local Int is dh: if({ dy + dotSz <= y + h }, { dotSz }, { y + h - dy });
+					:fillRect(x: x, y: dy, w: w, h: dh, color: color);
+					dy: dy + step;
+				});
+			});
+			return;
+		});
 		local Color is bc: Color:fromArgb(argb: color);
 		local Int is lightC: bc:lighten(amount: 0.38):toArgb();
 		local Int is darkC: bc:darken(amount: 0.42):toArgb();
@@ -1355,6 +1462,7 @@ Class is DrawContext{
 		local Int is t1: if({ span >= 2 }, { span / 2 }, { 1 });
 		local Int is t2: if({ span - t1 > 0 }, { span - t1 }, { 1 });
 		if({ style == StrokeStyle:DOUBLE }, {
+			local Int is secondCol: if({ secondaryColor != 0 }, { secondaryColor }, { color });
 			if({ span < 3 }, {
 				:fillRect(x: x, y: y, w: w, h: h, color: color);
 				return;
@@ -1362,15 +1470,17 @@ Class is DrawContext{
 			local Int is dt: if({ span >= 3 }, { span / 3 }, { 1 });
 			if({ horiz }, {
 				:fillRect(x: x, y: y, w: w, h: dt, color: color);
-				:fillRect(x: x, y: y + h - dt, w: w, h: dt, color: color);
+				:fillRect(x: x, y: y + h - dt, w: w, h: dt, color: secondCol);
 			}, {
 				:fillRect(x: x, y: y, w: dt, h: h, color: color);
-				:fillRect(x: x + w - dt, y: y, w: dt, h: h, color: color);
+				:fillRect(x: x + w - dt, y: y, w: dt, h: h, color: secondCol);
 			});
 			return;
 		});
-		local Int is firstC: if({ style == StrokeStyle:BEVEL || style == StrokeStyle:OUTSET }, { lightC }, { darkC });
-		local Int is secondC: if({ style == StrokeStyle:BEVEL || style == StrokeStyle:OUTSET }, { darkC }, { lightC });
+		local Int is hiCol: if({ secondaryColor != 0 }, { color }, { lightC });
+		local Int is loCol: if({ secondaryColor != 0 }, { secondaryColor }, { darkC });
+		local Int is firstC: if({ style == StrokeStyle:BEVEL || style == StrokeStyle:OUTSET }, { hiCol }, { loCol });
+		local Int is secondC: if({ style == StrokeStyle:BEVEL || style == StrokeStyle:OUTSET }, { loCol }, { hiCol });
 		if({ span < 2 }, {
 			:fillRect(x: x, y: y, w: w, h: h, color: firstC);
 			return;
@@ -1671,6 +1781,138 @@ Class is DrawContext{
 						local Int is outG: (srcG * a + dstG * invA) / 255;
 						local Int is outB: (srcB * a + dstB * invA) / 255;
 						Mem:storeI32(ptr: pixelsPtr, byteOffset: dstOff, val: (255 << 24) | (outR << 16) | (outG << 8) | outB);
+					});
+				});
+				px: px + 1;
+			});
+			py: py + 1;
+		});
+	}
+
+	## Alpha-blends a pre-colored ARGB8888 buffer ([argbAddr], [w]x[h]) tinted by [tintColor] using source luminance as intensity (255 = full tint).
+	Function is blendTintedArgbBuffer(Int is x, Int is y, Int is w, Int is h, Int is argbAddr, Int is tintColor){
+		local Int is pixelsPtr: canvas:pixelsAddr();
+		if({ pixelsPtr == 0 || argbAddr == 0 || w <= 0 || h <= 0 }, { return; });
+		local Int is bw: canvas:width;
+		local Int is bh: canvas:height;
+		local Int is x0: if({ x < 0 }, { 0 }, { x });
+		local Int is y0: if({ y < 0 }, { 0 }, { y });
+		local Int is x1: if({ x + w > bw }, { bw }, { x + w });
+		local Int is y1: if({ y + h > bh }, { bh }, { y + h });
+		if({ hasClip }, {
+			if({ clipX > x0 }, { x0: clipX; });
+			if({ clipY > y0 }, { y0: clipY; });
+			if({ clipX + clipW < x1 }, { x1: clipX + clipW; });
+			if({ clipY + clipH < y1 }, { y1: clipY + clipH; });
+		});
+		if({ x1 <= x0 || y1 <= y0 }, { return; });
+
+		local Int is tintA: (tintColor >> 24) & 255;
+		local Int is tintR: (tintColor >> 16) & 255;
+		local Int is tintG: (tintColor >> 8) & 255;
+		local Int is tintB: tintColor & 255;
+		if({ tintA == 0 }, { return; });
+
+		local Int is py: y0;
+		while({ py < y1 }, {
+			local Int is sy: py - y;
+			local Int is px: x0;
+			while({ px < x1 }, {
+				local Int is sx: px - x;
+				local Int is src: Mem:loadI32(ptr: argbAddr, byteOffset: (sy * w + sx) * 4);
+				local Int is cov: (src >> 24) & 255;
+				if({ cov > 0 }, {
+					local Int is sR: (src >> 16) & 255;
+					local Int is sG: (src >> 8) & 255;
+					local Int is sB: src & 255;
+					local Int is lum: (77 * sR + 150 * sG + 29 * sB) / 255;
+					if({ lum > 255 }, { lum: 255; });
+					local Int is srcR: (tintR * lum) / 255;
+					local Int is srcG: (tintG * lum) / 255;
+					local Int is srcB: (tintB * lum) / 255;
+					local Int is a: (cov * tintA) / 255;
+					if({ a >= 255 }, {
+						Mem:storeI32(ptr: pixelsPtr, byteOffset: (py * bw + px) * 4, val: (255 << 24) | (srcR << 16) | (srcG << 8) | srcB);
+					}, {
+						if({ a > 0 }, {
+							local Int is dstOff: (py * bw + px) * 4;
+							local Int is dst: Mem:loadI32(ptr: pixelsPtr, byteOffset: dstOff);
+							local Int is dstR: (dst >> 16) & 255;
+							local Int is dstG: (dst >> 8) & 255;
+							local Int is dstB: dst & 255;
+							local Int is invA: 255 - a;
+							local Int is outR: (srcR * a + dstR * invA) / 255;
+							local Int is outG: (srcG * a + dstG * invA) / 255;
+							local Int is outB: (srcB * a + dstB * invA) / 255;
+							Mem:storeI32(ptr: pixelsPtr, byteOffset: dstOff, val: (255 << 24) | (outR << 16) | (outG << 8) | outB);
+						});
+					});
+				});
+				px: px + 1;
+			});
+			py: py + 1;
+		});
+	}
+
+	## Alpha-blends a pre-colored ARGB8888 buffer ([argbAddr], [w]x[h]) tinted per-pixel by [tintAddr] ([w]x[h]) using source luminance as intensity.
+	Function is blendTintedArgbBufferFromBuffer(Int is x, Int is y, Int is w, Int is h, Int is argbAddr, Int is tintAddr){
+		local Int is pixelsPtr: canvas:pixelsAddr();
+		if({ pixelsPtr == 0 || argbAddr == 0 || tintAddr == 0 || w <= 0 || h <= 0 }, { return; });
+		local Int is bw: canvas:width;
+		local Int is bh: canvas:height;
+		local Int is x0: if({ x < 0 }, { 0 }, { x });
+		local Int is y0: if({ y < 0 }, { 0 }, { y });
+		local Int is x1: if({ x + w > bw }, { bw }, { x + w });
+		local Int is y1: if({ y + h > bh }, { bh }, { y + h });
+		if({ hasClip }, {
+			if({ clipX > x0 }, { x0: clipX; });
+			if({ clipY > y0 }, { y0: clipY; });
+			if({ clipX + clipW < x1 }, { x1: clipX + clipW; });
+			if({ clipY + clipH < y1 }, { y1: clipY + clipH; });
+		});
+		if({ x1 <= x0 || y1 <= y0 }, { return; });
+
+		local Int is py: y0;
+		while({ py < y1 }, {
+			local Int is sy: py - y;
+			local Int is px: x0;
+			while({ px < x1 }, {
+				local Int is sx: px - x;
+				local Int is bufOff: (sy * w + sx) * 4;
+				local Int is src: Mem:loadI32(ptr: argbAddr, byteOffset: bufOff);
+				local Int is cov: (src >> 24) & 255;
+				if({ cov > 0 }, {
+					local Int is tintColor: Mem:loadI32(ptr: tintAddr, byteOffset: bufOff);
+					local Int is tintA: (tintColor >> 24) & 255;
+					if({ tintA > 0 }, {
+						local Int is tintR: (tintColor >> 16) & 255;
+						local Int is tintG: (tintColor >> 8) & 255;
+						local Int is tintB: tintColor & 255;
+						local Int is sR: (src >> 16) & 255;
+						local Int is sG: (src >> 8) & 255;
+						local Int is sB: src & 255;
+						local Int is lum: (77 * sR + 150 * sG + 29 * sB) / 255;
+						if({ lum > 255 }, { lum: 255; });
+						local Int is srcR: (tintR * lum) / 255;
+						local Int is srcG: (tintG * lum) / 255;
+						local Int is srcB: (tintB * lum) / 255;
+						local Int is a: (cov * tintA) / 255;
+						if({ a >= 255 }, {
+							Mem:storeI32(ptr: pixelsPtr, byteOffset: (py * bw + px) * 4, val: (255 << 24) | (srcR << 16) | (srcG << 8) | srcB);
+						}, {
+							if({ a > 0 }, {
+								local Int is dstOff: (py * bw + px) * 4;
+								local Int is dst: Mem:loadI32(ptr: pixelsPtr, byteOffset: dstOff);
+								local Int is dstR: (dst >> 16) & 255;
+								local Int is dstG: (dst >> 8) & 255;
+								local Int is dstB: dst & 255;
+								local Int is invA: 255 - a;
+								local Int is outR: (srcR * a + dstR * invA) / 255;
+								local Int is outG: (srcG * a + dstG * invA) / 255;
+								local Int is outB: (srcB * a + dstB * invA) / 255;
+								Mem:storeI32(ptr: pixelsPtr, byteOffset: dstOff, val: (255 << 24) | (outR << 16) | (outG << 8) | outB);
+							});
+						});
 					});
 				});
 				px: px + 1;

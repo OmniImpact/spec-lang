@@ -563,7 +563,7 @@ Class is SvgRenderer{
 		if({ svgSrc == '' || widthPx <= 0 || heightPx <= 0 }, { return; });
 		local SvgBitmap is bmp: :rasterize(svgSrc: svgSrc, widthPx: widthPx, heightPx: heightPx);
 		if({ useTint }, {
-			ctx:blendAlphaMask(x: x, y: y, w: bmp:width, h: bmp:height, maskAddr: bmp:maskAddr, color: tintColor);
+			ctx:blendTintedArgbBuffer(x: x, y: y, w: bmp:width, h: bmp:height, argbAddr: bmp:argbAddr, tintColor: tintColor);
 		}, {
 			ctx:blendArgbBuffer(x: x, y: y, w: bmp:width, h: bmp:height, argbAddr: bmp:argbAddr);
 		});

@@ -572,7 +572,95 @@ Class of CallLowerer is ControlFlowCallLowerer{
 		return '0';
 	}
 
+	local Function of Boolean is stmtsAssignOuterUnboxedArcLocal(IrBuilder is b, [Statement] is stmts){
+		local Int is i: 0;
+		while({ i < stmts:length() }, {
+			local Boolean is hit: false;
+			match(on: stmts:get(index: i), when: [
+				Statement:Assign: local Function(Expression is t, Expression is v){
+					match(on: t, when: [
+						Expression:Ident: local Function(String is nm){
+							if({ b:localSlots:has(key: nm) && b:localIsArc:get(key: nm, default: false) && !b:boxedLocals:has(key: nm) }, {
+								hit: true;
+							});
+						}
+					], default: {});
+					if({ !hit && :exprAssignsOuterUnboxedArcLocal(b: b, expr: v) }, { hit: true; });
+				},
+				Statement:VarDecl: local Function([String] is _mods, Type is _vt, String is _vn, Expression is ve, Boolean is hasInit){
+					if({ hasInit && :exprAssignsOuterUnboxedArcLocal(b: b, expr: ve) }, { hit: true; });
+				},
+				Statement:Return: local Function(Expression is re, Boolean is hasRet){
+					if({ hasRet && :exprAssignsOuterUnboxedArcLocal(b: b, expr: re) }, { hit: true; });
+				},
+				Statement:Expr: local Function(Expression is ee){
+					if({ :exprAssignsOuterUnboxedArcLocal(b: b, expr: ee) }, { hit: true; });
+				}
+			], default: {});
+			if({ hit }, { return true; });
+			i++;
+		});
+		return false;
+	}
+
+	local Function of Boolean is exprAssignsOuterUnboxedArcLocal(IrBuilder is b, Expression is expr){
+		local Boolean is hit: false;
+		match(on: expr, when: [
+			Expression:AnonFn: local Function(Type is _rt, [Parameter] is _ps, [Statement] is bd){
+				if({ :stmtsAssignOuterUnboxedArcLocal(b: b, stmts: bd) }, { hit: true; });
+			},
+			Expression:Call: local Function(CallData is cd){
+				if({ :exprAssignsOuterUnboxedArcLocal(b: b, expr: cd:target) }, { hit: true; });
+				local Int is ai: 0;
+				while({ !hit && ai < cd:args:length() }, {
+					if({ :exprAssignsOuterUnboxedArcLocal(b: b, expr: cd:args:get(index: ai):value) }, { hit: true; });
+					ai++;
+				});
+			},
+			Expression:Binary: local Function(String is _op, Expression is l, Expression is r){
+				if({ :exprAssignsOuterUnboxedArcLocal(b: b, expr: l) || :exprAssignsOuterUnboxedArcLocal(b: b, expr: r) }, { hit: true; });
+			},
+			Expression:Unary: local Function(String is _op, Expression is e){
+				if({ :exprAssignsOuterUnboxedArcLocal(b: b, expr: e) }, { hit: true; });
+			},
+			Expression:FieldAccess: local Function(Expression is o, String is _fn){
+				if({ :exprAssignsOuterUnboxedArcLocal(b: b, expr: o) }, { hit: true; });
+			},
+			Expression:Index: local Function(Expression is o, Expression is ix){
+				if({ :exprAssignsOuterUnboxedArcLocal(b: b, expr: o) || :exprAssignsOuterUnboxedArcLocal(b: b, expr: ix) }, { hit: true; });
+			},
+			Expression:ArrayLit: local Function([Expression] is items){
+				local Int is ii: 0;
+				while({ !hit && ii < items:length() }, {
+					if({ :exprAssignsOuterUnboxedArcLocal(b: b, expr: items:get(index: ii)) }, { hit: true; });
+					ii++;
+				});
+			},
+			Expression:MapLit: local Function([Expression] is keys, [Expression] is vals){
+				local Int is mi: 0;
+				while({ !hit && mi < keys:length() }, {
+					if({ :exprAssignsOuterUnboxedArcLocal(b: b, expr: keys:get(index: mi)) }, { hit: true; });
+					mi++;
+				});
+				mi: 0;
+				while({ !hit && mi < vals:length() }, {
+					if({ :exprAssignsOuterUnboxedArcLocal(b: b, expr: vals:get(index: mi)) }, { hit: true; });
+					mi++;
+				});
+			},
+			Expression:Cast: local Function(Expression is e, String is _ty, [Expression] is _args){
+				if({ :exprAssignsOuterUnboxedArcLocal(b: b, expr: e) }, { hit: true; });
+			}
+		], default: {});
+		return hit;
+	}
+
 	local Function is lowerLoopBody(IrBuilder is b, Expression is bodyExpr, String is contLbl, String is breakLbl){
+		local String is iterMark: '';
+		if({ b:curPoolMark != '' && !b:inInlineLoopCallee && !:exprAssignsOuterUnboxedArcLocal(b: b, expr: bodyExpr) }, {
+			iterMark: b:nextTmp();
+			b:emit(inst: IrInst:IrCall(dst: iterMark, hasDst: true, retType: IrType:I64, callee: 'spec_pool_frame', argTypes: [], args: []));
+		});
 		local Boolean is returnsBool: false;
 		match(on: bodyExpr, when: [
 			Expression:AnonFn: local Function(Type is rt, [Parameter] is ps, [Statement] is bd){
@@ -605,12 +693,18 @@ Class of CallLowerer is ControlFlowCallLowerer{
 			});
 			local IrBlock is retBlk: b:curFn:addBlock(label: loopRetEnd);
 			b:switchBlock(blk: retBlk);
+			if({ iterMark != '' }, {
+				b:emit(inst: IrInst:IrCall(dst: '', hasDst: false, retType: IrType:Void, callee: 'spec_pool_release_to', argTypes: [IrType:I64], args: [iterMark]));
+			});
 			local String is finalCont: b:nextTmp();
 			b:emit(inst: IrInst:Load(dst: finalCont, slot: loopRetSlot, ty: IrType:I1));
 			b:terminate(inst: IrInst:CondBr(cond: finalCont, thenLabel: contLbl, elseLabel: breakLbl));
 		}, {
 			:lowerBlockExpr(b: b, blkExpr: bodyExpr);
 			if({ !b:blkTerminated }, {
+				if({ iterMark != '' }, {
+					b:emit(inst: IrInst:IrCall(dst: '', hasDst: false, retType: IrType:Void, callee: 'spec_pool_release_to', argTypes: [IrType:I64], args: [iterMark]));
+				});
 				b:terminate(inst: IrInst:Br(target: contLbl));
 			});
 		});

@@ -1,0 +1,274 @@
+#! Package base:scrap
+#! Tab container attaching a [TabBar] to any [TabEdge] (`TOP`, `BOTTOM`, `LEFT`, `RIGHT`)
+#! of a `theme:surface` content area with seamless active-tab blending.
+
+Class of Node is TabContainer{
+	replace [String] is namespace: ['base', 'scrap'];
+
+	merge [[String]] is using: [
+		['base', 'struct', Array],
+		['base', 'suit', InputEvent],
+		['base', 'fabric', [DrawContext, StrokeStyle]],
+		['base', 'suit', [Material, MaterialEdge, EffectConfig]],
+		['base', 'suit', 'layout', [Node, Size, Rect, Constraints, Axis]],
+		['base', 'scrap', [TabEdge, TabBar]]
+	];
+
+	TabEdge is edge: TabEdge:TOP;
+	TabBar is tabBar: TabBar();
+	Array of Node is pages: Array();
+	Int is selectedIndex: 0;
+	Boolean is draggable: false;
+	Function is onTabChange: local Function(Int is idx){};
+	Function is onReorder: local Function(Int is fromIdx, Int is toIdx){};
+
+	local Rect is contentBounds: Rect();
+
+	replace Function is init(
+		Array of String is titles: Array(),
+		Array of Node is pages: Array(),
+		TabEdge is edge: TabEdge:TOP,
+		Int is selectedIndex: 0,
+		Boolean is draggable: false,
+		Function is onTabChange: local Function(Int is idx){},
+		Function is onReorder: local Function(Int is fromIdx, Int is toIdx){}
+	){
+		:edge: edge;
+		:pages: pages;
+		:selectedIndex: selectedIndex;
+		:draggable: draggable;
+		:onTabChange: onTabChange;
+		:onReorder: onReorder;
+		local Axis is barAxis: if({ edge == TabEdge:LEFT || edge == TabEdge:RIGHT }, { Axis:VERTICAL }, { Axis:HORIZONTAL });
+		:tabBar: TabBar(
+			tabs: titles,
+			selectedIndex: selectedIndex,
+			axis: barAxis,
+			draggable: draggable,
+			onSelect: local Function(Int is idx){
+				:selectTab(idx: idx);
+			},
+			onReorder: local Function(Int is fromIdx, Int is toIdx){
+				:reorderPages(fromIdx: fromIdx, toIdx: toIdx);
+				:onReorder(fromIdx, toIdx);
+			}
+		);
+		:syncBarEdge();
+		:addChild(child: :tabBar);
+		local Int is i: 0;
+		while({ i < :pages:length() }, {
+			local Node is p: :pages:get(index: i);
+			p:visible: i == :selectedIndex;
+			:addChild(child: p);
+			i: i + 1;
+		});
+	}
+
+	local Function is syncBarEdge(){
+		:tabBar:attachedToSurface: true;
+		:tabBar:attachedEdge: :edge;
+		:tabBar:axis: if({ :edge == TabEdge:LEFT || :edge == TabEdge:RIGHT }, { Axis:VERTICAL }, { Axis:HORIZONTAL });
+	}
+
+	local Function is reorderPages(Int is fromIdx, Int is toIdx){
+		if({ fromIdx < 0 || fromIdx >= :pages:length() || toIdx < 0 || toIdx >= :pages:length() || fromIdx == toIdx }, { return; });
+		local Node is mvPage: :pages:get(index: fromIdx);
+		if({ fromIdx < toIdx }, {
+			local Int is k: fromIdx;
+			while({ k < toIdx }, {
+				:pages:set(index: k, item: :pages:get(index: k + 1));
+				k: k + 1;
+			});
+		}, {
+			local Int is k: fromIdx;
+			while({ k > toIdx }, {
+				:pages:set(index: k, item: :pages:get(index: k - 1));
+				k: k - 1;
+			});
+		});
+		:pages:set(index: toIdx, item: mvPage);
+		:selectedIndex: :tabBar:selectedIndex;
+		local Int is pi: 0;
+		while({ pi < :pages:length() }, {
+			:pages:get(index: pi):visible: pi == :selectedIndex;
+			pi: pi + 1;
+		});
+	}
+
+	Function is setEdge(TabEdge is edge){
+		:edge: edge;
+		:syncBarEdge();
+		:markLayoutDirty();
+	}
+
+	Function of Boolean is isTabEnabled(Int is idx){
+		return :tabBar:isTabEnabled(idx: idx);
+	}
+
+	Function is setTabEnabled(Int is idx, Boolean is enabled){
+		:tabBar:setTabEnabled(idx: idx, enabled: enabled);
+		if({ !enabled && :selectedIndex == idx }, {
+			local Int is i: 0;
+			while({ i < :pages:length() }, {
+				if({ :tabBar:isTabEnabled(idx: i) }, {
+					:selectTab(idx: i);
+					return;
+				});
+				i: i + 1;
+			});
+		});
+	}
+
+	Function is selectTab(Int is idx){
+		if({ idx < 0 || idx >= :pages:length() || !:tabBar:isTabEnabled(idx: idx) }, { return; });
+		:selectedIndex: idx;
+		:tabBar:setSelectedIndex(idx: idx);
+		local Int is i: 0;
+		while({ i < :pages:length() }, {
+			:pages:get(index: i):visible: i == idx;
+			i: i + 1;
+		});
+		:markLayoutDirty();
+		:onTabChange(idx);
+	}
+
+	replace Function of Size is onMeasure(Constraints is c){
+		:syncBarEdge();
+		local Size is bsz: :tabBar:measure(c: Constraints(minW: 0, maxW: c:maxW, minH: 0, maxH: c:maxH));
+		local Int is pad: :px(pt: :activeTheme:sizes:containerPaddingPt * :activeTheme:sizes:uiScaleFactor);
+		local Boolean is horizBar: :edge == TabEdge:TOP || :edge == TabEdge:BOTTOM;
+		local Int is remW: if({ c:isBoundedW() }, {
+			if({ horizBar }, { c:maxW }, { c:maxW - bsz:width })
+		}, { c:maxW });
+		local Int is remH: if({ c:isBoundedH() }, {
+			if({ horizBar }, { c:maxH - bsz:height }, { c:maxH })
+		}, { c:maxH });
+		if({ remW < 0 }, { remW: 0; });
+		if({ remH < 0 }, { remH: 0; });
+
+		local Size is psz: Size();
+		if({ :selectedIndex >= 0 && :selectedIndex < :pages:length() }, {
+			local Constraints is pageC: Constraints(minW: 0, maxW: remW, minH: 0, maxH: remH):deflate(dw: pad * 2, dh: pad * 2);
+			psz: :pages:get(index: :selectedIndex):measure(c: pageC);
+		});
+		local Int is totalW: if({ horizBar }, {
+			if({ bsz:width > psz:width + pad * 2 }, { bsz:width }, { psz:width + pad * 2 })
+		}, { bsz:width + psz:width + pad * 2 });
+		local Int is totalH: if({ horizBar }, {
+			bsz:height + psz:height + pad * 2
+		}, {
+			if({ bsz:height > psz:height + pad * 2 }, { bsz:height }, { psz:height + pad * 2 })
+		});
+		return Size(width: c:clampW(w: totalW), height: c:clampH(h: totalH));
+	}
+
+	replace Function is onArrange(Rect is bounds){
+		:syncBarEdge();
+		local Size is bsz: :tabBar:measure(c: Constraints(minW: 0, maxW: bounds:width, minH: 0, maxH: bounds:height));
+		local Rect is barR: Rect();
+		local Rect is contR: Rect();
+		if({ :edge == TabEdge:TOP }, {
+			barR: Rect(x: bounds:x, y: bounds:y, width: bounds:width, height: bsz:height);
+			contR: Rect(x: bounds:x, y: bounds:y + bsz:height, width: bounds:width, height: bounds:height - bsz:height);
+		}, {
+			if({ :edge == TabEdge:BOTTOM }, {
+				barR: Rect(x: bounds:x, y: bounds:y + bounds:height - bsz:height, width: bounds:width, height: bsz:height);
+				contR: Rect(x: bounds:x, y: bounds:y, width: bounds:width, height: bounds:height - bsz:height);
+			}, {
+				if({ :edge == TabEdge:LEFT }, {
+					barR: Rect(x: bounds:x, y: bounds:y, width: bsz:width, height: bounds:height);
+					contR: Rect(x: bounds:x + bsz:width, y: bounds:y, width: bounds:width - bsz:width, height: bounds:height);
+				}, {
+					barR: Rect(x: bounds:x + bounds:width - bsz:width, y: bounds:y, width: bsz:width, height: bounds:height);
+					contR: Rect(x: bounds:x, y: bounds:y, width: bounds:width - bsz:width, height: bounds:height);
+				});
+			});
+		});
+		if({ contR:width < 0 }, { contR:width: 0; });
+		if({ contR:height < 0 }, { contR:height: 0; });
+		:contentBounds: contR;
+		:tabBar:arrange(bounds: barR);
+
+		local Int is pad: :px(pt: :activeTheme:sizes:containerPaddingPt * :activeTheme:sizes:uiScaleFactor);
+		if({ :selectedIndex >= 0 && :selectedIndex < :pages:length() }, {
+			local Node is page: :pages:get(index: :selectedIndex);
+			local Int is pw: contR:width - (pad * 2);
+			local Int is ph: contR:height - (pad * 2);
+			if({ pw < 0 }, { pw: 0; });
+			if({ ph < 0 }, { ph: 0; });
+			page:measure(c: Constraints(minW: pw, maxW: pw, minH: 0, maxH: ph));
+			page:arrange(bounds: Rect(x: contR:x + pad, y: contR:y + pad, width: pw, height: ph));
+		});
+	}
+
+	replace Function is onPaint(DrawContext is ctx){
+		local Float is sf: :activeScale:factor * :activeTheme:sizes:uiScaleFactor;
+		local Material is surf: :activeTheme:surface;
+		local MaterialEdge is ed: surf:resolvedEdge();
+
+		# Render surface fill/shadow without its edge, then draw edges omitting the inner seam under the active tab
+		local Material is fillOnly: Material(
+			name: 'surfaceFillOnly',
+			background: surf:resolvedBackground(),
+			edge: MaterialEdge(style: StrokeStyle:NONE, thicknessPt: 0.0, cornerRadiusPt: 0.0),
+			layer: surf:resolvedLayer()
+		);
+		if({ surf:hasAnchor() }, { fillOnly:setAnchor(anchor: surf:anchorMaterial()); });
+		fillOnly:render(
+			ctx: ctx,
+			x: :contentBounds:x,
+			y: :contentBounds:y,
+			w: :contentBounds:width,
+			h: :contentBounds:height,
+			scaleFactor: sf,
+			useCache: false
+		);
+
+		if({ ed:style != StrokeStyle:NONE && ed:thicknessPt > 0.0 }, {
+			local Int is thPx: :px(pt: ed:thicknessPt * :activeTheme:sizes:uiScaleFactor);
+			if({ thPx < 1 }, { thPx: 1; });
+			local Int is ec: ed:color:toArgb();
+			local Int is cx: :contentBounds:x;
+			local Int is cy: :contentBounds:y;
+			local Int is cw: :contentBounds:width;
+			local Int is ch: :contentBounds:height;
+			local Rect is selR: :tabBar:selectedTabRect();
+
+			# Top edge
+			if({ :edge == TabEdge:TOP && selR:width > 0 }, {
+				if({ selR:x > cx }, { ctx:fillRect(x: cx, y: cy, w: selR:x - cx, h: thPx, color: ec); });
+				local Int is rightStart: selR:x + selR:width;
+				if({ rightStart < cx + cw }, { ctx:fillRect(x: rightStart, y: cy, w: (cx + cw) - rightStart, h: thPx, color: ec); });
+			}, {
+				ctx:fillRect(x: cx, y: cy, w: cw, h: thPx, color: ec);
+			});
+
+			# Bottom edge
+			if({ :edge == TabEdge:BOTTOM && selR:width > 0 }, {
+				if({ selR:x > cx }, { ctx:fillRect(x: cx, y: cy + ch - thPx, w: selR:x - cx, h: thPx, color: ec); });
+				local Int is rightStart: selR:x + selR:width;
+				if({ rightStart < cx + cw }, { ctx:fillRect(x: rightStart, y: cy + ch - thPx, w: (cx + cw) - rightStart, h: thPx, color: ec); });
+			}, {
+				ctx:fillRect(x: cx, y: cy + ch - thPx, w: cw, h: thPx, color: ec);
+			});
+
+			# Left edge
+			if({ :edge == TabEdge:LEFT && selR:height > 0 }, {
+				if({ selR:y > cy }, { ctx:fillRect(x: cx, y: cy, w: thPx, h: selR:y - cy, color: ec); });
+				local Int is botStart: selR:y + selR:height;
+				if({ botStart < cy + ch }, { ctx:fillRect(x: cx, y: botStart, w: thPx, h: (cy + ch) - botStart, color: ec); });
+			}, {
+				ctx:fillRect(x: cx, y: cy, w: thPx, h: ch, color: ec);
+			});
+
+			# Right edge
+			if({ :edge == TabEdge:RIGHT && selR:height > 0 }, {
+				if({ selR:y > cy }, { ctx:fillRect(x: cx + cw - thPx, y: cy, w: thPx, h: selR:y - cy, color: ec); });
+				local Int is botStart: selR:y + selR:height;
+				if({ botStart < cy + ch }, { ctx:fillRect(x: cx + cw - thPx, y: botStart, w: thPx, h: (cy + ch) - botStart, color: ec); });
+			}, {
+				ctx:fillRect(x: cx + cw - thPx, y: cy, w: thPx, h: ch, color: ec);
+			});
+		});
+	}
+}

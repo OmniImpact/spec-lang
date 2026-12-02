@@ -344,6 +344,7 @@ Class is LlvmEmitter{
 			out: out . "@spec_class_registry = constant [1 x ptr] zeroinitializer\n";
 		});
 		out: out . 'define i32 @spec_class_registry_count() {' . "\n  ret i32 " . (cmCount as String) . "\n}\n";
+		out: out . :emitVisitRegistry(mod: mod);
 
 		heldEntryItems:push(item: heldEntryType . ' zeroinitializer');
 		local String is heList: '';
@@ -510,6 +511,7 @@ Class is LlvmEmitter{
 				out: out . "@spec_class_registry = constant [1 x ptr] zeroinitializer\n";
 			});
 			out: out . 'define i32 @spec_class_registry_count() {' . "\n  ret i32 " . (cmCount as String) . "\n}\n";
+		out: out . :emitVisitRegistry(mod: mod);
 
 			heldEntryItems:push(item: heldEntryType . ' zeroinitializer');
 			local String is heList: '';
@@ -549,12 +551,28 @@ Class is LlvmEmitter{
 		});
 		out: out . "@spec_class_registry = external constant i8\n";
 		out: out . "@spec_held_registry = external constant i8\n";
+		out: out . "@spec_visit_registry = external constant i8\n";
 		out: out . "declare i32 @spec_class_registry_count()\n";
+		out: out . "declare i32 @spec_visit_registry_count()\n";
 		range(start: 0, end: mod:stringLiterals:length(), worker: local Function(Int is eli){
 			out: out . '@.str.' . (eli as String) . " = external hidden unnamed_addr constant i8\n";
 			out: out . '@.str.cache.' . (eli as String) . " = external hidden global ptr\n";
 		});
 		out: out . "\n";
+		return out;
+	}
+
+	local Function of String is emitVisitRegistry(IrModule is mod){
+		local Int is nMod: mod:visitDestroyFns:length();
+		local Int is total: nMod + 2;
+		local String is items: '{ ptr, ptr } { ptr @__spec_box_destroy, ptr @__spec_box_visit }, { ptr, ptr } { ptr @__spec_closure_destroy, ptr @__spec_closure_visit }';
+		range(start: 0, end: nMod, worker: local Function(Int is vi){
+			local String is dfn: mod:visitDestroyFns:get(index: vi);
+			local String is vfn: mod:visitFns:get(index: vi);
+			items: items . ', { ptr, ptr } { ptr @' . dfn . ', ptr @' . vfn . ' }';
+		});
+		local String is out: '@spec_visit_registry = constant [' . (total as String) . ' x { ptr, ptr }] [' . items . "]\n";
+		out: out . 'define i32 @spec_visit_registry_count() {' . "\n  ret i32 " . (total as String) . "\n}\n";
 		return out;
 	}
 

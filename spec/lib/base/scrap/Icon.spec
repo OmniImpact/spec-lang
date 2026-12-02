@@ -1,0 +1,139 @@
+#! Package base:scrap
+#! Theme- and material-tintable monochrome SVG icon widget and inline drawing helper.
+
+Class of Node is Icon{
+	replace [String] is namespace: ['base', 'scrap'];
+
+	merge [[String]] is using: [
+		['base', 'sys', as Conditional()],
+		['base', 'sys', as Mem()],
+		['base', 'suit', SuitCanvas],
+		['base', 'fabric', [Color, DrawContext, StrokeStyle]],
+		['base', 'fabric', 'svg', [SvgRenderer, SvgBitmap]],
+		['base', 'suit', [EffectConfig, Material, MaterialBackground, MaterialEdge, MaterialLayer, MaterialBlendMode]],
+		['base', 'suit', 'layout', [Node, Size, Constraints]]
+	];
+
+	held Material is DEFAULT_TINT: Material(name: '__iconDefaultTint__');
+
+	String is svg: '';
+	Float is sizePt: 0.0;
+	Material is tintMaterial: Icon:DEFAULT_TINT;
+	Boolean is hasTintMaterial: false;
+	Boolean is muted: false;
+	Int is color: 0;
+
+	replace Function is init(
+		String is svg: '',
+		Float is sizePt: 0.0,
+		Material is tintMaterial: Icon:DEFAULT_TINT,
+		Boolean is muted: false,
+		Int is color: 0,
+		String is tooltip: ''
+	){
+		:svg: svg;
+		:sizePt: sizePt;
+		:tintMaterial: tintMaterial;
+		:hasTintMaterial: Mem:objToAddr(obj: tintMaterial) != Mem:objToAddr(obj: Icon:DEFAULT_TINT);
+		:muted: muted;
+		:color: color;
+		:tooltip: tooltip;
+		:pointerTransparent: true;
+	}
+
+	## Inline helper that draws [svg] tinted by [tint] (with optional [effect]) into ([x], [y], [w], [h]).
+	held Function is draw(
+		DrawContext is ctx,
+		String is svg,
+		Int is x,
+		Int is y,
+		Int is w,
+		Int is h,
+		Material is tint,
+		EffectConfig is effect: EffectConfig()
+	){
+		Conditional:if({ svg == '' || w <= 0 || h <= 0 }, { return; });
+		local MaterialBackground is bg: tint:resolvedBackground();
+		local Boolean is needsBuf: !bg:fill:isSolid() || (bg:blendMode != MaterialBlendMode:NONE && tint:hasAnchor());
+		Conditional:if({ needsBuf }, {
+			local SvgBitmap is bmp: SvgRenderer:shared:rasterize(svgSrc: svg, widthPx: w, heightPx: h);
+			local SuitCanvas is tintCanvas: SuitCanvas(width: w, height: h);
+			tintCanvas:clear(color: 0);
+			local DrawContext is tCtx: DrawContext(canvas: tintCanvas);
+			local Material is fillMat: Material(
+				name: 'iconTintFill',
+				background: bg,
+				edge: MaterialEdge(style: StrokeStyle:NONE, thicknessPt: 0.0),
+				layer: MaterialLayer()
+			);
+			Conditional:if({ tint:hasAnchor() }, { fillMat:setAnchor(anchor: tint:anchorMaterial()); });
+			fillMat:render(ctx: tCtx, x: 0, y: 0, w: w, h: h, scaleFactor: 1.0, effect: effect, useCache: false);
+			ctx:blendTintedArgbBufferFromBuffer(x: x, y: y, w: bmp:width, h: bmp:height, argbAddr: bmp:argbAddr, tintAddr: tintCanvas:pixelsAddr());
+			tintCanvas:dispose();
+		}, {
+			local Color is c: effect:applyToColor(c: bg:fill:baseColorA());
+			SvgRenderer:shared:draw(
+				ctx: ctx,
+				svgSrc: svg,
+				x: x,
+				y: y,
+				widthPx: w,
+				heightPx: h,
+				tintColor: c:toArgb(),
+				useTint: true
+			);
+		});
+	}
+
+	replace Function of Size is onMeasure(Constraints is c){
+		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
+		local Float is pt: if({ :sizePt > 0.0 }, { :sizePt }, { :activeTheme:sizes:baseTextPt * 1.2 });
+		local Int is s: :px(pt: pt * uiSf);
+		if({ s < 8 }, { s: 8; });
+		return Size(width: c:clampW(w: s), height: c:clampH(h: s));
+	}
+
+	replace Function is onPaint(DrawContext is ctx){
+		if({ :svg == '' || :bounds:width <= 0 || :bounds:height <= 0 }, { return; });
+		if({ :color != 0 }, {
+			SvgRenderer:shared:draw(
+				ctx: ctx,
+				svgSrc: :svg,
+				x: :bounds:x,
+				y: :bounds:y,
+				widthPx: :bounds:width,
+				heightPx: :bounds:height,
+				tintColor: :color,
+				useTint: true
+			);
+			return;
+		});
+		if({ :hasTintMaterial }, {
+			Icon:draw(
+				ctx: ctx,
+				svg: :svg,
+				x: :bounds:x,
+				y: :bounds:y,
+				w: :bounds:width,
+				h: :bounds:height,
+				tint: :tintMaterial
+			);
+			return;
+		});
+		local Int is effColor: if({ :muted }, {
+			:activeTheme:foreground:edge:color:toArgb()
+		}, {
+			:activeTheme:foreground:background:fill:baseColorA():toArgb()
+		});
+		SvgRenderer:shared:draw(
+			ctx: ctx,
+			svgSrc: :svg,
+			x: :bounds:x,
+			y: :bounds:y,
+			widthPx: :bounds:width,
+			heightPx: :bounds:height,
+			tintColor: effColor,
+			useTint: true
+		);
+	}
+}

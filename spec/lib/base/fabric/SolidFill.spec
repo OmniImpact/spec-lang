@@ -34,7 +34,9 @@ Class of FillStyle, FillStyleBase is SolidFill{
 	replace Function of FillMode is fillMode(){ return FillMode:SOLID; }
 	replace Function of Boolean is isSolid(){ return true; }
 	replace Function of Boolean is isScreenSpace(){ return false; }
-	replace Function of String is cacheKey(){ return ''; }
+	replace Function of String is cacheKey(){
+		return 'solid|' . (colorA:toArgb() as String) . '|' . (brightness as String) . '|' . (tintShiftDeg as String) . '|' . (saturationShift as String);
+	}
 	replace Function of Color is baseColorA(){ return colorA; }
 	replace Function of Color is baseColorB(){ return colorA; }
 	replace Function of Float is effectBrightness(){ return brightness; }
