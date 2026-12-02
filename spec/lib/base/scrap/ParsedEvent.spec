@@ -16,6 +16,7 @@ Class is ParsedEvent{
 	Boolean is pressed: false;
 	Int is axis: 0;
 	Int is delta: 0;
+	Boolean is precise: false;
 	Int is key: 0;
 	Int is mods: 0;
 	Int is codepoint: 0;
@@ -44,9 +45,10 @@ Class is ParsedEvent{
 				out:x: x;
 				out:y: y;
 			},
-			InputEvent:PointerAxis: local Function(Int is axis, Int is delta){
+			InputEvent:PointerAxis: local Function(Int is axis, Int is delta, Boolean is precise){
 				out:axis: axis;
 				out:delta: delta;
+				out:precise: precise;
 			},
 			InputEvent:Key: local Function(Int is key, Boolean is pressed, Int is mods){
 				out:key: key;

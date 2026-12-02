@@ -9,7 +9,7 @@ Class is FilePinnedLocations{
 		['base', 'sys', Dir],
 		['base', 'sys', Process],
 		['base', 'sys', Uri],
-		['base', 'struct', Array],
+		['base', 'struct', [Array, Map]],
 		['base', 'core', Result],
 		['base', 'data', Json]
 	];
@@ -166,16 +166,22 @@ Class is FilePinnedLocations{
 	}
 
 	Function is save(){
-		local Array is arr: Array();
+		local Json is j: Json();
+		local String is jsonStr: "[\n";
 		local Int is i: 0;
 		while({ i < paths:length() }, {
-			local Map of String to Any is obj: Map:init();
-			obj:set(key: 'name', value: names:get(index: i));
-			obj:set(key: 'path', value: paths:get(index: i));
-			arr:add(item: obj);
+			local String is nm: names:get(index: i);
+			local String is pp: paths:get(index: i);
+			jsonStr: jsonStr
+				. "  {\n"
+				. "    \"name\": " . j:stringify(value: nm) . ",\n"
+				. "    \"path\": " . j:stringify(value: pp) . "\n"
+				. "  }";
+			if({ i + 1 < paths:length() }, { jsonStr: jsonStr . ','; });
+			jsonStr: jsonStr . "\n";
 			i: i + 1;
 		});
-		local String is jsonStr: Json():format(value: arr, indent: 2) . "\n";
+		jsonStr: jsonStr . "]\n";
 		fileWrite(
 			path: :configPath(),
 			content: jsonStr,

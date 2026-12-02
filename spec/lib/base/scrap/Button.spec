@@ -7,10 +7,13 @@ Class of Node is Button{
 	merge [[String]] is using: [
 		['base', 'suit', InputEvent],
 		['base', 'fabric', [Color, DrawContext, StrokeStyle]],
+		['base', 'fabric', 'svg', SvgRenderer],
 		['base', 'suit', [EffectConfig, Material, MaterialEdge]],
-		['base', 'suit', 'layout', [Node, Size, Constraints]],
-		['base', 'scrap', [Gripper, ParsedEvent]]
+		['base', 'suit', 'layout', [Node, Size, Constraints, Rect]],
+		['base', 'scrap', [DragDropState, Gripper, ParsedEvent]]
 	];
+
+	held String is ICON_CLOSE_SVG: "<svg viewBox=\"0 0 16 16\"><path d=\"M4.5 4.5L11.5 11.5M11.5 4.5L4.5 11.5\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"1.7\" stroke-linecap=\"round\"/></svg>";
 
 	String is label: '';
 	Boolean is enabled: true;
@@ -19,6 +22,9 @@ Class of Node is Button{
 	Boolean is pressed: false;
 	Boolean is focused: false;
 	Boolean is compact: false;
+	Boolean is expand: false;
+	Boolean is closable: false;
+	String is dragPayload: '';
 	Boolean is showGrip: false;
 	Float is padXPt: -1.0;
 	Float is padYPt: -1.0;
@@ -36,23 +42,38 @@ Class of Node is Button{
 	Boolean is roundBR: true;
 	Boolean is roundBL: true;
 	Function is onClick: local Function(){};
+	Function is onClose: local Function(){};
+	local Boolean is closeHovered: false;
+	local Boolean is closePressed: false;
+	local Boolean is dragPressActive: false;
+	local Boolean is dragStarted: false;
+	local Int is dragStartX: 0;
+	local Int is dragStartY: 0;
 
 	replace Function is init(
 		String is label: '',
 		Boolean is enabled: true,
 		Boolean is selected: false,
 		Boolean is compact: false,
+		Boolean is expand: false,
+		Boolean is closable: false,
+		String is dragPayload: '',
 		Float is padXPt: -1.0,
 		Float is padYPt: -1.0,
-		Function is onClick: local Function(){}
+		Function is onClick: local Function(){},
+		Function is onClose: local Function(){}
 	){
 		:label: label;
 		:enabled: enabled;
 		:selected: selected;
 		:compact: compact;
+		:expand: expand;
+		:closable: closable;
+		:dragPayload: dragPayload;
 		:padXPt: padXPt;
 		:padYPt: padYPt;
 		:onClick: onClick;
+		:onClose: onClose;
 	}
 
 	local Function of Boolean is isUnicodeIcon(){
@@ -75,18 +96,43 @@ Class of Node is Button{
 		return Gripper:shared:gridWidthPx(cols: 2, baseTextPt: :activeTheme:sizes:baseTextPt, scaleFactor: sf) + :px(pt: :activeTheme:sizes:controlPaddingPt * :activeTheme:sizes:uiScaleFactor);
 	}
 
+	local Function of Int is padXPx(){
+		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
+		local Float is pxPt: if({ :padXPt >= 0.0 }, { :padXPt }, {
+			if({ :compact }, { :activeTheme:sizes:compactControlPaddingPt * 2.0 }, { :activeTheme:sizes:controlPaddingPt * 2.0 })
+		});
+		return :px(pt: pxPt * uiSf);
+	}
+
+	local Function of Int is closeBtnSizePx(){
+		local Int is cs: DrawContext:measureHeight(pixelHeight: :textPx());
+		if({ cs < 12 }, { cs: 12; });
+		return cs;
+	}
+
+	local Function of Int is closeReservePx(){
+		if({ !:closable }, { return 0; });
+		return :closeBtnSizePx() + :padXPx();
+	}
+
+	local Function of Rect is closeBtnRect(){
+		local Int is padX: :padXPx();
+		local Int is cs: :closeBtnSizePx();
+		local Int is cx: :bounds:x + :bounds:width - padX - cs;
+		local Int is cy: :bounds:y + ((:bounds:height - cs) / 2);
+		return Rect(x: cx, y: cy, width: cs, height: cs);
+	}
+
 	replace Function of Size is onMeasure(Constraints is c){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Int is ph: :textPx();
 		local Int is tw: if({ :label != '' }, { DrawContext:measureWidth(text: :label, pixelHeight: ph) }, { 0 });
 		local Int is th: DrawContext:measureHeight(pixelHeight: ph);
-		local Float is pxPt: if({ :padXPt >= 0.0 }, { :padXPt }, {
-			if({ :compact }, { :activeTheme:sizes:compactControlPaddingPt * 2.0 }, { :activeTheme:sizes:controlPaddingPt * 2.0 })
-		});
 		local Float is pyPt: if({ :padYPt >= 0.0 }, { :padYPt }, {
 			if({ :compact }, { :activeTheme:sizes:compactControlPaddingPt * 0.75 }, { :activeTheme:sizes:controlPaddingPt })
 		});
-		local Int is w: tw + (:px(pt: pxPt * uiSf) * 2) + :gripReservePx();
+		local Int is w: tw + (:padXPx() * 2) + :gripReservePx() + :closeReservePx();
+		if({ :expand && c:maxW > 0 && c:maxW > w }, { w: c:maxW; });
 		local Int is h: th + (:px(pt: pyPt * uiSf) * 2);
 		return Size(width: c:clampW(w: w), height: c:clampH(h: h));
 	}
@@ -216,16 +262,94 @@ Class of Node is Button{
 			local Int is tw: DrawContext:measureWidth(text: :label, pixelHeight: ph);
 			local Int is th: DrawContext:measureHeight(pixelHeight: ph);
 			local Int is textAreaX: :bounds:x + gripOff;
-			local Int is textAreaW: :bounds:width - gripOff;
-			local Int is tx: textAreaX + ((textAreaW - tw) / 2);
+			local Int is textAreaW: :bounds:width - gripOff - :closeReservePx();
+			local Int is padX: :padXPx();
+			local Int is maxTxtW: textAreaW - padX * 2;
+			local Int is tx: if({ tw <= maxTxtW }, { textAreaX + ((textAreaW - tw) / 2) }, { textAreaX + padX });
 			local Int is ty: :bounds:y + ((:bounds:height - th) / 2);
 			local Int is col: if({ :enabled }, {
 				:activeTheme:foreground:background:fill:baseColorA():toArgb()
 			}, {
 				:activeTheme:foreground:edge:color:toArgb()
 			});
-			ctx:drawText(x: tx, y: ty, text: :label, color: col, pixelHeight: ph);
+			local Int is clipW: if({ :closable }, { textAreaW - padX }, { :bounds:width });
+			if({ clipW > 0 }, {
+				ctx:setClip(x: :bounds:x, y: :bounds:y, w: clipW, h: :bounds:height);
+				ctx:drawText(x: tx, y: ty, text: :label, color: col, pixelHeight: ph);
+				ctx:clearClip();
+			});
 		});
+		if({ :closable }, {
+			local Rect is cr: :closeBtnRect();
+			if({ :enabled && (:closeHovered || :closePressed) }, {
+				local EffectConfig is cfx: if({ :closePressed }, { :activeTheme:effects:active }, { :activeTheme:effects:hover });
+				:activeTheme:button:render(
+					ctx: ctx,
+					x: cr:x,
+					y: cr:y,
+					w: cr:width,
+					h: cr:height,
+					scaleFactor: sf,
+					effect: cfx
+				);
+			});
+			local Int is iconSz: (cr:width * 7) / 10;
+			if({ iconSz < 6 }, { iconSz: 6; });
+			local Int is iconCol: if({ :enabled }, {
+				:activeTheme:foreground:background:fill:baseColorA():toArgb()
+			}, {
+				:activeTheme:foreground:edge:color:toArgb()
+			});
+			SvgRenderer:shared:draw(
+				ctx: ctx,
+				svgSrc: Button:ICON_CLOSE_SVG,
+				x: cr:x + ((cr:width - iconSz) / 2),
+				y: cr:y + ((cr:height - iconSz) / 2),
+				widthPx: iconSz,
+				heightPx: iconSz,
+				tintColor: iconCol,
+				useTint: true
+			);
+		});
+	}
+
+	replace Function is paintOverlay(DrawContext is ctx){
+		if({ :dragStarted && DragDropState:shared:active }, {
+			DragDropState:shared:paintOverlay(ctx: ctx, theme: :activeTheme, scale: :activeScale);
+		});
+	}
+
+	replace Function of Boolean is onOverlayEvent(InputEvent is ev){
+		if({ !:dragPressActive && !:dragStarted }, { return false; });
+		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
+		if({ pe:kind == 1 }, {
+			if({ :dragPressActive && !:dragStarted }, {
+				local Int is dx: pe:x - :dragStartX;
+				local Int is dy: pe:y - :dragStartY;
+				if({ dx * dx + dy * dy > 36 }, {
+					:dragStarted: true;
+					:pressed: false;
+					:anim:pressT:animateTo(target: 0.0, durationMs: 70);
+					DragDropState:shared:beginDrag(payload: :dragPayload, label: :label, x: pe:x, y: pe:y);
+					return true;
+				});
+				return false;
+			});
+			if({ :dragStarted }, {
+				DragDropState:shared:updatePointer(x: pe:x, y: pe:y);
+				return false;
+			});
+		});
+		if({ pe:kind == 2 && pe:isLeftButton() && !pe:pressed }, {
+			if({ :dragStarted }, {
+				:dragStarted: false;
+				:dragPressActive: false;
+				DragDropState:shared:finishDrag();
+				return true;
+			});
+			:dragPressActive: false;
+		});
+		return false;
 	}
 
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
@@ -237,21 +361,42 @@ Class of Node is Button{
 				:hovered: inside;
 				:anim:hoverT:animateTo(target: if({ inside }, { 1.0 }, { 0.0 }), durationMs: 110);
 			});
+			:closeHovered: :closable && inside && :closeBtnRect():contains(px: pe:x, py: pe:y);
 			if({ !inside && :pressed }, {
 				:pressed: false;
 				:anim:pressT:animateTo(target: 0.0, durationMs: 70);
+			});
+			if({ !inside && :closePressed }, {
+				:closePressed: false;
 			});
 			return false;
 		});
 		if({ pe:kind == 2 && pe:isLeftButton() }, {
 			local Boolean is inside: :containsPoint(x: pe:x, y: pe:y);
+			local Boolean is onCloseBtn: :closable && inside && :closeBtnRect():contains(px: pe:x, py: pe:y);
 			if({ pe:pressed && inside }, {
+				if({ onCloseBtn }, {
+					:closePressed: true;
+					return true;
+				});
 				:pressed: true;
 				:anim:pressT:animateTo(target: 1.0, durationMs: 70);
+				if({ :dragPayload != '' }, {
+					:dragPressActive: true;
+					:dragStarted: false;
+					:dragStartX: pe:x;
+					:dragStartY: pe:y;
+				});
+				return true;
+			});
+			if({ !pe:pressed && :closePressed }, {
+				:closePressed: false;
+				if({ onCloseBtn }, { :onClose(); });
 				return true;
 			});
 			if({ !pe:pressed && :pressed }, {
 				:pressed: false;
+				:dragPressActive: false;
 				:anim:pressT:animateTo(target: 0.0, durationMs: 70);
 				if({ inside }, { :onClick(); });
 				return true;

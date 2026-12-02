@@ -9,10 +9,13 @@ Class of Node is TabBar{
 		['base', 'struct', Array],
 		['base', 'suit', [InputEvent, KeyCode]],
 		['base', 'fabric', [DrawContext, StrokeStyle]],
+		['base', 'fabric', 'svg', SvgRenderer],
 		['base', 'suit', [EffectConfig, Material, MaterialBackground, MaterialEdge, MaterialLayer, MaterialBlendMode, MaterialBlendShape]],
 		['base', 'suit', 'layout', [Node, Size, Rect, Constraints, Axis]],
 		['base', 'scrap', [DragDropState, Gripper, TabEdge, ParsedEvent]]
 	];
+
+	held String is ICON_CLOSE_SVG: "<svg viewBox=\"0 0 16 16\"><path d=\"M4.5 4.5L11.5 11.5M11.5 4.5L4.5 11.5\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"1.7\" stroke-linecap=\"round\"/></svg>";
 
 	Array of String is tabs: Array();
 	Int is selectedIndex: 0;
@@ -24,9 +27,11 @@ Class of Node is TabBar{
 	Float is tabPadYPt: -1.0;
 	Float is gapPt: -1.0;
 	Boolean is draggable: false;
+	Boolean is closable: false;
 	Function is onSelect: local Function(Int is idx){};
 	Function is onReorder: local Function(Int is fromIdx, Int is toIdx){};
 	Function is onRightClickTab: local Function(Int is idx, Int is x, Int is y){};
+	Function is onCloseTab: local Function(Int is idx){};
 
 	Boolean is overflowing: false;
 	Int is scrollOffset: 0;
@@ -44,6 +49,8 @@ Class of Node is TabBar{
 	local Array of Int is offscreenIndices: Array();
 	local Array of Boolean is tabEnabled: Array();
 	local Int is hoverControl: 0;
+	local Int is hoverCloseIndex: -1;
+	local Int is pressedCloseIndex: -1;
 	local Boolean is suppressNextRelease: false;
 	local Int is dragTabIdx: -1;
 	local Int is dragTargetIdx: -1;
@@ -56,17 +63,21 @@ Class of Node is TabBar{
 		Int is selectedIndex: 0,
 		Axis is axis: Axis:HORIZONTAL,
 		Boolean is draggable: false,
+		Boolean is closable: false,
 		Function is onSelect: local Function(Int is idx){},
 		Function is onReorder: local Function(Int is fromIdx, Int is toIdx){},
-		Function is onRightClickTab: local Function(Int is idx, Int is x, Int is y){}
+		Function is onRightClickTab: local Function(Int is idx, Int is x, Int is y){},
+		Function is onCloseTab: local Function(Int is idx){}
 	){
 		:tabs: tabs;
 		:selectedIndex: selectedIndex;
 		:axis: axis;
 		:draggable: draggable;
+		:closable: closable;
 		:onSelect: onSelect;
 		:onReorder: onReorder;
 		:onRightClickTab: onRightClickTab;
+		:onCloseTab: onCloseTab;
 		:tabRects: Array();
 		:tabEnabled: Array();
 	}
@@ -109,11 +120,37 @@ Class of Node is TabBar{
 		return Gripper:shared:gridWidthPx(cols: 2, baseTextPt: :activeTheme:sizes:baseTextPt, scaleFactor: sf) + :px(pt: :activeTheme:sizes:controlPaddingPt * :activeTheme:sizes:uiScaleFactor);
 	}
 
+	local Function of Int is tabPadXPx(){
+		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
+		local Float is pxPt: if({ :tabPadXPt >= 0.0 }, { :tabPadXPt }, { :activeTheme:sizes:controlPaddingPt * 2.0 });
+		return :px(pt: pxPt * uiSf);
+	}
+
+	local Function of Int is closeBtnSizePx(){
+		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
+		local Int is ph: :px(pt: :activeTheme:sizes:baseTextPt * uiSf);
+		local Int is cs: DrawContext:measureHeight(pixelHeight: ph);
+		if({ cs < 12 }, { cs: 12; });
+		return cs;
+	}
+
+	local Function of Int is closeReservePx(){
+		if({ !:closable }, { return 0; });
+		return :closeBtnSizePx() + :tabPadXPx();
+	}
+
+	local Function of Rect is closeBtnRectForTab(Rect is tr){
+		local Int is padX: :tabPadXPx();
+		local Int is cs: :closeBtnSizePx();
+		local Int is cx: tr:x + tr:width - padX - cs;
+		local Int is cy: tr:y + ((tr:height - cs) / 2);
+		return Rect(x: cx, y: cy, width: cs, height: cs);
+	}
+
 	local Function of Int is tabWidthPx(String is label){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Int is ph: :px(pt: :activeTheme:sizes:baseTextPt * uiSf);
-		local Float is pxPt: if({ :tabPadXPt >= 0.0 }, { :tabPadXPt }, { :activeTheme:sizes:controlPaddingPt * 2.0 });
-		return DrawContext:measureWidth(text: label, pixelHeight: ph, bold: true) + (:px(pt: pxPt * uiSf) * 2) + :gripReservePx();
+		return DrawContext:measureWidth(text: label, pixelHeight: ph, bold: true) + (:tabPadXPx() * 2) + :gripReservePx() + :closeReservePx();
 	}
 
 	local Function of Int is groovePadPx(){
@@ -640,7 +677,7 @@ Class of Node is TabBar{
 				local String is lbl: :tabs:get(index: i, default: '');
 				local Int is tw: DrawContext:measureWidth(text: lbl, pixelHeight: ph, bold: isSel);
 				local Int is textAreaX: tr:x + gripOff;
-				local Int is textAreaW: tr:width - gripOff;
+				local Int is textAreaW: tr:width - gripOff - :closeReservePx();
 				ctx:drawText(
 					x: textAreaX + ((textAreaW - tw) / 2),
 					y: tr:y + ((tr:height - thText) / 2),
@@ -649,6 +686,36 @@ Class of Node is TabBar{
 					pixelHeight: ph,
 					bold: isSel
 				);
+				if({ :closable }, {
+					local Rect is cr: :closeBtnRectForTab(tr: tr);
+					local Boolean is cHov: isEn && i == :hoverCloseIndex;
+					local Boolean is cDown: isEn && i == :pressedCloseIndex;
+					if({ cHov || cDown }, {
+						local EffectConfig is cfx: if({ cDown }, { :activeTheme:effects:active }, { :activeTheme:effects:hover });
+						:activeTheme:button:render(
+							ctx: ctx,
+							x: cr:x,
+							y: cr:y,
+							w: cr:width,
+							h: cr:height,
+							scaleFactor: sf,
+							effect: cfx
+						);
+					});
+					local Int is iconSz: (cr:width * 7) / 10;
+					if({ iconSz < 6 }, { iconSz: 6; });
+					local Int is iconCol: if({ isSel || cHov }, { fg }, { muted });
+					SvgRenderer:shared:draw(
+						ctx: ctx,
+						svgSrc: TabBar:ICON_CLOSE_SVG,
+						x: cr:x + ((cr:width - iconSz) / 2),
+						y: cr:y + ((cr:height - iconSz) / 2),
+						widthPx: iconSz,
+						heightPx: iconSz,
+						tintColor: iconCol,
+						useTint: true
+					);
+				});
 			});
 			i: i + 1;
 		});
@@ -905,6 +972,7 @@ Class of Node is TabBar{
 
 		if({ pe:kind == 1 }, {
 			:hoverIndex: -1;
+			:hoverCloseIndex: -1;
 			:hoverControl: 0;
 			if({ :overflowing }, {
 				if({ :leftBtnRect:contains(px: pe:x, py: pe:y) }, { :hoverControl: 1; return false; });
@@ -914,8 +982,12 @@ Class of Node is TabBar{
 			});
 			local Int is i: 0;
 			while({ i < :tabRects:length() }, {
-				if({ :isTabEnabled(idx: i) && :tabRects:get(index: i):contains(px: pe:x, py: pe:y) }, {
+				local Rect is tr: :tabRects:get(index: i);
+				if({ :isTabEnabled(idx: i) && tr:contains(px: pe:x, py: pe:y) }, {
 					:hoverIndex: i;
+					if({ :closable && :closeBtnRectForTab(tr: tr):contains(px: pe:x, py: pe:y) }, {
+						:hoverCloseIndex: i;
+					});
 				});
 				i: i + 1;
 			});
@@ -925,6 +997,20 @@ Class of Node is TabBar{
 		if({ pe:kind == 3 && :overflowing && :containsPoint(x: pe:x, y: pe:y) }, {
 			:scrollBy(delta: if({ pe:delta > 0 }, { step / 2 }, { -(step / 2) }));
 			return true;
+		});
+
+		if({ pe:kind == 2 && pe:isLeftButton() && pe:pressed && :closable }, {
+			if({ !:overflowing || :stripRect:contains(px: pe:x, py: pe:y) }, {
+				local Int is ci: 0;
+				while({ ci < :tabRects:length() }, {
+					local Rect is cr: :closeBtnRectForTab(tr: :tabRects:get(index: ci));
+					if({ :isTabEnabled(idx: ci) && cr:contains(px: pe:x, py: pe:y) }, {
+						:pressedCloseIndex: ci;
+						return true;
+					});
+					ci: ci + 1;
+				});
+			});
 		});
 
 		if({ pe:kind == 2 && pe:isLeftButton() && pe:pressed && :draggable }, {
@@ -959,6 +1045,18 @@ Class of Node is TabBar{
 		});
 
 		if({ pe:kind == 2 && pe:isLeftButton() && !pe:pressed }, {
+			if({ :pressedCloseIndex >= 0 }, {
+				local Int is ci: :pressedCloseIndex;
+				:pressedCloseIndex: -1;
+				if({ ci < :tabRects:length() && :isTabEnabled(idx: ci) && (!:overflowing || :stripRect:contains(px: pe:x, py: pe:y)) }, {
+					local Rect is cr: :closeBtnRectForTab(tr: :tabRects:get(index: ci));
+					if({ cr:contains(px: pe:x, py: pe:y) }, {
+						:onCloseTab(ci);
+						return true;
+					});
+				});
+				return true;
+			});
 			if({ :overflowing }, {
 				if({ :leftBtnRect:contains(px: pe:x, py: pe:y) }, {
 					:scrollBy(delta: -step);

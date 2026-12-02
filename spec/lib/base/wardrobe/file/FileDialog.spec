@@ -183,6 +183,11 @@ Class of Dialog is FileDialog{
 
 	local Function of String is resolveDir(String is dirPath){
 		if({ dirPath == '.' || dirPath == '' }, {
+			local String is home: Process():getEnv(key: 'HOME', default: '');
+			if({ home == '' }, {
+				home: Process():getEnv(key: 'USERPROFILE', default: '');
+			});
+			if({ home != '' && Dir():isDir(path: home) }, { return home; });
 			local String is pwd: Process():getEnv(key: 'PWD', default: '');
 			if({ pwd != '' && Dir():isDir(path: pwd) }, { return pwd; });
 			return '.';
@@ -320,7 +325,7 @@ Class of Dialog is FileDialog{
 				});
 			},
 			onPinnedChanged: local Function(){
-				:requestRedraw();
+				:markLayoutDirty();
 			}
 		);
 
@@ -332,6 +337,7 @@ Class of Dialog is FileDialog{
 			sortable: true,
 			autoSort: false,
 			flexCol: 0,
+			maxCellLines: 3,
 			emptyText: 'Empty folder',
 			rowHeightPt: 22.0,
 			onSelect: local Function(Int is idx){
@@ -824,6 +830,8 @@ Class of Dialog is FileDialog{
 					widget: Button(
 						label: dirLabel,
 						compact: true,
+						expand: true,
+						dragPayload: :joinPath(dir: :curDir, name: dirLabel),
 						onClick: local Function(){
 							local Int is nowMs: :dirClickClock:monotonicMs();
 							local Boolean is isDouble: (rowIdx == :lastDirClickRow) && ((nowMs - :lastDirClickMs) <= 500);

@@ -429,7 +429,8 @@ Class of Node is TextArea{
 		if({ pe:kind == 3 && :hovered && :maxScrollY > 0 }, {
 			local Int is prevY: :scrollY;
 			local Int is step: :lineHeightPx() * 2;
-			:scrollY: Math:clamp(val: :scrollY + (pe:delta * step), minVal: 0, maxVal: :maxScrollY);
+			local Int is stepDelta: if({ pe:precise }, { pe:delta }, { pe:delta * step });
+			:scrollY: Math:clamp(val: :scrollY + stepDelta, minVal: 0, maxVal: :maxScrollY);
 			return :scrollY != prevY;
 		});
 

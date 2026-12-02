@@ -51,6 +51,7 @@ Class of Node is TableView{
 	local Int is resizeCol: -1;
 	local Int is resizeStartX: 0;
 	local Float is resizeStartWPt: 0.0;
+	local Boolean is userResized: false;
 	local Boolean is didResizeDrag: false;
 	local Boolean is focused: false;
 
@@ -399,7 +400,7 @@ Class of Node is TableView{
 			sumW: sumW + cw;
 			i: i + 1;
 		});
-		if({ availW > sumW }, {
+		if({ availW > sumW && !:userResized }, {
 			local Int is extra: availW - sumW;
 			local Int is targetCol: if({ :flexCol >= 0 && :flexCol < n }, { :flexCol }, { n - 1 });
 			out:set(index: targetCol, item: out:get(index: targetCol) + extra);
@@ -549,6 +550,7 @@ Class of Node is TableView{
 				:colWidthsPt:set(index: :resizeCol, item: nextW);
 				:didResizeDrag: true;
 				:layoutDirty: true;
+				:onArrange(bounds: :bounds);
 				return true;
 			});
 			if({ :bounds:contains(px: pe:x, py: pe:y) && pe:y >= hy && pe:y < hy + hdrH }, {
@@ -567,12 +569,22 @@ Class of Node is TableView{
 			if({ :bounds:contains(px: pe:x, py: pe:y) && pe:y >= hy && pe:y < hy + hdrH }, {
 				local Int is divC: :dividerAtX(mx: pe:x);
 				if({ divC >= 0 }, {
+					local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
+					local Float is divScale: :activeScale:factor * uiSf;
+					if({ !:userResized && divScale > 0.0 }, {
+						local Int is ci: 0;
+						while({ ci < :computedColWidthsPx:length() }, {
+							while({ :colWidthsPt:length() <= ci }, { :colWidthsPt:add(item: 80.0); });
+							:colWidthsPt:set(index: ci, item: (:computedColWidthsPx:get(index: ci) as Float) / divScale);
+							ci: ci + 1;
+						});
+						:userResized: true;
+					});
 					:resizeCol: divC;
 					:resizeStartX: pe:x;
 					:didResizeDrag: false;
-					local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 					local Int is curPx: if({ divC < :computedColWidthsPx:length() }, { :computedColWidthsPx:get(index: divC) }, { 80 });
-					:resizeStartWPt: (curPx as Float) / (:activeScale:factor * uiSf);
+					:resizeStartWPt: (curPx as Float) / divScale;
 					return true;
 				});
 			});

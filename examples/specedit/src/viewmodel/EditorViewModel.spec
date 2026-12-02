@@ -5,7 +5,7 @@ Class of BaseViewModel is EditorViewModel{
 	replace [String] is namespace: ['specedit', 'viewmodel'];
 
 	merge [[String]] is using: [
-		['base', 'sys', [as File(), as Process(), Dir]],
+		['base', 'sys', [as File(), as Process(), Dir, FileWatcher, FileWatchEvent]],
 		['base', 'suit', KeyMod],
 		['base', 'scrap', [MenuEntry, MenuEntryKind, TabBar, TextEditOp, UndoHistory]],
 		['base', 'wardrobe', [CodeEditorView, FileTreeView]],
@@ -51,6 +51,8 @@ Class of BaseViewModel is EditorViewModel{
 	AboutViewModel is aboutVm: AboutViewModel();
 	ConflictViewModel is conflictVm: ConflictViewModel();
 	SettingsViewModel is settingsVm: SettingsViewModel();
+	FileWatcher is fileWatcher: FileWatcher();
+	String is watchedFilePath: '';
 	Int is lastTreeMonitorMs: 0;
 	Boolean is allowMultipleFiles: false;
 	Array of MenuEntry is menuBarMenus: Array();
@@ -304,7 +306,8 @@ Class of BaseViewModel is EditorViewModel{
 		:syncTabs();
 		:syncFileTreeDirtyPaths();
 		:refreshMenuStates();
-		# Check for external disk edits immediately when a tab gains focus.
+		# Check for external disk edits immediately when a tab gains focus, and sync FileWatcher.
+		:syncFileWatcher();
 		:checkActiveFileChanges();
 	}
 
@@ -637,6 +640,7 @@ Class of BaseViewModel is EditorViewModel{
 		activeFilePath:emit(value: '');
 		cursorStatus:emit(value: '');
 		conflictVm:clear();
+		:syncFileWatcher();
 		title:emit(value: :computeTitle());
 		:syncSyntaxState();
 		:syncTabs();
@@ -761,10 +765,31 @@ Class of BaseViewModel is EditorViewModel{
 		});
 	}
 
-	## Polls the active focused file for disk changes (500 ms) and open file-tree leaves (2 s).
+	## Starts or updates [fileWatcher] to watch the active document's path for external changes.
+	Function is syncFileWatcher(){
+		if({ !:hasOpenDocument() || model:filePath == '' }, {
+			if({ :fileWatcher:isRunning() }, { :fileWatcher:stop(); });
+			:watchedFilePath: '';
+			return;
+		});
+		if({ model:filePath != :watchedFilePath || !:fileWatcher:isRunning() }, {
+			:fileWatcher:stop();
+			:watchedFilePath: model:filePath;
+			:fileWatcher: FileWatcher(rootPath: model:filePath, debounceMs: 80);
+			:fileWatcher:subscribe(handler: local Function(FileWatchEvent is _ev){
+				:checkActiveFileChanges();
+			});
+			:fileWatcher:start();
+		});
+	}
+
+	## Polls [fileWatcher] for native disk-change events, plus fallback/tree monitoring.
 	##
 	## @param nowMs: Current monotonic clock in milliseconds.
 	Function is stepFileMonitor(Int is nowMs){
+		if({ :fileWatcher:isRunning() }, {
+			:fileWatcher:pollOnce(timeoutMs: 0);
+		});
 		if({ conflictVm:shouldPollMonitor(nowMs: nowMs) }, {
 			:checkActiveFileChanges();
 		});
@@ -803,6 +828,7 @@ Class of BaseViewModel is EditorViewModel{
 		model:readOnly: false;
 		documentText:emit(value: diskNow);
 		conflictVm:clear();
+		:syncFileWatcher();
 		title:emit(value: :computeTitle());
 		:syncTabs();
 		:syncFileTreeDirtyPaths();

@@ -907,8 +907,8 @@ Class is SpecBuild{
 
 		local String is tmpDir: Uri:systemTempDir();
 		local String is pidStr: Process:getPid() as String;
-		local Array of Int is sizes: Array([32, 64, 128, 256, 512]);
-		local Array of String is tags: Array(['ic11', 'ic12', 'ic07', 'ic08', 'ic09']);
+		local Array of Int is sizes: Array([16, 32, 32, 64, 128, 256, 512]);
+		local Array of String is tags: Array(['icp4', 'icp5', 'ic11', 'ic12', 'ic07', 'ic08', 'ic09']);
 		local Array of String is chunkTags: Array();
 		local Array of String is chunkData: Array();
 
@@ -1098,7 +1098,7 @@ Class is SpecBuild{
 		if({ !fileWrite(path: plistPath, content: plist) }, {
 			return false;
 		});
-		Process:execute(command: '/bin/sh', args: Array(['-c', 'codesign --force --deep -s - "$1" >/dev/null 2>&1', '_', bundlePath]));
+		Process:execute(command: '/bin/sh', args: Array(['-c', 'codesign --force --deep -s - "$1" >/dev/null 2>&1; touch "$1"; /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$1" >/dev/null 2>&1 || true', '_', bundlePath]));
 		return true;
 	}
 

@@ -8,7 +8,7 @@ Class of Node is FilePinnedPane{
 		['base', 'suit', InputEvent],
 		['base', 'fabric', [Color, DrawContext]],
 		['base', 'suit', 'layout', [Node, Size, Constraints, Rect, Column, Row, Padding]],
-		['base', 'scrap', [Button, Label, MenuContext, MenuEntry, ParsedEvent, ScrollView]],
+		['base', 'scrap', [Button, DragDropState, Label, MenuContext, MenuEntry, ParsedEvent, ScrollView]],
 		['base', 'wardrobe', 'file', FilePinnedLocations]
 	];
 
@@ -54,35 +54,25 @@ Class of Node is FilePinnedPane{
 			local Button is btn: Button(
 				label: pinName,
 				compact: true,
+				expand: true,
+				closable: canUnpin,
 				selected: isCur,
 				onClick: local Function(){
 					local Function is cb: :onSelectPin;
 					cb(pinPath);
+				},
+				onClose: local Function(){
+					if({ :pinned:removeAt(index: idx) }, {
+						:pinned:save();
+						:rebuildItems();
+						local Function is pcb: :onPinnedChanged;
+						pcb();
+					});
 				}
 			);
 			btn:tooltip: pinPath;
 			:itemButtons:add(item: btn);
-
-			if({ canUnpin }, {
-				local Button is unpinBtn: Button(
-					label: '×',
-					compact: true,
-					padXPt: 3.0,
-					padYPt: 0.0,
-					onClick: local Function(){
-						if({ :pinned:removeAt(index: idx) }, {
-							:pinned:save();
-							:rebuildItems();
-							local Function is pcb: :onPinnedChanged;
-							pcb();
-						});
-					}
-				);
-				unpinBtn:tooltip: 'Unpin';
-				:listCol:addChild(child: Row(gapPt: 2.0, flexFlags: Array([true, false]), children: Array([btn, unpinBtn])));
-			}, {
-				:listCol:addChild(child: btn);
-			});
+			:listCol:addChild(child: btn);
 			i: i + 1;
 		});
 
@@ -99,6 +89,9 @@ Class of Node is FilePinnedPane{
 		:addChild(child: :rootCol);
 		:rootCol:applyTheme(theme: :activeTheme);
 		:rootCol:setScale(scale: :activeScale);
+		if({ :bounds:width > 0 && :bounds:height > 0 }, {
+			:onArrange(bounds: :bounds);
+		});
 		:markLayoutDirty();
 	}
 
@@ -149,12 +142,57 @@ Class of Node is FilePinnedPane{
 		if({ :bounds:width <= 0 || :bounds:height <= 0 }, { return; });
 		local Int is linePx: :px(pt: 1.0 * :activeTheme:sizes:uiScaleFactor);
 		if({ linePx < 1 }, { linePx: 1; });
+		if({ :dragOver && !DragDropState:shared:active }, { :setDragOver(over: false); });
 		local Color is baseBg: :activeTheme:panel:background:fill:baseColorA();
 		local Int is bg: if({ :dragOver }, { :activeTheme:effects:active:applyToColor(c: baseBg):toArgb() }, { baseBg:toArgb() });
 		ctx:fillRect(x: :bounds:x, y: :bounds:y, w: :bounds:width, h: :bounds:height, color: bg);
 		if({ linePx > 0 }, {
 			ctx:fillRect(x: :bounds:x + :bounds:width - linePx, y: :bounds:y, w: linePx, h: :bounds:height, color: :activeTheme:panel:edge:color:toArgb());
 		});
+	}
+
+	local Function of String is baseNameOf(String is p){
+		local Array of String is parts: p:split(delimiter: '/');
+		local Int is i: parts:length() - 1;
+		while({ i >= 0 }, {
+			local String is seg: parts:get(index: i, default: '');
+			if({ seg != '' }, { return seg; });
+			i: i - 1;
+		});
+		return p;
+	}
+
+	replace Function of Boolean is onOverlayEvent(InputEvent is ev){
+		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
+		if({ DragDropState:shared:active }, {
+			if({ pe:kind == 1 }, {
+				local Boolean is over: :containsPoint(x: pe:x, y: pe:y);
+				:setDragOver(over: over);
+				if({ over }, {
+					DragDropState:shared:setDropTarget(
+						accepted: true,
+						bounds: :bounds,
+						handler: local Function(String is dropPath){
+							:setDragOver(over: false);
+							if({ dropPath != '' && :pinned:add(name: :baseNameOf(p: dropPath), path: dropPath) }, {
+								:pinned:save();
+								:rebuildItems();
+								local Function is pcb: :onPinnedChanged;
+								pcb();
+							});
+						}
+					);
+				});
+				return false;
+			});
+			if({ pe:kind == 2 && pe:isLeftButton() && !pe:pressed }, {
+				:setDragOver(over: false);
+				return false;
+			});
+		}, {
+			if({ :dragOver }, { :setDragOver(over: false); });
+		});
+		return false;
 	}
 
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){

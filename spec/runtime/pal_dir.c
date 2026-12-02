@@ -424,10 +424,11 @@ long long spec_pal_watch_poll(long long watch_handle, long long timeout_ms, long
     }
     return spec_pal_watch_pop_evt(ctx, out_kind, out_path, path_cap) ? 1 : 0;
 #elif defined(__APPLE__)
+    long long ms = timeout_ms < 0 ? 0 : timeout_ms;
     struct kevent kev;
     struct timespec ts;
-    ts.tv_sec = timeout_ms / 1000;
-    ts.tv_nsec = (timeout_ms % 1000) * 1000000L;
+    ts.tv_sec = ms / 1000;
+    ts.tv_nsec = (ms % 1000) * 1000000L;
     int kr = kevent(ctx->fd_or_kq, NULL, 0, &kev, 1, &ts);
     if (kr <= 0) return kr == 0 ? 0 : -1;
     const char* path = NULL;

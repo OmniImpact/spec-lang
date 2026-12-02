@@ -38,6 +38,7 @@ Class is Dialog{
 	local Boolean is layoutDirty: true;
 	local Int is lastW: 0;
 	local Int is lastH: 0;
+	local Int is lastAppliedCursor: -1;
 
 	replace Function is init(
 		String is title: 'Dialog',
@@ -271,6 +272,14 @@ Class is Dialog{
 						:isDirty: true;
 					});
 				});
+			});
+		});
+
+		if({ drained > 0 && :hasContent }, {
+			local Int is wantCur: :content:cursorAt(x: :win:pointerX(), y: :win:pointerY());
+			if({ wantCur != :lastAppliedCursor }, {
+				:lastAppliedCursor: wantCur;
+				:win:setCursor(kind: wantCur);
 			});
 		});
 

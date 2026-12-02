@@ -105,7 +105,7 @@ Class is SuitWindow{
 		local Function of InputEvent(Int is _a, Int is _b, Int is _c, Int is _d){ InputEvent:None },
 		local Function of InputEvent(Int is a, Int is b, Int is _c, Int is _d){ InputEvent:PointerMotion(x: a, y: b) },
 		local Function of InputEvent(Int is a, Int is b, Int is c, Int is d){ InputEvent:PointerButton(button: a, pressed: b != 0, x: c, y: d) },
-		local Function of InputEvent(Int is a, Int is b, Int is _c, Int is _d){ InputEvent:PointerAxis(axis: a, delta: b) },
+		local Function of InputEvent(Int is a, Int is b, Int is c, Int is _d){ InputEvent:PointerAxis(axis: a, delta: b, precise: c != 0) },
 		local Function of InputEvent(Int is a, Int is b, Int is c, Int is _d){ InputEvent:Key(key: a, pressed: b != 0, mods: c) },
 		local Function of InputEvent(Int is a, Int is b, Int is _c, Int is _d){ InputEvent:TextChar(codepoint: a, mods: b) },
 		local Function of InputEvent(Int is a, Int is b, Int is c, Int is _d){ InputEvent:TouchDown(id: a, x: b, y: c) },

@@ -350,6 +350,39 @@ Class of Node is TableBody{
 		});
 	}
 
+	replace Function is paintOverlay(DrawContext is ctx){
+		if({ !:visible }, { return; });
+		local Int is r: 0;
+		while({ r < :cellWidgets:length() }, {
+			local Array of Node is rowW: :cellWidgets:get(index: r);
+			local Int is c: 0;
+			while({ c < rowW:length() }, {
+				if({ :hasWidgetAt(row: r, col: c) }, {
+					rowW:get(index: c):paintOverlay(ctx: ctx);
+				});
+				c: c + 1;
+			});
+			r: r + 1;
+		});
+	}
+
+	replace Function of Boolean is onOverlayEvent(InputEvent is ev){
+		if({ !:visible }, { return false; });
+		local Int is r: 0;
+		while({ r < :cellWidgets:length() }, {
+			local Array of Node is rowW: :cellWidgets:get(index: r);
+			local Int is c: 0;
+			while({ c < rowW:length() }, {
+				if({ :hasWidgetAt(row: r, col: c) }, {
+					if({ rowW:get(index: c):onOverlayEvent(ev: ev) }, { return true; });
+				});
+				c: c + 1;
+			});
+			r: r + 1;
+		});
+		return false;
+	}
+
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 		if({ pe:kind == 1 }, {

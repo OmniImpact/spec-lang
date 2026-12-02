@@ -1035,10 +1035,11 @@ long long spec_pal_watch_poll(long long watch_handle, long long timeout_ms, long
     }
     return spec_pal_watch_pop_evt(ctx, out_kind, out_path, path_cap) ? 1 : 0;
 #elif defined(__APPLE__)
+    long long ms = timeout_ms < 0 ? 0 : timeout_ms;
     struct kevent kev;
     struct timespec ts;
-    ts.tv_sec = timeout_ms / 1000;
-    ts.tv_nsec = (timeout_ms % 1000) * 1000000L;
+    ts.tv_sec = ms / 1000;
+    ts.tv_nsec = (ms % 1000) * 1000000L;
     int kr = kevent(ctx->fd_or_kq, NULL, 0, &kev, 1, &ts);
     if (kr <= 0) return kr == 0 ? 0 : -1;
     const char* path = NULL;
@@ -7004,23 +7005,34 @@ static void _spec_mac_push_ev(SpecMacWindow* w, int type, int a, int b, int c, i
     }
 }
 
-static int _spec_mac_translate_keycode(unsigned short kc) {
+static int _spec_mac_translate_keycode(unsigned short kc, id ev) {
     switch (kc) {
-        case 36: return 257; /* Return */
-        case 48: return 258; /* Tab */
-        case 51: return 259; /* Backspace */
-        case 53: return 256; /* Escape */
-        case 117: return 261; /* Delete */
-        case 123: return 263; /* Left */
-        case 124: return 262; /* Right */
-        case 125: return 264; /* Down */
-        case 126: return 265; /* Up */
-        case 115: return 268; /* Home */
-        case 119: return 269; /* End */
-        case 116: return 266; /* PageUp */
-        case 121: return 267; /* PageDown */
-        default: return (int)kc;
+        case 36:  return 13;   /* Return */
+        case 76:  return 13;   /* Keypad Enter */
+        case 48:  return 9;    /* Tab */
+        case 51:  return 8;    /* Backspace */
+        case 53:  return 27;   /* Escape */
+        case 117: return 127;  /* Delete */
+        case 126: return 1001; /* Up */
+        case 125: return 1002; /* Down */
+        case 123: return 1003; /* Left */
+        case 124: return 1004; /* Right */
+        case 115: return 1005; /* Home */
+        case 119: return 1006; /* End */
+        case 116: return 1007; /* PageUp */
+        case 121: return 1008; /* PageDown */
+        default: break;
     }
+    if (ev) {
+        id chars = _spec_m0(ev, "charactersIgnoringModifiers");
+        const char* u8 = chars ? _spec_m0_cstr(chars, "UTF8String") : NULL;
+        if (u8) {
+            unsigned char c = (unsigned char)u8[0];
+            if (c >= 'A' && c <= 'Z') c = (unsigned char)(c - 'A' + 'a');
+            if (c >= 32 && c < 127) return (int)c;
+        }
+    }
+    return 0;
 }
 
 static int _spec_mac_translate_mods(unsigned long flags) {
@@ -7149,7 +7161,7 @@ static void _spec_mac_ev_fiber_proc(void) {
                 _spec_mac_sync_metrics(target);
                 double sf = _spec_mac_scale(target);
 
-                if (etype == 1 || etype == 2 || etype == 3 || etype == 5 || etype == 6 || etype == 7) {
+                if (etype == 1 || etype == 2 || etype == 3 || etype == 4 || etype == 5 || etype == 6 || etype == 7 || etype == 25 || etype == 26 || etype == 27) {
                     CGPoint pt = _spec_m0_pt(ev, "locationInWindow");
                     int px = _spec_mac_round_px(pt.x * sf);
                     int py = target->height - _spec_mac_round_px(pt.y * sf);
@@ -7160,38 +7172,82 @@ static void _spec_mac_ev_fiber_proc(void) {
                         target->click_pending = 1;
                         target->click_x = px;
                         target->click_y = py;
-                        _spec_mac_push_ev(target, 1, px, py, 1, target->mods);
+                        _spec_mac_push_ev(target, 2, 0x110, 1, px, py);
                     } else if (etype == 2) {
                         target->pointer_down = 0;
-                        _spec_mac_push_ev(target, 2, px, py, 1, target->mods);
+                        _spec_mac_push_ev(target, 2, 0x110, 0, px, py);
                     } else if (etype == 3) {
                         target->rclick_pending = 1;
                         target->rclick_x = px;
                         target->rclick_y = py;
-                        _spec_mac_push_ev(target, 1, px, py, 2, target->mods);
+                        _spec_mac_push_ev(target, 2, 0x111, 1, px, py);
+                    } else if (etype == 4) {
+                        _spec_mac_push_ev(target, 2, 0x111, 0, px, py);
+                    } else if (etype == 25) {
+                        _spec_mac_push_ev(target, 2, 0x112, 1, px, py);
+                    } else if (etype == 26) {
+                        _spec_mac_push_ev(target, 2, 0x112, 0, px, py);
                     } else {
-                        _spec_mac_push_ev(target, 3, px, py, 0, target->mods);
+                        _spec_mac_push_ev(target, 1, px, py, 0, 0);
                     }
                 } else if (etype == 10) { /* KeyDown */
                     unsigned short kc = (unsigned short)_spec_m0_u64(ev, "keyCode");
-                    int tk = _spec_mac_translate_keycode(kc);
-                    _spec_mac_push_key(target, tk);
-                    _spec_mac_push_ev(target, 4, tk, 1, target->mods, 0);
-                    id chars = _spec_m0(ev, "characters");
-                    const char* u8 = chars ? _spec_m0_cstr(chars, "UTF8String") : NULL;
-                    if (u8 && (unsigned char)u8[0] >= 32 && (unsigned char)u8[0] != 127) {
-                        _spec_mac_push_char(target, (unsigned char)u8[0]);
+                    int tk = _spec_mac_translate_keycode(kc, ev);
+                    if (tk != 0) {
+                        _spec_mac_push_key(target, tk);
+                        _spec_mac_push_ev(target, 4, tk, 1, target->mods, 0);
+                    }
+                    if (!(target->mods & (2 | 8))) {
+                        id chars = _spec_m0(ev, "characters");
+                        const char* u8 = chars ? _spec_m0_cstr(chars, "UTF8String") : NULL;
+                        if (u8 && (unsigned char)u8[0] >= 32 && (unsigned char)u8[0] != 127) {
+                            unsigned int cp = (unsigned char)u8[0];
+                            if ((cp & 0xE0) == 0xC0 && u8[1]) cp = ((cp & 0x1F) << 6) | ((unsigned char)u8[1] & 0x3F);
+                            else if ((cp & 0xF0) == 0xE0 && u8[1] && u8[2]) cp = ((cp & 0x0F) << 12) | (((unsigned char)u8[1] & 0x3F) << 6) | ((unsigned char)u8[2] & 0x3F);
+                            else if ((cp & 0xF8) == 0xF0 && u8[1] && u8[2] && u8[3]) cp = ((cp & 0x07) << 18) | (((unsigned char)u8[1] & 0x3F) << 12) | (((unsigned char)u8[2] & 0x3F) << 6) | ((unsigned char)u8[3] & 0x3F);
+                            _spec_mac_push_char(target, (int)cp);
+                            _spec_mac_push_ev(target, 5, (int)cp, target->mods, 0, 0);
+                        }
+                    }
+                } else if (etype == 11) { /* KeyUp */
+                    unsigned short kc = (unsigned short)_spec_m0_u64(ev, "keyCode");
+                    int tk = _spec_mac_translate_keycode(kc, ev);
+                    if (tk != 0) {
+                        _spec_mac_push_ev(target, 4, tk, 0, target->mods, 0);
                     }
                 } else if (etype == 22) { /* ScrollWheel */
                     double dx = _spec_m0_dbl(ev, "scrollingDeltaX");
                     double dy = _spec_m0_dbl(ev, "scrollingDeltaY");
-                    target->scroll_x += (int)dx;
-                    target->scroll_y += (int)dy;
+                    int precise = _spec_m0_bool(ev, "hasPreciseScrollingDeltas") ? 1 : 0;
+                    int idy = 0;
+                    int idx = 0;
+                    if (precise) {
+                        double pxy = dy * sf;
+                        double pxx = dx * sf;
+                        idy = (int)(pxy > 0.0 ? pxy + 0.5 : (pxy < 0.0 ? pxy - 0.5 : 0.0));
+                        idx = (int)(pxx > 0.0 ? pxx + 0.5 : (pxx < 0.0 ? pxx - 0.5 : 0.0));
+                    } else {
+                        idy = (int)(dy > 0.0 ? dy + 0.5 : (dy < 0.0 ? dy - 0.5 : 0.0));
+                        if (idy == 0 && dy != 0.0) idy = (dy > 0.0) ? 1 : -1;
+                        idx = (int)(dx > 0.0 ? dx + 0.5 : (dx < 0.0 ? dx - 0.5 : 0.0));
+                        if (idx == 0 && dx != 0.0) idx = (dx > 0.0) ? 1 : -1;
+                    }
+                    target->scroll_x += idx;
+                    target->scroll_y += idy;
+                    if (idy != 0) {
+                        int axis = (target->mods & 1) ? 1 : 0;
+                        _spec_mac_push_ev(target, 3, axis, -idy, precise, 0);
+                    }
+                    if (idx != 0) {
+                        _spec_mac_push_ev(target, 3, 1, -idx, precise, 0);
+                    }
                 }
 
-                _spec_mac_in_send_event = true;
-                _spec_m1_id(_spec_mac_nsapp, "sendEvent:", ev);
-                _spec_mac_in_send_event = false;
+                if ((etype != 10 && etype != 11) || (target->mods & 8)) {
+                    _spec_mac_in_send_event = true;
+                    _spec_m1_id(_spec_mac_nsapp, "sendEvent:", ev);
+                    _spec_mac_in_send_event = false;
+                }
             }
             _spec_m0(_spec_mac_nsapp, "updateWindows");
             for (int i = 0; i < SPEC_MAC_MAX_WINDOWS; i++) {
@@ -7596,6 +7652,20 @@ static void _spec_mac_menu_action_imp(id self, SEL _cmd, id sender) {
     if (!sender) return;
     long long tag = _spec_m0_ll(sender, "tag");
     if (tag == 0) return;
+    if (tag == -1) {
+        int closed_any = 0;
+        for (int i = 0; i < SPEC_MAC_MAX_WINDOWS; i++) {
+            SpecMacWindow* mw = _spec_mac_windows[i];
+            if (mw && !mw->closed && mw->nswindow) {
+                _spec_m1_id(mw->nswindow, "performClose:", nil);
+                closed_any = 1;
+            }
+        }
+        if (!closed_any && _spec_mac_nsapp) {
+            _spec_m1_id(_spec_mac_nsapp, "terminate:", nil);
+        }
+        return;
+    }
     int next = (_spec_mac_menu_q_tail + 1) % SPEC_MAC_MENU_QUEUE_CAP;
     if (next != _spec_mac_menu_q_head) {
         _spec_mac_menu_queue[_spec_mac_menu_q_tail] = tag;

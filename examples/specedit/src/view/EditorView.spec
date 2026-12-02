@@ -68,9 +68,11 @@ Class of BaseView is EditorView{
 
 		:tabBar: TabBar(
 			draggable: true,
+			closable: true,
 			onSelect: local Function(Int is idx){ vm:selectTab(index: idx); },
 			onReorder: local Function(Int is fromIdx, Int is toIdx){ vm:reorderTab(fromIdx: fromIdx, toIdx: toIdx); },
-			onRightClickTab: local Function(Int is idx, Int is x, Int is y){ vm:showTabContextMenu(index: idx, x: x, y: y); }
+			onRightClickTab: local Function(Int is idx, Int is x, Int is y){ vm:showTabContextMenu(index: idx, x: x, y: y); },
+			onCloseTab: local Function(Int is idx){ vm:closeTab(index: idx); }
 		);
 		vm:bindTabBar(tabBar: :tabBar);
 		vm:bindCodeEditor(editor: :editorBody);

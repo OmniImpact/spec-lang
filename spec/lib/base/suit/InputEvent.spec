@@ -7,7 +7,7 @@ Enum is InputEvent{
 	None,
 	PointerMotion(Int is x, Int is y),
 	PointerButton(Int is button, Boolean is pressed, Int is x, Int is y),
-	PointerAxis(Int is axis, Int is delta),
+	PointerAxis(Int is axis, Int is delta, Boolean is precise),
 	Key(Int is key, Boolean is pressed, Int is mods),
 	TextChar(Int is codepoint, Int is mods),
 	TouchDown(Int is id, Int is x, Int is y),
