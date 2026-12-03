@@ -139,13 +139,38 @@ Class of Node is ScrollView{
 		if({ y >= 0 }, { :scrollToY(y: y, animate: animate); });
 	}
 
+	local Function is repositionChild(){
+		if({ :children:length() > 0 }, {
+			if({ :contentW <= 0 && :contentH <= 0 }, {
+				:onArrange(bounds: :bounds);
+				return;
+			});
+			local Node is ch: :children:get(index: 0);
+			:clampScroll();
+			if({ :horizontal }, {
+				local Int is vw: :viewW();
+				local Int is arrW: if({ :contentW > vw }, { :contentW }, { vw });
+				local Int is vh: :viewH();
+				local Int is arrH: if({ :contentH > vh }, { :contentH }, { vh });
+				ch:arrange(bounds: Rect(x: :bounds:x - :scrollX, y: :bounds:y - :scrollY, width: arrW, height: arrH));
+			}, {
+				local Int is bw: if({ :needsScrollbar() }, { :barW() }, { 0 });
+				local Int is cw: :bounds:width - bw;
+				if({ cw < 0 }, { cw: 0; });
+				local Int is vh: :viewH();
+				local Int is arrH: if({ :contentH > vh }, { :contentH }, { vh });
+				ch:arrange(bounds: Rect(x: :bounds:x, y: :bounds:y - :scrollY, width: cw, height: arrH));
+			});
+		});
+	}
+
 	local Function is scrollToX(Int is x, Boolean is animate: true){
 		local Int is target: :clampX(x: x);
 		:targetScrollX: target;
 		if({ !animate || !:smoothScroll }, {
 			:anim:offsetX:stop(snapVal: target as Float);
 			:scrollX: target;
-			:onArrange(bounds: :bounds);
+			:repositionChild();
 			return;
 		});
 		local Int is page: :viewW();
@@ -160,7 +185,7 @@ Class of Node is ScrollView{
 		});
 		if({ :scrollX == target }, {
 			:anim:offsetX:stop(snapVal: target as Float);
-			:onArrange(bounds: :bounds);
+			:repositionChild();
 			return;
 		});
 		:anim:offsetX:animate(
@@ -170,10 +195,10 @@ Class of Node is ScrollView{
 			easing: AnimEasing:EASE_OUT,
 			onComplete: Function(){
 				:scrollX: :clampX(x: :targetScrollX);
-				:onArrange(bounds: :bounds);
+				:repositionChild();
 			}
 		);
-		:onArrange(bounds: :bounds);
+		:repositionChild();
 	}
 
 	local Function is scrollToY(Int is y, Boolean is animate: true){
@@ -182,7 +207,7 @@ Class of Node is ScrollView{
 		if({ !animate || !:smoothScroll }, {
 			:anim:offsetY:stop(snapVal: target as Float);
 			:scrollY: target;
-			:onArrange(bounds: :bounds);
+			:repositionChild();
 			return;
 		});
 		local Int is page: :viewH();
@@ -197,7 +222,7 @@ Class of Node is ScrollView{
 		});
 		if({ :scrollY == target }, {
 			:anim:offsetY:stop(snapVal: target as Float);
-			:onArrange(bounds: :bounds);
+			:repositionChild();
 			return;
 		});
 		:anim:offsetY:animate(
@@ -207,10 +232,10 @@ Class of Node is ScrollView{
 			easing: AnimEasing:EASE_OUT,
 			onComplete: Function(){
 				:scrollY: :clampY(y: :targetScrollY);
-				:onArrange(bounds: :bounds);
+				:repositionChild();
 			}
 		);
-		:onArrange(bounds: :bounds);
+		:repositionChild();
 	}
 
 	## Advances active animations to [nowMs], returning `true` while still animating.
@@ -230,7 +255,7 @@ Class of Node is ScrollView{
 			if({ xWas && :anim:offsetX:active }, { :scrollX: (:anim:offsetX:current + 0.5) as Int; });
 			if({ yWas && :anim:offsetY:active }, { :scrollY: (:anim:offsetY:current + 0.5) as Int; });
 			:clampScroll();
-			:onArrange(bounds: :bounds);
+			:repositionChild();
 		});
 		return busy;
 	}
@@ -669,7 +694,7 @@ Class of Node is ScrollView{
 						:clampScroll();
 						:targetScrollY: :scrollY;
 						:anim:offsetY:stop(snapVal: :scrollY as Float);
-						:onArrange(bounds: :bounds);
+						:repositionChild();
 					});
 					return true;
 				});

@@ -3440,8 +3440,11 @@ typedef struct SpecMacWindow {
     int pointer_x;
     int pointer_y;
     int pointer_down;
+    int pointer_on_surface;
     int scroll_y;
     int scroll_x;
+    double scroll_rem_y;
+    double scroll_rem_x;
     int mods;
     int closed;
     int use_vulkan;
@@ -3594,6 +3597,34 @@ static inline CGRect _spec_m0_rect(id o, const char* s) {
 #endif
 }
 
+static bool _spec_mac_cursor_over_content(SpecMacWindow* w) {
+    if (!w || !w->nswindow || !w->content_view) return false;
+    id ev_cls = (id)_spec_objc_getClass("NSEvent");
+    id win_cls = (id)_spec_objc_getClass("NSWindow");
+    if (!ev_cls || !win_cls) return false;
+    CGPoint ml = _spec_m0_pt(ev_cls, "mouseLocation");
+    long top_wnum = ((long (*)(id, SEL, CGPoint, long))_spec_objc_msgSend)(
+        win_cls,
+        _spec_sel_registerName("windowNumberAtPoint:belowWindowWithWindowNumber:"),
+        ml, 0L
+    );
+    long my_wnum = (long)_spec_m0_ll(w->nswindow, "windowNumber");
+    if (top_wnum != my_wnum) return false;
+    CGRect wframe = _spec_m0_rect(w->nswindow, "frame");
+    CGRect crect;
+#if defined(__x86_64__)
+    ((void (*)(CGRect*, id, SEL, CGRect))_spec_objc_msgSend_stret)(
+        &crect, w->nswindow, _spec_sel_registerName("contentRectForFrameRect:"), wframe
+    );
+#else
+    crect = ((CGRect (*)(id, SEL, CGRect))_spec_objc_msgSend)(
+        w->nswindow, _spec_sel_registerName("contentRectForFrameRect:"), wframe
+    );
+#endif
+    return (ml.x >= crect.origin.x && ml.x < crect.origin.x + crect.size.width &&
+            ml.y >= crect.origin.y && ml.y < crect.origin.y + crect.size.height);
+}
+
 static void _spec_mac_sync_metrics(SpecMacWindow* w) {
     if (!w || !w->nswindow || !w->content_view) return;
     double sf = _spec_m0_dbl(w->nswindow, "backingScaleFactor");
@@ -3718,6 +3749,17 @@ static void _spec_mac_push_char(SpecMacWindow* w, int ch) {
 }
 
 static void _spec_mac_push_ev(SpecMacWindow* w, int type, int a, int b, int c, int d) {
+    if (type == 3 && w->ev_head != w->ev_tail) {
+        int idx = w->ev_tail;
+        while (idx != w->ev_head) {
+            idx = (idx - 1 + SPEC_MAC_EV_QUEUE_CAP) % SPEC_MAC_EV_QUEUE_CAP;
+            if (w->ev_queue[idx].type != 3) break;
+            if (w->ev_queue[idx].a == a && w->ev_queue[idx].c == c) {
+                w->ev_queue[idx].b += b;
+                return;
+            }
+        }
+    }
     int next = (w->ev_tail + 1) % SPEC_MAC_EV_QUEUE_CAP;
     if (next != w->ev_head) {
         w->ev_queue[w->ev_tail].type = type;
@@ -3889,30 +3931,58 @@ static void _spec_mac_ev_fiber_proc(void) {
                     CGPoint pt = _spec_m0_pt(ev, "locationInWindow");
                     int px = _spec_mac_round_px(pt.x * sf);
                     int py = target->height - _spec_mac_round_px(pt.y * sf);
-                    target->pointer_x = px;
-                    target->pointer_y = py;
-                    if (etype == 1) {
-                        target->pointer_down = 1;
-                        target->click_pending = 1;
-                        target->click_x = px;
-                        target->click_y = py;
-                        _spec_mac_push_ev(target, 2, 0x110, 1, px, py);
-                    } else if (etype == 2) {
-                        target->pointer_down = 0;
-                        _spec_mac_push_ev(target, 2, 0x110, 0, px, py);
-                    } else if (etype == 3) {
-                        target->rclick_pending = 1;
-                        target->rclick_x = px;
-                        target->rclick_y = py;
-                        _spec_mac_push_ev(target, 2, 0x111, 1, px, py);
-                    } else if (etype == 4) {
-                        _spec_mac_push_ev(target, 2, 0x111, 0, px, py);
-                    } else if (etype == 25) {
-                        _spec_mac_push_ev(target, 2, 0x112, 1, px, py);
-                    } else if (etype == 26) {
-                        _spec_mac_push_ev(target, 2, 0x112, 0, px, py);
-                    } else {
-                        _spec_mac_push_ev(target, 1, px, py, 0, 0);
+                    bool own_win = (ev_win == target->nswindow);
+                    bool in_bounds = own_win && (px >= 0 && px < target->width && py >= 0 && py < target->height);
+                    if (etype == 5) {
+                        if (in_bounds && _spec_mac_cursor_over_content(target)) {
+                            target->pointer_x = px;
+                            target->pointer_y = py;
+                            if (!target->pointer_on_surface) {
+                                target->pointer_on_surface = 1;
+                                _spec_mac_push_ev(target, 10, 1, px, py, 0);
+                            }
+                            _spec_mac_push_ev(target, 1, px, py, 0, 0);
+                        } else if (target->pointer_on_surface) {
+                            target->pointer_on_surface = 0;
+                            _spec_mac_push_ev(target, 10, 0, -1, -1, 0);
+                            _spec_mac_push_ev(target, 1, -1, -1, 0, 0);
+                        }
+                    } else if (etype == 1 || etype == 3 || etype == 25) {
+                        if (in_bounds) {
+                            target->pointer_x = px;
+                            target->pointer_y = py;
+                            if (!target->pointer_on_surface) {
+                                target->pointer_on_surface = 1;
+                                _spec_mac_push_ev(target, 10, 1, px, py, 0);
+                            }
+                            if (etype == 1) {
+                                target->pointer_down = 1;
+                                target->click_pending = 1;
+                                target->click_x = px;
+                                target->click_y = py;
+                                _spec_mac_push_ev(target, 2, 0x110, 1, px, py);
+                            } else if (etype == 3) {
+                                target->rclick_pending = 1;
+                                target->rclick_x = px;
+                                target->rclick_y = py;
+                                _spec_mac_push_ev(target, 2, 0x111, 1, px, py);
+                            } else {
+                                _spec_mac_push_ev(target, 2, 0x112, 1, px, py);
+                            }
+                        }
+                    } else if (own_win || target->pointer_down) {
+                        target->pointer_x = px;
+                        target->pointer_y = py;
+                        if (etype == 2) {
+                            target->pointer_down = 0;
+                            _spec_mac_push_ev(target, 2, 0x110, 0, px, py);
+                        } else if (etype == 4) {
+                            _spec_mac_push_ev(target, 2, 0x111, 0, px, py);
+                        } else if (etype == 26) {
+                            _spec_mac_push_ev(target, 2, 0x112, 0, px, py);
+                        } else {
+                            _spec_mac_push_ev(target, 1, px, py, 0, 0);
+                        }
                     }
                 } else if (etype == 10) { /* KeyDown */
                     unsigned short kc = (unsigned short)_spec_m0_u64(ev, "keyCode");
@@ -3946,11 +4016,15 @@ static void _spec_mac_ev_fiber_proc(void) {
                     int idy = 0;
                     int idx = 0;
                     if (precise) {
-                        double pxy = dy * sf;
-                        double pxx = dx * sf;
-                        idy = (int)(pxy > 0.0 ? pxy + 0.5 : (pxy < 0.0 ? pxy - 0.5 : 0.0));
-                        idx = (int)(pxx > 0.0 ? pxx + 0.5 : (pxx < 0.0 ? pxx - 0.5 : 0.0));
+                        target->scroll_rem_y += dy * sf;
+                        target->scroll_rem_x += dx * sf;
+                        idy = (int)target->scroll_rem_y;
+                        idx = (int)target->scroll_rem_x;
+                        target->scroll_rem_y -= (double)idy;
+                        target->scroll_rem_x -= (double)idx;
                     } else {
+                        target->scroll_rem_y = 0.0;
+                        target->scroll_rem_x = 0.0;
                         idy = (int)(dy > 0.0 ? dy + 0.5 : (dy < 0.0 ? dy - 0.5 : 0.0));
                         if (idy == 0 && dy != 0.0) idy = (dy > 0.0) ? 1 : -1;
                         idx = (int)(dx > 0.0 ? dx + 0.5 : (dx < 0.0 ? dx - 0.5 : 0.0));
@@ -3967,7 +4041,12 @@ static void _spec_mac_ev_fiber_proc(void) {
                     }
                 }
 
-                if ((etype != 10 && etype != 11) || (target->mods & 8)) {
+                if (etype == 10 && (target->mods & 8)) {
+                    id mm = _spec_m0(_spec_mac_nsapp, "mainMenu");
+                    if (mm) {
+                        ((signed char (*)(id, SEL, id))_spec_objc_msgSend)(mm, _spec_sel_registerName("performKeyEquivalent:"), ev);
+                    }
+                } else if (etype != 10 && etype != 11 && etype != 22) {
                     _spec_mac_in_send_event = true;
                     _spec_m1_id(_spec_mac_nsapp, "sendEvent:", ev);
                     _spec_mac_in_send_event = false;
@@ -3976,7 +4055,14 @@ static void _spec_mac_ev_fiber_proc(void) {
             _spec_m0(_spec_mac_nsapp, "updateWindows");
             for (int i = 0; i < SPEC_MAC_MAX_WINDOWS; i++) {
                 SpecMacWindow* mw = _spec_mac_windows[i];
-                if (mw && !mw->closed) _spec_mac_sync_metrics(mw);
+                if (mw && !mw->closed) {
+                    _spec_mac_sync_metrics(mw);
+                    if (mw->pointer_on_surface && !mw->pointer_down && !_spec_mac_cursor_over_content(mw)) {
+                        mw->pointer_on_surface = 0;
+                        _spec_mac_push_ev(mw, 10, 0, -1, -1, 0);
+                        _spec_mac_push_ev(mw, 1, -1, -1, 0, 0);
+                    }
+                }
             }
         }
         swapcontext(&_spec_mac_ev_ctx, &_spec_mac_main_ctx);
@@ -4187,6 +4273,20 @@ long long spec_pal_window_set_app_id(long long handle, long long app_id_cstr) {
 long long spec_pal_window_set_icon(long long handle, long long pixels_addr, long long width, long long height) {
     (void)handle;
     if (!_spec_mac_nsapp || !pixels_addr || width <= 0 || height <= 0) return 0;
+    /* When running from a .app bundle that already declares its icon in Info.plist,
+     * preserve the bundle icon in the Dock so macOS icon tinting / Dark / Clear styles apply. */
+    id cls_bundle = (id)_spec_objc_getClass("NSBundle");
+    if (cls_bundle) {
+        id main_bundle = _spec_m0(cls_bundle, "mainBundle");
+        if (main_bundle) {
+            id cls_str = (id)_spec_objc_getClass("NSString");
+            id k_file = cls_str ? _spec_m1_ptr(cls_str, "stringWithUTF8String:", "CFBundleIconFile") : nil;
+            id k_name = cls_str ? _spec_m1_ptr(cls_str, "stringWithUTF8String:", "CFBundleIconName") : nil;
+            id has_file = k_file ? _spec_m1_id(main_bundle, "objectForInfoDictionaryKey:", k_file) : nil;
+            id has_name = k_name ? _spec_m1_id(main_bundle, "objectForInfoDictionaryKey:", k_name) : nil;
+            if (has_file || has_name) return 1;
+        }
+    }
     if (!_spec_cg_cs_rgb || !_spec_cg_dp_create || !_spec_cg_img_create) return 0;
     size_t byte_len = (size_t)width * (size_t)height * 4;
     void* copy = malloc(byte_len);
