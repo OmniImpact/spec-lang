@@ -19,8 +19,11 @@ Class of Node is TabContainer{
 	Array of Node is pages: Array();
 	Int is selectedIndex: 0;
 	Boolean is draggable: false;
+	Boolean is closable: false;
 	Function is onTabChange: local Function(Int is idx){};
 	Function is onReorder: local Function(Int is fromIdx, Int is toIdx){};
+	Function is onCloseTab: local Function(Int is idx){};
+	Function is onRightClickTab: local Function(Int is idx, Int is x, Int is y){};
 
 	local Rect is contentBounds: Rect();
 
@@ -30,28 +33,37 @@ Class of Node is TabContainer{
 		TabEdge is edge: TabEdge:TOP,
 		Int is selectedIndex: 0,
 		Boolean is draggable: false,
+		Boolean is closable: false,
 		Function is onTabChange: local Function(Int is idx){},
-		Function is onReorder: local Function(Int is fromIdx, Int is toIdx){}
+		Function is onReorder: local Function(Int is fromIdx, Int is toIdx){},
+		Function is onCloseTab: local Function(Int is idx){},
+		Function is onRightClickTab: local Function(Int is idx, Int is x, Int is y){}
 	){
 		:edge: edge;
 		:pages: pages;
 		:selectedIndex: selectedIndex;
 		:draggable: draggable;
+		:closable: closable;
 		:onTabChange: onTabChange;
 		:onReorder: onReorder;
+		:onCloseTab: onCloseTab;
+		:onRightClickTab: onRightClickTab;
 		local Axis is barAxis: if({ edge == TabEdge:LEFT || edge == TabEdge:RIGHT }, { Axis:VERTICAL }, { Axis:HORIZONTAL });
 		:tabBar: TabBar(
 			tabs: titles,
 			selectedIndex: selectedIndex,
 			axis: barAxis,
 			draggable: draggable,
+			closable: closable,
 			onSelect: local Function(Int is idx){
 				:selectTab(idx: idx);
 			},
 			onReorder: local Function(Int is fromIdx, Int is toIdx){
 				:reorderPages(fromIdx: fromIdx, toIdx: toIdx);
 				:onReorder(fromIdx, toIdx);
-			}
+			},
+			onCloseTab: onCloseTab,
+			onRightClickTab: onRightClickTab
 		);
 		:syncBarEdge();
 		:addChild(child: :tabBar);
@@ -71,6 +83,11 @@ Class of Node is TabContainer{
 	}
 
 	local Function is reorderPages(Int is fromIdx, Int is toIdx){
+		if({ :pages:length() == 1 }, {
+			:selectedIndex: :tabBar:selectedIndex;
+			:pages:get(index: 0):visible: true;
+			return;
+		});
 		if({ fromIdx < 0 || fromIdx >= :pages:length() || toIdx < 0 || toIdx >= :pages:length() || fromIdx == toIdx }, { return; });
 		local Node is mvPage: :pages:get(index: fromIdx);
 		if({ fromIdx < toIdx }, {
@@ -119,14 +136,32 @@ Class of Node is TabContainer{
 		});
 	}
 
+	Function is setTabs(Array of String is titles, Int is selectedIndex: -1){
+		:tabBar:tabs: titles;
+		if({ selectedIndex >= 0 && selectedIndex < titles:length() }, {
+			:selectedIndex: selectedIndex;
+			:tabBar:setSelectedIndex(idx: selectedIndex);
+		});
+		if({ :pages:length() == 1 }, {
+			:pages:get(index: 0):visible: true;
+		});
+		:tabBar:markLayoutDirty();
+		:markLayoutDirty();
+	}
+
 	Function is selectTab(Int is idx){
-		if({ idx < 0 || idx >= :pages:length() || !:tabBar:isTabEnabled(idx: idx) }, { return; });
+		local Int is maxCount: if({ :pages:length() == 1 }, { :tabBar:tabs:length() }, { :pages:length() });
+		if({ idx < 0 || idx >= maxCount || !:tabBar:isTabEnabled(idx: idx) }, { return; });
 		:selectedIndex: idx;
 		:tabBar:setSelectedIndex(idx: idx);
-		local Int is i: 0;
-		while({ i < :pages:length() }, {
-			:pages:get(index: i):visible: i == idx;
-			i: i + 1;
+		if({ :pages:length() == 1 }, {
+			:pages:get(index: 0):visible: true;
+		}, {
+			local Int is i: 0;
+			while({ i < :pages:length() }, {
+				:pages:get(index: i):visible: i == idx;
+				i: i + 1;
+			});
 		});
 		:markLayoutDirty();
 		:onTabChange(idx);
@@ -147,9 +182,14 @@ Class of Node is TabContainer{
 		if({ remH < 0 }, { remH: 0; });
 
 		local Size is psz: Size();
-		if({ :selectedIndex >= 0 && :selectedIndex < :pages:length() }, {
-			local Constraints is pageC: Constraints(minW: 0, maxW: remW, minH: 0, maxH: remH):deflate(dw: pad * 2, dh: pad * 2);
-			psz: :pages:get(index: :selectedIndex):measure(c: pageC);
+		if({ :pages:length() == 1 }, {
+			local Constraints is pageC1: Constraints(minW: 0, maxW: remW, minH: 0, maxH: remH):deflate(dw: pad * 2, dh: pad * 2);
+			psz: :pages:get(index: 0):measure(c: pageC1);
+		}, {
+			if({ :selectedIndex >= 0 && :selectedIndex < :pages:length() }, {
+				local Constraints is pageC: Constraints(minW: 0, maxW: remW, minH: 0, maxH: remH):deflate(dw: pad * 2, dh: pad * 2);
+				psz: :pages:get(index: :selectedIndex):measure(c: pageC);
+			});
 		});
 		local Int is totalW: if({ horizBar }, {
 			if({ bsz:width > psz:width + pad * 2 }, { bsz:width }, { psz:width + pad * 2 })
@@ -190,8 +230,9 @@ Class of Node is TabContainer{
 		:tabBar:arrange(bounds: barR);
 
 		local Int is pad: :px(pt: :activeTheme:sizes:containerPaddingPt * :activeTheme:sizes:uiScaleFactor);
-		if({ :selectedIndex >= 0 && :selectedIndex < :pages:length() }, {
-			local Node is page: :pages:get(index: :selectedIndex);
+		local Int is pageIdx: if({ :pages:length() == 1 }, { 0 }, { :selectedIndex });
+		if({ pageIdx >= 0 && pageIdx < :pages:length() }, {
+			local Node is page: :pages:get(index: pageIdx);
 			local Int is pw: contR:width - (pad * 2);
 			local Int is ph: contR:height - (pad * 2);
 			if({ pw < 0 }, { pw: 0; });

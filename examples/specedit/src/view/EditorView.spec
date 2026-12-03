@@ -7,11 +7,11 @@ Class of BaseView is EditorView{
 	merge [[String]] is using: [
 		['base', 'sys', [DateTime, Time]],
 		['base', 'sys', as DateTime()],
-		['base', 'signal', [TextEmitter, SignalBag]],
+		['base', 'signal', [BoolEmitter, TextEmitter, SignalBag]],
 		['base', 'suit', [SuitApp, InputEvent, KeyMod, Theme]],
 		['base', 'suit', 'layout', [Node, Scale, Row, Column, NavStack, NavRoute, GridFlexH, GridFlexPanel]],
 		['base', 'fabric', [TextStyle, ThemePreset]],
-		['base', 'scrap', [Bar, Button, Dialog, Label, MenuBar, MenuContext, MenuEntry, ScrollView, SelectDropdown, TabBar, TextEditOp, TextEditUtil, Tooltip, UndoHistory]],
+		['base', 'scrap', [Bar, Button, Dialog, Label, MenuBar, MenuContext, MenuEntry, ScrollView, SelectDropdown, TabContainer, TextEditOp, TextEditUtil, Tooltip, UndoHistory]],
 		['base', 'wardrobe', [CodeEditorView, FileTreeView, Popover, TableView, TextAlign]],
 		['base', 'wardrobe', 'file', FileDialog],
 		['base', 'wardrobe', 'highlighter', Highlighter],
@@ -26,7 +26,7 @@ Class of BaseView is EditorView{
 	Scale is activeScale: Scale(factor: 1.0);
 	CodeEditorView is editorBody: CodeEditorView(text: TextEmitter(initial: ''));
 	ScrollView is editorScroll: ScrollView(child: CodeEditorView(text: TextEmitter(initial: '')));
-	TabBar is tabBar: TabBar();
+	TabContainer is tabContainer: TabContainer();
 	FileTreeView is fileTree: FileTreeView();
 	GridFlexH is splitGrid: GridFlexH();
 	Column is undoHistoryPanel: Column(gapPt: 6.0);
@@ -56,6 +56,7 @@ Class of BaseView is EditorView{
 			lineNumbers: vm:lineNumbersEnabled,
 			monospace: vm:monospaceEnabled,
 			readOnly: vm:conflictVm:readOnlyMode,
+			showBackground: BoolEmitter(initial: false),
 			cursorStatus: vm:cursorStatus,
 			onTextChange: local Function(String is next){
 				vm:onDocumentEdited(text: next);
@@ -73,20 +74,8 @@ Class of BaseView is EditorView{
 			:editorScroll:setHorizontal(next: !wrap);
 		});
 
-		:tabBar: TabBar(
-			draggable: true,
-			closable: true,
-			onSelect: local Function(Int is idx){ vm:selectTab(index: idx); },
-			onReorder: local Function(Int is fromIdx, Int is toIdx){ vm:reorderTab(fromIdx: fromIdx, toIdx: toIdx); },
-			onRightClickTab: local Function(Int is idx, Int is x, Int is y){ vm:showTabContextMenu(index: idx, x: x, y: y); },
-			onCloseTab: local Function(Int is idx){ vm:closeTab(index: idx); }
-		);
 		vm:bindTabsHandler(onTabsChanged: local Function(Array of String is labels, Int is selectedIdx){
-			:tabBar:tabs: labels;
-			if({ selectedIdx >= 0 && selectedIdx < labels:length() }, {
-				:tabBar:setSelectedIndex(idx: selectedIdx);
-			});
-			:tabBar:markLayoutDirty();
+			:tabContainer:setTabs(titles: labels, selectedIndex: selectedIdx);
 		});
 		vm:bindCodeEditorHost(
 			onUndoHistoryChanged: local Function(UndoHistory is next){ :editorBody:setUndoHistory(next: next); },
@@ -158,6 +147,27 @@ Class of BaseView is EditorView{
 			onOpenChange: local Function(Boolean is isOpen){
 				vm:setUndoHistoryOpen(open: isOpen);
 			}
+		);
+		local Column is editorPage: Column(
+			flexFlags: Array([false, true]),
+			children: Array([
+				ConflictBannerView(
+					vm: :vm:conflictVm,
+					onReload: local Function(){ :vm:requestReloadConfirm(); },
+					onOverwrite: local Function(){ :vm:requestOverwriteConfirm(); },
+					onOpenNew: local Function(){ :vm:openConflictAsNewTab(); }
+				),
+				:undoHistoryPopover
+			])
+		);
+		:tabContainer: TabContainer(
+			pages: Array([editorPage]),
+			draggable: true,
+			closable: true,
+			onTabChange: local Function(Int is idx){ vm:selectTab(index: idx); },
+			onReorder: local Function(Int is fromIdx, Int is toIdx){ vm:reorderTab(fromIdx: fromIdx, toIdx: toIdx); },
+			onRightClickTab: local Function(Int is idx, Int is x, Int is y){ vm:showTabContextMenu(index: idx, x: x, y: y); },
+			onCloseTab: local Function(Int is idx){ vm:closeTab(index: idx); }
 		);
 
 		vm:bindUndoHistoryRefresh(onRefresh: local Function(){
@@ -255,19 +265,7 @@ Class of BaseView is EditorView{
 	}
 
 	local Function of Node is filesContainer(){
-		Column(
-			flexFlags: Array([false, false, true]),
-			children: Array([
-				:tabBar,
-				ConflictBannerView(
-					vm: :vm:conflictVm,
-					onReload: local Function(){ :vm:requestReloadConfirm(); },
-					onOverwrite: local Function(){ :vm:requestOverwriteConfirm(); },
-					onOpenNew: local Function(){ :vm:openConflictAsNewTab(); }
-				),
-				:undoHistoryPopover
-			])
-		)
+		:tabContainer
 	}
 
 	local Function of Node is buildSplitBody(){
