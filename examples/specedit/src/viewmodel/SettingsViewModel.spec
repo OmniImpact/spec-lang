@@ -7,7 +7,6 @@ Class of BaseViewModel is SettingsViewModel{
 	merge [[String]] is using: [
 		['base', 'sys', Dir],
 		['base', 'fabric', ThemePreset],
-		['base', 'suit', Theme],
 		['base', 'wardrobe', 'file', FilePinnedLocations],
 		['specedit', 'model', SettingsModel]
 	];
@@ -17,7 +16,7 @@ Class of BaseViewModel is SettingsViewModel{
 	BoolEmitter is open: BoolEmitter(initial: false);
 	TextEmitter is selectedRoute: TextEmitter(initial: SpecEditStrings:SETTINGS_ROUTE_APPEARANCE);
 
-	Function is themeChangeHandler: local Function(Theme is _t){};
+	Function is themeChangeHandler: local Function(ThemePreset is _preset, Float is _baseTextPt){};
 	Function is zoomChangeHandler: local Function(Float is _z){};
 	Function is docDeltaHandler: local Function(Float is _d){};
 	Function is pinnedChangeHandler: local Function(){};
@@ -74,15 +73,6 @@ Class of BaseViewModel is SettingsViewModel{
 		viewRefreshListeners:each(action: local Function(Function is cb){ cb(); });
 	}
 
-	## Returns a [Theme] configured with the current preset and base UI font size.
-	##
-	## @return: Active [Theme] instance.
-	Function of Theme is currentTheme(){
-		local Theme is t: Theme:forPreset(preset: :model:themePreset);
-		t:sizes:baseTextPt: :model:baseTextPt;
-		return t;
-	}
-
 	## Opens the Settings dialog and refreshes all bound category views.
 	Function is openSettings(){
 		pinned:load();
@@ -127,11 +117,11 @@ Class of BaseViewModel is SettingsViewModel{
 	Function is selectTheme(ThemePreset is preset){
 		model:themePreset: preset;
 		:notifyRefresh();
-		local Theme is nextTheme: :currentTheme();
+		local Float is pt: model:baseTextPt;
 		:enqueueApply(work: local Function(){
 			model:save();
 			local Function is cb: themeChangeHandler;
-			cb(nextTheme);
+			cb(preset, pt);
 		});
 	}
 
@@ -160,11 +150,11 @@ Class of BaseViewModel is SettingsViewModel{
 		if({ next > 20.0 }, { next: 20.0; });
 		model:baseTextPt: next;
 		:notifyRefresh();
-		local Theme is nextTheme: :currentTheme();
+		local ThemePreset is preset: model:themePreset;
 		:enqueueApply(work: local Function(){
 			model:save();
 			local Function is cb: themeChangeHandler;
-			cb(nextTheme);
+			cb(preset, next);
 		});
 	}
 
@@ -205,11 +195,10 @@ Class of BaseViewModel is SettingsViewModel{
 		model:baseTextPt: 10.0;
 		model:uiZoomPct: 100;
 		:notifyRefresh();
-		local Theme is nextTheme: :currentTheme();
 		:enqueueApply(work: local Function(){
 			model:save();
 			local Function is tcb: themeChangeHandler;
-			tcb(nextTheme);
+			tcb(ThemePreset:LIGHT, 10.0);
 			local Function is dcb: docDeltaHandler;
 			dcb(0.0);
 			local Function is zcb: zoomChangeHandler;

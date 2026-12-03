@@ -6,10 +6,7 @@ Class of BaseViewModel is EditorViewModel{
 
 	merge [[String]] is using: [
 		['base', 'sys', [as File(), as Process(), Dir, FileWatcher, FileWatchEvent]],
-		['base', 'suit', KeyMod],
-		['base', 'scrap', [MenuEntry, MenuEntryKind, TabBar, TextEditOp, UndoHistory]],
-		['base', 'wardrobe', [CodeEditorView, FileTreeView]],
-		['base', 'wardrobe', 'highlighter', Highlighter],
+		['base', 'scrap', [MenuEntry, MenuEntryKind, TextEditOp, UndoHistory]],
 		['specedit', 'model', EditorModel],
 		['specedit', 'viewmodel', [AboutViewModel, ConflictViewModel, SettingsViewModel]],
 		['specedit', 'util', [SpecEditMenus, EditorIcons]]
@@ -18,12 +15,17 @@ Class of BaseViewModel is EditorViewModel{
 	EditorModel is model: EditorModel();
 	Array of EditorModel is documents: Array();
 	Int is activeDocIdx: -1;
-	TabBar is boundTabBar: TabBar();
-	Boolean is hasBoundTabBar: false;
-	CodeEditorView is boundCodeEditor: CodeEditorView(text: TextEmitter(initial: ''));
-	Boolean is hasBoundCodeEditor: false;
-	FileTreeView is boundFileTree: FileTreeView();
-	Boolean is hasBoundFileTree: false;
+	Function is onTabsChanged: local Function(Array of String is _labels, Int is _selectedIdx){};
+	Function is onDirtyPathsChanged: local Function(Array of String is _paths){};
+	Function is onFileTreeRefresh: local Function(){};
+	Function is onUndoHistoryChanged: local Function(UndoHistory is _next){};
+	Function is onUndoLimitChanged: local Function(Int is _limit){};
+	Function is onRestoreHistoryIndex: local Function(Int is _idx){};
+	Function of String is syntaxNameProvider: local Function of String(String is _langOverride, String is _path){ SpecEditStrings:SYNTAX_PLAIN_LABEL };
+	Function of Array of String is syntaxIdsProvider: local Function of Array of String(){ Array() };
+	Function of Array of String is syntaxNamesProvider: local Function of Array of String(){ Array() };
+	Boolean is hasEditorHost: false;
+	Boolean is hasFileTreeHost: false;
 	EditorIcons is icons: EditorIcons();
 	Function is onContextMenu: local Function(Int is _x, Int is _y, Array of MenuEntry is _items){};
 
@@ -125,37 +127,35 @@ Class of BaseViewModel is EditorViewModel{
 		return SpecEditStrings:baseName(path: path, fallback: SpecEditStrings:UNTITLED);
 	}
 
-	## Binds the workspace [FileTreeView] so dirty file markers stay synchronized.
-	Function is bindFileTree(FileTreeView is tree){
-		:boundFileTree: tree;
-		:hasBoundFileTree: true;
+	## Binds workspace file-tree view callbacks for dirty-path sync and periodic refresh.
+	Function is bindFileTreeHandlers(Function is onDirtyPathsChanged, Function is onRefresh){
+		:onDirtyPathsChanged: onDirtyPathsChanged;
+		:onFileTreeRefresh: onRefresh;
+		:hasFileTreeHost: true;
 		:syncFileTreeDirtyPaths();
 	}
 
 	local Function is syncFileTreeDirtyPaths(){
-		if({ !hasBoundFileTree }, { return; });
+		if({ !:hasFileTreeHost }, { return; });
 		local Array of String is dirtyList: Array();
 		documents:each(action: local Function(EditorModel is d){
 			if({ d:dirty && d:filePath != '' }, {
 				dirtyList:add(item: d:filePath);
 			});
 		});
-		boundFileTree:setDirtyPaths(paths: dirtyList);
+		local Function is cb: :onDirtyPathsChanged;
+		cb(dirtyList);
 	}
 
 	local Function is syncTabs(){
-		if({ !:hasBoundTabBar }, { return; });
 		local Array of String is labels: Array();
 		times(count: :documents:length(), worker: local Function(Int is i){
 			local EditorModel is d: :documents:get(index: i);
 			local String is lbl: if({ d:dirty }, { String:fromCodePoint(code: 8226) . ' ' . d:documentName }, { d:documentName });
 			labels:add(item: lbl);
 		});
-		:boundTabBar:tabs: labels;
-		if({ :activeDocIdx >= 0 && :activeDocIdx < labels:length() }, {
-			:boundTabBar:setSelectedIndex(idx: :activeDocIdx);
-		});
-		:boundTabBar:markLayoutDirty();
+		local Function is cb: :onTabsChanged;
+		cb(labels, :activeDocIdx);
 	}
 
 	local Function is syncSyntaxState(){
@@ -166,21 +166,33 @@ Class of BaseViewModel is EditorViewModel{
 		});
 		activeLanguage:emit(value: model:languageOverride);
 		local String is label: SpecEditStrings:SYNTAX_PLAIN_LABEL;
-		if({ hasBoundCodeEditor }, {
-			local Highlighter is hl: boundCodeEditor:highlighterFor(langOverride: model:languageOverride, path: model:filePath);
-			label: hl:displayName();
+		if({ :hasEditorHost }, {
+			local Function of String is nameFn: :syntaxNameProvider;
+			label: nameFn(model:languageOverride, model:filePath);
 		});
 		syntaxStatus:emit(value: label);
 	}
 
-	## Binds the [CodeEditorView] instance so the ViewModel can query syntax highlighters.
-	##
-	## @param editor: Active [CodeEditorView] widget.
-	Function is bindCodeEditor(CodeEditorView is editor){
-		:boundCodeEditor: editor;
-		:hasBoundCodeEditor: true;
-		editor:setUndoHistory(next: model:undoHistory);
-		editor:setUndoLimit(maxSteps: settingsVm:model:undoLimit);
+	## Binds editor-widget callbacks for undo history and syntax-highlighter queries.
+	Function is bindCodeEditorHost(
+		Function is onUndoHistoryChanged,
+		Function is onUndoLimitChanged,
+		Function is onRestoreHistoryIndex,
+		Function of String is onSyntaxName,
+		Function of Array of String is onSyntaxIds,
+		Function of Array of String is onSyntaxNames
+	){
+		:onUndoHistoryChanged: onUndoHistoryChanged;
+		:onUndoLimitChanged: onUndoLimitChanged;
+		:onRestoreHistoryIndex: onRestoreHistoryIndex;
+		:syntaxNameProvider: onSyntaxName;
+		:syntaxIdsProvider: onSyntaxIds;
+		:syntaxNamesProvider: onSyntaxNames;
+		:hasEditorHost: true;
+		local Function is hcb: :onUndoHistoryChanged;
+		hcb(model:undoHistory);
+		local Function is lcb: :onUndoLimitChanged;
+		lcb(settingsVm:model:undoLimit);
 		:syncSyntaxState();
 	}
 
@@ -189,8 +201,9 @@ Class of BaseViewModel is EditorViewModel{
 		documents:each(action: local Function(EditorModel is d){
 			d:undoHistory:setLimit(maxSteps: limit);
 		});
-		if({ hasBoundCodeEditor }, {
-			boundCodeEditor:setUndoLimit(maxSteps: limit);
+		if({ :hasEditorHost }, {
+			local Function is lcb: :onUndoLimitChanged;
+			lcb(limit);
 		});
 		:refreshMenuStates();
 	}
@@ -209,12 +222,13 @@ Class of BaseViewModel is EditorViewModel{
 	## @param x: Pointer X coordinate.
 	## @param y: Pointer Y coordinate.
 	Function is showSyntaxMenu(Int is x, Int is y){
-		if({ !:hasOpenDocument() || !:hasBoundCodeEditor }, { return; });
-		local Highlighter is detected: :boundCodeEditor:highlighterFor(langOverride: '', path: :model:filePath);
+		if({ !:hasOpenDocument() || !:hasEditorHost }, { return; });
+		local Function of String is nameFn: :syntaxNameProvider;
+		local String is detectedName: nameFn('', :model:filePath);
 		local String is curOverride: :model:languageOverride;
 		local Array of MenuEntry is items: Array();
 		items:add(item: SpecEditMenus:radio(
-			label: SpecEditStrings:SYNTAX_AUTO_PREFIX . detected:displayName() . SpecEditStrings:SYNTAX_AUTO_SUFFIX,
+			label: SpecEditStrings:SYNTAX_AUTO_PREFIX . detectedName . SpecEditStrings:SYNTAX_AUTO_SUFFIX,
 			checked: (curOverride == ''),
 			onSelect: local Function(){ :setDocumentLanguage(langId: ''); }
 		));
@@ -223,11 +237,14 @@ Class of BaseViewModel is EditorViewModel{
 			checked: (curOverride == SpecEditStrings:SYNTAX_PLAIN_ID),
 			onSelect: local Function(){ :setDocumentLanguage(langId: SpecEditStrings:SYNTAX_PLAIN_ID); }
 		));
-		local Array of Highlighter is registered: :boundCodeEditor:registeredHighlighters();
-		registered:each(action: local Function(Highlighter is h){
-			local String is lid: h:languageId();
+		local Function of Array of String is idsFn: :syntaxIdsProvider;
+		local Function of Array of String is namesFn: :syntaxNamesProvider;
+		local Array of String is regIds: idsFn();
+		local Array of String is regNames: namesFn();
+		times(count: regIds:length(), worker: local Function(Int is i){
+			local String is lid: regIds:get(index: i);
 			items:add(item: SpecEditMenus:radio(
-				label: h:displayName(),
+				label: regNames:get(index: i),
 				checked: (curOverride == lid),
 				onSelect: local Function(){ :setDocumentLanguage(langId: lid); }
 			));
@@ -239,13 +256,13 @@ Class of BaseViewModel is EditorViewModel{
 	## Returns display labels for the syntax-language [SelectDropdown].
 	Function of Array of String is syntaxOptionLabels(){
 		local Array of String is out: Array();
-		if({ !:hasOpenDocument() || !:hasBoundCodeEditor }, { return out; });
-		local Highlighter is detected: :boundCodeEditor:highlighterFor(langOverride: '', path: :model:filePath);
-		out:add(item: SpecEditStrings:SYNTAX_AUTO_PREFIX . detected:displayName() . SpecEditStrings:SYNTAX_AUTO_SUFFIX);
+		if({ !:hasOpenDocument() || !:hasEditorHost }, { return out; });
+		local Function of String is nameFn: :syntaxNameProvider;
+		out:add(item: SpecEditStrings:SYNTAX_AUTO_PREFIX . nameFn('', :model:filePath) . SpecEditStrings:SYNTAX_AUTO_SUFFIX);
 		out:add(item: SpecEditStrings:SYNTAX_PLAIN_LABEL);
-		local Array of Highlighter is registered: :boundCodeEditor:registeredHighlighters();
-		registered:each(action: local Function(Highlighter is h){
-			out:add(item: h:displayName());
+		local Function of Array of String is namesFn: :syntaxNamesProvider;
+		namesFn():each(action: local Function(String is nm){
+			out:add(item: nm);
 		});
 		return out;
 	}
@@ -253,12 +270,12 @@ Class of BaseViewModel is EditorViewModel{
 	## Returns language IDs corresponding to [syntaxOptionLabels].
 	Function of Array of String is syntaxOptionIds(){
 		local Array of String is out: Array();
-		if({ !:hasOpenDocument() || !:hasBoundCodeEditor }, { return out; });
+		if({ !:hasOpenDocument() || !:hasEditorHost }, { return out; });
 		out:add(item: '');
 		out:add(item: SpecEditStrings:SYNTAX_PLAIN_ID);
-		local Array of Highlighter is registered: :boundCodeEditor:registeredHighlighters();
-		registered:each(action: local Function(Highlighter is h){
-			out:add(item: h:languageId());
+		local Function of Array of String is idsFn: :syntaxIdsProvider;
+		idsFn():each(action: local Function(String is lid){
+			out:add(item: lid);
 		});
 		return out;
 	}
@@ -288,8 +305,9 @@ Class of BaseViewModel is EditorViewModel{
 		activeDocIdx: idx;
 		model: documents:get(index: idx);
 		model:undoHistory:setLimit(maxSteps: settingsVm:model:undoLimit);
-		if({ hasBoundCodeEditor }, {
-			boundCodeEditor:setUndoHistory(next: model:undoHistory);
+		if({ :hasEditorHost }, {
+			local Function is hcb: :onUndoHistoryChanged;
+			hcb(model:undoHistory);
 		});
 		if({ undoHistoryOpen }, {
 			local Function is rfn: undoHistoryRefreshHandler;
@@ -338,12 +356,9 @@ Class of BaseViewModel is EditorViewModel{
 		selectAllItem:enabled: hasDoc && (model:text:length() > 0);
 	}
 
-	## Binds the [TabBar] widget and pushes the current open-documents list.
-	##
-	## @param tabBar: Workspace [TabBar] widget.
-	Function is bindTabBar(TabBar is tabBar){
-		boundTabBar: tabBar;
-		hasBoundTabBar: true;
+	## Binds the tab-bar synchronization callback and pushes the current open-documents list.
+	Function is bindTabsHandler(Function is onTabsChanged){
+		:onTabsChanged: onTabsChanged;
 		:syncTabs();
 	}
 
@@ -790,9 +805,10 @@ Class of BaseViewModel is EditorViewModel{
 		if({ conflictVm:shouldPollMonitor(nowMs: nowMs) }, {
 			:checkActiveFileChanges();
 		});
-		if({ hasBoundFileTree && fileTreeEnabled:current() && (nowMs - lastTreeMonitorMs >= SpecEditNumerics:TREE_MONITOR_INTERVAL_MS) }, {
+		if({ :hasFileTreeHost && fileTreeEnabled:current() && (nowMs - lastTreeMonitorMs >= SpecEditNumerics:TREE_MONITOR_INTERVAL_MS) }, {
 			lastTreeMonitorMs: nowMs;
-			boundFileTree:refreshOpenNodes();
+			local Function is rcb: :onFileTreeRefresh;
+			rcb();
 		});
 	}
 
@@ -913,8 +929,9 @@ Class of BaseViewModel is EditorViewModel{
 	}
 
 	Function is restoreUndoHistory(Int is index){
-		if({ !:hasOpenDocument() || !hasBoundCodeEditor || model:readOnly }, { return; });
-		boundCodeEditor:restoreHistoryIndex(index: index);
+		if({ !:hasOpenDocument() || !:hasEditorHost || model:readOnly }, { return; });
+		local Function is rcb: :onRestoreHistoryIndex;
+		rcb(index);
 		:refreshMenuStates();
 	}
 
@@ -1020,9 +1037,7 @@ Class of BaseViewModel is EditorViewModel{
 	}
 
 	## Handles system-wide keyboard shortcuts across Welcome and Files containers.
-	Function of Boolean is handleShortcut(Int is key, Int is mods){
-		local Boolean is shift: KeyMod:hasShift(mods: mods);
-		local Boolean is ctrl: KeyMod:hasCtrl(mods: mods);
+	Function of Boolean is handleShortcut(Int is key, Boolean is ctrl, Boolean is shift){
 		if({ !ctrl }, { return false; });
 		if({ key == 110 || key == 78 }, { :newDocument(); return true; });
 		if({ key == 111 || key == 79 }, { :requestOpen(); return true; });

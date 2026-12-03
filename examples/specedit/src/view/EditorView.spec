@@ -8,12 +8,13 @@ Class of BaseView is EditorView{
 		['base', 'sys', [DateTime, Time]],
 		['base', 'sys', as DateTime()],
 		['base', 'signal', [TextEmitter, SignalBag]],
-		['base', 'suit', [SuitApp, SuitCanvas, InputEvent, Theme]],
+		['base', 'suit', [SuitApp, SuitCanvas, InputEvent, KeyMod, Theme]],
 		['base', 'suit', 'layout', [Node, Rect, Constraints, Scale, Row, Column, NavStack, NavRoute, GridFlexH, GridFlexPanel]],
-		['base', 'fabric', [DrawContext, TextStyle]],
+		['base', 'fabric', [DrawContext, TextStyle, ThemePreset]],
 		['base', 'scrap', [Bar, Button, Dialog, Label, MenuBar, MenuContext, MenuEntry, ScrollView, SelectDropdown, TabBar, TextEditOp, TextEditUtil, Tooltip, UndoHistory]],
 		['base', 'wardrobe', [CodeEditorView, FileTreeView, Popover, TableView, TextAlign]],
 		['base', 'wardrobe', 'file', FileDialog],
+		['base', 'wardrobe', 'highlighter', Highlighter],
 		['specedit', 'view', [AboutDialogView, ConflictAlertDialogView, ConflictBannerView, WelcomeView]],
 		['specedit', 'view', 'settings', SettingsDialogView],
 		['specedit', 'viewmodel', EditorViewModel],
@@ -35,10 +36,16 @@ Class of BaseView is EditorView{
 	Time is historyClock: Time();
 	SignalBag is signalBag: SignalBag();
 
+	local Function of Theme is buildTheme(ThemePreset is preset, Float is baseTextPt){
+		local Theme is t: Theme:forPreset(preset: preset);
+		t:sizes:baseTextPt: baseTextPt;
+		t:sizes:uiScaleFactor: :vm:settingsVm:model:zoomFactor();
+		return t;
+	}
+
 	replace Function is init(EditorViewModel is vm){
 		:vm: vm;
-		:activeTheme: vm:settingsVm:currentTheme();
-		:activeTheme:sizes:uiScaleFactor: vm:settingsVm:model:zoomFactor();
+		:activeTheme: :buildTheme(preset: vm:settingsVm:model:themePreset, baseTextPt: vm:settingsVm:model:baseTextPt);
 		:activeScale: Scale(factor: 1.0);
 
 		:editorBody: CodeEditorView(
@@ -74,14 +81,44 @@ Class of BaseView is EditorView{
 			onRightClickTab: local Function(Int is idx, Int is x, Int is y){ vm:showTabContextMenu(index: idx, x: x, y: y); },
 			onCloseTab: local Function(Int is idx){ vm:closeTab(index: idx); }
 		);
-		vm:bindTabBar(tabBar: :tabBar);
-		vm:bindCodeEditor(editor: :editorBody);
+		vm:bindTabsHandler(onTabsChanged: local Function(Array of String is labels, Int is selectedIdx){
+			:tabBar:tabs: labels;
+			if({ selectedIdx >= 0 && selectedIdx < labels:length() }, {
+				:tabBar:setSelectedIndex(idx: selectedIdx);
+			});
+			:tabBar:markLayoutDirty();
+		});
+		vm:bindCodeEditorHost(
+			onUndoHistoryChanged: local Function(UndoHistory is next){ :editorBody:setUndoHistory(next: next); },
+			onUndoLimitChanged: local Function(Int is limit){ :editorBody:setUndoLimit(maxSteps: limit); },
+			onRestoreHistoryIndex: local Function(Int is idx){ :editorBody:restoreHistoryIndex(index: idx); },
+			onSyntaxName: local Function of String(String is langOverride, String is path){
+				:editorBody:highlighterFor(langOverride: langOverride, path: path):displayName()
+			},
+			onSyntaxIds: local Function of Array of String(){
+				local Array of String is ids: Array();
+				:editorBody:registeredHighlighters():each(action: local Function(Highlighter is h){
+					ids:add(item: h:languageId());
+				});
+				return ids;
+			},
+			onSyntaxNames: local Function of Array of String(){
+				local Array of String is names: Array();
+				:editorBody:registeredHighlighters():each(action: local Function(Highlighter is h){
+					names:add(item: h:displayName());
+				});
+				return names;
+			}
+		);
 
 		:fileTree: FileTreeView(
 			minWidthPt: SpecEditNumerics:FILE_TREE_MIN_WIDTH_PT,
 			onOpenFile: local Function(String is path){ vm:openFiles(paths: Array([path])); }
 		);
-		vm:bindFileTree(tree: :fileTree);
+		vm:bindFileTreeHandlers(
+			onDirtyPathsChanged: local Function(Array of String is dirtyPaths){ :fileTree:setDirtyPaths(paths: dirtyPaths); },
+			onRefresh: local Function(){ :fileTree:refreshOpenNodes(); }
+		);
 
 		:undoHistoryTable: TableView(
 			columns: Array(['Time', 'Type', 'Change', 'Action']),
@@ -375,8 +412,8 @@ Class of BaseView is EditorView{
 		app:addDialog(dlg: fileDlg);
 
 		:vm:settingsVm:bindHandlers(
-			onThemeChange: local Function(Theme is t){
-				t:sizes:uiScaleFactor: :vm:settingsVm:model:zoomFactor();
+			onThemeChange: local Function(ThemePreset is preset, Float is baseTextPt){
+				local Theme is t: :buildTheme(preset: preset, baseTextPt: baseTextPt);
 				:activeTheme: t;
 				root:applyTheme(theme: t);
 				aboutDlg:applyTheme(theme: t);
@@ -415,7 +452,7 @@ Class of BaseView is EditorView{
 			local Boolean is handled: false;
 			match(on: ev, when: [
 				InputEvent:Key: local Function(Int is key, Boolean is pressed, Int is mods){
-					if({ pressed && :vm:handleShortcut(key: key, mods: mods) }, {
+					if({ pressed && :vm:handleShortcut(key: key, ctrl: KeyMod:hasCtrl(mods: mods), shift: KeyMod:hasShift(mods: mods)) }, {
 						handled: true;
 					});
 				},
