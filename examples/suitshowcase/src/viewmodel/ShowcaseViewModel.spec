@@ -10,11 +10,13 @@ Class is ShowcaseViewModel{
 		['base', 'struct', Array],
 		['base', 'signal', TextEmitter],
 		['base', 'fabric', ThemePreset],
-		['base', 'suit', [SuitApp, Theme, Material]],
-		['suitshowcase', 'util', ShowcaseRoute]
+		['base', 'suit', [Theme, Material]],
+		['suitshowcase', 'util', ShowcaseRoute],
+		['suitshowcase', 'viewmodel', AboutViewModel]
 	];
 
 	Theme is theme: Theme:forPreset(preset: ThemePreset:LIGHT);
+	AboutViewModel is aboutVm: AboutViewModel();
 	TextEmitter is routeEmitter: TextEmitter(initial: ShowcaseRoute:keyOf(r: ShowcaseRoute:INTRO));
 	ShowcaseRoute is activeRoute: ShowcaseRoute:INTRO;
 	Boolean is isDarkTheme: false;
@@ -22,8 +24,8 @@ Class is ShowcaseViewModel{
 	Float is progressLevel: 65.0;
 	Float is steppedLevel: 4.0;
 
-	local Function is onRedraw: local Function(){};
-	local Function is onRouteSelect: local Function(ShowcaseRoute is r){};
+	Function is onRedraw: local Function(){};
+	Function is onRouteSelect: local Function(ShowcaseRoute is r){};
 
 	replace Function is init(
 		Theme is theme: Theme:forPreset(preset: ThemePreset:LIGHT),
@@ -31,12 +33,6 @@ Class is ShowcaseViewModel{
 		Function is onRouteSelect: local Function(ShowcaseRoute is r){}
 	){
 		:theme: theme;
-		:routeEmitter: TextEmitter(initial: ShowcaseRoute:keyOf(r: ShowcaseRoute:INTRO));
-		:activeRoute: ShowcaseRoute:INTRO;
-		:isDarkTheme: false;
-		:speedMult: 1.0;
-		:progressLevel: 65.0;
-		:steppedLevel: 4.0;
 		:onRedraw: onRedraw;
 		:onRouteSelect: onRouteSelect;
 	}
