@@ -52,6 +52,27 @@ Class of SpecUnitTest is TestRegressionEnumValue{
 		local String is lvlValue: lvl:value();
 		Assert:areEqualString('INF', lvlValue);
 	}
+
+	Function of Priority is pickPriority(Boolean is high){
+		if({ high }, { return Priority:HIGH; });
+		return Priority:LOW;
+	}
+
+	## Regression: plain unit enum variants are singletons so `==`/`!=`
+	## compare true by identity and `Enum:VARIANT:ordinal()` type-checks.
+	Function is testUnitEnumEqualityAndDirectOrdinal(){
+		Assert:isTrue(Priority:LOW == Priority:LOW);
+		Assert:isTrue(Priority:HIGH == Priority:HIGH);
+		Assert:isFalse(Priority:LOW == Priority:HIGH);
+		Assert:isTrue(Priority:LOW != Priority:HIGH);
+		Assert:areEqualInt(0, Priority:LOW:ordinal());
+		Assert:areEqualInt(1, Priority:HIGH:ordinal());
+		Assert:isTrue(:pickPriority(high: true) == Priority:HIGH);
+		Assert:isTrue(:pickPriority(high: false) == Priority:LOW);
+		local [Priority] is list: [Priority:LOW, Priority:HIGH];
+		Assert:isTrue(list:get(index: 0) == Priority:LOW);
+		Assert:isTrue(list:get(index: 1) == Priority:HIGH);
+	}
 }
 
 Enum of Int is HttpStatus {

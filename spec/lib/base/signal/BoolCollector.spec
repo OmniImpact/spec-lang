@@ -13,10 +13,11 @@ Class of Collector is BoolCollector{
 		:cb: onEmit;
 	}
 
-	replace Function is onSignal(Any is _value){
+	replace Function is onSignal(Any is value){
 		if({ active }, {
 			local Function is f: cb;
-			f();
+			local Boolean is bv: (value as String) == 'true';
+			f(bv);
 		});
 	}
 }

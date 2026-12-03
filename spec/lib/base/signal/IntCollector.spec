@@ -13,10 +13,11 @@ Class of Collector is IntCollector{
 		:cb: onEmit;
 	}
 
-	replace Function is onSignal(Any is _value){
+	replace Function is onSignal(Any is value){
 		if({ active }, {
 			local Function is f: cb;
-			f();
+			local Int is iv: (value as String):parseInt(default: 0);
+			f(iv);
 		});
 	}
 }

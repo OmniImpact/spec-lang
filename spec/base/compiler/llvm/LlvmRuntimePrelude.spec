@@ -199,7 +199,22 @@ define void @spec_pool_thread_cleanup() nounwind {
 
 	Function of Str is emitClosuresAndBoxes(){
 		return '''
-%struct.SpecClosure = type { ptr, ptr, ptr }
+%struct.SpecClosure = type { ptr, ptr, ptr, i64 }
+@.str.closure_arity = private unnamed_addr constant [50 x i8] c"closure called with fewer arguments than declared\00"
+define internal void @spec_rt_check_closure_arity(ptr %c, i64 %passed) alwaysinline {
+  %isnull = icmp eq ptr %c, null
+  br i1 %isnull, label %ok, label %chk
+chk:
+  %ap = getelementptr inbounds %struct.SpecClosure, ptr %c, i32 0, i32 3
+  %need = load i64, ptr %ap
+  %bad = icmp slt i64 %passed, %need
+  br i1 %bad, label %fail, label %ok
+fail:
+  call void @spec_panic(ptr @.str.closure_arity)
+  unreachable
+ok:
+  ret void
+}
 define void @__spec_closure_destroy(ptr %self) {
   %isnull = icmp eq ptr %self, null
   br i1 %isnull, label %done, label %chk
@@ -240,14 +255,20 @@ call_v:
 done:
   ret void
 }
-define internal ptr @spec_rt_closure_new(ptr %fn, ptr %env, ptr %destroy_env) {
-  %c = call ptr @spec_rt_alloc(i64 24, ptr @__spec_closure_destroy)
+define internal ptr @spec_rt_closure_new_arity(ptr %fn, ptr %env, ptr %destroy_env, i64 %arity) {
+  %c = call ptr @spec_rt_alloc(i64 32, ptr @__spec_closure_destroy)
   %fp = getelementptr inbounds %struct.SpecClosure, ptr %c, i32 0, i32 0
   store ptr %fn, ptr %fp
   %ep = getelementptr inbounds %struct.SpecClosure, ptr %c, i32 0, i32 1
   store ptr %env, ptr %ep
   %dp = getelementptr inbounds %struct.SpecClosure, ptr %c, i32 0, i32 2
   store ptr %destroy_env, ptr %dp
+  %ap = getelementptr inbounds %struct.SpecClosure, ptr %c, i32 0, i32 3
+  store i64 %arity, ptr %ap
+  ret ptr %c
+}
+define internal ptr @spec_rt_closure_new(ptr %fn, ptr %env, ptr %destroy_env) {
+  %c = call ptr @spec_rt_closure_new_arity(ptr %fn, ptr %env, ptr %destroy_env, i64 0)
   ret ptr %c
 }
 %struct.SpecBox = type { i64, i1 }

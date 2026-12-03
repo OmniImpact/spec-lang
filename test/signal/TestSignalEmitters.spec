@@ -78,6 +78,36 @@ Class of SpecUnitTest is TestSignalEmitters{
 		flag:detach(collector: c);
 	}
 
+	Function is testBoolCollectorPassesValue(){
+		local BoolEmitter is flag: BoolEmitter(initial: false);
+		local Array of Boolean is seen: Array();
+		local BoolCollector is c: flag:collect(onEmit: local Function(Boolean is next){
+			seen:add(item: next);
+		});
+		flag:emit(value: true);
+		flag:emit(value: false);
+		Assert:areEqualInt(3, seen:length());
+		Assert:isFalse(seen:get(index: 0));
+		Assert:isTrue(seen:get(index: 1));
+		Assert:isFalse(seen:get(index: 2));
+		flag:detach(collector: c);
+	}
+
+	Function is testIntCollectorPassesValue(){
+		local IntEmitter is counter: IntEmitter(initial: 10);
+		local Array of Int is seen: Array();
+		local IntCollector is c: counter:collect(onEmit: local Function(Int is next){
+			seen:add(item: next);
+		});
+		counter:emit(value: 42);
+		counter:emit(value: -7);
+		Assert:areEqualInt(3, seen:length());
+		Assert:areEqualInt(10, seen:get(index: 0));
+		Assert:areEqualInt(42, seen:get(index: 1));
+		Assert:areEqualInt(-7, seen:get(index: 2));
+		counter:detach(collector: c);
+	}
+
 	Function is testListEmitter(){
 		local ListEmitter of String is items: ListEmitter(initial: ['a', 'b']);
 		local Int is count: 0;

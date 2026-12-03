@@ -133,6 +133,8 @@ Class is IrBuilder{
 	Map of String to IrType is methodRetTypes: Map:init();
 	Map of String to [Parameter] is methodParams: Map:init();
 	Map of String to Boolean is curClassTypeParams: Map:init();
+	Map of String to Boolean is unitVariantSeen: Map:init();
+	[String] is pendingUnitVariants: [];
 	Map of String to String is heldFields: Map:init();
 	Map of String to Type is heldFieldTypes: Map:init();
 	Map of String to String is lazyFields: Map:init();
@@ -708,6 +710,7 @@ Class is IrBuilder{
 				:addInheritedFields(st: st, cls: bcls, clsMap: clsMap, seenFields: seenFields);
 			});
 		});
+		local Array of String is anyArcFields: Array();
 		times(count: cls:members:length(), worker: local Function(Int is mi){
 			local Member is m: cls:members:get(index: mi);
 			if({ m:kind == MemberKind:FIELD && m:name != 'using' && m:name != 'namespace' && m:name != 'castable' && !m:hasModifier(kw: Keyword:HELD) && !seenFields:has(key: m:name) }, {
@@ -739,7 +742,13 @@ Class is IrBuilder{
 					:lazyFields:set(key: st:name . ':' . m:name, value: ownerSname);
 					:lazyFields:set(key: cls:name . ':' . m:name, value: ownerSname);
 				});
+				if({ !:isUnmanagedClass && m:memberType:isAny() && !m:name:startsWith(prefix: '_import_') }, {
+					anyArcFields:add(item: m:name);
+				});
 			});
+		});
+		times(count: anyArcFields:length(), worker: local Function(Int is ai){
+			st:addField(name: '_arc_' . anyArcFields:get(index: ai), ty: IrType:I1);
 		});
 	}
 
@@ -1313,7 +1322,7 @@ Class is IrBuilder{
 				:addInheritedFields(st: st, cls: cls, clsMap: clsMap, seenFields: seenFields);
 				local Boolean is hasArcField: false;
 				range(start: 2, end: st:fieldTypes:length(), worker: local Function(Int is dfi){
-					if({ st:fieldIsArc:get(index: dfi) }, {
+					if({ st:fieldIsArc:get(index: dfi) || st:fieldNames:get(index: dfi):startsWith(prefix: '_arc_') }, {
 						hasArcField: true;
 					});
 				});
@@ -1481,6 +1490,11 @@ Class is IrBuilder{
 		:currentSourceFile: '';
 		:currentLine: 0;
 
+		# Emit thread-safe immortal singleton getters for all referenced unit enum variants
+		times(count: :pendingUnitVariants:length(), worker: local Function(Int is uvi){
+			:buildUnitVariantSingleton(varStruct: :pendingUnitVariants:get(index: uvi));
+		});
+
 		# Null out reflection method pointers for tree-shaken (unemitted) methods
 		local Int is rsti: 0;
 		while({ rsti < :mod:structs:length() }, {
@@ -1606,6 +1620,7 @@ Class is IrBuilder{
 		:curFn: fn;
 		:switchBlock(blk: entry);
 		:tmpCounter: 0;
+		:lblCounter: 0;
 		:curPoolMark: '';
 		local Array of String is destroyChain: Array();
 		local Map of String to Boolean is dVis: Map:init();
@@ -1623,6 +1638,29 @@ Class is IrBuilder{
 				:emit(inst: IrInst:Load(dst: fval, slot: fptr, ty: IrType:Ptr));
 				:emit(inst: IrInst:Release(val: fval));
 				:emit(inst: IrInst:Store(slot: fptr, val: 'null', ty: IrType:Ptr));
+			}, {
+				local Int is anyArcIdx: st:fieldIndex(name: '_arc_' . st:fieldNames:get(index: fi));
+				if({ anyArcIdx >= 0 }, {
+					local String is tagPtr: :nextTmp();
+					:emit(inst: IrInst:FieldPtr(dst: tagPtr, objPtr: '%self', structName: st:name, fieldIndex: anyArcIdx));
+					local String is tagVal: :nextTmp();
+					:emit(inst: IrInst:Load(dst: tagVal, slot: tagPtr, ty: IrType:I1));
+					local String is relLbl: :nextLabel(prefix: 'any_rel');
+					local String is skipLbl: :nextLabel(prefix: 'any_skip');
+					:terminate(inst: IrInst:CondBr(cond: tagVal, thenLabel: relLbl, elseLabel: skipLbl));
+					local IrBlock is relBlk: fn:addBlock(label: relLbl);
+					:switchBlock(blk: relBlk);
+					local String is fptr2: :nextTmp();
+					:emit(inst: IrInst:FieldPtr(dst: fptr2, objPtr: '%self', structName: st:name, fieldIndex: fi));
+					local String is fval2: :nextTmp();
+					:emit(inst: IrInst:Load(dst: fval2, slot: fptr2, ty: IrType:Ptr));
+					:emit(inst: IrInst:Release(val: fval2));
+					:emit(inst: IrInst:Store(slot: fptr2, val: 'null', ty: IrType:Ptr));
+					:emit(inst: IrInst:Store(slot: tagPtr, val: 'false', ty: IrType:I1));
+					:terminate(inst: IrInst:Br(target: skipLbl));
+					local IrBlock is skipBlk: fn:addBlock(label: skipLbl);
+					:switchBlock(blk: skipBlk);
+				});
 			});
 		});
 		:terminate(inst: IrInst:Ret(hasVal: false, val: '', ty: IrType:Void));
@@ -1690,6 +1728,35 @@ Class is IrBuilder{
 				:terminate(inst: IrInst:Br(target: nextLbl));
 				local IrBlock is nextBlk: fn:addBlock(label: nextLbl);
 				:switchBlock(blk: nextBlk);
+			}, {
+				local Int is anyArcIdx: st:fieldIndex(name: '_arc_' . st:fieldNames:get(index: fi));
+				if({ anyArcIdx >= 0 }, {
+					local String is tagPtr: :nextTmp();
+					:emit(inst: IrInst:FieldPtr(dst: tagPtr, objPtr: '%self', structName: st:name, fieldIndex: anyArcIdx));
+					local String is tagVal: :nextTmp();
+					:emit(inst: IrInst:Load(dst: tagVal, slot: tagPtr, ty: IrType:I1));
+					local String is vChkLbl: :nextLabel(prefix: 'any_vchk');
+					local String is vCallLbl: :nextLabel(prefix: 'any_vcall');
+					local String is vSkipLbl: :nextLabel(prefix: 'any_vskip');
+					:terminate(inst: IrInst:CondBr(cond: tagVal, thenLabel: vChkLbl, elseLabel: vSkipLbl));
+					local IrBlock is vChkBlk: fn:addBlock(label: vChkLbl);
+					:switchBlock(blk: vChkBlk);
+					local String is fptr2: :nextTmp();
+					:emit(inst: IrInst:FieldPtr(dst: fptr2, objPtr: '%self', structName: st:name, fieldIndex: fi));
+					local String is fval2: :nextTmp();
+					:emit(inst: IrInst:Load(dst: fval2, slot: fptr2, ty: IrType:Ptr));
+					local String is faddr2: :nextTmp();
+					:emit(inst: IrInst:IrCast(dst: faddr2, val: fval2, fromType: IrType:Ptr, toType: IrType:I64));
+					local String is nz2: :nextTmp();
+					:emit(inst: IrInst:Cmp(dst: nz2, op: '!=', lhs: faddr2, rhs: '0', ty: IrType:I64));
+					:terminate(inst: IrInst:CondBr(cond: nz2, thenLabel: vCallLbl, elseLabel: vSkipLbl));
+					local IrBlock is vCallBlk: fn:addBlock(label: vCallLbl);
+					:switchBlock(blk: vCallBlk);
+					:emit(inst: IrInst:IndirectCall(dst: '', hasDst: false, retType: IrType:Void, fnPtr: '%cb', argTypes: [IrType:I64], args: [faddr2]));
+					:terminate(inst: IrInst:Br(target: vSkipLbl));
+					local IrBlock is vSkipBlk: fn:addBlock(label: vSkipLbl);
+					:switchBlock(blk: vSkipBlk);
+				});
 			});
 		});
 		:terminate(inst: IrInst:Ret(hasVal: false, val: '', ty: IrType:Void));
@@ -2189,6 +2256,8 @@ Class is IrBuilder{
 								:emit(inst: IrInst:Load(dst: oldF, slot: ptr, ty: IrType:Ptr));
 								:emitClaimPool(val: oldF);
 							});
+						}, {
+							:emitStoreAnyFieldArc(objPtr: '%self', sname: :currentClass, st: st, fieldName: m:name, fPtr: ptr, newVal: val, valExpr: m:initExpr);
 						});
 						seen:set(key: m:name, value: true);
 						:emit(inst: IrInst:Store(slot: ptr, val: val, ty: fty));
@@ -2302,6 +2371,7 @@ Class is IrBuilder{
 		:curFn: fn;
 		:switchBlock(blk: entry);
 		:tmpCounter: 0;
+		:lblCounter: 0;
 		:localSlots: Map:init();
 		:localTypes: Map:init();
 		:localIsArc: Map:init();
@@ -2416,6 +2486,118 @@ Class is IrBuilder{
 		:emitPoolExit();
 		:curPoolMark: '';
 		:terminate(inst: IrInst:Ret(hasVal: true, val: res, ty: hty));
+		:mod:addFunction(fn: fn);
+	}
+
+	local Function of Boolean is isExprArcManaged(Expression is expr){
+		local Boolean is res: false;
+		match(on: expr, when: [
+			Expression:Cast: local Function(Expression is inner, String is _t, [Expression] is _a){
+				res: :isExprArcManaged(expr: inner);
+			},
+			else: {
+				res: :isArcTypeSem(st: expr:getSemType());
+			}
+		]);
+		return res;
+	}
+
+	local Function is emitStoreAnyFieldArc(String is objPtr, String is sname, IrStruct is st, String is fieldName, String is fPtr, String is newVal, Expression is valExpr){
+		local Int is arcIdx: st:fieldIndex(name: '_arc_' . fieldName);
+		if({ arcIdx < 0 }, { return; });
+		local Boolean is newIsArc: :isExprArcManaged(expr: valExpr) && newVal != '' && newVal != 'null';
+		if({ newIsArc }, {
+			:emit(inst: IrInst:Retain(val: newVal));
+		});
+		local String is tagPtr: :nextTmp();
+		:emit(inst: IrInst:FieldPtr(dst: tagPtr, objPtr: objPtr, structName: sname, fieldIndex: arcIdx));
+		local String is oldTag: :nextTmp();
+		:emit(inst: IrInst:Load(dst: oldTag, slot: tagPtr, ty: IrType:I1));
+		local String is relLbl: :nextLabel(prefix: 'any_old_rel');
+		local String is doneLbl: :nextLabel(prefix: 'any_old_done');
+		:terminate(inst: IrInst:CondBr(cond: oldTag, thenLabel: relLbl, elseLabel: doneLbl));
+		local IrBlock is relBlk: :curFn:addBlock(label: relLbl);
+		:switchBlock(blk: relBlk);
+		local String is oldVal: :nextTmp();
+		:emit(inst: IrInst:Load(dst: oldVal, slot: fPtr, ty: IrType:Ptr));
+		if({ :curPoolMark != '' }, {
+			:emitClaimPool(val: oldVal);
+		}, {
+			:emit(inst: IrInst:Release(val: oldVal));
+		});
+		:terminate(inst: IrInst:Br(target: doneLbl));
+		local IrBlock is doneBlk: :curFn:addBlock(label: doneLbl);
+		:switchBlock(blk: doneBlk);
+		local String is tagConst: :nextTmp();
+		:emit(inst: IrInst:ConstBool(dst: tagConst, value: newIsArc));
+		:emit(inst: IrInst:Store(slot: tagPtr, val: tagConst, ty: IrType:I1));
+	}
+
+	local Function is buildUnitVariantSingleton(String is varStruct){
+		local String is valGlobName: '.uvar_val.' . varStruct;
+		local String is initGlobName: '.uvar_init.' . varStruct;
+		:mod:addGlobal(name: valGlobName, ty: IrType:Ptr, initVal: 'null');
+		:mod:addGlobal(name: initGlobName, ty: IrType:I64, initVal: '0');
+
+		local IrFunction is fn: IrFunction:init(name: varStruct . '__singleton', retType: IrType:Ptr);
+		local IrBlock is entry: fn:addBlock(label: 'entry');
+		:curFn: fn;
+		:switchBlock(blk: entry);
+		:tmpCounter: 0;
+		:lblCounter: 0;
+		:curPoolMark: '';
+
+		local String is valGlob: '@' . valGlobName;
+		local String is initGlob: '@' . initGlobName;
+		local String is stateAddr: :nextTmp();
+		:emit(inst: IrInst:IrCast(dst: stateAddr, val: initGlob, fromType: IrType:Ptr, toType: IrType:I64));
+		local String is zeroVal: :nextTmp();
+		:emit(inst: IrInst:ConstInt(dst: zeroVal, value: 0));
+		local String is oneVal: :nextTmp();
+		:emit(inst: IrInst:ConstInt(dst: oneVal, value: 1));
+		local String is twoVal: :nextTmp();
+		:emit(inst: IrInst:ConstInt(dst: twoVal, value: 2));
+
+		local String is fastState: :nextTmp();
+		:emit(inst: IrInst:IrCall(dst: fastState, hasDst: true, retType: IrType:I64, callee: '__spec_mem_atomic_load_i64', argTypes: [IrType:I64], args: [stateAddr]));
+		local String is isReady: :nextTmp();
+		:emit(inst: IrInst:Cmp(dst: isReady, op: '==', lhs: fastState, rhs: twoVal, ty: IrType:I64));
+
+		local String is casLbl: :nextLabel(prefix: 'uv_cas');
+		local String is initLbl: :nextLabel(prefix: 'uv_init');
+		local String is waitLbl: :nextLabel(prefix: 'uv_wait');
+		local String is doneLbl: :nextLabel(prefix: 'uv_done');
+		:terminate(inst: IrInst:CondBr(cond: isReady, thenLabel: doneLbl, elseLabel: casLbl));
+
+		local IrBlock is casBlk: fn:addBlock(label: casLbl);
+		:switchBlock(blk: casBlk);
+		local String is wonCas: :nextTmp();
+		:emit(inst: IrInst:IrCall(dst: wonCas, hasDst: true, retType: IrType:I1, callee: '__spec_mem_atomic_cas_i64', argTypes: [IrType:I64, IrType:I64, IrType:I64], args: [stateAddr, zeroVal, oneVal]));
+		:terminate(inst: IrInst:CondBr(cond: wonCas, thenLabel: initLbl, elseLabel: waitLbl));
+
+		local IrBlock is initBlk: fn:addBlock(label: initLbl);
+		:switchBlock(blk: initBlk);
+		local String is obj: :nextTmp();
+		:emit(inst: IrInst:AllocObj(dst: obj, structName: varStruct, destroyFn: :destroyFnFor(structName: varStruct)));
+		:emit(inst: IrInst:IrCall(dst: '', hasDst: false, retType: IrType:Void, callee: varStruct . '_init', argTypes: [IrType:Ptr], args: [obj]));
+		:emit(inst: IrInst:IrCall(dst: '', hasDst: false, retType: IrType:Void, callee: 'spec_rt_mark_immortal', argTypes: [IrType:Ptr], args: [obj]));
+		:emit(inst: IrInst:Store(slot: valGlob, val: obj, ty: IrType:Ptr));
+		:emit(inst: IrInst:IrCall(dst: '', hasDst: false, retType: IrType:Void, callee: '__spec_mem_atomic_store_i64', argTypes: [IrType:I64, IrType:I64], args: [stateAddr, twoVal]));
+		:terminate(inst: IrInst:Br(target: doneLbl));
+
+		local IrBlock is waitBlk: fn:addBlock(label: waitLbl);
+		:switchBlock(blk: waitBlk);
+		local String is waitState: :nextTmp();
+		:emit(inst: IrInst:IrCall(dst: waitState, hasDst: true, retType: IrType:I64, callee: '__spec_mem_atomic_load_i64', argTypes: [IrType:I64], args: [stateAddr]));
+		local String is waitDone: :nextTmp();
+		:emit(inst: IrInst:Cmp(dst: waitDone, op: '==', lhs: waitState, rhs: twoVal, ty: IrType:I64));
+		:terminate(inst: IrInst:CondBr(cond: waitDone, thenLabel: doneLbl, elseLabel: waitLbl));
+
+		local IrBlock is doneBlk: fn:addBlock(label: doneLbl);
+		:switchBlock(blk: doneBlk);
+		local String is res: :nextTmp();
+		:emit(inst: IrInst:Load(dst: res, slot: valGlob, ty: IrType:Ptr));
+		:terminate(inst: IrInst:Ret(hasVal: true, val: res, ty: IrType:Ptr));
 		:mod:addFunction(fn: fn);
 	}
 
@@ -4737,6 +4919,8 @@ Class is IrBuilder{
 											local String is oldSfVal: :nextTmp();
 											:emit(inst: IrInst:Load(dst: oldSfVal, slot: sptr, ty: IrType:Ptr));
 											:emitClaimPool(val: oldSfVal);
+										}, {
+											:emitStoreAnyFieldArc(objPtr: selfObj, sname: :currentClass, st: selfSt, fieldName: name, fPtr: sptr, newVal: scval, valExpr: assignValue);
 										});
 										:emit(inst: IrInst:Store(slot: sptr, val: scval, ty: sfty));
 										:emitMarkLazyFieldDone(objPtr: selfObj, sname: :currentClass, st: selfSt, fieldName: name);
@@ -4763,6 +4947,8 @@ Class is IrBuilder{
 								local String is oldFVal: :nextTmp();
 								:emit(inst: IrInst:Load(dst: oldFVal, slot: ptr, ty: IrType:Ptr));
 								:emitClaimPool(val: oldFVal);
+							}, {
+								:emitStoreAnyFieldArc(objPtr: obj, sname: sname, st: st, fieldName: fieldName, fPtr: ptr, newVal: cval, valExpr: assignValue);
 							});
 							:emit(inst: IrInst:Store(slot: ptr, val: cval, ty: fty));
 							:emitMarkLazyFieldDone(objPtr: obj, sname: sname, st: st, fieldName: fieldName);
@@ -4810,6 +4996,8 @@ Class is IrBuilder{
 										local String is oldPVal: :nextTmp();
 										:emit(inst: IrInst:Load(dst: oldPVal, slot: ptr, ty: IrType:Ptr));
 										:emitClaimPool(val: oldPVal);
+									}, {
+										:emitStoreAnyFieldArc(objPtr: obj, sname: sname, st: st, fieldName: segments:get(index: segments:length() - 1), fPtr: ptr, newVal: cval, valExpr: assignValue);
 									});
 									:emit(inst: IrInst:Store(slot: ptr, val: cval, ty: fty));
 									:emitMarkLazyFieldDone(objPtr: obj, sname: sname, st: st, fieldName: segments:get(index: segments:length() - 1));
@@ -5475,10 +5663,12 @@ Class is IrBuilder{
 					});
 					local String is varStruct: seg0 . '_' . seg1;
 					if({ segments:length() == 2 && !:localSlots:has(key: seg0) && :mod:findStruct(name: varStruct):name != '' }, {
+						if({ !:unitVariantSeen:has(key: varStruct) }, {
+							:unitVariantSeen:set(key: varStruct, value: true);
+							:pendingUnitVariants:push(item: varStruct);
+						});
 						local String is vdst: :nextTmp();
-						:emit(inst: IrInst:AllocObj(dst: vdst, structName: varStruct, destroyFn: :destroyFnFor(structName: varStruct)));
-						:emit(inst: IrInst:IrCall(dst: '', hasDst: false, retType: IrType:Void, callee: varStruct . '_init', argTypes: [IrType:Ptr], args: [vdst]));
-						:emitClaimPool(val: vdst);
+						:emit(inst: IrInst:IrCall(dst: vdst, hasDst: true, retType: IrType:Ptr, callee: varStruct . '__singleton', argTypes: [], args: []));
 						return vdst;
 					});
 					if({ segments:length() == 2 && !:localSlots:has(key: seg0) }, {
@@ -6263,15 +6453,24 @@ Class is IrBuilder{
 
 		local String is fnPtr: :nextTmp();
 		:emit(inst: IrInst:GlobalAddr(dst: fnPtr, globalName: fnName));
+		local Int is reqArity: 0;
+		times(count: params:length(), worker: local Function(Int is api){
+			if({ !params:get(index: api):hasDefault }, { reqArity++; });
+		});
+		local String is arityV: :nextTmp();
+		:emit(inst: IrInst:ConstInt(dst: arityV, value: reqArity));
 		local String is clsTmp: :nextTmp();
-		local [IrType] is cT: [IrType:Ptr, IrType:Ptr, IrType:Ptr];
-		local [String] is cV: [fnPtr, envVal, destroyPtr];
-		:emit(inst: IrInst:IrCall(dst: clsTmp, hasDst: true, retType: IrType:Ptr, callee: 'spec_rt_closure_new', argTypes: cT, args: cV));
+		local [IrType] is cT: [IrType:Ptr, IrType:Ptr, IrType:Ptr, IrType:I64];
+		local [String] is cV: [fnPtr, envVal, destroyPtr, arityV];
+		:emit(inst: IrInst:IrCall(dst: clsTmp, hasDst: true, retType: IrType:Ptr, callee: 'spec_rt_closure_new_arity', argTypes: cT, args: cV));
 		:emitClaimPool(val: clsTmp);
 		return clsTmp;
 	}
 
 	local Function of String is emitClosureCall(String is cObj, Expression is expr, CallData is call){
+		local String is passedArityV: :nextTmp();
+		:emit(inst: IrInst:ConstInt(dst: passedArityV, value: call:args:length()));
+		:emit(inst: IrInst:IrCall(dst: '', hasDst: false, retType: IrType:Void, callee: 'spec_rt_check_closure_arity', argTypes: [IrType:Ptr, IrType:I64], args: [cObj, passedArityV]));
 		local String is fnPtrAddr: :nextTmp();
 		:emit(inst: IrInst:FieldPtr(dst: fnPtrAddr, objPtr: cObj, structName: 'SpecClosure', fieldIndex: 0));
 		local String is fnPtrVal: :nextTmp();

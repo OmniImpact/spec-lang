@@ -63,19 +63,17 @@ Class is Shape3DView{
 		);
 
 		# Reactive bindings from ViewModel Emitters -> View widgets
-		vm:running:collect(onEmit: {
-			if({ !vm:running:current() }, { app:stop(); });
+		vm:running:collect(onEmit: local Function(Boolean is active){
+			if({ !active }, { app:stop(); });
 		});
-		vm:targetFps:collect(onEmit: {
-			local Int is fps: vm:targetFps:current();
+		vm:targetFps:collect(onEmit: local Function(Int is fps){
 			app:setTargetFps(fps: fps);
 			fps30:checked: (fps == 30);
 			fps60:checked: (fps == 60);
 			fpsUnlocked:checked: (fps == 0);
 			app:requestUiRedraw();
 		});
-		vm:speedPercent:collect(onEmit: {
-			local Int is pct: vm:speedPercent:current();
+		vm:speedPercent:collect(onEmit: local Function(Int is pct){
 			viewport:speedMult: (pct as Float) / 100.0;
 			speed50:checked: (pct == 50);
 			speed100:checked: (pct == 100);

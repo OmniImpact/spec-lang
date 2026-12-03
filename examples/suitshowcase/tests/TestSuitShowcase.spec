@@ -15,10 +15,13 @@ Class of SpecUnitTest is TestSuitShowcase{
 	Function is testShowcaseRoutes(){
 		Assert:areEqualInt(18, ShowcaseRoute:all():length());
 		Assert:areEqualInt(18, ShowcaseRoute:titles():length());
+		Assert:isTrue(ShowcaseRoute:INTRO == ShowcaseRoute:INTRO);
+		Assert:isFalse(ShowcaseRoute:INTRO == ShowcaseRoute:COLORS);
+		Assert:areEqualInt(0, ShowcaseRoute:INTRO:ordinal());
 		Assert:areEqualString('intro', ShowcaseRoute:keyOf(r: ShowcaseRoute:INTRO));
 		Assert:areEqualString('Vulkan', ShowcaseRoute:byKey(key: 'vulkan'):title():substring(start: 5, end: 11));
-		Assert:areEqualString('intro', ShowcaseRoute:keyOf(r: ShowcaseRoute:byIndex(idx: 0)));
-		Assert:areEqualString('intro', ShowcaseRoute:keyOf(r: ShowcaseRoute:byIndex(idx: 999)));
+		Assert:isTrue(ShowcaseRoute:byIndex(idx: 0) == ShowcaseRoute:INTRO);
+		Assert:isTrue(ShowcaseRoute:byIndex(idx: 999) == ShowcaseRoute:INTRO);
 	}
 
 	Function is testViewModelStateAndTheme(){
@@ -30,6 +33,7 @@ Class of SpecUnitTest is TestSuitShowcase{
 		Assert:isTrue(vm:isDarkTheme);
 
 		vm:selectRoute(r: ShowcaseRoute:COLORS);
+		Assert:isTrue(vm:activeRoute == ShowcaseRoute:COLORS);
 		Assert:areEqualString('colors', ShowcaseRoute:keyOf(r: vm:activeRoute));
 
 		local String is status: vm:formatBottomStatus(renderUs: 2500, gen: 4);

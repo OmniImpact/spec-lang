@@ -5032,8 +5032,15 @@ Class is TypeChecker{
 
 		local String is recvName: '';
 		if({ targetIsIdent || targetIsPath }, {
+			local Boolean is isEnumVariantTarget: false;
+			if({ method != 'init' && targetIsPath && targetPathSegs:length() >= 2 }, {
+				local String is prevSeg: targetPathSegs:get(index: targetPathSegs:length() - 2);
+				if({ :allEnumNames:has(key: prevSeg) || :bindings:isClassModelEnum(c: :findClass(name: prevSeg)) }, {
+					isEnumVariantTarget: true;
+				});
+			});
 			local String is cand: targetName;
-			if({ cand != '' && cand != :names:selfIdent() && :registeredClasses:has(key: cand) && !:localVars:has(key: cand) && !:fieldTypes:has(key: cand) }, {
+			if({ !isEnumVariantTarget && cand != '' && cand != :names:selfIdent() && :registeredClasses:has(key: cand) && !:localVars:has(key: cand) && !:fieldTypes:has(key: cand) }, {
 				recvName: cand;
 			});
 		});
