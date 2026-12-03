@@ -23,6 +23,7 @@ Class of Node is TabBar{
 	Axis is axis: Axis:HORIZONTAL;
 	TabEdge is attachedEdge: TabEdge:TOP;
 	Boolean is attachedToSurface: false;
+	Boolean is useBackgroundSurface: false;
 	Float is tabPadXPt: -1.0;
 	Float is tabPadYPt: -1.0;
 	Float is gapPt: -1.0;
@@ -641,7 +642,7 @@ Class of Node is TabBar{
 						edge: MaterialEdge(style: StrokeStyle:NONE, thicknessPt: 0.0),
 						layer: :activeTheme:button:resolvedLayer()
 					);
-					tabMat:setAnchor(anchor: :activeTheme:surface);
+					tabMat:setAnchor(anchor: if({ :useBackgroundSurface }, { :activeTheme:background }, { :activeTheme:surface }));
 					:paintTabFillWithOuterRadius(ctx: ctx, baseMat: tabMat, tr: tr, radPt: radPt, rPx: rPx, sf: sf, fx: EffectConfig());
 				}, {
 					local EffectConfig is fx: if({ isHov }, { :activeTheme:effects:hover }, { EffectConfig() });

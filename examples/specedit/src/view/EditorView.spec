@@ -164,6 +164,8 @@ Class of BaseView is EditorView{
 			pages: Array([editorPage]),
 			draggable: true,
 			closable: true,
+			useBackgroundSurface: true,
+			contentPaddingPt: 0.0,
 			onTabChange: local Function(Int is idx){ vm:selectTab(index: idx); },
 			onReorder: local Function(Int is fromIdx, Int is toIdx){ vm:reorderTab(fromIdx: fromIdx, toIdx: toIdx); },
 			onRightClickTab: local Function(Int is idx, Int is x, Int is y){ vm:showTabContextMenu(index: idx, x: x, y: y); },

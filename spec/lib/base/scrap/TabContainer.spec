@@ -20,6 +20,8 @@ Class of Node is TabContainer{
 	Int is selectedIndex: 0;
 	Boolean is draggable: false;
 	Boolean is closable: false;
+	Boolean is useBackgroundSurface: false;
+	Float is contentPaddingPt: -1.0;
 	Function is onTabChange: local Function(Int is idx){};
 	Function is onReorder: local Function(Int is fromIdx, Int is toIdx){};
 	Function is onCloseTab: local Function(Int is idx){};
@@ -34,6 +36,8 @@ Class of Node is TabContainer{
 		Int is selectedIndex: 0,
 		Boolean is draggable: false,
 		Boolean is closable: false,
+		Boolean is useBackgroundSurface: false,
+		Float is contentPaddingPt: -1.0,
 		Function is onTabChange: local Function(Int is idx){},
 		Function is onReorder: local Function(Int is fromIdx, Int is toIdx){},
 		Function is onCloseTab: local Function(Int is idx){},
@@ -44,6 +48,8 @@ Class of Node is TabContainer{
 		:selectedIndex: selectedIndex;
 		:draggable: draggable;
 		:closable: closable;
+		:useBackgroundSurface: useBackgroundSurface;
+		:contentPaddingPt: contentPaddingPt;
 		:onTabChange: onTabChange;
 		:onReorder: onReorder;
 		:onCloseTab: onCloseTab;
@@ -78,6 +84,7 @@ Class of Node is TabContainer{
 
 	local Function is syncBarEdge(){
 		:tabBar:attachedToSurface: true;
+		:tabBar:useBackgroundSurface: :useBackgroundSurface;
 		:tabBar:attachedEdge: :edge;
 		:tabBar:axis: if({ :edge == TabEdge:LEFT || :edge == TabEdge:RIGHT }, { Axis:VERTICAL }, { Axis:HORIZONTAL });
 	}
@@ -167,10 +174,15 @@ Class of Node is TabContainer{
 		:onTabChange(idx);
 	}
 
+	local Function of Int is contentPadPx(){
+		local Float is pt: if({ :contentPaddingPt >= 0.0 }, { :contentPaddingPt }, { :activeTheme:sizes:containerPaddingPt });
+		return :px(pt: pt * :activeTheme:sizes:uiScaleFactor);
+	}
+
 	replace Function of Size is onMeasure(Constraints is c){
 		:syncBarEdge();
 		local Size is bsz: :tabBar:measure(c: Constraints(minW: 0, maxW: c:maxW, minH: 0, maxH: c:maxH));
-		local Int is pad: :px(pt: :activeTheme:sizes:containerPaddingPt * :activeTheme:sizes:uiScaleFactor);
+		local Int is pad: :contentPadPx();
 		local Boolean is horizBar: :edge == TabEdge:TOP || :edge == TabEdge:BOTTOM;
 		local Int is remW: if({ c:isBoundedW() }, {
 			if({ horizBar }, { c:maxW }, { c:maxW - bsz:width })
@@ -229,7 +241,7 @@ Class of Node is TabContainer{
 		:contentBounds: contR;
 		:tabBar:arrange(bounds: barR);
 
-		local Int is pad: :px(pt: :activeTheme:sizes:containerPaddingPt * :activeTheme:sizes:uiScaleFactor);
+		local Int is pad: :contentPadPx();
 		local Int is pageIdx: if({ :pages:length() == 1 }, { 0 }, { :selectedIndex });
 		if({ pageIdx >= 0 && pageIdx < :pages:length() }, {
 			local Node is page: :pages:get(index: pageIdx);
@@ -244,8 +256,8 @@ Class of Node is TabContainer{
 
 	replace Function is onPaint(DrawContext is ctx){
 		local Float is sf: :activeScale:factor * :activeTheme:sizes:uiScaleFactor;
-		local Material is surf: :activeTheme:surface;
-		local MaterialEdge is ed: surf:resolvedEdge();
+		local Material is surf: if({ :useBackgroundSurface }, { :activeTheme:background }, { :activeTheme:surface });
+		local MaterialEdge is ed: :activeTheme:surface:resolvedEdge();
 
 		# Render surface fill/shadow without its edge, then draw edges omitting the inner seam under the active tab
 		local Material is fillOnly: Material(
