@@ -10,7 +10,7 @@ Class of SpecUnitTest is TestFtpServer{
 		['base', 'sys', as Dir()],
 		['base', 'sys', as Process()],
 		['base', 'sys', as Uri()],
-		['base', 'sys', 'thread', [ThreadScope, Task]]
+		['base', 'sys', 'thread', [ThreadScope, Task, ReadOnly]]
 	];
 
 	local Function of Int is parsePasvPort(String is reply){
@@ -42,11 +42,12 @@ Class of SpecUnitTest is TestFtpServer{
 		local Boolean is sizeOk: false;
 		local Boolean is deleOk: false;
 
+		local ReadOnly of FtpServer is roSrv: ReadOnly(value: srv);
 		ThreadScope:open(
 			onError: local Function of Boolean(SpecError is _e){ return false; },
 			body: local Function(ThreadScope is scope){
 				scope:spawn(task: local Function(){
-					srv:serveOne();
+					roSrv:get():serveOne();
 				});
 				scope:spawn(task: local Function(){
 					local Socket is c: Socket:init():connect(host: '127.0.0.1', port: port, timeoutMs: 5000);

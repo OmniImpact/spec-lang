@@ -9,7 +9,7 @@ Class is DrawContext{
 		['base', 'sys', as Mem()],
 		['base', 'sys', as Simd()],
 		['base', 'sys', Font],
-		['base', 'sys', 'thread', ThreadScope],
+		['base', 'sys', 'thread', [ThreadScope, ReadOnly, RowSlice]],
 		['base', 'math', as Math()],
 		['base', 'struct', Array],
 		['base', 'suit', SuitCanvas],
@@ -659,13 +659,19 @@ Class is DrawContext{
 		local Int is originX: 0 - chunkX * chunkSize;
 		local Int is originY: 0 - chunkY * chunkSize;
 		local Int is texPtr: Mem:alloc(bytes: chunkSize * chunkSize * 4);
+		local ReadOnly of FillStyle is roFill: ReadOnly(value: fill);
+		local Array of RowSlice is strips: RowSlice:split(pixelsPtr: texPtr, strideW: chunkSize, width: chunkSize, height: chunkSize, chunks: 4);
 		ThreadScope:open(
 			onError: local Function of Boolean(SpecError is _err){ return false; },
 			body: local Function(ThreadScope is scope){
-				scope:spawn(task: local Function(){ fill:renderRows(pixelsPtr: texPtr, strideW: chunkSize, x: originX, y: originY, w: chunkSize, h: chunkSize, yStart: 0, yEnd: 64, cX0: 0, cY0: 0, cX1: chunkSize, cY1: chunkSize, r: 0); });
-				scope:spawn(task: local Function(){ fill:renderRows(pixelsPtr: texPtr, strideW: chunkSize, x: originX, y: originY, w: chunkSize, h: chunkSize, yStart: 64, yEnd: 128, cX0: 0, cY0: 0, cX1: chunkSize, cY1: chunkSize, r: 0); });
-				scope:spawn(task: local Function(){ fill:renderRows(pixelsPtr: texPtr, strideW: chunkSize, x: originX, y: originY, w: chunkSize, h: chunkSize, yStart: 128, yEnd: 192, cX0: 0, cY0: 0, cX1: chunkSize, cY1: chunkSize, r: 0); });
-				scope:spawn(task: local Function(){ fill:renderRows(pixelsPtr: texPtr, strideW: chunkSize, x: originX, y: originY, w: chunkSize, h: chunkSize, yStart: 192, yEnd: 256, cX0: 0, cY0: 0, cX1: chunkSize, cY1: chunkSize, r: 0); });
+				local Int is si: 0;
+				while({ si < strips:length() }, {
+					local RowSlice is strip: strips:get(index: si);
+					scope:spawn(task: local Function(){
+						roFill:get():renderRows(pixelsPtr: strip:pixelsPtr, strideW: strip:strideW, x: originX, y: originY, w: strip:width, h: strip:height, yStart: strip:yStart, yEnd: strip:yEnd, cX0: 0, cY0: 0, cX1: strip:width, cY1: strip:height, r: 0);
+					});
+					si: si + 1;
+				});
 			}
 		);
 		DrawContext:fillTexKeys:add(item: key);
@@ -775,19 +781,19 @@ Class is DrawContext{
 				cy: cy + 1;
 			});
 			if({ area >= 16384 && spanH >= 16 }, {
-				local Int is band: spanH / 4;
-				local Int is y0: cY0;
-				local Int is y1: cY0 + band;
-				local Int is y2: cY0 + band * 2;
-				local Int is y3: cY0 + band * 3;
-				local Int is y4: cY1;
+				local ReadOnly of DrawContext is roCtx: ReadOnly(value: :);
+				local Array of RowSlice is strips: RowSlice:split(pixelsPtr: pixelsPtr, strideW: strideW, width: w, height: spanH, chunks: 4);
 				ThreadScope:open(
 					onError: local Function of Boolean(SpecError is _err){ return false; },
 					body: local Function(ThreadScope is scope){
-						scope:spawn(task: local Function(){ :blitChunkRows(pixelsPtr: pixelsPtr, chunkGridPtr: chunkGridPtr, minChunkX: minChunkX, minChunkY: minChunkY, gridW: gridW, strideW: strideW, x: x, y: y, w: w, h: h, yStart: y0, yEnd: y1, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, r: r, offX: offX, offY: offY); });
-						scope:spawn(task: local Function(){ :blitChunkRows(pixelsPtr: pixelsPtr, chunkGridPtr: chunkGridPtr, minChunkX: minChunkX, minChunkY: minChunkY, gridW: gridW, strideW: strideW, x: x, y: y, w: w, h: h, yStart: y1, yEnd: y2, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, r: r, offX: offX, offY: offY); });
-						scope:spawn(task: local Function(){ :blitChunkRows(pixelsPtr: pixelsPtr, chunkGridPtr: chunkGridPtr, minChunkX: minChunkX, minChunkY: minChunkY, gridW: gridW, strideW: strideW, x: x, y: y, w: w, h: h, yStart: y2, yEnd: y3, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, r: r, offX: offX, offY: offY); });
-						scope:spawn(task: local Function(){ :blitChunkRows(pixelsPtr: pixelsPtr, chunkGridPtr: chunkGridPtr, minChunkX: minChunkX, minChunkY: minChunkY, gridW: gridW, strideW: strideW, x: x, y: y, w: w, h: h, yStart: y3, yEnd: y4, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, r: r, offX: offX, offY: offY); });
+						local Int is si: 0;
+						while({ si < strips:length() }, {
+							local RowSlice is strip: strips:get(index: si);
+							scope:spawn(task: local Function(){
+								roCtx:get():blitChunkRows(pixelsPtr: strip:pixelsPtr, chunkGridPtr: chunkGridPtr, minChunkX: minChunkX, minChunkY: minChunkY, gridW: gridW, strideW: strip:strideW, x: x, y: y, w: w, h: h, yStart: cY0 + strip:yStart, yEnd: cY0 + strip:yEnd, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, r: r, offX: offX, offY: offY);
+							});
+							si: si + 1;
+						});
 					}
 				);
 				Mem:free(ptr: chunkGridPtr);
@@ -798,19 +804,20 @@ Class is DrawContext{
 			return;
 		});
 		if({ area >= 16384 && spanH >= 16 }, {
-			local Int is band: spanH / 4;
-			local Int is y0: cY0;
-			local Int is y1: cY0 + band;
-			local Int is y2: cY0 + band * 2;
-			local Int is y3: cY0 + band * 3;
-			local Int is y4: cY1;
+			local ReadOnly of DrawContext is roCtx: ReadOnly(value: :);
+			local ReadOnly of FillStyle is roFill: ReadOnly(value: fill);
+			local Array of RowSlice is strips: RowSlice:split(pixelsPtr: pixelsPtr, strideW: strideW, width: w, height: spanH, chunks: 4);
 			ThreadScope:open(
 				onError: local Function of Boolean(SpecError is _err){ return false; },
 				body: local Function(ThreadScope is scope){
-					scope:spawn(task: local Function(){ :fillStyledRows(pixelsPtr: pixelsPtr, strideW: strideW, x: x, y: y, w: w, h: h, yStart: y0, yEnd: y1, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, r: r, fill: fill); });
-					scope:spawn(task: local Function(){ :fillStyledRows(pixelsPtr: pixelsPtr, strideW: strideW, x: x, y: y, w: w, h: h, yStart: y1, yEnd: y2, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, r: r, fill: fill); });
-					scope:spawn(task: local Function(){ :fillStyledRows(pixelsPtr: pixelsPtr, strideW: strideW, x: x, y: y, w: w, h: h, yStart: y2, yEnd: y3, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, r: r, fill: fill); });
-					scope:spawn(task: local Function(){ :fillStyledRows(pixelsPtr: pixelsPtr, strideW: strideW, x: x, y: y, w: w, h: h, yStart: y3, yEnd: y4, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, r: r, fill: fill); });
+					local Int is si: 0;
+					while({ si < strips:length() }, {
+						local RowSlice is strip: strips:get(index: si);
+						scope:spawn(task: local Function(){
+							roCtx:get():fillStyledRows(pixelsPtr: strip:pixelsPtr, strideW: strip:strideW, x: x, y: y, w: w, h: h, yStart: cY0 + strip:yStart, yEnd: cY0 + strip:yEnd, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, r: r, fill: roFill:get());
+						});
+						si: si + 1;
+					});
 				}
 			);
 			return;

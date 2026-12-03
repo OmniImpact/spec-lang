@@ -9,7 +9,7 @@ Class of SpecUnitTest is TestTlsServer{
 		['base', 'math', 'crypto', as Ed25519()],
 		['base', 'math', 'crypto', as Pem()],
 		['base', 'net', 'tls', [TlsClient, TlsServer, TlsServerSession, TlsError]],
-		['base', 'sys', 'thread', [ThreadScope, Task]]
+		['base', 'sys', 'thread', [ThreadScope, Task, ReadOnly]]
 	];
 
 	Function is testSha512Ed25519AndPem(){
@@ -68,11 +68,12 @@ Class of SpecUnitTest is TestTlsServer{
 		local String is sniSeen: '';
 		local Boolean is cliOk: false;
 
+		local ReadOnly of TlsServer is roSrv: ReadOnly(value: srv);
 		ThreadScope:open(
 			onError: local Function of Boolean(SpecError is _e){ return false; },
 			body: local Function(ThreadScope is scope){
 				scope:spawn(task: local Function(){
-					local TlsServerSession is sess: srv:accept(timeoutMs: 5000);
+					local TlsServerSession is sess: roSrv:get():accept(timeoutMs: 5000);
 					if({ sess:isConnected() }, {
 						sniSeen: sess:clientSni();
 						srvGot: sess:recvString();

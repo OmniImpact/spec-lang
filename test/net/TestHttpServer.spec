@@ -7,7 +7,7 @@ Class of SpecUnitTest is TestHttpServer{
 		['base', 'struct', Array],
 		['base', 'net', [Http, HttpServer, HttpRequest, HttpResponse, HttpError]],
 		['base', 'net', 'tls', TlsClient],
-		['base', 'sys', 'thread', [ThreadScope, Task]]
+		['base', 'sys', 'thread', [ThreadScope, Task, ReadOnly]]
 	];
 
 	Function is testHttpServerGetPostAndTraversalGuard(){
@@ -34,12 +34,13 @@ Class of SpecUnitTest is TestHttpServer{
 		local Int is stPost: 0;
 		local String is bodyPost: '';
 
+		local ReadOnly of HttpServer is roSrv: ReadOnly(value: srv);
 		ThreadScope:open(
 			onError: local Function of Boolean(SpecError is _e){ return false; },
 			body: local Function(ThreadScope is scope){
 				scope:spawn(task: local Function(){
-					srv:serveOne();
-					srv:serveOne();
+					roSrv:get():serveOne();
+					roSrv:get():serveOne();
 				});
 				local Http is client: Http:init();
 				local Task of HttpResponse is t1: client:get(scope: scope, url: 'http://127.0.0.1:' . (port as String) . '/ping');
@@ -76,11 +77,12 @@ Class of SpecUnitTest is TestHttpServer{
 		local Int is port: srv:localPort();
 
 		local String is rawResp: '';
+		local ReadOnly of HttpServer is roSrv: ReadOnly(value: srv);
 		ThreadScope:open(
 			onError: local Function of Boolean(SpecError is _e){ return false; },
 			body: local Function(ThreadScope is scope){
 				scope:spawn(task: local Function(){
-					srv:serveOne();
+					roSrv:get():serveOne();
 				});
 				scope:spawn(task: local Function(){
 					local TlsClient is cli: TlsClient:init();

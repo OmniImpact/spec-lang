@@ -506,8 +506,7 @@ Class is SpecUnit{
 		['base', 'sys', as Uri()],
 		['base', 'sys', as Time()],
 		['base', 'core', SpecError],
-		['base', 'sys', 'thread', ThreadScope],
-		['base', 'sys', 'thread', Task]
+		['base', 'sys', 'thread', [ThreadScope, Task, ReadOnly]]
 	];
 
 	replace Function of Boolean is SpecErrorHandler(SpecError is error){
@@ -644,26 +643,28 @@ Class is SpecUnit{
 
 		SpecTestRegistry:setupUi(ui: ui, wSec: wSec, wBarSlot: wBarSlot, sSec: sSec, rSec: rSec, pSec: pSec, pSlot: pSlot, total: total, testsTotal: testsTotal, threads: threads, nameToSlot: nameToSlot);
 		local Int is startMs: Time:monotonicMs();
+		local ReadOnly of SpecUnit is roRunner: ReadOnly(value: :);
 		ThreadScope:open(body: local Function(ThreadScope is scope){
 			ui:start(scope: scope);
 
 			local Array of Task is workers: Array();
 			times(count: threads, worker: local Function(Int is ti){
 				local Task is wt: scope:spawn(task: local Function(){
+					local SpecUnit is runner: roRunner:get();
 					local Boolean is keepGoing: true;
 					while({ keepGoing }, {
 						# Running takes precedence over compiling whenever a compiled test is ready.
 						local ReadyRunItem is rItem: SpecTestRegistry:nextReadyRun();
 						if(check: { rItem:idx >= 0 }, then: {
 							SpecTestRegistry:markRunning(threadIndex: ti, itemPath: rItem:item:path);
-							:executeReadyItem(rItem: rItem, specBin: specBin, root: root, timeoutSec: timeoutSec);
+							runner:executeReadyItem(rItem: rItem, specBin: specBin, root: root, timeoutSec: timeoutSec);
 							SpecTestRegistry:markWorkerIdle(threadIndex: ti);
 						}, else: {
 							local Int is idx: SpecTestRegistry:nextCompileIndex();
 							if(check: { idx >= 0 }, then: {
 								local WorkItem is item: SpecTestRegistry:queue:get(index: idx);
 								SpecTestRegistry:markStarted(threadIndex: ti, itemPath: item:path);
-								:compileItem(item: item, idx: idx, specBin: specBin, root: root, srcDirFlags: srcDirFlags, timeoutSec: compileTimeoutSec);
+								runner:compileItem(item: item, idx: idx, specBin: specBin, root: root, srcDirFlags: srcDirFlags, timeoutSec: compileTimeoutSec);
 								SpecTestRegistry:markWorkerIdle(threadIndex: ti);
 							}, else: {
 								if(check: { SpecTestRegistry:hasPendingWork() }, then: {

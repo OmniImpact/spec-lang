@@ -42,8 +42,7 @@ Class is TypeChecker{
 		['base', 'sys', as Reflection()],
 		['base', 'sys', as Output()],
 		['base', 'sys', as Conditional()],
-		['base', 'sys', 'thread', ThreadScope],
-		['base', 'sys', 'thread', Task],
+		['base', 'sys', 'thread', [ThreadScope, Task, ReadOnly]],
 		['base', 'sys', as Process()]
 ];
 
@@ -4813,12 +4812,235 @@ Class is TypeChecker{
 		return heldRet;
 	}
 
+	local Function of Boolean is classHasInstanceFields(String is clsName, Map of String to Boolean is visited){
+		if({ clsName == '' || visited:has(key: clsName) }, { return false; });
+		visited:set(key: clsName, value: true);
+		local ClassInfo is cls: :findClass(name: clsName);
+		if({ cls:name == '' }, { return false; });
+		local Boolean is found: false;
+		times(count: cls:members:length(), worker: local Function(Int is mi){
+			if({ !found }, {
+				local Member is m: cls:members:get(index: mi);
+				if({ m:kind == MemberKind:FIELD && !m:hasModifier(kw: Keyword:HELD) && m:name != 'using' && m:name != 'namespace' && m:name != 'castable' && !m:name:startsWith(prefix: '_import_') }, {
+					found: true;
+				});
+			});
+		});
+		if({ found }, { return true; });
+		times(count: cls:baseClasses:length(), worker: local Function(Int is bi){
+			if({ !found }, {
+				local String is bname: cls:baseClasses:get(index: bi);
+				if({ :classHasInstanceFields(clsName: bname, visited: visited) }, {
+					found: true;
+				});
+			});
+		});
+		return found;
+	}
+
+	local Function of Boolean is isThreadSafeCaptureType(String is t){
+		if({ t == '' }, { return true; });
+		local SemType is st: :parseSemType(s: t);
+		local String is base: st:baseName();
+		if({ base == '' }, { return true; });
+		if({ base:contains(needle: ':') }, {
+			local Array of String is segs: base:split(delimiter: ':');
+			if({ segs:length() > 0 }, {
+				base: segs:get(index: segs:length() - 1);
+			});
+		});
+		if({ base == 'Int' || base == 'Float' || base == 'Boolean' || base == 'Byte' || base == 'UInt' || base == 'I8' || base == 'I16' || base == 'I32' || base == 'I64' || base == 'U8' || base == 'U16' || base == 'U32' || base == 'U64' || base == 'F32' || base == 'F64' || base == 'Void' || base == 'String' || base == 'Str' || base == 'Function' || base == 'Any' }, {
+			return true;
+		});
+		if({ base == 'Shared' || base == 'ReadOnly' || base == 'Channel' || base == 'Task' || base == 'ThreadScope' || base == 'SpinLock' || base == 'RowSlice' || base == 'ParallelBatch' || base == 'Flow' }, {
+			return true;
+		});
+		if({ :allEnumNames:has(key: base) || :bindings:isClassModelEnum(c: :findClass(name: base)) }, {
+			return true;
+		});
+		local Map of String to Boolean is vis: Map:init();
+		if({ !:classHasInstanceFields(clsName: base, visited: vis) }, {
+			return true;
+		});
+		return false;
+	}
+
+	local Function is reportUnsafeSelfCapture(Map of String to Boolean is reported){
+		if({ reported:has(key: '__self__') }, { return; });
+		if({ :isThreadSafeCaptureType(t: :currentClassName) }, { return; });
+		reported:set(key: '__self__', value: true);
+		:addError(line: :currentLine, msg: "Cannot capture mutable 'self' ('" . :currentClassName . "') in concurrent task; wrap shared state in 'Shared of T' or 'ReadOnly of T'.");
+	}
+
+	local Function is reportUnsafeLocalCapture(String is varName, Map of String to Boolean is reported){
+		if({ reported:has(key: varName) }, { return; });
+		local String is vType: :localVars:get(key: varName, default: SemType:Empty):toKey();
+		if({ :isThreadSafeCaptureType(t: vType) }, { return; });
+		reported:set(key: varName, value: true);
+		:addError(line: :currentLine, msg: "Cannot capture mutable '" . varName . "' of type '" . :displayType(t: vType) . "' in concurrent task; wrap it in 'Shared of T', 'ReadOnly of T', or pass via 'Channel'.");
+	}
+
+	local Function is scanSpawnExpr(Expression is expr, Map of String to Boolean is shadowed, Map of String to Boolean is reported){
+		match(on: expr, when: [
+			Expression:Ident: local Function(String is name){
+				if({ name == ':' || name == 'self' }, {
+					:reportUnsafeSelfCapture(reported: reported);
+				}, {
+					if({ !shadowed:has(key: name) }, {
+						if({ :localVars:has(key: name) }, {
+							:reportUnsafeLocalCapture(varName: name, reported: reported);
+						}, {
+							if({ :fieldTypes:has(key: name) }, {
+								:reportUnsafeSelfCapture(reported: reported);
+							});
+						});
+					});
+				});
+			},
+			Expression:Path: local Function([String] is segments){
+				if({ segments:length() >= 1 }, {
+					local String is seg0: segments:get(index: 0);
+					if({ seg0 == ':' || seg0 == 'self' }, {
+						:reportUnsafeSelfCapture(reported: reported);
+					}, {
+						if({ !shadowed:has(key: seg0) && :localVars:has(key: seg0) }, {
+							:reportUnsafeLocalCapture(varName: seg0, reported: reported);
+						});
+					});
+				});
+			},
+			Expression:Call: local Function(CallData is c){
+				times(count: c:args:length(), worker: local Function(Int is ai){
+					:scanSpawnExpr(expr: c:args:get(index: ai):value, shadowed: shadowed, reported: reported);
+				});
+				local Boolean is handledTarget: false;
+				match(on: c:target, when: [
+					Expression:Ident: local Function(String is tname){
+						if({ tname == ':' || tname == 'self' }, {
+							handledTarget: true;
+							if({ c:name != 'raiseError' }, {
+								if({ !c:isBareCall || :findMemberOwnerClass(className: :currentClassName, memberName: c:name) != '' }, {
+									:reportUnsafeSelfCapture(reported: reported);
+								});
+							});
+						});
+					},
+					else: {}
+				]);
+				if({ !handledTarget }, {
+					:scanSpawnExpr(expr: c:target, shadowed: shadowed, reported: reported);
+				});
+			},
+			Expression:FieldAccess: local Function(Expression is target, String is _fieldName){
+				:scanSpawnExpr(expr: target, shadowed: shadowed, reported: reported);
+			},
+			Expression:Index: local Function(Expression is target, Expression is index){
+				:scanSpawnExpr(expr: target, shadowed: shadowed, reported: reported);
+				:scanSpawnExpr(expr: index, shadowed: shadowed, reported: reported);
+			},
+			Expression:Binary: local Function(String is _op, Expression is left, Expression is right){
+				:scanSpawnExpr(expr: left, shadowed: shadowed, reported: reported);
+				:scanSpawnExpr(expr: right, shadowed: shadowed, reported: reported);
+			},
+			Expression:Unary: local Function(String is _op, Expression is operand){
+				:scanSpawnExpr(expr: operand, shadowed: shadowed, reported: reported);
+			},
+			Expression:Cast: local Function(Expression is inner, String is _target, [Expression] is args){
+				:scanSpawnExpr(expr: inner, shadowed: shadowed, reported: reported);
+				times(count: args:length(), worker: local Function(Int is ai){
+					:scanSpawnExpr(expr: args:get(index: ai), shadowed: shadowed, reported: reported);
+				});
+			},
+			Expression:ArrayLit: local Function([Expression] is items){
+				times(count: items:length(), worker: local Function(Int is ii){
+					:scanSpawnExpr(expr: items:get(index: ii), shadowed: shadowed, reported: reported);
+				});
+			},
+			Expression:MapLit: local Function([Expression] is keys, [Expression] is values){
+				times(count: keys:length(), worker: local Function(Int is ki){
+					:scanSpawnExpr(expr: keys:get(index: ki), shadowed: shadowed, reported: reported);
+				});
+				times(count: values:length(), worker: local Function(Int is vi){
+					:scanSpawnExpr(expr: values:get(index: vi), shadowed: shadowed, reported: reported);
+				});
+			},
+			Expression:AnonFn: local Function(Type is _rt, [Parameter] is innerParams, [Statement] is innerBody){
+				local Map of String to Boolean is innerShadowed: Map:init();
+				local Array of String is sKeys: shadowed:keys();
+				times(count: sKeys:length(), worker: local Function(Int is si){
+					innerShadowed:set(key: sKeys:get(index: si), value: true);
+				});
+				times(count: innerParams:length(), worker: local Function(Int is pi){
+					innerShadowed:set(key: innerParams:get(index: pi):name, value: true);
+				});
+				:scanSpawnStmts(stmts: innerBody, shadowed: innerShadowed, reported: reported);
+			},
+			else: {}
+		]);
+	}
+
+	local Function is scanSpawnStmts([Statement] is stmts, Map of String to Boolean is shadowed, Map of String to Boolean is reported){
+		times(count: stmts:length(), worker: local Function(Int is si){
+			match(on: stmts:get(index: si), when: [
+				Statement:VarDecl: local Function([String] is _mods, Type is _vt, String is varName, Expression is initExpr, Boolean is hasInit){
+					if({ hasInit }, {
+						:scanSpawnExpr(expr: initExpr, shadowed: shadowed, reported: reported);
+					});
+					shadowed:set(key: varName, value: true);
+				},
+				Statement:Assign: local Function(Expression is assignTarget, Expression is assignValue){
+					:scanSpawnExpr(expr: assignTarget, shadowed: shadowed, reported: reported);
+					:scanSpawnExpr(expr: assignValue, shadowed: shadowed, reported: reported);
+				},
+				Statement:Return: local Function(Expression is returnExpr, Boolean is hasReturnExpr){
+					if({ hasReturnExpr }, {
+						:scanSpawnExpr(expr: returnExpr, shadowed: shadowed, reported: reported);
+					});
+				},
+				Statement:Expr: local Function(Expression is exprStmt){
+					:scanSpawnExpr(expr: exprStmt, shadowed: shadowed, reported: reported);
+				},
+				Statement:Forward: local Function([NamedArg] is forwardArgs){
+					times(count: forwardArgs:length(), worker: local Function(Int is fi){
+						:scanSpawnExpr(expr: forwardArgs:get(index: fi):value, shadowed: shadowed, reported: reported);
+					});
+				},
+				else: {}
+			]);
+		});
+	}
+
+	local Function is checkSpawnTaskCaptures(CallData is call, String is argName){
+		if({ :namespaceEquals(segs: :currentClassDef:namespaceSegments(), want: Array(['base', 'sys', 'thread'])) }, {
+			return;
+		});
+		times(count: call:args:length(), worker: local Function(Int is ai){
+			local NamedArg is arg: call:args:get(index: ai);
+			if({ arg:name == argName || (arg:name == '' && call:args:length() == 1) }, {
+				match(on: arg:value, when: [
+					Expression:AnonFn: local Function(Type is _rt, [Parameter] is params, [Statement] is body){
+						local Map of String to Boolean is shadowed: Map:init();
+						times(count: params:length(), worker: local Function(Int is pi){
+							shadowed:set(key: params:get(index: pi):name, value: true);
+						});
+						local Map of String to Boolean is reported: Map:init();
+						:scanSpawnStmts(stmts: body, shadowed: shadowed, reported: reported);
+					},
+					else: {}
+				]);
+			});
+		});
+	}
+
 	local Function is checkThreadingCallRules(String is targetType, String is recvName, CallData is call, String is method){
 		if({ (targetType == 'ThreadScope' || recvName == 'ThreadScope') && method == 'init' && :currentClassName != 'ThreadScope' }, {
 			:addError(line: :currentLine, msg: "Cannot construct 'ThreadScope' directly with 'ThreadScope:init'; use 'ThreadScope:open(body: ...)' so all spawned threads are joined before scope exit.");
 		});
 		if({ (targetType == 'ThreadScope' || recvName == 'ThreadScope') && method == 'open' }, {
 			:checkThreadScopeOpenArgs(call: call);
+		});
+		if({ (targetType == 'ThreadScope' || recvName == 'ThreadScope') && method == 'spawn' }, {
+			:checkSpawnTaskCaptures(call: call, argName: 'task');
 		});
 		if({ (targetType == 'ThreadScope' || recvName == 'ThreadScope') && (method == 'joinAll' || method == 'destroy' || method == 'registerTask') && !:namespaceEquals(segs: :currentClassDef:namespaceSegments(), want: Array(['base', 'sys', 'thread'])) }, {
 			:addError(line: :currentLine, msg: "Method 'ThreadScope:" . method . "' is internal to 'base:sys:thread'; 'ThreadScope:open' joins all tasks automatically.");
@@ -4888,6 +5110,8 @@ Class is TypeChecker{
 						hasWorker: true;
 						if({ !aSem:isFunction() && !aSem:isAny() }, {
 							:addError(line: :currentLine, msg: 'Parallel:run \'worker\' argument must be a Function, found \'' . aType . '\'.');
+						}, {
+							:checkSpawnTaskCaptures(call: call, argName: 'worker');
 						});
 					});
 				});
@@ -7529,23 +7753,26 @@ Class is TypeChecker{
 			bucketWeights:set(index: bestW, item: bestLoad + wVal);
 		});
 
-		local [ClassInfo] is sharedProgClasses: :programClasses;
-		local Map of String to String is sharedRegClasses: :registeredClasses;
-		local Map of String to String is sharedEnumNames: :allEnumNames;
-		local Map of String to String is sharedEnumVariants: :allEnumVariants;
-		local Map of String to String is sharedStrEnums: :allStringBackedEnums;
+		local ReadOnly of [ClassInfo] is roProgClasses: ReadOnly(value: :programClasses);
+		local ReadOnly of Map of String to String is roRegClasses: ReadOnly(value: :registeredClasses);
+		local ReadOnly of Map of String to String is roEnumNames: ReadOnly(value: :allEnumNames);
+		local ReadOnly of Map of String to String is roEnumVariants: ReadOnly(value: :allEnumVariants);
+		local ReadOnly of Map of String to String is roStrEnums: ReadOnly(value: :allStringBackedEnums);
+		local ReadOnly of [ClassInfo] is roTopClasses: ReadOnly(value: topClasses);
 
 		local [Task of TypeChecker] is workerTasks: [];
 		local Int is w: 0;
 		while({ w < nWorkers }, {
-			local [Int] is myIndices: buckets:get(index: w);
+			local ReadOnly of [Int] is roMyIndices: ReadOnly(value: buckets:get(index: w));
 			local Task of TypeChecker is wt: scope:spawn(task: local Function of TypeChecker(){
 				local TypeChecker is wTc: TypeChecker:init();
-				wTc:shareFrozenTables(progClasses: sharedProgClasses, regClasses: sharedRegClasses, enumNames: sharedEnumNames, enumVariants: sharedEnumVariants, strEnums: sharedStrEnums);
-				times(count: myIndices:length(), worker: local Function(Int is k){
-					local Int is clsIdx: myIndices:get(index: k);
+				wTc:shareFrozenTables(progClasses: roProgClasses:get(), regClasses: roRegClasses:get(), enumNames: roEnumNames:get(), enumVariants: roEnumVariants:get(), strEnums: roStrEnums:get());
+				local [Int] is myIndicesLocal: roMyIndices:get();
+				local [ClassInfo] is topClassesLocal: roTopClasses:get();
+				times(count: myIndicesLocal:length(), worker: local Function(Int is k){
+					local Int is clsIdx: myIndicesLocal:get(index: k);
 					local Int is errStart: wTc:errors:length();
-					wTc:checkClass(classDef: topClasses:get(index: clsIdx));
+					wTc:checkClass(classDef: topClassesLocal:get(index: clsIdx));
 					local Int is errEnd: wTc:errors:length();
 					if({ errEnd > errStart }, {
 						local [TypeError] is slice: [];

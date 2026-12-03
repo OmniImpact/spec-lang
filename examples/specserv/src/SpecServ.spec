@@ -10,7 +10,7 @@ Class is SpecServ{
 		['base', 'net', [as Socket(), NetError]],
 		['base', 'struct', [Array, Map]],
 		['base', 'sys', [as Dir(), as File(), as Output(), as Process(), as Time()]],
-		['base', 'sys', 'thread', ThreadScope],
+		['base', 'sys', 'thread', [ThreadScope, ReadOnly]],
 		['specserv', 'model', [ServerConfig, SiteConfig]],
 		['specserv', 'server', SiteServer]
 	];
@@ -150,9 +150,9 @@ Class is SpecServ{
 			onError: local Function of Boolean(SpecError is _err){ true },
 			body: local Function(ThreadScope is scope){
 				times(count: servers:length(), worker: local Function(Int is i){
-					local SiteServer is srv: servers:get(index: i);
+					local ReadOnly of SiteServer is roSrv: ReadOnly(value: servers:get(index: i));
 					scope:spawn(task: local Function(){
-						srv:serveLoop();
+						roSrv:get():serveLoop();
 					});
 				});
 

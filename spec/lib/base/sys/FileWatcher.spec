@@ -13,8 +13,7 @@ Class is FileWatcher{
 		['base', 'sys', FileWatchBackend],
 		['base', 'sys', FileChangeKind],
 		['base', 'sys', FileWatchEvent],
-		['base', 'sys', 'thread', ThreadScope],
-		['base', 'sys', 'thread', Task],
+		['base', 'sys', 'thread', [ThreadScope, Task, ReadOnly]],
 		['base', 'signal', Emitter],
 		['base', 'signal', Collector],
 		['base', 'sys', FileWatchCollector],
@@ -300,9 +299,11 @@ Class is FileWatcher{
 	## Starts watching and spawns the background polling loop inside [scope]. Call [stop] to terminate.
 	Function of Task of Void is startAsync(ThreadScope is scope){
 		:start();
+		local ReadOnly of FileWatcher is roWatcher: ReadOnly(value: :);
 		return scope:spawn(task: local Function(){
-			while({ !:stopRequested }, {
-				:pollOnce(timeoutMs: 25);
+			local FileWatcher is w: roWatcher:get();
+			while({ !w:stopRequested }, {
+				w:pollOnce(timeoutMs: 25);
 			});
 		});
 	}

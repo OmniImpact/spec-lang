@@ -16,8 +16,7 @@ Class is LlvmEmitter{
 		['base', 'compiler', 'llvm', LlvmStructLayout],
 		['base', 'struct', Array],
 		['base', 'struct', Map],
-		['base', 'sys', 'thread', ThreadScope],
-		['base', 'sys', 'thread', Task],
+		['base', 'sys', 'thread', [ThreadScope, Task, ReadOnly]],
 		['base', 'sys', as Process()],
 		['base', 'sys', as Conditional()],
 		['base', 'sys', as Loops()]
@@ -657,11 +656,14 @@ Class is LlvmEmitter{
 		local String is secondaryHdr: :emitShardHeader(mod: mod, isPrimary: false);
 		local Boolean is dbgFlag: :debugMode;
 
+		local ReadOnly of IrModule is roMod: ReadOnly(value: mod);
+		local ReadOnly of [Int] is roOwnerShard: ReadOnly(value: ownerShard);
+		local ReadOnly of [String] is roFnDecls: ReadOnly(value: fnDecls);
 		local [Task of String] is shardTasks: [];
 		local Int is s: 0;
 		while({ s < nShards }, {
 			local Int is myShard: s;
-			local [Int] is myFns: buckets:get(index: s);
+			local ReadOnly of [Int] is roMyFns: ReadOnly(value: buckets:get(index: s));
 			local String is myHdr: if({ myShard == 0 }, { primaryHdr }, { secondaryHdr });
 			local Task of String is stTask: scope:spawn(task: local Function of String(){
 				local LlvmEmitter is wEm: LlvmEmitter:init();
@@ -675,14 +677,18 @@ Class is LlvmEmitter{
 					wEm:dbgNodes:push(item: '!2 = !DISubroutineType(types: !1)');
 				});
 				local String is out: myHdr;
+				local [Int] is ownerShardLocal: roOwnerShard:get();
+				local [String] is fnDeclsLocal: roFnDecls:get();
+				local [Int] is myFnsLocal: roMyFns:get();
+				local IrModule is modLocal: roMod:get();
 				range(start: 0, end: nFn, worker: local Function(Int is di){
-					if({ ownerShard:get(index: di) != myShard }, {
-						out: out . fnDecls:get(index: di);
+					if({ ownerShardLocal:get(index: di) != myShard }, {
+						out: out . fnDeclsLocal:get(index: di);
 					});
 				});
 				out: out . "\n";
-				range(start: 0, end: myFns:length(), worker: local Function(Int is k){
-					out: out . wEm:emitFunction(fn: mod:functions:get(index: myFns:get(index: k))) . "\n";
+				range(start: 0, end: myFnsLocal:length(), worker: local Function(Int is k){
+					out: out . wEm:emitFunction(fn: modLocal:functions:get(index: myFnsLocal:get(index: k))) . "\n";
 				});
 				if({ dbgFlag }, {
 					out: out . wEm:emitDebugMetadata();
@@ -732,6 +738,7 @@ Class is LlvmEmitter{
 		local Int is nWorkers: if({ threads < nFn }, { threads }, { nFn });
 		local Int is baseCount: nFn / nWorkers;
 		local Int is rem: nFn % nWorkers;
+		local ReadOnly of IrModule is roMod: ReadOnly(value: mod);
 		local [Task of String] is workerTasks: [];
 		local Int is curStart: 0;
 		local Int is w: 0;
@@ -741,9 +748,11 @@ Class is LlvmEmitter{
 			local Int is eIdx: curStart + cnt;
 			curStart: eIdx;
 			local Task of String is wt: scope:spawn(task: local Function of String(){
+				local LlvmEmitter is wEm: LlvmEmitter:init();
+				local IrModule is modLocal: roMod:get();
 				local String is chunk: '';
 				range(start: sIdx, end: eIdx, worker: local Function(Int is k){
-					chunk: chunk . :emitFunction(fn: mod:functions:get(index: k)) . "\n";
+					chunk: chunk . wEm:emitFunction(fn: modLocal:functions:get(index: k)) . "\n";
 				});
 				return chunk;
 			});

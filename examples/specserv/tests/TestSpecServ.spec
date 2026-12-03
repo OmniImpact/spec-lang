@@ -9,7 +9,7 @@ Class of SpecUnitTest is TestSpecServ{
 		['base', 'net', [as Socket(), NetError]],
 		['base', 'theo', [TheoBuffer, TheoRenderer]],
 		['base', 'sys', [as File(), as Process()]],
-		['base', 'sys', 'thread', ThreadScope],
+		['base', 'sys', 'thread', [ThreadScope, ReadOnly]],
 		['specserv', 'model', [ServerConfig, SiteConfig]],
 		['specserv', 'server', [HttpRequestParser, MimeTypes, SiteServer]],
 		['specserv', 'vm', SpecServViewModel],
@@ -91,11 +91,12 @@ Class of SpecUnitTest is TestSpecServ{
 		local SiteConfig is sc: SiteConfig(name: 'Docs', directory: 'examples/specserv/site', port: port, enabled: true);
 		local SiteServer is srv: SiteServer(site: sc);
 
+		local ReadOnly of SiteServer is roSrv: ReadOnly(value: srv);
 		ThreadScope:open(
 			onError: local Function of Boolean(SpecError is _e){ true },
 			body: local Function(ThreadScope is scope){
 				scope:spawn(task: local Function(){
-					srv:serveLoop();
+					roSrv:get():serveLoop();
 				});
 
 				# Wait briefly for listener to bind

@@ -13,8 +13,7 @@ Class is Http{
 		['base', 'net', Socket],
 		['base', 'net', 'tls', TlsClient],
 		['base', 'net', 'tls', TlsError],
-		['base', 'sys', 'thread', ThreadScope],
-		['base', 'sys', 'thread', Task],
+		['base', 'sys', 'thread', [ThreadScope, Task, ReadOnly]],
 		['base', 'sys', as Mem()],
 		['base', 'struct', Array],
 		['base', 'struct', List]
@@ -235,8 +234,9 @@ Class is Http{
 	## [onSuccess](HttpResponse) or [onError] (a `SpecError of HttpError`)
 	## on the worker thread.
 	Function of Task of HttpResponse is send(ThreadScope is scope, HttpRequest is request, Function is onSuccess: local Function(HttpResponse is _r){}, Function is onError: local Function(SpecError of HttpError is e){ :raiseError(error: e); }){
+		local ReadOnly of HttpRequest is roReq: ReadOnly(value: request);
 		return scope:spawn(task: local Function of HttpResponse(){
-			return :sendSync(req: request, onSuccess: onSuccess, onError: onError);
+			return :sendSync(req: roReq:get(), onSuccess: onSuccess, onError: onError);
 		});
 	}
 

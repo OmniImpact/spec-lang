@@ -10,7 +10,7 @@ Class of SpecUnitTest is TestWebSocketAndFtpClient{
 		['base', 'sys', as Dir()],
 		['base', 'sys', as Process()],
 		['base', 'sys', as Uri()],
-		['base', 'sys', 'thread', [ThreadScope, Task]]
+		['base', 'sys', 'thread', [ThreadScope, Task, ReadOnly]]
 	];
 
 	Function is testSha1AndWebSocketLoopback(){
@@ -32,11 +32,12 @@ Class of SpecUnitTest is TestWebSocketAndFtpClient{
 
 		local String is srvGot: '';
 		local String is cliGot: '';
+		local ReadOnly of Socket is roListener: ReadOnly(value: listener);
 		ThreadScope:open(
 			onError: local Function of Boolean(SpecError is _e){ return false; },
 			body: local Function(ThreadScope is scope){
 				scope:spawn(task: local Function(){
-					local Socket is cSock: listener:accept();
+					local Socket is cSock: roListener:get():accept();
 					local WebSocket is srvWs: WebSocket:init();
 					if({ srvWs:acceptHandshake(clientSocket: cSock, timeoutMs: 5000) }, {
 						srvGot: srvWs:receiveText();
@@ -75,11 +76,12 @@ Class of SpecUnitTest is TestWebSocketAndFtpClient{
 		local String is downloaded: '';
 		local Boolean is deleted: false;
 
+		local ReadOnly of FtpServer is roSrv: ReadOnly(value: srv);
 		ThreadScope:open(
 			onError: local Function of Boolean(SpecError is _e){ return false; },
 			body: local Function(ThreadScope is scope){
 				scope:spawn(task: local Function(){
-					srv:serveOne();
+					roSrv:get():serveOne();
 				});
 				scope:spawn(task: local Function(){
 					local FtpClient is cli: FtpClient:init(timeoutMs: 5000);

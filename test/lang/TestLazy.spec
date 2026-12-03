@@ -13,7 +13,7 @@ Class of SpecUnitTest is TestLazy{
 		['base', 'sys', as Conditional()],
 		['base', 'sys', as Loops()],
 		['base', 'sys', as Parallel()],
-		['base', 'sys', 'thread', ThreadScope],
+		['base', 'sys', 'thread', [ThreadScope, Shared, ReadOnly]],
 		['base', 'struct', Array]
 	];
 
@@ -109,7 +109,8 @@ Class of SpecUnitTest is TestLazy{
 	## 7. Concurrent reads of a lazy instance field across threads initialize once and return consistent values.
 	Function is testConcurrentLazyFieldInit(){
 		local LazySample is shared: LazySample:init(seed: 50);
-		local Array of Int is results: Array([0, 0, 0, 0]);
+		local ReadOnly of LazySample is roShared: ReadOnly(value: shared);
+		local Shared of Array of Int is shResults: Shared(value: Array([0, 0, 0, 0]));
 		local Int is sum: 0;
 		ThreadScope:open(body: local Function(ThreadScope is scope){
 			sum: Parallel:run(
@@ -117,14 +118,17 @@ Class of SpecUnitTest is TestLazy{
 				threads: 4,
 				iterations: 4,
 				worker: local Function of Int(Int is threadIdx, Int is _count){
-					local Int is v: shared:computedInt;
-					results:set(index: threadIdx, item: v);
+					local Int is v: roShared:get():computedInt;
+					shResults:with(action: local Function(Array of Int is arr){
+						arr:set(index: threadIdx, item: v);
+					});
 					return v;
 				}
 			);
 		});
 		Assert:areEqualInt(1, shared:counter:calls);
 		Assert:areEqualInt(240, sum);
+		local Array of Int is results: shResults:get();
 		while([Int is i: 0], { i < 4 }, {
 			Assert:areEqualInt(60, results:get(index: i, default: 0));
 			i++;

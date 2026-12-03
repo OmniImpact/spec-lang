@@ -40,8 +40,7 @@ Class is Driver{
 		['base', 'compiler', 'checker', TypeError],
 		['base', 'compiler', Error],
 		['base', 'core', SpecError],
-		['base', 'sys', 'thread', ThreadScope],
-		['base', 'sys', 'thread', Task],
+		['base', 'sys', 'thread', [ThreadScope, Task, ReadOnly]],
 		['base', 'sys', as Conditional()],
 		['base', 'sys', as Loops()]
 	];
@@ -424,8 +423,9 @@ Class is Driver{
 					if({ debugMode }, {
 						cArgs:add(item: '-g');
 					});
+					local ReadOnly of Array of String is roCArgs: ReadOnly(value: cArgs);
 					local Task of Int is ct: scope:spawn(task: local Function of Int(){
-						return Process:execute(command: 'clang', args: cArgs);
+						return Process:execute(command: 'clang', args: roCArgs:get());
 					});
 					ccTasks:push(item: ct);
 					ci++;

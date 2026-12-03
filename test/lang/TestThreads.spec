@@ -8,10 +8,7 @@ Class of SpecUnitTest is TestThreads{
 		['specunit', SpecUnitTest],
 		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
-		['base', 'sys', 'thread', ThreadScope],
-		['base', 'sys', 'thread', Task],
-		['base', 'sys', 'thread', Channel],
-		['base', 'sys', 'thread', Flow],
+		['base', 'sys', 'thread', [ThreadScope, Task, Channel, Flow, ReadOnly]],
 		['base', 'sys', as Process()],
 		['base', 'sys', as Time()],
 		['base', 'sys', as Loops()],
@@ -111,8 +108,9 @@ Class of SpecUnitTest is TestThreads{
 			});
 
 			# Close channel once all producers finish
+			local ReadOnly of Array of Task is roProducers: ReadOnly(value: producers);
 			scope:spawn(task: local Function(){
-				scope:awaitAll(group: producers);
+				scope:awaitAll(group: roProducers:get());
 				intChan:close();
 			});
 

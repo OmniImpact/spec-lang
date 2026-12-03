@@ -10,8 +10,7 @@ Class is SuitApp{
 		['base', 'sys', as Conditional()],
 		['base', 'sys', as Time()],
 		['base', 'sys', SpinLock],
-		['base', 'sys', 'thread', ThreadScope],
-		['base', 'sys', 'thread', Task],
+		['base', 'sys', 'thread', [ThreadScope, Task, ReadOnly]],
 		['base', 'struct', Array],
 		['base', 'fabric', DrawContext],
 		['base', 'fabric', 'svg', [SvgRenderer, SvgBitmap]],
@@ -373,9 +372,10 @@ Class is SuitApp{
 		local Float is smoothFps: 60.0;
 		local Int is lastAppliedCursor: 0;
 
+		local ReadOnly of SuitApp is roApp: ReadOnly(value: :);
 		ThreadScope:open(onError: local Function of Boolean(Any is e){ return false; }, body: local Function(ThreadScope is scope){
 			local Task of Void is uiTask: scope:spawn(task: local Function(){
-				:uiWorkerLoop();
+				roApp:get():uiWorkerLoop();
 			});
 
 			while({ :isRunning() && win:isOpen() }, {
@@ -510,9 +510,10 @@ Class is SuitApp{
 		local Int is composites: 0;
 		local Int is startMs: Time:monotonicMs();
 
+		local ReadOnly of SuitApp is roApp: ReadOnly(value: :);
 		ThreadScope:open(onError: local Function of Boolean(Any is e){ return false; }, body: local Function(ThreadScope is scope){
 			local Task of Void is uiTask: scope:spawn(task: local Function(){
-				:uiWorkerLoop();
+				roApp:get():uiWorkerLoop();
 			});
 
 			while({ :isRunning() }, {

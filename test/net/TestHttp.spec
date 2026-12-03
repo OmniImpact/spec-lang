@@ -12,8 +12,7 @@ Class of SpecUnitTest is TestHttp{
 		['base', 'net', HttpResponse],
 		['base', 'net', Socket],
 		['base', 'net', as Http()],
-		['base', 'sys', 'thread', ThreadScope],
-		['base', 'sys', 'thread', Task],
+		['base', 'sys', 'thread', [ThreadScope, Task, ReadOnly]],
 		['base', 'sys', as Conditional()],
 		['base', 'sys', as Loops()],
 		['base', 'sys', as Process()]
@@ -80,10 +79,11 @@ Class of SpecUnitTest is TestHttp{
 			# 1. GET /old -> 302 Location: /final
 			# 2. GET /final -> 200 Transfer-Encoding: chunked
 			# 3. POST /echo -> 200 echoes request body
+			local ReadOnly of Socket is roServer: ReadOnly(value: server);
 			scope:spawn(task: local Function(){
 				local Int is handled: 0;
 				while({ handled < 3 }, {
-					local Socket is c: server:accept();
+					local Socket is c: roServer:get():accept();
 					if({ c:isOpen() }, {
 						local String is raw: c:receiveString(maxBytes: 4096);
 						if({ raw:startsWith(prefix: 'GET /old ') }, {

@@ -135,6 +135,59 @@ Class of SpecUnitTest is TestSharedConcurrency{
 		Assert:areEqualString('item_3', out:get(index: 3));
 		Assert:areEqualString('item_5', out:get(index: 5));
 	}
+
+	## Tier 2: Capturing a mutable local class in ThreadScope:spawn must fail at compile time.
+	Function is testRejectsMutableLocalCaptureInSpawn(){
+		Assert:compilerRejects(
+			source: '''
+Class is UnsafeCounter{
+	Int is count: 0;
+}
+Class is UnsafeSpawnApp{
+	replace [[String]] is using: [
+		['base', 'sys', 'thread', ThreadScope]
+	];
+	replace Function is init(){
+		local UnsafeCounter is c: UnsafeCounter();
+		ThreadScope:open(
+			onError: local Function of Boolean(SpecError is _e){ return false; },
+			body: local Function(ThreadScope is scope){
+				scope:spawn(task: local Function(){
+					c:count: c:count + 1;
+				});
+			}
+		);
+	}
+}
+''',
+			expect: "Cannot capture mutable 'c' of type 'UnsafeCounter' in concurrent task"
+		);
+	}
+
+	## Tier 2: Capturing mutable `self` (`:`) in ThreadScope:spawn must fail at compile time.
+	Function is testRejectsMutableSelfCaptureInSpawn(){
+		Assert:compilerRejects(
+			source: '''
+Class is MutableWorker{
+	replace [[String]] is using: [
+		['base', 'sys', 'thread', ThreadScope]
+	];
+	Int is count: 0;
+	replace Function is init(){
+		ThreadScope:open(
+			onError: local Function of Boolean(SpecError is _e){ return false; },
+			body: local Function(ThreadScope is scope){
+				scope:spawn(task: local Function(){
+					:count: :count + 1;
+				});
+			}
+		);
+	}
+}
+''',
+			expect: "Cannot capture mutable 'self' ('MutableWorker') in concurrent task"
+		);
+	}
 }
 
 Class is SharedCounter{

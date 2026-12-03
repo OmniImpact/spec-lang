@@ -12,7 +12,7 @@ Class is SynthEngine{
 		['base', 'core', SpecError],
 		['base', 'sys', AudioError],
 		['base', 'sys', as Thread()],
-		['base', 'sys', 'thread', ThreadScope]
+		['base', 'sys', 'thread', [ThreadScope, ReadOnly]]
 	];
 
 	Int is sampleRate: 22050;
@@ -153,10 +153,12 @@ Class is SynthEngine{
 		running: true;
 		mutexUnlock(handle: mutex);
 
+		local ReadOnly of SynthEngine is roEng: ReadOnly(value: :);
 		scope:spawn(task: local Function(){
+			local SynthEngine is eng: roEng:get();
 			local String is errMsg: '';
 			local Audio is dev: Audio:open(
-				sampleRate: sampleRate,
+				sampleRate: eng:sampleRate,
 				channels: 2,
 				format: 1,
 				onError: local Function(SpecError of AudioError is error){
@@ -168,14 +170,14 @@ Class is SynthEngine{
 			local List of Byte is chunkBuf;
 			local Int is chunkFrames: 220;
 			while({ true }, {
-				mutexLock(handle: mutex);
-				local Boolean is keepGoing: running;
-				mutexUnlock(handle: mutex);
+				Thread:mutexLock(handle: eng:mutex);
+				local Boolean is keepGoing: eng:running;
+				Thread:mutexUnlock(handle: eng:mutex);
 				if({ !keepGoing }, {
 					dev:close();
 					return;
 				});
-				mixChunk(outBuf: chunkBuf, frames: chunkFrames);
+				eng:mixChunk(outBuf: chunkBuf, frames: chunkFrames);
 				dev:write(samples: chunkBuf, onError: local Function(SpecError of AudioError is _err){});
 			});
 		});
