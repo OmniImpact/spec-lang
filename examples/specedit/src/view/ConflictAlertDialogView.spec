@@ -83,8 +83,8 @@ Class of Dialog is ConflictAlertDialogView{
 		:signalBag:track(
 			slot: 'alert_show_cancel',
 			emitter: vm:alertShowCancel,
-			collector: vm:alertShowCancel:collect(onEmit: local Function(){
-				:cancelBtn:enabled: vm:alertShowCancel:current();
+			collector: vm:alertShowCancel:collect(onEmit: local Function(Boolean is show){
+				:cancelBtn:enabled: show;
 				:requestRedraw();
 			})
 		);

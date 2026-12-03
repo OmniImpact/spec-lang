@@ -45,8 +45,8 @@ Class is CodeEditorPage{
 
 		local Array of String is langs: Array(['spec', 'json', 'python', 'c', 'markdown', 'plain']);
 		local ScrollView is editorScroll: ScrollView(child: editor, horizontal: !wrapEm:current(), compact: true, showEndCaps: true, showJumpButtons: true);
-		wrapEm:collect(onEmit: local Function(){
-			editorScroll:setHorizontal(next: !wrapEm:current());
+		wrapEm:collect(onEmit: local Function(Boolean is wrap){
+			editorScroll:setHorizontal(next: !wrap);
 			vm:requestRedraw();
 		});
 

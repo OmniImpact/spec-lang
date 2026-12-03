@@ -18,7 +18,7 @@ Class of SpecUnitTest is TestSuitShowcase{
 		Assert:isTrue(ShowcaseRoute:INTRO == ShowcaseRoute:INTRO);
 		Assert:isFalse(ShowcaseRoute:INTRO == ShowcaseRoute:COLORS);
 		Assert:areEqualInt(0, ShowcaseRoute:INTRO:ordinal());
-		Assert:areEqualString('intro', ShowcaseRoute:keyOf(r: ShowcaseRoute:INTRO));
+		Assert:areEqualString('intro', ShowcaseRoute:INTRO:key());
 		Assert:areEqualString('Vulkan', ShowcaseRoute:byKey(key: 'vulkan'):title():substring(start: 5, end: 11));
 		Assert:isTrue(ShowcaseRoute:byIndex(idx: 0) == ShowcaseRoute:INTRO);
 		Assert:isTrue(ShowcaseRoute:byIndex(idx: 999) == ShowcaseRoute:INTRO);
@@ -34,7 +34,7 @@ Class of SpecUnitTest is TestSuitShowcase{
 
 		vm:selectRoute(r: ShowcaseRoute:COLORS);
 		Assert:isTrue(vm:activeRoute == ShowcaseRoute:COLORS);
-		Assert:areEqualString('colors', ShowcaseRoute:keyOf(r: vm:activeRoute));
+		Assert:areEqualString('colors', vm:activeRoute:key());
 
 		local String is status: vm:formatBottomStatus(renderUs: 2500, gen: 4);
 		Assert:isTrue(status:contains(needle: 'UI Layer 1:'));

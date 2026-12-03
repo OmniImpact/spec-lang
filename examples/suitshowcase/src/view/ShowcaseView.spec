@@ -68,24 +68,24 @@ Class is ShowcaseView{
 		local NavStack is contentNav: NavStack(
 			route: vm:routeEmitter,
 			routes: Array([
-				NavRoute(name: ShowcaseRoute:keyOf(r: ShowcaseRoute:INTRO), builder: local Function of Node(){ return IntroView:build(); }),
-				NavRoute(name: ShowcaseRoute:keyOf(r: ShowcaseRoute:THEME), builder: local Function of Node(){ return ThemeBuilderView:build(vm: vm); }),
-				NavRoute(name: ShowcaseRoute:keyOf(r: ShowcaseRoute:PLAYGROUND), builder: local Function of Node(){ return MaterialPlaygroundView:build(vm: vm); }),
-				NavRoute(name: ShowcaseRoute:keyOf(r: ShowcaseRoute:FILLS), builder: local Function of Node(){ return FillsFxView:build(); }),
-				NavRoute(name: ShowcaseRoute:keyOf(r: ShowcaseRoute:COLORS), builder: local Function of Node(){ return ColorsView:build(vm: vm); }),
-				NavRoute(name: ShowcaseRoute:keyOf(r: ShowcaseRoute:DATETIME), builder: local Function of Node(){ return DateTimeView:build(vm: vm); }),
-				NavRoute(name: ShowcaseRoute:keyOf(r: ShowcaseRoute:SURFACE), builder: local Function of Node(){ return SurfaceView:build(vm: vm); }),
-				NavRoute(name: ShowcaseRoute:keyOf(r: ShowcaseRoute:INPUTS), builder: local Function of Node(){ return InputsView:build(vm: vm); }),
-				NavRoute(name: ShowcaseRoute:keyOf(r: ShowcaseRoute:PROGRESS), builder: local Function of Node(){ return ProgressView:build(vm: vm); }),
-				NavRoute(name: ShowcaseRoute:keyOf(r: ShowcaseRoute:BARS), builder: local Function of Node(){ return BarsView:build(vm: vm); }),
-				NavRoute(name: ShowcaseRoute:keyOf(r: ShowcaseRoute:OVERLAYS), builder: local Function of Node(){ return OverlaysView:build(vm: vm); }),
-				NavRoute(name: ShowcaseRoute:keyOf(r: ShowcaseRoute:COLLECTIONS), builder: local Function of Node(){ return CollectionsView:build(vm: vm); }),
-				NavRoute(name: ShowcaseRoute:keyOf(r: ShowcaseRoute:TREE), builder: local Function of Node(){ return TreeViewPage:build(vm: vm); }),
-				NavRoute(name: ShowcaseRoute:keyOf(r: ShowcaseRoute:FILETREE), builder: local Function of Node(){ return FileTreeViewPage:build(vm: vm); }),
-				NavRoute(name: ShowcaseRoute:keyOf(r: ShowcaseRoute:CODE), builder: local Function of Node(){ return CodeEditorPage:build(vm: vm); }),
-				NavRoute(name: ShowcaseRoute:keyOf(r: ShowcaseRoute:INTERACTION), builder: local Function of Node(){ return InteractionView:build(vm: vm); }),
-				NavRoute(name: ShowcaseRoute:keyOf(r: ShowcaseRoute:ICONS), builder: local Function of Node(){ return IconsView:build(vm: vm); }),
-				NavRoute(name: ShowcaseRoute:keyOf(r: ShowcaseRoute:VULKAN), builder: local Function of Node(){ return VulkanView:build(vm: vm); })
+				NavRoute(name: ShowcaseRoute:INTRO:key(), builder: local Function of Node(){ return IntroView:build(); }),
+				NavRoute(name: ShowcaseRoute:THEME:key(), builder: local Function of Node(){ return ThemeBuilderView:build(vm: vm); }),
+				NavRoute(name: ShowcaseRoute:PLAYGROUND:key(), builder: local Function of Node(){ return MaterialPlaygroundView:build(vm: vm); }),
+				NavRoute(name: ShowcaseRoute:FILLS:key(), builder: local Function of Node(){ return FillsFxView:build(); }),
+				NavRoute(name: ShowcaseRoute:COLORS:key(), builder: local Function of Node(){ return ColorsView:build(vm: vm); }),
+				NavRoute(name: ShowcaseRoute:DATETIME:key(), builder: local Function of Node(){ return DateTimeView:build(vm: vm); }),
+				NavRoute(name: ShowcaseRoute:SURFACE:key(), builder: local Function of Node(){ return SurfaceView:build(vm: vm); }),
+				NavRoute(name: ShowcaseRoute:INPUTS:key(), builder: local Function of Node(){ return InputsView:build(vm: vm); }),
+				NavRoute(name: ShowcaseRoute:PROGRESS:key(), builder: local Function of Node(){ return ProgressView:build(vm: vm); }),
+				NavRoute(name: ShowcaseRoute:BARS:key(), builder: local Function of Node(){ return BarsView:build(vm: vm); }),
+				NavRoute(name: ShowcaseRoute:OVERLAYS:key(), builder: local Function of Node(){ return OverlaysView:build(vm: vm); }),
+				NavRoute(name: ShowcaseRoute:COLLECTIONS:key(), builder: local Function of Node(){ return CollectionsView:build(vm: vm); }),
+				NavRoute(name: ShowcaseRoute:TREE:key(), builder: local Function of Node(){ return TreeViewPage:build(vm: vm); }),
+				NavRoute(name: ShowcaseRoute:FILETREE:key(), builder: local Function of Node(){ return FileTreeViewPage:build(vm: vm); }),
+				NavRoute(name: ShowcaseRoute:CODE:key(), builder: local Function of Node(){ return CodeEditorPage:build(vm: vm); }),
+				NavRoute(name: ShowcaseRoute:INTERACTION:key(), builder: local Function of Node(){ return InteractionView:build(vm: vm); }),
+				NavRoute(name: ShowcaseRoute:ICONS:key(), builder: local Function of Node(){ return IconsView:build(vm: vm); }),
+				NavRoute(name: ShowcaseRoute:VULKAN:key(), builder: local Function of Node(){ return VulkanView:build(vm: vm); })
 			])
 		);
 

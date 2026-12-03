@@ -17,7 +17,7 @@ Class is ShowcaseViewModel{
 
 	Theme is theme: Theme:forPreset(preset: ThemePreset:LIGHT);
 	AboutViewModel is aboutVm: AboutViewModel();
-	TextEmitter is routeEmitter: TextEmitter(initial: ShowcaseRoute:keyOf(r: ShowcaseRoute:INTRO));
+	TextEmitter is routeEmitter: TextEmitter(initial: ShowcaseRoute:INTRO:key());
 	ShowcaseRoute is activeRoute: ShowcaseRoute:INTRO;
 	Boolean is isDarkTheme: false;
 	Float is speedMult: 1.0;

@@ -75,18 +75,6 @@ Enum is ShowcaseRoute {
 		]);
 	}
 
-	held Function of String is keyOf(ShowcaseRoute is r){
-		return r:key();
-	}
-
-	held Function of String is titleOf(ShowcaseRoute is r){
-		return r:title();
-	}
-
-	held Function of Int is indexOf(ShowcaseRoute is r){
-		return r:ordinal();
-	}
-
 	held Function of Array of ShowcaseRoute is all(){
 		return Array([
 			ShowcaseRoute:INTRO,

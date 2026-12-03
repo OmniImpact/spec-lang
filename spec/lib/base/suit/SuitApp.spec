@@ -8,7 +8,6 @@ Class is SuitApp{
 
 	merge [[String]] is using: [
 		['base', 'sys', as Conditional()],
-		['base', 'sys', as Mem()],
 		['base', 'sys', as Time()],
 		['base', 'sys', SpinLock],
 		['base', 'sys', 'thread', ThreadScope],
@@ -61,7 +60,8 @@ Class is SuitApp{
 	local Boolean is hasRoot: false;
 	local Theme is activeTheme: Theme();
 	local Boolean is hasTheme: false;
-	local Any is menuBarRef: Mem:addrToObj(addr: 0);
+	local MenuBar is activeMenuBar: MenuBar();
+	local Boolean is hasMenuBar: false;
 	local DrawContext is defaultDrawCtx: DrawContext(canvas: SuitCanvas:EMPTY);
 	local Array of Dialog is dialogs: Array();
 	local Float is appliedScale: 0.0;
@@ -125,10 +125,9 @@ Class is SuitApp{
 
 	## Default Layer 1 UI pass: syncs [MenuBar] viewport, paints [Theme] background, measures/arranges/paints root & overlays.
 	Function is renderDefaultUi(SuitCanvas is canvas, Int is w, Int is h, Float is scale){
-		if({ Mem:objToAddr(obj: :menuBarRef) >= 4096 }, {
-			local MenuBar is mb: :menuBarRef as MenuBar;
-			mb:viewportW: w;
-			mb:viewportH: h;
+		if({ :hasMenuBar }, {
+			:activeMenuBar:viewportW: w;
+			:activeMenuBar:viewportH: h;
 		});
 		:onBeforeRenderUi(w, h, scale);
 		:defaultDrawCtx:rebind(canvas: canvas);
@@ -162,7 +161,8 @@ Class is SuitApp{
 
 	## Registers the application [MenuBar] for macOS OS menu bar delegation and global shortcut dispatch.
 	Function is setMenuBar(MenuBar is menuBar){
-		:menuBarRef: menuBar as Any;
+		:activeMenuBar: menuBar;
+		:hasMenuBar: true;
 	}
 
 	## Registers a non-blocking secondary [Dialog] to be polled and ticked on the main thread.
@@ -264,9 +264,8 @@ Class is SuitApp{
 									:requestUiRedraw();
 								});
 							});
-							if({ :keyboardNav && pressed && Mem:objToAddr(obj: :menuBarRef) >= 4096 && (KeyMod:hasCtrl(mods: mods) || KeyMod:hasAlt(mods: mods) || KeyMod:hasSuper(mods: mods)) }, {
-								local MenuBar is mbKey: :menuBarRef as MenuBar;
-								if({ mbKey:handleShortcut(key: key, mods: mods) }, {
+							if({ :keyboardNav && pressed && :hasMenuBar && (KeyMod:hasCtrl(mods: mods) || KeyMod:hasAlt(mods: mods) || KeyMod:hasSuper(mods: mods)) }, {
+								if({ :activeMenuBar:handleShortcut(key: key, mods: mods) }, {
 									:requestUiRedraw();
 								});
 							});
@@ -352,9 +351,8 @@ Class is SuitApp{
 			});
 		});
 
-		if({ Mem:objToAddr(obj: :menuBarRef) >= 4096 && win:supportsOsMenuBar() }, {
-			local MenuBar is mbInit: :menuBarRef as MenuBar;
-			mbInit:syncToOsMenuBar(win: win, appTitle: :title);
+		if({ :hasMenuBar && win:supportsOsMenuBar() }, {
+			:activeMenuBar:syncToOsMenuBar(win: win, appTitle: :title);
 		});
 
 		:stateLock:lock();
@@ -404,14 +402,13 @@ Class is SuitApp{
 									drained: drained + 1;
 								});
 							});
-							if({ Mem:objToAddr(obj: :menuBarRef) >= 4096 && win:supportsOsMenuBar() }, {
-								local MenuBar is mbLoop: :menuBarRef as MenuBar;
+							if({ :hasMenuBar && win:supportsOsMenuBar() }, {
 								local Int is actUid: win:pollMenuAction();
 								while({ actUid > 0 }, {
-									if({ mbLoop:handleOsMenuAction(uid: actUid) }, { :requestUiRedraw(); });
+									if({ :activeMenuBar:handleOsMenuAction(uid: actUid) }, { :requestUiRedraw(); });
 									actUid: win:pollMenuAction();
 								});
-								mbLoop:syncOsMenuStates(win: win, appTitle: :title);
+								:activeMenuBar:syncOsMenuStates(win: win, appTitle: :title);
 							});
 							local Int is di: 0;
 							while({ di < :dialogs:length() }, {

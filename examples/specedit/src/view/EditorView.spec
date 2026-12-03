@@ -69,8 +69,8 @@ Class of BaseView is EditorView{
 		:editorBody:setFocused(next: true);
 		:editorBody:setDocTextDeltaPt(deltaPt: vm:settingsVm:model:docTextDeltaPt);
 		:editorScroll: ScrollView(child: :editorBody, horizontal: !vm:wrapEnabled:current(), compact: true, showEndCaps: true, showJumpButtons: true);
-		vm:wrapEnabled:collect(onEmit: local Function(){
-			:editorScroll:setHorizontal(next: !vm:wrapEnabled:current());
+		vm:wrapEnabled:collect(onEmit: local Function(Boolean is wrap){
+			:editorScroll:setHorizontal(next: !wrap);
 		});
 
 		:tabBar: TabBar(
@@ -300,8 +300,8 @@ Class of BaseView is EditorView{
 		:signalBag:track(
 			slot: EditorSignalSlot:FILE_TREE_VISIBLE as String,
 			emitter: :vm:fileTreeEnabled,
-			collector: :vm:fileTreeEnabled:collect(onEmit: local Function(){
-				:splitGrid:setPanelVisible(index: 0, visible: :vm:fileTreeEnabled:current());
+			collector: :vm:fileTreeEnabled:collect(onEmit: local Function(Boolean is visible){
+				:splitGrid:setPanelVisible(index: 0, visible: visible);
 			})
 		);
 		:splitGrid

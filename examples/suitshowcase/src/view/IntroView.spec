@@ -17,7 +17,7 @@ Class is IntroView{
 			child: Column(
 				gapPt: 8.0,
 				children: Array([
-					Label(text: ShowcaseRoute:titleOf(r: ShowcaseRoute:INTRO), sizeMultiplier: 1.25, bold: true)
+					Label(text: ShowcaseRoute:INTRO:title(), sizeMultiplier: 1.25, bold: true)
 				])
 			)
 		)
