@@ -8,9 +8,9 @@ Class of BaseView is EditorView{
 		['base', 'sys', [DateTime, Time]],
 		['base', 'sys', as DateTime()],
 		['base', 'signal', [TextEmitter, SignalBag]],
-		['base', 'suit', [SuitApp, SuitCanvas, InputEvent, KeyMod, Theme]],
-		['base', 'suit', 'layout', [Node, Rect, Constraints, Scale, Row, Column, NavStack, NavRoute, GridFlexH, GridFlexPanel]],
-		['base', 'fabric', [DrawContext, TextStyle, ThemePreset]],
+		['base', 'suit', [SuitApp, InputEvent, KeyMod, Theme]],
+		['base', 'suit', 'layout', [Node, Scale, Row, Column, NavStack, NavRoute, GridFlexH, GridFlexPanel]],
+		['base', 'fabric', [TextStyle, ThemePreset]],
 		['base', 'scrap', [Bar, Button, Dialog, Label, MenuBar, MenuContext, MenuEntry, ScrollView, SelectDropdown, TabBar, TextEditOp, TextEditUtil, Tooltip, UndoHistory]],
 		['base', 'wardrobe', [CodeEditorView, FileTreeView, Popover, TableView, TextAlign]],
 		['base', 'wardrobe', 'file', FileDialog],
@@ -387,6 +387,7 @@ Class of BaseView is EditorView{
 		root:applyTheme(theme: :activeTheme);
 		root:setScale(scale: :activeScale);
 		app:setRoot(root: root);
+		app:setTheme(theme: :activeTheme);
 		app:setMenuBar(menuBar: topBar);
 
 		local AboutDialogView is aboutDlg: AboutDialogView(vm: :vm:aboutVm, icons: :vm:icons);
@@ -415,6 +416,7 @@ Class of BaseView is EditorView{
 			onThemeChange: local Function(ThemePreset is preset, Float is baseTextPt){
 				local Theme is t: :buildTheme(preset: preset, baseTextPt: baseTextPt);
 				:activeTheme: t;
+				app:setTheme(theme: t);
 				root:applyTheme(theme: t);
 				aboutDlg:applyTheme(theme: t);
 				settingsDlg:applyTheme(theme: t);
@@ -467,23 +469,11 @@ Class of BaseView is EditorView{
 			});
 		};
 
-		local DrawContext is uiCtx: DrawContext(canvas: SuitCanvas:EMPTY);
-		app:onRenderUi: local Function(SuitCanvas is canvas, Int is w, Int is h, Float is scale){
+		app:onBeforeRenderUi: local Function(Int is w, Int is h, Float is _scale){
 			if({ !:vm:running:current() }, { app:stop(); return; });
 			:vm:stepFileMonitor(nowMs: :historyClock:nowMs());
-			topBar:viewportW: w;
-			topBar:viewportH: h;
 			ctxMenu:viewportW: w;
 			ctxMenu:viewportH: h;
-
-			uiCtx:rebind(canvas: canvas);
-			local DrawContext is ctx: uiCtx;
-			:activeTheme:background:render(ctx: ctx, x: 0, y: 0, w: w, h: h, scaleFactor: scale * :activeScale:factor);
-
-			root:measure(c: Constraints(minW: w, maxW: w, minH: h, maxH: h));
-			root:arrange(bounds: Rect(x: 0, y: 0, width: w, height: h));
-			root:paint(ctx: ctx);
-			root:paintOverlay(ctx: ctx);
 		};
 
 		app

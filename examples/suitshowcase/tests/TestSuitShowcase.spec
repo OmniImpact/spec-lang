@@ -1,0 +1,56 @@
+#! specunit: suite
+
+Class of SpecUnitTest is TestSuitShowcase{
+	replace [String] is namespace: ['suitshowcase', 'tests'];
+
+	merge [[String]] is using: [
+		['specunit', [SpecUnitTest, as Assert()]],
+		['base', 'fabric', ThemePreset],
+		['base', 'suit', SuitApp],
+		['suitshowcase', 'util', ShowcaseRoute],
+		['suitshowcase', 'viewmodel', [ShowcaseViewModel, AboutViewModel]],
+		['suitshowcase', 'view', ShowcaseView]
+	];
+
+	Function is testShowcaseRoutes(){
+		Assert:areEqualInt(18, ShowcaseRoute:all():length());
+		Assert:areEqualInt(18, ShowcaseRoute:titles():length());
+		Assert:areEqualString('intro', ShowcaseRoute:keyOf(r: ShowcaseRoute:INTRO));
+		Assert:areEqualString('Vulkan', ShowcaseRoute:byKey(key: 'vulkan'):title():substring(start: 5, end: 11));
+		Assert:areEqualString('intro', ShowcaseRoute:keyOf(r: ShowcaseRoute:byIndex(idx: 0)));
+		Assert:areEqualString('intro', ShowcaseRoute:keyOf(r: ShowcaseRoute:byIndex(idx: 999)));
+	}
+
+	Function is testViewModelStateAndTheme(){
+		local ShowcaseViewModel is vm: ShowcaseViewModel();
+		Assert:isFalse(vm:isDarkTheme);
+		Assert:areEqualInt(9, vm:allThemeMaterials():length());
+
+		vm:applyThemePreset(preset: ThemePreset:DARK);
+		Assert:isTrue(vm:isDarkTheme);
+
+		vm:selectRoute(r: ShowcaseRoute:COLORS);
+		Assert:areEqualString('colors', ShowcaseRoute:keyOf(r: vm:activeRoute));
+
+		local String is status: vm:formatBottomStatus(renderUs: 2500, gen: 4);
+		Assert:isTrue(status:contains(needle: 'UI Layer 1:'));
+		Assert:isTrue(status:contains(needle: 'Gen: 4'));
+	}
+
+	Function is testAboutViewModel(){
+		local AboutViewModel is avm: AboutViewModel();
+		Assert:isFalse(avm:open:current());
+		Assert:isTrue(avm:processStatsText:current():contains(needle: 'PID '));
+		avm:requestOpen();
+		Assert:isTrue(avm:open:current());
+		avm:requestClose();
+		Assert:isFalse(avm:open:current());
+	}
+
+	Function is testHeadlessShowcaseRenders(){
+		local ShowcaseViewModel is vm: ShowcaseViewModel();
+		local SuitApp is app: ShowcaseView:build(vm: vm);
+		local Int is frames: app:runHeadless(durationMs: 60);
+		Assert:isTrue(frames > 0);
+	}
+}

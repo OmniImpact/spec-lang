@@ -8,8 +8,8 @@ Class is Shape3DView{
 		['base', 'sys', as Time()],
 		['base', 'struct', Array],
 		['base', 'fabric', [DrawContext, ThemePreset]],
-		['base', 'suit', [SuitApp, SuitCanvas, InputEvent, Theme]],
-		['base', 'suit', 'layout', [Column, Rect, Constraints]],
+		['base', 'suit', [SuitApp, Theme]],
+		['base', 'suit', 'layout', Column],
 		['base', 'scrap', [MenuBar, MenuEntry, MenuEntryKind, Bar, VulkanViewport]],
 		['suitshape3d', 'view', AboutDialog],
 		['suitshape3d', 'viewmodel', Shape3DViewModel]
@@ -93,29 +93,16 @@ Class is Shape3DView{
 		root:applyTheme(theme: theme);
 
 		app:setRoot(root: root);
+		app:setTheme(theme: theme);
 		app:setMenuBar(menuBar: topBar);
 		app:addDialog(dlg: AboutDialog:build(vm: vm, theme: theme));
 
-		app:onInput: local Function(InputEvent is ev){
-			if({ root:onOverlayEvent(ev: ev) || root:onEvent(ev: ev) }, {
-				app:requestUiRedraw();
-			});
-		};
-
-		local DrawContext is uiCtx: DrawContext(canvas: SuitCanvas:EMPTY);
-		app:onRenderUi: local Function(SuitCanvas is canvas, Int is w, Int is h, Float is scale){
-			topBar:viewportW: w;
-			topBar:viewportH: h;
+		app:onBeforeRenderUi: local Function(Int is _w, Int is _h, Float is _scale){
 			vm:recordFrame(nowMs: monotonicMs());
-
-			uiCtx:rebind(canvas: canvas);
-			theme:background:render(ctx: uiCtx, x: 0, y: 0, w: w, h: h, scaleFactor: scale);
-			root:measure(c: Constraints(minW: w, maxW: w, minH: h, maxH: h));
-			root:arrange(bounds: Rect(x: 0, y: 0, width: w, height: h));
-			theme:panel:render(ctx: uiCtx, x: 0, y: 0, w: w, h: topBar:bounds:height, scaleFactor: scale);
-			theme:groove:render(ctx: uiCtx, x: 0, y: topBar:bounds:height - 1, w: w, h: 2, scaleFactor: scale);
-			root:paint(ctx: uiCtx);
-			root:paintOverlay(ctx: uiCtx);
+		};
+		app:onAfterArrangeUi: local Function(DrawContext is ctx, Int is w, Int is _h, Float is scale){
+			theme:panel:render(ctx: ctx, x: 0, y: 0, w: w, h: topBar:bounds:height, scaleFactor: scale);
+			theme:groove:render(ctx: ctx, x: 0, y: topBar:bounds:height - 1, w: w, h: 2, scaleFactor: scale);
 		};
 
 		return app;

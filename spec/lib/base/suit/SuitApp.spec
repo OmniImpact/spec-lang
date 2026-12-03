@@ -14,10 +14,11 @@ Class is SuitApp{
 		['base', 'sys', 'thread', ThreadScope],
 		['base', 'sys', 'thread', Task],
 		['base', 'struct', Array],
+		['base', 'fabric', DrawContext],
 		['base', 'fabric', 'svg', [SvgRenderer, SvgBitmap]],
-		['base', 'suit', [SuitWindow, SuitCanvas, InputEvent, KeyCode, KeyMod]],
+		['base', 'suit', [SuitWindow, SuitCanvas, InputEvent, KeyCode, KeyMod, Theme]],
 		['base', 'suit', [FocusNav, InputQueue, LayerBuffer, LayerCompositor]],
-		['base', 'suit', 'layout', [Node, Scale]],
+		['base', 'suit', 'layout', [Node, Rect, Constraints, Scale]],
 		['base', 'scrap', [MenuBar, Dialog]]
 	];
 
@@ -39,6 +40,8 @@ Class is SuitApp{
 	InputQueue is inputQueue: InputQueue();
 
 	Function is onInput: local Function(InputEvent is ev){};
+	Function is onBeforeRenderUi: local Function(Int is _w, Int is _h, Float is _scale){};
+	Function is onAfterArrangeUi: local Function(DrawContext is _ctx, Int is _w, Int is _h, Float is _scale){};
 	Function is onRenderUi: local Function(SuitCanvas is canvas, Int is w, Int is h, Float is scale){};
 	Function is onRenderVulkan: local Function(LayerBuffer is layer, Int is w, Int is h, Int is nowMs){};
 	Function is onRenderOverlay: local Function(SuitCanvas is canvas, Int is w, Int is h, Float is fps, Int is frameUs){};
@@ -54,8 +57,12 @@ Class is SuitApp{
 	local Int is targetW: 1024;
 	local Int is targetH: 680;
 	local Float is targetScale: 1.0;
-	local Any is rootRef: Mem:addrToObj(addr: 0);
+	local Node is rootNode: Node();
+	local Boolean is hasRoot: false;
+	local Theme is activeTheme: Theme();
+	local Boolean is hasTheme: false;
 	local Any is menuBarRef: Mem:addrToObj(addr: 0);
+	local DrawContext is defaultDrawCtx: DrawContext(canvas: SuitCanvas:EMPTY);
 	local Array of Dialog is dialogs: Array();
 	local Float is appliedScale: 0.0;
 	local Int is targetCursor: 0;
@@ -98,13 +105,58 @@ Class is SuitApp{
 		:compositor: LayerCompositor();
 		:inputQueue: InputQueue();
 		:stateLock: SpinLock:init();
+		:onInput: local Function(InputEvent is ev){
+			:dispatchRootInput(ev: ev);
+		};
+		:onRenderUi: local Function(SuitCanvas is canvas, Int is w, Int is h, Float is scale){
+			:renderDefaultUi(canvas: canvas, w: w, h: h, scale: scale);
+		};
+	}
+
+	## Dispatches [ev] to the attached root [Node] (overlays first) and requests a UI redraw if handled.
+	Function of Boolean is dispatchRootInput(InputEvent is ev){
+		if({ !:hasRoot }, { return false; });
+		if({ :rootNode:onOverlayEvent(ev: ev) || :rootNode:onEvent(ev: ev) }, {
+			:requestUiRedraw();
+			return true;
+		});
+		return false;
+	}
+
+	## Default Layer 1 UI pass: syncs [MenuBar] viewport, paints [Theme] background, measures/arranges/paints root & overlays.
+	Function is renderDefaultUi(SuitCanvas is canvas, Int is w, Int is h, Float is scale){
+		if({ Mem:objToAddr(obj: :menuBarRef) >= 4096 }, {
+			local MenuBar is mb: :menuBarRef as MenuBar;
+			mb:viewportW: w;
+			mb:viewportH: h;
+		});
+		:onBeforeRenderUi(w, h, scale);
+		:defaultDrawCtx:rebind(canvas: canvas);
+		if({ :hasTheme }, {
+			:activeTheme:background:render(ctx: :defaultDrawCtx, x: 0, y: 0, w: w, h: h, scaleFactor: scale);
+		});
+		if({ :hasRoot }, {
+			:rootNode:measure(c: Constraints(minW: w, maxW: w, minH: h, maxH: h));
+			:rootNode:arrange(bounds: Rect(x: 0, y: 0, width: w, height: h));
+			:onAfterArrangeUi(:defaultDrawCtx, w, h, scale);
+			:rootNode:paint(ctx: :defaultDrawCtx);
+			:rootNode:paintOverlay(ctx: :defaultDrawCtx);
+		});
 	}
 
 	## Attaches a root [Node] whose DPI [Scale] is managed automatically by [SuitApp]
 	## (keeping `ThemeSizes:uiScaleFactor = 1.0` as the user zoom multiplier).
 	Function is setRoot(Node is root){
-		:rootRef: Mem:addrToObj(addr: Mem:objToAddr(obj: root));
+		:rootNode: root;
+		:hasRoot: true;
 		:appliedScale: 0.0;
+		:requestUiRedraw();
+	}
+
+	## Registers the active [Theme] used by [renderDefaultUi] to paint the window background.
+	Function is setTheme(Theme is theme){
+		:activeTheme: theme;
+		:hasTheme: true;
 		:requestUiRedraw();
 	}
 
@@ -172,14 +224,13 @@ Class is SuitApp{
 			while({ i < batch:length() }, {
 				local InputEvent is ev: batch:get(index: i, default: InputEvent:None);
 				local Boolean is overlayWasOpen: false;
-				if({ Mem:objToAddr(obj: :rootRef) >= 4096 }, {
-					local Node is rnPre: :rootRef as Node;
-					overlayWasOpen: rnPre:hasOpenOverlay();
+				if({ :hasRoot }, {
+					overlayWasOpen: :rootNode:hasOpenOverlay();
 					if({ !overlayWasOpen }, {
 						Conditional:match(on: ev, when: [
 							InputEvent:PointerButton: local Function(Int is button, Boolean is pressed, Int is x, Int is y){
 								if({ :keyboardNav && pressed && (button == 1 || button == 272) }, {
-									if({ FocusNav:shared:syncClick(root: rnPre, x: x, y: y) }, { :requestUiRedraw(); });
+									if({ FocusNav:shared:syncClick(root: :rootNode, x: x, y: y) }, { :requestUiRedraw(); });
 								});
 							},
 							else: {}
@@ -187,14 +238,13 @@ Class is SuitApp{
 					});
 				});
 				:onInput(ev);
-				if({ Mem:objToAddr(obj: :rootRef) >= 4096 }, {
-					local Node is rnNav: :rootRef as Node;
+				if({ :hasRoot }, {
 					Conditional:match(on: ev, when: [
 						InputEvent:PointerEnter: local Function(Boolean is entered, Int is x, Int is y){
 							local Int is curShape: 0;
 							if({ entered }, {
-								curShape: rnNav:cursorOverlayAt(x: x, y: y);
-								if({ curShape == 0 }, { curShape: rnNav:cursorAt(x: x, y: y); });
+								curShape: :rootNode:cursorOverlayAt(x: x, y: y);
+								if({ curShape == 0 }, { curShape: :rootNode:cursorAt(x: x, y: y); });
 							});
 							:stateLock:lock();
 							:targetCursor: curShape;
@@ -202,15 +252,15 @@ Class is SuitApp{
 							:stateLock:unlock();
 						},
 						InputEvent:PointerMotion: local Function(Int is x, Int is y){
-							local Int is curShape: rnNav:cursorOverlayAt(x: x, y: y);
-							if({ curShape == 0 }, { curShape: rnNav:cursorAt(x: x, y: y); });
+							local Int is curShape: :rootNode:cursorOverlayAt(x: x, y: y);
+							if({ curShape == 0 }, { curShape: :rootNode:cursorAt(x: x, y: y); });
 							:stateLock:lock();
 							:targetCursor: curShape;
 							:stateLock:unlock();
 						},
 						InputEvent:Key: local Function(Int is key, Boolean is pressed, Int is mods){
 							if({ :keyboardNav && pressed && key == KeyCode:TAB }, {
-								if({ FocusNav:shared:stepTab(root: rnNav, reverse: KeyMod:hasShift(mods: mods)) }, {
+								if({ FocusNav:shared:stepTab(root: :rootNode, reverse: KeyMod:hasShift(mods: mods)) }, {
 									:requestUiRedraw();
 								});
 							});
@@ -238,10 +288,9 @@ Class is SuitApp{
 			:stateLock:unlock();
 
 			if({ dirty && w > 0 && h > 0 }, {
-				if({ Mem:objToAddr(obj: :rootRef) >= 4096 && sc != :appliedScale }, {
+				if({ :hasRoot && sc != :appliedScale }, {
 					:appliedScale: sc;
-					local Node is rn: :rootRef as Node;
-					rn:setScale(scale: Scale(factor: sc));
+					:rootNode:setScale(scale: Scale(factor: sc));
 				});
 				local Int is t0: Time:monotonicUs();
 				local SuitCanvas is back: :compositor:uiLayer:acquireBack(width: w, height: h);
@@ -249,9 +298,8 @@ Class is SuitApp{
 				local Int is gen: :compositor:uiLayer:publish(x: 0, y: 0);
 				local Int is elapsedUs: Time:monotonicUs() - t0;
 				local Boolean is animating: false;
-				if({ Mem:objToAddr(obj: :rootRef) >= 4096 }, {
-					local Node is rnAnim: :rootRef as Node;
-					animating: rnAnim:stepAnimations(nowMs: Time:monotonicMs());
+				if({ :hasRoot }, {
+					animating: :rootNode:stepAnimations(nowMs: Time:monotonicMs());
 				});
 				:stateLock:lock();
 				:uiRenderUs: elapsedUs;
