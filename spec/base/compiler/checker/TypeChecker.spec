@@ -5839,6 +5839,9 @@ Class is TypeChecker{
 			return;
 		});
 		local [Parameter] is params: superM:params;
+		if({ :currentMethodName == ContractMethod:INIT:value() && params:length() == 1 && params:get(index: 0):isVariadic && params:get(index: 0):paramType:name == 'Map' }, {
+			:unassignedFields: Map();
+		});
 
 		if({ args:length() > params:length() }, {
 			:addError(line: line, msg: :errText:errForwardArgCountMismatch(method: :currentMethodName, parentMethod: superM:name, passed: args:length(), accepted: params:length()));

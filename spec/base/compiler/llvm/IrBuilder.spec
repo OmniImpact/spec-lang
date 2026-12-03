@@ -4908,10 +4908,6 @@ Class is IrBuilder{
 							:emitClaimPool(val: fDst);
 						});
 						:terminate(inst: IrInst:Ret(hasVal: true, val: fDst, ty: fRetTy));
-					}, {
-						:emitReleaseOwnedLocals();
-						:emitPoolExit();
-						:terminate(inst: IrInst:Ret(hasVal: false, val: '', ty: IrType:Void));
 					});
 				});
 			},
@@ -6870,29 +6866,52 @@ Class is IrBuilder{
 					argTypes:push(item: IrType:Ptr);
 					argVals:push(item: :lowerExpr(expr: arrExpr));
 				}, {
-					local Map of String to Boolean is fixedNames: Map();
-					times(count: pi, worker: local Function(Int is fni){
-						fixedNames:set(key: params:get(index: fni):name, value: true);
-					});
-					local [Expression] is vKeys: [];
-					local [Expression] is vVals: [];
-					times(count: callArgs:length(), worker: local Function(Int is vi){
-						local NamedArg is vna: callArgs:get(index: vi);
-						if({ vna:name != '' && !fixedNames:has(key: vna:name) }, {
-							local Expression is kExpr: Expression:StringLit(value: vna:name);
-							kExpr:setSemType(st: SemTypes:STRING);
-							vKeys:push(item: kExpr);
-							vVals:push(item: vna:value);
+					local Boolean is directMapForward: false;
+					if({ callArgs:length() == pi + 1 }, {
+						local NamedArg is lastNa: callArgs:get(index: pi);
+						if({ lastNa:name == '' || lastNa:name == p:name }, {
+							local SemType is lSem: lastNa:value:getSemType();
+							local Boolean is isMapExpr: lSem:isMap() || :isMapRecvType(specType: lSem:baseName());
+							if({ !isMapExpr }, {
+								match(on: lastNa:value, when: [
+									Expression:Ident: local Function(String is idName){
+										isMapExpr: :isMapRecvType(specType: :localSpecTypes:get(key: idName, default: ''));
+									},
+									else: {}
+								]);
+							});
+							if({ isMapExpr }, {
+								directMapForward: true;
+								argTypes:push(item: IrType:Ptr);
+								argVals:push(item: :lowerExpr(expr: lastNa:value));
+							});
 						});
 					});
-					local Expression is mapExpr: Expression:MapLit(keys: vKeys, values: vVals);
-					# The collection is typed by the variadic parameter's own
-					# declaration: a `Map of String to Int` collector stores
-					# plain values (no retention of raw bits), and an Any-valued
-					# one retains — the kinds follow the declaration.
-					mapExpr:setSemType(st: SemTypes:fromAstType(t: p:paramType));
-					argTypes:push(item: IrType:Ptr);
-					argVals:push(item: :lowerExpr(expr: mapExpr));
+					if({ !directMapForward }, {
+						local Map of String to Boolean is fixedNames: Map();
+						times(count: pi, worker: local Function(Int is fni){
+							fixedNames:set(key: params:get(index: fni):name, value: true);
+						});
+						local [Expression] is vKeys: [];
+						local [Expression] is vVals: [];
+						times(count: callArgs:length(), worker: local Function(Int is vi){
+							local NamedArg is vna: callArgs:get(index: vi);
+							if({ vna:name != '' && !fixedNames:has(key: vna:name) }, {
+								local Expression is kExpr: Expression:StringLit(value: vna:name);
+								kExpr:setSemType(st: SemTypes:STRING);
+								vKeys:push(item: kExpr);
+								vVals:push(item: vna:value);
+							});
+						});
+						local Expression is mapExpr: Expression:MapLit(keys: vKeys, values: vVals);
+						# The collection is typed by the variadic parameter's own
+						# declaration: a `Map of String to Int` collector stores
+						# plain values (no retention of raw bits), and an Any-valued
+						# one retains — the kinds follow the declaration.
+						mapExpr:setSemType(st: SemTypes:fromAstType(t: p:paramType));
+						argTypes:push(item: IrType:Ptr);
+						argVals:push(item: :lowerExpr(expr: mapExpr));
+					});
 				});
 				pi++;
 			}, {

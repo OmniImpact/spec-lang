@@ -32,7 +32,7 @@ Strictly typed, class-based, never-null, tab-indented, self-hosted (`spec/base/c
 - **Syntax**: `<modifiers> <Type> is <name>`.
   - Class: `Class of Parent1, Parent2 is Name of T { ... }` (`of` before name = parents; `of` after name = generics).
   - Field/local: `local Int is count: 0;` (uninitialized fields must be set in `init`; `[T]` auto-initializes to `[]`).
-  - Default `init`: omitting `init` inherits `Class:init(Map of String to Any is *args)`, which auto-assigns named arguments matching field names & types (`Issue(line: 42, message: 'err')`). Declaring `replace Function is init(...)` replaces it and requires explicit `:field: param;` assignments.
+  - Default & merged `init`: omitting `init` inherits `Class:init(Map of String to Any is *args)`, which auto-assigns named arguments matching field names & types (`Issue(line: 42, message: 'err')`). Use `merge Function is init(Map of String to Any is *args){ (args); ... }` to keep auto-assignment and run post-init setup; use `replace Function is init(...)` for strict typed constructors with explicit `:field: param;` assignments.
   - Method: `replace Function of Ret is name(Type is param: defaultVal){ ... }`. Single/trailing expression before `}` auto-returns and may omit `;` (parenthesized `||` at block start needs explicit `return`).
   - **Typed loader metadata** (use `[[String]]`, not `Array of Array of String`):
     - `replace [String] is namespace: ['pkg', 'sub'];`

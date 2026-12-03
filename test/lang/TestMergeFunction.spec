@@ -48,6 +48,14 @@ Class of SpecUnitTest is TestMergeFunction{
 		local ChildLogger is asChild: GrandLogger:init(tag: 'c');
 		Assert:areEqualInt(103, asChild:add(a: 1, b: 2));
 	}
+
+	Function is testMergeInitPreservesClassAutoAssignment(){
+		local AutoInitWithHook is box: AutoInitWithHook(line: 42, isWarning: true, message: 'tab');
+		Assert:areEqualInt(42, box:line);
+		Assert:isTrue(box:isWarning);
+		Assert:areEqualString('tab', box:message);
+		Assert:isTrue(box:ready);
+	}
 }
 
 Class is LoggerBase{
@@ -90,5 +98,21 @@ Class of ChildLogger is GrandLogger{
 	# merge init: chains the parent constructor.
 	merge Function is init(String is tag){
 		(tag);
+	}
+}
+
+Class is AutoInitWithHook{
+	merge [[String]] is using: [
+		['base', 'struct', Map]
+	];
+
+	Int is line: 0;
+	Boolean is isWarning: false;
+	String is message;
+	Boolean is ready: false;
+
+	merge Function is init(Map of String to Any is *args){
+		(args);
+		:ready: true;
 	}
 }

@@ -244,7 +244,27 @@ Class is Issue{
 local Issue is issue: Issue(line: 42, isWarning: false, message: 'Tab indentation required');
 ```
 
-When custom setup, validation, or blocking the default initializer is needed, override with `replace Function is init(...)` and assign shadowed fields explicitly via the `:` receiver shorthand:
+To keep `Class:init`'s named-argument auto-assignment while adding post-initialization logic, use `merge Function is init(Map of String to Any is *args)` and forward `(args);`:
+
+```spec
+Class is Issue{
+	merge [[String]] is using: [
+		['base', 'struct', Map]
+	];
+
+	Int is line: 0;
+	Boolean is isWarning: false;
+	String is message: '';
+	Boolean is validated: false;
+
+	merge Function is init(Map of String to Any is *args){
+		(args);
+		:validated: true;
+	}
+}
+```
+
+When strict positional/named parameter typing or blocking the default initializer is needed, override with `replace Function is init(...)` and assign shadowed fields explicitly via the `:` receiver shorthand:
 
 ```spec
 Class is Issue{

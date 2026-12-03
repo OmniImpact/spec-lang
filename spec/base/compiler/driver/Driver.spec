@@ -175,7 +175,7 @@ Class is Driver{
 				local Member is m: c:members:get(index: mi);
 				if({ m:name == 'init' && m:kind == MemberKind:METHOD && m:params:length() == 1 }, {
 					local Parameter is p: m:params:get(index: 0);
-					if({ p:paramType:name == 'Map' }, {
+					if({ p:paramType:name == 'Map' && !p:isVariadic }, {
 						entryName: c:name;
 						entryClassInfo: c;
 					});
