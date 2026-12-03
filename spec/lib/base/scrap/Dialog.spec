@@ -289,6 +289,10 @@ Class is Dialog{
 				if({ :hasContent }, {
 					:tipOverlay:onOverlayEvent(ev: ev) || :content:onOverlayEvent(ev: ev) || :content:onEvent(ev: ev);
 					:isDirty: true;
+					if({ !:open:current() }, {
+						:closeWindow();
+						return true;
+					});
 				});
 			});
 		});

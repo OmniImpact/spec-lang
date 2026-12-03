@@ -462,6 +462,7 @@ Class of BaseView is EditorView{
 				handled: root:onOverlayEvent(ev: ev) || root:onEvent(ev: ev);
 			});
 			if({ handled }, {
+				app:markInputHandled();
 				:vm:refreshMenuStates();
 				app:requestUiRedraw();
 			});

@@ -1745,7 +1745,7 @@ Class of Node is TextView{
 		});
 		if({ pe:kind == 5 && :focused && !:readOnly:current() }, {
 			if({ (pe:mods & 2) != 0 || (pe:mods & 4) != 0 || (pe:mods & 8) != 0 }, { return false; });
-			if({ pe:codepoint <= 0 }, { return false; });
+			if({ pe:codepoint < 32 }, { return false; });
 			local String is ch: String:fromCodePoint(code: pe:codepoint);
 			if({ ch == '' }, { return false; });
 			local Int is editKind: if({ :hasNonEmptySelection() }, { 0 }, { 1 });

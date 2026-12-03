@@ -5,9 +5,11 @@
 Class of SpecUnitTest is TestSuitClipboard{
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, as Assert()]],
+		['base', 'struct', Array],
 		['base', 'signal', TextEmitter],
-		['base', 'suit', [SuitClipboard, InputEvent, KeyCode, KeyMod]],
-		['base', 'scrap', [TextInput, TextArea]],
+		['base', 'suit', [SuitApp, SuitClipboard, InputEvent, KeyCode, KeyMod]],
+		['base', 'suit', 'layout', Column],
+		['base', 'scrap', [MenuBar, MenuEntry, TextInput, TextArea]],
 		['base', 'wardrobe', CodeEditorView]
 	];
 
@@ -50,6 +52,40 @@ Class of SpecUnitTest is TestSuitClipboard{
 		ti2:setFocused(next: true);
 		ti2:onEvent(ev: InputEvent:Key(key: 118, pressed: true, mods: KeyMod:CTRL));
 		Assert:areEqualString('from os', ti2:text);
+
+		sc:osWrite: prevWrite;
+		sc:osRead: prevRead;
+	}
+
+	Function is testSinglePasteWithMenuBarAndSuitApp(){
+		local SuitApp is app: SuitApp(width: 400, height: 300);
+		local SuitClipboard is sc: SuitClipboard:shared;
+		local Function is prevWrite: sc:osWrite;
+		local Function of String is prevRead: sc:osRead;
+		sc:osWrite: local Function(String is _txt){};
+		sc:osRead: local Function of String(){ return 'once'; };
+
+		local TextEmitter is edText: TextEmitter(initial: '');
+		local CodeEditorView is ed: CodeEditorView(text: edText);
+		ed:setFocused(next: true);
+
+		local MenuEntry is pasteEntry: MenuEntry(
+			label: 'Paste',
+			shortcut: 'Ctrl+V',
+			enabled: true,
+			onSelect: local Function(){ ed:pasteText(); }
+		);
+		local MenuBar is mb: MenuBar(menus: Array([
+			MenuEntry(label: 'Edit', children: Array([pasteEntry]))
+		]));
+		local Column is root: Column(children: Array([mb, ed]));
+		app:setRoot(root: root);
+		app:setMenuBar(menuBar: mb);
+
+		app:inputQueue:push(ev: InputEvent:Key(key: 118, pressed: true, mods: KeyMod:CTRL));
+		app:runHeadless(durationMs: 60);
+
+		Assert:areEqualString('once', edText:current());
 
 		sc:osWrite: prevWrite;
 		sc:osRead: prevRead;

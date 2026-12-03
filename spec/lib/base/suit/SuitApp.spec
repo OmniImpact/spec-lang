@@ -10,6 +10,7 @@ Class is SuitApp{
 		['base', 'sys', as Conditional()],
 		['base', 'sys', as Time()],
 		['base', 'sys', SpinLock],
+		['base', 'sys', as Thread()],
 		['base', 'sys', 'thread', [ThreadScope, Task, ReadOnly, Channel]],
 		['base', 'struct', Array],
 		['base', 'fabric', DrawContext],
@@ -71,6 +72,10 @@ Class is SuitApp{
 	local Boolean is cursorDirty: true;
 	local Int is uiRenderUs: 0;
 	local Int is uiRenderGen: 0;
+	local Int is windowThreadId: 0;
+	local SuitWindow is activeWin: SuitWindow();
+	local Boolean is hasActiveWin: false;
+	local Boolean is inputConsumed: false;
 
 	## Initializes a new [SuitApp] instance with [title], [width], [height], [minWidth], ....
 	replace Function is init(
@@ -124,10 +129,17 @@ Class is SuitApp{
 		};
 	}
 
+	## Marks the current input event as consumed by an application-level `onInput` handler
+	## so [SuitApp] does not re-dispatch it to [MenuBar] shortcuts.
+	Function is markInputHandled(){
+		:inputConsumed: true;
+	}
+
 	## Dispatches [ev] to the attached root [Node] (overlays first) and requests a UI redraw if handled.
 	Function of Boolean is dispatchRootInput(InputEvent is ev){
 		if({ !:hasRoot }, { return false; });
 		if({ :rootNode:onOverlayEvent(ev: ev) || :rootNode:onEvent(ev: ev) }, {
+			:inputConsumed: true;
 			:requestUiRedraw();
 			return true;
 		});
@@ -248,6 +260,7 @@ Class is SuitApp{
 						]);
 					});
 				});
+				:inputConsumed: false;
 				:onInput(ev);
 				if({ :hasRoot }, {
 					Conditional:match(on: ev, when: [
@@ -275,7 +288,8 @@ Class is SuitApp{
 									:requestUiRedraw();
 								});
 							});
-							if({ :keyboardNav && pressed && :hasMenuBar && (KeyMod:hasCtrl(mods: mods) || KeyMod:hasAlt(mods: mods) || KeyMod:hasSuper(mods: mods)) }, {
+							local Boolean is menuAlreadyHandled: if({ pressed && :hasMenuBar }, { :activeMenuBar:consumeHandledInOnEvent() }, { false });
+							if({ !:inputConsumed && !menuAlreadyHandled && :keyboardNav && pressed && :hasMenuBar && (KeyMod:hasCtrl(mods: mods) || KeyMod:hasAlt(mods: mods) || KeyMod:hasSuper(mods: mods)) }, {
 								if({ :activeMenuBar:handleShortcut(key: key, mods: mods) }, {
 									:requestUiRedraw();
 								});
@@ -332,12 +346,19 @@ Class is SuitApp{
 	## Runs the full windowed loop: main thread handles OS events + composition/present,
 	## secondary UI thread handles [InputQueue] + Layer 1 rendering.
 	Function is setClipboard(String is text){
+		if({ :hasActiveWin && Thread:currentId() == :windowThreadId }, {
+			:activeWin:setClipboard(text: text);
+			return;
+		});
 		:clipWriteCh:send(item: text);
 	}
 
 	## Returns the current OS clipboard text from the window thread without locking.
 	Function of String is getClipboard(){
 		if({ !:isRunning() }, { return ''; });
+		if({ :hasActiveWin && Thread:currentId() == :windowThreadId }, {
+			return :activeWin:getClipboard();
+		});
 		:clipReqCh:send(item: true);
 		while({ :isRunning() }, {
 			local String is got: :clipRespCh:tryReceive(default: '__CLIP_NONE__');
@@ -357,6 +378,9 @@ Class is SuitApp{
 			useVulkan: :useVulkan
 		);
 		if({ !win:open() }, { return; });
+		:windowThreadId: Thread:currentId();
+		:activeWin: win;
+		:hasActiveWin: true;
 		if({ :interceptClose }, { win:setInterceptClose(enabled: true); });
 		if({ :screenWidthRatio > 0.0 || :screenHeightRatio > 0.0 }, {
 			local Int is sw: win:screenWidth();
@@ -538,6 +562,8 @@ Class is SuitApp{
 		});
 		presentCanvas:dispose();
 		:compositor:dispose();
+		:hasActiveWin: false;
+		:windowThreadId: 0;
 		win:close();
 	}
 

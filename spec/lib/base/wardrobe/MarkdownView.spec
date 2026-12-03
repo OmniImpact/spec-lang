@@ -263,9 +263,6 @@ Class of Node is MarkdownView{
 			showGutterBackground: BoolEmitter(initial: false),
 			tintColorEmoji: :tintColorEmoji,
 			defaultContextMenu: true,
-			onClipboardWrite: local Function(String is txt){
-				TextEditUtil:shared:writeClipboard(text: txt);
-			},
 			padPt: 1.0,
 			lineGapPt: 2.0
 		);
@@ -521,9 +518,6 @@ Class of Node is MarkdownView{
 			showBackground: BoolEmitter(initial: false),
 			showGutterBackground: BoolEmitter(initial: false),
 			defaultContextMenu: true,
-			onClipboardWrite: local Function(String is txt){
-				TextEditUtil:shared:writeClipboard(text: txt);
-			},
 			padPt: 0.0,
 			lineGapPt: :markdownTheme:codeLineGapPt
 		);

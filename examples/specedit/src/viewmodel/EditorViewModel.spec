@@ -1050,22 +1050,6 @@ Class of BaseViewModel is EditorViewModel{
 			return true;
 		});
 		if({ key == 113 || key == 81 }, { :requestQuit(); return true; });
-		if({ key == 99 || key == 67 }, {
-			if({ :hasOpenDocument() }, { :requestCopy(); });
-			return true;
-		});
-		if({ key == 120 || key == 88 }, {
-			if({ :hasOpenDocument() }, { :requestCut(); });
-			return true;
-		});
-		if({ key == 118 || key == 86 }, {
-			if({ :hasOpenDocument() }, { :requestPaste(); });
-			return true;
-		});
-		if({ key == 97 || key == 65 }, {
-			if({ :hasOpenDocument() }, { :requestSelectAll(); });
-			return true;
-		});
 		return false;
 	}
 }

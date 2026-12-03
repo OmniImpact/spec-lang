@@ -48,6 +48,16 @@ Class of Node is MenuBar{
 	local Array of Boolean is osMenuLastEnabled: Array();
 	local String is osMenuSig: '';
 	local Boolean is osMenuDirty: true;
+	local Boolean is handledInOnEvent: false;
+
+	## Returns `true` (and resets the flag) if [onEvent] already dispatched a shortcut for the current key event.
+	Function of Boolean is consumeHandledInOnEvent(){
+		if({ :handledInOnEvent }, {
+			:handledInOnEvent: false;
+			return true;
+		});
+		return false;
+	}
 
 	## Initializes a new [MenuBar] instance with [menus].
 	replace Function is init(
@@ -1046,7 +1056,10 @@ Class of Node is MenuBar{
 			});
 		});
 		if({ pe:kind == 4 && pe:pressed }, {
-			if({ :handleShortcut(key: pe:key, mods: pe:mods) }, { return true; });
+			if({ :handleShortcut(key: pe:key, mods: pe:mods) }, {
+				:handledInOnEvent: true;
+				return true;
+			});
 		});
 		return false;
 	}
