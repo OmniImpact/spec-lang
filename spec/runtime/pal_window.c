@@ -2393,7 +2393,9 @@ long long spec_pal_window_set_size(long long handle, long long width, long long 
         _wl_display_roundtrip(w->display);
     } else if (w->configured && !w->use_vulkan && w->buffer) {
         _spec_surface_present(w);
+        _wl_display_roundtrip(w->display);
     }
+    w->requested_guard = 0;
     _wl_display_flush(w->display);
     return 1;
 }
