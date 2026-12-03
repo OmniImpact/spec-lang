@@ -1,13 +1,13 @@
 # `base:iterator`
 
-Decoupled iteration protocol driven by `base:sys:Loops:run`.
+Decoupled iteration protocols used by [`Loops`](../sys/Loops.spec) (`while`, `each`, `range`, `repeat`, `until`) to keep loop bodies composable and unblockable.
+
+> Related guides: [Control Flow (`base:sys`)](../sys/README.md) · [Collections (`base:struct`)](../struct/README.md) · [Symbol Guides (`DOCS.md`)](DOCS.md)
+
+---
 
 ## Key Types
 
-- `Loop` — base class implementing `evaluate() -> Boolean` and `iteration(LoopControl is control) -> Boolean`.
-- `LoopControl` — non-blocking halt (`stop()`, `isStopped()`) and completion callback (`complete()`).
-- `LoopCallback` — completion callback holder.
-
-## Example & Use Cases
-
-Use when an iterative algorithm or background stepper needs external cancellation (`stop()`) and completion hooks rather than an inline `while` loop.
+- [`Loop`](Loop.spec) — Base iteration provider (`evaluate()`, `iteration(control:)`).
+- [`LoopControl`](LoopControl.spec) — Loop state controller (`break`, `continue`, iteration count).
+- [`LoopCallback`](LoopCallback.spec) — Callback-driven loop adapter.

@@ -16,6 +16,7 @@ Class of Node is ProgressBar{
 	String is label: '';
 	Boolean is indeterminate: false;
 	Float is minWidthPt: 160.0;
+	Float is maxWidthPt: 0.0;
 	Float is heightPt: 14.0;
 
 	local Float is animPhase: 0.0;
@@ -28,6 +29,7 @@ Class of Node is ProgressBar{
 		String is label: '',
 		Boolean is indeterminate: false,
 		Float is minWidthPt: 160.0,
+		Float is maxWidthPt: 0.0,
 		Float is heightPt: 14.0,
 		String is tooltip: ''
 	){
@@ -37,6 +39,7 @@ Class of Node is ProgressBar{
 		:label: label;
 		:indeterminate: indeterminate;
 		:minWidthPt: minWidthPt;
+		:maxWidthPt: maxWidthPt;
 		:heightPt: heightPt;
 		:tooltip: tooltip;
 		:anim:offsetX:stop(snapVal: :value);
@@ -77,7 +80,13 @@ Class of Node is ProgressBar{
 
 	replace Function of Size is onMeasure(Constraints is c){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
-		local Int is w: if({ c:isBoundedW() }, { c:maxW }, { :px(pt: :minWidthPt * uiSf) });
+		local Int is maxPx: if({ :maxWidthPt > 0.0 }, { :px(pt: :maxWidthPt * uiSf) }, { c:maxW });
+		local Int is w: if({ c:isBoundedW() }, {
+			if({ c:maxW < maxPx }, { c:maxW }, { maxPx })
+		}, {
+			local Int is mw: :px(pt: :minWidthPt * uiSf);
+			if({ :maxWidthPt > 0.0 && mw > maxPx }, { maxPx }, { mw })
+		});
 		local Int is h: :px(pt: :heightPt * uiSf);
 		if({ :showPercent || :showLabel }, {
 			local Int is minH: :px(pt: :activeTheme:sizes:baseTextPt * uiSf) + 6;

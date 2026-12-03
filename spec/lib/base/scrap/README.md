@@ -1,15 +1,27 @@
 # `base:scrap`
 
-Composable desktop GUI widget library built on `base:suit` and `base:fabric`.
+Composable, theme-driven desktop UI widgets built on `base:suit` and `base:suit:layout`.
+
+> Related guides: [Suit2 Runtime (`base:suit`)](../suit/README.md) · [Layout (`base:suit:layout`)](../suit/layout/README.md) · [Composite Views (`base:wardrobe`)](../wardrobe/README.md) · [Symbol Guides (`DOCS.md`)](DOCS.md)
+
+---
 
 ## Key Types
 
-- **Core Controls**: `Button`, `Label`, `Icon`, `ImageSvg`, `Badge`, `Switch`, `Checkbox`, `RadioButton`, `RadioGroup`, `Slider`, `Spinner`, `ProgressBar`.
-- **Text & Input**: `TextInput`, `DecoratedTextInput`, `NumberInput`, `TextArea`, `TextCursor`, `TextEditOp`, `TextEditUtil`, `UndoHistory`.
-- **Containers & Navigation**: `Panel`, `Bar`, `ScrollView`, `TabBar`, `TabContainer`, `Accordion`, `Dialog`, `DialogButton`, `Tooltip`.
-- **Menus & Pickers**: `MenuBar`, `MenuEntry`, `MenuEntryKind`, `MenuContext`, `MenuDropdown`, `SelectDropdown`, `ColorSelector`, `ColorDropdown`, `ColorSwatchDropdown`, `DateSelector`, `DateDropdown`, `TimeSelector`, `TimeDropdown`.
-- **Drag/Drop & 3D**: `Draggable`, `DropTarget`, `DragDropState`, `Gripper`, `VulkanViewport`.
+### Text, Display & Actions
+- [`Label`](Label.spec) — Single-line or word-wrapped themed text (`TextStyle` or `sizeMultiplier` + `bold` / `muted`).
+- [`Button`](Button.spec) — Clickable button with hover/press animations, compact mode, close button, and drag payload support.
+- [`Badge`](Badge.spec), [`Icon`](Icon.spec), [`ImageSvg`](ImageSvg.spec), [`Line`](Line.spec), [`Triangle`](Triangle.spec), [`Tooltip`](Tooltip.spec).
+- [`ProgressBar`](ProgressBar.spec) — Determinate and `indeterminate` progress indicator.
 
-## Use Cases
+### Inputs & Selectors
+- [`TextInput`](TextInput.spec), [`DecoratedTextInput`](DecoratedTextInput.spec), [`TextArea`](TextArea.spec), [`NumberInput`](NumberInput.spec) — Single-line and multi-line editable text with [`TextCursor`](TextCursor.spec), [`UndoHistory`](UndoHistory.spec), and [`TextEditUtil`](TextEditUtil.spec).
+- [`Checkbox`](Checkbox.spec), [`Switch`](Switch.spec), [`RadioButton`](RadioButton.spec), [`RadioGroup`](RadioGroup.spec), [`Slider`](Slider.spec), [`Spinner`](Spinner.spec).
+- [`SelectDropdown`](SelectDropdown.spec), [`ColorDropdown`](ColorDropdown.spec), [`ColorSwatchDropdown`](ColorSwatchDropdown.spec), [`DateDropdown`](DateDropdown.spec), [`TimeDropdown`](TimeDropdown.spec).
 
-Compose widgets inside `base:suit:layout` containers (`Column`, `Row`, `NavStack`) and `Dialog` windows, keeping sections in small `local Function of Node` builders.
+### Containers, Menus, Dialogs & Scroll
+- [`Panel`](Panel.spec), [`Section`](Section.spec), [`SectionH`](SectionH.spec), [`SectionV`](SectionV.spec), [`Accordion`](Accordion.spec), [`Bar`](Bar.spec).
+- [`ScrollView`](ScrollView.spec) — Smooth-scrolling viewport with end-caps and jump buttons.
+- [`MenuBar`](MenuBar.spec), [`MenuContext`](MenuContext.spec), [`MenuDropdown`](MenuDropdown.spec), [`MenuEntry`](MenuEntry.spec), [`MenuEntryKind`](MenuEntryKind.spec).
+- [`Dialog`](Dialog.spec), [`DialogButton`](DialogButton.spec), [`TabBar`](TabBar.spec), [`TabContainer`](TabContainer.spec), [`TabEdge`](TabEdge.spec).
+- [`Draggable`](Draggable.spec), [`DropTarget`](DropTarget.spec), [`Gripper`](Gripper.spec), [`VulkanViewport`](VulkanViewport.spec).

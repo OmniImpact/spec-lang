@@ -22,6 +22,7 @@ Class of Node is TextInput{
 	Int is scrollX: 0;
 	Boolean is focused: false;
 	Boolean is hovered: false;
+	Boolean is enabled: true;
 	Boolean is clearable: false;
 	Boolean is borderless: false;
 	Boolean is borderEffect: true;
@@ -51,6 +52,7 @@ Class of Node is TextInput{
 		Boolean is borderless: false,
 		Boolean is borderEffect: true,
 		Boolean is submitOnBlur: false,
+		Boolean is enabled: true,
 		Float is minWidthPt: 0.0,
 		Float is heightPt: 0.0,
 		String is tooltip: '',
@@ -66,6 +68,7 @@ Class of Node is TextInput{
 		:borderless: borderless;
 		:borderEffect: borderEffect;
 		:submitOnBlur: submitOnBlur;
+		:enabled: enabled;
 		:minWidthPt: minWidthPt;
 		:heightPt: heightPt;
 		:tooltip: tooltip;
@@ -123,7 +126,18 @@ Class of Node is TextInput{
 		:caretVisible: :caret:visibleBlink;
 	}
 
-	replace Function of Boolean is canFocus(){ return true; }
+	replace Function of Boolean is canFocus(){ return :enabled; }
+
+	Function is setEnabled(Boolean is next){
+		if({ :enabled != next }, {
+			:enabled: next;
+			if({ !next }, {
+				:focused: false;
+				:hovered: false;
+			});
+			:markLayoutDirty();
+		});
+	}
 	replace Function of Boolean is isFocused(){ return :focused; }
 
 	replace Function is setFocused(Boolean is next){
@@ -378,6 +392,7 @@ Class of Node is TextInput{
 	}
 
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
+		if({ !:enabled }, { return false; });
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 		if({ pe:kind == 1 }, {
 			local Boolean is inside: :containsPoint(x: pe:x, y: pe:y);

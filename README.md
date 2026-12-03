@@ -142,11 +142,11 @@ gdb -ex "source utilities/spec-gdb.py" ./helloworld_dbg
 ## Documentation
 
 - **[README-FULL.md](README-FULL.md)** — Detailed design philosophies, full feature list, module resolution, and language comparison.
-- **[Documentation Portal](docs/README.md)** — Central index for language, standard library, tooling, and style docs:
-  - **[Language Guide](docs/language/README.md)**
-  - **[Standard Library Reference](docs/packages/README.md)**
-  - **[Tooling & Compiler Guide](docs/tooling/README.md)**
-  - **[Code Style & SpecDoc Guide](docs/STYLE_GUIDE.md)**
+- **[Documentation Portal](spec/README.md)** — Central index for language, standard library, tooling, and style docs:
+  - **[Language Guide](spec/language/README.md)**
+  - **[Standard Library Reference](spec/packages/README.md)**
+  - **[Tooling & Compiler Guide](spec/tooling/README.md)**
+  - **[Code Style & SpecDoc Guide](spec/STYLE_GUIDE.md)**
 - **[DEPENDENCIES.md](DEPENDENCIES.md)** — Build and runtime dependencies across Linux, macOS, and Windows.
 - **[ROADMAP-ALPHA.md](ROADMAP-ALPHA.md)** — Alpha release milestones.
 - **[README-PERFORMANCE.md](README-PERFORMANCE.md)** — Cross-language benchmarks (`utilities/run_benchmarks.sh`).

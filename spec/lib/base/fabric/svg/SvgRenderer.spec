@@ -76,7 +76,7 @@ Class is SvgRenderer{
 				i: i + 1;
 			}, {
 				local Int is start: i;
-				if({ b == 45 || b == 43 }, { i: i + 1; });
+				if({ b == 45 || b == 43 || b == 46 }, { i: i + 1; });
 				local Boolean is seenDot: (b == 46);
 				local Boolean is stopNum: false;
 				while({ i < len && !stopNum }, {
@@ -92,8 +92,9 @@ Class is SvgRenderer{
 						});
 					});
 				});
+				if({ i == start }, { i: i + 1; });
 				local String is tok: text:substring(start: start, end: i);
-				if({ tok != '' && tok != '-' && tok != '+' && tok != '.' }, {
+				if({ tok != '' && tok != '-' && tok != '+' && tok != '.' && tok != '-.' && tok != '+.' }, {
 					out:add(item: :parseFloatStr(s: tok, def: 0.0));
 				});
 			});

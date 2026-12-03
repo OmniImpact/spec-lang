@@ -57,10 +57,11 @@ Tracks the evolution of the Spec compiler to full self-hosting in Spec.
 | Target | Description | Path |
 |---|---|---|
 | 🏠 **Repository Root** | Project home & quickstart | [README.md](../README.md) |
-| 📖 **Language Guide** | Syntax, types, control flow | [docs/language/README.md](language/README.md) |
-| 📦 **Standard Packages** | Standard library API reference | [docs/packages/README.md](packages/README.md) |
-| 🛠️ **Tooling Guide** | Compiler, linter, editor plugins | [docs/tooling/README.md](tooling/README.md) |
-| 📜 **Code Style & SpecDoc** | Style guide and SpecDoc documentation standard | [docs/STYLE_GUIDE.md](STYLE_GUIDE.md) |
+| 📖 **Language Guide** | Syntax, types, control flow | [spec/language/README.md](language/README.md) |
+| 📦 **Standard Packages** | Standard library API reference | [spec/packages/README.md](packages/README.md) |
+| 📚 **Standard Library (`spec/lib`)** | Per-package READMEs, DOCS guides & `.spec` APIs | [spec/lib/README.md](lib/README.md) |
+| 🛠️ **Tooling Guide** | Compiler, linter, editor plugins | [spec/tooling/README.md](tooling/README.md) |
+| 📜 **Code Style & SpecDoc** | Style guide and SpecDoc documentation standard | [spec/STYLE_GUIDE.md](STYLE_GUIDE.md) |
 | 📂 **Examples** | Demo programs | [examples/](../examples) |
 | 🧪 **Library & Language Tests** | Unit and negative test suites | [test/](../test) |
 | 🔬 **Compiler Tests** | Lexer, parser, checker, optimizer, and LLVM IR suites | [testcompiler/](../testcompiler) |

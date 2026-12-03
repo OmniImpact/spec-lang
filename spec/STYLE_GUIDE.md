@@ -1,6 +1,6 @@
-[Documentation](README.md) > **Code Style & SpecDoc Guide**
-
 # Spec Code Style & SpecDoc Documentation Guide
+
+[Documentation](README.md) > **Code Style & SpecDoc Guide**
 
 This document establishes the official code style conventions, architectural idioms, and the **SpecDoc** documentation standard for the Spec programming language.
 
@@ -221,6 +221,19 @@ Enclosing an identifier in square brackets automatically generates cross-referen
 * `[ClassName]`: Links to a class in scope.
 * `[methodName]`: Links to a method on the current class.
 * `[package:Class]`: Links to an external package class (e.g. `[base:struct:Array]`).
+
+### Package Guides (`README.md` & `DOCS.md`)
+Keep `.spec` docblocks concise (`#!` / `##`) and place longer narrative guides and multi-line runnable examples in companion Markdown files in the same package directory:
+* **`README.md`**: Package-level overview, key types, and getting-started examples. Relative Markdown links from `README.md` and `DOCS.md` are followed by `specdocbrowser` during indexing.
+* **`DOCS.md`**: Symbol-level guides and examples interspersed with `.spec` API docs using Markdown-safe HTML comment anchors:
+
+```markdown
+<!-- @before base:data:Json:parseObjectText -->
+Detailed notes shown immediately before `Json:parseObjectText`.
+<!-- @after base:data:Json:parseObjectText -->
+Extended runnable example shown immediately after `Json:parseObjectText`.
+<!-- @end -->
+```
 
 ### SpecDoc Example
 

@@ -1,11 +1,24 @@
 # `base:net` & `base:net:tls`
 
-Cross-platform networking, pure-Spec TLS 1.3, HTTP/1.1 client/server, WebSockets, UDP, and FTP.
+Cross-platform networking, pure-Spec TLS 1.3, HTTP/1.1 client & server, WebSockets, UDP, and FTP.
+
+> Related guides: [TLS 1.3 (`base:net:tls`)](tls/README.md) · [Cryptography (`base:math:crypto`)](../math/crypto/README.md) · [Structured Concurrency (`base:sys:thread`)](../sys/thread/README.md) · [Symbol Guides (`DOCS.md`)](DOCS.md)
+
+---
 
 ## Key Types
 
-- **`base:net`**: `Socket`, `UdpSocket`, `UdpPacket`, `Url`, `Http`, `HttpRequest`, `HttpResponse`, `HttpServer`, `WebSocket`, `FtpClient`, `FtpServer`, `SpecServePage`, `HttpError`, `NetError`.
-- **`base:net:tls`**: `TlsClient`, `TlsVerifier` (X.509 + RFC 6125 hostname verification), `TlsServer`, `TlsServerSession`, `TlsError`.
+### Sockets, URLs & Protocols (`base:net`)
+- [`Socket`](Socket.spec), [`UdpSocket`](UdpSocket.spec), [`UdpPacket`](UdpPacket.spec) — TCP and UDP socket transport.
+- [`Url`](Url.spec) — RFC-compliant URL parser and query-string helper.
+- [`Http`](Http.spec), [`HttpRequest`](HttpRequest.spec), [`HttpResponse`](HttpResponse.spec), [`HttpServer`](HttpServer.spec), [`HttpError`](HttpError.spec), [`SpecServePage`](SpecServePage.spec) — HTTP/1.1 client (HTTPS via [`TlsClient`](tls/TlsClient.spec)) and embedded server.
+- [`WebSocket`](WebSocket.spec) — Full-duplex WebSocket framing.
+- [`FtpClient`](FtpClient.spec), [`FtpServer`](FtpServer.spec), [`NetError`](NetError.spec) — FTP client/server and typed network errors.
+
+### TLS 1.3 (`base:net:tls`)
+- See [`base:net:tls`](tls/README.md) for [`TlsClient`](tls/TlsClient.spec), [`TlsVerifier`](tls/TlsVerifier.spec), [`TlsServer`](tls/TlsServer.spec), [`TlsServerSession`](tls/TlsServerSession.spec), and [`TlsError`](tls/TlsError.spec).
+
+---
 
 ## Example & Use Cases
 

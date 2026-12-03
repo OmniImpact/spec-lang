@@ -1,8 +1,11 @@
 # `base:audio`
 
-Cross-platform raw PCM audio playback.
+Cross-platform raw PCM audio playback over `base:sysinternal`.
+
+> Related guides: [System I/O (`base:sys`)](../sys/README.md) · [Structured Concurrency (`base:sys:thread`)](../sys/thread/README.md) · [Symbol Guides (`DOCS.md`)](DOCS.md)
+
+---
 
 ## Key Types
 
-- `Audio` — `open`, `write`, `drain`, `close`, `isOpen` over ALSA (`libasound.so.2` on Linux), `AudioToolbox` (macOS), and `WinMM` (Windows).
-- `AudioError` — structured error kind enum.
+- [`Audio`](Audio.spec) — PCM device handle (`open(sampleRate:, channels:, format:)`, `write(samples:)`, `drain()`, `close()`, `isOpen()`).

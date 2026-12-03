@@ -50,6 +50,8 @@ Class is SuitApp{
 	Function of Boolean is onCloseRequest: local Function of Boolean(){ true };
 
 	local SpinLock is stateLock: SpinLock:init();
+	local String is pendingClipboard: '';
+	local Boolean is hasPendingClipboard: false;
 	local Boolean is running: false;
 	local Boolean is uiDirty: true;
 	local Int is targetW: 1024;
@@ -317,6 +319,13 @@ Class is SuitApp{
 
 	## Runs the full windowed loop: main thread handles OS events + composition/present,
 	## secondary UI thread handles [InputQueue] + Layer 1 rendering.
+	Function is setClipboard(String is text){
+		:stateLock:lock();
+		:pendingClipboard: text;
+		:hasPendingClipboard: true;
+		:stateLock:unlock();
+	}
+
 	Function is run(Int is durationMs: 0){
 		local SuitWindow is win: SuitWindow(
 			title: :title,
@@ -416,6 +425,19 @@ Class is SuitApp{
 								dlg:tick(nowMs: nowMs);
 								dlg:poll();
 								di: di + 1;
+							});
+
+							local Boolean is doClip: false;
+							local String is clipVal: '';
+							:stateLock:lock();
+							if({ :hasPendingClipboard }, {
+								doClip: true;
+								clipVal: :pendingClipboard;
+								:hasPendingClipboard: false;
+							});
+							:stateLock:unlock();
+							if({ doClip }, {
+								win:setClipboard(text: clipVal);
 							});
 
 							# Propagate resize to UI thread if window dimensions changed

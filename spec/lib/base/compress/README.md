@@ -1,9 +1,13 @@
 # `base:compress`
 
-Pure-Spec checksums and DEFLATE/Gzip compression and decompression.
+Pure-Spec lossless compression (`Gzip`, `Deflate`) and checksum (`Crc32`) utilities.
+
+> Related guides: [Collections (`base:struct`)](../struct/README.md) · [Binary Data (`base:data`)](../data/README.md) · [Symbol Guides (`DOCS.md`)](DOCS.md)
+
+---
 
 ## Key Types
 
-- `Crc32` — CRC32 checksum calculation.
-- `Deflate` — raw DEFLATE compression/decompression.
-- `Gzip` — Gzip stream encoding/decoding (used by `base:net:Http` for compressed responses).
+- [`Gzip`](Gzip.spec) — Gzip and Zlib compression/decompression (`compress`, `decompress`, `zlibCompress`, `zlibDecompress`, `compressString`, `decompressString`).
+- [`Deflate`](Deflate.spec) — Raw DEFLATE bitstream encoder/decoder.
+- [`Crc32`](Crc32.spec) — IEEE 802.3 CRC-32 and Adler-32 checksums.

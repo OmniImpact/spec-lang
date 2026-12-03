@@ -7,12 +7,19 @@ Class is TextEditUtil{
 	held TextEditUtil is shared: TextEditUtil();
 
 	String is clipboard: '';
+	Function is osWriteClipboard: local Function(String is _text){};
+	Function of String is osReadClipboard: local Function of String(){ return ''; };
 
 	Function is writeClipboard(String is text){
 		:clipboard: text;
+		local Function is wcb: :osWriteClipboard;
+		wcb(text);
 	}
 
 	Function of String is readClipboard(){
+		local Function of String is rcb: :osReadClipboard;
+		local String is osText: rcb();
+		if({ osText != '' }, { return osText; });
 		return :clipboard;
 	}
 

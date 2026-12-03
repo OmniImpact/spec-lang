@@ -1,20 +1,12 @@
 # `base:cli`
 
-Declarative command-line flag, option, and positional argument parsing.
+Manifest-driven command-line argument parser supporting flags, typed getters, positionals, and automatic `--help` generation.
+
+> Related guides: [System I/O (`base:sys`)](../sys/README.md) · [JSON (`base:data`)](../data/README.md) · [Symbol Guides (`DOCS.md`)](DOCS.md)
+
+---
 
 ## Key Types
 
-- `Cli` — parses `CliArgs` into typed options (`getInt`, `getString`, `hasFlag`) and `positionals()`.
-- `CliOption` — option specification.
-
-## Example & Use Cases
-
-```spec
-merge [[String]] is using: [
-	['base', 'cli', Cli]
-];
-
-local Cli is cli: Cli():parseOrExit();
-local Int is port: cli:getInt(name: 'port', default: 8080);
-local Array of String is files: cli:positionals();
-```
+- [`Cli`](Cli.spec) — Parses `CliArgs` against an optional `cli.json` schema (`parse`, `parseOrExit`, `getString`, `getInt`, `getBool`, `getList`, `positionals`, `formatHelp`).
+- [`CliOption`](CliOption.spec) — Individual option descriptor (long/short flags, type, default, description).
