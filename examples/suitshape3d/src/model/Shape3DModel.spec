@@ -6,15 +6,5 @@ Class is Shape3DModel{
 
 	String is appName: 'SuitShape3D';
 	String is version: '0.1.0';
-	String is description: 'Minimal Vulkan 3D spinning cube example';
-
-	replace Function is init(
-		String is appName: 'SuitShape3D',
-		String is version: '0.1.0',
-		String is description: 'Minimal Vulkan 3D spinning cube example'
-	){
-		:appName: appName;
-		:version: version;
-		:description: description;
-	}
+	String is description: 'Minimal Vulkan 3D spinning cube example using Suit, Mold, and Scrap';
 }
