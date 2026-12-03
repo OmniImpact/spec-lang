@@ -72,7 +72,7 @@ Spec follows the **One True Brace Style (OTBS)**:
 * **Between Members**: Separate fields, methods, and nested classes with exactly **one blank line**.
 * **Colon Spacing**:
   * In variable and field declarations, place a space after the colon: `local Int is count: 0;`
-  * In assignments, place a space after the colon: `self:count: count + 1;`
+  * In assignments, place a space after the colon: `:count: count + 1;`
   * In method calls, place a space after argument colons: `parser:peekAhead(offset: 1);`
 * **Parentheses & Brackets**: No space directly inside parentheses or brackets: `add(item: 42)`, `[1, 2, 3]`.
 
@@ -102,12 +102,12 @@ Spec follows the **One True Brace Style (OTBS)**:
   ```spec
   # Void method (procedure)
   replace Function is init(String is name){
-  	self:name: name;
+  	:name: name;
   }
 
   # Typed return method
-  replace Function of String is getName(){
-  	return self:name;
+  Function of String is getName(){
+  	return name;
   }
   ```
 

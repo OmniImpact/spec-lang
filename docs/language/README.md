@@ -73,15 +73,15 @@ Class is Box of T{
 	local T is val;
 
 	replace Function is init(T is val){
-		self:val: val;
+		:val: val;
 	}
 
-	replace Function of T is get(){
-		return self:val;
+	Function of T is get(){
+		return val;
 	}
 
-	replace Function is set(T is newVal){
-		self:val: newVal;
+	Function is set(T is newVal){
+		val: newVal;
 	}
 }
 
@@ -90,16 +90,16 @@ Class is Pair of A to B{
 	local B is second;
 
 	replace Function is init(A is first, B is second){
-		self:first: first;
-		self:second: second;
+		:first: first;
+		:second: second;
 	}
 
-	replace Function of A is getFirst(){
-		return self:first;
+	Function of A is getFirst(){
+		return first;
 	}
 
-	replace Function of B is getSecond(){
-		return self:second;
+	Function of B is getSecond(){
+		return second;
 	}
 }
 ```
@@ -281,17 +281,17 @@ At call sites:
 - **Named arguments can be passed in any order**:
   ```spec
   # All defaults used for prefix and suffix
-  local String is g1: self:greet(name: "Spec"); # "Hello, Spec!"
+  local String is g1: greet(name: "Spec"); # "Hello, Spec!"
 
   # Override suffix only, keeping prefix default
-  local String is g2: self:greet(name: "World", suffix: "."); # "Hello, World."
+  local String is g2: greet(name: "World", suffix: "."); # "Hello, World."
 
   # Arbitrary named argument ordering
-  local String is g3: self:greet(suffix: "!!!", prefix: "Welcome", name: "Daniel"); # "Welcome, Daniel!!!"
+  local String is g3: greet(suffix: "!!!", prefix: "Welcome", name: "Daniel"); # "Welcome, Daniel!!!"
 
   # Numeric defaults with arbitrary ordering
-  local Int is res1: self:calculate(a: 5); # (5 * 10) + 100 = 150
-  local Int is res2: self:calculate(c: 200, a: 3); # (3 * 10) + 200 = 230
+  local Int is res1: calculate(a: 5); # (5 * 10) + 100 = 150
+  local Int is res2: calculate(c: 200, a: 3); # (3 * 10) + 200 = 230
   ```
 
 #### First-Class Capturing Closures & Direct Invocation
@@ -453,42 +453,37 @@ Methods may be **overloaded** — same name, distinct signatures (arity,
 parameter names, or types); resolution is exact (arity → named-argument
 set → type), and ambiguous or partial calls are compile errors.
 
-### Class Grouping (Partial Classes)
+### Multiple Inheritance (Multi-Parent Assembly)
 
-A large class can be split across multiple files using the `group` pseudo-field (a
-Loader-recognized sibling of `using`). Every fragment declares the class it belongs
-to; at load time the Loader merges all fragments into a single class:
+Classes can compose behavior across multiple files and modules using **multiple inheritance** (`Class of ParentA, ParentB is Child`):
 
 ```spec
-## CodeGeneratorExpressions.spec
-Class is CodeGeneratorExpressions{
+Class of Reader, Writer is ReadWriter{
+	merge [[String]] is using: [
+		['my', 'pkg', [Reader, Writer]]
+	];
 
-	replace Array of String is group: [CodeGenerator];
-
-	replace Function of String is generateExpression(Expression is expr){
-		...
+	replace Function is init(){
+		# Inherits members from both Reader and Writer
 	}
 }
 ```
 
-Rules enforced by the Loader:
-- Fragments never exist as types; the merged class carries the group's name.
-- A group with no primary file is created from the union of its fragments.
-- Duplicate member names across fragments are a load error naming both source files.
-- At most one `init` per merged class; fragments must not declare parent classes.
-- `using` arrays are combined (deduplicated, order preserved).
-- A class whose name equals its own group target is an opt-in same-name partial:
-  duplicate same-named declarations merge instead of being dropped.
+Rules enforced by the compiler:
+- The child inherits all public and `contained` members from every declared parent.
+- If two parents provide conflicting concrete implementations of the same member and the child does not resolve the conflict with an explicit `replace` override, the compiler emits a compile-time diamond ambiguity error.
+- `merge [[String]] is using:` combines the child's imports with its parents' imports.
 
 ---
 
 ## Types & Literals
 
 ### Primitives
-- **`Int` / `int`**: 64-bit signed integer (`42`, `-10`).
-- **`Float` / `float`**: 64-bit IEEE double-precision float (`3.14`, `-0.01`).
-- **`Boolean` / `bool`**: Boolean value (`true`, `false`).
-- **`String`**: UTF-8 string.
+- **`Int`**: 64-bit signed integer (`42`, `-10`).
+- **`Byte` / `UInt8` / `UInt16` / `UInt32` / `UInt64` / `ISize` / `USize`**: Fixed-width and pointer-sized integers.
+- **`Float` / `Float32`**: 64-bit / 32-bit IEEE floating-point (`3.14`, `-0.01`).
+- **`Boolean`**: Boolean value (`true`, `false`).
+- **`Rune` / `RawPtr` / `Str` / `String`**: Unicode scalar, raw pointer, lightweight byte string, and full Unicode UTF-8 string.
 
 ### String Literals
 - **Double-Quoted (`"..."`)**: Interprets escape sequences:
@@ -864,7 +859,7 @@ One as-import (`['base', 'sys', as Loops()]`) serves the loop constructs bare. L
 - `until({ cond }, { ... })` — the body-always-runs-once form (do-while).
 - `Loops:run(loop:, control:)` — drives the `Loop` protocol directly.
 
-The two tiers' capture semantics: the literal closures inline into the enclosing frame and share its locals (the counter idiom — a local mutated by both closures — is theirs). The runtime closures capture by value with per-closure write-back, so shared mutable state rides the instance (`self:` fields), not a frame local. A `[vars]` loop form requires inline literal closures: the variables were built before the loop's parameters existed and cannot capture them.
+The two tiers' capture semantics: the literal closures inline into the enclosing frame and share its locals (the counter idiom — a local mutated by both closures — is theirs). Runtime closures share mutable frame locals via heap-allocated cells (`SpecBox`). A `[vars]` loop form requires inline literal closures: the variables were built before the loop's parameters existed and cannot capture them.
 
 ```spec
 replace [[String]] is using: [
@@ -896,22 +891,22 @@ replace [[String]] is using: [
 ];
 
 # Parameterless: acquires resource, runs remainder of block, cleans up
-as: self:withResource("data.txt", log: log);
+as: withResource("data.txt", log: log);
 log:add("reading line 1");
 log:add("reading line 2");
 
 # With parameter bindings: typed or untyped
-as (String is text): self:readFile("config.json");
+as (String is text): readFile("config.json");
 line("Loaded: " . text);
 
 # Linear nested pipelines without rightward drift:
-as (Int is a): self:stepOne();
-as (Int is b): self:stepTwo(a);
-as (Int is c): self:stepThree(b);
+as (Int is a): stepOne();
+as (Int is b): stepTwo(a);
+as (Int is c): stepThree(b);
 line("Final result: " . c);
 
 # Returning results from scoped regions:
-return as of Int: self:computeWith(base: 2);
+return as of Int: computeWith(base: 2);
 return 5; # Returns 5 * 2 = 10 from computeWith and the enclosing method
 ```
 

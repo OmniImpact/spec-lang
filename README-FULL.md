@@ -106,10 +106,10 @@ replace [[String]] is using: [
 ];
 
 # Parameterless: acquires lock/transaction, runs remainder, unwinds on exit
-as: self:withTransaction(name: "OrderProcessing");
+as: withTransaction(name: "OrderProcessing");
 
 # With parameter bindings: typed or untyped
-as (String is path): self:withTempFile(path: "/tmp/data.csv", content: rawData);
+as (String is path): withTempFile(path: "/tmp/data.csv", content: rawData);
 
 # Clean, linear pipeline — path is in scope, zero indentation drift!
 line("Processing: " . path);
@@ -152,8 +152,8 @@ replace [[String]] is using: [
   ```spec
   Class of T is Box {
   	local T is item;
-  	replace Function is init(T is item){ self:item: item; }
-  	Function of T is get(){ return self:item; }
+  	replace Function is init(T is item){ :item: item; }
+  	Function of T is get(){ return item; }
   }
   ```
 
@@ -203,10 +203,10 @@ replace [[String]] is using: [
   	['base', 'sys', as Output()]
   ];
 
-  as: self:withResource(name: "file.txt", log: log);
+  as: withResource(name: "file.txt", log: log);
   log:add(item: "processing data");
 
-  as (String is text): self:readFile(path: "config.json");
+  as (String is text): readFile(path: "config.json");
   line("Loaded: " . text);
   ```
 

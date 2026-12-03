@@ -334,7 +334,7 @@ check, and emit the NEXT generation's sources. Consequences:
   3. **Scalar / byte-slice OS PAL declarations (`Console`, `Dir`, `File`, `Process`, `Socket`, `Audio`, `Time`)**:
      body-less declarations bound structurally by `SysinternalCallLowerer` to
      `spec_<method>` in the C PAL (`spec/base/compiler/pal/Pal*.spec`, which
-     subclass `OsDispatch` and emit OS-conditional C blocks via `self:getOsBlock()`).
+     subclass `OsDispatch` and emit OS-conditional C blocks via `:getOsBlock()`).
 - The C PAL accepts and returns only scalar `Int`/`Float`/`Boolean` handles and
   raw byte pointers — it never allocates or inspects Spec objects (`SpecHeader`,
   `String`, `Array`, `Map`, `SpecClosure`). All `String`/`Array` construction and
