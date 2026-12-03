@@ -2,6 +2,7 @@
   "name": "suitshowcase",
   "version": "0.1.0",
   "description": "Suit2 3-layer multi-threaded showcase (UI thread Layer 1, 3D Layer 2, HUD Overlay Layer 3)",
+  "icon": "resources/icons/app-icon.svg",
   "category": "Development",
   "source": "src/SuitShowcase.spec",
   "source_dirs": [

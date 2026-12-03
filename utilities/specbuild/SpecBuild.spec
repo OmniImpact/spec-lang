@@ -266,6 +266,7 @@ Class is SpecBuild{
 		Output:line('Commands:');
 		Output:line('  build    Compile target binary (default)');
 		Output:line('  run      Compile target binary and execute it');
+		Output:line('  bundle   Compile and package distributable macOS .dmg (or --zip)');
 		Output:line('  install  Compile target binary and install to user desktop/bin');
 		Output:line('  test     Execute project unit tests via runner');
 		Output:line('  lint     Run speclint over project source directories');
@@ -274,6 +275,8 @@ Class is SpecBuild{
 		Output:line('');
 		Output:line('Options:');
 		Output:line('  -c, --config <file.json>   Path to build manifest (default: <project>.json or specbuild.json)');
+		Output:line('  --bundle [dmg|zip]         Package macOS .app into a distributable .dmg (default) or .zip');
+		Output:line('  --dmg / --zip              Shorthand for --bundle dmg / --bundle zip');
 		Output:line('  --release, --prod          Build with -O2 optimization for production (default: debug -O0)');
 		Output:line('  --debug                    Force debug -O0 build');
 		Output:line('  -v, --verbose              Display detailed compiler commands');
@@ -333,7 +336,7 @@ Class is SpecBuild{
 					command: pos1;
 				});
 			}, {
-				if({ pos0 == 'build' || pos0 == 'run' || pos0 == 'install' || pos0 == 'test' || pos0 == 'clean' || pos0 == 'lint' || pos0 == 'help' }, {
+				if({ pos0 == 'build' || pos0 == 'run' || pos0 == 'bundle' || pos0 == 'install' || pos0 == 'test' || pos0 == 'clean' || pos0 == 'lint' || pos0 == 'help' }, {
 					command: pos0;
 					if({ pos1 != '' && pos1:endsWith(suffix: '.json') && configPath == '' }, {
 						configPath: pos1;
@@ -612,8 +615,18 @@ Class is SpecBuild{
 			appDescription: description,
 			bSec: bSec
 		);
+		local String is bundleFmt: cli:getString(name: 'bundle', default: ''):toLower();
+		if({ cli:getBool(name: 'zip') }, {
+			bundleFmt: 'zip';
+		}, {
+			if({ bundleFmt == '' && (command == 'bundle' || cli:getBool(name: 'dmg') || cli:getBool(name: 'bundle')) }, {
+				bundleFmt: 'dmg';
+			});
+		});
+		local Boolean is wantBundle: bundleFmt != '';
+
 		local String is builtAppBundle: '';
-		if({ Process:osName() == 'macos' && (resolvedIcon != '' || category != '' || fileExtsCfg:length() > 0) }, {
+		if({ Process:osName() == 'macos' && (resolvedIcon != '' || category != '' || fileExtsCfg:length() > 0 || wantBundle) }, {
 			local String is appBundlePath: output . '.app';
 			local Boolean is bundledApp: :packageMacosAppBundle(
 				bundlePath: appBundlePath,
@@ -632,6 +645,59 @@ Class is SpecBuild{
 		});
 		local String is cleanMacExe: if({ builtAppBundle != '' }, { builtAppBundle . '/Contents/MacOS/' . name }, { output });
 		:appendBundleBlob(output: output, blob: bundleBlob, bSec: bSec);
+		if({ wantBundle && Process:osName() == 'macos' && builtAppBundle != '' }, {
+			if({ bundleFmt == 'zip' }, {
+				local String is zipPath: output . '.zip';
+				local Int is zRc: Process:execute(command: '/bin/sh', args: Array([
+					'-c',
+					'rm -f "$2" && ditto -c -k --sequesterRsrc --keepParent "$1" "$2"',
+					'_', builtAppBundle, zipPath
+				]));
+				if({ zRc == 0 }, {
+					bSec:addLine(text: 'ZIP bundle -> ' . zipPath, color: CleoColor:ansi(code: 250), rightText: 'ZIP');
+				}, {
+					bSec:addLine(text: 'ZIP bundle failed -> ' . zipPath, color: CleoColor:ansi(code: 203), rightText: '✖ FAILED');
+					ui:render();
+					Process:exit(status: 1);
+				});
+			}, {
+				local String is dmgPath: output . '.dmg';
+				local String is stageDir: Uri:systemTempDir() . '/specbuild_dmg_' . (Process:getPid() as String);
+				local String is icnsPath: builtAppBundle . '/Contents/Resources/' . name . '.icns';
+				local String is dmgCmd: 'rm -rf "$3" "$3.mnt" "$2" "$2.rw.dmg" && mkdir -p "$3" && cp -R "$1" "$3/" && ln -s /Applications "$3/Applications"; '
+					. 'if [ -f "$5" ]; then '
+					. 'cp -f "$5" "$3/.VolumeIcon.icns" && '
+					. 'hdiutil create -volname "$4" -srcfolder "$3" -ov -format UDRW "$2.rw.dmg" >/dev/null && '
+					. 'mkdir -p "$3.mnt" && '
+					. 'hdiutil attach -nobrowse -noautoopen -mountpoint "$3.mnt" "$2.rw.dmg" >/dev/null && '
+					. '(/usr/bin/SetFile -a C "$3.mnt" >/dev/null 2>&1 || true) && '
+					. '(hdiutil detach "$3.mnt" >/dev/null 2>&1 || hdiutil detach -force "$3.mnt" >/dev/null 2>&1 || true) && '
+					. 'hdiutil convert "$2.rw.dmg" -format UDZO -imagekey zlib-level=9 -o "$2" >/dev/null; '
+					. 'rc=$?; '
+					. 'else '
+					. 'hdiutil create -volname "$4" -srcfolder "$3" -ov -format UDZO "$2" >/dev/null; '
+					. 'rc=$?; '
+					. 'fi; '
+					. 'rm -rf "$3" "$3.mnt" "$2.rw.dmg"; exit $rc';
+				local Int is dRc: Process:execute(command: '/bin/sh', args: Array([
+					'-c', dmgCmd, '_', builtAppBundle, dmgPath, stageDir, name, icnsPath
+				]));
+				if({ dRc == 0 && fileExists(path: icnsPath) }, {
+					Process:execute(command: '/usr/bin/osascript', args: Array([
+						'-l', 'JavaScript', '-e',
+						'function run(argv){ObjC.import("AppKit");var img=$.NSImage.alloc.initWithContentsOfFile(argv[0]);if(img){$.NSWorkspace.sharedWorkspace.setIconForFileOptions(img,argv[1],0);}}',
+						icnsPath, dmgPath
+					]));
+				});
+				if({ dRc == 0 }, {
+					bSec:addLine(text: 'DMG bundle -> ' . dmgPath, color: CleoColor:ansi(code: 250), rightText: 'DMG');
+				}, {
+					bSec:addLine(text: 'DMG bundle failed -> ' . dmgPath, color: CleoColor:ansi(code: 203), rightText: '✖ FAILED');
+					ui:render();
+					Process:exit(status: 1);
+				});
+			});
+		});
 		bSec:addLine(text: 'Build succeeded -> ' . output, color: CleoColor:ansi(code: 252), rightText: '✔ BUILT');
 		ui:render();
 
