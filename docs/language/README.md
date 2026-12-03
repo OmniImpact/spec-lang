@@ -231,8 +231,20 @@ Function is logMessage(String is msg){
 }
 ```
 
-#### Field Initialization in `init`
-Constructors declare typed parameters and assign fields using the `:` receiver shorthand (required when a parameter shadows a field name):
+#### Field Initialization & Default `init`
+Every class inherits `Class:init(Map of String to Any is *args)`, which automatically assigns any named argument whose name and type match an instance field. For plain data classes, omit `init` completely:
+
+```spec
+Class is Issue{
+	Int is line;
+	Boolean is isWarning;
+	String is message;
+}
+
+local Issue is issue: Issue(line: 42, isWarning: false, message: 'Tab indentation required');
+```
+
+When custom setup, validation, or blocking the default initializer is needed, override with `replace Function is init(...)` and assign shadowed fields explicitly via the `:` receiver shorthand:
 
 ```spec
 Class is Issue{
