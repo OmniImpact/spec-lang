@@ -49,6 +49,8 @@ Class of Node is ScrollView{
 	Int is stickyNowMsOverride: -1;
 	local Int is lastPtrX: -1;
 	local Int is lastPtrY: -1;
+	local Boolean is childHovered: false;
+	local Boolean is childPressed: false;
 
 	Function is onStartAction: local Function(){};
 	Function is onEndAction: local Function(){};
@@ -796,13 +798,43 @@ Class of Node is ScrollView{
 			});
 		});
 
-		# Forward to child (clipping pointer presses and right-clicks to the visible viewport)
+		# Forward to child (clipping pointer motion/press/release to the visible viewport)
 		if({ :children:length() > 0 }, {
-			if({ pe:kind == 2 && (pe:pressed || pe:isRightButton()) }, {
-				local Rect is vpRect: Rect(x: :bounds:x, y: :bounds:y, width: :viewW(), height: :viewH());
-				if({ !vpRect:contains(px: pe:x, py: pe:y) }, { return false; });
+			local Node is ch: :children:get(index: 0);
+			local Rect is vpRect: Rect(x: :bounds:x, y: :bounds:y, width: :viewW(), height: :viewH());
+			if({ pe:kind == 1 }, {
+				local Boolean is inVp: vpRect:contains(px: pe:x, py: pe:y);
+				if({ inVp || :childPressed }, {
+					:childHovered: inVp;
+					return ch:onEvent(ev: ev);
+				});
+				if({ :childHovered }, {
+					:childHovered: false;
+					ch:onEvent(ev: InputEvent:PointerMotion(x: -100000, y: -100000));
+				});
+				return false;
 			});
-			return :children:get(index: 0):onEvent(ev: ev);
+			if({ pe:kind == 2 }, {
+				local Boolean is inVp: vpRect:contains(px: pe:x, py: pe:y);
+				if({ pe:pressed }, {
+					if({ !inVp }, { return false; });
+					:childPressed: true;
+					return ch:onEvent(ev: ev);
+				}, {
+					if({ !:childPressed && !inVp }, { return false; });
+					:childPressed: false;
+					return ch:onEvent(ev: ev);
+				});
+			});
+			if({ pe:kind == 10 }, {
+				if({ :childHovered }, {
+					:childHovered: false;
+					ch:onEvent(ev: InputEvent:PointerMotion(x: -100000, y: -100000));
+				});
+				:childPressed: false;
+				return false;
+			});
+			return ch:onEvent(ev: ev);
 		});
 		return false;
 	}
