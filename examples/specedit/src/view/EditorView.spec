@@ -39,7 +39,8 @@ Class of BaseView is EditorView{
 	replace Function is init(EditorViewModel is vm){
 		:vm: vm;
 		:activeTheme: vm:settingsVm:currentTheme();
-		:activeScale: Scale(factor: vm:settingsVm:model:zoomFactor());
+		:activeTheme:sizes:uiScaleFactor: vm:settingsVm:model:zoomFactor();
+		:activeScale: Scale(factor: 1.0);
 
 		:editorBody: CodeEditorView(
 			text: vm:documentText,
@@ -286,7 +287,9 @@ Class of BaseView is EditorView{
 			screenHeightRatio: 0.90,
 			centerOnOpen: true,
 			useVulkan: false,
-			iconSvg: :vm:icons:appIcon
+			iconSvg: :vm:icons:appIcon,
+			interceptClose: true,
+			onCloseRequest: local Function of Boolean(){ return :vm:requestWindowClose(); }
 		);
 
 		local MenuBar is topBar: MenuBar(menus: :vm:menuBarMenus, useOsMenuBar: true, drawChrome: true);
@@ -321,6 +324,7 @@ Class of BaseView is EditorView{
 				syntaxDropdown:setVisible(next: :vm:hasOpenDocument());
 				syntaxDropdown:updatePopupHeight();
 				syntaxDropdown:markLayoutDirty();
+				topBar:markLayoutDirty();
 				app:requestUiRedraw();
 			})
 		);
@@ -373,6 +377,7 @@ Class of BaseView is EditorView{
 
 		:vm:settingsVm:bindHandlers(
 			onThemeChange: local Function(Theme is t){
+				t:sizes:uiScaleFactor: :vm:settingsVm:model:zoomFactor();
 				:activeTheme: t;
 				root:applyTheme(theme: t);
 				aboutDlg:applyTheme(theme: t);
@@ -382,12 +387,13 @@ Class of BaseView is EditorView{
 				app:requestUiRedraw();
 			},
 			onZoomChange: local Function(Float is z){
-				:activeScale: Scale(factor: z);
-				root:setScale(scale: :activeScale);
-				aboutDlg:setScale(scale: :activeScale);
-				settingsDlg:setScale(scale: :activeScale);
-				conflictDlg:setScale(scale: :activeScale);
-				fileDlg:setScale(scale: :activeScale);
+				:activeTheme:sizes:uiScaleFactor: z;
+				root:applyTheme(theme: :activeTheme);
+				root:markLayoutDirty();
+				aboutDlg:applyTheme(theme: :activeTheme);
+				settingsDlg:applyTheme(theme: :activeTheme);
+				conflictDlg:applyTheme(theme: :activeTheme);
+				fileDlg:applyTheme(theme: :activeTheme);
 				app:requestUiRedraw();
 			},
 			onDocTextDeltaChange: local Function(Float is d){

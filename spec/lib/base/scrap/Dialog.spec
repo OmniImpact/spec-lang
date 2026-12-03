@@ -141,19 +141,12 @@ Class is Dialog{
 		local Float is uiSf: :theme:sizes:uiScaleFactor;
 		local Int is initW: ((:widthPt * uiSf) + 0.5) as Int;
 		local Int is initH: ((:heightPt * uiSf) + 0.5) as Int;
-		if({ :hasContent && (:widthPt <= 0.0 || :heightPt <= 0.0) }, {
-			:content:applyTheme(theme: :theme);
-			:content:setScale(scale: Scale(factor: 1.0));
-			local Int is capW: if({ :widthPt > 0.0 }, { initW }, { 900 });
-			local Int is capH: if({ :heightPt > 0.0 }, { initH }, { 700 });
-			local Size is csz: :content:measure(c: Constraints(minW: 0, maxW: capW, minH: 0, maxH: capH));
-			if({ :widthPt <= 0.0 }, { initW: csz:width; });
-			if({ :heightPt <= 0.0 }, { initH: csz:height; });
-		});
 		local Int is minW: ((:minWidthPt * uiSf) + 0.5) as Int;
 		local Int is minH: ((:minHeightPt * uiSf) + 0.5) as Int;
 		if({ initW < minW }, { initW: minW; });
 		if({ initH < minH }, { initH: minH; });
+		if({ initW <= 0 }, { initW: 480; });
+		if({ initH <= 0 }, { initH: 180; });
 		:win: SuitWindow(
 			title: :title,
 			width: initW,
@@ -169,8 +162,33 @@ Class is Dialog{
 		if({ winSc > 0.0 }, {
 			:scale: Scale(factor: winSc);
 		});
-		if({ minW > 0 || minH > 0 }, {
-			:win:setMinSize(minW: minW, minH: minH);
+		local Float is effSc: :scale:factor * uiSf;
+		local Int is targetW: ((:widthPt * effSc) + 0.5) as Int;
+		local Int is targetH: ((:heightPt * effSc) + 0.5) as Int;
+		if({ :hasContent && (:widthPt <= 0.0 || :heightPt <= 0.0) }, {
+			:content:applyTheme(theme: :theme);
+			:content:setScale(scale: :scale);
+			local Int is capW: if({ :widthPt > 0.0 }, { targetW }, { ((900.0 * effSc) + 0.5) as Int });
+			local Int is capH: if({ :heightPt > 0.0 }, { targetH }, { ((700.0 * effSc) + 0.5) as Int });
+			local Size is csz: :content:measure(c: Constraints(minW: 0, maxW: capW, minH: 0, maxH: capH));
+			if({ :widthPt <= 0.0 }, { targetW: csz:width; });
+			if({ :heightPt <= 0.0 }, { targetH: csz:height; });
+		});
+		local Int is scaledMinW: ((:minWidthPt * effSc) + 0.5) as Int;
+		local Int is scaledMinH: ((:minHeightPt * effSc) + 0.5) as Int;
+		if({ targetW < scaledMinW }, { targetW: scaledMinW; });
+		if({ targetH < scaledMinH }, { targetH: scaledMinH; });
+		local Int is sw: :win:screenWidth();
+		local Int is sh: :win:screenHeight();
+		if({ sw > 0 && targetW > (sw * 90) / 100 }, { targetW: (sw * 90) / 100; });
+		if({ sh > 0 && targetH > (sh * 90) / 100 }, { targetH: (sh * 90) / 100; });
+		if({ scaledMinW > targetW }, { scaledMinW: targetW; });
+		if({ scaledMinH > targetH }, { scaledMinH: targetH; });
+		if({ targetW > 0 && targetH > 0 && (targetW != :win:width() || targetH != :win:height()) }, {
+			:win:setSize(width: targetW, height: targetH);
+		});
+		if({ scaledMinW > 0 || scaledMinH > 0 }, {
+			:win:setMinSize(minW: scaledMinW, minH: scaledMinH);
 		});
 		:canvas: SuitCanvas(width: :win:width(), height: :win:height());
 		:layoutDirty: true;
@@ -268,9 +286,8 @@ Class is Dialog{
 					return true;
 				});
 				if({ :hasContent }, {
-					if({ :tipOverlay:onOverlayEvent(ev: ev) || :content:onOverlayEvent(ev: ev) || :content:onEvent(ev: ev) }, {
-						:isDirty: true;
-					});
+					:tipOverlay:onOverlayEvent(ev: ev) || :content:onOverlayEvent(ev: ev) || :content:onEvent(ev: ev);
+					:isDirty: true;
 				});
 			});
 		});

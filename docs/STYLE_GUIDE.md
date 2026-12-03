@@ -129,7 +129,7 @@ local String is content: fileRead(path: "save.dat", default: "");
 ### Modern Control Flow & Decoupled Iteration
 Control flow and iteration are provided by standard library providers merged into scope via `as`:
 ```spec
-replace Array of Array of String is using: [
+replace [[String]] is using: [
 	['base', 'sys', as Conditional()],
 	['base', 'sys', as Loops()]
 ];
@@ -169,7 +169,7 @@ replace Array of Array of String is using: [
   ```spec
   Class is MyModule{
 
-  	replace Array of Array of String is using: [
+  	replace [[String]] is using: [
   		['base', 'sys', as Output()],
   		['base', 'struct', Array]
   	];
@@ -233,7 +233,7 @@ Enclosing an identifier in square brackets automatically generates cross-referen
 ## Used across compiler diagnostics, tokens, and runtime stack frames.
 Class is SourceLocation{
 
-	replace Array of Array of String is using: [
+	replace [[String]] is using: [
 		['base', 'sys', as Conditional()]
 	];
 

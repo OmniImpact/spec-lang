@@ -44,6 +44,8 @@ Class is SuitApp{
 	Boolean is hasOverlay: false;
 	Boolean is hasVulkan: false;
 	Boolean is keyboardNav: true;
+	Boolean is interceptClose: false;
+	Function of Boolean is onCloseRequest: local Function of Boolean(){ true };
 
 	local SpinLock is stateLock: SpinLock:init();
 	local Boolean is running: false;
@@ -71,7 +73,9 @@ Class is SuitApp{
 		Boolean is centerOnOpen: false,
 		Boolean is decorated: true,
 		Boolean is useVulkan: false,
-		String is iconSvg: ''
+		String is iconSvg: '',
+		Boolean is interceptClose: false,
+		Function of Boolean is onCloseRequest: local Function of Boolean(){ true }
 	){
 		:title: title;
 		:width: width;
@@ -86,6 +90,8 @@ Class is SuitApp{
 		:decorated: decorated;
 		:useVulkan: useVulkan;
 		:iconSvg: iconSvg;
+		:interceptClose: interceptClose;
+		:onCloseRequest: onCloseRequest;
 		:compositor: LayerCompositor();
 		:inputQueue: InputQueue();
 		:stateLock: SpinLock:init();
@@ -259,6 +265,7 @@ Class is SuitApp{
 			useVulkan: :useVulkan
 		);
 		if({ !win:open() }, { return; });
+		if({ :interceptClose }, { win:setInterceptClose(enabled: true); });
 		if({ :screenWidthRatio > 0.0 || :screenHeightRatio > 0.0 }, {
 			local Int is sw: win:screenWidth();
 			local Int is sh: win:screenHeight();
@@ -319,7 +326,8 @@ Class is SuitApp{
 						:stop();
 					}, {
 						if({ win:consumeCloseRequested() }, {
-							:stop();
+							local Function of Boolean is closeCb: :onCloseRequest;
+							if({ closeCb() }, { :stop(); });
 						}, {
 							# Forward all pending OS events to the UI thread
 							local Boolean is polling: true;

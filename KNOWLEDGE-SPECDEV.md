@@ -103,7 +103,7 @@ check, and emit the NEXT generation's sources. Consequences:
     two observed failure modes;
   - beware indentation-scoped patterns missing deep-indented sites.
 - After any mechanical pass: grep for stragglers
-  (`grep -rn <old-spelling> spec/ tests/ examples/`), then converge.
+  (`grep -rn <old-spelling> spec/ test/ testcompiler/ examples/`), then converge.
 
 ### Formatting
 
@@ -170,9 +170,9 @@ check, and emit the NEXT generation's sources. Consequences:
 - **Display**: per-item results print in queue order when the wave is
   done, failed items' evidence underneath, then the summary and the CI
   exit (1 on any failure).
-- **What it runs**: the specunit suites (`tests/`, including the
-  compiler-as-library suites in `tests/compiler/`), and the negative fixtures
-  (`tests/negative/` — compile-must-fail with `expect:` diagnostics,
+- **What it runs**: the specunit suites (`test/`, including the
+  compiler-as-library suites in `testcompiler/`), and the negative fixtures
+  (`test/negative/` and `testcompiler/negative/` — compile-must-fail with `expect:` diagnostics,
   plus the run-fail form). The bootstrap fixed-point freshness is the
   bootstrap gate's job (`./bootstrap.sh` verifies the fixed point
   byte-for-byte; emit at the DEFAULT thread count — the fixed point is
@@ -208,14 +208,14 @@ check, and emit the NEXT generation's sources. Consequences:
   (single-signature, so suites can `replace` it — the overloaded init
   itself cannot be), then calls `runTests()`. Suites pin
   entry-selection semantics by replacing `onEntry`
-  (tests/TestEntryPreference.spec); the two-hop inherited-entry chain
-  is tests/TestEntryInheritedInit.spec. The runner FAILS any
+  (`test/TestEntryPreference.spec`); the two-hop inherited-entry chain
+  is `test/TestEntryInheritedInit.spec`. The runner FAILS any
   suite whose binary exits 0 without a `== SpecUnit ==` report table —
   entry-init machinery failing to start the runner is loud, never silent
   empty-green. Entry-emission properties for non-suite entries (a root
   class with no init anywhere, a zero-arg init called at true arity,
   the non-constructible-overload fallback) are verified via
-  `Assert:runSucceeds` in `tests/TestEntrySelection.spec`.
+  `Assert:runSucceeds` in `test/TestEntrySelection.spec`.
 - **Report vocabulary**: a test GROUP is a class, a TEST is one method
   execution — the suite summary reports both (`N test groups, M tests
   passed, F failed`).
@@ -281,7 +281,7 @@ check, and emit the NEXT generation's sources. Consequences:
   -t test -t testcompiler -t spec -t utilities` reports zero warnings.
 - **`utilities/speclint/` layout**: `SpecLint.spec` (the entry program
   + `LintTally`), `Linter.spec` (the rules: indentation, AST idioms,
-  and the audit), `LintIssue.spec`. `tests/TestSpeclint.spec` is the
+  and the audit), `LintIssue.spec`. `test/TestSpeclint.spec` is the
   rules' regression net — the first they ever had.
 - **Loader constraint the split uncovered**: the loader dedupes
   NON-floor classes by BARE name across namespaces (`seenBareNames` in
@@ -393,27 +393,25 @@ The codebase uses modern, optimized Spec control structures across the
 board to keep compiler, standard library, and application code clean,
 legible, and fast:
 
-- **Scope merging via `as`**: Always import control-flow providers with `as`:
+- **Scope merging via `as`**: Always import control-flow providers with `as` (subclasses of `Class` inherit both via `merge [[String]] is using:`):
   ```spec
-  replace Array of Array of String is using: [
+  replace [[String]] is using: [
       ['base', 'sys', as Conditional()],
       ['base', 'sys', as Loops()]
   ];
   ```
-  This brings `if`, `match`, `while`, `repeat`, and `until` directly
-  into bare scope. Avoid redundant qualifier prefixes (`Conditional:if`,
-  `Loops:repeat`, `Loops:while`).
-- **Replace if-else cascades with `match`**:
+  This brings `if`, `unless`, `try`, `noneOf`, `match`, `while`, `loop`, `repeat`, `until`, `times`, `range`, `downto`, `rangeStep`, `each`, and `forever` directly into bare scope. Avoid redundant qualifier prefixes (`Conditional:if`, `Loops:repeat`, `Loops:while`).
+- **Replace if-else cascades with `match` & `unless`/`noneOf`**:
   - For discrete values, variant enums, or strings: `match(on: val, when: [ ... ])`.
-  - For multi-condition ladders: use the predicate table `match(when: [ { c1 }: { a1 }, { c2 }: { a2 }, else: { fallback } ])`.
-    This flattens nested-if pyramids into clear, linear decision tables
-    that lower directly to zero-allocation C11 else-if chains.
+  - For multi-condition ladders: `match(when: [ { c1 }: { a1 }, { c2 }: { a2 }, else: { fallback } ])` (zero-allocation C11 else-if chain).
+  - Use `unless({ cond }, { ... })` for negated guards and `noneOf(checks: [...])` for multi-flag false checks.
 - **Use dedicated loop structures**:
-  - Use `while({ cond }, { ... })` or the scoped-variable form
-    `while([Int is i: 0], { i < limit }, { ... i++; })` for stateful iteration.
-  - Use `repeat(count: n, worker: { ... })` for simple count repetitions
-    without an index dependency.
-  - Use `until({ cond }, { ... })` when the body must execute at least once.
+  - `while({ cond }, { ... })` or scoped `while([Int is i: 0], { i < limit }, { ... i++; })` for stateful iteration.
+  - `times(count: n, worker: local Function(Int is i){ ... })`, `range(start:, end:, worker:)`, `downto(start:, end:, worker:)`, `rangeStep(start:, end:, step:, worker:)` for indexed ranges.
+  - `repeat(count: n, worker: { ... })` for index-free count loops; `until({ cond }, { ... })` for post-test; `each(list:, action:)` for `[String]`; `forever(worker:)` for `Boolean`-terminated loops.
+- **Enums, `held` constants, and UI composition**:
+  - Use `Enum` (simple/value or payload sum types) and `held` constants over raw strings or magic numbers so `match` exhaustiveness and type checking catch drift at compile time.
+  - Keep UI views composable: small `Node`/`Widget` subviews and private `local Function of Node` section builders, with MVVM separating `model/`, `util/`, `vm/`, and `view/`.
 - **Positional shorthand for conditionals**:
   - Single branch: `if({ cond }, { ... })`.
   - Two branches: `if({ cond }, { ... }, { ... })`.

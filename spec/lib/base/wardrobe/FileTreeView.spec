@@ -195,7 +195,7 @@ Class of Node is FileTreeView{
 		while({ i < files:length() }, {
 			local String is fname: files:get(index: i);
 			local String is fullPath: :joinPath(dir: dirPath, name: fname);
-			local String is dispName: if({ :isDirtyPath(path: fullPath) }, { fname . ' ' . String:fromCodePoint(code: 8226) }, { fname });
+			local String is dispName: if({ :isDirtyPath(path: fullPath) }, { String:fromCodePoint(code: 8226) . ' ' . fname }, { fname });
 			nodes:add(item: TreeNode(
 				id: fullPath,
 				label: dispName,
@@ -212,7 +212,7 @@ Class of Node is FileTreeView{
 			local TreeNode is n: nodes:get(index: i);
 			if({ !n:expandable }, {
 				local String is base: :baseName(path: n:id);
-				n:label: if({ :isDirtyPath(path: n:id) }, { base . ' ' . String:fromCodePoint(code: 8226) }, { base });
+				n:label: if({ :isDirtyPath(path: n:id) }, { String:fromCodePoint(code: 8226) . ' ' . base }, { base });
 			});
 			if({ n:children:length() > 0 }, {
 				:syncNodeDirtyLabels(nodes: n:children);

@@ -7,7 +7,7 @@ Class is Font{
 	merge [[String]] is using: [
 		['base', 'sys', as Mem()],
 		['base', 'sys', as File()],
-		['base', 'sys', OpenTypeGpos],
+		['base', 'sys', [OpenTypeGpos, SpinLock]],
 		['base', 'struct', Array],
 		['base', 'math', Math],
 		['base', 'sysinternal', Font]
@@ -36,6 +36,7 @@ Class is Font{
 	Int is lastDrawAdvancePx: 0;
 	OpenTypeGpos is gposTable: OpenTypeGpos();
 	Boolean is hasGposTable: false;
+	local SpinLock is cacheLock: SpinLock:init();
 
 	local Function of Int is cstrAddr(String is s){
 		local Int is sAddr: Mem:objToAddr(obj: s);
@@ -579,101 +580,109 @@ Class is Font{
 	Function is measurePrefixAdvances(String is text, Int is pixelHeight: 16, Int is outAdvI32Ptr: 0, Int is scratchPtr: 0, Float is spacing: -1.0){
 		if({ outAdvI32Ptr == 0 }, { return; });
 		Mem:storeI32(ptr: outAdvI32Ptr, byteOffset: 0, val: 0);
-		if({ handle <= 0 || pixelHeight <= 0 || text == '' }, { return; });
-		local Int is bufPtr: scratchPtr;
-		if({ bufPtr == 0 }, {
-			:ensureMetricsBuf();
-			bufPtr: metricsAddr;
-		});
-		local Float is baseScale: base:sysinternal:Font:pal_font_scale(handle: handle, pixel_height: pixelHeight);
-		local Float is sp: if({ spacing >= 0.0 }, { spacing }, { letterSpacing });
-		local Float is tracking: math:toFloat(value: pixelHeight) * sp;
-		local Float is tabAdv: -1.0;
-		local Float is xpos: 0.0;
-		local Int is len: text:length();
-		local Int is idx: 0;
-		local Int is prevCp: 0;
-		local Int is prevH: 0;
-		while({ idx < len }, {
-			local Int is cp: :utf8CodeAt(text: text, idx: idx, len: len);
-			local Int is step: :utf8Step(text: text, idx: idx, len: len);
-			if({ cp == 9 }, {
-				if({ tabAdv < 0.0 }, {
-					tabAdv: :spaceAdvance(pixelHeight: pixelHeight, baseScale: baseScale, tracking: tracking, bufPtr: bufPtr) * 4.0;
-				});
-				xpos: xpos + tabAdv;
-				prevCp: 0;
-				prevH: 0;
-			}, {
-				if({ cp >= 32 }, {
-					local Int is gh: :resolveHandleFor(cp: cp);
-					local Float is gScale: if({ gh == handle }, { baseScale }, { base:sysinternal:Font:pal_font_scale(handle: gh, pixel_height: pixelHeight) });
-					if({ prevCp != 0 && prevH == gh }, {
-						local Int is kern: :kernAdvanceFor(fontHandle: gh, cp1: prevCp, cp2: cp);
-						xpos: xpos + math:toFloat(value: kern) * gScale;
+		:cacheLock:lock();
+		if({ handle > 0 && pixelHeight > 0 && text != '' }, {
+			local Int is bufPtr: scratchPtr;
+			if({ bufPtr == 0 }, {
+				:ensureMetricsBuf();
+				bufPtr: metricsAddr;
+			});
+			local Float is baseScale: base:sysinternal:Font:pal_font_scale(handle: handle, pixel_height: pixelHeight);
+			local Float is sp: if({ spacing >= 0.0 }, { spacing }, { letterSpacing });
+			local Float is tracking: math:toFloat(value: pixelHeight) * sp;
+			local Float is tabAdv: -1.0;
+			local Float is xpos: 0.0;
+			local Int is len: text:length();
+			local Int is idx: 0;
+			local Int is prevCp: 0;
+			local Int is prevH: 0;
+			while({ idx < len }, {
+				local Int is cp: :utf8CodeAt(text: text, idx: idx, len: len);
+				local Int is step: :utf8Step(text: text, idx: idx, len: len);
+				if({ cp == 9 }, {
+					if({ tabAdv < 0.0 }, {
+						tabAdv: :spaceAdvance(pixelHeight: pixelHeight, baseScale: baseScale, tracking: tracking, bufPtr: bufPtr) * 4.0;
 					});
-					base:sysinternal:Font:pal_font_hmetrics(handle: gh, cp: cp, out_2_i32_ptr: bufPtr);
-					local Int is adv: Mem:loadS32(ptr: bufPtr, byteOffset: 0);
-					xpos: xpos + math:toFloat(value: adv) * gScale + tracking;
-					prevCp: cp;
-					prevH: gh;
+					xpos: xpos + tabAdv;
+					prevCp: 0;
+					prevH: 0;
+				}, {
+					if({ cp >= 32 }, {
+						local Int is gh: :resolveHandleFor(cp: cp);
+						local Float is gScale: if({ gh == handle }, { baseScale }, { base:sysinternal:Font:pal_font_scale(handle: gh, pixel_height: pixelHeight) });
+						if({ prevCp != 0 && prevH == gh }, {
+							local Int is kern: :kernAdvanceFor(fontHandle: gh, cp1: prevCp, cp2: cp);
+							xpos: xpos + math:toFloat(value: kern) * gScale;
+						});
+						base:sysinternal:Font:pal_font_hmetrics(handle: gh, cp: cp, out_2_i32_ptr: bufPtr);
+						local Int is adv: Mem:loadS32(ptr: bufPtr, byteOffset: 0);
+						xpos: xpos + math:toFloat(value: adv) * gScale + tracking;
+						prevCp: cp;
+						prevH: gh;
+					});
 				});
+				local Int is px: math:toInt(value: math:round(value: xpos));
+				local Int is nextIdx: idx + step;
+				local Int is bi: idx + 1;
+				while({ bi <= nextIdx && bi <= len }, {
+					Mem:storeI32(ptr: outAdvI32Ptr, byteOffset: bi * 4, val: px);
+					bi: bi + 1;
+				});
+				idx: nextIdx;
 			});
-			local Int is px: math:toInt(value: math:round(value: xpos));
-			local Int is nextIdx: idx + step;
-			local Int is bi: idx + 1;
-			while({ bi <= nextIdx && bi <= len }, {
-				Mem:storeI32(ptr: outAdvI32Ptr, byteOffset: bi * 4, val: px);
-				bi: bi + 1;
-			});
-			idx: nextIdx;
 		});
+		:cacheLock:unlock();
 	}
 
 	## Measures the horizontal pixel advance of UTF-8 [text] at [pixelHeight] using an explicit 8-byte [scratchPtr].
 	Function of Int is measureWidthWithScratch(String is text, Int is pixelHeight: 16, Int is scratchPtr: 0, Float is spacing: -1.0){
-		if({ handle <= 0 || pixelHeight <= 0 || text == '' }, { return 0; });
-		local Int is bufPtr: scratchPtr;
-		if({ bufPtr == 0 }, {
-			:ensureMetricsBuf();
-			bufPtr: metricsAddr;
-		});
-		local Float is baseScale: base:sysinternal:Font:pal_font_scale(handle: handle, pixel_height: pixelHeight);
-		local Float is sp: if({ spacing >= 0.0 }, { spacing }, { letterSpacing });
-		local Float is tracking: math:toFloat(value: pixelHeight) * sp;
-		local Float is tabAdv: -1.0;
-		local Float is xpos: 0.0;
-		local Int is len: text:length();
-		local Int is idx: 0;
-		local Int is prevCp: 0;
-		local Int is prevH: 0;
-		while({ idx < len }, {
-			local Int is cp: :utf8CodeAt(text: text, idx: idx, len: len);
-			idx: idx + :utf8Step(text: text, idx: idx, len: len);
-			if({ cp == 9 }, {
-				if({ tabAdv < 0.0 }, {
-					tabAdv: :spaceAdvance(pixelHeight: pixelHeight, baseScale: baseScale, tracking: tracking, bufPtr: bufPtr) * 4.0;
-				});
-				xpos: xpos + tabAdv;
-				prevCp: 0;
-				prevH: 0;
-			}, {
-				if({ cp >= 32 }, {
-					local Int is gh: :resolveHandleFor(cp: cp);
-					local Float is gScale: if({ gh == handle }, { baseScale }, { base:sysinternal:Font:pal_font_scale(handle: gh, pixel_height: pixelHeight) });
-					if({ prevCp != 0 && prevH == gh }, {
-						local Int is kern: :kernAdvanceFor(fontHandle: gh, cp1: prevCp, cp2: cp);
-						xpos: xpos + math:toFloat(value: kern) * gScale;
+		local Int is res: 0;
+		:cacheLock:lock();
+		if({ handle > 0 && pixelHeight > 0 && text != '' }, {
+			local Int is bufPtr: scratchPtr;
+			if({ bufPtr == 0 }, {
+				:ensureMetricsBuf();
+				bufPtr: metricsAddr;
+			});
+			local Float is baseScale: base:sysinternal:Font:pal_font_scale(handle: handle, pixel_height: pixelHeight);
+			local Float is sp: if({ spacing >= 0.0 }, { spacing }, { letterSpacing });
+			local Float is tracking: math:toFloat(value: pixelHeight) * sp;
+			local Float is tabAdv: -1.0;
+			local Float is xpos: 0.0;
+			local Int is len: text:length();
+			local Int is idx: 0;
+			local Int is prevCp: 0;
+			local Int is prevH: 0;
+			while({ idx < len }, {
+				local Int is cp: :utf8CodeAt(text: text, idx: idx, len: len);
+				idx: idx + :utf8Step(text: text, idx: idx, len: len);
+				if({ cp == 9 }, {
+					if({ tabAdv < 0.0 }, {
+						tabAdv: :spaceAdvance(pixelHeight: pixelHeight, baseScale: baseScale, tracking: tracking, bufPtr: bufPtr) * 4.0;
 					});
-					base:sysinternal:Font:pal_font_hmetrics(handle: gh, cp: cp, out_2_i32_ptr: bufPtr);
-					local Int is adv: Mem:loadS32(ptr: bufPtr, byteOffset: 0);
-					xpos: xpos + math:toFloat(value: adv) * gScale + tracking;
-					prevCp: cp;
-					prevH: gh;
+					xpos: xpos + tabAdv;
+					prevCp: 0;
+					prevH: 0;
+				}, {
+					if({ cp >= 32 }, {
+						local Int is gh: :resolveHandleFor(cp: cp);
+						local Float is gScale: if({ gh == handle }, { baseScale }, { base:sysinternal:Font:pal_font_scale(handle: gh, pixel_height: pixelHeight) });
+						if({ prevCp != 0 && prevH == gh }, {
+							local Int is kern: :kernAdvanceFor(fontHandle: gh, cp1: prevCp, cp2: cp);
+							xpos: xpos + math:toFloat(value: kern) * gScale;
+						});
+						base:sysinternal:Font:pal_font_hmetrics(handle: gh, cp: cp, out_2_i32_ptr: bufPtr);
+						local Int is adv: Mem:loadS32(ptr: bufPtr, byteOffset: 0);
+						xpos: xpos + math:toFloat(value: adv) * gScale + tracking;
+						prevCp: cp;
+						prevH: gh;
+					});
 				});
 			});
+			res: math:toInt(value: math:round(value: xpos));
 		});
-		return math:toInt(value: math:round(value: xpos));
+		:cacheLock:unlock();
+		return res;
 	}
 
 	## Measures the horizontal pixel advance of UTF-8 [text] at [pixelHeight].
@@ -683,12 +692,9 @@ Class is Font{
 
 	## Releases the underlying font handle (if owned), custom fallback fonts, glyph cache, and scratch buffers.
 	Function is close(){
+		:cacheLock:lock();
 		:clearGlyphCache();
-		local Int is i: 0;
-		while({ i < fallbacks:length() }, {
-			fallbacks:get(index: i):close();
-			i: i + 1;
-		});
+		local Array of Font is oldFallbacks: fallbacks;
 		fallbacks: Array();
 		fallbacksLoaded: false;
 		if({ handle > 0 }, {
@@ -706,6 +712,12 @@ Class is Font{
 			Mem:free(ptr: scratchAddr);
 			scratchAddr: 0;
 			scratchCap: 0;
+		});
+		:cacheLock:unlock();
+		local Int is i: 0;
+		while({ i < oldFallbacks:length() }, {
+			oldFallbacks:get(index: i):close();
+			i: i + 1;
 		});
 	}
 
@@ -730,15 +742,20 @@ Class is Font{
 		Int is clipW: -1,
 		Int is clipH: -1
 	){
+		:cacheLock:lock();
 		:lastDrawAdvancePx: 0;
 		if({ handle <= 0 || pixelsAddr == 0 || bufW <= 0 || bufH <= 0 || pixelHeight <= 0 || text == '' }, {
+			:cacheLock:unlock();
 			return false;
 		});
 		local Int is minX: if({ clipW >= 0 && clipX > 0 }, { clipX }, { 0 });
 		local Int is maxX: if({ clipW >= 0 && clipX + clipW < bufW }, { clipX + clipW }, { bufW });
 		local Int is minY: if({ clipH >= 0 && clipY > 0 }, { clipY }, { 0 });
 		local Int is maxY: if({ clipH >= 0 && clipY + clipH < bufH }, { clipY + clipH }, { bufH });
-		if({ minX >= maxX || minY >= maxY }, { return true; });
+		if({ minX >= maxX || minY >= maxY }, {
+			:cacheLock:unlock();
+			return true;
+		});
 		:ensureMetricsBuf();
 		local Float is scale: base:sysinternal:Font:pal_font_scale(handle: handle, pixel_height: pixelHeight);
 		base:sysinternal:Font:pal_font_vmetrics(handle: handle, out_3_i32_ptr: metricsAddr);
@@ -861,6 +878,7 @@ Class is Font{
 			});
 		});
 		:lastDrawAdvancePx: math:toInt(value: math:round(value: xpos - math:toFloat(value: x)));
+		:cacheLock:unlock();
 		return true;
 	}
 

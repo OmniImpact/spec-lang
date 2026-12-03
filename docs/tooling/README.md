@@ -96,7 +96,7 @@ bin/spec -i examples/helloworld/src/HelloWorld.spec -s examples/helloworld/src -
 Spec automatically resolves imports specified in the class's `using` header:
 
 ```spec
-replace Array of Array of String is using: [
+replace [[String]] is using: [
 	['base', 'struct', Array],
 	['base', 'sys', as File()]
 ];
@@ -205,5 +205,5 @@ The syntax definition provides:
 | 📖 **Language Guide** | Syntax, types, and control flow | [docs/language/README.md](../language/README.md) |
 | 📦 **Standard Packages** | Standard library API reference | [docs/packages/README.md](../packages/README.md) |
 | 📂 **Examples** | Demo programs | [examples/](../../examples) |
-| 🧪 **Tests** | Positive test suites (`tests/`) and must-fail suites (`tests/negative/`) | [tests/](../../tests) |
+| 🧪 **Tests** | Positive test suites (`test/`, `testcompiler/`) and must-fail suites (`test/negative/`, `testcompiler/negative/`) | [test/](../../test) |
 | 🗺️ **Alpha Roadmap** | 0.1 Alpha milestones and status | [ROADMAP-ALPHA.md](../../ROADMAP-ALPHA.md) |

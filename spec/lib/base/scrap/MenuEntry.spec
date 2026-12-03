@@ -14,6 +14,7 @@ Class is MenuEntry{
 	MenuEntryKind is kind: MenuEntryKind:ACTION;
 	Boolean is checked: false;
 	Boolean is enabled: true;
+	Boolean is visible: true;
 	String is shortcut: '';
 	Array of MenuEntry is children: Array();
 	Function is onSelect: local Function(){};
@@ -23,6 +24,7 @@ Class is MenuEntry{
 		MenuEntryKind is kind: MenuEntryKind:ACTION,
 		Boolean is checked: false,
 		Boolean is enabled: true,
+		Boolean is visible: true,
 		String is shortcut: '',
 		Array of MenuEntry is children: Array(),
 		Function is onSelect: local Function(){}
@@ -31,6 +33,7 @@ Class is MenuEntry{
 		:kind: kind;
 		:checked: checked;
 		:enabled: enabled;
+		:visible: visible;
 		:shortcut: shortcut;
 		:children: children;
 		:onSelect: onSelect;

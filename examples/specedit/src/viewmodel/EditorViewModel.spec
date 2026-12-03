@@ -148,7 +148,7 @@ Class of BaseViewModel is EditorViewModel{
 		local Array of String is labels: Array();
 		times(count: :documents:length(), worker: local Function(Int is i){
 			local EditorModel is d: :documents:get(index: i);
-			local String is lbl: if({ d:dirty }, { '* ' . d:documentName }, { d:documentName });
+			local String is lbl: if({ d:dirty }, { String:fromCodePoint(code: 8226) . ' ' . d:documentName }, { d:documentName });
 			labels:add(item: lbl);
 		});
 		:boundTabBar:tabs: labels;
@@ -324,7 +324,9 @@ Class of BaseViewModel is EditorViewModel{
 		local Boolean is hasSel: if({ hasDoc }, { copyQ() }, { false });
 		local Boolean is hasClip: if({ writable }, { pasteQ() }, { false });
 		:editMenu:enabled: hasDoc;
+		:editMenu:visible: hasDoc;
 		:viewMenu:enabled: hasDoc;
+		:viewMenu:visible: hasDoc;
 		saveItem:enabled: hasDoc && model:dirty;
 		saveAsItem:enabled: hasDoc;
 		undoItem:enabled: hasUndo;

@@ -7,7 +7,7 @@ Class of Dialog is SettingsDialogView{
 	merge [[String]] is using: [
 		['base', 'signal', SignalBag],
 		['base', 'fabric', TextStyle],
-		['base', 'suit', 'layout', [Node, Column, Row, Padding, NavStack, NavRoute]],
+		['base', 'suit', 'layout', [Node, Column, Row, Padding, NavStack, NavRoute, Align]],
 		['base', 'scrap', [Dialog, Button, Label, Panel, ScrollView, SectionV]],
 		['specedit', 'util', [SettingsCategory, SpecEditNumerics, SpecEditStrings]],
 		['specedit', 'viewmodel', SettingsViewModel],
@@ -92,6 +92,7 @@ Class of Dialog is SettingsDialogView{
 				children: Array([
 					Row(
 						gapPt: SpecEditNumerics:SETTINGS_COLUMNS_GAP_PT,
+						crossAlign: Align:STRETCH,
 						flexFlags: Array([false, true]),
 						children: Array([
 							Column(

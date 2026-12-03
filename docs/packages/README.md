@@ -10,40 +10,41 @@ This document details the standard library packages available in the Spec runtim
 
 | Package | Key Types & Functions | Description |
 |---|---|---|
-| **`base:core`** | `Any`, `Stringable`, `Str`, `String`, `Enum`, `SpecError` | The root class lattice, lightweight `Str` and full Unicode `String`, enums, and structured errors. |
+| **`base:core`** | `Any`, `Stringable`, `Str`, `String`, `Enum`, `SpecError`, `Result` | The root class lattice, lightweight `Str` and full Unicode `String`, enums, `Result` ADTs, and structured errors. |
 | **`base:math`** | `round`, `floor`, `ceil`, `toInt`, `toFloat`, `sqrt`, `pow`, `log`, `log2`, `sin`, `cos`, `tan`, `atan2`, `random`, `fastRandom`, `abs`, `min`, `max`, `clamp` | Math primitives, conversions, and transcendental functions. |
 | **`base:math:crypto`** | `Sha256` (`digest`, `hmac`, `hkdfExtract`, `hkdfExpand`), `X25519`, `ChaCha20Poly1305`, `Aes128Gcm`, `X509`, `X509Cert` | Pure-Spec cryptographic primitives, AEAD ciphers, and X.509 DER/PEM/CA chain verification. |
-| **`base:struct`** | `Array` (`length`, `get`, `set`, `add`, `pop`, `removeAt`, `slice`, `clear`, `indexOf`, `join`, `isEmpty`, `each`, `map`, `fold`, `filter`, `count`, `any`, `arr[i]`) · `Map` (`get*`, `set`, `has`, `remove`, `keys`, `length`, `each`, literals, `m[k]`) · `List` (`push`, `appendBytes`, `appendRange`, `slice`, `pushU16BE/U32BE/U32LE`, `readU16BE/U32BE/U32LE`, `get`, `set`, `pop`, `length`, `clear`, `toString`) · `Stack` | Thread-safe collections, binary byte-buffer helpers, and functional combinators. |
+| **`base:struct`** | `Array` (`length`, `get`, `set`, `add`, `pop`, `removeAt`, `slice`, `clear`, `indexOf`, `join`, `isEmpty`, `each`, `map`, `fold`, `filter`, `count`, `any`, `arr[i]`) · `Map` (`get*`, `set`, `has`, `remove`, `keys`, `length`, `each`, `filter`, `any`, `count`, literals, `m[k]`) · `List` (`[T]`, `push`, `appendBytes`, `appendRange`, `slice`, `pushU16BE/U32BE/U32LE`, `readU16BE/U32BE/U32LE`) · `Deque` · `Stack` · `HashSet` · `PriorityQueue` · `Tree` · `TreeMap` · `TreeSet` · `Sort` | Thread-safe collections, binary byte-buffer helpers, trees, and functional combinators. |
 | **`base:iterator`** | `Loop`, `LoopControl`, `LoopCallback` | The decoupled iteration abstractions the runners drive. |
-| **`base:data`** | `Json` (`parse`, `stringify`, `format`, typed getters), `JsonNull`, `JsonBool`, `JsonNumber` | Native recursive-descent JSON parser and serializer. |
-| **`base:net`** | `Socket`, `Url`, `Http` (`send`, `get`, `post`), `HttpRequest`, `HttpResponse`, `base:net:tls:TlsClient`, `base:net:tls:TlsVerifier` | Cross-platform TCP sockets, pure-Spec TLS 1.3 (`AES-128-GCM` & `ChaCha20-Poly1305`), RFC 6125 hostname verification, and async HTTP/1.1 client. |
-| **`base:cleo`** | `Cleo`, `CleoSection`, `CleoColor`, `CleoWidth`, `BorderStyle`, `ThrobberShape`, `ThrobberEffect`, `TitlePlacement` | Thread-safe terminal UI framework with bordered sections, live throbbers, and two-stage progress bars. |
-| **`base:audio`** | `Audio` (`open`, `write`, `drain`, `close`, `isOpen`) | Cross-platform raw PCM audio playback. |
-| **`base:sys`** | `Conditional` (`if`, `match`), `Loops` (`while`, `repeat`, `until`, `run`, `loop` with early break/continue), `Output`, `Stderr`, `Input`, `File` (sync & async), `Time`, `DateTime`, `Uri`, `OsDispatch`, `Box`, `Mem` (including `randomBytes` OS CSPRNG), `Buf`, `Vector`, `HashTable`, `CliArgs`, `AudioDevice`, `Ansi`, `Process`, `Parallel` (`run`, `sync`, `syncWith`), `base:sys:thread` (`ThreadScope`, `Task`), `SourceLocation`, `StackFrame` | Control-flow providers, system I/O, CSPRNG, structured concurrency, timing, paths, OS dispatch, low-level memory/containers, and process wrappers over `base:sysinternal`. |
+| **`base:data`** | `Json` (`parseObjectText`, `parseArrayText`, `stringify`, `format`), `JsonNull`, `JsonBool`, `JsonNumber`, `JsonError` | Native recursive-descent JSON parser and serializer. |
+| **`base:cli`** | `Cli`, `CliOption` | Declarative command-line argument and flag parser. |
+| **`base:compress`** | `Crc32`, `Deflate`, `Gzip` | Pure-Spec CRC32, DEFLATE, and Gzip compression/decompression. |
+| **`base:regex`** | `Arex`, `ArexPattern`, `RegexError` | Pure-Spec regular expression engine with `SpecError of RegexError` reporting. |
+| **`base:unicode`** | `Unicode` | Unicode codepoint classification and case/UTF-8 helpers. |
+| **`base:signal`** | `Emitter`, `Collector`, `TextEmitter`/`IntEmitter`/`BoolEmitter`/`EnumEmitter`/`ListEmitter`, `SignalBag` | Reactive pub/sub emitters, typed collectors, and keyed lifecycle tracking. |
+| **`base:net`** | `Socket`, `Url`, `Http` (`send`, `get`, `post`), `HttpRequest`, `HttpResponse`, `HttpError`, `NetError`, `base:net:tls:TlsClient`, `base:net:tls:TlsVerifier`, `TlsError` | Cross-platform TCP sockets, pure-Spec TLS 1.3 (`AES-128-GCM` & `ChaCha20-Poly1305`), RFC 6125 hostname verification, and async HTTP/1.1 client. |
+| **`base:theo`** | `TheoApp`, `TheoScreen`, `Frame`, `Widget`, `Grid`, `Row`, `Col`, `Panel`, `Button`, `TextInput`, `TextArea`, `CodeTextArea`, `ListView`, `Dropdown`, `Overlay`, `TheoTheme` | Retained + reactive terminal UI framework. |
+| **`base:cleo`** | `Cleo`, `CleoSection`, `CleoColor`, `CleoWidth`, `BorderStyle`, `ThrobberShape`, `ThrobberEffect`, `TitlePlacement` | Thread-safe terminal progress/section UI framework. |
+| **`base:fabric`** | `DrawContext`, `Color`, `Theme`, `ThemePreset`, `TextStyle`, fills, gradients, `AnimTrack`, `base:fabric:svg` | 2D vector, text, SVG, animation, and theme rendering engine. |
+| **`base:suit`** | `SuitApp`, `SuitWindow`, `SuitCanvas`, `SuitFont`, `InputEvent`, `KeyCode`, `KeyMod`, `FocusNav`, `LayerCompositor`, `Theme`, `base:suit:layout` (`Node`, `Column`, `Row`, `Stack`, `Grid`, `NavStack`, `Padding`, `Spacer`, `Align`, `Scale`) | Retained desktop GUI runtime, windowing/input/DPI PAL, and declarative layout engine. |
+| **`base:scrap`** | `Button`, `Label`, `TextInput`, `TextArea`, `ScrollView`, `MenuBar`, `MenuEntry`, `SelectDropdown`, `TabBar`, `Dialog`, `Panel`, `Slider`, `Switch`, `Checkbox`, `RadioGroup`, `ProgressBar`, `Tooltip`, `VulkanViewport`, etc. | Composable desktop GUI widget library over `base:suit` and `base:fabric`. |
+| **`base:wardrobe`** | `CodeEditorView`, `TextView`, `TreeView`, `FileTreeView`, `ListView`, `TableView`, `Popover`, `Toast`, `base:wardrobe:file:FileDialog`, `base:wardrobe:highlighter` | High-level composite desktop views, file dialog, and syntax highlighters. |
+| **`base:mold`** | `CubeMesh`, `SphereMesh`, `Mat4`, `SpirvBuilder` | 3D mesh, matrix math, and SPIR-V shader builder helpers for Vulkan viewports. |
+| **`base:audio`** | `Audio` (`open`, `write`, `drain`, `close`, `isOpen`), `AudioError` | Cross-platform raw PCM audio playback. |
+| **`base:sys`** | `Conditional` (`if`, `unless`, `try`, `noneOf`, `match`), `Loops` (`while`, `loop`, `repeat`, `until`, `times`, `range`, `downto`, `rangeStep`, `each`, `forever`, `run`), `Output`, `Stderr`, `Input`, `File`, `Dir`, `Path`, `Time`, `DateTime`, `Uri`, `OsDispatch`, `Box`, `Mem`, `Buf`, `CliArgs`, `AudioDevice`, `Ansi`, `Process`, `Parallel`, `SpinLock`, `Defer`, `Lazy`, `FileWatcher`, `Window`, `Font`, `Vulkan`, `base:sys:thread` (`ThreadScope`, `Task`), `SourceLocation`, `StackFrame` | Control-flow providers, system I/O, CSPRNG, structured concurrency, timing, paths, OS dispatch, and windowing/font/Vulkan wrappers over `base:sysinternal`. |
 
 Full API reference by package below.
 
 ## Table of Contents
-1. [`base:math`](#2-basemath)
-   - [Rounding & Flooring](#rounding--flooring)
-   - [Random Number Generation](#random-number-generation)
-   - [Pure Spec Math Primitives](#pure-spec-math-primitives)
-2. [`base:struct`](#3-basestruct)
-   - [`base:struct:Array`](#basestructarray)
-   - [`base:struct:Map`](#basestructmap)
-3. [`base:iterator`](#4-baseiterator)
-   - [`base:iterator:Loop`](#baseiteratorloop)
-   - [`base:iterator:LoopControl`](#baseiteratorloopcontrol)
-4. [`base:sys`](#5-basesys)
-   - [`base:sys:Conditional`](#basesysconditional-libbasesysconditionalspec)
-   - [`base:sys:Loops`](#basesysloops-libbasesysloopsspec)
-   - [Console Output (`Output:line` / `Output:consOut`)](#outputline)
-   - [Interactive Input (`Input:consIn`)](#inputconsin)
-   - [File Operations (`File`)](#file-operations)
-   - [`base:sys:Process`](#basesysprocess)
-   - [`base:sys:SourceLocation`](#basesyssourcelocation-libbasesyssourcelocationspec)
-   - [`base:sys:StackFrame`](#basesysstackframe-libbasesysstackframespec)
-5. [String Inspection Primitives](#8-string-inspection-primitives)
+1. [`base:core`](#1-basecore)
+2. [`base:math` & `base:math:crypto`](#2-basemath)
+3. [`base:struct`](#3-basestruct)
+4. [`base:iterator`](#4-baseiterator)
+5. [`base:sys`](#5-basesys)
+6. [String Inspection Primitives](#6-string-inspection-primitives)
+7. [`base:data`, `base:cli`, `base:compress`, `base:regex`, `base:unicode`](#7-data-cli-compression-regex--unicode)
+8. [`base:signal`, `base:net`, `base:audio`](#8-signals-networking--audio)
+9. [`base:theo` & `base:cleo` (Terminal UI)](#9-terminal-ui-basetheo--basecleo)
+10. [`base:fabric`, `base:suit`, `base:scrap`, `base:wardrobe`, `base:mold` (Desktop GUI & 3D)](#10-desktop-gui--3d-basefabric-basesuit-basescrap-basewardrobe-basemold)
 
 ---
 
@@ -64,11 +65,32 @@ API decides which they should use:
   importing-class instance then owns one. Design `init` for it.
 
 
+## 1. `base:core`
+
+The root class lattice (`spec/lib/base/core/`): `Any`, `Stringable`, `Class`, `Loadable`, `Str`, `String`, `Enum`, `Mergeable`, `SpecError`, and `Result of T to E`.
+
+- **Use cases**: Root contract (`toString()`, `typeName()`, `init()`), value/sum-type enums (`Enum`), and structured error transport (`Result` + `SpecError`).
+
+```spec
+Enum is ParseOutcome {
+	Ok(Int is value),
+	Failed(String is reason)
+}
+
+local ParseOutcome is out: ParseOutcome:Ok(value: 42);
+match(on: out, when: [
+	ParseOutcome:Ok:     local Function(Int is value){ line('Parsed: ' . (value as String)); },
+	ParseOutcome:Failed: local Function(String is reason){ line('Error: ' . reason); }
+]);
+```
+
+---
+
 ## 2. `base:math`
 
 Importing:
 ```spec
-replace Array of Array of String is using: [
+replace [[String]] is using: [
 	['base', 'math']
 ];
 ```
@@ -115,13 +137,20 @@ Implemented in pure Spec (`lib/base/math/Math.spec`):
 - **`Math:max(Float is a, Float is b) -> Float`**: Returns the maximum of two values.
 - **`Math:clamp(Float is val, Float is minVal, Float is maxVal) -> Float`**: Clamps `val` to `[minVal, maxVal]`.
 
+### `base:math:crypto` (`spec/lib/base/math/crypto/`)
+Pure-Spec cryptographic primitives (`Sha256`, `X25519`, `ChaCha20Poly1305`, `Aes128Gcm`, `X509`, `X509Cert`) backing `base:net:tls` and general hashing/AEAD use cases.
+
+```spec
+local List of Byte is digest: Sha256:digest(data: 'hello':toBytes());
+```
+
 ---
 
 ## 3. `base:struct`
 
 Importing:
 ```spec
-replace Array of Array of String is using: [
+replace [[String]] is using: [
 	['base', 'struct', Array],
 	['base', 'struct', Map]
 ];
@@ -242,10 +271,10 @@ local Array of Int is primes: [2, 3, 5, 7];
   });
   ```
 
-- **`fold(Any is initial, Function is reducer) -> Any`**:
+- **`fold(Any is initial, Function is accumulate) -> Any`**:
   Reduces all elements of the array to a single accumulated value starting from `initial`.
   ```spec
-  local Int is sum: nums:fold(initial: 0, reducer: local Function of Int(Int is acc, Int is x){
+  local Int is sum: nums:fold(initial: 0, accumulate: local Function of Int(Int is acc, Int is x){
   	return acc + x;
   });
   ```
@@ -344,7 +373,7 @@ scores["alice"]: 98;   # Updates existing entry
 
 Importing:
 ```spec
-replace Array of Array of String is using: [
+replace [[String]] is using: [
 	['base', 'iterator']
 ];
 ```
@@ -368,28 +397,32 @@ Controls loop continuation and completion triggers:
 
 Importing:
 ```spec
-replace Array of Array of String is using: [
+replace [[String]] is using: [
 	['base', 'sys']
 ];
 ```
 
 The system package: the control-flow providers (the conditional and the loop constructs — same-name wrappers over their `base:sysinternal` floors), the console/file/terminal surfaces, process execution, timing, and parallelism.
 
-### `base:sys:Conditional` (`lib/base/sys/Conditional.spec`)
-The conditional provider — served bare through the as-import (`['base', 'sys', as Conditional()]`):
-- **`if({ cond }, { then })`** (or `if(check:, then:)`): Runs the branch when the condition holds.
-- **`if({ cond }, { then }, { else })`** (or `if(check:, then:, else:)`): The two-branch form; also the value-yielding form (the branches' last expressions unify into the call's type).
-- **`if(check:, then:, else:, finally:)`**: Runs `finally` either way.
+### `base:sys:Conditional` (`spec/lib/base/sys/Conditional.spec`)
+The conditional provider — served bare through the as-import (`['base', 'sys', as Conditional()]`, inherited by subclasses of `Class`):
+- **`if({ cond }, { then })`** / **`if({ cond }, { then }, { else })`** / **`if(check:, then:, else:, finally:)`**: Single-branch, two-branch (value-yielding when both arms unify), and `finally` forms.
+- **`unless({ cond }, { then })`** / **`unless({ cond }, { then }, { else })`**: Negated condition form.
+- **`try({ body }, local Function of Any(SpecError is err){ fallback })`**: Inline `SpecError` unwind guard.
+- **`noneOf(checks: [...])`**: Returns `true` iff every boolean in `checks` is `false` (literal arrays inline to short-circuiting C `&&` checks).
 - **`match(on:, when:)`**: The arm-table dispatch — a map literal whose keys are held-member references (an array key matches several) and whose values are the arm bodies; `else` names the fallback. Literal tables lower at compile time (exhaustiveness-checked for value-yielding matches over enum subjects); a runtime-built Map flows to the held dispatch scan (string keys, `else` fallback).
 - **`match(when:)` — the predicate table** (no `on:`): the keys are closures and the first that holds runs its arm — the else-if ladder without the pyramid. The value form requires `else`; compile-time only (a runtime map can neither preserve scan order nor carry closure keys).
 
-### `base:sys:Loops` (`lib/base/sys/Loops.spec`)
-The loop provider — served bare through the as-import (`['base', 'sys', as Loops()]`):
+### `base:sys:Loops` (`spec/lib/base/sys/Loops.spec`)
+The loop provider — served bare through the as-import (`['base', 'sys', as Loops()]`, inherited by subclasses of `Class`):
 - **`while({ cond }, { ... })`** (or `while(evaluate:, iteration:)`): The bare predicate loop; inlines directly to native LLVM IR basic blocks with zero closures and zero heap allocations for literal closures.
 - **`while([vars], { cond }, { iterate })`**: The scoped-variable loop — binds typed loop variables at block scope (e.g. `while([Int is i: 0], { i < len }, { i++; })`).
 - **`repeat(count: n, worker: { ... })`**: Executes the worker exactly `count` times.
 - **`until({ cond }, { ... })`**: The body-always-runs-once form (do-while).
-- **`Loops:run(Loop is loop, LoopControl is control)`**: Drives the iterator lifecycle and executes completion callbacks.
+- **`times(count:, worker:)`, `range(start:, end:, worker:)`, `downto(start:, end:, worker:)`, `rangeStep(start:, end:, step:, worker:)`**: Indexed range loops passing each `Int` index to `worker(i)`.
+- **`each(list:, action:)`**: Iterates `[String]` elements in order.
+- **`forever(worker:)`**: Repeats `worker() -> Boolean` until it returns `false`.
+- **`loop(vars:, evaluate:, iterate:)`** / **`Loops:run(Loop is loop, LoopControl is control)`**: Scoped loop / decoupled `base:iterator:Loop` runner.
 
 ### `Output:line` / `Output:consOut`
 Writes a string representation of an expression to standard output: `line` follows it with a newline; `consOut` writes inline and flushes. The console functions are named `consOut`/`consIn` so the generic I/O verbs (`read`/`write`) stay unambiguous for File under the merged as-import scope:
@@ -501,6 +534,104 @@ Strings in Spec provide built-in methods for lexical scanning, text transformati
 - **`str:countLeading(search: String) -> Int`**: Counts consecutive occurrences of `search` at the start of the string (e.g. leading spaces or tabs).
 - **`str:trim() -> String`**: Strips leading and trailing whitespace characters (` `, `\t`, `\n`, `\r`).
 
+## 7. Data, CLI, Compression, Regex & Unicode
+
+### `base:data` (`Json`)
+Recursive-descent JSON parser and serializer (`parseObjectText`, `parseArrayText`, `stringify`, `format`). Used by `specbuild.json`, `speclsp`, and `specedit` config persistence.
+```spec
+merge [[String]] is using: [
+	['base', 'data', as Json()],
+	['base', 'struct', Map]
+];
+
+local Map of String to Any is cfg: Json:parseObjectText(text: '{"port":8080}');
+local Int is port: cfg:getInt(key: 'port', default: 80);
+```
+
+### `base:cli` (`Cli`, `CliOption`)
+Declarative command-line flag, option, and positional argument parser.
+```spec
+local Cli is cli: Cli():parseOrExit();
+local Int is durationMs: cli:getInt(name: 'duration-ms', default: 0);
+local Array of String is files: cli:positionals();
+```
+
+### `base:compress` (`Crc32`, `Deflate`, `Gzip`)
+Pure-Spec CRC32 checksums, DEFLATE streams, and Gzip compression/decompression (used by HTTP content decoding and archive tools).
+
+### `base:regex` (`Arex`, `ArexPattern`, `RegexError`)
+Pure-Spec regular expression engine with `SpecError of RegexError` reporting (`Arex:compile`, `Arex:matches`, `Arex:find`).
+
+### `base:unicode` (`Unicode`)
+Unicode codepoint classification (`isLetter`, `isDigit`, `isWhitespace`) and UTF-8 case/character utilities.
+
+---
+
+## 8. Signals, Networking & Audio
+
+### `base:signal`
+Reactive pub/sub primitives (`Emitter`, `Collector`, `TextEmitter`, `IntEmitter`, `BoolEmitter`, `EnumEmitter`, `ListEmitter`, `SignalBag`). Used across MVVM ViewModels and UI widgets to push state changes without tight coupling.
+```spec
+local TextEmitter is status: TextEmitter(initial: 'Ready');
+local SignalBag is bag: SignalBag();
+bag:track(
+	slot: 'status',
+	emitter: status,
+	collector: status:collect(onEmit: local Function(String is next){
+		line('Status: ' . next);
+	})
+);
+```
+
+### `base:net` & `base:net:tls`
+Cross-platform TCP `Socket`, `Url`, async HTTP/1.1 `Http` client (`get`, `post`, `send`), and pure-Spec TLS 1.3 (`TlsClient`, `TlsVerifier` with X.509/RFC 6125 hostname verification).
+
+### `base:audio`
+Cross-platform raw PCM audio playback (`Audio:open`, `write`, `drain`, `close`, `isOpen`) over ALSA (Linux), AudioToolbox (macOS), and WinMM (Windows).
+
+---
+
+## 9. Terminal UI (`base:theo` & `base:cleo`)
+
+### `base:theo`
+Retained + reactive terminal UI framework (`TheoApp`, `TheoScreen`, `Frame`, `Widget`, `Grid`, `Row`, `Col`, `Panel`, `Button`, `TextInput`, `TextArea`, `CodeTextArea`, `ListView`, `Dropdown`, `Tooltip`, `Overlay`, `TheoTheme`). Powers `examples/theoedit`, `examples/theojack`, `examples/theofractal`, and `examples/theosynth`.
+
+### `base:cleo`
+Thread-safe terminal output framework (`Cleo`, `CleoSection`, `BorderStyle`, `ThrobberShape`) with bordered sections, live spinners, and two-stage progress bars. Used by `spec`, `specbuild`, `specunit`, `speclint`, `examples/cleoweather`, and `examples/cleopi`.
+
+---
+
+## 10. Desktop GUI & 3D (`base:fabric`, `base:suit`, `base:scrap`, `base:wardrobe`, `base:mold`)
+
+Spec's native desktop UI stack uses a layered architecture:
+- **`base:fabric`**: 2D vector graphics, `Color`, `DrawContext`, gradients/procedural fills, SVG rasterization (`base:fabric:svg`), `AnimTrack` transitions, `TextStyle`, and `ThemePreset` / `Theme`.
+- **`base:suit` & `base:suit:layout`**: Native windowing (`SuitWindow`, Wayland/X11/macOS/Win32 with DPI-aware `scaleFactor`), `SuitApp` multi-threaded compositor (`LayerCompositor`), input/focus routing (`InputEvent`, `FocusNav`), and declarative layout (`Node`, `Column`, `Row`, `Stack`, `Grid`, `NavStack`, `Padding`, `Spacer`, `Align`, `Scale`).
+- **`base:scrap`**: Composable widget library (`Button`, `Label`, `TextInput`, `TextArea`, `ScrollView`, `MenuBar`, `MenuEntry`, `SelectDropdown`, `TabBar`, `Dialog`, `Panel`, `Slider`, `Switch`, `Checkbox`, `RadioGroup`, `ProgressBar`, `Tooltip`, `VulkanViewport`).
+- **`base:wardrobe`**: High-level composite views (`CodeEditorView` with syntax highlighters in `base:wardrobe:highlighter`, `TextView`, `TreeView`, `FileTreeView`, `ListView`, `TableView`, `Popover`, `Toast`, `base:wardrobe:file:FileDialog`). Powers `examples/specedit` and `examples/suitshowcase`.
+- **`base:mold`**: 3D meshes (`CubeMesh`, `SphereMesh`), `Mat4` transforms, and `SpirvBuilder` for `VulkanViewport` (used in `examples/suitshape3d` and `examples/suitshowcase`).
+
+```spec
+merge [[String]] is using: [
+	['base', 'suit', SuitApp],
+	['base', 'suit', 'layout', [Column, Padding, Align]],
+	['base', 'scrap', [Label, Button]]
+];
+
+local SuitApp is app: SuitApp(title: 'Hello GUI', width: 480, height: 320, centerOnOpen: true);
+app:setRoot(root: Padding(
+	all: 16.0,
+	child: Column(
+		gapPt: 8.0,
+		crossAlign: Align:START,
+		children: Array([
+			Label(text: 'Welcome to Suit'),
+			Button(label: 'Quit', onClick: local Function(){ app:stop(); })
+		])
+	)
+));
+app:run();
+```
+
 ---
 
 ## Quick Navigation
@@ -512,6 +643,6 @@ Strings in Spec provide built-in methods for lexical scanning, text transformati
 | 📖 **Language Guide** | Syntax, types, and control flow | [docs/language/README.md](../language/README.md) |
 | 🛠️ **Tooling Guide** | Compiler CLI, linter, editor plugins | [docs/tooling/README.md](../tooling/README.md) |
 | 📂 **Examples** | Demo programs | [examples/](../../examples) |
-| 🧪 **Tests** | Positive and negative test suites | [tests/](../../tests) |
+| 🧪 **Tests** | Positive and negative test suites | [test/](../../test) |
 | 🗺️ **Alpha Roadmap** | 0.1 Alpha milestones and status | [ROADMAP-ALPHA.md](../../ROADMAP-ALPHA.md) |
 

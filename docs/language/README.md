@@ -53,7 +53,7 @@ Every program is organized into classes. The runtime instantiates the class cont
 ```spec
 Class is HelloWorld{
 
-	replace Array of Array of String is using: [
+	replace [[String]] is using: [
 		['base', 'struct', Map],
 		['base', 'sys', as Output()]
 	];
@@ -188,7 +188,7 @@ Methods and functions declare their signatures using the `Function` type:
 
 ```spec
 of MergeBase is MergeChild{
-	merge local Array of Array of String is using: [['base', 'struct', Array]];
+	merge local [[String]] is using: [['base', 'struct', Array]];
 	merge local Array of String is tags: ["extended"];
 }
 ```
@@ -430,7 +430,7 @@ serves `line(...)` and `consOut(...)`, `as Conditional()` serves `if(...)`
 and `match(...)`, `as Loops()` serves the loop constructs, `as Math()`
 serves `round(...)`:
 ```spec
-replace Array of Array of String is using: [
+replace [[String]] is using: [
 	['base', 'struct', Array],
 	['base', 'math', as Math()],
 	['base', 'sys', as Output()],
@@ -681,7 +681,7 @@ languages[1]: "Spec C11"; # Replaces "Java"
 The `if` call doubles as the conditional expression: both branches are required (upholding Spec's "Never Null" standard), the arms' yields unify into the call's type, and nested branch calls type in context:
 
 ```spec
-replace Array of Array of String is using: [
+replace [[String]] is using: [
 	['base', 'sys', as Conditional()]
 ];
 
@@ -712,7 +712,7 @@ local String is grade: match(when: [
 Conditionals are calls to the `Conditional` provider — no `if`/`else` keywords. Served bare via the as-import (`['base', 'sys', as Conditional()]`), `if` accepts shorthand positional closures or named arguments. The check closure returns `Boolean`; the branch closures may read and mutate the enclosing scope. Comparisons (`==`, `is`, `!=`, `<`, `<=`, `>`, `>=`) and logical operators (`&&`, `||`, `!`) work as expected, and the `is` keyword reads as equality for expressive checks:
 
 ```spec
-replace Array of Array of String is using: [
+replace [[String]] is using: [
 	['base', 'sys', as Output()],
 	['base', 'sys', as Conditional()]
 ];
@@ -737,7 +737,7 @@ local String is grade: if({ score >= 90 }, { 'A' }, { 'B' });
 Dropping `on:` turns the keys into **closures** — a self-contained predicate per arm, the first that holds runs its arm. This is the else-if ladder without the pyramid, sharing the arm-table contract (first match wins, `else` is the fallback, the value form's yields unify):
 
 ```spec
-replace Array of Array of String is using: [
+replace [[String]] is using: [
 	['base', 'sys', as Output()],
 	['base', 'sys', as Conditional()]
 ];
@@ -759,7 +759,7 @@ match(when: [
 The keys coerce to Boolean before their bodies check, and the table lowers to the zero-allocation else-if ladder — each key closure inlines into the enclosing frame. The value form requires `else` (no exhaustive-predicate notion exists to prove coverage); the statement form falls through freely when nothing holds. The predicate table is **compile-time only** — a runtime map can neither preserve scan order nor carry closure keys — so a non-literal predicate table is a compile error rather than silent garbage.
 
 ```spec
-replace Array of Array of String is using: [
+replace [[String]] is using: [
 	['base', 'sys', as Conditional()]
 ];
 
@@ -785,7 +785,7 @@ The rules:
 An arm closure with parameters binds the tagged variant's payload fields — the parameters pair by index with the variant's declared payload fields:
 
 ```spec
-replace Array of Array of String is using: [
+replace [[String]] is using: [
 	['base', 'sys', as Output()],
 	['base', 'sys', as Conditional()]
 ];
@@ -834,7 +834,7 @@ Spec's looping is decoupled into explicit state-machine lifecycle contracts driv
 Loops in Spec are non-blocking, decoupled state machines:
 ```spec
 of Loop is CounterLoop{
-	replace Array of Array of String is using: [
+	replace [[String]] is using: [
 		['base', 'sys', as Output()]
 	];
 
@@ -865,7 +865,7 @@ One as-import (`['base', 'sys', as Loops()]`) serves the loop constructs bare. L
 The two tiers' capture semantics: the literal closures inline into the enclosing frame and share its locals (the counter idiom — a local mutated by both closures — is theirs). The runtime closures capture by value with per-closure write-back, so shared mutable state rides the instance (`self:` fields), not a frame local. A `[vars]` loop form requires inline literal closures: the variables were built before the loop's parameters existed and cannot capture them.
 
 ```spec
-replace Array of Array of String is using: [
+replace [[String]] is using: [
 	['base', 'sys', as Output()],
 	['base', 'sys', as Loops()]
 ];
@@ -889,7 +889,7 @@ repeat(count: 10, worker: {
 Spec supports Gleam-style scoped block desugaring using the existing `as` keyword. An `as` statement desugars the entire remainder of its enclosing block into an anonymous callback passed as the trailing positional argument to the target call:
 
 ```spec
-replace Array of Array of String is using: [
+replace [[String]] is using: [
 	['base', 'sys', as Output()]
 ];
 
@@ -956,6 +956,6 @@ consIn(ActionHandler:init());
 | 📦 **Standard Packages** | Standard library API reference | [docs/packages/README.md](../packages/README.md) |
 | 🛠️ **Tooling Guide** | Compiler CLI, linter, editor plugins | [docs/tooling/README.md](../tooling/README.md) |
 | 📂 **Examples** | Demo programs | [examples/](../../examples) |
-| 🧪 **Tests** | Positive and negative test suites | [tests/](../../tests) |
+| 🧪 **Tests** | Positive and negative test suites | [test/](../../test) |
 | 🗺️ **Alpha Roadmap** | 0.1 Alpha milestones and status | [ROADMAP-ALPHA.md](../../ROADMAP-ALPHA.md) |
 

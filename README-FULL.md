@@ -29,8 +29,8 @@ compares to the languages it draws on.
 
 ### 1. Minimal Core & Maximum Standard Library
 Spec is architected with a strict philosophy: **keep the compiler minimal, and build the language in the standard library**.
-- **Ultra-Lean Compiler**: The entire grammar is the ten-keyword table in the overview (`local`, `contained`, `replace`, `merge`, `held`, `is`, `as`, `of`, `to`, `return`), plus the seven primitive types (`Int`, `Byte`, `Float`, `Boolean`, `String`, `Function`, `Any`). Structural conventions such as `using` are Loader-recognized pseudo-fields, not keywords.
-- **Userland Implementation**: Rich language features live in the standard library (`spec/lib/`) written in pure Spec — including dynamic collections (`Array`, `Map`, `List`), filesystem operations (`File`), process management (`Process`), the conditional provider (`Conditional` — branching and match tables), and concurrency runners (`Loops`, `Loop`, `Parallel`).
+- **Ultra-Lean Compiler**: The entire grammar is the ten-keyword table in the overview (`local`, `contained`, `replace`, `merge`, `held`, `is`, `as`, `of`, `to`, `return`), plus the primitive types (`Int`, `Byte`/`UInt8`, `UInt16`/`UInt32`/`UInt64`, `ISize`/`USize`, `Float`/`Float32`, `Boolean`, `Rune`, `RawPtr`, `Str`, `String`, `Function`, `Any`, `[T]`). Structural conventions such as `using` and `namespace` are Loader-recognized typed metadata fields, not keywords.
+- **Userland Implementation**: Rich language features live in the standard library (`spec/lib/`) written in pure Spec — including dynamic collections (`Array`, `Map`, `List`), filesystem operations (`File`), process management (`Process`), the conditional provider (`Conditional` — `if`, `unless`, `try`, `noneOf`, and `match` tables), and concurrency/iteration runners (`Loops`, `Loop`, `Parallel`, `ThreadScope`).
 - **No Magic**: Language abstractions are not compiler special cases; they can be inspected, extended, or replaced using ordinary Spec code.
 
 ### 2. Classes and Functions as First-Class Types (Uniform Declarations)
@@ -73,7 +73,7 @@ Spec has no primitive loop keywords (`while`, `for`, `do`). Iteration is decoupl
 - **`while({ cond }, { step })`**: The bare predicate loop, inlined directly to native LLVM IR basic blocks with zero closures and zero heap allocations.
 - **`while([vars], { cond }, { step })`**: The scoped-variable loop. Variables are scoped strictly to the loop construct:
   ```spec
-  replace Array of Array of String is using: [
+  replace [[String]] is using: [
   	['base', 'sys', as Loops()]
   ];
 
@@ -84,7 +84,7 @@ Spec has no primitive loop keywords (`while`, `for`, `do`). Iteration is decoupl
   ```
 - **`repeat(count: n, worker: { ... })`**: The fixed counting loop for index-independent repetitions:
   ```spec
-  replace Array of Array of String is using: [
+  replace [[String]] is using: [
   	['base', 'sys', as Loops()]
   ];
 
@@ -92,7 +92,7 @@ Spec has no primitive loop keywords (`while`, `for`, `do`). Iteration is decoupl
   	deck:add(item: drawCard());
   });
   ```
-- **`until({ cond }, { step })`**: Post-test loop (do-while form) ensuring the body executes at least once.
+- **`times(count: n, worker:)`, `range(start:, end:, worker:)`, `downto(start:, end:, worker:)`, `rangeStep(start:, end:, step:, worker:)`, `each(list:, action:)`, `forever(worker:)`, and `until({ cond }, { step })`**: Complete zero-allocation loop combinators in `base:sys:Loops`.
 - **Mixed Scope & Operator Ergonomics**: Scoped loops freely read and mutate outer variables and collections, paired with prefix and postfix increment/decrement operators (`++`, `--`).
 - **`base:iterator:Loop`**: Implements `evaluate() -> Boolean` and `iteration(LoopControl is control) -> Boolean`. Returning `false` from `iteration` or `evaluate` cleanly terminates the loop.
 - **`base:iterator:LoopControl`**: Supports non-blocking halts (`stop()`) and asynchronous completion triggers (`onComplete`).
@@ -101,7 +101,7 @@ Spec has no primitive loop keywords (`while`, `for`, `do`). Iteration is decoupl
 ### 5. Scoped Region Desugaring (`as`)
 Managing lifecycles, locks, transactions, and file handles often creates deeply nested callback pyramids ("rightward drift"). Spec solves this by repurposing the existing keyword `as` at statement position to desugar the remainder of the block into an anonymous callback passed to the trailing positional argument of a function:
 ```spec
-replace Array of Array of String is using: [
+replace [[String]] is using: [
 	['base', 'sys', as Output()]
 ];
 
@@ -134,7 +134,7 @@ lives, and resolves each import by loading the candidate and verifying its
 declared namespace. The trailing segment names a class; omitting it imports the
 whole package:
 ```spec
-replace Array of Array of String is using: [
+replace [[String]] is using: [
 	['base', 'struct', Array],
 	['base', 'struct', Map],
 	['base', 'math', as Math()],
@@ -177,7 +177,7 @@ replace Array of Array of String is using: [
 
 - **`match` with Payload Destructuring**: Match any value against held-member keys (array keys match several cases at once); payload arms are closures whose parameters bind the variant's fields:
   ```spec
-  replace Array of Array of String is using: [
+  replace [[String]] is using: [
   	['base', 'sys', as Output()],
   	['base', 'sys', as Conditional()]
   ];
@@ -199,7 +199,7 @@ replace Array of Array of String is using: [
 
 - **Scoped Region Desugaring (`as`)**: Linearizes nested callbacks into sequential blocks without rightward drift:
   ```spec
-  replace Array of Array of String is using: [
+  replace [[String]] is using: [
   	['base', 'sys', as Output()]
   ];
 
@@ -225,8 +225,8 @@ replace Array of Array of String is using: [
 
 - **Functional Collection Combinators**: Transform and reduce collections fluently using higher-order combinators:
   ```spec
-  local Array of Int is doubled: numbers:map(action: local Function of Int(Int is n){ return n * 2; });
-  local Int is total: numbers:fold(init: 0, action: local Function of Int(Int is acc, Int is n){ return acc + n; });
+  local Array of Int is doubled: numbers:map(transform: local Function of Int(Int is n){ return n * 2; });
+  local Int is total: numbers:fold(initial: 0, accumulate: local Function of Int(Int is acc, Int is n){ return acc + n; });
   ```
 
 - **Parser Error Recovery & Source Provenance**: Syntax errors report precise source coordinates with recovery, while type errors retain multi-file provenance and abort cleanly:
@@ -283,7 +283,7 @@ replace Array of Array of String is using: [
 
 - **Scope-Merged Imports (`as ClassName()`)**: Instance imports materialize an owned singleton instance scoped to the declaring class, merging its methods directly into bare scope with zero global namespace pollution:
   ```spec
-  replace Array of Array of String is using: [
+  replace [[String]] is using: [
   	['base', 'sys', as Output()],
   	['base', 'sys', as Conditional()],
   	['base', 'sys', as Loops()]
@@ -304,7 +304,7 @@ replace Array of Array of String is using: [
 
 - **Predicate Table Matching (`match(when: ...)`)**: Dropping `on:` turns match keys into closures, evaluating each condition in sequence. The first matching predicate executes its arm, returning a value or executing statements with zero allocation and lowering directly to an inlined LLVM IR branch ladder:
   ```spec
-  replace Array of Array of String is using: [
+  replace [[String]] is using: [
   	['base', 'sys', as Conditional()]
   ];
 
@@ -334,7 +334,7 @@ inlines them into native LLVM IR branches with zero closure allocation.
 - **Statement form**: `if({ ... }, { ... }, { ... })` — served bare through the as-import — the check closure returns `Boolean`; the branch bodies are statements that may read and mutate the enclosing scope. Single-branch form `if({ ... }, { ... })` is also supported.
 - **Value form**: a value-yielding call supplies both branches, and the arms' yields unify into the call's type:
   ```spec
-  replace Array of Array of String is using: [
+  replace [[String]] is using: [
   	['base', 'sys', as Conditional()]
   ];
 
@@ -403,6 +403,8 @@ Spec's distinguishing ground: the override discipline (`replace`/`merge`), never
 defaults, enforced exhaustiveness, a strict root contract (`Any`-typed values may
 only call root members — cast for the rest), and a compiler written in itself that
 reproduces its own LLVM IR and C PAL seeds byte-for-byte on every build. Its standard library (`base:data:Json`,
-`base:math:crypto`, `base:net` TCP/TLS 1.3/HTTP, `base:cleo`, `base:sys:Time`/`DateTime`, `base:audio:Audio`, `base:sys:Uri`) and
+`base:math:crypto`, `base:net` TCP/TLS 1.3/HTTP, `base:regex`, `base:compress`, `base:unicode`, `base:cli`,
+`base:signal`, `base:theo`/`base:cleo` TUI, `base:fabric`/`base:suit`/`base:scrap`/`base:wardrobe`/`base:mold` desktop GUI + 3D,
+`base:sys:Time`/`DateTime`, `base:audio:Audio`, `base:sys:Uri`) and
 CLI toolchain (`specinit`, `specbuild`, `specunit`, `speclint`, `speclsp`) cover end-to-end systems
 development with stricter compile-time guarantees than C.

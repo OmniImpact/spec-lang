@@ -240,7 +240,9 @@ Class of Node is MenuBar{
 		local Int is mi: 0;
 		while({ mi < :menus:length() }, {
 			local MenuEntry is m: :menus:get(index: mi);
-			sig: sig . m:label . ':' . :computeEntriesSignature(items: m:children) . '|';
+			if({ m:visible }, {
+				sig: sig . m:label . ':' . :computeEntriesSignature(items: m:children) . '|';
+			});
 			mi: mi + 1;
 		});
 		return sig;
@@ -259,9 +261,11 @@ Class of Node is MenuBar{
 		local Int is mi: 0;
 		while({ mi < :menus:length() }, {
 			local MenuEntry is m: :menus:get(index: mi);
-			local Int is mh: win:menuAddMenu(title: m:label);
-			if({ mh > 0 }, {
-				:syncOsMenuItems(win: win, parentHandle: mh, items: m:children);
+			if({ m:visible }, {
+				local Int is mh: win:menuAddMenu(title: m:label);
+				if({ mh > 0 }, {
+					:syncOsMenuItems(win: win, parentHandle: mh, items: m:children);
+				});
 			});
 			mi: mi + 1;
 		});
@@ -325,7 +329,7 @@ Class of Node is MenuBar{
 		local Int is i: 0;
 		while({ i < :menus:length() }, {
 			local MenuEntry is m: :menus:get(index: i);
-			if({ m:matchesShortcut(key: key, mods: mods) }, {
+			if({ m:visible && m:matchesShortcut(key: key, mods: mods) }, {
 				if({ m:hasChildren() && i < :topRects:length() }, {
 					:overflowOpen: false;
 					:openIndex: i;
@@ -339,7 +343,7 @@ Class of Node is MenuBar{
 				});
 				return true;
 			});
-			if({ m:hasChildren() && :matchEntriesShortcut(items: m:children, key: key, mods: mods) }, {
+			if({ m:visible && m:hasChildren() && :matchEntriesShortcut(items: m:children, key: key, mods: mods) }, {
 				return true;
 			});
 			i: i + 1;
@@ -443,7 +447,10 @@ Class of Node is MenuBar{
 		local Int is w: padX;
 		local Int is i: 0;
 		while({ i < :menus:length() }, {
-			w: w + :topMenuWidth(m: :menus:get(index: i), ph: ph, padX: padX);
+			local MenuEntry is m: :menus:get(index: i);
+			if({ m:visible }, {
+				w: w + :topMenuWidth(m: m, ph: ph, padX: padX);
+			});
 			i: i + 1;
 		});
 		local Size is tsz: :trailingRow:measure(c: Constraints(minW: 0, maxW: c:maxW, minH: 0, maxH: c:maxH));
@@ -478,7 +485,10 @@ Class of Node is MenuBar{
 		local Int is totalMenusW: 0;
 		local Int is k: 0;
 		while({ k < :menus:length() }, {
-			totalMenusW: totalMenusW + :topMenuWidth(m: :menus:get(index: k), ph: ph, padX: padX);
+			local MenuEntry is mk: :menus:get(index: k);
+			if({ mk:visible }, {
+				totalMenusW: totalMenusW + :topMenuWidth(m: mk, ph: ph, padX: padX);
+			});
 			k: k + 1;
 		});
 
@@ -488,13 +498,19 @@ Class of Node is MenuBar{
 		:visibleTopCount: 0;
 		local Int is i: 0;
 		while({ i < :menus:length() }, {
-			local Int is tw: :topMenuWidth(m: :menus:get(index: i), ph: ph, padX: padX);
-			if({ !needsOv || cursor + tw <= limitX || i == 0 }, {
-				:topRects:add(item: Rect(x: cursor, y: bounds:y, width: tw, height: bounds:height));
-				cursor: cursor + tw;
+			local MenuEntry is mi: :menus:get(index: i);
+			if({ !mi:visible }, {
+				:topRects:add(item: Rect());
 				:visibleTopCount: :visibleTopCount + 1;
 			}, {
-				i: :menus:length();
+				local Int is tw: :topMenuWidth(m: mi, ph: ph, padX: padX);
+				if({ !needsOv || cursor + tw <= limitX || i == 0 }, {
+					:topRects:add(item: Rect(x: cursor, y: bounds:y, width: tw, height: bounds:height));
+					cursor: cursor + tw;
+					:visibleTopCount: :visibleTopCount + 1;
+				}, {
+					i: :menus:length();
+				});
 			});
 			i: i + 1;
 		});
@@ -511,7 +527,8 @@ Class of Node is MenuBar{
 		local Array of MenuEntry is out: Array();
 		local Int is i: :visibleTopCount;
 		while({ i < :menus:length() }, {
-			out:add(item: :menus:get(index: i));
+			local MenuEntry is m: :menus:get(index: i);
+			if({ m:visible }, { out:add(item: m); });
 			i: i + 1;
 		});
 		return out;
@@ -603,36 +620,41 @@ Class of Node is MenuBar{
 		local Int is fg: :activeTheme:foreground:background:fill:baseColorA():toArgb();
 
 		local Int is i: 0;
+		local Boolean is visDrift: false;
 		while({ i < :topRects:length() && i < :menus:length() }, {
 			local Rect is tr: :topRects:get(index: i);
 			local MenuEntry is m: :menus:get(index: i);
-			local Boolean is isOpenItem: !:overflowOpen && i == :openIndex;
-			local Boolean is isHov: i == :hoverTopIndex;
-			if({ isOpenItem || isHov }, {
-				local EffectConfig is fx: if({ isOpenItem }, { :activeTheme:effects:active }, { :activeTheme:effects:hover });
-				:activeTheme:button:render(ctx: ctx, x: tr:x, y: tr:y + 2, w: tr:width, h: tr:height - 4, scaleFactor: sf, effect: fx);
+			if({ m:visible != (tr:width > 0) }, { visDrift: true; });
+			if({ m:visible && tr:width > 0 }, {
+				local Boolean is isOpenItem: !:overflowOpen && i == :openIndex;
+				local Boolean is isHov: i == :hoverTopIndex;
+				if({ isOpenItem || isHov }, {
+					local EffectConfig is fx: if({ isOpenItem }, { :activeTheme:effects:active }, { :activeTheme:effects:hover });
+					:activeTheme:button:render(ctx: ctx, x: tr:x, y: tr:y + 2, w: tr:width, h: tr:height - 4, scaleFactor: sf, effect: fx);
+				});
+				local Int is bw: if({ :showTopShortcutBadges }, { :shortcutBadgeWidth(entry: m, ph: ph) }, { 0 });
+				local Int is textX: if({ bw > 0 }, {
+					tr:x + padX
+				}, {
+					tr:x + ((tr:width - DrawContext:measureWidth(text: m:label, pixelHeight: ph)) / 2)
+				});
+				:drawLabelWithShortcut(
+					ctx: ctx,
+					textX: textX,
+					textY: tr:y + ((tr:height - th) / 2),
+					rowRightX: tr:x + tr:width - padX,
+					rowY: tr:y,
+					rowH: tr:height,
+					entry: m,
+					textCol: fg,
+					ph: ph,
+					th: th,
+					showBadge: :showTopShortcutBadges
+				);
 			});
-			local Int is bw: if({ :showTopShortcutBadges }, { :shortcutBadgeWidth(entry: m, ph: ph) }, { 0 });
-			local Int is textX: if({ bw > 0 }, {
-				tr:x + padX
-			}, {
-				tr:x + ((tr:width - DrawContext:measureWidth(text: m:label, pixelHeight: ph)) / 2)
-			});
-			:drawLabelWithShortcut(
-				ctx: ctx,
-				textX: textX,
-				textY: tr:y + ((tr:height - th) / 2),
-				rowRightX: tr:x + tr:width - padX,
-				rowY: tr:y,
-				rowH: tr:height,
-				entry: m,
-				textCol: fg,
-				ph: ph,
-				th: th,
-				showBadge: :showTopShortcutBadges
-			);
 			i: i + 1;
 		});
+		if({ visDrift }, { :markLayoutDirty(); });
 
 		if({ :overflowBtnRect:width > 0 }, {
 			if({ :overflowOpen || :hoverOverflow }, {
