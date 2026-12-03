@@ -4,7 +4,7 @@
 Class is EditorIcons{
 	replace [String] is namespace: ['specedit', 'util'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'sys', Bundle]
 	];
 

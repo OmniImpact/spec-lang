@@ -5,8 +5,6 @@ Class is ThemeBuilderView{
 	replace [String] is namespace: ['suitshowcase', 'view'];
 
 	merge [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
 		['base', 'struct', Array],
 		['base', 'fabric', [Color, FillStyle, SolidFill, StrokeStyle]],
 		['base', 'suit', [Theme, Material, EffectConfig]],
@@ -146,10 +144,8 @@ Class is ThemeBuilderView{
 			StrokeStyle:GROOVE, StrokeStyle:INSET, StrokeStyle:OUTSET
 		]);
 		local Int is curStyleIdx: 0;
-		local Int is csi: 0;
-		Loops:while({ csi < curStyles:length() }, {
+		Loops:times(count: curStyles:length(), worker: local Function(Int is csi){
 			Conditional:if({ curStyles:get(index: csi) == theme:cursor:style }, { curStyleIdx: csi; });
-			csi: csi + 1;
 		});
 
 		ScrollView(

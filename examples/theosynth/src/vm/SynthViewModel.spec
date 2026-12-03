@@ -6,7 +6,6 @@ Class is SynthViewModel{
 
 	merge [[String]] is using: [
 		['theosynth', 'model', [Waveform, PianoKey, Instrument, InstrumentRegistry, SynthEngine]],
-		['base', 'sys', [as Conditional(), as Loops()]],
 		['base', 'sys', 'thread', ThreadScope],
 		['base', 'struct', Map]
 	];
@@ -47,8 +46,7 @@ Class is SynthViewModel{
 	local Function is buildOctave(Int is row, Int is baseMidi, String is octStr, [String] is chars){
 		local [String] is noteNames: ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
 		local [Int] is offsets: [0, 2, 4, 5, 7, 9, 11];
-		local Int is col: 0;
-		while({ col < 7 }, {
+		times(count: 7, worker: local Function(Int is col){
 			local String is ch: chars:get(index: col);
 			local String is name: "{{noteNames:get(index: col)}}{{octStr}}";
 			local Int is idx: keys:length();
@@ -64,7 +62,6 @@ Class is SynthViewModel{
 			activeTicks:push(item: 0);
 			heldFlags:push(item: 0);
 			fallbackTicks:push(item: 0);
-			col: col + 1;
 		});
 	}
 
@@ -146,12 +143,10 @@ Class is SynthViewModel{
 	}
 
 	Function is releaseAllKeys(){
-		local Int is i: 0;
-		while({ i < keys:length() }, {
+		times(count: keys:length(), worker: local Function(Int is i){
 			if({ heldFlags:get(index: i) == 1 }, {
 				releaseKeyIndex(idx: i);
 			});
-			i: i + 1;
 		});
 	}
 
@@ -164,8 +159,7 @@ Class is SynthViewModel{
 
 	Function of Boolean is tickDecay(){
 		local Boolean is changed: false;
-		local Int is i: 0;
-		while({ i < fallbackTicks:length() }, {
+		times(count: fallbackTicks:length(), worker: local Function(Int is i){
 			local Int is ft: fallbackTicks:get(index: i);
 			if({ ft > 0 }, {
 				local Int is next: ft - 1;
@@ -179,7 +173,6 @@ Class is SynthViewModel{
 					changed: true;
 				});
 			});
-			i: i + 1;
 		});
 		return changed;
 	}

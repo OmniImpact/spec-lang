@@ -8,18 +8,12 @@ Class is ServerConfig{
 		['specserv', 'model', SiteConfig],
 		['base', 'data', as Json()],
 		['base', 'struct', [Array, Map]],
-		['base', 'sys', as File()],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
+		['base', 'sys', as File()]
 	];
 
 	held Int is DEFAULT_BASE_PORT: 47321;
 
 	[SiteConfig] is sites: [];
-
-	replace Function is init([SiteConfig] is sites: []){
-		:sites: sites;
-	}
 
 	## True when [port] is already used by any active/enabled site (or any site if [enabledOnly] is false).
 	Function of Boolean is isPortUsed(Int is port, Boolean is enabledOnly: false){

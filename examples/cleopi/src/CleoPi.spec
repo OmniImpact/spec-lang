@@ -6,8 +6,6 @@ Class is CleoPi{
 
 	merge [[String]] is using: [
 		['base', 'cli', Cli],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Process()],
 		['base', 'sys', 'thread', ThreadScope],
 		['base', 'struct', Map],
 		['cleopi', 'vm', CleoPiViewModel],

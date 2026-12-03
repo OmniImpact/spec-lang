@@ -357,9 +357,9 @@ Class of Fractal is BarnsleyFernFractal{
 				glow:push(item: 0.0);
 			}, {
 				local Float is py: toFloat(value: i / w) / toFloat(value: h);
-				local Float is normD: clamp01(v: (d - 0.2) / 0.8);
-				pal:push(item: clamp01(v: 0.55 * normD + 0.45 * (1.0 - py)));
-				cov:push(item: clamp01(v: 0.30 + 0.70 * normD));
+				local Float is normD: clamp01(val: (d - 0.2) / 0.8);
+				pal:push(item: clamp01(val: 0.55 * normD + 0.45 * (1.0 - py)));
+				cov:push(item: clamp01(val: 0.30 + 0.70 * normD));
 				glow:push(item: normD * 0.35);
 			});
 			i: i + 1;

@@ -33,8 +33,7 @@ Class is CleoForecastView{
 		});
 		fcSec:addLine(text: "Updated: {{vm:report:updatedAt}}", color: ansi(code: 245));
 		local Int is count: vm:report:periods:length();
-		local Int is i: 0;
-		while({ i < count }, {
+		times(count: count, worker: local Function(Int is i){
 			local ForecastPeriod is p: vm:report:periods:get(index: i);
 			fcSec:addLine(
 				text: p:summaryText(),
@@ -42,7 +41,6 @@ Class is CleoForecastView{
 				rightText: p:windText(),
 				bold: i == 0
 			);
-			i: i + 1;
 		});
 	}
 
@@ -85,15 +83,11 @@ Class is CleoForecastView{
 			body: local Function(ThreadScope is scope){
 				ui:start(scope: scope);
 				local Task of HttpResponse is fetchTask: vm:fetchForecast(scope: scope, onDone: {
-					if({ vm:fetchError != '' }, {
-						statusSec:resolveSlot(index: reqSlot, badge: '✖', text: url, color: ansi(code: 203), rightText: 'failed');
-					}, {
-						if({ !vm:report:isOk() }, {
-							statusSec:resolveSlot(index: reqSlot, badge: '✖', text: url, color: ansi(code: 203), rightText: 'parse error');
-						}, {
-							statusSec:resolveSlot(index: reqSlot, badge: '●', text: url, color: ansi(code: 82), rightText: "HTTP {{vm:httpStatusCode}}");
-						});
-					});
+					match(when: [
+						{ vm:fetchError != '' }: { statusSec:resolveSlot(index: reqSlot, badge: '✖', text: url, color: ansi(code: 203), rightText: 'failed'); },
+						{ !vm:report:isOk() }:   { statusSec:resolveSlot(index: reqSlot, badge: '✖', text: url, color: ansi(code: 203), rightText: 'parse error'); },
+						else:                    { statusSec:resolveSlot(index: reqSlot, badge: '●', text: url, color: ansi(code: 82), rightText: "HTTP {{vm:httpStatusCode}}"); }
+					]);
 					renderPeriods(fcSec: fcSec, vm: vm);
 				});
 				fetchTask:await();

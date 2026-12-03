@@ -5,8 +5,6 @@ Class is CollectionsView{
 	replace [String] is namespace: ['suitshowcase', 'view'];
 
 	merge [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
 		['base', 'struct', Array],
 		['base', 'suit', 'layout', [Node, Row, Column, FlowH, Padding]],
 		['base', 'scrap', [Label, Button, Switch, Panel, ScrollView]],
@@ -59,8 +57,7 @@ Class is CollectionsView{
 			}
 		);
 
-		local Int is r: 0;
-		Loops:while({ r < 6 }, {
+		Loops:times(count: 6, worker: local Function(Int is r){
 			local Boolean is initOn: r % 2 == 0;
 			local Switch is sw: Switch(checked: initOn);
 			sw:onChange: local Function(Boolean is next){
@@ -76,7 +73,6 @@ Class is CollectionsView{
 				sortNum: Conditional:if({ initOn }, { 1 }, { 0 }),
 				hasSortNum: true
 			);
-			r: r + 1;
 		});
 
 		ScrollView(

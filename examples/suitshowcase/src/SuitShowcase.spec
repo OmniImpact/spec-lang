@@ -5,7 +5,7 @@
 Class is SuitShowcase{
 	replace [String] is namespace: ['suitshowcase'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'cli', Cli],
 		['base', 'struct', Array],
 		['base', 'suit', [SuitCanvas, InputEvent]],

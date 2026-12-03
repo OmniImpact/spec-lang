@@ -5,7 +5,6 @@ Class is CodeEditorPage{
 	replace [String] is namespace: ['suitshowcase', 'view'];
 
 	merge [[String]] is using: [
-		['base', 'sys', as Conditional()],
 		['base', 'struct', Array],
 		['base', 'signal', [TextEmitter, BoolEmitter]],
 		['base', 'fabric', [Color, FillStyle, SolidFill]],

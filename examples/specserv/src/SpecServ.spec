@@ -11,8 +11,6 @@ Class is SpecServ{
 		['base', 'struct', [Array, Map]],
 		['base', 'sys', [as Dir(), as File(), as Output(), as Process(), as Time()]],
 		['base', 'sys', 'thread', ThreadScope],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
 		['specserv', 'model', [ServerConfig, SiteConfig]],
 		['specserv', 'server', SiteServer]
 	];

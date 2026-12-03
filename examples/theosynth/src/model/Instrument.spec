@@ -7,8 +7,7 @@ Class is Instrument{
 	merge [[String]] is using: [
 		['theosynth', 'model', [Waveform, InstrumentVoice]],
 		['base', 'math', as Math()],
-		['base', 'struct', List],
-		['base', 'sys', [as Conditional(), as Loops()]]
+		['base', 'struct', List]
 	];
 
 	Function of Waveform is waveform(){ Waveform:SINE }
@@ -27,8 +26,7 @@ Class is Instrument{
 		local Float is amplitude: 11000.0;
 		local InstrumentVoice is v: createVoice(midi: 69, freqHz: freqHz, sampleRate: rate);
 
-		local Int is i: 0;
-		while({ i < totalSamples }, {
+		times(count: totalSamples, worker: local Function(Int is i){
 			local Float is envK: 1.0;
 			if({ i > (totalSamples - fadeSamples) && fadeSamples > 0 }, {
 				envK: toFloat(value: totalSamples - i) / toFloat(value: fadeSamples);
@@ -44,7 +42,6 @@ Class is Instrument{
 			buf:push(hi);
 			buf:push(lo);
 			buf:push(hi);
-			i: i + 1;
 		});
 		v:destroy();
 		return buf;

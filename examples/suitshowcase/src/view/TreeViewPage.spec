@@ -5,7 +5,6 @@ Class is TreeViewPage{
 	replace [String] is namespace: ['suitshowcase', 'view'];
 
 	merge [[String]] is using: [
-		['base', 'sys', as Conditional()],
 		['base', 'struct', Array],
 		['base', 'suit', 'layout', [Node, Column, Padding]],
 		['base', 'scrap', [Label, ScrollView]],

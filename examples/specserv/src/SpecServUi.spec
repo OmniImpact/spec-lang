@@ -10,7 +10,7 @@ Class is SpecServUi{
 		['base', 'theo', [TheoApp, TheoScreen, TheoTheme]],
 		['base', 'struct', Map],
 		['base', 'sys', 'thread', ThreadScope],
-		['base', 'sys', [as Conditional(), as Process()]],
+		['base', 'sys', as Process()],
 		['specserv', 'vm', SpecServViewModel],
 		['specserv', 'view', SpecServFrame]
 	];

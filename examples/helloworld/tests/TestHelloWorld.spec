@@ -2,7 +2,7 @@
 
 Class of SpecUnitTest is TestHelloWorld{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
 		['specunit', as Assert()],
 		[Greeter]

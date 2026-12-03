@@ -8,13 +8,6 @@ Class is GridRasterizer{
 		['base', 'math', as Math()]
 	];
 
-	## Clamps [v] to `[0.0, 1.0]`.
-	Function of Float is clamp01(Float is v){
-		if({ v < 0.0 }, { return 0.0; });
-		if({ v > 1.0 }, { return 1.0; });
-		return v;
-	}
-
 	## Allocates a `w * h` float grid initialized to `-1.0` (background).
 	Function of [Float] is newGrid(Int is w, Int is h){
 		local Int is total: w * h;
@@ -166,7 +159,7 @@ Class is GridRasterizer{
 			local Int is cnt: counts:get(index: pi);
 			if({ cnt > 0 }, {
 				local Float is density: log(value: 1.0 + toFloat(value: cnt)) / denom;
-				grid:set(index: pi, item: clamp01(v: floorVal + span * density));
+				grid:set(index: pi, item: clamp01(val: floorVal + span * density));
 			});
 			pi: pi + 1;
 		});

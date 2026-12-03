@@ -10,7 +10,8 @@ Class is SynthEngine{
 		['base', 'struct', List],
 		['base', 'audio', as Audio()],
 		['base', 'core', SpecError],
-		['base', 'sys', [AudioError, as Thread(), as Conditional(), as Loops()]],
+		['base', 'sys', AudioError],
+		['base', 'sys', as Thread()],
 		['base', 'sys', 'thread', ThreadScope]
 	];
 
@@ -43,21 +44,19 @@ Class is SynthEngine{
 
 		mutexLock(handle: mutex);
 		local Int is found: -1;
-		local Int is i: 0;
-		while({ i < voices:length() && found < 0 }, {
+		while([Int is i: 0], { i < voices:length() && found < 0 }, {
 			if({ voices:get(index: i):midi == midi }, { found: i; });
-			i: i + 1;
+			i++;
 		});
 		if({ found >= 0 }, {
 			voices:get(index: found):destroy();
 			voices:set(index: found, item: nextVoice);
 		}, {
 			local Int is slot: -1;
-			local Int is j: 0;
-			while({ j < voices:length() && slot < 0 }, {
+			while([Int is j: 0], { j < voices:length() && slot < 0 }, {
 				local InstrumentVoice is v: voices:get(index: j);
 				if({ v:gate == 0 && v:env <= 0.001 }, { slot: j; });
-				j: j + 1;
+				j++;
 			});
 			if({ slot >= 0 }, {
 				voices:get(index: slot):destroy();
@@ -77,8 +76,7 @@ Class is SynthEngine{
 	## Begins smooth release of [midi] (respecting minimum attack hold so fast taps still sound).
 	Function is noteOff(Int is midi){
 		mutexLock(handle: mutex);
-		local Int is i: 0;
-		while({ i < voices:length() }, {
+		times(count: voices:length(), worker: local Function(Int is i){
 			local InstrumentVoice is v: voices:get(index: i);
 			if({ v:midi == midi }, {
 				if({ v:holdFrames > 0 }, {
@@ -87,7 +85,6 @@ Class is SynthEngine{
 					v:gate: 0;
 				});
 			});
-			i: i + 1;
 		});
 		mutexUnlock(handle: mutex);
 	}
@@ -110,12 +107,10 @@ Class is SynthEngine{
 
 		mutexLock(handle: mutex);
 		local Int is nv: voices:length();
-		local Int is fi: 0;
-		while({ fi < frames }, {
+		repeat(count: frames, worker: {
 			local Float is sum: 0.0;
 			local Int is activeCount: 0;
-			local Int is vi: 0;
-			while({ vi < nv }, {
+			times(count: nv, worker: local Function(Int is vi){
 				local InstrumentVoice is v: voices:get(index: vi);
 				if({ v:holdFrames > 0 }, {
 					v:holdFrames: v:holdFrames - 1;
@@ -135,9 +130,8 @@ Class is SynthEngine{
 				});
 				if({ v:env > 0.0005 }, {
 					sum: sum + v:nextSample() * v:env;
-					activeCount: activeCount + 1;
+					activeCount++;
 				});
-				vi: vi + 1;
 			});
 
 			local Float is targetGain: if({ activeCount > 1 }, { 1.0 / toFloat(value: activeCount) }, { 1.0 });
@@ -145,7 +139,6 @@ Class is SynthEngine{
 			local Float is out: sum * normGain * amp;
 			pushSample16(outBuf: outBuf, sample: out);
 			pushSample16(outBuf: outBuf, sample: out);
-			fi: fi + 1;
 		});
 		mutexUnlock(handle: mutex);
 	}

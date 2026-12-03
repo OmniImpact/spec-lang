@@ -8,7 +8,6 @@ Class of Frame is FileManagerFrame{
 
 	merge [[String]] is using: [
 		['base', 'theo', '*'],
-		['base', 'sys', as Loops()],
 		['theoedit', 'util', [EditorStrings, FileManagerFocus]],
 		['theoedit', 'vm', FileManagerViewModel]
 	];

@@ -39,11 +39,9 @@ Class of Node is FormGrid{
 		local Constraints is loose: Constraints(minW: 0, maxW: c:maxW, minH: 0, maxH: c:maxH);
 
 		local Int is maxLabelW: 0;
-		local Int is i: 0;
-		while({ i < count }, {
+		times(count: count, worker: local Function(Int is i){
 			local Size is lsz: :labels:get(index: i):measure(c: loose);
 			if({ lsz:width > maxLabelW }, { maxLabelW: lsz:width; });
-			i: i + 1;
 		});
 		:cachedLabelW: maxLabelW;
 
@@ -57,14 +55,12 @@ Class of Node is FormGrid{
 
 		local Int is maxCtrlW: 0;
 		local Int is totalH: 0;
-		i: 0;
-		while({ i < count }, {
+		times(count: count, worker: local Function(Int is i){
 			local Size is lsz2: :labels:get(index: i):desiredSize;
 			local Size is csz: :controls:get(index: i):measure(c: ctrlC);
 			if({ csz:width > maxCtrlW }, { maxCtrlW: csz:width; });
 			local Int is rh: if({ lsz2:height > csz:height }, { lsz2:height }, { csz:height });
 			totalH: totalH + rh;
-			i: i + 1;
 		});
 		if({ count > 1 }, { totalH: totalH + rg * (count - 1); });
 		local Int is totalW: maxLabelW + cg + maxCtrlW;
@@ -82,8 +78,7 @@ Class of Node is FormGrid{
 		if({ ctrlW < 0 }, { ctrlW: 0; });
 
 		local Int is curY: bounds:y;
-		local Int is i: 0;
-		while({ i < count }, {
+		times(count: count, worker: local Function(Int is i){
 			local Node is lbl: :labels:get(index: i);
 			local Node is ctrl: :controls:get(index: i);
 			local Int is lw: lbl:desiredSize:width;
@@ -103,7 +98,6 @@ Class of Node is FormGrid{
 				height: ch
 			));
 			curY: curY + rh + rg;
-			i: i + 1;
 		});
 	}
 }

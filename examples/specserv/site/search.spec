@@ -8,9 +8,7 @@ Class of SpecServePage is SearchPage{
 		['base', 'net', SpecServePage],
 		['base', 'data', [Xml, XmlNode]],
 		['base', 'struct', [Array, Map]],
-		['base', 'sys', [as Dir(), as File(), as Process()]],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
+		['base', 'sys', [as Dir(), as File(), as Process()]]
 	];
 
 	String is query: '';

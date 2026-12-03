@@ -7,7 +7,6 @@ Class of BaseView is EditorView{
 	merge [[String]] is using: [
 		['base', 'sys', [DateTime, Time]],
 		['base', 'sys', as DateTime()],
-		['base', 'sys', as Conditional()],
 		['base', 'signal', [TextEmitter, SignalBag]],
 		['base', 'suit', [SuitApp, SuitCanvas, InputEvent, Theme]],
 		['base', 'suit', 'layout', [Node, Rect, Constraints, Scale, Row, Column, NavStack, NavRoute, GridFlexH, GridFlexPanel]],
@@ -414,7 +413,7 @@ Class of BaseView is EditorView{
 
 		app:onInput: local Function(InputEvent is ev){
 			local Boolean is handled: false;
-			Conditional:match(on: ev, when: [
+			match(on: ev, when: [
 				InputEvent:Key: local Function(Int is key, Boolean is pressed, Int is mods){
 					if({ pressed && :vm:handleShortcut(key: key, mods: mods) }, {
 						handled: true;

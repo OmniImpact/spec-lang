@@ -4,7 +4,7 @@
 Class is SpecEdit{
 	replace [String] is namespace: ['specedit'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'struct', Map],
 		['base', 'cli', Cli],

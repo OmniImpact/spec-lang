@@ -4,9 +4,7 @@
 Class is SpecEditStrings{
 	replace [String] is namespace: ['specedit', 'util'];
 
-	replace [[String]] is using: [
-		['base', 'sys', Conditional],
-		['base', 'sys', Loops],
+	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['specedit', 'util', SettingsCategory]
 	];
@@ -181,21 +179,27 @@ Class is SpecEditStrings{
 	}
 
 	held Function of String is settingsCategoryRoute(SettingsCategory is cat){
-		Conditional:if(check: { cat == SettingsCategory:LOCATIONS }, then: { return SpecEditStrings:SETTINGS_ROUTE_LOCATIONS; });
-		Conditional:if(check: { cat == SettingsCategory:INTERFACE }, then: { return SpecEditStrings:SETTINGS_ROUTE_INTERFACE; });
-		return SpecEditStrings:SETTINGS_ROUTE_APPEARANCE;
+		return Conditional:match(on: cat, when: [
+			SettingsCategory:LOCATIONS: { SpecEditStrings:SETTINGS_ROUTE_LOCATIONS },
+			SettingsCategory:INTERFACE: { SpecEditStrings:SETTINGS_ROUTE_INTERFACE },
+			else: { SpecEditStrings:SETTINGS_ROUTE_APPEARANCE }
+		]);
 	}
 
 	held Function of String is settingsCategoryLabel(SettingsCategory is cat){
-		Conditional:if(check: { cat == SettingsCategory:LOCATIONS }, then: { return SpecEditStrings:SETTINGS_LABEL_LOCATIONS; });
-		Conditional:if(check: { cat == SettingsCategory:INTERFACE }, then: { return SpecEditStrings:SETTINGS_LABEL_INTERFACE; });
-		return SpecEditStrings:SETTINGS_LABEL_APPEARANCE;
+		return Conditional:match(on: cat, when: [
+			SettingsCategory:LOCATIONS: { SpecEditStrings:SETTINGS_LABEL_LOCATIONS },
+			SettingsCategory:INTERFACE: { SpecEditStrings:SETTINGS_LABEL_INTERFACE },
+			else: { SpecEditStrings:SETTINGS_LABEL_APPEARANCE }
+		]);
 	}
 
 	held Function of Int is settingsCategoryIndex(String is routeName){
-		Conditional:if(check: { routeName == SpecEditStrings:SETTINGS_ROUTE_LOCATIONS }, then: { return 1; });
-		Conditional:if(check: { routeName == SpecEditStrings:SETTINGS_ROUTE_INTERFACE }, then: { return 2; });
-		return 0;
+		return Conditional:match(when: [
+			{ routeName == SpecEditStrings:SETTINGS_ROUTE_LOCATIONS }: { 1 },
+			{ routeName == SpecEditStrings:SETTINGS_ROUTE_INTERFACE }: { 2 },
+			else: { 0 }
+		]);
 	}
 
 	held Function of Boolean is isValidSettingsRoute(String is routeName){
@@ -214,15 +218,14 @@ Class is SpecEditStrings{
 
 	held Function of String is baseName(String is path, String is fallback: ''){
 		local Int is len: path:length();
-		Conditional:if(check: { len == 0 }, then: { return fallback; });
-		local Int is i: len - 1;
-		Loops:while(check: { i >= 0 }, body: {
+		Conditional:if({ len == 0 }, { return fallback; });
+		Loops:while([Int is i: len - 1], { i >= 0 }, {
 			local Int is b: path:byteAt(index: i);
-			Conditional:if(check: { b == 47 || b == 92 }, then: {
+			Conditional:if({ b == 47 || b == 92 }, {
 				local String is tail: path:substring(start: i + 1, end: len);
-				return Conditional:if(check: { tail != '' }, then: { tail }, else: { fallback });
+				return Conditional:if({ tail != '' }, { tail }, { fallback });
 			});
-			i: i - 1;
+			i--;
 		});
 		return path;
 	}

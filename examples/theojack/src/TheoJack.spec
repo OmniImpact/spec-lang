@@ -8,7 +8,6 @@ Class is TheoJack{
 		['base', 'cli', Cli],
 		['base', 'theo', [TheoApp, TheoScreen]],
 		['base', 'struct', Map],
-		['base', 'sys', [as Conditional(), as Process()]],
 		['theojack', 'model', CardStyle],
 		['theojack', 'util', OptionsStorage],
 		['theojack', 'vm', [GameViewModel, HomeViewModel, OptionsViewModel, RulesViewModel]],

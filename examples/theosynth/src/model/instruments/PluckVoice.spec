@@ -6,8 +6,7 @@ Class of InstrumentVoice is PluckVoice{
 
 	merge [[String]] is using: [
 		['theosynth', 'model', InstrumentVoice],
-		['base', 'math', Vector],
-		['base', 'sys', as Conditional()]
+		['base', 'math', Vector]
 	];
 
 	Vector is dl: Vector(length: 0);
@@ -31,7 +30,7 @@ Class of InstrumentVoice is PluckVoice{
 		local Float is cur: dl:get(index: pos);
 		dl:set(index: pos, value: 0.5 * (cur + prev) * 0.994);
 		prev: cur;
-		pos: pos + 1;
+		pos++;
 		if({ pos >= dLen }, { pos: 0; });
 		return cur;
 	}

@@ -11,19 +11,13 @@ Class is SiteServer{
 		['base', 'net', [as Socket(), NetError]],
 		['base', 'struct', [Array, Map]],
 		['base', 'sys', [as File(), as Process(), as Time()]],
-		['base', 'sys', 'thread', [Channel, ThreadScope]],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
+		['base', 'sys', 'thread', [Channel, ThreadScope]]
 	];
 
 	SiteConfig is site: SiteConfig();
 	Boolean is running: false;
 	Channel of Boolean is stopSignal: Channel:bounded(capacity: 4);
 	Channel of String is logChannel: Channel:bounded(capacity: 256);
-
-	replace Function is init(SiteConfig is site: SiteConfig()){
-		:site: site;
-	}
 
 	local Function is emitLog(String is msg){
 		logChannel:send(item: msg);

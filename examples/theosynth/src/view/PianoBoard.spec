@@ -6,7 +6,6 @@ Class of Widget is PianoBoard{
 
 	merge [[String]] is using: [
 		['base', 'theo', '*'],
-		['base', 'sys', [as Conditional(), as Loops()]],
 		['theosynth', 'model', PianoKey],
 		['theosynth', 'vm', SynthViewModel]
 	];
@@ -109,12 +108,10 @@ Class of Widget is PianoBoard{
 		local Int is oy: boardOriginY();
 		local [String] is rowLabels: ['Oct 5', 'Oct 4', 'Oct 3'];
 
-		local Int is r: 0;
-		while({ r < 3 }, {
+		times(count: 3, worker: local Function(Int is r){
 			local Int is ry: oy + r * (kh + 1);
 			buf:drawText(x: ox, y: ry + kh / 2, text: rowLabels:get(index: r), fg: activeTheme:foreground, bg: activeTheme:background, bold: true);
-			local Int is c: 0;
-			while({ c < 7 }, {
+			times(count: 7, worker: local Function(Int is c){
 				local Int is idx: r * 7 + c;
 				if({ idx < vm:keys:length() }, {
 					local PianoKey is pk: vm:keys:get(index: idx);
@@ -122,9 +119,7 @@ Class of Widget is PianoBoard{
 					local Boolean is active: vm:activeTicks:get(index: idx) > 0;
 					paintKeyTile(buf: buf, pk: pk, kx: kx, ky: ry, kw: kw - 1, kh: kh, active: active);
 				});
-				c: c + 1;
 			});
-			r: r + 1;
 		});
 	}
 
@@ -134,8 +129,7 @@ Class of Widget is PianoBoard{
 		local Int is kh: keyHeight();
 		local Int is ox: boardOriginX() + 7;
 		local Int is oy: boardOriginY();
-		local Int is r: 0;
-		while({ r < 3 }, {
+		while([Int is r: 0], { r < 3 }, {
 			local Int is ry: oy + r * (kh + 1);
 			if({ y >= ry && y < ry + kh }, {
 				local Int is relX: x - ox;
@@ -146,7 +140,7 @@ Class of Widget is PianoBoard{
 					});
 				});
 			});
-			r: r + 1;
+			r++;
 		});
 		return -1;
 	}

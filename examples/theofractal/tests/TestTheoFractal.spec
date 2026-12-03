@@ -6,7 +6,6 @@ Class of SpecUnitTest is TestTheoFractal{
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, as Assert()]],
 		['base', 'theo', '*'],
-		['base', 'sys', as Loops()],
 		['theofractal', 'model', [Fractal, FractalRegistry, ColorTheme, FractalViewport]],
 		['theofractal', 'util', [as ColorPalette(), FractalStrings]],
 		['theofractal', 'vm', ExplorerViewModel],
@@ -35,22 +34,18 @@ Class of SpecUnitTest is TestTheoFractal{
 			FractalStrings:OPT_DRAGON
 		];
 		local Int is bg: Color32:pack(r: 10, g: 12, b: 18);
-		local Int is ni: 0;
-		while({ ni < names:length() }, {
+		times(count: names:length(), worker: local Function(Int is ni){
 			vm:selectFractal(name: names:get(index: ni));
 			Assert:isTrue(vm:hasFractal());
 			local [Int] is pixels: vm:ensurePixels(w: 48, h: 48);
 			Assert:isTrue(pixels:length() == 48 * 48);
 			local Int is litCount: 0;
-			local Int is pi: 0;
-			while({ pi < pixels:length() }, {
+			times(count: pixels:length(), worker: local Function(Int is pi){
 				if({ pixels:get(index: pi) != bg }, {
-					litCount: litCount + 1;
+					litCount++;
 				});
-				pi: pi + 1;
 			});
 			Assert:isTrue(litCount > 10);
-			ni: ni + 1;
 		});
 	}
 
@@ -169,19 +164,14 @@ Class of SpecUnitTest is TestTheoFractal{
 		Assert:isFalse(vm:antialiasing);
 
 		vm:selectFractal(name: FractalStrings:OPT_BARNSLEY_FERN);
-		vm:zoomIn();
-		vm:zoomIn();
-		vm:zoomIn();
-		vm:zoomIn();
+		repeat(count: 4, worker: { vm:zoomIn(); });
 		local [Int] is zoomedFern: vm:ensurePixels(w: 48, h: 48);
 		local Int is bg: Color32:pack(r: 10, g: 12, b: 18);
 		local Int is lit: 0;
-		local Int is zi: 0;
-		while({ zi < zoomedFern:length() }, {
+		times(count: zoomedFern:length(), worker: local Function(Int is zi){
 			if({ zoomedFern:get(index: zi) != bg }, {
-				lit: lit + 1;
+				lit++;
 			});
-			zi: zi + 1;
 		});
 		Assert:isTrue(lit > 50);
 	}
@@ -225,10 +215,8 @@ Class of SpecUnitTest is TestTheoFractal{
 		Assert:isTrue(deepFern:length() == 32 * 32);
 		local Int is fernBg: Color32:pack(r: 10, g: 12, b: 18);
 		local Int is fernLit: 0;
-		local Int is fi: 0;
-		while({ fi < deepFern:length() }, {
-			if({ deepFern:get(index: fi) != fernBg }, { fernLit: fernLit + 1; });
-			fi: fi + 1;
+		times(count: deepFern:length(), worker: local Function(Int is fi){
+			if({ deepFern:get(index: fi) != fernBg }, { fernLit++; });
 		});
 		Assert:isTrue(fernLit > 10);
 	}

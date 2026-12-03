@@ -5,7 +5,6 @@ Class is BarsView{
 	replace [String] is namespace: ['suitshowcase', 'view'];
 
 	merge [[String]] is using: [
-		['base', 'sys', as Conditional()],
 		['base', 'struct', Array],
 		['base', 'suit', 'layout', [Node, Row, Column, Padding]],
 		['base', 'scrap', [Label, Button, Switch, ScrollView, SelectDropdown, MenuDropdown, MenuBar, MenuEntry, MenuEntryKind, Bar, TabBar, Panel, Badge]],

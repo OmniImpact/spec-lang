@@ -8,7 +8,6 @@ Class is TheoSynth{
 		['base', 'cli', Cli],
 		['base', 'theo', [TheoApp, TheoScreen]],
 		['base', 'core', SpecError],
-		['base', 'sys', [as Conditional(), as Process()]],
 		['base', 'sys', 'thread', ThreadScope],
 		['theosynth', 'vm', SynthViewModel],
 		['theosynth', 'view', SynthFrame]

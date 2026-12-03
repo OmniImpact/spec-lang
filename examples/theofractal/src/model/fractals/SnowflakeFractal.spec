@@ -77,7 +77,7 @@ Class of Fractal is SnowflakeFractal{
 			if({ sg:coverage:get(index: i) <= 0.0 }, {
 				grid:push(item: -1.0);
 			}, {
-				grid:push(item: clamp01(v: 0.18 + 0.82 * sg:edgeGlow:get(index: i)));
+				grid:push(item: clamp01(val: 0.18 + 0.82 * sg:edgeGlow:get(index: i)));
 			});
 			i: i + 1;
 		});
@@ -152,8 +152,8 @@ Class of Fractal is SnowflakeFractal{
 				cov:push(item: 0.0);
 				glow:push(item: 0.0);
 			}, {
-				local Float is edgeCov: if({ pixelSpan > 0.0 }, { clamp01(v: dist / pixelSpan + 0.35) }, { 1.0 });
-				local Float is depthT: clamp01(v: 1.0 - exp(value: -dist * 2.4));
+				local Float is edgeCov: if({ pixelSpan > 0.0 }, { clamp01(val: dist / pixelSpan + 0.35) }, { 1.0 });
+				local Float is depthT: clamp01(val: 1.0 - exp(value: -dist * 2.4));
 				local Float is rimGlow: exp(value: -dist * 3.4);
 				pal:push(item: depthT);
 				cov:push(item: edgeCov);

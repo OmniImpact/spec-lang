@@ -27,19 +27,15 @@ Class of Widget is NavOverlay{
 
 	replace Function is applyTheme(TheoTheme is theme){
 		activeTheme: theme;
-		local Int is i: 0;
-		while({ i < buttons:length() }, {
-			buttons:get(index: i):applyTheme(theme: theme);
-			i: i + 1;
+		buttons:each(action: local Function(Button is btn){
+			btn:applyTheme(theme: theme);
 		});
 	}
 
 	replace Function is bindDirty(Function is cb){
 		dirtyListeners: Array([cb]);
-		local Int is i: 0;
-		while({ i < buttons:length() }, {
-			buttons:get(index: i):bindDirty(cb: cb);
-			i: i + 1;
+		buttons:each(action: local Function(Button is btn){
+			btn:bindDirty(cb: cb);
 		});
 	}
 
@@ -62,39 +58,33 @@ Class of Widget is NavOverlay{
 
 	replace Function is paint(TheoBuffer is buf, TheoRenderer is renderer){
 		if({ !fitsIn(w: boxW, h: boxH) }, { return; });
-		local Int is i: 0;
-		while({ i < buttons:length() }, {
-			buttons:get(index: i):paint(buf: buf, renderer: renderer);
-			i: i + 1;
+		buttons:each(action: local Function(Button is btn){
+			btn:paint(buf: buf, renderer: renderer);
 		});
 	}
 
 	replace Function of Boolean is handleMouse(MouseEvent is event){
 		if({ !fitsIn(w: boxW, h: boxH) }, { return false; });
-		local Int is i: 0;
-		while({ i < buttons:length() }, {
+		while([Int is i: 0], { i < buttons:length() }, {
 			if({ buttons:get(index: i):handleMouse(event: event) }, { return true; });
-			i: i + 1;
+			i++;
 		});
 		return false;
 	}
 
 	replace Function of Boolean is handleKey(KeyEvent is event){
 		if({ !fitsIn(w: boxW, h: boxH) }, { return false; });
-		local Int is i: 0;
-		while({ i < buttons:length() }, {
+		while([Int is i: 0], { i < buttons:length() }, {
 			if({ buttons:get(index: i):handleKey(event: event) }, { return true; });
-			i: i + 1;
+			i++;
 		});
 		return false;
 	}
 
 	replace Function is collectFocus(Array of FocusTarget is targets, Array of Widget is owners){
 		if({ !fitsIn(w: boxW, h: boxH) }, { return; });
-		local Int is i: 0;
-		while({ i < buttons:length() }, {
-			buttons:get(index: i):collectFocus(targets: targets, owners: owners);
-			i: i + 1;
+		buttons:each(action: local Function(Button is btn){
+			btn:collectFocus(targets: targets, owners: owners);
 		});
 	}
 }

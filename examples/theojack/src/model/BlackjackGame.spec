@@ -151,7 +151,7 @@ Class is BlackjackGame{
 			:phase: GamePhase:MATCH_OVER;
 			return;
 		});
-		:currentRound: currentRound + 1;
+		currentRound++;
 		dealerHand:clear();
 		playerHand:clear();
 		if({ currentBet > bankroll }, { :currentBet: bankroll; });

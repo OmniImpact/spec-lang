@@ -6,7 +6,6 @@ Class of SpecUnitTest is TestTheoSynth{
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, as Assert()]],
 		['base', 'theo', '*'],
-		['base', 'sys', as Loops()],
 		['base', 'struct', List],
 		['theosynth', 'model', [Waveform, PianoKey, Instrument, InstrumentRegistry, SynthEngine]],
 		['theosynth', 'util', SynthStrings],
@@ -139,10 +138,8 @@ Class of SpecUnitTest is TestTheoSynth{
 		Assert:isTrue(vm:heldFlags:get(index: firstIdx) == 1);
 
 		# Tick decay many times: held mouse button must not auto-release
-		local Int is t: 0;
-		while({ t < 25 }, {
+		repeat(count: 25, worker: {
 			vm:tickDecay();
-			t: t + 1;
 		});
 		Assert:isTrue(vm:heldFlags:get(index: firstIdx) == 1);
 

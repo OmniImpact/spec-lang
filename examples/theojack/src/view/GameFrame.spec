@@ -85,27 +85,23 @@ Class of Frame is GameFrame{
 	local Function of Array of Widget is buildDealerCards(){
 		local Array of Widget is out: Array();
 		local Boolean is hideHole: vm:shouldHideDealerHole();
-		local Int is i: 0;
-		while({ i < vm:game:dealerHand:count() }, {
+		times(count: vm:game:dealerHand:count(), worker: local Function(Int is i){
 			out:add(item: CardView(
 				card: vm:game:dealerHand:cards:get(index: i),
 				style: vm:cardStyle,
 				faceDown: hideHole && i == 1
 			));
-			i: i + 1;
 		});
 		return out;
 	}
 
 	local Function of Array of Widget is buildPlayerCards(){
 		local Array of Widget is out: Array();
-		local Int is i: 0;
-		while({ i < vm:game:playerHand:count() }, {
+		times(count: vm:game:playerHand:count(), worker: local Function(Int is i){
 			out:add(item: CardView(
 				card: vm:game:playerHand:cards:get(index: i),
 				style: vm:cardStyle
 			));
-			i: i + 1;
 		});
 		return out;
 	}

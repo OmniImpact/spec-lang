@@ -21,44 +21,40 @@ Class of Frame is RulesFrame{
 
 	local Function of Array of Widget is buildContentWidgets(){
 		local Array of Widget is out: Array();
-		local Int is i: 0;
-		while({ i < vm:items:length() }, {
+		times(count: vm:items:length(), worker: local Function(Int is i){
 			local RuleItem is item: vm:items:get(index: i);
-			if({ item:kind == RuleKind:HEADER }, {
-				out:add(item: TextLine(
-					value: item:text,
-					color: activeTheme:accentColor,
-					bold: true
-				));
-			});
-			if({ item:kind == RuleKind:TEXT }, {
-				out:add(item: TextGraphic(graphic: item:text));
-			});
-			if({ item:kind == RuleKind:BULLET }, {
-				local Array of Widget is bulletRows: Array();
-				local Int is bi: 0;
-				while({ bi < item:bullets:length() }, {
-					bulletRows:add(item: Row(
-						gap: 1,
-						children: Array([
-							TextLine(value: '•', color: activeTheme:accentColor, bold: true),
-							TextGraphic(graphic: item:bullets:get(index: bi))
-						])
+			match(on: item:kind, when: [
+				RuleKind:HEADER: {
+					out:add(item: TextLine(
+						value: item:text,
+						color: activeTheme:accentColor,
+						bold: true
 					));
-					bi: bi + 1;
-				});
-				out:add(item: Col(gap: 0, padX: 1, children: bulletRows));
-			});
-			if({ item:kind == RuleKind:CARDS }, {
-				local Array of Widget is rowKids: Array();
-				local Int is ci: 0;
-				while({ ci < item:cards:length() }, {
-					rowKids:add(item: CardView(card: item:cards:get(index: ci), style: vm:cardStyle));
-					ci: ci + 1;
-				});
-				out:add(item: Row(gap: 2, children: rowKids));
-			});
-			i: i + 1;
+				},
+				RuleKind:TEXT: {
+					out:add(item: TextGraphic(graphic: item:text));
+				},
+				RuleKind:BULLET: {
+					local Array of Widget is bulletRows: Array();
+					times(count: item:bullets:length(), worker: local Function(Int is bi){
+						bulletRows:add(item: Row(
+							gap: 1,
+							children: Array([
+								TextLine(value: '•', color: activeTheme:accentColor, bold: true),
+								TextGraphic(graphic: item:bullets:get(index: bi))
+							])
+						));
+					});
+					out:add(item: Col(gap: 0, padX: 1, children: bulletRows));
+				},
+				RuleKind:CARDS: {
+					local Array of Widget is rowKids: Array();
+					times(count: item:cards:length(), worker: local Function(Int is ci){
+						rowKids:add(item: CardView(card: item:cards:get(index: ci), style: vm:cardStyle));
+					});
+					out:add(item: Row(gap: 2, children: rowKids));
+				}
+			]);
 		});
 		return out;
 	}

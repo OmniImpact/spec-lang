@@ -6,7 +6,7 @@ Class of SpecUnitTest is TestTheoJack{
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, as Assert()]],
 		['base', 'theo', [TheoBuffer, TheoRenderer, TheoScreen, KeyEvent, KeyKind, MouseEvent, MouseKind, FocusTarget, ShortcutKey]],
-		['base', 'sys', [as File(), as Loops(), as Process()]],
+		['base', 'sys', [as File(), as Process()]],
 		['theojack', 'model', [BlackjackGame, Card, CardStyle, GamePhase, Hand, Rank, Suit]],
 		['theojack', 'util', [HomeStrings, OptionsStorage, RulesLoader]],
 		['theojack', 'vm', [GameViewModel, HomeViewModel, OptionsViewModel, RulesViewModel]],
@@ -199,35 +199,26 @@ Class of SpecUnitTest is TestTheoJack{
 
 	Function is testDeckReshufflesBetweenRoundsNotMidRound(){
 		local BlackjackGame is game: BlackjackGame(startingAmount: 100000, maxRounds: 1000);
-		local Int is r: 0;
-		while({ r < 40 }, {
+		times(count: 40, worker: local Function(Int is _r){
 			game:deal();
 			if({ game:phase == GamePhase:PLAYER_TURN }, {
 				game:stand();
 			});
 			Assert:isTrue(game:phase == GamePhase:ROUND_OVER);
 			local [String] is labels: [];
-			local Int is pi: 0;
-			while({ pi < game:playerHand:count() }, {
+			times(count: game:playerHand:count(), worker: local Function(Int is pi){
 				labels:push(item: game:playerHand:cards:get(index: pi):label());
-				pi: pi + 1;
 			});
-			local Int is di: 0;
-			while({ di < game:dealerHand:count() }, {
+			times(count: game:dealerHand:count(), worker: local Function(Int is di){
 				labels:push(item: game:dealerHand:cards:get(index: di):label());
-				di: di + 1;
 			});
-			local Int is a: 0;
-			while({ a < labels:length() }, {
-				local Int is b: a + 1;
-				while({ b < labels:length() }, {
+			times(count: labels:length(), worker: local Function(Int is a){
+				while([Int is b: a + 1], { b < labels:length() }, {
 					Assert:isFalse(labels:get(index: a) == labels:get(index: b));
-					b: b + 1;
+					b++;
 				});
-				a: a + 1;
 			});
 			game:nextRound();
-			r: r + 1;
 		});
 	}
 
@@ -257,18 +248,14 @@ Class of SpecUnitTest is TestTheoJack{
 
 		# Verify Dealer title on right edge (x=79) and Player title on left edge (x=0)
 		local Boolean is foundDealerR: false;
-		local Int is ry: 3;
-		while({ ry < 11 }, {
+		range(start: 3, end: 10, worker: local Function(Int is ry){
 			if({ buf:cellAt(x: 79, y: ry):ch == 'D' }, { foundDealerR: true; });
-			ry: ry + 1;
 		});
 		Assert:isTrue(foundDealerR);
 
 		local Boolean is foundPlayerL: false;
-		ry: 11;
-		while({ ry < 19 }, {
+		range(start: 11, end: 18, worker: local Function(Int is ry){
 			if({ buf:cellAt(x: 0, y: ry):ch == 'P' }, { foundPlayerL: true; });
-			ry: ry + 1;
 		});
 		Assert:isTrue(foundPlayerL);
 

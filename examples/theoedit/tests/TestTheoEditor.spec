@@ -233,10 +233,8 @@ Class of SpecUnitTest is TestTheoEditor{
 		Assert:isTrue(fmTop:inputFocus:focused);
 
 		# Type savePath into FileManagerFrame's TextInput and press Enter -> saves & pops back
-		local Int is i: 0;
-		while({ i < savePath:length() }, {
+		times(count: savePath:length(), worker: local Function(Int is i){
 			top:handleKey(event: KeyEvent(kind: KeyKind:CHAR, key: savePath:charAt(index: i, default: '')));
-			i: i + 1;
 		});
 		Assert:isTrue(top:handleKey(event: KeyEvent(kind: KeyKind:ENTER)));
 		Assert:isTrue(scr:stack:length() == 1);

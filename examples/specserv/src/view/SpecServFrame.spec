@@ -6,8 +6,6 @@ Class of Frame is SpecServFrame{
 
 	merge [[String]] is using: [
 		['base', 'theo', '*'],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
 		['specserv', 'vm', SpecServViewModel]
 	];
 
@@ -169,7 +167,6 @@ Class of Frame is SpecServFrame{
 			topTitleAlign: TitleAlign:LEFT,
 			child: Grid(
 				orientation: Orientation:HORIZONTAL,
-				gap: 1,
 				panes: Array([
 					Grid:weight(weight: 1.0, child: statusLine),
 					Grid:fixed(size: 10, child: startBtn),
@@ -234,7 +231,6 @@ Class of Frame is SpecServFrame{
 
 		local Widget is topSplit: Grid(
 			orientation: Orientation:HORIZONTAL,
-			gap: 1,
 			panes: Array([
 				Grid:weight(weight: 1.0, child: sitesPanel),
 				Grid:weight(weight: 1.2, child: editorPanel)
@@ -252,7 +248,6 @@ Class of Frame is SpecServFrame{
 
 		return Grid(
 			orientation: Orientation:VERTICAL,
-			gap: 0,
 			panes: Array([
 				Grid:fixed(size: 3, child: header),
 				Grid:fixed(size: 10, child: topSplit),

@@ -53,27 +53,23 @@ Class is CleoPiViewModel{
 
 	Function of String is workerBarText(){
 		local String is boxes: '';
-		local Int is wi: 0;
-		while({ wi < threads }, {
+		times(count: threads, worker: local Function(Int is wi){
 			if({ wi > 0 }, { boxes: "{{boxes}} "; });
 			if({ telemetry:isWorkerActive(threadIndex: wi) }, {
 				boxes: "{{boxes}}■";
 			}, {
 				boxes: "{{boxes}}□";
 			});
-			wi: wi + 1;
 		});
 		return boxes;
 	}
 
 	Function of String is workerCountText(){
 		local Int is activeCount: 0;
-		local Int is wi: 0;
-		while({ wi < threads }, {
+		times(count: threads, worker: local Function(Int is wi){
 			if({ telemetry:isWorkerActive(threadIndex: wi) }, {
-				activeCount: activeCount + 1;
+				activeCount++;
 			});
-			wi: wi + 1;
 		});
 		return "{{activeCount}}/{{threads}} active";
 	}
@@ -133,17 +129,16 @@ Class is CleoPiViewModel{
 			local Int is lastDraw: clockMs();
 
 			while({ done < count }, {
-				local Int is b: 0;
-				while({ b < batch && done < count }, {
+				while([Int is b: 0], { b < batch && done < count }, {
 					local Float is x: fastRandom();
 					local Float is y: fastRandom();
 					if({ (x * x + y * y) <= 1.0 }, {
-						hits: hits + 1;
+						hits++;
 					});
 					lastX: toInt(value: x * 1000.0);
 					lastY: toInt(value: y * 1000.0);
-					done: done + 1;
-					b: b + 1;
+					done++;
+					b++;
 				});
 				telemetry:recordBatch(batchSamples: batch, batchHits: hits - lastHits);
 				lastHits: hits;

@@ -33,19 +33,17 @@ Class of BaseView is ThemeScaleSection{
 
 	local Function of Int is presetIndex(ThemePreset is preset){
 		local Array of ThemePreset is presets: :allPresets();
-		local Int is i: 0;
-		while({ i < presets:length() }, {
+		while([Int is i: 0], { i < presets:length() }, {
 			if({ presets:get(index: i) == preset }, { return i; });
-			i: i + 1;
+			i++;
 		});
 		return 0;
 	}
 
 	local Function of Int is zoomIndex(Int is pct){
-		local Int is i: 0;
-		while({ i < :zoomValues:length() }, {
+		while([Int is i: 0], { i < :zoomValues:length() }, {
 			if({ :zoomValues:get(index: i) == pct }, { return i; });
-			i: i + 1;
+			i++;
 		});
 		return SpecEditNumerics:DEFAULT_ZOOM_PRESET_IDX;
 	}

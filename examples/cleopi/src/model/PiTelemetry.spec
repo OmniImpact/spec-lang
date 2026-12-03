@@ -18,12 +18,10 @@ Class is PiTelemetry{
 	Function is reset(Int is threads){
 		atomicPut(slot: SLOT_SAMPLES, value: 0);
 		atomicPut(slot: SLOT_HITS, value: 0);
-		local Int is wi: 0;
-		while({ wi < threads }, {
+		times(count: threads, worker: local Function(Int is wi){
 			atomicPut(slot: SLOT_COORDS_BASE + wi * 2, value: 500);
 			atomicPut(slot: SLOT_COORDS_BASE + wi * 2 + 1, value: 500);
 			atomicPut(slot: SLOT_ACTIVE_BASE + wi, value: 0);
-			wi: wi + 1;
 		});
 	}
 
@@ -41,9 +39,7 @@ Class is PiTelemetry{
 
 	## Marks [threadIndex] as active (`1`) or idle (`0`).
 	Function is setWorkerActive(Int is threadIndex, Boolean is active){
-		local Int is flag: 0;
-		if({ active }, { flag: 1; });
-		atomicPut(slot: SLOT_ACTIVE_BASE + threadIndex, value: flag);
+		atomicPut(slot: SLOT_ACTIVE_BASE + threadIndex, value: if({ active }, { 1 }, { 0 }));
 	}
 
 	Function of Int is samples(){ atomicGet(slot: SLOT_SAMPLES) }

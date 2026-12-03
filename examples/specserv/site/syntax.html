@@ -32,13 +32,12 @@ Map of String to Int is scores: Map:init();</code></pre>
     </div>
     <h2>Classes, Inheritance, and Imports</h2>
     <div class="card">
-      <p>Classes declare their package with <code>replace [String] is namespace: [...]</code> and import dependencies with <code>using</code>. Instance-importing a utility class with <code>as ClassName()</code> exposes its methods directly on <code>self</code>.</p>
+      <p>Classes declare their package with <code>replace [String] is namespace: [...]</code> and import dependencies with <code>merge [[String]] is using: [...]</code> (inheriting <code>Conditional</code> and <code>Loops</code> from <code>Class</code>). Instance-importing a utility class with <code>as ClassName()</code> exposes its methods directly on <code>self</code>.</p>
       <pre><code>Class of BaseWidget is CounterPanel{
 	replace [String] is namespace: ['app', 'ui'];
 
 	merge [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
+		['base', 'sys', as Output()]
 	];
 
 	Int is value: 0;

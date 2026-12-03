@@ -7,7 +7,7 @@ Class of Fractal is EscapeFractal{
 	merge [[String]] is using: [
 		['theofractal', 'model', [Fractal, FractalViewport, SampleGrid]],
 		['base', 'math', [as Math(), Vector]],
-		['base', 'sys', [as Conditional(), as Loops(), Parallel, Process]]
+		['base', 'sys', [Parallel, Process]]
 	];
 
 	## Override to evaluate smooth escape count at `(cr, ci)` up to [maxIter], or `-1.0` if interior.

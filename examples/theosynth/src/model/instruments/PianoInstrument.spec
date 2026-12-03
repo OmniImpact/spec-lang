@@ -8,8 +8,7 @@ Class of Instrument is PianoInstrument{
 		['theosynth', 'model', [Instrument, InstrumentVoice, Waveform]],
 		['theosynth', 'model', 'instruments', [PianoVoice, PluckInstrument]],
 		['theosynth', 'util', SynthStrings],
-		['base', 'math', [as Math(), Vector]],
-		['base', 'sys', [as Conditional(), as Loops()]]
+		['base', 'math', [as Math(), Vector]]
 	];
 
 	PluckInstrument is pluckBase: PluckInstrument();
@@ -21,25 +20,19 @@ Class of Instrument is PianoInstrument{
 	local Function of Vector is makeHammerDelayLine(Float is freqHz, Int is rate){
 		local Vector is dl: pluckBase:makeNoiseDelayLine(freqHz: freqHz, rate: rate);
 		local Int is dLen: dl:length();
-		local Int is pass: 0;
-		while({ pass < 6 }, {
+		repeat(count: 6, worker: {
 			local Float is prev: dl:get(index: dLen - 1);
-			local Int is i: 0;
-			while({ i < dLen }, {
+			times(count: dLen, worker: local Function(Int is i){
 				local Float is cur: dl:get(index: i);
 				dl:set(index: i, value: 0.5 * (cur + prev));
 				prev: cur;
-				i: i + 1;
 			});
-			pass: pass + 1;
 		});
 		local Float is twoPi: 6.283185307179586;
-		local Int is j: 0;
-		while({ j < dLen }, {
+		times(count: dLen, worker: local Function(Int is j){
 			local Float is ph: twoPi * toFloat(value: j) / toFloat(value: dLen);
 			local Float is harm: 0.62 * sin(value: ph) + 0.26 * sin(value: 2.0 * ph) + 0.12 * sin(value: 3.0 * ph);
 			dl:set(index: j, value: 0.90 * harm + 0.10 * dl:get(index: j));
-			j: j + 1;
 		});
 		return dl;
 	}

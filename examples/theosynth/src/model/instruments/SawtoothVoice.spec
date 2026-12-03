@@ -5,8 +5,7 @@ Class of InstrumentVoice is SawtoothVoice{
 	replace [String] is namespace: ['theosynth', 'model', 'instruments'];
 
 	merge [[String]] is using: [
-		['theosynth', 'model', InstrumentVoice],
-		['base', 'sys', as Conditional()]
+		['theosynth', 'model', InstrumentVoice]
 	];
 
 	replace Function of Float is nextSample(){

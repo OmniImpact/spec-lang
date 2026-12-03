@@ -113,10 +113,8 @@ Enum is ShowcaseRoute {
 	held Function of Array of String is titles(){
 		local Array of ShowcaseRoute is routes: ShowcaseRoute:all();
 		local Array of String is out: Array();
-		local Int is i: 0;
-		Loops:while({ i < routes:length() }, {
+		Loops:times(count: routes:length(), worker: local Function(Int is i){
 			out:add(item: routes:get(index: i):title());
-			i: i + 1;
 		});
 		return out;
 	}
@@ -132,11 +130,10 @@ Enum is ShowcaseRoute {
 
 	held Function of ShowcaseRoute is byKey(String is key){
 		local Array of ShowcaseRoute is routes: ShowcaseRoute:all();
-		local Int is i: 0;
-		Loops:while({ i < routes:length() }, {
+		Loops:while([Int is i: 0], { i < routes:length() }, {
 			local ShowcaseRoute is r: routes:get(index: i);
 			Conditional:if({ r:key() == key }, { return r; });
-			i: i + 1;
+			i++;
 		});
 		return ShowcaseRoute:INTRO;
 	}

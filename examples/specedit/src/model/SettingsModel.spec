@@ -4,8 +4,7 @@
 Class is SettingsModel{
 	replace [String] is namespace: ['specedit', 'model'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
+	merge [[String]] is using: [
 		['base', 'sys', Uri],
 		['base', 'struct', Map],
 		['base', 'core', Result],

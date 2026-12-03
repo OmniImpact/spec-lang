@@ -6,8 +6,7 @@ Class of InstrumentVoice is PianoVoice{
 
 	merge [[String]] is using: [
 		['theosynth', 'model', InstrumentVoice],
-		['base', 'math', Vector],
-		['base', 'sys', as Conditional()]
+		['base', 'math', Vector]
 	];
 
 	Vector is dl1: Vector(length: 0);
@@ -39,7 +38,7 @@ Class of InstrumentVoice is PianoVoice{
 		local Float is c1: dl1:get(index: pos1);
 		dl1:set(index: pos1, value: 0.5 * (c1 + prev1) * 0.9996);
 		prev1: c1;
-		pos1: pos1 + 1;
+		pos1++;
 		if({ pos1 >= dLen1 }, { pos1: 0; });
 
 		local Float is sOut: c1;
@@ -48,7 +47,7 @@ Class of InstrumentVoice is PianoVoice{
 			local Float is c2: dl2:get(index: pos2);
 			dl2:set(index: pos2, value: 0.5 * (c2 + prev2) * 0.9996);
 			prev2: c2;
-			pos2: pos2 + 1;
+			pos2++;
 			if({ pos2 >= dLen2 }, { pos2: 0; });
 			sOut: 0.5 * (c1 + c2);
 		});

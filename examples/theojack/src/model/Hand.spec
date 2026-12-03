@@ -10,10 +10,6 @@ Class is Hand{
 
 	[Card] is cards: [];
 
-	replace Function is init(){
-		:cards: [];
-	}
-
 	Function is clear(){
 		:cards: [];
 	}
@@ -27,24 +23,24 @@ Class is Hand{
 	Function of Int is score(){
 		local Int is total: 0;
 		local Int is aces: 0;
-		local Int is i: 0;
-		while({ i < cards:length() }, {
+		times(count: cards:length(), worker: local Function(Int is i){
 			local Rank is r: cards:get(index: i):rank;
-			if({ r == Rank:ACE }, {
-				total: total + 11;
-				aces: aces + 1;
-			}, {
-				if({ r == Rank:TEN || r == Rank:JACK || r == Rank:QUEEN || r == Rank:KING }, {
+			match(when: [
+				{ r == Rank:ACE }: {
+					aces++;
+					total: total + 11;
+				},
+				{ r == Rank:TEN || r == Rank:JACK || r == Rank:QUEEN || r == Rank:KING }: {
 					total: total + 10;
-				}, {
+				},
+				else: {
 					total: total + (r:value() as Int);
-				});
-			});
-			i: i + 1;
+				}
+			]);
 		});
 		while({ total > 21 && aces > 0 }, {
 			total: total - 10;
-			aces: aces - 1;
+			aces--;
 		});
 		return total;
 	}

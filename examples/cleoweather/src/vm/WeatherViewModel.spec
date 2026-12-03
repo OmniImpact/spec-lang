@@ -73,15 +73,14 @@ Class is WeatherViewModel{
 			selectedCityIdx: 0;
 			return true;
 		});
-		local Int is i: 0;
-		while({ i < states:length() }, {
+		while([Int is i: 0], { i < states:length() }, {
 			local StateGroup is st: states:get(index: i);
 			if({ st:code:toLower() == q || st:name:toLower() == q }, {
 				selectedStateIdx: i;
 				selectedCityIdx: 0;
 				return true;
 			});
-			i: i + 1;
+			i++;
 		});
 		return false;
 	}
@@ -96,13 +95,12 @@ Class is WeatherViewModel{
 			selectedCityIdx: idx;
 			return true;
 		});
-		local Int is i: 0;
-		while({ i < st:cities:length() }, {
+		while([Int is i: 0], { i < st:cities:length() }, {
 			if({ st:cities:get(index: i):name:toLower() == q }, {
 				selectedCityIdx: i;
 				return true;
 			});
-			i: i + 1;
+			i++;
 		});
 		return false;
 	}

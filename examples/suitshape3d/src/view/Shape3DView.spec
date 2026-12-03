@@ -4,16 +4,12 @@
 Class is Shape3DView{
 	replace [String] is namespace: ['suitshape3d', 'view'];
 
-	replace [[String]] is using: [
-		['base', 'sew', Rect],
-		['base', 'sew', DockSide],
+	merge [[String]] is using: [
+		['base', 'sew', [Rect, DockSide]],
 		['base', 'fabric', Theme],
 		['base', 'mold', CubeMesh],
-		['base', 'scrap', ToolkitContainer],
-		['base', 'scrap', 'toolbar', ToolbarContainer],
-		['base', 'scrap', 'toolbar', Toolbar],
-		['base', 'scrap', Bar],
-		['base', 'scrap', VulkanSurface],
+		['base', 'scrap', [ToolkitContainer, Bar, VulkanSurface]],
+		['base', 'scrap', 'toolbar', [ToolbarContainer, Toolbar]],
 		['suitshape3d', 'view', AboutDialog],
 		['suitshape3d', 'viewmodel', Shape3DViewModel]
 	];

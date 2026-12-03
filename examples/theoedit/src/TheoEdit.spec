@@ -8,8 +8,7 @@ Class is TheoEdit{
 		['base', 'cli', Cli],
 		['base', 'theo', [TheoApp, TheoScreen]],
 		['base', 'struct', Map],
-		['base', 'sys', [as Output(), as Process()]],
-		['base', 'sys', as Conditional()],
+		['base', 'sys', as Output()],
 		['theoedit', 'vm', EditorViewModel],
 		['theoedit', 'view', EditorFrame]
 	];

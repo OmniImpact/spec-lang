@@ -5,7 +5,6 @@ Class is OverlaysView{
 	replace [String] is namespace: ['suitshowcase', 'view'];
 
 	merge [[String]] is using: [
-		['base', 'sys', as Conditional()],
 		['base', 'struct', Array],
 		['base', 'suit', 'layout', [Node, Row, Column, FlowH, Padding]],
 		['base', 'scrap', [Label, Button, Switch, Panel, ScrollView]],

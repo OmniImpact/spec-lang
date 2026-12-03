@@ -10,9 +10,7 @@ Class is SpecServViewModel{
 		['base', 'net', [as Socket(), NetError]],
 		['base', 'struct', Array],
 		['base', 'sys', [as Dir(), as File(), as Process(), as Time()]],
-		['base', 'sys', 'thread', [Channel, ThreadScope]],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
+		['base', 'sys', 'thread', [Channel, ThreadScope]]
 	];
 
 	ServerConfig is config: ServerConfig();

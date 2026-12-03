@@ -5,9 +5,7 @@ Class is HttpRequestParser{
 	replace [String] is namespace: ['specserv', 'server'];
 
 	merge [[String]] is using: [
-		['base', 'struct', [Array, Map]],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
+		['base', 'struct', [Array, Map]]
 	];
 
 	String is method: 'GET';

@@ -23,25 +23,19 @@ Class is Deck{
 		];
 		local [Suit] is suits: [Suit:SPADES, Suit:HEARTS, Suit:DIAMONDS, Suit:CLUBS];
 		local [Card] is fresh: [];
-		local Int is si: 0;
-		while({ si < suits:length() }, {
-			local Int is ri: 0;
-			while({ ri < ranks:length() }, {
+		times(count: suits:length(), worker: local Function(Int is si){
+			times(count: ranks:length(), worker: local Function(Int is ri){
 				fresh:push(item: Card(rank: ranks:get(index: ri), suit: suits:get(index: si)));
-				ri: ri + 1;
 			});
-			si: si + 1;
 		});
 
-		local Int is i: fresh:length() - 1;
-		while({ i > 0 }, {
+		downto(start: fresh:length() - 1, end: 1, worker: local Function(Int is i){
 			local Int is j: toInt(value: random(min: 0.0, max: (i + 1) as Float));
 			if({ j < 0 }, { j: 0; });
 			if({ j > i }, { j: i; });
 			local Card is tmp: fresh:get(index: i);
 			fresh:set(index: i, item: fresh:get(index: j));
 			fresh:set(index: j, item: tmp);
-			i: i - 1;
 		});
 		:cards: fresh;
 		:pos: 0;
@@ -58,7 +52,7 @@ Class is Deck{
 			shuffle();
 		});
 		local Card is c: cards:get(index: pos);
-		:pos: pos + 1;
+		pos++;
 		return c;
 	}
 }

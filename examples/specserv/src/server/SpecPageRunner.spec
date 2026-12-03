@@ -8,9 +8,7 @@ Class is SpecPageRunner{
 		['base', 'core', SpecError],
 		['base', 'data', as Json()],
 		['base', 'struct', [Array, Map]],
-		['base', 'sys', [as Dir(), as File(), as Process(), as Time()]],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
+		['base', 'sys', [as Dir(), as File(), as Process(), as Time()]]
 	];
 
 	Int is statusCode: 200;
@@ -166,7 +164,6 @@ Class is SpecPageRunner{
 				. "\t\t['base', 'net', SpecServePage],\n"
 				. "\t\t['base', 'struct', [Array, Map]],\n"
 				. "\t\t['base', 'sys', [as File(), as Process()]],\n"
-				. "\t\t['base', 'sys', as Loops()],\n"
 				. "\t\t" . usingEntry . "\n"
 				. "\t];\n"
 				. "\treplace Function is init(){\n"

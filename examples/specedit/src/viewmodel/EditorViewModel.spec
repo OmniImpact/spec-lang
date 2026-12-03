@@ -268,10 +268,9 @@ Class of BaseViewModel is EditorViewModel{
 		if({ !:hasOpenDocument() }, { return 0; });
 		local Array of String is ids: :syntaxOptionIds();
 		local String is cur: :model:languageOverride;
-		local Int is i: 0;
-		while({ i < ids:length() }, {
+		while([Int is i: 0], { i < ids:length() }, {
 			if({ ids:get(index: i) == cur }, { return i; });
-			i: i + 1;
+			i++;
 		});
 		return 0;
 	}
@@ -531,12 +530,11 @@ Class of BaseViewModel is EditorViewModel{
 		if({ paths:length() == 0 }, { return; });
 		paths:each(action: local Function(String is path){
 			local Int is existingIdx: -1;
-			local Int is k: 0;
-			while({ k < documents:length() && existingIdx < 0 }, {
+			while([Int is k: 0], { k < documents:length() && existingIdx < 0 }, {
 				if({ documents:get(index: k):filePath == path }, {
 					existingIdx: k;
 				});
-				k: k + 1;
+				k++;
 			});
 
 			if({ existingIdx >= 0 }, {
@@ -597,15 +595,12 @@ Class of BaseViewModel is EditorViewModel{
 			if({ i == toIdx && toIdx > fromIdx }, { nextDocs:add(item: moved); });
 		});
 		documents: nextDocs;
-		if({ activeDocIdx == fromIdx }, {
-			activeDocIdx: toIdx;
-		}, {
-		if({ fromIdx < activeDocIdx && activeDocIdx <= toIdx }, {
-			activeDocIdx: activeDocIdx - 1;
-		}, {
-		if({ toIdx <= activeDocIdx && activeDocIdx < fromIdx }, {
-			activeDocIdx: activeDocIdx + 1;
-		}); }); });
+		activeDocIdx: match(when: [
+			{ activeDocIdx == fromIdx }: { toIdx },
+			{ fromIdx < activeDocIdx && activeDocIdx <= toIdx }: { activeDocIdx - 1 },
+			{ toIdx <= activeDocIdx && activeDocIdx < fromIdx }: { activeDocIdx + 1 },
+			else: { activeDocIdx }
+		]);
 		:syncTabs();
 	}
 
@@ -1000,7 +995,7 @@ Class of BaseViewModel is EditorViewModel{
 		local String is firstDirtyName: '';
 		documents:each(action: local Function(EditorModel is d){
 			if({ d:dirty }, {
-				dirtyCount: dirtyCount + 1;
+				dirtyCount++;
 				if({ firstDirtyName == '' }, { firstDirtyName: d:documentName; });
 			});
 		});

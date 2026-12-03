@@ -8,7 +8,6 @@ Class is TheoFractal{
 		['base', 'cli', Cli],
 		['base', 'theo', [TheoApp, TheoScreen, TheoTheme]],
 		['base', 'struct', Map],
-		['base', 'sys', [as Conditional(), as Process()]],
 		['theofractal', 'vm', ExplorerViewModel],
 		['theofractal', 'view', ExplorerFrame]
 	];

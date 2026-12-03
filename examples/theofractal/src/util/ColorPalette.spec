@@ -12,7 +12,7 @@ Class is ColorPalette{
 	];
 
 	Function of Int is toByte(Float is v){
-		local Int is b: toInt(value: round(value: clamp01(v: v) * 255.0));
+		local Int is b: toInt(value: round(value: clamp01(val: v) * 255.0));
 		if({ b < 0 }, { return 0; });
 		if({ b > 255 }, { return 255; });
 		return b;
@@ -34,7 +34,7 @@ Class is ColorPalette{
 		if({ t < 0.0 }, {
 			return Color32:pack(r: 10, g: 12, b: 18);
 		});
-		local Float is rawU: clamp01(v: t);
+		local Float is rawU: clamp01(val: t);
 		local Float is phase: rawU;
 		local Float is u: rawU;
 		if({ offset != 0.0 }, {
@@ -98,14 +98,14 @@ Class is ColorPalette{
 		local Float is g: toFloat(value: Color32:green(color: base));
 		local Float is b: toFloat(value: Color32:blue(color: base));
 
-		local Float is gl: clamp01(v: edgeGlow) * 0.45;
+		local Float is gl: clamp01(val: edgeGlow) * 0.45;
 		if({ gl > 0.0 }, {
 			r: r + (255.0 - r) * gl;
 			g: g + (255.0 - g) * gl;
 			b: b + (255.0 - b) * gl;
 		});
 
-		local Float is cov: clamp01(v: coverage);
+		local Float is cov: clamp01(val: coverage);
 		if({ cov < 1.0 }, {
 			r: 10.0 + (r - 10.0) * cov;
 			g: 12.0 + (g - 12.0) * cov;

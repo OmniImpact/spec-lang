@@ -4,16 +4,11 @@
 Class is Shape3DViewModel{
 	replace [String] is namespace: ['suitshape3d', 'viewmodel'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
+	merge [[String]] is using: [
 		['base', 'math', Math],
-		['base', 'signal', BoolEmitter],
-		['base', 'signal', IntEmitter],
-		['base', 'signal', TextEmitter],
+		['base', 'signal', [BoolEmitter, IntEmitter, TextEmitter]],
 		['base', 'scrap', 'toolbar', ToolbarConfig],
-		['base', 'scrap', 'menu', MenuConfig],
-		['base', 'scrap', 'menu', MenuItemConfig],
-		['base', 'scrap', 'menu', MenuItemKind],
+		['base', 'scrap', 'menu', [MenuConfig, MenuItemConfig, MenuItemKind]],
 		['base', 'mold', Mat4],
 		['suitshape3d', 'model', Shape3DModel]
 	];
@@ -42,16 +37,9 @@ Class is Shape3DViewModel{
 	replace Function is init(Shape3DModel is model){
 		:model: model;
 		title: TextEmitter(initial: model:appName);
-		running: BoolEmitter(initial: true);
-		aboutOpen: BoolEmitter(initial: false);
-		targetFps: IntEmitter(initial: 60);
-		fpsText: TextEmitter(initial: 'FPS: --');
 		versionText: TextEmitter(initial: model:appName . ' v' . model:version);
 		descriptionText: TextEmitter(initial: model:description);
 		toolbarConfig: :buildToolbarConfig();
-		fpsWindowStartMs: 0;
-		frameCount: 0;
-		emaFps: 0.0;
 	}
 
 	local Function of ToolbarConfig is buildToolbarConfig(){
@@ -104,7 +92,7 @@ Class is Shape3DViewModel{
 
 	## Updates 200ms moving-average FPS counter and returns the current MVP matrix for [elapsedMs] and viewport [w]x[h].
 	Function of Mat4 is stepFrame(Int is elapsedMs, Int is w, Int is h){
-		frameCount: frameCount + 1;
+		frameCount++;
 		local Int is fpsElapsed: elapsedMs - fpsWindowStartMs;
 		if({ fpsElapsed >= 200 }, {
 			local Float is instFps: (math:toFloat(value: frameCount) * 1000.0) / math:toFloat(value: fpsElapsed);

@@ -84,10 +84,8 @@ Class of Widget is CardView{
 		buf:drawBox(x: boxX, y: boxY, w: 11, h: 7, borderColor: fg, bg: bg, rounded: true);
 
 		if({ faceDown }, {
-			local Int is ry: 1;
-			while({ ry <= 5 }, {
+			range(start: 1, end: 5, worker: local Function(Int is ry){
 				buf:drawText(x: boxX + 2, y: boxY + ry, text: '░░░░░░░', fg: fg, bg: bg);
-				ry: ry + 1;
 			});
 			return;
 		});

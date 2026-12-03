@@ -14,10 +14,6 @@ Class is LocationLoader{
 
 	String is filePath: 'locations.json';
 
-	replace Function is init(String is filePath: 'locations.json'){
-		:filePath: filePath;
-	}
-
 	## Resolves [filePath] locally or relative to the repository root.
 	Function of String is resolvePath(){
 		if({ fileExists(path: filePath) }, { return filePath; });
@@ -51,15 +47,13 @@ Class is LocationLoader{
 		if({ !ok }, { return out; });
 
 		local Array is statesArr: getArray(obj: root, key: 'states');
-		local Int is si: 0;
-		while({ si < statesArr:length() }, {
+		times(count: statesArr:length(), worker: local Function(Int is si){
 			local Map is stObj: getObjectAt(arr: statesArr, index: si);
 			local String is code: getString(obj: stObj, key: 'code', default: '');
 			local String is name: getString(obj: stObj, key: 'name', default: '');
 			local Array is citiesArr: getArray(obj: stObj, key: 'cities');
 			local [CityLocation] is cities: [];
-			local Int is ci: 0;
-			while({ ci < citiesArr:length() }, {
+			times(count: citiesArr:length(), worker: local Function(Int is ci){
 				local Map is cObj: getObjectAt(arr: citiesArr, index: ci);
 				cities:push(item: CityLocation(
 					name: getString(obj: cObj, key: 'name', default: ''),
@@ -67,12 +61,10 @@ Class is LocationLoader{
 					gridX: getInt(obj: cObj, key: 'gridX', default: 0),
 					gridY: getInt(obj: cObj, key: 'gridY', default: 0)
 				));
-				ci: ci + 1;
 			});
 			if({ code != '' && name != '' && cities:length() > 0 }, {
 				out:push(item: StateGroup(code: code, name: name, cities: cities));
 			});
-			si: si + 1;
 		});
 		return out;
 	}

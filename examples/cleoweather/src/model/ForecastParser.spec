@@ -32,8 +32,7 @@ Class is ForecastParser{
 		local String is updated: getString(obj: props, key: 'updateTime', default: getString(obj: props, key: 'updated', default: 'unknown'));
 		local Array is rawPeriods: getArray(obj: props, key: 'periods');
 		local [ForecastPeriod] is periods: [];
-		local Int is i: 0;
-		while({ i < rawPeriods:length() }, {
+		times(count: rawPeriods:length(), worker: local Function(Int is i){
 			local Map is p: getObjectAt(arr: rawPeriods, index: i);
 			periods:push(item: ForecastPeriod(
 				name: getString(obj: p, key: 'name', default: '?'),
@@ -43,7 +42,6 @@ Class is ForecastParser{
 				windDirection: getString(obj: p, key: 'windDirection', default: ''),
 				shortForecast: getString(obj: p, key: 'shortForecast', default: '')
 			));
-			i: i + 1;
 		});
 		return ForecastReport(updatedAt: updated, periods: periods);
 	}

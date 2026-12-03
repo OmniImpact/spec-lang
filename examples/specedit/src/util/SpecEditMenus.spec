@@ -4,7 +4,7 @@
 Class is SpecEditMenus{
 	replace [String] is namespace: ['specedit', 'util'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'scrap', [MenuEntry, MenuEntryKind]],
 		['specedit', 'util', SpecEditStrings]

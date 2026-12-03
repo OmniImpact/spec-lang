@@ -7,8 +7,7 @@ Class is CleoWeather{
 	merge [[String]] is using: [
 		['base', 'cli', Cli],
 		['base', 'struct', Map],
-		['base', 'sys', [as Output(), as Process()]],
-		['base', 'sys', as Conditional()],
+		['base', 'sys', as Output()],
 		['cleoweather', 'vm', WeatherViewModel],
 		['cleoweather', 'view', [CleoForecastView, CleoSelectorView]]
 	];

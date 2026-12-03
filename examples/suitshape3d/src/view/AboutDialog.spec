@@ -4,11 +4,8 @@
 Class is AboutDialog{
 	replace [String] is namespace: ['suitshape3d', 'view'];
 
-	replace [[String]] is using: [
-		['base', 'sew', SewNode],
-		['base', 'sew', HAlign],
-		['base', 'sew', Center],
-		['base', 'sew', Column],
+	merge [[String]] is using: [
+		['base', 'sew', [SewNode, HAlign, Center, Column]],
 		['base', 'scrap', Dialog],
 		['base', 'scrap', 'text', TextScrap],
 		['suitshape3d', 'viewmodel', Shape3DViewModel]

@@ -8,8 +8,7 @@ Class of Instrument is PluckInstrument{
 		['theosynth', 'model', [Instrument, InstrumentVoice, Waveform]],
 		['theosynth', 'model', 'instruments', PluckVoice],
 		['theosynth', 'util', SynthStrings],
-		['base', 'math', [as Math(), Vector]],
-		['base', 'sys', [as Conditional(), as Loops()]]
+		['base', 'math', [as Math(), Vector]]
 	];
 
 	Int is seed: 1337;
@@ -22,13 +21,11 @@ Class of Instrument is PluckInstrument{
 		local Int is delayLen: toInt(value: round(value: toFloat(value: rate) / freqHz));
 		if({ delayLen < 2 }, { delayLen: 2; });
 		local Vector is dl: Vector(length: delayLen);
-		local Int is i: 0;
-		while({ i < delayLen }, {
+		times(count: delayLen, worker: local Function(Int is i){
 			seed: (seed * 1103515245 + 12345) % 2147483647;
 			if({ seed < 0 }, { seed: -seed; });
 			local Float is n: (toFloat(value: seed % 20001) / 10000.0) - 1.0;
 			dl:set(index: i, value: n);
-			i: i + 1;
 		});
 		return dl;
 	}

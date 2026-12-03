@@ -5,7 +5,6 @@ Class of Node is PinnedLocationsList{
 	replace [String] is namespace: ['specedit', 'view', 'settings'];
 
 	merge [[String]] is using: [
-		['base', 'sys', as Loops()],
 		['base', 'suit', InputEvent],
 		['base', 'fabric', [Color, DrawContext]],
 		['base', 'suit', EffectConfig],
@@ -96,8 +95,7 @@ Class of Node is PinnedLocationsList{
 		local Int is activeBg: :activeTheme:effects:active:applyToColor(c: bgCol):toArgb();
 		local Int is divCol: fgCol:withAlphaByte(a: 40):toArgb();
 
-		local Int is i: 0;
-		Loops:while({ i < count }, {
+		times(count: count, worker: local Function(Int is i){
 			local Int is ry: :bounds:y + i * rh;
 			local Boolean is isDragged: (i == :dragFromIdx);
 			if({ isDragged }, {
@@ -140,7 +138,6 @@ Class of Node is PinnedLocationsList{
 			if({ i + 1 < count && linePx > 0 }, {
 				ctx:fillRect(x: :bounds:x, y: ry + rh - linePx, w: :bounds:width, h: linePx, color: divCol);
 			});
-			i: i + 1;
 		});
 
 		if({ :dragFromIdx >= 0 && :dragToIdx >= 0 && :dragToIdx != :dragFromIdx }, {

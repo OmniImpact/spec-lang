@@ -5,8 +5,6 @@ Class is SurfaceView{
 	replace [String] is namespace: ['suitshowcase', 'view'];
 
 	merge [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
 		['base', 'struct', Array],
 		['base', 'signal', TextEmitter],
 		['base', 'fabric', Color],
@@ -17,10 +15,8 @@ Class is SurfaceView{
 
 	local held Function of Node is makeVerticalScrollDemo(Boolean is compact){
 		local Column is inner: Column(gapPt: 4.0);
-		local Int is i: 0;
-		Loops:while({ i < 12 }, {
+		Loops:times(count: 12, worker: local Function(Int is i){
 			inner:addChild(child: Label(text: 'Scrollable row #' . ((i + 1) as String)));
-			i: i + 1;
 		});
 		Panel(
 			child: ScrollView(child: inner, compact: compact, showEndCaps: true, showJumpButtons: true),
@@ -30,10 +26,8 @@ Class is SurfaceView{
 
 	local held Function of Node is makeHorizontalScrollDemo(Boolean is compact){
 		local Row is inner: Row(gapPt: 8.0);
-		local Int is i: 0;
-		Loops:while({ i < 14 }, {
+		Loops:times(count: 14, worker: local Function(Int is i){
 			inner:addChild(child: Button(label: 'Item ' . ((i + 1) as String)));
-			i: i + 1;
 		});
 		Panel(
 			child: ScrollView(child: Padding(all: 6.0, child: inner), horizontal: true, compact: compact, showEndCaps: true, showJumpButtons: true),
@@ -43,16 +37,12 @@ Class is SurfaceView{
 
 	local held Function of Node is makeBothScrollDemo(Boolean is compact){
 		local Column is inner: Column(gapPt: 4.0);
-		local Int is r: 0;
-		Loops:while({ r < 14 }, {
+		Loops:times(count: 14, worker: local Function(Int is r){
 			local Row is row: Row(gapPt: 8.0);
-			local Int is c: 0;
-			Loops:while({ c < 10 }, {
+			Loops:times(count: 10, worker: local Function(Int is c){
 				row:addChild(child: Label(text: 'Cell ' . ((r + 1) as String) . ',' . ((c + 1) as String)));
-				c: c + 1;
 			});
 			inner:addChild(child: row);
-			r: r + 1;
 		});
 		Panel(
 			child: ScrollView(child: Padding(all: 4.0, child: inner), horizontal: true, compact: compact, showEndCaps: true, showJumpButtons: true),

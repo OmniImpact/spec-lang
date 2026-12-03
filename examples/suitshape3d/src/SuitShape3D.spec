@@ -4,8 +4,7 @@
 Class is SuitShape3D{
 	replace [String] is namespace: ['suitshape3d'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
+	merge [[String]] is using: [
 		['base', 'struct', Map],
 		['base', 'cli', Cli],
 		['base', 'scrap', ToolkitContainer],

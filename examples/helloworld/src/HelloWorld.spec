@@ -3,11 +3,10 @@ Class is HelloWorld{
 
 	local Str is greeting: 'Hello';
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'cli', Cli],
 		['base', 'struct', Map],
-		['base', 'sys', [as Output(), as Process()]],
-		['base', 'sys', as Conditional()],
+		['base', 'sys', as Output()],
 		[Greeter]
 	];
 

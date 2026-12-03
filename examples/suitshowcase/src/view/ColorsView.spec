@@ -5,7 +5,6 @@ Class is ColorsView{
 	replace [String] is namespace: ['suitshowcase', 'view'];
 
 	merge [[String]] is using: [
-		['base', 'sys', as Conditional()],
 		['base', 'struct', Array],
 		['base', 'fabric', Color],
 		['base', 'suit', 'layout', [Node, Row, Column, FlowH, Padding, NavRoute, NavStack]],

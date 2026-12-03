@@ -40,31 +40,30 @@ Class is DirectoryScanner{
 			if({ entryLess(a: ai, aLow: ali, b: bj, bLow: blj) }, {
 				tmpItems:set(index: k, item: ai);
 				tmpLows:set(index: k, item: ali);
-				i: i + 1;
+				i++;
 			}, {
 				tmpItems:set(index: k, item: bj);
 				tmpLows:set(index: k, item: blj);
-				j: j + 1;
+				j++;
 			});
-			k: k + 1;
+			k++;
 		});
 		while({ i < mid }, {
 			tmpItems:set(index: k, item: items:get(index: i));
 			tmpLows:set(index: k, item: lows:get(index: i));
-			i: i + 1;
-			k: k + 1;
+			i++;
+			k++;
 		});
 		while({ j < right }, {
 			tmpItems:set(index: k, item: items:get(index: j));
 			tmpLows:set(index: k, item: lows:get(index: j));
-			j: j + 1;
-			k: k + 1;
+			j++;
+			k++;
 		});
-		local Int is p: left;
-		while({ p < right }, {
+		while([Int is p: left], { p < right }, {
 			items:set(index: p, item: tmpItems:get(index: p));
 			lows:set(index: p, item: tmpLows:get(index: p));
-			p: p + 1;
+			p++;
 		});
 	}
 
@@ -82,13 +81,11 @@ Class is DirectoryScanner{
 		local Array of String is lows: Array();
 		local Array of String is tmpItems: Array();
 		local Array of String is tmpLows: Array();
-		local Int is i: 0;
-		while({ i < n }, {
+		times(count: n, worker: local Function(Int is i){
 			local String is s: items:get(index: i);
 			lows:add(item: s:toLower());
 			tmpItems:add(item: s);
 			tmpLows:add(item: '');
-			i: i + 1;
 		});
 		mergeSortRange(items: items, lows: lows, tmpItems: tmpItems, tmpLows: tmpLows, left: 0, right: n);
 	}
