@@ -13,15 +13,19 @@ Class of Widget is Grid{
 	Orientation is orientation: Orientation:VERTICAL;
 	Array of GridPane is panes: Array();
 
+	## Initializes a new [Grid] instance with [orientation], [panes].
 	replace Function is init(Orientation is orientation: Orientation:VERTICAL, Array of GridPane is panes: Array()){
 		:orientation: orientation;
 		:panes: panes;
 	}
 
+	## Computes/returns fixed (`GridPane`) from [size], [child].
 	held Function of GridPane is fixed(Int is size, Widget is child){ GridPane(isFixed: true, fixedSize: size, weightVal: 0.0, child: child) }
 
+	## Computes/returns weight (`GridPane`) from [weight], [child].
 	held Function of GridPane is weight(Float is weight, Widget is child){ GridPane(isFixed: false, fixedSize: 0, weightVal: weight, child: child) }
 
+	## Applies [theme] styling tokens to this node and its subtree.
 	replace Function is applyTheme(TheoTheme is theme){
 		:activeTheme: theme;
 		panes:each(action: local Function(GridPane is gp){
@@ -29,6 +33,7 @@ Class of Widget is Grid{
 		});
 	}
 
+	## Executes bind dirty with [cb].
 	replace Function is bindDirty(Function is cb){
 		:dirtyListeners: Array([cb]);
 		panes:each(action: local Function(GridPane is gp){
@@ -36,6 +41,7 @@ Class of Widget is Grid{
 		});
 	}
 
+	## Executes layout with [x], [y], [w], [h].
 	replace Function is layout(Int is x, Int is y, Int is w, Int is h){
 		:boxX: x;
 		:boxY: y;
@@ -80,12 +86,14 @@ Class of Widget is Grid{
 		});
 	}
 
+	## Executes paint with [buf], [renderer].
 	replace Function is paint(TheoBuffer is buf, TheoRenderer is renderer){
 		panes:each(action: local Function(GridPane is gp){
 			gp:child:paint(buf: buf, renderer: renderer);
 		});
 	}
 
+	## Performs handle key ([event]), returning `true` on success.
 	replace Function of Boolean is handleKey(KeyEvent is event){
 		local Int is i: 0;
 		while({ i < panes:length() }, {
@@ -98,6 +106,7 @@ Class of Widget is Grid{
 		return false;
 	}
 
+	## Performs handle mouse ([event]), returning `true` on success.
 	replace Function of Boolean is handleMouse(MouseEvent is event){
 		local Boolean is isMove: event:isMove();
 		local Boolean is anyChanged: false;
@@ -113,12 +122,14 @@ Class of Widget is Grid{
 		return anyChanged;
 	}
 
+	## Executes collect focus with [targets], [owners].
 	replace Function is collectFocus(Array of FocusTarget is targets, Array of Widget is owners){
 		panes:each(action: local Function(GridPane is gp){
 			gp:child:collectFocus(targets: targets, owners: owners);
 		});
 	}
 
+	## Releases native/retained resources owned by this instance.
 	replace Function is dispose(){
 		panes:each(action: local Function(GridPane is gp){
 			gp:child:dispose();

@@ -2,8 +2,10 @@
 #! Same-name wrapper over the OS thread, mutex, and condition-variable floor (`base:sysinternal:Thread`).
 ##
 ## Raw thread creation (`threadSpawn` / `threadJoin`) is compiler-restricted to
-## `base:sys:thread` (`ThreadScope` and `Task`); all user threads must run
-## inside a `ThreadScope:open` block.
+## `base:sys:thread` ([ThreadScope] and [Task]); all user threads must run
+## inside a `ThreadScope:open` block. For structured concurrency, channels, and
+## shared state, see [ThreadScope], [Task], [Channel], [Shared], and
+## [base:sys:thread](thread/DOCS.md).
 
 Class is Thread{
 	replace [String] is namespace: ['base', 'sys'];

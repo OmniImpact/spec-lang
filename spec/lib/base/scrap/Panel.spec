@@ -12,6 +12,7 @@ Class of Node is Panel{
 	Float is widthPt: 0.0;
 	Float is heightPt: 0.0;
 
+	## Initializes a new [Panel] instance with [child].
 	replace Function is init(
 		Node is child: Node(),
 		Float is widthPt: 0.0,
@@ -24,6 +25,7 @@ Class of Node is Panel{
 		:addChild(child: child);
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Int is padX: :px(pt: :padLeftPt) + :px(pt: :padRightPt);
 		local Int is padY: :px(pt: :padTopPt) + :px(pt: :padBottomPt);
@@ -41,6 +43,7 @@ Class of Node is Panel{
 		return Size(width: c:clampW(w: w), height: c:clampH(h: h));
 	}
 
+	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
 		local Float is sf: :activeScale:factor * :activeTheme:sizes:uiScaleFactor;
 		:activeTheme:panel:render(

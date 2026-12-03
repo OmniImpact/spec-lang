@@ -9,7 +9,7 @@ Class of Node is ImageSvg{
 		['base', 'sys', as Mem()],
 		['base', 'suit', SuitCanvas],
 		['base', 'fabric', [Color, DrawContext, StrokeStyle]],
-		['base', 'fabric', 'svg', [SvgRenderer, SvgBitmap]],
+		['base', 'fabric', 'svg', [SvgRenderer, SvgBitmap, SvgFadeTracker]],
 		['base', 'suit', [EffectConfig, Material, MaterialBackground, MaterialEdge, MaterialLayer, MaterialBlendMode]],
 		['base', 'suit', 'layout', [Node, Size, Constraints]]
 	];
@@ -22,7 +22,9 @@ Class of Node is ImageSvg{
 	Material is tintMaterial: ImageSvg:DEFAULT_TINT;
 	Boolean is hasTintMaterial: false;
 	Boolean is useTint: false;
+	local SvgFadeTracker is svgFade: SvgFadeTracker();
 
+	## Initializes a new [ImageSvg] instance with [svg], [widthPt], [heightPt], [tintMaterial], ....
 	replace Function is init(
 		String is svg: '',
 		Float is widthPt: 0.0,
@@ -52,16 +54,19 @@ Class of Node is ImageSvg{
 		Material is tint: ImageSvg:DEFAULT_TINT,
 		Boolean is hasTint: false,
 		Boolean is useTint: false,
-		EffectConfig is effect: EffectConfig()
+		EffectConfig is effect: EffectConfig(),
+		Int is opacity: 255
 	){
-		Conditional:if({ svg == '' || w <= 0 || h <= 0 }, { return; });
+		Conditional:if({ svg == '' || w <= 0 || h <= 0 || opacity <= 0 }, { return; });
+		local SvgBitmap is bmpCheck: SvgRenderer:shared:tryGetBitmap(svgSrc: svg, widthPx: w, heightPx: h);
+		Conditional:if({ bmpCheck:width <= 0 || bmpCheck:height <= 0 }, { return; });
 		local Boolean is explicitTint: hasTint || (Mem:objToAddr(obj: tint) != Mem:objToAddr(obj: ImageSvg:DEFAULT_TINT));
 		local Boolean is doTint: useTint || explicitTint;
 		Conditional:if({ doTint }, {
 			local MaterialBackground is bg: tint:resolvedBackground();
 			local Boolean is needsBuf: explicitTint && (!bg:fill:isSolid() || (bg:blendMode != MaterialBlendMode:NONE && tint:hasAnchor()));
 			Conditional:if({ needsBuf }, {
-				local SvgBitmap is bmp: SvgRenderer:shared:rasterize(svgSrc: svg, widthPx: w, heightPx: h);
+				local SvgBitmap is bmp: bmpCheck;
 				local SuitCanvas is tintCanvas: SuitCanvas(width: w, height: h);
 				tintCanvas:clear(color: 0);
 				local DrawContext is tCtx: DrawContext(canvas: tintCanvas);
@@ -85,7 +90,8 @@ Class of Node is ImageSvg{
 					widthPx: w,
 					heightPx: h,
 					tintColor: c:toArgb(),
-					useTint: true
+					useTint: true,
+					opacity: opacity
 				);
 			});
 		}, {
@@ -96,11 +102,13 @@ Class of Node is ImageSvg{
 				y: y,
 				widthPx: w,
 				heightPx: h,
-				useTint: false
+				useTint: false,
+				opacity: opacity
 			);
 		});
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Float is defPt: :activeTheme:sizes:baseTextPt * 1.6;
@@ -111,8 +119,15 @@ Class of Node is ImageSvg{
 		return Size(width: c:clampW(w: w), height: c:clampH(h: h));
 	}
 
+	## Advances active animations to [nowMs], returning `true` while still animating.
+	replace Function of Boolean is stepAnimations(Int is nowMs){
+		return :svgFade:isAnimating(nowMs: nowMs);
+	}
+
+	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
-		if({ :svg == '' || :bounds:width <= 0 || :bounds:height <= 0 }, { return; });
+		local Int is opacity: :svgFade:resolveOpacity(svg: :svg, w: :bounds:width, h: :bounds:height);
+		if({ opacity <= 0 }, { return; });
 		local Boolean is doTint: :useTint || :hasTintMaterial;
 		if({ doTint }, {
 			local Material is mat: if({ :hasTintMaterial }, { :tintMaterial }, { :activeTheme:foreground });
@@ -125,7 +140,8 @@ Class of Node is ImageSvg{
 				h: :bounds:height,
 				tint: mat,
 				hasTint: :hasTintMaterial,
-				useTint: true
+				useTint: true,
+				opacity: opacity
 			);
 		}, {
 			SvgRenderer:shared:draw(
@@ -135,7 +151,8 @@ Class of Node is ImageSvg{
 				y: :bounds:y,
 				widthPx: :bounds:width,
 				heightPx: :bounds:height,
-				useTint: false
+				useTint: false,
+				opacity: opacity
 			);
 		});
 	}

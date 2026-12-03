@@ -12,9 +12,11 @@ Class is CleoWidth{
 	Int is value: 100;
 	Int is cellPxFallback: 8;
 
+	## Initializes a new [CleoWidth] instance.
 	replace Function is init(){
 	}
 
+	## Computes/returns percent (`CleoWidth`) from [pct].
 	Function of CleoWidth is percent(Int is pct){
 		local CleoWidth is w: CleoWidth:init();
 		w:kind: 0;
@@ -22,6 +24,7 @@ Class is CleoWidth{
 		return w;
 	}
 
+	## Computes/returns px (`CleoWidth`) from [pixels], [cellPx].
 	Function of CleoWidth is px(Int is pixels, Int is cellPx: 8){
 		local CleoWidth is w: CleoWidth:init();
 		w:kind: 1;
@@ -30,6 +33,7 @@ Class is CleoWidth{
 		return w;
 	}
 
+	## Computes/returns cols (`CleoWidth`) from [count].
 	Function of CleoWidth is cols(Int is count){
 		local CleoWidth is w: CleoWidth:init();
 		w:kind: 2;
@@ -37,6 +41,7 @@ Class is CleoWidth{
 		return w;
 	}
 
+	## Computes/returns resolve (`Int`) from [termWidth], [minCols], [maxCols].
 	Function of Int is resolve(Int is termWidth, Int is minCols: 20, Int is maxCols: 0){
 		local Int is tw: if({ termWidth > 0 }, { termWidth }, { 78 });
 		local Int is target: tw;

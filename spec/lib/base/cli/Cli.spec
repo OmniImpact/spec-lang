@@ -25,6 +25,7 @@ Class is Cli{
 	String is errorMessage: '';
 	Boolean is quiet: false;
 
+	## Initializes a new [Cli] instance with [quiet], [jsonText], [bundlePath].
 	replace Function is init(Boolean is quiet: false, String is jsonText: '', String is bundlePath: 'cli.json'){
 		:quiet: quiet;
 		if({ jsonText != '' }, {
@@ -447,29 +448,35 @@ Class is Cli{
 		return out;
 	}
 
+	## Executes print help.
 	Function is printHelp(){
 		line(text: formatHelp());
 	}
 
+	## Returns `true` when has ([name]).
 	Function of Boolean is has(String is name){
 		return values:has(key: name);
 	}
 
+	## Returns string for [name], [default].
 	Function of String is getString(String is name, String is default: ''){
 		return values:getString(key: name, default: default);
 	}
 
+	## Returns int for [name], [default].
 	Function of Int is getInt(String is name, Int is default: 0){
 		if({ !values:has(key: name) }, { return default; });
 		return values:getString(key: name, default: ''):parseInt(default: default);
 	}
 
+	## Returns bool for [name].
 	Function of Boolean is getBool(String is name){
 		if({ !values:has(key: name) }, { return false; });
 		local String is v: values:getString(key: name, default: ''):toLower();
 		return v == 'true' || v == '1' || v == 'yes';
 	}
 
+	## Returns list for [name].
 	Function of Array of String is getList(String is name){
 		local Array of String is out: Array();
 		if({ !values:has(key: name) }, { return out; });
@@ -487,10 +494,12 @@ Class is Cli{
 		return out;
 	}
 
+	## Computes/returns positionals (`Array of String`).
 	Function of Array of String is positionals(){
 		return posArgs;
 	}
 
+	## Computes/returns all values (`Map of String to String`).
 	Function of Map of String to String is allValues(){
 		return values;
 	}

@@ -18,12 +18,14 @@ Class is FilePinnedLocations{
 	Array of String is paths: Array();
 	Array of Boolean is isDefault: Array();
 
+	## Initializes a new [FilePinnedLocations] instance.
 	replace Function is init(){
 		:names: Array();
 		:paths: Array();
 		:isDefault: Array();
 	}
 
+	## Computes/returns config path (`String`).
 	Function of String is configPath(){
 		local Uri is u: Uri();
 		local String is appDir: u:appConfigDir(appName: 'spec');
@@ -46,11 +48,13 @@ Class is FilePinnedLocations{
 		return path == docs || path == dl;
 	}
 
+	## Returns `true` when is default at ([index]).
 	Function of Boolean is isDefaultAt(Int is index){
 		if({ index < 0 || index >= isDefault:length() }, { return false; });
 		return isDefault:get(index: index);
 	}
 
+	## Performs add ([name], [path], [defaultEntry]), returning `true` on success.
 	Function of Boolean is add(String is name, String is path, Boolean is defaultEntry: false){
 		if({ name == '' || path == '' }, { return false; });
 		local Int is i: 0;
@@ -64,6 +68,7 @@ Class is FilePinnedLocations{
 		return true;
 	}
 
+	## Performs remove at ([index]), returning `true` on success.
 	Function of Boolean is removeAt(Int is index){
 		if({ index < 0 || index >= paths:length() }, { return false; });
 		if({ :isDefaultAt(index: index) }, { return false; });
@@ -73,6 +78,7 @@ Class is FilePinnedLocations{
 		return true;
 	}
 
+	## Performs move ([fromIdx], [toIdx]), returning `true` on success.
 	Function of Boolean is move(Int is fromIdx, Int is toIdx){
 		local Int is count: paths:length();
 		if({ fromIdx < 0 || fromIdx >= count || toIdx < 0 || toIdx >= count || fromIdx == toIdx }, { return false; });
@@ -131,6 +137,7 @@ Class is FilePinnedLocations{
 		:add(name: 'Root', path: '/');
 	}
 
+	## Executes load.
 	Function is load(){
 		:names: Array();
 		:paths: Array();
@@ -165,6 +172,7 @@ Class is FilePinnedLocations{
 		});
 	}
 
+	## Executes save.
 	Function is save(){
 		local Json is j: Json();
 		local String is jsonStr: "[\n";

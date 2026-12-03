@@ -76,17 +76,22 @@ Class of Widget is Frame{
 	## Override to handle keys at the frame level before child dispatch.
 	Function of Boolean is onKey(KeyEvent is event){ false }
 
+	## Handles the enter callback.
 	Function is onEnter(){ return; }
+	## Handles the pause callback.
 	Function is onPause(){ return; }
+	## Handles the resume callback.
 	Function is onResume(){ return; }
 
 	## Override to run periodic updates on the UI loop; return true to redraw.
 	Function of Boolean is onTick(){ false }
 
+	## Handles the exit callback.
 	Function is onExit(){
 		dispose();
 	}
 
+	## Executes ensure built.
 	Function is ensureBuilt(){
 		if({ !built }, {
 			:rootWidget: ui();
@@ -98,6 +103,7 @@ Class of Widget is Frame{
 		});
 	}
 
+	## Applies [theme] styling tokens to this node and its subtree.
 	replace Function is applyTheme(TheoTheme is theme){
 		:activeTheme: theme;
 		if({ built }, {
@@ -110,6 +116,7 @@ Class of Widget is Frame{
 		});
 	}
 
+	## Executes rebuild.
 	Function is rebuild(){
 		if({ built }, {
 			rootWidget:dispose();
@@ -119,6 +126,7 @@ Class of Widget is Frame{
 		invalidate();
 	}
 
+	## Executes bind dirty with [cb].
 	replace Function is bindDirty(Function is cb){
 		:dirtyListeners: Array([cb]);
 		if({ built }, {
@@ -131,16 +139,19 @@ Class of Widget is Frame{
 		});
 	}
 
+	## Computes/returns measure width (`Int`) from [maxW].
 	replace Function of Int is measureWidth(Int is maxW){
 		ensureBuilt();
 		return rootWidget:measureWidth(maxW: maxW);
 	}
 
+	## Computes/returns measure height (`Int`) from [maxW], [maxH].
 	replace Function of Int is measureHeight(Int is maxW, Int is maxH){
 		ensureBuilt();
 		return rootWidget:measureHeight(maxW: maxW, maxH: maxH);
 	}
 
+	## Executes layout with [x], [y], [w], [h].
 	replace Function is layout(Int is x, Int is y, Int is w, Int is h){
 		:boxX: x;
 		:boxY: y;
@@ -155,6 +166,7 @@ Class of Widget is Frame{
 		rootWidget:layout(x: x, y: y, w: w, h: h);
 	}
 
+	## Executes paint with [buf], [renderer].
 	replace Function is paint(TheoBuffer is buf, TheoRenderer is renderer){
 		ensureBuilt();
 		rootWidget:paint(buf: buf, renderer: renderer);
@@ -171,6 +183,7 @@ Class of Widget is Frame{
 	## Override to receive [KeyAction:RELEASE] events in [onKey] (default false).
 	Function of Boolean is wantsKeyRelease(){ false }
 
+	## Performs handle key ([event]), returning `true` on success.
 	replace Function of Boolean is handleKey(KeyEvent is event){
 		if({ event:isRelease() }, {
 			if({ wantsKeyRelease() }, {
@@ -193,6 +206,7 @@ Class of Widget is Frame{
 		return rootWidget:handleKey(event: event);
 	}
 
+	## Performs handle mouse ([event]), returning `true` on success.
 	replace Function of Boolean is handleMouse(MouseEvent is event){
 		local Int is i: overlays:length() - 1;
 		while({ i >= 0 }, {
@@ -206,6 +220,7 @@ Class of Widget is Frame{
 		return rootWidget:handleMouse(event: event);
 	}
 
+	## Executes collect focus with [targets], [owners].
 	replace Function is collectFocus(Array of FocusTarget is targets, Array of Widget is owners){
 		local Int is i: overlays:length() - 1;
 		while({ i >= 0 }, {
@@ -220,6 +235,7 @@ Class of Widget is Frame{
 		rootWidget:collectFocus(targets: targets, owners: owners);
 	}
 
+	## Releases native/retained resources owned by this instance.
 	replace Function is dispose(){
 		disposeBindings();
 		local Int is i: 0;

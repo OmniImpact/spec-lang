@@ -14,6 +14,7 @@ Class is Bundle{
 	local Array of String is entryKeys: Array();
 	local Boolean is loaded: false;
 
+	## Initializes a new [Bundle] instance with [autoLoad].
 	replace Function is init(Boolean is autoLoad: true){
 		if({ autoLoad }, {
 			local String is exe: exePath();

@@ -4,29 +4,42 @@
 Class is TextEditUtil{
 	replace [String] is namespace: ['base', 'scrap'];
 
+	merge [[String]] is using: [
+		['base', 'suit', SuitClipboard]
+	];
+
 	held TextEditUtil is shared: TextEditUtil();
 
 	String is clipboard: '';
 	Function is osWriteClipboard: local Function(String is _text){};
 	Function of String is osReadClipboard: local Function of String(){ return ''; };
 
+	## Executes write clipboard with [text].
 	Function is writeClipboard(String is text){
 		:clipboard: text;
 		local Function is wcb: :osWriteClipboard;
 		wcb(text);
+		local Function is swcb: SuitClipboard:shared:osWrite;
+		swcb(text);
 	}
 
+	## Computes/returns read clipboard (`String`).
 	Function of String is readClipboard(){
 		local Function of String is rcb: :osReadClipboard;
 		local String is osText: rcb();
 		if({ osText != '' }, { return osText; });
+		local Function of String is srcb: SuitClipboard:shared:osRead;
+		local String is suitText: srcb();
+		if({ suitText != '' }, { return suitText; });
 		return :clipboard;
 	}
 
+	## Returns `true` when is word code ([cp]).
 	Function of Boolean is isWordCode(Int is cp){
 		return (cp >= 48 && cp <= 57) || (cp >= 65 && cp <= 90) || (cp >= 97 && cp <= 122) || cp == 95;
 	}
 
+	## Computes/returns word left pos (`Int`) from [text], [pos].
 	Function of Int is wordLeftPos(String is text, Int is pos){
 		local Int is p: pos;
 		if({ p <= 0 }, { return 0; });
@@ -40,6 +53,7 @@ Class is TextEditUtil{
 		return p;
 	}
 
+	## Computes/returns word right pos (`Int`) from [text], [pos].
 	Function of Int is wordRightPos(String is text, Int is pos){
 		local Int is n: text:length();
 		local Int is p: pos;
@@ -54,6 +68,7 @@ Class is TextEditUtil{
 		return p;
 	}
 
+	## Computes/returns word start at (`Int`) from [text], [pos].
 	Function of Int is wordStartAt(String is text, Int is pos){
 		local Int is n: text:length();
 		if({ n == 0 }, { return 0; });
@@ -74,6 +89,7 @@ Class is TextEditUtil{
 		return start;
 	}
 
+	## Computes/returns word end at (`Int`) from [text], [pos].
 	Function of Int is wordEndAt(String is text, Int is pos){
 		local Int is n: text:length();
 		if({ n == 0 }, { return 0; });

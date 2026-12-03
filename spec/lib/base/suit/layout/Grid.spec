@@ -14,6 +14,7 @@ Class of Node is Grid{
 	Float is rowGapPt: 6.0;
 	Boolean is fitColumns: false;
 
+	## Initializes a new [Grid] instance with [children].
 	replace Function is init(Array of Node is children: Array(), Int is columns: 2, Float is colGapPt: 6.0, Float is rowGapPt: 6.0, Boolean is fitColumns: false){
 		:columns: if({ columns < 1 }, { 1 }, { columns });
 		:colGapPt: colGapPt;
@@ -26,6 +27,7 @@ Class of Node is Grid{
 		});
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Int is count: :children:length();
 		if({ count == 0 }, { return Size(width: c:clampW(w: 0), height: c:clampH(h: 0)); });
@@ -103,6 +105,7 @@ Class of Node is Grid{
 		return Size(width: c:clampW(w: totalW), height: c:clampH(h: totalH));
 	}
 
+	## Arranges this node and its children inside [bounds].
 	replace Function is onArrange(Rect is bounds){
 		local Int is count: :children:length();
 		if({ count == 0 }, { return; });

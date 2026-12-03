@@ -10,21 +10,25 @@ Class is Gripper{
 
 	held Gripper is shared: Gripper();
 
+	## Computes/returns dot size px (`Int`) from [baseTextPt], [scaleFactor].
 	Function of Int is dotSizePx(Float is baseTextPt: 10.0, Float is scaleFactor: 1.0){
 		local Int is d: (((baseTextPt * 0.15) * scaleFactor) + 0.5) as Int;
 		return if({ d < 1 }, { 1 }, { d });
 	}
 
+	## Computes/returns step size px (`Int`) from [baseTextPt], [scaleFactor].
 	Function of Int is stepSizePx(Float is baseTextPt: 10.0, Float is scaleFactor: 1.0){
 		local Int is s: (((baseTextPt * 0.30) * scaleFactor) + 0.5) as Int;
 		return if({ s < 2 }, { 2 }, { s });
 	}
 
+	## Computes/returns grid width px (`Int`) from [cols], [baseTextPt], [scaleFactor].
 	Function of Int is gridWidthPx(Int is cols: 2, Float is baseTextPt: 10.0, Float is scaleFactor: 1.0){
 		if({ cols <= 0 }, { return 0; });
 		return (cols - 1) * :stepSizePx(baseTextPt: baseTextPt, scaleFactor: scaleFactor) + :dotSizePx(baseTextPt: baseTextPt, scaleFactor: scaleFactor);
 	}
 
+	## Computes/returns grid height px (`Int`) from [rows], [baseTextPt], [scaleFactor].
 	Function of Int is gridHeightPx(Int is rows: 3, Float is baseTextPt: 10.0, Float is scaleFactor: 1.0){
 		if({ rows <= 0 }, { return 0; });
 		return (rows - 1) * :stepSizePx(baseTextPt: baseTextPt, scaleFactor: scaleFactor) + :dotSizePx(baseTextPt: baseTextPt, scaleFactor: scaleFactor);

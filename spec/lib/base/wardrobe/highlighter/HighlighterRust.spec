@@ -1,5 +1,5 @@
 #! Package base:scrap
-#! Syntax highlighter for Rust source files (`.rs`), inheriting `CodeHighlighter`.
+#! Syntax highlighter for Rust source files (`.rs`), inheriting [CodeHighlighter].
 
 Class of CodeHighlighter is HighlighterRust{
 	replace [String] is namespace: ['base', 'wardrobe', 'highlighter'];
@@ -8,6 +8,7 @@ Class of CodeHighlighter is HighlighterRust{
 		['base', 'wardrobe', 'highlighter', CodeHighlighter]
 	];
 
+	## Initializes a new [HighlighterRust] instance.
 	replace Function is init(){
 		:langId: 'rust';
 		:langDisplay: 'Rust';

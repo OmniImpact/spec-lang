@@ -26,6 +26,7 @@ Class of Mergeable is Map of K to V{
 	local Boolean is frozen: false;
 	local SpinLock is lock: SpinLock:init();
 
+	## Initializes a new [Map] instance with [keyKind], [valKind].
 	replace Function is init(Int is keyKind: 0, Int is valKind: 0){
 		:keyKind: keyKind;
 		:valKind: valKind;
@@ -33,6 +34,7 @@ Class of Mergeable is Map of K to V{
 		:buckets: Mem:alloc(bytes: 64);
 	}
 
+	## Destroys native/backing storage owned by this instance.
 	Function is destroy(){
 		if({ :buckets == 0 }, { return; });
 		local Int is i: 0;
@@ -58,6 +60,7 @@ Class of Mergeable is Map of K to V{
 		:buckets: 0;
 	}
 
+	## Executes visit arc with [cb].
 	Function is visitArc(Int is cb){
 		if({ :buckets == 0 }, { return; });
 		local Int is i: 0;

@@ -14,6 +14,7 @@ Class is X509Cert{
 	Array of String is sanDnsNames: Array();
 	Boolean is valid: false;
 
+	## Initializes a new [X509Cert] instance.
 	replace Function is init(){
 		:sanDnsNames: Array();
 	}

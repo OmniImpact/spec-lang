@@ -19,14 +19,17 @@ Class is AnimState{
 	AnimTrack is hoverT: AnimTrack(initial: 0.0);
 	AnimTrack is pressT: AnimTrack(initial: 0.0);
 
+	## Returns `true` when is active.
 	Function of Boolean is isActive(){
 		return offsetX:active || offsetY:active || scaleX:active || scaleY:active || opacity:active || brightness:active || saturation:active || hoverT:active || pressT:active;
 	}
 
+	## Returns `true` when has transform.
 	Function of Boolean is hasTransform(){
 		return offsetX:current != 0.0 || offsetY:current != 0.0 || scaleX:current != 1.0 || scaleY:current != 1.0 || opacity:current != 1.0;
 	}
 
+	## Performs step ([nowMs]), returning `true` on success.
 	Function of Boolean is step(Int is nowMs){
 		local Boolean is running: false;
 		if({ offsetX:step(nowMs: nowMs) }, { running: true; });

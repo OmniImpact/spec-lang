@@ -1,6 +1,6 @@
 #! Package base:wardrobe
 #! 3-column editor for [ThemeTextStyles]: segmented style selector on the left,
-#! a 2-tab (`Style` / `Material`) editor in the middle, and a "Lorem ipsum" swatch on the right.
+#! a 2-tab (`Style` / [Material]) editor in the middle, and a "Lorem ipsum" swatch on the right.
 
 Class of Node is TextStylesEditor{
 	replace [String] is namespace: ['base', 'wardrobe'];
@@ -25,6 +25,7 @@ Class of Node is TextStylesEditor{
 	local Row is splitRow: Row(gapPt: 10.0);
 	local NavStack is editorStack: NavStack();
 
+	## Initializes a new [TextStylesEditor] instance with [textStyles].
 	replace Function is init(
 		ThemeTextStyles is textStyles: ThemeTextStyles(),
 		Boolean is compactColorPicker: false,
@@ -196,10 +197,12 @@ Class of Node is TextStylesEditor{
 		return tabs;
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		return :splitRow:measure(c: c);
 	}
 
+	## Arranges this node and its children inside [bounds].
 	replace Function is onArrange(Rect is bounds){
 		:splitRow:arrange(bounds: bounds);
 	}

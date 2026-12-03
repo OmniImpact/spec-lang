@@ -11,14 +11,18 @@ Class is TreeSet of T{
 
 	local TreeMap of T to Boolean is map: TreeMap();
 
+	## Initializes a new [TreeSet] instance.
 	replace Function is init(){
 		:map: TreeMap();
 	}
 
+	## Computes/returns length (`Int`).
 	Function of Int is length(){ :map:length() }
 
+	## Returns `true` when is empty.
 	Function of Boolean is isEmpty(){ :map:isEmpty() }
 
+	## Executes clear.
 	Function is clear(){
 		:map:clear();
 	}

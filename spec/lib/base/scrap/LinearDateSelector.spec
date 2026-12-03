@@ -27,6 +27,7 @@ Class of Node is LinearDateSelector{
 	Function is onChange: local Function(DateTime is _dt){};
 	local Int is hoveredZone: 0;
 
+	## Initializes a new [LinearDateSelector] instance with [value].
 	replace Function is init(
 		DateTime is value: DateTime:now(),
 		DateTime is minDate: DateTime:of(year: 1, month: 1, day: 1),
@@ -132,6 +133,7 @@ Class of Node is LinearDateSelector{
 		return if({ g < 2 }, { 2 }, { g });
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Int is pad: :padPx();
 		local Int is w: pad * 2 + :yearColW() + :colW() * 2 + :sepW() * 2;
@@ -183,6 +185,7 @@ Class of Node is LinearDateSelector{
 		ctx:drawText(x: bx + (bw - tw) / 2, y: by + (bh - th) / 2, text: txt, color: fg, pixelHeight: ph);
 	}
 
+	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Float is sf: :activeScale:factor * uiSf;
@@ -287,6 +290,7 @@ Class of Node is LinearDateSelector{
 		return 0;
 	}
 
+	## Handles the handle event callback with [ev].
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 		if({ pe:kind == 1 }, {

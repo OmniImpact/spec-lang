@@ -1,13 +1,24 @@
 # `base:mold`
 
-3D linear algebra, procedural meshes, and SPIR-V shader builder helpers for Vulkan rendering in [`VulkanViewport`](../scrap/VulkanViewport.spec).
+Pure-Spec SPIR-V shader assembler, 3D matrix math, and procedural mesh generators for Vulkan rendering.
 
-> Related guides: [Math (`base:math`)](../math/README.md) · [Suit2 (`base:suit`)](../suit/README.md) · [Symbol Guides (`DOCS.md`)](DOCS.md)
+## Components
 
----
+- [SpirvBuilder](SpirvBuilder.spec): Emits binary SPIR-V shader words and opcodes (`emitWord`, `emitOp`, `emitOp1`..`emitOp5`).
+- [Mat4](Mat4.spec): 4x4 column-major transform matrices (`identity`, `perspective`, `lookAt`, `rotateY`, `mul`, `mulInto`).
+- [SphereMesh](SphereMesh.spec) & [CubeMesh](CubeMesh.spec): Indexed 3D vertex/index mesh generators for `Vulkan` and `VulkanViewport`.
 
-## Key Types
+## Example
 
-- [`Mat4`](Mat4.spec) — 4x4 column-major transform matrix (`identity`, `translate`, `rotateX`/`Y`/`Z`, `perspective`, `mul`, `packF32`).
-- [`CubeMesh`](CubeMesh.spec) & [`SphereMesh`](SphereMesh.spec) — Procedural 3D vertex/index mesh generators.
-- [`SpirvBuilder`](SpirvBuilder.spec) — Programmatic SPIR-V shader module assembler.
+```spec
+merge [[String]] is using: [
+	['base', 'mold', [Mat4, CubeMesh]]
+];
+
+local Mat4 is model: Mat4():identity();
+local Mat4 is view: Mat4():identity();
+local Mat4 is mvp: model:mul(other: view);
+mvp:destroy();
+view:destroy();
+model:destroy();
+```

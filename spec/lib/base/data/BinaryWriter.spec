@@ -34,6 +34,7 @@ Class is BinaryWriter{
 	local Map of Int to Int is refMap: Map(keyKind: 2, valKind: 0);
 	local Int is nextRefId: 0;
 
+	## Initializes a new [BinaryWriter] instance with [initialCapacity], [useRefs].
 	replace Function is init(Int is initialCapacity: 256, Boolean is useRefs: false){
 		local Int is initCap: if({ initialCapacity < 16 }, { 16 }, { initialCapacity });
 		:bufPtr: Mem:alloc(bytes: initCap);
@@ -308,7 +309,7 @@ Class is BinaryWriter{
 		:writeIntrospectedObject(obj: obj, typeName: t);
 	}
 
-	## Writes any heap-allocated Spec value (`String`, `Buf`, `Array`, `Map`, `BinaryCodable`, or plain class instance),
+	## Writes any heap-allocated Spec value ([String], [Buf], [Array], [Map], [BinaryCodable], or plain class instance),
 	## as well as null or small unboxed integers.
 	Function is writeAny(Any is value){
 		local Int is addr: Mem:objToAddr(obj: value);
@@ -355,7 +356,7 @@ Class is BinaryWriter{
 		return Mem:strFromBytes(srcAddr: :bufPtr, len: :len);
 	}
 
-	## Exports the written bytes as an `Array of Int` (0..255), compatible with `base:compress:Gzip` and `Crc32`.
+	## Exports the written bytes as an `Array of Int` (0..255), compatible with `base:compress:Gzip` and [Crc32].
 	Function of Array of Int is toArray(){
 		local Array of Int is out: Array();
 		local Int is i: 0;

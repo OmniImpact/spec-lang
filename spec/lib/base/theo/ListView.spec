@@ -28,6 +28,7 @@ Class of Widget is ListView{
 		return out;
 	}
 
+	## Initializes a new [ListView] instance with [items].
 	replace Function is init(
 		Array of String is items: Array(),
 		FocusTarget is focusTarget: FocusTarget(),
@@ -48,6 +49,7 @@ Class of Widget is ListView{
 		:selectedBg: selectedBg;
 	}
 
+	## Initializes a new [ListView] instance with [items], [focusTarget].
 	replace Function is init(
 		[String] is items,
 		FocusTarget is focusTarget: FocusTarget(),
@@ -68,6 +70,7 @@ Class of Widget is ListView{
 		:selectedBg: selectedBg;
 	}
 
+	## Initializes a new [ListView] instance with [items], [focusTarget].
 	replace Function is init(
 		ListEmitter of String is items,
 		FocusTarget is focusTarget: FocusTarget(),
@@ -89,6 +92,7 @@ Class of Widget is ListView{
 		bindItems(items: items);
 	}
 
+	## Executes bind items with [items].
 	Function is bindItems(ListEmitter of String is items){
 		setItems(nextItems: items:current());
 		trackBinding(slot: 'items', emitter: items, collector: items:collect(onEmit: {
@@ -96,14 +100,17 @@ Class of Widget is ListView{
 		}));
 	}
 
+	## Executes bind on activate with [cb].
 	Function is bindOnActivate(Function is cb){
 		:onActivate: cb;
 	}
 
+	## Executes bind on select change with [cb].
 	Function is bindOnSelectChange(Function is cb){
 		:onSelectChange: cb;
 	}
 
+	## Sets items using [nextItems].
 	Function is setItems(Array of String is nextItems){
 		:items: :arrayToList(arr: nextItems);
 		:selectedIdx: 0;
@@ -111,6 +118,7 @@ Class of Widget is ListView{
 		invalidate();
 	}
 
+	## Sets items using [nextItems].
 	Function is setItems([String] is nextItems){
 		:items: nextItems;
 		:selectedIdx: 0;
@@ -118,6 +126,7 @@ Class of Widget is ListView{
 		invalidate();
 	}
 
+	## Computes/returns selected item (`String`).
 	Function of String is selectedItem(){
 		if({ selectedIdx >= 0 && selectedIdx < items:length() }, {
 			return items:get(index: selectedIdx);
@@ -125,14 +134,19 @@ Class of Widget is ListView{
 		return '';
 	}
 
+	## Computes/returns measure height (`Int`) from [maxW], [maxH].
 	replace Function of Int is measureHeight(Int is maxW, Int is maxH){ maxH }
 
+	## Computes/returns scroll offset y (`Int`).
 	replace Function of Int is scrollOffsetY(){ scrollY }
 
+	## Computes/returns scroll content h (`Int`).
 	replace Function of Int is scrollContentH(){ items:length() }
 
+	## Computes/returns scroll viewport h (`Int`).
 	replace Function of Int is scrollViewportH(){ boxH }
 
+	## Executes paint with [buf], [renderer].
 	replace Function is paint(TheoBuffer is buf, TheoRenderer is renderer){
 		if({ boxW <= 0 || boxH <= 0 }, { return; });
 		if({ selectedIdx < scrollY }, { :scrollY: selectedIdx; });
@@ -160,6 +174,7 @@ Class of Widget is ListView{
 		});
 	}
 
+	## Performs handle mouse ([event]), returning `true` on success.
 	replace Function of Boolean is handleMouse(MouseEvent is event){
 		if({ !containsPoint(x: event:x, y: event:y) }, { return false; });
 		if({ items:length() == 0 }, { return false; });
@@ -198,6 +213,7 @@ Class of Widget is ListView{
 		return false;
 	}
 
+	## Performs handle key ([event]), returning `true` on success.
 	replace Function of Boolean is handleKey(KeyEvent is event){
 		if({ !focusTarget:focused }, { return false; });
 		if({ items:length() == 0 }, { return false; });
@@ -224,6 +240,7 @@ Class of Widget is ListView{
 		return false;
 	}
 
+	## Executes collect focus with [targets], [owners].
 	replace Function is collectFocus(Array of FocusTarget is targets, Array of Widget is owners){
 		targets:add(item: focusTarget);
 		owners:add(item: :);

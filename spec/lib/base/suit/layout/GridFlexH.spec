@@ -9,6 +9,7 @@ Class of GridFlex is GridFlexH{
 		['base', 'suit', 'layout', [GridFlex, GridFlexPanel, Axis]]
 	];
 
+	## Initializes a new [GridFlexH] instance with [panels].
 	replace Function is init(
 		Array of GridFlexPanel is panels: Array(),
 		Float is spacingPt: 4.0,

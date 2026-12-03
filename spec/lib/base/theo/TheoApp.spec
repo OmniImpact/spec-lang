@@ -17,12 +17,14 @@ Class is TheoApp{
 	[Int] is pendingRelTicks: [];
 	[Int] is lastRelMs: [];
 
+	## Initializes a new [TheoApp] instance with [theme].
 	replace Function is init(TheoTheme is theme: TheoTheme()){
 		:theme: theme;
 		:running: false;
 		:dirty: true;
 	}
 
+	## Executes quit.
 	Function is quit(){
 		:running: false;
 	}
@@ -226,6 +228,7 @@ Class is TheoApp{
 		return buf;
 	}
 
+	## Executes run with [screen].
 	Function is run(TheoScreen is screen){
 		:running: true;
 		:dirty: true;

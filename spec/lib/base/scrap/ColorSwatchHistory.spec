@@ -21,6 +21,7 @@ Class of Node is ColorSwatchHistory{
 	Int is hoverIdx: -1;
 	Function is onSelect: local Function(Color is _c){};
 
+	## Initializes a new [ColorSwatchHistory] instance with [colors].
 	replace Function is init(
 		Array of Color is colors: Array(),
 		Int is maxColors: 10,
@@ -76,6 +77,7 @@ Class of Node is ColorSwatchHistory{
 		return cols;
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Int is n: if({ :showEmptySlots }, { if({ :maxColors > :colors:length() }, { :maxColors }, { :colors:length() }) }, { :colors:length() });
 		if({ n == 0 }, {
@@ -107,6 +109,7 @@ Class of Node is ColorSwatchHistory{
 		return -1;
 	}
 
+	## Handles the handle event callback with [ev].
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 		if({ pe:kind == 1 }, {
@@ -128,6 +131,7 @@ Class of Node is ColorSwatchHistory{
 		return false;
 	}
 
+	## Computes/returns tooltip at (`String`) from [x], [y].
 	replace Function of String is tooltipAt(Int is x, Int is y){
 		local Int is idx: :indexAt(x: x, y: y);
 		if({ idx >= 0 && idx < :colors:length() }, {
@@ -151,6 +155,7 @@ Class of Node is ColorSwatchHistory{
 		});
 	}
 
+	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
 		local Int is filled: :colors:length();
 		local Int is n: if({ :showEmptySlots }, { if({ :maxColors > filled }, { :maxColors }, { filled }) }, { filled });

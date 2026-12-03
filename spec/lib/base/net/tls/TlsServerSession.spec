@@ -38,6 +38,7 @@ Class is TlsServerSession{
 	local Array of Int is sAppIv: Array();
 	local Int is sAppSeq: 0;
 
+	## Initializes a new [TlsServerSession] instance.
 	replace Function is init(){
 		local [Byte] is emptyRx;
 		:rxBuf: emptyRx;
@@ -540,6 +541,7 @@ Class is TlsServerSession{
 		return got;
 	}
 
+	## Executes close.
 	Function is close(){
 		if({ :connected }, {
 			# Send encrypted close_notify alert (level=1, desc=0)
@@ -550,11 +552,15 @@ Class is TlsServerSession{
 		:sock:close();
 	}
 
+	## Returns `true` when is connected.
 	Function of Boolean is isConnected(){ :connected }
 
+	## Computes/returns client sni (`String`).
 	Function of String is clientSni(){ :sni }
 
+	## Computes/returns negotiated cipher (`Int`).
 	Function of Int is negotiatedCipher(){ :cipherSuite }
 
+	## Computes/returns last error (`String`).
 	Function of String is lastError(){ :lastErr }
 }

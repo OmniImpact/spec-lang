@@ -1,5 +1,5 @@
 #! Package base:compress
-#! RFC 1952 Gzip and RFC 1950 Zlib compression/decompression wrappers over `Deflate` and `Crc32`.
+#! RFC 1952 Gzip and RFC 1950 Zlib compression/decompression wrappers over [Deflate] and [Crc32].
 
 Class is Gzip{
 	replace [String] is namespace: ['base', 'compress'];
@@ -122,10 +122,12 @@ Class is Gzip{
 		return plain;
 	}
 
+	## Computes/returns compress string (`Array of Int`) from [text].
 	Function of Array of Int is compressString(String is text){
 		return :compress(data: :strToBytes(text: text));
 	}
 
+	## Computes/returns decompress string (`String`) from [data].
 	Function of String is decompressString(Array of Int is data){
 		return :bytesToStr(bytes: :decompress(data: data));
 	}

@@ -16,6 +16,7 @@ Class is ShadowStyle{
 	Boolean is inset: false;
 	Boolean is specified: true;
 
+	## Initializes a new [ShadowStyle] instance with [blurPt], [offsetXPt], [offsetYPt], [spreadPt], ....
 	replace Function is init(
 		Float is blurPt: 0.0,
 		Float is offsetXPt: 0.0,
@@ -34,6 +35,7 @@ Class is ShadowStyle{
 		:specified: specified;
 	}
 
+	## Returns `true` when is active.
 	Function of Boolean is isActive(){
 		return blurPt > 0.0 || offsetXPt != 0.0 || offsetYPt != 0.0 || spreadPt != 0.0;
 	}

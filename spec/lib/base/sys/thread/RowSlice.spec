@@ -18,6 +18,7 @@ Class is RowSlice{
 	Int is yStart: 0;
 	Int is yEnd: 0;
 
+	## Initializes a new [RowSlice] instance with [pixelsPtr], [strideW], [width], [height], ....
 	replace Function is init(Int is pixelsPtr: 0, Int is strideW: 0, Int is width: 0, Int is height: 0, Int is yStart: 0, Int is yEnd: 0){
 		:pixelsPtr: pixelsPtr;
 		:strideW: strideW;

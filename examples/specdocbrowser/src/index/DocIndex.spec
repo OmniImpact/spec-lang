@@ -10,7 +10,8 @@ Class is DocIndex{
 		['base', 'struct', [Array, Map]],
 		['base', 'data', [BinaryWriter, BinaryReader]],
 		['base', 'wardrobe', TreeNode],
-		['specdocbrowser', 'model', [DocSymbol, DocFileEntry, DocPackage]],
+		['specdocbrowser', 'model', [DocSymbol, DocFileEntry, DocPackage, SearchHit, SearchHitKind]],
+		['specdocbrowser', 'util', BrowserIcons],
 		['specdocbrowser', 'index', [DocParser, DocSearchRanker]]
 	];
 
@@ -507,6 +508,22 @@ Class is DocIndex{
 		return fallback;
 	}
 
+	## Returns the primary Markdown `#` header title for [filePath], falling back to its file basename.
+	Function of String is mdTitleForPath(String is filePath){
+		if({ :filesByPath:has(key: filePath) }, {
+			local DocFileEntry is fe: :filesByPath:get(key: filePath, default: DocFileEntry());
+			if({ fe:title != '' }, { return fe:title; });
+		});
+		if({ fileExists(path: filePath) }, {
+			local String is content: fileRead(path: filePath, default: '');
+			if({ content != '' }, {
+				local String is h: :parser:extractPrimaryHeader(content: content);
+				if({ h != '' }, { return h; });
+			});
+		});
+		return basename(path: filePath);
+	}
+
 	local Function of Boolean is matchesQuery(String is haystack, String is lowQuery){
 		if({ lowQuery == '' }, { return true; });
 		return haystack:toLower():sContains(needle: lowQuery);
@@ -516,6 +533,11 @@ Class is DocIndex{
 		local String is lowQ: filterQuery:trim():toLower();
 		local Boolean is filtering: lowQ != '';
 		local Array of TreeNode is roots: Array();
+
+		local BrowserIcons is icons: BrowserIcons:shared;
+		local String is docSvg: icons:iconForKind(kind: SearchHitKind:DOC);
+		local String is pkgSvg: icons:iconForKind(kind: SearchHitKind:PACKAGE);
+		local String is clsSvg: icons:iconForKind(kind: SearchHitKind:CLASS);
 
 		if({ :linkedGuides:length() > 0 }, {
 			local Array of TreeNode is guideChildren: Array();
@@ -527,7 +549,8 @@ Class is DocIndex{
 				if({ !filtering || :matchesQuery(haystack: lbl, lowQuery: lowQ) || :matchesQuery(haystack: relName, lowQuery: lowQ) }, {
 					guideChildren:add(item: TreeNode(
 						id: 'md:' . gp,
-						label: lbl
+						label: lbl,
+						iconSvg: docSvg
 					));
 				});
 				gi: gi + 1;
@@ -557,7 +580,8 @@ Class is DocIndex{
 				if({ !filtering || pkgMatch || :matchesQuery(haystack: rLbl, lowQuery: lowQ) }, {
 					children:add(item: TreeNode(
 						id: 'md:' . pkg:readmePath,
-						label: rLbl
+						label: rLbl,
+						iconSvg: docSvg
 					));
 				});
 			});
@@ -566,7 +590,8 @@ Class is DocIndex{
 				if({ !filtering || pkgMatch || :matchesQuery(haystack: dLbl, lowQuery: lowQ) }, {
 					children:add(item: TreeNode(
 						id: 'md:' . pkg:docsPath,
-						label: dLbl
+						label: dLbl,
+						iconSvg: docSvg
 					));
 				});
 			});
@@ -583,9 +608,13 @@ Class is DocIndex{
 					while({ symI < fe:symbols:length() }, {
 						local DocSymbol is sym: fe:symbols:get(index: symI);
 						if({ :matchesQuery(haystack: sym:name, lowQuery: lowQ) || :matchesQuery(haystack: sym:qualifiedName, lowQuery: lowQ) || :matchesQuery(haystack: sym:docComment, lowQuery: lowQ) }, {
+							local SearchHitKind is sk: if({ sym:kind == 'class' }, { SearchHitKind:CLASS }, {
+								if({ sym:kind == 'method' }, { SearchHitKind:METHOD }, { SearchHitKind:FIELD })
+							});
 							symChildren:add(item: TreeNode(
 								id: 'spec:' . sp,
-								label: sym:name . ' (' . sym:kind . ')'
+								label: sym:name,
+								iconSvg: icons:iconForKind(kind: sk)
 							));
 						});
 						symI: symI + 1;
@@ -596,6 +625,7 @@ Class is DocIndex{
 					children:add(item: TreeNode(
 						id: 'spec:' . sp,
 						label: clsLabel,
+						iconSvg: clsSvg,
 						expandable: symChildren:length() > 0,
 						expanded: symChildren:length() > 0,
 						loaded: true,
@@ -609,6 +639,7 @@ Class is DocIndex{
 				pkgNodes:add(item: TreeNode(
 					id: 'pkg:' . pkgName,
 					label: pkgName,
+					iconSvg: pkgSvg,
 					expandable: children:length() > 0,
 					expanded: filtering && children:length() > 0,
 					loaded: true,
@@ -632,12 +663,11 @@ Class is DocIndex{
 		return roots;
 	}
 
-	local Function is scoreMarkdownFile(
+	local Function is scoreMarkdownHits(
 		DocFileEntry is fe,
 		String is displayLabel,
 		Array of String is tokens,
-		Array of String is labels,
-		Array of String is targetIds,
+		Array of SearchHit is hits,
 		Array of Int is scores
 	){
 		local Int is docScore: 0;
@@ -654,8 +684,16 @@ Class is DocIndex{
 			ti: ti + 1;
 		});
 		if({ allMatched && docScore > 0 }, {
-			labels:add(item: displayLabel . '  [guide]');
-			targetIds:add(item: 'md:' . fe:path);
+			local String is shortSnip: :ranker:extractContextSnippet(rawText: fe:searchTextLower, tokens: tokens, wordsBefore: 3, wordsAfter: 4);
+			local String is fullSnip: :ranker:extractContextSnippet(rawText: fe:searchTextLower, tokens: tokens, wordsBefore: 14, wordsAfter: 24);
+			hits:add(item: SearchHit(
+				title: displayLabel,
+				kind: SearchHitKind:DOC,
+				subtitle: 'Documentation · ' . :relativeToRoot(fullPath: fe:path),
+				snippet: shortSnip,
+				fullSnippet: fullSnip,
+				targetId: 'md:' . fe:path
+			));
 			scores:add(item: docScore);
 		});
 
@@ -681,8 +719,16 @@ Class is DocIndex{
 				if({ hAll && hScore > 0 }, {
 					local String is slug: :ranker:toAnchorSlug(headingText: hText);
 					local String is tid: if({ slug != '' }, { 'md:' . fe:path . '#' . slug }, { 'md:' . fe:path });
-					labels:add(item: hText . '  [' . displayLabel . ']');
-					targetIds:add(item: tid);
+					local String is hSnip: :ranker:extractContextSnippet(rawText: fe:searchTextLower, tokens: tokens, wordsBefore: 3, wordsAfter: 4);
+					local String is hFull: :ranker:extractContextSnippet(rawText: fe:searchTextLower, tokens: tokens, wordsBefore: 14, wordsAfter: 24);
+					hits:add(item: SearchHit(
+						title: hText,
+						kind: SearchHitKind:HEADING,
+						subtitle: 'Section · ' . displayLabel,
+						snippet: hSnip,
+						fullSnippet: hFull,
+						targetId: tid
+					));
 					scores:add(item: hScore);
 				});
 			});
@@ -690,15 +736,13 @@ Class is DocIndex{
 		});
 	}
 
-	## Searches indexed guides, headlines, packages, classes, and symbols using weighted ranking
-	## (exact/prefix match, headline level, function/class importance, and file term frequency).
-	## Returns alternating `[label, targetId, ...]` pairs sorted by descending relevance.
-	Function of Array of String is search(String is query, Int is maxResults: 40){
+	## Searches indexed guides, headlines, packages, classes, and symbols using weighted ranking.
+	## Returns sorted [SearchHit] records with kind, context snippet, full snippet, and targetId.
+	Function of Array of SearchHit is searchHits(String is query, Int is maxResults: 40){
 		local Array of String is tokens: :ranker:tokenizeQuery(query: query);
 		if({ tokens:length() == 0 }, { return Array(); });
 
-		local Array of String is labels: Array();
-		local Array of String is targetIds: Array();
+		local Array of SearchHit is hits: Array();
 		local Array of Int is scores: Array();
 
 		local Int is gi: 0;
@@ -708,7 +752,7 @@ Class is DocIndex{
 				local DocFileEntry is gfe: :filesByPath:get(key: gp, default: DocFileEntry());
 				local String is rel: :relativeToRoot(fullPath: gp);
 				local String is lbl: if({ gfe:title != '' }, { gfe:title }, { rel });
-				:scoreMarkdownFile(fe: gfe, displayLabel: lbl, tokens: tokens, labels: labels, targetIds: targetIds, scores: scores);
+				:scoreMarkdownHits(fe: gfe, displayLabel: lbl, tokens: tokens, hits: hits, scores: scores);
 			});
 			gi: gi + 1;
 		});
@@ -728,18 +772,25 @@ Class is DocIndex{
 				pti: pti + 1;
 			});
 			if({ pkgAll && pkgScore > 0 }, {
-				labels:add(item: pkgName . '  [package]');
-				targetIds:add(item: 'pkg:' . pkgName);
+				local String is pkgDesc: pkgName . ' package (' . (pkg:specFiles:length() as String) . ' classes)';
+				hits:add(item: SearchHit(
+					title: pkgName,
+					kind: SearchHitKind:PACKAGE,
+					subtitle: 'Package',
+					snippet: pkgDesc,
+					fullSnippet: pkgDesc,
+					targetId: 'pkg:' . pkgName
+				));
 				scores:add(item: pkgScore);
 			});
 
 			if({ pkg:readmePath != '' && :filesByPath:has(key: pkg:readmePath) }, {
 				local DocFileEntry is rfe: :filesByPath:get(key: pkg:readmePath, default: DocFileEntry());
-				:scoreMarkdownFile(fe: rfe, displayLabel: pkgName . ' README', tokens: tokens, labels: labels, targetIds: targetIds, scores: scores);
+				:scoreMarkdownHits(fe: rfe, displayLabel: pkgName . ' README', tokens: tokens, hits: hits, scores: scores);
 			});
 			if({ pkg:docsPath != '' && :filesByPath:has(key: pkg:docsPath) }, {
 				local DocFileEntry is dfe: :filesByPath:get(key: pkg:docsPath, default: DocFileEntry());
-				:scoreMarkdownFile(fe: dfe, displayLabel: pkgName . ' DOCS', tokens: tokens, labels: labels, targetIds: targetIds, scores: scores);
+				:scoreMarkdownHits(fe: dfe, displayLabel: pkgName . ' DOCS', tokens: tokens, hits: hits, scores: scores);
 			});
 
 			local Int is si: 0;
@@ -761,8 +812,15 @@ Class is DocIndex{
 					cti: cti + 1;
 				});
 				if({ clsAll && clsScore > 0 }, {
-					labels:add(item: clsName . '  [' . pkgName . ']');
-					targetIds:add(item: 'spec:' . sp);
+					local String is clsCtxSrc: if({ fe:summary != '' }, { fe:summary }, { fe:searchTextLower });
+					hits:add(item: SearchHit(
+						title: clsName,
+						kind: SearchHitKind:CLASS,
+						subtitle: 'Class · ' . pkgName,
+						snippet: :ranker:extractContextSnippet(rawText: clsCtxSrc, tokens: tokens, wordsBefore: 3, wordsAfter: 4),
+						fullSnippet: :ranker:unwrapParagraphs(raw: clsCtxSrc),
+						targetId: 'spec:' . sp
+					));
 					scores:add(item: clsScore);
 				});
 
@@ -784,9 +842,21 @@ Class is DocIndex{
 							sti: sti + 1;
 						});
 						if({ symAll && symScore > 0 }, {
-							local String is anchor: sym:name:toLower() . '-' . sym:kind:toLower();
-							labels:add(item: clsName . ':' . sym:name . '  (' . sym:kind . ')');
-							targetIds:add(item: 'spec:' . sp . '#' . anchor);
+							local String is anchor: sym:name:toLower();
+							local String is symCtxSrc: if({ sym:docComment != '' }, { sym:docComment }, { sym:signature });
+							local String is symDocClean: :ranker:unwrapParagraphs(raw: sym:docComment);
+							local String is symFull: if({ sym:signature != '' }, {
+								if({ symDocClean != '' }, { sym:signature . ' — ' . symDocClean }, { sym:signature })
+							}, { symDocClean });
+							local SearchHitKind is hitKind: if({ sym:kind == 'method' }, { SearchHitKind:METHOD }, { SearchHitKind:FIELD });
+							hits:add(item: SearchHit(
+								title: clsName . ':' . sym:name,
+								kind: hitKind,
+								subtitle: sym:kind . ' · ' . pkgName,
+								snippet: :ranker:extractContextSnippet(rawText: symCtxSrc, tokens: tokens, wordsBefore: 3, wordsAfter: 4),
+								fullSnippet: symFull:trim(),
+								targetId: 'spec:' . sp . '#' . anchor
+							));
 							scores:add(item: symScore);
 						});
 					});
@@ -797,7 +867,21 @@ Class is DocIndex{
 			pi: pi + 1;
 		});
 
-		return :ranker:sortAndPack(labels: labels, targetIds: targetIds, scores: scores, maxResults: maxResults);
+		return :ranker:sortHits(hits: hits, scores: scores, maxResults: maxResults);
+	}
+
+	## Legacy string-pair wrapper over [searchHits], returning alternating `[label, targetId, ...]`.
+	Function of Array of String is search(String is query, Int is maxResults: 40){
+		local Array of SearchHit is ranked: :searchHits(query: query, maxResults: maxResults);
+		local Array of String is out: Array();
+		local Int is i: 0;
+		while({ i < ranked:length() }, {
+			local SearchHit is h: ranked:get(index: i);
+			out:add(item: h:title);
+			out:add(item: h:targetId);
+			i: i + 1;
+		});
+		return out;
 	}
 
 	local Function of String is lookupAnchor(
@@ -909,7 +993,7 @@ Class is DocIndex{
 		});
 		local DocFileEntry is fe: :filesByPath:get(key: filePath, default: DocFileEntry());
 		local String is title: stem(path: filePath);
-		local String is out: '# `' . title . '`';
+		local String is out: '<!-- @icon class -->' . lf . '# `' . title . '`';
 		if({ fe:packageName != '' }, {
 			out: out . lf . lf . '> Package: `' . fe:packageName . '` · Source: `' . :relativeToRoot(fullPath: filePath) . '`';
 		});
@@ -950,7 +1034,7 @@ Class is DocIndex{
 			});
 
 			local String is sigTag: 'L' . (sym:lineNumber as String);
-			out: out . lf . lf . '### `' . sym:name . '` (' . sym:kind . ')';
+			out: out . lf . lf . '<!-- @icon ' . sym:kind . ' -->' . lf . '### `' . sym:name . '`';
 			if({ sym:signature != '' }, {
 				out: out . lf . lf . '<!-- @sig ' . sigTag . ' -->' . lf . '```spec' . lf . sym:signature . lf . '```';
 			});

@@ -8,10 +8,12 @@ Class of Node is Center{
 		['base', 'suit', 'layout', [Node, Size, Rect, Constraints]]
 	];
 
+	## Initializes a new [Center] instance with [child].
 	replace Function is init(Node is child: Node()){
 		:addChild(child: child);
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		if({ :children:length() == 0 }, {
 			return Size(width: c:clampW(w: 0), height: c:clampH(h: 0));
@@ -21,6 +23,7 @@ Class of Node is Center{
 		return Size(width: c:clampW(w: cs:width), height: c:clampH(h: cs:height));
 	}
 
+	## Arranges this node and its children inside [bounds].
 	replace Function is onArrange(Rect is bounds){
 		if({ :children:length() == 0 }, { return; });
 		local Node is ch: :children:get(index: 0);

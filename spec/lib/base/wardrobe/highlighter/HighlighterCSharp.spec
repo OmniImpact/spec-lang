@@ -1,5 +1,5 @@
 #! Package base:scrap
-#! Syntax highlighter for C# source files (`.cs`), inheriting `CodeHighlighter`.
+#! Syntax highlighter for C# source files (`.cs`), inheriting [CodeHighlighter].
 
 Class of CodeHighlighter is HighlighterCSharp{
 	replace [String] is namespace: ['base', 'wardrobe', 'highlighter'];
@@ -8,6 +8,7 @@ Class of CodeHighlighter is HighlighterCSharp{
 		['base', 'wardrobe', 'highlighter', CodeHighlighter]
 	];
 
+	## Initializes a new [HighlighterCSharp] instance.
 	replace Function is init(){
 		:langId: 'csharp';
 		:langDisplay: 'C#';

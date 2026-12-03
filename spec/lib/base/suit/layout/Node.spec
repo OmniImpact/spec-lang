@@ -39,6 +39,7 @@ Class is Node{
 	Int is focusPriority: 0;
 	AnimState is anim: AnimState();
 
+	## Initializes a new [Node] instance.
 	replace Function is init(){
 		:bounds: Rect();
 		:desiredSize: Size();
@@ -401,7 +402,9 @@ Class is Node{
 
 	## Keyboard focus hints.
 	Function of Boolean is canFocus(){ return false; }
+	## Returns `true` if this node currently holds keyboard focus.
 	Function of Boolean is isFocused(){ return false; }
+	## Updates keyboard focus state to [next].
 	Function is setFocused(Boolean is next){
 		local Int is _noop: 0;
 	}

@@ -1,5 +1,5 @@
 #! Package base:scrap
-#! Syntax highlighter for Kotlin source files (`.kt`, `.kts`), inheriting `CodeHighlighter`.
+#! Syntax highlighter for Kotlin source files (`.kt`, `.kts`), inheriting [CodeHighlighter].
 
 Class of CodeHighlighter is HighlighterKotlin{
 	replace [String] is namespace: ['base', 'wardrobe', 'highlighter'];
@@ -8,6 +8,7 @@ Class of CodeHighlighter is HighlighterKotlin{
 		['base', 'wardrobe', 'highlighter', CodeHighlighter]
 	];
 
+	## Initializes a new [HighlighterKotlin] instance.
 	replace Function is init(){
 		:langId: 'kotlin';
 		:langDisplay: 'Kotlin';

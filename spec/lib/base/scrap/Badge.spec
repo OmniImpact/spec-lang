@@ -20,6 +20,7 @@ Class of Node is Badge{
 	Function is onClose: local Function(){};
 	local Boolean is hoveredClose: false;
 
+	## Initializes a new [Badge] instance with [text], [accentColor].
 	replace Function is init(
 		String is text: '',
 		Color is accentColor: Color(r: 0, g: 0, b: 0, a: 0),
@@ -39,6 +40,7 @@ Class of Node is Badge{
 		:pointerTransparent: !closable;
 	}
 
+	## Sets text using [next].
 	Function is setText(String is next){
 		if({ :text != next }, {
 			:text: next;
@@ -56,6 +58,7 @@ Class of Node is Badge{
 		return :px(pt: (:activeTheme:sizes:baseTextPt + :activeTheme:sizes:compactControlPaddingPt) * :activeTheme:sizes:uiScaleFactor);
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Int is ph: :fontPx();
@@ -67,6 +70,7 @@ Class of Node is Badge{
 		return Size(width: c:clampW(w: tw + (padX * 2) + cw), height: c:clampH(h: th + (padY * 2)));
 	}
 
+	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Float is sf: :activeScale:factor * uiSf;
@@ -134,6 +138,7 @@ Class of Node is Badge{
 		});
 	}
 
+	## Handles the handle event callback with [ev].
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		if({ !:closable }, { return false; });
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);

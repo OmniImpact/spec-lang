@@ -54,14 +54,17 @@ Class is SuitFont{
 		);
 	}
 
+	## Returns `true` when is loaded.
 	Function of Boolean is isLoaded(){
 		return native:isLoaded();
 	}
 
+	## Executes close.
 	Function is close(){
 		native:close();
 	}
 
+	## Computes/returns last error (`String`).
 	Function of String is lastError(){
 		return native:lastError();
 	}

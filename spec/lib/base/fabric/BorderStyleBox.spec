@@ -15,6 +15,7 @@ Class of LineStyle is BorderStyleBox{
 	ShadowStyle is innerShadow: ShadowStyle(inset: true, specified: false);
 	Boolean is hasInnerShadow: false;
 
+	## Initializes a new [BorderStyleBox] instance with [widthPt], [color].
 	replace Function is init(
 		Float is widthPt: -1.0,
 		Color is color: Color(r: 0, g: 0, b: 0, a: 0),

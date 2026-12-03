@@ -11,11 +11,13 @@ Class is Emitter{
 	Int is replayCount: 1;
 	Array of Collector is collectors: Array();
 
+	## Executes init emitter with [replay].
 	Function is initEmitter(Int is replay: 1){
 		:replayCount: replay;
 		:collectors: Array();
 	}
 
+	## Initializes a new [Emitter] instance with [replay].
 	replace Function is init(Int is replay: 1){
 		initEmitter(replay: replay);
 	}

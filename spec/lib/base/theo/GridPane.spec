@@ -13,6 +13,7 @@ Class is GridPane{
 	Float is weightVal: 1.0;
 	Widget is child;
 
+	## Initializes a new [GridPane] instance with [isFixed], [fixedSize], [weightVal], [child].
 	replace Function is init(Boolean is isFixed, Int is fixedSize, Float is weightVal, Widget is child){
 		:isFixed: isFixed;
 		:fixedSize: fixedSize;

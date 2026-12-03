@@ -39,6 +39,7 @@ Class of Node is TextArea{
 	local Time is clock: Time();
 	UndoHistory is history: UndoHistory(maxSteps: 100);
 
+	## Initializes a new [TextArea] instance with [text], [placeholder], [minLines], [minWidthPt], ....
 	replace Function is init(
 		String is text: '',
 		String is placeholder: '',
@@ -64,9 +65,13 @@ Class of Node is TextArea{
 		:history: UndoHistory(maxSteps: 100);
 	}
 
+	## Returns `true` when has selection.
 	Function of Boolean is hasSelection(){ return :selAnchor != :cursor; }
+	## Computes/returns sel start (`Int`).
 	Function of Int is selStart(){ return if({ :selAnchor < :cursor }, { :selAnchor }, { :cursor }); }
+	## Computes/returns sel end (`Int`).
 	Function of Int is selEnd(){ return if({ :selAnchor > :cursor }, { :selAnchor }, { :cursor }); }
+	## Executes clear selection.
 	Function is clearSelection(){ :selAnchor: :cursor; }
 
 	local Function is resetCaretBlink(){
@@ -74,15 +79,19 @@ Class of Node is TextArea{
 		:caretVisible: :caret:visibleBlink;
 	}
 
+	## Executes select all.
 	Function is selectAll(){
 		:selAnchor: 0;
 		:cursor: :text:length();
 		:resetCaretBlink();
 	}
 
+	## Returns `true` if this node can accept keyboard focus.
 	replace Function of Boolean is canFocus(){ return true; }
+	## Returns `true` if this node currently holds keyboard focus.
 	replace Function of Boolean is isFocused(){ return :focused; }
 
+	## Updates keyboard focus state to [next].
 	replace Function is setFocused(Boolean is next){
 		:focused: next;
 		if({ next }, {
@@ -94,6 +103,7 @@ Class of Node is TextArea{
 		:caretVisible: :caret:visibleBlink;
 	}
 
+	## Sets text using [next].
 	Function is setText(String is next){
 		:text: next;
 		:cursor: Math:clamp(val: :cursor, minVal: 0, maxVal: :text:length());
@@ -218,9 +228,12 @@ Class of Node is TextArea{
 		:onChange(:text);
 	}
 
+	## Returns `true` when can undo.
 	Function of Boolean is canUndo(){ return :history:canUndo(); }
+	## Returns `true` when can redo.
 	Function of Boolean is canRedo(){ return :history:canRedo(); }
 
+	## Performs undo, returning `true` on success.
 	Function of Boolean is undo(){
 		if({ !:history:canUndo() }, { return false; });
 		local TextEditOp is op: :history:stepUndo();
@@ -233,6 +246,7 @@ Class of Node is TextArea{
 		return true;
 	}
 
+	## Performs redo, returning `true` on success.
 	Function of Boolean is redo(){
 		if({ !:history:canRedo() }, { return false; });
 		local TextEditOp is op: :history:stepRedo();
@@ -245,12 +259,14 @@ Class of Node is TextArea{
 		return true;
 	}
 
+	## Executes copy selection.
 	Function is copySelection(){
 		if({ !:hasSelection() }, { return; });
 		local String is sel: :text:substring(start: :selStart(), end: :selEnd());
 		if({ sel != '' }, { TextEditUtil:shared:writeClipboard(text: sel); });
 	}
 
+	## Executes cut selection.
 	Function is cutSelection(){
 		if({ !:hasSelection() }, { return; });
 		:copySelection();
@@ -258,6 +274,7 @@ Class of Node is TextArea{
 		:notifyEdited();
 	}
 
+	## Executes paste text.
 	Function is pasteText(){
 		local String is clip: TextEditUtil:shared:readClipboard();
 		if({ clip == '' }, { return; });
@@ -296,6 +313,7 @@ Class of Node is TextArea{
 		return starts:get(index: li) + bestCol;
 	}
 
+	## Advances active animations to [nowMs], returning `true` while still animating.
 	replace Function of Boolean is stepAnimations(Int is nowMs){
 		local Boolean is baseActive: :anim:step(nowMs: nowMs);
 		local Boolean is blinkActive: :caret:stepBlink(nowMs: nowMs, active: :focused);
@@ -303,6 +321,7 @@ Class of Node is TextArea{
 		return baseActive || blinkActive;
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Int is pad: :px(pt: :activeTheme:sizes:controlPaddingPt * uiSf);
@@ -312,10 +331,12 @@ Class of Node is TextArea{
 		return Size(width: c:clampW(w: w), height: c:clampH(h: h));
 	}
 
+	## Arranges this node and its children inside [bounds].
 	replace Function is onArrange(Rect is bounds){
 		:updateMaxScroll(boundsH: bounds:height);
 	}
 
+	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Float is sf: :activeScale:factor * uiSf;
@@ -406,6 +427,7 @@ Class of Node is TextArea{
 		:ensureCursorVisible();
 	}
 
+	## Handles the handle event callback with [ev].
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 		if({ pe:kind == 1 }, {

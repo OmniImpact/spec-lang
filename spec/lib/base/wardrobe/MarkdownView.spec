@@ -9,14 +9,15 @@ Class of Node is MarkdownView{
 	merge [[String]] is using: [
 		['base', 'struct', [Array, Map]],
 		['base', 'signal', [TextEmitter, BoolEmitter, SignalBag]],
-		['base', 'suit', 'layout', [Node, Size, Rect, Constraints, Column, Align, Padding, FlowH]],
-		['base', 'scrap', [Label, Line, Panel, ScrollView, SectionH, TextEditUtil]],
+		['base', 'suit', 'layout', [Node, Size, Rect, Constraints, Column, Align, Padding, FlowH, Row]],
+		['base', 'scrap', [Icon, Label, Line, Panel, ScrollView, SectionH, TextEditUtil]],
 		['base', 'wardrobe', [CodeEditorView, MarkdownLink, MarkdownTheme, TextView]]
 	];
 
 	TextEmitter is markdown: TextEmitter(initial: '');
 	MarkdownTheme is markdownTheme: MarkdownTheme();
 	Boolean is scrollable: true;
+	BoolEmitter is tintColorEmoji: BoolEmitter(initial: true);
 	Function is onLinkClick: local Function(String is _target){};
 	Function of Boolean is canResolveLink: local Function of Boolean(String is _target){ return true; };
 
@@ -28,19 +29,26 @@ Class of Node is MarkdownView{
 	Map of String to CodeEditorView is sigEditorsByTag: [:];
 	String is pendingSigTag: '';
 	String is pendingAnchor: '';
+	Map of String to String is headingIcons: [:];
+	String is pendingHeadingIcon: '';
 
+	## Initializes a new [MarkdownView] instance with [markdown].
 	replace Function is init(
 		TextEmitter is markdown: TextEmitter(initial: ''),
 		MarkdownTheme is markdownTheme: MarkdownTheme(),
 		Boolean is scrollable: true,
+		BoolEmitter is tintColorEmoji: BoolEmitter(initial: true),
 		Function is onLinkClick: local Function(String is _target){},
-		Function of Boolean is canResolveLink: local Function of Boolean(String is _target){ return true; }
+		Function of Boolean is canResolveLink: local Function of Boolean(String is _target){ return true; },
+		Map of String to String is headingIcons: [:]
 	){
 		:markdown: markdown;
 		:markdownTheme: markdownTheme;
 		:scrollable: scrollable;
+		:tintColorEmoji: tintColorEmoji;
 		:onLinkClick: onLinkClick;
 		:canResolveLink: canResolveLink;
+		:headingIcons: headingIcons;
 
 		:contentCol: Column(gapPt: :markdownTheme:blockGapPt, crossAlign: Align:STRETCH);
 		:contentCol:setPaddingPt(all: :markdownTheme:paddingPt);
@@ -70,10 +78,12 @@ Class of Node is MarkdownView{
 		);
 	}
 
+	## Sets markdown using [next].
 	Function is setMarkdown(String is next){
 		:markdown:emit(value: next);
 	}
 
+	## Sets markdown theme using [next].
 	Function is setMarkdownTheme(MarkdownTheme is next){
 		:markdownTheme: next;
 		:contentCol:setPaddingPt(all: :markdownTheme:paddingPt);
@@ -100,6 +110,7 @@ Class of Node is MarkdownView{
 		return out;
 	}
 
+	## Performs scroll to anchor ([anchor]), returning `true` on success.
 	Function of Boolean is scrollToAnchor(String is anchor){
 		if({ !:scrollable }, { return false; });
 		local String is slug: anchor:trim():toLower();
@@ -114,10 +125,12 @@ Class of Node is MarkdownView{
 		return true;
 	}
 
+	## Sets pending anchor using [anchor].
 	Function is setPendingAnchor(String is anchor){
 		:pendingAnchor: anchor;
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		if({ :children:length() > 0 }, {
 			local Size is csz: :children:get(index: 0):measure(c: c);
@@ -126,6 +139,7 @@ Class of Node is MarkdownView{
 		return Size(width: c:clampW(w: 0), height: c:clampH(h: 0));
 	}
 
+	## Arranges this node and its children inside [bounds].
 	replace Function is onArrange(Rect is bounds){
 		if({ :children:length() > 0 }, {
 			:children:get(index: 0):arrange(bounds: bounds);
@@ -247,6 +261,7 @@ Class of Node is MarkdownView{
 			readOnly: BoolEmitter(initial: true),
 			showBackground: BoolEmitter(initial: false),
 			showGutterBackground: BoolEmitter(initial: false),
+			tintColorEmoji: :tintColorEmoji,
 			defaultContextMenu: true,
 			onClipboardWrite: local Function(String is txt){
 				TextEditUtil:shared:writeClipboard(text: txt);
@@ -455,6 +470,23 @@ Class of Node is MarkdownView{
 			prefixMarker: ''
 		);
 		local String is slug: :toAnchorSlug(headingText: body);
+		if({ :pendingHeadingIcon != '' }, {
+			local String is iconKey: :pendingHeadingIcon;
+			:pendingHeadingIcon: '';
+			local String is iconSvg: :headingIcons:getString(key: iconKey, default: '');
+			if({ iconSvg != '' }, {
+				local Float is iconPt: 14.0 * scale;
+				headingNode: Row(
+					gapPt: 6.0,
+					crossAlign: Align:CENTER,
+					flexFlags: Array([false, true]),
+					children: Array([
+						Icon(svg: iconSvg, sizePt: iconPt, muted: true) as Node,
+						headingNode
+					])
+				) as Node;
+			});
+		});
 		if({ slug != '' && !:anchorNodes:has(key: slug) }, {
 			:anchorNodes:set(key: slug, value: headingNode);
 		});
@@ -639,12 +671,14 @@ Class of Node is MarkdownView{
 		});
 	}
 
+	## Executes rebuild.
 	Function is rebuild(){
 		:contentCol:clearChildren();
 		:anchorNodes:clear();
 		:knownAnchors:clear();
 		:sigEditorsByTag:clear();
 		:pendingSigTag: '';
+		:pendingHeadingIcon: '';
 		local String is lf: String:fromCodePoint(code: 10);
 		local String is crlf: String:fromCodePoint(code: 13) . lf;
 		local String is src: :markdown:current():sReplaceAll(search: crlf, replacement: lf);
@@ -671,6 +705,10 @@ Class of Node is MarkdownView{
 					if({ trimmed:sStartsWith(prefix: '<!-- @sig ') && trimmed:sContains(needle: '-->') }, {
 						local Int is endC: trimmed:sFind(needle: '-->');
 						:pendingSigTag: trimmed:sliceRunes(start: 10, end: endC):trim();
+					});
+					if({ trimmed:sStartsWith(prefix: '<!-- @icon ') && trimmed:sContains(needle: '-->') }, {
+						local Int is endI: trimmed:sFind(needle: '-->');
+						:pendingHeadingIcon: trimmed:sliceRunes(start: 11, end: endI):trim();
 					});
 					while({ i < n && !lines:get(index: i):sContains(needle: '-->') }, {
 						i: i + 1;

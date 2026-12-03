@@ -14,7 +14,11 @@ Class is Font{
 	];
 
 	held Array of Int is cachedState: Array([-1, 0, -1, -1, -1, -1, -1, -1, -1]);
+	held Array of Int is cachedEmojiHandle: Array([-1]);
 	held Array of Int is cachedFallbackHandles: Array();
+	held Array of String is cachedFallbackPaths: Array();
+	held Array of Int is missingFallbackCps: Array();
+	held SpinLock is fallbackLock: SpinLock();
 	held Array of Int is cachedGposHandles: Array();
 	held Array of OpenTypeGpos is cachedGposTables: Array();
 
@@ -75,7 +79,7 @@ Class is Font{
 		if({ glyphCachePtr != 0 && glyphCacheCap > 0 }, {
 			local Int is i: 0;
 			while({ i < glyphCacheCap }, {
-				local Int is off: i * 56;
+				local Int is off: i * 64;
 				if({ Mem:loadI64(ptr: glyphCachePtr, byteOffset: off) != 0 }, {
 					local Int is bmp: Mem:loadI64(ptr: glyphCachePtr, byteOffset: off + 40);
 					if({ bmp != 0 }, {
@@ -98,11 +102,11 @@ Class is Font{
 		});
 		if({ glyphCacheCap == 0 }, {
 			local Int is initCap: 256;
-			local Int is ptr: Mem:alloc(bytes: initCap * 56);
+			local Int is ptr: Mem:alloc(bytes: initCap * 64);
 			if({ ptr == 0 }, { return false; });
 			local Int is i: 0;
 			while({ i < initCap }, {
-				Mem:storeI64(ptr: ptr, byteOffset: i * 56, val: 0);
+				Mem:storeI64(ptr: ptr, byteOffset: i * 64, val: 0);
 				i: i + 1;
 			});
 			glyphCachePtr: ptr;
@@ -112,24 +116,24 @@ Class is Font{
 		});
 		if({ (glyphCacheCount + 1) * 2 >= glyphCacheCap }, {
 			local Int is newCap: glyphCacheCap * 2;
-			local Int is newPtr: Mem:alloc(bytes: newCap * 56);
+			local Int is newPtr: Mem:alloc(bytes: newCap * 64);
 			if({ newPtr == 0 }, { return true; });
 			local Int is i: 0;
 			while({ i < newCap }, {
-				Mem:storeI64(ptr: newPtr, byteOffset: i * 56, val: 0);
+				Mem:storeI64(ptr: newPtr, byteOffset: i * 64, val: 0);
 				i: i + 1;
 			});
 			local Int is newMask: newCap - 1;
 			i: 0;
 			while({ i < glyphCacheCap }, {
-				local Int is oldOff: i * 56;
+				local Int is oldOff: i * 64;
 				local Int is k: Mem:loadI64(ptr: glyphCachePtr, byteOffset: oldOff);
 				if({ k != 0 }, {
 					local Int is slot: :glyphHashSlot(key: k, mask: newMask);
-					while({ Mem:loadI64(ptr: newPtr, byteOffset: slot * 56) != 0 }, {
+					while({ Mem:loadI64(ptr: newPtr, byteOffset: slot * 64) != 0 }, {
 						slot: (slot + 1) & newMask;
 					});
-					local Int is dstOff: slot * 56;
+					local Int is dstOff: slot * 64;
 					Mem:storeI64(ptr: newPtr, byteOffset: dstOff, val: k);
 					Mem:storeI64(ptr: newPtr, byteOffset: dstOff + 8, val: Mem:loadI64(ptr: glyphCachePtr, byteOffset: oldOff + 8));
 					Mem:storeI64(ptr: newPtr, byteOffset: dstOff + 16, val: Mem:loadI64(ptr: glyphCachePtr, byteOffset: oldOff + 16));
@@ -137,6 +141,7 @@ Class is Font{
 					Mem:storeI64(ptr: newPtr, byteOffset: dstOff + 32, val: Mem:loadI64(ptr: glyphCachePtr, byteOffset: oldOff + 32));
 					Mem:storeI64(ptr: newPtr, byteOffset: dstOff + 40, val: Mem:loadI64(ptr: glyphCachePtr, byteOffset: oldOff + 40));
 					Mem:storeI64(ptr: newPtr, byteOffset: dstOff + 48, val: Mem:loadI64(ptr: glyphCachePtr, byteOffset: oldOff + 48));
+					Mem:storeI64(ptr: newPtr, byteOffset: dstOff + 56, val: Mem:loadI64(ptr: glyphCachePtr, byteOffset: oldOff + 56));
 				});
 				i: i + 1;
 			});
@@ -154,14 +159,16 @@ Class is Font{
 		local Int is slot: :glyphHashSlot(key: key, mask: mask);
 		local Int is probes: 0;
 		while({ probes < glyphCacheCap }, {
-			local Int is off: slot * 56;
+			local Int is off: slot * 64;
 			local Int is existing: Mem:loadI64(ptr: glyphCachePtr, byteOffset: off);
 			if({ existing == key }, { return off; });
 			if({ existing == 0 }, {
 				local Float is shiftX: math:toFloat(value: phase) * 0.25;
 				base:sysinternal:Font:pal_font_hmetrics(handle: fh, cp: cp, out_2_i32_ptr: metricsAddr);
 				local Int is adv: Mem:loadS32(ptr: metricsAddr, byteOffset: 0);
-				base:sysinternal:Font:pal_font_glyph_box_subpixel(handle: fh, cp: cp, pixel_height: pixelHeight, shift_x: shiftX, out_4_i32_ptr: metricsAddr);
+				local Int is boxRet: base:sysinternal:Font:pal_font_glyph_box_subpixel(handle: fh, cp: cp, pixel_height: pixelHeight, shift_x: shiftX, out_4_i32_ptr: metricsAddr);
+				local Int is isColor: if({ boxRet == 2 }, { 1 }, { 0 });
+				local Int is bpp: if({ isColor != 0 }, { 4 }, { 1 });
 				local Int is x0: Mem:loadS32(ptr: metricsAddr, byteOffset: 0);
 				local Int is y0: Mem:loadS32(ptr: metricsAddr, byteOffset: 4);
 				local Int is x1: Mem:loadS32(ptr: metricsAddr, byteOffset: 8);
@@ -170,7 +177,7 @@ Class is Font{
 				local Int is gh: y1 - y0;
 				local Int is bmp: 0;
 				if({ gw > 0 && gh > 0 }, {
-					bmp: Mem:alloc(bytes: gw * gh);
+					bmp: Mem:alloc(bytes: gw * gh * bpp);
 					if({ bmp != 0 }, {
 						base:sysinternal:Font:pal_font_rasterize_glyph_subpixel(
 							handle: fh,
@@ -181,7 +188,7 @@ Class is Font{
 							gw: gw,
 							gh: gh
 						);
-						glyphCacheBytes: glyphCacheBytes + (gw * gh);
+						glyphCacheBytes: glyphCacheBytes + (gw * gh * bpp);
 					});
 				});
 				Mem:storeI64(ptr: glyphCachePtr, byteOffset: off, val: key);
@@ -191,6 +198,7 @@ Class is Font{
 				Mem:storeI64(ptr: glyphCachePtr, byteOffset: off + 32, val: gh);
 				Mem:storeI64(ptr: glyphCachePtr, byteOffset: off + 40, val: bmp);
 				Mem:storeI64(ptr: glyphCachePtr, byteOffset: off + 48, val: adv);
+				Mem:storeI64(ptr: glyphCachePtr, byteOffset: off + 56, val: isColor);
 				glyphCacheCount: glyphCacheCount + 1;
 				return off;
 			});
@@ -495,8 +503,34 @@ Class is Font{
 		fallbacks:add(item: font);
 	}
 
-	local Function is ensureFallbacks(){
-		if({ isFallbackFont }, { return; });
+	local Function of Int is loadFallbackPathLocked(String is p){
+		local Int is j: 0;
+		while({ j < Font:cachedFallbackPaths:length() }, {
+			if({ Font:cachedFallbackPaths:get(index: j) == p }, { return -1; });
+			j: j + 1;
+		});
+		Font:cachedFallbackPaths:add(item: p);
+		if({ !fileExists(path: p) }, { return -1; });
+		local String is bytes: fileRead(
+			path: p,
+			onSuccess: local Function(String is _s){},
+			onError: local Function(Any is _e){},
+			default: ''
+		);
+		if({ bytes:length() <= 0 }, { return -1; });
+		local Int is fh: base:sysinternal:Font:pal_font_init_memory(data_ptr: :cstrAddr(s: bytes), data_len: bytes:length());
+		if({ fh > 0 }, {
+			Font:cachedFallbackHandles:add(item: fh);
+			local OpenTypeGpos is fbGpos: OpenTypeGpos();
+			if({ fbGpos:parse(fontBytes: bytes) }, {
+				:registerGpos(fontHandle: fh, gpos: fbGpos);
+			});
+			return fh;
+		});
+		return -1;
+	}
+
+	local Function is ensureFallbacksLocked(){
 		if({ Font:cachedState:get(index: 1) != 0 }, {
 			fallbacksLoaded: true;
 			return;
@@ -513,31 +547,63 @@ Class is Font{
 		]);
 		local Int is i: 0;
 		while({ i < paths:length() }, {
-			local String is p: paths:get(index: i);
-			if({ fileExists(path: p) }, {
-				local String is bytes: fileRead(
-					path: p,
-					onSuccess: local Function(String is _s){},
-					onError: local Function(Any is _e){},
-					default: ''
-				);
-				if({ bytes:length() > 0 }, {
-					local Int is fh: base:sysinternal:Font:pal_font_init_memory(data_ptr: :cstrAddr(s: bytes), data_len: bytes:length());
-					if({ fh > 0 }, {
-						Font:cachedFallbackHandles:add(item: fh);
-						local OpenTypeGpos is fbGpos: OpenTypeGpos();
-						if({ fbGpos:parse(fontBytes: bytes) }, {
-							:registerGpos(fontHandle: fh, gpos: fbGpos);
-						});
-					});
-				});
-			});
+			:loadFallbackPathLocked(p: paths:get(index: i));
 			i: i + 1;
 		});
 	}
 
-	local Function of Int is resolveHandleFor(Int is cp){
-		if({ cp < 128 || :hasGlyph(cp: cp) }, { return handle; });
+	local Function of Boolean is isVariationSelector(Int is cp){
+		return cp == 65039 || cp == 65038;
+	}
+
+	local Function of Boolean is isEmojiCandidate(Int is cp, Boolean is hasVs16){
+		if({ hasVs16 }, { return true; });
+		return cp >= 126976 && cp <= 129791;
+	}
+
+	local Function of Int is ensureEmojiHandleLocked(){
+		local Int is eh: Font:cachedEmojiHandle:get(index: 0);
+		if({ eh != -1 }, { return eh; });
+		local Int is found: 0;
+		local Int is pathBuf: Mem:alloc(bytes: 512);
+		if({ pathBuf != 0 }, {
+			local Int is pathLen: base:sysinternal:Font:pal_font_find_path(mono: -1, bold: 128220, italic: 0, out_buf: pathBuf, out_cap: 512);
+			if({ pathLen > 0 }, {
+				local String is fbPath: Mem:strFromBytes(srcAddr: pathBuf, len: pathLen);
+				local Int is newFh: :loadFallbackPathLocked(p: fbPath);
+				if({ newFh > 0 }, {
+					found: newFh;
+				});
+			});
+			Mem:free(ptr: pathBuf);
+		});
+		if({ found <= 0 }, {
+			local Int is i: 0;
+			while({ i < Font:cachedFallbackHandles:length() }, {
+				local Int is fh: Font:cachedFallbackHandles:get(index: i);
+				if({ base:sysinternal:Font:pal_font_has_glyph(handle: fh, cp: 128220) != 0 }, {
+					found: fh;
+					i: Font:cachedFallbackHandles:length();
+				});
+				i: i + 1;
+			});
+		});
+		Font:cachedEmojiHandle:set(index: 0, item: found);
+		return found;
+	}
+
+	local Function of Int is resolveHandleForWithHint(Int is cp, Boolean is preferEmoji){
+		if({ cp < 128 }, { return handle; });
+		if({ preferEmoji && !isFallbackFont }, {
+			Font:fallbackLock:lock();
+			local Int is eh: :ensureEmojiHandleLocked();
+			if({ eh > 0 && base:sysinternal:Font:pal_font_has_glyph(handle: eh, cp: cp) != 0 }, {
+				Font:fallbackLock:unlock();
+				return eh;
+			});
+			Font:fallbackLock:unlock();
+		});
+		if({ :hasGlyph(cp: cp) }, { return handle; });
 		local Int is i: 0;
 		while({ i < fallbacks:length() }, {
 			local Font is fb: fallbacks:get(index: i);
@@ -546,16 +612,51 @@ Class is Font{
 			});
 			i: i + 1;
 		});
-		:ensureFallbacks();
+		if({ isFallbackFont }, { return handle; });
+		Font:fallbackLock:lock();
+		:ensureFallbacksLocked();
 		i: 0;
 		while({ i < Font:cachedFallbackHandles:length() }, {
 			local Int is fh: Font:cachedFallbackHandles:get(index: i);
 			if({ base:sysinternal:Font:pal_font_has_glyph(handle: fh, cp: cp) != 0 }, {
+				Font:fallbackLock:unlock();
 				return fh;
 			});
 			i: i + 1;
 		});
+		local Boolean is alreadyMissing: false;
+		i: 0;
+		while({ i < Font:missingFallbackCps:length() }, {
+			if({ Font:missingFallbackCps:get(index: i) == cp }, {
+				alreadyMissing: true;
+				i: Font:missingFallbackCps:length();
+			});
+			i: i + 1;
+		});
+		if({ !alreadyMissing }, {
+			local Int is pathBuf: Mem:alloc(bytes: 512);
+			if({ pathBuf != 0 }, {
+				local Int is pathLen: base:sysinternal:Font:pal_font_find_path(mono: -1, bold: cp, italic: 0, out_buf: pathBuf, out_cap: 512);
+				if({ pathLen > 0 }, {
+					local String is fbPath: Mem:strFromBytes(srcAddr: pathBuf, len: pathLen);
+					Mem:free(ptr: pathBuf);
+					local Int is newFh: :loadFallbackPathLocked(p: fbPath);
+					if({ newFh > 0 && base:sysinternal:Font:pal_font_has_glyph(handle: newFh, cp: cp) != 0 }, {
+						Font:fallbackLock:unlock();
+						return newFh;
+					});
+				}, {
+					Mem:free(ptr: pathBuf);
+				});
+			});
+			Font:missingFallbackCps:add(item: cp);
+		});
+		Font:fallbackLock:unlock();
 		return handle;
+	}
+
+	local Function of Int is resolveHandleFor(Int is cp){
+		return :resolveHandleForWithHint(cp: cp, preferEmoji: :isEmojiCandidate(cp: cp, hasVs16: false));
 	}
 
 	local Function of Float is spaceAdvance(Int is pixelHeight, Float is baseScale, Float is tracking, Int is bufPtr: 0){
@@ -607,8 +708,10 @@ Class is Font{
 					prevCp: 0;
 					prevH: 0;
 				}, {
-					if({ cp >= 32 }, {
-						local Int is gh: :resolveHandleFor(cp: cp);
+					if({ cp >= 32 && !:isVariationSelector(cp: cp) }, {
+						local Int is nextOff: idx + step;
+						local Boolean is hasVs16: (nextOff < len) && (:utf8CodeAt(text: text, idx: nextOff, len: len) == 65039);
+						local Int is gh: :resolveHandleForWithHint(cp: cp, preferEmoji: :isEmojiCandidate(cp: cp, hasVs16: hasVs16));
 						local Float is gScale: if({ gh == handle }, { baseScale }, { base:sysinternal:Font:pal_font_scale(handle: gh, pixel_height: pixelHeight) });
 						if({ prevCp != 0 && prevH == gh }, {
 							local Int is kern: :kernAdvanceFor(fontHandle: gh, cp1: prevCp, cp2: cp);
@@ -664,8 +767,9 @@ Class is Font{
 					prevCp: 0;
 					prevH: 0;
 				}, {
-					if({ cp >= 32 }, {
-						local Int is gh: :resolveHandleFor(cp: cp);
+					if({ cp >= 32 && !:isVariationSelector(cp: cp) }, {
+						local Boolean is hasVs16: (idx < len) && (:utf8CodeAt(text: text, idx: idx, len: len) == 65039);
+						local Int is gh: :resolveHandleForWithHint(cp: cp, preferEmoji: :isEmojiCandidate(cp: cp, hasVs16: hasVs16));
 						local Float is gScale: if({ gh == handle }, { baseScale }, { base:sysinternal:Font:pal_font_scale(handle: gh, pixel_height: pixelHeight) });
 						if({ prevCp != 0 && prevH == gh }, {
 							local Int is kern: :kernAdvanceFor(fontHandle: gh, cp1: prevCp, cp2: cp);
@@ -721,6 +825,7 @@ Class is Font{
 		});
 	}
 
+	## Destroys native/backing storage owned by this instance.
 	Function is destroy(){
 		:close();
 	}
@@ -740,7 +845,8 @@ Class is Font{
 		Int is clipX: 0,
 		Int is clipY: 0,
 		Int is clipW: -1,
-		Int is clipH: -1
+		Int is clipH: -1,
+		Boolean is tintColorEmoji: false
 	){
 		:cacheLock:lock();
 		:lastDrawAdvancePx: 0;
@@ -800,8 +906,9 @@ Class is Font{
 					prevCp: 0;
 					prevH: 0;
 				}, {
-					if({ cp >= 32 }, {
-						local Int is gHandle: :resolveHandleFor(cp: cp);
+					if({ cp >= 32 && !:isVariationSelector(cp: cp) }, {
+						local Boolean is hasVs16: (idx < len) && (:utf8CodeAt(text: text, idx: idx, len: len) == 65039);
+						local Int is gHandle: :resolveHandleForWithHint(cp: cp, preferEmoji: :isEmojiCandidate(cp: cp, hasVs16: hasVs16));
 						local Float is gScale: if({ gHandle == handle }, { scale }, { base:sysinternal:Font:pal_font_scale(handle: gHandle, pixel_height: pixelHeight) });
 						if({ prevCp != 0 && prevH == gHandle }, {
 							local Int is kern: :kernAdvanceFor(fontHandle: gHandle, cp1: prevCp, cp2: cp);
@@ -820,6 +927,7 @@ Class is Font{
 						local Int is gw: 0;
 						local Int is gh: 0;
 						local Int is buf: 0;
+						local Int is isColor: 0;
 						if({ eOff >= 0 }, {
 							x0: Mem:loadI64(ptr: glyphCachePtr, byteOffset: eOff + 8);
 							y0: Mem:loadI64(ptr: glyphCachePtr, byteOffset: eOff + 16);
@@ -827,6 +935,7 @@ Class is Font{
 							gh: Mem:loadI64(ptr: glyphCachePtr, byteOffset: eOff + 32);
 							buf: Mem:loadI64(ptr: glyphCachePtr, byteOffset: eOff + 40);
 							adv: Mem:loadI64(ptr: glyphCachePtr, byteOffset: eOff + 48);
+							isColor: Mem:loadI64(ptr: glyphCachePtr, byteOffset: eOff + 56);
 						});
 
 						if({ gw > 0 && gh > 0 && buf != 0 }, {
@@ -842,25 +951,68 @@ Class is Font{
 									while({ gx < gw }, {
 										local Int is px: dstX0 + gx;
 										if({ px >= minX && px < maxX }, {
-											local Int is cov: Mem:loadByte(ptr: buf, byteOffset: gRowBase + gx) & 255;
-											if({ cov > 0 }, {
-												if({ boostNum > 0 }, {
-													cov: cov + ((cov * (255 - cov) * boostNum) >> 16);
-													if({ cov > 255 }, { cov: 255; });
+											if({ isColor != 0 }, {
+												local Int is src: Mem:loadI32(ptr: buf, byteOffset: (gRowBase + gx) * 4);
+												local Int is srcA: (src >> 24) & 255;
+												if({ srcA > 0 }, {
+													local Int is effA: (srcA * fgA) / 255;
+													local Int is invA: 255 - effA;
+													local Int is pOff: (rowBase + px) * 4;
+													local Int is bg: Mem:loadI32(ptr: pixelsAddr, byteOffset: pOff);
+													local Int is bgA: (bg >> 24) & 255;
+													local Int is bgR: (bg >> 16) & 255;
+													local Int is bgG: (bg >> 8) & 255;
+													local Int is bgB: bg & 255;
+													local Int is outA: effA + (bgA * invA) / 255;
+													local Int is srcR: (src >> 16) & 255;
+													local Int is srcG: (src >> 8) & 255;
+													local Int is srcB: src & 255;
+													local Int is r: 0;
+													local Int is g: 0;
+													local Int is b: 0;
+													if({ tintColorEmoji }, {
+														local Int is premulLum: (77 * srcR + 150 * srcG + 29 * srcB) / 255;
+														local Int is lum: (premulLum * 255) / srcA;
+														if({ lum > 255 }, { lum: 255; });
+														local Int is invLum: 255 - lum;
+														local Int is tintEffA: (effA * invLum) / 255;
+														local Int is tintInvA: 255 - tintEffA;
+														outA: tintEffA + (bgA * tintInvA) / 255;
+														r: (fgR * tintEffA + bgR * tintInvA) / 255;
+														g: (fgG * tintEffA + bgG * tintInvA) / 255;
+														b: (fgB * tintEffA + bgB * tintInvA) / 255;
+													}, {
+														r: (srcR * fgA) / 255 + (bgR * invA) / 255;
+														g: (srcG * fgA) / 255 + (bgG * invA) / 255;
+														b: (srcB * fgA) / 255 + (bgB * invA) / 255;
+													});
+													if({ outA > 255 }, { outA: 255; });
+													if({ r > 255 }, { r: 255; });
+													if({ g > 255 }, { g: 255; });
+													if({ b > 255 }, { b: 255; });
+													Mem:storeI32(ptr: pixelsAddr, byteOffset: pOff, val: (outA << 24) | (r << 16) | (g << 8) | b);
 												});
-												local Int is a: (cov * fgA) / 255;
-												local Int is invA: 255 - a;
-												local Int is pOff: (rowBase + px) * 4;
-												local Int is bg: Mem:loadI32(ptr: pixelsAddr, byteOffset: pOff);
-												local Int is bgA: (bg >> 24) & 255;
-												local Int is bgR: (bg >> 16) & 255;
-												local Int is bgG: (bg >> 8) & 255;
-												local Int is bgB: bg & 255;
-												local Int is outA: a + (bgA * invA) / 255;
-												local Int is r: (fgR * a + bgR * invA) / 255;
-												local Int is g: (fgG * a + bgG * invA) / 255;
-												local Int is b: (fgB * a + bgB * invA) / 255;
-												Mem:storeI32(ptr: pixelsAddr, byteOffset: pOff, val: (outA << 24) | (r << 16) | (g << 8) | b);
+											}, {
+												local Int is cov: Mem:loadByte(ptr: buf, byteOffset: gRowBase + gx) & 255;
+												if({ cov > 0 }, {
+													if({ boostNum > 0 }, {
+														cov: cov + ((cov * (255 - cov) * boostNum) >> 16);
+														if({ cov > 255 }, { cov: 255; });
+													});
+													local Int is a: (cov * fgA) / 255;
+													local Int is invA: 255 - a;
+													local Int is pOff: (rowBase + px) * 4;
+													local Int is bg: Mem:loadI32(ptr: pixelsAddr, byteOffset: pOff);
+													local Int is bgA: (bg >> 24) & 255;
+													local Int is bgR: (bg >> 16) & 255;
+													local Int is bgG: (bg >> 8) & 255;
+													local Int is bgB: bg & 255;
+													local Int is outA: a + (bgA * invA) / 255;
+													local Int is r: (fgR * a + bgR * invA) / 255;
+													local Int is g: (fgG * a + bgG * invA) / 255;
+													local Int is b: (fgB * a + bgB * invA) / 255;
+													Mem:storeI32(ptr: pixelsAddr, byteOffset: pOff, val: (outA << 24) | (r << 16) | (g << 8) | b);
+												});
 											});
 										});
 										gx: gx + 1;

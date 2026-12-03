@@ -1,24 +1,47 @@
-# `base:wardrobe`, `base:wardrobe:file` & `base:wardrobe:highlighter`
+# `base:wardrobe`
 
-High-level composite desktop views, file dialog, Markdown renderer, and syntax highlighters built on `base:scrap` and `base:suit`.
+High-level data and document views for Suit2: syntax-highlighted code editing, Markdown rendering, trees, tables, lists, popovers, toasts, and theme inspectors.
 
-> Related guides: [File Dialog (`base:wardrobe:file`)](file/README.md) · [Highlighters (`base:wardrobe:highlighter`)](highlighter/README.md) · [Widgets (`base:scrap`)](../scrap/README.md) · [Suit2 (`base:suit`)](../suit/README.md) · [Symbol Guides (`DOCS.md`)](DOCS.md)
+## Key Components
 
----
+- **Code & Text**: [TextView](TextView.spec) (parallel-wrapped multi-line text canvas with undo/clipboard) and [CodeEditorView](CodeEditorView.spec) (syntax-highlighted editor supporting pluggable `Highlighter`s).
+- **Markdown**: [MarkdownView](MarkdownView.spec) (headings with anchor scrolling, tables, inline [MarkdownLink](MarkdownLink.spec)s, fenced code blocks, and heading icons) configured by [MarkdownTheme](MarkdownTheme.spec).
+- **Structured Data Views**: [TreeView](TreeView.spec) + [TreeNode](TreeNode.spec), [FileTreeView](FileTreeView.spec), [ListView](ListView.spec), and [TableView](TableView.spec).
+- **Overlays & Inspectors**: [Popover](Popover.spec), [Toast](Toast.spec) (`ToastKind`), [MaterialEditor](MaterialEditor.spec), and [TextStylesEditor](TextStylesEditor.spec).
 
-## Key Types
+## Examples
 
-### Editors & Document Viewers (`base:wardrobe`)
-- [`CodeEditorView`](CodeEditorView.spec) — Syntax-highlighting code editor extending [`TextView`](TextView.spec) with pluggable [`Highlighter`](highlighter/Highlighter.spec) instances.
-- [`TextView`](TextView.spec) — Multi-line text buffer view with selection, wrapping, line numbers, clipboard, and undo/redo.
-- [`MarkdownView`](MarkdownView.spec), [`MarkdownLink`](MarkdownLink.spec), [`MarkdownTheme`](MarkdownTheme.spec) — Selectable, themed Markdown renderer with inline clickable links, tables, and syntax-highlighted code blocks.
+### Embedding a `MarkdownView` with Anchor Links
 
-### Data Views & Overlays
-- [`TreeView`](TreeView.spec), [`TreeNode`](TreeNode.spec), [`TreeBody`](TreeBody.spec), [`FileTreeView`](FileTreeView.spec) — Expandable, keyboard-navigable tree widgets.
-- [`ListView`](ListView.spec), [`ListBody`](ListBody.spec), [`TableView`](TableView.spec), [`TableBody`](TableBody.spec) — Virtualized lists and sortable tables.
-- [`Popover`](Popover.spec), [`Toast`](Toast.spec), [`ToastKind`](ToastKind.spec), [`TextAlign`](TextAlign.spec).
-- [`MaterialEditor`](MaterialEditor.spec), [`MaterialSwatch`](MaterialSwatch.spec), [`TextStylesEditor`](TextStylesEditor.spec), [`TextStyleSwatch`](TextStyleSwatch.spec) — Live Suit2 theme/material inspectors.
+```spec
+merge [[String]] is using: [
+	['base', 'signal', TextEmitter],
+	['base', 'wardrobe', [MarkdownView, MarkdownTheme]]
+];
 
-### Subpackages
-- **`base:wardrobe:file`**: [`FileDialog`](file/FileDialog.spec), [`FilePinnedLocations`](file/FilePinnedLocations.spec), [`FilePinnedPane`](file/FilePinnedPane.spec) — see [`file/README.md`](file/README.md).
-- **`base:wardrobe:highlighter`**: [`Highlighter`](highlighter/Highlighter.spec), [`SyntaxTheme`](highlighter/SyntaxTheme.spec), and 16 language highlighters — see [`highlighter/README.md`](highlighter/README.md).
+local MarkdownView is docView: MarkdownView(
+	markdown: TextEmitter(initial: '# Guide\n\nSee [Details](#details).\n\n## Details\n\nContent.'),
+	markdownTheme: MarkdownTheme(),
+	scrollable: true,
+	onLinkClick: local Function(String is target){
+		if({ target:sStartsWith(prefix: '#') }, {
+			docView:scrollToAnchor(anchor: target:sliceRunes(start: 1, end: target:runeCount()));
+		});
+	}
+);
+```
+
+### Displaying a `TreeView` with Icons
+
+```spec
+local TreeView is tree: TreeView(
+	roots: Array([
+		TreeNode(id: 'pkg:core', label: 'base:core', expanded: true, children: Array([
+			TreeNode(id: 'spec:String', label: 'String')
+		]))
+	]),
+	onSelect: local Function(TreeNode is node){
+		# Navigate to node:id
+	}
+);
+```

@@ -19,6 +19,7 @@ Class of Widget is Col{
 	Int is contentH: 0;
 	Array of Widget is children: Array();
 
+	## Initializes a new [Col] instance with [gap], [arrowFocus], [scrollable], [padX], ....
 	replace Function is init(Int is gap: 0, Boolean is arrowFocus: false, Boolean is scrollable: false, Int is padX: 0, Int is padY: 0, Array of Widget is children: Array()){
 		:gap: gap;
 		:arrowFocus: arrowFocus;
@@ -30,12 +31,16 @@ Class of Widget is Col{
 		:children: children;
 	}
 
+	## Computes/returns scroll offset y (`Int`).
 	replace Function of Int is scrollOffsetY(){ scrollY }
 
+	## Computes/returns scroll content h (`Int`).
 	replace Function of Int is scrollContentH(){ contentH }
 
+	## Computes/returns scroll viewport h (`Int`).
 	replace Function of Int is scrollViewportH(){ boxH }
 
+	## Applies [theme] styling tokens to this node and its subtree.
 	replace Function is applyTheme(TheoTheme is theme){
 		:activeTheme: theme;
 		children:each(action: local Function(Widget is ch){
@@ -43,6 +48,7 @@ Class of Widget is Col{
 		});
 	}
 
+	## Executes bind dirty with [cb].
 	replace Function is bindDirty(Function is cb){
 		:dirtyListeners: Array([cb]);
 		children:each(action: local Function(Widget is ch){
@@ -50,6 +56,7 @@ Class of Widget is Col{
 		});
 	}
 
+	## Computes/returns measure width (`Int`) from [maxW].
 	replace Function of Int is measureWidth(Int is maxW){
 		local Int is best: 0;
 		local Int is avail: maxW - (padX * 2);
@@ -68,6 +75,7 @@ Class of Widget is Col{
 		return total;
 	}
 
+	## Computes/returns measure height (`Int`) from [maxW], [maxH].
 	replace Function of Int is measureHeight(Int is maxW, Int is maxH){
 		local Int is count: children:length();
 		if({ count == 0 }, { return padY * 2; });
@@ -86,6 +94,7 @@ Class of Widget is Col{
 		return total;
 	}
 
+	## Executes layout with [x], [y], [w], [h].
 	replace Function is layout(Int is x, Int is y, Int is w, Int is h){
 		:boxX: x;
 		:boxY: y;
@@ -137,12 +146,14 @@ Class of Widget is Col{
 		});
 	}
 
+	## Executes paint with [buf], [renderer].
 	replace Function is paint(TheoBuffer is buf, TheoRenderer is renderer){
 		children:each(action: local Function(Widget is ch){
 			ch:paint(buf: buf, renderer: renderer);
 		});
 	}
 
+	## Performs handle key ([event]), returning `true` on success.
 	replace Function of Boolean is handleKey(KeyEvent is event){
 		local Int is i: 0;
 		while({ i < children:length() }, {
@@ -201,6 +212,7 @@ Class of Widget is Col{
 		return false;
 	}
 
+	## Performs handle mouse ([event]), returning `true` on success.
 	replace Function of Boolean is handleMouse(MouseEvent is event){
 		if({ scrollable && containsPoint(x: event:x, y: event:y) }, {
 			local Int is maxScroll: contentH - boxH;
@@ -229,12 +241,14 @@ Class of Widget is Col{
 		return anyChanged;
 	}
 
+	## Executes collect focus with [targets], [owners].
 	replace Function is collectFocus(Array of FocusTarget is targets, Array of Widget is owners){
 		children:each(action: local Function(Widget is ch){
 			ch:collectFocus(targets: targets, owners: owners);
 		});
 	}
 
+	## Releases native/retained resources owned by this instance.
 	replace Function is dispose(){
 		children:each(action: local Function(Widget is ch){
 			ch:dispose();

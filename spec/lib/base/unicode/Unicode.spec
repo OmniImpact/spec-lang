@@ -140,6 +140,7 @@ Class is Unicode{
 		return m;
 	});
 
+	## Initializes a new [Unicode] instance.
 	replace Function is init(){
 	}
 

@@ -115,41 +115,49 @@ Class is Window{
 		return base:sysinternal:Window:pal_window_height(handle: handle);
 	}
 
+	## Computes/returns pointer x (`Int`).
 	Function of Int is pointerX(){
 		if({ handle <= 0 }, { return 0; });
 		return base:sysinternal:Window:pal_window_pointer_x(handle: handle);
 	}
 
+	## Computes/returns pointer y (`Int`).
 	Function of Int is pointerY(){
 		if({ handle <= 0 }, { return 0; });
 		return base:sysinternal:Window:pal_window_pointer_y(handle: handle);
 	}
 
+	## Performs poll click, returning `true` on success.
 	Function of Boolean is pollClick(){
 		if({ handle <= 0 }, { return false; });
 		return base:sysinternal:Window:pal_window_poll_click(handle: handle) != 0;
 	}
 
+	## Computes/returns click x (`Int`).
 	Function of Int is clickX(){
 		if({ handle <= 0 }, { return 0; });
 		return base:sysinternal:Window:pal_window_click_x(handle: handle);
 	}
 
+	## Computes/returns click y (`Int`).
 	Function of Int is clickY(){
 		if({ handle <= 0 }, { return 0; });
 		return base:sysinternal:Window:pal_window_click_y(handle: handle);
 	}
 
+	## Performs poll right click, returning `true` on success.
 	Function of Boolean is pollRightClick(){
 		if({ handle <= 0 }, { return false; });
 		return base:sysinternal:Window:pal_window_poll_right_click(handle: handle) != 0;
 	}
 
+	## Computes/returns right click x (`Int`).
 	Function of Int is rightClickX(){
 		if({ handle <= 0 }, { return 0; });
 		return base:sysinternal:Window:pal_window_right_click_x(handle: handle);
 	}
 
+	## Computes/returns right click y (`Int`).
 	Function of Int is rightClickY(){
 		if({ handle <= 0 }, { return 0; });
 		return base:sysinternal:Window:pal_window_right_click_y(handle: handle);
@@ -161,61 +169,73 @@ Class is Window{
 		return base:sysinternal:Window:pal_window_poll_event(handle: handle, out_5_i32_ptr: out5I32Addr) != 0;
 	}
 
+	## Computes/returns poll scroll y (`Int`).
 	Function of Int is pollScrollY(){
 		if({ handle <= 0 }, { return 0; });
 		return base:sysinternal:Window:pal_window_poll_scroll_y(handle: handle);
 	}
 
+	## Computes/returns poll scroll x (`Int`).
 	Function of Int is pollScrollX(){
 		if({ handle <= 0 }, { return 0; });
 		return base:sysinternal:Window:pal_window_poll_scroll_x(handle: handle);
 	}
 
+	## Performs pointer down, returning `true` on success.
 	Function of Boolean is pointerDown(){
 		if({ handle <= 0 }, { return false; });
 		return base:sysinternal:Window:pal_window_pointer_down(handle: handle) != 0;
 	}
 
+	## Sets title using [title].
 	Function is setTitle(String is title){
 		if({ handle <= 0 }, { return; });
 		base:sysinternal:Window:pal_window_set_title(handle: handle, title_cstr: :cstrAddr(s: title));
 	}
 
+	## Computes/returns next char (`Int`).
 	Function of Int is nextChar(){
 		if({ handle <= 0 }, { return 0; });
 		return base:sysinternal:Window:pal_window_next_char(handle: handle);
 	}
 
+	## Computes/returns mods (`Int`).
 	Function of Int is mods(){
 		if({ handle <= 0 }, { return 0; });
 		return base:sysinternal:Window:pal_window_mods(handle: handle);
 	}
 
+	## Sets cursor using [kind].
 	Function is setCursor(Int is kind){
 		if({ handle <= 0 }, { return; });
 		base:sysinternal:Window:pal_window_set_cursor(handle: handle, kind: kind);
 	}
 
+	## Sets min size using [minW], [minH].
 	Function is setMinSize(Int is minW, Int is minH){
 		if({ handle <= 0 }, { return; });
 		base:sysinternal:Window:pal_window_set_min_size(handle: handle, min_w: minW, min_h: minH);
 	}
 
+	## Sets app id using [appId].
 	Function is setAppId(String is appId){
 		if({ handle <= 0 }, { return; });
 		base:sysinternal:Window:pal_window_set_app_id(handle: handle, app_id_cstr: :cstrAddr(s: appId));
 	}
 
+	## Sets icon using [pixelsAddr], [width], [height].
 	Function is setIcon(Int is pixelsAddr, Int is width, Int is height){
 		if({ handle <= 0 || pixelsAddr == 0 || width <= 0 || height <= 0 }, { return; });
 		base:sysinternal:Window:pal_window_set_icon(handle: handle, pixels_addr: pixelsAddr, width: width, height: height);
 	}
 
+	## Sets clipboard using [text].
 	Function is setClipboard(String is text){
 		if({ handle <= 0 }, { return; });
 		base:sysinternal:Window:pal_window_set_clipboard(handle: handle, text_cstr: :cstrAddr(s: text));
 	}
 
+	## Returns clipboard.
 	Function of String is getClipboard(){
 		if({ handle <= 0 }, { return ''; });
 		local Int is ptr: base:sysinternal:Window:pal_window_get_clipboard(handle: handle);
@@ -223,36 +243,43 @@ Class is Window{
 		return Mem:strFromBytes(srcAddr: ptr, len: Mem:cstrLen(cstrAddr: ptr));
 	}
 
+	## Sets intercept close using [enabled].
 	Function is setInterceptClose(Boolean is enabled){
 		if({ handle <= 0 }, { return; });
 		base:sysinternal:Window:pal_window_set_intercept_close(handle: handle, enabled: if({ enabled }, { 1 }, { 0 }));
 	}
 
+	## Performs consume close requested, returning `true` on success.
 	Function of Boolean is consumeCloseRequested(){
 		if({ handle <= 0 }, { return false; });
 		return base:sysinternal:Window:pal_window_consume_close_request(handle: handle) != 0;
 	}
 
+	## Computes/returns screen width (`Int`).
 	Function of Int is screenWidth(){
 		if({ handle <= 0 }, { return 1920; });
 		return base:sysinternal:Window:pal_window_screen_width(handle: handle);
 	}
 
+	## Computes/returns screen height (`Int`).
 	Function of Int is screenHeight(){
 		if({ handle <= 0 }, { return 1080; });
 		return base:sysinternal:Window:pal_window_screen_height(handle: handle);
 	}
 
+	## Sets size using [width], [height].
 	Function is setSize(Int is width, Int is height){
 		if({ handle <= 0 }, { return; });
 		base:sysinternal:Window:pal_window_set_size(handle: handle, width: width, height: height);
 	}
 
+	## Executes center.
 	Function is center(){
 		if({ handle <= 0 }, { return; });
 		base:sysinternal:Window:pal_window_center(handle: handle);
 	}
 
+	## Executes maximize.
 	Function is maximize(){
 		if({ handle <= 0 }, { return; });
 		base:sysinternal:Window:pal_window_maximize(handle: handle);
@@ -268,14 +295,17 @@ Class is Window{
 		return Window:osMenuBarSupported();
 	}
 
+	## Performs menu begin ([appTitle]), returning `true` on success.
 	Function of Boolean is menuBegin(String is appTitle: ''){
 		return base:sysinternal:Window:pal_window_menu_begin(app_title_cstr: :cstrAddr(s: appTitle)) != 0;
 	}
 
+	## Computes/returns menu add menu (`Int`) from [title].
 	Function of Int is menuAddMenu(String is title){
 		return base:sysinternal:Window:pal_window_menu_add_menu(title_cstr: :cstrAddr(s: title));
 	}
 
+	## Computes/returns menu add item (`Int`) from [parentMenuHandle], [itemUid], [label], [kind], ....
 	Function of Int is menuAddItem(
 		Int is parentMenuHandle,
 		Int is itemUid,
@@ -302,6 +332,7 @@ Class is Window{
 		);
 	}
 
+	## Performs menu update item ([itemUid], [label], [checked], [enabled]), returning `true` on success.
 	Function of Boolean is menuUpdateItem(Int is itemUid, String is label, Boolean is checked, Boolean is enabled){
 		return base:sysinternal:Window:pal_window_menu_update_item(
 			item_uid: itemUid,
@@ -311,10 +342,12 @@ Class is Window{
 		) != 0;
 	}
 
+	## Performs menu commit, returning `true` on success.
 	Function of Boolean is menuCommit(){
 		return base:sysinternal:Window:pal_window_menu_commit() != 0;
 	}
 
+	## Computes/returns poll menu action (`Int`).
 	Function of Int is pollMenuAction(){
 		return base:sysinternal:Window:pal_window_poll_menu_action();
 	}

@@ -13,6 +13,7 @@ Class is CleoImage{
 	Int is pixelHeight: 0;
 	Array of Int is pixels: Array();
 
+	## Initializes a new [CleoImage] instance with [pixelWidth], [pixelHeight].
 	replace Function is init(Int is pixelWidth, Int is pixelHeight){
 		:pixelWidth: pixelWidth;
 		:pixelHeight: pixelHeight;
@@ -25,6 +26,7 @@ Class is CleoImage{
 		});
 	}
 
+	## Sets pixel using [x], [y], [r], [g], ....
 	Function is setPixel(Int is x, Int is y, Int is r, Int is g, Int is b){
 		if({ x < 0 || x >= :pixelWidth || y < 0 || y >= :pixelHeight }, {
 			return;
@@ -35,6 +37,7 @@ Class is CleoImage{
 		:pixels:set(index: base + 2, item: b);
 	}
 
+	## Computes/returns render lines (`Array of String`).
 	Function of Array of String is renderLines(){
 		local Array of String is rows: Array();
 		local Int is y: 0;

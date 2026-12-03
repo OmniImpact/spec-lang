@@ -1,6 +1,6 @@
 #! Package base:sys:thread
 #! Cold and concurrent asynchronous event streams (`Flow of T`) layered over
-#! `ThreadScope` and monomorphized `Channel of T`.
+#! [ThreadScope] and monomorphized `Channel of T`.
 
 Class is Flow of T{
 	replace [String] is namespace: ['base', 'sys', 'thread'];
@@ -32,6 +32,7 @@ Class is Flow of T{
 		return (Mem:objToAddr(obj: r) & 1) != 0;
 	}
 
+	## Initializes a new [Flow] instance with [producer].
 	replace Function is init(Function is producer: local Function(Function is _emit){}){
 		local Int is pAddr: Mem:objToAddr(obj: producer);
 		if({ pAddr != 0 }, {
@@ -52,6 +53,7 @@ Class is Flow of T{
 		return :;
 	}
 
+	## Destroys native/backing storage owned by this instance.
 	Function is destroy(){
 		if({ :producerAddr != 0 }, {
 			Mem:releaseAddr(objAddr: :producerAddr);

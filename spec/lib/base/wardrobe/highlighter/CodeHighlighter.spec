@@ -16,6 +16,7 @@ Class of Highlighter is CodeHighlighter{
 	Boolean is hasBlockComments: false;
 	String is keywords: ' ';
 
+	## Initializes a new [CodeHighlighter] instance with [langId], [langDisplay], [extensions].
 	replace Function is init(
 		String is langId: 'plain',
 		String is langDisplay: 'Plain Text',
@@ -32,14 +33,17 @@ Class of Highlighter is CodeHighlighter{
 		:keywords: keywords;
 	}
 
+	## Computes/returns language id (`String`).
 	replace Function of String is languageId(){
 		return langId;
 	}
 
+	## Computes/returns display name (`String`).
 	replace Function of String is displayName(){
 		return langDisplay;
 	}
 
+	## Performs matches extension ([lowPath]), returning `true` on success.
 	replace Function of Boolean is matchesExtension(String is lowPath){
 		local Int is i: 0;
 		while({ i < extensions:length() }, {
@@ -49,6 +53,7 @@ Class of Highlighter is CodeHighlighter{
 		return false;
 	}
 
+	## Returns a fresh copy of this [CodeHighlighter].
 	replace Function of Highlighter is clone(){
 		return CodeHighlighter(
 			langId: langId,
@@ -60,6 +65,7 @@ Class of Highlighter is CodeHighlighter{
 		) as Highlighter;
 	}
 
+	## Executes paint line with [ctx], [theme], [x], [y], ....
 	replace Function is paintLine(DrawContext is ctx, SyntaxTheme is theme, Int is x, Int is y, String is lineStr, Int is fpx){
 		:paintCodeLine(
 			ctx: ctx,

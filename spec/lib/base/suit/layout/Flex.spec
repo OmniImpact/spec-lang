@@ -14,6 +14,7 @@ Class of Node is Flex{
 	Float is gapPt: 0.0;
 	Array of Boolean is flexFlags: Array();
 
+	## Initializes a new [Flex] instance with [axis], [crossAlign], [children].
 	replace Function is init(
 		Axis is axis: Axis:VERTICAL,
 		Align is crossAlign: Align:STRETCH,
@@ -39,10 +40,24 @@ Class of Node is Flex{
 		:addChild(child: child);
 	}
 
+	## Replaces all children and flex flags, marking layout dirty.
+	Function is setChildren(Array of Node is children, Array of Boolean is flexFlags: Array()){
+		:clearChildren();
+		:flexFlags: Array();
+		local Int is i: 0;
+		while({ i < children:length() }, {
+			local Boolean is isExp: i < flexFlags:length() && flexFlags:get(index: i, default: false);
+			:addChildFlex(child: children:get(index: i), expand: isExp);
+			i: i + 1;
+		});
+		:markLayoutDirty();
+	}
+
 	local Function of Boolean is isFlexAt(Int is idx){
 		return idx < :flexFlags:length() && :flexFlags:get(index: idx, default: false);
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Boolean is horiz: :axis == Axis:HORIZONTAL;
 		local Int is padX: :px(pt: :padLeftPt) + :px(pt: :padRightPt);
@@ -104,6 +119,7 @@ Class of Node is Flex{
 		return Size(width: c:clampW(w: outW), height: c:clampH(h: outH));
 	}
 
+	## Arranges this node and its children inside [bounds].
 	replace Function is onArrange(Rect is bounds){
 		local Boolean is horiz: :axis == Axis:HORIZONTAL;
 		local Int is pl: :px(pt: :padLeftPt);

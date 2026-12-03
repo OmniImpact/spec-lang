@@ -27,6 +27,7 @@ Class of Node is Toast{
 	local Int is lastTickMs: 0;
 	Button is closeBtn: Button();
 
+	## Initializes a new [Toast] instance with [title], [message], [kind], [visible], ....
 	replace Function is init(
 		String is title: '',
 		String is message: '',
@@ -91,6 +92,7 @@ Class of Node is Toast{
 		]);
 	}
 
+	## Advances active animations to [nowMs], returning `true` while still animating.
 	replace Function of Boolean is stepAnimations(Int is nowMs){
 		local Boolean is childChanged: :closeBtn:stepAnimations(nowMs: nowMs);
 		local Int is i: 0;
@@ -114,6 +116,7 @@ Class of Node is Toast{
 		return childChanged;
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		if({ !:visible }, {
 			return Size(width: 0, height: 0);
@@ -157,6 +160,7 @@ Class of Node is Toast{
 		return Size(width: c:clampW(w: w), height: c:clampH(h: h));
 	}
 
+	## Arranges this node and its children inside [bounds].
 	replace Function is onArrange(Rect is bounds){
 		if({ !:visible }, { return; });
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
@@ -182,6 +186,7 @@ Class of Node is Toast{
 		});
 	}
 
+	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
 		if({ !:visible }, { return; });
 		if({ :bounds:width <= 0 || :bounds:height <= 0 }, { return; });

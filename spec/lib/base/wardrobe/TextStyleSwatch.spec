@@ -12,15 +12,18 @@ Class of Node is TextStyleSwatch{
 
 	TextStyleSpec is spec: TextStyleSpec();
 
+	## Initializes a new [TextStyleSwatch] instance with [spec].
 	replace Function is init(TextStyleSpec is spec: TextStyleSpec()){
 		:spec: spec;
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		return Size(width: c:clampW(w: :px(pt: 165.0 * uiSf)), height: c:clampH(h: :px(pt: 120.0 * uiSf)));
 	}
 
+	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Float is sf: :activeScale:factor * uiSf;

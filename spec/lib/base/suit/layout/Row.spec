@@ -9,6 +9,7 @@ Class of Flex is Row{
 		['base', 'suit', 'layout', [Node, Flex, Axis, Align]]
 	];
 
+	## Initializes a new [Row] instance with [children].
 	replace Function is init(
 		Array of Node is children: Array(),
 		Float is gapPt: 0.0,

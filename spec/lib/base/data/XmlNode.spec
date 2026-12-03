@@ -14,6 +14,7 @@ Class is XmlNode{
 	Map of String to String is attrs: Map:init();
 	[XmlNode] is children: [];
 
+	## Initializes a new [XmlNode] instance with [tag], [text], [isText].
 	replace Function is init(String is tag: '', String is text: '', Boolean is isText: false){
 		:tag: tag;
 		:text: text;

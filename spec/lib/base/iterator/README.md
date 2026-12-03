@@ -1,13 +1,23 @@
 # `base:iterator`
 
-Decoupled iteration protocols used by [`Loops`](../sys/Loops.spec) (`while`, `each`, `range`, `repeat`, `until`) to keep loop bodies composable and unblockable.
+Cooperative loop and iteration control primitives backing Spec's custom iterable protocols.
 
-> Related guides: [Control Flow (`base:sys`)](../sys/README.md) · [Collections (`base:struct`)](../struct/README.md) · [Symbol Guides (`DOCS.md`)](DOCS.md)
+## Components
 
----
+- [Loop](Loop.spec): Protocol defining `evaluate()` and `iteration(control:)`.
+- [LoopControl](LoopControl.spec): Mutable iteration handle passed to `iteration(control:)` for early exit (`stop()`, `isStopped()`) and completion dispatch (`complete()`).
+- [LoopCallback](LoopCallback.spec): Post-loop completion callback (`onComplete(control:)`).
 
-## Key Types
+## Example
 
-- [`Loop`](Loop.spec) — Base iteration provider (`evaluate()`, `iteration(control:)`).
-- [`LoopControl`](LoopControl.spec) — Loop state controller (`break`, `continue`, iteration count).
-- [`LoopCallback`](LoopCallback.spec) — Callback-driven loop adapter.
+```spec
+merge [[String]] is using: [
+	['base', 'iterator', LoopControl]
+];
+
+local LoopControl is ctrl: LoopControl(onComplete: local Function(){
+	# Runs after loop exits
+});
+ctrl:stop();
+local Boolean is stopped: ctrl:isStopped();
+```

@@ -17,6 +17,7 @@ Class of Node is NavStack{
 	Array of String is history: Array();
 	local SignalBag is signalBag: SignalBag();
 
+	## Initializes a new [NavStack] instance with [route].
 	replace Function is init(
 		TextEmitter is route: TextEmitter(initial: ''),
 		Array of NavRoute is routes: Array()
@@ -122,6 +123,7 @@ Class of Node is NavStack{
 		});
 	}
 
+	## Cleans up resources when this node is disposed.
 	replace Function is onDispose(){
 		:signalBag:clear();
 	}
@@ -179,6 +181,7 @@ Class of Node is NavStack{
 		return Node();
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		:syncVisibility();
 		if({ :routes:length() == 0 }, {
@@ -187,6 +190,7 @@ Class of Node is NavStack{
 		return :activeChild():measure(c: c);
 	}
 
+	## Arranges this node and its children inside [bounds].
 	replace Function is onArrange(Rect is bounds){
 		:syncVisibility();
 		if({ :routes:length() == 0 }, { return; });

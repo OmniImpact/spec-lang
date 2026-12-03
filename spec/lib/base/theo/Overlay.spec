@@ -16,6 +16,7 @@ Class of Widget is Overlay{
 	Boolean is closeOnBackdrop: false;
 	Function is onClose: {};
 
+	## Initializes a new [Overlay] instance with [content].
 	replace Function is init(
 		Widget is content: Widget(),
 		Boolean is blocking: true,
@@ -63,16 +64,19 @@ Class of Widget is Overlay{
 		invalidate();
 	}
 
+	## Applies [theme] styling tokens to this node and its subtree.
 	replace Function is applyTheme(TheoTheme is theme){
 		:activeTheme: theme;
 		content:applyTheme(theme: theme);
 	}
 
+	## Executes bind dirty with [cb].
 	replace Function is bindDirty(Function is cb){
 		:dirtyListeners: Array([cb]);
 		content:bindDirty(cb: cb);
 	}
 
+	## Executes layout with [x], [y], [w], [h].
 	replace Function is layout(Int is x, Int is y, Int is w, Int is h){
 		:boxX: x;
 		:boxY: y;
@@ -81,11 +85,13 @@ Class of Widget is Overlay{
 		content:layout(x: x, y: y, w: w, h: h);
 	}
 
+	## Executes paint with [buf], [renderer].
 	replace Function is paint(TheoBuffer is buf, TheoRenderer is renderer){
 		if({ !open }, { return; });
 		content:paint(buf: buf, renderer: renderer);
 	}
 
+	## Performs handle key ([event]), returning `true` on success.
 	replace Function of Boolean is handleKey(KeyEvent is event){
 		if({ !open }, { return false; });
 		if({ !blocking }, { return false; });
@@ -98,6 +104,7 @@ Class of Widget is Overlay{
 		return true;
 	}
 
+	## Performs handle mouse ([event]), returning `true` on success.
 	replace Function of Boolean is handleMouse(MouseEvent is event){
 		if({ !open }, { return false; });
 		if({ !blocking }, { return false; });
@@ -108,11 +115,13 @@ Class of Widget is Overlay{
 		return true;
 	}
 
+	## Executes collect focus with [targets], [owners].
 	replace Function is collectFocus(Array of FocusTarget is targets, Array of Widget is owners){
 		if({ !open || !blocking }, { return; });
 		content:collectFocus(targets: targets, owners: owners);
 	}
 
+	## Releases native/retained resources owned by this instance.
 	replace Function is dispose(){
 		disposeBindings();
 		content:dispose();

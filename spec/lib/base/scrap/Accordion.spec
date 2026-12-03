@@ -1,5 +1,5 @@
 #! Package base:scrap
-#! Collapsible accordion section (`Node`) with a clickable/focusable header and expandable body content.
+#! Collapsible accordion section ([Node]) with a clickable/focusable header and expandable body content.
 
 Class of Node is Accordion{
 	replace [String] is namespace: ['base', 'scrap'];
@@ -24,6 +24,7 @@ Class of Node is Accordion{
 	Rect is headerBounds: Rect();
 	Rect is bodyBounds: Rect();
 
+	## Initializes a new [Accordion] instance with [title], [expanded], [child].
 	replace Function is init(
 		String is title: 'Section',
 		Boolean is expanded: false,
@@ -45,14 +46,17 @@ Class of Node is Accordion{
 		if({ !expanded }, { child:visible: false; });
 	}
 
+	## Returns `true` if this node can accept keyboard focus.
 	replace Function of Boolean is canFocus(){
 		return true;
 	}
 
+	## Returns `true` if this node currently holds keyboard focus.
 	replace Function of Boolean is isFocused(){
 		return :focused;
 	}
 
+	## Updates keyboard focus state to [next].
 	replace Function is setFocused(Boolean is next){
 		:focused: next;
 	}
@@ -90,6 +94,7 @@ Class of Node is Accordion{
 		return :px(pt: pt * uiSf);
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Int is hh: :headerHeightPx();
@@ -116,6 +121,7 @@ Class of Node is Accordion{
 		return Size(width: c:clampW(w: totalW), height: c:clampH(h: totalH));
 	}
 
+	## Arranges this node and its children inside [bounds].
 	replace Function is onArrange(Rect is bounds){
 		local Int is hh: :headerHeightPx();
 		if({ hh > bounds:height }, { hh: bounds:height; });
@@ -137,6 +143,7 @@ Class of Node is Accordion{
 		});
 	}
 
+	## Executes paint with [ctx].
 	replace Function is paint(DrawContext is ctx){
 		if({ !:visible }, { return; });
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
@@ -196,6 +203,7 @@ Class of Node is Accordion{
 		});
 	}
 
+	## Processes input [ev] and returns `true` if handled.
 	replace Function of Boolean is onEvent(InputEvent is ev){
 		if({ !:visible }, { return false; });
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
@@ -214,6 +222,7 @@ Class of Node is Accordion{
 		return :onHandleEvent(ev: ev);
 	}
 
+	## Handles the handle event callback with [ev].
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 		if({ pe:kind == 4 && pe:pressed && :focused && (pe:key == KeyCode:ENTER || pe:key == KeyCode:SPACE) }, {

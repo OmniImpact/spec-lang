@@ -28,6 +28,7 @@ Class is MaterialLayer{
 
 	Boolean is inheritFromAnchor: false;
 
+	## Initializes a new [MaterialLayer] instance with [shadowBlurPt], [shadowGrowPt], [shadowOffsetXPt], [shadowOffsetYPt], ....
 	replace Function is init(
 		Float is shadowBlurPt: 0.0,
 		Float is shadowGrowPt: 0.0,

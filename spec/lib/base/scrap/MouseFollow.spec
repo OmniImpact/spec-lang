@@ -1,5 +1,5 @@
 #! Package base:scrap
-#! Mouse-follow container primitive (`Node`) that tracks pointer position inside its bounds and paints an optional crosshair and follower badge.
+#! Mouse-follow container primitive ([Node]) that tracks pointer position inside its bounds and paints an optional crosshair and follower badge.
 
 Class of Node is MouseFollow{
 	replace [String] is namespace: ['base', 'scrap'];
@@ -20,6 +20,7 @@ Class of Node is MouseFollow{
 	Int is followX: -1;
 	Int is followY: -1;
 
+	## Initializes a new [MouseFollow] instance with [child].
 	replace Function is init(
 		Node is child: Node(),
 		String is badgeText: '',
@@ -33,15 +34,18 @@ Class of Node is MouseFollow{
 		:addChild(child: child);
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Size is cs: :child:measure(c: c);
 		return Size(width: c:clampW(w: cs:width), height: c:clampH(h: cs:height));
 	}
 
+	## Arranges this node and its children inside [bounds].
 	replace Function is onArrange(Rect is bounds){
 		:child:arrange(bounds: bounds);
 	}
 
+	## Executes paint with [ctx].
 	replace Function is paint(DrawContext is ctx){
 		if({ !:visible }, { return; });
 		local Int is i: 0;
@@ -81,6 +85,7 @@ Class of Node is MouseFollow{
 		});
 	}
 
+	## Processes input [ev] and returns `true` if handled.
 	replace Function of Boolean is onEvent(InputEvent is ev){
 		if({ !:visible }, { return false; });
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);

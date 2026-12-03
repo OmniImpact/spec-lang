@@ -1,5 +1,5 @@
 #! Package base:scrap
-#! Syntax highlighter for generic XML documents (`.xml`, `.svg`, `.xsd`, `.xsl`, `.plist`, `.csproj`, `.props`), inheriting `MarkupHighlighter`.
+#! Syntax highlighter for generic XML documents (`.xml`, `.svg`, `.xsd`, `.xsl`, `.plist`, `.csproj`, `.props`), inheriting [MarkupHighlighter].
 
 Class of MarkupHighlighter is HighlighterXml{
 	replace [String] is namespace: ['base', 'wardrobe', 'highlighter'];
@@ -8,6 +8,7 @@ Class of MarkupHighlighter is HighlighterXml{
 		['base', 'wardrobe', 'highlighter', MarkupHighlighter]
 	];
 
+	## Initializes a new [HighlighterXml] instance.
 	replace Function is init(){
 		:langId: 'xml';
 		:langDisplay: 'XML';

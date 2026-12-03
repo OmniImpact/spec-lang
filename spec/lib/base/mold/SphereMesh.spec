@@ -23,6 +23,7 @@ Class is SphereMesh{
 	Int is idxBytes: 0;
 	Int is idxCount: 0;
 
+	## Initializes a new [SphereMesh] instance with [radius], [stacks], [slices], [r], ....
 	replace Function is init(
 		Float is radius: 0.36,
 		Int is stacks: 14,
@@ -46,6 +47,7 @@ Class is SphereMesh{
 		:rebuild();
 	}
 
+	## Sets color using [r], [g], [b].
 	Function is setColor(Float is r, Float is g, Float is b){
 		:colorR: r;
 		:colorG: g;
@@ -109,17 +111,24 @@ Class is SphereMesh{
 		});
 	}
 
+	## Computes/returns vertex addr (`Int`).
 	Function of Int is vertexAddr(){ return vertAddr; }
+	## Computes/returns vertex bytes (`Int`).
 	Function of Int is vertexBytes(){ return vertBytes; }
+	## Computes/returns index addr (`Int`).
 	Function of Int is indexAddr(){ return idxAddr; }
+	## Computes/returns index bytes (`Int`).
 	Function of Int is indexBytes(){ return idxBytes; }
+	## Computes/returns index count (`Int`).
 	Function of Int is indexCount(){ return idxCount; }
 
+	## Releases native/retained resources owned by this instance.
 	Function is dispose(){
 		if({ vertAddr != 0 }, { free(ptr: vertAddr); vertAddr: 0; });
 		if({ idxAddr != 0 }, { free(ptr: idxAddr); idxAddr: 0; });
 	}
 
+	## Destroys native/backing storage owned by this instance.
 	Function is destroy(){
 		:dispose();
 	}

@@ -11,6 +11,7 @@ Class is Color{
 
 	Int is argb: -16777216;
 
+	## Initializes a new [Color] instance with [r], [g], [b], [a].
 	replace Function is init(Int is r: 0, Int is g: 0, Int is b: 0, Int is a: 255){
 		local Int is ca: Color:clampByte(v: a);
 		local Int is cr: Color:clampByte(v: r);
@@ -19,45 +20,58 @@ Class is Color{
 		:argb: (ca << 24) | (cr << 16) | (cg << 8) | cb;
 	}
 
+	## Computes/returns clamp byte (`Int`) from [v].
 	held Function of Int is clampByte(Int is v){
 		return Math:clamp(val: v, minVal: 0, maxVal: 255);
 	}
 
+	## Computes/returns clamp01 (`Float`) from [v].
 	held Function of Float is clamp01(Float is v){
 		return Math:clamp01(val: v);
 	}
 
+	## Computes/returns from argb (`Color`) from [argb].
 	held Function of Color is fromArgb(Int is argb){
 		local Color is c: Color();
 		c:argb: argb;
 		return c;
 	}
 
+	## Computes/returns rgba (`Color`) from [r], [g], [b], [a].
 	held Function of Color is rgba(Int is r, Int is g, Int is b, Float is a: 1.0){
 		local Int is ab: ((Color:clamp01(v: a) * 255.0) + 0.5) as Int;
 		return Color(r: r, g: g, b: b, a: ab);
 	}
 
+	## Computes/returns alpha (`Int`).
 	Function of Int is alpha(){ return (argb >> 24) & 255; }
+	## Computes/returns red (`Int`).
 	Function of Int is red(){ return (argb >> 16) & 255; }
+	## Computes/returns green (`Int`).
 	Function of Int is green(){ return (argb >> 8) & 255; }
+	## Computes/returns blue (`Int`).
 	Function of Int is blue(){ return argb & 255; }
+	## Computes/returns to argb (`Int`).
 	Function of Int is toArgb(){ return argb; }
 
+	## Computes/returns alpha f (`Float`).
 	Function of Float is alphaF(){
 		return (:alpha() as Float) / 255.0;
 	}
 
+	## Computes/returns with alpha byte (`Color`) from [a].
 	Function of Color is withAlphaByte(Int is a){
 		local Int is ca: Color:clampByte(v: a);
 		return Color:fromArgb(argb: (ca << 24) | (argb & 16777215));
 	}
 
+	## Computes/returns with alpha (`Color`) from [a].
 	Function of Color is withAlpha(Float is a){
 		local Int is ab: ((Color:clamp01(v: a) * 255.0) + 0.5) as Int;
 		return :withAlphaByte(a: ab);
 	}
 
+	## Computes/returns luminance (`Float`).
 	Function of Float is luminance(){
 		local Float is r: (:red() as Float) / 255.0;
 		local Float is g: (:green() as Float) / 255.0;
@@ -65,10 +79,12 @@ Class is Color{
 		return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 	}
 
+	## Returns `true` when is light.
 	Function of Boolean is isLight(){
 		return :luminance() >= 0.5;
 	}
 
+	## Computes/returns mix (`Color`) from [other], [t].
 	Function of Color is mix(Color is other, Float is t){
 		local Float is k: Color:clamp01(v: t);
 		local Float is inv: 1.0 - k;
@@ -79,19 +95,23 @@ Class is Color{
 		return Color(r: r, g: g, b: b, a: a);
 	}
 
+	## Computes/returns tint (`Color`) from [target], [amount].
 	Function of Color is tint(Color is target, Float is amount){
 		local Color is blended: :mix(other: target, t: amount);
 		return blended:withAlphaByte(a: :alpha());
 	}
 
+	## Computes/returns lighten (`Color`) from [amount].
 	Function of Color is lighten(Float is amount){
 		return :tint(target: Color(r: 255, g: 255, b: 255, a: :alpha()), amount: amount);
 	}
 
+	## Computes/returns darken (`Color`) from [amount].
 	Function of Color is darken(Float is amount){
 		return :tint(target: Color(r: 0, g: 0, b: 0, a: :alpha()), amount: amount);
 	}
 
+	## Computes/returns rotate hue (`Color`) from [degrees].
 	Function of Color is rotateHue(Float is degrees){
 		local Float is r: (:red() as Float) / 255.0;
 		local Float is g: (:green() as Float) / 255.0;
@@ -116,6 +136,7 @@ Class is Color{
 		return Color(r: nr, g: ng, b: nb, a: :alpha());
 	}
 
+	## Computes/returns saturate (`Color`) from [amount].
 	Function of Color is saturate(Float is amount){
 		local Int is avg: (:red() + :green() + :blue()) / 3;
 		if({ amount < 0.0 }, {
@@ -132,6 +153,7 @@ Class is Color{
 		return Color(r: r, g: g, b: b, a: :alpha());
 	}
 
+	## Computes/returns hsl chan (`Float`) from [p], [q], [tRaw].
 	held Function of Float is hslChan(Float is p, Float is q, Float is tRaw){
 		local Float is t: tRaw;
 		Conditional:if(check: { t < 0.0 }, then: { t: t + 1.0; });
@@ -142,6 +164,7 @@ Class is Color{
 		return p;
 	}
 
+	## Computes/returns from hsl (`Color`) from [hDeg], [s], [l], [a].
 	held Function of Color is fromHsl(Float is hDeg, Float is s, Float is l, Int is a: 255){
 		local Float is hh: hDeg / 360.0;
 		Loops:while(check: { hh < 0.0 }, body: { hh: hh + 1.0; });
@@ -160,6 +183,7 @@ Class is Color{
 		return Color(r: nr, g: ng, b: nb, a: a);
 	}
 
+	## Computes/returns hue deg (`Float`).
 	Function of Float is hueDeg(){
 		local Float is r: (:red() as Float) / 255.0;
 		local Float is g: (:green() as Float) / 255.0;
@@ -176,6 +200,7 @@ Class is Color{
 		return h * 60.0;
 	}
 
+	## Computes/returns saturation (`Float`).
 	Function of Float is saturation(){
 		local Float is r: (:red() as Float) / 255.0;
 		local Float is g: (:green() as Float) / 255.0;
@@ -188,6 +213,7 @@ Class is Color{
 		return if({ l > 0.5 }, { d / (2.0 - maxC - minC) }, { d / (maxC + minC) });
 	}
 
+	## Computes/returns lightness (`Float`).
 	Function of Float is lightness(){
 		local Float is r: (:red() as Float) / 255.0;
 		local Float is g: (:green() as Float) / 255.0;
@@ -204,14 +230,17 @@ Class is Color{
 		return digits:substring(start: hi, end: hi + 1) . digits:substring(start: lo, end: lo + 1);
 	}
 
+	## Computes/returns to hex (`String`).
 	Function of String is toHex(){
 		return '#' . :byteHex(v: :red()) . :byteHex(v: :green()) . :byteHex(v: :blue());
 	}
 
+	## Computes/returns to hex alpha (`String`).
 	Function of String is toHexAlpha(){
 		return :toHex() . :byteHex(v: :alpha());
 	}
 
+	## Computes/returns hex val (`Int`) from [b].
 	held Function of Int is hexVal(Int is b){
 		Conditional:if(check: { b >= 48 && b <= 57 }, then: { return b - 48; });
 		Conditional:if(check: { b >= 65 && b <= 70 }, then: { return 10 + (b - 65); });
@@ -219,6 +248,7 @@ Class is Color{
 		return -1;
 	}
 
+	## Computes/returns from hex (`Color`) from [hex], [fallback].
 	held Function of Color is fromHex(String is hex, Color is fallback){
 		local String is t: hex:trim();
 		Conditional:if(check: { t:length() > 0 && t:byteAt(index: 0) == 35 }, then: {

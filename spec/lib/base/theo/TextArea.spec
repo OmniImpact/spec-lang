@@ -19,12 +19,14 @@ Class of Widget is TextArea{
 	FocusTarget is focusTarget: FocusTarget();
 	Function is onChange: local Function(String is _s){};
 
+	## Initializes a new [TextArea] instance with [value], [focusTarget].
 	replace Function is init(String is value: '', FocusTarget is focusTarget: FocusTarget(), Function is onChange: local Function(String is _s){}){
 		:focusTarget: focusTarget;
 		:onChange: onChange;
 		setText(text: value);
 	}
 
+	## Executes bind value with [value].
 	Function is bindValue(TextEmitter is value){
 		setText(text: value:current());
 		trackBinding(slot: 'value', emitter: value, collector: value:collect(onEmit: local Function(String is next){
@@ -35,6 +37,7 @@ Class of Widget is TextArea{
 		}));
 	}
 
+	## Sets text using [text].
 	Function is setText(String is text){
 		if({ text == '' }, {
 			:lines: Array(['']);
@@ -50,10 +53,12 @@ Class of Widget is TextArea{
 		onLinesChanged();
 	}
 
+	## Handles the lines changed callback.
 	Function is onLinesChanged(){
 		return;
 	}
 
+	## Executes paint line with [buf], [y], [lineIndex], [rawLine], ....
 	Function is paintLine(TheoBuffer is buf, Int is y, Int is lineIndex, String is rawLine, Int is scrollX){
 		local String is ln: rawLine:replaceAll(search: "\t", replacement: '    ');
 		if({ scrollX > 0 }, {
@@ -66,6 +71,7 @@ Class of Widget is TextArea{
 		buf:drawText(x: boxX, y: y, text: ln);
 	}
 
+	## Returns text.
 	Function of String is getText(){ lines:join(separator: "\n") }
 
 	local Function is notifyChanged(){
@@ -84,6 +90,7 @@ Class of Widget is TextArea{
 		if({ cursorCol > len }, { :cursorCol: len; });
 	}
 
+	## Computes/returns measure height (`Int`) from [maxW], [maxH].
 	replace Function of Int is measureHeight(Int is maxW, Int is maxH){ maxH }
 
 	local Function of Int is visualCol(String is ln, Int is col){
@@ -109,14 +116,19 @@ Class of Widget is TextArea{
 		return vis;
 	}
 
+	## Computes/returns scroll offset y (`Int`).
 	replace Function of Int is scrollOffsetY(){ scrollY }
 
+	## Computes/returns scroll content h (`Int`).
 	replace Function of Int is scrollContentH(){ lines:length() }
 
+	## Computes/returns scroll viewport h (`Int`).
 	replace Function of Int is scrollViewportH(){ boxH }
 
+	## Computes/returns scroll offset x (`Int`).
 	replace Function of Int is scrollOffsetX(){ scrollX }
 
+	## Computes/returns scroll content w (`Int`).
 	replace Function of Int is scrollContentW(){
 		local Int is maxW: 0;
 		local Int is i: 0;
@@ -129,8 +141,10 @@ Class of Widget is TextArea{
 		return maxW;
 	}
 
+	## Computes/returns scroll viewport w (`Int`).
 	replace Function of Int is scrollViewportW(){ boxW }
 
+	## Executes paint with [buf], [renderer].
 	replace Function is paint(TheoBuffer is buf, TheoRenderer is renderer){
 		if({ boxW <= 0 || boxH <= 0 }, { return; });
 		if({ followCursor }, {
@@ -164,6 +178,7 @@ Class of Widget is TextArea{
 		});
 	}
 
+	## Performs handle mouse ([event]), returning `true` on success.
 	replace Function of Boolean is handleMouse(MouseEvent is event){
 		if({ !containsPoint(x: event:x, y: event:y) }, { return false; });
 		if({ event:isWheelUp() }, {
@@ -217,6 +232,7 @@ Class of Widget is TextArea{
 		return false;
 	}
 
+	## Performs handle key ([event]), returning `true` on success.
 	replace Function of Boolean is handleKey(KeyEvent is event){
 		if({ !focusTarget:focused }, { return false; });
 		:followCursor: true;
@@ -343,6 +359,7 @@ Class of Widget is TextArea{
 		return false;
 	}
 
+	## Executes collect focus with [targets], [owners].
 	replace Function is collectFocus(Array of FocusTarget is targets, Array of Widget is owners){
 		targets:add(item: focusTarget);
 		owners:add(item: :);

@@ -1,5 +1,5 @@
 #! Package base:scrap
-#! Syntax highlighter for Markdown files (`.md`, `.markdown`), inheriting `Highlighter`.
+#! Syntax highlighter for Markdown files (`.md`, `.markdown`), inheriting [Highlighter].
 
 Class of Highlighter is HighlighterMarkdown{
 	replace [String] is namespace: ['base', 'wardrobe', 'highlighter'];
@@ -8,22 +8,27 @@ Class of Highlighter is HighlighterMarkdown{
 		['base', 'wardrobe', 'highlighter', Highlighter]
 	];
 
+	## Computes/returns language id (`String`).
 	replace Function of String is languageId(){
 		return 'markdown';
 	}
 
+	## Computes/returns display name (`String`).
 	replace Function of String is displayName(){
 		return 'Markdown';
 	}
 
+	## Returns a fresh copy of this [HighlighterMarkdown].
 	replace Function of Highlighter is clone(){
 		return HighlighterMarkdown() as Highlighter;
 	}
 
+	## Performs matches extension ([lowPath]), returning `true` on success.
 	replace Function of Boolean is matchesExtension(String is lowPath){
 		return endsWith(s: lowPath, suffix: '.md') || endsWith(s: lowPath, suffix: '.markdown');
 	}
 
+	## Executes paint line with [ctx], [theme], [x], [y], ....
 	replace Function is paintLine(DrawContext is ctx, SyntaxTheme is theme, Int is x, Int is y, String is lineStr, Int is fpx){
 		local Int is len: lineStr:length();
 		local Int is lead: 0;

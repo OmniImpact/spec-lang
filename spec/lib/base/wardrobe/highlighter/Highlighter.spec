@@ -1,5 +1,5 @@
 #! Package base:scrap
-#! Common interface and shared drawing/scanning helpers for pluggable syntax highlighters in `CodeEditorView`.
+#! Common interface and shared drawing/scanning helpers for pluggable syntax highlighters in [CodeEditorView].
 
 Class is Highlighter{
 	replace [String] is namespace: ['base', 'wardrobe', 'highlighter'];
@@ -21,6 +21,7 @@ Class is Highlighter{
 	Int is measureColPos: 0;
 	Int is measureResultX: 0;
 
+	## Destroys native/backing storage owned by this instance.
 	Function is destroy(){
 		if({ advTmpPtr != 0 }, {
 			Mem:free(ptr: advTmpPtr);
@@ -29,10 +30,12 @@ Class is Highlighter{
 		});
 	}
 
+	## Computes/returns language id (`String`).
 	Function of String is languageId(){
 		return 'plain';
 	}
 
+	## Computes/returns display name (`String`).
 	Function of String is displayName(){
 		return 'Plain Text';
 	}
@@ -42,10 +45,12 @@ Class is Highlighter{
 		return Highlighter();
 	}
 
+	## Performs matches extension ([lowPath]), returning `true` on success.
 	Function of Boolean is matchesExtension(String is lowPath){
 		return false;
 	}
 
+	## Performs ends with ([s], [suffix]), returning `true` on success.
 	Function of Boolean is endsWith(String is s, String is suffix){
 		local Int is sl: s:length();
 		local Int is fl: suffix:length();
@@ -53,18 +58,22 @@ Class is Highlighter{
 		return s:substring(start: sl - fl, end: sl) == suffix;
 	}
 
+	## Returns `true` when is alpha ([b]).
 	Function of Boolean is isAlpha(Int is b){
 		return (b >= 65 && b <= 90) || (b >= 97 && b <= 122) || b == 95;
 	}
 
+	## Returns `true` when is digit ([b]).
 	Function of Boolean is isDigit(Int is b){
 		return b >= 48 && b <= 57;
 	}
 
+	## Returns `true` when is ident char ([b]).
 	Function of Boolean is isIdentChar(Int is b){
 		return :isAlpha(b: b) || :isDigit(b: b);
 	}
 
+	## Computes/returns draw span (`Int`) from [ctx], [curX], [y], [seg], ....
 	Function of Int is drawSpan(
 		DrawContext is ctx,
 		Int is curX,
@@ -119,6 +128,7 @@ Class is Highlighter{
 		return curX + ctx:drawTextAdvance(x: curX, y: y, text: seg, color: color, pixelHeight: fpx, bold: bold, italic: italic, mono: monoMode);
 	}
 
+	## Executes paint line with [ctx], [theme], [x], [y], ....
 	Function is paintLine(DrawContext is ctx, SyntaxTheme is theme, Int is x, Int is y, String is lineStr, Int is fpx){
 		:drawSpan(ctx: ctx, curX: x, y: y, seg: lineStr, color: theme:textPrimary, fpx: fpx, bold: false, italic: false);
 	}

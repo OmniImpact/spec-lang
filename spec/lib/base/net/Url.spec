@@ -10,6 +10,7 @@ Class is Url{
 	String is path: '/';
 	String is query: '';
 
+	## Initializes a new [Url] instance with [scheme], [host], [port], [path], ....
 	replace Function is init(String is scheme: 'http', String is host: '', Int is port: 80, String is path: '/', String is query: ''){
 		:scheme: scheme;
 		:host: host;
@@ -126,6 +127,7 @@ Class is Url{
 		return Url:parse(raw: :scheme . '://' . :hostHeader() . baseDir . loc);
 	}
 
+	## Returns a string representation of this [Url].
 	replace Function of String is toString(){
 		return :scheme . '://' . :hostHeader() . :requestTarget();
 	}

@@ -14,6 +14,7 @@ Class of SelectDropdown is MenuDropdown{
 
 	String is title: 'Menu';
 
+	## Initializes a new [MenuDropdown] instance with [title], [items].
 	replace Function is init(
 		String is title: 'Menu',
 		Array of String is items: Array(),
@@ -27,6 +28,7 @@ Class of SelectDropdown is MenuDropdown{
 		:updatePopupHeight();
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		:updatePopupHeight();
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
@@ -47,6 +49,7 @@ Class of SelectDropdown is MenuDropdown{
 		return Size(width: c:clampW(w: tw + (padX * 2)), height: c:clampH(h: th + (padY * 2)));
 	}
 
+	## Handles the paint trigger callback with [ctx].
 	replace Function is onPaintTrigger(DrawContext is ctx){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Float is sf: :activeScale:factor * uiSf;

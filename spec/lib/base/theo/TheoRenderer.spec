@@ -18,17 +18,21 @@ Class is TheoRenderer{
 	Int is cursorStyle: 0;
 	String is cursorColor: '';
 
+	## Initializes a new [TheoRenderer] instance.
 	replace Function is init(){
 	}
 
+	## Executes enter alt screen mode.
 	Function is enterAltScreenMode(){
 		Output:consOut(text: enterAltScreen() . clearScreen() . hideCursor() . esc() . '[>11u' . esc() . '[?1003h' . esc() . '[?1006h');
 	}
 
+	## Executes exit alt screen mode.
 	Function is exitAltScreenMode(){
 		Output:consOut(text: esc() . '[?1006l' . esc() . '[?1003l' . esc() . '[<u' . Ansi:cursorStyle(style: 0) . resetCursorColor() . showCursor() . exitAltScreen());
 	}
 
+	## Sets cursor using [visible], [x], [y], [style], ....
 	Function is setCursor(Boolean is visible, Int is x: 0, Int is y: 0, Int is style: 0, String is color: ''){
 		:cursorVisible: visible;
 		:cursorX: x;

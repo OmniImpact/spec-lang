@@ -44,6 +44,7 @@ Class of Node is TextInput{
 	local Time is clock: Time();
 	UndoHistory is history: UndoHistory(maxSteps: 40);
 
+	## Initializes a new [TextInput] instance with [text], [placeholder], [suffix], [clearable], ....
 	replace Function is init(
 		String is text: '',
 		String is placeholder: '',
@@ -99,22 +100,27 @@ Class of Node is TextInput{
 		return s . :suffix;
 	}
 
+	## Returns `true` when has selection.
 	Function of Boolean is hasSelection(){
 		return :selAnchor != :cursor;
 	}
 
+	## Computes/returns sel start (`Int`).
 	Function of Int is selStart(){
 		return if({ :selAnchor < :cursor }, { :selAnchor }, { :cursor });
 	}
 
+	## Computes/returns sel end (`Int`).
 	Function of Int is selEnd(){
 		return if({ :selAnchor > :cursor }, { :selAnchor }, { :cursor });
 	}
 
+	## Executes clear selection.
 	Function is clearSelection(){
 		:selAnchor: :cursor;
 	}
 
+	## Executes select all.
 	Function is selectAll(){
 		:selAnchor: 0;
 		:cursor: :text:length();
@@ -126,8 +132,10 @@ Class of Node is TextInput{
 		:caretVisible: :caret:visibleBlink;
 	}
 
+	## Returns `true` if this node can accept keyboard focus.
 	replace Function of Boolean is canFocus(){ return :enabled; }
 
+	## Sets enabled using [next].
 	Function is setEnabled(Boolean is next){
 		if({ :enabled != next }, {
 			:enabled: next;
@@ -138,8 +146,10 @@ Class of Node is TextInput{
 			:markLayoutDirty();
 		});
 	}
+	## Returns `true` if this node currently holds keyboard focus.
 	replace Function of Boolean is isFocused(){ return :focused; }
 
+	## Updates keyboard focus state to [next].
 	replace Function is setFocused(Boolean is next){
 		if({ :focused != next }, {
 			:focused: next;
@@ -161,6 +171,7 @@ Class of Node is TextInput{
 		});
 	}
 
+	## Sets text using [next].
 	Function is setText(String is next){
 		local String is val: if({ :focused }, { :stripSuffix(s: next) }, { next });
 		:text: val;
@@ -196,9 +207,12 @@ Class of Node is TextInput{
 		:onChange(:text);
 	}
 
+	## Returns `true` when can undo.
 	Function of Boolean is canUndo(){ return :history:canUndo(); }
+	## Returns `true` when can redo.
 	Function of Boolean is canRedo(){ return :history:canRedo(); }
 
+	## Performs undo, returning `true` on success.
 	Function of Boolean is undo(){
 		if({ !:history:canUndo() }, { return false; });
 		local TextEditOp is op: :history:stepUndo();
@@ -211,6 +225,7 @@ Class of Node is TextInput{
 		return true;
 	}
 
+	## Performs redo, returning `true` on success.
 	Function of Boolean is redo(){
 		if({ !:history:canRedo() }, { return false; });
 		local TextEditOp is op: :history:stepRedo();
@@ -223,12 +238,14 @@ Class of Node is TextInput{
 		return true;
 	}
 
+	## Executes copy selection.
 	Function is copySelection(){
 		if({ !:hasSelection() }, { return; });
 		local String is sel: :text:substring(start: :selStart(), end: :selEnd());
 		if({ sel != '' }, { TextEditUtil:shared:writeClipboard(text: sel); });
 	}
 
+	## Executes cut selection.
 	Function is cutSelection(){
 		if({ !:hasSelection() }, { return; });
 		:copySelection();
@@ -236,6 +253,7 @@ Class of Node is TextInput{
 		:notifyEdited();
 	}
 
+	## Executes paste text.
 	Function is pasteText(){
 		local String is clip: TextEditUtil:shared:readClipboard();
 		if({ clip == '' }, { return; });
@@ -294,6 +312,7 @@ Class of Node is TextInput{
 		return best;
 	}
 
+	## Advances active animations to [nowMs], returning `true` while still animating.
 	replace Function of Boolean is stepAnimations(Int is nowMs){
 		local Boolean is baseActive: :anim:step(nowMs: nowMs);
 		local Boolean is blinkActive: :caret:stepBlink(nowMs: nowMs, active: :focused);
@@ -301,6 +320,7 @@ Class of Node is TextInput{
 		return baseActive || blinkActive;
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Int is ph: :fontPx();
@@ -314,6 +334,7 @@ Class of Node is TextInput{
 		return Size(width: c:clampW(w: w), height: c:clampH(h: h));
 	}
 
+	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Float is sf: :activeScale:factor * uiSf;
@@ -391,6 +412,7 @@ Class of Node is TextInput{
 		:resetCaretBlink();
 	}
 
+	## Handles the handle event callback with [ev].
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		if({ !:enabled }, { return false; });
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);

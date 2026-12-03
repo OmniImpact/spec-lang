@@ -65,6 +65,7 @@ Class is Cleo{
 	Int is prevTermH: 0;
 	Int is lastFrameW: 0;
 
+	## Initializes a new [Cleo] instance with [title], [titleColor].
 	replace Function is init(
 		String is title: '',
 		CleoColor is titleColor: CleoColor:default(),
@@ -143,6 +144,7 @@ Class is Cleo{
 		);
 	}
 
+	## Computes/returns create section (`CleoSection`) from [title], [titleColor], [titleBgColor], [titlePlacement], ....
 	Function of CleoSection is createSection(
 		String is title,
 		CleoColor is titleColor,
@@ -170,11 +172,13 @@ Class is Cleo{
 		return sec;
 	}
 
+	## Sets direct output using [enabled].
 	Function is setDirectOutput(Boolean is enabled){
 		:directOutput: enabled;
 		:directRef:set(index: 0, item: enabled);
 	}
 
+	## Computes/returns add section (`CleoSection`) from [title], [titleColor].
 	Function of CleoSection is addSection(
 		String is title: '',
 		CleoColor is titleColor: CleoColor:default(),
@@ -223,6 +227,7 @@ Class is Cleo{
 		return sid;
 	}
 
+	## Computes/returns add throbber (`Int`) from [text], [color].
 	Function of Int is addThrobber(String is text, CleoColor is color: CleoColor:default(), String is rightText: ''){
 		local Int is sid: 0;
 		Parallel:syncWith(lock: 77, action: {
@@ -232,6 +237,7 @@ Class is Cleo{
 		return sid;
 	}
 
+	## Computes/returns add shape throbber (`Int`) from [shape], [effect], [text], [color].
 	Function of Int is addShapeThrobber(ThrobberShape is shape: ThrobberShape:DOT, ThrobberEffect is effect: ThrobberEffect:BLINK, String is text: '', CleoColor is color: CleoColor:default(), Array of CleoColor is palette: Array(), String is rightText: ''){
 		local Int is sid: 0;
 		Parallel:syncWith(lock: 77, action: {
@@ -241,6 +247,7 @@ Class is Cleo{
 		return sid;
 	}
 
+	## Computes/returns add progress area (`Int`) from [text], [stage1Color].
 	Function of Int is addProgressArea(String is text: '', CleoColor is stage1Color: CleoColor:ansi(code: 252), CleoColor is stage2Color: CleoColor:ansi(code: 243), CleoColor is trackColor: CleoColor:ansi(code: 236), Boolean is showTwoStagePercent: true){
 		local Int is sid: 0;
 		Parallel:syncWith(lock: 77, action: {
@@ -250,6 +257,7 @@ Class is Cleo{
 		return sid;
 	}
 
+	## Computes/returns add image (`Int`) from [image].
 	Function of Int is addImage(CleoImage is image){
 		local Int is sid: 0;
 		Parallel:syncWith(lock: 77, action: {
@@ -259,6 +267,7 @@ Class is Cleo{
 		return sid;
 	}
 
+	## Executes update text with [index], [text], [rightText].
 	Function is updateText(Int is index, String is text, String is rightText: ''){
 		Parallel:syncWith(lock: 77, action: {
 			:defaultSection:updateText(index: index, text: text, rightText: rightText);
@@ -266,6 +275,7 @@ Class is Cleo{
 		if({ :running }, { :flush(); });
 	}
 
+	## Sets color using [index], [color].
 	Function is setColor(Int is index, CleoColor is color){
 		Parallel:syncWith(lock: 77, action: {
 			:defaultSection:setColor(index: index, color: color);
@@ -273,6 +283,7 @@ Class is Cleo{
 		if({ :running }, { :flush(); });
 	}
 
+	## Executes resolve slot with [index], [badge], [text], [color].
 	Function is resolveSlot(Int is index, String is badge, String is text, CleoColor is color: CleoColor:default(), String is rightText: ''){
 		Parallel:syncWith(lock: 77, action: {
 			:defaultSection:resolveSlot(index: index, badge: badge, text: text, color: color, rightText: rightText);
@@ -280,6 +291,7 @@ Class is Cleo{
 		if({ :running }, { :flush(); });
 	}
 
+	## Executes update progress with [index], [text], [stage1], [stage2], ....
 	Function is updateProgress(Int is index, String is text, Float is stage1, Float is stage2, String is rightText: ''){
 		Parallel:syncWith(lock: 77, action: {
 			:defaultSection:updateProgress(index: index, text: text, stage1: stage1, stage2: stage2, rightText: rightText);
@@ -287,6 +299,7 @@ Class is Cleo{
 		if({ :running }, { :flush(); });
 	}
 
+	## Executes update image with [index], [image].
 	Function is updateImage(Int is index, CleoImage is image){
 		Parallel:syncWith(lock: 77, action: {
 			:defaultSection:updateImage(index: index, image: image);
@@ -294,12 +307,14 @@ Class is Cleo{
 		if({ :running }, { :flush(); });
 	}
 
+	## Executes commit line unlocked with [text], [color].
 	Function is commitLineUnlocked(String is text, CleoColor is color: CleoColor:default()){
 		local String is styled: if({ color:isSet() }, { color:fgSeq() . text . Ansi:reset() }, { text });
 		:pendingCommits:add(item: styled);
 		:dirtyRef:set(index: 0, item: true);
 	}
 
+	## Executes commit slot unlocked with [section], [slotId].
 	Function is commitSlotUnlocked(CleoSection is section, Int is slotId){
 		if({ :directOutput }, { return; });
 		if({ !section:slotMap:has(key: slotId) }, { return; });
@@ -327,6 +342,7 @@ Class is Cleo{
 		:dirtyRef:set(index: 0, item: true);
 	}
 
+	## Executes commit line with [text], [color].
 	Function is commitLine(String is text, CleoColor is color: CleoColor:default()){
 		local String is styled: if({ color:isSet() }, { color:fgSeq() . text . Ansi:reset() }, { text });
 		Parallel:syncWith(lock: 77, action: {
@@ -365,6 +381,7 @@ Class is Cleo{
 		});
 	}
 
+	## Executes emit direct slot unlocked with [section], [slot].
 	Function is emitDirectSlotUnlocked(CleoSection is section, CleoSlot is slot){
 		:emitDirectTopUnlocked();
 		local Int is termW: Ansi:terminalWidth();
@@ -455,6 +472,7 @@ Class is Cleo{
 		:flush();
 	}
 
+	## Executes start with [scope].
 	Function is start(ThreadScope is scope){
 		local Boolean is isDirect: false;
 		Parallel:syncWith(lock: 77, action: {
@@ -501,6 +519,7 @@ Class is Cleo{
 		});
 	}
 
+	## Executes tick.
 	Function is tick(){
 		Parallel:syncWith(lock: 77, action: {
 			if({ !:running }, { return; });
@@ -510,6 +529,7 @@ Class is Cleo{
 		});
 	}
 
+	## Executes finish.
 	Function is finish(){
 		local Int is tid: -1;
 		Parallel:syncWith(lock: 77, action: {
@@ -555,6 +575,7 @@ Class is Cleo{
 		return lc . leftCap . fill . rst . styledTitle . lc . CleoText:repeatStr(s: fill, count: rem) . rightCap . rst;
 	}
 
+	## Computes/returns build header row (`String`) from [leftB], [rightB], [innerW], [titleText], ....
 	Function of String is buildHeaderRow(String is leftB, String is rightB, Int is innerW, String is titleText, CleoColor is tFg, CleoColor is tBg, CleoColor is secFg, CleoColor is secBg){
 		local CleoColor is effFg: if({ tFg:isSet() }, { tFg }, { secFg });
 		local CleoColor is effBg: if({ tBg:isSet() }, { tBg }, { secBg });
@@ -568,6 +589,7 @@ Class is Cleo{
 		return bc . leftB . brst . ' ' . styled . ' ' . bc . rightB . brst;
 	}
 
+	## Computes/returns build frame lines (`Array of String`).
 	Function of Array of String is buildFrameLines(){
 		local Int is termW: Ansi:terminalWidth();
 		local Int is totalW: :width:resolve(termWidth: termW, minCols: :minWidthCols, maxCols: :maxWidthCols);
@@ -667,10 +689,12 @@ Class is Cleo{
 		return lines;
 	}
 
+	## Executes mark dirty.
 	Function is markDirty(){
 		:dirtyRef:set(index: 0, item: true);
 	}
 
+	## Executes flush unlocked.
 	Function is flushUnlocked(){
 		if({ !:dirtyRef:get(index: 0, default: false) && :pendingCommits:length() == 0 }, { return; });
 		:dirtyRef:set(index: 0, item: false);
@@ -745,12 +769,14 @@ Class is Cleo{
 		Output:consOut(text: out);
 	}
 
+	## Executes flush.
 	Function is flush(){
 		Parallel:syncWith(lock: 77, action: {
 			:flushUnlocked();
 		});
 	}
 
+	## Executes flush final.
 	Function is flushFinal(){
 		Parallel:syncWith(lock: 77, action: {
 			:dirtyRef:set(index: 0, item: false);

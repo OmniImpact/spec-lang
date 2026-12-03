@@ -17,6 +17,7 @@ Class is SvgShape{
 	Int is strokeColor: 0;
 	Float is strokeWidth: 1.5;
 
+	## Initializes a new [SvgShape] instance with [xs].
 	replace Function is init(
 		Array of Float is xs: Array(),
 		Array of Float is ys: Array(),

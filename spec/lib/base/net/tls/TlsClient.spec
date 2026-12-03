@@ -36,6 +36,7 @@ Class is TlsClient{
 	local List of Byte is rxBuf;
 	local Int is rxPos: 0;
 
+	## Initializes a new [TlsClient] instance.
 	replace Function is init(){
 		local [Byte] is emptyRx;
 		:rxBuf: emptyRx;
@@ -49,6 +50,7 @@ Class is TlsClient{
 	local Array of Int is sAppIv: Array();
 	local Int is sAppSeq: 0;
 
+	## Returns `true` when is connected.
 	Function of Boolean is isConnected(){
 		return :connected;
 	}
@@ -580,6 +582,7 @@ Class is TlsClient{
 		return ok;
 	}
 
+	## Performs send string impl ([text]), returning `true` on success.
 	Function of Boolean is sendStringImpl(String is text){
 		if({ !:connected }, {
 			:setFail(kind: TlsError:NOT_CONNECTED, msg: 'TLS client not connected');
@@ -655,6 +658,7 @@ Class is TlsClient{
 		return out:toString();
 	}
 
+	## Executes close.
 	Function is close(){
 		:connected: false;
 		:sock:close();

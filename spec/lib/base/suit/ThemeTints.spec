@@ -15,6 +15,7 @@ Class is ThemeTints{
 	FillStyle is hint: SolidFill(colorA: Color(r: 210, g: 194, b: 228)) as FillStyle;
 	FillStyle is passive: SolidFill(colorA: Color(r: 186, g: 208, b: 232)) as FillStyle;
 
+	## Initializes a new [ThemeTints] instance with [positive].
 	replace Function is init(
 		FillStyle is positive: SolidFill(colorA: Color(r: 186, g: 222, b: 194)) as FillStyle,
 		FillStyle is negative: SolidFill(colorA: Color(r: 230, g: 186, b: 186)) as FillStyle,

@@ -1,5 +1,5 @@
 #! Package base:scrap
-#! Syntax highlighter for SQL queries and scripts (`.sql`), inheriting `Highlighter`.
+#! Syntax highlighter for SQL queries and scripts (`.sql`), inheriting [Highlighter].
 
 Class of Highlighter is HighlighterSql{
 	replace [String] is namespace: ['base', 'wardrobe', 'highlighter'];
@@ -10,18 +10,22 @@ Class of Highlighter is HighlighterSql{
 
 	String is keywords: ' ADD ALL ALTER AND ANY AS ASC AUTHORIZATION BACKUP BEGIN BETWEEN BREAK BROWSE BULK BY CASCADE CASE CHECK CHECKPOINT CLOSE CLUSTERED COALESCE COLLATE COLUMN COMMIT COMPUTE CONSTRAINT CONTAINS CONTINUE CONVERT CREATE CROSS CURRENT CURRENT_DATE CURRENT_TIME CURRENT_TIMESTAMP CURRENT_USER CURSOR DATABASE DBCC DEALLOCATE DECLARE DEFAULT DELETE DENY DESC DISK DISTINCT DISTRIBUTED DOUBLE DROP DUMP ELSE END ERRLVL ESCAPE EXCEPT EXEC EXECUTE EXISTS EXIT EXTERNAL FETCH FILE FILLFACTOR FOR FOREIGN FREETEXT FROM FULL FUNCTION GOTO GRANT GROUP HAVING HOLDLOCK IDENTITY IF IN INDEX INNER INSERT INTERSECT INTO IS JOIN KEY KILL LEFT LIKE LINENO LOAD MERGE NATIONAL NOCHECK NONCLUSTERED NOT NULL NULLIF OF OFF OFFSETS ON OPEN OPENDATASOURCE OPENQUERY OPENROWSET OPENXML OPTION OR ORDER OUTER OVER PERCENT PIVOT PLAN PRECISION PRIMARY PRINT PROC PROCEDURE PUBLIC RAISERROR READ READTEXT RECONFIGURE REFERENCES REPLICATION RESTORE RESTRICT RETURN REVERT REVOKE RIGHT ROLLBACK ROWCOUNT ROWGUIDCOL RULE SAVE SCHEMA SECURITYAUDIT SELECT SEMANTICKEYPHRASETABLE SEMANTICSIMILARITYDETAILSTABLE SEMANTICSIMILARITYTABLE SESSION_USER SET SETUSER SHUTDOWN SOME STATISTICS SYSTEM_USER TABLE TABLESAMPLE TEXTSIZE THEN TO TOP TRAN TRANSACTION TRIGGER TRUNCATE TRY_CONVERT TSEQUAL UNION UNIQUE UNPIVOT UPDATE UPDATETEXT USE USER VALUES VARYING VIEW WAITFOR WHEN WHERE WHILE WITH WITHIN GROUP WRITETEXT TRUE FALSE ';
 
+	## Computes/returns language id (`String`).
 	replace Function of String is languageId(){
 		return 'sql';
 	}
 
+	## Computes/returns display name (`String`).
 	replace Function of String is displayName(){
 		return 'SQL';
 	}
 
+	## Returns a fresh copy of this [HighlighterSql].
 	replace Function of Highlighter is clone(){
 		return HighlighterSql() as Highlighter;
 	}
 
+	## Performs matches extension ([lowPath]), returning `true` on success.
 	replace Function of Boolean is matchesExtension(String is lowPath){
 		return endsWith(s: lowPath, suffix: '.sql');
 	}
@@ -30,6 +34,7 @@ Class of Highlighter is HighlighterSql{
 		return b == 123 || b == 125 || b == 91 || b == 93 || b == 40 || b == 41 || b == 58 || b == 59 || b == 44 || b == 46;
 	}
 
+	## Executes paint line with [ctx], [theme], [x], [y], ....
 	replace Function is paintLine(DrawContext is ctx, SyntaxTheme is theme, Int is x, Int is y, String is lineStr, Int is fpx){
 		local Int is len: lineStr:length();
 		local Int is i: 0;

@@ -18,14 +18,17 @@ Class is Widget{
 	SignalBag is signalBag: SignalBag();
 	Boolean is suppressSync: false;
 
+	## Applies [theme] styling tokens to this node and its subtree.
 	Function is applyTheme(TheoTheme is theme){
 		:activeTheme: theme;
 	}
 
+	## Executes bind dirty with [cb].
 	Function is bindDirty(Function is cb){
 		:dirtyListeners: Array([cb]);
 	}
 
+	## Executes invalidate.
 	Function is invalidate(){
 		if({ dirtyListeners:length() > 0 }, {
 			local Function is fn: dirtyListeners:get(index: 0);
@@ -33,24 +36,34 @@ Class is Widget{
 		});
 	}
 
+	## Computes/returns measure width (`Int`) from [maxW].
 	Function of Int is measureWidth(Int is maxW){ maxW }
 
+	## Computes/returns measure height (`Int`) from [maxW], [maxH].
 	Function of Int is measureHeight(Int is maxW, Int is maxH){ 1 }
 
+	## Computes/returns scroll offset y (`Int`).
 	Function of Int is scrollOffsetY(){ 0 }
 
+	## Computes/returns scroll content h (`Int`).
 	Function of Int is scrollContentH(){ 0 }
 
+	## Computes/returns scroll viewport h (`Int`).
 	Function of Int is scrollViewportH(){ boxH }
 
+	## Computes/returns scroll offset x (`Int`).
 	Function of Int is scrollOffsetX(){ 0 }
 
+	## Computes/returns scroll content w (`Int`).
 	Function of Int is scrollContentW(){ 0 }
 
+	## Computes/returns scroll viewport w (`Int`).
 	Function of Int is scrollViewportW(){ boxW }
 
+	## Computes/returns flex weight (`Float`).
 	Function of Float is flexWeight(){ 0.0 }
 
+	## Executes layout with [x], [y], [w], [h].
 	Function is layout(Int is x, Int is y, Int is w, Int is h){
 		:boxX: x;
 		:boxY: y;
@@ -58,36 +71,46 @@ Class is Widget{
 		:boxH: h;
 	}
 
+	## Executes paint with [buf], [renderer].
 	Function is paint(TheoBuffer is buf, TheoRenderer is renderer){
 		return;
 	}
 
+	## Performs contains point ([x], [y]), returning `true` on success.
 	Function of Boolean is containsPoint(Int is x, Int is y){ x >= boxX && x < boxX + boxW && y >= boxY && y < boxY + boxH }
 
+	## Performs handle mouse ([event]), returning `true` on success.
 	Function of Boolean is handleMouse(MouseEvent is event){ false }
 
+	## Performs handle key ([event]), returning `true` on success.
 	Function of Boolean is handleKey(KeyEvent is event){ false }
 
+	## Executes collect focus with [targets], [owners].
 	Function is collectFocus(Array of FocusTarget is targets, Array of Widget is owners){
 		return;
 	}
 
+	## Executes track binding with [slot], [emitter], [collector].
 	Function is trackBinding(String is slot, Emitter is emitter, Collector is collector){
 		signalBag:track(slot: slot, emitter: emitter, collector: collector);
 	}
 
+	## Executes dispose bindings.
 	Function is disposeBindings(){
 		signalBag:clear();
 	}
 
+	## Executes run muted with [action].
 	Function is runMuted(Function is action){
 		:suppressSync: true;
 		action();
 		:suppressSync: false;
 	}
 
+	## Returns `true` when is muted.
 	Function of Boolean is isMuted(){ suppressSync }
 
+	## Releases native/retained resources owned by this instance.
 	Function is dispose(){
 		disposeBindings();
 	}

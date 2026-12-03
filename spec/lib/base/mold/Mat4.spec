@@ -36,6 +36,7 @@ Class is Mat4{
 		Mem:storeF64(ptr: :data, byteOffset: 120, val: 1.0);
 	}
 
+	## Destroys native/backing storage owned by this instance.
 	Function is destroy(){
 		if({ :data != 0 }, {
 			Mem:free(ptr: :data);

@@ -1,5 +1,5 @@
 #! Package base:scrap
-#! Horizontal or vertical line primitive (`Node` and inline `draw` helper) for dividers, bar caps, and rules.
+#! Horizontal or vertical line primitive ([Node] and inline `draw` helper) for dividers, bar caps, and rules.
 
 Class of Node is Line{
 	replace [String] is namespace: ['base', 'scrap'];
@@ -21,6 +21,7 @@ Class of Node is Line{
 	Int is secondaryColor: 0;
 	StrokeStyle is style: StrokeStyle:SINGLE;
 
+	## Initializes a new [Line] instance with [orientation], [lengthPt], [thicknessPt], [color], ....
 	replace Function is init(
 		Int is orientation: 0,
 		Float is lengthPt: 0.0,
@@ -82,6 +83,7 @@ Class of Node is Line{
 		return if({ t < 1 }, { 1 }, { t });
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Int is th: :effThicknessPx();
@@ -100,6 +102,7 @@ Class of Node is Line{
 		return Size(width: c:clampW(w: th), height: c:clampH(h: len));
 	}
 
+	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
 		if({ :bounds:width <= 0 || :bounds:height <= 0 }, { return; });
 		local Int is col: if({ :color != 0 }, {

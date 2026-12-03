@@ -22,6 +22,7 @@ Class is FillStyleParams{
 	Float is tintShiftDeg: 0.0;
 	Float is saturationShift: 0.0;
 
+	## Initializes a new [FillStyleParams] instance with [bounds], [colorA].
 	replace Function is init(
 		GradientBounds is bounds: GradientBounds:INSCRIBE,
 		Color is colorA: Color(r: 40, g: 44, b: 56),

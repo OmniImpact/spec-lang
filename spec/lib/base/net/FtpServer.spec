@@ -1,6 +1,6 @@
 #! Package base:net
 #! RFC 959 FTP server supporting control commands, PASV data channel,
-#! root-directory jail, and concurrent sessions over `ThreadScope`.
+#! root-directory jail, and concurrent sessions over [ThreadScope].
 
 Class is FtpServer{
 	replace [String] is namespace: ['base', 'net'];
@@ -24,6 +24,7 @@ Class is FtpServer{
 	local Boolean is running: false;
 	local Int is clientTimeoutMs: 15000;
 
+	## Initializes a new [FtpServer] instance with [rootDir], [pasvHost], [timeoutMs].
 	replace Function is init(String is rootDir: '.', String is pasvHost: '127.0.0.1', Int is timeoutMs: 15000){
 		:listener: Socket:init();
 		:rootDir: rootDir;
@@ -50,10 +51,12 @@ Class is FtpServer{
 		return true;
 	}
 
+	## Computes/returns local port (`Int`).
 	Function of Int is localPort(){
 		return :listener:localPort();
 	}
 
+	## Executes stop.
 	Function is stop(){
 		:running: false;
 		:listener:close();

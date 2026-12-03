@@ -29,6 +29,7 @@ Class of Node is TabContainer{
 
 	local Rect is contentBounds: Rect();
 
+	## Initializes a new [TabContainer] instance with [titles].
 	replace Function is init(
 		Array of String is titles: Array(),
 		Array of Node is pages: Array(),
@@ -61,6 +62,7 @@ Class of Node is TabContainer{
 			axis: barAxis,
 			draggable: draggable,
 			closable: closable,
+			useBackgroundSurface: useBackgroundSurface,
 			onSelect: local Function(Int is idx){
 				:selectTab(idx: idx);
 			},
@@ -119,16 +121,19 @@ Class of Node is TabContainer{
 		});
 	}
 
+	## Sets edge using [edge].
 	Function is setEdge(TabEdge is edge){
 		:edge: edge;
 		:syncBarEdge();
 		:markLayoutDirty();
 	}
 
+	## Returns `true` when is tab enabled ([idx]).
 	Function of Boolean is isTabEnabled(Int is idx){
 		return :tabBar:isTabEnabled(idx: idx);
 	}
 
+	## Sets tab enabled using [idx], [enabled].
 	Function is setTabEnabled(Int is idx, Boolean is enabled){
 		:tabBar:setTabEnabled(idx: idx, enabled: enabled);
 		if({ !enabled && :selectedIndex == idx }, {
@@ -143,6 +148,7 @@ Class of Node is TabContainer{
 		});
 	}
 
+	## Sets tabs using [titles], [selectedIndex].
 	Function is setTabs(Array of String is titles, Int is selectedIndex: -1){
 		:tabBar:tabs: titles;
 		if({ selectedIndex >= 0 && selectedIndex < titles:length() }, {
@@ -156,6 +162,26 @@ Class of Node is TabContainer{
 		:markLayoutDirty();
 	}
 
+	## Replaces all tab titles and page nodes, updating visibility for [selectedIndex].
+	Function is setPages(Array of String is titles, Array of Node is pages, Int is selectedIndex: -1){
+		:children:clear();
+		:addChild(child: :tabBar);
+		:pages: Array();
+		local Int is sel: selectedIndex;
+		if({ sel >= pages:length() }, { sel: pages:length() - 1; });
+		if({ sel < 0 && pages:length() > 0 }, { sel: 0; });
+		local Int is i: 0;
+		while({ i < pages:length() }, {
+			local Node is p: pages:get(index: i);
+			p:visible: i == sel;
+			:pages:add(item: p);
+			:addChild(child: p);
+			i: i + 1;
+		});
+		:setTabs(titles: titles, selectedIndex: sel);
+	}
+
+	## Executes select tab with [idx].
 	Function is selectTab(Int is idx){
 		local Int is maxCount: if({ :pages:length() == 1 }, { :tabBar:tabs:length() }, { :pages:length() });
 		if({ idx < 0 || idx >= maxCount || !:tabBar:isTabEnabled(idx: idx) }, { return; });
@@ -179,6 +205,7 @@ Class of Node is TabContainer{
 		return :px(pt: pt * :activeTheme:sizes:uiScaleFactor);
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		:syncBarEdge();
 		local Size is bsz: :tabBar:measure(c: Constraints(minW: 0, maxW: c:maxW, minH: 0, maxH: c:maxH));
@@ -214,6 +241,7 @@ Class of Node is TabContainer{
 		return Size(width: c:clampW(w: totalW), height: c:clampH(h: totalH));
 	}
 
+	## Arranges this node and its children inside [bounds].
 	replace Function is onArrange(Rect is bounds){
 		:syncBarEdge();
 		local Size is bsz: :tabBar:measure(c: Constraints(minW: 0, maxW: bounds:width, minH: 0, maxH: bounds:height));
@@ -254,6 +282,7 @@ Class of Node is TabContainer{
 		});
 	}
 
+	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
 		local Float is sf: :activeScale:factor * :activeTheme:sizes:uiScaleFactor;
 		local Material is surf: if({ :useBackgroundSurface }, { :activeTheme:background }, { :activeTheme:surface });

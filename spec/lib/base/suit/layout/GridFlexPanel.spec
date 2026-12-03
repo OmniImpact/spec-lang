@@ -15,6 +15,7 @@ Class is GridFlexPanel{
 	Boolean is flex: true;
 	Boolean is visible: true;
 
+	## Initializes a new [GridFlexPanel] instance with [child].
 	replace Function is init(
 		Node is child: Node(),
 		Float is sizePt: 0.0,

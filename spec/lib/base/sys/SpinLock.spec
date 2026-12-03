@@ -13,6 +13,7 @@ Class is SpinLock{
 
 	local Int is state: 0;
 
+	## Initializes a new [SpinLock] instance.
 	replace Function is init(){
 	}
 

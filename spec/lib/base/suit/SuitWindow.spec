@@ -21,6 +21,7 @@ Class is SuitWindow{
 	Window is native: Window();
 	Int is evBufAddr: 0;
 
+	## Initializes a new [SuitWindow] instance with [title], [width], [height], [decorated], ....
 	replace Function is init(String is title: 'Suit', Int is width: 800, Int is height: 600, Boolean is decorated: true, Boolean is useVulkan: false){
 		:title: title;
 		:width: width;
@@ -34,10 +35,12 @@ Class is SuitWindow{
 		return native:open(title: title, width: width, height: height, decorated: decorated, useVulkan: useVulkan);
 	}
 
+	## Computes/returns native display handle (`Int`).
 	Function of Int is nativeDisplayHandle(){
 		return native:nativeDisplayHandle();
 	}
 
+	## Computes/returns native surface handle (`Int`).
 	Function of Int is nativeSurfaceHandle(){
 		return native:nativeSurfaceHandle();
 	}
@@ -92,13 +95,21 @@ Class is SuitWindow{
 		return native:scaleFactor();
 	}
 
+	## Computes/returns pointer x (`Int`).
 	Function of Int is pointerX(){ return native:pointerX(); }
+	## Computes/returns pointer y (`Int`).
 	Function of Int is pointerY(){ return native:pointerY(); }
+	## Performs poll click, returning `true` on success.
 	Function of Boolean is pollClick(){ return native:pollClick(); }
+	## Computes/returns click x (`Int`).
 	Function of Int is clickX(){ return native:clickX(); }
+	## Computes/returns click y (`Int`).
 	Function of Int is clickY(){ return native:clickY(); }
+	## Performs poll right click, returning `true` on success.
 	Function of Boolean is pollRightClick(){ return native:pollRightClick(); }
+	## Computes/returns right click x (`Int`).
 	Function of Int is rightClickX(){ return native:rightClickX(); }
+	## Computes/returns right click y (`Int`).
 	Function of Int is rightClickY(){ return native:rightClickY(); }
 
 	held Array of Function is eventBuilders: Array([
@@ -116,7 +127,7 @@ Class is SuitWindow{
 		local Function of InputEvent(Int is a, Int is _b, Int is _c, Int is _d){ InputEvent:KeyFocus(focused: a != 0) }
 	]);
 
-	## Pops the next raw input event as an `InputEvent` variant (`InputEvent:None` when empty),
+	## Pops the next raw input event as an [InputEvent] variant (`InputEvent:None` when empty),
 	## covering all pointer buttons (left/right/middle/side/extra), pointer motion, scroll axes,
 	## keys (press/release), UTF-8 chars, touch events, and enter/focus events.
 	Function of InputEvent is pollEvent(){
@@ -135,30 +146,50 @@ Class is SuitWindow{
 		) as InputEvent;
 	}
 
+	## Destroys native/backing storage owned by this instance.
 	Function is destroy(){
 		if({ evBufAddr != 0 }, {
 			Mem:free(ptr: evBufAddr);
 			evBufAddr: 0;
 		});
 	}
+	## Computes/returns poll scroll y (`Int`).
 	Function of Int is pollScrollY(){ return native:pollScrollY(); }
+	## Computes/returns poll scroll x (`Int`).
 	Function of Int is pollScrollX(){ return native:pollScrollX(); }
+	## Performs pointer down, returning `true` on success.
 	Function of Boolean is pointerDown(){ return native:pointerDown(); }
+	## Sets title using [title].
 	Function is setTitle(String is title){ native:setTitle(title: title); }
+	## Computes/returns next char (`Int`).
 	Function of Int is nextChar(){ return native:nextChar(); }
+	## Computes/returns mods (`Int`).
 	Function of Int is mods(){ return native:mods(); }
+	## Sets cursor using [kind].
 	Function is setCursor(Int is kind){ native:setCursor(kind: kind); }
+	## Sets min size using [minW], [minH].
 	Function is setMinSize(Int is minW, Int is minH){ native:setMinSize(minW: minW, minH: minH); }
+	## Sets app id using [appId].
 	Function is setAppId(String is appId){ native:setAppId(appId: appId); }
+	## Sets icon using [pixelsAddr], [width], [height].
 	Function is setIcon(Int is pixelsAddr, Int is width, Int is height){ native:setIcon(pixelsAddr: pixelsAddr, width: width, height: height); }
+	## Sets clipboard using [text].
 	Function is setClipboard(String is text){ native:setClipboard(text: text); }
+	## Returns clipboard.
 	Function of String is getClipboard(){ return native:getClipboard(); }
+	## Sets intercept close using [enabled].
 	Function is setInterceptClose(Boolean is enabled){ native:setInterceptClose(enabled: enabled); }
+	## Performs consume close requested, returning `true` on success.
 	Function of Boolean is consumeCloseRequested(){ return native:consumeCloseRequested(); }
+	## Computes/returns screen width (`Int`).
 	Function of Int is screenWidth(){ return native:screenWidth(); }
+	## Computes/returns screen height (`Int`).
 	Function of Int is screenHeight(){ return native:screenHeight(); }
+	## Sets size using [width], [height].
 	Function is setSize(Int is width, Int is height){ native:setSize(width: width, height: height); }
+	## Executes center.
 	Function is center(){ native:center(); }
+	## Executes maximize.
 	Function is maximize(){ native:maximize(); }
 
 	## Returns `true` when the host OS provides an OS-level menu bar (e.g. macOS).
@@ -167,8 +198,11 @@ Class is SuitWindow{
 	## Returns `true` when the host OS provides an OS-level menu bar (e.g. macOS).
 	Function of Boolean is supportsOsMenuBar(){ return native:supportsOsMenuBar(); }
 
+	## Performs menu begin ([appTitle]), returning `true` on success.
 	Function of Boolean is menuBegin(String is appTitle: ''){ return native:menuBegin(appTitle: appTitle); }
+	## Computes/returns menu add menu (`Int`) from [title].
 	Function of Int is menuAddMenu(String is title){ return native:menuAddMenu(title: title); }
+	## Computes/returns menu add item (`Int`) from [parentMenuHandle], [itemUid], [label], [kind], ....
 	Function of Int is menuAddItem(
 		Int is parentMenuHandle,
 		Int is itemUid,
@@ -194,10 +228,13 @@ Class is SuitWindow{
 			hasSubmenu: hasSubmenu
 		);
 	}
+	## Performs menu update item ([itemUid], [label], [checked], [enabled]), returning `true` on success.
 	Function of Boolean is menuUpdateItem(Int is itemUid, String is label, Boolean is checked, Boolean is enabled){
 		return native:menuUpdateItem(itemUid: itemUid, label: label, checked: checked, enabled: enabled);
 	}
+	## Performs menu commit, returning `true` on success.
 	Function of Boolean is menuCommit(){ return native:menuCommit(); }
+	## Computes/returns poll menu action (`Int`).
 	Function of Int is pollMenuAction(){ return native:pollMenuAction(); }
 
 	## Presents [canvas] pixels to the window surface.

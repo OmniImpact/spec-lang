@@ -1,11 +1,20 @@
 # `base:unicode`
 
-Unicode codepoint classification, case folding, and UTF-8 helpers backing [`String`](../core/String.spec).
+Unicode Character Database (UCD) classification, General Category lookup, and case-mapping over 21-bit code points.
 
-> Related guides: [Strings (`base:core`)](../core/README.md) · [Regex (`base:regex`)](../regex/README.md) · [Symbol Guides (`DOCS.md`)](DOCS.md)
+## Overview
 
----
+[Unicode](Unicode.spec) provides code-point predicates (`isWhitespace`, `isDigit`, `isUpper`, `isLower`, `isLetter`, `isControl`, `isCombiningMark`), General Category tags (`category(cp:)` returning `'Lu'`, `'Ll'`, `'Nd'`, etc.), and case transforms (`toLowerCodePoint`, `toUpperCodePoint`, `foldCodePoint`) backing `base:core:String`.
 
-## Key Types
+## Example
 
-- [`Unicode`](Unicode.spec) — Codepoint properties (alphabetic, numeric, whitespace, uppercase/lowercase) and UTF-8 decoding/encoding helpers.
+```spec
+merge [[String]] is using: [
+	['base', 'unicode', Unicode]
+];
+
+local Unicode is uni: Unicode();
+local Boolean is isAlpha: uni:isLetter(cp: 955); # 'λ' -> true
+local String is cat: uni:category(cp: 955); # 'Ll'
+local Int is upperA: uni:toUpperCodePoint(cp: 97); # 65 ('A')
+```

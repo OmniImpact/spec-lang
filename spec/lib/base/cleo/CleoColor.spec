@@ -14,15 +14,18 @@ Class is CleoColor{
 	Int is g: 0;
 	Int is b: 0;
 
+	## Initializes a new [CleoColor] instance.
 	replace Function is init(){
 	}
 
+	## Computes/returns default (`CleoColor`).
 	Function of CleoColor is default(){
 		local CleoColor is c: CleoColor:init();
 		c:kind: 0;
 		return c;
 	}
 
+	## Computes/returns ansi (`CleoColor`) from [code].
 	Function of CleoColor is ansi(Int is code){
 		local CleoColor is c: CleoColor:init();
 		c:kind: 1;
@@ -30,6 +33,7 @@ Class is CleoColor{
 		return c;
 	}
 
+	## Computes/returns rgb (`CleoColor`) from [r], [g], [b].
 	Function of CleoColor is rgb(Int is r, Int is g, Int is b){
 		local CleoColor is c: CleoColor:init();
 		c:kind: 2;
@@ -39,10 +43,12 @@ Class is CleoColor{
 		return c;
 	}
 
+	## Returns `true` when is set.
 	Function of Boolean is isSet(){
 		return :kind != 0;
 	}
 
+	## Computes/returns fg seq (`String`).
 	Function of String is fgSeq(){
 		if({ :kind == 1 }, {
 			return Ansi:fg256(code: :code);
@@ -53,6 +59,7 @@ Class is CleoColor{
 		return '';
 	}
 
+	## Computes/returns bg seq (`String`).
 	Function of String is bgSeq(){
 		if({ :kind == 1 }, {
 			return Ansi:bg256(code: :code);

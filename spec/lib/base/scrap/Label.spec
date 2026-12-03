@@ -20,6 +20,7 @@ Class of Node is Label{
 	Boolean is wrap: false;
 	Float is maxWidthPt: 0.0;
 
+	## Initializes a new [Label] instance with [text], [sizeMultiplier], [bold], [muted], ....
 	replace Function is init(
 		String is text: '',
 		Float is sizeMultiplier: 1.0,
@@ -41,6 +42,7 @@ Class of Node is Label{
 		:pointerTransparent: true;
 	}
 
+	## Sets text using [next].
 	Function is setText(String is next){
 		if({ :text != next }, {
 			:text: next;
@@ -84,37 +86,54 @@ Class of Node is Label{
 	local Function of Array of String is wrapLines(Int is maxPx, Int is ph){
 		local Array of String is lines: Array();
 		if({ :text == '' }, { return lines; });
+		local String is lf: String:fromCodePoint(code: 10);
+		local String is crlf: String:fromCodePoint(code: 13) . lf;
+		local Array of String is paras: :text:sReplaceAll(search: crlf, replacement: lf):split(delimiter: lf);
 		if({ maxPx <= 0 }, {
-			lines:add(item: :text);
+			local Int is pi: 0;
+			while({ pi < paras:length() }, {
+				lines:add(item: paras:get(index: pi));
+				pi: pi + 1;
+			});
 			return lines;
 		});
 		local Boolean is b: :effectiveBold();
 		local Boolean is it: :effectiveItalic();
 		local Boolean is mo: :effectiveMono();
-		local Array of String is words: :text:split(delimiter: ' ');
-		local String is cur: '';
-		local Int is i: 0;
-		while({ i < words:length() }, {
-			local String is w: words:get(index: i);
-			if({ cur == '' }, {
-				cur: w;
+		local Int is pi: 0;
+		while({ pi < paras:length() }, {
+			local String is para: paras:get(index: pi);
+			if({ para == '' }, {
+				lines:add(item: '');
 			}, {
-				local String is cand: cur . ' ' . w;
-				local Int is cw: DrawContext:measureWidth(text: cand, pixelHeight: ph, bold: b, italic: it, mono: mo);
-				if({ cw <= maxPx }, {
-					cur: cand;
-				}, {
-					lines:add(item: cur);
-					cur: w;
+				local Array of String is words: para:split(delimiter: ' ');
+				local String is cur: '';
+				local Int is i: 0;
+				while({ i < words:length() }, {
+					local String is w: words:get(index: i);
+					if({ cur == '' }, {
+						cur: w;
+					}, {
+						local String is cand: cur . ' ' . w;
+						local Int is cw: DrawContext:measureWidth(text: cand, pixelHeight: ph, bold: b, italic: it, mono: mo);
+						if({ cw <= maxPx }, {
+							cur: cand;
+						}, {
+							lines:add(item: cur);
+							cur: w;
+						});
+					});
+					i: i + 1;
 				});
+				if({ cur != '' }, { lines:add(item: cur); });
 			});
-			i: i + 1;
+			pi: pi + 1;
 		});
-		if({ cur != '' }, { lines:add(item: cur); });
 		if({ lines:length() == 0 }, { lines:add(item: :text); });
 		return lines;
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Int is ph: :pixelHeight();
 		local Int is lineH: DrawContext:measureHeight(pixelHeight: ph);
@@ -139,6 +158,7 @@ Class of Node is Label{
 		return Size(width: c:clampW(w: w), height: c:clampH(h: lineH));
 	}
 
+	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
 		if({ :text == '' }, { return; });
 		if({ :useTextStyle && !:muted }, {

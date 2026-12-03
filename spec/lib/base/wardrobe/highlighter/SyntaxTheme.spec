@@ -20,6 +20,7 @@ Class is SyntaxTheme{
 	Int is synPunct: -10526881;
 	Int is synHeading: -13611010;
 
+	## Computes/returns from suit2 theme (`SyntaxTheme`) from [t].
 	held Function of SyntaxTheme is fromSuit2Theme(Theme is t){
 		local SyntaxTheme is out: SyntaxTheme();
 		local Color is fg: t:foreground:background:fill:baseColorA();

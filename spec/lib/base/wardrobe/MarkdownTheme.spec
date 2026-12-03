@@ -30,6 +30,7 @@ Class is MarkdownTheme{
 	Int is ruleColor: 0;
 	Int is quoteBarColor: 0;
 
+	## Initializes a new [MarkdownTheme] instance with [h1Scale], [h2Scale], [h3Scale], [h4Scale], ....
 	replace Function is init(
 		Float is h1Scale: 1.75,
 		Float is h2Scale: 1.45,

@@ -16,6 +16,7 @@ Class is SuitCanvas{
 	Int is pixelsPtr: 0;
 	Int is byteSize: 0;
 
+	## Initializes a new [SuitCanvas] instance with [width], [height].
 	replace Function is init(Int is width: 800, Int is height: 600){
 		resize(width: width, height: height);
 	}
@@ -105,6 +106,7 @@ Class is SuitCanvas{
 		});
 	}
 
+	## Destroys native/backing storage owned by this instance.
 	Function is destroy(){
 		:dispose();
 	}

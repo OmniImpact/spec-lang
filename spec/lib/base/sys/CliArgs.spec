@@ -90,6 +90,7 @@ Class is CliArgs{
 		return args;
 	}
 
+	## Computes/returns raw args from globals (`Array of String`).
 	Function of Array of String is rawArgsFromGlobals(){
 		local Int is argc: Mem:tlsGetI64(slot: 12);
 		local Int is av: Mem:tlsGetI64(slot: 13);

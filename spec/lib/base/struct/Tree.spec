@@ -13,28 +13,34 @@ Class is Tree of T{
 
 	local Array of TreeNode of T is rootSlot: Array();
 
+	## Initializes a new [Tree] instance.
 	replace Function is init(){
 		:rootSlot: Array();
 	}
 
+	## Initializes a new [Tree] instance with [rootValue].
 	replace Function is init(T is rootValue){
 		:rootSlot: Array();
 		:rootSlot:add(item: TreeNode(value: rootValue));
 	}
 
+	## Returns `true` when is empty.
 	Function of Boolean is isEmpty(){ :rootSlot:length() == 0 }
 
+	## Returns root for [default].
 	Function of TreeNode of T is getRoot(TreeNode of T is default){
 		if({ :rootSlot:length() == 0 }, { return default; });
 		return :rootSlot:get(index: 0, default: default);
 	}
 
+	## Sets root using [node].
 	Function is setRoot(TreeNode of T is node){
 		node:clearParent();
 		:rootSlot:clear();
 		:rootSlot:add(item: node);
 	}
 
+	## Executes clear.
 	Function is clear(){
 		:rootSlot:clear();
 	}

@@ -2,7 +2,7 @@
 #! The String type: full Unicode support layered on top of Str (`Buf -> Str -> String`).
 ##
 ## String inherits the fast byte/ASCII and UTF-8 validation/sanitization methods
-## from `Str` (`Buf -> Str -> String`), and adds full Unicode code-point decoding,
+## from [Str] (`Buf -> Str -> String`), and adds full Unicode code-point decoding,
 ## encoding (`fromCodePoint`), Unicode case conversion (`toLower`/`toUpper`), and
 ## lazy sparse checkpoint indexing (`K = 32` runes at `SpecBuf` offset 40) for
 ## bounded-O(1) character/rune operations (`runeCount`, `runeAt`, `codePointAtRune`,
@@ -301,7 +301,7 @@ Class of Str is String{
 		return res;
 	}
 
-	## Lowercase copy of this string (uses `Str`'s fast ASCII path when all bytes
+	## Lowercase copy of this string (uses [Str]'s fast ASCII path when all bytes
 	## are `< 128`, or maps Unicode case when non-ASCII bytes are present).
 	replace Function of String is toLower(){
 		local Int is addr: Mem:objToAddr(obj: :);
@@ -371,7 +371,7 @@ Class of Str is String{
 		return out;
 	}
 
-	## Uppercase copy of this string (uses `Str`'s fast ASCII path when all bytes
+	## Uppercase copy of this string (uses [Str]'s fast ASCII path when all bytes
 	## are `< 128`, or maps Unicode case when non-ASCII bytes are present).
 	replace Function of String is toUpper(){
 		local Int is addr: Mem:objToAddr(obj: :);

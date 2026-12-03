@@ -18,6 +18,7 @@ Class is FillPropSpec{
 	Boolean is advanced: false;
 	Array of String is options: Array();
 
+	## Initializes a new [FillPropSpec] instance with [key], [label], [kind], [minVal], ....
 	replace Function is init(
 		String is key: '',
 		String is label: '',

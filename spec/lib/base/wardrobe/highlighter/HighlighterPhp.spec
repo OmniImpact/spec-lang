@@ -1,5 +1,5 @@
 #! Package base:scrap
-#! Syntax highlighter for PHP source files (`.php`, `.phtml`), inheriting `CodeHighlighter`.
+#! Syntax highlighter for PHP source files (`.php`, `.phtml`), inheriting [CodeHighlighter].
 
 Class of CodeHighlighter is HighlighterPhp{
 	replace [String] is namespace: ['base', 'wardrobe', 'highlighter'];
@@ -8,6 +8,7 @@ Class of CodeHighlighter is HighlighterPhp{
 		['base', 'wardrobe', 'highlighter', CodeHighlighter]
 	];
 
+	## Initializes a new [HighlighterPhp] instance.
 	replace Function is init(){
 		:langId: 'php';
 		:langDisplay: 'PHP';

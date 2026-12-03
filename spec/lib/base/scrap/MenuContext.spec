@@ -28,6 +28,7 @@ Class of Node is MenuContext{
 	local Boolean is suppressNextRelease: false;
 	local MenuBar is helper: MenuBar(useOsMenuBar: false, drawChrome: false);
 
+	## Initializes a new [MenuContext] instance.
 	replace Function is init(){
 		:isOpen: false;
 		:isClosing: false;
@@ -113,19 +114,23 @@ Class of Node is MenuContext{
 		:anim:offsetY:animateTo(target: -3.0, durationMs: 100);
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		return Size(width: c:clampW(w: 0), height: c:clampH(h: 0));
 	}
 
+	## Arranges this node and its children inside [bounds].
 	replace Function is onArrange(Rect is bounds){
 		local Int is _noop: 0;
 	}
 
+	## Advances active animations to [nowMs], returning `true` while still animating.
 	replace Function of Boolean is stepAnimations(Int is nowMs){
 		if({ !:visible }, { return false; });
 		return :anim:step(nowMs: nowMs);
 	}
 
+	## Executes paint overlay with [ctx].
 	replace Function is paintOverlay(DrawContext is ctx){
 		:registerShared();
 		if({ !:visible || (!:isOpen && !:isClosing) }, { return; });
@@ -141,10 +146,12 @@ Class of Node is MenuContext{
 		ctx:popVisual();
 	}
 
+	## Returns `true` when has open overlay.
 	replace Function of Boolean is hasOpenOverlay(){
 		return :visible && :isOpen;
 	}
 
+	## Processes overlay input [ev] and returns `true` if handled.
 	replace Function of Boolean is onOverlayEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 		if({ !:visible || !:isOpen }, {

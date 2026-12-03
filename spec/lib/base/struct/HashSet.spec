@@ -20,6 +20,7 @@ Class is HashSet of T{
 	local Array of T is keysBuf: Array();
 	local T is zeroKey;
 
+	## Initializes a new [HashSet] instance.
 	replace Function is init(){
 		:nbuckets: 16;
 		:buckets: Mem:alloc(bytes: :nbuckets * 8);
@@ -36,6 +37,7 @@ Class is HashSet of T{
 		:keysBuf: Array();
 	}
 
+	## Destroys native/backing storage owned by this instance.
 	Function is destroy(){
 		if({ :buckets != 0 }, {
 			Mem:free(ptr: :buckets);
@@ -154,10 +156,13 @@ Class is HashSet of T{
 		return idx;
 	}
 
+	## Computes/returns length (`Int`).
 	Function of Int is length(){ :len }
 
+	## Returns `true` when is empty.
 	Function of Boolean is isEmpty(){ :len == 0 }
 
+	## Executes clear.
 	Function is clear(){
 		local Int is bi: 0;
 		while({ bi < :nbuckets }, {

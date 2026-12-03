@@ -1,5 +1,5 @@
 #! Package base:scrap
-#! Syntax highlighter for CSS stylesheets (`.css`), inheriting `Highlighter`.
+#! Syntax highlighter for CSS stylesheets (`.css`), inheriting [Highlighter].
 
 Class of Highlighter is HighlighterCss{
 	replace [String] is namespace: ['base', 'wardrobe', 'highlighter'];
@@ -10,18 +10,22 @@ Class of Highlighter is HighlighterCss{
 
 	String is valueKeywords: ' auto block both center collapse contain cover fixed flex grid hidden inherit initial inline inline-block inline-flex italic left none normal nowrap pointer relative repeat right round scroll solid space-between space-around static sticky transparent underline uppercase lowercase ';
 
+	## Computes/returns language id (`String`).
 	replace Function of String is languageId(){
 		return 'css';
 	}
 
+	## Computes/returns display name (`String`).
 	replace Function of String is displayName(){
 		return 'CSS';
 	}
 
+	## Returns a fresh copy of this [HighlighterCss].
 	replace Function of Highlighter is clone(){
 		return HighlighterCss() as Highlighter;
 	}
 
+	## Performs matches extension ([lowPath]), returning `true` on success.
 	replace Function of Boolean is matchesExtension(String is lowPath){
 		return endsWith(s: lowPath, suffix: '.css');
 	}
@@ -42,6 +46,7 @@ Class of Highlighter is HighlighterCss{
 		return b == 123 || b == 125 || b == 91 || b == 93 || b == 40 || b == 41 || b == 58 || b == 59 || b == 44 || b == 46;
 	}
 
+	## Executes paint line with [ctx], [theme], [x], [y], ....
 	replace Function is paintLine(DrawContext is ctx, SyntaxTheme is theme, Int is x, Int is y, String is lineStr, Int is fpx){
 		local Int is len: lineStr:length();
 		local Int is i: 0;

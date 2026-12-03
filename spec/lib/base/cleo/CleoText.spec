@@ -8,6 +8,7 @@ Class is CleoText{
 		['base', 'sys', as Ansi()]
 	];
 
+	## Computes/returns repeat str (`String`) from [s], [count].
 	Function of String is repeatStr(String is s, Int is count){
 		if({ count <= 0 || s == '' }, { return ''; });
 		local String is out: '';
@@ -17,6 +18,7 @@ Class is CleoText{
 		return out;
 	}
 
+	## Computes/returns utf8 seq len (`Int`) from [b0].
 	Function of Int is utf8SeqLen(Int is b0){
 		return match(when: [
 			{ b0 < 128 }:  { 1 },
@@ -26,6 +28,7 @@ Class is CleoText{
 		]);
 	}
 
+	## Computes/returns char display width (`Int`) from [s], [idx], [len].
 	Function of Int is charDisplayWidth(String is s, Int is idx, Int is len){
 		local Int is b0: s:byteAt(index: idx, default: 0);
 		if({ b0 < 32 || b0 == 127 }, { return 0; });
@@ -64,6 +67,7 @@ Class is CleoText{
 		return 1;
 	}
 
+	## Computes/returns display width (`Int`) from [text].
 	Function of Int is displayWidth(String is text){
 		local Int is len: text:length();
 		local Int is i: 0;
@@ -89,6 +93,7 @@ Class is CleoText{
 		return cols;
 	}
 
+	## Computes/returns truncate (`String`) from [text], [maxCols].
 	Function of String is truncate(String is text, Int is maxCols){
 		if({ maxCols <= 0 }, { return ''; });
 		local Int is total: :displayWidth(text: text);
@@ -272,6 +277,7 @@ Class is CleoText{
 		return out;
 	}
 
+	## Computes/returns pad right (`String`) from [text], [width].
 	Function of String is padRight(String is text, Int is width){
 		local String is fitted: :truncate(text: text, maxCols: width);
 		local Int is w: :displayWidth(text: fitted);

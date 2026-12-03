@@ -119,16 +119,19 @@ Class is UdpSocket{
 		return UdpPacket:init(data: payload, host: peerHost, port: peerPort, length: n);
 	}
 
+	## Performs poll ([mode], [timeoutMs]), returning `true` on success.
 	Function of Boolean is poll(Int is mode: 1, Int is timeoutMs: 0){
 		if({ :isClosed }, { return false; });
 		return Socket:rawPoll(fd: :descriptor, mode: mode, timeoutMs: timeoutMs) == 1;
 	}
 
+	## Sets timeout using [timeoutMs].
 	Function of Boolean is setTimeout(Int is timeoutMs){
 		if({ :isClosed }, { return false; });
 		return Socket:rawSetTimeout(fd: :descriptor, timeoutMs: timeoutMs) == 0;
 	}
 
+	## Executes close.
 	Function is close(){
 		if({ !:isClosed }, {
 			Socket:rawClose(fd: :descriptor);
@@ -137,6 +140,7 @@ Class is UdpSocket{
 		});
 	}
 
+	## Returns `true` when is open.
 	Function of Boolean is isOpen(){
 		return !:isClosed;
 	}

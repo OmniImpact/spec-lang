@@ -23,6 +23,7 @@ Class of TextArea is CodeTextArea{
 		highlighter:computeStates(lines: lines);
 	}
 
+	## Initializes a new [CodeTextArea] instance with [value], [filePath], [language], [syntaxTheme].
 	replace Function is init(
 		String is value: '',
 		String is filePath: '',
@@ -42,6 +43,7 @@ Class of TextArea is CodeTextArea{
 		syncLanguage(filePath: filePath);
 	}
 
+	## Executes bind file path with [filePath].
 	Function is bindFilePath(TextEmitter is filePath){
 		syncLanguage(filePath: filePath:current());
 		trackBinding(slot: 'filePath', emitter: filePath, collector: filePath:collect(onEmit: local Function(String is nextPath){
@@ -50,6 +52,7 @@ Class of TextArea is CodeTextArea{
 		}));
 	}
 
+	## Computes/returns from emitters (`CodeTextArea`) from [value], [filePath], [language], [syntaxTheme].
 	held Function of CodeTextArea is fromEmitters(
 		TextEmitter is value,
 		TextEmitter is filePath,
@@ -73,11 +76,13 @@ Class of TextArea is CodeTextArea{
 		return ed;
 	}
 
+	## Sets file path using [filePath].
 	Function is setFilePath(String is filePath){
 		syncLanguage(filePath: filePath);
 		invalidate();
 	}
 
+	## Sets language using [nextLanguage].
 	Function is setLanguage(String is nextLanguage){
 		:language: nextLanguage;
 		highlighter:language: nextLanguage;
@@ -85,10 +90,12 @@ Class of TextArea is CodeTextArea{
 		invalidate();
 	}
 
+	## Handles the lines changed callback.
 	replace Function is onLinesChanged(){
 		highlighter:computeStates(lines: lines);
 	}
 
+	## Executes paint line with [buf], [y], [lineIndex], [rawLine], ....
 	replace Function is paintLine(TheoBuffer is buf, Int is y, Int is lineIndex, String is rawLine, Int is scrollX){
 		local SyntaxTheme is effTheme: if({ hasCustomSyntaxTheme }, { syntaxTheme }, { activeTheme:syntaxTheme });
 		highlighter:paintLine(

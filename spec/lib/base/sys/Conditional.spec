@@ -59,7 +59,7 @@ Class is Conditional{
 		base:sysinternal:Conditional:branch(check: { return cond; }, then: else);
 	}
 
-	## Runs [body]; if it unwinds with a `SpecError`, runs [guard] with that
+	## Runs [body]; if it unwinds with a [SpecError], runs [guard] with that
 	## error and yields the guard's value instead. The guard may re-raise.
 	##
 	## Both regions lower INLINE in the calling frame (ControlFlowCallLowerer):
@@ -70,7 +70,7 @@ Class is Conditional{
 	## exists only so the bare call resolves.
 	##
 	## @param body: The zero-parameter region whose value is the result.
-	## @param guard: The one-parameter `SpecError` region yielding the
+	## @param guard: The one-parameter [SpecError] region yielding the
 	##   fallback value.
 	Function of Any is try(Function is body, Function of Any is guard){
 	}

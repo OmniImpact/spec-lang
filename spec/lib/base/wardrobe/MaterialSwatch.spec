@@ -16,6 +16,7 @@ Class of Node is MaterialSwatch{
 	Float is minWidthPt: 150.0;
 	Float is minHeightPt: 110.0;
 
+	## Initializes a new [MaterialSwatch] instance with [material].
 	replace Function is init(
 		Material is material: Material(),
 		Boolean is textPreview: false,
@@ -28,6 +29,7 @@ Class of Node is MaterialSwatch{
 		:minHeightPt: minHeightPt;
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Int is w: :px(pt: :minWidthPt * uiSf);
@@ -35,6 +37,7 @@ Class of Node is MaterialSwatch{
 		return Size(width: c:clampW(w: w), height: c:clampH(h: h));
 	}
 
+	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Float is sf: :activeScale:factor * uiSf;

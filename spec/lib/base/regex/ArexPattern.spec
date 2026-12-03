@@ -62,6 +62,7 @@ Class is ArexPattern{
 	local Boolean is hasBackref: false;
 	local Str is compileError: '';
 
+	## Initializes a new [ArexPattern] instance.
 	replace Function is init(){
 		:ops: Array();
 		:arg1s: Array();
@@ -106,6 +107,7 @@ Class is ArexPattern{
 		return compiled;
 	}
 
+	## Executes configure and compile with [pattern], [flags], [enableLookaround], [enableBackreference].
 	Function is configureAndCompile(
 		Str is pattern,
 		Str is flags,
@@ -1345,6 +1347,7 @@ Class is ArexPattern{
 		result(matched);
 	}
 
+	## Executes r equals sync with [input], [result].
 	Function is rEqualsSync(Str is input, Function is result){
 		local Array of Int is units: Array();
 		local Array of Int is byteOffsets: Array();
@@ -1354,6 +1357,7 @@ Class is ArexPattern{
 		result(matched);
 	}
 
+	## Executes r starts with sync with [input], [result].
 	Function is rStartsWithSync(Str is input, Function is result){
 		local Array of Int is units: Array();
 		local Array of Int is byteOffsets: Array();
@@ -1363,6 +1367,7 @@ Class is ArexPattern{
 		result(matched);
 	}
 
+	## Executes r ends with sync with [input], [result].
 	Function is rEndsWithSync(Str is input, Function is result){
 		local Array of Int is units: Array();
 		local Array of Int is byteOffsets: Array();
@@ -1372,6 +1377,7 @@ Class is ArexPattern{
 		result(matched);
 	}
 
+	## Executes r find sync with [input], [result].
 	Function is rFindSync(Str is input, Function is result){
 		local Array of Int is units: Array();
 		local Array of Int is byteOffsets: Array();
@@ -1389,6 +1395,7 @@ Class is ArexPattern{
 		result(found, matchedText, start, end);
 	}
 
+	## Executes r captures sync with [input], [result].
 	Function is rCapturesSync(Str is input, Function is result){
 		local Array of Int is units: Array();
 		local Array of Int is byteOffsets: Array();
@@ -1412,6 +1419,7 @@ Class is ArexPattern{
 		result(found, groups);
 	}
 
+	## Executes r count sync with [input], [result].
 	Function is rCountSync(Str is input, Function is result){
 		local Array of Int is units: Array();
 		local Array of Int is byteOffsets: Array();
@@ -1439,6 +1447,7 @@ Class is ArexPattern{
 		result(total);
 	}
 
+	## Executes r find all sync with [input], [result].
 	Function is rFindAllSync(Str is input, Function is result){
 		local Array of Int is units: Array();
 		local Array of Int is byteOffsets: Array();
@@ -1466,6 +1475,7 @@ Class is ArexPattern{
 		result(matches);
 	}
 
+	## Executes r split sync with [input], [result], [limit].
 	Function is rSplitSync(Str is input, Function is result, Int is limit: -1){
 		local Array of Int is units: Array();
 		local Array of Int is byteOffsets: Array();
@@ -1510,6 +1520,7 @@ Class is ArexPattern{
 		result(parts);
 	}
 
+	## Executes r replace str sync with [input], [replacement], [all], [result].
 	Function is rReplaceStrSync(Str is input, Str is replacement, Boolean is all, Function is result){
 		local Array of Int is units: Array();
 		local Array of Int is byteOffsets: Array();
@@ -1549,6 +1560,7 @@ Class is ArexPattern{
 		result(out);
 	}
 
+	## Executes r replace fn sync with [input], [replacer], [all], [result].
 	Function is rReplaceFnSync(Str is input, Function is replacer, Boolean is all, Function is result){
 		local Array of Int is units: Array();
 		local Array of Int is byteOffsets: Array();
@@ -1600,72 +1612,84 @@ Class is ArexPattern{
 		});
 	}
 
+	## Executes r equals with [input], [result].
 	Function is rEquals(Str is input, Function is result){
 		ThreadScope:dispatch(task: local Function(){
 			:rEqualsSync(input: input, result: result);
 		});
 	}
 
+	## Executes r starts with with [input], [result].
 	Function is rStartsWith(Str is input, Function is result){
 		ThreadScope:dispatch(task: local Function(){
 			:rStartsWithSync(input: input, result: result);
 		});
 	}
 
+	## Executes r ends with with [input], [result].
 	Function is rEndsWith(Str is input, Function is result){
 		ThreadScope:dispatch(task: local Function(){
 			:rEndsWithSync(input: input, result: result);
 		});
 	}
 
+	## Executes r find with [input], [result].
 	Function is rFind(Str is input, Function is result){
 		ThreadScope:dispatch(task: local Function(){
 			:rFindSync(input: input, result: result);
 		});
 	}
 
+	## Executes r captures with [input], [result].
 	Function is rCaptures(Str is input, Function is result){
 		ThreadScope:dispatch(task: local Function(){
 			:rCapturesSync(input: input, result: result);
 		});
 	}
 
+	## Executes r count with [input], [result].
 	Function is rCount(Str is input, Function is result){
 		ThreadScope:dispatch(task: local Function(){
 			:rCountSync(input: input, result: result);
 		});
 	}
 
+	## Executes r find all with [input], [result].
 	Function is rFindAll(Str is input, Function is result){
 		ThreadScope:dispatch(task: local Function(){
 			:rFindAllSync(input: input, result: result);
 		});
 	}
 
+	## Executes r split with [input], [result], [limit].
 	Function is rSplit(Str is input, Function is result, Int is limit: -1){
 		ThreadScope:dispatch(task: local Function(){
 			:rSplitSync(input: input, result: result, limit: limit);
 		});
 	}
 
+	## Executes r replace with [input], [replacement], [result].
 	Function is rReplace(Str is input, Str is replacement, Function is result){
 		ThreadScope:dispatch(task: local Function(){
 			:rReplaceStrSync(input: input, replacement: replacement, all: false, result: result);
 		});
 	}
 
+	## Executes r replace with with [input], [replacer], [result].
 	Function is rReplaceWith(Str is input, Function of Str is replacer, Function is result){
 		ThreadScope:dispatch(task: local Function(){
 			:rReplaceFnSync(input: input, replacer: replacer, all: false, result: result);
 		});
 	}
 
+	## Executes r replace all with [input], [replacement], [result].
 	Function is rReplaceAll(Str is input, Str is replacement, Function is result){
 		ThreadScope:dispatch(task: local Function(){
 			:rReplaceStrSync(input: input, replacement: replacement, all: true, result: result);
 		});
 	}
 
+	## Executes r replace all with with [input], [replacer], [result].
 	Function is rReplaceAllWith(Str is input, Function of Str is replacer, Function is result){
 		ThreadScope:dispatch(task: local Function(){
 			:rReplaceFnSync(input: input, replacer: replacer, all: true, result: result);

@@ -1,5 +1,5 @@
 #! Package base:scrap
-#! Drop zone wrapper (`Node`) that highlights when a [Draggable] hovers during a drag and fires [onDrop] on release.
+#! Drop zone wrapper ([Node]) that highlights when a [Draggable] hovers during a drag and fires [onDrop] on release.
 
 Class of Node is DropTarget{
 	replace [String] is namespace: ['base', 'scrap'];
@@ -15,6 +15,7 @@ Class of Node is DropTarget{
 	Function is onDrop: local Function(String is _payload){};
 	Boolean is dragHover: false;
 
+	## Initializes a new [DropTarget] instance with [child].
 	replace Function is init(
 		Node is child: Node(),
 		Function is onDrop: local Function(String is _payload){},
@@ -27,15 +28,18 @@ Class of Node is DropTarget{
 		:addChild(child: child);
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Size is cs: :child:measure(c: c);
 		return Size(width: c:clampW(w: cs:width), height: c:clampH(h: cs:height));
 	}
 
+	## Arranges this node and its children inside [bounds].
 	replace Function is onArrange(Rect is bounds){
 		:child:arrange(bounds: bounds);
 	}
 
+	## Executes paint with [ctx].
 	replace Function is paint(DrawContext is ctx){
 		if({ !:visible }, { return; });
 		local Int is i: 0;
@@ -52,6 +56,7 @@ Class of Node is DropTarget{
 		});
 	}
 
+	## Processes overlay input [ev] and returns `true` if handled.
 	replace Function of Boolean is onOverlayEvent(InputEvent is ev){
 		if({ !:visible }, { return false; });
 		local Int is i: :children:length() - 1;

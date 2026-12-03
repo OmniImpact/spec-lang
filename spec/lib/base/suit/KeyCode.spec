@@ -21,6 +21,7 @@ Class is KeyCode{
 	held Int is PAGE_UP: 1007;
 	held Int is PAGE_DOWN: 1008;
 
+	## Returns `true` when is enter ([key]).
 	held Function of Boolean is isEnter(Int is key){
 		return key == KeyCode:ENTER || key == KeyCode:LINE_FEED;
 	}

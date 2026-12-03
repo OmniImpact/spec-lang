@@ -11,12 +11,14 @@ Class is TheoScreen{
 	Array of Frame is stack: Array();
 	Array of Function is dirtyHooks: Array();
 
+	## Initializes a new [TheoScreen] instance with [root].
 	replace Function is init(Frame is root){
 		:stack: Array();
 		:dirtyHooks: Array();
 		push(frame: root);
 	}
 
+	## Executes bind dirty with [cb].
 	Function is bindDirty(Function is cb){
 		:dirtyHooks: Array([cb]);
 		stack:each(action: local Function(Frame is f){
@@ -24,6 +26,7 @@ Class is TheoScreen{
 		});
 	}
 
+	## Executes mark dirty.
 	Function is markDirty(){
 		if({ dirtyHooks:length() > 0 }, {
 			local Function is fn: dirtyHooks:get(index: 0);
@@ -31,8 +34,10 @@ Class is TheoScreen{
 		});
 	}
 
+	## Computes/returns current (`Frame`).
 	Function of Frame is current(){ stack:get(index: stack:length() - 1) }
 
+	## Executes push with [frame].
 	Function is push(Frame is frame){
 		if({ stack:length() > 0 }, {
 			current():onPause();
@@ -45,6 +50,7 @@ Class is TheoScreen{
 		markDirty();
 	}
 
+	## Executes pop.
 	Function is pop(){
 		if({ stack:length() <= 1 }, { return; });
 		local Int is topIdx: stack:length() - 1;
@@ -55,6 +61,7 @@ Class is TheoScreen{
 		markDirty();
 	}
 
+	## Executes replace with [frame].
 	Function is replace(Frame is frame){
 		if({ stack:length() > 0 }, {
 			local Int is topIdx: stack:length() - 1;

@@ -55,6 +55,7 @@ Class of Node is ColorSelector{
 	local Float is cachedInBw: -1.0;
 	local Int is cachedInBorder: 0;
 
+	## Initializes a new [ColorSelector] instance with [color].
 	replace Function is init(
 		Color is color: Color(r: 100, g: 180, b: 255),
 		Color is currentColor: Color(r: 100, g: 180, b: 255),
@@ -123,6 +124,7 @@ Class of Node is ColorSelector{
 		return 0;
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		if({ :linear }, {
 			local Int is barCount: if({ :showAlpha }, { 4 }, { 3 });
@@ -893,6 +895,7 @@ Class of Node is ColorSelector{
 		});
 	}
 
+	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
 		if({ :bounds:width <= 0 || :bounds:height <= 0 }, { return; });
 		if({ :linear }, {
@@ -1023,6 +1026,7 @@ Class of Node is ColorSelector{
 		return false;
 	}
 
+	## Handles the handle event callback with [ev].
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 		if({ pe:kind == 2 && pe:isLeftButton() && pe:pressed && :containsPoint(x: pe:x, y: pe:y) }, {

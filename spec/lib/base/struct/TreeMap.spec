@@ -21,6 +21,7 @@ Class is TreeMap of K to V{
 	local K is zeroKey;
 	local V is zeroVal;
 
+	## Initializes a new [TreeMap] instance.
 	replace Function is init(){
 		:cap: 16;
 		:nodes: Mem:alloc(bytes: :cap * 40);
@@ -32,6 +33,7 @@ Class is TreeMap of K to V{
 		:valsBuf: Array();
 	}
 
+	## Destroys native/backing storage owned by this instance.
 	Function is destroy(){
 		if({ :nodes != 0 }, {
 			Mem:free(ptr: :nodes);
@@ -348,10 +350,13 @@ Class is TreeMap of K to V{
 		return -1;
 	}
 
+	## Computes/returns length (`Int`).
 	Function of Int is length(){ :len }
 
+	## Returns `true` when is empty.
 	Function of Boolean is isEmpty(){ :len == 0 }
 
+	## Executes clear.
 	Function is clear(){
 		:keysBuf:clear();
 		:valsBuf:clear();

@@ -26,6 +26,7 @@ Class is Arex{
 	local Function is errorHandler: local Function(SpecError of RegexError is _err){};
 	local Boolean is hasErrorHandler: false;
 
+	## Initializes a new [Arex] instance.
 	replace Function is init(){
 		:defaultFlags: '';
 		:lookaroundEnabled: false;
@@ -514,7 +515,7 @@ Class is Arex{
 		});
 	}
 
-	## Replaces the first match of [pattern] in [input] with [replacement] and invokes [result] with the resulting `Str`.
+	## Replaces the first match of [pattern] in [input] with [replacement] and invokes [result] with the resulting [Str].
 	Function is rReplace(Str is input, Str is pattern, Str is replacement, Function is result){
 		local Str is effFlags: :defaultFlags;
 		local Boolean is la: :lookaroundEnabled;
@@ -527,7 +528,7 @@ Class is Arex{
 		});
 	}
 
-	## Replaces the first match of [pattern] in [input] with [replacement] and invokes [result] with the resulting `Str`.
+	## Replaces the first match of [pattern] in [input] with [replacement] and invokes [result] with the resulting [Str].
 	Function is rReplace(String is input, String is pattern, String is replacement, Function is result){
 		local Str is effFlags: :defaultFlags;
 		local Boolean is la: :lookaroundEnabled;
@@ -594,7 +595,7 @@ Class is Arex{
 		});
 	}
 
-	## Replaces all non-overlapping matches of [pattern] in [input] with [replacement] and invokes [result] with the resulting `Str`.
+	## Replaces all non-overlapping matches of [pattern] in [input] with [replacement] and invokes [result] with the resulting [Str].
 	Function is rReplaceAll(Str is input, Str is pattern, Str is replacement, Function is result){
 		local Str is effFlags: :defaultFlags;
 		local Boolean is la: :lookaroundEnabled;
@@ -607,7 +608,7 @@ Class is Arex{
 		});
 	}
 
-	## Replaces all non-overlapping matches of [pattern] in [input] with [replacement] and invokes [result] with the resulting `Str`.
+	## Replaces all non-overlapping matches of [pattern] in [input] with [replacement] and invokes [result] with the resulting [Str].
 	Function is rReplaceAll(String is input, String is pattern, String is replacement, Function is result){
 		local Str is effFlags: :defaultFlags;
 		local Boolean is la: :lookaroundEnabled;

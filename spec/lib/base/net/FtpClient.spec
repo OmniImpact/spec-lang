@@ -15,6 +15,7 @@ Class is FtpClient{
 	local Int is timeoutMs: 10000;
 	local String is lastReply: '';
 
+	## Initializes a new [FtpClient] instance with [timeoutMs].
 	replace Function is init(Int is timeoutMs: 10000){
 		:ctrl: Socket:init();
 		:timeoutMs: timeoutMs;
@@ -45,6 +46,7 @@ Class is FtpClient{
 		return parts:get(index: 4, default: '0'):parseInt(default: 0) * 256 + parts:get(index: 5, default: '0'):parseInt(default: 0);
 	}
 
+	## Performs connect ([host], [port]), returning `true` on success.
 	Function of Boolean is connect(String is host, Int is port: 21){
 		:host: host;
 		local Boolean is err: false;
@@ -55,6 +57,7 @@ Class is FtpClient{
 		return greet:startsWith(prefix: '220');
 	}
 
+	## Performs login ([username], [password]), returning `true` on success.
 	Function of Boolean is login(String is username, String is password: ''){
 		local String is r1: :sendCmd(cmd: 'USER ' . username);
 		if({ r1:startsWith(prefix: '230') }, { return true; });
@@ -63,18 +66,22 @@ Class is FtpClient{
 		return r2:startsWith(prefix: '230');
 	}
 
+	## Computes/returns pwd (`String`).
 	Function of String is pwd(){
 		return :sendCmd(cmd: 'PWD');
 	}
 
+	## Performs cwd ([dir]), returning `true` on success.
 	Function of Boolean is cwd(String is dir){
 		return :sendCmd(cmd: 'CWD ' . dir):startsWith(prefix: '250');
 	}
 
+	## Performs delete ([path]), returning `true` on success.
 	Function of Boolean is delete(String is path){
 		return :sendCmd(cmd: 'DELE ' . path):startsWith(prefix: '250');
 	}
 
+	## Performs upload ([remotePath], [content]), returning `true` on success.
 	Function of Boolean is upload(String is remotePath, String is content){
 		local Int is dp: :openPasvPort();
 		if({ dp <= 0 }, { return false; });
@@ -88,6 +95,7 @@ Class is FtpClient{
 		return r2:startsWith(prefix: '226');
 	}
 
+	## Computes/returns download (`String`) from [remotePath].
 	Function of String is download(String is remotePath){
 		local Int is dp: :openPasvPort();
 		if({ dp <= 0 }, { return ''; });
@@ -109,6 +117,7 @@ Class is FtpClient{
 		return out;
 	}
 
+	## Computes/returns list (`String`) from [path].
 	Function of String is list(String is path: ''){
 		local Int is dp: :openPasvPort();
 		if({ dp <= 0 }, { return ''; });
@@ -131,6 +140,7 @@ Class is FtpClient{
 		return out;
 	}
 
+	## Executes quit.
 	Function is quit(){
 		if({ :ctrl:isOpen() }, {
 			:sendCmd(cmd: 'QUIT');
@@ -138,5 +148,6 @@ Class is FtpClient{
 		});
 	}
 
+	## Returns last reply.
 	Function of String is getLastReply(){ :lastReply }
 }

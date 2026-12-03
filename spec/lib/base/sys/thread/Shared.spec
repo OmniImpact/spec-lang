@@ -16,6 +16,7 @@ Class is Shared of T{
 	local Int is ownerTid: 0;
 	local Int is lockDepth: 0;
 
+	## Initializes a new [Shared] instance with [value].
 	replace Function is init(T is value){
 		:value: value;
 		:mutex: Thread:mutexCreate();
@@ -23,6 +24,7 @@ Class is Shared of T{
 		:lockDepth: 0;
 	}
 
+	## Destroys native/backing storage owned by this instance.
 	Function is destroy(){
 		if({ :mutex != 0 }, {
 			Thread:mutexDestroy(handle: :mutex);

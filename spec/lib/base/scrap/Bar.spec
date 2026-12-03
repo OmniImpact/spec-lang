@@ -26,6 +26,7 @@ Class of Node is Bar{
 	local Flex is leftRow: Flex(axis: Axis:HORIZONTAL, crossAlign: Align:CENTER, gapPt: 6.0);
 	local Flex is rightRow: Flex(axis: Axis:HORIZONTAL, crossAlign: Align:CENTER, gapPt: 6.0);
 
+	## Initializes a new [Bar] instance with [leftText], [centerText], [rightText], [leftWidgets].
 	replace Function is init(
 		String is leftText: '',
 		String is centerText: '',
@@ -65,8 +66,11 @@ Class of Node is Bar{
 		:addChild(child: :rightRow);
 	}
 
+	## Sets left text using [next].
 	Function is setLeftText(String is next){ :leftText: next; }
+	## Sets center text using [next].
 	Function is setCenterText(String is next){ :centerText: next; }
+	## Sets right text using [next].
 	Function is setRightText(String is next){ :rightText: next; }
 
 	local Function of Int is barH(){
@@ -77,6 +81,7 @@ Class of Node is Bar{
 		return if({ baseH < 22 }, { 22 }, { baseH });
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Int is padX: :px(pt: :activeTheme:sizes:controlPaddingPt * uiSf);
@@ -96,6 +101,7 @@ Class of Node is Bar{
 		return Size(width: c:clampW(w: w), height: c:clampH(h: maxH));
 	}
 
+	## Arranges this node and its children inside [bounds].
 	replace Function is onArrange(Rect is bounds){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Int is padX: :px(pt: :activeTheme:sizes:controlPaddingPt * uiSf);
@@ -107,6 +113,7 @@ Class of Node is Bar{
 		:rightRow:arrange(bounds: Rect(x: bounds:x + bounds:width - padX - rsz:width, y: ry, width: rsz:width, height: rsz:height));
 	}
 
+	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Float is sf: :activeScale:factor * uiSf;
@@ -139,6 +146,7 @@ Class of Node is Bar{
 		});
 	}
 
+	## Handles the handle event callback with [ev].
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		if({ !:rightInteractive }, { return false; });
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);

@@ -12,6 +12,7 @@ Class is CliOption{
 	String is description: '';
 	Boolean is required: false;
 
+	## Initializes a new [CliOption] instance with [shortName], [longName], [optType], [defaultVal], ....
 	replace Function is init(
 		String is shortName: '',
 		String is longName: '',
@@ -30,6 +31,7 @@ Class is CliOption{
 		:required: required;
 	}
 
+	## Computes/returns canonical key (`String`).
 	Function of String is canonicalKey(){
 		if({ longName != '' }, { return longName; });
 		return shortName;

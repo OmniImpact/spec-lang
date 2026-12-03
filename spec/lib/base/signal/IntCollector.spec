@@ -8,11 +8,13 @@ Class of Collector is IntCollector{
 
 	Function is cb;
 
+	## Initializes a new [IntCollector] instance with [onEmit].
 	replace Function is init(Function is onEmit){
 		:active: true;
 		:cb: onEmit;
 	}
 
+	## Handles the signal callback with [value].
 	replace Function is onSignal(Any is value){
 		if({ active }, {
 			local Function is f: cb;

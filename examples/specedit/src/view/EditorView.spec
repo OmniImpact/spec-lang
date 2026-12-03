@@ -11,7 +11,7 @@ Class of BaseView is EditorView{
 		['base', 'suit', [SuitApp, InputEvent, KeyMod, Theme]],
 		['base', 'suit', 'layout', [Node, Scale, Row, Column, NavStack, NavRoute, GridFlexH, GridFlexPanel]],
 		['base', 'fabric', [TextStyle, ThemePreset]],
-		['base', 'scrap', [Bar, Button, Dialog, Label, MenuBar, MenuContext, MenuEntry, ScrollView, SelectDropdown, TabContainer, TextEditOp, TextEditUtil, Tooltip, UndoHistory]],
+		['base', 'scrap', [Bar, Button, Dialog, Label, MenuBar, MenuContext, MenuEntry, ScrollView, SelectDropdown, TabContainer, TextEditOp, Tooltip, UndoHistory]],
 		['base', 'wardrobe', [CodeEditorView, FileTreeView, Popover, TableView, TextAlign]],
 		['base', 'wardrobe', 'file', FileDialog],
 		['base', 'wardrobe', 'highlighter', Highlighter],
@@ -63,9 +63,7 @@ Class of BaseView is EditorView{
 				if({ :undoHistoryPopover:isOpen }, { :refreshUndoHistoryList(); });
 			},
 			onRightClickMenu: local Function(Int is x, Int is y){ vm:showEditorContextMenu(x: x, y: y); },
-			defaultContextMenu: false,
-			onClipboardWrite: local Function(String is txt){ TextEditUtil:shared:writeClipboard(text: txt); },
-			onClipboardRead: local Function of String(){ TextEditUtil:shared:readClipboard() }
+			defaultContextMenu: false
 		);
 		:editorBody:setFocused(next: true);
 		:editorBody:setDocTextDeltaPt(deltaPt: vm:settingsVm:model:docTextDeltaPt);

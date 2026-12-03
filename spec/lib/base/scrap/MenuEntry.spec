@@ -19,6 +19,7 @@ Class is MenuEntry{
 	Array of MenuEntry is children: Array();
 	Function is onSelect: local Function(){};
 
+	## Initializes a new [MenuEntry] instance with [label], [kind], [checked], [enabled], ....
 	replace Function is init(
 		String is label: '',
 		MenuEntryKind is kind: MenuEntryKind:ACTION,
@@ -39,6 +40,7 @@ Class is MenuEntry{
 		:onSelect: onSelect;
 	}
 
+	## Returns `true` when has children.
 	Function of Boolean is hasChildren(){
 		return :children:length() > 0;
 	}

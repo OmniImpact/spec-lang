@@ -53,6 +53,7 @@ Class of DropdownBase is Popover{
 	local Int is pinnedX: 0;
 	local Int is pinnedY: 0;
 
+	## Initializes a new [Popover] instance with [anchor].
 	replace Function is init(
 		Node is anchor: Node(),
 		Node is content: Node(),
@@ -184,6 +185,7 @@ Class of DropdownBase is Popover{
 		return 0;
 	}
 
+	## Applies [theme] styling tokens to this node and its subtree.
 	replace Function is applyTheme(Theme is theme){
 		:activeTheme: theme;
 		:anchor:applyTheme(theme: theme);
@@ -192,6 +194,7 @@ Class of DropdownBase is Popover{
 		if({ :hasHeaderRight }, { :headerRight:applyTheme(theme: theme); });
 	}
 
+	## Propagates display DPI [scale] to this node and its children.
 	replace Function is setScale(Scale is scale){
 		:activeScale: scale;
 		:layoutDirty: true;
@@ -201,14 +204,17 @@ Class of DropdownBase is Popover{
 		if({ :hasHeaderRight }, { :headerRight:setScale(scale: scale); });
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		return :anchor:measure(c: c);
 	}
 
+	## Arranges this node and its children inside [bounds].
 	replace Function is onArrange(Rect is bounds){
 		:anchor:arrange(bounds: bounds);
 	}
 
+	## Executes update popup bounds.
 	replace Function is updatePopupBounds(){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Int is pad: if({ :padPt > 0.0 }, { :px(pt: :padPt * uiSf) }, { 0 });
@@ -322,10 +328,12 @@ Class of DropdownBase is Popover{
 		});
 	}
 
+	## Handles the paint trigger callback with [ctx].
 	replace Function is onPaintTrigger(DrawContext is ctx){
 		:anchor:paint(ctx: ctx);
 	}
 
+	## Handles the paint popup callback with [ctx], [popupRect].
 	replace Function is onPaintPopup(DrawContext is ctx, Rect is popupRect){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Float is sf: :activeScale:factor * uiSf;
@@ -399,6 +407,7 @@ Class of DropdownBase is Popover{
 		});
 	}
 
+	## Handles the popup event callback with [ev], [popupRect].
 	replace Function of Boolean is onPopupEvent(InputEvent is ev, Rect is popupRect){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 		if({ :hasHeaderLeft && :headerLeft:onEvent(ev: ev) }, { return true; });
@@ -410,6 +419,7 @@ Class of DropdownBase is Popover{
 		return false;
 	}
 
+	## Processes overlay input [ev] and returns `true` if handled.
 	replace Function of Boolean is onOverlayEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 		if({ !:visible || !:isOpen }, {
@@ -522,6 +532,7 @@ Class of DropdownBase is Popover{
 		return :popupBounds:contains(px: pe:x, py: pe:y);
 	}
 
+	## Advances active animations to [nowMs], returning `true` while still animating.
 	replace Function of Boolean is stepAnimations(Int is nowMs){
 		if({ !:visible }, { return false; });
 		local Boolean is active: :anim:step(nowMs: nowMs);
@@ -534,6 +545,7 @@ Class of DropdownBase is Popover{
 		return active;
 	}
 
+	## Handles the handle event callback with [ev].
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 		if({ pe:kind == 1 }, {
@@ -547,6 +559,7 @@ Class of DropdownBase is Popover{
 		return anchorHandled;
 	}
 
+	## Computes/returns cursor overlay at (`Int`) from [x], [y].
 	replace Function of Int is cursorOverlayAt(Int is x, Int is y){
 		if({ !:visible || !:isOpen }, { return 0; });
 		local Int is re: if({ :resizeMode != 0 }, { :resizeMode }, { :hitResizeEdge(x: x, y: y) });
@@ -559,6 +572,7 @@ Class of DropdownBase is Popover{
 		return 0;
 	}
 
+	## Computes/returns tooltip at (`String`) from [x], [y].
 	replace Function of String is tooltipAt(Int is x, Int is y){
 		if({ :isOpen }, {
 			if({ :hasHeaderLeft && :headerLeft:containsPoint(x: x, y: y) }, {

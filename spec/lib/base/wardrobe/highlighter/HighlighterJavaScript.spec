@@ -1,5 +1,5 @@
 #! Package base:scrap
-#! Syntax highlighter for JavaScript source files (`.js`, `.mjs`, `.cjs`, `.jsx`), inheriting `CodeHighlighter`.
+#! Syntax highlighter for JavaScript source files (`.js`, `.mjs`, `.cjs`, `.jsx`), inheriting [CodeHighlighter].
 
 Class of CodeHighlighter is HighlighterJavaScript{
 	replace [String] is namespace: ['base', 'wardrobe', 'highlighter'];
@@ -8,6 +8,7 @@ Class of CodeHighlighter is HighlighterJavaScript{
 		['base', 'wardrobe', 'highlighter', CodeHighlighter]
 	];
 
+	## Initializes a new [HighlighterJavaScript] instance.
 	replace Function is init(){
 		:langId: 'javascript';
 		:langDisplay: 'JavaScript';

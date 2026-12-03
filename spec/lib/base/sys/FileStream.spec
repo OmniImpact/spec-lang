@@ -18,10 +18,12 @@ Class is FileStream{
 		return Mem:loadI64(ptr: sAddr, byteOffset: 0);
 	}
 
+	## Initializes a new [FileStream] instance.
 	replace Function is init(){
 		:handle: 0;
 	}
 
+	## Destroys native/backing storage owned by this instance.
 	Function is destroy(){
 		:close();
 	}
@@ -36,6 +38,7 @@ Class is FileStream{
 		return :handle != 0;
 	}
 
+	## Returns `true` when is open.
 	Function of Boolean is isOpen(){ :handle != 0 }
 
 	## Reads up to [maxBytes] into a `List of Byte`. Empty list on EOF or error.
@@ -89,11 +92,13 @@ Class is FileStream{
 		return File:rawTell(handle: :handle);
 	}
 
+	## Performs flush, returning `true` on success.
 	Function of Boolean is flush(){
 		if({ :handle == 0 }, { return false; });
 		return File:rawFlush(handle: :handle) == 0;
 	}
 
+	## Executes close.
 	Function is close(){
 		if({ :handle != 0 }, {
 			File:rawClose(handle: :handle);

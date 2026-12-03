@@ -27,6 +27,7 @@ Class of Mergeable is Array of T{
 	local Boolean is frozen: false;
 	local SpinLock is lock: SpinLock:init();
 
+	## Initializes a new [Array] instance with [elemKind].
 	replace Function is init(Int is elemKind: 0){
 		:elemKind: elemKind;
 	}
@@ -37,6 +38,7 @@ Class of Mergeable is Array of T{
 		:addList(other: items);
 	}
 
+	## Destroys native/backing storage owned by this instance.
 	Function is destroy(){
 		if({ :items != 0 }, {
 			if({ :elemKind == 1 }, {
@@ -52,6 +54,7 @@ Class of Mergeable is Array of T{
 		});
 	}
 
+	## Executes visit arc with [cb].
 	Function is visitArc(Int is cb){
 		if({ :items != 0 && :elemKind == 1 }, {
 			local Int is i: 0;

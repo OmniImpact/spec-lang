@@ -1,5 +1,5 @@
 #! Package base:scrap
-#! Draggable wrapper (`Node`) that initiates a [DragDropState] mouse-follow drag with optional 6-dot grip indicator.
+#! Draggable wrapper ([Node]) that initiates a [DragDropState] mouse-follow drag with optional 6-dot grip indicator.
 
 Class of Node is Draggable{
 	replace [String] is namespace: ['base', 'scrap'];
@@ -23,6 +23,7 @@ Class of Node is Draggable{
 	Int is startY: 0;
 	Boolean is startedThreshold: false;
 
+	## Initializes a new [Draggable] instance with [child].
 	replace Function is init(
 		Node is child: Node(),
 		String is payload: '',
@@ -50,6 +51,7 @@ Class of Node is Draggable{
 		return Gripper:shared:gridWidthPx(cols: 2, baseTextPt: :activeTheme:sizes:baseTextPt, scaleFactor: sf) + (pad * 2);
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Int is gw: :gripWidthPx();
 		local Int is availW: if({ c:isBoundedW() }, {
@@ -59,12 +61,14 @@ Class of Node is Draggable{
 		return Size(width: c:clampW(w: cs:width + gw), height: c:clampH(h: cs:height));
 	}
 
+	## Arranges this node and its children inside [bounds].
 	replace Function is onArrange(Rect is bounds){
 		local Int is gw: :gripWidthPx();
 		local Int is cw: if({ bounds:width > gw }, { bounds:width - gw }, { 0 });
 		:child:arrange(bounds: Rect(x: bounds:x + gw, y: bounds:y, width: cw, height: bounds:height));
 	}
 
+	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
 		if({ :showGrip }, {
 			local Float is sf: :activeScale:factor * :activeTheme:sizes:uiScaleFactor;
@@ -81,6 +85,7 @@ Class of Node is Draggable{
 		});
 	}
 
+	## Executes paint overlay with [ctx].
 	replace Function is paintOverlay(DrawContext is ctx){
 		if({ !:visible }, { return; });
 		local Int is i: 0;
@@ -93,6 +98,7 @@ Class of Node is Draggable{
 		});
 	}
 
+	## Processes overlay input [ev] and returns `true` if handled.
 	replace Function of Boolean is onOverlayEvent(InputEvent is ev){
 		if({ !:visible }, { return false; });
 		local Int is i: :children:length() - 1;
@@ -134,6 +140,7 @@ Class of Node is Draggable{
 		return false;
 	}
 
+	## Processes input [ev] and returns `true` if handled.
 	replace Function of Boolean is onEvent(InputEvent is ev){
 		if({ !:visible }, { return false; });
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);

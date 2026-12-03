@@ -23,6 +23,7 @@ Class of DropdownBase is DateDropdown{
 	LinearDateSelector is linearSelector: LinearDateSelector();
 	Function is onChange: local Function(DateTime is _dt){};
 
+	## Initializes a new [DateDropdown] instance with [value].
 	replace Function is init(
 		DateTime is value: DateTime:now(),
 		DateTime is minDate: DateTime:of(year: 1, month: 1, day: 1),
@@ -91,12 +92,14 @@ Class of DropdownBase is DateDropdown{
 		:linearSelector:setValue(next: next);
 	}
 
+	## Applies [theme] styling tokens to this node and its subtree.
 	replace Function is applyTheme(Theme is theme){
 		:activeTheme: theme;
 		:selector:applyTheme(theme: theme);
 		:linearSelector:applyTheme(theme: theme);
 	}
 
+	## Propagates display DPI [scale] to this node and its children.
 	replace Function is setScale(Scale is scale){
 		:activeScale: scale;
 		:layoutDirty: true;
@@ -104,6 +107,7 @@ Class of DropdownBase is DateDropdown{
 		:linearSelector:setScale(scale: scale);
 	}
 
+	## Handles the open callback.
 	replace Function is onOpen(){
 		if({ :linear }, {
 			:linearSelector:setValue(next: :value);
@@ -112,6 +116,7 @@ Class of DropdownBase is DateDropdown{
 		});
 	}
 
+	## Executes update popup bounds.
 	replace Function is updatePopupBounds(){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Int is pad: :px(pt: 3.0 * uiSf);
@@ -127,6 +132,7 @@ Class of DropdownBase is DateDropdown{
 		});
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Int is ph: :px(pt: :activeTheme:sizes:baseTextPt * uiSf);
@@ -143,6 +149,7 @@ Class of DropdownBase is DateDropdown{
 		return Size(width: c:clampW(w: w), height: c:clampH(h: h));
 	}
 
+	## Handles the paint trigger callback with [ctx].
 	replace Function is onPaintTrigger(DrawContext is ctx){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Float is sf: :activeScale:factor * uiSf;
@@ -189,6 +196,7 @@ Class of DropdownBase is DateDropdown{
 		);
 	}
 
+	## Handles the paint popup callback with [ctx], [popupRect].
 	replace Function is onPaintPopup(DrawContext is ctx, Rect is popupRect){
 		if({ :linear }, {
 			:linearSelector:paint(ctx: ctx);
@@ -197,6 +205,7 @@ Class of DropdownBase is DateDropdown{
 		});
 	}
 
+	## Handles the popup event callback with [ev], [popupRect].
 	replace Function of Boolean is onPopupEvent(InputEvent is ev, Rect is popupRect){
 		if({ :linear }, {
 			if({ :linearSelector:onEvent(ev: ev) }, { return true; });
@@ -210,6 +219,7 @@ Class of DropdownBase is DateDropdown{
 		return false;
 	}
 
+	## Computes/returns tooltip at (`String`) from [x], [y].
 	replace Function of String is tooltipAt(Int is x, Int is y){
 		if({ :isOpen && :popupBounds:contains(px: x, py: y) }, {
 			if({ :linear }, { return :linearSelector:tooltipAt(x: x, y: y); });

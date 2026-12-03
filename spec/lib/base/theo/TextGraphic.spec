@@ -13,11 +13,13 @@ Class of Widget is TextGraphic{
 	Array of String is rows: Array();
 	TheoColor is color: TheoColor:none();
 
+	## Initializes a new [TextGraphic] instance with [graphic], [color].
 	replace Function is init(String is graphic: '', TheoColor is color: TheoColor:none()){
 		:rows: graphic:lines();
 		:color: color;
 	}
 
+	## Computes/returns measure width (`Int`) from [maxW].
 	replace Function of Int is measureWidth(Int is maxW){
 		local Int is best: 0;
 		local Int is i: 0;
@@ -30,8 +32,10 @@ Class of Widget is TextGraphic{
 		return best;
 	}
 
+	## Computes/returns measure height (`Int`) from [maxW], [maxH].
 	replace Function of Int is measureHeight(Int is maxW, Int is maxH){ rows:length() }
 
+	## Executes paint with [buf], [renderer].
 	replace Function is paint(TheoBuffer is buf, TheoRenderer is renderer){
 		local TheoColor is effColor: if({ color:isSet() }, { color }, { activeTheme:foreground });
 		local Int is i: 0;

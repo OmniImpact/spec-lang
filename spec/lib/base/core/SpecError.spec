@@ -40,6 +40,7 @@ Class is SpecError of T{
 		return ti;
 	}
 
+	## Initializes a new [SpecError] instance with [kind], [description], [kindName], [callerClass].
 	replace Function is init(T is kind, String is description: '', String is kindName: '', String is callerClass: Reflection:class(), String is callerMethod: Reflection:method(), String is callerFile: Reflection:file(), Int is callerLine: Reflection:line()){
 		:frameRecorder: local Function(Any is errObj, String is cName, String is mName, String is fName, Int is ln){
 			local SpecError is se: errObj as SpecError;
@@ -63,6 +64,7 @@ Class is SpecError of T{
 		:addFrameAt(className: callerClass, methodName: callerMethod, file: callerFile, line: callerLine, col: 1);
 	}
 
+	## Executes add secondary with [error].
 	Function is addSecondary(SpecError is error){
 		local Int is eAddr: Mem:objToAddr(obj: error);
 		if({ eAddr != 0 && eAddr != Mem:objToAddr(obj: :) }, {
@@ -70,34 +72,42 @@ Class is SpecError of T{
 		});
 	}
 
+	## Returns secondary errors.
 	Function of Array of SpecError is getSecondaryErrors(){
 		return :secondaryErrors;
 	}
 
+	## Returns description.
 	Function of String is getDescription(){
 		return :description;
 	}
 
+	## Returns kind name.
 	Function of String is getKindName(){
 		return :kindName;
 	}
 
+	## Returns kind.
 	Function of T is getKind(){
 		return :kind;
 	}
 
+	## Returns stack trace.
 	Function of Array of StackFrame is getStackTrace(){
 		return :stackTrace;
 	}
 
+	## Executes add frame with [frame].
 	Function is addFrame(StackFrame is frame){
 		:stackTrace:add(item: frame);
 	}
 
+	## Executes add frame at with [className], [methodName], [file], [line], ....
 	Function is addFrameAt(String is className, String is methodName, String is file: '', Int is line: 0, Int is col: 1){
 		:stackTrace:add(item: StackFrame:init(location: SourceLocation:init(file: file, line: line, col: col), className: className, methodName: methodName));
 	}
 
+	## Returns a string representation of this [SpecError].
 	replace Function of String is toString(){
 		local String is head: '[' . :kindName . ']';
 		if({ :description != '' }, {

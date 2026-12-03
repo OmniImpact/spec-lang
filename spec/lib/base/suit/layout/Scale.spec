@@ -10,6 +10,7 @@ Class is Scale{
 
 	Float is factor: 1.0;
 
+	## Initializes a new [Scale] instance with [factor].
 	replace Function is init(Float is factor: 1.0){
 		:factor: if({ factor > 0.0 }, { factor }, { 1.0 });
 	}

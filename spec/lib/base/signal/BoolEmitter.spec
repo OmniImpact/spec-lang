@@ -12,6 +12,7 @@ Class of Emitter is BoolEmitter{
 	Boolean is boolValue: false;
 	Array of Boolean is replayBuffer: Array();
 
+	## Initializes a new [BoolEmitter] instance with [initial], [replay].
 	replace Function is init(Boolean is initial: false, Int is replay: 1){
 		initEmitter(replay: replay);
 		:boolValue: initial;
@@ -39,6 +40,7 @@ Class of Emitter is BoolEmitter{
 		notifyCollectors(value: s);
 	}
 
+	## Executes replay into with [collector].
 	replace Function is replayInto(Collector is collector){
 		local Int is i: 0;
 		while({ i < replayBuffer:length() }, {

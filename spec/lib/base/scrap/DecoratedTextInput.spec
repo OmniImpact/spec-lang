@@ -23,6 +23,7 @@ Class of Node is DecoratedTextInput{
 	local Int is hoverZone: 0;
 	local Boolean is hovered: false;
 
+	## Initializes a new [DecoratedTextInput] instance with [text], [placeholder], [leftLabel], [rightLabel], ....
 	replace Function is init(
 		String is text: '',
 		String is placeholder: '',
@@ -61,18 +62,24 @@ Class of Node is DecoratedTextInput{
 		:addChild(child: :input);
 	}
 
+	## Sets text using [next].
 	Function is setText(String is next){
 		:input:setText(next: next);
 	}
 
+	## Computes/returns current text (`String`).
 	Function of String is currentText(){
 		return :input:text;
 	}
 
+	## Returns `true` if this node can accept keyboard focus.
 	replace Function of Boolean is canFocus(){ return :input:canFocus(); }
+	## Returns `true` if this node currently holds keyboard focus.
 	replace Function of Boolean is isFocused(){ return :input:isFocused(); }
+	## Updates keyboard focus state to [next].
 	replace Function is setFocused(Boolean is next){ :input:setFocused(next: next); }
 
+	## Executes collect focusables with [out].
 	replace Function is collectFocusables(Array of Node is out){
 		if({ !:visible }, { return; });
 		if({ :focusPriority != 0 && :input:focusPriority == 0 }, {
@@ -96,6 +103,7 @@ Class of Node is DecoratedTextInput{
 		return 2;
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Int is ph: :px(pt: :activeTheme:sizes:baseTextPt * uiSf);
@@ -106,6 +114,7 @@ Class of Node is DecoratedTextInput{
 		return Size(width: c:clampW(w: w), height: c:clampH(h: h));
 	}
 
+	## Arranges this node and its children inside [bounds].
 	replace Function is onArrange(Rect is bounds){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local MaterialEdge is ed: :activeTheme:button:resolvedEdge();
@@ -124,6 +133,7 @@ Class of Node is DecoratedTextInput{
 		:input:arrange(bounds: Rect(x: ix, y: iy, width: iw, height: ih));
 	}
 
+	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Float is sf: :activeScale:factor * uiSf;
@@ -202,6 +212,7 @@ Class of Node is DecoratedTextInput{
 		});
 	}
 
+	## Handles the handle event callback with [ev].
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 		if({ pe:kind == 1 }, {

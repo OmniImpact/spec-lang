@@ -21,6 +21,7 @@ Class is TextStyleSpec{
 	Color is color: Color(r: 28, g: 28, b: 28, a: 255);
 	Material is material: Material(name: 'textStyle');
 
+	## Initializes a new [TextStyleSpec] instance with [name], [sizePercent], [bold], [italic], ....
 	replace Function is init(
 		String is name: 'Body',
 		Float is sizePercent: 100.0,

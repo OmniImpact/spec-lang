@@ -1,5 +1,5 @@
 #! Package base:scrap
-#! Reusable blinking text cursor widget styled by [Theme:cursor] (`LineStyle`).
+#! Reusable blinking text cursor widget styled by [Theme:cursor] ([LineStyle]).
 
 Class of Node is TextCursor{
 	replace [String] is namespace: ['base', 'scrap'];
@@ -15,6 +15,7 @@ Class of Node is TextCursor{
 	Int is blinkIntervalMs: 530;
 	local Int is blinkMs: 0;
 
+	## Initializes a new [TextCursor] instance with [blinkIntervalMs].
 	replace Function is init(Int is blinkIntervalMs: 530){
 		:blinkIntervalMs: blinkIntervalMs;
 		:visibleBlink: true;
@@ -105,12 +106,14 @@ Class of Node is TextCursor{
 		ctx:drawDivider(x: x, y: y, w: w, h: h, color: col, thickness: w, style: st, secondaryColor: secCol);
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Int is w: :widthPx(theme: :activeTheme, scaleFactor: :activeTheme:sizes:uiScaleFactor);
 		local Int is h: :px(pt: :activeTheme:sizes:baseTextPt * :activeTheme:sizes:uiScaleFactor);
 		return Size(width: c:clampW(w: w), height: c:clampH(h: h));
 	}
 
+	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
 		:paintAt(ctx: ctx, x: :bounds:x, y: :bounds:y, h: :bounds:height, theme: :activeTheme, scaleFactor: :activeTheme:sizes:uiScaleFactor);
 	}

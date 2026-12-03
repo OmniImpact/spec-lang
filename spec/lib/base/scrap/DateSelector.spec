@@ -1,6 +1,6 @@
 #! Package base:scrap
 #! Interactive calendar month grid for picking a date, backed by [DateTime].
-#! Supports optional month (4x3 grid) and year (`ScrollView`) selection,
+#! Supports optional month (4x3 grid) and year ([ScrollView]) selection,
 #! min/max date limits, and highlighted dates with a custom [FillStyle].
 
 Class of Node is DateSelector{
@@ -38,6 +38,7 @@ Class of Node is DateSelector{
 	local Column is yearListCol: Column(gapPt: 2.0);
 	local Boolean is yearListBuilt: false;
 
+	## Initializes a new [DateSelector] instance with [value].
 	replace Function is init(
 		DateTime is value: DateTime:now(),
 		DateTime is minDate: DateTime:of(year: 1, month: 1, day: 1),
@@ -202,6 +203,7 @@ Class of Node is DateSelector{
 		return if({ tw < minW }, { minW }, { tw });
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Int is pad: :padPx();
 		local Int is w: pad * 2 + :cellW() * 7;
@@ -209,6 +211,7 @@ Class of Node is DateSelector{
 		return Size(width: c:clampW(w: w), height: c:clampH(h: h));
 	}
 
+	## Arranges this node and its children inside [bounds].
 	replace Function is onArrange(Rect is bounds){
 		:arrangeYearScroll();
 	}
@@ -248,6 +251,7 @@ Class of Node is DateSelector{
 		});
 	}
 
+	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Float is sf: :activeScale:factor * uiSf;
@@ -471,6 +475,7 @@ Class of Node is DateSelector{
 		return 0;
 	}
 
+	## Handles the handle event callback with [ev].
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 		if({ pe:kind == 1 }, {

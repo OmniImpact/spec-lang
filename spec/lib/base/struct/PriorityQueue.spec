@@ -13,6 +13,7 @@ Class is PriorityQueue of T{
 	local T is zeroVal;
 	local Boolean is isMax: false;
 
+	## Initializes a new [PriorityQueue] instance with [maxHeap].
 	replace Function is init(Boolean is maxHeap: false){
 		:heap: Array();
 		:isMax: maxHeap;
@@ -64,10 +65,13 @@ Class is PriorityQueue of T{
 		});
 	}
 
+	## Computes/returns length (`Int`).
 	Function of Int is length(){ :heap:length() }
 
+	## Returns `true` when is empty.
 	Function of Boolean is isEmpty(){ :heap:length() == 0 }
 
+	## Executes clear.
 	Function is clear(){
 		:heap:clear();
 	}

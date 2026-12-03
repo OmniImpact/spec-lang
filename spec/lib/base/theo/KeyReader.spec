@@ -12,6 +12,7 @@ Class is KeyReader{
 
 	MouseEvent is lastMouse: MouseEvent();
 
+	## Initializes a new [KeyReader] instance.
 	replace Function is init(){
 		:lastMouse: MouseEvent();
 	}

@@ -24,6 +24,7 @@ Class of DropdownBase is ColorSwatchDropdown{
 	Column is popupCol: Column();
 	Function is onChange: local Function(Color is _c){};
 
+	## Initializes a new [ColorSwatchDropdown] instance with [color].
 	replace Function is init(
 		Color is color: Color(r: 100, g: 180, b: 255),
 		Boolean is showPicker: true,
@@ -103,21 +104,25 @@ Class of DropdownBase is ColorSwatchDropdown{
 		:picker:setColor(next: next);
 	}
 
+	## Applies [theme] styling tokens to this node and its subtree.
 	replace Function is applyTheme(Theme is theme){
 		:activeTheme: theme;
 		:popupCol:applyTheme(theme: theme);
 	}
 
+	## Propagates display DPI [scale] to this node and its children.
 	replace Function is setScale(Scale is scale){
 		:activeScale: scale;
 		:layoutDirty: true;
 		:popupCol:setScale(scale: scale);
 	}
 
+	## Handles the open callback.
 	replace Function is onOpen(){
 		:picker:setCurrentColor(next: :color, hasCurrent: true);
 	}
 
+	## Executes update popup bounds.
 	replace Function is updatePopupBounds(){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Int is pad: :px(pt: :activeTheme:sizes:containerPaddingPt * uiSf);
@@ -129,6 +134,7 @@ Class of DropdownBase is ColorSwatchDropdown{
 		:popupCol:arrange(bounds: Rect(x: :popupBounds:x + pad, y: :popupBounds:y + pad, width: cs:width, height: cs:height));
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Int is ph: :px(pt: :activeTheme:sizes:baseTextPt * uiSf);
@@ -145,6 +151,7 @@ Class of DropdownBase is ColorSwatchDropdown{
 		return Size(width: c:clampW(w: w), height: c:clampH(h: h));
 	}
 
+	## Handles the paint trigger callback with [ctx].
 	replace Function is onPaintTrigger(DrawContext is ctx){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Float is sf: :activeScale:factor * uiSf;
@@ -194,10 +201,12 @@ Class of DropdownBase is ColorSwatchDropdown{
 		ctx:drawText(x: sx + sw + padX, y: :bounds:y + ((:bounds:height - th) / 2), text: hexTxt, color: fg, pixelHeight: ph);
 	}
 
+	## Handles the paint popup callback with [ctx], [popupRect].
 	replace Function is onPaintPopup(DrawContext is ctx, Rect is popupRect){
 		:popupCol:paint(ctx: ctx);
 	}
 
+	## Handles the popup event callback with [ev], [popupRect].
 	replace Function of Boolean is onPopupEvent(InputEvent is ev, Rect is popupRect){
 		if({ :popupCol:onEvent(ev: ev) }, { return true; });
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
@@ -207,6 +216,7 @@ Class of DropdownBase is ColorSwatchDropdown{
 		return false;
 	}
 
+	## Computes/returns tooltip at (`String`) from [x], [y].
 	replace Function of String is tooltipAt(Int is x, Int is y){
 		if({ :isOpen && :popupBounds:contains(px: x, py: y) }, {
 			return :popupCol:tooltipAt(x: x, y: y);

@@ -1,5 +1,5 @@
 #! Package base:net
-#! RFC 6455 WebSocket client/server upgrade handshake and text/binary framing over `Socket`.
+#! RFC 6455 WebSocket client/server upgrade handshake and text/binary framing over [Socket].
 
 Class is WebSocket{
 	replace [String] is namespace: ['base', 'net'];
@@ -18,6 +18,7 @@ Class is WebSocket{
 	local Boolean is isClient: true;
 	local Boolean is open: false;
 
+	## Initializes a new [WebSocket] instance.
 	replace Function is init(){
 		:sock: Socket:init();
 		:isClient: true;
@@ -194,6 +195,7 @@ Class is WebSocket{
 		return raw:toString();
 	}
 
+	## Executes close.
 	Function is close(){
 		if({ :open }, {
 			:sendFrame(opcode: 8, payload: Array());
@@ -202,5 +204,6 @@ Class is WebSocket{
 		:sock:close();
 	}
 
+	## Returns `true` when is open.
 	Function of Boolean is isOpen(){ :open }
 }

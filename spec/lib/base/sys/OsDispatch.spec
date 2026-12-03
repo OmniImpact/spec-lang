@@ -14,14 +14,19 @@ Class is OsDispatch{
 		['base', 'sys', as Conditional()]
 	];
 
+	## Initializes a new [OsDispatch] instance.
 	replace Function is init(){
 		return;
 	}
 
+	## Computes/returns linux (`String`).
 	Function of String is linux();
+	## Computes/returns macos (`String`).
 	Function of String is macos();
+	## Computes/returns windows (`String`).
 	Function of String is windows();
 
+	## Computes/returns for os (`String`) from [os].
 	Function of String is forOs(String is os){
 		return if({ os == 'windows' }, {
 			:windows()
@@ -30,10 +35,12 @@ Class is OsDispatch{
 		});
 	}
 
+	## Computes/returns value (`String`).
 	Function of String is value(){
 		return :forOs(os: Process:osName());
 	}
 
+	## Returns os block for [separatePosix].
 	Function of String is getOsBlock(Boolean is separatePosix: false){
 		local String is win: :windows();
 		local String is lin: :linux();

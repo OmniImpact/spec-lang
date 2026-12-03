@@ -12,6 +12,7 @@ Class of Emitter is TextEmitter{
 	String is textValue: '';
 	Array of String is replayBuffer: Array();
 
+	## Initializes a new [TextEmitter] instance with [initial], [replay].
 	replace Function is init(String is initial: '', Int is replay: 1){
 		initEmitter(replay: replay);
 		:textValue: initial;
@@ -38,6 +39,7 @@ Class of Emitter is TextEmitter{
 		notifyCollectors(value: value);
 	}
 
+	## Executes replay into with [collector].
 	replace Function is replayInto(Collector is collector){
 		local Int is i: 0;
 		while({ i < replayBuffer:length() }, {

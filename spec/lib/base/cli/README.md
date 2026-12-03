@@ -1,12 +1,22 @@
 # `base:cli`
 
-Manifest-driven command-line argument parser supporting flags, typed getters, positionals, and automatic `--help` generation.
+Schema-driven command-line argument parser, help formatter, and flag accessor for Spec CLI tools.
 
-> Related guides: [System I/O (`base:sys`)](../sys/README.md) · [JSON (`base:data`)](../data/README.md) · [Symbol Guides (`DOCS.md`)](DOCS.md)
+## Components
 
----
+- [Cli](Cli.spec): Loads a declarative `cli.json` schema (`loadSchema` or bundled `bundlePath`), parses `Process:rawArgs()` (`parse` / `parseOrExit`), formats `--help` (`formatHelp` / `printHelp`), and exposes typed getters (`has`, `getString`, `getInt`).
+- [CliOption](CliOption.spec): Models an individual flag or positional parameter definition.
 
-## Key Types
+## Example
 
-- [`Cli`](Cli.spec) — Parses `CliArgs` against an optional `cli.json` schema (`parse`, `parseOrExit`, `getString`, `getInt`, `getBool`, `getList`, `positionals`, `formatHelp`).
-- [`CliOption`](CliOption.spec) — Individual option descriptor (long/short flags, type, default, description).
+```spec
+merge [[String]] is using: [
+	['base', 'cli', Cli]
+];
+
+local Cli is cli: Cli();
+cli:loadSchema(jsonText: '{"name":"mytool","options":[{"name":"verbose","short":"v","type":"bool"}]}');
+if({ cli:parse(rawArgs: Array(['--verbose'])) }, {
+	local Boolean is verbose: cli:has(name: 'verbose');
+});
+```

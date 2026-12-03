@@ -3,7 +3,7 @@
 #! same-name wrappers over their sysinternal floors.
 
 ## The loop-control provider: one as-import serves the loop constructs
-## bare — `Loops:loop(evaluate:, iteration:)` mirrors `Conditional`'s
+## bare — `Loops:loop(evaluate:, iteration:)` mirrors [Conditional]'s
 ## `if(...)`. THE IMPLEMENTATION LIVES HERE, composed from the
 ## iteration floor's single primitive (base:sysinternal:Loops:while —
 ## the loop-shape counterpart of the conditional floor's branch). The

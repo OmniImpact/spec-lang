@@ -10,11 +10,11 @@ Class is SuitApp{
 		['base', 'sys', as Conditional()],
 		['base', 'sys', as Time()],
 		['base', 'sys', SpinLock],
-		['base', 'sys', 'thread', [ThreadScope, Task, ReadOnly]],
+		['base', 'sys', 'thread', [ThreadScope, Task, ReadOnly, Channel]],
 		['base', 'struct', Array],
 		['base', 'fabric', DrawContext],
 		['base', 'fabric', 'svg', [SvgRenderer, SvgBitmap]],
-		['base', 'suit', [SuitWindow, SuitCanvas, InputEvent, KeyCode, KeyMod, Theme]],
+		['base', 'suit', [SuitWindow, SuitCanvas, SuitClipboard, InputEvent, KeyCode, KeyMod, Theme]],
 		['base', 'suit', [FocusNav, InputQueue, LayerBuffer, LayerCompositor]],
 		['base', 'suit', 'layout', [Node, Rect, Constraints, Scale]],
 		['base', 'scrap', [MenuBar, Dialog]]
@@ -50,8 +50,9 @@ Class is SuitApp{
 	Function of Boolean is onCloseRequest: local Function of Boolean(){ true };
 
 	local SpinLock is stateLock: SpinLock:init();
-	local String is pendingClipboard: '';
-	local Boolean is hasPendingClipboard: false;
+	local Channel of String is clipWriteCh: Channel:unbounded();
+	local Channel of Boolean is clipReqCh: Channel:unbounded();
+	local Channel of String is clipRespCh: Channel:unbounded();
 	local Boolean is running: false;
 	local Boolean is uiDirty: true;
 	local Int is targetW: 1024;
@@ -71,6 +72,7 @@ Class is SuitApp{
 	local Int is uiRenderUs: 0;
 	local Int is uiRenderGen: 0;
 
+	## Initializes a new [SuitApp] instance with [title], [width], [height], [minWidth], ....
 	replace Function is init(
 		String is title: 'Suit',
 		Int is width: 0,
@@ -111,6 +113,14 @@ Class is SuitApp{
 		};
 		:onRenderUi: local Function(SuitCanvas is canvas, Int is w, Int is h, Float is scale){
 			:renderDefaultUi(canvas: canvas, w: w, h: h, scale: scale);
+		};
+		local ReadOnly of SuitApp is roSelf: ReadOnly(value: :);
+		local SuitClipboard is clip: SuitClipboard:shared;
+		clip:osWrite: local Function(String is txt){
+			roSelf:get():setClipboard(text: txt);
+		};
+		clip:osRead: local Function of String(){
+			return roSelf:get():getClipboard();
 		};
 	}
 
@@ -279,8 +289,10 @@ Class is SuitApp{
 				i: i + 1;
 			});
 
+			local Boolean is svgReady: SvgRenderer:shared:drainCompleted();
+
 			:stateLock:lock();
-			local Boolean is dirty: :uiDirty || hadInput;
+			local Boolean is dirty: :uiDirty || hadInput || svgReady;
 			:uiDirty: false;
 			local Int is w: :targetW;
 			local Int is h: :targetH;
@@ -320,12 +332,22 @@ Class is SuitApp{
 	## Runs the full windowed loop: main thread handles OS events + composition/present,
 	## secondary UI thread handles [InputQueue] + Layer 1 rendering.
 	Function is setClipboard(String is text){
-		:stateLock:lock();
-		:pendingClipboard: text;
-		:hasPendingClipboard: true;
-		:stateLock:unlock();
+		:clipWriteCh:send(item: text);
 	}
 
+	## Returns the current OS clipboard text from the window thread without locking.
+	Function of String is getClipboard(){
+		if({ !:isRunning() }, { return ''; });
+		:clipReqCh:send(item: true);
+		while({ :isRunning() }, {
+			local String is got: :clipRespCh:tryReceive(default: '__CLIP_NONE__');
+			if({ got != '__CLIP_NONE__' }, { return got; });
+			Time:sleepMs(ms: 1);
+		});
+		return '';
+	}
+
+	## Executes run with [durationMs].
 	Function is run(Int is durationMs: 0){
 		local SuitWindow is win: SuitWindow(
 			title: :title,
@@ -382,7 +404,12 @@ Class is SuitApp{
 		local Int is lastAppliedCursor: 0;
 
 		local ReadOnly of SuitApp is roApp: ReadOnly(value: :);
+		local ReadOnly of SvgRenderer is roSvg: ReadOnly(value: SvgRenderer:shared);
 		ThreadScope:open(onError: local Function of Boolean(Any is e){ return false; }, body: local Function(ThreadScope is scope){
+			roSvg:get():enableAsync(enabled: true);
+			local Task of Void is svgTask: scope:spawn(task: local Function(){
+				roSvg:get():workerLoop();
+			});
 			local Task of Void is uiTask: scope:spawn(task: local Function(){
 				roApp:get():uiWorkerLoop();
 			});
@@ -427,17 +454,13 @@ Class is SuitApp{
 								di: di + 1;
 							});
 
-							local Boolean is doClip: false;
-							local String is clipVal: '';
-							:stateLock:lock();
-							if({ :hasPendingClipboard }, {
-								doClip: true;
-								clipVal: :pendingClipboard;
-								:hasPendingClipboard: false;
+							local String is clipW: :clipWriteCh:tryReceive(default: '__CLIP_NONE__');
+							while({ clipW != '__CLIP_NONE__' }, {
+								win:setClipboard(text: clipW);
+								clipW: :clipWriteCh:tryReceive(default: '__CLIP_NONE__');
 							});
-							:stateLock:unlock();
-							if({ doClip }, {
-								win:setClipboard(text: clipVal);
+							if({ :clipReqCh:tryReceive(default: false) }, {
+								:clipRespCh:send(item: win:getClipboard());
 							});
 
 							# Propagate resize to UI thread if window dimensions changed
@@ -503,6 +526,9 @@ Class is SuitApp{
 
 			:stop();
 			uiTask:await();
+			roSvg:get():stopWorker();
+			svgTask:await();
+			roSvg:get():enableAsync(enabled: false);
 		});
 
 		local Int is diEnd: 0;
@@ -533,7 +559,12 @@ Class is SuitApp{
 		local Int is startMs: Time:monotonicMs();
 
 		local ReadOnly of SuitApp is roApp: ReadOnly(value: :);
+		local ReadOnly of SvgRenderer is roSvg: ReadOnly(value: SvgRenderer:shared);
 		ThreadScope:open(onError: local Function of Boolean(Any is e){ return false; }, body: local Function(ThreadScope is scope){
+			roSvg:get():enableAsync(enabled: true);
+			local Task of Void is svgTask: scope:spawn(task: local Function(){
+				roSvg:get():workerLoop();
+			});
 			local Task of Void is uiTask: scope:spawn(task: local Function(){
 				roApp:get():uiWorkerLoop();
 			});
@@ -562,6 +593,9 @@ Class is SuitApp{
 
 			:stop();
 			uiTask:await();
+			roSvg:get():stopWorker();
+			svgTask:await();
+			roSvg:get():enableAsync(enabled: false);
 		});
 
 		presentCanvas:dispose();

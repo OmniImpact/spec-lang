@@ -14,40 +14,52 @@ Class is TreeNode of T{
 	local Array of TreeNode of T is children: Array();
 	local Int is parentAddr: 0;
 
+	## Initializes a new [TreeNode] instance with [value].
 	replace Function is init(T is value){
 		:value: value;
 		:children: Array();
 		:parentAddr: 0;
 	}
 
+	## Returns value.
 	Function of T is getValue(){ :value }
 
+	## Sets value using [value].
 	Function is setValue(T is value){
 		:value: value;
 	}
 
+	## Computes/returns child count (`Int`).
 	Function of Int is childCount(){ :children:length() }
 
+	## Returns `true` when is leaf.
 	Function of Boolean is isLeaf(){ :children:length() == 0 }
 
+	## Returns `true` when is root.
 	Function of Boolean is isRoot(){ :parentAddr == 0 }
 
+	## Returns `true` when has parent.
 	Function of Boolean is hasParent(){ :parentAddr != 0 }
 
+	## Computes/returns parent address (`Int`).
 	Function of Int is parentAddress(){ :parentAddr }
 
+	## Executes clear parent.
 	Function is clearParent(){
 		:parentAddr: 0;
 	}
 
+	## Sets parent address using [addr].
 	Function is setParentAddress(Int is addr){
 		:parentAddr: addr;
 	}
 
+	## Computes/returns child at (`TreeNode of T`) from [index], [default].
 	Function of TreeNode of T is childAt(Int is index, TreeNode of T is default){
 		return :children:get(index: index, default: default);
 	}
 
+	## Returns children.
 	Function of Array of TreeNode of T is getChildren(){
 		return :children;
 	}

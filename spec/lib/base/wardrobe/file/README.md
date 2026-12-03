@@ -1,12 +1,12 @@
 # `base:wardrobe:file`
 
-Reusable non-blocking file and directory picker dialog built on `Dialog`, `base:scrap`, and `base:wardrobe:TableView`.
+Modal file and directory picker dialog with persistent pinned locations and directory table navigation.
 
-## Key Types
+## Components
 
-- `FileDialog` — Open, Save, and Directory (`directoryMode: true`) picker with Back/Forward/Up history, path bar, and overwrite confirmation.
-- `FilePinnedLocations` — Default & custom pinned sidebar locations.
-- `FilePinnedPane` — Sidebar widget displaying pinned folders.
+- [FileDialog](FileDialog.spec): Modal open/save file and folder chooser (`directoryMode`, `initialDir`, `onSelect`, `onCancel`).
+- [FilePinnedPane](FilePinnedPane.spec): Sidebar listing user-pinned directories for quick navigation.
+- [FilePinnedLocations](FilePinnedLocations.spec): Persistent bookmark store backed by `AppConfig`.
 
 ## Example
 
@@ -16,13 +16,17 @@ merge [[String]] is using: [
 	['base', 'wardrobe', 'file', FileDialog]
 ];
 
-local BoolEmitter is open: BoolEmitter(initial: false);
-local FileDialog is dlg: FileDialog(
-	title: 'Select Project Folder',
-	open: open,
+local BoolEmitter is dlgOpen: BoolEmitter(initial: false);
+local FileDialog is dirPicker: FileDialog(
+	title: 'Open Project Directory',
+	open: dlgOpen,
 	directoryMode: BoolEmitter(initial: true),
+	initialDir: '.',
 	onSelect: local Function(Array of String is paths){
-		# Handle selected directory in paths:get(index: 0)
+		if({ paths:length() > 0 }, {
+			local String is chosen: paths:get(index: 0);
+		});
 	}
 );
+app:addDialog(dlg: dirPicker);
 ```

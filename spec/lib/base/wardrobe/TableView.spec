@@ -55,6 +55,7 @@ Class of Node is TableView{
 	local Boolean is didResizeDrag: false;
 	local Boolean is focused: false;
 
+	## Initializes a new [TableView] instance with [columns].
 	replace Function is init(
 		Array of String is columns: Array(),
 		Array of Float is colWidthsPt: Array(),
@@ -127,8 +128,11 @@ Class of Node is TableView{
 		:syncBody();
 	}
 
+	## Returns `true` if this node can accept keyboard focus.
 	replace Function of Boolean is canFocus(){ return :visible; }
+	## Returns `true` if this node currently holds keyboard focus.
 	replace Function of Boolean is isFocused(){ return :focused; }
+	## Updates keyboard focus state to [next].
 	replace Function is setFocused(Boolean is next){ :focused: next; }
 
 	local Function is syncBody(){
@@ -408,6 +412,7 @@ Class of Node is TableView{
 		return out;
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Int is minW: :px(pt: :minWidthPt * uiSf);
@@ -424,6 +429,7 @@ Class of Node is TableView{
 		return Size(width: c:clampW(w: prefW), height: c:clampH(h: prefH));
 	}
 
+	## Arranges this node and its children inside [bounds].
 	replace Function is onArrange(Rect is bounds){
 		local Int is ins: 1;
 		local Int is hdrH: :headerHeightPx();
@@ -438,6 +444,7 @@ Class of Node is TableView{
 		:bodyScroll:arrange(bounds: Rect(x: bounds:x + ins, y: bounds:y + ins + hdrH, width: innerW, height: innerH));
 	}
 
+	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
 		if({ :bounds:width <= 0 || :bounds:height <= 0 }, { return; });
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
@@ -522,6 +529,7 @@ Class of Node is TableView{
 		return -1;
 	}
 
+	## Computes/returns cursor at (`Int`) from [x], [y].
 	replace Function of Int is cursorAt(Int is x, Int is y){
 		if({ !:visible || !:containsPoint(x: x, y: y) }, { return 0; });
 		if({ :resizeCol >= 0 || :hoverDividerCol >= 0 }, { return 3; });
@@ -531,6 +539,7 @@ Class of Node is TableView{
 		return :bodyScroll:cursorAt(x: x, y: y);
 	}
 
+	## Handles the handle event callback with [ev].
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 		local Int is ins: 1;

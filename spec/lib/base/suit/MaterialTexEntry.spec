@@ -13,6 +13,7 @@ Class is MaterialTexEntry{
 	String is key: '';
 	SuitCanvas is canvas: SuitCanvas:EMPTY;
 
+	## Initializes a new [MaterialTexEntry] instance with [width], [height], [key], [canvas].
 	replace Function is init(Int is width: 1, Int is height: 1, String is key: '', SuitCanvas is canvas: SuitCanvas:EMPTY){
 		:width: width;
 		:height: height;

@@ -1,5 +1,5 @@
 #! Package base:fabric
-#! 2D software drawing context targeting a `SuitCanvas` (ARGB8888) and using `base:sys:Font`.
+#! 2D software drawing context targeting a [SuitCanvas] (ARGB8888) and using `base:sys:Font`.
 
 Class is DrawContext{
 	replace [String] is namespace: ['base', 'fabric'];
@@ -61,6 +61,7 @@ Class is DrawContext{
 	Array of Float is visStackAx: Array();
 	Array of Float is visStackAy: Array();
 
+	## Initializes a new [DrawContext] instance with [canvas].
 	replace Function is init(SuitCanvas is canvas){
 		:canvas: canvas;
 		:hasClip: false;
@@ -198,7 +199,7 @@ Class is DrawContext{
 		return :scaleColorAlpha(color: color, cov: visOpacity);
 	}
 
-	## Returns the process-wide shared default system `Font` (lazily loaded once).
+	## Returns the process-wide shared default system [Font] (lazily loaded once).
 	held Function of Font is defaultFont(){
 		return DrawContext:shared:activeFont();
 	}
@@ -213,6 +214,7 @@ Class is DrawContext{
 		return pixelHeight;
 	}
 
+	## Sets clip using [x], [y], [w], [h].
 	Function is setClip(Int is x, Int is y, Int is w, Int is h){
 		clipStackHas:add(item: hasClip);
 		clipStackX:add(item: clipX);
@@ -242,6 +244,7 @@ Class is DrawContext{
 		:clipH: nh;
 	}
 
+	## Executes clear clip.
 	Function is clearClip(){
 		local Int is n: clipStackHas:length();
 		if({ n > 0 }, {
@@ -261,6 +264,7 @@ Class is DrawContext{
 		});
 	}
 
+	## Computes/returns active font (`Font`).
 	Function of Font is activeFont(){
 		if({ DrawContext:sharedFontState:get(index: 0) == 0 }, {
 			DrawContext:sharedFontState:set(index: 0, item: 1);
@@ -269,6 +273,7 @@ Class is DrawContext{
 		return DrawContext:sharedFont;
 	}
 
+	## Computes/returns styled font (`Font`) from [bold], [italic], [mono].
 	Function of Font is styledFont(Boolean is bold: false, Boolean is italic: false, Boolean is mono: false){
 		if({ mono }, {
 			if({ bold && italic }, {
@@ -1584,7 +1589,7 @@ Class is DrawContext{
 	}
 
 	## Draws UTF-8 [text] at ([x], [y]) using the loaded system TrueType font and returns its pixel advance width.
-	Function of Int is drawTextAdvance(Int is x, Int is y, String is text, Int is color, Int is pixelHeight: 15, Boolean is bold: false, Boolean is italic: false, Boolean is mono: false){
+	Function of Int is drawTextAdvance(Int is x, Int is y, String is text, Int is color, Int is pixelHeight: 15, Boolean is bold: false, Boolean is italic: false, Boolean is mono: false, Boolean is tintColorEmoji: false){
 		local Font is f: :styledFont(bold: bold, italic: italic, mono: mono);
 		if({ !f:isLoaded() }, { return 0; });
 		local Boolean is hasBold: if({ mono }, { DrawContext:sharedMonoBoldFont:isLoaded() }, { DrawContext:sharedBoldFont:isLoaded() });
@@ -1609,13 +1614,14 @@ Class is DrawContext{
 			clipX: if({ hasClip }, { clipX }, { 0 }),
 			clipY: if({ hasClip }, { clipY }, { 0 }),
 			clipW: if({ hasClip }, { clipW }, { -1 }),
-			clipH: if({ hasClip }, { clipH }, { -1 })
+			clipH: if({ hasClip }, { clipH }, { -1 }),
+			tintColorEmoji: tintColorEmoji
 		);
 		return f:lastDrawAdvancePx;
 	}
 
 	## Draws UTF-8 [text] at ([x], [y]) using the loaded system TrueType font.
-	Function is drawText(Int is x, Int is y, String is text, Int is color, Int is pixelHeight: 15, Boolean is bold: false, Boolean is italic: false, Boolean is mono: false){
+	Function is drawText(Int is x, Int is y, String is text, Int is color, Int is pixelHeight: 15, Boolean is bold: false, Boolean is italic: false, Boolean is mono: false, Boolean is tintColorEmoji: false){
 		local Font is f: :styledFont(bold: bold, italic: italic, mono: mono);
 		if({ !f:isLoaded() }, { return; });
 		local Boolean is hasBold: if({ mono }, { DrawContext:sharedMonoBoldFont:isLoaded() }, { DrawContext:sharedBoldFont:isLoaded() });
@@ -1640,7 +1646,8 @@ Class is DrawContext{
 			clipX: if({ hasClip }, { clipX }, { 0 }),
 			clipY: if({ hasClip }, { clipY }, { 0 }),
 			clipW: if({ hasClip }, { clipW }, { -1 }),
-			clipH: if({ hasClip }, { clipH }, { -1 })
+			clipH: if({ hasClip }, { clipH }, { -1 }),
+			tintColorEmoji: tintColorEmoji
 		);
 	}
 
@@ -1746,9 +1753,10 @@ Class is DrawContext{
 	}
 
 	## Alpha-blends a pre-colored ARGB8888 buffer ([argbAddr], [w]x[h]) at ([x], [y]).
-	Function is blendArgbBuffer(Int is x, Int is y, Int is w, Int is h, Int is argbAddr){
+	Function is blendArgbBuffer(Int is x, Int is y, Int is w, Int is h, Int is argbAddr, Int is opacity: 255){
 		local Int is pixelsPtr: canvas:pixelsAddr();
-		if({ pixelsPtr == 0 || argbAddr == 0 || w <= 0 || h <= 0 }, { return; });
+		if({ pixelsPtr == 0 || argbAddr == 0 || w <= 0 || h <= 0 || opacity <= 0 }, { return; });
+		local Int is effOp: if({ opacity > 255 }, { 255 }, { opacity });
 		local Int is bw: canvas:width;
 		local Int is bh: canvas:height;
 		local Int is x0: if({ x < 0 }, { 0 }, { x });
@@ -1771,6 +1779,7 @@ Class is DrawContext{
 				local Int is sx: px - x;
 				local Int is src: Mem:loadI32(ptr: argbAddr, byteOffset: (sy * w + sx) * 4);
 				local Int is a: (src >> 24) & 255;
+				if({ effOp < 255 }, { a: (a * effOp) / 255; });
 				if({ a >= 255 }, {
 					Mem:storeI32(ptr: pixelsPtr, byteOffset: (py * bw + px) * 4, val: src);
 				}, {

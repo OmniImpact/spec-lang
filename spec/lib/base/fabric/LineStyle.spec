@@ -17,6 +17,7 @@ Class is LineStyle{
 	StrokeStyle is style: StrokeStyle:SINGLE;
 	Boolean is hasStyle: false;
 
+	## Initializes a new [LineStyle] instance with [widthPt], [color].
 	replace Function is init(
 		Float is widthPt: -1.0,
 		Color is color: Color(r: 0, g: 0, b: 0, a: 0),
@@ -49,21 +50,27 @@ Class is LineStyle{
 		:hasStyle: hasStyle || style != StrokeStyle:SINGLE;
 	}
 
+	## Returns width pt.
 	Function of Float is getWidthPt(){
 		return :widthPt;
 	}
+	## Returns `true` when is width set.
 	Function of Boolean is isWidthSet(){
 		return :hasWidth;
 	}
+	## Returns line color.
 	Function of Color is getLineColor(){
 		return :lineColor;
 	}
+	## Returns `true` when is color set.
 	Function of Boolean is isColorSet(){
 		return :hasColor;
 	}
+	## Returns secondary color.
 	Function of Color is getSecondaryColor(){
 		return :secondaryColor;
 	}
+	## Returns `true` when is secondary color set.
 	Function of Boolean is isSecondaryColorSet(){
 		return :hasSecondaryColor;
 	}

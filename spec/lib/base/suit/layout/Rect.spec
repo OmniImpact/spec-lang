@@ -9,6 +9,7 @@ Class is Rect{
 	Int is width: 0;
 	Int is height: 0;
 
+	## Initializes a new [Rect] instance with [x], [y], [width], [height].
 	replace Function is init(Int is x: 0, Int is y: 0, Int is width: 0, Int is height: 0){
 		:x: x;
 		:y: y;

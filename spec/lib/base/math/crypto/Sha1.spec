@@ -118,6 +118,7 @@ Class is Sha1{
 		return out;
 	}
 
+	## Computes/returns digest string (`Array of Int`) from [text].
 	Function of Array of Int is digestString(String is text){
 		local Array of Int is b: Array();
 		local Int is i: 0;

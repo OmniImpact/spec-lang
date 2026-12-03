@@ -23,11 +23,13 @@ Class of Mergeable is List of T{
 	local Int is elemKind: 0;
 	local Boolean is byteMode: false;
 
+	## Initializes a new [List] instance with [byteMode], [elemKind].
 	replace Function is init(Boolean is byteMode: false, Int is elemKind: 0){
 		:byteMode: byteMode;
 		:elemKind: elemKind;
 	}
 
+	## Destroys native/backing storage owned by this instance.
 	Function is destroy(){
 		if({ :data != 0 }, {
 			if({ !:byteMode && :elemKind == 1 }, {
@@ -43,6 +45,7 @@ Class of Mergeable is List of T{
 		});
 	}
 
+	## Executes visit arc with [cb].
 	Function is visitArc(Int is cb){
 		if({ :data != 0 && !:byteMode && :elemKind == 1 }, {
 			local Int is i: 0;

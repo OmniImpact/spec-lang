@@ -1,5 +1,5 @@
 #! Package base:scrap
-#! Syntax highlighter for Spec source files (`.spec`), inheriting `Highlighter`.
+#! Syntax highlighter for Spec source files (`.spec`), inheriting [Highlighter].
 
 Class of Highlighter is HighlighterSpec{
 	replace [String] is namespace: ['base', 'wardrobe', 'highlighter'];
@@ -8,18 +8,22 @@ Class of Highlighter is HighlighterSpec{
 		['base', 'wardrobe', 'highlighter', Highlighter]
 	];
 
+	## Computes/returns language id (`String`).
 	replace Function of String is languageId(){
 		return 'spec';
 	}
 
+	## Computes/returns display name (`String`).
 	replace Function of String is displayName(){
 		return 'Spec';
 	}
 
+	## Returns a fresh copy of this [HighlighterSpec].
 	replace Function of Highlighter is clone(){
 		return HighlighterSpec() as Highlighter;
 	}
 
+	## Performs matches extension ([lowPath]), returning `true` on success.
 	replace Function of Boolean is matchesExtension(String is lowPath){
 		return endsWith(s: lowPath, suffix: '.spec');
 	}
@@ -31,6 +35,7 @@ Class of Highlighter is HighlighterSpec{
 			|| w == 'true' || w == 'false' || w == 'null' || w == 'namespace' || w == 'using';
 	}
 
+	## Executes paint line with [ctx], [theme], [x], [y], ....
 	replace Function is paintLine(DrawContext is ctx, SyntaxTheme is theme, Int is x, Int is y, String is lineStr, Int is fpx){
 		local Int is len: lineStr:length();
 		local Int is i: 0;

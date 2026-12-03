@@ -40,6 +40,7 @@ Class is Dialog{
 	local Int is lastH: 0;
 	local Int is lastAppliedCursor: -1;
 
+	## Initializes a new [Dialog] instance with [title], [open].
 	replace Function is init(
 		String is title: 'Dialog',
 		BoolEmitter is open: BoolEmitter(initial: false),

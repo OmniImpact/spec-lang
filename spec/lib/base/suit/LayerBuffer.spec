@@ -22,6 +22,7 @@ Class is LayerBuffer{
 	local Int is frontW: 0;
 	local Int is frontH: 0;
 
+	## Initializes a new [LayerBuffer] instance with [width], [height], [x], [y], ....
 	replace Function is init(
 		Int is width: 1,
 		Int is height: 1,

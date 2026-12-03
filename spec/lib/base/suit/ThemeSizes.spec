@@ -15,6 +15,7 @@ Class is ThemeSizes{
 	Float is dividerRatio: 0.5;
 	Int is scrollStickyDelayMs: 750;
 
+	## Initializes a new [ThemeSizes] instance with [baseTextPt], [uiScaleFactor], [controlPaddingPt], [compactControlPaddingPt], ....
 	replace Function is init(
 		Float is baseTextPt: 10.0,
 		Float is uiScaleFactor: 1.0,

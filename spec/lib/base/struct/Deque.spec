@@ -15,6 +15,7 @@ Class is Deque of T{
 	local Int is head: 0;
 	local Int is count: 0;
 
+	## Initializes a new [Deque] instance.
 	replace Function is init(){
 		:buf: Array();
 		:cap: 0;
@@ -40,10 +41,13 @@ Class is Deque of T{
 		:head: 0;
 	}
 
+	## Computes/returns length (`Int`).
 	Function of Int is length(){ :count }
 
+	## Returns `true` when is empty.
 	Function of Boolean is isEmpty(){ :count == 0 }
 
+	## Executes clear.
 	Function is clear(){
 		local Int is i: 0;
 		while({ i < :count }, {

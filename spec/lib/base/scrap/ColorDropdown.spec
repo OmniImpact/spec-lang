@@ -20,6 +20,7 @@ Class of DropdownBase is ColorDropdown{
 	local Slider is bSlider: Slider(minVal: 0.0, maxVal: 255.0, step: 1.0);
 	local Slider is aSlider: Slider(minVal: 0.0, maxVal: 255.0, step: 1.0);
 
+	## Initializes a new [ColorDropdown] instance with [color].
 	replace Function is init(
 		Color is color: Color(r: 95, g: 118, b: 141, a: 255),
 		Function is onChange: local Function(Color is next){}
@@ -52,11 +53,13 @@ Class of DropdownBase is ColorDropdown{
 		:onChange(:color);
 	}
 
+	## Sets color using [next].
 	Function is setColor(Color is next){
 		:color: next;
 		:syncSlidersFromColor();
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Int is ph: :px(pt: :activeTheme:sizes:baseTextPt * uiSf);
@@ -65,6 +68,7 @@ Class of DropdownBase is ColorDropdown{
 		return Size(width: c:clampW(w: w), height: c:clampH(h: h));
 	}
 
+	## Handles the paint trigger callback with [ctx].
 	replace Function is onPaintTrigger(DrawContext is ctx){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Float is sf: :activeScale:factor * uiSf;
@@ -108,6 +112,7 @@ Class of DropdownBase is ColorDropdown{
 		:aSlider:arrange(bounds: Rect(x: sx, y: y0 + rowH * 3, width: sw, height: 20));
 	}
 
+	## Handles the paint popup callback with [ctx], [popupRect].
 	replace Function is onPaintPopup(DrawContext is ctx, Rect is popupRect){
 		:layoutPopupSliders(popupRect: popupRect);
 		local Int is ph: :px(pt: :activeTheme:sizes:baseTextPt * :activeTheme:sizes:uiScaleFactor);
@@ -124,6 +129,7 @@ Class of DropdownBase is ColorDropdown{
 		:aSlider:paint(ctx: ctx);
 	}
 
+	## Handles the popup event callback with [ev], [popupRect].
 	replace Function of Boolean is onPopupEvent(InputEvent is ev, Rect is popupRect){
 		:layoutPopupSliders(popupRect: popupRect);
 		if({ :rSlider:onEvent(ev: ev) }, { return true; });

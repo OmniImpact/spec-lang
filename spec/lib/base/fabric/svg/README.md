@@ -1,24 +1,37 @@
 # `base:fabric:svg`
 
-Pure-Spec SVG parser and software rasterizer used for window icons, toolbar glyphs, and `ImageSvg` widgets.
+Pure-Spec SVG parser, 4x4 subpixel supersampled rasterizer, off-thread worker pipeline, and fade-in tracker.
 
-## Key Types
+## How SVG Rendering Works
 
-- `SvgRenderer` — Parses SVG XML into `SvgDoc` and rasterizes to ARGB `SvgBitmap` buffers (`parse`, `rasterize`, `draw`).
-- `SvgDoc` — Parsed SVG document tree and viewBox metadata.
-- `SvgShape` — Individual vector primitive (`rect`, `circle`, `line`, `path`, `polygon`).
-- `SvgBitmap` — Rasterized ARGB pixel buffer (`argbAddr`, `width`, `height`).
+1. **Parse once**: [SvgRenderer](SvgRenderer.spec) parses `<svg>` XML into an [SvgDoc](SvgDoc.spec) of [SvgShape](SvgShape.spec) vector primitives and caches the AST by source string.
+2. **Rasterize off-thread**: When `SuitApp` is running, `SvgRenderer:shared` queues cache misses as [SvgRasterJob](SvgRasterJob.spec) items to a background worker (`workerLoop()`), which produces [SvgBitmap](SvgBitmap.spec) buffers and returns [SvgRasterResult](SvgRasterResult.spec) back to the UI thread cache (`drainCompleted()`).
+3. **Fade in smoothly**: [SvgFadeTracker](SvgFadeTracker.spec) tracks readiness per `(svg, width, height)` key and eases opacity from `0` to `255` over `160 ms` once the bitmap arrives.
 
-## Example
+## Examples
+
+### Drawing a Tinted SVG Icon
 
 ```spec
 merge [[String]] is using: [
-	['base', 'fabric', 'svg', [SvgRenderer, SvgBitmap]]
+	['base', 'fabric', [Color, DrawContext]],
+	['base', 'fabric', 'svg', SvgRenderer]
 ];
 
-local SvgBitmap is bmp: SvgRenderer:shared:rasterize(
-	svgSrc: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="4" fill="#64d2ff"/></svg>',
-	widthPx: 32,
-	heightPx: 32
+SvgRenderer:shared:draw(
+	ctx: ctx,
+	svgSrc: iconSvg,
+	x: 12,
+	y: 12,
+	widthPx: 16,
+	heightPx: 16,
+	tintColor: Color:rgba(r: 230, g: 235, b: 245, a: 1.0):toArgb(),
+	useTint: true
 );
+```
+
+### Pre-Rasterizing an `SvgBitmap`
+
+```spec
+local SvgBitmap is bmp: SvgRenderer:shared:rasterize(svgSrc: iconSvg, widthPx: 32, heightPx: 32);
 ```

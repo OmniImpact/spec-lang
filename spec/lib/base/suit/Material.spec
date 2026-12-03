@@ -23,6 +23,7 @@ Class is Material{
 	Int is texCacheHits: 0;
 	Int is texCacheMisses: 0;
 
+	## Initializes a new [Material] instance with [name], [background].
 	replace Function is init(
 		String is name: '',
 		MaterialBackground is background: MaterialBackground(),

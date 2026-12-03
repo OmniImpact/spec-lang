@@ -57,6 +57,7 @@ Class of Node is ScrollView{
 	Boolean is hasCustomStartAction: false;
 	Boolean is hasCustomEndAction: false;
 
+	## Initializes a new [ScrollView] instance with [child].
 	replace Function is init(
 		Node is child: Node(),
 		Boolean is horizontal: false,
@@ -78,6 +79,7 @@ Class of Node is ScrollView{
 		:addChild(child: child);
 	}
 
+	## Computes/returns eff step px (`Int`).
 	Function of Int is effStepPx(){
 		if({ :stepPx > 0 }, { return :stepPx; });
 		local Float is pt: if({ :stepPt > 0.0 }, { :stepPt }, { :activeTheme:sizes:baseTextPt * 3.6 });
@@ -211,6 +213,7 @@ Class of Node is ScrollView{
 		:onArrange(bounds: :bounds);
 	}
 
+	## Advances active animations to [nowMs], returning `true` while still animating.
 	replace Function of Boolean is stepAnimations(Int is nowMs){
 		if({ !:visible }, { return false; });
 		local Boolean is xWas: :anim:offsetX:active;
@@ -232,6 +235,7 @@ Class of Node is ScrollView{
 		return busy;
 	}
 
+	## Executes ensure child visible with [targetBounds].
 	replace Function is ensureChildVisible(Rect is targetBounds){
 		local Int is vw: :viewW();
 		local Int is vh: :viewH();
@@ -380,6 +384,7 @@ Class of Node is ScrollView{
 		return Rect(x: tx, y: tr:y + 1, width: tw, height: tr:height - 2);
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Int is bw: :barW();
 		local Int is availW: if({ :horizontal }, {
@@ -400,6 +405,7 @@ Class of Node is ScrollView{
 		return Size(width: c:clampW(w: 0), height: c:clampH(h: 0));
 	}
 
+	## Arranges this node and its children inside [bounds].
 	replace Function is onArrange(Rect is bounds){
 		if({ :children:length() > 0 }, {
 			local Node is ch: :children:get(index: 0);
@@ -502,6 +508,7 @@ Class of Node is ScrollView{
 		});
 	}
 
+	## Executes paint with [ctx].
 	replace Function is paint(DrawContext is ctx){
 		if({ !:visible }, { return; });
 		local Int is cw: :viewW();
@@ -595,6 +602,7 @@ Class of Node is ScrollView{
 		});
 	}
 
+	## Processes input [ev] and returns `true` if handled.
 	replace Function of Boolean is onEvent(InputEvent is ev){
 		if({ !:visible }, { return false; });
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);

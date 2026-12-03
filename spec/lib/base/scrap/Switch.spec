@@ -17,6 +17,7 @@ Class of Node is Switch{
 	Boolean is focused: false;
 	Function is onChange: local Function(Boolean is next){};
 
+	## Initializes a new [Switch] instance with [checked], [onChange].
 	replace Function is init(
 		Boolean is checked: false,
 		Function is onChange: local Function(Boolean is next){}
@@ -26,10 +27,14 @@ Class of Node is Switch{
 		:anim:offsetX:stop(snapVal: if({ checked }, { 1.0 }, { 0.0 }));
 	}
 
+	## Returns `true` if this node can accept keyboard focus.
 	replace Function of Boolean is canFocus(){ return true; }
+	## Returns `true` if this node currently holds keyboard focus.
 	replace Function of Boolean is isFocused(){ return :focused; }
+	## Updates keyboard focus state to [next].
 	replace Function is setFocused(Boolean is next){ :focused: next; }
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Int is h: :px(pt: (:activeTheme:sizes:baseTextPt + :activeTheme:sizes:controlPaddingPt * 2.0) * uiSf);
@@ -38,6 +43,7 @@ Class of Node is Switch{
 		return Size(width: c:clampW(w: w), height: c:clampH(h: h));
 	}
 
+	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Float is sf: :activeScale:factor * uiSf;
@@ -101,6 +107,7 @@ Class of Node is Switch{
 		ctx:strokeRoundRect(x: kx, y: ky, w: kw, h: sq, radius: kRad, color: borderCol, thickness: offStroke);
 	}
 
+	## Handles the handle event callback with [ev].
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 		if({ pe:kind == 1 }, {

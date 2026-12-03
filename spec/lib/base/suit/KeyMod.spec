@@ -10,18 +10,22 @@ Class is KeyMod{
 	held Int is ALT: 4;
 	held Int is SUPER: 8;
 
+	## Returns `true` when has shift ([mods]).
 	held Function of Boolean is hasShift(Int is mods){
 		return (mods & KeyMod:SHIFT) != 0;
 	}
 
+	## Returns `true` when has ctrl ([mods]).
 	held Function of Boolean is hasCtrl(Int is mods){
 		return (mods & KeyMod:CTRL) != 0;
 	}
 
+	## Returns `true` when has alt ([mods]).
 	held Function of Boolean is hasAlt(Int is mods){
 		return (mods & KeyMod:ALT) != 0;
 	}
 
+	## Returns `true` when has super ([mods]).
 	held Function of Boolean is hasSuper(Int is mods){
 		return (mods & KeyMod:SUPER) != 0;
 	}

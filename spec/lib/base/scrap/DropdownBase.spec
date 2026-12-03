@@ -25,13 +25,17 @@ Class of Node is DropdownBase{
 	local Boolean is isClosing: false;
 	local Boolean is openedAbove: false;
 
+	## Initializes a new [DropdownBase] instance with [popupWidthPt], [popupHeightPt].
 	replace Function is init(Float is popupWidthPt: 180.0, Float is popupHeightPt: 160.0){
 		:popupWidthPt: popupWidthPt;
 		:popupHeightPt: popupHeightPt;
 	}
 
+	## Returns `true` if this node can accept keyboard focus.
 	replace Function of Boolean is canFocus(){ return :visible; }
+	## Returns `true` if this node currently holds keyboard focus.
 	replace Function of Boolean is isFocused(){ return :focused; }
+	## Updates keyboard focus state to [next].
 	replace Function is setFocused(Boolean is next){ :focused: next; }
 
 	## Subclasses override to refresh popup state right before opening.
@@ -123,10 +127,12 @@ Class of Node is DropdownBase{
 		return false;
 	}
 
+	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
 		:onPaintTrigger(ctx: ctx);
 	}
 
+	## Executes paint overlay with [ctx].
 	replace Function is paintOverlay(DrawContext is ctx){
 		if({ !:visible }, { return; });
 		if({ :isOpen || :isClosing }, {
@@ -152,10 +158,12 @@ Class of Node is DropdownBase{
 		});
 	}
 
+	## Returns `true` when has open overlay.
 	replace Function of Boolean is hasOpenOverlay(){
 		return :visible && :isOpen;
 	}
 
+	## Processes overlay input [ev] and returns `true` if handled.
 	replace Function of Boolean is onOverlayEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 		if({ !:visible || !:isOpen }, {
@@ -189,6 +197,7 @@ Class of Node is DropdownBase{
 		return :popupBounds:contains(px: pe:x, py: pe:y);
 	}
 
+	## Handles the handle event callback with [ev].
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 		if({ pe:kind == 1 }, {

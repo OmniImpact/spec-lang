@@ -16,6 +16,7 @@ Class is MaterialEdge{
 	Float is cornerRadiusPt: 0.0;
 	Boolean is inheritFromAnchor: false;
 
+	## Initializes a new [MaterialEdge] instance with [style], [thicknessPt], [color].
 	replace Function is init(
 		StrokeStyle is style: StrokeStyle:NONE,
 		Float is thicknessPt: 1.0,

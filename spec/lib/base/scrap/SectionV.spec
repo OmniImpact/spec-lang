@@ -10,6 +10,7 @@ Class of Section is SectionV{
 		['base', 'scrap', Section]
 	];
 
+	## Initializes a new [SectionV] instance with [title], [children].
 	replace Function is init(
 		String is title: '',
 		Array of Node is children: Array(),

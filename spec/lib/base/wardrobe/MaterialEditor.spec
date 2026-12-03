@@ -27,6 +27,7 @@ Class of Node is MaterialEditor{
 	local Row is splitRow: Row(gapPt: 10.0);
 	local NavStack is editorStack: NavStack();
 
+	## Initializes a new [MaterialEditor] instance with [material].
 	replace Function is init(
 		Material is material: Material(),
 		Array of Material is anchorChoices: Array(),
@@ -569,10 +570,12 @@ Class of Node is MaterialEditor{
 		return ScrollView(child: col, horizontal: true, showEndCaps: true, showJumpButtons: true);
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		return :splitRow:measure(c: c);
 	}
 
+	## Arranges this node and its children inside [bounds].
 	replace Function is onArrange(Rect is bounds){
 		:splitRow:arrange(bounds: bounds);
 	}

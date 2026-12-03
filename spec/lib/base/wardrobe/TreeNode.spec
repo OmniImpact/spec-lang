@@ -16,6 +16,7 @@ Class is TreeNode{
 	String is iconSvg: '';
 	Array of TreeNode is children: Array();
 
+	## Initializes a new [TreeNode] instance with [id], [label], [expandable], [expanded], ....
 	replace Function is init(
 		String is id: '',
 		String is label: '',

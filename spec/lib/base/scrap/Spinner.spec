@@ -21,6 +21,7 @@ Class of Node is Spinner{
 	local Float is animPhase: 0.0;
 	local Int is lastTickMs: 0;
 
+	## Initializes a new [Spinner] instance with [active], [sizePt], [indeterminate], [progress], ....
 	replace Function is init(
 		Boolean is active: true,
 		Float is sizePt: 26.0,
@@ -46,14 +47,17 @@ Class of Node is Spinner{
 		return v;
 	}
 
+	## Sets progress using [next].
 	Function is setProgress(Float is next){
 		:progress: :clamp01(v: next);
 	}
 
+	## Sets value using [next].
 	Function is setValue(Float is next){
 		:setProgress(next: next);
 	}
 
+	## Sets indeterminate using [next].
 	Function is setIndeterminate(Boolean is next){
 		if({ :indeterminate != next }, {
 			:indeterminate: next;
@@ -61,6 +65,7 @@ Class of Node is Spinner{
 		});
 	}
 
+	## Advances active animations to [nowMs], returning `true` while still animating.
 	replace Function of Boolean is stepAnimations(Int is nowMs){
 		if({ !:active || !:indeterminate }, { return false; });
 		if({ :lastTickMs > 0 }, {
@@ -100,6 +105,7 @@ Class of Node is Spinner{
 		return (a << 24) | (argb & 16777215);
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Int is sz: :px(pt: :sizePt * uiSf);
@@ -113,6 +119,7 @@ Class of Node is Spinner{
 		return Size(width: c:clampW(w: w), height: c:clampH(h: sz));
 	}
 
+	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
 		if({ !:active }, { return; });
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;

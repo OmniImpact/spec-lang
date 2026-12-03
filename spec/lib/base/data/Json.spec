@@ -57,6 +57,7 @@ Class is Json{
 		return (val as String):copy();
 	}
 
+	## Computes/returns to str (`String`) from [val].
 	Function of String is toStr(Any is val){
 		return (val as String):copy();
 	}

@@ -36,13 +36,16 @@ Class is CleoSection{
 	Function is directEmitCb: local Function(CleoSection is _sec, CleoSlot is _s){};
 	Boolean is groupResolvedFirst: false;
 
+	## Initializes a new [CleoSection] instance.
 	replace Function is init(){
 	}
 
+	## Executes mark dirty.
 	Function is markDirty(){
 		:dirtyRef:set(index: 0, item: true);
 	}
 
+	## Computes/returns alloc slot (`Int`) from [slot].
 	Function of Int is allocSlot(CleoSlot is slot){
 		local Int is sid: :idCounter:get(index: 0, default: 0);
 		:idCounter:set(index: 0, item: sid + 1);
@@ -53,6 +56,7 @@ Class is CleoSection{
 		return sid;
 	}
 
+	## Computes/returns add line (`Int`) from [text], [color].
 	Function of Int is addLine(String is text, CleoColor is color: CleoColor:default(), String is rightText: '', Boolean is bold: false, Boolean is wrap: false){
 		local CleoSlot is s: CleoSlot:init(id: 0, kind: 0);
 		s:text: text;
@@ -70,6 +74,7 @@ Class is CleoSection{
 		return sid;
 	}
 
+	## Computes/returns add throbber (`Int`) from [text], [color].
 	Function of Int is addThrobber(String is text, CleoColor is color: CleoColor:default(), String is rightText: ''){
 		local CleoSlot is s: CleoSlot:init(id: 0, kind: 1);
 		s:text: text;
@@ -78,6 +83,7 @@ Class is CleoSection{
 		return :allocSlot(slot: s);
 	}
 
+	## Computes/returns add shape throbber (`Int`) from [shape], [effect], [text], [color].
 	Function of Int is addShapeThrobber(ThrobberShape is shape: ThrobberShape:DOT, ThrobberEffect is effect: ThrobberEffect:BLINK, String is text: '', CleoColor is color: CleoColor:default(), Array of CleoColor is palette: Array(), String is rightText: '', Boolean is queued: false){
 		local CleoSlot is s: CleoSlot:init(id: 0, kind: 2);
 		s:shape: shape;
@@ -90,6 +96,7 @@ Class is CleoSection{
 		return :allocSlot(slot: s);
 	}
 
+	## Computes/returns add progress area (`Int`) from [text], [stage1Color].
 	Function of Int is addProgressArea(String is text: '', CleoColor is stage1Color: CleoColor:ansi(code: 252), CleoColor is stage2Color: CleoColor:ansi(code: 243), CleoColor is trackColor: CleoColor:ansi(code: 236), Boolean is showTwoStagePercent: true){
 		local CleoSlot is s: CleoSlot:init(id: 0, kind: 3);
 		s:text: text;
@@ -100,6 +107,7 @@ Class is CleoSection{
 		return :allocSlot(slot: s);
 	}
 
+	## Computes/returns add image (`Int`) from [image].
 	Function of Int is addImage(CleoImage is image){
 		local CleoSlot is s: CleoSlot:init(id: 0, kind: 4);
 		s:hasImage: true;
@@ -107,23 +115,27 @@ Class is CleoSection{
 		return :allocSlot(slot: s);
 	}
 
+	## Computes/returns add ascii image (`Int`) from [lines].
 	Function of Int is addAsciiImage(Array of String is lines){
 		local CleoSlot is s: CleoSlot:init(id: 0, kind: 4);
 		s:asciiLines: lines;
 		return :allocSlot(slot: s);
 	}
 
+	## Sets title using [title].
 	Function is setTitle(String is title){
 		:title: title;
 		:markDirty();
 	}
 
+	## Sets colors using [fgColor].
 	Function is setColors(CleoColor is fgColor: CleoColor:default(), CleoColor is bgColor: CleoColor:default()){
 		:fgColor: fgColor;
 		:bgColor: bgColor;
 		:markDirty();
 	}
 
+	## Executes update text with [index], [text], [rightText].
 	Function is updateText(Int is index, String is text, String is rightText: ''){
 		if({ !:slotMap:has(key: index) }, { return; });
 		local CleoSlot is s: :slotMap:get(key: index, default: CleoSlot:init(id: 0, kind: 0));
@@ -132,6 +144,7 @@ Class is CleoSection{
 		:markDirty();
 	}
 
+	## Sets color using [index], [color].
 	Function is setColor(Int is index, CleoColor is color){
 		if({ !:slotMap:has(key: index) }, { return; });
 		local CleoSlot is s: :slotMap:get(key: index, default: CleoSlot:init(id: 0, kind: 0));
@@ -139,6 +152,7 @@ Class is CleoSection{
 		:markDirty();
 	}
 
+	## Executes resolve slot with [index], [badge], [text], [color].
 	Function is resolveSlot(Int is index, String is badge, String is text, CleoColor is color: CleoColor:default(), String is rightText: ''){
 		if({ !:slotMap:has(key: index) }, { return; });
 		local CleoSlot is s: :slotMap:get(key: index, default: CleoSlot:init(id: 0, kind: 0));
@@ -180,6 +194,7 @@ Class is CleoSection{
 		});
 	}
 
+	## Executes reopen throbber with [index], [text], [color].
 	Function is reopenThrobber(Int is index, String is text, CleoColor is color: CleoColor:default(), String is rightText: ''){
 		if({ !:slotMap:has(key: index) }, { return; });
 		local CleoSlot is s: :slotMap:get(key: index, default: CleoSlot:init(id: 0, kind: 0));
@@ -192,6 +207,7 @@ Class is CleoSection{
 		:markDirty();
 	}
 
+	## Executes update progress with [index], [text], [stage1], [stage2], ....
 	Function is updateProgress(Int is index, String is text, Float is stage1, Float is stage2, String is rightText: ''){
 		if({ !:slotMap:has(key: index) }, { return; });
 		local CleoSlot is s: :slotMap:get(key: index, default: CleoSlot:init(id: 0, kind: 0));
@@ -202,6 +218,7 @@ Class is CleoSection{
 		:markDirty();
 	}
 
+	## Executes update image with [index], [image].
 	Function is updateImage(Int is index, CleoImage is image){
 		if({ !:slotMap:has(key: index) }, { return; });
 		local CleoSlot is s: :slotMap:get(key: index, default: CleoSlot:init(id: 0, kind: 0));
@@ -210,6 +227,7 @@ Class is CleoSection{
 		:markDirty();
 	}
 
+	## Executes remove slot with [index].
 	Function is removeSlot(Int is index){
 		if({ !:slotMap:has(key: index) }, { return; });
 		:slotMap:remove(key: index);

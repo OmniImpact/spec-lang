@@ -26,6 +26,7 @@ Class of Node is TimeSelector{
 	Function is onChange: local Function(DateTime is _dt){};
 	local Int is hoveredZone: 0;
 
+	## Initializes a new [TimeSelector] instance with [value].
 	replace Function is init(
 		DateTime is value: DateTime:now(),
 		DateTime is minTime: DateTime:of(year: 2000, month: 1, day: 1, hour: 0, minute: 0, second: 0),
@@ -115,6 +116,7 @@ Class of Node is TimeSelector{
 		return if({ g < 2 }, { 2 }, { g });
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Int is pad: :padPx();
 		local Int is cw: :colW();
@@ -172,6 +174,7 @@ Class of Node is TimeSelector{
 		ctx:drawText(x: bx + (bw - tw) / 2, y: by + (bh - th) / 2, text: label, color: fg, pixelHeight: ph);
 	}
 
+	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Float is sf: :activeScale:factor * uiSf;
@@ -286,6 +289,7 @@ Class of Node is TimeSelector{
 		return 0;
 	}
 
+	## Handles the handle event callback with [ev].
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 		if({ pe:kind == 1 }, {

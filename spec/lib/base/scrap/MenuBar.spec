@@ -49,6 +49,7 @@ Class of Node is MenuBar{
 	local String is osMenuSig: '';
 	local Boolean is osMenuDirty: true;
 
+	## Initializes a new [MenuBar] instance with [menus].
 	replace Function is init(
 		Array of MenuEntry is menus: Array(),
 		Array of Node is trailing: Array(),
@@ -93,6 +94,7 @@ Class of Node is MenuBar{
 		:subAnim:offsetX:animate(startVal: startOffX, endVal: 0.0, durationMs: 110);
 	}
 
+	## Advances active animations to [nowMs], returning `true` while still animating.
 	replace Function of Boolean is stepAnimations(Int is nowMs){
 		if({ !:visible }, { return false; });
 		local Boolean is busy: :anim:step(nowMs: nowMs);
@@ -100,6 +102,7 @@ Class of Node is MenuBar{
 		return busy;
 	}
 
+	## Executes close.
 	Function is close(){
 		if({ !:overflowOpen && :openIndex < 0 }, { return; });
 		:closingIndex: :openIndex;
@@ -152,6 +155,7 @@ Class of Node is MenuBar{
 		return y;
 	}
 
+	## Computes/returns item index at y (`Int`) from [items], [baseY], [y].
 	Function of Int is itemIndexAtY(Array of MenuEntry is items, Int is baseY, Int is y){
 		if({ y < baseY }, { return -1; });
 		local Int is curY: baseY;
@@ -165,6 +169,7 @@ Class of Node is MenuBar{
 		return -1;
 	}
 
+	## Executes activate entry with [entry], [siblings].
 	Function is activateEntry(MenuEntry is entry, Array of MenuEntry is siblings){
 		if({ entry:kind == MenuEntryKind:SEPARATOR || !entry:enabled }, { return; });
 		if({ entry:kind == MenuEntryKind:TOGGLE }, {
@@ -436,6 +441,7 @@ Class of Node is MenuBar{
 		return w;
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		if({ :useOsMenuBar && SuitWindow:osMenuBarSupported() }, {
 			return Size(width: c:clampW(w: 0), height: c:clampH(h: 0));
@@ -465,6 +471,7 @@ Class of Node is MenuBar{
 		return Size(width: c:clampW(w: outW), height: c:clampH(h: h));
 	}
 
+	## Arranges this node and its children inside [bounds].
 	replace Function is onArrange(Rect is bounds){
 		:topRects:clear();
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
@@ -534,6 +541,7 @@ Class of Node is MenuBar{
 		return out;
 	}
 
+	## Computes/returns compute menu rect (`Rect`) from [items], [anchorX], [anchorY].
 	Function of Rect is computeMenuRect(Array of MenuEntry is items, Int is anchorX, Int is anchorY){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Int is ph: :px(pt: :activeTheme:sizes:baseTextPt * uiSf);
@@ -605,6 +613,7 @@ Class of Node is MenuBar{
 		:popup2Rect: Rect();
 	}
 
+	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
 		if({ :bounds:width <= 0 || :bounds:height <= 0 }, { return; });
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
@@ -720,6 +729,7 @@ Class of Node is MenuBar{
 		});
 	}
 
+	## Executes paint popup list with [ctx], [rect], [items], [hoverIdx], ....
 	Function is paintPopupList(DrawContext is ctx, Rect is rect, Array of MenuEntry is items, Int is hoverIdx, Int is activeIdx){
 		if({ rect:width <= 0 || rect:height <= 0 }, { return; });
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
@@ -817,6 +827,7 @@ Class of Node is MenuBar{
 		return Array();
 	}
 
+	## Executes paint overlay with [ctx].
 	replace Function is paintOverlay(DrawContext is ctx){
 		local Boolean is isActive: :overflowOpen || (:openIndex >= 0 && :openIndex < :menus:length());
 		local Boolean is isClosing: :closingOverflow || (:closingIndex >= 0 && :closingIndex < :menus:length());
@@ -842,10 +853,12 @@ Class of Node is MenuBar{
 		ctx:popVisual();
 	}
 
+	## Returns `true` when has open overlay.
 	replace Function of Boolean is hasOpenOverlay(){
 		return :visible && (:overflowOpen || (:openIndex >= 0 && :openIndex < :menus:length()));
 	}
 
+	## Processes overlay input [ev] and returns `true` if handled.
 	replace Function of Boolean is onOverlayEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 		if({ !:visible || (!:overflowOpen && (:openIndex < 0 || :openIndex >= :menus:length())) }, {
@@ -983,6 +996,7 @@ Class of Node is MenuBar{
 		return :popup1Rect:contains(px: pe:x, py: pe:y) || (:popup2Rect:width > 0 && :popup2Rect:contains(px: pe:x, py: pe:y));
 	}
 
+	## Handles the handle event callback with [ev].
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 		if({ pe:kind == 1 }, {

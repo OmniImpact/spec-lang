@@ -75,6 +75,7 @@ Class of Dialog is FileDialog{
 	Label is statusLbl: Label();
 	Label is selHintLbl: Label();
 
+	## Initializes a new [FileDialog] instance with [title], [open].
 	replace Function is init(
 		String is title: 'Open File',
 		BoolEmitter is open: BoolEmitter(initial: false),
@@ -720,6 +721,7 @@ Class of Dialog is FileDialog{
 		:loadDirectory(dirPath: next);
 	}
 
+	## Executes load directory with [dirPath].
 	Function is loadDirectory(String is dirPath){
 		local Dir is d: Dir();
 		local Array of String is raw: d:dirList(path: dirPath);

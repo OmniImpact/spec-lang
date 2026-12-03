@@ -130,19 +130,32 @@ Class is DateTime{
 		return fromEpochMs(epochMs: ms, offsetSec: offsetSec);
 	}
 
+	## Returns year.
 	Function of Int is getYear(){ return :year; }
+	## Returns month.
 	Function of Int is getMonth(){ return :month; }
+	## Returns day.
 	Function of Int is getDay(){ return :day; }
+	## Returns hour.
 	Function of Int is getHour(){ return :hour; }
+	## Returns minute.
 	Function of Int is getMinute(){ return :minute; }
+	## Returns second.
 	Function of Int is getSecond(){ return :second; }
+	## Returns millisecond.
 	Function of Int is getMillisecond(){ return :millisecond; }
+	## Returns day of week.
 	Function of Int is getDayOfWeek(){ return :dayOfWeek; }
+	## Returns day of year.
 	Function of Int is getDayOfYear(){ return :dayOfYear; }
+	## Returns epoch ms.
 	Function of Int is getEpochMs(){ return :epochMs; }
+	## Returns epoch sec.
 	Function of Int is getEpochSec(){ return floorDiv(a: :epochMs, b: 1000); }
+	## Returns offset sec.
 	Function of Int is getOffsetSec(){ return :offsetSec; }
 
+	## Returns `true` when is leap year.
 	Function of Boolean is isLeapYear(){
 		return isLeap(y: :year);
 	}
@@ -457,6 +470,7 @@ Class is DateTime{
 		return :of(year: y, month: mo, day: d, hour: h, minute: mi, second: sec, millisecond: ms, offsetSec: offSec);
 	}
 
+	## Returns a string representation of this [DateTime].
 	replace Function of String is toString(){
 		return formatIso();
 	}

@@ -19,6 +19,7 @@ Class of Widget is TextInput{
 	Function is onChange: local Function(String is _s){};
 	Function is onSubmit: local Function(String is _s){};
 
+	## Initializes a new [TextInput] instance with [value], [placeholder], [width], [focusTarget].
 	replace Function is init(
 		String is value: '',
 		String is placeholder: '',
@@ -40,6 +41,7 @@ Class of Widget is TextInput{
 		:placeholderFg: placeholderFg;
 	}
 
+	## Initializes a new [TextInput] instance with [value], [placeholder], [width], [focusTarget].
 	replace Function is init(
 		TextEmitter is value,
 		String is placeholder: '',
@@ -62,6 +64,7 @@ Class of Widget is TextInput{
 		bindValue(value: value);
 	}
 
+	## Executes bind value with [value].
 	Function is bindValue(TextEmitter is value){
 		setText(value: value:current());
 		trackBinding(slot: 'value', emitter: value, collector: value:collect(onEmit: local Function(String is next){
@@ -78,20 +81,24 @@ Class of Widget is TextInput{
 		invalidate();
 	}
 
+	## Executes bind on change with [cb].
 	Function is bindOnChange(Function is cb){
 		:onChange: cb;
 	}
 
+	## Executes bind on submit with [cb].
 	Function is bindOnSubmit(Function is cb){
 		:onSubmit: cb;
 	}
 
+	## Sets text using [value].
 	Function is setText(String is value){
 		:text: value;
 		:cursor: value:length();
 		invalidate();
 	}
 
+	## Computes/returns measure width (`Int`) from [maxW].
 	replace Function of Int is measureWidth(Int is maxW){
 		if({ width > 0 }, {
 			if({ width > maxW }, { return maxW; });
@@ -100,8 +107,10 @@ Class of Widget is TextInput{
 		return maxW;
 	}
 
+	## Computes/returns measure height (`Int`) from [maxW], [maxH].
 	replace Function of Int is measureHeight(Int is maxW, Int is maxH){ 1 }
 
+	## Executes paint with [buf], [renderer].
 	replace Function is paint(TheoBuffer is buf, TheoRenderer is renderer){
 		if({ boxW <= 0 || boxH <= 0 }, { return; });
 		local TheoColor is effFg: if({ fg:isSet() }, { fg }, { activeTheme:titleColor });
@@ -118,6 +127,7 @@ Class of Widget is TextInput{
 		});
 	}
 
+	## Performs handle mouse ([event]), returning `true` on success.
 	replace Function of Boolean is handleMouse(MouseEvent is event){
 		if({ event:isLeftPress() && containsPoint(x: event:x, y: event:y) }, {
 			focusTarget:requestFocus();
@@ -131,6 +141,7 @@ Class of Widget is TextInput{
 		return false;
 	}
 
+	## Performs handle key ([event]), returning `true` on success.
 	replace Function of Boolean is handleKey(KeyEvent is event){
 		if({ !focusTarget:focused }, { return false; });
 		if({ event:isEnter() }, {
@@ -185,6 +196,7 @@ Class of Widget is TextInput{
 		return false;
 	}
 
+	## Executes collect focus with [targets], [owners].
 	replace Function is collectFocus(Array of FocusTarget is targets, Array of Widget is owners){
 		targets:add(item: focusTarget);
 		owners:add(item: :);

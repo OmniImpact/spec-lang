@@ -1,13 +1,21 @@
 # `base:theo`
 
-Reactive terminal UI (TUI) framework with composable widgets, focus management, modal overlays, and syntax-highlighted code areas.
+Legacy terminal UI widget toolkit (`TheoApp`, `TheoScreen`, `TheoBuffer`, `Widget`, `ListView`, `TextInput`, `TextArea`, `PixelCanvas`).
 
-> Related guides: [Terminal Progress (`base:cleo`)](../cleo/README.md) · [Signals (`base:signal`)](../signal/README.md) · [Symbol Guides (`DOCS.md`)](DOCS.md)
+> **Note**: For new desktop GUI apps use `base:suit` / `base:scrap` / `base:wardrobe`. For new rich CLI tools use `base:cleo`.
 
----
+## Key Components
 
-## Key Types
+- **App & Screen**: [TheoApp](TheoApp.spec), [TheoScreen](TheoScreen.spec), [TheoBuffer](TheoBuffer.spec), [TheoRenderer](TheoRenderer.spec), [TheoTheme](TheoTheme.spec).
+- **Layout & Widgets**: [Widget](Widget.spec), [Frame](Frame.spec), [Panel](Panel.spec), [Col](Col.spec), [Row](Row.spec), [Grid](Grid.spec), [Button](Button.spec), [TextInput](TextInput.spec), [TextArea](TextArea.spec), [ListView](ListView.spec), [PixelCanvas](PixelCanvas.spec).
 
-- [`Frame`](Frame.spec) — Screen/route container with key handling (`onKey`) and overlay stack (`addOverlay`, `showOverlay`, `closeOverlay`).
-- [`Col`](Col.spec), [`Center`](Center.spec), [`Button`](Button.spec), [`Dropdown`](Dropdown.spec), [`CodeTextArea`](CodeTextArea.spec) — Reactive TUI widgets.
-- [`Color32`](Color32.spec), [`FocusTarget`](FocusTarget.spec) — 32-bit terminal colors and focus routing.
+## Example
+
+```spec
+merge [[String]] is using: [
+	['base', 'theo', [TheoBuffer, TheoColor]]
+];
+
+local TheoBuffer is buf: TheoBuffer();
+local TheoColor is fg: TheoColor();
+```

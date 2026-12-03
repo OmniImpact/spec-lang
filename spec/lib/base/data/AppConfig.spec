@@ -17,6 +17,7 @@ Class is AppConfig{
 	String is fileName: 'settings.json';
 	Array of String is legacyPaths: Array();
 
+	## Initializes a new [AppConfig] instance with [appName], [fileName], [legacyPaths].
 	replace Function is init(
 		String is appName: '',
 		String is fileName: 'settings.json',

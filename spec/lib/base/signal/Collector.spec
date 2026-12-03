@@ -6,6 +6,7 @@ Class is Collector{
 
 	Boolean is active: true;
 
+	## Initializes a new [Collector] instance.
 	replace Function is init(){
 		:active: true;
 	}

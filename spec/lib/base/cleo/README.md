@@ -1,14 +1,22 @@
 # `base:cleo`
 
-Thread-safe terminal UI library for progress bars, bordered sections, ANSI colorized output, and inline terminal images.
+Flicker-free rich terminal UI toolkit for Spec CLI tools: bordered sections, live-updating status lines, progress bars, and animated throbbers.
 
-> Related guides: [ANSI & Output (`base:sys`)](../sys/README.md) · [Reactive TUI (`base:theo`)](../theo/README.md) · [Symbol Guides (`DOCS.md`)](DOCS.md)
+## Key Components
 
----
+- [Cleo](Cleo.spec): Root terminal UI controller (`Cleo:toolUi(title:)`, `addToolSection`, `addSection`, `render`, `close`).
+- [CleoSection](CleoSection.spec): Titled bordered section (`addLine`, `addThrobber`, `updateLine`, `addProgress`).
+- **Formatting**: [CleoText](CleoText.spec), [CleoColor](CleoColor.spec), [CleoWidth](CleoWidth.spec), [CleoImage](CleoImage.spec), and [BorderGlyphs](BorderGlyphs.spec).
 
-## Key Types
+## Example
 
-- [`Cleo`](Cleo.spec) — Terminal session coordinator and section factory.
-- [`CleoSection`](CleoSection.spec), [`CleoSlot`](CleoSlot.spec) — Thread-safe log and progress regions.
-- [`CleoText`](CleoText.spec), [`CleoColor`](CleoColor.spec), [`CleoImage`](CleoImage.spec) — Styled text, color palettes, and terminal graphics.
-- [`BorderStyle`](BorderStyle.spec), [`BorderGlyphs`](BorderGlyphs.spec) — Box-drawing border presets.
+```spec
+merge [[String]] is using: [
+	['base', 'cleo', [Cleo, CleoSection, CleoColor]]
+];
+
+local Cleo is ui: Cleo:toolUi(title: 'SpecBuild');
+local CleoSection is sec: ui:addToolSection(title: 'Stages');
+local Int is row: sec:addThrobber(text: 'Compiling...', color: CleoColor:cyan());
+sec:updateLine(lineId: row, text: 'Compiled', color: CleoColor:green(), rightText: '100%');
+```

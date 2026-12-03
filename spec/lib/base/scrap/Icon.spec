@@ -9,7 +9,7 @@ Class of Node is Icon{
 		['base', 'sys', as Mem()],
 		['base', 'suit', SuitCanvas],
 		['base', 'fabric', [Color, DrawContext, StrokeStyle]],
-		['base', 'fabric', 'svg', [SvgRenderer, SvgBitmap]],
+		['base', 'fabric', 'svg', [SvgRenderer, SvgBitmap, SvgFadeTracker]],
 		['base', 'suit', [EffectConfig, Material, MaterialBackground, MaterialEdge, MaterialLayer, MaterialBlendMode]],
 		['base', 'suit', 'layout', [Node, Size, Constraints]]
 	];
@@ -22,7 +22,9 @@ Class of Node is Icon{
 	Boolean is hasTintMaterial: false;
 	Boolean is muted: false;
 	Int is color: 0;
+	local SvgFadeTracker is svgFade: SvgFadeTracker();
 
+	## Initializes a new [Icon] instance with [svg], [sizePt], [tintMaterial], [muted], ....
 	replace Function is init(
 		String is svg: '',
 		Float is sizePt: 0.0,
@@ -50,13 +52,16 @@ Class of Node is Icon{
 		Int is w,
 		Int is h,
 		Material is tint,
-		EffectConfig is effect: EffectConfig()
+		EffectConfig is effect: EffectConfig(),
+		Int is opacity: 255
 	){
-		Conditional:if({ svg == '' || w <= 0 || h <= 0 }, { return; });
+		Conditional:if({ svg == '' || w <= 0 || h <= 0 || opacity <= 0 }, { return; });
+		local SvgBitmap is bmpCheck: SvgRenderer:shared:tryGetBitmap(svgSrc: svg, widthPx: w, heightPx: h);
+		Conditional:if({ bmpCheck:width <= 0 || bmpCheck:height <= 0 }, { return; });
 		local MaterialBackground is bg: tint:resolvedBackground();
 		local Boolean is needsBuf: !bg:fill:isSolid() || (bg:blendMode != MaterialBlendMode:NONE && tint:hasAnchor());
 		Conditional:if({ needsBuf }, {
-			local SvgBitmap is bmp: SvgRenderer:shared:rasterize(svgSrc: svg, widthPx: w, heightPx: h);
+			local SvgBitmap is bmp: bmpCheck;
 			local SuitCanvas is tintCanvas: SuitCanvas(width: w, height: h);
 			tintCanvas:clear(color: 0);
 			local DrawContext is tCtx: DrawContext(canvas: tintCanvas);
@@ -80,11 +85,13 @@ Class of Node is Icon{
 				widthPx: w,
 				heightPx: h,
 				tintColor: c:toArgb(),
-				useTint: true
+				useTint: true,
+				opacity: opacity
 			);
 		});
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Float is pt: if({ :sizePt > 0.0 }, { :sizePt }, { :activeTheme:sizes:baseTextPt * 1.2 });
@@ -93,8 +100,15 @@ Class of Node is Icon{
 		return Size(width: c:clampW(w: s), height: c:clampH(h: s));
 	}
 
+	## Advances active animations to [nowMs], returning `true` while still animating.
+	replace Function of Boolean is stepAnimations(Int is nowMs){
+		return :svgFade:isAnimating(nowMs: nowMs);
+	}
+
+	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
-		if({ :svg == '' || :bounds:width <= 0 || :bounds:height <= 0 }, { return; });
+		local Int is opacity: :svgFade:resolveOpacity(svg: :svg, w: :bounds:width, h: :bounds:height);
+		if({ opacity <= 0 }, { return; });
 		if({ :color != 0 }, {
 			SvgRenderer:shared:draw(
 				ctx: ctx,
@@ -104,7 +118,8 @@ Class of Node is Icon{
 				widthPx: :bounds:width,
 				heightPx: :bounds:height,
 				tintColor: :color,
-				useTint: true
+				useTint: true,
+				opacity: opacity
 			);
 			return;
 		});
@@ -116,7 +131,8 @@ Class of Node is Icon{
 				y: :bounds:y,
 				w: :bounds:width,
 				h: :bounds:height,
-				tint: :tintMaterial
+				tint: :tintMaterial,
+				opacity: opacity
 			);
 			return;
 		});
@@ -133,7 +149,8 @@ Class of Node is Icon{
 			widthPx: :bounds:width,
 			heightPx: :bounds:height,
 			tintColor: effColor,
-			useTint: true
+			useTint: true,
+			opacity: opacity
 		);
 	}
 }

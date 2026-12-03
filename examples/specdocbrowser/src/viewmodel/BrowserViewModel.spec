@@ -12,16 +12,18 @@ Class is BrowserViewModel{
 		['base', 'fabric', ThemePreset],
 		['base', 'suit', Theme],
 		['base', 'wardrobe', TreeNode],
-		['specdocbrowser', 'model', NavHistory],
-		['specdocbrowser', 'util', [BrowserStrings, RecentHistoryStore]],
+		['specdocbrowser', 'model', [DocTabKind, DocTabState, NavHistory, SearchHit]],
+		['specdocbrowser', 'util', [BrowserStrings, RecentHistoryStore, SettingsStore]],
 		['specdocbrowser', 'index', DocIndex]
 	];
 
 	DocIndex is docIndex: DocIndex();
 	NavHistory is history: NavHistory();
 	RecentHistoryStore is recentStore: RecentHistoryStore();
+	SettingsStore is settingsStore: SettingsStore();
 	Theme is theme: Theme();
 	String is currentDocDir: '.';
+	String is projectDir: '';
 
 	TextEmitter is markdownText: TextEmitter(initial: '');
 	TextEmitter is navTitle: TextEmitter(initial: BrowserStrings:INITIAL_NAV_TITLE);
@@ -35,26 +37,50 @@ Class is BrowserViewModel{
 	BoolEmitter is searchingActive: BoolEmitter(initial: false);
 	BoolEmitter is canBack: BoolEmitter(initial: false);
 	BoolEmitter is canForward: BoolEmitter(initial: false);
+	BoolEmitter is hasTabs: BoolEmitter(initial: false);
+	BoolEmitter is hasSearchResults: BoolEmitter(initial: false);
+	BoolEmitter is searchExpanded: BoolEmitter(initial: false);
+	BoolEmitter is fullColorEmoji: BoolEmitter(initial: false);
 
+	Array of DocTabState is tabs: Array();
+	Int is activeTabIndex: -1;
 	Array of String is searchLabels: Array();
 	Array of String is searchTargetIds: Array();
+	Array of SearchHit is searchHits: Array();
+	String is lastSearchQuery: '';
 
 	Function is onTreeUpdated: local Function(Array of TreeNode is _roots){};
-	Function is onSearchUpdated: local Function(Array of String is _labels, Boolean is _hasQuery){};
+	Function is onSearchUpdated: local Function(Array of SearchHit is _hits, Boolean is _hasQuery){};
 	Function is onRecentUpdated: local Function(Array of String is _dirs){};
 	Function is onScrollToAnchor: local Function(String is _anchor){};
+	Function is onTabsChanged: local Function(Array of DocTabState is _tabs, Int is _selectIdx){};
+	Function is onTabTitleChanged: local Function(Int is _tabIdx, String is _title){};
+	Function is onTabScrollToAnchor: local Function(Int is _tabIdx, String is _anchor){};
 	Function is onRedraw: local Function(){};
 	Function is onShutdown: local Function(){};
 
 	replace Function is init(){
-		:theme:applyPreset(preset: ThemePreset:LIGHT);
+		:theme:applyPreset(preset: :settingsStore:loadThemePreset());
 		:markdownText:emit(value: BrowserStrings:welcomeMarkdown());
 		:recentStore:load();
 	}
 
-	## Applies a [ThemePreset] to [theme] and requests a redraw.
+	## Returns `true` when the active persisted theme preset is Dark.
+	Function of Boolean is isDarkTheme(){
+		return :settingsStore:themeName == 'dark';
+	}
+
+	## Applies a [ThemePreset] to [theme], persists it, and requests a redraw.
 	Function is applyThemePreset(ThemePreset is preset){
 		:theme:applyPreset(preset: preset);
+		:settingsStore:saveThemePreset(preset: preset);
+		local Function is cb: :onRedraw;
+		cb();
+	}
+
+	## Toggles full-color emoji rendering (disables foreground tinting on color emojis) and requests a redraw.
+	Function is toggleFullColorEmoji(){
+		:fullColorEmoji:emit(value: !:fullColorEmoji:current());
 		local Function is cb: :onRedraw;
 		cb();
 	}
@@ -145,16 +171,264 @@ Class is BrowserViewModel{
 		});
 	}
 
-	## Navigates backward in [history].
+	## Syncs navBar emitters ([navTitle], [canBack], [canForward], [statusText], [hasTabs]) to the active tab.
+	Function is syncActiveTabNav(){
+		local Boolean is anyTabs: :tabs:length() > 0;
+		:hasTabs:emit(value: anyTabs);
+		if({ anyTabs && :activeTabIndex >= 0 && :activeTabIndex < :tabs:length() }, {
+			local DocTabState is st: :tabs:get(index: :activeTabIndex);
+			:navTitle:emit(value: st:title);
+			if({ st:kind == DocTabKind:DOC }, {
+				:currentDocDir: st:currentDocDir;
+				:canBack:emit(value: st:history:canGoBack());
+				:canForward:emit(value: st:history:canGoForward());
+				if({ st:history:currentId != '' }, {
+					:statusText:emit(value: st:history:currentId);
+				});
+			}, {
+				:canBack:emit(value: false);
+				:canForward:emit(value: false);
+				:statusText:emit(value: 'Search: ' . st:searchQuery);
+			});
+		}, {
+			:canBack:emit(value: false);
+			:canForward:emit(value: false);
+			:navTitle:emit(value: BrowserStrings:INITIAL_NAV_TITLE);
+		});
+	}
+
+	## Navigates tab [tabIdx] to [targetId], updating its [NavHistory], content emitter, and title.
+	Function is navigateTab(Int is tabIdx, String is targetId, Boolean is recordHistory: true){
+		if({ tabIdx < 0 || tabIdx >= :tabs:length() }, { return; });
+		if({ targetId == '' || targetId:sStartsWith(prefix: 'group:') }, { return; });
+		local DocTabState is st: :tabs:get(index: tabIdx);
+		if({ st:kind != DocTabKind:DOC }, { return; });
+
+		local Int is hashIdx: targetId:sFind(needle: '#');
+		local String is baseId: if({ hashIdx >= 0 }, { targetId:sliceRunes(start: 0, end: hashIdx) }, { targetId });
+		local String is frag: if({ hashIdx >= 0 }, { targetId:sliceRunes(start: hashIdx + 1, end: targetId:runeCount()):trim() }, { '' });
+
+		if({ baseId == st:history:currentId && frag != '' }, {
+			local Function is scb: :onTabScrollToAnchor;
+			scb(tabIdx, frag);
+			:statusText:emit(value: 'Jumped to #' . frag);
+			:notifyRedraw();
+			return;
+		});
+
+		if({ frag != '' }, {
+			st:pendingAnchor:emit(value: frag);
+			:pendingAnchor:emit(value: frag);
+		});
+
+		if({ recordHistory }, {
+			st:history:visit(nextId: baseId);
+		}, {
+			st:history:currentId: baseId;
+		});
+
+		st:title: :titleForTarget(targetId: baseId);
+		st:currentDocDir: :docDirForTarget(targetId: baseId, fallbackDir: st:currentDocDir);
+		local String is content: :renderTargetMarkdown(targetId: baseId);
+		st:markdown:emit(value: content);
+		:markdownText:emit(value: content);
+
+		local Function is tcb: :onTabTitleChanged;
+		tcb(tabIdx, st:title);
+		:syncActiveTabNav();
+		:notifyRedraw();
+	}
+
+	## Opens [targetId] in a new doc tab (or selects an existing tab showing the same document).
+	Function is openInNewTab(String is targetId){
+		if({ targetId == '' || targetId:sStartsWith(prefix: 'group:') }, { return; });
+		local Int is hashIdx: targetId:sFind(needle: '#');
+		local String is baseId: if({ hashIdx >= 0 }, { targetId:sliceRunes(start: 0, end: hashIdx) }, { targetId });
+		local String is frag: if({ hashIdx >= 0 }, { targetId:sliceRunes(start: hashIdx + 1, end: targetId:runeCount()):trim() }, { '' });
+
+		local Int is existing: -1;
+		local Int is i: 0;
+		while({ i < :tabs:length() }, {
+			local DocTabState is est: :tabs:get(index: i);
+			if({ est:kind == DocTabKind:DOC && est:history:currentId == baseId }, {
+				existing: i;
+			});
+			i: i + 1;
+		});
+		if({ existing >= 0 }, {
+			:activeTabIndex: existing;
+			local Function is ccb: :onTabsChanged;
+			ccb(:tabs, existing);
+			if({ frag != '' }, {
+				local Function is scb: :onTabScrollToAnchor;
+				scb(existing, frag);
+			});
+			:syncActiveTabNav();
+			:notifyRedraw();
+			return;
+		});
+
+		local DocTabState is st: DocTabState(
+			kind: DocTabKind:DOC,
+			title: :titleForTarget(targetId: baseId),
+			currentDocDir: :docDirForTarget(targetId: baseId, fallbackDir: :currentDocDir)
+		);
+		:tabs:add(item: st);
+		local Int is newIdx: :tabs:length() - 1;
+		:activeTabIndex: newIdx;
+		:navigateTab(tabIdx: newIdx, targetId: targetId, recordHistory: true);
+		local Function is ccb: :onTabsChanged;
+		ccb(:tabs, newIdx);
+		:syncActiveTabNav();
+		:notifyRedraw();
+	}
+
+	## Opens a new tab displaying full search result cards for the current [searchHits].
+	Function is openSearchResultsTab(){
+		if({ :searchHits:length() == 0 && :lastSearchQuery == '' }, { return; });
+		local Array of SearchHit is hitsCopy: Array();
+		local Int is i: 0;
+		while({ i < :searchHits:length() }, {
+			hitsCopy:add(item: :searchHits:get(index: i));
+			i: i + 1;
+		});
+		local DocTabState is st: DocTabState(
+			kind: DocTabKind:SEARCH,
+			title: 'Search: ' . :lastSearchQuery,
+			searchQuery: :lastSearchQuery,
+			searchHits: hitsCopy
+		);
+		:tabs:add(item: st);
+		:activeTabIndex: :tabs:length() - 1;
+		local Function is ccb: :onTabsChanged;
+		ccb(:tabs, :activeTabIndex);
+		:syncActiveTabNav();
+		:notifyRedraw();
+	}
+
+	## Selects tab at [index] and updates active navigation state.
+	Function is selectTab(Int is index){
+		if({ index >= 0 && index < :tabs:length() }, {
+			:activeTabIndex: index;
+			:syncActiveTabNav();
+			:notifyRedraw();
+		});
+	}
+
+	## Closes the tab at [index], adjusting [activeTabIndex] and notifying [onTabsChanged].
+	Function is closeTab(Int is index){
+		if({ index < 0 || index >= :tabs:length() }, { return; });
+		:tabs:removeAt(index: index);
+		if({ :tabs:length() == 0 && :projectDir != '' }, {
+			local String is readmeId: 'md:' . join(a: :projectDir, b: 'README.md');
+			:openInNewTab(targetId: readmeId);
+			return;
+		});
+		if({ index < :activeTabIndex }, {
+			:activeTabIndex: :activeTabIndex - 1;
+		});
+		if({ :activeTabIndex >= :tabs:length() }, {
+			:activeTabIndex: :tabs:length() - 1;
+		});
+		if({ :activeTabIndex < 0 && :tabs:length() > 0 }, {
+			:activeTabIndex: 0;
+		});
+		local Function is ccb: :onTabsChanged;
+		ccb(:tabs, :activeTabIndex);
+		:syncActiveTabNav();
+		:notifyRedraw();
+	}
+
+	## Reorders a tab from [fromIdx] to [toIdx] to match [TabContainer] drag reordering.
+	Function is reorderTab(Int is fromIdx, Int is toIdx){
+		if({ fromIdx < 0 || fromIdx >= :tabs:length() || toIdx < 0 || toIdx >= :tabs:length() || fromIdx == toIdx }, { return; });
+		local DocTabState is mvSt: :tabs:get(index: fromIdx);
+		if({ fromIdx < toIdx }, {
+			local Int is k: fromIdx;
+			while({ k < toIdx }, {
+				:tabs:set(index: k, item: :tabs:get(index: k + 1));
+				k: k + 1;
+			});
+		}, {
+			local Int is k: fromIdx;
+			while({ k > toIdx }, {
+				:tabs:set(index: k, item: :tabs:get(index: k - 1));
+				k: k - 1;
+			});
+		});
+		:tabs:set(index: toIdx, item: mvSt);
+		:activeTabIndex: toIdx;
+		:syncActiveTabNav();
+		:notifyRedraw();
+	}
+
+	## Clears all open tabs (used when switching projects).
+	Function is clearTabs(){
+		:tabs:clear();
+		:activeTabIndex: -1;
+		local Function is ccb: :onTabsChanged;
+		ccb(:tabs, -1);
+		:syncActiveTabNav();
+	}
+
+	## Follows a Markdown link [target] inside [tab], handling `#anchor` jumps and relative file navigation.
+	Function is followLinkInTab(DocTabState is tab, String is target){
+		local String is t: target:trim();
+		if({ t == '' }, { return; });
+		if({ t:sStartsWith(prefix: 'http://') || t:sStartsWith(prefix: 'https://') }, {
+			:statusText:emit(value: 'External link: ' . t);
+			:notifyRedraw();
+			return;
+		});
+		local String is res: :resolveLinkFromDir(target: t, baseDir: tab:currentDocDir);
+		if({ res == '' }, {
+			:statusText:emit(value: 'Target not found: ' . t);
+			:notifyRedraw();
+			return;
+		});
+		local Int is tabIdx: :activeTabIndex;
+		if({ tabIdx < 0 || tabIdx >= :tabs:length() }, { return; });
+		if({ res:sStartsWith(prefix: '#') }, {
+			local String is a: res:sliceRunes(start: 1, end: res:runeCount());
+			local Function is scb: :onTabScrollToAnchor;
+			scb(tabIdx, a);
+			:statusText:emit(value: 'Jumped to #' . a);
+			:notifyRedraw();
+		}, {
+			:navigateTab(tabIdx: tabIdx, targetId: res, recordHistory: true);
+		});
+	}
+
+	## Navigates backward in the active tab's history (or fallback [history]).
 	Function is goBack(){
+		if({ :activeTabIndex >= 0 && :activeTabIndex < :tabs:length() }, {
+			local DocTabState is st: :tabs:get(index: :activeTabIndex);
+			if({ st:kind == DocTabKind:DOC }, {
+				local String is prevId: st:history:goBack();
+				if({ prevId != '' }, {
+					:navigateTab(tabIdx: :activeTabIndex, targetId: prevId, recordHistory: false);
+				});
+			});
+			return;
+		});
 		local String is prevId: :history:goBack();
 		if({ prevId != '' }, {
 			:navigateToId(targetId: prevId, recordHistory: false);
 		});
 	}
 
-	## Navigates forward in [history].
+	## Navigates forward in the active tab's history (or fallback [history]).
 	Function is goForward(){
+		if({ :activeTabIndex >= 0 && :activeTabIndex < :tabs:length() }, {
+			local DocTabState is st: :tabs:get(index: :activeTabIndex);
+			if({ st:kind == DocTabKind:DOC }, {
+				local String is nextId: st:history:goForward();
+				if({ nextId != '' }, {
+					:navigateTab(tabIdx: :activeTabIndex, targetId: nextId, recordHistory: false);
+				});
+			});
+			return;
+		});
 		local String is nextId: :history:goForward();
 		if({ nextId != '' }, {
 			:navigateToId(targetId: nextId, recordHistory: false);
@@ -172,7 +446,9 @@ Class is BrowserViewModel{
 
 		:docIndex:stopWatcher();
 		:history:clear();
+		:clearTabs();
 		:syncNavFlags();
+		:projectDir: normDir;
 		:currentDocDir: normDir;
 
 		if({ :recentStore:record(dirPath: normDir) }, {
@@ -182,8 +458,38 @@ Class is BrowserViewModel{
 
 		:indexingActive:emit(value: true);
 		:indexSummary:emit(value: 'Indexing...');
-		:navigateToId(targetId: 'md:' . join(a: normDir, b: 'README.md'), recordHistory: false);
+		local String is readmeId: 'md:' . join(a: normDir, b: 'README.md');
+		:navigateToId(targetId: readmeId, recordHistory: false);
+		:openInNewTab(targetId: readmeId);
 		return normDir;
+	}
+
+	## Closes the currently open project, clears tabs/index state, and returns to the startup screen.
+	Function is closeProject(){
+		:docIndex:stopWatcher();
+		:docIndex: DocIndex();
+		:projectDir: '';
+		:currentDocDir: '.';
+		:lastSearchQuery: '';
+		:searchHits:clear();
+		:searchLabels:clear();
+		:searchTargetIds:clear();
+		:history:clear();
+		:clearTabs();
+		:indexingActive:emit(value: false);
+		:searchingActive:emit(value: false);
+		:hasSearchResults:emit(value: false);
+		:searchExpanded:emit(value: false);
+		:indexSummary:emit(value: BrowserStrings:INITIAL_INDEX_SUMMARY);
+		:navTitle:emit(value: BrowserStrings:INITIAL_NAV_TITLE);
+		:statusText:emit(value: BrowserStrings:INITIAL_STATUS);
+		:markdownText:emit(value: BrowserStrings:welcomeMarkdown());
+		:syncNavFlags();
+		local Function is tcb: :onTreeUpdated;
+		tcb(Array());
+		local Function is scb: :onSearchUpdated;
+		scb(Array(), false);
+		:notifyRedraw();
 	}
 
 	## Applies a completed [DocIndex] (from background or sync indexing) and starts the live [FileWatcher].
@@ -226,42 +532,174 @@ Class is BrowserViewModel{
 	}
 
 	## Applies search results computed on a background thread and re-enables the search input.
-	Function is applySearchResults(Array of String is labels, Array of String is targetIds, Boolean is hasQuery){
+	Function is applySearchResults(Array of SearchHit is hits, String is query, Boolean is hasQuery){
 		:searchingActive:emit(value: false);
-		:searchLabels: labels;
-		:searchTargetIds: targetIds;
+		:lastSearchQuery: query;
+		:searchHits: hits;
+		:searchLabels:clear();
+		:searchTargetIds:clear();
+		local Int is i: 0;
+		while({ i < hits:length() }, {
+			local SearchHit is h: hits:get(index: i);
+			:searchLabels:add(item: h:title);
+			:searchTargetIds:add(item: h:targetId);
+			i: i + 1;
+		});
+		:hasSearchResults:emit(value: hasQuery && hits:length() > 0);
+		:searchExpanded:emit(value: hasQuery);
 		local Function is scb: :onSearchUpdated;
-		scb(:searchLabels, hasQuery);
+		scb(:searchHits, hasQuery);
 		:notifyRedraw();
+	}
+
+	## Prepares a submitted search query: trims, clears on empty, or marks searching active and returns the query.
+	Function of String is prepareSearch(String is query){
+		local String is q: query:trim();
+		if({ q == '' }, {
+			:runSearch(query: '');
+			return '';
+		});
+		:searchingActive:emit(value: true);
+		:searchExpanded:emit(value: true);
+		return q;
+	}
+
+	## Handles live search input changes, clearing results when the input is emptied while idle.
+	Function is onSearchInputChanged(String is text){
+		if({ text:trim() == '' && !:searchingActive:current() }, {
+			:runSearch(query: '');
+		});
 	}
 
 	## Executes a symbol/doc search for [query] synchronously and notifies [onSearchUpdated].
 	Function is runSearch(String is query){
+		:searchingActive:emit(value: false);
 		:searchLabels:clear();
 		:searchTargetIds:clear();
+		:searchHits:clear();
 		local String is q: query:trim();
+		:lastSearchQuery: q;
 		if({ q == '' }, {
+			:hasSearchResults:emit(value: false);
+			:searchExpanded:emit(value: false);
 			local Function is scb: :onSearchUpdated;
-			scb(:searchLabels, false);
+			scb(:searchHits, false);
 			:notifyRedraw();
 			return;
 		});
 
-		local Array of String is hits: :docIndex:search(query: q, maxResults: 40);
-		if({ hits:length() < 2 }, {
-			:searchLabels:add(item: '(No matches)');
-			:searchTargetIds:add(item: '');
-		}, {
-			local Int is i: 0;
-			while({ i + 1 < hits:length() }, {
-				:searchLabels:add(item: hits:get(index: i));
-				:searchTargetIds:add(item: hits:get(index: i + 1));
-				i: i + 2;
-			});
+		local Array of SearchHit is hits: :docIndex:searchHits(query: q, maxResults: 40);
+		:searchHits: hits;
+		local Int is i: 0;
+		while({ i < hits:length() }, {
+			local SearchHit is h: hits:get(index: i);
+			:searchLabels:add(item: h:title);
+			:searchTargetIds:add(item: h:targetId);
+			i: i + 1;
 		});
+		:hasSearchResults:emit(value: hits:length() > 0);
+		:searchExpanded:emit(value: true);
 		local Function is scb: :onSearchUpdated;
-		scb(:searchLabels, true);
+		scb(:searchHits, true);
 		:notifyRedraw();
+	}
+
+	## Returns a short display title for [targetId] (used for tab labels and nav headers).
+	Function of String is titleForTarget(String is targetId){
+		local Int is hashIdx: targetId:sFind(needle: '#');
+		local String is baseId: if({ hashIdx >= 0 }, { targetId:sliceRunes(start: 0, end: hashIdx) }, { targetId });
+		if({ baseId:sStartsWith(prefix: 'md:') }, {
+			local String is filePath: normalize(path: baseId:sliceRunes(start: 3, end: baseId:runeCount()));
+			return :docIndex:mdTitleForPath(filePath: filePath);
+		});
+		if({ baseId:sStartsWith(prefix: 'pkg:') }, {
+			return baseId:sliceRunes(start: 4, end: baseId:runeCount());
+		});
+		if({ baseId:sStartsWith(prefix: 'spec:') }, {
+			local String is specPath: normalize(path: baseId:sliceRunes(start: 5, end: baseId:runeCount()));
+			return stem(path: specPath);
+		});
+		return BrowserStrings:INITIAL_NAV_TITLE;
+	}
+
+	## Returns the directory path associated with [targetId] for resolving relative links.
+	Function of String is docDirForTarget(String is targetId, String is fallbackDir){
+		local Int is hashIdx: targetId:sFind(needle: '#');
+		local String is baseId: if({ hashIdx >= 0 }, { targetId:sliceRunes(start: 0, end: hashIdx) }, { targetId });
+		if({ baseId:sStartsWith(prefix: 'md:') }, {
+			local String is filePath: normalize(path: baseId:sliceRunes(start: 3, end: baseId:runeCount()));
+			local String is d: dirname(path: filePath);
+			return if({ d == '' }, { '.' }, { d });
+		});
+		if({ baseId:sStartsWith(prefix: 'pkg:') }, {
+			local String is pkgName: baseId:sliceRunes(start: 4, end: baseId:runeCount());
+			local String is pkgDir: :docIndex:packageDir(pkgName: pkgName);
+			return if({ pkgDir != '' }, { pkgDir }, { fallbackDir });
+		});
+		if({ baseId:sStartsWith(prefix: 'spec:') }, {
+			local String is specPath: normalize(path: baseId:sliceRunes(start: 5, end: baseId:runeCount()));
+			local String is d: dirname(path: specPath);
+			return if({ d == '' }, { '.' }, { d });
+		});
+		return fallbackDir;
+	}
+
+	## Renders the Markdown content for [targetId].
+	Function of String is renderTargetMarkdown(String is targetId){
+		local Int is hashIdx: targetId:sFind(needle: '#');
+		local String is baseId: if({ hashIdx >= 0 }, { targetId:sliceRunes(start: 0, end: hashIdx) }, { targetId });
+		local String is lf: String:fromCodePoint(code: 10);
+		if({ baseId:sStartsWith(prefix: 'md:') }, {
+			local String is filePath: normalize(path: baseId:sliceRunes(start: 3, end: baseId:runeCount()));
+			if({ fileExists(path: filePath) }, {
+				return fileRead(
+					path: filePath,
+					default: '# Error' . lf . lf . 'Could not read `' . filePath . '`.',
+					onSuccess: {},
+					onError: {}
+				);
+			});
+			return '# File Not Found' . lf . lf . 'Could not find `' . filePath . '`.';
+		});
+		if({ baseId:sStartsWith(prefix: 'pkg:') }, {
+			local String is pkgName: baseId:sliceRunes(start: 4, end: baseId:runeCount());
+			return :docIndex:renderPackageMarkdown(pkgName: pkgName);
+		});
+		if({ baseId:sStartsWith(prefix: 'spec:') }, {
+			local String is specPath: normalize(path: baseId:sliceRunes(start: 5, end: baseId:runeCount()));
+			return :docIndex:renderSpecFileMarkdown(filePath: specPath);
+		});
+		return '';
+	}
+
+	## Resolves [target] relative to [baseDir] into `'#frag'`, `'md:...'`, `'spec:...'`, or `''` if unresolvable.
+	Function of String is resolveLinkFromDir(String is target, String is baseDir){
+		local String is t: target:trim();
+		if({ t == '' }, { return ''; });
+		if({ t:sStartsWith(prefix: 'http://') || t:sStartsWith(prefix: 'https://') }, { return ''; });
+		local Int is hashIdx: t:sFind(needle: '#');
+		local String is rel: if({ hashIdx >= 0 }, { t:sliceRunes(start: 0, end: hashIdx):trim() }, { t });
+		local String is frag: if({ hashIdx >= 0 }, { t:sliceRunes(start: hashIdx + 1, end: t:runeCount()):trim() }, { '' });
+		if({ rel == '' }, {
+			return if({ frag != '' }, { '#' . frag }, { '' });
+		});
+		local String is effDir: if({ baseDir != '' }, { baseDir }, { '.' });
+		local String is resolved: if({ isAbsolute(path: rel) }, {
+			normalize(path: rel)
+		}, {
+			normalize(path: join(a: effDir, b: rel))
+		});
+		if({ isDir(path: resolved) }, {
+			resolved: join(a: resolved, b: 'README.md');
+		});
+		if({ !fileExists(path: resolved) }, { return ''; });
+		local String is prefix: if({ resolved:sEndsWith(suffix: '.spec') }, { 'spec:' }, { 'md:' });
+		return if({ frag != '' }, { prefix . resolved . '#' . frag }, { prefix . resolved });
+	}
+
+	## Returns `true` when [target] resolves relative to [baseDir] (including `#anchor` jumps).
+	Function of Boolean is canResolveLinkFromDir(String is target, String is baseDir){
+		return :resolveLinkFromDir(target: target, baseDir: baseDir) != '';
 	}
 
 	## Selects search result at [index], navigating to its target and scrolling to its anchor if present.
@@ -296,6 +734,13 @@ Class is BrowserViewModel{
 
 	## Follows a Markdown link [target], handling `#anchor` jumps and relative `.md` / `.spec` navigation.
 	Function is followLink(String is target){
+		if({ :activeTabIndex >= 0 && :activeTabIndex < :tabs:length() }, {
+			local DocTabState is st: :tabs:get(index: :activeTabIndex);
+			if({ st:kind == DocTabKind:DOC }, {
+				:followLinkInTab(tab: st, target: target);
+				return;
+			});
+		});
 		local String is t: target:trim();
 		if({ t == '' }, { return; });
 		if({ t:sStartsWith(prefix: 'http://') || t:sStartsWith(prefix: 'https://') }, {

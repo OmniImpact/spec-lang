@@ -12,6 +12,7 @@ Class is Vector{
 	local Int is data: 0;
 	local Int is len: 0;
 
+	## Initializes a new [Vector] instance with [length], [initial].
 	replace Function is init(Int is length: 0, Float is initial: 0.0){
 		local Int is n: if({ length < 0 }, { 0 }, { length });
 		len: n;
@@ -21,6 +22,7 @@ Class is Vector{
 		});
 	}
 
+	## Destroys native/backing storage owned by this instance.
 	Function is destroy(){
 		if({ data != 0 }, {
 			free(ptr: data);
@@ -29,15 +31,19 @@ Class is Vector{
 		});
 	}
 
+	## Computes/returns length (`Int`).
 	Function of Int is length(){ len }
 
+	## Computes/returns data addr (`Int`).
 	Function of Int is dataAddr(){ data }
 
+	## Computes/returns get (`Float`) from [index].
 	Function of Float is get(Int is index){
 		if({ index < 0 || index >= len || data == 0 }, { return 0.0; });
 		return loadF64(ptr: data, byteOffset: index * 8);
 	}
 
+	## Executes set with [index], [value].
 	Function is set(Int is index, Float is value){
 		if({ index < 0 || index >= len || data == 0 }, { return; });
 		storeF64(ptr: data, byteOffset: index * 8, val: value);

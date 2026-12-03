@@ -21,6 +21,7 @@ Class of DropdownBase is SelectDropdown{
 	Boolean is compact: false;
 	Function is onSelect: local Function(Int is idx){};
 
+	## Initializes a new [SelectDropdown] instance with [options].
 	replace Function is init(
 		Array of String is options: Array(),
 		Int is selectedIndex: 0,
@@ -40,12 +41,14 @@ Class of DropdownBase is SelectDropdown{
 		return :activeTheme:sizes:baseTextPt + (:activeTheme:sizes:compactControlPaddingPt * 2.0);
 	}
 
+	## Executes update popup height.
 	Function is updatePopupHeight(){
 		local Int is count: if({ :options:length() > 0 }, { :options:length() }, { 1 });
 		local Float is padPt: :activeTheme:sizes:compactControlPaddingPt;
 		:popupHeightPt: (count as Float) * :effItemHeightPt() + (padPt * 2.0) + 2.0;
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		:updatePopupHeight();
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
@@ -71,6 +74,7 @@ Class of DropdownBase is SelectDropdown{
 		return Size(width: c:clampW(w: w), height: c:clampH(h: h));
 	}
 
+	## Handles the paint trigger callback with [ctx].
 	replace Function is onPaintTrigger(DrawContext is ctx){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Float is sf: :activeScale:factor * uiSf;
@@ -99,6 +103,7 @@ Class of DropdownBase is SelectDropdown{
 		});
 	}
 
+	## Handles the paint popup callback with [ctx], [popupRect].
 	replace Function is onPaintPopup(DrawContext is ctx, Rect is popupRect){
 		:updatePopupHeight();
 		local Float is sf: :activeScale:factor * :activeTheme:sizes:uiScaleFactor;
@@ -125,6 +130,7 @@ Class of DropdownBase is SelectDropdown{
 		});
 	}
 
+	## Handles the popup event callback with [ev], [popupRect].
 	replace Function of Boolean is onPopupEvent(InputEvent is ev, Rect is popupRect){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 		local Int is itemH: :px(pt: :effItemHeightPt() * :activeTheme:sizes:uiScaleFactor);

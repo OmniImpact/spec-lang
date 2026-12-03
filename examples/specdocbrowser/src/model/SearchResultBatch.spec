@@ -5,20 +5,21 @@ Class is SearchResultBatch{
 	replace [String] is namespace: ['specdocbrowser', 'model'];
 
 	merge [[String]] is using: [
-		['base', 'struct', Array]
+		['base', 'struct', Array],
+		['specdocbrowser', 'model', SearchHit]
 	];
 
 	Boolean is hasQuery: false;
-	Array of String is labels: Array();
-	Array of String is targetIds: Array();
+	String is query: '';
+	Array of SearchHit is hits: Array();
 
 	replace Function is init(
 		Boolean is hasQuery: false,
-		Array of String is labels: Array(),
-		Array of String is targetIds: Array()
+		String is query: '',
+		Array of SearchHit is hits: Array()
 	){
 		:hasQuery: hasQuery;
-		:labels: labels;
-		:targetIds: targetIds;
+		:query: query;
+		:hits: hits;
 	}
 }

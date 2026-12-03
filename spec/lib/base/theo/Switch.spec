@@ -14,6 +14,7 @@ Class of Widget is Switch{
 	Function is onChange: local Function(Boolean is _checked){};
 	Boolean is hovered: false;
 
+	## Initializes a new [Switch] instance with [label], [checked], [focusTarget].
 	replace Function is init(
 		String is label: '',
 		Boolean is checked: false,
@@ -27,12 +28,14 @@ Class of Widget is Switch{
 		:hovered: false;
 	}
 
+	## Executes toggle.
 	Function is toggle(){
 		:checked: !checked;
 		onChange(checked);
 		invalidate();
 	}
 
+	## Sets checked using [next].
 	Function is setChecked(Boolean is next){
 		if({ checked == next }, { return; });
 		:checked: next;
@@ -40,6 +43,7 @@ Class of Widget is Switch{
 		invalidate();
 	}
 
+	## Computes/returns measure width (`Int`) from [maxW].
 	replace Function of Int is measureWidth(Int is maxW){
 		local Int is w: 5;
 		if({ label != '' }, {
@@ -49,6 +53,7 @@ Class of Widget is Switch{
 		return w;
 	}
 
+	## Computes/returns measure height (`Int`) from [maxW], [maxH].
 	replace Function of Int is measureHeight(Int is maxW, Int is maxH){ 1 }
 
 	local Function is paintTrack(TheoBuffer is buf, Int is tx, Int is ty, String is track, TheoColor is useFg, TheoColor is useBg, Boolean is bold){
@@ -57,6 +62,7 @@ Class of Widget is Switch{
 		buf:setCell(x: tx + 4, y: ty, ch: '▌', fg: useBg, bg: TheoColor:none());
 	}
 
+	## Executes paint with [buf], [renderer].
 	replace Function is paint(TheoBuffer is buf, TheoRenderer is renderer){
 		if({ boxW <= 0 || boxH <= 0 }, { return; });
 		local Boolean is foc: focusTarget:focused;
@@ -91,6 +97,7 @@ Class of Widget is Switch{
 		});
 	}
 
+	## Performs handle mouse ([event]), returning `true` on success.
 	replace Function of Boolean is handleMouse(MouseEvent is event){
 		local Boolean is inside: containsPoint(x: event:x, y: event:y);
 		if({ event:isMove() }, {
@@ -109,6 +116,7 @@ Class of Widget is Switch{
 		return false;
 	}
 
+	## Performs handle key ([event]), returning `true` on success.
 	replace Function of Boolean is handleKey(KeyEvent is event){
 		if({ !focusTarget:focused }, { return false; });
 		if({ event:isEnter() || event:key == ' ' }, {
@@ -118,6 +126,7 @@ Class of Widget is Switch{
 		return false;
 	}
 
+	## Executes collect focus with [targets], [owners].
 	replace Function is collectFocus(Array of FocusTarget is targets, Array of Widget is owners){
 		targets:add(item: focusTarget);
 		owners:add(item: :);

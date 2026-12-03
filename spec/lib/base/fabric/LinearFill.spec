@@ -28,6 +28,7 @@ Class of FillStyle, FillStyleBase is LinearFill{
 	Float is tintShiftDeg: 0.0;
 	Float is saturationShift: 0.0;
 
+	## Initializes a new [LinearFill] instance with [bounds], [colorA].
 	replace Function is init(
 		GradientBounds is bounds: GradientBounds:INSCRIBE,
 		Color is colorA: Color(r: 40, g: 44, b: 56),
@@ -56,23 +57,35 @@ Class of FillStyle, FillStyleBase is LinearFill{
 		:saturationShift: saturationShift;
 	}
 
+	## Computes/returns fill mode (`FillMode`).
 	replace Function of FillMode is fillMode(){ return FillMode:LINEAR; }
+	## Returns `true` when is solid.
 	replace Function of Boolean is isSolid(){ return false; }
+	## Returns `true` when is screen space.
 	replace Function of Boolean is isScreenSpace(){ return false; }
+	## Computes/returns cache key (`String`).
 	replace Function of String is cacheKey(){
 		return 'linear|' . (bounds:ordinal() as String) . '|' . (colorA:toArgb() as String) . '|' . (colorB:toArgb() as String) . '|' . (centerX as String) . '|' . (centerY as String) . '|' . (angleDeg as String) . '|' . (blendWidth as String) . '|' . (reflected as String) . '|' . (smooth as String) . '|' . (brightness as String) . '|' . (tintShiftDeg as String) . '|' . (saturationShift as String);
 	}
+	## Computes/returns base color a (`Color`).
 	replace Function of Color is baseColorA(){ return colorA; }
+	## Computes/returns base color b (`Color`).
 	replace Function of Color is baseColorB(){ return colorB; }
+	## Computes/returns effect brightness (`Float`).
 	replace Function of Float is effectBrightness(){ return brightness; }
+	## Computes/returns effect tint shift deg (`Float`).
 	replace Function of Float is effectTintShiftDeg(){ return tintShiftDeg; }
+	## Computes/returns effect saturation shift (`Float`).
 	replace Function of Float is effectSaturationShift(){ return saturationShift; }
+	## Computes/returns effect smooth (`Float`).
 	replace Function of Float is effectSmooth(){ return smooth; }
 
+	## Computes/returns apply effects (`Color`) from [c].
 	replace Function of Color is applyEffects(Color is c){
 		return :applyColorEffects(c: c, effTintDeg: tintShiftDeg, effSat: saturationShift, effBri: brightness);
 	}
 
+	## Computes/returns sample at (`Color`) from [u], [v].
 	replace Function of Color is sampleAt(Float is u, Float is v){
 		local Float is b: Color:clamp01(v: blendWidth);
 		local Float is t: 0.0;
@@ -138,12 +151,14 @@ Class of FillStyle, FillStyleBase is LinearFill{
 		return :applyEffects(c: colorA:mix(other: colorB, t: :quantizeSmooth(t: t, smooth: smooth)));
 	}
 
+	## Computes/returns sample at px (`Color`) from [lx], [ly], [w], [h].
 	replace Function of Color is sampleAtPx(Int is lx, Int is ly, Int is w, Int is h){
 		local Float is u: if({ w > 0 }, { ((lx as Float) + 0.5) / (w as Float) }, { 0.5 });
 		local Float is v: if({ h > 0 }, { ((ly as Float) + 0.5) / (h as Float) }, { 0.5 });
 		return :sampleAt(u: u, v: v);
 	}
 
+	## Computes/returns with effects (`FillStyle`) from [brightness], [tintShiftDeg], [saturationShift].
 	replace Function of FillStyle is withEffects(Float is brightness, Float is tintShiftDeg, Float is saturationShift){
 		return LinearFill(
 			bounds: bounds,
@@ -161,6 +176,7 @@ Class of FillStyle, FillStyleBase is LinearFill{
 		);
 	}
 
+	## Computes/returns to json map (`Map of String to Any`).
 	replace Function of Map of String to Any is toJsonMap(){
 		local Map of String to Any is m: Map:init();
 		local String is boundsStr: if({ bounds == GradientBounds:CIRCUMSCRIBE }, { 'circumscribe' }, { 'inscribe' });
@@ -180,6 +196,7 @@ Class of FillStyle, FillStyleBase is LinearFill{
 		return m;
 	}
 
+	## Executes render rows with [pixelsPtr], [strideW], [x], [y], ....
 	replace Function is renderRows(
 		Int is pixelsPtr, Int is strideW,
 		Int is x, Int is y, Int is w, Int is h,

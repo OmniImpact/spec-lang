@@ -15,6 +15,7 @@ Class is NavRoute{
 	Boolean is keepAlive: false;
 	Boolean is mounted: false;
 
+	## Initializes a new [NavRoute] instance with [name], [child].
 	replace Function is init(String is name: '', Node is child: Node()){
 		:name: name;
 		:child: child;
@@ -23,6 +24,7 @@ Class is NavRoute{
 		:mounted: true;
 	}
 
+	## Initializes a new [NavRoute] instance with [name], [builder], [keepAlive].
 	replace Function is init(String is name, Function of Node is builder, Boolean is keepAlive: false){
 		:name: name;
 		:builder: builder;

@@ -14,6 +14,7 @@ Class of Fill is ColorFill{
 	Color is colorB: Color(r: 238, g: 238, b: 238, a: 255);
 	Float is mix: 0.0;
 
+	## Initializes a new [ColorFill] instance with [colorA].
 	replace Function is init(
 		Color is colorA: Color(r: 238, g: 238, b: 238, a: 255),
 		Color is colorB: Color(r: 238, g: 238, b: 238, a: 255),
@@ -43,10 +44,12 @@ Class of Fill is ColorFill{
 		return :colorA:mix(other: :colorB, t: t);
 	}
 
+	## Computes/returns name (`String`).
 	replace Function of String is name(){
 		return 'Color';
 	}
 
+	## Computes/returns property specs (`Map of String to FillPropSpec`).
 	replace Function of Map of String to FillPropSpec is propertySpecs(){
 		local Map of String to FillPropSpec is specs: [:];
 		specs:set(key: 'colorA', value: FillPropSpec(key: 'colorA', label: 'Color A', kind: FillPropKind:COLOR));
@@ -55,26 +58,31 @@ Class of Fill is ColorFill{
 		return specs;
 	}
 
+	## Returns color prop for [key].
 	replace Function of Color is getColorProp(String is key){
 		if({ key == 'colorA' }, { return :colorA; });
 		if({ key == 'colorB' }, { return :colorB; });
 		return Color();
 	}
 
+	## Sets color prop using [key], [value].
 	replace Function is setColorProp(String is key, Color is value){
 		if({ key == 'colorA' }, { :colorA: value; });
 		if({ key == 'colorB' }, { :colorB: value; });
 	}
 
+	## Returns float prop for [key].
 	replace Function of Float is getFloatProp(String is key){
 		if({ key == 'mix' }, { return :mix; });
 		return 0.0;
 	}
 
+	## Sets float prop using [key], [value].
 	replace Function is setFloatProp(String is key, Float is value){
 		if({ key == 'mix' }, { :setMix(value: value); });
 	}
 
+	## Computes/returns to fill style (`FillStyle`).
 	replace Function of FillStyle is toFillStyle(){
 		return SolidFill(colorA: :resolvedColor());
 	}

@@ -37,6 +37,7 @@ Class of Node is NumberInput{
 	local Int is clickStreak: 0;
 	local Time is clock: Time();
 
+	## Initializes a new [NumberInput] instance with [value], [minVal], [maxVal], [step], ....
 	replace Function is init(
 		Float is value: 0.0,
 		Float is minVal: 0.0,
@@ -61,9 +62,12 @@ Class of Node is NumberInput{
 		:value: :clampVal(v: value);
 	}
 
+	## Returns `true` if this node can accept keyboard focus.
 	replace Function of Boolean is canFocus(){ return true; }
+	## Returns `true` if this node currently holds keyboard focus.
 	replace Function of Boolean is isFocused(){ return :focused; }
 
+	## Updates keyboard focus state to [next].
 	replace Function is setFocused(Boolean is next){
 		if({ !next && :editing }, { :commitEdit(); });
 		:focused: next;
@@ -81,6 +85,7 @@ Class of Node is NumberInput{
 		return v;
 	}
 
+	## Sets value using [next].
 	Function is setValue(Float is next){
 		local Float is c: :clampVal(v: next);
 		:editing: false;
@@ -174,6 +179,7 @@ Class of Node is NumberInput{
 		:setValue(next: :value + delta);
 	}
 
+	## Advances active animations to [nowMs], returning `true` while still animating.
 	replace Function of Boolean is stepAnimations(Int is nowMs){
 		local Boolean is baseActive: :anim:step(nowMs: nowMs);
 		local Boolean is blinkActive: :caret:stepBlink(nowMs: nowMs, active: :focused && :editing);
@@ -181,6 +187,7 @@ Class of Node is NumberInput{
 		return baseActive || blinkActive;
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Int is ph: :px(pt: :activeTheme:sizes:baseTextPt * uiSf);
@@ -193,6 +200,7 @@ Class of Node is NumberInput{
 		return Size(width: c:clampW(w: w), height: c:clampH(h: h));
 	}
 
+	## Arranges this node and its children inside [bounds].
 	replace Function is onArrange(Rect is bounds){
 		local Int is btnW: bounds:height;
 		if({ btnW * 2 >= bounds:width }, { btnW: bounds:width / 3; });
@@ -200,6 +208,7 @@ Class of Node is NumberInput{
 		:plusRect: Rect(x: bounds:x + bounds:width - btnW, y: bounds:y, width: btnW, height: bounds:height);
 	}
 
+	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Float is sf: :activeScale:factor * uiSf;
@@ -271,6 +280,7 @@ Class of Node is NumberInput{
 		});
 	}
 
+	## Handles the handle event callback with [ev].
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 		if({ pe:kind == 1 }, {

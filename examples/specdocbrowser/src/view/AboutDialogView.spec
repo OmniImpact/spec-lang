@@ -40,7 +40,7 @@ Class is AboutDialogView{
 					children: Array([
 						Center(
 							child: ImageSvg(
-								svg: BrowserIcons:APP_ICON_SVG,
+								svg: BrowserIcons:shared:appIcon,
 								widthPt: 64.0,
 								heightPt: 64.0
 							)

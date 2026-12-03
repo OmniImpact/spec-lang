@@ -6,22 +6,70 @@ Class is SvgRenderer{
 
 	merge [[String]] is using: [
 		['base', 'sys', as Mem()],
+		['base', 'sys', 'thread', Channel],
 		['base', 'math', as Math()],
 		['base', 'struct', Array],
 		['base', 'data', Xml],
 		['base', 'data', XmlNode],
 		['base', 'fabric', [Color, DrawContext]],
-		['base', 'fabric', 'svg', [SvgShape, SvgDoc, SvgBitmap]]
+		['base', 'fabric', 'svg', [SvgShape, SvgDoc, SvgBitmap, SvgRasterJob, SvgRasterResult]]
 	];
 
 	held SvgRenderer is shared: SvgRenderer();
 
 	Map of String to SvgDoc is docCache: Map:init();
 	Map of String to SvgBitmap is bitmapCache: Map:init();
+	Map of String to Boolean is pendingKeys: Map:init();
+	Boolean is asyncEnabled: false;
+	Channel of SvgRasterJob is reqChannel: Channel:unbounded();
+	Channel of SvgRasterResult is doneChannel: Channel:unbounded();
 
+	## Initializes a new [SvgRenderer] instance.
 	replace Function is init(){
 		:docCache: Map:init();
 		:bitmapCache: Map:init();
+		:pendingKeys: Map:init();
+	}
+
+	## Enables or disables asynchronous off-thread SVG rasterization.
+	Function is enableAsync(Boolean is enabled){
+		:asyncEnabled: enabled;
+		if({ !enabled }, {
+			:pendingKeys:clear();
+		});
+	}
+
+	## Signals [workerLoop] to exit cleanly.
+	Function is stopWorker(){
+		:reqChannel:send(item: SvgRasterJob(isStop: true));
+	}
+
+	## Background worker loop that rasterizes queued SVGs using a thread-local [SvgRenderer].
+	Function is workerLoop(){
+		local SvgRenderer is worker: SvgRenderer();
+		local Boolean is keepGoing: true;
+		while({ keepGoing }, {
+			local SvgRasterJob is job: :reqChannel:receive(default: SvgRasterJob(isStop: true));
+			if({ job:isStop }, {
+				keepGoing: false;
+			}, {
+				local SvgBitmap is bmp: worker:rasterize(svgSrc: job:svgSrc, widthPx: job:widthPx, heightPx: job:heightPx);
+				:doneChannel:send(item: SvgRasterResult(cacheKey: job:cacheKey, bitmap: bmp));
+			});
+		});
+	}
+
+	## Drains completed background SVG bitmaps into [bitmapCache] on the UI thread, returning `true` if any arrived.
+	Function of Boolean is drainCompleted(){
+		local Boolean is any: false;
+		local SvgRasterResult is res: :doneChannel:tryReceive(default: SvgRasterResult());
+		while({ res:cacheKey != '' }, {
+			:bitmapCache:set(key: res:cacheKey, value: res:bitmap);
+			:pendingKeys:remove(key: res:cacheKey);
+			any: true;
+			res: :doneChannel:tryReceive(default: SvgRasterResult());
+		});
+		return any;
 	}
 
 	local Function of Float is parseFloatStr(String is s, Float is def: 0.0){
@@ -384,6 +432,7 @@ Class is SvgRenderer{
 		});
 	}
 
+	## Computes/returns parse (`SvgDoc`) from [svgSrc].
 	Function of SvgDoc is parse(String is svgSrc){
 		if({ docCache:has(key: svgSrc) }, {
 			return docCache:get(key: svgSrc, default: SvgDoc());
@@ -477,6 +526,7 @@ Class is SvgRenderer{
 		return false;
 	}
 
+	## Computes/returns rasterize (`SvgBitmap`) from [svgSrc], [widthPx], [heightPx].
 	Function of SvgBitmap is rasterize(String is svgSrc, Int is widthPx, Int is heightPx){
 		if({ widthPx <= 0 || heightPx <= 0 }, { return SvgBitmap(); });
 		local String is cacheKey: svgSrc . ':' . (widthPx as String) . 'x' . (heightPx as String);
@@ -551,6 +601,24 @@ Class is SvgRenderer{
 		return bmp;
 	}
 
+	## Returns a cached [SvgBitmap], or when [asyncEnabled] is true, queues background rasterization and returns an empty bitmap.
+	Function of SvgBitmap is tryGetBitmap(String is svgSrc, Int is widthPx, Int is heightPx){
+		if({ svgSrc == '' || widthPx <= 0 || heightPx <= 0 }, { return SvgBitmap(); });
+		local String is cacheKey: svgSrc . ':' . (widthPx as String) . 'x' . (heightPx as String);
+		if({ :bitmapCache:has(key: cacheKey) }, {
+			return :bitmapCache:get(key: cacheKey, default: SvgBitmap());
+		});
+		if({ !:asyncEnabled }, {
+			return :rasterize(svgSrc: svgSrc, widthPx: widthPx, heightPx: heightPx);
+		});
+		if({ !:pendingKeys:has(key: cacheKey) }, {
+			:pendingKeys:set(key: cacheKey, value: true);
+			:reqChannel:send(item: SvgRasterJob(cacheKey: cacheKey, svgSrc: svgSrc, widthPx: widthPx, heightPx: heightPx));
+		});
+		return SvgBitmap();
+	}
+
+	## Executes draw with [ctx], [svgSrc], [x], [y], ....
 	Function is draw(
 		DrawContext is ctx,
 		String is svgSrc,
@@ -559,14 +627,22 @@ Class is SvgRenderer{
 		Int is widthPx,
 		Int is heightPx,
 		Int is tintColor: 0,
-		Boolean is useTint: false
+		Boolean is useTint: false,
+		Int is opacity: 255
 	){
-		if({ svgSrc == '' || widthPx <= 0 || heightPx <= 0 }, { return; });
-		local SvgBitmap is bmp: :rasterize(svgSrc: svgSrc, widthPx: widthPx, heightPx: heightPx);
+		if({ svgSrc == '' || widthPx <= 0 || heightPx <= 0 || opacity <= 0 }, { return; });
+		local SvgBitmap is bmp: :tryGetBitmap(svgSrc: svgSrc, widthPx: widthPx, heightPx: heightPx);
+		if({ bmp:width <= 0 || bmp:height <= 0 }, { return; });
 		if({ useTint }, {
-			ctx:blendTintedArgbBuffer(x: x, y: y, w: bmp:width, h: bmp:height, argbAddr: bmp:argbAddr, tintColor: tintColor);
+			local Int is effTint: tintColor;
+			if({ opacity < 255 }, {
+				local Int is ta: (tintColor >> 24) & 255;
+				local Int is na: (ta * opacity) / 255;
+				effTint: (na << 24) | (tintColor & 16777215);
+			});
+			ctx:blendTintedArgbBuffer(x: x, y: y, w: bmp:width, h: bmp:height, argbAddr: bmp:argbAddr, tintColor: effTint);
 		}, {
-			ctx:blendArgbBuffer(x: x, y: y, w: bmp:width, h: bmp:height, argbAddr: bmp:argbAddr);
+			ctx:blendArgbBuffer(x: x, y: y, w: bmp:width, h: bmp:height, argbAddr: bmp:argbAddr, opacity: opacity);
 		});
 	}
 }

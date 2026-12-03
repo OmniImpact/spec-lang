@@ -15,6 +15,7 @@ Class of Widget is Row{
 	RowAlign is align: RowAlign:TOP;
 	Array of Widget is children: Array();
 
+	## Initializes a new [Row] instance with [gap], [arrowFocus], [align], [children].
 	replace Function is init(Int is gap: 0, Boolean is arrowFocus: false, RowAlign is align: RowAlign:TOP, Array of Widget is children: Array()){
 		:gap: gap;
 		:arrowFocus: arrowFocus;
@@ -22,6 +23,7 @@ Class of Widget is Row{
 		:children: children;
 	}
 
+	## Applies [theme] styling tokens to this node and its subtree.
 	replace Function is applyTheme(TheoTheme is theme){
 		:activeTheme: theme;
 		children:each(action: local Function(Widget is ch){
@@ -29,6 +31,7 @@ Class of Widget is Row{
 		});
 	}
 
+	## Executes bind dirty with [cb].
 	replace Function is bindDirty(Function is cb){
 		:dirtyListeners: Array([cb]);
 		children:each(action: local Function(Widget is ch){
@@ -36,6 +39,7 @@ Class of Widget is Row{
 		});
 	}
 
+	## Computes/returns measure width (`Int`) from [maxW].
 	replace Function of Int is measureWidth(Int is maxW){
 		local Int is count: children:length();
 		if({ count == 0 }, { return 0; });
@@ -52,6 +56,7 @@ Class of Widget is Row{
 		return total;
 	}
 
+	## Computes/returns measure height (`Int`) from [maxW], [maxH].
 	replace Function of Int is measureHeight(Int is maxW, Int is maxH){
 		local Int is best: 0;
 		local Int is i: 0;
@@ -68,6 +73,7 @@ Class of Widget is Row{
 		return best;
 	}
 
+	## Executes layout with [x], [y], [w], [h].
 	replace Function is layout(Int is x, Int is y, Int is w, Int is h){
 		:boxX: x;
 		:boxY: y;
@@ -113,12 +119,14 @@ Class of Widget is Row{
 		});
 	}
 
+	## Executes paint with [buf], [renderer].
 	replace Function is paint(TheoBuffer is buf, TheoRenderer is renderer){
 		children:each(action: local Function(Widget is ch){
 			ch:paint(buf: buf, renderer: renderer);
 		});
 	}
 
+	## Performs handle key ([event]), returning `true` on success.
 	replace Function of Boolean is handleKey(KeyEvent is event){
 		local Int is i: 0;
 		while({ i < children:length() }, {
@@ -149,6 +157,7 @@ Class of Widget is Row{
 		return false;
 	}
 
+	## Performs handle mouse ([event]), returning `true` on success.
 	replace Function of Boolean is handleMouse(MouseEvent is event){
 		local Boolean is isMove: event:isMove();
 		local Boolean is anyChanged: false;
@@ -163,12 +172,14 @@ Class of Widget is Row{
 		return anyChanged;
 	}
 
+	## Executes collect focus with [targets], [owners].
 	replace Function is collectFocus(Array of FocusTarget is targets, Array of Widget is owners){
 		children:each(action: local Function(Widget is ch){
 			ch:collectFocus(targets: targets, owners: owners);
 		});
 	}
 
+	## Releases native/retained resources owned by this instance.
 	replace Function is dispose(){
 		children:each(action: local Function(Widget is ch){
 			ch:dispose();

@@ -31,6 +31,7 @@ Class is ParsedEvent{
 		return :button == MouseButton:RIGHT:value() || :button == 2 || :button == 3;
 	}
 
+	## Computes/returns from (`ParsedEvent`) from [ev].
 	held Function of ParsedEvent is from(InputEvent is ev){
 		local ParsedEvent is out: ParsedEvent();
 		out:kind: ev:ordinal();

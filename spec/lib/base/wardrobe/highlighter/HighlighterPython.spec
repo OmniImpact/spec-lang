@@ -1,5 +1,5 @@
 #! Package base:scrap
-#! Syntax highlighter for Python source files (`.py`), inheriting `CodeHighlighter`.
+#! Syntax highlighter for Python source files (`.py`), inheriting [CodeHighlighter].
 
 Class of CodeHighlighter is HighlighterPython{
 	replace [String] is namespace: ['base', 'wardrobe', 'highlighter'];
@@ -8,6 +8,7 @@ Class of CodeHighlighter is HighlighterPython{
 		['base', 'wardrobe', 'highlighter', CodeHighlighter]
 	];
 
+	## Initializes a new [HighlighterPython] instance.
 	replace Function is init(){
 		:langId: 'python';
 		:langDisplay: 'Python';

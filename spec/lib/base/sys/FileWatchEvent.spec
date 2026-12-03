@@ -16,6 +16,7 @@ Class is FileWatchEvent{
 	FileInfo is info: FileInfo();
 	Int is timestampNs: 0;
 
+	## Initializes a new [FileWatchEvent] instance with [path], [kind], [backend], [info].
 	replace Function is init(
 		String is path: '',
 		FileChangeKind is kind: FileChangeKind:MODIFIED,

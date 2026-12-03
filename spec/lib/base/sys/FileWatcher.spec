@@ -39,6 +39,7 @@ Class is FileWatcher{
 	local Map of String to Int is snapshotMtime: [:];
 	local Map of String to Int is snapshotSize: [:];
 
+	## Initializes a new [FileWatcher] instance with [rootPath], [debounceMs], [fallbackPollMs], [forceFallback].
 	replace Function is init(
 		String is rootPath: '.',
 		Int is debounceMs: 100,

@@ -205,34 +205,42 @@ Class is Socket{
 		return !:isClosed;
 	}
 
+	## Computes/returns raw last error (`Int`).
 	held Function of Int is rawLastError(){
 		return base:sysinternal:Socket:pal_socket_last_error();
 	}
 
+	## Computes/returns raw local port (`Int`) from [fd].
 	held Function of Int is rawLocalPort(Int is fd){
 		return base:sysinternal:Socket:pal_socket_local_port(fd: fd);
 	}
 
+	## Computes/returns raw udp bind (`Int`) from [hostCstr], [port].
 	held Function of Int is rawUdpBind(Int is hostCstr, Int is port){
 		return base:sysinternal:Socket:pal_udp_bind(host_cstr: hostCstr, port: port);
 	}
 
+	## Computes/returns raw udp send to (`Int`) from [fd], [hostCstr], [port], [dataAddr], ....
 	held Function of Int is rawUdpSendTo(Int is fd, Int is hostCstr, Int is port, Int is dataAddr, Int is len){
 		return base:sysinternal:Socket:pal_udp_sendto(fd: fd, host_cstr: hostCstr, port: port, data_addr: dataAddr, len: len);
 	}
 
+	## Computes/returns raw udp recv from (`Int`) from [fd], [dstAddr], [maxBytes], [hostBuf], ....
 	held Function of Int is rawUdpRecvFrom(Int is fd, Int is dstAddr, Int is maxBytes, Int is hostBuf, Int is hostBufLen, Int is portOutAddr){
 		return base:sysinternal:Socket:pal_udp_recvfrom(fd: fd, dst_addr: dstAddr, max_bytes: maxBytes, host_buf: hostBuf, host_buf_len: hostBufLen, port_out_addr: portOutAddr);
 	}
 
+	## Computes/returns raw poll (`Int`) from [fd], [mode], [timeoutMs].
 	held Function of Int is rawPoll(Int is fd, Int is mode, Int is timeoutMs){
 		return base:sysinternal:Socket:socket_poll(fd: fd, mode: mode, timeout_ms: timeoutMs);
 	}
 
+	## Computes/returns raw set timeout (`Int`) from [fd], [timeoutMs].
 	held Function of Int is rawSetTimeout(Int is fd, Int is timeoutMs){
 		return base:sysinternal:Socket:socket_set_timeout(fd: fd, timeout_ms: timeoutMs);
 	}
 
+	## Computes/returns raw close (`Int`) from [fd].
 	held Function of Int is rawClose(Int is fd){
 		return base:sysinternal:Socket:socket_close(fd: fd);
 	}

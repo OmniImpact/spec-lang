@@ -9,6 +9,7 @@ Class of Flow is FlowH{
 		['base', 'suit', 'layout', [Node, Flow, Axis]]
 	];
 
+	## Initializes a new [FlowH] instance with [children].
 	replace Function is init(Array of Node is children: Array(), Float is mainGapPt: 6.0, Float is crossGapPt: 6.0){
 		:axis: Axis:HORIZONTAL;
 		:mainGapPt: mainGapPt;

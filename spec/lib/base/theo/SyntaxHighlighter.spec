@@ -12,12 +12,14 @@ Class is SyntaxHighlighter{
 	Array of Int is lineStates: Array();
 	Int is drawCol: 0;
 
+	## Initializes a new [SyntaxHighlighter] instance with [language].
 	replace Function is init(String is language: 'plain'){
 		:language: language;
 		:lineStates: Array();
 		:drawCol: 0;
 	}
 
+	## Sets language from path using [path].
 	Function is setLanguageFromPath(String is path){
 		local String is p: path:toLower();
 		:language: match(when: [
@@ -148,6 +150,7 @@ Class is SyntaxHighlighter{
 		return st;
 	}
 
+	## Executes compute states with [lines].
 	Function is computeStates(Array of String is lines){
 		:lineStates: Array();
 		local Int is st: 0;
@@ -393,6 +396,7 @@ Class is SyntaxHighlighter{
 		});
 	}
 
+	## Executes paint line with [buf], [x], [y], [maxW], ....
 	Function is paintLine(TheoBuffer is buf, Int is x, Int is y, Int is maxW, Int is scrollX, String is rawLine, Int is lineIndex, SyntaxTheme is theme){
 		:drawCol: 0;
 		local String is ln: rawLine:replaceAll(search: "\t", replacement: '    ');

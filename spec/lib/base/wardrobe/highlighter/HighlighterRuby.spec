@@ -1,5 +1,5 @@
 #! Package base:scrap
-#! Syntax highlighter for Ruby source files (`.rb`), inheriting `CodeHighlighter`.
+#! Syntax highlighter for Ruby source files (`.rb`), inheriting [CodeHighlighter].
 
 Class of CodeHighlighter is HighlighterRuby{
 	replace [String] is namespace: ['base', 'wardrobe', 'highlighter'];
@@ -8,6 +8,7 @@ Class of CodeHighlighter is HighlighterRuby{
 		['base', 'wardrobe', 'highlighter', CodeHighlighter]
 	];
 
+	## Initializes a new [HighlighterRuby] instance.
 	replace Function is init(){
 		:langId: 'ruby';
 		:langDisplay: 'Ruby';

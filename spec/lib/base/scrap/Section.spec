@@ -31,6 +31,7 @@ Class of Node is Section{
 	local Int is dragStartY: 0;
 	local Boolean is dragActive: false;
 
+	## Initializes a new [Section] instance with [axis], [title], [children].
 	replace Function is init(
 		Axis is axis: Axis:VERTICAL,
 		String is title: '',
@@ -59,6 +60,7 @@ Class of Node is Section{
 		);
 	}
 
+	## Executes init section with [axis], [title], [children].
 	Function is initSection(
 		Axis is axis: Axis:VERTICAL,
 		String is title: '',
@@ -170,6 +172,7 @@ Class of Node is Section{
 		});
 	}
 
+	## Executes move segment with [fromIdx], [toIdx].
 	Function is moveSegment(Int is fromIdx, Int is toIdx){
 		local Int is n: :segmentItems:length();
 		if({ fromIdx < 0 || fromIdx >= n || toIdx < 0 || toIdx >= n || fromIdx == toIdx }, { return; });
@@ -211,6 +214,7 @@ Class of Node is Section{
 		:onReorder(fromIdx, toIdx);
 	}
 
+	## Executes paint with [ctx].
 	replace Function is paint(DrawContext is ctx){
 		if({ !:visible }, { return; });
 		local Int is i: 0;
@@ -235,6 +239,7 @@ Class of Node is Section{
 		});
 	}
 
+	## Executes paint overlay with [ctx].
 	replace Function is paintOverlay(DrawContext is ctx){
 		if({ !:visible }, { return; });
 		local Int is i: 0;
@@ -247,6 +252,7 @@ Class of Node is Section{
 		});
 	}
 
+	## Processes overlay input [ev] and returns `true` if handled.
 	replace Function of Boolean is onOverlayEvent(InputEvent is ev){
 		if({ !:visible }, { return false; });
 		local Int is ci: :children:length() - 1;
@@ -322,6 +328,7 @@ Class of Node is Section{
 		return false;
 	}
 
+	## Processes input [ev] and returns `true` if handled.
 	replace Function of Boolean is onEvent(InputEvent is ev){
 		if({ !:visible }, { return false; });
 		if({ :segmented && :draggable && :segmentItems:length() > 1 }, {

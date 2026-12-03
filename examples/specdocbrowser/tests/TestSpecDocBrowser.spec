@@ -11,14 +11,15 @@ Class of SpecUnitTest is TestSpecDocBrowser{
 		['base', 'sys', 'thread', ThreadScope],
 		['base', 'struct', [Array, Map]],
 		['base', 'signal', TextEmitter],
+		['base', 'fabric', ThemePreset],
 		['base', 'suit', [SuitApp, Theme]],
-		['base', 'suit', 'layout', [Constraints, Rect, Size]],
+		['base', 'suit', 'layout', [Constraints, Node, Rect, Size]],
 		['base', 'wardrobe', [MarkdownView, MarkdownTheme, TreeNode]],
-		['specdocbrowser', 'model', [DocSymbol, DocFileEntry, NavHistory]],
-		['specdocbrowser', 'util', [BrowserStrings, RecentHistoryStore]],
+		['specdocbrowser', 'model', [DocSymbol, DocFileEntry, DocTabKind, DocTabState, NavHistory, SearchHit, SearchHitKind]],
+		['specdocbrowser', 'util', [BrowserStrings, RecentHistoryStore, SettingsStore]],
 		['specdocbrowser', 'index', [DocParser, DocIndex, DocSearchRanker]],
 		['specdocbrowser', 'viewmodel', BrowserViewModel],
-		['specdocbrowser', 'view', [AboutDialogView, BrowserMenuBar, BrowserView]]
+		['specdocbrowser', 'view', [AboutDialogView, BrowserMenuBar, BrowserView, SearchCardView, SearchResultsTabView, WelcomeView]]
 	];
 
 	## Verifies DocParser extracts package names, symbols, paramNames, primary headers,
@@ -93,13 +94,13 @@ Class of SpecUnitTest is TestSpecDocBrowser{
 		local Array of TreeNode is roots: idx:buildTreeNodes();
 		Assert:isTrue(roots:length() >= 1);
 
-		# Search for navigateToId should yield a symbol result with #navigatetoid-method anchor
+		# Search for navigateToId should yield a symbol result with #navigatetoid anchor
 		local Array of String is hits: idx:search(query: 'navigateToId', maxResults: 10);
 		Assert:isTrue(hits:length() >= 2);
 		local Boolean is foundAnchor: false;
 		local Int is hi: 1;
 		while({ hi < hits:length() }, {
-			if({ hits:get(index: hi):sContains(needle: '#navigatetoid-method') }, {
+			if({ hits:get(index: hi):sContains(needle: '#navigatetoid') }, {
 				foundAnchor: true;
 			});
 			hi: hi + 2;
@@ -155,16 +156,16 @@ Class of SpecUnitTest is TestSpecDocBrowser{
 
 		vm:followLink(target: 'DOCS.md');
 		Assert:isTrue(vm:canBack:current());
-		Assert:areEqualString('DOCS.md', vm:navTitle:current());
+		Assert:areEqualString('base:core Symbol Guides', vm:navTitle:current());
 
 		vm:goBack();
 		Assert:isTrue(vm:canForward:current());
-		Assert:areEqualString('README.md', vm:navTitle:current());
+		Assert:areEqualString('base:core', vm:navTitle:current());
 
 		vm:runSearch(query: 'sSplit');
 		Assert:isTrue(vm:searchTargetIds:length() >= 1);
 		vm:selectSearchResult(index: 0);
-		Assert:isTrue(vm:pendingAnchor:current() != '' || vm:navTitle:current() != 'README.md');
+		Assert:isTrue(vm:pendingAnchor:current() != '' || vm:navTitle:current() != 'base:core');
 
 		# MarkdownView renders and measures cleanly with nested lists and headings
 		local String is lf: String:fromCodePoint(code: 10);
@@ -204,7 +205,7 @@ Class of SpecUnitTest is TestSpecDocBrowser{
 		Assert:isTrue(hits:length() >= 2);
 		# Top hit should be the exact method BrowserViewModel:navigateToId
 		Assert:isTrue(hits:get(index: 0):sContains(needle: 'navigateToId'));
-		Assert:isTrue(hits:get(index: 1):sContains(needle: '#navigatetoid-method'));
+		Assert:isTrue(hits:get(index: 1):sContains(needle: '#navigatetoid'));
 	}
 
 	## Verifies opening examples/specdocbrowser and rendering every guide, package, and .spec file.
@@ -240,6 +241,168 @@ Class of SpecUnitTest is TestSpecDocBrowser{
 			});
 			ri: ri + 1;
 		});
+		vm:shutdown();
+	}
+
+	## Verifies SettingsStore persists and reloads Light/Dark theme presets.
+	Function is testSettingsStoreThemePersistence(){
+		local String is tmpPath: '/tmp/specdocbrowser_settings_test.json';
+		local SettingsStore is store: SettingsStore(overridePath: tmpPath);
+		store:saveThemePreset(preset: ThemePreset:DARK);
+		local SettingsStore is reloadedDark: SettingsStore(overridePath: tmpPath);
+		reloadedDark:loadThemePreset();
+		Assert:areEqualString('dark', reloadedDark:themeName);
+
+		store:saveThemePreset(preset: ThemePreset:LIGHT);
+		local SettingsStore is reloadedLight: SettingsStore(overridePath: tmpPath);
+		reloadedLight:loadThemePreset();
+		Assert:areEqualString('light', reloadedLight:themeName);
+	}
+
+	## Verifies SearchHit context snippets, DocIndex:searchHits kinds, WelcomeView, SearchResultsTabView, and DocTabState.
+	Function is testSearchHitsCardsTabsAndWelcome(){
+		local DocSearchRanker is r: DocSearchRanker();
+		local Array of String is toks: Array(['loop']);
+		local String is snip: r:extractContextSnippet(
+			rawText: 'The standard library provides a clean loop construct for iterating arrays.',
+			tokens: toks,
+			wordsBefore: 2,
+			wordsAfter: 3
+		);
+		Assert:isTrue(snip:sContains(needle: 'clean loop construct for iterating'));
+
+		local DocIndex is idx: DocIndex();
+		idx:indexDirectory(dir: 'examples/specdocbrowser');
+		local Array of SearchHit is hits: idx:searchHits(query: 'navigateToId', maxResults: 10);
+		Assert:isTrue(hits:length() >= 1);
+		local SearchHit is topHit: hits:get(index: 0);
+		Assert:isTrue(topHit:kind == SearchHitKind:METHOD);
+		Assert:isTrue(topHit:iconSvg != '');
+		Assert:isTrue(topHit:fullSnippet != '');
+		Assert:isTrue(topHit:targetId:sContains(needle: '#navigatetoid'));
+
+		# SearchResultsTabView and SearchCardFactory render and measure cleanly
+		local Node is tabPage: SearchResultsTabView():build(
+			query: 'navigateToId',
+			hits: hits,
+			onOpenHit: local Function(SearchHit is _h){}
+		);
+		local Size is tabSz: tabPage:measure(c: Constraints(minW: 0, maxW: 600, minH: 0, maxH: 400));
+		Assert:isTrue(tabSz:width > 0);
+		Assert:isTrue(tabSz:height > 0);
+
+		# WelcomeView builds and measures cleanly with recent dirs
+		local WelcomeView is wv: WelcomeView:build(
+			recentDirs: Array(['examples/specdocbrowser']),
+			onOpenProject: {},
+			onPickRecent: local Function(String is _d){}
+		);
+		local Size is wSz: wv:rootNode:measure(c: Constraints(minW: 0, maxW: 800, minH: 0, maxH: 600));
+		Assert:isTrue(wSz:width > 0);
+		Assert:isTrue(wSz:height > 0);
+
+		# DocTabState holds independent per-tab navigation state
+		local DocTabState is dt: DocTabState(kind: DocTabKind:DOC, title: 'README.md', currentDocDir: 'examples/specdocbrowser');
+		dt:history:visit(nextId: 'md:examples/specdocbrowser/README.md');
+		dt:history:visit(nextId: 'md:examples/specdocbrowser/DOCS.md');
+		Assert:isTrue(dt:history:canGoBack());
+		Assert:areEqualString('md:examples/specdocbrowser/README.md', dt:history:goBack());
+
+		# Hoisted tab state in BrowserViewModel
+		local BrowserViewModel is tabVm: BrowserViewModel();
+		Assert:isFalse(tabVm:hasTabs:current());
+		Assert:isFalse(tabVm:hasSearchResults:current());
+		Assert:isFalse(tabVm:searchExpanded:current());
+		Assert:isTrue(tabVm:openProjectSync(dirPath: 'examples/specdocbrowser'));
+		Assert:isTrue(tabVm:hasTabs:current());
+		Assert:areEqualInt(1, tabVm:tabs:length());
+		tabVm:runSearch(query: 'navigateToId');
+		Assert:isTrue(tabVm:hasSearchResults:current());
+		Assert:isTrue(tabVm:searchExpanded:current());
+		tabVm:openSearchResultsTab();
+		Assert:areEqualInt(2, tabVm:tabs:length());
+		tabVm:closeTab(index: 1);
+		Assert:areEqualInt(1, tabVm:tabs:length());
+		tabVm:closeTab(index: 0);
+		Assert:isTrue(tabVm:hasTabs:current());
+		Assert:areEqualInt(1, tabVm:tabs:length());
+		tabVm:closeProject();
+		Assert:isFalse(tabVm:hasTabs:current());
+		tabVm:shutdown();
+	}
+
+	## Verifies BrowserViewModel search prep, tab deduplication, reordering, link resolution, and per-tab history.
+	Function is testBrowserViewModelTabsLinksAndSearch(){
+		local BrowserViewModel is vm: BrowserViewModel();
+		Assert:isTrue(vm:openProjectSync(dirPath: 'examples/specdocbrowser'));
+		Assert:areEqualInt(1, vm:tabs:length());
+
+		# prepareSearch trims whitespace, clears on empty, and activates searchExpanded on query
+		Assert:areEqualString('', vm:prepareSearch(query: '   '));
+		Assert:isFalse(vm:searchingActive:current());
+		Assert:areEqualString('BrowserView', vm:prepareSearch(query: '  BrowserView  '));
+		Assert:isTrue(vm:searchingActive:current());
+		Assert:isTrue(vm:searchExpanded:current());
+
+		vm:runSearch(query: 'BrowserView');
+		vm:onSearchInputChanged(text: '');
+		Assert:isFalse(vm:hasSearchResults:current());
+		Assert:isFalse(vm:searchExpanded:current());
+
+		# openInNewTab opens a second tab and deduplicates repeated opens of the same target
+		local String is docTarget: 'md:' . normalize(path: 'examples/specdocbrowser/DOCS.md');
+		vm:openInNewTab(targetId: docTarget);
+		Assert:areEqualInt(2, vm:tabs:length());
+		Assert:areEqualInt(1, vm:activeTabIndex);
+		Assert:areEqualString('specdocbrowser Symbol Guides', vm:navTitle:current());
+
+		# Opening same doc with #anchor reuses tab 1 and fires onTabScrollToAnchor
+		local Int is scrolledIdx: -1;
+		local String is scrolledAnc: '';
+		vm:onTabScrollToAnchor: local Function(Int is idx, String is anc){
+			scrolledIdx: idx;
+			scrolledAnc: anc;
+		};
+		vm:openInNewTab(targetId: docTarget . '#architecture');
+		Assert:areEqualInt(2, vm:tabs:length());
+		Assert:areEqualInt(1, scrolledIdx);
+		Assert:areEqualString('architecture', scrolledAnc);
+
+		# Reordering swaps tab 1 -> 0 and preserves activeTabIndex
+		vm:reorderTab(fromIdx: 1, toIdx: 0);
+		Assert:areEqualInt(0, vm:activeTabIndex);
+		Assert:areEqualString('specdocbrowser Symbol Guides', vm:tabs:get(index: 0):title);
+
+		# Per-tab navigation history stays independent across tabs
+		vm:selectTab(index: 1);
+		Assert:areEqualString('SpecDocBrowser', vm:navTitle:current());
+		Assert:isFalse(vm:canBack:current());
+		vm:followLink(target: 'DOCS.md');
+		Assert:isTrue(vm:canBack:current());
+		vm:goBack();
+		Assert:areEqualString('SpecDocBrowser', vm:navTitle:current());
+		Assert:isTrue(vm:canForward:current());
+
+		# External and missing links update statusText without mutating history
+		vm:followLink(target: 'https://example.com');
+		Assert:isTrue(vm:statusText:current():sContains(needle: 'External link:'));
+		vm:followLink(target: 'NO_SUCH_FILE_XYZ.md');
+		Assert:isTrue(vm:statusText:current():sContains(needle: 'Target not found:'));
+
+		# Closing the last tab while a project is open re-opens the default README tab
+		vm:closeTab(index: 1);
+		Assert:areEqualInt(1, vm:tabs:length());
+		vm:closeTab(index: 0);
+		Assert:areEqualInt(1, vm:tabs:length());
+		Assert:isTrue(vm:hasTabs:current());
+		Assert:areEqualString('SpecDocBrowser', vm:tabs:get(index: 0):title);
+
+		# Closing the project clears tabs/project state and returns to startup screen
+		vm:closeProject();
+		Assert:areEqualInt(0, vm:tabs:length());
+		Assert:isFalse(vm:hasTabs:current());
+		Assert:areEqualString('', vm:projectDir);
+
 		vm:shutdown();
 	}
 }

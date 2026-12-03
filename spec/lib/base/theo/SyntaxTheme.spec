@@ -19,6 +19,7 @@ Class is SyntaxTheme{
 	TheoColor is key: TheoColor:ansi(code: 179);
 	TheoColor is boolean: TheoColor:ansi(code: 202);
 
+	## Initializes a new [SyntaxTheme] instance with [plain].
 	replace Function is init(
 		TheoColor is plain: TheoColor:ansi(code: 252),
 		TheoColor is keyword: TheoColor:ansi(code: 208),

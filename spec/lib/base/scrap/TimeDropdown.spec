@@ -20,6 +20,7 @@ Class of DropdownBase is TimeDropdown{
 	TimeSelector is selector: TimeSelector();
 	Function is onChange: local Function(DateTime is _dt){};
 
+	## Initializes a new [TimeDropdown] instance with [value].
 	replace Function is init(
 		DateTime is value: DateTime:now(),
 		DateTime is minTime: DateTime:of(year: 2000, month: 1, day: 1, hour: 0, minute: 0, second: 0),
@@ -70,21 +71,25 @@ Class of DropdownBase is TimeDropdown{
 		return :value:formatTime12(includeSeconds: :showSeconds);
 	}
 
+	## Applies [theme] styling tokens to this node and its subtree.
 	replace Function is applyTheme(Theme is theme){
 		:activeTheme: theme;
 		:selector:applyTheme(theme: theme);
 	}
 
+	## Propagates display DPI [scale] to this node and its children.
 	replace Function is setScale(Scale is scale){
 		:activeScale: scale;
 		:layoutDirty: true;
 		:selector:setScale(scale: scale);
 	}
 
+	## Handles the open callback.
 	replace Function is onOpen(){
 		:selector:setValue(next: :value);
 	}
 
+	## Executes update popup bounds.
 	replace Function is updatePopupBounds(){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Int is pad: :px(pt: 3.0 * uiSf);
@@ -96,6 +101,7 @@ Class of DropdownBase is TimeDropdown{
 		:selector:arrange(bounds: Rect(x: :popupBounds:x + pad, y: :popupBounds:y + pad, width: ss:width, height: ss:height));
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Int is ph: :px(pt: :activeTheme:sizes:baseTextPt * uiSf);
@@ -116,6 +122,7 @@ Class of DropdownBase is TimeDropdown{
 		return Size(width: c:clampW(w: w), height: c:clampH(h: h));
 	}
 
+	## Handles the paint trigger callback with [ctx].
 	replace Function is onPaintTrigger(DrawContext is ctx){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Float is sf: :activeScale:factor * uiSf;
@@ -146,10 +153,12 @@ Class of DropdownBase is TimeDropdown{
 		);
 	}
 
+	## Handles the paint popup callback with [ctx], [popupRect].
 	replace Function is onPaintPopup(DrawContext is ctx, Rect is popupRect){
 		:selector:paint(ctx: ctx);
 	}
 
+	## Handles the popup event callback with [ev], [popupRect].
 	replace Function of Boolean is onPopupEvent(InputEvent is ev, Rect is popupRect){
 		if({ :selector:onEvent(ev: ev) }, { return true; });
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
@@ -159,6 +168,7 @@ Class of DropdownBase is TimeDropdown{
 		return false;
 	}
 
+	## Computes/returns tooltip at (`String`) from [x], [y].
 	replace Function of String is tooltipAt(Int is x, Int is y){
 		if({ :isOpen && :popupBounds:contains(px: x, py: y) }, {
 			return :selector:tooltipAt(x: x, y: y);

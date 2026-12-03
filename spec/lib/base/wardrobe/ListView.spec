@@ -29,6 +29,7 @@ Class of Node is ListView{
 	local ScrollView is bodyScroll: ScrollView();
 	local Boolean is focused: false;
 
+	## Initializes a new [ListView] instance with [items].
 	replace Function is init(
 		Array of String is items: Array(),
 		Int is selectedIndex: -1,
@@ -69,8 +70,11 @@ Class of Node is ListView{
 		:syncBody();
 	}
 
+	## Returns `true` if this node can accept keyboard focus.
 	replace Function of Boolean is canFocus(){ return :visible; }
+	## Returns `true` if this node currently holds keyboard focus.
 	replace Function of Boolean is isFocused(){ return :focused; }
+	## Updates keyboard focus state to [next].
 	replace Function is setFocused(Boolean is next){ :focused: next; }
 
 	local Function is syncBody(){
@@ -114,6 +118,7 @@ Class of Node is ListView{
 		return if({ :showBorder }, { 1 }, { 0 });
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Int is rh: :rowHeightPx();
@@ -134,6 +139,7 @@ Class of Node is ListView{
 		return Size(width: prefW, height: c:clampH(h: prefH));
 	}
 
+	## Arranges this node and its children inside [bounds].
 	replace Function is onArrange(Rect is bounds){
 		local Int is ins: :insetPx();
 		local Int is innerW: bounds:width - ins * 2;
@@ -145,6 +151,7 @@ Class of Node is ListView{
 		:bodyScroll:arrange(bounds: Rect(x: bounds:x + ins, y: bounds:y + ins, width: innerW, height: innerH));
 	}
 
+	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
 		if({ :bounds:width <= 0 || :bounds:height <= 0 }, { return; });
 		if({ :showBorder }, {
@@ -154,6 +161,7 @@ Class of Node is ListView{
 		});
 	}
 
+	## Handles the handle event callback with [ev].
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 		if({ pe:kind == 4 && pe:pressed && :focused && :items:length() > 0 }, {

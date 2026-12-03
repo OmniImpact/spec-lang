@@ -28,6 +28,7 @@ Class of FillStyle, FillStyleBase is NoiseFill{
 	Float is tintShiftDeg: 0.0;
 	Float is saturationShift: 0.0;
 
+	## Initializes a new [NoiseFill] instance with [colorA].
 	replace Function is init(
 		Color is colorA: Color(r: 40, g: 44, b: 56),
 		Color is colorB: Color(r: 90, g: 150, b: 235),
@@ -56,19 +57,30 @@ Class of FillStyle, FillStyleBase is NoiseFill{
 		:saturationShift: saturationShift;
 	}
 
+	## Computes/returns fill mode (`FillMode`).
 	replace Function of FillMode is fillMode(){ return FillMode:NOISE; }
+	## Returns `true` when is solid.
 	replace Function of Boolean is isSolid(){ return false; }
+	## Returns `true` when is screen space.
 	replace Function of Boolean is isScreenSpace(){ return true; }
+	## Computes/returns cache key (`String`).
 	replace Function of String is cacheKey(){
 		return 'noise|' . (colorA:toArgb() as String) . '|' . (colorB:toArgb() as String) . '|' . (tileWidth as String) . '|' . (tileHeight as String) . '|' . (angleDeg as String) . '|' . (colorVariation as String) . '|' . (smoothness as String) . '|' . (roughness as String) . '|' . (seed as String) . '|' . (brightness as String) . '|' . (tintShiftDeg as String) . '|' . (saturationShift as String);
 	}
+	## Computes/returns base color a (`Color`).
 	replace Function of Color is baseColorA(){ return colorA; }
+	## Computes/returns base color b (`Color`).
 	replace Function of Color is baseColorB(){ return colorB; }
+	## Computes/returns effect brightness (`Float`).
 	replace Function of Float is effectBrightness(){ return brightness; }
+	## Computes/returns effect tint shift deg (`Float`).
 	replace Function of Float is effectTintShiftDeg(){ return tintShiftDeg; }
+	## Computes/returns effect saturation shift (`Float`).
 	replace Function of Float is effectSaturationShift(){ return saturationShift; }
+	## Computes/returns effect smooth (`Float`).
 	replace Function of Float is effectSmooth(){ return smoothness; }
 
+	## Computes/returns apply effects (`Color`) from [c].
 	replace Function of Color is applyEffects(Color is c){
 		return :applyColorEffects(c: c, effTintDeg: tintShiftDeg, effSat: saturationShift, effBri: brightness);
 	}
@@ -211,10 +223,12 @@ Class of FillStyle, FillStyleBase is NoiseFill{
 		);
 	}
 
+	## Computes/returns sample at (`Color`) from [u], [v].
 	replace Function of Color is sampleAt(Float is u, Float is v){
 		return :sampleAtPx(lx: (Color:clamp01(v: u) * 256.0) as Int, ly: (Color:clamp01(v: v) * 256.0) as Int, w: 256, h: 256);
 	}
 
+	## Computes/returns sample at px (`Color`) from [lx], [ly], [w], [h].
 	replace Function of Color is sampleAtPx(Int is lx, Int is ly, Int is w, Int is h){
 		local Int is buf: :buildDiamondSquareTile();
 		local Float is txScale: 128.0 / (:tileSizePx(norm: tileWidth) as Float);
@@ -235,6 +249,7 @@ Class of FillStyle, FillStyleBase is NoiseFill{
 		return :evalCragColor(t: t);
 	}
 
+	## Computes/returns with effects (`FillStyle`) from [brightness], [tintShiftDeg], [saturationShift].
 	replace Function of FillStyle is withEffects(Float is brightness, Float is tintShiftDeg, Float is saturationShift){
 		return NoiseFill(
 			colorA: colorA,
@@ -252,6 +267,7 @@ Class of FillStyle, FillStyleBase is NoiseFill{
 		);
 	}
 
+	## Computes/returns to json map (`Map of String to Any`).
 	replace Function of Map of String to Any is toJsonMap(){
 		local Map of String to Any is m: Map:init();
 		m:set(key: 'mode', value: 'noise');
@@ -270,6 +286,7 @@ Class of FillStyle, FillStyleBase is NoiseFill{
 		return m;
 	}
 
+	## Executes render rows with [pixelsPtr], [strideW], [x], [y], ....
 	replace Function is renderRows(
 		Int is pixelsPtr, Int is strideW,
 		Int is x, Int is y, Int is w, Int is h,

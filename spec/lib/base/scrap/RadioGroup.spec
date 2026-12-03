@@ -18,6 +18,7 @@ Class of Node is RadioGroup{
 	Array of RadioButton is buttons: Array();
 	local Flex is container: Flex();
 
+	## Initializes a new [RadioGroup] instance with [options].
 	replace Function is init(
 		Array of String is options: Array(),
 		Int is selectedIndex: 0,
@@ -51,6 +52,7 @@ Class of Node is RadioGroup{
 		:addChild(child: :container);
 	}
 
+	## Executes select index with [idx].
 	Function is selectIndex(Int is idx){
 		if({ idx < 0 || idx >= :buttons:length() }, { return; });
 		:selectedIndex: idx;
@@ -62,10 +64,12 @@ Class of Node is RadioGroup{
 		:onSelect(idx);
 	}
 
+	## Sets selected index using [index].
 	Function is setSelectedIndex(Int is index){
 		:selectIndex(idx: index);
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		if({ :gapPt <= 0.0 }, {
 			:container:gapPt: if({ :axis == Axis:HORIZONTAL }, {
@@ -77,6 +81,7 @@ Class of Node is RadioGroup{
 		return :container:measure(c: c);
 	}
 
+	## Arranges this node and its children inside [bounds].
 	replace Function is onArrange(Rect is bounds){
 		:container:arrange(bounds: bounds);
 	}

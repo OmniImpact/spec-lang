@@ -141,3 +141,115 @@ b:add(item: 'suit');
 local HashSet of String is combined: a:union(other: b);
 ```
 <!-- @end -->
+
+<!-- @before base:struct:Array -->
+`Array of T` is Spec's primary dynamically-sized contiguous sequence, supporting O(1) indexed access (`get`, `set`), appending (`add`), insertion/removal (`insertAt`, `removeAt`), and functional transforms (`map`, `filter`, `reduce`, `any`, `all`).
+
+Use `Array` for almost all ordered collections in Spec; initialize literals with `Array([1, 2, 3])` or `Array()`.
+<!-- @after base:struct:Array -->
+```spec
+local Array of Int is nums: Array([1, 2, 3]);
+nums:add(item: 4);
+local Int is total: nums:length();
+```
+
+<!-- @before base:struct:List -->
+`List of T` is Spec's lower-level generic sequence backing `Array` and byte buffers (`byteMode: true` for `List of Byte`). Use `List of Byte` for binary network/socket/audio I/O, and `Array of T` for general application lists.
+<!-- @after base:struct:List -->
+```spec
+local List of Int is xs: [10, 20, 30];
+local Int is first: xs:get(index: 0);
+```
+
+<!-- @before base:struct:Map -->
+`Map of K to V` is Spec's hash table mapping keys to values in amortized O(1) time (`set`, `get`, `has`, `remove`, `keys`). Literal syntax is `['key': value]` (or `[:]` for an empty map).
+
+Use `Map` for fast lookups, caches, and JSON objects; if you need keys in sorted order, use [TreeMap].
+<!-- @after base:struct:Map -->
+```spec
+local Map of String to Int is ages: ['alice': 30, 'bob': 25];
+ages:set(key: 'carol', value: 28);
+if({ ages:has(key: 'alice') }, {
+	local Int is a: ages:getInt(key: 'alice', default: 0);
+});
+```
+
+<!-- @before base:struct:HashSet -->
+`HashSet of T` stores unique elements with amortized O(1) membership tests (`add`, `has`, `remove`) plus set algebra (`union`, `intersection`, `difference`). Use `HashSet` for deduplication and visited sets in graph/directory crawls.
+<!-- @after base:struct:HashSet -->
+```spec
+local HashSet of String is seen: HashSet();
+seen:add(item: 'Spec.spec');
+local Boolean is dup: seen:has(item: 'Spec.spec');
+```
+
+<!-- @before base:struct:TreeMap -->
+`TreeMap of K to V` is an ordered balanced-tree map keeping keys in sorted order (`firstKey`, `lastKey`, ordered iteration). Use `TreeMap` when you need deterministic sorted key traversal or range queries instead of hash order.
+<!-- @after base:struct:TreeMap -->
+```spec
+local TreeMap of String to Int is tm: TreeMap();
+tm:set(key: 'z', value: 1);
+tm:set(key: 'a', value: 2);
+```
+
+<!-- @before base:struct:TreeSet -->
+`TreeSet of T` maintains a sorted set of unique elements with O(log n) `add`, `has`, `remove`, `min`, and `max`. Use `TreeSet` when you need both uniqueness and sorted order.
+<!-- @after base:struct:TreeSet -->
+```spec
+local TreeSet of Int is ts: TreeSet();
+ts:add(item: 30);
+ts:add(item: 10);
+```
+
+<!-- @before base:struct:Stack -->
+`Stack of T` is a Last-In, First-Out (LIFO) container (`push`, `pop`, `peek`, `isEmpty`). Use `Stack` for undo/redo stacks, expression evaluation, and iterative depth-first traversal.
+<!-- @after base:struct:Stack -->
+```spec
+local Stack of String is st: Stack();
+st:push(item: 'page1');
+local String is top: st:pop(default: '');
+```
+
+<!-- @before base:struct:Deque -->
+`Deque of T` is a double-ended queue supporting O(1) push and pop at both the front (`pushFront`, `popFront`) and back (`pushBack`, `popBack`). Use `Deque` for BFS work queues, sliding windows, and bounded history buffers.
+<!-- @after base:struct:Deque -->
+```spec
+local Deque of Int is dq: Deque();
+dq:pushBack(item: 2);
+dq:pushFront(item: 1);
+local Int is front: dq:popFront(default: 0);
+```
+
+<!-- @before base:struct:PriorityQueue -->
+`PriorityQueue of T` is a binary heap (`maxHeap: false` by default for min-heap) returning the smallest (or largest) element first. Use `PriorityQueue` for task schedulers, Dijkstra shortest paths, and top-K ranking.
+<!-- @after base:struct:PriorityQueue -->
+```spec
+local PriorityQueue of Int is pq: PriorityQueue(maxHeap: false);
+pq:push(item: 5);
+pq:push(item: 1);
+local Int is smallest: pq:pop(default: 0); # 1
+```
+
+<!-- @before base:struct:Sort -->
+`Sort` provides in-place sorting helpers for `Array of Int` (`sortInts`, `sortIntsDesc`, `ints`) and `Array of String` (`sortStrings`, `strings`).
+<!-- @after base:struct:Sort -->
+```spec
+local Array of Int is vals: Array([3, 1, 2]);
+Sort():sortInts(values: vals);
+```
+
+<!-- @before base:struct:Tree -->
+`Tree of T` models a rooted general tree built from [TreeNode]s (`root`, `isEmpty`, traversal helpers). Use `Tree` for ASTs, scene graphs, and hierarchical menus.
+<!-- @after base:struct:Tree -->
+```spec
+local Tree of String is t: Tree(rootValue: 'root');
+```
+
+<!-- @before base:struct:TreeNode -->
+`TreeNode of T` represents one node in a [Tree], holding a value (`getValue`, `setValue`) and child [TreeNode]s.
+<!-- @after base:struct:TreeNode -->
+```spec
+local TreeNode of String is n: TreeNode(value: 'leaf');
+n:setValue(value: 'updated');
+```
+<!-- @end -->

@@ -19,6 +19,7 @@ Class of Node is Checkbox{
 	Boolean is focused: false;
 	Function is onChange: local Function(Boolean is next){};
 
+	## Initializes a new [Checkbox] instance with [label], [checked], [enabled], [onChange].
 	replace Function is init(
 		String is label: '',
 		Boolean is checked: false,
@@ -34,10 +35,14 @@ Class of Node is Checkbox{
 		:anim:offsetX:stop(snapVal: if({ checked }, { 1.0 }, { 0.0 }));
 	}
 
+	## Returns `true` if this node can accept keyboard focus.
 	replace Function of Boolean is canFocus(){ return :enabled; }
+	## Returns `true` if this node currently holds keyboard focus.
 	replace Function of Boolean is isFocused(){ return :focused; }
+	## Updates keyboard focus state to [next].
 	replace Function is setFocused(Boolean is next){ :focused: next; }
 
+	## Sets checked using [next].
 	Function is setChecked(Boolean is next){
 		if({ :checked != next }, {
 			:checked: next;
@@ -50,6 +55,7 @@ Class of Node is Checkbox{
 		return if({ px < 12 }, { 12 }, { px });
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Int is box: :boxSizePx();
@@ -63,6 +69,7 @@ Class of Node is Checkbox{
 		return Size(width: c:clampW(w: w), height: c:clampH(h: h));
 	}
 
+	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Float is sf: :activeScale:factor * uiSf;
@@ -148,6 +155,7 @@ Class of Node is Checkbox{
 		});
 	}
 
+	## Handles the handle event callback with [ev].
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 		if({ pe:kind == 1 }, {

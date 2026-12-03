@@ -152,14 +152,17 @@ Class is Theme{
 	Float is textLargePt: 0.0;
 	Boolean is customMetrics: false;
 
+	## Initializes a new [Theme] instance with [preset].
 	replace Function is init(String is preset: 'dark'){
 		:applyPreset(preset: Theme:presetFromString(name: preset));
 	}
 
+	## Computes/returns presets (`Array of ThemePreset`).
 	held Function of Array of ThemePreset is presets(){
 		return Array([ThemePreset:LIGHT, ThemePreset:DARK, ThemePreset:MARBLE]);
 	}
 
+	## Computes/returns preset label (`String`) from [preset].
 	held Function of String is presetLabel(ThemePreset is preset){
 		return Conditional:match(on: preset, when: [
 			ThemePreset:LIGHT: { 'Light' },
@@ -168,6 +171,7 @@ Class is Theme{
 		]);
 	}
 
+	## Computes/returns preset id (`String`) from [preset].
 	held Function of String is presetId(ThemePreset is preset){
 		return Conditional:match(on: preset, when: [
 			ThemePreset:LIGHT: { 'light' },
@@ -176,6 +180,7 @@ Class is Theme{
 		]);
 	}
 
+	## Computes/returns preset from string (`ThemePreset`) from [name].
 	held Function of ThemePreset is presetFromString(String is name){
 		local String is low: name:toLower();
 		return Conditional:if(
@@ -191,6 +196,7 @@ Class is Theme{
 		);
 	}
 
+	## Computes/returns for preset (`Theme`) from [preset], [baseTextPt].
 	held Function of Theme is forPreset(ThemePreset is preset, Float is baseTextPt: Theme:DEFAULT_BASE_TEXT_PT){
 		local Theme is t: Theme();
 		t:setBaseTextPt(pt: baseTextPt);
@@ -198,6 +204,7 @@ Class is Theme{
 		return t;
 	}
 
+	## Sets base text pt using [pt].
 	Function is setBaseTextPt(Float is pt){
 		local Float is clamped: if({ pt < Theme:MIN_BASE_TEXT_PT }, { Theme:MIN_BASE_TEXT_PT }, { if({ pt > Theme:MAX_BASE_TEXT_PT }, { Theme:MAX_BASE_TEXT_PT }, { pt }) });
 		if({ clamped != baseTextPt }, {
@@ -215,6 +222,7 @@ Class is Theme{
 		:deriveColors();
 	}
 
+	## Sets base padding pt using [pt].
 	Function is setBasePaddingPt(Float is pt){
 		local Float is clamped: if({ pt < Theme:MIN_BASE_PADDING_PT }, { Theme:MIN_BASE_PADDING_PT }, { if({ pt > Theme:MAX_BASE_PADDING_PT }, { Theme:MAX_BASE_PADDING_PT }, { pt }) });
 		if({ clamped != basePaddingPt }, {
@@ -231,39 +239,47 @@ Class is Theme{
 		});
 	}
 
+	## Sets section padding pt using [pt].
 	Function is setSectionPaddingPt(Float is pt){
 		:customMetrics: true;
 		:sectionPaddingPt: if({ pt < 0.0 }, { 0.0 }, { if({ pt > 32.0 }, { 32.0 }, { pt }) });
 	}
 
+	## Sets dialog padding pt using [pt].
 	Function is setDialogPaddingPt(Float is pt){
 		:customMetrics: true;
 		:dialogPaddingPt: if({ pt < 0.0 }, { 0.0 }, { if({ pt > 32.0 }, { 32.0 }, { pt }) });
 	}
 
+	## Sets splitter spacing pt using [pt].
 	Function is setSplitterSpacingPt(Float is pt){
 		:customMetrics: true;
 		:splitterSpacingPt: if({ pt < 1.0 }, { 1.0 }, { if({ pt > 24.0 }, { 24.0 }, { pt }) });
 	}
 
+	## Sets line gap pt using [pt].
 	Function is setLineGapPt(Float is pt){
 		:customMetrics: true;
 		:lineGapPt: if({ pt < 0.0 }, { 0.0 }, { if({ pt > 24.0 }, { 24.0 }, { pt }) });
 	}
 
+	## Sets editor pad pt using [pt].
 	Function is setEditorPadPt(Float is pt){
 		:customMetrics: true;
 		:editorPadPt: if({ pt < 0.0 }, { 0.0 }, { if({ pt > 32.0 }, { 32.0 }, { pt }) });
 	}
 
+	## Sets ui scale factor using [factor].
 	Function is setUiScaleFactor(Float is factor){
 		:uiScaleFactor: if({ factor > 0.0 }, { factor }, { 1.0 });
 	}
 
+	## Sets border thickness pt using [pt].
 	Function is setBorderThicknessPt(Float is pt){
 		:borderThicknessPt: if({ pt < 0.0 }, { 0.0 }, { pt });
 	}
 
+	## Sets border style using [style].
 	Function is setBorderStyle(String is style){
 		:borderStyle: style;
 		if({ style == 'none' }, {
@@ -282,6 +298,7 @@ Class is Theme{
 		:deriveColors();
 	}
 
+	## Sets panel border style using [style].
 	Function is setPanelBorderStyle(StrokeStyle is style){
 		:customMetrics: true;
 		:panelBorderStyle: style;
@@ -293,46 +310,55 @@ Class is Theme{
 		}); });
 	}
 
+	## Sets panel border thickness pt using [pt].
 	Function is setPanelBorderThicknessPt(Float is pt){
 		:customMetrics: true;
 		:panelBorderThicknessPt: if({ pt < 0.0 }, { 0.0 }, { if({ pt > 12.0 }, { 12.0 }, { pt }) });
 	}
 
+	## Sets panel corner radius pt using [pt].
 	Function is setPanelCornerRadiusPt(Float is pt){
 		:customMetrics: true;
 		:panelCornerRadiusPt: if({ pt < 0.0 }, { 0.0 }, { if({ pt > 24.0 }, { 24.0 }, { pt }) });
 	}
 
+	## Sets panel shadow blur pt using [pt].
 	Function is setPanelShadowBlurPt(Float is pt){
 		:customMetrics: true;
 		:panelShadowBlurPt: if({ pt < 0.0 }, { 0.0 }, { if({ pt > 24.0 }, { 24.0 }, { pt }) });
 	}
 
+	## Sets panel shadow offset x pt using [pt].
 	Function is setPanelShadowOffsetXPt(Float is pt){
 		:customMetrics: true;
 		:panelShadowOffsetXPt: if({ pt < -16.0 }, { -16.0 }, { if({ pt > 16.0 }, { 16.0 }, { pt }) });
 	}
 
+	## Sets panel shadow offset y pt using [pt].
 	Function is setPanelShadowOffsetYPt(Float is pt){
 		:customMetrics: true;
 		:panelShadowOffsetYPt: if({ pt < -16.0 }, { -16.0 }, { if({ pt > 16.0 }, { 16.0 }, { pt }) });
 	}
 
+	## Sets panel inner shadow blur pt using [pt].
 	Function is setPanelInnerShadowBlurPt(Float is pt){
 		:customMetrics: true;
 		:panelInnerShadowBlurPt: if({ pt < 0.0 }, { 0.0 }, { if({ pt > 24.0 }, { 24.0 }, { pt }) });
 	}
 
+	## Sets panel inner shadow offset x pt using [pt].
 	Function is setPanelInnerShadowOffsetXPt(Float is pt){
 		:customMetrics: true;
 		:panelInnerShadowOffsetXPt: if({ pt < -16.0 }, { -16.0 }, { if({ pt > 16.0 }, { 16.0 }, { pt }) });
 	}
 
+	## Sets panel inner shadow offset y pt using [pt].
 	Function is setPanelInnerShadowOffsetYPt(Float is pt){
 		:customMetrics: true;
 		:panelInnerShadowOffsetYPt: if({ pt < -16.0 }, { -16.0 }, { if({ pt > 16.0 }, { 16.0 }, { pt }) });
 	}
 
+	## Sets divider style using [style].
 	Function is setDividerStyle(StrokeStyle is style){
 		:customMetrics: true;
 		:dividerStyle: style;
@@ -344,11 +370,13 @@ Class is Theme{
 		}); });
 	}
 
+	## Sets divider thickness pt using [pt].
 	Function is setDividerThicknessPt(Float is pt){
 		:customMetrics: true;
 		:dividerThicknessPt: if({ pt < 0.0 }, { 0.0 }, { if({ pt > 12.0 }, { 12.0 }, { pt }) });
 	}
 
+	## Sets button border style using [style].
 	Function is setButtonBorderStyle(StrokeStyle is style){
 		:customMetrics: true;
 		:buttonBorderStyle: style;
@@ -360,21 +388,25 @@ Class is Theme{
 		}); });
 	}
 
+	## Sets button border thickness pt using [pt].
 	Function is setButtonBorderThicknessPt(Float is pt){
 		:customMetrics: true;
 		:buttonBorderThicknessPt: if({ pt < 0.0 }, { 0.0 }, { if({ pt > 12.0 }, { 12.0 }, { pt }) });
 	}
 
+	## Sets button corner radius pt using [pt].
 	Function is setButtonCornerRadiusPt(Float is pt){
 		:customMetrics: true;
 		:buttonCornerRadiusPt: if({ pt < 0.0 }, { 0.0 }, { if({ pt > 20.0 }, { 20.0 }, { pt }) });
 	}
 
+	## Computes/returns layered shadow color argb (`Int`).
 	Function of Int is layeredShadowColorArgb(){
 		if({ customLayeredShadowColor }, { return layeredShadowColor; });
 		return Color:fromArgb(argb: textPrimary):withAlpha(a: 0.1):toArgb();
 	}
 
+	## Computes/returns layered surface shadow style (`ShadowStyle`).
 	Function of ShadowStyle is layeredSurfaceShadowStyle(){
 		if({ !layeredSurfaceShadow }, {
 			return ShadowStyle(blurPt: 0.0, offsetXPt: 0.0, offsetYPt: 0.0, spreadPt: 0.0, color: Color:fromArgb(argb: 0));
@@ -388,10 +420,12 @@ Class is Theme{
 		);
 	}
 
+	## Sets layered surface shadow using [enabled].
 	Function is setLayeredSurfaceShadow(Boolean is enabled){
 		:layeredSurfaceShadow: enabled;
 	}
 
+	## Sets layered shadow style using [shadow].
 	Function is setLayeredShadowStyle(ShadowStyle is shadow){
 		:layeredSurfaceShadow: shadow:isActive();
 		:layeredShadowBlurPt: if({ shadow:blurPt < 0.0 }, { 0.0 }, { shadow:blurPt });
@@ -402,26 +436,31 @@ Class is Theme{
 		:layeredShadowColor: shadow:shadowColor:toArgb();
 	}
 
+	## Executes clear layered shadow color.
 	Function is clearLayeredShadowColor(){
 		:customLayeredShadowColor: false;
 		:layeredShadowColor: 0;
 	}
 
+	## Sets button shadow blur pt using [pt].
 	Function is setButtonShadowBlurPt(Float is pt){
 		:customMetrics: true;
 		:buttonShadowBlurPt: if({ pt < 0.0 }, { 0.0 }, { if({ pt > 20.0 }, { 20.0 }, { pt }) });
 	}
 
+	## Sets button shadow offset x pt using [pt].
 	Function is setButtonShadowOffsetXPt(Float is pt){
 		:customMetrics: true;
 		:buttonShadowOffsetXPt: if({ pt < -16.0 }, { -16.0 }, { if({ pt > 16.0 }, { 16.0 }, { pt }) });
 	}
 
+	## Sets button shadow offset y pt using [pt].
 	Function is setButtonShadowOffsetYPt(Float is pt){
 		:customMetrics: true;
 		:buttonShadowOffsetYPt: if({ pt < -16.0 }, { -16.0 }, { if({ pt > 16.0 }, { 16.0 }, { pt }) });
 	}
 
+	## Computes/returns border px (`Int`) from [scaleFactor].
 	Function of Int is borderPx(Float is scaleFactor: 1.0){
 		if({ borderStyle == 'none' || borderThicknessPt <= 0.0 }, { return 0; });
 		local Float is sf: if({ scaleFactor > 0.0 }, { scaleFactor }, { 1.0 });
@@ -429,6 +468,7 @@ Class is Theme{
 		return if({ px < 1 }, { 1 }, { px });
 	}
 
+	## Computes/returns panel border px (`Int`) from [scaleFactor].
 	Function of Int is panelBorderPx(Float is scaleFactor: 1.0){
 		if({ panelBorderStyle == StrokeStyle:NONE || panelBorderThicknessPt <= 0.0 }, { return 0; });
 		local Float is sf: if({ scaleFactor > 0.0 }, { scaleFactor }, { 1.0 });
@@ -436,12 +476,14 @@ Class is Theme{
 		return if({ px < 1 }, { 1 }, { px });
 	}
 
+	## Computes/returns panel border px f (`Float`) from [scaleFactor].
 	Function of Float is panelBorderPxF(Float is scaleFactor: 1.0){
 		if({ panelBorderStyle == StrokeStyle:NONE || panelBorderThicknessPt <= 0.0 }, { return 0.0; });
 		local Float is sf: if({ scaleFactor > 0.0 }, { scaleFactor }, { 1.0 });
 		return panelBorderThicknessPt * uiScaleFactor * sf;
 	}
 
+	## Computes/returns divider px (`Int`) from [scaleFactor].
 	Function of Int is dividerPx(Float is scaleFactor: 1.0){
 		if({ dividerStyle == StrokeStyle:NONE || dividerThicknessPt <= 0.0 }, { return 0; });
 		local Float is sf: if({ scaleFactor > 0.0 }, { scaleFactor }, { 1.0 });
@@ -449,12 +491,14 @@ Class is Theme{
 		return if({ px < 1 }, { 1 }, { px });
 	}
 
+	## Computes/returns divider px f (`Float`) from [scaleFactor].
 	Function of Float is dividerPxF(Float is scaleFactor: 1.0){
 		if({ dividerStyle == StrokeStyle:NONE || dividerThicknessPt <= 0.0 }, { return 0.0; });
 		local Float is sf: if({ scaleFactor > 0.0 }, { scaleFactor }, { 1.0 });
 		return dividerThicknessPt * uiScaleFactor * sf;
 	}
 
+	## Computes/returns button border px (`Int`) from [scaleFactor].
 	Function of Int is buttonBorderPx(Float is scaleFactor: 1.0){
 		if({ buttonBorderStyle == StrokeStyle:NONE || buttonBorderThicknessPt <= 0.0 }, { return 0; });
 		local Float is sf: if({ scaleFactor > 0.0 }, { scaleFactor }, { 1.0 });
@@ -462,24 +506,29 @@ Class is Theme{
 		return if({ px < 1 }, { 1 }, { px });
 	}
 
+	## Computes/returns button border px f (`Float`) from [scaleFactor].
 	Function of Float is buttonBorderPxF(Float is scaleFactor: 1.0){
 		if({ buttonBorderStyle == StrokeStyle:NONE || buttonBorderThicknessPt <= 0.0 }, { return 0.0; });
 		local Float is sf: if({ scaleFactor > 0.0 }, { scaleFactor }, { 1.0 });
 		return buttonBorderThicknessPt * uiScaleFactor * sf;
 	}
 
+	## Computes/returns panel border color argb (`Int`).
 	Function of Int is panelBorderColorArgb(){
 		return if({ customPanelBorderColor != 0 }, { customPanelBorderColor }, { textAccent });
 	}
 
+	## Computes/returns divider color argb (`Int`).
 	Function of Int is dividerColorArgb(){
 		return if({ customDividerColor != 0 }, { customDividerColor }, { toolbarBorder });
 	}
 
+	## Computes/returns button border color argb (`Int`).
 	Function of Int is buttonBorderColorArgb(){
 		return if({ customButtonBorderColor != 0 }, { customButtonBorderColor }, { buttonBorder });
 	}
 
+	## Computes/returns panel border config (`BorderStyleBox`).
 	Function of BorderStyleBox is panelBorderConfig(){
 		return BorderStyleBox(
 			widthPt: panelBorderThicknessPt,
@@ -491,6 +540,7 @@ Class is Theme{
 		);
 	}
 
+	## Computes/returns divider config (`LineStyle`).
 	Function of LineStyle is dividerConfig(){
 		return LineStyle(
 			widthPt: dividerThicknessPt,
@@ -499,6 +549,7 @@ Class is Theme{
 		);
 	}
 
+	## Computes/returns button border config (`BorderStyleBox`).
 	Function of BorderStyleBox is buttonBorderConfig(){
 		return BorderStyleBox(
 			widthPt: buttonBorderThicknessPt,
@@ -509,6 +560,7 @@ Class is Theme{
 		);
 	}
 
+	## Sets panel border using [border].
 	Function is setPanelBorder(BorderStyleBox is border){
 		:customMetrics: true;
 		if({ border:hasStyle }, { :setPanelBorderStyle(style: border:style); });
@@ -527,6 +579,7 @@ Class is Theme{
 		});
 	}
 
+	## Sets panel border using [line].
 	Function is setPanelBorder(LineStyle is line){
 		:customMetrics: true;
 		if({ line:hasStyle }, { :setPanelBorderStyle(style: line:style); });
@@ -534,26 +587,32 @@ Class is Theme{
 		if({ line:hasColor }, { :customPanelBorderColor: line:lineColor:toArgb(); });
 	}
 
+	## Sets panel border using [width].
 	Function is setPanelBorder(LineWidthStyle is width){
 		if({ width:hasWidth }, { :setPanelBorderThicknessPt(pt: width:widthPt); });
 	}
 
+	## Sets panel border using [col].
 	Function is setPanelBorder(LineColorStyle is col){
 		if({ col:hasColor }, { :customPanelBorderColor: col:lineColor:toArgb(); });
 	}
 
+	## Sets panel border using [thicknessPt].
 	Function is setPanelBorder(Float is thicknessPt){
 		:setPanelBorderThicknessPt(pt: thicknessPt);
 	}
 
+	## Sets panel border using [thicknessPt].
 	Function is setPanelBorder(Int is thicknessPt){
 		:setPanelBorderThicknessPt(pt: thicknessPt as Float);
 	}
 
+	## Sets panel border using [color].
 	Function is setPanelBorder(Color is color){
 		:customPanelBorderColor: color:toArgb();
 	}
 
+	## Sets divider using [line].
 	Function is setDivider(LineStyle is line){
 		:customMetrics: true;
 		if({ line:hasStyle }, { :setDividerStyle(style: line:style); });
@@ -561,26 +620,32 @@ Class is Theme{
 		if({ line:hasColor }, { :customDividerColor: line:lineColor:toArgb(); });
 	}
 
+	## Sets divider using [width].
 	Function is setDivider(LineWidthStyle is width){
 		if({ width:hasWidth }, { :setDividerThicknessPt(pt: width:widthPt); });
 	}
 
+	## Sets divider using [col].
 	Function is setDivider(LineColorStyle is col){
 		if({ col:hasColor }, { :customDividerColor: col:lineColor:toArgb(); });
 	}
 
+	## Sets divider using [thicknessPt].
 	Function is setDivider(Float is thicknessPt){
 		:setDividerThicknessPt(pt: thicknessPt);
 	}
 
+	## Sets divider using [thicknessPt].
 	Function is setDivider(Int is thicknessPt){
 		:setDividerThicknessPt(pt: thicknessPt as Float);
 	}
 
+	## Sets divider using [color].
 	Function is setDivider(Color is color){
 		:customDividerColor: color:toArgb();
 	}
 
+	## Sets button border using [border].
 	Function is setButtonBorder(BorderStyleBox is border){
 		:customMetrics: true;
 		if({ border:hasStyle }, { :setButtonBorderStyle(style: border:style); });
@@ -594,6 +659,7 @@ Class is Theme{
 		});
 	}
 
+	## Sets button border using [line].
 	Function is setButtonBorder(LineStyle is line){
 		:customMetrics: true;
 		if({ line:hasStyle }, { :setButtonBorderStyle(style: line:style); });
@@ -601,37 +667,45 @@ Class is Theme{
 		if({ line:hasColor }, { :customButtonBorderColor: line:lineColor:toArgb(); });
 	}
 
+	## Sets button border using [width].
 	Function is setButtonBorder(LineWidthStyle is width){
 		if({ width:hasWidth }, { :setButtonBorderThicknessPt(pt: width:widthPt); });
 	}
 
+	## Sets button border using [col].
 	Function is setButtonBorder(LineColorStyle is col){
 		if({ col:hasColor }, { :customButtonBorderColor: col:lineColor:toArgb(); });
 	}
 
+	## Sets button border using [thicknessPt].
 	Function is setButtonBorder(Float is thicknessPt){
 		:setButtonBorderThicknessPt(pt: thicknessPt);
 	}
 
+	## Sets button border using [thicknessPt].
 	Function is setButtonBorder(Int is thicknessPt){
 		:setButtonBorderThicknessPt(pt: thicknessPt as Float);
 	}
 
+	## Sets button border using [color].
 	Function is setButtonBorder(Color is color){
 		:customButtonBorderColor: color:toArgb();
 	}
 
+	## Sets surface fill using [fill].
 	Function is setSurfaceFill(FillStyle is fill){
 		:customSurfaceFill: true;
 		:surfaceFill: fill;
 		:deriveColors();
 	}
 
+	## Sets button fill using [fill].
 	Function is setButtonFill(FillStyle is fill){
 		:customButtonFill: true;
 		:buttonFill: fill;
 	}
 
+	## Sets hover effects using [brightness], [tintShiftDeg], [saturationShift].
 	Function is setHoverEffects(Float is brightness: 0.08, Float is tintShiftDeg: 0.0, Float is saturationShift: 0.0){
 		:customMetrics: true;
 		:hoverBrightness: brightness;
@@ -640,6 +714,7 @@ Class is Theme{
 		:deriveColors();
 	}
 
+	## Sets selected effects using [brightness], [tintShiftDeg], [saturationShift].
 	Function is setSelectedEffects(Float is brightness: 0.22, Float is tintShiftDeg: 0.0, Float is saturationShift: 0.0){
 		:customMetrics: true;
 		:selectedBrightness: brightness;
@@ -648,6 +723,7 @@ Class is Theme{
 		:deriveColors();
 	}
 
+	## Sets focus effects using [brightness], [tintShiftDeg], [saturationShift].
 	Function is setFocusEffects(Float is brightness: 0.14, Float is tintShiftDeg: 0.0, Float is saturationShift: 0.0){
 		:customMetrics: true;
 		:focusBrightness: brightness;
@@ -681,6 +757,7 @@ Class is Theme{
 		return baseFill:withEffects(brightness: bri, tintShiftDeg: tint, saturationShift: sat);
 	}
 
+	## Computes/returns resolve button fill (`FillStyle`) from [enabled], [selected], [hovered], [focused].
 	Function of FillStyle is resolveButtonFill(Boolean is enabled, Boolean is selected, Boolean is hovered, Boolean is focused: false){
 		if({ !enabled }, {
 			return SolidFill(colorA: Color:fromArgb(argb: toolbarBg));
@@ -739,6 +816,7 @@ Class is Theme{
 		return :applyStateEffects(baseFill: baseFill, selected: useSelectedFx, hovered: hovered, focused: false);
 	}
 
+	## Computes/returns line px (`Int`) from [scaleFactor].
 	Function of Int is linePx(Float is scaleFactor: 1.0){
 		if({ lineThicknessPt <= 0.0 }, { return 0; });
 		local Float is sf: if({ scaleFactor > 0.0 }, { scaleFactor }, { 1.0 });
@@ -751,6 +829,7 @@ Class is Theme{
 		return basePaddingPt * pct;
 	}
 
+	## Executes apply preset with [preset].
 	Function is applyPreset(ThemePreset is preset){
 		Conditional:match(on: preset, when: [
 			ThemePreset:LIGHT: {
@@ -889,6 +968,7 @@ Class is Theme{
 		:deriveTokens();
 	}
 
+	## Computes/returns from palette (`Theme`) from [background], [surface], [primary], [secondary], ....
 	held Function of Theme is fromPalette(
 		Color is background,
 		Color is surface,
@@ -916,6 +996,7 @@ Class is Theme{
 		return t;
 	}
 
+	## Executes derive colors.
 	Function is deriveColors(){
 		local Boolean is light: background:isLight();
 		windowBg: background:toArgb();
@@ -967,6 +1048,7 @@ Class is Theme{
 		synHeading: if({ light }, { primary:darken(amount: 0.45):toArgb() }, { primary:lighten(amount: 0.65):toArgb() });
 	}
 
+	## Executes derive metrics.
 	Function is deriveMetrics(){
 		textTinyPt: baseTextPt * 0.25;
 		textSmallPt: baseTextPt * 0.5;
@@ -1014,6 +1096,7 @@ Class is Theme{
 		buttonCornerRadiusPt: paddingSmallPt;
 	}
 
+	## Executes derive tokens.
 	Function is deriveTokens(){
 		:deriveColors();
 		if({ !customMetrics }, { :deriveMetrics(); });
@@ -1051,14 +1134,17 @@ Class is Theme{
 		return accent:withAlpha(a: alpha):toArgb();
 	}
 
+	## Computes/returns highlight subtle (`Int`) from [alpha].
 	Function of Int is highlightSubtle(Float is alpha: 0.22){
 		return highlight:withAlpha(a: alpha):toArgb();
 	}
 
+	## Computes/returns positive subtle (`Int`) from [alpha].
 	Function of Int is positiveSubtle(Float is alpha: 0.18){
 		return positive:withAlpha(a: alpha):toArgb();
 	}
 
+	## Computes/returns negative subtle (`Int`) from [alpha].
 	Function of Int is negativeSubtle(Float is alpha: 0.18){
 		return negative:withAlpha(a: alpha):toArgb();
 	}

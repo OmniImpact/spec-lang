@@ -18,10 +18,12 @@ Class is TheoBuffer{
 	Int is clipW: 80;
 	Int is clipH: 24;
 
+	## Initializes a new [TheoBuffer] instance with [width], [height].
 	replace Function is init(Int is width: 80, Int is height: 24){
 		resize(width: width, height: height);
 	}
 
+	## Executes resize with [width], [height].
 	Function is resize(Int is width, Int is height){
 		local Int is w: if({ width < 1 }, { 1 }, { width });
 		local Int is h: if({ height < 1 }, { 1 }, { height });
@@ -40,6 +42,7 @@ Class is TheoBuffer{
 		});
 	}
 
+	## Sets clip using [x], [y], [w], [h].
 	Function is setClip(Int is x, Int is y, Int is w, Int is h){
 		local Int is x0: if({ x < 0 }, { 0 }, { x });
 		local Int is y0: if({ y < 0 }, { 0 }, { y });
@@ -53,6 +56,7 @@ Class is TheoBuffer{
 		:clipH: if({ y1 > y0 }, { y1 - y0 }, { 0 });
 	}
 
+	## Executes clear clip.
 	Function is clearClip(){
 		:clipX: 0;
 		:clipY: 0;
@@ -60,6 +64,7 @@ Class is TheoBuffer{
 		:clipH: height;
 	}
 
+	## Executes clear.
 	Function is clear(){
 		local Int is i: 0;
 		local Int is n: cells:length();
@@ -76,8 +81,10 @@ Class is TheoBuffer{
 		});
 	}
 
+	## Computes/returns cell at (`TheoCell`) from [x], [y].
 	Function of TheoCell is cellAt(Int is x, Int is y){ cells:get(index: y * width + x) }
 
+	## Sets cell using [x], [y], [ch], [fg].
 	Function is setCell(Int is x, Int is y, String is ch, TheoColor is fg: TheoColor:none(), TheoColor is bg: TheoColor:none(), Boolean is bold: false, Boolean is underline: false, Boolean is reverse: false){
 		if({ x < clipX || x >= clipX + clipW || y < clipY || y >= clipY + clipH }, {
 			return;
@@ -94,7 +101,7 @@ Class is TheoBuffer{
 		c:reverse: reverse;
 	}
 
-	## Sets a cell using unboxed packed 32-bit RGB colors (`Color32`), mutating RGB [TheoColor]s in place when possible.
+	## Sets a cell using unboxed packed 32-bit RGB colors ([Color32]), mutating RGB [TheoColor]s in place when possible.
 	Function is setCellRgb(Int is x, Int is y, String is ch, Int is fgRgb, Int is bgRgb, Boolean is bold: false){
 		if({ x < clipX || x >= clipX + clipW || y < clipY || y >= clipY + clipH }, {
 			return;
@@ -129,7 +136,7 @@ Class is TheoBuffer{
 		c:reverse: false;
 	}
 
-	## Blits a `w * (h * 2)` packed `Color32` pixel list into `h` half-block (`'▀'`) rows at `(x, y)`.
+	## Blits a `w * (h * 2)` packed [Color32] pixel list into `h` half-block (`'▀'`) rows at `(x, y)`.
 	Function is blitRgb(Int is x, Int is y, Int is w, Int is h, [Int] is pixels){
 		if({ w <= 0 || h <= 0 || pixels:length() < w * h * 2 }, { return; });
 		local Int is cy: 0;
@@ -151,6 +158,7 @@ Class is TheoBuffer{
 		});
 	}
 
+	## Executes fill rect with [x], [y], [w], [h], ....
 	Function is fillRect(Int is x, Int is y, Int is w, Int is h, TheoColor is fg: TheoColor:none(), TheoColor is bg: TheoColor:none()){
 		local Int is ry: 0;
 		while({ ry < h }, {
@@ -163,6 +171,7 @@ Class is TheoBuffer{
 		});
 	}
 
+	## Executes draw text with [x], [y], [text], [fg].
 	Function is drawText(Int is x, Int is y, String is text, TheoColor is fg: TheoColor:none(), TheoColor is bg: TheoColor:none(), Boolean is bold: false, Boolean is underline: false, Boolean is reverse: false){
 		local Int is n: text:length();
 		local Int is i: 0;
@@ -184,6 +193,7 @@ Class is TheoBuffer{
 		});
 	}
 
+	## Executes draw box with [x], [y], [w], [h], ....
 	Function is drawBox(Int is x, Int is y, Int is w, Int is h, TheoColor is borderColor: TheoColor:none(), TheoColor is bg: TheoColor:none(), Boolean is rounded: true){
 		if({ w < 2 || h < 2 }, { return; });
 		local String is tl: if({ rounded }, { '╭' }, { '┌' });

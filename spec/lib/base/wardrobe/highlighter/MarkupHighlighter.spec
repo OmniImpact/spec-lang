@@ -1,5 +1,5 @@
 #! Package base:scrap
-#! Data-driven syntax highlighter base for tag-based markup languages (HTML, XML), inheriting `Highlighter`.
+#! Data-driven syntax highlighter base for tag-based markup languages (HTML, XML), inheriting [Highlighter].
 
 Class of Highlighter is MarkupHighlighter{
 	replace [String] is namespace: ['base', 'wardrobe', 'highlighter'];
@@ -13,6 +13,7 @@ Class of Highlighter is MarkupHighlighter{
 	String is langDisplay: 'XML';
 	Array of String is extensions: Array();
 
+	## Initializes a new [MarkupHighlighter] instance with [langId], [langDisplay], [extensions].
 	replace Function is init(
 		String is langId: 'xml',
 		String is langDisplay: 'XML',
@@ -23,14 +24,17 @@ Class of Highlighter is MarkupHighlighter{
 		:extensions: extensions;
 	}
 
+	## Computes/returns language id (`String`).
 	replace Function of String is languageId(){
 		return langId;
 	}
 
+	## Computes/returns display name (`String`).
 	replace Function of String is displayName(){
 		return langDisplay;
 	}
 
+	## Performs matches extension ([lowPath]), returning `true` on success.
 	replace Function of Boolean is matchesExtension(String is lowPath){
 		local Int is i: 0;
 		while({ i < extensions:length() }, {
@@ -40,6 +44,7 @@ Class of Highlighter is MarkupHighlighter{
 		return false;
 	}
 
+	## Returns a fresh copy of this [MarkupHighlighter].
 	replace Function of Highlighter is clone(){
 		return MarkupHighlighter(
 			langId: langId,
@@ -52,6 +57,7 @@ Class of Highlighter is MarkupHighlighter{
 		return isIdentChar(b: b) || b == 45 || b == 58 || b == 46;
 	}
 
+	## Executes paint line with [ctx], [theme], [x], [y], ....
 	replace Function is paintLine(DrawContext is ctx, SyntaxTheme is theme, Int is x, Int is y, String is lineStr, Int is fpx){
 		local Int is len: lineStr:length();
 		local Int is i: 0;

@@ -117,6 +117,7 @@ Class is ThreadScope{
 		return mergedAddr;
 	}
 
+	## Initializes a new [ThreadScope] instance with [onError].
 	replace Function is init(Function is onError: local Function of Boolean(SpecError is _err){ return false; }){
 		:tasks: Array();
 		:mutex: Thread:mutexCreate();
@@ -322,6 +323,7 @@ Class is ThreadScope{
 		});
 	}
 
+	## Destroys native/backing storage owned by this instance.
 	Function is destroy(){
 		:joinAll();
 		if({ :errorHandlerAddr != 0 }, {

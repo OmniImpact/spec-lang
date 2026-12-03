@@ -1,5 +1,5 @@
 #! Package base:scrap
-#! Syntax highlighter for Java source files (`.java`), inheriting `CodeHighlighter`.
+#! Syntax highlighter for Java source files (`.java`), inheriting [CodeHighlighter].
 
 Class of CodeHighlighter is HighlighterJava{
 	replace [String] is namespace: ['base', 'wardrobe', 'highlighter'];
@@ -8,6 +8,7 @@ Class of CodeHighlighter is HighlighterJava{
 		['base', 'wardrobe', 'highlighter', CodeHighlighter]
 	];
 
+	## Initializes a new [HighlighterJava] instance.
 	replace Function is init(){
 		:langId: 'java';
 		:langDisplay: 'Java';

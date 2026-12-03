@@ -1,5 +1,5 @@
 #! Package base:wardrobe
-#! Reactive multi-line text view (`Node`) with optional wrapping, parallel wrap pre-measurement,
+#! Reactive multi-line text view ([Node]) with optional wrapping, parallel wrap pre-measurement,
 #! incremental wrap cache, line-number gutter, blinking caret, selection, drag-move, undo/redo, and copy/cut/paste.
 
 Class of Node is TextView{
@@ -27,6 +27,7 @@ Class of Node is TextView{
 	BoolEmitter is readOnly: BoolEmitter(initial: false);
 	BoolEmitter is showBackground: BoolEmitter(initial: true);
 	BoolEmitter is showGutterBackground: BoolEmitter(initial: true);
+	BoolEmitter is tintColorEmoji: BoolEmitter(initial: true);
 	Material is gutterMaterial: Material(name: 'gutter', background: MaterialBackground(inheritFill: true));
 	TextEmitter is cursorStatus: TextEmitter(initial: 'Ln 1, Col 1');
 	Function is onTextChange: local Function(String is _next){};
@@ -60,6 +61,7 @@ Class of Node is TextView{
 	Boolean is monoCached: false;
 	Boolean is showBgCached: true;
 	Boolean is showGutterBgCached: true;
+	Boolean is tintColorEmojiCached: true;
 	Boolean is hasCustomGutterMaterial: false;
 	Array of Int is gutterBarStarts: Array();
 	Array of Int is gutterBarEnds: Array();
@@ -86,6 +88,7 @@ Class of Node is TextView{
 	Int is dragDropLine: -1;
 	Int is dragDropCol: -1;
 
+	## Initializes a new [TextView] instance with [text].
 	replace Function is init(
 		TextEmitter is text: TextEmitter(initial: ''),
 		BoolEmitter is wrap: BoolEmitter(initial: false),
@@ -94,6 +97,7 @@ Class of Node is TextView{
 		BoolEmitter is readOnly: BoolEmitter(initial: false),
 		BoolEmitter is showBackground: BoolEmitter(initial: true),
 		BoolEmitter is showGutterBackground: BoolEmitter(initial: true),
+		BoolEmitter is tintColorEmoji: BoolEmitter(initial: true),
 		TextEmitter is cursorStatus: TextEmitter(initial: 'Ln 1, Col 1'),
 		Function is onTextChange: local Function(String is _next){},
 		Function is onRightClickMenu: local Function(Int is _x, Int is _y){},
@@ -111,6 +115,7 @@ Class of Node is TextView{
 			readOnly: readOnly,
 			showBackground: showBackground,
 			showGutterBackground: showGutterBackground,
+			tintColorEmoji: tintColorEmoji,
 			cursorStatus: cursorStatus,
 			onTextChange: onTextChange,
 			onRightClickMenu: onRightClickMenu,
@@ -122,6 +127,7 @@ Class of Node is TextView{
 		);
 	}
 
+	## Executes init text view with [text], [wrap].
 	Function is initTextView(
 		TextEmitter is text,
 		BoolEmitter is wrap: BoolEmitter(initial: false),
@@ -130,6 +136,7 @@ Class of Node is TextView{
 		BoolEmitter is readOnly: BoolEmitter(initial: false),
 		BoolEmitter is showBackground: BoolEmitter(initial: true),
 		BoolEmitter is showGutterBackground: BoolEmitter(initial: true),
+		BoolEmitter is tintColorEmoji: BoolEmitter(initial: true),
 		TextEmitter is cursorStatus: TextEmitter(initial: 'Ln 1, Col 1'),
 		Function is onTextChange: local Function(String is _next){},
 		Function is onRightClickMenu: local Function(Int is _x, Int is _y){},
@@ -147,6 +154,7 @@ Class of Node is TextView{
 		:readOnly: readOnly;
 		:showBackground: showBackground;
 		:showGutterBackground: showGutterBackground;
+		:tintColorEmoji: tintColorEmoji;
 		:cursorStatus: cursorStatus;
 		:onTextChange: onTextChange;
 		:onRightClickMenu: onRightClickMenu;
@@ -160,6 +168,7 @@ Class of Node is TextView{
 		:monoCached: monospace:current();
 		:showBgCached: showBackground:current();
 		:showGutterBgCached: showGutterBackground:current();
+		:tintColorEmojiCached: tintColorEmoji:current();
 		:gutterMaterial: Material(name: 'gutter', background: MaterialBackground(inheritFill: true));
 		:hasCustomGutterMaterial: false;
 		:syncFabricTheme(theme: :activeTheme);
@@ -221,6 +230,13 @@ Class of Node is TextView{
 			emitter: showGutterBackground,
 			collector: showGutterBackground:collect(onEmit: local Function(){
 				:showGutterBgCached: showGutterBackground:current();
+			})
+		);
+		:signalBag:track(
+			slot: 'tintColorEmoji',
+			emitter: tintColorEmoji,
+			collector: tintColorEmoji:collect(onEmit: local Function(){
+				:tintColorEmojiCached: tintColorEmoji:current();
 			})
 		);
 	}
@@ -311,12 +327,14 @@ Class of Node is TextView{
 		});
 	}
 
+	## Sets doc text delta pt using [deltaPt].
 	Function is setDocTextDeltaPt(Float is deltaPt){
 		:docTextDeltaPt: deltaPt;
 		:lastWrapW: -1;
 		:markLayoutDirty();
 	}
 
+	## Applies [theme] styling tokens to this node and its subtree.
 	replace Function is applyTheme(Theme is theme){
 		:activeTheme: theme;
 		:syncFabricTheme(theme: theme);
@@ -392,10 +410,12 @@ Class of Node is TextView{
 		:lastWrapW: -1;
 	}
 
+	## Computes/returns create wrap context (`Highlighter`).
 	Function of Highlighter is createWrapContext(){
 		return Highlighter();
 	}
 
+	## Executes measure line advances in ctx with [hl], [lineStr], [fpx], [mono], ....
 	Function is measureLineAdvancesInCtx(Highlighter is hl, String is lineStr, Int is fpx, Boolean is mono, Int is outAdvI32Ptr, Int is scratchPtr){
 		DrawContext:shared:measurePrefixAdvances(text: lineStr, pixelHeight: fpx, mono: mono, outAdvI32Ptr: outAdvI32Ptr, scratchPtr: scratchPtr);
 	}
@@ -1004,12 +1024,19 @@ Class of Node is TextView{
 		return out;
 	}
 
+	## Computes/returns undo history (`UndoHistory`).
 	Function of UndoHistory is undoHistory(){ return :history; }
+	## Sets undo history using [next].
 	Function is setUndoHistory(UndoHistory is next){ :history: next; }
+	## Sets undo limit using [maxSteps].
 	Function is setUndoLimit(Int is maxSteps){ :history:setLimit(maxSteps: maxSteps); }
+	## Sets undo pause ms using [ms].
 	Function is setUndoPauseMs(Int is ms){ :history:setPauseMs(ms: ms); }
+	## Executes clear undo history.
 	Function is clearUndoHistory(){ :history:clear(); }
+	## Returns `true` when can undo.
 	Function of Boolean is canUndo(){ return :history:canUndo(); }
+	## Returns `true` when can redo.
 	Function of Boolean is canRedo(){ return :history:canRedo(); }
 
 	local Function of Array of Int is spanEndForText(Int is startLine, Int is startCol, String is text){
@@ -1094,6 +1121,7 @@ Class of Node is TextView{
 		return kept;
 	}
 
+	## Performs undo, returning `true` on success.
 	Function of Boolean is undo(){
 		if({ :readOnly:current() || !:history:canUndo() }, { return false; });
 		local TextEditOp is op: :history:stepUndo();
@@ -1108,6 +1136,7 @@ Class of Node is TextView{
 		return true;
 	}
 
+	## Performs redo, returning `true` on success.
 	Function of Boolean is redo(){
 		if({ :readOnly:current() || !:history:canRedo() }, { return false; });
 		local TextEditOp is op: :history:stepRedo();
@@ -1122,6 +1151,7 @@ Class of Node is TextView{
 		return true;
 	}
 
+	## Executes restore history index with [index].
 	Function is restoreHistoryIndex(Int is index){
 		local Int is target: Math:clamp(val: index, minVal: 0, maxVal: :history:count());
 		while({ :history:cursor > target }, { :undo(); });
@@ -1170,10 +1200,12 @@ Class of Node is TextView{
 		:notifyEdited(keepWrapCache: kept);
 	}
 
+	## Returns `true` when has selected text.
 	Function of Boolean is hasSelectedText(){
 		return :hasNonEmptySelection();
 	}
 
+	## Returns `true` when has clipboard text.
 	Function of Boolean is hasClipboardText(){
 		if({ :clipboardText != '' }, { return true; });
 		local Function of String is readFn: :onClipboardRead;
@@ -1181,6 +1213,7 @@ Class of Node is TextView{
 		return TextEditUtil:shared:readClipboard() != '';
 	}
 
+	## Computes/returns copy selection (`String`).
 	Function of String is copySelection(){
 		local String is sel: :selectedText();
 		if({ sel != '' }, {
@@ -1192,6 +1225,7 @@ Class of Node is TextView{
 		return :clipboardText;
 	}
 
+	## Computes/returns cut selection (`String`).
 	Function of String is cutSelection(){
 		if({ :readOnly:current() }, { return ''; });
 		local String is sel: :selectedText();
@@ -1204,6 +1238,7 @@ Class of Node is TextView{
 		return :clipboardText;
 	}
 
+	## Executes paste text with [clip].
 	Function is pasteText(String is clip: ''){
 		if({ :readOnly:current() }, { return; });
 		local String is src: clip;
@@ -1217,6 +1252,7 @@ Class of Node is TextView{
 		:replaceSelection(replacement: src);
 	}
 
+	## Executes select all.
 	Function is selectAll(){
 		if({ :rawLines:length() == 0 }, { return; });
 		:selAnchorLine: 0;
@@ -1256,10 +1292,12 @@ Class of Node is TextView{
 		:caret:resetBlink();
 	}
 
+	## Advances active animations to [nowMs], returning `true` while still animating.
 	replace Function of Boolean is stepAnimations(Int is nowMs){
 		return :caret:stepBlink(nowMs: nowMs, active: :focused);
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Int is fpx: :fontPx();
 		local Int is gapPx: :gapPxVal();
@@ -1396,8 +1434,11 @@ Class of Node is TextView{
 		:caret:resetBlink();
 	}
 
+	## Returns `true` if this node can accept keyboard focus.
 	replace Function of Boolean is canFocus(){ return true; }
+	## Returns `true` if this node currently holds keyboard focus.
 	replace Function of Boolean is isFocused(){ return :focused; }
+	## Updates keyboard focus state to [next].
 	replace Function is setFocused(Boolean is next){
 		:focused: next;
 		if({ next }, {
@@ -1410,6 +1451,7 @@ Class of Node is TextView{
 		});
 	}
 
+	## Computes/returns cursor at (`Int`) from [x], [y].
 	replace Function of Int is cursorAt(Int is x, Int is y){
 		if({ !:visible || !:containsPoint(x: x, y: y) }, { return 0; });
 		local Int is gw: :gutterWidthPx(fpx: :fontPx());
@@ -1659,6 +1701,7 @@ Class of Node is TextView{
 		return false;
 	}
 
+	## Handles the handle event callback with [ev].
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 		if({ pe:kind == 1 }, {
@@ -1715,7 +1758,7 @@ Class of Node is TextView{
 	## Renders one display line of text; subclasses (e.g. [CodeEditorView]) can override for syntax highlighting.
 	Function is paintLineText(DrawContext is ctx, Int is x, Int is y, String is lineStr, Int is rLine, Int is rStart, Int is fpx){
 		local Int is fg: :activeTheme:foreground:background:fill:baseColorA():toArgb();
-		ctx:drawText(x: x, y: y, text: lineStr, color: fg, pixelHeight: fpx, mono: :monoCached);
+		ctx:drawText(x: x, y: y, text: lineStr, color: fg, pixelHeight: fpx, mono: :monoCached, tintColorEmoji: :tintColorEmojiCached);
 	}
 
 	## Measures pixel X offset at [col] on [lineStr]; subclasses can override to match styled text width.
@@ -1725,6 +1768,7 @@ Class of Node is TextView{
 		return ctx:measureTextWidth(text: lineStr:substring(start: 0, end: target), pixelHeight: fpx, mono: :monoCached);
 	}
 
+	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
 		:syncFabricTheme(theme: :activeTheme);
 		local Int is fpx: :fontPx();

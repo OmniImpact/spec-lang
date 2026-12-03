@@ -113,10 +113,15 @@ Class is CubeMesh{
 		});
 	}
 
+	## Computes/returns vertex addr (`Int`).
 	Function of Int is vertexAddr(){ return vertAddr; }
+	## Computes/returns vertex bytes (`Int`).
 	Function of Int is vertexBytes(){ return vertBytes; }
+	## Computes/returns index addr (`Int`).
 	Function of Int is indexAddr(){ return idxAddr; }
+	## Computes/returns index bytes (`Int`).
 	Function of Int is indexBytes(){ return idxBytes; }
+	## Computes/returns index count (`Int`).
 	Function of Int is indexCount(){ return idxCount; }
 
 	## Frees the native vertex and index buffers.
@@ -131,6 +136,7 @@ Class is CubeMesh{
 		});
 	}
 
+	## Destroys native/backing storage owned by this instance.
 	Function is destroy(){
 		:dispose();
 	}

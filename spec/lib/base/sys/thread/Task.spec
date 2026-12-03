@@ -24,6 +24,7 @@ Class is Task of T{
 	local Boolean is errorConsumed: false;
 	local T is resultVal;
 
+	## Initializes a new [Task] instance.
 	replace Function is init(){
 		:stateAddr: Mem:alloc(bytes: 8);
 		Mem:storeI64(ptr: :stateAddr, byteOffset: 0, val: 0);
@@ -148,6 +149,7 @@ Class is Task of T{
 		return :resultVal;
 	}
 
+	## Destroys native/backing storage owned by this instance.
 	Function is destroy(){
 		if({ :stateAddr != 0 }, {
 			if({ !:joined && :handle != 0 }, {

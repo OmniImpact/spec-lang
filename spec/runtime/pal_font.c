@@ -19,9 +19,124 @@ long long spec_pal_font_last_error(void) {
 
 #if SPEC_HAS_STB_TRUETYPE
 
+#if defined(__linux__)
+typedef struct {
+    unsigned int rows;
+    unsigned int width;
+    int pitch;
+    unsigned char* buffer;
+    unsigned short num_grays;
+    unsigned char pixel_mode;
+    unsigned char palette_mode;
+    void* palette;
+} SpecFT_Bitmap;
+
+typedef struct {
+    short height;
+    short width;
+    long size;
+    long x_ppem;
+    long y_ppem;
+} SpecFT_Bitmap_Size;
+
+typedef struct {
+    long width;
+    long height;
+    long horiBearingX;
+    long horiBearingY;
+    long horiAdvance;
+    long vertBearingX;
+    long vertBearingY;
+    long vertAdvance;
+} SpecFT_Glyph_Metrics;
+
+typedef struct {
+    void* library;
+    void* face;
+    void* next;
+    unsigned int glyph_index;
+    struct { void* data; void (*finalizer)(void*); } generic;
+    SpecFT_Glyph_Metrics metrics;
+    long linearHoriAdvance;
+    long linearVertAdvance;
+    struct { long x; long y; } advance;
+    unsigned int format;
+    SpecFT_Bitmap bitmap;
+    int bitmap_left;
+    int bitmap_top;
+} SpecFT_GlyphSlotRec;
+
+typedef struct {
+    long num_faces;
+    long face_index;
+    long face_flags;
+    long style_flags;
+    long num_glyphs;
+    char* family_name;
+    char* style_name;
+    int num_fixed_sizes;
+    SpecFT_Bitmap_Size* available_sizes;
+    int num_charmaps;
+    void* charmaps;
+    struct { void* data; void (*finalizer)(void*); } generic;
+    struct { long xMin, yMin, xMax, yMax; } bbox;
+    unsigned short units_per_EM;
+    short ascender;
+    short descender;
+    short height;
+    short max_advance_width;
+    short max_advance_height;
+    short underline_position;
+    short underline_thickness;
+    SpecFT_GlyphSlotRec* glyph;
+} SpecFT_FaceRec;
+
+static pthread_mutex_t _spec_ft_mutex = PTHREAD_MUTEX_INITIALIZER;
+static void* _spec_ft_so = NULL;
+static void* _spec_ft_lib = NULL;
+static int _spec_ft_init_attempted = 0;
+static int (*pFT_Init_FreeType)(void**) = NULL;
+static int (*pFT_New_Memory_Face)(void*, const unsigned char*, long, long, void**) = NULL;
+static int (*pFT_Done_Face)(void*) = NULL;
+static unsigned int (*pFT_Get_Char_Index)(void*, unsigned long) = NULL;
+static int (*pFT_Select_Size)(void*, int) = NULL;
+static int (*pFT_Set_Pixel_Sizes)(void*, unsigned int, unsigned int) = NULL;
+static int (*pFT_Load_Char)(void*, unsigned long, int) = NULL;
+
+static int _spec_ft_ensure_locked(void) {
+    if (_spec_ft_lib) return 1;
+    if (_spec_ft_init_attempted) return 0;
+    _spec_ft_init_attempted = 1;
+    _spec_ft_so = dlopen("libfreetype.so.6", RTLD_LAZY | RTLD_LOCAL);
+    if (!_spec_ft_so) return 0;
+    pFT_Init_FreeType = (int (*)(void**))dlsym(_spec_ft_so, "FT_Init_FreeType");
+    pFT_New_Memory_Face = (int (*)(void*, const unsigned char*, long, long, void**))dlsym(_spec_ft_so, "FT_New_Memory_Face");
+    pFT_Done_Face = (int (*)(void*))dlsym(_spec_ft_so, "FT_Done_Face");
+    pFT_Get_Char_Index = (unsigned int (*)(void*, unsigned long))dlsym(_spec_ft_so, "FT_Get_Char_Index");
+    pFT_Select_Size = (int (*)(void*, int))dlsym(_spec_ft_so, "FT_Select_Size");
+    pFT_Set_Pixel_Sizes = (int (*)(void*, unsigned int, unsigned int))dlsym(_spec_ft_so, "FT_Set_Pixel_Sizes");
+    pFT_Load_Char = (int (*)(void*, unsigned long, int))dlsym(_spec_ft_so, "FT_Load_Char");
+    if (!pFT_Init_FreeType || !pFT_New_Memory_Face || !pFT_Done_Face ||
+        !pFT_Get_Char_Index || !pFT_Select_Size || !pFT_Set_Pixel_Sizes || !pFT_Load_Char) {
+        dlclose(_spec_ft_so);
+        _spec_ft_so = NULL;
+        return 0;
+    }
+    if (pFT_Init_FreeType(&_spec_ft_lib) != 0 || !_spec_ft_lib) {
+        _spec_ft_lib = NULL;
+        return 0;
+    }
+    return 1;
+}
+#endif
+
 typedef struct SpecFont {
     unsigned char* ttf_data;
     stbtt_fontinfo info;
+#if defined(__linux__)
+    SpecFT_FaceRec* ft_face;
+    int ft_strike_h;
+#endif
 } SpecFont;
 
 static SpecFont** _spec_fonts = NULL;
@@ -72,7 +187,42 @@ long long spec_pal_font_init_memory(long long data_ptr, long long data_len) {
     }
     f->ttf_data = copy;
     int offset = stbtt_GetFontOffsetForIndex(copy, 0);
-    if (!stbtt_InitFont(&f->info, copy, offset)) {
+    int stb_ok = (offset >= 0) ? stbtt_InitFont(&f->info, copy, offset) : 0;
+#if defined(__linux__)
+    int has_outlines = stb_ok && (f->info.loca != 0 || f->info.cff.size != 0);
+    if (!has_outlines) {
+        pthread_mutex_lock(&_spec_ft_mutex);
+        if (_spec_ft_ensure_locked()) {
+            SpecFT_FaceRec* face = NULL;
+            if (pFT_New_Memory_Face(_spec_ft_lib, copy, (long)data_len, 0, (void**)&face) == 0 && face) {
+                int strike_h = 0;
+                if (face->num_fixed_sizes > 0 && face->available_sizes) {
+                    int best_idx = 0;
+                    int best_diff = 1000000;
+                    for (int si = 0; si < face->num_fixed_sizes; si++) {
+                        int sh = face->available_sizes[si].height;
+                        int diff = sh >= 64 ? (sh - 64) : (64 - sh);
+                        if (diff < best_diff) {
+                            best_diff = diff;
+                            best_idx = si;
+                        }
+                    }
+                    pFT_Select_Size(face, best_idx);
+                    strike_h = face->available_sizes[best_idx].height;
+                } else {
+                    pFT_Set_Pixel_Sizes(face, 0, 64);
+                    strike_h = 64;
+                }
+                if (strike_h <= 0) strike_h = 128;
+                f->ft_face = face;
+                f->ft_strike_h = strike_h;
+                stb_ok = 1;
+            }
+        }
+        pthread_mutex_unlock(&_spec_ft_mutex);
+    }
+#endif
+    if (!stb_ok) {
         free(copy);
         free(f);
         _spec_set_font_error("stbtt_InitFont failed");
@@ -80,6 +230,13 @@ long long spec_pal_font_init_memory(long long data_ptr, long long data_len) {
     }
     long long h = _spec_alloc_font_slot(f);
     if (h <= 0) {
+#if defined(__linux__)
+        if (f->ft_face) {
+            pthread_mutex_lock(&_spec_ft_mutex);
+            pFT_Done_Face(f->ft_face);
+            pthread_mutex_unlock(&_spec_ft_mutex);
+        }
+#endif
         free(copy);
         free(f);
         _spec_set_font_error("Out of font slots");
@@ -94,6 +251,14 @@ long long spec_pal_font_close(long long handle) {
     if (idx >= _spec_fonts_cap || !_spec_fonts[idx]) return 0;
     SpecFont* f = _spec_fonts[idx];
     _spec_fonts[idx] = NULL;
+#if defined(__linux__)
+    if (f->ft_face) {
+        pthread_mutex_lock(&_spec_ft_mutex);
+        pFT_Done_Face(f->ft_face);
+        pthread_mutex_unlock(&_spec_ft_mutex);
+        f->ft_face = NULL;
+    }
+#endif
     if (f->ttf_data) free(f->ttf_data);
     free(f);
     return 0;
@@ -102,15 +267,26 @@ long long spec_pal_font_close(long long handle) {
 double spec_pal_font_scale(long long handle, long long pixel_height) {
     SpecFont* f = _spec_get_font(handle);
     if (!f || pixel_height <= 0) return 0.0;
+#if defined(__linux__)
+    if (f->ft_face) return (double)pixel_height / 1000.0;
+#endif
     return (double)stbtt_ScaleForPixelHeight(&f->info, (float)pixel_height);
 }
 
 long long spec_pal_font_vmetrics(long long handle, long long out_3_i32_ptr) {
     SpecFont* f = _spec_get_font(handle);
     if (!f || !out_3_i32_ptr) return 0;
+    int32_t* out = (int32_t*)(intptr_t)out_3_i32_ptr;
+#if defined(__linux__)
+    if (f->ft_face) {
+        out[0] = 850;
+        out[1] = -150;
+        out[2] = 0;
+        return 1;
+    }
+#endif
     int a = 0, d = 0, g = 0;
     stbtt_GetFontVMetrics(&f->info, &a, &d, &g);
-    int32_t* out = (int32_t*)(intptr_t)out_3_i32_ptr;
     out[0] = (int32_t)a;
     out[1] = (int32_t)d;
     out[2] = (int32_t)g;
@@ -120,9 +296,32 @@ long long spec_pal_font_vmetrics(long long handle, long long out_3_i32_ptr) {
 long long spec_pal_font_hmetrics(long long handle, long long cp, long long out_2_i32_ptr) {
     SpecFont* f = _spec_get_font(handle);
     if (!f || !out_2_i32_ptr) return 0;
+    int32_t* out = (int32_t*)(intptr_t)out_2_i32_ptr;
+#if defined(__linux__)
+    if (f->ft_face) {
+        pthread_mutex_lock(&_spec_ft_mutex);
+        int adv = 0;
+        if (pFT_Load_Char(f->ft_face, (unsigned long)cp, 4 | (1 << 20)) == 0 && f->ft_face->glyph) {
+            int sh = f->ft_strike_h > 0 ? f->ft_strike_h : 128;
+            long adv_px = f->ft_face->glyph->advance.x >> 6;
+            long bmp_w = (long)f->ft_face->glyph->bitmap.width;
+            long bmp_h = (long)f->ft_face->glyph->bitmap.rows;
+            if (bmp_h > 0 && bmp_w > 0) {
+                long scaled_w_1000 = (bmp_w * 1000 + bmp_h / 2) / bmp_h;
+                long adv_1000 = (adv_px * 1000 + sh / 2) / sh;
+                adv = (int)(adv_1000 > scaled_w_1000 ? adv_1000 : scaled_w_1000) + 60;
+            } else if (adv_px > 0) {
+                adv = (int)((adv_px * 1000 + sh / 2) / sh);
+            }
+        }
+        pthread_mutex_unlock(&_spec_ft_mutex);
+        out[0] = (int32_t)adv;
+        out[1] = 0;
+        return 1;
+    }
+#endif
     int adv = 0, lsb = 0;
     stbtt_GetCodepointHMetrics(&f->info, (int)cp, &adv, &lsb);
-    int32_t* out = (int32_t*)(intptr_t)out_2_i32_ptr;
     out[0] = (int32_t)adv;
     out[1] = (int32_t)lsb;
     return 1;
@@ -131,38 +330,47 @@ long long spec_pal_font_hmetrics(long long handle, long long cp, long long out_2
 long long spec_pal_font_kern_advance(long long handle, long long cp1, long long cp2) {
     SpecFont* f = _spec_get_font(handle);
     if (!f) return 0;
+#if defined(__linux__)
+    if (f->ft_face) return 0;
+#endif
     return (long long)stbtt_GetCodepointKernAdvance(&f->info, (int)cp1, (int)cp2);
-}
-
-long long spec_pal_font_glyph_box(long long handle, long long cp, long long pixel_height, long long out_4_i32_ptr) {
-    SpecFont* f = _spec_get_font(handle);
-    if (!f || !out_4_i32_ptr || pixel_height <= 0) return 0;
-    float s = stbtt_ScaleForPixelHeight(&f->info, (float)pixel_height);
-    int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
-    stbtt_GetCodepointBitmapBox(&f->info, (int)cp, s, s, &x0, &y0, &x1, &y1);
-    int32_t* out = (int32_t*)(intptr_t)out_4_i32_ptr;
-    out[0] = (int32_t)x0;
-    out[1] = (int32_t)y0;
-    out[2] = (int32_t)x1;
-    out[3] = (int32_t)y1;
-    return 1;
-}
-
-long long spec_pal_font_rasterize_glyph(long long handle, long long cp, long long pixel_height, long long dst_ptr, long long gw, long long gh) {
-    SpecFont* f = _spec_get_font(handle);
-    if (!f || !dst_ptr || pixel_height <= 0 || gw <= 0 || gh <= 0) return 0;
-    float s = stbtt_ScaleForPixelHeight(&f->info, (float)pixel_height);
-    stbtt_MakeCodepointBitmap(&f->info, (unsigned char*)(intptr_t)dst_ptr, (int)gw, (int)gh, (int)gw, s, s, (int)cp);
-    return 1;
 }
 
 long long spec_pal_font_glyph_box_subpixel(long long handle, long long cp, long long pixel_height, double shift_x, long long out_4_i32_ptr) {
     SpecFont* f = _spec_get_font(handle);
     if (!f || !out_4_i32_ptr || pixel_height <= 0) return 0;
+    int32_t* out = (int32_t*)(intptr_t)out_4_i32_ptr;
+#if defined(__linux__)
+    if (f->ft_face) {
+        pthread_mutex_lock(&_spec_ft_mutex);
+        int ret = 1;
+        if (pFT_Load_Char(f->ft_face, (unsigned long)cp, 4 | (1 << 20)) == 0 && f->ft_face->glyph) {
+            SpecFT_Bitmap* bmp = &f->ft_face->glyph->bitmap;
+            if (bmp->width > 0 && bmp->rows > 0) {
+                int gh = (int)pixel_height;
+                if (gh < 1) gh = 1;
+                int gw = (int)((double)bmp->width * (double)gh / (double)bmp->rows + 0.5);
+                if (gw < 1) gw = 1;
+                int x0 = 0;
+                int y0 = -(int)((double)gh * 0.82 + 0.5);
+                out[0] = (int32_t)x0;
+                out[1] = (int32_t)y0;
+                out[2] = (int32_t)(x0 + gw);
+                out[3] = (int32_t)(y0 + gh);
+                if (bmp->pixel_mode == 7) ret = 2;
+            } else {
+                out[0] = out[1] = out[2] = out[3] = 0;
+            }
+        } else {
+            out[0] = out[1] = out[2] = out[3] = 0;
+        }
+        pthread_mutex_unlock(&_spec_ft_mutex);
+        return ret;
+    }
+#endif
     float s = stbtt_ScaleForPixelHeight(&f->info, (float)pixel_height);
     int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
     stbtt_GetCodepointBitmapBoxSubpixel(&f->info, (int)cp, s, s, (float)shift_x, 0.0f, &x0, &y0, &x1, &y1);
-    int32_t* out = (int32_t*)(intptr_t)out_4_i32_ptr;
     out[0] = (int32_t)x0;
     out[1] = (int32_t)y0;
     out[2] = (int32_t)x1;
@@ -173,14 +381,105 @@ long long spec_pal_font_glyph_box_subpixel(long long handle, long long cp, long 
 long long spec_pal_font_rasterize_glyph_subpixel(long long handle, long long cp, long long pixel_height, double shift_x, long long dst_ptr, long long gw, long long gh) {
     SpecFont* f = _spec_get_font(handle);
     if (!f || !dst_ptr || pixel_height <= 0 || gw <= 0 || gh <= 0) return 0;
+#if defined(__linux__)
+    if (f->ft_face) {
+        pthread_mutex_lock(&_spec_ft_mutex);
+        long long ret = 0;
+        if (pFT_Load_Char(f->ft_face, (unsigned long)cp, 4 | (1 << 20)) == 0 && f->ft_face->glyph) {
+            SpecFT_Bitmap* bmp = &f->ft_face->glyph->bitmap;
+            int sw = (int)bmp->width;
+            int sh = (int)bmp->rows;
+            int dw = (int)gw;
+            int dh = (int)gh;
+            if (sw > 0 && sh > 0 && bmp->buffer) {
+                int pitch = bmp->pitch;
+                if (bmp->pixel_mode == 7) {
+                    uint32_t* dst = (uint32_t*)(intptr_t)dst_ptr;
+                    for (int dy = 0; dy < dh; dy++) {
+                        int sy0 = (dy * sh) / dh;
+                        int sy1 = ((dy + 1) * sh) / dh;
+                        if (sy1 <= sy0) sy1 = sy0 + 1;
+                        if (sy1 > sh) sy1 = sh;
+                        for (int dx = 0; dx < dw; dx++) {
+                            int sx0 = (dx * sw) / dw;
+                            int sx1 = ((dx + 1) * sw) / dw;
+                            if (sx1 <= sx0) sx1 = sx0 + 1;
+                            if (sx1 > sw) sx1 = sw;
+                            uint32_t sumB = 0, sumG = 0, sumR = 0, sumA = 0, cnt = 0;
+                            for (int sy = sy0; sy < sy1; sy++) {
+                                const unsigned char* row = bmp->buffer + sy * pitch;
+                                for (int sx = sx0; sx < sx1; sx++) {
+                                    const unsigned char* p = row + sx * 4;
+                                    sumB += p[0];
+                                    sumG += p[1];
+                                    sumR += p[2];
+                                    sumA += p[3];
+                                    cnt++;
+                                }
+                            }
+                            uint32_t b = cnt ? (sumB / cnt) : 0;
+                            uint32_t g = cnt ? (sumG / cnt) : 0;
+                            uint32_t r = cnt ? (sumR / cnt) : 0;
+                            uint32_t a = cnt ? (sumA / cnt) : 0;
+                            dst[dy * dw + dx] = (a << 24) | (r << 16) | (g << 8) | b;
+                        }
+                    }
+                    ret = 2;
+                } else if (bmp->pixel_mode == 2) {
+                    unsigned char* dst = (unsigned char*)(intptr_t)dst_ptr;
+                    for (int dy = 0; dy < dh; dy++) {
+                        int sy0 = (dy * sh) / dh;
+                        int sy1 = ((dy + 1) * sh) / dh;
+                        if (sy1 <= sy0) sy1 = sy0 + 1;
+                        if (sy1 > sh) sy1 = sh;
+                        for (int dx = 0; dx < dw; dx++) {
+                            int sx0 = (dx * sw) / dw;
+                            int sx1 = ((dx + 1) * sw) / dw;
+                            if (sx1 <= sx0) sx1 = sx0 + 1;
+                            if (sx1 > sw) sx1 = sw;
+                            uint32_t sum = 0, cnt = 0;
+                            for (int sy = sy0; sy < sy1; sy++) {
+                                const unsigned char* row = bmp->buffer + sy * pitch;
+                                for (int sx = sx0; sx < sx1; sx++) {
+                                    sum += row[sx];
+                                    cnt++;
+                                }
+                            }
+                            dst[dy * dw + dx] = (unsigned char)(cnt ? (sum / cnt) : 0);
+                        }
+                    }
+                    ret = 1;
+                }
+            }
+        }
+        pthread_mutex_unlock(&_spec_ft_mutex);
+        return ret;
+    }
+#endif
     float s = stbtt_ScaleForPixelHeight(&f->info, (float)pixel_height);
     stbtt_MakeCodepointBitmapSubpixel(&f->info, (unsigned char*)(intptr_t)dst_ptr, (int)gw, (int)gh, (int)gw, s, s, (float)shift_x, 0.0f, (int)cp);
     return 1;
 }
 
+long long spec_pal_font_glyph_box(long long handle, long long cp, long long pixel_height, long long out_4_i32_ptr) {
+    return spec_pal_font_glyph_box_subpixel(handle, cp, pixel_height, 0.0, out_4_i32_ptr);
+}
+
+long long spec_pal_font_rasterize_glyph(long long handle, long long cp, long long pixel_height, long long dst_ptr, long long gw, long long gh) {
+    return spec_pal_font_rasterize_glyph_subpixel(handle, cp, pixel_height, 0.0, dst_ptr, gw, gh);
+}
+
 long long spec_pal_font_has_glyph(long long handle, long long cp) {
     SpecFont* f = _spec_get_font(handle);
     if (!f) return 0;
+#if defined(__linux__)
+    if (f->ft_face) {
+        pthread_mutex_lock(&_spec_ft_mutex);
+        unsigned int gi = pFT_Get_Char_Index(f->ft_face, (unsigned long)cp);
+        pthread_mutex_unlock(&_spec_ft_mutex);
+        return gi != 0 ? 1 : 0;
+    }
+#endif
     return stbtt_FindGlyphIndex(&f->info, (int)cp) != 0 ? 1 : 0;
 }
 
@@ -234,9 +533,90 @@ long long spec_pal_font_default_path(long long out_buf, long long out_cap) {
     return written;
 }
 
+static pthread_mutex_t _spec_fc_mutex = PTHREAD_MUTEX_INITIALIZER;
+static void* _spec_fc_so = NULL;
+static int _spec_fc_init_attempted = 0;
+static int (*pFcInit)(void) = NULL;
+static void* (*pFcPatternCreate)(void) = NULL;
+static void* (*pFcCharSetCreate)(void) = NULL;
+static int (*pFcCharSetAddChar)(void*, uint32_t) = NULL;
+static void (*pFcCharSetDestroy)(void*) = NULL;
+static int (*pFcPatternAddCharSet)(void*, const char*, void*) = NULL;
+static int (*pFcPatternGetCharSet)(const void*, const char*, int, void**) = NULL;
+static int (*pFcCharSetHasChar)(const void*, uint32_t) = NULL;
+static int (*pFcConfigSubstitute)(void*, void*, int) = NULL;
+static void (*pFcDefaultSubstitute)(void*) = NULL;
+static void* (*pFcFontMatch)(void*, void*, int*) = NULL;
+static int (*pFcPatternGetString)(const void*, const char*, int, unsigned char**) = NULL;
+static void (*pFcPatternDestroy)(void*) = NULL;
+
+static int _spec_fc_ensure_locked(void) {
+    if (_spec_fc_so) return 1;
+    if (_spec_fc_init_attempted) return 0;
+    _spec_fc_init_attempted = 1;
+    _spec_fc_so = dlopen("libfontconfig.so.1", RTLD_LAZY | RTLD_LOCAL);
+    if (!_spec_fc_so) return 0;
+    pFcInit = (int (*)(void))dlsym(_spec_fc_so, "FcInit");
+    pFcPatternCreate = (void* (*)(void))dlsym(_spec_fc_so, "FcPatternCreate");
+    pFcCharSetCreate = (void* (*)(void))dlsym(_spec_fc_so, "FcCharSetCreate");
+    pFcCharSetAddChar = (int (*)(void*, uint32_t))dlsym(_spec_fc_so, "FcCharSetAddChar");
+    pFcCharSetDestroy = (void (*)(void*))dlsym(_spec_fc_so, "FcCharSetDestroy");
+    pFcPatternAddCharSet = (int (*)(void*, const char*, void*))dlsym(_spec_fc_so, "FcPatternAddCharSet");
+    pFcPatternGetCharSet = (int (*)(const void*, const char*, int, void**))dlsym(_spec_fc_so, "FcPatternGetCharSet");
+    pFcCharSetHasChar = (int (*)(const void*, uint32_t))dlsym(_spec_fc_so, "FcCharSetHasChar");
+    pFcConfigSubstitute = (int (*)(void*, void*, int))dlsym(_spec_fc_so, "FcConfigSubstitute");
+    pFcDefaultSubstitute = (void (*)(void*))dlsym(_spec_fc_so, "FcDefaultSubstitute");
+    pFcFontMatch = (void* (*)(void*, void*, int*))dlsym(_spec_fc_so, "FcFontMatch");
+    pFcPatternGetString = (int (*)(const void*, const char*, int, unsigned char**))dlsym(_spec_fc_so, "FcPatternGetString");
+    pFcPatternDestroy = (void (*)(void*))dlsym(_spec_fc_so, "FcPatternDestroy");
+    if (!pFcInit || !pFcPatternCreate || !pFcCharSetCreate || !pFcCharSetAddChar ||
+        !pFcCharSetDestroy || !pFcPatternAddCharSet || !pFcPatternGetCharSet ||
+        !pFcCharSetHasChar || !pFcConfigSubstitute || !pFcDefaultSubstitute ||
+        !pFcFontMatch || !pFcPatternGetString || !pFcPatternDestroy) {
+        dlclose(_spec_fc_so);
+        _spec_fc_so = NULL;
+        return 0;
+    }
+    pFcInit();
+    return 1;
+}
+
 long long spec_pal_font_find_path(long long mono, long long bold, long long italic, long long out_buf, long long out_cap) {
-    (void)mono; (void)bold; (void)italic; (void)out_buf; (void)out_cap;
-    return 0;
+    (void)italic;
+    if (mono >= 0 || !out_buf || out_cap <= 1 || bold <= 0) return 0;
+    uint32_t cp = (uint32_t)bold;
+    long long written = 0;
+    pthread_mutex_lock(&_spec_fc_mutex);
+    if (_spec_fc_ensure_locked()) {
+        void* cs = pFcCharSetCreate();
+        void* pat = pFcPatternCreate();
+        if (cs && pat) {
+            pFcCharSetAddChar(cs, cp);
+            pFcPatternAddCharSet(pat, "charset", cs);
+            pFcConfigSubstitute(NULL, pat, 0);
+            pFcDefaultSubstitute(pat);
+            int res = 0;
+            void* match = pFcFontMatch(NULL, pat, &res);
+            if (match) {
+                void* match_cs = NULL;
+                unsigned char* file = NULL;
+                if (pFcPatternGetCharSet(match, "charset", 0, &match_cs) == 0 && match_cs &&
+                    pFcCharSetHasChar(match_cs, cp) &&
+                    pFcPatternGetString(match, "file", 0, &file) == 0 && file) {
+                    size_t len = strlen((const char*)file);
+                    if (len > (size_t)(out_cap - 1)) len = (size_t)(out_cap - 1);
+                    memcpy((char*)(intptr_t)out_buf, file, len);
+                    ((char*)(intptr_t)out_buf)[len] = '\0';
+                    written = (long long)len;
+                }
+                pFcPatternDestroy(match);
+            }
+        }
+        if (pat) pFcPatternDestroy(pat);
+        if (cs) pFcCharSetDestroy(cs);
+    }
+    pthread_mutex_unlock(&_spec_fc_mutex);
+    return written;
 }
 #elif defined(_WIN32)
 typedef struct {
@@ -495,9 +875,90 @@ long long spec_pal_font_default_path(long long out_buf, long long out_cap) {
     return spec_pal_font_find_path(0, 0, 0, out_buf, out_cap);
 }
 #else
+static pthread_mutex_t _spec_fc_mutex = PTHREAD_MUTEX_INITIALIZER;
+static void* _spec_fc_so = NULL;
+static int _spec_fc_init_attempted = 0;
+static int (*pFcInit)(void) = NULL;
+static void* (*pFcPatternCreate)(void) = NULL;
+static void* (*pFcCharSetCreate)(void) = NULL;
+static int (*pFcCharSetAddChar)(void*, uint32_t) = NULL;
+static void (*pFcCharSetDestroy)(void*) = NULL;
+static int (*pFcPatternAddCharSet)(void*, const char*, void*) = NULL;
+static int (*pFcPatternGetCharSet)(const void*, const char*, int, void**) = NULL;
+static int (*pFcCharSetHasChar)(const void*, uint32_t) = NULL;
+static int (*pFcConfigSubstitute)(void*, void*, int) = NULL;
+static void (*pFcDefaultSubstitute)(void*) = NULL;
+static void* (*pFcFontMatch)(void*, void*, int*) = NULL;
+static int (*pFcPatternGetString)(const void*, const char*, int, unsigned char**) = NULL;
+static void (*pFcPatternDestroy)(void*) = NULL;
+
+static int _spec_fc_ensure_locked(void) {
+    if (_spec_fc_so) return 1;
+    if (_spec_fc_init_attempted) return 0;
+    _spec_fc_init_attempted = 1;
+    _spec_fc_so = dlopen("libfontconfig.so.1", RTLD_LAZY | RTLD_LOCAL);
+    if (!_spec_fc_so) return 0;
+    pFcInit = (int (*)(void))dlsym(_spec_fc_so, "FcInit");
+    pFcPatternCreate = (void* (*)(void))dlsym(_spec_fc_so, "FcPatternCreate");
+    pFcCharSetCreate = (void* (*)(void))dlsym(_spec_fc_so, "FcCharSetCreate");
+    pFcCharSetAddChar = (int (*)(void*, uint32_t))dlsym(_spec_fc_so, "FcCharSetAddChar");
+    pFcCharSetDestroy = (void (*)(void*))dlsym(_spec_fc_so, "FcCharSetDestroy");
+    pFcPatternAddCharSet = (int (*)(void*, const char*, void*))dlsym(_spec_fc_so, "FcPatternAddCharSet");
+    pFcPatternGetCharSet = (int (*)(const void*, const char*, int, void**))dlsym(_spec_fc_so, "FcPatternGetCharSet");
+    pFcCharSetHasChar = (int (*)(const void*, uint32_t))dlsym(_spec_fc_so, "FcCharSetHasChar");
+    pFcConfigSubstitute = (int (*)(void*, void*, int))dlsym(_spec_fc_so, "FcConfigSubstitute");
+    pFcDefaultSubstitute = (void (*)(void*))dlsym(_spec_fc_so, "FcDefaultSubstitute");
+    pFcFontMatch = (void* (*)(void*, void*, int*))dlsym(_spec_fc_so, "FcFontMatch");
+    pFcPatternGetString = (int (*)(const void*, const char*, int, unsigned char**))dlsym(_spec_fc_so, "FcPatternGetString");
+    pFcPatternDestroy = (void (*)(void*))dlsym(_spec_fc_so, "FcPatternDestroy");
+    if (!pFcInit || !pFcPatternCreate || !pFcCharSetCreate || !pFcCharSetAddChar ||
+        !pFcCharSetDestroy || !pFcPatternAddCharSet || !pFcPatternGetCharSet ||
+        !pFcCharSetHasChar || !pFcConfigSubstitute || !pFcDefaultSubstitute ||
+        !pFcFontMatch || !pFcPatternGetString || !pFcPatternDestroy) {
+        dlclose(_spec_fc_so);
+        _spec_fc_so = NULL;
+        return 0;
+    }
+    pFcInit();
+    return 1;
+}
+
 long long spec_pal_font_find_path(long long mono, long long bold, long long italic, long long out_buf, long long out_cap) {
-    (void)mono; (void)bold; (void)italic; (void)out_buf; (void)out_cap;
-    return 0;
+    (void)italic;
+    if (mono >= 0 || !out_buf || out_cap <= 1 || bold <= 0) return 0;
+    uint32_t cp = (uint32_t)bold;
+    long long written = 0;
+    pthread_mutex_lock(&_spec_fc_mutex);
+    if (_spec_fc_ensure_locked()) {
+        void* cs = pFcCharSetCreate();
+        void* pat = pFcPatternCreate();
+        if (cs && pat) {
+            pFcCharSetAddChar(cs, cp);
+            pFcPatternAddCharSet(pat, "charset", cs);
+            pFcConfigSubstitute(NULL, pat, 0);
+            pFcDefaultSubstitute(pat);
+            int res = 0;
+            void* match = pFcFontMatch(NULL, pat, &res);
+            if (match) {
+                void* match_cs = NULL;
+                unsigned char* file = NULL;
+                if (pFcPatternGetCharSet(match, "charset", 0, &match_cs) == 0 && match_cs &&
+                    pFcCharSetHasChar(match_cs, cp) &&
+                    pFcPatternGetString(match, "file", 0, &file) == 0 && file) {
+                    size_t len = strlen((const char*)file);
+                    if (len > (size_t)(out_cap - 1)) len = (size_t)(out_cap - 1);
+                    memcpy((char*)(intptr_t)out_buf, file, len);
+                    ((char*)(intptr_t)out_buf)[len] = '\0';
+                    written = (long long)len;
+                }
+                pFcPatternDestroy(match);
+            }
+        }
+        if (pat) pFcPatternDestroy(pat);
+        if (cs) pFcCharSetDestroy(cs);
+    }
+    pthread_mutex_unlock(&_spec_fc_mutex);
+    return written;
 }
 long long spec_pal_font_default_path(long long out_buf, long long out_cap) {
     (void)out_buf; (void)out_cap;

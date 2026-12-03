@@ -20,9 +20,11 @@ Class is BorderGlyphs{
 	String is divMid: '';
 	String is divRight: '';
 
+	## Initializes a new [BorderGlyphs] instance.
 	replace Function is init(){
 	}
 
+	## Computes/returns for style (`BorderGlyphs`) from [style].
 	Function of BorderGlyphs is forStyle(BorderStyle is style){
 		local BorderGlyphs is g: BorderGlyphs:init();
 		if({ style == BorderStyle:ASCII }, {

@@ -1,5 +1,5 @@
 #! Package base:scrap
-#! Syntax highlighter for JSON files (`.json`), inheriting `Highlighter`.
+#! Syntax highlighter for JSON files (`.json`), inheriting [Highlighter].
 
 Class of Highlighter is HighlighterJson{
 	replace [String] is namespace: ['base', 'wardrobe', 'highlighter'];
@@ -8,22 +8,27 @@ Class of Highlighter is HighlighterJson{
 		['base', 'wardrobe', 'highlighter', Highlighter]
 	];
 
+	## Computes/returns language id (`String`).
 	replace Function of String is languageId(){
 		return 'json';
 	}
 
+	## Computes/returns display name (`String`).
 	replace Function of String is displayName(){
 		return 'JSON';
 	}
 
+	## Returns a fresh copy of this [HighlighterJson].
 	replace Function of Highlighter is clone(){
 		return HighlighterJson() as Highlighter;
 	}
 
+	## Performs matches extension ([lowPath]), returning `true` on success.
 	replace Function of Boolean is matchesExtension(String is lowPath){
 		return endsWith(s: lowPath, suffix: '.json');
 	}
 
+	## Executes paint line with [ctx], [theme], [x], [y], ....
 	replace Function is paintLine(DrawContext is ctx, SyntaxTheme is theme, Int is x, Int is y, String is lineStr, Int is fpx){
 		local Int is len: lineStr:length();
 		local Int is i: 0;

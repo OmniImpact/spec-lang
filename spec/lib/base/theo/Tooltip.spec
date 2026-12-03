@@ -14,6 +14,7 @@ Class of Widget is Tooltip{
 	[Frame] is hostFrames: [];
 	[Overlay] is tipOverlays: [];
 
+	## Initializes a new [Tooltip] instance with [host], [child].
 	replace Function is init(
 		Frame is host,
 		Widget is child: Widget(),
@@ -43,6 +44,7 @@ Class of Widget is Tooltip{
 		host:addOverlay(overlay: ov);
 	}
 
+	## Executes show.
 	Function is show(){
 		if({ hostFrames:length() == 0 || tipOverlays:length() == 0 }, { return; });
 		local Overlay is ov: tipOverlays:get(index: 0);
@@ -51,6 +53,7 @@ Class of Widget is Tooltip{
 		});
 	}
 
+	## Executes hide.
 	Function is hide(){
 		if({ hostFrames:length() == 0 || tipOverlays:length() == 0 }, { return; });
 		local Overlay is ov: tipOverlays:get(index: 0);
@@ -59,25 +62,31 @@ Class of Widget is Tooltip{
 		});
 	}
 
+	## Returns `true` when is showing.
 	Function of Boolean is isShowing(){
 		if({ tipOverlays:length() == 0 }, { return false; });
 		return tipOverlays:get(index: 0):open;
 	}
 
+	## Applies [theme] styling tokens to this node and its subtree.
 	replace Function is applyTheme(TheoTheme is theme){
 		:activeTheme: theme;
 		child:applyTheme(theme: theme);
 	}
 
+	## Executes bind dirty with [cb].
 	replace Function is bindDirty(Function is cb){
 		:dirtyListeners: Array([cb]);
 		child:bindDirty(cb: cb);
 	}
 
+	## Computes/returns measure width (`Int`) from [maxW].
 	replace Function of Int is measureWidth(Int is maxW){ child:measureWidth(maxW: maxW) }
 
+	## Computes/returns measure height (`Int`) from [maxW], [maxH].
 	replace Function of Int is measureHeight(Int is maxW, Int is maxH){ child:measureHeight(maxW: maxW, maxH: maxH) }
 
+	## Executes layout with [x], [y], [w], [h].
 	replace Function is layout(Int is x, Int is y, Int is w, Int is h){
 		:boxX: x;
 		:boxY: y;
@@ -112,12 +121,15 @@ Class of Widget is Tooltip{
 		});
 	}
 
+	## Executes paint with [buf], [renderer].
 	replace Function is paint(TheoBuffer is buf, TheoRenderer is renderer){
 		child:paint(buf: buf, renderer: renderer);
 	}
 
+	## Performs handle key ([event]), returning `true` on success.
 	replace Function of Boolean is handleKey(KeyEvent is event){ child:handleKey(event: event) }
 
+	## Performs handle mouse ([event]), returning `true` on success.
 	replace Function of Boolean is handleMouse(MouseEvent is event){
 		if({ event:isMove() }, {
 			local Boolean is inside: containsPoint(x: event:x, y: event:y);
@@ -138,10 +150,12 @@ Class of Widget is Tooltip{
 		return child:handleMouse(event: event);
 	}
 
+	## Executes collect focus with [targets], [owners].
 	replace Function is collectFocus(Array of FocusTarget is targets, Array of Widget is owners){
 		child:collectFocus(targets: targets, owners: owners);
 	}
 
+	## Releases native/retained resources owned by this instance.
 	replace Function is dispose(){
 		disposeBindings();
 		if({ hostFrames:length() > 0 && tipOverlays:length() > 0 }, {

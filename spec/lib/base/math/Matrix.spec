@@ -16,6 +16,7 @@ Class is Matrix{
 	local Int is data: 0;
 	local Int is len: 0;
 
+	## Initializes a new [Matrix] instance with [rows], [cols], [initial].
 	replace Function is init(Int is rows: 0, Int is cols: 0, Float is initial: 0.0){
 		local Int is r: if({ rows < 0 }, { 0 }, { rows });
 		local Int is c: if({ cols < 0 }, { 0 }, { cols });
@@ -28,6 +29,7 @@ Class is Matrix{
 		});
 	}
 
+	## Destroys native/backing storage owned by this instance.
 	Function is destroy(){
 		if({ :data != 0 }, {
 			free(ptr: :data);
@@ -79,14 +81,19 @@ Class is Matrix{
 		return m;
 	}
 
+	## Computes/returns rows (`Int`).
 	Function of Int is rows(){ :rowsCount }
 
+	## Computes/returns cols (`Int`).
 	Function of Int is cols(){ :colsCount }
 
+	## Computes/returns length (`Int`).
 	Function of Int is length(){ :len }
 
+	## Computes/returns data addr (`Int`).
 	Function of Int is dataAddr(){ :data }
 
+	## Computes/returns get (`Float`) from [row], [col], [default].
 	Function of Float is get(Int is row, Int is col, Float is default: 0.0){
 		if({ row < 0 || row >= :rowsCount || col < 0 || col >= :colsCount || :data == 0 }, {
 			return default;
@@ -94,6 +101,7 @@ Class is Matrix{
 		return loadF64(ptr: :data, byteOffset: (row * :colsCount + col) * 8);
 	}
 
+	## Executes set with [row], [col], [value].
 	Function is set(Int is row, Int is col, Float is value){
 		if({ row < 0 || row >= :rowsCount || col < 0 || col >= :colsCount || :data == 0 }, {
 			return;

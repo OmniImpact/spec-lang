@@ -17,6 +17,7 @@ Class is AnimTrack{
 	Boolean is active: false;
 	Function is onComplete: local Function(){};
 
+	## Initializes a new [AnimTrack] instance with [initial].
 	replace Function is init(Float is initial: 0.0){
 		:fromVal: initial;
 		:toVal: initial;
@@ -28,6 +29,7 @@ Class is AnimTrack{
 		:onComplete: local Function(){};
 	}
 
+	## Executes animate with [startVal], [endVal], [durationMs], [easing], ....
 	Function is animate(
 		Float is startVal,
 		Float is endVal,
@@ -50,6 +52,7 @@ Class is AnimTrack{
 		});
 	}
 
+	## Executes animate to with [target], [durationMs], [easing], [onComplete].
 	Function is animateTo(
 		Float is target,
 		Int is durationMs: 150,
@@ -68,6 +71,7 @@ Class is AnimTrack{
 		:animate(startVal: current, endVal: target, durationMs: durationMs, easing: easing, onComplete: onComplete);
 	}
 
+	## Executes stop with [snapVal].
 	Function is stop(Float is snapVal){
 		:fromVal: snapVal;
 		:toVal: snapVal;
@@ -87,6 +91,7 @@ Class is AnimTrack{
 		return 1.0 - (f * f * f) * 0.5;
 	}
 
+	## Performs step ([nowMs]), returning `true` on success.
 	Function of Boolean is step(Int is nowMs){
 		if({ !active }, { return false; });
 		if({ startMs < 0 }, { :startMs: nowMs; });

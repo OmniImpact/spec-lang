@@ -48,6 +48,7 @@ Class is SpirvBuilder{
 		bufferBytes: 0;
 	}
 
+	## Executes emit word with [w].
 	Function is emitWord(Int is w){
 		words:add(item: w);
 	}
@@ -63,17 +64,20 @@ Class is SpirvBuilder{
 		});
 	}
 
+	## Executes emit op1 with [op], [a].
 	Function is emitOp1(Int is op, Int is a){
 		:emitWord(w: (2 * 65536) + op);
 		:emitWord(w: a);
 	}
 
+	## Executes emit op2 with [op], [a], [b].
 	Function is emitOp2(Int is op, Int is a, Int is b){
 		:emitWord(w: (3 * 65536) + op);
 		:emitWord(w: a);
 		:emitWord(w: b);
 	}
 
+	## Executes emit op3 with [op], [a], [b], [c].
 	Function is emitOp3(Int is op, Int is a, Int is b, Int is c){
 		:emitWord(w: (4 * 65536) + op);
 		:emitWord(w: a);
@@ -81,6 +85,7 @@ Class is SpirvBuilder{
 		:emitWord(w: c);
 	}
 
+	## Executes emit op4 with [op], [a], [b], [c], ....
 	Function is emitOp4(Int is op, Int is a, Int is b, Int is c, Int is d){
 		:emitWord(w: (5 * 65536) + op);
 		:emitWord(w: a);
@@ -89,6 +94,7 @@ Class is SpirvBuilder{
 		:emitWord(w: d);
 	}
 
+	## Executes emit op5 with [op], [a], [b], [c], ....
 	Function is emitOp5(Int is op, Int is a, Int is b, Int is c, Int is d, Int is e){
 		:emitWord(w: (6 * 65536) + op);
 		:emitWord(w: a);
@@ -98,6 +104,7 @@ Class is SpirvBuilder{
 		:emitWord(w: e);
 	}
 
+	## Executes emit op6 with [op], [a], [b], [c], ....
 	Function is emitOp6(Int is op, Int is a, Int is b, Int is c, Int is d, Int is e, Int is f){
 		:emitWord(w: (7 * 65536) + op);
 		:emitWord(w: a);
@@ -108,6 +115,7 @@ Class is SpirvBuilder{
 		:emitWord(w: f);
 	}
 
+	## Executes emit op7 with [op], [a], [b], [c], ....
 	Function is emitOp7(Int is op, Int is a, Int is b, Int is c, Int is d, Int is e, Int is f, Int is g){
 		:emitWord(w: (8 * 65536) + op);
 		:emitWord(w: a);
@@ -119,6 +127,7 @@ Class is SpirvBuilder{
 		:emitWord(w: g);
 	}
 
+	## Executes emit header with [bound].
 	Function is emitHeader(Int is bound){
 		:emitWord(w: 119734787);
 		:emitWord(w: 65536);
@@ -127,6 +136,7 @@ Class is SpirvBuilder{
 		:emitWord(w: 0);
 	}
 
+	## Executes materialize.
 	Function is materialize(){
 		:dispose();
 		local Int is count: words:length();
@@ -476,6 +486,7 @@ Class is SpirvBuilder{
 		});
 	}
 
+	## Destroys native/backing storage owned by this instance.
 	Function is destroy(){
 		:dispose();
 	}

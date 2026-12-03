@@ -15,6 +15,7 @@ Class is TheoCell{
 	Boolean is underline: false;
 	Boolean is reverse: false;
 
+	## Initializes a new [TheoCell] instance.
 	replace Function is init(){
 	}
 }

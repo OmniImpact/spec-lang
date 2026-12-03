@@ -1,7 +1,7 @@
 #! Package base:core
 #! The Str type: a lightweight, UTF-8-safe byte string over Buf.
 ##
-## Str sits between raw `Buf` and full-Unicode `String` (`Buf -> Str -> String`).
+## Str sits between raw [Buf] and full-Unicode [String] (`Buf -> Str -> String`).
 ## It provides the fast byte/ASCII string operations plus UTF-8 validation,
 ## sanitization (`sanitizeUtf8`), and boundary-safe byte slicing (`sliceUtf8`)
 ## without any Unicode table or checkpoint overhead.

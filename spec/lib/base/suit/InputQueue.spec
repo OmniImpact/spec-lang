@@ -13,6 +13,7 @@ Class is InputQueue{
 	local SpinLock is lock: SpinLock:init();
 	local Array of InputEvent is items: Array();
 
+	## Initializes a new [InputQueue] instance.
 	replace Function is init(){
 		:lock: SpinLock:init();
 		:items: Array();

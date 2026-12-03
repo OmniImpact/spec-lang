@@ -29,6 +29,7 @@ Class is TheoTheme{
 	TheoColor is scrollThumbColor: TheoColor:ansi(code: 250);
 	SyntaxTheme is syntaxTheme: SyntaxTheme();
 
+	## Initializes a new [TheoTheme] instance with [foreground].
 	replace Function is init(
 		TheoColor is foreground: TheoColor:ansi(code: 252),
 		TheoColor is background: TheoColor:none(),

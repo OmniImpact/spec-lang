@@ -50,6 +50,7 @@ Class of Node is Button{
 	local Int is dragStartX: 0;
 	local Int is dragStartY: 0;
 
+	## Initializes a new [Button] instance with [label], [enabled], [selected], [compact], ....
 	replace Function is init(
 		String is label: '',
 		Boolean is enabled: true,
@@ -86,8 +87,11 @@ Class of Node is Button{
 		return :px(pt: :activeTheme:sizes:baseTextPt * mult * uiSf);
 	}
 
+	## Returns `true` if this node can accept keyboard focus.
 	replace Function of Boolean is canFocus(){ return :enabled; }
+	## Returns `true` if this node currently holds keyboard focus.
 	replace Function of Boolean is isFocused(){ return :focused; }
+	## Updates keyboard focus state to [next].
 	replace Function is setFocused(Boolean is next){ :focused: next; }
 
 	local Function of Int is gripReservePx(){
@@ -123,6 +127,7 @@ Class of Node is Button{
 		return Rect(x: cx, y: cy, width: cs, height: cs);
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Int is ph: :textPx();
@@ -137,6 +142,7 @@ Class of Node is Button{
 		return Size(width: c:clampW(w: w), height: c:clampH(h: h));
 	}
 
+	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
 		local EffectConfig is fx: :blendInteractiveEffect(effects: :activeTheme:effects, active: :selected);
 		if({ :enabled && :focused && !:hovered && !:pressed }, {
@@ -313,12 +319,14 @@ Class of Node is Button{
 		});
 	}
 
+	## Executes paint overlay with [ctx].
 	replace Function is paintOverlay(DrawContext is ctx){
 		if({ :dragStarted && DragDropState:shared:active }, {
 			DragDropState:shared:paintOverlay(ctx: ctx, theme: :activeTheme, scale: :activeScale);
 		});
 	}
 
+	## Processes overlay input [ev] and returns `true` if handled.
 	replace Function of Boolean is onOverlayEvent(InputEvent is ev){
 		if({ !:dragPressActive && !:dragStarted }, { return false; });
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
@@ -352,6 +360,7 @@ Class of Node is Button{
 		return false;
 	}
 
+	## Handles the handle event callback with [ev].
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		if({ !:enabled }, { return false; });
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);

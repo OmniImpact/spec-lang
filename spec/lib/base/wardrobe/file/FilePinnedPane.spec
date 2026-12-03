@@ -26,6 +26,7 @@ Class of Node is FilePinnedPane{
 	Function is onSelectPin: local Function(String is _path){};
 	Function is onPinnedChanged: local Function(){};
 
+	## Initializes a new [FilePinnedPane] instance with [pinned].
 	replace Function is init(
 		FilePinnedLocations is pinned: FilePinnedLocations(),
 		Float is widthPt: 132.0,
@@ -39,6 +40,7 @@ Class of Node is FilePinnedPane{
 		:rebuildItems();
 	}
 
+	## Executes rebuild items.
 	Function is rebuildItems(){
 		:clearChildren();
 		:itemButtons: Array();
@@ -95,6 +97,7 @@ Class of Node is FilePinnedPane{
 		:markLayoutDirty();
 	}
 
+	## Sets cur dir using [path].
 	Function is setCurDir(String is path){
 		if({ :curDir != path }, {
 			:curDir: path;
@@ -107,6 +110,7 @@ Class of Node is FilePinnedPane{
 		});
 	}
 
+	## Sets drag over using [over].
 	Function is setDragOver(Boolean is over){
 		if({ :dragOver != over }, {
 			:dragOver: over;
@@ -115,10 +119,12 @@ Class of Node is FilePinnedPane{
 		});
 	}
 
+	## Returns `true` when has point ([x], [y]).
 	Function of Boolean is hasPoint(Int is x, Int is y){
 		return :containsPoint(x: x, y: y);
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Int is w: if({ c:maxW < 100000 }, { c:maxW }, { :px(pt: :widthPt * :activeTheme:sizes:uiScaleFactor) });
 		local Int is h: if({ c:maxH >= 100000 }, { :px(pt: 260.0 * :activeTheme:sizes:uiScaleFactor) }, { c:maxH });
@@ -130,6 +136,7 @@ Class of Node is FilePinnedPane{
 		return Size(width: outW, height: outH);
 	}
 
+	## Arranges this node and its children inside [bounds].
 	replace Function is onArrange(Rect is bounds){
 		local Int is linePx: :px(pt: 1.0 * :activeTheme:sizes:uiScaleFactor);
 		if({ linePx < 1 }, { linePx: 1; });
@@ -138,6 +145,7 @@ Class of Node is FilePinnedPane{
 		:rootCol:arrange(bounds: Rect(x: bounds:x, y: bounds:y, width: cw, height: bounds:height));
 	}
 
+	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
 		if({ :bounds:width <= 0 || :bounds:height <= 0 }, { return; });
 		local Int is linePx: :px(pt: 1.0 * :activeTheme:sizes:uiScaleFactor);
@@ -162,6 +170,7 @@ Class of Node is FilePinnedPane{
 		return p;
 	}
 
+	## Processes overlay input [ev] and returns `true` if handled.
 	replace Function of Boolean is onOverlayEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 		if({ DragDropState:shared:active }, {
@@ -195,6 +204,7 @@ Class of Node is FilePinnedPane{
 		return false;
 	}
 
+	## Handles the handle event callback with [ev].
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 		if({ pe:kind == 2 && pe:isRightButton() && !pe:pressed && :containsPoint(x: pe:x, y: pe:y) }, {

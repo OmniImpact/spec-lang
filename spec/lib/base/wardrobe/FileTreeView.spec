@@ -33,6 +33,7 @@ Class of Node is FileTreeView{
 	Function is onOpenFile: local Function(String is _path){};
 	Function is onSelectFile: local Function(String is _path, Boolean is _isDir){};
 
+	## Initializes a new [FileTreeView] instance with [rootDir], [onOpenFile].
 	replace Function is init(
 		String is rootDir: '',
 		Function is onOpenFile: local Function(String is _path){},
@@ -342,6 +343,7 @@ Class of Node is FileTreeView{
 		:layoutDirty: true;
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Int is minW: :px(pt: :minWidthPt * uiSf);
@@ -353,6 +355,7 @@ Class of Node is FileTreeView{
 		return Size(width: c:clampW(w: w), height: c:clampH(h: prefH));
 	}
 
+	## Arranges this node and its children inside [bounds].
 	replace Function is onArrange(Rect is bounds){
 		local Size is ddSz: :locationDropdown:measure(c: Constraints(minW: bounds:width, maxW: bounds:width, minH: 0, maxH: bounds:height));
 		local Int is hh: ddSz:height;

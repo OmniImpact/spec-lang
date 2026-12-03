@@ -1,5 +1,5 @@
 #! Package base:net
-#! Reusable HTTP/1.1 & HTTPS (TLS 1.3) server over `Socket`, `TlsServer`, and `ThreadScope`.
+#! Reusable HTTP/1.1 & HTTPS (TLS 1.3) server over [Socket], [TlsServer], and [ThreadScope].
 
 Class is HttpServer{
 	replace [String] is namespace: ['base', 'net'];
@@ -28,6 +28,7 @@ Class is HttpServer{
 		return HttpResponse:init(status: 404, statusText: 'Not Found', body: 'Not Found');
 	};
 
+	## Initializes a new [HttpServer] instance with [timeoutMs].
 	replace Function is init(Int is timeoutMs: 15000){
 		:tcpListener: Socket:init();
 		:tlsListener: TlsServer:init();
@@ -70,11 +71,13 @@ Class is HttpServer{
 		return true;
 	}
 
+	## Computes/returns local port (`Int`).
 	Function of Int is localPort(){
 		if({ :useTls }, { return :tlsListener:localPort(); });
 		return :tcpListener:localPort();
 	}
 
+	## Executes stop.
 	Function is stop(){
 		:running: false;
 		if({ :useTls }, {

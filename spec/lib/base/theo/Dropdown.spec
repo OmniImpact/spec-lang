@@ -42,6 +42,7 @@ Class of Widget is Dropdown{
 		return best;
 	}
 
+	## Initializes a new [Dropdown] instance with [host], [options], [selectedIdx], [selected], ....
 	replace Function is init(
 		Frame is host,
 		[String] is options: [],
@@ -101,6 +102,7 @@ Class of Widget is Dropdown{
 		host:addOverlay(overlay: ov);
 	}
 
+	## Computes/returns selected value (`String`).
 	Function of String is selectedValue(){
 		if({ selectedIdx >= 0 && selectedIdx < options:length() }, {
 			return options:get(index: selectedIdx);
@@ -108,6 +110,7 @@ Class of Widget is Dropdown{
 		return '';
 	}
 
+	## Executes select by name with [name].
 	Function is selectByName(String is name){
 		local Int is i: 0;
 		while({ i < options:length() }, {
@@ -121,6 +124,7 @@ Class of Widget is Dropdown{
 		});
 	}
 
+	## Executes open menu.
 	Function is openMenu(){
 		if({ hostFrames:length() == 0 || menuOverlays:length() == 0 }, { return; });
 		local Overlay is ov: menuOverlays:get(index: 0);
@@ -130,20 +134,25 @@ Class of Widget is Dropdown{
 		hostFrames:get(index: 0):showOverlay(overlay: ov, anchor: :);
 	}
 
+	## Executes close menu.
 	Function is closeMenu(){
 		if({ hostFrames:length() == 0 || menuOverlays:length() == 0 }, { return; });
 		hostFrames:get(index: 0):closeOverlay(overlay: menuOverlays:get(index: 0));
 	}
 
+	## Returns `true` when is open.
 	Function of Boolean is isOpen(){
 		if({ menuOverlays:length() == 0 }, { return false; });
 		return menuOverlays:get(index: 0):open;
 	}
 
+	## Computes/returns measure width (`Int`) from [maxW].
 	replace Function of Int is measureWidth(Int is maxW){ computeWidth(maxW: maxW) }
 
+	## Computes/returns measure height (`Int`) from [maxW], [maxH].
 	replace Function of Int is measureHeight(Int is maxW, Int is maxH){ 1 }
 
+	## Executes layout with [x], [y], [w], [h].
 	replace Function is layout(Int is x, Int is y, Int is w, Int is h){
 		:boxX: x;
 		:boxY: y;
@@ -169,6 +178,7 @@ Class of Widget is Dropdown{
 		});
 	}
 
+	## Executes paint with [buf], [renderer].
 	replace Function is paint(TheoBuffer is buf, TheoRenderer is renderer){
 		if({ boxW <= 0 || boxH <= 0 }, { return; });
 		local Boolean is foc: focusTarget:focused;
@@ -189,6 +199,7 @@ Class of Widget is Dropdown{
 		});
 	}
 
+	## Performs handle mouse ([event]), returning `true` on success.
 	replace Function of Boolean is handleMouse(MouseEvent is event){
 		local Boolean is inside: containsPoint(x: event:x, y: event:y);
 		if({ event:isMove() }, {
@@ -207,6 +218,7 @@ Class of Widget is Dropdown{
 		return false;
 	}
 
+	## Performs handle key ([event]), returning `true` on success.
 	replace Function of Boolean is handleKey(KeyEvent is event){
 		if({ !focusTarget:focused || event:isRepeat() }, { return false; });
 		if({ event:isEnter() || event:key == ' ' || event:isDown() || event:isUp() }, {
@@ -216,6 +228,7 @@ Class of Widget is Dropdown{
 		return false;
 	}
 
+	## Executes collect focus with [targets], [owners].
 	replace Function is collectFocus(Array of FocusTarget is targets, Array of Widget is owners){
 		targets:add(item: focusTarget);
 		owners:add(item: :);

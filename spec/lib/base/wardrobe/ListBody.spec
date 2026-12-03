@@ -27,6 +27,7 @@ Class of Node is ListBody{
 	Function is onRowSelect: local Function(Int is _idx){};
 	Function is onRowReorder: local Function(Int is _from, Int is _to){};
 
+	## Initializes a new [ListBody] instance with [onRowSelect].
 	replace Function is init(
 		Function is onRowSelect: local Function(Int is _idx){},
 		Function is onRowReorder: local Function(Int is _from, Int is _to){}
@@ -109,6 +110,7 @@ Class of Node is ListBody{
 		:rowOffsets: nextOffs;
 	}
 
+	## Advances active animations to [nowMs], returning `true` while still animating.
 	replace Function of Boolean is stepAnimations(Int is nowMs){
 		local Boolean is changed: false;
 		local Int is i: 0;
@@ -119,6 +121,7 @@ Class of Node is ListBody{
 		return changed;
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Int is fpx: :px(pt: :activeTheme:sizes:baseTextPt * uiSf);
@@ -135,6 +138,7 @@ Class of Node is ListBody{
 		return Size(width: c:clampW(w: maxW), height: c:clampH(h: totalH));
 	}
 
+	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
 		if({ :bounds:width <= 0 || :bounds:height <= 0 }, { return; });
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
@@ -189,6 +193,7 @@ Class of Node is ListBody{
 		});
 	}
 
+	## Handles the handle event callback with [ev].
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 		if({ pe:kind == 1 }, {

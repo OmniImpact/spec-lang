@@ -32,6 +32,7 @@ Class of Node is TableBody{
 	Function is onRowClick: local Function(Int is _idx, Int is _mods, Boolean is _isDouble){};
 	Function is onRowRightClick: local Function(Int is _idx, Int is _x, Int is _y){};
 
+	## Initializes a new [TableBody] instance with [onRowClick], [_mods], [_isDouble].
 	replace Function is init(
 		Function is onRowClick: local Function(Int is _idx, Int is _mods, Boolean is _isDouble){},
 		Function is onRowRightClick: local Function(Int is _idx, Int is _x, Int is _y){}
@@ -138,6 +139,7 @@ Class of Node is TableBody{
 		return out;
 	}
 
+	## Executes sync widget styles.
 	Function is syncWidgetStyles(){
 		local Int is r: 0;
 		while({ r < :cellWidgets:length() }, {
@@ -155,17 +157,20 @@ Class of Node is TableBody{
 		});
 	}
 
+	## Applies [theme] styling tokens to this node and its subtree.
 	replace Function is applyTheme(Theme is theme){
 		:activeTheme: theme;
 		:syncWidgetStyles();
 	}
 
+	## Propagates display DPI [scale] to this node and its children.
 	replace Function is setScale(Scale is scale){
 		:activeScale: scale;
 		:layoutDirty: true;
 		:syncWidgetStyles();
 	}
 
+	## Advances active animations to [nowMs], returning `true` while still animating.
 	replace Function of Boolean is stepAnimations(Int is nowMs){
 		local Boolean is changed: false;
 		local Int is r: 0;
@@ -210,6 +215,7 @@ Class of Node is TableBody{
 		return -1;
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Int is fpx: :px(pt: :activeTheme:sizes:baseTextPt * uiSf);
@@ -259,6 +265,7 @@ Class of Node is TableBody{
 		return Size(width: c:clampW(w: totalW), height: c:clampH(h: totalH));
 	}
 
+	## Arranges this node and its children inside [bounds].
 	replace Function is onArrange(Rect is bounds){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Int is padX: :px(pt: :activeTheme:sizes:controlPaddingPt * uiSf) + 2;
@@ -286,6 +293,7 @@ Class of Node is TableBody{
 		});
 	}
 
+	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
 		if({ :bounds:width <= 0 || :bounds:height <= 0 }, { return; });
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
@@ -350,6 +358,7 @@ Class of Node is TableBody{
 		});
 	}
 
+	## Executes paint overlay with [ctx].
 	replace Function is paintOverlay(DrawContext is ctx){
 		if({ !:visible }, { return; });
 		local Int is r: 0;
@@ -366,6 +375,7 @@ Class of Node is TableBody{
 		});
 	}
 
+	## Processes overlay input [ev] and returns `true` if handled.
 	replace Function of Boolean is onOverlayEvent(InputEvent is ev){
 		if({ !:visible }, { return false; });
 		local Int is r: 0;
@@ -383,6 +393,7 @@ Class of Node is TableBody{
 		return false;
 	}
 
+	## Handles the handle event callback with [ev].
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 		if({ pe:kind == 1 }, {

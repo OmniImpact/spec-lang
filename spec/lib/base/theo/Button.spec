@@ -56,6 +56,7 @@ Class of Widget is Button{
 		:hovered: false;
 	}
 
+	## Computes/returns measure width (`Int`) from [maxW].
 	replace Function of Int is measureWidth(Int is maxW){
 		if({ width > 0 }, {
 			if({ width > maxW }, { return maxW; });
@@ -66,12 +67,14 @@ Class of Widget is Button{
 		return w;
 	}
 
+	## Computes/returns measure height (`Int`) from [maxW], [maxH].
 	replace Function of Int is measureHeight(Int is maxW, Int is maxH){
 		local Int is h: 1 + (padY * 2);
 		if({ h > maxH }, { return maxH; });
 		return h;
 	}
 
+	## Executes paint with [buf], [renderer].
 	replace Function is paint(TheoBuffer is buf, TheoRenderer is renderer){
 		if({ boxW <= 0 || boxH <= 0 }, { return; });
 		local Boolean is foc: focusTarget:focused;
@@ -114,6 +117,7 @@ Class of Widget is Button{
 		});
 	}
 
+	## Performs handle mouse ([event]), returning `true` on success.
 	replace Function of Boolean is handleMouse(MouseEvent is event){
 		local Boolean is inside: containsPoint(x: event:x, y: event:y);
 		if({ event:isMove() }, {
@@ -132,6 +136,7 @@ Class of Widget is Button{
 		return false;
 	}
 
+	## Performs handle key ([event]), returning `true` on success.
 	replace Function of Boolean is handleKey(KeyEvent is event){
 		if({ shortcut:matches(event: event) }, {
 			onClick();
@@ -145,6 +150,7 @@ Class of Widget is Button{
 		return false;
 	}
 
+	## Executes collect focus with [targets], [owners].
 	replace Function is collectFocus(Array of FocusTarget is targets, Array of Widget is owners){
 		targets:add(item: focusTarget);
 		owners:add(item: :);

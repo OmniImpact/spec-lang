@@ -24,6 +24,7 @@ Class of TextView is CodeEditorView{
 	Array of Highlighter is highlighters: Array();
 	Highlighter is activeHighlighter: Highlighter();
 
+	## Initializes a new [CodeEditorView] instance with [text].
 	replace Function is init(
 		TextEmitter is text: TextEmitter(initial: ''),
 		TextEmitter is filePath: TextEmitter(initial: ''),
@@ -134,20 +135,24 @@ Class of TextView is CodeEditorView{
 		:activeHighlighter: :highlighterFor(langOverride: :language:current(), path: :filePath:current());
 	}
 
+	## Executes paint line text with [ctx], [x], [y], [lineStr], ....
 	replace Function is paintLineText(DrawContext is ctx, Int is x, Int is y, String is lineStr, Int is rLine, Int is rStart, Int is fpx){
 		:activeHighlighter:monoMode: :monoCached;
 		:activeHighlighter:paintLine(ctx: ctx, theme: :syntaxThemeCache, x: x, y: y, lineStr: lineStr, fpx: fpx);
 	}
 
+	## Computes/returns measure line prefix (`Int`) from [ctx], [lineStr], [col], [fpx].
 	replace Function of Int is measureLinePrefix(DrawContext is ctx, String is lineStr, Int is col, Int is fpx){
 		:activeHighlighter:monoMode: :monoCached;
 		return :activeHighlighter:measureLinePrefix(ctx: ctx, theme: :syntaxThemeCache, lineStr: lineStr, fpx: fpx, col: col);
 	}
 
+	## Computes/returns create wrap context (`Highlighter`).
 	replace Function of Highlighter is createWrapContext(){
 		return :activeHighlighter:clone();
 	}
 
+	## Executes measure line advances in ctx with [hl], [lineStr], [fpx], [mono], ....
 	replace Function is measureLineAdvancesInCtx(Highlighter is hl, String is lineStr, Int is fpx, Boolean is mono, Int is outAdvI32Ptr, Int is scratchPtr){
 		hl:monoMode: mono;
 		hl:measureLineAdvances(ctx: DrawContext:shared, theme: :syntaxThemeCache, lineStr: lineStr, fpx: fpx, outAdvI32Ptr: outAdvI32Ptr, scratchPtr: scratchPtr);

@@ -1,9 +1,58 @@
 #! Package specdocbrowser:util
-#! SVG icon constants for [SpecDocBrowser].
+#! Bundled SVG icon loader for [SpecDocBrowser] (app icon, search result kind glyphs, and open-in-tab).
 
 Class is BrowserIcons{
 	replace [String] is namespace: ['specdocbrowser', 'util'];
 
-	## Primary application icon SVG (open documentation book with code lines).
-	held String is APP_ICON_SVG: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="4" fill="#232c3d" stroke="#64d2ff" stroke-width="1.6"/><rect x="5" y="6" width="6.2" height="12" rx="1.2" fill="#324058" stroke="#8fa8c8" stroke-width="1.1"/><rect x="12.8" y="6" width="6.2" height="12" rx="1.2" fill="#2a364b" stroke="#64d2ff" stroke-width="1.1"/><line x1="6.8" y1="9.2" x2="9.4" y2="9.2" stroke="#e8edf5" stroke-width="1.2" stroke-linecap="round"/><line x1="6.8" y1="12" x2="9.4" y2="12" stroke="#8fa8c8" stroke-width="1.1" stroke-linecap="round"/><line x1="14.6" y1="9.2" x2="17.2" y2="9.2" stroke="#64d2ff" stroke-width="1.2" stroke-linecap="round"/><line x1="14.6" y1="12" x2="17.2" y2="12" stroke="#e8edf5" stroke-width="1.1" stroke-linecap="round"/></svg>';
+	merge [[String]] is using: [
+		['base', 'sys', [Bundle, as File()]],
+		['base', 'struct', Map],
+		['specdocbrowser', 'model', SearchHitKind]
+	];
+
+	held BrowserIcons is shared: BrowserIcons();
+
+	Bundle is bundle: Bundle();
+	String is appIcon: '';
+	String is classPkg: '';
+	String is fnIcon: '';
+	String is docIcon: '';
+	String is openTab: '';
+
+	local Function of String is loadIcon(String is relPath){
+		local String is bundled: :bundle:readText(path: relPath);
+		if({ bundled != '' }, { return bundled; });
+		return fileRead(path: 'examples/specdocbrowser/' . relPath, default: '', onSuccess: {}, onError: {});
+	}
+
+	replace Function is init(){
+		:bundle: Bundle();
+		:appIcon: :loadIcon(relPath: 'resources/icons/app-icon.svg');
+		:classPkg: :loadIcon(relPath: 'resources/icons/class-pkg.svg');
+		:fnIcon: :loadIcon(relPath: 'resources/icons/function.svg');
+		:docIcon: :loadIcon(relPath: 'resources/icons/doc.svg');
+		:openTab: :loadIcon(relPath: 'resources/icons/open-tab.svg');
+	}
+
+	## Returns the monochrome SVG icon matching a [SearchHitKind].
+	Function of String is iconForKind(SearchHitKind is kind){
+		if({ kind == SearchHitKind:CLASS || kind == SearchHitKind:PACKAGE }, {
+			return :classPkg;
+		});
+		if({ kind == SearchHitKind:METHOD || kind == SearchHitKind:FIELD }, {
+			return :fnIcon;
+		});
+		return :docIcon;
+	}
+
+	## Returns a kind-keyed map of monochrome SVG icons for [MarkdownView] headings.
+	Function of Map of String to String is headingIconMap(){
+		return [
+			'class': :classPkg,
+			'package': :classPkg,
+			'method': :fnIcon,
+			'field': :fnIcon,
+			'doc': :docIcon
+		];
+	}
 }

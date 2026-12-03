@@ -23,6 +23,7 @@ Class of Node is MarkdownLink{
 	local Boolean is hovered: false;
 	local Boolean is pressed: false;
 
+	## Initializes a new [MarkdownLink] instance with [text], [target], [sizeMultiplier], [bold], ....
 	replace Function is init(
 		String is text: '',
 		String is target: '',
@@ -48,6 +49,7 @@ Class of Node is MarkdownLink{
 		return if({ ph < 8 }, { 8 }, { ph });
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Int is ph: :pixelHeight();
 		local Int is lineH: DrawContext:measureHeight(pixelHeight: ph);
@@ -56,6 +58,7 @@ Class of Node is MarkdownLink{
 		return Size(width: c:clampW(w: w + padX), height: c:clampH(h: lineH + 2));
 	}
 
+	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
 		if({ :text == '' }, { return; });
 		local Int is ph: :pixelHeight();
@@ -105,6 +108,7 @@ Class of Node is MarkdownLink{
 		ctx:drawLine(x0: :bounds:x, y0: uy, x1: :bounds:x + tw, y1: uy, color: argb, thickness: 1.0);
 	}
 
+	## Handles the handle event callback with [ev].
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 		if({ pe:kind == 1 }, {

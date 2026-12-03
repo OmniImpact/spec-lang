@@ -21,6 +21,7 @@ Class is AudioDevice{
 		onError(SpecError:init(kind: kind, description: msg));
 	}
 
+	## Computes/returns open (`Int`) from [sampleRate], [channels], [format], [onError].
 	Function of Int is open(Int is sampleRate, Int is channels, Int is format, Function is onError: local Function(SpecError of AudioError is error){}){
 		local Int is h: base:sysinternal:Audio:pal_audio_open(sample_rate: sampleRate, channels: channels, format: format);
 		if({ h < 0 }, {
@@ -29,6 +30,7 @@ Class is AudioDevice{
 		return h;
 	}
 
+	## Computes/returns write (`Int`) from [handle], [buffer], [onError].
 	Function of Int is write(Int is handle, List of Byte is buffer, Function is onError: local Function(SpecError of AudioError is error){}){
 		local Int is ptr: buffer:rawDataAddr();
 		local Int is len: buffer:length();
@@ -39,10 +41,12 @@ Class is AudioDevice{
 		return n;
 	}
 
+	## Computes/returns drain (`Int`) from [handle].
 	Function of Int is drain(Int is handle){
 		return base:sysinternal:Audio:audio_drain(handle: handle);
 	}
 
+	## Executes close with [handle].
 	Function is close(Int is handle){
 		base:sysinternal:Audio:audio_close(handle: handle);
 	}

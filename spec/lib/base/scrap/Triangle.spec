@@ -1,5 +1,5 @@
 #! Package base:scrap
-#! Filled directional triangle primitive (`Node` and inline `draw` helper) for arrows, chevrons, and indicators.
+#! Filled directional triangle primitive ([Node] and inline `draw` helper) for arrows, chevrons, and indicators.
 
 Class of Node is Triangle{
 	replace [String] is namespace: ['base', 'scrap'];
@@ -20,6 +20,7 @@ Class of Node is Triangle{
 	Float is sizePt: 0.0;
 	Int is color: 0;
 
+	## Initializes a new [Triangle] instance with [direction], [sizePt], [color].
 	replace Function is init(
 		Int is direction: 1,
 		Float is sizePt: 0.0,
@@ -44,6 +45,7 @@ Class of Node is Triangle{
 		Triangle:shared:drawImpl(ctx: ctx, x: x, y: y, w: w, h: h, color: color, direction: direction);
 	}
 
+	## Executes draw impl with [ctx], [x], [y], [w], ....
 	Function is drawImpl(
 		DrawContext is ctx,
 		Int is x,
@@ -86,6 +88,7 @@ Class of Node is Triangle{
 		});
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Float is pt: if({ :sizePt > 0.0 }, { :sizePt }, { :activeTheme:sizes:baseTextPt * 0.6 });
@@ -94,6 +97,7 @@ Class of Node is Triangle{
 		return Size(width: c:clampW(w: s), height: c:clampH(h: s));
 	}
 
+	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
 		if({ :bounds:width <= 0 || :bounds:height <= 0 }, { return; });
 		local Int is col: if({ :color != 0 }, {

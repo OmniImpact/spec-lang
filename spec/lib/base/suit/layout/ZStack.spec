@@ -9,6 +9,7 @@ Class of Node is ZStack{
 		['base', 'suit', 'layout', [Node, Size, Rect, Constraints]]
 	];
 
+	## Initializes a new [ZStack] instance with [children].
 	replace Function is init(Array of Node is children: Array()){
 		local Int is i: 0;
 		while({ i < children:length() }, {
@@ -17,6 +18,7 @@ Class of Node is ZStack{
 		});
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Int is maxW: 0;
 		local Int is maxH: 0;
@@ -30,6 +32,7 @@ Class of Node is ZStack{
 		return Size(width: c:clampW(w: maxW), height: c:clampH(h: maxH));
 	}
 
+	## Arranges this node and its children inside [bounds].
 	replace Function is onArrange(Rect is bounds){
 		local Int is i: 0;
 		while({ i < :children:length() }, {

@@ -34,6 +34,7 @@ Class of Fill is PatternFill{
 	Color is borderColor: Color(r: 0, g: 0, b: 0, a: 255);
 	Int is seed: 0;
 
+	## Initializes a new [PatternFill] instance with [mode], [colorA].
 	replace Function is init(
 		FillMode is mode: FillMode:LINEAR,
 		Color is colorA: Color(r: 40, g: 44, b: 56),
@@ -125,6 +126,7 @@ Class of Fill is PatternFill{
 		]);
 	}
 
+	## Computes/returns name (`String`).
 	replace Function of String is name(){
 		return Conditional:match(on: :mode, when: [
 			FillMode:LINEAR:  { 'Linear' },
@@ -138,6 +140,7 @@ Class of Fill is PatternFill{
 		]);
 	}
 
+	## Computes/returns property specs (`Map of String to FillPropSpec`).
 	replace Function of Map of String to FillPropSpec is propertySpecs(){
 		local Map of String to FillPropSpec is specs: [:];
 		specs:set(key: 'colorA', value: FillPropSpec(key: 'colorA', label: 'Color A', kind: FillPropKind:COLOR));
@@ -214,6 +217,7 @@ Class of Fill is PatternFill{
 		return specs;
 	}
 
+	## Returns color prop for [key].
 	replace Function of Color is getColorProp(String is key){
 		if({ key == 'colorA' }, { return :colorA; });
 		if({ key == 'colorB' }, { return :colorB; });
@@ -221,12 +225,14 @@ Class of Fill is PatternFill{
 		return Color();
 	}
 
+	## Sets color prop using [key], [value].
 	replace Function is setColorProp(String is key, Color is value){
 		if({ key == 'colorA' }, { :colorA: value; });
 		if({ key == 'colorB' }, { :colorB: value; });
 		if({ key == 'borderColor' }, { :borderColor: value; });
 	}
 
+	## Returns float prop for [key].
 	replace Function of Float is getFloatProp(String is key){
 		if({ key == 'centerX' || key == 'grainWidth' || key == 'tileWidth' || key == 'scaleX' || key == 'cloudWidth' || key == 'cellWidth' }, { return :centerX; });
 		if({ key == 'centerY' || key == 'grainHeight' || key == 'tileHeight' || key == 'scaleY' || key == 'cloudHeight' || key == 'cellHeight' }, { return :centerY; });
@@ -242,6 +248,7 @@ Class of Fill is PatternFill{
 		return 0.0;
 	}
 
+	## Sets float prop using [key], [value].
 	replace Function is setFloatProp(String is key, Float is value){
 		if({ key == 'centerX' || key == 'grainWidth' || key == 'tileWidth' || key == 'scaleX' || key == 'cloudWidth' || key == 'cellWidth' }, { :centerX: :clamp01(v: value); });
 		if({ key == 'centerY' || key == 'grainHeight' || key == 'tileHeight' || key == 'scaleY' || key == 'cloudHeight' || key == 'cellHeight' }, { :centerY: :clamp01(v: value); });
@@ -256,6 +263,7 @@ Class of Fill is PatternFill{
 		if({ key == 'borderWidth' }, { :borderWidth: :clampRange(v: value, lo: 0.0, hi: 0.3); });
 	}
 
+	## Returns int prop for [key].
 	replace Function of Int is getIntProp(String is key){
 		if({ key == 'octaves' }, { return :octaves; });
 		if({ key == 'distanceMetric' }, { return :distanceMetric; });
@@ -264,6 +272,7 @@ Class of Fill is PatternFill{
 		return 0;
 	}
 
+	## Sets int prop using [key], [value].
 	replace Function is setIntProp(String is key, Int is value){
 		if({ key == 'octaves' }, {
 			local Int is maxOct: if({ :mode == FillMode:PERLIN }, { 4 }, { 6 });
@@ -280,6 +289,7 @@ Class of Fill is PatternFill{
 		});
 	}
 
+	## Computes/returns to fill style (`FillStyle`).
 	replace Function of FillStyle is toFillStyle(){
 		local GradientBounds is gb: if({ :gradientBounds == 1 }, { GradientBounds:CIRCUMSCRIBE }, { GradientBounds:INSCRIBE });
 		if({ :mode == FillMode:LINEAR }, { return LinearFill(bounds: gb, colorA: :colorA, colorB: :colorB, centerX: :centerX, centerY: :centerY, angleDeg: :angleDeg, blendWidth: :blendWidth, smooth: :smooth) as FillStyle; });

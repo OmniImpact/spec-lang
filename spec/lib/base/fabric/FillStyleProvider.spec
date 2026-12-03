@@ -13,6 +13,7 @@ Class is FillStyleProvider{
 	String is label: 'Solid';
 	Function is creator: local Function of FillStyle(FillStyleParams is p){ return FillStyle(); };
 
+	## Initializes a new [FillStyleProvider] instance with [key], [label], [creator].
 	replace Function is init(
 		String is key: 'solid',
 		String is label: 'Solid',

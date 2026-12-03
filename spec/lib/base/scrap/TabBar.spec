@@ -59,12 +59,14 @@ Class of Node is TabBar{
 	local Int is dragStartY: 0;
 	local Boolean is dragActive: false;
 
+	## Initializes a new [TabBar] instance with [tabs].
 	replace Function is init(
 		Array of String is tabs: Array(),
 		Int is selectedIndex: 0,
 		Axis is axis: Axis:HORIZONTAL,
 		Boolean is draggable: false,
 		Boolean is closable: false,
+		Boolean is useBackgroundSurface: false,
 		Function is onSelect: local Function(Int is idx){},
 		Function is onReorder: local Function(Int is fromIdx, Int is toIdx){},
 		Function is onRightClickTab: local Function(Int is idx, Int is x, Int is y){},
@@ -72,6 +74,7 @@ Class of Node is TabBar{
 	){
 		:tabs: tabs;
 		:selectedIndex: selectedIndex;
+		:useBackgroundSurface: useBackgroundSurface;
 		:axis: axis;
 		:draggable: draggable;
 		:closable: closable;
@@ -83,12 +86,14 @@ Class of Node is TabBar{
 		:tabEnabled: Array();
 	}
 
+	## Returns `true` when is tab enabled ([idx]).
 	Function of Boolean is isTabEnabled(Int is idx){
 		if({ idx < 0 || idx >= :tabs:length() }, { return false; });
 		if({ idx >= :tabEnabled:length() }, { return true; });
 		return :tabEnabled:get(index: idx, default: true);
 	}
 
+	## Sets tab enabled using [idx], [enabled].
 	Function is setTabEnabled(Int is idx, Boolean is enabled){
 		if({ idx < 0 || idx >= :tabs:length() }, { return; });
 		while({ :tabEnabled:length() < :tabs:length() }, {
@@ -97,10 +102,14 @@ Class of Node is TabBar{
 		:tabEnabled:set(index: idx, item: enabled);
 	}
 
+	## Returns `true` if this node can accept keyboard focus.
 	replace Function of Boolean is canFocus(){ return :tabs:length() > 0; }
+	## Returns `true` if this node currently holds keyboard focus.
 	replace Function of Boolean is isFocused(){ return :focused; }
+	## Updates keyboard focus state to [next].
 	replace Function is setFocused(Boolean is next){ :focused: next; }
 
+	## Sets selected index using [idx].
 	Function is setSelectedIndex(Int is idx){
 		if({ idx >= 0 && idx < :tabs:length() && :isTabEnabled(idx: idx) }, {
 			:selectedIndex: idx;
@@ -180,6 +189,7 @@ Class of Node is TabBar{
 		return :groovePadPx();
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Int is padL: :padLeftPx();
 		local Int is padR: :padRightPx();
@@ -226,6 +236,7 @@ Class of Node is TabBar{
 		:recomputeHorizontalTabs(startX: :stripRect:x, y: :stripRect:y, rH: :stripRect:height, gap: 0);
 	}
 
+	## Executes ensure tab visible with [idx].
 	Function is ensureTabVisible(Int is idx){
 		if({ !:overflowing || idx < 0 || idx >= :tabs:length() }, { return; });
 		local Int is cursor: 0;
@@ -249,6 +260,7 @@ Class of Node is TabBar{
 		:recomputeHorizontalTabs(startX: :stripRect:x, y: :stripRect:y, rH: :stripRect:height, gap: 0);
 	}
 
+	## Arranges this node and its children inside [bounds].
 	replace Function is onArrange(Rect is bounds){
 		:tabRects:clear();
 		local Int is padL: :padLeftPx();
@@ -600,6 +612,7 @@ Class of Node is TabBar{
 		});
 	}
 
+	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
 		local Float is sf: :activeScale:factor * :activeTheme:sizes:uiScaleFactor;
 		# Dedicated groove background only when TabBar is used standalone
@@ -764,6 +777,7 @@ Class of Node is TabBar{
 		});
 	}
 
+	## Executes paint overlay with [ctx].
 	replace Function is paintOverlay(DrawContext is ctx){
 		if({ !:visible }, { return; });
 		if({ :dragActive && DragDropState:shared:active }, {
@@ -821,6 +835,7 @@ Class of Node is TabBar{
 		ctx:clearClip();
 	}
 
+	## Processes overlay input [ev] and returns `true` if handled.
 	replace Function of Boolean is onOverlayEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 		if({ :draggable && :dragTabIdx >= 0 }, {
@@ -929,6 +944,7 @@ Class of Node is TabBar{
 		return :menuPopupRect:contains(px: pe:x, py: pe:y);
 	}
 
+	## Executes move tab with [fromIdx], [toIdx].
 	Function is moveTab(Int is fromIdx, Int is toIdx){
 		if({ fromIdx < 0 || fromIdx >= :tabs:length() || toIdx < 0 || toIdx >= :tabs:length() || fromIdx == toIdx }, { return; });
 		while({ :tabEnabled:length() < :tabs:length() }, { :tabEnabled:add(item: true); });
@@ -966,6 +982,7 @@ Class of Node is TabBar{
 		:onReorder(fromIdx, toIdx);
 	}
 
+	## Handles the handle event callback with [ev].
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 		local Int is step: if({ :stripRect:width > 0 }, { :stripRect:width / 2 }, { 60 });

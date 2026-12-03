@@ -37,6 +37,7 @@ Class of Node is TreeBody{
 	Function is onNodeActivate: local Function(TreeNode is _node){};
 	Function is onNodeToggle: local Function(TreeNode is _node, Int is _rowIdx){};
 
+	## Initializes a new [TreeBody] instance with [onNodeSelect].
 	replace Function is init(
 		Function is onNodeSelect: local Function(TreeNode is _node){},
 		Function is onNodeActivate: local Function(TreeNode is _node){},
@@ -47,6 +48,7 @@ Class of Node is TreeBody{
 		:onNodeToggle: onNodeToggle;
 	}
 
+	## Computes/returns row height px (`Int`).
 	Function of Int is rowHeightPx(){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Int is fpx: :px(pt: :activeTheme:sizes:baseTextPt * uiSf);
@@ -60,10 +62,12 @@ Class of Node is TreeBody{
 		return if({ ind < 10 }, { 10 }, { ind });
 	}
 
+	## Advances active animations to [nowMs], returning `true` while still animating.
 	replace Function of Boolean is stepAnimations(Int is nowMs){
 		return :revealT:step(nowMs: nowMs);
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Int is rowH: :rowHeightPx();
@@ -86,6 +90,7 @@ Class of Node is TreeBody{
 		return Size(width: c:clampW(w: maxW), height: c:clampH(h: totalH));
 	}
 
+	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
 		if({ :bounds:width <= 0 || :bounds:height <= 0 }, { return; });
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
@@ -254,6 +259,7 @@ Class of Node is TreeBody{
 		return -1;
 	}
 
+	## Handles the handle event callback with [ev].
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 		if({ pe:kind == 1 }, {

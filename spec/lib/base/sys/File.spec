@@ -143,30 +143,37 @@ Class is File{
 		return res;
 	}
 
+	## Computes/returns raw open (`Int`) from [pathCstr], [modeCstr].
 	held Function of Int is rawOpen(Int is pathCstr, Int is modeCstr){
 		return base:sysinternal:File:pal_file_open(path_cstr: pathCstr, mode_cstr: modeCstr);
 	}
 
+	## Computes/returns raw read chunk (`Int`) from [handle], [dstAddr], [maxBytes].
 	held Function of Int is rawReadChunk(Int is handle, Int is dstAddr, Int is maxBytes){
 		return base:sysinternal:File:pal_file_read_chunk(handle: handle, dst_addr: dstAddr, max_bytes: maxBytes);
 	}
 
+	## Computes/returns raw write chunk (`Int`) from [handle], [srcAddr], [len].
 	held Function of Int is rawWriteChunk(Int is handle, Int is srcAddr, Int is len){
 		return base:sysinternal:File:pal_file_write_chunk(handle: handle, src_addr: srcAddr, len: len);
 	}
 
+	## Computes/returns raw seek (`Int`) from [handle], [offset], [whence].
 	held Function of Int is rawSeek(Int is handle, Int is offset, Int is whence){
 		return base:sysinternal:File:pal_file_seek(handle: handle, offset: offset, whence: whence);
 	}
 
+	## Computes/returns raw tell (`Int`) from [handle].
 	held Function of Int is rawTell(Int is handle){
 		return base:sysinternal:File:pal_file_tell(handle: handle);
 	}
 
+	## Computes/returns raw flush (`Int`) from [handle].
 	held Function of Int is rawFlush(Int is handle){
 		return base:sysinternal:File:pal_file_flush(handle: handle);
 	}
 
+	## Computes/returns raw close (`Int`) from [handle].
 	held Function of Int is rawClose(Int is handle){
 		return base:sysinternal:File:pal_file_close(handle: handle);
 	}

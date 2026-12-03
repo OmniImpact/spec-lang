@@ -27,6 +27,7 @@ Class is Theme{
 	LineStyle is cursor: LineStyle(widthPt: 1.0, color: Color(r: 28, g: 28, b: 28));
 	ThemeTints is tints: ThemeTints();
 
+	## Initializes a new [Theme] instance.
 	replace Function is init(){
 		:applyPreset(preset: ThemePreset:LIGHT);
 	}

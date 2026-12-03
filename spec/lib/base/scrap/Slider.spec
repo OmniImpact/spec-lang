@@ -21,6 +21,7 @@ Class of Node is Slider{
 	Boolean is focused: false;
 	Function is onChange: local Function(Float is next){};
 
+	## Initializes a new [Slider] instance with [minVal], [maxVal], [value], [step], ....
 	replace Function is init(
 		Float is minVal: 0.0,
 		Float is maxVal: 100.0,
@@ -35,10 +36,14 @@ Class of Node is Slider{
 		:setValue(next: value);
 	}
 
+	## Returns `true` if this node can accept keyboard focus.
 	replace Function of Boolean is canFocus(){ return true; }
+	## Returns `true` if this node currently holds keyboard focus.
 	replace Function of Boolean is isFocused(){ return :focused; }
+	## Updates keyboard focus state to [next].
 	replace Function is setFocused(Boolean is next){ :focused: next; }
 
+	## Sets value using [next].
 	Function is setValue(Float is next){
 		local Float is v: next;
 		if({ v < :minVal }, { v: :minVal; });
@@ -60,6 +65,7 @@ Class of Node is Slider{
 		return t;
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Int is w: if({ c:isBoundedW() }, { c:maxW }, { :px(pt: (:activeTheme:sizes:baseTextPt * 14.0) * uiSf) });
@@ -68,6 +74,7 @@ Class of Node is Slider{
 		return Size(width: c:clampW(w: w), height: c:clampH(h: h));
 	}
 
+	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Float is sf: :activeScale:factor * uiSf;
@@ -121,6 +128,7 @@ Class of Node is Slider{
 		if({ :value != prev }, { :onChange(:value); });
 	}
 
+	## Handles the handle event callback with [ev].
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 		if({ pe:kind == 1 }, {

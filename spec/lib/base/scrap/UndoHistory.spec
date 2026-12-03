@@ -18,6 +18,7 @@ Class is UndoHistory{
 	Int is cursor: 0;
 	Time is clock: Time();
 
+	## Initializes a new [UndoHistory] instance with [maxSteps], [pauseMs], [useLineCol].
 	replace Function is init(Int is maxSteps: 100, Int is pauseMs: 750, Boolean is useLineCol: false){
 		:maxSteps: Math:max(a: maxSteps, b: 1);
 		:pauseMs: Math:max(a: pauseMs, b: 0);
@@ -26,6 +27,7 @@ Class is UndoHistory{
 		:cursor: 0;
 	}
 
+	## Sets limit using [maxSteps].
 	Function is setLimit(Int is maxSteps){
 		:maxSteps: Math:max(a: maxSteps, b: 1);
 		while({ :ops:length() > :maxSteps }, {
@@ -34,23 +36,28 @@ Class is UndoHistory{
 		});
 	}
 
+	## Sets pause ms using [ms].
 	Function is setPauseMs(Int is ms){
 		:pauseMs: Math:max(a: ms, b: 0);
 	}
 
+	## Executes clear.
 	Function is clear(){
 		:ops: Array();
 		:cursor: 0;
 	}
 
+	## Returns `true` when can undo.
 	Function of Boolean is canUndo(){
 		return :cursor > 0;
 	}
 
+	## Returns `true` when can redo.
 	Function of Boolean is canRedo(){
 		return :cursor < :ops:length();
 	}
 
+	## Computes/returns count (`Int`).
 	Function of Int is count(){
 		return :ops:length();
 	}
@@ -94,6 +101,7 @@ Class is UndoHistory{
 		return false;
 	}
 
+	## Executes record with [op].
 	Function is record(TextEditOp is op){
 		if({ op:deletedText == '' && op:insertedText == '' }, { return; });
 		if({ op:timestampMs <= 0 }, { op:timestampMs: :clock:nowMs(); });
@@ -133,12 +141,14 @@ Class is UndoHistory{
 		});
 	}
 
+	## Computes/returns step undo (`TextEditOp`).
 	Function of TextEditOp is stepUndo(){
 		if({ :cursor <= 0 }, { return TextEditOp(); });
 		:cursor: :cursor - 1;
 		return :ops:get(index: :cursor);
 	}
 
+	## Computes/returns step redo (`TextEditOp`).
 	Function of TextEditOp is stepRedo(){
 		if({ :cursor >= :ops:length() }, { return TextEditOp(); });
 		local TextEditOp is op: :ops:get(index: :cursor);

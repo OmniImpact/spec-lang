@@ -49,11 +49,13 @@ Class is CleoSlot{
 	CleoImage is image: CleoImage:init(pixelWidth: 0, pixelHeight: 0);
 	Array of String is asciiLines: Array();
 
+	## Initializes a new [CleoSlot] instance with [id], [kind].
 	replace Function is init(Int is id, Int is kind){
 		:id: id;
 		:kind: kind;
 	}
 
+	## Computes/returns shape on glyph (`String`) from [sh].
 	Function of String is shapeOnGlyph(ThrobberShape is sh){
 		return match(on: sh, when: [
 			CIRCLE_DOT: { '◉' },
@@ -66,6 +68,7 @@ Class is CleoSlot{
 		]);
 	}
 
+	## Computes/returns shape off glyph (`String`) from [sh].
 	Function of String is shapeOffGlyph(ThrobberShape is sh){
 		return match(on: sh, when: [
 			[CIRCLE, CIRCLE_DOT]: { '○' },
@@ -77,6 +80,7 @@ Class is CleoSlot{
 		]);
 	}
 
+	## Computes/returns effective prefix (`String`) from [tick], [fallbackFg].
 	Function of String is effectivePrefix(Int is tick, CleoColor is fallbackFg){
 		if({ :kind != 1 && :kind != 2 }, {
 			return '';
@@ -109,6 +113,7 @@ Class is CleoSlot{
 		return activeColor:fgSeq() . glyph . Ansi:reset() . ' ';
 	}
 
+	## Computes/returns style line (`String`) from [raw], [innerW], [secFg], [secBg].
 	Function of String is styleLine(String is raw, Int is innerW, CleoColor is secFg, CleoColor is secBg){
 		local CleoColor is effFg: if({ :fgColor:isSet() }, { :fgColor }, { secFg });
 		local CleoColor is effBg: if({ :bgColor:isSet() }, { :bgColor }, { secBg });
@@ -125,6 +130,7 @@ Class is CleoSlot{
 		return prefix . patched . Ansi:reset();
 	}
 
+	## Computes/returns format row with right (`String`) from [leftPart], [rightPart], [innerW].
 	Function of String is formatRowWithRight(String is leftPart, String is rightPart, Int is innerW){
 		if({ rightPart == '' }, {
 			return leftPart;
@@ -141,6 +147,7 @@ Class is CleoSlot{
 		return leftPart;
 	}
 
+	## Computes/returns render inner lines (`Array of String`) from [innerW], [secFg], [secBg], [tick].
 	Function of Array of String is renderInnerLines(Int is innerW, CleoColor is secFg, CleoColor is secBg, Int is tick){
 		local Array of String is out: Array();
 		if({ :kind == 0 || :kind == 1 || :kind == 2 }, {

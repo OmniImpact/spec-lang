@@ -1,5 +1,5 @@
 #! Package base:scrap
-#! Syntax highlighter for C and C++ source files (`.c`, `.h`, `.cpp`, `.hpp`, `.cc`), inheriting `CodeHighlighter`.
+#! Syntax highlighter for C and C++ source files (`.c`, `.h`, `.cpp`, `.hpp`, `.cc`), inheriting [CodeHighlighter].
 
 Class of CodeHighlighter is HighlighterC{
 	replace [String] is namespace: ['base', 'wardrobe', 'highlighter'];
@@ -8,6 +8,7 @@ Class of CodeHighlighter is HighlighterC{
 		['base', 'wardrobe', 'highlighter', CodeHighlighter]
 	];
 
+	## Initializes a new [HighlighterC] instance.
 	replace Function is init(){
 		:langId: 'c';
 		:langDisplay: 'C / C++';

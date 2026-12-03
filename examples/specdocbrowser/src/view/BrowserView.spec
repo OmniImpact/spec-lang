@@ -1,27 +1,27 @@
 #! Package specdocbrowser:view
 #! Pure declarative MVVM View for [SpecDocBrowser], binding [BrowserViewModel]
-#! to [SuitApp], [BrowserMenuBar], Back/Forward [Bar], shrink-wrapped search + [TreeView],
-#! [MarkdownView], and bottom status [Bar] with 1/4-width indeterminate [ProgressBar].
+#! to [SuitApp], [BrowserMenuBar], Back/Forward [Bar], shrink-wrapped search cards + [TreeView],
+#! multi-tab [TabContainer] of [MarkdownView] / [SearchResultsTabView] pages, [WelcomeView],
+#! and bottom status [Bar] with 1/4-width indeterminate [ProgressBar].
 
 Class is BrowserView{
 	replace [String] is namespace: ['specdocbrowser', 'view'];
 
 	merge [[String]] is using: [
-		['base', 'sys', as Conditional()],
 		['base', 'sys', 'thread', [ThreadScope, Channel, ReadOnly]],
 		['base', 'struct', Array],
 		['base', 'signal', BoolEmitter],
 		['base', 'fabric', ThemePreset],
 		['base', 'suit', [SuitApp, Theme]],
-		['base', 'suit', 'layout', [Node, Column, GridFlexPanel, GridFlexH, GridFlexV]],
-		['base', 'scrap', [Bar, Button, Dialog, MenuContext, Panel, ProgressBar, TextEditUtil, TextInput, Tooltip]],
-		['base', 'wardrobe', [ListView, MarkdownView, MarkdownTheme, TreeView, TreeNode]],
+		['base', 'suit', 'layout', [Node, Align, Center, Column, GridFlexPanel, GridFlexH, GridFlexV, Padding, Row, ZStack]],
+		['base', 'scrap', [Bar, Button, Dialog, Icon, Label, MenuContext, Panel, ProgressBar, ScrollView, TabContainer, TabEdge, TextInput, Tooltip]],
+		['base', 'wardrobe', [MarkdownView, MarkdownTheme, TreeView, TreeNode]],
 		['base', 'wardrobe', 'file', FileDialog],
 		['specdocbrowser', 'util', [BrowserIcons, BrowserStrings]],
-		['specdocbrowser', 'model', SearchResultBatch],
+		['specdocbrowser', 'model', [DocTabKind, DocTabState, SearchHit, SearchResultBatch]],
 		['specdocbrowser', 'index', DocIndex],
 		['specdocbrowser', 'viewmodel', BrowserViewModel],
-		['specdocbrowser', 'view', [AboutDialogView, BrowserMenuBar]]
+		['specdocbrowser', 'view', [AboutDialogView, BrowserMenuBar, SearchCardView, SearchResultsTabView, WelcomeView]]
 	];
 
 	## Builds and wires the [SuitApp] shell around [vm] inside [scope].
@@ -38,18 +38,39 @@ Class is BrowserView{
 			minHeight: 520,
 			centerOnOpen: true,
 			useVulkan: false,
-			iconSvg: BrowserIcons:APP_ICON_SVG
+			iconSvg: BrowserIcons:shared:appIcon
 		);
 		local Theme is theme: vm:theme;
 		vm:onRedraw: { app:requestUiRedraw(); };
 
-		local TextEditUtil is teUtil: TextEditUtil:shared;
-		teUtil:osWriteClipboard: local Function(String is txt){
-			app:setClipboard(text: txt);
-		};
+		local TabContainer is docTabs: TabContainer(
+			edge: TabEdge:TOP,
+			closable: true,
+			draggable: true,
+			useBackgroundSurface: true,
+			contentPaddingPt: 0.0,
+			onTabChange: local Function(Int is idx){
+				vm:selectTab(index: idx);
+			},
+			onCloseTab: local Function(Int is idx){
+				vm:closeTab(index: idx);
+			},
+			onReorder: local Function(Int is fromIdx, Int is toIdx){
+				vm:reorderTab(fromIdx: fromIdx, toIdx: toIdx);
+			}
+		);
+
+		local ProgressBar is indexProgress: ProgressBar(
+			indeterminate: true,
+			minWidthPt: 60.0,
+			maxWidthPt: 180.0,
+			heightPt: 10.0,
+			tooltip: BrowserStrings:INDEXING_TOOLTIP
+		);
+		indexProgress:setVisible(next: false);
 
 		local Button is backBtn: Button(
-			label: '← Back',
+			label: BrowserStrings:BTN_BACK,
 			compact: true,
 			enabled: false,
 			padXPt: 8.0,
@@ -57,30 +78,13 @@ Class is BrowserView{
 			onClick: { vm:goBack(); }
 		);
 		local Button is forwardBtn: Button(
-			label: 'Forward →',
+			label: BrowserStrings:BTN_FORWARD,
 			compact: true,
 			enabled: false,
 			padXPt: 8.0,
 			padYPt: 2.0,
 			onClick: { vm:goForward(); }
 		);
-		vm:canBack:collect(onEmit: local Function(Boolean is enabled){
-			backBtn:enabled: enabled;
-			app:requestUiRedraw();
-		});
-		vm:canForward:collect(onEmit: local Function(Boolean is enabled){
-			forwardBtn:enabled: enabled;
-			app:requestUiRedraw();
-		});
-
-		local ProgressBar is indexProgress: ProgressBar(
-			indeterminate: true,
-			minWidthPt: 60.0,
-			maxWidthPt: 180.0,
-			heightPt: 10.0,
-			tooltip: 'Indexing project documentation...'
-		);
-		indexProgress:setVisible(next: false);
 
 		local Bar is navBar: Bar(
 			leftText: vm:navTitle:current(),
@@ -89,6 +93,8 @@ Class is BrowserView{
 			drawTopBorder: false,
 			drawBottomBorder: true
 		);
+		navBar:setVisible(next: false);
+
 		local Bar is bottomBar: Bar(
 			leftText: vm:statusText:current(),
 			rightWidgets: Array([indexProgress as Node]),
@@ -96,6 +102,14 @@ Class is BrowserView{
 			drawBottomBorder: false
 		);
 
+		vm:canBack:collect(onEmit: local Function(Boolean is enabled){
+			backBtn:enabled: enabled;
+			app:requestUiRedraw();
+		});
+		vm:canForward:collect(onEmit: local Function(Boolean is enabled){
+			forwardBtn:enabled: enabled;
+			app:requestUiRedraw();
+		});
 		vm:navTitle:collect(onEmit: local Function(String is next){
 			navBar:setLeftText(next: next);
 			app:requestUiRedraw();
@@ -114,33 +128,12 @@ Class is BrowserView{
 			app:requestUiRedraw();
 		});
 
-		local MarkdownView is mdView: MarkdownView();
-		mdView: MarkdownView(
-			markdown: vm:markdownText,
-			markdownTheme: MarkdownTheme(),
-			scrollable: true,
-			canResolveLink: local Function of Boolean(String is target){
-				return vm:canResolveLink(target: target);
-			},
-			onLinkClick: local Function(String is target){
-				vm:followLink(target: target);
-			}
-		);
-		vm:pendingAnchor:collect(onEmit: local Function(String is anc){
-			if({ anc != '' }, {
-				mdView:setPendingAnchor(anchor: anc);
-			});
-		});
-		vm:onScrollToAnchor: local Function(String is anc){
-			mdView:scrollToAnchor(anchor: anc);
-		};
-
 		local TreeView is projectTree: TreeView(
 			roots: Array(),
 			showBorder: true,
 			showBackground: true,
 			onSelect: local Function(TreeNode is node){
-				vm:navigateToId(targetId: node:id, recordHistory: true);
+				vm:openInNewTab(targetId: node:id);
 			}
 		);
 		vm:onTreeUpdated: local Function(Array of TreeNode is roots){
@@ -148,29 +141,64 @@ Class is BrowserView{
 			app:requestUiRedraw();
 		};
 
-		local ListView is searchList: ListView(
-			items: Array(),
-			showBorder: false,
-			heightPt: 130.0,
-			onSelect: local Function(Int is idx){
-				vm:selectSearchResult(index: idx);
-			}
-		);
 		local TextInput is searchInput: TextInput(
 			placeholder: BrowserStrings:SEARCH_PLACEHOLDER,
 			clearable: true
 		);
+		local Button is openSearchTabBtn: Button(
+			label: '',
+			compact: false,
+			expand: false,
+			enabled: false,
+			padXPt: 8.0,
+			padYPt: 4.0,
+			onClick: { vm:openSearchResultsTab(); }
+		);
+		openSearchTabBtn:tooltip: BrowserStrings:OPEN_SEARCH_TAB_TOOLTIP;
+		local Node is openSearchTabWrap: ZStack(children: Array([
+			openSearchTabBtn as Node,
+			Padding(
+				left: 6.0,
+				right: 6.0,
+				top: 4.0,
+				bottom: 4.0,
+				child: Center(child: Icon(svg: BrowserIcons:shared:openTab, sizePt: 11.0))
+			) as Node
+		])) as Node;
+		openSearchTabWrap:setVisible(next: false);
+
+		local Node is searchHeader: Row(
+			gapPt: 4.0,
+			crossAlign: Align:STRETCH,
+			flexFlags: Array([true, false]),
+			children: Array([searchInput as Node, openSearchTabWrap])
+		) as Node;
+
+		local Label is searchingLabel: Label(
+			text: BrowserStrings:SEARCHING_LABEL,
+			muted: true
+		);
+		searchingLabel:setVisible(next: false);
+
+		local Column is searchCardsCol: Column(
+			gapPt: 4.0,
+			crossAlign: Align:STRETCH
+		);
+		local ScrollView is searchScroll: ScrollView(
+			child: searchCardsCol
+		);
+
 		local Column is searchAreaCol: Column(
 			gapPt: 4.0,
-			flexFlags: Array([false, true]),
-			children: Array([searchInput as Node, searchList as Node])
+			flexFlags: Array([false, false, true]),
+			children: Array([searchHeader, searchingLabel as Node, searchScroll as Node])
 		);
 		local Panel is searchBox: Panel(child: searchAreaCol, paddingPt: 4.0);
 		local GridFlexPanel is searchGridPanel: GridFlexPanel(
 			child: searchBox,
-			sizePt: 38.0,
-			minSizePt: 38.0,
-			maxSizePt: 260.0,
+			sizePt: 42.0,
+			minSizePt: 42.0,
+			maxSizePt: 340.0,
 			flex: false
 		);
 		local GridFlexV is leftPane: GridFlexV(
@@ -182,12 +210,149 @@ Class is BrowserView{
 			movable: true
 		);
 
+		local GridFlexH is midSplit: GridFlexH(
+			panels: Array([
+				GridFlexPanel(child: leftPane, sizePt: 230.0, minSizePt: 190.0, maxSizePt: 520.0, flex: false),
+				GridFlexPanel(child: docTabs, minSizePt: 240.0, flex: true)
+			]),
+			spacingPt: 4.0,
+			movable: true
+		);
+		midSplit:setVisible(next: false);
+
+		local WelcomeView is welcome: WelcomeView:build(
+			recentDirs: vm:recentStore:entries,
+			onOpenProject: {
+				vm:dirDialogOpen:emit(value: true);
+				app:requestUiRedraw();
+			},
+			onPickRecent: local Function(String is _d){}
+		);
+		welcome:rootNode:setVisible(next: true);
+
+		vm:hasTabs:collect(onEmit: local Function(Boolean is anyTabs){
+			welcome:rootNode:setVisible(next: !anyTabs);
+			midSplit:setVisible(next: anyTabs);
+			navBar:setVisible(next: anyTabs);
+			app:requestUiRedraw();
+		});
+
+		vm:hasSearchResults:collect(onEmit: local Function(Boolean is hasRes){
+			openSearchTabBtn:enabled: hasRes;
+			openSearchTabWrap:setVisible(next: hasRes);
+			app:requestUiRedraw();
+		});
+
+		# Cache per-DocTabState rendered pages and MarkdownViews so tab switches/reorders preserve scroll state.
+		local Array of DocTabState is renderedTabs: Array();
+		local Array of Node is renderedPages: Array();
+		local Array of MarkdownView is renderedMdViews: Array();
+		local MarkdownView is dummyMd: MarkdownView();
+		local BoolEmitter is tintColorEmojiEmitter: BoolEmitter(initial: !vm:fullColorEmoji:current());
+		vm:fullColorEmoji:collect(onEmit: local Function(Boolean is full){
+			tintColorEmojiEmitter:emit(value: !full);
+			app:requestUiRedraw();
+		});
+
+		local Function of Node is pageForTab: local Function(DocTabState is st){
+			local Int is existing: -1;
+			local Int is i: 0;
+			while({ i < renderedTabs:length() }, {
+				if({ renderedTabs:get(index: i) == st }, {
+					existing: i;
+				});
+				i: i + 1;
+			});
+			if({ existing >= 0 }, {
+				return renderedPages:get(index: existing);
+			});
+
+			if({ st:kind == DocTabKind:SEARCH }, {
+				local Node is sp: SearchResultsTabView():build(
+					query: st:searchQuery,
+					hits: st:searchHits,
+					onOpenHit: local Function(SearchHit is hit){
+						vm:openInNewTab(targetId: hit:targetId);
+					}
+				);
+				renderedTabs:add(item: st);
+				renderedPages:add(item: sp);
+				renderedMdViews:add(item: dummyMd);
+				return sp;
+			});
+
+			local MarkdownView is mv: MarkdownView();
+			mv: MarkdownView(
+				markdown: st:markdown,
+				markdownTheme: MarkdownTheme(),
+				scrollable: true,
+				tintColorEmoji: tintColorEmojiEmitter,
+				canResolveLink: local Function of Boolean(String is target){
+					return vm:canResolveLinkFromDir(target: target, baseDir: st:currentDocDir);
+				},
+				onLinkClick: local Function(String is target){
+					vm:followLinkInTab(tab: st, target: target);
+				},
+				headingIcons: BrowserIcons:shared:headingIconMap()
+			);
+			st:pendingAnchor:collect(onEmit: local Function(String is anc){
+				if({ anc != '' }, {
+					mv:setPendingAnchor(anchor: anc);
+				});
+			});
+			renderedTabs:add(item: st);
+			renderedPages:add(item: mv as Node);
+			renderedMdViews:add(item: mv);
+			return mv as Node;
+		};
+
+		vm:onTabsChanged: local Function(Array of DocTabState is tabs, Int is selectIdx){
+			local Array of String is titles: Array();
+			local Array of Node is pages: Array();
+			local Int is i: 0;
+			while({ i < tabs:length() }, {
+				local DocTabState is st: tabs:get(index: i);
+				titles:add(item: st:title);
+				pages:add(item: pageForTab(st));
+				i: i + 1;
+			});
+			if({ tabs:length() == 0 }, {
+				renderedTabs:clear();
+				renderedPages:clear();
+				renderedMdViews:clear();
+			});
+			docTabs:setPages(titles: titles, pages: pages, selectedIndex: selectIdx);
+			docTabs:applyTheme(theme: theme);
+			app:requestUiRedraw();
+		};
+
+		vm:onTabTitleChanged: local Function(Int is tabIdx, String is title){
+			if({ tabIdx >= 0 && tabIdx < docTabs:tabBar:tabs:length() }, {
+				docTabs:tabBar:tabs:get(index: tabIdx):label: title;
+				docTabs:tabBar:markLayoutDirty();
+				app:requestUiRedraw();
+			});
+		};
+
+		vm:onTabScrollToAnchor: local Function(Int is tabIdx, String is anchor){
+			if({ tabIdx >= 0 && tabIdx < vm:tabs:length() }, {
+				local DocTabState is st: vm:tabs:get(index: tabIdx);
+				local Int is i: 0;
+				while({ i < renderedTabs:length() }, {
+					if({ renderedTabs:get(index: i) == st }, {
+						renderedMdViews:get(index: i):scrollToAnchor(anchor: anchor);
+					});
+					i: i + 1;
+				});
+			});
+		};
+
 		local Channel of SearchResultBatch is searchChannel: Channel:bounded(capacity: 4);
 		local Channel of String is searchReqChannel: Channel:bounded(capacity: 4);
 		local Channel of DocIndex is indexChannel: Channel:bounded(capacity: 4);
 		local Channel of String is indexReqChannel: Channel:bounded(capacity: 4);
 		local ReadOnly of SuitApp is roApp: ReadOnly(value: app);
-		local ReadOnly of DocIndex is roIdx: ReadOnly(value: vm:docIndex);
+		local ReadOnly of BrowserViewModel is roVm: ReadOnly(value: vm);
 
 		# Spawn persistent background workers on ThreadScope (Thread 1) so UI callbacks never call scope:spawn from Thread 3.
 		scope:spawn(task: local Function(){
@@ -212,21 +377,8 @@ Class is BrowserView{
 				if({ q == '' }, {
 					keepGoing: false;
 				}, {
-					local Array of String is hits: roIdx:get():search(query: q, maxResults: 40);
-					local Array of String is labels: Array();
-					local Array of String is targets: Array();
-					if({ hits:length() < 2 }, {
-						labels:add(item: '(No matches)');
-						targets:add(item: '');
-					}, {
-						local Int is i: 0;
-						while({ i + 1 < hits:length() }, {
-							labels:add(item: hits:get(index: i));
-							targets:add(item: hits:get(index: i + 1));
-							i: i + 2;
-						});
-					});
-					searchChannel:send(item: SearchResultBatch(hasQuery: true, labels: labels, targetIds: targets));
+					local Array of SearchHit is hits: roVm:get():docIndex:searchHits(query: q, maxResults: 40);
+					searchChannel:send(item: SearchResultBatch(hasQuery: true, query: q, hits: hits));
 					roApp:get():requestUiRedraw();
 				});
 			});
@@ -239,44 +391,64 @@ Class is BrowserView{
 
 		vm:searchingActive:collect(onEmit: local Function(Boolean is active){
 			searchInput:setEnabled(next: !active);
+			searchingLabel:setVisible(next: active);
+			if({ active }, {
+				openSearchTabBtn:enabled: false;
+				openSearchTabWrap:setVisible(next: false);
+			});
 			indexProgress:setVisible(next: vm:indexingActive:current() || vm:searchingActive:current());
 			app:requestUiRedraw();
 		});
 
-		vm:onSearchUpdated: local Function(Array of String is labels, Boolean is hasQuery){
-			searchList:setItems(next: labels);
-			searchList:setSelectedIndex(index: -1);
-			if({ !hasQuery }, {
-				searchGridPanel:sizePt: 38.0;
+		local SearchCardView is cardView: SearchCardView();
+
+		vm:searchExpanded:collect(onEmit: local Function(Boolean is expanded){
+			if({ !expanded }, {
+				searchGridPanel:sizePt: 42.0;
 			}, {
-				if({ searchGridPanel:sizePt < 170.0 }, {
-					searchGridPanel:sizePt: 190.0;
+				if({ searchGridPanel:sizePt < 200.0 }, {
+					searchGridPanel:sizePt: 220.0;
 				});
 			});
 			leftPane:markLayoutDirty();
 			app:requestUiRedraw();
-		};
-		searchInput:onSubmit: local Function(String is val){
-			local String is q: val:trim();
-			if({ q == '' }, {
-				vm:runSearch(query: '');
-			}, {
-				vm:searchingActive:emit(value: true);
-				searchList:setItems(next: Array(['Searching...']));
-				searchList:setSelectedIndex(index: -1);
-				if({ searchGridPanel:sizePt < 170.0 }, {
-					searchGridPanel:sizePt: 190.0;
+		});
+
+		vm:onSearchUpdated: local Function(Array of SearchHit is hits, Boolean is hasQuery){
+			local Array of Node is cards: Array();
+			if({ hasQuery }, {
+				if({ hits:length() == 0 }, {
+					cards:add(item: Label(text: BrowserStrings:NO_MATCHES_LABEL, muted: true) as Node);
+				}, {
+					local Int is i: 0;
+					while({ i < hits:length() }, {
+						local SearchHit is h: hits:get(index: i);
+						cards:add(item: cardView:compact(
+							hit: h,
+							onOpenHit: local Function(SearchHit is clicked){
+								vm:openInNewTab(targetId: clicked:targetId);
+							}
+						));
+						i: i + 1;
+					});
 				});
-				leftPane:markLayoutDirty();
-				app:requestUiRedraw();
+			});
+			searchCardsCol:setChildren(children: cards);
+			searchCardsCol:applyTheme(theme: theme);
+			leftPane:markLayoutDirty();
+			app:requestUiRedraw();
+		};
+
+		searchInput:onSubmit: local Function(String is val){
+			local String is q: vm:prepareSearch(query: val);
+			if({ q != '' }, {
 				searchReqChannel:send(item: q);
 			});
 		};
 		searchInput:onChange: local Function(String is next){
-			if({ next:trim() == '' && !vm:searchingActive:current() }, {
-				vm:runSearch(query: '');
-			});
+			vm:onSearchInputChanged(text: next);
 		};
+
 		local Function is openProjectAsync: local Function(String is dirPath){
 			local String is normDir: vm:prepareOpenDirectory(dirPath: dirPath);
 			if({ normDir != '' }, {
@@ -284,8 +456,10 @@ Class is BrowserView{
 			});
 		};
 
+		welcome:syncRecent(recentDirs: vm:recentStore:entries, onPickRecent: openProjectAsync);
+
 		local FileDialog is dirDlg: FileDialog(
-			title: 'Open Project Directory',
+			title: BrowserStrings:OPEN_PROJECT_DIALOG_TITLE,
 			open: vm:dirDialogOpen,
 			directoryMode: BoolEmitter(initial: true),
 			initialDir: '.',
@@ -311,6 +485,9 @@ Class is BrowserView{
 				vm:dirDialogOpen:emit(value: true);
 				app:requestUiRedraw();
 			},
+			onCloseProject: {
+				vm:closeProject();
+			},
 			onExit: {
 				vm:shutdown();
 				app:stop();
@@ -318,24 +495,31 @@ Class is BrowserView{
 			onThemePreset: local Function(ThemePreset is preset){
 				vm:applyThemePreset(preset: preset);
 			},
+			onToggleFullColorEmoji: {
+				vm:toggleFullColorEmoji();
+			},
 			onAbout: {
 				vm:aboutDialogOpen:emit(value: true);
 				app:requestUiRedraw();
-			}
+			},
+			isDark: vm:isDarkTheme(),
+			fullColorEmoji: vm:fullColorEmoji:current()
 		);
 		topMenus:syncRecent(recentDirs: vm:recentStore:entries, onPickRecent: openProjectAsync);
+		topMenus:closeProjectEntry:enabled: vm:hasTabs:current();
+		vm:hasTabs:collect(onEmit: local Function(Boolean is anyTabs){
+			topMenus:closeProjectEntry:enabled: anyTabs;
+		});
 		vm:onRecentUpdated: local Function(Array of String is dirs){
 			topMenus:syncRecent(recentDirs: dirs, onPickRecent: openProjectAsync);
+			welcome:syncRecent(recentDirs: dirs, onPickRecent: openProjectAsync);
+			welcome:rootNode:applyTheme(theme: theme);
 		};
 
-		local GridFlexH is midSplit: GridFlexH(
-			panels: Array([
-				GridFlexPanel(child: leftPane, sizePt: 180.0, minSizePt: 180.0, maxSizePt: 480.0, flex: false),
-				GridFlexPanel(child: mdView, minSizePt: 240.0, flex: true)
-			]),
-			spacingPt: 4.0,
-			movable: true
-		);
+		local ZStack is centerStack: ZStack(children: Array([
+			welcome:rootNode,
+			midSplit as Node
+		]));
 
 		local Tooltip is tipOverlay: Tooltip();
 		local MenuContext is ctxMenu: MenuContext();
@@ -347,7 +531,7 @@ Class is BrowserView{
 			children: Array([
 				topMenus:menuBar as Node,
 				navBar as Node,
-				midSplit as Node,
+				centerStack as Node,
 				bottomBar as Node,
 				tipOverlay as Node,
 				ctxMenu as Node
@@ -388,7 +572,7 @@ Class is BrowserView{
 			});
 			local SearchResultBatch is sBatch: searchChannel:tryReceive(default: SearchResultBatch());
 			if({ sBatch:hasQuery }, {
-				vm:applySearchResults(labels: sBatch:labels, targetIds: sBatch:targetIds, hasQuery: true);
+				vm:applySearchResults(hits: sBatch:hits, query: sBatch:query, hasQuery: true);
 			});
 			if({ indexProgress:visible }, {
 				app:requestUiRedraw();

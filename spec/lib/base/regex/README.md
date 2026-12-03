@@ -1,13 +1,23 @@
 # `base:regex`
 
-Pure-Spec regular expression engine (`Arex`) with compiled pattern caching, lookaround/backreference toggles, and typed errors.
+Pure-Spec regular expression engine supporting compiled patterns, flags, lookarounds, backreferences, and search/replace callbacks.
 
-> Related guides: [Strings (`base:core`)](../core/README.md) · [Unicode (`base:unicode`)](../unicode/README.md) · [Symbol Guides (`DOCS.md`)](DOCS.md)
+## Choosing Between `Arex` and `ArexPattern`
 
----
+- **[Arex](Arex.spec)**: Convenient for one-off checks (`rContains`, `rEquals`, `rStartsWith`, `rFind`, `rReplaceFirst`, `rReplaceAll`) with configurable flags (`setFlags(flags: 'im')`), lookarounds (`enableLookaround`), and backreferences (`enableBackreference`).
+- **[ArexPattern](ArexPattern.spec)**: Precompile a pattern once with `ArexPattern:compile(...)`, check `hasError()`, and reuse synchronous matchers (`rContainsSync`, `rEqualsSync`, `rFindSync`) inside tight loops.
 
-## Key Types
+## Example
 
-- [`Arex`](Arex.spec) — Regex matcher and compiler (`rCompile`, `rContains`, `rEquals`, `setFlags`, `enableLookaround`, `enableBackreference`).
-- [`ArexPattern`](ArexPattern.spec) — Precompiled reusable regex pattern.
-- [`RegexError`](RegexError.spec) — Typed compilation and execution error enum.
+```spec
+merge [[String]] is using: [
+	['base', 'regex', [Arex, ArexPattern]]
+];
+
+local ArexPattern is pat: ArexPattern:compile(pattern: '[a-z]+-[0-9]+');
+if({ !pat:hasError() }, {
+	pat:rContainsSync(input: 'build-123', result: local Function(Boolean is matched, Int is start, Int is end){
+		# matched = true, start = 0, end = 9
+	});
+});
+```

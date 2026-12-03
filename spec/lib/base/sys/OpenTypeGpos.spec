@@ -86,10 +86,12 @@ Class is OpenTypeGpos{
 		subXAdvOff1s: Array();
 	}
 
+	## Initializes a new [OpenTypeGpos] instance.
 	replace Function is init(){
 		:reset();
 	}
 
+	## Destroys native/backing storage owned by this instance.
 	Function is destroy(){
 		if({ asciiKernPtr != 0 }, {
 			Mem:free(ptr: asciiKernPtr);

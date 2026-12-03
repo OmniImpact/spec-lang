@@ -28,6 +28,7 @@ Class of Node is GridFlex{
 	local Array of Int is dividerLeftIdx: Array();
 	local Array of Int is dividerRightIdx: Array();
 
+	## Initializes a new [GridFlex] instance with [axis], [panels].
 	replace Function is init(
 		Axis is axis: Axis:HORIZONTAL,
 		Array of GridFlexPanel is panels: Array(),
@@ -45,12 +46,14 @@ Class of Node is GridFlex{
 		});
 	}
 
+	## Executes add panel with [panel].
 	Function is addPanel(GridFlexPanel is panel){
 		panel:child:visible: panel:visible;
 		:panels:add(item: panel);
 		:addChild(child: panel:child);
 	}
 
+	## Sets panel visible using [index], [visible].
 	Function is setPanelVisible(Int is index, Boolean is visible){
 		if({ index < 0 || index >= :panels:length() }, { return; });
 		local GridFlexPanel is p: :panels:get(index: index);
@@ -134,6 +137,7 @@ Class of Node is GridFlex{
 		return sizes;
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Boolean is horiz: :axis == Axis:HORIZONTAL;
 		local Int is count: :panels:length();
@@ -156,6 +160,7 @@ Class of Node is GridFlex{
 		return Size(width: c:clampW(w: w), height: c:clampH(h: h));
 	}
 
+	## Arranges this node and its children inside [bounds].
 	replace Function is onArrange(Rect is bounds){
 		local Boolean is horiz: :axis == Axis:HORIZONTAL;
 		local Int is totalMain: if({ horiz }, { bounds:width }, { bounds:height });
@@ -192,6 +197,7 @@ Class of Node is GridFlex{
 		});
 	}
 
+	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
 		local Boolean is horiz: :axis == Axis:HORIZONTAL;
 		local Int is sp: :spacingPx();
@@ -228,6 +234,7 @@ Class of Node is GridFlex{
 		return -1;
 	}
 
+	## Processes input [ev] and returns `true` if handled.
 	replace Function of Boolean is onEvent(InputEvent is ev){
 		if({ !:visible }, { return false; });
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);

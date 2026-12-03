@@ -7,6 +7,7 @@ Class is ReadOnly of T{
 
 	local T is value;
 
+	## Initializes a new [ReadOnly] instance with [value].
 	replace Function is init(T is value){
 		:value: value;
 	}

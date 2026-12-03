@@ -48,6 +48,7 @@ Class is BinaryReader{
 		return r;
 	}
 
+	## Executes init from string with [data].
 	Function is initFromString(String is data){
 		:dispose();
 		:sourceStr: data;
@@ -62,6 +63,7 @@ Class is BinaryReader{
 		:pos: 0;
 	}
 
+	## Executes init from bytes with [bytes].
 	Function is initFromBytes(Array of Int is bytes){
 		:dispose();
 		local Int is count: bytes:length();
@@ -411,7 +413,7 @@ Class is BinaryReader{
 		return Result:Ok(value: m);
 	}
 
-	## Reads any tagged Spec value (`null`, `Boolean`, `Int`, `Float`, `String`, `Array`, `Map`, `BinaryCodable`, or introspected class).
+	## Reads any tagged Spec value (`null`, `Boolean`, `Int`, `Float`, [String], [Array], [Map], [BinaryCodable], or introspected class).
 	Function of Result of Any to BinaryError is readAny(){
 		:clearError();
 		local Any is val: :rawAny();
@@ -436,48 +438,56 @@ Class is BinaryReader{
 		return if({ :hasErr }, { default }, { v });
 	}
 
+	## Performs read bool or ([default]), returning `true` on success.
 	Function of Boolean is readBoolOr(Boolean is default: false){
 		:clearError();
 		local Int is v: :rawByte();
 		return if({ :hasErr }, { default }, { v != 0 });
 	}
 
+	## Computes/returns read i32 or (`Int`) from [default].
 	Function of Int is readI32Or(Int is default: 0){
 		:clearError();
 		local Int is v: :rawI32();
 		return if({ :hasErr }, { default }, { v });
 	}
 
+	## Computes/returns read i64 or (`Int`) from [default].
 	Function of Int is readI64Or(Int is default: 0){
 		:clearError();
 		local Int is v: :rawI64();
 		return if({ :hasErr }, { default }, { v });
 	}
 
+	## Computes/returns read u varint or (`Int`) from [default].
 	Function of Int is readUVarintOr(Int is default: 0){
 		:clearError();
 		local Int is v: :rawUVarint();
 		return if({ :hasErr }, { default }, { v });
 	}
 
+	## Computes/returns read varint or (`Int`) from [default].
 	Function of Int is readVarintOr(Int is default: 0){
 		:clearError();
 		local Int is v: :rawVarint();
 		return if({ :hasErr }, { default }, { v });
 	}
 
+	## Computes/returns read float or (`Float`) from [default].
 	Function of Float is readFloatOr(Float is default: 0.0){
 		:clearError();
 		local Int is bits: :rawI64();
 		return if({ :hasErr }, { default }, { Mem:bitsToFloat(bits: bits) });
 	}
 
+	## Computes/returns read string or (`String`) from [default].
 	Function of String is readStringOr(String is default: ''){
 		:clearError();
 		local String is s: :rawString();
 		return if({ :hasErr }, { default }, { s });
 	}
 
+	## Computes/returns read header or (`Int`) from [expectedMagic], [default].
 	Function of Int is readHeaderOr(String is expectedMagic: 'SPCB', Int is default: 0){
 		:clearError();
 		local Int is mLen: expectedMagic:byteLength();
@@ -492,6 +502,7 @@ Class is BinaryReader{
 		return if({ :hasErr }, { default }, { ver });
 	}
 
+	## Computes/returns read array or (`Array of Any`).
 	Function of Array of Any is readArrayOr(){
 		:clearError();
 		local Int is tag: :rawByte();
@@ -504,6 +515,7 @@ Class is BinaryReader{
 		return if({ :hasErr }, { Array() }, { arr });
 	}
 
+	## Computes/returns read map or (`Map of Any to Any`).
 	Function of Map of Any to Any is readMapOr(){
 		:clearError();
 		local Int is tag: :rawByte();
@@ -516,6 +528,7 @@ Class is BinaryReader{
 		return if({ :hasErr }, { Map() }, { m });
 	}
 
+	## Computes/returns read any or (`Any`).
 	Function of Any is readAnyOr(){
 		:clearError();
 		local Any is val: :rawAny();

@@ -21,6 +21,7 @@ Class is DragDropState{
 	Rect is dropBounds: Rect();
 	Function is activeDropHandler: local Function(String is _payload){};
 
+	## Executes begin drag with [payload], [label], [x], [y].
 	Function is beginDrag(String is payload, String is label, Int is x, Int is y){
 		:active: true;
 		:payload: payload;
@@ -32,12 +33,14 @@ Class is DragDropState{
 		:activeDropHandler: local Function(String is _payload){};
 	}
 
+	## Sets drop target using [accepted], [bounds], [handler].
 	Function is setDropTarget(Boolean is accepted, Rect is bounds, Function is handler){
 		:dropAccepted: accepted;
 		:dropBounds: bounds;
 		:activeDropHandler: handler;
 	}
 
+	## Executes update pointer with [x], [y].
 	Function is updatePointer(Int is x, Int is y){
 		:ptrX: x;
 		:ptrY: y;
@@ -48,6 +51,7 @@ Class is DragDropState{
 		});
 	}
 
+	## Executes finish drag.
 	Function is finishDrag(){
 		if({ :active && :dropAccepted }, {
 			local Function is cb: :activeDropHandler;
@@ -61,6 +65,7 @@ Class is DragDropState{
 		:activeDropHandler: local Function(String is _payload){};
 	}
 
+	## Executes paint overlay with [ctx], [theme], [scale], [winW], ....
 	Function is paintOverlay(DrawContext is ctx, Theme is theme, Scale is scale, Int is winW: 0, Int is winH: 0){
 		if({ !:active || :label == '' || :ptrX < 0 || :ptrY < 0 }, { return; });
 		local Float is uiSf: theme:sizes:uiScaleFactor;

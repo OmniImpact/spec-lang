@@ -22,6 +22,7 @@ Class of Node is ProgressBar{
 	local Float is animPhase: 0.0;
 	local Int is lastTickMs: 0;
 
+	## Initializes a new [ProgressBar] instance with [value], [showPercent], [showLabel], [label], ....
 	replace Function is init(
 		Float is value: 0.0,
 		Boolean is showPercent: false,
@@ -52,11 +53,13 @@ Class of Node is ProgressBar{
 		return v;
 	}
 
+	## Sets value using [next].
 	Function is setValue(Float is next){
 		:value: :clamp01(v: next);
 		:anim:offsetX:animateTo(target: :value, durationMs: 160);
 	}
 
+	## Sets indeterminate using [next].
 	Function is setIndeterminate(Boolean is next){
 		if({ :indeterminate != next }, {
 			:indeterminate: next;
@@ -64,6 +67,7 @@ Class of Node is ProgressBar{
 		});
 	}
 
+	## Advances active animations to [nowMs], returning `true` while still animating.
 	replace Function of Boolean is stepAnimations(Int is nowMs){
 		local Boolean is baseActive: :anim:step(nowMs: nowMs);
 		if({ !:indeterminate }, { return baseActive; });
@@ -78,6 +82,7 @@ Class of Node is ProgressBar{
 		return true;
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Int is maxPx: if({ :maxWidthPt > 0.0 }, { :px(pt: :maxWidthPt * uiSf) }, { c:maxW });
@@ -95,6 +100,7 @@ Class of Node is ProgressBar{
 		return Size(width: c:clampW(w: w), height: c:clampH(h: h));
 	}
 
+	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Float is sf: :activeScale:factor * uiSf;

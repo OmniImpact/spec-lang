@@ -1,5 +1,5 @@
 #! Package base:sys:thread
-#! Thread-safe per-thread stack of active `ThreadScope` addresses.
+#! Thread-safe per-thread stack of active [ThreadScope] addresses.
 
 Class is ThreadScopeRegistry{
 	replace [String] is namespace: ['base', 'sys', 'thread'];
@@ -13,12 +13,14 @@ Class is ThreadScopeRegistry{
 	local Array of Int is threadIds: Array();
 	local Array of Int is scopeAddrs: Array();
 
+	## Initializes a new [ThreadScopeRegistry] instance.
 	replace Function is init(){
 		:mutex: Thread:mutexCreate();
 		:threadIds: Array();
 		:scopeAddrs: Array();
 	}
 
+	## Executes push with [tid], [scopeAddr].
 	Function is push(Int is tid, Int is scopeAddr){
 		Thread:mutexLock(handle: :mutex);
 		:threadIds:add(item: tid);
@@ -26,6 +28,7 @@ Class is ThreadScopeRegistry{
 		Thread:mutexUnlock(handle: :mutex);
 	}
 
+	## Executes pop with [tid].
 	Function is pop(Int is tid){
 		Thread:mutexLock(handle: :mutex);
 		local Int is i: :threadIds:length() - 1;
@@ -41,6 +44,7 @@ Class is ThreadScopeRegistry{
 		Thread:mutexUnlock(handle: :mutex);
 	}
 
+	## Computes/returns current (`Int`).
 	Function of Int is current(){
 		local Int is tid: Thread:currentId();
 		local Int is found: 0;

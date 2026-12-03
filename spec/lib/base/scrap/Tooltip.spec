@@ -18,6 +18,7 @@ Class of Node is Tooltip{
 	local String is closingText: '';
 	local Any is targetRef: Mem:addrToObj(addr: 0);
 
+	## Initializes a new [Tooltip] instance.
 	replace Function is init(){
 		:pointerTransparent: true;
 	}
@@ -27,10 +28,12 @@ Class of Node is Tooltip{
 		:targetRef: Mem:addrToObj(addr: Mem:objToAddr(obj: root));
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		return Size(width: 0, height: 0);
 	}
 
+	## Handles the handle event callback with [ev].
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 		if({ pe:kind == 1 }, {
@@ -62,6 +65,7 @@ Class of Node is Tooltip{
 		return false;
 	}
 
+	## Executes paint overlay with [ctx].
 	replace Function is paintOverlay(DrawContext is ctx){
 		local String is text: if({ :activeText != '' }, { :activeText }, { :closingText });
 		if({ !:visible || text == '' || :ptrX < 0 || :ptrY < 0 }, { return; });

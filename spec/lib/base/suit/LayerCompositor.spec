@@ -21,6 +21,7 @@ Class is LayerCompositor{
 	local Boolean is lastVkVis: false;
 	local Boolean is lastOvVis: false;
 
+	## Initializes a new [LayerCompositor] instance.
 	replace Function is init(){
 		:uiLayer: LayerBuffer(transparent: false);
 		:vulkanLayer: LayerBuffer(visible: false, transparent: false);

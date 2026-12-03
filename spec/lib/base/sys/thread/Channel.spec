@@ -23,6 +23,7 @@ Class is Channel of T{
 	local Int is notEmpty: 0;
 	local Int is notFull: 0;
 
+	## Initializes a new [Channel] instance with [maxCap].
 	replace Function is init(Int is maxCap: 0){
 		:buf: Array();
 		:maxCapacity: if({ maxCap > 0 }, { maxCap }, { 0 });
@@ -183,6 +184,7 @@ Class is Channel of T{
 		});
 	}
 
+	## Destroys native/backing storage owned by this instance.
 	Function is destroy(){
 		if({ :notEmpty != 0 }, {
 			Thread:condDestroy(handle: :notEmpty);

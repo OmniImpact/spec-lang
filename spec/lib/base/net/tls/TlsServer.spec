@@ -17,6 +17,7 @@ Class is TlsServer{
 	local Array of Int is ed25519Seed: Array();
 	local Boolean is running: false;
 
+	## Initializes a new [TlsServer] instance.
 	replace Function is init(){
 		:listener: Socket:init();
 		:certChain: Array();
@@ -53,10 +54,12 @@ Class is TlsServer{
 		return true;
 	}
 
+	## Computes/returns local port (`Int`).
 	Function of Int is localPort(){
 		return :listener:localPort();
 	}
 
+	## Performs poll ([timeoutMs]), returning `true` on success.
 	Function of Boolean is poll(Int is timeoutMs: 0){
 		return :listener:poll(mode: 1, timeoutMs: timeoutMs);
 	}
@@ -72,11 +75,13 @@ Class is TlsServer{
 		return sess;
 	}
 
+	## Executes close.
 	Function is close(){
 		:running: false;
 		:listener:close();
 	}
 
+	## Returns `true` when is open.
 	Function of Boolean is isOpen(){
 		return :running && :listener:isOpen();
 	}

@@ -13,6 +13,7 @@ Class of Node is Flow{
 	Float is mainGapPt: 6.0;
 	Float is crossGapPt: 6.0;
 
+	## Initializes a new [Flow] instance with [axis], [children].
 	replace Function is init(
 		Axis is axis: Axis:HORIZONTAL,
 		Array of Node is children: Array(),
@@ -29,6 +30,7 @@ Class of Node is Flow{
 		});
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Boolean is horiz: :axis == Axis:HORIZONTAL;
 		local Int is count: :children:length();
@@ -72,6 +74,7 @@ Class of Node is Flow{
 		return Size(width: c:clampW(w: w), height: c:clampH(h: h));
 	}
 
+	## Arranges this node and its children inside [bounds].
 	replace Function is onArrange(Rect is bounds){
 		local Boolean is horiz: :axis == Axis:HORIZONTAL;
 		local Int is count: :children:length();

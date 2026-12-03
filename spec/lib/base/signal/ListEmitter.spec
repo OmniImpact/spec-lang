@@ -12,6 +12,7 @@ Class of Emitter is ListEmitter of T{
 	[T] is listValue: [];
 	Array of [T] is replayBuffer: Array();
 
+	## Initializes a new [ListEmitter] instance with [initial], [replay].
 	replace Function is init([T] is initial: [], Int is replay: 1){
 		initEmitter(replay: replay);
 		:listValue: initial;
@@ -38,6 +39,7 @@ Class of Emitter is ListEmitter of T{
 		notifyCollectors(value: value);
 	}
 
+	## Executes replay into with [collector].
 	replace Function is replayInto(Collector is collector){
 		local Int is i: 0;
 		while({ i < replayBuffer:length() }, {

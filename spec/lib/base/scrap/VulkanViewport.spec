@@ -1,5 +1,5 @@
 #! Package base:scrap
-#! Embedded offscreen Vulkan 3D viewport widget (`Node`) with transparent background and optional sphere-in-cube scene.
+#! Embedded offscreen Vulkan 3D viewport widget ([Node]) with transparent background and optional sphere-in-cube scene.
 
 Class of Node is VulkanViewport{
 	replace [String] is namespace: ['base', 'scrap'];
@@ -34,6 +34,7 @@ Class of Node is VulkanViewport{
 	local Float is rotX: 0.35;
 	local Int is lastTickMs: 0;
 
+	## Initializes a new [VulkanViewport] instance with [widthPt], [heightPt], [sphereInCube], [sphereColor].
 	replace Function is init(
 		Float is widthPt: 180.0,
 		Float is heightPt: 180.0,
@@ -163,6 +164,7 @@ Class of Node is VulkanViewport{
 		:vkReady: true;
 	}
 
+	## Advances active animations to [nowMs], returning `true` while still animating.
 	replace Function of Boolean is stepAnimations(Int is nowMs){
 		if({ !:visible || :sphereInCube }, { return false; });
 		if({ :lastTickMs > 0 }, {
@@ -177,6 +179,7 @@ Class of Node is VulkanViewport{
 		return true;
 	}
 
+	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Int is w: :px(pt: :widthPt * uiSf);
@@ -184,6 +187,7 @@ Class of Node is VulkanViewport{
 		return Size(width: c:clampW(w: w), height: c:clampH(h: h));
 	}
 
+	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
 		if({ :bounds:width <= 0 || :bounds:height <= 0 }, { return; });
 		:ensureVulkan(w: :bounds:width, h: :bounds:height);
@@ -254,6 +258,7 @@ Class of Node is VulkanViewport{
 		});
 	}
 
+	## Destroys native/backing storage owned by this instance.
 	Function is destroy(){
 		:dispose();
 	}

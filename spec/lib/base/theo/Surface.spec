@@ -16,6 +16,7 @@ Class of Widget is Surface{
 	Int is padX: 0;
 	Int is padY: 0;
 
+	## Initializes a new [Surface] instance with [child].
 	replace Function is init(
 		Widget is child: Widget(),
 		TheoColor is background: TheoColor:none(),
@@ -34,16 +35,19 @@ Class of Widget is Surface{
 		:padY: padY;
 	}
 
+	## Applies [theme] styling tokens to this node and its subtree.
 	replace Function is applyTheme(TheoTheme is theme){
 		:activeTheme: theme;
 		child:applyTheme(theme: theme);
 	}
 
+	## Executes bind dirty with [cb].
 	replace Function is bindDirty(Function is cb){
 		:dirtyListeners: Array([cb]);
 		child:bindDirty(cb: cb);
 	}
 
+	## Computes/returns measure width (`Int`) from [maxW].
 	replace Function of Int is measureWidth(Int is maxW){
 		local Int is w: width;
 		if({ w <= 0 }, {
@@ -54,6 +58,7 @@ Class of Widget is Surface{
 		return w;
 	}
 
+	## Computes/returns measure height (`Int`) from [maxW], [maxH].
 	replace Function of Int is measureHeight(Int is maxW, Int is maxH){
 		local Int is h: height;
 		if({ h <= 0 }, {
@@ -66,6 +71,7 @@ Class of Widget is Surface{
 		return h;
 	}
 
+	## Executes layout with [x], [y], [w], [h].
 	replace Function is layout(Int is x, Int is y, Int is w, Int is h){
 		:boxX: x;
 		:boxY: y;
@@ -78,6 +84,7 @@ Class of Widget is Surface{
 		child:layout(x: x + padX, y: y + padY, w: innerW, h: innerH);
 	}
 
+	## Executes paint with [buf], [renderer].
 	replace Function is paint(TheoBuffer is buf, TheoRenderer is renderer){
 		if({ boxW <= 0 || boxH <= 0 }, { return; });
 		local TheoColor is effBg: if({ background:isSet() }, { background }, { activeTheme:surfaceBg });
@@ -86,14 +93,18 @@ Class of Widget is Surface{
 		child:paint(buf: buf, renderer: renderer);
 	}
 
+	## Performs handle key ([event]), returning `true` on success.
 	replace Function of Boolean is handleKey(KeyEvent is event){ child:handleKey(event: event) }
 
+	## Performs handle mouse ([event]), returning `true` on success.
 	replace Function of Boolean is handleMouse(MouseEvent is event){ child:handleMouse(event: event) }
 
+	## Executes collect focus with [targets], [owners].
 	replace Function is collectFocus(Array of FocusTarget is targets, Array of Widget is owners){
 		child:collectFocus(targets: targets, owners: owners);
 	}
 
+	## Releases native/retained resources owned by this instance.
 	replace Function is dispose(){
 		disposeBindings();
 		child:dispose();

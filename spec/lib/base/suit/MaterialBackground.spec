@@ -18,6 +18,7 @@ Class is MaterialBackground{
 	Float is smooth: 0.5;
 	Boolean is inheritFill: false;
 
+	## Initializes a new [MaterialBackground] instance with [fill].
 	replace Function is init(
 		FillStyle is fill: SolidFill(colorA: Color(r: 238, g: 238, b: 238, a: 255)),
 		MaterialBlendMode is blendMode: MaterialBlendMode:NONE,
