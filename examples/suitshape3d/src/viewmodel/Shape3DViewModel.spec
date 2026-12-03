@@ -13,6 +13,7 @@ Class is Shape3DViewModel{
 	Shape3DModel is model: Shape3DModel();
 	BoolEmitter is running: BoolEmitter(initial: true);
 	BoolEmitter is aboutOpen: BoolEmitter(initial: false);
+	IntEmitter is targetFps: IntEmitter(initial: 60);
 	IntEmitter is speedPercent: IntEmitter(initial: 100);
 	TextEmitter is fpsText: TextEmitter(initial: 'FPS: --');
 	Int is windowWidth: 800;
@@ -23,6 +24,10 @@ Class is Shape3DViewModel{
 	local Float is emaFps: 0.0;
 
 	Function of String is versionLabel(){ :model:appName . ' v' . :model:version }
+
+	Function is setTargetFps(Int is fps){
+		:targetFps:emit(value: fps);
+	}
 
 	Function is setSpeedPercent(Int is pct){
 		:speedPercent:emit(value: pct);

@@ -33,6 +33,7 @@ Class is SuitApp{
 	Boolean is decorated: true;
 	Boolean is useVulkan: false;
 	String is iconSvg: '';
+	Int is targetFps: 0;
 
 	LayerCompositor is compositor: LayerCompositor();
 	InputQueue is inputQueue: InputQueue();
@@ -74,6 +75,7 @@ Class is SuitApp{
 		Boolean is decorated: true,
 		Boolean is useVulkan: false,
 		String is iconSvg: '',
+		Int is targetFps: 0,
 		Boolean is interceptClose: false,
 		Function of Boolean is onCloseRequest: local Function of Boolean(){ true }
 	){
@@ -90,6 +92,7 @@ Class is SuitApp{
 		:decorated: decorated;
 		:useVulkan: useVulkan;
 		:iconSvg: iconSvg;
+		:targetFps: targetFps;
 		:interceptClose: interceptClose;
 		:onCloseRequest: onCloseRequest;
 		:compositor: LayerCompositor();
@@ -119,6 +122,13 @@ Class is SuitApp{
 	Function is requestUiRedraw(){
 		:stateLock:lock();
 		:uiDirty: true;
+		:stateLock:unlock();
+	}
+
+	## Sets the target UI framerate cap (`0` = unlocked).
+	Function is setTargetFps(Int is fps){
+		:stateLock:lock();
+		:targetFps: if({ fps > 0 }, { fps }, { 0 });
 		:stateLock:unlock();
 	}
 
@@ -246,8 +256,13 @@ Class is SuitApp{
 				:stateLock:lock();
 				:uiRenderUs: elapsedUs;
 				:uiRenderGen: gen;
+				local Int is capFps: :targetFps;
 				if({ animating }, { :uiDirty: true; });
 				:stateLock:unlock();
+				if({ animating && capFps > 0 }, {
+					local Int is sleepUs: (1000000 / capFps) - elapsedUs;
+					if({ sleepUs > 500 }, { Time:sleepUs(us: sleepUs); });
+				});
 			}, {
 				Time:sleepMs(ms: 4);
 			});

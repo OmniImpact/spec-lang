@@ -23,7 +23,8 @@ Class is Shape3DView{
 			width: vm:windowWidth,
 			height: vm:windowHeight,
 			minWidth: 480,
-			minHeight: 360
+			minHeight: 360,
+			targetFps: vm:targetFps:current()
 		);
 
 		local VulkanViewport is viewport: VulkanViewport(
@@ -32,6 +33,10 @@ Class is Shape3DView{
 			speedMult: (vm:speedPercent:current() as Float) / 100.0,
 			tooltip: 'Spinning Vulkan 3D cube'
 		);
+
+		local MenuEntry is fps30: MenuEntry(label: '30', kind: MenuEntryKind:RADIO, checked: false, onSelect: { vm:setTargetFps(fps: 30); });
+		local MenuEntry is fps60: MenuEntry(label: '60', kind: MenuEntryKind:RADIO, checked: true, onSelect: { vm:setTargetFps(fps: 60); });
+		local MenuEntry is fpsUnlocked: MenuEntry(label: 'Unlocked', kind: MenuEntryKind:RADIO, checked: false, onSelect: { vm:setTargetFps(fps: 0); });
 
 		local MenuEntry is speed50: MenuEntry(label: '0.5x', kind: MenuEntryKind:RADIO, checked: false, onSelect: { vm:setSpeedPercent(pct: 50); });
 		local MenuEntry is speed100: MenuEntry(label: '1.0x', kind: MenuEntryKind:RADIO, checked: true, onSelect: { vm:setSpeedPercent(pct: 100); });
@@ -42,6 +47,7 @@ Class is Shape3DView{
 				MenuEntry(label: 'Quit', shortcut: 'Ctrl+Q', onSelect: { vm:requestQuit(); })
 			])),
 			MenuEntry(label: 'Config', shortcut: 'Alt+C', children: Array([
+				MenuEntry(label: 'Framerate', children: Array([fps30, fps60, fpsUnlocked])),
 				MenuEntry(label: 'Rotation Speed', children: Array([speed50, speed100, speed200]))
 			])),
 			MenuEntry(label: 'Help', shortcut: 'Alt+H', children: Array([
@@ -57,10 +63,19 @@ Class is Shape3DView{
 		);
 
 		# Reactive bindings from ViewModel Emitters -> View widgets
-		vm:running:collect(onEmit: local Function(Boolean is active){
-			if({ !active }, { app:stop(); });
+		vm:running:collect(onEmit: {
+			if({ !vm:running:current() }, { app:stop(); });
 		});
-		vm:speedPercent:collect(onEmit: local Function(Int is pct){
+		vm:targetFps:collect(onEmit: {
+			local Int is fps: vm:targetFps:current();
+			app:setTargetFps(fps: fps);
+			fps30:checked: (fps == 30);
+			fps60:checked: (fps == 60);
+			fpsUnlocked:checked: (fps == 0);
+			app:requestUiRedraw();
+		});
+		vm:speedPercent:collect(onEmit: {
+			local Int is pct: vm:speedPercent:current();
 			viewport:speedMult: (pct as Float) / 100.0;
 			speed50:checked: (pct == 50);
 			speed100:checked: (pct == 100);
