@@ -230,7 +230,8 @@ Class is LazySample{
 		return Array([b, b + 1, b + 2]);
 	});
 
-	replace Function is init(:seed){
+	replace Function is init(Int is seed){
+		:seed: seed;
 		:counter: LazyCounter:init();
 	}
 

@@ -1918,7 +1918,7 @@ Class is TypeChecker{
 			});
 			local Boolean is isMethodGenericParam: methodTypeParam != '' && (pTF == methodTypeParam || pTF == 'Function:' . methodTypeParam);
 			local Boolean is isUngroundedExternalGeneric: isMethodGenericParam || (recvTypeArgs:length() == 0 && recvCls:name != :currentClassName && :strListHas(xs: recvTypeParams, target: pTF));
-			if({ pT != :names:selfFieldMarker() && pTF != Primitive:ANY:value() && pTF != '' && !isUngroundedExternalGeneric }, {
+			if({ pTF != Primitive:ANY:value() && pTF != '' && !isUngroundedExternalGeneric }, {
 				local Expression is matchedValue: Expression:Unknown;
 				local Boolean is found: false;
 				local Int is ai: 0;
@@ -2301,7 +2301,7 @@ Class is TypeChecker{
 	}
 
 	Function of Boolean is isUnboundTypeIdent(String is tp, ClassInfo is cls){
-		if({ tp == '' || tp == :names:selfFieldMarker() || :isPrimitive(t: tp) || :registeredClasses:has(key: tp) || :allEnumNames:has(key: tp) }, {
+		if({ tp == '' || :isPrimitive(t: tp) || :registeredClasses:has(key: tp) || :allEnumNames:has(key: tp) }, {
 			return false;
 		});
 		if({ :strListHas(xs: cls:typeParams, target: tp) }, {
@@ -3006,7 +3006,7 @@ Class is TypeChecker{
 									while([Int is gpi: 0], { gpi < g:params:length() && !nonConcrete }, {
 										local Parameter is pp: g:params:get(index: gpi);
 										local String is pt: pp:paramType:name;
-										if({ pt == '' || pt == Primitive:ANY:value() || pt == :names:selfFieldMarker() || (sharesArity && :strListHas(xs: c:typeParams, target: pt)) }, {
+										if({ pt == '' || pt == Primitive:ANY:value() || (sharesArity && :strListHas(xs: c:typeParams, target: pt)) }, {
 											nonConcrete: true;
 										});
 										gpi++;
@@ -3331,7 +3331,7 @@ Class is TypeChecker{
 		if({ :registeredClasses:has(key: t:name) && !:classHasAccess(className: :currentClassName, targetName: t:name) }, {
 			:addError(line: line, msg: '\'' . t:name . '\' is not imported by \'' . :currentClassName . '\'; add it to the using declaration (§I.6).');
 		}, {
-			if({ t:name != :names:selfFieldMarker() && !:isPrimitive(t: t:name) && !:registeredClasses:has(key: t:name) && !:allEnumNames:has(key: t:name) && !:strListHas(xs: :currentClassDef:typeParams, target: t:name) && !:currentMethodTypeParams:has(key: t:name) }, {
+			if({ !:isPrimitive(t: t:name) && !:registeredClasses:has(key: t:name) && !:allEnumNames:has(key: t:name) && !:strListHas(xs: :currentClassDef:typeParams, target: t:name) && !:currentMethodTypeParams:has(key: t:name) }, {
 				:addError(line: line, msg: 'Unknown or unimported type \'' . t:name . '\' in \'' . :currentClassName . '\'.');
 			});
 		});
@@ -5936,7 +5936,7 @@ Class is TypeChecker{
 			# the declaring class bakes in — it gates against the declaring
 			# class's imports exactly like a body expression.
 			if({ p:hasDefault }, {
-				local SemType is pExpSem: if({ p:paramType:name == :names:selfFieldMarker() }, { :fieldTypes:get(key: p:name, default: SemTypes:EMPTY) }, { :semTypeFromAst(t: p:paramType) });
+				local SemType is pExpSem: :semTypeFromAst(t: p:paramType);
 				:inferExpressionType(expr: p:defaultExpr, expected: pExpSem);
 			});
 		});
@@ -5951,10 +5951,6 @@ Class is TypeChecker{
 		local Int is mpi: 0;
 		while({ mpi < method:params:length() }, {
 			local Parameter is p: method:params:get(index: mpi);
-			if({ p:paramType:name == :names:selfFieldMarker() }, {
-				p:paramType: :fieldTypes:get(key: p:name, default: SemTypes:ANY):toAstType();
-				:unassignedFields:remove(key: p:name);
-			});
 			if({ p:hasDefault }, {
 				local SemType is pSem: :semTypeFromAst(t: p:paramType);
 				local SemType is defSem: p:defaultExpr:getSemType();
@@ -7306,24 +7302,14 @@ Class is TypeChecker{
 	}
 
 	## Pre-resolves cross-class-visible method signature annotations
-	## (self-field `:field` parameter types and `evaluate`/`iteration` Boolean
-	## return types) so all method signatures are immutable before parallel Pass 2.
+	## (`evaluate`/`iteration` Boolean return types) so all method signatures
+	## are immutable before parallel Pass 2.
 	local Function is resolveMethodSignaturePrepass([ClassInfo] is classes){
 		times(count: classes:length(), worker: local Function(Int is ci){
 			local ClassInfo is c: classes:get(index: ci);
-			local Map of String to String is cFields: Map();
-			local Map of String to String is fVis: Map();
-			:collectFieldsForPrepass(cls: c, out: cFields, visited: fVis);
 			times(count: c:members:length(), worker: local Function(Int is mi){
 				local Member is m: c:members:get(index: mi);
 				if({ m:kind == MemberKind:METHOD }, {
-					times(count: m:params:length(), worker: local Function(Int is mpi){
-						local Parameter is p: m:params:get(index: mpi);
-						if({ p:paramType:name == :names:selfFieldMarker() }, {
-							local String is ft: cFields:getString(key: p:name, default: Primitive:ANY:value());
-							p:paramType: :parseSemType(s: ft):toAstType();
-						});
-					});
 					local String is rType: :resolveReturnType(t: m:memberType);
 					if({ rType == '' || :isVoid(t: rType) }, {
 						if({ m:name == ContractMethod:EVALUATE:value() || m:name == ContractMethod:ITERATION:value() }, {
@@ -7331,23 +7317,6 @@ Class is TypeChecker{
 						});
 					});
 				});
-			});
-		});
-	}
-
-	local Function is collectFieldsForPrepass(ClassInfo is cls, Map of String to String is out, Map of String to String is visited){
-		if({ cls:name == '' || visited:has(key: cls:qualifiedName()) }, { return; });
-		visited:set(key: cls:qualifiedName(), value: 'true');
-		each(list: cls:baseClasses, action: local Function(String is bn){
-			local ClassInfo is p: :findClass(name: bn);
-			if({ p:name != '' }, {
-				:collectFieldsForPrepass(cls: p, out: out, visited: visited);
-			});
-		});
-		times(count: cls:members:length(), worker: local Function(Int is mi){
-			local Member is m: cls:members:get(index: mi);
-			if({ m:kind == MemberKind:FIELD && m:name != MetadataField:USING:value() && m:name != MetadataField:NAMESPACE:value() && m:name != MetadataField:CASTABLE:value() }, {
-				out:set(key: m:name, value: :formatVarTypeString(t: m:memberType));
 			});
 		});
 	}

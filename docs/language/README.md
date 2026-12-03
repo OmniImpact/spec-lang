@@ -247,7 +247,6 @@ Class is Issue{
 	}
 }
 ```
-*(Note: `:field` parameter shorthand `init(:line, :isWarning, :message)` is also accepted by the parser, though explicit typed parameters are preferred for clarity and SpecDoc.)*
 
 #### Anonymous Function Literals
 Functions can be passed inline as first-class expressions using keyword-based anonymous function syntax:

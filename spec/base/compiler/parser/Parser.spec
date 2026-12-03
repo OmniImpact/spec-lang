@@ -329,17 +329,32 @@ Class is Parser{
 		return args;
 	}
 
-	## Consumes formal parameter lists: `Type is name`, shorthand `name`
-	## (Any-typed), and `self: field` receiver fields.
+	## Consumes formal parameter lists: `Type is name` and shorthand `name`
+	## (Any-typed).
 	Function of [Parameter] is parseParams(){
 		local [Parameter] is params: [];
 		local Boolean is keepGoing: true;
 		while({ keepGoing && !:checkPunct(p: Punctuation:GROUP_CLOSE) && !:check(kind: TokenKind:EOF, value: '') }, {
-			# `:field` / `: field` declares a receiver field parameter.
-			if({ :peek():getValue() == ':' && :peekAhead(offset: 1):getTokenKind() == TokenKind:IDENTIFIER }, {
-				:advance();
-				local Token is fTok: :advance();
-				local Parameter is param: Parameter(name: fTok:getValue(), paramType: Type(name: :names:selfFieldMarker()));
+			# Shorthand: a bare identifier is an Any-typed parameter.
+			if({ :peekAhead(offset: 1):getValue() == Punctuation:SEPARATOR:value() || :peekAhead(offset: 1):getValue() == Punctuation:GROUP_CLOSE:value() }, {
+				local Token is pTok: :advance();
+				params:push(item: Parameter(name: pTok:getValue(), paramType: Type(name: :names:anyName())));
+				if({ :checkPunct(p: Punctuation:SEPARATOR) }, {
+					:advance();
+				}, {
+					keepGoing: false;
+				});
+			}, {
+				local Type is pType: :parseType();
+				:matchKeyword(kw: Keyword:IS);
+				local Boolean is isVar: false;
+				if({ :peek():getValue() == '*' }, {
+					:advance();
+					isVar: true;
+				});
+				local Token is pTok: :advance();
+				local Parameter is param: Parameter(name: pTok:getValue(), paramType: pType);
+				param:isVariadic: isVar;
 				if({ :checkPunct(p: Punctuation:DEFAULT) }, {
 					:advance();
 					param:setDefault(expr: :parseExpression());
@@ -349,38 +364,6 @@ Class is Parser{
 					:advance();
 				}, {
 					keepGoing: false;
-				});
-			}, {
-				# Shorthand: a bare identifier is an Any-typed parameter.
-				if({ :peekAhead(offset: 1):getValue() == Punctuation:SEPARATOR:value() || :peekAhead(offset: 1):getValue() == Punctuation:GROUP_CLOSE:value() }, {
-					local Token is pTok: :advance();
-					params:push(item: Parameter(name: pTok:getValue(), paramType: Type(name: :names:anyName())));
-					if({ :checkPunct(p: Punctuation:SEPARATOR) }, {
-						:advance();
-					}, {
-						keepGoing: false;
-					});
-				}, {
-					local Type is pType: :parseType();
-					:matchKeyword(kw: Keyword:IS);
-					local Boolean is isVar: false;
-					if({ :peek():getValue() == '*' }, {
-						:advance();
-						isVar: true;
-					});
-					local Token is pTok: :advance();
-					local Parameter is param: Parameter(name: pTok:getValue(), paramType: pType);
-					param:isVariadic: isVar;
-					if({ :checkPunct(p: Punctuation:DEFAULT) }, {
-						:advance();
-						param:setDefault(expr: :parseExpression());
-					});
-					params:push(item: param);
-					if({ :checkPunct(p: Punctuation:SEPARATOR) }, {
-						:advance();
-					}, {
-						keepGoing: false;
-					});
 				});
 			});
 		});
@@ -818,23 +801,13 @@ Class is Parser{
 		return m;
 	}
 
-	## Parses a method body, seeding the receiver-field assignments that
-	## `self: field` parameters imply.
+	## Parses a method body.
 	##
 	## @param params: The method's parameters.
 	## @return: The body statements.
 	local Function of [Statement] is parseMethodBody([Parameter] is params){
 		:matchPunct(p: Punctuation:BLOCK_OPEN);
 		local [Statement] is body: [];
-		times(count: params:length(), worker: local Function(Int is pi){
-			local Parameter is p: params:get(index: pi);
-			if({ p:paramType:name == :names:selfFieldMarker() }, {
-				local Expression is lhs: Expression:Path(segments: [:names:selfIdent(), p:name]);
-				local Expression is rhs: Expression:Ident(name: p:name);
-				local Statement is assignS: Statement:Assign(assignTarget: lhs, assignValue: rhs);
-				body:push(item: assignS);
-			});
-		});
 		while({ !:checkPunct(p: Punctuation:BLOCK_CLOSE) && !:check(kind: TokenKind:EOF, value: '') }, {
 			body:push(item: :parseStatement());
 		});

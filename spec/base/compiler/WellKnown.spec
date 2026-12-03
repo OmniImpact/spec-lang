@@ -51,11 +51,6 @@ Class is WellKnown{
 		return 'class';
 	}
 
-	## The receiver-field parameter marker type name.
-	Function of String is selfFieldMarker(){
-		return 'SELF_FIELD';
-	}
-
 	## The implicit receiver identifier.
 	Function of String is selfIdent(){
 		return ':';

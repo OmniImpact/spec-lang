@@ -153,8 +153,11 @@ Class is Issue{
 	String is message;
 	Boolean is isWarning;
 
-	## Constructor using self:field initialization shorthand
-	replace Function is init(:line, :isWarning, :message){
+	## Constructor initializing fields via `:` receiver shorthand
+	replace Function is init(Int is line, Boolean is isWarning, String is message){
+		:line: line;
+		:isWarning: isWarning;
+		:message: message;
 	}
 
 	Function of Int is getLine(){
