@@ -231,8 +231,8 @@ Function is logMessage(String is msg){
 }
 ```
 
-#### Property Initialization Shorthand (`self:field`)
-Constructors can initialize instance fields directly from parameter lists using the `self:field` parameter shorthand:
+#### Field Initialization in `init`
+Constructors declare typed parameters and assign fields using the `:` receiver shorthand (required when a parameter shadows a field name):
 
 ```spec
 Class is Issue{
@@ -240,11 +240,14 @@ Class is Issue{
 	Boolean is isWarning;
 	String is message;
 
-	## Constructor auto-assigns fields without manual assignment statements
-	replace Function is init(self:line, self:isWarning, self:message){
+	replace Function is init(Int is line, Boolean is isWarning, String is message){
+		:line: line;
+		:isWarning: isWarning;
+		:message: message;
 	}
 }
 ```
+*(Note: `:field` parameter shorthand `init(:line, :isWarning, :message)` is also accepted by the parser, though explicit typed parameters are preferred for clarity and SpecDoc.)*
 
 #### Anonymous Function Literals
 Functions can be passed inline as first-class expressions using keyword-based anonymous function syntax:

@@ -252,9 +252,9 @@ Class is SourceLocation{
 	## @param line: One-based line coordinate.
 	## @param col: One-based column coordinate.
 	replace Function is init(String is file, Int is line, Int is col){
-		self:file: file;
-		self:line: line;
-		self:col: col;
+		:file: file;
+		:line: line;
+		:col: col;
 	}
 
 	## Formats the location as a standardized coordinate string.
@@ -265,10 +265,10 @@ Class is SourceLocation{
 	## local String is s: loc:toString(); # Returns "Player.spec:42:15"
 	## ```
 	replace Function of String is toString(){
-		if({ self:file:length() > 0 }, {
-			return self:file . ":" . self:line . ":" . self:col;
+		if({ file:length() > 0 }, {
+			return file . ":" . (line as String) . ":" . (col as String);
 		});
-		return self:line . ":" . self:col;
+		return (line as String) . ":" . (col as String);
 	}
 }
 ```
