@@ -1,0 +1,27 @@
+#! Package base:sys:thread
+#! Immutable read-only sharing wrapper (`ReadOnly of T`) for pre-built values
+#! read concurrently across tasks without locking.
+
+Class is ReadOnly of T{
+	replace [String] is namespace: ['base', 'sys', 'thread'];
+
+	local T is value;
+
+	replace Function is init(T is value){
+		:value: value;
+	}
+
+	local Function is invokeAction(Function is action, T is val){
+		action(val);
+	}
+
+	## Returns the wrapped read-only value.
+	Function of T is get(){
+		return :value;
+	}
+
+	## Invokes [action] with the wrapped read-only value.
+	Function is with(Function is action){
+		:invokeAction(action: action, val: :value);
+	}
+}
