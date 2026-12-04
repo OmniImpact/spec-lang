@@ -37,7 +37,7 @@ Class of SpecUnitTest is TestSuitHelloWorld{
 
 	Function is testHeadlessAppRendersFrames(){
 		local Int is frames: SuitApp(title: AppConsts:APP_TITLE):setRoot(
-			root: ClickCounterView(vm: ClickCounterViewModel())
+			root: ClickCounterView:build(vm: ClickCounterViewModel())
 		):runHeadless(durationMs: 60);
 		Assert:isTrue(frames > 0);
 	}
