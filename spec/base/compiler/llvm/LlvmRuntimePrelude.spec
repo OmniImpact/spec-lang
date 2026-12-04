@@ -372,6 +372,27 @@ done:
 
 	Function of Str is emitMemIntrinsics(){
 		return '''
+@.str.mem_null = private unnamed_addr constant [27 x i8] c"null pointer passed to Mem\00"
+define internal void @__spec_mem_check_ptr(i64 %p) alwaysinline {
+  %z = icmp eq i64 %p, 0
+  br i1 %z, label %fail, label %ok
+fail:
+  call void @spec_panic(ptr @.str.mem_null)
+  unreachable
+ok:
+  ret void
+}
+define internal void @__spec_mem_check_ptr_nz(i64 %p, i64 %bytes) alwaysinline {
+  %gt = icmp sgt i64 %bytes, 0
+  %z = icmp eq i64 %p, 0
+  %bad = and i1 %gt, %z
+  br i1 %bad, label %fail, label %ok
+fail:
+  call void @spec_panic(ptr @.str.mem_null)
+  unreachable
+ok:
+  ret void
+}
 define internal i64 @__spec_mem_alloc(i64 %bytes) alwaysinline {
   %a = call i64 @Heap_allocMem(ptr null, i64 %bytes)
   ret i64 %a

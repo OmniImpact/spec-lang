@@ -38,6 +38,7 @@ Class is Arena{
 	}
 
 	Function of Int is allocObj(Int is arenaAddr, Int is size, Int is destroyFn){
+		if({ arenaAddr == 0 }, { return 0; });
 		local Int is rawTotal: 16 + if({ size > 0 }, { size }, { 8 });
 		local Int is total: ((rawTotal + 7) >> 3) << 3;
 		local Int is ch: Mem:loadI64(ptr: arenaAddr, byteOffset: 0);

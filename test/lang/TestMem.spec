@@ -107,4 +107,41 @@ Class of SpecUnitTest is TestMem{
 
 		Mem:free(ptr: cell);
 	}
+
+	## Null pointer passed to public Mem operations must panic cleanly instead of segfaulting.
+	Function is testNullPointerMemOpsPanicCleanly(){
+		Assert:runFails(
+			source: '''
+Class is NullLoadApp{
+	replace [[String]] is using: [['base', 'sys', as Mem()]];
+	replace Function is init(){
+		local Int is v: Mem:loadI64(ptr: 0, byteOffset: 0);
+	}
+}
+''',
+			expect: 'null pointer passed to Mem'
+		);
+		Assert:runFails(
+			source: '''
+Class is NullStoreApp{
+	replace [[String]] is using: [['base', 'sys', as Mem()]];
+	replace Function is init(){
+		Mem:storeI32(ptr: 0, byteOffset: 0, val: 7);
+	}
+}
+''',
+			expect: 'null pointer passed to Mem'
+		);
+		Assert:runFails(
+			source: '''
+Class is NullAtomicApp{
+	replace [[String]] is using: [['base', 'sys', as Mem()]];
+	replace Function is init(){
+		local Int is v: Mem:atomicLoadI64(addr: 0);
+	}
+}
+''',
+			expect: 'null pointer passed to Mem'
+		);
+	}
 }

@@ -5,7 +5,6 @@ Class of Node is Tooltip{
 	replace [String] is namespace: ['base', 'scrap'];
 
 	merge [[String]] is using: [
-		['base', 'sys', as Mem()],
 		['base', 'suit', InputEvent],
 		['base', 'fabric', DrawContext],
 		['base', 'suit', 'layout', [Node, Size, Constraints]],
@@ -16,7 +15,8 @@ Class of Node is Tooltip{
 	Int is ptrX: -1;
 	Int is ptrY: -1;
 	local String is closingText: '';
-	local Any is targetRef: Mem:scalarToAny(val: 0);
+	local Node is targetNode: Node();
+	local Boolean is hasTarget: false;
 
 	## Initializes a new [Tooltip] instance.
 	replace Function is init(){
@@ -25,7 +25,8 @@ Class of Node is Tooltip{
 
 	## Attaches the root [Node] to query for [tooltipAt].
 	Function is setTarget(Node is root){
-		:targetRef: Mem:addrToObj(addr: Mem:objToAddr(obj: root), default: root);
+		:targetNode: root;
+		:hasTarget: true;
 	}
 
 	## Measures the desired size of this node within [c].
@@ -39,9 +40,8 @@ Class of Node is Tooltip{
 		if({ pe:kind == 1 }, {
 			:ptrX: pe:x;
 			:ptrY: pe:y;
-			if({ Mem:objToAddr(obj: :targetRef) >= 4096 }, {
-				local Node is target: :targetRef as Node;
-				local String is nextText: target:tooltipAt(x: pe:x, y: pe:y);
+			if({ :hasTarget }, {
+				local String is nextText: :targetNode:tooltipAt(x: pe:x, y: pe:y);
 				if({ nextText != :activeText }, {
 					if({ nextText != '' }, {
 						if({ :activeText == '' }, {
@@ -87,10 +87,9 @@ Class of Node is Tooltip{
 		if({ by < 2 }, {
 			by: :ptrY + :px(pt: (:activeTheme:sizes:baseTextPt * 1.2) * uiSf);
 		});
-		if({ Mem:objToAddr(obj: :targetRef) >= 4096 }, {
-			local Node is target: :targetRef as Node;
-			local Int is winW: target:bounds:width;
-			local Int is winH: target:bounds:height;
+		if({ :hasTarget }, {
+			local Int is winW: :targetNode:bounds:width;
+			local Int is winH: :targetNode:bounds:height;
 			if({ winW > 0 && bx + bw > winW - 2 }, { bx: winW - bw - 2; });
 			if({ winH > 0 && by + bh > winH - 2 }, { by: winH - bh - 2; });
 			if({ bx < 2 }, { bx: 2; });

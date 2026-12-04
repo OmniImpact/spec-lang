@@ -119,6 +119,10 @@ Class of SpecUnitTest is TestSharedConcurrency{
 		Assert:areEqualInt(1, small:get(index: 0):yEnd);
 		Assert:areEqualInt(1, small:get(index: 1):yStart);
 		Assert:areEqualInt(2, small:get(index: 1):yEnd);
+
+		# Zero pixelsPtr returns empty strip array cleanly
+		local Array of RowSlice is empty: RowSlice:split(pixelsPtr: 0, strideW: 16, width: 16, height: 10, chunks: 4);
+		Assert:areEqualInt(0, empty:length());
 	}
 
 	## ParallelBatch:collect returns results in deterministic index order.

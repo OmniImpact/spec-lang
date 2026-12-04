@@ -63,8 +63,38 @@ Class of SysinternalCallLowerer is MemCallLowerer{
 		return b:castIfNeeded(val: raw, fromTy: fromTy, toTy: IrType:Ptr);
 	}
 
+	local Function of Boolean is isInternalMemCall(IrBuilder is b, CallData is call){
+		if({ call:bareProvider:endsWith(suffix: ':sysinternal:Mem') }, { return true; });
+		local Array of String is ns: b:currentClassInfo:namespaceSegments();
+		if({ ns:length() >= 2 && ns:get(index: 0) == 'base' && ns:get(index: 1) == 'sysinternal' }, { return true; });
+		local Boolean is isPathInternal: false;
+		match(on: call:target, when: [
+			Expression:Path: local Function([String] is segs){
+				local Int is n: segs:length();
+				if({ n >= 2 && segs:get(index: n - 1) == 'Mem' && segs:get(index: n - 2) == 'sysinternal' }, {
+					isPathInternal: true;
+				});
+			},
+			else: {}
+		]);
+		return isPathInternal;
+	}
+
+	local Function is emitCheckPtr(IrBuilder is b, Boolean is isInt, String is p){
+		if({ !isInt }, {
+			:emitSysCall(b: b, retType: IrType:Void, callee: '__spec_mem_check_ptr', argTypes: [IrType:I64], args: [p]);
+		});
+	}
+
+	local Function is emitCheckPtrNz(IrBuilder is b, Boolean is isInt, String is p, String is bytes){
+		if({ !isInt }, {
+			:emitSysCall(b: b, retType: IrType:Void, callee: '__spec_mem_check_ptr_nz', argTypes: [IrType:I64, IrType:I64], args: [p, bytes]);
+		});
+	}
+
 	replace Function of String is lower(IrBuilder is b, Expression is expr, CallData is call){
 		local String is res: '0';
+		local Boolean is isInt: :isInternalMemCall(b: b, call: call);
 		match(on: call:name, when: [
 			'init': { res: 'null'; },
 			'alloc': {
@@ -114,24 +144,31 @@ Class of SysinternalCallLowerer is MemCallLowerer{
 				local String is d: :lowerNamedArg(b: b, call: call, argName: 'dst', posIdx: 0, defVal: '0');
 				local String is s: :lowerNamedArg(b: b, call: call, argName: 'src', posIdx: 1, defVal: '0');
 				local String is n: :lowerNamedArg(b: b, call: call, argName: 'bytes', posIdx: 2, defVal: '0');
+				:emitCheckPtrNz(b: b, isInt: isInt, p: d, bytes: n);
+				:emitCheckPtrNz(b: b, isInt: isInt, p: s, bytes: n);
 				res: :emitSysCall(b: b, retType: IrType:Void, callee: '__spec_mem_copy', argTypes: [IrType:I64, IrType:I64, IrType:I64], args: [d, s, n]);
 			},
 			'move': {
 				local String is d: :lowerNamedArg(b: b, call: call, argName: 'dst', posIdx: 0, defVal: '0');
 				local String is s: :lowerNamedArg(b: b, call: call, argName: 'src', posIdx: 1, defVal: '0');
 				local String is n: :lowerNamedArg(b: b, call: call, argName: 'bytes', posIdx: 2, defVal: '0');
+				:emitCheckPtrNz(b: b, isInt: isInt, p: d, bytes: n);
+				:emitCheckPtrNz(b: b, isInt: isInt, p: s, bytes: n);
 				res: :emitSysCall(b: b, retType: IrType:Void, callee: '__spec_mem_move', argTypes: [IrType:I64, IrType:I64, IrType:I64], args: [d, s, n]);
 			},
 			'set': {
 				local String is d: :lowerNamedArg(b: b, call: call, argName: 'dst', posIdx: 0, defVal: '0');
 				local String is v: :lowerNamedArg(b: b, call: call, argName: 'byteVal', posIdx: 1, defVal: '0');
 				local String is n: :lowerNamedArg(b: b, call: call, argName: 'bytes', posIdx: 2, defVal: '0');
+				:emitCheckPtrNz(b: b, isInt: isInt, p: d, bytes: n);
 				res: :emitSysCall(b: b, retType: IrType:Void, callee: '__spec_mem_set', argTypes: [IrType:I64, IrType:I64, IrType:I64], args: [d, v, n]);
 			},
 			'cmp': {
 				local String is a: :lowerNamedArg(b: b, call: call, argName: 'a', posIdx: 0, defVal: '0');
 				local String is bArg: :lowerNamedArg(b: b, call: call, argName: 'b', posIdx: 1, defVal: '0');
 				local String is n: :lowerNamedArg(b: b, call: call, argName: 'bytes', posIdx: 2, defVal: '0');
+				:emitCheckPtrNz(b: b, isInt: isInt, p: a, bytes: n);
+				:emitCheckPtrNz(b: b, isInt: isInt, p: bArg, bytes: n);
 				res: :emitSysCall(b: b, retType: IrType:I64, callee: '__spec_mem_cmp', argTypes: [IrType:I64, IrType:I64, IrType:I64], args: [a, bArg, n]);
 			},
 			'cstrLen': {
@@ -141,44 +178,52 @@ Class of SysinternalCallLowerer is MemCallLowerer{
 			'loadI64': {
 				local String is p: :lowerNamedArg(b: b, call: call, argName: 'ptr', posIdx: 0, defVal: '0');
 				local String is off: :lowerNamedArg(b: b, call: call, argName: 'byteOffset', posIdx: 1, defVal: '0');
+				:emitCheckPtr(b: b, isInt: isInt, p: p);
 				res: :emitSysCall(b: b, retType: IrType:I64, callee: '__spec_mem_load_i64', argTypes: [IrType:I64, IrType:I64], args: [p, off]);
 			},
 			'storeI64': {
 				local String is p: :lowerNamedArg(b: b, call: call, argName: 'ptr', posIdx: 0, defVal: '0');
 				local String is off: :lowerNamedArg(b: b, call: call, argName: 'byteOffset', posIdx: 1, defVal: '0');
 				local String is v: :lowerNamedArg(b: b, call: call, argName: 'val', posIdx: 2, defVal: '0');
+				:emitCheckPtr(b: b, isInt: isInt, p: p);
 				res: :emitSysCall(b: b, retType: IrType:Void, callee: '__spec_mem_store_i64', argTypes: [IrType:I64, IrType:I64, IrType:I64], args: [p, off, v]);
 			},
 			'loadI32': {
 				local String is p: :lowerNamedArg(b: b, call: call, argName: 'ptr', posIdx: 0, defVal: '0');
 				local String is off: :lowerNamedArg(b: b, call: call, argName: 'byteOffset', posIdx: 1, defVal: '0');
+				:emitCheckPtr(b: b, isInt: isInt, p: p);
 				res: :emitSysCall(b: b, retType: IrType:I64, callee: '__spec_mem_load_i32', argTypes: [IrType:I64, IrType:I64], args: [p, off]);
 			},
 			'loadU32': {
 				local String is p: :lowerNamedArg(b: b, call: call, argName: 'ptr', posIdx: 0, defVal: '0');
 				local String is off: :lowerNamedArg(b: b, call: call, argName: 'byteOffset', posIdx: 1, defVal: '0');
+				:emitCheckPtr(b: b, isInt: isInt, p: p);
 				res: :emitSysCall(b: b, retType: IrType:I64, callee: '__spec_mem_load_u32', argTypes: [IrType:I64, IrType:I64], args: [p, off]);
 			},
 			'loadS32': {
 				local String is p: :lowerNamedArg(b: b, call: call, argName: 'ptr', posIdx: 0, defVal: '0');
 				local String is off: :lowerNamedArg(b: b, call: call, argName: 'byteOffset', posIdx: 1, defVal: '0');
+				:emitCheckPtr(b: b, isInt: isInt, p: p);
 				res: :emitSysCall(b: b, retType: IrType:I64, callee: '__spec_mem_load_s32', argTypes: [IrType:I64, IrType:I64], args: [p, off]);
 			},
 			'storeI32': {
 				local String is p: :lowerNamedArg(b: b, call: call, argName: 'ptr', posIdx: 0, defVal: '0');
 				local String is off: :lowerNamedArg(b: b, call: call, argName: 'byteOffset', posIdx: 1, defVal: '0');
 				local String is v: :lowerNamedArg(b: b, call: call, argName: 'val', posIdx: 2, defVal: '0');
+				:emitCheckPtr(b: b, isInt: isInt, p: p);
 				res: :emitSysCall(b: b, retType: IrType:Void, callee: '__spec_mem_store_i32', argTypes: [IrType:I64, IrType:I64, IrType:I64], args: [p, off, v]);
 			},
 			'loadByte': {
 				local String is p: :lowerNamedArg(b: b, call: call, argName: 'ptr', posIdx: 0, defVal: '0');
 				local String is off: :lowerNamedArg(b: b, call: call, argName: 'byteOffset', posIdx: 1, defVal: '0');
+				:emitCheckPtr(b: b, isInt: isInt, p: p);
 				res: :emitSysCall(b: b, retType: IrType:I64, callee: '__spec_mem_load_byte', argTypes: [IrType:I64, IrType:I64], args: [p, off]);
 			},
 			'storeByte': {
 				local String is p: :lowerNamedArg(b: b, call: call, argName: 'ptr', posIdx: 0, defVal: '0');
 				local String is off: :lowerNamedArg(b: b, call: call, argName: 'byteOffset', posIdx: 1, defVal: '0');
 				local String is v: :lowerNamedArg(b: b, call: call, argName: 'val', posIdx: 2, defVal: '0');
+				:emitCheckPtr(b: b, isInt: isInt, p: p);
 				res: :emitSysCall(b: b, retType: IrType:Void, callee: '__spec_mem_store_byte', argTypes: [IrType:I64, IrType:I64, IrType:I64], args: [p, off, v]);
 			},
 			'loadPtr': {
@@ -196,17 +241,20 @@ Class of SysinternalCallLowerer is MemCallLowerer{
 				local String is p: :lowerNamedArg(b: b, call: call, argName: 'ptr', posIdx: 0, defVal: '0');
 				local String is off: :lowerNamedArg(b: b, call: call, argName: 'byteOffset', posIdx: 1, defVal: '0');
 				local String is vp: :lowerArgAsPtr(b: b, call: call, argName: 'val', posIdx: 2);
+				:emitCheckPtr(b: b, isInt: isInt, p: p);
 				res: :emitSysCall(b: b, retType: IrType:Void, callee: '__spec_mem_store_ptr', argTypes: [IrType:I64, IrType:I64, IrType:Ptr], args: [p, off, vp]);
 			},
 			'loadF64': {
 				local String is p: :lowerNamedArg(b: b, call: call, argName: 'ptr', posIdx: 0, defVal: '0');
 				local String is off: :lowerNamedArg(b: b, call: call, argName: 'byteOffset', posIdx: 1, defVal: '0');
+				:emitCheckPtr(b: b, isInt: isInt, p: p);
 				res: :emitSysCall(b: b, retType: IrType:F64, callee: '__spec_mem_load_f64', argTypes: [IrType:I64, IrType:I64], args: [p, off]);
 			},
 			'storeF64': {
 				local String is p: :lowerNamedArg(b: b, call: call, argName: 'ptr', posIdx: 0, defVal: '0');
 				local String is off: :lowerNamedArg(b: b, call: call, argName: 'byteOffset', posIdx: 1, defVal: '0');
 				local String is v: :lowerNamedArg(b: b, call: call, argName: 'val', posIdx: 2, defVal: '0.0');
+				:emitCheckPtr(b: b, isInt: isInt, p: p);
 				res: :emitSysCall(b: b, retType: IrType:Void, callee: '__spec_mem_store_f64', argTypes: [IrType:I64, IrType:I64, IrType:F64], args: [p, off, v]);
 			},
 			'objToAddr': {
@@ -264,66 +312,83 @@ Class of SysinternalCallLowerer is MemCallLowerer{
 			},
 			'atomicLoadI32': {
 				local String is a: :lowerNamedArg(b: b, call: call, argName: 'addr', posIdx: 0, defVal: '0');
+				:emitCheckPtr(b: b, isInt: isInt, p: a);
 				res: :emitSysCall(b: b, retType: IrType:I64, callee: '__spec_mem_atomic_load_i32', argTypes: [IrType:I64], args: [a]);
 			},
 			'atomicStoreI32': {
 				local String is a: :lowerNamedArg(b: b, call: call, argName: 'addr', posIdx: 0, defVal: '0');
 				local String is v: :lowerNamedArg(b: b, call: call, argName: 'val', posIdx: 1, defVal: '0');
+				:emitCheckPtr(b: b, isInt: isInt, p: a);
 				res: :emitSysCall(b: b, retType: IrType:Void, callee: '__spec_mem_atomic_store_i32', argTypes: [IrType:I64, IrType:I64], args: [a, v]);
 			},
 			'atomicAddI32': {
 				local String is a: :lowerNamedArg(b: b, call: call, argName: 'addr', posIdx: 0, defVal: '0');
 				local String is d: :lowerNamedArg(b: b, call: call, argName: 'delta', posIdx: 1, defVal: '0');
+				:emitCheckPtr(b: b, isInt: isInt, p: a);
 				res: :emitSysCall(b: b, retType: IrType:I64, callee: '__spec_mem_atomic_add_i32', argTypes: [IrType:I64, IrType:I64], args: [a, d]);
 			},
 			'atomicSubI32': {
 				local String is a: :lowerNamedArg(b: b, call: call, argName: 'addr', posIdx: 0, defVal: '0');
 				local String is d: :lowerNamedArg(b: b, call: call, argName: 'delta', posIdx: 1, defVal: '0');
+				:emitCheckPtr(b: b, isInt: isInt, p: a);
 				res: :emitSysCall(b: b, retType: IrType:I64, callee: '__spec_mem_atomic_sub_i32', argTypes: [IrType:I64, IrType:I64], args: [a, d]);
 			},
 			'atomicLoadI64': {
 				local String is a: :lowerNamedArg(b: b, call: call, argName: 'addr', posIdx: 0, defVal: '0');
+				:emitCheckPtr(b: b, isInt: isInt, p: a);
 				res: :emitSysCall(b: b, retType: IrType:I64, callee: '__spec_mem_atomic_load_i64', argTypes: [IrType:I64], args: [a]);
 			},
 			'atomicStoreI64': {
 				local String is a: :lowerNamedArg(b: b, call: call, argName: 'addr', posIdx: 0, defVal: '0');
 				local String is v: :lowerNamedArg(b: b, call: call, argName: 'val', posIdx: 1, defVal: '0');
+				:emitCheckPtr(b: b, isInt: isInt, p: a);
 				res: :emitSysCall(b: b, retType: IrType:Void, callee: '__spec_mem_atomic_store_i64', argTypes: [IrType:I64, IrType:I64], args: [a, v]);
 			},
 			'atomicAddI64': {
 				local String is a: :lowerNamedArg(b: b, call: call, argName: 'addr', posIdx: 0, defVal: '0');
 				local String is d: :lowerNamedArg(b: b, call: call, argName: 'delta', posIdx: 1, defVal: '0');
+				:emitCheckPtr(b: b, isInt: isInt, p: a);
 				res: :emitSysCall(b: b, retType: IrType:I64, callee: '__spec_mem_atomic_add_i64', argTypes: [IrType:I64, IrType:I64], args: [a, d]);
 			},
 			'atomicCasI64': {
 				local String is a: :lowerNamedArg(b: b, call: call, argName: 'addr', posIdx: 0, defVal: '0');
 				local String is exp: :lowerNamedArg(b: b, call: call, argName: 'expected', posIdx: 1, defVal: '0');
 				local String is des: :lowerNamedArg(b: b, call: call, argName: 'desired', posIdx: 2, defVal: '0');
+				:emitCheckPtr(b: b, isInt: isInt, p: a);
 				res: :emitSysCall(b: b, retType: IrType:I1, callee: '__spec_mem_atomic_cas_i64', argTypes: [IrType:I64, IrType:I64, IrType:I64], args: [a, exp, des]);
 			},
 			'callDestroy': {
 				local String is fn: :lowerNamedArg(b: b, call: call, argName: 'fnPtr', posIdx: 0, defVal: '0');
 				local String is obj: :lowerNamedArg(b: b, call: call, argName: 'objPtr', posIdx: 1, defVal: '0');
+				:emitCheckPtr(b: b, isInt: isInt, p: fn);
+				:emitCheckPtr(b: b, isInt: isInt, p: obj);
 				res: :emitSysCall(b: b, retType: IrType:Void, callee: '__spec_mem_call_destroy', argTypes: [IrType:I64, IrType:I64], args: [fn, obj]);
 			},
 			'callVisit': {
 				local String is fn: :lowerNamedArg(b: b, call: call, argName: 'fnPtr', posIdx: 0, defVal: '0');
 				local String is obj: :lowerNamedArg(b: b, call: call, argName: 'objPtr', posIdx: 1, defVal: '0');
 				local String is cb: :lowerNamedArg(b: b, call: call, argName: 'cbPtr', posIdx: 2, defVal: '0');
+				:emitCheckPtr(b: b, isInt: isInt, p: fn);
+				:emitCheckPtr(b: b, isInt: isInt, p: obj);
+				:emitCheckPtr(b: b, isInt: isInt, p: cb);
 				res: :emitSysCall(b: b, retType: IrType:Void, callee: '__spec_mem_call_visit', argTypes: [IrType:I64, IrType:I64, IrType:I64], args: [fn, obj, cb]);
 			},
 			'callVisitArc': {
 				local String is fn: :lowerNamedArg(b: b, call: call, argName: 'fnPtr', posIdx: 0, defVal: '0');
 				local String is obj: :lowerNamedArg(b: b, call: call, argName: 'objPtr', posIdx: 1, defVal: '0');
+				:emitCheckPtr(b: b, isInt: isInt, p: fn);
+				:emitCheckPtr(b: b, isInt: isInt, p: obj);
 				res: :emitSysCall(b: b, retType: IrType:Void, callee: '__spec_mem_call_visit_arc', argTypes: [IrType:I64, IrType:I64], args: [fn, obj]);
 			},
 			'callVisitCb': {
 				local String is cb: :lowerNamedArg(b: b, call: call, argName: 'cbPtr', posIdx: 0, defVal: '0');
 				local String is ch: :lowerNamedArg(b: b, call: call, argName: 'childAddr', posIdx: 1, defVal: '0');
+				:emitCheckPtr(b: b, isInt: isInt, p: cb);
 				res: :emitSysCall(b: b, retType: IrType:Void, callee: '__spec_mem_call_visit_cb', argTypes: [IrType:I64, IrType:I64], args: [cb, ch]);
 			},
 			'callConstruct': {
 				local String is fn: :lowerNamedArg(b: b, call: call, argName: 'fnAddr', posIdx: 0, defVal: '0');
+				:emitCheckPtr(b: b, isInt: isInt, p: fn);
 				res: :emitSysCall(b: b, retType: IrType:Ptr, callee: '__spec_mem_call_construct', argTypes: [IrType:I64], args: [fn]);
 			},
 			'classRegistryAddr': {
@@ -346,6 +411,7 @@ Class of SysinternalCallLowerer is MemCallLowerer{
 			},
 			'cstrToStr': {
 				local String is ca: :lowerNamedArg(b: b, call: call, argName: 'cstrAddr', posIdx: 0, defVal: '0');
+				:emitCheckPtr(b: b, isInt: isInt, p: ca);
 				res: :emitSysCall(b: b, retType: IrType:Ptr, callee: '__spec_mem_cstr_to_str', argTypes: [IrType:I64], args: [ca]);
 			},
 			'typeNameOf': {

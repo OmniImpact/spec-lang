@@ -17,7 +17,7 @@ Class is Material{
 	MaterialBackground is background: MaterialBackground();
 	MaterialEdge is edge: MaterialEdge();
 	MaterialLayer is layer: MaterialLayer();
-	local Any is anchorRef: Mem:scalarToAny(val: 0);
+	local [Material] is anchorSlot: [];
 	local Array of MaterialTexEntry is texCache: Array();
 	local Array of MaterialTexEntry is innerCache: Array();
 	Int is texCacheHits: 0;
@@ -34,7 +34,7 @@ Class is Material{
 		:background: background;
 		:edge: edge;
 		:layer: layer;
-		:anchorRef: Mem:scalarToAny(val: 0);
+		:anchorSlot: [];
 		:texCache: Array();
 		:innerCache: Array();
 		:texCacheHits: 0;
@@ -43,22 +43,22 @@ Class is Material{
 
 	## Attaches [anchor] as this material's inheritance/blending anchor.
 	Function is setAnchor(Material is anchor){
-		:anchorRef: Mem:addrToObj(addr: Mem:objToAddr(obj: anchor), default: :);
+		:anchorSlot: [anchor];
 	}
 
 	## Clears the anchor reference.
 	Function is clearAnchor(){
-		:anchorRef: Mem:scalarToAny(val: 0);
+		:anchorSlot: [];
 	}
 
 	## True when this material has a non-null anchor material.
 	Function of Boolean is hasAnchor(){
-		return Mem:objToAddr(obj: :anchorRef) >= 4096;
+		return :anchorSlot:length() > 0;
 	}
 
 	## Returns the anchor [Material] (check [hasAnchor] first).
 	Function of Material is anchorMaterial(){
-		return :anchorRef as Material;
+		return :anchorSlot:get(index: 0, default: :);
 	}
 
 	local Function of Boolean is visitedContains(Array of Int is visited, Int is addr){
