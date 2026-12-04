@@ -199,7 +199,6 @@ Class of LintRule is UnusedUsingRule{
 											Expression:Ident: local Function(String is name){
 												if({ name != '' && !:refs:has(key: name) }, {
 													issues:push(item: LintIssue(
-														ruleId: :id(),
 														line: seg:line,
 														isWarning: :isWarning(),
 														message: "Unused import '" . name . "' in 'using'."
@@ -210,7 +209,6 @@ Class of LintRule is UnusedUsingRule{
 												local String is alias: seg:usingAsAlias;
 												if({ alias != '' && !:refs:has(key: alias) }, {
 													issues:push(item: LintIssue(
-														ruleId: :id(),
 														line: seg:line,
 														isWarning: :isWarning(),
 														message: "Unused import alias '" . alias . "' for 'as " . className . "() is " . alias . "'."

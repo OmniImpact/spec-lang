@@ -60,7 +60,6 @@ Class of LintRule is InitShorthandRule{
 						Expression:Ident: local Function(String is tname){
 							if({ tname != ':' && tname != :curClassName }, {
 								issues:push(item: LintIssue:init(
-									ruleId: :id(),
 									line: expr:line,
 									isWarning: :isWarning(),
 									message: "Use constructor shorthand '" . tname . "(...)' instead of '" . tname . ":init(...)'."

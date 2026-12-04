@@ -192,7 +192,6 @@ Class of LintRule is MergeUsingRule{
 						local String is listStr: redundant:join(separator: ', ');
 						if({ m:hasModifier(kw: Keyword:REPLACE) && !m:hasModifier(kw: Keyword:MERGE) }, {
 							issues:push(item: LintIssue(
-								ruleId: :id(),
 								line: m:line,
 								isWarning: :isWarning(),
 								message: "Use 'merge' instead of 'replace' on 'using' and remove inherited import(s) from " . firstProvider . ': ' . listStr
@@ -200,7 +199,6 @@ Class of LintRule is MergeUsingRule{
 						}, {
 						if({ m:hasModifier(kw: Keyword:MERGE) }, {
 							issues:push(item: LintIssue(
-								ruleId: :id(),
 								line: m:line,
 								isWarning: :isWarning(),
 								message: "Redundant 'using' import(s) already inherited via 'merge' from " . firstProvider . ': ' . listStr

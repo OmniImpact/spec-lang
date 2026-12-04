@@ -152,7 +152,6 @@ Class of LintRule is UnnecessarySelfColonRule{
 			Expression:FieldAccess: local Function(Expression is target, String is fieldName){
 				if({ :isSelfIdent(expr: target) && !:localNames:has(key: fieldName) }, {
 					issues:push(item: LintIssue:init(
-						ruleId: :id(),
 						line: expr:line,
 						isWarning: :isWarning(),
 						message: "Unnecessary leading ':' on ':" . fieldName . "'; no local or parameter shadows '" . fieldName . "'."
@@ -164,7 +163,6 @@ Class of LintRule is UnnecessarySelfColonRule{
 					local String is first: segs:get(index: 1);
 					if({ first != '' && !:localNames:has(key: first) }, {
 						issues:push(item: LintIssue:init(
-							ruleId: :id(),
 							line: expr:line,
 							isWarning: :isWarning(),
 							message: "Unnecessary leading ':' on ':" . first . "'; no local or parameter shadows '" . first . "'."
@@ -175,7 +173,6 @@ Class of LintRule is UnnecessarySelfColonRule{
 			Expression:Call: local Function(CallData is cd){
 				if({ !cd:isBareCall && :isSelfIdent(expr: cd:target) && cd:name != '' && !:localNames:has(key: cd:name) }, {
 					issues:push(item: LintIssue:init(
-						ruleId: :id(),
 						line: expr:line,
 						isWarning: :isWarning(),
 						message: "Unnecessary leading ':' on ':" . cd:name . "(...)'; use '" . cd:name . "(...)' directly."

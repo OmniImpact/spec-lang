@@ -94,7 +94,6 @@ Class of LintRule is CompactUsingRule{
 						local Int is line: pkgFirstLine:get(key: key, default: m:line);
 						local String is disp: pkgDisplay:getString(key: key, default: key);
 						issues:push(item: LintIssue:init(
-							ruleId: :id(),
 							line: line,
 							isWarning: :isWarning(),
 							message: "Importing " . (count as String) . " items separately from '" . key . "'; use compact grouped syntax: [" . disp . ", [A, B, ...]]."
