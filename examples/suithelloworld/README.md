@@ -6,7 +6,6 @@ Minimal Suit2 GUI "Hello World" example structured with clean MVVM (`model` -> `
 
 - Opens a Suit2 window (`SuitApp`) with a bundled SVG icon (`resources/icons/app-icon.svg`).
 - Centers a `Button` reading `"You have Clicked me 0 times."` and increments the counter on each click via reactive `TextEmitter` binding.
-- Supports `--duration-ms <ms>` for headless/automated smoke runs.
 
 ## Build & Run
 

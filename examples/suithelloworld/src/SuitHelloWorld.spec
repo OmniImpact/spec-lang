@@ -5,8 +5,6 @@ Class is SuitHelloWorld{
 	replace [String] is namespace: ['suithelloworld'];
 
 	merge [[String]] is using: [
-		['base', 'struct', Map],
-		['base', 'cli', Cli],
 		['base', 'suit', SuitApp],
 		['suithelloworld', 'model', ClickCounterModel],
 		['suithelloworld', 'viewmodel', ClickCounterViewModel],
@@ -14,10 +12,7 @@ Class is SuitHelloWorld{
 		['suithelloworld', 'util', AppIcons]
 	];
 
-	replace Function is init(Map of String to String is args){
-		local Cli is cli: Cli():parseOrExit();
-		local Int is durationMs: cli:getInt(name: 'duration-ms', default: 0);
-
+	replace Function is init(){
 		local ClickCounterModel is model: ClickCounterModel();
 		local ClickCounterViewModel is vm: ClickCounterViewModel(model: model);
 
@@ -30,11 +25,6 @@ Class is SuitHelloWorld{
 			onInvalidate: { app:requestUiRedraw(); }
 		);
 		app:setRoot(root: view);
-
-		if({ durationMs > 0 }, {
-			app:runHeadless(durationMs: durationMs);
-		}, {
-			app:run(durationMs: 0);
-		});
+		app:run();
 	}
 }
