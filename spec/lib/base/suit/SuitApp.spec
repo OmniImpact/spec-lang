@@ -168,11 +168,12 @@ Class is SuitApp{
 
 	## Attaches a root [Node] whose DPI [Scale] is managed automatically by [SuitApp]
 	## (keeping `ThemeSizes:uiScaleFactor = 1.0` as the user zoom multiplier).
-	Function is setRoot(Node is root){
+	Function of SuitApp is setRoot(Node is root){
 		:rootNode: root;
 		:hasRoot: true;
 		:appliedScale: 0.0;
 		:requestUiRedraw();
+		return :;
 	}
 
 	## Registers the active [Theme] used by [renderDefaultUi] to paint the window background.

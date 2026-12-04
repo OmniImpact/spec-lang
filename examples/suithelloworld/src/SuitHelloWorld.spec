@@ -20,11 +20,9 @@ Class is SuitHelloWorld{
 			title: 'Suit Hello World',
 			iconSvg: AppIcons:appIcon()
 		);
-		local ClickCounterView is view: ClickCounterView(
+		app:setRoot(root: ClickCounterView(
 			vm: vm,
 			onInvalidate: { app:requestUiRedraw(); }
-		);
-		app:setRoot(root: view);
-		app:run();
+		)):run();
 	}
 }
