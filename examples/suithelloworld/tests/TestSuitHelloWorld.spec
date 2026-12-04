@@ -23,10 +23,10 @@ Class of SpecUnitTest is TestSuitHelloWorld{
 		local ClickCounterViewModel is vm: ClickCounterViewModel();
 		Assert:areEqualString('You have Clicked me 0 times.', vm:buttonLabel:current());
 
-		vm:recordClick();
+		vm:onClick();
 		Assert:areEqualString('You have Clicked me 1 times.', vm:buttonLabel:current());
 
-		vm:recordClick();
+		vm:onClick();
 		Assert:areEqualString('You have Clicked me 2 times.', vm:buttonLabel:current());
 	}
 
@@ -38,10 +38,10 @@ Class of SpecUnitTest is TestSuitHelloWorld{
 		local ClickCounterViewModel is vm: ClickCounterViewModel();
 		local ClickCounterView is view: ClickCounterView(vm: vm);
 		local Node is root: view:onCreate();
-		local Button is btn: root:children:get(index: 0) as Button;
+		local Button is btn: root:children:get(index: 0):children:get(index: 0) as Button;
 		Assert:areEqualString('You have Clicked me 0 times.', btn:label);
 
-		vm:recordClick();
+		vm:onClick();
 		Assert:areEqualString('You have Clicked me 1 times.', btn:label);
 	}
 

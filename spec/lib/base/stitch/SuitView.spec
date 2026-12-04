@@ -6,7 +6,6 @@ Class of SuitView is SuitView{
 
 	replace [[String]] is using: [
 		['base', 'suit', SuitView],
-		['base', 'suit', SuitApp],
 		['base', 'suit', 'layout'],
 		['base', 'stitch']
 	];

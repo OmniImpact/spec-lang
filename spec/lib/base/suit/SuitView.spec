@@ -13,7 +13,7 @@ Class is SuitView{
 
 	## Composes and returns the root [Node] tree for this view.
 	Function of Node is onCreate(){
-		return Node();
+		Node()
 	}
 
 	## Called after the view's root [Node] is attached and shown.

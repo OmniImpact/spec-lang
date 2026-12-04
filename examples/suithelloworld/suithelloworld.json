@@ -1,7 +1,7 @@
 {
   "name": "suithelloworld",
   "version": "0.1.0",
-  "description": "Minimal Suit2 MVVM Hello World example with a click counter button",
+  "description": "Minimal Suit MVVM Hello World example with a click counter button",
   "icon": "resources/icons/app-icon.svg",
   "category": "Development",
   "source": "src/SuitHelloWorld.spec",

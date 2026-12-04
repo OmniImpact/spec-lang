@@ -1,10 +1,10 @@
 # Suit Hello World
 
-Minimal Suit2 GUI "Hello World" example structured with clean MVVM (`model` -> `viewmodel` -> `view` -> composition root), a bundled SVG app icon, and a `specunit` test suite.
+Minimal Suit GUI "Hello World" example structured with clean MVVM (`model` -> `viewmodel` -> `view` -> composition root), a bundled SVG app icon, and a `specunit` test suite.
 
 ## Features
 
-- Opens a Suit2 window (`SuitApp`) with a bundled SVG icon (`resources/icons/app-icon.svg`).
+- Opens a Suit window (`SuitApp`) with a bundled SVG icon (`resources/icons/app-icon.svg`).
 - Centers a `Button` reading `"You have Clicked me 0 times."` and increments the counter on each click via reactive `TextEmitter` binding.
 
 ## Build & Run

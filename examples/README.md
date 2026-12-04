@@ -12,7 +12,7 @@ Self-contained example applications demonstrating Spec across CLI tools, termina
 | [`theofractal`](theofractal/) | TUI Compute | 7 real-time fractals with `Simd`, `Parallel`, 2×2 SSAA, and deep zoom on `base:theo` | `theofractal/theofractal.json` |
 | [`theosynth`](theosynth/) | TUI Audio | 3-octave polyphonic synthesizer with Karplus-Strong piano/pluck voices on `base:audio` + `base:theo` | `theosynth/theosynth.json` |
 | [`specserv`](specserv/) | HTTP Server + TUI | Multi-site HTTP/1.1 server (`specserv`) with dynamic `.spec` pages + Theo TUI manager (`specservui`) | `specserv/specserv.json`, `specserv/specservui.json` |
-| [`suithelloworld`](suithelloworld/) | Desktop GUI | Minimal Suit2 MVVM "Hello World" click counter with bundled SVG icon | `suithelloworld/suithelloworld.json` |
+| [`suithelloworld`](suithelloworld/) | Desktop GUI | Minimal Suit MVVM "Hello World" click counter with bundled SVG icon | `suithelloworld/suithelloworld.json` |
 | [`suitshape3d`](suitshape3d/) | Desktop 3D | Minimal Vulkan 3D spinning cube with `SuitApp`, `VulkanViewport`, framerate & speed controls | `suitshape3d/suitshape3d.json` |
 | [`suitshowcase`](suitshowcase/) | Desktop GUI | Comprehensive Suit2 widget, Fabric material/theme, FocusNav, and Vulkan 3D showcase | `suitshowcase/suitshowcase.json` |
 | [`specedit`](specedit/) | Desktop IDE/Editor | Full multi-tab code editor with syntax highlighting, file tree, undo history, and settings | `specedit/specedit.json` |

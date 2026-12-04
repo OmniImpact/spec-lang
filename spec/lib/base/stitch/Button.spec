@@ -63,7 +63,7 @@ Class of Button is Button{
 		:onClose: onClose;
 		label:collect(onEmit: local Function(String is next){
 			:label: next;
-			:invalidate();
+			invalidate();
 		});
 	}
 }

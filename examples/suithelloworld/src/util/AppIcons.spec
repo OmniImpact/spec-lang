@@ -11,6 +11,6 @@ Class is AppIcons{
 
 	## Returns the bundled application SVG icon, or `''` if not running from a bundle.
 	held Function of String is appIcon(){
-		return Bundle():readText(path: AppConsts:APP_ICON_PATH);
+		Bundle():readText(path: AppConsts:APP_ICON_PATH)
 	}
 }

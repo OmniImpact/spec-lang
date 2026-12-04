@@ -1,5 +1,5 @@
 #! Package suithelloworld:view
-#! Pure Suit2 MVVM View for SuitHelloWorld using `base:stitch:SuitView` and reactive `Button`.
+#! Pure Suit MVVM View for SuitHelloWorld using `base:stitch:SuitView` and reactive `Button`.
 
 Class of SuitView is ClickCounterView{
 	replace [String] is namespace: ['suithelloworld', 'view'];
@@ -16,11 +16,13 @@ Class of SuitView is ClickCounterView{
 	}
 
 	replace Function of Node is onCreate(){
-		return Center(
-			child: Button(
-				label: :vm:buttonLabel,
-				onClick: { :vm:recordClick(); }
+		Panel(
+			child: Center(
+				child: Button(
+					label: vm:buttonLabel,
+					onClick: { vm:onClick(); }
+				)
 			)
-		);
+		)
 	}
 }

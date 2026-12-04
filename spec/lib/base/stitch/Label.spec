@@ -6,7 +6,6 @@ Class of Label is Label{
 
 	merge [[String]] is using: [
 		['base', 'scrap', Label],
-		['base', 'fabric', TextStyle],
 		['base', 'signal', TextEmitter]
 	];
 
@@ -29,7 +28,7 @@ Class of Label is Label{
 		:useTextStyle: useTextStyle;
 		:wrap: wrap;
 		:maxWidthPt: maxWidthPt;
-		:pointerTransparent: true;
+		pointerTransparent: true;
 	}
 
 	## Initializes a [Label] whose text stays bound to [text].
@@ -51,10 +50,10 @@ Class of Label is Label{
 		:useTextStyle: useTextStyle;
 		:wrap: wrap;
 		:maxWidthPt: maxWidthPt;
-		:pointerTransparent: true;
+		pointerTransparent: true;
 		text:collect(onEmit: local Function(String is next){
 			:text: next;
-			:invalidate();
+			invalidate();
 		});
 	}
 }
