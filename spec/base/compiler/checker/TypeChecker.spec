@@ -597,15 +597,19 @@ Class is TypeChecker{
 		});
 	}
 
-	Function of String is currentImportQualified(String is bareName){
-		if({ :currentClassDef:name == '' }, { return ''; });
-		local String is curKey: :currentClassDef:namespaceJoined() . ':' . :currentClassDef:name;
+	Function of String is importQualifiedFor(ClassInfo is cls, String is bareName){
+		if({ cls:name == '' }, { return ''; });
+		local String is curKey: cls:namespaceJoined() . ':' . cls:name;
 		if({ :currentImportMapFor != curKey }, {
 			:currentImportMap: Map:init();
 			:currentImportMapFor: curKey;
-			:collectUsingBindings(cls: :currentClassDef, out: :currentImportMap, checkDup: false);
+			:collectUsingBindings(cls: cls, out: :currentImportMap, checkDup: false);
 		});
 		return :currentImportMap:getString(key: bareName, default: '');
+	}
+
+	Function of String is currentImportQualified(String is bareName){
+		return :importQualifiedFor(cls: :currentClassDef, bareName: bareName);
 	}
 
 	Function is rebuildClassIndex(){
@@ -681,12 +685,63 @@ Class is TypeChecker{
 		return emptyRes;
 	}
 
+	## Resolves [baseName] as a parent of [childCls], checking [childCls]'s
+	## `using` imports first and never returning [childCls] itself.
+	## Returns a unique lookup key for [cls] that round-trips through [findClass].
+	Function of String is classLookupKey(ClassInfo is cls){
+		if({ cls:outerName != '' }, { return cls:qualifiedName(); });
+		local String is ns: cls:namespaceJoined();
+		if({ ns != '' }, { return ns . ':' . cls:name; });
+		return cls:name;
+	}
+
+	## Resolves [baseName] as a parent of [childCls], checking [childCls]'s
+	## `using` imports first and never returning [childCls] itself.
+	Function of ClassInfo is findBaseClass(ClassInfo is childCls, String is baseName){
+		local ClassInfo is emptyRes: ClassInfo(name: '', baseClass: '', members: []);
+		if({ baseName == '' }, { return emptyRes; });
+		local String is selfQ: :classLookupKey(cls: childCls);
+		if({ baseName:contains(needle: ':') }, {
+			if({ :classByQual:has(key: baseName) }, {
+				local ClassInfo is cand: :classByQual:get(key: baseName, default: emptyRes);
+				if({ :classLookupKey(cls: cand) != selfQ }, { return cand; });
+			});
+			if({ :classByNested:has(key: baseName) }, {
+				local ClassInfo is cand: :classByNested:get(key: baseName, default: emptyRes);
+				if({ :classLookupKey(cls: cand) != selfQ }, { return cand; });
+			});
+			return emptyRes;
+		});
+		local String is impQ: :importQualifiedFor(cls: childCls, bareName: baseName);
+		if({ impQ != '' && !impQ:contains(needle: 'sysinternal:') && :classByQual:has(key: impQ) }, {
+			local ClassInfo is cand: :classByQual:get(key: impQ, default: emptyRes);
+			if({ :classLookupKey(cls: cand) != selfQ }, { return cand; });
+		});
+		local String is curNs: childCls:namespaceJoined();
+		if({ curNs != '' && !curNs:endsWith(suffix: 'sysinternal') }, {
+			local String is sameQ: curNs . ':' . baseName;
+			if({ :classByQual:has(key: sameQ) }, {
+				local ClassInfo is cand: :classByQual:get(key: sameQ, default: emptyRes);
+				if({ :classLookupKey(cls: cand) != selfQ }, { return cand; });
+			});
+		});
+		if({ :classByBare:has(key: baseName) }, {
+			local ClassInfo is cand: :classByBare:get(key: baseName, default: emptyRes);
+			if({ :classLookupKey(cls: cand) != selfQ }, { return cand; });
+		});
+		if({ :classByFloor:has(key: baseName) }, {
+			local ClassInfo is cand: :classByFloor:get(key: baseName, default: emptyRes);
+			if({ :classLookupKey(cls: cand) != selfQ }, { return cand; });
+		});
+		return emptyRes;
+	}
+
 	## True when [subName] inherits from [baseName] (transitively).
 	##
 	## @param subName: Candidate subtype.
 	## @param baseName: Candidate base type.
 	## @return: Subclass relationship.
-	Function of Boolean is isSubclassOf(String is subName, String is baseName){
+	Function of Boolean is isSubclassOf(String is subName, String is baseName, Map of String to String is visited: Map:init()){
 		if({ subName == '' || baseName == '' }, {
 			return false;
 		});
@@ -697,17 +752,28 @@ Class is TypeChecker{
 		if({ subCls:name == '' }, {
 			return false;
 		});
-		if({ subCls:qualifiedName() == baseName }, {
+		local String is subQ: :classLookupKey(cls: subCls);
+		if({ visited:has(key: subQ) }, {
+			return false;
+		});
+		visited:set(key: subQ, value: 'true');
+		if({ subQ == baseName }, {
 			return true;
 		});
 		local ClassInfo is baseCls: :findClass(name: baseName);
-		if({ baseCls:name != '' && subCls:qualifiedName() == baseCls:qualifiedName() }, {
+		if({ baseCls:name != '' && subQ == :classLookupKey(cls: baseCls) }, {
 			return true;
 		});
 		local Boolean is matched: false;
 		each(list: subCls:baseClasses, action: local Function(String is pName){
-			if({ pName == baseName || :isSubclassOf(subName: pName, baseName: baseName) }, {
-				matched: true;
+			if({ !matched }, {
+				local ClassInfo is pCls: :findBaseClass(childCls: subCls, baseName: pName);
+				if({ pCls:name != '' }, {
+					local String is pQ: :classLookupKey(cls: pCls);
+					if({ (baseCls:name != '' && pQ == :classLookupKey(cls: baseCls)) || (baseCls:name == '' && pName == baseName) || :isSubclassOf(subName: pQ, baseName: baseName, visited: visited) }, {
+						matched: true;
+					});
+				});
 			});
 		});
 		return matched;
@@ -731,29 +797,40 @@ Class is TypeChecker{
 	## @param visited: Cycle/revisit guard map.
 	## @param acc: Output array of ancestor class names.
 	Function is collectUserAncestors(String is className, Map of String to String is visited: Map:init(), Array of String is acc){
-		if({ className == '' || :isImplicitRootClass(name: className) || visited:has(key: className) }, {
+		if({ className == '' || :isImplicitRootClass(name: className) }, {
 			return;
 		});
-		visited:set(key: className, value: 'true');
 		local ClassInfo is cls: :findClass(name: className);
 		if({ cls:name == '' }, {
 			return;
 		});
+		local String is clsQ: :classLookupKey(cls: cls);
+		if({ visited:has(key: clsQ) }, {
+			return;
+		});
+		visited:set(key: clsQ, value: 'true');
 		each(list: cls:baseClasses, action: local Function(String is baseName){
-			if({ !:isImplicitRootClass(name: baseName) && !visited:has(key: baseName) }, {
-				local Boolean is present: false;
-				acc:each(action: local Function(String is existing){
-					if({ existing == baseName }, {
-						present: true;
+			if({ !:isImplicitRootClass(name: baseName) }, {
+				local ClassInfo is bCls: :findBaseClass(childCls: cls, baseName: baseName);
+				local String is bKey: if({ bCls:name != '' }, { :classLookupKey(cls: bCls) }, { baseName });
+				if({ !visited:has(key: bKey) }, {
+					local Boolean is present: false;
+					acc:each(action: local Function(String is existing){
+						if({ existing == bKey }, {
+							present: true;
+						});
 					});
-				});
-				if({ !present }, {
-					acc:add(item: baseName);
+					if({ !present }, {
+						acc:add(item: bKey);
+					});
 				});
 			});
 		});
 		each(list: cls:baseClasses, action: local Function(String is baseName){
-			:collectUserAncestors(className: baseName, visited: visited, acc: acc);
+			local ClassInfo is bCls: :findBaseClass(childCls: cls, baseName: baseName);
+			if({ bCls:name != '' }, {
+				:collectUserAncestors(className: :classLookupKey(cls: bCls), visited: visited, acc: acc);
+			});
 		});
 	}
 
@@ -984,7 +1061,7 @@ Class is TypeChecker{
 		local String is root: className:split(delimiter: ':'):get(index: 0);
 		if({ className:contains(needle: ':') }, {
 			local ClassInfo is qCls: :findClass(name: className);
-			if({ qCls:name != '' && qCls:qualifiedName() == className }, {
+			if({ qCls:name != '' && (:classLookupKey(cls: qCls) == className || qCls:qualifiedName() == className) }, {
 				root: className;
 			});
 		});
@@ -1019,7 +1096,10 @@ Class is TypeChecker{
 		local Member is inherited: Member:init(kind: MemberKind:FIELD);
 		each(list: cls:baseClasses, action: local Function(String is baseName){
 			if({ inherited:name == '' }, {
-				inherited: :lookupAnyMember(className: baseName, methodName: methodName);
+				local ClassInfo is bCls: :findBaseClass(childCls: cls, baseName: baseName);
+				if({ bCls:name != '' }, {
+					inherited: :lookupAnyMember(className: :classLookupKey(cls: bCls), methodName: methodName);
+				});
 			});
 		});
 		return inherited;
@@ -1068,7 +1148,10 @@ Class is TypeChecker{
 		local SemType is inherited: SemTypes:EMPTY;
 		each(list: cls:baseClasses, action: local Function(String is baseName){
 			if({ inherited:isEmpty() }, {
-				inherited: :lookupFieldSemType(recvSem: :parseSemType(s: baseName), fieldName: fieldName);
+				local ClassInfo is bCls: :findBaseClass(childCls: cls, baseName: baseName);
+				if({ bCls:name != '' }, {
+					inherited: :lookupFieldSemType(recvSem: SemTypes:named(name: :classLookupKey(cls: bCls)), fieldName: fieldName);
+				});
 			});
 		});
 		return inherited;
@@ -1126,7 +1209,10 @@ Class is TypeChecker{
 		local String is inherited: '';
 		each(list: cls:baseClasses, action: local Function(String is baseName){
 			if({ inherited == '' }, {
-				inherited: :lookupMethodReturnType(className: baseName, methodName: methodName);
+				local ClassInfo is bCls: :findBaseClass(childCls: cls, baseName: baseName);
+				if({ bCls:name != '' }, {
+					inherited: :lookupMethodReturnType(className: :classLookupKey(cls: bCls), methodName: methodName);
+				});
 			});
 		});
 		return inherited;
@@ -2280,7 +2366,10 @@ Class is TypeChecker{
 			return;
 		});
 		each(list: cls:baseClasses, action: local Function(String is baseName){
-			:collectOverloadGroup(className: baseName, methodName: methodName, visited: visited, acc: acc, ownerAcc: ownerAcc);
+			local ClassInfo is bCls: :findBaseClass(childCls: cls, baseName: baseName);
+			if({ bCls:name != '' }, {
+				:collectOverloadGroup(className: :classLookupKey(cls: bCls), methodName: methodName, visited: visited, acc: acc, ownerAcc: ownerAcc);
+			});
 		});
 	}
 
@@ -2607,8 +2696,11 @@ Class is TypeChecker{
 		});
 		local Boolean is viaParent: false;
 		each(list: cls:baseClasses, action: local Function(String is baseName){
-			if({ !viaParent && :importsAsAnywhere(clsName: baseName, targetName: targetName, visited: visited) }, {
-				viaParent: true;
+			if({ !viaParent }, {
+				local ClassInfo is bCls: :findBaseClass(childCls: cls, baseName: baseName);
+				if({ bCls:name != '' && :importsAsAnywhere(clsName: :classLookupKey(cls: bCls), targetName: targetName, visited: visited) }, {
+					viaParent: true;
+				});
 			});
 		});
 		return viaParent;
@@ -2703,7 +2795,10 @@ Class is TypeChecker{
 			});
 		});
 		each(list: cls:baseClasses, action: local Function(String is baseName){
-			:collectBareProviders(clsName: baseName, methodName: methodName, visited: visited, acc: acc);
+			local ClassInfo is bCls: :findBaseClass(childCls: cls, baseName: baseName);
+			if({ bCls:name != '' }, {
+				:collectBareProviders(clsName: :classLookupKey(cls: bCls), methodName: methodName, visited: visited, acc: acc);
+			});
 		});
 	}
 
@@ -2782,7 +2877,10 @@ Class is TypeChecker{
 			});
 		});
 		each(list: cls:baseClasses, action: local Function(String is baseName){
-			:collectNestedScopeEntries(clsName: baseName, visited: visited);
+			local ClassInfo is bCls: :findBaseClass(childCls: cls, baseName: baseName);
+			if({ bCls:name != '' }, {
+				:collectNestedScopeEntries(clsName: :classLookupKey(cls: bCls), visited: visited);
+			});
 		});
 	}
 
@@ -2824,15 +2922,21 @@ Class is TypeChecker{
 			return false;
 		});
 		visited:set(key: className, value: 'true');
-		local Array of String is parts: className:split(delimiter: ':');
-		local ClassInfo is cls: :findClass(name: parts:get(index: 0));
+		local ClassInfo is cls: :findClass(name: className);
+		if({ cls:name == '' }, {
+			local Array of String is parts: className:split(delimiter: ':');
+			cls: :findClass(name: parts:get(index: 0));
+		});
 		if({ cls:name == '' }, {
 			return false;
 		});
 		local Boolean is viaParent: false;
 		each(list: cls:baseClasses, action: local Function(String is baseName){
-			if({ !viaParent && :declaresOrInherits(className: baseName, methodName: methodName, visited: visited) }, {
-				viaParent: true;
+			if({ !viaParent }, {
+				local ClassInfo is bCls: :findBaseClass(childCls: cls, baseName: baseName);
+				if({ bCls:name != '' && :declaresOrInherits(className: :classLookupKey(cls: bCls), methodName: methodName, visited: visited) }, {
+					viaParent: true;
+				});
 			});
 		});
 		return viaParent;
@@ -2851,8 +2955,11 @@ Class is TypeChecker{
 			return false;
 		});
 		visited:set(key: className, value: 'true');
-		local Array of String is parts: className:split(delimiter: ':');
-		local ClassInfo is cls: :findClass(name: parts:get(index: 0));
+		local ClassInfo is cls: :findClass(name: className);
+		if({ cls:name == '' }, {
+			local Array of String is parts: className:split(delimiter: ':');
+			cls: :findClass(name: parts:get(index: 0));
+		});
 		if({ cls:name == '' }, {
 			return false;
 		});
@@ -2869,8 +2976,11 @@ Class is TypeChecker{
 		});
 		local Boolean is viaParent: false;
 		each(list: cls:baseClasses, action: local Function(String is baseName){
-			if({ !viaParent && :declaresOrInherits(className: baseName, methodName: methodName, visited: visited) }, {
-				viaParent: true;
+			if({ !viaParent }, {
+				local ClassInfo is bCls: :findBaseClass(childCls: cls, baseName: baseName);
+				if({ bCls:name != '' && :declaresOrInherits(className: :classLookupKey(cls: bCls), methodName: methodName, visited: visited) }, {
+					viaParent: true;
+				});
 			});
 		});
 		return viaParent;
@@ -2891,15 +3001,21 @@ Class is TypeChecker{
 			return false;
 		});
 		visited:set(key: className, value: 'true');
-		local Array of String is parts: className:split(delimiter: ':');
-		local ClassInfo is cls: :findClass(name: parts:get(index: 0));
+		local ClassInfo is cls: :findClass(name: className);
+		if({ cls:name == '' }, {
+			local Array of String is parts: className:split(delimiter: ':');
+			cls: :findClass(name: parts:get(index: 0));
+		});
 		if({ cls:name == '' }, {
 			return false;
 		});
 		local Boolean is viaParent: false;
 		each(list: cls:baseClasses, action: local Function(String is baseName){
-			if({ !viaParent && :nearestGroupOverloaded(className: baseName, methodName: methodName, visited: visited) }, {
-				viaParent: true;
+			if({ !viaParent }, {
+				local ClassInfo is bCls: :findBaseClass(childCls: cls, baseName: baseName);
+				if({ bCls:name != '' && :nearestGroupOverloaded(className: :classLookupKey(cls: bCls), methodName: methodName, visited: visited) }, {
+					viaParent: true;
+				});
 			});
 		});
 		return viaParent;
@@ -2918,8 +3034,11 @@ Class is TypeChecker{
 			return false;
 		});
 		visited:set(key: className, value: 'true');
-		local Array of String is parts: className:split(delimiter: ':');
-		local ClassInfo is cls: :findClass(name: parts:get(index: 0));
+		local ClassInfo is cls: :findClass(name: className);
+		if({ cls:name == '' }, {
+			local Array of String is parts: className:split(delimiter: ':');
+			cls: :findClass(name: parts:get(index: 0));
+		});
 		if({ cls:name == '' }, {
 			return false;
 		});
@@ -2938,8 +3057,11 @@ Class is TypeChecker{
 		});
 		local Boolean is viaParent: false;
 		each(list: cls:baseClasses, action: local Function(String is baseName){
-			if({ !viaParent && :nearestGroupOverloaded(className: baseName, methodName: methodName, visited: visited) }, {
-				viaParent: true;
+			if({ !viaParent }, {
+				local ClassInfo is bCls: :findBaseClass(childCls: cls, baseName: baseName);
+				if({ bCls:name != '' && :nearestGroupOverloaded(className: :classLookupKey(cls: bCls), methodName: methodName, visited: visited) }, {
+					viaParent: true;
+				});
 			});
 		});
 		return viaParent;
@@ -3197,8 +3319,11 @@ Class is TypeChecker{
 		if({ className == targetName }, {
 			return true;
 		});
-		local Array of String is parts: className:split(delimiter: ':');
-		local ClassInfo is cls: :findClass(name: parts:get(index: 0));
+		local ClassInfo is cls: :findClass(name: className);
+		if({ cls:name == '' }, {
+			local Array of String is parts: className:split(delimiter: ':');
+			cls: :findClass(name: parts:get(index: 0));
+		});
 		if({ cls:name == '' }, {
 			return false;
 		});
@@ -3281,8 +3406,11 @@ Class is TypeChecker{
 		});
 		local Boolean is viaParent: false;
 		each(list: cls:baseClasses, action: local Function(String is baseName){
-			if({ !viaParent && :accessInClass(className: baseName, targetName: targetName, visited: visited) }, {
-				viaParent: true;
+			if({ !viaParent }, {
+				local ClassInfo is bCls: :findBaseClass(childCls: cls, baseName: baseName);
+				if({ bCls:name != '' && :accessInClass(className: :classLookupKey(cls: bCls), targetName: targetName, visited: visited) }, {
+					viaParent: true;
+				});
 			});
 		});
 		return viaParent;
@@ -4830,7 +4958,8 @@ Class is TypeChecker{
 		times(count: cls:baseClasses:length(), worker: local Function(Int is bi){
 			if({ !found }, {
 				local String is bname: cls:baseClasses:get(index: bi);
-				if({ :classHasInstanceFields(clsName: bname, visited: visited) }, {
+				local ClassInfo is bCls: :findBaseClass(childCls: cls, baseName: bname);
+				if({ bCls:name != '' && :classHasInstanceFields(clsName: :classLookupKey(cls: bCls), visited: visited) }, {
 					found: true;
 				});
 			});
@@ -5591,7 +5720,7 @@ Class is TypeChecker{
 		});
 		visited:add(item: className);
 		local ClassInfo is cls: :findClass(name: className);
-		if({ cls:name == '' }, {
+		if({ cls:name == '' || :isImplicitRootClass(name: cls:name) }, {
 			return false;
 		});
 		local Boolean is found: false;
@@ -5606,8 +5735,11 @@ Class is TypeChecker{
 			return true;
 		});
 		each(list: cls:baseClasses, action: local Function(String is baseName){
-			if({ !found && :classHasCustomErrorHandlerWalk(className: baseName, visited: visited) }, {
-				found: true;
+			if({ !found }, {
+				local ClassInfo is bCls: :findBaseClass(childCls: cls, baseName: baseName);
+				if({ bCls:name != '' && :classHasCustomErrorHandlerWalk(className: :classLookupKey(cls: bCls), visited: visited) }, {
+					found: true;
+				});
 			});
 		});
 		return found;
@@ -6413,9 +6545,12 @@ Class is TypeChecker{
 		local Member is res: Member:init(kind: MemberKind:FIELD);
 		each(list: cls:baseClasses, action: local Function(String is baseName){
 			if({ res:name == '' }, {
-				local Member is m: :lookupAnyMember(className: baseName, methodName: methodName);
-				if({ m:kind == MemberKind:METHOD }, {
-					res: m;
+				local ClassInfo is bCls: :findBaseClass(childCls: cls, baseName: baseName);
+				if({ bCls:name != '' }, {
+					local Member is m: :lookupAnyMember(className: :classLookupKey(cls: bCls), methodName: methodName);
+					if({ m:kind == MemberKind:METHOD }, {
+						res: m;
+					});
 				});
 			});
 		});
@@ -6453,7 +6588,10 @@ Class is TypeChecker{
 			});
 		});
 		each(list: cls:baseClasses, action: local Function(String is baseName){
-			:collectConcreteDeclarers(className: baseName, methodName: methodName, seen: seen, acc: acc);
+			local ClassInfo is bCls: :findBaseClass(childCls: cls, baseName: baseName);
+			if({ bCls:name != '' }, {
+				:collectConcreteDeclarers(className: :classLookupKey(cls: bCls), methodName: methodName, seen: seen, acc: acc);
+			});
 		});
 	}
 
@@ -6470,7 +6608,7 @@ Class is TypeChecker{
 		local Member is res: Member:init(kind: MemberKind:FIELD);
 		each(list: cls:baseClasses, action: local Function(String is baseName){
 			if({ res:name == '' }, {
-				local ClassInfo is anc: :findClass(name: baseName);
+				local ClassInfo is anc: :findBaseClass(childCls: cls, baseName: baseName);
 				if({ anc:name != '' }, {
 					while([Int is mi: 0], { res:name == '' && mi < anc:members:length() }, {
 						local Member is m: anc:members:get(index: mi);
@@ -6485,7 +6623,10 @@ Class is TypeChecker{
 		if({ res:name == '' }, {
 			each(list: cls:baseClasses, action: local Function(String is baseName){
 				if({ res:name == '' }, {
-					res: :findAncestorMember(className: baseName, memberName: memberName);
+					local ClassInfo is bCls: :findBaseClass(childCls: cls, baseName: baseName);
+					if({ bCls:name != '' }, {
+						res: :findAncestorMember(className: :classLookupKey(cls: bCls), memberName: memberName);
+					});
 				});
 			});
 		});
@@ -6515,7 +6656,10 @@ Class is TypeChecker{
 		});
 		each(list: cls:baseClasses, action: local Function(String is baseName){
 			if({ owner == '' }, {
-				owner: :findMemberOwnerClass(className: baseName, memberName: memberName);
+				local ClassInfo is bCls: :findBaseClass(childCls: cls, baseName: baseName);
+				if({ bCls:name != '' }, {
+					owner: :findMemberOwnerClass(className: :classLookupKey(cls: bCls), memberName: memberName);
+				});
 			});
 		});
 		return owner;
@@ -6549,7 +6693,10 @@ Class is TypeChecker{
 		});
 		each(list: cls:baseClasses, action: local Function(String is baseName){
 			if({ owner == '' }, {
-				owner: :findHeldOwnerClass(className: baseName, memberName: memberName);
+				local ClassInfo is bCls: :findBaseClass(childCls: cls, baseName: baseName);
+				if({ bCls:name != '' }, {
+					owner: :findHeldOwnerClass(className: :classLookupKey(cls: bCls), memberName: memberName);
+				});
 			});
 		});
 		return owner;
@@ -6603,7 +6750,10 @@ Class is TypeChecker{
 		});
 		each(list: cls:baseClasses, action: local Function(String is baseName){
 			if({ res:name == '' }, {
-				res: :findHeldMethod(className: baseName, methodName: methodName);
+				local ClassInfo is bCls: :findBaseClass(childCls: cls, baseName: baseName);
+				if({ bCls:name != '' }, {
+					res: :findHeldMethod(className: :classLookupKey(cls: bCls), methodName: methodName);
+				});
 			});
 		});
 		return res;
@@ -6636,7 +6786,10 @@ Class is TypeChecker{
 		});
 		each(list: cls:baseClasses, action: local Function(String is baseName){
 			if({ owner == '' }, {
-				owner: :findHeldMethodOwner(className: baseName, methodName: methodName);
+				local ClassInfo is bCls: :findBaseClass(childCls: cls, baseName: baseName);
+				if({ bCls:name != '' }, {
+					owner: :findHeldMethodOwner(className: :classLookupKey(cls: bCls), methodName: methodName);
+				});
 			});
 		});
 		return owner;
@@ -6823,7 +6976,7 @@ Class is TypeChecker{
 	Function is checkMethodConflicts(ClassInfo is classDef){
 		local Map of String to String is seenMethods: Map:init();
 		each(list: classDef:baseClasses, action: local Function(String is baseName){
-			local ClassInfo is anc: :findClass(name: baseName);
+			local ClassInfo is anc: :findBaseClass(childCls: classDef, baseName: baseName);
 			if({ anc:name != '' }, {
 				times(count: anc:members:length(), worker: local Function(Int is mi){
 					local Member is m: anc:members:get(index: mi);
@@ -6847,7 +7000,10 @@ Class is TypeChecker{
 				local Map of String to String is seen: Map:init();
 				local Array of String is declarers: Array();
 				each(list: classDef:baseClasses, action: local Function(String is baseName){
-					:collectConcreteDeclarers(className: baseName, methodName: mName, seen: seen, acc: declarers);
+					local ClassInfo is bCls: :findBaseClass(childCls: classDef, baseName: baseName);
+					if({ bCls:name != '' }, {
+						:collectConcreteDeclarers(className: :classLookupKey(cls: bCls), methodName: mName, seen: seen, acc: declarers);
+					});
 				});
 				local Array of String is maximal: Array();
 				declarers:each(action: local Function(String is d){
@@ -6883,7 +7039,10 @@ Class is TypeChecker{
 		});
 
 		each(list: classDef:baseClasses, action: local Function(String is baseName){
-			local ClassInfo is parent: :findClass(name: baseName);
+			local ClassInfo is parent: :findBaseClass(childCls: classDef, baseName: baseName);
+			if({ parent:name == '' && baseName == classDef:name }, {
+				:addError(line: classDef:line, msg: 'Class \'' . classDef:name . '\' cannot inherit from itself.');
+			});
 			# The outer-link relation is an ACCESS scope, not an is-a
 			# contract: the enclosing class's members surface to the inner
 			# through the walk, and the inner's own same-named members
@@ -7117,7 +7276,10 @@ Class is TypeChecker{
 	## @param classDef: Class to collect from.
 	Function is collectClassFieldTypes(ClassInfo is classDef){
 		each(list: classDef:baseClasses, action: local Function(String is baseName){
-			local ClassInfo is parent: :findClass(name: baseName);
+			local ClassInfo is parent: :findBaseClass(childCls: classDef, baseName: baseName);
+			if({ parent:name == '' && baseName == classDef:name }, {
+				:addError(line: classDef:line, msg: 'Class \'' . classDef:name . '\' cannot inherit from itself.');
+			});
 			if({ parent:name != '' }, {
 				:collectClassFieldTypes(classDef: parent);
 			});

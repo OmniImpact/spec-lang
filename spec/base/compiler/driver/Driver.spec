@@ -535,13 +535,14 @@ Class is Driver{
 	## @param all: The full loaded class set (lattice preloads included).
 	## @param visited: Names already probed on this walk.
 	Function is resolveEntryInit(ClassInfo is c, [ClassInfo] is all, Array of String is visited){
-		if({ visited:indexOf(search: c:name, default: -1) >= 0 || :entryInitTakesMap }, {
+		local String is cKey: c:namespaceJoined() . ':' . c:qualifiedName();
+		if({ visited:indexOf(search: cKey, default: -1) >= 0 || :entryInitTakesMap }, {
 			return;
 		});
 		if({ c:name == 'Loadable' || c:name == 'Class' || c:name == 'Stringable' || c:name == 'Any' || c:name == 'Enum' }, {
 			return;
 		});
-		visited:add(item: c:name);
+		visited:add(item: cKey);
 		local Int is initSeen: 0;
 		times(count: c:members:length(), worker: local Function(Int is mi){
 			local Member is m: c:members:get(index: mi);
@@ -582,7 +583,7 @@ Class is Driver{
 			each(list: c:baseClasses, action: local Function(String is baseName){
 				while([Int is ai: 0], { !:entryInitTakesMap && ai < all:length() }, {
 					local ClassInfo is cand: all:get(index: ai);
-					if({ cand:name == baseName }, {
+					if({ cand:name == baseName && (cand:namespaceJoined() . ':' . cand:qualifiedName()) != cKey }, {
 						:resolveEntryInit(c: cand, all: all, visited: visited);
 					});
 					ai++;

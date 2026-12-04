@@ -640,9 +640,9 @@ Class is IrBuilder{
 		});
 	}
 
-	local Function of String is resolveCollidingInScope(ClassInfo is scopeCls, String is bareName){
+	local Function of String is resolveCollidingInScope(ClassInfo is scopeCls, String is bareName, Boolean is excludeSelf: false){
 		if({ scopeCls:name == '' }, { return ''; });
-		if({ scopeCls:qualifiedName() == bareName || scopeCls:name == bareName }, {
+		if({ !excludeSelf && (scopeCls:qualifiedName() == bareName || scopeCls:name == bareName) }, {
 			return :irStructNameForClass(cls: scopeCls);
 		});
 		local String is scopeKey: :fullClassKey(cls: scopeCls);
@@ -656,13 +656,13 @@ Class is IrBuilder{
 			});
 		});
 		local String is impQ: impMap:get(key: bareName, default: '');
-		if({ impQ != '' && :fullToIrName:has(key: impQ) }, {
+		if({ impQ != '' && (!excludeSelf || impQ != scopeKey) && :fullToIrName:has(key: impQ) }, {
 			return :fullToIrName:get(key: impQ, default: '');
 		});
 		local String is curNs: scopeCls:namespaceJoined();
 		if({ curNs != '' }, {
 			local String is sameQ: curNs . ':' . bareName;
-			if({ :fullToIrName:has(key: sameQ) }, {
+			if({ (!excludeSelf || sameQ != scopeKey) && :fullToIrName:has(key: sameQ) }, {
 				return :fullToIrName:get(key: sameQ, default: '');
 			});
 		});
@@ -682,13 +682,16 @@ Class is IrBuilder{
 
 	local Function of ClassInfo is resolveBaseClass(ClassInfo is cls, String is bname, Map of String to ClassInfo is clsMap){
 		if({ :collidingNames:has(key: bname) }, {
-			local String is resolvedIr: :resolveCollidingInScope(scopeCls: cls, bareName: bname);
+			local String is resolvedIr: :resolveCollidingInScope(scopeCls: cls, bareName: bname, excludeSelf: true);
 			if({ resolvedIr != '' && clsMap:has(key: resolvedIr) }, {
 				return clsMap:get(key: resolvedIr, default: cls);
 			});
 		});
 		if({ clsMap:has(key: bname) }, {
-			return clsMap:get(key: bname, default: cls);
+			local ClassInfo is cand: clsMap:get(key: bname, default: cls);
+			if({ :fullClassKey(cls: cand) != :fullClassKey(cls: cls) }, {
+				return cand;
+			});
 		});
 		if({ cls:outerName != '' }, {
 			if({ (cls:outerName == bname || cls:outerName:endsWith(suffix: ':' . bname)) && clsMap:has(key: cls:outerName) }, {
@@ -706,7 +709,7 @@ Class is IrBuilder{
 		times(count: cls:baseClasses:length(), worker: local Function(Int is bi){
 			local String is bname: cls:baseClasses:get(index: bi);
 			local ClassInfo is bcls: :resolveBaseClass(cls: cls, bname: bname, clsMap: clsMap);
-			if({ bcls:qualifiedName() != cls:qualifiedName() }, {
+			if({ :fullClassKey(cls: bcls) != :fullClassKey(cls: cls) }, {
 				:addInheritedFields(st: st, cls: bcls, clsMap: clsMap, seenFields: seenFields);
 			});
 		});
@@ -763,7 +766,7 @@ Class is IrBuilder{
 		times(count: cls:baseClasses:length(), worker: local Function(Int is bi){
 			local String is bname: cls:baseClasses:get(index: bi);
 			local ClassInfo is bcls: :resolveBaseClass(cls: cls, bname: bname, clsMap: clsMap);
-			if({ bcls:qualifiedName() != cls:qualifiedName() }, {
+			if({ :fullClassKey(cls: bcls) != :fullClassKey(cls: cls) }, {
 				:buildVtable(st: st, cls: bcls, clsMap: clsMap);
 			});
 		});
@@ -1524,8 +1527,9 @@ Class is IrBuilder{
 		times(count: cur:baseClasses:length(), worker: local Function(Int is bi){
 			local String is bname: cur:baseClasses:get(index: bi);
 			local ClassInfo is bcls: :resolveBaseClass(cls: cur, bname: bname, clsMap: clsMap);
-			if({ bcls:name != '' && !hvis:has(key: bcls:qualifiedName()) }, {
-				hvis:set(key: bcls:qualifiedName(), value: true);
+			local String is bKey: :fullClassKey(cls: bcls);
+			if({ bcls:name != '' && !hvis:has(key: bKey) }, {
+				hvis:set(key: bKey, value: true);
 				local String is bsname: :irStructNameForClass(cls: bcls);
 				times(count: bcls:members:length(), worker: local Function(Int is bmi){
 					local Member is bm: bcls:members:get(index: bmi);
@@ -2770,7 +2774,7 @@ Class is IrBuilder{
 		while({ found == '' && bi < cls:baseClasses:length() }, {
 			local String is bname: cls:baseClasses:get(index: bi);
 			local ClassInfo is bcls: :resolveBaseClass(cls: cls, bname: bname, clsMap: :clsMap);
-			if({ bcls:qualifiedName() != cls:qualifiedName() }, {
+			if({ :fullClassKey(cls: bcls) != :fullClassKey(cls: cls) }, {
 				local Int is mi: 0;
 				while({ found == '' && mi < bcls:members:length() }, {
 					local Member is m: bcls:members:get(index: mi);
@@ -2780,7 +2784,7 @@ Class is IrBuilder{
 					mi++;
 				});
 				if({ found == '' }, {
-					found: :findParentMethodImpl(clsName: bcls:qualifiedName(), methodName: methodName, suffix: suffix);
+					found: :findParentMethodImpl(clsName: :irStructNameForClass(cls: bcls), methodName: methodName, suffix: suffix);
 				});
 			});
 			bi++;
@@ -2815,8 +2819,8 @@ Class is IrBuilder{
 		while({ found == '' && bi < cls:baseClasses:length() }, {
 			local String is bname: cls:baseClasses:get(index: bi);
 			local ClassInfo is bcls: :resolveBaseClass(cls: cls, bname: bname, clsMap: :clsMap);
-			if({ bcls:qualifiedName() != cls:qualifiedName() }, {
-				found: :findHeldResolver(clsName: bcls:qualifiedName());
+			if({ :fullClassKey(cls: bcls) != :fullClassKey(cls: cls) }, {
+				found: :findHeldResolver(clsName: :irStructNameForClass(cls: bcls));
 			});
 			bi++;
 		});
@@ -4281,8 +4285,8 @@ Class is IrBuilder{
 		while({ bi < cls:baseClasses:length() }, {
 			local String is bname: cls:baseClasses:get(index: bi);
 			local ClassInfo is bcls: :resolveBaseClass(cls: cls, bname: bname, clsMap: :clsMap);
-			if({ bcls:qualifiedName() != cls:qualifiedName() }, {
-				local String is found: :findCustomErrorHandlerWalk(clsName: bcls:qualifiedName(), visited: visited);
+			if({ :fullClassKey(cls: bcls) != :fullClassKey(cls: cls) }, {
+				local String is found: :findCustomErrorHandlerWalk(clsName: :irStructNameForClass(cls: bcls), visited: visited);
 				if({ found != '' }, {
 					return found;
 				});

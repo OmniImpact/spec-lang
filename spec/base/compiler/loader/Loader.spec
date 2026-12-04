@@ -750,12 +750,13 @@ Class is Loader{
 	}
 
 	Function is synthesizeInheritedImportsFrom(ClassInfo is target, ClassInfo is cur, Map of String to String is visited){
-		if({ visited:has(key: cur:name) }, {
+		local String is curKey: cur:namespaceJoined() . ':' . cur:name;
+		if({ visited:has(key: curKey) }, {
 			return;
 		});
-		visited:set(key: cur:name, value: 'true');
+		visited:set(key: curKey, value: 'true');
 		each(list: cur:baseClasses, action: local Function(String is baseName){
-			local ClassInfo is base: :findLoadedClass(name: baseName);
+			local ClassInfo is base: :findLoadedBaseClass(childCls: cur, baseName: baseName);
 			if({ base:name != '' }, {
 				times(count: base:members:length(), worker: local Function(Int is mi){
 					local Member is m: base:members:get(index: mi);
@@ -919,6 +920,77 @@ Class is Loader{
 			}
 		);
 		return res;
+	}
+
+	## Resolves [baseName] as a parent of [childCls], checking [childCls]'s
+	## `using` imports first and never returning [childCls] itself.
+	Function of ClassInfo is findLoadedBaseClass(ClassInfo is childCls, String is baseName){
+		local String is selfKey: childCls:namespaceJoined() . ':' . childCls:name;
+		local Int is mi: 0;
+		while({ mi < childCls:members:length() }, {
+			local Member is m: childCls:members:get(index: mi);
+			if({ m:name == 'using' && m:hasInit }, {
+				local ClassInfo is impMatch: ClassInfo(name: '', baseClass: '', members: []);
+				match(on: m:initExpr, when: [
+					Expression:ArrayLit: local Function([Expression] is items){
+						local Int is ii: 0;
+						while({ impMatch:name == '' && ii < items:length() }, {
+							match(on: items:get(index: ii), when: [
+								Expression:ArrayLit: local Function([Expression] is subItems){
+									local String is nsJoined: '';
+									local Boolean is hasName: false;
+									times(count: subItems:length(), worker: local Function(Int is si){
+										local Expression is seg: subItems:get(index: si);
+										match(on: seg, when: [
+											Expression:StringLit: local Function(String is s){
+												if({ s != '*' }, {
+													nsJoined: if({ nsJoined == '' }, { s }, { nsJoined . ':' . s });
+												});
+											},
+											Expression:Ident: local Function(String is s){
+												if({ s == baseName }, { hasName: true; });
+											},
+											Expression:ArrayLit: local Function([Expression] is grpItems){
+												times(count: grpItems:length(), worker: local Function(Int is gi){
+													match(on: grpItems:get(index: gi), when: [
+														Expression:Ident: local Function(String is gs){
+															if({ gs == baseName }, { hasName: true; });
+														}
+													], default: {});
+												});
+											}
+										], default: {});
+									});
+									if({ hasName && nsJoined != '' }, {
+										local ClassInfo is cand: :findLoadedClassInNamespace(name: baseName, nsJoined: nsJoined);
+										if({ cand:name != '' && (cand:namespaceJoined() . ':' . cand:name) != selfKey }, {
+											impMatch: cand;
+										});
+									});
+								}
+							], default: {});
+							ii++;
+						});
+					}
+				], default: {});
+				if({ impMatch:name != '' }, { return impMatch; });
+			});
+			mi++;
+		});
+		local ClassInfo is sameNs: :findLoadedClassInNamespace(name: baseName, nsJoined: childCls:namespaceJoined());
+		if({ sameNs:name != '' && (sameNs:namespaceJoined() . ':' . sameNs:name) != selfKey }, {
+			return sameNs;
+		});
+		local Int is count: :loadedClasses:length();
+		local Int is idx: 0;
+		while({ idx < count }, {
+			local ClassInfo is cand: :loadedClasses:get(index: idx);
+			idx++;
+			if({ cand:name == baseName && (cand:namespaceJoined() . ':' . cand:name) != selfKey }, {
+				return cand;
+			});
+		});
+		return ClassInfo(name: '', baseClass: '', members: []);
 	}
 
 	## Looks up a loaded class by exact class [name] and colon-joined namespace [nsJoined].

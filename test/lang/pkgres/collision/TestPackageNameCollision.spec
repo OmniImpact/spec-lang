@@ -6,7 +6,7 @@ Class of SpecUnitTest is TestPackageNameCollision{
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, as Assert()]],
 		['test', 'lang', 'pkgres', 'collision', 'alpha', AlphaUser],
-		['test', 'lang', 'pkgres', 'collision', 'beta', BetaUser]
+		['test', 'lang', 'pkgres', 'collision', 'beta', [BetaUser, SharedWidgetUser]]
 	];
 
 	Function is testSameShortNameInDifferentPackages(){
@@ -14,5 +14,11 @@ Class of SpecUnitTest is TestPackageNameCollision{
 		local BetaUser is bu: BetaUser();
 		Assert:areEqualInt(42, au:run());
 		Assert:areEqualString('second', bu:run());
+	}
+
+	Function is testCrossNamespaceSameNameInheritance(){
+		local SharedWidgetUser is su: SharedWidgetUser();
+		Assert:areEqualString('alpha:stitch:7', su:runSummary());
+		Assert:areEqualString('beta', su:runTag());
 	}
 }
