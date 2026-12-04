@@ -6,6 +6,8 @@ Class of SpecUnitTest is TestSuitHelloWorld{
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, as Assert()]],
 		['base', 'suit', SuitApp],
+		['base', 'suit', 'layout', [Center, Node]],
+		['base', 'stitch', [SuitView, Button]],
 		['suithelloworld', 'model', ClickCounterModel],
 		['suithelloworld', 'viewmodel', ClickCounterViewModel],
 		['suithelloworld', 'view', ClickCounterView],
@@ -35,9 +37,20 @@ Class of SpecUnitTest is TestSuitHelloWorld{
 		Assert:areEqualString('', AppIcons:appIcon());
 	}
 
+	Function is testStitchButtonAutoBindsEmitter(){
+		local ClickCounterViewModel is vm: ClickCounterViewModel();
+		local ClickCounterView is view: ClickCounterView(vm: vm);
+		local Node is root: view:onCreate();
+		local Button is btn: root:children:get(index: 0) as Button;
+		Assert:areEqualString('You have Clicked me 0 times.', btn:label);
+
+		vm:recordClick();
+		Assert:areEqualString('You have Clicked me 1 times.', btn:label);
+	}
+
 	Function is testHeadlessAppRendersFrames(){
-		local Int is frames: SuitApp(title: AppConsts:APP_TITLE):setRoot(
-			root: ClickCounterView:build(vm: ClickCounterViewModel())
+		local Int is frames: SuitApp(title: AppConsts:APP_TITLE):setRootView(
+			view: ClickCounterView(vm: ClickCounterViewModel())
 		):runHeadless(durationMs: 60);
 		Assert:isTrue(frames > 0);
 	}

@@ -15,7 +15,7 @@ Class is SuitApp{
 		['base', 'struct', Array],
 		['base', 'fabric', DrawContext],
 		['base', 'fabric', 'svg', [SvgRenderer, SvgBitmap]],
-		['base', 'suit', [SuitWindow, SuitCanvas, SuitClipboard, InputEvent, KeyCode, KeyMod, Theme]],
+		['base', 'suit', [SuitWindow, SuitCanvas, SuitClipboard, InputEvent, KeyCode, KeyMod, Theme, SuitView]],
 		['base', 'suit', [FocusNav, InputQueue, LayerBuffer, LayerCompositor]],
 		['base', 'suit', 'layout', [Node, Rect, Constraints, Scale]],
 		['base', 'scrap', [MenuBar, Dialog]]
@@ -76,6 +76,7 @@ Class is SuitApp{
 	local SuitWindow is activeWin: SuitWindow();
 	local Boolean is hasActiveWin: false;
 	local Boolean is inputConsumed: false;
+	local [SuitView] is activeViewSlot: [];
 
 	## Initializes a new [SuitApp] instance with [title], [width], [height], [minWidth], ....
 	replace Function is init(
@@ -172,7 +173,28 @@ Class is SuitApp{
 		:rootNode: root;
 		:hasRoot: true;
 		:appliedScale: 0.0;
+		local ReadOnly of SuitApp is roSelf: ReadOnly(value: :);
+		root:setOnInvalidate(fn: { roSelf:get():requestUiRedraw(); });
 		:requestUiRedraw();
+		return :;
+	}
+
+	local Function is teardownActiveView(){
+		if({ :activeViewSlot:length() > 0 }, {
+			local SuitView is prev: :activeViewSlot:get(index: 0);
+			prev:onHide();
+			prev:onDestroy();
+			:activeViewSlot:clear();
+		});
+	}
+
+	## Attaches a [SuitView], driving its `onCreate`, `onShow`, `onHide`, and `onDestroy` lifecycle hooks.
+	Function of SuitApp is setRootView(SuitView is view){
+		:teardownActiveView();
+		:activeViewSlot:push(item: view);
+		local Node is built: view:onCreate();
+		:setRoot(root: built);
+		view:onShow();
 		return :;
 	}
 
@@ -566,6 +588,7 @@ Class is SuitApp{
 		:hasActiveWin: false;
 		:windowThreadId: 0;
 		win:close();
+		:teardownActiveView();
 	}
 
 	## Headless multi-threaded execution for CI/unit tests: exercises [InputQueue], UI thread,
@@ -626,6 +649,7 @@ Class is SuitApp{
 		});
 
 		presentCanvas:dispose();
+		:teardownActiveView();
 		return composites;
 	}
 }

@@ -38,6 +38,8 @@ Class is Node{
 	String is tooltip: '';
 	Int is focusPriority: 0;
 	AnimState is anim: AnimState();
+	local Function is onInvalidate: local Function(){};
+	local Boolean is hasOnInvalidate: false;
 
 	## Initializes a new [Node] instance.
 	replace Function is init(){
@@ -145,6 +147,37 @@ Class is Node{
 			visited:add(item: addr);
 			cur:layoutDirty: true;
 			if({ cur:parentAddr < 4096 }, { return; });
+			cur: Mem:addrToObj(addr: cur:parentAddr, default: :) as Node;
+		});
+	}
+
+	## Sets a host invalidation callback (wired on the root [Node] by [SuitApp]).
+	Function is setOnInvalidate(Function is fn){
+		:onInvalidate: fn;
+		:hasOnInvalidate: true;
+	}
+
+	## Marks layout dirty and notifies the root invalidation callback if attached.
+	Function is invalidate(){
+		:markLayoutDirty();
+		local Node is cur: :;
+		local Array of Int is visited: Array();
+		while({ Mem:objToAddr(obj: cur) >= 4096 }, {
+			local Int is addr: Mem:objToAddr(obj: cur);
+			local Int is i: 0;
+			local Boolean is seen: false;
+			while({ i < visited:length() }, {
+				if({ visited:get(index: i, default: 0) == addr }, { seen: true; });
+				i: i + 1;
+			});
+			if({ seen }, { return; });
+			visited:add(item: addr);
+			if({ cur:parentAddr < 4096 }, {
+				if({ cur:hasOnInvalidate }, {
+					cur:onInvalidate();
+				});
+				return;
+			});
 			cur: Mem:addrToObj(addr: cur:parentAddr, default: :) as Node;
 		});
 	}

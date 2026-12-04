@@ -15,8 +15,8 @@ Class is SuitHelloWorld{
 		SuitApp(
 			title: AppConsts:APP_TITLE,
 			iconSvg: AppIcons:appIcon()
-		):setRoot(
-			root: ClickCounterView:build(
+		):setRootView(
+			view: ClickCounterView(
 				vm: ClickCounterViewModel()
 			)
 		):run();

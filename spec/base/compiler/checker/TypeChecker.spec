@@ -122,6 +122,7 @@ Class is TypeChecker{
 	local String is currentImportMapFor: '';
 	local Map of String to String is currentImportMap: Map:init();
 	local Map of String to ClassInfo is classByQual: Map:init();
+	local Map of String to Array of String is nsToClasses: Map:init();
 	local Map of String to ClassInfo is classByBare: Map:init();
 	local Map of String to ClassInfo is classByFloor: Map:init();
 	local Map of String to ClassInfo is classByNested: Map:init();
@@ -526,11 +527,18 @@ Class is TypeChecker{
 
 	## Collects bare-name -> qualified-name ('ns:Class') mappings from [cls]'s `using` declaration.
 	## When [checkDup] is true, emits an error if two different namespaces bind the same bare name without aliases.
-	Function is collectUsingBindings(ClassInfo is cls, Map of String to String is out, Boolean is checkDup){
+	Function is collectUsingBindings(ClassInfo is cls, Map of String to String is out, Boolean is checkDup, Map of String to Boolean is visited: Map:init()){
+		local String is clsKey: :classLookupKey(cls: cls);
+		if({ visited:has(key: clsKey) }, { return; });
+		visited:set(key: clsKey, value: true);
+		local Boolean is hasReplaceUsing: false;
 		local Int is mi: 0;
 		while({ mi < cls:members:length() }, {
 			local Member is m: cls:members:get(index: mi);
 			if({ m:name == 'using' && m:hasInit }, {
+				if({ m:hasModifier(kw: Keyword:REPLACE) }, {
+					hasReplaceUsing: true;
+				});
 				match(on: m:initExpr, when: [
 					Expression:ArrayLit: local Function([Expression] is items){
 						local Int is ii: 0;
@@ -572,6 +580,23 @@ Class is TypeChecker{
 											}
 										], default: {});
 									});
+									if({ bareNames:length() == 0 && nsJoined != '' && :nsToClasses:has(key: nsJoined) }, {
+										local Array of String is pkgClasses: :nsToClasses:get(key: nsJoined, default: Array());
+										local String is selfNs: cls:namespaceJoined();
+										pkgClasses:each(action: local Function(String is pkgClsName){
+											if({ !(nsJoined == selfNs && pkgClsName == cls:name) }, {
+												local String is qKey: nsJoined . ':' . pkgClsName;
+												if({ out:has(key: pkgClsName) }, {
+													local String is prevQ: out:getString(key: pkgClsName, default: '');
+													if({ checkDup && prevQ != qKey }, {
+														:addError(line: m:line, msg: 'Ambiguous import of \'' . pkgClsName . '\' in \'' . cls:name . '\': both \'' . prevQ . '\' and \'' . qKey . '\' are imported without aliases.');
+													});
+												}, {
+													out:set(key: pkgClsName, value: qKey);
+												});
+											});
+										});
+									});
 									local Int is bi: 0;
 									while({ bi < bareNames:length() }, {
 										local String is bname: bareNames:get(index: bi);
@@ -595,6 +620,14 @@ Class is TypeChecker{
 			});
 			mi++;
 		});
+		if({ !hasReplaceUsing }, {
+			each(list: cls:baseClasses, action: local Function(String is baseName){
+				local ClassInfo is bCls: :findBaseClass(childCls: cls, baseName: baseName);
+				if({ bCls:name != '' }, {
+					:collectUsingBindings(cls: bCls, out: out, checkDup: false, visited: visited);
+				});
+			});
+		});
 	}
 
 	Function of String is importQualifiedFor(ClassInfo is cls, String is bareName){
@@ -614,6 +647,7 @@ Class is TypeChecker{
 
 	Function is rebuildClassIndex(){
 		:classByQual: Map:init();
+		:nsToClasses: Map:init();
 		:classByBare: Map:init();
 		:classByFloor: Map:init();
 		:classByNested: Map:init();
@@ -621,6 +655,12 @@ Class is TypeChecker{
 		local Int is i: 0;
 		while({ i < count }, {
 			local ClassInfo is c: :programClasses:get(index: i);
+			local String is cNs: c:namespaceJoined();
+			if({ cNs != '' && c:outerName == '' }, {
+				local Array of String is nsArr: :nsToClasses:get(key: cNs, default: Array());
+				nsArr:add(item: c:name);
+				:nsToClasses:set(key: cNs, value: nsArr);
+			});
 			local String is q: c:namespaceJoined() . ':' . c:name;
 			if({ !:classByQual:has(key: q) }, {
 				:classByQual:set(key: q, value: c);
@@ -695,6 +735,57 @@ Class is TypeChecker{
 		return cls:name;
 	}
 
+	## Scans [cls]'s own `using` declaration for [bareName] without recursing into bases.
+	Function of String is directImportQualifiedFor(ClassInfo is cls, String is bareName){
+		local String is found: '';
+		local Int is mi: 0;
+		while({ found == '' && mi < cls:members:length() }, {
+			local Member is m: cls:members:get(index: mi);
+			if({ m:name == 'using' && m:hasInit }, {
+				match(on: m:initExpr, when: [
+					Expression:ArrayLit: local Function([Expression] is items){
+						local Int is ii: 0;
+						while({ found == '' && ii < items:length() }, {
+							match(on: items:get(index: ii), when: [
+								Expression:ArrayLit: local Function([Expression] is segs){
+									local String is nsJoined: '';
+									local Boolean is hasName: false;
+									times(count: segs:length(), worker: local Function(Int is si){
+										match(on: segs:get(index: si), when: [
+											Expression:StringLit: local Function(String is s){
+												if({ s != '*' }, {
+													nsJoined: if({ nsJoined == '' }, { s }, { nsJoined . ':' . s });
+												});
+											},
+											Expression:Ident: local Function(String is s){
+												if({ s == bareName }, { hasName: true; });
+											},
+											Expression:ArrayLit: local Function([Expression] is grpItems){
+												times(count: grpItems:length(), worker: local Function(Int is gi){
+													match(on: grpItems:get(index: gi), when: [
+														Expression:Ident: local Function(String is gs){
+															if({ gs == bareName }, { hasName: true; });
+														}
+													], default: {});
+												});
+											}
+										], default: {});
+									});
+									if({ hasName && nsJoined != '' }, {
+										found: nsJoined . ':' . bareName;
+									});
+								}
+							], default: {});
+							ii++;
+						});
+					}
+				], default: {});
+			});
+			mi++;
+		});
+		return found;
+	}
+
 	## Resolves [baseName] as a parent of [childCls], checking [childCls]'s
 	## `using` imports first and never returning [childCls] itself.
 	Function of ClassInfo is findBaseClass(ClassInfo is childCls, String is baseName){
@@ -712,7 +803,7 @@ Class is TypeChecker{
 			});
 			return emptyRes;
 		});
-		local String is impQ: :importQualifiedFor(cls: childCls, bareName: baseName);
+		local String is impQ: :directImportQualifiedFor(cls: childCls, bareName: baseName);
 		if({ impQ != '' && !impQ:contains(needle: 'sysinternal:') && :classByQual:has(key: impQ) }, {
 			local ClassInfo is cand: :classByQual:get(key: impQ, default: emptyRes);
 			if({ :classLookupKey(cls: cand) != selfQ }, { return cand; });

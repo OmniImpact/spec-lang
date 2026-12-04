@@ -45,6 +45,7 @@ Class is IrBuilder{
 	ClassInfo is currentClassInfo: ClassInfo(name: '', baseClass: '', members: []);
 	Map of String to Boolean is collidingNames: Map:init();
 	Map of String to String is fullToIrName: Map:init();
+	Map of String to Array of String is nsToClasses: Map:init();
 	Map of String to String is currentImportMap: Map:init();
 	String is currentImportMapFor: '';
 	String is currentMethod: '';
@@ -574,11 +575,18 @@ Class is IrBuilder{
 		return q:replaceAll(search: ':', replacement: '_');
 	}
 
-	local Function is collectUsingBindingsFor(ClassInfo is cls, Map of String to String is out){
+	local Function is collectUsingBindingsFor(ClassInfo is cls, Map of String to String is out, Map of String to Boolean is visited: Map:init()){
+		local String is clsKey: :fullClassKey(cls: cls);
+		if({ visited:has(key: clsKey) }, { return; });
+		visited:set(key: clsKey, value: true);
+		local Boolean is hasReplaceUsing: false;
 		local Int is mi: 0;
 		while({ mi < cls:members:length() }, {
 			local Member is m: cls:members:get(index: mi);
 			if({ m:name == 'using' && m:hasInit }, {
+				if({ m:hasModifier(kw: Keyword:REPLACE) }, {
+					hasReplaceUsing: true;
+				});
 				match(on: m:initExpr, when: [
 					Expression:ArrayLit: local Function([Expression] is items){
 						local Int is ii: 0;
@@ -620,6 +628,15 @@ Class is IrBuilder{
 											}
 										], default: {});
 									});
+									if({ bareNames:length() == 0 && nsJoined != '' && :nsToClasses:has(key: nsJoined) }, {
+										local Array of String is pkgClasses: :nsToClasses:get(key: nsJoined, default: Array());
+										local String is selfNs: cls:namespaceJoined();
+										pkgClasses:each(action: local Function(String is pkgClsName){
+											if({ !(nsJoined == selfNs && pkgClsName == cls:name) && !out:has(key: pkgClsName) }, {
+												out:set(key: pkgClsName, value: nsJoined . ':' . pkgClsName);
+											});
+										});
+									});
 									local Int is bi: 0;
 									while({ bi < bareNames:length() }, {
 										local String is bname: bareNames:get(index: bi);
@@ -638,6 +655,64 @@ Class is IrBuilder{
 			});
 			mi++;
 		});
+		if({ !hasReplaceUsing }, {
+			each(list: cls:baseClasses, action: local Function(String is bname){
+				local ClassInfo is bcls: :resolveBaseClass(cls: cls, bname: bname, clsMap: :clsMap);
+				if({ :fullClassKey(cls: bcls) != clsKey }, {
+					:collectUsingBindingsFor(cls: bcls, out: out, visited: visited);
+				});
+			});
+		});
+	}
+
+	local Function of String is directUsingLookupFor(ClassInfo is cls, String is bareName){
+		local String is found: '';
+		local Int is mi: 0;
+		while({ found == '' && mi < cls:members:length() }, {
+			local Member is m: cls:members:get(index: mi);
+			if({ m:name == 'using' && m:hasInit }, {
+				match(on: m:initExpr, when: [
+					Expression:ArrayLit: local Function([Expression] is items){
+						local Int is ii: 0;
+						while({ found == '' && ii < items:length() }, {
+							match(on: items:get(index: ii), when: [
+								Expression:ArrayLit: local Function([Expression] is segs){
+									local String is nsJoined: '';
+									local Boolean is hasName: false;
+									times(count: segs:length(), worker: local Function(Int is si){
+										match(on: segs:get(index: si), when: [
+											Expression:StringLit: local Function(String is s){
+												if({ s != '*' }, {
+													nsJoined: if({ nsJoined == '' }, { s }, { nsJoined . ':' . s });
+												});
+											},
+											Expression:Ident: local Function(String is s){
+												if({ s == bareName }, { hasName: true; });
+											},
+											Expression:ArrayLit: local Function([Expression] is grpItems){
+												times(count: grpItems:length(), worker: local Function(Int is gi){
+													match(on: grpItems:get(index: gi), when: [
+														Expression:Ident: local Function(String is gs){
+															if({ gs == bareName }, { hasName: true; });
+														}
+													], default: {});
+												});
+											}
+										], default: {});
+									});
+									if({ hasName && nsJoined != '' }, {
+										found: nsJoined . ':' . bareName;
+									});
+								}
+							], default: {});
+							ii++;
+						});
+					}
+				], default: {});
+			});
+			mi++;
+		});
+		return found;
 	}
 
 	local Function of String is resolveCollidingInScope(ClassInfo is scopeCls, String is bareName, Boolean is excludeSelf: false){
@@ -646,16 +721,21 @@ Class is IrBuilder{
 			return :irStructNameForClass(cls: scopeCls);
 		});
 		local String is scopeKey: :fullClassKey(cls: scopeCls);
-		local Map of String to String is impMap: :currentImportMap;
-		if({ scopeKey != :currentImportMapFor }, {
-			impMap: Map:init();
-			:collectUsingBindingsFor(cls: scopeCls, out: impMap);
-			if({ scopeCls:name == :currentClassInfo:name && scopeKey == :fullClassKey(cls: :currentClassInfo) }, {
-				:currentImportMap: impMap;
-				:currentImportMapFor: scopeKey;
+		local String is impQ: '';
+		if({ excludeSelf }, {
+			impQ: :directUsingLookupFor(cls: scopeCls, bareName: bareName);
+		}, {
+			local Map of String to String is impMap: :currentImportMap;
+			if({ scopeKey != :currentImportMapFor }, {
+				impMap: Map:init();
+				:collectUsingBindingsFor(cls: scopeCls, out: impMap);
+				if({ scopeCls:name == :currentClassInfo:name && scopeKey == :fullClassKey(cls: :currentClassInfo) }, {
+					:currentImportMap: impMap;
+					:currentImportMapFor: scopeKey;
+				});
 			});
+			impQ: impMap:get(key: bareName, default: '');
 		});
-		local String is impQ: impMap:get(key: bareName, default: '');
 		if({ impQ != '' && (!excludeSelf || impQ != scopeKey) && :fullToIrName:has(key: impQ) }, {
 			return :fullToIrName:get(key: impQ, default: '');
 		});
@@ -1241,6 +1321,12 @@ Class is IrBuilder{
 			local String is fkey0: :fullClassKey(cls: c0);
 			local String is ir0: :irStructNameForClass(cls: c0);
 			:fullToIrName:set(key: fkey0, value: ir0);
+			local String is ns0: c0:namespaceJoined();
+			if({ ns0 != '' && c0:outerName == '' }, {
+				local Array of String is nsArr: :nsToClasses:get(key: ns0, default: Array());
+				nsArr:add(item: c0:name);
+				:nsToClasses:set(key: ns0, value: nsArr);
+			});
 			clsMap:set(key: fkey0, value: c0);
 			clsMap:set(key: ir0, value: c0);
 			clsQNameMap:set(key: fkey0, value: fkey0);
@@ -1989,14 +2075,21 @@ Class is IrBuilder{
 	}
 
 	local Function is collectAncestors(ClassInfo is cls, Map of String to Boolean is seen, Array of String is out){
+		local String is selfKey: :fullClassKey(cls: cls);
 		times(count: cls:baseClasses:length(), worker: local Function(Int is bi){
 			local String is bn: cls:baseClasses:get(index: bi);
-			if({ bn != '' && !seen:has(key: bn) }, {
-				seen:set(key: bn, value: true);
-				out:add(item: bn);
-				if({ :clsMap:has(key: bn) }, {
-					local ClassInfo is bcls: :clsMap:get(key: bn, default: cls);
+			if({ bn != '' }, {
+				local ClassInfo is bcls: :resolveBaseClass(cls: cls, bname: bn, clsMap: :clsMap);
+				local String is bKey: :fullClassKey(cls: bcls);
+				if({ bKey != selfKey && !seen:has(key: bKey) }, {
+					seen:set(key: bKey, value: true);
+					out:add(item: bn);
 					:collectAncestors(cls: bcls, seen: seen, out: out);
+				}, {
+					if({ bKey == selfKey && !seen:has(key: bn) }, {
+						seen:set(key: bn, value: true);
+						out:add(item: bn);
+					});
 				});
 			});
 		});
@@ -2089,7 +2182,7 @@ Class is IrBuilder{
 						local IrBlock is aBlk: subFn:addBlock(label: nextAncLbl);
 						:switchBlock(blk: aBlk);
 					});
-					:terminate(inst: IrInst:Br(target: retFalseLbl));
+					:terminate(inst: IrInst:Br(target: skipClsLbl));
 
 					curChkBlk: subFn:addBlock(label: skipClsLbl);
 					:switchBlock(blk: curChkBlk);
@@ -2216,14 +2309,14 @@ Class is IrBuilder{
 	}
 
 	local Function is emitFieldDefaults(ClassInfo is cls, Map of String to Boolean is seen){
-		local String is clsKey: '@cls:' . cls:qualifiedName();
+		local String is clsKey: '@cls:' . :fullClassKey(cls: cls);
 		if({ seen:has(key: clsKey) }, { return; });
 		seen:set(key: clsKey, value: true);
 		times(count: cls:baseClasses:length(), worker: local Function(Int is bi){
 			local String is bname: cls:baseClasses:get(index: bi);
 			local Boolean is isEnclosing: cls:outerName != '' && (cls:outerName == bname || cls:outerName:endsWith(suffix: ':' . bname));
-			if({ :clsMap:has(key: bname) }, {
-				local ClassInfo is bcls: :clsMap:get(key: bname, default: cls);
+			local ClassInfo is bcls: :resolveBaseClass(cls: cls, bname: bname, clsMap: :clsMap);
+			if({ :fullClassKey(cls: bcls) != :fullClassKey(cls: cls) }, {
 				local Boolean is bIsEnum: false;
 				times(count: bcls:baseClasses:length(), worker: local Function(Int is ebi){
 					if({ bcls:baseClasses:get(index: ebi) == 'Enum' }, { bIsEnum: true; });
