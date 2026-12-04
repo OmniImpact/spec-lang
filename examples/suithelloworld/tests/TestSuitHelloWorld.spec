@@ -36,12 +36,9 @@ Class of SpecUnitTest is TestSuitHelloWorld{
 	}
 
 	Function is testHeadlessAppRendersFrames(){
-		local ClickCounterViewModel is vm: ClickCounterViewModel();
-		local SuitApp is app: SuitApp(title: 'Suit Hello World');
-		local Int is frames: app:setRoot(root: ClickCounterView(
-			vm: vm,
-			onInvalidate: { app:requestUiRedraw(); }
-		)):runHeadless(durationMs: 60);
+		local Int is frames: SuitApp(title: 'Suit Hello World'):setRoot(
+			root: ClickCounterView(vm: ClickCounterViewModel())
+		):runHeadless(durationMs: 60);
 		Assert:isTrue(frames > 0);
 	}
 }

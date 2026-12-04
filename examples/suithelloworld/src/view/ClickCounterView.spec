@@ -10,11 +10,8 @@ Class of Center is ClickCounterView{
 		['suithelloworld', 'viewmodel', ClickCounterViewModel]
 	];
 
-	## Initializes the centered click-counter view bound to [vm], invoking [onInvalidate] on label changes.
-	replace Function is init(
-		ClickCounterViewModel is vm: ClickCounterViewModel(),
-		Function is onInvalidate: local Function(){}
-	){
+	## Initializes the centered click-counter view bound to [vm].
+	replace Function is init(ClickCounterViewModel is vm: ClickCounterViewModel()){
 		local Button is clickBtn: Button(
 			label: vm:buttonLabel:current(),
 			onClick: { vm:recordClick(); }
@@ -22,7 +19,6 @@ Class of Center is ClickCounterView{
 
 		vm:buttonLabel:collect(onEmit: local Function(String is next){
 			clickBtn:label: next;
-			onInvalidate();
 		});
 
 		:addChild(child: clickBtn);

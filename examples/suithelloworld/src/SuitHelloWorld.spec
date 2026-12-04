@@ -12,14 +12,9 @@ Class is SuitHelloWorld{
 	];
 
 	replace Function is init(){
-		local ClickCounterViewModel is vm: ClickCounterViewModel();
-		local SuitApp is app: SuitApp(
+		SuitApp(
 			title: 'Suit Hello World',
 			iconSvg: AppIcons:appIcon()
-		);
-		app:setRoot(root: ClickCounterView(
-			vm: vm,
-			onInvalidate: { app:requestUiRedraw(); }
-		)):run();
+		):setRoot(root: ClickCounterView(vm: ClickCounterViewModel())):run();
 	}
 }
