@@ -2108,6 +2108,7 @@ Class is IrBuilder{
 		:mod:addFunction(fn: subFn);
 
 		# spec_cast_check(ptr %obj, ptr %target) -> ptr
+		local Int is nullScalarStrId: :mod:internStringLiteral(value: 'null/scalar');
 		local IrFunction is ccFn: IrFunction:init(name: 'spec_cast_check', retType: IrType:Ptr);
 		ccFn:addParam(name: '%obj', ty: IrType:Ptr);
 		ccFn:addParam(name: '%target', ty: IrType:Ptr);
@@ -2116,15 +2117,22 @@ Class is IrBuilder{
 		:switchBlock(blk: ccEntry);
 		:tmpCounter: 0;
 		:lblCounter: 0;
-		local String is isNull: :nextTmp();
-		:emit(inst: IrInst:Cmp(dst: isNull, op: '==', lhs: '%obj', rhs: 'null', ty: IrType:Ptr));
+		local String is objAddr: :nextTmp();
+		:emit(inst: IrInst:IrCast(dst: objAddr, val: '%obj', fromType: IrType:Ptr, toType: IrType:I64));
+		local String is minObjAddr: :nextTmp();
+		:emit(inst: IrInst:ConstInt(dst: minObjAddr, value: 4096));
+		local String is isBadPtr: :nextTmp();
+		:emit(inst: IrInst:Cmp(dst: isBadPtr, op: 'u<', lhs: objAddr, rhs: minObjAddr, ty: IrType:I64));
 		local String is ccNullLbl: :nextLabel(prefix: 'cc_null');
 		local String is ccChkLbl: :nextLabel(prefix: 'cc_chk');
-		:terminate(inst: IrInst:CondBr(cond: isNull, thenLabel: ccNullLbl, elseLabel: ccChkLbl));
+		:terminate(inst: IrInst:CondBr(cond: isBadPtr, thenLabel: ccNullLbl, elseLabel: ccChkLbl));
 
 		local IrBlock is ccNullBlk: ccFn:addBlock(label: ccNullLbl);
 		:switchBlock(blk: ccNullBlk);
-		:terminate(inst: IrInst:Ret(hasVal: true, val: 'null', ty: IrType:Ptr));
+		local String is nsPtr: :nextTmp();
+		:emit(inst: IrInst:GlobalAddr(dst: nsPtr, globalName: '.str.' . (nullScalarStrId as String)));
+		:emit(inst: IrInst:IrCall(dst: '', hasDst: false, retType: IrType:Void, callee: 'spec_panic_cast', argTypes: [IrType:Ptr, IrType:Ptr], args: [nsPtr, '%target']));
+		:terminate(inst: IrInst:Ret(hasVal: true, val: '%obj', ty: IrType:Ptr));
 
 		local IrBlock is ccChkBlk: ccFn:addBlock(label: ccChkLbl);
 		:switchBlock(blk: ccChkBlk);
@@ -2145,6 +2153,37 @@ Class is IrBuilder{
 		:switchBlock(blk: ccOkBlk);
 		:terminate(inst: IrInst:Ret(hasVal: true, val: '%obj', ty: IrType:Ptr));
 		:mod:addFunction(fn: ccFn);
+
+		# spec_ptr_check(ptr %obj, ptr %target) -> ptr (for Any -> Buf/Array/Map downcasts)
+		local IrFunction is pcFn: IrFunction:init(name: 'spec_ptr_check', retType: IrType:Ptr);
+		pcFn:addParam(name: '%obj', ty: IrType:Ptr);
+		pcFn:addParam(name: '%target', ty: IrType:Ptr);
+		local IrBlock is pcEntry: pcFn:addBlock(label: 'entry');
+		:curFn: pcFn;
+		:switchBlock(blk: pcEntry);
+		:tmpCounter: 0;
+		:lblCounter: 0;
+		local String is pcAddr: :nextTmp();
+		:emit(inst: IrInst:IrCast(dst: pcAddr, val: '%obj', fromType: IrType:Ptr, toType: IrType:I64));
+		local String is pcMinAddr: :nextTmp();
+		:emit(inst: IrInst:ConstInt(dst: pcMinAddr, value: 4096));
+		local String is pcBad: :nextTmp();
+		:emit(inst: IrInst:Cmp(dst: pcBad, op: 'u<', lhs: pcAddr, rhs: pcMinAddr, ty: IrType:I64));
+		local String is pcFailLbl: :nextLabel(prefix: 'pc_fail');
+		local String is pcOkLbl: :nextLabel(prefix: 'pc_ok');
+		:terminate(inst: IrInst:CondBr(cond: pcBad, thenLabel: pcFailLbl, elseLabel: pcOkLbl));
+
+		local IrBlock is pcFailBlk: pcFn:addBlock(label: pcFailLbl);
+		:switchBlock(blk: pcFailBlk);
+		local String is pcNsPtr: :nextTmp();
+		:emit(inst: IrInst:GlobalAddr(dst: pcNsPtr, globalName: '.str.' . (nullScalarStrId as String)));
+		:emit(inst: IrInst:IrCall(dst: '', hasDst: false, retType: IrType:Void, callee: 'spec_panic_cast', argTypes: [IrType:Ptr, IrType:Ptr], args: [pcNsPtr, '%target']));
+		:terminate(inst: IrInst:Ret(hasVal: true, val: '%obj', ty: IrType:Ptr));
+
+		local IrBlock is pcOkBlk: pcFn:addBlock(label: pcOkLbl);
+		:switchBlock(blk: pcOkBlk);
+		:terminate(inst: IrInst:Ret(hasVal: true, val: '%obj', ty: IrType:Ptr));
+		:mod:addFunction(fn: pcFn);
 	}
 
 	Function of Type is methodReturnTypeNode(Type is mt){
@@ -5772,6 +5811,14 @@ Class is IrBuilder{
 						local String is tnCast: :nextTmp();
 						:emit(inst: IrInst:IrCall(dst: tnCast, hasDst: true, retType: IrType:Ptr, callee: 'spec_type_name', argTypes: [IrType:Ptr], args: [v]));
 						return tnCast;
+					});
+					if({ fromTy == IrType:Ptr && inSem:isAny() && (target == 'Buf' || target == 'Array' || target == 'Map' || target:startsWith(prefix: 'Array of ') || target:startsWith(prefix: 'Map of ')) }, {
+						local Int is pStrId: :mod:internStringLiteral(value: target);
+						local String is pPtr: :nextTmp();
+						:emit(inst: IrInst:GlobalAddr(dst: pPtr, globalName: '.str.' . (pStrId as String)));
+						local String is pcDst: :nextTmp();
+						:emit(inst: IrInst:IrCall(dst: pcDst, hasDst: true, retType: IrType:Ptr, callee: 'spec_ptr_check', argTypes: [IrType:Ptr, IrType:Ptr], args: [v, pPtr]));
+						return pcDst;
 					});
 					if({ fromTy == IrType:Ptr && target != 'Any' && target != '' && target != 'String' && target != 'Str' && target != 'Buf' && target != 'Array' && target != 'Map' && !target:startsWith(prefix: 'Array of ') && !target:startsWith(prefix: 'Map of ') && :clsQNameMap:has(key: target) }, {
 						local String is tQName: :clsQNameMap:get(key: target, default: '');

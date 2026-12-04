@@ -67,6 +67,51 @@ Class of SpecUnitTest is TestAsCast{
 		local Dog is checkedDog: anyDog as Dog;
 		Assert:areEqualString('ball', checkedDog:fetch());
 	}
+
+	Function is testDowncastNullOrScalarPanicsCleanly(){
+		Assert:runFails(
+			source: '''
+Class is NullCastApp{
+	replace [[String]] is using: [['base', 'sys', as Mem()]];
+	replace Function is init(){
+		local Any is raw: Mem:scalarToAny(val: 0);
+		local CastUser is u: raw as CastUser;
+	}
+}
+Class is CastUser{
+	String is name: 'ok';
+}
+''',
+			expect: "Invalid downcast: instance of 'null/scalar' cannot be cast to 'CastUser'"
+		);
+		Assert:runFails(
+			source: '''
+Class is ScalarCastApp{
+	replace [[String]] is using: [['base', 'sys', as Mem()]];
+	replace Function is init(){
+		local Any is raw: Mem:scalarToAny(val: 42);
+		local CastUser is u: raw as CastUser;
+	}
+}
+Class is CastUser{
+	String is name: 'ok';
+}
+''',
+			expect: "Invalid downcast: instance of 'null/scalar' cannot be cast to 'CastUser'"
+		);
+		Assert:runFails(
+			source: '''
+Class is ArrayCastApp{
+	replace [[String]] is using: [['base', 'sys', as Mem()], ['base', 'struct', Array]];
+	replace Function is init(){
+		local Any is raw: Mem:scalarToAny(val: 0);
+		local Array is a: raw as Array;
+	}
+}
+''',
+			expect: "Invalid downcast: instance of 'null/scalar' cannot be cast to 'Array'"
+		);
+	}
 }
 Enum is Color {
 	RED,
