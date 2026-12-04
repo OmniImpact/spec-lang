@@ -11,10 +11,16 @@ Class is SuitHelloWorld{
 		['suithelloworld', 'util', AppIcons]
 	];
 
+	held String is APP_TITLE: 'Suit Hello World';
+
 	replace Function is init(){
 		SuitApp(
-			title: 'Suit Hello World',
+			title: SuitHelloWorld:APP_TITLE,
 			iconSvg: AppIcons:appIcon()
-		):setRoot(root: ClickCounterView(vm: ClickCounterViewModel())):run();
+		):setRoot(
+            root: ClickCounterView(
+                vm: ClickCounterViewModel()
+            )
+        ):run();
 	}
 }
