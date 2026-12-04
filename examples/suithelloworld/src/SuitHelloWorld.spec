@@ -8,19 +8,17 @@ Class is SuitHelloWorld{
 		['base', 'suit', SuitApp],
 		['suithelloworld', 'viewmodel', ClickCounterViewModel],
 		['suithelloworld', 'view', ClickCounterView],
-		['suithelloworld', 'util', AppIcons]
+		['suithelloworld', 'util', [AppConsts, AppIcons]]
 	];
-
-	held String is APP_TITLE: 'Suit Hello World';
 
 	replace Function is init(){
 		SuitApp(
-			title: SuitHelloWorld:APP_TITLE,
+			title: AppConsts:APP_TITLE,
 			iconSvg: AppIcons:appIcon()
 		):setRoot(
-            root: ClickCounterView(
-                vm: ClickCounterViewModel()
-            )
-        ):run();
+			root: ClickCounterView(
+				vm: ClickCounterViewModel()
+			)
+		):run();
 	}
 }

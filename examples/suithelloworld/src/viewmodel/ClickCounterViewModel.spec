@@ -6,11 +6,12 @@ Class is ClickCounterViewModel{
 
 	merge [[String]] is using: [
 		['base', 'signal', TextEmitter],
-		['suithelloworld', 'model', ClickCounterModel]
+		['suithelloworld', 'model', ClickCounterModel],
+		['suithelloworld', 'util', AppConsts]
 	];
 
 	local ClickCounterModel is model: ClickCounterModel();
-	TextEmitter is buttonLabel: TextEmitter(initial: 'You have Clicked me 0 times.');
+	TextEmitter is buttonLabel: TextEmitter(initial: AppConsts:INITIAL_BUTTON_LABEL);
 
 	## Increments the click count and emits the updated button label.
 	Function is recordClick(){

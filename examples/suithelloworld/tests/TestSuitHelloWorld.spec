@@ -9,7 +9,7 @@ Class of SpecUnitTest is TestSuitHelloWorld{
 		['suithelloworld', 'model', ClickCounterModel],
 		['suithelloworld', 'viewmodel', ClickCounterViewModel],
 		['suithelloworld', 'view', ClickCounterView],
-		['suithelloworld', 'util', AppIcons]
+		['suithelloworld', 'util', [AppConsts, AppIcons]]
 	];
 
 	Function is testModelIncrements(){
@@ -36,7 +36,7 @@ Class of SpecUnitTest is TestSuitHelloWorld{
 	}
 
 	Function is testHeadlessAppRendersFrames(){
-		local Int is frames: SuitApp(title: 'Suit Hello World'):setRoot(
+		local Int is frames: SuitApp(title: AppConsts:APP_TITLE):setRoot(
 			root: ClickCounterView(vm: ClickCounterViewModel())
 		):runHeadless(durationMs: 60);
 		Assert:isTrue(frames > 0);
