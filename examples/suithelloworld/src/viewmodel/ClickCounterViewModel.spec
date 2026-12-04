@@ -11,12 +11,15 @@ Class is ClickCounterViewModel{
 	];
 
 	local ClickCounterModel is model: ClickCounterModel();
-	TextEmitter is buttonLabel: TextEmitter(initial: AppConsts:INITIAL_BUTTON_LABEL);
+	TextEmitter is buttonLabel: TextEmitter(
+		initial: AppConsts:BUTTON_LABEL_TEMPLATE:replaceFirst(search: '{count}', replacement: '0')
+	);
 
 	## Increments the click count and emits the updated button label.
 	Function is recordClick(){
 		:model:clickCount++;
-		local Int is count: :model:clickCount;
-		:buttonLabel:emit(value: "You have Clicked me {{count}} times.");
+		:buttonLabel:emit(
+			value: AppConsts:BUTTON_LABEL_TEMPLATE:replaceFirst(search: '{count}', replacement: (:model:clickCount as String))
+		);
 	}
 }
