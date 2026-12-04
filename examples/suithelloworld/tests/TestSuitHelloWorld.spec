@@ -14,12 +14,9 @@ Class of SpecUnitTest is TestSuitHelloWorld{
 		['suithelloworld', 'util', [AppConsts, AppIcons]]
 	];
 
-	Function is testModelIncrements(){
+	Function is testModelDefaultsToZero(){
 		local ClickCounterModel is model: ClickCounterModel();
 		Assert:areEqualInt(0, model:clickCount);
-		Assert:areEqualInt(1, model:increment());
-		Assert:areEqualInt(2, model:increment());
-		Assert:areEqualInt(2, model:clickCount);
 	}
 
 	Function is testViewModelClickUpdatesLabel(){

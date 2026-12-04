@@ -15,7 +15,8 @@ Class is ClickCounterViewModel{
 
 	## Increments the click count and emits the updated button label.
 	Function is recordClick(){
-		local Int is count: :model:increment();
+		:model:clickCount++;
+		local Int is count: :model:clickCount;
 		:buttonLabel:emit(value: "You have Clicked me {{count}} times.");
 	}
 }
