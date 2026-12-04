@@ -100,8 +100,10 @@ Class of SpecUnitTest is TestMem{
 		local String is s: 'hello';
 		local Int is addr: Mem:objToAddr(obj: s);
 		Assert:isTrue(addr != 0);
-		local String is s2: Mem:addrToObj(addr: addr) as String;
+		local String is s2: Mem:addrToObj(addr: addr, default: '') as String;
 		Assert:areEqualString('hello', s2);
+		Assert:areEqualString('fallback', Mem:addrToObj(addr: 0, default: 'fallback') as String);
+		Assert:areEqualString('ptr-fallback', Mem:loadPtr(ptr: 0, byteOffset: 0, default: 'ptr-fallback') as String);
 
 		Mem:free(ptr: cell);
 	}

@@ -81,7 +81,7 @@ Class is SpecUnitRunner{
 
 	local Function is recordUnhandledError(Int is errAddr, String is phase){
 		if(check: { errAddr == 0 }, then: { return; });
-		local SpecError is err: Mem:addrToObj(addr: errAddr) as SpecError;
+		local SpecError is err: Mem:addrToObj(addr: errAddr, default: Mem:scalarToAny(val: 0)) as SpecError;
 		local Array of TestResult is cell: SpecUnitState:currentCell;
 		if(check: { cell:length() > 0 }, then: {
 			local TestResult is r: cell:get(index: 0);

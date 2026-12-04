@@ -243,12 +243,12 @@ Class of Any is Introspection{
 		local Int is m: :findClassMeta(className: className);
 		if({ m == 0 }, {
 			Mem:panic(msg: 'Introspection:instantiate — unknown class');
-			return Mem:addrToObj(addr: 0);
+			return Mem:scalarToAny(val: 0);
 		});
 		local Int is ctorFn: Mem:loadI64(ptr: m, byteOffset: 32);
 		if({ ctorFn == 0 }, {
 			Mem:panic(msg: 'Introspection:instantiate — class init requires arguments');
-			return Mem:addrToObj(addr: 0);
+			return Mem:scalarToAny(val: 0);
 		});
 		return Mem:callConstruct(fnAddr: ctorFn);
 	}
@@ -368,20 +368,20 @@ Class of Any is Introspection{
 	## Reads field [name] on [obj] as [Any].
 	Function of Any is getField(Any is obj, String is name){
 		local Int is fm: :findFieldMeta(obj: obj, name: name);
-		if({ fm == 0 }, { return Mem:addrToObj(addr: 0); });
+		if({ fm == 0 }, { return Mem:scalarToAny(val: 0); });
 		local Int is objAddr: Mem:objToAddr(obj: obj);
 		local Int is off: Mem:loadI32(ptr: fm, byteOffset: 16);
 		local Int is flags: Mem:loadI32(ptr: fm, byteOffset: 20);
 		if({ (flags & 16) != 0 }, {
-			return Mem:loadPtr(ptr: objAddr, byteOffset: off);
+			return Mem:loadPtr(ptr: objAddr, byteOffset: off, default: Mem:scalarToAny(val: 0));
 		});
 		if({ (flags & 2) != 0 || (flags & 32) != 0 }, {
-			return Mem:addrToObj(addr: Mem:loadByte(ptr: objAddr, byteOffset: off));
+			return Mem:scalarToAny(val: Mem:loadByte(ptr: objAddr, byteOffset: off));
 		});
 		if({ (flags & 64) != 0 }, {
-			return Mem:addrToObj(addr: Mem:loadI32(ptr: objAddr, byteOffset: off));
+			return Mem:scalarToAny(val: Mem:loadI32(ptr: objAddr, byteOffset: off));
 		});
-		return Mem:addrToObj(addr: Mem:loadI64(ptr: objAddr, byteOffset: off));
+		return Mem:scalarToAny(val: Mem:loadI64(ptr: objAddr, byteOffset: off));
 	}
 
 	## Assigns [value] into field [name] on [obj] (handling ARC retain/release for pointer fields).

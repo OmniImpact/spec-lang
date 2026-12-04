@@ -17,7 +17,7 @@ Class is Material{
 	MaterialBackground is background: MaterialBackground();
 	MaterialEdge is edge: MaterialEdge();
 	MaterialLayer is layer: MaterialLayer();
-	local Any is anchorRef: Mem:addrToObj(addr: 0);
+	local Any is anchorRef: Mem:scalarToAny(val: 0);
 	local Array of MaterialTexEntry is texCache: Array();
 	local Array of MaterialTexEntry is innerCache: Array();
 	Int is texCacheHits: 0;
@@ -34,7 +34,7 @@ Class is Material{
 		:background: background;
 		:edge: edge;
 		:layer: layer;
-		:anchorRef: Mem:addrToObj(addr: 0);
+		:anchorRef: Mem:scalarToAny(val: 0);
 		:texCache: Array();
 		:innerCache: Array();
 		:texCacheHits: 0;
@@ -43,12 +43,12 @@ Class is Material{
 
 	## Attaches [anchor] as this material's inheritance/blending anchor.
 	Function is setAnchor(Material is anchor){
-		:anchorRef: Mem:addrToObj(addr: Mem:objToAddr(obj: anchor));
+		:anchorRef: Mem:addrToObj(addr: Mem:objToAddr(obj: anchor), default: :);
 	}
 
 	## Clears the anchor reference.
 	Function is clearAnchor(){
-		:anchorRef: Mem:addrToObj(addr: 0);
+		:anchorRef: Mem:scalarToAny(val: 0);
 	}
 
 	## True when this material has a non-null anchor material.

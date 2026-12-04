@@ -16,7 +16,7 @@ Class of Node is Tooltip{
 	Int is ptrX: -1;
 	Int is ptrY: -1;
 	local String is closingText: '';
-	local Any is targetRef: Mem:addrToObj(addr: 0);
+	local Any is targetRef: Mem:scalarToAny(val: 0);
 
 	## Initializes a new [Tooltip] instance.
 	replace Function is init(){
@@ -25,7 +25,7 @@ Class of Node is Tooltip{
 
 	## Attaches the root [Node] to query for [tooltipAt].
 	Function is setTarget(Node is root){
-		:targetRef: Mem:addrToObj(addr: Mem:objToAddr(obj: root));
+		:targetRef: Mem:addrToObj(addr: Mem:objToAddr(obj: root), default: root);
 	}
 
 	## Measures the desired size of this node within [c].

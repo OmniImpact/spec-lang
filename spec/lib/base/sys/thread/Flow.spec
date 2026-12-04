@@ -80,7 +80,7 @@ Class is Flow of T{
 	## Collects all items emitted by this flow on the calling thread.
 	Function is collect(Function is onItem){
 		if({ :producerAddr != 0 }, {
-			local Function is prod: Mem:addrToObj(addr: :producerAddr);
+			local Function is prod: Mem:addrToObj(addr: :producerAddr, default: local Function(Function is _emit){});
 			if({ Mem:hasClosure(cb: prod) }, {
 				:invokeProducer(prod: prod, emit: onItem);
 			});

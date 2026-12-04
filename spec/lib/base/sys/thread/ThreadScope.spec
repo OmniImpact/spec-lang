@@ -44,7 +44,7 @@ Class is ThreadScope{
 	held Function is dispatch(Function is task){
 		local Int is addr: ThreadScope:activeRegistry:current();
 		ThreadScope:heldCond:if({ addr != 0 }, {
-			local ThreadScope is activeScope: Mem:addrToObj(addr: addr) as ThreadScope;
+			local ThreadScope is activeScope: Mem:addrToObj(addr: addr, default: ThreadScope:init()) as ThreadScope;
 			activeScope:spawn(task: task);
 		}, {
 			ThreadScope:open(
@@ -64,8 +64,8 @@ Class is ThreadScope{
 		if({ nextAddr == 0 }, { return primaryAddr; });
 		if({ primaryAddr == 0 }, { return nextAddr; });
 		if({ primaryAddr != nextAddr }, {
-			local SpecError is primaryErr: Mem:addrToObj(addr: primaryAddr) as SpecError;
-			local SpecError is nextErr: Mem:addrToObj(addr: nextAddr) as SpecError;
+			local SpecError is primaryErr: Mem:addrToObj(addr: primaryAddr, default: Mem:scalarToAny(val: 0)) as SpecError;
+			local SpecError is nextErr: Mem:addrToObj(addr: nextAddr, default: Mem:scalarToAny(val: 0)) as SpecError;
 			primaryErr:addSecondary(error: nextErr);
 		});
 		Mem:releaseAddr(objAddr: nextAddr);
@@ -80,7 +80,7 @@ Class is ThreadScope{
 		});
 		local Boolean is handled: false;
 		local Int is raisedAddr: Mem:callCatching(action: local Function(){
-			handled: :invokeErrorHandler(cb: Mem:addrToObj(addr: :errorHandlerAddr), err: Mem:addrToObj(addr: errAddr));
+			handled: :invokeErrorHandler(cb: Mem:addrToObj(addr: :errorHandlerAddr, default: local Function of Boolean(Any is _e){ false }), err: Mem:addrToObj(addr: errAddr, default: Mem:scalarToAny(val: 0)));
 		});
 		if({ raisedAddr != 0 }, {
 			return raisedAddr;
@@ -94,7 +94,7 @@ Class is ThreadScope{
 
 	local Function of Int is handleErrorAddr(Int is errAddr){
 		if({ errAddr == 0 }, { return 0; });
-		local SpecError is errObj: Mem:addrToObj(addr: errAddr) as SpecError;
+		local SpecError is errObj: Mem:addrToObj(addr: errAddr, default: Mem:scalarToAny(val: 0)) as SpecError;
 		local Array of SpecError is secs: errObj:getSecondaryErrors();
 		if({ secs:length() == 0 }, {
 			return :handleSingleErrorAddr(errAddr: errAddr);
@@ -300,7 +300,7 @@ Class is ThreadScope{
 			Thread:mutexLock(handle: :mutex);
 			local Int is total: :tasks:length();
 			local Boolean is hasNext: idx < total;
-			local Task is nextTask: if({ hasNext }, { :tasks:get(index: idx) }, { Mem:addrToObj(addr: 0) as Task });
+			local Task is nextTask: if({ hasNext }, { :tasks:get(index: idx) }, { Task:init() });
 			Thread:mutexUnlock(handle: :mutex);
 			if({ hasNext }, {
 				if({ Mem:objToAddr(obj: nextTask) != 0 }, {

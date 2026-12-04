@@ -95,9 +95,12 @@ Class is Mem{
 		base:sysinternal:Mem:storeByte(ptr: ptr, byteOffset: byteOffset, val: val);
 	}
 
-	## Computes/returns load ptr (`Any`) from [ptr], [byteOffset].
-	Function of Any is loadPtr(Int is ptr, Int is byteOffset){
-		return base:sysinternal:Mem:loadPtr(ptr: ptr, byteOffset: byteOffset);
+	## Loads a pointer at [ptr + byteOffset] as [Any], returning [default] if [ptr] or the loaded address is 0.
+	Function of Any is loadPtr(Int is ptr, Int is byteOffset, Any is default){
+		if({ ptr == 0 }, { return default; });
+		local Any is loaded: base:sysinternal:Mem:loadPtr(ptr: ptr, byteOffset: byteOffset);
+		if({ :objToAddr(obj: loaded) == 0 }, { return default; });
+		return loaded;
 	}
 
 	## Executes store ptr with [ptr], [byteOffset], [val].
@@ -120,9 +123,15 @@ Class is Mem{
 		return base:sysinternal:Mem:objToAddr(obj: obj);
 	}
 
-	## Computes/returns addr to obj (`Any`) from [addr].
-	Function of Any is addrToObj(Int is addr){
+	## Converts an object address [addr] to [Any], returning [default] if [addr] is 0.
+	Function of Any is addrToObj(Int is addr, Any is default){
+		if({ addr == 0 }, { return default; });
 		return base:sysinternal:Mem:addrToObj(addr: addr);
+	}
+
+	## Boxes a raw unboxed scalar [val] (e.g. Int, Byte, Float bits) into an [Any] slot.
+	Function of Any is scalarToAny(Int is val){
+		return base:sysinternal:Mem:addrToObj(addr: val);
 	}
 
 	## Returns `true` when [cb] holds a non-empty callable closure.

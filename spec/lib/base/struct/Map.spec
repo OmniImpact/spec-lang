@@ -175,7 +175,7 @@ Class of Mergeable is Map of K to V{
 					Mem:claimPoolAddr(objAddr: valBits);
 				});
 				if({ !isFrozen }, { :lock:unlock(); });
-				return Mem:addrToObj(addr: valBits);
+				return Mem:scalarToAny(val: valBits);
 			});
 			curr: Mem:loadI64(ptr: curr, byteOffset: 24);
 		});
@@ -188,7 +188,7 @@ Class of Mergeable is Map of K to V{
 		local Int is keyBits: :normKeyBits(keyBits: Mem:objToAddr(obj: key));
 		if({ :keyKind == 0 && keyBits == 0 }, {
 			Mem:panic(msg: 'Map key not found');
-			return Mem:addrToObj(addr: 0);
+			return Mem:scalarToAny(val: 0);
 		});
 		local Boolean is isFrozen: :frozen;
 		if({ !isFrozen }, { :lock:lock(); });
@@ -213,13 +213,13 @@ Class of Mergeable is Map of K to V{
 					Mem:claimPoolAddr(objAddr: valBits);
 				});
 				if({ !isFrozen }, { :lock:unlock(); });
-				return Mem:addrToObj(addr: valBits);
+				return Mem:scalarToAny(val: valBits);
 			});
 			curr: Mem:loadI64(ptr: curr, byteOffset: 24);
 		});
 		if({ !isFrozen }, { :lock:unlock(); });
 		Mem:panic(msg: 'Map key not found');
-		return Mem:addrToObj(addr: 0);
+		return Mem:scalarToAny(val: 0);
 	}
 
 	## Marks this map as frozen (immutable).
@@ -456,7 +456,7 @@ Class of Mergeable is Map of K to V{
 			local Int is curr: Mem:loadI64(ptr: :buckets, byteOffset: i * 8);
 			while({ curr != 0 }, {
 				local Int is kBits: Mem:loadI64(ptr: curr, byteOffset: 0);
-				a:add(item: Mem:addrToObj(addr: kBits));
+				a:add(item: Mem:scalarToAny(val: kBits));
 				curr: Mem:loadI64(ptr: curr, byteOffset: 24);
 			});
 			i: i + 1;

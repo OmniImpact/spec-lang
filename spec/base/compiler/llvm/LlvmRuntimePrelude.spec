@@ -511,6 +511,20 @@ define internal ptr @__spec_mem_load_ptr(i64 %base, i64 %off) alwaysinline {
   %v = load ptr, ptr %p
   ret ptr %v
 }
+define internal ptr @__spec_mem_load_ptr_or(i64 %base, i64 %off, ptr %def) alwaysinline {
+  %bz = icmp eq i64 %base, 0
+  br i1 %bz, label %use_def, label %do_ld
+do_ld:
+  %p0 = inttoptr i64 %base to ptr
+  %p = getelementptr i8, ptr %p0, i64 %off
+  %v = load ptr, ptr %p
+  %vz = icmp eq ptr %v, null
+  br i1 %vz, label %use_def, label %ok
+use_def:
+  ret ptr %def
+ok:
+  ret ptr %v
+}
 define internal void @__spec_mem_store_ptr(i64 %base, i64 %off, ptr %val) alwaysinline {
   %p0 = inttoptr i64 %base to ptr
   %p = getelementptr i8, ptr %p0, i64 %off
@@ -536,6 +550,12 @@ define internal i64 @__spec_mem_obj_to_addr(ptr %obj) alwaysinline {
 define internal ptr @__spec_mem_addr_to_obj(i64 %addr) alwaysinline {
   %p = inttoptr i64 %addr to ptr
   ret ptr %p
+}
+define internal ptr @__spec_mem_addr_to_obj_or(i64 %addr, ptr %def) alwaysinline {
+  %z = icmp eq i64 %addr, 0
+  %p = inttoptr i64 %addr to ptr
+  %res = select i1 %z, ptr %def, ptr %p
+  ret ptr %res
 }
 define internal i64 @__spec_mem_retain_addr(i64 %addr) alwaysinline {
   %nz = icmp ne i64 %addr, 0

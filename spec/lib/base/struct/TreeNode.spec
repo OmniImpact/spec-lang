@@ -75,7 +75,7 @@ Class is TreeNode of T{
 			if({ curAddr == candAddr }, { return true; });
 			if({ visited:get(key: curAddr, default: false) }, { return true; });
 			visited:set(key: curAddr, value: true);
-			local TreeNode of T is curNode: Mem:addrToObj(addr: curAddr) as TreeNode;
+			local TreeNode of T is curNode: Mem:addrToObj(addr: curAddr, default: :) as TreeNode;
 			curAddr: curNode:parentAddress();
 		});
 		return false;
@@ -89,7 +89,7 @@ Class is TreeNode of T{
 		local Int is selfAddr: Mem:objToAddr(obj: :);
 		if({ prevParentAddr == selfAddr }, { return false; });
 		if({ prevParentAddr != 0 }, {
-			local TreeNode of T is prevParent: Mem:addrToObj(addr: prevParentAddr) as TreeNode;
+			local TreeNode of T is prevParent: Mem:addrToObj(addr: prevParentAddr, default: :) as TreeNode;
 			prevParent:removeChild(child: child);
 		});
 		child:setParentAddress(addr: selfAddr);

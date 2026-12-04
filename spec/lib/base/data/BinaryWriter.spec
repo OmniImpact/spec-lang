@@ -201,12 +201,12 @@ Class is BinaryWriter{
 		local Int is i: 0;
 		if({ ek == 1 }, {
 			while({ i < count }, {
-				:writeAny(value: arr:get(index: i, default: Mem:addrToObj(addr: 0)));
+				:writeAny(value: arr:get(index: i, default: Mem:scalarToAny(val: 0)));
 				i: i + 1;
 			});
 		}, {
 			while({ i < count }, {
-				local Int is rawVal: Mem:objToAddr(obj: arr:get(index: i, default: Mem:addrToObj(addr: 0)));
+				local Int is rawVal: Mem:objToAddr(obj: arr:get(index: i, default: Mem:scalarToAny(val: 0)));
 				:writeVarint(v: rawVal);
 				i: i + 1;
 			});
@@ -223,8 +223,8 @@ Class is BinaryWriter{
 		:writeUVarint(v: count);
 		local Int is i: 0;
 		while({ i < count }, {
-			local Any is k: keys:get(index: i, default: Mem:addrToObj(addr: 0));
-			local Any is v: m:get(key: k, default: Mem:addrToObj(addr: 0));
+			local Any is k: keys:get(index: i, default: Mem:scalarToAny(val: 0));
+			local Any is v: m:get(key: k, default: Mem:scalarToAny(val: 0));
 			if({ kk == 0 }, {
 				:writeAny(value: k);
 			}, {

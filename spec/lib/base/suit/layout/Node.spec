@@ -145,7 +145,7 @@ Class is Node{
 			visited:add(item: addr);
 			cur:layoutDirty: true;
 			if({ cur:parentAddr < 4096 }, { return; });
-			cur: Mem:addrToObj(addr: cur:parentAddr) as Node;
+			cur: Mem:addrToObj(addr: cur:parentAddr, default: :) as Node;
 		});
 	}
 
@@ -167,7 +167,7 @@ Class is Node{
 				vi: vi + 1;
 			});
 			visited:add(item: pAddr);
-			local Node is parent: Mem:addrToObj(addr: pAddr) as Node;
+			local Node is parent: Mem:addrToObj(addr: pAddr, default: :) as Node;
 			if({ parent:clipChildren && !parent:containsPoint(x: x, y: y) }, { return false; });
 			cur: parent;
 		});
@@ -428,7 +428,7 @@ Class is Node{
 	## Bubbles [ensureChildVisible] to this node's parent if attached.
 	Function is notifyParentEnsureVisible(Rect is targetBounds){
 		if({ :parentAddr >= 4096 }, {
-			local Node is p: Mem:addrToObj(addr: :parentAddr) as Node;
+			local Node is p: Mem:addrToObj(addr: :parentAddr, default: :) as Node;
 			p:ensureChildVisible(targetBounds: targetBounds);
 		});
 	}

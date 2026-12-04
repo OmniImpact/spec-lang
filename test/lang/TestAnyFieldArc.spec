@@ -62,9 +62,9 @@ Class of SpecUnitTest is TestAnyFieldArc{
 		# Heap -> Heap -> RawAddr -> RawAddr -> Heap
 		h:setPayload(p: AnyPayload(label: 'first', tag: 1));
 		h:setPayload(p: AnyPayload(label: 'second', tag: 2));
-		h:slot: Mem:addrToObj(addr: 12345);
+		h:slot: Mem:scalarToAny(val: 12345);
 		Assert:areEqualInt(12345, Mem:objToAddr(obj: h:slot));
-		h:slot: Mem:addrToObj(addr: 999);
+		h:slot: Mem:scalarToAny(val: 999);
 		Assert:areEqualInt(999, Mem:objToAddr(obj: h:slot));
 		h:setPayload(p: AnyPayload(label: 'third', tag: 3));
 		:churnPool();
@@ -74,7 +74,7 @@ Class of SpecUnitTest is TestAnyFieldArc{
 
 		# Holder ending with a raw non-ARC address must destroy cleanly
 		local AnyHolder is rawOnly: AnyHolder();
-		rawOnly:slot: Mem:addrToObj(addr: 777);
+		rawOnly:slot: Mem:scalarToAny(val: 777);
 		Assert:areEqualInt(777, Mem:objToAddr(obj: rawOnly:slot));
 	}
 }
@@ -94,8 +94,8 @@ Class is AnyHolder{
 		['base', 'sys', as Mem()]
 	];
 
-	Any is slot: Mem:addrToObj(addr: 0);
-	Any is rawSlot: Mem:addrToObj(addr: 42);
+	Any is slot: Mem:scalarToAny(val: 0);
+	Any is rawSlot: Mem:scalarToAny(val: 42);
 
 	Function is setPayload(AnyPayload is p){
 		:slot: p;

@@ -72,18 +72,18 @@ Class of SpecUnitTest is TestBinarySerialization{
 		local BinaryReader is r: BinaryReader:fromBytes(bytes: rawBytes);
 		local Array of Any is numsOut: r:readArrayOr();
 		Assert:areEqualInt(4, numsOut:length());
-		Assert:areEqualInt(10, Mem:objToAddr(obj: numsOut:get(index: 0, default: Mem:addrToObj(addr: 0))));
-		Assert:areEqualInt(-20, Mem:objToAddr(obj: numsOut:get(index: 1, default: Mem:addrToObj(addr: 0))));
-		Assert:areEqualInt(300000, Mem:objToAddr(obj: numsOut:get(index: 2, default: Mem:addrToObj(addr: 0))));
+		Assert:areEqualInt(10, Mem:objToAddr(obj: numsOut:get(index: 0, default: Mem:scalarToAny(val: 0))));
+		Assert:areEqualInt(-20, Mem:objToAddr(obj: numsOut:get(index: 1, default: Mem:scalarToAny(val: 0))));
+		Assert:areEqualInt(300000, Mem:objToAddr(obj: numsOut:get(index: 2, default: Mem:scalarToAny(val: 0))));
 
 		local Array of Any is strsOut: r:readArrayOr();
 		Assert:areEqualInt(3, strsOut:length());
 		Assert:areEqualString('beta', strsOut:get(index: 1, default: '') as String);
 
 		local Map of Any to Any is countsOut: r:readMapOr();
-		Assert:areEqualInt(1, Mem:objToAddr(obj: countsOut:get(key: 'a', default: Mem:addrToObj(addr: 0))));
-		Assert:areEqualInt(-50, Mem:objToAddr(obj: countsOut:get(key: 'b', default: Mem:addrToObj(addr: 0))));
-		Assert:areEqualInt(99999, Mem:objToAddr(obj: countsOut:get(key: 'c', default: Mem:addrToObj(addr: 0))));
+		Assert:areEqualInt(1, Mem:objToAddr(obj: countsOut:get(key: 'a', default: Mem:scalarToAny(val: 0))));
+		Assert:areEqualInt(-50, Mem:objToAddr(obj: countsOut:get(key: 'b', default: Mem:scalarToAny(val: 0))));
+		Assert:areEqualInt(99999, Mem:objToAddr(obj: countsOut:get(key: 'c', default: Mem:scalarToAny(val: 0))));
 		r:dispose();
 	}
 

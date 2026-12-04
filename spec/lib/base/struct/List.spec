@@ -127,14 +127,14 @@ Class of Mergeable is List of T{
 	## Returns the element at [index], panicking if out of bounds.
 	local Function of T is getAt(Int is index){
 		if({ :byteMode }, {
-			return Mem:addrToObj(addr: Mem:loadByte(ptr: :data, byteOffset: index));
+			return Mem:scalarToAny(val: Mem:loadByte(ptr: :data, byteOffset: index));
 		});
 		local Int is valAddr: Mem:loadI64(ptr: :data, byteOffset: index * 8);
 		if({ :elemKind == 1 && valAddr != 0 }, {
 			Mem:retainAddr(objAddr: valAddr);
 			Mem:claimPoolAddr(objAddr: valAddr);
 		});
-		return Mem:addrToObj(addr: valAddr);
+		return Mem:scalarToAny(val: valAddr);
 	}
 
 	## Returns the element at [index], panicking if out of bounds.
@@ -143,7 +143,7 @@ Class of Mergeable is List of T{
 	Function of T is get(Int is index){
 		if({ index < 0 || index >= :len }, {
 			Mem:panic(msg: 'List index out of bounds: index ' . (index as String) . ' for length ' . (:len as String));
-			return Mem:addrToObj(addr: 0);
+			return Mem:scalarToAny(val: 0);
 		});
 		return :getAt(index: index);
 	}
@@ -182,17 +182,17 @@ Class of Mergeable is List of T{
 	Function of T is pop(){
 		if({ :len == 0 }, {
 			Mem:panic(msg: 'List pop on empty list');
-			return Mem:addrToObj(addr: 0);
+			return Mem:scalarToAny(val: 0);
 		});
 		:len: :len - 1;
 		if({ :byteMode }, {
-			return Mem:addrToObj(addr: Mem:loadByte(ptr: :data, byteOffset: :len));
+			return Mem:scalarToAny(val: Mem:loadByte(ptr: :data, byteOffset: :len));
 		});
 		local Int is valAddr: Mem:loadI64(ptr: :data, byteOffset: :len * 8);
 		if({ :elemKind == 1 && valAddr != 0 }, {
 			Mem:claimPoolAddr(objAddr: valAddr);
 		});
-		return Mem:addrToObj(addr: valAddr);
+		return Mem:scalarToAny(val: valAddr);
 	}
 
 	## Returns the number of elements.
@@ -290,24 +290,24 @@ Class of Mergeable is List of T{
 
 	## Appends a 16-bit big-endian unsigned integer.
 	Function is pushU16BE(Int is v){
-		:push(item: Mem:addrToObj(addr: (v >> 8) & 255));
-		:push(item: Mem:addrToObj(addr: v & 255));
+		:push(item: Mem:scalarToAny(val: (v >> 8) & 255));
+		:push(item: Mem:scalarToAny(val: v & 255));
 	}
 
 	## Appends a 32-bit big-endian unsigned integer.
 	Function is pushU32BE(Int is v){
-		:push(item: Mem:addrToObj(addr: (v >> 24) & 255));
-		:push(item: Mem:addrToObj(addr: (v >> 16) & 255));
-		:push(item: Mem:addrToObj(addr: (v >> 8) & 255));
-		:push(item: Mem:addrToObj(addr: v & 255));
+		:push(item: Mem:scalarToAny(val: (v >> 24) & 255));
+		:push(item: Mem:scalarToAny(val: (v >> 16) & 255));
+		:push(item: Mem:scalarToAny(val: (v >> 8) & 255));
+		:push(item: Mem:scalarToAny(val: v & 255));
 	}
 
 	## Appends a 32-bit little-endian unsigned integer.
 	Function is pushU32LE(Int is v){
-		:push(item: Mem:addrToObj(addr: v & 255));
-		:push(item: Mem:addrToObj(addr: (v >> 8) & 255));
-		:push(item: Mem:addrToObj(addr: (v >> 16) & 255));
-		:push(item: Mem:addrToObj(addr: (v >> 24) & 255));
+		:push(item: Mem:scalarToAny(val: v & 255));
+		:push(item: Mem:scalarToAny(val: (v >> 8) & 255));
+		:push(item: Mem:scalarToAny(val: (v >> 16) & 255));
+		:push(item: Mem:scalarToAny(val: (v >> 24) & 255));
 	}
 
 	## Reads a 16-bit big-endian unsigned integer at [offset], or [default] if out of bounds.
@@ -349,9 +349,9 @@ Class of Mergeable is List of T{
 
 	## Appends three 8-bit RGB channel bytes ([r], [g], [b]) to a [Byte] list.
 	Function is pushRgb(Int is r, Int is g, Int is b){
-		:push(item: Mem:addrToObj(addr: r & 255));
-		:push(item: Mem:addrToObj(addr: g & 255));
-		:push(item: Mem:addrToObj(addr: b & 255));
+		:push(item: Mem:scalarToAny(val: r & 255));
+		:push(item: Mem:scalarToAny(val: g & 255));
+		:push(item: Mem:scalarToAny(val: b & 255));
 	}
 
 	## Merges all elements of [other] into this list (appending in order).
@@ -379,7 +379,7 @@ Class of Mergeable is List of T{
 		local Int is i: 0;
 		while({ i < n }, {
 			local Int is bits: Mem:loadI64(ptr: other:rawDataAddr(), byteOffset: i * 8);
-			:push(item: Mem:addrToObj(addr: bits));
+			:push(item: Mem:scalarToAny(val: bits));
 			i: i + 1;
 		});
 	}

@@ -206,7 +206,7 @@ Class of Mergeable is Array of T{
 			Mem:retainAddr(objAddr: valAddr);
 			Mem:claimPoolAddr(objAddr: valAddr);
 		});
-		return Mem:addrToObj(addr: valAddr);
+		return Mem:scalarToAny(val: valAddr);
 	}
 
 	## Retrieves an element at the specified zero-based index (panics if out of bounds).
@@ -220,7 +220,7 @@ Class of Mergeable is Array of T{
 			local Int is curLen: :len;
 			if({ !isFrozen }, { :lock:unlock(); });
 			:panicIndexOutOfBounds(index: index, curLen: curLen);
-			return Mem:addrToObj(addr: 0);
+			return Mem:scalarToAny(val: 0);
 		});
 		local Int is valAddr: Mem:loadI64(ptr: :items, byteOffset: index * 8);
 		if({ :elemKind == 1 && valAddr != 0 }, {
@@ -228,7 +228,7 @@ Class of Mergeable is Array of T{
 			Mem:claimPoolAddr(objAddr: valAddr);
 		});
 		if({ !isFrozen }, { :lock:unlock(); });
-		return Mem:addrToObj(addr: valAddr);
+		return Mem:scalarToAny(val: valAddr);
 	}
 
 	## Retrieves an element at the specified zero-based index, or [default] if out of bounds.
@@ -250,7 +250,7 @@ Class of Mergeable is Array of T{
 			Mem:claimPoolAddr(objAddr: valAddr);
 		});
 		if({ !isFrozen }, { :lock:unlock(); });
-		return Mem:addrToObj(addr: valAddr);
+		return Mem:scalarToAny(val: valAddr);
 	}
 
 	## Retrieves an element at the specified zero-based index, or [default] if out of bounds ([error] notified).
@@ -275,7 +275,7 @@ Class of Mergeable is Array of T{
 			Mem:claimPoolAddr(objAddr: valAddr);
 		});
 		if({ !isFrozen }, { :lock:unlock(); });
-		return Mem:addrToObj(addr: valAddr);
+		return Mem:scalarToAny(val: valAddr);
 	}
 
 	## Appends an element to this array.
@@ -334,13 +334,13 @@ Class of Mergeable is Array of T{
 	Function of T is pop(){
 		if({ :frozen }, {
 			Mem:panic(msg: 'Mutation attempted on frozen Array');
-			return Mem:addrToObj(addr: 0);
+			return Mem:scalarToAny(val: 0);
 		});
 		:lock:lock();
 		if({ :len == 0 }, {
 			:lock:unlock();
 			Mem:panic(msg: 'Array pop on empty array');
-			return Mem:addrToObj(addr: 0);
+			return Mem:scalarToAny(val: 0);
 		});
 		:len: :len - 1;
 		local Int is valAddr: Mem:loadI64(ptr: :items, byteOffset: :len * 8);
@@ -348,7 +348,7 @@ Class of Mergeable is Array of T{
 			Mem:claimPoolAddr(objAddr: valAddr);
 		});
 		:lock:unlock();
-		return Mem:addrToObj(addr: valAddr);
+		return Mem:scalarToAny(val: valAddr);
 	}
 
 	## Removes and returns the last element in the array, or [default] if empty.
@@ -372,7 +372,7 @@ Class of Mergeable is Array of T{
 			Mem:claimPoolAddr(objAddr: valAddr);
 		});
 		:lock:unlock();
-		return Mem:addrToObj(addr: valAddr);
+		return Mem:scalarToAny(val: valAddr);
 	}
 
 	## Removes and returns the last element in the array, or [default] if empty ([error] notified).
@@ -398,21 +398,21 @@ Class of Mergeable is Array of T{
 			Mem:claimPoolAddr(objAddr: valAddr);
 		});
 		:lock:unlock();
-		return Mem:addrToObj(addr: valAddr);
+		return Mem:scalarToAny(val: valAddr);
 	}
 
 	## Removes and returns the element at [index], panicking if out of bounds.
 	Function of T is removeAt(Int is index){
 		if({ :frozen }, {
 			Mem:panic(msg: 'Mutation attempted on frozen Array');
-			return Mem:addrToObj(addr: 0);
+			return Mem:scalarToAny(val: 0);
 		});
 		:lock:lock();
 		if({ index < 0 || index >= :len }, {
 			local Int is curLen: :len;
 			:lock:unlock();
 			Mem:panic(msg: 'Array index out of bounds: index ' . (index as String) . ' for length ' . (curLen as String));
-			return Mem:addrToObj(addr: 0);
+			return Mem:scalarToAny(val: 0);
 		});
 		local Int is valAddr: Mem:loadI64(ptr: :items, byteOffset: index * 8);
 		local Int is tailCount: :len - index - 1;
@@ -424,7 +424,7 @@ Class of Mergeable is Array of T{
 			Mem:claimPoolAddr(objAddr: valAddr);
 		});
 		:lock:unlock();
-		return Mem:addrToObj(addr: valAddr);
+		return Mem:scalarToAny(val: valAddr);
 	}
 
 	## Removes and returns the element at [index], shifting trailing elements.
@@ -453,7 +453,7 @@ Class of Mergeable is Array of T{
 			Mem:claimPoolAddr(objAddr: valAddr);
 		});
 		:lock:unlock();
-		return Mem:addrToObj(addr: valAddr);
+		return Mem:scalarToAny(val: valAddr);
 	}
 
 	## Returns a shallow sub-array slice from [start] (inclusive) to [end] (exclusive).

@@ -33,7 +33,7 @@ Class of SysinternalCallLowerer is MemCallLowerer{
 		local Boolean is ok: false;
 		match(on: call:name, when: [
 			['init', 'classRegistryAddr', 'classRegistryCount', 'heldRegistryAddr', 'visitRegistryAddr', 'visitRegistryCount', 'arcPruneStateAddr', 'slabAlloc', 'isMultithreaded']: { ok: true; },
-			['alloc', 'free', 'slabFree', 'vmAlloc', 'cstrLen', 'objToAddr', 'addrToObj', 'retainAddr', 'releaseAddr', 'claimPoolAddr', 'internStr', 'panic', 'floatToBits', 'bitsToFloat', 'atomicLoadI32', 'atomicLoadI64', 'callConstruct', 'cstrToStr', 'typeNameOf', 'tlsGetI64']: { ok: true; },
+			['alloc', 'free', 'slabFree', 'vmAlloc', 'cstrLen', 'objToAddr', 'addrToObj', 'scalarToAny', 'retainAddr', 'releaseAddr', 'claimPoolAddr', 'internStr', 'panic', 'floatToBits', 'bitsToFloat', 'atomicLoadI32', 'atomicLoadI64', 'callConstruct', 'cstrToStr', 'typeNameOf', 'tlsGetI64']: { ok: true; },
 			['realloc', 'vmFree', 'strFromBytes', 'loadI64', 'loadI32', 'loadU32', 'loadS32', 'loadByte', 'loadPtr', 'loadF64', 'atomicStoreI32', 'atomicAddI32', 'atomicSubI32', 'atomicStoreI64', 'atomicAddI64', 'callDestroy', 'callVisitArc', 'callVisitCb', 'tlsSetI64', 'randomBytes']: { ok: argc >= 2; },
 			['copy', 'move', 'set', 'cmp', 'vmRealloc', 'storeI64', 'storeI32', 'storeByte', 'storePtr', 'storeF64', 'atomicCasI64', 'callVisit']: { ok: argc >= 3; }
 		]);
@@ -184,7 +184,12 @@ Class of SysinternalCallLowerer is MemCallLowerer{
 			'loadPtr': {
 				local String is p: :lowerNamedArg(b: b, call: call, argName: 'ptr', posIdx: 0, defVal: '0');
 				local String is off: :lowerNamedArg(b: b, call: call, argName: 'byteOffset', posIdx: 1, defVal: '0');
-				local String is rawPtr: :emitSysCall(b: b, retType: IrType:Ptr, callee: '__spec_mem_load_ptr', argTypes: [IrType:I64, IrType:I64], args: [p, off]);
+				local String is rawPtr: if({ call:args:length() >= 3 }, {
+					local String is defP: :lowerArgAsPtr(b: b, call: call, argName: 'default', posIdx: 2);
+					:emitSysCall(b: b, retType: IrType:Ptr, callee: '__spec_mem_load_ptr_or', argTypes: [IrType:I64, IrType:I64, IrType:Ptr], args: [p, off, defP])
+				}, {
+					:emitSysCall(b: b, retType: IrType:Ptr, callee: '__spec_mem_load_ptr', argTypes: [IrType:I64, IrType:I64], args: [p, off])
+				});
 				res: b:castIfNeeded(val: rawPtr, fromTy: IrType:Ptr, toTy: b:irTypeForSem(st: expr:getSemType()));
 			},
 			'storePtr': {
@@ -210,7 +215,17 @@ Class of SysinternalCallLowerer is MemCallLowerer{
 			},
 			'addrToObj': {
 				local String is a: :lowerNamedArg(b: b, call: call, argName: 'addr', posIdx: 0, defVal: '0');
-				local String is rawPtr: :emitSysCall(b: b, retType: IrType:Ptr, callee: '__spec_mem_addr_to_obj', argTypes: [IrType:I64], args: [a]);
+				local String is rawPtr: if({ call:args:length() >= 2 }, {
+					local String is defP: :lowerArgAsPtr(b: b, call: call, argName: 'default', posIdx: 1);
+					:emitSysCall(b: b, retType: IrType:Ptr, callee: '__spec_mem_addr_to_obj_or', argTypes: [IrType:I64, IrType:Ptr], args: [a, defP])
+				}, {
+					:emitSysCall(b: b, retType: IrType:Ptr, callee: '__spec_mem_addr_to_obj', argTypes: [IrType:I64], args: [a])
+				});
+				res: b:castIfNeeded(val: rawPtr, fromTy: IrType:Ptr, toTy: b:irTypeForSem(st: expr:getSemType()));
+			},
+			'scalarToAny': {
+				local String is v: :lowerNamedArg(b: b, call: call, argName: 'val', posIdx: 0, defVal: '0');
+				local String is rawPtr: :emitSysCall(b: b, retType: IrType:Ptr, callee: '__spec_mem_addr_to_obj', argTypes: [IrType:I64], args: [v]);
 				res: b:castIfNeeded(val: rawPtr, fromTy: IrType:Ptr, toTy: b:irTypeForSem(st: expr:getSemType()));
 			},
 			'retainAddr': {

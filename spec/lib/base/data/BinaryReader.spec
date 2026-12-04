@@ -284,7 +284,7 @@ Class is BinaryReader{
 		local Int is count: :rawUVarint();
 		if({ :hasErr }, { return Array(); });
 		local Array of Any is out: Array();
-		Introspection:setField(obj: out, name: 'elemKind', value: Mem:addrToObj(addr: ek));
+		Introspection:setField(obj: out, name: 'elemKind', value: Mem:scalarToAny(val: ek));
 		local Int is i: 0;
 		if({ ek == 1 }, {
 			while({ i < count && !:hasErr }, {
@@ -294,7 +294,7 @@ Class is BinaryReader{
 		}, {
 			while({ i < count && !:hasErr }, {
 				local Int is rawBits: :rawVarint();
-				out:add(item: Mem:addrToObj(addr: rawBits));
+				out:add(item: Mem:scalarToAny(val: rawBits));
 				i: i + 1;
 			});
 		});
@@ -309,9 +309,9 @@ Class is BinaryReader{
 		local Map of Any to Any is out: Map(keyKind: kk, valKind: vk);
 		local Int is i: 0;
 		while({ i < count && !:hasErr }, {
-			local Any is k: if({ kk == 0 }, { :rawAny() }, { Mem:addrToObj(addr: :rawVarint()) });
+			local Any is k: if({ kk == 0 }, { :rawAny() }, { Mem:scalarToAny(val: :rawVarint()) });
 			if({ :hasErr }, { return out; });
-			local Any is v: if({ vk == 1 }, { :rawAny() }, { Mem:addrToObj(addr: :rawVarint()) });
+			local Any is v: if({ vk == 1 }, { :rawAny() }, { Mem:scalarToAny(val: :rawVarint()) });
 			if({ :hasErr }, { return out; });
 			out:set(key: k, value: v);
 			i: i + 1;
@@ -321,13 +321,13 @@ Class is BinaryReader{
 
 	local Function of Any is rawCodableObject(){
 		local String is typeName: :rawString();
-		if({ :hasErr }, { return Mem:addrToObj(addr: 0); });
+		if({ :hasErr }, { return Mem:scalarToAny(val: 0); });
 		if({ !BinaryCodecRegistry:has(typeName: typeName) }, {
 			:setError(kind: BinaryError:UNKNOWN_TYPE, desc: 'no BinaryCodecRegistry decoder registered for ' . typeName);
-			return Mem:addrToObj(addr: 0);
+			return Mem:scalarToAny(val: 0);
 		});
 		local Int is refSlot: :refObjects:length();
-		:refObjects:add(item: Mem:addrToObj(addr: 0));
+		:refObjects:add(item: Mem:scalarToAny(val: 0));
 		local Function is decoder: BinaryCodecRegistry:get(typeName: typeName);
 		local Any is obj: decoder(:);
 		if({ !:hasErr }, {
@@ -339,11 +339,11 @@ Class is BinaryReader{
 	local Function of Any is rawIntrospectedObject(){
 		local String is typeName: :rawString();
 		local Int is fieldCount: :rawUVarint();
-		if({ :hasErr }, { return Mem:addrToObj(addr: 0); });
+		if({ :hasErr }, { return Mem:scalarToAny(val: 0); });
 		local Any is obj: Introspection:instantiate(className: typeName);
 		if({ Mem:objToAddr(obj: obj) == 0 }, {
 			:setError(kind: BinaryError:UNKNOWN_TYPE, desc: 'cannot instantiate class ' . typeName);
-			return Mem:addrToObj(addr: 0);
+			return Mem:scalarToAny(val: 0);
 		});
 		:refObjects:add(item: obj);
 		local Int is i: 0;
@@ -361,28 +361,28 @@ Class is BinaryReader{
 
 	local Function of Any is rawAny(){
 		local Int is tag: :rawByte();
-		if({ :hasErr }, { return Mem:addrToObj(addr: 0); });
-		if({ tag == BinaryWriter:TAG_NULL }, { return Mem:addrToObj(addr: 0); });
-		if({ tag == BinaryWriter:TAG_FALSE }, { return Mem:addrToObj(addr: 0); });
-		if({ tag == BinaryWriter:TAG_TRUE }, { return Mem:addrToObj(addr: 1); });
-		if({ tag == BinaryWriter:TAG_INT }, { return Mem:addrToObj(addr: :rawVarint()); });
-		if({ tag == BinaryWriter:TAG_FLOAT }, { return Mem:addrToObj(addr: :rawI64()); });
-		if({ tag == BinaryWriter:TAG_STRING || tag == BinaryWriter:TAG_BUF }, { return Mem:addrToObj(addr: Mem:objToAddr(obj: :rawString())); });
-		if({ tag == BinaryWriter:TAG_ARRAY }, { return Mem:addrToObj(addr: Mem:objToAddr(obj: :rawArrayBody())); });
-		if({ tag == BinaryWriter:TAG_MAP }, { return Mem:addrToObj(addr: Mem:objToAddr(obj: :rawMapBody())); });
+		if({ :hasErr }, { return Mem:scalarToAny(val: 0); });
+		if({ tag == BinaryWriter:TAG_NULL }, { return Mem:scalarToAny(val: 0); });
+		if({ tag == BinaryWriter:TAG_FALSE }, { return Mem:scalarToAny(val: 0); });
+		if({ tag == BinaryWriter:TAG_TRUE }, { return Mem:scalarToAny(val: 1); });
+		if({ tag == BinaryWriter:TAG_INT }, { return Mem:scalarToAny(val: :rawVarint()); });
+		if({ tag == BinaryWriter:TAG_FLOAT }, { return Mem:scalarToAny(val: :rawI64()); });
+		if({ tag == BinaryWriter:TAG_STRING || tag == BinaryWriter:TAG_BUF }, { return :rawString(); });
+		if({ tag == BinaryWriter:TAG_ARRAY }, { return :rawArrayBody(); });
+		if({ tag == BinaryWriter:TAG_MAP }, { return :rawMapBody(); });
 		if({ tag == BinaryWriter:TAG_CODABLE_OBJECT }, { return :rawCodableObject(); });
 		if({ tag == BinaryWriter:TAG_INTROSPECT_OBJECT }, { return :rawIntrospectedObject(); });
 		if({ tag == BinaryWriter:TAG_OBJECT_REF }, {
 			local Int is refId: :rawUVarint();
-			if({ :hasErr }, { return Mem:addrToObj(addr: 0); });
+			if({ :hasErr }, { return Mem:scalarToAny(val: 0); });
 			if({ refId < 0 || refId >= :refObjects:length() }, {
 				:setError(kind: BinaryError:INVALID_FORMAT, desc: 'invalid object ref id ' . (refId as String));
-				return Mem:addrToObj(addr: 0);
+				return Mem:scalarToAny(val: 0);
 			});
-			return :refObjects:get(index: refId, default: Mem:addrToObj(addr: 0));
+			return :refObjects:get(index: refId, default: Mem:scalarToAny(val: 0));
 		});
 		:setError(kind: BinaryError:INVALID_FORMAT, desc: 'unknown binary wire tag ' . (tag as String));
-		return Mem:addrToObj(addr: 0);
+		return Mem:scalarToAny(val: 0);
 	}
 
 	## Reads a tagged [Array].
@@ -532,6 +532,6 @@ Class is BinaryReader{
 	Function of Any is readAnyOr(){
 		:clearError();
 		local Any is val: :rawAny();
-		return if({ :hasErr }, { Mem:addrToObj(addr: 0) }, { val });
+		return if({ :hasErr }, { Mem:scalarToAny(val: 0) }, { val });
 	}
 }

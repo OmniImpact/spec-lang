@@ -114,7 +114,7 @@ Class is Parallel{
 	Function of Any is syncWith(Int is lock, Function is action){
 		local Int is aAddr: Mem:objToAddr(obj: action);
 		if({ aAddr == 0 || Mem:loadI64(ptr: aAddr, byteOffset: 0) == 0 }, {
-			return Mem:addrToObj(addr: 0);
+			return Mem:scalarToAny(val: 0);
 		});
 		local Int is slot: :getLockSlot(key: lock);
 		local Int is tid: Thread:currentId();
