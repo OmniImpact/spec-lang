@@ -393,10 +393,12 @@ Class is SuitApp{
 
 	## Executes run with [durationMs].
 	Function is run(Int is durationMs: 0){
+		local Int is openW: if({ :width <= 0 && :screenWidthRatio > 0.0 }, { -((:screenWidthRatio * 1000.0) as Int) }, { :width });
+		local Int is openH: if({ :height <= 0 && :screenHeightRatio > 0.0 }, { -((:screenHeightRatio * 1000.0) as Int) }, { :height });
 		local SuitWindow is win: SuitWindow(
 			title: :title,
-			width: :width,
-			height: :height,
+			width: openW,
+			height: openH,
 			decorated: :decorated,
 			useVulkan: :useVulkan
 		);
@@ -412,7 +414,13 @@ Class is SuitApp{
 			local Int is rh: if({ :screenHeightRatio > 0.0 && sh > 0 }, { ((sh as Float) * :screenHeightRatio) as Int }, { win:height() });
 			if({ :minWidth > 0 && rw < :minWidth }, { rw: :minWidth; });
 			if({ :minHeight > 0 && rh < :minHeight }, { rh: :minHeight; });
-			win:setSize(width: rw, height: rh);
+			local Int is dw: rw - win:width();
+			local Int is dh: rh - win:height();
+			if({ dw < 0 }, { dw: -dw; });
+			if({ dh < 0 }, { dh: -dh; });
+			if({ dw > 8 || dh > 8 }, {
+				win:setSize(width: rw, height: rh);
+			});
 		});
 		if({ :centerOnOpen }, { win:center(); });
 		if({ :minWidth > 0 || :minHeight > 0 }, {
@@ -496,6 +504,12 @@ Class is SuitApp{
 							local Int is di: 0;
 							while({ di < :dialogs:length() }, {
 								local Dialog is dlg: :dialogs:get(index: di);
+								if({ !dlg:isShown && dlg:open:current() }, {
+									local Float is curWinSc: win:scaleFactor();
+									if({ curWinSc > 0.0 && curWinSc != dlg:scale:factor }, {
+										dlg:setScale(scale: Scale(factor: curWinSc));
+									});
+								});
 								dlg:tick(nowMs: nowMs);
 								dlg:poll();
 								di: di + 1;

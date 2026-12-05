@@ -534,6 +534,17 @@ typedef struct SpecWaylandWindow {
     int right_click_y;
     int scroll_x;
     int scroll_y;
+    uint32_t seat_version;
+    int axis_source;
+    bool axis_has_v[2];
+    double axis_pending_v[2];
+    bool axis_has_disc[2];
+    int32_t axis_pending_disc[2];
+    bool axis_has_v120[2];
+    int32_t axis_pending_v120[2];
+    double scroll_rem_x;
+    double scroll_rem_y;
+    int32_t wheel_rem_120[2];
     uint32_t last_ptr_serial;
     uint32_t last_input_serial;
     struct wl_data_device_manager* data_mgr;
@@ -879,27 +890,103 @@ static void _spec_ptr_button(void* data, struct wl_pointer* ptr, uint32_t serial
         w->right_click_y = w->pointer_y;
     }
 }
+static void _spec_flush_axis_frame(SpecWaylandWindow* w) {
+    if (!w) return;
+    double sf = (double)_spec_effective_scale_milli(w) / 1000.0;
+    if (sf <= 0.0) sf = 1.0;
+    for (uint32_t a = 0; a < 2; a++) {
+        if (!w->axis_has_v[a] && !w->axis_has_disc[a] && !w->axis_has_v120[a]) continue;
+        if (w->pointer_on_surface) {
+            uint32_t eff_axis = a;
+            if (eff_axis == 0 && (w->mods & 1)) eff_axis = 1;
+            bool is_touchpad = (w->axis_source == 1 /* FINGER */ || w->axis_source == 2 /* CONTINUOUS */);
+            bool is_wheel = !is_touchpad && (w->axis_source == 0 /* WHEEL */ || w->axis_source == 3 /* WHEEL_TILT */ || w->axis_has_disc[a] || w->axis_has_v120[a]);
+            int32_t out_delta = 0;
+            int32_t out_precise = 0;
+            if (is_wheel && w->axis_has_v120[a]) {
+                w->wheel_rem_120[a] += w->axis_pending_v120[a];
+                out_delta = w->wheel_rem_120[a] / 60;
+                w->wheel_rem_120[a] -= out_delta * 60;
+                out_precise = 0;
+            } else if (is_wheel && w->axis_has_disc[a]) {
+                out_delta = w->axis_pending_disc[a] * 2;
+                out_precise = 0;
+            } else if (w->axis_has_v[a]) {
+                double scaled = w->axis_pending_v[a] * sf;
+                if (eff_axis == 0) {
+                    w->scroll_rem_y += scaled;
+                    out_delta = (int32_t)w->scroll_rem_y;
+                    w->scroll_rem_y -= (double)out_delta;
+                } else {
+                    w->scroll_rem_x += scaled;
+                    out_delta = (int32_t)w->scroll_rem_x;
+                    w->scroll_rem_x -= (double)out_delta;
+                }
+                out_precise = 1;
+            }
+            if (out_delta != 0) {
+                _spec_push_event(w, 3, (int32_t)eff_axis, out_delta, out_precise, 0);
+                if (eff_axis == 0) w->scroll_y += out_delta;
+                else w->scroll_x += out_delta;
+            }
+        }
+        w->axis_has_v[a] = false;
+        w->axis_pending_v[a] = 0.0;
+        w->axis_has_disc[a] = false;
+        w->axis_pending_disc[a] = 0;
+        w->axis_has_v120[a] = false;
+        w->axis_pending_v120[a] = 0;
+    }
+    w->axis_source = -1;
+}
 static void _spec_ptr_axis(void* d, struct wl_pointer* p, uint32_t t, uint32_t a, int32_t v) {
     (void)p; (void)t;
     SpecWaylandWindow* w = (SpecWaylandWindow*)d;
-    if (w && w->pointer_on_surface) {
-        int32_t dv = v >> 8;
-        if (dv == 0 && v != 0) dv = (v > 0) ? 1 : -1;
-        uint32_t eff_axis = a;
-        if (eff_axis == 0 && (w->mods & 1)) eff_axis = 1;
-        _spec_push_event(w, 3, (int32_t)eff_axis, dv, 0, 0);
-        if (eff_axis == 0 /* WL_POINTER_AXIS_VERTICAL_SCROLL */) {
-            w->scroll_y += dv;
-        } else if (eff_axis == 1 /* WL_POINTER_AXIS_HORIZONTAL_SCROLL */) {
-            w->scroll_x += dv;
+    if (w && a < 2) {
+        w->axis_has_v[a] = true;
+        w->axis_pending_v[a] += (double)v / 256.0;
+        if (w->seat_version < 5) {
+            _spec_flush_axis_frame(w);
         }
     }
 }
-static void _spec_ptr_frame(void* d, struct wl_pointer* p) { (void)d;(void)p; }
-static void _spec_ptr_axis_src(void* d, struct wl_pointer* p, uint32_t s) { (void)d;(void)p;(void)s; }
-static void _spec_ptr_axis_stop(void* d, struct wl_pointer* p, uint32_t t, uint32_t a) { (void)d;(void)p;(void)t;(void)a; }
-static void _spec_ptr_axis_disc(void* d, struct wl_pointer* p, uint32_t a, int32_t di) { (void)d;(void)p;(void)a;(void)di; }
-static void _spec_ptr_axis_v120(void* d, struct wl_pointer* p, uint32_t a, int32_t v) { (void)d;(void)p;(void)a;(void)v; }
+static void _spec_ptr_frame(void* d, struct wl_pointer* p) {
+    (void)p;
+    _spec_flush_axis_frame((SpecWaylandWindow*)d);
+}
+static void _spec_ptr_axis_src(void* d, struct wl_pointer* p, uint32_t s) {
+    (void)p;
+    SpecWaylandWindow* w = (SpecWaylandWindow*)d;
+    if (w) w->axis_source = (int)s;
+}
+static void _spec_ptr_axis_stop(void* d, struct wl_pointer* p, uint32_t t, uint32_t a) {
+    (void)p; (void)t;
+    SpecWaylandWindow* w = (SpecWaylandWindow*)d;
+    if (!w) return;
+    if (a == 0) {
+        w->scroll_rem_y = 0.0;
+        w->wheel_rem_120[0] = 0;
+    } else if (a == 1) {
+        w->scroll_rem_x = 0.0;
+        w->wheel_rem_120[1] = 0;
+    }
+}
+static void _spec_ptr_axis_disc(void* d, struct wl_pointer* p, uint32_t a, int32_t di) {
+    (void)p;
+    SpecWaylandWindow* w = (SpecWaylandWindow*)d;
+    if (w && a < 2) {
+        w->axis_has_disc[a] = true;
+        w->axis_pending_disc[a] += di;
+    }
+}
+static void _spec_ptr_axis_v120(void* d, struct wl_pointer* p, uint32_t a, int32_t v) {
+    (void)p;
+    SpecWaylandWindow* w = (SpecWaylandWindow*)d;
+    if (w && a < 2) {
+        w->axis_has_v120[a] = true;
+        w->axis_pending_v120[a] += v;
+    }
+}
 static void _spec_ptr_axis_rel(void* d, struct wl_pointer* p, uint32_t a, uint32_t dir) { (void)d;(void)p;(void)a;(void)dir; }
 
 static const struct spec_wl_pointer_listener _spec_ptr_listener = {
@@ -1253,7 +1340,9 @@ static void _spec_wl_reg_global(void* data, struct wl_registry* reg, uint32_t na
             (struct wl_proxy*)reg, 0 /* WL_REGISTRY_BIND */, _wl_shm_iface, 1, 0,
             name, iface, 1, NULL);
     } else if (strcmp(iface, "wl_seat") == 0 && _wl_seat_iface && !w->seat) {
-        uint32_t v = version < 5 ? version : 5;
+        uint32_t v = version < 8 ? version : 8;
+        w->seat_version = v;
+        w->axis_source = -1;
         w->seat = (struct wl_seat*)_wl_proxy_marshal_flags(
             (struct wl_proxy*)reg, 0 /* WL_REGISTRY_BIND */, _wl_seat_iface, v, 0,
             name, iface, v, NULL);
@@ -1768,6 +1857,8 @@ long long spec_pal_window_close(long long handle) {
 long long spec_pal_window_open_ex(long long title_cstr, long long width, long long height, long long decorated, long long use_vulkan) {
     if (!_spec_win_init_libs()) return -1;
     const char* title = title_cstr ? (const char*)(intptr_t)title_cstr : "Suit";
+    long long req_w = width;
+    long long req_h = height;
     if (width <= 0) width = 800;
     if (height <= 0) height = 600;
 
@@ -1829,8 +1920,26 @@ long long spec_pal_window_open_ex(long long title_cstr, long long width, long lo
             (struct wl_proxy*)w->viewporter, 1 /* GET_VIEWPORT */,
             (const struct wl_interface*)&_spec_wp_viewport_iface_def, 1, 0, NULL, w->surface);
     }
-    w->logical_w = (int)width;
-    w->logical_h = (int)height;
+    {
+        long long sm = _spec_effective_scale_milli(w);
+        if (sm <= 0) sm = 1000;
+        int out_log_w = (w->output_mode_w > 0) ? (int)(((long long)w->output_mode_w * 1000LL + sm / 2) / sm) : 1920;
+        int out_log_h = (w->output_mode_h > 0) ? (int)(((long long)w->output_mode_h * 1000LL + sm / 2) / sm) : 1080;
+        if (req_w < 0) {
+            width = ((long long)out_log_w * (-req_w)) / 1000LL;
+        }
+        if (req_h < 0) {
+            height = ((long long)out_log_h * (-req_h)) / 1000LL;
+        }
+        if (width <= 0) width = 800;
+        if (height <= 0) height = 600;
+        if (out_log_w > 0 && width > (out_log_w * 95) / 100) width = (out_log_w * 95) / 100;
+        if (out_log_h > 0 && height > (out_log_h * 95) / 100) height = (out_log_h * 95) / 100;
+        w->logical_w = (int)width;
+        w->logical_h = (int)height;
+        w->width = (int)(((long long)w->logical_w * sm + 500) / 1000);
+        w->height = (int)(((long long)w->logical_h * sm + 500) / 1000);
+    }
 
     if (w->xdg_wm_base && w->decor_mgr) {
         w->use_xdg = true;

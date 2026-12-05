@@ -11,7 +11,7 @@ Class of Node is ScrollView{
 		['base', 'fabric', [AnimEasing, DrawContext]],
 		['base', 'suit', EffectConfig],
 		['base', 'suit', 'layout', [Node, Size, Rect, Constraints]],
-		['base', 'scrap', [Icon, Line, ParsedEvent, Triangle]]
+		['base', 'scrap', [Icon, Line, ParsedEvent, ScrollPhysics, Triangle]]
 	];
 
 	Int is scrollX: 0;
@@ -44,6 +44,8 @@ Class of Node is ScrollView{
 	local Int is dragStartScrollY: 0;
 	local Int is targetScrollX: 0;
 	local Int is targetScrollY: 0;
+	local ScrollPhysics is physX: ScrollPhysics();
+	local ScrollPhysics is physY: ScrollPhysics();
 	local Time is clock: Time();
 	local Int is stickyEndMs: 0;
 	Int is stickyNowMsOverride: -1;
@@ -167,6 +169,7 @@ Class of Node is ScrollView{
 	local Function is scrollToX(Int is x, Boolean is animate: true){
 		local Int is target: :clampX(x: x);
 		:targetScrollX: target;
+		:physX:sync(pos: target);
 		if({ !animate || !:smoothScroll }, {
 			:anim:offsetX:stop(snapVal: target as Float);
 			:scrollX: target;
@@ -204,6 +207,7 @@ Class of Node is ScrollView{
 	local Function is scrollToY(Int is y, Boolean is animate: true){
 		local Int is target: :clampY(y: y);
 		:targetScrollY: target;
+		:physY:sync(pos: target);
 		if({ !animate || !:smoothScroll }, {
 			:anim:offsetY:stop(snapVal: target as Float);
 			:scrollY: target;
@@ -244,6 +248,10 @@ Class of Node is ScrollView{
 		local Boolean is xWas: :anim:offsetX:active;
 		local Boolean is yWas: :anim:offsetY:active;
 		local Boolean is busy: :anim:step(nowMs: nowMs);
+		local Boolean is pxWas: :physX:active;
+		local Boolean is pyWas: :physY:active;
+		if({ :physX:step(nowMs: nowMs) }, { busy: true; });
+		if({ :physY:step(nowMs: nowMs) }, { busy: true; });
 		local Int is i: 0;
 		while({ i < :children:length() }, {
 			if({ :children:get(index: i):stepAnimations(nowMs: nowMs) }, {
@@ -251,9 +259,11 @@ Class of Node is ScrollView{
 			});
 			i: i + 1;
 		});
-		if({ xWas || yWas }, {
+		if({ xWas || yWas || pxWas || pyWas }, {
 			if({ xWas && :anim:offsetX:active }, { :scrollX: (:anim:offsetX:current + 0.5) as Int; });
 			if({ yWas && :anim:offsetY:active }, { :scrollY: (:anim:offsetY:current + 0.5) as Int; });
+			if({ pxWas }, { :scrollX: :physX:currentInt(); });
+			if({ pyWas }, { :scrollY: :physY:currentInt(); });
 			:clampScroll();
 			:repositionChild();
 		});
@@ -644,28 +654,56 @@ Class of Node is ScrollView{
 			if({ :containsPoint(x: :lastPtrX, y: :lastPtrY) }, {
 				local Int is wheelStep: :effStepPx() / 2;
 				if({ wheelStep < 1 }, { wheelStep: 1; });
-				local Int is stepDelta: if({ pe:precise }, { pe:delta }, { pe:delta * wheelStep });
-				local Boolean is useAnim: !pe:precise && :smoothScroll;
 				local Int is nowMs: :currentMs();
 				if({ :needsHScrollbar() && (pe:axis == 1 || !:needsScrollbar()) }, {
-					local Int is baseX: if({ useAnim }, { :targetScrollX }, { :scrollX });
-					local Int is nextX: :clampX(x: baseX + stepDelta);
-					if({ nextX != baseX }, {
-						:stickyEndMs: nowMs;
-						:scrollToX(x: nextX, animate: useAnim);
-						return true;
+					if({ pe:precise }, {
+						local Int is stepDelta: :physX:applyPrecise(delta: pe:delta, nowMs: nowMs);
+						local Int is nextX: :clampX(x: :scrollX + stepDelta);
+						if({ nextX != :scrollX }, {
+							:stickyEndMs: nowMs;
+							:scrollToX(x: nextX, animate: false);
+							return true;
+						});
+					}, {
+						local Int is prevTargetX: if({ :physX:active }, { :targetScrollX }, { :scrollX });
+						:anim:offsetX:stop(snapVal: :scrollX as Float);
+						local Int is nextX: :physX:applyWheel(currentPos: :scrollX, rawDelta: pe:delta * wheelStep, maxScroll: :maxScrollX(), nowMs: nowMs, smooth: :smoothScroll);
+						:targetScrollX: nextX;
+						if({ nextX != prevTargetX || nextX != :scrollX }, {
+							:stickyEndMs: nowMs;
+							if({ !:smoothScroll }, {
+								:scrollX: nextX;
+								:repositionChild();
+							});
+							return true;
+						});
 					});
 					if({ pe:delta != 0 && :isStickyHold(nowMs: nowMs) }, {
 						return true;
 					});
 				});
 				if({ :needsScrollbar() && pe:axis == 0 }, {
-					local Int is baseY: if({ useAnim }, { :targetScrollY }, { :scrollY });
-					local Int is nextY: :clampY(y: baseY + stepDelta);
-					if({ nextY != baseY }, {
-						:stickyEndMs: nowMs;
-						:scrollToY(y: nextY, animate: useAnim);
-						return true;
+					if({ pe:precise }, {
+						local Int is stepDelta: :physY:applyPrecise(delta: pe:delta, nowMs: nowMs);
+						local Int is nextY: :clampY(y: :scrollY + stepDelta);
+						if({ nextY != :scrollY }, {
+							:stickyEndMs: nowMs;
+							:scrollToY(y: nextY, animate: false);
+							return true;
+						});
+					}, {
+						local Int is prevTargetY: if({ :physY:active }, { :targetScrollY }, { :scrollY });
+						:anim:offsetY:stop(snapVal: :scrollY as Float);
+						local Int is nextY: :physY:applyWheel(currentPos: :scrollY, rawDelta: pe:delta * wheelStep, maxScroll: :maxScrollY(), nowMs: nowMs, smooth: :smoothScroll);
+						:targetScrollY: nextY;
+						if({ nextY != prevTargetY || nextY != :scrollY }, {
+							:stickyEndMs: nowMs;
+							if({ !:smoothScroll }, {
+								:scrollY: nextY;
+								:repositionChild();
+							});
+							return true;
+						});
 					});
 					if({ pe:delta != 0 && :isStickyHold(nowMs: nowMs) }, {
 						return true;

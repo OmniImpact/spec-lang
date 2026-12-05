@@ -149,12 +149,25 @@ Class is Dialog{
 	local Function is openWindow(){
 		if({ :isShown }, { return; });
 		local Float is uiSf: :theme:sizes:uiScaleFactor;
-		local Int is initW: ((:widthPt * uiSf) + 0.5) as Int;
-		local Int is initH: ((:heightPt * uiSf) + 0.5) as Int;
-		local Int is minW: ((:minWidthPt * uiSf) + 0.5) as Int;
-		local Int is minH: ((:minHeightPt * uiSf) + 0.5) as Int;
-		if({ initW < minW }, { initW: minW; });
-		if({ initH < minH }, { initH: minH; });
+		local Float is preSc: if({ :scale:factor > 0.0 }, { :scale:factor }, { 1.0 });
+		local Float is preEff: preSc * uiSf;
+		local Int is preW: ((:widthPt * preEff) + 0.5) as Int;
+		local Int is preH: ((:heightPt * preEff) + 0.5) as Int;
+		if({ :hasContent && (:widthPt <= 0.0 || :heightPt <= 0.0) }, {
+			:content:applyTheme(theme: :theme);
+			:content:setScale(scale: :scale);
+			local Int is preCapW: if({ :widthPt > 0.0 }, { preW }, { ((900.0 * preEff) + 0.5) as Int });
+			local Int is preCapH: if({ :heightPt > 0.0 }, { preH }, { ((700.0 * preEff) + 0.5) as Int });
+			local Size is preSz: :content:measure(c: Constraints(minW: 0, maxW: preCapW, minH: 0, maxH: preCapH));
+			if({ :widthPt <= 0.0 }, { preW: preSz:width; });
+			if({ :heightPt <= 0.0 }, { preH: preSz:height; });
+		});
+		local Int is preMinW: ((:minWidthPt * preEff) + 0.5) as Int;
+		local Int is preMinH: ((:minHeightPt * preEff) + 0.5) as Int;
+		if({ preW < preMinW }, { preW: preMinW; });
+		if({ preH < preMinH }, { preH: preMinH; });
+		local Int is initW: (((preW as Float) / preSc) + 0.5) as Int;
+		local Int is initH: (((preH as Float) / preSc) + 0.5) as Int;
 		if({ initW <= 0 }, { initW: 480; });
 		if({ initH <= 0 }, { initH: 180; });
 		:win: SuitWindow(
@@ -194,7 +207,11 @@ Class is Dialog{
 		if({ sh > 0 && targetH > (sh * 90) / 100 }, { targetH: (sh * 90) / 100; });
 		if({ scaledMinW > targetW }, { scaledMinW: targetW; });
 		if({ scaledMinH > targetH }, { scaledMinH: targetH; });
-		if({ targetW > 0 && targetH > 0 && (targetW != :win:width() || targetH != :win:height()) }, {
+		local Int is dw: targetW - :win:width();
+		local Int is dh: targetH - :win:height();
+		if({ dw < 0 }, { dw: -dw; });
+		if({ dh < 0 }, { dh: -dh; });
+		if({ targetW > 0 && targetH > 0 && (dw > 8 || dh > 8) }, {
 			:win:setSize(width: targetW, height: targetH);
 		});
 		if({ scaledMinW > 0 || scaledMinH > 0 }, {
