@@ -123,26 +123,27 @@ Class is CleoPiViewModel{
 			local Int is hits: 0;
 			local Int is done: 0;
 			local Int is batch: count / 100 + 1;
-			local Int is lastX: 500;
-			local Int is lastY: 500;
+			local Float is lastXf: 0.5;
+			local Float is lastYf: 0.5;
 			local Int is lastHits: 0;
 			local Int is lastDraw: clockMs();
 
 			while({ done < count }, {
-				while([Int is b: 0], { b < batch && done < count }, {
+				local Int is b: 0;
+				while({ b < batch && done < count }, {
 					local Float is x: fastRandom();
 					local Float is y: fastRandom();
 					if({ (x * x + y * y) <= 1.0 }, {
 						hits++;
 					});
-					lastX: toInt(value: x * 1000.0);
-					lastY: toInt(value: y * 1000.0);
+					lastXf: x;
+					lastYf: y;
 					done++;
 					b++;
 				});
 				telemetry:recordBatch(batchSamples: batch, batchHits: hits - lastHits);
 				lastHits: hits;
-				telemetry:setWorkerPos(threadIndex: threadIndex, x: lastX, y: lastY);
+				telemetry:setWorkerPos(threadIndex: threadIndex, x: toInt(value: lastXf * 1000.0), y: toInt(value: lastYf * 1000.0));
 
 				if({ threadIndex == 0 }, {
 					local Int is now: clockMs();

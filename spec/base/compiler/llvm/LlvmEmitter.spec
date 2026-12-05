@@ -195,11 +195,40 @@ Class is LlvmEmitter{
 		return out;
 	}
 
+	local Function of Boolean is moduleUsesArcPrune(IrModule is mod){
+		local Boolean is found: false;
+		times(count: mod:functions:length(), worker: local Function(Int is fi){
+			if({ !found }, {
+				local IrFunction is fn: mod:functions:get(index: fi);
+				if({ fn:name != 'Mem_prune' && fn:name != 'Arc_prune' }, {
+					times(count: fn:blocks:length(), worker: local Function(Int is bi){
+						if({ !found }, {
+							local IrBlock is blk: fn:blocks:get(index: bi);
+							times(count: blk:insts:length(), worker: local Function(Int is ii){
+								if({ !found }, {
+									match(on: blk:insts:get(index: ii), when: [
+										IrInst:IrCall: local Function(String is _dst, Boolean is _hasDst, IrType is _ret, String is callee, [IrType] is _at, [String] is _av){
+											if({ callee == 'Arc_prune' || callee == 'Mem_prune' }, {
+												found: true;
+											});
+										}
+									], default: {});
+								});
+							});
+						});
+					});
+				});
+			});
+		});
+		return found;
+	}
+
 	local Function of String is emitModuleHeader(IrModule is mod){
 		local LlvmRuntimePrelude is prelude: LlvmRuntimePrelude:init();
+		local Boolean is hasPrune: :moduleUsesArcPrune(mod: mod);
 		local String is out: ```
 ; Spec LLVM IR
-{{prelude:emitAll()}}
+{{prelude:emitAll(enablePrune: hasPrune)}}
 {{:emitExternalSpecDecls(mod: mod)}}
 ```;
 
@@ -367,9 +396,10 @@ Class is LlvmEmitter{
 
 	local Function of String is emitShardHeader(IrModule is mod, Boolean is isPrimary){
 		local LlvmRuntimePrelude is prelude: LlvmRuntimePrelude();
+		local Boolean is hasPrune: :moduleUsesArcPrune(mod: mod);
 		local String is out: ```
 ; Spec LLVM IR (shard)
-{{prelude:emitAllForShard(isPrimary: isPrimary)}}
+{{prelude:emitAllForShard(isPrimary: isPrimary, enablePrune: hasPrune)}}
 {{:emitExternalSpecDecls(mod: mod)}}
 ```;
 		if({ isPrimary }, {

@@ -393,8 +393,8 @@ Class is SuitApp{
 
 	## Executes run with [durationMs].
 	Function is run(Int is durationMs: 0){
-		local Int is openW: if({ :width <= 0 && :screenWidthRatio > 0.0 }, { -((:screenWidthRatio * 1000.0) as Int) }, { :width });
-		local Int is openH: if({ :height <= 0 && :screenHeightRatio > 0.0 }, { -((:screenHeightRatio * 1000.0) as Int) }, { :height });
+		local Int is openW: if({ :screenWidthRatio > 0.0 }, { -((:screenWidthRatio * 1000.0) as Int) }, { :width });
+		local Int is openH: if({ :screenHeightRatio > 0.0 }, { -((:screenHeightRatio * 1000.0) as Int) }, { :height });
 		local SuitWindow is win: SuitWindow(
 			title: :title,
 			width: openW,

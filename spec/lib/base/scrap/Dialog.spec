@@ -166,8 +166,10 @@ Class is Dialog{
 		local Int is preMinH: ((:minHeightPt * preEff) + 0.5) as Int;
 		if({ preW < preMinW }, { preW: preMinW; });
 		if({ preH < preMinH }, { preH: preMinH; });
-		local Int is initW: (((preW as Float) / preSc) + 0.5) as Int;
-		local Int is initH: (((preH as Float) / preSc) + 0.5) as Int;
+		local Float is bufSc: preSc * 0.75;
+		if({ bufSc <= 0.0 }, { bufSc: 1.0; });
+		local Int is initW: (((preW as Float) / bufSc) + 0.5) as Int;
+		local Int is initH: (((preH as Float) / bufSc) + 0.5) as Int;
 		if({ initW <= 0 }, { initW: 480; });
 		if({ initH <= 0 }, { initH: 180; });
 		:win: SuitWindow(

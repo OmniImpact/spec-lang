@@ -1353,8 +1353,8 @@ define internal void @spec_simd_max4(i64 %dst, i64 %a, i64 %b) alwaysinline {
 }''';
 	}
 
-	Function of Str is emitAll(){
-		return ```
+	Function of Str is emitAll(Boolean is enablePrune: true){
+		local Str is text: ```
 {{:emitArcAndPool()}}
 {{:emitClosuresAndBoxes()}}
 {{:emitMemIntrinsics()}}
@@ -1362,6 +1362,17 @@ define internal void @spec_simd_max4(i64 %dst, i64 %a, i64 %b) alwaysinline {
 {{:emitMathHelpers()}}
 {{:emitSimdHelpers()}}
 {{:emitCliAndAtomics()}}```;
+		if({ !enablePrune }, {
+			text: text:replaceAll(
+				search: "  %skip_pr = and i32 %sf, 12\n  %is_skip_pr = icmp ne i32 %skip_pr, 0\n  br i1 %is_skip_pr, label %done, label %fast_chk_pr\nfast_chk_pr:\n  %has_df = icmp ne i64 %df, 0\n  %buf_df = ptrtoint ptr @spec_buf_destroy to i64\n  %not_buf = icmp ne i64 %df, %buf_df\n  %do_pr = and i1 %has_df, %not_buf\n  br i1 %do_pr, label %fast_add_pr, label %done\nfast_add_pr:\n  %oa_pr = ptrtoint ptr %obj to i64\n  call void @Arc_addPossibleRoot(ptr null, i64 %oa_pr)\n  br label %done",
+				replacement: "  br label %done"
+			);
+			text: text:replaceAll(
+				search: "atomic_chk_pr:\n  %skip_pr2 = and i32 %sf2, 12\n  %is_skip_pr2 = icmp ne i32 %skip_pr2, 0\n  br i1 %is_skip_pr2, label %done, label %atomic_chk_pr2\natomic_chk_pr2:\n  %has_df2 = icmp ne i64 %df, 0\n  %buf_df2 = ptrtoint ptr @spec_buf_destroy to i64\n  %not_buf2 = icmp ne i64 %df, %buf_df2\n  %do_pr2 = and i1 %has_df2, %not_buf2\n  br i1 %do_pr2, label %atomic_add_pr, label %done\natomic_add_pr:\n  %oa_pr2 = ptrtoint ptr %obj to i64\n  call void @Arc_addPossibleRoot(ptr null, i64 %oa_pr2)\n  br label %done",
+				replacement: "atomic_chk_pr:\n  br label %done"
+			);
+		});
+		return text;
 	}
 
 	## Emits the runtime prelude adapted for multi-shard LLVM compilation.
@@ -1369,8 +1380,8 @@ define internal void @spec_simd_max4(i64 %dst, i64 %a, i64 %b) alwaysinline {
 	## hidden linkage and the 3 exported C-callable entry points; non-primary
 	## shards declare those globals as external hidden and mark the 3 exported
 	## definitions available_externally so there are no duplicate symbols.
-	Function of Str is emitAllForShard(Boolean is isPrimary){
-		local Str is text: :emitAll();
+	Function of Str is emitAllForShard(Boolean is isPrimary, Boolean is enablePrune: true){
+		local Str is text: :emitAll(enablePrune: enablePrune);
 		if({ isPrimary }, {
 			text: text:replaceAll(search: '@_spec_tls_i64 = internal thread_local global [16 x i64] zeroinitializer', replacement: '@_spec_tls_i64 = hidden thread_local global [16 x i64] zeroinitializer');
 			text: text:replaceAll(search: '@_spec_arc_prune_state = internal global [8 x i64] zeroinitializer, align 8', replacement: '@_spec_arc_prune_state = hidden global [8 x i64] zeroinitializer, align 8');

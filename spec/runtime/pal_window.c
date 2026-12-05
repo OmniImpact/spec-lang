@@ -1920,6 +1920,9 @@ long long spec_pal_window_open_ex(long long title_cstr, long long width, long lo
             (struct wl_proxy*)w->viewporter, 1 /* GET_VIEWPORT */,
             (const struct wl_interface*)&_spec_wp_viewport_iface_def, 1, 0, NULL, w->surface);
     }
+    /* Second roundtrip so wl_output mode/scale and wp_fractional_scale preferred_scale
+       arrive before we compute the initial logical window size and map the surface. */
+    _wl_display_roundtrip(w->display);
     {
         long long sm = _spec_effective_scale_milli(w);
         if (sm <= 0) sm = 1000;

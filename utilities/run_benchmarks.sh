@@ -100,9 +100,12 @@ run_matrix() {
 	for ((r = 1; r <= RUNS; r++)); do
 		out="$("$MEASURE" "$@")"
 		rate="$(grep -o 'rate=[0-9.e+-]*' <<< "$out" | head -1 | cut -d= -f2)"
-		# The Spec benchmark reports its own Throughput line instead of rate=.
+		# The Spec benchmark reports its own Throughput / pts/sec line instead of rate=.
 		if [ -z "$rate" ]; then
 			rate="$(grep -oE 'Throughput: [0-9]+' <<< "$out" | head -1 | awk '{print $2}')"
+		fi
+		if [ -z "$rate" ]; then
+			rate="$(grep -oE '[0-9]+ pts/sec' <<< "$out" | head -1 | awk '{print $1}')"
 		fi
 		wall="$(awk '/__MEASURE__/ {split($2,a,"="); print a[2]}' <<< "$out")"
 		cpu="$(awk '/__MEASURE__/ {split($3,a,"="); print a[2]}' <<< "$out")"
@@ -167,7 +170,7 @@ else
 	echo "   [SKIP] kotlinc not found"
 fi
 if [ -x "$ROOT/bin/spec" ]; then
-	measure_step spec "$ROOT/bin/spec" --release --quiet -i "$ROOT/examples/cleopi/src/CleoPi.spec" -o "$OUT/spec_pi" | tee -a "$BUILDS"
+	measure_step spec "$ROOT/bin/spec" --release --quiet -i "$ROOT/examples/cleopi/src/CleoPi.spec" -s "$ROOT/examples/cleopi/src" -o "$OUT/spec_pi" | tee -a "$BUILDS"
 else
 	echo "   [SKIP] bin/spec not found (run ./bootstrap.sh first)"
 fi
