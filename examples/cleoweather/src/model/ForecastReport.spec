@@ -12,11 +12,5 @@ Class is ForecastReport{
 	[ForecastPeriod] is periods: [];
 	String is errorMessage: '';
 
-	replace Function is init(String is updatedAt: '', [ForecastPeriod] is periods: [], String is errorMessage: ''){
-		:updatedAt: updatedAt;
-		:periods: periods;
-		:errorMessage: errorMessage;
-	}
-
 	Function of Boolean is isOk(){ errorMessage == '' }
 }

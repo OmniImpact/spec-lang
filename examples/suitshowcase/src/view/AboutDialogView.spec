@@ -9,40 +9,40 @@ Class of SuitView is AboutDialogView{
 		['base', 'suit', Theme],
 		['base', 'stitch', SuitView],
 		['base', 'scrap', Dialog],
-		['suitshowcase', 'util', [ShowcaseIcons, ShowcaseStrings]],
+		['suitshowcase', 'util', [ShowcaseIcons, ShowcaseNumerics, ShowcaseStrings]],
 		['suitshowcase', 'viewmodel', AboutViewModel]
 	];
 
 	held Function of Dialog is build(AboutViewModel is vm, Theme is theme){
 		Dialog(
-			title: 'About ' . ShowcaseStrings:APP_TITLE,
+			title: ShowcaseStrings:ABOUT_TITLE_PREFIX . ShowcaseStrings:APP_TITLE,
 			open: vm:open,
 			theme: theme,
 			widthPt: 0.0,
 			heightPt: 0.0,
-			minWidthPt: 340.0,
-			minHeightPt: 220.0,
+			minWidthPt: ShowcaseNumerics:ABOUT_MIN_WIDTH_PT,
+			minHeightPt: ShowcaseNumerics:ABOUT_MIN_HEIGHT_PT,
 			content: Padding(
-				all: 20.0,
+				all: ShowcaseNumerics:ABOUT_PAD_PT,
 				child: Column(
-					gapPt: 10.0,
+					gapPt: ShowcaseNumerics:ABOUT_GAP_PT,
 					flexFlags: Array([false, false, false, true, false]),
 					children: Array([
 						Center(
 							child: ImageSvg(
 								svg: ShowcaseIcons:APP_ICON_SVG,
-								widthPt: 64.0,
-								heightPt: 64.0
+								widthPt: ShowcaseNumerics:ABOUT_ICON_SIZE_PT,
+								heightPt: ShowcaseNumerics:ABOUT_ICON_SIZE_PT
 							)
 						),
 						Center(
-							child: Label(text: ShowcaseStrings:APP_TITLE . ' v0.1.0', sizeMultiplier: 1.15, bold: true)
+							child: Label(text: ShowcaseStrings:APP_TITLE . ' ' . ShowcaseStrings:APP_VERSION, sizeMultiplier: ShowcaseNumerics:ABOUT_TITLE_MULT, bold: true)
 						),
 						Center(
 							child: Label(
-								text: 'Suit2 3-layer multi-threaded showcase with Fabric materials, procedural fills, FocusNav, and offscreen Vulkan 3D.',
+								text: ShowcaseStrings:ABOUT_DESCRIPTION,
 								wrap: true,
-								maxWidthPt: 360.0,
+								maxWidthPt: ShowcaseNumerics:ABOUT_DESC_MAX_WIDTH_PT,
 								muted: true
 							)
 						),
@@ -51,9 +51,9 @@ Class of SuitView is AboutDialogView{
 							children: Array([
 								Node(),
 								Button(
-									label: 'OK',
+									label: ShowcaseStrings:BTN_OK,
 									selected: true,
-									padXPt: 18.0,
+									padXPt: ShowcaseNumerics:ABOUT_OK_PAD_X_PT,
 									onClick: { vm:requestClose(); }
 								)
 							]),

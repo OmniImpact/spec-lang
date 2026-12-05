@@ -12,16 +12,4 @@ Class is RuleItem{
 	String is text: '';
 	[String] is bullets: [];
 	[Card] is cards: [];
-
-	replace Function is init(
-		RuleKind is kind: RuleKind:TEXT,
-		String is text: '',
-		[String] is bullets: [],
-		[Card] is cards: []
-	){
-		:kind: kind;
-		:text: text;
-		:bullets: bullets;
-		:cards: cards;
-	}
 }

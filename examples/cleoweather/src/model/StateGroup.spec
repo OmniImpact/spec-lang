@@ -12,11 +12,5 @@ Class is StateGroup{
 	String is name: '';
 	[CityLocation] is cities: [];
 
-	replace Function is init(String is code: '', String is name: '', [CityLocation] is cities: []){
-		:code: code;
-		:name: name;
-		:cities: cities;
-	}
-
 	Function of String is displayLabel(){ "{{code}} - {{name}}" }
 }

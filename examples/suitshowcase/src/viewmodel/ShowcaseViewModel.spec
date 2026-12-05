@@ -11,8 +11,8 @@ Class is ShowcaseViewModel{
 		['base', 'signal', [FloatEmitter, TextEmitter]],
 		['base', 'fabric', ThemePreset],
 		['base', 'suit', [Theme, Material]],
-		['suitshowcase', 'util', ShowcaseRoute],
-		['suitshowcase', 'viewmodel', AboutViewModel]
+		['suitshowcase', 'util', [ShowcaseNumerics, ShowcaseRoute, ShowcaseStrings]],
+		['suitshowcase', 'viewmodel', [AboutViewModel, ShowcaseHost]]
 	];
 
 	Theme is theme: Theme:forPreset(preset: ThemePreset:LIGHT);
@@ -20,30 +20,23 @@ Class is ShowcaseViewModel{
 	TextEmitter is routeEmitter: TextEmitter(initial: ShowcaseRoute:INTRO:key());
 	ShowcaseRoute is activeRoute: ShowcaseRoute:INTRO;
 	Boolean is isDarkTheme: false;
-	FloatEmitter is speedMult: FloatEmitter(initial: 1.0);
-	FloatEmitter is progressLevel: FloatEmitter(initial: 65.0);
-	FloatEmitter is progressNorm: FloatEmitter(initial: 0.65);
-	FloatEmitter is steppedLevel: FloatEmitter(initial: 4.0);
-	FloatEmitter is steppedNorm: FloatEmitter(initial: 0.4);
-	TextEmitter is progressEcho: TextEmitter(initial: 'Level: 65%  |  Step: 4 / 10');
-	TextEmitter is taskProgressLabel: TextEmitter(initial: 'Task 65% complete');
-	TextEmitter is stepBarLabel: TextEmitter(initial: 'Step 4 / 10');
+	FloatEmitter is speedMult: FloatEmitter(initial: ShowcaseNumerics:SPEED_DEFAULT_MULT);
+	FloatEmitter is progressLevel: FloatEmitter(initial: ShowcaseNumerics:PROGRESS_DEFAULT_LEVEL);
+	FloatEmitter is progressNorm: FloatEmitter(initial: ShowcaseNumerics:PROGRESS_DEFAULT_NORM);
+	FloatEmitter is steppedLevel: FloatEmitter(initial: ShowcaseNumerics:STEPPED_DEFAULT_LEVEL);
+	FloatEmitter is steppedNorm: FloatEmitter(initial: ShowcaseNumerics:STEPPED_DEFAULT_NORM);
+	TextEmitter is progressEcho: TextEmitter(initial: ShowcaseStrings:INITIAL_PROGRESS_ECHO);
+	TextEmitter is taskProgressLabel: TextEmitter(initial: ShowcaseStrings:INITIAL_TASK_PROGRESS);
+	TextEmitter is stepBarLabel: TextEmitter(initial: ShowcaseStrings:INITIAL_STEP_LABEL);
 
-	Function is onRedraw: local Function(){};
-	Function is onRouteSelect: local Function(ShowcaseRoute is r){};
+	ShowcaseHost is host: ShowcaseHost();
 
-	replace Function is init(
-		Theme is theme: Theme:forPreset(preset: ThemePreset:LIGHT),
-		Function is onRedraw: local Function(){},
-		Function is onRouteSelect: local Function(ShowcaseRoute is r){}
-	){
-		:theme: theme;
-		:onRedraw: onRedraw;
-		:onRouteSelect: onRouteSelect;
+	Function is bindHost(ShowcaseHost is host){
+		:host: host;
 	}
 
 	Function is requestRedraw(){
-		:onRedraw();
+		:host:onRedraw();
 	}
 
 	Function is applyThemePreset(ThemePreset is preset){
@@ -55,7 +48,7 @@ Class is ShowcaseViewModel{
 	Function is selectRoute(ShowcaseRoute is r){
 		:activeRoute: r;
 		:routeEmitter:emit(value: r:key());
-		:onRouteSelect(r);
+		:host:onRouteSelect(route: r);
 		:requestRedraw();
 	}
 

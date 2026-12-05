@@ -14,20 +14,4 @@ Class is DocPackage{
 	String is docsPath: '';
 	Array of String is specFiles: Array();
 	Array of String is linkedDocs: Array();
-
-	replace Function is init(
-		String is name: '',
-		String is dirPath: '',
-		String is readmePath: '',
-		String is docsPath: '',
-		Array of String is specFiles: Array(),
-		Array of String is linkedDocs: Array()
-	){
-		:name: name;
-		:dirPath: dirPath;
-		:readmePath: readmePath;
-		:docsPath: docsPath;
-		:specFiles: specFiles;
-		:linkedDocs: linkedDocs;
-	}
 }

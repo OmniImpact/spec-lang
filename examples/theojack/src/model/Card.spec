@@ -12,11 +12,6 @@ Class is Card{
 	Rank is rank: Rank:ACE;
 	Suit is suit: Suit:SPADES;
 
-	replace Function is init(Rank is rank: Rank:ACE, Suit is suit: Suit:SPADES){
-		:rank: rank;
-		:suit: suit;
-	}
-
 	Function of String is label(){ rank:value() . suit:value() }
 
 	Function of Boolean is isRed(){ suit == Suit:HEARTS || suit == Suit:DIAMONDS }

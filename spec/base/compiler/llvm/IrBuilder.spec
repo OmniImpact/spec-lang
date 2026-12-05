@@ -1628,7 +1628,7 @@ Class is IrBuilder{
 						});
 						:methodParamPtrMask:set(key: mSym, value: mask);
 						:methodParams:set(key: mSym, value: mm:params);
-						if({ mm:params:length() == 1 && mm:params:get(index: 0):isVariadic && mm:params:get(index: 0):paramType:name == 'Map' && :stmtsCallMethod(stmts: mm:body, methodName: 'setField') }, {
+						if({ mm:params:length() == 1 && mm:params:get(index: 0):isVariadic && (mm:params:get(index: 0):paramType:name == 'Map' || mm:params:get(index: 0):paramType:name:startsWith(prefix: 'Map__')) && :stmtsCallMethod(stmts: mm:body, methodName: 'setField') }, {
 							:variadicFieldInitFns:set(key: mSym, value: true);
 						});
 						local IrType is mRetTy: :methodReturnType(mt: mm:memberType);
@@ -7487,7 +7487,7 @@ Class is IrBuilder{
 						Expression:AnonFn: local Function of Boolean(Type is _rt, [Parameter] is _ps, [Statement] is _bd){ return true; },
 						else: { false }
 					]);
-					if({ fSpec == argSpec || (fBase != '' && fBase == aBase) || (fBase == 'Function' && (isAnonVal || argSem:isFunction())) }, {
+					if({ fSpec == argSpec || (fBase != '' && aBase != '' && (fBase == aBase || fBase:startsWith(prefix: aBase . '__'))) || (fBase == 'Function' && (isAnonVal || argSem:isFunction())) }, {
 						local IrType is fty: st:fieldTypes:get(index: fidx);
 						local IrType is aty: :irTypeForSem(st: argSem);
 						if({ aty == IrType:Void }, { aty: fty; });

@@ -9,12 +9,6 @@ Class is EditorDocument{
 	String is text: '';
 	Boolean is dirty: false;
 
-	replace Function is init(String is filePath: '', String is text: '', Boolean is dirty: false){
-		:filePath: filePath;
-		:text: text;
-		:dirty: dirty;
-	}
-
 	Function is replaceWith(String is path, String is nextText){
 		filePath: path;
 		text: nextText;

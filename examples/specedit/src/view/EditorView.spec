@@ -1,7 +1,7 @@
 #! Package specedit:view
 #! Pure declarative MVVM View for SpecEdit built on [SuitApp], [base:scrap], and [base:wardrobe].
 
-Class of BaseView is EditorView{
+Class of BaseView, EditorHost is EditorView{
 	replace [String] is namespace: ['specedit', 'view'];
 
 	merge [[String]] is using: [
@@ -16,7 +16,7 @@ Class of BaseView is EditorView{
 		['base', 'wardrobe', 'highlighter', Highlighter],
 		['specedit', 'view', [AboutDialogView, ConflictAlertDialogView, ConflictBannerView, WelcomeView]],
 		['specedit', 'view', 'settings', SettingsDialogView],
-		['specedit', 'viewmodel', EditorViewModel]
+		['specedit', 'viewmodel', [EditorHost, EditorViewModel]]
 	];
 
 	EditorViewModel is vm: EditorViewModel();
@@ -26,6 +26,7 @@ Class of BaseView is EditorView{
 	ScrollView is editorScroll: ScrollView(child: CodeEditorView(text: TextEmitter(initial: '')));
 	TabContainer is tabContainer: TabContainer();
 	FileTreeView is fileTree: FileTreeView();
+	MenuContext is ctxMenu: MenuContext();
 	GridFlexH is splitGrid: GridFlexH();
 	Column is undoHistoryPanel: Column(gapPt: 6.0);
 	TableView is undoHistoryTable: TableView();
@@ -69,40 +70,11 @@ Class of BaseView is EditorView{
 			:editorScroll:setHorizontal(next: !wrap);
 		});
 
-		vm:bindTabsHandler(onTabsChanged: local Function(Array of String is labels, Int is selectedIdx){
-			:tabContainer:setTabs(titles: labels, selectedIndex: selectedIdx);
-		});
-		vm:bindCodeEditorHost(
-			onUndoHistoryChanged: local Function(UndoHistory is next){ :editorBody:setUndoHistory(next: next); },
-			onUndoLimitChanged: local Function(Int is limit){ :editorBody:setUndoLimit(maxSteps: limit); },
-			onRestoreHistoryIndex: local Function(Int is idx){ :editorBody:restoreHistoryIndex(index: idx); },
-			onSyntaxName: local Function of String(String is langOverride, String is path){
-				:editorBody:highlighterFor(langOverride: langOverride, path: path):displayName()
-			},
-			onSyntaxIds: local Function of Array of String(){
-				local Array of String is ids: Array();
-				:editorBody:registeredHighlighters():each(action: local Function(Highlighter is h){
-					ids:add(item: h:languageId());
-				});
-				return ids;
-			},
-			onSyntaxNames: local Function of Array of String(){
-				local Array of String is names: Array();
-				:editorBody:registeredHighlighters():each(action: local Function(Highlighter is h){
-					names:add(item: h:displayName());
-				});
-				return names;
-			}
-		);
-
 		:fileTree: FileTreeView(
 			minWidthPt: SpecEditNumerics:FILE_TREE_MIN_WIDTH_PT,
 			onOpenFile: local Function(String is path){ vm:openFiles(paths: Array([path])); }
 		);
-		vm:bindFileTreeHandlers(
-			onDirtyPathsChanged: local Function(Array of String is dirtyPaths){ :fileTree:setDirtyPaths(paths: dirtyPaths); },
-			onRefresh: local Function(){ :fileTree:refreshOpenNodes(); }
-		);
+		vm:bindHost(host: :);
 
 		:undoHistoryTable: TableView(
 			columns: Array(['Time', 'Type', 'Change', 'Action']),
@@ -349,12 +321,8 @@ Class of BaseView is EditorView{
 		);
 
 		local Tooltip is tipOverlay: Tooltip();
-		local MenuContext is ctxMenu: MenuContext();
-		ctxMenu:registerShared();
-		:vm:onContextMenu: local Function(Int is x, Int is y, Array of MenuEntry is items){
-			ctxMenu:open(x: x, y: y, items: items);
-			app:requestUiRedraw();
-		};
+		:ctxMenu: MenuContext();
+		:ctxMenu:registerShared();
 		local Column is root: Column(
 			gapPt: 0.0,
 			flexFlags: Array([false, true, false, false, false]),
@@ -363,7 +331,7 @@ Class of BaseView is EditorView{
 				:buildSplitBody(),
 				bottomBar,
 				tipOverlay,
-				ctxMenu
+				:ctxMenu
 			])
 		);
 		tipOverlay:setTarget(root: root);
@@ -456,10 +424,59 @@ Class of BaseView is EditorView{
 		app:onBeforeRenderUi: local Function(Int is w, Int is h, Float is _scale){
 			if({ !:vm:running:current() }, { app:stop(); return; });
 			:vm:stepFileMonitor(nowMs: :historyClock:nowMs());
-			ctxMenu:viewportW: w;
-			ctxMenu:viewportH: h;
+			:ctxMenu:viewportW: w;
+			:ctxMenu:viewportH: h;
 		};
 
 		app
+	}
+
+	replace Function is onTabsChanged(Array of String is labels, Int is selectedIdx){
+		:tabContainer:setTabs(titles: labels, selectedIndex: selectedIdx);
+	}
+
+	replace Function is onDirtyPathsChanged(Array of String is paths){
+		:fileTree:setDirtyPaths(paths: paths);
+	}
+
+	replace Function is onFileTreeRefresh(){
+		:fileTree:refreshOpenNodes();
+	}
+
+	replace Function is onUndoHistoryChanged(UndoHistory is next){
+		:editorBody:setUndoHistory(next: next);
+	}
+
+	replace Function is onUndoLimitChanged(Int is limit){
+		:editorBody:setUndoLimit(maxSteps: limit);
+	}
+
+	replace Function is onRestoreHistoryIndex(Int is index){
+		:editorBody:restoreHistoryIndex(index: index);
+	}
+
+	replace Function of String is syntaxName(String is langOverride, String is path){
+		:editorBody:highlighterFor(langOverride: langOverride, path: path):displayName()
+	}
+
+	replace Function of Array of String is syntaxIds(){
+		local Array of String is ids: Array();
+		:editorBody:registeredHighlighters():each(action: local Function(Highlighter is h){
+			ids:add(item: h:languageId());
+		});
+		return ids;
+	}
+
+	replace Function of Array of String is syntaxNames(){
+		local Array of String is names: Array();
+		:editorBody:registeredHighlighters():each(action: local Function(Highlighter is h){
+			names:add(item: h:displayName());
+		});
+		return names;
+	}
+
+	replace Function is onContextMenu(Int is x, Int is y, Array of MenuEntry is items){
+		:ctxMenu:open(x: x, y: y, items: items);
+		:ctxMenu:invalidate();
 	}
 }

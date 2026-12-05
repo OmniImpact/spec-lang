@@ -15,22 +15,4 @@ Class is DocSymbol{
 	String is docComment: '';
 	Int is lineNumber: 0;
 	Array of String is paramNames: Array();
-
-	replace Function is init(
-		String is kind: 'method',
-		String is name: '',
-		String is qualifiedName: '',
-		String is signature: '',
-		String is docComment: '',
-		Int is lineNumber: 0,
-		Array of String is paramNames: Array()
-	){
-		:kind: kind;
-		:name: name;
-		:qualifiedName: qualifiedName;
-		:signature: signature;
-		:docComment: docComment;
-		:lineNumber: lineNumber;
-		:paramNames: paramNames;
-	}
 }

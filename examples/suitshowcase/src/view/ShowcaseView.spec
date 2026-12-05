@@ -1,7 +1,7 @@
 #! Package suitshowcase:view
 #! Main Suit2 Showcase shell view: MenuBar, resizable sidebar, lazy NavStack, status bar, and About dialog.
 
-Class of SuitView is ShowcaseView{
+Class of SuitView, ShowcaseHost is ShowcaseView{
 	replace [String] is namespace: ['suitshowcase', 'view'];
 
 	merge [[String]] is using: [
@@ -10,10 +10,20 @@ Class of SuitView is ShowcaseView{
 		['base', 'stitch', SuitView],
 		['base', 'scrap', [Dialog, MenuEntry, MenuEntryKind]],
 		['base', 'fabric', [ThemePreset, DrawContext]],
-		['suitshowcase', 'util', [ShowcaseRoute, ShowcaseStrings, ShowcaseIcons]],
-		['suitshowcase', 'viewmodel', ShowcaseViewModel],
+		['suitshowcase', 'util', [ShowcaseNumerics, ShowcaseRoute, ShowcaseStrings, ShowcaseIcons]],
+		['suitshowcase', 'viewmodel', [ShowcaseHost, ShowcaseViewModel]],
 		['suitshowcase', 'view', [IntroView, ThemeBuilderView, MaterialPlaygroundView, FillsFxView, ColorsView, DateTimeView, SurfaceView, InputsView, ProgressView, BarsView, OverlaysView, CollectionsView, TreeViewPage, FileTreeViewPage, CodeEditorPage, InteractionView, IconsView, VulkanView, AboutDialogView]]
 	];
+
+	SuitApp is app: SuitApp(title: ShowcaseStrings:APP_TITLE);
+
+	replace Function is onRedraw(){
+		:app:requestUiRedraw();
+	}
+
+	replace Function is onRouteSelect(ShowcaseRoute is _route){
+		:app:requestUiRedraw();
+	}
 
 	held Function of NavStack is buildContentNav(ShowcaseViewModel is vm){
 		NavStack(
@@ -43,22 +53,23 @@ Class of SuitView is ShowcaseView{
 
 	held Function of SuitApp is build(ShowcaseViewModel is vm){
 		local Theme is theme: vm:theme;
+		local ShowcaseView is shell: ShowcaseView();
 		local SuitApp is app: SuitApp(
 			title: ShowcaseStrings:APP_TITLE,
-			minWidth: 720,
-			minHeight: 480,
+			minWidth: ShowcaseNumerics:WINDOW_MIN_WIDTH_PX,
+			minHeight: ShowcaseNumerics:WINDOW_MIN_HEIGHT_PX,
 			useVulkan: false,
 			iconSvg: ShowcaseIcons:APP_ICON_SVG
 		);
-		vm:onRedraw: { app:requestUiRedraw(); };
-		vm:onRouteSelect: local Function(ShowcaseRoute is _r){ app:requestUiRedraw(); };
+		shell:app: app;
+		vm:bindHost(host: shell);
 
 		local Dialog is aboutDlg: AboutDialogView:build(vm: vm:aboutVm, theme: theme);
 		app:addDialog(dlg: aboutDlg);
 
 		# Top menu bar: View -> Theme -> [Light, Dark], Menu Bar Key Hints; Help -> About
-		local MenuEntry is lightThemeItem: MenuEntry(label: ShowcaseStrings:THEME_LIGHT, kind: MenuEntryKind:RADIO, checked: true, shortcut: 'Ctrl+L');
-		local MenuEntry is darkThemeItem: MenuEntry(label: ShowcaseStrings:THEME_DARK, kind: MenuEntryKind:RADIO, checked: false, shortcut: 'Ctrl+D');
+		local MenuEntry is lightThemeItem: MenuEntry(label: ShowcaseStrings:THEME_LIGHT, kind: MenuEntryKind:RADIO, checked: true, shortcut: ShowcaseStrings:THEME_LIGHT_SHORTCUT);
+		local MenuEntry is darkThemeItem: MenuEntry(label: ShowcaseStrings:THEME_DARK, kind: MenuEntryKind:RADIO, checked: false, shortcut: ShowcaseStrings:THEME_DARK_SHORTCUT);
 		lightThemeItem:onSelect: {
 			vm:applyThemePreset(preset: ThemePreset:LIGHT);
 			aboutDlg:applyTheme(theme: theme);
@@ -67,14 +78,14 @@ Class of SuitView is ShowcaseView{
 			vm:applyThemePreset(preset: ThemePreset:DARK);
 			aboutDlg:applyTheme(theme: theme);
 		};
-		local MenuEntry is keyHintsItem: MenuEntry(label: 'Menu Bar Key Hints', kind: MenuEntryKind:TOGGLE, checked: false);
-		local MenuEntry is aboutMenuItem: MenuEntry(label: 'About', shortcut: 'Ctrl+A', onSelect: { vm:aboutVm:requestOpen(); });
+		local MenuEntry is keyHintsItem: MenuEntry(label: ShowcaseStrings:MENU_KEY_HINTS, kind: MenuEntryKind:TOGGLE, checked: false);
+		local MenuEntry is aboutMenuItem: MenuEntry(label: ShowcaseStrings:MENU_ABOUT, shortcut: ShowcaseStrings:MENU_ABOUT_SHORTCUT, onSelect: { vm:aboutVm:requestOpen(); });
 		local MenuBar is topBar: MenuBar(menus: Array([
-			MenuEntry(label: ShowcaseStrings:MENU_VIEW, shortcut: 'Alt+V', children: Array([
+			MenuEntry(label: ShowcaseStrings:MENU_VIEW, shortcut: ShowcaseStrings:MENU_VIEW_SHORTCUT, children: Array([
 				MenuEntry(label: ShowcaseStrings:MENU_THEME, children: Array([lightThemeItem, darkThemeItem])),
 				keyHintsItem
 			])),
-			MenuEntry(label: ShowcaseStrings:MENU_HELP, shortcut: 'Alt+H', children: Array([aboutMenuItem]))
+			MenuEntry(label: ShowcaseStrings:MENU_HELP, shortcut: ShowcaseStrings:MENU_HELP_SHORTCUT, children: Array([aboutMenuItem]))
 		]));
 		keyHintsItem:onSelect: {
 			topBar:setShowTopShortcutBadges(next: keyHintsItem:checked);
@@ -90,25 +101,25 @@ Class of SuitView is ShowcaseView{
 				vm:selectRouteByIndex(idx: next);
 			}
 		);
-		navSection:setPaddingPt(all: 8.0);
+		navSection:setPaddingPt(all: ShowcaseNumerics:SIDEBAR_PAD_PT);
 		local ScrollView is sidebarScroll: ScrollView(child: navSection, showEndCaps: true, showJumpButtons: true);
 
 		local NavStack is contentNav: ShowcaseView:buildContentNav(vm: vm);
 
 		# Bottom status bar
-		local Label is bottomStatusLabel: Label(text: ShowcaseStrings:INITIAL_BOTTOM_STATUS, sizeMultiplier: 0.9, muted: true);
+		local Label is bottomStatusLabel: Label(text: ShowcaseStrings:INITIAL_BOTTOM_STATUS, sizeMultiplier: ShowcaseNumerics:STATUS_FONT_MULT, muted: true);
 		local Row is bottomBar: Row(
 			flexFlags: Array([true]),
 			children: Array([bottomStatusLabel])
 		);
-		bottomBar:setPaddingPt(top: 5.0, right: 12.0, bottom: 5.0, left: 12.0);
+		bottomBar:setPaddingPt(top: ShowcaseNumerics:STATUS_BAR_PAD_Y_PT, right: ShowcaseNumerics:STATUS_BAR_PAD_X_PT, bottom: ShowcaseNumerics:STATUS_BAR_PAD_Y_PT, left: ShowcaseNumerics:STATUS_BAR_PAD_X_PT);
 
 		local GridFlexH is midSplit: GridFlexH(
 			panels: Array([
-				GridFlexPanel(child: sidebarScroll, sizePt: 165.0, minSizePt: 100.0, maxSizePt: 360.0, flex: false),
-				GridFlexPanel(child: contentNav, minSizePt: 200.0, flex: true)
+				GridFlexPanel(child: sidebarScroll, sizePt: ShowcaseNumerics:SIDEBAR_WIDTH_PT, minSizePt: ShowcaseNumerics:SIDEBAR_MIN_WIDTH_PT, maxSizePt: ShowcaseNumerics:SIDEBAR_MAX_WIDTH_PT, flex: false),
+				GridFlexPanel(child: contentNav, minSizePt: ShowcaseNumerics:CONTENT_MIN_WIDTH_PT, flex: true)
 			]),
-			spacingPt: 4.0,
+			spacingPt: ShowcaseNumerics:SPLIT_SPACING_PT,
 			movable: true
 		);
 

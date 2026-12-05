@@ -12,14 +12,4 @@ Class is SearchResultBatch{
 	Boolean is hasQuery: false;
 	String is query: '';
 	Array of SearchHit is hits: Array();
-
-	replace Function is init(
-		Boolean is hasQuery: false,
-		String is query: '',
-		Array of SearchHit is hits: Array()
-	){
-		:hasQuery: hasQuery;
-		:query: query;
-		:hits: hits;
-	}
 }

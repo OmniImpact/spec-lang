@@ -9,18 +9,6 @@ Class is FractalViewport{
 	Float is baseSpan: 2.5;
 	Float is zoom: 1.0;
 
-	replace Function is init(
-		Float is centerX: 0.0,
-		Float is centerY: 0.0,
-		Float is baseSpan: 2.5,
-		Float is zoom: 1.0
-	){
-		:centerX: centerX;
-		:centerY: centerY;
-		:baseSpan: baseSpan;
-		:zoom: zoom;
-	}
-
 	## Copies camera position and zoom from [other].
 	Function is copyFrom(FractalViewport is other){
 		centerX: other:centerX;

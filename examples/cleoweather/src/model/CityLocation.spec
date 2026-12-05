@@ -9,13 +9,6 @@ Class is CityLocation{
 	Int is gridX: 0;
 	Int is gridY: 0;
 
-	replace Function is init(String is name: '', String is office: '', Int is gridX: 0, Int is gridY: 0){
-		:name: name;
-		:office: office;
-		:gridX: gridX;
-		:gridY: gridY;
-	}
-
 	## Returns the NWS forecast endpoint URL for this city's gridpoint.
 	Function of String is forecastUrl(){
 		"https://api.weather.gov/gridpoints/{{office}}/{{gridX}},{{gridY}}/forecast"

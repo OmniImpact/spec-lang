@@ -10,20 +10,4 @@ Class is PianoKey{
 	Boolean is isSharp: false;
 	Int is octaveRow: 1;
 	Int is semitoneCol: 0;
-
-	replace Function is init(
-		Int is midi,
-		String is noteName,
-		String is keyChar,
-		Boolean is isSharp,
-		Int is octaveRow,
-		Int is semitoneCol
-	){
-		:midi: midi;
-		:noteName: noteName;
-		:keyChar: keyChar;
-		:isSharp: isSharp;
-		:octaveRow: octaveRow;
-		:semitoneCol: semitoneCol;
-	}
 }
