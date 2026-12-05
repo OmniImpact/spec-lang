@@ -626,9 +626,15 @@ Class is LlvmEmitter{
 		});
 		local Int is nShards: if({ shards < nFn }, { shards }, { nFn });
 
-		# Compute instruction weight per function and build declare prototypes.
+		# Compute instruction weight per function and build declare / available_externally prototypes.
+		# In release mode (!debugMode), small functions and alwaysInline functions are prepared as
+		# available_externally and emitted ONLY in non-owner shards that actually call them (plus
+		# 1 transitive hop), so LLVM -O2 can inline across shard boundaries (Mem_*, Pool_*, Arc_*,
+		# Array_lockSelf, Str_length, etc.) without LTO, duplicate symbols, or compile-time bloat.
+		local Boolean is dbgFlag: :debugMode;
 		local [Int] is weights: [];
 		local [String] is fnDecls: [];
+		local [String] is fnAvailExt: [];
 		local [Int] is sortedIdx: [];
 		times(count: nFn, worker: local Function(Int is i){
 			local IrFunction is f0: mod:functions:get(index: i);
@@ -638,6 +644,11 @@ Class is LlvmEmitter{
 			});
 			weights:push(item: w0);
 			fnDecls:push(item: :emitFunctionDecl(fn: f0));
+			if({ !dbgFlag && !f0:isExternal && f0:name != 'main' && (f0:alwaysInline || w0 <= 40) }, {
+				fnAvailExt:push(item: :emitFunction(fn: f0, availableExternally: true));
+			}, {
+				fnAvailExt:push(item: '');
+			});
 			sortedIdx:push(item: i);
 		});
 
@@ -684,11 +695,11 @@ Class is LlvmEmitter{
 		# Pre-compute the shared non-primary header once (identical for shards 1..N-1).
 		local String is primaryHdr: :emitShardHeader(mod: mod, isPrimary: true);
 		local String is secondaryHdr: :emitShardHeader(mod: mod, isPrimary: false);
-		local Boolean is dbgFlag: :debugMode;
 
 		local ReadOnly of IrModule is roMod: ReadOnly(value: mod);
 		local ReadOnly of [Int] is roOwnerShard: ReadOnly(value: ownerShard);
 		local ReadOnly of [String] is roFnDecls: ReadOnly(value: fnDecls);
+		local ReadOnly of [String] is roFnAvailExt: ReadOnly(value: fnAvailExt);
 		local [Task of String] is shardTasks: [];
 		local Int is s: 0;
 		while({ s < nShards }, {
@@ -709,11 +720,69 @@ Class is LlvmEmitter{
 				local String is out: myHdr;
 				local [Int] is ownerShardLocal: roOwnerShard:get();
 				local [String] is fnDeclsLocal: roFnDecls:get();
+				local [String] is fnAvailExtLocal: roFnAvailExt:get();
 				local [Int] is myFnsLocal: roMyFns:get();
 				local IrModule is modLocal: roMod:get();
+				local Map of String to Boolean is calledInShard: Map();
+				if({ !dbgFlag }, {
+					local Function is recordCalls: local Function(IrFunction is scanFn){
+						times(count: scanFn:blocks:length(), worker: local Function(Int is bi){
+							local IrBlock is blk: scanFn:blocks:get(index: bi);
+							times(count: blk:insts:length(), worker: local Function(Int is ii){
+								match(on: blk:insts:get(index: ii), when: [
+									IrInst:IrCall: local Function(String is dst, Boolean is hasDst, IrType is retType, String is callee, [IrType] is argTypes, [String] is args){
+										calledInShard:set(key: callee, value: true);
+									}
+								], default: {});
+							});
+						});
+					};
+					range(start: 0, end: myFnsLocal:length(), worker: local Function(Int is k){
+						recordCalls(scanFn: modLocal:functions:get(index: myFnsLocal:get(index: k)));
+					});
+					# Runtime prelude shims (spec_rt_retain/release/alloc, __spec_mem_retain/release/claim)
+					# and IR ARC ops (AllocObj/Retain/Release) call these core runtime hooks directly
+					# without appearing as IrInst:IrCall.
+					calledInShard:set(key: 'Arc_allocObj', value: true);
+					calledInShard:set(key: 'Arc_retain', value: true);
+					calledInShard:set(key: 'Arc_release', value: true);
+					calledInShard:set(key: 'Pool_poolFrame', value: true);
+					calledInShard:set(key: 'Pool_poolReleaseTo', value: true);
+					calledInShard:set(key: 'Pool_claimPool', value: true);
+					# Transitive closure over available_externally helpers so chains like
+					# Pool_poolReleaseTo -> Mem_releaseAddr -> Arc_release -> Mem_loadI64
+					# are all visible for inlining in this shard without duplicating uncalled
+					# functions from unrelated packages.
+					local Map of Int to Boolean is expanded: Map();
+					local Boolean is progress: true;
+					while({ progress }, {
+						progress: false;
+						local [Int] is hopFns: [];
+						range(start: 0, end: nFn, worker: local Function(Int is hi){
+							if({ !expanded:has(key: hi) && ownerShardLocal:get(index: hi) != myShard && fnAvailExtLocal:get(index: hi) != '' }, {
+								local IrFunction is hf: modLocal:functions:get(index: hi);
+								if({ calledInShard:has(key: hf:name) }, {
+									expanded:set(key: hi, value: true);
+									hopFns:push(item: hi);
+								});
+							});
+						});
+						if({ hopFns:length() > 0 }, {
+							progress: true;
+							range(start: 0, end: hopFns:length(), worker: local Function(Int is hj){
+								recordCalls(scanFn: modLocal:functions:get(index: hopFns:get(index: hj)));
+							});
+						});
+					});
+				});
 				range(start: 0, end: nFn, worker: local Function(Int is di){
 					if({ ownerShardLocal:get(index: di) != myShard }, {
-						out: out . fnDeclsLocal:get(index: di);
+						local String is aeBody: fnAvailExtLocal:get(index: di);
+						if({ !dbgFlag && aeBody != '' && calledInShard:has(key: modLocal:functions:get(index: di):name) }, {
+							out: out . aeBody;
+						}, {
+							out: out . fnDeclsLocal:get(index: di);
+						});
 					});
 				});
 				out: out . "\n";
@@ -912,7 +981,7 @@ Class is LlvmEmitter{
 		return res;
 	}
 
-	local Function of String is emitFunction(IrFunction is fn){
+	local Function of String is emitFunction(IrFunction is fn, Boolean is availableExternally: false){
 		local String is retStr: :llvmType(ty: fn:retType);
 		local String is paramsStr: '';
 		times(count: fn:params:length(), worker: local Function(Int is pi){
@@ -940,7 +1009,8 @@ Class is LlvmEmitter{
 			spAttr: ' !dbg !' . (spId as String);
 		});
 
-		local String is out: 'define ' . retStr . ' @' . fn:name . '(' . paramsStr . ')' . inlineAttr . spAttr . " {\n";
+		local String is linkage: if({ availableExternally }, { 'available_externally ' }, { '' });
+		local String is out: 'define ' . linkage . retStr . ' @' . fn:name . '(' . paramsStr . ')' . inlineAttr . spAttr . " {\n";
 		times(count: fn:blocks:length(), worker: local Function(Int is bi){
 			local IrBlock is blk: fn:blocks:get(index: bi);
 			out: out . blk:label . ":\n";

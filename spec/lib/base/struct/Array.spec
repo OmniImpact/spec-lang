@@ -15,17 +15,29 @@ Class of Mergeable is Array of T{
 		['base', 'core', Mergeable],
 		['base', 'struct', List],
 		['base', 'sys', as Mem()],
-		['base', 'sys', SpinLock],
 		['base', 'sys', as Loops()],
 		['base', 'sys', as Conditional()]
 	];
 
+	## Inline atomic spinlock state (must remain first field, byte offset 16).
+	local Int is lockState: 0;
 	local Int is items: 0;
 	local Int is len: 0;
 	local Int is cap: 0;
 	local Int is elemKind: 0;
 	local Boolean is frozen: false;
-	local SpinLock is lock: SpinLock:init();
+
+	local Function is lockSelf(){
+		if({ !Mem:isMultithreaded() }, { return; });
+		local Int is slotAddr: Mem:objToAddr(obj: :) + 16;
+		while({ !Mem:atomicCasI64(addr: slotAddr, expected: 0, desired: 1) }, {
+		});
+	}
+
+	local Function is unlockSelf(){
+		if({ !Mem:isMultithreaded() }, { return; });
+		Mem:atomicStoreI64(addr: Mem:objToAddr(obj: :) + 16, val: 0);
+	}
 
 	## Initializes a new [Array] instance with [elemKind].
 	replace Function is init(Int is elemKind: 0){
@@ -88,7 +100,7 @@ Class of Mergeable is Array of T{
 		local Int is oAddr: Mem:objToAddr(obj: other);
 		if({ oAddr == 0 }, { return; });
 		if({ aAddr == oAddr }, {
-			:lock:lock();
+			:lockSelf();
 			local Int is n: :len;
 			if({ n + n > :cap }, {
 				local Int is ncap: if({ :cap == 0 }, { 8 }, { :cap * 2 });
@@ -104,15 +116,15 @@ Class of Mergeable is Array of T{
 				i: i + 1;
 			});
 			:len: n + n;
-			:lock:unlock();
+			:unlockSelf();
 			return;
 		});
 		if({ aAddr < oAddr }, {
-			:lock:lock();
-			other:lock:lock();
+			:lockSelf();
+			other:lockSelf();
 		}, {
-			other:lock:lock();
-			:lock:lock();
+			other:lockSelf();
+			:lockSelf();
 		});
 		local Int is oLen: other:len;
 		local Int is oItems: other:items;
@@ -130,8 +142,8 @@ Class of Mergeable is Array of T{
 			j: j + 1;
 		});
 		:len: :len + oLen;
-		:lock:unlock();
-		other:lock:unlock();
+		:unlockSelf();
+		other:unlockSelf();
 	}
 
 	## Appends all elements of [other] (a List) into this array.
@@ -147,7 +159,7 @@ Class of Mergeable is Array of T{
 		local Int is oData: other:rawDataAddr();
 		if({ oData == 0 }, { return; });
 		local Boolean is oByteMode: other:isByteMode();
-		:lock:lock();
+		:lockSelf();
 		if({ :len + oLen > :cap }, {
 			local Int is ncap: if({ :cap == 0 }, { 8 }, { :cap * 2 });
 			while({ ncap < :len + oLen }, { ncap: ncap * 2; });
@@ -166,7 +178,7 @@ Class of Mergeable is Array of T{
 			j: j + 1;
 		});
 		:len: :len + oLen;
-		:lock:unlock();
+		:unlockSelf();
 	}
 
 	## Merges all elements of [other] into this array (appending in order).
@@ -178,9 +190,9 @@ Class of Mergeable is Array of T{
 
 	## Marks this array as frozen (immutable).
 	Function is freeze(){
-		:lock:lock();
+		:lockSelf();
 		:frozen: true;
-		:lock:unlock();
+		:unlockSelf();
 	}
 
 	## Returns the number of elements contained in the array.
@@ -188,9 +200,9 @@ Class of Mergeable is Array of T{
 	## @return: Element count.
 	Function of Int is length(){
 		if({ :frozen }, { return :len; });
-		:lock:lock();
+		:lockSelf();
 		local Int is n: :len;
-		:lock:unlock();
+		:unlockSelf();
 		return n;
 	}
 
@@ -215,10 +227,10 @@ Class of Mergeable is Array of T{
 	## @return: The element at [index].
 	Function of T is get(Int is index){
 		local Boolean is isFrozen: :frozen;
-		if({ !isFrozen }, { :lock:lock(); });
+		if({ !isFrozen }, { :lockSelf(); });
 		if({ index < 0 || index >= :len }, {
 			local Int is curLen: :len;
-			if({ !isFrozen }, { :lock:unlock(); });
+			if({ !isFrozen }, { :unlockSelf(); });
 			:panicIndexOutOfBounds(index: index, curLen: curLen);
 			return Mem:scalarToAny(val: 0);
 		});
@@ -227,7 +239,7 @@ Class of Mergeable is Array of T{
 			Mem:retainAddr(objAddr: valAddr);
 			Mem:claimPoolAddr(objAddr: valAddr);
 		});
-		if({ !isFrozen }, { :lock:unlock(); });
+		if({ !isFrozen }, { :unlockSelf(); });
 		return Mem:scalarToAny(val: valAddr);
 	}
 
@@ -239,9 +251,9 @@ Class of Mergeable is Array of T{
 	## @fallback: Returns [default] when index < 0 or index >= length().
 	Function of T is get(Int is index, T is default){
 		local Boolean is isFrozen: :frozen;
-		if({ !isFrozen }, { :lock:lock(); });
+		if({ !isFrozen }, { :lockSelf(); });
 		if({ index < 0 || index >= :len }, {
-			if({ !isFrozen }, { :lock:unlock(); });
+			if({ !isFrozen }, { :unlockSelf(); });
 			return default;
 		});
 		local Int is valAddr: Mem:loadI64(ptr: :items, byteOffset: index * 8);
@@ -249,7 +261,7 @@ Class of Mergeable is Array of T{
 			Mem:retainAddr(objAddr: valAddr);
 			Mem:claimPoolAddr(objAddr: valAddr);
 		});
-		if({ !isFrozen }, { :lock:unlock(); });
+		if({ !isFrozen }, { :unlockSelf(); });
 		return Mem:scalarToAny(val: valAddr);
 	}
 
@@ -262,10 +274,10 @@ Class of Mergeable is Array of T{
 	## @fallback: Returns [default] when index < 0 or index >= length().
 	Function of T is get(Int is index, T is default, Function is error){
 		local Boolean is isFrozen: :frozen;
-		if({ !isFrozen }, { :lock:lock(); });
+		if({ !isFrozen }, { :lockSelf(); });
 		if({ index < 0 || index >= :len }, {
 			local Int is curLen: :len;
-			if({ !isFrozen }, { :lock:unlock(); });
+			if({ !isFrozen }, { :unlockSelf(); });
 			:notifyError(error: error, msg: 'Array index out of bounds: index ' . (index as String) . ' for length ' . (curLen as String));
 			return default;
 		});
@@ -274,7 +286,7 @@ Class of Mergeable is Array of T{
 			Mem:retainAddr(objAddr: valAddr);
 			Mem:claimPoolAddr(objAddr: valAddr);
 		});
-		if({ !isFrozen }, { :lock:unlock(); });
+		if({ !isFrozen }, { :unlockSelf(); });
 		return Mem:scalarToAny(val: valAddr);
 	}
 
@@ -286,7 +298,7 @@ Class of Mergeable is Array of T{
 			Mem:panic(msg: 'Mutation attempted on frozen Array');
 			return;
 		});
-		:lock:lock();
+		:lockSelf();
 		if({ :len >= :cap }, {
 			local Int is ncap: if({ :cap == 0 }, { 8 }, { :cap * 2 });
 			:items: Mem:realloc(ptr: :items, bytes: ncap * 8);
@@ -298,7 +310,7 @@ Class of Mergeable is Array of T{
 		});
 		Mem:storeI64(ptr: :items, byteOffset: :len * 8, val: itemAddr);
 		:len: :len + 1;
-		:lock:unlock();
+		:unlockSelf();
 	}
 
 	## Replaces the element at the specified zero-based [index] with [item].
@@ -310,10 +322,10 @@ Class of Mergeable is Array of T{
 			Mem:panic(msg: 'Mutation attempted on frozen Array');
 			return;
 		});
-		:lock:lock();
+		:lockSelf();
 		if({ index < 0 || index >= :len }, {
 			local Int is curLen: :len;
-			:lock:unlock();
+			:unlockSelf();
 			Mem:panic(msg: 'Array assignment index out of bounds: index ' . (index as String) . ' for length ' . (curLen as String));
 			return;
 		});
@@ -324,7 +336,7 @@ Class of Mergeable is Array of T{
 			oldAddr: Mem:loadI64(ptr: :items, byteOffset: index * 8);
 		});
 		Mem:storeI64(ptr: :items, byteOffset: index * 8, val: itemAddr);
-		:lock:unlock();
+		:unlockSelf();
 		if({ :elemKind == 1 && oldAddr != 0 }, {
 			Mem:releaseAddr(objAddr: oldAddr);
 		});
@@ -336,9 +348,9 @@ Class of Mergeable is Array of T{
 			Mem:panic(msg: 'Mutation attempted on frozen Array');
 			return Mem:scalarToAny(val: 0);
 		});
-		:lock:lock();
+		:lockSelf();
 		if({ :len == 0 }, {
-			:lock:unlock();
+			:unlockSelf();
 			Mem:panic(msg: 'Array pop on empty array');
 			return Mem:scalarToAny(val: 0);
 		});
@@ -347,7 +359,7 @@ Class of Mergeable is Array of T{
 		if({ :elemKind == 1 && valAddr != 0 }, {
 			Mem:claimPoolAddr(objAddr: valAddr);
 		});
-		:lock:unlock();
+		:unlockSelf();
 		return Mem:scalarToAny(val: valAddr);
 	}
 
@@ -361,9 +373,9 @@ Class of Mergeable is Array of T{
 			Mem:panic(msg: 'Mutation attempted on frozen Array');
 			return default;
 		});
-		:lock:lock();
+		:lockSelf();
 		if({ :len == 0 }, {
-			:lock:unlock();
+			:unlockSelf();
 			return default;
 		});
 		:len: :len - 1;
@@ -371,7 +383,7 @@ Class of Mergeable is Array of T{
 		if({ :elemKind == 1 && valAddr != 0 }, {
 			Mem:claimPoolAddr(objAddr: valAddr);
 		});
-		:lock:unlock();
+		:unlockSelf();
 		return Mem:scalarToAny(val: valAddr);
 	}
 
@@ -386,9 +398,9 @@ Class of Mergeable is Array of T{
 			Mem:panic(msg: 'Mutation attempted on frozen Array');
 			return default;
 		});
-		:lock:lock();
+		:lockSelf();
 		if({ :len == 0 }, {
-			:lock:unlock();
+			:unlockSelf();
 			:notifyError(error: error, msg: 'Array pop on empty array');
 			return default;
 		});
@@ -397,7 +409,7 @@ Class of Mergeable is Array of T{
 		if({ :elemKind == 1 && valAddr != 0 }, {
 			Mem:claimPoolAddr(objAddr: valAddr);
 		});
-		:lock:unlock();
+		:unlockSelf();
 		return Mem:scalarToAny(val: valAddr);
 	}
 
@@ -407,10 +419,10 @@ Class of Mergeable is Array of T{
 			Mem:panic(msg: 'Mutation attempted on frozen Array');
 			return Mem:scalarToAny(val: 0);
 		});
-		:lock:lock();
+		:lockSelf();
 		if({ index < 0 || index >= :len }, {
 			local Int is curLen: :len;
-			:lock:unlock();
+			:unlockSelf();
 			Mem:panic(msg: 'Array index out of bounds: index ' . (index as String) . ' for length ' . (curLen as String));
 			return Mem:scalarToAny(val: 0);
 		});
@@ -423,7 +435,7 @@ Class of Mergeable is Array of T{
 		if({ :elemKind == 1 && valAddr != 0 }, {
 			Mem:claimPoolAddr(objAddr: valAddr);
 		});
-		:lock:unlock();
+		:unlockSelf();
 		return Mem:scalarToAny(val: valAddr);
 	}
 
@@ -438,9 +450,9 @@ Class of Mergeable is Array of T{
 			Mem:panic(msg: 'Mutation attempted on frozen Array');
 			return default;
 		});
-		:lock:lock();
+		:lockSelf();
 		if({ index < 0 || index >= :len }, {
-			:lock:unlock();
+			:unlockSelf();
 			return default;
 		});
 		local Int is valAddr: Mem:loadI64(ptr: :items, byteOffset: index * 8);
@@ -452,7 +464,7 @@ Class of Mergeable is Array of T{
 		if({ :elemKind == 1 && valAddr != 0 }, {
 			Mem:claimPoolAddr(objAddr: valAddr);
 		});
-		:lock:unlock();
+		:unlockSelf();
 		return Mem:scalarToAny(val: valAddr);
 	}
 
@@ -486,14 +498,14 @@ Class of Mergeable is Array of T{
 			Mem:panic(msg: 'Mutation attempted on frozen Array');
 			return;
 		});
-		:lock:lock();
+		:lockSelf();
 		local Int is oldLen: :len;
 		local Int is oldItems: :items;
 		local Int is kind: :elemKind;
 		:items: 0;
 		:len: 0;
 		:cap: 0;
-		:lock:unlock();
+		:unlockSelf();
 		if({ oldItems != 0 }, {
 			if({ kind == 1 }, {
 				local Int is i: 0;

@@ -535,6 +535,26 @@ Class of Buf is Str{
 			});
 			return res;
 		});
+		if({ dlen == 1 && caseSensitive && limit < 0 }, {
+			local Int is sAddr: Mem:objToAddr(obj: :);
+			local Int is dAddr: Mem:objToAddr(obj: delimiter);
+			if({ sAddr != 0 && dAddr != 0 }, {
+				local Int is sData: Mem:loadI64(ptr: sAddr, byteOffset: 0);
+				local Int is dData: Mem:loadI64(ptr: dAddr, byteOffset: 0);
+				local Int is dByte: Mem:loadByte(ptr: dData, byteOffset: 0);
+				local Int is pos: 0;
+				local Int is i: 0;
+				while({ i < slen }, {
+					if({ Mem:loadByte(ptr: sData, byteOffset: i) == dByte }, {
+						res:add(item: Mem:strFromBytes(srcAddr: sData + pos, len: i - pos));
+						pos: i + 1;
+					});
+					i: i + 1;
+				});
+				res:add(item: Mem:strFromBytes(srcAddr: sData + pos, len: slen - pos));
+				return res;
+			});
+		});
 		local Int is pos: 0;
 		local Int is idx: :indexOfFrom(search: delimiter, from: 0, default: -1, caseSensitive: caseSensitive);
 		while({ idx >= 0 }, {
@@ -807,14 +827,19 @@ Class of Buf is Str{
 	## @param default: Fallback on invalid input.
 	## @return: The parsed value, or [default].
 	Function of Int is parseInt(Int is base: 10, Int is default: -1){
-		local Int is len: :length();
+		local Int is addr: Mem:objToAddr(obj: :);
+		if({ addr == 0 }, {
+			return default;
+		});
+		local Int is len: Mem:loadI64(ptr: addr, byteOffset: 8);
 		if({ len == 0 }, {
 			return default;
 		});
+		local Int is data: Mem:loadI64(ptr: addr, byteOffset: 0);
 		local Int is b: base;
 		local Int is start: 0;
-		if({ len >= 2 && :byteAt(index: 0, default: -1) == 48 }, {
-			local Int is prefixCh: :byteAt(index: 1, default: -1);
+		if({ len >= 2 && Mem:loadByte(ptr: data, byteOffset: 0) == 48 }, {
+			local Int is prefixCh: Mem:loadByte(ptr: data, byteOffset: 1);
 			if({ prefixCh == 120 || prefixCh == 88 }, {
 				b: 16;
 				start: 2;
@@ -834,7 +859,7 @@ Class of Buf is Str{
 			return default;
 		});
 		local Boolean is neg: false;
-		if({ start < len && :byteAt(index: start, default: -1) == 45 }, {
+		if({ start < len && Mem:loadByte(ptr: data, byteOffset: start) == 45 }, {
 			neg: true;
 			start: start + 1;
 		});
@@ -846,7 +871,7 @@ Class of Buf is Str{
 		local Boolean is ok: true;
 		local Boolean is anyDigits: false;
 		while({ ok && (i < len) }, {
-			local Int is ch: :byteAt(index: i, default: -1);
+			local Int is ch: Mem:loadByte(ptr: data, byteOffset: i);
 			if({ ch != 95 }, {
 				local Int is digit: -1;
 				if({ ch >= 48 && ch <= 57 }, {

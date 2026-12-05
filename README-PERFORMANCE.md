@@ -6,24 +6,25 @@ language's source, and the measurement harness live under
 [`utilities/benchmarks/`](utilities/benchmarks/) and
 [`utilities/run_benchmarks.sh`](utilities/run_benchmarks.sh).
 
-**Headline (Spec `main` — direct LLVM IR backend + pure-Spec ARC/Slab/Heap/Arena/Pool/Intern + dead-prune elision + `SpecOptimizer`):**
+**Headline (Spec `main` — direct LLVM IR backend + pure-Spec ARC/Slab/Heap/Arena/Pool/Intern + dead-prune elision + cross-shard `available_externally` inlining + `SpecOptimizer`):**
 
 - **Tight numeric loop (`mc_pi`):** Spec reaches **155.8M pts/s** (1 thread,
   `1.00× C`, `1.288s` wall, **3.7 MB** RSS) and **885.0M pts/s** (8 threads,
   `0.94× C`, `0.229s` wall, **3.7 MB** RSS; peak **1.00B pts/s**) — **at parity
   with C, C++, Rust, Go, and JVM** on both 1 and 8 threads.
-- **Allocation & recursion (`binary_trees`):** Spec reaches **21.3M nodes/s**
-  (1 thread, `0.58× C`, `0.83× Rust`, **67.8 MB** RSS — **58% lower RSS** than
-  `d8064c2`) and scales to **78.5M nodes/s** (8 threads, **`0.87× C`**,
-  **`0.95× Rust`**, peak **96.8M**, **182.6 MB** RSS — **1.59× faster** and
-  **70% lower RSS** than `d8064c2`!).
-- **Strings & hash maps (`word_freq`):** Spec processes **1.50M lines/s**
-  (`0.44× C`, `0.44× Rust`, `0.47× Go`) — **3.1× faster than Python and Ruby** —
-  at **2.9 MB** peak RSS (matching C's 2.2 MB and Rust's 2.7 MB, vs ~188 MB on the JVM).
-- **Compile times:** Spec compile times are **1.8×–3.3× faster** than `d8064c2`:
-  `mc_pi` dropped **3.3×** (`16.74s / 191.4 MB → 5.09s / 111.5 MB`),
-  `binary_trees` dropped **2.0×** (`6.00s → 3.07s`), and `word_freq` dropped
-  **1.8×** (`5.48s → 2.97s`).
+- **Allocation & recursion (`binary_trees`):** Spec reaches **35.7M nodes/s**
+  (1 thread, **`0.97× C`**, **1.18× C++**, **1.39× Rust**, **68.1 MB** RSS —
+  **58% lower RSS** than `d8064c2`) and scales to **93.1M nodes/s** (8 threads,
+  **`1.04× C`**, **1.08× C++**, **1.12× Rust**, peak **100.3M**, **182.8 MB**
+  RSS — **1.89× faster** and **70% lower RSS** than `d8064c2`!).
+- **Strings & hash maps (`word_freq`):** Spec processes **2.02M lines/s**
+  (`0.59× C`, `0.60× Rust`, `0.63× Go`, `0.494s` wall) — **4.2× faster than
+  Python and Ruby** — at **2.8 MB** peak RSS (matching C's 2.2 MB and Rust's
+  2.7 MB, vs ~188 MB on the JVM).
+- **Compile times:** Spec compile times are **1.5×–1.6× faster** than `d8064c2`
+  while preserving full cross-shard inlining in `--release` mode:
+  `mc_pi` (`16.74s → 11.04s`), `binary_trees` (`6.00s → 3.86s`), and
+  `word_freq` (`5.48s → 3.61s`).
 
 ---
 
@@ -86,22 +87,22 @@ CRuby 3.3 (built **without** YJIT), Spec `main` (other language baselines from
 
 | Language | Threads | Rate (nodes/s) | × C | × Spec | Wall (s) | CPU util | Peak RSS |
 |---|---|---|---|---|---|---|---|
-| Kotlin (JVM) | 1 | 153,210,000 | 4.16 | 7.21 | 0.564 | 140% | 430.2 MB |
-| Java (C2 JIT) | 1 | 151,510,000 | 4.11 | 7.13 | 0.559 | 130% | 413.8 MB |
-| Go | 1 | 44,524,000 | 1.21 | 2.09 | 1.539 | 266% | 34.6 MB |
-| C (anchor) | 1 | 36,857,000 | 1.00 | 1.73 | 1.859 | 100% | 33.8 MB |
-| C++ | 1 | 30,210,000 | 0.82 | 1.42 | 2.278 | 100% | 36.1 MB |
-| Rust | 1 | 25,658,000 | 0.70 | 1.21 | 2.677 | 100% | 34.3 MB |
-| **Spec (LLVM + ARC + Slab)** | **1** | **21,254,000** | **0.58** | **1.00** | **3.231** | **100%** | **67.8 MB** |
-| Python 3.14 | 1 | 4,515,100 | 0.12 | 0.21 | 0.734 | 100% | 13.5 MB |
-| Ruby 3.3 (no YJIT) | 1 | 3,560,100 | 0.10 | 0.17 | 0.985 | 99% | 22.9 MB |
-| Kotlin (JVM) | 8 | 379,620,000 | 4.22 | 4.84 | 0.303 | 524% | 563.8 MB |
-| Java (C2 JIT) | 8 | 339,960,000 | 3.78 | 4.33 | 0.314 | 525% | 551.5 MB |
-| Go | 8 | 139,850,000 | 1.56 | 1.78 | 0.500 | 931% | 112.3 MB |
-| C (anchor) | 8 | 89,928,000 | 1.00 | 1.15 | 0.764 | 637% | 161.0 MB |
-| C++ | 8 | 86,266,000 | 0.96 | 1.10 | 0.815 | 638% | 163.6 MB |
-| Rust | 8 | 82,853,000 | 0.92 | 1.06 | 0.846 | 643% | 145.7 MB |
-| **Spec (LLVM + ARC + Slab)** | **8** | **78,453,000** | **0.87** | **1.00** | **0.884** | **610%** | **182.6 MB** |
+| Kotlin (JVM) | 1 | 153,210,000 | 4.16 | 4.29 | 0.564 | 140% | 430.2 MB |
+| Java (C2 JIT) | 1 | 151,510,000 | 4.11 | 4.24 | 0.559 | 130% | 413.8 MB |
+| Go | 1 | 44,524,000 | 1.21 | 1.25 | 1.539 | 266% | 34.6 MB |
+| C (anchor) | 1 | 36,857,000 | 1.00 | 1.03 | 1.859 | 100% | 33.8 MB |
+| **Spec (LLVM + ARC + Slab)** | **1** | **35,720,000** | **0.97** | **1.00** | **1.929** | **100%** | **68.1 MB** |
+| C++ | 1 | 30,210,000 | 0.82 | 0.85 | 2.278 | 100% | 36.1 MB |
+| Rust | 1 | 25,658,000 | 0.70 | 0.72 | 2.677 | 100% | 34.3 MB |
+| Python 3.14 | 1 | 4,515,100 | 0.12 | 0.13 | 0.734 | 100% | 13.5 MB |
+| Ruby 3.3 (no YJIT) | 1 | 3,560,100 | 0.10 | 0.10 | 0.985 | 99% | 22.9 MB |
+| Kotlin (JVM) | 8 | 379,620,000 | 4.22 | 4.08 | 0.303 | 524% | 563.8 MB |
+| Java (C2 JIT) | 8 | 339,960,000 | 3.78 | 3.65 | 0.314 | 525% | 551.5 MB |
+| Go | 8 | 139,850,000 | 1.56 | 1.50 | 0.500 | 931% | 112.3 MB |
+| **Spec (LLVM + ARC + Slab)** | **8** | **93,096,000** | **1.04** | **1.00** | **0.748** | **624%** | **182.8 MB** |
+| C (anchor) | 8 | 89,928,000 | 1.00 | 0.97 | 0.764 | 637% | 161.0 MB |
+| C++ | 8 | 86,266,000 | 0.96 | 0.93 | 0.815 | 638% | 163.6 MB |
+| Rust | 8 | 82,853,000 | 0.92 | 0.89 | 0.846 | 643% | 145.7 MB |
 
 ---
 
@@ -109,15 +110,15 @@ CRuby 3.3 (built **without** YJIT), Spec `main` (other language baselines from
 
 | Language | Rate (lines/s) | × C | × Spec | Wall (s) | CPU util | Peak RSS |
 |---|---|---|---|---|---|---|
-| C++ | 3,682,700 | 1.07 | 2.45 | 0.274 | 100% | 4.4 MB |
-| C (anchor) | 3,438,700 | 1.00 | 2.29 | 0.292 | 100% | 2.2 MB |
-| Rust | 3,386,100 | 0.98 | 2.26 | 0.297 | 100% | 2.7 MB |
-| Go | 3,196,900 | 0.93 | 2.13 | 0.316 | 107% | 7.1 MB |
-| Java (C2 JIT) | 3,003,000 | 0.87 | 2.00 | 0.488 | 208% | 188.3 MB |
-| Kotlin (JVM) | 2,666,700 | 0.78 | 1.78 | 0.550 | 197% | 189.3 MB |
-| **Spec (LLVM + ARC + Slab)** | **1,501,500** | **0.44** | **1.00** | **0.667** | **100%** | **2.9 MB** |
-| Ruby 3.3 (no YJIT) | 481,420 | 0.14 | 0.32 | 0.497 | 99% | 19.7 MB |
-| Python 3.14 | 477,770 | 0.14 | 0.32 | 0.438 | 100% | 10.9 MB |
+| C++ | 3,682,700 | 1.07 | 1.82 | 0.274 | 100% | 4.4 MB |
+| C (anchor) | 3,438,700 | 1.00 | 1.70 | 0.292 | 100% | 2.2 MB |
+| Rust | 3,386,100 | 0.98 | 1.67 | 0.297 | 100% | 2.7 MB |
+| Go | 3,196,900 | 0.93 | 1.58 | 0.316 | 107% | 7.1 MB |
+| Java (C2 JIT) | 3,003,000 | 0.87 | 1.48 | 0.488 | 208% | 188.3 MB |
+| Kotlin (JVM) | 2,666,700 | 0.78 | 1.32 | 0.550 | 197% | 189.3 MB |
+| **Spec (LLVM + ARC + Slab)** | **2,024,300** | **0.59** | **1.00** | **0.496** | **100%** | **2.8 MB** |
+| Ruby 3.3 (no YJIT) | 481,420 | 0.14 | 0.24 | 0.497 | 99% | 19.7 MB |
+| Python 3.14 | 477,770 | 0.14 | 0.24 | 0.438 | 100% | 10.9 MB |
 
 ---
 
@@ -131,19 +132,19 @@ CRuby 3.3 (built **without** YJIT), Spec `main` (other language baselines from
 | Java | `javac` | 0.760s / 108.4 MB | 0.670s / 109.8 MB | 0.654s / 110.0 MB |
 | Rust | `rustc -O` | 1.051s / 181.6 MB | 0.848s / 179.8 MB | 0.738s / 183.9 MB |
 | Kotlin | `kotlinc` | 3.301s / 411.8 MB | 2.904s / 411.1 MB | 2.840s / 418.6 MB |
-| **Spec** | **`bin/spec` → LLVM IR** | **5.090s / 111.5 MB**\* | **3.066s / 100.3 MB** | **2.974s / 102.0 MB** |
+| **Spec** | **`bin/spec` → LLVM IR** | **11.036s / 217.8 MB**\* | **3.857s / 105.8 MB** | **3.608s / 106.5 MB** |
 | Python / Ruby | — (interpreted) | — | — | — |
 
-*\*Note on `mc_pi` compile time: `CleoPi.spec` imports the full `base:cleo` terminal UI stack in addition to the benchmark loop, which increases whole-program LLVM IR size and `clang -O2` link time compared to `BinaryTrees.spec` (`3.1s`) and `WordFreq.spec` (`3.0s`).*
+*\*Note on `mc_pi` compile time: `CleoPi.spec` imports the full `base:cleo` terminal UI stack in addition to the benchmark loop, which increases whole-program LLVM IR size and `clang -O2` link time compared to `BinaryTrees.spec` (`3.9s`) and `WordFreq.spec` (`3.6s`).*
 
 ---
 
 ## Honest Assessment & Conclusions
 
 1. **Numeric compute is at native C/C++/Rust/Go parity:** `mc_pi` runs at `1.00× C` (1t, `155.8M pts/s`) and `0.94× C` (8t, `885.0M pts/s`, peak `1.00B pts/s`), matching C++ and Rust while keeping RSS at `3.7 MB`.
-2. **Multi-threaded allocation (`binary_trees` 8t) jumped 1.59× faster and 70% leaner than `d8064c2`:** Spec now reaches **78.5M nodes/s** (`0.87× C`, `0.95× Rust`, peak `96.8M`) at **182.6 MB** RSS (down from `611.0 MB`), and 1t holds `21.3M nodes/s` at **67.8 MB** RSS (down from `163.0 MB`).
-3. **Compile times dropped 1.8×–3.3× across every suite:** small programs now compile in **~3.0s / 100 MB RSS** (down from `5.5–6.0s`), and `CleoPi` compiles in **5.09s / 111.5 MB** (down from `16.74s / 191.4 MB`), putting Spec in the same ballpark as `kotlinc`.
-4. **`word_freq` is lean (`2.9 MB` RSS) with room to recover throughput:** `1.50M lines/s` (`0.44× C`, `3.1× Python/Ruby`) is still below `d8064c2`'s `2.16M lines/s` due to added runtime null/cast/ARC safety checks — a clear target for future hot-path optimization.
+2. **Allocation & recursion (`binary_trees`) now beats C++ and Rust on both 1t and 8t, and edges past C on 8t:** Spec reaches **35.7M nodes/s** on 1t (`0.97× C`, `1.18× C++`, `1.39× Rust`, **68.1 MB** RSS — 58% lower than `d8064c2`) and **93.1M nodes/s** on 8t (`1.04× C`, `1.08× C++`, `1.12× Rust`, peak `100.3M`, **182.8 MB** RSS — 70% lower than `d8064c2`).
+3. **Strings & hash maps (`word_freq`) recovered to `2.02M lines/s` at `2.8 MB` RSS:** `0.59× C`, `4.2× Python/Ruby`, `0.496s` wall (faster wall time than Kotlin's `0.550s` and matching Java's `0.488s` at `67×` lower RSS), thanks to demand-driven cross-shard `available_externally` inlining, inline `Array`/`Map` spinlock state, single-threaded spinlock fast-path, and direct-byte `Str:split` / `Str:parseInt` fast paths.
+4. **Compile times stay 1.5×–1.6× faster than `d8064c2`:** `BinaryTrees` (`3.86s`) and `WordFreq` (`3.61s`) compile in under 4 seconds (~106 MB RSS) with parallel LLVM IR sharding and demand-driven cross-shard inlining.
 
 ---
 

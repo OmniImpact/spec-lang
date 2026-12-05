@@ -317,4 +317,9 @@ Class is Mem{
 	Function of Int is randomBytes(Int is dstAddr, Int is len){
 		return base:sysinternal:Mem:randomBytes(dstAddr: dstAddr, len: len);
 	}
+
+	## Returns `true` once any background thread has been spawned in this process.
+	Function of Boolean is isMultithreaded(){
+		return base:sysinternal:Mem:isMultithreaded();
+	}
 }

@@ -13,18 +13,30 @@ Class of Mergeable is Map of K to V{
 		['base', 'core', Mergeable],
 		['base', 'struct', Array],
 		['base', 'sys', as Mem()],
-		['base', 'sys', SpinLock],
 		['base', 'sys', as Loops()],
 		['base', 'sys', as Conditional()]
 	];
 
+	## Inline atomic spinlock state (must remain first field, byte offset 16).
+	local Int is lockState: 0;
 	local Int is buckets: 0;
 	local Int is nbuckets: 0;
 	local Int is len: 0;
 	local Int is keyKind: 0;
 	local Int is valKind: 0;
 	local Boolean is frozen: false;
-	local SpinLock is lock: SpinLock:init();
+
+	local Function is lockSelf(){
+		if({ !Mem:isMultithreaded() }, { return; });
+		local Int is slotAddr: Mem:objToAddr(obj: :) + 16;
+		while({ !Mem:atomicCasI64(addr: slotAddr, expected: 0, desired: 1) }, {
+		});
+	}
+
+	local Function is unlockSelf(){
+		if({ !Mem:isMultithreaded() }, { return; });
+		Mem:atomicStoreI64(addr: Mem:objToAddr(obj: :) + 16, val: 0);
+	}
 
 	## Initializes a new [Map] instance with [keyKind], [valKind].
 	replace Function is init(Int is keyKind: 0, Int is valKind: 0){
@@ -153,7 +165,7 @@ Class of Mergeable is Map of K to V{
 		keyBits: :normKeyBits(keyBits: keyBits);
 		if({ :keyKind == 0 && keyBits == 0 }, { return def; });
 		local Boolean is isFrozen: :frozen;
-		if({ !isFrozen }, { :lock:lock(); });
+		if({ !isFrozen }, { :lockSelf(); });
 		local Int is idx: if({ :keyKind == 0 }, {
 			:hashString(strAddr: keyBits, nb: :nbuckets)
 		}, {
@@ -174,12 +186,12 @@ Class of Mergeable is Map of K to V{
 					Mem:retainAddr(objAddr: valBits);
 					Mem:claimPoolAddr(objAddr: valBits);
 				});
-				if({ !isFrozen }, { :lock:unlock(); });
+				if({ !isFrozen }, { :unlockSelf(); });
 				return Mem:scalarToAny(val: valBits);
 			});
 			curr: Mem:loadI64(ptr: curr, byteOffset: 24);
 		});
-		if({ !isFrozen }, { :lock:unlock(); });
+		if({ !isFrozen }, { :unlockSelf(); });
 		return def;
 	}
 
@@ -191,7 +203,7 @@ Class of Mergeable is Map of K to V{
 			return Mem:scalarToAny(val: 0);
 		});
 		local Boolean is isFrozen: :frozen;
-		if({ !isFrozen }, { :lock:lock(); });
+		if({ !isFrozen }, { :lockSelf(); });
 		local Int is idx: if({ :keyKind == 0 }, {
 			:hashString(strAddr: keyBits, nb: :nbuckets)
 		}, {
@@ -212,21 +224,21 @@ Class of Mergeable is Map of K to V{
 					Mem:retainAddr(objAddr: valBits);
 					Mem:claimPoolAddr(objAddr: valBits);
 				});
-				if({ !isFrozen }, { :lock:unlock(); });
+				if({ !isFrozen }, { :unlockSelf(); });
 				return Mem:scalarToAny(val: valBits);
 			});
 			curr: Mem:loadI64(ptr: curr, byteOffset: 24);
 		});
-		if({ !isFrozen }, { :lock:unlock(); });
+		if({ !isFrozen }, { :unlockSelf(); });
 		Mem:panic(msg: 'Map key not found');
 		return Mem:scalarToAny(val: 0);
 	}
 
 	## Marks this map as frozen (immutable).
 	Function is freeze(){
-		:lock:lock();
+		:lockSelf();
 		:frozen: true;
-		:lock:unlock();
+		:unlockSelf();
 	}
 
 	## Looks up the value mapped to [key], returning [default] if not found.
@@ -295,7 +307,7 @@ Class of Mergeable is Map of K to V{
 		local Int is keyBits: :normKeyBits(keyBits: Mem:objToAddr(obj: key));
 		if({ :keyKind == 0 && keyBits == 0 }, { return; });
 		local Int is valBits: Mem:objToAddr(obj: value);
-		:lock:lock();
+		:lockSelf();
 		local Boolean is retainVal: valIsArc || (:valKind == 1);
 		local Int is arcByte: if({ retainVal }, { 1 }, { 0 });
 		local Int is idx: if({ :keyKind == 0 }, {
@@ -322,7 +334,7 @@ Class of Mergeable is Map of K to V{
 				});
 				Mem:storeI64(ptr: curr, byteOffset: 8, val: valBits);
 				Mem:storeByte(ptr: curr, byteOffset: 16, val: arcByte);
-				:lock:unlock();
+				:unlockSelf();
 				return;
 			});
 			curr: Mem:loadI64(ptr: curr, byteOffset: 24);
@@ -348,7 +360,7 @@ Class of Mergeable is Map of K to V{
 		Mem:storeI64(ptr: e, byteOffset: 24, val: Mem:loadI64(ptr: :buckets, byteOffset: idx * 8));
 		Mem:storeI64(ptr: :buckets, byteOffset: idx * 8, val: e);
 		:len: :len + 1;
-		:lock:unlock();
+		:unlockSelf();
 	}
 
 	## Inserts or updates an entry in the map.
@@ -367,7 +379,7 @@ Class of Mergeable is Map of K to V{
 		local Int is keyBits: :normKeyBits(keyBits: Mem:objToAddr(obj: key));
 		if({ :keyKind == 0 && keyBits == 0 }, { return false; });
 		local Boolean is isFrozen: :frozen;
-		if({ !isFrozen }, { :lock:lock(); });
+		if({ !isFrozen }, { :lockSelf(); });
 		local Int is idx: if({ :keyKind == 0 }, {
 			:hashString(strAddr: keyBits, nb: :nbuckets)
 		}, {
@@ -382,12 +394,12 @@ Class of Mergeable is Map of K to V{
 				cKey == keyBits
 			});
 			if({ matched }, {
-				if({ !isFrozen }, { :lock:unlock(); });
+				if({ !isFrozen }, { :unlockSelf(); });
 				return true;
 			});
 			curr: Mem:loadI64(ptr: curr, byteOffset: 24);
 		});
-		if({ !isFrozen }, { :lock:unlock(); });
+		if({ !isFrozen }, { :unlockSelf(); });
 		return false;
 	}
 
@@ -402,7 +414,7 @@ Class of Mergeable is Map of K to V{
 		});
 		local Int is keyBits: :normKeyBits(keyBits: Mem:objToAddr(obj: key));
 		if({ :keyKind == 0 && keyBits == 0 }, { return false; });
-		:lock:lock();
+		:lockSelf();
 		local Int is idx: if({ :keyKind == 0 }, {
 			:hashString(strAddr: keyBits, nb: :nbuckets)
 		}, {
@@ -434,13 +446,13 @@ Class of Mergeable is Map of K to V{
 				});
 				Mem:free(ptr: curr);
 				:len: :len - 1;
-				:lock:unlock();
+				:unlockSelf();
 				return true;
 			});
 			prev: curr;
 			curr: Mem:loadI64(ptr: curr, byteOffset: 24);
 		});
-		:lock:unlock();
+		:unlockSelf();
 		return false;
 	}
 
@@ -450,7 +462,7 @@ Class of Mergeable is Map of K to V{
 	Function of Array of K is keys(){
 		local Array of K is a: Array();
 		local Boolean is isFrozen: :frozen;
-		if({ !isFrozen }, { :lock:lock(); });
+		if({ !isFrozen }, { :lockSelf(); });
 		local Int is i: 0;
 		while({ i < :nbuckets }, {
 			local Int is curr: Mem:loadI64(ptr: :buckets, byteOffset: i * 8);
@@ -461,7 +473,7 @@ Class of Mergeable is Map of K to V{
 			});
 			i: i + 1;
 		});
-		if({ !isFrozen }, { :lock:unlock(); });
+		if({ !isFrozen }, { :unlockSelf(); });
 		return a;
 	}
 
@@ -470,9 +482,9 @@ Class of Mergeable is Map of K to V{
 	## @return: Entry count.
 	Function of Int is length(){
 		if({ :frozen }, { return :len; });
-		:lock:lock();
+		:lockSelf();
 		local Int is n: :len;
-		:lock:unlock();
+		:unlockSelf();
 		return n;
 	}
 

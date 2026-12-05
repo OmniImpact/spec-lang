@@ -8,6 +8,7 @@ Class is SpinLock{
 
 	replace [[String]] is using: [
 		['base', 'sys', as Mem()],
+		['base', 'sys', as Conditional()],
 		['base', 'sys', as Loops()]
 	];
 
@@ -19,6 +20,7 @@ Class is SpinLock{
 
 	## Acquires the spinlock, spinning until the lock becomes available.
 	Function is lock(){
+		if({ !Mem:isMultithreaded() }, { return; });
 		local Int is slotAddr: Mem:objToAddr(obj: :) + 16;
 		while({ !Mem:atomicCasI64(addr: slotAddr, expected: 0, desired: 1) }, {
 		});
@@ -26,6 +28,7 @@ Class is SpinLock{
 
 	## Releases the spinlock.
 	Function is unlock(){
+		if({ !Mem:isMultithreaded() }, { return; });
 		Mem:atomicStoreI64(addr: Mem:objToAddr(obj: :) + 16, val: 0);
 	}
 }
