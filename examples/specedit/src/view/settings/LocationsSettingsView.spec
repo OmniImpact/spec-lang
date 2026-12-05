@@ -5,8 +5,6 @@ Class of BaseView is LocationsSettingsView{
 	replace [String] is namespace: ['specedit', 'view', 'settings'];
 
 	merge [[String]] is using: [
-		['base', 'suit', 'layout', Node],
-		['base', 'scrap', Panel],
 		['specedit', 'view', BaseView],
 		['specedit', 'viewmodel', SettingsViewModel],
 		['specedit', 'view', 'settings', PinnedLocationsList]
@@ -17,7 +15,6 @@ Class of BaseView is LocationsSettingsView{
 
 	replace Function is init(SettingsViewModel is vm){
 		:vm: vm;
-		:listView: PinnedLocationsList(vm: vm);
 	}
 
 	Function of Node is build(){

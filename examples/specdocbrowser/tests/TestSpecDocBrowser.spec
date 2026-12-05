@@ -12,14 +12,14 @@ Class of SpecUnitTest is TestSpecDocBrowser{
 		['base', 'struct', [Array, Map]],
 		['base', 'signal', TextEmitter],
 		['base', 'fabric', ThemePreset],
-		['base', 'suit', [SuitApp, Theme]],
+		['base', 'suit', SuitApp],
 		['base', 'suit', 'layout', [Constraints, Node, Rect, Size]],
 		['base', 'wardrobe', [MarkdownView, MarkdownTheme, TreeNode]],
 		['specdocbrowser', 'model', [DocSymbol, DocFileEntry, DocTabKind, DocTabState, NavHistory, SearchHit, SearchHitKind]],
 		['specdocbrowser', 'util', [BrowserStrings, RecentHistoryStore, SettingsStore]],
 		['specdocbrowser', 'index', [DocParser, DocIndex, DocSearchRanker]],
 		['specdocbrowser', 'viewmodel', BrowserViewModel],
-		['specdocbrowser', 'view', [AboutDialogView, BrowserMenuBar, BrowserView, SearchCardView, SearchResultsTabView, WelcomeView]]
+		['specdocbrowser', 'view', [BrowserView, SearchResultsTabView, WelcomeView]]
 	];
 
 	## Verifies DocParser extracts package names, symbols, paramNames, primary headers,

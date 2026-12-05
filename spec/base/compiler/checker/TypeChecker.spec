@@ -2608,6 +2608,9 @@ Class is TypeChecker{
 								genericMatch: true;
 							});
 						});
+						if({ pT == 'Function' && boundKey == 'Function:Any' }, {
+							genericMatch: true;
+						});
 						if({ :isMethodTypeParam(tp: pT, m: m) && !boundSem:isVoid() }, {
 							genericMatch: true;
 						});

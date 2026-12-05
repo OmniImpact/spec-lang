@@ -6,10 +6,10 @@ Class of SpecUnitTest is TestSpecEdit{
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, as Assert()]],
 		['base', 'suit', [SuitApp, InputEvent, Theme]],
-		['base', 'suit', 'layout', [Column, Constraints, Node, Rect, Row, Size]],
-		['base', 'scrap', [MenuBar, MenuEntry, Panel, ScrollView]],
+		['base', 'suit', 'layout', [Column, Constraints, Rect, Row]],
+		['base', 'scrap', MenuEntry],
+		['base', 'stitch', [MenuBar, Panel]],
 		['base', 'wardrobe', [TreeNode, TreeView]],
-		['specedit', 'model', [EditorModel, SettingsModel]],
 		['specedit', 'util', [SpecEditStrings, SettingsCategory]],
 		['specedit', 'viewmodel', [AboutViewModel, EditorViewModel]],
 		['specedit', 'view', EditorView]

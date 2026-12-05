@@ -1,19 +1,19 @@
 #! Package suitshowcase:view
 #! TreeView showcase page: expandable/collapsible hierarchy with lazy-loaded nodes and keyboard navigation.
 
-Class is TreeViewPage{
+Class of SuitView is TreeViewPage{
 	replace [String] is namespace: ['suitshowcase', 'view'];
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'suit', 'layout', [Node, Column, Padding]],
-		['base', 'scrap', [Label, ScrollView]],
+		['base', 'signal', TextEmitter],
+		['base', 'stitch', SuitView],
 		['base', 'wardrobe', [TreeNode, TreeView]],
 		['suitshowcase', 'viewmodel', ShowcaseViewModel]
 	];
 
 	held Function of Node is build(ShowcaseViewModel is vm){
-		local Label is statusLbl: Label(text: 'Click to select, double-click or press Enter to activate, or click arrows to expand.', muted: true);
+		local TextEmitter is statusEm: TextEmitter(initial: 'Click to select, double-click or press Enter to activate, or click arrows to expand.');
 
 		local Array of TreeNode is roots: Array([
 			TreeNode(
@@ -67,12 +67,10 @@ Class is TreeViewPage{
 							minWidthPt: 340.0,
 							heightPt: 250.0,
 							onSelect: local Function(TreeNode is n){
-								statusLbl:setText(next: 'Selected: ' . n:label . ' (' . n:id . ')');
-								vm:requestRedraw();
+								statusEm:emit(value: 'Selected: ' . n:label . ' (' . n:id . ')');
 							},
 							onActivate: local Function(TreeNode is n){
-								statusLbl:setText(next: 'Activated: ' . n:label);
-								vm:requestRedraw();
+								statusEm:emit(value: 'Activated: ' . n:label);
 							},
 							onToggle: local Function(TreeNode is n){
 								Conditional:if({ n:id == 'lazy' && n:expanded && !n:loaded }, {
@@ -86,7 +84,7 @@ Class is TreeViewPage{
 								vm:requestRedraw();
 							}
 						),
-						statusLbl
+						Label(text: statusEm, muted: true)
 					])
 				)
 			)

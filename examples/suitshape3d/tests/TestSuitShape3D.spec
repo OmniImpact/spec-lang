@@ -34,6 +34,7 @@ Class of SpecUnitTest is TestSuitShape3D{
 		Assert:areEqualInt(30, vm:targetFps:current());
 		vm:setSpeedPercent(pct: 200);
 		Assert:areEqualInt(200, vm:speedPercent:current());
+		Assert:isTrue(vm:speedMult:current() > 1.99 && vm:speedMult:current() < 2.01);
 
 		vm:recordFrame(nowMs: 1000);
 		repeat(count: 12, worker: { vm:recordFrame(nowMs: 1200); });

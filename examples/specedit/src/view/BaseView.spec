@@ -1,14 +1,13 @@
 #! Package specedit:view
 #! Shared base class for SpecEdit views providing common layout/widget imports and helpers.
 
-Class is BaseView{
+Class of SuitView is BaseView{
 	replace [String] is namespace: ['specedit', 'view'];
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'suit', 'layout', [Node, Column, Row]],
 		['base', 'fabric', TextStyle],
-		['base', 'scrap', [Label, Button]],
+		['base', 'stitch', SuitView],
 		['specedit', 'util', [SpecEditNumerics, SpecEditStrings]]
 	];
 

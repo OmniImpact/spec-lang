@@ -1,13 +1,12 @@
 #! Package specdocbrowser:view
 #! Pure view rendering a full-tab list of detailed [SearchHit] cards.
 
-Class is SearchResultsTabView{
+Class of SuitView is SearchResultsTabView{
 	replace [String] is namespace: ['specdocbrowser', 'view'];
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'suit', 'layout', [Node, Align, Column]],
-		['base', 'scrap', [Label, Line, ScrollView]],
+		['base', 'stitch', SuitView],
 		['specdocbrowser', 'model', SearchHit],
 		['specdocbrowser', 'util', BrowserStrings],
 		['specdocbrowser', 'view', SearchCardView]
@@ -28,7 +27,7 @@ Class is SearchResultsTabView{
 				bold: true,
 				wrap: true
 			) as Node,
-			Line(orientation: Line:HORIZONTAL, thicknessPt: 1.0) as Node
+			Line(thicknessPt: 1.0) as Node
 		]);
 
 		if({ hits:length() == 0 }, {

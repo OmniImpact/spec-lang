@@ -5,8 +5,6 @@ Class of BaseView is WelcomeView{
 	replace [String] is namespace: ['specedit', 'view'];
 
 	merge [[String]] is using: [
-		['base', 'suit', 'layout', [Center, ZStack]],
-		['base', 'scrap', Panel],
 		['specedit', 'viewmodel', EditorViewModel]
 	];
 

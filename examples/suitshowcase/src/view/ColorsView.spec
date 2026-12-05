@@ -1,19 +1,19 @@
 #! Package suitshowcase:view
 #! Color Pickers showcase view: Circular & Linear ColorSelector variations, ColorSwatchHistory, ColorSwatchDropdown, and an interactive configurator.
 
-Class is ColorsView{
+Class of SuitView is ColorsView{
 	replace [String] is namespace: ['suitshowcase', 'view'];
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
+		['base', 'signal', TextEmitter],
 		['base', 'fabric', Color],
-		['base', 'suit', 'layout', [Node, Row, Column, FlowH, Padding, NavRoute, NavStack]],
-		['base', 'scrap', [Label, Switch, Panel, ScrollView, ColorSelector, ColorSwatchHistory, ColorSwatchDropdown]],
+		['base', 'stitch', SuitView],
 		['suitshowcase', 'viewmodel', ShowcaseViewModel]
 	];
 
 	held Function of Node is buildConfiguratorSection(ShowcaseViewModel is vm){
-		local Label is configStatus: Label(text: 'Selected: #64B4FFDC', muted: true);
+		local TextEmitter is configStatusEm: TextEmitter(initial: 'Selected: #64B4FFDC');
 		local Boolean is cfgLinear: false;
 		local Boolean is cfgCompact: false;
 		local Boolean is cfgAlpha: true;
@@ -35,7 +35,6 @@ Class is ColorsView{
 		);
 
 		local Function is rebuildConfigurable: local Function(){
-			previewHost:clearChildren();
 			local ColorSelector is sel: ColorSelector(
 				color: cfgColor,
 				currentColor: Color(r: 100, g: 180, b: 255, a: 220),
@@ -45,8 +44,7 @@ Class is ColorsView{
 				showAlpha: cfgAlpha,
 				onChange: local Function(Color is next){
 					cfgColor: next;
-					configStatus:setText(next: 'Selected: ' . Conditional:if({ cfgAlpha }, { next:toHexAlpha() }, { next:toHex() }));
-					vm:requestRedraw();
+					configStatusEm:emit(value: 'Selected: ' . Conditional:if({ cfgAlpha }, { next:toHexAlpha() }, { next:toHex() }));
 				},
 				onCommit: local Function(Color is next){
 					cfgHistory:addColor(c: next);
@@ -61,8 +59,7 @@ Class is ColorsView{
 				onChange: local Function(Color is next){
 					cfgColor: next;
 					sel:setColor(next: next);
-					configStatus:setText(next: 'Dropdown: ' . Conditional:if({ cfgAlpha }, { next:toHexAlpha() }, { next:toHex() }));
-					vm:requestRedraw();
+					configStatusEm:emit(value: 'Dropdown: ' . Conditional:if({ cfgAlpha }, { next:toHexAlpha() }, { next:toHex() }));
 				}
 			);
 			cfgHistory:compact: cfgCompact;
@@ -70,17 +67,18 @@ Class is ColorsView{
 				cfgColor: next;
 				sel:setColor(next: next);
 				dd:setColor(next: next);
-				configStatus:setText(next: 'History: ' . Conditional:if({ cfgAlpha }, { next:toHexAlpha() }, { next:toHex() }));
-				vm:requestRedraw();
+				configStatusEm:emit(value: 'History: ' . Conditional:if({ cfgAlpha }, { next:toHexAlpha() }, { next:toHex() }));
 			};
-			previewHost:addChild(child: Row(children: Array([
-				Panel(child: sel),
-				Column(gapPt: 8.0, children: Array([
-					dd,
-					Label(text: 'History Strip:', muted: true),
-					cfgHistory
-				]))
-			]), gapPt: 16.0));
+			previewHost:setChildren(children: Array([
+				Row(children: Array([
+					Panel(child: sel),
+					Column(gapPt: 8.0, children: Array([
+						dd,
+						Label(text: 'History Strip:', muted: true),
+						cfgHistory
+					]))
+				]), gapPt: 16.0) as Node
+			]));
 			previewHost:applyTheme(theme: vm:theme);
 		};
 
@@ -113,7 +111,7 @@ Class is ColorsView{
 					])
 				),
 				previewHost,
-				configStatus
+				Label(text: configStatusEm, muted: true)
 			])
 		)
 	}

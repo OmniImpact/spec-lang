@@ -1,15 +1,14 @@
 #! Package suitshowcase:view
 #! Icons & Vector showcase view (Icon & ImageSvg with solid, gradient, and texture Material tinting).
 
-Class is IconsView{
+Class of SuitView is IconsView{
 	replace [String] is namespace: ['suitshowcase', 'view'];
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'fabric', [Color, FillMode]],
 		['base', 'suit', [Theme, Material, MaterialBackground, PatternFill]],
-		['base', 'suit', 'layout', [Node, Row, Column, Padding]],
-		['base', 'scrap', [Label, ScrollView, Panel, Icon, ImageSvg]],
+		['base', 'stitch', SuitView],
 		['suitshowcase', 'util', ShowcaseIcons],
 		['suitshowcase', 'viewmodel', ShowcaseViewModel]
 	];

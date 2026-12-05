@@ -7,6 +7,7 @@ Class is Dialog{
 	merge [[String]] is using: [
 		['base', 'sys', as Conditional()],
 		['base', 'sys', as Loops()],
+		['base', 'sys', 'thread', ReadOnly],
 		['base', 'struct', Array],
 		['base', 'signal', BoolEmitter],
 		['base', 'suit', [SuitWindow, SuitCanvas, InputEvent, KeyCode, KeyMod]],
@@ -71,6 +72,14 @@ Class is Dialog{
 		:isDirty: false;
 		:lastW: 0;
 		:lastH: 0;
+		:attachContentInvalidation();
+	}
+
+	local Function is attachContentInvalidation(){
+		if({ :hasContent }, {
+			local ReadOnly of Dialog is roSelf: ReadOnly(value: :);
+			:content:setOnInvalidate(fn: { roSelf:get():markLayoutDirty(); });
+		});
 	}
 
 	## Applies [theme] to the dialog and its content subtree.
@@ -192,6 +201,7 @@ Class is Dialog{
 			:win:setMinSize(minW: scaledMinW, minH: scaledMinH);
 		});
 		:canvas: SuitCanvas(width: :win:width(), height: :win:height());
+		:attachContentInvalidation();
 		:layoutDirty: true;
 		:isShown: true;
 		:paintDialog();

@@ -1,13 +1,12 @@
 #! Package suitshowcase:view
 #! Introduction showcase view.
 
-Class is IntroView{
+Class of SuitView is IntroView{
 	replace [String] is namespace: ['suitshowcase', 'view'];
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'suit', 'layout', [Node, Column, Padding]],
-		['base', 'scrap', Label],
+		['base', 'stitch', SuitView],
 		['suitshowcase', 'util', ShowcaseRoute]
 	];
 

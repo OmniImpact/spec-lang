@@ -5,25 +5,19 @@ Class of BaseView is TypographySection{
 	replace [String] is namespace: ['specedit', 'view', 'settings'];
 
 	merge [[String]] is using: [
-		['base', 'suit', 'layout', [Node, Column, Grid]],
-		['base', 'scrap', [Panel, NumberInput]],
 		['specedit', 'view', BaseView],
 		['specedit', 'viewmodel', SettingsViewModel]
 	];
 
 	SettingsViewModel is vm: SettingsViewModel();
-	NumberInput is docDeltaInput: NumberInput();
-	NumberInput is baseTextInput: NumberInput();
 
 	replace Function is init(SettingsViewModel is vm){
 		:vm: vm;
-		:docDeltaInput: NumberInput();
-		:baseTextInput: NumberInput();
 	}
 
 	Function of Node is build(){
-		:docDeltaInput: NumberInput(
-			value: :vm:model:docTextDeltaPt,
+		local NumberInput is docDeltaInput: NumberInput(
+			value: :vm:docTextDeltaPt,
 			minVal: SpecEditNumerics:DOC_DELTA_MIN_PT,
 			maxVal: SpecEditNumerics:DOC_DELTA_MAX_PT,
 			step: SpecEditNumerics:FONT_STEP_PT,
@@ -34,8 +28,8 @@ Class of BaseView is TypographySection{
 			onChange: local Function(Float is nextVal){ :vm:setDocTextDelta(nextVal: nextVal); }
 		);
 
-		:baseTextInput: NumberInput(
-			value: :vm:model:baseTextPt,
+		local NumberInput is baseTextInput: NumberInput(
+			value: :vm:baseTextPt,
 			minVal: 8.0,
 			maxVal: 20.0,
 			step: SpecEditNumerics:FONT_STEP_PT,
@@ -58,8 +52,6 @@ Class of BaseView is TypographySection{
 		);
 		resetBaseBtn:tooltip: SpecEditStrings:TOOLTIP_RESET_UI_FONT;
 
-		:sync();
-
 		Column(
 			gapPt: 6.0,
 			children: Array([
@@ -75,7 +67,7 @@ Class of BaseView is TypographySection{
 							Row(
 								gapPt: SpecEditNumerics:CONTROL_ROW_GAP_PT,
 								children: Array([
-									:docDeltaInput,
+									docDeltaInput,
 									resetDocBtn
 								])
 							),
@@ -83,7 +75,7 @@ Class of BaseView is TypographySection{
 							Row(
 								gapPt: SpecEditNumerics:CONTROL_ROW_GAP_PT,
 								children: Array([
-									:baseTextInput,
+									baseTextInput,
 									resetBaseBtn
 								])
 							)
@@ -92,10 +84,5 @@ Class of BaseView is TypographySection{
 				)
 			])
 		)
-	}
-
-	Function is sync(){
-		:docDeltaInput:setValue(next: :vm:model:docTextDeltaPt);
-		:baseTextInput:setValue(next: :vm:model:baseTextPt);
 	}
 }

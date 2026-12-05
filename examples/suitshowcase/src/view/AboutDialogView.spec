@@ -1,27 +1,20 @@
 #! Package suitshowcase:view
 #! Pure composable About dialog showing Suit2 Showcase icon, version, description, live process stats, and an OK button.
 
-Class is AboutDialogView{
+Class of SuitView is AboutDialogView{
 	replace [String] is namespace: ['suitshowcase', 'view'];
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'suit', Theme],
-		['base', 'suit', 'layout', [Node, Column, Row, Center, Padding]],
-		['base', 'scrap', [Dialog, Label, Button, ImageSvg]],
+		['base', 'stitch', SuitView],
+		['base', 'scrap', Dialog],
 		['suitshowcase', 'util', [ShowcaseIcons, ShowcaseStrings]],
 		['suitshowcase', 'viewmodel', AboutViewModel]
 	];
 
 	held Function of Dialog is build(AboutViewModel is vm, Theme is theme){
-		local Label is statsLbl: Label(text: vm:processStatsText:current(), muted: true);
-		local Button is okBtn: Button(
-			label: 'OK',
-			selected: true,
-			padXPt: 18.0,
-			onClick: { vm:requestClose(); }
-		);
-		local Dialog is dlg: Dialog(
+		Dialog(
 			title: 'About ' . ShowcaseStrings:APP_TITLE,
 			open: vm:open,
 			theme: theme,
@@ -53,19 +46,25 @@ Class is AboutDialogView{
 								muted: true
 							)
 						),
-						Center(child: statsLbl),
-						Row(children: Array([Node(), okBtn]), flexFlags: Array([true, false]))
+						Center(child: Label(text: vm:processStatsText, muted: true)),
+						Row(
+							children: Array([
+								Node(),
+								Button(
+									label: 'OK',
+									selected: true,
+									padXPt: 18.0,
+									onClick: { vm:requestClose(); }
+								)
+							]),
+							flexFlags: Array([true, false])
+						)
 					])
 				)
 			),
 			onTick: local Function(Int is nowMs){
 				vm:stepStats(nowMs: nowMs);
 			}
-		);
-		vm:processStatsText:collect(onEmit: local Function(String is next){
-			statsLbl:setText(next: next);
-			dlg:requestRedraw();
-		});
-		return dlg;
+		)
 	}
 }

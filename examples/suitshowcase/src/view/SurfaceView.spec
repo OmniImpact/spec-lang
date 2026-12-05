@@ -1,51 +1,51 @@
 #! Package suitshowcase:view
 #! Surface & Container showcase view (Panel, Padding, Center, Section, Grid, Flow, GridFlex, ZStack, ScrollView, TabContainer, NavStack).
 
-Class is SurfaceView{
+Class of SuitView is SurfaceView{
 	replace [String] is namespace: ['suitshowcase', 'view'];
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'signal', TextEmitter],
 		['base', 'fabric', Color],
-		['base', 'suit', 'layout', [Node, Row, Column, Center, Padding, Grid, FlowH, FlowV, ZStack, NavRoute, NavStack, GridFlexPanel, GridFlexH, GridFlexV]],
-		['base', 'scrap', [Label, Button, ScrollView, SelectDropdown, ColorSwatchDropdown, MenuDropdown, TabEdge, TabContainer, Section, SectionH, SectionV, Panel]],
+		['base', 'stitch', SuitView],
+		['base', 'scrap', TabEdge],
 		['suitshowcase', 'viewmodel', ShowcaseViewModel]
 	];
 
 	local held Function of Node is makeVerticalScrollDemo(Boolean is compact){
-		local Column is inner: Column(gapPt: 4.0);
+		local Array of Node is kids: Array();
 		Loops:times(count: 12, worker: local Function(Int is i){
-			inner:addChild(child: Label(text: 'Scrollable row #' . ((i + 1) as String)));
+			kids:add(item: Label(text: 'Scrollable row #' . ((i + 1) as String)));
 		});
 		Panel(
-			child: ScrollView(child: inner, compact: compact, showEndCaps: true, showJumpButtons: true),
+			child: ScrollView(child: Column(gapPt: 4.0, children: kids), compact: compact, showEndCaps: true, showJumpButtons: true),
 			heightPt: 100.0
 		)
 	}
 
 	local held Function of Node is makeHorizontalScrollDemo(Boolean is compact){
-		local Row is inner: Row(gapPt: 8.0);
+		local Array of Node is kids: Array();
 		Loops:times(count: 14, worker: local Function(Int is i){
-			inner:addChild(child: Button(label: 'Item ' . ((i + 1) as String)));
+			kids:add(item: Button(label: 'Item ' . ((i + 1) as String)));
 		});
 		Panel(
-			child: ScrollView(child: Padding(all: 6.0, child: inner), horizontal: true, compact: compact, showEndCaps: true, showJumpButtons: true),
+			child: ScrollView(child: Padding(all: 6.0, child: Row(gapPt: 8.0, children: kids)), horizontal: true, compact: compact, showEndCaps: true, showJumpButtons: true),
 			heightPt: 66.0
 		)
 	}
 
 	local held Function of Node is makeBothScrollDemo(Boolean is compact){
-		local Column is inner: Column(gapPt: 4.0);
+		local Array of Node is rows: Array();
 		Loops:times(count: 14, worker: local Function(Int is r){
-			local Row is row: Row(gapPt: 8.0);
+			local Array of Node is cells: Array();
 			Loops:times(count: 10, worker: local Function(Int is c){
-				row:addChild(child: Label(text: 'Cell ' . ((r + 1) as String) . ',' . ((c + 1) as String)));
+				cells:add(item: Label(text: 'Cell ' . ((r + 1) as String) . ',' . ((c + 1) as String)));
 			});
-			inner:addChild(child: row);
+			rows:add(item: Row(gapPt: 8.0, children: cells));
 		});
 		Panel(
-			child: ScrollView(child: Padding(all: 4.0, child: inner), horizontal: true, compact: compact, showEndCaps: true, showJumpButtons: true),
+			child: ScrollView(child: Padding(all: 4.0, child: Column(gapPt: 4.0, children: rows)), horizontal: true, compact: compact, showEndCaps: true, showJumpButtons: true),
 			heightPt: 110.0
 		)
 	}
@@ -220,7 +220,7 @@ Class is SurfaceView{
 			])
 		);
 
-		local Label is ddStatus: Label(text: 'Select an option, color, or menu item', muted: true);
+		local TextEmitter is ddStatusEm: TextEmitter(initial: 'Select an option, color, or menu item');
 
 		Column(
 			gapPt: 12.0,
@@ -257,29 +257,26 @@ Class is SurfaceView{
 							options: Array(['Light', 'Dark', 'Marble', 'Slate']),
 							selectedIndex: 0,
 							onSelect: local Function(Int is idx){
-								ddStatus:setText(next: 'Selected option #' . (idx as String));
-								vm:requestRedraw();
+								ddStatusEm:emit(value: 'Selected option #' . (idx as String));
 							}
 						),
 						ColorSwatchDropdown(
 							color: Color(r: 90, g: 150, b: 235, a: 220),
 							showAlpha: true,
 							onChange: local Function(Color is nextCol){
-								ddStatus:setText(next: 'Picked color: ' . nextCol:toHexAlpha());
-								vm:requestRedraw();
+								ddStatusEm:emit(value: 'Picked color: ' . nextCol:toHexAlpha());
 							}
 						),
 						MenuDropdown(
 							title: 'Actions',
 							items: Array(['Duplicate', 'Rename', 'Export', 'Delete']),
 							onSelect: local Function(Int is idx){
-								ddStatus:setText(next: 'Menu action #' . (idx as String));
-								vm:requestRedraw();
+								ddStatusEm:emit(value: 'Menu action #' . (idx as String));
 							}
 						)
 					])
 				),
-				ddStatus
+				Label(text: ddStatusEm, muted: true)
 			])
 		)
 	}

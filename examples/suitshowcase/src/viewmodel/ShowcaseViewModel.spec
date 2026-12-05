@@ -8,7 +8,7 @@ Class is ShowcaseViewModel{
 	merge [[String]] is using: [
 		['base', 'sys', as Process()],
 		['base', 'struct', Array],
-		['base', 'signal', TextEmitter],
+		['base', 'signal', [FloatEmitter, TextEmitter]],
 		['base', 'fabric', ThemePreset],
 		['base', 'suit', [Theme, Material]],
 		['suitshowcase', 'util', ShowcaseRoute],
@@ -20,9 +20,14 @@ Class is ShowcaseViewModel{
 	TextEmitter is routeEmitter: TextEmitter(initial: ShowcaseRoute:INTRO:key());
 	ShowcaseRoute is activeRoute: ShowcaseRoute:INTRO;
 	Boolean is isDarkTheme: false;
-	Float is speedMult: 1.0;
-	Float is progressLevel: 65.0;
-	Float is steppedLevel: 4.0;
+	FloatEmitter is speedMult: FloatEmitter(initial: 1.0);
+	FloatEmitter is progressLevel: FloatEmitter(initial: 65.0);
+	FloatEmitter is progressNorm: FloatEmitter(initial: 0.65);
+	FloatEmitter is steppedLevel: FloatEmitter(initial: 4.0);
+	FloatEmitter is steppedNorm: FloatEmitter(initial: 0.4);
+	TextEmitter is progressEcho: TextEmitter(initial: 'Level: 65%  |  Step: 4 / 10');
+	TextEmitter is taskProgressLabel: TextEmitter(initial: 'Task 65% complete');
+	TextEmitter is stepBarLabel: TextEmitter(initial: 'Step 4 / 10');
 
 	Function is onRedraw: local Function(){};
 	Function is onRouteSelect: local Function(ShowcaseRoute is r){};
@@ -49,12 +54,35 @@ Class is ShowcaseViewModel{
 
 	Function is selectRoute(ShowcaseRoute is r){
 		:activeRoute: r;
+		:routeEmitter:emit(value: r:key());
 		:onRouteSelect(r);
 		:requestRedraw();
 	}
 
 	Function is selectRouteByIndex(Int is idx){
 		:selectRoute(r: ShowcaseRoute:byIndex(idx: idx));
+	}
+
+	Function is setSpeedMult(Float is v){
+		:speedMult:emit(value: v);
+	}
+
+	Function is setProgressLevel(Float is v){
+		:progressLevel:emit(value: v);
+		local Int is pct: (v + 0.5) as Int;
+		local Int is stp: (:steppedLevel:current() + 0.5) as Int;
+		:progressNorm:emit(value: v / 100.0);
+		:taskProgressLabel:emit(value: 'Task ' . (pct as String) . '% complete');
+		:progressEcho:emit(value: 'Level: ' . (pct as String) . '%  |  Step: ' . (stp as String) . ' / 10');
+	}
+
+	Function is setSteppedLevel(Float is v){
+		:steppedLevel:emit(value: v);
+		local Int is stp: (v + 0.5) as Int;
+		local Int is pct: (:progressLevel:current() + 0.5) as Int;
+		:stepBarLabel:emit(value: 'Step ' . (stp as String) . ' / 10');
+		:steppedNorm:emit(value: v / 10.0);
+		:progressEcho:emit(value: 'Level: ' . (pct as String) . '%  |  Step: ' . (stp as String) . ' / 10');
 	}
 
 	Function of Array of Material is allThemeMaterials(){

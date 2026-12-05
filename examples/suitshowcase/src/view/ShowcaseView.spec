@@ -1,19 +1,45 @@
 #! Package suitshowcase:view
 #! Main Suit2 Showcase shell view: MenuBar, resizable sidebar, lazy NavStack, status bar, and About dialog.
 
-Class is ShowcaseView{
+Class of SuitView is ShowcaseView{
 	replace [String] is namespace: ['suitshowcase', 'view'];
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'suit', [SuitApp, Theme]],
-		['base', 'suit', 'layout', [Node, Row, Column, NavRoute, NavStack, GridFlexPanel, GridFlexH]],
-		['base', 'scrap', [Dialog, Label, ScrollView, MenuBar, MenuContext, MenuEntry, MenuEntryKind, SectionV, Tooltip]],
+		['base', 'stitch', SuitView],
+		['base', 'scrap', [Dialog, MenuEntry, MenuEntryKind]],
 		['base', 'fabric', [ThemePreset, DrawContext]],
 		['suitshowcase', 'util', [ShowcaseRoute, ShowcaseStrings, ShowcaseIcons]],
 		['suitshowcase', 'viewmodel', ShowcaseViewModel],
 		['suitshowcase', 'view', [IntroView, ThemeBuilderView, MaterialPlaygroundView, FillsFxView, ColorsView, DateTimeView, SurfaceView, InputsView, ProgressView, BarsView, OverlaysView, CollectionsView, TreeViewPage, FileTreeViewPage, CodeEditorPage, InteractionView, IconsView, VulkanView, AboutDialogView]]
 	];
+
+	held Function of NavStack is buildContentNav(ShowcaseViewModel is vm){
+		NavStack(
+			route: vm:routeEmitter,
+			routes: Array([
+				NavRoute(name: ShowcaseRoute:INTRO:key(), builder: local Function of Node(){ return IntroView:build(); }),
+				NavRoute(name: ShowcaseRoute:THEME:key(), builder: local Function of Node(){ return ThemeBuilderView:build(vm: vm); }),
+				NavRoute(name: ShowcaseRoute:PLAYGROUND:key(), builder: local Function of Node(){ return MaterialPlaygroundView:build(vm: vm); }),
+				NavRoute(name: ShowcaseRoute:FILLS:key(), builder: local Function of Node(){ return FillsFxView:build(); }),
+				NavRoute(name: ShowcaseRoute:COLORS:key(), builder: local Function of Node(){ return ColorsView:build(vm: vm); }),
+				NavRoute(name: ShowcaseRoute:DATETIME:key(), builder: local Function of Node(){ return DateTimeView:build(vm: vm); }),
+				NavRoute(name: ShowcaseRoute:SURFACE:key(), builder: local Function of Node(){ return SurfaceView:build(vm: vm); }),
+				NavRoute(name: ShowcaseRoute:INPUTS:key(), builder: local Function of Node(){ return InputsView:build(vm: vm); }),
+				NavRoute(name: ShowcaseRoute:PROGRESS:key(), builder: local Function of Node(){ return ProgressView:build(vm: vm); }),
+				NavRoute(name: ShowcaseRoute:BARS:key(), builder: local Function of Node(){ return BarsView:build(vm: vm); }),
+				NavRoute(name: ShowcaseRoute:OVERLAYS:key(), builder: local Function of Node(){ return OverlaysView:build(vm: vm); }),
+				NavRoute(name: ShowcaseRoute:COLLECTIONS:key(), builder: local Function of Node(){ return CollectionsView:build(vm: vm); }),
+				NavRoute(name: ShowcaseRoute:TREE:key(), builder: local Function of Node(){ return TreeViewPage:build(vm: vm); }),
+				NavRoute(name: ShowcaseRoute:FILETREE:key(), builder: local Function of Node(){ return FileTreeViewPage:build(vm: vm); }),
+				NavRoute(name: ShowcaseRoute:CODE:key(), builder: local Function of Node(){ return CodeEditorPage:build(vm: vm); }),
+				NavRoute(name: ShowcaseRoute:INTERACTION:key(), builder: local Function of Node(){ return InteractionView:build(vm: vm); }),
+				NavRoute(name: ShowcaseRoute:ICONS:key(), builder: local Function of Node(){ return IconsView:build(vm: vm); }),
+				NavRoute(name: ShowcaseRoute:VULKAN:key(), builder: local Function of Node(){ return VulkanView:build(vm: vm); })
+			])
+		)
+	}
 
 	held Function of SuitApp is build(ShowcaseViewModel is vm){
 		local Theme is theme: vm:theme;
@@ -59,41 +85,23 @@ Class is ShowcaseView{
 		local SectionV is navSection: SectionV(
 			segmented: true,
 			options: ShowcaseRoute:titles(),
-			selectedIndex: 0
+			selectedIndex: 0,
+			onSelect: local Function(Int is next){
+				vm:selectRouteByIndex(idx: next);
+			}
 		);
 		navSection:setPaddingPt(all: 8.0);
 		local ScrollView is sidebarScroll: ScrollView(child: navSection, showEndCaps: true, showJumpButtons: true);
 
-		# Lazy NavStack pages bound to ShowcaseViewModel
-		local NavStack is contentNav: NavStack(
-			route: vm:routeEmitter,
-			routes: Array([
-				NavRoute(name: ShowcaseRoute:INTRO:key(), builder: local Function of Node(){ return IntroView:build(); }),
-				NavRoute(name: ShowcaseRoute:THEME:key(), builder: local Function of Node(){ return ThemeBuilderView:build(vm: vm); }),
-				NavRoute(name: ShowcaseRoute:PLAYGROUND:key(), builder: local Function of Node(){ return MaterialPlaygroundView:build(vm: vm); }),
-				NavRoute(name: ShowcaseRoute:FILLS:key(), builder: local Function of Node(){ return FillsFxView:build(); }),
-				NavRoute(name: ShowcaseRoute:COLORS:key(), builder: local Function of Node(){ return ColorsView:build(vm: vm); }),
-				NavRoute(name: ShowcaseRoute:DATETIME:key(), builder: local Function of Node(){ return DateTimeView:build(vm: vm); }),
-				NavRoute(name: ShowcaseRoute:SURFACE:key(), builder: local Function of Node(){ return SurfaceView:build(vm: vm); }),
-				NavRoute(name: ShowcaseRoute:INPUTS:key(), builder: local Function of Node(){ return InputsView:build(vm: vm); }),
-				NavRoute(name: ShowcaseRoute:PROGRESS:key(), builder: local Function of Node(){ return ProgressView:build(vm: vm); }),
-				NavRoute(name: ShowcaseRoute:BARS:key(), builder: local Function of Node(){ return BarsView:build(vm: vm); }),
-				NavRoute(name: ShowcaseRoute:OVERLAYS:key(), builder: local Function of Node(){ return OverlaysView:build(vm: vm); }),
-				NavRoute(name: ShowcaseRoute:COLLECTIONS:key(), builder: local Function of Node(){ return CollectionsView:build(vm: vm); }),
-				NavRoute(name: ShowcaseRoute:TREE:key(), builder: local Function of Node(){ return TreeViewPage:build(vm: vm); }),
-				NavRoute(name: ShowcaseRoute:FILETREE:key(), builder: local Function of Node(){ return FileTreeViewPage:build(vm: vm); }),
-				NavRoute(name: ShowcaseRoute:CODE:key(), builder: local Function of Node(){ return CodeEditorPage:build(vm: vm); }),
-				NavRoute(name: ShowcaseRoute:INTERACTION:key(), builder: local Function of Node(){ return InteractionView:build(vm: vm); }),
-				NavRoute(name: ShowcaseRoute:ICONS:key(), builder: local Function of Node(){ return IconsView:build(vm: vm); }),
-				NavRoute(name: ShowcaseRoute:VULKAN:key(), builder: local Function of Node(){ return VulkanView:build(vm: vm); })
-			])
-		);
+		local NavStack is contentNav: ShowcaseView:buildContentNav(vm: vm);
 
 		# Bottom status bar
 		local Label is bottomStatusLabel: Label(text: ShowcaseStrings:INITIAL_BOTTOM_STATUS, sizeMultiplier: 0.9, muted: true);
-		local Row is bottomBar: Row();
+		local Row is bottomBar: Row(
+			flexFlags: Array([true]),
+			children: Array([bottomStatusLabel])
+		);
 		bottomBar:setPaddingPt(top: 5.0, right: 12.0, bottom: 5.0, left: 12.0);
-		bottomBar:addChildFlex(child: bottomStatusLabel, expand: true);
 
 		local GridFlexH is midSplit: GridFlexH(
 			panels: Array([
@@ -107,23 +115,15 @@ Class is ShowcaseView{
 		local Tooltip is tipOverlay: Tooltip();
 		local MenuContext is ctxMenu: MenuContext();
 		ctxMenu:registerShared();
-		local Column is root: Column();
-		root:addChildFlex(child: topBar, expand: false);
-		root:addChildFlex(child: midSplit, expand: true);
-		root:addChildFlex(child: bottomBar, expand: false);
-		root:addChildFlex(child: tipOverlay, expand: false);
-		root:addChildFlex(child: ctxMenu, expand: false);
+		local Column is root: Column(
+			flexFlags: Array([false, true, false, false, false]),
+			children: Array([topBar, midSplit, bottomBar, tipOverlay, ctxMenu])
+		);
 		tipOverlay:setTarget(root: root);
 		root:applyTheme(theme: theme);
 		app:setRoot(root: root);
 		app:setTheme(theme: theme);
 		app:setMenuBar(menuBar: topBar);
-
-		navSection:onSelect: local Function(Int is next){
-			local ShowcaseRoute is r: ShowcaseRoute:byIndex(idx: next);
-			vm:selectRoute(r: r);
-			contentNav:replaceRoute(name: r:key());
-		};
 
 		app:onBeforeRenderUi: local Function(Int is w, Int is h, Float is _scale){
 			ctxMenu:viewportW: w;

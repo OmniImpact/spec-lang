@@ -38,7 +38,6 @@ Class of BaseViewModel is EditorViewModel{
 	Boolean is fileDialogPinMode: false;
 	TextEmitter is fileDialogTitle: TextEmitter(initial: SpecEditStrings:FILE_DIALOG_TITLE);
 	TextEmitter is fileDialogSuggestedName: TextEmitter(initial: '');
-	BoolEmitter is aboutOpen: BoolEmitter(initial: false);
 	BoolEmitter is wrapEnabled: BoolEmitter(initial: false);
 	BoolEmitter is lineNumbersEnabled: BoolEmitter(initial: false);
 	BoolEmitter is monospaceEnabled: BoolEmitter(initial: true);
@@ -48,8 +47,6 @@ Class of BaseViewModel is EditorViewModel{
 	TextEmitter is activeLanguage: TextEmitter(initial: '');
 	TextEmitter is cursorStatus: TextEmitter(initial: '');
 	TextEmitter is syntaxStatus: TextEmitter(initial: '');
-	Float is windowWidthPt: 800.0;
-	Float is windowHeightPt: 600.0;
 	AboutViewModel is aboutVm: AboutViewModel();
 	ConflictViewModel is conflictVm: ConflictViewModel();
 	SettingsViewModel is settingsVm: SettingsViewModel();

@@ -9,16 +9,14 @@ Class of BaseView is EditorView{
 		['base', 'sys', as DateTime()],
 		['base', 'signal', [BoolEmitter, TextEmitter, SignalBag]],
 		['base', 'suit', [SuitApp, InputEvent, KeyMod, Theme]],
-		['base', 'suit', 'layout', [Node, Scale, Row, Column, NavStack, NavRoute, GridFlexH, GridFlexPanel]],
 		['base', 'fabric', [TextStyle, ThemePreset]],
-		['base', 'scrap', [Bar, Button, Dialog, Label, MenuBar, MenuContext, MenuEntry, ScrollView, SelectDropdown, TabContainer, TextEditOp, Tooltip, UndoHistory]],
+		['base', 'scrap', [MenuEntry, TextEditOp, UndoHistory]],
 		['base', 'wardrobe', [CodeEditorView, FileTreeView, Popover, TableView, TextAlign]],
 		['base', 'wardrobe', 'file', FileDialog],
 		['base', 'wardrobe', 'highlighter', Highlighter],
 		['specedit', 'view', [AboutDialogView, ConflictAlertDialogView, ConflictBannerView, WelcomeView]],
 		['specedit', 'view', 'settings', SettingsDialogView],
-		['specedit', 'viewmodel', EditorViewModel],
-		['specedit', 'util', EditorSignalSlot]
+		['specedit', 'viewmodel', EditorViewModel]
 	];
 
 	EditorViewModel is vm: EditorViewModel();
@@ -32,7 +30,6 @@ Class of BaseView is EditorView{
 	Column is undoHistoryPanel: Column(gapPt: 6.0);
 	TableView is undoHistoryTable: TableView();
 	Popover is undoHistoryPopover: Popover();
-	Bar is bottomBar: Bar();
 	Time is historyClock: Time();
 	SignalBag is signalBag: SignalBag();
 
@@ -264,16 +261,12 @@ Class of BaseView is EditorView{
 		});
 	}
 
-	local Function of Node is filesContainer(){
-		:tabContainer
-	}
-
 	local Function of Node is buildSplitBody(){
 		local NavStack is nav: NavStack(
 			route: :vm:activeRoute,
 			routes: Array([
 				NavRoute(name: SpecEditStrings:ROUTE_WELCOME, child: WelcomeView():build(vm: :vm)),
-				NavRoute(name: SpecEditStrings:ROUTE_FILES, child: :filesContainer())
+				NavRoute(name: SpecEditStrings:ROUTE_FILES, child: :tabContainer)
 			])
 		);
 		:splitGrid: GridFlexH(
@@ -296,7 +289,7 @@ Class of BaseView is EditorView{
 			movable: true
 		);
 		:signalBag:track(
-			slot: EditorSignalSlot:FILE_TREE_VISIBLE as String,
+			slot: 'file_tree_visible',
 			emitter: :vm:fileTreeEnabled,
 			collector: :vm:fileTreeEnabled:collect(onEmit: local Function(Boolean is visible){
 				:splitGrid:setPanelVisible(index: 0, visible: visible);
@@ -337,18 +330,9 @@ Class of BaseView is EditorView{
 			}
 		);
 		syntaxDropdown:setVisible(next: :vm:hasOpenDocument());
-		:bottomBar: Bar(
-			leftText: :vm:cursorStatus:current(),
+		local Bar is bottomBar: Bar(
 			rightWidgets: Array([syntaxDropdown])
-		);
-		:signalBag:track(
-			slot: 'cursor_status',
-			emitter: :vm:cursorStatus,
-			collector: :vm:cursorStatus:collect(onEmit: local Function(String is next){
-				:bottomBar:setLeftText(next: next);
-				app:requestUiRedraw();
-			})
-		);
+		):bindLeftText(emitter: :vm:cursorStatus);
 		:signalBag:track(
 			slot: 'syntax_status',
 			emitter: :vm:syntaxStatus,
@@ -376,7 +360,7 @@ Class of BaseView is EditorView{
 			children: Array([
 				topBar,
 				:buildSplitBody(),
-				:bottomBar,
+				bottomBar,
 				tipOverlay,
 				ctxMenu
 			])

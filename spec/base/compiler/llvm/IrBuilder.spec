@@ -6962,16 +6962,35 @@ Class is IrBuilder{
 					match(on: call:target, when: [
 						Expression:FieldAccess: local Function(Expression is objExpr, String is _mem){
 							local String is objBase: objExpr:getSemType():baseName();
-							if({ objBase != '' }, {
-								local String is objKey: :cStructName(qname: objBase);
-								if({ !:clsMap:has(key: objKey) && :structToQName:has(key: objKey) }, {
+							local String is objKey: if({ objBase != '' }, { :cStructName(qname: objBase) }, { '' });
+							if({ objKey != '' && !:clsMap:has(key: objKey) && :structToQName:has(key: objKey) }, {
+								objKey: :structToQName:get(key: objKey, default: objKey);
+							});
+							if({ objKey == '' || !:clsMap:has(key: objKey) }, {
+								match(on: objExpr, when: [
+									Expression:FieldAccess: local Function(Expression is innerObj, String is _im){
+										local String is innerBase: innerObj:getSemType():baseName();
+										if({ innerBase != '' }, { objKey: :cStructName(qname: innerBase); });
+									},
+									Expression:Path: local Function([String] is segs){
+										if({ segs:length() >= 2 }, {
+											local String is rname: segs:get(index: 0);
+											if({ :localSpecTypes:has(key: rname) }, {
+												objKey: :cStructName(qname: :localSpecTypes:get(key: rname, default: ''));
+											}, {
+												objKey: :currentClass;
+											});
+										});
+									}
+								], default: {});
+								if({ objKey != '' && !:clsMap:has(key: objKey) && :structToQName:has(key: objKey) }, {
 									objKey: :structToQName:get(key: objKey, default: objKey);
 								});
-								if({ :clsMap:has(key: objKey) }, {
-									local ClassInfo is objCls: :clsMap:get(key: objKey, default: ClassInfo(name: '', baseClass: '', members: []));
-									local String is resolvedRecv: :resolveCollidingInScope(scopeCls: objCls, bareName: recvType);
-									if({ resolvedRecv != '' }, { recvStruct: resolvedRecv; });
-								});
+							});
+							if({ :clsMap:has(key: objKey) }, {
+								local ClassInfo is objCls: :clsMap:get(key: objKey, default: ClassInfo(name: '', baseClass: '', members: []));
+								local String is resolvedRecv: :resolveCollidingInScope(scopeCls: objCls, bareName: recvType);
+								if({ resolvedRecv != '' }, { recvStruct: resolvedRecv; });
 							});
 						},
 						Expression:Path: local Function([String] is segments){
@@ -7010,9 +7029,14 @@ Class is IrBuilder{
 					});
 				}, {
 					if({ !:methodParams:has(key: dirCallee) }, {
-						local String is parentFn: :findParentMethodImpl(clsName: recvStruct, methodName: nm, suffix: ovSuf);
-						if({ parentFn != 'null' && parentFn != '' }, {
-							dirCallee: parentFn;
+						local String is directRecvFn: recvStruct . '_' . nm . ovSuf;
+						if({ :methodParams:has(key: directRecvFn) }, {
+							dirCallee: directRecvFn;
+						}, {
+							local String is parentFn: :findParentMethodImpl(clsName: recvStruct, methodName: nm, suffix: ovSuf);
+							if({ parentFn != 'null' && parentFn != '' }, {
+								dirCallee: parentFn;
+							});
 						});
 					});
 				});

@@ -1,19 +1,19 @@
 #! Package suitshowcase:view
 #! Inputs & Feedback showcase view (Checkbox, RadioGroup, Switch, TextInput, DecoratedTextInput, NumberInput, TextArea, Badge, Tooltip).
 
-Class is InputsView{
+Class of SuitView is InputsView{
 	replace [String] is namespace: ['suitshowcase', 'view'];
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'fabric', Color],
-		['base', 'suit', 'layout', [Node, Row, Column, Padding]],
-		['base', 'scrap', [Label, Button, Switch, ScrollView, Checkbox, RadioGroup, TextInput, DecoratedTextInput, TextEditUtil, NumberInput, TextArea, Badge]],
+		['base', 'signal', TextEmitter],
+		['base', 'stitch', SuitView],
+		['base', 'scrap', TextEditUtil],
 		['suitshowcase', 'util', [ShowcaseIcons, ShowcaseStrings]],
 		['suitshowcase', 'viewmodel', ShowcaseViewModel]
 	];
 
-	held Function of Node is buildTogglesSection(ShowcaseViewModel is vm, Label is statusLbl){
+	held Function of Node is buildTogglesSection(TextEmitter is statusEm){
 		Column(
 			gapPt: 10.0,
 			children: Array([
@@ -22,12 +22,10 @@ Class is InputsView{
 					gapPt: 16.0,
 					children: Array([
 						Checkbox(label: 'Enable animations', checked: true, onChange: local Function(Boolean is next){
-							statusLbl:setText(next: 'Checkbox: ' . Conditional:if({ next }, { 'checked' }, { 'unchecked' }));
-							vm:requestRedraw();
+							statusEm:emit(value: 'Checkbox: ' . Conditional:if({ next }, { 'checked' }, { 'unchecked' }));
 						}),
 						Checkbox(label: 'Compact mode', checked: false, onChange: local Function(Boolean is next){
-							statusLbl:setText(next: 'Compact: ' . Conditional:if({ next }, { 'on' }, { 'off' }));
-							vm:requestRedraw();
+							statusEm:emit(value: 'Compact: ' . Conditional:if({ next }, { 'on' }, { 'off' }));
 						})
 					])
 				),
@@ -35,8 +33,7 @@ Class is InputsView{
 					options: Array(['Option Alpha', 'Option Beta', 'Option Gamma']),
 					selectedIndex: 0,
 					onSelect: local Function(Int is idx){
-						statusLbl:setText(next: 'Radio index: ' . (idx as String));
-						vm:requestRedraw();
+						statusEm:emit(value: 'Radio index: ' . (idx as String));
 					}
 				),
 				Label(text: 'Switch', bold: true),
@@ -45,13 +42,11 @@ Class is InputsView{
 					children: Array([
 						Label(text: 'Auto-save:'),
 						Switch(checked: true, onChange: local Function(Boolean is next){
-							statusLbl:setText(next: 'Auto-save: ' . Conditional:if({ next }, { 'ON' }, { 'OFF' }));
-							vm:requestRedraw();
+							statusEm:emit(value: 'Auto-save: ' . Conditional:if({ next }, { 'ON' }, { 'OFF' }));
 						}),
 						Label(text: 'Verbose:'),
 						Switch(checked: false, onChange: local Function(Boolean is next){
-							statusLbl:setText(next: 'Verbose: ' . Conditional:if({ next }, { 'ON' }, { 'OFF' }));
-							vm:requestRedraw();
+							statusEm:emit(value: 'Verbose: ' . Conditional:if({ next }, { 'ON' }, { 'OFF' }));
 						})
 					])
 				)
@@ -59,7 +54,7 @@ Class is InputsView{
 		)
 	}
 
-	held Function of Node is buildTextFieldsSection(ShowcaseViewModel is vm, Label is statusLbl){
+	held Function of Node is buildTextFieldsSection(ShowcaseViewModel is vm, TextEmitter is statusEm){
 		local DecoratedTextInput is decInput: DecoratedTextInput(
 			text: 'Copy or paste me',
 			placeholder: 'Copy / Paste...',
@@ -67,8 +62,7 @@ Class is InputsView{
 			rightIconSvg: ShowcaseIcons:PASTE_SVG,
 			tooltip: 'Left: Copy | Right: Paste',
 			onChange: local Function(String is next){
-				statusLbl:setText(next: 'Decorated: ' . next);
-				vm:requestRedraw();
+				statusEm:emit(value: 'Decorated: ' . next);
 			}
 		);
 		decInput:onLeftClick: local Function(){
@@ -77,13 +71,11 @@ Class is InputsView{
 			}, {
 				TextEditUtil:shared:writeClipboard(text: decInput:currentText());
 			});
-			statusLbl:setText(next: 'Copied: ' . TextEditUtil:shared:readClipboard());
-			vm:requestRedraw();
+			statusEm:emit(value: 'Copied: ' . TextEditUtil:shared:readClipboard());
 		};
 		decInput:onRightClick: local Function(){
 			decInput:input:pasteText();
-			statusLbl:setText(next: 'Pasted: ' . decInput:currentText());
-			vm:requestRedraw();
+			statusEm:emit(value: 'Pasted: ' . decInput:currentText());
 		};
 
 		Column(
@@ -91,8 +83,7 @@ Class is InputsView{
 			children: Array([
 				Label(text: 'TextInput, DecoratedTextInput, NumberInput & TextArea', bold: true),
 				TextInput(placeholder: 'Type here...', clearable: true, onChange: local Function(String is next){
-					statusLbl:setText(next: 'TextInput: ' . next);
-					vm:requestRedraw();
+					statusEm:emit(value: 'TextInput: ' . next);
 				}),
 				decInput,
 				Row(
@@ -100,12 +91,11 @@ Class is InputsView{
 					children: Array([
 						Label(text: 'Count:'),
 						NumberInput(value: 12.0, minVal: 0.0, maxVal: 100.0, step: 1.0, onChange: local Function(Float is next){
-							statusLbl:setText(next: 'NumberInput: ' . ((next as Int) as String));
-							vm:requestRedraw();
+							statusEm:emit(value: 'NumberInput: ' . ((next as Int) as String));
 						})
 					])
 				),
-				TextArea(text: 'Line 1' . '':fromCharCode(code: 10) . 'Line 2', placeholder: 'Multi-line notes...', heightPt: 74.0, onChange: local Function(String is next){
+				TextArea(text: 'Line 1' . '':fromCharCode(code: 10) . 'Line 2', placeholder: 'Multi-line notes...', heightPt: 74.0, onChange: local Function(String is _next){
 					vm:requestRedraw();
 				})
 			])
@@ -113,7 +103,7 @@ Class is InputsView{
 	}
 
 	held Function of Node is build(ShowcaseViewModel is vm){
-		local Label is inputEcho: Label(text: ShowcaseStrings:DEFAULT_INPUT_STATUS, muted: true);
+		local TextEmitter is statusEm: TextEmitter(initial: ShowcaseStrings:DEFAULT_INPUT_STATUS);
 		local Button is tipBtn: Button(label: 'Hover me for Tooltip');
 		tipBtn:tooltip: ShowcaseStrings:TOOLTIP_TEXT;
 
@@ -124,9 +114,9 @@ Class is InputsView{
 					gapPt: 10.0,
 					children: Array([
 						Label(text: 'Inputs & Feedback', sizeMultiplier: 1.25, bold: true),
-						inputEcho,
-						InputsView:buildTogglesSection(vm: vm, statusLbl: inputEcho),
-						InputsView:buildTextFieldsSection(vm: vm, statusLbl: inputEcho),
+						Label(text: statusEm, muted: true),
+						InputsView:buildTogglesSection(statusEm: statusEm),
+						InputsView:buildTextFieldsSection(vm: vm, statusEm: statusEm),
 						Label(text: 'Badge & Tooltip', bold: true),
 						Row(gapPt: 8.0, children: Array([
 							Badge(text: 'NEW'),

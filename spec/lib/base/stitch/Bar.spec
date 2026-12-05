@@ -11,6 +11,7 @@ Class of Bar is Bar{
 
 	## Binds [leftText] to [emitter] and invalidates on updates.
 	Function of Bar is bindLeftText(TextEmitter is emitter){
+		:leftText: emitter:current();
 		emitter:collect(onEmit: local Function(String is next){
 			:leftText: next;
 			invalidate();
@@ -20,6 +21,7 @@ Class of Bar is Bar{
 
 	## Binds [centerText] to [emitter] and invalidates on updates.
 	Function of Bar is bindCenterText(TextEmitter is emitter){
+		:centerText: emitter:current();
 		emitter:collect(onEmit: local Function(String is next){
 			:centerText: next;
 			invalidate();
@@ -29,6 +31,7 @@ Class of Bar is Bar{
 
 	## Binds [rightText] to [emitter] and invalidates on updates.
 	Function of Bar is bindRightText(TextEmitter is emitter){
+		:rightText: emitter:current();
 		emitter:collect(onEmit: local Function(String is next){
 			:rightText: next;
 			invalidate();

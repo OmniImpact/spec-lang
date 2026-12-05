@@ -5,17 +5,14 @@ Class of Dialog is AboutDialogView{
 	replace [String] is namespace: ['specedit', 'view'];
 
 	merge [[String]] is using: [
-		['base', 'signal', SignalBag],
 		['base', 'suit', 'layout', [Column, Center, Padding]],
-		['base', 'scrap', [Dialog, Label, ImageSvg]],
+		['base', 'scrap', Dialog],
+		['base', 'stitch', [Label, ImageSvg]],
 		['specedit', 'viewmodel', AboutViewModel],
 		['specedit', 'util', EditorIcons],
 		['specedit', 'util', SpecEditNumerics],
 		['specedit', 'util', SpecEditStrings]
 	];
-
-	Label is statsLbl: Label();
-	SignalBag is signalBag: SignalBag();
 
 	replace Function is init(AboutViewModel is vm, EditorIcons is icons){
 		:title: vm:title;
@@ -24,15 +21,6 @@ Class of Dialog is AboutDialogView{
 		:heightPt: vm:heightPt;
 		:hasContent: true;
 		:onTick: local Function(Int is nowMs){ vm:stepStats(nowMs: nowMs); };
-		:statsLbl: Label(text: vm:processStatsText:current(), muted: true);
-		:signalBag:track(
-			slot: 'about_stats',
-			emitter: vm:processStatsText,
-			collector: vm:processStatsText:collect(onEmit: local Function(String is next){
-				:statsLbl:setText(next: next);
-				:requestRedraw();
-			})
-		);
 		:content: Center(
 			child: Padding(
 				all: SpecEditNumerics:ABOUT_PAD_PT,
@@ -48,7 +36,7 @@ Class of Dialog is AboutDialogView{
 						),
 						Center(child: Label(text: SpecEditStrings:VERSION_TEXT, bold: true)),
 						Center(child: Label(text: SpecEditStrings:DESCRIPTION_TEXT, wrap: true, muted: true)),
-						Center(child: :statsLbl)
+						Center(child: Label(text: vm:processStatsText, muted: true))
 					])
 				)
 			)

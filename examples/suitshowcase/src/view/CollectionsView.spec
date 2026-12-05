@@ -1,19 +1,19 @@
 #! Package suitshowcase:view
 #! Collections showcase view: Wardrobe ListView (selectable + reorderable) and TableView (sortable + cell widgets).
 
-Class is CollectionsView{
+Class of SuitView is CollectionsView{
 	replace [String] is namespace: ['suitshowcase', 'view'];
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'suit', 'layout', [Node, Row, Column, FlowH, Padding]],
-		['base', 'scrap', [Label, Button, Switch, Panel, ScrollView]],
-		['base', 'wardrobe', [ListView, TableView, TextAlign]],
+		['base', 'signal', TextEmitter],
+		['base', 'stitch', SuitView],
+		['base', 'wardrobe', [ListView, TableView]],
 		['suitshowcase', 'viewmodel', ShowcaseViewModel]
 	];
 
-	held Function of Node is build(ShowcaseViewModel is vm){
-		local Label is listStatus: Label(text: 'Select or drag-reorder list items.', muted: true);
+	held Function of Node is build(ShowcaseViewModel is _vm){
+		local TextEmitter is listStatusEm: TextEmitter(initial: 'Select or drag-reorder list items.');
 		local Array of String is baseItems: Array([
 			'Alpha Component',
 			'Beta Renderer',
@@ -25,7 +25,7 @@ Class is CollectionsView{
 			'Theta Event Bus'
 		]);
 
-		local Label is tableStatus: Label(text: 'Click headers to sort, drag dividers to resize, or click rows.', muted: true);
+		local TextEmitter is tableStatusEm: TextEmitter(initial: 'Click headers to sort, drag dividers to resize, or click rows.');
 		local TableView is tbl: TableView(
 			columns: Array(['Widget', 'Package', 'Status', 'Active']),
 			colWidthsPt: Array([130.0, 110.0, 90.0, 70.0]),
@@ -44,16 +44,13 @@ Class is CollectionsView{
 			minWidthPt: 420.0,
 			heightPt: 170.0,
 			onSelect: local Function(Int is idx){
-				tableStatus:setText(next: 'Selected row #' . idx);
-				vm:requestRedraw();
+				tableStatusEm:emit(value: 'Selected row #' . idx);
 			},
 			onDoubleClick: local Function(Int is idx){
-				tableStatus:setText(next: 'Double-clicked row #' . idx);
-				vm:requestRedraw();
+				tableStatusEm:emit(value: 'Double-clicked row #' . idx);
 			},
 			onSort: local Function(Int is colIdx, Boolean is asc){
-				tableStatus:setText(next: 'Sorted col #' . colIdx . Conditional:if({ asc }, { ' (ASC)' }, { ' (DESC)' }));
-				vm:requestRedraw();
+				tableStatusEm:emit(value: 'Sorted col #' . colIdx . Conditional:if({ asc }, { ' (ASC)' }, { ' (DESC)' }));
 			}
 		);
 
@@ -63,8 +60,7 @@ Class is CollectionsView{
 			sw:onChange: local Function(Boolean is next){
 				local Int is curRow: tbl:rowOfWidget(widget: sw);
 				tbl:setCellSortNumForWidget(widget: sw, col: 3, num: Conditional:if({ next }, { 1 }, { 0 }));
-				tableStatus:setText(next: 'Row #' . curRow . ' switch: ' . Conditional:if({ next }, { 'ON' }, { 'OFF' }));
-				vm:requestRedraw();
+				tableStatusEm:emit(value: 'Row #' . curRow . ' switch: ' . Conditional:if({ next }, { 'ON' }, { 'OFF' }));
 			};
 			tbl:setCellWidget(
 				row: r,
@@ -98,8 +94,7 @@ Class is CollectionsView{
 											minWidthPt: 190.0,
 											heightPt: 140.0,
 											onSelect: local Function(Int is idx){
-												listStatus:setText(next: 'Selected list item #' . idx . ': ' . baseItems:get(index: idx));
-												vm:requestRedraw();
+												listStatusEm:emit(value: 'Selected list item #' . idx . ': ' . baseItems:get(index: idx));
 											}
 										)
 									])
@@ -122,22 +117,20 @@ Class is CollectionsView{
 											minWidthPt: 200.0,
 											heightPt: 140.0,
 											onSelect: local Function(Int is idx){
-												listStatus:setText(next: 'Reorderable item selected: #' . idx);
-												vm:requestRedraw();
+												listStatusEm:emit(value: 'Reorderable item selected: #' . idx);
 											},
 											onReorder: local Function(Int is fromIdx, Int is toIdx){
-												listStatus:setText(next: 'Reordered item ' . fromIdx . ' -> ' . toIdx);
-												vm:requestRedraw();
+												listStatusEm:emit(value: 'Reordered item ' . fromIdx . ' -> ' . toIdx);
 											}
 										)
 									])
 								)
 							])
 						),
-						listStatus,
+						Label(text: listStatusEm, muted: true),
 						Label(text: 'TableView', bold: true),
 						tbl,
-						tableStatus
+						Label(text: tableStatusEm, muted: true)
 					])
 				)
 			),

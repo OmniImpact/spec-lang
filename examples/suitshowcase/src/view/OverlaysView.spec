@@ -1,30 +1,27 @@
 #! Package suitshowcase:view
 #! Overlays & Feedback showcase view: Wardrobe Toast banners and Popover overlays.
 
-Class is OverlaysView{
+Class of SuitView is OverlaysView{
 	replace [String] is namespace: ['suitshowcase', 'view'];
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'suit', 'layout', [Node, Row, Column, FlowH, Padding]],
-		['base', 'scrap', [Label, Button, Switch, Panel, ScrollView]],
+		['base', 'signal', TextEmitter],
+		['base', 'stitch', SuitView],
 		['base', 'wardrobe', [Toast, ToastKind, Popover]],
 		['suitshowcase', 'viewmodel', ShowcaseViewModel]
 	];
 
-	held Function of Node is build(ShowcaseViewModel is vm){
-		local Label is toastStatus: Label(text: 'Click a button to trigger a live Toast banner.', muted: true);
+	held Function of Node is build(ShowcaseViewModel is _vm){
+		local TextEmitter is toastStatusEm: TextEmitter(initial: 'Click a button to trigger a live Toast banner.');
 		local Toast is liveToast: Toast(
 			title: 'Ready',
 			message: 'This toast auto-hides after 4 seconds or when dismissed.',
 			kind: ToastKind:INFO,
 			autoHideMs: 4000,
-			onDismiss: local Function(){
-				toastStatus:setText(next: 'Toast dismissed.');
-				vm:requestRedraw();
-			}
+			onDismiss: { toastStatusEm:emit(value: 'Toast dismissed.'); }
 		);
-		local Label is popStatus: Label(text: 'Popover state: closed', muted: true);
+		local TextEmitter is popStatusEm: TextEmitter(initial: 'Popover state: closed');
 
 		ScrollView(
 			child: Padding(
@@ -39,30 +36,26 @@ Class is OverlaysView{
 							mainGapPt: 8.0,
 							crossGapPt: 6.0,
 							children: Array([
-								Button(label: 'Show Info', onClick: local Function(){
+								Button(label: 'Show Info', onClick: {
 									liveToast:show(title: 'Information', message: 'Build completed in 1.2s.', kind: ToastKind:INFO);
-									toastStatus:setText(next: 'Showing INFO toast');
-									vm:requestRedraw();
+									toastStatusEm:emit(value: 'Showing INFO toast');
 								}),
-								Button(label: 'Show Success', onClick: local Function(){
+								Button(label: 'Show Success', onClick: {
 									liveToast:show(title: 'Saved', message: 'All 44 unit tests passed.', kind: ToastKind:SUCCESS);
-									toastStatus:setText(next: 'Showing SUCCESS toast');
-									vm:requestRedraw();
+									toastStatusEm:emit(value: 'Showing SUCCESS toast');
 								}),
-								Button(label: 'Show Warning', onClick: local Function(){
+								Button(label: 'Show Warning', onClick: {
 									liveToast:show(title: 'Warning', message: 'Disk space is running low.', kind: ToastKind:WARNING);
-									toastStatus:setText(next: 'Showing WARNING toast');
-									vm:requestRedraw();
+									toastStatusEm:emit(value: 'Showing WARNING toast');
 								}),
-								Button(label: 'Show Error', onClick: local Function(){
+								Button(label: 'Show Error', onClick: {
 									liveToast:show(title: 'Connection Failed', message: 'Could not reach remote host.', kind: ToastKind:ERROR);
-									toastStatus:setText(next: 'Showing ERROR toast');
-									vm:requestRedraw();
+									toastStatusEm:emit(value: 'Showing ERROR toast');
 								})
 							])
 						),
 						liveToast,
-						toastStatus,
+						Label(text: toastStatusEm, muted: true),
 						Label(text: 'Action Toast (No Close X)', bold: true),
 						Toast(
 							title: 'Unsaved Changes',
@@ -70,18 +63,9 @@ Class is OverlaysView{
 							kind: ToastKind:WARNING,
 							showCloseButton: false,
 							actions: Array([
-								Button(label: 'Save', onClick: local Function(){
-									toastStatus:setText(next: 'Action Toast: Saved!');
-									vm:requestRedraw();
-								}),
-								Button(label: 'Cancel', onClick: local Function(){
-									toastStatus:setText(next: 'Action Toast: Cancelled');
-									vm:requestRedraw();
-								}),
-								Button(label: 'Dismiss', onClick: local Function(){
-									toastStatus:setText(next: 'Action Toast: Dismissed');
-									vm:requestRedraw();
-								})
+								Button(label: 'Save', onClick: { toastStatusEm:emit(value: 'Action Toast: Saved!'); }),
+								Button(label: 'Cancel', onClick: { toastStatusEm:emit(value: 'Action Toast: Cancelled'); }),
+								Button(label: 'Dismiss', onClick: { toastStatusEm:emit(value: 'Action Toast: Dismissed'); })
 							])
 						),
 						Label(text: 'Severity Variants', bold: true),
@@ -114,8 +98,7 @@ Class is OverlaysView{
 										scrollable: false,
 										maxWidthPt: 260.0,
 										onOpenChange: local Function(Boolean is open){
-											popStatus:setText(next: Conditional:if({ open }, { 'Info Popover: open' }, { 'Info Popover: closed' }));
-											vm:requestRedraw();
+											popStatusEm:emit(value: Conditional:if({ open }, { 'Info Popover: open' }, { 'Info Popover: closed' }));
 										}
 									),
 									Popover(
@@ -136,8 +119,7 @@ Class is OverlaysView{
 										maxWidthPt: 240.0,
 										maxHeightPt: 140.0,
 										onOpenChange: local Function(Boolean is open){
-											popStatus:setText(next: Conditional:if({ open }, { 'Settings Popover: open' }, { 'Settings Popover: closed' }));
-											vm:requestRedraw();
+											popStatusEm:emit(value: Conditional:if({ open }, { 'Settings Popover: open' }, { 'Settings Popover: closed' }));
 										}
 									),
 									Popover(
@@ -159,14 +141,13 @@ Class is OverlaysView{
 										maxWidthPt: 260.0,
 										maxHeightPt: 150.0,
 										onOpenChange: local Function(Boolean is open){
-											popStatus:setText(next: Conditional:if({ open }, { 'Resizable Popover: open' }, { 'Resizable Popover: closed' }));
-											vm:requestRedraw();
+											popStatusEm:emit(value: Conditional:if({ open }, { 'Resizable Popover: open' }, { 'Resizable Popover: closed' }));
 										}
 									)
 								])
 							)
 						),
-						popStatus
+						Label(text: popStatusEm, muted: true)
 					])
 				)
 			),

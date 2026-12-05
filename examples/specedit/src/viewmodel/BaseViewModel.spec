@@ -6,7 +6,7 @@ Class is BaseViewModel{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'signal', [BoolEmitter, TextEmitter]],
+		['base', 'signal', [BoolEmitter, FloatEmitter, IntEmitter, TextEmitter]],
 		['specedit', 'util', [SpecEditNumerics, SpecEditStrings]]
 	];
 

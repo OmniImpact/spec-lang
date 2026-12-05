@@ -1,15 +1,14 @@
 #! Package suitshowcase:view
 #! Material Playground view: standalone swatch + MaterialEditor for experimenting with fills, edges, and layers without modifying the active theme.
 
-Class is MaterialPlaygroundView{
+Class of SuitView is MaterialPlaygroundView{
 	replace [String] is namespace: ['suitshowcase', 'view'];
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'fabric', [Color, LinearFill]],
 		['base', 'suit', [Material, MaterialBackground, MaterialEdge, MaterialLayer]],
-		['base', 'suit', 'layout', [Node, Column, Center, Padding]],
-		['base', 'scrap', Label],
+		['base', 'stitch', SuitView],
 		['base', 'wardrobe', [MaterialEditor, MaterialSwatch]],
 		['suitshowcase', 'viewmodel', ShowcaseViewModel]
 	];

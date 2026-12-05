@@ -1,14 +1,14 @@
 #! Package suitshape3d:view
 #! Pure composable About dialog bound to [Shape3DViewModel].
 
-Class is AboutDialog{
+Class of SuitView is AboutDialog{
 	replace [String] is namespace: ['suitshape3d', 'view'];
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'suit', Theme],
-		['base', 'suit', 'layout', [Center, Column, Padding]],
-		['base', 'scrap', [Dialog, Label]],
+		['base', 'stitch', SuitView],
+		['base', 'scrap', Dialog],
 		['suitshape3d', 'viewmodel', Shape3DViewModel]
 	];
 

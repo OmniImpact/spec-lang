@@ -1,13 +1,12 @@
 #! Package specdocbrowser:view
 #! Pure empty-state welcome screen with Open Project button and Recent Projects list.
 
-Class is WelcomeView{
+Class of SuitView is WelcomeView{
 	replace [String] is namespace: ['specdocbrowser', 'view'];
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'suit', 'layout', [Node, Align, Center, Column, Padding]],
-		['base', 'scrap', [Button, ImageSvg, Label, Line, Panel, ScrollView]],
+		['base', 'stitch', SuitView],
 		['specdocbrowser', 'util', [BrowserIcons, BrowserStrings]]
 	];
 
@@ -95,7 +94,7 @@ Class is WelcomeView{
 				Center(
 					child: Padding(top: 4.0, bottom: 6.0, child: openBtn)
 				) as Node,
-				Line(orientation: Line:HORIZONTAL, thicknessPt: 1.0) as Node,
+				Line(thicknessPt: 1.0) as Node,
 				out:recentHeader as Node,
 				recentScroll as Node
 			])

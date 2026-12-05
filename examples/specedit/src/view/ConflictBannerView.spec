@@ -8,13 +8,12 @@ Class of Node is ConflictBannerView{
 		['base', 'signal', SignalBag],
 		['base', 'fabric', DrawContext],
 		['base', 'suit', 'layout', [Node, Size, Constraints, Rect, Row, Padding]],
-		['base', 'scrap', [Label, Button]],
+		['base', 'stitch', [Label, Button]],
 		['specedit', 'viewmodel', ConflictViewModel],
 		['specedit', 'util', SpecEditStrings]
 	];
 
 	ConflictViewModel is vm: ConflictViewModel();
-	Label is msgLabel: Label();
 	Padding is innerPad: Padding();
 	SignalBag is signalBag: SignalBag();
 
@@ -25,7 +24,6 @@ Class of Node is ConflictBannerView{
 		Function is onOpenNew: local Function(){}
 	){
 		:vm: vm;
-		:msgLabel: Label(text: vm:bannerMessage:current());
 		:innerPad: Padding(
 			top: 4.0,
 			right: 8.0,
@@ -35,7 +33,7 @@ Class of Node is ConflictBannerView{
 				gapPt: 6.0,
 				flexFlags: Array([true, false, false, false]),
 				children: Array([
-					:msgLabel,
+					Label(text: vm:bannerMessage),
 					Button(label: SpecEditStrings:CONFLICT_BTN_RELOAD, compact: true, onClick: onReload),
 					Button(label: SpecEditStrings:CONFLICT_BTN_OVERWRITE, compact: true, onClick: onOverwrite),
 					Button(label: SpecEditStrings:CONFLICT_BTN_OPEN_NEW, compact: true, onClick: onOpenNew)
@@ -47,15 +45,6 @@ Class of Node is ConflictBannerView{
 			slot: 'conflict_open',
 			emitter: vm:bannerOpen,
 			collector: vm:bannerOpen:collect(onEmit: local Function(){
-				:msgLabel:setText(next: vm:bannerMessage:current());
-				:markLayoutDirty();
-			})
-		);
-		:signalBag:track(
-			slot: 'conflict_msg',
-			emitter: vm:bannerMessage,
-			collector: vm:bannerMessage:collect(onEmit: local Function(String is next){
-				:msgLabel:setText(next: next);
 				:markLayoutDirty();
 			})
 		);

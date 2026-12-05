@@ -1,21 +1,21 @@
 #! Package suitshowcase:view
 #! Date & Time showcase view: DateSelector, TimeSelector (12h/24h, seconds), DateDropdown, and TimeDropdown.
 
-Class is DateTimeView{
+Class of SuitView is DateTimeView{
 	replace [String] is namespace: ['suitshowcase', 'view'];
 
 	merge [[String]] is using: [
 		['base', 'sys', DateTime],
 		['base', 'sys', as DateTime()],
 		['base', 'struct', Array],
+		['base', 'signal', TextEmitter],
 		['base', 'fabric', [Color, SolidFill]],
-		['base', 'suit', 'layout', [Node, Row, Column, FlowH, Padding]],
-		['base', 'scrap', [Label, Panel, ScrollView, DateSelector, LinearDateSelector, TimeSelector, DateDropdown, TimeDropdown]],
+		['base', 'stitch', SuitView],
 		['suitshowcase', 'util', ShowcaseIcons],
 		['suitshowcase', 'viewmodel', ShowcaseViewModel]
 	];
 
-	held Function of Node is build(ShowcaseViewModel is vm){
+	held Function of Node is build(ShowcaseViewModel is _vm){
 		local DateTime is currentDt: DateTime:now();
 		local Array of DateTime is highlights: Array([
 			currentDt:addDays(days: -2),
@@ -25,9 +25,8 @@ Class is DateTimeView{
 		local SolidFill is hlFill: SolidFill(colorA: Color(r: 66, g: 133, b: 244, a: 85));
 		local DateTime is minLim: currentDt:addDays(days: -45);
 		local DateTime is maxLim: currentDt:addDays(days: 45);
-		local Label is liveReadout: Label(
-			text: 'Selected: ' . currentDt:formatDate() . ' ' . currentDt:formatTime(),
-			bold: true
+		local TextEmitter is liveReadoutEm: TextEmitter(
+			initial: 'Selected: ' . currentDt:formatDate() . ' ' . currentDt:formatTime()
 		);
 
 		local DateDropdown is dateDrop: DateDropdown(
@@ -40,8 +39,7 @@ Class is DateTimeView{
 			tooltip: 'Select a date',
 			onChange: local Function(DateTime is next){
 				currentDt: currentDt:withDate(year: next:getYear(), month: next:getMonth(), day: next:getDay());
-				liveReadout:setText(next: 'Selected: ' . currentDt:formatDate() . ' ' . currentDt:formatTime());
-				vm:requestRedraw();
+				liveReadoutEm:emit(value: 'Selected: ' . currentDt:formatDate() . ' ' . currentDt:formatTime());
 			}
 		);
 
@@ -55,8 +53,7 @@ Class is DateTimeView{
 			tooltip: 'Select a date (linear stepper)',
 			onChange: local Function(DateTime is next){
 				currentDt: currentDt:withDate(year: next:getYear(), month: next:getMonth(), day: next:getDay());
-				liveReadout:setText(next: 'Selected: ' . currentDt:formatDate() . ' ' . currentDt:formatTime());
-				vm:requestRedraw();
+				liveReadoutEm:emit(value: 'Selected: ' . currentDt:formatDate() . ' ' . currentDt:formatTime());
 			}
 		);
 
@@ -67,8 +64,7 @@ Class is DateTimeView{
 			tooltip: 'Select a 12-hour time',
 			onChange: local Function(DateTime is next){
 				currentDt: currentDt:withTime(hour: next:getHour(), minute: next:getMinute(), second: next:getSecond());
-				liveReadout:setText(next: 'Selected: ' . currentDt:formatDate() . ' ' . currentDt:formatTime());
-				vm:requestRedraw();
+				liveReadoutEm:emit(value: 'Selected: ' . currentDt:formatDate() . ' ' . currentDt:formatTime());
 			}
 		);
 
@@ -79,16 +75,15 @@ Class is DateTimeView{
 			tooltip: 'Select a 24-hour time with seconds',
 			onChange: local Function(DateTime is next){
 				currentDt: currentDt:withTime(hour: next:getHour(), minute: next:getMinute(), second: next:getSecond());
-				liveReadout:setText(next: 'Selected: ' . currentDt:formatDate() . ' ' . currentDt:formatTime());
-				vm:requestRedraw();
+				liveReadoutEm:emit(value: 'Selected: ' . currentDt:formatDate() . ' ' . currentDt:formatTime());
 			}
 		);
 
-		local Label is calLbl: Label(text: 'DateSelector: ' . currentDt:formatDate(), sizeMultiplier: 0.9, muted: true);
-		local Label is freeCalLbl: Label(text: 'Unconstrained (±100y): ' . currentDt:formatDate(), sizeMultiplier: 0.9, muted: true);
-		local Label is linLbl: Label(text: 'Linear: ' . currentDt:formatDate(), sizeMultiplier: 0.9, muted: true);
-		local Label is t12Lbl: Label(text: '12h: ' . currentDt:formatTime12(includeSeconds: false), sizeMultiplier: 0.9, muted: true);
-		local Label is t24Lbl: Label(text: '24h: ' . currentDt:formatTime(), sizeMultiplier: 0.9, muted: true);
+		local TextEmitter is calEm: TextEmitter(initial: 'DateSelector: ' . currentDt:formatDate());
+		local TextEmitter is freeCalEm: TextEmitter(initial: 'Unconstrained (±100y): ' . currentDt:formatDate());
+		local TextEmitter is linEm: TextEmitter(initial: 'Linear: ' . currentDt:formatDate());
+		local TextEmitter is t12Em: TextEmitter(initial: '12h: ' . currentDt:formatTime12(includeSeconds: false));
+		local TextEmitter is t24Em: TextEmitter(initial: '24h: ' . currentDt:formatTime());
 
 		ScrollView(
 			child: Padding(
@@ -112,7 +107,7 @@ Class is DateTimeView{
 								])
 							)
 						),
-						liveReadout,
+						Label(text: liveReadoutEm, bold: true),
 						Label(text: 'Inline Selectors', bold: true),
 						FlowH(
 							mainGapPt: 16.0,
@@ -123,7 +118,7 @@ Class is DateTimeView{
 									child: Column(
 										gapPt: 6.0,
 										children: Array([
-											calLbl,
+											Label(text: calEm, sizeMultiplier: 0.9, muted: true),
 											DateSelector(
 												value: currentDt,
 												minDate: minLim,
@@ -134,9 +129,8 @@ Class is DateTimeView{
 												allowYearSelect: true,
 												tooltip: 'Inline calendar selector (click month or year to switch)',
 												onChange: local Function(DateTime is next){
-													calLbl:setText(next: 'DateSelector: ' . next:formatDate());
+													calEm:emit(value: 'DateSelector: ' . next:formatDate());
 													dateDrop:setValue(next: next);
-													vm:requestRedraw();
 												}
 											)
 										])
@@ -147,7 +141,7 @@ Class is DateTimeView{
 									child: Column(
 										gapPt: 6.0,
 										children: Array([
-											freeCalLbl,
+											Label(text: freeCalEm, sizeMultiplier: 0.9, muted: true),
 											DateSelector(
 												value: currentDt,
 												highlightedDates: highlights,
@@ -156,8 +150,7 @@ Class is DateTimeView{
 												allowYearSelect: true,
 												tooltip: 'Default ±100 year range (click month or year)',
 												onChange: local Function(DateTime is next){
-													freeCalLbl:setText(next: 'Unconstrained (±100y): ' . next:formatDate());
-													vm:requestRedraw();
+													freeCalEm:emit(value: 'Unconstrained (±100y): ' . next:formatDate());
 												}
 											)
 										])
@@ -168,7 +161,7 @@ Class is DateTimeView{
 									child: Column(
 										gapPt: 6.0,
 										children: Array([
-											linLbl,
+											Label(text: linEm, sizeMultiplier: 0.9, muted: true),
 											LinearDateSelector(
 												value: currentDt,
 												minDate: minLim,
@@ -177,9 +170,8 @@ Class is DateTimeView{
 												highlightFill: hlFill,
 												tooltip: 'Inline linear date stepper',
 												onChange: local Function(DateTime is next){
-													linLbl:setText(next: 'Linear: ' . next:formatDate());
+													linEm:emit(value: 'Linear: ' . next:formatDate());
 													linearDateDrop:setValue(next: next);
-													vm:requestRedraw();
 												}
 											)
 										])
@@ -190,16 +182,15 @@ Class is DateTimeView{
 									child: Column(
 										gapPt: 6.0,
 										children: Array([
-											t12Lbl,
+											Label(text: t12Em, sizeMultiplier: 0.9, muted: true),
 											TimeSelector(
 												value: currentDt,
 												use24Hour: false,
 												showSeconds: false,
 												tooltip: '12-hour time stepper',
 												onChange: local Function(DateTime is next){
-													t12Lbl:setText(next: '12h: ' . next:formatTime12(includeSeconds: false));
+													t12Em:emit(value: '12h: ' . next:formatTime12(includeSeconds: false));
 													timeDrop12:setValue(next: next);
-													vm:requestRedraw();
 												}
 											)
 										])
@@ -210,16 +201,15 @@ Class is DateTimeView{
 									child: Column(
 										gapPt: 6.0,
 										children: Array([
-											t24Lbl,
+											Label(text: t24Em, sizeMultiplier: 0.9, muted: true),
 											TimeSelector(
 												value: currentDt,
 												use24Hour: true,
 												showSeconds: true,
 												tooltip: '24-hour time stepper with seconds',
 												onChange: local Function(DateTime is next){
-													t24Lbl:setText(next: '24h: ' . next:formatTime());
+													t24Em:emit(value: '24h: ' . next:formatTime());
 													timeDrop24:setValue(next: next);
-													vm:requestRedraw();
 												}
 											)
 										])

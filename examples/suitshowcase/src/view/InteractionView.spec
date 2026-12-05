@@ -1,19 +1,19 @@
 #! Package suitshowcase:view
 #! Interaction, Drag & Drop & Reorder showcase view.
 
-Class is InteractionView{
+Class of SuitView is InteractionView{
 	replace [String] is namespace: ['suitshowcase', 'view'];
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'suit', 'layout', [Node, Row, Column, Padding]],
-		['base', 'scrap', [Label, Button, ScrollView, TabBar, TabContainer, SectionH, SectionV, Panel, Draggable, DropTarget, MouseFollow]],
+		['base', 'signal', TextEmitter],
+		['base', 'stitch', SuitView],
 		['suitshowcase', 'util', ShowcaseStrings],
 		['suitshowcase', 'viewmodel', ShowcaseViewModel]
 	];
 
-	held Function of Node is buildDragDropSection(ShowcaseViewModel is vm, Label is statusLbl){
-		local Label is dropLbl: Label(text: 'Drop Zone — drag an item here', muted: true);
+	held Function of Node is buildDragDropSection(TextEmitter is statusEm){
+		local TextEmitter is dropEm: TextEmitter(initial: 'Drop Zone — drag an item here');
 		Column(
 			gapPt: 10.0,
 			children: Array([
@@ -25,35 +25,34 @@ Class is InteractionView{
 							child: Button(label: 'Alpha Item'),
 							payload: 'alpha',
 							dragLabel: 'Dragging Alpha',
-							onDragStart: local Function(String is p){ statusLbl:setText(next: 'Dragging: ' . p); vm:requestRedraw(); }
+							onDragStart: local Function(String is p){ statusEm:emit(value: 'Dragging: ' . p); }
 						),
 						Draggable(
 							child: Button(label: 'Beta Item'),
 							payload: 'beta',
 							dragLabel: 'Dragging Beta',
-							onDragStart: local Function(String is p){ statusLbl:setText(next: 'Dragging: ' . p); vm:requestRedraw(); }
+							onDragStart: local Function(String is p){ statusEm:emit(value: 'Dragging: ' . p); }
 						),
 						Draggable(
 							child: Button(label: 'Gamma Item'),
 							payload: 'gamma',
 							dragLabel: 'Dragging Gamma',
-							onDragStart: local Function(String is p){ statusLbl:setText(next: 'Dragging: ' . p); vm:requestRedraw(); }
+							onDragStart: local Function(String is p){ statusEm:emit(value: 'Dragging: ' . p); }
 						)
 					])
 				),
 				DropTarget(
-					child: Panel(child: dropLbl, heightPt: 52.0),
+					child: Panel(child: Label(text: dropEm, muted: true), heightPt: 52.0),
 					onDrop: local Function(String is payload){
-						dropLbl:setText(next: 'Dropped: ' . payload);
-						statusLbl:setText(next: 'Dropped payload: ' . payload);
-						vm:requestRedraw();
+						dropEm:emit(value: 'Dropped: ' . payload);
+						statusEm:emit(value: 'Dropped payload: ' . payload);
 					}
 				)
 			])
 		)
 	}
 
-	held Function of Node is buildReorderSection(ShowcaseViewModel is vm, Label is statusLbl){
+	held Function of Node is buildReorderSection(TextEmitter is statusEm){
 		Column(
 			gapPt: 10.0,
 			children: Array([
@@ -63,8 +62,7 @@ Class is InteractionView{
 					selectedIndex: 0,
 					draggable: true,
 					onReorder: local Function(Int is fromIdx, Int is toIdx){
-						statusLbl:setText(next: 'TabBar reordered: ' . (fromIdx as String) . ' -> ' . (toIdx as String));
-						vm:requestRedraw();
+						statusEm:emit(value: 'TabBar reordered: ' . (fromIdx as String) . ' -> ' . (toIdx as String));
 					}
 				),
 				TabContainer(
@@ -76,8 +74,7 @@ Class is InteractionView{
 					]),
 					draggable: true,
 					onReorder: local Function(Int is fromIdx, Int is toIdx){
-						statusLbl:setText(next: 'TabContainer reordered: ' . (fromIdx as String) . ' -> ' . (toIdx as String));
-						vm:requestRedraw();
+						statusEm:emit(value: 'TabContainer reordered: ' . (fromIdx as String) . ' -> ' . (toIdx as String));
 					}
 				),
 				Label(text: 'Draggable Segmented Buttons (SectionH & SectionV)', bold: true),
@@ -87,12 +84,10 @@ Class is InteractionView{
 					options: Array(['One', 'Two', 'Three', 'Four']),
 					selectedIndex: 0,
 					onSelect: local Function(Int is idx){
-						statusLbl:setText(next: 'SegmentH selected: ' . (idx as String));
-						vm:requestRedraw();
+						statusEm:emit(value: 'SegmentH selected: ' . (idx as String));
 					},
 					onReorder: local Function(Int is fromIdx, Int is toIdx){
-						statusLbl:setText(next: 'SegmentH reordered: ' . (fromIdx as String) . ' -> ' . (toIdx as String));
-						vm:requestRedraw();
+						statusEm:emit(value: 'SegmentH reordered: ' . (fromIdx as String) . ' -> ' . (toIdx as String));
 					}
 				),
 				SectionV(
@@ -101,20 +96,18 @@ Class is InteractionView{
 					options: Array(['Top', 'Middle', 'Bottom']),
 					selectedIndex: 0,
 					onSelect: local Function(Int is idx){
-						statusLbl:setText(next: 'SegmentV selected: ' . (idx as String));
-						vm:requestRedraw();
+						statusEm:emit(value: 'SegmentV selected: ' . (idx as String));
 					},
 					onReorder: local Function(Int is fromIdx, Int is toIdx){
-						statusLbl:setText(next: 'SegmentV reordered: ' . (fromIdx as String) . ' -> ' . (toIdx as String));
-						vm:requestRedraw();
+						statusEm:emit(value: 'SegmentV reordered: ' . (fromIdx as String) . ' -> ' . (toIdx as String));
 					}
 				)
 			])
 		)
 	}
 
-	held Function of Node is build(ShowcaseViewModel is vm){
-		local Label is interactEcho: Label(text: ShowcaseStrings:DEFAULT_INTERACT_STATUS, muted: true);
+	held Function of Node is build(ShowcaseViewModel is _vm){
+		local TextEmitter is statusEm: TextEmitter(initial: ShowcaseStrings:DEFAULT_INTERACT_STATUS);
 		ScrollView(
 			child: Padding(
 				all: 12.0,
@@ -122,19 +115,18 @@ Class is InteractionView{
 					gapPt: 10.0,
 					children: Array([
 						Label(text: 'Interaction, Drag & Drop & Reorder', sizeMultiplier: 1.25, bold: true),
-						interactEcho,
+						Label(text: statusEm, muted: true),
 						Label(text: 'MouseFollow (Crosshair & Follower Badge)', bold: true),
 						MouseFollow(
 							child: Panel(child: Label(text: 'Move pointer inside this panel', muted: true), heightPt: 64.0),
 							badgeText: 'Tracking',
 							showCrosshair: true,
 							onFollow: local Function(Int is mx, Int is my){
-								interactEcho:setText(next: 'MouseFollow: (' . (mx as String) . ', ' . (my as String) . ')');
-								vm:requestRedraw();
+								statusEm:emit(value: 'MouseFollow: (' . (mx as String) . ', ' . (my as String) . ')');
 							}
 						),
-						InteractionView:buildDragDropSection(vm: vm, statusLbl: interactEcho),
-						InteractionView:buildReorderSection(vm: vm, statusLbl: interactEcho)
+						InteractionView:buildDragDropSection(statusEm: statusEm),
+						InteractionView:buildReorderSection(statusEm: statusEm)
 					])
 				)
 			),

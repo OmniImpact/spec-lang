@@ -8,7 +8,8 @@ Class is BrowserMenuBar{
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'fabric', ThemePreset],
-		['base', 'scrap', [MenuBar, MenuEntry, MenuEntryKind]],
+		['base', 'scrap', [MenuEntry, MenuEntryKind]],
+		['base', 'stitch', MenuBar],
 		['specdocbrowser', 'util', BrowserStrings]
 	];
 

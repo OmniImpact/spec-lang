@@ -4,7 +4,7 @@
 #! multi-tab [TabContainer] of [MarkdownView] / [SearchResultsTabView] pages, [WelcomeView],
 #! and bottom status [Bar] with 1/4-width indeterminate [ProgressBar].
 
-Class is BrowserView{
+Class of SuitView is BrowserView{
 	replace [String] is namespace: ['specdocbrowser', 'view'];
 
 	merge [[String]] is using: [
@@ -13,8 +13,8 @@ Class is BrowserView{
 		['base', 'signal', BoolEmitter],
 		['base', 'fabric', ThemePreset],
 		['base', 'suit', [SuitApp, Theme]],
-		['base', 'suit', 'layout', [Node, Align, Center, Column, GridFlexPanel, GridFlexH, GridFlexV, Padding, Row, ZStack]],
-		['base', 'scrap', [Bar, Button, Dialog, Icon, Label, MenuContext, Panel, ProgressBar, ScrollView, TabContainer, TabEdge, TextInput, Tooltip]],
+		['base', 'stitch', SuitView],
+		['base', 'scrap', [Dialog, TabEdge]],
 		['base', 'wardrobe', [MarkdownView, MarkdownTheme, TreeView, TreeNode]],
 		['base', 'wardrobe', 'file', FileDialog],
 		['specdocbrowser', 'util', [BrowserIcons, BrowserStrings]],
@@ -23,6 +23,30 @@ Class is BrowserView{
 		['specdocbrowser', 'viewmodel', BrowserViewModel],
 		['specdocbrowser', 'view', [AboutDialogView, BrowserMenuBar, SearchCardView, SearchResultsTabView, WelcomeView]]
 	];
+
+	local Function of Node is buildOpenSearchTabWrap(Button is openSearchTabBtn){
+		local Node is wrap: ZStack(children: Array([
+			openSearchTabBtn as Node,
+			Padding(
+				left: 6.0,
+				right: 6.0,
+				top: 4.0,
+				bottom: 4.0,
+				child: Center(child: Icon(svg: BrowserIcons:shared:openTab, sizePt: 11.0))
+			) as Node
+		])) as Node;
+		wrap:setVisible(next: false);
+		return wrap;
+	}
+
+	local Function of Node is buildSearchHeader(TextInput is searchInput, Node is openSearchTabWrap){
+		Row(
+			gapPt: 4.0,
+			crossAlign: Align:STRETCH,
+			flexFlags: Array([true, false]),
+			children: Array([searchInput as Node, openSearchTabWrap])
+		) as Node
+	}
 
 	## Builds and wires the [SuitApp] shell around [vm] inside [scope].
 	Function of SuitApp is build(
@@ -87,20 +111,17 @@ Class is BrowserView{
 		);
 
 		local Bar is navBar: Bar(
-			leftText: vm:navTitle:current(),
-			rightText: vm:indexSummary:current(),
 			leftWidgets: Array([backBtn as Node, forwardBtn as Node]),
 			drawTopBorder: false,
 			drawBottomBorder: true
-		);
+		):bindLeftText(emitter: vm:navTitle):bindRightText(emitter: vm:indexSummary);
 		navBar:setVisible(next: false);
 
 		local Bar is bottomBar: Bar(
-			leftText: vm:statusText:current(),
 			rightWidgets: Array([indexProgress as Node]),
 			drawTopBorder: true,
 			drawBottomBorder: false
-		);
+		):bindLeftText(emitter: vm:statusText);
 
 		vm:canBack:collect(onEmit: local Function(Boolean is enabled){
 			backBtn:enabled: enabled;
@@ -108,19 +129,6 @@ Class is BrowserView{
 		});
 		vm:canForward:collect(onEmit: local Function(Boolean is enabled){
 			forwardBtn:enabled: enabled;
-			app:requestUiRedraw();
-		});
-		vm:navTitle:collect(onEmit: local Function(String is next){
-			navBar:setLeftText(next: next);
-			app:requestUiRedraw();
-		});
-		vm:indexSummary:collect(onEmit: local Function(String is next){
-			navBar:setRightText(next: next);
-			navBar:markLayoutDirty();
-			app:requestUiRedraw();
-		});
-		vm:statusText:collect(onEmit: local Function(String is next){
-			bottomBar:setLeftText(next: next);
 			app:requestUiRedraw();
 		});
 		vm:indexingActive:collect(onEmit: local Function(Boolean is _active){
@@ -155,24 +163,8 @@ Class is BrowserView{
 			onClick: { vm:openSearchResultsTab(); }
 		);
 		openSearchTabBtn:tooltip: BrowserStrings:OPEN_SEARCH_TAB_TOOLTIP;
-		local Node is openSearchTabWrap: ZStack(children: Array([
-			openSearchTabBtn as Node,
-			Padding(
-				left: 6.0,
-				right: 6.0,
-				top: 4.0,
-				bottom: 4.0,
-				child: Center(child: Icon(svg: BrowserIcons:shared:openTab, sizePt: 11.0))
-			) as Node
-		])) as Node;
-		openSearchTabWrap:setVisible(next: false);
-
-		local Node is searchHeader: Row(
-			gapPt: 4.0,
-			crossAlign: Align:STRETCH,
-			flexFlags: Array([true, false]),
-			children: Array([searchInput as Node, openSearchTabWrap])
-		) as Node;
+		local Node is openSearchTabWrap: :buildOpenSearchTabWrap(openSearchTabBtn: openSearchTabBtn);
+		local Node is searchHeader: :buildSearchHeader(searchInput: searchInput, openSearchTabWrap: openSearchTabWrap);
 
 		local Label is searchingLabel: Label(
 			text: BrowserStrings:SEARCHING_LABEL,
@@ -230,13 +222,6 @@ Class is BrowserView{
 		);
 		welcome:rootNode:setVisible(next: true);
 
-		vm:hasTabs:collect(onEmit: local Function(Boolean is anyTabs){
-			welcome:rootNode:setVisible(next: !anyTabs);
-			midSplit:setVisible(next: anyTabs);
-			navBar:setVisible(next: anyTabs);
-			app:requestUiRedraw();
-		});
-
 		vm:hasSearchResults:collect(onEmit: local Function(Boolean is hasRes){
 			openSearchTabBtn:enabled: hasRes;
 			openSearchTabWrap:setVisible(next: hasRes);
@@ -281,8 +266,7 @@ Class is BrowserView{
 				return sp;
 			});
 
-			local MarkdownView is mv: MarkdownView();
-			mv: MarkdownView(
+			local MarkdownView is mv: MarkdownView(
 				markdown: st:markdown,
 				markdownTheme: MarkdownTheme(),
 				scrollable: true,
@@ -480,6 +464,7 @@ Class is BrowserView{
 		aboutDlg:applyTheme(theme: theme);
 		app:addDialog(dlg: aboutDlg);
 
+		local Array of Function is onThemeSyncSlot: Array();
 		local BrowserMenuBar is topMenus: BrowserMenuBar:build(
 			onOpenProject: {
 				vm:dirDialogOpen:emit(value: true);
@@ -493,7 +478,12 @@ Class is BrowserView{
 				app:stop();
 			},
 			onThemePreset: local Function(ThemePreset is preset){
-				vm:applyThemePreset(preset: preset);
+				if({ onThemeSyncSlot:length() > 0 }, {
+					local Function is syncFn: onThemeSyncSlot:get(index: 0);
+					syncFn(preset);
+				}, {
+					vm:applyThemePreset(preset: preset);
+				});
 			},
 			onToggleFullColorEmoji: {
 				vm:toggleFullColorEmoji();
@@ -508,7 +498,11 @@ Class is BrowserView{
 		topMenus:syncRecent(recentDirs: vm:recentStore:entries, onPickRecent: openProjectAsync);
 		topMenus:closeProjectEntry:enabled: vm:hasTabs:current();
 		vm:hasTabs:collect(onEmit: local Function(Boolean is anyTabs){
+			welcome:rootNode:setVisible(next: !anyTabs);
+			midSplit:setVisible(next: anyTabs);
+			navBar:setVisible(next: anyTabs);
 			topMenus:closeProjectEntry:enabled: anyTabs;
+			app:requestUiRedraw();
 		});
 		vm:onRecentUpdated: local Function(Array of String is dirs){
 			topMenus:syncRecent(recentDirs: dirs, onPickRecent: openProjectAsync);
@@ -543,17 +537,14 @@ Class is BrowserView{
 		app:setTheme(theme: theme);
 		app:setMenuBar(menuBar: topMenus:menuBar);
 
-		local Function is syncThemes: local Function(ThemePreset is preset){
+		onThemeSyncSlot:add(item: local Function(ThemePreset is preset){
 			vm:applyThemePreset(preset: preset);
 			root:applyTheme(theme: theme);
 			dirDlg:applyTheme(theme: theme);
 			aboutDlg:applyTheme(theme: theme);
 			app:setTheme(theme: theme);
 			app:requestUiRedraw();
-		};
-		# Re-bind View -> Theme items through syncThemes
-		topMenus:menuBar:menus:get(index: 1):children:get(index: 0):children:get(index: 0):onSelect: { syncThemes(ThemePreset:LIGHT); };
-		topMenus:menuBar:menus:get(index: 1):children:get(index: 0):children:get(index: 1):onSelect: { syncThemes(ThemePreset:DARK); };
+		});
 
 		app:onBeforeRenderUi: local Function(Int is w, Int is h, Float is _scale){
 			ctxMenu:viewportW: w;

@@ -15,6 +15,15 @@ Class of BaseViewModel is SettingsViewModel{
 	FilePinnedLocations is pinned: FilePinnedLocations();
 	BoolEmitter is open: BoolEmitter(initial: false);
 	TextEmitter is selectedRoute: TextEmitter(initial: SpecEditStrings:SETTINGS_ROUTE_APPEARANCE);
+	IntEmitter is selectedCategoryIdx: IntEmitter(initial: 0);
+	IntEmitter is themePresetIdx: IntEmitter(initial: 0);
+	IntEmitter is zoomPresetIdx: IntEmitter(initial: SpecEditNumerics:DEFAULT_ZOOM_PRESET_IDX);
+	FloatEmitter is docTextDeltaPt: FloatEmitter(initial: 0.0);
+	FloatEmitter is baseTextPt: FloatEmitter(initial: 10.0);
+	BoolEmitter is defaultMonospace: BoolEmitter(initial: true);
+	BoolEmitter is defaultWrap: BoolEmitter(initial: false);
+	BoolEmitter is defaultShowFileTree: BoolEmitter(initial: false);
+	FloatEmitter is undoLimit: FloatEmitter(initial: SpecEditNumerics:UNDO_LIMIT_DEFAULT as Float);
 
 	Function is themeChangeHandler: local Function(ThemePreset is _preset, Float is _baseTextPt){};
 	Function is zoomChangeHandler: local Function(Float is _z){};
@@ -33,6 +42,28 @@ Class of BaseViewModel is SettingsViewModel{
 		:model:load();
 		:pinned: FilePinnedLocations();
 		:pinned:load();
+		:syncEmitters();
+	}
+
+	local Function of Int is zoomIndexOf(Int is pct){
+		local Array of Int is zooms: SpecEditNumerics:zoomPresets();
+		while([Int is i: 0], { i < zooms:length() }, {
+			if({ zooms:get(index: i) == pct }, { return i; });
+			i++;
+		});
+		return SpecEditNumerics:DEFAULT_ZOOM_PRESET_IDX;
+	}
+
+	local Function is syncEmitters(){
+		:selectedCategoryIdx:emit(value: SpecEditStrings:settingsCategoryIndex(routeName: :selectedRoute:current()));
+		:themePresetIdx:emit(value: if({ :model:themePreset == ThemePreset:DARK }, { 1 }, { 0 }));
+		:zoomPresetIdx:emit(value: :zoomIndexOf(pct: :model:uiZoomPct));
+		:docTextDeltaPt:emit(value: :model:docTextDeltaPt);
+		:baseTextPt:emit(value: :model:baseTextPt);
+		:defaultMonospace:emit(value: :model:defaultMonospace);
+		:defaultWrap:emit(value: :model:defaultWrap);
+		:defaultShowFileTree:emit(value: :model:defaultShowFileTree);
+		:undoLimit:emit(value: :model:undoLimit as Float);
 	}
 
 	## Binds host callbacks used to apply settings changes to the main editor container.
@@ -70,6 +101,7 @@ Class of BaseViewModel is SettingsViewModel{
 	}
 
 	local Function is notifyRefresh(){
+		:syncEmitters();
 		viewRefreshListeners:each(action: local Function(Function is cb){ cb(); });
 	}
 

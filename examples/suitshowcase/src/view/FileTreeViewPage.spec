@@ -1,30 +1,28 @@
 #! Package suitshowcase:view
 #! FileTreeView showcase page: pinned-locations dropdown, lazy directory loading, dirty file markers, and live refresh.
 
-Class is FileTreeViewPage{
+Class of SuitView is FileTreeViewPage{
 	replace [String] is namespace: ['suitshowcase', 'view'];
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'suit', 'layout', [Node, Row, Column, FlowH, Padding]],
-		['base', 'scrap', [Label, Button, Switch, ScrollView]],
+		['base', 'signal', TextEmitter],
+		['base', 'stitch', SuitView],
 		['base', 'wardrobe', FileTreeView],
 		['suitshowcase', 'viewmodel', ShowcaseViewModel]
 	];
 
 	held Function of Node is build(ShowcaseViewModel is vm){
-		local Label is statusLbl: Label(text: 'Select a pinned location or double-click a file.', muted: true);
+		local TextEmitter is statusEm: TextEmitter(initial: 'Select a pinned location or double-click a file.');
 		local FileTreeView is ftv: FileTreeView(
 			rootDir: 'spec/lib/base/wardrobe',
 			minWidthPt: 360.0,
 			heightPt: 260.0,
 			onSelectFile: local Function(String is path, Boolean is isDir){
-				statusLbl:setText(next: Conditional:if({ isDir }, { 'Dir: ' }, { 'File: ' }) . path);
-				vm:requestRedraw();
+				statusEm:emit(value: Conditional:if({ isDir }, { 'Dir: ' }, { 'File: ' }) . path);
 			},
 			onOpenFile: local Function(String is path){
-				statusLbl:setText(next: 'Opened file: ' . path);
-				vm:requestRedraw();
+				statusEm:emit(value: 'Opened file: ' . path);
 			}
 		);
 
@@ -42,30 +40,25 @@ Class is FileTreeViewPage{
 							mainGapPt: 8.0,
 							crossGapPt: 6.0,
 							children: Array([
-								Button(label: 'base:wardrobe', onClick: local Function(){
+								Button(label: 'base:wardrobe', onClick: {
 									ftv:setRootDir(dirPath: 'spec/lib/base/wardrobe');
-									statusLbl:setText(next: 'Root: spec/lib/base/wardrobe');
-									vm:requestRedraw();
+									statusEm:emit(value: 'Root: spec/lib/base/wardrobe');
 								}),
-								Button(label: 'base:suit', onClick: local Function(){
+								Button(label: 'base:suit', onClick: {
 									ftv:setRootDir(dirPath: 'spec/lib/base/suit2');
-									statusLbl:setText(next: 'Root: spec/lib/base/suit2');
-									vm:requestRedraw();
+									statusEm:emit(value: 'Root: spec/lib/base/suit2');
 								}),
-								Button(label: 'suitshowcase', onClick: local Function(){
+								Button(label: 'suitshowcase', onClick: {
 									ftv:setRootDir(dirPath: 'examples/suitshowcase');
-									statusLbl:setText(next: 'Root: examples/suitshowcase');
-									vm:requestRedraw();
+									statusEm:emit(value: 'Root: examples/suitshowcase');
 								}),
-								Button(label: 'Mark Dirty', onClick: local Function(){
+								Button(label: 'Mark Dirty', onClick: {
 									ftv:setDirtyPaths(paths: Array(['spec/lib/base/wardrobe/TreeView.spec', 'spec/lib/base/wardrobe/FileTreeView.spec']));
-									statusLbl:setText(next: 'Marked TreeView.spec & FileTreeView.spec dirty');
-									vm:requestRedraw();
+									statusEm:emit(value: 'Marked TreeView.spec & FileTreeView.spec dirty');
 								}),
-								Button(label: 'Refresh', onClick: local Function(){
+								Button(label: 'Refresh', onClick: {
 									ftv:refreshOpenNodes();
-									statusLbl:setText(next: 'Refreshed open nodes');
-									vm:requestRedraw();
+									statusEm:emit(value: 'Refreshed open nodes');
 								}),
 								Row(gapPt: 6.0, children: Array([
 									Switch(checked: false, onChange: local Function(Boolean is next){
@@ -77,7 +70,7 @@ Class is FileTreeViewPage{
 							])
 						),
 						ftv,
-						statusLbl
+						Label(text: statusEm, muted: true)
 					])
 				)
 			)

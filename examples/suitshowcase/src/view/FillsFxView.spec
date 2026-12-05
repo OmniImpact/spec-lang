@@ -1,15 +1,14 @@
 #! Package suitshowcase:view
 #! Fills, Borders & Layer FX showcase view.
 
-Class is FillsFxView{
+Class of SuitView is FillsFxView{
 	replace [String] is namespace: ['suitshowcase', 'view'];
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'fabric', [Color, StrokeStyle, FillMode]],
 		['base', 'suit', [Material, MaterialBackground, MaterialEdge, MaterialLayer, ColorFill, PatternFill]],
-		['base', 'suit', 'layout', [Node, Column, Grid, Padding]],
-		['base', 'scrap', [Label, ScrollView]],
+		['base', 'stitch', SuitView],
 		['base', 'wardrobe', MaterialSwatch]
 	];
 

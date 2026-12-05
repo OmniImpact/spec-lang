@@ -6,7 +6,7 @@ Class is Shape3DViewModel{
 
 	merge [[String]] is using: [
 		['base', 'math', as Math()],
-		['base', 'signal', [BoolEmitter, IntEmitter, TextEmitter]],
+		['base', 'signal', [BoolEmitter, FloatEmitter, IntEmitter, TextEmitter]],
 		['suitshape3d', 'model', Shape3DModel]
 	];
 
@@ -15,6 +15,7 @@ Class is Shape3DViewModel{
 	BoolEmitter is aboutOpen: BoolEmitter(initial: false);
 	IntEmitter is targetFps: IntEmitter(initial: 60);
 	IntEmitter is speedPercent: IntEmitter(initial: 100);
+	FloatEmitter is speedMult: FloatEmitter(initial: 1.0);
 	TextEmitter is fpsText: TextEmitter(initial: 'FPS: --');
 	Int is windowWidth: 800;
 	Int is windowHeight: 600;
@@ -31,6 +32,7 @@ Class is Shape3DViewModel{
 
 	Function is setSpeedPercent(Int is pct){
 		:speedPercent:emit(value: pct);
+		:speedMult:emit(value: (pct as Float) / 100.0);
 	}
 
 	Function is requestQuit(){

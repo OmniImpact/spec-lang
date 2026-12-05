@@ -7,15 +7,14 @@ Class of Dialog is ConflictAlertDialogView{
 	merge [[String]] is using: [
 		['base', 'signal', SignalBag],
 		['base', 'suit', 'layout', [Node, Column, Row, Center, Padding]],
-		['base', 'scrap', [Dialog, Button, Label]],
+		['base', 'scrap', Dialog],
+		['base', 'stitch', [Button, Label]],
 		['specedit', 'viewmodel', ConflictViewModel],
 		['specedit', 'util', SpecEditStrings]
 	];
 
 	ConflictViewModel is vm: ConflictViewModel();
 	Button is cancelBtn: Button();
-	Button is confirmBtn: Button();
-	Label is msgLbl: Label();
 	SignalBag is signalBag: SignalBag();
 
 	replace Function is init(ConflictViewModel is vm){
@@ -32,25 +31,23 @@ Class of Dialog is ConflictAlertDialogView{
 			enabled: vm:alertShowCancel:current(),
 			onClick: local Function(){ vm:dismissAlert(); }
 		);
-		:confirmBtn: Button(
-			label: vm:alertConfirmLabel:current(),
-			onClick: local Function(){ vm:confirmAlert(); }
-		);
-		:msgLbl: Label(text: vm:alertMessage:current(), wrap: true);
 		:content: Padding(
 			all: 16.0,
 			child: Column(
 				gapPt: 14.0,
 				flexFlags: Array([true, false]),
 				children: Array([
-					Center(child: :msgLbl),
+					Center(child: Label(text: vm:alertMessage, wrap: true)),
 					Row(
 						gapPt: 8.0,
 						flexFlags: Array([true, false, false]),
 						children: Array([
 							Node(),
 							:cancelBtn,
-							:confirmBtn
+							Button(
+								label: vm:alertConfirmLabel,
+								onClick: local Function(){ vm:confirmAlert(); }
+							)
 						])
 					)
 				])
@@ -61,22 +58,6 @@ Class of Dialog is ConflictAlertDialogView{
 			emitter: vm:alertTitle,
 			collector: vm:alertTitle:collect(onEmit: local Function(String is next){
 				:title: next;
-				:requestRedraw();
-			})
-		);
-		:signalBag:track(
-			slot: 'alert_msg',
-			emitter: vm:alertMessage,
-			collector: vm:alertMessage:collect(onEmit: local Function(String is next){
-				:msgLbl:setText(next: next);
-				:requestRedraw();
-			})
-		);
-		:signalBag:track(
-			slot: 'alert_btn_label',
-			emitter: vm:alertConfirmLabel,
-			collector: vm:alertConfirmLabel:collect(onEmit: local Function(String is next){
-				:confirmBtn:label: next;
 				:requestRedraw();
 			})
 		);

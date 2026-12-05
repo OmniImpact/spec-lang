@@ -1,13 +1,12 @@
 #! Package specdocbrowser:view
 #! Pure declarative view for compact sidebar search cards and detailed Search Results tab cards.
 
-Class is SearchCardView{
+Class of SuitView is SearchCardView{
 	replace [String] is namespace: ['specdocbrowser', 'view'];
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'suit', 'layout', [Node, Align, Column]],
-		['base', 'scrap', [Button, Icon, Label, Panel, SectionH]],
+		['base', 'stitch', SuitView],
 		['specdocbrowser', 'model', SearchHit]
 	];
 

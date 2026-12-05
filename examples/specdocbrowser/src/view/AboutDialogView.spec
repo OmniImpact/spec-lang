@@ -1,15 +1,15 @@
 #! Package specdocbrowser:view
 #! Pure composable About dialog for [SpecDocBrowser].
 
-Class is AboutDialogView{
+Class of SuitView is AboutDialogView{
 	replace [String] is namespace: ['specdocbrowser', 'view'];
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'signal', BoolEmitter],
 		['base', 'suit', Theme],
-		['base', 'suit', 'layout', [Node, Column, Center, Padding]],
-		['base', 'scrap', [Dialog, Label, Button, ImageSvg]],
+		['base', 'stitch', SuitView],
+		['base', 'scrap', Dialog],
 		['specdocbrowser', 'util', [BrowserIcons, BrowserStrings]]
 	];
 

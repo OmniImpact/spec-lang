@@ -1,15 +1,14 @@
 #! Package suitshowcase:view
 #! CodeEditorView showcase page: syntax highlighting, wrap, line numbers, monospace, and cursor status.
 
-Class is CodeEditorPage{
+Class of SuitView is CodeEditorPage{
 	replace [String] is namespace: ['suitshowcase', 'view'];
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'signal', [TextEmitter, BoolEmitter]],
 		['base', 'fabric', [Color, FillStyle, SolidFill]],
-		['base', 'suit', 'layout', [Node, Row, Column, FlowH, Padding]],
-		['base', 'scrap', [Label, Button, Switch, SelectDropdown, Panel, ScrollView]],
+		['base', 'stitch', SuitView],
 		['base', 'wardrobe', CodeEditorView],
 		['suitshowcase', 'util', ShowcaseIcons],
 		['suitshowcase', 'viewmodel', ShowcaseViewModel]
@@ -23,12 +22,6 @@ Class is CodeEditorPage{
 		local BoolEmitter is monoEm: BoolEmitter(initial: true);
 		local BoolEmitter is bgEm: BoolEmitter(initial: true);
 		local TextEmitter is cursorEm: TextEmitter(initial: 'Ln 1, Col 1');
-
-		local Label is cursorLbl: Label(text: cursorEm:current(), muted: true);
-		cursorEm:collect(onEmit: local Function(String is next){
-			cursorLbl:setText(next: next);
-			vm:requestRedraw();
-		});
 
 		local CodeEditorView is editor: CodeEditorView(
 			text: docText,
@@ -102,7 +95,7 @@ Class is CodeEditorPage{
 							paddingPt: 2.0,
 							child: editorScroll
 						),
-						cursorLbl
+						Label(text: cursorEm, muted: true)
 					])
 				)
 			)

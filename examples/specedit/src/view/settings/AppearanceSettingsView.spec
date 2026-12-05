@@ -5,20 +5,15 @@ Class of BaseView is AppearanceSettingsView{
 	replace [String] is namespace: ['specedit', 'view', 'settings'];
 
 	merge [[String]] is using: [
-		['base', 'suit', 'layout', Node],
 		['specedit', 'view', BaseView],
 		['specedit', 'viewmodel', SettingsViewModel],
 		['specedit', 'view', 'settings', [ThemeScaleSection, TypographySection]]
 	];
 
 	SettingsViewModel is vm: SettingsViewModel();
-	ThemeScaleSection is themeScaleSection: ThemeScaleSection(vm: SettingsViewModel());
-	TypographySection is typographySection: TypographySection(vm: SettingsViewModel());
 
 	replace Function is init(SettingsViewModel is vm){
 		:vm: vm;
-		:themeScaleSection: ThemeScaleSection(vm: vm);
-		:typographySection: TypographySection(vm: vm);
 	}
 
 	Function of Node is build(){
@@ -39,14 +34,9 @@ Class of BaseView is AppearanceSettingsView{
 						resetAllBtn
 					])
 				),
-				:themeScaleSection:build(),
-				:typographySection:build()
+				ThemeScaleSection(vm: :vm):build(),
+				TypographySection(vm: :vm):build()
 			])
 		)
-	}
-
-	Function is sync(){
-		:themeScaleSection:sync();
-		:typographySection:sync();
 	}
 }

@@ -1,15 +1,16 @@
 #! Package suitshowcase:view
 #! Theme Builder view: Material editors, TextStylesEditor, ThemeNumbers, and State Effects.
 
-Class is ThemeBuilderView{
+Class of SuitView is ThemeBuilderView{
 	replace [String] is namespace: ['suitshowcase', 'view'];
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
+		['base', 'signal', TextEmitter],
 		['base', 'fabric', [Color, FillStyle, SolidFill, StrokeStyle]],
 		['base', 'suit', [Theme, Material, EffectConfig]],
-		['base', 'suit', 'layout', [Node, Row, Column, Grid, Padding]],
-		['base', 'scrap', [Badge, ColorSwatchDropdown, Label, SelectDropdown, Slider, Switch, ScrollView, TabEdge, TabContainer, TextInput, Panel]],
+		['base', 'stitch', SuitView],
+		['base', 'scrap', TabEdge],
 		['base', 'wardrobe', [MaterialEditor, TextStylesEditor]],
 		['suitshowcase', 'viewmodel', ShowcaseViewModel]
 	];
@@ -137,7 +138,7 @@ Class is ThemeBuilderView{
 	}
 
 	held Function of Node is buildCursorPage(Theme is theme, ShowcaseViewModel is vm){
-		local Label is curWidthLbl: Label(text: (theme:cursor:getWidthPt() as String) . ' pt', muted: true);
+		local TextEmitter is curWidthEm: TextEmitter(initial: (theme:cursor:getWidthPt() as String) . ' pt');
 		local Color is initSecCol: Conditional:if({ theme:cursor:isSecondaryColorSet() }, { theme:cursor:getSecondaryColor() }, { Color(r: 220, g: 120, b: 60) });
 		local Array of StrokeStyle is curStyles: Array([
 			StrokeStyle:SINGLE, StrokeStyle:DOUBLE, StrokeStyle:BEVEL,
@@ -171,10 +172,9 @@ Class is ThemeBuilderView{
 										Slider(minVal: 0.5, maxVal: 4.0, value: theme:cursor:getWidthPt(), step: 0.25, onChange: local Function(Float is v){
 											theme:cursor:widthPt: v;
 											theme:cursor:hasWidth: true;
-											curWidthLbl:setText(next: (v as String) . ' pt');
-											vm:requestRedraw();
+											curWidthEm:emit(value: (v as String) . ' pt');
 										}),
-										curWidthLbl
+										Label(text: curWidthEm, muted: true)
 									])
 								),
 								Label(text: 'Primary Color:', wrap: true, maxWidthPt: 82.0),

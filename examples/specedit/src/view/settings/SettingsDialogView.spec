@@ -5,10 +5,10 @@ Class of Dialog is SettingsDialogView{
 	replace [String] is namespace: ['specedit', 'view', 'settings'];
 
 	merge [[String]] is using: [
-		['base', 'signal', SignalBag],
 		['base', 'fabric', TextStyle],
 		['base', 'suit', 'layout', [Node, Column, Row, Padding, NavStack, NavRoute, Align]],
-		['base', 'scrap', [Dialog, Button, Label, Panel, ScrollView, SectionV]],
+		['base', 'scrap', Dialog],
+		['base', 'stitch', [Button, Label, Panel, ScrollView, SectionV]],
 		['specedit', 'util', [SettingsCategory, SpecEditNumerics, SpecEditStrings]],
 		['specedit', 'viewmodel', SettingsViewModel],
 		['specedit', 'view', 'settings', [AppearanceSettingsView, LocationsSettingsView, InterfaceSettingsView]]
@@ -19,9 +19,7 @@ Class of Dialog is SettingsDialogView{
 	LocationsSettingsView is locationsView: LocationsSettingsView(vm: SettingsViewModel());
 	InterfaceSettingsView is interfaceView: InterfaceSettingsView(vm: SettingsViewModel());
 	Array of SettingsCategory is categories: SpecEditStrings:settingsCategories();
-	SectionV is categorySection: SectionV();
 	NavStack is navStack: NavStack();
-	SignalBag is signalBag: SignalBag();
 
 	replace Function is init(SettingsViewModel is vm){
 		:vm: vm;
@@ -35,8 +33,6 @@ Class of Dialog is SettingsDialogView{
 		:appearanceView: AppearanceSettingsView(vm: vm);
 		:locationsView: LocationsSettingsView(vm: vm);
 		:interfaceView: InterfaceSettingsView(vm: vm);
-		:categorySection: SectionV();
-		:navStack: NavStack();
 		:content: :buildContent();
 		:onTick: local Function(Int is _ms){
 			if({ vm:stepPending() }, {
@@ -47,10 +43,6 @@ Class of Dialog is SettingsDialogView{
 			:sync();
 			:markLayoutDirty();
 		});
-	}
-
-	local Function of Int is routeIndex(String is routeName){
-		return SpecEditStrings:settingsCategoryIndex(routeName: routeName);
 	}
 
 	local Function of Node is buildContent(){
@@ -67,16 +59,16 @@ Class of Dialog is SettingsDialogView{
 		:categories:each(action: local Function(SettingsCategory is cat){
 			catLabels:add(item: SpecEditStrings:settingsCategoryLabel(cat: cat));
 		});
-		:categorySection: SectionV(
+		local SectionV is categorySection: SectionV(
 			segmented: true,
 			options: catLabels,
-			selectedIndex: :routeIndex(routeName: :vm:selectedRoute:current()),
 			onSelect: local Function(Int is idx){
 				if({ idx >= 0 && idx < :categories:length() }, {
 					:vm:selectRoute(routeName: SpecEditStrings:settingsCategoryRoute(cat: :categories:get(index: idx)));
 				});
 			}
 		);
+		categorySection:bindSelectedIndex(emitter: :vm:selectedCategoryIdx);
 
 		local Button is closeBtn: Button(
 			label: SpecEditStrings:SETTINGS_CLOSE_LABEL,
@@ -99,7 +91,7 @@ Class of Dialog is SettingsDialogView{
 								gapPt: SpecEditNumerics:SETTINGS_SIDEBAR_GAP_PT,
 								children: Array([
 									Label(text: SpecEditStrings:SETTINGS_EYEBROW, style: TextStyle:OVERLINE, useTextStyle: true, muted: true),
-									:categorySection
+									categorySection
 								])
 							),
 							Panel(paddingPt: 0.0, child: :navStack)
@@ -124,10 +116,7 @@ Class of Dialog is SettingsDialogView{
 	}
 
 	Function is sync(){
-		:categorySection:setSelectedIndex(index: :routeIndex(routeName: :vm:selectedRoute:current()));
-		:appearanceView:sync();
 		:locationsView:sync();
-		:interfaceView:sync();
 		:navStack:markLayoutDirty();
 	}
 }
