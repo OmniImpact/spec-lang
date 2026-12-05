@@ -819,7 +819,13 @@ Class is Parser{
 	## generic arguments, or a bracketed list literal type.
 	##
 	## @return: The type descriptor.
-	Function of Type is parseType(){
+	Function of Type is parseSingleType(){
+		if({ :checkPunct(p: Punctuation:GROUP_OPEN) }, {
+			:advance();
+			local Type is inner: :parseType();
+			:matchPunct(p: Punctuation:GROUP_CLOSE);
+			return inner;
+		});
 		if({ :checkPunct(p: Punctuation:BRACKET_OPEN) }, {
 			:advance();
 			local Type is elem: :parseType();
@@ -843,11 +849,15 @@ Class is Parser{
 		if({ :checkKeyword(kw: Keyword:OF) }, {
 			:advance();
 			local [Type] is params: [];
-			params:push(item: :parseType());
+			if({ typeName == 'Function' }, {
+				params:push(item: :parseType());
+			}, {
+				params:push(item: :parseSingleType());
+			});
 
 			if({ :checkKeyword(kw: Keyword:TO) }, {
 				:advance();
-				params:push(item: :parseType());
+				params:push(item: :parseSingleType());
 			});
 
 			local Type is node: Type(name: typeName);
@@ -856,6 +866,33 @@ Class is Parser{
 		});
 
 		return Type:init(name: typeName);
+	}
+
+	Function of Type is parseType(){
+		local Type is first: :parseSingleType();
+		if({ :peek():getTokenKind() != TokenKind:SYMBOL || :peek():getValue() != '|' }, {
+			return first;
+		});
+		local [Type] is members: [];
+		if({ first:name == '|' }, {
+			times(count: first:params:length(), worker: local Function(Int is i){
+				members:push(item: first:params:get(index: i));
+			});
+		}, {
+			members:push(item: first);
+		});
+		while({ :peek():getTokenKind() == TokenKind:SYMBOL && :peek():getValue() == '|' }, {
+			:advance();
+			local Type is nxt: :parseSingleType();
+			if({ nxt:name == '|' }, {
+				times(count: nxt:params:length(), worker: local Function(Int is i){
+					members:push(item: nxt:params:get(index: i));
+				});
+			}, {
+				members:push(item: nxt);
+			});
+		});
+		return Type:withParams(name: '|', params: members);
 	}
 
 	## Parses one statement.

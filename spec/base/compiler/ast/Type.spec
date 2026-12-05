@@ -78,7 +78,12 @@ Class is Type{
 	##
 	## @return: true when [params] is non-empty.
 	Function of Boolean is isGeneric(){
-		return :params:length() > 0;
+		return :params:length() > 0 && :name != '|';
+	}
+
+	## True when this type is a union (`A | B`).
+	Function of Boolean is isUnion(){
+		return :name == '|';
 	}
 
 	## True when this type descriptor is unset/empty.

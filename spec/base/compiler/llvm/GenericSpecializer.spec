@@ -84,7 +84,7 @@ Class is GenericSpecializer{
 	}
 
 	local Function of String is typeToSymbolSegment(Type is t){
-		local String is out: t:name;
+		local String is out: if({ t:name == '|' }, { 'Union' }, { t:name });
 		times(count: t:params:length(), worker: local Function(Int is i){
 			out: out . '_' . :typeToSymbolSegment(t: t:params:get(index: i));
 		});
@@ -130,7 +130,7 @@ Class is GenericSpecializer{
 	## it. A bare object derived of Any is valid, so `Map of String
 	## to Any` instantiates exactly as any typed argument does.
 	local Function of Boolean is isConcreteType(Type is t, Map of String to Boolean is tplParams){
-		if({ t:name == '' || t:name == 'Void' || tplParams:has(key: t:name) || (!:seenClassNames:has(key: t:name) && !:templates:has(key: t:name)) }, {
+		if({ t:name == '' || t:name == 'Void' || tplParams:has(key: t:name) || (t:name != '|' && !:seenClassNames:has(key: t:name) && !:templates:has(key: t:name)) }, {
 			return false;
 		});
 		local Int is i: 0;
@@ -254,6 +254,16 @@ Class is GenericSpecializer{
 					i++;
 				});
 				return true;
+			},
+			SemType:UnionOf: local Function of Boolean([SemType] is members){
+				local Int is i: 0;
+				while({ i < members:length() }, {
+					if({ !:isConcreteSemType(st: members:get(index: i), tplParams: tplParams) }, {
+						return false;
+					});
+					i++;
+				});
+				return members:length() > 0;
 			}
 		]);
 	}
@@ -386,6 +396,13 @@ Class is GenericSpecializer{
 					});
 				});
 				return SemType:Named(path: newPath, params: newParams);
+			},
+			SemType:UnionOf: local Function of SemType([SemType] is members){
+				local [SemType] is newMems: [];
+				times(count: members:length(), worker: local Function(Int is i){
+					newMems:push(item: :transformSemType(st: members:get(index: i), subst: subst, tplParams: tplParams, selfTemplateName: selfTemplateName, selfSpecName: selfSpecName));
+				});
+				return SemType:UnionOf(members: newMems);
 			}
 		]);
 	}

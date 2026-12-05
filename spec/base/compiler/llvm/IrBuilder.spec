@@ -58,6 +58,8 @@ Class is IrBuilder{
 	Map of String to IrType is localTypes: Map:init();
 	Map of String to Boolean is localIsArc: Map:init();
 	Map of String to String is localSpecTypes: Map:init();
+	Map of String to SemType is localSemTypes: Map:init();
+	Map of String to SemType is fieldSemTypes: Map:init();
 	Map of String to Boolean is boxedLocals: Map:init();
 	Map of String to Boolean is capturedNames: Map:init();
 	Map of String to String is lazyLocalStateSlots: Map:init();
@@ -74,6 +76,7 @@ Class is IrBuilder{
 	[Int] is scopeMarkStack: [];
 	String is curPoolMark: '';
 	Boolean is curFnRetIsArc: false;
+	SemType is curFnRetSem: SemTypes:EMPTY;
 	String is curFnErrHandlerCallee: '';
 	String is curFnErrPushedSlot: '';
 	Boolean is curFnUsesDefer: false;
@@ -320,6 +323,181 @@ Class is IrBuilder{
 			[Primitive:VOID, Primitive:ANY, Primitive:INT, Primitive:INT8, Primitive:INT16, Primitive:INT32, Primitive:INT128, Primitive:ISIZE, Primitive:FLOAT, Primitive:FLOAT32, Primitive:BOOLEAN, Primitive:BYTE, Primitive:UINT8, Primitive:UINT16, Primitive:UINT32, Primitive:UINT64, Primitive:UINT128, Primitive:USIZE, Primitive:RUNE, Primitive:RAWPTR]: { false },
 			else: { true }
 		]);
+	}
+
+	## Registers the canonical `%struct.SpecUnion` runtime struct and its ARC destroy/visit
+	## helpers once on demand. Preserves the active function/block builder cursor.
+	Function is ensureSpecUnionStruct(){
+		if({ :mod:findStruct(name: 'SpecUnion'):name != '' }, { return; });
+		local IrStruct is uSt: IrStruct:init(name: 'SpecUnion');
+		:mod:addStruct(s: uSt);
+		uSt:addField(name: '_type_name', ty: IrType:Ptr);
+		uSt:addField(name: '_vtable', ty: IrType:Ptr);
+		uSt:addField(name: 'tag', ty: IrType:I64);
+		uSt:addField(name: 'ival', ty: IrType:I64);
+		uSt:addField(name: 'fval', ty: IrType:F64);
+		uSt:addField(name: 'obj', ty: IrType:Ptr);
+		uSt:fieldIsArc:set(index: 5, item: true);
+		uSt:destroyFn: 'SpecUnion__destroy';
+		uSt:visitFn: 'SpecUnion__visit';
+
+		local IrFunction is savedFn: :curFn;
+		local IrBlock is savedBlk: :curBlk;
+		local Boolean is savedTerm: :blkTerminated;
+		local Int is savedTmp: :tmpCounter;
+		local Int is savedLbl: :lblCounter;
+		local String is savedPool: :curPoolMark;
+
+		local ClassInfo is emptyCls: ClassInfo(name: 'SpecUnion', baseClass: '', members: []);
+		:buildDestroyHelper(st: uSt, cls: emptyCls, sname: 'SpecUnion', destroyFn: 'SpecUnion__destroy');
+		:buildVisitHelper(st: uSt, cls: emptyCls, sname: 'SpecUnion', visitFn: 'SpecUnion__visit');
+		:mod:addVisitEntry(destroyFn: 'SpecUnion__destroy', visitFn: 'SpecUnion__visit');
+
+		:curFn: savedFn;
+		:curBlk: savedBlk;
+		:blkTerminated: savedTerm;
+		:tmpCounter: savedTmp;
+		:lblCounter: savedLbl;
+		:curPoolMark: savedPool;
+	}
+
+	## Resolves the 0-based tag index of [srcSem] inside union [targetSem], supporting
+	## exact match, subclass match, and Int -> Float widening.
+	Function of Int is resolveUnionTag(SemType is srcSem, SemType is targetSem){
+		local Int is exact: targetSem:unionMemberIndex(member: srcSem);
+		if({ exact >= 0 }, { return exact; });
+		local [SemType] is mems: targetSem:unionMembers();
+		local String is sBase: srcSem:baseName();
+		local Int is i: 0;
+		while({ i < mems:length() }, {
+			local SemType is m: mems:get(index: i);
+			local String is mBase: m:baseName();
+			if({ mBase == sBase || (sBase == 'Int' && mBase == 'Float') }, {
+				return i;
+			});
+			i++;
+		});
+		return 0;
+	}
+
+	## Packs [val] (of type [srcSem] / [valTy]) into a `%struct.SpecUnion` when [targetSem]
+	## is a union type; returns [val] unchanged if [targetSem] is not a union or already matches.
+	Function of String is emitPackUnionIfNeeded(String is val, IrType is valTy, SemType is srcSem, SemType is targetSem){
+		if({ !targetSem:isUnion() }, { return val; });
+		if({ srcSem:isEmpty() || srcSem:isAny() }, { return val; });
+		if({ srcSem:isUnion() && srcSem:equals(other: targetSem) }, { return val; });
+		:ensureSpecUnionStruct();
+
+		if({ srcSem:isUnion() }, {
+			# Sub-union widening: allocate new SpecUnion, copy payload, remap tag.
+			local String is newU: :nextTmp();
+			:emit(inst: IrInst:AllocObj(dst: newU, structName: 'SpecUnion', destroyFn: '@SpecUnion__destroy'));
+			local String is oldTagPtr: :nextTmp();
+			:emit(inst: IrInst:FieldPtr(dst: oldTagPtr, objPtr: val, structName: 'SpecUnion', fieldIndex: 2));
+			local String is oldTag: :nextTmp();
+			:emit(inst: IrInst:Load(dst: oldTag, slot: oldTagPtr, ty: IrType:I64));
+			local String is oldIPtr: :nextTmp();
+			:emit(inst: IrInst:FieldPtr(dst: oldIPtr, objPtr: val, structName: 'SpecUnion', fieldIndex: 3));
+			local String is oldI: :nextTmp();
+			:emit(inst: IrInst:Load(dst: oldI, slot: oldIPtr, ty: IrType:I64));
+			local String is oldFPtr: :nextTmp();
+			:emit(inst: IrInst:FieldPtr(dst: oldFPtr, objPtr: val, structName: 'SpecUnion', fieldIndex: 4));
+			local String is oldF: :nextTmp();
+			:emit(inst: IrInst:Load(dst: oldF, slot: oldFPtr, ty: IrType:F64));
+			local String is oldOPtr: :nextTmp();
+			:emit(inst: IrInst:FieldPtr(dst: oldOPtr, objPtr: val, structName: 'SpecUnion', fieldIndex: 5));
+			local String is oldO: :nextTmp();
+			:emit(inst: IrInst:Load(dst: oldO, slot: oldOPtr, ty: IrType:Ptr));
+
+			local String is newIPtr: :nextTmp();
+			:emit(inst: IrInst:FieldPtr(dst: newIPtr, objPtr: newU, structName: 'SpecUnion', fieldIndex: 3));
+			:emit(inst: IrInst:Store(slot: newIPtr, val: oldI, ty: IrType:I64));
+			local String is newFPtr: :nextTmp();
+			:emit(inst: IrInst:FieldPtr(dst: newFPtr, objPtr: newU, structName: 'SpecUnion', fieldIndex: 4));
+			:emit(inst: IrInst:Store(slot: newFPtr, val: oldF, ty: IrType:F64));
+			:emit(inst: IrInst:Retain(val: oldO));
+			local String is newOPtr: :nextTmp();
+			:emit(inst: IrInst:FieldPtr(dst: newOPtr, objPtr: newU, structName: 'SpecUnion', fieldIndex: 5));
+			:emit(inst: IrInst:Store(slot: newOPtr, val: oldO, ty: IrType:Ptr));
+
+			local String is mappedSlot: :nextTmp();
+			:emit(inst: IrInst:Alloca(slot: mappedSlot, ty: IrType:I64));
+			:emit(inst: IrInst:Store(slot: mappedSlot, val: oldTag, ty: IrType:I64));
+			local [SemType] is srcMems: srcSem:unionMembers();
+			times(count: srcMems:length(), worker: local Function(Int is si){
+				local Int is dstIdx: :resolveUnionTag(srcSem: srcMems:get(index: si), targetSem: targetSem);
+				local String is siConst: :nextTmp();
+				:emit(inst: IrInst:ConstInt(dst: siConst, value: si));
+				local String is eqTag: :nextTmp();
+				:emit(inst: IrInst:Cmp(dst: eqTag, op: '==', lhs: oldTag, rhs: siConst, ty: IrType:I64));
+				local String is setLbl: :nextLabel(prefix: 'uw_set');
+				local String is nxtLbl: :nextLabel(prefix: 'uw_nxt');
+				:terminate(inst: IrInst:CondBr(cond: eqTag, thenLabel: setLbl, elseLabel: nxtLbl));
+				local IrBlock is setBlk: :curFn:addBlock(label: setLbl);
+				:switchBlock(blk: setBlk);
+				local String is dstConst: :nextTmp();
+				:emit(inst: IrInst:ConstInt(dst: dstConst, value: dstIdx));
+				:emit(inst: IrInst:Store(slot: mappedSlot, val: dstConst, ty: IrType:I64));
+				:terminate(inst: IrInst:Br(target: nxtLbl));
+				local IrBlock is nxtBlk: :curFn:addBlock(label: nxtLbl);
+				:switchBlock(blk: nxtBlk);
+			});
+			local String is mappedTag: :nextTmp();
+			:emit(inst: IrInst:Load(dst: mappedTag, slot: mappedSlot, ty: IrType:I64));
+			local String is newTagPtr: :nextTmp();
+			:emit(inst: IrInst:FieldPtr(dst: newTagPtr, objPtr: newU, structName: 'SpecUnion', fieldIndex: 2));
+			:emit(inst: IrInst:Store(slot: newTagPtr, val: mappedTag, ty: IrType:I64));
+			:emitClaimPool(val: newU);
+			return newU;
+		});
+
+		local Int is tagIdx: :resolveUnionTag(srcSem: srcSem, targetSem: targetSem);
+		local [SemType] is mems: targetSem:unionMembers();
+		local SemType is memSem: mems:get(index: tagIdx);
+		local IrType is memTy: :irTypeForSem(st: memSem);
+
+		local String is uObj: :nextTmp();
+		:emit(inst: IrInst:AllocObj(dst: uObj, structName: 'SpecUnion', destroyFn: '@SpecUnion__destroy'));
+		local String is tagConst: :nextTmp();
+		:emit(inst: IrInst:ConstInt(dst: tagConst, value: tagIdx));
+		local String is tagPtr: :nextTmp();
+		:emit(inst: IrInst:FieldPtr(dst: tagPtr, objPtr: uObj, structName: 'SpecUnion', fieldIndex: 2));
+		:emit(inst: IrInst:Store(slot: tagPtr, val: tagConst, ty: IrType:I64));
+
+		local String is zeroI: :nextTmp();
+		:emit(inst: IrInst:ConstInt(dst: zeroI, value: 0));
+		local String is zeroF: :nextTmp();
+		:emit(inst: IrInst:ConstFloat(dst: zeroF, text: '0.0'));
+		local String is iPtr: :nextTmp();
+		:emit(inst: IrInst:FieldPtr(dst: iPtr, objPtr: uObj, structName: 'SpecUnion', fieldIndex: 3));
+		local String is fPtr: :nextTmp();
+		:emit(inst: IrInst:FieldPtr(dst: fPtr, objPtr: uObj, structName: 'SpecUnion', fieldIndex: 4));
+		local String is oPtr: :nextTmp();
+		:emit(inst: IrInst:FieldPtr(dst: oPtr, objPtr: uObj, structName: 'SpecUnion', fieldIndex: 5));
+
+		if({ memTy == IrType:Ptr }, {
+			local String is pval: :castIfNeeded(val: val, fromTy: valTy, toTy: IrType:Ptr);
+			if({ :isArcTypeSem(st: memSem) && pval != '' && pval != 'null' }, {
+				:emit(inst: IrInst:Retain(val: pval));
+			});
+			:emit(inst: IrInst:Store(slot: iPtr, val: zeroI, ty: IrType:I64));
+			:emit(inst: IrInst:Store(slot: fPtr, val: zeroF, ty: IrType:F64));
+			:emit(inst: IrInst:Store(slot: oPtr, val: pval, ty: IrType:Ptr));
+		}, {
+			if({ memTy == IrType:F64 || memTy == IrType:F32 }, {
+				local String is fv: :castIfNeeded(val: val, fromTy: valTy, toTy: IrType:F64);
+				:emit(inst: IrInst:Store(slot: iPtr, val: zeroI, ty: IrType:I64));
+				:emit(inst: IrInst:Store(slot: fPtr, val: fv, ty: IrType:F64));
+				:emit(inst: IrInst:Store(slot: oPtr, val: 'null', ty: IrType:Ptr));
+			}, {
+				local String is iv: :castIfNeeded(val: val, fromTy: valTy, toTy: IrType:I64);
+				:emit(inst: IrInst:Store(slot: iPtr, val: iv, ty: IrType:I64));
+				:emit(inst: IrInst:Store(slot: fPtr, val: zeroF, ty: IrType:F64));
+				:emit(inst: IrInst:Store(slot: oPtr, val: 'null', ty: IrType:Ptr));
+			});
+		});
+		:emitClaimPool(val: uObj);
+		return uObj;
 	}
 
 	Function of Boolean is isUnsignedSpecType(String is specType){
@@ -806,6 +984,9 @@ Class is IrBuilder{
 				});
 				local Int is fIdx: st:addFieldArc(name: m:name, ty: fty, isArc: fIsArc);
 				:fieldSpecTypes:set(key: st:name . ':' . m:name, value: m:memberType:name);
+				if({ m:memberType:isUnion() }, {
+					:fieldSemTypes:set(key: st:name . ':' . m:name, value: SemTypes:fromAstType(t: m:memberType));
+				});
 				if({ !m:name:startsWith(prefix: '_import_') }, {
 					local Int is fflags: 0;
 					if({ fIsArc }, { fflags: fflags + 1; });
@@ -2349,6 +2530,10 @@ Class is IrBuilder{
 					:expectedMapKeyType: prevMapK;
 					:expectedMapValType: prevMapV;
 					local IrType is vty: :irTypeForSem(st: m:initExpr:getSemType());
+					if({ m:memberType:isUnion() }, {
+						val: :emitPackUnionIfNeeded(val: val, valTy: vty, srcSem: m:initExpr:getSemType(), targetSem: SemTypes:fromAstType(t: m:memberType));
+						vty: IrType:Ptr;
+					});
 					val: :castIfNeeded(val: val, fromTy: vty, toTy: fty);
 					if({ m:hasModifier(kw: Keyword:MERGE) && seen:has(key: m:name) }, {
 						local String is oldF: :nextTmp();
@@ -2542,7 +2727,10 @@ Class is IrBuilder{
 		:boxedLocals: Map:init();
 		:capturedNames: Map:init();
 		:ownedSlots: [];
-		:curFnRetIsArc: :isArcTypeNode(t: :methodReturnTypeNode(mt: m:memberType));
+		local Type is retTypeNodeM: :methodReturnTypeNode(mt: m:memberType);
+		:curFnRetIsArc: :isArcTypeNode(t: retTypeNodeM);
+		:curFnRetSem: SemTypes:fromAstType(t: retTypeNodeM);
+		:localSemTypes: Map:init();
 		:emitPoolEnter();
 
 		local String is valGlob: '@.held_val.' . sname . '.' . m:name;
@@ -4285,7 +4473,10 @@ Class is IrBuilder{
 		});
 		:collectDeclNamesInStmts(stmts: m:body, decls: decls);
 		:collectAllAnonCapturesInStmts(stmts: m:body, decls: decls, out: :capturedNames);
-		:curFnRetIsArc: :isArcTypeNode(t: :methodReturnTypeNode(mt: m:memberType));
+		local Type is retTypeNodeM: :methodReturnTypeNode(mt: m:memberType);
+		:curFnRetIsArc: :isArcTypeNode(t: retTypeNodeM);
+		:curFnRetSem: SemTypes:fromAstType(t: retTypeNodeM);
+		:localSemTypes: Map:init();
 		:curFnErrHandlerCallee: '';
 		:curFnErrPushedSlot: '';
 		:emitPoolEnter();
@@ -4324,6 +4515,9 @@ Class is IrBuilder{
 			:localTypes:set(key: p:name, value: pty);
 			:localIsArc:set(key: p:name, value: pArc);
 			:localSpecTypes:set(key: p:name, value: p:paramType:name);
+			if({ p:paramType:isUnion() }, {
+				:localSemTypes:set(key: p:name, value: SemTypes:fromAstType(t: p:paramType));
+			});
 			if({ :capturedNames:has(key: p:name) }, {
 				:boxedLocals:set(key: p:name, value: true);
 				:emit(inst: IrInst:Alloca(slot: slot, ty: IrType:Ptr));
@@ -4926,6 +5120,12 @@ Class is IrBuilder{
 						:expectedMapKeyType: prevMapK;
 						:expectedMapValType: prevMapV;
 						local IrType is initTy: :irTypeForSem(st: initExpr:getSemType());
+						if({ varType:isUnion() }, {
+							local SemType is varUnionSem: SemTypes:fromAstType(t: varType);
+							:localSemTypes:set(key: varName, value: varUnionSem);
+							val: :emitPackUnionIfNeeded(val: val, valTy: initTy, srcSem: initExpr:getSemType(), targetSem: varUnionSem);
+							initTy: IrType:Ptr;
+						});
 						val: :castIfNeeded(val: val, fromTy: initTy, toTy: vty);
 						if({ val == '' }, {
 							if({ vty == IrType:Ptr }, {
@@ -4956,6 +5156,9 @@ Class is IrBuilder{
 					});
 				}, {
 					local String is defVal: :emitDefaultVal(ty: vty);
+					if({ varType:isUnion() }, {
+						:localSemTypes:set(key: varName, value: SemTypes:fromAstType(t: varType));
+					});
 					local String is varBase: :specBaseMap:get(key: varType:name, default: '');
 					local Type is listElemNode: varType:elemType();
 					if({ listElemNode:name == '' && varBase == 'List' && :specClassArgsMap:has(key: varType:name) }, {
@@ -5007,7 +5210,16 @@ Class is IrBuilder{
 						if({ :localSlots:has(key: name) }, {
 							local IrType is ty: :localTypes:get(key: name, default: IrType:I64);
 							local Boolean is isArc: :localIsArc:get(key: name, default: false);
-							local String is cval: :castIfNeeded(val: val, fromTy: valTy, toTy: ty);
+							local String is cval: val;
+							local IrType is cvalTy: valTy;
+							if({ :localSemTypes:has(key: name) }, {
+								local SemType is locU: :localSemTypes:get(key: name, default: SemTypes:EMPTY);
+								if({ locU:isUnion() }, {
+									cval: :emitPackUnionIfNeeded(val: cval, valTy: cvalTy, srcSem: assignValue:getSemType(), targetSem: locU);
+									cvalTy: IrType:Ptr;
+								});
+							});
+							cval: :castIfNeeded(val: cval, fromTy: cvalTy, toTy: ty);
 							local Boolean is isStrLitAsgn: false;
 							match(on: assignValue, when: [
 								Expression:StringLit: local Function(String is _sv){ isStrLitAsgn: true; }
@@ -5057,7 +5269,17 @@ Class is IrBuilder{
 										local String is selfObj: :emitLoadLocal(name: ':', ty: IrType:Ptr);
 										local IrType is sfty: selfSt:fieldTypes:get(index: sfidx);
 										local Boolean is sfIsArc: selfSt:fieldIsArc:get(index: sfidx);
-										local String is scval: :castIfNeeded(val: val, fromTy: valTy, toTy: sfty);
+										local String is scval: val;
+										local IrType is scvalTy: valTy;
+										local String is sfKey: :currentClass . ':' . name;
+										if({ :fieldSemTypes:has(key: sfKey) }, {
+											local SemType is sfU: :fieldSemTypes:get(key: sfKey, default: SemTypes:EMPTY);
+											if({ sfU:isUnion() }, {
+												scval: :emitPackUnionIfNeeded(val: scval, valTy: scvalTy, srcSem: assignValue:getSemType(), targetSem: sfU);
+												scvalTy: IrType:Ptr;
+											});
+										});
+										scval: :castIfNeeded(val: scval, fromTy: scvalTy, toTy: sfty);
 										local String is sptr: :nextTmp();
 										:emit(inst: IrInst:FieldPtr(dst: sptr, objPtr: selfObj, structName: :currentClass, fieldIndex: sfidx));
 										if({ sfIsArc }, {
@@ -5085,7 +5307,17 @@ Class is IrBuilder{
 						if({ fidx >= 0 }, {
 							local IrType is fty: st:fieldTypes:get(index: fidx);
 							local Boolean is fIsArc: st:fieldIsArc:get(index: fidx);
-							local String is cval: :castIfNeeded(val: val, fromTy: valTy, toTy: fty);
+							local String is cval: val;
+							local IrType is cvalTy: valTy;
+							local String is faKey: sname . ':' . fieldName;
+							if({ :fieldSemTypes:has(key: faKey) }, {
+								local SemType is faU: :fieldSemTypes:get(key: faKey, default: SemTypes:EMPTY);
+								if({ faU:isUnion() }, {
+									cval: :emitPackUnionIfNeeded(val: cval, valTy: cvalTy, srcSem: assignValue:getSemType(), targetSem: faU);
+									cvalTy: IrType:Ptr;
+								});
+							});
+							cval: :castIfNeeded(val: cval, fromTy: cvalTy, toTy: fty);
 							local String is ptr: :nextTmp();
 							:emit(inst: IrInst:FieldPtr(dst: ptr, objPtr: obj, structName: sname, fieldIndex: fidx));
 							if({ fIsArc }, {
@@ -5134,7 +5366,17 @@ Class is IrBuilder{
 									local IrStruct is st: :mod:findStruct(name: sname);
 									local IrType is fty: st:fieldTypes:get(index: fidx);
 									local Boolean is fIsArc: st:fieldIsArc:get(index: fidx);
-									local String is cval: :castIfNeeded(val: val, fromTy: valTy, toTy: fty);
+									local String is cval: val;
+									local IrType is cvalTy: valTy;
+									local String is pfKey: sname . ':' . segments:get(index: segments:length() - 1);
+									if({ :fieldSemTypes:has(key: pfKey) }, {
+										local SemType is pfU: :fieldSemTypes:get(key: pfKey, default: SemTypes:EMPTY);
+										if({ pfU:isUnion() }, {
+											cval: :emitPackUnionIfNeeded(val: cval, valTy: cvalTy, srcSem: assignValue:getSemType(), targetSem: pfU);
+											cvalTy: IrType:Ptr;
+										});
+									});
+									cval: :castIfNeeded(val: cval, fromTy: cvalTy, toTy: fty);
 									local String is ptr: :nextTmp();
 									:emit(inst: IrInst:FieldPtr(dst: ptr, objPtr: obj, structName: sname, fieldIndex: fidx));
 									if({ fIsArc }, {
@@ -5187,6 +5429,10 @@ Class is IrBuilder{
 				if({ hasReturnExpr && :curFn:retType != IrType:Void }, {
 					local String is val: :lowerExpr(expr: returnExpr);
 					local IrType is valTy: :irTypeForSem(st: returnExpr:getSemType());
+					if({ :curFnRetSem:isUnion() }, {
+						val: :emitPackUnionIfNeeded(val: val, valTy: valTy, srcSem: returnExpr:getSemType(), targetSem: :curFnRetSem);
+						valTy: IrType:Ptr;
+					});
 					val: :castIfNeeded(val: val, fromTy: valTy, toTy: :curFn:retType);
 					if({ val == '' }, {
 						if({ :curFn:retType == IrType:Ptr }, {
@@ -6005,6 +6251,7 @@ Class is IrBuilder{
 					local String is lEkV: :nextTmp();
 					:emit(inst: IrInst:ConstInt(dst: lEkV, value: lEk));
 					:emit(inst: IrInst:IrCall(dst: '', hasDst: false, retType: IrType:Void, callee: listStruct . '_init', argTypes: [IrType:Ptr, IrType:I1, IrType:I64], args: [arr, lBmV, lEkV]));
+					local SemType is listElemU: if({ lElemFromSpec }, { SemTypes:fromAstType(t: lElemNode) }, { lElemSem });
 					times(count: items:length(), worker: local Function(Int is li){
 						local Expression is lit: items:get(index: li);
 						local String is liv: :lowerExpr(expr: lit);
@@ -6012,6 +6259,10 @@ Class is IrBuilder{
 						if({ lity == IrType:Void }, {
 							:addError(msg: 'Cannot store Void expression in List literal.');
 						}, {
+							if({ listElemU:isUnion() }, {
+								liv: :emitPackUnionIfNeeded(val: liv, valTy: lity, srcSem: lit:getSemType(), targetSem: listElemU);
+								lity: IrType:Ptr;
+							});
 							local String is lArg: :castIfNeeded(val: liv, fromTy: lity, toTy: lElemIrTy);
 							:emit(inst: IrInst:IrCall(dst: '', hasDst: false, retType: IrType:Void, callee: listStruct . '_push', argTypes: [IrType:Ptr, lElemIrTy], args: [arr, lArg]));
 						});
@@ -6061,10 +6312,15 @@ Class is IrBuilder{
 				local String is ekV: :nextTmp();
 				:emit(inst: IrInst:ConstInt(dst: ekV, value: ekInt));
 				:emit(inst: IrInst:IrCall(dst: '', hasDst: false, retType: IrType:Void, callee: arrStruct . '_init', argTypes: [IrType:Ptr, IrType:I64], args: [arr, ekV]));
+				local SemType is arrElemU: rtSem:elemType();
 				times(count: items:length(), worker: local Function(Int is ii){
 					local Expression is it: items:get(index: ii);
 					local String is iv: :lowerExpr(expr: it);
 					local IrType is ity: :irTypeForSem(st: it:getSemType());
+					if({ arrElemU:isUnion() }, {
+						iv: :emitPackUnionIfNeeded(val: iv, valTy: ity, srcSem: it:getSemType(), targetSem: arrElemU);
+						ity: IrType:Ptr;
+					});
 					local String is ip: iv;
 					if({ ity == IrType:Void }, {
 						:addError(msg: 'Cannot store Void expression in Array literal.');
@@ -6452,6 +6708,9 @@ Class is IrBuilder{
 			:localTypes:set(key: p:name, value: pty);
 			:localIsArc:set(key: p:name, value: pArc);
 			:localSpecTypes:set(key: p:name, value: p:paramType:name);
+			if({ p:paramType:isUnion() }, {
+				:localSemTypes:set(key: p:name, value: SemTypes:fromAstType(t: p:paramType));
+			});
 			if({ :capturedNames:has(key: p:name) }, {
 				:boxedLocals:set(key: p:name, value: true);
 				:emit(inst: IrInst:Alloca(slot: slot, ty: IrType:Ptr));
@@ -7376,6 +7635,10 @@ Class is IrBuilder{
 					]);
 				});
 				aval: :lowerExpr(expr: av);
+				if({ p:paramType:isUnion() }, {
+					aval: :emitPackUnionIfNeeded(val: aval, valTy: aty, srcSem: av:getSemType(), targetSem: SemTypes:fromAstType(t: p:paramType));
+					aty: IrType:Ptr;
+				});
 			}, {
 				if({ p:hasDefault }, {
 					:currentCallExpr: callExprForDefaults;
@@ -7393,6 +7656,10 @@ Class is IrBuilder{
 						]);
 					});
 					aval: :lowerExpr(expr: p:defaultExpr);
+					if({ p:paramType:isUnion() }, {
+						aval: :emitPackUnionIfNeeded(val: aval, valTy: aty, srcSem: p:defaultExpr:getSemType(), targetSem: SemTypes:fromAstType(t: p:paramType));
+						aty: IrType:Ptr;
+					});
 				}, {
 					if({ pty == IrType:Ptr && p:paramType:name != 'Function' }, {
 						:addError(msg: 'Missing required pointer argument \'' . p:name . '\'.');

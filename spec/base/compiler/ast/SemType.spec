@@ -34,6 +34,7 @@ Enum is SemType {
 	MapOf(SemType is key, SemType is val),
 	FnOf(SemType is ret),
 	Named([String] is path, [SemType] is params),
+	UnionOf([SemType] is members),
 
 	## True when this type is unset/empty.
 	Function of Boolean is isEmpty(){
@@ -162,6 +163,35 @@ Enum is SemType {
 		]);
 	}
 
+	## True when this type is a union (`A | B`).
+	Function of Boolean is isUnion(){
+		return match(on: :, when: [
+			SemType:UnionOf: local Function of Boolean([SemType] is members){ return true; },
+			else: { false }
+		]);
+	}
+
+	## Returns the canonical member list for a UnionOf type, or an empty list otherwise.
+	Function of [SemType] is unionMembers(){
+		return match(on: :, when: [
+			SemType:UnionOf: local Function of [SemType]([SemType] is members){ return members; },
+			else: { [] }
+		]);
+	}
+
+	## Returns the 0-based tag index of [member] inside this union, or -1 if absent.
+	Function of Int is unionMemberIndex(SemType is member){
+		local [SemType] is mems: :unionMembers();
+		local Int is i: 0;
+		while({ i < mems:length() }, {
+			if({ mems:get(index: i):equals(other: member) }, {
+				return i;
+			});
+			i++;
+		});
+		return -1;
+	}
+
 	## True when this type carries generic arguments.
 	Function of Boolean is isGeneric(){
 		return match(on: :, when: [
@@ -192,7 +222,8 @@ Enum is SemType {
 					out: out . ':' . path:get(index: i);
 				});
 				return out;
-			}
+			},
+			SemType:UnionOf: local Function of String([SemType] is members){ return '|'; }
 		]);
 	}
 
@@ -361,6 +392,20 @@ Enum is SemType {
 					},
 					else: { false }
 				]);
+			},
+			SemType:UnionOf: local Function of Boolean([SemType] is members){
+				return match(on: other, when: [
+					SemType:UnionOf: local Function of Boolean([SemType] is omembers){
+						if({ members:length() != omembers:length() }, { return false; });
+						local Int is i: 0;
+						while({ i < members:length() }, {
+							if({ !members:get(index: i):equals(other: omembers:get(index: i)) }, { return false; });
+							i++;
+						});
+						return true;
+					},
+					else: { false }
+				]);
 			}
 		]);
 	}
@@ -415,6 +460,18 @@ Enum is SemType {
 				});
 				if({ !changed }, { return :; });
 				return SemType:Named(path: path, params: newParams);
+			},
+			SemType:UnionOf: local Function of SemType([SemType] is members){
+				local [SemType] is newMems: [];
+				local Boolean is changed: false;
+				times(count: members:length(), worker: local Function(Int is i){
+					local SemType is m: members:get(index: i);
+					local SemType is nm: m:substitute(subst: subst);
+					if({ !nm:equals(other: m) }, { changed: true; });
+					newMems:push(item: nm);
+				});
+				if({ !changed }, { return :; });
+				return SemType:UnionOf(members: newMems);
 			}
 		]);
 	}
@@ -527,6 +584,14 @@ Enum is SemType {
 					out: out . ':' . p:toKey();
 				});
 				return out:intern();
+			},
+			SemType:UnionOf: local Function of String([SemType] is members){
+				local String is out: '';
+				times(count: members:length(), worker: local Function(Int is i){
+					if({ i > 0 }, { out: out . '|'; });
+					out: out . members:get(index: i):toKey();
+				});
+				return out:intern();
 			}
 		]);
 	}
@@ -563,6 +628,14 @@ Enum is SemType {
 					out: out . ' ' . Keyword:TO:value() . ' ' . params:get(index: i):toDisplayString();
 				});
 				return out;
+			},
+			SemType:UnionOf: local Function of String([SemType] is members){
+				local String is out: '';
+				times(count: members:length(), worker: local Function(Int is i){
+					if({ i > 0 }, { out: out . ' | '; });
+					out: out . members:get(index: i):toDisplayString();
+				});
+				return out;
 			}
 		]);
 	}
@@ -597,6 +670,13 @@ Enum is SemType {
 					ps:push(item: params:get(index: i):toAstType());
 				});
 				return Type:withParams(name: base, params: ps);
+			},
+			SemType:UnionOf: local Function of Type([SemType] is members){
+				local [Type] is ms: [];
+				times(count: members:length(), worker: local Function(Int is i){
+					ms:push(item: members:get(index: i):toAstType());
+				});
+				return Type:withParams(name: '|', params: ms);
 			}
 		]);
 	}

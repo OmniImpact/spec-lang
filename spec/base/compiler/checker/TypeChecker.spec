@@ -291,6 +291,9 @@ Class is TypeChecker{
 	## @return: Type name string.
 	Function of String is formatTypeString(Type is t){
 		local String is baseName: t:name;
+		if({ baseName == '|' }, {
+			return :semTypeFromAst(t: t):toKey();
+		});
 		if({ Primitive:of(baseName) == Primitive:FUNCTION }, {
 			if({ t:params:length() > 0 }, {
 				local Type is ret: if({ t:params:length() >= 2 }, { t:params:get(index: 1) }, { t:params:get(index: 0) });
@@ -336,6 +339,19 @@ Class is TypeChecker{
 		if({ !cached:isEmpty() }, {
 			return cached;
 		});
+		if({ s:contains(needle: '|') && !s:startsWith(prefix: 'Array:') && !s:startsWith(prefix: 'List:') && !s:startsWith(prefix: 'Map:') && !s:startsWith(prefix: 'Function:') }, {
+			local Array of String is uparts: s:split(delimiter: '|');
+			local [SemType] is umems: [];
+			times(count: uparts:length(), worker: local Function(Int is ui){
+				local String is part: uparts:get(index: ui, default: ''):trim();
+				if({ part != '' }, {
+					umems:push(item: :parseSemType(s: part));
+				});
+			});
+			local SemType is uSem: SemTypes:unionOf(members: umems);
+			:semTypeCache:set(key: s, value: uSem);
+			return uSem;
+		});
 		if({ !s:contains(needle: ':') && !s:contains(needle: ' of ') }, {
 			local SemType is simpleS: SemTypes:named(name: s);
 			:semTypeCache:set(key: s, value: simpleS);
@@ -360,6 +376,13 @@ Class is TypeChecker{
 	## for 0-param types so repeated class names share one arena node.
 	Function of SemType is semTypeFromAst(Type is t){
 		if({ t:name == '' }, { return SemTypes:EMPTY; });
+		if({ t:name == '|' }, {
+			local [SemType] is umems: [];
+			times(count: t:params:length(), worker: local Function(Int is i){
+				umems:push(item: :semTypeFromAst(t: t:params:get(index: i)));
+			});
+			return SemTypes:unionOf(members: umems);
+		});
 		if({ t:params:length() == 0 }, {
 			return :parseSemType(s: t:name);
 		});
@@ -400,7 +423,11 @@ Class is TypeChecker{
 				});
 				stack:push(item: SemTypes:namedWithParams(name: seg, params: tArgs));
 			}, {
-				stack:push(item: SemTypes:named(name: seg));
+				if({ seg:contains(needle: '|') }, {
+					stack:push(item: :parseSemType(s: seg));
+				}, {
+					stack:push(item: SemTypes:named(name: seg));
+				});
 			});
 		});
 		if({ stack:length() == 0 }, {
@@ -1087,6 +1114,29 @@ Class is TypeChecker{
 		if({ targetSem:equals(other: sourceSem) }, {
 			return true;
 		});
+		if({ sourceSem:isUnion() }, {
+			local [SemType] is smems: sourceSem:unionMembers();
+			local Boolean is allOk: smems:length() > 0;
+			local Int is si: 0;
+			while({ allOk && si < smems:length() }, {
+				if({ !:isAssignableSem(targetSem: targetSem, sourceSem: smems:get(index: si)) }, {
+					allOk: false;
+				});
+				si++;
+			});
+			return allOk;
+		});
+		if({ targetSem:isUnion() }, {
+			local [SemType] is tmems: targetSem:unionMembers();
+			local Int is ti: 0;
+			while({ ti < tmems:length() }, {
+				if({ :isAssignableSem(targetSem: tmems:get(index: ti), sourceSem: sourceSem) }, {
+					return true;
+				});
+				ti++;
+			});
+			return false;
+		});
 		local String is tBase: targetSem:baseName();
 		local String is sBase: sourceSem:baseName();
 		if({ tBase == 'Float' && sBase == Primitive:INT:value() }, {
@@ -1349,8 +1399,177 @@ Class is TypeChecker{
 		return '';
 	}
 
+	Function of String is checkUnionMatchArms(SemType is subjSem, Expression is arms, String is expected, Expression is defaultArm, Boolean is hasDefault){
+		local [SemType] is members: subjSem:unionMembers();
+		local Array of String is covered: Array();
+		local Boolean is hasElse: false;
+		local Boolean is anyValue: false;
+		local Boolean is anyVoid: false;
+		local String is resT: '';
+		local Boolean is bad: false;
+		local [Expression] is armKeys: [];
+		local [Expression] is armVals: [];
+		match(on: arms, when: [
+			Expression:MapLit: local Function([Expression] is keys, [Expression] is values){
+				armKeys: keys;
+				armVals: values;
+			},
+			else: {}
+		]);
+		local Int is ki: 0;
+		repeat(count: armKeys:length(), worker: {
+			local Expression is key: armKeys:get(index: ki);
+			local Expression is val: armVals:get(index: ki);
+			ki: ki + 1;
+			local Boolean is keyIsElse: match(on: key, when: [
+				Expression:Ident: local Function of Boolean(String is name){ return name == 'else'; },
+				else: { false }
+			]);
+			if({ hasElse && !keyIsElse }, {
+				:addError(line: :currentLine, msg: 'Match arms after else are unreachable; move else last.');
+				bad: true;
+			});
+			local SemType is matchedMem: SemTypes:EMPTY;
+			if({ keyIsElse }, {
+				if({ hasElse }, {
+					:addError(line: :currentLine, msg: 'Duplicate else arm in the match table.');
+				});
+				hasElse: true;
+			}, {
+				local String is keyTypeName: match(on: key, when: [
+					Expression:Ident: local Function of String(String is name){ return name; },
+					Expression:Path: local Function of String([String] is segments){
+						local String is joined: '';
+						times(count: segments:length(), worker: local Function(Int is si){
+							if({ si > 0 }, { joined: joined . ':'; });
+							joined: joined . segments:get(index: si);
+						});
+						return joined;
+					},
+					else: { '' }
+				]);
+				local Int is foundIdx: -1;
+				local Int is mi: 0;
+				while({ foundIdx < 0 && mi < members:length() }, {
+					local SemType is m: members:get(index: mi);
+					if({ m:baseName() == keyTypeName || m:toKey() == keyTypeName || m:leafName() == keyTypeName }, {
+						foundIdx: mi;
+						matchedMem: m;
+					});
+					mi++;
+				});
+				if({ foundIdx < 0 }, {
+					:addError(line: :currentLine, msg: 'Type \'' . keyTypeName . '\' is not a member of union \'' . subjSem:toDisplayString() . '\'.');
+					bad: true;
+				}, {
+					local String is covKey: matchedMem:toKey();
+					if({ covered:indexOf(search: covKey, default: -1) >= 0 }, {
+						:addError(line: :currentLine, msg: 'Duplicate match arm for union member \'' . matchedMem:toDisplayString() . '\'.');
+						bad: true;
+					}, {
+						covered:add(item: covKey);
+					});
+					match(on: val, when: [
+						Expression:AnonFn: local Function(Type is _rt, [Parameter] is params, [Statement] is _bd){
+							if({ params:length() > 1 }, {
+								:addError(line: :currentLine, msg: 'Union match arm for \'' . matchedMem:toDisplayString() . '\' expects at most 1 parameter, got ' . (params:length() as String) . '.');
+								bad: true;
+							});
+							if({ params:length() == 1 }, {
+								local Parameter is bp: params:get(index: 0);
+								if({ bp:paramType:name == '' || bp:paramType:name == Primitive:ANY:value() }, {
+									bp:paramType: matchedMem:toAstType();
+								}, {
+									local SemType is bpSem: :semTypeFromAst(t: bp:paramType);
+									if({ !:isAssignableSem(targetSem: bpSem, sourceSem: matchedMem) }, {
+										:addError(line: :currentLine, msg: 'Union match arm parameter \'' . bp:name . '\' has type \'' . bpSem:toDisplayString() . '\', expected \'' . matchedMem:toDisplayString() . '\'.');
+										bad: true;
+									});
+								});
+							});
+						},
+						else: {}
+					]);
+				});
+			});
+			local Boolean is valIsAnon: match(on: val, when: [
+				Expression:AnonFn: local Function of Boolean(Type is _rt, [Parameter] is _ps, [Statement] is _bd){ return true; },
+				else: { false }
+			]);
+			if({ !valIsAnon }, {
+				:addError(line: :currentLine, msg: 'Match arm bodies must be closures: \'Type: { ... }\'.');
+				bad: true;
+			}, {
+				local Boolean is savedArmValue: :inValueBranch;
+				local String is savedArmExpected: :currentYieldExpected;
+				if({ expected != '' && !:isVoid(t: expected) }, {
+					:inValueBranch: true;
+					:currentYieldExpected: expected;
+				});
+				:inferExpressionType(expr: val);
+				:inValueBranch: savedArmValue;
+				:currentYieldExpected: savedArmExpected;
+				local SemType is valSem: val:getSemType();
+				if({ valSem:hasFunctionReturn() }, {
+					local String is yieldT: valSem:functionReturn():toKey();
+					if({ :isVoid(t: yieldT) }, {
+						anyVoid: true;
+					}, {
+						anyValue: true;
+						if({ resT == '' }, {
+							resT: yieldT;
+						}, {
+							if({ !:isAssignable(target: resT, source: yieldT) && !:isAssignable(target: yieldT, source: resT) }, {
+								:addError(line: :currentLine, msg: 'The match arms yield incompatible types (\'' . resT . '\' and \'' . yieldT . '\').');
+								bad: true;
+							});
+						});
+					});
+				}, {
+					anyVoid: true;
+				});
+			});
+		});
+		if({ hasDefault }, {
+			local String is defYieldT: :checkMatchArmYield(val: defaultArm, expected: expected);
+			if({ :isVoid(t: defYieldT) }, {
+				anyVoid: true;
+			}, {
+				anyValue: true;
+				if({ resT == '' }, {
+					resT: defYieldT;
+				}, {
+					if({ !:isAssignable(target: resT, source: defYieldT) && !:isAssignable(target: defYieldT, source: resT) }, {
+						:addError(line: :currentLine, msg: 'The match default arm yields \'' . defYieldT . '\', incompatible with \'' . resT . '\'.');
+						bad: true;
+					});
+				});
+			});
+		});
+		if({ !hasElse && !hasDefault }, {
+			local String is missing: '';
+			times(count: members:length(), worker: local Function(Int is mi){
+				local SemType is m: members:get(index: mi);
+				if({ covered:indexOf(search: m:toKey(), default: -1) < 0 }, {
+					if({ missing != '' }, { missing: missing . ', '; });
+					missing: missing . m:toDisplayString();
+				});
+			});
+			if({ missing != '' }, {
+				:addError(line: :currentLine, msg: 'Non-exhaustive match on union \'' . subjSem:toDisplayString() . '\': missing ' . missing . '.');
+				bad: true;
+			});
+		});
+		if({ bad }, { return 'Any'; });
+		if({ anyValue && !anyVoid && resT != '' }, { return resT; });
+		return Primitive:VOID:value();
+	}
+
 	Function of String is checkMatchArms(Expression is subj, Expression is arms, String is expected, Expression is defaultArm, Boolean is hasDefault, Boolean is hasExplicitDefault: false){
 		local SemType is subjSem: :inferExpressionType(expr: subj);
+		if({ subjSem:isUnion() }, {
+			return :checkUnionMatchArms(subjSem: subjSem, arms: arms, expected: expected, defaultArm: defaultArm, hasDefault: hasDefault);
+		});
 		# The full subject type, generic spellings included. The stripping
 		# below feeds held-member resolution; generic variant payload
 		# binding grounds its type args from the full spelling.
@@ -2608,6 +2827,9 @@ Class is TypeChecker{
 								genericMatch: true;
 							});
 						});
+						if({ pSem:isUnion() && :isAssignableSem(targetSem: pSem, sourceSem: boundSem) }, {
+							genericMatch: true;
+						});
 						if({ pT == 'Function' && boundKey == 'Function:Any' }, {
 							genericMatch: true;
 						});
@@ -3519,6 +3741,12 @@ Class is TypeChecker{
 		if({ t:name == '' }, {
 			return;
 		});
+		if({ t:name == '|' }, {
+			times(count: t:params:length(), worker: local Function(Int is pi){
+				:validateTypeAccess(t: t:params:get(index: pi), line: line);
+			});
+			return;
+		});
 		if({ t:name:startsWith(prefix: 'Function:') }, {
 			:addError(line: line, msg: "Function type must use 'Function of <Ret>' or 'Function of <Arg> to <Ret>', not colon syntax.");
 			return;
@@ -4026,7 +4254,7 @@ Class is TypeChecker{
 				});
 			});
 		});
-		local String is unifiedElemType: :unifyArrayElementTypes(elemTypes: itemTypes);
+		local String is unifiedElemType: if({ hasExpectedList && elemSem:isUnion() }, { elemT }, { :unifyArrayElementTypes(elemTypes: itemTypes) });
 		if({ hasExpectedList }, {
 			if({ elemT != '' && elemT != Primitive:ANY:value() }, {
 				itemTypes:each(action: local Function(String is itemT){

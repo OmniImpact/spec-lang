@@ -98,6 +98,51 @@ Class is SemTypes{
 		return SemType:FnOf(ret: ret);
 	}
 
+	## Constructs a canonical [SemType:UnionOf]: flattens nested unions, deduplicates
+	## by key, sorts canonically by key, and collapses a 1-member union to its member.
+	Function of SemType is unionOf([SemType] is members){
+		local [SemType] is flat: [];
+		local [String] is keys: [];
+		times(count: members:length(), worker: local Function(Int is i){
+			local SemType is m: members:get(index: i);
+			if({ !m:isEmpty() }, {
+				local [SemType] is sub: if({ m:isUnion() }, { m:unionMembers() }, { [m] });
+				times(count: sub:length(), worker: local Function(Int is si){
+					local SemType is sm: sub:get(index: si);
+					local String is sk: sm:toKey();
+					local Boolean is seen: false;
+					local Int is ki: 0;
+					while({ !seen && ki < keys:length() }, {
+						if({ keys:get(index: ki) == sk }, { seen: true; });
+						ki++;
+					});
+					if({ !seen && sk != '' }, {
+						flat:push(item: sm);
+						keys:push(item: sk);
+					});
+				});
+			});
+		});
+		if({ flat:length() == 0 }, { return SemTypes:EMPTY; });
+		if({ flat:length() == 1 }, { return flat:get(index: 0); });
+		# Insertion sort by canonical key for deterministic order-independent union identity.
+		local Int is si: 1;
+		while({ si < flat:length() }, {
+			local SemType is curM: flat:get(index: si);
+			local String is curK: keys:get(index: si);
+			local Int is j: si - 1;
+			while({ j >= 0 && keys:get(index: j) > curK }, {
+				flat:set(index: j + 1, item: flat:get(index: j));
+				keys:set(index: j + 1, item: keys:get(index: j));
+				j: j - 1;
+			});
+			flat:set(index: j + 1, item: curM);
+			keys:set(index: j + 1, item: curK);
+			si++;
+		});
+		return SemType:UnionOf(members: flat);
+	}
+
 	## Splits a qualified class name ('Outer:Inner') into path segments.
 	Function of [String] is splitPath(String is name){
 		if({ name == '' }, { return []; });
@@ -141,6 +186,7 @@ Class is SemTypes{
 				local SemType is ret: if({ params:length() >= 2 }, { params:get(index: 1) }, { params:get(index: 0) });
 				:fnOf(ret: ret)
 			},
+			'|': { :unionOf(members: params) },
 			else: { SemType:Named(path: :splitPath(name: name), params: params) }
 		]);
 	}
