@@ -26,9 +26,9 @@ Class is OptionsViewModel{
 		Function is onSave: local Function(CardStyle is _s){}
 	){
 		:storage: storage;
-		:selectedStyle: EnumEmitter(initial: initialStyle);
-		:selectedAmount: IntEmitter(initial: initialAmount);
-		:selectedRounds: IntEmitter(initial: initialRounds);
+		selectedStyle: EnumEmitter(initial: initialStyle);
+		selectedAmount: IntEmitter(initial: initialAmount);
+		selectedRounds: IntEmitter(initial: initialRounds);
 		:onCancel: onCancel;
 		:onSave: onSave;
 	}

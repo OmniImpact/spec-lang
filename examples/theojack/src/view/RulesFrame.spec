@@ -6,7 +6,7 @@ Class of Frame is RulesFrame{
 
 	merge [[String]] is using: [
 		['base', 'theo', '*'],
-		['theojack', 'model', [Card, RuleItem, RuleKind]],
+		['theojack', 'model', [RuleItem, RuleKind]],
 		['theojack', 'util', HomeStrings],
 		['theojack', 'vm', RulesViewModel],
 		['theojack', 'view', CardView]
@@ -14,10 +14,6 @@ Class of Frame is RulesFrame{
 
 	RulesViewModel is vm: RulesViewModel();
 	FocusTarget is doneFocus: FocusTarget(initial: true);
-
-	replace Function is init(RulesViewModel is vm: RulesViewModel()){
-		:vm: vm;
-	}
 
 	local Function of Array of Widget is buildContentWidgets(){
 		local Array of Widget is out: Array();

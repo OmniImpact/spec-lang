@@ -18,14 +18,14 @@ Class of Dialog is ConflictAlertDialogView{
 
 	replace Function is init(ConflictViewModel is vm){
 		:vm: vm;
-		:title: vm:alertTitle:current();
-		:open: vm:alertOpen;
-		:widthPt: 380.0;
-		:heightPt: 156.0;
-		:minWidthPt: 320.0;
-		:minHeightPt: 136.0;
-		:hasContent: true;
-		:content: Padding(
+		title: vm:alertTitle:current();
+		open: vm:alertOpen;
+		widthPt: 380.0;
+		heightPt: 156.0;
+		minWidthPt: 320.0;
+		minHeightPt: 136.0;
+		hasContent: true;
+		content: Padding(
 			all: 16.0,
 			child: Column(
 				gapPt: 14.0,
@@ -51,12 +51,12 @@ Class of Dialog is ConflictAlertDialogView{
 				])
 			)
 		);
-		:signalBag:track(
+		signalBag:track(
 			slot: 'alert_title',
 			emitter: vm:alertTitle,
 			collector: vm:alertTitle:collect(onEmit: local Function(String is next){
-				:title: next;
-				:requestRedraw();
+				title: next;
+				requestRedraw();
 			})
 		);
 	}

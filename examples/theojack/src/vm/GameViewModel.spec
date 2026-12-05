@@ -5,7 +5,7 @@ Class is GameViewModel{
 	replace [String] is namespace: ['theojack', 'vm'];
 
 	merge [[String]] is using: [
-		['theojack', 'model', [BlackjackGame, Card, CardStyle, GamePhase]],
+		['theojack', 'model', [BlackjackGame, CardStyle, GamePhase]],
 		['theojack', 'util', HomeStrings]
 	];
 
@@ -20,7 +20,7 @@ Class is GameViewModel{
 		CardStyle is cardStyle: CardStyle:WIREFRAME,
 		Function is onHome: {}
 	){
-		:game: BlackjackGame(startingAmount: startingAmount, maxRounds: maxRounds);
+		game: BlackjackGame(startingAmount: startingAmount, maxRounds: maxRounds);
 		:cardStyle: cardStyle;
 		:onHome: onHome;
 	}

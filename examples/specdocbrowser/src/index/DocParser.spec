@@ -6,7 +6,7 @@ Class is DocParser{
 	replace [String] is namespace: ['specdocbrowser', 'index'];
 
 	merge [[String]] is using: [
-		['base', 'sys', [as Conditional(), as Loops(), as Path()]],
+		['base', 'sys', as Path()],
 		['base', 'struct', [Array, Map]],
 		['specdocbrowser', 'model', [DocSymbol, DocFileEntry]]
 	];
@@ -146,7 +146,7 @@ Class is DocParser{
 		local Int is i: 0;
 		while({ i < parts:length() }, {
 			local String is part: parts:get(index: i):trim();
-			local String is pname: :extractNameAfterIs(trimmed: part, stopChars: ':; =)');
+			local String is pname: extractNameAfterIs(trimmed: part, stopChars: ':; =)');
 			if({ pname != '' }, {
 				out:add(item: pname);
 			});
@@ -281,12 +281,12 @@ Class is DocParser{
 			local String is trimmed: rawLine:trim();
 
 			if({ trimmed:sStartsWith(prefix: '#!') || trimmed:sStartsWith(prefix: '##') }, {
-				local String is rawDoc: :stripDocPrefix(trimmed: trimmed);
+				local String is rawDoc: stripDocPrefix(trimmed: trimmed);
 				local String is docTrim: rawDoc:trim();
 				if({ inHeader && trimmed:sStartsWith(prefix: '#!') && docTrim:sStartsWith(prefix: 'Package ') }, {
 					pkgName: docTrim:sliceRunes(start: 8, end: docTrim:runeCount()):trim();
 				}, {
-					local String is formatted: :formatDocLine(docText: rawDoc);
+					local String is formatted: formatDocLine(docText: rawDoc);
 					if({ pendingDoc == '' }, {
 						if({ docTrim != '' }, { pendingDoc: formatted; });
 					}, {
@@ -306,7 +306,7 @@ Class is DocParser{
 					inHeader: false;
 					local Boolean is isClassDecl: (trimmed:sStartsWith(prefix: 'Class ') || trimmed:sStartsWith(prefix: 'Enum ')) && trimmed:sContains(needle: ' is ');
 					if({ isClassDecl }, {
-						local String is clsName: :extractNameAfterIs(trimmed: trimmed, stopChars: '{ (');
+						local String is clsName: extractNameAfterIs(trimmed: trimmed, stopChars: '{ (');
 						if({ clsName != '' }, {
 							currentClass: clsName;
 							local String is qName: if({ pkgName != '' }, { pkgName . ':' . clsName }, { clsName });
@@ -317,7 +317,7 @@ Class is DocParser{
 								kind: if({ trimmed:sStartsWith(prefix: 'Enum ') }, { 'enum' }, { 'class' }),
 								name: clsName,
 								qualifiedName: qName,
-								signature: :cleanSignature(trimmed: trimmed),
+								signature: cleanSignature(trimmed: trimmed),
 								docComment: clsDoc,
 								lineNumber: i + 1
 							));
@@ -327,10 +327,10 @@ Class is DocParser{
 						local Boolean is isLocal: trimmed:sStartsWith(prefix: 'local ');
 						local Boolean is isFn: !isLocal && (trimmed:sStartsWith(prefix: 'Function ') || trimmed:sStartsWith(prefix: 'held Function ') || trimmed:sStartsWith(prefix: 'replace Function '));
 						if({ isFn && trimmed:sContains(needle: ' is ') }, {
-							local String is fnName: :extractNameAfterIs(trimmed: trimmed, stopChars: '( ');
+							local String is fnName: extractNameAfterIs(trimmed: trimmed, stopChars: '( ');
 							if({ fnName != '' }, {
 								local String is qName: if({ pkgName != '' }, { pkgName . ':' . currentClass . ':' . fnName }, { currentClass . ':' . fnName });
-								local String is sig: :cleanSignature(trimmed: trimmed);
+								local String is sig: cleanSignature(trimmed: trimmed);
 								symbols:add(item: DocSymbol(
 									kind: 'method',
 									name: fnName,
@@ -338,20 +338,20 @@ Class is DocParser{
 									signature: sig,
 									docComment: pendingDoc,
 									lineNumber: i + 1,
-									paramNames: :extractParamNames(sig: sig)
+									paramNames: extractParamNames(sig: sig)
 								));
 							});
 							pendingDoc: '';
 						}, {
 							if({ !isLocal && pendingDoc != '' && trimmed:sContains(needle: ' is ') && trimmed:sEndsWith(suffix: ';') && !trimmed:sContains(needle: '(') }, {
-								local String is fldName: :extractNameAfterIs(trimmed: trimmed, stopChars: ':; ');
+								local String is fldName: extractNameAfterIs(trimmed: trimmed, stopChars: ':; ');
 								if({ fldName != '' }, {
 									local String is qName: if({ pkgName != '' }, { pkgName . ':' . currentClass . ':' . fldName }, { currentClass . ':' . fldName });
 									symbols:add(item: DocSymbol(
 										kind: 'field',
 										name: fldName,
 										qualifiedName: qName,
-										signature: :cleanSignature(trimmed: trimmed),
+										signature: cleanSignature(trimmed: trimmed),
 										docComment: pendingDoc,
 										lineNumber: i + 1
 									));

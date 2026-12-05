@@ -21,7 +21,7 @@ Class is RulesViewModel{
 	){
 		:loader: loader;
 		:cardStyle: cardStyle;
-		:items: loader:loadItems();
+		items: loader:loadItems();
 		:onDone: onDone;
 	}
 

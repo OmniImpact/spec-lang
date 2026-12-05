@@ -2,7 +2,7 @@
 #! Thorough unit & integration tests for SpecDocBrowser MVVM, parser, binary index,
 #! navigation history, recent store, search, anchor scrolling, and pure views.
 
-Class of SpecUnitTest is TestSpecDocBrowser{
+Class of SpecUnitTest, BrowserHost is TestSpecDocBrowser{
 	replace [String] is namespace: ['specdocbrowser', 'tests'];
 
 	merge [[String]] is using: [
@@ -18,9 +18,17 @@ Class of SpecUnitTest is TestSpecDocBrowser{
 		['specdocbrowser', 'model', [DocSymbol, DocFileEntry, DocTabKind, DocTabState, NavHistory, SearchHit, SearchHitKind]],
 		['specdocbrowser', 'util', [BrowserStrings, RecentHistoryStore, SettingsStore]],
 		['specdocbrowser', 'index', [DocParser, DocIndex, DocSearchRanker]],
-		['specdocbrowser', 'viewmodel', BrowserViewModel],
+		['specdocbrowser', 'viewmodel', [BrowserHost, BrowserViewModel]],
 		['specdocbrowser', 'view', [BrowserView, SearchResultsTabView, WelcomeView]]
 	];
+
+	Int is scrolledIdx: -1;
+	String is scrolledAnc: '';
+
+	replace Function is onTabScrollToAnchor(Int is tabIdx, String is anchor){
+		scrolledIdx: tabIdx;
+		scrolledAnc: anchor;
+	}
 
 	## Verifies DocParser extracts package names, symbols, paramNames, primary headers,
 	## Markdown links, and DOCS.md @before/@after anchor blocks.
@@ -357,12 +365,9 @@ Class of SpecUnitTest is TestSpecDocBrowser{
 		Assert:areEqualString('specdocbrowser Symbol Guides', vm:navTitle:current());
 
 		# Opening same doc with #anchor reuses tab 1 and fires onTabScrollToAnchor
-		local Int is scrolledIdx: -1;
-		local String is scrolledAnc: '';
-		vm:onTabScrollToAnchor: local Function(Int is idx, String is anc){
-			scrolledIdx: idx;
-			scrolledAnc: anc;
-		};
+		scrolledIdx: -1;
+		scrolledAnc: '';
+		vm:bindHost(host: :);
 		vm:openInNewTab(targetId: docTarget . '#architecture');
 		Assert:areEqualInt(2, vm:tabs:length());
 		Assert:areEqualInt(1, scrolledIdx);

@@ -22,7 +22,7 @@ Class of Frame is OptionsFrame{
 
 	replace Function is init(OptionsViewModel is vm: OptionsViewModel()){
 		:vm: vm;
-		:previewCard: CardView(
+		previewCard: CardView(
 			card: Card(rank: Rank:ACE, suit: Suit:HEARTS),
 			style: vm:selectedStyle:current()
 		);

@@ -9,19 +9,17 @@ Class of Dialog is AboutDialogView{
 		['base', 'scrap', Dialog],
 		['base', 'stitch', [Label, ImageSvg]],
 		['specedit', 'viewmodel', AboutViewModel],
-		['specedit', 'util', EditorIcons],
-		['specedit', 'util', SpecEditNumerics],
-		['specedit', 'util', SpecEditStrings]
+		['specedit', 'util', [EditorIcons, SpecEditNumerics, SpecEditStrings]]
 	];
 
 	replace Function is init(AboutViewModel is vm, EditorIcons is icons){
-		:title: vm:title;
-		:open: vm:open;
-		:widthPt: vm:widthPt;
-		:heightPt: vm:heightPt;
-		:hasContent: true;
-		:onTick: local Function(Int is nowMs){ vm:stepStats(nowMs: nowMs); };
-		:content: Center(
+		title: vm:title;
+		open: vm:open;
+		widthPt: vm:widthPt;
+		heightPt: vm:heightPt;
+		hasContent: true;
+		onTick: local Function(Int is nowMs){ vm:stepStats(nowMs: nowMs); };
+		content: Center(
 			child: Padding(
 				all: SpecEditNumerics:ABOUT_PAD_PT,
 				child: Column(

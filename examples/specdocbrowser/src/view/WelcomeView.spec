@@ -31,20 +31,20 @@ Class of SuitView is WelcomeView{
 	Function is syncRecent(Array of String is recentDirs, Function is onPickRecent){
 		local Array of Node is kids: Array();
 		if({ recentDirs:length() == 0 }, {
-			:recentHeader:setVisible(next: false);
+			recentHeader:setVisible(next: false);
 			kids:add(item: Label(text: BrowserStrings:NO_RECENT_PROJECTS, sizeMultiplier: 0.9, muted: true) as Node);
 		}, {
-			:recentHeader:setVisible(next: true);
+			recentHeader:setVisible(next: true);
 			local Int is i: 0;
 			while({ i < recentDirs:length() }, {
-				kids:add(item: :makeRecentButton(
+				kids:add(item: makeRecentButton(
 					dirPath: recentDirs:get(index: i),
 					onPickRecent: onPickRecent
 				) as Node);
 				i: i + 1;
 			});
 		});
-		:recentCol:setChildren(children: kids);
+		recentCol:setChildren(children: kids);
 	}
 
 	## Builds a [WelcomeView] bound to [onOpenProject] and [onPickRecent].

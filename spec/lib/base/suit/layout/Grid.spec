@@ -27,6 +27,17 @@ Class of Node is Grid{
 		});
 	}
 
+	## Replaces all child nodes with [children] and marks layout dirty.
+	Function is setChildren(Array of Node is children){
+		:clearChildren();
+		local Int is i: 0;
+		while({ i < children:length() }, {
+			:addChild(child: children:get(index: i));
+			i: i + 1;
+		});
+		:markLayoutDirty();
+	}
+
 	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Int is count: :children:length();

@@ -35,7 +35,7 @@ Class of SuitView is SearchResultsTabView{
 		}, {
 			local Int is i: 0;
 			while({ i < hits:length() }, {
-				kids:add(item: :cardView:full(
+				kids:add(item: cardView:full(
 					hit: hits:get(index: i),
 					onOpenHit: onOpenHit
 				));

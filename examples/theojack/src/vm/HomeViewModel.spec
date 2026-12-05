@@ -27,10 +27,10 @@ Class is HomeViewModel{
 		Function is onOpenOptions: {},
 		Function is onQuit: {}
 	){
-		:heroCard: Card():randomCard();
-		:cardStyle: EnumEmitter(initial: initialStyle);
-		:aboutOpen: BoolEmitter(initial: false);
-		:lastCardMs: monotonicMs();
+		heroCard: Card():randomCard();
+		cardStyle: EnumEmitter(initial: initialStyle);
+		aboutOpen: BoolEmitter(initial: false);
+		lastCardMs: monotonicMs();
 		:onOpenPlay: onOpenPlay;
 		:onOpenRules: onOpenRules;
 		:onOpenOptions: onOpenOptions;
@@ -42,8 +42,8 @@ Class is HomeViewModel{
 	}
 
 	Function is randomizeCard(){
-		:heroCard: Card():randomCard();
-		:lastCardMs: monotonicMs();
+		heroCard: Card():randomCard();
+		lastCardMs: monotonicMs();
 		onCardChanged(heroCard);
 	}
 

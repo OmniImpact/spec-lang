@@ -18,11 +18,11 @@ Class of SuitView, ShowcaseHost is ShowcaseView{
 	SuitApp is app: SuitApp(title: ShowcaseStrings:APP_TITLE);
 
 	replace Function is onRedraw(){
-		:app:requestUiRedraw();
+		app:requestUiRedraw();
 	}
 
 	replace Function is onRouteSelect(ShowcaseRoute is _route){
-		:app:requestUiRedraw();
+		app:requestUiRedraw();
 	}
 
 	held Function of NavStack is buildContentNav(ShowcaseViewModel is vm){

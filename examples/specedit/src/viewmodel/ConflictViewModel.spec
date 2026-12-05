@@ -5,6 +5,8 @@ Class of BaseViewModel is ConflictViewModel{
 	replace [String] is namespace: ['specedit', 'viewmodel'];
 
 	merge [[String]] is using: [
+		['base', 'signal', [BoolEmitter, TextEmitter]],
+		['specedit', 'util', SpecEditStrings],
 		['specedit', 'model', EditorModel]
 	];
 
@@ -70,7 +72,7 @@ Class of BaseViewModel is ConflictViewModel{
 		alertMessage:emit(value: SpecEditStrings:CONFLICT_RELOAD_MSG_PREFIX . docName . SpecEditStrings:CONFLICT_RELOAD_MSG_SUFFIX);
 		alertConfirmLabel:emit(value: SpecEditStrings:CONFLICT_RELOAD_CONFIRM);
 		alertShowCancel:emit(value: true);
-		:pendingAlertConfirm: onConfirm;
+		pendingAlertConfirm: onConfirm;
 		alertOpen:emit(value: true);
 	}
 
@@ -83,7 +85,7 @@ Class of BaseViewModel is ConflictViewModel{
 		alertMessage:emit(value: SpecEditStrings:CONFLICT_OVERWRITE_MSG_PREFIX . docName . SpecEditStrings:CONFLICT_OVERWRITE_MSG_SUFFIX);
 		alertConfirmLabel:emit(value: SpecEditStrings:CONFLICT_OVERWRITE_CONFIRM);
 		alertShowCancel:emit(value: true);
-		:pendingAlertConfirm: onConfirm;
+		pendingAlertConfirm: onConfirm;
 		alertOpen:emit(value: true);
 	}
 
@@ -95,7 +97,7 @@ Class of BaseViewModel is ConflictViewModel{
 		alertMessage:emit(value: SpecEditStrings:CONFLICT_OPEN_NEW_MSG_PREFIX . docName . SpecEditStrings:CONFLICT_OPEN_NEW_MSG_SUFFIX);
 		alertConfirmLabel:emit(value: SpecEditStrings:CONFLICT_OK);
 		alertShowCancel:emit(value: false);
-		:pendingAlertConfirm: local Function(){};
+		pendingAlertConfirm: local Function(){};
 		alertOpen:emit(value: true);
 	}
 
@@ -108,7 +110,7 @@ Class of BaseViewModel is ConflictViewModel{
 		alertMessage:emit(value: message);
 		alertConfirmLabel:emit(value: SpecEditStrings:UNSAVED_CLOSE_CONFIRM);
 		alertShowCancel:emit(value: true);
-		:pendingAlertConfirm: onConfirm;
+		pendingAlertConfirm: onConfirm;
 		alertOpen:emit(value: true);
 	}
 
@@ -117,13 +119,13 @@ Class of BaseViewModel is ConflictViewModel{
 		alertOpen:emit(value: false);
 		# Clear pendingAlertConfirm before invoking so re-entrant dialogs cannot double-fire.
 		local Function is fn: pendingAlertConfirm;
-		:pendingAlertConfirm: local Function(){};
+		pendingAlertConfirm: local Function(){};
 		fn();
 	}
 
 	## Dismisses the alert dialog without running the pending callback.
 	Function is dismissAlert(){
 		alertOpen:emit(value: false);
-		:pendingAlertConfirm: local Function(){};
+		pendingAlertConfirm: local Function(){};
 	}
 }

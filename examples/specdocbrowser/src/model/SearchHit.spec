@@ -27,7 +27,7 @@ Class is SearchHit{
 	){
 		:title: title;
 		:kind: kind;
-		:iconSvg: BrowserIcons:shared:iconForKind(kind: kind);
+		iconSvg: BrowserIcons:shared:iconForKind(kind: kind);
 		:subtitle: subtitle;
 		:snippet: snippet;
 		:fullSnippet: if({ fullSnippet != '' }, { fullSnippet }, { snippet });

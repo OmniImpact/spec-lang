@@ -6,10 +6,10 @@ Class of SpecUnitTest is TestTheoFractal{
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, as Assert()]],
 		['base', 'theo', '*'],
-		['theofractal', 'model', [Fractal, FractalRegistry, ColorTheme, FractalViewport]],
+		['theofractal', 'model', ColorTheme],
 		['theofractal', 'util', [as ColorPalette(), FractalStrings]],
 		['theofractal', 'vm', ExplorerViewModel],
-		['theofractal', 'view', [FractalCanvas, ExplorerFrame]]
+		['theofractal', 'view', ExplorerFrame]
 	];
 
 	Function is testInitialEmptyState(){

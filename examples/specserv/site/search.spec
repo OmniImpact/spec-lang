@@ -31,7 +31,7 @@ Class of SpecServePage is SearchPage{
 		return prefix . text:substring(start: start, end: endPos) . suffix;
 	}
 
-	replace Function is init(Map of String to String is getArgs: Map:init(), Map of String to String is postArgs: Map:init()){
+	replace Function is init(Map of String to String is getArgs: Map(), Map of String to String is postArgs: Map()){
 		query: getArgs:getString(key: 'q', default: '');
 		if({ query == '' }, {
 			query: postArgs:getString(key: 'q', default: '');
@@ -110,7 +110,7 @@ Class of SpecServePage is SearchPage{
 	replace Function of String is contentType(){ 'text/html; charset=utf-8' }
 
 	replace Function of Map of String to String is headers(){
-		local Map of String to String is h: Map:init();
+		local Map of String to String is h: Map();
 		h:set(key: 'Cache-Control', value: 'no-store');
 		return h;
 	}

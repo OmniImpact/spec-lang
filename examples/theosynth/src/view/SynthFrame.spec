@@ -94,7 +94,7 @@ Class of Frame is SynthFrame{
 						label: SynthStrings:ACTION_QUIT,
 						shortcutKey: 'q',
 						focusTarget: quitFocus,
-						onClick: { :vm:quit(); }
+						onClick: { vm:quit(); }
 					),
 					Spacer(weight: 1.0),
 					TextLine(value: SynthStrings:LABEL_INSTRUMENT),

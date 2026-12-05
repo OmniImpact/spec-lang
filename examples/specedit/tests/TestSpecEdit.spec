@@ -86,13 +86,8 @@ Class of SpecUnitTest is TestSpecEdit{
 		local Panel is leftPane: Panel(child: treeView, widthPt: 140.0, heightPt: 140.0);
 		local Panel is rightPane: Panel(widthPt: 260.0, heightPt: 140.0);
 
-		local Row is bodyRow: Row();
-		bodyRow:addChild(child: leftPane);
-		bodyRow:addChild(child: rightPane);
-
-		local Column is root: Column();
-		root:addChild(child: menuBar);
-		root:addChild(child: bodyRow);
+		local Row is bodyRow: Row(children: Array([leftPane as Node, rightPane as Node]));
+		local Column is root: Column(children: Array([menuBar as Node, bodyRow as Node]));
 
 		root:applyTheme(theme: theme);
 		root:measure(c: Constraints(minW: 400, maxW: 400, minH: 200, maxH: 200));

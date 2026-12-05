@@ -3,11 +3,11 @@
 Class of SpecUnitTest is TestTheoEditor{
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, as Assert()]],
-		['base', 'theo', [TheoBuffer, TheoRenderer, TheoScreen, KeyEvent, KeyKind, Frame, FocusTarget]],
+		['base', 'theo', [TheoBuffer, TheoRenderer, TheoScreen, KeyEvent, KeyKind, Frame]],
 		['base', 'sys', as File()],
 		['base', 'sys', as Process()],
 		['theoedit', 'model', [EditorDocument, DirectoryListing]],
-		['theoedit', 'util', [EditorFocus, EditorMessageMode, EditorStrings, FileDialogMode, FileManagerFocus, FileStorage, DirectoryScanner, PathTransformer]],
+		['theoedit', 'util', [EditorFocus, EditorMessageMode, EditorStrings, FileDialogMode, FileManagerFocus, DirectoryScanner, PathTransformer]],
 		['theoedit', 'vm', [EditorViewModel, FileManagerViewModel]],
 		['theoedit', 'view', [EditorFrame, FileManagerFrame]]
 	];

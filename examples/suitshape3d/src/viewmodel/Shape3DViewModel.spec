@@ -24,40 +24,40 @@ Class is Shape3DViewModel{
 	local Int is frameCount: 0;
 	local Float is emaFps: 0.0;
 
-	Function of String is versionLabel(){ :model:appName . ' v' . :model:version }
+	Function of String is versionLabel(){ model:appName . ' v' . model:version }
 
 	Function is setTargetFps(Int is fps){
-		:targetFps:emit(value: fps);
+		targetFps:emit(value: fps);
 	}
 
 	Function is setSpeedPercent(Int is pct){
-		:speedPercent:emit(value: pct);
-		:speedMult:emit(value: (pct as Float) / 100.0);
+		speedPercent:emit(value: pct);
+		speedMult:emit(value: toFloat(value: pct) / 100.0);
 	}
 
 	Function is requestQuit(){
-		:running:emit(value: false);
+		running:emit(value: false);
 	}
 
 	Function is requestAbout(){
-		:aboutOpen:emit(value: true);
+		aboutOpen:emit(value: true);
 	}
 
 	## Updates the 200ms moving-average FPS emitter from monotonic [nowMs].
 	Function is recordFrame(Int is nowMs){
-		if({ :fpsWindowStartMs == 0 }, {
-			:fpsWindowStartMs: nowMs;
+		if({ fpsWindowStartMs == 0 }, {
+			fpsWindowStartMs: nowMs;
 			return;
 		});
-		:frameCount++;
-		local Int is fpsElapsed: nowMs - :fpsWindowStartMs;
+		frameCount++;
+		local Int is fpsElapsed: nowMs - fpsWindowStartMs;
 		if({ fpsElapsed >= 200 }, {
-			local Float is instFps: (toFloat(value: :frameCount) * 1000.0) / toFloat(value: fpsElapsed);
-			:emaFps: if({ :emaFps <= 0.0 }, { instFps }, { (:emaFps * 0.6) + (instFps * 0.4) });
-			local Int is displayFps: toInt(value: round(value: :emaFps));
-			:fpsText:emit(value: "FPS: {{displayFps}}");
-			:fpsWindowStartMs: nowMs;
-			:frameCount: 0;
+			local Float is instFps: (toFloat(value: frameCount) * 1000.0) / toFloat(value: fpsElapsed);
+			emaFps: if({ emaFps <= 0.0 }, { instFps }, { (emaFps * 0.6) + (instFps * 0.4) });
+			local Int is displayFps: toInt(value: round(value: emaFps));
+			fpsText:emit(value: "FPS: {{displayFps}}");
+			fpsWindowStartMs: nowMs;
+			frameCount: 0;
 		});
 	}
 }

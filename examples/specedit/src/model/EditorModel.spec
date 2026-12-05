@@ -24,6 +24,6 @@ Class is EditorModel{
 
 	replace Function is init(String is documentName: SpecEditStrings:UNTITLED, Int is undoLimit: SpecEditNumerics:UNDO_LIMIT_DEFAULT){
 		:documentName: documentName;
-		:undoHistory: UndoHistory(maxSteps: undoLimit, useLineCol: true);
+		undoHistory: UndoHistory(maxSteps: undoLimit, useLineCol: true);
 	}
 }

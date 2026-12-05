@@ -35,7 +35,7 @@ Class is LocationLoader{
 		if({ raw == '' }, { return out; });
 
 		local Result of Map of String to Any to JsonError is rootR: parseMapResult(text: raw);
-		local Map of String to Any is root: Map:init();
+		local Map of String to Any is root: Map();
 		local Boolean is ok: false;
 		match(on: rootR, when: [
 			Result:Ok: local Function of Void(Map of String to Any is v){

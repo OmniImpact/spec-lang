@@ -6,7 +6,7 @@ Class is CleoDashboard{
 	replace [String] is namespace: ['cleopi', 'view'];
 
 	merge [[String]] is using: [
-		['base', 'cleo', [Cleo, CleoSection, CleoColor, as CleoColor(), CleoWidth, as CleoWidth(), BorderStyle, TitlePlacement]],
+		['base', 'cleo', [Cleo, CleoSection, as CleoColor(), as CleoWidth(), BorderStyle, TitlePlacement]],
 		['base', 'sys', 'thread', ThreadScope],
 		['cleopi', 'view', DomainGrid],
 		['cleopi', 'vm', CleoPiViewModel]

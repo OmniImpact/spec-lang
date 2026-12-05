@@ -5,7 +5,10 @@ Class of BaseViewModel is AboutViewModel{
 	replace [String] is namespace: ['specedit', 'viewmodel'];
 
 	merge [[String]] is using: [
-		['base', 'sys', as Process()]
+		['base', 'math', as Math()],
+		['base', 'sys', as Process()],
+		['base', 'signal', [BoolEmitter, TextEmitter]],
+		['specedit', 'util', SpecEditStrings]
 	];
 
 	BoolEmitter is open: BoolEmitter(initial: false);
@@ -51,7 +54,7 @@ Class of BaseViewModel is AboutViewModel{
 		local Int is cpuUs: Process:cpuTimeUs();
 		local Int is memKb: Process:currentMemoryKb();
 		local Int is dCpuUs: cpuUs - statsWindowCpuUs;
-		local Float is instPct: ((dCpuUs as Float) / ((elapsed as Float) * 10.0));
+		local Float is instPct: (toFloat(value: dCpuUs) / (toFloat(value: elapsed) * 10.0));
 		# Smooth instantaneous CPU% with an exponential moving average (60% prior, 40% new sample).
 		if({ emaCpuPct <= 0.0 }, {
 			emaCpuPct: instPct;
@@ -60,7 +63,7 @@ Class of BaseViewModel is AboutViewModel{
 		});
 		statsWindowWallMs: nowMs;
 		statsWindowCpuUs: cpuUs;
-		:emitProcessStats(pid: pid, cpuMs: cpuUs / 1000, cpuPct: (emaCpuPct + 0.5) as Int, memKb: memKb);
+		emitProcessStats(pid: pid, cpuMs: cpuUs / 1000, cpuPct: (emaCpuPct + 0.5) as Int, memKb: memKb);
 	}
 
 	## Immediately refreshes PID, CPU, and RSS memory counters for the About dialog.
@@ -71,12 +74,12 @@ Class of BaseViewModel is AboutViewModel{
 		local Int is memKb: Process:currentMemoryKb();
 		statsWindowWallMs: nowMs;
 		statsWindowCpuUs: cpuUs;
-		:emitProcessStats(pid: pid, cpuMs: cpuUs / 1000, cpuPct: (emaCpuPct + 0.5) as Int, memKb: memKb);
+		emitProcessStats(pid: pid, cpuMs: cpuUs / 1000, cpuPct: (emaCpuPct + 0.5) as Int, memKb: memKb);
 	}
 
 	## Refreshes process stats and opens the About dialog.
 	Function is requestOpen(){
-		:refreshStats();
+		refreshStats();
 		open:emit(value: true);
 	}
 }

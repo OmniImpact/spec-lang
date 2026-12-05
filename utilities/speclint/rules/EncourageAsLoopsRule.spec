@@ -10,8 +10,12 @@ Class of LintRule is EncourageAsLoopsRule{
 		['base', 'compiler', 'ast', Expression],
 		['base', 'compiler', 'ast', CallData],
 		['base', 'compiler', 'ast', ClassInfo],
+		['base', 'compiler', 'ast', Member],
+		['base', 'compiler', 'ast', MemberKind],
+		['base', 'compiler', 'lexer', Keyword],
 		['base', 'struct', Array],
-		['base', 'sys', as Conditional()]
+		['base', 'sys', as Conditional()],
+		['base', 'sys', as Loops()]
 	];
 
 	local String is currentClass: '';
@@ -34,9 +38,19 @@ Class of LintRule is EncourageAsLoopsRule{
 
 	replace Function is checkClass(ClassInfo is classDef, [LintIssue] is issues){
 		:currentClass: classDef:name;
-		# Exclude Loops definition itself and compiler-synthesized Enums
+		# Exclude Loops definition itself, compiler-synthesized Enums, and held methods (no instance ':')
 		if({ :currentClass != 'Loops' && classDef:baseClass != 'Enum' }, {
-			:traverseClass(classDef: classDef, issues: issues);
+			times(count: classDef:members:length(), worker: local Function(Int is mi){
+				local Member is m: classDef:members:get(index: mi);
+				if({ m:kind == MemberKind:METHOD && !m:hasModifier(kw: Keyword:HELD) }, {
+					times(count: m:body:length(), worker: local Function(Int is si){
+						:checkStatement(stmt: m:body:get(index: si), issues: issues);
+					});
+				});
+				if({ m:kind == MemberKind:CLASS }, {
+					:checkClass(classDef: m:nestedClass, issues: issues);
+				});
+			});
 		});
 	}
 

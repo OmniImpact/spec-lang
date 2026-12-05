@@ -5,7 +5,6 @@ Class is SpecPageRunner{
 	replace [String] is namespace: ['specserv', 'server'];
 
 	merge [[String]] is using: [
-		['base', 'core', SpecError],
 		['base', 'data', as Json()],
 		['base', 'struct', [Array, Map]],
 		['base', 'sys', [as Dir(), as File(), as Process(), as Time()]]
@@ -13,7 +12,7 @@ Class is SpecPageRunner{
 
 	Int is statusCode: 200;
 	String is contentType: 'text/html; charset=utf-8';
-	Map of String to String is headers: Map:init();
+	Map of String to String is headers: Map();
 	String is body: '';
 	Boolean is ok: false;
 	String is errorMessage: '';
@@ -169,13 +168,13 @@ Class is SpecPageRunner{
 				. "\treplace Function is init(){\n"
 				. "\t\tlocal String is reqPath: getEnv(key: 'SPECSERV_REQ', default: '');\n"
 				. "\t\tlocal String is respPath: getEnv(key: 'SPECSERV_RESP', default: '');\n"
-				. "\t\tlocal Map of String to String is gArgs: Map:init();\n"
-				. "\t\tlocal Map of String to String is pArgs: Map:init();\n"
+				. "\t\tlocal Map of String to String is gArgs: Map();\n"
+				. "\t\tlocal Map of String to String is pArgs: Map();\n"
 				. "\t\tif({ reqPath != '' && fileExists(path: reqPath) }, {\n"
 				. "\t\t\tlocal String is reqTxt: fileRead(path: reqPath, onSuccess: local Function(String is _s){}, onError: local Function(Any is _e){}, default: '');\n"
 				. "\t\t\tlocal Map of String to Any is root: parseObjectText(text: reqTxt);\n"
 				. "\t\t\tif({ root:has(key: 'get') }, {\n"
-				. "\t\t\t\tlocal Map of String to Any is gm: root:get(key: 'get', default: Map:init()) as Map;\n"
+				. "\t\t\t\tlocal Map of String to Any is gm: root:get(key: 'get', default: Map()) as Map;\n"
 				. "\t\t\t\tlocal Array of String is gks: gm:keys();\n"
 				. "\t\t\t\ttimes(count: gks:length(), worker: local Function(Int is i){\n"
 				. "\t\t\t\t\tlocal String is k: gks:get(index: i, default: '');\n"
@@ -183,7 +182,7 @@ Class is SpecPageRunner{
 				. "\t\t\t\t});\n"
 				. "\t\t\t});\n"
 				. "\t\t\tif({ root:has(key: 'post') }, {\n"
-				. "\t\t\t\tlocal Map of String to Any is pm: root:get(key: 'post', default: Map:init()) as Map;\n"
+				. "\t\t\t\tlocal Map of String to Any is pm: root:get(key: 'post', default: Map()) as Map;\n"
 				. "\t\t\t\tlocal Array of String is pks: pm:keys();\n"
 				. "\t\t\t\ttimes(count: pks:length(), worker: local Function(Int is i){\n"
 				. "\t\t\t\t\tlocal String is k: pks:get(index: i, default: '');\n"
@@ -263,7 +262,7 @@ Class is SpecPageRunner{
 		res:contentType: getString(obj: ro, key: 'contentType', default: 'text/html; charset=utf-8');
 		res:body: getString(obj: ro, key: 'body', default: '');
 		if({ ro:has(key: 'headers') }, {
-			local Map of String to Any is hm: ro:get(key: 'headers', default: Map:init()) as Map;
+			local Map of String to Any is hm: ro:get(key: 'headers', default: Map()) as Map;
 			local Array of String is hks: hm:keys();
 			times(count: hks:length(), worker: local Function(Int is i){
 				local String is k: hks:get(index: i, default: '');

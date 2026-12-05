@@ -141,7 +141,7 @@ Class of Frame is ExplorerFrame{
 					Button(
 						label: FractalStrings:ACTION_QUIT,
 						focusTarget: quitFocus,
-						onClick: { :vm:quit(); }
+						onClick: { vm:quit(); }
 					),
 					Spacer(weight: 1.0),
 					fractalPickers:get(index: 0),

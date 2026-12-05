@@ -6,26 +6,18 @@ Class is SpecServViewModel{
 
 	merge [[String]] is using: [
 		['specserv', 'model', [ServerConfig, SiteConfig]],
-		['base', 'core', SpecError],
-		['base', 'net', [as Socket(), NetError]],
+		['specserv', 'vm', [ServerControlClient, SpecServHost]],
 		['base', 'struct', Array],
-		['base', 'sys', [as Dir(), as File(), as Process(), as Time()]],
-		['base', 'sys', 'thread', [Channel, ThreadScope]]
+		['base', 'sys', [as Dir(), as File()]]
 	];
 
 	ServerConfig is config: ServerConfig();
+	ServerControlClient is control: ServerControlClient();
 	String is configPath: 'specserv.json';
 	Int is selectedIndex: -1;
 	Boolean is serversRunning: false;
 	Boolean is attachedExternal: false;
-	Int is controlPort: 0;
-	Int is logCursor: 0;
-	Int is cpuTenthsPct: 0;
-	Int is memKb: 0;
-	Int is reqLast60s: 0;
-	Int is lastStatsRefreshMs: 0;
 	String is logFilePath: '';
-	Channel of Int is exitChannel: Channel:bounded(capacity: 4);
 	Array of String is logs: Array();
 	String is statusMessage: 'Stopped';
 
@@ -35,8 +27,7 @@ Class is SpecServViewModel{
 
 	Boolean is allowThreads: false;
 
-	Function is onChanged: {};
-	Function is onLogsChanged: {};
+	SpecServHost is host: SpecServHost();
 	Function is onQuit: {};
 
 	replace Function is init(Boolean is allowThreads: false, String is configPath: 'specserv.json', Function is onQuit: {}){
@@ -44,10 +35,10 @@ Class is SpecServViewModel{
 		:configPath: configPath;
 		:onQuit: onQuit;
 		if({ fileExists(path: configPath) }, {
-			:config: ServerConfig():loadFromFile(path: configPath);
+			config: ServerConfig():loadFromFile(path: configPath);
 		}, {
 			if({ dirList(path: 'examples/specserv/site'):length() > 0 }, {
-				:config:addDirectory(name: 'Spec Docs', directory: 'examples/specserv/site', port: 0, enabled: true);
+				config:addDirectory(name: 'Spec Docs', directory: 'examples/specserv/site', port: 0, enabled: true);
 			});
 		});
 		if({ config:sites:length() > 0 }, {
@@ -56,8 +47,17 @@ Class is SpecServViewModel{
 			draftPort: config:nextAvailablePort() as String;
 		});
 		if({ allowThreads }, {
-			probeExistingServer(port: 47320);
+			if({ control:probeExisting(port: 47320, onLog: local Function(String is ln){ appendLog(line: ln); }) }, {
+				serversRunning: true;
+				attachedExternal: true;
+				statusMessage: 'Running (attached :47320)';
+			});
 		});
+	}
+
+	## Binds the [SpecServHost] UI contract implementation.
+	Function is bindHost(SpecServHost is host){
+		:host: host;
 	}
 
 	local Function is appendLog(String is line){
@@ -89,7 +89,7 @@ Class is SpecServViewModel{
 		draftName: s:name;
 		draftDirectory: s:directory;
 		draftPort: s:port as String;
-		onChanged();
+		host:onChanged();
 	}
 
 	Function is addSite(String is name, String is directory, String is portText){
@@ -103,7 +103,7 @@ Class is SpecServViewModel{
 		draftPort: s:port as String;
 		statusMessage: 'Added ' . s:name . ' on :' . (s:port as String);
 		appendLog(line: statusMessage);
-		onChanged();
+		host:onChanged();
 	}
 
 	Function is updateSelectedSite(String is name, String is directory, String is portText){
@@ -134,7 +134,7 @@ Class is SpecServViewModel{
 		draftDirectory: s:directory;
 		draftPort: s:port as String;
 		statusMessage: 'Updated ' . s:name;
-		onChanged();
+		host:onChanged();
 	}
 
 	Function is removeSelectedSite(){
@@ -153,7 +153,7 @@ Class is SpecServViewModel{
 			selectSite(index: selectedIndex);
 		});
 		statusMessage: 'Removed ' . removed;
-		onChanged();
+		host:onChanged();
 	}
 
 	Function is toggleSelectedEnabled(){
@@ -161,7 +161,7 @@ Class is SpecServViewModel{
 		local SiteConfig is s: config:sites:get(index: selectedIndex);
 		s:enabled: !s:enabled;
 		statusMessage: s:name . if({ s:enabled }, { ' enabled' }, { ' disabled' });
-		onChanged();
+		host:onChanged();
 	}
 
 	Function is saveConfig(String is path){
@@ -174,7 +174,7 @@ Class is SpecServViewModel{
 			statusMessage: 'Failed to save ' . target;
 			appendLog(line: statusMessage);
 		});
-		onChanged();
+		host:onChanged();
 	}
 
 	Function is loadConfig(String is path){
@@ -189,114 +189,11 @@ Class is SpecServViewModel{
 		});
 		statusMessage: 'Loaded ' . (config:sites:length() as String) . ' site(s) from ' . target;
 		appendLog(line: statusMessage);
-		onChanged();
-	}
-
-	local Function of String is findSpecServBinary(){
-		local String is exeDirPath: exeDir();
-		if({ exeDirPath != '' && fileExists(path: exeDirPath . '/specserv') }, {
-			return exeDirPath . '/specserv';
-		});
-		if({ fileExists(path: 'bin/specserv') }, { return 'bin/specserv'; });
-		return 'specserv';
-	}
-
-	local Function is parseStatsLine(String is ln){
-		local String is rest: ln:substring(start: 6, end: ln:length()):trim();
-		local Array of String is parts: rest:split(delimiter: ' ');
-		if({ parts:length() >= 3 }, {
-			cpuTenthsPct: parts:get(index: 0, default: '0'):parseInt(default: 0);
-			memKb: parts:get(index: 1, default: '0'):parseInt(default: 0);
-			reqLast60s: parts:get(index: 2, default: '0'):parseInt(default: 0);
-		});
+		host:onChanged();
 	}
 
 	Function of String is logPanelTitle(){
-		local String is cpuStr: (cpuTenthsPct / 10) as String . '.' . (cpuTenthsPct % 10) as String . '%';
-		local String is memStr: if({ memKb >= 1024 }, {
-			((memKb / 1024) as String) . ' MB'
-		}, {
-			(memKb as String) . ' KB'
-		});
-		local Int is hund: (reqLast60s * 100 + 30) / 60;
-		local Int is frac: hund % 100;
-		local String is fracStr: if({ frac < 10 }, { '0' . (frac as String) }, { frac as String });
-		local String is reqStr: ((hund / 100) as String) . '.' . fracStr . ' req/s (1m)';
-		return ' CPU ' . cpuStr . ' · Mem ' . memStr . ' · ' . reqStr . ' ';
-	}
-
-	local Function is probeExistingServer(Int is port){
-		controlPort: port;
-		local String is resp: sendControl(cmd: 'LOGS 0');
-		if({ resp != '' && (resp:startsWith(prefix: 'LOG ') || resp:startsWith(prefix: 'END ')) }, {
-			serversRunning: true;
-			attachedExternal: true;
-			statusMessage: 'Running (attached :' . (port as String) . ')';
-			local Array of String is lines: resp:split(delimiter: "\n");
-			times(count: lines:length(), worker: local Function(Int is i){
-				local String is ln: lines:get(index: i, default: '');
-				if({ ln:startsWith(prefix: 'LOG ') }, {
-					appendLog(line: ln:substring(start: 4, end: ln:length()));
-				}, {
-					if({ ln:startsWith(prefix: 'STATS ') }, {
-						parseStatsLine(ln: ln);
-					}, {
-						if({ ln:startsWith(prefix: 'END ') }, {
-							local Int is nextCur: ln:substring(start: 4, end: ln:length()):trim():parseInt(default: 0);
-							if({ nextCur > logCursor }, { logCursor: nextCur; });
-						});
-					});
-				});
-			});
-		}, {
-			controlPort: 0;
-		});
-	}
-
-	local Function of Int is pickControlPort(){
-		local Int is candidate: 47900 + (getPid() % 500);
-		local Boolean is clash: true;
-		while({ clash }, {
-			clash: false;
-			times(count: config:sites:length(), worker: local Function(Int is i){
-				if({ config:sites:get(index: i):port == candidate }, {
-					clash: true;
-				});
-			});
-			if({ clash }, {
-				candidate++;
-			});
-		});
-		return candidate;
-	}
-
-	local Function of String is sendControl(String is cmd){
-		if({ controlPort <= 0 }, { return ''; });
-		local Boolean is ok: true;
-		local Socket is sock: connect(host: '127.0.0.1', port: controlPort, timeoutMs: 250, onError: local Function(SpecError of NetError is _e){
-			ok: false;
-		});
-		if({ !ok || !sock:isOpen() }, {
-			return '';
-		});
-		sock:setTimeout(timeoutMs: 500);
-		sock:sendString(text: cmd . "\n", onError: local Function(SpecError of NetError is _e){
-			ok: false;
-		});
-		local String is out: '';
-		if({ ok }, {
-			local Boolean is reading: true;
-			while({ reading }, {
-				local String is chunk: sock:receiveString(maxBytes: 8192, onError: local Function(SpecError of NetError is _e){});
-				if({ chunk == '' }, {
-					reading: false;
-				}, {
-					out: out . chunk;
-				});
-			});
-		});
-		sock:close();
-		return out;
+		control:formatStatsTitle()
 	}
 
 	Function is startServers(){
@@ -310,136 +207,49 @@ Class is SpecServViewModel{
 		if({ enabledCount == 0 }, {
 			statusMessage: 'No enabled sites to start';
 			appendLog(line: statusMessage);
-			onChanged();
+			host:onChanged();
 			return;
 		});
-
-		controlPort: pickControlPort();
-		logCursor: 0;
-		while({ exitChannel:tryReceive(default: -1) != -1 }, {});
-
 		if({ !config:saveToFile(path: configPath) }, {
 			statusMessage: 'Failed to save ' . configPath;
 			appendLog(line: statusMessage);
-			onChanged();
+			host:onChanged();
 			return;
 		});
-
-		local String is binPath: findSpecServBinary();
-		local Array of String is procArgs: Array(['--config', configPath, '--control-port', controlPort as String]);
-		if({ logFilePath != '' }, {
-			procArgs:add(item: '--log-file');
-			procArgs:add(item: logFilePath);
-		});
-		local Channel of Int is doneCh: exitChannel;
-
-		if({ allowThreads }, {
-			ThreadScope:dispatch(task: local Function(){
-				local Int is code: execute(command: binPath, args: procArgs);
-				doneCh:send(item: code);
-			});
-		});
+		local String is binPath: control:spawn(config: config, configPath: configPath, logFilePath: logFilePath, allowThreads: allowThreads);
 		serversRunning: true;
 		attachedExternal: false;
 		statusMessage: 'Running (' . (enabledCount as String) . ' site(s))';
 		appendLog(line: 'Started ' . binPath . ' (' . (enabledCount as String) . ' site(s))');
-		onChanged();
+		host:onChanged();
 	}
 
 	Function is stopServers(){
 		if({ !serversRunning }, { return; });
-		if({ allowThreads }, {
-			if({ attachedExternal }, {
-				local Int is tries: 0;
-				local Boolean is ack: false;
-				while({ !ack && tries < 10 }, {
-					local String is r: sendControl(cmd: 'STOP');
-					if({ r:contains(needle: 'OK') }, { ack: true; }, {
-						sleep(milliseconds: 25);
-						tries++;
-					});
-				});
-			}, {
-				local Int is waited: 0;
-				local Boolean is exited: false;
-				local Boolean is sentStop: false;
-				while({ !exited && waited < 60 }, {
-					if({ !sentStop }, {
-						local String is r: sendControl(cmd: 'STOP');
-						if({ r:contains(needle: 'OK') }, {
-							sentStop: true;
-						});
-					});
-					if({ exitChannel:tryReceive(default: -9999) != -9999 }, {
-						exited: true;
-					}, {
-						sleep(milliseconds: 25);
-						waited++;
-					});
-				});
-			});
-		});
+		control:stop(allowThreads: allowThreads, attachedExternal: attachedExternal);
 		serversRunning: false;
 		attachedExternal: false;
-		controlPort: 0;
-		cpuTenthsPct: 0;
-		memKb: 0;
-		reqLast60s: 0;
 		statusMessage: 'Stopped';
 		appendLog(line: 'Stopped specserv');
-		onChanged();
+		host:onChanged();
 	}
 
 	Function of Boolean is pollLogs(){
 		local Boolean is anyNew: false;
-		if({ serversRunning && controlPort > 0 }, {
-			local String is resp: sendControl(cmd: 'LOGS ' . (logCursor as String));
-			if({ resp != '' }, {
-				local Array of String is lines: resp:split(delimiter: "\n");
-				times(count: lines:length(), worker: local Function(Int is i){
-					local String is ln: lines:get(index: i, default: '');
-					if({ ln:startsWith(prefix: 'LOG ') }, {
-						appendLog(line: ln:substring(start: 4, end: ln:length()));
-						anyNew: true;
-					}, {
-						if({ ln:startsWith(prefix: 'STATS ') }, {
-							local Int is prevCpu: cpuTenthsPct;
-							local Int is prevMem: memKb;
-							local Int is prevReq: reqLast60s;
-							parseStatsLine(ln: ln);
-							local Int is nowMs: monotonicMs();
-							if({ cpuTenthsPct != prevCpu || memKb != prevMem || reqLast60s != prevReq || (nowMs - lastStatsRefreshMs >= 1000) }, {
-								lastStatsRefreshMs: nowMs;
-								anyNew: true;
-							});
-						}, {
-							if({ ln:startsWith(prefix: 'END ') }, {
-								local Int is nextCur: ln:substring(start: 4, end: ln:length()):trim():parseInt(default: logCursor);
-								if({ nextCur > logCursor }, {
-									logCursor: nextCur;
-								});
-							});
-						});
-					});
-				});
-			});
-		});
 		if({ serversRunning }, {
-			local Int is exitCode: exitChannel:tryReceive(default: -9999);
+			anyNew: control:pollLogs(onLog: local Function(String is ln){ appendLog(line: ln); });
+			local Int is exitCode: control:pollExitCode();
 			if({ exitCode != -9999 }, {
 				serversRunning: false;
-				controlPort: 0;
-				cpuTenthsPct: 0;
-				memKb: 0;
-				reqLast60s: 0;
+				control:reset();
 				statusMessage: 'Stopped (exit ' . (exitCode as String) . ')';
 				appendLog(line: 'specserv exited with code ' . (exitCode as String));
-				onChanged();
+				host:onChanged();
 				anyNew: true;
 			});
 		});
 		if({ anyNew }, {
-			onLogsChanged();
+			host:onLogsChanged();
 		});
 		return anyNew;
 	}

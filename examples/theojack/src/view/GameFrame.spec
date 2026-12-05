@@ -73,13 +73,13 @@ Class of Frame is GameFrame{
 				closeOnBackdrop: false,
 				content: resultDialog()
 			);
-			:resultOverlays: Array([ov]);
-			:overlays: Array();
+			resultOverlays: Array([ov]);
+			overlays: Array();
 			showOverlay(overlay: ov);
 			return;
 		});
-		:resultOverlays: Array();
-		:overlays: Array();
+		resultOverlays: Array();
+		overlays: Array();
 	}
 
 	local Function of Array of Widget is buildDealerCards(){

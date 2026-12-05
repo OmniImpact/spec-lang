@@ -42,6 +42,10 @@ Class is Linter{
 		['speclint', 'rules', MergeUsingRule],
 		['speclint', 'rules', CompactUsingRule],
 		['speclint', 'rules', NarrowingCastRule],
+		['speclint', 'rules', AutoInitRule],
+		['speclint', 'rules', BareInterfaceMethodRule],
+		['speclint', 'rules', StitchEmitterBindRule],
+		['speclint', 'rules', PreferCompositionRule],
 		['base', 'sys', as Introspection()],
 		['base', 'sys', as Conditional()]
 	];
@@ -117,6 +121,10 @@ Class is Linter{
 		:rules:push(item: TemplateStringRule:init());
 		:rules:push(item: MergeUsingRule:init());
 		:rules:push(item: CompactUsingRule:init());
+		:rules:push(item: AutoInitRule:init());
+		:rules:push(item: BareInterfaceMethodRule:init());
+		:rules:push(item: StitchEmitterBindRule:init());
+		:rules:push(item: PreferCompositionRule:init());
 	}
 
 	## Adds a custom rule to the linter.

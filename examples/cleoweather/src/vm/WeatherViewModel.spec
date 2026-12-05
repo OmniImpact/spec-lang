@@ -8,7 +8,7 @@ Class is WeatherViewModel{
 		['base', 'core', SpecError],
 		['base', 'net', [HttpError, HttpResponse, as Http()]],
 		['base', 'sys', 'thread', [Task, ThreadScope]],
-		['cleoweather', 'model', [CityLocation, ForecastParser, ForecastPeriod, ForecastReport, LocationLoader, StateGroup]]
+		['cleoweather', 'model', [CityLocation, ForecastParser, ForecastReport, LocationLoader, StateGroup]]
 	];
 
 	[StateGroup] is states: [];

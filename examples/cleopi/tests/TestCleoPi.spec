@@ -5,7 +5,7 @@ Class of SpecUnitTest is TestCleoPi{
 
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, as Assert()]],
-		['cleopi', 'model', [PiStats, PiTelemetry]],
+		['cleopi', 'model', PiStats],
 		['cleopi', 'vm', CleoPiViewModel],
 		['cleopi', 'view', DomainGrid]
 	];

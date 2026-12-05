@@ -11,7 +11,7 @@ Class is SiteServer{
 		['base', 'net', [as Socket(), NetError]],
 		['base', 'struct', [Array, Map]],
 		['base', 'sys', [as File(), as Process(), as Time()]],
-		['base', 'sys', 'thread', [Channel, ThreadScope]]
+		['base', 'sys', 'thread', Channel]
 	];
 
 	SiteConfig is site: SiteConfig();
@@ -113,7 +113,7 @@ Class is SiteServer{
 		local String is bodyBuf: raw:substring(start: sep + 4, end: raw:length());
 		local HttpRequestParser is req: HttpRequestParser():parse(rawHead: rawHead, bodyText: bodyBuf);
 		if({ !req:valid }, {
-			sendResponse(client: client, status: 400, contentType: 'text/plain; charset=utf-8', extraHeaders: Map:init(), body: '400 Bad Request');
+			sendResponse(client: client, status: 400, contentType: 'text/plain; charset=utf-8', extraHeaders: Map(), body: '400 Bad Request');
 			client:close();
 			return;
 		});
@@ -133,7 +133,7 @@ Class is SiteServer{
 		local Int is startNs: monotonicNs();
 		local String is fsPath: resolvePath(urlPath: req:path);
 		if({ fsPath == '' }, {
-			sendResponse(client: client, status: 403, contentType: 'text/plain; charset=utf-8', extraHeaders: Map:init(), body: '403 Forbidden');
+			sendResponse(client: client, status: 403, contentType: 'text/plain; charset=utf-8', extraHeaders: Map(), body: '403 Forbidden');
 			client:close();
 			emitLog(msg: ':' . (site:port as String) . ' ' . req:method . ' ' . req:path . ' -> 403 (' . formatDuration(elapsedNs: monotonicNs() - startNs) . ')');
 			return;
@@ -143,7 +143,7 @@ Class is SiteServer{
 			if({ fileExists(path: fsPath . '/index.html') }, {
 				fsPath: fsPath . '/index.html';
 			}, {
-				sendResponse(client: client, status: 404, contentType: 'text/html; charset=utf-8', extraHeaders: Map:init(), body: '<h1>404 Not Found</h1><p>' . req:path . '</p>');
+				sendResponse(client: client, status: 404, contentType: 'text/html; charset=utf-8', extraHeaders: Map(), body: '<h1>404 Not Found</h1><p>' . req:path . '</p>');
 				client:close();
 				emitLog(msg: ':' . (site:port as String) . ' ' . req:method . ' ' . req:path . ' -> 404 (' . formatDuration(elapsedNs: monotonicNs() - startNs) . ')');
 				return;
@@ -153,7 +153,7 @@ Class is SiteServer{
 		if({ fsPath:endsWith(suffix: '.spec') }, {
 			local SpecPageRunner is pr: SpecPageRunner():runPage(specPath: fsPath, docRoot: site:directory, getArgs: req:getArgs, postArgs: req:postArgs);
 			if({ !pr:ok }, {
-				sendResponse(client: client, status: pr:statusCode, contentType: 'text/plain; charset=utf-8', extraHeaders: Map:init(), body: pr:errorMessage);
+				sendResponse(client: client, status: pr:statusCode, contentType: 'text/plain; charset=utf-8', extraHeaders: Map(), body: pr:errorMessage);
 				client:close();
 				emitLog(msg: ':' . (site:port as String) . ' ' . req:method . ' ' . req:path . ' -> ' . (pr:statusCode as String) . ' (' . formatDuration(elapsedNs: monotonicNs() - startNs) . ')');
 				return;
@@ -166,7 +166,7 @@ Class is SiteServer{
 
 		local String is content: fileRead(path: fsPath, onSuccess: local Function(String is _s){}, onError: local Function(Any is _e){}, default: '');
 		local String is mime: MimeTypes():forPath(path: fsPath);
-		sendResponse(client: client, status: 200, contentType: mime, extraHeaders: Map:init(), body: content);
+		sendResponse(client: client, status: 200, contentType: mime, extraHeaders: Map(), body: content);
 		client:close();
 		emitLog(msg: ':' . (site:port as String) . ' ' . req:method . ' ' . req:path . ' -> 200 (' . formatDuration(elapsedNs: monotonicNs() - startNs) . ')');
 	}

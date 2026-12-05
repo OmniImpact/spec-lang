@@ -8,10 +8,8 @@ Class of SuitView is BaseView{
 		['base', 'struct', Array],
 		['base', 'fabric', TextStyle],
 		['base', 'stitch', SuitView],
-		['specedit', 'util', [SpecEditNumerics, SpecEditStrings]]
+		['specedit', 'util', SpecEditNumerics]
 	];
-
-	replace Function is init(){}
 
 	## Builds a standard two-line settings label with a primary title and muted caption subtitle.
 	Function of Node is settingLabel(String is title, String is subtitle){

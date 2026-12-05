@@ -39,7 +39,7 @@ Class of SuitView is Shape3DView{
 		local MenuEntry is speed100: MenuEntry(label: '1.0x', kind: MenuEntryKind:RADIO, checked: true, onSelect: { vm:setSpeedPercent(pct: 100); });
 		local MenuEntry is speed200: MenuEntry(label: '2.0x', kind: MenuEntryKind:RADIO, checked: false, onSelect: { vm:setSpeedPercent(pct: 200); });
 
-		:topBar: MenuBar(menus: Array([
+		topBar: MenuBar(menus: Array([
 			MenuEntry(label: 'File', shortcut: 'Alt+F', children: Array([
 				MenuEntry(label: 'Quit', shortcut: 'Ctrl+Q', onSelect: { vm:requestQuit(); })
 			])),
@@ -79,9 +79,9 @@ Class of SuitView is Shape3DView{
 
 		local Column is root: Column(
 			flexFlags: Array([false, true, false]),
-			children: Array([:topBar, viewport, bottomBar])
+			children: Array([topBar, viewport, bottomBar])
 		);
-		root:applyTheme(theme: :theme);
+		root:applyTheme(theme: theme);
 		return root;
 	}
 
@@ -89,7 +89,7 @@ Class of SuitView is Shape3DView{
 	Function of SuitApp is build(Shape3DViewModel is vm){
 		:vm: vm;
 		:theme: Theme:forPreset(preset: ThemePreset:LIGHT);
-		:app: SuitApp(
+		app: SuitApp(
 			title: vm:model:appName,
 			width: vm:windowWidth,
 			height: vm:windowHeight,
@@ -98,21 +98,21 @@ Class of SuitView is Shape3DView{
 			targetFps: vm:targetFps:current()
 		);
 
-		:app:setRootView(view: :);
-		:app:setTheme(theme: :theme);
-		:app:setMenuBar(menuBar: :topBar);
-		:app:addDialog(dlg: AboutDialog:build(vm: vm, theme: :theme));
+		app:setRootView(view: :);
+		app:setTheme(theme: :theme);
+		app:setMenuBar(menuBar: :topBar);
+		app:addDialog(dlg: AboutDialog:build(vm: vm, theme: :theme));
 
 		local Theme is theme: :theme;
 		local MenuBar is topBar: :topBar;
-		:app:onBeforeRenderUi: local Function(Int is _w, Int is _h, Float is _scale){
+		app:onBeforeRenderUi: local Function(Int is _w, Int is _h, Float is _scale){
 			vm:recordFrame(nowMs: monotonicMs());
 		};
-		:app:onAfterArrangeUi: local Function(DrawContext is ctx, Int is w, Int is _h, Float is scale){
+		app:onAfterArrangeUi: local Function(DrawContext is ctx, Int is w, Int is _h, Float is scale){
 			theme:panel:render(ctx: ctx, x: 0, y: 0, w: w, h: topBar:bounds:height, scaleFactor: scale);
 			theme:groove:render(ctx: ctx, x: 0, y: topBar:bounds:height - 1, w: w, h: 2, scaleFactor: scale);
 		};
 
-		return :app;
+		return app;
 	}
 }

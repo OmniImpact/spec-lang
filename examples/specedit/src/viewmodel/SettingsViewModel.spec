@@ -5,9 +5,12 @@ Class of BaseViewModel is SettingsViewModel{
 	replace [String] is namespace: ['specedit', 'viewmodel'];
 
 	merge [[String]] is using: [
+		['base', 'struct', Array],
+		['base', 'signal', [BoolEmitter, FloatEmitter, IntEmitter, TextEmitter]],
 		['base', 'sys', Dir],
 		['base', 'fabric', ThemePreset],
 		['base', 'wardrobe', 'file', FilePinnedLocations],
+		['specedit', 'util', [SpecEditNumerics, SpecEditStrings]],
 		['specedit', 'model', SettingsModel]
 	];
 
@@ -38,11 +41,11 @@ Class of BaseViewModel is SettingsViewModel{
 
 	## Loads persisted settings and pinned locations on startup.
 	replace Function is init(){
-		:model: SettingsModel();
-		:model:load();
-		:pinned: FilePinnedLocations();
-		:pinned:load();
-		:syncEmitters();
+		model: SettingsModel();
+		model:load();
+		pinned: FilePinnedLocations();
+		pinned:load();
+		syncEmitters();
 	}
 
 	local Function of Int is zoomIndexOf(Int is pct){
@@ -55,15 +58,15 @@ Class of BaseViewModel is SettingsViewModel{
 	}
 
 	local Function is syncEmitters(){
-		:selectedCategoryIdx:emit(value: SpecEditStrings:settingsCategoryIndex(routeName: :selectedRoute:current()));
-		:themePresetIdx:emit(value: if({ :model:themePreset == ThemePreset:DARK }, { 1 }, { 0 }));
-		:zoomPresetIdx:emit(value: :zoomIndexOf(pct: :model:uiZoomPct));
-		:docTextDeltaPt:emit(value: :model:docTextDeltaPt);
-		:baseTextPt:emit(value: :model:baseTextPt);
-		:defaultMonospace:emit(value: :model:defaultMonospace);
-		:defaultWrap:emit(value: :model:defaultWrap);
-		:defaultShowFileTree:emit(value: :model:defaultShowFileTree);
-		:undoLimit:emit(value: :model:undoLimit as Float);
+		selectedCategoryIdx:emit(value: SpecEditStrings:settingsCategoryIndex(routeName: selectedRoute:current()));
+		themePresetIdx:emit(value: if({ model:themePreset == ThemePreset:DARK }, { 1 }, { 0 }));
+		zoomPresetIdx:emit(value: zoomIndexOf(pct: model:uiZoomPct));
+		docTextDeltaPt:emit(value: model:docTextDeltaPt);
+		baseTextPt:emit(value: model:baseTextPt);
+		defaultMonospace:emit(value: model:defaultMonospace);
+		defaultWrap:emit(value: model:defaultWrap);
+		defaultShowFileTree:emit(value: model:defaultShowFileTree);
+		undoLimit:emit(value: model:undoLimit as Float);
 	}
 
 	## Binds host callbacks used to apply settings changes to the main editor container.
@@ -84,13 +87,13 @@ Class of BaseViewModel is SettingsViewModel{
 		Function is onAddLocation,
 		Function of String is getActiveDir
 	){
-		:themeChangeHandler: onThemeChange;
-		:zoomChangeHandler: onZoomChange;
-		:docDeltaHandler: onDocTextDeltaChange;
-		:pinnedChangeHandler: onPinnedChange;
-		:defaultsChangeHandler: onDefaultsChange;
-		:addLocationHandler: onAddLocation;
-		:activeDirProvider: getActiveDir;
+		themeChangeHandler: onThemeChange;
+		zoomChangeHandler: onZoomChange;
+		docDeltaHandler: onDocTextDeltaChange;
+		pinnedChangeHandler: onPinnedChange;
+		defaultsChangeHandler: onDefaultsChange;
+		addLocationHandler: onAddLocation;
+		activeDirProvider: getActiveDir;
 	}
 
 	## Registers a listener invoked whenever settings state changes so views can resync.
@@ -101,7 +104,7 @@ Class of BaseViewModel is SettingsViewModel{
 	}
 
 	local Function is notifyRefresh(){
-		:syncEmitters();
+		syncEmitters();
 		viewRefreshListeners:each(action: local Function(Function is cb){ cb(); });
 	}
 
@@ -109,7 +112,7 @@ Class of BaseViewModel is SettingsViewModel{
 	Function is openSettings(){
 		pinned:load();
 		open:emit(value: true);
-		:notifyRefresh();
+		notifyRefresh();
 	}
 
 	## Closes the Settings dialog.
@@ -123,7 +126,7 @@ Class of BaseViewModel is SettingsViewModel{
 	Function is selectRoute(String is routeName){
 		if({ !SpecEditStrings:isValidSettingsRoute(routeName: routeName) }, { return; });
 		selectedRoute:emit(value: routeName);
-		:notifyRefresh();
+		notifyRefresh();
 	}
 
 	# Queue container-level updates (theme/zoom/persistence) so they run on the next
@@ -148,9 +151,9 @@ Class of BaseViewModel is SettingsViewModel{
 	## @param preset: Target [ThemePreset].
 	Function is selectTheme(ThemePreset is preset){
 		model:themePreset: preset;
-		:notifyRefresh();
+		notifyRefresh();
 		local Float is pt: model:baseTextPt;
-		:enqueueApply(work: local Function(){
+		enqueueApply(work: local Function(){
 			model:save();
 			local Function is cb: themeChangeHandler;
 			cb(preset, pt);
@@ -165,8 +168,8 @@ Class of BaseViewModel is SettingsViewModel{
 		if({ next < -6.0 }, { next: -6.0; });
 		if({ next > 16.0 }, { next: 16.0; });
 		model:docTextDeltaPt: next;
-		:notifyRefresh();
-		:enqueueApply(work: local Function(){
+		notifyRefresh();
+		enqueueApply(work: local Function(){
 			model:save();
 			local Function is cb: docDeltaHandler;
 			cb(next);
@@ -181,9 +184,9 @@ Class of BaseViewModel is SettingsViewModel{
 		if({ next < 8.0 }, { next: 8.0; });
 		if({ next > 20.0 }, { next: 20.0; });
 		model:baseTextPt: next;
-		:notifyRefresh();
+		notifyRefresh();
 		local ThemePreset is preset: model:themePreset;
-		:enqueueApply(work: local Function(){
+		enqueueApply(work: local Function(){
 			model:save();
 			local Function is cb: themeChangeHandler;
 			cb(preset, next);
@@ -196,9 +199,9 @@ Class of BaseViewModel is SettingsViewModel{
 	Function is selectZoomPct(Int is pct){
 		if({ pct != 70 && pct != 100 && pct != 115 && pct != 130 }, { return; });
 		model:uiZoomPct: pct;
-		:notifyRefresh();
+		notifyRefresh();
 		local Float is z: model:zoomFactor();
-		:enqueueApply(work: local Function(){
+		enqueueApply(work: local Function(){
 			model:save();
 			local Function is cb: zoomChangeHandler;
 			cb(z);
@@ -207,17 +210,17 @@ Class of BaseViewModel is SettingsViewModel{
 
 	## Resets the document font-size offset to `0.0` pt.
 	Function is resetDocTextDelta(){
-		:setDocTextDelta(nextVal: 0.0);
+		setDocTextDelta(nextVal: 0.0);
 	}
 
 	## Resets the base UI font size to `10.0` pt.
 	Function is resetBaseTextPt(){
-		:setBaseTextPt(nextVal: 10.0);
+		setBaseTextPt(nextVal: 10.0);
 	}
 
 	## Resets the UI zoom percentage to `100%`.
 	Function is resetZoomPct(){
-		:selectZoomPct(pct: 100);
+		selectZoomPct(pct: 100);
 	}
 
 	## Restores all appearance settings (theme, font sizes, and zoom) to defaults.
@@ -226,8 +229,8 @@ Class of BaseViewModel is SettingsViewModel{
 		model:docTextDeltaPt: 0.0;
 		model:baseTextPt: 10.0;
 		model:uiZoomPct: 100;
-		:notifyRefresh();
-		:enqueueApply(work: local Function(){
+		notifyRefresh();
+		enqueueApply(work: local Function(){
 			model:save();
 			local Function is tcb: themeChangeHandler;
 			tcb(ThemePreset:LIGHT, 10.0);
@@ -246,7 +249,7 @@ Class of BaseViewModel is SettingsViewModel{
 			pinned:save();
 			local Function is cb: pinnedChangeHandler;
 			cb();
-			:notifyRefresh();
+			notifyRefresh();
 		});
 	}
 
@@ -259,7 +262,7 @@ Class of BaseViewModel is SettingsViewModel{
 			pinned:save();
 			local Function is cb: pinnedChangeHandler;
 			cb();
-			:notifyRefresh();
+			notifyRefresh();
 		});
 	}
 
@@ -273,7 +276,7 @@ Class of BaseViewModel is SettingsViewModel{
 			pinned:save();
 			local Function is cb: pinnedChangeHandler;
 			cb();
-			:notifyRefresh();
+			notifyRefresh();
 		});
 	}
 
@@ -286,15 +289,15 @@ Class of BaseViewModel is SettingsViewModel{
 	## Pins the file tree's currently active directory.
 	Function is pinCurrentDirectory(){
 		local Function of String is dirFn: activeDirProvider;
-		:pinPath(path: dirFn());
+		pinPath(path: dirFn());
 	}
 
 	local Function is commitInterfaceDefaults(){
-		:notifyRefresh();
+		notifyRefresh();
 		local Boolean is m: model:defaultMonospace;
 		local Boolean is w: model:defaultWrap;
 		local Boolean is t: model:defaultShowFileTree;
-		:enqueueApply(work: local Function(){
+		enqueueApply(work: local Function(){
 			model:save();
 			local Function is cb: defaultsChangeHandler;
 			cb(m, w, t);
@@ -304,23 +307,23 @@ Class of BaseViewModel is SettingsViewModel{
 	## Toggles the default monospace setting for newly opened documents.
 	Function is toggleDefaultMonospace(){
 		model:defaultMonospace: !model:defaultMonospace;
-		:commitInterfaceDefaults();
+		commitInterfaceDefaults();
 	}
 
 	## Toggles the default word-wrap setting for newly opened documents.
 	Function is toggleDefaultWrap(){
 		model:defaultWrap: !model:defaultWrap;
-		:commitInterfaceDefaults();
+		commitInterfaceDefaults();
 	}
 
 	## Toggles whether the file tree sidebar is visible on startup.
 	Function is toggleDefaultShowFileTree(){
 		model:defaultShowFileTree: !model:defaultShowFileTree;
-		:commitInterfaceDefaults();
+		commitInterfaceDefaults();
 	}
 
 	Function is bindUndoLimitHandler(Function is onUndoLimitChange){
-		:undoLimitChangeHandler: onUndoLimitChange;
+		undoLimitChangeHandler: onUndoLimitChange;
 	}
 
 	Function is setUndoLimit(Int is nextVal){
@@ -329,8 +332,8 @@ Class of BaseViewModel is SettingsViewModel{
 		if({ clamped > SpecEditNumerics:UNDO_LIMIT_MAX }, { clamped: SpecEditNumerics:UNDO_LIMIT_MAX; });
 		if({ clamped != model:undoLimit }, {
 			model:undoLimit: clamped;
-			:notifyRefresh();
-			:enqueueApply(work: local Function(){
+			notifyRefresh();
+			enqueueApply(work: local Function(){
 				model:save();
 				local Function is cb: undoLimitChangeHandler;
 				cb(clamped);
@@ -339,6 +342,6 @@ Class of BaseViewModel is SettingsViewModel{
 	}
 
 	Function is resetUndoLimit(){
-		:setUndoLimit(nextVal: SpecEditNumerics:UNDO_LIMIT_DEFAULT);
+		setUndoLimit(nextVal: SpecEditNumerics:UNDO_LIMIT_DEFAULT);
 	}
 }

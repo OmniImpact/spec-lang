@@ -13,24 +13,18 @@ Class of Widget is CardView{
 	CardStyle is style: CardStyle:WIREFRAME;
 	Boolean is faceDown: false;
 
-	replace Function is init(Card is card: Card(), CardStyle is style: CardStyle:WIREFRAME, Boolean is faceDown: false){
-		:card: card;
-		:style: style;
-		:faceDown: faceDown;
-	}
-
 	Function is setCard(Card is next){
-		:card: next;
+		card: next;
 		invalidate();
 	}
 
 	Function is setStyle(CardStyle is next){
-		:style: next;
+		style: next;
 		invalidate();
 	}
 
 	Function is setFaceDown(Boolean is hidden){
-		:faceDown: hidden;
+		faceDown: hidden;
 		invalidate();
 	}
 

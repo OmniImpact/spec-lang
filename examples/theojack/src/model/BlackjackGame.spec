@@ -5,7 +5,7 @@ Class is BlackjackGame{
 	replace [String] is namespace: ['theojack', 'model'];
 
 	merge [[String]] is using: [
-		['theojack', 'model', [Card, Deck, GamePhase, Hand]]
+		['theojack', 'model', [Deck, GamePhase, Hand]]
 	];
 
 	Deck is deck: Deck();
@@ -30,12 +30,12 @@ Class is BlackjackGame{
 		deck:shuffle();
 		dealerHand:clear();
 		playerHand:clear();
-		:bankroll: startingAmount;
-		:currentRound: 1;
-		:currentBet: if({ bankroll >= 10 }, { 10 }, { bankroll });
-		:phase: GamePhase:BETTING;
-		:outcomeTitle: '';
-		:outcomeMessage: '';
+		bankroll: startingAmount;
+		currentRound: 1;
+		currentBet: if({ bankroll >= 10 }, { 10 }, { bankroll });
+		phase: GamePhase:BETTING;
+		outcomeTitle: '';
+		outcomeMessage: '';
 	}
 
 	Function is adjustBet(Int is delta){
@@ -44,17 +44,17 @@ Class is BlackjackGame{
 		if({ next < 10 && bankroll >= 10 }, { next: 10; });
 		if({ next < 1 }, { next: 1; });
 		if({ next > bankroll }, { next: bankroll; });
-		:currentBet: next;
+		currentBet: next;
 	}
 
 	Function of Boolean is canDouble(){ phase == GamePhase:PLAYER_TURN && playerHand:count() == 2 && bankroll >= currentBet }
 
 	Function is deal(){
 		if({ phase != GamePhase:BETTING || bankroll <= 0 }, { return; });
-		if({ currentBet > bankroll }, { :currentBet: bankroll; });
+		if({ currentBet > bankroll }, { currentBet: bankroll; });
 		if({ currentBet <= 0 }, { return; });
 		if({ deck:needsShuffle(cutCards: 26) }, { deck:shuffle(); });
-		:bankroll: bankroll - currentBet;
+		bankroll: bankroll - currentBet;
 		dealerHand:clear();
 		playerHand:clear();
 		playerHand:add(card: deck:draw());
@@ -66,37 +66,37 @@ Class is BlackjackGame{
 			resolveImmediateBlackjack();
 			return;
 		});
-		:phase: GamePhase:PLAYER_TURN;
+		phase: GamePhase:PLAYER_TURN;
 	}
 
 	local Function is resolveImmediateBlackjack(){
-		:phase: GamePhase:ROUND_OVER;
+		phase: GamePhase:ROUND_OVER;
 		local Boolean is pBj: playerHand:isBlackjack();
 		local Boolean is dBj: dealerHand:isBlackjack();
 		if({ pBj && dBj }, {
-			:bankroll: bankroll + currentBet;
-			:outcomeTitle: ' Push ';
-			:outcomeMessage: "Both have Blackjack! Bet returned. Bankroll: $" . (bankroll as String);
+			bankroll: bankroll + currentBet;
+			outcomeTitle: ' Push ';
+			outcomeMessage: "Both have Blackjack! Bet returned. Bankroll: $" . (bankroll as String);
 			return;
 		});
 		if({ pBj }, {
 			local Int is winAmt: currentBet + (currentBet * 3) / 2;
-			:bankroll: bankroll + winAmt;
-			:outcomeTitle: ' Blackjack! ';
-			:outcomeMessage: "Natural 21! You win 3:2 ($" . (((currentBet * 3) / 2) as String) . "). Bankroll: $" . (bankroll as String);
+			bankroll: bankroll + winAmt;
+			outcomeTitle: ' Blackjack! ';
+			outcomeMessage: "Natural 21! You win 3:2 ($" . (((currentBet * 3) / 2) as String) . "). Bankroll: $" . (bankroll as String);
 			return;
 		});
-		:outcomeTitle: ' Dealer Blackjack ';
-		:outcomeMessage: "Dealer has Blackjack. You lose $" . (currentBet as String) . ". Bankroll: $" . (bankroll as String);
+		outcomeTitle: ' Dealer Blackjack ';
+		outcomeMessage: "Dealer has Blackjack. You lose $" . (currentBet as String) . ". Bankroll: $" . (bankroll as String);
 	}
 
 	Function is hit(){
 		if({ phase != GamePhase:PLAYER_TURN }, { return; });
 		playerHand:add(card: deck:draw());
 		if({ playerHand:isBust() }, {
-			:phase: GamePhase:ROUND_OVER;
-			:outcomeTitle: ' Bust! ';
-			:outcomeMessage: "You busted with " . (playerHand:score() as String) . ". Lost $" . (currentBet as String) . ". Bankroll: $" . (bankroll as String);
+			phase: GamePhase:ROUND_OVER;
+			outcomeTitle: ' Bust! ';
+			outcomeMessage: "You busted with " . (playerHand:score() as String) . ". Lost $" . (currentBet as String) . ". Bankroll: $" . (bankroll as String);
 		});
 	}
 
@@ -105,40 +105,40 @@ Class is BlackjackGame{
 		while({ dealerHand:score() < 17 }, {
 			dealerHand:add(card: deck:draw());
 		});
-		:phase: GamePhase:ROUND_OVER;
+		phase: GamePhase:ROUND_OVER;
 		local Int is pScore: playerHand:score();
 		local Int is dScore: dealerHand:score();
 		if({ dealerHand:isBust() }, {
-			:bankroll: bankroll + (currentBet * 2);
-			:outcomeTitle: ' You Win! ';
-			:outcomeMessage: "Dealer busted (" . (dScore as String) . ")! You win $" . (currentBet as String) . ". Bankroll: $" . (bankroll as String);
+			bankroll: bankroll + (currentBet * 2);
+			outcomeTitle: ' You Win! ';
+			outcomeMessage: "Dealer busted (" . (dScore as String) . ")! You win $" . (currentBet as String) . ". Bankroll: $" . (bankroll as String);
 			return;
 		});
 		if({ pScore > dScore }, {
-			:bankroll: bankroll + (currentBet * 2);
-			:outcomeTitle: ' You Win! ';
-			:outcomeMessage: (pScore as String) . " beats dealer's " . (dScore as String) . "! Won $" . (currentBet as String) . ". Bankroll: $" . (bankroll as String);
+			bankroll: bankroll + (currentBet * 2);
+			outcomeTitle: ' You Win! ';
+			outcomeMessage: (pScore as String) . " beats dealer's " . (dScore as String) . "! Won $" . (currentBet as String) . ". Bankroll: $" . (bankroll as String);
 			return;
 		});
 		if({ pScore == dScore }, {
-			:bankroll: bankroll + currentBet;
-			:outcomeTitle: ' Push ';
-			:outcomeMessage: "Tied at " . (pScore as String) . ". Bet returned. Bankroll: $" . (bankroll as String);
+			bankroll: bankroll + currentBet;
+			outcomeTitle: ' Push ';
+			outcomeMessage: "Tied at " . (pScore as String) . ". Bet returned. Bankroll: $" . (bankroll as String);
 			return;
 		});
-		:outcomeTitle: ' You Lose ';
-		:outcomeMessage: "Dealer's " . (dScore as String) . " beats your " . (pScore as String) . ". Lost $" . (currentBet as String) . ". Bankroll: $" . (bankroll as String);
+		outcomeTitle: ' You Lose ';
+		outcomeMessage: "Dealer's " . (dScore as String) . " beats your " . (pScore as String) . ". Lost $" . (currentBet as String) . ". Bankroll: $" . (bankroll as String);
 	}
 
 	Function is doubleDown(){
 		if({ !canDouble() }, { return; });
-		:bankroll: bankroll - currentBet;
-		:currentBet: currentBet * 2;
+		bankroll: bankroll - currentBet;
+		currentBet: currentBet * 2;
 		playerHand:add(card: deck:draw());
 		if({ playerHand:isBust() }, {
-			:phase: GamePhase:ROUND_OVER;
-			:outcomeTitle: ' Bust! ';
-			:outcomeMessage: "Doubled and busted with " . (playerHand:score() as String) . ". Lost $" . (currentBet as String) . ". Bankroll: $" . (bankroll as String);
+			phase: GamePhase:ROUND_OVER;
+			outcomeTitle: ' Bust! ';
+			outcomeMessage: "Doubled and busted with " . (playerHand:score() as String) . ". Lost $" . (currentBet as String) . ". Bankroll: $" . (bankroll as String);
 			return;
 		});
 		stand();
@@ -148,16 +148,16 @@ Class is BlackjackGame{
 
 	Function is nextRound(){
 		if({ isMatchFinished() }, {
-			:phase: GamePhase:MATCH_OVER;
+			phase: GamePhase:MATCH_OVER;
 			return;
 		});
 		currentRound++;
 		dealerHand:clear();
 		playerHand:clear();
-		if({ currentBet > bankroll }, { :currentBet: bankroll; });
-		if({ currentBet <= 0 && bankroll > 0 }, { :currentBet: if({ bankroll >= 10 }, { 10 }, { bankroll }); });
-		:phase: GamePhase:BETTING;
-		:outcomeTitle: '';
-		:outcomeMessage: '';
+		if({ currentBet > bankroll }, { currentBet: bankroll; });
+		if({ currentBet <= 0 && bankroll > 0 }, { currentBet: if({ bankroll >= 10 }, { 10 }, { bankroll }); });
+		phase: GamePhase:BETTING;
+		outcomeTitle: '';
+		outcomeMessage: '';
 	}
 }

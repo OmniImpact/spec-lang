@@ -6,9 +6,7 @@ Class is DirectoryScanner{
 	replace [String] is namespace: ['theoedit', 'util'];
 
 	merge [[String]] is using: [
-		['base', 'sys', as Dir()],
-		['base', 'sys', as Uri()],
-		['base', 'sys', FileError],
+		['base', 'sys', [as Dir(), as Uri(), FileError]],
 		['base', 'core', SpecError],
 		['theoedit', 'model', DirectoryListing]
 	];
@@ -17,11 +15,11 @@ Class is DirectoryScanner{
 	## empty directory counts and a regular file does not.
 	Function of Boolean is isDirectory(String is path){
 		local Boolean is opened: true;
-		Dir:dirList(path: path, onError: local Function(SpecError of FileError is e){ opened: false; });
+		dirList(path: path, onError: local Function(SpecError of FileError is e){ opened: false; });
 		return opened;
 	}
 
-	Function of String is normalizeDir(String is path){ Uri:fromFilePath(filePath: path):toFilePath() }
+	Function of String is normalizeDir(String is path){ fromFilePath(filePath: path):toFilePath() }
 
 	local Function of Boolean is entryLess(String is a, String is aLow, String is b, String is bLow){
 		if({ aLow != bLow }, { return aLow < bLow; });
@@ -94,7 +92,7 @@ Class is DirectoryScanner{
 		local String is normDir: normalizeDir(path: dir);
 		local Array of String is dirs: Array();
 		local Array of String is files: Array();
-		Dir:dirList(path: normDir):each(action: local Function(String is name){
+		dirList(path: normDir):each(action: local Function(String is name){
 			if({ name:startsWith(prefix: '.') }, { return; });
 			local String is full: "{{normDir}}/{{name}}";
 			if({ isDirectory(path: full) }, {

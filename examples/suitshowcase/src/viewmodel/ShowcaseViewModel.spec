@@ -36,59 +36,59 @@ Class is ShowcaseViewModel{
 	}
 
 	Function is requestRedraw(){
-		:host:onRedraw();
+		host:onRedraw();
 	}
 
 	Function is applyThemePreset(ThemePreset is preset){
-		:theme:applyPreset(preset: preset);
-		:isDarkTheme: preset == ThemePreset:DARK;
-		:requestRedraw();
+		theme:applyPreset(preset: preset);
+		isDarkTheme: preset == ThemePreset:DARK;
+		requestRedraw();
 	}
 
 	Function is selectRoute(ShowcaseRoute is r){
-		:activeRoute: r;
-		:routeEmitter:emit(value: r:key());
-		:host:onRouteSelect(route: r);
-		:requestRedraw();
+		activeRoute: r;
+		routeEmitter:emit(value: r:key());
+		host:onRouteSelect(route: r);
+		requestRedraw();
 	}
 
 	Function is selectRouteByIndex(Int is idx){
-		:selectRoute(r: ShowcaseRoute:byIndex(idx: idx));
+		selectRoute(r: ShowcaseRoute:byIndex(idx: idx));
 	}
 
 	Function is setSpeedMult(Float is v){
-		:speedMult:emit(value: v);
+		speedMult:emit(value: v);
 	}
 
 	Function is setProgressLevel(Float is v){
-		:progressLevel:emit(value: v);
+		progressLevel:emit(value: v);
 		local Int is pct: (v + 0.5) as Int;
-		local Int is stp: (:steppedLevel:current() + 0.5) as Int;
-		:progressNorm:emit(value: v / 100.0);
-		:taskProgressLabel:emit(value: 'Task ' . (pct as String) . '% complete');
-		:progressEcho:emit(value: 'Level: ' . (pct as String) . '%  |  Step: ' . (stp as String) . ' / 10');
+		local Int is stp: (steppedLevel:current() + 0.5) as Int;
+		progressNorm:emit(value: v / 100.0);
+		taskProgressLabel:emit(value: 'Task ' . (pct as String) . '% complete');
+		progressEcho:emit(value: 'Level: ' . (pct as String) . '%  |  Step: ' . (stp as String) . ' / 10');
 	}
 
 	Function is setSteppedLevel(Float is v){
-		:steppedLevel:emit(value: v);
+		steppedLevel:emit(value: v);
 		local Int is stp: (v + 0.5) as Int;
-		local Int is pct: (:progressLevel:current() + 0.5) as Int;
-		:stepBarLabel:emit(value: 'Step ' . (stp as String) . ' / 10');
-		:steppedNorm:emit(value: v / 10.0);
-		:progressEcho:emit(value: 'Level: ' . (pct as String) . '%  |  Step: ' . (stp as String) . ' / 10');
+		local Int is pct: (progressLevel:current() + 0.5) as Int;
+		stepBarLabel:emit(value: 'Step ' . (stp as String) . ' / 10');
+		steppedNorm:emit(value: v / 10.0);
+		progressEcho:emit(value: 'Level: ' . (pct as String) . '%  |  Step: ' . (stp as String) . ' / 10');
 	}
 
 	Function of Array of Material is allThemeMaterials(){
 		return Array([
-			:theme:background,
-			:theme:panel,
-			:theme:surface,
-			:theme:button,
-			:theme:groove,
-			:theme:layer,
-			:theme:foreground,
-			:theme:highlight,
-			:theme:accent
+			theme:background,
+			theme:panel,
+			theme:surface,
+			theme:button,
+			theme:groove,
+			theme:layer,
+			theme:foreground,
+			theme:highlight,
+			theme:accent
 		]);
 	}
 

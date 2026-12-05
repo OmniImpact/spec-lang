@@ -25,7 +25,7 @@ Class of Frame is HomeFrame{
 
 	replace Function is init(HomeViewModel is vm: HomeViewModel()){
 		:vm: vm;
-		:heroCard: CardView(card: vm:heroCard, style: vm:cardStyle:current());
+		heroCard: CardView(card: vm:heroCard, style: vm:cardStyle:current());
 		vm:onCardChanged: local Function(Card is next){
 			heroCard:setCard(next: next);
 		};

@@ -200,4 +200,49 @@ Class of SpecUnitTest is TestSpeclint{
 		Assert:areEqualInt(0, :countKind(issues: good, wantWarnings: true));
 		Assert:areEqualInt(0, :countKind(issues: good, wantWarnings: false));
 	}
+
+	Function is testGroupedUnusedUsingWarns(){
+		local [LintIssue] is issues: :lintSource(src: "Class is F{\n\tmerge [[String]] is using: [\n\t\t['base', 'struct', [Array, Map]]\n\t];\n\tFunction is go(Array of Int is xs){\n\t\tlocal Int is x: xs:length();\n\t}\n}\n");
+		Assert:areEqualInt(1, :countKind(issues: issues, wantWarnings: true));
+	}
+
+	Function is testAutoInitNotice(){
+		local [LintIssue] is bad: :lintSource(src: "Class is P{\n\tInt is x: 0;\n\tInt is y: 0;\n\treplace Function is init(Int is x, Int is y){\n\t\t:x: x;\n\t\t:y: y;\n\t}\n}\n");
+		Assert:areEqualInt(0, :countKind(issues: bad, wantWarnings: true));
+		Assert:areEqualInt(1, :countKind(issues: bad, wantWarnings: false));
+
+		local [LintIssue] is good: :lintSource(src: "Class is P{\n\tInt is x: 0;\n\treplace Function is init(Int is x){\n\t\t:x: x + 1;\n\t}\n}\n");
+		Assert:areEqualInt(0, :countKind(issues: good, wantWarnings: false));
+	}
+
+	Function is testBareInterfaceMethodNotice(){
+		local [LintIssue] is bad: :lintSource(src: "Class is Host{\n\tFunction is onSave(){}\n\tFunction is onClose(){}\n}\n");
+		Assert:areEqualInt(0, :countKind(issues: bad, wantWarnings: true));
+		Assert:areEqualInt(2, :countKind(issues: bad, wantWarnings: false));
+
+		local [LintIssue] is good: :lintSource(src: "Class is Host{\n\tFunction is onSave();\n\tFunction is onClose();\n}\n");
+		Assert:areEqualInt(0, :countKind(issues: good, wantWarnings: false));
+	}
+
+	Function is testStitchEmitterBindNotice(){
+		local [LintIssue] is bad1: :lintSource(src: "Class is V{\n\tFunction is go(){\n\t\tbindText(target: lbl, emitter: txt);\n\t}\n}\n");
+		Assert:areEqualInt(0, :countKind(issues: bad1, wantWarnings: true));
+		Assert:areEqualInt(1, :countKind(issues: bad1, wantWarnings: false));
+
+		local [LintIssue] is bad2: :lintSource(src: "Class is V{\n\tFunction is go(){\n\t\ttxt:collect(onEmit: local Function(String is v){\n\t\t\tlbl:setText(text: v);\n\t\t});\n\t}\n}\n");
+		Assert:areEqualInt(0, :countKind(issues: bad2, wantWarnings: true));
+		Assert:areEqualInt(1, :countKind(issues: bad2, wantWarnings: false));
+	}
+
+	Function is testPreferCompositionNotice(){
+		local [LintIssue] is bad: :lintSource(src: "Class is V{\n\tFunction is go(){\n\t\tlocal Column is col: Column();\n\t\tcol:addChild(child: a);\n\t}\n}\n");
+		Assert:areEqualInt(0, :countKind(issues: bad, wantWarnings: true));
+		Assert:areEqualInt(1, :countKind(issues: bad, wantWarnings: false));
+	}
+
+	Function is testHeldConditionalAndLoopsStaySilent(){
+		local [LintIssue] is issues: :lintSource(src: "Class is H{\n\theld Function is go(){\n\t\tConditional:if({ true }, {\n\t\t\tLoops:times(count: 1, worker: local Function(Int is i){});\n\t\t});\n\t}\n}\n");
+		Assert:areEqualInt(0, :countKind(issues: issues, wantWarnings: true));
+		Assert:areEqualInt(0, :countKind(issues: issues, wantWarnings: false));
+	}
 }

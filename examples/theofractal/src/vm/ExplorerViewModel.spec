@@ -41,10 +41,6 @@ Class is ExplorerViewModel{
 	Function is onMetricsChanged: {};
 	Function is onQuit: {};
 
-	replace Function is init(Function is onQuit: {}){
-		:onQuit: onQuit;
-	}
-
 	Function of [String] is fractalOptions(){ registry:optionNames() }
 
 	Function of Boolean is hasFractal(){ activeFractal:length() > 0 }

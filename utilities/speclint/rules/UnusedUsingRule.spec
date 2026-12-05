@@ -182,6 +182,36 @@ Class of LintRule is UnusedUsingRule{
 		});
 	}
 
+	local Function is checkUsingSegment(Expression is seg, [LintIssue] is issues){
+		match(on: seg, when: [
+			Expression:Ident: local Function(String is name){
+				if({ name != '' && !:refs:has(key: name) }, {
+					issues:push(item: LintIssue(
+						line: seg:line,
+						isWarning: :isWarning(),
+						message: "Unused import '" . name . "' in 'using'."
+					));
+				});
+			},
+			Expression:UsingAs: local Function(String is className, [NamedArg] is _args){
+				local String is alias: seg:usingAsAlias;
+				if({ alias != '' && !:refs:has(key: alias) }, {
+					issues:push(item: LintIssue(
+						line: seg:line,
+						isWarning: :isWarning(),
+						message: "Unused import alias '" . alias . "' for 'as " . className . "() is " . alias . "'."
+					));
+				});
+			},
+			Expression:ArrayLit: local Function([Expression] is grouped){
+				while([Int is gi: 0], { gi < grouped:length() }, {
+					:checkUsingSegment(seg: grouped:get(index: gi), issues: issues);
+					gi++;
+				});
+			}
+		], default: {});
+	}
+
 	replace Function is checkClass(ClassInfo is classDef, [LintIssue] is issues){
 		:refs: Map();
 		:collectClassRefs(cls: classDef);
@@ -194,28 +224,7 @@ Class of LintRule is UnusedUsingRule{
 							match(on: items:get(index: ii), when: [
 								Expression:ArrayLit: local Function([Expression] is segs){
 									while([Int is si: 0], { si < segs:length() }, {
-										local Expression is seg: segs:get(index: si);
-										match(on: seg, when: [
-											Expression:Ident: local Function(String is name){
-												if({ name != '' && !:refs:has(key: name) }, {
-													issues:push(item: LintIssue(
-														line: seg:line,
-														isWarning: :isWarning(),
-														message: "Unused import '" . name . "' in 'using'."
-													));
-												});
-											},
-											Expression:UsingAs: local Function(String is className, [NamedArg] is _args){
-												local String is alias: seg:usingAsAlias;
-												if({ alias != '' && !:refs:has(key: alias) }, {
-													issues:push(item: LintIssue(
-														line: seg:line,
-														isWarning: :isWarning(),
-														message: "Unused import alias '" . alias . "' for 'as " . className . "() is " . alias . "'."
-													));
-												});
-											}
-										], default: {});
+										:checkUsingSegment(seg: segs:get(index: si), issues: issues);
 										si++;
 									});
 								}

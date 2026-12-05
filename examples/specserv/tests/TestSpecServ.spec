@@ -208,8 +208,8 @@ Class of SpecUnitTest is TestSpecServ{
 					});
 				});
 				Assert:isTrue(sawReqLog);
-				Assert:isTrue(vm:memKb > 0);
-				Assert:isTrue(vm:reqLast60s >= 1);
+				Assert:isTrue(vm:control:memKb > 0);
+				Assert:isTrue(vm:control:reqLast60s >= 1);
 				Assert:isTrue(vm:logPanelTitle():contains(needle: 'req/s (1m)'));
 
 				vm:stopServers();

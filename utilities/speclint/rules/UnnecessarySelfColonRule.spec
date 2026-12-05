@@ -147,10 +147,14 @@ Class of LintRule is UnnecessarySelfColonRule{
 		});
 	}
 
+	local Function of Boolean is isCompilerSynthField(String is name){
+		return name == '_backing' || name == '_tag' || name == '_variant_name';
+	}
+
 	replace Function is checkExpression(Expression is expr, [LintIssue] is issues){
 		match(on: expr, when: [
 			Expression:FieldAccess: local Function(Expression is target, String is fieldName){
-				if({ :isSelfIdent(expr: target) && !:localNames:has(key: fieldName) }, {
+				if({ :isSelfIdent(expr: target) && !:isCompilerSynthField(name: fieldName) && !:localNames:has(key: fieldName) }, {
 					issues:push(item: LintIssue:init(
 						line: expr:line,
 						isWarning: :isWarning(),
@@ -161,7 +165,7 @@ Class of LintRule is UnnecessarySelfColonRule{
 			Expression:Path: local Function([String] is segs){
 				if({ segs:length() >= 2 && segs:get(index: 0) == ':' }, {
 					local String is first: segs:get(index: 1);
-					if({ first != '' && !:localNames:has(key: first) }, {
+					if({ first != '' && !:isCompilerSynthField(name: first) && !:localNames:has(key: first) }, {
 						issues:push(item: LintIssue:init(
 							line: expr:line,
 							isWarning: :isWarning(),

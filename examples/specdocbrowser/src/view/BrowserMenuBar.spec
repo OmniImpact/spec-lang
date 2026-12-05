@@ -34,15 +34,15 @@ Class is BrowserMenuBar{
 		}, {
 			local Int is i: 0;
 			while({ i < recentDirs:length() }, {
-				items:add(item: :makeRecentEntry(
+				items:add(item: makeRecentEntry(
 					dirPath: recentDirs:get(index: i),
 					onPickRecent: onPickRecent
 				));
 				i: i + 1;
 			});
 		});
-		:openRecentEntry:children: items;
-		:menuBar:markLayoutDirty();
+		openRecentEntry:children: items;
+		menuBar:markLayoutDirty();
 	}
 
 	## Builds the [BrowserMenuBar] and binds menu action callbacks.

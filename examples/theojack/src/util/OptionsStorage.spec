@@ -7,9 +7,7 @@ Class is OptionsStorage{
 	merge [[String]] is using: [
 		['base', 'data', as Json()],
 		['base', 'struct', Map],
-		['base', 'sys', as File()],
-		['base', 'sys', as Process()],
-		['base', 'sys', as Uri()],
+		['base', 'sys', [as File(), as Process(), as Uri()]],
 		['theojack', 'model', CardStyle]
 	];
 
@@ -46,22 +44,22 @@ Class is OptionsStorage{
 	}
 
 	Function is load(){
-		:cardStyle: CardStyle:WIREFRAME;
-		:startingAmount: 500;
-		:numRounds: 10;
+		cardStyle: CardStyle:WIREFRAME;
+		startingAmount: 500;
+		numRounds: 10;
 		local String is raw: fileRead(path: filePath, default: '');
 		if({ raw == '' }, { return; });
 		local Map of String to Any is obj: parseObjectText(text: raw);
 		if({ obj:has(key: 'cardStyle') }, {
-			:cardStyle: styleFromName(name: asString(val: obj:getChecked(key: 'cardStyle')));
+			cardStyle: styleFromName(name: asString(val: obj:getChecked(key: 'cardStyle')));
 		});
 		if({ obj:has(key: 'startingAmount') }, {
 			local Int is amt: (asString(val: obj:getChecked(key: 'startingAmount'))) as Int;
-			if({ amt > 0 }, { :startingAmount: amt; });
+			if({ amt > 0 }, { startingAmount: amt; });
 		});
 		if({ obj:has(key: 'numRounds') }, {
 			local Int is rds: (asString(val: obj:getChecked(key: 'numRounds'))) as Int;
-			if({ rds > 0 }, { :numRounds: rds; });
+			if({ rds > 0 }, { numRounds: rds; });
 		});
 	}
 
@@ -71,7 +69,7 @@ Class is OptionsStorage{
 	}
 
 	Function is save(CardStyle is style, Int is startingAmount: 500, Int is numRounds: 10){
-		:cardStyle: style;
+		cardStyle: style;
 		:startingAmount: startingAmount;
 		:numRounds: numRounds;
 		ensureParentDir();

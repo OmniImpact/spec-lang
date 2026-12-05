@@ -26,21 +26,21 @@ Class is EditorIcons{
 	String is settings: '';
 
 	replace Function is init(){
-		:bundle: Bundle();
-		:appIcon: bundle:readText(path: 'resources/icons/app-icon.svg');
-		:chevronDown: bundle:readText(path: 'resources/icons/chevron-down.svg');
-		:treePlus: bundle:readText(path: 'resources/icons/tree-plus.svg');
-		:treeMinus: bundle:readText(path: 'resources/icons/tree-minus.svg');
-		:fileNew: bundle:readText(path: 'resources/icons/file-new.svg');
-		:fileOpen: bundle:readText(path: 'resources/icons/file-open.svg');
-		:fileSave: bundle:readText(path: 'resources/icons/file-save.svg');
-		:fileSaveAs: bundle:readText(path: 'resources/icons/file-save-as.svg');
-		:quit: bundle:readText(path: 'resources/icons/quit.svg');
-		:editCut: bundle:readText(path: 'resources/icons/edit-cut.svg');
-		:editCopy: bundle:readText(path: 'resources/icons/edit-copy.svg');
-		:editPaste: bundle:readText(path: 'resources/icons/edit-paste.svg');
-		:editSelectAll: bundle:readText(path: 'resources/icons/edit-select-all.svg');
-		:infoAbout: bundle:readText(path: 'resources/icons/info-about.svg');
-		:settings: bundle:readText(path: 'resources/icons/settings.svg');
+		bundle: Bundle();
+		appIcon: bundle:readText(path: 'resources/icons/app-icon.svg');
+		chevronDown: bundle:readText(path: 'resources/icons/chevron-down.svg');
+		treePlus: bundle:readText(path: 'resources/icons/tree-plus.svg');
+		treeMinus: bundle:readText(path: 'resources/icons/tree-minus.svg');
+		fileNew: bundle:readText(path: 'resources/icons/file-new.svg');
+		fileOpen: bundle:readText(path: 'resources/icons/file-open.svg');
+		fileSave: bundle:readText(path: 'resources/icons/file-save.svg');
+		fileSaveAs: bundle:readText(path: 'resources/icons/file-save-as.svg');
+		quit: bundle:readText(path: 'resources/icons/quit.svg');
+		editCut: bundle:readText(path: 'resources/icons/edit-cut.svg');
+		editCopy: bundle:readText(path: 'resources/icons/edit-copy.svg');
+		editPaste: bundle:readText(path: 'resources/icons/edit-paste.svg');
+		editSelectAll: bundle:readText(path: 'resources/icons/edit-select-all.svg');
+		infoAbout: bundle:readText(path: 'resources/icons/info-about.svg');
+		settings: bundle:readText(path: 'resources/icons/settings.svg');
 	}
 }

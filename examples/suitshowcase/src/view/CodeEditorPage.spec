@@ -7,7 +7,7 @@ Class of SuitView is CodeEditorPage{
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'signal', [TextEmitter, BoolEmitter]],
-		['base', 'fabric', [Color, FillStyle, SolidFill]],
+		['base', 'fabric', [FillStyle, SolidFill]],
 		['base', 'stitch', SuitView],
 		['base', 'wardrobe', CodeEditorView],
 		['suitshowcase', 'util', ShowcaseIcons],

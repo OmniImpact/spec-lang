@@ -18,20 +18,4 @@ Class is DocTabState{
 	Array of SearchHit is searchHits: Array();
 	TextEmitter is markdown: TextEmitter(initial: '');
 	TextEmitter is pendingAnchor: TextEmitter(initial: '');
-
-	replace Function is init(
-		DocTabKind is kind: DocTabKind:DOC,
-		String is title: '',
-		NavHistory is history: NavHistory(),
-		String is currentDocDir: '.',
-		String is searchQuery: '',
-		Array of SearchHit is searchHits: Array()
-	){
-		:kind: kind;
-		:title: title;
-		:history: history;
-		:currentDocDir: currentDocDir;
-		:searchQuery: searchQuery;
-		:searchHits: searchHits;
-	}
 }

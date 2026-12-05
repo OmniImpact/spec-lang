@@ -23,49 +23,49 @@ Class of Dialog is SettingsDialogView{
 
 	replace Function is init(SettingsViewModel is vm){
 		:vm: vm;
-		:title: SpecEditStrings:SETTINGS_TITLE;
-		:open: vm:open;
-		:widthPt: SpecEditNumerics:SETTINGS_WIDTH_PT;
-		:heightPt: SpecEditNumerics:SETTINGS_HEIGHT_PT;
-		:minWidthPt: SpecEditNumerics:SETTINGS_MIN_WIDTH_PT;
-		:minHeightPt: SpecEditNumerics:SETTINGS_MIN_HEIGHT_PT;
-		:hasContent: true;
-		:appearanceView: AppearanceSettingsView(vm: vm);
-		:locationsView: LocationsSettingsView(vm: vm);
-		:interfaceView: InterfaceSettingsView(vm: vm);
-		:content: :buildContent();
-		:onTick: local Function(Int is _ms){
+		title: SpecEditStrings:SETTINGS_TITLE;
+		open: vm:open;
+		widthPt: SpecEditNumerics:SETTINGS_WIDTH_PT;
+		heightPt: SpecEditNumerics:SETTINGS_HEIGHT_PT;
+		minWidthPt: SpecEditNumerics:SETTINGS_MIN_WIDTH_PT;
+		minHeightPt: SpecEditNumerics:SETTINGS_MIN_HEIGHT_PT;
+		hasContent: true;
+		appearanceView: AppearanceSettingsView(vm: vm);
+		locationsView: LocationsSettingsView(vm: vm);
+		interfaceView: InterfaceSettingsView(vm: vm);
+		content: buildContent();
+		onTick: local Function(Int is _ms){
 			if({ vm:stepPending() }, {
-				:requestRedraw();
+				requestRedraw();
 			});
 		};
 		vm:bindViewRefresh(onRefresh: local Function(){
-			:sync();
-			:markLayoutDirty();
+			sync();
+			markLayoutDirty();
 		});
 	}
 
 	local Function of Node is buildContent(){
-		:navStack: NavStack(
-			route: :vm:selectedRoute,
+		navStack: NavStack(
+			route: vm:selectedRoute,
 			routes: Array([
-				NavRoute(name: SpecEditStrings:SETTINGS_ROUTE_APPEARANCE, child: ScrollView(child: Padding(all: 8.0, child: :appearanceView:build()), compact: true, showEndCaps: true, showJumpButtons: true)),
-				NavRoute(name: SpecEditStrings:SETTINGS_ROUTE_LOCATIONS, child: ScrollView(child: Padding(all: 8.0, child: :locationsView:build()), compact: true, showEndCaps: true, showJumpButtons: true)),
-				NavRoute(name: SpecEditStrings:SETTINGS_ROUTE_INTERFACE, child: ScrollView(child: Padding(all: 8.0, child: :interfaceView:build()), compact: true, showEndCaps: true, showJumpButtons: true))
+				NavRoute(name: SpecEditStrings:SETTINGS_ROUTE_APPEARANCE, child: ScrollView(child: Padding(all: 8.0, child: appearanceView:build()), compact: true, showEndCaps: true, showJumpButtons: true)),
+				NavRoute(name: SpecEditStrings:SETTINGS_ROUTE_LOCATIONS, child: ScrollView(child: Padding(all: 8.0, child: locationsView:build()), compact: true, showEndCaps: true, showJumpButtons: true)),
+				NavRoute(name: SpecEditStrings:SETTINGS_ROUTE_INTERFACE, child: ScrollView(child: Padding(all: 8.0, child: interfaceView:build()), compact: true, showEndCaps: true, showJumpButtons: true))
 			])
 		);
 
 		local Array of String is catLabels: Array();
-		:categories:each(action: local Function(SettingsCategory is cat){
+		categories:each(action: local Function(SettingsCategory is cat){
 			catLabels:add(item: SpecEditStrings:settingsCategoryLabel(cat: cat));
 		});
 		local SectionV is categorySection: SectionV(
 			segmented: true,
 			options: catLabels,
-			selectedIndex: :vm:selectedCategoryIdx,
+			selectedIndex: vm:selectedCategoryIdx,
 			onSelect: local Function(Int is idx){
-				if({ idx >= 0 && idx < :categories:length() }, {
-					:vm:selectRoute(routeName: SpecEditStrings:settingsCategoryRoute(cat: :categories:get(index: idx)));
+				if({ idx >= 0 && idx < categories:length() }, {
+					vm:selectRoute(routeName: SpecEditStrings:settingsCategoryRoute(cat: categories:get(index: idx)));
 				});
 			}
 		);
@@ -73,7 +73,7 @@ Class of Dialog is SettingsDialogView{
 		local Button is closeBtn: Button(
 			label: SpecEditStrings:SETTINGS_CLOSE_LABEL,
 			tooltip: SpecEditStrings:SETTINGS_CLOSE_TOOLTIP,
-			onClick: local Function(){ :vm:closeSettings(); }
+			onClick: local Function(){ vm:closeSettings(); }
 		);
 
 		Padding(
@@ -94,7 +94,7 @@ Class of Dialog is SettingsDialogView{
 									categorySection
 								])
 							),
-							Panel(paddingPt: 0.0, child: :navStack)
+							Panel(paddingPt: 0.0, child: navStack)
 						])
 					),
 					Row(
@@ -116,7 +116,7 @@ Class of Dialog is SettingsDialogView{
 	}
 
 	Function is sync(){
-		:locationsView:sync();
-		:navStack:markLayoutDirty();
+		locationsView:sync();
+		navStack:markLayoutDirty();
 	}
 }

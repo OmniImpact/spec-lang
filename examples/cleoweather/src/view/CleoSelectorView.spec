@@ -5,7 +5,7 @@ Class is CleoSelectorView{
 	replace [String] is namespace: ['cleoweather', 'view'];
 
 	merge [[String]] is using: [
-		['base', 'cleo', [Cleo, CleoSection, CleoColor, as CleoColor(), CleoWidth, as CleoWidth(), BorderStyle, TitlePlacement]],
+		['base', 'cleo', [Cleo, CleoSection, as CleoColor(), as CleoWidth(), BorderStyle, TitlePlacement]],
 		['base', 'sys', [as Input(), as Output()]],
 		['cleoweather', 'model', [CityLocation, StateGroup]],
 		['cleoweather', 'vm', WeatherViewModel]

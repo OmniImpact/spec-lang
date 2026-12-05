@@ -37,8 +37,8 @@ Class is Deck{
 			fresh:set(index: i, item: fresh:get(index: j));
 			fresh:set(index: j, item: tmp);
 		});
-		:cards: fresh;
-		:pos: 0;
+		cards: fresh;
+		pos: 0;
 	}
 
 	Function of Int is remaining(){ cards:length() - pos }

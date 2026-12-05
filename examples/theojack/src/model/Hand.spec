@@ -11,7 +11,7 @@ Class is Hand{
 	[Card] is cards: [];
 
 	Function is clear(){
-		:cards: [];
+		cards: [];
 	}
 
 	Function is add(Card is card){

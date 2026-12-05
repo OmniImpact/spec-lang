@@ -9,11 +9,7 @@ Class of SuitView is ClickCounterView{
 		['suithelloworld', 'viewmodel', ClickCounterViewModel]
 	];
 
-	ClickCounterViewModel is vm;
-
-	replace Function is init(ClickCounterViewModel is vm){
-		:vm: vm;
-	}
+	ClickCounterViewModel is vm: ClickCounterViewModel();
 
 	replace Function of Node is onCreate(){
 		Panel(

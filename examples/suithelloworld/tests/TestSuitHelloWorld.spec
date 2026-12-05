@@ -6,8 +6,8 @@ Class of SpecUnitTest is TestSuitHelloWorld{
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, as Assert()]],
 		['base', 'suit', SuitApp],
-		['base', 'suit', 'layout', [Center, Node]],
-		['base', 'stitch', [SuitView, Button]],
+		['base', 'suit', 'layout', Node],
+		['base', 'stitch', Button],
 		['suithelloworld', 'model', ClickCounterModel],
 		['suithelloworld', 'viewmodel', ClickCounterViewModel],
 		['suithelloworld', 'view', ClickCounterView],

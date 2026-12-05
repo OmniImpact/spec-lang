@@ -78,7 +78,7 @@ Class is SynthViewModel{
 
 	Function is setPlayMode(Boolean is enabled){
 		if({ playMode == enabled }, { return; });
-		:playMode: enabled;
+		playMode: enabled;
 		if({ !enabled }, {
 			releaseAllKeys();
 		});

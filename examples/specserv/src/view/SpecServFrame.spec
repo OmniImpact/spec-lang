@@ -1,12 +1,12 @@
 #! Package specserv:view
 #! Theo TUI frame for configuring sites, saving/loading JSON config, and starting/stopping SpecServ.
 
-Class of Frame is SpecServFrame{
+Class of Frame, SpecServHost is SpecServFrame{
 	replace [String] is namespace: ['specserv', 'view'];
 
 	merge [[String]] is using: [
 		['base', 'theo', '*'],
-		['specserv', 'vm', SpecServViewModel]
+		['specserv', 'vm', [SpecServHost, SpecServViewModel]]
 	];
 
 	SpecServViewModel is vm: SpecServViewModel();
@@ -38,14 +38,17 @@ Class of Frame is SpecServFrame{
 
 	replace Function is init(SpecServViewModel is vm: SpecServViewModel()){
 		:vm: vm;
-		vm:onChanged: {
-			syncFromVm();
-			invalidate();
-		};
-		vm:onLogsChanged: {
-			syncLogs();
-			invalidate();
-		};
+		vm:bindHost(host: :);
+	}
+
+	replace Function is onChanged(){
+		syncFromVm();
+		invalidate();
+	}
+
+	replace Function is onLogsChanged(){
+		syncLogs();
+		invalidate();
 	}
 
 	local Function is syncLogs(){
@@ -127,7 +130,7 @@ Class of Frame is SpecServFrame{
 			focusTarget: sitesFocus,
 			onSelectChange: local Function(String is _item){
 				if({ siteLists:length() > 0 }, {
-					:vm:selectSite(index: siteLists:get(index: 0):selectedIdx);
+					vm:selectSite(index: siteLists:get(index: 0):selectedIdx);
 				});
 			}
 		);
@@ -147,7 +150,7 @@ Class of Frame is SpecServFrame{
 			label: if({ vm:serversRunning }, { ' Stop ' }, { ' Start ' }),
 			focusTarget: startStopFocus,
 			onClick: {
-				if({ :vm:serversRunning }, { :vm:stopServers(); }, { :vm:startServers(); });
+				if({ vm:serversRunning }, { vm:stopServers(); }, { vm:startServers(); });
 			}
 		);
 		startStopBtns: Array([startBtn]);
@@ -170,7 +173,7 @@ Class of Frame is SpecServFrame{
 				panes: Array([
 					Grid:weight(weight: 1.0, child: statusLine),
 					Grid:fixed(size: 10, child: startBtn),
-					Grid:fixed(size: 9, child: Button(label: ' Quit ', focusTarget: quitFocus, onClick: { :vm:quit(); }))
+					Grid:fixed(size: 9, child: Button(label: ' Quit ', focusTarget: quitFocus, onClick: { vm:quit(); }))
 				])
 			)
 		);
@@ -199,16 +202,16 @@ Class of Frame is SpecServFrame{
 						arrowFocus: true,
 						children: Array([
 							Button(label: ' Add ', focusTarget: addFocus, onClick: {
-								:vm:addSite(name: nameIn:text, directory: dirIn:text, portText: portIn:text);
+								vm:addSite(name: nameIn:text, directory: dirIn:text, portText: portIn:text);
 							}),
 							Button(label: ' Update ', focusTarget: updateFocus, onClick: {
-								:vm:updateSelectedSite(name: nameIn:text, directory: dirIn:text, portText: portIn:text);
+								vm:updateSelectedSite(name: nameIn:text, directory: dirIn:text, portText: portIn:text);
 							}),
 							Button(label: ' Enable/Disable ', focusTarget: toggleFocus, onClick: {
-								:vm:toggleSelectedEnabled();
+								vm:toggleSelectedEnabled();
 							}),
 							Button(label: ' Remove ', focusTarget: removeFocus, onClick: {
-								:vm:removeSelectedSite();
+								vm:removeSelectedSite();
 							})
 						])
 					),
@@ -218,10 +221,10 @@ Class of Frame is SpecServFrame{
 						arrowFocus: true,
 						children: Array([
 							Button(label: ' Save JSON ', focusTarget: saveFocus, onClick: {
-								:vm:saveConfig(path: cfgIn:text);
+								vm:saveConfig(path: cfgIn:text);
 							}),
 							Button(label: ' Load JSON ', focusTarget: loadFocus, onClick: {
-								:vm:loadConfig(path: cfgIn:text);
+								vm:loadConfig(path: cfgIn:text);
 							})
 						])
 					)

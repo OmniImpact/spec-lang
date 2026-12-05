@@ -1,5 +1,5 @@
 #! Package specedit:viewmodel
-#! Interface contract implemented by the editor view to handle host callbacks from [EditorViewModel].
+#! Interface contract implemented by the editor view to handle host callbacks and editor actions from [EditorViewModel].
 
 Class is EditorHost{
 	replace [String] is namespace: ['specedit', 'viewmodel'];
@@ -38,4 +38,20 @@ Class is EditorHost{
 
 	## Opens a context menu at ([x], [y]) with [items].
 	Function is onContextMenu(Int is x, Int is y, Array of MenuEntry is items);
+
+	## Editor clipboard, selection, and undo-history actions.
+	Function is onUndo();
+	Function is onRedo();
+	Function is onToggleUndoHistory();
+	Function is onRefreshUndoHistory();
+	Function is onCopy();
+	Function is onCut();
+	Function is onPaste();
+	Function is onSelectAll();
+
+	## Editor capability queries used to update menu enabled states.
+	Function of Boolean is canUndo();
+	Function of Boolean is canRedo();
+	Function of Boolean is canCopy();
+	Function of Boolean is canPaste();
 }

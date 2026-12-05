@@ -14,11 +14,6 @@ Class of Widget is PianoBoard{
 	FocusTarget is focusTarget: FocusTarget(initial: true);
 	Int is mousePressedIdx: -1;
 
-	replace Function is init(SynthViewModel is vm, FocusTarget is focusTarget: FocusTarget(initial: true)){
-		:vm: vm;
-		:focusTarget: focusTarget;
-	}
-
 	replace Function of Float is flexWeight(){ 1.0 }
 
 	replace Function of Int is measureWidth(Int is maxW){ maxW }

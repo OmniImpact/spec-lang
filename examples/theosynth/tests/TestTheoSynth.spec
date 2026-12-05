@@ -7,7 +7,7 @@ Class of SpecUnitTest is TestTheoSynth{
 		['specunit', [SpecUnitTest, as Assert()]],
 		['base', 'theo', '*'],
 		['base', 'struct', List],
-		['theosynth', 'model', [Waveform, PianoKey, Instrument, InstrumentRegistry, SynthEngine]],
+		['theosynth', 'model', [Waveform, Instrument, InstrumentRegistry, SynthEngine]],
 		['theosynth', 'util', SynthStrings],
 		['theosynth', 'vm', SynthViewModel],
 		['theosynth', 'view', SynthFrame]
