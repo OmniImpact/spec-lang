@@ -13,7 +13,7 @@ Class of Node is TimeSelector{
 		['base', 'fabric', 'svg', SvgRenderer],
 		['base', 'suit', [Theme, EffectConfig]],
 		['base', 'suit', 'layout', [Node, Size, Rect, Constraints, Scale]],
-		['base', 'scrap', [ParsedEvent, as Triangle()]]
+		['base', 'scrap', [ParsedEvent, Triangle]]
 	];
 
 	DateTime is value: DateTime:now();

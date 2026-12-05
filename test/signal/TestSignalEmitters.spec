@@ -8,6 +8,8 @@ Class of SpecUnitTest is TestSignalEmitters{
 		['base', 'signal', TextCollector],
 		['base', 'signal', IntEmitter],
 		['base', 'signal', IntCollector],
+		['base', 'signal', FloatEmitter],
+		['base', 'signal', FloatCollector],
 		['base', 'signal', BoolEmitter],
 		['base', 'signal', BoolCollector],
 		['base', 'signal', ListEmitter],
@@ -143,5 +145,22 @@ Class of SpecUnitTest is TestSignalEmitters{
 		Assert:areEqualInt(0, bag:count());
 		e2:emit(value: 'b3');
 		Assert:areEqualInt(2, hits2);
+	}
+
+	Function is testFloatEmitter(){
+		local FloatEmitter is fe: FloatEmitter(initial: 0.25);
+		Assert:isTrue(fe:current() > 0.24 && fe:current() < 0.26);
+
+		local Array of Float is seen: Array();
+		fe:collect(onEmit: local Function(Float is v){
+			seen:add(item: v);
+		});
+		Assert:areEqualInt(1, seen:length());
+		Assert:isTrue(seen:get(index: 0) > 0.24 && seen:get(index: 0) < 0.26);
+
+		fe:emit(value: 0.75);
+		Assert:isTrue(fe:current() > 0.74 && fe:current() < 0.76);
+		Assert:areEqualInt(2, seen:length());
+		Assert:isTrue(seen:get(index: 1) > 0.74 && seen:get(index: 1) < 0.76);
 	}
 }

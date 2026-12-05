@@ -86,13 +86,13 @@ Class of SpecUnitTest is TestSuitWidgets{
 		outerSv:onEvent(ev: InputEvent:PointerMotion(x: 50, y: 30));
 		# Scroll down: inner captures first while outer stays at 0
 		innerSv:stickyNowMsOverride: 1000;
-		Assert:isTrue(outerSv:onEvent(ev: InputEvent:PointerAxis(axis: 0, delta: 1)));
+		Assert:isTrue(outerSv:onEvent(ev: InputEvent:PointerAxis(axis: 0, delta: 1, precise: false)));
 		Assert:isTrue(innerSv:scrollY > 0);
 		Assert:areEqualInt(0, outerSv:scrollY);
 		# Jump inner to bottom edge, advance past 750ms sticky delay, then scroll down: propagates to outer
 		innerSv:scrollToEnd();
 		innerSv:stickyNowMsOverride: 1800;
-		Assert:isTrue(outerSv:onEvent(ev: InputEvent:PointerAxis(axis: 0, delta: 1)));
+		Assert:isTrue(outerSv:onEvent(ev: InputEvent:PointerAxis(axis: 0, delta: 1, precise: false)));
 		Assert:isTrue(outerSv:scrollY > 0);
 	}
 
@@ -119,7 +119,7 @@ Class of SpecUnitTest is TestSuitWidgets{
 		dd:open();
 		# Motion inside popup and scroll while open are consumed by overlay
 		Assert:isTrue(dd:onOverlayEvent(ev: InputEvent:PointerMotion(x: dd:popupBounds:x + 10, y: dd:popupBounds:y + 10)));
-		Assert:isTrue(dd:onOverlayEvent(ev: InputEvent:PointerAxis(axis: 0, delta: 1)));
+		Assert:isTrue(dd:onOverlayEvent(ev: InputEvent:PointerAxis(axis: 0, delta: 1, precise: false)));
 		dd:onOverlayEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: 30, y: dd:popupBounds:y + 2 + 16 * 2 + 4));
 		Assert:areEqualInt(2, picked);
 		Assert:isFalse(dd:isOpen);
@@ -941,7 +941,7 @@ Class of SpecUnitTest is TestSuitWidgets{
 		hsv:arrange(bounds: Rect(x: 0, y: 0, width: 120, height: 80));
 		Assert:isTrue(hsv:contentW > 120);
 		hsv:onEvent(ev: InputEvent:PointerMotion(x: 20, y: 20));
-		hsv:onEvent(ev: InputEvent:PointerAxis(axis: 1, delta: 1));
+		hsv:onEvent(ev: InputEvent:PointerAxis(axis: 1, delta: 1, precise: false));
 		Assert:isTrue(hsv:scrollX > 0);
 		hsv:paint(ctx: ctx);
 
@@ -1126,7 +1126,7 @@ Class of SpecUnitTest is TestSuitWidgets{
 
 		# 1. Wheel event uses half increment (30 / 2 = 15) and smooth scrolls
 		sv:onEvent(ev: InputEvent:PointerMotion(x: 50, y: 50));
-		Assert:isTrue(sv:onEvent(ev: InputEvent:PointerAxis(axis: 0, delta: 1)));
+		Assert:isTrue(sv:onEvent(ev: InputEvent:PointerAxis(axis: 0, delta: 1, precise: false)));
 		Assert:areEqualInt(0, sv:scrollY);
 		Assert:isTrue(sv:stepAnimations(nowMs: 0));
 		Assert:isTrue(sv:stepAnimations(nowMs: 70));
@@ -1169,7 +1169,7 @@ Class of SpecUnitTest is TestSuitWidgets{
 		outerV:measure(c: Constraints(minW: 0, maxW: 160, minH: 0, maxH: 140));
 		outerV:arrange(bounds: Rect(x: 0, y: 0, width: 160, height: 140));
 		outerV:onEvent(ev: InputEvent:PointerMotion(x: 40, y: 20));
-		Assert:isTrue(outerV:onEvent(ev: InputEvent:PointerAxis(axis: 1, delta: 1)));
+		Assert:isTrue(outerV:onEvent(ev: InputEvent:PointerAxis(axis: 1, delta: 1, precise: false)));
 		Assert:areEqualInt(10, innerH:scrollX);
 		Assert:areEqualInt(0, outerV:scrollY);
 
@@ -1196,18 +1196,18 @@ Class of SpecUnitTest is TestSuitWidgets{
 		innerV:stickyNowMsOverride: 1000;
 		innerV:scrollToEnd();
 		# Scroll up 1 step then back down to hit the end at t=1000
-		Assert:isTrue(hostV:onEvent(ev: InputEvent:PointerAxis(axis: 0, delta: -1)));
-		Assert:isTrue(hostV:onEvent(ev: InputEvent:PointerAxis(axis: 0, delta: 1)));
+		Assert:isTrue(hostV:onEvent(ev: InputEvent:PointerAxis(axis: 0, delta: -1, precise: false)));
+		Assert:isTrue(hostV:onEvent(ev: InputEvent:PointerAxis(axis: 0, delta: 1, precise: false)));
 		Assert:areEqualInt(0, hostV:scrollY);
 
 		# Within 750ms: innerV stays sticky and absorbs scroll
 		innerV:stickyNowMsOverride: 1500;
-		Assert:isTrue(hostV:onEvent(ev: InputEvent:PointerAxis(axis: 0, delta: 1)));
+		Assert:isTrue(hostV:onEvent(ev: InputEvent:PointerAxis(axis: 0, delta: 1, precise: false)));
 		Assert:areEqualInt(0, hostV:scrollY);
 
 		# Past 750ms: bubbles through to hostV
 		innerV:stickyNowMsOverride: 1760;
-		Assert:isTrue(hostV:onEvent(ev: InputEvent:PointerAxis(axis: 0, delta: 1)));
+		Assert:isTrue(hostV:onEvent(ev: InputEvent:PointerAxis(axis: 0, delta: 1, precise: false)));
 		Assert:isTrue(hostV:scrollY > 0);
 
 		# 3. 2D ScrollView (both horizontal and vertical) handles both axes independently
@@ -1221,10 +1221,10 @@ Class of SpecUnitTest is TestSuitWidgets{
 		sv2d:measure(c: Constraints(minW: 0, maxW: 160, minH: 0, maxH: 100));
 		sv2d:arrange(bounds: Rect(x: 0, y: 0, width: 160, height: 100));
 		sv2d:onEvent(ev: InputEvent:PointerMotion(x: 40, y: 40));
-		Assert:isTrue(sv2d:onEvent(ev: InputEvent:PointerAxis(axis: 0, delta: 1)));
+		Assert:isTrue(sv2d:onEvent(ev: InputEvent:PointerAxis(axis: 0, delta: 1, precise: false)));
 		Assert:areEqualInt(10, sv2d:scrollY);
 		Assert:areEqualInt(0, sv2d:scrollX);
-		Assert:isTrue(sv2d:onEvent(ev: InputEvent:PointerAxis(axis: 1, delta: 1)));
+		Assert:isTrue(sv2d:onEvent(ev: InputEvent:PointerAxis(axis: 1, delta: 1, precise: false)));
 		Assert:areEqualInt(10, sv2d:scrollX);
 		Assert:areEqualInt(10, sv2d:scrollY);
 	}

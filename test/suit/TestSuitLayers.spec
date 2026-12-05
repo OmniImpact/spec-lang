@@ -12,7 +12,7 @@ Class of SpecUnitTest is TestSuitLayers{
 	Function is testInputQueueFifoAndDrain(){
 		local InputQueue is q: InputQueue();
 		q:push(ev: InputEvent:PointerMotion(x: 10, y: 20));
-		q:push(ev: InputEvent:PointerMotion(x: 30, y: 40));
+		q:push(ev: InputEvent:PointerButton(button: 1, pressed: true, x: 30, y: 40));
 		Assert:areEqualInt(2, q:length());
 
 		local Array of InputEvent is out: Array();

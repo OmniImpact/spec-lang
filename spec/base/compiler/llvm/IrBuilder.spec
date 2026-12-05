@@ -4205,7 +4205,19 @@ Class is IrBuilder{
 				if({ :clsQNameMap:has(key: fSpec) }, {
 					fqn: :clsQNameMap:get(key: fSpec, default: '');
 				});
+				local String is prevSname: sname;
 				sname: :cStructName(qname: fqn);
+				if({ (sname == '' || :mod:findStruct(name: sname):name == '') && :collidingNames:has(key: fSpec) }, {
+					local String is ownerKey: prevSname;
+					if({ !:clsMap:has(key: ownerKey) && :structToQName:has(key: ownerKey) }, {
+						ownerKey: :structToQName:get(key: ownerKey, default: ownerKey);
+					});
+					if({ :clsMap:has(key: ownerKey) }, {
+						local ClassInfo is ownerCls: :clsMap:get(key: ownerKey, default: ClassInfo(name: '', baseClass: '', members: []));
+						local String is resolvedF: :resolveCollidingInScope(scopeCls: ownerCls, bareName: fSpec);
+						if({ resolvedF != '' }, { sname: resolvedF; });
+					});
+				});
 				if({ sname == '' || :mod:findStruct(name: sname):name == '' }, {
 					ok: false;
 				});
@@ -6832,7 +6844,7 @@ Class is IrBuilder{
 				if({ isVariantCtor }, {
 					clsName: pathWithNm;
 				}, {
-					if({ pathCName != '' }, { clsName: pathCName; });
+					if({ pathCName != '' }, { clsName: :cStructName(qname: pathCName); });
 				});
 				if({ :mod:findStruct(name: clsName):name == '' }, {
 					local String is resCName: :cStructName(qname: expr:getSemType():baseName());
@@ -6945,6 +6957,41 @@ Class is IrBuilder{
 				recvStruct: :cStructName(qname: recvType);
 				if({ :mod:findStruct(name: recvStruct):name == '' && :clsQNameMap:has(key: recvType) }, {
 					recvStruct: :cStructName(qname: :clsQNameMap:get(key: recvType, default: recvType));
+				});
+				if({ :mod:findStruct(name: recvStruct):name == '' && :collidingNames:has(key: recvType) }, {
+					match(on: call:target, when: [
+						Expression:FieldAccess: local Function(Expression is objExpr, String is _mem){
+							local String is objBase: objExpr:getSemType():baseName();
+							if({ objBase != '' }, {
+								local String is objKey: :cStructName(qname: objBase);
+								if({ !:clsMap:has(key: objKey) && :structToQName:has(key: objKey) }, {
+									objKey: :structToQName:get(key: objKey, default: objKey);
+								});
+								if({ :clsMap:has(key: objKey) }, {
+									local ClassInfo is objCls: :clsMap:get(key: objKey, default: ClassInfo(name: '', baseClass: '', members: []));
+									local String is resolvedRecv: :resolveCollidingInScope(scopeCls: objCls, bareName: recvType);
+									if({ resolvedRecv != '' }, { recvStruct: resolvedRecv; });
+								});
+							});
+						},
+						Expression:Path: local Function([String] is segments){
+							if({ segments:length() >= 2 }, {
+								local String is rootName: segments:get(index: 0);
+								local String is curKey: :currentClass;
+								if({ :localSpecTypes:has(key: rootName) }, {
+									curKey: :cStructName(qname: :localSpecTypes:get(key: rootName, default: ''));
+								});
+								if({ !:clsMap:has(key: curKey) && :structToQName:has(key: curKey) }, {
+									curKey: :structToQName:get(key: curKey, default: curKey);
+								});
+								if({ :clsMap:has(key: curKey) }, {
+									local ClassInfo is rootCls: :clsMap:get(key: curKey, default: ClassInfo(name: '', baseClass: '', members: []));
+									local String is resolvedRecv: :resolveCollidingInScope(scopeCls: rootCls, bareName: recvType);
+									if({ resolvedRecv != '' }, { recvStruct: resolvedRecv; });
+								});
+							});
+						}
+					], default: {});
 				});
 			});
 			# Map and Array specializations are final containers (never subclassed),

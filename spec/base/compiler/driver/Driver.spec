@@ -382,15 +382,23 @@ Class is Driver{
 			local RuntimePrelude is rp: RuntimePrelude:init();
 			local String is rtText: rp:emitRuntime();
 			if({ !fileExists(path: runtimeO) || Dir:fileSize(path: runtimeC) != rtText:length() || args:has(key: 'clean-cache') }, {
+				local String is pidStr: Process:getPid() as String;
+				local String is tmpC: cacheDir . '/spec_runtime_tmp_' . pidStr . '.c';
 				Process:execute(command: 'mkdir', args: Array(['-p', cacheDir]));
-				if({ !fileWrite(path: runtimeC, content: rtText) }, {
+				if({ !fileWrite(path: tmpC, content: rtText) }, {
 					cacheDir: Uri:systemTempDir() . '/spec_cache/runtime';
 					runtimeC: cacheDir . '/spec_runtime.c';
 					runtimeO: cacheDir . '/spec_runtime.o';
+					tmpC: cacheDir . '/spec_runtime_tmp_' . pidStr . '.c';
 					Process:execute(command: 'mkdir', args: Array(['-p', cacheDir]));
-					fileWrite(path: runtimeC, content: rtText);
+					fileWrite(path: tmpC, content: rtText);
 				});
-				Process:execute(command: 'clang', args: Array(['-O2', '-ffunction-sections', '-fdata-sections', '-c', runtimeC, '-o', runtimeO, '-pthread']));
+				local String is tmpO: cacheDir . '/spec_runtime_tmp_' . pidStr . '.o';
+				local Int is rtCc: Process:execute(command: 'clang', args: Array(['-O2', '-ffunction-sections', '-fdata-sections', '-c', tmpC, '-o', tmpO, '-pthread']));
+				if({ rtCc == 0 }, {
+					Process:execute(command: 'mv', args: Array(['-f', tmpC, runtimeC]));
+					Process:execute(command: 'mv', args: Array(['-f', tmpO, runtimeO]));
+				});
 			});
 
 			if({ Process:osName() == 'linux' }, {
@@ -502,8 +510,6 @@ Class is Driver{
 			});
 			ccMs: Process:clockMs() - llCcT0;
 			if({ llStat != 0 }, {
-				fileRemove(path: runtimeO, onError: local Function(SpecError of FileError is e){});
-				fileRemove(path: runtimeC, onError: local Function(SpecError of FileError is e){});
 				Process:monitorStop();
 				Stderr:line('Error: clang failed on LLVM IR with exit status ' . (llStat as String));
 				exitCode: 1;

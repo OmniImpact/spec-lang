@@ -11,7 +11,7 @@ Class of DropdownBase is TimeDropdown{
 		['base', 'fabric', DrawContext],
 		['base', 'suit', [Theme, EffectConfig]],
 		['base', 'suit', 'layout', [Size, Rect, Constraints, Scale]],
-		['base', 'scrap', [DropdownBase, TimeSelector, ParsedEvent, as Triangle()]]
+		['base', 'scrap', [DropdownBase, TimeSelector, ParsedEvent, Triangle]]
 	];
 
 	DateTime is value: DateTime:now();

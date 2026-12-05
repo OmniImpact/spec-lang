@@ -13,7 +13,7 @@ Class of DropdownBase is DateDropdown{
 		['base', 'fabric', 'svg', SvgRenderer],
 		['base', 'suit', [Theme, EffectConfig]],
 		['base', 'suit', 'layout', [Size, Rect, Constraints, Scale]],
-		['base', 'scrap', [DropdownBase, DateSelector, LinearDateSelector, ParsedEvent, as Triangle()]]
+		['base', 'scrap', [DropdownBase, DateSelector, LinearDateSelector, ParsedEvent, Triangle]]
 	];
 
 	DateTime is value: DateTime:now();

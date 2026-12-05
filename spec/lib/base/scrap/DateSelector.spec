@@ -15,7 +15,7 @@ Class of Node is DateSelector{
 		['base', 'fabric', 'svg', SvgRenderer],
 		['base', 'suit', [Theme, EffectConfig]],
 		['base', 'suit', 'layout', [Node, Size, Rect, Constraints, Scale, Column]],
-		['base', 'scrap', [Button, ScrollView, ParsedEvent, as Triangle()]]
+		['base', 'scrap', [Button, ScrollView, ParsedEvent, Triangle]]
 	];
 
 	DateTime is value: DateTime:now();

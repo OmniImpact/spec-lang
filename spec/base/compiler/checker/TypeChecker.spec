@@ -7196,7 +7196,7 @@ Class is TypeChecker{
 										:applyMerge(classDef: classDef, subM: subM, parentM: parentM, baseName: baseName);
 									});
 								}, {
-									if({ !hasReplace && subM:name != 'destroy' }, {
+									if({ !hasReplace && subM:name != 'destroy' && !subM:name:startsWith(prefix: '_import_') }, {
 										local String is msg: 'Member \'' . subM:name . '\' in class \'' . classDef:name . '\' overrides ancestor member from \'' . baseName . '\', but is missing \'replace\' modifier.';
 										:addError(line: subM:line, msg: msg);
 									});
