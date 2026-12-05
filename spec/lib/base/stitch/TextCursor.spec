@@ -6,15 +6,18 @@ Class of TextCursor is TextCursor{
 
 	merge [[String]] is using: [
 		['base', 'scrap', TextCursor],
-		['base', 'signal', BoolEmitter]
+		['base', 'signal', [BoolEmitter, IntEmitter]],
+		['base', 'stitch', StitchBind]
 	];
 
-	## Binds [visible] state to [emitter].
-	Function is bindVisible(BoolEmitter is emitter){
-		visible: emitter:current();
-		emitter:collect(onEmit: local Function(Boolean is next){
-			visible: next;
-			invalidate();
-		});
+	## Initializes a reactive [TextCursor] accepting static values or emitters for every property.
+	merge Function is init(
+		Int | IntEmitter is blinkIntervalMs: 530,
+		Boolean | BoolEmitter is visible: true
+	){
+		(
+			StitchBind:int(prop: blinkIntervalMs, onUpdate: local Function(Int is v){ :blinkIntervalMs: v; invalidate(); })
+		);
+		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
 	}
 }

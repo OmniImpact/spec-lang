@@ -54,9 +54,10 @@ Class of SuitView is Shape3DView{
 
 		local Bar is bottomBar: Bar(
 			leftText: vm:versionLabel(),
+			rightText: vm:fpsText,
 			drawTopBorder: true,
 			drawBottomBorder: false
-		):bindRightText(emitter: vm:fpsText);
+		);
 
 		# Reactive bindings from ViewModel Emitters -> SuitApp / MenuEntry state
 		vm:running:collect(onEmit: local Function(Boolean is active){

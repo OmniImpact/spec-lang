@@ -12,8 +12,11 @@ Class of SpecUnitTest is TestSignalEmitters{
 		['base', 'signal', FloatCollector],
 		['base', 'signal', BoolEmitter],
 		['base', 'signal', BoolCollector],
+		['base', 'signal', EnumEmitter],
+		['base', 'signal', EnumCollector],
 		['base', 'signal', ListEmitter],
-		['base', 'signal', SignalBag]
+		['base', 'signal', SignalBag],
+		['base', 'suit', 'layout', Axis]
 	];
 
 	Function is testTextEmitterReplayAndEmit(){
@@ -162,5 +165,26 @@ Class of SpecUnitTest is TestSignalEmitters{
 		Assert:isTrue(fe:current() > 0.74 && fe:current() < 0.76);
 		Assert:areEqualInt(2, seen:length());
 		Assert:isTrue(seen:get(index: 1) > 0.74 && seen:get(index: 1) < 0.76);
+	}
+
+	Function is testEnumEmitter(){
+		local EnumEmitter of Axis is ax: EnumEmitter(initial: Axis:HORIZONTAL);
+		Assert:isTrue(ax:current() == Axis:HORIZONTAL);
+
+		local Array of Axis is seen: Array();
+		local EnumCollector of Axis is c: ax:collect(onEmit: local Function(Axis is next){
+			seen:add(item: next);
+		});
+		Assert:areEqualInt(1, seen:length());
+		Assert:isTrue(seen:get(index: 0) == Axis:HORIZONTAL);
+
+		ax:emit(value: Axis:VERTICAL);
+		Assert:isTrue(ax:current() == Axis:VERTICAL);
+		Assert:areEqualInt(2, seen:length());
+		Assert:isTrue(seen:get(index: 1) == Axis:VERTICAL);
+
+		ax:detach(collector: c);
+		ax:emit(value: Axis:HORIZONTAL);
+		Assert:areEqualInt(2, seen:length());
 	}
 }

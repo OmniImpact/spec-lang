@@ -6,28 +6,22 @@ Class of Switch is Switch{
 
 	merge [[String]] is using: [
 		['base', 'scrap', Switch],
-		['base', 'signal', BoolEmitter]
+		['base', 'signal', [BoolEmitter, TextEmitter]],
+		['base', 'stitch', StitchBind]
 	];
 
-	## Initializes a static [Switch].
+	## Initializes a reactive [Switch] accepting static values or emitters for every property.
 	merge Function is init(
-		Boolean is checked: false,
-		Function is onChange: local Function(Boolean is next){}
+		Boolean | BoolEmitter is checked: false,
+		Function is onChange: local Function(Boolean is next){},
+		Boolean | BoolEmitter is visible: true,
+		String | TextEmitter is tooltip: ''
 	){
-		(checked, onChange);
-	}
-
-	## Initializes a [Switch] whose `checked` state stays bound to [checked].
-	replace Function is init(
-		BoolEmitter is checked,
-		Function is onChange: local Function(Boolean is next){}
-	){
-		:checked: checked:current();
-		:onChange: onChange;
-		:anim:offsetX:stop(snapVal: if({ checked:current() }, { 1.0 }, { 0.0 }));
-		checked:collect(onEmit: local Function(Boolean is next){
-			:checked: next;
-			invalidate();
-		});
+		(
+			StitchBind:bool(prop: checked, onUpdate: local Function(Boolean is v){ :checked: v; invalidate(); }),
+			onChange
+		);
+		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
+		:tooltip: StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); });
 	}
 }

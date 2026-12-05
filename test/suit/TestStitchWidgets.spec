@@ -6,7 +6,10 @@ Class of SpecUnitTest is TestStitchWidgets{
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, as Assert()]],
 		['base', 'struct', Array],
-		['base', 'signal', [BoolEmitter, TextEmitter, IntEmitter, FloatEmitter]],
+		['base', 'fabric', [StrokeStyle, TextStyle]],
+		['base', 'suit', 'layout', Axis],
+		['base', 'scrap', TabEdge],
+		['base', 'signal', [BoolEmitter, EnumEmitter, TextEmitter, IntEmitter, FloatEmitter]],
 		['base', 'stitch', [
 			Accordion, Badge, Bar, Button, Checkbox,
 			ColorDropdown, ColorSelector, ColorSwatchDropdown, ColorSwatchHistory,
@@ -52,12 +55,10 @@ Class of SpecUnitTest is TestStitchWidgets{
 	Function is testTextEmitterWidgets(){
 		local TextEmitter is te: TextEmitter(initial: 'init');
 		local Badge is b: Badge(text: te);
-		local Bar is bar: Bar(leftText: '');
-		bar:bindLeftText(emitter: te);
+		local Bar is bar: Bar(leftText: te);
 		local TextInput is ti: TextInput(text: te);
 		local TextArea is ta: TextArea(text: te);
-		local Icon is ic: Icon(svg: '');
-		ic:bindSvg(emitter: te);
+		local Icon is ic: Icon(svg: te);
 
 		Assert:areEqualString(b:text, 'init');
 		Assert:areEqualString(bar:leftText, 'init');
@@ -80,10 +81,8 @@ Class of SpecUnitTest is TestStitchWidgets{
 		opts:add(item: 'Two');
 
 		local SelectDropdown is sd: SelectDropdown(options: opts, selectedIndex: ie);
-		local RadioGroup is rg: RadioGroup(options: opts);
-		rg:bindSelectedIndex(emitter: ie);
-		local TabBar is tb: TabBar(tabs: opts);
-		tb:bindSelectedIndex(emitter: ie);
+		local RadioGroup is rg: RadioGroup(options: opts, selectedIndex: ie);
+		local TabBar is tb: TabBar(tabs: opts, selectedIndex: ie);
 
 		Assert:areEqualInt(sd:selectedIndex, 0);
 		Assert:areEqualInt(rg:selectedIndex, 0);
@@ -115,5 +114,81 @@ Class of SpecUnitTest is TestStitchWidgets{
 		Assert:isTrue(ln:visible);
 		Assert:isTrue(tr:visible);
 		Assert:isTrue(pn:visible);
+	}
+
+	Function is testMultiEmitterUnionProps(){
+		local TextEmitter is lblEm: TextEmitter(initial: 'Run');
+		local BoolEmitter is enEm: BoolEmitter(initial: true);
+		local BoolEmitter is visEm: BoolEmitter(initial: true);
+		local TextEmitter is tipEm: TextEmitter(initial: 'Start');
+		local Button is btn: Button(label: lblEm, enabled: enEm, visible: visEm, tooltip: tipEm);
+
+		Assert:areEqualString(btn:label, 'Run');
+		Assert:isTrue(btn:enabled);
+		Assert:isTrue(btn:visible);
+		Assert:areEqualString(btn:tooltip, 'Start');
+
+		lblEm:emit(value: 'Stop');
+		enEm:emit(value: false);
+		visEm:emit(value: false);
+		tipEm:emit(value: 'Halt');
+
+		Assert:areEqualString(btn:label, 'Stop');
+		Assert:isFalse(btn:enabled);
+		Assert:isFalse(btn:visible);
+		Assert:areEqualString(btn:tooltip, 'Halt');
+
+		local FloatEmitter is valEm: FloatEmitter(initial: 0.25);
+		local TextEmitter is barLblEm: TextEmitter(initial: 'Loading');
+		local BoolEmitter is indEm: BoolEmitter(initial: false);
+		local ProgressBar is pb: ProgressBar(value: valEm, label: barLblEm, indeterminate: indEm, showLabel: true);
+
+		Assert:isTrue(pb:value > 0.2 && pb:value < 0.3);
+		Assert:areEqualString(pb:label, 'Loading');
+		Assert:isFalse(pb:indeterminate);
+
+		valEm:emit(value: 0.8);
+		barLblEm:emit(value: 'Almost done');
+		indEm:emit(value: true);
+
+		Assert:isTrue(pb:value > 0.75 && pb:value < 0.85);
+		Assert:areEqualString(pb:label, 'Almost done');
+		Assert:isTrue(pb:indeterminate);
+
+		local TextEmitter is leftEm: TextEmitter(initial: 'L1');
+		local TextEmitter is rightEm: TextEmitter(initial: 'R1');
+		local Bar is bar: Bar(leftText: leftEm, rightText: rightEm);
+		Assert:areEqualString(bar:leftText, 'L1');
+		Assert:areEqualString(bar:rightText, 'R1');
+		leftEm:emit(value: 'L2');
+		rightEm:emit(value: 'R2');
+		Assert:areEqualString(bar:leftText, 'L2');
+		Assert:areEqualString(bar:rightText, 'R2');
+	}
+
+	Function is testEnumEmitterWidgets(){
+		local EnumEmitter of TextStyle is styleEm: EnumEmitter(initial: TextStyle:BODY);
+		local Label is lbl: Label(text: 'Hello', style: styleEm, useTextStyle: true);
+		Assert:isTrue(lbl:style == TextStyle:BODY);
+		styleEm:emit(value: TextStyle:H1);
+		Assert:isTrue(lbl:style == TextStyle:H1);
+
+		local EnumEmitter of StrokeStyle is strokeEm: EnumEmitter(initial: StrokeStyle:SINGLE);
+		local Line is ln: Line(style: strokeEm);
+		Assert:isTrue(ln:style == StrokeStyle:SINGLE);
+		strokeEm:emit(value: StrokeStyle:DOTTED);
+		Assert:isTrue(ln:style == StrokeStyle:DOTTED);
+
+		local EnumEmitter of Axis is axisEm: EnumEmitter(initial: Axis:HORIZONTAL);
+		local TabBar is tb: TabBar(axis: axisEm);
+		Assert:isTrue(tb:axis == Axis:HORIZONTAL);
+		axisEm:emit(value: Axis:VERTICAL);
+		Assert:isTrue(tb:axis == Axis:VERTICAL);
+
+		local EnumEmitter of TabEdge is edgeEm: EnumEmitter(initial: TabEdge:TOP);
+		local TabContainer is tc: TabContainer(edge: edgeEm);
+		Assert:isTrue(tc:edge == TabEdge:TOP);
+		edgeEm:emit(value: TabEdge:BOTTOM);
+		Assert:isTrue(tc:edge == TabEdge:BOTTOM);
 	}
 }

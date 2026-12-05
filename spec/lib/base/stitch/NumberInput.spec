@@ -6,51 +6,36 @@ Class of NumberInput is NumberInput{
 
 	merge [[String]] is using: [
 		['base', 'scrap', NumberInput],
-		['base', 'signal', FloatEmitter]
+		['base', 'signal', [BoolEmitter, FloatEmitter, IntEmitter, TextEmitter]],
+		['base', 'stitch', StitchBind]
 	];
 
-	## Initializes a static [NumberInput].
+	## Initializes a reactive [NumberInput] accepting static values or emitters for every property.
 	merge Function is init(
-		Float is value: 0.0,
-		Float is minVal: 0.0,
-		Float is maxVal: 100.0,
-		Float is step: 1.0,
-		Int is decimals: 0,
-		String is suffix: '',
-		Float is minWidthPt: 110.0,
-		Float is heightPt: 0.0,
-		String is tooltip: '',
-		Function is onChange: local Function(Float is next){}
+		Float | FloatEmitter is value: 0.0,
+		Float | FloatEmitter is minVal: 0.0,
+		Float | FloatEmitter is maxVal: 100.0,
+		Float | FloatEmitter is step: 1.0,
+		Int | IntEmitter is decimals: 0,
+		String | TextEmitter is suffix: '',
+		Float | FloatEmitter is minWidthPt: 110.0,
+		Float | FloatEmitter is heightPt: 0.0,
+		String | TextEmitter is tooltip: '',
+		Function is onChange: local Function(Float is next){},
+		Boolean | BoolEmitter is visible: true
 	){
-		(value, minVal, maxVal, step, decimals, suffix, minWidthPt, heightPt, tooltip, onChange);
-	}
-
-	## Initializes a [NumberInput] whose value stays bound to [value].
-	replace Function is init(
-		FloatEmitter is value,
-		Float is minVal: 0.0,
-		Float is maxVal: 100.0,
-		Float is step: 1.0,
-		Int is decimals: 0,
-		String is suffix: '',
-		Float is minWidthPt: 110.0,
-		Float is heightPt: 0.0,
-		String is tooltip: '',
-		Function is onChange: local Function(Float is next){}
-	){
-		:minVal: minVal;
-		:maxVal: maxVal;
-		:step: if({ step > 0.0 }, { step }, { 1.0 });
-		:decimals: if({ decimals < 0 }, { 0 }, { decimals });
-		:suffix: suffix;
-		:minWidthPt: minWidthPt;
-		:heightPt: heightPt;
-		:tooltip: tooltip;
-		:onChange: onChange;
-		:value: value:current();
-		value:collect(onEmit: local Function(Float is next){
-			:value: next;
-			invalidate();
-		});
+		(
+			StitchBind:float(prop: value, onUpdate: local Function(Float is v){ :value: v; invalidate(); }),
+			StitchBind:float(prop: minVal, onUpdate: local Function(Float is v){ :minVal: v; invalidate(); }),
+			StitchBind:float(prop: maxVal, onUpdate: local Function(Float is v){ :maxVal: v; invalidate(); }),
+			StitchBind:float(prop: step, onUpdate: local Function(Float is v){ :step: if({ v > 0.0 }, { v }, { 1.0 }); invalidate(); }),
+			StitchBind:int(prop: decimals, onUpdate: local Function(Int is v){ :decimals: if({ v < 0 }, { 0 }, { v }); invalidate(); }),
+			StitchBind:text(prop: suffix, onUpdate: local Function(String is v){ :suffix: v; invalidate(); }),
+			StitchBind:float(prop: minWidthPt, onUpdate: local Function(Float is v){ :minWidthPt: v; invalidate(); }),
+			StitchBind:float(prop: heightPt, onUpdate: local Function(Float is v){ :heightPt: v; invalidate(); }),
+			StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); }),
+			onChange
+		);
+		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
 	}
 }

@@ -7,38 +7,26 @@ Class of Panel is Panel{
 	merge [[String]] is using: [
 		['base', 'suit', 'layout', Node],
 		['base', 'scrap', Panel],
-		['base', 'signal', BoolEmitter]
+		['base', 'signal', [BoolEmitter, FloatEmitter, TextEmitter]],
+		['base', 'stitch', StitchBind]
 	];
 
-	## Initializes a static [Panel] with [child].
-	replace Function is init(
+	## Initializes a reactive [Panel] accepting static values or emitters for every property.
+	merge Function is init(
 		Node is child: Node(),
-		Float is widthPt: 0.0,
-		Float is heightPt: 0.0,
-		Float is paddingPt: 8.0
+		Float | FloatEmitter is widthPt: 0.0,
+		Float | FloatEmitter is heightPt: 0.0,
+		Float | FloatEmitter is paddingPt: 8.0,
+		Boolean | BoolEmitter is visible: true,
+		String | TextEmitter is tooltip: ''
 	){
-		:widthPt: widthPt;
-		:heightPt: heightPt;
-		setPaddingPt(all: paddingPt);
-		addChild(child: child);
-	}
-
-	## Initializes a [Panel] whose visibility stays bound to [visible].
-	replace Function is init(
-		BoolEmitter is visible,
-		Node is child: Node(),
-		Float is widthPt: 0.0,
-		Float is heightPt: 0.0,
-		Float is paddingPt: 8.0
-	){
-		:widthPt: widthPt;
-		:heightPt: heightPt;
-		setPaddingPt(all: paddingPt);
-		addChild(child: child);
-		:visible: visible:current();
-		visible:collect(onEmit: local Function(Boolean is next){
-			:visible: next;
-			invalidate();
-		});
+		(
+			child,
+			StitchBind:float(prop: widthPt, onUpdate: local Function(Float is v){ :widthPt: v; invalidate(); }),
+			StitchBind:float(prop: heightPt, onUpdate: local Function(Float is v){ :heightPt: v; invalidate(); }),
+			StitchBind:float(prop: paddingPt, onUpdate: local Function(Float is v){ setPaddingPt(all: v); invalidate(); })
+		);
+		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
+		:tooltip: StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); });
 	}
 }

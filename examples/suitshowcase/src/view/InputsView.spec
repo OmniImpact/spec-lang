@@ -104,8 +104,6 @@ Class of SuitView is InputsView{
 
 	held Function of Node is build(ShowcaseViewModel is vm){
 		local TextEmitter is statusEm: TextEmitter(initial: ShowcaseStrings:DEFAULT_INPUT_STATUS);
-		local Button is tipBtn: Button(label: 'Hover me for Tooltip');
-		tipBtn:tooltip: ShowcaseStrings:TOOLTIP_TEXT;
 
 		ScrollView(
 			child: Padding(
@@ -122,7 +120,7 @@ Class of SuitView is InputsView{
 							Badge(text: 'NEW'),
 							Badge(text: '99+', tint: 'alert')
 						])),
-						tipBtn
+						Button(label: 'Hover me for Tooltip', tooltip: ShowcaseStrings:TOOLTIP_TEXT)
 					])
 				)
 			),

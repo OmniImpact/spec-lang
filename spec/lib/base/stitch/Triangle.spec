@@ -6,33 +6,22 @@ Class of Triangle is Triangle{
 
 	merge [[String]] is using: [
 		['base', 'scrap', Triangle],
-		['base', 'signal', BoolEmitter]
+		['base', 'signal', [BoolEmitter, FloatEmitter, IntEmitter]],
+		['base', 'stitch', StitchBind]
 	];
 
-	## Initializes a static [Triangle].
+	## Initializes a reactive [Triangle] accepting static values or emitters for every property.
 	merge Function is init(
-		Int is direction: 1,
-		Float is sizePt: 0.0,
-		Int is color: 0
+		Int | IntEmitter is direction: 1,
+		Float | FloatEmitter is sizePt: 0.0,
+		Int | IntEmitter is color: 0,
+		Boolean | BoolEmitter is visible: true
 	){
-		(direction, sizePt, color);
-	}
-
-	## Initializes a [Triangle] whose visibility stays bound to [visible].
-	replace Function is init(
-		BoolEmitter is visible,
-		Int is direction: 1,
-		Float is sizePt: 0.0,
-		Int is color: 0
-	){
-		:direction: direction;
-		:sizePt: sizePt;
-		:color: color;
-		pointerTransparent: true;
-		:visible: visible:current();
-		visible:collect(onEmit: local Function(Boolean is next){
-			:visible: next;
-			invalidate();
-		});
+		(
+			StitchBind:int(prop: direction, onUpdate: local Function(Int is v){ :direction: v; invalidate(); }),
+			StitchBind:float(prop: sizePt, onUpdate: local Function(Float is v){ :sizePt: v; invalidate(); }),
+			StitchBind:int(prop: color, onUpdate: local Function(Int is v){ :color: v; invalidate(); })
+		);
+		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
 	}
 }

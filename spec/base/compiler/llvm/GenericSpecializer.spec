@@ -847,7 +847,7 @@ Class is GenericSpecializer{
 	}
 
 	local Function is collectUnboundTypeIdents(Type is t, ClassInfo is cls, Array of String is out){
-		if({ t:name != '' && t:name != ':field' && !:seenClassNames:has(key: t:name) && !:strListHas(xs: cls:typeParams, target: t:name) && out:indexOf(search: t:name, default: -1) < 0 }, {
+		if({ t:name != '' && t:name != '|' && t:name != ':field' && !:seenClassNames:has(key: t:name) && !:strListHas(xs: cls:typeParams, target: t:name) && out:indexOf(search: t:name, default: -1) < 0 }, {
 			out:add(item: t:name);
 		});
 		times(count: t:params:length(), worker: local Function(Int is i){

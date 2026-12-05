@@ -5,25 +5,39 @@ Class of TabBar is TabBar{
 	replace [String] is namespace: ['base', 'stitch'];
 
 	merge [[String]] is using: [
+		['base', 'struct', Array],
+		['base', 'suit', 'layout', Axis],
 		['base', 'scrap', TabBar],
-		['base', 'signal', [BoolEmitter, IntEmitter]]
+		['base', 'signal', [BoolEmitter, EnumEmitter, IntEmitter]],
+		['base', 'stitch', StitchBind]
 	];
 
-	## Binds [selectedIndex] to [emitter].
-	Function is bindSelectedIndex(IntEmitter is emitter){
-		:setSelectedIndex(idx: emitter:current());
-		emitter:collect(onEmit: local Function(Int is next){
-			:setSelectedIndex(idx: next);
-			invalidate();
-		});
-	}
-
-	## Binds [visible] state to [emitter].
-	Function is bindVisible(BoolEmitter is emitter){
-		visible: emitter:current();
-		emitter:collect(onEmit: local Function(Boolean is next){
-			visible: next;
-			invalidate();
-		});
+	## Initializes a reactive [TabBar] accepting static values or emitters for every property.
+	merge Function is init(
+		Array of String is tabs: Array(),
+		Int | IntEmitter is selectedIndex: 0,
+		Axis | EnumEmitter of Axis is axis: Axis:HORIZONTAL,
+		Boolean | BoolEmitter is draggable: false,
+		Boolean | BoolEmitter is closable: false,
+		Boolean | BoolEmitter is useBackgroundSurface: false,
+		Function is onSelect: local Function(Int is idx){},
+		Function is onReorder: local Function(Int is fromIdx, Int is toIdx){},
+		Function is onRightClickTab: local Function(Int is idx, Int is x, Int is y){},
+		Function is onCloseTab: local Function(Int is idx){},
+		Boolean | BoolEmitter is visible: true
+	){
+		(
+			tabs,
+			StitchBind:int(prop: selectedIndex, onUpdate: local Function(Int is v){ :setSelectedIndex(idx: v); invalidate(); }),
+			StitchBind:axis(prop: axis, onUpdate: local Function(Axis is v){ :axis: v; invalidate(); }),
+			StitchBind:bool(prop: draggable, onUpdate: local Function(Boolean is v){ :draggable: v; invalidate(); }),
+			StitchBind:bool(prop: closable, onUpdate: local Function(Boolean is v){ :closable: v; invalidate(); }),
+			StitchBind:bool(prop: useBackgroundSurface, onUpdate: local Function(Boolean is v){ :useBackgroundSurface: v; invalidate(); }),
+			onSelect,
+			onReorder,
+			onRightClickTab,
+			onCloseTab
+		);
+		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
 	}
 }

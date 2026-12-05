@@ -5,25 +5,43 @@ Class of TabContainer is TabContainer{
 	replace [String] is namespace: ['base', 'stitch'];
 
 	merge [[String]] is using: [
-		['base', 'scrap', TabContainer],
-		['base', 'signal', [BoolEmitter, IntEmitter]]
+		['base', 'struct', Array],
+		['base', 'suit', 'layout', Node],
+		['base', 'scrap', [TabContainer, TabEdge]],
+		['base', 'signal', [BoolEmitter, EnumEmitter, FloatEmitter, IntEmitter]],
+		['base', 'stitch', StitchBind]
 	];
 
-	## Binds [selectedIndex] to [emitter].
-	Function is bindSelectedIndex(IntEmitter is emitter){
-		:selectTab(idx: emitter:current());
-		emitter:collect(onEmit: local Function(Int is next){
-			:selectTab(idx: next);
-			invalidate();
-		});
-	}
-
-	## Binds [visible] state to [emitter].
-	Function is bindVisible(BoolEmitter is emitter){
-		visible: emitter:current();
-		emitter:collect(onEmit: local Function(Boolean is next){
-			visible: next;
-			invalidate();
-		});
+	## Initializes a reactive [TabContainer] accepting static values or emitters for every property.
+	merge Function is init(
+		Array of String is titles: Array(),
+		Array of Node is pages: Array(),
+		TabEdge | EnumEmitter of TabEdge is edge: TabEdge:TOP,
+		Int | IntEmitter is selectedIndex: 0,
+		Boolean | BoolEmitter is draggable: false,
+		Boolean | BoolEmitter is closable: false,
+		Boolean | BoolEmitter is useBackgroundSurface: false,
+		Float | FloatEmitter is contentPaddingPt: -1.0,
+		Function is onTabChange: local Function(Int is idx){},
+		Function is onReorder: local Function(Int is fromIdx, Int is toIdx){},
+		Function is onCloseTab: local Function(Int is idx){},
+		Function is onRightClickTab: local Function(Int is idx, Int is x, Int is y){},
+		Boolean | BoolEmitter is visible: true
+	){
+		(
+			titles,
+			pages,
+			StitchBind:tabEdge(prop: edge, onUpdate: local Function(TabEdge is v){ :edge: v; invalidate(); }),
+			StitchBind:int(prop: selectedIndex, onUpdate: local Function(Int is v){ :selectTab(idx: v); invalidate(); }),
+			StitchBind:bool(prop: draggable, onUpdate: local Function(Boolean is v){ :draggable: v; invalidate(); }),
+			StitchBind:bool(prop: closable, onUpdate: local Function(Boolean is v){ :closable: v; invalidate(); }),
+			StitchBind:bool(prop: useBackgroundSurface, onUpdate: local Function(Boolean is v){ :useBackgroundSurface: v; invalidate(); }),
+			StitchBind:float(prop: contentPaddingPt, onUpdate: local Function(Float is v){ :contentPaddingPt: v; invalidate(); }),
+			onTabChange,
+			onReorder,
+			onCloseTab,
+			onRightClickTab
+		);
+		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
 	}
 }

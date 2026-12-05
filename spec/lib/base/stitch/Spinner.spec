@@ -6,75 +6,30 @@ Class of Spinner is Spinner{
 
 	merge [[String]] is using: [
 		['base', 'scrap', Spinner],
-		['base', 'signal', [BoolEmitter, FloatEmitter]]
+		['base', 'signal', [BoolEmitter, FloatEmitter, TextEmitter]],
+		['base', 'stitch', StitchBind]
 	];
 
-	## Initializes a static [Spinner].
+	## Initializes a reactive [Spinner] accepting static values or emitters for every property.
 	merge Function is init(
-		Boolean is active: true,
-		Float is sizePt: 26.0,
-		Boolean is indeterminate: true,
-		Float is progress: 0.0,
-		Boolean is showLabel: false,
-		String is label: '',
-		String is tooltip: ''
+		Boolean | BoolEmitter is active: true,
+		Float | FloatEmitter is sizePt: 26.0,
+		Boolean | BoolEmitter is indeterminate: true,
+		Float | FloatEmitter is progress: 0.0,
+		Boolean | BoolEmitter is showLabel: false,
+		String | TextEmitter is label: '',
+		String | TextEmitter is tooltip: '',
+		Boolean | BoolEmitter is visible: true
 	){
-		(active, sizePt, indeterminate, progress, showLabel, label, tooltip);
-	}
-
-	## Initializes a [Spinner] whose `active` state stays bound to [active].
-	replace Function is init(
-		BoolEmitter is active,
-		Float is sizePt: 26.0,
-		Boolean is indeterminate: true,
-		Float is progress: 0.0,
-		Boolean is showLabel: false,
-		String is label: '',
-		String is tooltip: ''
-	){
-		:active: active:current();
-		:sizePt: sizePt;
-		:indeterminate: indeterminate;
-		local Float is p: progress;
-		if({ p < 0.0 }, { p: 0.0; });
-		if({ p > 1.0 }, { p: 1.0; });
-		:progress: p;
-		:showLabel: showLabel;
-		:label: label;
-		:tooltip: tooltip;
-		pointerTransparent: true;
-		active:collect(onEmit: local Function(Boolean is next){
-			:active: next;
-			invalidate();
-		});
-	}
-
-	## Initializes a [Spinner] whose `progress` stays bound to [progress].
-	replace Function is init(
-		FloatEmitter is progress,
-		Boolean is active: true,
-		Float is sizePt: 26.0,
-		Boolean is showLabel: false,
-		String is label: '',
-		String is tooltip: ''
-	){
-		:active: active;
-		:sizePt: sizePt;
-		:indeterminate: false;
-		local Float is p: progress:current();
-		if({ p < 0.0 }, { p: 0.0; });
-		if({ p > 1.0 }, { p: 1.0; });
-		:progress: p;
-		:showLabel: showLabel;
-		:label: label;
-		:tooltip: tooltip;
-		pointerTransparent: true;
-		progress:collect(onEmit: local Function(Float is next){
-			local Float is np: next;
-			if({ np < 0.0 }, { np: 0.0; });
-			if({ np > 1.0 }, { np: 1.0; });
-			:progress: np;
-			invalidate();
-		});
+		(
+			StitchBind:bool(prop: active, onUpdate: local Function(Boolean is v){ :active: v; invalidate(); }),
+			StitchBind:float(prop: sizePt, onUpdate: local Function(Float is v){ :sizePt: v; invalidate(); }),
+			StitchBind:bool(prop: indeterminate, onUpdate: local Function(Boolean is v){ setIndeterminate(next: v); invalidate(); }),
+			StitchBind:float(prop: progress, onUpdate: local Function(Float is v){ setProgress(next: v); invalidate(); }),
+			StitchBind:bool(prop: showLabel, onUpdate: local Function(Boolean is v){ :showLabel: v; invalidate(); }),
+			StitchBind:text(prop: label, onUpdate: local Function(String is v){ :label: v; invalidate(); }),
+			StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); })
+		);
+		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
 	}
 }

@@ -7,65 +7,32 @@ Class of Accordion is Accordion{
 	merge [[String]] is using: [
 		['base', 'suit', 'layout', Node],
 		['base', 'scrap', Accordion],
-		['base', 'signal', [BoolEmitter, TextEmitter]]
+		['base', 'signal', [BoolEmitter, FloatEmitter, TextEmitter]],
+		['base', 'stitch', StitchBind]
 	];
 
-	## Initializes a static [Accordion].
+	## Initializes a reactive [Accordion] accepting static values or emitters for every property.
 	merge Function is init(
-		String is title: 'Section',
-		Boolean is expanded: false,
+		String | TextEmitter is title: 'Section',
+		Boolean | BoolEmitter is expanded: false,
 		Node is child: Node(),
-		Float is padPt: -1.0,
-		String is collapsedIconSvg: '',
-		String is expandedIconSvg: '',
+		Float | FloatEmitter is padPt: -1.0,
+		String | TextEmitter is collapsedIconSvg: '',
+		String | TextEmitter is expandedIconSvg: '',
 		Function is onToggle: local Function(Boolean is _expanded){},
-		String is tooltip: ''
+		String | TextEmitter is tooltip: '',
+		Boolean | BoolEmitter is visible: true
 	){
-		(title, expanded, child, padPt, collapsedIconSvg, expandedIconSvg, onToggle, tooltip);
-	}
-
-	## Initializes an [Accordion] whose expanded state stays bound to [expanded].
-	replace Function is init(
-		String is title: 'Section',
-		BoolEmitter is expanded,
-		Node is child: Node(),
-		Float is padPt: -1.0,
-		String is collapsedIconSvg: '',
-		String is expandedIconSvg: '',
-		Function is onToggle: local Function(Boolean is _expanded){},
-		String is tooltip: ''
-	){
-		local Boolean is initial: expanded:current();
-		:title: title;
-		:expanded: initial;
-		:padPt: padPt;
-		:collapsedIconSvg: collapsedIconSvg;
-		:expandedIconSvg: expandedIconSvg;
-		:onToggle: onToggle;
-		:tooltip: tooltip;
-		:addChild(child: child);
-		if({ !initial }, { child:visible: false; });
-		expanded:collect(onEmit: local Function(Boolean is next){
-			:setExpanded(next: next);
-			invalidate();
-		});
-	}
-
-	## Binds [title] to [emitter].
-	Function is bindTitle(TextEmitter is emitter){
-		:title: emitter:current();
-		emitter:collect(onEmit: local Function(String is next){
-			:title: next;
-			invalidate();
-		});
-	}
-
-	## Binds [expanded] state to [emitter].
-	Function is bindExpanded(BoolEmitter is emitter){
-		:setExpanded(next: emitter:current());
-		emitter:collect(onEmit: local Function(Boolean is next){
-			:setExpanded(next: next);
-			invalidate();
-		});
+		(
+			StitchBind:text(prop: title, onUpdate: local Function(String is v){ :title: v; invalidate(); }),
+			StitchBind:bool(prop: expanded, onUpdate: local Function(Boolean is v){ :setExpanded(next: v); invalidate(); }),
+			child,
+			StitchBind:float(prop: padPt, onUpdate: local Function(Float is v){ :padPt: v; invalidate(); }),
+			StitchBind:text(prop: collapsedIconSvg, onUpdate: local Function(String is v){ :collapsedIconSvg: v; invalidate(); }),
+			StitchBind:text(prop: expandedIconSvg, onUpdate: local Function(String is v){ :expandedIconSvg: v; invalidate(); }),
+			onToggle,
+			StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); })
+		);
+		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
 	}
 }

@@ -6,53 +6,34 @@ Class of ProgressBar is ProgressBar{
 
 	merge [[String]] is using: [
 		['base', 'scrap', ProgressBar],
-		['base', 'signal', FloatEmitter]
+		['base', 'signal', [BoolEmitter, FloatEmitter, TextEmitter]],
+		['base', 'stitch', StitchBind]
 	];
 
-	## Initializes a static [ProgressBar].
+	## Initializes a reactive [ProgressBar] accepting static values or emitters for every property.
 	merge Function is init(
-		Float is value: 0.0,
-		Boolean is showPercent: false,
-		Boolean is showLabel: false,
-		String is label: '',
-		Boolean is indeterminate: false,
-		Float is minWidthPt: 160.0,
-		Float is maxWidthPt: 0.0,
-		Float is heightPt: 14.0,
-		String is tooltip: ''
+		Float | FloatEmitter is value: 0.0,
+		Boolean | BoolEmitter is showPercent: false,
+		Boolean | BoolEmitter is showLabel: false,
+		String | TextEmitter is label: '',
+		Boolean | BoolEmitter is indeterminate: false,
+		Float | FloatEmitter is minWidthPt: 160.0,
+		Float | FloatEmitter is maxWidthPt: 0.0,
+		Float | FloatEmitter is heightPt: 14.0,
+		String | TextEmitter is tooltip: '',
+		Boolean | BoolEmitter is visible: true
 	){
-		(value, showPercent, showLabel, label, indeterminate, minWidthPt, maxWidthPt, heightPt, tooltip);
-	}
-
-	## Initializes a [ProgressBar] whose progress stays bound to [value].
-	replace Function is init(
-		FloatEmitter is value,
-		Boolean is showPercent: false,
-		Boolean is showLabel: false,
-		String is label: '',
-		Boolean is indeterminate: false,
-		Float is minWidthPt: 160.0,
-		Float is maxWidthPt: 0.0,
-		Float is heightPt: 14.0,
-		String is tooltip: ''
-	){
-		local Float is initVal: value:current();
-		if({ initVal < 0.0 }, { initVal: 0.0; });
-		if({ initVal > 1.0 }, { initVal: 1.0; });
-		:value: initVal;
-		:showPercent: showPercent;
-		:showLabel: showLabel;
-		:label: label;
-		:indeterminate: indeterminate;
-		:minWidthPt: minWidthPt;
-		:maxWidthPt: maxWidthPt;
-		:heightPt: heightPt;
-		:tooltip: tooltip;
-		:anim:offsetX:stop(snapVal: :value);
-		pointerTransparent: true;
-		value:collect(onEmit: local Function(Float is next){
-			setValue(next: next);
-			invalidate();
-		});
+		(
+			StitchBind:float(prop: value, onUpdate: local Function(Float is v){ setValue(next: v); invalidate(); }),
+			StitchBind:bool(prop: showPercent, onUpdate: local Function(Boolean is v){ :showPercent: v; invalidate(); }),
+			StitchBind:bool(prop: showLabel, onUpdate: local Function(Boolean is v){ :showLabel: v; invalidate(); }),
+			StitchBind:text(prop: label, onUpdate: local Function(String is v){ :label: v; invalidate(); }),
+			StitchBind:bool(prop: indeterminate, onUpdate: local Function(Boolean is v){ :indeterminate: v; invalidate(); }),
+			StitchBind:float(prop: minWidthPt, onUpdate: local Function(Float is v){ :minWidthPt: v; invalidate(); }),
+			StitchBind:float(prop: maxWidthPt, onUpdate: local Function(Float is v){ :maxWidthPt: v; invalidate(); }),
+			StitchBind:float(prop: heightPt, onUpdate: local Function(Float is v){ :heightPt: v; invalidate(); }),
+			StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); })
+		);
+		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
 	}
 }

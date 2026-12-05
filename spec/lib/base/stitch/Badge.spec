@@ -7,43 +7,30 @@ Class of Badge is Badge{
 	merge [[String]] is using: [
 		['base', 'fabric', Color],
 		['base', 'scrap', Badge],
-		['base', 'signal', TextEmitter]
+		['base', 'signal', [BoolEmitter, TextEmitter]],
+		['base', 'stitch', StitchBind]
 	];
 
-	## Initializes a static [Badge].
+	## Initializes a reactive [Badge] accepting static values or emitters for every property.
 	merge Function is init(
-		String is text: '',
+		String | TextEmitter is text: '',
 		Color is accentColor: Color(r: 0, g: 0, b: 0, a: 0),
-		String is tint: '',
-		Boolean is accent: false,
-		Boolean is closable: false,
-		String is tooltip: '',
+		String | TextEmitter is tint: '',
+		Boolean | BoolEmitter is accent: false,
+		Boolean | BoolEmitter is closable: false,
+		String | TextEmitter is tooltip: '',
+		Boolean | BoolEmitter is visible: true,
 		Function is onClose: local Function(){}
 	){
-		(text, accentColor, tint, accent, closable, tooltip, onClose);
-	}
-
-	## Initializes a [Badge] whose text stays bound to [text].
-	replace Function is init(
-		TextEmitter is text,
-		Color is accentColor: Color(r: 0, g: 0, b: 0, a: 0),
-		String is tint: '',
-		Boolean is accent: false,
-		Boolean is closable: false,
-		String is tooltip: '',
-		Function is onClose: local Function(){}
-	){
-		:text: text:current();
-		:accentColor: accentColor;
-		:tint: tint;
-		:accent: accent;
-		:closable: closable;
-		:tooltip: tooltip;
-		:onClose: onClose;
-		pointerTransparent: !closable;
-		text:collect(onEmit: local Function(String is next){
-			:text: next;
-			invalidate();
-		});
+		(
+			StitchBind:text(prop: text, onUpdate: local Function(String is v){ :text: v; invalidate(); }),
+			accentColor,
+			StitchBind:text(prop: tint, onUpdate: local Function(String is v){ :tint: v; invalidate(); }),
+			StitchBind:bool(prop: accent, onUpdate: local Function(Boolean is v){ :accent: v; invalidate(); }),
+			StitchBind:bool(prop: closable, onUpdate: local Function(Boolean is v){ :closable: v; pointerTransparent: !v; invalidate(); }),
+			StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); }),
+			onClose
+		);
+		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
 	}
 }

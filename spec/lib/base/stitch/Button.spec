@@ -6,64 +6,40 @@ Class of Button is Button{
 
 	merge [[String]] is using: [
 		['base', 'scrap', Button],
-		['base', 'signal', TextEmitter]
+		['base', 'signal', [BoolEmitter, FloatEmitter, TextEmitter]],
+		['base', 'stitch', StitchBind]
 	];
 
-	## Initializes a [Button] with a static [label].
-	replace Function is init(
-		String is label: '',
-		Boolean is enabled: true,
-		Boolean is selected: false,
-		Boolean is compact: false,
-		Boolean is expand: false,
-		Boolean is closable: false,
-		String is dragPayload: '',
-		Float is padXPt: -1.0,
-		Float is padYPt: -1.0,
+	## Initializes a reactive [Button] accepting static values or emitters for every property.
+	merge Function is init(
+		String | TextEmitter is label: '',
+		Boolean | BoolEmitter is enabled: true,
+		Boolean | BoolEmitter is selected: false,
+		Boolean | BoolEmitter is compact: false,
+		Boolean | BoolEmitter is expand: false,
+		Boolean | BoolEmitter is closable: false,
+		String | TextEmitter is dragPayload: '',
+		Float | FloatEmitter is padXPt: -1.0,
+		Float | FloatEmitter is padYPt: -1.0,
+		Boolean | BoolEmitter is visible: true,
+		String | TextEmitter is tooltip: '',
 		Function is onClick: local Function(){},
 		Function is onClose: local Function(){}
 	){
-		:label: label;
-		:enabled: enabled;
-		:selected: selected;
-		:compact: compact;
-		:expand: expand;
-		:closable: closable;
-		:dragPayload: dragPayload;
-		:padXPt: padXPt;
-		:padYPt: padYPt;
-		:onClick: onClick;
-		:onClose: onClose;
-	}
-
-	## Initializes a [Button] whose label stays bound to [label].
-	replace Function is init(
-		TextEmitter is label,
-		Boolean is enabled: true,
-		Boolean is selected: false,
-		Boolean is compact: false,
-		Boolean is expand: false,
-		Boolean is closable: false,
-		String is dragPayload: '',
-		Float is padXPt: -1.0,
-		Float is padYPt: -1.0,
-		Function is onClick: local Function(){},
-		Function is onClose: local Function(){}
-	){
-		:label: label:current();
-		:enabled: enabled;
-		:selected: selected;
-		:compact: compact;
-		:expand: expand;
-		:closable: closable;
-		:dragPayload: dragPayload;
-		:padXPt: padXPt;
-		:padYPt: padYPt;
-		:onClick: onClick;
-		:onClose: onClose;
-		label:collect(onEmit: local Function(String is next){
-			:label: next;
-			invalidate();
-		});
+		(
+			StitchBind:text(prop: label, onUpdate: local Function(String is v){ :label: v; invalidate(); }),
+			StitchBind:bool(prop: enabled, onUpdate: local Function(Boolean is v){ :enabled: v; invalidate(); }),
+			StitchBind:bool(prop: selected, onUpdate: local Function(Boolean is v){ :selected: v; invalidate(); }),
+			StitchBind:bool(prop: compact, onUpdate: local Function(Boolean is v){ :compact: v; invalidate(); }),
+			StitchBind:bool(prop: expand, onUpdate: local Function(Boolean is v){ :expand: v; invalidate(); }),
+			StitchBind:bool(prop: closable, onUpdate: local Function(Boolean is v){ :closable: v; invalidate(); }),
+			StitchBind:text(prop: dragPayload, onUpdate: local Function(String is v){ :dragPayload: v; invalidate(); }),
+			StitchBind:float(prop: padXPt, onUpdate: local Function(Float is v){ :padXPt: v; invalidate(); }),
+			StitchBind:float(prop: padYPt, onUpdate: local Function(Float is v){ :padYPt: v; invalidate(); }),
+			onClick,
+			onClose
+		);
+		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
+		:tooltip: StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); });
 	}
 }

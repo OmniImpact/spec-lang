@@ -5,8 +5,7 @@ Class of Emitter is EnumEmitter of T{
 	replace [String] is namespace: ['base', 'signal'];
 
 	merge [[String]] is using: [
-		['base', 'signal', Emitter],
-		['base', 'signal', BoolCollector]
+		['base', 'signal', [Collector, Emitter, EnumCollector]]
 	];
 
 	T is enumValue;
@@ -50,9 +49,9 @@ Class of Emitter is EnumEmitter of T{
 		});
 	}
 
-	## Attaches a zero-argument change callback as a [BoolCollector] and returns it.
-	Function of BoolCollector is collect(Function is onEmit){
-		local BoolCollector is c: BoolCollector(onEmit: onEmit);
+	## Attaches a typed enum callback as an [EnumCollector] and returns it.
+	Function of EnumCollector of T is collect(Function is onEmit){
+		local EnumCollector of T is c: EnumCollector(onEmit: onEmit);
 		attach(collector: c);
 		return c;
 	}

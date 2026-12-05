@@ -6,36 +6,28 @@ Class of Slider is Slider{
 
 	merge [[String]] is using: [
 		['base', 'scrap', Slider],
-		['base', 'signal', FloatEmitter]
+		['base', 'signal', [BoolEmitter, FloatEmitter, TextEmitter]],
+		['base', 'stitch', StitchBind]
 	];
 
-	## Initializes a static [Slider].
+	## Initializes a reactive [Slider] accepting static values or emitters for every property.
 	merge Function is init(
-		Float is minVal: 0.0,
-		Float is maxVal: 100.0,
-		Float is value: 50.0,
-		Float is step: 0.0,
-		Function is onChange: local Function(Float is next){}
+		Float | FloatEmitter is minVal: 0.0,
+		Float | FloatEmitter is maxVal: 100.0,
+		Float | FloatEmitter is value: 50.0,
+		Float | FloatEmitter is step: 0.0,
+		Function is onChange: local Function(Float is next){},
+		Boolean | BoolEmitter is visible: true,
+		String | TextEmitter is tooltip: ''
 	){
-		(minVal, maxVal, value, step, onChange);
-	}
-
-	## Initializes a [Slider] whose value stays bound to [value].
-	replace Function is init(
-		FloatEmitter is value,
-		Float is minVal: 0.0,
-		Float is maxVal: 100.0,
-		Float is step: 0.0,
-		Function is onChange: local Function(Float is next){}
-	){
-		:minVal: minVal;
-		:maxVal: maxVal;
-		:step: step;
-		:onChange: onChange;
-		setValue(next: value:current());
-		value:collect(onEmit: local Function(Float is next){
-			setValue(next: next);
-			invalidate();
-		});
+		(
+			StitchBind:float(prop: minVal, onUpdate: local Function(Float is v){ :minVal: v; invalidate(); }),
+			StitchBind:float(prop: maxVal, onUpdate: local Function(Float is v){ :maxVal: v; invalidate(); }),
+			StitchBind:float(prop: value, onUpdate: local Function(Float is v){ setValue(next: v); invalidate(); }),
+			StitchBind:float(prop: step, onUpdate: local Function(Float is v){ :step: v; invalidate(); }),
+			onChange
+		);
+		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
+		:tooltip: StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); });
 	}
 }

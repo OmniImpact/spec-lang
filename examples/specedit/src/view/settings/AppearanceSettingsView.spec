@@ -17,12 +17,6 @@ Class of BaseView is AppearanceSettingsView{
 	}
 
 	Function of Node is build(){
-		local Button is resetAllBtn: Button(
-			label: SpecEditStrings:BTN_RESET_ALL,
-			onClick: local Function(){ :vm:resetAppearance(); }
-		);
-		resetAllBtn:tooltip: SpecEditStrings:TOOLTIP_RESET_APPEARANCE;
-
 		Column(
 			gapPt: SpecEditNumerics:SECTION_GAP_PT,
 			children: Array([
@@ -31,7 +25,11 @@ Class of BaseView is AppearanceSettingsView{
 					flexFlags: Array([true, false]),
 					children: Array([
 						Label(text: SpecEditStrings:SETTINGS_LABEL_APPEARANCE, bold: true, sizeMultiplier: 1.15),
-						resetAllBtn
+						Button(
+							label: SpecEditStrings:BTN_RESET_ALL,
+							tooltip: SpecEditStrings:TOOLTIP_RESET_APPEARANCE,
+							onClick: local Function(){ :vm:resetAppearance(); }
+						)
 					])
 				),
 				ThemeScaleSection(vm: :vm):build(),

@@ -5,71 +5,47 @@ Class of TextInput is TextInput{
 	replace [String] is namespace: ['base', 'stitch'];
 
 	merge [[String]] is using: [
-		['base', 'scrap', [TextInput, UndoHistory]],
-		['base', 'signal', TextEmitter]
+		['base', 'scrap', TextInput],
+		['base', 'signal', [BoolEmitter, FloatEmitter, TextEmitter]],
+		['base', 'stitch', StitchBind]
 	];
 
-	## Initializes a static [TextInput].
+	## Initializes a reactive [TextInput] accepting static values or emitters for every property.
 	merge Function is init(
-		String is text: '',
-		String is placeholder: '',
-		String is suffix: '',
-		Boolean is clearable: false,
-		Boolean is borderless: false,
-		Boolean is borderEffect: true,
-		Boolean is submitOnBlur: false,
-		Boolean is enabled: true,
-		Float is minWidthPt: 0.0,
-		Float is heightPt: 0.0,
-		String is tooltip: '',
+		String | TextEmitter is text: '',
+		String | TextEmitter is placeholder: '',
+		String | TextEmitter is suffix: '',
+		Boolean | BoolEmitter is clearable: false,
+		Boolean | BoolEmitter is borderless: false,
+		Boolean | BoolEmitter is borderEffect: true,
+		Boolean | BoolEmitter is submitOnBlur: false,
+		Boolean | BoolEmitter is enabled: true,
+		Float | FloatEmitter is minWidthPt: 0.0,
+		Float | FloatEmitter is heightPt: 0.0,
+		String | TextEmitter is tooltip: '',
 		Function is onChange: local Function(String is next){},
 		Function is onSubmit: local Function(String is val){},
 		Function is onUp: local Function(){},
-		Function is onDown: local Function(){}
+		Function is onDown: local Function(){},
+		Boolean | BoolEmitter is visible: true
 	){
-		(text, placeholder, suffix, clearable, borderless, borderEffect, submitOnBlur, enabled, minWidthPt, heightPt, tooltip, onChange, onSubmit, onUp, onDown);
-	}
-
-	## Initializes a [TextInput] whose text stays bound to [text].
-	replace Function is init(
-		TextEmitter is text,
-		String is placeholder: '',
-		String is suffix: '',
-		Boolean is clearable: false,
-		Boolean is borderless: false,
-		Boolean is borderEffect: true,
-		Boolean is submitOnBlur: false,
-		Boolean is enabled: true,
-		Float is minWidthPt: 0.0,
-		Float is heightPt: 0.0,
-		String is tooltip: '',
-		Function is onChange: local Function(String is next){},
-		Function is onSubmit: local Function(String is val){},
-		Function is onUp: local Function(){},
-		Function is onDown: local Function(){}
-	){
-		local String is initial: text:current();
-		:text: initial;
-		:placeholder: placeholder;
-		:suffix: suffix;
-		:clearable: clearable;
-		:borderless: borderless;
-		:borderEffect: borderEffect;
-		:submitOnBlur: submitOnBlur;
-		:enabled: enabled;
-		:minWidthPt: minWidthPt;
-		:heightPt: heightPt;
-		:tooltip: tooltip;
-		:cursor: initial:length();
-		:selAnchor: :cursor;
-		:onChange: onChange;
-		:onSubmit: onSubmit;
-		:onUp: onUp;
-		:onDown: onDown;
-		:history: UndoHistory(maxSteps: 40);
-		text:collect(onEmit: local Function(String is next){
-			:setText(next: next);
-			invalidate();
-		});
+		(
+			StitchBind:text(prop: text, onUpdate: local Function(String is v){ :setText(next: v); invalidate(); }),
+			StitchBind:text(prop: placeholder, onUpdate: local Function(String is v){ :placeholder: v; invalidate(); }),
+			StitchBind:text(prop: suffix, onUpdate: local Function(String is v){ :suffix: v; invalidate(); }),
+			StitchBind:bool(prop: clearable, onUpdate: local Function(Boolean is v){ :clearable: v; invalidate(); }),
+			StitchBind:bool(prop: borderless, onUpdate: local Function(Boolean is v){ :borderless: v; invalidate(); }),
+			StitchBind:bool(prop: borderEffect, onUpdate: local Function(Boolean is v){ :borderEffect: v; invalidate(); }),
+			StitchBind:bool(prop: submitOnBlur, onUpdate: local Function(Boolean is v){ :submitOnBlur: v; invalidate(); }),
+			StitchBind:bool(prop: enabled, onUpdate: local Function(Boolean is v){ :enabled: v; invalidate(); }),
+			StitchBind:float(prop: minWidthPt, onUpdate: local Function(Float is v){ :minWidthPt: v; invalidate(); }),
+			StitchBind:float(prop: heightPt, onUpdate: local Function(Float is v){ :heightPt: v; invalidate(); }),
+			StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); }),
+			onChange,
+			onSubmit,
+			onUp,
+			onDown
+		);
+		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
 	}
 }

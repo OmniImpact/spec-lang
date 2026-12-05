@@ -1,0 +1,110 @@
+#! Package base:stitch
+#! Shared reactive property-unwrapping helpers for union-typed `base:stitch` widget parameters.
+
+Class is StitchBind{
+	replace [String] is namespace: ['base', 'stitch'];
+
+	merge [[String]] is using: [
+		['base', 'sys', Conditional],
+		['base', 'fabric', [StrokeStyle, TextStyle]],
+		['base', 'suit', 'layout', Axis],
+		['base', 'scrap', TabEdge],
+		['base', 'signal', [BoolEmitter, EnumEmitter, FloatEmitter, IntEmitter, TextEmitter]]
+	];
+
+	## Returns the initial [String] from [prop]; when [prop] is a [TextEmitter],
+	## subscribes [onUpdate] to future emissions.
+	held Function of String is text(String | TextEmitter is prop, Function is onUpdate){
+		return Conditional:match(on: prop, when: [
+			String: local Function of String(String is s){ return s; },
+			TextEmitter: local Function of String(TextEmitter is em){
+				em:collect(onEmit: local Function(String is next){ onUpdate(next); });
+				return em:current();
+			}
+		]);
+	}
+
+	## Returns the initial [Boolean] from [prop]; when [prop] is a [BoolEmitter],
+	## subscribes [onUpdate] to future emissions.
+	held Function of Boolean is bool(Boolean | BoolEmitter is prop, Function is onUpdate){
+		return Conditional:match(on: prop, when: [
+			Boolean: local Function of Boolean(Boolean is b){ return b; },
+			BoolEmitter: local Function of Boolean(BoolEmitter is em){
+				em:collect(onEmit: local Function(Boolean is next){ onUpdate(next); });
+				return em:current();
+			}
+		]);
+	}
+
+	## Returns the initial [Int] from [prop]; when [prop] is an [IntEmitter],
+	## subscribes [onUpdate] to future emissions.
+	held Function of Int is int(Int | IntEmitter is prop, Function is onUpdate){
+		return Conditional:match(on: prop, when: [
+			Int: local Function of Int(Int is n){ return n; },
+			IntEmitter: local Function of Int(IntEmitter is em){
+				em:collect(onEmit: local Function(Int is next){ onUpdate(next); });
+				return em:current();
+			}
+		]);
+	}
+
+	## Returns the initial [Float] from [prop]; when [prop] is a [FloatEmitter],
+	## subscribes [onUpdate] to future emissions.
+	held Function of Float is float(Float | FloatEmitter is prop, Function is onUpdate){
+		return Conditional:match(on: prop, when: [
+			Float: local Function of Float(Float is f){ return f; },
+			FloatEmitter: local Function of Float(FloatEmitter is em){
+				em:collect(onEmit: local Function(Float is next){ onUpdate(next); });
+				return em:current();
+			}
+		]);
+	}
+
+	## Returns the initial [Axis] from [prop]; when [prop] is an [EnumEmitter] of [Axis],
+	## subscribes [onUpdate] to future emissions.
+	held Function of Axis is axis(Axis | EnumEmitter of Axis is prop, Function is onUpdate){
+		return Conditional:match(on: prop, when: [
+			Axis: local Function of Axis(Axis is a){ return a; },
+			EnumEmitter: local Function of Axis(EnumEmitter of Axis is em){
+				em:collect(onEmit: local Function(Axis is next){ onUpdate(next); });
+				return em:current();
+			}
+		]);
+	}
+
+	## Returns the initial [TabEdge] from [prop]; when [prop] is an [EnumEmitter] of [TabEdge],
+	## subscribes [onUpdate] to future emissions.
+	held Function of TabEdge is tabEdge(TabEdge | EnumEmitter of TabEdge is prop, Function is onUpdate){
+		return Conditional:match(on: prop, when: [
+			TabEdge: local Function of TabEdge(TabEdge is e){ return e; },
+			EnumEmitter: local Function of TabEdge(EnumEmitter of TabEdge is em){
+				em:collect(onEmit: local Function(TabEdge is next){ onUpdate(next); });
+				return em:current();
+			}
+		]);
+	}
+
+	## Returns the initial [TextStyle] from [prop]; when [prop] is an [EnumEmitter] of [TextStyle],
+	## subscribes [onUpdate] to future emissions.
+	held Function of TextStyle is textStyle(TextStyle | EnumEmitter of TextStyle is prop, Function is onUpdate){
+		return Conditional:match(on: prop, when: [
+			TextStyle: local Function of TextStyle(TextStyle is s){ return s; },
+			EnumEmitter: local Function of TextStyle(EnumEmitter of TextStyle is em){
+				em:collect(onEmit: local Function(TextStyle is next){ onUpdate(next); });
+				return em:current();
+			}
+		]);
+	}
+
+	## Returns the initial [StrokeStyle] from [prop]; when [prop] is an [EnumEmitter] of [StrokeStyle],
+	## subscribes [onUpdate] to future emissions.
+	held Function of StrokeStyle is strokeStyle(StrokeStyle | EnumEmitter of StrokeStyle is prop, Function is onUpdate){
+		return Conditional:match(on: prop, when: [
+			StrokeStyle: local Function of StrokeStyle(StrokeStyle is s){ return s; },
+			EnumEmitter: local Function of StrokeStyle(EnumEmitter of StrokeStyle is em){
+				em:collect(onEmit: local Function(StrokeStyle is next){ onUpdate(next); });
+				return em:current();
+			}
+		]);
+	}
+}

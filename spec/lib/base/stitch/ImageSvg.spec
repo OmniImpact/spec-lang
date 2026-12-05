@@ -5,16 +5,31 @@ Class of ImageSvg is ImageSvg{
 	replace [String] is namespace: ['base', 'stitch'];
 
 	merge [[String]] is using: [
+		['base', 'suit', Material],
 		['base', 'scrap', ImageSvg],
-		['base', 'signal', TextEmitter]
+		['base', 'scrap', ImageSvg as ScrapImageSvg],
+		['base', 'signal', [BoolEmitter, FloatEmitter, TextEmitter]],
+		['base', 'stitch', StitchBind]
 	];
 
-	## Binds [svg] to [emitter] and invalidates on updates.
-	Function of ImageSvg is bindSvg(TextEmitter is emitter){
-		emitter:collect(onEmit: local Function(String is next){
-			:svg: next;
-			invalidate();
-		});
-		return :;
+	## Initializes a reactive [ImageSvg] accepting static values or emitters for every property.
+	merge Function is init(
+		String | TextEmitter is svg: '',
+		Float | FloatEmitter is widthPt: 0.0,
+		Float | FloatEmitter is heightPt: 0.0,
+		Material is tintMaterial: ScrapImageSvg:DEFAULT_TINT,
+		Boolean | BoolEmitter is useTint: false,
+		String | TextEmitter is tooltip: '',
+		Boolean | BoolEmitter is visible: true
+	){
+		(
+			StitchBind:text(prop: svg, onUpdate: local Function(String is v){ :svg: v; invalidate(); }),
+			StitchBind:float(prop: widthPt, onUpdate: local Function(Float is v){ :widthPt: v; invalidate(); }),
+			StitchBind:float(prop: heightPt, onUpdate: local Function(Float is v){ :heightPt: v; invalidate(); }),
+			tintMaterial,
+			StitchBind:bool(prop: useTint, onUpdate: local Function(Boolean is v){ :useTint: v; invalidate(); }),
+			StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); })
+		);
+		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
 	}
 }

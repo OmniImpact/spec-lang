@@ -6,74 +6,38 @@ Class of SectionH is SectionH{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'suit', 'layout', [Node, Axis]],
+		['base', 'suit', 'layout', Node],
 		['base', 'scrap', SectionH],
-		['base', 'signal', [IntEmitter, TextEmitter]]
+		['base', 'signal', [BoolEmitter, FloatEmitter, IntEmitter, TextEmitter]],
+		['base', 'stitch', StitchBind]
 	];
 
-	## Initializes a static [SectionH].
+	## Initializes a reactive [SectionH] accepting static values or emitters for every property.
 	merge Function is init(
-		String is title: '',
+		String | TextEmitter is title: '',
 		Array of Node is children: Array(),
 		Array of Boolean is flexFlags: Array(),
-		Float is gapPt: 0.0,
-		Boolean is segmented: false,
-		Boolean is draggable: false,
+		Float | FloatEmitter is gapPt: 0.0,
+		Boolean | BoolEmitter is segmented: false,
+		Boolean | BoolEmitter is draggable: false,
 		Array of String is options: Array(),
-		Int is selectedIndex: -1,
+		Int | IntEmitter is selectedIndex: -1,
 		Function is onSelect: local Function(Int is _idx){},
-		Function is onReorder: local Function(Int is fromIdx, Int is toIdx){}
+		Function is onReorder: local Function(Int is fromIdx, Int is toIdx){},
+		Boolean | BoolEmitter is visible: true
 	){
-		(title, children, flexFlags, gapPt, segmented, draggable, options, selectedIndex, onSelect, onReorder);
-	}
-
-	## Initializes a [SectionH] whose title stays bound to [title].
-	replace Function is init(
-		TextEmitter is title,
-		Array of Node is children: Array(),
-		Array of Boolean is flexFlags: Array(),
-		Float is gapPt: 0.0,
-		Boolean is segmented: false,
-		Boolean is draggable: false,
-		Array of String is options: Array(),
-		Int is selectedIndex: -1,
-		Function is onSelect: local Function(Int is _idx){},
-		Function is onReorder: local Function(Int is fromIdx, Int is toIdx){}
-	){
-		:initSection(
-			axis: Axis:HORIZONTAL,
-			title: title:current(),
-			children: children,
-			flexFlags: flexFlags,
-			gapPt: gapPt,
-			segmented: segmented,
-			draggable: draggable,
-			options: options,
-			selectedIndex: selectedIndex,
-			onSelect: onSelect,
-			onReorder: onReorder
+		(
+			StitchBind:text(prop: title, onUpdate: local Function(String is v){ :title: v; invalidate(); }),
+			children,
+			flexFlags,
+			StitchBind:float(prop: gapPt, onUpdate: local Function(Float is v){ :gapPt: v; invalidate(); }),
+			StitchBind:bool(prop: segmented, onUpdate: local Function(Boolean is v){ :segmented: v; invalidate(); }),
+			StitchBind:bool(prop: draggable, onUpdate: local Function(Boolean is v){ :draggable: v; invalidate(); }),
+			options,
+			StitchBind:int(prop: selectedIndex, onUpdate: local Function(Int is v){ :setSelectedIndex(index: v); invalidate(); }),
+			onSelect,
+			onReorder
 		);
-		title:collect(onEmit: local Function(String is next){
-			:title: next;
-			invalidate();
-		});
-	}
-
-	## Binds [title] to [emitter].
-	Function is bindTitle(TextEmitter is emitter){
-		:title: emitter:current();
-		emitter:collect(onEmit: local Function(String is next){
-			:title: next;
-			invalidate();
-		});
-	}
-
-	## Binds [selectedIndex] to [emitter].
-	Function is bindSelectedIndex(IntEmitter is emitter){
-		:setSelectedIndex(index: emitter:current());
-		emitter:collect(onEmit: local Function(Int is next){
-			:setSelectedIndex(index: next);
-			invalidate();
-		});
+		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
 	}
 }

@@ -146,7 +146,7 @@ Class of BaseView is EditorView{
 		local Column is editorPage: Column(
 			flexFlags: Array([false, true]),
 			children: Array([
-				ConflictBannerView(
+				ConflictBannerView:build(
 					vm: :vm:conflictVm,
 					onReload: local Function(){ :vm:requestReloadConfirm(); },
 					onOverwrite: local Function(){ :vm:requestOverwriteConfirm(); },
@@ -331,8 +331,9 @@ Class of BaseView is EditorView{
 		);
 		syntaxDropdown:setVisible(next: :vm:hasOpenDocument());
 		local Bar is bottomBar: Bar(
+			leftText: :vm:cursorStatus,
 			rightWidgets: Array([syntaxDropdown])
-		):bindLeftText(emitter: :vm:cursorStatus);
+		);
 		:signalBag:track(
 			slot: 'syntax_status',
 			emitter: :vm:syntaxStatus,

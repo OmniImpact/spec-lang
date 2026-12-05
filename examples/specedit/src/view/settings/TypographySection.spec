@@ -42,15 +42,15 @@ Class of BaseView is TypographySection{
 
 		local Button is resetDocBtn: Button(
 			label: SpecEditStrings:BTN_RESET,
+			tooltip: SpecEditStrings:TOOLTIP_RESET_DOC_FONT,
 			onClick: local Function(){ :vm:resetDocTextDelta(); }
 		);
-		resetDocBtn:tooltip: SpecEditStrings:TOOLTIP_RESET_DOC_FONT;
 
 		local Button is resetBaseBtn: Button(
 			label: SpecEditStrings:BTN_RESET,
+			tooltip: SpecEditStrings:TOOLTIP_RESET_UI_FONT,
 			onClick: local Function(){ :vm:resetBaseTextPt(); }
 		);
-		resetBaseBtn:tooltip: SpecEditStrings:TOOLTIP_RESET_UI_FONT;
 
 		Column(
 			gapPt: 6.0,

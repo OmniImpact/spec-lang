@@ -5,16 +5,34 @@ Class of ScrollView is ScrollView{
 	replace [String] is namespace: ['base', 'stitch'];
 
 	merge [[String]] is using: [
+		['base', 'suit', 'layout', Node],
 		['base', 'scrap', ScrollView],
-		['base', 'signal', BoolEmitter]
+		['base', 'signal', [BoolEmitter, FloatEmitter, IntEmitter]],
+		['base', 'stitch', StitchBind]
 	];
 
-	## Binds [visible] state to [emitter].
-	Function is bindVisible(BoolEmitter is emitter){
-		visible: emitter:current();
-		emitter:collect(onEmit: local Function(Boolean is next){
-			visible: next;
-			invalidate();
-		});
+	## Initializes a reactive [ScrollView] accepting static values or emitters for every property.
+	merge Function is init(
+		Node is child: Node(),
+		Boolean | BoolEmitter is horizontal: false,
+		Boolean | BoolEmitter is compact: false,
+		Boolean | BoolEmitter is smoothScroll: true,
+		Boolean | BoolEmitter is showEndCaps: true,
+		Boolean | BoolEmitter is showJumpButtons: true,
+		Float | FloatEmitter is stepPt: -1.0,
+		Int | IntEmitter is stepPx: -1,
+		Boolean | BoolEmitter is visible: true
+	){
+		(
+			child,
+			StitchBind:bool(prop: horizontal, onUpdate: local Function(Boolean is v){ :horizontal: v; invalidate(); }),
+			StitchBind:bool(prop: compact, onUpdate: local Function(Boolean is v){ :compact: v; invalidate(); }),
+			StitchBind:bool(prop: smoothScroll, onUpdate: local Function(Boolean is v){ :smoothScroll: v; invalidate(); }),
+			StitchBind:bool(prop: showEndCaps, onUpdate: local Function(Boolean is v){ :showEndCaps: v; invalidate(); }),
+			StitchBind:bool(prop: showJumpButtons, onUpdate: local Function(Boolean is v){ :showJumpButtons: v; invalidate(); }),
+			StitchBind:float(prop: stepPt, onUpdate: local Function(Float is v){ :stepPt: v; invalidate(); }),
+			StitchBind:int(prop: stepPx, onUpdate: local Function(Int is v){ :stepPx: v; invalidate(); })
+		);
+		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
 	}
 }

@@ -23,11 +23,11 @@ Class of SuitView is SearchCardView{
 			expand: true,
 			padXPt: 6.0,
 			padYPt: 2.0,
+			tooltip: hit:subtitle,
 			onClick: {
 				onOpenHit(hit);
 			}
 		);
-		titleBtn:tooltip: hit:subtitle;
 
 		local SectionH is headerRow: SectionH(
 			children: Array([kindIcon as Node, titleBtn as Node]),

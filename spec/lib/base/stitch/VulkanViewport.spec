@@ -7,54 +7,32 @@ Class of VulkanViewport is VulkanViewport{
 	merge [[String]] is using: [
 		['base', 'fabric', Color],
 		['base', 'scrap', VulkanViewport],
-		['base', 'signal', FloatEmitter]
+		['base', 'signal', [BoolEmitter, FloatEmitter, TextEmitter]],
+		['base', 'stitch', StitchBind]
 	];
 
-	## Initializes a static [VulkanViewport].
+	## Initializes a reactive [VulkanViewport] accepting static values or emitters for every property.
 	merge Function is init(
-		Float is widthPt: 180.0,
-		Float is heightPt: 180.0,
-		Boolean is sphereInCube: false,
+		Float | FloatEmitter is widthPt: 180.0,
+		Float | FloatEmitter is heightPt: 180.0,
+		Boolean | BoolEmitter is sphereInCube: false,
 		Color is sphereColor: Color(r: 175, g: 178, b: 184),
-		Float is specularity: 0.55,
-		Float is reflectivity: 0.25,
-		Float is speedMult: 1.0,
-		String is tooltip: ''
+		Float | FloatEmitter is specularity: 0.55,
+		Float | FloatEmitter is reflectivity: 0.25,
+		Float | FloatEmitter is speedMult: 1.0,
+		String | TextEmitter is tooltip: '',
+		Boolean | BoolEmitter is visible: true
 	){
-		(widthPt, heightPt, sphereInCube, sphereColor, specularity, reflectivity, speedMult, tooltip);
-	}
-
-	## Initializes a [VulkanViewport] whose [speedMult] stays bound to [speedMult].
-	replace Function is init(
-		Float is widthPt: 180.0,
-		Float is heightPt: 180.0,
-		Boolean is sphereInCube: false,
-		Color is sphereColor: Color(r: 175, g: 178, b: 184),
-		Float is specularity: 0.55,
-		Float is reflectivity: 0.25,
-		FloatEmitter is speedMult,
-		String is tooltip: ''
-	){
-		:widthPt: widthPt;
-		:heightPt: heightPt;
-		:sphereInCube: sphereInCube;
-		:sphereColor: sphereColor;
-		:specularity: specularity;
-		:reflectivity: reflectivity;
-		:speedMult: speedMult:current();
-		:tooltip: tooltip;
-		speedMult:collect(onEmit: local Function(Float is next){
-			:speedMult: next;
-			invalidate();
-		});
-	}
-
-	## Binds [speedMult] to [emitter].
-	Function is bindSpeedMult(FloatEmitter is emitter){
-		:speedMult: emitter:current();
-		emitter:collect(onEmit: local Function(Float is next){
-			:speedMult: next;
-			invalidate();
-		});
+		(
+			StitchBind:float(prop: widthPt, onUpdate: local Function(Float is v){ :widthPt: v; invalidate(); }),
+			StitchBind:float(prop: heightPt, onUpdate: local Function(Float is v){ :heightPt: v; invalidate(); }),
+			StitchBind:bool(prop: sphereInCube, onUpdate: local Function(Boolean is v){ :sphereInCube: v; invalidate(); }),
+			sphereColor,
+			StitchBind:float(prop: specularity, onUpdate: local Function(Float is v){ :specularity: v; invalidate(); }),
+			StitchBind:float(prop: reflectivity, onUpdate: local Function(Float is v){ :reflectivity: v; invalidate(); }),
+			StitchBind:float(prop: speedMult, onUpdate: local Function(Float is v){ :speedMult: v; invalidate(); }),
+			StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); })
+		);
+		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
 	}
 }

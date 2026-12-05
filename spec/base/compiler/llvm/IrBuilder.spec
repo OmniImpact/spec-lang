@@ -6623,14 +6623,24 @@ Class is IrBuilder{
 		local [Int] is savedScopeMarks: :scopeMarkStack;
 		local String is savedPoolMark: :curPoolMark;
 		local Boolean is savedRetIsArc: :curFnRetIsArc;
+		local SemType is savedRetSem: :curFnRetSem;
+		local Map of String to SemType is savedLocalSemTypes: :localSemTypes;
 		local String is savedErrCallee: :curFnErrHandlerCallee;
 		local String is savedErrSlot: :curFnErrPushedSlot;
 		local Boolean is savedUsesDefer: :curFnUsesDefer;
 		local Boolean is savedDeferExitRan: :curFnDeferExitRan;
 		local String is savedInlineCatch: :curInlineCatchLbl;
+		local String is savedInlineRetSlot: :inlineReturnSlot;
+		local String is savedInlineRetEnd: :inlineReturnEndLbl;
+		local IrType is savedInlineRetTy: :inlineReturnTy;
 		:curFnErrHandlerCallee: '';
 		:curFnErrPushedSlot: '';
 		:curInlineCatchLbl: '';
+		:inlineReturnSlot: '';
+		:inlineReturnEndLbl: '';
+		:inlineReturnTy: IrType:Void;
+		:curFnRetSem: SemTypes:fromAstType(t: retTypeNode);
+		:localSemTypes: Map:init();
 
 		local IrFunction is fn: IrFunction:init(name: fnName, retType: retTy);
 		fn:sourceFile: savedFn:sourceFile;
@@ -6828,11 +6838,16 @@ Class is IrBuilder{
 		:scopeMarkStack: savedScopeMarks;
 		:curPoolMark: savedPoolMark;
 		:curFnRetIsArc: savedRetIsArc;
+		:curFnRetSem: savedRetSem;
+		:localSemTypes: savedLocalSemTypes;
 		:curFnErrHandlerCallee: savedErrCallee;
 		:curFnErrPushedSlot: savedErrSlot;
 		:curFnUsesDefer: savedUsesDefer;
 		:curFnDeferExitRan: savedDeferExitRan;
 		:curInlineCatchLbl: savedInlineCatch;
+		:inlineReturnSlot: savedInlineRetSlot;
+		:inlineReturnEndLbl: savedInlineRetEnd;
+		:inlineReturnTy: savedInlineRetTy;
 
 		# Allocate and populate %env in outer function if captures exist
 		local String is envVal: 'null';

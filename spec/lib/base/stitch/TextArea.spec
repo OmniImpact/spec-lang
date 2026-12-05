@@ -5,53 +5,35 @@ Class of TextArea is TextArea{
 	replace [String] is namespace: ['base', 'stitch'];
 
 	merge [[String]] is using: [
-		['base', 'scrap', [TextArea, UndoHistory]],
-		['base', 'signal', TextEmitter]
+		['base', 'scrap', TextArea],
+		['base', 'signal', [BoolEmitter, FloatEmitter, IntEmitter, TextEmitter]],
+		['base', 'stitch', StitchBind]
 	];
 
-	## Initializes a static [TextArea].
+	## Initializes a reactive [TextArea] accepting static values or emitters for every property.
 	merge Function is init(
-		String is text: '',
-		String is placeholder: '',
-		Int is minLines: 4,
-		Float is minWidthPt: 220.0,
-		Float is heightPt: 84.0,
-		Boolean is borderless: false,
-		Boolean is borderEffect: true,
-		String is tooltip: '',
-		Function is onChange: local Function(String is next){}
+		String | TextEmitter is text: '',
+		String | TextEmitter is placeholder: '',
+		Int | IntEmitter is minLines: 4,
+		Float | FloatEmitter is minWidthPt: 220.0,
+		Float | FloatEmitter is heightPt: 84.0,
+		Boolean | BoolEmitter is borderless: false,
+		Boolean | BoolEmitter is borderEffect: true,
+		String | TextEmitter is tooltip: '',
+		Function is onChange: local Function(String is next){},
+		Boolean | BoolEmitter is visible: true
 	){
-		(text, placeholder, minLines, minWidthPt, heightPt, borderless, borderEffect, tooltip, onChange);
-	}
-
-	## Initializes a [TextArea] whose text stays bound to [text].
-	replace Function is init(
-		TextEmitter is text,
-		String is placeholder: '',
-		Int is minLines: 4,
-		Float is minWidthPt: 220.0,
-		Float is heightPt: 84.0,
-		Boolean is borderless: false,
-		Boolean is borderEffect: true,
-		String is tooltip: '',
-		Function is onChange: local Function(String is next){}
-	){
-		local String is initial: text:current();
-		:text: initial;
-		:placeholder: placeholder;
-		:minLines: minLines;
-		:minWidthPt: minWidthPt;
-		:heightPt: heightPt;
-		:borderless: borderless;
-		:borderEffect: borderEffect;
-		:tooltip: tooltip;
-		:cursor: initial:length();
-		:selAnchor: :cursor;
-		:onChange: onChange;
-		:history: UndoHistory(maxSteps: 100);
-		text:collect(onEmit: local Function(String is next){
-			:setText(next: next);
-			invalidate();
-		});
+		(
+			StitchBind:text(prop: text, onUpdate: local Function(String is v){ :setText(next: v); invalidate(); }),
+			StitchBind:text(prop: placeholder, onUpdate: local Function(String is v){ :placeholder: v; invalidate(); }),
+			StitchBind:int(prop: minLines, onUpdate: local Function(Int is v){ :minLines: v; invalidate(); }),
+			StitchBind:float(prop: minWidthPt, onUpdate: local Function(Float is v){ :minWidthPt: v; invalidate(); }),
+			StitchBind:float(prop: heightPt, onUpdate: local Function(Float is v){ :heightPt: v; invalidate(); }),
+			StitchBind:bool(prop: borderless, onUpdate: local Function(Boolean is v){ :borderless: v; invalidate(); }),
+			StitchBind:bool(prop: borderEffect, onUpdate: local Function(Boolean is v){ :borderEffect: v; invalidate(); }),
+			StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); }),
+			onChange
+		);
+		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
 	}
 }

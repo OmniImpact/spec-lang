@@ -323,7 +323,7 @@ Class of CallLowerer is MatchCallLowerer{
 					local Int is mi: 0;
 					while({ uIdx < 0 && mi < uMems:length() }, {
 						local SemType is cm: uMems:get(index: mi);
-						if({ cm:baseName() == keyTypeName || cm:toKey() == keyTypeName || cm:leafName() == keyTypeName }, {
+						if({ cm:baseName() == keyTypeName || cm:toKey() == keyTypeName || cm:leafName() == keyTypeName || cm:leafName():startsWith(prefix: keyTypeName . '__') }, {
 							uIdx: mi;
 							memSem: cm;
 						});
@@ -372,7 +372,8 @@ Class of CallLowerer is MatchCallLowerer{
 									pSlot: '%arm_' . p:name . '_' . (b:tmpCounter as String);
 									local Boolean is pIsArc: b:isArcTypeSem(st: memSem);
 									local Boolean is pBoxed: b:capturedNames:has(key: p:name);
-									b:bindLocal(name: p:name, slot: pSlot, ty: pty, isArc: pIsArc, specType: memSem:baseName(), isBoxed: pBoxed);
+									local String is pSpecTy: if({ p:paramType:name != '' }, { p:paramType:name }, { memSem:baseName() });
+									b:bindLocal(name: p:name, slot: pSlot, ty: pty, isArc: pIsArc, specType: pSpecTy, isBoxed: pBoxed);
 									if({ pBoxed }, {
 										b:emit(inst: IrInst:Alloca(slot: pSlot, ty: IrType:Ptr));
 										local String is boxPtr: b:emitNewBox(initVal: pVal, ty: pty, isArc: pIsArc);

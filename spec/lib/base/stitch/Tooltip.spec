@@ -6,15 +6,15 @@ Class of Tooltip is Tooltip{
 
 	merge [[String]] is using: [
 		['base', 'scrap', Tooltip],
-		['base', 'signal', BoolEmitter]
+		['base', 'signal', BoolEmitter],
+		['base', 'stitch', StitchBind]
 	];
 
-	## Binds [visible] state to [emitter].
-	Function is bindVisible(BoolEmitter is emitter){
-		visible: emitter:current();
-		emitter:collect(onEmit: local Function(Boolean is next){
-			visible: next;
-			invalidate();
-		});
+	## Initializes a reactive [Tooltip] accepting static values or emitters for every property.
+	merge Function is init(
+		Boolean | BoolEmitter is visible: true
+	){
+		();
+		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
 	}
 }

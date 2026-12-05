@@ -34,6 +34,7 @@ Class of BaseView is ThemeScaleSection{
 		local SectionH is themeSection: SectionH(
 			segmented: true,
 			options: themeLabels,
+			selectedIndex: :vm:themePresetIdx,
 			onSelect: local Function(Int is idx){
 				local Array of ThemePreset is ps: :allPresets();
 				if({ idx >= 0 && idx < ps:length() }, {
@@ -41,7 +42,6 @@ Class of BaseView is ThemeScaleSection{
 				});
 			}
 		);
-		themeSection:bindSelectedIndex(emitter: :vm:themePresetIdx);
 
 		local Array of String is zoomLabels: Array();
 		:zoomValues:each(action: local Function(Int is z){
@@ -50,13 +50,13 @@ Class of BaseView is ThemeScaleSection{
 		local SectionH is zoomSection: SectionH(
 			segmented: true,
 			options: zoomLabels,
+			selectedIndex: :vm:zoomPresetIdx,
 			onSelect: local Function(Int is idx){
 				if({ idx >= 0 && idx < :zoomValues:length() }, {
 					:vm:selectZoomPct(pct: :zoomValues:get(index: idx));
 				});
 			}
 		);
-		zoomSection:bindSelectedIndex(emitter: :vm:zoomPresetIdx);
 
 		Column(
 			gapPt: 6.0,

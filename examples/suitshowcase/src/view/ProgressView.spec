@@ -7,23 +7,10 @@ Class of SuitView is ProgressView{
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'stitch', SuitView],
-		['suitshowcase', 'viewmodel', ShowcaseViewModel],
-		['suitshowcase', 'view', FormGrid]
+		['suitshowcase', 'viewmodel', ShowcaseViewModel]
 	];
 
 	held Function of Node is build(ShowcaseViewModel is vm){
-		local ProgressBar is textLabelBar: ProgressBar(value: vm:steppedNorm, showLabel: true, label: vm:stepBarLabel:current());
-		vm:stepBarLabel:collect(onEmit: local Function(String is next){
-			textLabelBar:label: next;
-			textLabelBar:invalidate();
-		});
-
-		local FormGrid is barGrid: FormGrid(colGapPt: 10.0, rowGapPt: 8.0);
-		barGrid:addRow(label: Label(text: 'Percent ON:'), control: ProgressBar(value: vm:progressNorm, showPercent: true));
-		barGrid:addRow(label: Label(text: 'Percent OFF:'), control: ProgressBar(value: vm:progressNorm, showPercent: false));
-		barGrid:addRow(label: Label(text: 'Text Label:'), control: textLabelBar);
-		barGrid:addRow(label: Label(text: 'Indeterminate:'), control: ProgressBar(indeterminate: true));
-
 		ScrollView(
 			child: Padding(
 				all: 12.0,
@@ -44,7 +31,22 @@ Class of SuitView is ProgressView{
 							flexFlags: Array([false, true, false, true])
 						),
 						Label(text: 'ProgressBar (Percent ON, Percent OFF, Text Label & Indeterminate)', bold: true),
-						barGrid,
+						Grid(
+							columns: 2,
+							colGapPt: 10.0,
+							rowGapPt: 8.0,
+							fitColumns: true,
+							children: Array([
+								Label(text: 'Percent ON:'),
+								ProgressBar(value: vm:progressNorm, showPercent: true),
+								Label(text: 'Percent OFF:'),
+								ProgressBar(value: vm:progressNorm, showPercent: false),
+								Label(text: 'Text Label:'),
+								ProgressBar(value: vm:steppedNorm, showLabel: true, label: vm:stepBarLabel),
+								Label(text: 'Indeterminate:'),
+								ProgressBar(indeterminate: true)
+							])
+						),
 						Row(
 							children: Array([
 								Button(label: '25%', onClick: { vm:setProgressLevel(v: 25.0); }),
@@ -56,8 +58,8 @@ Class of SuitView is ProgressView{
 						Row(
 							children: Array([
 								Spinner(active: true, indeterminate: true, sizePt: 34.0, label: 'Indeterminate'),
-								Spinner(active: true, progress: vm:progressNorm, showLabel: true, sizePt: 38.0, label: 'In-Progress (% ON)'),
-								Spinner(active: true, progress: vm:progressNorm, showLabel: false, sizePt: 38.0, label: 'In-Progress (% OFF)')
+								Spinner(active: true, indeterminate: false, progress: vm:progressNorm, showLabel: true, sizePt: 38.0, label: 'In-Progress (% ON)'),
+								Spinner(active: true, indeterminate: false, progress: vm:progressNorm, showLabel: false, sizePt: 38.0, label: 'In-Progress (% OFF)')
 							]),
 							gapPt: 16.0
 						),
@@ -66,7 +68,7 @@ Class of SuitView is ProgressView{
 							children: Array([
 								Spinner(active: true, indeterminate: true, sizePt: 13.0),
 								Label(text: 'Syncing workspace...'),
-								Spinner(active: true, progress: vm:progressNorm, showLabel: false, sizePt: 13.0),
+								Spinner(active: true, indeterminate: false, progress: vm:progressNorm, showLabel: false, sizePt: 13.0),
 								Label(text: vm:taskProgressLabel)
 							]),
 							gapPt: 6.0,

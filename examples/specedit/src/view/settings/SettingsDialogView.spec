@@ -62,19 +62,19 @@ Class of Dialog is SettingsDialogView{
 		local SectionV is categorySection: SectionV(
 			segmented: true,
 			options: catLabels,
+			selectedIndex: :vm:selectedCategoryIdx,
 			onSelect: local Function(Int is idx){
 				if({ idx >= 0 && idx < :categories:length() }, {
 					:vm:selectRoute(routeName: SpecEditStrings:settingsCategoryRoute(cat: :categories:get(index: idx)));
 				});
 			}
 		);
-		categorySection:bindSelectedIndex(emitter: :vm:selectedCategoryIdx);
 
 		local Button is closeBtn: Button(
 			label: SpecEditStrings:SETTINGS_CLOSE_LABEL,
+			tooltip: SpecEditStrings:SETTINGS_CLOSE_TOOLTIP,
 			onClick: local Function(){ :vm:closeSettings(); }
 		);
-		closeBtn:tooltip: SpecEditStrings:SETTINGS_CLOSE_TOOLTIP;
 
 		Padding(
 			all: 12.0,

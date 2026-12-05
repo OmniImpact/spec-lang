@@ -6,37 +6,26 @@ Class of Checkbox is Checkbox{
 
 	merge [[String]] is using: [
 		['base', 'scrap', Checkbox],
-		['base', 'signal', BoolEmitter]
+		['base', 'signal', [BoolEmitter, TextEmitter]],
+		['base', 'stitch', StitchBind]
 	];
 
-	## Initializes a static [Checkbox].
+	## Initializes a reactive [Checkbox] accepting static values or emitters for every property.
 	merge Function is init(
-		String is label: '',
-		Boolean is checked: false,
-		Boolean is enabled: true,
+		String | TextEmitter is label: '',
+		Boolean | BoolEmitter is checked: false,
+		Boolean | BoolEmitter is enabled: true,
 		Function is onChange: local Function(Boolean is next){},
-		String is tooltip: ''
+		String | TextEmitter is tooltip: '',
+		Boolean | BoolEmitter is visible: true
 	){
-		(label, checked, enabled, onChange, tooltip);
-	}
-
-	## Initializes a [Checkbox] whose `checked` state stays bound to [checked].
-	replace Function is init(
-		BoolEmitter is checked,
-		String is label: '',
-		Boolean is enabled: true,
-		Function is onChange: local Function(Boolean is next){},
-		String is tooltip: ''
-	){
-		:label: label;
-		:checked: checked:current();
-		:enabled: enabled;
-		:onChange: onChange;
-		:tooltip: tooltip;
-		:anim:offsetX:stop(snapVal: if({ checked:current() }, { 1.0 }, { 0.0 }));
-		checked:collect(onEmit: local Function(Boolean is next){
-			:checked: next;
-			invalidate();
-		});
+		(
+			StitchBind:text(prop: label, onUpdate: local Function(String is v){ :label: v; invalidate(); }),
+			StitchBind:bool(prop: checked, onUpdate: local Function(Boolean is v){ :checked: v; invalidate(); }),
+			StitchBind:bool(prop: enabled, onUpdate: local Function(Boolean is v){ :enabled: v; invalidate(); }),
+			onChange,
+			StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); })
+		);
+		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
 	}
 }

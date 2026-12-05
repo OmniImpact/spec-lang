@@ -6,37 +6,26 @@ Class of RadioButton is RadioButton{
 
 	merge [[String]] is using: [
 		['base', 'scrap', RadioButton],
-		['base', 'signal', BoolEmitter]
+		['base', 'signal', [BoolEmitter, TextEmitter]],
+		['base', 'stitch', StitchBind]
 	];
 
-	## Initializes a static [RadioButton].
+	## Initializes a reactive [RadioButton] accepting static values or emitters for every property.
 	merge Function is init(
-		String is label: '',
-		Boolean is selected: false,
-		Boolean is enabled: true,
+		String | TextEmitter is label: '',
+		Boolean | BoolEmitter is selected: false,
+		Boolean | BoolEmitter is enabled: true,
 		Function is onSelect: local Function(){},
-		String is tooltip: ''
+		String | TextEmitter is tooltip: '',
+		Boolean | BoolEmitter is visible: true
 	){
-		(label, selected, enabled, onSelect, tooltip);
-	}
-
-	## Initializes a [RadioButton] whose `selected` state stays bound to [selected].
-	replace Function is init(
-		BoolEmitter is selected,
-		String is label: '',
-		Boolean is enabled: true,
-		Function is onSelect: local Function(){},
-		String is tooltip: ''
-	){
-		:label: label;
-		:selected: selected:current();
-		:enabled: enabled;
-		:onSelect: onSelect;
-		:tooltip: tooltip;
-		:anim:offsetX:stop(snapVal: if({ selected:current() }, { 1.0 }, { 0.0 }));
-		selected:collect(onEmit: local Function(Boolean is next){
-			:selected: next;
-			invalidate();
-		});
+		(
+			StitchBind:text(prop: label, onUpdate: local Function(String is v){ :label: v; invalidate(); }),
+			StitchBind:bool(prop: selected, onUpdate: local Function(Boolean is v){ :selected: v; invalidate(); }),
+			StitchBind:bool(prop: enabled, onUpdate: local Function(Boolean is v){ :enabled: v; invalidate(); }),
+			onSelect,
+			StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); })
+		);
+		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
 	}
 }

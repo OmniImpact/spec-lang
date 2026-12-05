@@ -5,16 +5,37 @@ Class of ColorSwatchDropdown is ColorSwatchDropdown{
 	replace [String] is namespace: ['base', 'stitch'];
 
 	merge [[String]] is using: [
+		['base', 'struct', Array],
+		['base', 'fabric', Color],
 		['base', 'scrap', ColorSwatchDropdown],
-		['base', 'signal', BoolEmitter]
+		['base', 'signal', [BoolEmitter, TextEmitter]],
+		['base', 'stitch', StitchBind]
 	];
 
-	## Binds [visible] to [emitter] and invalidates on updates.
-	Function of ColorSwatchDropdown is bindVisible(BoolEmitter is emitter){
-		emitter:collect(onEmit: local Function(Boolean is next){
-			:visible: next;
-			invalidate();
-		});
-		return :;
+	## Initializes a reactive [ColorSwatchDropdown] accepting static values or emitters for every property.
+	merge Function is init(
+		Color is color: Color(r: 100, g: 180, b: 255),
+		Boolean | BoolEmitter is showPicker: true,
+		Boolean | BoolEmitter is showHistory: true,
+		Boolean | BoolEmitter is linearPicker: false,
+		Boolean | BoolEmitter is compactPicker: false,
+		Boolean | BoolEmitter is showAlpha: false,
+		Array of Color is historyColors: Array(),
+		Function is onChange: local Function(Color is _c){},
+		String | TextEmitter is tooltip: '',
+		Boolean | BoolEmitter is visible: true
+	){
+		(
+			color,
+			StitchBind:bool(prop: showPicker, onUpdate: local Function(Boolean is v){ :showPicker: v; invalidate(); }),
+			StitchBind:bool(prop: showHistory, onUpdate: local Function(Boolean is v){ :showHistory: v; invalidate(); }),
+			StitchBind:bool(prop: linearPicker, onUpdate: local Function(Boolean is v){ :linearPicker: v; :picker:linear: v; invalidate(); }),
+			StitchBind:bool(prop: compactPicker, onUpdate: local Function(Boolean is v){ :compactPicker: v; :picker:compact: v; invalidate(); }),
+			StitchBind:bool(prop: showAlpha, onUpdate: local Function(Boolean is v){ :showAlpha: v; :picker:showAlpha: v; invalidate(); }),
+			historyColors,
+			onChange,
+			StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); })
+		);
+		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
 	}
 }

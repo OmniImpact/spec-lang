@@ -16,38 +16,6 @@ Class of BaseView is InterfaceSettingsView{
 	}
 
 	Function of Node is build(){
-		local Switch is monoSwitch: Switch(
-			checked: :vm:defaultMonospace,
-			onChange: local Function(Boolean is _next){ :vm:toggleDefaultMonospace(); }
-		);
-		monoSwitch:tooltip: SpecEditStrings:TOOLTIP_DEFAULT_MONO;
-		local Switch is wrapSwitch: Switch(
-			checked: :vm:defaultWrap,
-			onChange: local Function(Boolean is _next){ :vm:toggleDefaultWrap(); }
-		);
-		wrapSwitch:tooltip: SpecEditStrings:TOOLTIP_DEFAULT_WRAP;
-		local Switch is treeSwitch: Switch(
-			checked: :vm:defaultShowFileTree,
-			onChange: local Function(Boolean is _next){ :vm:toggleDefaultShowFileTree(); }
-		);
-		treeSwitch:tooltip: SpecEditStrings:TOOLTIP_SHOW_TREE;
-		local NumberInput is undoLimitInput: NumberInput(
-			value: :vm:undoLimit,
-			minVal: SpecEditNumerics:UNDO_LIMIT_MIN as Float,
-			maxVal: SpecEditNumerics:UNDO_LIMIT_MAX as Float,
-			step: SpecEditNumerics:UNDO_LIMIT_STEP as Float,
-			decimals: 0,
-			minWidthPt: SpecEditNumerics:NUMBER_INPUT_MIN_WIDTH_PT,
-			tooltip: SpecEditStrings:TOOLTIP_UNDO_LIMIT,
-			onChange: local Function(Float is nextVal){ :vm:setUndoLimit(nextVal: (nextVal + 0.5) as Int); }
-		);
-
-		local Button is resetUndoBtn: Button(
-			label: SpecEditStrings:BTN_RESET,
-			onClick: local Function(){ :vm:resetUndoLimit(); }
-		);
-		resetUndoBtn:tooltip: SpecEditStrings:TOOLTIP_RESET_UNDO_LIMIT;
-
 		Column(
 			gapPt: SpecEditNumerics:SECTION_GAP_PT,
 			children: Array([
@@ -61,17 +29,42 @@ Class of BaseView is InterfaceSettingsView{
 						fitColumns: true,
 						children: Array([
 							:settingLabel(title: SpecEditStrings:LABEL_DEFAULT_MONO, subtitle: SpecEditStrings:DESC_DEFAULT_MONO),
-							monoSwitch,
+							Switch(
+								checked: :vm:defaultMonospace,
+								tooltip: SpecEditStrings:TOOLTIP_DEFAULT_MONO,
+								onChange: local Function(Boolean is _next){ :vm:toggleDefaultMonospace(); }
+							),
 							:settingLabel(title: SpecEditStrings:LABEL_DEFAULT_WRAP, subtitle: SpecEditStrings:DESC_DEFAULT_WRAP),
-							wrapSwitch,
+							Switch(
+								checked: :vm:defaultWrap,
+								tooltip: SpecEditStrings:TOOLTIP_DEFAULT_WRAP,
+								onChange: local Function(Boolean is _next){ :vm:toggleDefaultWrap(); }
+							),
 							:settingLabel(title: SpecEditStrings:LABEL_SHOW_TREE, subtitle: SpecEditStrings:DESC_SHOW_TREE),
-							treeSwitch,
+							Switch(
+								checked: :vm:defaultShowFileTree,
+								tooltip: SpecEditStrings:TOOLTIP_SHOW_TREE,
+								onChange: local Function(Boolean is _next){ :vm:toggleDefaultShowFileTree(); }
+							),
 							:settingLabel(title: SpecEditStrings:LABEL_UNDO_LIMIT, subtitle: SpecEditStrings:DESC_UNDO_LIMIT),
 							Row(
 								gapPt: SpecEditNumerics:CONTROL_ROW_GAP_PT,
 								children: Array([
-									undoLimitInput,
-									resetUndoBtn
+									NumberInput(
+										value: :vm:undoLimit,
+										minVal: SpecEditNumerics:UNDO_LIMIT_MIN as Float,
+										maxVal: SpecEditNumerics:UNDO_LIMIT_MAX as Float,
+										step: SpecEditNumerics:UNDO_LIMIT_STEP as Float,
+										decimals: 0,
+										minWidthPt: SpecEditNumerics:NUMBER_INPUT_MIN_WIDTH_PT,
+										tooltip: SpecEditStrings:TOOLTIP_UNDO_LIMIT,
+										onChange: local Function(Float is nextVal){ :vm:setUndoLimit(nextVal: (nextVal + 0.5) as Int); }
+									),
+									Button(
+										label: SpecEditStrings:BTN_RESET,
+										tooltip: SpecEditStrings:TOOLTIP_RESET_UNDO_LIMIT,
+										onClick: local Function(){ :vm:resetUndoLimit(); }
+									)
 								])
 							)
 						])

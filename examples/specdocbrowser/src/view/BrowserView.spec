@@ -93,44 +93,39 @@ Class of SuitView is BrowserView{
 		);
 		indexProgress:setVisible(next: false);
 
-		local Button is backBtn: Button(
-			label: BrowserStrings:BTN_BACK,
-			compact: true,
-			enabled: false,
-			padXPt: 8.0,
-			padYPt: 2.0,
-			onClick: { vm:goBack(); }
-		);
-		local Button is forwardBtn: Button(
-			label: BrowserStrings:BTN_FORWARD,
-			compact: true,
-			enabled: false,
-			padXPt: 8.0,
-			padYPt: 2.0,
-			onClick: { vm:goForward(); }
-		);
-
 		local Bar is navBar: Bar(
-			leftWidgets: Array([backBtn as Node, forwardBtn as Node]),
+			leftText: vm:navTitle,
+			rightText: vm:indexSummary,
+			leftWidgets: Array([
+				Button(
+					label: BrowserStrings:BTN_BACK,
+					compact: true,
+					enabled: vm:canBack,
+					padXPt: 8.0,
+					padYPt: 2.0,
+					onClick: { vm:goBack(); }
+				) as Node,
+				Button(
+					label: BrowserStrings:BTN_FORWARD,
+					compact: true,
+					enabled: vm:canForward,
+					padXPt: 8.0,
+					padYPt: 2.0,
+					onClick: { vm:goForward(); }
+				) as Node
+			]),
 			drawTopBorder: false,
-			drawBottomBorder: true
-		):bindLeftText(emitter: vm:navTitle):bindRightText(emitter: vm:indexSummary);
-		navBar:setVisible(next: false);
+			drawBottomBorder: true,
+			visible: vm:hasTabs
+		);
 
 		local Bar is bottomBar: Bar(
+			leftText: vm:statusText,
 			rightWidgets: Array([indexProgress as Node]),
 			drawTopBorder: true,
 			drawBottomBorder: false
-		):bindLeftText(emitter: vm:statusText);
+		);
 
-		vm:canBack:collect(onEmit: local Function(Boolean is enabled){
-			backBtn:enabled: enabled;
-			app:requestUiRedraw();
-		});
-		vm:canForward:collect(onEmit: local Function(Boolean is enabled){
-			forwardBtn:enabled: enabled;
-			app:requestUiRedraw();
-		});
 		vm:indexingActive:collect(onEmit: local Function(Boolean is _active){
 			indexProgress:setVisible(next: vm:indexingActive:current() || vm:searchingActive:current());
 			app:requestUiRedraw();
@@ -160,17 +155,17 @@ Class of SuitView is BrowserView{
 			enabled: false,
 			padXPt: 8.0,
 			padYPt: 4.0,
+			tooltip: BrowserStrings:OPEN_SEARCH_TAB_TOOLTIP,
 			onClick: { vm:openSearchResultsTab(); }
 		);
-		openSearchTabBtn:tooltip: BrowserStrings:OPEN_SEARCH_TAB_TOOLTIP;
 		local Node is openSearchTabWrap: :buildOpenSearchTabWrap(openSearchTabBtn: openSearchTabBtn);
 		local Node is searchHeader: :buildSearchHeader(searchInput: searchInput, openSearchTabWrap: openSearchTabWrap);
 
 		local Label is searchingLabel: Label(
 			text: BrowserStrings:SEARCHING_LABEL,
-			muted: true
+			muted: true,
+			visible: vm:searchingActive
 		);
-		searchingLabel:setVisible(next: false);
 
 		local Column is searchCardsCol: Column(
 			gapPt: 4.0,
@@ -375,7 +370,6 @@ Class of SuitView is BrowserView{
 
 		vm:searchingActive:collect(onEmit: local Function(Boolean is active){
 			searchInput:setEnabled(next: !active);
-			searchingLabel:setVisible(next: active);
 			if({ active }, {
 				openSearchTabBtn:enabled: false;
 				openSearchTabWrap:setVisible(next: false);
@@ -500,7 +494,6 @@ Class of SuitView is BrowserView{
 		vm:hasTabs:collect(onEmit: local Function(Boolean is anyTabs){
 			welcome:rootNode:setVisible(next: !anyTabs);
 			midSplit:setVisible(next: anyTabs);
-			navBar:setVisible(next: anyTabs);
 			topMenus:closeProjectEntry:enabled: anyTabs;
 			app:requestUiRedraw();
 		});
