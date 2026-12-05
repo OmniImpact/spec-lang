@@ -349,7 +349,7 @@ local String is name: stem(path: full); # 'SpecEdit'
 `Uri` parses and normalizes URIs, file URLs, and platform standard directories (`configDir`, `appConfigDir`, `dataDir`, `cacheDir`). Use `Uri` when persisting user settings or resolving `file://` links.
 <!-- @after base:sys:Uri -->
 ```spec
-local String is cfgDir: Uri():appConfigDir(appName: 'specdocbrowser');
+local String is cfgDir: Uri():appConfigDir(appName: 'spectoolkit');
 ```
 
 <!-- @before base:sys:Bundle -->

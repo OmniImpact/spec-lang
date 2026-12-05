@@ -597,12 +597,51 @@ static void* _spec_posix_thread_trampoline(void* arg) {
     return NULL;
 }
 
+static size_t _spec_posix_worker_stack_size(size_t current_default) {
+    size_t stack_sz = (size_t)(8 * 1024 * 1024);
+    struct rlimit rl;
+    if (getrlimit(RLIMIT_STACK, &rl) == 0 && rl.rlim_cur != RLIM_INFINITY && rl.rlim_cur > 0) {
+        size_t rlim_sz = (size_t)rl.rlim_cur;
+        if (rlim_sz > (size_t)(64 * 1024 * 1024)) rlim_sz = (size_t)(64 * 1024 * 1024);
+        if (rlim_sz >= (size_t)(2 * 1024 * 1024)) stack_sz = rlim_sz;
+    }
+    const char* env_kb = getenv("SPEC_THREAD_STACK_KB");
+    if (env_kb && *env_kb) {
+        long kb = strtol(env_kb, NULL, 10);
+        if (kb > 0) {
+            size_t esz = (size_t)kb * 1024;
+            if (esz > (size_t)(64 * 1024 * 1024)) esz = (size_t)(64 * 1024 * 1024);
+            stack_sz = esz;
+        }
+    }
+#ifdef PTHREAD_STACK_MIN
+    if (stack_sz < (size_t)PTHREAD_STACK_MIN) stack_sz = (size_t)PTHREAD_STACK_MIN;
+#endif
+    stack_sz = ((stack_sz + 4095) / 4096) * 4096;
+    if (current_default > stack_sz && !(env_kb && *env_kb)) return current_default;
+    return stack_sz;
+}
+
 long long spec_thread_spawn(void* task_closure) {
     if (!task_closure) return 0;
     Arc_retain(NULL, (long long)(intptr_t)task_closure);
     spec_thread_enter();
     SpecPosixThread* th = (SpecPosixThread*)spec_xmalloc(sizeof(SpecPosixThread));
-    if (pthread_create(&th->tid, NULL, _spec_posix_thread_trampoline, task_closure) != 0) {
+    pthread_attr_t attr;
+    int rc = -1;
+    if (pthread_attr_init(&attr) == 0) {
+        size_t def_sz = 0;
+        pthread_attr_getstacksize(&attr, &def_sz);
+        size_t target_sz = _spec_posix_worker_stack_size(def_sz);
+        if (target_sz != def_sz) {
+            pthread_attr_setstacksize(&attr, target_sz);
+        }
+        rc = pthread_create(&th->tid, &attr, _spec_posix_thread_trampoline, task_closure);
+        pthread_attr_destroy(&attr);
+    } else {
+        rc = pthread_create(&th->tid, NULL, _spec_posix_thread_trampoline, task_closure);
+    }
+    if (rc != 0) {
         free(th);
         _spec_posix_thread_trampoline(task_closure);
         return 0;

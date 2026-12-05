@@ -1,0 +1,218 @@
+#! Package speclint
+#! Library-style lint runner reusing a single [Linter] instance per worker thread.
+
+Class is LintRunner{
+	replace [String] is namespace: ['speclint'];
+
+	merge [[String]] is using: [
+		['base', 'compiler', 'lexer', Lexer],
+		['base', 'compiler', 'parser', Parser],
+		['base', 'compiler', 'ast', ProgramNode],
+		['base', 'compiler', Error],
+		['base', 'struct', Array],
+		['base', 'sys', SpinLock],
+		['base', 'sys', 'thread', [ThreadScope, Task, ReadOnly]],
+		['base', 'sys', as Dir()],
+		['base', 'sys', as File()],
+		['base', 'sys', as Process()],
+		['base', 'sys', as Time()],
+		['speclint', [Linter, LintIssue, LintFileResult, LintReport]]
+	];
+
+	Linter is linter: Linter:init();
+
+	replace Function is init(){
+		:linter: Linter:init();
+	}
+
+	## Returns the `#! specunit:` banner kind ('' when unmarked).
+	Function of String is bannerKind(String is content){
+		local String is kind: '';
+		local Array of String is lines: content:split(delimiter: "\n");
+		local Int is i: 0;
+		while({ i < lines:length() }, {
+			local String is seg: lines:get(index: i);
+			if({ seg:startsWith(prefix: '#! specunit: ') }, {
+				kind: seg:substring(start: 13, end: seg:length());
+			});
+			i: i + 1;
+		});
+		return kind;
+	}
+
+	## Recursively collects non-empty, non-negative `.spec` file paths under [absDir].
+	Function is collectTreeFiles(String is absDir, Array of String is files){
+		local Array of String is entries: Dir:dirList(path: absDir);
+		local Int is i: 0;
+		while({ i < entries:length() }, {
+			local String is name: entries:get(index: i);
+			if({ !name:startsWith(prefix: '.') }, {
+				local String is childAbs: absDir . '/' . name;
+				local Array of String is children: Dir:dirList(path: childAbs);
+				if({ children:length() > 0 }, {
+					:collectTreeFiles(absDir: childAbs, files: files);
+				}, {
+					if({ name:endsWith(suffix: '.spec') }, {
+						local String is content: fileRead(path: childAbs, default: '');
+						if({ content != '' && :bannerKind(content: content) != 'negative' }, {
+							files:add(item: childAbs);
+						});
+					});
+				});
+			});
+			i: i + 1;
+		});
+	}
+
+	## Lints a single `.spec` file at [path] using [activeLinter].
+	Function of LintFileResult is lintFileWith(Linter is activeLinter, String is path){
+		local LintFileResult is res: LintFileResult(path: path);
+		local String is source: fileRead(path: path, default: '');
+		local Lexer is lexer: Lexer:init(source: source);
+		local Parser is parser: Parser:init(tokens: []);
+		parser:setLexer(lexer: lexer);
+		parser:setSourceFile(file: path);
+		local ProgramNode is program: parser:parseProgram();
+		if({ lexer:hasErrors() }, {
+			res:broken: true;
+			local [Error] is lexErrors: lexer:getErrors();
+			local Int is li: 0;
+			while({ li < lexErrors:length() }, {
+				res:syntaxErrors:add(item: lexErrors:get(index: li):toString());
+				li: li + 1;
+			});
+			return res;
+		});
+		if({ parser:hasErrors() }, {
+			res:broken: true;
+			local [Error] is parseErrs: parser:getErrors();
+			local Int is pi: 0;
+			while({ pi < parseErrs:length() }, {
+				res:syntaxErrors:add(item: parseErrs:get(index: pi):toString());
+				pi: pi + 1;
+			});
+			return res;
+		});
+		local [LintIssue] is issues: activeLinter:lint(source: source, program: program);
+		local Int is ii: 0;
+		while({ ii < issues:length() }, {
+			local LintIssue is issue: issues:get(index: ii);
+			res:issues:add(item: issue);
+			if({ issue:isWarning }, {
+				res:warningCount: res:warningCount + 1;
+			}, {
+				res:noticeCount: res:noticeCount + 1;
+			});
+			ii: ii + 1;
+		});
+		return res;
+	}
+
+	## Lints a single `.spec` file at [path] using the shared [linter] instance.
+	Function of LintFileResult is lintFile(String is path){
+		return :lintFileWith(activeLinter: :linter, path: path);
+	}
+
+	## Returns worker thread count: half of available cores, clamped to [1, 4].
+	Function of Int is defaultThreadCount(){
+		local Int is cores: Process:threadCount();
+		local Int is threads: cores / 2;
+		if({ threads < 1 }, { threads: 1; });
+		if({ threads > 4 }, { threads: 4; });
+		return threads;
+	}
+
+	## Lints all `.spec` files under [dir] using up to half-cores (max 4 threads).
+	Function of LintReport is lintDirectory(String is dir){
+		local Int is startMs: Time:monotonicMs();
+		local LintReport is report: LintReport(rootDir: dir);
+		local Array of String is files: Array();
+		if({ Dir:dirList(path: dir):length() > 0 }, {
+			:collectTreeFiles(absDir: dir, files: files);
+		}, {
+			if({ fileExists(path: dir) }, {
+				files:add(item: dir);
+			});
+		});
+
+		local Int is total: files:length();
+		local Int is threads: :defaultThreadCount();
+		if({ threads > total }, { threads: total; });
+
+		if({ threads <= 1 }, {
+			local Int is i: 0;
+			while({ i < total }, {
+				report:fileResults:add(item: :lintFile(path: files:get(index: i)));
+				i: i + 1;
+			});
+		}, {
+			local Array of LintFileResult is results: Array();
+			local Int is ri: 0;
+			while({ ri < total }, {
+				results:add(item: LintFileResult());
+				ri: ri + 1;
+			});
+			local SpinLock is qLock: SpinLock:init();
+			local Array of Int is nextIdx: Array([0]);
+			local ReadOnly of LintRunner is roSelf: ReadOnly(value: :);
+			local ReadOnly of Array of String is roFiles: ReadOnly(value: files);
+			local ReadOnly of Array of LintFileResult is roResults: ReadOnly(value: results);
+			local ReadOnly of SpinLock is roLock: ReadOnly(value: qLock);
+			local ReadOnly of Array of Int is roNext: ReadOnly(value: nextIdx);
+			ThreadScope:open(
+				onError: local Function of Boolean(Any is _e){ return false; },
+				body: local Function(ThreadScope is scope){
+					local Array of Task of Void is tasks: Array();
+					local Int is ti: 0;
+					while({ ti < threads }, {
+						tasks:add(item: scope:spawn(task: local Function(){
+							local Linter is threadLinter: Linter:init();
+							local Boolean is more: true;
+							while({ more }, {
+								roLock:get():lock();
+								local Int is idx: roNext:get():get(index: 0);
+								if({ idx < total }, {
+									roNext:get():set(index: 0, item: idx + 1);
+								});
+								roLock:get():unlock();
+								if({ idx >= total }, {
+									more: false;
+								}, {
+									local String is fpath: roFiles:get():get(index: idx);
+									local LintFileResult is fRes: roSelf:get():lintFileWith(activeLinter: threadLinter, path: fpath);
+									roResults:get():set(index: idx, item: fRes);
+								});
+							});
+						}));
+						ti: ti + 1;
+					});
+					local Int is wi: 0;
+					while({ wi < tasks:length() }, {
+						tasks:get(index: wi):await();
+						wi: wi + 1;
+					});
+				}
+			);
+			local Int is ci: 0;
+			while({ ci < total }, {
+				report:fileResults:add(item: results:get(index: ci));
+				ci: ci + 1;
+			});
+		});
+
+		local Int is agg: 0;
+		while({ agg < report:fileResults:length() }, {
+			local LintFileResult is fRes: report:fileResults:get(index: agg);
+			if({ fRes:broken }, {
+				report:broken: report:broken + 1;
+			}, {
+				report:files: report:files + 1;
+				report:warnings: report:warnings + fRes:warningCount;
+				report:notices: report:notices + fRes:noticeCount;
+			});
+			agg: agg + 1;
+		});
+		report:elapsedMs: Time:monotonicMs() - startMs;
+		return report;
+	}
+}

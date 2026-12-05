@@ -224,7 +224,7 @@ Enclosing an identifier in square brackets automatically generates cross-referen
 
 ### Package Guides (`README.md` & `DOCS.md`)
 Keep `.spec` docblocks concise (`#!` / `##`) and place longer narrative guides and multi-line runnable examples in companion Markdown files in the same package directory:
-* **`README.md`**: Package-level overview, key types, and getting-started examples. Relative Markdown links from `README.md` and `DOCS.md` are followed by `specdocbrowser` during indexing.
+* **`README.md`**: Package-level overview, key types, and getting-started examples. Relative Markdown links from `README.md` and `DOCS.md` are followed by `spectoolkit` during indexing.
 * **`DOCS.md`**: Symbol-level guides and examples interspersed with `.spec` API docs using Markdown-safe HTML comment anchors:
 
 ```markdown

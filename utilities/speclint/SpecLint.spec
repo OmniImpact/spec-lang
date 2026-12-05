@@ -23,13 +23,12 @@ Class is SpecLint{
 	replace [String] is namespace: ['speclint'];
 
 	replace [[String]] is using: [
-		['base', 'compiler', 'lexer', Lexer],
-		['base', 'compiler', 'parser', Parser],
 		['base', 'compiler', 'ast', ProgramNode],
-		['base', 'compiler', Error],
 		['base', 'compiler', 'loader', Loader],
 		['speclint', Linter],
 		['speclint', LintIssue],
+		['speclint', LintFileResult],
+		['speclint', LintRunner],
 		['base', 'cli', Cli],
 		['base', 'cleo', Cleo],
 		['base', 'cleo', CleoSection],
@@ -91,7 +90,8 @@ Class is SpecLint{
 			});
 			local Cleo is ui: Cleo:toolUi(title: ' speclint ');
 			local LintTally is tally: LintTally:init();
-			:lintOne(path: inputPath, strict: true, tally: tally, ui: ui);
+			local LintRunner is runner: LintRunner();
+			:lintOne(runner: runner, path: inputPath, strict: true, tally: tally, ui: ui);
 			local CleoSection is sumSec: ui:addToolSection(title: ' Lint Summary ');
 			:populateSummary(sumSec: sumSec, tally: tally, startMs: startMs);
 			ui:render();
@@ -122,13 +122,14 @@ Class is SpecLint{
 		});
 		local Cleo is ui: Cleo:toolUi(title: ' speclint ');
 		local LintTally is tally: LintTally:init();
+		local LintRunner is runner: LintRunner();
 		local Int is total: files:length();
 		times(count: total, worker: local Function(Int is idx){
 			local String is fpath: files:get(index: idx);
 			if({ total > 1 }, {
 				Output:consOut(text: "\r\u001b[2K  " . (idx as String) . '/' . (total as String) . ' files · ' . fpath);
 			});
-			:lintOne(path: fpath, strict: false, tally: tally, ui: ui);
+			:lintOne(runner: runner, path: fpath, strict: false, tally: tally, ui: ui);
 		});
 		if({ total > 1 }, {
 			Output:consOut(text: "\r\u001b[2K");
@@ -181,18 +182,12 @@ Class is SpecLint{
 	## @param strict: Abort on syntax errors instead of tallying them.
 	## @param tally: The run tally to update.
 	## @param ui: The Cleo UI to append file sections to.
-	Function is lintOne(String is path, Boolean is strict, LintTally is tally, Cleo is ui){
-		local String is source: fileRead(path: path, default: '');
-		local Lexer is lexer: Lexer:init(source: source);
-		local Parser is parser: Parser:init(tokens: []);
-		parser:setLexer(lexer: lexer);
-		parser:setSourceFile(file: path);
-		local ProgramNode is program: parser:parseProgram();
-		if({ lexer:hasErrors() }, {
-			Stderr:line('Lexical errors encountered during linting:');
-			local [Error] is lexErrors: lexer:getErrors();
-			times(count: lexErrors:length(), worker: local Function(Int is lei){
-				Stderr:line('  [' . path . '] ' . lexErrors:get(index: lei):toString());
+	Function is lintOne(LintRunner is runner, String is path, Boolean is strict, LintTally is tally, Cleo is ui){
+		local LintFileResult is res: runner:lintFile(path: path);
+		if({ res:broken }, {
+			Stderr:line('Errors encountered during linting:');
+			times(count: res:syntaxErrors:length(), worker: local Function(Int is sei){
+				Stderr:line(res:syntaxErrors:get(index: sei));
 			});
 			if({ strict }, {
 				Process:exit(status: 1);
@@ -200,20 +195,7 @@ Class is SpecLint{
 			tally:broken: tally:broken + 1;
 			return;
 		});
-		if({ parser:hasErrors() }, {
-			Stderr:line('Syntax errors encountered during linting:');
-			local [Error] is parseErrs: parser:getErrors();
-			times(count: parseErrs:length(), worker: local Function(Int is pei){
-				Stderr:line(parseErrs:get(index: pei):toString());
-			});
-			if({ strict }, {
-				Process:exit(status: 1);
-			});
-			tally:broken: tally:broken + 1;
-			return;
-		});
-		local Linter is linter: Linter:init();
-		local [LintIssue] is issues: linter:lint(source: source, program: program);
+		local Array of LintIssue is issues: res:issues;
 		if({ strict || issues:length() > 0 }, {
 			local CleoSection is fSec: ui:addSection(
 				title: ' ' . path . ' ',
@@ -234,8 +216,8 @@ Class is SpecLint{
 			});
 		});
 		tally:files: tally:files + 1;
-		tally:warnings: tally:warnings + linter:countWarnings(issues: issues);
-		tally:notices: tally:notices + linter:countNotices(issues: issues);
+		tally:warnings: tally:warnings + res:warningCount;
+		tally:notices: tally:notices + res:noticeCount;
 	}
 
 	## Collects all non-empty non-negative `.spec` file paths under [absDir] recursively.

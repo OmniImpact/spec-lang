@@ -122,20 +122,29 @@ Class of Node is ListBody{
 	}
 
 	## Measures the desired size of this node within [c].
+	Int is cachedMeasureLen: -1;
+	Int is cachedMeasureFpx: -1;
+	Int is cachedMaxW: 0;
+
 	replace Function of Size is onMeasure(Constraints is c){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Int is fpx: :px(pt: :activeTheme:sizes:baseTextPt * uiSf);
 		local Int is padX: :px(pt: :activeTheme:sizes:controlPaddingPt * uiSf) * 2 + 4;
 		local Int is gripSpace: if({ :reorderable }, { :px(pt: 16.0 * uiSf) }, { 0 });
-		local Int is maxW: 0;
-		local Int is i: 0;
-		while({ i < :items:length() }, {
-			local Int is tw: DrawContext:measureWidth(text: :items:get(index: i), pixelHeight: fpx) + padX + gripSpace;
-			if({ tw > maxW }, { maxW: tw; });
-			i: i + 1;
+		if({ :cachedMeasureLen != :items:length() || :cachedMeasureFpx != fpx }, {
+			local Int is maxW: 0;
+			local Int is i: 0;
+			while({ i < :items:length() }, {
+				local Int is tw: DrawContext:measureWidth(text: :items:get(index: i), pixelHeight: fpx) + padX + gripSpace;
+				if({ tw > maxW }, { maxW: tw; });
+				i: i + 1;
+			});
+			:cachedMeasureLen: :items:length();
+			:cachedMeasureFpx: fpx;
+			:cachedMaxW: maxW;
 		});
 		local Int is totalH: :items:length() * :rowHeight;
-		return Size(width: c:clampW(w: maxW), height: c:clampH(h: totalH));
+		return Size(width: c:clampW(w: :cachedMaxW), height: c:clampH(h: totalH));
 	}
 
 	## Paints this node onto [ctx].
@@ -154,8 +163,19 @@ Class of Node is ListBody{
 		local Int is accArgb: accCol:toArgb();
 		local Int is accTextCol: if({ accCol:luminance() > 0.55 }, { Color(r: 20, g: 22, b: 26):toArgb() }, { Color(r: 255, g: 255, b: 255):toArgb() });
 
-		local Int is i: 0;
-		while({ i < :items:length() }, {
+		local Int is startIdx: 0;
+		local Int is endIdx: :items:length() - 1;
+		if({ rh > 0 && :rowOffsets:length() == 0 && :dragIdx < 0 }, {
+			local Int is minY: if({ ctx:hasClip }, { ctx:clipY }, { :bounds:y });
+			local Int is maxY: if({ ctx:hasClip }, { ctx:clipY + ctx:clipH }, { :bounds:y + :bounds:height });
+			startIdx: (minY - :bounds:y) / rh;
+			if({ startIdx < 0 }, { startIdx: 0; });
+			endIdx: ((maxY - :bounds:y) / rh) + 1;
+			if({ endIdx >= :items:length() }, { endIdx: :items:length() - 1; });
+		});
+
+		local Int is i: startIdx;
+		while({ i <= endIdx }, {
 			local Int is animDy: if({ i < :rowOffsets:length() }, { :rowOffsets:get(index: i):current as Int }, { 0 });
 			local Int is ry: :bounds:y + i * rh + animDy;
 			local Boolean is isSel: i == :selectedIndex;

@@ -18,6 +18,12 @@ Class is LintIssue{
 	## Informational description of the issue.
 	String is message: '';
 
+	## Rule identifier that produced this issue (populated by [Linter]).
+	String is ruleId: '';
+
+	## Human-friendly rule display name (populated by [Linter]).
+	String is ruleName: '';
+
 	## Initializes a lint issue.
 	replace Function is init(Int is line, Boolean is isWarning, String is message){
 		:line: line;

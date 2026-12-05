@@ -22,6 +22,7 @@ Class of LintRule is UnnecessarySelfColonRule{
 	];
 
 	local Map of String to String is localNames: Map:init();
+	local Int is currentLine: 0;
 
 	replace Function of String is id(){
 		return 'unnecessary-self-colon';
@@ -151,12 +152,22 @@ Class of LintRule is UnnecessarySelfColonRule{
 		return name == '_backing' || name == '_tag' || name == '_variant_name';
 	}
 
+	replace Function is checkStatement(Statement is stmt, [LintIssue] is issues){
+		local Int is prevLine: :currentLine;
+		if({ stmt:line > 0 }, {
+			:currentLine: stmt:line;
+		});
+		:traverseStatement(stmt: stmt, issues: issues);
+		:currentLine: prevLine;
+	}
+
 	replace Function is checkExpression(Expression is expr, [LintIssue] is issues){
+		local Int is issueLine: if({ expr:line > 0 }, { expr:line }, { :currentLine });
 		match(on: expr, when: [
 			Expression:FieldAccess: local Function(Expression is target, String is fieldName){
 				if({ :isSelfIdent(expr: target) && !:isCompilerSynthField(name: fieldName) && !:localNames:has(key: fieldName) }, {
 					issues:push(item: LintIssue:init(
-						line: expr:line,
+						line: issueLine,
 						isWarning: :isWarning(),
 						message: "Unnecessary leading ':' on ':" . fieldName . "'; no local or parameter shadows '" . fieldName . "'."
 					));
@@ -167,7 +178,7 @@ Class of LintRule is UnnecessarySelfColonRule{
 					local String is first: segs:get(index: 1);
 					if({ first != '' && !:isCompilerSynthField(name: first) && !:localNames:has(key: first) }, {
 						issues:push(item: LintIssue:init(
-							line: expr:line,
+							line: issueLine,
 							isWarning: :isWarning(),
 							message: "Unnecessary leading ':' on ':" . first . "'; no local or parameter shadows '" . first . "'."
 						));
@@ -177,7 +188,7 @@ Class of LintRule is UnnecessarySelfColonRule{
 			Expression:Call: local Function(CallData is cd){
 				if({ !cd:isBareCall && :isSelfIdent(expr: cd:target) && cd:name != '' && !:localNames:has(key: cd:name) }, {
 					issues:push(item: LintIssue:init(
-						line: expr:line,
+						line: issueLine,
 						isWarning: :isWarning(),
 						message: "Unnecessary leading ':' on ':" . cd:name . "(...)'; use '" . cd:name . "(...)' directly."
 					));

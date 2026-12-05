@@ -359,6 +359,11 @@ Class of Node is ScrollView{
 		return if({ w < 6 }, { 6 }, { w });
 	}
 
+	## Returns the scrollbar track thickness in physical pixels.
+	Function of Int is scrollbarSizePx(){
+		return :barW();
+	}
+
 	local Function of Boolean is needsScrollbar(){
 		if({ :bounds:height <= 0 }, { return false; });
 		local Int is hBar: if({ :horizontal && :contentW > :bounds:width }, { :barW() }, { 0 });

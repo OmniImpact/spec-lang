@@ -182,12 +182,13 @@ Class of LintRule is UnusedUsingRule{
 		});
 	}
 
-	local Function is checkUsingSegment(Expression is seg, [LintIssue] is issues){
+	local Function is checkUsingSegment(Expression is seg, Int is fallbackLine, [LintIssue] is issues){
+		local Int is issueLine: if({ seg:line > 0 }, { seg:line }, { fallbackLine });
 		match(on: seg, when: [
 			Expression:Ident: local Function(String is name){
 				if({ name != '' && !:refs:has(key: name) }, {
 					issues:push(item: LintIssue(
-						line: seg:line,
+						line: issueLine,
 						isWarning: :isWarning(),
 						message: "Unused import '" . name . "' in 'using'."
 					));
@@ -197,7 +198,7 @@ Class of LintRule is UnusedUsingRule{
 				local String is alias: seg:usingAsAlias;
 				if({ alias != '' && !:refs:has(key: alias) }, {
 					issues:push(item: LintIssue(
-						line: seg:line,
+						line: issueLine,
 						isWarning: :isWarning(),
 						message: "Unused import alias '" . alias . "' for 'as " . className . "() is " . alias . "'."
 					));
@@ -205,7 +206,7 @@ Class of LintRule is UnusedUsingRule{
 			},
 			Expression:ArrayLit: local Function([Expression] is grouped){
 				while([Int is gi: 0], { gi < grouped:length() }, {
-					:checkUsingSegment(seg: grouped:get(index: gi), issues: issues);
+					:checkUsingSegment(seg: grouped:get(index: gi), fallbackLine: fallbackLine, issues: issues);
 					gi++;
 				});
 			}
@@ -218,13 +219,14 @@ Class of LintRule is UnusedUsingRule{
 		while([Int is mi: 0], { mi < classDef:members:length() }, {
 			local Member is m: classDef:members:get(index: mi);
 			if({ m:name == 'using' && m:hasInit }, {
+				local Int is usingLine: m:line;
 				match(on: m:initExpr, when: [
 					Expression:ArrayLit: local Function([Expression] is items){
 						while([Int is ii: 0], { ii < items:length() }, {
 							match(on: items:get(index: ii), when: [
 								Expression:ArrayLit: local Function([Expression] is segs){
 									while([Int is si: 0], { si < segs:length() }, {
-										:checkUsingSegment(seg: segs:get(index: si), issues: issues);
+										:checkUsingSegment(seg: segs:get(index: si), fallbackLine: usingLine, issues: issues);
 										si++;
 									});
 								}

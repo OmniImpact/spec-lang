@@ -158,6 +158,7 @@ Class of Node is TableView{
 			:selectedIndex: :rows:length() - 1;
 		});
 		:syncBody();
+		:bodyNode:invalidateMeasureCache();
 		:layoutDirty: true;
 	}
 
@@ -240,6 +241,7 @@ Class of Node is TableView{
 		widget:applyTheme(theme: :activeTheme);
 		widget:setScale(scale: :activeScale);
 		:syncBody();
+		:bodyNode:invalidateMeasureCache();
 		:layoutDirty: true;
 	}
 
@@ -404,10 +406,20 @@ Class of Node is TableView{
 			sumW: sumW + cw;
 			i: i + 1;
 		});
-		if({ availW > sumW && !:userResized }, {
-			local Int is extra: availW - sumW;
+		if({ !:userResized && availW > 0 }, {
 			local Int is targetCol: if({ :flexCol >= 0 && :flexCol < n }, { :flexCol }, { n - 1 });
-			out:set(index: targetCol, item: out:get(index: targetCol) + extra);
+			if({ availW > sumW }, {
+				local Int is extra: availW - sumW;
+				out:set(index: targetCol, item: out:get(index: targetCol) + extra);
+			}, {
+				if({ availW < sumW }, {
+					local Int is minFlexW: :px(pt: 90.0 * uiSf);
+					local Int is curW: out:get(index: targetCol);
+					local Int is nextW: curW - (sumW - availW);
+					if({ nextW < minFlexW }, { nextW: minFlexW; });
+					if({ nextW < curW }, { out:set(index: targetCol, item: nextW); });
+				});
+			});
 		});
 		return out;
 	}
@@ -440,6 +452,14 @@ Class of Node is TableView{
 		:computedColWidthsPx: :computeColWidths(availW: innerW);
 		:bodyNode:colWidthsPx: :computedColWidthsPx;
 		:bodyNode:rowHeight: :rowHeightPx();
+		local Size is bsz: :bodyNode:measure(c: Constraints(minW: 0, maxW: Constraints:UNBOUNDED, minH: 0, maxH: Constraints:UNBOUNDED));
+		if({ bsz:height > innerH }, {
+			local Int is sbW: :bodyScroll:scrollbarSizePx();
+			local Int is visW: innerW - sbW;
+			if({ visW < 0 }, { visW: 0; });
+			:computedColWidthsPx: :computeColWidths(availW: visW);
+			:bodyNode:colWidthsPx: :computedColWidthsPx;
+		});
 		:bodyScroll:measure(c: Constraints(minW: innerW, maxW: innerW, minH: innerH, maxH: innerH));
 		:bodyScroll:arrange(bounds: Rect(x: bounds:x + ins, y: bounds:y + ins + hdrH, width: innerW, height: innerH));
 	}
@@ -494,7 +514,7 @@ Class of Node is TableView{
 				Triangle:draw(ctx: ctx, x: cx + cw - padX - aw, y: hy + (hdrH - ah) / 2, w: aw, h: ah, color: fg, direction: dir);
 			});
 
-			if({ i < :columns:length() - 1 }, {
+			if({ i < :columns:length() }, {
 				ctx:fillRect(x: cx + cw - 1, y: hy + 3, w: 1, h: hdrH - 6, color: divCol);
 			});
 			cx: cx + cw;
@@ -508,7 +528,7 @@ Class of Node is TableView{
 		if({ mx < :bounds:x + 1 || mx >= :bounds:x + :bounds:width - 1 }, { return -1; });
 		local Int is cx: :bounds:x + 1 - :bodyScroll:scrollX;
 		local Int is i: 0;
-		while({ i < :computedColWidthsPx:length() - 1 }, {
+		while({ i < :computedColWidthsPx:length() }, {
 			cx: cx + :computedColWidthsPx:get(index: i);
 			if({ mx >= cx - 4 && mx <= cx + 4 }, { return i; });
 			i: i + 1;

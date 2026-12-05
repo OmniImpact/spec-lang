@@ -33,5 +33,5 @@ jetbrains/build/
 # macOS Finder metadata
 .DS_Store
 
-# SpecDocBrowser binary index cache
+# Spec Toolkit binary index cache
 .specdoc.idx

@@ -28,6 +28,20 @@ Class of Node is TableBody{
 	String is emptyText: '';
 	local Int is lastClickRow: -1;
 	local Int is lastClickMs: 0;
+	local Boolean is measureCacheValid: false;
+	local Int is cachedRowCount: -1;
+	local Int is cachedFpx: -1;
+	local Int is cachedRowHeight: -1;
+	local Int is cachedMaxCellLines: -1;
+	local Int is cachedWidgetRowCount: -1;
+	local Array of Int is cachedColWidthsPx: Array();
+	local Int is cachedTotalW: 0;
+	local Int is cachedTotalH: 0;
+
+	## Invalidates cached row height measurements when row data changes.
+	Function is invalidateMeasureCache(){
+		:measureCacheValid: false;
+	}
 
 	Function is onRowClick: local Function(Int is _idx, Int is _mods, Boolean is _isDouble){};
 	Function is onRowRightClick: local Function(Int is _idx, Int is _x, Int is _y){};
@@ -130,8 +144,20 @@ Class of Node is TableBody{
 						hi: mid - 1;
 					});
 				});
-				out:add(item: seg:substring(start: 0, end: best));
-				rem: rem:substring(start: best, end: rem:length());
+				local Int is splitAt: best;
+				local Int is nextStart: best;
+				if({ best < seg:length() }, {
+					local Int is sp: best - 1;
+					while({ sp > 0 && seg:substring(start: sp, end: sp + 1) != ' ' }, {
+						sp: sp - 1;
+					});
+					if({ sp > 0 }, {
+						splitAt: sp;
+						nextStart: sp + 1;
+					});
+				});
+				out:add(item: seg:substring(start: 0, end: splitAt));
+				rem: rem:substring(start: nextStart, end: rem:length());
 			});
 			lineIdx: lineIdx + 1;
 		});
@@ -222,46 +248,80 @@ Class of Node is TableBody{
 		local Int is padX: :px(pt: :activeTheme:sizes:controlPaddingPt * uiSf) + 2;
 		local Int is lineH: DrawContext:measureHeight(pixelHeight: fpx) + 2;
 		local Int is totalW: 0;
+		local Boolean is sameCols: :cachedColWidthsPx:length() == :colWidthsPx:length();
 		local Int is ci: 0;
 		while({ ci < :colWidthsPx:length() }, {
-			totalW: totalW + :colWidthsPx:get(index: ci);
+			local Int is cwItem: :colWidthsPx:get(index: ci);
+			totalW: totalW + cwItem;
+			if({ sameCols && :cachedColWidthsPx:get(index: ci) != cwItem }, {
+				sameCols: false;
+			});
 			ci: ci + 1;
+		});
+
+		if({ :measureCacheValid && sameCols && :cachedRowCount == :rows:length() && :cachedFpx == fpx && :cachedRowHeight == :rowHeight && :cachedMaxCellLines == :maxCellLines && :cachedWidgetRowCount == :hasCellWidget:length() }, {
+			return Size(width: c:clampW(w: :cachedTotalW), height: c:clampH(h: :cachedTotalH));
 		});
 
 		local Array of Int is rHeights: Array();
 		local Array of Int is rYs: Array();
 		local Int is curY: 0;
-		local Int is r: 0;
-		while({ r < :rows:length() }, {
-			local Array of String is row: :rows:get(index: r);
-			local Int is rh: :rowHeight;
-			local Int is colIdx: 0;
-			while({ colIdx < :columns:length() && colIdx < :colWidthsPx:length() }, {
-				local Int is cw: :colWidthsPx:get(index: colIdx);
-				if({ :hasWidgetAt(row: r, col: colIdx) }, {
-					local Node is w: :widgetAt(row: r, col: colIdx);
-					local Int is maxW: cw - padX * 2;
-					if({ maxW < 4 }, { maxW: 4; });
-					local Size is ws: w:measure(c: Constraints(minW: 0, maxW: maxW, minH: 0, maxH: :rowHeight * 4));
-					if({ ws:height + 4 > rh }, { rh: ws:height + 4; });
-				}, {
-					if({ :maxCellLines > 1 && colIdx < row:length() }, {
-						local Array of String is lines: :wrapAndEllipsizeLines(text: row:get(index: colIdx), maxPx: cw - padX * 2, fpx: fpx, maxLines: :maxCellLines);
-						local Int is neededH: lines:length() * lineH + 8;
-						if({ neededH > rh }, { rh: neededH; });
-					});
-				});
-				colIdx: colIdx + 1;
+		if({ :maxCellLines <= 1 && :hasCellWidget:length() == 0 }, {
+			local Int is r: 0;
+			while({ r < :rows:length() }, {
+				rHeights:add(item: :rowHeight);
+				rYs:add(item: curY);
+				curY: curY + :rowHeight;
+				r: r + 1;
 			});
-			rHeights:add(item: rh);
-			rYs:add(item: curY);
-			curY: curY + rh;
-			r: r + 1;
+		}, {
+			local Int is r: 0;
+			while({ r < :rows:length() }, {
+				local Array of String is row: :rows:get(index: r);
+				local Int is rh: :rowHeight;
+				local Int is colIdx: 0;
+				while({ colIdx < :columns:length() && colIdx < :colWidthsPx:length() }, {
+					local Int is cw: :colWidthsPx:get(index: colIdx);
+					if({ :hasWidgetAt(row: r, col: colIdx) }, {
+						local Node is w: :widgetAt(row: r, col: colIdx);
+						local Int is maxW: cw - padX * 2;
+						if({ maxW < 4 }, { maxW: 4; });
+						local Size is ws: w:measure(c: Constraints(minW: 0, maxW: maxW, minH: 0, maxH: :rowHeight * 4));
+						if({ ws:height + 4 > rh }, { rh: ws:height + 4; });
+					}, {
+						if({ :maxCellLines > 1 && colIdx < row:length() }, {
+							local Array of String is lines: :wrapAndEllipsizeLines(text: row:get(index: colIdx), maxPx: cw - padX * 2, fpx: fpx, maxLines: :maxCellLines);
+							local Int is neededH: lines:length() * lineH + 8;
+							if({ neededH > rh }, { rh: neededH; });
+						});
+					});
+					colIdx: colIdx + 1;
+				});
+				rHeights:add(item: rh);
+				rYs:add(item: curY);
+				curY: curY + rh;
+				r: r + 1;
+			});
 		});
 		:rowHeightsPx: rHeights;
 		:rowYsPx: rYs;
 		local Int is totalH: curY;
 		if({ totalH == 0 && :emptyText != '' }, { totalH: :rowHeight * 2; });
+		:measureCacheValid: true;
+		:cachedRowCount: :rows:length();
+		:cachedFpx: fpx;
+		:cachedRowHeight: :rowHeight;
+		:cachedMaxCellLines: :maxCellLines;
+		:cachedWidgetRowCount: :hasCellWidget:length();
+		local Array of Int is savedCols: Array();
+		local Int is sci: 0;
+		while({ sci < :colWidthsPx:length() }, {
+			savedCols:add(item: :colWidthsPx:get(index: sci));
+			sci: sci + 1;
+		});
+		:cachedColWidthsPx: savedCols;
+		:cachedTotalW: totalW;
+		:cachedTotalH: totalH;
 		return Size(width: c:clampW(w: totalW), height: c:clampH(h: totalH));
 	}
 
@@ -315,46 +375,56 @@ Class of Node is TableBody{
 			return;
 		});
 
+		local Int is minY: if({ ctx:hasClip }, { ctx:clipY }, { :bounds:y });
+		local Int is maxY: if({ ctx:hasClip }, { ctx:clipY + ctx:clipH }, { :bounds:y + :bounds:height });
 		local Int is r: 0;
 		while({ r < :rows:length() }, {
 			local Int is ry: :bounds:y + :rowYAt(r: r);
 			local Int is rh: :rowHeightAt(r: r);
-			local Boolean is isSel: r == :selectedIndex;
-			local Boolean is isHov: r == :hoverRow && !isSel;
-			if({ isSel }, {
-				ctx:fillRect(x: :bounds:x, y: ry, w: :bounds:width, h: rh, color: accArgb);
+			if({ ry > maxY }, {
+				r: :rows:length();
 			}, {
-				if({ isHov }, {
-					:activeTheme:highlight:render(ctx: ctx, x: :bounds:x, y: ry, w: :bounds:width, h: rh, scaleFactor: sf);
-				});
-			});
-
-			local Array of String is row: :rows:get(index: r);
-			local Int is cx: :bounds:x;
-			local Int is c: 0;
-			while({ c < :columns:length() && c < :colWidthsPx:length() }, {
-				local Int is cw: :colWidthsPx:get(index: c);
-				if({ :hasWidgetAt(row: r, col: c) }, {
-					:widgetAt(row: r, col: c):paint(ctx: ctx);
-				}, {
-					if({ c < row:length() && cw > padX * 2 }, {
-						local Int is tCol: if({ isSel }, { accTextCol }, { fg });
-						local Array of String is lines: :wrapAndEllipsizeLines(text: row:get(index: c), maxPx: cw - padX * 2, fpx: fpx, maxLines: :maxCellLines);
-						local Int is totalTextH: lines:length() * lineH;
-						local Int is startY: ry + (rh - totalTextH) / 2;
-						local Int is li: 0;
-						while({ li < lines:length() }, {
-							ctx:drawText(x: cx + padX, y: startY + li * lineH, text: lines:get(index: li), color: tCol, pixelHeight: fpx);
-							li: li + 1;
+				if({ ry + rh >= minY }, {
+					local Boolean is isSel: r == :selectedIndex;
+					local Boolean is isHov: r == :hoverRow && !isSel;
+					if({ isSel }, {
+						ctx:fillRect(x: :bounds:x, y: ry, w: :bounds:width, h: rh, color: accArgb);
+					}, {
+						if({ isHov }, {
+							:activeTheme:highlight:render(ctx: ctx, x: :bounds:x, y: ry, w: :bounds:width, h: rh, scaleFactor: sf);
 						});
 					});
-				});
-				cx: cx + cw;
-				c: c + 1;
-			});
 
-			ctx:fillRect(x: :bounds:x, y: ry + rh - 1, w: :bounds:width, h: 1, color: divCol);
-			r: r + 1;
+					local Array of String is row: :rows:get(index: r);
+					local Int is cx: :bounds:x;
+					local Int is c: 0;
+					while({ c < :columns:length() && c < :colWidthsPx:length() }, {
+						local Int is cw: :colWidthsPx:get(index: c);
+						if({ :hasWidgetAt(row: r, col: c) }, {
+							:widgetAt(row: r, col: c):paint(ctx: ctx);
+						}, {
+							if({ c < row:length() && cw > padX * 2 }, {
+								local Int is tCol: if({ isSel }, { accTextCol }, { fg });
+								local Array of String is lines: :wrapAndEllipsizeLines(text: row:get(index: c), maxPx: cw - padX * 2, fpx: fpx, maxLines: :maxCellLines);
+								local Int is totalTextH: lines:length() * lineH;
+								local Int is startY: ry + (rh - totalTextH) / 2;
+								ctx:setClip(x: cx + padX, y: ry, w: cw - padX * 2, h: rh);
+								local Int is li: 0;
+								while({ li < lines:length() }, {
+									ctx:drawText(x: cx + padX, y: startY + li * lineH, text: lines:get(index: li), color: tCol, pixelHeight: fpx);
+									li: li + 1;
+								});
+								ctx:clearClip();
+							});
+						});
+						cx: cx + cw;
+						c: c + 1;
+					});
+
+					ctx:fillRect(x: :bounds:x, y: ry + rh - 1, w: :bounds:width, h: 1, color: divCol);
+				});
+				r: r + 1;
+			});
 		});
 	}
 

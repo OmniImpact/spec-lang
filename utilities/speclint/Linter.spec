@@ -144,12 +144,34 @@ Class is Linter{
 
 		# 1. Source-level checks across registered rules
 		times(count: :rules:length(), worker: local Function(Int is ri){
-			:rules:get(index: ri):checkSource(source: source, issues: issues);
+			local LintRule is rule: :rules:get(index: ri);
+			local Int is beforeCount: issues:length();
+			rule:checkSource(source: source, issues: issues);
+			local String is rid: rule:id();
+			local String is rname: rule:displayName();
+			local Int is k: beforeCount;
+			while({ k < issues:length() }, {
+				local LintIssue is iss: issues:get(index: k);
+				if({ iss:ruleId == '' }, { iss:ruleId: rid; });
+				if({ iss:ruleName == '' }, { iss:ruleName: rname; });
+				k: k + 1;
+			});
 		});
 
 		# 2. AST-level checks across registered rules
 		times(count: :rules:length(), worker: local Function(Int is ri){
-			:rules:get(index: ri):checkProgram(program: program, issues: issues);
+			local LintRule is rule: :rules:get(index: ri);
+			local Int is beforeCount: issues:length();
+			rule:checkProgram(program: program, issues: issues);
+			local String is rid: rule:id();
+			local String is rname: rule:displayName();
+			local Int is k: beforeCount;
+			while({ k < issues:length() }, {
+				local LintIssue is iss: issues:get(index: k);
+				if({ iss:ruleId == '' }, { iss:ruleId: rid; });
+				if({ iss:ruleName == '' }, { iss:ruleName: rname; });
+				k: k + 1;
+			});
 		});
 
 		return issues;

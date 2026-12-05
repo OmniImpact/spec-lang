@@ -27,6 +27,26 @@ Class is LintRule{
 		return '';
 	}
 
+	## Human-friendly display name derived from [id] (e.g. `tab-indentation` -> `Tab Indentation`).
+	Function of String is displayName(){
+		local String is raw: :id();
+		if({ raw == '' }, { return 'Rule'; });
+		local Array of String is parts: raw:split(delimiter: '-');
+		local String is out: '';
+		local Int is i: 0;
+		while({ i < parts:length() }, {
+			local String is seg: parts:get(index: i);
+			if({ seg != '' }, {
+				local String is head: seg:substring(start: 0, end: 1):toUpper();
+				local String is tail: if({ seg:length() > 1 }, { seg:substring(start: 1, end: seg:length()) }, { '' });
+				if({ out != '' }, { out: out . ' '; });
+				out: out . head . tail;
+			});
+			i: i + 1;
+		});
+		return if({ out != '' }, { out }, { raw });
+	}
+
 	## Human-readable description of what this rule checks.
 	Function of String is description(){
 		return '';

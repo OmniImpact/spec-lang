@@ -73,28 +73,39 @@ Class of Node is DropdownBase{
 	}
 
 	## Places [popupBounds] horizontally centered on [bounds] and clamped within the viewport,
-	## preferring below, then above, or covering [bounds] if needed so the full popup stays visible.
+	## opening below or above [bounds] and clamping height to the available space on that side.
 	Function is placePopupRect(Int is pw, Int is ph){
 		local Int is vw: :viewportW;
 		local Int is vh: :viewportH;
-		local Int is margin: 0;
+		local Int is margin: 4;
 		local Int is effW: pw;
 		if({ vw > margin * 2 && effW > vw - margin * 2 }, { effW: vw - margin * 2; });
-		local Int is effH: ph;
-		if({ vh > margin * 2 && effH > vh - margin * 2 }, { effH: vh - margin * 2; });
 		local Int is px: :bounds:x + (:bounds:width - effW) / 2;
 		if({ vw > 0 && px + effW > vw - margin }, { px: vw - effW - margin; });
 		if({ px < margin }, { px: if({ vw > effW + margin * 2 }, { margin }, { 0 }); });
+
+		local Int is effH: ph;
 		local Int is py: :bounds:y + :bounds:height + 2;
-		if({ vh > 0 && py + effH > vh - margin }, {
-			local Int is aboveY: :bounds:y - effH - 2;
-			if({ aboveY >= margin }, {
-				py: aboveY;
+		if({ vh > 0 }, {
+			local Int is belowSpace: vh - (:bounds:y + :bounds:height + 2) - margin;
+			local Int is aboveSpace: :bounds:y - 2 - margin;
+			if({ belowSpace >= effH }, {
+				py: :bounds:y + :bounds:height + 2;
 			}, {
-				py: vh - effH - margin;
+				if({ aboveSpace >= effH }, {
+					py: :bounds:y - effH - 2;
+				}, {
+					if({ belowSpace >= aboveSpace }, {
+						effH: if({ belowSpace > 24 }, { belowSpace }, { 24 });
+						py: :bounds:y + :bounds:height + 2;
+					}, {
+						effH: if({ aboveSpace > 24 }, { aboveSpace }, { 24 });
+						py: :bounds:y - effH - 2;
+					});
+				});
 			});
 		});
-		if({ py < margin }, { py: if({ vh > effH + margin * 2 }, { margin }, { 0 }); });
+		if({ py < margin }, { py: margin; });
 		:popupBounds: Rect(x: px, y: py, width: effW, height: effH);
 	}
 
