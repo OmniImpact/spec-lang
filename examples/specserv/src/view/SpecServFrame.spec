@@ -68,12 +68,12 @@ Class of Frame, SpecServHost is SpecServFrame{
 
 	local Function of String is formattedStatus(){
 		local String is raw: if({ vm:serversRunning && !vm:statusMessage:startsWith(prefix: 'Running') }, {
-			'Status: Running (' . vm:statusMessage . ')'
+			"Status: Running ({{vm:statusMessage}})"
 		}, {
-			'Status: ' . vm:statusMessage
+			"Status: {{vm:statusMessage}}"
 		});
 		if({ raw:length() > 46 }, {
-			return raw:substring(start: 0, end: 43) . '...';
+			return "{{raw:substring(start: 0, end: 43)}}...";
 		});
 		return raw;
 	}

@@ -44,7 +44,7 @@ Class is DocIndex{
 
 	local Function of String is relativeToRoot(String is fullPath){
 		if({ rootDir == '' }, { return fullPath; });
-		local String is prefix: rootDir . '/';
+		local String is prefix: "{{rootDir}}/";
 		if({ fullPath:sStartsWith(prefix: prefix) }, {
 			return fullPath:sliceRunes(start: prefix:runeCount(), end: fullPath:runeCount());
 		});
@@ -211,7 +211,7 @@ Class is DocIndex{
 						specPathBySymbol:set(key: clsName, value: fPath);
 					});
 					if({ pkgName != '' }, {
-						specPathBySymbol:set(key: pkgName . ':' . clsName, value: fPath);
+						specPathBySymbol:set(key: "{{pkgName}}:{{clsName}}", value: fPath);
 					});
 				});
 			});

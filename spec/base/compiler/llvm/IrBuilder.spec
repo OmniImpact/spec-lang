@@ -136,6 +136,7 @@ Class is IrBuilder{
 	Map of String to Boolean is methodRetIsPtr: Map:init();
 	Map of String to IrType is methodRetTypes: Map:init();
 	Map of String to [Parameter] is methodParams: Map:init();
+	Map of String to ClassInfo is methodOwnerCls: Map:init();
 	Map of String to Boolean is curClassTypeParams: Map:init();
 	Map of String to Boolean is unitVariantSeen: Map:init();
 	[String] is pendingUnitVariants: [];
@@ -773,6 +774,8 @@ Class is IrBuilder{
 								Expression:ArrayLit: local Function([Expression] is segs){
 									local String is nsJoined: '';
 									local Array of String is bareNames: Array();
+									local Array of String is aliasKeys: Array();
+									local Array of String is aliasOrigs: Array();
 									times(count: segs:length(), worker: local Function(Int is si){
 										local Expression is seg: segs:get(index: si);
 										match(on: seg, when: [
@@ -783,6 +786,16 @@ Class is IrBuilder{
 											},
 											Expression:Ident: local Function(String is s){
 												bareNames:add(item: s);
+											},
+											Expression:Cast: local Function(Expression is ctarget, String is calias, [Expression] is _cargs){
+												match(on: ctarget, when: [
+													Expression:Ident: local Function(String is orig){
+														if({ orig != '' && calias != '' }, {
+															aliasKeys:add(item: calias);
+															aliasOrigs:add(item: orig);
+														});
+													}
+												], default: {});
 											},
 											Expression:UsingAs: local Function(String is className, [NamedArg] is args){
 												if({ seg:usingAsAlias == '' }, {
@@ -796,6 +809,16 @@ Class is IrBuilder{
 														Expression:Ident: local Function(String is gs){
 															bareNames:add(item: gs);
 														},
+														Expression:Cast: local Function(Expression is ctarget, String is calias, [Expression] is _cargs){
+															match(on: ctarget, when: [
+																Expression:Ident: local Function(String is orig){
+																	if({ orig != '' && calias != '' }, {
+																		aliasKeys:add(item: calias);
+																		aliasOrigs:add(item: orig);
+																	});
+																}
+															], default: {});
+														},
 														Expression:UsingAs: local Function(String is gclassName, [NamedArg] is gargs){
 															if({ gseg:usingAsAlias == '' }, {
 																bareNames:add(item: gclassName);
@@ -806,7 +829,7 @@ Class is IrBuilder{
 											}
 										], default: {});
 									});
-									if({ bareNames:length() == 0 && nsJoined != '' && :nsToClasses:has(key: nsJoined) }, {
+									if({ bareNames:length() == 0 && aliasKeys:length() == 0 && nsJoined != '' && :nsToClasses:has(key: nsJoined) }, {
 										local Array of String is pkgClasses: :nsToClasses:get(key: nsJoined, default: Array());
 										local String is selfNs: cls:namespaceJoined();
 										pkgClasses:each(action: local Function(String is pkgClsName){
@@ -814,6 +837,16 @@ Class is IrBuilder{
 												out:set(key: pkgClsName, value: nsJoined . ':' . pkgClsName);
 											});
 										});
+									});
+									local Int is ai: 0;
+									while({ ai < aliasKeys:length() }, {
+										local String is ak: aliasKeys:get(index: ai);
+										local String is ao: aliasOrigs:get(index: ai);
+										local String is aqKey: if({ nsJoined != '' }, { nsJoined . ':' . ao }, { ao });
+										if({ !out:has(key: ak) }, {
+											out:set(key: ak, value: aqKey);
+										});
+										ai++;
 									});
 									local Int is bi: 0;
 									while({ bi < bareNames:length() }, {
@@ -931,7 +964,7 @@ Class is IrBuilder{
 		if({ :fullToIrName:has(key: qname) }, {
 			return :fullToIrName:get(key: qname, default: '');
 		});
-		if({ :collidingNames:has(key: qname) }, {
+		if({ :collidingNames:has(key: qname) || !:clsMap:has(key: qname) }, {
 			local String is resolved: :resolveCollidingInScope(scopeCls: :currentClassInfo, bareName: qname);
 			if({ resolved != '' }, { return resolved; });
 		});
@@ -1530,6 +1563,7 @@ Class is IrBuilder{
 		:methodRetIsPtr: Map:init();
 		:methodRetTypes: Map:init();
 		:methodParams: Map:init();
+		:methodOwnerCls: Map:init();
 		:heldFields: Map:init();
 		:heldFieldTypes: Map:init();
 		:lazyFields: Map:init();
@@ -1628,6 +1662,7 @@ Class is IrBuilder{
 						});
 						:methodParamPtrMask:set(key: mSym, value: mask);
 						:methodParams:set(key: mSym, value: mm:params);
+						:methodOwnerCls:set(key: mSym, value: cls);
 						if({ mm:params:length() == 1 && mm:params:get(index: 0):isVariadic && (mm:params:get(index: 0):paramType:name == 'Map' || mm:params:get(index: 0):paramType:name:startsWith(prefix: 'Map__')) && :stmtsCallMethod(stmts: mm:body, methodName: 'setField') }, {
 							:variadicFieldInitFns:set(key: mSym, value: true);
 						});
@@ -7670,7 +7705,12 @@ Class is IrBuilder{
 							else: { pty }
 						]);
 					});
+					local ClassInfo is savedDefCls: :currentClassInfo;
+					if({ :methodOwnerCls:has(key: fnKey) }, {
+						:currentClassInfo: :methodOwnerCls:get(key: fnKey, default: savedDefCls);
+					});
 					aval: :lowerExpr(expr: p:defaultExpr);
+					:currentClassInfo: savedDefCls;
 					if({ p:paramType:isUnion() }, {
 						aval: :emitPackUnionIfNeeded(val: aval, valTy: aty, srcSem: p:defaultExpr:getSemType(), targetSem: SemTypes:fromAstType(t: p:paramType));
 						aty: IrType:Ptr;

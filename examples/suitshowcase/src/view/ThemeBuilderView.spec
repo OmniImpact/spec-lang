@@ -138,7 +138,7 @@ Class of SuitView is ThemeBuilderView{
 	}
 
 	held Function of Node is buildCursorPage(Theme is theme, ShowcaseViewModel is vm){
-		local TextEmitter is curWidthEm: TextEmitter(initial: (theme:cursor:getWidthPt() as String) . ' pt');
+		local TextEmitter is curWidthEm: TextEmitter(initial: "{{theme:cursor:getWidthPt()}} pt");
 		local Color is initSecCol: Conditional:if({ theme:cursor:isSecondaryColorSet() }, { theme:cursor:getSecondaryColor() }, { Color(r: 220, g: 120, b: 60) });
 		local Array of StrokeStyle is curStyles: Array([
 			StrokeStyle:SINGLE, StrokeStyle:DOUBLE, StrokeStyle:BEVEL,
@@ -172,7 +172,7 @@ Class of SuitView is ThemeBuilderView{
 										Slider(minVal: 0.5, maxVal: 4.0, value: theme:cursor:getWidthPt(), step: 0.25, onChange: local Function(Float is v){
 											theme:cursor:widthPt: v;
 											theme:cursor:hasWidth: true;
-											curWidthEm:emit(value: (v as String) . ' pt');
+											curWidthEm:emit(value: "{{v}} pt");
 										}),
 										Label(text: curWidthEm, muted: true)
 									])

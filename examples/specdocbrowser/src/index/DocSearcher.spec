@@ -15,7 +15,7 @@ Class is DocSearcher{
 
 	local Function of String is relativeToRoot(String is rootDir, String is fullPath){
 		if({ rootDir == '' }, { return fullPath; });
-		local String is prefix: rootDir . '/';
+		local String is prefix: "{{rootDir}}/";
 		if({ fullPath:sStartsWith(prefix: prefix) }, {
 			return fullPath:sliceRunes(start: prefix:runeCount(), end: fullPath:runeCount());
 		});
@@ -49,10 +49,10 @@ Class is DocSearcher{
 			hits:add(item: SearchHit(
 				title: displayLabel,
 				kind: SearchHitKind:DOC,
-				subtitle: 'Documentation · ' . relativeToRoot(rootDir: rootDir, fullPath: fe:path),
+				subtitle: "Documentation · {{relativeToRoot(rootDir: rootDir, fullPath: fe:path)}}",
 				snippet: shortSnip,
 				fullSnippet: fullSnip,
-				targetId: 'md:' . fe:path
+				targetId: "md:{{fe:path}}"
 			));
 			scores:add(item: docScore);
 		});
@@ -78,13 +78,13 @@ Class is DocSearcher{
 				});
 				if({ hAll && hScore > 0 }, {
 					local String is slug: ranker:toAnchorSlug(headingText: hText);
-					local String is tid: if({ slug != '' }, { 'md:' . fe:path . '#' . slug }, { 'md:' . fe:path });
+					local String is tid: if({ slug != '' }, { "md:{{fe:path}}#{{slug}}" }, { "md:{{fe:path}}" });
 					local String is hSnip: ranker:extractContextSnippet(rawText: fe:searchTextLower, tokens: tokens, wordsBefore: 3, wordsAfter: 4);
 					local String is hFull: ranker:extractContextSnippet(rawText: fe:searchTextLower, tokens: tokens, wordsBefore: 14, wordsAfter: 24);
 					hits:add(item: SearchHit(
 						title: hText,
 						kind: SearchHitKind:HEADING,
-						subtitle: 'Section · ' . displayLabel,
+						subtitle: "Section · {{displayLabel}}",
 						snippet: hSnip,
 						fullSnippet: hFull,
 						targetId: tid
@@ -139,25 +139,25 @@ Class is DocSearcher{
 				pti: pti + 1;
 			});
 			if({ pkgAll && pkgScore > 0 }, {
-				local String is pkgDesc: pkgName . ' package (' . (pkg:specFiles:length() as String) . ' classes)';
+				local String is pkgDesc: "{{pkgName}} package ({{pkg:specFiles:length()}} classes)";
 				hits:add(item: SearchHit(
 					title: pkgName,
 					kind: SearchHitKind:PACKAGE,
 					subtitle: 'Package',
 					snippet: pkgDesc,
 					fullSnippet: pkgDesc,
-					targetId: 'pkg:' . pkgName
+					targetId: "pkg:{{pkgName}}"
 				));
 				scores:add(item: pkgScore);
 			});
 
 			if({ pkg:readmePath != '' && filesByPath:has(key: pkg:readmePath) }, {
 				local DocFileEntry is rfe: filesByPath:get(key: pkg:readmePath, default: DocFileEntry());
-				scoreMarkdownHits(rootDir: rootDir, fe: rfe, displayLabel: pkgName . ' README', tokens: tokens, hits: hits, scores: scores);
+				scoreMarkdownHits(rootDir: rootDir, fe: rfe, displayLabel: "{{pkgName}} README", tokens: tokens, hits: hits, scores: scores);
 			});
 			if({ pkg:docsPath != '' && filesByPath:has(key: pkg:docsPath) }, {
 				local DocFileEntry is dfe: filesByPath:get(key: pkg:docsPath, default: DocFileEntry());
-				scoreMarkdownHits(rootDir: rootDir, fe: dfe, displayLabel: pkgName . ' DOCS', tokens: tokens, hits: hits, scores: scores);
+				scoreMarkdownHits(rootDir: rootDir, fe: dfe, displayLabel: "{{pkgName}} DOCS", tokens: tokens, hits: hits, scores: scores);
 			});
 
 			local Int is si: 0;
@@ -183,10 +183,10 @@ Class is DocSearcher{
 					hits:add(item: SearchHit(
 						title: clsName,
 						kind: SearchHitKind:CLASS,
-						subtitle: 'Class · ' . pkgName,
+						subtitle: "Class · {{pkgName}}",
 						snippet: ranker:extractContextSnippet(rawText: clsCtxSrc, tokens: tokens, wordsBefore: 3, wordsAfter: 4),
 						fullSnippet: ranker:unwrapParagraphs(raw: clsCtxSrc),
-						targetId: 'spec:' . sp
+						targetId: "spec:{{sp}}"
 					));
 					scores:add(item: clsScore);
 				});
@@ -213,16 +213,16 @@ Class is DocSearcher{
 							local String is symCtxSrc: if({ sym:docComment != '' }, { sym:docComment }, { sym:signature });
 							local String is symDocClean: ranker:unwrapParagraphs(raw: sym:docComment);
 							local String is symFull: if({ sym:signature != '' }, {
-								if({ symDocClean != '' }, { sym:signature . ' — ' . symDocClean }, { sym:signature })
+								if({ symDocClean != '' }, { "{{sym:signature}} — {{symDocClean}}" }, { sym:signature })
 							}, { symDocClean });
 							local SearchHitKind is hitKind: if({ sym:kind == 'method' }, { SearchHitKind:METHOD }, { SearchHitKind:FIELD });
 							hits:add(item: SearchHit(
-								title: clsName . ':' . sym:name,
+								title: "{{clsName}}:{{sym:name}}",
 								kind: hitKind,
-								subtitle: sym:kind . ' · ' . pkgName,
+								subtitle: "{{sym:kind}} · {{pkgName}}",
 								snippet: ranker:extractContextSnippet(rawText: symCtxSrc, tokens: tokens, wordsBefore: 3, wordsAfter: 4),
 								fullSnippet: symFull:trim(),
-								targetId: 'spec:' . sp . '#' . anchor
+								targetId: "spec:{{sp}}#{{anchor}}"
 							));
 							scores:add(item: symScore);
 						});

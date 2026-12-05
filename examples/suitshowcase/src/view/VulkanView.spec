@@ -79,7 +79,7 @@ Class of SuitView is VulkanView{
 						step: 1.0,
 						onChange: local Function(Float is v){
 							sphereCubeView:setSpecularity(next: v / 100.0);
-							specEm:emit(value: ((v as Int) as String) . '%');
+							specEm:emit(value: "{{v as Int}}%");
 						}
 					),
 					Label(text: specEm, muted: true)
@@ -97,7 +97,7 @@ Class of SuitView is VulkanView{
 						step: 1.0,
 						onChange: local Function(Float is v){
 							sphereCubeView:setReflectivity(next: v / 100.0);
-							reflEm:emit(value: ((v as Int) as String) . '%');
+							reflEm:emit(value: "{{v as Int}}%");
 						}
 					),
 					Label(text: reflEm, muted: true)

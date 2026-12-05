@@ -25,7 +25,7 @@ Class is HttpRequestParser{
 		while({ i < n }, {
 			local String is ch: s:charAt(index: i, default: '');
 			if({ ch == '+' }, {
-				out: out . ' ';
+				out: "{{out}} ";
 				i++;
 			}, {
 				if({ ch == '%' && i + 2 < n }, {

@@ -115,7 +115,7 @@ Class of BaseViewModel is EditorViewModel{
 		local Array of String is labels: Array();
 		times(count: documents:length(), worker: local Function(Int is i){
 			local EditorModel is d: documents:get(index: i);
-			local String is lbl: if({ d:dirty }, { String:fromCodePoint(code: 8226) . ' ' . d:documentName }, { d:documentName });
+			local String is lbl: if({ d:dirty }, { "{{String:fromCodePoint(code: 8226)}} {{d:documentName}}" }, { d:documentName });
 			labels:add(item: lbl);
 		});
 		host:onTabsChanged(labels: labels, selectedIdx: activeDocIdx);

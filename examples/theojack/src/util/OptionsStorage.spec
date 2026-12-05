@@ -20,7 +20,7 @@ Class is OptionsStorage{
 		if({ filePath != '' }, {
 			:filePath: filePath;
 		}, {
-			:filePath: appConfigDir(appName: 'theojack') . '/options.json';
+			:filePath: "{{appConfigDir(appName: 'theojack')}}/options.json";
 		});
 		load();
 	}

@@ -40,7 +40,7 @@ Class is ServerConfig{
 	## Adds a site for [directory], defaulting to [nextAvailablePort] when [port] <= 0 or already taken.
 	Function of SiteConfig is addDirectory(String is name, String is directory, Int is port: 0, Boolean is enabled: true){
 		local Int is chosenPort: if({ port > 0 && !isPortUsed(port: port, enabledOnly: false) }, { port }, { nextAvailablePort() });
-		local String is cleanName: if({ name:trim() != '' }, { name:trim() }, { 'Site ' . ((sites:length() + 1) as String) });
+		local String is cleanName: if({ name:trim() != '' }, { name:trim() }, { "Site {{sites:length() + 1}}" });
 		local SiteConfig is site: SiteConfig(name: cleanName, directory: directory, port: chosenPort, enabled: enabled);
 		sites:push(item: site);
 		return site;
@@ -60,21 +60,16 @@ Class is ServerConfig{
 		local String is out: "{\n  \"sites\": [";
 		times(count: sites:length(), worker: local Function(Int is i){
 			local SiteConfig is s: sites:get(index: i);
-			if({ i > 0 }, { out: out . ','; });
+			if({ i > 0 }, { out: "{{out}},"; });
 			local String is enStr: if({ s:enabled }, { 'true' }, { 'false' });
-			out: out . "\n    {\n"
-				. "      \"name\": \"" . escapeString(str: s:name) . "\",\n"
-				. "      \"directory\": \"" . escapeString(str: s:directory) . "\",\n"
-				. "      \"port\": " . (s:port as String) . ",\n"
-				. "      \"enabled\": " . enStr . "\n"
-				. "    }";
+			out: "{{out}}\n    {\n      \"name\": \"{{escapeString(str: s:name)}}\",\n      \"directory\": \"{{escapeString(str: s:directory)}}\",\n      \"port\": {{s:port}},\n      \"enabled\": {{enStr}}\n    }";
 		});
-		if({ sites:length() > 0 }, { out: out . "\n  "; });
-		return out . "]\n}";
+		if({ sites:length() > 0 }, { out: "{{out}}\n  "; });
+		return "{{out}}]\n}";
 	}
 
 	Function of Boolean is saveToFile(String is path){
-		return fileWrite(path: path, content: toJsonString() . "\n", onSuccess: local Function(Int is _n){}, onError: local Function(Any is _e){});
+		return fileWrite(path: path, content: "{{toJsonString()}}\n", onSuccess: local Function(Int is _n){}, onError: local Function(Any is _e){});
 	}
 
 	Function of ServerConfig is loadFromJson(String is jsonText){

@@ -25,27 +25,27 @@ Class of SuitView is InteractionView{
 							child: Button(label: 'Alpha Item'),
 							payload: 'alpha',
 							dragLabel: 'Dragging Alpha',
-							onDragStart: local Function(String is p){ statusEm:emit(value: 'Dragging: ' . p); }
+							onDragStart: local Function(String is p){ statusEm:emit(value: "Dragging: {{p}}"); }
 						),
 						Draggable(
 							child: Button(label: 'Beta Item'),
 							payload: 'beta',
 							dragLabel: 'Dragging Beta',
-							onDragStart: local Function(String is p){ statusEm:emit(value: 'Dragging: ' . p); }
+							onDragStart: local Function(String is p){ statusEm:emit(value: "Dragging: {{p}}"); }
 						),
 						Draggable(
 							child: Button(label: 'Gamma Item'),
 							payload: 'gamma',
 							dragLabel: 'Dragging Gamma',
-							onDragStart: local Function(String is p){ statusEm:emit(value: 'Dragging: ' . p); }
+							onDragStart: local Function(String is p){ statusEm:emit(value: "Dragging: {{p}}"); }
 						)
 					])
 				),
 				DropTarget(
 					child: Panel(child: Label(text: dropEm, muted: true), heightPt: 52.0),
 					onDrop: local Function(String is payload){
-						dropEm:emit(value: 'Dropped: ' . payload);
-						statusEm:emit(value: 'Dropped payload: ' . payload);
+						dropEm:emit(value: "Dropped: {{payload}}");
+						statusEm:emit(value: "Dropped payload: {{payload}}");
 					}
 				)
 			])
@@ -62,7 +62,7 @@ Class of SuitView is InteractionView{
 					selectedIndex: 0,
 					draggable: true,
 					onReorder: local Function(Int is fromIdx, Int is toIdx){
-						statusEm:emit(value: 'TabBar reordered: ' . (fromIdx as String) . ' -> ' . (toIdx as String));
+						statusEm:emit(value: "TabBar reordered: {{fromIdx}} -> {{toIdx}}");
 					}
 				),
 				TabContainer(
@@ -74,7 +74,7 @@ Class of SuitView is InteractionView{
 					]),
 					draggable: true,
 					onReorder: local Function(Int is fromIdx, Int is toIdx){
-						statusEm:emit(value: 'TabContainer reordered: ' . (fromIdx as String) . ' -> ' . (toIdx as String));
+						statusEm:emit(value: "TabContainer reordered: {{fromIdx}} -> {{toIdx}}");
 					}
 				),
 				Label(text: 'Draggable Segmented Buttons (SectionH & SectionV)', bold: true),
@@ -84,10 +84,10 @@ Class of SuitView is InteractionView{
 					options: Array(['One', 'Two', 'Three', 'Four']),
 					selectedIndex: 0,
 					onSelect: local Function(Int is idx){
-						statusEm:emit(value: 'SegmentH selected: ' . (idx as String));
+						statusEm:emit(value: "SegmentH selected: {{idx}}");
 					},
 					onReorder: local Function(Int is fromIdx, Int is toIdx){
-						statusEm:emit(value: 'SegmentH reordered: ' . (fromIdx as String) . ' -> ' . (toIdx as String));
+						statusEm:emit(value: "SegmentH reordered: {{fromIdx}} -> {{toIdx}}");
 					}
 				),
 				SectionV(
@@ -96,10 +96,10 @@ Class of SuitView is InteractionView{
 					options: Array(['Top', 'Middle', 'Bottom']),
 					selectedIndex: 0,
 					onSelect: local Function(Int is idx){
-						statusEm:emit(value: 'SegmentV selected: ' . (idx as String));
+						statusEm:emit(value: "SegmentV selected: {{idx}}");
 					},
 					onReorder: local Function(Int is fromIdx, Int is toIdx){
-						statusEm:emit(value: 'SegmentV reordered: ' . (fromIdx as String) . ' -> ' . (toIdx as String));
+						statusEm:emit(value: "SegmentV reordered: {{fromIdx}} -> {{toIdx}}");
 					}
 				)
 			])
@@ -122,7 +122,7 @@ Class of SuitView is InteractionView{
 							badgeText: 'Tracking',
 							showCrosshair: true,
 							onFollow: local Function(Int is mx, Int is my){
-								statusEm:emit(value: 'MouseFollow: (' . (mx as String) . ', ' . (my as String) . ')');
+								statusEm:emit(value: "MouseFollow: ({{mx}}, {{my}})");
 							}
 						),
 						InteractionView:buildDragDropSection(statusEm: statusEm),

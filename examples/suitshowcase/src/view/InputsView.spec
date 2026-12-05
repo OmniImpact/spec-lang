@@ -22,10 +22,12 @@ Class of SuitView is InputsView{
 					gapPt: 16.0,
 					children: Array([
 						Checkbox(label: 'Enable animations', checked: true, onChange: local Function(Boolean is next){
-							statusEm:emit(value: 'Checkbox: ' . Conditional:if({ next }, { 'checked' }, { 'unchecked' }));
+							local String is state: Conditional:if({ next }, { 'checked' }, { 'unchecked' });
+							statusEm:emit(value: "Checkbox: {{state}}");
 						}),
 						Checkbox(label: 'Compact mode', checked: false, onChange: local Function(Boolean is next){
-							statusEm:emit(value: 'Compact: ' . Conditional:if({ next }, { 'on' }, { 'off' }));
+							local String is state: Conditional:if({ next }, { 'on' }, { 'off' });
+							statusEm:emit(value: "Compact: {{state}}");
 						})
 					])
 				),
@@ -33,7 +35,7 @@ Class of SuitView is InputsView{
 					options: Array(['Option Alpha', 'Option Beta', 'Option Gamma']),
 					selectedIndex: 0,
 					onSelect: local Function(Int is idx){
-						statusEm:emit(value: 'Radio index: ' . (idx as String));
+						statusEm:emit(value: "Radio index: {{idx}}");
 					}
 				),
 				Label(text: 'Switch', bold: true),
@@ -42,11 +44,13 @@ Class of SuitView is InputsView{
 					children: Array([
 						Label(text: 'Auto-save:'),
 						Switch(checked: true, onChange: local Function(Boolean is next){
-							statusEm:emit(value: 'Auto-save: ' . Conditional:if({ next }, { 'ON' }, { 'OFF' }));
+							local String is state: Conditional:if({ next }, { 'ON' }, { 'OFF' });
+							statusEm:emit(value: "Auto-save: {{state}}");
 						}),
 						Label(text: 'Verbose:'),
 						Switch(checked: false, onChange: local Function(Boolean is next){
-							statusEm:emit(value: 'Verbose: ' . Conditional:if({ next }, { 'ON' }, { 'OFF' }));
+							local String is state: Conditional:if({ next }, { 'ON' }, { 'OFF' });
+							statusEm:emit(value: "Verbose: {{state}}");
 						})
 					])
 				)
@@ -62,7 +66,7 @@ Class of SuitView is InputsView{
 			rightIconSvg: ShowcaseIcons:PASTE_SVG,
 			tooltip: 'Left: Copy | Right: Paste',
 			onChange: local Function(String is next){
-				statusEm:emit(value: 'Decorated: ' . next);
+				statusEm:emit(value: "Decorated: {{next}}");
 			}
 		);
 		decInput:onLeftClick: local Function(){
@@ -71,11 +75,11 @@ Class of SuitView is InputsView{
 			}, {
 				TextEditUtil:shared:writeClipboard(text: decInput:currentText());
 			});
-			statusEm:emit(value: 'Copied: ' . TextEditUtil:shared:readClipboard());
+			statusEm:emit(value: "Copied: {{TextEditUtil:shared:readClipboard()}}");
 		};
 		decInput:onRightClick: local Function(){
 			decInput:input:pasteText();
-			statusEm:emit(value: 'Pasted: ' . decInput:currentText());
+			statusEm:emit(value: "Pasted: {{decInput:currentText()}}");
 		};
 
 		Column(
@@ -83,7 +87,7 @@ Class of SuitView is InputsView{
 			children: Array([
 				Label(text: 'TextInput, DecoratedTextInput, NumberInput & TextArea', bold: true),
 				TextInput(placeholder: 'Type here...', clearable: true, onChange: local Function(String is next){
-					statusEm:emit(value: 'TextInput: ' . next);
+					statusEm:emit(value: "TextInput: {{next}}");
 				}),
 				decInput,
 				Row(
@@ -91,11 +95,11 @@ Class of SuitView is InputsView{
 					children: Array([
 						Label(text: 'Count:'),
 						NumberInput(value: 12.0, minVal: 0.0, maxVal: 100.0, step: 1.0, onChange: local Function(Float is next){
-							statusEm:emit(value: 'NumberInput: ' . ((next as Int) as String));
+							statusEm:emit(value: "NumberInput: {{next as Int}}");
 						})
 					])
 				),
-				TextArea(text: 'Line 1' . '':fromCharCode(code: 10) . 'Line 2', placeholder: 'Multi-line notes...', heightPt: 74.0, onChange: local Function(String is _next){
+				TextArea(text: "Line 1{{'':fromCharCode(code: 10)}}Line 2", placeholder: 'Multi-line notes...', heightPt: 74.0, onChange: local Function(String is _next){
 					vm:requestRedraw();
 				})
 			])

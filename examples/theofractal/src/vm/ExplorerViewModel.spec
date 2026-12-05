@@ -93,15 +93,12 @@ Class is ExplorerViewModel{
 		local Int is tenths: toInt(value: round(value: clamped * 10.0));
 		local Int is whole: tenths / 10;
 		local Int is frac: tenths % 10;
-		return (whole as String) . '.' . (frac as String);
+		return "{{whole}}.{{frac}}";
 	}
 
 	Function of String is metricsTitle(){
 		if({ !hasFractal() }, { return ' Metrics: idle '; });
-		return ' Iter: ' . (lastIterations as String)
-			. ' | Thr: ' . (lastThreadCount as String)
-			. ' | ' . formatTenths(v: lastRenderMs) . 'ms'
-			. ' | ' . formatTenths(v: lastFps) . ' fps ';
+		return " Iter: {{lastIterations}} | Thr: {{lastThreadCount}} | {{formatTenths(v: lastRenderMs)}}ms | {{formatTenths(v: lastFps)}} fps ";
 	}
 
 	Function is setAntialiasing(Boolean is enabled){

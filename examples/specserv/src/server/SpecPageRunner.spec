@@ -25,7 +25,7 @@ Class is SpecPageRunner{
 			if({ (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') }, {
 				out: out . ch;
 			}, {
-				out: out . '_';
+				out: "{{out}}_";
 			});
 		});
 		return out;
@@ -78,8 +78,8 @@ Class is SpecPageRunner{
 
 	Function of String is findSpecCompiler(){
 		local String is exeDirPath: exeDir();
-		if({ exeDirPath != '' && fileExists(path: exeDirPath . '/spec') }, {
-			return exeDirPath . '/spec';
+		if({ exeDirPath != '' && fileExists(path: "{{exeDirPath}}/spec") }, {
+			return "{{exeDirPath}}/spec";
 		});
 		if({ fileExists(path: 'bin/spec') }, { return 'bin/spec'; });
 		return 'spec';
@@ -88,14 +88,15 @@ Class is SpecPageRunner{
 	Function of String is findStdlibDir(){
 		if({ dirList(path: 'spec'):length() > 0 }, { return 'spec'; });
 		local String is exeDirPath: exeDir();
-		if({ exeDirPath != '' && dirList(path: exeDirPath . '/../spec'):length() > 0 }, {
-			return exeDirPath . '/../spec';
+		if({ exeDirPath != '' && dirList(path: "{{exeDirPath}}/../spec"):length() > 0 }, {
+			return "{{exeDirPath}}/../spec";
 		});
 		return 'spec';
 	}
 
 	Function of String is shellQuote(String is s){
-		return '\'' . s:replaceAll(search: '\'', replacement: '\'\\\'\'') . '\'';
+		local String is escaped: s:replaceAll(search: '\'', replacement: '\'\\\'\'');
+		return "'{{escaped}}'";
 	}
 
 	Function of String is parentDir(String is path){
@@ -113,12 +114,12 @@ Class is SpecPageRunner{
 		local String is out: '{';
 		local Array of String is ks: m:keys();
 		times(count: ks:length(), worker: local Function(Int is i){
-			if({ i > 0 }, { out: out . ','; });
+			if({ i > 0 }, { out: "{{out}},"; });
 			local String is k: ks:get(index: i, default: '');
 			local String is v: m:getString(key: k, default: '');
-			out: out . '"' . escapeString(str: k) . '":"' . escapeString(str: v) . '"';
+			out: "{{out}}\"{{escapeString(str: k)}}\":\"{{escapeString(str: v)}}\"";
 		});
-		return out . '}';
+		return "{{out}}}";
 	}
 
 	Function of SpecPageRunner is runPage(String is specPath, String is docRoot, Map of String to String is getArgs, Map of String to String is postArgs){
@@ -136,24 +137,24 @@ Class is SpecPageRunner{
 		local String is nsRelDir: '';
 		times(count: ns:length(), worker: local Function(Int is ni){
 			local String is seg: ns:get(index: ni);
-			usingEntry: usingEntry . '\'' . seg . '\', ';
-			nsRelDir: nsRelDir . '/' . seg;
+			usingEntry: "{{usingEntry}}'{{seg}}', ";
+			nsRelDir: "{{nsRelDir}}/{{seg}}";
 		});
-		usingEntry: usingEntry . clsName . ']';
+		usingEntry: "{{usingEntry}}{{clsName}}]";
 
 		local String is cacheDir: '/tmp/specserv_cache';
 		local String is nsDir: cacheDir . nsRelDir;
 		execute(command: 'mkdir', args: Array(['-p', nsDir]));
 		local String is key: sanitizeKey(path: specPath);
-		local String is binPath: cacheDir . '/' . key . '.bin';
-		local String is metaPath: cacheDir . '/' . key . '.meta';
-		local String is expectedMeta: specPath . ':' . (src:length() as String);
+		local String is binPath: "{{cacheDir}}/{{key}}.bin";
+		local String is metaPath: "{{cacheDir}}/{{key}}.meta";
+		local String is expectedMeta: "{{specPath}}:{{src:length()}}";
 		local String is existingMeta: fileRead(path: metaPath, onSuccess: local Function(String is _s){}, onError: local Function(Any is _e){}, default: '');
 
 		if({ existingMeta != expectedMeta || !fileExists(path: binPath) }, {
-			local String is stagedPagePath: nsDir . '/' . clsName . '.spec';
+			local String is stagedPagePath: "{{nsDir}}/{{clsName}}.spec";
 			fileWrite(path: stagedPagePath, content: src, onSuccess: local Function(Int is _n){}, onError: local Function(Any is _e){});
-			local String is runnerPath: cacheDir . '/' . key . '_runner.spec';
+			local String is runnerPath: "{{cacheDir}}/{{key}}_runner.spec";
 			local String is runnerSrc: "#! Package specserv:runner\n"
 				. "Class is SpecServRunner{\n"
 				. "\treplace [String] is namespace: ['specserv', 'runner'];\n"
@@ -220,23 +221,20 @@ Class is SpecPageRunner{
 			);
 			if({ code != 0 }, {
 				res:statusCode: 500;
-				res:errorMessage: 'Failed to compile SpecServePage: ' . specPath;
+				res:errorMessage: "Failed to compile SpecServePage: {{specPath}}";
 				return res;
 			});
 			fileWrite(path: metaPath, content: expectedMeta, onSuccess: local Function(Int is _n){}, onError: local Function(Any is _e){});
 		});
 
 		local String is seq: monotonicNs() as String;
-		local String is reqPath: cacheDir . '/req_' . seq . '.json';
-		local String is respPath: cacheDir . '/resp_' . seq . '.json';
+		local String is reqPath: "{{cacheDir}}/req_{{seq}}.json";
+		local String is respPath: "{{cacheDir}}/resp_{{seq}}.json";
 
-		local String is reqJson: '{"get":' . serializeStrMap(m: getArgs) . ',"post":' . serializeStrMap(m: postArgs) . '}';
+		local String is reqJson: "{\"get\":{{serializeStrMap(m: getArgs)}},\"post\":{{serializeStrMap(m: postArgs)}}}";
 		fileWrite(path: reqPath, content: reqJson, onSuccess: local Function(Int is _n){}, onError: local Function(Any is _e){});
 
-		local String is cmd: 'SPECSERV_ROOT=' . shellQuote(s: docRoot)
-			. ' SPECSERV_REQ=' . shellQuote(s: reqPath)
-			. ' SPECSERV_RESP=' . shellQuote(s: respPath)
-			. ' ' . shellQuote(s: binPath);
+		local String is cmd: "SPECSERV_ROOT={{shellQuote(s: docRoot)}} SPECSERV_REQ={{shellQuote(s: reqPath)}} SPECSERV_RESP={{shellQuote(s: respPath)}} {{shellQuote(s: binPath)}}";
 		local Int is runCode: execute(command: 'sh', args: Array(['-c', cmd]));
 		fileRemove(path: reqPath, onError: local Function(Any is _e){});
 

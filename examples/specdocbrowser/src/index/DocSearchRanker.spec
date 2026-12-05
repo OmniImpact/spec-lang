@@ -65,7 +65,7 @@ Class is DocSearchRanker{
 				out: out . low:runeAt(runeIndex: i, default: '');
 			}, {
 				if({ cp == 32 || cp == 95 }, {
-					out: out . '-';
+					out: "{{out}}-";
 				});
 			});
 			i: i + 1;
@@ -185,11 +185,11 @@ Class is DocSearchRanker{
 		local String is out: '';
 		local Int is k: startW;
 		while({ k < endW }, {
-			if({ out == '' }, { out: words:get(index: k); }, { out: out . ' ' . words:get(index: k); });
+			if({ out == '' }, { out: words:get(index: k); }, { out: "{{out}} {{words:get(index: k)}}"; });
 			k: k + 1;
 		});
-		if({ startW > 0 }, { out: '...' . out; });
-		if({ endW < words:length() }, { out: out . '...'; });
+		if({ startW > 0 }, { out: "...{{out}}"; });
+		if({ endW < words:length() }, { out: "{{out}}..."; });
 		return out;
 	}
 

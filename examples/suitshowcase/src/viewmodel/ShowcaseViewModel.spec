@@ -65,17 +65,17 @@ Class is ShowcaseViewModel{
 		local Int is pct: (v + 0.5) as Int;
 		local Int is stp: (steppedLevel:current() + 0.5) as Int;
 		progressNorm:emit(value: v / 100.0);
-		taskProgressLabel:emit(value: 'Task ' . (pct as String) . '% complete');
-		progressEcho:emit(value: 'Level: ' . (pct as String) . '%  |  Step: ' . (stp as String) . ' / 10');
+		taskProgressLabel:emit(value: "Task {{pct}}% complete");
+		progressEcho:emit(value: "Level: {{pct}}%  |  Step: {{stp}} / 10");
 	}
 
 	Function is setSteppedLevel(Float is v){
 		steppedLevel:emit(value: v);
 		local Int is stp: (v + 0.5) as Int;
 		local Int is pct: (progressLevel:current() + 0.5) as Int;
-		stepBarLabel:emit(value: 'Step ' . (stp as String) . ' / 10');
+		stepBarLabel:emit(value: "Step {{stp}} / 10");
 		steppedNorm:emit(value: v / 10.0);
-		progressEcho:emit(value: 'Level: ' . (pct as String) . '%  |  Step: ' . (stp as String) . ' / 10');
+		progressEcho:emit(value: "Level: {{pct}}%  |  Step: {{stp}} / 10");
 	}
 
 	Function of Array of Material is allThemeMaterials(){
@@ -102,6 +102,6 @@ Class is ShowcaseViewModel{
 		local Int is memTenth: ((memKb % 1024) * 10) / 1024;
 		local Int is peakMb: peakKb / 1024;
 		local Int is peakTenth: ((peakKb % 1024) * 10) / 1024;
-		return 'UI Layer 1: ' . (uiFps as String) . ' FPS  (' . (wholeMs as String) . '.' . (fracMs as String) . ' ms / ' . (renderUs as String) . ' us)  |  Gen: ' . (gen as String) . '  |  RSS: ' . (memMb as String) . '.' . (memTenth as String) . ' MB (peak ' . (peakMb as String) . '.' . (peakTenth as String) . ' MB)';
+		return "UI Layer 1: {{uiFps}} FPS  ({{wholeMs}}.{{fracMs}} ms / {{renderUs}} us)  |  Gen: {{gen}}  |  RSS: {{memMb}}.{{memTenth}} MB (peak {{peakMb}}.{{peakTenth}} MB)";
 	}
 }

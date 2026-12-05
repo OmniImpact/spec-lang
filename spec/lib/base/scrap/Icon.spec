@@ -35,8 +35,9 @@ Class of Node is Icon{
 	){
 		:svg: svg;
 		:sizePt: sizePt;
-		:tintMaterial: tintMaterial;
-		:hasTintMaterial: Mem:objToAddr(obj: tintMaterial) != Mem:objToAddr(obj: Icon:DEFAULT_TINT);
+		local Int is tintAddr: Mem:objToAddr(obj: tintMaterial);
+		:tintMaterial: if({ tintAddr != 0 }, { tintMaterial }, { Icon:DEFAULT_TINT });
+		:hasTintMaterial: tintAddr != 0 && tintAddr != Mem:objToAddr(obj: Icon:DEFAULT_TINT);
 		:muted: muted;
 		:color: color;
 		:tooltip: tooltip;

@@ -14,7 +14,7 @@ Class of SuitView is AboutDialog{
 
 	held Function of Dialog is build(Shape3DViewModel is vm, Theme is theme){
 		Dialog(
-			title: 'About ' . vm:model:appName,
+			title: "About {{vm:model:appName}}",
 			open: vm:aboutOpen,
 			theme: theme,
 			widthPt: 440.0,

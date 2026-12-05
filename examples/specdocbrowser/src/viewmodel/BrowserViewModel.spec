@@ -102,7 +102,7 @@ Class is BrowserViewModel{
 
 		if({ baseId == history:currentId && frag != '' }, {
 			host:onScrollToAnchor(anchor: frag);
-			statusText:emit(value: 'Jumped to #' . frag);
+			statusText:emit(value: "Jumped to #{{frag}}");
 			notifyRedraw();
 			return;
 		});
@@ -129,13 +129,13 @@ Class is BrowserViewModel{
 			if({ fileExists(path: filePath) }, {
 				local String is content: fileRead(
 					path: filePath,
-					default: '# Error' . lf . lf . 'Could not read `' . filePath . '`.',
+					default: "# Error{{lf}}{{lf}}Could not read `{{filePath}}`.",
 					onSuccess: {},
 					onError: {}
 				);
 				markdownText:emit(value: content);
 			}, {
-				markdownText:emit(value: '# File Not Found' . lf . lf . 'Could not find `' . filePath . '`.');
+				markdownText:emit(value: "# File Not Found{{lf}}{{lf}}Could not find `{{filePath}}`.");
 			});
 			notifyRedraw();
 			return;
@@ -146,7 +146,7 @@ Class is BrowserViewModel{
 			local String is pkgDir: docIndex:packageDir(pkgName: pkgName);
 			if({ pkgDir != '' }, { currentDocDir: pkgDir; });
 			navTitle:emit(value: pkgName);
-			statusText:emit(value: 'Package: ' . pkgName);
+			statusText:emit(value: "Package: {{pkgName}}");
 			markdownText:emit(value: docIndex:renderPackageMarkdown(pkgName: pkgName));
 			notifyRedraw();
 			return;
@@ -181,7 +181,7 @@ Class is BrowserViewModel{
 			}, {
 				canBack:emit(value: false);
 				canForward:emit(value: false);
-				statusText:emit(value: 'Search: ' . st:searchQuery);
+				statusText:emit(value: "Search: {{st:searchQuery}}");
 			});
 		}, {
 			canBack:emit(value: false);
@@ -203,7 +203,7 @@ Class is BrowserViewModel{
 
 		if({ baseId == st:history:currentId && frag != '' }, {
 			host:onTabScrollToAnchor(tabIdx: tabIdx, anchor: frag);
-			statusText:emit(value: 'Jumped to #' . frag);
+			statusText:emit(value: "Jumped to #{{frag}}");
 			notifyRedraw();
 			return;
 		});
@@ -282,7 +282,7 @@ Class is BrowserViewModel{
 		});
 		local DocTabState is st: DocTabState(
 			kind: DocTabKind:SEARCH,
-			title: 'Search: ' . lastSearchQuery,
+			title: "Search: {{lastSearchQuery}}",
 			searchQuery: lastSearchQuery,
 			searchHits: hitsCopy
 		);
@@ -307,7 +307,7 @@ Class is BrowserViewModel{
 		if({ index < 0 || index >= tabs:length() }, { return; });
 		tabs:removeAt(index: index);
 		if({ tabs:length() == 0 && projectDir != '' }, {
-			local String is readmeId: 'md:' . join(a: projectDir, b: 'README.md');
+			local String is readmeId: "md:{{join(a: projectDir, b: 'README.md')}}";
 			openInNewTab(targetId: readmeId);
 			return;
 		});
@@ -361,13 +361,13 @@ Class is BrowserViewModel{
 		local String is t: target:trim();
 		if({ t == '' }, { return; });
 		if({ t:sStartsWith(prefix: 'http://') || t:sStartsWith(prefix: 'https://') }, {
-			statusText:emit(value: 'External link: ' . t);
+			statusText:emit(value: "External link: {{t}}");
 			notifyRedraw();
 			return;
 		});
 		local String is res: resolveLinkFromDir(target: t, baseDir: tab:currentDocDir);
 		if({ res == '' }, {
-			statusText:emit(value: 'Target not found: ' . t);
+			statusText:emit(value: "Target not found: {{t}}");
 			notifyRedraw();
 			return;
 		});
@@ -376,7 +376,7 @@ Class is BrowserViewModel{
 		if({ res:sStartsWith(prefix: '#') }, {
 			local String is a: res:sliceRunes(start: 1, end: res:runeCount());
 			host:onTabScrollToAnchor(tabIdx: tabIdx, anchor: a);
-			statusText:emit(value: 'Jumped to #' . a);
+			statusText:emit(value: "Jumped to #{{a}}");
 			notifyRedraw();
 		}, {
 			navigateTab(tabIdx: tabIdx, targetId: res, recordHistory: true);
@@ -423,7 +423,7 @@ Class is BrowserViewModel{
 	Function of String is prepareOpenDirectory(String is dirPath){
 		local String is normDir: normalize(path: dirPath);
 		if({ normDir == '' || !isDir(path: normDir) }, {
-			statusText:emit(value: 'Directory not found: ' . dirPath);
+			statusText:emit(value: "Directory not found: {{dirPath}}");
 			notifyRedraw();
 			return '';
 		});
@@ -441,7 +441,7 @@ Class is BrowserViewModel{
 
 		indexingActive:emit(value: true);
 		indexSummary:emit(value: 'Indexing...');
-		local String is readmeId: 'md:' . join(a: normDir, b: 'README.md');
+		local String is readmeId: "md:{{join(a: normDir, b: 'README.md')}}";
 		navigateToId(targetId: readmeId, recordHistory: false);
 		openInNewTab(targetId: readmeId);
 		return normDir;
@@ -494,7 +494,7 @@ Class is BrowserViewModel{
 			if({ history:currentId != '' }, {
 				navigateToId(targetId: history:currentId, recordHistory: false);
 			});
-			statusText:emit(value: 'Updated: ' . changedPath);
+			statusText:emit(value: "Updated: {{changedPath}}");
 			notifyRedraw();
 		});
 		notifyRedraw();
@@ -630,12 +630,12 @@ Class is BrowserViewModel{
 			if({ fileExists(path: filePath) }, {
 				return fileRead(
 					path: filePath,
-					default: '# Error' . lf . lf . 'Could not read `' . filePath . '`.',
+					default: "# Error{{lf}}{{lf}}Could not read `{{filePath}}`.",
 					onSuccess: {},
 					onError: {}
 				);
 			});
-			return '# File Not Found' . lf . lf . 'Could not find `' . filePath . '`.';
+			return "# File Not Found{{lf}}{{lf}}Could not find `{{filePath}}`.";
 		});
 		if({ baseId:sStartsWith(prefix: 'pkg:') }, {
 			local String is pkgName: baseId:sliceRunes(start: 4, end: baseId:runeCount());
@@ -657,7 +657,7 @@ Class is BrowserViewModel{
 		local String is rel: if({ hashIdx >= 0 }, { t:sliceRunes(start: 0, end: hashIdx):trim() }, { t });
 		local String is frag: if({ hashIdx >= 0 }, { t:sliceRunes(start: hashIdx + 1, end: t:runeCount()):trim() }, { '' });
 		if({ rel == '' }, {
-			return if({ frag != '' }, { '#' . frag }, { '' });
+			return if({ frag != '' }, { "#{{frag}}" }, { '' });
 		});
 		local String is effDir: if({ baseDir != '' }, { baseDir }, { '.' });
 		local String is resolved: if({ isAbsolute(path: rel) }, {
@@ -670,7 +670,7 @@ Class is BrowserViewModel{
 		});
 		if({ !fileExists(path: resolved) }, { return ''; });
 		local String is prefix: if({ resolved:sEndsWith(suffix: '.spec') }, { 'spec:' }, { 'md:' });
-		return if({ frag != '' }, { prefix . resolved . '#' . frag }, { prefix . resolved });
+		return if({ frag != '' }, { "{{prefix}}{{resolved}}#{{frag}}" }, { prefix . resolved });
 	}
 
 	## Returns `true` when [target] resolves relative to [baseDir] (including `#anchor` jumps).
@@ -720,7 +720,7 @@ Class is BrowserViewModel{
 		local String is t: target:trim();
 		if({ t == '' }, { return; });
 		if({ t:sStartsWith(prefix: 'http://') || t:sStartsWith(prefix: 'https://') }, {
-			statusText:emit(value: 'External link: ' . t);
+			statusText:emit(value: "External link: {{t}}");
 			notifyRedraw();
 			return;
 		});
@@ -732,7 +732,7 @@ Class is BrowserViewModel{
 		if({ rel == '' }, {
 			if({ frag != '' }, {
 				host:onScrollToAnchor(anchor: frag);
-				statusText:emit(value: 'Jumped to #' . frag);
+				statusText:emit(value: "Jumped to #{{frag}}");
 			});
 			notifyRedraw();
 			return;
@@ -751,10 +751,10 @@ Class is BrowserViewModel{
 
 		if({ fileExists(path: resolved) }, {
 			local String is prefix: if({ resolved:sEndsWith(suffix: '.spec') }, { 'spec:' }, { 'md:' });
-			local String is fullId: if({ frag != '' }, { prefix . resolved . '#' . frag }, { prefix . resolved });
+			local String is fullId: if({ frag != '' }, { "{{prefix}}{{resolved}}#{{frag}}" }, { prefix . resolved });
 			navigateToId(targetId: fullId, recordHistory: true);
 		}, {
-			statusText:emit(value: 'Target not found: ' . resolved);
+			statusText:emit(value: "Target not found: {{resolved}}");
 			notifyRedraw();
 		});
 	}

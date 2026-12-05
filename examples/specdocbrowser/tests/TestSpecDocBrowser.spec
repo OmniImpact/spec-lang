@@ -36,16 +36,15 @@ Class of SpecUnitTest, BrowserHost is TestSpecDocBrowser{
 		local String is lf: String:fromCodePoint(code: 10);
 		local DocParser is parser: DocParser();
 
-		local String is sampleSpec:
-			'#! Package demo:core' . lf .
-			'#! Demo class summary.' . lf .
-			'' . lf .
-			'Class is Widget{' . lf .
-			'	## Runs [loop] for [count] steps.' . lf .
-			'	Function of Boolean is runSteps(Int is count, Loop is loop){' . lf .
-			'		return true;' . lf .
-			'	}' . lf .
-			'}';
+		local String is sampleSpec: '''#! Package demo:core
+#! Demo class summary.
+
+Class is Widget{
+	## Runs [loop] for [count] steps.
+	Function of Boolean is runSteps(Int is count, Loop is loop){
+		return true;
+	}
+}''';
 
 		local DocFileEntry is fe: parser:parseSpecFile(filePath: '/tmp/Widget.spec', content: sampleSpec);
 		Assert:areEqualString('demo:core', fe:packageName);
@@ -64,7 +63,7 @@ Class of SpecUnitTest, BrowserHost is TestSpecDocBrowser{
 		Assert:areEqualString('count', fnSym:paramNames:get(index: 0));
 		Assert:areEqualString('loop', fnSym:paramNames:get(index: 1));
 
-		local String is mdWithHdr: '# Primary Title' . lf . lf . 'See [Guide](guide.md#sec) and [Ext](https://example.com).';
+		local String is mdWithHdr: "# Primary Title{{lf}}{{lf}}See [Guide](guide.md#sec) and [Ext](https://example.com).";
 		Assert:areEqualString('Primary Title', parser:extractPrimaryHeader(content: mdWithHdr));
 		local Array of String is links: parser:extractMarkdownLinks(content: mdWithHdr);
 		Assert:areEqualInt(1, links:length());
@@ -72,12 +71,11 @@ Class of SpecUnitTest, BrowserHost is TestSpecDocBrowser{
 
 		local Map of String to String is bef: [:];
 		local Map of String to String is aft: [:];
-		local String is docsSrc:
-			'<!-- @before demo:core:Widget:runSteps -->' . lf .
-			'Before note.' . lf .
-			'<!-- @after demo:core:Widget:runSteps -->' . lf .
-			'After example.' . lf .
-			'<!-- @end -->';
+		local String is docsSrc: '''<!-- @before demo:core:Widget:runSteps -->
+Before note.
+<!-- @after demo:core:Widget:runSteps -->
+After example.
+<!-- @end -->''';
 		parser:parseDocsAnchors(content: docsSrc, beforeAnchors: bef, afterAnchors: aft);
 		Assert:areEqualString('Before note.', bef:getString(key: 'demo:core:Widget:runSteps', default: ''));
 		Assert:areEqualString('After example.', aft:getString(key: 'demo:core:Widget:runSteps', default: ''));
@@ -178,7 +176,7 @@ Class of SpecUnitTest, BrowserHost is TestSpecDocBrowser{
 		# MarkdownView renders and measures cleanly with nested lists and headings
 		local String is lf: String:fromCodePoint(code: 10);
 		local MarkdownView is mv: MarkdownView(
-			markdown: TextEmitter(initial: '# Heading One' . lf . '- Item 1' . lf . '  - Subitem A' . lf . lf . '## Target Section'),
+			markdown: TextEmitter(initial: "# Heading One{{lf}}- Item 1{{lf}}  - Subitem A{{lf}}{{lf}}## Target Section"),
 			markdownTheme: MarkdownTheme(),
 			scrollable: true
 		);
@@ -358,7 +356,7 @@ Class of SpecUnitTest, BrowserHost is TestSpecDocBrowser{
 		Assert:isFalse(vm:searchExpanded:current());
 
 		# openInNewTab opens a second tab and deduplicates repeated opens of the same target
-		local String is docTarget: 'md:' . normalize(path: 'examples/specdocbrowser/DOCS.md');
+		local String is docTarget: "md:{{normalize(path: 'examples/specdocbrowser/DOCS.md')}}";
 		vm:openInNewTab(targetId: docTarget);
 		Assert:areEqualInt(2, vm:tabs:length());
 		Assert:areEqualInt(1, vm:activeTabIndex);
@@ -368,7 +366,7 @@ Class of SpecUnitTest, BrowserHost is TestSpecDocBrowser{
 		scrolledIdx: -1;
 		scrolledAnc: '';
 		vm:bindHost(host: :);
-		vm:openInNewTab(targetId: docTarget . '#architecture');
+		vm:openInNewTab(targetId: "{{docTarget}}#architecture");
 		Assert:areEqualInt(2, vm:tabs:length());
 		Assert:areEqualInt(1, scrolledIdx);
 		Assert:areEqualString('architecture', scrolledAnc);

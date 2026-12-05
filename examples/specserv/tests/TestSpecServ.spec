@@ -19,7 +19,7 @@ Class of SpecUnitTest is TestSpecServ{
 	local Function of String is httpGet(Int is port, String is path){
 		local Socket is sock: connect(host: '127.0.0.1', port: port, timeoutMs: 5000);
 		sock:setTimeout(timeoutMs: 30000);
-		sock:sendString(text: 'GET ' . path . " HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
+		sock:sendString(text: "GET {{path}} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
 		local String is out: '';
 		local Boolean is reading: true;
 		while({ reading }, {

@@ -44,7 +44,8 @@ Class of SuitView is ColorsView{
 				showAlpha: cfgAlpha,
 				onChange: local Function(Color is next){
 					cfgColor: next;
-					configStatusEm:emit(value: 'Selected: ' . Conditional:if({ cfgAlpha }, { next:toHexAlpha() }, { next:toHex() }));
+					local String is hex: Conditional:if({ cfgAlpha }, { next:toHexAlpha() }, { next:toHex() });
+					configStatusEm:emit(value: "Selected: {{hex}}");
 				},
 				onCommit: local Function(Color is next){
 					cfgHistory:addColor(c: next);
@@ -59,7 +60,8 @@ Class of SuitView is ColorsView{
 				onChange: local Function(Color is next){
 					cfgColor: next;
 					sel:setColor(next: next);
-					configStatusEm:emit(value: 'Dropdown: ' . Conditional:if({ cfgAlpha }, { next:toHexAlpha() }, { next:toHex() }));
+					local String is hex: Conditional:if({ cfgAlpha }, { next:toHexAlpha() }, { next:toHex() });
+					configStatusEm:emit(value: "Dropdown: {{hex}}");
 				}
 			);
 			cfgHistory:compact: cfgCompact;
@@ -67,7 +69,8 @@ Class of SuitView is ColorsView{
 				cfgColor: next;
 				sel:setColor(next: next);
 				dd:setColor(next: next);
-				configStatusEm:emit(value: 'History: ' . Conditional:if({ cfgAlpha }, { next:toHexAlpha() }, { next:toHex() }));
+				local String is hex: Conditional:if({ cfgAlpha }, { next:toHexAlpha() }, { next:toHex() });
+				configStatusEm:emit(value: "History: {{hex}}");
 			};
 			previewHost:setChildren(children: Array([
 				Row(children: Array([

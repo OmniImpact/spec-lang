@@ -101,7 +101,7 @@ Class is SpecServViewModel{
 		draftName: s:name;
 		draftDirectory: s:directory;
 		draftPort: s:port as String;
-		statusMessage: 'Added ' . s:name . ' on :' . (s:port as String);
+		statusMessage: "Added {{s:name}} on :{{s:port}}";
 		appendLog(line: statusMessage);
 		host:onChanged();
 	}
@@ -133,7 +133,7 @@ Class is SpecServViewModel{
 		draftName: s:name;
 		draftDirectory: s:directory;
 		draftPort: s:port as String;
-		statusMessage: 'Updated ' . s:name;
+		statusMessage: "Updated {{s:name}}";
 		host:onChanged();
 	}
 
@@ -152,7 +152,7 @@ Class is SpecServViewModel{
 			});
 			selectSite(index: selectedIndex);
 		});
-		statusMessage: 'Removed ' . removed;
+		statusMessage: "Removed {{removed}}";
 		host:onChanged();
 	}
 
@@ -168,10 +168,10 @@ Class is SpecServViewModel{
 		local String is target: if({ path:trim() != '' }, { path:trim() }, { configPath });
 		configPath: target;
 		if({ config:saveToFile(path: target) }, {
-			statusMessage: 'Saved config to ' . target;
+			statusMessage: "Saved config to {{target}}";
 			appendLog(line: statusMessage);
 		}, {
-			statusMessage: 'Failed to save ' . target;
+			statusMessage: "Failed to save {{target}}";
 			appendLog(line: statusMessage);
 		});
 		host:onChanged();
@@ -187,7 +187,7 @@ Class is SpecServViewModel{
 			selectedIndex: -1;
 			draftPort: config:nextAvailablePort() as String;
 		});
-		statusMessage: 'Loaded ' . (config:sites:length() as String) . ' site(s) from ' . target;
+		statusMessage: "Loaded {{config:sites:length()}} site(s) from {{target}}";
 		appendLog(line: statusMessage);
 		host:onChanged();
 	}
@@ -211,7 +211,7 @@ Class is SpecServViewModel{
 			return;
 		});
 		if({ !config:saveToFile(path: configPath) }, {
-			statusMessage: 'Failed to save ' . configPath;
+			statusMessage: "Failed to save {{configPath}}";
 			appendLog(line: statusMessage);
 			host:onChanged();
 			return;
@@ -219,8 +219,8 @@ Class is SpecServViewModel{
 		local String is binPath: control:spawn(config: config, configPath: configPath, logFilePath: logFilePath, allowThreads: allowThreads);
 		serversRunning: true;
 		attachedExternal: false;
-		statusMessage: 'Running (' . (enabledCount as String) . ' site(s))';
-		appendLog(line: 'Started ' . binPath . ' (' . (enabledCount as String) . ' site(s))');
+		statusMessage: "Running ({{enabledCount}} site(s))";
+		appendLog(line: "Started {{binPath}} ({{enabledCount}} site(s))");
 		host:onChanged();
 	}
 
@@ -242,8 +242,8 @@ Class is SpecServViewModel{
 			if({ exitCode != -9999 }, {
 				serversRunning: false;
 				control:reset();
-				statusMessage: 'Stopped (exit ' . (exitCode as String) . ')';
-				appendLog(line: 'specserv exited with code ' . (exitCode as String));
+				statusMessage: "Stopped (exit {{exitCode}})";
+				appendLog(line: "specserv exited with code {{exitCode}}");
 				host:onChanged();
 				anyNew: true;
 			});

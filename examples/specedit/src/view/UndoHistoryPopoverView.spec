@@ -69,15 +69,15 @@ Class of BaseView is UndoHistoryPopoverView{
 		if({ tsMs <= 0 }, { return '—'; });
 		local Int is diffSec: (nowMs - tsMs) / 1000;
 		if({ diffSec < 1 }, { return 'now'; });
-		if({ diffSec < 60 }, { return (diffSec as String) . 's'; });
-		if({ diffSec <= 600 }, { return ((diffSec / 60) as String) . 'm'; });
+		if({ diffSec < 60 }, { return "{{diffSec}}s"; });
+		if({ diffSec <= 600 }, { return "{{diffSec / 60}}m"; });
 		local DateTime is dt: DateTime:fromLocalEpochMs(epochMs: tsMs);
 		local Int is h24: dt:getHour();
 		local Int is min: dt:getMinute();
 		local String is ampm: if({ h24 >= 12 }, { 'pm' }, { 'am' });
 		local Int is h12: dt:hour12();
-		local String is minStr: if({ min < 10 }, { '0' . (min as String) }, { min as String });
-		return (h12 as String) . ':' . minStr . ' ' . ampm;
+		local String is minStr: if({ min < 10 }, { "0{{min}}" }, { min as String });
+		return "{{h12}}:{{minStr}} {{ampm}}";
 	}
 
 	local Function of Node is historyActionButton(Int is stepIdx, Int is cursorIdx){

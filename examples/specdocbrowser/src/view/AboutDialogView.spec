@@ -25,7 +25,7 @@ Class of SuitView is AboutDialogView{
 			}
 		);
 		return Dialog(
-			title: 'About ' . BrowserStrings:APP_TITLE,
+			title: "About {{BrowserStrings:APP_TITLE}}",
 			open: open,
 			theme: theme,
 			widthPt: 0.0,
@@ -47,7 +47,7 @@ Class of SuitView is AboutDialogView{
 						),
 						Center(
 							child: Label(
-								text: BrowserStrings:APP_TITLE . ' v' . BrowserStrings:APP_VERSION,
+								text: "{{BrowserStrings:APP_TITLE}} v{{BrowserStrings:APP_VERSION}}",
 								sizeMultiplier: 1.15,
 								bold: true
 							)

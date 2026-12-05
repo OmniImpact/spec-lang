@@ -36,8 +36,9 @@ Class of Node is ImageSvg{
 		:svg: svg;
 		:widthPt: widthPt;
 		:heightPt: heightPt;
-		:tintMaterial: tintMaterial;
-		:hasTintMaterial: Mem:objToAddr(obj: tintMaterial) != Mem:objToAddr(obj: ImageSvg:DEFAULT_TINT);
+		local Int is tintAddr: Mem:objToAddr(obj: tintMaterial);
+		:tintMaterial: if({ tintAddr != 0 }, { tintMaterial }, { ImageSvg:DEFAULT_TINT });
+		:hasTintMaterial: tintAddr != 0 && tintAddr != Mem:objToAddr(obj: ImageSvg:DEFAULT_TINT);
 		:useTint: useTint;
 		:tooltip: tooltip;
 		:pointerTransparent: true;

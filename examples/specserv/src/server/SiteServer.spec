@@ -27,16 +27,16 @@ Class is SiteServer{
 		local Int is us: elapsedNs / 1000;
 		if({ us < 0 }, { us: 0; });
 		if({ us < 1000 }, {
-			return (us as String) . 'us';
+			return "{{us}}us";
 		});
 		if({ us < 1000000 }, {
 			local Int is ms: us / 1000;
 			local Int is tenths: (us % 1000) / 100;
-			return (ms as String) . '.' . (tenths as String) . 'ms';
+			return "{{ms}}.{{tenths}}ms";
 		});
 		local Int is secs: us / 1000000;
 		local Int is tenths: (us % 1000000) / 100000;
-		return (secs as String) . '.' . (tenths as String) . 's';
+		return "{{secs}}.{{tenths}}s";
 	}
 
 	local Function of String is statusReason(Int is code){
@@ -53,20 +53,16 @@ Class is SiteServer{
 	}
 
 	local Function is sendResponse(Socket is client, Int is status, String is contentType, Map of String to String is extraHeaders, String is body){
-		local String is hdr: 'HTTP/1.1 ' . (status as String) . ' ' . statusReason(code: status) . "\r\n"
-			. 'Content-Type: ' . contentType . "\r\n"
-			. 'Content-Length: ' . (body:byteLength() as String) . "\r\n"
-			. "Connection: close\r\n"
-			. "Server: SpecServ/0.1\r\n";
+		local String is hdr: "HTTP/1.1 {{status}} {{statusReason(code: status)}}\r\nContent-Type: {{contentType}}\r\nContent-Length: {{body:byteLength()}}\r\nConnection: close\r\nServer: SpecServ/0.1\r\n";
 		local Array of String is keys: extraHeaders:keys();
 		times(count: keys:length(), worker: local Function(Int is i){
 			local String is k: keys:get(index: i, default: '');
 			local String is kl: k:toLower();
 			if({ kl != 'content-type' && kl != 'content-length' && kl != 'connection' }, {
-				hdr: hdr . k . ': ' . extraHeaders:getString(key: k, default: '') . "\r\n";
+				hdr: "{{hdr}}{{k}}: {{extraHeaders:getString(key: k, default: '')}}\r\n";
 			});
 		});
-		hdr: hdr . "\r\n";
+		hdr: "{{hdr}}\r\n";
 		client:sendString(text: hdr, onError: local Function(SpecError is _e){});
 		if({ body:byteLength() > 0 }, {
 			client:sendString(text: body, onError: local Function(SpecError is _e){});
@@ -85,7 +81,7 @@ Class is SiteServer{
 		while({ root:endsWith(suffix: '/') && root:length() > 1 }, {
 			root: root:substring(start: 0, end: root:length() - 1);
 		});
-		if({ !rel:startsWith(prefix: '/') }, { rel: '/' . rel; });
+		if({ !rel:startsWith(prefix: '/') }, { rel: "/{{rel}}"; });
 		return root . rel;
 	}
 
@@ -135,17 +131,17 @@ Class is SiteServer{
 		if({ fsPath == '' }, {
 			sendResponse(client: client, status: 403, contentType: 'text/plain; charset=utf-8', extraHeaders: Map(), body: '403 Forbidden');
 			client:close();
-			emitLog(msg: ':' . (site:port as String) . ' ' . req:method . ' ' . req:path . ' -> 403 (' . formatDuration(elapsedNs: monotonicNs() - startNs) . ')');
+			emitLog(msg: ":{{site:port}} {{req:method}} {{req:path}} -> 403 ({{formatDuration(elapsedNs: monotonicNs() - startNs)}})");
 			return;
 		});
 
 		if({ !fileExists(path: fsPath) }, {
-			if({ fileExists(path: fsPath . '/index.html') }, {
-				fsPath: fsPath . '/index.html';
+			if({ fileExists(path: "{{fsPath}}/index.html") }, {
+				fsPath: "{{fsPath}}/index.html";
 			}, {
-				sendResponse(client: client, status: 404, contentType: 'text/html; charset=utf-8', extraHeaders: Map(), body: '<h1>404 Not Found</h1><p>' . req:path . '</p>');
+				sendResponse(client: client, status: 404, contentType: 'text/html; charset=utf-8', extraHeaders: Map(), body: "<h1>404 Not Found</h1><p>{{req:path}}</p>");
 				client:close();
-				emitLog(msg: ':' . (site:port as String) . ' ' . req:method . ' ' . req:path . ' -> 404 (' . formatDuration(elapsedNs: monotonicNs() - startNs) . ')');
+				emitLog(msg: ":{{site:port}} {{req:method}} {{req:path}} -> 404 ({{formatDuration(elapsedNs: monotonicNs() - startNs)}})");
 				return;
 			});
 		});
@@ -155,12 +151,12 @@ Class is SiteServer{
 			if({ !pr:ok }, {
 				sendResponse(client: client, status: pr:statusCode, contentType: 'text/plain; charset=utf-8', extraHeaders: Map(), body: pr:errorMessage);
 				client:close();
-				emitLog(msg: ':' . (site:port as String) . ' ' . req:method . ' ' . req:path . ' -> ' . (pr:statusCode as String) . ' (' . formatDuration(elapsedNs: monotonicNs() - startNs) . ')');
+				emitLog(msg: ":{{site:port}} {{req:method}} {{req:path}} -> {{pr:statusCode}} ({{formatDuration(elapsedNs: monotonicNs() - startNs)}})");
 				return;
 			});
 			sendResponse(client: client, status: pr:statusCode, contentType: pr:contentType, extraHeaders: pr:headers, body: pr:body);
 			client:close();
-			emitLog(msg: ':' . (site:port as String) . ' ' . req:method . ' ' . req:path . ' -> ' . (pr:statusCode as String) . ' (' . formatDuration(elapsedNs: monotonicNs() - startNs) . ')');
+			emitLog(msg: ":{{site:port}} {{req:method}} {{req:path}} -> {{pr:statusCode}} ({{formatDuration(elapsedNs: monotonicNs() - startNs)}})");
 			return;
 		});
 
@@ -168,14 +164,14 @@ Class is SiteServer{
 		local String is mime: MimeTypes():forPath(path: fsPath);
 		sendResponse(client: client, status: 200, contentType: mime, extraHeaders: Map(), body: content);
 		client:close();
-		emitLog(msg: ':' . (site:port as String) . ' ' . req:method . ' ' . req:path . ' -> 200 (' . formatDuration(elapsedNs: monotonicNs() - startNs) . ')');
+		emitLog(msg: ":{{site:port}} {{req:method}} {{req:path}} -> 200 ({{formatDuration(elapsedNs: monotonicNs() - startNs)}})");
 	}
 
 	Function is serveLoop(){
 		local Boolean is listenOk: true;
 		local Socket is listener: listen(host: '127.0.0.1', port: site:port, onError: local Function(SpecError of NetError is err){
 			listenOk: false;
-			emitLog(msg: 'Failed to bind :' . (site:port as String) . ': ' . err:description);
+			emitLog(msg: "Failed to bind :{{site:port}}: {{err:description}}");
 		});
 		if({ !listenOk || !listener:isOpen() }, {
 			running: false;
@@ -183,7 +179,7 @@ Class is SiteServer{
 		});
 
 		running: true;
-		emitLog(msg: 'Serving ' . site:directory . ' at http://localhost:' . (site:port as String));
+		emitLog(msg: "Serving {{site:directory}} at http://localhost:{{site:port}}");
 		while({ running }, {
 			local Boolean is stopped: stopSignal:tryReceive(default: false);
 			if({ stopped }, {
@@ -201,7 +197,7 @@ Class is SiteServer{
 			});
 		});
 		listener:close();
-		emitLog(msg: 'Stopped :' . (site:port as String));
+		emitLog(msg: "Stopped :{{site:port}}");
 	}
 
 	Function is requestStop(){

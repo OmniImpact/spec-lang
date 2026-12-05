@@ -24,8 +24,8 @@ Class is ServerControlClient{
 	## Locates the compiled `specserv` binary next to the current executable or under `bin/`.
 	Function of String is findSpecServBinary(){
 		local String is exeDirPath: exeDir();
-		if({ exeDirPath != '' && fileExists(path: exeDirPath . '/specserv') }, {
-			return exeDirPath . '/specserv';
+		if({ exeDirPath != '' && fileExists(path: "{{exeDirPath}}/specserv") }, {
+			return "{{exeDirPath}}/specserv";
 		});
 		if({ fileExists(path: 'bin/specserv') }, { return 'bin/specserv'; });
 		return 'specserv';
@@ -60,7 +60,7 @@ Class is ServerControlClient{
 			return '';
 		});
 		sock:setTimeout(timeoutMs: 500);
-		sock:sendString(text: cmd . "\n", onError: local Function(SpecError of NetError is _e){
+		sock:sendString(text: "{{cmd}}\n", onError: local Function(SpecError of NetError is _e){
 			ok: false;
 		});
 		local String is out: '';
@@ -92,13 +92,13 @@ Class is ServerControlClient{
 
 	## Formats the CPU, memory, and request-rate title banner for the log panel.
 	Function of String is formatStatsTitle(){
-		local String is cpuStr: (cpuTenthsPct / 10) as String . '.' . (cpuTenthsPct % 10) as String . '%';
-		local String is memStr: if({ memKb >= 1024 }, { ((memKb / 1024) as String) . ' MB' }, { (memKb as String) . ' KB' });
+		local String is cpuStr: "{{(cpuTenthsPct / 10) as String}}.{{(cpuTenthsPct % 10) as String}}%";
+		local String is memStr: if({ memKb >= 1024 }, { "{{memKb / 1024}} MB" }, { "{{memKb}} KB" });
 		local Int is hund: (reqLast60s * 100 + 30) / 60;
 		local Int is frac: hund % 100;
-		local String is fracStr: if({ frac < 10 }, { '0' . (frac as String) }, { frac as String });
-		local String is reqStr: ((hund / 100) as String) . '.' . fracStr . ' req/s (1m)';
-		return ' CPU ' . cpuStr . ' · Mem ' . memStr . ' · ' . reqStr . ' ';
+		local String is fracStr: if({ frac < 10 }, { "0{{frac}}" }, { frac as String });
+		local String is reqStr: "{{hund / 100}}.{{fracStr}} req/s (1m)";
+		return " CPU {{cpuStr}} · Mem {{memStr}} · {{reqStr}} ";
 	}
 
 	## Probes [port] for an already-running SpecServ instance, delivering initial log lines to [onLog].
@@ -199,7 +199,7 @@ Class is ServerControlClient{
 	Function of Boolean is pollLogs(Function is onLog){
 		local Boolean is anyNew: false;
 		if({ controlPort <= 0 }, { return false; });
-		local String is resp: sendControl(cmd: 'LOGS ' . (logCursor as String));
+		local String is resp: sendControl(cmd: "LOGS {{logCursor}}");
 		if({ resp == '' }, { return false; });
 		local Array of String is lines: resp:split(delimiter: "\n");
 		times(count: lines:length(), worker: local Function(Int is i){

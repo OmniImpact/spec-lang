@@ -26,7 +26,7 @@ Class of SuitView is DateTimeView{
 		local DateTime is minLim: currentDt:addDays(days: -45);
 		local DateTime is maxLim: currentDt:addDays(days: 45);
 		local TextEmitter is liveReadoutEm: TextEmitter(
-			initial: 'Selected: ' . currentDt:formatDate() . ' ' . currentDt:formatTime()
+			initial: "Selected: {{currentDt:formatDate()}} {{currentDt:formatTime()}}"
 		);
 
 		local DateDropdown is dateDrop: DateDropdown(
@@ -39,7 +39,7 @@ Class of SuitView is DateTimeView{
 			tooltip: 'Select a date',
 			onChange: local Function(DateTime is next){
 				currentDt: currentDt:withDate(year: next:getYear(), month: next:getMonth(), day: next:getDay());
-				liveReadoutEm:emit(value: 'Selected: ' . currentDt:formatDate() . ' ' . currentDt:formatTime());
+				liveReadoutEm:emit(value: "Selected: {{currentDt:formatDate()}} {{currentDt:formatTime()}}");
 			}
 		);
 
@@ -53,7 +53,7 @@ Class of SuitView is DateTimeView{
 			tooltip: 'Select a date (linear stepper)',
 			onChange: local Function(DateTime is next){
 				currentDt: currentDt:withDate(year: next:getYear(), month: next:getMonth(), day: next:getDay());
-				liveReadoutEm:emit(value: 'Selected: ' . currentDt:formatDate() . ' ' . currentDt:formatTime());
+				liveReadoutEm:emit(value: "Selected: {{currentDt:formatDate()}} {{currentDt:formatTime()}}");
 			}
 		);
 
@@ -64,7 +64,7 @@ Class of SuitView is DateTimeView{
 			tooltip: 'Select a 12-hour time',
 			onChange: local Function(DateTime is next){
 				currentDt: currentDt:withTime(hour: next:getHour(), minute: next:getMinute(), second: next:getSecond());
-				liveReadoutEm:emit(value: 'Selected: ' . currentDt:formatDate() . ' ' . currentDt:formatTime());
+				liveReadoutEm:emit(value: "Selected: {{currentDt:formatDate()}} {{currentDt:formatTime()}}");
 			}
 		);
 
@@ -75,15 +75,15 @@ Class of SuitView is DateTimeView{
 			tooltip: 'Select a 24-hour time with seconds',
 			onChange: local Function(DateTime is next){
 				currentDt: currentDt:withTime(hour: next:getHour(), minute: next:getMinute(), second: next:getSecond());
-				liveReadoutEm:emit(value: 'Selected: ' . currentDt:formatDate() . ' ' . currentDt:formatTime());
+				liveReadoutEm:emit(value: "Selected: {{currentDt:formatDate()}} {{currentDt:formatTime()}}");
 			}
 		);
 
-		local TextEmitter is calEm: TextEmitter(initial: 'DateSelector: ' . currentDt:formatDate());
-		local TextEmitter is freeCalEm: TextEmitter(initial: 'Unconstrained (±100y): ' . currentDt:formatDate());
-		local TextEmitter is linEm: TextEmitter(initial: 'Linear: ' . currentDt:formatDate());
-		local TextEmitter is t12Em: TextEmitter(initial: '12h: ' . currentDt:formatTime12(includeSeconds: false));
-		local TextEmitter is t24Em: TextEmitter(initial: '24h: ' . currentDt:formatTime());
+		local TextEmitter is calEm: TextEmitter(initial: "DateSelector: {{currentDt:formatDate()}}");
+		local TextEmitter is freeCalEm: TextEmitter(initial: "Unconstrained (±100y): {{currentDt:formatDate()}}");
+		local TextEmitter is linEm: TextEmitter(initial: "Linear: {{currentDt:formatDate()}}");
+		local TextEmitter is t12Em: TextEmitter(initial: "12h: {{currentDt:formatTime12(includeSeconds: false)}}");
+		local TextEmitter is t24Em: TextEmitter(initial: "24h: {{currentDt:formatTime()}}");
 
 		ScrollView(
 			child: Padding(
@@ -129,7 +129,7 @@ Class of SuitView is DateTimeView{
 												allowYearSelect: true,
 												tooltip: 'Inline calendar selector (click month or year to switch)',
 												onChange: local Function(DateTime is next){
-													calEm:emit(value: 'DateSelector: ' . next:formatDate());
+													calEm:emit(value: "DateSelector: {{next:formatDate()}}");
 													dateDrop:setValue(next: next);
 												}
 											)
@@ -150,7 +150,7 @@ Class of SuitView is DateTimeView{
 												allowYearSelect: true,
 												tooltip: 'Default ±100 year range (click month or year)',
 												onChange: local Function(DateTime is next){
-													freeCalEm:emit(value: 'Unconstrained (±100y): ' . next:formatDate());
+													freeCalEm:emit(value: "Unconstrained (±100y): {{next:formatDate()}}");
 												}
 											)
 										])
@@ -170,7 +170,7 @@ Class of SuitView is DateTimeView{
 												highlightFill: hlFill,
 												tooltip: 'Inline linear date stepper',
 												onChange: local Function(DateTime is next){
-													linEm:emit(value: 'Linear: ' . next:formatDate());
+													linEm:emit(value: "Linear: {{next:formatDate()}}");
 													linearDateDrop:setValue(next: next);
 												}
 											)
@@ -189,7 +189,7 @@ Class of SuitView is DateTimeView{
 												showSeconds: false,
 												tooltip: '12-hour time stepper',
 												onChange: local Function(DateTime is next){
-													t12Em:emit(value: '12h: ' . next:formatTime12(includeSeconds: false));
+													t12Em:emit(value: "12h: {{next:formatTime12(includeSeconds: false)}}");
 													timeDrop12:setValue(next: next);
 												}
 											)
@@ -208,7 +208,7 @@ Class of SuitView is DateTimeView{
 												showSeconds: true,
 												tooltip: '24-hour time stepper with seconds',
 												onChange: local Function(DateTime is next){
-													t24Em:emit(value: '24h: ' . next:formatTime());
+													t24Em:emit(value: "24h: {{next:formatTime()}}");
 													timeDrop24:setValue(next: next);
 												}
 											)

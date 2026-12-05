@@ -76,18 +76,18 @@ Class is BlackjackGame{
 		if({ pBj && dBj }, {
 			bankroll: bankroll + currentBet;
 			outcomeTitle: ' Push ';
-			outcomeMessage: "Both have Blackjack! Bet returned. Bankroll: $" . (bankroll as String);
+			outcomeMessage: "Both have Blackjack! Bet returned. Bankroll: ${{bankroll}}";
 			return;
 		});
 		if({ pBj }, {
 			local Int is winAmt: currentBet + (currentBet * 3) / 2;
 			bankroll: bankroll + winAmt;
 			outcomeTitle: ' Blackjack! ';
-			outcomeMessage: "Natural 21! You win 3:2 ($" . (((currentBet * 3) / 2) as String) . "). Bankroll: $" . (bankroll as String);
+			outcomeMessage: "Natural 21! You win 3:2 (${{(currentBet * 3) / 2}}). Bankroll: ${{bankroll}}";
 			return;
 		});
 		outcomeTitle: ' Dealer Blackjack ';
-		outcomeMessage: "Dealer has Blackjack. You lose $" . (currentBet as String) . ". Bankroll: $" . (bankroll as String);
+		outcomeMessage: "Dealer has Blackjack. You lose ${{currentBet}}. Bankroll: ${{bankroll}}";
 	}
 
 	Function is hit(){
@@ -96,7 +96,7 @@ Class is BlackjackGame{
 		if({ playerHand:isBust() }, {
 			phase: GamePhase:ROUND_OVER;
 			outcomeTitle: ' Bust! ';
-			outcomeMessage: "You busted with " . (playerHand:score() as String) . ". Lost $" . (currentBet as String) . ". Bankroll: $" . (bankroll as String);
+			outcomeMessage: "You busted with {{playerHand:score()}}. Lost ${{currentBet}}. Bankroll: ${{bankroll}}";
 		});
 	}
 
@@ -111,23 +111,23 @@ Class is BlackjackGame{
 		if({ dealerHand:isBust() }, {
 			bankroll: bankroll + (currentBet * 2);
 			outcomeTitle: ' You Win! ';
-			outcomeMessage: "Dealer busted (" . (dScore as String) . ")! You win $" . (currentBet as String) . ". Bankroll: $" . (bankroll as String);
+			outcomeMessage: "Dealer busted ({{dScore}})! You win ${{currentBet}}. Bankroll: ${{bankroll}}";
 			return;
 		});
 		if({ pScore > dScore }, {
 			bankroll: bankroll + (currentBet * 2);
 			outcomeTitle: ' You Win! ';
-			outcomeMessage: (pScore as String) . " beats dealer's " . (dScore as String) . "! Won $" . (currentBet as String) . ". Bankroll: $" . (bankroll as String);
+			outcomeMessage: "{{pScore}} beats dealer's {{dScore}}! Won ${{currentBet}}. Bankroll: ${{bankroll}}";
 			return;
 		});
 		if({ pScore == dScore }, {
 			bankroll: bankroll + currentBet;
 			outcomeTitle: ' Push ';
-			outcomeMessage: "Tied at " . (pScore as String) . ". Bet returned. Bankroll: $" . (bankroll as String);
+			outcomeMessage: "Tied at {{pScore}}. Bet returned. Bankroll: ${{bankroll}}";
 			return;
 		});
 		outcomeTitle: ' You Lose ';
-		outcomeMessage: "Dealer's " . (dScore as String) . " beats your " . (pScore as String) . ". Lost $" . (currentBet as String) . ". Bankroll: $" . (bankroll as String);
+		outcomeMessage: "Dealer's {{dScore}} beats your {{pScore}}. Lost ${{currentBet}}. Bankroll: ${{bankroll}}";
 	}
 
 	Function is doubleDown(){
@@ -138,7 +138,7 @@ Class is BlackjackGame{
 		if({ playerHand:isBust() }, {
 			phase: GamePhase:ROUND_OVER;
 			outcomeTitle: ' Bust! ';
-			outcomeMessage: "Doubled and busted with " . (playerHand:score() as String) . ". Lost $" . (currentBet as String) . ". Bankroll: $" . (bankroll as String);
+			outcomeMessage: "Doubled and busted with {{playerHand:score()}}. Lost ${{currentBet}}. Bankroll: ${{bankroll}}";
 			return;
 		});
 		stand();

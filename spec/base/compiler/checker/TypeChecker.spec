@@ -574,6 +574,8 @@ Class is TypeChecker{
 								Expression:ArrayLit: local Function([Expression] is segs){
 									local String is nsJoined: '';
 									local Array of String is bareNames: Array();
+									local Array of String is aliasKeys: Array();
+									local Array of String is aliasOrigs: Array();
 									times(count: segs:length(), worker: local Function(Int is si){
 										local Expression is seg: segs:get(index: si);
 										match(on: seg, when: [
@@ -584,6 +586,16 @@ Class is TypeChecker{
 											},
 											Expression:Ident: local Function(String is s){
 												bareNames:add(item: s);
+											},
+											Expression:Cast: local Function(Expression is ctarget, String is calias, [Expression] is _cargs){
+												match(on: ctarget, when: [
+													Expression:Ident: local Function(String is orig){
+														if({ orig != '' && calias != '' }, {
+															aliasKeys:add(item: calias);
+															aliasOrigs:add(item: orig);
+														});
+													}
+												], default: {});
 											},
 											Expression:UsingAs: local Function(String is className, [NamedArg] is args){
 												if({ seg:usingAsAlias == '' }, {
@@ -597,6 +609,16 @@ Class is TypeChecker{
 														Expression:Ident: local Function(String is gs){
 															bareNames:add(item: gs);
 														},
+														Expression:Cast: local Function(Expression is ctarget, String is calias, [Expression] is _cargs){
+															match(on: ctarget, when: [
+																Expression:Ident: local Function(String is orig){
+																	if({ orig != '' && calias != '' }, {
+																		aliasKeys:add(item: calias);
+																		aliasOrigs:add(item: orig);
+																	});
+																}
+															], default: {});
+														},
 														Expression:UsingAs: local Function(String is gclassName, [NamedArg] is gargs){
 															if({ gseg:usingAsAlias == '' }, {
 																bareNames:add(item: gclassName);
@@ -607,7 +629,7 @@ Class is TypeChecker{
 											}
 										], default: {});
 									});
-									if({ bareNames:length() == 0 && nsJoined != '' && :nsToClasses:has(key: nsJoined) }, {
+									if({ bareNames:length() == 0 && aliasKeys:length() == 0 && nsJoined != '' && :nsToClasses:has(key: nsJoined) }, {
 										local Array of String is pkgClasses: :nsToClasses:get(key: nsJoined, default: Array());
 										local String is selfNs: cls:namespaceJoined();
 										pkgClasses:each(action: local Function(String is pkgClsName){
@@ -623,6 +645,16 @@ Class is TypeChecker{
 												});
 											});
 										});
+									});
+									local Int is ai: 0;
+									while({ ai < aliasKeys:length() }, {
+										local String is ak: aliasKeys:get(index: ai);
+										local String is ao: aliasOrigs:get(index: ai);
+										local String is aqKey: if({ nsJoined != '' }, { nsJoined . ':' . ao }, { ao });
+										if({ !out:has(key: ak) }, {
+											out:set(key: ak, value: aqKey);
+										});
+										ai++;
 									});
 									local Int is bi: 0;
 									while({ bi < bareNames:length() }, {

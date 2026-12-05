@@ -61,7 +61,7 @@ Class is SpecServ{
 			pruneOldRequests(nowMs: nowMs);
 		});
 		if({ logFile != '' }, {
-			fileAppend(path: logFile, content: msg . "\n", onSuccess: local Function(Int is _n){}, onError: local Function(Any is _e){});
+			fileAppend(path: logFile, content: "{{msg}}\n", onSuccess: local Function(Int is _n){}, onError: local Function(Any is _e){});
 		});
 	}
 
@@ -84,7 +84,7 @@ Class is SpecServ{
 			local String is out: '';
 			local Int is i: cursor;
 			while({ i < total }, {
-				out: out . 'LOG ' . history:get(index: i, default: '') . "\n";
+				out: "{{out}}LOG {{history:get(index: i, default: '')}}\n";
 				i++;
 			});
 			local Int is nowMs: monotonicMs();
@@ -93,8 +93,8 @@ Class is SpecServ{
 			local Int is rssKb: currentMemoryKb();
 			if({ rssKb <= 0 }, { rssKb: peakMemoryKb(); });
 			local Int is reqCount: reqTimestamps:length();
-			out: out . 'STATS ' . (cpuTenths as String) . ' ' . (rssKb as String) . ' ' . (reqCount as String) . "\n";
-			out: out . 'END ' . (total as String) . "\n";
+			out: "{{out}}STATS {{cpuTenths}} {{rssKb}} {{reqCount}}\n";
+			out: "{{out}}END {{total}}\n";
 			client:sendString(text: out, onError: local Function(SpecError is _e){});
 		});
 		client:close();
@@ -139,7 +139,7 @@ Class is SpecServ{
 			local Boolean is ctrlOk: true;
 			controlListener: listen(host: '127.0.0.1', port: controlPort, onError: local Function(SpecError of NetError is err){
 				ctrlOk: false;
-				recordLog(history: history, logFile: logFile, msg: 'Control socket error: ' . err:description);
+				recordLog(history: history, logFile: logFile, msg: "Control socket error: {{err:description}}");
 			});
 			if({ ctrlOk && controlListener:isOpen() }, {
 				hasControl: true;
@@ -156,7 +156,7 @@ Class is SpecServ{
 					});
 				});
 
-				recordLog(history: history, logFile: logFile, msg: 'SpecServ running (' . (servers:length() as String) . ' site(s)). Press Ctrl-C to stop.');
+				recordLog(history: history, logFile: logFile, msg: "SpecServ running ({{servers:length()}} site(s)). Press Ctrl-C to stop.");
 				local Boolean is keepRunning: true;
 				while({ keepRunning }, {
 					times(count: servers:length(), worker: local Function(Int is i){

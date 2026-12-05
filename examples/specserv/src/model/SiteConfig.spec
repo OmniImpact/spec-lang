@@ -11,6 +11,6 @@ Class is SiteConfig{
 
 	Function of String is summary(){
 		local String is flag: if({ enabled }, { '[ON]' }, { '[OFF]' });
-		return flag . ' ' . name . ' (:' . (port as String) . ') -> ' . directory;
+		return "{{flag}} {{name}} (:{{port}}) -> {{directory}}";
 	}
 }

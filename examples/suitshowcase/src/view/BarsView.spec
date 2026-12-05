@@ -24,7 +24,8 @@ Class of SuitView is BarsView{
 					leftWidgets: Array([
 						Button(label: 'Run', compact: true, onClick: { statusEm:emit(value: 'Bar embedded Run clicked'); }),
 						Switch(checked: true, onChange: local Function(Boolean is next){
-							statusEm:emit(value: 'Bar embedded Switch: ' . Conditional:if({ next }, { 'ON' }, { 'OFF' }));
+							local String is state: Conditional:if({ next }, { 'ON' }, { 'OFF' });
+							statusEm:emit(value: "Bar embedded Switch: {{state}}");
 						})
 					]),
 					centerText: 'Build Target',
@@ -38,8 +39,14 @@ Class of SuitView is BarsView{
 		local MenuEntry is mbToggleA: MenuEntry(label: 'Show Grid', kind: MenuEntryKind:TOGGLE, checked: true, shortcut: 'Ctrl+G');
 		local MenuEntry is mbToggleB: MenuEntry(label: 'Snap to Guides', kind: MenuEntryKind:TOGGLE, checked: false, shortcut: 'Ctrl+S');
 		local MenuEntry is mbUndo: MenuEntry(label: 'Undo', shortcut: 'Ctrl+Z', onSelect: { statusEm:emit(value: 'MenuBar Action: Undo (Ctrl+Z)'); });
-		mbToggleA:onSelect: { statusEm:emit(value: 'MenuBar Toggle: Show Grid = ' . Conditional:if({ mbToggleA:checked }, { 'ON' }, { 'OFF' })); };
-		mbToggleB:onSelect: { statusEm:emit(value: 'MenuBar Toggle: Snap = ' . Conditional:if({ mbToggleB:checked }, { 'ON' }, { 'OFF' })); };
+		mbToggleA:onSelect: {
+			local String is state: Conditional:if({ mbToggleA:checked }, { 'ON' }, { 'OFF' });
+			statusEm:emit(value: "MenuBar Toggle: Show Grid = {{state}}");
+		};
+		mbToggleB:onSelect: {
+			local String is state: Conditional:if({ mbToggleB:checked }, { 'ON' }, { 'OFF' });
+			statusEm:emit(value: "MenuBar Toggle: Snap = {{state}}");
+		};
 		local MenuEntry is mbRad1: MenuEntry(label: '100% Zoom', kind: MenuEntryKind:RADIO, checked: true);
 		local MenuEntry is mbRad2: MenuEntry(label: '150% Zoom', kind: MenuEntryKind:RADIO, checked: false);
 		mbRad1:onSelect: { statusEm:emit(value: 'MenuBar Radio: 100% Zoom'); };
@@ -106,7 +113,7 @@ Class of SuitView is BarsView{
 				TabBar(
 					tabs: Array(['Files', 'Search', 'Git', 'Debug', 'Extensions']),
 					selectedIndex: 0,
-					onSelect: local Function(Int is idx){ statusEm:emit(value: 'Standalone TabBar: Tab ' . (idx as String)); }
+					onSelect: local Function(Int is idx){ statusEm:emit(value: "Standalone TabBar: Tab {{idx}}"); }
 				),
 				Label(text: 'Standalone TabBar with Overflow Scroll & Menu', bold: true),
 				Panel(
@@ -114,7 +121,7 @@ Class of SuitView is BarsView{
 					child: TabBar(
 						tabs: Array(['Overview', 'Metrics', 'Logs', 'Traces', 'Profiles', 'Alerts', 'Settings', 'Audit']),
 						selectedIndex: 0,
-						onSelect: local Function(Int is idx){ statusEm:emit(value: 'Overflow TabBar: Tab ' . (idx as String)); }
+						onSelect: local Function(Int is idx){ statusEm:emit(value: "Overflow TabBar: Tab {{idx}}"); }
 					)
 				),
 				Label(text: 'Dropdowns & Menus', bold: true),
@@ -122,10 +129,10 @@ Class of SuitView is BarsView{
 					gapPt: 8.0,
 					children: Array([
 						MenuDropdown(title: 'File', items: Array(['New', 'Open', 'Save', 'Export']), onSelect: local Function(Int is idx){
-							statusEm:emit(value: 'File menu item #' . (idx as String));
+							statusEm:emit(value: "File menu item #{{idx}}");
 						}),
 						SelectDropdown(options: Array(['Default', 'Compact', 'Comfortable']), selectedIndex: 0, onSelect: local Function(Int is idx){
-							statusEm:emit(value: 'Density: #' . (idx as String));
+							statusEm:emit(value: "Density: #{{idx}}");
 						})
 					])
 				)

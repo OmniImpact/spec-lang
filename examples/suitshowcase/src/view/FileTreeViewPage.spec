@@ -22,7 +22,7 @@ Class of SuitView is FileTreeViewPage{
 				statusEm:emit(value: Conditional:if({ isDir }, { 'Dir: ' }, { 'File: ' }) . path);
 			},
 			onOpenFile: local Function(String is path){
-				statusEm:emit(value: 'Opened file: ' . path);
+				statusEm:emit(value: "Opened file: {{path}}");
 			}
 		);
 

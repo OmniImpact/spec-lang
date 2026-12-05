@@ -36,7 +36,7 @@ Class of SuitView is AboutDialogView{
 							)
 						),
 						Center(
-							child: Label(text: ShowcaseStrings:APP_TITLE . ' ' . ShowcaseStrings:APP_VERSION, sizeMultiplier: ShowcaseNumerics:ABOUT_TITLE_MULT, bold: true)
+							child: Label(text: "{{ShowcaseStrings:APP_TITLE}} {{ShowcaseStrings:APP_VERSION}}", sizeMultiplier: ShowcaseNumerics:ABOUT_TITLE_MULT, bold: true)
 						),
 						Center(
 							child: Label(

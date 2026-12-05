@@ -14,7 +14,7 @@ Class is DocTreeBuilder{
 
 	local Function of String is relativeToRoot(String is rootDir, String is fullPath){
 		if({ rootDir == '' }, { return fullPath; });
-		local String is prefix: rootDir . '/';
+		local String is prefix: "{{rootDir}}/";
 		if({ fullPath:sStartsWith(prefix: prefix) }, {
 			return fullPath:sliceRunes(start: prefix:runeCount(), end: fullPath:runeCount());
 		});
@@ -61,7 +61,7 @@ Class is DocTreeBuilder{
 				local String is lbl: mdNodeLabel(filesByPath: filesByPath, filePath: gp, fallback: relName);
 				if({ !filtering || matchesQuery(haystack: lbl, lowQuery: lowQ) || matchesQuery(haystack: relName, lowQuery: lowQ) }, {
 					guideChildren:add(item: TreeNode(
-						id: 'md:' . gp,
+						id: "md:{{gp}}",
 						label: lbl,
 						iconSvg: docSvg
 					));
@@ -71,7 +71,7 @@ Class is DocTreeBuilder{
 			if({ guideChildren:length() > 0 }, {
 				roots:add(item: TreeNode(
 					id: 'group:guides',
-					label: 'Linked Guides (' . (guideChildren:length() as String) . ')',
+					label: "Linked Guides ({{guideChildren:length()}})",
 					expandable: true,
 					expanded: true,
 					loaded: true,
@@ -92,7 +92,7 @@ Class is DocTreeBuilder{
 				local String is rLbl: mdNodeLabel(filesByPath: filesByPath, filePath: pkg:readmePath, fallback: 'README.md');
 				if({ !filtering || pkgMatch || matchesQuery(haystack: rLbl, lowQuery: lowQ) }, {
 					children:add(item: TreeNode(
-						id: 'md:' . pkg:readmePath,
+						id: "md:{{pkg:readmePath}}",
 						label: rLbl,
 						iconSvg: docSvg
 					));
@@ -102,7 +102,7 @@ Class is DocTreeBuilder{
 				local String is dLbl: mdNodeLabel(filesByPath: filesByPath, filePath: pkg:docsPath, fallback: 'DOCS.md');
 				if({ !filtering || pkgMatch || matchesQuery(haystack: dLbl, lowQuery: lowQ) }, {
 					children:add(item: TreeNode(
-						id: 'md:' . pkg:docsPath,
+						id: "md:{{pkg:docsPath}}",
 						label: dLbl,
 						iconSvg: docSvg
 					));
@@ -125,7 +125,7 @@ Class is DocTreeBuilder{
 								if({ sym:kind == 'method' }, { SearchHitKind:METHOD }, { SearchHitKind:FIELD })
 							});
 							symChildren:add(item: TreeNode(
-								id: 'spec:' . sp,
+								id: "spec:{{sp}}",
 								label: sym:name,
 								iconSvg: icons:iconForKind(kind: sk)
 							));
@@ -136,7 +136,7 @@ Class is DocTreeBuilder{
 
 				if({ fileMatch || symChildren:length() > 0 }, {
 					children:add(item: TreeNode(
-						id: 'spec:' . sp,
+						id: "spec:{{sp}}",
 						label: clsLabel,
 						iconSvg: clsSvg,
 						expandable: symChildren:length() > 0,
@@ -150,7 +150,7 @@ Class is DocTreeBuilder{
 
 			if({ !filtering || pkgMatch || children:length() > 0 }, {
 				pkgNodes:add(item: TreeNode(
-					id: 'pkg:' . pkgName,
+					id: "pkg:{{pkgName}}",
 					label: pkgName,
 					iconSvg: pkgSvg,
 					expandable: children:length() > 0,
@@ -165,7 +165,7 @@ Class is DocTreeBuilder{
 		if({ pkgNodes:length() > 0 }, {
 			roots:add(item: TreeNode(
 				id: 'group:packages',
-				label: 'Packages (' . (pkgNodes:length() as String) . ')',
+				label: "Packages ({{pkgNodes:length()}})",
 				expandable: true,
 				expanded: true,
 				loaded: true,

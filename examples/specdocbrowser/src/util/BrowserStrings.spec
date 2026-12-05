@@ -40,16 +40,16 @@ Class is BrowserStrings{
 	## Builds the initial welcome Markdown document shown before a project is opened.
 	held Function of String is welcomeMarkdown(){
 		local String is lf: String:fromCodePoint(code: 10);
-		return '# SpecDocBrowser' . lf . lf . 'Use **File -> Open Project** to select a Spec project or package directory.' . lf . lf . '> Tip: Try opening `spec/` to index all `.spec` docblocks, `README.md` overviews, `DOCS.md` anchors, and linked guides.';
+		return "# SpecDocBrowser{{lf}}{{lf}}Use **File -> Open Project** to select a Spec project or package directory.{{lf}}{{lf}}> Tip: Try opening `spec/` to index all `.spec` docblocks, `README.md` overviews, `DOCS.md` anchors, and linked guides.";
 	}
 
 	## Formats the compact index summary shown in the top navigation bar.
 	held Function of String is formatIndexSummary(Int is packages, Int is specs, Int is symbols){
-		return (packages as String) . ' pkgs · ' . (specs as String) . ' specs · ' . (symbols as String) . ' syms';
+		return "{{packages}} pkgs · {{specs}} specs · {{symbols}} syms";
 	}
 
 	## Formats the Search Results tab header label.
 	held Function of String is formatSearchTabHeader(String is query, Int is count){
-		return 'Search Results: "' . query . '" (' . (count as String) . ')';
+		return "Search Results: \"{{query}}\" ({{count}})";
 	}
 }

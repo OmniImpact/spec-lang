@@ -37,9 +37,7 @@ Class of BaseViewModel is AboutViewModel{
 		local Int is memMb: memKb / 1024;
 		local Int is memTenths: ((memKb % 1024) * 10) / 1024;
 		processStatsText:emit(
-			value: 'PID ' . (pid as String)
-				. '  |  CPU ' . (cpuMs as String) . ' ms (' . (cpuPct as String) . '%)'
-				. '  |  Mem ' . (memMb as String) . '.' . (memTenths as String) . ' MB'
+			value: "PID {{pid}}  |  CPU {{cpuMs}} ms ({{cpuPct}}%)  |  Mem {{memMb}}.{{memTenths}} MB"
 		);
 	}
 

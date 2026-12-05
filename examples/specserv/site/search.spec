@@ -50,7 +50,7 @@ Class of SpecServePage is SearchPage{
 			times(count: entries:length(), worker: local Function(Int is i){
 				local String is fname: entries:get(index: i, default: '');
 				if({ fname:toLower():endsWith(suffix: '.html') }, {
-					local String is fullPath: docRoot . '/' . fname;
+					local String is fullPath: "{{docRoot}}/{{fname}}";
 					local String is html: fileRead(path: fullPath, onSuccess: local Function(String is _s){}, onError: local Function(Any is _e){}, default: '');
 					local XmlNode is doc: xml:parseHtml(input: html);
 					local String is title: doc:firstByTag(tagName: 'title'):visibleText():trim();
@@ -62,11 +62,7 @@ Class of SpecServePage is SearchPage{
 					if({ pos >= 0 }, {
 						matchCount++;
 						local String is snippet: makeSnippet(text: visible, matchPos: pos, qLen: query:length());
-						cards: cards . '<div class="card">'
-							. '<h3><a href="/' . escapeHtml(s: fname) . '">' . escapeHtml(s: title) . '</a>'
-							. '<span class="badge">' . escapeHtml(s: fname) . '</span></h3>'
-							. '<p class="snippet">' . escapeHtml(s: snippet) . '</p>'
-							. '</div>';
+						cards: "{{cards}}<div class=\"card\"><h3><a href=\"/{{escapeHtml(s: fname)}}\">{{escapeHtml(s: title)}}</a><span class=\"badge\">{{escapeHtml(s: fname)}}</span></h3><p class=\"snippet\">{{escapeHtml(s: snippet)}}</p></div>";
 					});
 				});
 			});
@@ -76,33 +72,13 @@ Class of SpecServePage is SearchPage{
 		local String is summary: if({ query == '' }, {
 			'<p>Enter a search term above to search all HTML documentation pages.</p>'
 		}, {
-			'<p>Found <strong>' . (matchCount as String) . '</strong> page(s) matching <code>' . safeQ . '</code>.</p>'
+			"<p>Found <strong>{{matchCount}}</strong> page(s) matching <code>{{safeQ}}</code>.</p>"
 		});
 		if({ query != '' && matchCount == 0 }, {
-			cards: '<div class="card"><p>No HTML pages matched <code>' . safeQ . '</code>. Try searching for <em>ARC</em>, <em>match</em>, <em>ThreadScope</em>, or <em>Xml</em>.</p></div>';
+			cards: "<div class=\"card\"><p>No HTML pages matched <code>{{safeQ}}</code>. Try searching for <em>ARC</em>, <em>match</em>, <em>ThreadScope</em>, or <em>Xml</em>.</p></div>";
 		});
 
-		resultHtml: '<!DOCTYPE html>'
-			. '<html lang="en"><head><meta charset="utf-8" />'
-			. '<title>Search: ' . safeQ . ' - Spec Docs</title>'
-			. '<link rel="stylesheet" href="/styles.css" /></head><body>'
-			. '<header>'
-			. '<a class="brand" href="/index.html"><img src="/logo.svg" alt="Spec logo" /><span>Spec Docs</span></a>'
-			. '<nav>'
-			. '<a href="/index.html">Overview</a>'
-			. '<a href="/syntax.html">Syntax</a>'
-			. '<a href="/keywords.html">Keywords</a>'
-			. '<a href="/stdlib.html">Standard Library</a>'
-			. '<a href="/notes.txt">Notes</a>'
-			. '<form class="search-form" action="/search.spec" method="get">'
-			. '<input type="text" name="q" value="' . safeQ . '" placeholder="Search docs (/)..." />'
-			. '<button type="submit">Search</button>'
-			. '</form></nav></header>'
-			. '<main><h1>Documentation Search</h1>'
-			. summary
-			. cards
-			. '</main><footer>Served by SpecServ · Dynamic SpecServePage powered by base:data:Xml</footer>'
-			. '<script src="/app.js"></script></body></html>';
+		resultHtml: "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\" /><title>Search: {{safeQ}} - Spec Docs</title><link rel=\"stylesheet\" href=\"/styles.css\" /></head><body><header><a class=\"brand\" href=\"/index.html\"><img src=\"/logo.svg\" alt=\"Spec logo\" /><span>Spec Docs</span></a><nav><a href=\"/index.html\">Overview</a><a href=\"/syntax.html\">Syntax</a><a href=\"/keywords.html\">Keywords</a><a href=\"/stdlib.html\">Standard Library</a><a href=\"/notes.txt\">Notes</a><form class=\"search-form\" action=\"/search.spec\" method=\"get\"><input type=\"text\" name=\"q\" value=\"{{safeQ}}\" placeholder=\"Search docs (/)...\" /><button type=\"submit\">Search</button></form></nav></header><main><h1>Documentation Search</h1>{{summary}}{{cards}}</main><footer>Served by SpecServ · Dynamic SpecServePage powered by base:data:Xml</footer><script src=\"/app.js\"></script></body></html>";
 	}
 
 	replace Function of Int is statusCode(){ 200 }

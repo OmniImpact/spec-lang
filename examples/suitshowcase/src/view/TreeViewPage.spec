@@ -67,10 +67,10 @@ Class of SuitView is TreeViewPage{
 							minWidthPt: 340.0,
 							heightPt: 250.0,
 							onSelect: local Function(TreeNode is n){
-								statusEm:emit(value: 'Selected: ' . n:label . ' (' . n:id . ')');
+								statusEm:emit(value: "Selected: {{n:label}} ({{n:id}})");
 							},
 							onActivate: local Function(TreeNode is n){
-								statusEm:emit(value: 'Activated: ' . n:label);
+								statusEm:emit(value: "Activated: {{n:label}}");
 							},
 							onToggle: local Function(TreeNode is n){
 								Conditional:if({ n:id == 'lazy' && n:expanded && !n:loaded }, {

@@ -24,7 +24,7 @@ Class is Shape3DViewModel{
 	local Int is frameCount: 0;
 	local Float is emaFps: 0.0;
 
-	Function of String is versionLabel(){ model:appName . ' v' . model:version }
+	Function of String is versionLabel(){ "{{model:appName}} v{{model:version}}" }
 
 	Function is setTargetFps(Int is fps){
 		targetFps:emit(value: fps);

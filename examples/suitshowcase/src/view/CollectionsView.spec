@@ -44,13 +44,14 @@ Class of SuitView is CollectionsView{
 			minWidthPt: 420.0,
 			heightPt: 170.0,
 			onSelect: local Function(Int is idx){
-				tableStatusEm:emit(value: 'Selected row #' . idx);
+				tableStatusEm:emit(value: "Selected row #{{idx}}");
 			},
 			onDoubleClick: local Function(Int is idx){
-				tableStatusEm:emit(value: 'Double-clicked row #' . idx);
+				tableStatusEm:emit(value: "Double-clicked row #{{idx}}");
 			},
 			onSort: local Function(Int is colIdx, Boolean is asc){
-				tableStatusEm:emit(value: 'Sorted col #' . colIdx . Conditional:if({ asc }, { ' (ASC)' }, { ' (DESC)' }));
+				local String is dir: Conditional:if({ asc }, { 'ASC' }, { 'DESC' });
+				tableStatusEm:emit(value: "Sorted col #{{colIdx}} ({{dir}})");
 			}
 		);
 
@@ -60,7 +61,8 @@ Class of SuitView is CollectionsView{
 			sw:onChange: local Function(Boolean is next){
 				local Int is curRow: tbl:rowOfWidget(widget: sw);
 				tbl:setCellSortNumForWidget(widget: sw, col: 3, num: Conditional:if({ next }, { 1 }, { 0 }));
-				tableStatusEm:emit(value: 'Row #' . curRow . ' switch: ' . Conditional:if({ next }, { 'ON' }, { 'OFF' }));
+				local String is state: Conditional:if({ next }, { 'ON' }, { 'OFF' });
+				tableStatusEm:emit(value: "Row #{{curRow}} switch: {{state}}");
 			};
 			tbl:setCellWidget(
 				row: r,
@@ -94,7 +96,7 @@ Class of SuitView is CollectionsView{
 											minWidthPt: 190.0,
 											heightPt: 140.0,
 											onSelect: local Function(Int is idx){
-												listStatusEm:emit(value: 'Selected list item #' . idx . ': ' . baseItems:get(index: idx));
+												listStatusEm:emit(value: "Selected list item #{{idx}}: {{baseItems:get(index: idx)}}");
 											}
 										)
 									])
@@ -117,10 +119,10 @@ Class of SuitView is CollectionsView{
 											minWidthPt: 200.0,
 											heightPt: 140.0,
 											onSelect: local Function(Int is idx){
-												listStatusEm:emit(value: 'Reorderable item selected: #' . idx);
+												listStatusEm:emit(value: "Reorderable item selected: #{{idx}}");
 											},
 											onReorder: local Function(Int is fromIdx, Int is toIdx){
-												listStatusEm:emit(value: 'Reordered item ' . fromIdx . ' -> ' . toIdx);
+												listStatusEm:emit(value: "Reordered item {{fromIdx}} -> {{toIdx}}");
 											}
 										)
 									])

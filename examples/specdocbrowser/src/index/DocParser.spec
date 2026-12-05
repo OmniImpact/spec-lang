@@ -51,7 +51,7 @@ Class is DocParser{
 						local String is h: t:sliceRunes(start: prefix:runeCount(), end: t:runeCount()):trim();
 						h: h:sReplaceAll(search: '`', replacement: ''):sReplaceAll(search: '**', replacement: ''):sReplaceAll(search: '__', replacement: ''):trim();
 						if({ h != '' }, {
-							out:add(item: (lvl as String) . ':' . h);
+							out:add(item: "{{lvl}}:{{h}}");
 						});
 					});
 				});
@@ -69,25 +69,25 @@ Class is DocParser{
 			if({ colonIdx > 0 }, {
 				local String is pname: rest:sliceRunes(start: 0, end: colonIdx):trim();
 				local String is pdesc: rest:sliceRunes(start: colonIdx + 1, end: rest:runeCount()):trim();
-				return '- **Param** `' . pname . '`: ' . pdesc;
+				return "- **Param** `{{pname}}`: {{pdesc}}";
 			});
-			return '- **Param**: ' . rest;
+			return "- **Param**: {{rest}}";
 		});
 		if({ t:sStartsWith(prefix: '@return:') || t:sStartsWith(prefix: '@return ') }, {
 			local String is rest: t:sliceRunes(start: 8, end: t:runeCount()):trim();
-			return '- **Returns**: ' . rest;
+			return "- **Returns**: {{rest}}";
 		});
 		if({ t:sStartsWith(prefix: '@fallback:') || t:sStartsWith(prefix: '@fallback ') }, {
 			local String is rest: t:sliceRunes(start: 10, end: t:runeCount()):trim();
-			return '- **Fallback**: ' . rest;
+			return "- **Fallback**: {{rest}}";
 		});
 		if({ t:sStartsWith(prefix: '@notice:') || t:sStartsWith(prefix: '@notice ') }, {
 			local String is rest: t:sliceRunes(start: 8, end: t:runeCount()):trim();
-			return '> **Note**: ' . rest;
+			return "> **Note**: {{rest}}";
 		});
 		if({ t:sStartsWith(prefix: '@see ') }, {
 			local String is rest: t:sliceRunes(start: 5, end: t:runeCount()):trim();
-			return '- **See**: `' . rest . '`';
+			return "- **See**: `{{rest}}`";
 		});
 		if({ t:sStartsWith(prefix: '@example:') || t == '@example' }, {
 			return '**Example:**';
@@ -309,7 +309,7 @@ Class is DocParser{
 						local String is clsName: extractNameAfterIs(trimmed: trimmed, stopChars: '{ (');
 						if({ clsName != '' }, {
 							currentClass: clsName;
-							local String is qName: if({ pkgName != '' }, { pkgName . ':' . clsName }, { clsName });
+							local String is qName: if({ pkgName != '' }, { "{{pkgName}}:{{clsName}}" }, { clsName });
 							local String is clsDoc: pendingDoc;
 							if({ clsDoc == '' && summary != '' }, { clsDoc: summary; });
 							if({ summary == '' && clsDoc != '' }, { summary: clsDoc; });
@@ -329,7 +329,7 @@ Class is DocParser{
 						if({ isFn && trimmed:sContains(needle: ' is ') }, {
 							local String is fnName: extractNameAfterIs(trimmed: trimmed, stopChars: '( ');
 							if({ fnName != '' }, {
-								local String is qName: if({ pkgName != '' }, { pkgName . ':' . currentClass . ':' . fnName }, { currentClass . ':' . fnName });
+								local String is qName: if({ pkgName != '' }, { "{{pkgName}}:{{currentClass}}:{{fnName}}" }, { "{{currentClass}}:{{fnName}}" });
 								local String is sig: cleanSignature(trimmed: trimmed);
 								symbols:add(item: DocSymbol(
 									kind: 'method',
@@ -346,7 +346,7 @@ Class is DocParser{
 							if({ !isLocal && pendingDoc != '' && trimmed:sContains(needle: ' is ') && trimmed:sEndsWith(suffix: ';') && !trimmed:sContains(needle: '(') }, {
 								local String is fldName: extractNameAfterIs(trimmed: trimmed, stopChars: ':; ');
 								if({ fldName != '' }, {
-									local String is qName: if({ pkgName != '' }, { pkgName . ':' . currentClass . ':' . fldName }, { currentClass . ':' . fldName });
+									local String is qName: if({ pkgName != '' }, { "{{pkgName}}:{{currentClass}}:{{fldName}}" }, { "{{currentClass}}:{{fldName}}" });
 									symbols:add(item: DocSymbol(
 										kind: 'field',
 										name: fldName,

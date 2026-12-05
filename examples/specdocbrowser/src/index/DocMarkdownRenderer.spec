@@ -12,7 +12,7 @@ Class is DocMarkdownRenderer{
 
 	local Function of String is relativeToRoot(String is rootDir, String is fullPath){
 		if({ rootDir == '' }, { return fullPath; });
-		local String is prefix: rootDir . '/';
+		local String is prefix: "{{rootDir}}/";
 		if({ fullPath:sStartsWith(prefix: prefix) }, {
 			return fullPath:sliceRunes(start: prefix:runeCount(), end: fullPath:runeCount());
 		});
@@ -71,12 +71,12 @@ Class is DocMarkdownRenderer{
 			local String is token: docText:sliceRunes(start: lb + 1, end: rb):trim();
 			if({ !alreadyLink && token != '' }, {
 				if({ sigTag != '' && hasParamName(paramNames: paramNames, name: token) }, {
-					out: out . docText:sliceRunes(start: pos, end: lb) . '[' . token . '](#@arg:' . sigTag . ':' . token . ')';
+					out: "{{out}}{{docText:sliceRunes(start: pos, end: lb)}}[{{token}}](#@arg:{{sigTag}}:{{token}})";
 					pos: rb + 1;
 				}, {
 					if({ specPathBySymbol:has(key: token) }, {
 						local String is targetPath: specPathBySymbol:getString(key: token, default: '');
-						out: out . docText:sliceRunes(start: pos, end: lb) . '[' . token . '](' . targetPath . ')';
+						out: "{{out}}{{docText:sliceRunes(start: pos, end: lb)}}[{{token}}]({{targetPath}})";
 						pos: rb + 1;
 					}, {
 						out: out . docText:sliceRunes(start: pos, end: rb + 1);
@@ -100,26 +100,26 @@ Class is DocMarkdownRenderer{
 	){
 		local String is lf: String:fromCodePoint(code: 10);
 		if({ !packagesByName:has(key: pkgName) }, {
-			return '# Package Not Found' . lf . lf . '`' . pkgName . '`';
+			return "# Package Not Found{{lf}}{{lf}}`{{pkgName}}`";
 		});
 		local DocPackage is pkg: packagesByName:get(key: pkgName, default: DocPackage());
 		local String is out: '';
 		if({ pkg:readmePath != '' && fileExists(path: pkg:readmePath) }, {
 			out: fileRead(path: pkg:readmePath, default: '', onSuccess: {}, onError: {});
 		}, {
-			out: '# `' . pkgName . '`';
+			out: "# `{{pkgName}}`";
 		});
 
 		if({ pkg:specFiles:length() > 0 }, {
-			out: out . lf . lf . '---' . lf . lf . '## Indexed `.spec` Types' . lf;
+			out: "{{out}}{{lf}}{{lf}}---{{lf}}{{lf}}## Indexed `.spec` Types{{lf}}";
 			local Int is si: 0;
 			while({ si < pkg:specFiles:length() }, {
 				local String is sp: pkg:specFiles:get(index: si);
 				local DocFileEntry is fe: filesByPath:get(key: sp, default: DocFileEntry());
 				local String is title: stem(path: sp);
 				local String is relTarget: basename(path: sp);
-				local String is desc: if({ fe:summary != '' }, { ' — ' . fe:summary }, { '' });
-				out: out . lf . '- [' . title . '](' . relTarget . ')' . desc;
+				local String is desc: if({ fe:summary != '' }, { " — {{fe:summary}}" }, { '' });
+				out: "{{out}}{{lf}}- [{{title}}]({{relTarget}}){{desc}}";
 				si: si + 1;
 			});
 		});
@@ -137,9 +137,9 @@ Class is DocMarkdownRenderer{
 	){
 		local String is lf: String:fromCodePoint(code: 10);
 		local String is title: stem(path: filePath);
-		local String is out: '<!-- @icon class -->' . lf . '# `' . title . '`';
+		local String is out: "<!-- @icon class -->{{lf}}# `{{title}}`";
 		if({ fe:packageName != '' }, {
-			out: out . lf . lf . '> Package: `' . fe:packageName . '` · Source: `' . relativeToRoot(rootDir: rootDir, fullPath: filePath) . '`';
+			out: "{{out}}{{lf}}{{lf}}> Package: `{{fe:packageName}}` · Source: `{{relativeToRoot(rootDir: rootDir, fullPath: filePath)}}`";
 		});
 		if({ fe:summary != '' }, {
 			out: out . lf . lf . resolveSpecDocCrossRefs(specPathBySymbol: specPathBySymbol, docText: fe:summary, paramNames: Array(), sigTag: '');
@@ -157,15 +157,15 @@ Class is DocMarkdownRenderer{
 		});
 
 		if({ fe:symbols:length() == 0 }, {
-			out: out . lf . lf . 'No public symbols indexed in this file.';
+			out: "{{out}}{{lf}}{{lf}}No public symbols indexed in this file.";
 			return out;
 		});
 
-		out: out . lf . lf . '---';
+		out: "{{out}}{{lf}}{{lf}}---";
 		local Int is i: 0;
 		while({ i < fe:symbols:length() }, {
 			local DocSymbol is sym: fe:symbols:get(index: i);
-			local String is clsAndMem: title . ':' . sym:name;
+			local String is clsAndMem: "{{title}}:{{sym:name}}";
 
 			local String is beforeText: lookupAnchor(
 				anchors: bef,
@@ -177,10 +177,10 @@ Class is DocMarkdownRenderer{
 				out: out . lf . lf . beforeText;
 			});
 
-			local String is sigTag: 'L' . (sym:lineNumber as String);
-			out: out . lf . lf . '<!-- @icon ' . sym:kind . ' -->' . lf . '### `' . sym:name . '`';
+			local String is sigTag: "L{{sym:lineNumber}}";
+			out: "{{out}}{{lf}}{{lf}}<!-- @icon {{sym:kind}} -->{{lf}}### `{{sym:name}}`";
 			if({ sym:signature != '' }, {
-				out: out . lf . lf . '<!-- @sig ' . sigTag . ' -->' . lf . '```spec' . lf . sym:signature . lf . '```';
+				out: "{{out}}{{lf}}{{lf}}<!-- @sig {{sigTag}} -->{{lf}}```spec{{lf}}{{sym:signature}}{{lf}}```";
 			});
 			if({ sym:docComment != '' }, {
 				out: out . lf . lf . resolveSpecDocCrossRefs(specPathBySymbol: specPathBySymbol, docText: sym:docComment, paramNames: sym:paramNames, sigTag: sigTag);
