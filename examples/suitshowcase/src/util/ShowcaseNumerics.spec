@@ -1,5 +1,5 @@
 #! Package suitshowcase:util
-#! Shared numeric layout, window, and control constants for Suit2 Showcase.
+#! Shared numeric layout, window, and control constants for Suit Showcase.
 
 Class is ShowcaseNumerics{
 	replace [String] is namespace: ['suitshowcase', 'util'];

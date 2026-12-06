@@ -321,7 +321,7 @@ Class of Node is TextView{
 	}
 
 	local Function is syncFabricTheme(Theme is theme){
-		:syntaxThemeCache: SyntaxTheme:fromSuit2Theme(t: theme);
+		:syntaxThemeCache: SyntaxTheme:fromSuitTheme(t: theme);
 		if({ !:hasCustomGutterMaterial }, {
 			:gutterMaterial:setAnchor(anchor: theme:surface);
 		});

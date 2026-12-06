@@ -1,5 +1,5 @@
 #! Package base:wardrobe
-#! File-browser tree widget ported from `base:wardrobe:file:FileTree` onto [suit2],
+#! File-browser tree widget ported from `base:wardrobe:file:FileTree` onto [suit],
 #! combining a top pinned-locations [SelectDropdown] ([FilePinnedLocations]),
 #! lazy directory loading, dirty-file markers (`•`), and [refreshOpenNodes].
 

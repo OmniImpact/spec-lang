@@ -12,11 +12,12 @@ Spec bootstraps from `bootstrap/spec.ll` and `bootstrap/spec_runtime.c` using `c
 
 - **Compiler & linker**: `clang` (with standard C library headers, `pthreads`, `libm`, `libdl`)
 - **Shell & file comparison**: `bash`, `cmp` or `diff` (`diffutils`), `coreutils`
+- **GUI font rendering (optional at compile time)**: `libstb-dev` (`<stb/stb_truetype.h>`) — required by `base:sys:Font` and `base:suit` for text rendering
 - **Linker flags used by Spec** (`bootstrap.sh` & `bin/spec`): `-pthread -lm -ldl -no-pie`
 
 Example (Debian / Ubuntu):
 ```bash
-sudo apt-get update && sudo apt-get install -y clang diffutils
+sudo apt-get update && sudo apt-get install -y clang diffutils libstb-dev
 CLANG=clang ./bootstrap.sh
 ```
 

@@ -48,6 +48,7 @@ Class is BrowserStrings{
 	held String is MENU_THEME: 'Theme';
 	held String is MENU_THEME_LIGHT: 'Light';
 	held String is MENU_THEME_DARK: 'Dark';
+	held String is MENU_SCALE: 'Scale';
 	held String is MENU_FULL_COLOR_EMOJI: 'Full Color Emoji';
 	held String is MENU_HELP: 'Help';
 	held String is MENU_ABOUT: 'About';

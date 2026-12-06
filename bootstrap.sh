@@ -47,7 +47,7 @@ suggest_install() {
 	case "$OS_NAME" in
 		Linux*)
 			if command -v apt-get >/dev/null 2>&1; then
-				echo "  sudo apt-get update && sudo apt-get install -y clang libc6-dev diffutils" >&2
+				echo "  sudo apt-get update && sudo apt-get install -y clang libc6-dev diffutils libstb-dev" >&2
 			elif command -v dnf >/dev/null 2>&1; then
 				echo "  sudo dnf install -y clang glibc-devel diffutils" >&2
 			elif command -v yum >/dev/null 2>&1; then
@@ -99,6 +99,28 @@ EOF
 			missing+=("C/pthread/system development headers or libraries required by ${CLANG_BIN}")
 		fi
 		rm -f "$probe_c" "$probe_bin"
+
+		local stb_probe_c="/tmp/spec_stb_probe_$$.c"
+		cat > "$stb_probe_c" <<'EOF'
+#include <stb/stb_truetype.h>
+int main(void) { return 0; }
+EOF
+		if ! "${CLANG_BIN}" -fsyntax-only "$stb_probe_c" >/dev/null 2>&1; then
+			echo "Warning: <stb/stb_truetype.h> not found; GUI apps will compile without font rendering." >&2
+			case "$OS_NAME" in
+				Linux*)
+					if command -v apt-get >/dev/null 2>&1; then
+						echo "  Install with: sudo apt-get install -y libstb-dev" >&2
+					else
+						echo "  Install the stb development headers (<stb/stb_truetype.h>) to enable font rendering." >&2
+					fi
+					;;
+				*)
+					echo "  Install the stb development headers (<stb/stb_truetype.h>) to enable font rendering." >&2
+					;;
+			esac
+		fi
+		rm -f "$stb_probe_c"
 	fi
 
 	if ! command -v cmp >/dev/null 2>&1 && ! command -v diff >/dev/null 2>&1; then

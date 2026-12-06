@@ -1,7 +1,7 @@
 {
   "name": "spectoolkit",
   "version": "0.1.0",
-  "description": "Spec Toolkit built with Suit2, Wardrobe MarkdownView, and FileWatcher",
+  "description": "Spec Toolkit built with Suit, Wardrobe MarkdownView, and FileWatcher",
   "icon": "resources/icons/app-icon.svg",
   "category": "Development",
   "source": "src/SpecToolkit.spec",

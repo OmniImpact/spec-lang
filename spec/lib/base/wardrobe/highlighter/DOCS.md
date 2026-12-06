@@ -1,8 +1,8 @@
 # `base:wardrobe:highlighter` Symbol Guides
 
-<!-- @before base:wardrobe:highlighter:SyntaxTheme:fromSuit2Theme -->
+<!-- @before base:wardrobe:highlighter:SyntaxTheme:fromSuitTheme -->
 Derives light- or dark-adapted syntax colors from any `base:suit:Theme` preset or custom theme.
-<!-- @after base:wardrobe:highlighter:SyntaxTheme:fromSuit2Theme -->
+<!-- @after base:wardrobe:highlighter:SyntaxTheme:fromSuitTheme -->
 ```spec
 merge [[String]] is using: [
 	['base', 'fabric', ThemePreset],
@@ -12,7 +12,7 @@ merge [[String]] is using: [
 
 local Theme is t: Theme();
 t:applyPreset(preset: ThemePreset:DARK);
-local SyntaxTheme is syn: SyntaxTheme:fromSuit2Theme(t: t);
+local SyntaxTheme is syn: SyntaxTheme:fromSuitTheme(t: t);
 ```
 <!-- @end -->
 
@@ -50,10 +50,10 @@ local String is lang: hl:languageId();
 ```
 
 <!-- @before base:wardrobe:highlighter:SyntaxTheme -->
-`SyntaxTheme` maps semantic token kinds (keyword, type, string, comment, number, operator) to `Color` values, or derives a matching palette via `SyntaxTheme:fromSuit2Theme`.
+`SyntaxTheme` maps semantic token kinds (keyword, type, string, comment, number, operator) to `Color` values, or derives a matching palette via `SyntaxTheme:fromSuitTheme`.
 <!-- @after base:wardrobe:highlighter:SyntaxTheme -->
 ```spec
-local SyntaxTheme is st: SyntaxTheme:fromSuit2Theme(theme: theme);
+local SyntaxTheme is st: SyntaxTheme:fromSuitTheme(theme: theme);
 ```
 
 <!-- @before base:wardrobe:highlighter:HighlighterSpec -->

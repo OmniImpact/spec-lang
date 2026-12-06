@@ -1,4 +1,4 @@
-#! SpecUnit regression suite verifying that Suit2 lazy NavStack page switches,
+#! SpecUnit regression suite verifying that Suit lazy NavStack page switches,
 #! LayerBuffer disposal, and multi-threaded ARC cycle pruning plateau without
 #! unbounded memory growth.
 

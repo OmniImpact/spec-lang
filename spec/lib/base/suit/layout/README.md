@@ -1,8 +1,8 @@
 # `base:suit:layout`
 
-Constraint-based layout primitives, flex/flow/grid containers, resizable split panes, and route navigation stacks for Suit2 UI trees.
+Constraint-based layout primitives, flex/flow/grid containers, resizable split panes, and route navigation stacks for Suit UI trees.
 
-## How Layout Works in Suit2
+## How Layout Works in Suit
 
 Every Suit widget inherits from [Node](Node.spec), which participates in a two-pass layout protocol:
 

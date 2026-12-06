@@ -1,5 +1,5 @@
 #! Package suitshowcase:util
-#! Held UI string constants for the Suit2 Showcase shell and pages.
+#! Held UI string constants for the Suit Showcase shell and pages.
 
 Class is ShowcaseStrings{
 	replace [String] is namespace: ['suitshowcase', 'util'];
@@ -7,7 +7,7 @@ Class is ShowcaseStrings{
 	held String is APP_TITLE: 'Suit UI Showcase';
 	held String is APP_VERSION: 'v0.1.0';
 	held String is ABOUT_TITLE_PREFIX: 'About ';
-	held String is ABOUT_DESCRIPTION: 'Suit2 3-layer multi-threaded showcase with Fabric materials, procedural fills, FocusNav, and offscreen Vulkan 3D.';
+	held String is ABOUT_DESCRIPTION: 'Suit 3-layer multi-threaded showcase with Fabric materials, procedural fills, FocusNav, and offscreen Vulkan 3D.';
 	held String is BTN_OK: 'OK';
 
 	held String is MENU_VIEW: 'View';

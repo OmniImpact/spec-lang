@@ -45,8 +45,8 @@ Class of SuitView is FileTreeViewPage{
 									statusEm:emit(value: 'Root: spec/lib/base/wardrobe');
 								}),
 								Button(label: 'base:suit', onClick: {
-									ftv:setRootDir(dirPath: 'spec/lib/base/suit2');
-									statusEm:emit(value: 'Root: spec/lib/base/suit2');
+									ftv:setRootDir(dirPath: 'spec/lib/base/suit');
+									statusEm:emit(value: 'Root: spec/lib/base/suit');
 								}),
 								Button(label: 'suitshowcase', onClick: {
 									ftv:setRootDir(dirPath: 'examples/suitshowcase');

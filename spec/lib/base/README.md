@@ -34,7 +34,7 @@ The `base` namespace provides Spec's complete standard library. Every package be
 |---|---|---|
 | `base:fabric` | 2D vector engine, `Color`, `DrawContext`, `AnimTrack`, fills | [README](fabric/README.md) |
 | `base:fabric:svg` | Pure-Spec SVG parser & rasterizer (`SvgRenderer`, `SvgDoc`) | [README](fabric/svg/README.md) |
-| `base:suit` | Multi-threaded Suit2 windowing, `SuitApp`, `Theme`, `SuitCanvas` | [README](suit/README.md) |
+| `base:suit` | Multi-threaded Suit windowing, `SuitApp`, `Theme`, `SuitCanvas` | [README](suit/README.md) |
 | `base:suit:layout` | Constraint layout (`Node`, `Column`, `Row`, `GridFlexH`, `NavStack`) | [README](suit/layout/README.md) |
 | `base:scrap` | Composable widgets (`Button`, `Label`, `ScrollView`, `Bar`, `Dialog`) | [README](scrap/README.md) |
 | `base:wardrobe` | Composite views (`MarkdownView`, `CodeEditorView`, `TreeView`, `TableView`) | [README](wardrobe/README.md) |

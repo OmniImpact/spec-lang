@@ -1,6 +1,6 @@
 # SpecEdit
 
-Full-featured desktop code and text editor built in Spec with Suit2, Scrap, and Wardrobe: multi-tab editing, drag-reorderable tabs, pluggable syntax highlighting, lazy file tree with dirty markers, external-change detection with conflict resolution, undo history popover, and persisted appearance/interface settings.
+Full-featured desktop code and text editor built in Spec with Suit, Scrap, and Wardrobe: multi-tab editing, drag-reorderable tabs, pluggable syntax highlighting, lazy file tree with dirty markers, external-change detection with conflict resolution, undo history popover, and persisted appearance/interface settings.
 
 ## Highlights
 

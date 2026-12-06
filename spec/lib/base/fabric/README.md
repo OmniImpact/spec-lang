@@ -1,6 +1,6 @@
 # `base:fabric`
 
-2D software rendering, color math, typography metrics, procedural fills, and animation primitives for Suit2.
+2D software rendering, color math, typography metrics, procedural fills, and animation primitives for Suit.
 
 ## Overview
 

@@ -1,5 +1,5 @@
 #! Package suitshowcase:view
-#! Main Suit2 Showcase shell view: MenuBar, resizable sidebar, lazy NavStack, status bar, and About dialog.
+#! Main Suit Showcase shell view: MenuBar, resizable sidebar, lazy NavStack, status bar, and About dialog.
 
 Class of SuitView, ShowcaseHost is ShowcaseView{
 	replace [String] is namespace: ['suitshowcase', 'view'];

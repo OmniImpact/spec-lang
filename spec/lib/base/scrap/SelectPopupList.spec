@@ -74,13 +74,14 @@ Class of Node is SelectPopupList{
 		local Int is itemH: :px(pt: :effItemHeightPt() * :activeTheme:sizes:uiScaleFactor);
 		if({ itemH <= 0 }, { return false; });
 		if({ pe:kind == 1 }, {
+			local Int is prevHover: :hoverIndex;
 			if({ :bounds:contains(px: pe:x, py: pe:y) }, {
 				local Int is idx: (pe:y - :bounds:y) / itemH;
 				:hoverIndex: if({ idx >= 0 && idx < :options:length() }, { idx }, { -1 });
 			}, {
 				:hoverIndex: -1;
 			});
-			return false;
+			return :hoverIndex != prevHover;
 		});
 		if({ pe:kind == 2 && pe:isLeftButton() && !pe:pressed && :bounds:contains(px: pe:x, py: pe:y) }, {
 			local Int is idx: (pe:y - :bounds:y) / itemH;

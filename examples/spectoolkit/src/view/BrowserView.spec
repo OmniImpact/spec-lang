@@ -387,6 +387,7 @@ Class of SuitView, BrowserHost is BrowserView{
 		app:addDialog(dlg: aboutDlg);
 
 		local Array of Function is onThemeSyncSlot: Array();
+		local Array of Function is onScaleSyncSlot: Array();
 		topMenus: BrowserMenuBar:build(
 			onOpenProject: {
 				:vm:dirDialogOpen:emit(value: true);
@@ -407,6 +408,14 @@ Class of SuitView, BrowserHost is BrowserView{
 					:vm:applyThemePreset(preset: preset);
 				});
 			},
+			onUiScale: local Function(Float is scale){
+				if({ onScaleSyncSlot:length() > 0 }, {
+					local Function is syncFn: onScaleSyncSlot:get(index: 0);
+					syncFn(scale);
+				}, {
+					:vm:applyUiScale(scale: scale);
+				});
+			},
 			onToggleFullColorEmoji: {
 				:vm:toggleFullColorEmoji();
 			},
@@ -415,6 +424,7 @@ Class of SuitView, BrowserHost is BrowserView{
 				app:requestUiRedraw();
 			},
 			isDark: :vm:isDarkTheme(),
+			uiScale: :vm:uiScale,
 			fullColorEmoji: :vm:fullColorEmoji:current()
 		);
 		topMenus:syncRecent(recentDirs: :vm:recentStore:entries, onPickRecent: pickRecent);
@@ -456,6 +466,15 @@ Class of SuitView, BrowserHost is BrowserView{
 		onThemeSyncSlot:add(item: local Function(ThemePreset is preset){
 			:vm:applyThemePreset(preset: preset);
 			root:applyTheme(theme: theme);
+			dirDlg:applyTheme(theme: theme);
+			aboutDlg:applyTheme(theme: theme);
+			app:setTheme(theme: theme);
+			app:requestUiRedraw();
+		});
+		onScaleSyncSlot:add(item: local Function(Float is scale){
+			:vm:applyUiScale(scale: scale);
+			root:applyTheme(theme: theme);
+			root:markLayoutDirty();
 			dirDlg:applyTheme(theme: theme);
 			aboutDlg:applyTheme(theme: theme);
 			app:setTheme(theme: theme);

@@ -15,7 +15,7 @@ merge [[String]] is using: [
 local SuitApp is app: SuitApp(title: 'Hello Suit', width: 640, height: 420);
 local Theme is theme: Theme();
 theme:applyPreset(preset: ThemePreset:LIGHT);
-app:setRoot(root: Label(text: 'Hello, Suit2!'));
+app:setRoot(root: Label(text: 'Hello, Suit!'));
 app:setTheme(theme: theme);
 app:run(durationMs: 0);
 ```

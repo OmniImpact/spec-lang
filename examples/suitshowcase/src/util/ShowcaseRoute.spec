@@ -1,5 +1,5 @@
 #! Package suitshowcase:util
-#! Navigation routes for the Suit2 Showcase, pairing each route's internal key with its display title.
+#! Navigation routes for the Suit Showcase, pairing each route's internal key with its display title.
 
 Enum is ShowcaseRoute {
 	replace [String] is namespace: ['suitshowcase', 'util'];

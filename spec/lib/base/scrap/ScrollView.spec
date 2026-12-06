@@ -340,15 +340,25 @@ Class of Node is ScrollView{
 
 	local Function is clampScroll(){
 		local Int is mx: :maxScrollX();
+		local Int is prevX: :scrollX;
 		if({ :scrollX < 0 }, { :scrollX: 0; });
 		if({ :scrollX > mx }, { :scrollX: mx; });
 		if({ :targetScrollX < 0 }, { :targetScrollX: 0; });
 		if({ :targetScrollX > mx }, { :targetScrollX: mx; });
+		if({ :scrollX != prevX }, {
+			:physX:sync(pos: :scrollX);
+			:anim:offsetX:stop(snapVal: :scrollX as Float);
+		});
 		local Int is my: :maxScrollY();
+		local Int is prevY: :scrollY;
 		if({ :scrollY < 0 }, { :scrollY: 0; });
 		if({ :scrollY > my }, { :scrollY: my; });
 		if({ :targetScrollY < 0 }, { :targetScrollY: 0; });
 		if({ :targetScrollY > my }, { :targetScrollY: my; });
+		if({ :scrollY != prevY }, {
+			:physY:sync(pos: :scrollY);
+			:anim:offsetY:stop(snapVal: :scrollY as Float);
+		});
 	}
 
 	local Function of Int is barW(){

@@ -46,6 +46,7 @@ Class is BrowserViewModel{
 	BoolEmitter is hasLintReport: BoolEmitter(initial: false);
 	TextEmitter is lintSummary: TextEmitter(initial: BrowserStrings:LINT_IDLE);
 	LintReport is lintReport: LintReport();
+	Float is uiScale: 1.0;
 
 	Array of DocTabState is tabs: Array();
 	Int is activeTabIndex: -1;
@@ -58,6 +59,8 @@ Class is BrowserViewModel{
 
 	replace Function is init(){
 		theme:applyPreset(preset: settingsStore:loadThemePreset());
+		uiScale: settingsStore:loadUiScale();
+		theme:sizes:uiScaleFactor: uiScale;
 		markdownText:emit(value: BrowserStrings:welcomeMarkdown());
 		recentStore:load();
 	}
@@ -76,6 +79,14 @@ Class is BrowserViewModel{
 	Function is applyThemePreset(ThemePreset is preset){
 		theme:applyPreset(preset: preset);
 		settingsStore:saveThemePreset(preset: preset);
+		host:onRedraw();
+	}
+
+	## Applies a UI [scale] multiplier (`0.70`..`1.50`) to [theme], persists it, and requests a redraw.
+	Function is applyUiScale(Float is scale){
+		uiScale: if({ scale >= 0.5 && scale <= 2.5 }, { scale }, { 1.0 });
+		theme:sizes:uiScaleFactor: uiScale;
+		settingsStore:saveUiScale(scale: uiScale);
 		host:onRedraw();
 	}
 

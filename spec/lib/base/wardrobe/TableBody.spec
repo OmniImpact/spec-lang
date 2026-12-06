@@ -21,6 +21,7 @@ Class of Node is TableBody{
 	Array of Array of Boolean is hasCellWidget: Array();
 	Int is rowHeight: 24;
 	Int is maxCellLines: 1;
+	Int is trailingPadPx: 0;
 	Array of Int is rowHeightsPx: Array();
 	Array of Int is rowYsPx: Array();
 	Int is selectedIndex: -1;
@@ -33,6 +34,7 @@ Class of Node is TableBody{
 	local Int is cachedFpx: -1;
 	local Int is cachedRowHeight: -1;
 	local Int is cachedMaxCellLines: -1;
+	local Int is cachedTrailingPadPx: -1;
 	local Int is cachedWidgetRowCount: -1;
 	local Array of Int is cachedColWidthsPx: Array();
 	local Int is cachedTotalW: 0;
@@ -259,8 +261,11 @@ Class of Node is TableBody{
 			ci: ci + 1;
 		});
 
-		if({ :measureCacheValid && sameCols && :cachedRowCount == :rows:length() && :cachedFpx == fpx && :cachedRowHeight == :rowHeight && :cachedMaxCellLines == :maxCellLines && :cachedWidgetRowCount == :hasCellWidget:length() }, {
+		if({ :measureCacheValid && sameCols && :cachedRowCount == :rows:length() && :cachedFpx == fpx && :cachedRowHeight == :rowHeight && :cachedMaxCellLines == :maxCellLines && :cachedTrailingPadPx == :trailingPadPx && :cachedWidgetRowCount == :hasCellWidget:length() }, {
 			return Size(width: c:clampW(w: :cachedTotalW), height: c:clampH(h: :cachedTotalH));
+		});
+		if({ :colWidthsPx:length() > 0 && :trailingPadPx > 0 }, {
+			totalW: totalW + :trailingPadPx;
 		});
 
 		local Array of Int is rHeights: Array();
@@ -312,6 +317,7 @@ Class of Node is TableBody{
 		:cachedFpx: fpx;
 		:cachedRowHeight: :rowHeight;
 		:cachedMaxCellLines: :maxCellLines;
+		:cachedTrailingPadPx: :trailingPadPx;
 		:cachedWidgetRowCount: :hasCellWidget:length();
 		local Array of Int is savedCols: Array();
 		local Int is sci: 0;

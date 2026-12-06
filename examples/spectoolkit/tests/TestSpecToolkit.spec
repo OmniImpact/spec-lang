@@ -265,6 +265,20 @@ After example.
 		Assert:areEqualString('light', reloadedLight:themeName);
 	}
 
+	## Verifies SettingsStore persists and reloads UI scale while preserving theme preset.
+	Function is testSettingsStoreScalePersistence(){
+		local String is tmpPath: '/tmp/spectoolkit_scale_test.json';
+		local SettingsStore is store: SettingsStore(overridePath: tmpPath);
+		store:saveThemePreset(preset: ThemePreset:DARK);
+		store:saveUiScale(scale: 1.35);
+
+		local SettingsStore is reloaded: SettingsStore(overridePath: tmpPath);
+		reloaded:loadThemePreset();
+		local Float is s: reloaded:loadUiScale();
+		Assert:areEqualString('dark', reloaded:themeName);
+		Assert:isTrue(s > 1.34 && s < 1.36);
+	}
+
 	## Verifies SearchHit context snippets, DocIndex:searchHits kinds, WelcomeView, SearchResultsTabView, and DocTabState.
 	Function is testSearchHitsCardsTabsAndWelcome(){
 		local DocSearchRanker is r: DocSearchRanker();

@@ -1,5 +1,5 @@
 #! Package suitshape3d:view
-#! Pure composable Suit2 MVVM View for SuitShape3D bound reactively to [Shape3DViewModel].
+#! Pure composable Suit MVVM View for SuitShape3D bound reactively to [Shape3DViewModel].
 
 Class of SuitView is Shape3DView{
 	replace [String] is namespace: ['suitshape3d', 'view'];

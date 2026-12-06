@@ -33,10 +33,10 @@ merge [[String]] is using: [
 	['base', 'scrap', Label]
 ];
 
-local SuitApp is app: SuitApp(title: 'Suit2 App', width: 800, height: 600, centerOnOpen: true);
+local SuitApp is app: SuitApp(title: 'Suit App', width: 800, height: 600, centerOnOpen: true);
 local Theme is theme: Theme();
 theme:applyPreset(preset: ThemePreset:LIGHT);
-app:setRoot(root: Label(text: 'Hello, Suit2!'));
+app:setRoot(root: Label(text: 'Hello, Suit!'));
 app:setTheme(theme: theme);
 app:run(durationMs: 0);
 ```

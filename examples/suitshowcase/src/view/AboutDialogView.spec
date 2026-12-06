@@ -1,5 +1,5 @@
 #! Package suitshowcase:view
-#! Pure composable About dialog showing Suit2 Showcase icon, version, description, live process stats, and an OK button.
+#! Pure composable About dialog showing Suit Showcase icon, version, description, live process stats, and an OK button.
 
 Class of SuitView is AboutDialogView{
 	replace [String] is namespace: ['suitshowcase', 'view'];

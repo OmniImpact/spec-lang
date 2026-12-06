@@ -52,6 +52,7 @@ Class of Node is TableView{
 	local Int is resizeStartX: 0;
 	local Float is resizeStartWPt: 0.0;
 	local Boolean is userResized: false;
+	local Boolean is userResizedTarget: false;
 	local Boolean is didResizeDrag: false;
 	local Boolean is focused: false;
 
@@ -406,16 +407,20 @@ Class of Node is TableView{
 			sumW: sumW + cw;
 			i: i + 1;
 		});
-		if({ !:userResized && availW > 0 }, {
+		if({ availW > 0 }, {
+			local Int is emPx: :px(pt: :activeTheme:sizes:baseTextPt * uiSf);
+			local Int is fitW: availW - emPx;
+			if({ fitW < 0 }, { fitW: 0; });
 			local Int is targetCol: if({ :flexCol >= 0 && :flexCol < n }, { :flexCol }, { n - 1 });
-			if({ availW > sumW }, {
-				local Int is extra: availW - sumW;
+			if({ fitW > sumW }, {
+				local Int is extra: fitW - sumW;
 				out:set(index: targetCol, item: out:get(index: targetCol) + extra);
+				if({ :resizeCol != targetCol }, { :userResizedTarget: false; });
 			}, {
-				if({ availW < sumW }, {
+				if({ !:userResizedTarget && :resizeCol != targetCol && fitW < sumW }, {
 					local Int is minFlexW: :px(pt: 90.0 * uiSf);
 					local Int is curW: out:get(index: targetCol);
-					local Int is nextW: curW - (sumW - availW);
+					local Int is nextW: curW - (sumW - fitW);
 					if({ nextW < minFlexW }, { nextW: minFlexW; });
 					if({ nextW < curW }, { out:set(index: targetCol, item: nextW); });
 				});
@@ -435,6 +440,9 @@ Class of Node is TableView{
 			sumW: sumW + cws:get(index: i);
 			i: i + 1;
 		});
+		if({ cws:length() > 0 }, {
+			sumW: sumW + :px(pt: :activeTheme:sizes:baseTextPt * uiSf);
+		});
 		local Int is prefW: if({ sumW > minW }, { sumW }, { minW });
 		local Int is hdrH: :headerHeightPx();
 		local Int is prefH: if({ :heightPt > 0.0 }, { :px(pt: :heightPt * uiSf) }, { hdrH + :rows:length() * :rowHeightPx() + 4 });
@@ -449,17 +457,33 @@ Class of Node is TableView{
 		local Int is innerH: bounds:height - ins * 2 - hdrH;
 		if({ innerW < 0 }, { innerW: 0; });
 		if({ innerH < 0 }, { innerH: 0; });
+		local Int is emPx: if({ :columns:length() > 0 }, { :px(pt: :activeTheme:sizes:baseTextPt * :activeTheme:sizes:uiScaleFactor) }, { 0 });
 		:computedColWidthsPx: :computeColWidths(availW: innerW);
 		:bodyNode:colWidthsPx: :computedColWidthsPx;
+		:bodyNode:trailingPadPx: emPx;
 		:bodyNode:rowHeight: :rowHeightPx();
+		:bodyNode:layoutDirty: true;
 		local Size is bsz: :bodyNode:measure(c: Constraints(minW: 0, maxW: Constraints:UNBOUNDED, minH: 0, maxH: Constraints:UNBOUNDED));
+		local Int is visW: innerW;
 		if({ bsz:height > innerH }, {
 			local Int is sbW: :bodyScroll:scrollbarSizePx();
-			local Int is visW: innerW - sbW;
+			visW: innerW - sbW;
 			if({ visW < 0 }, { visW: 0; });
 			:computedColWidthsPx: :computeColWidths(availW: visW);
 			:bodyNode:colWidthsPx: :computedColWidthsPx;
 		});
+		if({ :resizeCol >= 0 && :columns:length() > 0 }, {
+			local Int is colSum: 0;
+			local Int is ci: 0;
+			while({ ci < :computedColWidthsPx:length() }, {
+				colSum: colSum + :computedColWidthsPx:get(index: ci);
+				ci: ci + 1;
+			});
+			local Int is keepPad: (:bodyScroll:scrollX + visW) - colSum;
+			:bodyNode:trailingPadPx: if({ keepPad > emPx }, { keepPad }, { emPx });
+		});
+		:bodyNode:layoutDirty: true;
+		:bodyScroll:layoutDirty: true;
 		:bodyScroll:measure(c: Constraints(minW: innerW, maxW: innerW, minH: innerH, maxH: innerH));
 		:bodyScroll:arrange(bounds: Rect(x: bounds:x + ins, y: bounds:y + ins + hdrH, width: innerW, height: innerH));
 	}
@@ -559,6 +583,23 @@ Class of Node is TableView{
 		return :bodyScroll:cursorAt(x: x, y: y);
 	}
 
+	## Captures active column-resize pointer events before forwarding to the body [ScrollView].
+	replace Function of Boolean is onEvent(InputEvent is ev){
+		if({ !:visible }, { return false; });
+		if({ :resizeCol >= 0 }, {
+			local ParsedEvent is pe: ParsedEvent:from(ev: ev);
+			if({ pe:kind == 1 || (pe:kind == 2 && pe:isLeftButton()) }, {
+				return :onHandleEvent(ev: ev);
+			});
+		});
+		local Int is i: :children:length() - 1;
+		while({ i >= 0 }, {
+			if({ :children:get(index: i):onEvent(ev: ev) }, { return true; });
+			i: i - 1;
+		});
+		return :onHandleEvent(ev: ev);
+	}
+
 	## Handles the handle event callback with [ev].
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
@@ -600,7 +641,7 @@ Class of Node is TableView{
 				if({ divC >= 0 }, {
 					local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 					local Float is divScale: :activeScale:factor * uiSf;
-					if({ !:userResized && divScale > 0.0 }, {
+					if({ divScale > 0.0 }, {
 						local Int is ci: 0;
 						while({ ci < :computedColWidthsPx:length() }, {
 							while({ :colWidthsPt:length() <= ci }, { :colWidthsPt:add(item: 80.0); });
@@ -621,9 +662,25 @@ Class of Node is TableView{
 
 		if({ pe:kind == 2 && pe:isLeftButton() && !pe:pressed }, {
 			if({ :resizeCol >= 0 }, {
+				local Int is finishedCol: :resizeCol;
 				:resizeCol: -1;
 				if({ :didResizeDrag }, {
 					:didResizeDrag: false;
+					local Int is targetCol: if({ :flexCol >= 0 && :flexCol < :columns:length() }, { :flexCol }, { :columns:length() - 1 });
+					if({ finishedCol == targetCol }, {
+						local Int is colSum: 0;
+						local Int is ci: 0;
+						while({ ci < :computedColWidthsPx:length() }, {
+							colSum: colSum + :computedColWidthsPx:get(index: ci);
+							ci: ci + 1;
+						});
+						local Int is emPx: :px(pt: :activeTheme:sizes:baseTextPt * :activeTheme:sizes:uiScaleFactor);
+						local Int is innerW: :bounds:width - 2;
+						local Int is sbW: if({ :bodyNode:bounds:height > :bounds:height - 2 - hdrH }, { :bodyScroll:scrollbarSizePx() }, { 0 });
+						:userResizedTarget: colSum > (innerW - sbW - emPx);
+					});
+					:layoutDirty: true;
+					:onArrange(bounds: :bounds);
 					return true;
 				});
 			});

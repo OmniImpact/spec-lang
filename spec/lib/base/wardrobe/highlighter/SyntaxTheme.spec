@@ -1,5 +1,5 @@
 #! Package base:wardrobe:highlighter
-#! Syntax color palette derived from a [suit2:Theme] for [Highlighter] implementations.
+#! Syntax color palette derived from a [suit:Theme] for [Highlighter] implementations.
 
 Class is SyntaxTheme{
 	replace [String] is namespace: ['base', 'wardrobe', 'highlighter'];
@@ -20,8 +20,8 @@ Class is SyntaxTheme{
 	Int is synPunct: -10526881;
 	Int is synHeading: -13611010;
 
-	## Computes/returns from suit2 theme (`SyntaxTheme`) from [t].
-	held Function of SyntaxTheme is fromSuit2Theme(Theme is t){
+	## Computes/returns from suit theme (`SyntaxTheme`) from [t].
+	held Function of SyntaxTheme is fromSuitTheme(Theme is t){
 		local SyntaxTheme is out: SyntaxTheme();
 		local Color is fg: t:foreground:background:fill:baseColorA();
 		local Color is bg: t:panel:background:fill:baseColorA();

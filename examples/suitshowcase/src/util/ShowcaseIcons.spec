@@ -1,5 +1,5 @@
 #! Package suitshowcase:util
-#! Shared inline SVG icon and vector constants for the Suit2 Showcase.
+#! Shared inline SVG icon and vector constants for the Suit Showcase.
 
 Class is ShowcaseIcons{
 	replace [String] is namespace: ['suitshowcase', 'util'];

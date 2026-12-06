@@ -17,17 +17,17 @@ Class of SuitView is TreeViewPage{
 
 		local Array of TreeNode is roots: Array([
 			TreeNode(
-				id: 'pkg:suit2',
+				id: 'pkg:suit',
 				label: 'base:suit',
 				expanded: true,
 				loaded: true,
 				children: Array([
-					TreeNode(id: 'pkg:suit2:layout', label: 'layout', expanded: true, loaded: true, children: Array([
+					TreeNode(id: 'pkg:suit:layout', label: 'layout', expanded: true, loaded: true, children: Array([
 						TreeNode(id: 'node', label: 'Node.spec'),
 						TreeNode(id: 'col', label: 'Column.spec'),
 						TreeNode(id: 'row', label: 'Row.spec')
 					])),
-					TreeNode(id: 'pkg:suit2:widget', label: 'widget', expanded: false, loaded: true, children: Array([
+					TreeNode(id: 'pkg:suit:widget', label: 'widget', expanded: false, loaded: true, children: Array([
 						TreeNode(id: 'btn', label: 'Button.spec'),
 						TreeNode(id: 'lbl', label: 'Label.spec'),
 						TreeNode(id: 'sv', label: 'ScrollView.spec'),

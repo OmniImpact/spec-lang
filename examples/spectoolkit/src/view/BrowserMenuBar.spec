@@ -1,6 +1,6 @@
 #! Package spectoolkit:view
 #! Pure composable [MenuBar] for [SpecToolkit] with File (Open Project, Open Recent, Exit),
-#! View (Theme Light/Dark), and Help (About).
+#! View (Theme Light/Dark, Scale, Full Color Emoji), and Help (About).
 
 Class is BrowserMenuBar{
 	replace [String] is namespace: ['spectoolkit', 'view'];
@@ -45,15 +45,27 @@ Class is BrowserMenuBar{
 		menuBar:markLayoutDirty();
 	}
 
+	held local Function of MenuEntry is makeScaleEntry(Int is pct, Int is activePct, Function is onUiScale){
+		local Float is scaleVal: (pct as Float) / 100.0;
+		return MenuEntry(
+			label: "{{pct}}%",
+			kind: MenuEntryKind:RADIO,
+			checked: pct == activePct,
+			onSelect: { onUiScale(scaleVal); }
+		);
+	}
+
 	## Builds the [BrowserMenuBar] and binds menu action callbacks.
 	held Function of BrowserMenuBar is build(
 		Function is onOpenProject,
 		Function is onCloseProject,
 		Function is onExit,
 		Function is onThemePreset,
+		Function is onUiScale,
 		Function is onToggleFullColorEmoji,
 		Function is onAbout,
 		Boolean is isDark: false,
+		Float is uiScale: 1.0,
 		Boolean is fullColorEmoji: false
 	){
 		local BrowserMenuBar is out: BrowserMenuBar();
@@ -90,6 +102,16 @@ Class is BrowserMenuBar{
 			shortcut: 'Ctrl+D',
 			onSelect: { onThemePreset(ThemePreset:DARK); }
 		);
+		local Int is activePct: ((uiScale * 100.0) + 0.5) as Int;
+		local Array of Int is scalePercents: Array([70, 85, 100, 110, 120, 135, 150]);
+		local Array of MenuEntry is scaleItems: Array();
+		scalePercents:each(action: local Function(Int is pct){
+			scaleItems:add(item: BrowserMenuBar:makeScaleEntry(
+				pct: pct,
+				activePct: activePct,
+				onUiScale: onUiScale
+			));
+		});
 		local MenuEntry is fullColorEmojiItem: MenuEntry(
 			label: BrowserStrings:MENU_FULL_COLOR_EMOJI,
 			kind: MenuEntryKind:TOGGLE,
@@ -106,6 +128,7 @@ Class is BrowserMenuBar{
 			MenuEntry(label: BrowserStrings:MENU_FILE, shortcut: 'Alt+F', children: Array([openProjectItem, out:openRecentEntry, out:closeProjectEntry, exitItem])),
 			MenuEntry(label: BrowserStrings:MENU_VIEW, shortcut: 'Alt+V', children: Array([
 				MenuEntry(label: BrowserStrings:MENU_THEME, children: Array([lightItem, darkItem])),
+				MenuEntry(label: BrowserStrings:MENU_SCALE, children: scaleItems),
 				MenuEntry(kind: MenuEntryKind:SEPARATOR),
 				fullColorEmojiItem
 			])),

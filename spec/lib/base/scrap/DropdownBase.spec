@@ -212,7 +212,12 @@ Class of Node is DropdownBase{
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 		if({ pe:kind == 1 }, {
-			:hovered: :containsPoint(x: pe:x, y: pe:y);
+			local Boolean is inside: :containsPoint(x: pe:x, y: pe:y);
+			if({ inside != :hovered }, {
+				:hovered: inside;
+				return true;
+			});
+			return false;
 		});
 		if({ pe:kind == 2 && pe:isLeftButton() && !pe:pressed && :containsPoint(x: pe:x, y: pe:y) }, {
 			:toggle();

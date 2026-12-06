@@ -133,6 +133,33 @@ Class of Node is GridFlex{
 				});
 				i: i + 1;
 			});
+		}, {
+			if({ fixedSum < avail }, {
+				local Int is sizedFlexCount: 0;
+				i: 0;
+				while({ i < count }, {
+					local GridFlexPanel is p: :panels:get(index: i);
+					if({ p:visible && p:flex }, { sizedFlexCount: sizedFlexCount + 1; });
+					i: i + 1;
+				});
+				if({ sizedFlexCount > 0 }, {
+					local Int is rem: avail - fixedSum;
+					local Int is each: rem / sizedFlexCount;
+					local Int is extra: rem % sizedFlexCount;
+					local Int is fi: 0;
+					i: 0;
+					while({ i < count }, {
+						local GridFlexPanel is p: :panels:get(index: i);
+						if({ p:visible && p:flex }, {
+							local Int is nextPx: sizes:get(index: i, default: 0) + each + if({ fi < extra }, { 1 }, { 0 });
+							nextPx: :clampPanelPx(p: p, px: nextPx, totalAvail: avail);
+							sizes:set(index: i, item: nextPx);
+							fi: fi + 1;
+						});
+						i: i + 1;
+					});
+				});
+			});
 		});
 		return sizes;
 	}

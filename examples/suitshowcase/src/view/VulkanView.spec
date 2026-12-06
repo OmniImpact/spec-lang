@@ -116,7 +116,7 @@ Class of SuitView is VulkanView{
 					gapPt: 12.0,
 					children: Array([
 						Label(text: '3D & Vulkan (Offscreen Viewports)', sizeMultiplier: 1.25, bold: true),
-						Label(text: 'Offscreen Vulkan 3D viewports composited over Suit2 panels with transparent backgrounds.', muted: true),
+						Label(text: 'Offscreen Vulkan 3D viewports composited over Suit panels with transparent backgrounds.', muted: true),
 						Row(
 							children: Array([
 								VulkanView:buildCubeCard(vm: vm),

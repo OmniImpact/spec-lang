@@ -54,7 +54,7 @@ Class of SuitView is AboutDialogView{
 						),
 						Center(
 							child: Label(
-								text: 'Spec documentation browser built with Suit2, Wardrobe MarkdownView, TreeView, BinaryWriter/Reader, and FileWatcher.',
+								text: 'Spec documentation browser built with Suit, Wardrobe MarkdownView, TreeView, BinaryWriter/Reader, and FileWatcher.',
 								wrap: true,
 								maxWidthPt: 340.0,
 								muted: true

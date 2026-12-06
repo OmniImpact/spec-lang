@@ -1,6 +1,6 @@
 # SuitShowcase
 
-Comprehensive desktop gallery for Suit2, Fabric, Scrap, and Wardrobe: 18 interactive routes covering themes, materials, procedural fills, color pickers, date/time pickers, layouts, inputs, bars/menus, toasts/popovers, lists/tables, tree views, code editor, drag/drop, SVG icons, and offscreen Vulkan 3D viewports.
+Comprehensive desktop gallery for Suit, Fabric, Scrap, and Wardrobe: 18 interactive routes covering themes, materials, procedural fills, color pickers, date/time pickers, layouts, inputs, bars/menus, toasts/popovers, lists/tables, tree views, code editor, drag/drop, SVG icons, and offscreen Vulkan 3D viewports.
 
 ## Highlights
 

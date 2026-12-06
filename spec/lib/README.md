@@ -4,7 +4,7 @@ The Spec standard library is implemented in pure Spec on top of `base:sysinterna
 
 ## Packages
 
-- **[`base`](base/README.md)** — Core types, collections, data formats, math & cryptography, networking, structured concurrency, terminal UI, audio, and the Suit2 desktop GUI stack.
+- **[`base`](base/README.md)** — Core types, collections, data formats, math & cryptography, networking, structured concurrency, terminal UI, audio, and the Suit desktop GUI stack.
 
 ## Documentation Layout
 

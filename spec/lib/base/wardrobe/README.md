@@ -1,6 +1,6 @@
 # `base:wardrobe`
 
-High-level data and document views for Suit2: syntax-highlighted code editing, Markdown rendering, trees, tables, lists, popovers, toasts, and theme inspectors.
+High-level data and document views for Suit: syntax-highlighted code editing, Markdown rendering, trees, tables, lists, popovers, toasts, and theme inspectors.
 
 ## Key Components
 

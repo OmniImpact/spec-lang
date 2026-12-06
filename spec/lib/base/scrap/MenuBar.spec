@@ -905,7 +905,7 @@ Class of Node is MenuBar{
 						:hoverSubIndex: -1;
 						:hoverSub2Index: -1;
 					});
-					return false;
+					return true;
 				});
 				ti: ti + 1;
 			});
@@ -922,9 +922,10 @@ Class of Node is MenuBar{
 					:hoverSubIndex: -1;
 					:hoverSub2Index: -1;
 				});
-				return false;
+				return true;
 			});
 
+			local Int is prevSub2: :hoverSub2Index;
 			if({ :popup2Rect:width > 0 && :popup2Rect:contains(px: pe:x, py: pe:y) && :openSubIndex >= 0 && :openSubIndex < items1:length() }, {
 				local MenuEntry is sub: items1:get(index: :openSubIndex);
 				local Int is idx2: :itemIndexAtY(items: sub:children, baseY: :popup2Rect:y + pad, y: pe:y);
@@ -933,6 +934,7 @@ Class of Node is MenuBar{
 			});
 			:hoverSub2Index: -1;
 
+			local Int is prevSub1: :hoverSubIndex;
 			if({ :popup1Rect:contains(px: pe:x, py: pe:y) }, {
 				local Int is idx1: :itemIndexAtY(items: items1, baseY: :popup1Rect:y + pad, y: pe:y);
 				if({ idx1 >= 0 && idx1 < items1:length() }, {
@@ -958,7 +960,7 @@ Class of Node is MenuBar{
 			}, {
 				:hoverSubIndex: -1;
 			});
-			return false;
+			return prevSub1 != :hoverSubIndex || prevSub2 != :hoverSub2Index;
 		});
 
 		if({ pe:kind == 2 && pe:isLeftButton() && !pe:pressed }, {
@@ -1010,6 +1012,8 @@ Class of Node is MenuBar{
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 		if({ pe:kind == 1 }, {
+			local Int is prevTop: :hoverTopIndex;
+			local Boolean is prevOv: :hoverOverflow;
 			:hoverTopIndex: -1;
 			:hoverOverflow: :overflowBtnRect:width > 0 && :overflowBtnRect:contains(px: pe:x, py: pe:y);
 			local Int is i: 0;
@@ -1019,7 +1023,7 @@ Class of Node is MenuBar{
 				});
 				i: i + 1;
 			});
-			return false;
+			return :hoverTopIndex != prevTop || :hoverOverflow != prevOv;
 		});
 		if({ pe:kind == 2 && pe:isLeftButton() && !pe:pressed }, {
 			if({ :overflowBtnRect:width > 0 && :overflowBtnRect:contains(px: pe:x, py: pe:y) }, {

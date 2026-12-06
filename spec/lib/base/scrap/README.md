@@ -1,6 +1,6 @@
 # `base:scrap`
 
-Standard Suit2 UI widget library: buttons, text inputs, menus, tabs, scroll containers, pickers, dialogs, and overlays.
+Standard Suit UI widget library: buttons, text inputs, menus, tabs, scroll containers, pickers, dialogs, and overlays.
 
 ## Widget Categories
 
