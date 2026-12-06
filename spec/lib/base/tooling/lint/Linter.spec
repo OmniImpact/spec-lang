@@ -12,7 +12,7 @@ Class is Linter{
 		['base', 'sys', as Output()],
 		['base', 'tooling', 'lint', [LintIssue, LintFix, LintRule, LintFixFileResult, FixApplier, as FixApplier()]],
 		['base', 'tooling', 'lint', 'rules'],
-		['base', 'tooling', 'lint', 'rules', [TabIndentationRule, TrailingWhitespaceRule, BraceAlignmentRule, LoopConstructionRule, GetStringDefaultRule, MathRandomRule, EncourageAsConditionalRule, EncourageAsLoopsRule, BracketIndentationRule, BlankLinesRule, UnnecessarySelfColonRule, InitShorthandRule, UnusedUsingRule, HeldErrorStateRule, TemplateStringRule, MergeUsingRule, CompactUsingRule, NarrowingCastRule, AutoInitRule, BareInterfaceMethodRule, StitchEmitterBindRule, PreferCompositionRule]]
+		['base', 'tooling', 'lint', 'rules', [TabIndentationRule, TrailingWhitespaceRule, BraceAlignmentRule, LoopConstructionRule, GetStringDefaultRule, MathRandomRule, EncourageAsConditionalRule, EncourageAsLoopsRule, BracketIndentationRule, BlankLinesRule, UnnecessarySelfColonRule, InitShorthandRule, UnusedUsingRule, HeldErrorStateRule, TemplateStringRule, MergeUsingRule, CompactUsingRule, NarrowingCastRule, AutoInitRule, BareInterfaceMethodRule, StitchEmitterBindRule, PreferCompositionRule, LockWithoutDeferRule, MissingDeferFreeRule, LoopStringConcatRule, IgnoredErrorCallbackRule, BooleanReturnIfRule, LineLengthRule, MissingDestroyRule, UncheckedPtrDerefRule, UnjoinedThreadScopeRule, SharedMutableCaptureRule, LoopAllocationRule, RepeatedMapLookupRule, DeepNestingRule, LongMethodRule, UnusedLocalRule]]
 	];
 
 	## Registered lint rules discovered via reflection or fallback.
@@ -92,6 +92,21 @@ Class is Linter{
 		rules:push(item: PreferCompositionRule());
 		rules:push(item: HeldErrorStateRule());
 		rules:push(item: NarrowingCastRule());
+		rules:push(item: LockWithoutDeferRule());
+		rules:push(item: MissingDeferFreeRule());
+		rules:push(item: LoopStringConcatRule());
+		rules:push(item: IgnoredErrorCallbackRule());
+		rules:push(item: BooleanReturnIfRule());
+		rules:push(item: LineLengthRule());
+		rules:push(item: MissingDestroyRule());
+		rules:push(item: UncheckedPtrDerefRule());
+		rules:push(item: UnjoinedThreadScopeRule());
+		rules:push(item: SharedMutableCaptureRule());
+		rules:push(item: LoopAllocationRule());
+		rules:push(item: RepeatedMapLookupRule());
+		rules:push(item: DeepNestingRule());
+		rules:push(item: LongMethodRule());
+		rules:push(item: UnusedLocalRule());
 	}
 
 	## Adds a custom rule to the linter.
