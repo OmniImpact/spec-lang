@@ -203,7 +203,24 @@ Class is DocIndex{
 		packageOrder:clear();
 		linkedGuides:clear();
 
+		# Map each directory to the package name declared by its .spec files
+		# so sibling README.md / DOCS.md attach to the same package even when
+		# rootDir sits above the package root (e.g. opening spec/ above spec/lib/base/sys).
+		local Map of String to String is dirToPkgName: [:];
 		local Array of String is keys: filesByPath:keys();
+		local Int is di: 0;
+		while({ di < keys:length() }, {
+			local String is fPath: keys:get(index: di);
+			local DocFileEntry is fe: filesByPath:get(key: fPath, default: DocFileEntry());
+			if({ fe:kind == 'spec' && fe:packageName != '' }, {
+				local String is d: dirname(path: fPath);
+				if({ !dirToPkgName:has(key: d) }, {
+					dirToPkgName:set(key: d, value: fe:packageName);
+				});
+			});
+			di: di + 1;
+		});
+
 		local Int is i: 0;
 		while({ i < keys:length() }, {
 			local String is fPath: keys:get(index: i);
@@ -211,11 +228,16 @@ Class is DocIndex{
 			if({ fe:kind == 'md' }, {
 				linkedGuides:add(item: fPath);
 			}, {
-				local String is pkgName: if({ fe:packageName != '' }, { fe:packageName }, { inferPackageName(dirPath: dirname(path: fPath)) });
+				local String is fDir: dirname(path: fPath);
+				local String is pkgName: if({ fe:kind != 'spec' && dirToPkgName:has(key: fDir) }, {
+					dirToPkgName:get(key: fDir, default: '')
+				}, {
+					if({ fe:packageName != '' }, { fe:packageName }, { inferPackageName(dirPath: fDir) })
+				});
 				if({ !packagesByName:has(key: pkgName) }, {
 					packagesByName:set(key: pkgName, value: DocPackage(
 						name: pkgName,
-						dirPath: dirname(path: fPath)
+						dirPath: fDir
 					));
 					packageOrder:add(item: pkgName);
 				});

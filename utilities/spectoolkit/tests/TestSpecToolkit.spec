@@ -19,7 +19,7 @@ Class of SpecUnitTest, BrowserHost is TestSpecToolkit{
 		['base', 'wardrobe', [MarkdownView, MarkdownTheme, TreeNode]],
 		['spectoolkit', 'model', [DocSymbol, DocFileEntry, DocTabKind, DocTabState, NavHistory, SearchHit, SearchHitKind, SuiteDocSummary]],
 		['spectoolkit', 'util', [BrowserStrings, RecentHistoryStore, SettingsStore]],
-		['spectoolkit', 'index', [DocParser, DocIndex, DocSearchRanker]],
+		['spectoolkit', 'index', [DocParser, DocIndex, DocMarkdownRenderer, DocSearchRanker]],
 		['spectoolkit', 'viewmodel', [BrowserHost, BrowserViewModel, LintAnalysisViewModel, TestRunnerViewModel]],
 		['spectoolkit', 'view', [BrowserView, MultiCheckDropdown, SearchResultsTabView, WelcomeView]]
 	];
@@ -81,6 +81,49 @@ After example.
 		parser:parseDocsAnchors(content: docsSrc, beforeAnchors: bef, afterAnchors: aft);
 		Assert:areEqualString('Before note.', bef:getString(key: 'demo:core:Widget:runSteps', default: ''));
 		Assert:areEqualString('After example.', aft:getString(key: 'demo:core:Widget:runSteps', default: ''));
+
+		# @after without @end should stop before section dividers / headings outside fences
+		local Map of String to String is bef2: [:];
+		local Map of String to String is aft2: [:];
+		local String is docsSectionSrc: '''<!-- @after demo:core:Widget:runSteps -->
+```spec
+# comment inside fence
+runSteps();
+```
+
+---
+
+## Next Section
+Should not leak into after anchor.''';
+		parser:parseDocsAnchors(content: docsSectionSrc, beforeAnchors: bef2, afterAnchors: aft2);
+		local String is gotAfter: aft2:getString(key: 'demo:core:Widget:runSteps', default: '');
+		Assert:isTrue(gotAfter:sContains(needle: 'runSteps();'));
+		Assert:isFalse(gotAfter:sContains(needle: 'Next Section'));
+
+		# Backtick-delineated inline (`...`) and multi-line (```...```) code in docblocks
+		local String is codeDocSrc: '''#! Package demo:core
+Class is CodeSample{
+	## Uses [items] and `[items]` inline:
+	## ```spec
+	## local [String] is items: [];
+	## ```
+	Function is demo(String is items){
+	}
+}''';
+		local DocFileEntry is codeFe: parser:parseSpecFile(filePath: 'demo/core/CodeSample.spec', content: codeDocSrc);
+		local DocMarkdownRenderer is renderer: DocMarkdownRenderer();
+		local Map of String to String is symPaths: ['String': 'String.spec'];
+		local String is rendered: renderer:renderSpecFile(
+			rootDir: '',
+			filePath: 'demo/core/CodeSample.spec',
+			fe: codeFe,
+			packagesByName: [:],
+			filesByPath: [:],
+			specPathBySymbol: symPaths
+		);
+		Assert:isTrue(rendered:sContains(needle: '[items](#@arg:L'));
+		Assert:isTrue(rendered:sContains(needle: '`[items]`'));
+		Assert:isTrue(rendered:sContains(needle: 'local [String] is items: [];'));
 	}
 
 	## Verifies DocIndex indexes a real package, round-trips the v3 binary cache,
@@ -92,6 +135,10 @@ After example.
 		Assert:isTrue(idx:specFileCount() >= 1);
 		Assert:isTrue(idx:symbolCount() >= 1);
 		Assert:isTrue(fileExists(path: 'utilities/spectoolkit/.specdoc.idx'));
+
+		# Anchored DOCS.md blocks from parent/sibling package should render alongside inline docblocks
+		local String is docIndexMd: idx:renderSpecFileMarkdown(filePath: normalize(path: 'utilities/spectoolkit/src/index/DocIndex.spec'));
+		Assert:isTrue(docIndexMd:sContains(needle: 'v3 binary cache'));
 
 		# Reload from binary cache into a fresh DocIndex
 		local DocIndex is reloaded: DocIndex();

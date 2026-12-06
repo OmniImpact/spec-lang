@@ -55,39 +55,62 @@ Class is DocMarkdownRenderer{
 		local String is out: '';
 		local Int is pos: 0;
 		local Int is len: docText:runeCount();
-		local Int is safety: 0;
-		while({ pos < len && safety < 128 }, {
+		while({ pos < len }, {
+			local Int is bt: docText:sFind(needle: '`', fromRune: pos);
 			local Int is lb: docText:sFind(needle: '[', fromRune: pos);
-			if({ lb < 0 }, {
-				out: out . docText:sliceRunes(start: pos, end: len);
-				return out;
-			});
-			local Int is rb: docText:sFind(needle: ']', fromRune: lb + 1);
-			if({ rb < 0 }, {
-				out: out . docText:sliceRunes(start: pos, end: len);
-				return out;
-			});
-			local Boolean is alreadyLink: (rb + 1 < len) && (docText:runeAt(runeIndex: rb + 1, default: '') == '(');
-			local String is token: docText:sliceRunes(start: lb + 1, end: rb):trim();
-			if({ !alreadyLink && token != '' }, {
-				if({ sigTag != '' && hasParamName(paramNames: paramNames, name: token) }, {
-					out: "{{out}}{{docText:sliceRunes(start: pos, end: lb)}}[{{token}}](#@arg:{{sigTag}}:{{token}})";
-					pos: rb + 1;
+
+			# Preserve single-backtick inline code and triple-backtick multi-line code blocks verbatim
+			if({ bt >= 0 && (lb < 0 || bt < lb) }, {
+				local Boolean is isTriple: (bt + 2 < len) && (docText:runeAt(runeIndex: bt + 1, default: '') == '`') && (docText:runeAt(runeIndex: bt + 2, default: '') == '`');
+				if({ isTriple }, {
+					local Int is closeTriple: docText:sFind(needle: '```', fromRune: bt + 3);
+					if({ closeTriple < 0 }, {
+						out: out . docText:sliceRunes(start: pos, end: len);
+						return out;
+					});
+					out: out . docText:sliceRunes(start: pos, end: closeTriple + 3);
+					pos: closeTriple + 3;
 				}, {
-					if({ specPathBySymbol:has(key: token) }, {
-						local String is targetPath: specPathBySymbol:getString(key: token, default: '');
-						out: "{{out}}{{docText:sliceRunes(start: pos, end: lb)}}[{{token}}]({{targetPath}})";
-						pos: rb + 1;
+					local Int is closeBt: docText:sFind(needle: '`', fromRune: bt + 1);
+					if({ closeBt < 0 }, {
+						out: out . docText:sliceRunes(start: pos, end: bt + 1);
+						pos: bt + 1;
 					}, {
-						out: out . docText:sliceRunes(start: pos, end: rb + 1);
-						pos: rb + 1;
+						out: out . docText:sliceRunes(start: pos, end: closeBt + 1);
+						pos: closeBt + 1;
 					});
 				});
 			}, {
-				out: out . docText:sliceRunes(start: pos, end: rb + 1);
-				pos: rb + 1;
+				if({ lb < 0 }, {
+					out: out . docText:sliceRunes(start: pos, end: len);
+					return out;
+				});
+				local Int is rb: docText:sFind(needle: ']', fromRune: lb + 1);
+				if({ rb < 0 }, {
+					out: out . docText:sliceRunes(start: pos, end: len);
+					return out;
+				});
+				local Boolean is alreadyLink: (rb + 1 < len) && (docText:runeAt(runeIndex: rb + 1, default: '') == '(');
+				local String is token: docText:sliceRunes(start: lb + 1, end: rb):trim();
+				if({ !alreadyLink && token != '' }, {
+					if({ sigTag != '' && hasParamName(paramNames: paramNames, name: token) }, {
+						out: "{{out}}{{docText:sliceRunes(start: pos, end: lb)}}[{{token}}](#@arg:{{sigTag}}:{{token}})";
+						pos: rb + 1;
+					}, {
+						if({ specPathBySymbol:has(key: token) }, {
+							local String is targetPath: specPathBySymbol:getString(key: token, default: '');
+							out: "{{out}}{{docText:sliceRunes(start: pos, end: lb)}}[{{token}}]({{targetPath}})";
+							pos: rb + 1;
+						}, {
+							out: out . docText:sliceRunes(start: pos, end: rb + 1);
+							pos: rb + 1;
+						});
+					});
+				}, {
+					out: out . docText:sliceRunes(start: pos, end: rb + 1);
+					pos: rb + 1;
+				});
 			});
-			safety: safety + 1;
 		});
 		return out . docText:sliceRunes(start: pos, end: len);
 	}
@@ -147,13 +170,42 @@ Class is DocMarkdownRenderer{
 
 		local Map of String to String is bef: [:];
 		local Map of String to String is aft: [:];
+		local String is docsPath: '';
 		if({ fe:packageName != '' && packagesByName:has(key: fe:packageName) }, {
 			local DocPackage is pkg: packagesByName:get(key: fe:packageName, default: DocPackage());
-			if({ pkg:docsPath != '' && filesByPath:has(key: pkg:docsPath) }, {
-				local DocFileEntry is docsFe: filesByPath:get(key: pkg:docsPath, default: DocFileEntry());
-				bef: docsFe:beforeAnchors;
-				aft: docsFe:afterAnchors;
+			docsPath: pkg:docsPath;
+		});
+		if({ docsPath == '' }, {
+			local String is siblingDocs: join(a: dirname(path: filePath), b: 'DOCS.md');
+			if({ filesByPath:has(key: siblingDocs) }, {
+				docsPath: siblingDocs;
 			});
+		});
+		if({ docsPath != '' && filesByPath:has(key: docsPath) }, {
+			local DocFileEntry is docsFe: filesByPath:get(key: docsPath, default: DocFileEntry());
+			bef: docsFe:beforeAnchors;
+			aft: docsFe:afterAnchors;
+		});
+
+		# Collect qualified anchors from any other indexed DOCS.md (e.g. project-root DOCS.md)
+		local Map of String to String is globalBef: [:];
+		local Map of String to String is globalAft: [:];
+		local Array of String is fileKeys: filesByPath:keys();
+		local Int is fi: 0;
+		while({ fi < fileKeys:length() }, {
+			local String is fk: fileKeys:get(index: fi);
+			if({ fk != docsPath }, {
+				local DocFileEntry is cand: filesByPath:get(key: fk, default: DocFileEntry());
+				if({ cand:kind == 'docs' }, {
+					cand:beforeAnchors:each(action: local Function(String is ak, String is av){
+						if({ !globalBef:has(key: ak) }, { globalBef:set(key: ak, value: av); });
+					});
+					cand:afterAnchors:each(action: local Function(String is ak, String is av){
+						if({ !globalAft:has(key: ak) }, { globalAft:set(key: ak, value: av); });
+					});
+				});
+			});
+			fi: fi + 1;
 		});
 
 		if({ fe:symbols:length() == 0 }, {
@@ -173,6 +225,9 @@ Class is DocMarkdownRenderer{
 				classAndMember: clsAndMem,
 				memberName: sym:name
 			);
+			if({ beforeText == '' && sym:qualifiedName != '' && globalBef:has(key: sym:qualifiedName) }, {
+				beforeText: globalBef:getString(key: sym:qualifiedName, default: '');
+			});
 			if({ beforeText != '' }, {
 				out: out . lf . lf . beforeText;
 			});
@@ -192,6 +247,9 @@ Class is DocMarkdownRenderer{
 				classAndMember: clsAndMem,
 				memberName: sym:name
 			);
+			if({ afterText == '' && sym:qualifiedName != '' && globalAft:has(key: sym:qualifiedName) }, {
+				afterText: globalAft:getString(key: sym:qualifiedName, default: '');
+			});
 			if({ afterText != '' }, {
 				out: out . lf . lf . afterText;
 			});

@@ -194,67 +194,95 @@ Class is DocParser{
 		local Int is activeMode: 0; # 0=none, 1=before, 2=after
 		local String is activeKey: '';
 		local String is activeBody: '';
+		local Boolean is inFence: false;
+
+		local Function is flushActive: local Function(){
+			local String is cleaned: activeBody:trim();
+			if({ cleaned != '' && activeKey != '' }, {
+				if({ activeMode == 1 }, {
+					if({ beforeAnchors:has(key: activeKey) }, {
+						local String is prev: beforeAnchors:get(key: activeKey, default: '');
+						beforeAnchors:set(key: activeKey, value: "{{prev}}{{lf}}{{lf}}{{cleaned}}");
+					}, {
+						beforeAnchors:set(key: activeKey, value: cleaned);
+					});
+				});
+				if({ activeMode == 2 }, {
+					if({ afterAnchors:has(key: activeKey) }, {
+						local String is prev: afterAnchors:get(key: activeKey, default: '');
+						afterAnchors:set(key: activeKey, value: "{{prev}}{{lf}}{{lf}}{{cleaned}}");
+					}, {
+						afterAnchors:set(key: activeKey, value: cleaned);
+					});
+				});
+			});
+		};
 
 		local Int is i: 0;
 		while({ i < lines:length() }, {
 			local String is rawLine: lines:get(index: i);
 			local String is trimmed: rawLine:trim();
 
-			if({ trimmed:sStartsWith(prefix: '<!--') && trimmed:sContains(needle: '-->') }, {
-				local Int is endIdx: trimmed:sFind(needle: '-->');
-				local String is inner: trimmed:sliceRunes(start: 4, end: endIdx):trim();
-
-				local Boolean is isTag: false;
-				local Int is nextMode: 0;
-				local String is nextKey: '';
-
-				if({ inner:sStartsWith(prefix: '@before ') }, {
-					isTag: true;
-					nextMode: 1;
-					nextKey: inner:sliceRunes(start: 8, end: inner:runeCount()):trim();
-				});
-				if({ inner:sStartsWith(prefix: '@after ') }, {
-					isTag: true;
-					nextMode: 2;
-					nextKey: inner:sliceRunes(start: 7, end: inner:runeCount()):trim();
-				});
-				if({ inner == '@end' }, {
-					isTag: true;
-					nextMode: 0;
-					nextKey: '';
-				});
-
-				if({ isTag }, {
-					if({ activeMode == 1 && activeKey != '' }, {
-						beforeAnchors:set(key: activeKey, value: activeBody:trim());
-					});
-					if({ activeMode == 2 && activeKey != '' }, {
-						afterAnchors:set(key: activeKey, value: activeBody:trim());
-					});
-					activeMode: nextMode;
-					activeKey: nextKey;
-					activeBody: '';
-					i: i + 1;
-				}, {
-					if({ activeMode != 0 }, {
-						if({ activeBody == '' }, { activeBody: rawLine; }, { activeBody: activeBody . lf . rawLine; });
-					});
-					i: i + 1;
-				});
-			}, {
+			if({ trimmed:sStartsWith(prefix: '```') || trimmed:sStartsWith(prefix: '~~~') }, {
+				inFence: !inFence;
 				if({ activeMode != 0 }, {
 					if({ activeBody == '' }, { activeBody: rawLine; }, { activeBody: activeBody . lf . rawLine; });
 				});
 				i: i + 1;
+			}, {
+				if({ !inFence && trimmed:sStartsWith(prefix: '<!--') && trimmed:sContains(needle: '-->') }, {
+					local Int is endIdx: trimmed:sFind(needle: '-->');
+					local String is inner: trimmed:sliceRunes(start: 4, end: endIdx):trim();
+
+					local Boolean is isTag: false;
+					local Int is nextMode: 0;
+					local String is nextKey: '';
+
+					if({ inner:sStartsWith(prefix: '@before ') }, {
+						isTag: true;
+						nextMode: 1;
+						nextKey: inner:sliceRunes(start: 8, end: inner:runeCount()):trim();
+					});
+					if({ inner:sStartsWith(prefix: '@after ') }, {
+						isTag: true;
+						nextMode: 2;
+						nextKey: inner:sliceRunes(start: 7, end: inner:runeCount()):trim();
+					});
+					if({ inner == '@end' }, {
+						isTag: true;
+						nextMode: 0;
+						nextKey: '';
+					});
+
+					if({ isTag }, {
+						flushActive();
+						activeMode: nextMode;
+						activeKey: nextKey;
+						activeBody: '';
+						i: i + 1;
+					}, {
+						if({ activeMode != 0 }, {
+							if({ activeBody == '' }, { activeBody: rawLine; }, { activeBody: activeBody . lf . rawLine; });
+						});
+						i: i + 1;
+					});
+				}, {
+					if({ !inFence && activeMode != 0 && (trimmed == '---' || trimmed:sStartsWith(prefix: '# ') || trimmed:sStartsWith(prefix: '## ')) }, {
+						flushActive();
+						activeMode: 0;
+						activeKey: '';
+						activeBody: '';
+					}, {
+						if({ activeMode != 0 }, {
+							if({ activeBody == '' }, { activeBody: rawLine; }, { activeBody: activeBody . lf . rawLine; });
+						});
+					});
+					i: i + 1;
+				});
 			});
 		});
 
-		if({ activeMode == 1 && activeKey != '' }, {
-			beforeAnchors:set(key: activeKey, value: activeBody:trim());
-		});
-		if({ activeMode == 2 && activeKey != '' }, {
-			afterAnchors:set(key: activeKey, value: activeBody:trim());
-		});
+		flushActive();
 	}
 
 	Function of DocFileEntry is parseSpecFile(
@@ -274,6 +302,7 @@ Class is DocParser{
 		local String is currentClass: stem(path: filePath);
 		local String is pendingDoc: '';
 		local Boolean is inHeader: true;
+		local Boolean is inDocFence: false;
 
 		local Int is i: 0;
 		while({ i < lines:length() }, {
@@ -286,7 +315,10 @@ Class is DocParser{
 				if({ inHeader && trimmed:sStartsWith(prefix: '#!') && docTrim:sStartsWith(prefix: 'Package ') }, {
 					pkgName: docTrim:sliceRunes(start: 8, end: docTrim:runeCount()):trim();
 				}, {
-					local String is formatted: formatDocLine(docText: rawDoc);
+					if({ docTrim:sStartsWith(prefix: '```') || docTrim:sStartsWith(prefix: '~~~') }, {
+						inDocFence: !inDocFence;
+					});
+					local String is formatted: if({ inDocFence }, { rawDoc }, { formatDocLine(docText: rawDoc) });
 					if({ pendingDoc == '' }, {
 						if({ docTrim != '' }, { pendingDoc: formatted; });
 					}, {
@@ -301,6 +333,7 @@ Class is DocParser{
 						});
 						pendingDoc: '';
 						inHeader: false;
+						inDocFence: false;
 					});
 				}, {
 					inHeader: false;
