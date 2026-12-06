@@ -90,7 +90,7 @@ Class of LintRule is UnnecessarySelfColonRule{
 								if({ !seen:has(key: key) }, {
 									seen:set(key: key, value: '1');
 									fixes:push(item: LintFix(
-										ruleId: :id(),
+										ruleId: id(),
 										title: "Remove redundant ':' on ':{{sym}}'",
 										safe: true,
 										edits: [TextEdit(startLine: scanLn, startCol: idx, endLine: scanLn, endCol: idx + 1, newText: '')]
@@ -287,7 +287,7 @@ Class of LintRule is UnnecessarySelfColonRule{
 				if({ isSelfIdent(expr: target) && !isCompilerSynthField(name: fieldName) && !localNames:has(key: fieldName) }, {
 					issues:push(item: LintIssue(
 						line: issueLine,
-						isWarning: :isWarning(),
+						isWarning: isWarning(),
 						message: "Unnecessary leading ':' on ':" . fieldName . "'; no local or parameter shadows '" . fieldName . "'."
 					));
 				});
@@ -298,7 +298,7 @@ Class of LintRule is UnnecessarySelfColonRule{
 					if({ first != '' && !isCompilerSynthField(name: first) && !localNames:has(key: first) }, {
 						issues:push(item: LintIssue(
 							line: issueLine,
-							isWarning: :isWarning(),
+							isWarning: isWarning(),
 							message: "Unnecessary leading ':' on ':" . first . "'; no local or parameter shadows '" . first . "'."
 						));
 					});
@@ -308,7 +308,7 @@ Class of LintRule is UnnecessarySelfColonRule{
 				if({ !classHasAsScope && !cd:isBareCall && isSelfIdent(expr: cd:target) && cd:name != '' && !isKeywordCall(name: cd:name) && !localNames:has(key: cd:name) }, {
 					issues:push(item: LintIssue(
 						line: issueLine,
-						isWarning: :isWarning(),
+						isWarning: isWarning(),
 						message: "Unnecessary leading ':' on ':" . cd:name . "(...)'; use '" . cd:name . "(...)' directly."
 					));
 				});

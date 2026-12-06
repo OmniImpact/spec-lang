@@ -6,9 +6,7 @@ Class is RowSlice{
 	replace [String] is namespace: ['base', 'sys', 'thread'];
 
 	merge [[String]] is using: [
-		['base', 'struct', Array],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
+		['base', 'struct', Array]
 	];
 
 	Int is pixelsPtr: 0;

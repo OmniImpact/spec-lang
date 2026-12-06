@@ -45,7 +45,7 @@ Class of LintRule is InitShorthandRule{
 				local Int is idx: mline:indexOf(search: ':init(', default: -1);
 				if({ idx > 0 }, {
 					fixes:push(item: LintFix(
-						ruleId: :id(),
+						ruleId: id(),
 						title: 'Use constructor shorthand',
 						safe: true,
 						edits: [TextEdit(startLine: iss:line, startCol: idx, endLine: iss:line, endCol: idx + 5, newText: '')]
@@ -97,7 +97,7 @@ Class of LintRule is InitShorthandRule{
 								local Int is issueLine: if({ expr:line > 0 }, { expr:line }, { currentLine });
 								issues:push(item: LintIssue(
 									line: issueLine,
-									isWarning: :isWarning(),
+									isWarning: isWarning(),
 									message: "Use constructor shorthand '" . tname . "(...)' instead of '" . tname . ":init(...)'."
 								));
 							});

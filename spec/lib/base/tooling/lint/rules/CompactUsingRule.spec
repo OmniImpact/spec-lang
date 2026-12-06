@@ -123,7 +123,7 @@ Class of LintRule is CompactUsingRule{
 						});
 						if({ pIdx >= 0 && closeIdx > pIdx + prefixPat:length() }, {
 							local String is targetPart: raw:substring(start: pIdx + prefixPat:length(), end: closeIdx):trim();
-							if({ !targetPart:contains(needle: "'") }, {
+							if({ !targetPart:contains(needle: "'") && !targetPart:contains(needle: 'as ') }, {
 								if({ targetPart:startsWith(prefix: '[') && targetPart:endsWith(suffix: ']') }, {
 									local String is inner: targetPart:substring(start: 1, end: targetPart:length() - 1):trim();
 									if({ inner != '' }, {
@@ -170,7 +170,7 @@ Class of LintRule is CompactUsingRule{
 						mi++;
 					});
 					fixes:push(item: LintFix(
-						ruleId: :id(),
+						ruleId: id(),
 						title: "Compact '{{pkgKey}}' imports into one grouped line",
 						safe: true,
 						edits: edits
@@ -210,9 +210,6 @@ Class of LintRule is CompactUsingRule{
 												});
 											},
 											Expression:Ident: local Function(String is _name){
-												hasTarget: true;
-											},
-											Expression:UsingAs: local Function(String is _cn, [NamedArg] is _args){
 												hasTarget: true;
 											},
 											Expression:ArrayLit: local Function([Expression] is _grp){
@@ -255,7 +252,7 @@ Class of LintRule is CompactUsingRule{
 						local String is disp: pkgDisplay:getString(key: key, default: key);
 						issues:push(item: LintIssue(
 							line: line,
-							isWarning: :isWarning(),
+							isWarning: isWarning(),
 							message: "Importing " . (count as String) . " items separately from '" . key . "'; use compact grouped syntax: [" . disp . ", [A, B, ...]]."
 						));
 					});

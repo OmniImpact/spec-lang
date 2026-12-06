@@ -179,7 +179,7 @@ Class of SpecUnitTest is TestSpecLintFix{
 
 	## Verifies CompactUsingRule reports a valid line number and groups 3+ imports cleanly.
 	Function is testCompactUsingFix(){
-		local String is src: "Class is Foo{\n\t[[String]] is using: [\n\t\t['base', 'sys', as Output()],\n\t\t['base', 'sys', as Stderr()],\n\t\t['base', 'sys', as Process()]\n\t];\n\tFunction is run(){\n\t\tOutput:line('ok');\n\t\tStderr:line('err');\n\t\tProcess:exit(status: 0);\n\t}\n}\n";
+		local String is src: "Class is Foo{\n\t[[String]] is using: [\n\t\t['base', 'sys', File],\n\t\t['base', 'sys', Dir],\n\t\t['base', 'sys', Path]\n\t];\n\tFunction is run(){\n\t\tlocal String is p: Path:join(a: 'a', b: 'b');\n\t}\n}\n";
 		local ProgramNode is prog: :parseStrict(src: src);
 		local Linter is linter: Linter();
 
@@ -197,7 +197,7 @@ Class of SpecUnitTest is TestSpecLintFix{
 
 		local LintFixFileResult is res: linter:fixSource(path: 'Foo.spec', source: src, program: prog, ruleFilter: 'compact-using');
 		Assert:isTrue(res:hasChanges());
-		Assert:isTrue(res:updatedSource:contains(needle: "['base', 'sys', [as Output(), as Stderr(), as Process()]]"));
+		Assert:isTrue(res:updatedSource:contains(needle: "['base', 'sys', [File, Dir, Path]]"));
 
 		local ProgramNode is fixedProg: :parseStrict(src: res:updatedSource);
 		local LintFixFileResult is after: linter:fixSource(path: 'Foo.spec', source: res:updatedSource, program: fixedProg, ruleFilter: 'compact-using');

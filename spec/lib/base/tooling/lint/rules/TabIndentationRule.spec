@@ -47,7 +47,7 @@ Class of LintRule is TabIndentationRule{
 					rep: rep . "\t";
 				});
 				fixes:push(item: LintFix(
-					ruleId: :id(),
+					ruleId: id(),
 					title: 'Convert space indentation to tabs',
 					safe: true,
 					edits: [TextEdit(startLine: lineNum, startCol: tabs, endLine: lineNum, endCol: tabs + spaces, newText: rep)]

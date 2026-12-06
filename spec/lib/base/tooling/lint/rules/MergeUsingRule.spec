@@ -93,16 +93,69 @@ Class of LintRule is MergeUsingRule{
 		return keys;
 	}
 
+	local Function of String is classNamespace(ClassInfo is c){
+		local Int is mi: 0;
+		while({ mi < c:members:length() }, {
+			local Member is m: c:members:get(index: mi);
+			if({ m:name == 'namespace' && m:hasInit }, {
+				local Array of String is segs: Array();
+				match(on: m:initExpr, when: [
+					Expression:ArrayLit: local Function([Expression] is items){
+						local Int is ii: 0;
+						while({ ii < items:length() }, {
+							local String is s: leafKey(expr: items:get(index: ii));
+							if({ s != '' }, { segs:add(item: s); });
+							ii++;
+						});
+					}
+				], default: {});
+				if({ segs:length() > 0 }, {
+					return segs:join(separator: ':');
+				});
+			});
+			mi++;
+		});
+		return '';
+	}
+
+	local Function of String is qualifiedName(ClassInfo is c){
+		local String is ns: classNamespace(c: c);
+		if({ ns != '' }, { return ns . ':' . c:name; });
+		return c:name;
+	}
+
+	local Function of String is resolveParentKey(ClassInfo is child, String is baseName){
+		local Int is mi: 0;
+		while({ mi < child:members:length() }, {
+			local Member is m: child:members:get(index: mi);
+			if({ m:name == 'using' && m:hasInit }, {
+				local Array of String is keys: extractUsingKeys(initExpr: m:initExpr);
+				local Int is ki: 0;
+				while({ ki < keys:length() }, {
+					local String is k: keys:get(index: ki);
+					if({ k == baseName || k:endsWith(suffix: ':' . baseName) }, {
+						return k;
+					});
+					ki++;
+				});
+			});
+			mi++;
+		});
+		local String is ns: classNamespace(c: child);
+		if({ ns != '' }, { return ns . ':' . baseName; });
+		return baseName;
+	}
+
 	local Function is registerClassesFromProgram(ProgramNode is program, Map of String to ClassInfo is out){
 		local Int is i: 0;
 		while({ i < program:classes:length() }, {
 			local ClassInfo is c: program:classes:get(index: i);
-			out:set(key: c:name, value: c);
+			out:set(key: qualifiedName(c: c), value: c);
 			local Int is mi: 0;
 			while({ mi < c:members:length() }, {
 				local Member is m: c:members:get(index: mi);
 				if({ m:kind == MemberKind:CLASS }, {
-					out:set(key: m:nestedClass:name, value: m:nestedClass);
+					out:set(key: qualifiedName(c: m:nestedClass), value: m:nestedClass);
 				});
 				mi++;
 			});
@@ -116,30 +169,40 @@ Class of LintRule is MergeUsingRule{
 		out:set(key: 'base:sys:as Loops()', value: 'Class');
 
 		local Map of String to Boolean is visited: Map();
+		local ClassInfo is curClass: classDef;
 		local String is curName: classDef:baseClass;
-		while({ curName != '' && curName != 'Class' && curName != 'Enum' && !visited:has(key: curName) }, {
-			visited:set(key: curName, value: true);
-			local ClassInfo is parent: classMap:get(key: curName, default: ClassInfo(name: '', baseClass: '', members: []));
-			if({ parent:name == '' }, {
+		while({ curName != '' && curName != 'Class' && curName != 'Enum' }, {
+			local String is lookupKey: resolveParentKey(child: curClass, baseName: curName);
+			if({ visited:has(key: lookupKey) }, {
 				curName: '';
 			}, {
-				local Int is mi: 0;
-				while({ mi < parent:members:length() }, {
-					local Member is pm: parent:members:get(index: mi);
-					if({ pm:name == 'using' && pm:hasInit }, {
-						local Array of String is pKeys: extractUsingKeys(initExpr: pm:initExpr);
-						local Int is ki: 0;
-						while({ ki < pKeys:length() }, {
-							local String is k: pKeys:get(index: ki);
-							if({ !out:has(key: k) }, {
-								out:set(key: k, value: parent:name);
-							});
-							ki++;
-						});
-					});
-					mi++;
+				visited:set(key: lookupKey, value: true);
+				local ClassInfo is parent: classMap:get(key: lookupKey, default: ClassInfo(name: '', baseClass: '', members: []));
+				if({ parent:name == '' }, {
+					parent: classMap:get(key: curName, default: ClassInfo(name: '', baseClass: '', members: []));
 				});
-				curName: parent:baseClass;
+				if({ parent:name == '' || qualifiedName(c: parent) == qualifiedName(c: curClass) }, {
+					curName: '';
+				}, {
+					local Int is mi: 0;
+					while({ mi < parent:members:length() }, {
+						local Member is pm: parent:members:get(index: mi);
+						if({ pm:name == 'using' && pm:hasInit }, {
+							local Array of String is pKeys: extractUsingKeys(initExpr: pm:initExpr);
+							local Int is ki: 0;
+							while({ ki < pKeys:length() }, {
+								local String is k: pKeys:get(index: ki);
+								if({ !out:has(key: k) }, {
+									out:set(key: k, value: parent:name);
+								});
+								ki++;
+							});
+						});
+						mi++;
+					});
+					curClass: parent;
+					curName: parent:baseClass;
+				});
 			});
 		});
 	}
@@ -162,8 +225,21 @@ Class of LintRule is MergeUsingRule{
 		});
 	}
 
+	local Function of Boolean is isBootstrapOrEnum(ClassInfo is c){
+		if({ c:baseClass == 'Enum' }, { return true; });
+		local String is n: c:name;
+		if({ n == 'Class' || n == 'Enum' || n == 'Conditional' || n == 'Loops' || n == 'Introspection' }, {
+			return true;
+		});
+		local String is ns: classNamespace(c: c);
+		if({ ns == 'base:core' || ns == 'base:struct' || ns == 'base:sys' }, {
+			return true;
+		});
+		return false;
+	}
+
 	local Function is checkClassWithMap(ClassInfo is classDef, Map of String to ClassInfo is classMap, [LintIssue] is issues){
-		if({ classDef:name != 'Class' && classDef:name != 'Conditional' && classDef:name != 'Loops' && classDef:baseClass != 'Enum' }, {
+		if({ !isBootstrapOrEnum(c: classDef) }, {
 			local Map of String to String is inherited: Map();
 			collectAncestorUsing(classDef: classDef, classMap: classMap, out: inherited);
 
@@ -189,13 +265,13 @@ Class of LintRule is MergeUsingRule{
 						if({ m:hasModifier(kw: Keyword:REPLACE) && !m:hasModifier(kw: Keyword:MERGE) }, {
 							issues:push(item: LintIssue(
 								line: m:line,
-								isWarning: :isWarning(),
+								isWarning: isWarning(),
 								message: "Use 'merge' instead of 'replace' on 'using' and remove inherited import(s) from " . firstProvider . ': ' . listStr
 							));
 						}, { if({ m:hasModifier(kw: Keyword:MERGE) }, {
 							issues:push(item: LintIssue(
 								line: m:line,
-								isWarning: :isWarning(),
+								isWarning: isWarning(),
 								message: "Redundant 'using' import(s) already inherited via 'merge' from " . firstProvider . ': ' . listStr
 							));
 						}); });

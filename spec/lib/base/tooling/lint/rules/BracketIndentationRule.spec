@@ -51,7 +51,7 @@ Class of LintRule is BracketIndentationRule{
 						if({ tabs != expBase }, {
 							issues:push(item: LintIssue(
 								line: lineNum,
-								isWarning: :isWarning(),
+								isWarning: isWarning(),
 								message: "Closing '" . closeCh . "' at tab depth " . (tabs as String) . " should align with opening '" . openCh . "' at tab depth " . (expBase as String) . " (line " . (openedAt as String) . ")."
 							));
 						});
@@ -59,7 +59,7 @@ Class of LintRule is BracketIndentationRule{
 						if({ firstCh != '}' && tabs < expBase + 1 }, {
 							issues:push(item: LintIssue(
 								line: lineNum,
-								isWarning: :isWarning(),
+								isWarning: isWarning(),
 								message: "Line inside multi-line '" . openCh . "...' block (opened on line " . (openedAt as String) . ") should be indented at least " . ((expBase + 1) as String) . " tab(s), found " . (tabs as String) . "."
 							));
 						});

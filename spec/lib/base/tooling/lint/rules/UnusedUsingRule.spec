@@ -123,7 +123,7 @@ Class of LintRule is UnusedUsingRule{
 									delEnd++;
 								});
 								fixes:push(item: LintFix(
-									ruleId: :id(),
+									ruleId: id(),
 									title: "Remove unused grouped import '{{sym}}'",
 									safe: true,
 									edits: [TextEdit(startLine: targetLine, startCol: symIdx, endLine: targetLine, endCol: delEnd, newText: '')]
@@ -142,7 +142,7 @@ Class of LintRule is UnusedUsingRule{
 									# Remove `, sym` (last item in group)
 									local Int is delStart: innerOpen + 1 + lastCommaBefore;
 									fixes:push(item: LintFix(
-										ruleId: :id(),
+										ruleId: id(),
 										title: "Remove unused grouped import '{{sym}}'",
 										safe: true,
 										edits: [TextEdit(startLine: targetLine, startCol: delStart, endLine: targetLine, endCol: afterIdx, newText: '')]
@@ -175,7 +175,7 @@ Class of LintRule is UnusedUsingRule{
 							});
 						});
 						fixes:push(item: LintFix(
-							ruleId: :id(),
+							ruleId: id(),
 							title: "Remove unused import '{{sym}}'",
 							safe: true,
 							edits: edits
@@ -341,7 +341,7 @@ Class of LintRule is UnusedUsingRule{
 				if({ name != '' && !refs:has(key: name) }, {
 					issues:push(item: LintIssue(
 						line: issueLine,
-						isWarning: :isWarning(),
+						isWarning: isWarning(),
 						message: "Unused import '" . name . "' in 'using'."
 					));
 				});
@@ -351,7 +351,7 @@ Class of LintRule is UnusedUsingRule{
 				if({ alias != '' && !refs:has(key: alias) }, {
 					issues:push(item: LintIssue(
 						line: issueLine,
-						isWarning: :isWarning(),
+						isWarning: isWarning(),
 						message: "Unused import alias '" . alias . "' for 'as " . className . "() is " . alias . "'."
 					));
 				});
