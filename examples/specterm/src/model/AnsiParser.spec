@@ -28,107 +28,70 @@ Class is AnsiParser{
 				utf8Pending: data:substring(start: i, end: n);
 				return;
 			});
-			if({ state == AnsiParseState:NORMAL }, {
-				if({ cp == 27 }, {
-					state: AnsiParseState:ESC;
-					i: i + 1;
-				}, {
-					if({ cp == 13 }, {
-						buf:carriageReturn();
-						i: i + 1;
-					}, {
-						if({ cp == 10 }, {
-							buf:newline();
-							i: i + 1;
-						}, {
-							if({ cp == 8 }, {
-								buf:backspace();
-								i: i + 1;
-							}, {
-								if({ cp == 9 }, {
-									buf:tab();
-									i: i + 1;
-								}, {
-									if({ cp < 32 || cp == 127 }, {
-										i: i + 1;
-									}, {
-										buf:putChar(ch: data:substring(start: i, end: i + step));
-										i: i + step;
-									});
-								});
-							});
-						});
-					});
-				});
-			}, {
-				if({ state == AnsiParseState:ESC }, {
-					if({ cp == 91 }, {
-						state: AnsiParseState:CSI;
+			match(on: state, when: [
+				AnsiParseState:NORMAL: {
+					match(when: [
+						{ cp == 27 }: { state: AnsiParseState:ESC; },
+						{ cp == 13 }: { buf:carriageReturn(); },
+						{ cp == 10 }: { buf:newline(); },
+						{ cp == 8 }: { buf:backspace(); },
+						{ cp == 9 }: { buf:tab(); },
+						{ cp < 32 || cp == 127 }: {},
+						else: { buf:putChar(ch: data:substring(start: i, end: i + step)); }
+					]);
+				},
+				AnsiParseState:ESC: {
+					match(when: [
+						{ cp == 91 }: { state: AnsiParseState:CSI; csiBuf: ''; },
+						{ cp == 93 }: { state: AnsiParseState:OSC; oscBuf: ''; },
+						{ cp == 40 || cp == 41 || cp == 42 || cp == 43 || cp == 35 }: {
+							state: AnsiParseState:ESC_INTERMEDIATE;
+						},
+						{ cp == 55 }: { buf:saveCursor(); state: AnsiParseState:NORMAL; },
+						{ cp == 56 }: { buf:restoreCursor(); state: AnsiParseState:NORMAL; },
+						else: { state: AnsiParseState:NORMAL; }
+					]);
+				},
+				AnsiParseState:ESC_INTERMEDIATE: {
+					state: AnsiParseState:NORMAL;
+				},
+				AnsiParseState:CSI: {
+					if({ cp >= 64 && cp <= 126 }, {
+						dispatchCsi(paramsRaw: csiBuf, finalByte: cp, buf: buf);
+						state: AnsiParseState:NORMAL;
 						csiBuf: '';
 					}, {
-						if({ cp == 93 }, {
-							state: AnsiParseState:OSC;
+						csiBuf: "{{csiBuf}}{{data:substring(start: i, end: i + step)}}";
+					});
+				},
+				AnsiParseState:OSC: {
+					match(when: [
+						{ cp == 7 }: {
+							dispatchOsc(raw: oscBuf, buf: buf);
+							state: AnsiParseState:NORMAL;
 							oscBuf: '';
-						}, {
-							if({ cp == 40 || cp == 41 || cp == 42 || cp == 43 || cp == 35 }, {
-								state: AnsiParseState:ESC_INTERMEDIATE;
-							}, {
-								if({ cp == 55 }, { buf:saveCursor(); });
-								if({ cp == 56 }, { buf:restoreCursor(); });
-								state: AnsiParseState:NORMAL;
-							});
-						});
-					});
-					i: i + step;
-				}, {
-					if({ state == AnsiParseState:ESC_INTERMEDIATE }, {
-						state: AnsiParseState:NORMAL;
-						i: i + step;
-					}, {
-						if({ state == AnsiParseState:CSI }, {
-							if({ cp >= 64 && cp <= 126 }, {
-								dispatchCsi(paramsRaw: csiBuf, finalByte: cp, buf: buf);
-								state: AnsiParseState:NORMAL;
-								csiBuf: '';
-							}, {
-								csiBuf: "{{csiBuf}}{{data:substring(start: i, end: i + step)}}";
-							});
-							i: i + step;
-						}, {
-							if({ state == AnsiParseState:OSC }, {
-								if({ cp == 7 }, {
-									dispatchOsc(raw: oscBuf, buf: buf);
-									state: AnsiParseState:NORMAL;
-									oscBuf: '';
-								}, {
-									if({ cp == 27 }, {
-										state: AnsiParseState:OSC_ESC;
-									}, {
-										oscBuf: "{{oscBuf}}{{data:substring(start: i, end: i + step)}}";
-									});
-								});
-								i: i + step;
-							}, {
-								# OSC_ESC: expect '\' (92) as ST
-								if({ cp == 92 }, {
-									dispatchOsc(raw: oscBuf, buf: buf);
-								});
-								state: AnsiParseState:NORMAL;
-								oscBuf: '';
-								i: i + step;
-							});
-						});
-					});
-				});
-			});
+						},
+						{ cp == 27 }: { state: AnsiParseState:OSC_ESC; },
+						else: { oscBuf: "{{oscBuf}}{{data:substring(start: i, end: i + step)}}"; }
+					]);
+				},
+				AnsiParseState:OSC_ESC: {
+					if({ cp == 92 }, { dispatchOsc(raw: oscBuf, buf: buf); });
+					state: AnsiParseState:NORMAL;
+					oscBuf: '';
+				}
+			]);
+			i: i + step;
 		});
 	}
 
 	local Function of Int is utf8ByteLen(Int is cp){
-		if({ cp < 0x80 }, { return 1; });
-		if({ cp < 0x800 }, { return 2; });
-		if({ cp < 0x10000 }, { return 3; });
-		return 4;
+		return match(when: [
+			{ cp < 0x80 }: { 1 },
+			{ cp < 0x800 }: { 2 },
+			{ cp < 0x10000 }: { 3 },
+			else: { 4 }
+		]);
 	}
 
 	local Function is dispatchOsc(String is raw, TerminalBuffer is buf){
@@ -144,10 +107,8 @@ Class is AnsiParser{
 		local Array of Int is nums: Array();
 		if({ s == '' }, { return nums; });
 		local Array of String is parts: s:split(delimiter: ';');
-		local Int is i: 0;
-		while({ i < parts:length() }, {
+		times(count: parts:length(), worker: local Function(Int is i){
 			nums:add(item: parts:get(index: i):parseInt(default: 0));
-			i: i + 1;
 		});
 		return nums;
 	}
@@ -176,164 +137,84 @@ Class is AnsiParser{
 			local Boolean is enable: finalByte == 104;
 			local Boolean is disable: finalByte == 108;
 			if({ !enable && !disable }, { return; });
-			if({ p0 == 25 }, { buf:cursorVisible: enable; });
-			if({ p0 == 1049 || p0 == 47 }, {
-				if({ enable }, { buf:enterAltScreen(); }, { buf:leaveAltScreen(); });
-			});
-			if({ p0 == 1000 || p0 == 1002 }, { buf:mouseTracking: enable; });
-			if({ p0 == 1003 }, {
-				buf:mouseTracking: enable;
-				buf:mouseAnyEvent: enable;
-			});
-			if({ p0 == 1006 }, { buf:mouseSgr: enable; });
+			match(when: [
+				{ p0 == 25 }: { buf:cursorVisible: enable; },
+				{ p0 == 1049 || p0 == 47 }: {
+					if({ enable }, { buf:enterAltScreen(); }, { buf:leaveAltScreen(); });
+				},
+				{ p0 == 1000 || p0 == 1002 }: { buf:mouseTracking: enable; },
+				{ p0 == 1003 }: {
+					buf:mouseTracking: enable;
+					buf:mouseAnyEvent: enable;
+				},
+				{ p0 == 1006 }: { buf:mouseSgr: enable; },
+				else: {}
+			]);
 			return;
 		});
 
-		# Standard modes (4h / 4l insert/replace mode)
-		if({ finalByte == 104 && p0 == 4 }, {
-			buf:insertMode: true;
-			return;
-		});
-		if({ finalByte == 108 && p0 == 4 }, {
-			buf:insertMode: false;
-			return;
-		});
-
-		# 'm' (109): SGR graphics rendition
-		if({ finalByte == 109 }, {
-			applySgr(nums: nums, buf: buf);
-			return;
-		});
-		# '@' (64): Insert Characters (ICH)
-		if({ finalByte == 64 }, {
-			buf:insertChars(count: if({ p0 > 0 }, { p0 }, { 1 }));
-			return;
-		});
-		# 'P' (80): Delete Characters (DCH)
-		if({ finalByte == 80 }, {
-			buf:deleteChars(count: if({ p0 > 0 }, { p0 }, { 1 }));
-			return;
-		});
-		# 'X' (88): Erase Characters (ECH)
-		if({ finalByte == 88 }, {
-			buf:eraseChars(count: if({ p0 > 0 }, { p0 }, { 1 }));
-			return;
-		});
-		# 'L' (76): Insert Lines (IL)
-		if({ finalByte == 76 }, {
-			buf:insertLines(count: if({ p0 > 0 }, { p0 }, { 1 }));
-			return;
-		});
-		# 'M' (77): Delete Lines (DL)
-		if({ finalByte == 77 }, {
-			buf:deleteLines(count: if({ p0 > 0 }, { p0 }, { 1 }));
-			return;
-		});
-		# 'A' (65): Cursor Up
-		if({ finalByte == 65 }, {
-			local Int is nUp: if({ p0 > 0 }, { p0 }, { 1 });
-			buf:moveCursorRel(dRow: -nUp, dCol: 0);
-			return;
-		});
-		# 'B' (66): Cursor Down
-		if({ finalByte == 66 }, {
-			local Int is nDn: if({ p0 > 0 }, { p0 }, { 1 });
-			buf:moveCursorRel(dRow: nDn, dCol: 0);
-			return;
-		});
-		# 'C' (67): Cursor Forward
-		if({ finalByte == 67 }, {
-			local Int is nFwd: if({ p0 > 0 }, { p0 }, { 1 });
-			buf:moveCursorRel(dRow: 0, dCol: nFwd);
-			return;
-		});
-		# 'D' (68): Cursor Back
-		if({ finalByte == 68 }, {
-			local Int is nBack: if({ p0 > 0 }, { p0 }, { 1 });
-			buf:moveCursorRel(dRow: 0, dCol: -nBack);
-			return;
-		});
-		# 'G' (71): Cursor Horizontal Absolute (1-based)
-		if({ finalByte == 71 }, {
-			local Int is targetCol: if({ p0 > 0 }, { p0 - 1 }, { 0 });
-			buf:moveCursor(row: buf:cursorRow, col: targetCol);
-			return;
-		});
-		# 'd' (100): Line Position Absolute (VPA, 1-based)
-		if({ finalByte == 100 }, {
-			local Int is targetRow: if({ p0 > 0 }, { p0 - 1 }, { 0 });
-			buf:moveCursor(row: targetRow, col: buf:cursorCol);
-			return;
-		});
-		# 'H' (72) or 'f' (102): Cursor Position (1-based row;col)
-		if({ finalByte == 72 || finalByte == 102 }, {
-			local Int is targetRow: if({ p0 > 0 }, { p0 - 1 }, { 0 });
-			local Int is targetCol: if({ p1 > 0 }, { p1 - 1 }, { 0 });
-			buf:moveCursor(row: targetRow, col: targetCol);
-			return;
-		});
-		# 'J' (74): Erase in Display
-		if({ finalByte == 74 }, {
-			buf:eraseDisplay(mode: p0);
-			return;
-		});
-		# 'K' (75): Erase in Line
-		if({ finalByte == 75 }, {
-			buf:eraseLine(mode: p0);
-			return;
-		});
-		# 's' (115): Save cursor; 'u' (117): Restore cursor
-		if({ finalByte == 115 }, {
-			buf:saveCursor();
-			return;
-		});
-		if({ finalByte == 117 }, {
-			buf:restoreCursor();
-			return;
-		});
-		# 'S' (83): Scroll Up
-		if({ finalByte == 83 }, {
-			local Int is count: if({ p0 > 0 }, { p0 }, { 1 });
-			local Int is si: 0;
-			while({ si < count }, {
-				buf:scrollUp();
-				si: si + 1;
-			});
-		});
+		local Int is count: if({ p0 > 0 }, { p0 }, { 1 });
+		match(when: [
+			{ finalByte == 104 && p0 == 4 }: { buf:insertMode: true; },
+			{ finalByte == 108 && p0 == 4 }: { buf:insertMode: false; },
+			{ finalByte == 109 }: { applySgr(nums: nums, buf: buf); },
+			{ finalByte == 64 }: { buf:insertChars(count: count); },
+			{ finalByte == 80 }: { buf:deleteChars(count: count); },
+			{ finalByte == 88 }: { buf:eraseChars(count: count); },
+			{ finalByte == 76 }: { buf:insertLines(count: count); },
+			{ finalByte == 77 }: { buf:deleteLines(count: count); },
+			{ finalByte == 65 }: { buf:moveCursorRel(dRow: -count, dCol: 0); },
+			{ finalByte == 66 }: { buf:moveCursorRel(dRow: count, dCol: 0); },
+			{ finalByte == 67 }: { buf:moveCursorRel(dRow: 0, dCol: count); },
+			{ finalByte == 68 }: { buf:moveCursorRel(dRow: 0, dCol: -count); },
+			{ finalByte == 71 }: { buf:moveCursor(row: buf:cursorRow, col: if({ p0 > 0 }, { p0 - 1 }, { 0 })); },
+			{ finalByte == 100 }: { buf:moveCursor(row: if({ p0 > 0 }, { p0 - 1 }, { 0 }), col: buf:cursorCol); },
+			{ finalByte == 72 || finalByte == 102 }: {
+				buf:moveCursor(
+					row: if({ p0 > 0 }, { p0 - 1 }, { 0 }),
+					col: if({ p1 > 0 }, { p1 - 1 }, { 0 })
+				);
+			},
+			{ finalByte == 74 }: { buf:eraseDisplay(mode: p0); },
+			{ finalByte == 75 }: { buf:eraseLine(mode: p0); },
+			{ finalByte == 115 }: { buf:saveCursor(); },
+			{ finalByte == 117 }: { buf:restoreCursor(); },
+			{ finalByte == 83 }: { repeat(count: count, worker: { buf:scrollUp(); }); },
+			else: {}
+		]);
 	}
 
 	local Function of Int is applyOneSgr(Array of Int is nums, Int is idx, TerminalBuffer is buf){
 		local Int is code: nums:get(index: idx);
-		if({ code == 0 }, { buf:resetAttributes(); return 1; });
-		if({ code == 1 }, { buf:curBold: true; return 1; });
-		if({ code == 2 }, { buf:curDim: true; return 1; });
-		if({ code == 22 }, { buf:curBold: false; buf:curDim: false; return 1; });
-		if({ code == 7 }, { buf:curInverse: true; return 1; });
-		if({ code == 27 }, { buf:curInverse: false; return 1; });
-		if({ code >= 30 && code <= 37 }, { buf:curHasFg: true; buf:curFg: palette:ansi16(idx: code - 30); return 1; });
-		if({ code == 39 }, { buf:curHasFg: false; return 1; });
-		if({ code >= 40 && code <= 47 }, { buf:curHasBg: true; buf:curBg: palette:ansi16(idx: code - 40); return 1; });
-		if({ code == 49 }, { buf:curHasBg: false; return 1; });
-		if({ code >= 90 && code <= 97 }, { buf:curHasFg: true; buf:curFg: palette:ansi16(idx: code - 90 + 8); return 1; });
-		if({ code >= 100 && code <= 107 }, { buf:curHasBg: true; buf:curBg: palette:ansi16(idx: code - 100 + 8); return 1; });
-		if({ (code == 38 || code == 48) && idx + 1 < nums:length() }, {
-			local Int is mode: nums:get(index: idx + 1);
-			if({ mode == 5 && idx + 2 < nums:length() }, {
+		return match(when: [
+			{ code == 0 }: { buf:resetAttributes(); 1 },
+			{ code == 1 }: { buf:curBold: true; 1 },
+			{ code == 2 }: { buf:curDim: true; 1 },
+			{ code == 22 }: { buf:curBold: false; buf:curDim: false; 1 },
+			{ code == 7 }: { buf:curInverse: true; 1 },
+			{ code == 27 }: { buf:curInverse: false; 1 },
+			{ code >= 30 && code <= 37 }: { buf:curHasFg: true; buf:curFg: palette:ansi16(idx: code - 30); 1 },
+			{ code == 39 }: { buf:curHasFg: false; 1 },
+			{ code >= 40 && code <= 47 }: { buf:curHasBg: true; buf:curBg: palette:ansi16(idx: code - 40); 1 },
+			{ code == 49 }: { buf:curHasBg: false; 1 },
+			{ code >= 90 && code <= 97 }: { buf:curHasFg: true; buf:curFg: palette:ansi16(idx: code - 90 + 8); 1 },
+			{ code >= 100 && code <= 107 }: { buf:curHasBg: true; buf:curBg: palette:ansi16(idx: code - 100 + 8); 1 },
+			{ (code == 38 || code == 48) && idx + 2 < nums:length() && nums:get(index: idx + 1) == 5 }: {
 				local Int is c256: palette:color256(code: nums:get(index: idx + 2));
 				if({ code == 38 }, { buf:curHasFg: true; buf:curFg: c256; }, { buf:curHasBg: true; buf:curBg: c256; });
-				return 3;
-			});
-			if({ mode == 2 && idx + 4 < nums:length() }, {
+				3
+			},
+			{ (code == 38 || code == 48) && idx + 4 < nums:length() && nums:get(index: idx + 1) == 2 }: {
 				local Int is crgb: palette:packRgb(
 					r: nums:get(index: idx + 2),
 					g: nums:get(index: idx + 3),
 					b: nums:get(index: idx + 4)
 				);
 				if({ code == 38 }, { buf:curHasFg: true; buf:curFg: crgb; }, { buf:curHasBg: true; buf:curBg: crgb; });
-				return 5;
-			});
-		});
-		return 1;
+				5
+			},
+			else: { 1 }
+		]);
 	}
 
 	local Function is applySgr(Array of Int is nums, TerminalBuffer is buf){

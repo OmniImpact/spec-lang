@@ -51,19 +51,15 @@ Class is SpecTerm{
 				};
 
 				local Function is unfocusAllTabs: local Function(){
-					local Int is i: 0;
-					while({ i < tabs:length() }, {
+					times(count: tabs:length(), worker: local Function(Int is i){
 						tabs:get(index: i):view:setFocused(next: false);
-						i: i + 1;
 					});
 				};
 
 				local Function is focusActiveTab: local Function(){
 					local Int is sel: activeTabIndex();
-					local Int is i: 0;
-					while({ i < tabs:length() }, {
+					times(count: tabs:length(), worker: local Function(Int is i){
 						tabs:get(index: i):view:setFocused(next: i == sel);
-						i: i + 1;
 					});
 				};
 
@@ -96,12 +92,10 @@ Class is SpecTerm{
 				};
 
 				local Function is applyFontAllTabs: local Function(Float is pt){
-					local Int is i: 0;
-					while({ i < tabs:length() }, {
+					times(count: tabs:length(), worker: local Function(Int is i){
 						local TermTab is t: tabs:get(index: i);
 						t:vm:applyFontPt(pt: pt);
 						t:syncViewportAndScrollBottom();
-						i: i + 1;
 					});
 					syncStatusBar();
 					app:requestUiRedraw();
@@ -115,13 +109,11 @@ Class is SpecTerm{
 
 					local Array of String is titles: Array();
 					termHost:children:clear();
-					local Int is i: 0;
-					while({ i < tabs:length() }, {
+					times(count: tabs:length(), worker: local Function(Int is i){
 						local TermTab is t: tabs:get(index: i);
 						titles:add(item: t:title);
 						t:scroll:visible: i == sel;
 						termHost:addChild(child: t:scroll as Node);
-						i: i + 1;
 					});
 					tabBar:tabs: titles;
 					tabBar:setSelectedIndex(idx: sel);
@@ -193,16 +185,12 @@ Class is SpecTerm{
 					if({ fromIdx >= 0 && fromIdx < tabs:length() && toIdx >= 0 && toIdx < tabs:length() && fromIdx != toIdx }, {
 						local TermTab is mv: tabs:get(index: fromIdx);
 						if({ fromIdx < toIdx }, {
-							local Int is k: fromIdx;
-							while({ k < toIdx }, {
+							range(start: fromIdx, end: toIdx, worker: local Function(Int is k){
 								tabs:set(index: k, item: tabs:get(index: k + 1));
-								k: k + 1;
 							});
 						}, {
-							local Int is k: fromIdx;
-							while({ k > toIdx }, {
+							downto(start: fromIdx, end: toIdx + 1, worker: local Function(Int is k){
 								tabs:set(index: k, item: tabs:get(index: k - 1));
-								k: k - 1;
 							});
 						});
 						tabs:set(index: toIdx, item: mv);
@@ -239,10 +227,8 @@ Class is SpecTerm{
 						}, {
 							tabs:get(index: idx):shutdown();
 							local Array of TermTab is kept: Array();
-							local Int is i: 0;
-							while({ i < tabs:length() }, {
+							times(count: tabs:length(), worker: local Function(Int is i){
 								if({ i != idx }, { kept:add(item: tabs:get(index: i)); });
-								i: i + 1;
 							});
 							tabs: kept;
 							local Int is nextSel: if({ idx >= tabs:length() }, { tabs:length() - 1 }, { idx });
@@ -265,19 +251,14 @@ Class is SpecTerm{
 					}
 				);
 
-				local Column is rootCol: Column(
-					gapPt: 0.0,
-					crossAlign: Align:STRETCH
-				);
+				local Column is rootCol: Column();
 
 				local TermMenuBar is menuHolder: TermMenuBar:build(
 					onNewShell: { spawnShellTab(true); },
 					onExit: { app:stop(); },
 					onThemePreset: local Function(ThemePreset is preset){
-						local Int is i: 0;
-						while({ i < tabs:length() }, {
+						times(count: tabs:length(), worker: local Function(Int is i){
 							tabs:get(index: i):vm:applyThemePreset(preset: preset);
-							i: i + 1;
 						});
 						if({ tabs:length() > 0 }, {
 							local TerminalViewModel is curVm: tabs:get(index: activeTabIndex()):vm;
@@ -288,11 +269,8 @@ Class is SpecTerm{
 						app:requestUiRedraw();
 					},
 					onUiScale: local Function(Float is scale){
-						local Int is i: 0;
-						while({ i < tabs:length() }, {
-							local TermTab is t: tabs:get(index: i);
-							t:vm:applyUiScale(scale: scale);
-							i: i + 1;
+						times(count: tabs:length(), worker: local Function(Int is i){
+							tabs:get(index: i):vm:applyUiScale(scale: scale);
 						});
 						if({ tabs:length() > 0 }, {
 							local TerminalViewModel is curVm: tabs:get(index: activeTabIndex()):vm;
@@ -320,11 +298,18 @@ Class is SpecTerm{
 					fontPt: firstVm:fontPt
 				);
 
-				rootCol:addChildFlex(child: menuHolder:menuBar as Node, expand: false);
-				rootCol:addChildFlex(child: renamePopover:popover as Node, expand: false);
-				rootCol:addChildFlex(child: termHost as Node, expand: true);
-				rootCol:addChildFlex(child: statusBar:bar as Node, expand: false);
-				rootCol:addChildFlex(child: ctxMenu as Node, expand: false);
+				rootCol: Column(
+					gapPt: 0.0,
+					crossAlign: Align:STRETCH,
+					flexFlags: Array([false, false, true, false, false]),
+					children: Array([
+						menuHolder:menuBar as Node,
+						renamePopover:popover as Node,
+						termHost as Node,
+						statusBar:bar as Node,
+						ctxMenu as Node
+					])
+				);
 
 				rootCol:applyTheme(theme: firstVm:theme);
 				aboutDlg:applyTheme(theme: firstVm:theme);
@@ -335,10 +320,8 @@ Class is SpecTerm{
 					ctxMenu:viewportW: rootCol:bounds:width;
 					ctxMenu:viewportH: rootCol:bounds:height;
 					local Boolean is anyOutput: false;
-					local Int is i: 0;
-					while({ i < tabs:length() }, {
+					times(count: tabs:length(), worker: local Function(Int is i){
 						if({ tabs:get(index: i):pollAndSync() }, { anyOutput: true; });
-						i: i + 1;
 					});
 					syncStatusBar();
 					if({ anyOutput }, { app:requestUiRedraw(); });
@@ -347,10 +330,8 @@ Class is SpecTerm{
 				tabs:get(index: 0):vm:start(scope: scope, app: app);
 				app:run(durationMs: 0);
 
-				local Int is si: 0;
-				while({ si < tabs:length() }, {
+				times(count: tabs:length(), worker: local Function(Int is si){
 					tabs:get(index: si):shutdown();
-					si: si + 1;
 				});
 			}
 		);

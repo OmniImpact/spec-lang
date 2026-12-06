@@ -105,25 +105,21 @@ Class is TerminalViewModel{
 		local ReadOnly of SuitApp is roApp: ReadOnly(value: app);
 		local Channel of String is chOut: outChannel;
 		scope:spawn(task: local Function(){
-			local Boolean is keepGoing: true;
-			while({ keepGoing }, {
-				if({ roSelf:get():isStopping() }, {
-					keepGoing: false;
-				}, {
-					local String is chunk: roSelf:get():pty:readChunk(maxBytes: 4096);
-					if({ chunk:length() > 0 }, {
-						chOut:send(item: chunk);
-						roApp:get():requestUiRedraw();
-					}, {
-						if({ !roSelf:get():pty:isAlive() }, {
-							roSelf:get():markExited();
-							roApp:get():requestUiRedraw();
-							keepGoing: false;
-						}, {
-							Process:sleep(milliseconds: 8);
-						});
-					});
+			forever(worker: {
+				if({ roSelf:get():isStopping() }, { return false; });
+				local String is chunk: roSelf:get():pty:readChunk(maxBytes: 4096);
+				if({ chunk:length() > 0 }, {
+					chOut:send(item: chunk);
+					roApp:get():requestUiRedraw();
+					return true;
 				});
+				if({ !roSelf:get():pty:isAlive() }, {
+					roSelf:get():markExited();
+					roApp:get():requestUiRedraw();
+					return false;
+				});
+				Process:sleep(milliseconds: 8);
+				return true;
 			});
 		});
 		return true;
@@ -147,15 +143,12 @@ Class is TerminalViewModel{
 	## Drains queued PTY output chunks into [buffer] on the UI thread. Returns `true` if updated.
 	Function of Boolean is poll(){
 		local Boolean is changed: false;
-		local Boolean is draining: true;
-		while({ draining }, {
+		forever(worker: {
 			local String is chunk: outChannel:tryReceive(default: '');
-			if({ chunk == '' }, {
-				draining: false;
-			}, {
-				parser:feed(chunk: chunk, buf: buffer);
-				changed: true;
-			});
+			if({ chunk == '' }, { return false; });
+			parser:feed(chunk: chunk, buf: buffer);
+			changed: true;
+			return true;
 		});
 		return changed;
 	}

@@ -49,19 +49,15 @@ Class is TerminalBuffer{
 		:rows: if({ rows > 0 }, { rows }, { 24 });
 		screen: Array();
 		scrollback: Array();
-		local Int is r: 0;
-		while({ r < :rows }, {
+		repeat(count: :rows, worker: {
 			screen:add(item: makeBlankRow(width: :cols));
-			r: r + 1;
 		});
 	}
 
 	local Function of Array of TerminalCell is makeBlankRow(Int is width){
 		local Array of TerminalCell is line: Array();
-		local Int is c: 0;
-		while({ c < width }, {
+		repeat(count: width, worker: {
 			line:add(item: TerminalCell(hasCustomFg: curHasFg, hasCustomBg: curHasBg, fgArgb: curFg, bgArgb: curBg));
-			c: c + 1;
 		});
 		return line;
 	}
@@ -118,10 +114,8 @@ Class is TerminalBuffer{
 		savedMainCol: cursorCol;
 		inAltScreen: true;
 		screen: Array();
-		local Int is r: 0;
-		while({ r < rows }, {
+		repeat(count: rows, worker: {
 			screen:add(item: makeBlankRow(width: cols));
-			r: r + 1;
 		});
 		cursorRow: 0;
 		cursorCol: 0;
@@ -177,15 +171,11 @@ Class is TerminalBuffer{
 		if({ count <= 0 || cursorRow < 0 || cursorRow >= rows || cursorCol < 0 || cursorCol >= cols }, { return; });
 		local Int is n: if({ count > cols - cursorCol }, { cols - cursorCol }, { count });
 		local Array of TerminalCell is rowArr: screen:get(index: cursorRow);
-		local Int is c: cols - 1;
-		while({ c >= cursorCol + n }, {
+		downto(start: cols - 1, end: cursorCol + n, worker: local Function(Int is c){
 			copyCell(dst: rowArr:get(index: c), src: rowArr:get(index: c - n));
-			c: c - 1;
 		});
-		c: cursorCol;
-		while({ c < cursorCol + n }, {
+		range(start: cursorCol, end: cursorCol + n, worker: local Function(Int is c){
 			clearCell(cell: rowArr:get(index: c));
-			c: c + 1;
 		});
 	}
 
@@ -194,27 +184,21 @@ Class is TerminalBuffer{
 		if({ count <= 0 || cursorRow < 0 || cursorRow >= rows || cursorCol < 0 || cursorCol >= cols }, { return; });
 		local Int is n: if({ count > cols - cursorCol }, { cols - cursorCol }, { count });
 		local Array of TerminalCell is rowArr: screen:get(index: cursorRow);
-		local Int is c: cursorCol;
-		while({ c < cols - n }, {
+		range(start: cursorCol, end: cols - n, worker: local Function(Int is c){
 			copyCell(dst: rowArr:get(index: c), src: rowArr:get(index: c + n));
-			c: c + 1;
 		});
-		while({ c < cols }, {
+		range(start: cols - n, end: cols, worker: local Function(Int is c){
 			clearCell(cell: rowArr:get(index: c));
-			c: c + 1;
 		});
 	}
 
 	## Erases [count] characters starting at the cursor without moving the cursor (CSI X / ECH).
 	Function is eraseChars(Int is count){
 		if({ count <= 0 || cursorRow < 0 || cursorRow >= rows || cursorCol < 0 || cursorCol >= cols }, { return; });
-		local Int is endC: cursorCol + count;
-		if({ endC > cols }, { endC: cols; });
+		local Int is endC: if({ cursorCol + count > cols }, { cols }, { cursorCol + count });
 		local Array of TerminalCell is rowArr: screen:get(index: cursorRow);
-		local Int is c: cursorCol;
-		while({ c < endC }, {
+		range(start: cursorCol, end: endC, worker: local Function(Int is c){
 			clearCell(cell: rowArr:get(index: c));
-			c: c + 1;
 		});
 	}
 
@@ -222,15 +206,11 @@ Class is TerminalBuffer{
 	Function is insertLines(Int is count){
 		if({ count <= 0 || cursorRow < 0 || cursorRow >= rows }, { return; });
 		local Int is n: if({ count > rows - cursorRow }, { rows - cursorRow }, { count });
-		local Int is r: rows - 1;
-		while({ r >= cursorRow + n }, {
+		downto(start: rows - 1, end: cursorRow + n, worker: local Function(Int is r){
 			screen:set(index: r, item: screen:get(index: r - n));
-			r: r - 1;
 		});
-		r: cursorRow;
-		while({ r < cursorRow + n }, {
+		range(start: cursorRow, end: cursorRow + n, worker: local Function(Int is r){
 			screen:set(index: r, item: makeBlankRow(width: cols));
-			r: r + 1;
 		});
 	}
 
@@ -238,11 +218,9 @@ Class is TerminalBuffer{
 	Function is deleteLines(Int is count){
 		if({ count <= 0 || cursorRow < 0 || cursorRow >= rows }, { return; });
 		local Int is n: if({ count > rows - cursorRow }, { rows - cursorRow }, { count });
-		local Int is i: 0;
-		while({ i < n }, {
+		repeat(count: n, worker: {
 			screen:removeAt(index: cursorRow);
 			screen:add(item: makeBlankRow(width: cols));
-			i: i + 1;
 		});
 	}
 
@@ -301,31 +279,26 @@ Class is TerminalBuffer{
 
 	## Erases cells in the display (`0` = cursor to end, `1` = start to cursor, `2`/`3` = entire screen).
 	Function is eraseDisplay(Int is mode){
-		if({ mode == 2 || mode == 3 }, {
-			local Int is r: 0;
-			while({ r < rows }, {
-				screen:set(index: r, item: makeBlankRow(width: cols));
-				r: r + 1;
-			});
-			return;
-		});
-		if({ mode == 0 }, {
-			eraseLine(mode: 0);
-			local Int is r: cursorRow + 1;
-			while({ r < rows }, {
-				screen:set(index: r, item: makeBlankRow(width: cols));
-				r: r + 1;
-			});
-			return;
-		});
-		if({ mode == 1 }, {
-			local Int is r: 0;
-			while({ r < cursorRow }, {
-				screen:set(index: r, item: makeBlankRow(width: cols));
-				r: r + 1;
-			});
-			eraseLine(mode: 1);
-		});
+		match(when: [
+			{ mode == 2 || mode == 3 }: {
+				times(count: rows, worker: local Function(Int is r){
+					screen:set(index: r, item: makeBlankRow(width: cols));
+				});
+			},
+			{ mode == 0 }: {
+				eraseLine(mode: 0);
+				range(start: cursorRow + 1, end: rows, worker: local Function(Int is r){
+					screen:set(index: r, item: makeBlankRow(width: cols));
+				});
+			},
+			{ mode == 1 }: {
+				times(count: cursorRow, worker: local Function(Int is r){
+					screen:set(index: r, item: makeBlankRow(width: cols));
+				});
+				eraseLine(mode: 1);
+			},
+			else: {}
+		]);
 	}
 
 	## Erases cells in the current line (`0` = cursor to end, `1` = start to cursor, `2` = whole line).
@@ -336,10 +309,8 @@ Class is TerminalBuffer{
 		local Int is endC: if({ mode == 1 }, { cursorCol + 1 }, { cols });
 		if({ startC < 0 }, { startC: 0; });
 		if({ endC > cols }, { endC: cols; });
-		local Int is c: startC;
-		while({ c < endC }, {
+		range(start: startC, end: endC, worker: local Function(Int is c){
 			clearCell(cell: rowArr:get(index: c));
-			c: c + 1;
 		});
 	}
 
@@ -350,20 +321,16 @@ Class is TerminalBuffer{
 		if({ nc == cols && nr == rows }, { return; });
 
 		local Array of Array of TerminalCell is nextScreen: Array();
-		local Int is r: 0;
-		while({ r < nr }, {
+		times(count: nr, worker: local Function(Int is r){
 			local Array of TerminalCell is newRow: makeBlankRow(width: nc);
 			if({ r < screen:length() }, {
 				local Array of TerminalCell is oldRow: screen:get(index: r);
 				local Int is copyW: if({ oldRow:length() < nc }, { oldRow:length() }, { nc });
-				local Int is c: 0;
-				while({ c < copyW }, {
+				times(count: copyW, worker: local Function(Int is c){
 					newRow:set(index: c, item: oldRow:get(index: c));
-					c: c + 1;
 				});
 			});
 			nextScreen:add(item: newRow);
-			r: r + 1;
 		});
 		screen: nextScreen;
 		cols: nc;

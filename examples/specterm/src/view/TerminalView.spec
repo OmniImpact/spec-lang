@@ -134,6 +134,24 @@ Class of Node is TerminalView{
 		vm:sendInput(text: seq);
 	}
 
+	local Function of Int is boxArmMask(Int is cp){
+		# Bitmask: 1=up, 2=down, 4=left, 8=right
+		return match(when: [
+			{ cp == 0x2500 }: { 12 },
+			{ cp == 0x2502 }: { 3 },
+			{ cp == 0x250C || cp == 0x256D || cp == 0x2554 }: { 10 },
+			{ cp == 0x2510 || cp == 0x256E || cp == 0x2557 }: { 6 },
+			{ cp == 0x2514 || cp == 0x2570 || cp == 0x255A }: { 9 },
+			{ cp == 0x2518 || cp == 0x256F || cp == 0x255D }: { 5 },
+			{ cp == 0x251C || cp == 0x2560 }: { 11 },
+			{ cp == 0x2524 || cp == 0x2563 }: { 7 },
+			{ cp == 0x252C || cp == 0x2566 }: { 14 },
+			{ cp == 0x2534 || cp == 0x2569 }: { 13 },
+			{ cp == 0x253C || cp == 0x256C }: { 15 },
+			else: { 0 }
+		]);
+	}
+
 	local Function of Boolean is drawBoxOrBlock(DrawContext is ctx, Int is cp, Int is x, Int is y, Int is w, Int is h, Int is fg){
 		if({ cp < 0x2500 || cp > 0x259F }, { return false; });
 		local Int is th: if({ fontPx >= 20 }, { 2 }, { 1 });
@@ -143,69 +161,58 @@ Class of Node is TerminalView{
 		local Int is hmx: x + ((w - hth) / 2);
 		local Int is hmy: y + ((h - hth) / 2);
 
-		# Full / half / fractional block elements
-		if({ cp == 0x2588 }, { ctx:fillRect(x: x, y: y, w: w, h: h, color: fg); return true; });
-		if({ cp == 0x2580 }, { ctx:fillRect(x: x, y: y, w: w, h: (h + 1) / 2, color: fg); return true; });
-		if({ cp == 0x2584 }, {
-			local Int is bh: (h + 1) / 2;
-			ctx:fillRect(x: x, y: y + h - bh, w: w, h: bh, color: fg);
-			return true;
-		});
-		if({ cp == 0x258C }, { ctx:fillRect(x: x, y: y, w: (w + 1) / 2, h: h, color: fg); return true; });
-		if({ cp == 0x2590 }, {
-			local Int is bw: (w + 1) / 2;
-			ctx:fillRect(x: x + w - bw, y: y, w: bw, h: h, color: fg);
-			return true;
-		});
-		if({ cp >= 0x2581 && cp <= 0x2587 }, {
-			local Int is eighths: cp - 0x2580;
-			local Int is bh: (h * eighths + 4) / 8;
-			if({ bh < 1 }, { bh: 1; });
-			ctx:fillRect(x: x, y: y + h - bh, w: w, h: bh, color: fg);
-			return true;
-		});
-		if({ cp >= 0x2589 && cp <= 0x258F }, {
-			local Int is eighths: 0x2590 - cp;
-			local Int is bw: (w * eighths + 4) / 8;
-			if({ bw < 1 }, { bw: 1; });
-			ctx:fillRect(x: x, y: y, w: bw, h: h, color: fg);
-			return true;
-		});
-		if({ cp == 0x2591 || cp == 0x2592 || cp == 0x2593 }, {
-			local Int is alphaPct: if({ cp == 0x2591 }, { 25 }, { if({ cp == 0x2592 }, { 50 }, { 75 }) });
-			local Int is a: (255 * alphaPct) / 100;
-			local Int is shadeCol: (a << 24) | (fg & 0x00FFFFFF);
-			ctx:fillRect(x: x, y: y, w: w, h: h, color: shadeCol);
-			return true;
-		});
+		local Boolean is handled: match(when: [
+			{ cp == 0x2588 }: { ctx:fillRect(x: x, y: y, w: w, h: h, color: fg); true },
+			{ cp == 0x2580 }: { ctx:fillRect(x: x, y: y, w: w, h: (h + 1) / 2, color: fg); true },
+			{ cp == 0x2584 }: {
+				local Int is bh: (h + 1) / 2;
+				ctx:fillRect(x: x, y: y + h - bh, w: w, h: bh, color: fg);
+				true
+			},
+			{ cp == 0x258C }: { ctx:fillRect(x: x, y: y, w: (w + 1) / 2, h: h, color: fg); true },
+			{ cp == 0x2590 }: {
+				local Int is bw: (w + 1) / 2;
+				ctx:fillRect(x: x + w - bw, y: y, w: bw, h: h, color: fg);
+				true
+			},
+			{ cp >= 0x2581 && cp <= 0x2587 }: {
+				local Int is bh: ((h * (cp - 0x2580)) + 4) / 8;
+				ctx:fillRect(x: x, y: y + h - if({ bh < 1 }, { 1 }, { bh }), w: w, h: if({ bh < 1 }, { 1 }, { bh }), color: fg);
+				true
+			},
+			{ cp >= 0x2589 && cp <= 0x258F }: {
+				local Int is bw: ((w * (0x2590 - cp)) + 4) / 8;
+				ctx:fillRect(x: x, y: y, w: if({ bw < 1 }, { 1 }, { bw }), h: h, color: fg);
+				true
+			},
+			{ cp == 0x2591 || cp == 0x2592 || cp == 0x2593 }: {
+				local Int is alphaPct: if({ cp == 0x2591 }, { 25 }, { if({ cp == 0x2592 }, { 50 }, { 75 }) });
+				local Int is shadeCol: (((255 * alphaPct) / 100) << 24) | (fg & 0x00FFFFFF);
+				ctx:fillRect(x: x, y: y, w: w, h: h, color: shadeCol);
+				true
+			},
+			{ cp == 0x2501 }: { ctx:fillRect(x: x, y: hmy, w: w, h: hth, color: fg); true },
+			{ cp == 0x2503 }: { ctx:fillRect(x: hmx, y: y, w: hth, h: h, color: fg); true },
+			{ cp == 0x2550 }: {
+				ctx:fillRect(x: x, y: my - th, w: w, h: th, color: fg);
+				ctx:fillRect(x: x, y: my + th, w: w, h: th, color: fg);
+				true
+			},
+			{ cp == 0x2551 }: {
+				ctx:fillRect(x: mx - th, y: y, w: th, h: h, color: fg);
+				ctx:fillRect(x: mx + th, y: y, w: th, h: h, color: fg);
+				true
+			},
+			else: { false }
+		]);
+		if({ handled }, { return true; });
 
-		# Heavy straight lines
-		if({ cp == 0x2501 }, { ctx:fillRect(x: x, y: hmy, w: w, h: hth, color: fg); return true; });
-		if({ cp == 0x2503 }, { ctx:fillRect(x: hmx, y: y, w: hth, h: h, color: fg); return true; });
-
-		# Double straight lines
-		if({ cp == 0x2550 }, {
-			ctx:fillRect(x: x, y: my - th, w: w, h: th, color: fg);
-			ctx:fillRect(x: x, y: my + th, w: w, h: th, color: fg);
-			return true;
-		});
-		if({ cp == 0x2551 }, {
-			ctx:fillRect(x: mx - th, y: y, w: th, h: h, color: fg);
-			ctx:fillRect(x: mx + th, y: y, w: th, h: h, color: fg);
-			return true;
-		});
-
-		# Light / rounded / double box-drawing arms (up, down, left, right)
-		local Boolean is up: cp == 0x2502 || cp == 0x2514 || cp == 0x2518 || cp == 0x251C || cp == 0x2524 || cp == 0x2534 || cp == 0x253C || cp == 0x256F || cp == 0x2570 || cp == 0x255A || cp == 0x255D || cp == 0x2560 || cp == 0x2563 || cp == 0x2569 || cp == 0x256C;
-		local Boolean is down: cp == 0x2502 || cp == 0x250C || cp == 0x2510 || cp == 0x251C || cp == 0x2524 || cp == 0x252C || cp == 0x253C || cp == 0x256D || cp == 0x256E || cp == 0x2554 || cp == 0x2557 || cp == 0x2560 || cp == 0x2563 || cp == 0x2566 || cp == 0x256C;
-		local Boolean is left: cp == 0x2500 || cp == 0x2510 || cp == 0x2518 || cp == 0x2524 || cp == 0x252C || cp == 0x2534 || cp == 0x253C || cp == 0x256E || cp == 0x256F || cp == 0x2557 || cp == 0x255D || cp == 0x2563 || cp == 0x2566 || cp == 0x2569 || cp == 0x256C;
-		local Boolean is right: cp == 0x2500 || cp == 0x250C || cp == 0x2514 || cp == 0x251C || cp == 0x252C || cp == 0x2534 || cp == 0x253C || cp == 0x256D || cp == 0x2570 || cp == 0x2554 || cp == 0x255A || cp == 0x2560 || cp == 0x2566 || cp == 0x2569 || cp == 0x256C;
-		if({ !up && !down && !left && !right }, { return false; });
-
-		if({ up }, { ctx:fillRect(x: mx, y: y, w: th, h: (my - y) + th, color: fg); });
-		if({ down }, { ctx:fillRect(x: mx, y: my, w: th, h: (y + h) - my, color: fg); });
-		if({ left }, { ctx:fillRect(x: x, y: my, w: (mx - x) + th, h: th, color: fg); });
-		if({ right }, { ctx:fillRect(x: mx, y: my, w: (x + w) - mx, h: th, color: fg); });
+		local Int is mask: boxArmMask(cp: cp);
+		if({ mask == 0 }, { return false; });
+		if({ (mask & 1) != 0 }, { ctx:fillRect(x: mx, y: y, w: th, h: (my - y) + th, color: fg); });
+		if({ (mask & 2) != 0 }, { ctx:fillRect(x: mx, y: my, w: th, h: (y + h) - my, color: fg); });
+		if({ (mask & 4) != 0 }, { ctx:fillRect(x: x, y: my, w: (mx - x) + th, h: th, color: fg); });
+		if({ (mask & 8) != 0 }, { ctx:fillRect(x: mx, y: my, w: (x + w) - mx, h: th, color: fg); });
 		return true;
 	}
 
@@ -229,13 +236,10 @@ Class of Node is TerminalView{
 		local Int is lastRow: ((visBot - originY) / cellH) + 1;
 		if({ lastRow >= total }, { lastRow: total - 1; });
 
-		local Int is r: firstRow;
-		while({ r <= lastRow }, {
+		range(start: firstRow, end: lastRow + 1, worker: local Function(Int is r){
 			local Array of TerminalCell is rowCells: buf:lineAt(globalRow: r);
 			local Int is rowY: originY + (r * cellH);
-			local Int is c: 0;
-			local Int is colCount: rowCells:length();
-			while({ c < colCount }, {
+			times(count: rowCells:length(), worker: local Function(Int is c){
 				local TerminalCell is cell: rowCells:get(index: c);
 				local Int is rawFg: if({ cell:hasCustomFg }, { cell:fgArgb }, { defFg });
 				local Int is rawBg: if({ cell:hasCustomBg }, { cell:bgArgb }, { defBg });
@@ -252,9 +256,7 @@ Class of Node is TerminalView{
 						ctx:drawText(x: cx, y: rowY, text: cell:ch, color: fg, pixelHeight: fontPx, bold: cell:bold, mono: true);
 					});
 				});
-				c: c + 1;
 			});
-			r: r + 1;
 		});
 
 		# Draw cursor block at the active screen position
@@ -437,42 +439,30 @@ Class of Node is TerminalView{
 				return true;
 			});
 
-			if({ KeyCode:isEnter(key: pe:key) }, {
-				sendAndNotify(seq: "\r");
-				return true;
-			});
-			if({ pe:key == KeyCode:BACKSPACE }, {
-				if({ kitty && kittyMod > 1 }, {
-					sendAndNotify(seq: "{{esc}}[127;{{kittyMod}}u");
-				}, {
-					sendAndNotify(seq: String:fromCodePoint(code: if({ ctrl }, { 8 }, { 127 })));
-				});
-				return true;
-			});
-			if({ pe:key == KeyCode:TAB }, {
-				if({ shift }, {
-					sendAndNotify(seq: "{{esc}}[Z");
-				}, {
-					sendAndNotify(seq: "\t");
-				});
-				return true;
-			});
-			if({ pe:key == KeyCode:ESC }, {
-				sendAndNotify(seq: esc);
-				return true;
-			});
-
 			local String is modPfx: if({ kittyMod > 1 }, { "1;{{kittyMod}}" }, { '' });
-			if({ pe:key == KeyCode:UP }, { sendAndNotify(seq: "{{esc}}[{{modPfx}}A"); return true; });
-			if({ pe:key == KeyCode:DOWN }, { sendAndNotify(seq: "{{esc}}[{{modPfx}}B"); return true; });
-			if({ pe:key == KeyCode:RIGHT }, { sendAndNotify(seq: "{{esc}}[{{modPfx}}C"); return true; });
-			if({ pe:key == KeyCode:LEFT }, { sendAndNotify(seq: "{{esc}}[{{modPfx}}D"); return true; });
-			if({ pe:key == KeyCode:HOME }, { sendAndNotify(seq: "{{esc}}[{{modPfx}}H"); return true; });
-			if({ pe:key == KeyCode:END }, { sendAndNotify(seq: "{{esc}}[{{modPfx}}F"); return true; });
 			local String is tildeMod: if({ kittyMod > 1 }, { ";{{kittyMod}}" }, { '' });
-			if({ pe:key == KeyCode:DELETE }, { sendAndNotify(seq: "{{esc}}[3{{tildeMod}}~"); return true; });
-			if({ pe:key == KeyCode:PAGE_UP }, { sendAndNotify(seq: "{{esc}}[5{{tildeMod}}~"); return true; });
-			if({ pe:key == KeyCode:PAGE_DOWN }, { sendAndNotify(seq: "{{esc}}[6{{tildeMod}}~"); return true; });
+			local String is specialSeq: match(when: [
+				{ KeyCode:isEnter(key: pe:key) }: { "\r" },
+				{ pe:key == KeyCode:BACKSPACE }: {
+					if({ kitty && kittyMod > 1 }, { "{{esc}}[127;{{kittyMod}}u" }, { String:fromCodePoint(code: if({ ctrl }, { 8 }, { 127 })) })
+				},
+				{ pe:key == KeyCode:TAB }: { if({ shift }, { "{{esc}}[Z" }, { "\t" }) },
+				{ pe:key == KeyCode:ESC }: { esc },
+				{ pe:key == KeyCode:UP }: { "{{esc}}[{{modPfx}}A" },
+				{ pe:key == KeyCode:DOWN }: { "{{esc}}[{{modPfx}}B" },
+				{ pe:key == KeyCode:RIGHT }: { "{{esc}}[{{modPfx}}C" },
+				{ pe:key == KeyCode:LEFT }: { "{{esc}}[{{modPfx}}D" },
+				{ pe:key == KeyCode:HOME }: { "{{esc}}[{{modPfx}}H" },
+				{ pe:key == KeyCode:END }: { "{{esc}}[{{modPfx}}F" },
+				{ pe:key == KeyCode:DELETE }: { "{{esc}}[3{{tildeMod}}~" },
+				{ pe:key == KeyCode:PAGE_UP }: { "{{esc}}[5{{tildeMod}}~" },
+				{ pe:key == KeyCode:PAGE_DOWN }: { "{{esc}}[6{{tildeMod}}~" },
+				else: { '' }
+			]);
+			if({ specialSeq != '' }, {
+				sendAndNotify(seq: specialSeq);
+				return true;
+			});
 		});
 
 		return false;
