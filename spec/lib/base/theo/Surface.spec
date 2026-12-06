@@ -37,13 +37,13 @@ Class of Widget is Surface{
 
 	## Applies [theme] styling tokens to this node and its subtree.
 	replace Function is applyTheme(TheoTheme is theme){
-		:activeTheme: theme;
+		activeTheme: theme;
 		child:applyTheme(theme: theme);
 	}
 
 	## Executes bind dirty with [cb].
 	replace Function is bindDirty(Function is cb){
-		:dirtyListeners: Array([cb]);
+		dirtyListeners: Array([cb]);
 		child:bindDirty(cb: cb);
 	}
 
@@ -73,10 +73,10 @@ Class of Widget is Surface{
 
 	## Executes layout with [x], [y], [w], [h].
 	replace Function is layout(Int is x, Int is y, Int is w, Int is h){
-		:boxX: x;
-		:boxY: y;
-		:boxW: w;
-		:boxH: h;
+		boxX: x;
+		boxY: y;
+		boxW: w;
+		boxH: h;
 		local Int is innerW: w - padX * 2;
 		local Int is innerH: h - padY * 2;
 		if({ innerW < 0 }, { innerW: 0; });

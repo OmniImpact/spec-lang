@@ -533,7 +533,7 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:areEqualInt(mb:popup1Rect:y, mb:popup2Rect:y);
 
 		# Click Dark in submenu (index 1)
-		mb:onOverlayEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: mb:popup2Rect:x + 12, y: mb:popup2Rect:y + 2 + 14 + 6));
+		mb:onOverlayEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: mb:popup2Rect:x + 12, y: mb:popup2Rect:y + (mb:popup2Rect:height / 2) + 4));
 		Assert:areEqualString('Dark', picked);
 		Assert:areEqualInt(-1, mb:openIndex);
 
@@ -1312,7 +1312,7 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:isTrue(lightT:tints:positive:baseColorA():green() > darkT:tints:positive:baseColorA():green());
 
 		local TextCursor is cur: TextCursor();
-		Assert:isTrue(cur:stepBlink(nowMs: 100, active: true));
+		Assert:isFalse(cur:stepBlink(nowMs: 100, active: true));
 		Assert:isTrue(cur:visibleBlink);
 		cur:stepBlink(nowMs: 700, active: true);
 		Assert:isFalse(cur:visibleBlink);

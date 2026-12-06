@@ -5,8 +5,7 @@ Class of Widget is Col{
 	replace [String] is namespace: ['base', 'theo'];
 
 	merge [[String]] is using: [
-		['base', 'theo', [Widget, TheoTheme, TheoBuffer, TheoRenderer, KeyEvent, MouseEvent, FocusTarget]],
-		['base', 'sys', [as Conditional(), as Loops()]],
+		['base', 'theo', Widget],
 		['base', 'math', as Math()]
 	];
 
@@ -26,8 +25,8 @@ Class of Widget is Col{
 		:scrollable: scrollable;
 		:padX: padX;
 		:padY: padY;
-		:scrollY: 0;
-		:contentH: 0;
+		scrollY: 0;
+		contentH: 0;
 		:children: children;
 	}
 
@@ -42,7 +41,7 @@ Class of Widget is Col{
 
 	## Applies [theme] styling tokens to this node and its subtree.
 	replace Function is applyTheme(TheoTheme is theme){
-		:activeTheme: theme;
+		activeTheme: theme;
 		children:each(action: local Function(Widget is ch){
 			ch:applyTheme(theme: theme);
 		});
@@ -50,7 +49,7 @@ Class of Widget is Col{
 
 	## Executes bind dirty with [cb].
 	replace Function is bindDirty(Function is cb){
-		:dirtyListeners: Array([cb]);
+		dirtyListeners: Array([cb]);
 		children:each(action: local Function(Widget is ch){
 			ch:bindDirty(cb: cb);
 		});
@@ -96,10 +95,10 @@ Class of Widget is Col{
 
 	## Executes layout with [x], [y], [w], [h].
 	replace Function is layout(Int is x, Int is y, Int is w, Int is h){
-		:boxX: x;
-		:boxY: y;
-		:boxW: w;
-		:boxH: h;
+		boxX: x;
+		boxY: y;
+		boxW: w;
+		boxH: h;
 		local Int is count: children:length();
 		if({ count == 0 }, { return; });
 		local Int is innerW: w - (padX * 2);
@@ -118,14 +117,14 @@ Class of Widget is Col{
 			i: i + 1;
 		});
 		local Int is rem: if({ h > fixedTotal }, { h - fixedTotal }, { 0 });
-		:contentH: fixedTotal;
+		contentH: fixedTotal;
 		if({ scrollable }, {
 			local Int is maxScroll: contentH - h;
 			if({ maxScroll < 0 }, { maxScroll: 0; });
-			if({ scrollY > maxScroll }, { :scrollY: maxScroll; });
-			if({ scrollY < 0 }, { :scrollY: 0; });
+			if({ scrollY > maxScroll }, { scrollY: maxScroll; });
+			if({ scrollY < 0 }, { scrollY: 0; });
 		}, {
-			:scrollY: 0;
+			scrollY: 0;
 		});
 		local Int is curY: if({ scrollable }, { y + padY - scrollY }, { y + padY });
 		i: 0;
@@ -185,26 +184,26 @@ Class of Widget is Col{
 			local Int is maxScroll: contentH - boxH;
 			if({ maxScroll < 0 }, { maxScroll: 0; });
 			if({ event:isUp() && scrollY > 0 }, {
-				:scrollY: scrollY - 1;
+				scrollY: scrollY - 1;
 				invalidate();
 				return true;
 			});
 			if({ event:isDown() && scrollY < maxScroll }, {
-				:scrollY: scrollY + 1;
+				scrollY: scrollY + 1;
 				invalidate();
 				return true;
 			});
 			if({ event:isPageUp() && scrollY > 0 }, {
 				local Int is nextY: scrollY - boxH;
 				if({ nextY < 0 }, { nextY: 0; });
-				:scrollY: nextY;
+				scrollY: nextY;
 				invalidate();
 				return true;
 			});
 			if({ event:isPageDown() && scrollY < maxScroll }, {
 				local Int is nextY: scrollY + boxH;
 				if({ nextY > maxScroll }, { nextY: maxScroll; });
-				:scrollY: nextY;
+				scrollY: nextY;
 				invalidate();
 				return true;
 			});
@@ -218,12 +217,12 @@ Class of Widget is Col{
 			local Int is maxScroll: contentH - boxH;
 			if({ maxScroll < 0 }, { maxScroll: 0; });
 			if({ event:isWheelUp() && scrollY > 0 }, {
-				:scrollY: scrollY - 1;
+				scrollY: scrollY - 1;
 				invalidate();
 				return true;
 			});
 			if({ event:isWheelDown() && scrollY < maxScroll }, {
-				:scrollY: scrollY + 1;
+				scrollY: scrollY + 1;
 				invalidate();
 				return true;
 			});

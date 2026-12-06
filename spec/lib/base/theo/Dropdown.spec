@@ -5,8 +5,8 @@ Class of Widget is Dropdown{
 	replace [String] is namespace: ['base', 'theo'];
 
 	merge [[String]] is using: [
-		['base', 'theo', [Widget, Frame, Overlay, Surface, Panel, ListView, FocusTarget, KeyEvent, MouseEvent, TheoColor, TheoBuffer, TheoRenderer, TheoTheme]],
-		['base', 'sys', [as Conditional(), as Loops()]]
+		['base', 'theo', [Widget, TheoBind, Frame, Overlay, Surface, Panel, ListView, TheoColor]],
+		['base', 'signal', [BoolEmitter, IntEmitter, ListEmitter, TextEmitter]]
 	];
 
 	[String] is options: [];
@@ -18,6 +18,7 @@ Class of Widget is Dropdown{
 	[Frame] is hostFrames: [];
 	[Overlay] is menuOverlays: [];
 	[ListView] is menuLists: [];
+	local Function is syncSelectedOut: local Function(Int is _idx, String is _val){};
 
 	local Function of Int is computeMenuWidth(Int is maxW){
 		local Int is best: 10;
@@ -42,28 +43,53 @@ Class of Widget is Dropdown{
 		return best;
 	}
 
-	## Initializes a new [Dropdown] instance with [host], [options], [selectedIdx], [selected], ....
-	replace Function is init(
+	local Function is initCommon(
 		Frame is host,
-		[String] is options: [],
-		Int is selectedIdx: 0,
-		String is selected: '',
-		Int is width: 0,
-		FocusTarget is focusTarget: FocusTarget(),
-		Function is onSelect: local Function(String is _val){}
+		Int | IntEmitter is selectedIdx,
+		String | TextEmitter is selected,
+		Int is width,
+		FocusTarget is focusTarget,
+		Function is onSelect,
+		Boolean | BoolEmitter is visible
 	){
-		:options: options;
-		:selectedIdx: selectedIdx;
+		:selectedIdx: TheoBind:int(owner: :, prop: selectedIdx, slot: 'selectedIdx', onUpdate: local Function(Int is next){
+			:selectedIdx: next;
+			invalidate();
+		});
+		local String is selName: TheoBind:text(owner: :, prop: selected, slot: 'selected', onUpdate: local Function(String is nextName){
+			selectByName(name: nextName);
+		});
+		match(on: selectedIdx, when: [
+			Int: local Function(Int is _i){},
+			IntEmitter: local Function(IntEmitter is em){
+				syncSelectedOut: local Function(Int is idx, String is _val){
+					runMuted(action: { em:emit(value: idx); });
+				};
+			}
+		]);
+		match(on: selected, when: [
+			String: local Function(String is _s){},
+			TextEmitter: local Function(TextEmitter is em){
+				local Function is prevSync: syncSelectedOut;
+				syncSelectedOut: local Function(Int is idx, String is val){
+					prevSync(idx, val);
+					runMuted(action: { em:emit(value: val); });
+				};
+			}
+		]);
+		:visible: TheoBind:bool(owner: :, prop: visible, slot: 'visible', onUpdate: local Function(Boolean is next){
+			setVisible(next: next);
+		});
 		:width: width;
 		:focusTarget: focusTarget;
 		:onSelect: onSelect;
-		:hovered: false;
-		:hostFrames: [host];
+		hovered: false;
+		hostFrames: [host];
 
-		if({ selected != '' }, {
+		if({ selName != '' }, {
 			local Int is si: 0;
 			while({ si < options:length() }, {
-				if({ options:get(index: si) == selected }, {
+				if({ options:get(index: si) == selName }, {
 					:selectedIdx: si;
 				});
 				si: si + 1;
@@ -75,14 +101,14 @@ Class of Widget is Dropdown{
 			items: options,
 			focusTarget: listFocus,
 			onActivate: local Function(String is chosen){
-				:selectByName(name: chosen);
-				:closeMenu();
+				selectByName(name: chosen);
+				closeMenu();
 			}
 		);
 		if({ :selectedIdx >= 0 && :selectedIdx < options:length() }, {
 			lv:selectedIdx: :selectedIdx;
 		});
-		:menuLists: [lv];
+		menuLists: [lv];
 
 		local Widget is box: Panel(
 			border: true,
@@ -98,8 +124,54 @@ Class of Widget is Dropdown{
 			closeOnBackdrop: true,
 			content: surf
 		);
-		:menuOverlays: [ov];
+		menuOverlays: [ov];
 		host:addOverlay(overlay: ov);
+	}
+
+	## Initializes a new [Dropdown] instance with [host] and static [options] and static or reactive [selectedIdx], [selected], and [visible].
+	replace Function is init(
+		Frame is host,
+		[String] is options: [],
+		Int | IntEmitter is selectedIdx: 0,
+		String | TextEmitter is selected: '',
+		Int is width: 0,
+		FocusTarget is focusTarget: FocusTarget(),
+		Function is onSelect: local Function(String is _val){},
+		Boolean | BoolEmitter is visible: true
+	){
+		:options: options;
+		initCommon(host: host, selectedIdx: selectedIdx, selected: selected, width: width, focusTarget: focusTarget, onSelect: onSelect, visible: visible);
+	}
+
+	## Creates a [Dropdown] bound to a reactive `ListEmitter of String` [options].
+	held Function of Dropdown is fromEmitter(
+		Frame is host,
+		ListEmitter of String is options,
+		Int | IntEmitter is selectedIdx: 0,
+		String | TextEmitter is selected: '',
+		Int is width: 0,
+		FocusTarget is focusTarget: FocusTarget(),
+		Function is onSelect: local Function(String is _val){},
+		Boolean | BoolEmitter is visible: true
+	){
+		local Dropdown is dd: Dropdown(
+			host: host,
+			options: options:current(),
+			selectedIdx: selectedIdx,
+			selected: selected,
+			width: width,
+			focusTarget: focusTarget,
+			onSelect: onSelect,
+			visible: visible
+		);
+		dd:trackBinding(slot: 'options', emitter: options, collector: options:collect(onEmit: {
+			dd:options: options:current();
+			Conditional:if({ dd:menuLists:length() > 0 }, {
+				dd:menuLists:get(index: 0):setItems(nextItems: options:current());
+			});
+			dd:invalidate();
+		}));
+		return dd;
 	}
 
 	## Computes/returns selected value (`String`).
@@ -115,7 +187,9 @@ Class of Widget is Dropdown{
 		local Int is i: 0;
 		while({ i < options:length() }, {
 			if({ options:get(index: i) == name }, {
-				:selectedIdx: i;
+				selectedIdx: i;
+				local Function is syncFn: syncSelectedOut;
+				syncFn(i, name);
 				onSelect(name);
 				invalidate();
 				return;
@@ -154,10 +228,10 @@ Class of Widget is Dropdown{
 
 	## Executes layout with [x], [y], [w], [h].
 	replace Function is layout(Int is x, Int is y, Int is w, Int is h){
-		:boxX: x;
-		:boxY: y;
-		:boxW: w;
-		:boxH: h;
+		boxX: x;
+		boxY: y;
+		boxW: w;
+		boxH: h;
 		if({ menuOverlays:length() > 0 }, {
 			local Overlay is ov: menuOverlays:get(index: 0);
 			local Int is menuW: computeMenuWidth(maxW: 80);
@@ -204,7 +278,7 @@ Class of Widget is Dropdown{
 		local Boolean is inside: containsPoint(x: event:x, y: event:y);
 		if({ event:isMove() }, {
 			if({ hovered != inside }, {
-				:hovered: inside;
+				hovered: inside;
 				focusTarget:setHovered(next: inside);
 				return true;
 			});

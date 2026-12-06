@@ -94,8 +94,8 @@ Class of Widget is Frame{
 	## Executes ensure built.
 	Function is ensureBuilt(){
 		if({ !built }, {
-			:rootWidget: ui();
-			:built: true;
+			rootWidget: ui();
+			built: true;
 			rootWidget:applyTheme(theme: activeTheme);
 			if({ dirtyListeners:length() > 0 }, {
 				rootWidget:bindDirty(cb: dirtyListeners:get(index: 0));
@@ -105,7 +105,7 @@ Class of Widget is Frame{
 
 	## Applies [theme] styling tokens to this node and its subtree.
 	replace Function is applyTheme(TheoTheme is theme){
-		:activeTheme: theme;
+		activeTheme: theme;
 		if({ built }, {
 			rootWidget:applyTheme(theme: theme);
 		});
@@ -121,14 +121,14 @@ Class of Widget is Frame{
 		if({ built }, {
 			rootWidget:dispose();
 		});
-		:built: false;
+		built: false;
 		ensureBuilt();
 		invalidate();
 	}
 
 	## Executes bind dirty with [cb].
 	replace Function is bindDirty(Function is cb){
-		:dirtyListeners: Array([cb]);
+		dirtyListeners: Array([cb]);
 		if({ built }, {
 			rootWidget:bindDirty(cb: cb);
 		});
@@ -153,10 +153,10 @@ Class of Widget is Frame{
 
 	## Executes layout with [x], [y], [w], [h].
 	replace Function is layout(Int is x, Int is y, Int is w, Int is h){
-		:boxX: x;
-		:boxY: y;
-		:boxW: w;
-		:boxH: h;
+		boxX: x;
+		boxY: y;
+		boxW: w;
+		boxH: h;
 		ensureBuilt();
 		local Int is i: 0;
 		while({ i < overlays:length() }, {
@@ -245,7 +245,7 @@ Class of Widget is Frame{
 		});
 		if({ built }, {
 			rootWidget:dispose();
-			:built: false;
+			built: false;
 		});
 	}
 }

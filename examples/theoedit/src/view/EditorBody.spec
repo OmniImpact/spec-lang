@@ -17,7 +17,7 @@ Class of Frame is EditorBody{
 			border: true,
 			padding: 0,
 			scrollable: true,
-			child: CodeTextArea:fromEmitters(
+			child: CodeTextArea(
 				value: vm:content,
 				filePath: vm:currentPath,
 				focusTarget: focusTarget,

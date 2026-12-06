@@ -5,7 +5,7 @@ Class is ShortcutKey{
 	replace [String] is namespace: ['base', 'theo'];
 
 	merge [[String]] is using: [
-		['base', 'theo', [KeyEvent, KeyKind]]
+		['base', 'theo', [KeyEvent]]
 	];
 
 	String is key: '';

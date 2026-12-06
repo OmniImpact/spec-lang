@@ -5,7 +5,8 @@ Class of Widget is Switch{
 	replace [String] is namespace: ['base', 'theo'];
 
 	merge [[String]] is using: [
-		['base', 'theo', [Widget, FocusTarget, KeyEvent, MouseEvent, TheoColor, TheoBuffer, TheoRenderer]]
+		['base', 'theo', [Widget, TheoBind, TheoColor]],
+		['base', 'signal', [BoolEmitter, TextEmitter]]
 	];
 
 	String is label: '';
@@ -13,24 +14,47 @@ Class of Widget is Switch{
 	FocusTarget is focusTarget: FocusTarget();
 	Function is onChange: local Function(Boolean is _checked){};
 	Boolean is hovered: false;
+	local Function is syncCheckedOut: local Function(Boolean is _next){};
 
-	## Initializes a new [Switch] instance with [label], [checked], [focusTarget].
+	## Initializes a new [Switch] instance with static or reactive [label], [checked], and [visible].
 	replace Function is init(
-		String is label: '',
-		Boolean is checked: false,
+		String | TextEmitter is label: '',
+		Boolean | BoolEmitter is checked: false,
 		FocusTarget is focusTarget: FocusTarget(),
-		Function is onChange: local Function(Boolean is _checked){}
+		Function is onChange: local Function(Boolean is _checked){},
+		Boolean | BoolEmitter is visible: true
 	){
-		:label: label;
-		:checked: checked;
+		:label: TheoBind:text(owner: :, prop: label, slot: 'label', onUpdate: local Function(String is next){
+			:label: next;
+			invalidate();
+		});
+		:checked: TheoBind:bool(owner: :, prop: checked, slot: 'checked', onUpdate: local Function(Boolean is next){
+			if({ :checked != next }, {
+				:checked: next;
+				invalidate();
+			});
+		});
+		match(on: checked, when: [
+			Boolean: local Function(Boolean is _b){},
+			BoolEmitter: local Function(BoolEmitter is em){
+				syncCheckedOut: local Function(Boolean is next){
+					runMuted(action: { em:emit(value: next); });
+				};
+			}
+		]);
+		:visible: TheoBind:bool(owner: :, prop: visible, slot: 'visible', onUpdate: local Function(Boolean is next){
+			setVisible(next: next);
+		});
 		:focusTarget: focusTarget;
 		:onChange: onChange;
-		:hovered: false;
+		hovered: false;
 	}
 
 	## Executes toggle.
 	Function is toggle(){
-		:checked: !checked;
+		checked: !checked;
+		local Function is syncFn: syncCheckedOut;
+		syncFn(checked);
 		onChange(checked);
 		invalidate();
 	}
@@ -38,7 +62,9 @@ Class of Widget is Switch{
 	## Sets checked using [next].
 	Function is setChecked(Boolean is next){
 		if({ checked == next }, { return; });
-		:checked: next;
+		checked: next;
+		local Function is syncFn: syncCheckedOut;
+		syncFn(checked);
 		onChange(checked);
 		invalidate();
 	}
@@ -102,7 +128,7 @@ Class of Widget is Switch{
 		local Boolean is inside: containsPoint(x: event:x, y: event:y);
 		if({ event:isMove() }, {
 			if({ hovered != inside }, {
-				:hovered: inside;
+				hovered: inside;
 				focusTarget:setHovered(next: inside);
 				return true;
 			});

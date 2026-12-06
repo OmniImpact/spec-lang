@@ -5,8 +5,8 @@ Class of Widget is Panel{
 	replace [String] is namespace: ['base', 'theo'];
 
 	merge [[String]] is using: [
-		['base', 'theo', [Widget, ScrollbarMode, TitleAlign, TheoColor, TheoTheme, TheoBuffer, TheoRenderer, KeyEvent, MouseEvent, FocusTarget]],
-		['base', 'sys', [as Conditional(), as Loops()]]
+		['base', 'theo', [Widget, TheoBind, ScrollbarMode, TitleAlign, TheoColor]],
+		['base', 'signal', [BoolEmitter, TextEmitter]]
 	];
 
 	TheoColor is foreground: TheoColor:none();
@@ -60,16 +60,17 @@ Class of Widget is Panel{
 		String is scrollHThumbChar: '',
 		TheoColor is scrollTrackColor: TheoColor:none(),
 		TheoColor is scrollThumbColor: TheoColor:none(),
-		String is topTitle: '',
+		String | TextEmitter is topTitle: '',
 		TitleAlign is topTitleAlign: TitleAlign:CENTER,
-		String is bottomTitle: '',
+		String | TextEmitter is bottomTitle: '',
 		TitleAlign is bottomTitleAlign: TitleAlign:CENTER,
 		String is leftTitle: '',
 		TitleAlign is leftTitleAlign: TitleAlign:CENTER,
 		String is rightTitle: '',
 		TitleAlign is rightTitleAlign: TitleAlign:CENTER,
 		TheoColor is titleFg: TheoColor:none(),
-		TheoColor is titleBg: TheoColor:none()
+		TheoColor is titleBg: TheoColor:none(),
+		Boolean | BoolEmitter is visible: true
 	){
 		:child: child;
 		:foreground: foreground;
@@ -90,9 +91,15 @@ Class of Widget is Panel{
 		:scrollHThumbChar: scrollHThumbChar;
 		:scrollTrackColor: scrollTrackColor;
 		:scrollThumbColor: scrollThumbColor;
-		:topTitle: topTitle;
+		:topTitle: TheoBind:text(owner: :, prop: topTitle, slot: 'topTitle', onUpdate: local Function(String is next){
+			:topTitle: next;
+			invalidate();
+		});
 		:topTitleAlign: topTitleAlign;
-		:bottomTitle: bottomTitle;
+		:bottomTitle: TheoBind:text(owner: :, prop: bottomTitle, slot: 'bottomTitle', onUpdate: local Function(String is next){
+			:bottomTitle: next;
+			invalidate();
+		});
 		:bottomTitleAlign: bottomTitleAlign;
 		:leftTitle: leftTitle;
 		:leftTitleAlign: leftTitleAlign;
@@ -100,17 +107,20 @@ Class of Widget is Panel{
 		:rightTitleAlign: rightTitleAlign;
 		:titleFg: titleFg;
 		:titleBg: titleBg;
+		:visible: TheoBind:bool(owner: :, prop: visible, slot: 'visible', onUpdate: local Function(Boolean is next){
+			setVisible(next: next);
+		});
 	}
 
 	## Applies [theme] styling tokens to this node and its subtree.
 	replace Function is applyTheme(TheoTheme is theme){
-		:activeTheme: theme;
+		activeTheme: theme;
 		child:applyTheme(theme: theme);
 	}
 
 	## Executes bind dirty with [cb].
 	replace Function is bindDirty(Function is cb){
-		:dirtyListeners: Array([cb]);
+		dirtyListeners: Array([cb]);
 		child:bindDirty(cb: cb);
 	}
 
@@ -259,10 +269,10 @@ Class of Widget is Panel{
 
 	## Executes layout with [x], [y], [w], [h].
 	replace Function is layout(Int is x, Int is y, Int is w, Int is h){
-		:boxX: x;
-		:boxY: y;
-		:boxW: w;
-		:boxH: h;
+		boxX: x;
+		boxY: y;
+		boxW: w;
+		boxH: h;
 		local Int is pl: innerPadLeft();
 		local Int is pr: innerPadRight();
 		local Int is pt: innerPadTop();

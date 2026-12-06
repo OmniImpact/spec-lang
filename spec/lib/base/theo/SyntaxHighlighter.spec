@@ -15,14 +15,14 @@ Class is SyntaxHighlighter{
 	## Initializes a new [SyntaxHighlighter] instance with [language].
 	replace Function is init(String is language: 'plain'){
 		:language: language;
-		:lineStates: Array();
-		:drawCol: 0;
+		lineStates: Array();
+		drawCol: 0;
 	}
 
 	## Sets language from path using [path].
 	Function is setLanguageFromPath(String is path){
 		local String is p: path:toLower();
-		:language: match(when: [
+		language: match(when: [
 			{ p:endsWith(suffix: '.spec') }: { 'spec' },
 			{ p:endsWith(suffix: '.json') }: { 'json' },
 			{ p:endsWith(suffix: '.md') || p:endsWith(suffix: '.markdown') }: { 'markdown' },
@@ -152,11 +152,11 @@ Class is SyntaxHighlighter{
 
 	## Executes compute states with [lines].
 	Function is computeStates(Array of String is lines){
-		:lineStates: Array();
+		lineStates: Array();
 		local Int is st: 0;
 		local Int is i: 0;
 		while({ i < lines:length() }, {
-			:lineStates:add(item: st);
+			lineStates:add(item: st);
 			st: nextLineState(ln: lines:get(index: i), state: st);
 			i: i + 1;
 		});
@@ -184,7 +184,7 @@ Class is SyntaxHighlighter{
 				local String is ch: text:substring(start: bi, end: endBi);
 				buf:setCell(x: x + (drawCol - visStart), y: y, ch: ch, fg: fg);
 			});
-			:drawCol: drawCol + 1;
+			drawCol: drawCol + 1;
 			bi: endBi;
 		});
 	}
@@ -398,7 +398,7 @@ Class is SyntaxHighlighter{
 
 	## Executes paint line with [buf], [x], [y], [maxW], ....
 	Function is paintLine(TheoBuffer is buf, Int is x, Int is y, Int is maxW, Int is scrollX, String is rawLine, Int is lineIndex, SyntaxTheme is theme){
-		:drawCol: 0;
+		drawCol: 0;
 		local String is ln: rawLine:replaceAll(search: "\t", replacement: '    ');
 		if({ language == 'plain' }, {
 			drawSpan(buf: buf, x: x, y: y, maxW: maxW, scrollX: scrollX, pos: 0, text: ln, fg: theme:plain);
@@ -416,3 +416,4 @@ Class is SyntaxHighlighter{
 		paintCodeLine(buf: buf, x: x, y: y, maxW: maxW, scrollX: scrollX, ln: ln, startState: startState, theme: theme);
 	}
 }
+

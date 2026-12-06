@@ -125,7 +125,7 @@ Class of Frame, SpecServHost is SpecServFrame{
 		local TextLine is statusLine: TextLine(value: formattedStatus(), bold: true);
 		statusLines: Array([statusLine]);
 
-		local ListView is siteList: ListView(
+		local ListView is siteList: ListView:fromArray(
 			items: vm:siteItems(),
 			focusTarget: sitesFocus,
 			onSelectChange: local Function(String is _item){
@@ -155,7 +155,7 @@ Class of Frame, SpecServHost is SpecServFrame{
 		);
 		startStopBtns: Array([startBtn]);
 
-		local ListView is logList: ListView(
+		local ListView is logList: ListView:fromArray(
 			items: vm:logs,
 			focusTarget: logFocus
 		);

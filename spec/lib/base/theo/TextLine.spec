@@ -5,8 +5,8 @@ Class of Widget is TextLine{
 	replace [String] is namespace: ['base', 'theo'];
 
 	merge [[String]] is using: [
-		['base', 'theo', [Widget, TheoColor, TheoBuffer, TheoRenderer]],
-		['base', 'signal', [TextEmitter, TextCollector]]
+		['base', 'theo', [Widget, TheoBind, TheoColor, TheoBuffer, TheoRenderer]],
+		['base', 'signal', [BoolEmitter, TextEmitter]]
 	];
 
 	String is textValue: '';
@@ -14,24 +14,27 @@ Class of Widget is TextLine{
 	Boolean is bold: false;
 	Int is width: 0;
 
-	## Initializes a new [TextLine] instance with [value], [color].
-	replace Function is init(String is value: '', TheoColor is color: TheoColor:none(), Boolean is bold: false, Int is width: 0){
+	## Initializes a new [TextLine] instance with static or reactive [value], [bold], and [visible].
+	replace Function is init(
+		String | TextEmitter is value: '',
+		TheoColor is color: TheoColor:none(),
+		Boolean | BoolEmitter is bold: false,
+		Int is width: 0,
+		Boolean | BoolEmitter is visible: true
+	){
 		:color: color;
-		:bold: bold;
 		:width: width;
-		:textValue: value;
-	}
-
-	## Initializes a new [TextLine] instance with [value], [color].
-	replace Function is init(TextEmitter is value, TheoColor is color: TheoColor:none(), Boolean is bold: false, Int is width: 0){
-		:color: color;
-		:bold: bold;
-		:width: width;
-		:textValue: value:current();
-		trackBinding(slot: 'value', emitter: value, collector: value:collect(onEmit: local Function(String is next){
-			:textValue: next;
+		textValue: TheoBind:text(owner: :, prop: value, slot: 'value', onUpdate: local Function(String is next){
+			textValue: next;
 			invalidate();
-		}));
+		});
+		:bold: TheoBind:bool(owner: :, prop: bold, slot: 'bold', onUpdate: local Function(Boolean is next){
+			:bold: next;
+			invalidate();
+		});
+		:visible: TheoBind:bool(owner: :, prop: visible, slot: 'visible', onUpdate: local Function(Boolean is next){
+			setVisible(next: next);
+		});
 	}
 
 	## Computes/returns measure width (`Int`) from [maxW].

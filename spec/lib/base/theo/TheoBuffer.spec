@@ -29,15 +29,15 @@ Class is TheoBuffer{
 		local Int is h: if({ height < 1 }, { 1 }, { height });
 		:width: w;
 		:height: h;
-		:clipX: 0;
-		:clipY: 0;
-		:clipW: w;
-		:clipH: h;
-		:cells: Array();
+		clipX: 0;
+		clipY: 0;
+		clipW: w;
+		clipH: h;
+		cells: Array();
 		local Int is total: w * h;
 		local Int is i: 0;
 		while({ i < total }, {
-			:cells:add(item: TheoCell());
+			cells:add(item: TheoCell());
 			i: i + 1;
 		});
 	}
@@ -50,18 +50,18 @@ Class is TheoBuffer{
 		local Int is y1: y + h;
 		if({ x1 > width }, { x1: width; });
 		if({ y1 > height }, { y1: height; });
-		:clipX: x0;
-		:clipY: y0;
-		:clipW: if({ x1 > x0 }, { x1 - x0 }, { 0 });
-		:clipH: if({ y1 > y0 }, { y1 - y0 }, { 0 });
+		clipX: x0;
+		clipY: y0;
+		clipW: if({ x1 > x0 }, { x1 - x0 }, { 0 });
+		clipH: if({ y1 > y0 }, { y1 - y0 }, { 0 });
 	}
 
 	## Executes clear clip.
 	Function is clearClip(){
-		:clipX: 0;
-		:clipY: 0;
-		:clipW: width;
-		:clipH: height;
+		clipX: 0;
+		clipY: 0;
+		clipW: width;
+		clipH: height;
 	}
 
 	## Executes clear.
@@ -145,7 +145,7 @@ Class is TheoBuffer{
 			local Int is botOff: (cy * 2 + 1) * w;
 			local Int is cx: 0;
 			while({ cx < w }, {
-				:setCellRgb(
+				setCellRgb(
 					x: x + cx,
 					y: y + cy,
 					ch: '▀',

@@ -25,8 +25,8 @@ Class of Widget is Overlay{
 		Function is onClose: {}
 	){
 		:content: content;
-		:anchor: Widget();
-		:open: false;
+		anchor: Widget();
+		open: false;
 		:blocking: blocking;
 		:closeOnEsc: closeOnEsc;
 		:closeOnBackdrop: closeOnBackdrop;
@@ -36,7 +36,7 @@ Class of Widget is Overlay{
 	## Opens this overlay, recording [anchor] (the invoking element) and focusing the overlay's first focus target if blocking.
 	Function is show(Widget is anchor: Widget()){
 		:anchor: anchor;
-		:open: true;
+		open: true;
 		if({ blocking }, {
 			local Array of FocusTarget is fts: Array();
 			local Array of Widget is fws: Array();
@@ -51,7 +51,7 @@ Class of Widget is Overlay{
 	## Closes this overlay and restores focus to [anchor] if blocking and [anchor] has a [FocusTarget].
 	Function is close(){
 		if({ !open }, { return; });
-		:open: false;
+		open: false;
 		if({ blocking }, {
 			local Array of FocusTarget is fts: Array();
 			local Array of Widget is fws: Array();
@@ -66,22 +66,22 @@ Class of Widget is Overlay{
 
 	## Applies [theme] styling tokens to this node and its subtree.
 	replace Function is applyTheme(TheoTheme is theme){
-		:activeTheme: theme;
+		activeTheme: theme;
 		content:applyTheme(theme: theme);
 	}
 
 	## Executes bind dirty with [cb].
 	replace Function is bindDirty(Function is cb){
-		:dirtyListeners: Array([cb]);
+		dirtyListeners: Array([cb]);
 		content:bindDirty(cb: cb);
 	}
 
 	## Executes layout with [x], [y], [w], [h].
 	replace Function is layout(Int is x, Int is y, Int is w, Int is h){
-		:boxX: x;
-		:boxY: y;
-		:boxW: w;
-		:boxH: h;
+		boxX: x;
+		boxY: y;
+		boxW: w;
+		boxH: h;
 		content:layout(x: x, y: y, w: w, h: h);
 	}
 

@@ -14,7 +14,7 @@ Class is KeyReader{
 
 	## Initializes a new [KeyReader] instance.
 	replace Function is init(){
-		:lastMouse: MouseEvent();
+		lastMouse: MouseEvent();
 	}
 
 	local Function of String is byteToStr(Int is b){
@@ -48,7 +48,7 @@ Class is KeyReader{
 			});
 			if({ b1 == 91 }, {
 				local Int is b2: pollByte(timeoutMs: 15);
-				local KeyKind is navKind: :csiNavKind(code: b2);
+				local KeyKind is navKind: csiNavKind(code: b2);
 				if({ navKind != KeyKind:NONE }, { return KeyEvent(kind: navKind); });
 				if({ b2 == 60 }, {
 					# SGR mouse event: ESC [ < btn ; col ; row M/m
@@ -89,7 +89,7 @@ Class is KeyReader{
 						if({ mx < 0 }, { mx: 0; });
 						local Int is my: row - 1;
 						if({ my < 0 }, { my: 0; });
-						:lastMouse: MouseEvent(
+						lastMouse: MouseEvent(
 							kind: mKind,
 							x: mx,
 							y: my,
@@ -144,14 +144,14 @@ Class is KeyReader{
 						local Int is modBits2: if({ hasSemi && p2 > 0 }, { p2 - 1 }, { 0 });
 						local Boolean is isCtrl2: (modBits2 % 8) >= 4;
 						local Boolean is isAlt2: (modBits2 % 4) >= 2;
-						local KeyAction is act2: :actionForP3(p3: p3);
-						local KeyKind is navKind2: :csiNavKind(code: term);
+						local KeyAction is act2: actionForP3(p3: p3);
+						local KeyKind is navKind2: csiNavKind(code: term);
 						if({ navKind2 != KeyKind:NONE }, {
 							return KeyEvent(kind: navKind2, ctrl: isCtrl2, alt: isAlt2, action: act2);
 						});
 					});
 					if({ term == 126 }, {
-						local KeyAction is actT: :actionForP3(p3: p3);
+						local KeyAction is actT: actionForP3(p3: p3);
 						local KeyKind is tildeKind: match(when: [
 							{ p1 == 3 }: { KeyKind:DELETE },
 							{ p1 == 5 }: { KeyKind:PAGE_UP },
@@ -168,7 +168,7 @@ Class is KeyReader{
 						local Int is modBits: if({ hasSemi && p2 > 0 }, { p2 - 1 }, { 0 });
 						local Boolean is isCtrl: (modBits % 8) >= 4;
 						local Boolean is isAlt: (modBits % 4) >= 2;
-						local KeyAction is act: :actionForP3(p3: p3);
+						local KeyAction is act: actionForP3(p3: p3);
 						if({ p1 == 13 && !isCtrl && !isAlt }, { return KeyEvent(kind: KeyKind:ENTER, action: act); });
 						if({ p1 == 9 && !isCtrl && !isAlt }, { return KeyEvent(kind: KeyKind:TAB, action: act); });
 						if({ p1 == 27 && !isCtrl && !isAlt }, { return KeyEvent(kind: KeyKind:ESC, action: act); });

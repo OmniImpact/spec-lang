@@ -5,9 +5,7 @@ Class is TheoRenderer{
 	replace [String] is namespace: ['base', 'theo'];
 
 	merge [[String]] is using: [
-		['base', 'theo', TheoBuffer],
-		['base', 'theo', TheoCell],
-		['base', 'theo', TheoColor],
+		['base', 'theo', [TheoBuffer, TheoCell, TheoColor]],
 		['base', 'sys', as Ansi()],
 		['base', 'sys', as Output()]
 	];
@@ -24,21 +22,21 @@ Class is TheoRenderer{
 
 	## Executes enter alt screen mode.
 	Function is enterAltScreenMode(){
-		Output:consOut(text: enterAltScreen() . clearScreen() . hideCursor() . esc() . '[>11u' . esc() . '[?1003h' . esc() . '[?1006h');
+		Output:consOut(text: "{{enterAltScreen()}}{{clearScreen()}}{{hideCursor()}}{{esc()}}[>11u{{esc()}}[?1003h{{esc()}}[?1006h");
 	}
 
 	## Executes exit alt screen mode.
 	Function is exitAltScreenMode(){
-		Output:consOut(text: esc() . '[?1006l' . esc() . '[?1003l' . esc() . '[<u' . Ansi:cursorStyle(style: 0) . resetCursorColor() . showCursor() . exitAltScreen());
+		Output:consOut(text: "{{esc()}}[?1006l{{esc()}}[?1003l{{esc()}}[<u{{Ansi:cursorStyle(style: 0)}}{{resetCursorColor()}}{{showCursor()}}{{exitAltScreen()}}");
 	}
 
 	## Sets cursor using [visible], [x], [y], [style], ....
 	Function is setCursor(Boolean is visible, Int is x: 0, Int is y: 0, Int is style: 0, String is color: ''){
-		:cursorVisible: visible;
-		:cursorX: x;
-		:cursorY: y;
-		:cursorStyle: style;
-		:cursorColor: color;
+		cursorVisible: visible;
+		cursorX: x;
+		cursorY: y;
+		cursorStyle: style;
+		cursorColor: color;
 	}
 
 	## Renders the full [buffer] inside a synchronized update frame.
@@ -58,8 +56,8 @@ Class is TheoRenderer{
 				if({ !c:fg:equals(other: curFg) || !c:bg:equals(other: curBg) || c:bold != curBold || c:underline != curUnder || c:reverse != curRev }, {
 					frame: frame . reset();
 					if({ c:bold }, { frame: frame . bold(); });
-					if({ c:underline }, { frame: frame . esc() . '[4m'; });
-					if({ c:reverse }, { frame: frame . esc() . '[7m'; });
+					if({ c:underline }, { frame: "{{frame}}{{esc()}}[4m"; });
+					if({ c:reverse }, { frame: "{{frame}}{{esc()}}[7m"; });
 					if({ c:fg:isSet() }, { frame: frame . c:fg:fgSeq(); });
 					if({ c:bg:isSet() }, { frame: frame . c:bg:bgSeq(); });
 					curFg: c:fg;

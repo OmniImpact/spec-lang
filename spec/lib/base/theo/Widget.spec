@@ -13,19 +13,27 @@ Class is Widget{
 	Int is boxY: 0;
 	Int is boxW: 0;
 	Int is boxH: 0;
+	Boolean is visible: true;
 	TheoTheme is activeTheme: TheoTheme();
 	Array of Function is dirtyListeners: Array();
 	SignalBag is signalBag: SignalBag();
 	Boolean is suppressSync: false;
 
+	## Updates visibility state and requests redraw when changed.
+	Function is setVisible(Boolean is next){
+		if({ visible == next }, { return; });
+		visible: next;
+		invalidate();
+	}
+
 	## Applies [theme] styling tokens to this node and its subtree.
 	Function is applyTheme(TheoTheme is theme){
-		:activeTheme: theme;
+		activeTheme: theme;
 	}
 
 	## Executes bind dirty with [cb].
 	Function is bindDirty(Function is cb){
-		:dirtyListeners: Array([cb]);
+		dirtyListeners: Array([cb]);
 	}
 
 	## Executes invalidate.
@@ -65,10 +73,10 @@ Class is Widget{
 
 	## Executes layout with [x], [y], [w], [h].
 	Function is layout(Int is x, Int is y, Int is w, Int is h){
-		:boxX: x;
-		:boxY: y;
-		:boxW: w;
-		:boxH: h;
+		boxX: x;
+		boxY: y;
+		boxW: w;
+		boxH: h;
 	}
 
 	## Executes paint with [buf], [renderer].
@@ -102,9 +110,9 @@ Class is Widget{
 
 	## Executes run muted with [action].
 	Function is runMuted(Function is action){
-		:suppressSync: true;
+		suppressSync: true;
 		action();
-		:suppressSync: false;
+		suppressSync: false;
 	}
 
 	## Returns `true` when is muted.

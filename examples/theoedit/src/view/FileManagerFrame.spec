@@ -107,7 +107,7 @@ Class of Frame is FileManagerFrame{
 						padX: 1,
 						padY: 0,
 						scrollable: true,
-						child: ListView(
+						child: ListView:fromEmitter(
 							items: vm:entries,
 							focusTarget: listFocus,
 							onActivate: local Function(String is entry){ vm:activateEntry(entry: entry) },

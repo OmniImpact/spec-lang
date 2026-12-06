@@ -5,18 +5,28 @@ Class of Widget is TextGraphic{
 	replace [String] is namespace: ['base', 'theo'];
 
 	merge [[String]] is using: [
-		['base', 'theo', Widget],
-		['base', 'theo', TheoColor],
-		['base', 'sys', [as Conditional(), as Loops()]]
+		['base', 'theo', [Widget, TheoBind, TheoColor]],
+		['base', 'signal', [BoolEmitter, TextEmitter]]
 	];
 
 	Array of String is rows: Array();
 	TheoColor is color: TheoColor:none();
 
-	## Initializes a new [TextGraphic] instance with [graphic], [color].
-	replace Function is init(String is graphic: '', TheoColor is color: TheoColor:none()){
-		:rows: graphic:lines();
+	## Initializes a new [TextGraphic] instance with static or reactive [graphic], [color], and [visible].
+	replace Function is init(
+		String | TextEmitter is graphic: '',
+		TheoColor is color: TheoColor:none(),
+		Boolean | BoolEmitter is visible: true
+	){
+		local String is initial: TheoBind:text(owner: :, prop: graphic, slot: 'graphic', onUpdate: local Function(String is next){
+			rows: next:lines();
+			invalidate();
+		});
+		rows: initial:lines();
 		:color: color;
+		:visible: TheoBind:bool(owner: :, prop: visible, slot: 'visible', onUpdate: local Function(Boolean is next){
+			setVisible(next: next);
+		});
 	}
 
 	## Computes/returns measure width (`Int`) from [maxW].

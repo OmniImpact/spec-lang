@@ -5,8 +5,8 @@ Class of Widget is Button{
 	replace [String] is namespace: ['base', 'theo'];
 
 	merge [[String]] is using: [
-		['base', 'theo', [Widget, FocusTarget, KeyEvent, MouseEvent, ShortcutKey, TheoColor, TheoBuffer, TheoRenderer]],
-		['base', 'sys', [as Conditional(), as Loops()]]
+		['base', 'theo', [Widget, TheoBind, ShortcutKey, TheoColor]],
+		['base', 'signal', [BoolEmitter, TextEmitter]]
 	];
 
 	String is label: '';
@@ -25,7 +25,7 @@ Class of Widget is Button{
 	Function is onClick: {};
 
 	replace Function is init(
-		String is label,
+		String | TextEmitter is label,
 		Function is onClick: {},
 		FocusTarget is focusTarget: FocusTarget(),
 		ShortcutKey is shortcut: ShortcutKey:none(),
@@ -38,9 +38,16 @@ Class of Widget is Button{
 		TheoColor is focusFg: TheoColor:none(),
 		TheoColor is focusBg: TheoColor:none(),
 		TheoColor is hoverFg: TheoColor:none(),
-		TheoColor is hoverBg: TheoColor:none()
+		TheoColor is hoverBg: TheoColor:none(),
+		Boolean | BoolEmitter is visible: true
 	){
-		:label: label;
+		:label: TheoBind:text(owner: :, prop: label, slot: 'label', onUpdate: local Function(String is next){
+			:label: next;
+			invalidate();
+		});
+		:visible: TheoBind:bool(owner: :, prop: visible, slot: 'visible', onUpdate: local Function(Boolean is next){
+			setVisible(next: next);
+		});
 		:shortcut: if({ shortcut:isSet() }, { shortcut }, { if({ shortcutKey != '' }, { ShortcutKey:ctrl(key: shortcutKey) }, { ShortcutKey:none() }) });
 		:width: width;
 		:padX: padX;
@@ -53,7 +60,7 @@ Class of Widget is Button{
 		:focusBg: focusBg;
 		:hoverFg: hoverFg;
 		:hoverBg: hoverBg;
-		:hovered: false;
+		hovered: false;
 	}
 
 	## Computes/returns measure width (`Int`) from [maxW].
@@ -122,7 +129,7 @@ Class of Widget is Button{
 		local Boolean is inside: containsPoint(x: event:x, y: event:y);
 		if({ event:isMove() }, {
 			if({ hovered != inside }, {
-				:hovered: inside;
+				hovered: inside;
 				focusTarget:setHovered(next: inside);
 				return true;
 			});

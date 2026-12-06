@@ -5,9 +5,8 @@ Class of Widget is ListView{
 	replace [String] is namespace: ['base', 'theo'];
 
 	merge [[String]] is using: [
-		['base', 'theo', [Widget, FocusTarget, KeyEvent, MouseEvent, TheoColor, TheoBuffer, TheoRenderer]],
-		['base', 'signal', [ListEmitter, BoolCollector]],
-		['base', 'sys', [as Conditional(), as Loops()]]
+		['base', 'theo', [Widget, TheoBind, TheoColor]],
+		['base', 'signal', [BoolEmitter, IntEmitter, ListEmitter]]
 	];
 
 	[String] is items: [];
@@ -28,19 +27,24 @@ Class of Widget is ListView{
 		return out;
 	}
 
-	## Initializes a new [ListView] instance with [items].
-	replace Function is init(
-		Array of String is items: Array(),
-		FocusTarget is focusTarget: FocusTarget(),
-		Function is onActivate: local Function(String is _item){},
-		Function is onSelectChange: local Function(String is _item){},
-		TheoColor is fg: TheoColor:none(),
-		TheoColor is selectedFg: TheoColor:none(),
-		TheoColor is selectedBg: TheoColor:none()
+	local Function is initCommon(
+		Int | IntEmitter is selectedIdx,
+		FocusTarget is focusTarget,
+		Function is onActivate,
+		Function is onSelectChange,
+		TheoColor is fg,
+		TheoColor is selectedFg,
+		TheoColor is selectedBg,
+		Boolean | BoolEmitter is visible
 	){
-		:items: :arrayToList(arr: items);
-		:selectedIdx: 0;
-		:scrollY: 0;
+		:selectedIdx: TheoBind:int(owner: :, prop: selectedIdx, slot: 'selectedIdx', onUpdate: local Function(Int is next){
+			:selectedIdx: next;
+			invalidate();
+		});
+		:visible: TheoBind:bool(owner: :, prop: visible, slot: 'visible', onUpdate: local Function(Boolean is next){
+			setVisible(next: next);
+		});
+		scrollY: 0;
 		:focusTarget: focusTarget;
 		:onActivate: onActivate;
 		:onSelectChange: onSelectChange;
@@ -49,47 +53,78 @@ Class of Widget is ListView{
 		:selectedBg: selectedBg;
 	}
 
-	## Initializes a new [ListView] instance with [items], [focusTarget].
+	## Initializes a new [ListView] instance with static [items] and static or reactive [selectedIdx] and [visible].
 	replace Function is init(
-		[String] is items,
+		[String] is items: [],
+		Int | IntEmitter is selectedIdx: 0,
 		FocusTarget is focusTarget: FocusTarget(),
 		Function is onActivate: local Function(String is _item){},
 		Function is onSelectChange: local Function(String is _item){},
 		TheoColor is fg: TheoColor:none(),
 		TheoColor is selectedFg: TheoColor:none(),
-		TheoColor is selectedBg: TheoColor:none()
+		TheoColor is selectedBg: TheoColor:none(),
+		Boolean | BoolEmitter is visible: true
 	){
 		:items: items;
-		:selectedIdx: 0;
-		:scrollY: 0;
-		:focusTarget: focusTarget;
-		:onActivate: onActivate;
-		:onSelectChange: onSelectChange;
-		:fg: fg;
-		:selectedFg: selectedFg;
-		:selectedBg: selectedBg;
+		initCommon(selectedIdx: selectedIdx, focusTarget: focusTarget, onActivate: onActivate, onSelectChange: onSelectChange, fg: fg, selectedFg: selectedFg, selectedBg: selectedBg, visible: visible);
 	}
 
-	## Initializes a new [ListView] instance with [items], [focusTarget].
-	replace Function is init(
+	## Creates a [ListView] bound to a reactive `ListEmitter of String` [items].
+	held Function of ListView is fromEmitter(
 		ListEmitter of String is items,
+		Int | IntEmitter is selectedIdx: 0,
 		FocusTarget is focusTarget: FocusTarget(),
 		Function is onActivate: local Function(String is _item){},
 		Function is onSelectChange: local Function(String is _item){},
 		TheoColor is fg: TheoColor:none(),
 		TheoColor is selectedFg: TheoColor:none(),
-		TheoColor is selectedBg: TheoColor:none()
+		TheoColor is selectedBg: TheoColor:none(),
+		Boolean | BoolEmitter is visible: true
 	){
-		:items: items:current();
-		:selectedIdx: 0;
-		:scrollY: 0;
-		:focusTarget: focusTarget;
-		:onActivate: onActivate;
-		:onSelectChange: onSelectChange;
-		:fg: fg;
-		:selectedFg: selectedFg;
-		:selectedBg: selectedBg;
-		bindItems(items: items);
+		local ListView is lv: ListView(
+			items: items:current(),
+			selectedIdx: selectedIdx,
+			focusTarget: focusTarget,
+			onActivate: onActivate,
+			onSelectChange: onSelectChange,
+			fg: fg,
+			selectedFg: selectedFg,
+			selectedBg: selectedBg,
+			visible: visible
+		);
+		lv:trackBinding(slot: 'items', emitter: items, collector: items:collect(onEmit: {
+			lv:setItems(nextItems: items:current());
+		}));
+		return lv;
+	}
+
+	## Creates a [ListView] from a static `Array of String` [items].
+	held Function of ListView is fromArray(
+		Array of String is items,
+		Int | IntEmitter is selectedIdx: 0,
+		FocusTarget is focusTarget: FocusTarget(),
+		Function is onActivate: local Function(String is _item){},
+		Function is onSelectChange: local Function(String is _item){},
+		TheoColor is fg: TheoColor:none(),
+		TheoColor is selectedFg: TheoColor:none(),
+		TheoColor is selectedBg: TheoColor:none(),
+		Boolean | BoolEmitter is visible: true
+	){
+		local [String] is listItems: [];
+		items:each(action: local Function(String is item){
+			listItems:push(item: item);
+		});
+		return ListView(
+			items: listItems,
+			selectedIdx: selectedIdx,
+			focusTarget: focusTarget,
+			onActivate: onActivate,
+			onSelectChange: onSelectChange,
+			fg: fg,
+			selectedFg: selectedFg,
+			selectedBg: selectedBg,
+			visible: visible
+		);
 	}
 
 	## Executes bind items with [items].
@@ -102,27 +137,27 @@ Class of Widget is ListView{
 
 	## Executes bind on activate with [cb].
 	Function is bindOnActivate(Function is cb){
-		:onActivate: cb;
+		onActivate: cb;
 	}
 
 	## Executes bind on select change with [cb].
 	Function is bindOnSelectChange(Function is cb){
-		:onSelectChange: cb;
+		onSelectChange: cb;
 	}
 
 	## Sets items using [nextItems].
 	Function is setItems(Array of String is nextItems){
-		:items: :arrayToList(arr: nextItems);
-		:selectedIdx: 0;
-		:scrollY: 0;
+		items: arrayToList(arr: nextItems);
+		selectedIdx: 0;
+		scrollY: 0;
 		invalidate();
 	}
 
 	## Sets items using [nextItems].
 	Function is setItems([String] is nextItems){
-		:items: nextItems;
-		:selectedIdx: 0;
-		:scrollY: 0;
+		items: nextItems;
+		selectedIdx: 0;
+		scrollY: 0;
 		invalidate();
 	}
 
@@ -149,9 +184,9 @@ Class of Widget is ListView{
 	## Executes paint with [buf], [renderer].
 	replace Function is paint(TheoBuffer is buf, TheoRenderer is renderer){
 		if({ boxW <= 0 || boxH <= 0 }, { return; });
-		if({ selectedIdx < scrollY }, { :scrollY: selectedIdx; });
-		if({ selectedIdx >= scrollY + boxH }, { :scrollY: selectedIdx - boxH + 1; });
-		if({ scrollY < 0 }, { :scrollY: 0; });
+		if({ selectedIdx < scrollY }, { scrollY: selectedIdx; });
+		if({ selectedIdx >= scrollY + boxH }, { scrollY: selectedIdx - boxH + 1; });
+		if({ scrollY < 0 }, { scrollY: 0; });
 
 		local TheoColor is effFg: if({ fg:isSet() }, { fg }, { activeTheme:foreground });
 		local TheoColor is effSelFg: if({ selectedFg:isSet() }, { selectedFg }, { activeTheme:buttonFocusFg });
@@ -180,7 +215,7 @@ Class of Widget is ListView{
 		if({ items:length() == 0 }, { return false; });
 		if({ event:isWheelUp() }, {
 			if({ scrollY > 0 }, {
-				:scrollY: scrollY - 1;
+				scrollY: scrollY - 1;
 				invalidate();
 				return true;
 			});
@@ -190,7 +225,7 @@ Class of Widget is ListView{
 			local Int is maxScroll: items:length() - boxH;
 			if({ maxScroll < 0 }, { maxScroll: 0; });
 			if({ scrollY < maxScroll }, {
-				:scrollY: scrollY + 1;
+				scrollY: scrollY + 1;
 				invalidate();
 				return true;
 			});
@@ -203,7 +238,7 @@ Class of Widget is ListView{
 				if({ idx == selectedIdx }, {
 					onActivate(selectedItem());
 				}, {
-					:selectedIdx: idx;
+					selectedIdx: idx;
 					onSelectChange(selectedItem());
 				});
 				invalidate();
@@ -219,7 +254,7 @@ Class of Widget is ListView{
 		if({ items:length() == 0 }, { return false; });
 		if({ event:isUp() }, {
 			if({ selectedIdx > 0 }, {
-				:selectedIdx: selectedIdx - 1;
+				selectedIdx: selectedIdx - 1;
 				onSelectChange(selectedItem());
 				invalidate();
 			});
@@ -227,7 +262,7 @@ Class of Widget is ListView{
 		});
 		if({ event:isDown() }, {
 			if({ selectedIdx + 1 < items:length() }, {
-				:selectedIdx: selectedIdx + 1;
+				selectedIdx: selectedIdx + 1;
 				onSelectChange(selectedItem());
 				invalidate();
 			});

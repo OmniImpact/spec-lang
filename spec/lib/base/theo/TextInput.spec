@@ -5,8 +5,8 @@ Class of Widget is TextInput{
 	replace [String] is namespace: ['base', 'theo'];
 
 	merge [[String]] is using: [
-		['base', 'theo', [Widget, FocusTarget, KeyEvent, MouseEvent, TheoColor, TheoBuffer, TheoRenderer]],
-		['base', 'signal', [TextEmitter, TextCollector]]
+		['base', 'theo', [Widget, TheoBind, TheoColor]],
+		['base', 'signal', [BoolEmitter, TextEmitter]]
 	];
 
 	String is text: '';
@@ -18,22 +18,40 @@ Class of Widget is TextInput{
 	TheoColor is placeholderFg: TheoColor:none();
 	Function is onChange: local Function(String is _s){};
 	Function is onSubmit: local Function(String is _s){};
+	local Function is syncTextOut: local Function(String is _s){};
 
-	## Initializes a new [TextInput] instance with [value], [placeholder], [width], [focusTarget].
+	## Initializes a new [TextInput] instance with static or reactive [value], [placeholder], and [visible].
 	replace Function is init(
-		String is value: '',
-		String is placeholder: '',
+		String | TextEmitter is value: '',
+		String | TextEmitter is placeholder: '',
 		Int is width: 0,
 		FocusTarget is focusTarget: FocusTarget(),
 		Function is onChange: local Function(String is _s){},
 		Function is onSubmit: local Function(String is _s){},
 		TheoColor is fg: TheoColor:none(),
-		TheoColor is placeholderFg: TheoColor:none()
+		TheoColor is placeholderFg: TheoColor:none(),
+		Boolean | BoolEmitter is visible: true
 	){
-		:text: value;
-		:placeholder: placeholder;
+		text: TheoBind:text(owner: :, prop: value, slot: 'value', onUpdate: local Function(String is next){
+			setText(value: next);
+		});
+		match(on: value, when: [
+			String: local Function(String is _s){},
+			TextEmitter: local Function(TextEmitter is em){
+				syncTextOut: local Function(String is next){
+					runMuted(action: { em:emit(value: next); });
+				};
+			}
+		]);
+		:placeholder: TheoBind:text(owner: :, prop: placeholder, slot: 'placeholder', onUpdate: local Function(String is next){
+			:placeholder: next;
+			invalidate();
+		});
+		:visible: TheoBind:bool(owner: :, prop: visible, slot: 'visible', onUpdate: local Function(Boolean is next){
+			setVisible(next: next);
+		});
 		:width: width;
-		:cursor: value:length();
+		cursor: text:length();
 		:focusTarget: focusTarget;
 		:onChange: onChange;
 		:onSubmit: onSubmit;
@@ -41,32 +59,12 @@ Class of Widget is TextInput{
 		:placeholderFg: placeholderFg;
 	}
 
-	## Initializes a new [TextInput] instance with [value], [placeholder], [width], [focusTarget].
-	replace Function is init(
-		TextEmitter is value,
-		String is placeholder: '',
-		Int is width: 0,
-		FocusTarget is focusTarget: FocusTarget(),
-		Function is onChange: local Function(String is _s){},
-		Function is onSubmit: local Function(String is _s){},
-		TheoColor is fg: TheoColor:none(),
-		TheoColor is placeholderFg: TheoColor:none()
-	){
-		:text: value:current();
-		:placeholder: placeholder;
-		:width: width;
-		:cursor: value:current():length();
-		:focusTarget: focusTarget;
-		:onChange: onChange;
-		:onSubmit: onSubmit;
-		:fg: fg;
-		:placeholderFg: placeholderFg;
-		bindValue(value: value);
-	}
-
-	## Executes bind value with [value].
+	## Binds [value] reactively (two-way) after construction.
 	Function is bindValue(TextEmitter is value){
 		setText(value: value:current());
+		syncTextOut: local Function(String is next){
+			runMuted(action: { value:emit(value: next); });
+		};
 		trackBinding(slot: 'value', emitter: value, collector: value:collect(onEmit: local Function(String is next){
 			if({ !isMuted() }, {
 				setText(value: next);
@@ -75,6 +73,8 @@ Class of Widget is TextInput{
 	}
 
 	local Function is notifyChanged(){
+		local Function is syncFn: syncTextOut;
+		syncFn(text);
 		runMuted(action: {
 			onChange(text);
 		});
@@ -83,18 +83,18 @@ Class of Widget is TextInput{
 
 	## Executes bind on change with [cb].
 	Function is bindOnChange(Function is cb){
-		:onChange: cb;
+		onChange: cb;
 	}
 
 	## Executes bind on submit with [cb].
 	Function is bindOnSubmit(Function is cb){
-		:onSubmit: cb;
+		onSubmit: cb;
 	}
 
 	## Sets text using [value].
 	Function is setText(String is value){
-		:text: value;
-		:cursor: value:length();
+		text: value;
+		cursor: value:length();
 		invalidate();
 	}
 
@@ -134,7 +134,7 @@ Class of Widget is TextInput{
 			local Int is targetCol: event:x - boxX;
 			if({ targetCol < 0 }, { targetCol: 0; });
 			if({ targetCol > text:length() }, { targetCol: text:length(); });
-			:cursor: targetCol;
+			cursor: targetCol;
 			invalidate();
 			return true;
 		});
@@ -149,20 +149,20 @@ Class of Widget is TextInput{
 			return true;
 		});
 		if({ event:isLeft() }, {
-			if({ cursor > 0 }, { :cursor: cursor - 1; invalidate(); });
+			if({ cursor > 0 }, { cursor: cursor - 1; invalidate(); });
 			return true;
 		});
 		if({ event:isRight() }, {
-			if({ cursor < text:length() }, { :cursor: cursor + 1; invalidate(); });
+			if({ cursor < text:length() }, { cursor: cursor + 1; invalidate(); });
 			return true;
 		});
 		if({ event:isHome() }, {
-			:cursor: 0;
+			cursor: 0;
 			invalidate();
 			return true;
 		});
 		if({ event:isEnd() }, {
-			:cursor: text:length();
+			cursor: text:length();
 			invalidate();
 			return true;
 		});
@@ -170,8 +170,8 @@ Class of Widget is TextInput{
 			if({ cursor > 0 }, {
 				local String is left: text:substring(start: 0, end: cursor - 1);
 				local String is right: text:substring(start: cursor, end: text:length());
-				:text: "{{left}}{{right}}";
-				:cursor: cursor - 1;
+				text: "{{left}}{{right}}";
+				cursor: cursor - 1;
 				notifyChanged();
 			});
 			return true;
@@ -180,7 +180,7 @@ Class of Widget is TextInput{
 			if({ cursor < text:length() }, {
 				local String is left: text:substring(start: 0, end: cursor);
 				local String is right: text:substring(start: cursor + 1, end: text:length());
-				:text: "{{left}}{{right}}";
+				text: "{{left}}{{right}}";
 				notifyChanged();
 			});
 			return true;
@@ -188,8 +188,8 @@ Class of Widget is TextInput{
 		if({ event:isChar() && !event:ctrl && !event:alt }, {
 			local String is left: text:substring(start: 0, end: cursor);
 			local String is right: text:substring(start: cursor, end: text:length());
-			:text: "{{left}}{{event:key}}{{right}}";
-			:cursor: cursor + event:key:length();
+			text: "{{left}}{{event:key}}{{right}}";
+			cursor: cursor + event:key:length();
 			notifyChanged();
 			return true;
 		});

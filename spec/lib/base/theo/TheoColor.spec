@@ -15,7 +15,7 @@ Class is TheoColor{
 
 	## Initializes a new [TheoColor] instance.
 	replace Function is init(){
-		:kind: 0;
+		kind: 0;
 	}
 
 	## Computes/returns none (`TheoColor`).

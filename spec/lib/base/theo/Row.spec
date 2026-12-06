@@ -5,8 +5,7 @@ Class of Widget is Row{
 	replace [String] is namespace: ['base', 'theo'];
 
 	merge [[String]] is using: [
-		['base', 'theo', [Widget, RowAlign, TheoTheme, TheoBuffer, TheoRenderer, KeyEvent, MouseEvent, FocusTarget]],
-		['base', 'sys', [as Conditional(), as Loops()]],
+		['base', 'theo', [Widget, RowAlign]],
 		['base', 'math', as Math()]
 	];
 
@@ -25,7 +24,7 @@ Class of Widget is Row{
 
 	## Applies [theme] styling tokens to this node and its subtree.
 	replace Function is applyTheme(TheoTheme is theme){
-		:activeTheme: theme;
+		activeTheme: theme;
 		children:each(action: local Function(Widget is ch){
 			ch:applyTheme(theme: theme);
 		});
@@ -33,7 +32,7 @@ Class of Widget is Row{
 
 	## Executes bind dirty with [cb].
 	replace Function is bindDirty(Function is cb){
-		:dirtyListeners: Array([cb]);
+		dirtyListeners: Array([cb]);
 		children:each(action: local Function(Widget is ch){
 			ch:bindDirty(cb: cb);
 		});
@@ -75,10 +74,10 @@ Class of Widget is Row{
 
 	## Executes layout with [x], [y], [w], [h].
 	replace Function is layout(Int is x, Int is y, Int is w, Int is h){
-		:boxX: x;
-		:boxY: y;
-		:boxW: w;
-		:boxH: h;
+		boxX: x;
+		boxY: y;
+		boxW: w;
+		boxH: h;
 		local Int is count: children:length();
 		if({ count == 0 }, { return; });
 		local Int is fixedTotal: (count - 1) * gap;

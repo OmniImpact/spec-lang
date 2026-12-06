@@ -5,8 +5,7 @@ Class of Widget is Grid{
 	replace [String] is namespace: ['base', 'theo'];
 
 	merge [[String]] is using: [
-		['base', 'theo', [Widget, GridPane, Orientation, TheoTheme, TheoBuffer, TheoRenderer, KeyEvent, MouseEvent, FocusTarget]],
-		['base', 'sys', [as Conditional(), as Loops()]],
+		['base', 'theo', [Widget, GridPane, Orientation]],
 		['base', 'math', as Math()]
 	];
 
@@ -27,7 +26,7 @@ Class of Widget is Grid{
 
 	## Applies [theme] styling tokens to this node and its subtree.
 	replace Function is applyTheme(TheoTheme is theme){
-		:activeTheme: theme;
+		activeTheme: theme;
 		panes:each(action: local Function(GridPane is gp){
 			gp:child:applyTheme(theme: theme);
 		});
@@ -35,7 +34,7 @@ Class of Widget is Grid{
 
 	## Executes bind dirty with [cb].
 	replace Function is bindDirty(Function is cb){
-		:dirtyListeners: Array([cb]);
+		dirtyListeners: Array([cb]);
 		panes:each(action: local Function(GridPane is gp){
 			gp:child:bindDirty(cb: cb);
 		});
@@ -43,10 +42,10 @@ Class of Widget is Grid{
 
 	## Executes layout with [x], [y], [w], [h].
 	replace Function is layout(Int is x, Int is y, Int is w, Int is h){
-		:boxX: x;
-		:boxY: y;
-		:boxW: w;
-		:boxH: h;
+		boxX: x;
+		boxY: y;
+		boxW: w;
+		boxH: h;
 		local Int is total: if({ orientation == Orientation:HORIZONTAL }, { w }, { h });
 		local Int is fixedUsed: 0;
 		local Float is weightSum: 0.0;

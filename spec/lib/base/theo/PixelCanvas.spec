@@ -14,15 +14,15 @@ Class of Widget is PixelCanvas{
 
 	## Initializes a new [PixelCanvas] instance.
 	replace Function is init(){
-		:pixels: [];
-		:pixelWidth: 0;
-		:pixelHeight: 0;
+		pixels: [];
+		pixelWidth: 0;
+		pixelHeight: 0;
 	}
 
 	## Updates the backing packed [Color32] pixel buffer (`w * pixH` elements) and marks dirty.
 	Function is setPixels(Int is w, Int is pixH, [Int] is pixels){
-		:pixelWidth: w;
-		:pixelHeight: pixH;
+		pixelWidth: w;
+		pixelHeight: pixH;
 		:pixels: pixels;
 		invalidate();
 	}

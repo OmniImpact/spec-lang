@@ -9,25 +9,10 @@ Class is KeyEvent{
 	];
 
 	KeyKind is kind: KeyKind:NONE;
-	KeyAction is action: KeyAction:PRESS;
 	String is key: '';
 	Boolean is ctrl: false;
 	Boolean is alt: false;
-
-	## Initializes a new [KeyEvent] instance with [kind], [key], [ctrl], [alt], ....
-	replace Function is init(
-		KeyKind is kind: KeyKind:NONE,
-		String is key: '',
-		Boolean is ctrl: false,
-		Boolean is alt: false,
-		KeyAction is action: KeyAction:PRESS
-	){
-		:kind: kind;
-		:action: action;
-		:key: key;
-		:ctrl: ctrl;
-		:alt: alt;
-	}
+	KeyAction is action: KeyAction:PRESS;
 
 	## Returns `true` when is press.
 	Function of Boolean is isPress(){ action == KeyAction:PRESS }

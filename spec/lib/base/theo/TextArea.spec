@@ -5,9 +5,8 @@ Class of Widget is TextArea{
 	replace [String] is namespace: ['base', 'theo'];
 
 	merge [[String]] is using: [
-		['base', 'theo', [Widget, FocusTarget, KeyEvent, MouseEvent, TheoColor, TheoBuffer, TheoRenderer]],
-		['base', 'signal', [TextEmitter, TextCollector]],
-		['base', 'sys', [as Conditional(), as Loops()]]
+		['base', 'theo', [Widget, TheoBind]],
+		['base', 'signal', [BoolEmitter, TextEmitter]]
 	];
 
 	Array of String is lines: Array(['']);
@@ -18,17 +17,41 @@ Class of Widget is TextArea{
 	Boolean is followCursor: true;
 	FocusTarget is focusTarget: FocusTarget();
 	Function is onChange: local Function(String is _s){};
+	Function is syncTextOut: local Function(String is _s){};
 
-	## Initializes a new [TextArea] instance with [value], [focusTarget].
-	replace Function is init(String is value: '', FocusTarget is focusTarget: FocusTarget(), Function is onChange: local Function(String is _s){}){
+	## Initializes a new [TextArea] instance with static or reactive [value] and [visible].
+	replace Function is init(
+		String | TextEmitter is value: '',
+		FocusTarget is focusTarget: FocusTarget(),
+		Function is onChange: local Function(String is _s){},
+		Boolean | BoolEmitter is visible: true
+	){
 		:focusTarget: focusTarget;
 		:onChange: onChange;
-		setText(text: value);
+		local String is initial: TheoBind:text(owner: :, prop: value, slot: 'value', onUpdate: local Function(String is next){
+			setText(text: next);
+			invalidate();
+		});
+		match(on: value, when: [
+			String: local Function(String is _s){},
+			TextEmitter: local Function(TextEmitter is em){
+				syncTextOut: local Function(String is next){
+					runMuted(action: { em:emit(value: next); });
+				};
+			}
+		]);
+		:visible: TheoBind:bool(owner: :, prop: visible, slot: 'visible', onUpdate: local Function(Boolean is next){
+			setVisible(next: next);
+		});
+		setText(text: initial);
 	}
 
-	## Executes bind value with [value].
+	## Binds [value] reactively (two-way) after construction.
 	Function is bindValue(TextEmitter is value){
 		setText(text: value:current());
+		syncTextOut: local Function(String is next){
+			runMuted(action: { value:emit(value: next); });
+		};
 		trackBinding(slot: 'value', emitter: value, collector: value:collect(onEmit: local Function(String is next){
 			if({ !isMuted() }, {
 				setText(text: next);
@@ -40,16 +63,16 @@ Class of Widget is TextArea{
 	## Sets text using [text].
 	Function is setText(String is text){
 		if({ text == '' }, {
-			:lines: Array(['']);
+			lines: Array(['']);
 		}, {
-			:lines: text:split(delimiter: "\n");
-			if({ :lines:length() == 0 }, {
-				:lines: Array(['']);
+			lines: text:split(delimiter: "\n");
+			if({ lines:length() == 0 }, {
+				lines: Array(['']);
 			});
 		});
-		if({ cursorRow >= :lines:length() }, { :cursorRow: :lines:length() - 1; });
-		local Int is rowLen: :lines:get(index: cursorRow):length();
-		if({ cursorCol > rowLen }, { :cursorCol: rowLen; });
+		if({ cursorRow >= lines:length() }, { cursorRow: lines:length() - 1; });
+		local Int is rowLen: lines:get(index: cursorRow):length();
+		if({ cursorCol > rowLen }, { cursorCol: rowLen; });
 		onLinesChanged();
 	}
 
@@ -76,18 +99,21 @@ Class of Widget is TextArea{
 
 	local Function is notifyChanged(){
 		onLinesChanged();
+		local String is fullText: getText();
+		local Function is syncFn: syncTextOut;
+		syncFn(fullText);
 		runMuted(action: {
-			onChange(getText());
+			onChange(fullText);
 		});
 		invalidate();
 	}
 
 	local Function is clampCursor(){
-		if({ cursorRow < 0 }, { :cursorRow: 0; });
-		if({ cursorRow >= lines:length() }, { :cursorRow: lines:length() - 1; });
+		if({ cursorRow < 0 }, { cursorRow: 0; });
+		if({ cursorRow >= lines:length() }, { cursorRow: lines:length() - 1; });
 		local Int is len: lines:get(index: cursorRow):length();
-		if({ cursorCol < 0 }, { :cursorCol: 0; });
-		if({ cursorCol > len }, { :cursorCol: len; });
+		if({ cursorCol < 0 }, { cursorCol: 0; });
+		if({ cursorCol > len }, { cursorCol: len; });
 	}
 
 	## Computes/returns measure height (`Int`) from [maxW], [maxH].
@@ -148,20 +174,20 @@ Class of Widget is TextArea{
 	replace Function is paint(TheoBuffer is buf, TheoRenderer is renderer){
 		if({ boxW <= 0 || boxH <= 0 }, { return; });
 		if({ followCursor }, {
-			if({ cursorRow < scrollY }, { :scrollY: cursorRow; });
-			if({ cursorRow >= scrollY + boxH }, { :scrollY: cursorRow - boxH + 1; });
+			if({ cursorRow < scrollY }, { scrollY: cursorRow; });
+			if({ cursorRow >= scrollY + boxH }, { scrollY: cursorRow - boxH + 1; });
 		});
-		if({ scrollY < 0 }, { :scrollY: 0; });
+		if({ scrollY < 0 }, { scrollY: 0; });
 
 		local Int is visCol: 0;
 		if({ focusTarget:focused }, {
 			local String is curLine: lines:get(index: cursorRow);
 			visCol: visualCol(ln: curLine, col: cursorCol);
 			if({ followCursor }, {
-				if({ visCol < scrollX }, { :scrollX: visCol; });
-				if({ visCol >= scrollX + boxW }, { :scrollX: visCol - boxW + 1; });
+				if({ visCol < scrollX }, { scrollX: visCol; });
+				if({ visCol >= scrollX + boxW }, { scrollX: visCol - boxW + 1; });
 			});
-			if({ scrollX < 0 }, { :scrollX: 0; });
+			if({ scrollX < 0 }, { scrollX: 0; });
 		});
 
 		local Int is r: 0;
@@ -183,9 +209,9 @@ Class of Widget is TextArea{
 		if({ !containsPoint(x: event:x, y: event:y) }, { return false; });
 		if({ event:isWheelUp() }, {
 			if({ scrollY > 0 }, {
-				:scrollY: scrollY - 3;
-				if({ scrollY < 0 }, { :scrollY: 0; });
-				:followCursor: false;
+				scrollY: scrollY - 3;
+				if({ scrollY < 0 }, { scrollY: 0; });
+				followCursor: false;
 				invalidate();
 				return true;
 			});
@@ -195,9 +221,9 @@ Class of Widget is TextArea{
 			local Int is maxScroll: lines:length() - boxH;
 			if({ maxScroll < 0 }, { maxScroll: 0; });
 			if({ scrollY < maxScroll }, {
-				:scrollY: scrollY + 3;
-				if({ scrollY > maxScroll }, { :scrollY: maxScroll; });
-				:followCursor: false;
+				scrollY: scrollY + 3;
+				if({ scrollY > maxScroll }, { scrollY: maxScroll; });
+				followCursor: false;
 				invalidate();
 				return true;
 			});
@@ -223,9 +249,9 @@ Class of Widget is TextArea{
 					col: col + 1;
 				});
 			});
-			:cursorRow: targetRow;
-			:cursorCol: col;
-			:followCursor: true;
+			cursorRow: targetRow;
+			cursorCol: col;
+			followCursor: true;
 			invalidate();
 			return true;
 		});
@@ -235,22 +261,22 @@ Class of Widget is TextArea{
 	## Performs handle key ([event]), returning `true` on success.
 	replace Function of Boolean is handleKey(KeyEvent is event){
 		if({ !focusTarget:focused }, { return false; });
-		:followCursor: true;
+		followCursor: true;
 		if({ event:isUp() }, {
-			if({ cursorRow > 0 }, { :cursorRow: cursorRow - 1; clampCursor(); invalidate(); });
+			if({ cursorRow > 0 }, { cursorRow: cursorRow - 1; clampCursor(); invalidate(); });
 			return true;
 		});
 		if({ event:isDown() }, {
-			if({ cursorRow + 1 < lines:length() }, { :cursorRow: cursorRow + 1; clampCursor(); invalidate(); });
+			if({ cursorRow + 1 < lines:length() }, { cursorRow: cursorRow + 1; clampCursor(); invalidate(); });
 			return true;
 		});
 		if({ event:isLeft() }, {
 			if({ cursorCol > 0 }, {
-				:cursorCol: cursorCol - 1;
+				cursorCol: cursorCol - 1;
 			}, {
 				if({ cursorRow > 0 }, {
-					:cursorRow: cursorRow - 1;
-					:cursorCol: lines:get(index: cursorRow):length();
+					cursorRow: cursorRow - 1;
+					cursorCol: lines:get(index: cursorRow):length();
 				});
 			});
 			invalidate();
@@ -259,23 +285,23 @@ Class of Widget is TextArea{
 		if({ event:isRight() }, {
 			local Int is len: lines:get(index: cursorRow):length();
 			if({ cursorCol < len }, {
-				:cursorCol: cursorCol + 1;
+				cursorCol: cursorCol + 1;
 			}, {
 				if({ cursorRow + 1 < lines:length() }, {
-					:cursorRow: cursorRow + 1;
-					:cursorCol: 0;
+					cursorRow: cursorRow + 1;
+					cursorCol: 0;
 				});
 			});
 			invalidate();
 			return true;
 		});
 		if({ event:isHome() }, {
-			:cursorCol: 0;
+			cursorCol: 0;
 			invalidate();
 			return true;
 		});
 		if({ event:isEnd() }, {
-			:cursorCol: lines:get(index: cursorRow):length();
+			cursorCol: lines:get(index: cursorRow):length();
 			invalidate();
 			return true;
 		});
@@ -293,9 +319,9 @@ Class of Widget is TextArea{
 				});
 				i: i + 1;
 			});
-			:lines: nextLines;
-			:cursorRow: cursorRow + 1;
-			:cursorCol: 0;
+			lines: nextLines;
+			cursorRow: cursorRow + 1;
+			cursorCol: 0;
 			notifyChanged();
 			return true;
 		});
@@ -305,7 +331,7 @@ Class of Widget is TextArea{
 				local String is left: cur:substring(start: 0, end: cursorCol - 1);
 				local String is right: cur:substring(start: cursorCol, end: cur:length());
 				lines:set(index: cursorRow, item: "{{left}}{{right}}");
-				:cursorCol: cursorCol - 1;
+				cursorCol: cursorCol - 1;
 				notifyChanged();
 			}, {
 				if({ cursorRow > 0 }, {
@@ -314,8 +340,8 @@ Class of Widget is TextArea{
 					local Int is joinCol: prev:length();
 					lines:set(index: cursorRow - 1, item: "{{prev}}{{cur}}");
 					lines:removeAt(index: cursorRow);
-					:cursorRow: cursorRow - 1;
-					:cursorCol: joinCol;
+					cursorRow: cursorRow - 1;
+					cursorCol: joinCol;
 					notifyChanged();
 				});
 			});
@@ -343,7 +369,7 @@ Class of Widget is TextArea{
 			local String is left: cur:substring(start: 0, end: cursorCol);
 			local String is right: cur:substring(start: cursorCol, end: cur:length());
 			lines:set(index: cursorRow, item: "{{left}}\t{{right}}");
-			:cursorCol: cursorCol + 1;
+			cursorCol: cursorCol + 1;
 			notifyChanged();
 			return true;
 		});
@@ -352,7 +378,7 @@ Class of Widget is TextArea{
 			local String is left: cur:substring(start: 0, end: cursorCol);
 			local String is right: cur:substring(start: cursorCol, end: cur:length());
 			lines:set(index: cursorRow, item: "{{left}}{{event:key}}{{right}}");
-			:cursorCol: cursorCol + event:key:length();
+			cursorCol: cursorCol + event:key:length();
 			notifyChanged();
 			return true;
 		});

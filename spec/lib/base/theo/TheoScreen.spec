@@ -13,14 +13,14 @@ Class is TheoScreen{
 
 	## Initializes a new [TheoScreen] instance with [root].
 	replace Function is init(Frame is root){
-		:stack: Array();
-		:dirtyHooks: Array();
+		stack: Array();
+		dirtyHooks: Array();
 		push(frame: root);
 	}
 
 	## Executes bind dirty with [cb].
 	Function is bindDirty(Function is cb){
-		:dirtyHooks: Array([cb]);
+		dirtyHooks: Array([cb]);
 		stack:each(action: local Function(Frame is f){
 			f:bindDirty(cb: cb);
 		});

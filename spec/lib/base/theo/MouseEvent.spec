@@ -16,25 +16,6 @@ Class is MouseEvent{
 	Boolean is alt: false;
 	Boolean is shift: false;
 
-	## Initializes a new [MouseEvent] instance with [kind], [x], [y], [button], ....
-	replace Function is init(
-		MouseKind is kind: MouseKind:NONE,
-		Int is x: 0,
-		Int is y: 0,
-		Int is button: 0,
-		Boolean is ctrl: false,
-		Boolean is alt: false,
-		Boolean is shift: false
-	){
-		:kind: kind;
-		:x: x;
-		:y: y;
-		:button: button;
-		:ctrl: ctrl;
-		:alt: alt;
-		:shift: shift;
-	}
-
 	## Returns `true` when is none.
 	Function of Boolean is isNone(){ kind == MouseKind:NONE }
 	## Returns `true` when is press.
@@ -50,3 +31,4 @@ Class is MouseEvent{
 	## Returns `true` when is left press.
 	Function of Boolean is isLeftPress(){ kind == MouseKind:PRESS && button == 0 }
 }
+

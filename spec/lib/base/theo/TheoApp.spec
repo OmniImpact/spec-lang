@@ -6,7 +6,7 @@ Class is TheoApp{
 
 	merge [[String]] is using: [
 		['base', 'theo', [TheoScreen, Frame, Widget, FocusTarget, TheoTheme, TheoBuffer, TheoRenderer, KeyEvent, KeyAction, MouseEvent, KeyReader]],
-		['base', 'sys', [Process, as Ansi(), as Input(), as Conditional(), as Loops()]]
+		['base', 'sys', [Process, as Ansi(), as Input()]]
 	];
 
 	Boolean is running: false;
@@ -20,13 +20,13 @@ Class is TheoApp{
 	## Initializes a new [TheoApp] instance with [theme].
 	replace Function is init(TheoTheme is theme: TheoTheme()){
 		:theme: theme;
-		:running: false;
-		:dirty: true;
+		running: false;
+		dirty: true;
 	}
 
 	## Executes quit.
 	Function is quit(){
-		:running: false;
+		running: false;
 	}
 
 	local Function is syncFocus(Frame is frame){
@@ -45,7 +45,7 @@ Class is TheoApp{
 					});
 				});
 				chosen:focused: true;
-				:dirty: true;
+				dirty: true;
 			});
 		});
 		if({ focusedCount == 0 }, {
@@ -83,7 +83,7 @@ Class is TheoApp{
 	## Paints [screen] into [buf] if dirty, clearing the dirty flag.
 	Function is paintIfDirty(TheoScreen is screen, TheoBuffer is buf, TheoRenderer is renderer){
 		if({ !dirty }, { return; });
-		:dirty: false;
+		dirty: false;
 		buf:clear();
 		renderer:setCursor(visible: false);
 		local Frame is activeFrame: screen:current();
@@ -101,7 +101,7 @@ Class is TheoApp{
 			local Boolean is mHandled: activeFrame:handleMouse(event: mouse);
 			if({ mHandled }, {
 				syncFocus(frame: screen:current());
-				:dirty: true;
+				dirty: true;
 			});
 			return;
 		});
@@ -121,7 +121,7 @@ Class is TheoApp{
 		});
 		if({ handled }, {
 			syncFocus(frame: screen:current());
-			:dirty: true;
+			dirty: true;
 		});
 	}
 
@@ -197,14 +197,14 @@ Class is TheoApp{
 
 	## Headless test runner: steps [screen] through [keys] without a TTY and returns the final [TheoBuffer].
 	Function of TheoBuffer is runHeadless(TheoScreen is screen, [KeyEvent] is keys, Int is width: 80, Int is height: 24){
-		:running: true;
-		:dirty: true;
-		:relSlotByKey: Map();
-		:pendingRelEvents: [];
-		:pendingRelTicks: [];
-		:lastRelMs: [];
+		running: true;
+		dirty: true;
+		relSlotByKey: Map();
+		pendingRelEvents: [];
+		pendingRelTicks: [];
+		lastRelMs: [];
 		screen:bindDirty(cb: {
-			:dirty: true;
+			dirty: true;
 		});
 		local TheoRenderer is renderer: TheoRenderer();
 		local TheoBuffer is buf: TheoBuffer(width: width, height: height);
@@ -216,7 +216,7 @@ Class is TheoApp{
 			dispatchNormalizedEvent(screen: screen, ev: keys:get(index: ki), mouse: emptyMouse);
 			flushPendingReleases(screen: screen, forceAll: false);
 			if({ screen:current():onTick() }, {
-				:dirty: true;
+				dirty: true;
 			});
 			paintIfDirty(screen: screen, buf: buf, renderer: renderer);
 			ki: ki + 1;
@@ -224,16 +224,16 @@ Class is TheoApp{
 		flushPendingReleases(screen: screen, forceAll: true);
 		paintIfDirty(screen: screen, buf: buf, renderer: renderer);
 		screen:current():onExit();
-		:running: false;
+		running: false;
 		return buf;
 	}
 
 	## Executes run with [screen].
 	Function is run(TheoScreen is screen){
-		:running: true;
-		:dirty: true;
+		running: true;
+		dirty: true;
 		screen:bindDirty(cb: {
-			:dirty: true;
+			dirty: true;
 		});
 
 		local TheoRenderer is renderer: TheoRenderer();
@@ -256,7 +256,7 @@ Class is TheoApp{
 				w: nw;
 				h: nh;
 				buf:resize(width: w, height: h);
-				:dirty: true;
+				dirty: true;
 			});
 
 			if({ dirty }, {
@@ -272,7 +272,7 @@ Class is TheoApp{
 			});
 			flushPendingReleases(screen: screen, forceAll: false);
 			if({ screen:current():onTick() }, {
-				:dirty: true;
+				dirty: true;
 			});
 		});
 

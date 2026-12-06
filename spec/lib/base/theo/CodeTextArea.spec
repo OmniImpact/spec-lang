@@ -5,8 +5,8 @@ Class of TextArea is CodeTextArea{
 	replace [String] is namespace: ['base', 'theo'];
 
 	merge [[String]] is using: [
-		['base', 'theo', [TextArea, SyntaxHighlighter, SyntaxTheme]],
-		['base', 'signal', [TextEmitter, TextCollector]]
+		['base', 'theo', [TextArea, TheoBind, SyntaxHighlighter, SyntaxTheme]],
+		['base', 'signal', [BoolEmitter, TextEmitter]]
 	];
 
 	SyntaxHighlighter is highlighter: SyntaxHighlighter();
@@ -23,27 +23,48 @@ Class of TextArea is CodeTextArea{
 		highlighter:computeStates(lines: lines);
 	}
 
-	## Initializes a new [CodeTextArea] instance with [value], [filePath], [language], [syntaxTheme].
+	## Initializes a new [CodeTextArea] instance with static or reactive [value], [filePath], [language], and [visible].
 	replace Function is init(
-		String is value: '',
-		String is filePath: '',
-		String is language: 'auto',
+		String | TextEmitter is value: '',
+		String | TextEmitter is filePath: '',
+		String | TextEmitter is language: 'auto',
 		SyntaxTheme is syntaxTheme: SyntaxTheme(),
 		Boolean is useThemeSyntax: true,
 		FocusTarget is focusTarget: FocusTarget(),
-		Function is onChange: local Function(String is _s){}
+		Function is onChange: local Function(String is _s){},
+		Boolean | BoolEmitter is visible: true
 	){
 		:focusTarget: focusTarget;
 		:onChange: onChange;
-		:highlighter: SyntaxHighlighter();
+		highlighter: SyntaxHighlighter();
 		:syntaxTheme: syntaxTheme;
-		:hasCustomSyntaxTheme: !useThemeSyntax;
-		:language: language;
-		setText(text: value);
-		syncLanguage(filePath: filePath);
+		hasCustomSyntaxTheme: !useThemeSyntax;
+		:language: TheoBind:text(owner: :, prop: language, slot: 'language', onUpdate: local Function(String is nextLang){
+			setLanguage(nextLanguage: nextLang);
+		});
+		match(on: value, when: [
+			String: local Function(String is _s){},
+			TextEmitter: local Function(TextEmitter is em){
+				syncTextOut: local Function(String is next){
+					runMuted(action: { em:emit(value: next); });
+				};
+			}
+		]);
+		local String is initialPath: TheoBind:text(owner: :, prop: filePath, slot: 'filePath', onUpdate: local Function(String is nextPath){
+			syncLanguage(filePath: nextPath);
+			invalidate();
+		});
+		:visible: TheoBind:bool(owner: :, prop: visible, slot: 'visible', onUpdate: local Function(Boolean is next){
+			setVisible(next: next);
+		});
+		setText(text: TheoBind:text(owner: :, prop: value, slot: 'value', onUpdate: local Function(String is next){
+			setText(text: next);
+			invalidate();
+		}));
+		syncLanguage(filePath: initialPath);
 	}
 
-	## Executes bind file path with [filePath].
+	## Binds [filePath] reactively after construction.
 	Function is bindFilePath(TextEmitter is filePath){
 		syncLanguage(filePath: filePath:current());
 		trackBinding(slot: 'filePath', emitter: filePath, collector: filePath:collect(onEmit: local Function(String is nextPath){
@@ -52,7 +73,7 @@ Class of TextArea is CodeTextArea{
 		}));
 	}
 
-	## Computes/returns from emitters (`CodeTextArea`) from [value], [filePath], [language], [syntaxTheme].
+	## Legacy alias for `CodeTextArea(value: ..., filePath: ...)`.
 	held Function of CodeTextArea is fromEmitters(
 		TextEmitter is value,
 		TextEmitter is filePath,
@@ -62,18 +83,15 @@ Class of TextArea is CodeTextArea{
 		FocusTarget is focusTarget: FocusTarget(),
 		Function is onChange: local Function(String is _s){}
 	){
-		local CodeTextArea is ed: CodeTextArea(
-			value: value:current(),
-			filePath: filePath:current(),
+		return CodeTextArea(
+			value: value,
+			filePath: filePath,
 			language: language,
 			syntaxTheme: syntaxTheme,
 			useThemeSyntax: useThemeSyntax,
 			focusTarget: focusTarget,
 			onChange: onChange
 		);
-		ed:bindValue(value: value);
-		ed:bindFilePath(filePath: filePath);
-		return ed;
 	}
 
 	## Sets file path using [filePath].
@@ -84,7 +102,7 @@ Class of TextArea is CodeTextArea{
 
 	## Sets language using [nextLanguage].
 	Function is setLanguage(String is nextLanguage){
-		:language: nextLanguage;
+		language: nextLanguage;
 		highlighter:language: nextLanguage;
 		highlighter:computeStates(lines: lines);
 		invalidate();
@@ -110,3 +128,4 @@ Class of TextArea is CodeTextArea{
 		);
 	}
 }
+
