@@ -1,6 +1,6 @@
 # Spec Developer Utilities
 
-All Spec developer tooling is written in pure Spec and built into `bin/`.
+All Spec developer tooling is written in pure Spec and built into `bin/`. The reusable backing APIs live under [`spec/lib/base/tooling/`](../spec/lib/base/tooling/README.md) (`base:tooling:*`), while each directory here provides a thin CLI or GUI frontend.
 
 ## Building the Toolchain
 
@@ -11,6 +11,7 @@ bin/specbuild utilities/specunit/specunit.json
 bin/specbuild utilities/speclint/speclint.json
 bin/specbuild utilities/specinit/specinit.json
 bin/specbuild utilities/speclsp/speclsp.json
+bin/specbuild utilities/spectoolkit/spectoolkit.json
 ```
 
 ---
@@ -41,7 +42,12 @@ bin/specbuild utilities/speclsp/speclsp.json
   bin/specinit my_app
   ```
 
-- **`speclsp/`** — JSON-RPC 2.0 Language Server Protocol implementation providing live diagnostics, hover, go-to-definition, and completions for IDEs (used by `jetbrains/`).
+- **`speclsp/`** — Thin stdio CLI wrapper over `base:tooling:lsp` (`SpecLspServer` + `SpecLanguageService`) providing live diagnostics, hover, go-to-definition, and completions for IDEs (used by `jetbrains/`).
+
+- **`spectoolkit/`** — Native Suit GUI developer toolkit providing documentation browsing, live `base:tooling:lint` analysis, and `base:tooling:unit` test running.
+  ```bash
+  bin/specbuild utilities/spectoolkit/spectoolkit.json
+  ```
 
 - **`benchmarks/` & `run_benchmarks.sh`** — Reproducible cross-language benchmark suite (`mc_pi`, `binary_trees`, `word_freq`) with pure-Spec measurement wrapper (`Measure.spec`). See [`README-PERFORMANCE.md`](../README-PERFORMANCE.md).
 

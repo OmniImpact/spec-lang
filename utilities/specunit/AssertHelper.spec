@@ -15,7 +15,8 @@ Class is AssertHelper{
 		['base', 'core', SpecError],
 		['base', 'sys', FileError],
 		['base', 'struct', Array],
-		['specunit', [CheckRecord, SpecUnitProtocol]]
+		['base', 'tooling', 'unit', SpecUnitProtocol],
+		['specunit', CheckRecord]
 	];
 
 	Function of String is nextStem(){

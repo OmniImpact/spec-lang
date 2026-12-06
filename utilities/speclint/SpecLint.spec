@@ -26,7 +26,7 @@ Class is SpecLint{
 		['base', 'compiler', 'ast', ProgramNode],
 		['base', 'compiler', 'loader', Loader],
 		['base', 'struct', Array],
-		['speclint', [Linter, LintIssue, LintFileResult, LintReport, LintRunner]],
+		['base', 'tooling', 'lint', [Linter, LintIssue, LintFileResult, LintReport, LintRunner]],
 		['base', 'cli', Cli],
 		['base', 'cleo', [Cleo, CleoSection, CleoColor, TitlePlacement]],
 		['base', 'cleo', as CleoColor()],

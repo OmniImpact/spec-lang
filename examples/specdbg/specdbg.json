@@ -1,0 +1,12 @@
+{
+  "name": "specdbg",
+  "version": "0.1.0",
+  "description": "Pure-Spec CLI DAP debugger driving gdb -i dap without Python",
+  "source": "src/SpecDbg.spec",
+  "output": "../../bin/specdbg",
+  "physicalPixelDimensions": false,
+  "source_dirs": [
+    "src",
+    "../../spec"
+  ]
+}

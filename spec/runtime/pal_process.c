@@ -888,6 +888,9 @@ void spec_pal_pty_close(long long handle_ll) {
     free(h);
 }
 #else
+/* Windows ConPTY stubs (CreatePseudoConsole, ResizePseudoConsole, ClosePseudoConsole,
+ * CreatePipe, InitializeProcThreadAttributeList + PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE,
+ * CreateProcessW, PeekNamedPipe + ReadFile / WriteFile). */
 long long spec_pal_pty_spawn(long long cmd_cstr, long long argv_addr, long long nargs_ll, long long cwd_cstr, long long cols_ll, long long rows_ll) {
     (void)cmd_cstr; (void)argv_addr; (void)nargs_ll; (void)cwd_cstr; (void)cols_ll; (void)rows_ll;
     return 0;
@@ -909,6 +912,206 @@ long long spec_pal_pty_is_alive(long long handle_ll) {
     return 0;
 }
 void spec_pal_pty_close(long long handle_ll) {
+    (void)handle_ll;
+}
+#endif
+
+/* ============================================================================
+ * Bidirectional Async Process Pipe PAL (stdin / stdout / stderr)
+ * ============================================================================ */
+#if !defined(_WIN32)
+typedef struct {
+    int in_fd;
+    int out_fd;
+    int err_fd;
+    pid_t child_pid;
+    int alive;
+} SpecPipeHandle;
+
+long long spec_pal_pipe_spawn(long long cmd_cstr, long long argv_addr, long long nargs_ll, long long cwd_cstr) {
+    const char* cmd = (const char*)(intptr_t)cmd_cstr;
+    if (!cmd || !*cmd) return 0;
+    const char* cwd = (const char*)(intptr_t)cwd_cstr;
+
+    int in_pipe[2] = {-1, -1};
+    int out_pipe[2] = {-1, -1};
+    int err_pipe[2] = {-1, -1};
+    if (pipe(in_pipe) != 0) return 0;
+    if (pipe(out_pipe) != 0) {
+        close(in_pipe[0]); close(in_pipe[1]);
+        return 0;
+    }
+    if (pipe(err_pipe) != 0) {
+        close(in_pipe[0]); close(in_pipe[1]);
+        close(out_pipe[0]); close(out_pipe[1]);
+        return 0;
+    }
+
+    long long nargs = nargs_ll > 0 ? nargs_ll : 0;
+    char** argv_exec = (char**)malloc((size_t)(nargs + 2) * sizeof(char*));
+    if (!argv_exec) {
+        close(in_pipe[0]); close(in_pipe[1]);
+        close(out_pipe[0]); close(out_pipe[1]);
+        close(err_pipe[0]); close(err_pipe[1]);
+        return 0;
+    }
+    argv_exec[0] = (char*)cmd;
+    if (argv_addr && nargs > 0) {
+        long long* raw = (long long*)(intptr_t)argv_addr;
+        for (long long i = 0; i < nargs; i++) {
+            argv_exec[i + 1] = (char*)(intptr_t)raw[i];
+        }
+    }
+    argv_exec[nargs + 1] = NULL;
+
+    pid_t pid = fork();
+    if (pid < 0) {
+        free(argv_exec);
+        close(in_pipe[0]); close(in_pipe[1]);
+        close(out_pipe[0]); close(out_pipe[1]);
+        close(err_pipe[0]); close(err_pipe[1]);
+        return 0;
+    }
+    if (pid == 0) {
+        close(in_pipe[1]);
+        close(out_pipe[0]);
+        close(err_pipe[0]);
+        dup2(in_pipe[0], STDIN_FILENO);
+        dup2(out_pipe[1], STDOUT_FILENO);
+        dup2(err_pipe[1], STDERR_FILENO);
+        close(in_pipe[0]);
+        close(out_pipe[1]);
+        close(err_pipe[1]);
+        if (cwd && *cwd) {
+            if (chdir(cwd) != 0) { /* ignore */ }
+        }
+        execvp(cmd, argv_exec);
+        _exit(127);
+    }
+
+    free(argv_exec);
+    close(in_pipe[0]);
+    close(out_pipe[1]);
+    close(err_pipe[1]);
+
+    int out_fl = fcntl(out_pipe[0], F_GETFL, 0);
+    if (out_fl >= 0) fcntl(out_pipe[0], F_SETFL, out_fl | O_NONBLOCK);
+    int err_fl = fcntl(err_pipe[0], F_GETFL, 0);
+    if (err_fl >= 0) fcntl(err_pipe[0], F_SETFL, err_fl | O_NONBLOCK);
+
+    SpecPipeHandle* h = (SpecPipeHandle*)malloc(sizeof(SpecPipeHandle));
+    if (!h) {
+        close(in_pipe[1]);
+        close(out_pipe[0]);
+        close(err_pipe[0]);
+        kill(pid, SIGTERM);
+        return 0;
+    }
+    h->in_fd = in_pipe[1];
+    h->out_fd = out_pipe[0];
+    h->err_fd = err_pipe[0];
+    h->child_pid = pid;
+    h->alive = 1;
+    return (long long)(intptr_t)h;
+}
+
+static long long _spec_pipe_read_fd(int fd, long long buf_addr, long long max_len) {
+    if (fd < 0 || !buf_addr || max_len <= 0) return -1;
+    ssize_t n = read(fd, (void*)(intptr_t)buf_addr, (size_t)max_len);
+    if (n > 0) return (long long)n;
+    if (n == 0) return -1;
+    if (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR) return 0;
+    return -1;
+}
+
+long long spec_pal_pipe_read(long long handle_ll, long long buf_addr, long long max_len) {
+    SpecPipeHandle* h = (SpecPipeHandle*)(intptr_t)handle_ll;
+    if (!h) return -1;
+    return _spec_pipe_read_fd(h->out_fd, buf_addr, max_len);
+}
+
+long long spec_pal_pipe_read_err(long long handle_ll, long long buf_addr, long long max_len) {
+    SpecPipeHandle* h = (SpecPipeHandle*)(intptr_t)handle_ll;
+    if (!h) return -1;
+    return _spec_pipe_read_fd(h->err_fd, buf_addr, max_len);
+}
+
+long long spec_pal_pipe_write(long long handle_ll, long long buf_addr, long long len) {
+    SpecPipeHandle* h = (SpecPipeHandle*)(intptr_t)handle_ll;
+    if (!h || h->in_fd < 0 || !buf_addr || len <= 0) return -1;
+    const char* p = (const char*)(intptr_t)buf_addr;
+    size_t left = (size_t)len;
+    size_t total = 0;
+    while (left > 0) {
+        ssize_t n = write(h->in_fd, p + total, left);
+        if (n > 0) {
+            total += (size_t)n;
+            left -= (size_t)n;
+        } else if (n < 0 && errno == EINTR) {
+            continue;
+        } else {
+            return total > 0 ? (long long)total : -1;
+        }
+    }
+    return (long long)total;
+}
+
+long long spec_pal_pipe_is_alive(long long handle_ll) {
+    SpecPipeHandle* h = (SpecPipeHandle*)(intptr_t)handle_ll;
+    if (!h || !h->alive || h->child_pid <= 0) return 0;
+    int status = 0;
+    pid_t res = waitpid(h->child_pid, &status, WNOHANG);
+    if (res == 0) return 1;
+    h->alive = 0;
+    return 0;
+}
+
+void spec_pal_pipe_close(long long handle_ll) {
+    SpecPipeHandle* h = (SpecPipeHandle*)(intptr_t)handle_ll;
+    if (!h) return;
+    if (h->in_fd >= 0) { close(h->in_fd); h->in_fd = -1; }
+    if (h->out_fd >= 0) { close(h->out_fd); h->out_fd = -1; }
+    if (h->err_fd >= 0) { close(h->err_fd); h->err_fd = -1; }
+    if (h->child_pid > 0 && h->alive) {
+        kill(h->child_pid, SIGTERM);
+        int status = 0;
+        if (waitpid(h->child_pid, &status, WNOHANG) == 0) {
+            usleep(20000);
+            if (waitpid(h->child_pid, &status, WNOHANG) == 0) {
+                kill(h->child_pid, SIGKILL);
+                waitpid(h->child_pid, &status, 0);
+            }
+        }
+        h->alive = 0;
+    }
+    free(h);
+}
+#else
+/* Windows bidirectional pipe stubs (CreatePipe for stdin/stdout/stderr, SetHandleInformation,
+ * CreateProcessW with STARTF_USESTDHANDLES, PeekNamedPipe + ReadFile / WriteFile,
+ * WaitForSingleObject(0), TerminateProcess + CloseHandle).
+ * Note: macOS uses the POSIX implementation above out of the box. */
+long long spec_pal_pipe_spawn(long long cmd_cstr, long long argv_addr, long long nargs_ll, long long cwd_cstr) {
+    (void)cmd_cstr; (void)argv_addr; (void)nargs_ll; (void)cwd_cstr;
+    return 0;
+}
+long long spec_pal_pipe_read(long long handle_ll, long long buf_addr, long long max_len) {
+    (void)handle_ll; (void)buf_addr; (void)max_len;
+    return -1;
+}
+long long spec_pal_pipe_read_err(long long handle_ll, long long buf_addr, long long max_len) {
+    (void)handle_ll; (void)buf_addr; (void)max_len;
+    return -1;
+}
+long long spec_pal_pipe_write(long long handle_ll, long long buf_addr, long long len) {
+    (void)handle_ll; (void)buf_addr; (void)len;
+    return -1;
+}
+long long spec_pal_pipe_is_alive(long long handle_ll) {
+    (void)handle_ll;
+    return 0;
+}
+void spec_pal_pipe_close(long long handle_ll) {
     (void)handle_ll;
 }
 #endif

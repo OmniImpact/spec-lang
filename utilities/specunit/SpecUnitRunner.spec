@@ -10,7 +10,8 @@ Class is SpecUnitRunner{
 	replace [String] is namespace: ['specunit'];
 
 	replace [[String]] is using: [
-		['specunit', [SpecUnitProtocol, SpecUnitState, TestResult, CheckRecord]],
+		['base', 'tooling', 'unit', SpecUnitProtocol],
+		['specunit', [SpecUnitState, TestResult, CheckRecord]],
 		['base', 'core', SpecError],
 		['base', 'cleo', Cleo],
 		['base', 'cleo', CleoSection],
