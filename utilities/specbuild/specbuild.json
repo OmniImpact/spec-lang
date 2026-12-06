@@ -3,7 +3,13 @@
   "version": "0.1.0",
   "description": "Project build orchestrator for Spec",
   "source": "SpecBuild.spec",
-  "source_dirs": [".", "../../spec"],
+  "source_dirs": [
+    ".",
+    "../../spec"
+  ],
   "output": "../../bin/specbuild",
-  "flags": ["--quiet"]
+  "physicalPixelDimensions": false,
+  "flags": [
+    "--quiet"
+  ]
 }

@@ -37,6 +37,10 @@ Class is Window{
 	## Bound to `spec_pal_window_scale_milli`.
 	Function of Int is pal_window_scale_milli(Int is handle);
 
+	## Enables (`1`) or disables (`0`, default) physical EDID/raw monitor DPI mode.
+	## Bound to `spec_pal_window_set_physical_dpi`.
+	Function is pal_window_set_physical_dpi(Int is enabled);
+
 	## Closes the native window and releases its resources.
 	## Bound to `spec_pal_window_close`.
 	Function of Int is pal_window_close(Int is handle);

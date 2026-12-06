@@ -169,6 +169,13 @@ Class is Bundle{
 		return entries:getString(key: key, default: default);
 	}
 
+	## Returns `true` when the `specbuild` manifest configured `"physicalPixelDimensions": true`.
+	Function of Boolean is physicalPixelDimensions(){
+		local String is cfg: readText(path: '.specbuild/config.json', default: '');
+		if({ cfg == '' }, { return false; });
+		return cfg:contains(needle: '"physicalPixelDimensions":true') || cfg:contains(needle: '"physicalPixelDimensions": true');
+	}
+
 	## Lists all bundled paths matching [prefix].
 	Function of Array of String is list(String is prefix: ''){
 		local Array of String is out: Array();

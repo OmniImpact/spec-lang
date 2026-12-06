@@ -724,3 +724,191 @@ long long spec_pal_cpu_has_avx2(void) {
     return 0;
 #endif
 }
+
+/* ============================================================================
+ * Interactive PTY (Pseudo-Terminal) PAL
+ * ============================================================================ */
+#if !defined(_WIN32)
+#include <fcntl.h>
+#include <signal.h>
+#include <termios.h>
+#include <sys/ioctl.h>
+
+typedef struct {
+    int master_fd;
+    pid_t child_pid;
+    int alive;
+} SpecPtyHandle;
+
+long long spec_pal_pty_spawn(long long cmd_cstr, long long argv_addr, long long nargs_ll, long long cwd_cstr, long long cols_ll, long long rows_ll) {
+    const char* cmd = (const char*)(intptr_t)cmd_cstr;
+    if (!cmd || !*cmd) return 0;
+    const char* cwd = (const char*)(intptr_t)cwd_cstr;
+    int cols = (int)(cols_ll > 0 ? cols_ll : 80);
+    int rows = (int)(rows_ll > 0 ? rows_ll : 24);
+
+    int master_fd = posix_openpt(O_RDWR | O_NOCTTY);
+    if (master_fd < 0) return 0;
+    if (grantpt(master_fd) != 0 || unlockpt(master_fd) != 0) {
+        close(master_fd);
+        return 0;
+    }
+    const char* slave_name = ptsname(master_fd);
+    if (!slave_name) {
+        close(master_fd);
+        return 0;
+    }
+    char slave_copy[256];
+    strncpy(slave_copy, slave_name, sizeof(slave_copy) - 1);
+    slave_copy[sizeof(slave_copy) - 1] = '\0';
+
+    struct winsize ws;
+    memset(&ws, 0, sizeof(ws));
+    ws.ws_col = (unsigned short)cols;
+    ws.ws_row = (unsigned short)rows;
+    ioctl(master_fd, TIOCSWINSZ, &ws);
+
+    long long nargs = nargs_ll > 0 ? nargs_ll : 0;
+    char** argv_exec = (char**)malloc((size_t)(nargs + 2) * sizeof(char*));
+    if (!argv_exec) {
+        close(master_fd);
+        return 0;
+    }
+    argv_exec[0] = (char*)cmd;
+    if (argv_addr && nargs > 0) {
+        long long* raw = (long long*)(intptr_t)argv_addr;
+        for (long long i = 0; i < nargs; i++) {
+            argv_exec[i + 1] = (char*)(intptr_t)raw[i];
+        }
+    }
+    argv_exec[nargs + 1] = NULL;
+
+    pid_t pid = fork();
+    if (pid < 0) {
+        free(argv_exec);
+        close(master_fd);
+        return 0;
+    }
+    if (pid == 0) {
+        close(master_fd);
+        setsid();
+        int slave_fd = open(slave_copy, O_RDWR);
+        if (slave_fd < 0) _exit(126);
+        ioctl(slave_fd, TIOCSCTTY, 0);
+        ioctl(slave_fd, TIOCSWINSZ, &ws);
+        dup2(slave_fd, STDIN_FILENO);
+        dup2(slave_fd, STDOUT_FILENO);
+        dup2(slave_fd, STDERR_FILENO);
+        if (slave_fd > STDERR_FILENO) close(slave_fd);
+        if (cwd && *cwd) {
+            if (chdir(cwd) != 0) { /* ignore */ }
+        }
+        setenv("TERM", "xterm-256color", 1);
+        setenv("COLORTERM", "truecolor", 1);
+        execvp(cmd, argv_exec);
+        _exit(127);
+    }
+
+    free(argv_exec);
+    int flags = fcntl(master_fd, F_GETFL, 0);
+    if (flags >= 0) fcntl(master_fd, F_SETFL, flags | O_NONBLOCK);
+
+    SpecPtyHandle* h = (SpecPtyHandle*)malloc(sizeof(SpecPtyHandle));
+    if (!h) {
+        close(master_fd);
+        kill(pid, SIGHUP);
+        return 0;
+    }
+    h->master_fd = master_fd;
+    h->child_pid = pid;
+    h->alive = 1;
+    return (long long)(intptr_t)h;
+}
+
+long long spec_pal_pty_read(long long handle_ll, long long buf_addr, long long max_len) {
+    SpecPtyHandle* h = (SpecPtyHandle*)(intptr_t)handle_ll;
+    if (!h || h->master_fd < 0 || !buf_addr || max_len <= 0) return -1;
+    ssize_t n = read(h->master_fd, (void*)(intptr_t)buf_addr, (size_t)max_len);
+    if (n > 0) return (long long)n;
+    if (n == 0) {
+        h->alive = 0;
+        return -1;
+    }
+    if (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR) return 0;
+    h->alive = 0;
+    return -1;
+}
+
+long long spec_pal_pty_write(long long handle_ll, long long buf_addr, long long len) {
+    SpecPtyHandle* h = (SpecPtyHandle*)(intptr_t)handle_ll;
+    if (!h || h->master_fd < 0 || !buf_addr || len <= 0) return -1;
+    ssize_t n = write(h->master_fd, (const void*)(intptr_t)buf_addr, (size_t)len);
+    if (n >= 0) return (long long)n;
+    if (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR) return 0;
+    return -1;
+}
+
+long long spec_pal_pty_resize(long long handle_ll, long long cols_ll, long long rows_ll) {
+    SpecPtyHandle* h = (SpecPtyHandle*)(intptr_t)handle_ll;
+    if (!h || h->master_fd < 0 || cols_ll <= 0 || rows_ll <= 0) return -1;
+    struct winsize ws;
+    memset(&ws, 0, sizeof(ws));
+    ws.ws_col = (unsigned short)cols_ll;
+    ws.ws_row = (unsigned short)rows_ll;
+    if (ioctl(h->master_fd, TIOCSWINSZ, &ws) != 0) return -1;
+    if (h->child_pid > 0 && h->alive) {
+        kill(-h->child_pid, SIGWINCH);
+    }
+    return 0;
+}
+
+long long spec_pal_pty_is_alive(long long handle_ll) {
+    SpecPtyHandle* h = (SpecPtyHandle*)(intptr_t)handle_ll;
+    if (!h || !h->alive || h->child_pid <= 0) return 0;
+    int status = 0;
+    pid_t res = waitpid(h->child_pid, &status, WNOHANG);
+    if (res == 0) return 1;
+    h->alive = 0;
+    return 0;
+}
+
+void spec_pal_pty_close(long long handle_ll) {
+    SpecPtyHandle* h = (SpecPtyHandle*)(intptr_t)handle_ll;
+    if (!h) return;
+    if (h->master_fd >= 0) {
+        close(h->master_fd);
+        h->master_fd = -1;
+    }
+    if (h->child_pid > 0 && h->alive) {
+        kill(h->child_pid, SIGHUP);
+        int status = 0;
+        waitpid(h->child_pid, &status, WNOHANG);
+        h->alive = 0;
+    }
+    free(h);
+}
+#else
+long long spec_pal_pty_spawn(long long cmd_cstr, long long argv_addr, long long nargs_ll, long long cwd_cstr, long long cols_ll, long long rows_ll) {
+    (void)cmd_cstr; (void)argv_addr; (void)nargs_ll; (void)cwd_cstr; (void)cols_ll; (void)rows_ll;
+    return 0;
+}
+long long spec_pal_pty_read(long long handle_ll, long long buf_addr, long long max_len) {
+    (void)handle_ll; (void)buf_addr; (void)max_len;
+    return -1;
+}
+long long spec_pal_pty_write(long long handle_ll, long long buf_addr, long long len) {
+    (void)handle_ll; (void)buf_addr; (void)len;
+    return -1;
+}
+long long spec_pal_pty_resize(long long handle_ll, long long cols_ll, long long rows_ll) {
+    (void)handle_ll; (void)cols_ll; (void)rows_ll;
+    return -1;
+}
+long long spec_pal_pty_is_alive(long long handle_ll) {
+    (void)handle_ll;
+    return 0;
+}
+void spec_pal_pty_close(long long handle_ll) {
+    (void)handle_ll;
+}
+#endif

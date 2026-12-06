@@ -9,7 +9,7 @@ Class is SuitApp{
 	merge [[String]] is using: [
 		['base', 'sys', as Conditional()],
 		['base', 'sys', as Time()],
-		['base', 'sys', SpinLock],
+		['base', 'sys', [Bundle, SpinLock, Window]],
 		['base', 'sys', as Thread()],
 		['base', 'sys', 'thread', [ThreadScope, Task, ReadOnly, Channel]],
 		['base', 'struct', Array],
@@ -111,6 +111,7 @@ Class is SuitApp{
 		:targetFps: targetFps;
 		:interceptClose: interceptClose;
 		:onCloseRequest: onCloseRequest;
+		Window():setPhysicalDpi(enabled: Bundle():physicalPixelDimensions());
 		:compositor: LayerCompositor();
 		:inputQueue: InputQueue();
 		:stateLock: SpinLock:init();
@@ -306,7 +307,7 @@ Class is SuitApp{
 							:stateLock:unlock();
 						},
 						InputEvent:Key: local Function(Int is key, Boolean is pressed, Int is mods){
-							if({ :keyboardNav && pressed && key == KeyCode:TAB }, {
+							if({ !:inputConsumed && :keyboardNav && pressed && key == KeyCode:TAB }, {
 								if({ FocusNav:shared:stepTab(root: :rootNode, reverse: KeyMod:hasShift(mods: mods)) }, {
 									:requestUiRedraw();
 								});

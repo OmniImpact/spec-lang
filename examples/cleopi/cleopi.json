@@ -8,6 +8,7 @@
     "../../spec"
   ],
   "output": "../../bin/cleopi",
+  "physicalPixelDimensions": false,
   "tests": {
     "runner": "specunit",
     "dirs": [

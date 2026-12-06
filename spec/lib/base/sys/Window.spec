@@ -77,6 +77,11 @@ Class is Window{
 		return (:dpi() as Float) / 72.0;
 	}
 
+	## Configures whether display DPI uses physical monitor dimensions (`true`) or OS logical 96 DPI scaling (`false`, default).
+	Function is setPhysicalDpi(Boolean is enabled){
+		base:sysinternal:Window:pal_window_set_physical_dpi(enabled: if({ enabled }, { 1 }, { 0 }));
+	}
+
 	## Closes the window if open.
 	Function is close(){
 		if({ handle > 0 }, {

@@ -7,5 +7,6 @@
     "src",
     "../../spec"
   ],
-  "output": "../../bin/suitshape3d"
+  "output": "../../bin/suitshape3d",
+  "physicalPixelDimensions": false
 }

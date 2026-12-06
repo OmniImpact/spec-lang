@@ -7,5 +7,6 @@
     "src",
     "../../spec"
   ],
-  "output": "../../bin/theofractal"
+  "output": "../../bin/theofractal",
+  "physicalPixelDimensions": false
 }

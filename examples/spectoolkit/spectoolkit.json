@@ -12,7 +12,11 @@
     "../../utilities/specunit"
   ],
   "output": "../../bin/spectoolkit",
+  "physicalPixelDimensions": false,
   "bundled": [
-    { "src": "resources", "dest": "resources" }
+    {
+      "src": "resources",
+      "dest": "resources"
+    }
   ]
 }

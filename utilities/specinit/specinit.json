@@ -3,7 +3,13 @@
   "version": "0.1.0",
   "description": "Project scaffolding tool for Spec",
   "source": "SpecInit.spec",
-  "source_dirs": [".", "../../spec"],
+  "source_dirs": [
+    ".",
+    "../../spec"
+  ],
   "output": "../../bin/specinit",
-  "flags": ["--quiet"]
+  "physicalPixelDimensions": false,
+  "flags": [
+    "--quiet"
+  ]
 }

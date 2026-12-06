@@ -5,7 +5,11 @@
   "icon": "resources/icons/app-icon.svg",
   "category": "Utility",
   "file_extensions": [
-    { "ext": ".spec", "mime": "text/x-spec", "default": true },
+    {
+      "ext": ".spec",
+      "mime": "text/x-spec",
+      "default": true
+    },
     ".txt",
     ".md",
     ".json",
@@ -38,7 +42,11 @@
     "../../spec"
   ],
   "output": "../../bin/specedit",
+  "physicalPixelDimensions": false,
   "bundled": [
-    { "src": "resources", "dest": "resources" }
+    {
+      "src": "resources",
+      "dest": "resources"
+    }
   ]
 }

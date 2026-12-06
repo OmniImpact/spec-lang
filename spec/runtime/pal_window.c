@@ -9,6 +9,12 @@ long long spec_pal_window_last_error(void) {
     return (long long)(intptr_t)_spec_last_win_err;
 }
 
+static int _spec_physical_dpi_mode = 0;
+
+void spec_pal_window_set_physical_dpi(long long enabled) {
+    _spec_physical_dpi_mode = enabled ? 1 : 0;
+}
+
 #if defined(__linux__)
 
 /* Minimal Wayland + libdecor ABI declarations loaded dynamically via dlopen
@@ -808,16 +814,19 @@ static long long _spec_effective_scale_milli(SpecWaylandWindow* w) {
 }
 
 static long long _spec_effective_dpi(SpecWaylandWindow* w) {
-    double base_dpi = 96.0;
-    if (w && w->output_phys_w_mm > 0 && w->output_mode_w > 0) {
+    double base_dpi = 0.0;
+    if (_spec_physical_dpi_mode && w && w->output_phys_w_mm > 0 && w->output_mode_w > 0) {
         double dpi = ((double)w->output_mode_w * 25.4) / (double)w->output_phys_w_mm;
         if (dpi > 0.0) {
             base_dpi = dpi;
         }
     }
-    long long sm = _spec_effective_scale_milli(w);
-    if (sm > 0) {
-        base_dpi *= (double)sm / 1000.0;
+    if (base_dpi <= 0.0) {
+        base_dpi = 96.0;
+        long long sm = _spec_effective_scale_milli(w);
+        if (sm > 0) {
+            base_dpi *= (double)sm / 1000.0;
+        }
     }
     const char* env = getenv("SPEC_UI_SCALE");
     if (!env || !*env) env = getenv("GDK_SCALE");
@@ -2720,7 +2729,12 @@ static int _spec_win32_compute_dpi(HWND hwnd) {
             HMONITOR mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
             if (mon) {
                 UINT dpiX = 0, dpiY = 0;
-                if (pGetMonDpi(mon, 2 /* MDT_RAW_DPI */, &dpiX, &dpiY) == 0 && dpiX > 0) {
+                int primaryType = _spec_physical_dpi_mode ? 2 /* MDT_RAW_DPI */ : 0 /* MDT_EFFECTIVE_DPI */;
+                if (pGetMonDpi(mon, primaryType, &dpiX, &dpiY) == 0 && dpiX > 0) {
+                    FreeLibrary(shcore);
+                    return (int)dpiX;
+                }
+                if (_spec_physical_dpi_mode && pGetMonDpi(mon, 0 /* MDT_EFFECTIVE_DPI */, &dpiX, &dpiY) == 0 && dpiX > 0) {
                     FreeLibrary(shcore);
                     return (int)dpiX;
                 }

@@ -794,6 +794,24 @@ Class is Font{
 		return :measureWidthWithScratch(text: text, pixelHeight: pixelHeight, scratchPtr: 0, spacing: spacing);
 	}
 
+	## Measures the scaled vertical line height (`round((ascent - descent) * scale)`) for [pixelHeight].
+	Function of Int is measureHeight(Int is pixelHeight: 16){
+		if({ handle <= 0 || pixelHeight <= 0 }, { return pixelHeight; });
+		:cacheLock:lock();
+		local Int is res: pixelHeight;
+		if({ handle > 0 }, {
+			:ensureMetricsBuf();
+			local Float is scale: base:sysinternal:Font:pal_font_scale(handle: handle, pixel_height: pixelHeight);
+			base:sysinternal:Font:pal_font_vmetrics(handle: handle, out_3_i32_ptr: metricsAddr);
+			local Int is ascent: Mem:loadS32(ptr: metricsAddr, byteOffset: 0);
+			local Int is descent: Mem:loadS32(ptr: metricsAddr, byteOffset: 4);
+			local Int is h: math:toInt(value: math:round(value: math:toFloat(value: ascent - descent) * scale));
+			if({ h > 0 }, { res: h; });
+		});
+		:cacheLock:unlock();
+		return res;
+	}
+
 	## Releases the underlying font handle (if owned), custom fallback fonts, glyph cache, and scratch buffers.
 	Function is close(){
 		:cacheLock:lock();

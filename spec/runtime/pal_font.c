@@ -384,7 +384,7 @@ double spec_pal_font_scale(long long handle, long long pixel_height) {
 #if defined(__linux__)
     if (f->ft_face) return (double)pixel_height / 1000.0;
 #endif
-    return (double)stbtt_ScaleForPixelHeight(&f->info, (float)pixel_height);
+    return (double)stbtt_ScaleForMappingEmToPixels(&f->info, (float)pixel_height);
 }
 
 long long spec_pal_font_vmetrics(long long handle, long long out_3_i32_ptr) {
@@ -482,7 +482,7 @@ long long spec_pal_font_glyph_box_subpixel(long long handle, long long cp, long 
         return ret;
     }
 #endif
-    float s = stbtt_ScaleForPixelHeight(&f->info, (float)pixel_height);
+    float s = stbtt_ScaleForMappingEmToPixels(&f->info, (float)pixel_height);
     if (f->colr && f->cpal) {
         int base_gid = stbtt_FindGlyphIndex(&f->info, (int)cp);
         uint16_t first_layer = 0, num_layers = 0;
@@ -584,7 +584,7 @@ long long spec_pal_font_rasterize_glyph_subpixel(long long handle, long long cp,
         return ret;
     }
 #endif
-    float s = stbtt_ScaleForPixelHeight(&f->info, (float)pixel_height);
+    float s = stbtt_ScaleForMappingEmToPixels(&f->info, (float)pixel_height);
     if (f->colr && f->cpal) {
         int base_gid = stbtt_FindGlyphIndex(&f->info, (int)cp);
         uint16_t first_layer = 0, num_layers = 0;
@@ -1624,9 +1624,9 @@ static bool _spec_mac_resolve_glyph(
 
 static double _spec_mac_face_scale(int ascent, int descent, int upem, long long pixel_height) {
     if (pixel_height <= 0) return 0.0;
+    if (upem > 0) return (double)pixel_height / (double)upem;
     int span = ascent - descent;
-    if (span > 0) return (double)pixel_height / (double)span;
-    return upem > 0 ? ((double)pixel_height / (double)upem) : 0.0;
+    return span > 0 ? ((double)pixel_height / (double)span) : 0.0;
 }
 
 static double _spec_mac_font_scale_val(SpecMacFont* f, long long pixel_height) {

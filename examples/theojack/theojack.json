@@ -8,7 +8,11 @@
     "../../spec"
   ],
   "output": "../../bin/theojack",
+  "physicalPixelDimensions": false,
   "bundled": [
-    { "src": "rules.json", "dest": "rules.json" }
+    {
+      "src": "rules.json",
+      "dest": "rules.json"
+    }
   ]
 }

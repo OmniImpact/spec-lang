@@ -193,7 +193,7 @@ Class is SpecBuild{
 		return out;
 	}
 
-	local Function of String is buildBundleBlob(String is configDir, Array is bundledCfg, String is appName, String is appVersion, String is appDescription, CleoSection is bSec){
+	local Function of String is buildBundleBlob(String is configDir, Array is bundledCfg, String is appName, String is appVersion, String is appDescription, Boolean is physicalPixelDimensions, CleoSection is bSec){
 		local Array of String is dests: Array();
 		local Array of String is payloads: Array();
 		local Boolean is hasCliJson: false;
@@ -221,6 +221,10 @@ Class is SpecBuild{
 			if({ fileExists(path: autoCli) }, {
 				collectBundleEntry(srcPath: autoCli, destPath: 'cli.json', dests: dests, payloads: payloads);
 			});
+		});
+		if({ physicalPixelDimensions }, {
+			dests:add(item: '.specbuild/config.json');
+			payloads:add(item: '{"physicalPixelDimensions":true}');
 		});
 		if({ dests:length() == 0 }, { return ''; });
 		local Int is pi: 0;
@@ -420,6 +424,7 @@ Class is SpecBuild{
 		local Array is sourceDirs: Json:getArray(obj: cfg, key: 'source_dirs');
 		local Array is flags: Json:getArray(obj: cfg, key: 'flags');
 		local Array is bundledCfg: Json:getArray(obj: cfg, key: 'bundled');
+		local Boolean is physicalPixelDimensions: Json:getBool(obj: cfg, key: 'physicalPixelDimensions', default: false);
 		local Map is testsCfg: Json:getObject(obj: cfg, key: 'tests');
 
 		local String is configDir: :dirOf(path: configPath);
@@ -613,6 +618,7 @@ Class is SpecBuild{
 			appName: name,
 			appVersion: version,
 			appDescription: description,
+			physicalPixelDimensions: physicalPixelDimensions,
 			bSec: bSec
 		);
 		local String is bundleFmt: cli:getString(name: 'bundle', default: ''):toLower();

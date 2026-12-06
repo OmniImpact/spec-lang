@@ -8,7 +8,11 @@
     "../../spec"
   ],
   "output": "../../bin/specservui",
+  "physicalPixelDimensions": false,
   "bundled": [
-    { "src": "cli_ui.json", "dest": "cli.json" }
+    {
+      "src": "cli_ui.json",
+      "dest": "cli.json"
+    }
   ]
 }

@@ -7,5 +7,6 @@
     "src",
     "../../spec"
   ],
-  "output": "../../bin/theosynth"
+  "output": "../../bin/theosynth",
+  "physicalPixelDimensions": false
 }

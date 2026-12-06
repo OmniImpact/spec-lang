@@ -9,5 +9,6 @@
     "src",
     "../../spec"
   ],
-  "output": "../../bin/suitshowcase"
+  "output": "../../bin/suitshowcase",
+  "physicalPixelDimensions": false
 }

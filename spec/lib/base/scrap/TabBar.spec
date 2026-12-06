@@ -119,9 +119,20 @@ Class of Node is TabBar{
 
 	local Function of Int is tabHeightPx(){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
+		local Float is sf: :activeScale:factor * uiSf;
 		local Int is ph: :px(pt: :activeTheme:sizes:baseTextPt * uiSf);
-		local Float is pyPt: if({ :tabPadYPt >= 0.0 }, { :tabPadYPt }, { :activeTheme:sizes:controlPaddingPt });
-		return DrawContext:measureHeight(pixelHeight: ph) + (:px(pt: pyPt * uiSf) * 2);
+		local Int is contentH: DrawContext:measureHeight(pixelHeight: ph);
+		if({ :closable }, {
+			local Int is cs: :closeBtnSizePx();
+			if({ cs > contentH }, { contentH: cs; });
+		});
+		if({ :draggable }, {
+			local Int is gh: Gripper:shared:gridHeightPx(rows: 3, baseTextPt: :activeTheme:sizes:baseTextPt, scaleFactor: sf);
+			if({ gh > contentH }, { contentH: gh; });
+		});
+		local Float is pyPt: if({ :tabPadYPt >= 0.0 }, { :tabPadYPt }, { :activeTheme:sizes:controlPaddingPt * 1.5 });
+		local Int is borderPx: :px(pt: :activeTheme:surface:resolvedEdge():thicknessPt * uiSf);
+		return contentH + (:px(pt: pyPt * uiSf) * 2) + (borderPx * 2);
 	}
 
 	local Function of Int is gripReservePx(){
@@ -170,22 +181,22 @@ Class of Node is TabBar{
 	}
 
 	local Function of Int is padTopPx(){
-		if({ :attachedToSurface || :attachedEdge == TabEdge:BOTTOM }, { return 0; });
+		if({ :attachedToSurface }, { return 0; });
 		return :groovePadPx();
 	}
 
 	local Function of Int is padBottomPx(){
-		if({ :attachedToSurface || :attachedEdge == TabEdge:TOP }, { return 0; });
+		if({ :attachedToSurface }, { return 0; });
 		return :groovePadPx();
 	}
 
 	local Function of Int is padLeftPx(){
-		if({ :attachedToSurface || :attachedEdge == TabEdge:RIGHT }, { return 0; });
+		if({ :attachedToSurface }, { return 0; });
 		return :groovePadPx();
 	}
 
 	local Function of Int is padRightPx(){
-		if({ :attachedToSurface || :attachedEdge == TabEdge:LEFT }, { return 0; });
+		if({ :attachedToSurface }, { return 0; });
 		return :groovePadPx();
 	}
 

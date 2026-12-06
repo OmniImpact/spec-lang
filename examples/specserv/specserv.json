@@ -7,5 +7,6 @@
     "src",
     "../../spec"
   ],
-  "output": "../../bin/specserv"
+  "output": "../../bin/specserv",
+  "physicalPixelDimensions": false
 }

@@ -8,8 +8,12 @@
     "../../spec"
   ],
   "output": "../../bin/cleoweather",
+  "physicalPixelDimensions": false,
   "bundled": [
-    { "src": "locations.json", "dest": "locations.json" }
+    {
+      "src": "locations.json",
+      "dest": "locations.json"
+    }
   ],
   "tests": {
     "runner": "specunit",

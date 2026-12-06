@@ -209,9 +209,9 @@ Class is DrawContext{
 		return DrawContext:shared:measureTextWidth(text: text, pixelHeight: pixelHeight, bold: bold, italic: italic, mono: mono);
 	}
 
-	## Measures line height for [pixelHeight] without allocating a context.
-	held Function of Int is measureHeight(Int is pixelHeight: 15){
-		return pixelHeight;
+	## Measures the scaled vertical line height for [pixelHeight] without allocating a context.
+	held Function of Int is measureHeight(Int is pixelHeight: 15, Boolean is bold: false, Boolean is italic: false, Boolean is mono: false){
+		return DrawContext:shared:measureTextHeight(pixelHeight: pixelHeight, bold: bold, italic: italic, mono: mono);
 	}
 
 	## Sets clip using [x], [y], [w], [h].
@@ -1583,9 +1583,11 @@ Class is DrawContext{
 		f:measurePrefixAdvances(text: text, pixelHeight: pixelHeight, outAdvI32Ptr: outAdvI32Ptr, scratchPtr: scratchPtr);
 	}
 
-	## Measures the line height for [pixelHeight].
-	Function of Int is measureTextHeight(Int is pixelHeight: 15){
-		return pixelHeight;
+	## Measures the scaled vertical line height (`ascent - descent`) for [pixelHeight].
+	Function of Int is measureTextHeight(Int is pixelHeight: 15, Boolean is bold: false, Boolean is italic: false, Boolean is mono: false){
+		local Font is f: :styledFont(bold: bold, italic: italic, mono: mono);
+		if({ !f:isLoaded() }, { return pixelHeight; });
+		return f:measureHeight(pixelHeight: pixelHeight);
 	}
 
 	## Draws UTF-8 [text] at ([x], [y]) using the loaded system TrueType font and returns its pixel advance width.
