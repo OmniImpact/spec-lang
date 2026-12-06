@@ -37,6 +37,7 @@ Class of Node is TextView{
 	Function of String is onClipboardRead: local Function of String(){ '' };
 	Float is padPt: 0.0;
 	Float is lineGapPt: 0.0;
+	Float is lineHeightMultiplier: 1.0;
 	Float is docTextDeltaPt: 0.0;
 
 	Array of String is rawLines: Array(['']);
@@ -70,6 +71,14 @@ Class of Node is TextView{
 	Array of Int is gutterBgStarts: Array();
 	Array of Int is gutterBgEnds: Array();
 	Array of FillStyle is gutterBgFills: Array();
+	Array of Int is lineBgStarts: Array();
+	Array of Int is lineBgEnds: Array();
+	Array of Int is lineBgColors: Array();
+	Array of Int is inlineHlStartLines: Array();
+	Array of Int is inlineHlStartCols: Array();
+	Array of Int is inlineHlEndLines: Array();
+	Array of Int is inlineHlEndCols: Array();
+	Array of Int is inlineHlColors: Array();
 	Array of Int is gutterIconLines: Array();
 	Array of String is gutterIconSvgs: Array();
 	Array of Int is gutterIconColors: Array();
@@ -105,7 +114,8 @@ Class of Node is TextView{
 		Function is onClipboardWrite: local Function(String is _text){},
 		Function of String is onClipboardRead: local Function of String(){ '' },
 		Float is padPt: 0.0,
-		Float is lineGapPt: 0.0
+		Float is lineGapPt: 0.0,
+		Float is lineHeightMultiplier: 1.0
 	){
 		:initTextView(
 			text: text,
@@ -123,7 +133,8 @@ Class of Node is TextView{
 			onClipboardWrite: onClipboardWrite,
 			onClipboardRead: onClipboardRead,
 			padPt: padPt,
-			lineGapPt: lineGapPt
+			lineGapPt: lineGapPt,
+			lineHeightMultiplier: lineHeightMultiplier
 		);
 	}
 
@@ -144,7 +155,8 @@ Class of Node is TextView{
 		Function is onClipboardWrite: local Function(String is _text){},
 		Function of String is onClipboardRead: local Function of String(){ '' },
 		Float is padPt: 0.0,
-		Float is lineGapPt: 0.0
+		Float is lineGapPt: 0.0,
+		Float is lineHeightMultiplier: 1.0
 	){
 		:signalBag: SignalBag();
 		:text: text;
@@ -163,6 +175,7 @@ Class of Node is TextView{
 		:onClipboardRead: onClipboardRead;
 		:padPt: padPt;
 		:lineGapPt: lineGapPt;
+		:lineHeightMultiplier: lineHeightMultiplier;
 		:wrapCached: wrap:current();
 		:lineNumsCached: lineNumbers:current();
 		:monoCached: monospace:current();
@@ -281,6 +294,44 @@ Class of Node is TextView{
 		:gutterBgFills: Array();
 	}
 
+	## Adds a full-width line background tint across inclusive 0-based raw lines [startLine..endLine].
+	Function is addLineBackground(Int is startLine, Int is endLine, Color is color){
+		local Int is s: if({ startLine <= endLine }, { startLine }, { endLine });
+		local Int is e: if({ startLine <= endLine }, { endLine }, { startLine });
+		:lineBgStarts:add(item: s);
+		:lineBgEnds:add(item: e);
+		:lineBgColors:add(item: color:toArgb());
+		:invalidate();
+	}
+
+	## Clears all line background tints.
+	Function is clearLineBackgrounds(){
+		:lineBgStarts: Array();
+		:lineBgEnds: Array();
+		:lineBgColors: Array();
+		:invalidate();
+	}
+
+	## Adds an inline character-range highlight (0-based raw lines & columns).
+	Function is addInlineHighlight(Int is startLine, Int is startCol, Int is endLine, Int is endCol, Color is color){
+		:inlineHlStartLines:add(item: startLine);
+		:inlineHlStartCols:add(item: startCol);
+		:inlineHlEndLines:add(item: endLine);
+		:inlineHlEndCols:add(item: endCol);
+		:inlineHlColors:add(item: color:toArgb());
+		:invalidate();
+	}
+
+	## Clears all inline character-range highlights.
+	Function is clearInlineHighlights(){
+		:inlineHlStartLines: Array();
+		:inlineHlStartCols: Array();
+		:inlineHlEndLines: Array();
+		:inlineHlEndCols: Array();
+		:inlineHlColors: Array();
+		:invalidate();
+	}
+
 	## Sets (or clears if [svg] is empty) a gutter icon on 0-based raw [line], reserving 1 em on the outer gutter edge.
 	Function is setGutterIcon(Int is line, String is svg, Int is tintColor: 0){
 		local Int is found: -1;
@@ -351,6 +402,16 @@ Class of Node is TextView{
 	local Function of Int is gapPxVal(){
 		local Float is gp: if({ :lineGapPt > 0.0 }, { :lineGapPt }, { 2.0 });
 		return :px(pt: gp * :activeTheme:sizes:uiScaleFactor);
+	}
+
+	local Function of Int is rowHeightPx(Int is fpx, Int is gapPx){
+		local Int is textH: DrawContext:measureHeight(pixelHeight: fpx);
+		local Int is baseH: if({ textH > fpx }, { textH }, { fpx }) + gapPx;
+		if({ :lineHeightMultiplier > 0.0 && :lineHeightMultiplier != 1.0 }, {
+			local Int is scaled: ((baseH as Float) * :lineHeightMultiplier + 0.5) as Int;
+			return if({ scaled < textH }, { textH }, { scaled });
+		});
+		return baseH;
 	}
 
 	local Function of Int is padPxVal(){
@@ -1310,7 +1371,7 @@ Class of Node is TextView{
 			:rebuildDisplayLines(availTextW: availTextW, fpx: fpx);
 		});
 
-		local Int is rowH: fpx + gapPx;
+		local Int is rowH: :rowHeightPx(fpx: fpx, gapPx: gapPx);
 		local Int is totalH: padPx * 2 + :dispLines:length() * rowH;
 		local Int is neededW: gw + padPx * 2 + :maxDispW;
 		local Int is outW: if({ c:maxW >= 1000000 }, {
@@ -1342,7 +1403,7 @@ Class of Node is TextView{
 		local Int is fpx: :fontPx();
 		local Int is gapPx: :gapPxVal();
 		local Int is padPx: :padPxVal();
-		local Int is rowH: fpx + gapPx;
+		local Int is rowH: :rowHeightPx(fpx: fpx, gapPx: gapPx);
 		local Int is gw: :gutterWidthPx(fpx: fpx);
 		if({ requireInside && :lineNumsCached && gw > 0 && x < :bounds:x + gw }, {
 			return Array();
@@ -1774,7 +1835,15 @@ Class of Node is TextView{
 		local Int is fpx: :fontPx();
 		local Int is gapPx: :gapPxVal();
 		local Int is padPx: :padPxVal();
-		local Int is rowH: fpx + gapPx;
+		local Int is rowH: :rowHeightPx(fpx: fpx, gapPx: gapPx);
+		local Int is textH: DrawContext:measureHeight(pixelHeight: fpx);
+		local Int is extraPx: if({ rowH > textH }, { rowH - textH }, { 0 });
+		local Int is halfExtra: extraPx / 2;
+		local Int is hlH: textH + extraPx;
+		local Float is docPt: :activeTheme:sizes:baseTextPt + :docTextDeltaPt;
+		local Float is clampedDocPt: if({ docPt < 8.0 }, { 8.0 }, { docPt });
+		local Float is basePt: :activeTheme:sizes:baseTextPt;
+		local Float is caretScale: (fpx as Float) / (if({ basePt > 0.0 }, { basePt }, { 10.0 }));
 		local Int is gw: :gutterWidthPx(fpx: fpx);
 		local Int is textStartX: :bounds:x + gw + padPx;
 
@@ -1816,11 +1885,48 @@ Class of Node is TextView{
 			local Int is i: firstIdx;
 			while({ i <= lastIdx }, {
 				local Int is ly: :bounds:y + padPx + i * rowH;
-				if({ ly + fpx >= minY && ly <= maxY }, {
+				if({ ly - halfExtra + hlH >= minY && ly - halfExtra <= maxY }, {
 					local String is lineStr: :dispLines:get(index: i);
 					local Int is rLine: :dispRawLine:get(index: i);
 					local Int is rStart: :dispRawStart:get(index: i);
 					local Int is rEnd: rStart + lineStr:length();
+
+					# Full-width line background tints
+					local Int is lbi: 0;
+					while({ lbi < :lineBgStarts:length() }, {
+						if({ rLine >= :lineBgStarts:get(index: lbi) && rLine <= :lineBgEnds:get(index: lbi) }, {
+							local Int is bgW: maxX - (minX + gw);
+							if({ bgW > 0 }, {
+								ctx:fillRect(x: minX + gw, y: ly - halfExtra, w: bgW, h: hlH, color: :lineBgColors:get(index: lbi));
+							});
+						});
+						lbi++;
+					});
+
+					# Inline character-span highlights
+					local Int is hli: 0;
+					while({ hli < :inlineHlStartLines:length() }, {
+						local Int is hsl: :inlineHlStartLines:get(index: hli);
+						local Int is hel: :inlineHlEndLines:get(index: hli);
+						if({ rLine >= hsl && rLine <= hel }, {
+							local Int is hsc: :inlineHlStartCols:get(index: hli);
+							local Int is hec: :inlineHlEndCols:get(index: hli);
+							local Int is segS: 0;
+							local Int is segE: lineStr:length();
+							if({ rLine == hsl && hsc > rStart }, { segS: hsc - rStart; });
+							if({ rLine == hel && hec < rEnd }, { segE: hec - rStart; });
+							if({ segS < 0 }, { segS: 0; });
+							if({ segE > lineStr:length() }, { segE: lineStr:length(); });
+							if({ segE > segS }, {
+								local Int is hx1: textStartX + :measureLinePrefix(ctx: ctx, lineStr: lineStr, col: segS, fpx: fpx);
+								local Int is hx2: textStartX + :measureLinePrefix(ctx: ctx, lineStr: lineStr, col: segE, fpx: fpx);
+								if({ hx2 > hx1 }, {
+									ctx:fillRect(x: hx1, y: ly - halfExtra, w: hx2 - hx1, h: hlH, color: :inlineHlColors:get(index: hli));
+								});
+							});
+						});
+						hli++;
+					});
 
 					if({ hasSel && rLine >= sl && rLine <= el }, {
 						local Int is segS: 0;
@@ -1836,7 +1942,7 @@ Class of Node is TextView{
 								hx2: hx2 + fpx / 2;
 							});
 							if({ hx2 > hx1 }, {
-								ctx:fillRect(x: hx1, y: ly - 1, w: hx2 - hx1, h: rowH, color: selCol);
+								ctx:fillRect(x: hx1, y: ly - halfExtra, w: hx2 - hx1, h: hlH, color: selCol);
 							});
 						});
 					});
@@ -1851,7 +1957,7 @@ Class of Node is TextView{
 							local Int is localCol: :cursorCol - rStart;
 							local Int is cx: textStartX + :measureLinePrefix(ctx: ctx, lineStr: lineStr, col: localCol, fpx: fpx);
 							if({ cx >= minX + gw }, {
-								:caret:paintAt(ctx: ctx, x: cx, y: ly, h: fpx, theme: :activeTheme, scaleFactor: :activeTheme:sizes:uiScaleFactor);
+								:caret:paintAt(ctx: ctx, x: cx, y: ly - halfExtra, h: hlH, theme: :activeTheme, scaleFactor: caretScale);
 							});
 						});
 					});
@@ -1886,7 +1992,7 @@ Class of Node is TextView{
 						local Int is bi: 0;
 						while({ bi < :gutterBgStarts:length() }, {
 							if({ gRawLine >= :gutterBgStarts:get(index: bi) && gRawLine <= :gutterBgEnds:get(index: bi) }, {
-								ctx:fillRoundRectStyled(x: minX, y: gly - 1, w: gw - linePx, h: rowH, radius: 0, fill: :gutterBgFills:get(index: bi));
+								ctx:fillRoundRectStyled(x: minX, y: gly - halfExtra, w: gw - linePx, h: hlH, radius: 0, fill: :gutterBgFills:get(index: bi));
 							});
 							bi: bi + 1;
 						});
@@ -1895,7 +2001,7 @@ Class of Node is TextView{
 							if({ gRawLine >= :gutterBarStarts:get(index: ri) && gRawLine <= :gutterBarEnds:get(index: ri) }, {
 								local Int is barW: :px(pt: :gutterBarWidthsPt:get(index: ri) * :activeTheme:sizes:uiScaleFactor);
 								if({ barW < 1 }, { barW: 1; });
-								ctx:fillRoundRectStyled(x: minX + gw - linePx - barW, y: gly - 1, w: barW, h: rowH, radius: 0, fill: :gutterBarFills:get(index: ri));
+								ctx:fillRoundRectStyled(x: minX + gw - linePx - barW, y: gly - halfExtra, w: barW, h: hlH, radius: 0, fill: :gutterBarFills:get(index: ri));
 							});
 							ri: ri + 1;
 						});

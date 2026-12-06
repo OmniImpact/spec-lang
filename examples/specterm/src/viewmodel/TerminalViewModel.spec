@@ -107,10 +107,11 @@ Class is TerminalViewModel{
 		scope:spawn(task: local Function(){
 			forever(worker: {
 				if({ roSelf:get():isStopping() }, { return false; });
-				local String is chunk: roSelf:get():pty:readChunk(maxBytes: 4096);
+				local String is chunk: roSelf:get():pty:readChunk(maxBytes: 32768);
 				if({ chunk:length() > 0 }, {
 					chOut:send(item: chunk);
 					roApp:get():requestUiRedraw();
+					Process:sleep(milliseconds: 1);
 					return true;
 				});
 				if({ !roSelf:get():pty:isAlive() }, {
@@ -140,15 +141,19 @@ Class is TerminalViewModel{
 		stateLock:unlock();
 	}
 
-	## Drains queued PTY output chunks into [buffer] on the UI thread. Returns `true` if updated.
+	## Drains up to 16 queued PTY output chunks into [buffer] on the UI thread per frame. Returns `true` if updated.
 	Function of Boolean is poll(){
 		local Boolean is changed: false;
-		forever(worker: {
+		local Int is budget: 16;
+		while({ budget > 0 }, {
 			local String is chunk: outChannel:tryReceive(default: '');
-			if({ chunk == '' }, { return false; });
-			parser:feed(chunk: chunk, buf: buffer);
-			changed: true;
-			return true;
+			if({ chunk == '' }, {
+				budget: 0;
+			}, {
+				parser:feed(chunk: chunk, buf: buffer);
+				changed: true;
+				budget--;
+			});
 		});
 		return changed;
 	}

@@ -263,6 +263,7 @@ Class is SuitApp{
 
 	local Function is uiWorkerLoop(){
 		local Array of InputEvent is batch: Array();
+		local Int is lastIdleAnimMs: Time:monotonicMs();
 		while({ :isRunning() }, {
 			batch:clear();
 			:inputQueue:drain(out: batch);
@@ -362,7 +363,16 @@ Class is SuitApp{
 					if({ sleepUs > 500 }, { Time:sleepUs(us: sleepUs); });
 				});
 			}, {
-				Time:sleepMs(ms: 4);
+				local Int is nowMs: Time:monotonicMs();
+				if({ :hasRoot && nowMs - lastIdleAnimMs >= 32 }, {
+					lastIdleAnimMs: nowMs;
+					if({ :rootNode:stepAnimations(nowMs: nowMs) }, {
+						:stateLock:lock();
+						:uiDirty: true;
+						:stateLock:unlock();
+					});
+				});
+				Time:sleepMs(ms: 8);
 			});
 		});
 	}
@@ -634,7 +644,7 @@ Class is SuitApp{
 				roApp:get():uiWorkerLoop();
 			});
 
-			while({ :isRunning() }, {
+		while({ :isRunning() }, {
 				local Int is nowMs: Time:monotonicMs();
 				if({ (nowMs - startMs) >= durationMs }, {
 					:stop();

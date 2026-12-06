@@ -5,8 +5,12 @@ Class of LintRule is UnusedUsingRule{
 	replace [String] is namespace: ['base', 'tooling', 'lint', 'rules'];
 
 	replace [[String]] is using: [
+		['base', 'text', TextEdit],
 		['base', 'tooling', 'lint', LintRule],
 		['base', 'tooling', 'lint', LintIssue],
+		['base', 'tooling', 'lint', LintFix],
+		['base', 'tooling', 'lint', SourceMasker],
+		['base', 'compiler', 'ast', ProgramNode],
 		['base', 'compiler', 'ast', ClassInfo],
 		['base', 'compiler', 'ast', Member],
 		['base', 'compiler', 'ast', MemberKind],
@@ -34,6 +38,170 @@ Class of LintRule is UnusedUsingRule{
 
 	replace Function of Boolean is isWarning(){
 		return true;
+	}
+
+	replace Function of Boolean is canFix(){
+		return true;
+	}
+
+	local Function of String is extractUnusedName(String is msg){
+		local Int is q1: msg:indexOf(search: "'", default: -1);
+		if({ q1 < 0 }, { return ''; });
+		local String is rest: msg:substring(start: q1 + 1, end: msg:length());
+		local Int is relQ2: rest:indexOf(search: "'", default: -1);
+		if({ relQ2 <= 0 }, { return ''; });
+		return rest:substring(start: 0, end: relQ2);
+	}
+
+	local Function of Boolean is isIdentChar(String is ch){
+		if({ ch == '' }, { return false; });
+		if({ ch == '_' }, { return true; });
+		if({ ch >= 'a' && ch <= 'z' }, { return true; });
+		if({ ch >= 'A' && ch <= 'Z' }, { return true; });
+		if({ ch >= '0' && ch <= '9' }, { return true; });
+		return false;
+	}
+
+	local Function of Int is findIdentIn(String is line, String is name, Int is startAt){
+		local Int is pos: startAt;
+		while({ pos < line:length() }, {
+			local String is tail: line:substring(start: pos, end: line:length());
+			local Int is relIdx: tail:indexOf(search: name, default: -1);
+			if({ relIdx < 0 }, { return -1; });
+			local Int is idx: pos + relIdx;
+			local String is prevCh: if({ idx > 0 }, { line:charAt(index: idx - 1, default: '') }, { '' });
+			local Int is endPos: idx + name:length();
+			local String is nextCh: if({ endPos < line:length() }, { line:charAt(index: endPos, default: '') }, { '' });
+			if({ !:isIdentChar(ch: prevCh) && !:isIdentChar(ch: nextCh) }, {
+				return idx;
+			});
+			pos: idx + 1;
+		});
+		return -1;
+	}
+
+	replace Function of [LintFix] is collectFixes(String is source, ProgramNode is program, [LintIssue] is issues){
+		local [LintFix] is fixes: [];
+		local Array of String is srcLines: source:lines();
+		local [String] is maskedLines: [];
+		local SourceMasker is masker: SourceMasker:init();
+		times(count: srcLines:length(), worker: local Function(Int is i){
+			maskedLines:push(item: masker:maskLine(line: srcLines:get(index: i)));
+		});
+
+		local Map of String to String is deletedLines: Map();
+		local Int is ii: 0;
+		while({ ii < issues:length() }, {
+			local LintIssue is iss: issues:get(index: ii);
+			local String is sym: :extractUnusedName(msg: iss:message);
+			if({ sym != '' && iss:line >= 1 && iss:line <= maskedLines:length() }, {
+				# Find the actual line inside the `using: [ ... ];` block starting at iss:line
+				local Int is targetLine: -1;
+				local Int is scanLine: iss:line;
+				while({ scanLine <= maskedLines:length() && targetLine < 0 }, {
+					local String is scanM: maskedLines:get(index: scanLine - 1);
+					if({ :findIdentIn(line: scanM, name: sym, startAt: 0) >= 0 }, {
+						targetLine: scanLine;
+					}, {
+						if({ scanLine > iss:line && scanM:contains(needle: '];') }, {
+							scanLine: maskedLines:length();
+						});
+					});
+					scanLine++;
+				});
+				if({ targetLine >= 1 }, {
+				local String is mline: maskedLines:get(index: targetLine - 1);
+				local String is rawLine: srcLines:get(index: targetLine - 1);
+				# Check if this is a grouped import list `[A, B, ...]` on this line
+				local Int is firstOpen: mline:indexOf(search: '[', default: -1);
+				local Int is innerOpen: -1;
+				if({ firstOpen >= 0 }, {
+					local Int is relOpen: mline:substring(start: firstOpen + 1, end: mline:length()):indexOf(search: '[', default: -1);
+					if({ relOpen >= 0 }, { innerOpen: firstOpen + 1 + relOpen; });
+				});
+				local Int is innerClose: -1;
+				if({ innerOpen >= 0 }, {
+					local Int is relClose: mline:substring(start: innerOpen + 1, end: mline:length()):indexOf(search: ']', default: -1);
+					if({ relClose >= 0 }, { innerClose: innerOpen + 1 + relClose; });
+				});
+				local Boolean is handledGrouped: false;
+				if({ innerOpen >= 0 && innerClose > innerOpen }, {
+					local Int is symIdx: :findIdentIn(line: mline, name: sym, startAt: innerOpen + 1);
+					if({ symIdx > innerOpen && symIdx < innerClose }, {
+						local Int is afterIdx: symIdx + sym:length();
+						local String is afterSlice: mline:substring(start: afterIdx, end: innerClose);
+						local String is beforeSlice: mline:substring(start: innerOpen + 1, end: symIdx);
+						local Int is commaAfter: afterSlice:indexOf(search: ',', default: -1);
+						if({ commaAfter >= 0 }, {
+							# Remove `sym, ` (keep following item)
+							local Int is delEnd: afterIdx + commaAfter + 1;
+							while({ delEnd < innerClose && rawLine:charAt(index: delEnd, default: '') == ' ' }, {
+								delEnd++;
+							});
+							fixes:push(item: LintFix(
+								ruleId: :id(),
+								title: "Remove unused grouped import '{{sym}}'",
+								safe: true,
+								edits: [TextEdit(startLine: targetLine, startCol: symIdx, endLine: targetLine, endCol: delEnd, newText: '')]
+							));
+							handledGrouped: true;
+						}, {
+							local Int is lastCommaBefore: -1;
+							local Int is bi: beforeSlice:length() - 1;
+							while({ bi >= 0 && lastCommaBefore < 0 }, {
+								if({ beforeSlice:charAt(index: bi, default: '') == ',' }, {
+									lastCommaBefore: bi;
+								});
+								bi--;
+							});
+							if({ lastCommaBefore >= 0 }, {
+								# Remove `, sym` (last item in group)
+								local Int is delStart: innerOpen + 1 + lastCommaBefore;
+								fixes:push(item: LintFix(
+									ruleId: :id(),
+									title: "Remove unused grouped import '{{sym}}'",
+									safe: true,
+									edits: [TextEdit(startLine: targetLine, startCol: delStart, endLine: targetLine, endCol: afterIdx, newText: '')]
+								));
+								handledGrouped: true;
+							});
+						});
+					});
+				});
+
+				# Standalone import line: delete whole line (and trailing comma on previous line if last item)
+				local String is lineKey: targetLine as String;
+				if({ !handledGrouped && !deletedLines:has(key: lineKey) && targetLine < srcLines:length() }, {
+					deletedLines:set(key: lineKey, value: '1');
+					local [TextEdit] is edits: [
+						TextEdit(startLine: targetLine, startCol: 0, endLine: targetLine + 1, endCol: 0, newText: '')
+					];
+					local String is trimmedRaw: rawLine:trim();
+					if({ !trimmedRaw:endsWith(suffix: ',') && targetLine >= 2 }, {
+						local String is prevRaw: srcLines:get(index: targetLine - 2);
+						local Int is prevLen: prevRaw:length();
+						if({ prevRaw:trim():endsWith(suffix: ',') }, {
+							local Int is ci: prevLen - 1;
+							while({ ci >= 0 && prevRaw:charAt(index: ci, default: '') != ',' }, {
+								ci--;
+							});
+							if({ ci >= 0 }, {
+								edits:push(item: TextEdit(startLine: targetLine - 1, startCol: ci, endLine: targetLine - 1, endCol: ci + 1, newText: ''));
+							});
+						});
+					});
+					fixes:push(item: LintFix(
+						ruleId: :id(),
+						title: "Remove unused import '{{sym}}'",
+						safe: true,
+						edits: edits
+					));
+				});
+				});
+			});
+			ii++;
+		});
+		return fixes;
 	}
 
 	local Function is markType(Type is t){

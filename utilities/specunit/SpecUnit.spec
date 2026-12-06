@@ -788,45 +788,35 @@ Class is SpecUnit{
 		});
 	}
 
+	Function of Boolean is isSuiteClassSource(String is content){
+		local Boolean is found: false;
+		content:split(delimiter: "\n"):each(action: local Function(String is segRaw){
+			if({ found }, { return; });
+			local String is trimmed: segRaw:trim();
+			if({ trimmed:startsWith(prefix: 'Class of ') && trimmed:contains(needle: 'SpecUnitTest') }, {
+				found: true;
+			});
+		});
+		return found;
+	}
+
 	## Classifies one candidate: every suite MUST extend the SpecUnitTest
 	## base class and produce a SpecUnit report table. Candidates that do not
 	## extend the base test class are not runnable as suites.
-	## A `#! specunit: negative-suite` file splits into parallel `#! case:` items.
 	Function is enqueueFile(String is relPath){
 		local String is content: fileRead(path: relPath, default: '');
-		local String is kind: '';
+		if(check: { content == '' || !:isSuiteClassSource(content: content) }, then: {
+			return;
+		});
 		local Int is prio: 0;
-		local [String] is expect: [];
 		content:split(delimiter: "\n"):each(action: local Function(String is segRaw){
 			local String is seg: if(check: { segRaw:endsWith(suffix: "\r") }, then: { segRaw:substring(start: 0, end: segRaw:length() - 1); }, else: { segRaw; });
-			if(check: { seg:startsWith(prefix: '#! specunit: ') }, then: {
-				kind: seg:substring(start: 13, end: seg:length()):trim();
-			}, else: {
-				if(check: { seg:startsWith(prefix: '#! priorityPosition: ') }, then: {
-					prio: seg:substring(start: 21, end: seg:length()):trim():parseInt(default: 0);
-				}, else: {
-					if(check: { seg:startsWith(prefix: '#! expect: ') }, then: {
-						expect:push(item: seg:substring(start: 11, end: seg:length()));
-					});
-				});
+			if(check: { seg:startsWith(prefix: '#! priorityPosition: ') }, then: {
+				prio: seg:substring(start: 21, end: seg:length()):trim():parseInt(default: 0);
 			});
 		});
-		if(check: { kind == 'negative-suite' }, then: {
-			:enqueueNegativeSuite(relPath: relPath, content: content, prio: prio);
-			return;
-		});
-		if(check: { (kind == '' || kind == 'suite') && content:contains(needle: 'SpecUnitTest') }, then: {
-			kind: 'suite';
-		}, else: {
-			if(check: { kind == 'suite' }, then: {
-				kind: '';
-			});
-		});
-		if(check: { kind == '' || kind == 'helper' }, then: {
-			return;
-		});
-		local Int is estTests: if(check: { kind == 'suite' }, then: { :estimateTestCount(content: content); }, else: { 1; });
-		SpecTestRegistry:queue:add(item: WorkItem:init(itemPath: relPath, itemKind: kind, itemExpect: expect, source: '', expectedTests: estTests, priorityPosition: prio));
+		local Int is estTests: :estimateTestCount(content: content);
+		SpecTestRegistry:queue:add(item: WorkItem:init(itemPath: relPath, itemKind: 'suite', itemExpect: [], source: '', expectedTests: estTests, priorityPosition: prio));
 	}
 
 	## Splits a `#! specunit: negative-suite` file on `#! case: <name>` headers

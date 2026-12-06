@@ -5,8 +5,12 @@ Class of LintRule is UnnecessarySelfColonRule{
 	replace [String] is namespace: ['base', 'tooling', 'lint', 'rules'];
 
 	replace [[String]] is using: [
+		['base', 'text', TextEdit],
 		['base', 'tooling', 'lint', LintRule],
 		['base', 'tooling', 'lint', LintIssue],
+		['base', 'tooling', 'lint', LintFix],
+		['base', 'tooling', 'lint', SourceMasker],
+		['base', 'compiler', 'ast', ProgramNode],
 		['base', 'compiler', 'ast', ClassInfo],
 		['base', 'compiler', 'ast', Member],
 		['base', 'compiler', 'ast', MemberKind],
@@ -34,6 +38,80 @@ Class of LintRule is UnnecessarySelfColonRule{
 
 	replace Function of Boolean is isWarning(){
 		return false;
+	}
+
+	replace Function of Boolean is canFix(){
+		return true;
+	}
+
+	local Function of Boolean is isIdentChar(String is ch){
+		if({ ch == '' }, { return false; });
+		if({ ch == '_' }, { return true; });
+		if({ ch >= 'a' && ch <= 'z' }, { return true; });
+		if({ ch >= 'A' && ch <= 'Z' }, { return true; });
+		if({ ch >= '0' && ch <= '9' }, { return true; });
+		return false;
+	}
+
+	local Function of String is extractFlaggedName(String is msg){
+		local Int is q1: msg:indexOf(search: "on ':", default: -1);
+		if({ q1 < 0 }, { return ''; });
+		local Int is start: q1 + 5;
+		local Int is endIdx: start;
+		while({ endIdx < msg:length() && :isIdentChar(ch: msg:charAt(index: endIdx, default: '')) }, {
+			endIdx++;
+		});
+		if({ endIdx <= start }, { return ''; });
+		return msg:substring(start: start, end: endIdx);
+	}
+
+	replace Function of [LintFix] is collectFixes(String is source, ProgramNode is program, [LintIssue] is issues){
+		local [LintFix] is fixes: [];
+		local Array of String is srcLines: source:lines();
+		local [String] is maskedLines: [];
+		local SourceMasker is masker: SourceMasker:init();
+		times(count: srcLines:length(), worker: local Function(Int is i){
+			maskedLines:push(item: masker:maskLine(line: srcLines:get(index: i)));
+		});
+
+		local Map of String to String is seen: Map();
+		local Int is ii: 0;
+		while({ ii < issues:length() }, {
+			local LintIssue is iss: issues:get(index: ii);
+			local String is sym: :extractFlaggedName(msg: iss:message);
+			if({ sym != '' && iss:line >= 1 && iss:line <= maskedLines:length() }, {
+				local String is mline: maskedLines:get(index: iss:line - 1);
+				local String is needle: ':' . sym;
+				local Int is searchFrom: 0;
+				while({ searchFrom < mline:length() }, {
+					local String is tail: mline:substring(start: searchFrom, end: mline:length());
+					local Int is relIdx: tail:indexOf(search: needle, default: -1);
+					if({ relIdx < 0 }, {
+						searchFrom: mline:length();
+					}, {
+						local Int is idx: searchFrom + relIdx;
+						local String is prevCh: if({ idx > 0 }, { mline:charAt(index: idx - 1, default: '') }, { '' });
+						local Int is afterPos: idx + needle:length();
+						local String is nextCh: if({ afterPos < mline:length() }, { mline:charAt(index: afterPos, default: '') }, { '' });
+						if({ !:isIdentChar(ch: prevCh) && prevCh != ':' && !:isIdentChar(ch: nextCh) }, {
+							local String is key: "{{iss:line}}:{{idx}}";
+							if({ !seen:has(key: key) }, {
+								seen:set(key: key, value: '1');
+								fixes:push(item: LintFix(
+									ruleId: :id(),
+									title: "Remove redundant ':' on ':{{sym}}'",
+									safe: true,
+									edits: [TextEdit(startLine: iss:line, startCol: idx, endLine: iss:line, endCol: idx + 1, newText: '')]
+								));
+							});
+						});
+						searchFrom: idx + 1;
+					});
+				});
+			});
+			ii++;
+		});
+		return fixes;
 	}
 
 	local Function is collectStmtLocals(Statement is stmt){

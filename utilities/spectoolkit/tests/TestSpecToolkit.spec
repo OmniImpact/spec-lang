@@ -8,7 +8,7 @@ Class of SpecUnitTest, BrowserHost is TestSpecToolkit{
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, as Assert()]],
 		['base', 'tooling', 'unit', [SpecUnitBatchRunner, SpecUnitCaseResult, SpecUnitProtocol, SpecUnitSuiteOutcome, SpecUnitSuiteWork]],
-		['base', 'tooling', 'lint', [LintFileResult, LintIssue, LintReport]],
+		['base', 'tooling', 'lint', [LintFileResult, LintIssue, LintReport, LintRunner]],
 		['base', 'sys', [as File(), as Dir(), as Path()]],
 		['base', 'sys', 'thread', ThreadScope],
 		['base', 'struct', [Array, Map]],
@@ -593,5 +593,39 @@ After example.
 
 		local Array of SpecUnitSuiteWork is found: runner:discoverDefaultDirs(root: 'utilities/spectoolkit');
 		Assert:isTrue(found:length() >= 1);
+	}
+
+	## Verifies LintAnalysisViewModel builds 1-line context before/after fix previews and applies fixes.
+	Function is testLintAnalysisFixPreviewAndApply(){
+		local String is tmpFile: '/tmp/spectoolkit_lint_fix_vm.spec';
+		local String is sample: "Class is FixDemo{\n\tInt is val: 1;\n\tFunction is bump(){\n\t\t:val: :val + 1;\n\t}\n}\n";
+		fileWrite(path: tmpFile, content: sample);
+
+		local LintFileResult is fr: LintRunner():lintFile(path: tmpFile);
+		local LintReport is rep: LintReport(rootDir: '/tmp');
+		rep:files: 1;
+		rep:warnings: fr:warningCount;
+		rep:notices: fr:noticeCount;
+		rep:fileResults:add(item: fr);
+
+		local LintAnalysisViewModel is vm: LintAnalysisViewModel(report: rep);
+		vm:rebuildFiltered(ruleChecked: Array(), fileChecked: Array());
+		Assert:isTrue(vm:tableRows:length() >= 1);
+
+		local Int is lineNum: vm:selectRow(idx: 0);
+		Assert:areEqualInt(4, lineNum);
+		Assert:isTrue(vm:hasActiveFix());
+		local String is beforeText: vm:fixBeforeText:current();
+		local String is afterText: vm:fixAfterText:current();
+		# 1 line above (Function is bump(){) and 1 line below (})
+		Assert:isTrue(beforeText:sContains(needle: "Function is bump(){"));
+		Assert:isTrue(beforeText:sContains(needle: ":val: :val + 1;"));
+		Assert:isTrue(beforeText:sContains(needle: "\t}"));
+		Assert:isTrue(afterText:sContains(needle: "Function is bump(){"));
+		Assert:isTrue(afterText:sContains(needle: "\t\tval: :val + 1;"));
+
+		Assert:isTrue(vm:applySelectedFix());
+		local String is diskText: fileRead(path: tmpFile, default: '');
+		Assert:isTrue(diskText:sContains(needle: "\t\tval: :val + 1;"));
 	}
 }

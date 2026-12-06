@@ -6,6 +6,7 @@ Class is LintRule{
 
 	replace [[String]] is using: [
 		['base', 'tooling', 'lint', LintIssue],
+		['base', 'tooling', 'lint', LintFix],
 		['base', 'compiler', 'ast', ProgramNode],
 		['base', 'compiler', 'ast', ClassInfo],
 		['base', 'compiler', 'ast', Member],
@@ -55,6 +56,16 @@ Class is LintRule{
 	## Whether this rule emits warnings (true) or informational notices (false).
 	Function of Boolean is isWarning(){
 		return true;
+	}
+
+	## Whether this rule can generate automatic fixes.
+	Function of Boolean is canFix(){
+		return false;
+	}
+
+	## Generates concrete [LintFix]es for issues detected in [source]/[program].
+	Function of [LintFix] is collectFixes(String is source, ProgramNode is program, [LintIssue] is issues){
+		return [];
 	}
 
 	## Inspects raw source code text. Override to enforce formatting/indentation.

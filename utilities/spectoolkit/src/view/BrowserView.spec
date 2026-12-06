@@ -10,11 +10,11 @@ Class of SuitView, BrowserHost is BrowserView{
 		['base', 'sys', 'thread', ThreadScope],
 		['base', 'struct', Array],
 		['base', 'signal', BoolEmitter],
-		['base', 'fabric', ThemePreset],
+		['base', 'fabric', [Color, ThemePreset]],
 		['base', 'suit', [SuitApp, Theme]],
 		['base', 'stitch', SuitView],
 		['base', 'scrap', [Dialog, TabEdge]],
-		['base', 'wardrobe', [TreeView, TreeNode]],
+		['base', 'wardrobe', [TableView, TreeView, TreeNode]],
 		['base', 'wardrobe', 'file', FileDialog],
 		['spectoolkit', 'util', [BrowserIcons, BrowserStrings]],
 		['spectoolkit', 'model', [DocTabState, SearchHit]],
@@ -266,6 +266,22 @@ Class of SuitView, BrowserHost is BrowserView{
 			heightPt: 6.0,
 			visible: :vm:lintingActive
 		);
+		local TableView is lintBreakdownTable: TableView(
+			columns: Array([BrowserStrings:LINT_BREAKDOWN_COL_TYPE, BrowserStrings:LINT_BREAKDOWN_COL_COUNT]),
+			colWidthsPt: Array([110.0, 64.0]),
+			rows: :vm:lintBreakdownRows,
+			flexCol: 0,
+			maxCellLines: 1,
+			sortable: false,
+			emptyText: '',
+			minWidthPt: 0.0,
+			heightPt: 0.0
+		);
+		local Panel is lintBreakdownWrap: Panel(
+			child: lintBreakdownTable,
+			paddingPt: 0.0,
+			visible: :vm:hasLintReport
+		);
 		local Button is openLintBtn: Button(
 			label: BrowserStrings:LINT_OPEN_ANALYSIS,
 			compact: true,
@@ -280,6 +296,7 @@ Class of SuitView, BrowserHost is BrowserView{
 					Label(text: BrowserStrings:LINT_SECTION_TITLE, bold: true) as Node,
 					Label(text: :vm:lintSummary, muted: true, wrap: true) as Node,
 					lintProgress as Node,
+					lintBreakdownWrap as Node,
 					openLintBtn as Node
 				])
 			),
@@ -323,6 +340,41 @@ Class of SuitView, BrowserHost is BrowserView{
 			useBackgroundSurface: true,
 			contentPaddingPt: 4.0
 		);
+
+		:vm:onLintBreakdownChange: local Function(){
+			lintBreakdownTable:setRows(next: :vm:lintBreakdownRows);
+			if({ :vm:lintBreakdownRows:length() >= 4 }, {
+				lintBreakdownTable:setCellTextTintKind(row: 0, col: 1, tintKind: if({ :vm:lintReport:warnings > 0 }, { -1 }, { 1 }));
+				lintBreakdownTable:setCellTextTintKind(row: 1, col: 1, tintKind: if({ :vm:lintReport:notices > 0 }, { 2 }, { 1 }));
+				lintBreakdownTable:setCellTextTintKind(row: 2, col: 1, tintKind: 3);
+				lintBreakdownTable:setCellTextTintKind(row: 3, col: 1, tintKind: 0);
+			});
+			lintBreakdownTable:markLayoutDirty();
+
+			local Int is dotArgb: 0;
+			if({ :vm:hasLintReport:current() }, {
+				local Theme is th: leftTabs:activeTheme;
+				local Boolean is isDarkBg: th:foreground:background:fill:baseColorA():luminance() > 0.5;
+				if({ :vm:lintReport:broken > 0 }, {
+					local Color is c: th:tints:alert:baseColorA();
+					local Color is adj: if({ isDarkBg }, { c:saturate(amount: 0.45):lighten(amount: 0.32) }, { c:saturate(amount: 0.45):darken(amount: 0.48) });
+					dotArgb: adj:toArgb();
+				}, {
+					if({ :vm:lintReport:warnings > 0 }, {
+						local Color is c: th:tints:negative:baseColorA();
+						local Color is adj: if({ isDarkBg }, { c:saturate(amount: 0.45):lighten(amount: 0.32) }, { c:saturate(amount: 0.45):darken(amount: 0.48) });
+						dotArgb: adj:toArgb();
+					}, {
+						if({ :vm:lintReport:notices > 0 }, {
+							local Color is c: th:tints:neutral:baseColorA();
+							local Color is adj: if({ isDarkBg }, { c:saturate(amount: 0.45):lighten(amount: 0.32) }, { c:saturate(amount: 0.45):darken(amount: 0.48) });
+							dotArgb: adj:toArgb();
+						});
+					});
+				});
+			});
+			leftTabs:setTabDot(idx: 1, argbColor: dotArgb);
+		};
 
 		local GridFlexH is midSplit: GridFlexH(
 			panels: Array([

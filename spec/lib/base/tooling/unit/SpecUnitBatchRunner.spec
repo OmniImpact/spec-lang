@@ -230,42 +230,32 @@ Class is SpecUnitBatchRunner{
 		});
 	}
 
+	local Function of Boolean is isSuiteClassSource(String is content){
+		local Boolean is found: false;
+		content:split(delimiter: "\n"):each(action: local Function(String is segRaw){
+			if({ found }, { return; });
+			local String is trimmed: segRaw:trim();
+			if({ trimmed:startsWith(prefix: 'Class of ') && trimmed:contains(needle: 'SpecUnitTest') }, {
+				found: true;
+			});
+		});
+		return found;
+	}
+
 	local Function is enqueueFile(Array of SpecUnitSuiteWork is out, String is root, String is relPath){
 		local String is absPath: resolveItemPath(root: root, relOrAbs: relPath);
 		local String is content: fileRead(path: absPath, default: '');
-		if({ content == '' }, { return; });
-		local String is kind: '';
+		if({ content == '' || !isSuiteClassSource(content: content) }, { return; });
 		local Int is prio: 0;
-		local [String] is expect: [];
-		local Int is specunitLen: SpecUnitProtocol:DIRECTIVE_SPECUNIT:length();
 		local Int is prioLen: SpecUnitProtocol:DIRECTIVE_PRIORITY:length();
-		local Int is expectLen: SpecUnitProtocol:DIRECTIVE_EXPECT:length();
 		content:split(delimiter: "\n"):each(action: local Function(String is segRaw){
 			local String is seg: if({ segRaw:endsWith(suffix: "\r") }, { segRaw:substring(start: 0, end: segRaw:length() - 1) }, { segRaw });
-			if({ seg:startsWith(prefix: SpecUnitProtocol:DIRECTIVE_SPECUNIT) }, {
-				kind: seg:substring(start: specunitLen, end: seg:length()):trim();
-			}, {
-				if({ seg:startsWith(prefix: SpecUnitProtocol:DIRECTIVE_PRIORITY) }, {
-					prio: seg:substring(start: prioLen, end: seg:length()):trim():parseInt(default: 0);
-				}, {
-					if({ seg:startsWith(prefix: SpecUnitProtocol:DIRECTIVE_EXPECT) }, {
-						expect:push(item: seg:substring(start: expectLen, end: seg:length()));
-					});
-				});
+			if({ seg:startsWith(prefix: SpecUnitProtocol:DIRECTIVE_PRIORITY) }, {
+				prio: seg:substring(start: prioLen, end: seg:length()):trim():parseInt(default: 0);
 			});
 		});
-		if({ kind == SpecUnitProtocol:KIND_NEGATIVE_SUITE }, {
-			enqueueNegativeSuite(out: out, relPath: relPath, content: content, prio: prio);
-			return;
-		});
-		if({ (kind == '' || kind == SpecUnitProtocol:KIND_SUITE) && content:contains(needle: 'SpecUnitTest') }, {
-			kind: SpecUnitProtocol:KIND_SUITE;
-		}, {
-			if({ kind == SpecUnitProtocol:KIND_SUITE }, { kind: ''; });
-		});
-		if({ kind == '' || kind == SpecUnitProtocol:KIND_HELPER }, { return; });
-		local Int is estTests: if({ kind == SpecUnitProtocol:KIND_SUITE }, { estimateTestCount(content: content) }, { 1 });
-		out:add(item: SpecUnitSuiteWork(path: relPath, kind: kind, expect: expect, inlineSource: '', expectedTests: estTests, priorityPosition: prio));
+		local Int is estTests: estimateTestCount(content: content);
+		out:add(item: SpecUnitSuiteWork(path: relPath, kind: SpecUnitProtocol:KIND_SUITE, expect: [], inlineSource: '', expectedTests: estTests, priorityPosition: prio));
 	}
 
 	local Function is enqueueTree(Array of SpecUnitSuiteWork is out, String is root, String is absDir, String is relDir){

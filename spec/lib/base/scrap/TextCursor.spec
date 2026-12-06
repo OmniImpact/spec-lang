@@ -40,17 +40,20 @@ Class of Node is TextCursor{
 	## Advances cursor blink state at [nowMs] while [active] is true.
 	Function of Boolean is stepBlink(Int is nowMs, Boolean is active){
 		if({ !active }, {
+			local Boolean is wasVis: :alphaByte > 0;
 			:blinkMs: 0;
 			:visibleBlink: false;
 			:alphaByte: 0;
-			return false;
+			return wasVis;
 		});
 		if({ :blinkMs == 0 }, {
+			local Boolean is changed: :alphaByte != 255;
 			:blinkMs: nowMs;
 			:visibleBlink: true;
 			:alphaByte: 255;
-			return true;
+			return changed;
 		});
+		local Int is prevAlpha: :alphaByte;
 		local Int is cycleMs: if({ :blinkIntervalMs > 0 }, { :blinkIntervalMs * 2 }, { 1000 });
 		local Int is fadeMs: (cycleMs * 12) / 100;
 		if({ fadeMs < 1 }, { fadeMs: 1; });
@@ -74,7 +77,7 @@ Class of Node is TextCursor{
 		if({ nextAlpha > 255 }, { nextAlpha: 255; });
 		:alphaByte: nextAlpha;
 		:visibleBlink: nextAlpha > 0;
-		return true;
+		return nextAlpha != prevAlpha;
 	}
 
 	## Pixel width of the cursor stroke from [theme:cursor] and [scaleFactor].
@@ -92,7 +95,10 @@ Class of Node is TextCursor{
 	Function is paintAt(DrawContext is ctx, Int is x, Int is y, Int is h, Theme is theme, Float is scaleFactor){
 		local StrokeStyle is st: theme:cursor:style;
 		if({ :alphaByte <= 0 || h <= 0 || st == StrokeStyle:NONE }, { return; });
+		local Float is pt: if({ theme:cursor:isWidthSet() }, { theme:cursor:getWidthPt() }, { 1.0 });
+		local Float is tF: pt * scaleFactor;
 		local Int is w: :widthPx(theme: theme, scaleFactor: scaleFactor);
+		if({ tF > (w as Float) }, { w: (tF as Int) + 1; });
 		local Color is baseCol: if({ theme:cursor:isColorSet() }, {
 			theme:cursor:getLineColor()
 		}, {
@@ -103,7 +109,7 @@ Class of Node is TextCursor{
 			local Color is sc: theme:cursor:getSecondaryColor();
 			sc:withAlphaByte(a: (sc:alpha() * :alphaByte) / 255):toArgb()
 		}, { 0 });
-		ctx:drawDivider(x: x, y: y, w: w, h: h, color: col, thickness: w, style: st, secondaryColor: secCol);
+		ctx:drawDivider(x: x, y: y, w: w, h: h, color: col, thickness: w, style: st, thicknessF: tF, secondaryColor: secCol);
 	}
 
 	## Measures the desired size of this node within [c].

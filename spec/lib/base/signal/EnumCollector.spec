@@ -13,7 +13,7 @@ Class of Collector is EnumCollector of T{
 	## Initializes a new [EnumCollector] instance with [onEmit].
 	replace Function is init(Function is onEmit){
 		:active: true;
-		:cb: onEmit;
+		cb: onEmit;
 	}
 
 	## Handles the signal callback with [value].

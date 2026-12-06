@@ -1,7 +1,11 @@
-#! specunit: negative-suite
+Class of SpecUnitTest is TestNegativeReceivers{
+	replace [[String]] is using: [
+		['specunit', [SpecUnitTest, as Assert()]]
+	];
 
-#! case: testOwnNameReceiverInsideClass
-#! expect: through the class name inside 'N1SelfRead' itself; use :
+	Function is testOwnNameReceiverInsideClass(){
+		Assert:compilerRejects(
+			source: '''
 Class is N1SelfRead{
 	local Int is count: 5;
 	Function of Int is bump(){ return :count + 1; }
@@ -9,17 +13,27 @@ Class is N1SelfRead{
 		local Int is v: N1SelfRead:bump();
 	}
 }
+''',
+			expect: "through the class name inside 'N1SelfRead' itself; use :"
+		);
+	}
 
-#! case: testUndefinedBareCall
-#! expect: Undefined function 'nope' on class 'N2UndefinedBare'
+	Function is testUndefinedBareCall(){
+		Assert:compilerRejects(
+			source: '''
 Class is N2UndefinedBare{
 	replace Function is init(Map of String to String is args){
 		nope();
 	}
 }
+''',
+			expect: "Undefined function 'nope' on class 'N2UndefinedBare'"
+		);
+	}
 
-#! case: testAmbiguousBareCollision
-#! expect: provided by the enclosing class and Math; qualify the call
+	Function is testAmbiguousBareCollision(){
+		Assert:compilerRejects(
+			source: '''
 Class is N3Collision{
 	replace [[String]] is using: [
 		['base', 'math', as Math()]
@@ -29,18 +43,28 @@ Class is N3Collision{
 		round();
 	}
 }
+''',
+			expect: 'provided by the enclosing class and Math; qualify the call'
+		);
+	}
 
-#! case: testInitOnInstanceReceiver
-#! expect: 'init' is construct-only
+	Function is testInitOnInstanceReceiver(){
+		Assert:compilerRejects(
+			source: '''
 Class is N10InitOnInstance{
 	replace Function is init(Map of String to String is args){
 		local N10InitOnInstance is again: N10InitOnInstance:init();
 		again:init();
 	}
 }
+''',
+			expect: "'init' is construct-only"
+		);
+	}
 
-#! case: testFieldThroughClassPrefix
-#! expect: Fields are not reachable through the class-name prefix
+	Function is testFieldThroughClassPrefix(){
+		Assert:compilerRejects(
+			source: '''
 Class is Target{
 	Int is n: 5;
 }
@@ -49,9 +73,14 @@ Class is N11PrefixField{
 		local Int is x: Target:n;
 	}
 }
+''',
+			expect: 'Fields are not reachable through the class-name prefix'
+		);
+	}
 
-#! case: testColonReceiverExcludesMergedScope
-#! expect: Undefined function 'round' on class 'N12NoMergedOnColon'
+	Function is testColonReceiverExcludesMergedScope(){
+		Assert:compilerRejects(
+			source: '''
 Class is N12NoMergedOnColon{
 	replace [[String]] is using: [
 		['base', 'math', as Math()]
@@ -60,11 +89,21 @@ Class is N12NoMergedOnColon{
 		local Int is x: :round(value: 1.5);
 	}
 }
+''',
+			expect: "Undefined function 'round' on class 'N12NoMergedOnColon'"
+		);
+	}
 
-#! case: testMagicSelfRemoved
-#! expect: Undefined identifier 'self'
+	Function is testMagicSelfRemoved(){
+		Assert:compilerRejects(
+			source: '''
 Class is N13NoMagicSelf{
 	replace Function is init(Map of String to String is args){
 		local N13NoMagicSelf is x: self;
+	}
+}
+''',
+			expect: "Undefined identifier 'self'"
+		);
 	}
 }

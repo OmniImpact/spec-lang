@@ -21,7 +21,8 @@ Class of ScrollView is ScrollView{
 		Boolean | BoolEmitter is showJumpButtons: true,
 		Float | FloatEmitter is stepPt: -1.0,
 		Int | IntEmitter is stepPx: -1,
-		Boolean | BoolEmitter is visible: true
+		Boolean | BoolEmitter is visible: true,
+		Function is onScroll: local Function(Int is _sx, Int is _sy){}
 	){
 		(
 			child,
@@ -34,5 +35,6 @@ Class of ScrollView is ScrollView{
 			StitchBind:int(prop: stepPx, onUpdate: local Function(Int is v){ :stepPx: v; invalidate(); })
 		);
 		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
+		:setOnScroll(action: onScroll);
 	}
 }

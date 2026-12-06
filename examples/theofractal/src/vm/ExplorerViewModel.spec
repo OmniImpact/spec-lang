@@ -18,6 +18,7 @@ Class is ExplorerViewModel{
 	Boolean is paletteRotate: false;
 	Float is paletteOffset: 0.0;
 	Int is rotateStartMs: 0;
+	Int is lastPaletteTickMs: 0;
 	FractalViewport is viewport: FractalViewport();
 	FractalRenderer is renderer: FractalRenderer();
 
@@ -73,7 +74,9 @@ Class is ExplorerViewModel{
 		if({ paletteRotate == enabled }, { return; });
 		paletteRotate: enabled;
 		if({ enabled }, {
-			rotateStartMs: monotonicMs() - toInt(value: paletteOffset * 6000.0);
+			local Int is nowMs: monotonicMs();
+			rotateStartMs: nowMs - toInt(value: paletteOffset * 6000.0);
+			lastPaletteTickMs: 0;
 		});
 		paletteDirty: true;
 		onRenderChanged();
@@ -81,7 +84,10 @@ Class is ExplorerViewModel{
 
 	Function of Boolean is tickPalette(){
 		if({ !paletteRotate || !hasFractal() }, { return false; });
-		local Int is elapsed: (monotonicMs() - rotateStartMs) % 6000;
+		local Int is nowMs: monotonicMs();
+		if({ lastPaletteTickMs > 0 && (nowMs - lastPaletteTickMs) < 40 }, { return false; });
+		lastPaletteTickMs: nowMs;
+		local Int is elapsed: (nowMs - rotateStartMs) % 6000;
 		if({ elapsed < 0 }, { elapsed: elapsed + 6000; });
 		paletteOffset: toFloat(value: elapsed) / 6000.0;
 		paletteDirty: true;

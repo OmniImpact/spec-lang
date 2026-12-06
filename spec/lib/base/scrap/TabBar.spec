@@ -18,6 +18,7 @@ Class of Node is TabBar{
 	held String is ICON_CLOSE_SVG: "<svg viewBox=\"0 0 16 16\"><path d=\"M4.5 4.5L11.5 11.5M11.5 4.5L4.5 11.5\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"1.7\" stroke-linecap=\"round\"/></svg>";
 
 	Array of String is tabs: Array();
+	Array of Int is tabDotColors: Array();
 	Int is selectedIndex: 0;
 	Int is hoverIndex: -1;
 	Axis is axis: Axis:HORIZONTAL;
@@ -91,6 +92,16 @@ Class of Node is TabBar{
 		if({ idx < 0 || idx >= :tabs:length() }, { return false; });
 		if({ idx >= :tabEnabled:length() }, { return true; });
 		return :tabEnabled:get(index: idx, default: true);
+	}
+
+	## Sets an optional status dot ARGB color for tab [idx] (`0` clears the dot).
+	Function is setTabDot(Int is idx, Int is argbColor){
+		if({ idx < 0 || idx >= :tabs:length() }, { return; });
+		while({ :tabDotColors:length() < :tabs:length() }, {
+			:tabDotColors:add(item: 0);
+		});
+		:tabDotColors:set(index: idx, item: argbColor);
+		:invalidate();
 	}
 
 	## Sets tab enabled using [idx], [enabled].
@@ -168,10 +179,20 @@ Class of Node is TabBar{
 		return Rect(x: cx, y: cy, width: cs, height: cs);
 	}
 
-	local Function of Int is tabWidthPx(String is label){
+	local Function of Int is dotReservePx(Int is idx, Int is ph){
+		if({ idx < 0 || idx >= :tabDotColors:length() }, { return 0; });
+		if({ :tabDotColors:get(index: idx, default: 0) == 0 }, { return 0; });
+		local Int is dotSz: (ph * 45) / 100;
+		if({ dotSz < 6 }, { dotSz: 6; });
+		local Int is gap: ph / 3;
+		if({ gap < 4 }, { gap: 4; });
+		return gap + dotSz;
+	}
+
+	local Function of Int is tabWidthPx(String is label, Int is idx: -1){
 		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
 		local Int is ph: :px(pt: :activeTheme:sizes:baseTextPt * uiSf);
-		return DrawContext:measureWidth(text: label, pixelHeight: ph, bold: true) + (:tabPadXPx() * 2) + :gripReservePx() + :closeReservePx();
+		return DrawContext:measureWidth(text: label, pixelHeight: ph, bold: true) + (:tabPadXPx() * 2) + :gripReservePx() + :closeReservePx() + :dotReservePx(idx: idx, ph: ph);
 	}
 
 	local Function of Int is groovePadPx(){
@@ -211,7 +232,7 @@ Class of Node is TabBar{
 		local Int is maxCross: 0;
 		local Int is i: 0;
 		while({ i < :tabs:length() }, {
-			local Int is tw: :tabWidthPx(label: :tabs:get(index: i, default: ''));
+			local Int is tw: :tabWidthPx(label: :tabs:get(index: i, default: ''), idx: i);
 			if({ :axis == Axis:HORIZONTAL }, {
 				totalMain: totalMain + tw;
 				if({ th > maxCross }, { maxCross: th; });
@@ -232,7 +253,7 @@ Class of Node is TabBar{
 		local Int is i: 0;
 		while({ i < :tabs:length() }, {
 			local String is lbl: :tabs:get(index: i, default: '');
-			local Int is tw: :tabWidthPx(label: lbl);
+			local Int is tw: :tabWidthPx(label: lbl, idx: i);
 			:tabRects:add(item: Rect(x: startX + cursor - :scrollOffset, y: y, width: tw, height: rH));
 			cursor: cursor + tw + gap;
 			i: i + 1;
@@ -253,10 +274,10 @@ Class of Node is TabBar{
 		local Int is cursor: 0;
 		local Int is i: 0;
 		while({ i < idx }, {
-			cursor: cursor + :tabWidthPx(label: :tabs:get(index: i, default: ''));
+			cursor: cursor + :tabWidthPx(label: :tabs:get(index: i, default: ''), idx: i);
 			i: i + 1;
 		});
-		local Int is tw: :tabWidthPx(label: :tabs:get(index: idx, default: ''));
+		local Int is tw: :tabWidthPx(label: :tabs:get(index: idx, default: ''), idx: idx);
 		local Int is tabStart: cursor;
 		local Int is tabEnd: cursor + tw;
 		if({ tabStart - :scrollOffset < 0 }, {
@@ -285,7 +306,7 @@ Class of Node is TabBar{
 			local Int is totalW: 0;
 			local Int is i: 0;
 			while({ i < :tabs:length() }, {
-				totalW: totalW + :tabWidthPx(label: :tabs:get(index: i, default: ''));
+				totalW: totalW + :tabWidthPx(label: :tabs:get(index: i, default: ''), idx: i);
 				i: i + 1;
 			});
 			local Int is availW: bounds:width - (padL + padR);
@@ -336,7 +357,7 @@ Class of Node is TabBar{
 		local Int is i: 0;
 		while({ i < :tabs:length() }, {
 			local String is lbl: :tabs:get(index: i, default: '');
-			local Int is tw: :tabWidthPx(label: lbl);
+			local Int is tw: :tabWidthPx(label: lbl, idx: i);
 			local Int is rW: bounds:width - (padL + padR);
 			if({ rW < tw }, { rW: tw; });
 			:tabRects:add(item: Rect(x: bounds:x + padL, y: bounds:y + padT + cursor, width: rW, height: th));
@@ -703,14 +724,29 @@ Class of Node is TabBar{
 				local Int is tw: DrawContext:measureWidth(text: lbl, pixelHeight: ph, bold: isSel);
 				local Int is textAreaX: tr:x + gripOff;
 				local Int is textAreaW: tr:width - gripOff - :closeReservePx();
+				local Int is dotCol: if({ i < :tabDotColors:length() }, { :tabDotColors:get(index: i, default: 0) }, { 0 });
+				local Int is dotGap: if({ dotCol != 0 }, { if({ ph / 3 < 4 }, { 4 }, { ph / 3 }) }, { 0 });
+				local Int is dotSz: if({ dotCol != 0 }, { if({ (ph * 45) / 100 < 6 }, { 6 }, { (ph * 45) / 100 }) }, { 0 });
+				local Int is totalLblW: tw + dotGap + dotSz;
+				local Int is lblX: textAreaX + ((textAreaW - totalLblW) / 2);
 				ctx:drawText(
-					x: textAreaX + ((textAreaW - tw) / 2),
+					x: lblX,
 					y: tr:y + ((tr:height - thText) / 2),
 					text: lbl,
 					color: if({ isSel }, { fg }, { muted }),
 					pixelHeight: ph,
 					bold: isSel
 				);
+				if({ dotCol != 0 }, {
+					ctx:fillRoundRect(
+						x: lblX + tw + dotGap,
+						y: tr:y + ((tr:height - dotSz) / 2),
+						w: dotSz,
+						h: dotSz,
+						radius: dotSz / 2,
+						color: dotCol
+					);
+				});
 				if({ :closable }, {
 					local Rect is cr: :closeBtnRectForTab(tr: tr);
 					local Boolean is cHov: isEn && i == :hoverCloseIndex;

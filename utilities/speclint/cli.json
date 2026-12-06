@@ -25,6 +25,32 @@
       "description": "Run import-resolution audit on -i <file.spec>"
     },
     {
+      "short": "f",
+      "long": "fix",
+      "type": "bool",
+      "description": "Interactively apply automatic fixes for fixable rules"
+    },
+    {
+      "short": "y",
+      "long": "yes",
+      "type": "bool",
+      "description": "Auto-accept all fixes without prompting (use with --fix)"
+    },
+    {
+      "short": "r",
+      "long": "rule",
+      "type": "string",
+      "arg": "rule-id",
+      "description": "Filter fixes to a single rule id (e.g. unnecessary-self-colon)"
+    },
+    {
+      "short": "p",
+      "long": "patch",
+      "type": "string",
+      "arg": "file.patch",
+      "description": "Write unified diff patch to <file.patch> without editing files"
+    },
+    {
       "short": "h",
       "long": "help",
       "type": "bool",

@@ -26,11 +26,12 @@ Class is SpecLint{
 		['base', 'compiler', 'ast', ProgramNode],
 		['base', 'compiler', 'loader', Loader],
 		['base', 'struct', Array],
-		['base', 'tooling', 'lint', [Linter, LintIssue, LintFileResult, LintReport, LintRunner]],
+		['base', 'tooling', 'lint', [Linter, LintIssue, LintFileResult, LintFixFileResult, LintReport, LintRunner]],
 		['base', 'cli', Cli],
 		['base', 'cleo', [Cleo, CleoSection, CleoColor, TitlePlacement]],
 		['base', 'cleo', as CleoColor()],
 		['base', 'sys', as Output()],
+		['base', 'sys', as Input()],
 		['base', 'sys', as Stderr()],
 		['base', 'sys', as Process()],
 		['base', 'sys', as Dir()],
@@ -55,6 +56,10 @@ Class is SpecLint{
 			});
 		});
 		local Boolean is auditMode: cli:getBool(name: 'audit');
+		local Boolean is fixMode: cli:getBool(name: 'fix');
+		local Boolean is autoYes: cli:getBool(name: 'yes');
+		local String is ruleFilter: cli:getString(name: 'rule');
+		local String is patchOutPath: cli:getString(name: 'patch');
 
 		if({ auditMode }, {
 			if({ inputPath == '' }, {
@@ -70,6 +75,37 @@ Class is SpecLint{
 		});
 
 		local LintRunner is runner: LintRunner();
+
+		if({ fixMode || patchOutPath != '' }, {
+			local Array of String is targetDirs: Array();
+			if({ inputPath == '' }, {
+				local Array of String is segs: dirsRaw:split(delimiter: "\n");
+				local Int is si: 0;
+				while({ si < segs:length() }, {
+					local Array of String is parts: segs:get(index: si):split(delimiter: ',');
+					local Int is pi: 0;
+					while({ pi < parts:length() }, {
+						local String is d: parts:get(index: pi):trim();
+						if({ d != '' }, { targetDirs:add(item: d); });
+						pi: pi + 1;
+					});
+					si: si + 1;
+				});
+				if({ targetDirs:length() == 0 }, {
+					Stderr:line('Usage: speclint --fix [-y] [-r <rule-id>] [-p <file.patch>] (-i <file.spec> | -t <dir>)');
+					Process:exit(status: 2);
+				});
+			});
+			runFixOrPatch(
+				runner: runner,
+				inputPath: inputPath,
+				dirs: targetDirs,
+				ruleFilter: ruleFilter,
+				patchOutPath: patchOutPath,
+				interactive: !autoYes && patchOutPath == ''
+			);
+			Process:exit(status: 0);
+		});
 
 		if({ inputPath != '' }, {
 			if({ !fileExists(path: inputPath) }, {
@@ -213,5 +249,88 @@ Class is SpecLint{
 		local Linter is auditor: Linter();
 		local [LintIssue] is auditIssues: auditor:auditProgram(program: program);
 		auditor:auditReport(filePath: path, issues: auditIssues);
+	}
+
+	Function is runFixOrPatch(
+		LintRunner is runner,
+		String is inputPath,
+		Array of String is dirs,
+		String is ruleFilter,
+		String is patchOutPath,
+		Boolean is interactive
+	){
+		local [LintFixFileResult] is results: [];
+		if({ inputPath != '' }, {
+			if({ !fileExists(path: inputPath) }, {
+				Stderr:line("Error: Source file not found: {{inputPath}}");
+				Process:exit(status: 1);
+			});
+			local LintFixFileResult is single: runner:planFixesForFile(path: inputPath, ruleFilter: ruleFilter);
+			if({ single:broken }, {
+				Stderr:line('Errors encountered during linting:');
+				Process:exit(status: 1);
+			});
+			if({ single:hasChanges() }, {
+				results:push(item: single);
+			});
+		}, {
+			results: runner:planFixesForDirectories(dirs: dirs, ruleFilter: ruleFilter);
+		});
+
+		if({ results:length() == 0 }, {
+			Output:line('No fixable lint issues found.');
+			return;
+		});
+
+		if({ patchOutPath != '' }, {
+			local String is fullPatch: '';
+			local Int is ri: 0;
+			while({ ri < results:length() }, {
+				fullPatch: fullPatch . results:get(index: ri):patch:toUnifiedString();
+				ri++;
+			});
+			fileWrite(path: patchOutPath, content: fullPatch);
+			Output:line("Wrote unified patch for {{results:length()}} file(s) to {{patchOutPath}}.");
+			return;
+		});
+
+		local Boolean is applyAll: !interactive;
+		local Boolean is quitRequested: false;
+		local Int is appliedFiles: 0;
+		local Int is appliedFixes: 0;
+		local Int is ri: 0;
+		while({ !quitRequested && ri < results:length() }, {
+			local LintFixFileResult is res: results:get(index: ri);
+			local Boolean is accept: applyAll;
+			if({ !accept }, {
+				Output:line('');
+				Output:line(res:patch:toColoredString());
+				Output:line("[{{ri + 1}}/{{results:length()}}] {{res:path}} ({{res:appliedFixes:length()}} fix(es))");
+				Output:consOut(text: 'Apply changes? [y]es / [n]o / [a]ll / [q]uit: ');
+				local String is answer: '';
+				Input:readLine(onLine: local Function(String is line){
+					answer: line:trim():toLower();
+				});
+				if({ answer == 'q' || answer == 'quit' }, {
+					quitRequested: true;
+				}, {
+					if({ answer == 'a' || answer == 'all' }, {
+						applyAll: true;
+						accept: true;
+					}, {
+						if({ answer == 'y' || answer == 'yes' }, {
+							accept: true;
+						});
+					});
+				});
+			});
+			if({ accept }, {
+				fileWrite(path: res:path, content: res:updatedSource);
+				appliedFiles++;
+				appliedFixes: appliedFixes + res:appliedFixes:length();
+			});
+			ri++;
+		});
+		Output:line("Applied {{appliedFixes}} fix(es) across {{appliedFiles}} file(s).");
 	}
 }

@@ -42,7 +42,8 @@ Class of TextView is CodeEditorView{
 		Function is onClipboardWrite: local Function(String is _text){},
 		Function of String is onClipboardRead: local Function of String(){ '' },
 		Float is padPt: 0.0,
-		Float is lineGapPt: 0.0
+		Float is lineGapPt: 0.0,
+		Float is lineHeightMultiplier: 1.0
 	){
 		:initTextView(
 			text: text,
@@ -59,7 +60,8 @@ Class of TextView is CodeEditorView{
 			onClipboardWrite: onClipboardWrite,
 			onClipboardRead: onClipboardRead,
 			padPt: padPt,
-			lineGapPt: lineGapPt
+			lineGapPt: lineGapPt,
+			lineHeightMultiplier: lineHeightMultiplier
 		);
 		:filePath: filePath;
 		:language: language;

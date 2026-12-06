@@ -21,6 +21,8 @@ Class is Linter{
 		['base', 'sys', as Loops()],
 		['base', 'sys', as Output()],
 		['base', 'tooling', 'lint', LintIssue],
+		['base', 'tooling', 'lint', LintFix],
+		['base', 'tooling', 'lint', [LintFixFileResult, FixApplier, as FixApplier()]],
 		['base', 'tooling', 'lint', LintRule],
 		['base', 'tooling', 'lint', SourceMasker],
 		['base', 'tooling', 'lint', 'rules'],
@@ -177,6 +179,34 @@ Class is Linter{
 		});
 
 		return issues;
+	}
+
+	## Collects structured [LintFix]es from all fixable rules (optionally filtered by [ruleFilter]).
+	Function of [LintFix] is collectFixes(String is source, ProgramNode is program, String is ruleFilter: ''){
+		local [LintFix] is fixes: [];
+		times(count: :rules:length(), worker: local Function(Int is ri){
+			local LintRule is rule: :rules:get(index: ri);
+			if({ !rule:canFix() }, { return; });
+			if({ ruleFilter != '' && rule:id() != ruleFilter }, { return; });
+			local [LintIssue] is ruleIssues: [];
+			rule:checkSource(source: source, issues: ruleIssues);
+			rule:checkProgram(program: program, issues: ruleIssues);
+			if({ ruleIssues:length() > 0 }, {
+				local [LintFix] is produced: rule:collectFixes(source: source, program: program, issues: ruleIssues);
+				times(count: produced:length(), worker: local Function(Int is fi){
+					local LintFix is f: produced:get(index: fi);
+					if({ f:ruleId == '' }, { f:ruleId: rule:id(); });
+					fixes:push(item: f);
+				});
+			});
+		});
+		return fixes;
+	}
+
+	## Computes non-overlapping fixes and a unified [Patch] for [source].
+	Function of LintFixFileResult is fixSource(String is path, String is source, ProgramNode is program, String is ruleFilter: ''){
+		local [LintFix] is fixes: :collectFixes(source: source, program: program, ruleFilter: ruleFilter);
+		return FixApplier():applyFixes(path: path, source: source, fixes: fixes);
 	}
 
 	## Counts the total number of warnings in an issues list.

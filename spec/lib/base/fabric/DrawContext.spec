@@ -8,7 +8,7 @@ Class is DrawContext{
 		['base', 'sys', as Cpu()],
 		['base', 'sys', as Mem()],
 		['base', 'sys', as Simd()],
-		['base', 'sys', Font],
+		['base', 'sys', [Font, SpinLock]],
 		['base', 'sys', 'thread', [ThreadScope, ReadOnly, RowSlice]],
 		['base', 'math', as Math()],
 		['base', 'struct', Array],
@@ -50,6 +50,8 @@ Class is DrawContext{
 	Array of Float is visStackOp: Array();
 	held Array of String is fillTexKeys: Array();
 	held Array of Int is fillTexPtr: Array();
+	held Array of Int is fillTexPins: Array();
+	held SpinLock is fillTexLock: SpinLock();
 	Int is patOffX: 0;
 	Int is patOffY: 0;
 	Array of Int is patStackX: Array();
@@ -647,19 +649,19 @@ Class is DrawContext{
 
 	local Function of Int is getOrBuildPatternChunk(FillStyle is fill, String is baseKey, Int is chunkX, Int is chunkY){
 		local String is key: baseKey . '|' . (chunkX as String) . '|' . (chunkY as String);
+		DrawContext:fillTexLock:lock();
 		local Int is i: 0;
 		while({ i < DrawContext:fillTexKeys:length() }, {
 			if({ DrawContext:fillTexKeys:get(index: i) == key }, {
-				return DrawContext:fillTexPtr:get(index: i);
+				local Int is hitPtr: DrawContext:fillTexPtr:get(index: i);
+				DrawContext:fillTexPins:set(index: i, item: DrawContext:fillTexPins:get(index: i, default: 0) + 1);
+				DrawContext:fillTexLock:unlock();
+				return hitPtr;
 			});
 			i: i + 1;
 		});
-		if({ DrawContext:fillTexPtr:length() >= 64 }, {
-			local Int is oldPtr: DrawContext:fillTexPtr:get(index: 0);
-			if({ oldPtr != 0 }, { Mem:free(ptr: oldPtr); });
-			DrawContext:fillTexKeys:removeAt(index: 0);
-			DrawContext:fillTexPtr:removeAt(index: 0);
-		});
+		DrawContext:fillTexLock:unlock();
+
 		local Int is chunkSize: 256;
 		local Int is originX: 0 - chunkX * chunkSize;
 		local Int is originY: 0 - chunkY * chunkSize;
@@ -679,9 +681,67 @@ Class is DrawContext{
 				});
 			}
 		);
+
+		DrawContext:fillTexLock:lock();
+		local Int is j: 0;
+		while({ j < DrawContext:fillTexKeys:length() }, {
+			if({ DrawContext:fillTexKeys:get(index: j) == key }, {
+				local Int is existingPtr: DrawContext:fillTexPtr:get(index: j);
+				DrawContext:fillTexPins:set(index: j, item: DrawContext:fillTexPins:get(index: j, default: 0) + 1);
+				DrawContext:fillTexLock:unlock();
+				if({ texPtr != 0 }, { Mem:free(ptr: texPtr); });
+				return existingPtr;
+			});
+			j: j + 1;
+		});
+		local Boolean is canEvict: true;
+		while({ canEvict && DrawContext:fillTexPtr:length() >= 256 }, {
+			local Int is evictIdx: -1;
+			local Int is ei: 0;
+			while({ ei < DrawContext:fillTexPins:length() && evictIdx < 0 }, {
+				if({ DrawContext:fillTexPins:get(index: ei, default: 0) <= 0 }, {
+					evictIdx: ei;
+				});
+				ei: ei + 1;
+			});
+			if({ evictIdx < 0 }, {
+				canEvict: false;
+			}, {
+				local Int is oldPtr: DrawContext:fillTexPtr:get(index: evictIdx);
+				if({ oldPtr != 0 }, { Mem:free(ptr: oldPtr); });
+				DrawContext:fillTexKeys:removeAt(index: evictIdx);
+				DrawContext:fillTexPtr:removeAt(index: evictIdx);
+				DrawContext:fillTexPins:removeAt(index: evictIdx);
+			});
+		});
 		DrawContext:fillTexKeys:add(item: key);
 		DrawContext:fillTexPtr:add(item: texPtr);
+		DrawContext:fillTexPins:add(item: 1);
+		DrawContext:fillTexLock:unlock();
 		return texPtr;
+	}
+
+	local Function is releasePatternChunks(Int is chunkGridPtr, Int is count){
+		if({ chunkGridPtr == 0 || count <= 0 }, { return; });
+		DrawContext:fillTexLock:lock();
+		local Int is ci: 0;
+		while({ ci < count }, {
+			local Int is cp: Mem:loadI64(ptr: chunkGridPtr, byteOffset: ci * 8);
+			if({ cp != 0 }, {
+				local Int is k: 0;
+				while({ k < DrawContext:fillTexPtr:length() }, {
+					if({ DrawContext:fillTexPtr:get(index: k) == cp }, {
+						local Int is p: DrawContext:fillTexPins:get(index: k, default: 0);
+						if({ p > 0 }, { DrawContext:fillTexPins:set(index: k, item: p - 1); });
+						k: DrawContext:fillTexPtr:length();
+					}, {
+						k: k + 1;
+					});
+				});
+			});
+			ci: ci + 1;
+		});
+		DrawContext:fillTexLock:unlock();
 	}
 
 	local Function is blitChunkRows(
@@ -773,7 +833,9 @@ Class is DrawContext{
 			local Int is maxChunkY: (cY1 - 1 + offY) >> 8;
 			local Int is gridW: maxChunkX - minChunkX + 1;
 			local Int is gridH: maxChunkY - minChunkY + 1;
-			local Int is chunkGridPtr: Mem:alloc(bytes: gridW * gridH * 8);
+			if({ gridW <= 0 || gridH <= 0 }, { return; });
+			local Int is gridCount: gridW * gridH;
+			local Int is chunkGridPtr: Mem:alloc(bytes: gridCount * 8);
 			local String is baseKey: fill:cacheKey();
 			local Int is cy: minChunkY;
 			while({ cy <= maxChunkY }, {
@@ -801,10 +863,12 @@ Class is DrawContext{
 						});
 					}
 				);
+				:releasePatternChunks(chunkGridPtr: chunkGridPtr, count: gridCount);
 				Mem:free(ptr: chunkGridPtr);
 				return;
 			});
 			:blitChunkRows(pixelsPtr: pixelsPtr, chunkGridPtr: chunkGridPtr, minChunkX: minChunkX, minChunkY: minChunkY, gridW: gridW, strideW: strideW, x: x, y: y, w: w, h: h, yStart: cY0, yEnd: cY1, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, r: r, offX: offX, offY: offY);
+			:releasePatternChunks(chunkGridPtr: chunkGridPtr, count: gridCount);
 			Mem:free(ptr: chunkGridPtr);
 			return;
 		});

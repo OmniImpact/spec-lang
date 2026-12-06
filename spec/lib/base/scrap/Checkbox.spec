@@ -47,6 +47,7 @@ Class of Node is Checkbox{
 		if({ :checked != next }, {
 			:checked: next;
 			:anim:offsetX:animateTo(target: if({ next }, { 1.0 }, { 0.0 }), durationMs: 130);
+			:invalidate();
 		});
 	}
 

@@ -47,6 +47,8 @@ Class is BrowserViewModel{
 	BoolEmitter is hasLintReport: BoolEmitter(initial: false);
 	TextEmitter is lintSummary: TextEmitter(initial: BrowserStrings:LINT_IDLE);
 	LintReport is lintReport: LintReport();
+	Array of Array of String is lintBreakdownRows: Array();
+	Function is onLintBreakdownChange: local Function(){};
 	BoolEmitter is unitRunning: BoolEmitter(initial: false);
 	BoolEmitter is hasUnitSuites: BoolEmitter(initial: false);
 	TextEmitter is unitSummary: TextEmitter(initial: BrowserStrings:UNIT_IDLE);
@@ -320,6 +322,9 @@ Class is BrowserViewModel{
 		if({ dirPath == '' }, { return; });
 		lintingActive:emit(value: true);
 		hasLintReport:emit(value: false);
+		lintBreakdownRows:clear();
+		local Function is cb: onLintBreakdownChange;
+		cb();
 		lintSummary:emit(value: BrowserStrings:LINT_RUNNING);
 		notifyRedraw();
 	}
@@ -329,6 +334,14 @@ Class is BrowserViewModel{
 		lintReport: report;
 		lintingActive:emit(value: false);
 		hasLintReport:emit(value: true);
+		lintBreakdownRows: Array([
+			Array([BrowserStrings:LINT_BREAKDOWN_WARNINGS, "{{report:warnings}}"]),
+			Array([BrowserStrings:LINT_BREAKDOWN_NOTICES, "{{report:notices}}"]),
+			Array([BrowserStrings:LINT_BREAKDOWN_BROKEN, "{{report:broken}}"]),
+			Array([BrowserStrings:LINT_BREAKDOWN_FILES, "{{report:files}}"])
+		]);
+		local Function is cb: onLintBreakdownChange;
+		cb();
 		lintSummary:emit(value: BrowserStrings:formatLintTally(
 			warnings: report:warnings,
 			notices: report:notices,
@@ -591,6 +604,9 @@ Class is BrowserViewModel{
 		lintingActive:emit(value: false);
 		hasLintReport:emit(value: false);
 		lintReport: LintReport();
+		lintBreakdownRows:clear();
+		local Function is cb: onLintBreakdownChange;
+		cb();
 		lintSummary:emit(value: BrowserStrings:LINT_IDLE);
 		unitRunning:emit(value: false);
 		hasUnitSuites:emit(value: false);

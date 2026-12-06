@@ -182,6 +182,22 @@ Class of DropdownBase is SelectDropdown{
 		});
 	}
 
+	## Steps animations on this dropdown and its [popupScroll] subtree.
+	replace Function of Boolean is stepAnimations(Int is nowMs){
+		local Boolean is active: :anim:step(nowMs: nowMs);
+		if({ :popupScroll:stepAnimations(nowMs: nowMs) }, {
+			active: true;
+		});
+		local Int is i: 0;
+		while({ i < :children:length() }, {
+			if({ :children:get(index: i):stepAnimations(nowMs: nowMs) }, {
+				active: true;
+			});
+			i++;
+		});
+		return active;
+	}
+
 	## Handles the paint popup callback with [ctx], [popupRect].
 	replace Function is onPaintPopup(DrawContext is ctx, Rect is popupRect){
 		:updatePopupHeight();

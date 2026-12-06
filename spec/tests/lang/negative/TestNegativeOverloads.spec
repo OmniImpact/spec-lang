@@ -1,15 +1,24 @@
-#! specunit: negative-suite
+Class of SpecUnitTest is TestNegativeOverloads{
+	replace [[String]] is using: [
+		['specunit', [SpecUnitTest, as Assert()]]
+	];
 
-#! case: testIdenticalSignaturesDuplicate
-#! expect: declare identical signatures
+	Function is testIdenticalSignaturesDuplicate(){
+		Assert:compilerRejects(
+			source: '''
 Class is N12Identical{
 	Function of Int is f(Int is v){ return v; }
 	Function of Int is f(Int is v){ return v + 1; }
 	replace Function is init(Map of String to String is args){}
 }
+''',
+			expect: 'declare identical signatures'
+		);
+	}
 
-#! case: testAmbiguousPositionalCall
-#! expect: the arguments match multiple overloads; use named arguments
+	Function is testAmbiguousPositionalCall(){
+		Assert:compilerRejects(
+			source: '''
 Class is N13Ambiguous{
 	Function of Int is f(Int is a){ return a; }
 	Function of Int is f(Int is b){ return b; }
@@ -17,9 +26,14 @@ Class is N13Ambiguous{
 		local Int is x: f(1);
 	}
 }
+''',
+			expect: 'the arguments match multiple overloads; use named arguments'
+		);
+	}
 
-#! case: testNoExactMatchForAny
-#! expect: No exact overload of 'N14NoExact.f' for (Any)
+	Function is testNoExactMatchForAny(){
+		Assert:compilerRejects(
+			source: '''
 Class is N14NoExact{
 	Function of Int is f(Int is v){ return v; }
 	Function of Float is f(Float is v){ return v; }
@@ -28,18 +42,28 @@ Class is N14NoExact{
 		local Int is x: f(anything);
 	}
 }
+''',
+			expect: "No exact overload of 'N14NoExact.f' for (Any)"
+		);
+	}
 
-#! case: testMixedPositionalAndNamed
-#! expect: Mixed positional and named arguments are not supported
+	Function is testMixedPositionalAndNamed(){
+		Assert:compilerRejects(
+			source: '''
 Class is N15Mixed{
 	Function of Int is f(Int is a, Int is b){ return a + b; }
 	replace Function is init(Map of String to String is args){
 		local Int is x: f(1, b: 2);
 	}
 }
+''',
+			expect: 'Mixed positional and named arguments are not supported'
+		);
+	}
 
-#! case: testCannotReplaceOverloadedMethod
-#! expect: Cannot replace or merge an overloaded method
+	Function is testCannotReplaceOverloadedMethod(){
+		Assert:compilerRejects(
+			source: '''
 Class is N16Parent{
 	Function of Int is f(Int is v){ return v; }
 	Function of String is f(String is v){ return v; }
@@ -49,9 +73,14 @@ Class of N16Parent is N16Child{
 	replace Function of Int is f(Int is v){ return v; }
 	replace Function is init(Map of String to String is args){}
 }
+''',
+			expect: 'Cannot replace or merge an overloaded method'
+		);
+	}
 
-#! case: testMergeRequirements
-#! expect: must contain a forward statement
+	Function is testMergeRequirements(){
+		Assert:compilerRejects(
+			source: '''
 Class is MergeBase{
 	replace Function of Int is signal(){ return 1; }
 	local Int is count: 1;
@@ -64,9 +93,14 @@ Class of MergeBase is MergeChild{
 Class is App{
 	replace Function is init(Map of String to String is args){}
 }
+''',
+			expect: 'must contain a forward statement'
+		);
+	}
 
-#! case: testMergeFunctionValidation
-#! expect: cannot assign 'String' to 'Int'
+	Function is testMergeFunctionValidation(){
+		Assert:compilerRejects(
+			source: '''
 Class is FwdBase{
 	replace Function of Int is double(Int is n){ return n * 2; }
 }
@@ -77,4 +111,9 @@ Class of FwdBase is FwdChild{
 }
 Class is App{
 	replace Function is init(Map of String to String is args){}
+}
+''',
+			expect: "cannot assign 'String' to 'Int'"
+		);
+	}
 }

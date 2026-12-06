@@ -56,6 +56,9 @@ Class of Node is ScrollView{
 
 	Function is onStartAction: local Function(){};
 	Function is onEndAction: local Function(){};
+	Function is onScroll: local Function(Int is _sx, Int is _sy){};
+	local Int is lastNotifiedX: 0;
+	local Int is lastNotifiedY: 0;
 	Boolean is hasCustomStartAction: false;
 	Boolean is hasCustomEndAction: false;
 
@@ -110,6 +113,11 @@ Class of Node is ScrollView{
 		:hasCustomEndAction: true;
 	}
 
+	## Sets the callback invoked when [scrollX] or [scrollY] changes.
+	Function is setOnScroll(Function is action){
+		:onScroll: action;
+	}
+
 	local Function of Int is currentMs(){
 		if({ :stickyNowMsOverride >= 0 }, { return :stickyNowMsOverride; });
 		return :clock:monotonicMs();
@@ -162,6 +170,11 @@ Class of Node is ScrollView{
 				local Int is vh: :viewH();
 				local Int is arrH: if({ :contentH > vh }, { :contentH }, { vh });
 				ch:arrange(bounds: Rect(x: :bounds:x, y: :bounds:y - :scrollY, width: cw, height: arrH));
+			});
+			if({ :scrollX != :lastNotifiedX || :scrollY != :lastNotifiedY }, {
+				:lastNotifiedX: :scrollX;
+				:lastNotifiedY: :scrollY;
+				:onScroll(sx: :scrollX, sy: :scrollY);
 			});
 		});
 	}
@@ -328,12 +341,12 @@ Class of Node is ScrollView{
 		return :needsHScrollbarRaw() && :bounds:height > 0;
 	}
 
-	local Function of Int is maxScrollX(){
+	Function of Int is maxScrollX(){
 		local Int is m: :contentW - :viewW();
 		return if({ m > 0 }, { m }, { 0 });
 	}
 
-	local Function of Int is maxScrollY(){
+	Function of Int is maxScrollY(){
 		local Int is m: :contentH - :viewH();
 		return if({ m > 0 }, { m }, { 0 });
 	}

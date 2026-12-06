@@ -133,6 +133,11 @@ Class of Node is TabContainer{
 		return :tabBar:isTabEnabled(idx: idx);
 	}
 
+	## Sets an optional status dot ARGB color for tab [idx] (`0` clears the dot).
+	Function is setTabDot(Int is idx, Int is argbColor){
+		:tabBar:setTabDot(idx: idx, argbColor: argbColor);
+	}
+
 	## Sets tab enabled using [idx], [enabled].
 	Function is setTabEnabled(Int is idx, Boolean is enabled){
 		:tabBar:setTabEnabled(idx: idx, enabled: enabled);

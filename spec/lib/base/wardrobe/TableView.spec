@@ -31,7 +31,7 @@ Class of Node is TableView{
 	String is emptyText: '';
 	Float is rowHeightPt: 0.0;
 	Float is minWidthPt: 240.0;
-	Float is heightPt: 200.0;
+	Float is heightPt: 0.0;
 	Function is onSelect: local Function(Int is _idx){};
 	Function is onSelectMod: local Function(Int is _idx, Int is _mods){};
 	Function is onDoubleClick: local Function(Int is _idx){};
@@ -74,7 +74,7 @@ Class of Node is TableView{
 		String is emptyText: '',
 		Float is rowHeightPt: 0.0,
 		Float is minWidthPt: 240.0,
-		Float is heightPt: 200.0,
+		Float is heightPt: 0.0,
 		Function is onSelect: local Function(Int is _idx){},
 		Function is onSelectMod: local Function(Int is _idx, Int is _mods){},
 		Function is onDoubleClick: local Function(Int is _idx){},
@@ -127,6 +127,8 @@ Class of Node is TableView{
 		:bodyScroll: ScrollView(child: :bodyNode, horizontal: true, compact: true, showEndCaps: true, showJumpButtons: true);
 		:addChild(child: :bodyScroll);
 		:bodyNode:rowTintKinds: Array();
+		:bodyNode:rowTextTintKinds: Array();
+		:bodyNode:cellTextTintKinds: Array();
 		:bodyNode:rowMuted: Array();
 		:syncBody();
 	}
@@ -161,10 +163,12 @@ Class of Node is TableView{
 			:selectedIndex: :rows:length() - 1;
 		});
 		:bodyNode:rowTintKinds: Array();
+		:bodyNode:rowTextTintKinds: Array();
+		:bodyNode:cellTextTintKinds: Array();
 		:bodyNode:rowMuted: Array();
 		:syncBody();
 		:bodyNode:invalidateMeasureCache();
-		:layoutDirty: true;
+		:markLayoutDirty();
 	}
 
 	## Returns the current row index containing [widget], or `-1` if not found.
@@ -246,17 +250,35 @@ Class of Node is TableView{
 		widget:applyTheme(theme: :activeTheme);
 		widget:setScale(scale: :activeScale);
 		:bodyNode:rowTintKinds: Array();
+		:bodyNode:rowTextTintKinds: Array();
+		:bodyNode:cellTextTintKinds: Array();
 		:bodyNode:rowMuted: Array();
 		:syncBody();
 		:bodyNode:invalidateMeasureCache();
-		:layoutDirty: true;
+		:markLayoutDirty();
 	}
 
-	## Sets faint semantic row tinting (`0` = none, `1` = positive, `-1` = negative) for [row].
+	## Sets faint semantic row tinting (`0` = none, `1` = positive, `2` = neutral, `-1` = negative) for [row].
 	Function is setRowTintKind(Int is row, Int is tintKind){
 		if({ row < 0 }, { return; });
 		while({ :bodyNode:rowTintKinds:length() <= row }, { :bodyNode:rowTintKinds:add(item: 0); });
 		:bodyNode:rowTintKinds:set(index: row, item: tintKind);
+	}
+
+	## Sets semantic row text coloring (`0` = default, `1` = positive, `2` = neutral, `3` = alert, `-1` = negative) for [row].
+	Function is setRowTextTintKind(Int is row, Int is tintKind){
+		if({ row < 0 }, { return; });
+		while({ :bodyNode:rowTextTintKinds:length() <= row }, { :bodyNode:rowTextTintKinds:add(item: 0); });
+		:bodyNode:rowTextTintKinds:set(index: row, item: tintKind);
+	}
+
+	## Sets semantic per-cell text coloring (`0` = default, `1` = positive, `2` = neutral, `3` = alert, `-1` = negative) for ([row], [col]).
+	Function is setCellTextTintKind(Int is row, Int is col, Int is tintKind){
+		if({ row < 0 || col < 0 }, { return; });
+		while({ :bodyNode:cellTextTintKinds:length() <= row }, { :bodyNode:cellTextTintKinds:add(item: Array()); });
+		local Array of Int is rCells: :bodyNode:cellTextTintKinds:get(index: row);
+		while({ rCells:length() <= col }, { rCells:add(item: 0); });
+		rCells:set(index: col, item: tintKind);
 	}
 
 	## Sets faded/muted text state for [row].
@@ -385,6 +407,8 @@ Class of Node is TableView{
 				i: i + 1;
 			});
 			:bodyNode:rowTintKinds: Array();
+		:bodyNode:rowTextTintKinds: Array();
+		:bodyNode:cellTextTintKinds: Array();
 		:bodyNode:rowMuted: Array();
 		:syncBody();
 			:bodyNode:layoutDirty: true;

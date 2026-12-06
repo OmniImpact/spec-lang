@@ -1,7 +1,11 @@
-#! specunit: negative-suite
+Class of SpecUnitTest is TestNegativeControlFlow{
+	replace [[String]] is using: [
+		['specunit', [SpecUnitTest, as Assert()]]
+	];
 
-#! case: testScopedRegionNoOpenSlot
-#! expect: has no open scope slot
+	Function is testScopedRegionNoOpenSlot(){
+		Assert:compilerRejects(
+			source: '''
 Class is App{
 	replace [[String]] is using: [
 		['base', 'sys', as Conditional()]
@@ -10,9 +14,14 @@ Class is App{
 		as: if(check: true, then: {});
 	}
 }
+''',
+			expect: 'has no open scope slot'
+		);
+	}
 
-#! case: testValueBranchMismatch
-#! expect: Branch yields mismatched types: 'String' and 'Int'
+	Function is testValueBranchMismatch(){
+		Assert:compilerRejects(
+			source: '''
 Class is App{
 	replace [[String]] is using: [
 		['base', 'sys', as Conditional()]
@@ -21,9 +30,14 @@ Class is App{
 		local String is x: if({ 1 > 0 }, { 'text' }, { 42 });
 	}
 }
+''',
+			expect: "Branch yields mismatched types: 'String' and 'Int'"
+		);
+	}
 
-#! case: testCasesMatchForeignClassKey
-#! expect: is not a held member of 'Sink'
+	Function is testCasesMatchForeignClassKey(){
+		Assert:compilerRejects(
+			source: '''
 Class of Enum is Mode{
 	held Mode is on: Mode:init();
 	held Mode is off: Mode:init();
@@ -43,9 +57,14 @@ Class is App{
 		]);
 	}
 }
+''',
+			expect: "is not a held member of 'Sink'"
+		);
+	}
 
-#! case: testCasesMatchNonExhaustive
-#! expect: Non-exhaustive match: missing arm(s) Mode:off
+	Function is testCasesMatchNonExhaustive(){
+		Assert:compilerRejects(
+			source: '''
 Class of Enum is Mode{
 	held Mode is on: Mode:init();
 	held Mode is off: Mode:init();
@@ -60,9 +79,14 @@ Class is App{
 		]);
 	}
 }
+''',
+			expect: 'Non-exhaustive match: missing arm(s) Mode:off'
+		);
+	}
 
-#! case: testVoidEnumMatchNonExhaustive
-#! expect: Non-exhaustive match: missing arm(s) Mode:off
+	Function is testVoidEnumMatchNonExhaustive(){
+		Assert:compilerRejects(
+			source: '''
 Class of Enum is Mode{
 	held Mode is on: Mode:init();
 	held Mode is off: Mode:init();
@@ -77,9 +101,14 @@ Class is App{
 		]);
 	}
 }
+''',
+			expect: 'Non-exhaustive match: missing arm(s) Mode:off'
+		);
+	}
 
-#! case: testRedundantElseOnEnumMatch
-#! expect: Redundant else arm in exhaustive match on 'Mode'
+	Function is testRedundantElseOnEnumMatch(){
+		Assert:compilerRejects(
+			source: '''
 Class of Enum is Mode{
 	held Mode is on: Mode:init();
 	held Mode is off: Mode:init();
@@ -96,9 +125,14 @@ Class is App{
 		]);
 	}
 }
+''',
+			expect: "Redundant else arm in exhaustive match on 'Mode'"
+		);
+	}
 
-#! case: testTaggedPayloadArityMismatch
-#! expect: binds 2 parameter(s), but the variant declares 1
+	Function is testTaggedPayloadArityMismatch(){
+		Assert:compilerRejects(
+			source: '''
 Enum is Shape{
 	Circle(Int is r),
 	Point
@@ -115,9 +149,14 @@ Class is App{
 		]);
 	}
 }
+''',
+			expect: 'binds 2 parameter(s), but the variant declares 1'
+		);
+	}
 
-#! case: testTaggedPayloadTypeMismatch
-#! expect: has type 'String', expected 'Int'
+	Function is testTaggedPayloadTypeMismatch(){
+		Assert:compilerRejects(
+			source: '''
 Enum is Shape{
 	Circle(Int is r),
 	Point
@@ -134,9 +173,14 @@ Class is App{
 		]);
 	}
 }
+''',
+			expect: "has type 'String', expected 'Int'"
+		);
+	}
 
-#! case: testLoopVarsRequireLiterals
-#! expect: requires inline literal closures
+	Function is testLoopVarsRequireLiterals(){
+		Assert:compilerRejects(
+			source: '''
 Class is App{
 	replace [[String]] is using: [
 		['base', 'sys', as Loops()]
@@ -147,9 +191,14 @@ Class is App{
 		while([Int is i: 0], cond, body);
 	}
 }
+''',
+			expect: 'requires inline literal closures'
+		);
+	}
 
-#! case: testPredicateTableMustBeLiteral
-#! expect: predicate match table is compile-time
+	Function is testPredicateTableMustBeLiteral(){
+		Assert:compilerRejects(
+			source: '''
 Class is App{
 	replace [[String]] is using: [
 		['base', 'sys', as Conditional()]
@@ -159,9 +208,14 @@ Class is App{
 		match(when: table);
 	}
 }
+''',
+			expect: 'predicate match table is compile-time'
+		);
+	}
 
-#! case: testPredicateArmsTakeNoParameters
-#! expect: Predicate match arms take no parameters
+	Function is testPredicateArmsTakeNoParameters(){
+		Assert:compilerRejects(
+			source: '''
 Class is App{
 	replace [[String]] is using: [
 		['base', 'sys', as Conditional()]
@@ -174,9 +228,14 @@ Class is App{
 		]);
 	}
 }
+''',
+			expect: 'Predicate match arms take no parameters'
+		);
+	}
 
-#! case: testTaggedPayloadNonExhaustive
-#! expect: Non-exhaustive match: missing arm(s) Shape:Dot
+	Function is testTaggedPayloadNonExhaustive(){
+		Assert:compilerRejects(
+			source: '''
 Enum is Shape{
 	Circle(Int is r),
 	Rect(Int is w, Int is h),
@@ -194,9 +253,14 @@ Class is App{
 		]);
 	}
 }
+''',
+			expect: 'Non-exhaustive match: missing arm(s) Shape:Dot'
+		);
+	}
 
-#! case: testValuePredicateMatchRequiresElse
-#! expect: A value-yielding predicate match requires an else arm
+	Function is testValuePredicateMatchRequiresElse(){
+		Assert:compilerRejects(
+			source: '''
 Class is App{
 	replace [[String]] is using: [
 		['base', 'sys', as Conditional()]
@@ -207,5 +271,10 @@ Class is App{
 			{ score >= 90 }: { 'excellent' },
 			{ score >= 70 }: { 'good' }
 		]);
+	}
+}
+''',
+			expect: 'A value-yielding predicate match requires an else arm'
+		);
 	}
 }

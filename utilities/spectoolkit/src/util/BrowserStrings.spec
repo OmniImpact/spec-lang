@@ -11,7 +11,7 @@ Class is BrowserStrings{
 	held String is APP_TITLE: 'Spec Toolkit';
 	held String is APP_VERSION: '0.1.0';
 	held String is TAB_DOCS: 'Docs';
-	held String is TAB_CODE: 'Code';
+	held String is TAB_CODE: 'Utilities';
 	held String is LINT_SECTION_TITLE: 'Spec Lint';
 	held String is LINT_IDLE: 'Open a project to run lint.';
 	held String is LINT_RUNNING: 'Linting project...';
@@ -20,6 +20,16 @@ Class is BrowserStrings{
 	held String is LINT_CLEAN_MSG: 'All standard checks passed.';
 	held String is LINT_ALL_LINTERS: 'All Linters';
 	held String is LINT_ALL_FILES: 'All Files';
+	held String is LINT_ALL_TYPES: 'All Types';
+	held String is LINT_TYPE_WARNING: 'Warning';
+	held String is LINT_TYPE_NOTICE: 'Notice';
+	held String is LINT_TYPE_BROKEN: 'Broken';
+	held String is LINT_BREAKDOWN_COL_TYPE: 'Type';
+	held String is LINT_BREAKDOWN_COL_COUNT: 'Count';
+	held String is LINT_BREAKDOWN_WARNINGS: 'Warnings';
+	held String is LINT_BREAKDOWN_NOTICES: 'Notices';
+	held String is LINT_BREAKDOWN_BROKEN: 'Broken';
+	held String is LINT_BREAKDOWN_FILES: 'Files';
 	held String is LINT_PREVIEW_PLACEHOLDER: 'Select a lint item to preview the file.';
 	held String is LINT_COL_SEVERITY: 'Severity';
 	held String is LINT_COL_RULE: 'Rule';
@@ -32,6 +42,9 @@ Class is BrowserStrings{
 	held String is LINT_RULE_SYNTAX_ERROR: 'Syntax Error';
 	held String is LINT_RULE_OTHER: 'Other';
 	held String is LINT_NO_LINE: '-';
+	held String is LINT_FIX_BEFORE: 'Before';
+	held String is LINT_FIX_AFTER: 'After';
+	held String is LINT_FIX_APPLY: 'Apply';
 	held String is UNIT_SECTION_TITLE: 'Spec Unit';
 	held String is UNIT_IDLE: 'Open a project to discover tests.';
 	held String is UNIT_DISCOVERING: 'Discovering test suites...';

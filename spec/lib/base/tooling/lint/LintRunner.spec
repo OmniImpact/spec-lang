@@ -16,11 +16,9 @@ Class is LintRunner{
 		['base', 'sys', as Process()],
 		['base', 'sys', as Time()],
 		['base', 'sys', 'thread', [ThreadScope, Task, ReadOnly]],
-		['base', 'tooling', 'lint', [Linter, LintIssue, LintFileResult, LintReport]]
+		['base', 'tooling', 'lint', [Linter, LintIssue, LintFileResult, LintFixFileResult, LintReport]]
 	];
 
-	held String is BANNER_PREFIX: '#! specunit: ';
-	held String is BANNER_NEGATIVE: 'negative';
 	held String is SPEC_EXT: '.spec';
 	held String is DOT_PREFIX: '.';
 
@@ -30,23 +28,7 @@ Class is LintRunner{
 		linter: Linter();
 	}
 
-	## Returns the `#! specunit:` banner kind ('' when unmarked).
-	Function of String is bannerKind(String is content){
-		local String is kind: '';
-		local Array of String is lines: content:split(delimiter: "\n");
-		local Int is prefixLen: LintRunner:BANNER_PREFIX:length();
-		local Int is i: 0;
-		while({ i < lines:length() }, {
-			local String is seg: lines:get(index: i);
-			if({ seg:startsWith(prefix: LintRunner:BANNER_PREFIX) }, {
-				kind: seg:substring(start: prefixLen, end: seg:length()):trim();
-			});
-			i: i + 1;
-		});
-		return kind;
-	}
-
-	## Recursively collects non-empty, non-negative `.spec` file paths under [absDir].
+	## Recursively collects non-empty `.spec` file paths under [absDir].
 	Function is collectTreeFiles(String is absDir, Array of String is files){
 		local Array of String is entries: Dir:dirList(path: absDir);
 		local Int is i: 0;
@@ -60,7 +42,7 @@ Class is LintRunner{
 				}, {
 					if({ name:endsWith(suffix: LintRunner:SPEC_EXT) }, {
 						local String is content: fileRead(path: childAbs, default: '');
-						if({ content != '' && bannerKind(content: content) != LintRunner:BANNER_NEGATIVE }, {
+						if({ content != '' }, {
 							files:add(item: childAbs);
 						});
 					});
@@ -117,6 +99,71 @@ Class is LintRunner{
 	## Lints a single `.spec` file at [path] using the shared [linter] instance.
 	Function of LintFileResult is lintFile(String is path){
 		return lintFileWith(activeLinter: linter, path: path);
+	}
+
+	## Computes non-overlapping fixes and a unified [Patch] for [path] without modifying disk.
+	Function of LintFixFileResult is planFixesForFile(String is path, String is ruleFilter: ''){
+		local String is source: fileRead(path: path, default: '');
+		local LintFixFileResult is res: LintFixFileResult(
+			path: path,
+			originalSource: source,
+			updatedSource: source
+		);
+		local Lexer is lexer: Lexer(source: source);
+		local Parser is parser: Parser(tokens: []);
+		parser:setLexer(lexer: lexer);
+		parser:setSourceFile(file: path);
+		local ProgramNode is program: parser:parseProgram();
+		if({ lexer:hasErrors() || parser:hasErrors() }, {
+			res:broken: true;
+			if({ lexer:hasErrors() }, {
+				local [Error] is lexErrors: lexer:getErrors();
+				local Int is li: 0;
+				while({ li < lexErrors:length() }, {
+					res:syntaxErrors:push(item: lexErrors:get(index: li):toString());
+					li++;
+				});
+			});
+			if({ parser:hasErrors() }, {
+				local [Error] is parseErrs: parser:getErrors();
+				local Int is pi: 0;
+				while({ pi < parseErrs:length() }, {
+					res:syntaxErrors:push(item: parseErrs:get(index: pi):toString());
+					pi++;
+				});
+			});
+			return res;
+		});
+		return linter:fixSource(path: path, source: source, program: program, ruleFilter: ruleFilter);
+	}
+
+	## Plans fixes across all `.spec` files under [dirs], returning only files with changes.
+	Function of [LintFixFileResult] is planFixesForDirectories(Array of String is dirs, String is ruleFilter: ''){
+		local Array of String is files: Array();
+		local Int is di: 0;
+		while({ di < dirs:length() }, {
+			local String is dir: dirs:get(index: di);
+			if({ dir != '' }, {
+				if({ Dir:dirList(path: dir):length() > 0 }, {
+					collectTreeFiles(absDir: dir, files: files);
+				}, {
+					if({ fileExists(path: dir) }, {
+						files:add(item: dir);
+					});
+				});
+			});
+			di++;
+		});
+		local [LintFixFileResult] is out: [];
+		local Int is fi: 0;
+		while({ fi < files:length() }, {
+			local LintFixFileResult is res: planFixesForFile(path: files:get(index: fi), ruleFilter: ruleFilter);
+			if({ !res:broken && res:hasChanges() }, {
+				out:push(item: res);
+			});
+			fi++;
+		});
+		return out;
 	}
 
 	## Returns worker thread count: half of available cores, clamped to [1, 4].

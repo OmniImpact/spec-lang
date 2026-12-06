@@ -1,7 +1,11 @@
-#! specunit: negative-suite
+Class of SpecUnitTest is TestNegativeDefaultInit{
+	replace [[String]] is using: [
+		['specunit', [SpecUnitTest, as Assert()]]
+	];
 
-#! case: testMissingRequiredFieldInDefaultInit
-#! expect: has no default value and is not assigned
+	Function is testMissingRequiredFieldInDefaultInit(){
+		Assert:compilerRejects(
+			source: '''
 Class is App{
 	replace Function is init(Map of String to String is args){
 		local ReqBox is b: ReqBox(titel: 'typo');
@@ -11,9 +15,14 @@ Class is App{
 Class is ReqBox{
 	String is title;
 }
+''',
+			expect: 'has no default value and is not assigned'
+		);
+	}
 
-#! case: testWrongTypeForRequiredFieldInDefaultInit
-#! expect: has no default value and is not assigned
+	Function is testWrongTypeForRequiredFieldInDefaultInit(){
+		Assert:compilerRejects(
+			source: '''
 Class is App{
 	replace Function is init(Map of String to String is args){
 		local ReqBox is b: ReqBox(title: 123);
@@ -23,9 +32,14 @@ Class is App{
 Class is ReqBox{
 	String is title;
 }
+''',
+			expect: 'has no default value and is not assigned'
+		);
+	}
 
-#! case: testEmptyReplaceInitBlocksNamedArgs
-#! expect: No signature of
+	Function is testEmptyReplaceInitBlocksNamedArgs(){
+		Assert:compilerRejects(
+			source: '''
 Class is App{
 	replace Function is init(Map of String to String is args){
 		local SealedBox is b: SealedBox(x: 1);
@@ -36,5 +50,10 @@ Class is SealedBox{
 	Int is x: 0;
 
 	replace Function is init(){
+	}
+}
+''',
+			expect: 'No signature of'
+		);
 	}
 }

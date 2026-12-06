@@ -27,6 +27,8 @@ Class of Node is TableBody{
 	Int is selectedIndex: -1;
 	Int is hoverRow: -1;
 	Array of Int is rowTintKinds: Array();
+	Array of Int is rowTextTintKinds: Array();
+	Array of Array of Int is cellTextTintKinds: Array();
 	Array of Boolean is rowMuted: Array();
 	String is emptyText: '';
 	local Int is lastClickRow: -1;
@@ -396,17 +398,25 @@ Class of Node is TableBody{
 					local Boolean is isSel: r == :selectedIndex;
 					local Boolean is isHov: r == :hoverRow && !isSel;
 					local Int is tintKind: if({ r < :rowTintKinds:length() }, { :rowTintKinds:get(index: r, default: 0) }, { 0 });
+					local Int is rowTextTintKind: if({ r < :rowTextTintKinds:length() }, { :rowTextTintKinds:get(index: r, default: 0) }, { 0 });
+					local Array of Int is rowCellTints: if({ r < :cellTextTintKinds:length() }, { :cellTextTintKinds:get(index: r) }, { Array() });
+					local Color is fgColorObj: :activeTheme:foreground:background:fill:baseColorA();
+					local Boolean is isDarkBg: fgColorObj:luminance() > 0.5;
 					local Boolean is isMutedRow: if({ r < :rowMuted:length() }, { :rowMuted:get(index: r, default: false) }, { false });
 					if({ isSel }, {
 						ctx:fillRect(x: :bounds:x, y: ry, w: :bounds:width, h: rh, color: accArgb);
 					}, {
 						if({ tintKind != 0 }, {
-							local Color is tc: if({ tintKind > 0 }, {
-								:activeTheme:tints:positive:baseColorA()
+							local Color is tc: if({ tintKind == 2 }, {
+								:activeTheme:tints:neutral:baseColorA()
 							}, {
-								:activeTheme:tints:negative:baseColorA()
+								if({ tintKind > 0 }, {
+									:activeTheme:tints:positive:baseColorA()
+								}, {
+									:activeTheme:tints:negative:baseColorA()
+								})
 							});
-							ctx:fillRect(x: :bounds:x, y: ry, w: :bounds:width, h: rh, color: tc:withAlphaByte(a: 48):toArgb());
+							ctx:fillRect(x: :bounds:x, y: ry, w: :bounds:width, h: rh, color: tc:withAlphaByte(a: 80):toArgb());
 						});
 						if({ isHov }, {
 							:activeTheme:highlight:render(ctx: ctx, x: :bounds:x, y: ry, w: :bounds:width, h: rh, scaleFactor: sf);
@@ -422,7 +432,30 @@ Class of Node is TableBody{
 							:widgetAt(row: r, col: c):paint(ctx: ctx);
 						}, {
 							if({ c < row:length() && cw > padX * 2 }, {
-								local Int is tCol: if({ isSel }, { accTextCol }, { if({ isMutedRow }, { muted }, { fg }) });
+								local Int is cTint: if({ c < rowCellTints:length() }, { rowCellTints:get(index: c, default: 0) }, { rowTextTintKind });
+								local Int is cellFgCol: fg;
+								if({ cTint != 0 }, {
+									local Color is baseTc: if({ cTint == 3 }, {
+										:activeTheme:tints:alert:baseColorA()
+									}, {
+										if({ cTint == 2 }, {
+											:activeTheme:tints:neutral:baseColorA()
+										}, {
+											if({ cTint > 0 }, {
+												:activeTheme:tints:positive:baseColorA()
+											}, {
+												:activeTheme:tints:negative:baseColorA()
+											})
+										})
+									});
+									local Color is adjTc: if({ isDarkBg }, {
+										baseTc:saturate(amount: 0.45):lighten(amount: 0.32)
+									}, {
+										baseTc:saturate(amount: 0.45):darken(amount: 0.48)
+									});
+									cellFgCol: adjTc:toArgb();
+								});
+								local Int is tCol: if({ isSel }, { accTextCol }, { if({ isMutedRow }, { muted }, { cellFgCol }) });
 								local Array of String is lines: :wrapAndEllipsizeLines(text: row:get(index: c), maxPx: cw - padX * 2, fpx: fpx, maxLines: :maxCellLines);
 								local Int is totalTextH: lines:length() * lineH;
 								local Int is startY: ry + (rh - totalTextH) / 2;
