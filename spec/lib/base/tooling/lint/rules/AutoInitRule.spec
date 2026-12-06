@@ -5,13 +5,8 @@
 Class of LintRule is AutoInitRule{
 	replace [String] is namespace: ['base', 'tooling', 'lint', 'rules'];
 
-	replace [[String]] is using: [
-		['base', 'tooling', 'lint', LintRule],
-		['base', 'tooling', 'lint', LintIssue],
-		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Statement, Expression]],
-		['base', 'struct', Map],
-		['base', 'sys', as Loops()],
-		['base', 'sys', as Conditional()]
+	merge [[String]] is using: [
+		['base', 'tooling', 'lint', LintRule]
 	];
 
 	replace Function of String is id(){

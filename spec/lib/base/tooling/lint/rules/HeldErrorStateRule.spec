@@ -8,13 +8,9 @@
 Class of LintRule is HeldErrorStateRule{
 	replace [String] is namespace: ['base', 'tooling', 'lint', 'rules'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'tooling', 'lint', LintRule],
-		['base', 'tooling', 'lint', LintIssue],
-		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind]],
-		['base', 'compiler', 'lexer', Keyword],
-		['base', 'sys', as Loops()],
-		['base', 'sys', as Conditional()]
+		['base', 'compiler', 'lexer', Keyword]
 	];
 
 	replace Function of String is id(){

@@ -4,13 +4,9 @@
 Class of LintRule is EncourageAsConditionalRule{
 	replace [String] is namespace: ['base', 'tooling', 'lint', 'rules'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'tooling', 'lint', LintRule],
-		['base', 'tooling', 'lint', LintIssue],
-		['base', 'compiler', 'ast', [Expression, CallData, ClassInfo, Member, MemberKind]],
-		['base', 'compiler', 'lexer', Keyword],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
+		['base', 'compiler', 'lexer', Keyword]
 	];
 
 	local String is currentClass: '';

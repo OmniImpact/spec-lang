@@ -4,12 +4,9 @@
 Class of LintRule is TrailingWhitespaceRule{
 	replace [String] is namespace: ['base', 'tooling', 'lint', 'rules'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'text', TextEdit],
-		['base', 'tooling', 'lint', [LintRule, LintIssue, LintFix, SourceMasker]],
-		['base', 'compiler', 'ast', ProgramNode],
-		['base', 'struct', Array],
-		['base', 'sys', as Conditional()]
+		['base', 'tooling', 'lint', [LintRule, SourceMasker]]
 	];
 
 	replace Function of String is id(){

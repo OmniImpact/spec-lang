@@ -5,12 +5,8 @@
 Class of LintRule is StitchEmitterBindRule{
 	replace [String] is namespace: ['base', 'tooling', 'lint', 'rules'];
 
-	replace [[String]] is using: [
-		['base', 'tooling', 'lint', LintRule],
-		['base', 'tooling', 'lint', LintIssue],
-		['base', 'compiler', 'ast', [ClassInfo, Member, Statement, Expression, CallData]],
-		['base', 'sys', as Loops()],
-		['base', 'sys', as Conditional()]
+	merge [[String]] is using: [
+		['base', 'tooling', 'lint', LintRule]
 	];
 
 	local Boolean is inStitchFramework: false;

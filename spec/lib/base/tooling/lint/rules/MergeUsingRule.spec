@@ -4,13 +4,9 @@
 Class of LintRule is MergeUsingRule{
 	replace [String] is namespace: ['base', 'tooling', 'lint', 'rules'];
 
-	replace [[String]] is using: [
-		['base', 'tooling', 'lint', [LintRule, LintIssue]],
-		['base', 'compiler', 'ast', [ProgramNode, ClassInfo, Member, MemberKind, Expression, NamedArg]],
-		['base', 'compiler', 'lexer', Keyword],
-		['base', 'struct', [Array, Map]],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
+	merge [[String]] is using: [
+		['base', 'tooling', 'lint', LintRule],
+		['base', 'compiler', 'lexer', Keyword]
 	];
 
 	Map of String to ClassInfo is knownClasses: Map();

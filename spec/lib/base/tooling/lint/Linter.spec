@@ -5,19 +5,14 @@
 Class is Linter{
 	replace [String] is namespace: ['base', 'tooling', 'lint'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'compiler', 'ast', [ProgramNode, ClassInfo, Member, MemberKind, Statement, Expression, CallData, NamedArg]],
 		['base', 'compiler', 'lexer', Keyword],
-		['base', 'struct', Map],
 		['base', 'iterator'],
-		['base', 'sys', as Loops()],
 		['base', 'sys', as Output()],
-		['base', 'tooling', 'lint', [LintIssue, LintFix, LintRule]],
-		['base', 'tooling', 'lint', [LintFixFileResult, FixApplier, as FixApplier()]],
+		['base', 'tooling', 'lint', [LintIssue, LintFix, LintRule, LintFixFileResult, FixApplier, as FixApplier()]],
 		['base', 'tooling', 'lint', 'rules'],
-		['base', 'tooling', 'lint', 'rules', [TabIndentationRule, TrailingWhitespaceRule, BraceAlignmentRule, LoopConstructionRule, GetStringDefaultRule, MathRandomRule, EncourageAsConditionalRule, EncourageAsLoopsRule, BracketIndentationRule, BlankLinesRule, UnnecessarySelfColonRule, InitShorthandRule, UnusedUsingRule, HeldErrorStateRule, TemplateStringRule, MergeUsingRule, CompactUsingRule, NarrowingCastRule, AutoInitRule, BareInterfaceMethodRule, StitchEmitterBindRule, PreferCompositionRule]],
-		['base', 'sys', as Introspection()],
-		['base', 'sys', as Conditional()]
+		['base', 'tooling', 'lint', 'rules', [TabIndentationRule, TrailingWhitespaceRule, BraceAlignmentRule, LoopConstructionRule, GetStringDefaultRule, MathRandomRule, EncourageAsConditionalRule, EncourageAsLoopsRule, BracketIndentationRule, BlankLinesRule, UnnecessarySelfColonRule, InitShorthandRule, UnusedUsingRule, HeldErrorStateRule, TemplateStringRule, MergeUsingRule, CompactUsingRule, NarrowingCastRule, AutoInitRule, BareInterfaceMethodRule, StitchEmitterBindRule, PreferCompositionRule]]
 	];
 
 	## Registered lint rules discovered via reflection or fallback.

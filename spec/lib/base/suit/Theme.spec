@@ -6,7 +6,6 @@ Class is Theme{
 	replace [String] is namespace: ['base', 'suit'];
 
 	merge [[String]] is using: [
-		['base', 'sys', as Conditional()],
 		['base', 'fabric', [Color, ThemePreset, StrokeStyle, LineStyle, SolidFill]],
 		['base', 'suit', [Material, MaterialBackground, MaterialEdge, MaterialLayer, EffectConfig, ThemeEffects, ThemeSizes, ThemeTextStyles, ThemeTints]]
 	];

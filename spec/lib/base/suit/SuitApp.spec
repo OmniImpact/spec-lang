@@ -7,7 +7,6 @@ Class is SuitApp{
 	replace [String] is namespace: ['base', 'suit'];
 
 	merge [[String]] is using: [
-		['base', 'sys', as Conditional()],
 		['base', 'sys', as Time()],
 		['base', 'sys', [Bundle, SpinLock, Window]],
 		['base', 'sys', as Thread()],

@@ -5,10 +5,6 @@
 Class is LintIssue{
 	replace [String] is namespace: ['base', 'tooling', 'lint'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()]
-	];
-
 	## One-based line number where the issue was found (0 if general).
 	Int is line: 0;
 

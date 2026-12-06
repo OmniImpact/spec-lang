@@ -6,7 +6,6 @@ Class is Theme{
 
 	merge [[String]] is using: [
 		['base', 'sys', Conditional],
-		['base', 'sys', as Loops()],
 		['base', 'core', Result],
 		['base', 'struct', Array],
 		['base', 'data', [Json, JsonNumber, JsonBool]],

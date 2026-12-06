@@ -4,13 +4,9 @@
 Class of LintRule is InitShorthandRule{
 	replace [String] is namespace: ['base', 'tooling', 'lint', 'rules'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'text', TextEdit],
-		['base', 'tooling', 'lint', [LintRule, LintIssue, LintFix, SourceMasker]],
-		['base', 'compiler', 'ast', [ProgramNode, ClassInfo, Member, MemberKind, Statement, Expression, CallData]],
-		['base', 'struct', Array],
-		['base', 'sys', as Loops()],
-		['base', 'sys', as Conditional()]
+		['base', 'tooling', 'lint', [LintRule, SourceMasker]]
 	];
 
 	local String is curClassName: '';

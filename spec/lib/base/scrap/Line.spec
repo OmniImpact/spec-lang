@@ -5,7 +5,6 @@ Class of Node is Line{
 	replace [String] is namespace: ['base', 'scrap'];
 
 	merge [[String]] is using: [
-		['base', 'sys', as Conditional()],
 		['base', 'fabric', [DrawContext, StrokeStyle]],
 		['base', 'suit', 'layout', [Node, Size, Constraints]]
 	];

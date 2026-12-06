@@ -19,11 +19,8 @@ Class is Patch{
 	merge [[String]] is using: [
 		['base', 'text', PatchHunk],
 		['base', 'core', Result],
-		['base', 'core', SpecError],
 		['base', 'struct', Array],
-		['base', 'sys', as Ansi()],
-		['base', 'sys', as Loops()],
-		['base', 'sys', as Conditional()]
+		['base', 'sys', as Ansi()]
 	];
 
 	## Original file path (typically prefixed with `a/`).

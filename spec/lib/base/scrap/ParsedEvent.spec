@@ -5,7 +5,6 @@ Class is ParsedEvent{
 	replace [String] is namespace: ['base', 'scrap'];
 
 	merge [[String]] is using: [
-		['base', 'sys', as Conditional()],
 		['base', 'suit', [InputEvent, MouseButton]]
 	];
 

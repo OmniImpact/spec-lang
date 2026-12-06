@@ -6,8 +6,7 @@ Class is SuitFont{
 
 	merge [[String]] is using: [
 		['base', 'suit', SuitCanvas],
-		['base', 'sys', [as File(), Font]],
-		['base', 'sys', as Conditional()]
+		['base', 'sys', [as File(), Font]]
 	];
 
 	Font is native: Font();

@@ -7,13 +7,9 @@
 Class of LintRule is NarrowingCastRule{
 	replace [String] is namespace: ['base', 'tooling', 'lint', 'rules'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'tooling', 'lint', LintRule],
-		['base', 'tooling', 'lint', LintIssue],
-		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Parameter, Primitive, Type, Statement, Expression]],
-		['base', 'struct', Map],
-		['base', 'sys', as Loops()],
-		['base', 'sys', as Conditional()]
+		['base', 'compiler', 'ast', [Parameter, Primitive, Type]]
 	];
 
 	local Map of String to String is fieldTypes: Map:init();

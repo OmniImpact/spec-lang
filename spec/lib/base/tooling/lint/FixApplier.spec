@@ -6,12 +6,10 @@
 Class is FixApplier{
 	replace [String] is namespace: ['base', 'tooling', 'lint'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'core', Result],
 		['base', 'text', [TextEdit, Patch]],
-		['base', 'tooling', 'lint', [LintFix, LintFixFileResult]],
-		['base', 'sys', as Loops()],
-		['base', 'sys', as Conditional()]
+		['base', 'tooling', 'lint', [LintFix, LintFixFileResult]]
 	];
 
 	## Applies [fixes] to [source], skipping any fix whose edits overlap an

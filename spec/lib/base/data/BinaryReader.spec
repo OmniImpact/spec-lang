@@ -6,13 +6,9 @@ Class is BinaryReader{
 
 	merge [[String]] is using: [
 		['base', 'core', Result],
-		['base', 'core', SpecError],
 		['base', 'sys', as Mem()],
-		['base', 'sys', as Introspection()],
 		['base', 'sys', Buf],
-		['base', 'sys', as Conditional()],
 		['base', 'struct', Array],
-		['base', 'struct', Map],
 		['base', 'data', [BinaryError, BinaryWriter, BinaryCodecRegistry]]
 	];
 

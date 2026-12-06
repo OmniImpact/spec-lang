@@ -4,11 +4,6 @@
 Class is SourceMasker{
 	replace [String] is namespace: ['base', 'tooling', 'lint'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Loops()],
-		['base', 'sys', as Conditional()]
-	];
-
 	## Quote state carried across lines: '' outside any string, or the
 	## active quote — `'` a raw string, `"` an escaped string, `'''` a raw
 	## multi-line string.

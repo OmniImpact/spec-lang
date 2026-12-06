@@ -4,11 +4,8 @@
 Class of LintRule is BracketIndentationRule{
 	replace [String] is namespace: ['base', 'tooling', 'lint', 'rules'];
 
-	replace [[String]] is using: [
-		['base', 'tooling', 'lint', [LintRule, LintIssue, SourceMasker]],
-		['base', 'struct', Array],
-		['base', 'sys', as Loops()],
-		['base', 'sys', as Conditional()]
+	merge [[String]] is using: [
+		['base', 'tooling', 'lint', [LintRule, SourceMasker]]
 	];
 
 	replace Function of String is id(){

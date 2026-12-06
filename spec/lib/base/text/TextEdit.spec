@@ -10,10 +10,7 @@ Class is TextEdit{
 	replace [String] is namespace: ['base', 'text'];
 
 	merge [[String]] is using: [
-		['base', 'core', Result],
-		['base', 'core', SpecError],
-		['base', 'sys', as Loops()],
-		['base', 'sys', as Conditional()]
+		['base', 'core', Result]
 	];
 
 	## 1-based start line.

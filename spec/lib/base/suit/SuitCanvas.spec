@@ -5,7 +5,6 @@ Class is SuitCanvas{
 	replace [String] is namespace: ['base', 'suit'];
 
 	merge [[String]] is using: [
-		['base', 'sys', as Conditional()],
 		['base', 'sys', as Mem()]
 	];
 

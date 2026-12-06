@@ -5,7 +5,6 @@ Class is InputQueue{
 	replace [String] is namespace: ['base', 'suit'];
 
 	merge [[String]] is using: [
-		['base', 'sys', as Conditional()],
 		['base', 'sys', SpinLock],
 		['base', 'struct', Array],
 		['base', 'suit', InputEvent]

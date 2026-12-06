@@ -8,9 +8,7 @@ Class is Cli{
 		['base', 'cli', CliOption],
 		['base', 'data', Json],
 		['base', 'struct', [Array, Map]],
-		['base', 'sys', [Bundle, as File(), as Output(), as Process()]],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
+		['base', 'sys', [Bundle, as File(), as Output(), as Process()]]
 	];
 
 	String is appName: '';

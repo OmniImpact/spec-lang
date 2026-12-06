@@ -5,7 +5,6 @@ Class of Node is MenuContext{
 	replace [String] is namespace: ['base', 'scrap'];
 
 	merge [[String]] is using: [
-		['base', 'sys', as Conditional()],
 		['base', 'struct', Array],
 		['base', 'suit', [InputEvent, KeyCode]],
 		['base', 'fabric', DrawContext],

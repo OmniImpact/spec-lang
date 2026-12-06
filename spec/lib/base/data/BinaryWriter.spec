@@ -6,11 +6,8 @@ Class is BinaryWriter{
 
 	merge [[String]] is using: [
 		['base', 'sys', as Mem()],
-		['base', 'sys', as Introspection()],
 		['base', 'sys', Buf],
-		['base', 'sys', as Conditional()],
 		['base', 'struct', Array],
-		['base', 'struct', Map],
 		['base', 'data', BinaryCodable]
 	];
 

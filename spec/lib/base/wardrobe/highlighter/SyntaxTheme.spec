@@ -5,7 +5,6 @@ Class is SyntaxTheme{
 	replace [String] is namespace: ['base', 'wardrobe', 'highlighter'];
 
 	merge [[String]] is using: [
-		['base', 'sys', as Conditional()],
 		['base', 'fabric', Color],
 		['base', 'suit', Theme]
 	];

@@ -6,7 +6,6 @@ Class of Fill is PatternFill{
 	replace [String] is namespace: ['base', 'suit'];
 
 	merge [[String]] is using: [
-		['base', 'sys', as Conditional()],
 		['base', 'struct', [Array, Map]],
 		['base', 'fabric', [Color, FillMode, GradientBounds, FillStyle, SolidFill, LinearFill, RadialFill, GrainFill, VoronoiFill, CloudsFill, NoiseFill, PerlinFill]],
 		['base', 'suit', [Fill, ColorFill, FillPropKind, FillPropSpec]]

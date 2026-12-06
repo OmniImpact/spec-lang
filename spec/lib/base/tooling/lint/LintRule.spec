@@ -4,13 +4,10 @@
 Class is LintRule{
 	replace [String] is namespace: ['base', 'tooling', 'lint'];
 
-	replace [[String]] is using: [
-		['base', 'tooling', 'lint', LintIssue],
-		['base', 'tooling', 'lint', LintFix],
+	merge [[String]] is using: [
+		['base', 'tooling', 'lint', [LintIssue, LintFix]],
 		['base', 'compiler', 'ast', [ProgramNode, ClassInfo, Member, MemberKind, Statement, Expression, CallData, NamedArg]],
-		['base', 'struct', Array],
-		['base', 'sys', as Loops()],
-		['base', 'sys', as Conditional()]
+		['base', 'struct', Array]
 	];
 
 	replace Function is init(){

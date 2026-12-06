@@ -4,13 +4,9 @@
 Class of LintRule is CompactUsingRule{
 	replace [String] is namespace: ['base', 'tooling', 'lint', 'rules'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'text', TextEdit],
-		['base', 'tooling', 'lint', [LintRule, LintIssue, LintFix, SourceMasker]],
-		['base', 'compiler', 'ast', [ProgramNode, ClassInfo, Member, MemberKind, Expression, NamedArg]],
-		['base', 'struct', [Array, Map]],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
+		['base', 'tooling', 'lint', [LintRule, SourceMasker]]
 	];
 
 	replace Function of String is id(){

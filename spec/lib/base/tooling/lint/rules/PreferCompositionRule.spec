@@ -5,13 +5,8 @@
 Class of LintRule is PreferCompositionRule{
 	replace [String] is namespace: ['base', 'tooling', 'lint', 'rules'];
 
-	replace [[String]] is using: [
-		['base', 'tooling', 'lint', LintRule],
-		['base', 'tooling', 'lint', LintIssue],
-		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Statement, Expression, CallData]],
-		['base', 'struct', Map],
-		['base', 'sys', as Loops()],
-		['base', 'sys', as Conditional()]
+	merge [[String]] is using: [
+		['base', 'tooling', 'lint', LintRule]
 	];
 
 	local Map of String to String is localVars: Map();

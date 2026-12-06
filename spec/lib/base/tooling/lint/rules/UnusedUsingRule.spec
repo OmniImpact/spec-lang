@@ -4,14 +4,10 @@
 Class of LintRule is UnusedUsingRule{
 	replace [String] is namespace: ['base', 'tooling', 'lint', 'rules'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'text', TextEdit],
-		['base', 'tooling', 'lint', [LintRule, LintIssue, LintFix, SourceMasker]],
-		['base', 'compiler', 'ast', [ProgramNode, ClassInfo, Member, MemberKind, Type, Parameter, Statement, Expression, CallData, NamedArg]],
-		['base', 'struct', Array],
-		['base', 'struct', Map],
-		['base', 'sys', as Loops()],
-		['base', 'sys', as Conditional()]
+		['base', 'tooling', 'lint', [LintRule, SourceMasker]],
+		['base', 'compiler', 'ast', [Type, Parameter]]
 	];
 
 	local Map of String to String is refs: Map:init();

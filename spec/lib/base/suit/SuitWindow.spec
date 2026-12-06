@@ -5,7 +5,6 @@ Class is SuitWindow{
 	replace [String] is namespace: ['base', 'suit'];
 
 	merge [[String]] is using: [
-		['base', 'sys', as Conditional()],
 		['base', 'sys', as Mem()],
 		['base', 'struct', Array],
 		['base', 'suit', SuitCanvas],

@@ -5,10 +5,6 @@
 Class is PatchHunk{
 	replace [String] is namespace: ['base', 'text'];
 
-	merge [[String]] is using: [
-		['base', 'sys', as Loops()]
-	];
-
 	## 1-based start line in the original file.
 	Int is oldStart: 1;
 

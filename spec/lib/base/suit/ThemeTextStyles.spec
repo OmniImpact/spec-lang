@@ -5,7 +5,6 @@ Class is ThemeTextStyles{
 	replace [String] is namespace: ['base', 'suit'];
 
 	merge [[String]] is using: [
-		['base', 'sys', as Conditional()],
 		['base', 'struct', Array],
 		['base', 'fabric', [Color, TextStyle]],
 		['base', 'suit', [TextStyleSpec, Material]]

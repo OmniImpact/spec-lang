@@ -4,10 +4,8 @@
 Class of LintRule is TemplateStringRule{
 	replace [String] is namespace: ['base', 'tooling', 'lint', 'rules'];
 
-	replace [[String]] is using: [
-		['base', 'tooling', 'lint', [LintRule, LintIssue, SourceMasker]],
-		['base', 'compiler', 'ast', Expression],
-		['base', 'sys', as Conditional()]
+	merge [[String]] is using: [
+		['base', 'tooling', 'lint', [LintRule, SourceMasker]]
 	];
 
 	local [String] is maskedLines: [];

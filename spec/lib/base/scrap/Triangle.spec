@@ -5,7 +5,6 @@ Class of Node is Triangle{
 	replace [String] is namespace: ['base', 'scrap'];
 
 	merge [[String]] is using: [
-		['base', 'sys', as Conditional()],
 		['base', 'fabric', DrawContext],
 		['base', 'suit', 'layout', [Node, Size, Constraints]]
 	];

@@ -5,8 +5,6 @@ Class is Dialog{
 	replace [String] is namespace: ['base', 'scrap'];
 
 	merge [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
 		['base', 'sys', 'thread', ReadOnly],
 		['base', 'struct', Array],
 		['base', 'signal', BoolEmitter],
