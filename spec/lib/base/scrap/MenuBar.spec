@@ -6,7 +6,7 @@ Class of Node is MenuBar{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'suit', [SuitWindow, InputEvent, KeyCode, KeyMod]],
+		['base', 'suit', [SuitWindow, InputEvent, KeyCode]],
 		['base', 'fabric', [AnimState, Color, DrawContext, StrokeStyle]],
 		['base', 'suit', [EffectConfig, Material, MaterialEdge]],
 		['base', 'suit', 'layout', [Node, Size, Rect, Constraints, Axis, Align, Flex]],

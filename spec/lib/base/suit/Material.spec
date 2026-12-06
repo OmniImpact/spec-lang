@@ -9,7 +9,7 @@ Class is Material{
 		['base', 'math', as Math()],
 		['base', 'struct', Array],
 		['base', 'suit', SuitCanvas],
-		['base', 'fabric', [Color, FillStyle, SolidFill, StrokeStyle, DrawContext]],
+		['base', 'fabric', [Color, FillStyle, StrokeStyle, DrawContext]],
 		['base', 'suit', [MaterialBackground, MaterialEdge, MaterialLayer, MaterialBlendMode, MaterialBlendShape, EffectConfig, MaterialTexEntry]]
 	];
 

@@ -49,11 +49,14 @@ Class is BrowserViewModel{
 	LintReport is lintReport: LintReport();
 	Array of Array of String is lintBreakdownRows: Array();
 	Function is onLintBreakdownChange: local Function(){};
+	Function is onProjectFilesChanged: local Function(String is _path){};
 	BoolEmitter is unitRunning: BoolEmitter(initial: false);
 	BoolEmitter is hasUnitSuites: BoolEmitter(initial: false);
 	TextEmitter is unitSummary: TextEmitter(initial: BrowserStrings:UNIT_IDLE);
 	String is unitRootDir: '';
 	Array of SpecUnitSuiteWork is unitSuites: Array();
+	Boolean is unitHasRun: false;
+	Boolean is unitAutoRunPending: false;
 	Float is uiScale: 1.0;
 
 	Array of DocTabState is tabs: Array();
@@ -348,6 +351,23 @@ Class is BrowserViewModel{
 			files: report:files,
 			broken: report:broken
 		));
+		local Boolean is lintTabUpdated: false;
+		local Int is ti: 0;
+		while({ ti < tabs:length() }, {
+			if({ tabs:get(index: ti):kind == DocTabKind:LINT }, {
+				tabs:set(index: ti, item: DocTabState(
+					kind: DocTabKind:LINT,
+					title: BrowserStrings:LINT_TAB_TITLE,
+					lintReport: report
+				));
+				lintTabUpdated: true;
+			});
+			ti: ti + 1;
+		});
+		if({ lintTabUpdated }, {
+			host:onTabsChanged(tabs: tabs, selectIdx: activeTabIndex);
+			syncActiveTabNav();
+		});
 		notifyRedraw();
 	}
 
@@ -384,9 +404,17 @@ Class is BrowserViewModel{
 		if({ dirPath == '' }, { return; });
 		unitRootDir: dirPath;
 		unitSuites: Array();
+		unitHasRun: false;
+		unitAutoRunPending: false;
 		hasUnitSuites:emit(value: false);
 		unitSummary:emit(value: BrowserStrings:UNIT_DISCOVERING);
 		notifyRedraw();
+	}
+
+	## Triggers background unit test discovery for [dirPath] while keeping existing suites visible.
+	Function is refreshUnitDiscovery(String is dirPath){
+		if({ dirPath == '' }, { return; });
+		unitRootDir: dirPath;
 	}
 
 	## Applies discovered [suites] for the active project.
@@ -400,6 +428,27 @@ Class is BrowserViewModel{
 		}, {
 			BrowserStrings:UNIT_NO_TESTS
 		}));
+		local Boolean is testTabUpdated: false;
+		local Int is ti: 0;
+		while({ ti < tabs:length() }, {
+			if({ tabs:get(index: ti):kind == DocTabKind:TEST_RUNNER }, {
+				tabs:set(index: ti, item: DocTabState(
+					kind: DocTabKind:TEST_RUNNER,
+					title: BrowserStrings:UNIT_TAB_TITLE,
+					projectRoot: unitRootDir,
+					unitSuites: suites
+				));
+				testTabUpdated: true;
+			});
+			ti: ti + 1;
+		});
+		if({ testTabUpdated }, {
+			if({ unitHasRun && anySuites && !unitRunning:current() }, {
+				unitAutoRunPending: true;
+			});
+			host:onTabsChanged(tabs: tabs, selectIdx: activeTabIndex);
+			syncActiveTabNav();
+		});
 		notifyRedraw();
 	}
 
@@ -645,6 +694,8 @@ Class is BrowserViewModel{
 				navigateToId(targetId: history:currentId, recordHistory: false);
 			});
 			statusText:emit(value: "Updated: {{changedPath}}");
+			local Function is fcb: onProjectFilesChanged;
+			fcb(changedPath);
 			notifyRedraw();
 		});
 		notifyRedraw();

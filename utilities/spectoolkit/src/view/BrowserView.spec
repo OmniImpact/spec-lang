@@ -376,6 +376,20 @@ Class of SuitView, BrowserHost is BrowserView{
 			leftTabs:setTabDot(idx: 1, argbColor: dotArgb);
 		};
 
+		:vm:onProjectFilesChanged: local Function(String is changedPath){
+			if({ changedPath:sEndsWith(suffix: '.spec') && :vm:docIndex:rootDir != '' }, {
+				local String is projRoot: :vm:docIndex:rootDir;
+				if({ !:vm:lintingActive:current() }, {
+					:vm:prepareLint(dirPath: projRoot);
+					workers:requestLint(dir: projRoot);
+				});
+				if({ !:vm:unitRunning:current() }, {
+					:vm:refreshUnitDiscovery(dirPath: projRoot);
+					workers:requestUnitDiscovery(dir: projRoot);
+				});
+			});
+		};
+
 		local GridFlexH is midSplit: GridFlexH(
 			panels: Array([
 				GridFlexPanel(child: leftTabs, sizePt: 230.0, minSizePt: 190.0, maxSizePt: 520.0, flex: false),

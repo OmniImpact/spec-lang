@@ -13,8 +13,8 @@ Class of Node is DateSelector{
 		['base', 'suit', InputEvent],
 		['base', 'fabric', [Color, DrawContext, FillStyle, SolidFill]],
 		['base', 'fabric', 'svg', SvgRenderer],
-		['base', 'suit', [Theme, EffectConfig]],
-		['base', 'suit', 'layout', [Node, Size, Rect, Constraints, Scale, Column]],
+		['base', 'suit', [EffectConfig]],
+		['base', 'suit', 'layout', [Node, Size, Rect, Constraints, Column]],
 		['base', 'scrap', [Button, ScrollView, ParsedEvent, Triangle]]
 	];
 

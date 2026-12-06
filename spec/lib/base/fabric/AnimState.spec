@@ -5,8 +5,7 @@ Class is AnimState{
 	replace [String] is namespace: ['base', 'fabric'];
 
 	merge [[String]] is using: [
-		['base', 'fabric', AnimTrack],
-		['base', 'fabric', AnimEasing]
+		['base', 'fabric', AnimTrack]
 	];
 
 	AnimTrack is offsetX: AnimTrack(initial: 0.0);

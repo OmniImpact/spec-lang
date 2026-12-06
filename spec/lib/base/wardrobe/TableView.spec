@@ -8,9 +8,9 @@ Class of Node is TableView{
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'suit', [InputEvent, KeyCode]],
-		['base', 'fabric', [Color, DrawContext]],
-		['base', 'suit', [Theme, EffectConfig]],
-		['base', 'suit', 'layout', [Node, Size, Rect, Constraints, Scale]],
+		['base', 'fabric', [DrawContext]],
+		['base', 'suit', [EffectConfig]],
+		['base', 'suit', 'layout', [Node, Size, Rect, Constraints]],
 		['base', 'scrap', [ScrollView, ParsedEvent, as Triangle()]],
 		['base', 'wardrobe', [TableBody, TextAlign]]
 	];

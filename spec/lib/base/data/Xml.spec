@@ -7,8 +7,7 @@ Class is Xml{
 	merge [[String]] is using: [
 		['base', 'core', Result],
 		['base', 'data', XmlError],
-		['base', 'data', XmlNode],
-		['base', 'struct', Array]
+		['base', 'data', XmlNode]
 	];
 
 	local Int is pos: 0;

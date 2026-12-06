@@ -675,4 +675,45 @@ Class is CodeSample{
 		local String is diskText: fileRead(path: tmpFile, default: '');
 		Assert:isTrue(diskText:sContains(needle: "\t\tval: :val + 1;"));
 	}
+
+	## Verifies applyCompletedLint and applyUnitDiscovery refresh open LINT and TEST_RUNNER tabs.
+	Function is testRealtimeLintAndUnitTabRefresh(){
+		local BrowserViewModel is bvm: BrowserViewModel();
+		bvm:bindHost(host: :);
+
+		local LintReport is rep1: LintReport(rootDir: '/tmp');
+		rep1:files: 1;
+		rep1:warnings: 2;
+		rep1:notices: 1;
+		bvm:applyCompletedLint(report: rep1);
+		bvm:openLintAnalysisTab();
+		Assert:areEqualInt(1, bvm:tabs:length());
+		Assert:areEqualInt(2, bvm:tabs:get(index: 0):lintReport:warnings);
+
+		local LintReport is rep2: LintReport(rootDir: '/tmp');
+		rep2:files: 1;
+		rep2:warnings: 0;
+		rep2:notices: 0;
+		bvm:applyCompletedLint(report: rep2);
+		Assert:areEqualInt(0, bvm:tabs:get(index: 0):lintReport:warnings);
+
+		local Array of SpecUnitSuiteWork is suites1: Array([
+			SpecUnitSuiteWork(filePath: '/tmp/TestA.spec', testDir: '/tmp', displayName: 'TestA.spec')
+		]);
+		bvm:prepareUnitDiscovery(dirPath: '/tmp');
+		bvm:applyUnitDiscovery(dirPath: '/tmp', suites: suites1);
+		bvm:openTestRunnerTab();
+		Assert:areEqualInt(2, bvm:tabs:length());
+		Assert:areEqualInt(1, bvm:tabs:get(index: 1):unitSuites:length());
+
+		bvm:unitHasRun: true;
+		local Array of SpecUnitSuiteWork is suites2: Array([
+			SpecUnitSuiteWork(filePath: '/tmp/TestA.spec', testDir: '/tmp', displayName: 'TestA.spec'),
+			SpecUnitSuiteWork(filePath: '/tmp/TestB.spec', testDir: '/tmp', displayName: 'TestB.spec')
+		]);
+		bvm:refreshUnitDiscovery(dirPath: '/tmp');
+		bvm:applyUnitDiscovery(dirPath: '/tmp', suites: suites2);
+		Assert:areEqualInt(2, bvm:tabs:get(index: 1):unitSuites:length());
+		Assert:isTrue(bvm:unitAutoRunPending);
+	}
 }

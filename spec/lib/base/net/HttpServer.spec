@@ -12,7 +12,6 @@ Class is HttpServer{
 		['base', 'net', 'tls', TlsServer],
 		['base', 'net', 'tls', TlsServerSession],
 		['base', 'struct', Array],
-		['base', 'struct', List],
 		['base', 'sys', as File()],
 		['base', 'sys', as Mem()],
 		['base', 'sys', 'thread', [ThreadScope, ReadOnly, Shared]]

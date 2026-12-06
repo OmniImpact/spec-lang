@@ -7,9 +7,8 @@ Class of Node is TabContainer{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'suit', InputEvent],
 		['base', 'fabric', [DrawContext, StrokeStyle]],
-		['base', 'suit', [Material, MaterialEdge, EffectConfig]],
+		['base', 'suit', [Material, MaterialEdge]],
 		['base', 'suit', 'layout', [Node, Size, Rect, Constraints, Axis]],
 		['base', 'scrap', [TabEdge, TabBar]]
 	];

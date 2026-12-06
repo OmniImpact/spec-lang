@@ -9,7 +9,7 @@ Class of Node is DropdownBase{
 		['base', 'suit', [InputEvent, KeyCode]],
 		['base', 'fabric', DrawContext],
 		['base', 'suit', EffectConfig],
-		['base', 'suit', 'layout', [Node, Size, Rect, Constraints]],
+		['base', 'suit', 'layout', [Node, Rect]],
 		['base', 'scrap', ParsedEvent]
 	];
 

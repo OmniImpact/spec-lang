@@ -6,10 +6,8 @@ Class of Node is Toast{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'suit', InputEvent],
-		['base', 'fabric', [Color, DrawContext]],
-		['base', 'suit', Theme],
-		['base', 'suit', 'layout', [Node, Size, Rect, Constraints, Scale]],
+		['base', 'fabric', [DrawContext]],
+		['base', 'suit', 'layout', [Node, Size, Rect, Constraints]],
 		['base', 'scrap', Button],
 		['base', 'wardrobe', ToastKind]
 	];

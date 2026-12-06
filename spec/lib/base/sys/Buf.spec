@@ -7,8 +7,7 @@ Class is Buf{
 	replace [[String]] is using: [
 		['base', 'sys', as Mem()],
 		['base', 'sys', as Loops()],
-		['base', 'sys', as Conditional()],
-		['base', 'struct', Array]
+		['base', 'sys', as Conditional()]
 	];
 
 	## Number of bytes held by this buffer.

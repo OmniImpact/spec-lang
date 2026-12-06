@@ -5,7 +5,6 @@ Class of Node is MarkdownLink{
 	replace [String] is namespace: ['base', 'wardrobe'];
 
 	merge [[String]] is using: [
-		['base', 'struct', Array],
 		['base', 'fabric', [Color, DrawContext]],
 		['base', 'suit', InputEvent],
 		['base', 'suit', 'layout', [Node, Size, Constraints]],

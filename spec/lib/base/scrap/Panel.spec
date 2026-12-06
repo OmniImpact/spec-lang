@@ -6,7 +6,7 @@ Class of Node is Panel{
 
 	merge [[String]] is using: [
 		['base', 'fabric', DrawContext],
-		['base', 'suit', 'layout', [Node, Size, Rect, Constraints]]
+		['base', 'suit', 'layout', [Node, Size, Constraints]]
 	];
 
 	Float is widthPt: 0.0;

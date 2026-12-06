@@ -6,7 +6,7 @@ Class of Node is MaterialSwatch{
 	replace [String] is namespace: ['base', 'wardrobe'];
 
 	merge [[String]] is using: [
-		['base', 'fabric', [Color, DrawContext]],
+		['base', 'fabric', [DrawContext]],
 		['base', 'suit', [Material, TextStyleSpec]],
 		['base', 'suit', 'layout', [Node, Size, Constraints]]
 	];

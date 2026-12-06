@@ -137,6 +137,24 @@ Class of SuitView is DocTabsHost{
 
 	## Synchronizes the tab strip and cached pages with [tabs] and [selectIdx].
 	Function is syncTabs(Array of DocTabState is tabs, Int is selectIdx){
+		# Prune cached pages whose DocTabState was closed or replaced
+		local Int is ci: renderedTabs:length() - 1;
+		while({ ci >= 0 }, {
+			local DocTabState is cachedSt: renderedTabs:get(index: ci);
+			local Boolean is stillPresent: false;
+			local Int is ti: 0;
+			while({ ti < tabs:length() }, {
+				if({ tabs:get(index: ti) == cachedSt }, { stillPresent: true; });
+				ti: ti + 1;
+			});
+			if({ !stillPresent }, {
+				renderedTabs:removeAt(index: ci);
+				renderedPages:removeAt(index: ci);
+				renderedMdViews:removeAt(index: ci);
+			});
+			ci: ci - 1;
+		});
+
 		local Array of String is titles: Array();
 		local Array of Node is pages: Array();
 		local Int is i: 0;

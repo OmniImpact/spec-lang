@@ -9,7 +9,7 @@ Class of DropdownBase is Popover{
 	merge [[String]] is using: [
 		['base', 'suit', [InputEvent, KeyCode]],
 		['base', 'fabric', [Color, DrawContext]],
-		['base', 'suit', [Theme, EffectConfig]],
+		['base', 'suit', [Theme]],
 		['base', 'suit', 'layout', [Node, Size, Rect, Constraints, Scale, Padding]],
 		['base', 'scrap', [DropdownBase, ScrollView, Button, Gripper, Line, ParsedEvent]]
 	];

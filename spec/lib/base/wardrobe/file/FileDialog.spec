@@ -11,7 +11,7 @@ Class of Dialog is FileDialog{
 		['base', 'sys', [Dir, as File(), Process, Time]],
 		['base', 'struct', Array],
 		['base', 'signal', [BoolEmitter, TextEmitter, SignalBag]],
-		['base', 'suit', [SuitWindow, KeyCode, KeyMod, Theme]],
+		['base', 'suit', [Theme]],
 		['base', 'suit', 'layout', [Node, Scale, Column, Row, Padding, GridFlexH, GridFlexPanel]],
 		['base', 'fabric', ThemePreset],
 		['base', 'scrap', [Button, TextInput, Label, MenuContext, MenuEntry, SelectDropdown, Dialog, DialogButton]],

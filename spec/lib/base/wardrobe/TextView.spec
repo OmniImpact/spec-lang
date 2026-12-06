@@ -15,7 +15,7 @@ Class of Node is TextView{
 		['base', 'fabric', [Color, DrawContext, FillStyle]],
 		['base', 'fabric', 'svg', SvgRenderer],
 		['base', 'suit', [Theme, Material, MaterialBackground]],
-		['base', 'suit', 'layout', [Node, Size, Rect, Constraints]],
+		['base', 'suit', 'layout', [Node, Size, Constraints]],
 		['base', 'scrap', [MenuContext, ParsedEvent, TextCursor, TextEditUtil, TextEditOp, UndoHistory]],
 		['base', 'wardrobe', 'highlighter', [Highlighter, SyntaxTheme]]
 	];

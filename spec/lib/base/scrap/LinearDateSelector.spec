@@ -12,8 +12,8 @@ Class of Node is LinearDateSelector{
 		['base', 'suit', InputEvent],
 		['base', 'fabric', [Color, DrawContext, FillStyle, SolidFill]],
 		['base', 'fabric', 'svg', SvgRenderer],
-		['base', 'suit', [Theme, EffectConfig]],
-		['base', 'suit', 'layout', [Node, Size, Rect, Constraints, Scale]],
+		['base', 'suit', [EffectConfig]],
+		['base', 'suit', 'layout', [Node, Size, Constraints]],
 		['base', 'scrap', [ParsedEvent, Triangle]]
 	];
 

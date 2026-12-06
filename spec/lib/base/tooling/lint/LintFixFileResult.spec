@@ -7,8 +7,7 @@ Class is LintFixFileResult{
 
 	replace [[String]] is using: [
 		['base', 'text', Patch],
-		['base', 'tooling', 'lint', LintFix],
-		['base', 'struct', Array]
+		['base', 'tooling', 'lint', LintFix]
 	];
 
 	## Path of the linted file.

@@ -8,8 +8,8 @@ Class of Node is ColorSwatchHistory{
 		['base', 'struct', Array],
 		['base', 'suit', InputEvent],
 		['base', 'fabric', [Color, DrawContext, StrokeStyle]],
-		['base', 'suit', [EffectConfig, MaterialEdge]],
-		['base', 'suit', 'layout', [Node, Size, Rect, Constraints]],
+		['base', 'suit', [MaterialEdge]],
+		['base', 'suit', 'layout', [Node, Size, Constraints]],
 		['base', 'scrap', ParsedEvent]
 	];
 

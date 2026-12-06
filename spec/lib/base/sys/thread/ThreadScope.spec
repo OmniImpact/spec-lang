@@ -296,11 +296,12 @@ Class is ThreadScope{
 		local Int is idx: 0;
 		local Boolean is more: true;
 		local Int is primaryUnhandledAddr: 0;
+		local Task is emptyTask: Task:init();
 		while({ more }, {
 			Thread:mutexLock(handle: :mutex);
 			local Int is total: :tasks:length();
 			local Boolean is hasNext: idx < total;
-			local Task is nextTask: if({ hasNext }, { :tasks:get(index: idx) }, { Task:init() });
+			local Task is nextTask: if({ hasNext }, { :tasks:get(index: idx) }, { emptyTask });
 			Thread:mutexUnlock(handle: :mutex);
 			if({ hasNext }, {
 				if({ Mem:objToAddr(obj: nextTask) != 0 }, {

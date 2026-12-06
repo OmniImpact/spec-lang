@@ -15,8 +15,7 @@ Class is LintFix{
 	replace [String] is namespace: ['base', 'tooling', 'lint'];
 
 	replace [[String]] is using: [
-		['base', 'text', TextEdit],
-		['base', 'struct', Array]
+		['base', 'text', TextEdit]
 	];
 
 	## Rule identifier that produced this fix.

@@ -7,8 +7,8 @@ Class is Theme{
 
 	merge [[String]] is using: [
 		['base', 'sys', as Conditional()],
-		['base', 'fabric', [Color, ThemePreset, StrokeStyle, LineStyle, GradientBounds, SolidFill, LinearFill, PerlinFill]],
-		['base', 'suit', [Material, MaterialBackground, MaterialEdge, MaterialLayer, MaterialBlendMode, MaterialBlendShape, EffectConfig, ThemeEffects, ThemeSizes, ThemeTextStyles, ThemeTints, TextStyleSpec]]
+		['base', 'fabric', [Color, ThemePreset, StrokeStyle, LineStyle, SolidFill]],
+		['base', 'suit', [Material, MaterialBackground, MaterialEdge, MaterialLayer, EffectConfig, ThemeEffects, ThemeSizes, ThemeTextStyles, ThemeTints]]
 	];
 
 	Material is background: Material(name: 'background');

@@ -6,7 +6,7 @@ Class of Node is ProgressBar{
 
 	merge [[String]] is using: [
 		['base', 'fabric', [DrawContext, StrokeStyle]],
-		['base', 'suit', [EffectConfig, Material, MaterialEdge, MaterialLayer]],
+		['base', 'suit', [Material, MaterialEdge, MaterialLayer]],
 		['base', 'suit', 'layout', [Node, Size, Constraints]]
 	];
 

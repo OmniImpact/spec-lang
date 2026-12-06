@@ -177,6 +177,7 @@ Class of SuitView is TestRunnerTabView{
 				overallBar:setValue(next: 0.0);
 				splitPane:setPanelVisible(index: 1, visible: false);
 				splitPane:onArrange(bounds: splitPane:bounds);
+				vm:unitHasRun: true;
 				vm:unitRunning:emit(value: true);
 				runStopBtn:label: BrowserStrings:UNIT_BTN_STOP;
 				runStopBtn:markLayoutDirty();
@@ -262,6 +263,11 @@ Class of SuitView is TestRunnerTabView{
 			])
 		);
 		col:setPaddingPt(all: 8.0);
+		if({ vm:unitAutoRunPending && suites:length() > 0 && !vm:unitRunning:current() }, {
+			vm:unitAutoRunPending: false;
+			local Function is triggerRun: runStopBtn:onClick;
+			triggerRun();
+		});
 		return col as Node;
 	}
 }

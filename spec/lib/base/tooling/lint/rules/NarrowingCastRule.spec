@@ -18,7 +18,6 @@ Class of LintRule is NarrowingCastRule{
 		['base', 'compiler', 'ast', Type],
 		['base', 'compiler', 'ast', Statement],
 		['base', 'compiler', 'ast', Expression],
-		['base', 'struct', Array],
 		['base', 'struct', Map],
 		['base', 'sys', as Loops()],
 		['base', 'sys', as Conditional()]

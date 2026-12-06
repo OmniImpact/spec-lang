@@ -8,7 +8,6 @@ Class of TextView is CodeEditorView{
 		['base', 'struct', Array],
 		['base', 'signal', [TextEmitter, BoolEmitter]],
 		['base', 'fabric', DrawContext],
-		['base', 'suit', Theme],
 		['base', 'wardrobe', TextView],
 		['base', 'wardrobe', 'highlighter', [
 			Highlighter, HighlighterSpec, HighlighterMarkdown, HighlighterJson,

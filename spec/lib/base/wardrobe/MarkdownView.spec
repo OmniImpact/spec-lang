@@ -10,7 +10,7 @@ Class of Node is MarkdownView{
 		['base', 'struct', [Array, Map]],
 		['base', 'signal', [TextEmitter, BoolEmitter, SignalBag]],
 		['base', 'suit', 'layout', [Node, Size, Rect, Constraints, Column, Align, Padding, FlowH, Row]],
-		['base', 'scrap', [Icon, Label, Line, Panel, ScrollView, SectionH, TextEditUtil]],
+		['base', 'scrap', [Icon, Label, Line, Panel, ScrollView, SectionH]],
 		['base', 'wardrobe', [CodeEditorView, MarkdownLink, MarkdownTheme, TextView]]
 	];
 

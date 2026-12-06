@@ -9,7 +9,7 @@ Class of Node is TextArea{
 		['base', 'math', as Math()],
 		['base', 'struct', Array],
 		['base', 'suit', [InputEvent, KeyCode, KeyMod]],
-		['base', 'fabric', [Color, DrawContext]],
+		['base', 'fabric', [DrawContext]],
 		['base', 'suit', EffectConfig],
 		['base', 'suit', 'layout', [Node, Size, Rect, Constraints]],
 		['base', 'scrap', [MenuContext, ParsedEvent, ScrollPhysics, TextCursor, TextEditOp, UndoHistory, TextEditUtil]]

@@ -9,7 +9,6 @@ Class of LintRule is TemplateStringRule{
 		['base', 'tooling', 'lint', LintIssue],
 		['base', 'tooling', 'lint', SourceMasker],
 		['base', 'compiler', 'ast', Expression],
-		['base', 'struct', Array],
 		['base', 'sys', as Conditional()]
 	];
 

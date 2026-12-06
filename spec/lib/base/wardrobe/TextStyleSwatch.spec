@@ -5,7 +5,7 @@ Class of Node is TextStyleSwatch{
 	replace [String] is namespace: ['base', 'wardrobe'];
 
 	merge [[String]] is using: [
-		['base', 'fabric', [Color, DrawContext]],
+		['base', 'fabric', [DrawContext]],
 		['base', 'suit', TextStyleSpec],
 		['base', 'suit', 'layout', [Node, Size, Constraints]]
 	];

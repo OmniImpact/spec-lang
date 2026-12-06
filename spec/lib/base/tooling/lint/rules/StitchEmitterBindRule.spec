@@ -10,11 +10,9 @@ Class of LintRule is StitchEmitterBindRule{
 		['base', 'tooling', 'lint', LintIssue],
 		['base', 'compiler', 'ast', ClassInfo],
 		['base', 'compiler', 'ast', Member],
-		['base', 'compiler', 'ast', MemberKind],
 		['base', 'compiler', 'ast', Statement],
 		['base', 'compiler', 'ast', Expression],
 		['base', 'compiler', 'ast', CallData],
-		['base', 'compiler', 'ast', NamedArg],
 		['base', 'sys', as Loops()],
 		['base', 'sys', as Conditional()]
 	];

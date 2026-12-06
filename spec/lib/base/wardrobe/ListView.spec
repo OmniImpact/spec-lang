@@ -9,7 +9,7 @@ Class of Node is ListView{
 		['base', 'struct', Array],
 		['base', 'suit', [InputEvent, KeyCode]],
 		['base', 'fabric', DrawContext],
-		['base', 'suit', [Theme, EffectConfig]],
+		['base', 'suit', [EffectConfig]],
 		['base', 'suit', 'layout', [Node, Size, Rect, Constraints]],
 		['base', 'scrap', [ScrollView, ParsedEvent]],
 		['base', 'wardrobe', ListBody]

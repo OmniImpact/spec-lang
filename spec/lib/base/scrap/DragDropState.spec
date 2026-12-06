@@ -5,8 +5,8 @@ Class is DragDropState{
 	replace [String] is namespace: ['base', 'scrap'];
 
 	merge [[String]] is using: [
-		['base', 'fabric', [Color, DrawContext, StrokeStyle]],
-		['base', 'suit', [Theme, EffectConfig, Material, MaterialEdge, MaterialLayer]],
+		['base', 'fabric', [Color, DrawContext]],
+		['base', 'suit', [Theme, Material, MaterialEdge]],
 		['base', 'suit', 'layout', [Rect, Scale]]
 	];
 

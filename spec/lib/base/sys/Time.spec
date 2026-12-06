@@ -8,7 +8,6 @@ Class is Time{
 	merge [[String]] is using: [
 		['base', 'sysinternal', Time],
 		['base', 'sys', 'thread', ThreadScope],
-		['base', 'sys', 'thread', Task],
 		['base', 'struct', Array],
 		['base', 'sys', as Parallel()]
 	];

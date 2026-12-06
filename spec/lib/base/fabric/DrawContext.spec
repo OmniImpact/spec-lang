@@ -13,7 +13,7 @@ Class is DrawContext{
 		['base', 'math', as Math()],
 		['base', 'struct', Array],
 		['base', 'suit', SuitCanvas],
-		['base', 'fabric', [Color, FillMode, GradientBounds, FillStyle, StrokeStyle]]
+		['base', 'fabric', [Color, FillStyle, StrokeStyle]]
 	];
 
 	held Font is sharedFont: Font();

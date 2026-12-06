@@ -10,7 +10,6 @@ Class is FixApplier{
 		['base', 'core', Result],
 		['base', 'text', [TextEdit, Patch]],
 		['base', 'tooling', 'lint', [LintFix, LintFixFileResult]],
-		['base', 'struct', Array],
 		['base', 'sys', as Loops()],
 		['base', 'sys', as Conditional()]
 	];

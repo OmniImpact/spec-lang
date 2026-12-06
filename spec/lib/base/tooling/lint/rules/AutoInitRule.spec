@@ -11,7 +11,6 @@ Class of LintRule is AutoInitRule{
 		['base', 'compiler', 'ast', ClassInfo],
 		['base', 'compiler', 'ast', Member],
 		['base', 'compiler', 'ast', MemberKind],
-		['base', 'compiler', 'ast', Parameter],
 		['base', 'compiler', 'ast', Statement],
 		['base', 'compiler', 'ast', Expression],
 		['base', 'struct', Map],

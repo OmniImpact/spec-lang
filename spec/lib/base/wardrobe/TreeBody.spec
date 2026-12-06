@@ -10,10 +10,9 @@ Class of Node is TreeBody{
 		['base', 'sys', as Time()],
 		['base', 'struct', Array],
 		['base', 'suit', InputEvent],
-		['base', 'fabric', [Color, DrawContext, StrokeStyle, AnimTrack]],
+		['base', 'fabric', [DrawContext, StrokeStyle, AnimTrack]],
 		['base', 'fabric', 'svg', SvgRenderer],
-		['base', 'suit', [Theme, EffectConfig]],
-		['base', 'suit', 'layout', [Node, Size, Rect, Constraints]],
+		['base', 'suit', 'layout', [Node, Size, Constraints]],
 		['base', 'scrap', [ParsedEvent, as Line()]],
 		['base', 'wardrobe', TreeNode]
 	];

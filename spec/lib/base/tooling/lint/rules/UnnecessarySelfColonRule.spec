@@ -18,7 +18,6 @@ Class of LintRule is UnnecessarySelfColonRule{
 		['base', 'compiler', 'ast', Statement],
 		['base', 'compiler', 'ast', Expression],
 		['base', 'compiler', 'ast', CallData],
-		['base', 'compiler', 'ast', NamedArg],
 		['base', 'struct', Array],
 		['base', 'struct', Map],
 		['base', 'sys', as Loops()],

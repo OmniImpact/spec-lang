@@ -6,7 +6,7 @@ Class of Node is Spinner{
 
 	merge [[String]] is using: [
 		['base', 'math', as Math()],
-		['base', 'fabric', [Color, DrawContext, StrokeStyle]],
+		['base', 'fabric', [DrawContext, StrokeStyle]],
 		['base', 'suit', MaterialEdge],
 		['base', 'suit', 'layout', [Node, Size, Constraints]]
 	];

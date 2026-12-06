@@ -9,8 +9,6 @@ Class of LintRule is MathRandomRule{
 		['base', 'tooling', 'lint', LintIssue],
 		['base', 'compiler', 'ast', Expression],
 		['base', 'compiler', 'ast', CallData],
-		['base', 'compiler', 'ast', NamedArg],
-		['base', 'struct', Array],
 		['base', 'sys', as Conditional()]
 	];
 

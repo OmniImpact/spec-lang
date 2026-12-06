@@ -6,7 +6,7 @@ Class of Node is Label{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'fabric', [Color, DrawContext, TextStyle]],
+		['base', 'fabric', [DrawContext, TextStyle]],
 		['base', 'suit', TextStyleSpec],
 		['base', 'suit', 'layout', [Node, Size, Constraints]]
 	];

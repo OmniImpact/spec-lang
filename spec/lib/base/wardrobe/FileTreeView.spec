@@ -10,7 +10,6 @@ Class of Node is FileTreeView{
 		['base', 'sys', as Dir()],
 		['base', 'sys', as Process()],
 		['base', 'struct', Array],
-		['base', 'suit', Theme],
 		['base', 'suit', 'layout', [Node, Size, Rect, Constraints]],
 		['base', 'scrap', SelectDropdown],
 		['base', 'wardrobe', [TreeNode, TreeView]],

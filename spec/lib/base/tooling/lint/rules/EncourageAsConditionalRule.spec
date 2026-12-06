@@ -13,7 +13,6 @@ Class of LintRule is EncourageAsConditionalRule{
 		['base', 'compiler', 'ast', Member],
 		['base', 'compiler', 'ast', MemberKind],
 		['base', 'compiler', 'lexer', Keyword],
-		['base', 'struct', Array],
 		['base', 'sys', as Conditional()],
 		['base', 'sys', as Loops()]
 	];

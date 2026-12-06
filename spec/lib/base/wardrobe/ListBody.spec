@@ -8,8 +8,7 @@ Class of Node is ListBody{
 		['base', 'struct', Array],
 		['base', 'suit', InputEvent],
 		['base', 'fabric', [Color, DrawContext, AnimTrack]],
-		['base', 'suit', Theme],
-		['base', 'suit', 'layout', [Node, Size, Rect, Constraints]],
+		['base', 'suit', 'layout', [Node, Size, Constraints]],
 		['base', 'scrap', ParsedEvent]
 	];
 

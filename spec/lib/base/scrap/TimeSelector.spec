@@ -9,10 +9,10 @@ Class of Node is TimeSelector{
 		['base', 'sys', DateTime],
 		['base', 'sys', as DateTime()],
 		['base', 'suit', InputEvent],
-		['base', 'fabric', [Color, DrawContext]],
+		['base', 'fabric', [DrawContext]],
 		['base', 'fabric', 'svg', SvgRenderer],
-		['base', 'suit', [Theme, EffectConfig]],
-		['base', 'suit', 'layout', [Node, Size, Rect, Constraints, Scale]],
+		['base', 'suit', [EffectConfig]],
+		['base', 'suit', 'layout', [Node, Size, Constraints]],
 		['base', 'scrap', [ParsedEvent, Triangle]]
 	];
 

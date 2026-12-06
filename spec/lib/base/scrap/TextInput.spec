@@ -8,7 +8,7 @@ Class of Node is TextInput{
 		['base', 'sys', Time],
 		['base', 'math', as Math()],
 		['base', 'suit', [InputEvent, KeyCode, KeyMod]],
-		['base', 'fabric', [Color, DrawContext]],
+		['base', 'fabric', [DrawContext]],
 		['base', 'suit', EffectConfig],
 		['base', 'suit', 'layout', [Node, Size, Rect, Constraints]],
 		['base', 'scrap', [MenuContext, ParsedEvent, TextCursor, TextEditOp, UndoHistory, TextEditUtil]]

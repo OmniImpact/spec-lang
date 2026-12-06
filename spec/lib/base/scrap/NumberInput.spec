@@ -7,7 +7,7 @@ Class of Node is NumberInput{
 	merge [[String]] is using: [
 		['base', 'sys', Time],
 		['base', 'suit', [InputEvent, KeyCode, KeyMod]],
-		['base', 'fabric', [Color, DrawContext, StrokeStyle]],
+		['base', 'fabric', [DrawContext, StrokeStyle]],
 		['base', 'suit', [EffectConfig, Material, MaterialEdge, MaterialLayer]],
 		['base', 'suit', 'layout', [Node, Size, Rect, Constraints]],
 		['base', 'scrap', [ParsedEvent, TextCursor, TextEditUtil]]

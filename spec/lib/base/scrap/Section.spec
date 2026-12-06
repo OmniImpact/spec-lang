@@ -9,7 +9,7 @@ Class of Node is Section{
 		['base', 'struct', Array],
 		['base', 'suit', InputEvent],
 		['base', 'fabric', DrawContext],
-		['base', 'suit', 'layout', [Node, Size, Rect, Constraints, Axis, Align, Flex]],
+		['base', 'suit', 'layout', [Node, Rect, Axis, Align, Flex]],
 		['base', 'scrap', [Label, Button, DragDropState, ParsedEvent]]
 	];
 

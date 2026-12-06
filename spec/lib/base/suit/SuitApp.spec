@@ -644,7 +644,7 @@ Class is SuitApp{
 				roApp:get():uiWorkerLoop();
 			});
 
-		while({ :isRunning() }, {
+			while({ :isRunning() }, {
 				local Int is nowMs: Time:monotonicMs();
 				if({ (nowMs - startMs) >= durationMs }, {
 					:stop();

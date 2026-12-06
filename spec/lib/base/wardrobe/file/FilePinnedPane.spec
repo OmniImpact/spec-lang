@@ -7,7 +7,7 @@ Class of Node is FilePinnedPane{
 	merge [[String]] is using: [
 		['base', 'suit', InputEvent],
 		['base', 'fabric', [Color, DrawContext]],
-		['base', 'suit', 'layout', [Node, Size, Constraints, Rect, Column, Row, Padding]],
+		['base', 'suit', 'layout', [Node, Size, Constraints, Rect, Column, Padding]],
 		['base', 'scrap', [Button, DragDropState, Label, MenuContext, MenuEntry, ParsedEvent, ScrollView]],
 		['base', 'wardrobe', 'file', FilePinnedLocations]
 	];
