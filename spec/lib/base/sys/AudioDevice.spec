@@ -18,14 +18,14 @@ Class is AudioDevice{
 		}, {
 			'Audio error'
 		});
-		onError(SpecError:init(kind: kind, description: msg));
+		onError(SpecError(kind: kind, description: msg));
 	}
 
 	## Computes/returns open (`Int`) from [sampleRate], [channels], [format], [onError].
 	Function of Int is open(Int is sampleRate, Int is channels, Int is format, Function is onError: local Function(SpecError of AudioError is error){}){
 		local Int is h: base:sysinternal:Audio:pal_audio_open(sample_rate: sampleRate, channels: channels, format: format);
 		if({ h < 0 }, {
-			:emitLastError(kind: AudioError:OPEN_FAILED, onError: onError);
+			emitLastError(kind: AudioError:OPEN_FAILED, onError: onError);
 		});
 		return h;
 	}
@@ -36,7 +36,7 @@ Class is AudioDevice{
 		local Int is len: buffer:length();
 		local Int is n: base:sysinternal:Audio:pal_audio_write(handle: handle, data_addr: ptr, len: len);
 		if({ n < 0 }, {
-			:emitLastError(kind: AudioError:WRITE_FAILED, onError: onError);
+			emitLastError(kind: AudioError:WRITE_FAILED, onError: onError);
 		});
 		return n;
 	}

@@ -35,7 +35,7 @@ Class is TlsVerifier{
 			local Boolean is matched: false;
 			local Int is i: 0;
 			while({ i < cert:sanDnsNames:length() }, local Function of Boolean(){
-				if({ :patternMatchesHost(pattern: cert:sanDnsNames:get(index: i, default: ''), host: host) }, {
+				if({ patternMatchesHost(pattern: cert:sanDnsNames:get(index: i, default: ''), host: host) }, {
 					matched: true;
 					return false;
 				});
@@ -44,7 +44,7 @@ Class is TlsVerifier{
 			});
 			return matched;
 		});
-		return :patternMatchesHost(pattern: cert:commonName, host: host);
+		return patternMatchesHost(pattern: cert:commonName, host: host);
 	}
 
 	## Verifies a TLS server certificate chain against [host] and the OS CA store.
@@ -54,7 +54,7 @@ Class is TlsVerifier{
 			return false;
 		});
 		local X509Cert is leaf: parsed:get(index: 0);
-		if({ !:matchesHost(cert: leaf, host: host) }, {
+		if({ !matchesHost(cert: leaf, host: host) }, {
 			errOut:add(item: "Certificate hostname mismatch for '" . host . "' (CN='" . leaf:commonName . "')");
 			return false;
 		});

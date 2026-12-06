@@ -117,7 +117,7 @@ Class of Node is TextView{
 		Float is lineGapPt: 0.0,
 		Float is lineHeightMultiplier: 1.0
 	){
-		:initTextView(
+		initTextView(
 			text: text,
 			wrap: wrap,
 			lineNumbers: lineNumbers,
@@ -158,7 +158,7 @@ Class of Node is TextView{
 		Float is lineGapPt: 0.0,
 		Float is lineHeightMultiplier: 1.0
 	){
-		:signalBag: SignalBag();
+		signalBag: SignalBag();
 		:text: text;
 		:wrap: wrap;
 		:lineNumbers: lineNumbers;
@@ -176,238 +176,238 @@ Class of Node is TextView{
 		:padPt: padPt;
 		:lineGapPt: lineGapPt;
 		:lineHeightMultiplier: lineHeightMultiplier;
-		:wrapCached: wrap:current();
-		:lineNumsCached: lineNumbers:current();
-		:monoCached: monospace:current();
-		:showBgCached: showBackground:current();
-		:showGutterBgCached: showGutterBackground:current();
-		:tintColorEmojiCached: tintColorEmoji:current();
-		:gutterMaterial: Material(name: 'gutter', background: MaterialBackground(inheritFill: true));
-		:hasCustomGutterMaterial: false;
-		:syncFabricTheme(theme: :activeTheme);
-		:rebuildRawLines(raw: text:current());
-		:emitCursorStatus();
+		wrapCached: wrap:current();
+		lineNumsCached: lineNumbers:current();
+		monoCached: monospace:current();
+		showBgCached: showBackground:current();
+		showGutterBgCached: showGutterBackground:current();
+		tintColorEmojiCached: tintColorEmoji:current();
+		gutterMaterial: Material(name: 'gutter', background: MaterialBackground(inheritFill: true));
+		hasCustomGutterMaterial: false;
+		syncFabricTheme(theme: activeTheme);
+		rebuildRawLines(raw: text:current());
+		emitCursorStatus();
 
-		:signalBag:track(
+		signalBag:track(
 			slot: 'text',
 			emitter: text,
 			collector: text:collect(onEmit: local Function(String is next){
-				if({ :ignoreSelfEmit }, {
-					:ignoreSelfEmit: false;
+				if({ ignoreSelfEmit }, {
+					ignoreSelfEmit: false;
 					return;
 				});
-				:rebuildRawLines(raw: next);
-				:cursorLine: 0;
-				:cursorCol: 0;
-				:hasSelection: false;
-				:emitCursorStatus();
-				:markLayoutDirty();
+				rebuildRawLines(raw: next);
+				cursorLine: 0;
+				cursorCol: 0;
+				hasSelection: false;
+				emitCursorStatus();
+				markLayoutDirty();
 			})
 		);
-		:signalBag:track(
+		signalBag:track(
 			slot: 'wrap',
 			emitter: wrap,
 			collector: wrap:collect(onEmit: local Function(){
-				:wrapCached: wrap:current();
-				:lastWrapW: -1;
-				:markLayoutDirty();
+				wrapCached: wrap:current();
+				lastWrapW: -1;
+				markLayoutDirty();
 			})
 		);
-		:signalBag:track(
+		signalBag:track(
 			slot: 'lineNumbers',
 			emitter: lineNumbers,
 			collector: lineNumbers:collect(onEmit: local Function(){
-				:lineNumsCached: lineNumbers:current();
-				:lastWrapW: -1;
-				:markLayoutDirty();
+				lineNumsCached: lineNumbers:current();
+				lastWrapW: -1;
+				markLayoutDirty();
 			})
 		);
-		:signalBag:track(
+		signalBag:track(
 			slot: 'monospace',
 			emitter: monospace,
 			collector: monospace:collect(onEmit: local Function(){
-				:monoCached: monospace:current();
-				:lastWrapW: -1;
-				:markLayoutDirty();
+				monoCached: monospace:current();
+				lastWrapW: -1;
+				markLayoutDirty();
 			})
 		);
-		:signalBag:track(
+		signalBag:track(
 			slot: 'showBackground',
 			emitter: showBackground,
 			collector: showBackground:collect(onEmit: local Function(){
-				:showBgCached: showBackground:current();
+				showBgCached: showBackground:current();
 			})
 		);
-		:signalBag:track(
+		signalBag:track(
 			slot: 'showGutterBackground',
 			emitter: showGutterBackground,
 			collector: showGutterBackground:collect(onEmit: local Function(){
-				:showGutterBgCached: showGutterBackground:current();
+				showGutterBgCached: showGutterBackground:current();
 			})
 		);
-		:signalBag:track(
+		signalBag:track(
 			slot: 'tintColorEmoji',
 			emitter: tintColorEmoji,
 			collector: tintColorEmoji:collect(onEmit: local Function(){
-				:tintColorEmojiCached: tintColorEmoji:current();
+				tintColorEmojiCached: tintColorEmoji:current();
 			})
 		);
 	}
 
 	## Sets a custom [Material] for the line-number gutter background (overrides the default `theme:surface` anchor).
 	Function is setGutterMaterial(Material is material){
-		:gutterMaterial: material;
-		:hasCustomGutterMaterial: true;
+		gutterMaterial: material;
+		hasCustomGutterMaterial: true;
 	}
 
 	## Adds a vertical gutter bar addition across inclusive 0-based raw lines [startLine..endLine].
 	Function is addGutterBar(Int is startLine, Int is endLine, FillStyle is fill, Float is widthPt: 2.5){
 		local Int is s: if({ startLine <= endLine }, { startLine }, { endLine });
 		local Int is e: if({ startLine <= endLine }, { endLine }, { startLine });
-		:gutterBarStarts:add(item: s);
-		:gutterBarEnds:add(item: e);
-		:gutterBarFills:add(item: fill);
-		:gutterBarWidthsPt:add(item: widthPt);
+		gutterBarStarts:add(item: s);
+		gutterBarEnds:add(item: e);
+		gutterBarFills:add(item: fill);
+		gutterBarWidthsPt:add(item: widthPt);
 	}
 
 	## Clears all gutter bar additions.
 	Function is clearGutterBars(){
-		:gutterBarStarts: Array();
-		:gutterBarEnds: Array();
-		:gutterBarFills: Array();
-		:gutterBarWidthsPt: Array();
+		gutterBarStarts: Array();
+		gutterBarEnds: Array();
+		gutterBarFills: Array();
+		gutterBarWidthsPt: Array();
 	}
 
 	## Overrides the gutter background [FillStyle] across inclusive 0-based raw lines [startLine..endLine].
 	Function is addGutterLineBackground(Int is startLine, Int is endLine, FillStyle is fill){
 		local Int is s: if({ startLine <= endLine }, { startLine }, { endLine });
 		local Int is e: if({ startLine <= endLine }, { endLine }, { startLine });
-		:gutterBgStarts:add(item: s);
-		:gutterBgEnds:add(item: e);
-		:gutterBgFills:add(item: fill);
+		gutterBgStarts:add(item: s);
+		gutterBgEnds:add(item: e);
+		gutterBgFills:add(item: fill);
 	}
 
 	## Clears all per-range gutter background overrides.
 	Function is clearGutterLineBackgrounds(){
-		:gutterBgStarts: Array();
-		:gutterBgEnds: Array();
-		:gutterBgFills: Array();
+		gutterBgStarts: Array();
+		gutterBgEnds: Array();
+		gutterBgFills: Array();
 	}
 
 	## Adds a full-width line background tint across inclusive 0-based raw lines [startLine..endLine].
 	Function is addLineBackground(Int is startLine, Int is endLine, Color is color){
 		local Int is s: if({ startLine <= endLine }, { startLine }, { endLine });
 		local Int is e: if({ startLine <= endLine }, { endLine }, { startLine });
-		:lineBgStarts:add(item: s);
-		:lineBgEnds:add(item: e);
-		:lineBgColors:add(item: color:toArgb());
-		:invalidate();
+		lineBgStarts:add(item: s);
+		lineBgEnds:add(item: e);
+		lineBgColors:add(item: color:toArgb());
+		invalidate();
 	}
 
 	## Clears all line background tints.
 	Function is clearLineBackgrounds(){
-		:lineBgStarts: Array();
-		:lineBgEnds: Array();
-		:lineBgColors: Array();
-		:invalidate();
+		lineBgStarts: Array();
+		lineBgEnds: Array();
+		lineBgColors: Array();
+		invalidate();
 	}
 
 	## Adds an inline character-range highlight (0-based raw lines & columns).
 	Function is addInlineHighlight(Int is startLine, Int is startCol, Int is endLine, Int is endCol, Color is color){
-		:inlineHlStartLines:add(item: startLine);
-		:inlineHlStartCols:add(item: startCol);
-		:inlineHlEndLines:add(item: endLine);
-		:inlineHlEndCols:add(item: endCol);
-		:inlineHlColors:add(item: color:toArgb());
-		:invalidate();
+		inlineHlStartLines:add(item: startLine);
+		inlineHlStartCols:add(item: startCol);
+		inlineHlEndLines:add(item: endLine);
+		inlineHlEndCols:add(item: endCol);
+		inlineHlColors:add(item: color:toArgb());
+		invalidate();
 	}
 
 	## Clears all inline character-range highlights.
 	Function is clearInlineHighlights(){
-		:inlineHlStartLines: Array();
-		:inlineHlStartCols: Array();
-		:inlineHlEndLines: Array();
-		:inlineHlEndCols: Array();
-		:inlineHlColors: Array();
-		:invalidate();
+		inlineHlStartLines: Array();
+		inlineHlStartCols: Array();
+		inlineHlEndLines: Array();
+		inlineHlEndCols: Array();
+		inlineHlColors: Array();
+		invalidate();
 	}
 
 	## Sets (or clears if [svg] is empty) a gutter icon on 0-based raw [line], reserving 1 em on the outer gutter edge.
 	Function is setGutterIcon(Int is line, String is svg, Int is tintColor: 0){
 		local Int is found: -1;
 		local Int is i: 0;
-		while({ i < :gutterIconLines:length() }, {
-			if({ :gutterIconLines:get(index: i) == line }, { found: i; });
+		while({ i < gutterIconLines:length() }, {
+			if({ gutterIconLines:get(index: i) == line }, { found: i; });
 			i: i + 1;
 		});
 		if({ svg == '' }, {
 			if({ found >= 0 }, {
-				:gutterIconLines:removeAt(index: found);
-				:gutterIconSvgs:removeAt(index: found);
-				:gutterIconColors:removeAt(index: found);
-				:lastWrapW: -1;
-				:markLayoutDirty();
+				gutterIconLines:removeAt(index: found);
+				gutterIconSvgs:removeAt(index: found);
+				gutterIconColors:removeAt(index: found);
+				lastWrapW: -1;
+				markLayoutDirty();
 			});
 			return;
 		});
 		if({ found >= 0 }, {
-			:gutterIconSvgs:set(index: found, item: svg);
-			:gutterIconColors:set(index: found, item: tintColor);
+			gutterIconSvgs:set(index: found, item: svg);
+			gutterIconColors:set(index: found, item: tintColor);
 		}, {
-			:gutterIconLines:add(item: line);
-			:gutterIconSvgs:add(item: svg);
-			:gutterIconColors:add(item: tintColor);
+			gutterIconLines:add(item: line);
+			gutterIconSvgs:add(item: svg);
+			gutterIconColors:add(item: tintColor);
 		});
-		:lastWrapW: -1;
-		:markLayoutDirty();
+		lastWrapW: -1;
+		markLayoutDirty();
 	}
 
 	## Clears all gutter line icons.
 	Function is clearGutterIcons(){
-		:gutterIconLines: Array();
-		:gutterIconSvgs: Array();
-		:gutterIconColors: Array();
-		:lastWrapW: -1;
-		:markLayoutDirty();
+		gutterIconLines: Array();
+		gutterIconSvgs: Array();
+		gutterIconColors: Array();
+		lastWrapW: -1;
+		markLayoutDirty();
 	}
 
 	local Function is syncFabricTheme(Theme is theme){
-		:syntaxThemeCache: SyntaxTheme:fromSuitTheme(t: theme);
-		if({ !:hasCustomGutterMaterial }, {
-			:gutterMaterial:setAnchor(anchor: theme:surface);
+		syntaxThemeCache: SyntaxTheme:fromSuitTheme(t: theme);
+		if({ !hasCustomGutterMaterial }, {
+			gutterMaterial:setAnchor(anchor: theme:surface);
 		});
 	}
 
 	## Sets doc text delta pt using [deltaPt].
 	Function is setDocTextDeltaPt(Float is deltaPt){
-		:docTextDeltaPt: deltaPt;
-		:lastWrapW: -1;
-		:markLayoutDirty();
+		docTextDeltaPt: deltaPt;
+		lastWrapW: -1;
+		markLayoutDirty();
 	}
 
 	## Applies [theme] styling tokens to this node and its subtree.
 	replace Function is applyTheme(Theme is theme){
-		:activeTheme: theme;
-		:syncFabricTheme(theme: theme);
-		:lastWrapW: -1;
+		activeTheme: theme;
+		syncFabricTheme(theme: theme);
+		lastWrapW: -1;
 	}
 
 	local Function of Int is fontPx(){
-		local Float is docPt: :activeTheme:sizes:baseTextPt + :docTextDeltaPt;
+		local Float is docPt: activeTheme:sizes:baseTextPt + docTextDeltaPt;
 		local Float is clampedPt: if({ docPt < 8.0 }, { 8.0 }, { docPt });
-		local Int is px: :px(pt: clampedPt * :activeTheme:sizes:uiScaleFactor);
+		local Int is px: :px(pt: clampedPt * activeTheme:sizes:uiScaleFactor);
 		return if({ px < 10 }, { 10 }, { px });
 	}
 
 	local Function of Int is gapPxVal(){
-		local Float is gp: if({ :lineGapPt > 0.0 }, { :lineGapPt }, { 2.0 });
-		return :px(pt: gp * :activeTheme:sizes:uiScaleFactor);
+		local Float is gp: if({ lineGapPt > 0.0 }, { lineGapPt }, { 2.0 });
+		return px(pt: gp * activeTheme:sizes:uiScaleFactor);
 	}
 
 	local Function of Int is rowHeightPx(Int is fpx, Int is gapPx){
 		local Int is textH: DrawContext:measureHeight(pixelHeight: fpx);
 		local Int is baseH: if({ textH > fpx }, { textH }, { fpx }) + gapPx;
-		if({ :lineHeightMultiplier > 0.0 && :lineHeightMultiplier != 1.0 }, {
+		if({ lineHeightMultiplier > 0.0 && lineHeightMultiplier != 1.0 }, {
 			local Int is scaled: ((baseH as Float) * :lineHeightMultiplier + 0.5) as Int;
 			return if({ scaled < textH }, { textH }, { scaled });
 		});
@@ -415,35 +415,35 @@ Class of Node is TextView{
 	}
 
 	local Function of Int is padPxVal(){
-		local Float is pp: if({ :padPt > 0.0 }, { :padPt }, { :activeTheme:sizes:containerPaddingPt });
-		return :px(pt: pp * :activeTheme:sizes:uiScaleFactor);
+		local Float is pp: if({ padPt > 0.0 }, { padPt }, { activeTheme:sizes:containerPaddingPt });
+		return px(pt: pp * activeTheme:sizes:uiScaleFactor);
 	}
 
 	local Function of Int is measureStr(String is s, Int is fpx){
 		if({ s == '' }, { return 0; });
-		return DrawContext:shared:measureTextWidth(text: s, pixelHeight: fpx, mono: :monoCached);
+		return DrawContext:shared:measureTextWidth(text: s, pixelHeight: fpx, mono: monoCached);
 	}
 
 	local Function of Int is gutterWidthPx(Int is fpx){
-		if({ !:lineNumsCached }, { return 0; });
-		local Int is n: :rawLines:length();
+		if({ !lineNumsCached }, { return 0; });
+		local Int is n: rawLines:length();
 		local Int is contentW: DrawContext:shared:measureTextWidth(text: '' . n, pixelHeight: fpx);
-		local Int is iconSpace: if({ :gutterIconLines:length() > 0 }, {
-			fpx + :px(pt: 4.0 * :activeTheme:sizes:uiScaleFactor)
+		local Int is iconSpace: if({ gutterIconLines:length() > 0 }, {
+			fpx + px(pt: 4.0 * activeTheme:sizes:uiScaleFactor)
 		}, { 0 });
-		return iconSpace + contentW + :px(pt: 16.0 * :activeTheme:sizes:uiScaleFactor);
+		return iconSpace + contentW + px(pt: 16.0 * activeTheme:sizes:uiScaleFactor);
 	}
 
 	local Function is emitCursorStatus(){
-		:cursorStatus:emit(value: 'Ln ' . (:cursorLine + 1) . ', Col ' . (:cursorCol + 1));
+		cursorStatus:emit(value: 'Ln ' . (cursorLine + 1) . ', Col ' . (cursorCol + 1));
 	}
 
 	local Function is rebuildRawLines(String is raw){
-		:rawLines: Array();
+		rawLines: Array();
 		local Int is len: raw:length();
 		if({ len == 0 }, {
-			:rawLines:add(item: '');
-			:lastWrapW: -1;
+			rawLines:add(item: '');
+			lastWrapW: -1;
 			return;
 		});
 		local Int is start: 0;
@@ -455,7 +455,7 @@ Class of Node is TextView{
 				if({ endIdx > start && raw:byteAt(index: endIdx - 1) == 13 }, {
 					endIdx: endIdx - 1;
 				});
-				:rawLines:add(item: raw:substring(start: start, end: endIdx));
+				rawLines:add(item: raw:substring(start: start, end: endIdx));
 				start: i + 1;
 			});
 			i: i + 1;
@@ -465,10 +465,10 @@ Class of Node is TextView{
 			if({ endIdx > start && raw:byteAt(index: endIdx - 1) == 13 }, {
 				endIdx: endIdx - 1;
 			});
-			:rawLines:add(item: raw:substring(start: start, end: endIdx));
+			rawLines:add(item: raw:substring(start: start, end: endIdx));
 		});
-		if({ :rawLines:length() == 0 }, { :rawLines:add(item: ''); });
-		:lastWrapW: -1;
+		if({ rawLines:length() == 0 }, { rawLines:add(item: ''); });
+		lastWrapW: -1;
 	}
 
 	## Computes/returns create wrap context (`Highlighter`).
@@ -530,14 +530,14 @@ Class of Node is TextView{
 			outStarts:add(item: 0);
 			return;
 		});
-		if({ maxAsciiW > 0 && :lineCannotWrap(line: line, availTextW: availTextW, maxAsciiW: maxAsciiW, tabW: tabW) }, {
+		if({ maxAsciiW > 0 && lineCannotWrap(line: line, availTextW: availTextW, maxAsciiW: maxAsciiW, tabW: tabW) }, {
 			outSegs:add(item: line);
 			outStarts:add(item: 0);
 			return;
 		});
 		local Int is len: line:length();
 		local Int is advBuf: Mem:alloc(bytes: (len + 1) * 4);
-		:measureLineAdvancesInCtx(hl: wrapCtx, lineStr: line, fpx: fpx, mono: mono, outAdvI32Ptr: advBuf, scratchPtr: scratchPtr);
+		measureLineAdvancesInCtx(hl: wrapCtx, lineStr: line, fpx: fpx, mono: mono, outAdvI32Ptr: advBuf, scratchPtr: scratchPtr);
 		local Int is fullW: Mem:loadI32(ptr: advBuf, byteOffset: len * 4);
 		if({ fullW <= availTextW }, {
 			Mem:free(ptr: advBuf);
@@ -599,14 +599,14 @@ Class of Node is TextView{
 		Int is maxAsciiW: 0,
 		Int is tabW: 0
 	){
-		if({ line == '' || (maxAsciiW > 0 && :lineCannotWrap(line: line, availTextW: availTextW, maxAsciiW: maxAsciiW, tabW: tabW)) }, {
+		if({ line == '' || (maxAsciiW > 0 && lineCannotWrap(line: line, availTextW: availTextW, maxAsciiW: maxAsciiW, tabW: tabW)) }, {
 			Mem:storeI32(ptr: slotCounts, byteOffset: rIdx * 4, val: 1);
 			Mem:storeI64(ptr: slotPtrs, byteOffset: rIdx * 8, val: 0);
 			return;
 		});
 		local Int is len: line:length();
 		local Int is advBuf: Mem:alloc(bytes: (len + 1) * 4);
-		:measureLineAdvancesInCtx(hl: wrapCtx, lineStr: line, fpx: fpx, mono: mono, outAdvI32Ptr: advBuf, scratchPtr: scratchPtr);
+		measureLineAdvancesInCtx(hl: wrapCtx, lineStr: line, fpx: fpx, mono: mono, outAdvI32Ptr: advBuf, scratchPtr: scratchPtr);
 		local Int is fullW: Mem:loadI32(ptr: advBuf, byteOffset: len * 4);
 		if({ fullW <= availTextW }, {
 			Mem:free(ptr: advBuf);
@@ -675,27 +675,27 @@ Class of Node is TextView{
 	}
 
 	local Function is rebuildDisplayLines(Int is availTextW, Int is fpx){
-		:dispLines: Array();
-		:dispRawLine: Array();
-		:dispRawStart: Array();
-		:maxDispW: 0;
-		local Int is rcount: :rawLines:length();
-		local Int is maxAsciiW: DrawContext:shared:measureTextWidth(text: 'W', pixelHeight: fpx, bold: true, mono: :monoCached) + 2;
+		dispLines: Array();
+		dispRawLine: Array();
+		dispRawStart: Array();
+		maxDispW: 0;
+		local Int is rcount: rawLines:length();
+		local Int is maxAsciiW: DrawContext:shared:measureTextWidth(text: 'W', pixelHeight: fpx, bold: true, mono: monoCached) + 2;
 		if({ maxAsciiW < fpx / 2 }, { maxAsciiW: fpx / 2; });
 		if({ maxAsciiW < 4 }, { maxAsciiW: 4; });
-		local Int is tabW: DrawContext:shared:measureTextWidth(text: "\t", pixelHeight: fpx, bold: true, mono: :monoCached) + 2;
+		local Int is tabW: DrawContext:shared:measureTextWidth(text: "\t", pixelHeight: fpx, bold: true, mono: monoCached) + 2;
 		if({ tabW < maxAsciiW * 2 }, { tabW: maxAsciiW * 2; });
-		if({ :wrapCached && availTextW > fpx && rcount >= 64 }, {
-			DrawContext:shared:measureTextWidth(text: ' ', pixelHeight: fpx, mono: :monoCached);
-			DrawContext:shared:measureTextWidth(text: ' ', pixelHeight: fpx, bold: true, mono: :monoCached);
-			DrawContext:shared:measureTextWidth(text: ' ', pixelHeight: fpx, italic: true, mono: :monoCached);
-			DrawContext:shared:measureTextWidth(text: ' ', pixelHeight: fpx, bold: true, italic: true, mono: :monoCached);
-			DrawContext:shared:measureTextWidth(text: '...', pixelHeight: fpx, mono: :monoCached);
+		if({ wrapCached && availTextW > fpx && rcount >= 64 }, {
+			DrawContext:shared:measureTextWidth(text: ' ', pixelHeight: fpx, mono: monoCached);
+			DrawContext:shared:measureTextWidth(text: ' ', pixelHeight: fpx, bold: true, mono: monoCached);
+			DrawContext:shared:measureTextWidth(text: ' ', pixelHeight: fpx, italic: true, mono: monoCached);
+			DrawContext:shared:measureTextWidth(text: ' ', pixelHeight: fpx, bold: true, italic: true, mono: monoCached);
+			DrawContext:shared:measureTextWidth(text: '...', pixelHeight: fpx, mono: monoCached);
 			local Int is pw: 0;
 			while({ pw < rcount }, {
-				local String is pl: :rawLines:get(index: pw);
-				if({ :lineHasNonAscii(line: pl) }, {
-					DrawContext:shared:prewarmText(text: pl, mono: :monoCached);
+				local String is pl: rawLines:get(index: pw);
+				if({ lineHasNonAscii(line: pl) }, {
+					DrawContext:shared:prewarmText(text: pl, mono: monoCached);
 				});
 				pw: pw + 1;
 			});
@@ -707,7 +707,7 @@ Class of Node is TextView{
 			if({ nThreads > rcount }, { nThreads: rcount; });
 			local Int is baseCount: rcount / nThreads;
 			local Int is remCount: rcount % nThreads;
-			local Boolean is monoVal: :monoCached;
+			local Boolean is monoVal: monoCached;
 			Parallel():runScoped(
 				threads: nThreads,
 				iterations: rcount,
@@ -715,10 +715,10 @@ Class of Node is TextView{
 					local Int is startR: tid * baseCount + if({ tid < remCount }, { tid }, { remCount });
 					local Int is endR: startR + cnt;
 					local Int is scratch: Mem:alloc(bytes: 8);
-					local Highlighter is wrapCtx: :createWrapContext();
+					local Highlighter is wrapCtx: createWrapContext();
 					local Int is r: startR;
 					while({ r < endR }, {
-						:wrapLineRanges(
+						wrapLineRanges(
 							wrapCtx: wrapCtx,
 							line: :rawLines:get(index: r),
 							availTextW: availTextW,
@@ -738,11 +738,11 @@ Class of Node is TextView{
 					return 0;
 				}
 			);
-			:cachedLineSegs: Array();
-			:cachedLineStarts: Array();
+			cachedLineSegs: Array();
+			cachedLineStarts: Array();
 			local Int is mr: 0;
 			while({ mr < rcount }, {
-				local String is line: :rawLines:get(index: mr);
+				local String is line: rawLines:get(index: mr);
 				local Int is cnt: Mem:loadI32(ptr: slotCounts, byteOffset: mr * 4);
 				local Int is bufPtr: Mem:loadI64(ptr: slotPtrs, byteOffset: mr * 8);
 				local Array of String is lineSegs: Array();
@@ -750,9 +750,9 @@ Class of Node is TextView{
 				if({ bufPtr == 0 }, {
 					lineSegs:add(item: line);
 					lineStarts:add(item: 0);
-					:dispLines:add(item: line);
-					:dispRawLine:add(item: mr);
-					:dispRawStart:add(item: 0);
+					dispLines:add(item: line);
+					dispRawLine:add(item: mr);
+					dispRawStart:add(item: 0);
 				}, {
 					local Int is j: 0;
 					while({ j < cnt }, {
@@ -761,44 +761,44 @@ Class of Node is TextView{
 						local String is segStr: line:substring(start: sp, end: ep);
 						lineSegs:add(item: segStr);
 						lineStarts:add(item: sp);
-						:dispLines:add(item: segStr);
-						:dispRawLine:add(item: mr);
-						:dispRawStart:add(item: sp);
+						dispLines:add(item: segStr);
+						dispRawLine:add(item: mr);
+						dispRawStart:add(item: sp);
 						j: j + 1;
 					});
 					Mem:free(ptr: bufPtr);
 				});
-				:cachedLineSegs:add(item: lineSegs);
-				:cachedLineStarts:add(item: lineStarts);
+				cachedLineSegs:add(item: lineSegs);
+				cachedLineStarts:add(item: lineStarts);
 				mr: mr + 1;
 			});
 			Mem:free(ptr: slotPtrs);
 			Mem:free(ptr: slotCounts);
-			:lastWrapW: availTextW;
-			:lastWrapFpx: fpx;
+			lastWrapW: availTextW;
+			lastWrapFpx: fpx;
 			return;
 		});
 
-		:cachedLineSegs: Array();
-		:cachedLineStarts: Array();
-		local Highlighter is seqWrapCtx: :createWrapContext();
+		cachedLineSegs: Array();
+		cachedLineStarts: Array();
+		local Highlighter is seqWrapCtx: createWrapContext();
 		local Int is r: 0;
 		while({ r < rcount }, {
-			local String is line: :rawLines:get(index: r);
+			local String is line: rawLines:get(index: r);
 			local Array of String is lineSegs: Array();
 			local Array of Int is lineStarts: Array();
-			if({ !:wrapCached || availTextW <= fpx || line == '' }, {
+			if({ !wrapCached || availTextW <= fpx || line == '' }, {
 				lineSegs:add(item: line);
 				lineStarts:add(item: 0);
-				:dispLines:add(item: line);
-				:dispRawLine:add(item: r);
-				:dispRawStart:add(item: 0);
-				if({ !:wrapCached && !:lineCannotWrap(line: line, availTextW: :maxDispW, maxAsciiW: maxAsciiW, tabW: tabW) }, {
-					local Int is lw: :measureStr(s: line, fpx: fpx);
-					if({ lw > :maxDispW }, { :maxDispW: lw; });
+				dispLines:add(item: line);
+				dispRawLine:add(item: r);
+				dispRawStart:add(item: 0);
+				if({ !wrapCached && !lineCannotWrap(line: line, availTextW: maxDispW, maxAsciiW: maxAsciiW, tabW: tabW) }, {
+					local Int is lw: measureStr(s: line, fpx: fpx);
+					if({ lw > maxDispW }, { maxDispW: lw; });
 				});
 			}, {
-				:wrapLineSingle(
+				wrapLineSingle(
 					wrapCtx: seqWrapCtx,
 					line: line,
 					availTextW: availTextW,
@@ -812,29 +812,29 @@ Class of Node is TextView{
 				);
 				local Int is j: 0;
 				while({ j < lineSegs:length() }, {
-					:dispLines:add(item: lineSegs:get(index: j));
-					:dispRawLine:add(item: r);
-					:dispRawStart:add(item: lineStarts:get(index: j));
+					dispLines:add(item: lineSegs:get(index: j));
+					dispRawLine:add(item: r);
+					dispRawStart:add(item: lineStarts:get(index: j));
 					j: j + 1;
 				});
 			});
-			:cachedLineSegs:add(item: lineSegs);
-			:cachedLineStarts:add(item: lineStarts);
+			cachedLineSegs:add(item: lineSegs);
+			cachedLineStarts:add(item: lineStarts);
 			r: r + 1;
 		});
 		seqWrapCtx:destroy();
-		:lastWrapW: availTextW;
-		:lastWrapFpx: fpx;
+		lastWrapW: availTextW;
+		lastWrapFpx: fpx;
 	}
 
 	local Function of String is joinRawLines(){
-		local Int is n: :rawLines:length();
+		local Int is n: rawLines:length();
 		if({ n == 0 }, { return ''; });
-		if({ n == 1 }, { return :rawLines:get(index: 0); });
+		if({ n == 1 }, { return rawLines:get(index: 0); });
 		local Int is totalBytes: n - 1;
 		local Int is i: 0;
 		while({ i < n }, {
-			totalBytes: totalBytes + :rawLines:get(index: i):length();
+			totalBytes: totalBytes + rawLines:get(index: i):length();
 			i: i + 1;
 		});
 		if({ totalBytes <= 0 }, { return ''; });
@@ -847,7 +847,7 @@ Class of Node is TextView{
 				Mem:storeByte(ptr: buf, byteOffset: pos, val: 10);
 				pos: pos + 1;
 			});
-			local String is ln: :rawLines:get(index: i);
+			local String is ln: rawLines:get(index: i);
 			local Int is sAddr: Mem:objToAddr(obj: ln);
 			if({ sAddr != 0 }, {
 				local Int is dAddr: Mem:loadI64(ptr: sAddr, byteOffset: 0);
@@ -865,27 +865,27 @@ Class of Node is TextView{
 	}
 
 	local Function is notifyEdited(Boolean is keepWrapCache: false){
-		local String is joined: :joinRawLines();
+		local String is joined: joinRawLines();
 		if({ !keepWrapCache }, {
-			:lastWrapW: -1;
+			lastWrapW: -1;
 		});
-		:ignoreSelfEmit: true;
-		:text:emit(value: joined);
-		local Function is cb: :onTextChange;
+		ignoreSelfEmit: true;
+		text:emit(value: joined);
+		local Function is cb: onTextChange;
 		cb(joined);
-		:emitCursorStatus();
-		:caret:resetBlink();
-		:markLayoutDirty();
+		emitCursorStatus();
+		caret:resetBlink();
+		markLayoutDirty();
 	}
 
 	local Function of Int is findFirstDispForRaw(Int is rawIdx){
-		local Int is n: :dispRawLine:length();
+		local Int is n: dispRawLine:length();
 		local Int is lo: 0;
 		local Int is hi: n - 1;
 		local Int is ans: -1;
 		while({ lo <= hi }, {
 			local Int is mid: lo + (hi - lo) / 2;
-			local Int is v: :dispRawLine:get(index: mid);
+			local Int is v: dispRawLine:get(index: mid);
 			if({ v >= rawIdx }, {
 				if({ v == rawIdx }, { ans: mid; });
 				hi: mid - 1;
@@ -897,53 +897,53 @@ Class of Node is TextView{
 	}
 
 	local Function of Boolean is updateWrapCacheForEdit(Int is sl, Int is el, Int is newEndLine){
-		if({ :lastWrapW < 0 || :lastWrapFpx <= 0 }, { return false; });
-		if({ !:wrapCached }, {
-			local Int is rc: :rawLines:length();
-			if({ sl == el && newEndLine == sl && :dispLines:length() == rc }, {
-				local String is edited: :rawLines:get(index: sl);
-				:dispLines:set(index: sl, item: edited);
-				if({ :cachedLineSegs:length() == rc }, {
-					:cachedLineSegs:set(index: sl, item: Array([edited]));
-					:cachedLineStarts:set(index: sl, item: Array([0]));
+		if({ lastWrapW < 0 || lastWrapFpx <= 0 }, { return false; });
+		if({ !wrapCached }, {
+			local Int is rc: rawLines:length();
+			if({ sl == el && newEndLine == sl && dispLines:length() == rc }, {
+				local String is edited: rawLines:get(index: sl);
+				dispLines:set(index: sl, item: edited);
+				if({ cachedLineSegs:length() == rc }, {
+					cachedLineSegs:set(index: sl, item: Array([edited]));
+					cachedLineStarts:set(index: sl, item: Array([0]));
 				});
-				local Int is lw: :measureStr(s: edited, fpx: :lastWrapFpx);
-				if({ lw > :maxDispW }, { :maxDispW: lw; });
+				local Int is lw: measureStr(s: edited, fpx: lastWrapFpx);
+				if({ lw > maxDispW }, { maxDispW: lw; });
 				return true;
 			});
-			:dispLines: Array();
-			:dispRawLine: Array();
-			:dispRawStart: Array();
-			:cachedLineSegs: Array();
-			:cachedLineStarts: Array();
+			dispLines: Array();
+			dispRawLine: Array();
+			dispRawStart: Array();
+			cachedLineSegs: Array();
+			cachedLineStarts: Array();
 			local Int is r: 0;
 			while({ r < rc }, {
-				local String is ln: :rawLines:get(index: r);
-				:dispLines:add(item: ln);
-				:dispRawLine:add(item: r);
-				:dispRawStart:add(item: 0);
-				:cachedLineSegs:add(item: Array([ln]));
-				:cachedLineStarts:add(item: Array([0]));
+				local String is ln: rawLines:get(index: r);
+				dispLines:add(item: ln);
+				dispRawLine:add(item: r);
+				dispRawStart:add(item: 0);
+				cachedLineSegs:add(item: Array([ln]));
+				cachedLineStarts:add(item: Array([0]));
 				if({ r >= sl && r <= newEndLine }, {
-					local Int is lw: :measureStr(s: ln, fpx: :lastWrapFpx);
-					if({ lw > :maxDispW }, { :maxDispW: lw; });
+					local Int is lw: measureStr(s: ln, fpx: lastWrapFpx);
+					if({ lw > maxDispW }, { maxDispW: lw; });
 				});
 				r: r + 1;
 			});
 			return true;
 		});
-		if({ :lastWrapW <= :lastWrapFpx || :cachedLineSegs:length() == 0 }, { return false; });
-		local Int is maxAsciiW: DrawContext:shared:measureTextWidth(text: 'W', pixelHeight: :lastWrapFpx, bold: true, mono: :monoCached) + 2;
-		if({ maxAsciiW < :lastWrapFpx / 2 }, { maxAsciiW: :lastWrapFpx / 2; });
+		if({ lastWrapW <= lastWrapFpx || cachedLineSegs:length() == 0 }, { return false; });
+		local Int is maxAsciiW: DrawContext:shared:measureTextWidth(text: 'W', pixelHeight: lastWrapFpx, bold: true, mono: monoCached) + 2;
+		if({ maxAsciiW < lastWrapFpx / 2 }, { maxAsciiW: lastWrapFpx / 2; });
 		if({ maxAsciiW < 4 }, { maxAsciiW: 4; });
-		local Int is tabW: DrawContext:shared:measureTextWidth(text: "\t", pixelHeight: :lastWrapFpx, bold: true, mono: :monoCached) + 2;
+		local Int is tabW: DrawContext:shared:measureTextWidth(text: "\t", pixelHeight: lastWrapFpx, bold: true, mono: monoCached) + 2;
 		if({ tabW < maxAsciiW * 2 }, { tabW: maxAsciiW * 2; });
-		local Highlighter is editWrapCtx: :createWrapContext();
+		local Highlighter is editWrapCtx: createWrapContext();
 
-		if({ sl == el && newEndLine == sl && :cachedLineSegs:length() == :rawLines:length() }, {
+		if({ sl == el && newEndLine == sl && cachedLineSegs:length() == rawLines:length() }, {
 			local Array of String is segs: Array();
 			local Array of Int is starts: Array();
-			:wrapLineSingle(
+			wrapLineSingle(
 				wrapCtx: editWrapCtx,
 				line: :rawLines:get(index: sl),
 				availTextW: :lastWrapW,
@@ -955,34 +955,34 @@ Class of Node is TextView{
 				maxAsciiW: maxAsciiW,
 				tabW: tabW
 			);
-			local Int is oldCnt: :cachedLineSegs:get(index: sl):length();
-			:cachedLineSegs:set(index: sl, item: segs);
-			:cachedLineStarts:set(index: sl, item: starts);
+			local Int is oldCnt: cachedLineSegs:get(index: sl):length();
+			cachedLineSegs:set(index: sl, item: segs);
+			cachedLineStarts:set(index: sl, item: starts);
 			if({ segs:length() == oldCnt }, {
-				local Int is baseDisp: :findFirstDispForRaw(rawIdx: sl);
-				if({ baseDisp >= 0 && baseDisp + oldCnt <= :dispLines:length() }, {
+				local Int is baseDisp: findFirstDispForRaw(rawIdx: sl);
+				if({ baseDisp >= 0 && baseDisp + oldCnt <= dispLines:length() }, {
 					local Int is k: 0;
 					while({ k < oldCnt }, {
-						:dispLines:set(index: baseDisp + k, item: segs:get(index: k));
-						:dispRawStart:set(index: baseDisp + k, item: starts:get(index: k));
+						dispLines:set(index: baseDisp + k, item: segs:get(index: k));
+						dispRawStart:set(index: baseDisp + k, item: starts:get(index: k));
 						k: k + 1;
 					});
 					editWrapCtx:destroy();
 					return true;
 				});
 			});
-			:dispLines: Array();
-			:dispRawLine: Array();
-			:dispRawStart: Array();
+			dispLines: Array();
+			dispRawLine: Array();
+			dispRawStart: Array();
 			local Int is rr: 0;
-			while({ rr < :cachedLineSegs:length() }, {
-				local Array of String is rSegs: :cachedLineSegs:get(index: rr);
-				local Array of Int is rStarts: :cachedLineStarts:get(index: rr);
+			while({ rr < cachedLineSegs:length() }, {
+				local Array of String is rSegs: cachedLineSegs:get(index: rr);
+				local Array of Int is rStarts: cachedLineStarts:get(index: rr);
 				local Int is jj: 0;
 				while({ jj < rSegs:length() }, {
-					:dispLines:add(item: rSegs:get(index: jj));
-					:dispRawLine:add(item: rr);
-					:dispRawStart:add(item: rStarts:get(index: jj));
+					dispLines:add(item: rSegs:get(index: jj));
+					dispRawLine:add(item: rr);
+					dispRawStart:add(item: rStarts:get(index: jj));
 					jj: jj + 1;
 				});
 				rr: rr + 1;
@@ -994,16 +994,16 @@ Class of Node is TextView{
 		local Array of Array of String is nextSegs: Array();
 		local Array of Array of Int is nextStarts: Array();
 		local Int is i: 0;
-		while({ i < sl && i < :cachedLineSegs:length() }, {
-			nextSegs:add(item: :cachedLineSegs:get(index: i));
-			nextStarts:add(item: :cachedLineStarts:get(index: i));
+		while({ i < sl && i < cachedLineSegs:length() }, {
+			nextSegs:add(item: cachedLineSegs:get(index: i));
+			nextStarts:add(item: cachedLineStarts:get(index: i));
 			i: i + 1;
 		});
 		local Int is ni: sl;
-		while({ ni <= newEndLine && ni < :rawLines:length() }, {
+		while({ ni <= newEndLine && ni < rawLines:length() }, {
 			local Array of String is segs: Array();
 			local Array of Int is starts: Array();
-			:wrapLineSingle(
+			wrapLineSingle(
 				wrapCtx: editWrapCtx,
 				line: :rawLines:get(index: ni),
 				availTextW: :lastWrapW,
@@ -1020,28 +1020,28 @@ Class of Node is TextView{
 			ni: ni + 1;
 		});
 		i: el + 1;
-		while({ i < :cachedLineSegs:length() }, {
-			nextSegs:add(item: :cachedLineSegs:get(index: i));
-			nextStarts:add(item: :cachedLineStarts:get(index: i));
+		while({ i < cachedLineSegs:length() }, {
+			nextSegs:add(item: cachedLineSegs:get(index: i));
+			nextStarts:add(item: cachedLineStarts:get(index: i));
 			i: i + 1;
 		});
 		editWrapCtx:destroy();
-		if({ nextSegs:length() != :rawLines:length() }, { return false; });
-		:cachedLineSegs: nextSegs;
-		:cachedLineStarts: nextStarts;
+		if({ nextSegs:length() != rawLines:length() }, { return false; });
+		cachedLineSegs: nextSegs;
+		cachedLineStarts: nextStarts;
 
-		:dispLines: Array();
-		:dispRawLine: Array();
-		:dispRawStart: Array();
+		dispLines: Array();
+		dispRawLine: Array();
+		dispRawStart: Array();
 		local Int is r: 0;
-		while({ r < :cachedLineSegs:length() }, {
-			local Array of String is rSegs: :cachedLineSegs:get(index: r);
-			local Array of Int is rStarts: :cachedLineStarts:get(index: r);
+		while({ r < cachedLineSegs:length() }, {
+			local Array of String is rSegs: cachedLineSegs:get(index: r);
+			local Array of Int is rStarts: cachedLineStarts:get(index: r);
 			local Int is j: 0;
 			while({ j < rSegs:length() }, {
-				:dispLines:add(item: rSegs:get(index: j));
-				:dispRawLine:add(item: r);
-				:dispRawStart:add(item: rStarts:get(index: j));
+				dispLines:add(item: rSegs:get(index: j));
+				dispRawLine:add(item: r);
+				dispRawStart:add(item: rStarts:get(index: j));
 				j: j + 1;
 			});
 			r: r + 1;
@@ -1050,14 +1050,14 @@ Class of Node is TextView{
 	}
 
 	local Function of Boolean is hasNonEmptySelection(){
-		return :hasSelection && (:selAnchorLine != :cursorLine || :selAnchorCol != :cursorCol);
+		return hasSelection && (selAnchorLine != cursorLine || selAnchorCol != cursorCol);
 	}
 
 	local Function of Array of Int is orderedSelection(){
-		local Int is sl: :selAnchorLine;
-		local Int is sc: :selAnchorCol;
-		local Int is el: :cursorLine;
-		local Int is ec: :cursorCol;
+		local Int is sl: selAnchorLine;
+		local Int is sc: selAnchorCol;
+		local Int is el: cursorLine;
+		local Int is ec: cursorCol;
 		if({ sl > el || (sl == el && sc > ec) }, {
 			return Array([el, ec, sl, sc]);
 		});
@@ -1066,39 +1066,39 @@ Class of Node is TextView{
 
 	## Returns the currently highlighted text, or `''` if nothing is selected.
 	Function of String is selectedText(){
-		if({ !:hasNonEmptySelection() }, { return ''; });
-		local Array of Int is r: :orderedSelection();
+		if({ !hasNonEmptySelection() }, { return ''; });
+		local Array of Int is r: orderedSelection();
 		local Int is sl: r:get(index: 0);
 		local Int is sc: r:get(index: 1);
 		local Int is el: r:get(index: 2);
 		local Int is ec: r:get(index: 3);
 		if({ sl == el }, {
-			return :rawLines:get(index: sl):substring(start: sc, end: ec);
+			return rawLines:get(index: sl):substring(start: sc, end: ec);
 		});
-		local String is out: :rawLines:get(index: sl):substring(start: sc, end: :rawLines:get(index: sl):length());
+		local String is out: rawLines:get(index: sl):substring(start: sc, end: rawLines:get(index: sl):length());
 		local Int is i: sl + 1;
 		while({ i < el }, {
-			out: out . "\n" . :rawLines:get(index: i);
+			out: out . "\n" . rawLines:get(index: i);
 			i: i + 1;
 		});
-		out: out . "\n" . :rawLines:get(index: el):substring(start: 0, end: ec);
+		out: out . "\n" . rawLines:get(index: el):substring(start: 0, end: ec);
 		return out;
 	}
 
 	## Computes/returns undo history (`UndoHistory`).
-	Function of UndoHistory is undoHistory(){ return :history; }
+	Function of UndoHistory is undoHistory(){ return history; }
 	## Sets undo history using [next].
-	Function is setUndoHistory(UndoHistory is next){ :history: next; }
+	Function is setUndoHistory(UndoHistory is next){ history: next; }
 	## Sets undo limit using [maxSteps].
-	Function is setUndoLimit(Int is maxSteps){ :history:setLimit(maxSteps: maxSteps); }
+	Function is setUndoLimit(Int is maxSteps){ history:setLimit(maxSteps: maxSteps); }
 	## Sets undo pause ms using [ms].
-	Function is setUndoPauseMs(Int is ms){ :history:setPauseMs(ms: ms); }
+	Function is setUndoPauseMs(Int is ms){ history:setPauseMs(ms: ms); }
 	## Executes clear undo history.
-	Function is clearUndoHistory(){ :history:clear(); }
+	Function is clearUndoHistory(){ history:clear(); }
 	## Returns `true` when can undo.
-	Function of Boolean is canUndo(){ return :history:canUndo(); }
+	Function of Boolean is canUndo(){ return history:canUndo(); }
 	## Returns `true` when can redo.
-	Function of Boolean is canRedo(){ return :history:canRedo(); }
+	Function of Boolean is canRedo(){ return history:canRedo(); }
 
 	local Function of Array of Int is spanEndForText(Int is startLine, Int is startCol, String is text){
 		local Int is nlCount: 0;
@@ -1117,11 +1117,11 @@ Class of Node is TextView{
 	}
 
 	local Function of Boolean is applySpanEdit(Int is sl, Int is sc, Int is el, Int is ec, String is replacement, Boolean is notify: true){
-		local Int is maxL: Math:max(a: :rawLines:length() - 1, b: 0);
+		local Int is maxL: Math:max(a: rawLines:length() - 1, b: 0);
 		local Int is csl: Math:clamp(val: sl, minVal: 0, maxVal: maxL);
 		local Int is cel: Math:clamp(val: el, minVal: csl, maxVal: maxL);
-		local String is startStr: :rawLines:get(index: csl);
-		local String is endStr: :rawLines:get(index: cel);
+		local String is startStr: rawLines:get(index: csl);
+		local String is endStr: rawLines:get(index: cel);
 		local Int is csc: Math:clamp(val: sc, minVal: 0, maxVal: startStr:length());
 		local Int is cec: Math:clamp(val: ec, minVal: 0, maxVal: endStr:length());
 		local String is prefix: startStr:substring(start: 0, end: csc);
@@ -1140,12 +1140,12 @@ Class of Node is TextView{
 		});
 
 		if({ csl == cel && repLines == 0 }, {
-			:rawLines:set(index: csl, item: combined);
+			rawLines:set(index: csl, item: combined);
 		}, {
 			local Array of String is nextRaw: Array();
 			local Int is i: 0;
 			while({ i < csl }, {
-				nextRaw:add(item: :rawLines:get(index: i));
+				nextRaw:add(item: rawLines:get(index: i));
 				i: i + 1;
 			});
 			local Int is start: 0;
@@ -1161,87 +1161,87 @@ Class of Node is TextView{
 			});
 			nextRaw:add(item: combined:substring(start: start, end: combined:length()));
 			i: cel + 1;
-			while({ i < :rawLines:length() }, {
-				nextRaw:add(item: :rawLines:get(index: i));
+			while({ i < rawLines:length() }, {
+				nextRaw:add(item: rawLines:get(index: i));
 				i: i + 1;
 			});
-			:rawLines: nextRaw;
+			rawLines: nextRaw;
 		});
 
-		:cursorLine: csl + repLines;
+		cursorLine: csl + repLines;
 		if({ repLines == 0 }, {
-			:cursorCol: csc + replacement:length();
+			cursorCol: csc + replacement:length();
 		}, {
-			:cursorCol: replacement:length() - (lastNl + 1);
+			cursorCol: replacement:length() - (lastNl + 1);
 		});
-		:hasSelection: false;
-		local Boolean is kept: :updateWrapCacheForEdit(sl: csl, el: cel, newEndLine: csl + repLines);
+		hasSelection: false;
+		local Boolean is kept: updateWrapCacheForEdit(sl: csl, el: cel, newEndLine: csl + repLines);
 		if({ notify }, {
-			:notifyEdited(keepWrapCache: kept);
+			notifyEdited(keepWrapCache: kept);
 		});
 		return kept;
 	}
 
 	## Performs undo, returning `true` on success.
 	Function of Boolean is undo(){
-		if({ :readOnly:current() || !:history:canUndo() }, { return false; });
-		local TextEditOp is op: :history:stepUndo();
-		local Array of Int is endPos: :spanEndForText(startLine: op:line, startCol: op:col, text: op:insertedText);
-		:applySpanEdit(sl: op:line, sc: op:col, el: endPos:get(index: 0), ec: endPos:get(index: 1), replacement: op:deletedText);
-		:cursorLine: op:beforeLine;
-		:cursorCol: op:beforeCol;
-		:selAnchorLine: op:beforeAnchorLine;
-		:selAnchorCol: op:beforeAnchorCol;
-		:hasSelection: op:beforeHasSel;
-		:emitCursorStatus();
+		if({ readOnly:current() || !history:canUndo() }, { return false; });
+		local TextEditOp is op: history:stepUndo();
+		local Array of Int is endPos: spanEndForText(startLine: op:line, startCol: op:col, text: op:insertedText);
+		applySpanEdit(sl: op:line, sc: op:col, el: endPos:get(index: 0), ec: endPos:get(index: 1), replacement: op:deletedText);
+		cursorLine: op:beforeLine;
+		cursorCol: op:beforeCol;
+		selAnchorLine: op:beforeAnchorLine;
+		selAnchorCol: op:beforeAnchorCol;
+		hasSelection: op:beforeHasSel;
+		emitCursorStatus();
 		return true;
 	}
 
 	## Performs redo, returning `true` on success.
 	Function of Boolean is redo(){
-		if({ :readOnly:current() || !:history:canRedo() }, { return false; });
-		local TextEditOp is op: :history:stepRedo();
-		local Array of Int is endPos: :spanEndForText(startLine: op:line, startCol: op:col, text: op:deletedText);
-		:applySpanEdit(sl: op:line, sc: op:col, el: endPos:get(index: 0), ec: endPos:get(index: 1), replacement: op:insertedText);
-		:cursorLine: op:afterLine;
-		:cursorCol: op:afterCol;
-		:selAnchorLine: op:afterAnchorLine;
-		:selAnchorCol: op:afterAnchorCol;
-		:hasSelection: op:afterHasSel;
-		:emitCursorStatus();
+		if({ readOnly:current() || !history:canRedo() }, { return false; });
+		local TextEditOp is op: history:stepRedo();
+		local Array of Int is endPos: spanEndForText(startLine: op:line, startCol: op:col, text: op:deletedText);
+		applySpanEdit(sl: op:line, sc: op:col, el: endPos:get(index: 0), ec: endPos:get(index: 1), replacement: op:insertedText);
+		cursorLine: op:afterLine;
+		cursorCol: op:afterCol;
+		selAnchorLine: op:afterAnchorLine;
+		selAnchorCol: op:afterAnchorCol;
+		hasSelection: op:afterHasSel;
+		emitCursorStatus();
 		return true;
 	}
 
 	## Executes restore history index with [index].
 	Function is restoreHistoryIndex(Int is index){
-		local Int is target: Math:clamp(val: index, minVal: 0, maxVal: :history:count());
-		while({ :history:cursor > target }, { :undo(); });
-		while({ :history:cursor < target }, { :redo(); });
+		local Int is target: Math:clamp(val: index, minVal: 0, maxVal: history:count());
+		while({ history:cursor > target }, { undo(); });
+		while({ history:cursor < target }, { redo(); });
 	}
 
 	local Function is replaceSelection(String is replacement, Int is editKind: 0){
-		if({ :readOnly:current() }, { return; });
-		local Int is beforeL: :cursorLine;
-		local Int is beforeC: :cursorCol;
-		local Int is beforeAL: :selAnchorLine;
-		local Int is beforeAC: :selAnchorCol;
-		local Boolean is beforeSel: :hasSelection;
-		local Int is sl: :cursorLine;
-		local Int is sc: :cursorCol;
-		local Int is el: :cursorLine;
-		local Int is ec: :cursorCol;
+		if({ readOnly:current() }, { return; });
+		local Int is beforeL: cursorLine;
+		local Int is beforeC: cursorCol;
+		local Int is beforeAL: selAnchorLine;
+		local Int is beforeAC: selAnchorCol;
+		local Boolean is beforeSel: hasSelection;
+		local Int is sl: cursorLine;
+		local Int is sc: cursorCol;
+		local Int is el: cursorLine;
+		local Int is ec: cursorCol;
 		local String is deleted: '';
-		if({ :hasNonEmptySelection() }, {
-			local Array of Int is r: :orderedSelection();
+		if({ hasNonEmptySelection() }, {
+			local Array of Int is r: orderedSelection();
 			sl: r:get(index: 0);
 			sc: r:get(index: 1);
 			el: r:get(index: 2);
 			ec: r:get(index: 3);
-			deleted: :selectedText();
+			deleted: selectedText();
 		});
 		if({ deleted == '' && replacement == '' }, { return; });
-		local Boolean is kept: :applySpanEdit(sl: sl, sc: sc, el: el, ec: ec, replacement: replacement, notify: false);
-		:history:record(op: TextEditOp(
+		local Boolean is kept: applySpanEdit(sl: sl, sc: sc, el: el, ec: ec, replacement: replacement, notify: false);
+		history:record(op: TextEditOp(
 			line: sl,
 			col: sc,
 			deletedText: deleted,
@@ -1258,134 +1258,134 @@ Class of Node is TextView{
 			afterAnchorCol: :selAnchorCol,
 			afterHasSel: :hasSelection
 		));
-		:notifyEdited(keepWrapCache: kept);
+		notifyEdited(keepWrapCache: kept);
 	}
 
 	## Returns `true` when has selected text.
 	Function of Boolean is hasSelectedText(){
-		return :hasNonEmptySelection();
+		return hasNonEmptySelection();
 	}
 
 	## Returns `true` when has clipboard text.
 	Function of Boolean is hasClipboardText(){
-		if({ :clipboardText != '' }, { return true; });
-		local Function of String is readFn: :onClipboardRead;
+		if({ clipboardText != '' }, { return true; });
+		local Function of String is readFn: onClipboardRead;
 		if({ readFn() != '' }, { return true; });
 		return TextEditUtil:shared:readClipboard() != '';
 	}
 
 	## Computes/returns copy selection (`String`).
 	Function of String is copySelection(){
-		local String is sel: :selectedText();
+		local String is sel: selectedText();
 		if({ sel != '' }, {
-			:clipboardText: sel;
+			clipboardText: sel;
 			TextEditUtil:shared:writeClipboard(text: sel);
-			local Function is writeFn: :onClipboardWrite;
+			local Function is writeFn: onClipboardWrite;
 			writeFn(sel);
 		});
-		return :clipboardText;
+		return clipboardText;
 	}
 
 	## Computes/returns cut selection (`String`).
 	Function of String is cutSelection(){
-		if({ :readOnly:current() }, { return ''; });
-		local String is sel: :selectedText();
+		if({ readOnly:current() }, { return ''; });
+		local String is sel: selectedText();
 		if({ sel == '' }, { return ''; });
-		:clipboardText: sel;
+		clipboardText: sel;
 		TextEditUtil:shared:writeClipboard(text: sel);
-		local Function is writeFn: :onClipboardWrite;
+		local Function is writeFn: onClipboardWrite;
 		writeFn(sel);
-		:replaceSelection(replacement: '');
-		return :clipboardText;
+		replaceSelection(replacement: '');
+		return clipboardText;
 	}
 
 	## Executes paste text with [clip].
 	Function is pasteText(String is clip: ''){
-		if({ :readOnly:current() }, { return; });
+		if({ readOnly:current() }, { return; });
 		local String is src: clip;
 		if({ src == '' }, {
-			local Function of String is readFn: :onClipboardRead;
+			local Function of String is readFn: onClipboardRead;
 			src: readFn();
 		});
 		if({ src == '' }, { src: TextEditUtil:shared:readClipboard(); });
-		if({ src == '' }, { src: :clipboardText; });
+		if({ src == '' }, { src: clipboardText; });
 		if({ src == '' }, { return; });
-		:replaceSelection(replacement: src);
+		replaceSelection(replacement: src);
 	}
 
 	## Executes select all.
 	Function is selectAll(){
-		if({ :rawLines:length() == 0 }, { return; });
-		:selAnchorLine: 0;
-		:selAnchorCol: 0;
-		:cursorLine: :rawLines:length() - 1;
-		:cursorCol: :rawLines:get(index: :cursorLine):length();
-		:hasSelection: true;
-		:emitCursorStatus();
-		:caret:resetBlink();
+		if({ rawLines:length() == 0 }, { return; });
+		selAnchorLine: 0;
+		selAnchorCol: 0;
+		cursorLine: rawLines:length() - 1;
+		cursorCol: rawLines:get(index: cursorLine):length();
+		hasSelection: true;
+		emitCursorStatus();
+		caret:resetBlink();
 	}
 
 	local Function is moveCursor(Int is line, Int is col, Boolean is extendSel){
 		if({ !extendSel }, {
-			:hasSelection: false;
+			hasSelection: false;
 		}, {
-			if({ !:hasSelection }, {
-				:selAnchorLine: :cursorLine;
-				:selAnchorCol: :cursorCol;
-				:hasSelection: true;
+			if({ !hasSelection }, {
+				selAnchorLine: cursorLine;
+				selAnchorCol: cursorCol;
+				hasSelection: true;
 			});
 		});
-		local Int is maxLine: :rawLines:length() - 1;
+		local Int is maxLine: rawLines:length() - 1;
 		if({ maxLine < 0 }, { maxLine: 0; });
 		local Int is nl: line;
 		if({ nl < 0 }, { nl: 0; });
 		if({ nl > maxLine }, { nl: maxLine; });
-		local Int is maxCol: :rawLines:get(index: nl):length();
+		local Int is maxCol: rawLines:get(index: nl):length();
 		local Int is nc: col;
 		if({ nc < 0 }, { nc: 0; });
 		if({ nc > maxCol }, { nc: maxCol; });
-		:cursorLine: nl;
-		:cursorCol: nc;
-		if({ extendSel && :selAnchorLine == :cursorLine && :selAnchorCol == :cursorCol }, {
-			:hasSelection: false;
+		cursorLine: nl;
+		cursorCol: nc;
+		if({ extendSel && selAnchorLine == cursorLine && selAnchorCol == cursorCol }, {
+			hasSelection: false;
 		});
-		:emitCursorStatus();
-		:caret:resetBlink();
+		emitCursorStatus();
+		caret:resetBlink();
 	}
 
 	## Advances active animations to [nowMs], returning `true` while still animating.
 	replace Function of Boolean is stepAnimations(Int is nowMs){
-		return :caret:stepBlink(nowMs: nowMs, active: :focused);
+		return caret:stepBlink(nowMs: nowMs, active: focused);
 	}
 
 	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
-		local Int is fpx: :fontPx();
-		local Int is gapPx: :gapPxVal();
-		local Int is padPx: :padPxVal();
-		local Int is gw: :gutterWidthPx(fpx: fpx);
+		local Int is fpx: fontPx();
+		local Int is gapPx: gapPxVal();
+		local Int is padPx: padPxVal();
+		local Int is gw: gutterWidthPx(fpx: fpx);
 		local Int is layoutMaxW: if({ c:maxW >= 1000000 && c:minW > 0 }, { c:minW }, { c:maxW });
 		local Int is availTextW: layoutMaxW - gw - padPx * 2;
 		if({ availTextW < fpx }, { availTextW: fpx; });
-		if({ :lastWrapW == -1 || (:wrapCached && (:lastWrapW != availTextW || :lastWrapFpx != fpx)) }, {
-			:rebuildDisplayLines(availTextW: availTextW, fpx: fpx);
+		if({ lastWrapW == -1 || (wrapCached && (lastWrapW != availTextW || lastWrapFpx != fpx)) }, {
+			rebuildDisplayLines(availTextW: availTextW, fpx: fpx);
 		});
 
-		local Int is rowH: :rowHeightPx(fpx: fpx, gapPx: gapPx);
-		local Int is totalH: padPx * 2 + :dispLines:length() * rowH;
-		local Int is neededW: gw + padPx * 2 + :maxDispW;
+		local Int is rowH: rowHeightPx(fpx: fpx, gapPx: gapPx);
+		local Int is totalH: padPx * 2 + dispLines:length() * rowH;
+		local Int is neededW: gw + padPx * 2 + maxDispW;
 		local Int is outW: if({ c:maxW >= 1000000 }, {
 			if({ neededW > c:minW }, { neededW }, { c:minW })
 		}, {
-			if({ !:wrapCached && neededW > c:maxW }, { neededW }, { c:maxW })
+			if({ !wrapCached && neededW > c:maxW }, { neededW }, { c:maxW })
 		});
 		local Int is outH: if({ c:minH > totalH }, { c:minH }, { totalH });
 		return Size(width: outW, height: outH);
 	}
 
 	local Function of Boolean is isPosInSelection(Int is rLine, Int is rCol){
-		if({ !:hasNonEmptySelection() }, { return false; });
-		local Array of Int is r: :orderedSelection();
+		if({ !hasNonEmptySelection() }, { return false; });
+		local Array of Int is r: orderedSelection();
 		local Int is sl: r:get(index: 0);
 		local Int is sc: r:get(index: 1);
 		local Int is el: r:get(index: 2);
@@ -1397,26 +1397,26 @@ Class of Node is TextView{
 	}
 
 	local Function of Array of Int is hitTestLineCol(Int is x, Int is y, Boolean is requireInside){
-		if({ requireInside && !:bounds:contains(px: x, py: y) }, {
+		if({ requireInside && !bounds:contains(px: x, py: y) }, {
 			return Array();
 		});
-		local Int is fpx: :fontPx();
-		local Int is gapPx: :gapPxVal();
-		local Int is padPx: :padPxVal();
-		local Int is rowH: :rowHeightPx(fpx: fpx, gapPx: gapPx);
-		local Int is gw: :gutterWidthPx(fpx: fpx);
-		if({ requireInside && :lineNumsCached && gw > 0 && x < :bounds:x + gw }, {
+		local Int is fpx: fontPx();
+		local Int is gapPx: gapPxVal();
+		local Int is padPx: padPxVal();
+		local Int is rowH: rowHeightPx(fpx: fpx, gapPx: gapPx);
+		local Int is gw: gutterWidthPx(fpx: fpx);
+		if({ requireInside && lineNumsCached && gw > 0 && x < bounds:x + gw }, {
 			return Array();
 		});
-		local Int is count: :dispLines:length();
+		local Int is count: dispLines:length();
 		if({ count == 0 || rowH <= 0 }, { return Array(); });
 
-		local Int is dispIdx: (y - (:bounds:y + padPx)) / rowH;
+		local Int is dispIdx: (y - (bounds:y + padPx)) / rowH;
 		if({ dispIdx < 0 }, { dispIdx: 0; });
 		if({ dispIdx >= count }, { dispIdx: count - 1; });
 
-		local Int is relX: x - (:bounds:x + gw + padPx);
-		local String is seg: :dispLines:get(index: dispIdx);
+		local Int is relX: x - (bounds:x + gw + padPx);
+		local String is seg: dispLines:get(index: dispIdx);
 		local Int is bestCol: 0;
 		if({ relX > 0 && seg:length() > 0 }, {
 			local Int is lo: 1;
@@ -1424,7 +1424,7 @@ Class of Node is TextView{
 			local Int is geIdx: seg:length();
 			while({ lo <= hi }, {
 				local Int is mid: lo + (hi - lo) / 2;
-				local Int is mw: :measureLinePrefix(ctx: DrawContext:shared, lineStr: seg, col: mid, fpx: fpx);
+				local Int is mw: measureLinePrefix(ctx: DrawContext:shared, lineStr: seg, col: mid, fpx: fpx);
 				if({ mw >= relX }, {
 					geIdx: mid;
 					hi: mid - 1;
@@ -1433,14 +1433,14 @@ Class of Node is TextView{
 				});
 			});
 			local Int is prevIdx: geIdx - 1;
-			local Int is wGe: :measureLinePrefix(ctx: DrawContext:shared, lineStr: seg, col: geIdx, fpx: fpx);
-			local Int is wPrev: if({ prevIdx > 0 }, { :measureLinePrefix(ctx: DrawContext:shared, lineStr: seg, col: prevIdx, fpx: fpx) }, { 0 });
+			local Int is wGe: measureLinePrefix(ctx: DrawContext:shared, lineStr: seg, col: geIdx, fpx: fpx);
+			local Int is wPrev: if({ prevIdx > 0 }, { measureLinePrefix(ctx: DrawContext:shared, lineStr: seg, col: prevIdx, fpx: fpx) }, { 0 });
 			local Int is dGe: if({ wGe >= relX }, { wGe - relX }, { relX - wGe });
 			local Int is dPrev: if({ wPrev >= relX }, { wPrev - relX }, { relX - wPrev });
 			bestCol: if({ dGe <= dPrev }, { geIdx }, { prevIdx });
 		});
-		local Int is rLine: :dispRawLine:get(index: dispIdx);
-		local Int is rCol: :dispRawStart:get(index: dispIdx) + bestCol;
+		local Int is rLine: dispRawLine:get(index: dispIdx);
+		local Int is rCol: dispRawStart:get(index: dispIdx) + bestCol;
 		return Array([rLine, rCol]);
 	}
 
@@ -1449,178 +1449,178 @@ Class of Node is TextView{
 	}
 
 	local Function is selectWordAt(Int is rLine, Int is rCol){
-		if({ rLine < 0 || rLine >= :rawLines:length() }, { return; });
-		local String is ln: :rawLines:get(index: rLine);
+		if({ rLine < 0 || rLine >= rawLines:length() }, { return; });
+		local String is ln: rawLines:get(index: rLine);
 		local Int is n: ln:length();
 		if({ n == 0 }, {
-			:moveCursor(line: rLine, col: 0, extendSel: false);
+			moveCursor(line: rLine, col: 0, extendSel: false);
 			return;
 		});
 		local Int is p: rCol;
 		if({ p >= n }, { p: n - 1; });
 		if({ p < 0 }, { p: 0; });
 		local Int is cp: ln:codePointAtRune(runeIndex: p);
-		if({ !:isWordCode(cp: cp) && p > 0 && :isWordCode(cp: ln:codePointAtRune(runeIndex: p - 1)) }, {
+		if({ !isWordCode(cp: cp) && p > 0 && isWordCode(cp: ln:codePointAtRune(runeIndex: p - 1)) }, {
 			p: p - 1;
 			cp: ln:codePointAtRune(runeIndex: p);
 		});
 		local Int is start: p;
 		local Int is end: p + 1;
-		if({ :isWordCode(cp: cp) }, {
-			while({ start > 0 && :isWordCode(cp: ln:codePointAtRune(runeIndex: start - 1)) }, {
+		if({ isWordCode(cp: cp) }, {
+			while({ start > 0 && isWordCode(cp: ln:codePointAtRune(runeIndex: start - 1)) }, {
 				start: start - 1;
 			});
-			while({ end < n && :isWordCode(cp: ln:codePointAtRune(runeIndex: end)) }, {
+			while({ end < n && isWordCode(cp: ln:codePointAtRune(runeIndex: end)) }, {
 				end: end + 1;
 			});
 		});
-		:selAnchorLine: rLine;
-		:selAnchorCol: start;
-		:cursorLine: rLine;
-		:cursorCol: end;
-		:hasSelection: true;
-		:emitCursorStatus();
-		:caret:resetBlink();
+		selAnchorLine: rLine;
+		selAnchorCol: start;
+		cursorLine: rLine;
+		cursorCol: end;
+		hasSelection: true;
+		emitCursorStatus();
+		caret:resetBlink();
 	}
 
 	local Function is selectLineAt(Int is rLine){
-		if({ rLine < 0 || rLine >= :rawLines:length() }, { return; });
-		local String is ln: :rawLines:get(index: rLine);
-		:selAnchorLine: rLine;
-		:selAnchorCol: 0;
-		:cursorLine: rLine;
-		:cursorCol: ln:length();
-		:hasSelection: ln:length() > 0;
-		:emitCursorStatus();
-		:caret:resetBlink();
+		if({ rLine < 0 || rLine >= rawLines:length() }, { return; });
+		local String is ln: rawLines:get(index: rLine);
+		selAnchorLine: rLine;
+		selAnchorCol: 0;
+		cursorLine: rLine;
+		cursorCol: ln:length();
+		hasSelection: ln:length() > 0;
+		emitCursorStatus();
+		caret:resetBlink();
 	}
 
 	## Returns `true` if this node can accept keyboard focus.
 	replace Function of Boolean is canFocus(){ return true; }
 	## Returns `true` if this node currently holds keyboard focus.
-	replace Function of Boolean is isFocused(){ return :focused; }
+	replace Function of Boolean is isFocused(){ return focused; }
 	## Updates keyboard focus state to [next].
 	replace Function is setFocused(Boolean is next){
-		:focused: next;
+		focused: next;
 		if({ next }, {
-			:caret:resetBlink();
+			caret:resetBlink();
 		}, {
-			:selectingDrag: false;
-			:draggingSelection: false;
-			:didDragSelectionMove: false;
-			:caret:clearFocus();
+			selectingDrag: false;
+			draggingSelection: false;
+			didDragSelectionMove: false;
+			caret:clearFocus();
 		});
 	}
 
 	## Computes/returns cursor at (`Int`) from [x], [y].
 	replace Function of Int is cursorAt(Int is x, Int is y){
-		if({ !:visible || !:containsPoint(x: x, y: y) }, { return 0; });
-		local Int is gw: :gutterWidthPx(fpx: :fontPx());
-		if({ :lineNumsCached && gw > 0 && x < :bounds:x + gw }, { return 0; });
+		if({ !visible || !containsPoint(x: x, y: y) }, { return 0; });
+		local Int is gw: gutterWidthPx(fpx: fontPx());
+		if({ lineNumsCached && gw > 0 && x < bounds:x + gw }, { return 0; });
 		return 1;
 	}
 
 	local Function of Boolean is handlePress(Int is x, Int is y, Int is mods){
-		if({ !:focused || !:isPointClippedVisible(x: x, y: y) }, { return false; });
-		local Array of Int is pos: :hitTestLineCol(x: x, y: y, requireInside: !:selectingDrag);
+		if({ !focused || !isPointClippedVisible(x: x, y: y) }, { return false; });
+		local Array of Int is pos: hitTestLineCol(x: x, y: y, requireInside: !selectingDrag);
 		if({ pos:length() < 2 }, { return false; });
 		local Int is rLine: pos:get(index: 0);
 		local Int is rCol: pos:get(index: 1);
 		if({ (mods & 1) != 0 }, {
-			:clickStreak: 1;
-			:lastClickMs: 0;
-			:selectingDrag: true;
-			:moveCursor(line: rLine, col: rCol, extendSel: true);
+			clickStreak: 1;
+			lastClickMs: 0;
+			selectingDrag: true;
+			moveCursor(line: rLine, col: rCol, extendSel: true);
 			return true;
 		});
 		local Int is nowMs: Time():monotonicMs();
-		local Int is dCol: if({ rCol >= :lastClickCol }, { rCol - :lastClickCol }, { :lastClickCol - rCol });
-		if({ :lastClickMs > 0 && (nowMs - :lastClickMs) <= 450 && rLine == :lastClickLine && dCol <= 2 }, {
-			:clickStreak: :clickStreak + 1;
-			if({ :clickStreak > 3 }, { :clickStreak: 1; });
+		local Int is dCol: if({ rCol >= lastClickCol }, { rCol - lastClickCol }, { lastClickCol - rCol });
+		if({ lastClickMs > 0 && (nowMs - lastClickMs) <= 450 && rLine == lastClickLine && dCol <= 2 }, {
+			clickStreak: clickStreak + 1;
+			if({ clickStreak > 3 }, { clickStreak: 1; });
 		}, {
-			:clickStreak: 1;
+			clickStreak: 1;
 		});
-		:lastClickMs: nowMs;
-		:lastClickLine: rLine;
-		:lastClickCol: rCol;
-		if({ :clickStreak == 2 }, {
-			:selectingDrag: false;
-			:selectWordAt(rLine: rLine, rCol: rCol);
+		lastClickMs: nowMs;
+		lastClickLine: rLine;
+		lastClickCol: rCol;
+		if({ clickStreak == 2 }, {
+			selectingDrag: false;
+			selectWordAt(rLine: rLine, rCol: rCol);
 			return true;
 		});
-		if({ :clickStreak == 3 }, {
-			:selectingDrag: false;
-			:selectLineAt(rLine: rLine);
+		if({ clickStreak == 3 }, {
+			selectingDrag: false;
+			selectLineAt(rLine: rLine);
 			return true;
 		});
-		if({ !:readOnly:current() && :isPosInSelection(rLine: rLine, rCol: rCol) }, {
-			:draggingSelection: true;
-			:didDragSelectionMove: false;
-			:dragDropLine: rLine;
-			:dragDropCol: rCol;
-			:selectingDrag: false;
+		if({ !readOnly:current() && isPosInSelection(rLine: rLine, rCol: rCol) }, {
+			draggingSelection: true;
+			didDragSelectionMove: false;
+			dragDropLine: rLine;
+			dragDropCol: rCol;
+			selectingDrag: false;
 			return true;
 		});
-		:selectingDrag: true;
-		:moveCursor(line: rLine, col: rCol, extendSel: false);
+		selectingDrag: true;
+		moveCursor(line: rLine, col: rCol, extendSel: false);
 		return true;
 	}
 
 	local Function of Boolean is handleDrag(Int is x, Int is y){
-		if({ !:focused || !:isPointClippedVisible(x: x, y: y) }, {
-			:selectingDrag: false;
-			:draggingSelection: false;
-			:didDragSelectionMove: false;
+		if({ !focused || !isPointClippedVisible(x: x, y: y) }, {
+			selectingDrag: false;
+			draggingSelection: false;
+			didDragSelectionMove: false;
 			return false;
 		});
-		if({ :draggingSelection }, {
-			local Array of Int is pos: :hitTestLineCol(x: x, y: y, requireInside: false);
+		if({ draggingSelection }, {
+			local Array of Int is pos: hitTestLineCol(x: x, y: y, requireInside: false);
 			if({ pos:length() == 2 }, {
-				:didDragSelectionMove: true;
-				:dragDropLine: pos:get(index: 0);
-				:dragDropCol: pos:get(index: 1);
+				didDragSelectionMove: true;
+				dragDropLine: pos:get(index: 0);
+				dragDropCol: pos:get(index: 1);
 			});
 			return true;
 		});
-		if({ !:selectingDrag }, { return false; });
-		local Array of Int is pos: :hitTestLineCol(x: x, y: y, requireInside: false);
+		if({ !selectingDrag }, { return false; });
+		local Array of Int is pos: hitTestLineCol(x: x, y: y, requireInside: false);
 		if({ pos:length() == 2 }, {
-			:moveCursor(line: pos:get(index: 0), col: pos:get(index: 1), extendSel: true);
+			moveCursor(line: pos:get(index: 0), col: pos:get(index: 1), extendSel: true);
 		});
 		return true;
 	}
 
 	local Function of Boolean is handleRelease(){
-		local Boolean is wasDragging: :selectingDrag || :draggingSelection;
-		:selectingDrag: false;
-		if({ :draggingSelection }, {
-			:draggingSelection: false;
-			local Boolean is moved: :didDragSelectionMove;
-			local Int is dl: :dragDropLine;
-			local Int is dc: :dragDropCol;
-			:didDragSelectionMove: false;
-			:dragDropLine: -1;
-			:dragDropCol: -1;
+		local Boolean is wasDragging: selectingDrag || draggingSelection;
+		selectingDrag: false;
+		if({ draggingSelection }, {
+			draggingSelection: false;
+			local Boolean is moved: didDragSelectionMove;
+			local Int is dl: dragDropLine;
+			local Int is dc: dragDropCol;
+			didDragSelectionMove: false;
+			dragDropLine: -1;
+			dragDropCol: -1;
 			if({ !moved }, {
-				if({ dl >= 0 }, { :moveCursor(line: dl, col: dc, extendSel: false); });
+				if({ dl >= 0 }, { moveCursor(line: dl, col: dc, extendSel: false); });
 				return true;
 			});
-			if({ dl < 0 || :isPosInSelection(rLine: dl, rCol: dc) || :readOnly:current() }, {
+			if({ dl < 0 || isPosInSelection(rLine: dl, rCol: dc) || readOnly:current() }, {
 				return true;
 			});
-			local Array of Int is r: :orderedSelection();
+			local Array of Int is r: orderedSelection();
 			local Int is sl: r:get(index: 0);
 			local Int is sc: r:get(index: 1);
 			local Int is el: r:get(index: 2);
 			local Int is ec: r:get(index: 3);
-			local String is movedText: :selectedText();
+			local String is movedText: selectedText();
 			if({ movedText == '' }, { return true; });
-			local Int is beforeL: :cursorLine;
-			local Int is beforeC: :cursorCol;
-			local Int is beforeAL: :selAnchorLine;
-			local Int is beforeAC: :selAnchorCol;
-			local Boolean is beforeSel: :hasSelection;
+			local Int is beforeL: cursorLine;
+			local Int is beforeC: cursorCol;
+			local Int is beforeAL: selAnchorLine;
+			local Int is beforeAC: selAnchorCol;
+			local Boolean is beforeSel: hasSelection;
 			local Int is tl: dl;
 			local Int is tc: dc;
 			if({ dl > el || (dl == el && dc > ec) }, {
@@ -1629,8 +1629,8 @@ Class of Node is TextView{
 					tc: sc + (dc - ec);
 				});
 			});
-			:applySpanEdit(sl: sl, sc: sc, el: el, ec: ec, replacement: '', notify: false);
-			:history:record(op: TextEditOp(
+			applySpanEdit(sl: sl, sc: sc, el: el, ec: ec, replacement: '', notify: false);
+			history:record(op: TextEditOp(
 				line: sl, col: sc,
 				deletedText: movedText, insertedText: '', kind: 0,
 				beforeLine: beforeL, beforeCol: beforeC,
@@ -1638,13 +1638,13 @@ Class of Node is TextView{
 				afterLine: :cursorLine, afterCol: :cursorCol,
 				afterAnchorLine: :selAnchorLine, afterAnchorCol: :selAnchorCol, afterHasSel: :hasSelection
 			));
-			local Int is midL: :cursorLine;
-			local Int is midC: :cursorCol;
-			local Boolean is kept: :applySpanEdit(sl: tl, sc: tc, el: tl, ec: tc, replacement: movedText, notify: false);
-			:selAnchorLine: tl;
-			:selAnchorCol: tc;
-			:hasSelection: true;
-			:history:record(op: TextEditOp(
+			local Int is midL: cursorLine;
+			local Int is midC: cursorCol;
+			local Boolean is kept: applySpanEdit(sl: tl, sc: tc, el: tl, ec: tc, replacement: movedText, notify: false);
+			selAnchorLine: tl;
+			selAnchorCol: tc;
+			hasSelection: true;
+			history:record(op: TextEditOp(
 				line: tl, col: tc,
 				deletedText: '', insertedText: movedText, kind: 0,
 				beforeLine: midL, beforeCol: midC,
@@ -1652,109 +1652,109 @@ Class of Node is TextView{
 				afterLine: :cursorLine, afterCol: :cursorCol,
 				afterAnchorLine: tl, afterAnchorCol: tc, afterHasSel: true
 			));
-			:notifyEdited(keepWrapCache: kept);
+			notifyEdited(keepWrapCache: kept);
 			return true;
 		});
 		return wasDragging;
 	}
 
 	local Function of Boolean is handleKey(Int is key, Int is mods){
-		if({ !:focused }, { return false; });
+		if({ !focused }, { return false; });
 		local Boolean is shift: KeyMod:hasShift(mods: mods);
 		local Boolean is ctrl: KeyMod:hasCtrl(mods: mods) || KeyMod:hasSuper(mods: mods);
 
 		if({ ctrl }, {
-			if({ key == 97 || key == 65 || key == 1 }, { :selectAll(); return true; });
-			if({ key == 99 || key == 67 || key == 3 }, { :copySelection(); return true; });
-			if({ key == 120 || key == 88 || key == 24 }, { :cutSelection(); return true; });
-			if({ key == 118 || key == 86 || key == 22 }, { :pasteText(); return true; });
+			if({ key == 97 || key == 65 || key == 1 }, { selectAll(); return true; });
+			if({ key == 99 || key == 67 || key == 3 }, { copySelection(); return true; });
+			if({ key == 120 || key == 88 || key == 24 }, { cutSelection(); return true; });
+			if({ key == 118 || key == 86 || key == 22 }, { pasteText(); return true; });
 			if({ key == 122 || key == 90 || key == 26 }, {
-				if({ shift }, { :redo(); }, { :undo(); });
+				if({ shift }, { redo(); }, { undo(); });
 				return true;
 			});
-			if({ key == 121 || key == 89 || key == 25 }, { :redo(); return true; });
+			if({ key == 121 || key == 89 || key == 25 }, { redo(); return true; });
 			return false;
 		});
 
 		if({ key == KeyCode:LEFT }, {
-			if({ :cursorCol > 0 }, {
-				:moveCursor(line: :cursorLine, col: :cursorCol - 1, extendSel: shift);
+			if({ cursorCol > 0 }, {
+				moveCursor(line: cursorLine, col: cursorCol - 1, extendSel: shift);
 			}, {
-				if({ :cursorLine > 0 }, {
-					local Int is prevLen: :rawLines:get(index: :cursorLine - 1):length();
-					:moveCursor(line: :cursorLine - 1, col: prevLen, extendSel: shift);
+				if({ cursorLine > 0 }, {
+					local Int is prevLen: rawLines:get(index: cursorLine - 1):length();
+					moveCursor(line: cursorLine - 1, col: prevLen, extendSel: shift);
 				});
 			});
 			return true;
 		});
 		if({ key == KeyCode:RIGHT }, {
-			local Int is curLen: :rawLines:get(index: :cursorLine):length();
-			if({ :cursorCol < curLen }, {
-				:moveCursor(line: :cursorLine, col: :cursorCol + 1, extendSel: shift);
+			local Int is curLen: rawLines:get(index: cursorLine):length();
+			if({ cursorCol < curLen }, {
+				moveCursor(line: cursorLine, col: cursorCol + 1, extendSel: shift);
 			}, {
-				if({ :cursorLine + 1 < :rawLines:length() }, {
-					:moveCursor(line: :cursorLine + 1, col: 0, extendSel: shift);
+				if({ cursorLine + 1 < rawLines:length() }, {
+					moveCursor(line: cursorLine + 1, col: 0, extendSel: shift);
 				});
 			});
 			return true;
 		});
 		if({ key == KeyCode:UP }, {
-			:moveCursor(line: :cursorLine - 1, col: :cursorCol, extendSel: shift);
+			moveCursor(line: cursorLine - 1, col: cursorCol, extendSel: shift);
 			return true;
 		});
 		if({ key == KeyCode:DOWN }, {
-			:moveCursor(line: :cursorLine + 1, col: :cursorCol, extendSel: shift);
+			moveCursor(line: cursorLine + 1, col: cursorCol, extendSel: shift);
 			return true;
 		});
 		if({ key == KeyCode:HOME }, {
-			:moveCursor(line: :cursorLine, col: 0, extendSel: shift);
+			moveCursor(line: cursorLine, col: 0, extendSel: shift);
 			return true;
 		});
 		if({ key == KeyCode:END }, {
-			:moveCursor(line: :cursorLine, col: :rawLines:get(index: :cursorLine):length(), extendSel: shift);
+			moveCursor(line: cursorLine, col: rawLines:get(index: cursorLine):length(), extendSel: shift);
 			return true;
 		});
 		if({ KeyCode:isEnter(key: key) }, {
-			:replaceSelection(replacement: "\n");
+			replaceSelection(replacement: "\n");
 			return true;
 		});
 		if({ key == KeyCode:TAB }, {
-			:replaceSelection(replacement: '    ');
+			replaceSelection(replacement: '    ');
 			return true;
 		});
 		if({ key == KeyCode:BACKSPACE }, {
-			if({ :hasNonEmptySelection() }, { :replaceSelection(replacement: ''); return true; });
-			if({ :cursorCol > 0 }, {
-				:selAnchorLine: :cursorLine;
-				:selAnchorCol: :cursorCol - 1;
-				:hasSelection: true;
-				:replaceSelection(replacement: '', editKind: 2);
+			if({ hasNonEmptySelection() }, { replaceSelection(replacement: ''); return true; });
+			if({ cursorCol > 0 }, {
+				selAnchorLine: cursorLine;
+				selAnchorCol: cursorCol - 1;
+				hasSelection: true;
+				replaceSelection(replacement: '', editKind: 2);
 				return true;
 			});
-			if({ :cursorLine > 0 }, {
-				:selAnchorLine: :cursorLine - 1;
-				:selAnchorCol: :rawLines:get(index: :cursorLine - 1):length();
-				:hasSelection: true;
-				:replaceSelection(replacement: '', editKind: 2);
+			if({ cursorLine > 0 }, {
+				selAnchorLine: cursorLine - 1;
+				selAnchorCol: rawLines:get(index: cursorLine - 1):length();
+				hasSelection: true;
+				replaceSelection(replacement: '', editKind: 2);
 				return true;
 			});
 			return true;
 		});
 		if({ key == KeyCode:DELETE }, {
-			if({ :hasNonEmptySelection() }, { :replaceSelection(replacement: ''); return true; });
-			local Int is curLen: :rawLines:get(index: :cursorLine):length();
-			if({ :cursorCol < curLen }, {
-				:selAnchorLine: :cursorLine;
-				:selAnchorCol: :cursorCol + 1;
-				:hasSelection: true;
-				:replaceSelection(replacement: '', editKind: 3);
+			if({ hasNonEmptySelection() }, { replaceSelection(replacement: ''); return true; });
+			local Int is curLen: rawLines:get(index: cursorLine):length();
+			if({ cursorCol < curLen }, {
+				selAnchorLine: cursorLine;
+				selAnchorCol: cursorCol + 1;
+				hasSelection: true;
+				replaceSelection(replacement: '', editKind: 3);
 				return true;
 			});
-			if({ :cursorLine + 1 < :rawLines:length() }, {
-				:selAnchorLine: :cursorLine + 1;
-				:selAnchorCol: 0;
-				:hasSelection: true;
-				:replaceSelection(replacement: '', editKind: 3);
+			if({ cursorLine + 1 < rawLines:length() }, {
+				selAnchorLine: cursorLine + 1;
+				selAnchorCol: 0;
+				hasSelection: true;
+				replaceSelection(replacement: '', editKind: 3);
 				return true;
 			});
 			return true;
@@ -1766,51 +1766,51 @@ Class of Node is TextView{
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 		if({ pe:kind == 1 }, {
-			return :handleDrag(x: pe:x, y: pe:y);
+			return handleDrag(x: pe:x, y: pe:y);
 		});
 		if({ pe:kind == 2 && pe:isLeftButton() }, {
 			if({ pe:pressed }, {
-				return :handlePress(x: pe:x, y: pe:y, mods: pe:mods);
+				return handlePress(x: pe:x, y: pe:y, mods: pe:mods);
 			}, {
-				return :handleRelease();
+				return handleRelease();
 			});
 		});
-		if({ pe:kind == 2 && pe:isRightButton() && !pe:pressed && :isPointClippedVisible(x: pe:x, y: pe:y) }, {
-			:setFocused(next: true);
-			if({ :defaultContextMenu }, {
-				local Boolean is hasSel: :hasNonEmptySelection();
-				local Boolean is writable: !:readOnly:current();
-				local Function is rcb: :onClipboardRead;
+		if({ pe:kind == 2 && pe:isRightButton() && !pe:pressed && isPointClippedVisible(x: pe:x, y: pe:y) }, {
+			setFocused(next: true);
+			if({ defaultContextMenu }, {
+				local Boolean is hasSel: hasNonEmptySelection();
+				local Boolean is writable: !readOnly:current();
+				local Function is rcb: onClipboardRead;
 				local String is clip: rcb();
-				if({ clip == '' }, { clip: :clipboardText; });
+				if({ clip == '' }, { clip: clipboardText; });
 				MenuContext:openEditShared(
 					x: pe:x,
 					y: pe:y,
-					onCut: local Function(){ :cutSelection(); },
-					onCopy: local Function(){ :copySelection(); },
-					onPaste: local Function(){ :pasteText(); },
-					onSelectAll: local Function(){ :selectAll(); },
+					onCut: local Function(){ cutSelection(); },
+					onCopy: local Function(){ copySelection(); },
+					onPaste: local Function(){ pasteText(); },
+					onSelectAll: local Function(){ selectAll(); },
 					canCut: hasSel && writable,
 					canCopy: hasSel,
 					canPaste: writable && clip != '',
 					canSelectAll: :rawLines:length() > 1 || (:rawLines:length() == 1 && :rawLines:get(index: 0):length() > 0)
 				);
 			}, {
-				local Function is cb: :onRightClickMenu;
+				local Function is cb: onRightClickMenu;
 				cb(pe:x, pe:y);
 			});
 			return true;
 		});
 		if({ pe:kind == 4 && pe:pressed }, {
-			return :handleKey(key: pe:key, mods: pe:mods);
+			return handleKey(key: pe:key, mods: pe:mods);
 		});
-		if({ pe:kind == 5 && :focused && !:readOnly:current() }, {
+		if({ pe:kind == 5 && focused && !readOnly:current() }, {
 			if({ (pe:mods & 2) != 0 || (pe:mods & 4) != 0 || (pe:mods & 8) != 0 }, { return false; });
 			if({ pe:codepoint < 32 }, { return false; });
 			local String is ch: String:fromCodePoint(code: pe:codepoint);
 			if({ ch == '' }, { return false; });
-			local Int is editKind: if({ :hasNonEmptySelection() }, { 0 }, { 1 });
-			:replaceSelection(replacement: ch, editKind: editKind);
+			local Int is editKind: if({ hasNonEmptySelection() }, { 0 }, { 1 });
+			replaceSelection(replacement: ch, editKind: editKind);
 			return true;
 		});
 		return false;
@@ -1818,64 +1818,64 @@ Class of Node is TextView{
 
 	## Renders one display line of text; subclasses (e.g. [CodeEditorView]) can override for syntax highlighting.
 	Function is paintLineText(DrawContext is ctx, Int is x, Int is y, String is lineStr, Int is rLine, Int is rStart, Int is fpx){
-		local Int is fg: :activeTheme:foreground:background:fill:baseColorA():toArgb();
-		ctx:drawText(x: x, y: y, text: lineStr, color: fg, pixelHeight: fpx, mono: :monoCached, tintColorEmoji: :tintColorEmojiCached);
+		local Int is fg: activeTheme:foreground:background:fill:baseColorA():toArgb();
+		ctx:drawText(x: x, y: y, text: lineStr, color: fg, pixelHeight: fpx, mono: monoCached, tintColorEmoji: tintColorEmojiCached);
 	}
 
 	## Measures pixel X offset at [col] on [lineStr]; subclasses can override to match styled text width.
 	Function of Int is measureLinePrefix(DrawContext is ctx, String is lineStr, Int is col, Int is fpx){
 		if({ col <= 0 || lineStr == '' }, { return 0; });
 		local Int is target: if({ col > lineStr:length() }, { lineStr:length() }, { col });
-		return ctx:measureTextWidth(text: lineStr:substring(start: 0, end: target), pixelHeight: fpx, mono: :monoCached);
+		return ctx:measureTextWidth(text: lineStr:substring(start: 0, end: target), pixelHeight: fpx, mono: monoCached);
 	}
 
 	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
-		:syncFabricTheme(theme: :activeTheme);
-		local Int is fpx: :fontPx();
-		local Int is gapPx: :gapPxVal();
-		local Int is padPx: :padPxVal();
-		local Int is rowH: :rowHeightPx(fpx: fpx, gapPx: gapPx);
+		syncFabricTheme(theme: activeTheme);
+		local Int is fpx: fontPx();
+		local Int is gapPx: gapPxVal();
+		local Int is padPx: padPxVal();
+		local Int is rowH: rowHeightPx(fpx: fpx, gapPx: gapPx);
 		local Int is textH: DrawContext:measureHeight(pixelHeight: fpx);
 		local Int is extraPx: if({ rowH > textH }, { rowH - textH }, { 0 });
 		local Int is halfExtra: extraPx / 2;
 		local Int is hlH: textH + extraPx;
-		local Float is docPt: :activeTheme:sizes:baseTextPt + :docTextDeltaPt;
+		local Float is docPt: activeTheme:sizes:baseTextPt + docTextDeltaPt;
 		local Float is clampedDocPt: if({ docPt < 8.0 }, { 8.0 }, { docPt });
-		local Float is basePt: :activeTheme:sizes:baseTextPt;
+		local Float is basePt: activeTheme:sizes:baseTextPt;
 		local Float is caretScale: (fpx as Float) / (if({ basePt > 0.0 }, { basePt }, { 10.0 }));
-		local Int is gw: :gutterWidthPx(fpx: fpx);
-		local Int is textStartX: :bounds:x + gw + padPx;
+		local Int is gw: gutterWidthPx(fpx: fpx);
+		local Int is textStartX: bounds:x + gw + padPx;
 
-		local Int is fg: :activeTheme:foreground:background:fill:baseColorA():toArgb();
-		local Int is muted: :activeTheme:foreground:background:fill:baseColorA():withAlphaByte(a: 150):toArgb();
-		local Int is selCol: :activeTheme:accent:background:fill:baseColorA():withAlphaByte(a: 70):toArgb();
-		local Int is accArgb: :activeTheme:accent:background:fill:baseColorA():toArgb();
-		local Int is gutterLine: :activeTheme:foreground:background:fill:baseColorA():withAlphaByte(a: 45):toArgb();
+		local Int is fg: activeTheme:foreground:background:fill:baseColorA():toArgb();
+		local Int is muted: activeTheme:foreground:background:fill:baseColorA():withAlphaByte(a: 150):toArgb();
+		local Int is selCol: activeTheme:accent:background:fill:baseColorA():withAlphaByte(a: 70):toArgb();
+		local Int is accArgb: activeTheme:accent:background:fill:baseColorA():toArgb();
+		local Int is gutterLine: activeTheme:foreground:background:fill:baseColorA():withAlphaByte(a: 45):toArgb();
 
-		local Int is minY: if({ ctx:hasClip }, { ctx:clipY }, { :bounds:y });
-		local Int is maxY: if({ ctx:hasClip }, { ctx:clipY + ctx:clipH }, { :bounds:y + :bounds:height });
-		local Int is minX: if({ ctx:hasClip }, { ctx:clipX }, { :bounds:x });
-		local Int is maxX: if({ ctx:hasClip }, { ctx:clipX + ctx:clipW }, { :bounds:x + :bounds:width });
+		local Int is minY: if({ ctx:hasClip }, { ctx:clipY }, { bounds:y });
+		local Int is maxY: if({ ctx:hasClip }, { ctx:clipY + ctx:clipH }, { bounds:y + bounds:height });
+		local Int is minX: if({ ctx:hasClip }, { ctx:clipX }, { bounds:x });
+		local Int is maxX: if({ ctx:hasClip }, { ctx:clipX + ctx:clipW }, { bounds:x + bounds:width });
 
-		if({ :showBgCached }, {
-			ctx:fillRoundRectStyled(x: minX, y: minY, w: maxX - minX, h: maxY - minY, radius: 0, fill: :activeTheme:surface:resolvedBackground():fill);
+		if({ showBgCached }, {
+			ctx:fillRoundRectStyled(x: minX, y: minY, w: maxX - minX, h: maxY - minY, radius: 0, fill: activeTheme:surface:resolvedBackground():fill);
 		});
 
-		local Int is count: :dispLines:length();
+		local Int is count: dispLines:length();
 		if({ count > 0 && rowH > 0 }, {
-			local Int is firstIdx: (minY - (:bounds:y + padPx)) / rowH;
+			local Int is firstIdx: (minY - (bounds:y + padPx)) / rowH;
 			if({ firstIdx < 0 }, { firstIdx: 0; });
-			local Int is lastIdx: ((maxY - (:bounds:y + padPx)) / rowH) + 1;
+			local Int is lastIdx: ((maxY - (bounds:y + padPx)) / rowH) + 1;
 			if({ lastIdx >= count }, { lastIdx: count - 1; });
 
-			local Boolean is hasSel: :hasNonEmptySelection();
+			local Boolean is hasSel: hasNonEmptySelection();
 			local Int is sl: 0;
 			local Int is sc: 0;
 			local Int is el: 0;
 			local Int is ec: 0;
 			if({ hasSel }, {
-				local Array of Int is r: :orderedSelection();
+				local Array of Int is r: orderedSelection();
 				sl: r:get(index: 0);
 				sc: r:get(index: 1);
 				el: r:get(index: 2);
@@ -1884,20 +1884,20 @@ Class of Node is TextView{
 
 			local Int is i: firstIdx;
 			while({ i <= lastIdx }, {
-				local Int is ly: :bounds:y + padPx + i * rowH;
+				local Int is ly: bounds:y + padPx + i * rowH;
 				if({ ly - halfExtra + hlH >= minY && ly - halfExtra <= maxY }, {
-					local String is lineStr: :dispLines:get(index: i);
-					local Int is rLine: :dispRawLine:get(index: i);
-					local Int is rStart: :dispRawStart:get(index: i);
+					local String is lineStr: dispLines:get(index: i);
+					local Int is rLine: dispRawLine:get(index: i);
+					local Int is rStart: dispRawStart:get(index: i);
 					local Int is rEnd: rStart + lineStr:length();
 
 					# Full-width line background tints
 					local Int is lbi: 0;
-					while({ lbi < :lineBgStarts:length() }, {
-						if({ rLine >= :lineBgStarts:get(index: lbi) && rLine <= :lineBgEnds:get(index: lbi) }, {
+					while({ lbi < lineBgStarts:length() }, {
+						if({ rLine >= lineBgStarts:get(index: lbi) && rLine <= lineBgEnds:get(index: lbi) }, {
 							local Int is bgW: maxX - (minX + gw);
 							if({ bgW > 0 }, {
-								ctx:fillRect(x: minX + gw, y: ly - halfExtra, w: bgW, h: hlH, color: :lineBgColors:get(index: lbi));
+								ctx:fillRect(x: minX + gw, y: ly - halfExtra, w: bgW, h: hlH, color: lineBgColors:get(index: lbi));
 							});
 						});
 						lbi++;
@@ -1905,12 +1905,12 @@ Class of Node is TextView{
 
 					# Inline character-span highlights
 					local Int is hli: 0;
-					while({ hli < :inlineHlStartLines:length() }, {
-						local Int is hsl: :inlineHlStartLines:get(index: hli);
-						local Int is hel: :inlineHlEndLines:get(index: hli);
+					while({ hli < inlineHlStartLines:length() }, {
+						local Int is hsl: inlineHlStartLines:get(index: hli);
+						local Int is hel: inlineHlEndLines:get(index: hli);
 						if({ rLine >= hsl && rLine <= hel }, {
-							local Int is hsc: :inlineHlStartCols:get(index: hli);
-							local Int is hec: :inlineHlEndCols:get(index: hli);
+							local Int is hsc: inlineHlStartCols:get(index: hli);
+							local Int is hec: inlineHlEndCols:get(index: hli);
 							local Int is segS: 0;
 							local Int is segE: lineStr:length();
 							if({ rLine == hsl && hsc > rStart }, { segS: hsc - rStart; });
@@ -1918,10 +1918,10 @@ Class of Node is TextView{
 							if({ segS < 0 }, { segS: 0; });
 							if({ segE > lineStr:length() }, { segE: lineStr:length(); });
 							if({ segE > segS }, {
-								local Int is hx1: textStartX + :measureLinePrefix(ctx: ctx, lineStr: lineStr, col: segS, fpx: fpx);
-								local Int is hx2: textStartX + :measureLinePrefix(ctx: ctx, lineStr: lineStr, col: segE, fpx: fpx);
+								local Int is hx1: textStartX + measureLinePrefix(ctx: ctx, lineStr: lineStr, col: segS, fpx: fpx);
+								local Int is hx2: textStartX + measureLinePrefix(ctx: ctx, lineStr: lineStr, col: segE, fpx: fpx);
 								if({ hx2 > hx1 }, {
-									ctx:fillRect(x: hx1, y: ly - halfExtra, w: hx2 - hx1, h: hlH, color: :inlineHlColors:get(index: hli));
+									ctx:fillRect(x: hx1, y: ly - halfExtra, w: hx2 - hx1, h: hlH, color: inlineHlColors:get(index: hli));
 								});
 							});
 						});
@@ -1936,8 +1936,8 @@ Class of Node is TextView{
 						if({ segS < 0 }, { segS: 0; });
 						if({ segE > lineStr:length() }, { segE: lineStr:length(); });
 						if({ segE > segS || (rLine < el && segE == lineStr:length() && segS <= lineStr:length()) }, {
-							local Int is hx1: textStartX + :measureLinePrefix(ctx: ctx, lineStr: lineStr, col: segS, fpx: fpx);
-							local Int is hx2: textStartX + :measureLinePrefix(ctx: ctx, lineStr: lineStr, col: segE, fpx: fpx);
+							local Int is hx1: textStartX + measureLinePrefix(ctx: ctx, lineStr: lineStr, col: segS, fpx: fpx);
+							local Int is hx2: textStartX + measureLinePrefix(ctx: ctx, lineStr: lineStr, col: segE, fpx: fpx);
 							if({ rLine < el && segE == lineStr:length() }, {
 								hx2: hx2 + fpx / 2;
 							});
@@ -1948,27 +1948,27 @@ Class of Node is TextView{
 					});
 
 					if({ lineStr != '' }, {
-						:paintLineText(ctx: ctx, x: textStartX, y: ly, lineStr: lineStr, rLine: rLine, rStart: rStart, fpx: fpx);
+						paintLineText(ctx: ctx, x: textStartX, y: ly, lineStr: lineStr, rLine: rLine, rStart: rStart, fpx: fpx);
 					});
 
-					if({ :focused && rLine == :cursorLine && :cursorCol >= rStart && :cursorCol <= rEnd }, {
-						local Boolean is isLastSegForLine: (i + 1 >= count) || (:dispRawLine:get(index: i + 1) != rLine);
-						if({ :cursorCol < rEnd || isLastSegForLine }, {
-							local Int is localCol: :cursorCol - rStart;
-							local Int is cx: textStartX + :measureLinePrefix(ctx: ctx, lineStr: lineStr, col: localCol, fpx: fpx);
+					if({ focused && rLine == cursorLine && cursorCol >= rStart && cursorCol <= rEnd }, {
+						local Boolean is isLastSegForLine: (i + 1 >= count) || (dispRawLine:get(index: i + 1) != rLine);
+						if({ cursorCol < rEnd || isLastSegForLine }, {
+							local Int is localCol: cursorCol - rStart;
+							local Int is cx: textStartX + measureLinePrefix(ctx: ctx, lineStr: lineStr, col: localCol, fpx: fpx);
 							if({ cx >= minX + gw }, {
-								:caret:paintAt(ctx: ctx, x: cx, y: ly - halfExtra, h: hlH, theme: :activeTheme, scaleFactor: caretScale);
+								caret:paintAt(ctx: ctx, x: cx, y: ly - halfExtra, h: hlH, theme: activeTheme, scaleFactor: caretScale);
 							});
 						});
 					});
 
-					if({ :draggingSelection && :didDragSelectionMove && rLine == :dragDropLine && :dragDropCol >= rStart && :dragDropCol <= rEnd }, {
-						local Boolean is isLastDropSeg: (i + 1 >= count) || (:dispRawLine:get(index: i + 1) != rLine);
-						if({ :dragDropCol < rEnd || isLastDropSeg }, {
-							local Int is dLocalCol: :dragDropCol - rStart;
-							local Int is dcx: textStartX + :measureLinePrefix(ctx: ctx, lineStr: lineStr, col: dLocalCol, fpx: fpx);
+					if({ draggingSelection && didDragSelectionMove && rLine == dragDropLine && dragDropCol >= rStart && dragDropCol <= rEnd }, {
+						local Boolean is isLastDropSeg: (i + 1 >= count) || (dispRawLine:get(index: i + 1) != rLine);
+						if({ dragDropCol < rEnd || isLastDropSeg }, {
+							local Int is dLocalCol: dragDropCol - rStart;
+							local Int is dcx: textStartX + measureLinePrefix(ctx: ctx, lineStr: lineStr, col: dLocalCol, fpx: fpx);
 							if({ dcx >= minX + gw }, {
-								local Int is dropW: :px(pt: 2.0 * :activeTheme:sizes:uiScaleFactor);
+								local Int is dropW: px(pt: 2.0 * activeTheme:sizes:uiScaleFactor);
 								if({ dropW < 2 }, { dropW: 2; });
 								ctx:fillRect(x: dcx, y: ly, w: dropW, h: fpx, color: accArgb);
 							});
@@ -1978,40 +1978,40 @@ Class of Node is TextView{
 				i: i + 1;
 			});
 
-			if({ :lineNumsCached && gw > 0 }, {
-				local Int is linePx: :px(pt: 1.0 * :activeTheme:sizes:uiScaleFactor);
+			if({ lineNumsCached && gw > 0 }, {
+				local Int is linePx: px(pt: 1.0 * activeTheme:sizes:uiScaleFactor);
 				if({ linePx < 1 }, { linePx: 1; });
-				if({ :showGutterBgCached }, {
-					ctx:fillRoundRectStyled(x: minX, y: minY, w: gw, h: maxY - minY, radius: 0, fill: :gutterMaterial:resolvedBackground():fill);
+				if({ showGutterBgCached }, {
+					ctx:fillRoundRectStyled(x: minX, y: minY, w: gw, h: maxY - minY, radius: 0, fill: gutterMaterial:resolvedBackground():fill);
 				});
 				local Int is gi: firstIdx;
 				while({ gi <= lastIdx }, {
-					local Int is gly: :bounds:y + padPx + gi * rowH;
+					local Int is gly: bounds:y + padPx + gi * rowH;
 					if({ gly + rowH >= minY && gly - 1 <= maxY }, {
-						local Int is gRawLine: :dispRawLine:get(index: gi);
+						local Int is gRawLine: dispRawLine:get(index: gi);
 						local Int is bi: 0;
-						while({ bi < :gutterBgStarts:length() }, {
-							if({ gRawLine >= :gutterBgStarts:get(index: bi) && gRawLine <= :gutterBgEnds:get(index: bi) }, {
-								ctx:fillRoundRectStyled(x: minX, y: gly - halfExtra, w: gw - linePx, h: hlH, radius: 0, fill: :gutterBgFills:get(index: bi));
+						while({ bi < gutterBgStarts:length() }, {
+							if({ gRawLine >= gutterBgStarts:get(index: bi) && gRawLine <= gutterBgEnds:get(index: bi) }, {
+								ctx:fillRoundRectStyled(x: minX, y: gly - halfExtra, w: gw - linePx, h: hlH, radius: 0, fill: gutterBgFills:get(index: bi));
 							});
 							bi: bi + 1;
 						});
 						local Int is ri: 0;
-						while({ ri < :gutterBarStarts:length() }, {
-							if({ gRawLine >= :gutterBarStarts:get(index: ri) && gRawLine <= :gutterBarEnds:get(index: ri) }, {
-								local Int is barW: :px(pt: :gutterBarWidthsPt:get(index: ri) * :activeTheme:sizes:uiScaleFactor);
+						while({ ri < gutterBarStarts:length() }, {
+							if({ gRawLine >= gutterBarStarts:get(index: ri) && gRawLine <= gutterBarEnds:get(index: ri) }, {
+								local Int is barW: px(pt: gutterBarWidthsPt:get(index: ri) * activeTheme:sizes:uiScaleFactor);
 								if({ barW < 1 }, { barW: 1; });
-								ctx:fillRoundRectStyled(x: minX + gw - linePx - barW, y: gly - halfExtra, w: barW, h: hlH, radius: 0, fill: :gutterBarFills:get(index: ri));
+								ctx:fillRoundRectStyled(x: minX + gw - linePx - barW, y: gly - halfExtra, w: barW, h: hlH, radius: 0, fill: gutterBarFills:get(index: ri));
 							});
 							ri: ri + 1;
 						});
-						if({ :dispRawStart:get(index: gi) == 0 }, {
+						if({ dispRawStart:get(index: gi) == 0 }, {
 							local Int is ii: 0;
-							while({ ii < :gutterIconLines:length() }, {
-								if({ :gutterIconLines:get(index: ii) == gRawLine }, {
-									local Int is ix: minX + :px(pt: 4.0 * :activeTheme:sizes:uiScaleFactor);
+							while({ ii < gutterIconLines:length() }, {
+								if({ gutterIconLines:get(index: ii) == gRawLine }, {
+									local Int is ix: minX + px(pt: 4.0 * activeTheme:sizes:uiScaleFactor);
 									local Int is iy: gly;
-									local Int is itint: :gutterIconColors:get(index: ii);
+									local Int is itint: gutterIconColors:get(index: ii);
 									SvgRenderer:shared:draw(
 										ctx: ctx,
 										svgSrc: :gutterIconSvgs:get(index: ii),
@@ -2027,7 +2027,7 @@ Class of Node is TextView{
 							});
 							local String is numStr: '' . (gRawLine + 1);
 							local Int is nw: ctx:measureTextWidth(text: numStr, pixelHeight: fpx);
-							local Int is nx: minX + gw - :px(pt: 8.0 * :activeTheme:sizes:uiScaleFactor) - nw;
+							local Int is nx: minX + gw - px(pt: 8.0 * activeTheme:sizes:uiScaleFactor) - nw;
 							ctx:drawText(x: nx, y: gly, text: numStr, color: muted, pixelHeight: fpx);
 						});
 					});
@@ -2036,11 +2036,11 @@ Class of Node is TextView{
 				ctx:fillRect(x: minX + gw - linePx, y: minY, w: linePx, h: maxY - minY, color: gutterLine);
 			});
 		}, {
-			if({ :lineNumsCached && gw > 0 }, {
-				local Int is linePx: :px(pt: 1.0 * :activeTheme:sizes:uiScaleFactor);
+			if({ lineNumsCached && gw > 0 }, {
+				local Int is linePx: px(pt: 1.0 * activeTheme:sizes:uiScaleFactor);
 				if({ linePx < 1 }, { linePx: 1; });
-				if({ :showGutterBgCached }, {
-					ctx:fillRoundRectStyled(x: minX, y: minY, w: gw, h: maxY - minY, radius: 0, fill: :gutterMaterial:resolvedBackground():fill);
+				if({ showGutterBgCached }, {
+					ctx:fillRoundRectStyled(x: minX, y: minY, w: gw, h: maxY - minY, radius: 0, fill: gutterMaterial:resolvedBackground():fill);
 				});
 				ctx:fillRect(x: minX + gw - linePx, y: minY, w: linePx, h: maxY - minY, color: gutterLine);
 			});

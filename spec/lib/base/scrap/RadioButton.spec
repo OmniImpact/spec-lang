@@ -32,38 +32,38 @@ Class of Node is RadioButton{
 		:enabled: enabled;
 		:onSelect: onSelect;
 		:tooltip: tooltip;
-		:anim:offsetX:stop(snapVal: if({ selected }, { 1.0 }, { 0.0 }));
+		anim:offsetX:stop(snapVal: if({ selected }, { 1.0 }, { 0.0 }));
 	}
 
 	## Returns `true` if this node can accept keyboard focus.
-	replace Function of Boolean is canFocus(){ return :enabled; }
+	replace Function of Boolean is canFocus(){ return enabled; }
 	## Returns `true` if this node currently holds keyboard focus.
-	replace Function of Boolean is isFocused(){ return :focused; }
+	replace Function of Boolean is isFocused(){ return focused; }
 	## Updates keyboard focus state to [next].
-	replace Function is setFocused(Boolean is next){ :focused: next; }
+	replace Function is setFocused(Boolean is next){ focused: next; }
 
 	## Sets selected using [next].
 	Function is setSelected(Boolean is next){
-		if({ :selected != next }, {
-			:selected: next;
-			:anim:offsetX:animateTo(target: if({ next }, { 1.0 }, { 0.0 }), durationMs: 140);
+		if({ selected != next }, {
+			selected: next;
+			anim:offsetX:animateTo(target: if({ next }, { 1.0 }, { 0.0 }), durationMs: 140);
 		});
 	}
 
 	local Function of Int is circleSizePx(){
-		local Int is px: :px(pt: :activeTheme:sizes:baseTextPt * :activeTheme:sizes:uiScaleFactor);
+		local Int is px: :px(pt: activeTheme:sizes:baseTextPt * activeTheme:sizes:uiScaleFactor);
 		return if({ px < 12 }, { 12 }, { px });
 	}
 
 	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
-		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
-		local Int is dia: :circleSizePx();
-		local Int is ph: :px(pt: :activeTheme:sizes:baseTextPt * uiSf);
-		local Int is padX: :px(pt: :activeTheme:sizes:controlPaddingPt * uiSf);
-		local Int is padSmall: :px(pt: :activeTheme:sizes:compactControlPaddingPt * uiSf);
-		local Int is textW: if({ :label != '' }, { padX + DrawContext:measureWidth(text: :label, pixelHeight: ph) }, { 0 });
-		local Int is textH: if({ :label != '' }, { DrawContext:measureHeight(pixelHeight: ph) }, { 0 });
+		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
+		local Int is dia: circleSizePx();
+		local Int is ph: px(pt: activeTheme:sizes:baseTextPt * uiSf);
+		local Int is padX: px(pt: activeTheme:sizes:controlPaddingPt * uiSf);
+		local Int is padSmall: px(pt: activeTheme:sizes:compactControlPaddingPt * uiSf);
+		local Int is textW: if({ label != '' }, { padX + DrawContext:measureWidth(text: label, pixelHeight: ph) }, { 0 });
+		local Int is textH: if({ label != '' }, { DrawContext:measureHeight(pixelHeight: ph) }, { 0 });
 		local Int is h: if({ textH > dia }, { textH }, { dia }) + (padSmall * 2);
 		local Int is w: dia + textW + padSmall;
 		return Size(width: c:clampW(w: w), height: c:clampH(h: h));
@@ -71,16 +71,16 @@ Class of Node is RadioButton{
 
 	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
-		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
-		local Float is sf: :activeScale:factor * uiSf;
-		local Int is dia: :circleSizePx();
-		local Int is bx: :bounds:x;
-		local Int is by: :bounds:y + ((:bounds:height - dia) / 2);
+		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
+		local Float is sf: activeScale:factor * uiSf;
+		local Int is dia: circleSizePx();
+		local Int is bx: bounds:x;
+		local Int is by: bounds:y + ((bounds:height - dia) / 2);
 
-		local EffectConfig is fx: if({ :enabled }, {
-			:blendInteractiveEffect(effects: :activeTheme:effects, active: :selected)
+		local EffectConfig is fx: if({ enabled }, {
+			blendInteractiveEffect(effects: activeTheme:effects, active: selected)
 		}, { EffectConfig() });
-		local Material is btn: :activeTheme:button;
+		local Material is btn: activeTheme:button;
 		local MaterialEdge is ed: btn:resolvedEdge();
 		local Float is radPt: if({ sf > 0.0 }, { ((dia as Float) * 0.5) / sf }, { (dia as Float) * 0.5 });
 		local Material is circMat: Material(
@@ -93,11 +93,11 @@ Class of Node is RadioButton{
 		circMat:render(ctx: ctx, x: bx, y: by, w: dia, h: dia, scaleFactor: sf, effect: fx, useCache: false);
 
 		local Int is btnPx: if({ ed:style != StrokeStyle:NONE && ed:thicknessPt > 0.0 }, {
-			local Int is t: :px(pt: ed:thicknessPt * uiSf);
+			local Int is t: px(pt: ed:thicknessPt * uiSf);
 			if({ t < 1 }, { 1 }, { t })
 		}, { 0 });
 
-		local Float is effSel: :anim:offsetX:current;
+		local Float is effSel: anim:offsetX:current;
 		if({ effSel > 0.01 }, {
 			local Int is inset: (dia * 22) / 100;
 			local Int is minInset: btnPx + 1;
@@ -110,9 +110,9 @@ Class of Node is RadioButton{
 			if({ dot > 0 }, {
 				local Int is dx: bx + ((dia - dot) / 2);
 				local Int is dy: by + ((dia - dot) / 2);
-				if({ :enabled && effSel >= 0.999 }, {
+				if({ enabled && effSel >= 0.999 }, {
 					local Float is dotRadPt: if({ sf > 0.0 }, { ((dot as Float) * 0.5) / sf }, { (dot as Float) * 0.5 });
-					local Material is acc: :activeTheme:accent;
+					local Material is acc: activeTheme:accent;
 					local Material is dotMat: Material(
 						name: 'radioDot',
 						background: acc:resolvedBackground(),
@@ -122,10 +122,10 @@ Class of Node is RadioButton{
 					if({ acc:hasAnchor() }, { dotMat:setAnchor(anchor: acc:anchorMaterial()); });
 					dotMat:render(ctx: ctx, x: dx, y: dy, w: dot, h: dot, scaleFactor: sf, effect: fx, useCache: false);
 				}, {
-					local Color is baseDot: if({ :enabled }, {
-						:activeTheme:accent:resolvedBackground():fill:baseColorA()
+					local Color is baseDot: if({ enabled }, {
+						activeTheme:accent:resolvedBackground():fill:baseColorA()
 					}, {
-						:activeTheme:foreground:edge:color
+						activeTheme:foreground:edge:color
 					});
 					local Int is dotCol: if({ effSel < 0.999 }, {
 						baseDot:withAlpha(a: effSel):toArgb()
@@ -135,14 +135,14 @@ Class of Node is RadioButton{
 			});
 		});
 
-		if({ :label != '' }, {
-			local Int is ph: :px(pt: :activeTheme:sizes:baseTextPt * uiSf);
+		if({ label != '' }, {
+			local Int is ph: px(pt: activeTheme:sizes:baseTextPt * uiSf);
 			local Int is th: DrawContext:measureHeight(pixelHeight: ph);
-			local Int is padX: :px(pt: :activeTheme:sizes:controlPaddingPt * uiSf);
-			local Int is fg: if({ :enabled }, {
-				:activeTheme:foreground:background:fill:baseColorA():toArgb()
+			local Int is padX: px(pt: activeTheme:sizes:controlPaddingPt * uiSf);
+			local Int is fg: if({ enabled }, {
+				activeTheme:foreground:background:fill:baseColorA():toArgb()
 			}, {
-				:activeTheme:foreground:edge:color:toArgb()
+				activeTheme:foreground:edge:color:toArgb()
 			});
 			ctx:drawText(
 				x: bx + dia + padX,
@@ -158,22 +158,22 @@ Class of Node is RadioButton{
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 		if({ pe:kind == 1 }, {
-			local Boolean is inside: :enabled && :containsPoint(x: pe:x, y: pe:y);
-			if({ inside != :hovered }, {
-				:hovered: inside;
-				:anim:hoverT:animateTo(target: if({ inside }, { 1.0 }, { 0.0 }), durationMs: 110);
+			local Boolean is inside: enabled && containsPoint(x: pe:x, y: pe:y);
+			if({ inside != hovered }, {
+				hovered: inside;
+				anim:hoverT:animateTo(target: if({ inside }, { 1.0 }, { 0.0 }), durationMs: 110);
 			});
 			return false;
 		});
-		if({ !:enabled }, { return false; });
-		if({ pe:kind == 2 && pe:isLeftButton() && !pe:pressed && :containsPoint(x: pe:x, y: pe:y) }, {
-			:setSelected(next: true);
-			:onSelect();
+		if({ !enabled }, { return false; });
+		if({ pe:kind == 2 && pe:isLeftButton() && !pe:pressed && containsPoint(x: pe:x, y: pe:y) }, {
+			setSelected(next: true);
+			onSelect();
 			return true;
 		});
-		if({ pe:kind == 4 && pe:pressed && :focused && (KeyCode:isEnter(key: pe:key) || pe:key == KeyCode:SPACE) }, {
-			:setSelected(next: true);
-			:onSelect();
+		if({ pe:kind == 4 && pe:pressed && focused && (KeyCode:isEnter(key: pe:key) || pe:key == KeyCode:SPACE) }, {
+			setSelected(next: true);
+			onSelect();
 			return true;
 		});
 		return false;

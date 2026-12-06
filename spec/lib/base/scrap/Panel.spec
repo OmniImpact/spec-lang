@@ -21,22 +21,22 @@ Class of Node is Panel{
 	){
 		:widthPt: widthPt;
 		:heightPt: heightPt;
-		:setPaddingPt(all: paddingPt);
-		:addChild(child: child);
+		setPaddingPt(all: paddingPt);
+		addChild(child: child);
 	}
 
 	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
-		local Int is padX: :px(pt: :padLeftPt) + :px(pt: :padRightPt);
-		local Int is padY: :px(pt: :padTopPt) + :px(pt: :padBottomPt);
-		local Int is fw: if({ :widthPt > 0.0 }, { :px(pt: :widthPt * :activeTheme:sizes:uiScaleFactor) }, { 0 });
-		local Int is fh: if({ :heightPt > 0.0 }, { :px(pt: :heightPt * :activeTheme:sizes:uiScaleFactor) }, { 0 });
+		local Int is padX: px(pt: padLeftPt) + px(pt: padRightPt);
+		local Int is padY: px(pt: padTopPt) + px(pt: padBottomPt);
+		local Int is fw: if({ widthPt > 0.0 }, { px(pt: widthPt * activeTheme:sizes:uiScaleFactor) }, { 0 });
+		local Int is fh: if({ heightPt > 0.0 }, { px(pt: heightPt * activeTheme:sizes:uiScaleFactor) }, { 0 });
 
 		local Int is w: fw;
 		local Int is h: fh;
-		if({ :children:length() > 0 }, {
+		if({ children:length() > 0 }, {
 			local Constraints is inner: c:deflate(dw: padX, dh: padY);
-			local Size is csz: :children:get(index: 0):measure(c: inner);
+			local Size is csz: children:get(index: 0):measure(c: inner);
 			if({ fw <= 0 }, { w: csz:width + padX; });
 			if({ fh <= 0 }, { h: csz:height + padY; });
 		});
@@ -45,8 +45,8 @@ Class of Node is Panel{
 
 	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
-		local Float is sf: :activeScale:factor * :activeTheme:sizes:uiScaleFactor;
-		:activeTheme:panel:render(
+		local Float is sf: activeScale:factor * activeTheme:sizes:uiScaleFactor;
+		activeTheme:panel:render(
 			ctx: ctx,
 			x: :bounds:x,
 			y: :bounds:y,

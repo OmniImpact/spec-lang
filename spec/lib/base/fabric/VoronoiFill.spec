@@ -91,7 +91,7 @@ Class of FillStyle, FillStyleBase is VoronoiFill{
 
 	## Computes/returns apply effects (`Color`) from [c].
 	replace Function of Color is applyEffects(Color is c){
-		return :applyColorEffects(c: c, effTintDeg: tintShiftDeg, effSat: saturationShift, effBri: brightness);
+		return applyColorEffects(c: c, effTintDeg: tintShiftDeg, effSat: saturationShift, effBri: brightness);
 	}
 
 	## Maps normalized spacing control [norm] in [0, 1] to cell grid spacing in pixels (4..256).
@@ -102,16 +102,16 @@ Class of FillStyle, FillStyleBase is VoronoiFill{
 
 	## Fast deterministic integer hash for a 2D Voronoi grid cell.
 	Function of Int is cellHash(Int is gx, Int is gy){
-		local Int is h: ((gx * 374761393 + gy * 668265263 + :seed * 1442695041) ^ 1274126177) & 2147483647;
+		local Int is h: ((gx * 374761393 + gy * 668265263 + seed * 1442695041) ^ 1274126177) & 2147483647;
 		h: ((h ^ (h >> 13)) * 1274126177) & 2147483647;
 		return (h ^ (h >> 16)) & 2147483647;
 	}
 
 	local Function of Float is metricDist(Float is dx, Float is dy){
-		if({ :distanceMetric == 1 }, {
+		if({ distanceMetric == 1 }, {
 			return Math:abs(value: dx) + Math:abs(value: dy);
 		});
-		if({ :distanceMetric == 2 }, {
+		if({ distanceMetric == 2 }, {
 			local Float is ax: Math:abs(value: dx);
 			local Float is ay: Math:abs(value: dy);
 			return if({ ax > ay }, { ax }, { ay });
@@ -133,7 +133,7 @@ Class of FillStyle, FillStyleBase is VoronoiFill{
 		if({ hueAmt > 0.001 }, {
 			base: base:saturate(amount: hueAmt * 0.35);
 		});
-		return :applyColorEffects(
+		return applyColorEffects(
 			c: base,
 			effTintDeg: tintShiftDeg + nHue * hueAmt * 120.0,
 			effSat: saturationShift,
@@ -143,12 +143,12 @@ Class of FillStyle, FillStyleBase is VoronoiFill{
 
 	## Samples Voronoi at rotated pixel coordinates ([rx], [ry]).
 	Function of Color is sampleAtCoord(Float is rx, Float is ry){
-		local Int is gw: :cellSizePx(norm: cellWidth);
-		local Int is gh: :cellSizePx(norm: cellHeight);
+		local Int is gw: cellSizePx(norm: cellWidth);
+		local Int is gh: cellSizePx(norm: cellHeight);
 		local Float is cx: rx / (gw as Float);
 		local Float is cy: ry / (gh as Float);
-		local Int is ix: :floorToInt(v: cx);
-		local Int is iy: :floorToInt(v: cy);
+		local Int is ix: floorToInt(v: cx);
+		local Int is iy: floorToInt(v: cy);
 		local Float is d1Sq: 1000000.0;
 		local Float is d2Sq: 1000000.0;
 		local Int is h1: 0;
@@ -159,13 +159,13 @@ Class of FillStyle, FillStyleBase is VoronoiFill{
 			local Int is dx: -1;
 			while({ dx <= 1 }, {
 				local Int is nx: ix + dx;
-				local Int is ch: :cellHash(gx: nx, gy: ny);
+				local Int is ch: cellHash(gx: nx, gy: ny);
 				local Int is sh: ((ch ^ (ch >> 9)) * 2654435761) & 2147483647;
-				local Float is ox: 0.5 + ((((sh & 65535) as Float) / 65535.0) - 0.5) * :jitter;
-				local Float is oy: 0.5 + (((((sh >> 15) & 65535) as Float) / 65535.0) - 0.5) * :jitter;
+				local Float is ox: 0.5 + ((((sh & 65535) as Float) / 65535.0) - 0.5) * jitter;
+				local Float is oy: 0.5 + (((((sh >> 15) & 65535) as Float) / 65535.0) - 0.5) * jitter;
 				local Float is px: (nx as Float) + ox - cx;
 				local Float is py: (ny as Float) + oy - cy;
-				local Float is dSq: :metricDist(dx: px, dy: py);
+				local Float is dSq: metricDist(dx: px, dy: py);
 				if({ dSq < d1Sq }, {
 					d2Sq: d1Sq;
 					h2: h1;
@@ -186,7 +186,7 @@ Class of FillStyle, FillStyleBase is VoronoiFill{
 		local Int is j1: ((h1 ^ (h1 >> 7)) * 2246822519) & 2147483647;
 		local Float is nHue: (((j1 & 65535) as Float) / 32767.5) - 1.0;
 
-		local Float is edgeD: if({ :distanceMetric == 0 }, {
+		local Float is edgeD: if({ distanceMetric == 0 }, {
 			sqrt(value: d2Sq) - sqrt(value: d1Sq)
 		}, {
 			d2Sq - d1Sq
@@ -204,30 +204,30 @@ Class of FillStyle, FillStyleBase is VoronoiFill{
 			nHue: nHue + (u2 - nHue) * w2;
 		});
 
-		local Color is outCol: :evalNoiseColor(nMix: nMix, nBri: nBri, nHue: nHue);
-		if({ :borderWidth > 0.001 && edgeD < :borderWidth }, {
-			local Float is bt: 1.0 - (edgeD / :borderWidth);
-			outCol: outCol:mix(other: :borderColor, t: bt);
+		local Color is outCol: evalNoiseColor(nMix: nMix, nBri: nBri, nHue: nHue);
+		if({ borderWidth > 0.001 && edgeD < borderWidth }, {
+			local Float is bt: 1.0 - (edgeD / borderWidth);
+			outCol: outCol:mix(other: borderColor, t: bt);
 		});
 		return outCol;
 	}
 
 	## Computes/returns sample at (`Color`) from [u], [v].
 	replace Function of Color is sampleAt(Float is u, Float is v){
-		return :sampleAtPx(lx: (Color:clamp01(v: u) * 256.0) as Int, ly: (Color:clamp01(v: v) * 256.0) as Int, w: 256, h: 256);
+		return sampleAtPx(lx: (Color:clamp01(v: u) * 256.0) as Int, ly: (Color:clamp01(v: v) * 256.0) as Int, w: 256, h: 256);
 	}
 
 	## Computes/returns sample at px (`Color`) from [lx], [ly], [w], [h].
 	replace Function of Color is sampleAtPx(Int is lx, Int is ly, Int is w, Int is h){
 		if({ angleDeg == 0.0 }, {
-			return :sampleAtCoord(rx: lx as Float, ry: ly as Float);
+			return sampleAtCoord(rx: lx as Float, ry: ly as Float);
 		});
 		local Float is rad: ((0.0 - angleDeg) * pi()) / 180.0;
 		local Float is ca: cos(value: rad);
 		local Float is sa: sin(value: rad);
 		local Float is lxf: lx as Float;
 		local Float is lyf: ly as Float;
-		return :sampleAtCoord(rx: lxf * ca - lyf * sa, ry: lxf * sa + lyf * ca);
+		return sampleAtCoord(rx: lxf * ca - lyf * sa, ry: lxf * sa + lyf * ca);
 	}
 
 	## Computes/returns with effects (`FillStyle`) from [brightness], [tintShiftDeg], [saturationShift].
@@ -253,10 +253,10 @@ Class of FillStyle, FillStyleBase is VoronoiFill{
 
 	## Computes/returns to json map (`Map of String to Any`).
 	replace Function of Map of String to Any is toJsonMap(){
-		local Map of String to Any is m: Map:init();
+		local Map of String to Any is m: Map();
 		m:set(key: 'mode', value: 'voronoi');
-		m:set(key: 'colorA', value: :colorToJsonMap(c: colorA));
-		m:set(key: 'colorB', value: :colorToJsonMap(c: colorB));
+		m:set(key: 'colorA', value: colorToJsonMap(c: colorA));
+		m:set(key: 'colorB', value: colorToJsonMap(c: colorB));
 		m:set(key: 'cellWidth', value: JsonNumber(rawText: cellWidth as String, isFloating: true));
 		m:set(key: 'cellHeight', value: JsonNumber(rawText: cellHeight as String, isFloating: true));
 		m:set(key: 'angleDeg', value: JsonNumber(rawText: angleDeg as String, isFloating: true));
@@ -265,7 +265,7 @@ Class of FillStyle, FillStyleBase is VoronoiFill{
 		m:set(key: 'jitter', value: JsonNumber(rawText: jitter as String, isFloating: true));
 		m:set(key: 'distanceMetric', value: JsonNumber(rawText: distanceMetric as String, isFloating: false));
 		m:set(key: 'borderWidth', value: JsonNumber(rawText: borderWidth as String, isFloating: true));
-		m:set(key: 'borderColor', value: :colorToJsonMap(c: borderColor));
+		m:set(key: 'borderColor', value: colorToJsonMap(c: borderColor));
 		m:set(key: 'seed', value: JsonNumber(rawText: seed as String, isFloating: false));
 		m:set(key: 'brightness', value: JsonNumber(rawText: brightness as String, isFloating: true));
 		m:set(key: 'tintShiftDeg', value: JsonNumber(rawText: tintShiftDeg as String, isFloating: true));
@@ -286,8 +286,8 @@ Class of FillStyle, FillStyleBase is VoronoiFill{
 		local Float is cx: (x as Float) + halfW;
 		local Float is cy: (y as Float) + halfH;
 		local Float is rf: r as Float;
-		local Int is gw: :cellSizePx(norm: cellWidth);
-		local Int is gh: :cellSizePx(norm: cellHeight);
+		local Int is gw: cellSizePx(norm: cellWidth);
+		local Int is gh: cellSizePx(norm: cellHeight);
 		local Float is invGw: 1.0 / (gw as Float);
 		local Float is invGh: 1.0 / (gh as Float);
 		local Float is b: Color:clamp01(v: colorVariation);
@@ -338,10 +338,10 @@ Class of FillStyle, FillStyleBase is VoronoiFill{
 		if({ ry01 > maxCy }, { maxCy: ry01; });
 		if({ ry11 > maxCy }, { maxCy: ry11; });
 
-		local Int is minIx: :floorToInt(v: minCx) - 1;
-		local Int is maxIx: :floorToInt(v: maxCx) + 1;
-		local Int is minIy: :floorToInt(v: minCy) - 1;
-		local Int is maxIy: :floorToInt(v: maxCy) + 1;
+		local Int is minIx: floorToInt(v: minCx) - 1;
+		local Int is maxIx: floorToInt(v: maxCx) + 1;
+		local Int is minIy: floorToInt(v: minCy) - 1;
+		local Int is maxIy: floorToInt(v: maxCy) + 1;
 		local Int is cellW: maxIx - minIx + 1;
 		local Int is cellH: maxIy - minIy + 1;
 		local Int is totalCells: cellW * cellH;
@@ -354,10 +354,10 @@ Class of FillStyle, FillStyleBase is VoronoiFill{
 			local Int is cxIdx: 0;
 			while({ cxIdx < cellW }, {
 				local Int is nx: minIx + cxIdx;
-				local Int is ch: :cellHash(gx: nx, gy: ny);
+				local Int is ch: cellHash(gx: nx, gy: ny);
 				local Int is sh: ((ch ^ (ch >> 9)) * 2654435761) & 2147483647;
-				local Float is ox: 0.5 + ((((sh & 65535) as Float) / 65535.0) - 0.5) * :jitter;
-				local Float is oy: 0.5 + (((((sh >> 15) & 65535) as Float) / 65535.0) - 0.5) * :jitter;
+				local Float is ox: 0.5 + ((((sh & 65535) as Float) / 65535.0) - 0.5) * jitter;
+				local Float is oy: 0.5 + (((((sh >> 15) & 65535) as Float) / 65535.0) - 0.5) * jitter;
 				local Float is nMix: ((ch & 65535) as Float) / 65535.0;
 				local Float is nBri: ((((ch >> 15) & 65535) as Float) / 32767.5) - 1.0;
 				local Int is j1: ((ch ^ (ch >> 7)) * 2246822519) & 2147483647;
@@ -410,7 +410,7 @@ Class of FillStyle, FillStyleBase is VoronoiFill{
 					if({ ia < 0 }, { ia: 0; }); if({ ia > 255 }, { ia: 255; });
 					argb: (ia << 24) | (ir << 16) | (ig << 8) | ib;
 				}, {
-					argb: :evalNoiseColor(nMix: nMix, nBri: nBri, nHue: nHue):toArgb();
+					argb: evalNoiseColor(nMix: nMix, nBri: nBri, nHue: nHue):toArgb();
 				});
 				local Int is off: (cyIdx * cellW + cxIdx) * 24;
 				Mem:storeF64(ptr: cellBuf, byteOffset: off, val: (nx as Float) + ox);
@@ -430,7 +430,7 @@ Class of FillStyle, FillStyleBase is VoronoiFill{
 			while({ px < cX1 }, {
 				local Float is cov: 1.0;
 				if({ r > 0 }, {
-					local Float is sd: :roundBoxSd(px: (px as Float) + 0.5, py: (py as Float) + 0.5, cx: cx, cy: cy, halfW: halfW, halfH: halfH, r: rf);
+					local Float is sd: roundBoxSd(px: (px as Float) + 0.5, py: (py as Float) + 0.5, cx: cx, cy: cy, halfW: halfW, halfH: halfH, r: rf);
 					cov: Math:clamp01(val: 0.5 - sd);
 				});
 				if({ cov > 0.0 }, {
@@ -439,8 +439,8 @@ Class of FillStyle, FillStyleBase is VoronoiFill{
 					local Float is ry: if({ angleDeg == 0.0 }, { lyf }, { (0.0 - lxf) * uy + lyf * ux });
 					local Float is gcx: rx * invGw;
 					local Float is gcy: ry * invGh;
-					local Int is ix: :floorToInt(v: gcx);
-					local Int is iy: :floorToInt(v: gcy);
+					local Int is ix: floorToInt(v: gcx);
+					local Int is iy: floorToInt(v: gcy);
 					local Float is d1Sq: 1000000.0;
 					local Float is d2Sq: 1000000.0;
 					local Int is c1: 0;
@@ -456,7 +456,7 @@ Class of FillStyle, FillStyleBase is VoronoiFill{
 							local Float is sy: Mem:loadF64(ptr: cellBuf, byteOffset: cellOff + 8);
 							local Float is dxP: sx - gcx;
 							local Float is dyP: sy - gcy;
-							local Float is dSq: :metricDist(dx: dxP, dy: dyP);
+							local Float is dSq: metricDist(dx: dxP, dy: dyP);
 							if({ dSq < d1Sq }, {
 								d2Sq: d1Sq;
 								c2: c1;
@@ -476,8 +476,8 @@ Class of FillStyle, FillStyleBase is VoronoiFill{
 					local Int is ig: (c1 >> 8) & 255;
 					local Int is ib: c1 & 255;
 					local Int is ia: (c1 >> 24) & 255;
-					if({ sm > 0.001 && (:distanceMetric != 0 || (d2Sq - d1Sq) < edgeBoundSq) }, {
-						local Float is edgeD: if({ :distanceMetric == 0 }, { sqrt(value: d2Sq) - sqrt(value: d1Sq) }, { d2Sq - d1Sq });
+					if({ sm > 0.001 && (distanceMetric != 0 || (d2Sq - d1Sq) < edgeBoundSq) }, {
+						local Float is edgeD: if({ distanceMetric == 0 }, { sqrt(value: d2Sq) - sqrt(value: d1Sq) }, { d2Sq - d1Sq });
 						if({ edgeD < sm }, {
 							local Float is t: edgeD / sm;
 							local Float is s: t * t * (3.0 - 2.0 * t);
@@ -489,10 +489,10 @@ Class of FillStyle, FillStyleBase is VoronoiFill{
 							ia: ((ia as Float) * w1 + (((c2 >> 24) & 255) as Float) * w2 + 0.5) as Int;
 						});
 					});
-					if({ :borderWidth > 0.001 }, {
-						local Float is edgeD2: if({ :distanceMetric == 0 }, { sqrt(value: d2Sq) - sqrt(value: d1Sq) }, { d2Sq - d1Sq });
-						if({ edgeD2 < :borderWidth }, {
-							local Float is bt: 1.0 - (edgeD2 / :borderWidth);
+					if({ borderWidth > 0.001 }, {
+						local Float is edgeD2: if({ distanceMetric == 0 }, { sqrt(value: d2Sq) - sqrt(value: d1Sq) }, { d2Sq - d1Sq });
+						if({ edgeD2 < borderWidth }, {
+							local Float is bt: 1.0 - (edgeD2 / borderWidth);
 							local Float is b1: 1.0 - bt;
 							ir: ((ir as Float) * b1 + (:borderColor:red() as Float) * bt + 0.5) as Int;
 							ig: ((ig as Float) * b1 + (:borderColor:green() as Float) * bt + 0.5) as Int;
@@ -501,7 +501,7 @@ Class of FillStyle, FillStyleBase is VoronoiFill{
 						});
 					});
 					local Int is ab: if({ cov >= 1.0 }, { ia }, { (((ia as Float) * cov) + 0.5) as Int });
-					:blendDirect(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: ir, srcG: ig, srcB: ib, srcA: ab);
+					blendDirect(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: ir, srcG: ig, srcB: ib, srcA: ab);
 				});
 				px: px + 1;
 			});

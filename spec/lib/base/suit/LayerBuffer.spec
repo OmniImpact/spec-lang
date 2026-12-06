@@ -35,63 +35,63 @@ Class is LayerBuffer{
 		:y: y;
 		:visible: visible;
 		:transparent: transparent;
-		:lock: SpinLock:init();
-		:front: SuitCanvas(width: width, height: height);
-		:back: SuitCanvas(width: width, height: height);
-		:frontW: width;
-		:frontH: height;
-		:generation: 0;
+		lock: SpinLock:init();
+		front: SuitCanvas(width: width, height: height);
+		back: SuitCanvas(width: width, height: height);
+		frontW: width;
+		frontH: height;
+		generation: 0;
 	}
 
 	## Returns the producer-owned back [SuitCanvas], resized to ([width], [height]) if needed.
 	Function of SuitCanvas is acquireBack(Int is width, Int is height){
 		if({ width > 0 && height > 0 }, {
-			:back:resize(width: width, height: height);
+			back:resize(width: width, height: height);
 		});
-		return :back;
+		return back;
 	}
 
 	## Swaps the completed back buffer to front and advances [generation] atomically.
 	Function of Int is publish(Int is x: -999999, Int is y: -999999){
-		:lock:lock();
+		lock:lock();
 		if({ x != -999999 }, { :x: x; });
 		if({ y != -999999 }, { :y: y; });
-		local SuitCanvas is tmp: :front;
-		:front: :back;
-		:back: tmp;
-		:frontW: :front:width;
-		:frontH: :front:height;
-		:generation: :generation + 1;
-		local Int is gen: :generation;
-		:lock:unlock();
+		local SuitCanvas is tmp: front;
+		front: back;
+		back: tmp;
+		frontW: front:width;
+		frontH: front:height;
+		generation: generation + 1;
+		local Int is gen: generation;
+		lock:unlock();
 		return gen;
 	}
 
 	## Current published frame generation counter.
 	Function of Int is currentGeneration(){
-		:lock:lock();
-		local Int is gen: :generation;
-		:lock:unlock();
+		lock:lock();
+		local Int is gen: generation;
+		lock:unlock();
 		return gen;
 	}
 
 	## Copies the current front buffer into [dst] at ([x], [y]) under lock, handling alpha when [transparent] is true.
 	Function is compositeInto(SuitCanvas is dst){
-		if({ !:visible }, { return; });
-		:lock:lock();
-		local Int is sw: :front:width;
-		local Int is sh: :front:height;
-		local Int is srcPtr: :front:pixelsAddr();
+		if({ !visible }, { return; });
+		lock:lock();
+		local Int is sw: front:width;
+		local Int is sh: front:height;
+		local Int is srcPtr: front:pixelsAddr();
 		local Int is dstPtr: dst:pixelsAddr();
 		local Int is dw: dst:width;
 		local Int is dh: dst:height;
 		if({ srcPtr == 0 || dstPtr == 0 || sw <= 0 || sh <= 0 || dw <= 0 || dh <= 0 }, {
-			:lock:unlock();
+			lock:unlock();
 			return;
 		});
 
-		local Int is dx0: :x;
-		local Int is dy0: :y;
+		local Int is dx0: x;
+		local Int is dy0: y;
 		local Int is sx0: 0;
 		local Int is sy0: 0;
 		if({ dx0 < 0 }, { sx0: 0 - dx0; dx0: 0; });
@@ -102,11 +102,11 @@ Class is LayerBuffer{
 		if({ dy0 + copyH > dh }, { copyH: dh - dy0; });
 
 		if({ copyW <= 0 || copyH <= 0 }, {
-			:lock:unlock();
+			lock:unlock();
 			return;
 		});
 
-		if({ !:transparent }, {
+		if({ !transparent }, {
 			local Int is row: 0;
 			local Int is rowBytes: copyW * 4;
 			while({ row < copyH }, {
@@ -148,24 +148,24 @@ Class is LayerBuffer{
 				row: row + 1;
 			});
 		});
-		:lock:unlock();
+		lock:unlock();
 	}
 
 	## True when either front or back canvas holds an allocated pixel buffer.
 	Function of Boolean is hasBuffers(){
-		:lock:lock();
-		local Boolean is has: :front:pixelsAddr() != 0 || :back:pixelsAddr() != 0;
-		:lock:unlock();
+		lock:lock();
+		local Boolean is has: front:pixelsAddr() != 0 || back:pixelsAddr() != 0;
+		lock:unlock();
 		return has;
 	}
 
 	## Releases native pixel buffers.
 	Function is dispose(){
-		:lock:lock();
-		:front:dispose();
-		:back:dispose();
-		:frontW: 0;
-		:frontH: 0;
-		:lock:unlock();
+		lock:lock();
+		front:dispose();
+		back:dispose();
+		frontW: 0;
+		frontH: 0;
+		lock:unlock();
 	}
 }

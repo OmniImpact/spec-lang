@@ -73,33 +73,33 @@ Class is Url{
 			if({ pth == '' }, { pth: '/'; });
 		});
 
-		:scheme: sc;
-		:host: h;
-		:port: p;
-		:path: pth;
-		:query: qry;
+		scheme: sc;
+		host: h;
+		port: p;
+		path: pth;
+		query: qry;
 		return :;
 	}
 
 	## Returns `true` when this URL uses HTTPS.
 	Function of Boolean is isHttps(){
-		return :scheme == 'https';
+		return scheme == 'https';
 	}
 
 	## Returns the HTTP/1.1 request-target (`path` or `path?query`).
 	Function of String is requestTarget(){
-		if({ :query != '' }, {
-			return :path . '?' . :query;
+		if({ query != '' }, {
+			return path . '?' . query;
 		});
-		return :path;
+		return path;
 	}
 
 	## Returns the HTTP `Host` header value (omitting default ports 80/443).
 	Function of String is hostHeader(){
-		if({ (:scheme == 'https' && :port == 443) || (:scheme == 'http' && :port == 80) }, {
-			return :host;
+		if({ (scheme == 'https' && port == 443) || (scheme == 'http' && port == 80) }, {
+			return host;
 		});
-		return :host . ':' . (:port as String);
+		return host . ':' . (:port as String);
 	}
 
 	## Resolves a redirect [location] (absolute, scheme-relative, or path-relative)
@@ -110,25 +110,25 @@ Class is Url{
 			return Url:parse(raw: loc);
 		});
 		if({ loc:startsWith(prefix: '//') }, {
-			return Url:parse(raw: :scheme . ':' . loc);
+			return Url:parse(raw: scheme . ':' . loc);
 		});
 		if({ loc:startsWith(prefix: '/') }, {
-			return Url:parse(raw: :scheme . '://' . :hostHeader() . loc);
+			return Url:parse(raw: scheme . '://' . hostHeader() . loc);
 		});
 		local Int is lastSlash: 0;
 		local Int is si: 0;
-		while({ si < :path:length() }, {
-			if({ :path:byteAt(index: si, default: 0) == 47 }, {
+		while({ si < path:length() }, {
+			if({ path:byteAt(index: si, default: 0) == 47 }, {
 				lastSlash: si;
 			});
 			si: si + 1;
 		});
-		local String is baseDir: :path:substring(start: 0, end: lastSlash + 1);
-		return Url:parse(raw: :scheme . '://' . :hostHeader() . baseDir . loc);
+		local String is baseDir: path:substring(start: 0, end: lastSlash + 1);
+		return Url:parse(raw: scheme . '://' . hostHeader() . baseDir . loc);
 	}
 
 	## Returns a string representation of this [Url].
 	replace Function of String is toString(){
-		return :scheme . '://' . :hostHeader() . :requestTarget();
+		return scheme . '://' . hostHeader() . requestTarget();
 	}
 }

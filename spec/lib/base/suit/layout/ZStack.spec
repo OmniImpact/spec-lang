@@ -13,7 +13,7 @@ Class of Node is ZStack{
 	replace Function is init(Array of Node is children: Array()){
 		local Int is i: 0;
 		while({ i < children:length() }, {
-			:addChild(child: children:get(index: i));
+			addChild(child: children:get(index: i));
 			i: i + 1;
 		});
 	}
@@ -23,8 +23,8 @@ Class of Node is ZStack{
 		local Int is maxW: 0;
 		local Int is maxH: 0;
 		local Int is i: 0;
-		while({ i < :children:length() }, {
-			local Size is sz: :children:get(index: i):measure(c: c);
+		while({ i < children:length() }, {
+			local Size is sz: children:get(index: i):measure(c: c);
 			if({ sz:width > maxW }, { maxW: sz:width; });
 			if({ sz:height > maxH }, { maxH: sz:height; });
 			i: i + 1;
@@ -35,8 +35,8 @@ Class of Node is ZStack{
 	## Arranges this node and its children inside [bounds].
 	replace Function is onArrange(Rect is bounds){
 		local Int is i: 0;
-		while({ i < :children:length() }, {
-			:children:get(index: i):arrange(bounds: bounds);
+		while({ i < children:length() }, {
+			children:get(index: i):arrange(bounds: bounds);
 			i: i + 1;
 		});
 	}

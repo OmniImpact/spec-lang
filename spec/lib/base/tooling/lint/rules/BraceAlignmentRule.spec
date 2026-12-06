@@ -30,7 +30,7 @@ Class of LintRule is BraceAlignmentRule{
 		local Int is stmtTabs: 0;
 		local Boolean is prevOpen: false;
 		local [Int] is openTabs: [];
-		local SourceMasker is masker: SourceMasker:init();
+		local SourceMasker is masker: SourceMasker();
 		local Array of String is srcLines: source:lines();
 		srcLines:each(action: local Function(String is line){
 			lineNum: lineNum + 1;
@@ -70,7 +70,7 @@ Class of LintRule is BraceAlignmentRule{
 					local Int is expectedTabs: (openTabs:get(index: openCount - 1)) as Int;
 					if({ tabs != expectedTabs }, {
 						local String is msg: 'Closing brace indented at ' . (tabs as String) . ' tab(s); the block opened at ' . (expectedTabs as String) . ' tab(s).';
-						issues:push(item: LintIssue:init(line: lineNum, isWarning: true, message: msg));
+						issues:push(item: LintIssue(line: lineNum, isWarning: true, message: msg));
 					});
 				});
 			});

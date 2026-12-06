@@ -32,18 +32,18 @@ Class is Logger{
 		if({ level == 2 }, { lvlName: 'WARN'; });
 		if({ level >= 3 }, { lvlName: 'ERROR'; });
 		local DateTime is ts: DateTime:utcNow();
-		return '[' . ts:formatIso() . '] [' . lvlName . '] [' . :tag . '] ' . message;
+		return '[' . ts:formatIso() . '] [' . lvlName . '] [' . tag . '] ' . message;
 	}
 
 	## Executes log with [level], [message].
 	Function is log(Int is level, String is message){
-		if({ level < :minLevel }, { return; });
-		local String is formatted: :formatLine(level: level, message: message);
-		if({ :filePath != '' }, {
-			File:fileAppend(path: :filePath, content: formatted . "\n", onSuccess: local Function(Int is _n){}, onError: local Function(SpecError of FileError is _e){});
+		if({ level < minLevel }, { return; });
+		local String is formatted: formatLine(level: level, message: message);
+		if({ filePath != '' }, {
+			File:fileAppend(path: filePath, content: formatted . "\n", onSuccess: local Function(Int is _n){}, onError: local Function(SpecError of FileError is _e){});
 			return;
 		});
-		if({ :useStderr }, {
+		if({ useStderr }, {
 			Stderr:line(formatted);
 		}, {
 			Output:line(formatted);
@@ -51,11 +51,11 @@ Class is Logger{
 	}
 
 	## Executes debug with [message].
-	Function is debug(String is message){ :log(level: 0, message: message); }
+	Function is debug(String is message){ log(level: 0, message: message); }
 	## Executes info with [message].
-	Function is info(String is message){ :log(level: 1, message: message); }
+	Function is info(String is message){ log(level: 1, message: message); }
 	## Executes warn with [message].
-	Function is warn(String is message){ :log(level: 2, message: message); }
+	Function is warn(String is message){ log(level: 2, message: message); }
 	## Executes error with [message].
-	Function is error(String is message){ :log(level: 3, message: message); }
+	Function is error(String is message){ log(level: 3, message: message); }
 }

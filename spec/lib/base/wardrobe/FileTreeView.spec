@@ -55,10 +55,10 @@ Class of Node is FileTreeView{
 		:minusIconSvg: minusIconSvg;
 		:tooltip: tooltip;
 
-		:pinned: FilePinnedLocations();
-		:pinned:load();
+		pinned: FilePinnedLocations();
+		pinned:load();
 
-		:treeView: TreeView(
+		treeView: TreeView(
 			plusIconSvg: plusIconSvg,
 			minusIconSvg: minusIconSvg,
 			minWidthPt: minWidthPt,
@@ -69,22 +69,22 @@ Class of Node is FileTreeView{
 				scb(node:id, node:expandable);
 			},
 			onToggle: local Function(TreeNode is node){
-				:handleToggle(node: node);
+				handleToggle(node: node);
 			},
 			onActivate: local Function(TreeNode is node){
 				local Function is cb: :onOpenFile;
 				cb(node:id);
 			}
 		);
-		:locationDropdown: SelectDropdown(
+		locationDropdown: SelectDropdown(
 			onSelect: local Function(Int is idx){
-				if({ idx >= 0 && idx < :dropdownPaths:length() }, {
-					:setRootDir(dirPath: :dropdownPaths:get(index: idx));
+				if({ idx >= 0 && idx < dropdownPaths:length() }, {
+					setRootDir(dirPath: dropdownPaths:get(index: idx));
 				});
 			}
 		);
-		:addChild(child: :locationDropdown);
-		:addChild(child: :treeView);
+		addChild(child: locationDropdown);
+		addChild(child: treeView);
 
 		local String is startDir: rootDir;
 		if({ startDir == '' || !Dir:isDir(path: startDir) }, {
@@ -96,7 +96,7 @@ Class of Node is FileTreeView{
 				startDir: if({ home != '' && Dir:isDir(path: home) }, { home }, { '/' });
 			});
 		});
-		:setRootDir(dirPath: startDir);
+		setRootDir(dirPath: startDir);
 	}
 
 	local Function of String is baseName(String is path){
@@ -140,7 +140,7 @@ Class of Node is FileTreeView{
 		while({ i < n }, {
 			local String is key: items:get(index: i);
 			local Int is j: i - 1;
-			while({ j >= 0 && :compareStrings(a: items:get(index: j), b: key) > 0 }, {
+			while({ j >= 0 && compareStrings(a: items:get(index: j), b: key) > 0 }, {
 				items:set(index: j + 1, item: items:get(index: j));
 				j: j - 1;
 			});
@@ -151,8 +151,8 @@ Class of Node is FileTreeView{
 
 	local Function of Boolean is isDirtyPath(String is path){
 		local Int is i: 0;
-		while({ i < :dirtyPaths:length() }, {
-			if({ :dirtyPaths:get(index: i) == path }, { return true; });
+		while({ i < dirtyPaths:length() }, {
+			if({ dirtyPaths:get(index: i) == path }, { return true; });
 			i: i + 1;
 		});
 		return false;
@@ -167,8 +167,8 @@ Class of Node is FileTreeView{
 		local Int is i: 0;
 		while({ i < raw:length() }, {
 			local String is name: raw:get(index: i);
-			if({ name != '.' && name != '..' && (:showHidden || !name:startsWith(prefix: '.')) }, {
-				local String is full: :joinPath(dir: dirPath, name: name);
+			if({ name != '.' && name != '..' && (showHidden || !name:startsWith(prefix: '.')) }, {
+				local String is full: joinPath(dir: dirPath, name: name);
 				if({ Dir:isDir(path: full) }, {
 					dirs:add(item: name);
 				}, {
@@ -177,8 +177,8 @@ Class of Node is FileTreeView{
 			});
 			i: i + 1;
 		});
-		:sortStrings(items: dirs);
-		:sortStrings(items: files);
+		sortStrings(items: dirs);
+		sortStrings(items: files);
 		i: 0;
 		while({ i < dirs:length() }, {
 			local String is dname: dirs:get(index: i);
@@ -194,8 +194,8 @@ Class of Node is FileTreeView{
 		i: 0;
 		while({ i < files:length() }, {
 			local String is fname: files:get(index: i);
-			local String is fullPath: :joinPath(dir: dirPath, name: fname);
-			local String is dispName: if({ :isDirtyPath(path: fullPath) }, { String:fromCodePoint(code: 8226) . ' ' . fname }, { fname });
+			local String is fullPath: joinPath(dir: dirPath, name: fname);
+			local String is dispName: if({ isDirtyPath(path: fullPath) }, { String:fromCodePoint(code: 8226) . ' ' . fname }, { fname });
 			nodes:add(item: TreeNode(
 				id: fullPath,
 				label: dispName,
@@ -211,11 +211,11 @@ Class of Node is FileTreeView{
 		while({ i < nodes:length() }, {
 			local TreeNode is n: nodes:get(index: i);
 			if({ !n:expandable }, {
-				local String is base: :baseName(path: n:id);
-				n:label: if({ :isDirtyPath(path: n:id) }, { String:fromCodePoint(code: 8226) . ' ' . base }, { base });
+				local String is base: baseName(path: n:id);
+				n:label: if({ isDirtyPath(path: n:id) }, { String:fromCodePoint(code: 8226) . ' ' . base }, { base });
 			});
 			if({ n:children:length() > 0 }, {
-				:syncNodeDirtyLabels(nodes: n:children);
+				syncNodeDirtyLabels(nodes: n:children);
 			});
 			i: i + 1;
 		});
@@ -223,14 +223,14 @@ Class of Node is FileTreeView{
 
 	## Marks [paths] as modified with a bullet (`•`) suffix.
 	Function is setDirtyPaths(Array of String is paths){
-		:dirtyPaths: paths;
-		:syncNodeDirtyLabels(nodes: :treeView:roots);
-		:treeView:rebuildFlat();
+		dirtyPaths: paths;
+		syncNodeDirtyLabels(nodes: treeView:roots);
+		treeView:rebuildFlat();
 	}
 
 	local Function of Boolean is syncNodeList(Array of TreeNode is current, String is dirPath){
 		if({ dirPath == '' || !Dir:isDir(path: dirPath) }, { return false; });
-		local Array of TreeNode is fresh: :loadDirectoryNodes(dirPath: dirPath);
+		local Array of TreeNode is fresh: loadDirectoryNodes(dirPath: dirPath);
 		local Boolean is same: current:length() == fresh:length();
 		local Int is i: 0;
 		while({ same && i < current:length() }, {
@@ -270,7 +270,7 @@ Class of Node is FileTreeView{
 		while({ i < current:length() }, {
 			local TreeNode is ch: current:get(index: i);
 			if({ ch:expandable && ch:expanded && ch:loaded }, {
-				if({ :syncNodeList(current: ch:children, dirPath: ch:id) }, {
+				if({ syncNodeList(current: ch:children, dirPath: ch:id) }, {
 					changed: true;
 				});
 			});
@@ -281,34 +281,34 @@ Class of Node is FileTreeView{
 
 	## Refreshes the root directory and any expanded subdirectories against the filesystem.
 	Function is refreshOpenNodes(){
-		if({ :syncNodeList(current: :treeView:roots, dirPath: :rootDir) }, {
-			:treeView:setRoots(roots: :treeView:roots);
+		if({ syncNodeList(current: treeView:roots, dirPath: rootDir) }, {
+			treeView:setRoots(roots: treeView:roots);
 		});
 	}
 
 	local Function is handleToggle(TreeNode is node){
 		if({ node:expandable && node:expanded && !node:loaded }, {
-			node:children: :loadDirectoryNodes(dirPath: node:id);
+			node:children: loadDirectoryNodes(dirPath: node:id);
 			node:loaded: true;
 		});
 	}
 
 	local Function is syncLocationDropdown(){
-		:pinned:load();
+		pinned:load();
 		local Array of String is names: Array();
 		local Array of String is paths: Array();
 		local Int is selIdx: -1;
 		local Int is i: 0;
-		while({ i < :pinned:paths:length() }, {
-			local String is pp: :pinned:paths:get(index: i);
-			names:add(item: :pinned:names:get(index: i));
+		while({ i < pinned:paths:length() }, {
+			local String is pp: pinned:paths:get(index: i);
+			names:add(item: pinned:names:get(index: i));
 			paths:add(item: pp);
-			if({ pp == :rootDir }, { selIdx: i; });
+			if({ pp == rootDir }, { selIdx: i; });
 			i: i + 1;
 		});
 		if({ selIdx < 0 }, {
-			local Array of String is pNames: Array([:rootLabel]);
-			local Array of String is pPaths: Array([:rootDir]);
+			local Array of String is pNames: Array([rootLabel]);
+			local Array of String is pPaths: Array([rootDir]);
 			i: 0;
 			while({ i < names:length() }, {
 				pNames:add(item: names:get(index: i));
@@ -319,47 +319,47 @@ Class of Node is FileTreeView{
 			paths: pPaths;
 			selIdx: 0;
 		});
-		:dropdownPaths: paths;
-		:locationDropdown:options: names;
-		:locationDropdown:selectedIndex: selIdx;
-		:locationDropdown:updatePopupHeight();
+		dropdownPaths: paths;
+		locationDropdown:options: names;
+		locationDropdown:selectedIndex: selIdx;
+		locationDropdown:updatePopupHeight();
 	}
 
 	## Sets [rootDir], updates the pinned-locations dropdown, and reloads the root listing.
 	Function is setRootDir(String is dirPath){
 		if({ dirPath == '' || !Dir:isDir(path: dirPath) }, { return; });
-		:rootDir: dirPath;
-		:rootLabel: :baseName(path: dirPath);
-		:syncLocationDropdown();
-		:treeView:setRoots(roots: :loadDirectoryNodes(dirPath: dirPath));
-		:layoutDirty: true;
+		rootDir: dirPath;
+		rootLabel: baseName(path: dirPath);
+		syncLocationDropdown();
+		treeView:setRoots(roots: loadDirectoryNodes(dirPath: dirPath));
+		layoutDirty: true;
 	}
 
 	## Toggles visibility of dot-files/folders and reloads the tree.
 	Function is setShowHidden(Boolean is next){
-		:showHidden: next;
-		:treeView:setRoots(roots: :loadDirectoryNodes(dirPath: :rootDir));
-		:layoutDirty: true;
+		showHidden: next;
+		treeView:setRoots(roots: loadDirectoryNodes(dirPath: rootDir));
+		layoutDirty: true;
 	}
 
 	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
-		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
-		local Int is minW: :px(pt: :minWidthPt * uiSf);
+		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
+		local Int is minW: px(pt: minWidthPt * uiSf);
 		local Int is w: if({ c:isBoundedW() && c:maxW > minW }, { c:maxW }, { c:clampW(w: minW) });
-		local Size is ddSz: :locationDropdown:measure(c: Constraints(minW: w, maxW: w, minH: 0, maxH: c:maxH));
-		local Int is prefH: :px(pt: :heightPt * uiSf);
+		local Size is ddSz: locationDropdown:measure(c: Constraints(minW: w, maxW: w, minH: 0, maxH: c:maxH));
+		local Int is prefH: px(pt: heightPt * uiSf);
 		local Int is th: if({ prefH > ddSz:height }, { prefH - ddSz:height }, { 80 });
-		:treeView:measure(c: Constraints(minW: w, maxW: w, minH: th, maxH: th));
+		treeView:measure(c: Constraints(minW: w, maxW: w, minH: th, maxH: th));
 		return Size(width: c:clampW(w: w), height: c:clampH(h: prefH));
 	}
 
 	## Arranges this node and its children inside [bounds].
 	replace Function is onArrange(Rect is bounds){
-		local Size is ddSz: :locationDropdown:measure(c: Constraints(minW: bounds:width, maxW: bounds:width, minH: 0, maxH: bounds:height));
+		local Size is ddSz: locationDropdown:measure(c: Constraints(minW: bounds:width, maxW: bounds:width, minH: 0, maxH: bounds:height));
 		local Int is hh: ddSz:height;
 		local Int is th: if({ bounds:height > hh }, { bounds:height - hh }, { 0 });
-		:locationDropdown:arrange(bounds: Rect(x: bounds:x, y: bounds:y, width: bounds:width, height: hh));
-		:treeView:arrange(bounds: Rect(x: bounds:x, y: bounds:y + hh, width: bounds:width, height: th));
+		locationDropdown:arrange(bounds: Rect(x: bounds:x, y: bounds:y, width: bounds:width, height: hh));
+		treeView:arrange(bounds: Rect(x: bounds:x, y: bounds:y + hh, width: bounds:width, height: th));
 	}
 }

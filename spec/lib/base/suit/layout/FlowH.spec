@@ -11,12 +11,12 @@ Class of Flow is FlowH{
 
 	## Initializes a new [FlowH] instance with [children].
 	replace Function is init(Array of Node is children: Array(), Float is mainGapPt: 6.0, Float is crossGapPt: 6.0){
-		:axis: Axis:HORIZONTAL;
+		axis: Axis:HORIZONTAL;
 		:mainGapPt: mainGapPt;
 		:crossGapPt: crossGapPt;
 		local Int is i: 0;
 		while({ i < children:length() }, {
-			:addChild(child: children:get(index: i));
+			addChild(child: children:get(index: i));
 			i: i + 1;
 		});
 	}

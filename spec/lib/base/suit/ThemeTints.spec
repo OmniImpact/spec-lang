@@ -34,22 +34,22 @@ Class is ThemeTints{
 
 	## Looks up a tint [FillStyle] by name (`'positive'`, `'negative'`, `'neutral'`, `'alert'`, `'hint'`, `'passive'`).
 	Function of FillStyle is byName(String is name){
-		if({ name == 'positive' }, { return :positive; });
-		if({ name == 'negative' }, { return :negative; });
-		if({ name == 'neutral' }, { return :neutral; });
-		if({ name == 'alert' }, { return :alert; });
-		if({ name == 'hint' }, { return :hint; });
-		if({ name == 'passive' }, { return :passive; });
-		return :neutral;
+		if({ name == 'positive' }, { return positive; });
+		if({ name == 'negative' }, { return negative; });
+		if({ name == 'neutral' }, { return neutral; });
+		if({ name == 'alert' }, { return alert; });
+		if({ name == 'hint' }, { return hint; });
+		if({ name == 'passive' }, { return passive; });
+		return neutral;
 	}
 
 	## Updates a tint [FillStyle] by name (`'positive'`, `'negative'`, `'neutral'`, `'alert'`, `'hint'`, `'passive'`).
 	Function is setByName(String is name, FillStyle is fill){
-		if({ name == 'positive' }, { :positive: fill; });
-		if({ name == 'negative' }, { :negative: fill; });
-		if({ name == 'neutral' }, { :neutral: fill; });
-		if({ name == 'alert' }, { :alert: fill; });
-		if({ name == 'hint' }, { :hint: fill; });
-		if({ name == 'passive' }, { :passive: fill; });
+		if({ name == 'positive' }, { positive: fill; });
+		if({ name == 'negative' }, { negative: fill; });
+		if({ name == 'neutral' }, { neutral: fill; });
+		if({ name == 'alert' }, { alert: fill; });
+		if({ name == 'hint' }, { hint: fill; });
+		if({ name == 'passive' }, { passive: fill; });
 	}
 }

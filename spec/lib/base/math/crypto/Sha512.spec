@@ -15,12 +15,12 @@ Class is Sha512{
 		local Int is rHi: 0;
 		local Int is rLo: 0;
 		if({ n < 32 }, {
-			rHi: :u32((hi >> n) | (lo << (32 - n)));
-			rLo: :u32((lo >> n) | (hi << (32 - n)));
+			rHi: u32((hi >> n) | (lo << (32 - n)));
+			rLo: u32((lo >> n) | (hi << (32 - n)));
 		}, {
 			local Int is m: n - 32;
-			rHi: :u32((lo >> m) | (hi << (32 - m)));
-			rLo: :u32((hi >> m) | (lo << (32 - m)));
+			rHi: u32((lo >> m) | (hi << (32 - m)));
+			rLo: u32((hi >> m) | (lo << (32 - m)));
 		});
 		return Array([rHi, rLo]);
 	}
@@ -29,11 +29,11 @@ Class is Sha512{
 		local Int is rHi: 0;
 		local Int is rLo: 0;
 		if({ n < 32 }, {
-			rHi: :u32(hi >> n);
-			rLo: :u32((lo >> n) | (hi << (32 - n)));
+			rHi: u32(hi >> n);
+			rLo: u32((lo >> n) | (hi << (32 - n)));
 		}, {
 			rHi: 0;
-			rLo: :u32(hi >> (n - 32));
+			rLo: u32(hi >> (n - 32));
 		});
 		return Array([rHi, rLo]);
 	}
@@ -41,8 +41,8 @@ Class is Sha512{
 	local Function of Array of Int is add64(Int is aHi, Int is aLo, Int is bHi, Int is bLo){
 		local Int is loSum: aLo + bLo;
 		local Int is carry: (loSum >> 32) & 1;
-		local Int is hiSum: :u32(aHi + bHi + carry);
-		return Array([hiSum, :u32(loSum)]);
+		local Int is hiSum: u32(aHi + bHi + carry);
+		return Array([hiSum, u32(loSum)]);
 	}
 
 	## Computes SHA-512 over raw byte array [msg] (`0..255`), returning 64 bytes.
@@ -132,30 +132,30 @@ Class is Sha512{
 				local Int is base: off + wi * 8;
 				local Int is bh: ((padded:get(index: base, default: 0) << 24) | (padded:get(index: base + 1, default: 0) << 16) | (padded:get(index: base + 2, default: 0) << 8) | padded:get(index: base + 3, default: 0));
 				local Int is bl: ((padded:get(index: base + 4, default: 0) << 24) | (padded:get(index: base + 5, default: 0) << 16) | (padded:get(index: base + 6, default: 0) << 8) | padded:get(index: base + 7, default: 0));
-				wHi:set(index: wi, item: :u32(bh));
-				wLo:set(index: wi, item: :u32(bl));
+				wHi:set(index: wi, item: u32(bh));
+				wLo:set(index: wi, item: u32(bl));
 				wi: wi + 1;
 			});
 			while({ wi < 80 }, {
 				local Int is p15h: wHi:get(index: wi - 15, default: 0);
 				local Int is p15l: wLo:get(index: wi - 15, default: 0);
-				local Array of Int is r1: :rotr64(hi: p15h, lo: p15l, n: 1);
-				local Array of Int is r8: :rotr64(hi: p15h, lo: p15l, n: 8);
-				local Array of Int is s7: :shr64(hi: p15h, lo: p15l, n: 7);
-				local Int is s0h: :u32(r1:get(index: 0, default: 0) ^ r8:get(index: 0, default: 0) ^ s7:get(index: 0, default: 0));
-				local Int is s0l: :u32(r1:get(index: 1, default: 0) ^ r8:get(index: 1, default: 0) ^ s7:get(index: 1, default: 0));
+				local Array of Int is r1: rotr64(hi: p15h, lo: p15l, n: 1);
+				local Array of Int is r8: rotr64(hi: p15h, lo: p15l, n: 8);
+				local Array of Int is s7: shr64(hi: p15h, lo: p15l, n: 7);
+				local Int is s0h: u32(r1:get(index: 0, default: 0) ^ r8:get(index: 0, default: 0) ^ s7:get(index: 0, default: 0));
+				local Int is s0l: u32(r1:get(index: 1, default: 0) ^ r8:get(index: 1, default: 0) ^ s7:get(index: 1, default: 0));
 
 				local Int is p2h: wHi:get(index: wi - 2, default: 0);
 				local Int is p2l: wLo:get(index: wi - 2, default: 0);
-				local Array of Int is r19: :rotr64(hi: p2h, lo: p2l, n: 19);
-				local Array of Int is r61: :rotr64(hi: p2h, lo: p2l, n: 61);
-				local Array of Int is s6: :shr64(hi: p2h, lo: p2l, n: 6);
-				local Int is s1h: :u32(r19:get(index: 0, default: 0) ^ r61:get(index: 0, default: 0) ^ s6:get(index: 0, default: 0));
-				local Int is s1l: :u32(r19:get(index: 1, default: 0) ^ r61:get(index: 1, default: 0) ^ s6:get(index: 1, default: 0));
+				local Array of Int is r19: rotr64(hi: p2h, lo: p2l, n: 19);
+				local Array of Int is r61: rotr64(hi: p2h, lo: p2l, n: 61);
+				local Array of Int is s6: shr64(hi: p2h, lo: p2l, n: 6);
+				local Int is s1h: u32(r19:get(index: 0, default: 0) ^ r61:get(index: 0, default: 0) ^ s6:get(index: 0, default: 0));
+				local Int is s1l: u32(r19:get(index: 1, default: 0) ^ r61:get(index: 1, default: 0) ^ s6:get(index: 1, default: 0));
 
-				local Array of Int is t1: :add64(aHi: wHi:get(index: wi - 16, default: 0), aLo: wLo:get(index: wi - 16, default: 0), bHi: s0h, bLo: s0l);
-				local Array of Int is t2: :add64(aHi: t1:get(index: 0, default: 0), aLo: t1:get(index: 1, default: 0), bHi: wHi:get(index: wi - 7, default: 0), bLo: wLo:get(index: wi - 7, default: 0));
-				local Array of Int is t3: :add64(aHi: t2:get(index: 0, default: 0), aLo: t2:get(index: 1, default: 0), bHi: s1h, bLo: s1l);
+				local Array of Int is t1: add64(aHi: wHi:get(index: wi - 16, default: 0), aLo: wLo:get(index: wi - 16, default: 0), bHi: s0h, bLo: s0l);
+				local Array of Int is t2: add64(aHi: t1:get(index: 0, default: 0), aLo: t1:get(index: 1, default: 0), bHi: wHi:get(index: wi - 7, default: 0), bLo: wLo:get(index: wi - 7, default: 0));
+				local Array of Int is t3: add64(aHi: t2:get(index: 0, default: 0), aLo: t2:get(index: 1, default: 0), bHi: s1h, bLo: s1l);
 				wHi:set(index: wi, item: t3:get(index: 0, default: 0));
 				wLo:set(index: wi, item: t3:get(index: 1, default: 0));
 				wi: wi + 1;
@@ -172,49 +172,49 @@ Class is Sha512{
 
 			local Int is r: 0;
 			while({ r < 80 }, {
-				local Array of Int is e14: :rotr64(hi: eh, lo: el, n: 14);
-				local Array of Int is e18: :rotr64(hi: eh, lo: el, n: 18);
-				local Array of Int is e41: :rotr64(hi: eh, lo: el, n: 41);
-				local Int is S1h: :u32(e14:get(index: 0, default: 0) ^ e18:get(index: 0, default: 0) ^ e41:get(index: 0, default: 0));
-				local Int is S1l: :u32(e14:get(index: 1, default: 0) ^ e18:get(index: 1, default: 0) ^ e41:get(index: 1, default: 0));
-				local Int is chh: :u32((eh & fh) ^ ((~eh) & gh));
-				local Int is chl: :u32((el & fl) ^ ((~el) & gl));
+				local Array of Int is e14: rotr64(hi: eh, lo: el, n: 14);
+				local Array of Int is e18: rotr64(hi: eh, lo: el, n: 18);
+				local Array of Int is e41: rotr64(hi: eh, lo: el, n: 41);
+				local Int is S1h: u32(e14:get(index: 0, default: 0) ^ e18:get(index: 0, default: 0) ^ e41:get(index: 0, default: 0));
+				local Int is S1l: u32(e14:get(index: 1, default: 0) ^ e18:get(index: 1, default: 0) ^ e41:get(index: 1, default: 0));
+				local Int is chh: u32((eh & fh) ^ ((~eh) & gh));
+				local Int is chl: u32((el & fl) ^ ((~el) & gl));
 
-				local Array of Int is q1: :add64(aHi: hh, aLo: hl, bHi: S1h, bLo: S1l);
-				local Array of Int is q2: :add64(aHi: q1:get(index: 0, default: 0), aLo: q1:get(index: 1, default: 0), bHi: chh, bLo: chl);
-				local Array of Int is q3: :add64(aHi: q2:get(index: 0, default: 0), aLo: q2:get(index: 1, default: 0), bHi: kHi:get(index: r, default: 0), bLo: kLo:get(index: r, default: 0));
-				local Array of Int is temp1: :add64(aHi: q3:get(index: 0, default: 0), aLo: q3:get(index: 1, default: 0), bHi: wHi:get(index: r, default: 0), bLo: wLo:get(index: r, default: 0));
+				local Array of Int is q1: add64(aHi: hh, aLo: hl, bHi: S1h, bLo: S1l);
+				local Array of Int is q2: add64(aHi: q1:get(index: 0, default: 0), aLo: q1:get(index: 1, default: 0), bHi: chh, bLo: chl);
+				local Array of Int is q3: add64(aHi: q2:get(index: 0, default: 0), aLo: q2:get(index: 1, default: 0), bHi: kHi:get(index: r, default: 0), bLo: kLo:get(index: r, default: 0));
+				local Array of Int is temp1: add64(aHi: q3:get(index: 0, default: 0), aLo: q3:get(index: 1, default: 0), bHi: wHi:get(index: r, default: 0), bLo: wLo:get(index: r, default: 0));
 
-				local Array of Int is a28: :rotr64(hi: ah, lo: al, n: 28);
-				local Array of Int is a34: :rotr64(hi: ah, lo: al, n: 34);
-				local Array of Int is a39: :rotr64(hi: ah, lo: al, n: 39);
-				local Int is S0h: :u32(a28:get(index: 0, default: 0) ^ a34:get(index: 0, default: 0) ^ a39:get(index: 0, default: 0));
-				local Int is S0l: :u32(a28:get(index: 1, default: 0) ^ a34:get(index: 1, default: 0) ^ a39:get(index: 1, default: 0));
-				local Int is majh: :u32((ah & bh) ^ (ah & ch) ^ (bh & ch));
-				local Int is majl: :u32((al & bl) ^ (al & cl) ^ (bl & cl));
-				local Array of Int is temp2: :add64(aHi: S0h, aLo: S0l, bHi: majh, bLo: majl);
+				local Array of Int is a28: rotr64(hi: ah, lo: al, n: 28);
+				local Array of Int is a34: rotr64(hi: ah, lo: al, n: 34);
+				local Array of Int is a39: rotr64(hi: ah, lo: al, n: 39);
+				local Int is S0h: u32(a28:get(index: 0, default: 0) ^ a34:get(index: 0, default: 0) ^ a39:get(index: 0, default: 0));
+				local Int is S0l: u32(a28:get(index: 1, default: 0) ^ a34:get(index: 1, default: 0) ^ a39:get(index: 1, default: 0));
+				local Int is majh: u32((ah & bh) ^ (ah & ch) ^ (bh & ch));
+				local Int is majl: u32((al & bl) ^ (al & cl) ^ (bl & cl));
+				local Array of Int is temp2: add64(aHi: S0h, aLo: S0l, bHi: majh, bLo: majl);
 
 				hh: gh; hl: gl;
 				gh: fh; gl: fl;
 				fh: eh; fl: el;
-				local Array of Int is ne: :add64(aHi: dh, aLo: dl, bHi: temp1:get(index: 0, default: 0), bLo: temp1:get(index: 1, default: 0));
+				local Array of Int is ne: add64(aHi: dh, aLo: dl, bHi: temp1:get(index: 0, default: 0), bLo: temp1:get(index: 1, default: 0));
 				eh: ne:get(index: 0, default: 0); el: ne:get(index: 1, default: 0);
 				dh: ch; dl: cl;
 				ch: bh; cl: bl;
 				bh: ah; bl: al;
-				local Array of Int is na: :add64(aHi: temp1:get(index: 0, default: 0), aLo: temp1:get(index: 1, default: 0), bHi: temp2:get(index: 0, default: 0), bLo: temp2:get(index: 1, default: 0));
+				local Array of Int is na: add64(aHi: temp1:get(index: 0, default: 0), aLo: temp1:get(index: 1, default: 0), bHi: temp2:get(index: 0, default: 0), bLo: temp2:get(index: 1, default: 0));
 				ah: na:get(index: 0, default: 0); al: na:get(index: 1, default: 0);
 				r: r + 1;
 			});
 
-			local Array of Int is s0: :add64(aHi: hHi:get(index: 0, default: 0), aLo: hLo:get(index: 0, default: 0), bHi: ah, bLo: al);
-			local Array of Int is s1: :add64(aHi: hHi:get(index: 1, default: 0), aLo: hLo:get(index: 1, default: 0), bHi: bh, bLo: bl);
-			local Array of Int is s2: :add64(aHi: hHi:get(index: 2, default: 0), aLo: hLo:get(index: 2, default: 0), bHi: ch, bLo: cl);
-			local Array of Int is s3: :add64(aHi: hHi:get(index: 3, default: 0), aLo: hLo:get(index: 3, default: 0), bHi: dh, bLo: dl);
-			local Array of Int is s4: :add64(aHi: hHi:get(index: 4, default: 0), aLo: hLo:get(index: 4, default: 0), bHi: eh, bLo: el);
-			local Array of Int is s5: :add64(aHi: hHi:get(index: 5, default: 0), aLo: hLo:get(index: 5, default: 0), bHi: fh, bLo: fl);
-			local Array of Int is s6: :add64(aHi: hHi:get(index: 6, default: 0), aLo: hLo:get(index: 6, default: 0), bHi: gh, bLo: gl);
-			local Array of Int is s7: :add64(aHi: hHi:get(index: 7, default: 0), aLo: hLo:get(index: 7, default: 0), bHi: hh, bLo: hl);
+			local Array of Int is s0: add64(aHi: hHi:get(index: 0, default: 0), aLo: hLo:get(index: 0, default: 0), bHi: ah, bLo: al);
+			local Array of Int is s1: add64(aHi: hHi:get(index: 1, default: 0), aLo: hLo:get(index: 1, default: 0), bHi: bh, bLo: bl);
+			local Array of Int is s2: add64(aHi: hHi:get(index: 2, default: 0), aLo: hLo:get(index: 2, default: 0), bHi: ch, bLo: cl);
+			local Array of Int is s3: add64(aHi: hHi:get(index: 3, default: 0), aLo: hLo:get(index: 3, default: 0), bHi: dh, bLo: dl);
+			local Array of Int is s4: add64(aHi: hHi:get(index: 4, default: 0), aLo: hLo:get(index: 4, default: 0), bHi: eh, bLo: el);
+			local Array of Int is s5: add64(aHi: hHi:get(index: 5, default: 0), aLo: hLo:get(index: 5, default: 0), bHi: fh, bLo: fl);
+			local Array of Int is s6: add64(aHi: hHi:get(index: 6, default: 0), aLo: hLo:get(index: 6, default: 0), bHi: gh, bLo: gl);
+			local Array of Int is s7: add64(aHi: hHi:get(index: 7, default: 0), aLo: hLo:get(index: 7, default: 0), bHi: hh, bLo: hl);
 			hHi:set(index: 0, item: s0:get(index: 0, default: 0)); hLo:set(index: 0, item: s0:get(index: 1, default: 0));
 			hHi:set(index: 1, item: s1:get(index: 0, default: 0)); hLo:set(index: 1, item: s1:get(index: 1, default: 0));
 			hHi:set(index: 2, item: s2:get(index: 0, default: 0)); hLo:set(index: 2, item: s2:get(index: 1, default: 0));

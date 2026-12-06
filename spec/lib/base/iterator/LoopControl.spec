@@ -19,14 +19,14 @@ Class is LoopControl{
 
 	## Requests an immediate halt of loop execution.
 	Function is stop(){
-		:stopped: true;
+		stopped: true;
 	}
 
 	## Whether a halt was requested on this controller.
 	##
 	## @return: true when [stop] was requested.
 	Function of Boolean is isStopped(){
-		return :stopped;
+		return stopped;
 	}
 
 	## Fires the completion callback registered in [onComplete].

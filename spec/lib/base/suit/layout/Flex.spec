@@ -29,43 +29,43 @@ Class of Node is Flex{
 		local Int is i: 0;
 		while({ i < children:length() }, {
 			local Boolean is isExp: i < flexFlags:length() && flexFlags:get(index: i, default: false);
-			:addChildFlex(child: children:get(index: i), expand: isExp);
+			addChildFlex(child: children:get(index: i), expand: isExp);
 			i: i + 1;
 		});
 	}
 
 	## Appends [child]; if [expand] is true, it shares remaining main-axis space.
 	Function is addChildFlex(Node is child, Boolean is expand: false){
-		:flexFlags:add(item: expand);
-		:addChild(child: child);
+		flexFlags:add(item: expand);
+		addChild(child: child);
 	}
 
 	## Replaces all children and flex flags, marking layout dirty.
 	Function is setChildren(Array of Node is children, Array of Boolean is flexFlags: Array()){
-		:clearChildren();
+		clearChildren();
 		:flexFlags: Array();
 		local Int is i: 0;
 		while({ i < children:length() }, {
 			local Boolean is isExp: i < flexFlags:length() && flexFlags:get(index: i, default: false);
-			:addChildFlex(child: children:get(index: i), expand: isExp);
+			addChildFlex(child: children:get(index: i), expand: isExp);
 			i: i + 1;
 		});
-		:markLayoutDirty();
+		markLayoutDirty();
 	}
 
 	local Function of Boolean is isFlexAt(Int is idx){
-		return idx < :flexFlags:length() && :flexFlags:get(index: idx, default: false);
+		return idx < flexFlags:length() && flexFlags:get(index: idx, default: false);
 	}
 
 	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
-		local Boolean is horiz: :axis == Axis:HORIZONTAL;
-		local Int is padX: :px(pt: :padLeftPt) + :px(pt: :padRightPt);
-		local Int is padY: :px(pt: :padTopPt) + :px(pt: :padBottomPt);
+		local Boolean is horiz: axis == Axis:HORIZONTAL;
+		local Int is padX: px(pt: padLeftPt) + px(pt: padRightPt);
+		local Int is padY: px(pt: padTopPt) + px(pt: padBottomPt);
 		local Constraints is inner: c:deflate(dw: padX, dh: padY);
 
-		local Int is count: :children:length();
-		local Int is gapPx: :px(pt: :gapPt);
+		local Int is count: children:length();
+		local Int is gapPx: px(pt: gapPt);
 		local Int is totalGap: if({ count > 1 }, { gapPx * (count - 1) }, { 0 });
 		local Int is fixedMain: 0;
 		local Int is flexCount: 0;
@@ -74,10 +74,10 @@ Class of Node is Flex{
 		local Constraints is loose: Constraints(minW: 0, maxW: inner:maxW, minH: 0, maxH: inner:maxH);
 		local Int is i: 0;
 		while({ i < count }, {
-			if({ :isFlexAt(idx: i) }, {
+			if({ isFlexAt(idx: i) }, {
 				flexCount: flexCount + 1;
 			}, {
-				local Size is sz: :children:get(index: i):measure(c: loose);
+				local Size is sz: children:get(index: i):measure(c: loose);
 				local Int is m: if({ horiz }, { sz:width }, { sz:height });
 				local Int is cr: if({ horiz }, { sz:height }, { sz:width });
 				fixedMain: fixedMain + m;
@@ -103,8 +103,8 @@ Class of Node is Flex{
 			});
 			local Int is fi: 0;
 			while({ fi < count }, {
-				if({ :isFlexAt(idx: fi) }, {
-					local Size is sz: :children:get(index: fi):measure(c: flexC);
+				if({ isFlexAt(idx: fi) }, {
+					local Size is sz: children:get(index: fi):measure(c: flexC);
 					local Int is m: if({ horiz }, { sz:width }, { sz:height });
 					local Int is cr: if({ horiz }, { sz:height }, { sz:width });
 					totalMain: totalMain + m;
@@ -121,28 +121,28 @@ Class of Node is Flex{
 
 	## Arranges this node and its children inside [bounds].
 	replace Function is onArrange(Rect is bounds){
-		local Boolean is horiz: :axis == Axis:HORIZONTAL;
-		local Int is pl: :px(pt: :padLeftPt);
-		local Int is pt: :px(pt: :padTopPt);
-		local Int is pr: :px(pt: :padRightPt);
-		local Int is pb: :px(pt: :padBottomPt);
+		local Boolean is horiz: axis == Axis:HORIZONTAL;
+		local Int is pl: px(pt: padLeftPt);
+		local Int is pt: px(pt: padTopPt);
+		local Int is pr: px(pt: padRightPt);
+		local Int is pb: px(pt: padBottomPt);
 		local Int is innerX: bounds:x + pl;
 		local Int is innerY: bounds:y + pt;
 		local Int is innerW: if({ bounds:width > pl + pr }, { bounds:width - pl - pr }, { 0 });
 		local Int is innerH: if({ bounds:height > pt + pb }, { bounds:height - pt - pb }, { 0 });
 
-		local Int is count: :children:length();
-		local Int is gapPx: :px(pt: :gapPt);
+		local Int is count: children:length();
+		local Int is gapPx: px(pt: gapPt);
 		local Int is totalGap: if({ count > 1 }, { gapPx * (count - 1) }, { 0 });
 		local Int is fixedMain: totalGap;
 		local Int is flexCount: 0;
 
 		local Int is i: 0;
 		while({ i < count }, {
-			if({ :isFlexAt(idx: i) }, {
+			if({ isFlexAt(idx: i) }, {
 				flexCount: flexCount + 1;
 			}, {
-				local Size is ds: :children:get(index: i):desiredSize;
+				local Size is ds: children:get(index: i):desiredSize;
 				fixedMain: fixedMain + if({ horiz }, { ds:width }, { ds:height });
 			});
 			i: i + 1;
@@ -163,9 +163,9 @@ Class of Node is Flex{
 		local Int is flexIdx: 0;
 		local Int is j: 0;
 		while({ j < count }, {
-			local Node is ch: :children:get(index: j);
+			local Node is ch: children:get(index: j);
 			local Int is cMain: 0;
-			if({ :isFlexAt(idx: j) }, {
+			if({ isFlexAt(idx: j) }, {
 				cMain: flexEach + if({ flexIdx < flexRem }, { 1 }, { 0 });
 				flexIdx: flexIdx + 1;
 				ch:measure(c: if({ horiz }, {
@@ -177,16 +177,16 @@ Class of Node is Flex{
 				cMain: if({ horiz }, { ch:desiredSize:width }, { ch:desiredSize:height });
 			});
 
-			local Int is cCross: if({ :crossAlign == Align:STRETCH }, { availCross }, {
+			local Int is cCross: if({ crossAlign == Align:STRETCH }, { availCross }, {
 				if({ horiz }, { ch:desiredSize:height }, { ch:desiredSize:width })
 			});
 			if({ cCross > availCross }, { cCross: availCross; });
 
 			local Int is crossOff: 0;
-			if({ :crossAlign == Align:CENTER }, {
+			if({ crossAlign == Align:CENTER }, {
 				crossOff: (availCross - cCross) / 2;
 			}, {
-				if({ :crossAlign == Align:END }, {
+				if({ crossAlign == Align:END }, {
 					crossOff: availCross - cCross;
 				});
 			});

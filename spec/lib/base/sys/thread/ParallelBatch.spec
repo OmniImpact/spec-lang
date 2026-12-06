@@ -22,7 +22,7 @@ Class is ParallelBatch of R{
 		while({ i < count }, {
 			local Int is idx: i;
 			local Task of R is t: scope:spawn(task: local Function of R(){
-				return :invokeWorker(worker: worker, index: idx);
+				return invokeWorker(worker: worker, index: idx);
 			});
 			tasks:add(item: t);
 			i: i + 1;

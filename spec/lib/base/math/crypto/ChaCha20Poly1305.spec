@@ -34,13 +34,13 @@ Class is ChaCha20Poly1305{
 		local UInt32 is sd: st:get(index: d, default: 0 as UInt32);
 
 		sa: sa + sb;
-		sd: :rotl32(x: sd ^ sa, n: 16);
+		sd: rotl32(x: sd ^ sa, n: 16);
 		sc: sc + sd;
-		sb: :rotl32(x: sb ^ sc, n: 12);
+		sb: rotl32(x: sb ^ sc, n: 12);
 		sa: sa + sb;
-		sd: :rotl32(x: sd ^ sa, n: 8);
+		sd: rotl32(x: sd ^ sa, n: 8);
 		sc: sc + sd;
-		sb: :rotl32(x: sb ^ sc, n: 7);
+		sb: rotl32(x: sb ^ sc, n: 7);
 
 		st:set(index: a, item: sa);
 		st:set(index: b, item: sb);
@@ -66,21 +66,21 @@ Class is ChaCha20Poly1305{
 		});
 		local Int is r: 0;
 		while({ r < 10 }, {
-			:quarterRound(st: st, a: 0, b: 4, c: 8,  d: 12);
-			:quarterRound(st: st, a: 1, b: 5, c: 9,  d: 13);
-			:quarterRound(st: st, a: 2, b: 6, c: 10, d: 14);
-			:quarterRound(st: st, a: 3, b: 7, c: 11, d: 15);
-			:quarterRound(st: st, a: 0, b: 5, c: 10, d: 15);
-			:quarterRound(st: st, a: 1, b: 6, c: 11, d: 12);
-			:quarterRound(st: st, a: 2, b: 7, c: 8,  d: 13);
-			:quarterRound(st: st, a: 3, b: 4, c: 9,  d: 14);
+			quarterRound(st: st, a: 0, b: 4, c: 8,  d: 12);
+			quarterRound(st: st, a: 1, b: 5, c: 9,  d: 13);
+			quarterRound(st: st, a: 2, b: 6, c: 10, d: 14);
+			quarterRound(st: st, a: 3, b: 7, c: 11, d: 15);
+			quarterRound(st: st, a: 0, b: 5, c: 10, d: 15);
+			quarterRound(st: st, a: 1, b: 6, c: 11, d: 12);
+			quarterRound(st: st, a: 2, b: 7, c: 8,  d: 13);
+			quarterRound(st: st, a: 3, b: 4, c: 9,  d: 14);
 			r: r + 1;
 		});
 		local Array of Int is out: Array();
 		i: 0;
 		while({ i < 16 }, {
 			local UInt32 is w: st:get(index: i, default: 0 as UInt32) + initSt:get(index: i, default: 0 as UInt32);
-			:storeLe32(out: out, v: w as Int);
+			storeLe32(out: out, v: w as Int);
 			i: i + 1;
 		});
 		return out;
@@ -93,7 +93,7 @@ Class is ChaCha20Poly1305{
 		local Int is pos: 0;
 		local Int is blkCnt: counter;
 		while({ pos < n }, {
-			local Array of Int is ks: :chacha20Block(key: key, counter: blkCnt, nonce: nonce);
+			local Array of Int is ks: chacha20Block(key: key, counter: blkCnt, nonce: nonce);
 			local Int is j: 0;
 			while({ j < 64 && pos < n }, {
 				out:add(item: (data:get(index: pos, default: 0) ^ ks:get(index: j, default: 0)) & 255);
@@ -207,10 +207,10 @@ Class is ChaCha20Poly1305{
 		local Int is p3: f3 + (:loadLe32(b: otk, off: 28) as Int) + (p2 >> 32);
 
 		local Array of Int is tag: Array();
-		:storeLe32(out: tag, v: p0 & 4294967295);
-		:storeLe32(out: tag, v: p1 & 4294967295);
-		:storeLe32(out: tag, v: p2 & 4294967295);
-		:storeLe32(out: tag, v: p3 & 4294967295);
+		storeLe32(out: tag, v: p0 & 4294967295);
+		storeLe32(out: tag, v: p1 & 4294967295);
+		storeLe32(out: tag, v: p2 & 4294967295);
+		storeLe32(out: tag, v: p3 & 4294967295);
 		return tag;
 	}
 
@@ -234,25 +234,25 @@ Class is ChaCha20Poly1305{
 		});
 		local Int is al: aad:length();
 		local Int is cl: ct:length();
-		:storeLe32(out: macData, v: al & 4294967295);
-		:storeLe32(out: macData, v: (al >> 32) & 4294967295);
-		:storeLe32(out: macData, v: cl & 4294967295);
-		:storeLe32(out: macData, v: (cl >> 32) & 4294967295);
+		storeLe32(out: macData, v: al & 4294967295);
+		storeLe32(out: macData, v: (al >> 32) & 4294967295);
+		storeLe32(out: macData, v: cl & 4294967295);
+		storeLe32(out: macData, v: (cl >> 32) & 4294967295);
 		return macData;
 	}
 
 	## AEAD encrypt: returns ciphertext || 16-byte Poly1305 tag.
 	Function of Array of Int is seal(Array of Int is key, Array of Int is nonce, Array of Int is aad, Array of Int is plaintext){
-		local Array of Int is blk0: :chacha20Block(key: key, counter: 0, nonce: nonce);
+		local Array of Int is blk0: chacha20Block(key: key, counter: 0, nonce: nonce);
 		local Array of Int is otk: Array();
 		local Int is i: 0;
 		while({ i < 32 }, {
 			otk:add(item: blk0:get(index: i, default: 0));
 			i: i + 1;
 		});
-		local Array of Int is ct: :chacha20Xor(key: key, counter: 1, nonce: nonce, data: plaintext);
-		local Array of Int is macData: :buildPolyData(aad: aad, ct: ct);
-		local Array of Int is tag: :poly1305Mac(otk: otk, msg: macData);
+		local Array of Int is ct: chacha20Xor(key: key, counter: 1, nonce: nonce, data: plaintext);
+		local Array of Int is macData: buildPolyData(aad: aad, ct: ct);
+		local Array of Int is tag: poly1305Mac(otk: otk, msg: macData);
 		i: 0;
 		while({ i < 16 }, {
 			ct:add(item: tag:get(index: i, default: 0));
@@ -275,15 +275,15 @@ Class is ChaCha20Poly1305{
 			ct:add(item: ctWithTag:get(index: i, default: 0));
 			i: i + 1;
 		});
-		local Array of Int is blk0: :chacha20Block(key: key, counter: 0, nonce: nonce);
+		local Array of Int is blk0: chacha20Block(key: key, counter: 0, nonce: nonce);
 		local Array of Int is otk: Array();
 		i: 0;
 		while({ i < 32 }, {
 			otk:add(item: blk0:get(index: i, default: 0));
 			i: i + 1;
 		});
-		local Array of Int is macData: :buildPolyData(aad: aad, ct: ct);
-		local Array of Int is expectedTag: :poly1305Mac(otk: otk, msg: macData);
+		local Array of Int is macData: buildPolyData(aad: aad, ct: ct);
+		local Array of Int is expectedTag: poly1305Mac(otk: otk, msg: macData);
 		local Int is diff: 0;
 		i: 0;
 		while({ i < 16 }, {
@@ -295,6 +295,6 @@ Class is ChaCha20Poly1305{
 			return Array();
 		});
 		okOut:add(item: true);
-		return :chacha20Xor(key: key, counter: 1, nonce: nonce, data: ct);
+		return chacha20Xor(key: key, counter: 1, nonce: nonce, data: ct);
 	}
 }

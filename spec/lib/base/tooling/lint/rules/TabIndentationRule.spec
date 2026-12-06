@@ -34,7 +34,7 @@ Class of LintRule is TabIndentationRule{
 
 	replace Function of [LintFix] is collectFixes(String is source, ProgramNode is program, [LintIssue] is issues){
 		local [LintFix] is fixes: [];
-		local SourceMasker is masker: SourceMasker:init();
+		local SourceMasker is masker: SourceMasker();
 		local Int is lineNum: 0;
 		local Array of String is srcLines: source:lines();
 		srcLines:each(action: local Function(String is line){
@@ -65,7 +65,7 @@ Class of LintRule is TabIndentationRule{
 	}
 
 	replace Function is checkSource(String is source, [LintIssue] is issues){
-		local SourceMasker is masker: SourceMasker:init();
+		local SourceMasker is masker: SourceMasker();
 		local Int is lineNum: 0;
 		local Array of String is srcLines: source:lines();
 		srcLines:each(action: local Function(String is line){
@@ -80,7 +80,7 @@ Class of LintRule is TabIndentationRule{
 			local Int is spaces: rest:countLeading(search: ' ');
 			if({ spaces > 0 }, {
 				local String is msg: 'Space-based indentation detected (' . (spaces as String) . ' space(s)). Spec standard requires tabs.';
-				issues:push(item: LintIssue:init(line: lineNum, isWarning: true, message: msg));
+				issues:push(item: LintIssue(line: lineNum, isWarning: true, message: msg));
 			});
 		});
 	}

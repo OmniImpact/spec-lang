@@ -35,6 +35,6 @@ Class of ScrollView is ScrollView{
 			StitchBind:int(prop: stepPx, onUpdate: local Function(Int is v){ :stepPx: v; invalidate(); })
 		);
 		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
-		:setOnScroll(action: onScroll);
+		setOnScroll(action: onScroll);
 	}
 }

@@ -36,7 +36,7 @@ Class is AppConfig{
 
 	## Returns the full path to the configuration file.
 	Function of String is path(){
-		return :dir() . '/' . fileName;
+		return dir() . '/' . fileName;
 	}
 
 	## Reads raw text from [path], falling back to [legacyPaths] if empty.
@@ -64,8 +64,8 @@ Class is AppConfig{
 
 	## Loads and parses the JSON config object, returning an empty map if absent or invalid.
 	Function of Map of String to Any is loadMap(){
-		local String is raw: :loadText();
-		local Map of String to Any is obj: Map:init();
+		local String is raw: loadText();
+		local Map of String to Any is obj: Map();
 		if({ raw == '' }, { return obj; });
 		match(on: Json():parseMapResult(text: raw), when: [
 			Result:Ok: local Function(Map of String to Any is m){ obj: m; }
@@ -75,7 +75,7 @@ Class is AppConfig{
 
 	## Ensures the app config directory exists and writes [content] to [path].
 	Function is saveText(String is content){
-		local String is d: :dir();
+		local String is d: dir();
 		if({ !Dir():isDir(path: d) }, {
 			Dir():makeDirAll(path: d);
 		});
@@ -89,6 +89,6 @@ Class is AppConfig{
 
 	## Formats [obj] as indented JSON and saves it via [saveText].
 	Function is saveMap(Map of String to Any is obj){
-		:saveText(content: Json():format(value: obj, indent: 2) . "\n");
+		saveText(content: Json():format(value: obj, indent: 2) . "\n");
 	}
 }

@@ -34,10 +34,10 @@ Class of Node is TextStylesEditor{
 		:textStyles: textStyles;
 		:compactColorPicker: compactColorPicker;
 		:onChange: onChange;
-		:styleTabs: Array();
+		styleTabs: Array();
 
 		local Array of TextStyleSpec is specs: textStyles:all();
-		:swatch: TextStyleSwatch(spec: specs:get(index: 0));
+		swatch: TextStyleSwatch(spec: specs:get(index: 0));
 
 		local Array of String is names: Array();
 		local Array of NavRoute is routes: Array();
@@ -46,37 +46,37 @@ Class of Node is TextStylesEditor{
 			local TextStyleSpec is sp: specs:get(index: i);
 			names:add(item: sp:name);
 			routes:add(item: NavRoute(name: sp:name, builder: local Function of Node(){
-				return :buildStyleEditor(sp: sp);
+				return buildStyleEditor(sp: sp);
 			}));
 			i: i + 1;
 		});
 
-		:editorStack: NavStack(
+		editorStack: NavStack(
 			route: TextEmitter(initial: names:get(index: 0, default: 'Display')),
 			routes: routes
 		);
 
-		:styleList: SectionV(
+		styleList: SectionV(
 			segmented: true,
 			options: names,
 			selectedIndex: 0,
 			onSelect: local Function(Int is idx){
 				if({ idx >= 0 && idx < specs:length() }, {
-					:swatch:spec: specs:get(index: idx);
-					:editorStack:replaceRoute(name: names:get(index: idx, default: 'Display'));
+					swatch:spec: specs:get(index: idx);
+					editorStack:replaceRoute(name: names:get(index: idx, default: 'Display'));
 					:onChange();
 				});
 			}
 		);
 
 		local Column is leftCol: Column();
-		leftCol:addChild(child: :styleList);
+		leftCol:addChild(child: styleList);
 
-		:splitRow: Row(gapPt: 10.0, crossAlign: Align:STRETCH);
-		:splitRow:addChildFlex(child: leftCol, expand: false);
-		:splitRow:addChildFlex(child: :editorStack, expand: true);
-		:splitRow:addChildFlex(child: Center(child: :swatch), expand: false);
-		:addChild(child: :splitRow);
+		splitRow: Row(gapPt: 10.0, crossAlign: Align:STRETCH);
+		splitRow:addChildFlex(child: leftCol, expand: false);
+		splitRow:addChildFlex(child: editorStack, expand: true);
+		splitRow:addChildFlex(child: Center(child: swatch), expand: false);
+		addChild(child: splitRow);
 	}
 
 	local Function of Node is makeSwitchCtrl(Boolean is checked, Function is onUpdate){
@@ -84,7 +84,7 @@ Class of Node is TextStylesEditor{
 			checked: checked,
 			onChange: local Function(Boolean is next){
 				onUpdate(next);
-				:onChange();
+				onChange();
 			}
 		);
 	}
@@ -103,7 +103,7 @@ Class of Node is TextStylesEditor{
 			onChange: local Function(Float is v){
 				sp:sizePercent: v;
 				pctLbl:setText(next: ((v as Int) as String) . '%');
-				:onChange();
+				onChange();
 			}
 		);
 		local Row is pctCtrl: Row(
@@ -119,7 +119,7 @@ Class of Node is TextStylesEditor{
 			showAlpha: true,
 			onChange: local Function(Color is next){
 				sp:color: next;
-				:onChange();
+				onChange();
 			}
 		);
 		local Label is colorLbl: Label(text: 'Color:', wrap: true, maxWidthPt: 82.0);
@@ -132,7 +132,7 @@ Class of Node is TextStylesEditor{
 			showSwatch: false,
 			compactColorPicker: :compactColorPicker,
 			onChange: local Function(){
-				:onChange();
+				onChange();
 			}
 		);
 
@@ -144,7 +144,7 @@ Class of Node is TextStylesEditor{
 			]),
 			edge: TabEdge:TOP,
 			onTabChange: local Function(Int is _idx){
-				:onChange();
+				onChange();
 			}
 		);
 		tabs:setTabEnabled(idx: 1, enabled: sp:customFill && sp:customMaterial);
@@ -157,7 +157,7 @@ Class of Node is TextStylesEditor{
 				colorLbl:setVisible(next: sp:customFill && !next);
 				colDrop:setVisible(next: sp:customFill && !next);
 				tabs:setTabEnabled(idx: 1, enabled: sp:customFill && next);
-				:onChange();
+				onChange();
 			}
 		);
 		customMatLbl:setVisible(next: sp:customFill);
@@ -172,7 +172,7 @@ Class of Node is TextStylesEditor{
 				colorLbl:setVisible(next: next && !sp:customMaterial);
 				colDrop:setVisible(next: next && !sp:customMaterial);
 				tabs:setTabEnabled(idx: 1, enabled: next && sp:customMaterial);
-				:onChange();
+				onChange();
 			}
 		);
 
@@ -193,17 +193,17 @@ Class of Node is TextStylesEditor{
 			colDrop
 		]), columns: 2, colGapPt: 8.0, rowGapPt: 6.0, fitColumns: true));
 
-		:styleTabs:add(item: tabs);
+		styleTabs:add(item: tabs);
 		return tabs;
 	}
 
 	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
-		return :splitRow:measure(c: c);
+		return splitRow:measure(c: c);
 	}
 
 	## Arranges this node and its children inside [bounds].
 	replace Function is onArrange(Rect is bounds){
-		:splitRow:arrange(bounds: bounds);
+		splitRow:arrange(bounds: bounds);
 	}
 }

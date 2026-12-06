@@ -67,7 +67,7 @@ Class of Highlighter is CodeHighlighter{
 
 	## Executes paint line with [ctx], [theme], [x], [y], ....
 	replace Function is paintLine(DrawContext is ctx, SyntaxTheme is theme, Int is x, Int is y, String is lineStr, Int is fpx){
-		:paintCodeLine(
+		paintCodeLine(
 			ctx: ctx,
 			theme: theme,
 			x: x,

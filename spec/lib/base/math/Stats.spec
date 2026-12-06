@@ -29,7 +29,7 @@ Class is Stats{
 		if({ len == 0 }, {
 			return 0.0;
 		});
-		return toFloat(value: :sum(values: values)) / toFloat(value: len);
+		return toFloat(value: sum(values: values)) / toFloat(value: len);
 	}
 
 	## Returns the smallest integer in [values], or [default] when empty.
@@ -101,7 +101,7 @@ Class is Stats{
 		if({ len == 0 }, {
 			return 0.0;
 		});
-		local Float is mean: :average(values: values);
+		local Float is mean: average(values: values);
 		local Float is acc: 0.0;
 		local Int is i: 0;
 		while({ i < len }, {
@@ -114,7 +114,7 @@ Class is Stats{
 
 	## Returns the population standard deviation of [values] (`0.0` when empty).
 	Function of Float is stdDev(Array of Int is values){
-		return sqrt(value: :variance(values: values));
+		return sqrt(value: variance(values: values));
 	}
 
 	## Returns the SIMD-accelerated sum of all elements in [vec] (`0.0` when empty).
@@ -141,7 +141,7 @@ Class is Stats{
 
 	## Returns the SIMD-accelerated population standard deviation of [vec] (`0.0` when empty).
 	Function of Float is stdDev(Vector is vec){
-		return sqrt(value: :variance(vec: vec));
+		return sqrt(value: variance(vec: vec));
 	}
 
 }

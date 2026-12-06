@@ -27,151 +27,151 @@ Class is Task of T{
 
 	## Initializes a new [Task] instance.
 	replace Function is init(){
-		:stateAddr: Mem:alloc(bytes: 8);
-		Mem:storeI64(ptr: :stateAddr, byteOffset: 0, val: 0);
-		:mutex: Thread:mutexCreate();
-		:cond: Thread:condCreate();
-		:joined: false;
-		:errorAddr: 0;
-		:hasError: false;
-		:errorConsumed: false;
+		stateAddr: Mem:alloc(bytes: 8);
+		Mem:storeI64(ptr: stateAddr, byteOffset: 0, val: 0);
+		mutex: Thread:mutexCreate();
+		cond: Thread:condCreate();
+		joined: false;
+		errorAddr: 0;
+		hasError: false;
+		errorConsumed: false;
 	}
 
 	## Spawns [worker] on an OS thread and records its handle under `:mutex`.
 	Function is start(Function is worker){
-		Thread:mutexLock(handle: :mutex);
-		:handle: Thread:threadSpawn(task: worker);
-		if({ :handle == 0 }, {
-			:joined: true;
+		Thread:mutexLock(handle: mutex);
+		handle: Thread:threadSpawn(task: worker);
+		if({ handle == 0 }, {
+			joined: true;
 		});
-		Thread:mutexUnlock(handle: :mutex);
+		Thread:mutexUnlock(handle: mutex);
 	}
 
 	## Marks this task as running (`1`) if still pending (`0`).
 	Function is markRunning(){
-		Mem:atomicCasI64(addr: :stateAddr, expected: 0, desired: 1);
+		Mem:atomicCasI64(addr: stateAddr, expected: 0, desired: 1);
 	}
 
 	## Completes a void task and wakes all waiting threads.
 	Function is completeVoid(){
-		Thread:mutexLock(handle: :mutex);
-		Mem:atomicStoreI64(addr: :stateAddr, val: 2);
-		Thread:condBroadcast(cond: :cond);
-		Thread:mutexUnlock(handle: :mutex);
+		Thread:mutexLock(handle: mutex);
+		Mem:atomicStoreI64(addr: stateAddr, val: 2);
+		Thread:condBroadcast(cond: cond);
+		Thread:mutexUnlock(handle: mutex);
 	}
 
 	## Completes this task with [value] and wakes all waiting threads.
 	Function is complete(T is value){
-		Thread:mutexLock(handle: :mutex);
-		:resultVal: value;
-		Mem:atomicStoreI64(addr: :stateAddr, val: 2);
-		Thread:condBroadcast(cond: :cond);
-		Thread:mutexUnlock(handle: :mutex);
+		Thread:mutexLock(handle: mutex);
+		resultVal: value;
+		Mem:atomicStoreI64(addr: stateAddr, val: 2);
+		Thread:condBroadcast(cond: cond);
+		Thread:mutexUnlock(handle: mutex);
 	}
 
 	## Marks this task as failed with [err] and wakes all waiting threads.
 	Function is fail(Any is err){
-		:failAddr(errAddr: Mem:objToAddr(obj: err));
+		failAddr(errAddr: Mem:objToAddr(obj: err));
 	}
 
 	## Marks this task as failed with [errAddr] (retaining it) and wakes all waiting threads.
 	Function is failAddr(Int is errAddr){
-		Thread:mutexLock(handle: :mutex);
+		Thread:mutexLock(handle: mutex);
 		if({ errAddr != 0 }, {
 			Mem:retainAddr(objAddr: errAddr);
 		});
-		if({ :errorAddr != 0 }, {
-			Mem:releaseAddr(objAddr: :errorAddr);
+		if({ errorAddr != 0 }, {
+			Mem:releaseAddr(objAddr: errorAddr);
 		});
-		:errorAddr: errAddr;
-		:hasError: true;
-		Mem:atomicStoreI64(addr: :stateAddr, val: 3);
-		Thread:condBroadcast(cond: :cond);
-		Thread:mutexUnlock(handle: :mutex);
+		errorAddr: errAddr;
+		hasError: true;
+		Mem:atomicStoreI64(addr: stateAddr, val: 3);
+		Thread:condBroadcast(cond: cond);
+		Thread:mutexUnlock(handle: mutex);
 	}
 
 	## True when the task has completed (either normally or with an error).
 	Function of Boolean is isDone(){
-		if({ :stateAddr == 0 }, { return true; });
-		return Mem:atomicLoadI64(addr: :stateAddr) >= 2;
+		if({ stateAddr == 0 }, { return true; });
+		return Mem:atomicLoadI64(addr: stateAddr) >= 2;
 	}
 
 	## True when the task terminated with an unhandled error.
 	Function of Boolean is isFailed(){
-		if({ :stateAddr == 0 }, { return false; });
-		return Mem:atomicLoadI64(addr: :stateAddr) == 3;
+		if({ stateAddr == 0 }, { return false; });
+		return Mem:atomicLoadI64(addr: stateAddr) == 3;
 	}
 
 	## Returns the raw address of any captured error object from the worker thread.
 	Function of Int is getErrorAddr(){
-		return :errorAddr;
+		return errorAddr;
 	}
 
 	## Returns any captured error object from the worker thread.
 	Function of Any is getError(){
-		return Mem:addrToObj(addr: :errorAddr, default: SpecError:init(kind: '', description: ''));
+		return Mem:addrToObj(addr: errorAddr, default: SpecError(kind: '', description: ''));
 	}
 
 	## True when the task's error has already been consumed by `await()` or `joinAll()`.
 	Function of Boolean is isErrorConsumed(){
-		return :errorConsumed;
+		return errorConsumed;
 	}
 
 	## Marks the task's error as consumed.
 	Function is markErrorConsumed(){
-		:errorConsumed: true;
+		errorConsumed: true;
 	}
 
 	## Waits for the task to finish and joins the underlying OS thread once.
 	Function is joinOnly(){
-		if({ :stateAddr == 0 }, { return; });
-		Thread:mutexLock(handle: :mutex);
-		while({ Mem:atomicLoadI64(addr: :stateAddr) < 2 }, {
-			Thread:condWait(cond: :cond, mutex: :mutex);
+		if({ stateAddr == 0 }, { return; });
+		Thread:mutexLock(handle: mutex);
+		while({ Mem:atomicLoadI64(addr: stateAddr) < 2 }, {
+			Thread:condWait(cond: cond, mutex: mutex);
 		});
-		if({ !:joined }, {
-			:joined: true;
-			if({ :handle != 0 }, {
-				Thread:threadJoin(handle: :handle);
-				:handle: 0;
+		if({ !joined }, {
+			joined: true;
+			if({ handle != 0 }, {
+				Thread:threadJoin(handle: handle);
+				handle: 0;
 			});
 		});
-		Thread:mutexUnlock(handle: :mutex);
+		Thread:mutexUnlock(handle: mutex);
 	}
 
 	## Waits for the task to finish and returns its result [T] (or re-raises its captured error).
 	Function of T is await(){
-		:joinOnly();
-		if({ :hasError }, {
-			:errorConsumed: true;
-			Mem:raisePendingErrorAddr(addr: :errorAddr);
-			return :resultVal;
+		joinOnly();
+		if({ hasError }, {
+			errorConsumed: true;
+			Mem:raisePendingErrorAddr(addr: errorAddr);
+			return resultVal;
 		});
-		return :resultVal;
+		return resultVal;
 	}
 
 	## Destroys native/backing storage owned by this instance.
 	Function is destroy(){
-		if({ :stateAddr != 0 }, {
-			if({ !:joined && :handle != 0 }, {
-				Thread:threadJoin(handle: :handle);
-				:handle: 0;
-				:joined: true;
+		if({ stateAddr != 0 }, {
+			if({ !joined && handle != 0 }, {
+				Thread:threadJoin(handle: handle);
+				handle: 0;
+				joined: true;
 			});
-			if({ :hasError && :errorAddr != 0 }, {
-				Mem:releaseAddr(objAddr: :errorAddr);
-				:errorAddr: 0;
+			if({ hasError && errorAddr != 0 }, {
+				Mem:releaseAddr(objAddr: errorAddr);
+				errorAddr: 0;
 			});
-			if({ :cond != 0 }, {
-				Thread:condDestroy(handle: :cond);
-				:cond: 0;
+			if({ cond != 0 }, {
+				Thread:condDestroy(handle: cond);
+				cond: 0;
 			});
-			if({ :mutex != 0 }, {
-				Thread:mutexDestroy(handle: :mutex);
-				:mutex: 0;
+			if({ mutex != 0 }, {
+				Thread:mutexDestroy(handle: mutex);
+				mutex: 0;
 			});
-			Mem:free(ptr: :stateAddr);
-			:stateAddr: 0;
+			Mem:free(ptr: stateAddr);
+			stateAddr: 0;
 		});
 	}
 }

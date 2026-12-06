@@ -59,39 +59,39 @@ Class of Node is NumberInput{
 		:heightPt: heightPt;
 		:tooltip: tooltip;
 		:onChange: onChange;
-		:value: :clampVal(v: value);
+		:value: clampVal(v: value);
 	}
 
 	## Returns `true` if this node can accept keyboard focus.
 	replace Function of Boolean is canFocus(){ return true; }
 	## Returns `true` if this node currently holds keyboard focus.
-	replace Function of Boolean is isFocused(){ return :focused; }
+	replace Function of Boolean is isFocused(){ return focused; }
 
 	## Updates keyboard focus state to [next].
 	replace Function is setFocused(Boolean is next){
-		if({ !next && :editing }, { :commitEdit(); });
-		:focused: next;
+		if({ !next && editing }, { commitEdit(); });
+		focused: next;
 		if({ next }, {
-			:caret:resetBlink();
+			caret:resetBlink();
 		}, {
-			:caret:clearFocus();
+			caret:clearFocus();
 		});
-		:caretVisible: :caret:visibleBlink;
+		caretVisible: caret:visibleBlink;
 	}
 
 	local Function of Float is clampVal(Float is v){
-		if({ v < :minVal }, { return :minVal; });
-		if({ v > :maxVal }, { return :maxVal; });
+		if({ v < minVal }, { return minVal; });
+		if({ v > maxVal }, { return maxVal; });
 		return v;
 	}
 
 	## Sets value using [next].
 	Function is setValue(Float is next){
-		local Float is c: :clampVal(v: next);
-		:editing: false;
-		if({ c != :value }, {
-			:value: c;
-			:onChange(:value);
+		local Float is c: clampVal(v: next);
+		editing: false;
+		if({ c != value }, {
+			value: c;
+			onChange(value);
 		});
 	}
 
@@ -101,33 +101,33 @@ Class of Node is NumberInput{
 	}
 
 	local Function of String is formatValue(Float is v){
-		if({ :decimals <= 0 }, {
-			local Int is iv: :roundFloat(v: v);
-			return (iv as String) . :suffix;
+		if({ decimals <= 0 }, {
+			local Int is iv: roundFloat(v: v);
+			return (iv as String) . suffix;
 		});
 		local Float is mult: 1.0;
 		local Int is d: 0;
-		while({ d < :decimals }, {
+		while({ d < decimals }, {
 			mult: mult * 10.0;
 			d: d + 1;
 		});
-		local Int is scaled: :roundFloat(v: v * mult);
+		local Int is scaled: roundFloat(v: v * mult);
 		local Boolean is neg: scaled < 0;
 		if({ neg }, { scaled: 0 - scaled; });
-		local Int is imult: :roundFloat(v: mult);
+		local Int is imult: roundFloat(v: mult);
 		local Int is whole: scaled / imult;
 		local Int is frac: scaled - whole * imult;
 		local String is fracStr: frac as String;
-		while({ fracStr:length() < :decimals }, {
+		while({ fracStr:length() < decimals }, {
 			fracStr: '0' . fracStr;
 		});
 		local String is sign: if({ neg && (whole > 0 || frac > 0) }, { '-' }, { '' });
-		return sign . (whole as String) . '.' . fracStr . :suffix;
+		return sign . (whole as String) . '.' . fracStr . suffix;
 	}
 
 	local Function of Float is parseBuffer(String is s){
 		local Int is n: s:runeCount();
-		if({ n == 0 }, { return :value; });
+		if({ n == 0 }, { return value; });
 		local Int is i: 0;
 		local Boolean is neg: false;
 		if({ s:codePointAtRune(runeIndex: 0) == 45 }, {
@@ -157,46 +157,46 @@ Class of Node is NumberInput{
 			});
 			i: i + 1;
 		});
-		if({ !seenDigit }, { return :value; });
+		if({ !seenDigit }, { return value; });
 		local Float is res: intPart + fracPart;
 		if({ neg }, { res: 0.0 - res; });
-		return :clampVal(v: res);
+		return clampVal(v: res);
 	}
 
 	local Function is commitEdit(){
-		if({ !:editing }, { return; });
-		local Float is next: :parseBuffer(s: :editBuffer);
-		:editing: false;
-		:allSelected: false;
-		if({ next != :value }, {
-			:value: next;
-			:onChange(:value);
+		if({ !editing }, { return; });
+		local Float is next: parseBuffer(s: editBuffer);
+		editing: false;
+		allSelected: false;
+		if({ next != value }, {
+			value: next;
+			onChange(value);
 		});
 	}
 
 	local Function is stepBy(Float is delta){
-		if({ :editing }, { :commitEdit(); });
-		:setValue(next: :value + delta);
+		if({ editing }, { commitEdit(); });
+		setValue(next: value + delta);
 	}
 
 	## Advances active animations to [nowMs], returning `true` while still animating.
 	replace Function of Boolean is stepAnimations(Int is nowMs){
-		local Boolean is baseActive: :anim:step(nowMs: nowMs);
-		local Boolean is blinkActive: :caret:stepBlink(nowMs: nowMs, active: :focused && :editing);
-		:caretVisible: :caret:visibleBlink;
+		local Boolean is baseActive: anim:step(nowMs: nowMs);
+		local Boolean is blinkActive: caret:stepBlink(nowMs: nowMs, active: focused && editing);
+		caretVisible: caret:visibleBlink;
 		return baseActive || blinkActive;
 	}
 
 	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
-		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
-		local Int is ph: :px(pt: :activeTheme:sizes:baseTextPt * uiSf);
-		local Int is h: if({ :heightPt > 0.0 }, {
-			:px(pt: :heightPt * uiSf)
+		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
+		local Int is ph: px(pt: activeTheme:sizes:baseTextPt * uiSf);
+		local Int is h: if({ heightPt > 0.0 }, {
+			px(pt: heightPt * uiSf)
 		}, {
-			DrawContext:measureHeight(pixelHeight: ph) + :px(pt: :activeTheme:sizes:controlPaddingPt * 2.0 * uiSf)
+			DrawContext:measureHeight(pixelHeight: ph) + px(pt: activeTheme:sizes:controlPaddingPt * 2.0 * uiSf)
 		});
-		local Int is w: :px(pt: :minWidthPt * uiSf);
+		local Int is w: px(pt: minWidthPt * uiSf);
 		return Size(width: c:clampW(w: w), height: c:clampH(h: h));
 	}
 
@@ -204,27 +204,27 @@ Class of Node is NumberInput{
 	replace Function is onArrange(Rect is bounds){
 		local Int is btnW: bounds:height;
 		if({ btnW * 2 >= bounds:width }, { btnW: bounds:width / 3; });
-		:minusRect: Rect(x: bounds:x, y: bounds:y, width: btnW, height: bounds:height);
-		:plusRect: Rect(x: bounds:x + bounds:width - btnW, y: bounds:y, width: btnW, height: bounds:height);
+		minusRect: Rect(x: bounds:x, y: bounds:y, width: btnW, height: bounds:height);
+		plusRect: Rect(x: bounds:x + bounds:width - btnW, y: bounds:y, width: btnW, height: bounds:height);
 	}
 
 	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
-		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
-		local Float is sf: :activeScale:factor * uiSf;
-		local EffectConfig is fx: :blendInteractiveEffect(effects: :activeTheme:effects, active: :focused);
-		:activeTheme:button:render(ctx: ctx, x: :bounds:x, y: :bounds:y, w: :bounds:width, h: :bounds:height, scaleFactor: sf, effect: fx);
+		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
+		local Float is sf: activeScale:factor * uiSf;
+		local EffectConfig is fx: blendInteractiveEffect(effects: activeTheme:effects, active: focused);
+		activeTheme:button:render(ctx: ctx, x: bounds:x, y: bounds:y, w: bounds:width, h: bounds:height, scaleFactor: sf, effect: fx);
 
-		local MaterialEdge is ed: :activeTheme:button:resolvedEdge();
+		local MaterialEdge is ed: activeTheme:button:resolvedEdge();
 		local Int is btnPx: if({ ed:style != StrokeStyle:NONE && ed:thicknessPt > 0.0 }, {
-			local Int is t: :px(pt: ed:thicknessPt * uiSf);
+			local Int is t: px(pt: ed:thicknessPt * uiSf);
 			if({ t < 1 }, { 1 }, { t })
 		}, { 0 });
-		local Int is bw: :minusRect:width;
-		local Int is ch: :bounds:height - (btnPx * 2);
+		local Int is bw: minusRect:width;
+		local Int is ch: bounds:height - (btnPx * 2);
 
-		local Int is centerX: :bounds:x + bw + 1;
-		local Int is centerW: :bounds:width - (bw * 2) - 2;
+		local Int is centerX: bounds:x + bw + 1;
+		local Int is centerW: bounds:width - (bw * 2) - 2;
 		if({ centerW > 0 && ch > 0 }, {
 			local Material is numFill: Material(
 				name: 'numCenterFill',
@@ -232,48 +232,48 @@ Class of Node is NumberInput{
 				edge: MaterialEdge(style: StrokeStyle:NONE, thicknessPt: 0.0),
 				layer: MaterialLayer()
 			);
-			if({ :activeTheme:surface:hasAnchor() }, { numFill:setAnchor(anchor: :activeTheme:surface:anchorMaterial()); });
-			numFill:render(ctx: ctx, x: centerX, y: :bounds:y + btnPx, w: centerW, h: ch, scaleFactor: sf, useCache: false);
+			if({ activeTheme:surface:hasAnchor() }, { numFill:setAnchor(anchor: activeTheme:surface:anchorMaterial()); });
+			numFill:render(ctx: ctx, x: centerX, y: bounds:y + btnPx, w: centerW, h: ch, scaleFactor: sf, useCache: false);
 		});
 
-		if({ :hoverZone == 1 && ch > 0 && bw > btnPx }, {
-			:activeTheme:button:render(ctx: ctx, x: :bounds:x + btnPx, y: :bounds:y + btnPx, w: bw - btnPx, h: ch, scaleFactor: sf, effect: :activeTheme:effects:hover);
+		if({ hoverZone == 1 && ch > 0 && bw > btnPx }, {
+			activeTheme:button:render(ctx: ctx, x: bounds:x + btnPx, y: bounds:y + btnPx, w: bw - btnPx, h: ch, scaleFactor: sf, effect: activeTheme:effects:hover);
 		});
-		if({ :hoverZone == 3 && ch > 0 && bw > btnPx }, {
-			:activeTheme:button:render(ctx: ctx, x: :plusRect:x, y: :bounds:y + btnPx, w: bw - btnPx, h: ch, scaleFactor: sf, effect: :activeTheme:effects:hover);
+		if({ hoverZone == 3 && ch > 0 && bw > btnPx }, {
+			activeTheme:button:render(ctx: ctx, x: plusRect:x, y: bounds:y + btnPx, w: bw - btnPx, h: ch, scaleFactor: sf, effect: activeTheme:effects:hover);
 		});
 
-		local Int is ph: :px(pt: :activeTheme:sizes:baseTextPt * uiSf);
+		local Int is ph: px(pt: activeTheme:sizes:baseTextPt * uiSf);
 		local Int is th: DrawContext:measureHeight(pixelHeight: ph);
-		local Int is fg: :activeTheme:foreground:background:fill:baseColorA():toArgb();
-		local Int is muted: :activeTheme:foreground:edge:color:toArgb();
+		local Int is fg: activeTheme:foreground:background:fill:baseColorA():toArgb();
+		local Int is muted: activeTheme:foreground:edge:color:toArgb();
 
 		local Int is mw: DrawContext:measureWidth(text: '-', pixelHeight: ph);
 		local Int is pw: DrawContext:measureWidth(text: '+', pixelHeight: ph);
-		ctx:drawText(x: :minusRect:x + ((:minusRect:width - mw) / 2), y: :minusRect:y + ((:minusRect:height - th) / 2), text: '-', color: if({ :value <= :minVal }, { muted }, { fg }), pixelHeight: ph);
-		ctx:drawText(x: :plusRect:x + ((:plusRect:width - pw) / 2), y: :plusRect:y + ((:plusRect:height - th) / 2), text: '+', color: if({ :value >= :maxVal }, { muted }, { fg }), pixelHeight: ph);
+		ctx:drawText(x: minusRect:x + ((minusRect:width - mw) / 2), y: minusRect:y + ((minusRect:height - th) / 2), text: '-', color: if({ value <= minVal }, { muted }, { fg }), pixelHeight: ph);
+		ctx:drawText(x: plusRect:x + ((plusRect:width - pw) / 2), y: plusRect:y + ((plusRect:height - th) / 2), text: '+', color: if({ value >= maxVal }, { muted }, { fg }), pixelHeight: ph);
 
 		if({ ch > 0 }, {
 			local Int is divCol: ed:color:toArgb();
-			ctx:fillRect(x: :bounds:x + bw, y: :bounds:y + btnPx, w: 1, h: ch, color: divCol);
-			ctx:fillRect(x: :plusRect:x - 1, y: :bounds:y + btnPx, w: 1, h: ch, color: divCol);
+			ctx:fillRect(x: bounds:x + bw, y: bounds:y + btnPx, w: 1, h: ch, color: divCol);
+			ctx:fillRect(x: plusRect:x - 1, y: bounds:y + btnPx, w: 1, h: ch, color: divCol);
 		});
 
 		if({ centerW > 0 }, {
-			local String is txt: if({ :editing }, { :editBuffer }, { :formatValue(v: :value) });
+			local String is txt: if({ editing }, { editBuffer }, { formatValue(v: value) });
 			local Int is tw: DrawContext:measureWidth(text: txt, pixelHeight: ph, mono: true);
-			ctx:setClip(x: centerX, y: :bounds:y, w: centerW, h: :bounds:height);
+			ctx:setClip(x: centerX, y: bounds:y, w: centerW, h: bounds:height);
 			local Int is tx: centerX + ((centerW - tw) / 2);
 			if({ tx < centerX + 4 }, { tx: centerX + 4; });
-			local Int is ty: :bounds:y + ((:bounds:height - th) / 2);
-			if({ :focused && :editing && :allSelected && tw > 0 }, {
-				:activeTheme:highlight:render(ctx: ctx, x: tx, y: ty, w: tw, h: th, scaleFactor: sf);
+			local Int is ty: bounds:y + ((bounds:height - th) / 2);
+			if({ focused && editing && allSelected && tw > 0 }, {
+				activeTheme:highlight:render(ctx: ctx, x: tx, y: ty, w: tw, h: th, scaleFactor: sf);
 			});
 			ctx:drawText(x: tx, y: ty, text: txt, color: fg, pixelHeight: ph, mono: true);
-			if({ :focused && :editing }, {
+			if({ focused && editing }, {
 				local Int is cx: tx + tw + 1;
 				if({ cx >= centerX && cx < centerX + centerW }, {
-					:caret:paintAt(ctx: ctx, x: cx, y: ty - 1, h: th + 2, theme: :activeTheme, scaleFactor: sf);
+					caret:paintAt(ctx: ctx, x: cx, y: ty - 1, h: th + 2, theme: activeTheme, scaleFactor: sf);
 				});
 			});
 			ctx:clearClip();
@@ -284,60 +284,60 @@ Class of Node is NumberInput{
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 		if({ pe:kind == 1 }, {
-			local Boolean is inside: :containsPoint(x: pe:x, y: pe:y);
-			if({ inside != :hovered }, {
-				:hovered: inside;
-				:anim:hoverT:animateTo(target: if({ inside }, { 1.0 }, { 0.0 }), durationMs: 100);
+			local Boolean is inside: containsPoint(x: pe:x, y: pe:y);
+			if({ inside != hovered }, {
+				hovered: inside;
+				anim:hoverT:animateTo(target: if({ inside }, { 1.0 }, { 0.0 }), durationMs: 100);
 			});
-			:hoverZone: if({ !inside }, { 0 }, {
-				if({ :minusRect:contains(px: pe:x, py: pe:y) }, { 1 }, {
-					if({ :plusRect:contains(px: pe:x, py: pe:y) }, { 3 }, { 2 })
+			hoverZone: if({ !inside }, { 0 }, {
+				if({ minusRect:contains(px: pe:x, py: pe:y) }, { 1 }, {
+					if({ plusRect:contains(px: pe:x, py: pe:y) }, { 3 }, { 2 })
 				})
 			});
 			return false;
 		});
 
-		if({ pe:kind == 3 && :hovered }, {
-			if({ pe:delta > 0 }, { :stepBy(delta: :step); }, {
-				if({ pe:delta < 0 }, { :stepBy(delta: 0.0 - :step); });
+		if({ pe:kind == 3 && hovered }, {
+			if({ pe:delta > 0 }, { stepBy(delta: step); }, {
+				if({ pe:delta < 0 }, { stepBy(delta: 0.0 - step); });
 			});
 			return true;
 		});
 
 		if({ pe:kind == 2 && pe:isLeftButton() && !pe:pressed }, {
-			if({ !:containsPoint(x: pe:x, y: pe:y) }, {
-				:setFocused(next: false);
+			if({ !containsPoint(x: pe:x, y: pe:y) }, {
+				setFocused(next: false);
 				return false;
 			});
-			:focused: true;
-			if({ :minusRect:contains(px: pe:x, py: pe:y) }, {
-				:stepBy(delta: 0.0 - :step);
+			focused: true;
+			if({ minusRect:contains(px: pe:x, py: pe:y) }, {
+				stepBy(delta: 0.0 - step);
 				return true;
 			});
-			if({ :plusRect:contains(px: pe:x, py: pe:y) }, {
-				:stepBy(delta: :step);
+			if({ plusRect:contains(px: pe:x, py: pe:y) }, {
+				stepBy(delta: step);
 				return true;
 			});
-			local Int is nowMs: :clock:monotonicMs();
-			if({ :lastClickMs > 0 && (nowMs - :lastClickMs) <= 450 }, {
-				:clickStreak: :clickStreak + 1;
-				if({ :clickStreak > 3 }, { :clickStreak: 1; });
+			local Int is nowMs: clock:monotonicMs();
+			if({ lastClickMs > 0 && (nowMs - lastClickMs) <= 450 }, {
+				clickStreak: clickStreak + 1;
+				if({ clickStreak > 3 }, { clickStreak: 1; });
 			}, {
-				:clickStreak: 1;
+				clickStreak: 1;
 			});
-			:lastClickMs: nowMs;
-			if({ !:editing }, {
-				:editing: true;
-				local Int is iv: :roundFloat(v: :value);
-				:editBuffer: if({ :decimals <= 0 }, { iv as String }, { :formatValue(v: :value) });
+			lastClickMs: nowMs;
+			if({ !editing }, {
+				editing: true;
+				local Int is iv: roundFloat(v: value);
+				editBuffer: if({ decimals <= 0 }, { iv as String }, { formatValue(v: value) });
 			});
-			:allSelected: :clickStreak >= 2;
-			:caret:resetBlink();
-			:caretVisible: :caret:visibleBlink;
+			allSelected: clickStreak >= 2;
+			caret:resetBlink();
+			caretVisible: caret:visibleBlink;
 			return true;
 		});
 
-		if({ !:focused }, { return false; });
+		if({ !focused }, { return false; });
 
 		if({ pe:kind == 5 && pe:codepoint >= 32 }, {
 			if({ KeyMod:hasCtrl(mods: pe:mods) || KeyMod:hasAlt(mods: pe:mods) }, { return false; });
@@ -345,19 +345,19 @@ Class of Node is NumberInput{
 			local Boolean is ok: (cp >= 48 && cp <= 57) || cp == 46 || cp == 45;
 			if({ ok }, {
 				local String is ch: '':fromCharCode(code: cp);
-				if({ !:editing }, {
-					:editing: true;
-					:editBuffer: ch;
+				if({ !editing }, {
+					editing: true;
+					editBuffer: ch;
 				}, {
-					if({ :allSelected }, {
-						:editBuffer: ch;
-						:allSelected: false;
+					if({ allSelected }, {
+						editBuffer: ch;
+						allSelected: false;
 					}, {
-						:editBuffer: :editBuffer . ch;
+						editBuffer: editBuffer . ch;
 					});
 				});
-				:caret:resetBlink();
-				:caretVisible: :caret:visibleBlink;
+				caret:resetBlink();
+				caretVisible: caret:visibleBlink;
 			});
 			return true;
 		});
@@ -365,62 +365,62 @@ Class of Node is NumberInput{
 		if({ pe:kind == 4 && pe:pressed }, {
 			if({ KeyMod:hasCtrl(mods: pe:mods) }, {
 				if({ pe:key == 97 || pe:key == 65 || pe:key == 1 }, {
-					if({ !:editing }, { :editing: true; :editBuffer: :formatValue(v: :value); });
-					:allSelected: true;
-					:caret:resetBlink();
-					:caretVisible: :caret:visibleBlink;
+					if({ !editing }, { editing: true; editBuffer: formatValue(v: value); });
+					allSelected: true;
+					caret:resetBlink();
+					caretVisible: caret:visibleBlink;
 					return true;
 				});
 				if({ pe:key == 99 || pe:key == 67 || pe:key == 3 }, {
-					local String is txt: if({ :editing }, { :editBuffer }, { :formatValue(v: :value) });
+					local String is txt: if({ editing }, { editBuffer }, { formatValue(v: value) });
 					if({ txt != '' }, { TextEditUtil:shared:writeClipboard(text: txt); });
 					return true;
 				});
 				if({ pe:key == 120 || pe:key == 88 || pe:key == 24 }, {
-					local String is txt: if({ :editing }, { :editBuffer }, { :formatValue(v: :value) });
+					local String is txt: if({ editing }, { editBuffer }, { formatValue(v: value) });
 					if({ txt != '' }, { TextEditUtil:shared:writeClipboard(text: txt); });
-					:editing: true;
-					:editBuffer: '';
-					:allSelected: false;
+					editing: true;
+					editBuffer: '';
+					allSelected: false;
 					return true;
 				});
 				if({ pe:key == 118 || pe:key == 86 || pe:key == 22 }, {
 					local String is clip: TextEditUtil:shared:readClipboard();
 					if({ clip != '' }, {
-						if({ !:editing || :allSelected }, { :editing: true; :editBuffer: clip; }, { :editBuffer: :editBuffer . clip; });
-						:allSelected: false;
+						if({ !editing || allSelected }, { editing: true; editBuffer: clip; }, { editBuffer: editBuffer . clip; });
+						allSelected: false;
 					});
 					return true;
 				});
 				return false;
 			});
 			if({ pe:key == KeyCode:UP || pe:key == KeyCode:RIGHT }, {
-				:stepBy(delta: :step);
+				stepBy(delta: step);
 				return true;
 			});
 			if({ pe:key == KeyCode:DOWN || pe:key == KeyCode:LEFT }, {
-				:stepBy(delta: 0.0 - :step);
+				stepBy(delta: 0.0 - step);
 				return true;
 			});
 			if({ KeyCode:isEnter(key: pe:key) }, {
-				:commitEdit();
+				commitEdit();
 				return true;
 			});
 			if({ pe:key == KeyCode:ESC || pe:key == KeyCode:TAB }, {
-				:editing: false;
-				:allSelected: false;
+				editing: false;
+				allSelected: false;
 				return true;
 			});
-			if({ (pe:key == KeyCode:BACKSPACE || pe:key == KeyCode:DELETE) && :editing }, {
-				if({ :allSelected }, {
-					:editBuffer: '';
-					:allSelected: false;
+			if({ (pe:key == KeyCode:BACKSPACE || pe:key == KeyCode:DELETE) && editing }, {
+				if({ allSelected }, {
+					editBuffer: '';
+					allSelected: false;
 				}, {
-					local Int is n: :editBuffer:length();
-					if({ n > 0 }, { :editBuffer: :editBuffer:substring(start: 0, end: n - 1); });
+					local Int is n: editBuffer:length();
+					if({ n > 0 }, { editBuffer: editBuffer:substring(start: 0, end: n - 1); });
 				});
-				:caret:resetBlink();
-				:caretVisible: :caret:visibleBlink;
+				caret:resetBlink();
+				caretVisible: caret:visibleBlink;
 				return true;
 			});
 		});

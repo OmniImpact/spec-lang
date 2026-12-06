@@ -9,23 +9,23 @@ Class is JsonNumber{
 
 	## Initializes a new [JsonNumber] instance with [rawText], [isFloating].
 	replace Function is init(String is rawText, Boolean is isFloating){
-		:raw: rawText;
-		:isFloat: isFloating;
+		raw: rawText;
+		isFloat: isFloating;
 	}
 
 	## Returns a string representation of this [JsonNumber].
 	replace Function of String is toString(){
-		return :raw;
+		return raw;
 	}
 
 	## Computes/returns to int (`Int`) from [default].
 	Function of Int is toInt(Int is default: 0){
-		return :raw:parseInt(base: 10, default: default);
+		return raw:parseInt(base: 10, default: default);
 	}
 
 	## Computes/returns to float (`Float`) from [default].
 	Function of Float is toFloat(Float is default: 0.0){
-		local String is text: :raw;
+		local String is text: raw;
 		local Int is len: text:length();
 		if({ len == 0 }, {
 			return default;
@@ -84,6 +84,6 @@ Class is JsonNumber{
 
 	## Returns `true` when is floating.
 	Function of Boolean is isFloating(){
-		return :isFloat;
+		return isFloat;
 	}
 }

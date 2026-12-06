@@ -15,7 +15,7 @@ Class is Xml{
 	local Boolean is htmlMode: false;
 
 	local Function is fail(String is msg){
-		:raiseError(error: SpecError:init(kind: XmlError:SYNTAX_ERROR, description: msg));
+		raiseError(error: SpecError(kind: XmlError:SYNTAX_ERROR, description: msg));
 	}
 
 	local Function of Boolean is isSpace(String is ch){
@@ -318,9 +318,9 @@ Class is Xml{
 	}
 
 	local Function of XmlNode is parseInternal(String is input, Boolean is isHtml){
-		:pos: 0;
-		:len: input:length();
-		:htmlMode: isHtml;
+		pos: 0;
+		len: input:length();
+		htmlMode: isHtml;
 		skipMisc(src: input);
 		if({ pos >= len }, {
 			if({ !isHtml }, { fail(msg: 'Empty XML input'); });
@@ -369,10 +369,10 @@ Class is Xml{
 
 	## Parses strict XML [input], returning `Result:Ok(XmlNode)` or `Result:Err(SpecError of XmlError)`.
 	Function of Result of XmlNode to XmlError is parse(String is input){
-		local SpecError of XmlError is failErr: SpecError:init(kind: XmlError:SYNTAX_ERROR, description: '');
+		local SpecError of XmlError is failErr: SpecError(kind: XmlError:SYNTAX_ERROR, description: '');
 		local XmlNode is root: try(
 			body: local Function of XmlNode(){
-				return :parseInternal(input: input, isHtml: false);
+				return parseInternal(input: input, isHtml: false);
 			},
 			guard: local Function of XmlNode(SpecError of XmlError is err){
 				failErr: err;
@@ -390,7 +390,7 @@ Class is Xml{
 	## Parses strict XML [input], returning an empty [XmlNode] on syntax error.
 	Function of XmlNode is parseOrEmpty(String is input){
 		return try({
-			:parseInternal(input: input, isHtml: false)
+			parseInternal(input: input, isHtml: false)
 		}, guard: local Function of XmlNode(SpecError is _err){
 			XmlNode()
 		});

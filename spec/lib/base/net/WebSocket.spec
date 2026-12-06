@@ -20,9 +20,9 @@ Class is WebSocket{
 
 	## Initializes a new [WebSocket] instance.
 	replace Function is init(){
-		:sock: Socket:init();
-		:isClient: true;
-		:open: false;
+		sock: Socket:init();
+		isClient: true;
+		open: false;
 	}
 
 	## Computes the RFC 6455 `Sec-WebSocket-Accept` header value for [clientKey].
@@ -34,9 +34,9 @@ Class is WebSocket{
 	## Connects as a WebSocket client to `ws://[host]:[port][path]`.
 	Function of Boolean is connect(String is host, Int is port: 80, String is path: '/', Int is timeoutMs: 10000){
 		local Boolean is err: false;
-		:sock: Socket:init():connect(host: host, port: port, timeoutMs: timeoutMs, onError: local Function(SpecError of NetError is _e){ err: true; });
-		if({ err || !:sock:isOpen() }, { return false; });
-		:sock:setTimeout(timeoutMs: timeoutMs);
+		sock: Socket():connect(host: host, port: port, timeoutMs: timeoutMs, onError: local Function(SpecError of NetError is _e){ err: true; });
+		if({ err || !sock:isOpen() }, { return false; });
+		sock:setTimeout(timeoutMs: timeoutMs);
 		local String is wsKey: 'dGhlIHNhbXBsZSBub25jZQ==';
 		local String is req: 'GET ' . path . " HTTP/1.1\r\n"
 			. 'Host: ' . host . ':' . (port as String) . "\r\n"
@@ -44,51 +44,51 @@ Class is WebSocket{
 			. "Connection: Upgrade\r\n"
 			. 'Sec-WebSocket-Key: ' . wsKey . "\r\n"
 			. "Sec-WebSocket-Version: 13\r\n\r\n";
-		:sock:sendString(text: req, onError: local Function(SpecError of NetError is _e){ err: true; });
-		if({ err }, { :sock:close(); return false; });
+		sock:sendString(text: req, onError: local Function(SpecError of NetError is _e){ err: true; });
+		if({ err }, { sock:close(); return false; });
 
-		local String is resp: :sock:receiveString(maxBytes: 4096, onError: local Function(SpecError of NetError is _e){ err: true; });
-		local String is expectedAccept: :computeAcceptKey(clientKey: wsKey);
+		local String is resp: sock:receiveString(maxBytes: 4096, onError: local Function(SpecError of NetError is _e){ err: true; });
+		local String is expectedAccept: computeAcceptKey(clientKey: wsKey);
 		if({ err || !resp:contains(needle: '101') || !resp:contains(needle: expectedAccept) }, {
-			:sock:close();
+			sock:close();
 			return false;
 		});
-		:isClient: true;
-		:open: true;
+		isClient: true;
+		open: true;
 		return true;
 	}
 
 	## Accepts an incoming TCP [clientSocket] and performs the RFC 6455 server upgrade handshake.
 	Function of Boolean is acceptHandshake(Socket is clientSocket, Int is timeoutMs: 10000){
-		:sock: clientSocket;
-		:sock:setTimeout(timeoutMs: timeoutMs);
+		sock: clientSocket;
+		sock:setTimeout(timeoutMs: timeoutMs);
 		local Boolean is err: false;
-		local String is req: :sock:receiveString(maxBytes: 4096, onError: local Function(SpecError of NetError is _e){ err: true; });
-		if({ err || req:byteLength() == 0 }, { :sock:close(); return false; });
+		local String is req: sock:receiveString(maxBytes: 4096, onError: local Function(SpecError of NetError is _e){ err: true; });
+		if({ err || req:byteLength() == 0 }, { sock:close(); return false; });
 		local String is low: req:toLower();
 		local Int is kIdx: low:indexOf(search: 'sec-websocket-key:', default: -1);
-		if({ kIdx < 0 }, { :sock:close(); return false; });
+		if({ kIdx < 0 }, { sock:close(); return false; });
 		local Int is vStart: kIdx + 18;
 		local Int is vEnd: req:indexOfFrom(search: "\r\n", from: vStart, default: req:length());
 		local String is clientKey: req:substring(start: vStart, end: vEnd):trim();
-		local String is acceptVal: :computeAcceptKey(clientKey: clientKey);
+		local String is acceptVal: computeAcceptKey(clientKey: clientKey);
 		local String is resp: "HTTP/1.1 101 Switching Protocols\r\n"
 			. "Upgrade: websocket\r\n"
 			. "Connection: Upgrade\r\n"
 			. 'Sec-WebSocket-Accept: ' . acceptVal . "\r\n\r\n";
-		:sock:sendString(text: resp, onError: local Function(SpecError of NetError is _e){ err: true; });
-		if({ err }, { :sock:close(); return false; });
-		:isClient: false;
-		:open: true;
+		sock:sendString(text: resp, onError: local Function(SpecError of NetError is _e){ err: true; });
+		if({ err }, { sock:close(); return false; });
+		isClient: false;
+		open: true;
 		return true;
 	}
 
 	local Function of Boolean is sendFrame(Int is opcode, Array of Int is payload){
-		if({ !:open }, { return false; });
+		if({ !open }, { return false; });
 		local [Byte] is frame;
 		frame:push((128 | (opcode & 15)) as Byte);
 		local Int is pLen: payload:length();
-		local Int is maskBit: if({ :isClient }, { 128 }, { 0 });
+		local Int is maskBit: if({ isClient }, { 128 }, { 0 });
 		if({ pLen <= 125 }, {
 			frame:push((maskBit | pLen) as Byte);
 		}, {
@@ -105,7 +105,7 @@ Class is WebSocket{
 				});
 			});
 		});
-		if({ :isClient }, {
+		if({ isClient }, {
 			local Array of Int is mask: Array([55, 250, 33, 61]);
 			local Int is mi: 0;
 			while({ mi < 4 }, { frame:push((mask:get(index: mi, default: 0) & 255) as Byte); mi: mi + 1; });
@@ -123,7 +123,7 @@ Class is WebSocket{
 			});
 		});
 		local Boolean is err: false;
-		local Int is sent: :sock:send(data: frame, onError: local Function(SpecError of NetError is _e){ err: true; });
+		local Int is sent: sock:send(data: frame, onError: local Function(SpecError of NetError is _e){ err: true; });
 		return !err && sent >= 0;
 	}
 
@@ -135,28 +135,28 @@ Class is WebSocket{
 			payload:add(item: text:byteAt(index: i, default: 0));
 			i: i + 1;
 		});
-		return :sendFrame(opcode: 1, payload: payload);
+		return sendFrame(opcode: 1, payload: payload);
 	}
 
 	## Receives one WebSocket text/binary frame as a String (returns '' on close/EOF).
 	Function of String is receiveText(){
-		if({ !:open }, { return ''; });
+		if({ !open }, { return ''; });
 		local Boolean is err: false;
-		local List of Byte is hdr: :sock:receive(maxBytes: 2, onError: local Function(SpecError of NetError is _e){ err: true; });
-		if({ err || hdr:length() < 2 }, { :open: false; return ''; });
+		local List of Byte is hdr: sock:receive(maxBytes: 2, onError: local Function(SpecError of NetError is _e){ err: true; });
+		if({ err || hdr:length() < 2 }, { open: false; return ''; });
 		local Int is b0: hdr:get(0, 0 as Byte) as Int;
 		local Int is b1: hdr:get(1, 0 as Byte) as Int;
 		local Int is opcode: b0 & 15;
 		local Boolean is masked: (b1 & 128) != 0;
 		local Int is pLen: b1 & 127;
 		if({ pLen == 126 }, {
-			local List of Byte is ext2: :sock:receive(maxBytes: 2, onError: local Function(SpecError of NetError is _e){ err: true; });
-			if({ err || ext2:length() < 2 }, { :open: false; return ''; });
+			local List of Byte is ext2: sock:receive(maxBytes: 2, onError: local Function(SpecError of NetError is _e){ err: true; });
+			if({ err || ext2:length() < 2 }, { open: false; return ''; });
 			pLen: ((ext2:get(0, 0 as Byte) as Int) << 8) | (ext2:get(1, 0 as Byte) as Int);
 		}, {
 			if({ pLen == 127 }, {
-				local List of Byte is ext8: :sock:receive(maxBytes: 8, onError: local Function(SpecError of NetError is _e){ err: true; });
-				if({ err || ext8:length() < 8 }, { :open: false; return ''; });
+				local List of Byte is ext8: sock:receive(maxBytes: 8, onError: local Function(SpecError of NetError is _e){ err: true; });
+				if({ err || ext8:length() < 8 }, { open: false; return ''; });
 				pLen: 0;
 				local Int is ei: 0;
 				while({ ei < 8 }, {
@@ -167,19 +167,19 @@ Class is WebSocket{
 		});
 		local Array of Int is mask: Array([0, 0, 0, 0]);
 		if({ masked }, {
-			local List of Byte is mBytes: :sock:receive(maxBytes: 4, onError: local Function(SpecError of NetError is _e){ err: true; });
-			if({ err || mBytes:length() < 4 }, { :open: false; return ''; });
+			local List of Byte is mBytes: sock:receive(maxBytes: 4, onError: local Function(SpecError of NetError is _e){ err: true; });
+			if({ err || mBytes:length() < 4 }, { open: false; return ''; });
 			local Int is mi: 0;
 			while({ mi < 4 }, { mask:set(index: mi, item: mBytes:get(mi, 0 as Byte) as Int); mi: mi + 1; });
 		});
 		local [Byte] is raw;
 		while({ raw:length() < pLen }, {
-			local List of Byte is chunk: :sock:receive(maxBytes: pLen - raw:length(), onError: local Function(SpecError of NetError is _e){ err: true; });
-			if({ err || chunk:length() == 0 }, { :open: false; return ''; });
+			local List of Byte is chunk: sock:receive(maxBytes: pLen - raw:length(), onError: local Function(SpecError of NetError is _e){ err: true; });
+			if({ err || chunk:length() == 0 }, { open: false; return ''; });
 			raw:appendBytes(chunk);
 		});
 		if({ opcode == 8 }, {
-			:open: false;
+			open: false;
 			return '';
 		});
 		if({ masked }, {
@@ -197,13 +197,13 @@ Class is WebSocket{
 
 	## Executes close.
 	Function is close(){
-		if({ :open }, {
-			:sendFrame(opcode: 8, payload: Array());
-			:open: false;
+		if({ open }, {
+			sendFrame(opcode: 8, payload: Array());
+			open: false;
 		});
-		:sock:close();
+		sock:close();
 	}
 
 	## Returns `true` when is open.
-	Function of Boolean is isOpen(){ :open }
+	Function of Boolean is isOpen(){ open }
 }

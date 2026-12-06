@@ -79,7 +79,7 @@ Class of Highlighter is HighlighterSpec{
 					j: j + 1;
 				});
 				local String is word: lineStr:substring(start: i, end: j);
-				if({ :isKeyword(w: word) }, {
+				if({ isKeyword(w: word) }, {
 					curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: word, color: theme:synKeyword, fpx: fpx, bold: true, italic: false);
 				}, {
 					if({ b >= 65 && b <= 90 }, {

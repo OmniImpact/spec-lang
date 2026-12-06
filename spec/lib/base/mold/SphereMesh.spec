@@ -35,24 +35,24 @@ Class is SphereMesh{
 		:radius: radius;
 		:stacks: stacks;
 		:slices: slices;
-		:colorR: r;
-		:colorG: g;
-		:colorB: b;
+		colorR: r;
+		colorG: g;
+		colorB: b;
 		local Int is vCount: (stacks + 1) * (slices + 1);
-		:vertBytes: vCount * 36;
-		:idxCount: stacks * slices * 6;
-		:idxBytes: idxCount * 2;
-		:vertAddr: alloc(bytes: vertBytes);
-		:idxAddr: alloc(bytes: idxBytes);
-		:rebuild();
+		vertBytes: vCount * 36;
+		idxCount: stacks * slices * 6;
+		idxBytes: idxCount * 2;
+		vertAddr: alloc(bytes: vertBytes);
+		idxAddr: alloc(bytes: idxBytes);
+		rebuild();
 	}
 
 	## Sets color using [r], [g], [b].
 	Function is setColor(Float is r, Float is g, Float is b){
-		:colorR: r;
-		:colorG: g;
-		:colorB: b;
-		:rebuild();
+		colorR: r;
+		colorG: g;
+		colorB: b;
+		rebuild();
 	}
 
 	local Function is rebuild(){
@@ -130,6 +130,6 @@ Class is SphereMesh{
 
 	## Destroys native/backing storage owned by this instance.
 	Function is destroy(){
-		:dispose();
+		dispose();
 	}
 }

@@ -27,30 +27,30 @@ Class of LineStyle is BorderStyleBox{
 	){
 		if({ widthPt >= 0.0 }, {
 			:widthPt: widthPt;
-			:hasWidth: true;
+			hasWidth: true;
 		}, {
 			:widthPt: 0.7;
-			:hasWidth: false;
+			hasWidth: false;
 		});
 		if({ color:alpha() > 0 }, {
-			:lineColor: color;
-			:hasColor: true;
+			lineColor: color;
+			hasColor: true;
 		}, {
-			:lineColor: Color(r: 120, g: 130, b: 150);
-			:hasColor: false;
+			lineColor: Color(r: 120, g: 130, b: 150);
+			hasColor: false;
 		});
 		:style: style;
 		:hasStyle: hasStyle || style != StrokeStyle:SINGLE;
 		if({ radiusPt >= 0.0 }, {
 			:radiusPt: radiusPt;
-			:hasRadius: true;
+			hasRadius: true;
 		}, {
 			:radiusPt: 0.0;
-			:hasRadius: false;
+			hasRadius: false;
 		});
 		:shadow: shadow;
-		:hasShadow: shadow:specified || shadow:isActive();
+		hasShadow: shadow:specified || shadow:isActive();
 		:innerShadow: innerShadow;
-		:hasInnerShadow: innerShadow:specified || innerShadow:isActive();
+		hasInnerShadow: innerShadow:specified || innerShadow:isActive();
 	}
 }

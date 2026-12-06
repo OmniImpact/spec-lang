@@ -15,13 +15,13 @@ Class of GridFlex is GridFlexV{
 		Float is spacingPt: 4.0,
 		Boolean is movable: true
 	){
-		:axis: Axis:VERTICAL;
+		axis: Axis:VERTICAL;
 		:spacingPt: spacingPt;
 		:movable: movable;
 		:panels: Array();
 		local Int is i: 0;
 		while({ i < panels:length() }, {
-			:addPanel(panel: panels:get(index: i));
+			addPanel(panel: panels:get(index: i));
 			i: i + 1;
 		});
 	}

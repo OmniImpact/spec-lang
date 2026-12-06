@@ -44,6 +44,6 @@ Class of LintRule is GetStringDefaultRule{
 			}
 		], default: {});
 
-		:traverseExpression(expr: expr, issues: issues);
+		traverseExpression(expr: expr, issues: issues);
 	}
 }

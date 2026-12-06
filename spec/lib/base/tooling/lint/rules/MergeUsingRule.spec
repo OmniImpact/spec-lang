@@ -16,7 +16,7 @@ Class of LintRule is MergeUsingRule{
 	Map of String to ClassInfo is knownClasses: Map();
 
 	replace Function is init(){
-		:knownClasses: Map();
+		knownClasses: Map();
 	}
 
 	replace Function of String is id(){
@@ -33,7 +33,7 @@ Class of LintRule is MergeUsingRule{
 
 	## Registers loaded classes from an external class table (e.g. Linter audit) for cross-file parent lookup.
 	Function is setKnownClasses(Map of String to ClassInfo is classes){
-		:knownClasses: classes;
+		knownClasses: classes;
 	}
 
 	local Function of String is leafKey(Expression is expr){
@@ -65,7 +65,7 @@ Class of LintRule is MergeUsingRule{
 								local Expression is lastSeg: segs:get(index: n - 1);
 								local Int is pi: 0;
 								while({ pi < n - 1 }, {
-									local String is pk: :leafKey(expr: segs:get(index: pi));
+									local String is pk: leafKey(expr: segs:get(index: pi));
 									if({ pk != '' }, {
 										prefix: if({ prefix == '' }, { pk }, { prefix . ':' . pk });
 									});
@@ -74,7 +74,7 @@ Class of LintRule is MergeUsingRule{
 								match(on: lastSeg, when: [
 									Expression:ArrayLit: local Function([Expression] is grpItems){
 										while([Int is gi: 0], { gi < grpItems:length() }, {
-											local String is gk: :leafKey(expr: grpItems:get(index: gi));
+											local String is gk: leafKey(expr: grpItems:get(index: gi));
 											if({ gk != '' }, {
 												keys:add(item: if({ prefix == '' }, { gk }, { prefix . ':' . gk }));
 											});
@@ -82,7 +82,7 @@ Class of LintRule is MergeUsingRule{
 										});
 									}
 								], default: {
-									local String is lk: :leafKey(expr: lastSeg);
+									local String is lk: leafKey(expr: lastSeg);
 									if({ lk != '' }, {
 										keys:add(item: if({ prefix == '' }, { lk }, { prefix . ':' . lk }));
 									});
@@ -131,7 +131,7 @@ Class of LintRule is MergeUsingRule{
 				while({ mi < parent:members:length() }, {
 					local Member is pm: parent:members:get(index: mi);
 					if({ pm:name == 'using' && pm:hasInit }, {
-						local Array of String is pKeys: :extractUsingKeys(initExpr: pm:initExpr);
+						local Array of String is pKeys: extractUsingKeys(initExpr: pm:initExpr);
 						local Int is ki: 0;
 						while({ ki < pKeys:length() }, {
 							local String is k: pKeys:get(index: ki);
@@ -150,18 +150,18 @@ Class of LintRule is MergeUsingRule{
 
 	replace Function is checkProgram(ProgramNode is program, [LintIssue] is issues){
 		local Map of String to ClassInfo is classMap: Map();
-		local Array of String is kKeys: :knownClasses:keys();
+		local Array of String is kKeys: knownClasses:keys();
 		local Int is ki: 0;
 		while({ ki < kKeys:length() }, {
 			local String is kn: kKeys:get(index: ki);
-			classMap:set(key: kn, value: :knownClasses:get(key: kn, default: ClassInfo(name: '', baseClass: '', members: [])));
+			classMap:set(key: kn, value: knownClasses:get(key: kn, default: ClassInfo(name: '', baseClass: '', members: [])));
 			ki++;
 		});
-		:registerClassesFromProgram(program: program, out: classMap);
+		registerClassesFromProgram(program: program, out: classMap);
 
 		local Int is ci: 0;
 		while({ ci < program:classes:length() }, {
-			:checkClassWithMap(classDef: program:classes:get(index: ci), classMap: classMap, issues: issues);
+			checkClassWithMap(classDef: program:classes:get(index: ci), classMap: classMap, issues: issues);
 			ci++;
 		});
 	}
@@ -169,12 +169,12 @@ Class of LintRule is MergeUsingRule{
 	local Function is checkClassWithMap(ClassInfo is classDef, Map of String to ClassInfo is classMap, [LintIssue] is issues){
 		if({ classDef:name != 'Class' && classDef:name != 'Conditional' && classDef:name != 'Loops' && classDef:baseClass != 'Enum' }, {
 			local Map of String to String is inherited: Map();
-			:collectAncestorUsing(classDef: classDef, classMap: classMap, out: inherited);
+			collectAncestorUsing(classDef: classDef, classMap: classMap, out: inherited);
 
 			while([Int is mi: 0], { mi < classDef:members:length() }, {
 				local Member is m: classDef:members:get(index: mi);
 				if({ m:name == 'using' && m:hasInit }, {
-					local Array of String is ownKeys: :extractUsingKeys(initExpr: m:initExpr);
+					local Array of String is ownKeys: extractUsingKeys(initExpr: m:initExpr);
 					local Array of String is redundant: Array();
 					local String is firstProvider: '';
 					local Int is oi: 0;
@@ -207,7 +207,7 @@ Class of LintRule is MergeUsingRule{
 					});
 				});
 				if({ m:kind == MemberKind:CLASS }, {
-					:checkClassWithMap(classDef: m:nestedClass, classMap: classMap, issues: issues);
+					checkClassWithMap(classDef: m:nestedClass, classMap: classMap, issues: issues);
 				});
 				mi++;
 			});

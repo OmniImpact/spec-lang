@@ -15,10 +15,10 @@ Class of LintRule is TemplateStringRule{
 	local [String] is maskedLines: [];
 
 	replace Function is checkSource(String is source, [LintIssue] is issues){
-		:maskedLines: [];
-		local SourceMasker is masker: SourceMasker:init();
+		maskedLines: [];
+		local SourceMasker is masker: SourceMasker();
 		source:lines():each(action: local Function(String is line){
-			:maskedLines:push(item: masker:maskLine(line: line));
+			maskedLines:push(item: masker:maskLine(line: line));
 		});
 	}
 
@@ -55,12 +55,12 @@ Class of LintRule is TemplateStringRule{
 	}
 
 	local Function of Boolean is chainHasStrLit(Expression is expr){
-		if({ :isStrLit(expr: expr) }, { return true; });
+		if({ isStrLit(expr: expr) }, { return true; });
 		local Boolean is res: false;
 		match(on: expr, when: [
 			Expression:Binary: local Function(String is op, Expression is l, Expression is r){
 				if({ op == '.' }, {
-					res: :chainHasStrLit(expr: l) || :chainHasStrLit(expr: r);
+					res: chainHasStrLit(expr: l) || chainHasStrLit(expr: r);
 				});
 			}
 		], default: {});
@@ -68,12 +68,12 @@ Class of LintRule is TemplateStringRule{
 	}
 
 	local Function of Boolean is chainHasNonLit(Expression is expr){
-		if({ :isStrLit(expr: expr) }, { return false; });
+		if({ isStrLit(expr: expr) }, { return false; });
 		local Boolean is res: true;
 		match(on: expr, when: [
 			Expression:Binary: local Function(String is op, Expression is l, Expression is r){
 				if({ op == '.' }, {
-					res: :chainHasNonLit(expr: l) || :chainHasNonLit(expr: r);
+					res: chainHasNonLit(expr: l) || chainHasNonLit(expr: r);
 				});
 			}
 		], default: {});
@@ -84,31 +84,31 @@ Class of LintRule is TemplateStringRule{
 		match(on: expr, when: [
 			Expression:Binary: local Function(String is op, Expression is l, Expression is r){
 				if({ op == '.' }, {
-					:traverseNonConcat(expr: l, issues: issues);
-					:traverseNonConcat(expr: r, issues: issues);
+					traverseNonConcat(expr: l, issues: issues);
+					traverseNonConcat(expr: r, issues: issues);
 					return;
 				});
 			}
 		], default: {});
-		:traverseExpression(expr: expr, issues: issues);
+		traverseExpression(expr: expr, issues: issues);
 	}
 
 	replace Function is checkExpression(Expression is expr, [LintIssue] is issues){
-		if({ :isDotConcat(expr: expr) }, {
+		if({ isDotConcat(expr: expr) }, {
 			local String is mline: '';
-			if({ expr:line >= 1 && expr:line <= :maskedLines:length() }, {
-				mline: :maskedLines:get(index: expr:line - 1);
+			if({ expr:line >= 1 && expr:line <= maskedLines:length() }, {
+				mline: maskedLines:get(index: expr:line - 1);
 			});
-			if({ mline:contains(needle: '.') && :chainHasStrLit(expr: expr) && :chainHasNonLit(expr: expr) }, {
-				issues:push(item: LintIssue:init(
+			if({ mline:contains(needle: '.') && chainHasStrLit(expr: expr) && chainHasNonLit(expr: expr) }, {
+				issues:push(item: LintIssue(
 					line: expr:line,
 					isWarning: :isWarning(),
 					message: 'Consider using a template string ("...{{expr}}...") instead of `.` concatenation.'
 				));
 			});
-			:traverseNonConcat(expr: expr, issues: issues);
+			traverseNonConcat(expr: expr, issues: issues);
 			return;
 		});
-		:traverseExpression(expr: expr, issues: issues);
+		traverseExpression(expr: expr, issues: issues);
 	}
 }

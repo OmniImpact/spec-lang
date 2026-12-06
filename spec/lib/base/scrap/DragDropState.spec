@@ -23,63 +23,63 @@ Class is DragDropState{
 
 	## Executes begin drag with [payload], [label], [x], [y].
 	Function is beginDrag(String is payload, String is label, Int is x, Int is y){
-		:active: true;
+		active: true;
 		:payload: payload;
 		:label: label;
-		:ptrX: x;
-		:ptrY: y;
-		:dropAccepted: false;
-		:dropBounds: Rect();
-		:activeDropHandler: local Function(String is _payload){};
+		ptrX: x;
+		ptrY: y;
+		dropAccepted: false;
+		dropBounds: Rect();
+		activeDropHandler: local Function(String is _payload){};
 	}
 
 	## Sets drop target using [accepted], [bounds], [handler].
 	Function is setDropTarget(Boolean is accepted, Rect is bounds, Function is handler){
-		:dropAccepted: accepted;
-		:dropBounds: bounds;
-		:activeDropHandler: handler;
+		dropAccepted: accepted;
+		dropBounds: bounds;
+		activeDropHandler: handler;
 	}
 
 	## Executes update pointer with [x], [y].
 	Function is updatePointer(Int is x, Int is y){
-		:ptrX: x;
-		:ptrY: y;
-		if({ :dropAccepted && !:dropBounds:contains(px: x, py: y) }, {
-			:dropAccepted: false;
-			:dropBounds: Rect();
-			:activeDropHandler: local Function(String is _payload){};
+		ptrX: x;
+		ptrY: y;
+		if({ dropAccepted && !dropBounds:contains(px: x, py: y) }, {
+			dropAccepted: false;
+			dropBounds: Rect();
+			activeDropHandler: local Function(String is _payload){};
 		});
 	}
 
 	## Executes finish drag.
 	Function is finishDrag(){
-		if({ :active && :dropAccepted }, {
-			local Function is cb: :activeDropHandler;
-			cb(:payload);
+		if({ active && dropAccepted }, {
+			local Function is cb: activeDropHandler;
+			cb(payload);
 		});
-		:active: false;
-		:payload: '';
-		:label: '';
-		:dropAccepted: false;
-		:dropBounds: Rect();
-		:activeDropHandler: local Function(String is _payload){};
+		active: false;
+		payload: '';
+		label: '';
+		dropAccepted: false;
+		dropBounds: Rect();
+		activeDropHandler: local Function(String is _payload){};
 	}
 
 	## Executes paint overlay with [ctx], [theme], [scale], [winW], ....
 	Function is paintOverlay(DrawContext is ctx, Theme is theme, Scale is scale, Int is winW: 0, Int is winH: 0){
-		if({ !:active || :label == '' || :ptrX < 0 || :ptrY < 0 }, { return; });
+		if({ !active || label == '' || ptrX < 0 || ptrY < 0 }, { return; });
 		local Float is uiSf: theme:sizes:uiScaleFactor;
 		local Float is sf: scale:factor * uiSf;
 		local Int is fpx: scale:px(pt: theme:sizes:baseTextPt * uiSf);
 		if({ fpx < 10 }, { fpx: 10; });
 		local Int is padX: scale:px(pt: theme:sizes:controlPaddingPt * 2.0 * uiSf);
 		local Int is padY: scale:px(pt: theme:sizes:compactControlPaddingPt * 2.0 * uiSf);
-		local Int is tw: DrawContext:measureWidth(text: :label, pixelHeight: fpx);
+		local Int is tw: DrawContext:measureWidth(text: label, pixelHeight: fpx);
 		local Int is th: DrawContext:measureHeight(pixelHeight: fpx);
 		local Int is bw: tw + padX * 2;
 		local Int is bh: th + padY * 2;
-		local Int is gx: :ptrX + scale:px(pt: (theme:sizes:baseTextPt * 1.2) * uiSf);
-		local Int is gy: :ptrY + scale:px(pt: (theme:sizes:baseTextPt * 1.2) * uiSf);
+		local Int is gx: ptrX + scale:px(pt: (theme:sizes:baseTextPt * 1.2) * uiSf);
+		local Int is gy: ptrY + scale:px(pt: (theme:sizes:baseTextPt * 1.2) * uiSf);
 		if({ winW > 0 && gx + bw > winW - 2 }, { gx: winW - bw - 2; });
 		if({ winH > 0 && gy + bh > winH - 2 }, { gy: winH - bh - 2; });
 		if({ gx < 2 }, { gx: 2; });
@@ -87,7 +87,7 @@ Class is DragDropState{
 
 		local Material is btn: theme:button;
 		local MaterialEdge is ed: btn:resolvedEdge();
-		local Color is borderCol: if({ :dropAccepted }, {
+		local Color is borderCol: if({ dropAccepted }, {
 			theme:accent:resolvedBackground():fill:baseColorA()
 		}, { ed:color });
 		local Material is badgeMat: Material(
@@ -99,6 +99,6 @@ Class is DragDropState{
 		if({ btn:hasAnchor() }, { badgeMat:setAnchor(anchor: btn:anchorMaterial()); });
 		badgeMat:render(ctx: ctx, x: gx, y: gy, w: bw, h: bh, scaleFactor: sf, effect: theme:effects:active, useCache: false);
 		local Int is fg: theme:foreground:background:fill:baseColorA():toArgb();
-		ctx:drawText(x: gx + padX, y: gy + padY, text: :label, color: fg, pixelHeight: fpx);
+		ctx:drawText(x: gx + padX, y: gy + padY, text: label, color: fg, pixelHeight: fpx);
 	}
 }

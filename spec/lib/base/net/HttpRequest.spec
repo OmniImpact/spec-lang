@@ -15,7 +15,7 @@ Class is HttpRequest{
 	replace Function is init(String is method: 'GET', String is url: '', String is body: '', Int is timeoutMs: 15000, Int is maxRedirects: 5){
 		:method: method;
 		:url: url;
-		:headers: Map:init();
+		headers: Map:init();
 		:body: body;
 		:timeoutMs: timeoutMs;
 		:maxRedirects: maxRedirects;
@@ -23,14 +23,14 @@ Class is HttpRequest{
 
 	## Sets header using [name], [value].
 	Function of HttpRequest is setHeader(String is name, String is value){
-		:headers:set(key: name, value: value);
+		headers:set(key: name, value: value);
 		return :;
 	}
 
 	## Computes/returns with body (`HttpRequest`) from [body], [contentType].
 	Function of HttpRequest is withBody(String is body, String is contentType: 'application/json'){
 		:body: body;
-		:headers:set(key: 'Content-Type', value: contentType);
+		headers:set(key: 'Content-Type', value: contentType);
 		return :;
 	}
 

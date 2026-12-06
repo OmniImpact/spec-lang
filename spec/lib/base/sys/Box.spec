@@ -15,21 +15,21 @@ Class is Box of T{
 	##
 	## @param value: The initial value to store in the box.
 	replace Function is init(T is value){
-		:val: value;
+		val: value;
 	}
 
 	## Retrieves the current value stored in the box.
 	##
 	## @return: The wrapped value.
 	Function of T is get(){
-		return :val;
+		return val;
 	}
 
 	## Updates the value stored in the box.
 	##
 	## @param value: The new value.
 	Function is set(T is value){
-		:val: value;
+		val: value;
 	}
 
 	## String representation of the box.

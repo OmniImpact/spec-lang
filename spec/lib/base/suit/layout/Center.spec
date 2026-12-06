@@ -10,23 +10,23 @@ Class of Node is Center{
 
 	## Initializes a new [Center] instance with [child].
 	replace Function is init(Node is child: Node()){
-		:addChild(child: child);
+		addChild(child: child);
 	}
 
 	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
-		if({ :children:length() == 0 }, {
+		if({ children:length() == 0 }, {
 			return Size(width: c:clampW(w: 0), height: c:clampH(h: 0));
 		});
 		local Constraints is loose: Constraints(minW: 0, maxW: c:maxW, minH: 0, maxH: c:maxH);
-		local Size is cs: :children:get(index: 0):measure(c: loose);
+		local Size is cs: children:get(index: 0):measure(c: loose);
 		return Size(width: c:clampW(w: cs:width), height: c:clampH(h: cs:height));
 	}
 
 	## Arranges this node and its children inside [bounds].
 	replace Function is onArrange(Rect is bounds){
-		if({ :children:length() == 0 }, { return; });
-		local Node is ch: :children:get(index: 0);
+		if({ children:length() == 0 }, { return; });
+		local Node is ch: children:get(index: 0);
 		local Size is cs: ch:desiredSize;
 		local Int is cw: if({ cs:width < bounds:width }, { cs:width }, { bounds:width });
 		local Int is chH: if({ cs:height < bounds:height }, { cs:height }, { bounds:height });

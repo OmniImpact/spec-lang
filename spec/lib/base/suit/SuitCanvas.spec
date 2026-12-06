@@ -108,6 +108,6 @@ Class is SuitCanvas{
 
 	## Destroys native/backing storage owned by this instance.
 	Function is destroy(){
-		:dispose();
+		dispose();
 	}
 }

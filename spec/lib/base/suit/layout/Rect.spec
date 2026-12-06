@@ -19,6 +19,6 @@ Class is Rect{
 
 	## True when ([px], [py]) lies inside this rectangle.
 	Function of Boolean is contains(Int is px, Int is py){
-		return px >= :x && px < :x + :width && py >= :y && py < :y + :height;
+		return px >= x && px < x + width && py >= y && py < y + height;
 	}
 }

@@ -75,8 +75,8 @@ Class is Sha256{
 			while({ t < 64 }, {
 				local UInt32 is w15: w:get(index: t - 15, default: 0 as UInt32);
 				local UInt32 is w2: w:get(index: t - 2, default: 0 as UInt32);
-				local UInt32 is s0: :rotr32(x: w15, n: 7) ^ :rotr32(x: w15, n: 18) ^ (w15 >> 3);
-				local UInt32 is s1: :rotr32(x: w2, n: 17) ^ :rotr32(x: w2, n: 19) ^ (w2 >> 10);
+				local UInt32 is s0: rotr32(x: w15, n: 7) ^ rotr32(x: w15, n: 18) ^ (w15 >> 3);
+				local UInt32 is s1: rotr32(x: w2, n: 17) ^ rotr32(x: w2, n: 19) ^ (w2 >> 10);
 				local UInt32 is wt: w:get(index: t - 16, default: 0 as UInt32) + s0 + w:get(index: t - 7, default: 0 as UInt32) + s1;
 				w:set(index: t, item: wt);
 				t: t + 1;
@@ -93,10 +93,10 @@ Class is Sha256{
 
 			t: 0;
 			while({ t < 64 }, {
-				local UInt32 is S1: :rotr32(x: e, n: 6) ^ :rotr32(x: e, n: 11) ^ :rotr32(x: e, n: 25);
+				local UInt32 is S1: rotr32(x: e, n: 6) ^ rotr32(x: e, n: 11) ^ rotr32(x: e, n: 25);
 				local UInt32 is ch: (e & f) ^ ((~e) & g);
 				local UInt32 is temp1: h + S1 + ch + (:kTable:get(index: t, default: 0) as UInt32) + w:get(index: t, default: 0 as UInt32);
-				local UInt32 is S0: :rotr32(x: a, n: 2) ^ :rotr32(x: a, n: 13) ^ :rotr32(x: a, n: 22);
+				local UInt32 is S0: rotr32(x: a, n: 2) ^ rotr32(x: a, n: 13) ^ rotr32(x: a, n: 22);
 				local UInt32 is maj: (a & b) ^ (a & c) ^ (b & c);
 				local UInt32 is temp2: S0 + maj;
 
@@ -140,7 +140,7 @@ Class is Sha256{
 	Function of Array of Int is hmac(Array of Int is key, Array of Int is msg){
 		local Array of Int is k: key;
 		if({ k:length() > 64 }, {
-			k: :digest(data: k);
+			k: digest(data: k);
 		});
 		local Array of Int is ipad: Array();
 		local Array of Int is opad: Array();
@@ -156,13 +156,13 @@ Class is Sha256{
 			ipad:add(item: msg:get(index: i, default: 0) & 255);
 			i: i + 1;
 		});
-		local Array of Int is inner: :digest(data: ipad);
+		local Array of Int is inner: digest(data: ipad);
 		i: 0;
 		while({ i < inner:length() }, {
 			opad:add(item: inner:get(index: i, default: 0) & 255);
 			i: i + 1;
 		});
-		return :digest(data: opad);
+		return digest(data: opad);
 	}
 
 	## HKDF-Extract(salt, ikm) = HMAC-SHA256(salt, ikm).
@@ -177,7 +177,7 @@ Class is Sha256{
 			});
 			s: zeros;
 		});
-		return :hmac(key: s, msg: ikm);
+		return hmac(key: s, msg: ikm);
 	}
 
 	## HKDF-Expand(prk, info, length).
@@ -198,7 +198,7 @@ Class is Sha256{
 				i: i + 1;
 			});
 			input:add(item: counter & 255);
-			prev: :hmac(key: prk, msg: input);
+			prev: hmac(key: prk, msg: input);
 			i: 0;
 			while({ i < prev:length() && out:length() < length }, {
 				out:add(item: prev:get(index: i, default: 0));
@@ -228,12 +228,12 @@ Class is Sha256{
 			hkdfLabel:add(item: context:get(index: i, default: 0) & 255);
 			i: i + 1;
 		});
-		return :hkdfExpand(prk: secret, info: hkdfLabel, length: length);
+		return hkdfExpand(prk: secret, info: hkdfLabel, length: length);
 	}
 
 	## TLS 1.3 Derive-Secret(Secret, Label, TranscriptHash).
 	Function of Array of Int is deriveSecret(Array of Int is secret, String is label, Array of Int is transcriptHash){
-		return :hkdfExpandLabel(secret: secret, label: label, context: transcriptHash, length: 32);
+		return hkdfExpandLabel(secret: secret, label: label, context: transcriptHash, length: 32);
 	}
 
 	## Helper: encodes a byte array as lowercase hex string.

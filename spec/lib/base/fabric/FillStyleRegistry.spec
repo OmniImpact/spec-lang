@@ -120,7 +120,7 @@ Class is FillStyleRegistry{
 
 	## Registers or replaces a [FillStyleProvider] by its [key].
 	Function is register(FillStyleProvider is provider){
-		:ensureDefaults();
+		ensureDefaults();
 		local Array of FillStyleProvider is list: FillStyleRegistry:providers;
 		local Int is i: 0;
 		while({ i < list:length() }, {
@@ -135,13 +135,13 @@ Class is FillStyleRegistry{
 
 	## Returns all registered [FillStyleProvider] entries.
 	Function of Array of FillStyleProvider is allProviders(){
-		:ensureDefaults();
+		ensureDefaults();
 		return FillStyleRegistry:providers;
 	}
 
 	## Looks up a provider by [key], falling back to the first registered provider (`solid`).
 	Function of FillStyleProvider is findByKey(String is key){
-		:ensureDefaults();
+		ensureDefaults();
 		local Array of FillStyleProvider is list: FillStyleRegistry:providers;
 		local Int is i: 0;
 		while({ i < list:length() }, {
@@ -154,7 +154,7 @@ Class is FillStyleRegistry{
 
 	## Creates a [FillStyle] by [key] and [params].
 	Function of FillStyle is create(String is key, FillStyleParams is params){
-		local FillStyleProvider is p: :findByKey(key: key);
+		local FillStyleProvider is p: findByKey(key: key);
 		return p:create(params: params);
 	}
 }

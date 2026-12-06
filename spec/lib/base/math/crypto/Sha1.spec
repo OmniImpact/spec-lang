@@ -11,8 +11,8 @@ Class is Sha1{
 	local Function of Int is u32(Int is x){ x & 4294967295 }
 
 	local Function of Int is rotl32(Int is x, Int is n){
-		local Int is v: :u32(x: x);
-		return :u32(x: (v << n) | (v >> (32 - n)));
+		local Int is v: u32(x: x);
+		return u32(x: (v << n) | (v >> (32 - n)));
 	}
 
 	## Computes SHA-1 over raw bytes [data] (`0..255`), returning 20 bytes.
@@ -51,12 +51,12 @@ Class is Sha1{
 			while({ wi < 16 }, {
 				local Int is base: off + wi * 4;
 				local Int is word: (padded:get(index: base, default: 0) << 24) | (padded:get(index: base + 1, default: 0) << 16) | (padded:get(index: base + 2, default: 0) << 8) | padded:get(index: base + 3, default: 0);
-				w:set(index: wi, item: :u32(x: word));
+				w:set(index: wi, item: u32(x: word));
 				wi: wi + 1;
 			});
 			while({ wi < 80 }, {
 				local Int is xw: w:get(index: wi - 3, default: 0) ^ w:get(index: wi - 8, default: 0) ^ w:get(index: wi - 14, default: 0) ^ w:get(index: wi - 16, default: 0);
-				w:set(index: wi, item: :rotl32(x: xw, n: 1));
+				w:set(index: wi, item: rotl32(x: xw, n: 1));
 				wi: wi + 1;
 			});
 
@@ -71,36 +71,36 @@ Class is Sha1{
 				local Int is f: 0;
 				local Int is k: 0;
 				if({ r < 20 }, {
-					f: :u32(x: (b & c) | ((~b) & d));
+					f: u32(x: (b & c) | ((~b) & d));
 					k: 1518500249;
 				}, {
 					if({ r < 40 }, {
-						f: :u32(x: b ^ c ^ d);
+						f: u32(x: b ^ c ^ d);
 						k: 1859775393;
 					}, {
 						if({ r < 60 }, {
-							f: :u32(x: (b & c) | (b & d) | (c & d));
+							f: u32(x: (b & c) | (b & d) | (c & d));
 							k: 2400959708;
 						}, {
-							f: :u32(x: b ^ c ^ d);
+							f: u32(x: b ^ c ^ d);
 							k: 3395469782;
 						});
 					});
 				});
-				local Int is temp: :u32(x: :rotl32(x: a, n: 5) + f + e + k + w:get(index: r, default: 0));
+				local Int is temp: u32(x: rotl32(x: a, n: 5) + f + e + k + w:get(index: r, default: 0));
 				e: d;
 				d: c;
-				c: :rotl32(x: b, n: 30);
+				c: rotl32(x: b, n: 30);
 				b: a;
 				a: temp;
 				r: r + 1;
 			});
 
-			h0: :u32(x: h0 + a);
-			h1: :u32(x: h1 + b);
-			h2: :u32(x: h2 + c);
-			h3: :u32(x: h3 + d);
-			h4: :u32(x: h4 + e);
+			h0: u32(x: h0 + a);
+			h1: u32(x: h1 + b);
+			h2: u32(x: h2 + c);
+			h3: u32(x: h3 + d);
+			h4: u32(x: h4 + e);
 			off: off + 64;
 		});
 
@@ -126,6 +126,6 @@ Class is Sha1{
 			b:add(item: text:byteAt(index: i, default: 0));
 			i: i + 1;
 		});
-		return :digest(data: b);
+		return digest(data: b);
 	}
 }

@@ -36,7 +36,7 @@ Class of Node is Line{
 		:color: color;
 		:secondaryColor: secondaryColor;
 		:style: style;
-		:pointerTransparent: true;
+		pointerTransparent: true;
 	}
 
 	## Draws a line of [length] and [thickness] starting at ([x], [y]) in [orientation] (`HORIZONTAL` or `VERTICAL`).
@@ -74,29 +74,29 @@ Class of Node is Line{
 	}
 
 	local Function of Int is effThicknessPx(){
-		local Float is tPt: if({ :thicknessPt > 0.0 }, {
-			:thicknessPt
+		local Float is tPt: if({ thicknessPt > 0.0 }, {
+			thicknessPt
 		}, {
-			:activeTheme:panel:resolvedEdge():thicknessPt
+			activeTheme:panel:resolvedEdge():thicknessPt
 		});
-		local Int is t: :px(pt: tPt * :activeTheme:sizes:uiScaleFactor);
+		local Int is t: px(pt: tPt * activeTheme:sizes:uiScaleFactor);
 		return if({ t < 1 }, { 1 }, { t });
 	}
 
 	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
-		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
-		local Int is th: :effThicknessPx();
-		local Int is len: if({ :lengthPt > 0.0 }, {
-			:px(pt: :lengthPt * uiSf)
+		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
+		local Int is th: effThicknessPx();
+		local Int is len: if({ lengthPt > 0.0 }, {
+			px(pt: lengthPt * uiSf)
 		}, {
-			if({ :orientation == 0 }, {
-				if({ c:isBoundedW() }, { c:maxW }, { :px(pt: (:activeTheme:sizes:baseTextPt * 4.0) * uiSf) })
+			if({ orientation == 0 }, {
+				if({ c:isBoundedW() }, { c:maxW }, { px(pt: (activeTheme:sizes:baseTextPt * 4.0) * uiSf) })
 			}, {
-				if({ c:isBoundedH() }, { c:maxH }, { :px(pt: (:activeTheme:sizes:baseTextPt * 4.0) * uiSf) })
+				if({ c:isBoundedH() }, { c:maxH }, { px(pt: (activeTheme:sizes:baseTextPt * 4.0) * uiSf) })
 			})
 		});
-		if({ :orientation == 0 }, {
+		if({ orientation == 0 }, {
 			return Size(width: c:clampW(w: len), height: c:clampH(h: th));
 		});
 		return Size(width: c:clampW(w: th), height: c:clampH(h: len));
@@ -104,16 +104,16 @@ Class of Node is Line{
 
 	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
-		if({ :bounds:width <= 0 || :bounds:height <= 0 }, { return; });
-		local Int is col: if({ :color != 0 }, {
-			:color
+		if({ bounds:width <= 0 || bounds:height <= 0 }, { return; });
+		local Int is col: if({ color != 0 }, {
+			color
 		}, {
-			:activeTheme:foreground:edge:color:toArgb()
+			activeTheme:foreground:edge:color:toArgb()
 		});
-		if({ :orientation == 0 }, {
-			Line:draw(ctx: ctx, x: :bounds:x, y: :bounds:y, length: :bounds:width, thickness: :bounds:height, color: col, orientation: 0, style: :style, secondaryColor: :secondaryColor);
+		if({ orientation == 0 }, {
+			Line:draw(ctx: ctx, x: bounds:x, y: bounds:y, length: bounds:width, thickness: bounds:height, color: col, orientation: 0, style: style, secondaryColor: secondaryColor);
 		}, {
-			Line:draw(ctx: ctx, x: :bounds:x, y: :bounds:y, length: :bounds:height, thickness: :bounds:width, color: col, orientation: 1, style: :style, secondaryColor: :secondaryColor);
+			Line:draw(ctx: ctx, x: bounds:x, y: bounds:y, length: bounds:height, thickness: bounds:width, color: col, orientation: 1, style: style, secondaryColor: secondaryColor);
 		});
 	}
 }

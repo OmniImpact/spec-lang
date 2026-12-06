@@ -45,7 +45,7 @@ Class of LintRule is HeldErrorStateRule{
 				});
 			});
 			if({ m:kind == MemberKind:CLASS }, {
-				:checkClass(classDef: m:nestedClass, issues: issues);
+				checkClass(classDef: m:nestedClass, issues: issues);
 			});
 			mi++;
 		});

@@ -30,7 +30,7 @@ Class is ShadowStyle{
 		:offsetXPt: offsetXPt;
 		:offsetYPt: offsetYPt;
 		:spreadPt: spreadPt;
-		:shadowColor: color;
+		shadowColor: color;
 		:inset: inset;
 		:specified: specified;
 	}

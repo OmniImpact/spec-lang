@@ -22,26 +22,26 @@ Class is SpecUnitBatchRunner{
 	local Boolean is timeoutProbed: false;
 
 	local Function is ensureTimeoutTool(){
-		if({ :timeoutProbed }, { return; });
-		:timeoutProbed: true;
+		if({ timeoutProbed }, { return; });
+		timeoutProbed: true;
 		if({ Process:osName() == 'windows' }, {
-			:timeoutTool: '';
+			timeoutTool: '';
 			return;
 		});
 		if({ Process:execute(command: 'sh', args: Array(['-c', 'command -v timeout >/dev/null 2>&1'])) == 0 }, {
-			:timeoutTool: 'timeout';
+			timeoutTool: 'timeout';
 			return;
 		});
 		if({ Process:execute(command: 'sh', args: Array(['-c', 'command -v gtimeout >/dev/null 2>&1'])) == 0 }, {
-			:timeoutTool: 'gtimeout';
+			timeoutTool: 'gtimeout';
 			return;
 		});
-		:timeoutTool: '';
+		timeoutTool: '';
 	}
 
 	local Function of String is withTimeout(String is cmd, Int is timeoutSec){
-		:ensureTimeoutTool();
-		if({ :timeoutTool == '' }, { return cmd; });
+		ensureTimeoutTool();
+		if({ timeoutTool == '' }, { return cmd; });
 		return "{{:timeoutTool}} --kill-after=5 {{timeoutSec}}s {{cmd}}";
 	}
 
@@ -97,10 +97,10 @@ Class is SpecUnitBatchRunner{
 	Function of Array of String is resolveSourceDirs(String is root){
 		local Array of String is dirs: Array();
 		local String is exeParent: Path:normalize(path: "{{Dir:exeDir()}}/..");
-		:addFirstExisting(dirs: dirs, candidates: Array(["{{root}}/spec", root, "{{exeParent}}/spec"]), marker: 'base/compiler/driver/Driver.spec');
-		:addFirstExisting(dirs: dirs, candidates: Array(["{{root}}/utilities/specunit", "{{root}}/../utilities/specunit", "{{exeParent}}/utilities/specunit"]), marker: 'SpecUnitTest.spec');
-		:addFirstExisting(dirs: dirs, candidates: Array(["{{root}}/utilities/speclint", "{{root}}/../utilities/speclint", "{{exeParent}}/utilities/speclint"]), marker: 'Linter.spec');
-		:addFirstExisting(dirs: dirs, candidates: Array(["{{root}}/utilities/specbuild", "{{root}}/../utilities/specbuild", "{{exeParent}}/utilities/specbuild"]), marker: 'SpecBuild.spec');
+		addFirstExisting(dirs: dirs, candidates: Array(["{{root}}/spec", root, "{{exeParent}}/spec"]), marker: 'base/compiler/driver/Driver.spec');
+		addFirstExisting(dirs: dirs, candidates: Array(["{{root}}/utilities/specunit", "{{root}}/../utilities/specunit", "{{exeParent}}/utilities/specunit"]), marker: 'SpecUnitTest.spec');
+		addFirstExisting(dirs: dirs, candidates: Array(["{{root}}/utilities/speclint", "{{root}}/../utilities/speclint", "{{exeParent}}/utilities/speclint"]), marker: 'Linter.spec');
+		addFirstExisting(dirs: dirs, candidates: Array(["{{root}}/utilities/specbuild", "{{root}}/../utilities/specbuild", "{{exeParent}}/utilities/specbuild"]), marker: 'SpecBuild.spec');
 		return dirs;
 	}
 
@@ -265,10 +265,10 @@ Class is SpecUnitBatchRunner{
 			local String is childRel: "{{relDir}}{{name}}";
 			local Array of String is children: Dir:dirList(path: childAbs);
 			if({ children:length() > 0 }, {
-				:enqueueTree(out: out, root: root, absDir: childAbs, relDir: "{{childRel}}/");
+				enqueueTree(out: out, root: root, absDir: childAbs, relDir: "{{childRel}}/");
 			}, {
 				if({ name:endsWith(suffix: '.spec') }, {
-					:enqueueFile(out: out, root: root, relPath: childRel);
+					enqueueFile(out: out, root: root, relPath: childRel);
 				});
 			});
 		});
@@ -280,13 +280,13 @@ Class is SpecUnitBatchRunner{
 		dirsRaw:split(delimiter: ','):each(action: local Function(String is raw){
 			local String is d: raw:trim();
 			if({ d == '' }, { return; });
-			local String is absDir: :resolveItemPath(root: root, relOrAbs: d);
+			local String is absDir: resolveItemPath(root: root, relOrAbs: d);
 			if({ Dir:dirList(path: absDir):length() > 0 }, {
 				local String is prefix: if({ d:endsWith(suffix: '/') }, { d }, { "{{d}}/" });
-				:enqueueTree(out: out, root: root, absDir: absDir, relDir: prefix);
+				enqueueTree(out: out, root: root, absDir: absDir, relDir: prefix);
 			}, {
 				if({ d:endsWith(suffix: '.spec') }, {
-					:enqueueFile(out: out, root: root, relPath: d);
+					enqueueFile(out: out, root: root, relPath: d);
 				});
 			});
 		});

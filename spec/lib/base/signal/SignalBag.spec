@@ -36,9 +36,9 @@ Class is SignalBag{
 			emitters:get(index: i):detach(collector: collectors:get(index: i));
 			i: i + 1;
 		});
-		:slots: [];
-		:emitters: [];
-		:collectors: [];
+		slots: [];
+		emitters: [];
+		collectors: [];
 	}
 
 	## Number of active tracked bindings.

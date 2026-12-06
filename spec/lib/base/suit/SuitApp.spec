@@ -103,8 +103,8 @@ Class is SuitApp{
 		:screenWidthRatio: screenWidthRatio;
 		:screenHeightRatio: screenHeightRatio;
 		:centerOnOpen: centerOnOpen;
-		:targetW: if({ width > 0 }, { width }, { 800 });
-		:targetH: if({ height > 0 }, { height }, { 600 });
+		targetW: if({ width > 0 }, { width }, { 800 });
+		targetH: if({ height > 0 }, { height }, { 600 });
 		:decorated: decorated;
 		:useVulkan: useVulkan;
 		:iconSvg: iconSvg;
@@ -112,14 +112,14 @@ Class is SuitApp{
 		:interceptClose: interceptClose;
 		:onCloseRequest: onCloseRequest;
 		Window():setPhysicalDpi(enabled: Bundle():physicalPixelDimensions());
-		:compositor: LayerCompositor();
-		:inputQueue: InputQueue();
-		:stateLock: SpinLock:init();
-		:onInput: local Function(InputEvent is ev){
-			:dispatchRootInput(ev: ev);
+		compositor: LayerCompositor();
+		inputQueue: InputQueue();
+		stateLock: SpinLock:init();
+		onInput: local Function(InputEvent is ev){
+			dispatchRootInput(ev: ev);
 		};
-		:onRenderUi: local Function(SuitCanvas is canvas, Int is w, Int is h, Float is scale){
-			:renderDefaultUi(canvas: canvas, w: w, h: h, scale: scale);
+		onRenderUi: local Function(SuitCanvas is canvas, Int is w, Int is h, Float is scale){
+			renderDefaultUi(canvas: canvas, w: w, h: h, scale: scale);
 		};
 		local ReadOnly of SuitApp is roSelf: ReadOnly(value: :);
 		local SuitClipboard is clip: SuitClipboard:shared;
@@ -134,15 +134,15 @@ Class is SuitApp{
 	## Marks the current input event as consumed by an application-level `onInput` handler
 	## so [SuitApp] does not re-dispatch it to [MenuBar] shortcuts.
 	Function is markInputHandled(){
-		:inputConsumed: true;
+		inputConsumed: true;
 	}
 
 	## Dispatches [ev] to the attached root [Node] (overlays first) and requests a UI redraw if handled.
 	Function of Boolean is dispatchRootInput(InputEvent is ev){
-		if({ !:hasRoot }, { return false; });
-		if({ :rootNode:onOverlayEvent(ev: ev) || :rootNode:onEvent(ev: ev) }, {
-			:inputConsumed: true;
-			:requestUiRedraw();
+		if({ !hasRoot }, { return false; });
+		if({ rootNode:onOverlayEvent(ev: ev) || rootNode:onEvent(ev: ev) }, {
+			inputConsumed: true;
+			requestUiRedraw();
 			return true;
 		});
 		return false;
@@ -150,173 +150,173 @@ Class is SuitApp{
 
 	## Default Layer 1 UI pass: syncs [MenuBar] viewport, paints [Theme] background, measures/arranges/paints root & overlays.
 	Function is renderDefaultUi(SuitCanvas is canvas, Int is w, Int is h, Float is scale){
-		if({ :hasMenuBar }, {
-			:activeMenuBar:viewportW: w;
-			:activeMenuBar:viewportH: h;
+		if({ hasMenuBar }, {
+			activeMenuBar:viewportW: w;
+			activeMenuBar:viewportH: h;
 		});
-		:onBeforeRenderUi(w, h, scale);
-		:defaultDrawCtx:rebind(canvas: canvas);
-		if({ :hasTheme }, {
-			:activeTheme:background:render(ctx: :defaultDrawCtx, x: 0, y: 0, w: w, h: h, scaleFactor: scale);
+		onBeforeRenderUi(w, h, scale);
+		defaultDrawCtx:rebind(canvas: canvas);
+		if({ hasTheme }, {
+			activeTheme:background:render(ctx: defaultDrawCtx, x: 0, y: 0, w: w, h: h, scaleFactor: scale);
 		});
-		if({ :hasRoot }, {
-			:rootNode:measure(c: Constraints(minW: w, maxW: w, minH: h, maxH: h));
-			:rootNode:arrange(bounds: Rect(x: 0, y: 0, width: w, height: h));
-			:onAfterArrangeUi(:defaultDrawCtx, w, h, scale);
-			:rootNode:paint(ctx: :defaultDrawCtx);
-			:rootNode:paintOverlay(ctx: :defaultDrawCtx);
+		if({ hasRoot }, {
+			rootNode:measure(c: Constraints(minW: w, maxW: w, minH: h, maxH: h));
+			rootNode:arrange(bounds: Rect(x: 0, y: 0, width: w, height: h));
+			onAfterArrangeUi(defaultDrawCtx, w, h, scale);
+			rootNode:paint(ctx: defaultDrawCtx);
+			rootNode:paintOverlay(ctx: defaultDrawCtx);
 		});
 	}
 
 	## Attaches a root [Node] whose DPI [Scale] is managed automatically by [SuitApp]
 	## (keeping `ThemeSizes:uiScaleFactor = 1.0` as the user zoom multiplier).
 	Function of SuitApp is setRoot(Node is root){
-		:rootNode: root;
-		:hasRoot: true;
-		:appliedScale: 0.0;
+		rootNode: root;
+		hasRoot: true;
+		appliedScale: 0.0;
 		local ReadOnly of SuitApp is roSelf: ReadOnly(value: :);
 		root:setOnInvalidate(fn: { roSelf:get():requestUiRedraw(); });
-		:requestUiRedraw();
+		requestUiRedraw();
 		return :;
 	}
 
 	local Function is teardownActiveView(){
-		if({ :activeViewSlot:length() > 0 }, {
-			local SuitView is prev: :activeViewSlot:get(index: 0);
+		if({ activeViewSlot:length() > 0 }, {
+			local SuitView is prev: activeViewSlot:get(index: 0);
 			prev:onHide();
 			prev:onDestroy();
-			:activeViewSlot:clear();
+			activeViewSlot:clear();
 		});
 	}
 
 	## Attaches a [SuitView], driving its `onCreate`, `onShow`, `onHide`, and `onDestroy` lifecycle hooks.
 	Function of SuitApp is setRootView(SuitView is view){
-		:teardownActiveView();
-		:activeViewSlot:push(item: view);
+		teardownActiveView();
+		activeViewSlot:push(item: view);
 		local Node is built: view:onCreate();
-		:setRoot(root: built);
+		setRoot(root: built);
 		view:onShow();
 		return :;
 	}
 
 	## Registers the active [Theme] used by [renderDefaultUi] to paint the window background.
 	Function is setTheme(Theme is theme){
-		:activeTheme: theme;
-		:hasTheme: true;
-		:requestUiRedraw();
+		activeTheme: theme;
+		hasTheme: true;
+		requestUiRedraw();
 	}
 
 	## Registers the application [MenuBar] for macOS OS menu bar delegation and global shortcut dispatch.
 	Function is setMenuBar(MenuBar is menuBar){
-		:activeMenuBar: menuBar;
-		:hasMenuBar: true;
+		activeMenuBar: menuBar;
+		hasMenuBar: true;
 	}
 
 	## Registers a non-blocking secondary [Dialog] to be polled and ticked on the main thread.
 	Function is addDialog(Dialog is dlg){
-		:dialogs:add(item: dlg);
+		dialogs:add(item: dlg);
 	}
 
 	## Requests a Layer 1 UI re-render on the secondary UI thread.
 	Function is requestUiRedraw(){
-		:stateLock:lock();
-		:uiDirty: true;
-		:stateLock:unlock();
+		stateLock:lock();
+		uiDirty: true;
+		stateLock:unlock();
 	}
 
 	## Sets the target UI framerate cap (`0` = unlocked).
 	Function is setTargetFps(Int is fps){
-		:stateLock:lock();
-		:targetFps: if({ fps > 0 }, { fps }, { 0 });
-		:stateLock:unlock();
+		stateLock:lock();
+		targetFps: if({ fps > 0 }, { fps }, { 0 });
+		stateLock:unlock();
 	}
 
 	## Last measured Layer 1 UI render duration in microseconds.
 	Function of Int is lastUiRenderUs(){
-		:stateLock:lock();
-		local Int is us: :uiRenderUs;
-		:stateLock:unlock();
+		stateLock:lock();
+		local Int is us: uiRenderUs;
+		stateLock:unlock();
 		return us;
 	}
 
 	## Last published Layer 1 frame generation.
 	Function of Int is lastUiGen(){
-		:stateLock:lock();
-		local Int is g: :uiRenderGen;
-		:stateLock:unlock();
+		stateLock:lock();
+		local Int is g: uiRenderGen;
+		stateLock:unlock();
 		return g;
 	}
 
 	## Stops the running event/UI loops cleanly.
 	Function is stop(){
-		:stateLock:lock();
-		:running: false;
-		:stateLock:unlock();
+		stateLock:lock();
+		running: false;
+		stateLock:unlock();
 	}
 
 	local Function of Boolean is isRunning(){
-		:stateLock:lock();
-		local Boolean is r: :running;
-		:stateLock:unlock();
+		stateLock:lock();
+		local Boolean is r: running;
+		stateLock:unlock();
 		return r;
 	}
 
 	local Function is uiWorkerLoop(){
 		local Array of InputEvent is batch: Array();
 		local Int is lastIdleAnimMs: Time:monotonicMs();
-		while({ :isRunning() }, {
+		while({ isRunning() }, {
 			batch:clear();
-			:inputQueue:drain(out: batch);
+			inputQueue:drain(out: batch);
 			local Boolean is hadInput: batch:length() > 0;
 			local Int is i: 0;
 			while({ i < batch:length() }, {
 				local InputEvent is ev: batch:get(index: i, default: InputEvent:None);
 				local Boolean is overlayWasOpen: false;
-				if({ :hasRoot }, {
-					overlayWasOpen: :rootNode:hasOpenOverlay();
+				if({ hasRoot }, {
+					overlayWasOpen: rootNode:hasOpenOverlay();
 					if({ !overlayWasOpen }, {
-						Conditional:match(on: ev, when: [
+						match(on: ev, when: [
 							InputEvent:PointerButton: local Function(Int is button, Boolean is pressed, Int is x, Int is y){
-								if({ :keyboardNav && pressed && (button == 1 || button == 272) }, {
-									if({ FocusNav:shared:syncClick(root: :rootNode, x: x, y: y) }, { :requestUiRedraw(); });
+								if({ keyboardNav && pressed && (button == 1 || button == 272) }, {
+									if({ FocusNav:shared:syncClick(root: rootNode, x: x, y: y) }, { requestUiRedraw(); });
 								});
 							},
 							else: {}
 						]);
 					});
 				});
-				:inputConsumed: false;
-				:onInput(ev);
-				if({ :hasRoot }, {
-					Conditional:match(on: ev, when: [
+				inputConsumed: false;
+				onInput(ev);
+				if({ hasRoot }, {
+					match(on: ev, when: [
 						InputEvent:PointerEnter: local Function(Boolean is entered, Int is x, Int is y){
 							local Int is curShape: 0;
 							if({ entered }, {
-								curShape: :rootNode:cursorOverlayAt(x: x, y: y);
-								if({ curShape == 0 }, { curShape: :rootNode:cursorAt(x: x, y: y); });
+								curShape: rootNode:cursorOverlayAt(x: x, y: y);
+								if({ curShape == 0 }, { curShape: rootNode:cursorAt(x: x, y: y); });
 							});
-							:stateLock:lock();
-							:targetCursor: curShape;
-							:cursorDirty: true;
-							:stateLock:unlock();
+							stateLock:lock();
+							targetCursor: curShape;
+							cursorDirty: true;
+							stateLock:unlock();
 						},
 						InputEvent:PointerMotion: local Function(Int is x, Int is y){
-							local Int is curShape: :rootNode:cursorOverlayAt(x: x, y: y);
-							if({ curShape == 0 }, { curShape: :rootNode:cursorAt(x: x, y: y); });
-							:stateLock:lock();
-							:targetCursor: curShape;
-							:stateLock:unlock();
+							local Int is curShape: rootNode:cursorOverlayAt(x: x, y: y);
+							if({ curShape == 0 }, { curShape: rootNode:cursorAt(x: x, y: y); });
+							stateLock:lock();
+							targetCursor: curShape;
+							stateLock:unlock();
 						},
 						InputEvent:Key: local Function(Int is key, Boolean is pressed, Int is mods){
-							if({ !:inputConsumed && :keyboardNav && pressed && key == KeyCode:TAB }, {
-								if({ FocusNav:shared:stepTab(root: :rootNode, reverse: KeyMod:hasShift(mods: mods)) }, {
-									:requestUiRedraw();
+							if({ !inputConsumed && keyboardNav && pressed && key == KeyCode:TAB }, {
+								if({ FocusNav:shared:stepTab(root: rootNode, reverse: KeyMod:hasShift(mods: mods)) }, {
+									requestUiRedraw();
 								});
 							});
-							local Boolean is menuAlreadyHandled: if({ pressed && :hasMenuBar }, { :activeMenuBar:consumeHandledInOnEvent() }, { false });
-							if({ !:inputConsumed && !menuAlreadyHandled && :keyboardNav && pressed && :hasMenuBar && (KeyMod:hasCtrl(mods: mods) || KeyMod:hasAlt(mods: mods) || KeyMod:hasSuper(mods: mods)) }, {
-								if({ :activeMenuBar:handleShortcut(key: key, mods: mods) }, {
-									:requestUiRedraw();
+							local Boolean is menuAlreadyHandled: if({ pressed && hasMenuBar }, { activeMenuBar:consumeHandledInOnEvent() }, { false });
+							if({ !inputConsumed && !menuAlreadyHandled && keyboardNav && pressed && hasMenuBar && (KeyMod:hasCtrl(mods: mods) || KeyMod:hasAlt(mods: mods) || KeyMod:hasSuper(mods: mods)) }, {
+								if({ activeMenuBar:handleShortcut(key: key, mods: mods) }, {
+									requestUiRedraw();
 								});
 							});
 						},
@@ -330,46 +330,46 @@ Class is SuitApp{
 
 			local Boolean is svgReady: SvgRenderer:shared:drainCompleted();
 
-			:stateLock:lock();
-			local Boolean is dirty: :uiDirty || hadInput || svgReady;
-			:uiDirty: false;
-			local Int is w: :targetW;
-			local Int is h: :targetH;
-			local Float is sc: :targetScale;
-			:stateLock:unlock();
+			stateLock:lock();
+			local Boolean is dirty: uiDirty || hadInput || svgReady;
+			uiDirty: false;
+			local Int is w: targetW;
+			local Int is h: targetH;
+			local Float is sc: targetScale;
+			stateLock:unlock();
 
 			if({ dirty && w > 0 && h > 0 }, {
-				if({ :hasRoot && sc != :appliedScale }, {
-					:appliedScale: sc;
-					:rootNode:setScale(scale: Scale(factor: sc));
+				if({ hasRoot && sc != appliedScale }, {
+					appliedScale: sc;
+					rootNode:setScale(scale: Scale(factor: sc));
 				});
 				local Int is t0: Time:monotonicUs();
-				local SuitCanvas is back: :compositor:uiLayer:acquireBack(width: w, height: h);
-				:onRenderUi(back, w, h, sc);
-				local Int is gen: :compositor:uiLayer:publish(x: 0, y: 0);
+				local SuitCanvas is back: compositor:uiLayer:acquireBack(width: w, height: h);
+				onRenderUi(back, w, h, sc);
+				local Int is gen: compositor:uiLayer:publish(x: 0, y: 0);
 				local Int is elapsedUs: Time:monotonicUs() - t0;
 				local Boolean is animating: false;
-				if({ :hasRoot }, {
-					animating: :rootNode:stepAnimations(nowMs: Time:monotonicMs());
+				if({ hasRoot }, {
+					animating: rootNode:stepAnimations(nowMs: Time:monotonicMs());
 				});
-				:stateLock:lock();
-				:uiRenderUs: elapsedUs;
-				:uiRenderGen: gen;
-				local Int is capFps: :targetFps;
-				if({ animating }, { :uiDirty: true; });
-				:stateLock:unlock();
+				stateLock:lock();
+				uiRenderUs: elapsedUs;
+				uiRenderGen: gen;
+				local Int is capFps: targetFps;
+				if({ animating }, { uiDirty: true; });
+				stateLock:unlock();
 				if({ animating && capFps > 0 }, {
 					local Int is sleepUs: (1000000 / capFps) - elapsedUs;
 					if({ sleepUs > 500 }, { Time:sleepUs(us: sleepUs); });
 				});
 			}, {
 				local Int is nowMs: Time:monotonicMs();
-				if({ :hasRoot && nowMs - lastIdleAnimMs >= 32 }, {
+				if({ hasRoot && nowMs - lastIdleAnimMs >= 32 }, {
 					lastIdleAnimMs: nowMs;
-					if({ :rootNode:stepAnimations(nowMs: nowMs) }, {
-						:stateLock:lock();
-						:uiDirty: true;
-						:stateLock:unlock();
+					if({ rootNode:stepAnimations(nowMs: nowMs) }, {
+						stateLock:lock();
+						uiDirty: true;
+						stateLock:unlock();
 					});
 				});
 				Time:sleepMs(ms: 8);
@@ -380,22 +380,22 @@ Class is SuitApp{
 	## Runs the full windowed loop: main thread handles OS events + composition/present,
 	## secondary UI thread handles [InputQueue] + Layer 1 rendering.
 	Function is setClipboard(String is text){
-		if({ :hasActiveWin && Thread:currentId() == :windowThreadId }, {
-			:activeWin:setClipboard(text: text);
+		if({ hasActiveWin && Thread:currentId() == windowThreadId }, {
+			activeWin:setClipboard(text: text);
 			return;
 		});
-		:clipWriteCh:send(item: text);
+		clipWriteCh:send(item: text);
 	}
 
 	## Returns the current OS clipboard text from the window thread without locking.
 	Function of String is getClipboard(){
-		if({ !:isRunning() }, { return ''; });
-		if({ :hasActiveWin && Thread:currentId() == :windowThreadId }, {
-			return :activeWin:getClipboard();
+		if({ !isRunning() }, { return ''; });
+		if({ hasActiveWin && Thread:currentId() == windowThreadId }, {
+			return activeWin:getClipboard();
 		});
-		:clipReqCh:send(item: true);
-		while({ :isRunning() }, {
-			local String is got: :clipRespCh:tryReceive(default: '__CLIP_NONE__');
+		clipReqCh:send(item: true);
+		while({ isRunning() }, {
+			local String is got: clipRespCh:tryReceive(default: '__CLIP_NONE__');
 			if({ got != '__CLIP_NONE__' }, { return got; });
 			Time:sleepMs(ms: 1);
 		});
@@ -404,8 +404,8 @@ Class is SuitApp{
 
 	## Executes run with [durationMs].
 	Function is run(Int is durationMs: 0){
-		local Int is openW: if({ :screenWidthRatio > 0.0 }, { -((:screenWidthRatio * 1000.0) as Int) }, { :width });
-		local Int is openH: if({ :screenHeightRatio > 0.0 }, { -((:screenHeightRatio * 1000.0) as Int) }, { :height });
+		local Int is openW: if({ screenWidthRatio > 0.0 }, { -((screenWidthRatio * 1000.0) as Int) }, { width });
+		local Int is openH: if({ screenHeightRatio > 0.0 }, { -((screenHeightRatio * 1000.0) as Int) }, { height });
 		local SuitWindow is win: SuitWindow(
 			title: :title,
 			width: openW,
@@ -414,17 +414,17 @@ Class is SuitApp{
 			useVulkan: :useVulkan
 		);
 		if({ !win:open() }, { return; });
-		:windowThreadId: Thread:currentId();
-		:activeWin: win;
-		:hasActiveWin: true;
-		if({ :interceptClose }, { win:setInterceptClose(enabled: true); });
-		if({ :screenWidthRatio > 0.0 || :screenHeightRatio > 0.0 }, {
+		windowThreadId: Thread:currentId();
+		activeWin: win;
+		hasActiveWin: true;
+		if({ interceptClose }, { win:setInterceptClose(enabled: true); });
+		if({ screenWidthRatio > 0.0 || screenHeightRatio > 0.0 }, {
 			local Int is sw: win:screenWidth();
 			local Int is sh: win:screenHeight();
-			local Int is rw: if({ :screenWidthRatio > 0.0 && sw > 0 }, { ((sw as Float) * :screenWidthRatio) as Int }, { win:width() });
-			local Int is rh: if({ :screenHeightRatio > 0.0 && sh > 0 }, { ((sh as Float) * :screenHeightRatio) as Int }, { win:height() });
-			if({ :minWidth > 0 && rw < :minWidth }, { rw: :minWidth; });
-			if({ :minHeight > 0 && rh < :minHeight }, { rh: :minHeight; });
+			local Int is rw: if({ screenWidthRatio > 0.0 && sw > 0 }, { ((sw as Float) * screenWidthRatio) as Int }, { win:width() });
+			local Int is rh: if({ screenHeightRatio > 0.0 && sh > 0 }, { ((sh as Float) * screenHeightRatio) as Int }, { win:height() });
+			if({ minWidth > 0 && rw < minWidth }, { rw: minWidth; });
+			if({ minHeight > 0 && rh < minHeight }, { rh: minHeight; });
 			local Int is dw: rw - win:width();
 			local Int is dh: rh - win:height();
 			if({ dw < 0 }, { dw: -dw; });
@@ -433,34 +433,34 @@ Class is SuitApp{
 				win:setSize(width: rw, height: rh);
 			});
 		});
-		if({ :centerOnOpen }, { win:center(); });
-		if({ :minWidth > 0 || :minHeight > 0 }, {
-			win:setMinSize(minW: :minWidth, minH: :minHeight);
+		if({ centerOnOpen }, { win:center(); });
+		if({ minWidth > 0 || minHeight > 0 }, {
+			win:setMinSize(minW: minWidth, minH: minHeight);
 		});
-		if({ :iconSvg:length() > 0 }, {
+		if({ iconSvg:length() > 0 }, {
 			local Float is ws: win:scaleFactor();
 			local Int is iconPx: (32.0 * ws) as Int;
 			if({ iconPx < 32 }, { iconPx: 32; });
-			local SvgBitmap is iconBmp: SvgRenderer:shared:rasterize(svgSrc: :iconSvg, widthPx: iconPx, heightPx: iconPx);
+			local SvgBitmap is iconBmp: SvgRenderer:shared:rasterize(svgSrc: iconSvg, widthPx: iconPx, heightPx: iconPx);
 			if({ iconBmp:argbAddr != 0 }, {
 				win:setIcon(pixelsAddr: iconBmp:argbAddr, width: iconBmp:width, height: iconBmp:height);
 			});
 		});
 
-		if({ :hasMenuBar && win:supportsOsMenuBar() }, {
-			:activeMenuBar:syncToOsMenuBar(win: win, appTitle: :title);
+		if({ hasMenuBar && win:supportsOsMenuBar() }, {
+			activeMenuBar:syncToOsMenuBar(win: win, appTitle: title);
 		});
 
-		:stateLock:lock();
-		:targetW: win:width();
-		:targetH: win:height();
-		:targetScale: win:scaleFactor();
-		:scaleFactor: :targetScale;
-		:running: true;
-		:uiDirty: true;
-		:stateLock:unlock();
+		stateLock:lock();
+		targetW: win:width();
+		targetH: win:height();
+		targetScale: win:scaleFactor();
+		scaleFactor: targetScale;
+		running: true;
+		uiDirty: true;
+		stateLock:unlock();
 
-		local SuitCanvas is presentCanvas: SuitCanvas(width: :targetW, height: :targetH);
+		local SuitCanvas is presentCanvas: SuitCanvas(width: targetW, height: targetH);
 		presentCanvas:clear(color: (255 << 24) | (24 << 16) | (24 << 8) | 28);
 		win:present(canvas: presentCanvas);
 
@@ -480,17 +480,17 @@ Class is SuitApp{
 				roApp:get():uiWorkerLoop();
 			});
 
-			while({ :isRunning() && win:isOpen() }, {
+			while({ isRunning() && win:isOpen() }, {
 				local Int is nowMs: Time:monotonicMs();
 				if({ durationMs > 0 && (nowMs - startMs) >= durationMs }, {
-					:stop();
+					stop();
 				}, {
 					if({ !win:pollTimeout(timeoutMs: 8) }, {
-						:stop();
+						stop();
 					}, {
 						if({ win:consumeCloseRequested() }, {
-							local Function of Boolean is closeCb: :onCloseRequest;
-							if({ closeCb() }, { :stop(); });
+							local Function of Boolean is closeCb: onCloseRequest;
+							if({ closeCb() }, { stop(); });
 						}, {
 							# Forward all pending OS events to the UI thread
 							local Boolean is polling: true;
@@ -500,21 +500,21 @@ Class is SuitApp{
 								if({ ev:ordinal() == 0 }, {
 									polling: false;
 								}, {
-									:inputQueue:push(ev: ev);
+									inputQueue:push(ev: ev);
 									drained: drained + 1;
 								});
 							});
-							if({ :hasMenuBar && win:supportsOsMenuBar() }, {
+							if({ hasMenuBar && win:supportsOsMenuBar() }, {
 								local Int is actUid: win:pollMenuAction();
 								while({ actUid > 0 }, {
-									if({ :activeMenuBar:handleOsMenuAction(uid: actUid) }, { :requestUiRedraw(); });
+									if({ activeMenuBar:handleOsMenuAction(uid: actUid) }, { requestUiRedraw(); });
 									actUid: win:pollMenuAction();
 								});
-								:activeMenuBar:syncOsMenuStates(win: win, appTitle: :title);
+								activeMenuBar:syncOsMenuStates(win: win, appTitle: title);
 							});
 							local Int is di: 0;
-							while({ di < :dialogs:length() }, {
-								local Dialog is dlg: :dialogs:get(index: di);
+							while({ di < dialogs:length() }, {
+								local Dialog is dlg: dialogs:get(index: di);
 								if({ !dlg:isShown && dlg:open:current() }, {
 									local Float is curWinSc: win:scaleFactor();
 									if({ curWinSc > 0.0 && curWinSc != dlg:scale:factor }, {
@@ -526,31 +526,31 @@ Class is SuitApp{
 								di: di + 1;
 							});
 
-							local String is clipW: :clipWriteCh:tryReceive(default: '__CLIP_NONE__');
+							local String is clipW: clipWriteCh:tryReceive(default: '__CLIP_NONE__');
 							while({ clipW != '__CLIP_NONE__' }, {
 								win:setClipboard(text: clipW);
-								clipW: :clipWriteCh:tryReceive(default: '__CLIP_NONE__');
+								clipW: clipWriteCh:tryReceive(default: '__CLIP_NONE__');
 							});
-							if({ :clipReqCh:tryReceive(default: false) }, {
-								:clipRespCh:send(item: win:getClipboard());
+							if({ clipReqCh:tryReceive(default: false) }, {
+								clipRespCh:send(item: win:getClipboard());
 							});
 
 							# Propagate resize to UI thread if window dimensions changed
 							local Int is curW: win:width();
 							local Int is curH: win:height();
 							local Float is curSc: win:scaleFactor();
-							:stateLock:lock();
-							local Int is wantCur: :targetCursor;
-							local Boolean is forceCur: :cursorDirty;
-							:cursorDirty: false;
-							if({ curW != :targetW || curH != :targetH || curSc != :targetScale }, {
-								:targetW: curW;
-								:targetH: curH;
-								:targetScale: curSc;
-								:scaleFactor: curSc;
-								:uiDirty: true;
+							stateLock:lock();
+							local Int is wantCur: targetCursor;
+							local Boolean is forceCur: cursorDirty;
+							cursorDirty: false;
+							if({ curW != targetW || curH != targetH || curSc != targetScale }, {
+								targetW: curW;
+								targetH: curH;
+								targetScale: curSc;
+								scaleFactor: curSc;
+								uiDirty: true;
 							});
-							:stateLock:unlock();
+							stateLock:unlock();
 							if({ wantCur != lastAppliedCursor || forceCur }, {
 								lastAppliedCursor: wantCur;
 								win:setCursor(kind: wantCur);
@@ -559,12 +559,12 @@ Class is SuitApp{
 							if({ curW > 0 && curH > 0 }, {
 								presentCanvas:resize(width: curW, height: curH);
 
-								if({ :hasVulkan }, {
-									:compositor:vulkanLayer:visible: true;
-									:onRenderVulkan(:compositor:vulkanLayer, curW, curH, nowMs);
+								if({ hasVulkan }, {
+									compositor:vulkanLayer:visible: true;
+									onRenderVulkan(compositor:vulkanLayer, curW, curH, nowMs);
 								}, {
-									if({ :compositor:vulkanLayer:hasBuffers() }, {
-										:compositor:vulkanLayer:dispose();
+									if({ compositor:vulkanLayer:hasBuffers() }, {
+										compositor:vulkanLayer:dispose();
 									});
 								});
 
@@ -576,18 +576,18 @@ Class is SuitApp{
 									smoothFps: (smoothFps * 0.9) + (instFps * 0.1);
 								});
 
-								if({ :hasOverlay }, {
-									:compositor:overlayLayer:visible: true;
-									local SuitCanvas is ovBack: :compositor:overlayLayer:acquireBack(width: 0, height: 0);
-									:onRenderOverlay(ovBack, curW, curH, smoothFps, dtUs);
-									:compositor:overlayLayer:publish();
+								if({ hasOverlay }, {
+									compositor:overlayLayer:visible: true;
+									local SuitCanvas is ovBack: compositor:overlayLayer:acquireBack(width: 0, height: 0);
+									onRenderOverlay(ovBack, curW, curH, smoothFps, dtUs);
+									compositor:overlayLayer:publish();
 								}, {
-									if({ :compositor:overlayLayer:hasBuffers() }, {
-										:compositor:overlayLayer:dispose();
+									if({ compositor:overlayLayer:hasBuffers() }, {
+										compositor:overlayLayer:dispose();
 									});
 								});
 
-								if({ :compositor:composite(target: presentCanvas) }, {
+								if({ compositor:composite(target: presentCanvas) }, {
 									win:present(canvas: presentCanvas);
 								});
 							});
@@ -596,7 +596,7 @@ Class is SuitApp{
 				});
 			});
 
-			:stop();
+			stop();
 			uiTask:await();
 			roSvg:get():stopWorker();
 			svgTask:await();
@@ -604,30 +604,30 @@ Class is SuitApp{
 		});
 
 		local Int is diEnd: 0;
-		while({ diEnd < :dialogs:length() }, {
-			:dialogs:get(index: diEnd):dispose();
+		while({ diEnd < dialogs:length() }, {
+			dialogs:get(index: diEnd):dispose();
 			diEnd: diEnd + 1;
 		});
 		presentCanvas:dispose();
-		:compositor:dispose();
-		:hasActiveWin: false;
-		:windowThreadId: 0;
+		compositor:dispose();
+		hasActiveWin: false;
+		windowThreadId: 0;
 		win:close();
-		:teardownActiveView();
+		teardownActiveView();
 	}
 
 	## Headless multi-threaded execution for CI/unit tests: exercises [InputQueue], UI thread,
 	## optional Layer 2/3 hooks, and [LayerCompositor] without requiring a window server.
 	Function of Int is runHeadless(Int is durationMs: 80){
-		local Int is hw: if({ :width > 0 }, { :width }, { 800 });
-		local Int is hh: if({ :height > 0 }, { :height }, { 600 });
-		:stateLock:lock();
-		:targetW: hw;
-		:targetH: hh;
-		:targetScale: :scaleFactor;
-		:running: true;
-		:uiDirty: true;
-		:stateLock:unlock();
+		local Int is hw: if({ width > 0 }, { width }, { 800 });
+		local Int is hh: if({ height > 0 }, { height }, { 600 });
+		stateLock:lock();
+		targetW: hw;
+		targetH: hh;
+		targetScale: scaleFactor;
+		running: true;
+		uiDirty: true;
+		stateLock:unlock();
 
 		local SuitCanvas is presentCanvas: SuitCanvas(width: hw, height: hh);
 		local Int is composites: 0;
@@ -644,29 +644,29 @@ Class is SuitApp{
 				roApp:get():uiWorkerLoop();
 			});
 
-			while({ :isRunning() }, {
+			while({ isRunning() }, {
 				local Int is nowMs: Time:monotonicMs();
 				if({ (nowMs - startMs) >= durationMs }, {
-					:stop();
+					stop();
 				}, {
-					if({ :hasVulkan }, {
-						:compositor:vulkanLayer:visible: true;
-						:onRenderVulkan(:compositor:vulkanLayer, hw, hh, nowMs);
+					if({ hasVulkan }, {
+						compositor:vulkanLayer:visible: true;
+						onRenderVulkan(compositor:vulkanLayer, hw, hh, nowMs);
 					});
-					if({ :hasOverlay }, {
-						:compositor:overlayLayer:visible: true;
-						local SuitCanvas is ovBack: :compositor:overlayLayer:acquireBack(width: 160, height: 40);
-						:onRenderOverlay(ovBack, hw, hh, 60.0, 16667);
-						:compositor:overlayLayer:publish(x: 16, y: 16);
+					if({ hasOverlay }, {
+						compositor:overlayLayer:visible: true;
+						local SuitCanvas is ovBack: compositor:overlayLayer:acquireBack(width: 160, height: 40);
+						onRenderOverlay(ovBack, hw, hh, 60.0, 16667);
+						compositor:overlayLayer:publish(x: 16, y: 16);
 					});
-					if({ :compositor:composite(target: presentCanvas) }, {
+					if({ compositor:composite(target: presentCanvas) }, {
 						composites: composites + 1;
 					});
 					Time:sleepMs(ms: 4);
 				});
 			});
 
-			:stop();
+			stop();
 			uiTask:await();
 			roSvg:get():stopWorker();
 			svgTask:await();
@@ -674,7 +674,7 @@ Class is SuitApp{
 		});
 
 		presentCanvas:dispose();
-		:teardownActiveView();
+		teardownActiveView();
 		return composites;
 	}
 }

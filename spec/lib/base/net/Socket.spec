@@ -29,7 +29,7 @@ Class is Socket{
 		}, {
 			'Socket error'
 		});
-		onError(SpecError:init(kind: kind, description: msg));
+		onError(SpecError(kind: kind, description: msg));
 	}
 
 	## Connects to a remote TCP server at [host]:[port].
@@ -79,12 +79,12 @@ Class is Socket{
 	## @return: Connected client Socket instance.
 	Function of Socket is accept(Function is onError: local Function(SpecError of NetError is error){ :raiseError(error: error); }){
 		local Socket is client: Socket:init();
-		local Int is clientFd: base:sysinternal:Socket:pal_socket_accept(fd: :descriptor);
+		local Int is clientFd: base:sysinternal:Socket:pal_socket_accept(fd: descriptor);
 		if({ clientFd >= 0 }, {
 			client:descriptor: clientFd;
 			client:isClosed: false;
 		}, {
-			:emitLastError(kind: NetError:IO_ERROR, onError: onError);
+			emitLastError(kind: NetError:IO_ERROR, onError: onError);
 		});
 		return client;
 	}
@@ -98,9 +98,9 @@ Class is Socket{
 	Function of Int is send(List of Byte is data, Function is onError: local Function(SpecError of NetError is error){ :raiseError(error: error); }){
 		local Int is ptr: data:rawDataAddr();
 		local Int is len: data:length();
-		local Int is n: base:sysinternal:Socket:pal_socket_send(fd: :descriptor, data_addr: ptr, len: len);
+		local Int is n: base:sysinternal:Socket:pal_socket_send(fd: descriptor, data_addr: ptr, len: len);
 		if({ n < 0 }, {
-			:emitLastError(kind: NetError:IO_ERROR, onError: onError);
+			emitLastError(kind: NetError:IO_ERROR, onError: onError);
 		});
 		return n;
 	}
@@ -115,9 +115,9 @@ Class is Socket{
 		local Int is sAddr: Mem:objToAddr(obj: text);
 		local Int is ptr: if({ sAddr != 0 }, { Mem:loadI64(ptr: sAddr, byteOffset: 0) }, { 0 });
 		local Int is len: if({ sAddr != 0 }, { Mem:loadI64(ptr: sAddr, byteOffset: 8) }, { 0 });
-		local Int is n: base:sysinternal:Socket:pal_socket_send(fd: :descriptor, data_addr: ptr, len: len);
+		local Int is n: base:sysinternal:Socket:pal_socket_send(fd: descriptor, data_addr: ptr, len: len);
 		if({ n < 0 }, {
-			:emitLastError(kind: NetError:IO_ERROR, onError: onError);
+			emitLastError(kind: NetError:IO_ERROR, onError: onError);
 		});
 		return n;
 	}
@@ -130,9 +130,9 @@ Class is Socket{
 	## @return: Received ByteBuffer.
 	Function of List of Byte is receive(Int is maxBytes: 4096, Function is onError: local Function(SpecError of NetError is error){ :raiseError(error: error); }){
 		local [Byte] is empty;
-		if({ :isClosed }, {
+		if({ isClosed }, {
 			base:sysinternal:Socket:pal_socket_recv(fd: -1, dst_addr: 0, max_bytes: 0);
-			:emitLastError(kind: NetError:IO_ERROR, onError: onError);
+			emitLastError(kind: NetError:IO_ERROR, onError: onError);
 			return empty;
 		});
 		local Int is cap: maxBytes;
@@ -140,10 +140,10 @@ Class is Socket{
 		if({ cap > 1048576 }, { cap: 1048576; });
 		local [Byte] is b;
 		local Int is dataPtr: Mem:alloc(bytes: cap);
-		local Int is n: base:sysinternal:Socket:pal_socket_recv(fd: :descriptor, dst_addr: dataPtr, max_bytes: cap);
+		local Int is n: base:sysinternal:Socket:pal_socket_recv(fd: descriptor, dst_addr: dataPtr, max_bytes: cap);
 		if({ n < 0 }, {
 			Mem:free(ptr: dataPtr);
-			:emitLastError(kind: NetError:IO_ERROR, onError: onError);
+			emitLastError(kind: NetError:IO_ERROR, onError: onError);
 			return empty;
 		});
 		b:adoptRawBuffer(dataPtr: dataPtr, length: n, capacity: cap);
@@ -157,7 +157,7 @@ Class is Socket{
 	## (`SpecError of NetError`).
 	## @return: Received String.
 	Function of String is receiveString(Int is maxBytes: 4096, Function is onError: local Function(SpecError of NetError is error){ :raiseError(error: error); }){
-		local List of Byte is b: :receive(maxBytes: maxBytes, onError: onError);
+		local List of Byte is b: receive(maxBytes: maxBytes, onError: onError);
 		return b:toString();
 	}
 
@@ -168,10 +168,10 @@ Class is Socket{
 	## @param timeoutMs: Wait timeout in milliseconds (0 for non-blocking).
 	## @return: true if ready for I/O.
 	Function of Boolean is poll(Int is mode: 1, Int is timeoutMs: 0){
-		if({ :isClosed }, {
+		if({ isClosed }, {
 			return false;
 		});
-		return base:sysinternal:Socket:socket_poll(fd: :descriptor, mode: mode, timeout_ms: timeoutMs) == 1;
+		return base:sysinternal:Socket:socket_poll(fd: descriptor, mode: mode, timeout_ms: timeoutMs) == 1;
 	}
 
 	## Sets socket send and receive timeout.
@@ -179,30 +179,30 @@ Class is Socket{
 	## @param timeoutMs: Timeout in milliseconds.
 	## @return: true if successfully configured.
 	Function of Boolean is setTimeout(Int is timeoutMs){
-		if({ :isClosed }, {
+		if({ isClosed }, {
 			return false;
 		});
-		return base:sysinternal:Socket:socket_set_timeout(fd: :descriptor, timeout_ms: timeoutMs) == 0;
+		return base:sysinternal:Socket:socket_set_timeout(fd: descriptor, timeout_ms: timeoutMs) == 0;
 	}
 
 	## Closes the socket connection.
 	Function is close(){
-		if({ !:isClosed }, {
-			base:sysinternal:Socket:socket_close(fd: :descriptor);
-			:isClosed: true;
-			:descriptor: -1;
+		if({ !isClosed }, {
+			base:sysinternal:Socket:socket_close(fd: descriptor);
+			isClosed: true;
+			descriptor: -1;
 		});
 	}
 
 	## Returns the local bound port (useful after `listen(port: 0)`), or -1 if closed/error.
 	Function of Int is localPort(){
-		if({ :isClosed }, { return -1; });
-		return base:sysinternal:Socket:pal_socket_local_port(fd: :descriptor);
+		if({ isClosed }, { return -1; });
+		return base:sysinternal:Socket:pal_socket_local_port(fd: descriptor);
 	}
 
 	## Returns true if the socket is open and connected.
 	Function of Boolean is isOpen(){
-		return !:isClosed;
+		return !isClosed;
 	}
 
 	## Computes/returns raw last error (`Int`).

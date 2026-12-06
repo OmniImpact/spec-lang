@@ -13,7 +13,7 @@ Class is Sort{
 	Function is sortInts(Array of Int is values){
 		local Int is len: values:length();
 		if({ len > 1 }, {
-			:qsortInts(values: values, lo: 0, hi: len - 1, desc: false);
+			qsortInts(values: values, lo: 0, hi: len - 1, desc: false);
 		});
 	}
 
@@ -21,21 +21,21 @@ Class is Sort{
 	Function is sortIntsDesc(Array of Int is values){
 		local Int is len: values:length();
 		if({ len > 1 }, {
-			:qsortInts(values: values, lo: 0, hi: len - 1, desc: true);
+			qsortInts(values: values, lo: 0, hi: len - 1, desc: true);
 		});
 	}
 
 	## Returns a new array containing [values] sorted in ascending integer order.
 	Function of Array of Int is ints(Array of Int is values){
 		local Array of Int is out: values:copy();
-		:sortInts(values: out);
+		sortInts(values: out);
 		return out;
 	}
 
 	## Returns a new array containing [values] sorted in descending integer order.
 	Function of Array of Int is intsDesc(Array of Int is values){
 		local Array of Int is out: values:copy();
-		:sortIntsDesc(values: out);
+		sortIntsDesc(values: out);
 		return out;
 	}
 
@@ -43,7 +43,7 @@ Class is Sort{
 	Function is sortStrings(Array of String is values){
 		local Int is len: values:length();
 		if({ len > 1 }, {
-			:qsortStrings(values: values, lo: 0, hi: len - 1, desc: false);
+			qsortStrings(values: values, lo: 0, hi: len - 1, desc: false);
 		});
 	}
 
@@ -51,21 +51,21 @@ Class is Sort{
 	Function is sortStringsDesc(Array of String is values){
 		local Int is len: values:length();
 		if({ len > 1 }, {
-			:qsortStrings(values: values, lo: 0, hi: len - 1, desc: true);
+			qsortStrings(values: values, lo: 0, hi: len - 1, desc: true);
 		});
 	}
 
 	## Returns a new array containing [values] sorted in ascending lexicographical order.
 	Function of Array of String is strings(Array of String is values){
 		local Array of String is out: values:copy();
-		:sortStrings(values: out);
+		sortStrings(values: out);
 		return out;
 	}
 
 	## Returns a new array containing [values] sorted in descending lexicographical order.
 	Function of Array of String is stringsDesc(Array of String is values){
 		local Array of String is out: values:copy();
-		:sortStringsDesc(values: out);
+		sortStringsDesc(values: out);
 		return out;
 	}
 
@@ -73,14 +73,14 @@ Class is Sort{
 	Function is sortBy(Array is values, Function of Int is compare){
 		local Int is len: values:length();
 		if({ len > 1 }, {
-			:qsortBy(values: values, lo: 0, hi: len - 1, compare: compare);
+			qsortBy(values: values, lo: 0, hi: len - 1, compare: compare);
 		});
 	}
 
 	## Returns a new array containing [values] sorted using [compare](a, b).
 	Function of Array is by(Array is values, Function of Int is compare){
 		local Array is out: values:copy();
-		:sortBy(values: out, compare: compare);
+		sortBy(values: out, compare: compare);
 		return out;
 	}
 
@@ -107,8 +107,8 @@ Class is Sort{
 				j: j - 1;
 			});
 		});
-		if({ lo < j }, { :qsortInts(values: values, lo: lo, hi: j, desc: desc); });
-		if({ i < hi }, { :qsortInts(values: values, lo: i, hi: hi, desc: desc); });
+		if({ lo < j }, { qsortInts(values: values, lo: lo, hi: j, desc: desc); });
+		if({ i < hi }, { qsortInts(values: values, lo: i, hi: hi, desc: desc); });
 	}
 
 	local Function is qsortStrings(Array of String is values, Int is lo, Int is hi, Boolean is desc){
@@ -134,8 +134,8 @@ Class is Sort{
 				j: j - 1;
 			});
 		});
-		if({ lo < j }, { :qsortStrings(values: values, lo: lo, hi: j, desc: desc); });
-		if({ i < hi }, { :qsortStrings(values: values, lo: i, hi: hi, desc: desc); });
+		if({ lo < j }, { qsortStrings(values: values, lo: lo, hi: j, desc: desc); });
+		if({ i < hi }, { qsortStrings(values: values, lo: i, hi: hi, desc: desc); });
 	}
 
 	local Function is qsortBy(Array is values, Int is lo, Int is hi, Function of Int is compare){
@@ -172,15 +172,15 @@ Class is Sort{
 				j: j - 1;
 			});
 		});
-		if({ lo < j }, { :qsortBy(values: values, lo: lo, hi: j, compare: compare); });
-		if({ i < hi }, { :qsortBy(values: values, lo: i, hi: hi, compare: compare); });
+		if({ lo < j }, { qsortBy(values: values, lo: lo, hi: j, compare: compare); });
+		if({ i < hi }, { qsortBy(values: values, lo: i, hi: hi, compare: compare); });
 	}
 
 	## Sorts [values] in place in ascending floating-point order.
 	Function is sortFloats(Array of Float is values){
 		local Int is len: values:length();
 		if({ len > 1 }, {
-			:qsortFloats(values: values, lo: 0, hi: len - 1, desc: false);
+			qsortFloats(values: values, lo: 0, hi: len - 1, desc: false);
 		});
 	}
 
@@ -188,21 +188,21 @@ Class is Sort{
 	Function is sortFloatsDesc(Array of Float is values){
 		local Int is len: values:length();
 		if({ len > 1 }, {
-			:qsortFloats(values: values, lo: 0, hi: len - 1, desc: true);
+			qsortFloats(values: values, lo: 0, hi: len - 1, desc: true);
 		});
 	}
 
 	## Returns a new array containing [values] sorted in ascending floating-point order.
 	Function of Array of Float is floats(Array of Float is values){
 		local Array of Float is out: values:copy();
-		:sortFloats(values: out);
+		sortFloats(values: out);
 		return out;
 	}
 
 	## Returns a new array containing [values] sorted in descending floating-point order.
 	Function of Array of Float is floatsDesc(Array of Float is values){
 		local Array of Float is out: values:copy();
-		:sortFloatsDesc(values: out);
+		sortFloatsDesc(values: out);
 		return out;
 	}
 
@@ -232,8 +232,8 @@ Class is Sort{
 				j: j - 1;
 			});
 		});
-		if({ lo < j }, { :qsortFloats(values: values, lo: lo, hi: j, desc: desc); });
-		if({ i < hi }, { :qsortFloats(values: values, lo: i, hi: hi, desc: desc); });
+		if({ lo < j }, { qsortFloats(values: values, lo: lo, hi: j, desc: desc); });
+		if({ i < hi }, { qsortFloats(values: values, lo: i, hi: hi, desc: desc); });
 	}
 
 }

@@ -17,7 +17,7 @@ Class of LintRule is LoopConstructionRule{
 	local Int is loopDepth: 0;
 
 	replace Function is init(){
-		:loopDepth: 0;
+		loopDepth: 0;
 	}
 
 	replace Function of String is id(){
@@ -39,12 +39,12 @@ Class of LintRule is LoopConstructionRule{
 				handledCall: true;
 				local String is method: cd:name;
 
-				if({ method == 'init' && :loopDepth > 0 && :isClassTarget(target: cd:target) }, {
-					issues:push(item: LintIssue:init(line: 0, isWarning: true, message: 'Construction inside a loop body: hoist the instance out of the loop (E10).'));
+				if({ method == 'init' && loopDepth > 0 && isClassTarget(target: cd:target) }, {
+					issues:push(item: LintIssue(line: 0, isWarning: true, message: 'Construction inside a loop body: hoist the instance out of the loop (E10).'));
 				});
 
-				:checkExpression(expr: cd:target, issues: issues);
-				local Boolean is isLoop: :isLoopCall(call: cd);
+				checkExpression(expr: cd:target, issues: issues);
+				local Boolean is isLoop: isLoopCall(call: cd);
 				local Int is ai: 0;
 				while({ ai < cd:args:length() }, {
 					local NamedArg is arg: cd:args:get(index: ai);
@@ -53,12 +53,12 @@ Class of LintRule is LoopConstructionRule{
 						else: { false; }
 					], default: {});
 					if({ isLoop && isAnon }, {
-						local Int is savedDepth: :loopDepth;
-						:loopDepth: :loopDepth + 1;
-						:checkExpression(expr: arg:value, issues: issues);
-						:loopDepth: savedDepth;
+						local Int is savedDepth: loopDepth;
+						loopDepth: loopDepth + 1;
+						checkExpression(expr: arg:value, issues: issues);
+						loopDepth: savedDepth;
 					}, {
-						:checkExpression(expr: arg:value, issues: issues);
+						checkExpression(expr: arg:value, issues: issues);
 					});
 					ai++;
 				});
@@ -66,20 +66,20 @@ Class of LintRule is LoopConstructionRule{
 		], default: {});
 
 		if({ !handledCall }, {
-			:traverseExpression(expr: expr, issues: issues);
+			traverseExpression(expr: expr, issues: issues);
 		});
 	}
 
 	## True when [call] is a loop driver call (Loops:*, Loop:*, or bare while/loop/repeat).
 	Function of Boolean is isLoopCall(CallData is call){
-		local String is targetName: :extractTargetName(target: call:target);
+		local String is targetName: extractTargetName(target: call:target);
 		local String is method: call:name;
 		return targetName == 'Loops' || targetName == 'Loop' || method == 'while' || method == 'loop' || method == 'repeat';
 	}
 
 	## True when [target] is an upper-case class name.
 	Function of Boolean is isClassTarget(Expression is target){
-		local String is name: :extractTargetName(target: target);
-		return :isUpperName(name: name);
+		local String is name: extractTargetName(target: target);
+		return isUpperName(name: name);
 	}
 }

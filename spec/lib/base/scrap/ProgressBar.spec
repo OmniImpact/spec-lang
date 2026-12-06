@@ -34,7 +34,7 @@ Class of Node is ProgressBar{
 		Float is heightPt: 14.0,
 		String is tooltip: ''
 	){
-		:value: :clamp01(v: value);
+		:value: clamp01(v: value);
 		:showPercent: showPercent;
 		:showLabel: showLabel;
 		:label: label;
@@ -43,8 +43,8 @@ Class of Node is ProgressBar{
 		:maxWidthPt: maxWidthPt;
 		:heightPt: heightPt;
 		:tooltip: tooltip;
-		:anim:offsetX:stop(snapVal: :value);
-		:pointerTransparent: true;
+		anim:offsetX:stop(snapVal: :value);
+		pointerTransparent: true;
 	}
 
 	local Function of Float is clamp01(Float is v){
@@ -55,46 +55,46 @@ Class of Node is ProgressBar{
 
 	## Sets value using [next].
 	Function is setValue(Float is next){
-		:value: :clamp01(v: next);
-		:anim:offsetX:animateTo(target: :value, durationMs: 160);
+		value: clamp01(v: next);
+		anim:offsetX:animateTo(target: value, durationMs: 160);
 	}
 
 	## Sets indeterminate using [next].
 	Function is setIndeterminate(Boolean is next){
-		if({ :indeterminate != next }, {
-			:indeterminate: next;
-			:lastTickMs: 0;
+		if({ indeterminate != next }, {
+			indeterminate: next;
+			lastTickMs: 0;
 		});
 	}
 
 	## Advances active animations to [nowMs], returning `true` while still animating.
 	replace Function of Boolean is stepAnimations(Int is nowMs){
-		local Boolean is baseActive: :anim:step(nowMs: nowMs);
-		if({ !:indeterminate }, { return baseActive; });
-		if({ :lastTickMs > 0 }, {
-			local Int is dt: nowMs - :lastTickMs;
+		local Boolean is baseActive: anim:step(nowMs: nowMs);
+		if({ !indeterminate }, { return baseActive; });
+		if({ lastTickMs > 0 }, {
+			local Int is dt: nowMs - lastTickMs;
 			if({ dt > 0 && dt < 500 }, {
-				:animPhase: :animPhase + (dt as Float) / 1400.0;
-				while({ :animPhase >= 1.0 }, { :animPhase: :animPhase - 1.0; });
+				animPhase: animPhase + (dt as Float) / 1400.0;
+				while({ animPhase >= 1.0 }, { animPhase: animPhase - 1.0; });
 			});
 		});
-		:lastTickMs: nowMs;
+		lastTickMs: nowMs;
 		return true;
 	}
 
 	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
-		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
-		local Int is maxPx: if({ :maxWidthPt > 0.0 }, { :px(pt: :maxWidthPt * uiSf) }, { c:maxW });
+		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
+		local Int is maxPx: if({ maxWidthPt > 0.0 }, { px(pt: maxWidthPt * uiSf) }, { c:maxW });
 		local Int is w: if({ c:isBoundedW() }, {
 			if({ c:maxW < maxPx }, { c:maxW }, { maxPx })
 		}, {
-			local Int is mw: :px(pt: :minWidthPt * uiSf);
-			if({ :maxWidthPt > 0.0 && mw > maxPx }, { maxPx }, { mw })
+			local Int is mw: px(pt: minWidthPt * uiSf);
+			if({ maxWidthPt > 0.0 && mw > maxPx }, { maxPx }, { mw })
 		});
-		local Int is h: :px(pt: :heightPt * uiSf);
-		if({ :showPercent || :showLabel }, {
-			local Int is minH: :px(pt: :activeTheme:sizes:baseTextPt * uiSf) + 6;
+		local Int is h: px(pt: heightPt * uiSf);
+		if({ showPercent || showLabel }, {
+			local Int is minH: px(pt: activeTheme:sizes:baseTextPt * uiSf) + 6;
 			if({ h < minH }, { h: minH; });
 		});
 		return Size(width: c:clampW(w: w), height: c:clampH(h: h));
@@ -102,9 +102,9 @@ Class of Node is ProgressBar{
 
 	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
-		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
-		local Float is sf: :activeScale:factor * uiSf;
-		:activeTheme:groove:render(
+		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
+		local Float is sf: activeScale:factor * uiSf;
+		activeTheme:groove:render(
 			ctx: ctx,
 			x: :bounds:x,
 			y: :bounds:y,
@@ -113,22 +113,22 @@ Class of Node is ProgressBar{
 			scaleFactor: sf
 		);
 
-		local MaterialEdge is grEd: :activeTheme:groove:resolvedEdge();
+		local MaterialEdge is grEd: activeTheme:groove:resolvedEdge();
 		local Int is ins: if({ grEd:style != StrokeStyle:NONE && grEd:thicknessPt > 0.0 }, {
-			local Int is t: :px(pt: grEd:thicknessPt * uiSf);
+			local Int is t: px(pt: grEd:thicknessPt * uiSf);
 			if({ t < 1 }, { 1 }, { t })
 		}, { 0 });
-		local Int is trackX: :bounds:x + ins;
-		local Int is trackY: :bounds:y + ins;
-		local Int is trackW: :bounds:width - (ins * 2);
-		local Int is trackH: :bounds:height - (ins * 2);
+		local Int is trackX: bounds:x + ins;
+		local Int is trackY: bounds:y + ins;
+		local Int is trackW: bounds:width - (ins * 2);
+		local Int is trackH: bounds:height - (ins * 2);
 		if({ trackW > 0 && trackH > 0 }, {
 			local Float is radPt: grEd:cornerRadiusPt;
-			local Int is radPx: :px(pt: radPt * uiSf);
+			local Int is radPx: px(pt: radPt * uiSf);
 			local Int is fillRadPx: if({ radPx > ins }, { radPx - ins }, { 0 });
 			if({ fillRadPx > trackH / 2 }, { fillRadPx: trackH / 2; });
 			local Float is fillRadPt: if({ sf > 0.0 }, { (fillRadPx as Float) / sf }, { 0.0 });
-			local Material is acc: :activeTheme:accent;
+			local Material is acc: activeTheme:accent;
 			local Material is barMat: Material(
 				name: 'progressBarFill',
 				background: acc:resolvedBackground(),
@@ -138,7 +138,7 @@ Class of Node is ProgressBar{
 			if({ acc:hasAnchor() }, { barMat:setAnchor(anchor: acc:anchorMaterial()); });
 
 			ctx:setClip(x: trackX, y: trackY, w: trackW, h: trackH);
-			if({ :indeterminate }, {
+			if({ indeterminate }, {
 				local Int is segW: trackW / 3;
 				if({ segW < 18 }, { segW: 18; });
 				if({ segW > trackW }, { segW: trackW; });
@@ -161,11 +161,11 @@ Class of Node is ProgressBar{
 			ctx:clearClip();
 		});
 
-		if({ :showPercent || :showLabel }, {
-			local String is txt: if({ :label != '' }, { :label }, {
-				if({ :indeterminate }, { '...' }, { ((((:value * 100.0) + 0.5) as Int) as String) . '%' })
+		if({ showPercent || showLabel }, {
+			local String is txt: if({ label != '' }, { label }, {
+				if({ indeterminate }, { '...' }, { ((((:value * 100.0) + 0.5) as Int) as String) . '%' })
 			});
-			local Int is ph: :px(pt: (:activeTheme:sizes:baseTextPt * 0.85) * uiSf);
+			local Int is ph: px(pt: (activeTheme:sizes:baseTextPt * 0.85) * uiSf);
 			if({ ph < 9 }, { ph: 9; });
 			local Int is tw: DrawContext:measureWidth(text: txt, pixelHeight: ph, bold: true);
 			local Int is th: DrawContext:measureHeight(pixelHeight: ph);

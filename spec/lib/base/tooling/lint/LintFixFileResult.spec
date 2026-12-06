@@ -36,6 +36,6 @@ Class is LintFixFileResult{
 
 	## Returns `true` when any edits were produced.
 	Function of Boolean is hasChanges(){
-		return !:patch:isEmpty();
+		return !patch:isEmpty();
 	}
 }

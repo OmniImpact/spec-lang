@@ -16,10 +16,10 @@ Class of Emitter is IntEmitter{
 	## Initializes a new [IntEmitter] instance with [initial], [replay].
 	replace Function is init(Int is initial: 0, Int is replay: 1){
 		initEmitter(replay: replay);
-		:intValue: initial;
-		:replayBuffer: Array();
+		intValue: initial;
+		replayBuffer: Array();
 		if({ replay != 0 }, {
-			:replayBuffer:add(item: initial);
+			replayBuffer:add(item: initial);
 		});
 	}
 
@@ -30,7 +30,7 @@ Class of Emitter is IntEmitter{
 
 	## Emits a new integer [value].
 	Function is emit(Int is value){
-		:intValue: value;
+		intValue: value;
 		if({ replayCount != 0 }, {
 			replayBuffer:add(item: value);
 			if({ replayCount > 0 && replayBuffer:length() > replayCount }, {

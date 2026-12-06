@@ -15,10 +15,10 @@ Class of Emitter is TextEmitter{
 	## Initializes a new [TextEmitter] instance with [initial], [replay].
 	replace Function is init(String is initial: '', Int is replay: 1){
 		initEmitter(replay: replay);
-		:textValue: initial;
-		:replayBuffer: Array();
+		textValue: initial;
+		replayBuffer: Array();
 		if({ replay != 0 }, {
-			:replayBuffer:add(item: initial);
+			replayBuffer:add(item: initial);
 		});
 	}
 
@@ -29,7 +29,7 @@ Class of Emitter is TextEmitter{
 
 	## Emits a new string [value].
 	Function is emit(String is value){
-		:textValue: value;
+		textValue: value;
 		if({ replayCount != 0 }, {
 			replayBuffer:add(item: value);
 			if({ replayCount > 0 && replayBuffer:length() > replayCount }, {

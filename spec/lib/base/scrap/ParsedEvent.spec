@@ -23,12 +23,12 @@ Class is ParsedEvent{
 
 	## True when [button] is the primary/left mouse button (`MouseButton:LEFT` 272 on Linux evdev or 1).
 	Function of Boolean is isLeftButton(){
-		return :button == MouseButton:LEFT:value() || :button == 1;
+		return button == MouseButton:LEFT:value() || button == 1;
 	}
 
 	## True when [button] is the secondary/right mouse button (`MouseButton:RIGHT` 273 on Linux evdev or 2/3).
 	Function of Boolean is isRightButton(){
-		return :button == MouseButton:RIGHT:value() || :button == 2 || :button == 3;
+		return button == MouseButton:RIGHT:value() || button == 2 || button == 3;
 	}
 
 	## Computes/returns from (`ParsedEvent`) from [ev].

@@ -9,6 +9,5 @@ Class is InputHandler{
 	## Invoked when a line of user input is received.
 	##
 	## @param action: Input string entered by the user.
-	Function is onInput(String is action){
-	}
+	Function is onInput(String is action);
 }

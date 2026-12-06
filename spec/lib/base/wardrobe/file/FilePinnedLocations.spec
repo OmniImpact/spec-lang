@@ -20,9 +20,9 @@ Class is FilePinnedLocations{
 
 	## Initializes a new [FilePinnedLocations] instance.
 	replace Function is init(){
-		:names: Array();
-		:paths: Array();
-		:isDefault: Array();
+		names: Array();
+		paths: Array();
+		isDefault: Array();
 	}
 
 	## Computes/returns config path (`String`).
@@ -64,14 +64,14 @@ Class is FilePinnedLocations{
 		});
 		names:add(item: name);
 		paths:add(item: path);
-		isDefault:add(item: defaultEntry || :isDefaultPath(path: path));
+		isDefault:add(item: defaultEntry || isDefaultPath(path: path));
 		return true;
 	}
 
 	## Performs remove at ([index]), returning `true` on success.
 	Function of Boolean is removeAt(Int is index){
 		if({ index < 0 || index >= paths:length() }, { return false; });
-		if({ :isDefaultAt(index: index) }, { return false; });
+		if({ isDefaultAt(index: index) }, { return false; });
 		names:removeAt(index: index);
 		paths:removeAt(index: index);
 		isDefault:removeAt(index: index);
@@ -84,7 +84,7 @@ Class is FilePinnedLocations{
 		if({ fromIdx < 0 || fromIdx >= count || toIdx < 0 || toIdx >= count || fromIdx == toIdx }, { return false; });
 		local String is nm: names:get(index: fromIdx);
 		local String is pp: paths:get(index: fromIdx);
-		local Boolean is def: :isDefaultAt(index: fromIdx);
+		local Boolean is def: isDefaultAt(index: fromIdx);
 		if({ fromIdx < toIdx }, {
 			local Int is i: fromIdx;
 			while({ i < toIdx }, {
@@ -114,7 +114,7 @@ Class is FilePinnedLocations{
 			home: Process():getEnv(key: 'USERPROFILE', default: '');
 		});
 		if({ home != '' && Dir():isDir(path: home) }, {
-			:add(name: 'Home', path: home);
+			add(name: 'Home', path: home);
 			local Array of String is entries: Dir():dirList(path: home);
 			local String is docsPath: '';
 			local String is dlPath: '';
@@ -131,17 +131,17 @@ Class is FilePinnedLocations{
 				});
 				i: i + 1;
 			});
-			if({ docsPath != '' }, { :add(name: 'Documents', path: docsPath); });
-			if({ dlPath != '' }, { :add(name: 'Downloads', path: dlPath); });
+			if({ docsPath != '' }, { add(name: 'Documents', path: docsPath); });
+			if({ dlPath != '' }, { add(name: 'Downloads', path: dlPath); });
 		});
-		:add(name: 'Root', path: '/');
+		add(name: 'Root', path: '/');
 	}
 
 	## Executes load.
 	Function is load(){
-		:names: Array();
-		:paths: Array();
-		:isDefault: Array();
+		names: Array();
+		paths: Array();
+		isDefault: Array();
 		local String is raw: fileRead(
 			path: :configPath(),
 			onSuccess: local Function(String is _s){},
@@ -149,7 +149,7 @@ Class is FilePinnedLocations{
 			default: ''
 		);
 		if({ raw == '' }, {
-			:addDefaults();
+			addDefaults();
 			return;
 		});
 		local Json is j: Json();
@@ -163,12 +163,12 @@ Class is FilePinnedLocations{
 			local String is pname: j:getString(obj: obj, key: 'name', default: '');
 			local String is ppath: j:getString(obj: obj, key: 'path', default: '');
 			if({ pname != '' && ppath != '' && Dir():isDir(path: ppath) }, {
-				:add(name: pname, path: ppath);
+				add(name: pname, path: ppath);
 			});
 			i: i + 1;
 		});
 		if({ paths:length() == 0 }, {
-			:addDefaults();
+			addDefaults();
 		});
 	}
 

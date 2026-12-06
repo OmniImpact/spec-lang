@@ -60,92 +60,92 @@ Class of Node is TextArea{
 		:borderless: borderless;
 		:borderEffect: borderEffect;
 		:tooltip: tooltip;
-		:cursor: text:length();
-		:selAnchor: :cursor;
+		cursor: text:length();
+		selAnchor: cursor;
 		:onChange: onChange;
-		:history: UndoHistory(maxSteps: 100);
+		history: UndoHistory(maxSteps: 100);
 	}
 
 	## Returns `true` when has selection.
-	Function of Boolean is hasSelection(){ return :selAnchor != :cursor; }
+	Function of Boolean is hasSelection(){ return selAnchor != cursor; }
 	## Computes/returns sel start (`Int`).
-	Function of Int is selStart(){ return if({ :selAnchor < :cursor }, { :selAnchor }, { :cursor }); }
+	Function of Int is selStart(){ return if({ selAnchor < cursor }, { selAnchor }, { cursor }); }
 	## Computes/returns sel end (`Int`).
-	Function of Int is selEnd(){ return if({ :selAnchor > :cursor }, { :selAnchor }, { :cursor }); }
+	Function of Int is selEnd(){ return if({ selAnchor > cursor }, { selAnchor }, { cursor }); }
 	## Executes clear selection.
-	Function is clearSelection(){ :selAnchor: :cursor; }
+	Function is clearSelection(){ selAnchor: cursor; }
 
 	local Function is resetCaretBlink(){
-		:caret:resetBlink();
-		:caretVisible: :caret:visibleBlink;
+		caret:resetBlink();
+		caretVisible: caret:visibleBlink;
 	}
 
 	## Executes select all.
 	Function is selectAll(){
-		:selAnchor: 0;
-		:cursor: :text:length();
-		:resetCaretBlink();
+		selAnchor: 0;
+		cursor: text:length();
+		resetCaretBlink();
 	}
 
 	## Returns `true` if this node can accept keyboard focus.
 	replace Function of Boolean is canFocus(){ return true; }
 	## Returns `true` if this node currently holds keyboard focus.
-	replace Function of Boolean is isFocused(){ return :focused; }
+	replace Function of Boolean is isFocused(){ return focused; }
 
 	## Updates keyboard focus state to [next].
 	replace Function is setFocused(Boolean is next){
-		:focused: next;
+		focused: next;
 		if({ next }, {
-			:caret:resetBlink();
+			caret:resetBlink();
 		}, {
-			:selectingDrag: false;
-			:caret:clearFocus();
+			selectingDrag: false;
+			caret:clearFocus();
 		});
-		:caretVisible: :caret:visibleBlink;
+		caretVisible: caret:visibleBlink;
 	}
 
 	## Sets text using [next].
 	Function is setText(String is next){
-		:text: next;
-		:cursor: Math:clamp(val: :cursor, minVal: 0, maxVal: :text:length());
-		:selAnchor: :cursor;
+		text: next;
+		cursor: Math:clamp(val: cursor, minVal: 0, maxVal: text:length());
+		selAnchor: cursor;
 	}
 
 	local Function of Int is fontPx(){
-		local Int is px: :px(pt: :activeTheme:sizes:baseTextPt * :activeTheme:sizes:uiScaleFactor);
+		local Int is px: :px(pt: activeTheme:sizes:baseTextPt * activeTheme:sizes:uiScaleFactor);
 		return if({ px < 10 }, { 10 }, { px });
 	}
 
 	local Function of Int is lineHeightPx(){
-		local Int is fpx: :fontPx();
-		return DrawContext:measureHeight(pixelHeight: fpx) + :px(pt: :activeTheme:sizes:compactControlPaddingPt * :activeTheme:sizes:uiScaleFactor);
+		local Int is fpx: fontPx();
+		return DrawContext:measureHeight(pixelHeight: fpx) + px(pt: activeTheme:sizes:compactControlPaddingPt * activeTheme:sizes:uiScaleFactor);
 	}
 
 	local Function of Array of String is splitLines(){
 		local Array of String is out: Array();
-		local Int is n: :text:length();
+		local Int is n: text:length();
 		local Int is start: 0;
 		local Int is i: 0;
 		local String is nl: '':fromCharCode(code: 10);
 		while({ i < n }, {
-			if({ :text:substring(start: i, end: i + 1) == nl }, {
-				out:add(item: :text:substring(start: start, end: i));
+			if({ text:substring(start: i, end: i + 1) == nl }, {
+				out:add(item: text:substring(start: start, end: i));
 				start: i + 1;
 			});
 			i: i + 1;
 		});
-		out:add(item: :text:substring(start: start, end: n));
+		out:add(item: text:substring(start: start, end: n));
 		return out;
 	}
 
 	local Function of Array of Int is lineStartOffsets(){
 		local Array of Int is out: Array();
 		out:add(item: 0);
-		local Int is n: :text:length();
+		local Int is n: text:length();
 		local Int is i: 0;
 		local String is nl: '':fromCharCode(code: 10);
 		while({ i < n }, {
-			if({ :text:substring(start: i, end: i + 1) == nl }, {
+			if({ text:substring(start: i, end: i + 1) == nl }, {
 				out:add(item: i + 1);
 			});
 			i: i + 1;
@@ -156,7 +156,7 @@ Class of Node is TextArea{
 	local Function of Int is cursorLineIndex(Array of Int is starts){
 		local Int is i: starts:length() - 1;
 		while({ i > 0 }, {
-			if({ :cursor >= starts:get(index: i) }, { return i; });
+			if({ cursor >= starts:get(index: i) }, { return i; });
 			i: i - 1;
 		});
 		return 0;
@@ -164,53 +164,53 @@ Class of Node is TextArea{
 
 	local Function of Int is lineOfOffset(Int is offset){
 		local Int is ln: 0;
-		local Int is lim: Math:clamp(val: offset, minVal: 0, maxVal: :text:length());
+		local Int is lim: Math:clamp(val: offset, minVal: 0, maxVal: text:length());
 		local Int is i: 0;
 		while({ i < lim }, {
-			if({ :text:byteAt(index: i, default: 0) == 10 }, { ln: ln + 1; });
+			if({ text:byteAt(index: i, default: 0) == 10 }, { ln: ln + 1; });
 			i: i + 1;
 		});
 		return ln;
 	}
 
 	local Function is updateMaxScroll(Int is boundsH){
-		local Int is pad: :px(pt: :activeTheme:sizes:controlPaddingPt * :activeTheme:sizes:uiScaleFactor);
-		local Int is lh: :lineHeightPx();
-		local Int is contentH: :splitLines():length() * lh;
+		local Int is pad: px(pt: activeTheme:sizes:controlPaddingPt * activeTheme:sizes:uiScaleFactor);
+		local Int is lh: lineHeightPx();
+		local Int is contentH: splitLines():length() * lh;
 		local Int is viewH: boundsH - (pad * 2);
 		local Int is ms: contentH - viewH;
-		:maxScrollY: if({ ms > 0 }, { ms }, { 0 });
-		if({ :scrollY > :maxScrollY }, { :scrollY: :maxScrollY; });
-		if({ :scrollY < 0 }, { :scrollY: 0; });
+		maxScrollY: if({ ms > 0 }, { ms }, { 0 });
+		if({ scrollY > maxScrollY }, { scrollY: maxScrollY; });
+		if({ scrollY < 0 }, { scrollY: 0; });
 	}
 
 	local Function is ensureCursorVisible(){
-		:updateMaxScroll(boundsH: :bounds:height);
-		local Int is pad: :px(pt: :activeTheme:sizes:controlPaddingPt * :activeTheme:sizes:uiScaleFactor);
-		local Int is lh: :lineHeightPx();
-		local Int is viewH: :bounds:height - (pad * 2);
+		updateMaxScroll(boundsH: bounds:height);
+		local Int is pad: px(pt: activeTheme:sizes:controlPaddingPt * activeTheme:sizes:uiScaleFactor);
+		local Int is lh: lineHeightPx();
+		local Int is viewH: bounds:height - (pad * 2);
 		if({ viewH <= 0 }, { return; });
-		local Array of Int is starts: :lineStartOffsets();
-		local Int is li: :cursorLineIndex(starts: starts);
+		local Array of Int is starts: lineStartOffsets();
+		local Int is li: cursorLineIndex(starts: starts);
 		local Int is topY: li * lh;
 		local Int is botY: topY + lh;
-		if({ topY < :scrollY }, { :scrollY: topY; });
-		if({ botY > :scrollY + viewH }, { :scrollY: botY - viewH; });
-		if({ :scrollY < 0 }, { :scrollY: 0; });
+		if({ topY < scrollY }, { scrollY: topY; });
+		if({ botY > scrollY + viewH }, { scrollY: botY - viewH; });
+		if({ scrollY < 0 }, { scrollY: 0; });
 	}
 
 	local Function is applyEdit(Int is start, Int is end, String is inserted, Int is kind){
-		local Int is s0: Math:clamp(val: start, minVal: 0, maxVal: :text:length());
-		local Int is s1: Math:clamp(val: end, minVal: s0, maxVal: :text:length());
-		local String is deleted: :text:substring(start: s0, end: s1);
+		local Int is s0: Math:clamp(val: start, minVal: 0, maxVal: text:length());
+		local Int is s1: Math:clamp(val: end, minVal: s0, maxVal: text:length());
+		local String is deleted: text:substring(start: s0, end: s1);
 		if({ deleted == '' && inserted == '' }, { return; });
-		local Int is prevCur: :cursor;
-		local Int is prevAnc: :selAnchor;
-		local Int is ln: :lineOfOffset(offset: s0);
-		:text: :text:substring(start: 0, end: s0) . inserted . :text:substring(start: s1, end: :text:length());
-		:cursor: s0 + inserted:length();
-		:selAnchor: :cursor;
-		:history:record(op: TextEditOp(
+		local Int is prevCur: cursor;
+		local Int is prevAnc: selAnchor;
+		local Int is ln: lineOfOffset(offset: s0);
+		text: text:substring(start: 0, end: s0) . inserted . text:substring(start: s1, end: text:length());
+		cursor: s0 + inserted:length();
+		selAnchor: cursor;
+		history:record(op: TextEditOp(
 			offset: s0,
 			line: ln,
 			deletedText: deleted,
@@ -224,79 +224,79 @@ Class of Node is TextArea{
 	}
 
 	local Function is notifyEdited(){
-		:resetCaretBlink();
-		:ensureCursorVisible();
-		:onChange(:text);
+		resetCaretBlink();
+		ensureCursorVisible();
+		onChange(text);
 	}
 
 	## Returns `true` when can undo.
-	Function of Boolean is canUndo(){ return :history:canUndo(); }
+	Function of Boolean is canUndo(){ return history:canUndo(); }
 	## Returns `true` when can redo.
-	Function of Boolean is canRedo(){ return :history:canRedo(); }
+	Function of Boolean is canRedo(){ return history:canRedo(); }
 
 	## Performs undo, returning `true` on success.
 	Function of Boolean is undo(){
-		if({ !:history:canUndo() }, { return false; });
-		local TextEditOp is op: :history:stepUndo();
-		local Int is s0: Math:clamp(val: op:offset, minVal: 0, maxVal: :text:length());
-		local Int is s1: Math:clamp(val: s0 + op:insertedText:length(), minVal: s0, maxVal: :text:length());
-		:text: :text:substring(start: 0, end: s0) . op:deletedText . :text:substring(start: s1, end: :text:length());
-		:cursor: Math:clamp(val: op:beforeCursor, minVal: 0, maxVal: :text:length());
-		:selAnchor: Math:clamp(val: op:beforeAnchor, minVal: 0, maxVal: :text:length());
-		:notifyEdited();
+		if({ !history:canUndo() }, { return false; });
+		local TextEditOp is op: history:stepUndo();
+		local Int is s0: Math:clamp(val: op:offset, minVal: 0, maxVal: text:length());
+		local Int is s1: Math:clamp(val: s0 + op:insertedText:length(), minVal: s0, maxVal: text:length());
+		text: text:substring(start: 0, end: s0) . op:deletedText . text:substring(start: s1, end: text:length());
+		cursor: Math:clamp(val: op:beforeCursor, minVal: 0, maxVal: text:length());
+		selAnchor: Math:clamp(val: op:beforeAnchor, minVal: 0, maxVal: text:length());
+		notifyEdited();
 		return true;
 	}
 
 	## Performs redo, returning `true` on success.
 	Function of Boolean is redo(){
-		if({ !:history:canRedo() }, { return false; });
-		local TextEditOp is op: :history:stepRedo();
-		local Int is s0: Math:clamp(val: op:offset, minVal: 0, maxVal: :text:length());
-		local Int is s1: Math:clamp(val: s0 + op:deletedText:length(), minVal: s0, maxVal: :text:length());
-		:text: :text:substring(start: 0, end: s0) . op:insertedText . :text:substring(start: s1, end: :text:length());
-		:cursor: Math:clamp(val: op:afterCursor, minVal: 0, maxVal: :text:length());
-		:selAnchor: Math:clamp(val: op:afterAnchor, minVal: 0, maxVal: :text:length());
-		:notifyEdited();
+		if({ !history:canRedo() }, { return false; });
+		local TextEditOp is op: history:stepRedo();
+		local Int is s0: Math:clamp(val: op:offset, minVal: 0, maxVal: text:length());
+		local Int is s1: Math:clamp(val: s0 + op:deletedText:length(), minVal: s0, maxVal: text:length());
+		text: text:substring(start: 0, end: s0) . op:insertedText . text:substring(start: s1, end: text:length());
+		cursor: Math:clamp(val: op:afterCursor, minVal: 0, maxVal: text:length());
+		selAnchor: Math:clamp(val: op:afterAnchor, minVal: 0, maxVal: text:length());
+		notifyEdited();
 		return true;
 	}
 
 	## Executes copy selection.
 	Function is copySelection(){
-		if({ !:hasSelection() }, { return; });
-		local String is sel: :text:substring(start: :selStart(), end: :selEnd());
+		if({ !hasSelection() }, { return; });
+		local String is sel: text:substring(start: selStart(), end: selEnd());
 		if({ sel != '' }, { TextEditUtil:shared:writeClipboard(text: sel); });
 	}
 
 	## Executes cut selection.
 	Function is cutSelection(){
-		if({ !:hasSelection() }, { return; });
-		:copySelection();
-		:applyEdit(start: :selStart(), end: :selEnd(), inserted: '', kind: 0);
-		:notifyEdited();
+		if({ !hasSelection() }, { return; });
+		copySelection();
+		applyEdit(start: selStart(), end: selEnd(), inserted: '', kind: 0);
+		notifyEdited();
 	}
 
 	## Executes paste text.
 	Function is pasteText(){
 		local String is clip: TextEditUtil:shared:readClipboard();
 		if({ clip == '' }, { return; });
-		local Int is s0: if({ :hasSelection() }, { :selStart() }, { :cursor });
-		local Int is s1: if({ :hasSelection() }, { :selEnd() }, { :cursor });
-		:applyEdit(start: s0, end: s1, inserted: clip, kind: 0);
-		:notifyEdited();
+		local Int is s0: if({ hasSelection() }, { selStart() }, { cursor });
+		local Int is s1: if({ hasSelection() }, { selEnd() }, { cursor });
+		applyEdit(start: s0, end: s1, inserted: clip, kind: 0);
+		notifyEdited();
 	}
 
 	local Function of Int is posAtPoint(Int is x, Int is y){
-		local Int is pad: :px(pt: :activeTheme:sizes:controlPaddingPt * :activeTheme:sizes:uiScaleFactor);
-		local Int is lh: :lineHeightPx();
-		local Int is fpx: :fontPx();
-		local Int is relY: y - (:bounds:y + pad) + :scrollY;
-		local Array of String is lines: :splitLines();
-		local Array of Int is starts: :lineStartOffsets();
+		local Int is pad: px(pt: activeTheme:sizes:controlPaddingPt * activeTheme:sizes:uiScaleFactor);
+		local Int is lh: lineHeightPx();
+		local Int is fpx: fontPx();
+		local Int is relY: y - (bounds:y + pad) + scrollY;
+		local Array of String is lines: splitLines();
+		local Array of Int is starts: lineStartOffsets();
 		local Int is li: if({ lh > 0 }, { relY / lh }, { 0 });
 		if({ li < 0 }, { li: 0; });
 		if({ li >= lines:length() }, { li: lines:length() - 1; });
 		local String is ln: lines:get(index: li);
-		local Int is relX: x - (:bounds:x + pad);
+		local Int is relX: x - (bounds:x + pad);
 		local Int is bestCol: 0;
 		if({ relX > 0 && ln:length() > 0 }, {
 			local Int is bestDist: relX;
@@ -316,68 +316,68 @@ Class of Node is TextArea{
 
 	## Advances active animations to [nowMs], returning `true` while still animating.
 	replace Function of Boolean is stepAnimations(Int is nowMs){
-		local Boolean is baseActive: :anim:step(nowMs: nowMs);
-		local Boolean is blinkActive: :caret:stepBlink(nowMs: nowMs, active: :focused);
-		:caretVisible: :caret:visibleBlink;
+		local Boolean is baseActive: anim:step(nowMs: nowMs);
+		local Boolean is blinkActive: caret:stepBlink(nowMs: nowMs, active: focused);
+		caretVisible: caret:visibleBlink;
 		return baseActive || blinkActive;
 	}
 
 	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
-		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
-		local Int is pad: :px(pt: :activeTheme:sizes:controlPaddingPt * uiSf);
-		local Int is w: if({ c:isBoundedW() }, { c:maxW }, { :px(pt: :minWidthPt * uiSf) });
-		local Int is linesH: :minLines * :lineHeightPx() + (pad * 2);
-		local Int is h: if({ :heightPt > 0.0 }, { :px(pt: :heightPt * uiSf) }, { linesH });
+		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
+		local Int is pad: px(pt: activeTheme:sizes:controlPaddingPt * uiSf);
+		local Int is w: if({ c:isBoundedW() }, { c:maxW }, { px(pt: minWidthPt * uiSf) });
+		local Int is linesH: minLines * lineHeightPx() + (pad * 2);
+		local Int is h: if({ heightPt > 0.0 }, { px(pt: heightPt * uiSf) }, { linesH });
 		return Size(width: c:clampW(w: w), height: c:clampH(h: h));
 	}
 
 	## Arranges this node and its children inside [bounds].
 	replace Function is onArrange(Rect is bounds){
-		:updateMaxScroll(boundsH: bounds:height);
+		updateMaxScroll(boundsH: bounds:height);
 	}
 
 	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
-		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
-		local Float is sf: :activeScale:factor * uiSf;
-		if({ !:borderless }, {
-			local EffectConfig is fx: :blendInteractiveEffect(effects: :activeTheme:effects, active: :focused);
-			:activeTheme:surface:render(ctx: ctx, x: :bounds:x, y: :bounds:y, w: :bounds:width, h: :bounds:height, scaleFactor: sf, effect: fx, borderEffect: :borderEffect);
+		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
+		local Float is sf: activeScale:factor * uiSf;
+		if({ !borderless }, {
+			local EffectConfig is fx: blendInteractiveEffect(effects: activeTheme:effects, active: focused);
+			activeTheme:surface:render(ctx: ctx, x: bounds:x, y: bounds:y, w: bounds:width, h: bounds:height, scaleFactor: sf, effect: fx, borderEffect: borderEffect);
 		});
 
-		local Int is pad: :px(pt: :activeTheme:sizes:controlPaddingPt * uiSf);
-		local Int is clipX: :bounds:x + pad;
-		local Int is clipY: :bounds:y + pad;
-		local Int is clipW: :bounds:width - (pad * 2);
-		local Int is clipH: :bounds:height - (pad * 2);
+		local Int is pad: px(pt: activeTheme:sizes:controlPaddingPt * uiSf);
+		local Int is clipX: bounds:x + pad;
+		local Int is clipY: bounds:y + pad;
+		local Int is clipW: bounds:width - (pad * 2);
+		local Int is clipH: bounds:height - (pad * 2);
 		if({ clipW <= 2 || clipH <= 2 }, { return; });
 
-		local Int is ph: :fontPx();
+		local Int is ph: fontPx();
 		local Int is th: DrawContext:measureHeight(pixelHeight: ph);
-		local Int is lh: :lineHeightPx();
+		local Int is lh: lineHeightPx();
 		local Int is yOff: (lh - th) / 2;
-		local Int is fg: :activeTheme:foreground:background:fill:baseColorA():toArgb();
-		local Int is muted: :activeTheme:foreground:edge:color:toArgb();
+		local Int is fg: activeTheme:foreground:background:fill:baseColorA():toArgb();
+		local Int is muted: activeTheme:foreground:edge:color:toArgb();
 
 		ctx:setClip(x: clipX, y: clipY, w: clipW, h: clipH);
-		if({ :text == '' && !:focused && :placeholder != '' }, {
-			ctx:drawText(x: clipX, y: clipY + yOff, text: :placeholder, color: muted, pixelHeight: ph);
+		if({ text == '' && !focused && placeholder != '' }, {
+			ctx:drawText(x: clipX, y: clipY + yOff, text: placeholder, color: muted, pixelHeight: ph);
 		}, {
-			local Array of String is lines: :splitLines();
-			local Array of Int is starts: :lineStartOffsets();
-			local Int is curLine: :cursorLineIndex(starts: starts);
-			local Int is curCol: :cursor - starts:get(index: curLine);
+			local Array of String is lines: splitLines();
+			local Array of Int is starts: lineStartOffsets();
+			local Int is curLine: cursorLineIndex(starts: starts);
+			local Int is curCol: cursor - starts:get(index: curLine);
 			local Int is i: 0;
 			while({ i < lines:length() }, {
-				local Int is ly: clipY + (i * lh) - :scrollY;
+				local Int is ly: clipY + (i * lh) - scrollY;
 				if({ ly + lh > clipY && ly < clipY + clipH }, {
 					local String is ln: lines:get(index: i);
-					if({ :focused && :hasSelection() }, {
+					if({ focused && hasSelection() }, {
 						local Int is lineStart: starts:get(index: i);
 						local Int is lineEnd: lineStart + ln:length();
-						local Int is s0: :selStart();
-						local Int is s1: :selEnd();
+						local Int is s0: selStart();
+						local Int is s1: selEnd();
 						local Int is ov0: if({ s0 > lineStart }, { s0 }, { lineStart });
 						local Int is ov1: if({ s1 < lineEnd }, { s1 }, { lineEnd });
 						if({ ov1 > ov0 }, {
@@ -386,35 +386,35 @@ Class of Node is TextArea{
 							local Int is x0: if({ c0 > 0 }, { DrawContext:measureWidth(text: ln:substring(start: 0, end: c0), pixelHeight: ph) }, { 0 });
 							local Int is x1: DrawContext:measureWidth(text: ln:substring(start: 0, end: c1), pixelHeight: ph);
 							if({ x1 > x0 }, {
-								:activeTheme:highlight:render(ctx: ctx, x: clipX + x0, y: ly + 1, w: x1 - x0, h: lh - 2, scaleFactor: sf);
+								activeTheme:highlight:render(ctx: ctx, x: clipX + x0, y: ly + 1, w: x1 - x0, h: lh - 2, scaleFactor: sf);
 							});
 						});
 					});
 					if({ ln != '' }, {
 						ctx:drawText(x: clipX, y: ly + yOff, text: ln, color: fg, pixelHeight: ph);
 					});
-					if({ :focused && i == curLine }, {
+					if({ focused && i == curLine }, {
 						local Int is cc: if({ curCol > ln:length() }, { ln:length() }, { curCol });
 						local String is pre: ln:substring(start: 0, end: cc);
 						local Int is cw: if({ pre != '' }, { DrawContext:measureWidth(text: pre, pixelHeight: ph) }, { 0 });
 						local Int is cx: clipX + cw;
 						if({ cx >= clipX && cx < clipX + clipW }, {
-							:caret:paintAt(ctx: ctx, x: cx, y: ly + yOff - 1, h: ph + 2, theme: :activeTheme, scaleFactor: sf);
+							caret:paintAt(ctx: ctx, x: cx, y: ly + yOff - 1, h: ph + 2, theme: activeTheme, scaleFactor: sf);
 						});
 					});
 				});
 				i: i + 1;
 			});
 
-			if({ :maxScrollY > 0 }, {
-				local Int is barW: :px(pt: (:activeTheme:sizes:compactScrollbarSizePt * 0.45) * uiSf);
+			if({ maxScrollY > 0 }, {
+				local Int is barW: px(pt: (activeTheme:sizes:compactScrollbarSizePt * 0.45) * uiSf);
 				if({ barW < 3 }, { barW: 3; });
 				local Int is contentH: lines:length() * lh;
 				local Int is thumbH: (clipH * clipH) / contentH;
 				if({ thumbH < 14 }, { thumbH: 14; });
 				if({ thumbH > clipH }, { thumbH: clipH; });
 				local Int is trackH: clipH - thumbH;
-				local Int is thumbY: clipY + ((:scrollY * trackH) / :maxScrollY);
+				local Int is thumbY: clipY + ((scrollY * trackH) / maxScrollY);
 				ctx:fillRect(x: clipX + clipW - barW, y: thumbY, w: barW, h: thumbH, color: muted);
 			});
 		});
@@ -422,101 +422,101 @@ Class of Node is TextArea{
 	}
 
 	local Function is moveCursor(Int is nextPos, Boolean is extendSel){
-		:cursor: Math:clamp(val: nextPos, minVal: 0, maxVal: :text:length());
-		if({ !extendSel }, { :clearSelection(); });
-		:resetCaretBlink();
-		:ensureCursorVisible();
+		cursor: Math:clamp(val: nextPos, minVal: 0, maxVal: text:length());
+		if({ !extendSel }, { clearSelection(); });
+		resetCaretBlink();
+		ensureCursorVisible();
 	}
 
 	## Handles the handle event callback with [ev].
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 		if({ pe:kind == 1 }, {
-			local Boolean is inside: :containsPoint(x: pe:x, y: pe:y);
-			if({ inside != :hovered }, {
-				:hovered: inside;
-				:anim:hoverT:animateTo(target: if({ inside }, { 1.0 }, { 0.0 }), durationMs: 100);
+			local Boolean is inside: containsPoint(x: pe:x, y: pe:y);
+			if({ inside != hovered }, {
+				hovered: inside;
+				anim:hoverT:animateTo(target: if({ inside }, { 1.0 }, { 0.0 }), durationMs: 100);
 			});
-			if({ :selectingDrag }, {
-				local Int is pos: :posAtPoint(x: pe:x, y: pe:y);
-				if({ pos != :cursor }, {
-					:cursor: pos;
-					:resetCaretBlink();
-					:ensureCursorVisible();
+			if({ selectingDrag }, {
+				local Int is pos: posAtPoint(x: pe:x, y: pe:y);
+				if({ pos != cursor }, {
+					cursor: pos;
+					resetCaretBlink();
+					ensureCursorVisible();
 				});
 				return true;
 			});
 			return false;
 		});
 
-		if({ pe:kind == 3 && :hovered && :maxScrollY > 0 }, {
-			local Int is prevY: :scrollY;
-			local Int is nowMs: :clock:monotonicMs();
+		if({ pe:kind == 3 && hovered && maxScrollY > 0 }, {
+			local Int is prevY: scrollY;
+			local Int is nowMs: clock:monotonicMs();
 			if({ pe:precise }, {
-				local Int is stepDelta: :scrollPhys:applyPrecise(delta: pe:delta, nowMs: nowMs);
-				:scrollY: Math:clamp(val: :scrollY + stepDelta, minVal: 0, maxVal: :maxScrollY);
+				local Int is stepDelta: scrollPhys:applyPrecise(delta: pe:delta, nowMs: nowMs);
+				scrollY: Math:clamp(val: scrollY + stepDelta, minVal: 0, maxVal: maxScrollY);
 			}, {
-				local Int is step: :lineHeightPx() * 2;
-				:scrollY: :scrollPhys:applyWheel(currentPos: :scrollY, rawDelta: pe:delta * step, maxScroll: :maxScrollY, nowMs: nowMs, smooth: false);
+				local Int is step: lineHeightPx() * 2;
+				scrollY: scrollPhys:applyWheel(currentPos: scrollY, rawDelta: pe:delta * step, maxScroll: maxScrollY, nowMs: nowMs, smooth: false);
 			});
-			return :scrollY != prevY;
+			return scrollY != prevY;
 		});
 
 		if({ pe:kind == 2 && pe:isLeftButton() }, {
 			if({ pe:pressed }, {
-				local Boolean is inside: :containsPoint(x: pe:x, y: pe:y);
-				:setFocused(next: inside);
+				local Boolean is inside: containsPoint(x: pe:x, y: pe:y);
+				setFocused(next: inside);
 				if({ inside }, {
-					local Int is clickPos: :posAtPoint(x: pe:x, y: pe:y);
-					local Int is nowMs: :clock:monotonicMs();
-					local Int is dist: if({ clickPos >= :lastClickPos }, { clickPos - :lastClickPos }, { :lastClickPos - clickPos });
-					if({ :lastClickMs > 0 && (nowMs - :lastClickMs) <= 450 && dist <= 2 }, {
-						:clickStreak: :clickStreak + 1;
-						if({ :clickStreak > 3 }, { :clickStreak: 1; });
+					local Int is clickPos: posAtPoint(x: pe:x, y: pe:y);
+					local Int is nowMs: clock:monotonicMs();
+					local Int is dist: if({ clickPos >= lastClickPos }, { clickPos - lastClickPos }, { lastClickPos - clickPos });
+					if({ lastClickMs > 0 && (nowMs - lastClickMs) <= 450 && dist <= 2 }, {
+						clickStreak: clickStreak + 1;
+						if({ clickStreak > 3 }, { clickStreak: 1; });
 					}, {
-						:clickStreak: 1;
+						clickStreak: 1;
 					});
-					:lastClickMs: nowMs;
-					:lastClickPos: clickPos;
-					if({ :clickStreak == 2 }, {
-						:selAnchor: TextEditUtil:shared:wordStartAt(text: :text, pos: clickPos);
-						:cursor: TextEditUtil:shared:wordEndAt(text: :text, pos: clickPos);
+					lastClickMs: nowMs;
+					lastClickPos: clickPos;
+					if({ clickStreak == 2 }, {
+						selAnchor: TextEditUtil:shared:wordStartAt(text: text, pos: clickPos);
+						cursor: TextEditUtil:shared:wordEndAt(text: text, pos: clickPos);
 					}, {
-						if({ :clickStreak == 3 }, {
-							local Array of String is lines: :splitLines();
-							local Array of Int is starts: :lineStartOffsets();
-							:cursor: clickPos;
-							local Int is li: :cursorLineIndex(starts: starts);
-							:selAnchor: starts:get(index: li);
-							:cursor: starts:get(index: li) + lines:get(index: li):length();
+						if({ clickStreak == 3 }, {
+							local Array of String is lines: splitLines();
+							local Array of Int is starts: lineStartOffsets();
+							cursor: clickPos;
+							local Int is li: cursorLineIndex(starts: starts);
+							selAnchor: starts:get(index: li);
+							cursor: starts:get(index: li) + lines:get(index: li):length();
 						}, {
-							:cursor: clickPos;
-							:selAnchor: clickPos;
-							:selectingDrag: true;
+							cursor: clickPos;
+							selAnchor: clickPos;
+							selectingDrag: true;
 						});
 					});
-					:resetCaretBlink();
+					resetCaretBlink();
 					return true;
 				});
 				return false;
 			}, {
-				if({ :selectingDrag }, {
-					:selectingDrag: false;
+				if({ selectingDrag }, {
+					selectingDrag: false;
 					return true;
 				});
 			});
 		});
-		if({ pe:kind == 2 && pe:isRightButton() && !pe:pressed && :containsPoint(x: pe:x, y: pe:y) }, {
-			:setFocused(next: true);
-			local Boolean is hasSel: :hasSelection();
+		if({ pe:kind == 2 && pe:isRightButton() && !pe:pressed && containsPoint(x: pe:x, y: pe:y) }, {
+			setFocused(next: true);
+			local Boolean is hasSel: hasSelection();
 			local Boolean is hasClip: TextEditUtil:shared:readClipboard() != '';
 			MenuContext:openEditShared(
 				x: pe:x,
 				y: pe:y,
-				onCut: local Function(){ :cutSelection(); },
-				onCopy: local Function(){ :copySelection(); },
-				onPaste: local Function(){ :pasteText(); },
-				onSelectAll: local Function(){ :selectAll(); },
+				onCut: local Function(){ cutSelection(); },
+				onCopy: local Function(){ copySelection(); },
+				onPaste: local Function(){ pasteText(); },
+				onSelectAll: local Function(){ selectAll(); },
 				canCut: hasSel,
 				canCopy: hasSel,
 				canPaste: hasClip,
@@ -524,16 +524,16 @@ Class of Node is TextArea{
 			);
 			return true;
 		});
-		if({ !:focused }, { return false; });
+		if({ !focused }, { return false; });
 
 		if({ pe:kind == 5 && pe:codepoint >= 32 }, {
 			if({ KeyMod:hasCtrl(mods: pe:mods) || KeyMod:hasAlt(mods: pe:mods) }, { return false; });
 			local String is ch: '':fromCharCode(code: pe:codepoint);
-			local Int is s0: if({ :hasSelection() }, { :selStart() }, { :cursor });
-			local Int is s1: if({ :hasSelection() }, { :selEnd() }, { :cursor });
+			local Int is s0: if({ hasSelection() }, { selStart() }, { cursor });
+			local Int is s1: if({ hasSelection() }, { selEnd() }, { cursor });
 			local Int is editKind: if({ s1 > s0 }, { 0 }, { 1 });
-			:applyEdit(start: s0, end: s1, inserted: ch, kind: editKind);
-			:notifyEdited();
+			applyEdit(start: s0, end: s1, inserted: ch, kind: editKind);
+			notifyEdited();
 			return true;
 		});
 
@@ -541,45 +541,45 @@ Class of Node is TextArea{
 			local Boolean is ctrl: KeyMod:hasCtrl(mods: pe:mods);
 			local Boolean is shift: KeyMod:hasShift(mods: pe:mods);
 			if({ ctrl }, {
-				if({ pe:key == 97 || pe:key == 65 || pe:key == 1 }, { :selectAll(); return true; });
-				if({ pe:key == 99 || pe:key == 67 || pe:key == 3 }, { :copySelection(); return true; });
-				if({ pe:key == 120 || pe:key == 88 || pe:key == 24 }, { :cutSelection(); return true; });
-				if({ pe:key == 118 || pe:key == 86 || pe:key == 22 }, { :pasteText(); return true; });
+				if({ pe:key == 97 || pe:key == 65 || pe:key == 1 }, { selectAll(); return true; });
+				if({ pe:key == 99 || pe:key == 67 || pe:key == 3 }, { copySelection(); return true; });
+				if({ pe:key == 120 || pe:key == 88 || pe:key == 24 }, { cutSelection(); return true; });
+				if({ pe:key == 118 || pe:key == 86 || pe:key == 22 }, { pasteText(); return true; });
 				if({ pe:key == 122 || pe:key == 90 || pe:key == 26 }, {
-					if({ shift }, { :redo(); }, { :undo(); });
+					if({ shift }, { redo(); }, { undo(); });
 					return true;
 				});
-				if({ pe:key == 121 || pe:key == 89 || pe:key == 25 }, { :redo(); return true; });
+				if({ pe:key == 121 || pe:key == 89 || pe:key == 25 }, { redo(); return true; });
 				if({ pe:key == KeyCode:LEFT }, {
-					:moveCursor(nextPos: TextEditUtil:shared:wordLeftPos(text: :text, pos: :cursor), extendSel: shift);
+					moveCursor(nextPos: TextEditUtil:shared:wordLeftPos(text: text, pos: cursor), extendSel: shift);
 					return true;
 				});
 				if({ pe:key == KeyCode:RIGHT }, {
-					:moveCursor(nextPos: TextEditUtil:shared:wordRightPos(text: :text, pos: :cursor), extendSel: shift);
+					moveCursor(nextPos: TextEditUtil:shared:wordRightPos(text: text, pos: cursor), extendSel: shift);
 					return true;
 				});
 				if({ pe:key == KeyCode:BACKSPACE }, {
-					if({ :hasSelection() }, {
-						:applyEdit(start: :selStart(), end: :selEnd(), inserted: '', kind: 0);
-						:notifyEdited();
+					if({ hasSelection() }, {
+						applyEdit(start: selStart(), end: selEnd(), inserted: '', kind: 0);
+						notifyEdited();
 					}, {
-						local Int is wl: TextEditUtil:shared:wordLeftPos(text: :text, pos: :cursor);
-						if({ wl < :cursor }, {
-							:applyEdit(start: wl, end: :cursor, inserted: '', kind: 0);
-							:notifyEdited();
+						local Int is wl: TextEditUtil:shared:wordLeftPos(text: text, pos: cursor);
+						if({ wl < cursor }, {
+							applyEdit(start: wl, end: cursor, inserted: '', kind: 0);
+							notifyEdited();
 						});
 					});
 					return true;
 				});
 				if({ pe:key == KeyCode:DELETE }, {
-					if({ :hasSelection() }, {
-						:applyEdit(start: :selStart(), end: :selEnd(), inserted: '', kind: 0);
-						:notifyEdited();
+					if({ hasSelection() }, {
+						applyEdit(start: selStart(), end: selEnd(), inserted: '', kind: 0);
+						notifyEdited();
 					}, {
-						local Int is wr: TextEditUtil:shared:wordRightPos(text: :text, pos: :cursor);
-						if({ wr > :cursor }, {
-							:applyEdit(start: :cursor, end: wr, inserted: '', kind: 0);
-							:notifyEdited();
+						local Int is wr: TextEditUtil:shared:wordRightPos(text: text, pos: cursor);
+						if({ wr > cursor }, {
+							applyEdit(start: cursor, end: wr, inserted: '', kind: 0);
+							notifyEdited();
 						});
 					});
 					return true;
@@ -589,62 +589,62 @@ Class of Node is TextArea{
 
 			if({ KeyCode:isEnter(key: pe:key) }, {
 				local String is nl: '':fromCharCode(code: 10);
-				local Int is s0: if({ :hasSelection() }, { :selStart() }, { :cursor });
-				local Int is s1: if({ :hasSelection() }, { :selEnd() }, { :cursor });
-				:applyEdit(start: s0, end: s1, inserted: nl, kind: 0);
-				:notifyEdited();
+				local Int is s0: if({ hasSelection() }, { selStart() }, { cursor });
+				local Int is s1: if({ hasSelection() }, { selEnd() }, { cursor });
+				applyEdit(start: s0, end: s1, inserted: nl, kind: 0);
+				notifyEdited();
 				return true;
 			});
 			if({ pe:key == KeyCode:BACKSPACE }, {
-				if({ :hasSelection() }, {
-					:applyEdit(start: :selStart(), end: :selEnd(), inserted: '', kind: 0);
-					:notifyEdited();
+				if({ hasSelection() }, {
+					applyEdit(start: selStart(), end: selEnd(), inserted: '', kind: 0);
+					notifyEdited();
 				}, {
-					if({ :cursor > 0 }, {
-						:applyEdit(start: :cursor - 1, end: :cursor, inserted: '', kind: 2);
-						:notifyEdited();
+					if({ cursor > 0 }, {
+						applyEdit(start: cursor - 1, end: cursor, inserted: '', kind: 2);
+						notifyEdited();
 					});
 				});
 				return true;
 			});
 			if({ pe:key == KeyCode:DELETE }, {
-				if({ :hasSelection() }, {
-					:applyEdit(start: :selStart(), end: :selEnd(), inserted: '', kind: 0);
-					:notifyEdited();
+				if({ hasSelection() }, {
+					applyEdit(start: selStart(), end: selEnd(), inserted: '', kind: 0);
+					notifyEdited();
 				}, {
-					if({ :cursor < :text:length() }, {
-						:applyEdit(start: :cursor, end: :cursor + 1, inserted: '', kind: 3);
-						:notifyEdited();
+					if({ cursor < text:length() }, {
+						applyEdit(start: cursor, end: cursor + 1, inserted: '', kind: 3);
+						notifyEdited();
 					});
 				});
 				return true;
 			});
 			if({ pe:key == KeyCode:LEFT }, {
-				if({ !shift && :hasSelection() }, {
-					:moveCursor(nextPos: :selStart(), extendSel: false);
+				if({ !shift && hasSelection() }, {
+					moveCursor(nextPos: selStart(), extendSel: false);
 				}, {
-					:moveCursor(nextPos: :cursor - 1, extendSel: shift);
+					moveCursor(nextPos: cursor - 1, extendSel: shift);
 				});
 				return true;
 			});
 			if({ pe:key == KeyCode:RIGHT }, {
-				if({ !shift && :hasSelection() }, {
-					:moveCursor(nextPos: :selEnd(), extendSel: false);
+				if({ !shift && hasSelection() }, {
+					moveCursor(nextPos: selEnd(), extendSel: false);
 				}, {
-					:moveCursor(nextPos: :cursor + 1, extendSel: shift);
+					moveCursor(nextPos: cursor + 1, extendSel: shift);
 				});
 				return true;
 			});
 
-			local Array of String is lines: :splitLines();
-			local Array of Int is starts: :lineStartOffsets();
-			local Int is li: :cursorLineIndex(starts: starts);
-			local Int is col: :cursor - starts:get(index: li);
+			local Array of String is lines: splitLines();
+			local Array of Int is starts: lineStartOffsets();
+			local Int is li: cursorLineIndex(starts: starts);
+			local Int is col: cursor - starts:get(index: li);
 			if({ pe:key == KeyCode:UP }, {
 				if({ li > 0 }, {
 					local Int is prevLen: lines:get(index: li - 1):length();
 					local Int is nc: if({ col < prevLen }, { col }, { prevLen });
-					:moveCursor(nextPos: starts:get(index: li - 1) + nc, extendSel: shift);
+					moveCursor(nextPos: starts:get(index: li - 1) + nc, extendSel: shift);
 				});
 				return true;
 			});
@@ -652,16 +652,16 @@ Class of Node is TextArea{
 				if({ li + 1 < lines:length() }, {
 					local Int is nextLen: lines:get(index: li + 1):length();
 					local Int is nc: if({ col < nextLen }, { col }, { nextLen });
-					:moveCursor(nextPos: starts:get(index: li + 1) + nc, extendSel: shift);
+					moveCursor(nextPos: starts:get(index: li + 1) + nc, extendSel: shift);
 				});
 				return true;
 			});
 			if({ pe:key == KeyCode:HOME }, {
-				:moveCursor(nextPos: starts:get(index: li), extendSel: shift);
+				moveCursor(nextPos: starts:get(index: li), extendSel: shift);
 				return true;
 			});
 			if({ pe:key == KeyCode:END }, {
-				:moveCursor(nextPos: starts:get(index: li) + lines:get(index: li):length(), extendSel: shift);
+				moveCursor(nextPos: starts:get(index: li) + lines:get(index: li):length(), extendSel: shift);
 				return true;
 			});
 		});

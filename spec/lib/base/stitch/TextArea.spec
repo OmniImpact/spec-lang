@@ -24,7 +24,7 @@ Class of TextArea is TextArea{
 		Boolean | BoolEmitter is visible: true
 	){
 		(
-			StitchBind:text(prop: text, onUpdate: local Function(String is v){ :setText(next: v); invalidate(); }),
+			StitchBind:text(prop: text, onUpdate: local Function(String is v){ setText(next: v); invalidate(); }),
 			StitchBind:text(prop: placeholder, onUpdate: local Function(String is v){ :placeholder: v; invalidate(); }),
 			StitchBind:int(prop: minLines, onUpdate: local Function(Int is v){ :minLines: v; invalidate(); }),
 			StitchBind:float(prop: minWidthPt, onUpdate: local Function(Float is v){ :minWidthPt: v; invalidate(); }),

@@ -10,8 +10,8 @@ Class of Collector is IntCollector{
 
 	## Initializes a new [IntCollector] instance with [onEmit].
 	replace Function is init(Function is onEmit){
-		:active: true;
-		:cb: onEmit;
+		active: true;
+		cb: onEmit;
 	}
 
 	## Handles the signal callback with [value].

@@ -12,8 +12,8 @@ Class of Collector is FloatCollector{
 
 	## Initializes a new [FloatCollector] instance with [onEmit].
 	replace Function is init(Function is onEmit){
-		:active: true;
-		:cb: onEmit;
+		active: true;
+		cb: onEmit;
 	}
 
 	## Handles the signal callback with [value].

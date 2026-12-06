@@ -29,10 +29,10 @@ Class of TimeDropdown is TimeDropdown{
 			value,
 			minTime,
 			maxTime,
-			StitchBind:bool(prop: use24Hour, onUpdate: local Function(Boolean is v){ :use24Hour: v; :selector:use24Hour: v; invalidate(); }),
-			StitchBind:bool(prop: showSeconds, onUpdate: local Function(Boolean is v){ :showSeconds: v; :selector:showSeconds: v; invalidate(); }),
-			StitchBind:text(prop: upIconSvg, onUpdate: local Function(String is v){ :selector:upIconSvg: v; invalidate(); }),
-			StitchBind:text(prop: downIconSvg, onUpdate: local Function(String is v){ :selector:downIconSvg: v; invalidate(); }),
+			StitchBind:bool(prop: use24Hour, onUpdate: local Function(Boolean is v){ :use24Hour: v; selector:use24Hour: v; invalidate(); }),
+			StitchBind:bool(prop: showSeconds, onUpdate: local Function(Boolean is v){ :showSeconds: v; selector:showSeconds: v; invalidate(); }),
+			StitchBind:text(prop: upIconSvg, onUpdate: local Function(String is v){ selector:upIconSvg: v; invalidate(); }),
+			StitchBind:text(prop: downIconSvg, onUpdate: local Function(String is v){ selector:downIconSvg: v; invalidate(); }),
 			onChange,
 			StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); })
 		);

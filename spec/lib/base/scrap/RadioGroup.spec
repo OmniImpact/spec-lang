@@ -31,9 +31,9 @@ Class of Node is RadioGroup{
 		:axis: axis;
 		:gapPt: gapPt;
 		:onSelect: onSelect;
-		:buttons: Array();
+		buttons: Array();
 		local Float is initGap: if({ gapPt > 0.0 }, { gapPt }, { if({ axis == Axis:HORIZONTAL }, { 6.0 }, { 3.0 }) });
-		:container: Flex(axis: axis, gapPt: initGap, crossAlign: Align:START);
+		container: Flex(axis: axis, gapPt: initGap, crossAlign: Align:START);
 
 		local Int is i: 0;
 		while({ i < options:length() }, {
@@ -42,47 +42,47 @@ Class of Node is RadioGroup{
 				label: options:get(index: i, default: ''),
 				selected: i == selectedIndex,
 				onSelect: local Function(){
-					:selectIndex(idx: idx);
+					selectIndex(idx: idx);
 				}
 			);
-			:buttons:add(item: rb);
-			:container:addChild(child: rb);
+			buttons:add(item: rb);
+			container:addChild(child: rb);
 			i: i + 1;
 		});
-		:addChild(child: :container);
+		addChild(child: container);
 	}
 
 	## Executes select index with [idx].
 	Function is selectIndex(Int is idx){
-		if({ idx < 0 || idx >= :buttons:length() }, { return; });
-		:selectedIndex: idx;
+		if({ idx < 0 || idx >= buttons:length() }, { return; });
+		selectedIndex: idx;
 		local Int is i: 0;
-		while({ i < :buttons:length() }, {
-			:buttons:get(index: i):setSelected(next: i == idx);
+		while({ i < buttons:length() }, {
+			buttons:get(index: i):setSelected(next: i == idx);
 			i: i + 1;
 		});
-		:onSelect(idx);
+		onSelect(idx);
 	}
 
 	## Sets selected index using [index].
 	Function is setSelectedIndex(Int is index){
-		:selectIndex(idx: index);
+		selectIndex(idx: index);
 	}
 
 	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
-		if({ :gapPt <= 0.0 }, {
-			:container:gapPt: if({ :axis == Axis:HORIZONTAL }, {
-				:activeTheme:sizes:containerSpacingPt * :activeTheme:sizes:uiScaleFactor
+		if({ gapPt <= 0.0 }, {
+			container:gapPt: if({ axis == Axis:HORIZONTAL }, {
+				activeTheme:sizes:containerSpacingPt * activeTheme:sizes:uiScaleFactor
 			}, {
-				:activeTheme:sizes:compactControlPaddingPt * :activeTheme:sizes:uiScaleFactor
+				activeTheme:sizes:compactControlPaddingPt * activeTheme:sizes:uiScaleFactor
 			});
 		});
-		return :container:measure(c: c);
+		return container:measure(c: c);
 	}
 
 	## Arranges this node and its children inside [bounds].
 	replace Function is onArrange(Rect is bounds){
-		:container:arrange(bounds: bounds);
+		container:arrange(bounds: bounds);
 	}
 }

@@ -15,40 +15,40 @@ Class is Tree of T{
 
 	## Initializes a new [Tree] instance.
 	replace Function is init(){
-		:rootSlot: Array();
+		rootSlot: Array();
 	}
 
 	## Initializes a new [Tree] instance with [rootValue].
 	replace Function is init(T is rootValue){
-		:rootSlot: Array();
-		:rootSlot:add(item: TreeNode(value: rootValue));
+		rootSlot: Array();
+		rootSlot:add(item: TreeNode(value: rootValue));
 	}
 
 	## Returns `true` when is empty.
-	Function of Boolean is isEmpty(){ :rootSlot:length() == 0 }
+	Function of Boolean is isEmpty(){ rootSlot:length() == 0 }
 
 	## Returns root for [default].
 	Function of TreeNode of T is getRoot(TreeNode of T is default){
-		if({ :rootSlot:length() == 0 }, { return default; });
-		return :rootSlot:get(index: 0, default: default);
+		if({ rootSlot:length() == 0 }, { return default; });
+		return rootSlot:get(index: 0, default: default);
 	}
 
 	## Sets root using [node].
 	Function is setRoot(TreeNode of T is node){
 		node:clearParent();
-		:rootSlot:clear();
-		:rootSlot:add(item: node);
+		rootSlot:clear();
+		rootSlot:add(item: node);
 	}
 
 	## Executes clear.
 	Function is clear(){
-		:rootSlot:clear();
+		rootSlot:clear();
 	}
 
 	## Iterative pre-order traversal calling `action(node)`.
 	Function is eachPreOrder(Function is action){
-		if({ :rootSlot:length() == 0 }, { return; });
-		local TreeNode of T is rootNode: :rootSlot:get(index: 0, default: :getRoot(default: :rootSlot:get(index: 0)));
+		if({ rootSlot:length() == 0 }, { return; });
+		local TreeNode of T is rootNode: rootSlot:get(index: 0, default: getRoot(default: rootSlot:get(index: 0)));
 		local Array of TreeNode of T is stack: Array();
 		local Map of Int to Boolean is visited: Map();
 		stack:add(item: rootNode);
@@ -70,8 +70,8 @@ Class is Tree of T{
 
 	## Iterative post-order traversal calling `action(node)`.
 	Function is eachPostOrder(Function is action){
-		if({ :rootSlot:length() == 0 }, { return; });
-		local TreeNode of T is rootNode: :rootSlot:get(index: 0, default: :getRoot(default: :rootSlot:get(index: 0)));
+		if({ rootSlot:length() == 0 }, { return; });
+		local TreeNode of T is rootNode: rootSlot:get(index: 0, default: getRoot(default: rootSlot:get(index: 0)));
 		local Array of TreeNode of T is stack: Array();
 		local Array of TreeNode of T is order: Array();
 		local Map of Int to Boolean is visited: Map();
@@ -97,8 +97,8 @@ Class is Tree of T{
 
 	## Iterative breadth-first traversal calling `action(node)`.
 	Function is eachBreadthFirst(Function is action){
-		if({ :rootSlot:length() == 0 }, { return; });
-		local TreeNode of T is rootNode: :rootSlot:get(index: 0, default: :getRoot(default: :rootSlot:get(index: 0)));
+		if({ rootSlot:length() == 0 }, { return; });
+		local TreeNode of T is rootNode: rootSlot:get(index: 0, default: getRoot(default: rootSlot:get(index: 0)));
 		local Array of TreeNode of T is queue: Array();
 		local Map of Int to Boolean is visited: Map();
 		local Int is head: 0;
@@ -123,7 +123,7 @@ Class is Tree of T{
 	## Returns all node values in pre-order.
 	Function of Array of T is toArrayPreOrder(){
 		local Array of T is out: Array();
-		:eachPreOrder(action: local Function(TreeNode of T is n){
+		eachPreOrder(action: local Function(TreeNode of T is n){
 			out:add(item: n:getValue());
 		});
 		return out;
@@ -132,7 +132,7 @@ Class is Tree of T{
 	## Returns all node values in breadth-first order.
 	Function of Array of T is toArrayBreadthFirst(){
 		local Array of T is out: Array();
-		:eachBreadthFirst(action: local Function(TreeNode of T is n){
+		eachBreadthFirst(action: local Function(TreeNode of T is n){
 			out:add(item: n:getValue());
 		});
 		return out;
@@ -141,7 +141,7 @@ Class is Tree of T{
 	## Returns total number of nodes reachable from the root.
 	Function of Int is size(){
 		local Int is count: 0;
-		:eachPreOrder(action: local Function(TreeNode of T is _n){
+		eachPreOrder(action: local Function(TreeNode of T is _n){
 			count: count + 1;
 		});
 		return count;
@@ -149,8 +149,8 @@ Class is Tree of T{
 
 	## Returns the height of the tree (0 if empty, 1 for root-only).
 	Function of Int is height(){
-		if({ :rootSlot:length() == 0 }, { return 0; });
-		local TreeNode of T is rootNode: :rootSlot:get(index: 0, default: :getRoot(default: :rootSlot:get(index: 0)));
+		if({ rootSlot:length() == 0 }, { return 0; });
+		local TreeNode of T is rootNode: rootSlot:get(index: 0, default: getRoot(default: rootSlot:get(index: 0)));
 		local Array of TreeNode of T is queue: Array();
 		local Map of Int to Boolean is visited: Map();
 		local Int is head: 0;

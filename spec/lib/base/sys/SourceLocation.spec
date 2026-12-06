@@ -37,35 +37,35 @@ Class is SourceLocation{
 	##
 	## @return: File path string.
 	Function of String is getFile(){
-		return :file;
+		return file;
 	}
 
 	## Returns the one-based line number.
 	##
 	## @return: Line number.
 	Function of Int is getLine(){
-		return :line;
+		return line;
 	}
 
 	## Returns the one-based column number.
 	##
 	## @return: Column number.
 	Function of Int is getCol(){
-		return :col;
+		return col;
 	}
 
 	## Returns the span length in characters.
 	##
 	## @return: Span length.
 	Function of Int is getLength(){
-		return :length;
+		return length;
 	}
 
 	## Formats the location as a standardized coordinate string.
 	##
 	## @return: "file:line:col", or "line:col" when no file is recorded.
 	replace Function of String is toString(){
-		local String is f: :file;
+		local String is f: file;
 		if({ f:length() > 0 }, {
 			return f . ':' . (:line as String) . ':' . (:col as String);
 		});

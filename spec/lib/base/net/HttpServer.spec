@@ -29,60 +29,60 @@ Class is HttpServer{
 
 	## Initializes a new [HttpServer] instance with [timeoutMs].
 	replace Function is init(Int is timeoutMs: 15000){
-		:tcpListener: Socket:init();
-		:tlsListener: TlsServer:init();
-		:useTls: false;
-		:running: false;
-		:clientTimeoutMs: timeoutMs;
-		:routes: Map:init();
+		tcpListener: Socket:init();
+		tlsListener: TlsServer:init();
+		useTls: false;
+		running: false;
+		clientTimeoutMs: timeoutMs;
+		routes: Map:init();
 	}
 
 	## Registers a handler closure `Function of HttpResponse(HttpRequest is req)` for [method] and [path].
 	Function is route(String is method, String is path, Function is handler){
 		local String is key: method:toUpper() . ' ' . path;
-		:routes:set(key: key, value: handler);
+		routes:set(key: key, value: handler);
 	}
 
 	## Sets the fallback handler invoked when no exact route matches.
 	Function is setHandler(Function is handler){
-		:fallbackHandler: handler;
+		fallbackHandler: handler;
 	}
 
 	## Starts listening for plain HTTP/1.1 on [host]:[port] (`port: 0` selects an ephemeral port).
 	Function of Boolean is listen(String is host: '0.0.0.0', Int is port: 8080, Int is backlog: 128){
-		:useTls: false;
+		useTls: false;
 		local Boolean is failed: false;
-		:tcpListener: Socket:init():listen(host: host, port: port, backlog: backlog, onError: local Function(SpecError of NetError is _e){
+		tcpListener: Socket():listen(host: host, port: port, backlog: backlog, onError: local Function(SpecError of NetError is _e){
 			failed: true;
 		});
-		if({ failed || !:tcpListener:isOpen() }, { return false; });
-		:running: true;
+		if({ failed || !tcpListener:isOpen() }, { return false; });
+		running: true;
 		return true;
 	}
 
 	## Starts listening for HTTPS (TLS 1.3) on [host]:[port] with DER [certChain] and 32-byte [ed25519Seed].
 	Function of Boolean is listenTls(String is host: '0.0.0.0', Int is port: 8443, Array of Array of Int is certChain, Array of Int is ed25519Seed, Int is backlog: 128){
-		:useTls: true;
-		:tlsListener: TlsServer:init();
-		:tlsListener:setCredentials(certChain: certChain, ed25519Seed: ed25519Seed);
-		if({ !:tlsListener:listen(host: host, port: port, backlog: backlog) }, { return false; });
-		:running: true;
+		useTls: true;
+		tlsListener: TlsServer();
+		tlsListener:setCredentials(certChain: certChain, ed25519Seed: ed25519Seed);
+		if({ !tlsListener:listen(host: host, port: port, backlog: backlog) }, { return false; });
+		running: true;
 		return true;
 	}
 
 	## Computes/returns local port (`Int`).
 	Function of Int is localPort(){
-		if({ :useTls }, { return :tlsListener:localPort(); });
-		return :tcpListener:localPort();
+		if({ useTls }, { return tlsListener:localPort(); });
+		return tcpListener:localPort();
 	}
 
 	## Executes stop.
 	Function is stop(){
-		:running: false;
-		if({ :useTls }, {
-			:tlsListener:close();
+		running: false;
+		if({ useTls }, {
+			tlsListener:close();
 		}, {
-			:tcpListener:close();
+			tcpListener:close();
 		});
 	}
 
@@ -102,7 +102,7 @@ Class is HttpServer{
 	}
 
 	local Function of HttpRequest is parseRawRequest(String is raw){
-		local HttpRequest is req: HttpRequest:init();
+		local HttpRequest is req: HttpRequest();
 		local Int is sep: raw:indexOf(search: "\r\n\r\n", default: -1);
 		local String is head: if({ sep >= 0 }, { raw:substring(start: 0, end: sep) }, { raw });
 		local String is body: if({ sep >= 0 }, { raw:substring(start: sep + 4, end: raw:length()) }, { '' });
@@ -142,7 +142,7 @@ Class is HttpServer{
 
 	local Function of String is serializeResponse(HttpResponse is resp){
 		local Int is code: if({ resp:status > 0 }, { resp:status }, { 200 });
-		local String is stText: if({ resp:statusText != '' }, { resp:statusText }, { :defaultStatusText(code: code) });
+		local String is stText: if({ resp:statusText != '' }, { resp:statusText }, { defaultStatusText(code: code) });
 		local String is out: 'HTTP/1.1 ' . (code as String) . ' ' . stText . "\r\n";
 		local Boolean is hasLen: false;
 		local Boolean is hasConn: false;
@@ -170,16 +170,16 @@ Class is HttpServer{
 		local Int is qIdx: path:indexOf(search: '?', default: -1);
 		if({ qIdx >= 0 }, { path: path:substring(start: 0, end: qIdx); });
 		local String is key: req:method:toUpper() . ' ' . path;
-		if({ :routes:has(key: key) }, {
-			local Function is h: :routes:get(key: key, default: :fallbackHandler);
+		if({ routes:has(key: key) }, {
+			local Function is h: routes:get(key: key, default: fallbackHandler);
 			if({ Mem:hasClosure(cb: h) }, {
 				return h(req) as HttpResponse;
 			});
 		});
-		if({ Mem:hasClosure(cb: :fallbackHandler) }, {
+		if({ Mem:hasClosure(cb: fallbackHandler) }, {
 			return :fallbackHandler(req) as HttpResponse;
 		});
-		return HttpResponse:init(status: 404, statusText: 'Not Found', body: 'Not Found');
+		return HttpResponse(status: 404, statusText: 'Not Found', body: 'Not Found');
 	}
 
 	## Serves a static file under [rootDir] for [reqPath], rejecting `..` path traversal.
@@ -188,15 +188,15 @@ Class is HttpServer{
 		local Int is qIdx: p:indexOf(search: '?', default: -1);
 		if({ qIdx >= 0 }, { p: p:substring(start: 0, end: qIdx); });
 		if({ p:contains(needle: '..') || p:contains(needle: "\\") }, {
-			return HttpResponse:init(status: 403, statusText: 'Forbidden', body: 'Forbidden');
+			return HttpResponse(status: 403, statusText: 'Forbidden', body: 'Forbidden');
 		});
 		if({ p == '' || p == '/' }, { p: '/index.html'; });
 		local String is fullPath: rootDir . p;
 		if({ !File:fileExists(path: fullPath) }, {
-			return HttpResponse:init(status: 404, statusText: 'Not Found', body: 'Not Found');
+			return HttpResponse(status: 404, statusText: 'Not Found', body: 'Not Found');
 		});
 		local String is content: File:fileRead(path: fullPath, onSuccess: local Function(String is _s){}, onError: local Function(SpecError of FileError is _e){}, default: '');
-		local HttpResponse is resp: HttpResponse:init(status: 200, statusText: 'OK', body: content);
+		local HttpResponse is resp: HttpResponse(status: 200, statusText: 'OK', body: content);
 		resp:headers:set(key: 'Content-Type', value: 'application/octet-stream');
 		if({ fullPath:endsWith(suffix: '.html') }, { resp:headers:set(key: 'Content-Type', value: 'text/html; charset=utf-8'); });
 		if({ fullPath:endsWith(suffix: '.txt') }, { resp:headers:set(key: 'Content-Type', value: 'text/plain; charset=utf-8'); });
@@ -207,7 +207,7 @@ Class is HttpServer{
 	}
 
 	local Function is handlePlainClient(Socket is client){
-		client:setTimeout(timeoutMs: :clientTimeoutMs);
+		client:setTimeout(timeoutMs: clientTimeoutMs);
 		local String is raw: '';
 		local Int is expectedTotal: -1;
 		local Boolean is reading: true;
@@ -221,7 +221,7 @@ Class is HttpServer{
 				if({ expectedTotal < 0 }, {
 					local Int is sep: raw:indexOf(search: "\r\n\r\n", default: -1);
 					if({ sep >= 0 }, {
-						local HttpRequest is tmpReq: :parseRawRequest(raw: raw);
+						local HttpRequest is tmpReq: parseRawRequest(raw: raw);
 						local Int is cl: tmpReq:headers:getString(key: 'content-length', default: '0'):parseInt(default: 0);
 						expectedTotal: sep + 4 + cl;
 					});
@@ -230,9 +230,9 @@ Class is HttpServer{
 			});
 		});
 		if({ raw:byteLength() > 0 }, {
-			local HttpRequest is req: :parseRawRequest(raw: raw);
-			local HttpResponse is resp: :dispatchRequest(req: req);
-			client:sendString(text: :serializeResponse(resp: resp), onError: local Function(SpecError of NetError is _e){});
+			local HttpRequest is req: parseRawRequest(raw: raw);
+			local HttpResponse is resp: dispatchRequest(req: req);
+			client:sendString(text: serializeResponse(resp: resp), onError: local Function(SpecError of NetError is _e){});
 		});
 		client:close();
 	}
@@ -254,7 +254,7 @@ Class is HttpServer{
 				if({ expectedTotal < 0 }, {
 					local Int is sep: raw:indexOf(search: "\r\n\r\n", default: -1);
 					if({ sep >= 0 }, {
-						local HttpRequest is tmpReq: :parseRawRequest(raw: raw);
+						local HttpRequest is tmpReq: parseRawRequest(raw: raw);
 						local Int is cl: tmpReq:headers:getString(key: 'content-length', default: '0'):parseInt(default: 0);
 						expectedTotal: sep + 4 + cl;
 					});
@@ -263,39 +263,39 @@ Class is HttpServer{
 			});
 		});
 		if({ raw:byteLength() > 0 }, {
-			local HttpRequest is req: :parseRawRequest(raw: raw);
-			local HttpResponse is resp: :dispatchRequest(req: req);
-			sess:sendString(text: :serializeResponse(resp: resp));
+			local HttpRequest is req: parseRawRequest(raw: raw);
+			local HttpResponse is resp: dispatchRequest(req: req);
+			sess:sendString(text: serializeResponse(resp: resp));
 		});
 		sess:close();
 	}
 
 	## Accepts and serves a single HTTP or HTTPS connection synchronously.
 	Function of Boolean is serveOne(){
-		if({ !:running }, { return false; });
-		if({ :useTls }, {
-			local TlsServerSession is sess: :tlsListener:accept(timeoutMs: :clientTimeoutMs);
+		if({ !running }, { return false; });
+		if({ useTls }, {
+			local TlsServerSession is sess: tlsListener:accept(timeoutMs: clientTimeoutMs);
 			if({ !sess:isConnected() }, {
 				sess:close();
 				return false;
 			});
-			:handleTlsClient(sess: sess);
+			handleTlsClient(sess: sess);
 			return true;
 		});
 		local Boolean is err: false;
-		local Socket is client: :tcpListener:accept(onError: local Function(SpecError of NetError is _e){ err: true; });
+		local Socket is client: tcpListener:accept(onError: local Function(SpecError of NetError is _e){ err: true; });
 		if({ err || !client:isOpen() }, { return false; });
-		:handlePlainClient(client: client);
+		handlePlainClient(client: client);
 		return true;
 	}
 
 	## Runs a concurrent accept loop inside [scope] until `stop()` is called.
 	Function is serve(ThreadScope is scope){
 		local ReadOnly of HttpServer is roSrv: ReadOnly(value: :);
-		while({ :running }, {
-			if({ :useTls }, {
-				if({ :tlsListener:poll(timeoutMs: 100) }, {
-					local TlsServerSession is sess: :tlsListener:accept(timeoutMs: :clientTimeoutMs);
+		while({ running }, {
+			if({ useTls }, {
+				if({ tlsListener:poll(timeoutMs: 100) }, {
+					local TlsServerSession is sess: tlsListener:accept(timeoutMs: clientTimeoutMs);
 					if({ sess:isConnected() }, {
 						local Shared of TlsServerSession is shSess: Shared(value: sess);
 						scope:spawn(task: local Function(){
@@ -304,9 +304,9 @@ Class is HttpServer{
 					});
 				});
 			}, {
-				if({ :tcpListener:poll(mode: 1, timeoutMs: 100) }, {
+				if({ tcpListener:poll(mode: 1, timeoutMs: 100) }, {
 					local Boolean is err: false;
-					local Socket is client: :tcpListener:accept(onError: local Function(SpecError of NetError is _e){ err: true; });
+					local Socket is client: tcpListener:accept(onError: local Function(SpecError of NetError is _e){ err: true; });
 					if({ !err && client:isOpen() }, {
 						local Shared of Socket is shClient: Shared(value: client);
 						scope:spawn(task: local Function(){

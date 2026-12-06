@@ -47,10 +47,10 @@ Class is Aes128Gcm{
 		local Int is r: 0;
 		while({ r < 10 }, {
 			local Int is prev: rk:length() - 4;
-			local Int is t0: :sbox:get(index: rk:get(index: prev + 1, default: 0), default: 0) ^ :rcon:get(index: r, default: 0);
-			local Int is t1: :sbox:get(index: rk:get(index: prev + 2, default: 0), default: 0);
-			local Int is t2: :sbox:get(index: rk:get(index: prev + 3, default: 0), default: 0);
-			local Int is t3: :sbox:get(index: rk:get(index: prev, default: 0), default: 0);
+			local Int is t0: sbox:get(index: rk:get(index: prev + 1, default: 0), default: 0) ^ rcon:get(index: r, default: 0);
+			local Int is t1: sbox:get(index: rk:get(index: prev + 2, default: 0), default: 0);
+			local Int is t2: sbox:get(index: rk:get(index: prev + 3, default: 0), default: 0);
+			local Int is t3: sbox:get(index: rk:get(index: prev, default: 0), default: 0);
 
 			local Int is base: rk:length() - 16;
 			rk:add(item: rk:get(index: base, default: 0) ^ t0);
@@ -87,7 +87,7 @@ Class is Aes128Gcm{
 			# SubBytes
 			i: 0;
 			while({ i < 16 }, {
-				st:set(index: i, item: :sbox:get(index: st:get(index: i, default: 0), default: 0));
+				st:set(index: i, item: sbox:get(index: st:get(index: i, default: 0), default: 0));
 				i: i + 1;
 			});
 			# ShiftRows (column-major state)
@@ -119,10 +119,10 @@ Class is Aes128Gcm{
 					local Int is s2: st:get(index: c + 2, default: 0);
 					local Int is s3: st:get(index: c + 3, default: 0);
 					local Int is u: s0 ^ s1 ^ s2 ^ s3;
-					st:set(index: c,     item: s0 ^ u ^ :xtime(a: s0 ^ s1));
-					st:set(index: c + 1, item: s1 ^ u ^ :xtime(a: s1 ^ s2));
-					st:set(index: c + 2, item: s2 ^ u ^ :xtime(a: s2 ^ s3));
-					st:set(index: c + 3, item: s3 ^ u ^ :xtime(a: s3 ^ s0));
+					st:set(index: c,     item: s0 ^ u ^ xtime(a: s0 ^ s1));
+					st:set(index: c + 1, item: s1 ^ u ^ xtime(a: s1 ^ s2));
+					st:set(index: c + 2, item: s2 ^ u ^ xtime(a: s2 ^ s3));
+					st:set(index: c + 3, item: s3 ^ u ^ xtime(a: s3 ^ s0));
 					c: c + 4;
 				});
 			});
@@ -185,8 +185,8 @@ Class is Aes128Gcm{
 	}
 
 	local Function of Array of Int is ghash(Array of Int is hBytes, Array of Int is aad, Array of Int is ct){
-		local UInt64 is hHi: :loadBe64(b: hBytes, off: 0);
-		local UInt64 is hLo: :loadBe64(b: hBytes, off: 8);
+		local UInt64 is hHi: loadBe64(b: hBytes, off: 0);
+		local UInt64 is hLo: loadBe64(b: hBytes, off: 8);
 		local UInt64 is yHi: 0 as UInt64;
 		local UInt64 is yLo: 0 as UInt64;
 
@@ -199,7 +199,7 @@ Class is Aes128Gcm{
 				blk:set(index: j, item: aad:get(index: off + j, default: 0) & 255);
 				j: j + 1;
 			});
-			local Array of UInt64 is prod: :gf128Mul(xHi: yHi ^ :loadBe64(b: blk, off: 0), xLo: yLo ^ :loadBe64(b: blk, off: 8), yHi: hHi, yLo: hLo);
+			local Array of UInt64 is prod: gf128Mul(xHi: yHi ^ loadBe64(b: blk, off: 0), xLo: yLo ^ loadBe64(b: blk, off: 8), yHi: hHi, yLo: hLo);
 			yHi: prod:get(index: 0, default: 0 as UInt64);
 			yLo: prod:get(index: 1, default: 0 as UInt64);
 			off: off + 16;
@@ -214,7 +214,7 @@ Class is Aes128Gcm{
 				blk:set(index: j, item: ct:get(index: off + j, default: 0) & 255);
 				j: j + 1;
 			});
-			local Array of UInt64 is prod: :gf128Mul(xHi: yHi ^ :loadBe64(b: blk, off: 0), xLo: yLo ^ :loadBe64(b: blk, off: 8), yHi: hHi, yLo: hLo);
+			local Array of UInt64 is prod: gf128Mul(xHi: yHi ^ loadBe64(b: blk, off: 0), xLo: yLo ^ loadBe64(b: blk, off: 8), yHi: hHi, yLo: hLo);
 			yHi: prod:get(index: 0, default: 0 as UInt64);
 			yLo: prod:get(index: 1, default: 0 as UInt64);
 			off: off + 16;
@@ -223,7 +223,7 @@ Class is Aes128Gcm{
 		# Final length block: len(aad)*8 || len(ct)*8 (64-bit big-endian each)
 		local UInt64 is aadBits: (aad:length() * 8) as UInt64;
 		local UInt64 is ctBits: (ct:length() * 8) as UInt64;
-		local Array of UInt64 is fin: :gf128Mul(xHi: yHi ^ aadBits, xLo: yLo ^ ctBits, yHi: hHi, yLo: hLo);
+		local Array of UInt64 is fin: gf128Mul(xHi: yHi ^ aadBits, xLo: yLo ^ ctBits, yHi: hHi, yLo: hLo);
 		yHi: fin:get(index: 0, default: 0 as UInt64);
 		yLo: fin:get(index: 1, default: 0 as UInt64);
 
@@ -257,7 +257,7 @@ Class is Aes128Gcm{
 			cb:add(item: ((ctr >> 16) as Int) & 255);
 			cb:add(item: ((ctr >> 8) as Int) & 255);
 			cb:add(item: (ctr as Int) & 255);
-			local Array of Int is ks: :aesEncryptBlock(rk: rk, block: cb);
+			local Array of Int is ks: aesEncryptBlock(rk: rk, block: cb);
 			i: 0;
 			while({ i < 16 && pos < n }, {
 				out:add(item: (data:get(index: pos, default: 0) ^ ks:get(index: i, default: 0)) & 255);
@@ -271,17 +271,17 @@ Class is Aes128Gcm{
 
 	## AEAD encrypt (AES-128-GCM): returns ciphertext || 16-byte GMAC tag.
 	Function of Array of Int is seal(Array of Int is key, Array of Int is nonce, Array of Int is aad, Array of Int is plaintext){
-		local Array of Int is rk: :expandKey128(key: key);
+		local Array of Int is rk: expandKey128(key: key);
 		local Array of Int is zeroBlk: Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
-		local Array of Int is hBytes: :aesEncryptBlock(rk: rk, block: zeroBlk);
+		local Array of Int is hBytes: aesEncryptBlock(rk: rk, block: zeroBlk);
 		local Array of Int is j0: Array();
 		local Int is i: 0;
 		while({ i < 12 }, { j0:add(item: nonce:get(index: i, default: 0) & 255); i: i + 1; });
 		j0:add(item: 0); j0:add(item: 0); j0:add(item: 0); j0:add(item: 1);
-		local Array of Int is s0: :aesEncryptBlock(rk: rk, block: j0);
+		local Array of Int is s0: aesEncryptBlock(rk: rk, block: j0);
 
-		local Array of Int is ct: :gctr(rk: rk, iv12: nonce, startCounter: 2, data: plaintext);
-		local Array of Int is gh: :ghash(hBytes: hBytes, aad: aad, ct: ct);
+		local Array of Int is ct: gctr(rk: rk, iv12: nonce, startCounter: 2, data: plaintext);
+		local Array of Int is gh: ghash(hBytes: hBytes, aad: aad, ct: ct);
 		i: 0;
 		while({ i < 16 }, {
 			ct:add(item: (gh:get(index: i, default: 0) ^ s0:get(index: i, default: 0)) & 255);
@@ -304,16 +304,16 @@ Class is Aes128Gcm{
 			i: i + 1;
 		});
 
-		local Array of Int is rk: :expandKey128(key: key);
+		local Array of Int is rk: expandKey128(key: key);
 		local Array of Int is zeroBlk: Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
-		local Array of Int is hBytes: :aesEncryptBlock(rk: rk, block: zeroBlk);
+		local Array of Int is hBytes: aesEncryptBlock(rk: rk, block: zeroBlk);
 		local Array of Int is j0: Array();
 		i: 0;
 		while({ i < 12 }, { j0:add(item: nonce:get(index: i, default: 0) & 255); i: i + 1; });
 		j0:add(item: 0); j0:add(item: 0); j0:add(item: 0); j0:add(item: 1);
-		local Array of Int is s0: :aesEncryptBlock(rk: rk, block: j0);
+		local Array of Int is s0: aesEncryptBlock(rk: rk, block: j0);
 
-		local Array of Int is gh: :ghash(hBytes: hBytes, aad: aad, ct: ct);
+		local Array of Int is gh: ghash(hBytes: hBytes, aad: aad, ct: ct);
 		local Int is diff: 0;
 		i: 0;
 		while({ i < 16 }, {
@@ -326,6 +326,6 @@ Class is Aes128Gcm{
 			return Array();
 		});
 		okOut:add(item: true);
-		return :gctr(rk: rk, iv12: nonce, startCounter: 2, data: ct);
+		return gctr(rk: rk, iv12: nonce, startCounter: 2, data: ct);
 	}
 }

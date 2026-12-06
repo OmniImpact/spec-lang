@@ -369,6 +369,6 @@ Class is Vector{
 
 	## Returns the Euclidean (L2) norm `sqrt(dot(this, this))`.
 	Function of Float is norm(){
-		return Math:sqrt(value: :dot(other: :));
+		return Math:sqrt(value: dot(other: :));
 	}
 }

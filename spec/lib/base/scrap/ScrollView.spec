@@ -80,64 +80,64 @@ Class of Node is ScrollView{
 		:showJumpButtons: showJumpButtons;
 		:stepPt: stepPt;
 		:stepPx: stepPx;
-		:clipChildren: true;
-		:addChild(child: child);
+		clipChildren: true;
+		addChild(child: child);
 	}
 
 	## Computes/returns eff step px (`Int`).
 	Function of Int is effStepPx(){
-		if({ :stepPx > 0 }, { return :stepPx; });
-		local Float is pt: if({ :stepPt > 0.0 }, { :stepPt }, { :activeTheme:sizes:baseTextPt * 3.6 });
-		local Int is px: :px(pt: pt * :activeTheme:sizes:uiScaleFactor);
+		if({ stepPx > 0 }, { return stepPx; });
+		local Float is pt: if({ stepPt > 0.0 }, { stepPt }, { activeTheme:sizes:baseTextPt * 3.6 });
+		local Int is px: :px(pt: pt * activeTheme:sizes:uiScaleFactor);
 		return if({ px < 4 }, { 4 }, { px });
 	}
 
 	## Updates whether horizontal scrolling is enabled and resets scrollX when disabled.
 	Function is setHorizontal(Boolean is next){
-		if({ :horizontal != next }, {
-			:horizontal: next;
-			if({ !next }, { :scrollX: 0; });
-			:markLayoutDirty();
+		if({ horizontal != next }, {
+			horizontal: next;
+			if({ !next }, { scrollX: 0; });
+			markLayoutDirty();
 		});
 	}
 
 	## Overrides the default scroll-to-start button action.
 	Function is setStartAction(Function is action){
-		:onStartAction: action;
-		:hasCustomStartAction: true;
+		onStartAction: action;
+		hasCustomStartAction: true;
 	}
 
 	## Overrides the default scroll-to-end button action.
 	Function is setEndAction(Function is action){
-		:onEndAction: action;
-		:hasCustomEndAction: true;
+		onEndAction: action;
+		hasCustomEndAction: true;
 	}
 
 	## Sets the callback invoked when [scrollX] or [scrollY] changes.
 	Function is setOnScroll(Function is action){
-		:onScroll: action;
+		onScroll: action;
 	}
 
 	local Function of Int is currentMs(){
-		if({ :stickyNowMsOverride >= 0 }, { return :stickyNowMsOverride; });
-		return :clock:monotonicMs();
+		if({ stickyNowMsOverride >= 0 }, { return stickyNowMsOverride; });
+		return clock:monotonicMs();
 	}
 
 	local Function of Boolean is isStickyHold(Int is nowMs){
-		local Int is delayMs: :activeTheme:sizes:scrollStickyDelayMs;
-		if({ delayMs <= 0 || :stickyEndMs <= 0 }, { return false; });
-		return (nowMs - :stickyEndMs) < delayMs;
+		local Int is delayMs: activeTheme:sizes:scrollStickyDelayMs;
+		if({ delayMs <= 0 || stickyEndMs <= 0 }, { return false; });
+		return (nowMs - stickyEndMs) < delayMs;
 	}
 
 	local Function of Int is clampX(Int is x){
-		local Int is mx: :maxScrollX();
+		local Int is mx: maxScrollX();
 		if({ x < 0 }, { return 0; });
 		if({ x > mx }, { return mx; });
 		return x;
 	}
 
 	local Function of Int is clampY(Int is y){
-		local Int is my: :maxScrollY();
+		local Int is my: maxScrollY();
 		if({ y < 0 }, { return 0; });
 		if({ y > my }, { return my; });
 		return y;
@@ -145,379 +145,379 @@ Class of Node is ScrollView{
 
 	## Scrolls to ([x], [y]), using smooth scrolling and smart-jump when [animate] and [smoothScroll] are true.
 	Function is scrollTo(Int is x: -1, Int is y: -1, Boolean is animate: true){
-		if({ x >= 0 }, { :scrollToX(x: x, animate: animate); });
-		if({ y >= 0 }, { :scrollToY(y: y, animate: animate); });
+		if({ x >= 0 }, { scrollToX(x: x, animate: animate); });
+		if({ y >= 0 }, { scrollToY(y: y, animate: animate); });
 	}
 
 	local Function is repositionChild(){
-		if({ :children:length() > 0 }, {
-			if({ :contentW <= 0 && :contentH <= 0 }, {
-				:onArrange(bounds: :bounds);
+		if({ children:length() > 0 }, {
+			if({ contentW <= 0 && contentH <= 0 }, {
+				onArrange(bounds: bounds);
 				return;
 			});
-			local Node is ch: :children:get(index: 0);
-			:clampScroll();
-			if({ :horizontal }, {
-				local Int is vw: :viewW();
-				local Int is arrW: if({ :contentW > vw }, { :contentW }, { vw });
-				local Int is vh: :viewH();
-				local Int is arrH: if({ :contentH > vh }, { :contentH }, { vh });
-				ch:arrange(bounds: Rect(x: :bounds:x - :scrollX, y: :bounds:y - :scrollY, width: arrW, height: arrH));
+			local Node is ch: children:get(index: 0);
+			clampScroll();
+			if({ horizontal }, {
+				local Int is vw: viewW();
+				local Int is arrW: if({ contentW > vw }, { contentW }, { vw });
+				local Int is vh: viewH();
+				local Int is arrH: if({ contentH > vh }, { contentH }, { vh });
+				ch:arrange(bounds: Rect(x: bounds:x - scrollX, y: bounds:y - scrollY, width: arrW, height: arrH));
 			}, {
-				local Int is bw: if({ :needsScrollbar() }, { :barW() }, { 0 });
-				local Int is cw: :bounds:width - bw;
+				local Int is bw: if({ needsScrollbar() }, { barW() }, { 0 });
+				local Int is cw: bounds:width - bw;
 				if({ cw < 0 }, { cw: 0; });
-				local Int is vh: :viewH();
-				local Int is arrH: if({ :contentH > vh }, { :contentH }, { vh });
-				ch:arrange(bounds: Rect(x: :bounds:x, y: :bounds:y - :scrollY, width: cw, height: arrH));
+				local Int is vh: viewH();
+				local Int is arrH: if({ contentH > vh }, { contentH }, { vh });
+				ch:arrange(bounds: Rect(x: bounds:x, y: bounds:y - scrollY, width: cw, height: arrH));
 			});
-			if({ :scrollX != :lastNotifiedX || :scrollY != :lastNotifiedY }, {
-				:lastNotifiedX: :scrollX;
-				:lastNotifiedY: :scrollY;
-				:onScroll(sx: :scrollX, sy: :scrollY);
+			if({ scrollX != lastNotifiedX || scrollY != lastNotifiedY }, {
+				lastNotifiedX: scrollX;
+				lastNotifiedY: scrollY;
+				onScroll(sx: scrollX, sy: scrollY);
 			});
 		});
 	}
 
 	local Function is scrollToX(Int is x, Boolean is animate: true){
-		local Int is target: :clampX(x: x);
-		:targetScrollX: target;
-		:physX:sync(pos: target);
-		if({ !animate || !:smoothScroll }, {
-			:anim:offsetX:stop(snapVal: target as Float);
-			:scrollX: target;
-			:repositionChild();
+		local Int is target: clampX(x: x);
+		targetScrollX: target;
+		physX:sync(pos: target);
+		if({ !animate || !smoothScroll }, {
+			anim:offsetX:stop(snapVal: target as Float);
+			scrollX: target;
+			repositionChild();
 			return;
 		});
-		local Int is page: :viewW();
-		if({ page < 1 }, { page: :bounds:width; });
-		local Int is diff: target - :scrollX;
+		local Int is page: viewW();
+		if({ page < 1 }, { page: bounds:width; });
+		local Int is diff: target - scrollX;
 		if({ page > 0 }, {
 			if({ diff > page }, {
-				:scrollX: :clampX(x: target - page);
+				scrollX: clampX(x: target - page);
 			}, {
-				if({ diff < -page }, { :scrollX: :clampX(x: target + page); });
+				if({ diff < -page }, { scrollX: clampX(x: target + page); });
 			});
 		});
-		if({ :scrollX == target }, {
-			:anim:offsetX:stop(snapVal: target as Float);
-			:repositionChild();
+		if({ scrollX == target }, {
+			anim:offsetX:stop(snapVal: target as Float);
+			repositionChild();
 			return;
 		});
-		:anim:offsetX:animate(
+		anim:offsetX:animate(
 			startVal: :scrollX as Float,
 			endVal: target as Float,
 			durationMs: 140,
 			easing: AnimEasing:EASE_OUT,
 			onComplete: Function(){
-				:scrollX: :clampX(x: :targetScrollX);
-				:repositionChild();
+				scrollX: clampX(x: targetScrollX);
+				repositionChild();
 			}
 		);
-		:repositionChild();
+		repositionChild();
 	}
 
 	local Function is scrollToY(Int is y, Boolean is animate: true){
-		local Int is target: :clampY(y: y);
-		:targetScrollY: target;
-		:physY:sync(pos: target);
-		if({ !animate || !:smoothScroll }, {
-			:anim:offsetY:stop(snapVal: target as Float);
-			:scrollY: target;
-			:repositionChild();
+		local Int is target: clampY(y: y);
+		targetScrollY: target;
+		physY:sync(pos: target);
+		if({ !animate || !smoothScroll }, {
+			anim:offsetY:stop(snapVal: target as Float);
+			scrollY: target;
+			repositionChild();
 			return;
 		});
-		local Int is page: :viewH();
-		if({ page < 1 }, { page: :bounds:height; });
-		local Int is diff: target - :scrollY;
+		local Int is page: viewH();
+		if({ page < 1 }, { page: bounds:height; });
+		local Int is diff: target - scrollY;
 		if({ page > 0 }, {
 			if({ diff > page }, {
-				:scrollY: :clampY(y: target - page);
+				scrollY: clampY(y: target - page);
 			}, {
-				if({ diff < -page }, { :scrollY: :clampY(y: target + page); });
+				if({ diff < -page }, { scrollY: clampY(y: target + page); });
 			});
 		});
-		if({ :scrollY == target }, {
-			:anim:offsetY:stop(snapVal: target as Float);
-			:repositionChild();
+		if({ scrollY == target }, {
+			anim:offsetY:stop(snapVal: target as Float);
+			repositionChild();
 			return;
 		});
-		:anim:offsetY:animate(
+		anim:offsetY:animate(
 			startVal: :scrollY as Float,
 			endVal: target as Float,
 			durationMs: 140,
 			easing: AnimEasing:EASE_OUT,
 			onComplete: Function(){
-				:scrollY: :clampY(y: :targetScrollY);
-				:repositionChild();
+				scrollY: clampY(y: targetScrollY);
+				repositionChild();
 			}
 		);
-		:repositionChild();
+		repositionChild();
 	}
 
 	## Advances active animations to [nowMs], returning `true` while still animating.
 	replace Function of Boolean is stepAnimations(Int is nowMs){
-		if({ !:visible }, { return false; });
-		local Boolean is xWas: :anim:offsetX:active;
-		local Boolean is yWas: :anim:offsetY:active;
-		local Boolean is busy: :anim:step(nowMs: nowMs);
-		local Boolean is pxWas: :physX:active;
-		local Boolean is pyWas: :physY:active;
-		if({ :physX:step(nowMs: nowMs) }, { busy: true; });
-		if({ :physY:step(nowMs: nowMs) }, { busy: true; });
+		if({ !visible }, { return false; });
+		local Boolean is xWas: anim:offsetX:active;
+		local Boolean is yWas: anim:offsetY:active;
+		local Boolean is busy: anim:step(nowMs: nowMs);
+		local Boolean is pxWas: physX:active;
+		local Boolean is pyWas: physY:active;
+		if({ physX:step(nowMs: nowMs) }, { busy: true; });
+		if({ physY:step(nowMs: nowMs) }, { busy: true; });
 		local Int is i: 0;
-		while({ i < :children:length() }, {
-			if({ :children:get(index: i):stepAnimations(nowMs: nowMs) }, {
+		while({ i < children:length() }, {
+			if({ children:get(index: i):stepAnimations(nowMs: nowMs) }, {
 				busy: true;
 			});
 			i: i + 1;
 		});
 		if({ xWas || yWas || pxWas || pyWas }, {
-			if({ xWas && :anim:offsetX:active }, { :scrollX: (:anim:offsetX:current + 0.5) as Int; });
-			if({ yWas && :anim:offsetY:active }, { :scrollY: (:anim:offsetY:current + 0.5) as Int; });
-			if({ pxWas }, { :scrollX: :physX:currentInt(); });
-			if({ pyWas }, { :scrollY: :physY:currentInt(); });
-			:clampScroll();
-			:repositionChild();
+			if({ xWas && anim:offsetX:active }, { scrollX: (anim:offsetX:current + 0.5) as Int; });
+			if({ yWas && anim:offsetY:active }, { scrollY: (anim:offsetY:current + 0.5) as Int; });
+			if({ pxWas }, { scrollX: physX:currentInt(); });
+			if({ pyWas }, { scrollY: physY:currentInt(); });
+			clampScroll();
+			repositionChild();
 		});
 		return busy;
 	}
 
 	## Executes ensure child visible with [targetBounds].
 	replace Function is ensureChildVisible(Rect is targetBounds){
-		local Int is vw: :viewW();
-		local Int is vh: :viewH();
-		if({ :needsHScrollbar() && vw > 0 }, {
-			local Int is relL: targetBounds:x - :bounds:x;
+		local Int is vw: viewW();
+		local Int is vh: viewH();
+		if({ needsHScrollbar() && vw > 0 }, {
+			local Int is relL: targetBounds:x - bounds:x;
 			local Int is relR: relL + targetBounds:width;
 			if({ relL < 0 }, {
-				:scrollToX(x: :scrollX + relL, animate: :smoothScroll);
+				scrollToX(x: scrollX + relL, animate: smoothScroll);
 			}, {
 			if({ relR > vw }, {
-				:scrollToX(x: :scrollX + (relR - vw), animate: :smoothScroll);
+				scrollToX(x: scrollX + (relR - vw), animate: smoothScroll);
 			}); });
 		});
-		if({ :needsScrollbar() && vh > 0 }, {
-			local Int is relT: targetBounds:y - :bounds:y;
+		if({ needsScrollbar() && vh > 0 }, {
+			local Int is relT: targetBounds:y - bounds:y;
 			local Int is relB: relT + targetBounds:height;
 			if({ relT < 0 }, {
-				:scrollToY(y: :scrollY + relT, animate: :smoothScroll);
+				scrollToY(y: scrollY + relT, animate: smoothScroll);
 			}, {
 			if({ relB > vh }, {
-				:scrollToY(y: :scrollY + (relB - vh), animate: :smoothScroll);
+				scrollToY(y: scrollY + (relB - vh), animate: smoothScroll);
 			}); });
 		});
-		:notifyParentEnsureVisible(targetBounds: :bounds);
+		notifyParentEnsureVisible(targetBounds: bounds);
 	}
 
 	## Scrolls to the top of the content.
 	Function is scrollToStart(){
-		:scrollToY(y: 0, animate: :smoothScroll);
+		scrollToY(y: 0, animate: smoothScroll);
 	}
 
 	## Scrolls to the bottom of the content.
 	Function is scrollToEnd(){
-		:scrollToY(y: :maxScrollY(), animate: :smoothScroll);
+		scrollToY(y: maxScrollY(), animate: smoothScroll);
 	}
 
 	local Function of Int is viewH(){
-		local Int is h: :bounds:height - (if({ :needsHScrollbarRaw() }, { :barW() }, { 0 }));
+		local Int is h: bounds:height - (if({ needsHScrollbarRaw() }, { barW() }, { 0 }));
 		return if({ h > 0 }, { h }, { 0 });
 	}
 
 	local Function of Int is viewW(){
-		local Int is w: :bounds:width - (if({ :needsScrollbar() }, { :barW() }, { 0 }));
+		local Int is w: bounds:width - (if({ needsScrollbar() }, { barW() }, { 0 }));
 		return if({ w > 0 }, { w }, { 0 });
 	}
 
 	local Function of Boolean is needsHScrollbarRaw(){
-		if({ !:horizontal || :bounds:width <= 0 }, { return false; });
-		local Int is bw: :barW();
-		local Int is vBar: if({ :contentH > :bounds:height && :bounds:height > 0 }, { bw }, { 0 });
-		return :contentW > (:bounds:width - vBar);
+		if({ !horizontal || bounds:width <= 0 }, { return false; });
+		local Int is bw: barW();
+		local Int is vBar: if({ contentH > bounds:height && bounds:height > 0 }, { bw }, { 0 });
+		return contentW > (bounds:width - vBar);
 	}
 
 	local Function of Boolean is needsHScrollbar(){
-		return :needsHScrollbarRaw() && :bounds:height > 0;
+		return needsHScrollbarRaw() && bounds:height > 0;
 	}
 
 	Function of Int is maxScrollX(){
-		local Int is m: :contentW - :viewW();
+		local Int is m: contentW - viewW();
 		return if({ m > 0 }, { m }, { 0 });
 	}
 
 	Function of Int is maxScrollY(){
-		local Int is m: :contentH - :viewH();
+		local Int is m: contentH - viewH();
 		return if({ m > 0 }, { m }, { 0 });
 	}
 
 	local Function is clampScroll(){
-		local Int is mx: :maxScrollX();
-		local Int is prevX: :scrollX;
-		if({ :scrollX < 0 }, { :scrollX: 0; });
-		if({ :scrollX > mx }, { :scrollX: mx; });
-		if({ :targetScrollX < 0 }, { :targetScrollX: 0; });
-		if({ :targetScrollX > mx }, { :targetScrollX: mx; });
-		if({ :scrollX != prevX }, {
-			:physX:sync(pos: :scrollX);
-			:anim:offsetX:stop(snapVal: :scrollX as Float);
+		local Int is mx: maxScrollX();
+		local Int is prevX: scrollX;
+		if({ scrollX < 0 }, { scrollX: 0; });
+		if({ scrollX > mx }, { scrollX: mx; });
+		if({ targetScrollX < 0 }, { targetScrollX: 0; });
+		if({ targetScrollX > mx }, { targetScrollX: mx; });
+		if({ scrollX != prevX }, {
+			physX:sync(pos: scrollX);
+			anim:offsetX:stop(snapVal: :scrollX as Float);
 		});
-		local Int is my: :maxScrollY();
-		local Int is prevY: :scrollY;
-		if({ :scrollY < 0 }, { :scrollY: 0; });
-		if({ :scrollY > my }, { :scrollY: my; });
-		if({ :targetScrollY < 0 }, { :targetScrollY: 0; });
-		if({ :targetScrollY > my }, { :targetScrollY: my; });
-		if({ :scrollY != prevY }, {
-			:physY:sync(pos: :scrollY);
-			:anim:offsetY:stop(snapVal: :scrollY as Float);
+		local Int is my: maxScrollY();
+		local Int is prevY: scrollY;
+		if({ scrollY < 0 }, { scrollY: 0; });
+		if({ scrollY > my }, { scrollY: my; });
+		if({ targetScrollY < 0 }, { targetScrollY: 0; });
+		if({ targetScrollY > my }, { targetScrollY: my; });
+		if({ scrollY != prevY }, {
+			physY:sync(pos: scrollY);
+			anim:offsetY:stop(snapVal: :scrollY as Float);
 		});
 	}
 
 	local Function of Int is barW(){
-		local Float is pt: if({ :barWidthPt > 0.0 }, { :barWidthPt }, {
-			if({ :compact }, { :activeTheme:sizes:compactScrollbarSizePt }, { :activeTheme:sizes:scrollbarSizePt })
+		local Float is pt: if({ barWidthPt > 0.0 }, { barWidthPt }, {
+			if({ compact }, { activeTheme:sizes:compactScrollbarSizePt }, { activeTheme:sizes:scrollbarSizePt })
 		});
-		local Int is w: :px(pt: pt * :activeTheme:sizes:uiScaleFactor);
+		local Int is w: px(pt: pt * activeTheme:sizes:uiScaleFactor);
 		return if({ w < 6 }, { 6 }, { w });
 	}
 
 	## Returns the scrollbar track thickness in physical pixels.
 	Function of Int is scrollbarSizePx(){
-		return :barW();
+		return barW();
 	}
 
 	local Function of Boolean is needsScrollbar(){
-		if({ :bounds:height <= 0 }, { return false; });
-		local Int is hBar: if({ :horizontal && :contentW > :bounds:width }, { :barW() }, { 0 });
-		return :contentH > (:bounds:height - hBar);
+		if({ bounds:height <= 0 }, { return false; });
+		local Int is hBar: if({ horizontal && contentW > bounds:width }, { barW() }, { 0 });
+		return contentH > (bounds:height - hBar);
 	}
 
 	local Function of Int is btnSize(){
-		return :barW();
+		return barW();
 	}
 
 	local Function of Rect is trackRect(){
-		local Int is bw: :barW();
-		local Int is bx: :bounds:x + :bounds:width - bw;
-		local Int is vh: :viewH();
-		local Int is topBtns: (if({ :showEndCaps }, { 1 }, { 0 }) + if({ :showJumpButtons }, { 1 }, { 0 })) * :btnSize();
+		local Int is bw: barW();
+		local Int is bx: bounds:x + bounds:width - bw;
+		local Int is vh: viewH();
+		local Int is topBtns: (if({ showEndCaps }, { 1 }, { 0 }) + if({ showJumpButtons }, { 1 }, { 0 })) * btnSize();
 		local Int is botBtns: topBtns;
-		local Int is ty: :bounds:y + topBtns;
+		local Int is ty: bounds:y + topBtns;
 		local Int is th: vh - topBtns - botBtns;
 		if({ th < 8 }, { th: 8; });
 		return Rect(x: bx, y: ty, width: bw, height: th);
 	}
 
 	local Function of Rect is thumbRect(){
-		local Rect is tr: :trackRect();
-		local Int is maxS: :maxScrollY();
-		local Int is vh: :viewH();
-		if({ maxS <= 0 || :contentH <= 0 }, { return tr; });
-		local Int is th: (tr:height * vh) / :contentH;
+		local Rect is tr: trackRect();
+		local Int is maxS: maxScrollY();
+		local Int is vh: viewH();
+		if({ maxS <= 0 || contentH <= 0 }, { return tr; });
+		local Int is th: (tr:height * vh) / contentH;
 		if({ th < 18 }, { th: 18; });
 		if({ th > tr:height }, { th: tr:height; });
 		local Int is travel: tr:height - th;
-		local Int is ty: tr:y + ((travel * :scrollY) / maxS);
+		local Int is ty: tr:y + ((travel * scrollY) / maxS);
 		return Rect(x: tr:x + 1, y: ty, width: tr:width - 2, height: th);
 	}
 
 	local Function of Rect is hTrackRect(){
-		local Int is bw: :barW();
-		local Int is by: :bounds:y + :bounds:height - bw;
-		local Int is vw: :viewW();
-		local Int is leftBtns: (if({ :showEndCaps }, { 1 }, { 0 }) + if({ :showJumpButtons }, { 1 }, { 0 })) * :btnSize();
+		local Int is bw: barW();
+		local Int is by: bounds:y + bounds:height - bw;
+		local Int is vw: viewW();
+		local Int is leftBtns: (if({ showEndCaps }, { 1 }, { 0 }) + if({ showJumpButtons }, { 1 }, { 0 })) * btnSize();
 		local Int is rightBtns: leftBtns;
-		local Int is tx: :bounds:x + leftBtns;
+		local Int is tx: bounds:x + leftBtns;
 		local Int is tw: vw - leftBtns - rightBtns;
 		if({ tw < 8 }, { tw: 8; });
 		return Rect(x: tx, y: by, width: tw, height: bw);
 	}
 
 	local Function of Rect is hThumbRect(){
-		local Rect is tr: :hTrackRect();
-		local Int is maxS: :maxScrollX();
-		local Int is vw: :viewW();
-		if({ maxS <= 0 || :contentW <= 0 }, { return tr; });
-		local Int is tw: (tr:width * vw) / :contentW;
+		local Rect is tr: hTrackRect();
+		local Int is maxS: maxScrollX();
+		local Int is vw: viewW();
+		if({ maxS <= 0 || contentW <= 0 }, { return tr; });
+		local Int is tw: (tr:width * vw) / contentW;
 		if({ tw < 18 }, { tw: 18; });
 		if({ tw > tr:width }, { tw: tr:width; });
 		local Int is travel: tr:width - tw;
-		local Int is tx: tr:x + ((travel * :scrollX) / maxS);
+		local Int is tx: tr:x + ((travel * scrollX) / maxS);
 		return Rect(x: tx, y: tr:y + 1, width: tw, height: tr:height - 2);
 	}
 
 	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
-		local Int is bw: :barW();
-		local Int is availW: if({ :horizontal }, {
+		local Int is bw: barW();
+		local Int is availW: if({ horizontal }, {
 			Constraints:UNBOUNDED
 		}, {
 			if({ c:isBoundedW() && c:maxW > bw }, { c:maxW - bw }, { c:maxW })
 		});
-		if({ :children:length() > 0 }, {
+		if({ children:length() > 0 }, {
 			local Constraints is cc: Constraints(minW: 0, maxW: availW, minH: 0, maxH: Constraints:UNBOUNDED);
-			local Size is csz: :children:get(index: 0):measure(c: cc);
-			:contentW: csz:width;
-			:contentH: csz:height;
-			local Int is extraH: if({ :horizontal }, { bw }, { 0 });
+			local Size is csz: children:get(index: 0):measure(c: cc);
+			contentW: csz:width;
+			contentH: csz:height;
+			local Int is extraH: if({ horizontal }, { bw }, { 0 });
 			return Size(width: c:clampW(w: csz:width + bw), height: c:clampH(h: csz:height + extraH));
 		});
-		:contentW: 0;
-		:contentH: 0;
+		contentW: 0;
+		contentH: 0;
 		return Size(width: c:clampW(w: 0), height: c:clampH(h: 0));
 	}
 
 	## Arranges this node and its children inside [bounds].
 	replace Function is onArrange(Rect is bounds){
-		if({ :children:length() > 0 }, {
-			local Node is ch: :children:get(index: 0);
-			if({ :horizontal }, {
+		if({ children:length() > 0 }, {
+			local Node is ch: children:get(index: 0);
+			if({ horizontal }, {
 				local Size is csz: ch:measure(c: Constraints(minW: 0, maxW: Constraints:UNBOUNDED, minH: 0, maxH: Constraints:UNBOUNDED));
-				:contentW: csz:width;
-				:contentH: csz:height;
-				local Int is vw: :viewW();
+				contentW: csz:width;
+				contentH: csz:height;
+				local Int is vw: viewW();
 				local Int is arrW: if({ csz:width > vw }, { csz:width }, { vw });
-				local Int is vh: :viewH();
+				local Int is vh: viewH();
 				local Int is arrH: if({ csz:height > vh }, { csz:height }, { vh });
-				:clampScroll();
-				ch:arrange(bounds: Rect(x: bounds:x - :scrollX, y: bounds:y - :scrollY, width: arrW, height: arrH));
+				clampScroll();
+				ch:arrange(bounds: Rect(x: bounds:x - scrollX, y: bounds:y - scrollY, width: arrW, height: arrH));
 			}, {
-				local Int is bw: if({ :needsScrollbar() }, { :barW() }, { 0 });
+				local Int is bw: if({ needsScrollbar() }, { barW() }, { 0 });
 				local Int is cw: bounds:width - bw;
 				if({ cw < 0 }, { cw: 0; });
 				local Size is csz: ch:measure(c: Constraints(minW: cw, maxW: cw, minH: 0, maxH: Constraints:UNBOUNDED));
-				:contentW: csz:width;
-				:contentH: csz:height;
-				local Int is vh: :viewH();
+				contentW: csz:width;
+				contentH: csz:height;
+				local Int is vh: viewH();
 				local Int is arrH: if({ csz:height > vh }, { csz:height }, { vh });
-				:clampScroll();
-				ch:arrange(bounds: Rect(x: bounds:x, y: bounds:y - :scrollY, width: cw, height: arrH));
+				clampScroll();
+				ch:arrange(bounds: Rect(x: bounds:x, y: bounds:y - scrollY, width: cw, height: arrH));
 			});
 		});
 	}
 
 	local Function is drawArrowIcon(DrawContext is ctx, Rect is r, Boolean is up, Boolean is barCap){
-		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
-		local Int is ins: :px(pt: :activeTheme:sizes:compactControlPaddingPt * uiSf);
+		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
+		local Int is ins: px(pt: activeTheme:sizes:compactControlPaddingPt * uiSf);
 		if({ ins < 1 }, { ins: 1; });
 		local Int is sz: if({ r:width < r:height }, { r:width }, { r:height }) - (ins * 2);
 		if({ sz < 4 }, { sz: 4; });
 		local Int is ix: r:x + ((r:width - sz) / 2);
 		local Int is iy: r:y + ((r:height - sz) / 2);
 		local String is customSvg: if({ barCap }, {
-			if({ up }, { :jumpUpIconSvg }, { :jumpDownIconSvg })
+			if({ up }, { jumpUpIconSvg }, { jumpDownIconSvg })
 		}, {
-			if({ up }, { :upIconSvg }, { :downIconSvg })
+			if({ up }, { upIconSvg }, { downIconSvg })
 		});
 		if({ customSvg != '' }, {
-			Icon:draw(ctx: ctx, svg: customSvg, x: ix, y: iy, w: sz, h: sz, tint: :activeTheme:foreground);
+			Icon:draw(ctx: ctx, svg: customSvg, x: ix, y: iy, w: sz, h: sz, tint: activeTheme:foreground);
 			return;
 		});
-		local Int is fg: :activeTheme:foreground:background:fill:baseColorA():toArgb();
+		local Int is fg: activeTheme:foreground:background:fill:baseColorA():toArgb();
 		local Int is dir: if({ up }, { Triangle:UP }, { Triangle:DOWN });
 		if({ barCap }, {
-			local Int is lineTh: :px(pt: (:activeTheme:sizes:baseTextPt * 0.1) * uiSf);
+			local Int is lineTh: px(pt: (activeTheme:sizes:baseTextPt * 0.1) * uiSf);
 			if({ lineTh < 1 }, { lineTh: 1; });
 			local Int is lineGap: lineTh + 1;
 			local Int is triH: sz - lineGap;
@@ -535,26 +535,26 @@ Class of Node is ScrollView{
 	}
 
 	local Function is drawHArrowIcon(DrawContext is ctx, Rect is r, Boolean is left, Boolean is barCap){
-		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
-		local Int is ins: :px(pt: :activeTheme:sizes:compactControlPaddingPt * uiSf);
+		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
+		local Int is ins: px(pt: activeTheme:sizes:compactControlPaddingPt * uiSf);
 		if({ ins < 1 }, { ins: 1; });
 		local Int is sz: if({ r:width < r:height }, { r:width }, { r:height }) - (ins * 2);
 		if({ sz < 4 }, { sz: 4; });
 		local Int is ix: r:x + ((r:width - sz) / 2);
 		local Int is iy: r:y + ((r:height - sz) / 2);
 		local String is customSvg: if({ barCap }, {
-			if({ left }, { :jumpLeftIconSvg }, { :jumpRightIconSvg })
+			if({ left }, { jumpLeftIconSvg }, { jumpRightIconSvg })
 		}, {
-			if({ left }, { :leftIconSvg }, { :rightIconSvg })
+			if({ left }, { leftIconSvg }, { rightIconSvg })
 		});
 		if({ customSvg != '' }, {
-			Icon:draw(ctx: ctx, svg: customSvg, x: ix, y: iy, w: sz, h: sz, tint: :activeTheme:foreground);
+			Icon:draw(ctx: ctx, svg: customSvg, x: ix, y: iy, w: sz, h: sz, tint: activeTheme:foreground);
 			return;
 		});
-		local Int is fg: :activeTheme:foreground:background:fill:baseColorA():toArgb();
+		local Int is fg: activeTheme:foreground:background:fill:baseColorA():toArgb();
 		local Int is dir: if({ left }, { Triangle:LEFT }, { Triangle:RIGHT });
 		if({ barCap }, {
-			local Int is lineTh: :px(pt: (:activeTheme:sizes:baseTextPt * 0.1) * uiSf);
+			local Int is lineTh: px(pt: (activeTheme:sizes:baseTextPt * 0.1) * uiSf);
 			if({ lineTh < 1 }, { lineTh: 1; });
 			local Int is lineGap: lineTh + 1;
 			local Int is triW: sz - lineGap;
@@ -573,167 +573,167 @@ Class of Node is ScrollView{
 
 	## Executes paint with [ctx].
 	replace Function is paint(DrawContext is ctx){
-		if({ !:visible }, { return; });
-		local Int is cw: :viewW();
-		local Int is ch: :viewH();
+		if({ !visible }, { return; });
+		local Int is cw: viewW();
+		local Int is ch: viewH();
 		if({ cw > 0 && ch > 0 }, {
-			ctx:setClip(x: :bounds:x, y: :bounds:y, w: cw, h: ch);
+			ctx:setClip(x: bounds:x, y: bounds:y, w: cw, h: ch);
 			local Int is i: 0;
-			while({ i < :children:length() }, {
-				:children:get(index: i):paint(ctx: ctx);
+			while({ i < children:length() }, {
+				children:get(index: i):paint(ctx: ctx);
 				i: i + 1;
 			});
 			ctx:clearClip();
 		});
-		local Float is sf: :activeScale:factor * :activeTheme:sizes:uiScaleFactor;
-		local Int is bw: :barW();
-		local Int is bs: :btnSize();
-		if({ :needsScrollbar() }, {
-			local Int is bx: :bounds:x + :bounds:width - bw;
-			local Rect is tr: :trackRect();
+		local Float is sf: activeScale:factor * activeTheme:sizes:uiScaleFactor;
+		local Int is bw: barW();
+		local Int is bs: btnSize();
+		if({ needsScrollbar() }, {
+			local Int is bx: bounds:x + bounds:width - bw;
+			local Rect is tr: trackRect();
 
 			# Track (groove) + thumb (button)
-			:activeTheme:groove:render(ctx: ctx, x: tr:x, y: tr:y, w: tr:width, h: tr:height, scaleFactor: sf);
-			local Rect is th: :thumbRect();
-			local EffectConfig is fx: if({ :thumbDragging }, { :activeTheme:effects:press }, {
-				if({ :thumbHovered }, { :activeTheme:effects:hover }, { EffectConfig() })
+			activeTheme:groove:render(ctx: ctx, x: tr:x, y: tr:y, w: tr:width, h: tr:height, scaleFactor: sf);
+			local Rect is th: thumbRect();
+			local EffectConfig is fx: if({ thumbDragging }, { activeTheme:effects:press }, {
+				if({ thumbHovered }, { activeTheme:effects:hover }, { EffectConfig() })
 			});
-			:activeTheme:button:render(ctx: ctx, x: th:x, y: th:y, w: th:width, h: th:height, scaleFactor: sf, effect: fx);
+			activeTheme:button:render(ctx: ctx, x: th:x, y: th:y, w: th:width, h: th:height, scaleFactor: sf, effect: fx);
 
-			local Int is topY: :bounds:y;
-			if({ :showEndCaps }, {
+			local Int is topY: bounds:y;
+			if({ showEndCaps }, {
 				local Rect is upR: Rect(x: bx, y: topY, width: bw, height: bs);
-				:activeTheme:button:render(ctx: ctx, x: upR:x, y: upR:y, w: upR:width, h: upR:height, scaleFactor: sf);
-				:drawArrowIcon(ctx: ctx, r: upR, up: true, barCap: false);
+				activeTheme:button:render(ctx: ctx, x: upR:x, y: upR:y, w: upR:width, h: upR:height, scaleFactor: sf);
+				drawArrowIcon(ctx: ctx, r: upR, up: true, barCap: false);
 				topY: topY + bs;
 			});
-			if({ :showJumpButtons }, {
+			if({ showJumpButtons }, {
 				local Rect is startR: Rect(x: bx, y: topY, width: bw, height: bs);
-				:activeTheme:button:render(ctx: ctx, x: startR:x, y: startR:y, w: startR:width, h: startR:height, scaleFactor: sf);
-				:drawArrowIcon(ctx: ctx, r: startR, up: true, barCap: true);
+				activeTheme:button:render(ctx: ctx, x: startR:x, y: startR:y, w: startR:width, h: startR:height, scaleFactor: sf);
+				drawArrowIcon(ctx: ctx, r: startR, up: true, barCap: true);
 			});
 
-			local Int is botY: :bounds:y + ch - bs;
-			if({ :showEndCaps }, {
+			local Int is botY: bounds:y + ch - bs;
+			if({ showEndCaps }, {
 				local Rect is dnR: Rect(x: bx, y: botY, width: bw, height: bs);
-				:activeTheme:button:render(ctx: ctx, x: dnR:x, y: dnR:y, w: dnR:width, h: dnR:height, scaleFactor: sf);
-				:drawArrowIcon(ctx: ctx, r: dnR, up: false, barCap: false);
+				activeTheme:button:render(ctx: ctx, x: dnR:x, y: dnR:y, w: dnR:width, h: dnR:height, scaleFactor: sf);
+				drawArrowIcon(ctx: ctx, r: dnR, up: false, barCap: false);
 				botY: botY - bs;
 			});
-			if({ :showJumpButtons }, {
+			if({ showJumpButtons }, {
 				local Rect is endR: Rect(x: bx, y: botY, width: bw, height: bs);
-				:activeTheme:button:render(ctx: ctx, x: endR:x, y: endR:y, w: endR:width, h: endR:height, scaleFactor: sf);
-				:drawArrowIcon(ctx: ctx, r: endR, up: false, barCap: true);
+				activeTheme:button:render(ctx: ctx, x: endR:x, y: endR:y, w: endR:width, h: endR:height, scaleFactor: sf);
+				drawArrowIcon(ctx: ctx, r: endR, up: false, barCap: true);
 			});
 		});
-		if({ :needsHScrollbar() }, {
-			local Int is by: :bounds:y + :bounds:height - bw;
-			local Rect is htr: :hTrackRect();
+		if({ needsHScrollbar() }, {
+			local Int is by: bounds:y + bounds:height - bw;
+			local Rect is htr: hTrackRect();
 
-			:activeTheme:groove:render(ctx: ctx, x: htr:x, y: htr:y, w: htr:width, h: htr:height, scaleFactor: sf);
-			local Rect is hth: :hThumbRect();
-			local EffectConfig is hfx: if({ :hThumbDragging }, { :activeTheme:effects:press }, {
-				if({ :hThumbHovered }, { :activeTheme:effects:hover }, { EffectConfig() })
+			activeTheme:groove:render(ctx: ctx, x: htr:x, y: htr:y, w: htr:width, h: htr:height, scaleFactor: sf);
+			local Rect is hth: hThumbRect();
+			local EffectConfig is hfx: if({ hThumbDragging }, { activeTheme:effects:press }, {
+				if({ hThumbHovered }, { activeTheme:effects:hover }, { EffectConfig() })
 			});
-			:activeTheme:button:render(ctx: ctx, x: hth:x, y: hth:y, w: hth:width, h: hth:height, scaleFactor: sf, effect: hfx);
+			activeTheme:button:render(ctx: ctx, x: hth:x, y: hth:y, w: hth:width, h: hth:height, scaleFactor: sf, effect: hfx);
 
-			local Int is leftX: :bounds:x;
-			if({ :showEndCaps }, {
+			local Int is leftX: bounds:x;
+			if({ showEndCaps }, {
 				local Rect is lR: Rect(x: leftX, y: by, width: bs, height: bw);
-				:activeTheme:button:render(ctx: ctx, x: lR:x, y: lR:y, w: lR:width, h: lR:height, scaleFactor: sf);
-				:drawHArrowIcon(ctx: ctx, r: lR, left: true, barCap: false);
+				activeTheme:button:render(ctx: ctx, x: lR:x, y: lR:y, w: lR:width, h: lR:height, scaleFactor: sf);
+				drawHArrowIcon(ctx: ctx, r: lR, left: true, barCap: false);
 				leftX: leftX + bs;
 			});
-			if({ :showJumpButtons }, {
+			if({ showJumpButtons }, {
 				local Rect is hsR: Rect(x: leftX, y: by, width: bs, height: bw);
-				:activeTheme:button:render(ctx: ctx, x: hsR:x, y: hsR:y, w: hsR:width, h: hsR:height, scaleFactor: sf);
-				:drawHArrowIcon(ctx: ctx, r: hsR, left: true, barCap: true);
+				activeTheme:button:render(ctx: ctx, x: hsR:x, y: hsR:y, w: hsR:width, h: hsR:height, scaleFactor: sf);
+				drawHArrowIcon(ctx: ctx, r: hsR, left: true, barCap: true);
 			});
 
-			local Int is rightX: :bounds:x + cw - bs;
-			if({ :showEndCaps }, {
+			local Int is rightX: bounds:x + cw - bs;
+			if({ showEndCaps }, {
 				local Rect is rR: Rect(x: rightX, y: by, width: bs, height: bw);
-				:activeTheme:button:render(ctx: ctx, x: rR:x, y: rR:y, w: rR:width, h: rR:height, scaleFactor: sf);
-				:drawHArrowIcon(ctx: ctx, r: rR, left: false, barCap: false);
+				activeTheme:button:render(ctx: ctx, x: rR:x, y: rR:y, w: rR:width, h: rR:height, scaleFactor: sf);
+				drawHArrowIcon(ctx: ctx, r: rR, left: false, barCap: false);
 				rightX: rightX - bs;
 			});
-			if({ :showJumpButtons }, {
+			if({ showJumpButtons }, {
 				local Rect is heR: Rect(x: rightX, y: by, width: bs, height: bw);
-				:activeTheme:button:render(ctx: ctx, x: heR:x, y: heR:y, w: heR:width, h: heR:height, scaleFactor: sf);
-				:drawHArrowIcon(ctx: ctx, r: heR, left: false, barCap: true);
+				activeTheme:button:render(ctx: ctx, x: heR:x, y: heR:y, w: heR:width, h: heR:height, scaleFactor: sf);
+				drawHArrowIcon(ctx: ctx, r: heR, left: false, barCap: true);
 			});
 		});
 	}
 
 	## Processes input [ev] and returns `true` if handled.
 	replace Function of Boolean is onEvent(InputEvent is ev){
-		if({ !:visible }, { return false; });
+		if({ !visible }, { return false; });
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 		if({ pe:kind == 1 }, {
-			:lastPtrX: pe:x;
-			:lastPtrY: pe:y;
+			lastPtrX: pe:x;
+			lastPtrY: pe:y;
 		});
 
 		if({ pe:kind == 3 }, {
-			if({ !:containsPoint(x: :lastPtrX, y: :lastPtrY) }, { return false; });
-			if({ :children:length() > 0 && :children:get(index: 0):onEvent(ev: ev) }, {
+			if({ !containsPoint(x: lastPtrX, y: lastPtrY) }, { return false; });
+			if({ children:length() > 0 && children:get(index: 0):onEvent(ev: ev) }, {
 				return true;
 			});
-			if({ :containsPoint(x: :lastPtrX, y: :lastPtrY) }, {
-				local Int is wheelStep: :effStepPx() / 2;
+			if({ containsPoint(x: lastPtrX, y: lastPtrY) }, {
+				local Int is wheelStep: effStepPx() / 2;
 				if({ wheelStep < 1 }, { wheelStep: 1; });
-				local Int is nowMs: :currentMs();
-				if({ :needsHScrollbar() && (pe:axis == 1 || !:needsScrollbar()) }, {
+				local Int is nowMs: currentMs();
+				if({ needsHScrollbar() && (pe:axis == 1 || !needsScrollbar()) }, {
 					if({ pe:precise }, {
-						local Int is stepDelta: :physX:applyPrecise(delta: pe:delta, nowMs: nowMs);
-						local Int is nextX: :clampX(x: :scrollX + stepDelta);
-						if({ nextX != :scrollX }, {
-							:stickyEndMs: nowMs;
-							:scrollToX(x: nextX, animate: false);
+						local Int is stepDelta: physX:applyPrecise(delta: pe:delta, nowMs: nowMs);
+						local Int is nextX: clampX(x: scrollX + stepDelta);
+						if({ nextX != scrollX }, {
+							stickyEndMs: nowMs;
+							scrollToX(x: nextX, animate: false);
 							return true;
 						});
 					}, {
-						local Int is prevTargetX: if({ :physX:active }, { :targetScrollX }, { :scrollX });
-						:anim:offsetX:stop(snapVal: :scrollX as Float);
-						local Int is nextX: :physX:applyWheel(currentPos: :scrollX, rawDelta: pe:delta * wheelStep, maxScroll: :maxScrollX(), nowMs: nowMs, smooth: :smoothScroll);
-						:targetScrollX: nextX;
-						if({ nextX != prevTargetX || nextX != :scrollX }, {
-							:stickyEndMs: nowMs;
-							if({ !:smoothScroll }, {
-								:scrollX: nextX;
-								:repositionChild();
+						local Int is prevTargetX: if({ physX:active }, { targetScrollX }, { scrollX });
+						anim:offsetX:stop(snapVal: :scrollX as Float);
+						local Int is nextX: physX:applyWheel(currentPos: scrollX, rawDelta: pe:delta * wheelStep, maxScroll: maxScrollX(), nowMs: nowMs, smooth: smoothScroll);
+						targetScrollX: nextX;
+						if({ nextX != prevTargetX || nextX != scrollX }, {
+							stickyEndMs: nowMs;
+							if({ !smoothScroll }, {
+								scrollX: nextX;
+								repositionChild();
 							});
 							return true;
 						});
 					});
-					if({ pe:delta != 0 && :isStickyHold(nowMs: nowMs) }, {
+					if({ pe:delta != 0 && isStickyHold(nowMs: nowMs) }, {
 						return true;
 					});
 				});
-				if({ :needsScrollbar() && pe:axis == 0 }, {
+				if({ needsScrollbar() && pe:axis == 0 }, {
 					if({ pe:precise }, {
-						local Int is stepDelta: :physY:applyPrecise(delta: pe:delta, nowMs: nowMs);
-						local Int is nextY: :clampY(y: :scrollY + stepDelta);
-						if({ nextY != :scrollY }, {
-							:stickyEndMs: nowMs;
-							:scrollToY(y: nextY, animate: false);
+						local Int is stepDelta: physY:applyPrecise(delta: pe:delta, nowMs: nowMs);
+						local Int is nextY: clampY(y: scrollY + stepDelta);
+						if({ nextY != scrollY }, {
+							stickyEndMs: nowMs;
+							scrollToY(y: nextY, animate: false);
 							return true;
 						});
 					}, {
-						local Int is prevTargetY: if({ :physY:active }, { :targetScrollY }, { :scrollY });
-						:anim:offsetY:stop(snapVal: :scrollY as Float);
-						local Int is nextY: :physY:applyWheel(currentPos: :scrollY, rawDelta: pe:delta * wheelStep, maxScroll: :maxScrollY(), nowMs: nowMs, smooth: :smoothScroll);
-						:targetScrollY: nextY;
-						if({ nextY != prevTargetY || nextY != :scrollY }, {
-							:stickyEndMs: nowMs;
-							if({ !:smoothScroll }, {
-								:scrollY: nextY;
-								:repositionChild();
+						local Int is prevTargetY: if({ physY:active }, { targetScrollY }, { scrollY });
+						anim:offsetY:stop(snapVal: :scrollY as Float);
+						local Int is nextY: physY:applyWheel(currentPos: scrollY, rawDelta: pe:delta * wheelStep, maxScroll: maxScrollY(), nowMs: nowMs, smooth: smoothScroll);
+						targetScrollY: nextY;
+						if({ nextY != prevTargetY || nextY != scrollY }, {
+							stickyEndMs: nowMs;
+							if({ !smoothScroll }, {
+								scrollY: nextY;
+								repositionChild();
 							});
 							return true;
 						});
 					});
-					if({ pe:delta != 0 && :isStickyHold(nowMs: nowMs) }, {
+					if({ pe:delta != 0 && isStickyHold(nowMs: nowMs) }, {
 						return true;
 					});
 				});
@@ -741,26 +741,26 @@ Class of Node is ScrollView{
 			return false;
 		});
 
-		if({ :needsScrollbar() }, {
-			local Rect is th: :thumbRect();
-			local Rect is tr: :trackRect();
-			local Int is bw: :barW();
-			local Int is bx: :bounds:x + :bounds:width - bw;
-			local Int is bs: :btnSize();
+		if({ needsScrollbar() }, {
+			local Rect is th: thumbRect();
+			local Rect is tr: trackRect();
+			local Int is bw: barW();
+			local Int is bx: bounds:x + bounds:width - bw;
+			local Int is bs: btnSize();
 
 			if({ pe:kind == 1 }, {
-				:lastPtrX: pe:x;
-				:lastPtrY: pe:y;
-				:thumbHovered: th:contains(px: pe:x, py: pe:y);
-				if({ :thumbDragging }, {
+				lastPtrX: pe:x;
+				lastPtrY: pe:y;
+				thumbHovered: th:contains(px: pe:x, py: pe:y);
+				if({ thumbDragging }, {
 					local Int is travel: tr:height - th:height;
 					if({ travel > 0 }, {
-						local Int is dy: pe:y - :dragStartY;
-						:scrollY: :dragStartScrollY + ((dy * :maxScrollY()) / travel);
-						:clampScroll();
-						:targetScrollY: :scrollY;
-						:anim:offsetY:stop(snapVal: :scrollY as Float);
-						:repositionChild();
+						local Int is dy: pe:y - dragStartY;
+						scrollY: dragStartScrollY + ((dy * maxScrollY()) / travel);
+						clampScroll();
+						targetScrollY: scrollY;
+						anim:offsetY:stop(snapVal: :scrollY as Float);
+						repositionChild();
 					});
 					return true;
 				});
@@ -769,77 +769,77 @@ Class of Node is ScrollView{
 			if({ pe:kind == 2 && pe:isLeftButton() }, {
 				if({ pe:pressed }, {
 					if({ th:contains(px: pe:x, py: pe:y) }, {
-						:thumbDragging: true;
-						:dragStartY: pe:y;
-						:dragStartScrollY: :scrollY;
+						thumbDragging: true;
+						dragStartY: pe:y;
+						dragStartScrollY: scrollY;
 						return true;
 					});
-					local Int is topY: :bounds:y;
-					if({ :showEndCaps }, {
+					local Int is topY: bounds:y;
+					if({ showEndCaps }, {
 						if({ Rect(x: bx, y: topY, width: bw, height: bs):contains(px: pe:x, py: pe:y) }, {
-							local Int is baseY: if({ :smoothScroll }, { :targetScrollY }, { :scrollY });
-							:scrollToY(y: baseY - :effStepPx(), animate: :smoothScroll);
+							local Int is baseY: if({ smoothScroll }, { targetScrollY }, { scrollY });
+							scrollToY(y: baseY - effStepPx(), animate: smoothScroll);
 							return true;
 						});
 						topY: topY + bs;
 					});
-					if({ :showJumpButtons }, {
+					if({ showJumpButtons }, {
 						if({ Rect(x: bx, y: topY, width: bw, height: bs):contains(px: pe:x, py: pe:y) }, {
-							if({ :hasCustomStartAction }, { :onStartAction(); :onArrange(bounds: :bounds); }, { :scrollToStart(); });
+							if({ hasCustomStartAction }, { onStartAction(); onArrange(bounds: bounds); }, { scrollToStart(); });
 							return true;
 						});
 					});
-					local Int is ch: :viewH();
-					local Int is botY: :bounds:y + ch - bs;
-					if({ :showEndCaps }, {
+					local Int is ch: viewH();
+					local Int is botY: bounds:y + ch - bs;
+					if({ showEndCaps }, {
 						if({ Rect(x: bx, y: botY, width: bw, height: bs):contains(px: pe:x, py: pe:y) }, {
-							local Int is baseY: if({ :smoothScroll }, { :targetScrollY }, { :scrollY });
-							:scrollToY(y: baseY + :effStepPx(), animate: :smoothScroll);
+							local Int is baseY: if({ smoothScroll }, { targetScrollY }, { scrollY });
+							scrollToY(y: baseY + effStepPx(), animate: smoothScroll);
 							return true;
 						});
 						botY: botY - bs;
 					});
-					if({ :showJumpButtons }, {
+					if({ showJumpButtons }, {
 						if({ Rect(x: bx, y: botY, width: bw, height: bs):contains(px: pe:x, py: pe:y) }, {
-							if({ :hasCustomEndAction }, { :onEndAction(); :onArrange(bounds: :bounds); }, { :scrollToEnd(); });
+							if({ hasCustomEndAction }, { onEndAction(); onArrange(bounds: bounds); }, { scrollToEnd(); });
 							return true;
 						});
 					});
 					if({ tr:contains(px: pe:x, py: pe:y) }, {
-						local Int is baseY: if({ :smoothScroll }, { :targetScrollY }, { :scrollY });
-						if({ pe:y < th:y }, { :scrollToY(y: baseY - :bounds:height, animate: :smoothScroll); }, { :scrollToY(y: baseY + :bounds:height, animate: :smoothScroll); });
+						local Int is baseY: if({ smoothScroll }, { targetScrollY }, { scrollY });
+						if({ pe:y < th:y }, { scrollToY(y: baseY - bounds:height, animate: smoothScroll); }, { scrollToY(y: baseY + bounds:height, animate: smoothScroll); });
 						return true;
 					});
 				}, {
-					if({ :thumbDragging }, {
-						:thumbDragging: false;
+					if({ thumbDragging }, {
+						thumbDragging: false;
 						return true;
 					});
 				});
 			});
 		});
 
-		if({ :needsHScrollbar() }, {
-			local Rect is hth: :hThumbRect();
-			local Rect is htr: :hTrackRect();
-			local Int is bw: :barW();
-			local Int is by: :bounds:y + :bounds:height - bw;
-			local Int is bs: :btnSize();
-			local Int is cw: :viewW();
+		if({ needsHScrollbar() }, {
+			local Rect is hth: hThumbRect();
+			local Rect is htr: hTrackRect();
+			local Int is bw: barW();
+			local Int is by: bounds:y + bounds:height - bw;
+			local Int is bs: btnSize();
+			local Int is cw: viewW();
 
 			if({ pe:kind == 1 }, {
-				:lastPtrX: pe:x;
-				:lastPtrY: pe:y;
-				:hThumbHovered: hth:contains(px: pe:x, py: pe:y);
-				if({ :hThumbDragging }, {
+				lastPtrX: pe:x;
+				lastPtrY: pe:y;
+				hThumbHovered: hth:contains(px: pe:x, py: pe:y);
+				if({ hThumbDragging }, {
 					local Int is travel: htr:width - hth:width;
 					if({ travel > 0 }, {
-						local Int is dx: pe:x - :dragStartX;
-						:scrollX: :dragStartScrollX + ((dx * :maxScrollX()) / travel);
-						:clampScroll();
-						:targetScrollX: :scrollX;
-						:anim:offsetX:stop(snapVal: :scrollX as Float);
-						:onArrange(bounds: :bounds);
+						local Int is dx: pe:x - dragStartX;
+						scrollX: dragStartScrollX + ((dx * maxScrollX()) / travel);
+						clampScroll();
+						targetScrollX: scrollX;
+						anim:offsetX:stop(snapVal: :scrollX as Float);
+						onArrange(bounds: bounds);
 					});
 					return true;
 				});
@@ -848,49 +848,49 @@ Class of Node is ScrollView{
 			if({ pe:kind == 2 && pe:isLeftButton() }, {
 				if({ pe:pressed }, {
 					if({ hth:contains(px: pe:x, py: pe:y) }, {
-						:hThumbDragging: true;
-						:dragStartX: pe:x;
-						:dragStartScrollX: :scrollX;
+						hThumbDragging: true;
+						dragStartX: pe:x;
+						dragStartScrollX: scrollX;
 						return true;
 					});
-					local Int is leftX: :bounds:x;
-					if({ :showEndCaps }, {
+					local Int is leftX: bounds:x;
+					if({ showEndCaps }, {
 						if({ Rect(x: leftX, y: by, width: bs, height: bw):contains(px: pe:x, py: pe:y) }, {
-							local Int is baseX: if({ :smoothScroll }, { :targetScrollX }, { :scrollX });
-							:scrollToX(x: baseX - :effStepPx(), animate: :smoothScroll);
+							local Int is baseX: if({ smoothScroll }, { targetScrollX }, { scrollX });
+							scrollToX(x: baseX - effStepPx(), animate: smoothScroll);
 							return true;
 						});
 						leftX: leftX + bs;
 					});
-					if({ :showJumpButtons }, {
+					if({ showJumpButtons }, {
 						if({ Rect(x: leftX, y: by, width: bs, height: bw):contains(px: pe:x, py: pe:y) }, {
-							:scrollToX(x: 0, animate: :smoothScroll);
+							scrollToX(x: 0, animate: smoothScroll);
 							return true;
 						});
 					});
-					local Int is rightX: :bounds:x + cw - bs;
-					if({ :showEndCaps }, {
+					local Int is rightX: bounds:x + cw - bs;
+					if({ showEndCaps }, {
 						if({ Rect(x: rightX, y: by, width: bs, height: bw):contains(px: pe:x, py: pe:y) }, {
-							local Int is baseX: if({ :smoothScroll }, { :targetScrollX }, { :scrollX });
-							:scrollToX(x: baseX + :effStepPx(), animate: :smoothScroll);
+							local Int is baseX: if({ smoothScroll }, { targetScrollX }, { scrollX });
+							scrollToX(x: baseX + effStepPx(), animate: smoothScroll);
 							return true;
 						});
 						rightX: rightX - bs;
 					});
-					if({ :showJumpButtons }, {
+					if({ showJumpButtons }, {
 						if({ Rect(x: rightX, y: by, width: bs, height: bw):contains(px: pe:x, py: pe:y) }, {
-							:scrollToX(x: :maxScrollX(), animate: :smoothScroll);
+							scrollToX(x: maxScrollX(), animate: smoothScroll);
 							return true;
 						});
 					});
 					if({ htr:contains(px: pe:x, py: pe:y) }, {
-						local Int is baseX: if({ :smoothScroll }, { :targetScrollX }, { :scrollX });
-						if({ pe:x < hth:x }, { :scrollToX(x: baseX - cw, animate: :smoothScroll); }, { :scrollToX(x: baseX + cw, animate: :smoothScroll); });
+						local Int is baseX: if({ smoothScroll }, { targetScrollX }, { scrollX });
+						if({ pe:x < hth:x }, { scrollToX(x: baseX - cw, animate: smoothScroll); }, { scrollToX(x: baseX + cw, animate: smoothScroll); });
 						return true;
 					});
 				}, {
-					if({ :hThumbDragging }, {
-						:hThumbDragging: false;
+					if({ hThumbDragging }, {
+						hThumbDragging: false;
 						return true;
 					});
 				});
@@ -898,17 +898,17 @@ Class of Node is ScrollView{
 		});
 
 		# Forward to child (clipping pointer motion/press/release to the visible viewport)
-		if({ :children:length() > 0 }, {
-			local Node is ch: :children:get(index: 0);
-			local Rect is vpRect: Rect(x: :bounds:x, y: :bounds:y, width: :viewW(), height: :viewH());
+		if({ children:length() > 0 }, {
+			local Node is ch: children:get(index: 0);
+			local Rect is vpRect: Rect(x: bounds:x, y: bounds:y, width: viewW(), height: viewH());
 			if({ pe:kind == 1 }, {
 				local Boolean is inVp: vpRect:contains(px: pe:x, py: pe:y);
-				if({ inVp || :childPressed }, {
-					:childHovered: inVp;
+				if({ inVp || childPressed }, {
+					childHovered: inVp;
 					return ch:onEvent(ev: ev);
 				});
-				if({ :childHovered }, {
-					:childHovered: false;
+				if({ childHovered }, {
+					childHovered: false;
 					ch:onEvent(ev: InputEvent:PointerMotion(x: -100000, y: -100000));
 				});
 				return false;
@@ -917,20 +917,20 @@ Class of Node is ScrollView{
 				local Boolean is inVp: vpRect:contains(px: pe:x, py: pe:y);
 				if({ pe:pressed }, {
 					if({ !inVp }, { return false; });
-					:childPressed: true;
+					childPressed: true;
 					return ch:onEvent(ev: ev);
 				}, {
-					if({ !:childPressed && !inVp }, { return false; });
-					:childPressed: false;
+					if({ !childPressed && !inVp }, { return false; });
+					childPressed: false;
 					return ch:onEvent(ev: ev);
 				});
 			});
 			if({ pe:kind == 10 }, {
-				if({ :childHovered }, {
-					:childHovered: false;
+				if({ childHovered }, {
+					childHovered: false;
 					ch:onEvent(ev: InputEvent:PointerMotion(x: -100000, y: -100000));
 				});
-				:childPressed: false;
+				childPressed: false;
 				return false;
 			});
 			return ch:onEvent(ev: ev);

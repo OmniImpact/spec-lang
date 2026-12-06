@@ -32,11 +32,11 @@ Class of LintRule is MathRandomRule{
 					if({ cd:args:length() == 0 }, {
 						msg: 'Method call \'math:random\' omits optional min/max parameters (using default [0.0, 1.0)).';
 					});
-					issues:push(item: LintIssue:init(line: 0, isWarning: false, message: msg));
+					issues:push(item: LintIssue(line: 0, isWarning: false, message: msg));
 				});
 			}
 		], default: {});
 
-		:traverseExpression(expr: expr, issues: issues);
+		traverseExpression(expr: expr, issues: issues);
 	}
 }

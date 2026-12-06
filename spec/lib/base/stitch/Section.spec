@@ -36,7 +36,7 @@ Class of Section is Section{
 			StitchBind:bool(prop: segmented, onUpdate: local Function(Boolean is v){ :segmented: v; invalidate(); }),
 			StitchBind:bool(prop: draggable, onUpdate: local Function(Boolean is v){ :draggable: v; invalidate(); }),
 			options,
-			StitchBind:int(prop: selectedIndex, onUpdate: local Function(Int is v){ :setSelectedIndex(index: v); invalidate(); }),
+			StitchBind:int(prop: selectedIndex, onUpdate: local Function(Int is v){ setSelectedIndex(index: v); invalidate(); }),
 			onSelect,
 			onReorder
 		);

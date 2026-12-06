@@ -13,12 +13,12 @@ Class of Collector is FileWatchCollector{
 
 	## Initializes a new [FileWatchCollector] instance with [handler].
 	replace Function is init(Function is handler){
-		:active: true;
+		active: true;
 		:handler: handler;
 	}
 
 	## Handles the signal callback with [value].
 	replace Function is onSignal(Any is value){
-		:handler(value as FileWatchEvent);
+		handler(value as FileWatchEvent);
 	}
 }

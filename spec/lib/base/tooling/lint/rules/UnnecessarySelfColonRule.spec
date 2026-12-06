@@ -57,7 +57,7 @@ Class of LintRule is UnnecessarySelfColonRule{
 		if({ q1 < 0 }, { return ''; });
 		local Int is start: q1 + 5;
 		local Int is endIdx: start;
-		while({ endIdx < msg:length() && :isIdentChar(ch: msg:charAt(index: endIdx, default: '')) }, {
+		while({ endIdx < msg:length() && isIdentChar(ch: msg:charAt(index: endIdx, default: '')) }, {
 			endIdx++;
 		});
 		if({ endIdx <= start }, { return ''; });
@@ -68,7 +68,7 @@ Class of LintRule is UnnecessarySelfColonRule{
 		local [LintFix] is fixes: [];
 		local Array of String is srcLines: source:lines();
 		local [String] is maskedLines: [];
-		local SourceMasker is masker: SourceMasker:init();
+		local SourceMasker is masker: SourceMasker();
 		times(count: srcLines:length(), worker: local Function(Int is i){
 			maskedLines:push(item: masker:maskLine(line: srcLines:get(index: i)));
 		});
@@ -77,7 +77,7 @@ Class of LintRule is UnnecessarySelfColonRule{
 		local Int is ii: 0;
 		while({ ii < issues:length() }, {
 			local LintIssue is iss: issues:get(index: ii);
-			local String is sym: :extractFlaggedName(msg: iss:message);
+			local String is sym: extractFlaggedName(msg: iss:message);
 			if({ sym != '' && iss:line >= 1 && iss:line <= maskedLines:length() }, {
 				local String is mline: maskedLines:get(index: iss:line - 1);
 				local String is needle: ':' . sym;
@@ -92,7 +92,7 @@ Class of LintRule is UnnecessarySelfColonRule{
 						local String is prevCh: if({ idx > 0 }, { mline:charAt(index: idx - 1, default: '') }, { '' });
 						local Int is afterPos: idx + needle:length();
 						local String is nextCh: if({ afterPos < mline:length() }, { mline:charAt(index: afterPos, default: '') }, { '' });
-						if({ !:isIdentChar(ch: prevCh) && prevCh != ':' && !:isIdentChar(ch: nextCh) }, {
+						if({ !isIdentChar(ch: prevCh) && prevCh != ':' && !isIdentChar(ch: nextCh) }, {
 							local String is key: "{{iss:line}}:{{idx}}";
 							if({ !seen:has(key: key) }, {
 								seen:set(key: key, value: '1');
@@ -116,18 +116,18 @@ Class of LintRule is UnnecessarySelfColonRule{
 	local Function is collectStmtLocals(Statement is stmt){
 		match(on: stmt, when: [
 			Statement:VarDecl: local Function([String] is _m, Type is _t, String is varName, Expression is initExpr, Boolean is hasInit){
-				:localNames:set(key: varName, value: '1');
-				if({ hasInit }, { :collectExprLocals(expr: initExpr); });
+				localNames:set(key: varName, value: '1');
+				if({ hasInit }, { collectExprLocals(expr: initExpr); });
 			},
 			Statement:Expr: local Function(Expression is e){
-				:collectExprLocals(expr: e);
+				collectExprLocals(expr: e);
 			},
 			Statement:Assign: local Function(Expression is t, Expression is v){
-				:collectExprLocals(expr: t);
-				:collectExprLocals(expr: v);
+				collectExprLocals(expr: t);
+				collectExprLocals(expr: v);
 			},
 			Statement:Return: local Function(Expression is e, Boolean is hasE){
-				if({ hasE }, { :collectExprLocals(expr: e); });
+				if({ hasE }, { collectExprLocals(expr: e); });
 			}
 		], default: {});
 	}
@@ -137,53 +137,53 @@ Class of LintRule is UnnecessarySelfColonRule{
 			Expression:AnonFn: local Function(Type is _rt, [Parameter] is params, [Statement] is body){
 				local Int is pi: 0;
 				while({ pi < params:length() }, {
-					:localNames:set(key: params:get(index: pi):name, value: '1');
+					localNames:set(key: params:get(index: pi):name, value: '1');
 					pi++;
 				});
 				local Int is si: 0;
 				while({ si < body:length() }, {
-					:collectStmtLocals(stmt: body:get(index: si));
+					collectStmtLocals(stmt: body:get(index: si));
 					si++;
 				});
 			},
 			Expression:Call: local Function(CallData is cd){
-				:collectExprLocals(expr: cd:target);
+				collectExprLocals(expr: cd:target);
 				local Int is ai: 0;
 				while({ ai < cd:args:length() }, {
-					:collectExprLocals(expr: cd:args:get(index: ai):value);
+					collectExprLocals(expr: cd:args:get(index: ai):value);
 					ai++;
 				});
 			},
 			Expression:ArrayLit: local Function([Expression] is items){
 				while([Int is ii: 0], { ii < items:length() }, {
-					:collectExprLocals(expr: items:get(index: ii));
+					collectExprLocals(expr: items:get(index: ii));
 					ii++;
 				});
 			},
 			Expression:MapLit: local Function([Expression] is ks, [Expression] is vs){
 				while([Int is ki: 0], { ki < ks:length() }, {
-					:collectExprLocals(expr: ks:get(index: ki));
+					collectExprLocals(expr: ks:get(index: ki));
 					ki++;
 				});
 				while([Int is vi: 0], { vi < vs:length() }, {
-					:collectExprLocals(expr: vs:get(index: vi));
+					collectExprLocals(expr: vs:get(index: vi));
 					vi++;
 				});
 			},
 			Expression:Binary: local Function(String is _op, Expression is l, Expression is r){
-				:collectExprLocals(expr: l);
-				:collectExprLocals(expr: r);
+				collectExprLocals(expr: l);
+				collectExprLocals(expr: r);
 			},
 			Expression:Unary: local Function(String is _op, Expression is e){
-				:collectExprLocals(expr: e);
+				collectExprLocals(expr: e);
 			},
 			Expression:FieldAccess: local Function(Expression is t, String is _f){
-				:collectExprLocals(expr: t);
+				collectExprLocals(expr: t);
 			},
 			Expression:Cast: local Function(Expression is inner, String is _t, [Expression] is args){
-				:collectExprLocals(expr: inner);
+				collectExprLocals(expr: inner);
 				while([Int is ai: 0], { ai < args:length() }, {
-					:collectExprLocals(expr: args:get(index: ai));
+					collectExprLocals(expr: args:get(index: ai));
 					ai++;
 				});
 			}
@@ -204,22 +204,22 @@ Class of LintRule is UnnecessarySelfColonRule{
 		while([Int is mi: 0], { mi < classDef:members:length() }, {
 			local Member is m: classDef:members:get(index: mi);
 			if({ m:kind == MemberKind:METHOD }, {
-				:localNames: Map();
+				localNames: Map();
 				while([Int is pi: 0], { pi < m:params:length() }, {
-					:localNames:set(key: m:params:get(index: pi):name, value: '1');
+					localNames:set(key: m:params:get(index: pi):name, value: '1');
 					pi++;
 				});
 				while([Int is si: 0], { si < m:body:length() }, {
-					:collectStmtLocals(stmt: m:body:get(index: si));
+					collectStmtLocals(stmt: m:body:get(index: si));
 					si++;
 				});
 				while([Int is si: 0], { si < m:body:length() }, {
-					:checkStatement(stmt: m:body:get(index: si), issues: issues);
+					checkStatement(stmt: m:body:get(index: si), issues: issues);
 					si++;
 				});
 			});
 			if({ m:kind == MemberKind:CLASS }, {
-				:checkClass(classDef: m:nestedClass, issues: issues);
+				checkClass(classDef: m:nestedClass, issues: issues);
 			});
 			mi++;
 		});
@@ -230,20 +230,20 @@ Class of LintRule is UnnecessarySelfColonRule{
 	}
 
 	replace Function is checkStatement(Statement is stmt, [LintIssue] is issues){
-		local Int is prevLine: :currentLine;
+		local Int is prevLine: currentLine;
 		if({ stmt:line > 0 }, {
-			:currentLine: stmt:line;
+			currentLine: stmt:line;
 		});
-		:traverseStatement(stmt: stmt, issues: issues);
-		:currentLine: prevLine;
+		traverseStatement(stmt: stmt, issues: issues);
+		currentLine: prevLine;
 	}
 
 	replace Function is checkExpression(Expression is expr, [LintIssue] is issues){
-		local Int is issueLine: if({ expr:line > 0 }, { expr:line }, { :currentLine });
+		local Int is issueLine: if({ expr:line > 0 }, { expr:line }, { currentLine });
 		match(on: expr, when: [
 			Expression:FieldAccess: local Function(Expression is target, String is fieldName){
-				if({ :isSelfIdent(expr: target) && !:isCompilerSynthField(name: fieldName) && !:localNames:has(key: fieldName) }, {
-					issues:push(item: LintIssue:init(
+				if({ isSelfIdent(expr: target) && !isCompilerSynthField(name: fieldName) && !localNames:has(key: fieldName) }, {
+					issues:push(item: LintIssue(
 						line: issueLine,
 						isWarning: :isWarning(),
 						message: "Unnecessary leading ':' on ':" . fieldName . "'; no local or parameter shadows '" . fieldName . "'."
@@ -253,8 +253,8 @@ Class of LintRule is UnnecessarySelfColonRule{
 			Expression:Path: local Function([String] is segs){
 				if({ segs:length() >= 2 && segs:get(index: 0) == ':' }, {
 					local String is first: segs:get(index: 1);
-					if({ first != '' && !:isCompilerSynthField(name: first) && !:localNames:has(key: first) }, {
-						issues:push(item: LintIssue:init(
+					if({ first != '' && !isCompilerSynthField(name: first) && !localNames:has(key: first) }, {
+						issues:push(item: LintIssue(
 							line: issueLine,
 							isWarning: :isWarning(),
 							message: "Unnecessary leading ':' on ':" . first . "'; no local or parameter shadows '" . first . "'."
@@ -263,8 +263,8 @@ Class of LintRule is UnnecessarySelfColonRule{
 				});
 			},
 			Expression:Call: local Function(CallData is cd){
-				if({ !cd:isBareCall && :isSelfIdent(expr: cd:target) && cd:name != '' && !:localNames:has(key: cd:name) }, {
-					issues:push(item: LintIssue:init(
+				if({ !cd:isBareCall && isSelfIdent(expr: cd:target) && cd:name != '' && !localNames:has(key: cd:name) }, {
+					issues:push(item: LintIssue(
 						line: issueLine,
 						isWarning: :isWarning(),
 						message: "Unnecessary leading ':' on ':" . cd:name . "(...)'; use '" . cd:name . "(...)' directly."
@@ -272,6 +272,6 @@ Class of LintRule is UnnecessarySelfColonRule{
 				});
 			}
 		], default: {});
-		:traverseExpression(expr: expr, issues: issues);
+		traverseExpression(expr: expr, issues: issues);
 	}
 }

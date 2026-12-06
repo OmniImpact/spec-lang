@@ -99,7 +99,7 @@ Class is Mem{
 	Function of Any is loadPtr(Int is ptr, Int is byteOffset, Any is default){
 		if({ ptr == 0 }, { return default; });
 		local Any is loaded: base:sysinternal:Mem:loadPtr(ptr: ptr, byteOffset: byteOffset);
-		if({ :objToAddr(obj: loaded) == 0 }, { return default; });
+		if({ objToAddr(obj: loaded) == 0 }, { return default; });
 		return loaded;
 	}
 
@@ -136,9 +136,9 @@ Class is Mem{
 
 	## Returns `true` when [cb] holds a non-empty callable closure.
 	Function of Boolean is hasClosure(Function is cb){
-		local Int is addr: :objToAddr(obj: cb);
+		local Int is addr: objToAddr(obj: cb);
 		if({ addr == 0 }, { return false; });
-		return :loadI64(ptr: addr, byteOffset: 0) != 0;
+		return loadI64(ptr: addr, byteOffset: 0) != 0;
 	}
 
 	## Computes/returns retain addr (`Int`) from [objAddr].
@@ -304,7 +304,7 @@ Class is Mem{
 
 	## Executes raise pending error with [err].
 	Function is raisePendingError(Any is err){
-		:raisePendingErrorAddr(addr: base:sysinternal:Mem:objToAddr(obj: err));
+		raisePendingErrorAddr(addr: base:sysinternal:Mem:objToAddr(obj: err));
 	}
 
 	## Computes/returns call catching (`Int`) from [action].

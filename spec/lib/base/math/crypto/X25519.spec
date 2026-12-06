@@ -23,7 +23,7 @@ Class is X25519{
 	}
 
 	local Function of Array of Int is gfAdd(Array of Int is a, Array of Int is b){
-		local Array of Int is o: :gfZero();
+		local Array of Int is o: gfZero();
 		local Int is i: 0;
 		while({ i < 16 }, {
 			o:set(index: i, item: a:get(index: i, default: 0) + b:get(index: i, default: 0));
@@ -33,7 +33,7 @@ Class is X25519{
 	}
 
 	local Function of Array of Int is gfSub(Array of Int is a, Array of Int is b){
-		local Array of Int is o: :gfZero();
+		local Array of Int is o: gfZero();
 		local Int is i: 0;
 		while({ i < 16 }, {
 			o:set(index: i, item: a:get(index: i, default: 0) - b:get(index: i, default: 0));
@@ -78,23 +78,23 @@ Class is X25519{
 			t:set(index: i, item: t:get(index: i, default: 0) + 38 * t:get(index: i + 16, default: 0));
 			i: i + 1;
 		});
-		local Array of Int is o: :gfZero();
+		local Array of Int is o: gfZero();
 		i: 0;
 		while({ i < 16 }, {
 			o:set(index: i, item: t:get(index: i, default: 0));
 			i: i + 1;
 		});
-		:car25519(o: o);
-		:car25519(o: o);
+		car25519(o: o);
+		car25519(o: o);
 		return o;
 	}
 
 	local Function of Array of Int is gfSq(Array of Int is a){
-		return :gfMul(a: a, b: a);
+		return gfMul(a: a, b: a);
 	}
 
 	local Function of Array of Int is gfInv(Array of Int is iVal){
-		local Array of Int is c: :gfZero();
+		local Array of Int is c: gfZero();
 		local Int is a: 0;
 		while({ a < 16 }, {
 			c:set(index: a, item: iVal:get(index: a, default: 0));
@@ -102,9 +102,9 @@ Class is X25519{
 		});
 		a: 253;
 		while({ a >= 0 }, {
-			c: :gfSq(a: c);
+			c: gfSq(a: c);
 			if({ a != 2 && a != 4 }, {
-				c: :gfMul(a: c, b: iVal);
+				c: gfMul(a: c, b: iVal);
 			});
 			a: a - 1;
 		});
@@ -125,7 +125,7 @@ Class is X25519{
 	}
 
 	local Function of Array of Int is unpack25519(Array of Int is n){
-		local Array of Int is o: :gfZero();
+		local Array of Int is o: gfZero();
 		local Int is i: 0;
 		while({ i < 16 }, {
 			local Int is lo: n:get(index: 2 * i, default: 0) & 255;
@@ -138,16 +138,16 @@ Class is X25519{
 	}
 
 	local Function of Array of Int is pack25519(Array of Int is n){
-		local Array of Int is t: :gfZero();
+		local Array of Int is t: gfZero();
 		local Int is i: 0;
 		while({ i < 16 }, {
 			t:set(index: i, item: n:get(index: i, default: 0));
 			i: i + 1;
 		});
-		:car25519(o: t);
-		:car25519(o: t);
-		:car25519(o: t);
-		local Array of Int is m: :gfZero();
+		car25519(o: t);
+		car25519(o: t);
+		car25519(o: t);
+		local Array of Int is m: gfZero();
 		local Int is j: 0;
 		while({ j < 2 }, {
 			m:set(index: 0, item: t:get(index: 0, default: 0) - 65517);
@@ -162,7 +162,7 @@ Class is X25519{
 			m:set(index: 15, item: t:get(index: 15, default: 0) - 32767 - ((m14 >> 16) & 1));
 			local Int is b: (m:get(index: 15, default: 0) >> 16) & 1;
 			m:set(index: 14, item: m14 & 65535);
-			:sel25519(p: t, q: m, b: 1 - b);
+			sel25519(p: t, q: m, b: 1 - b);
 			j: j + 1;
 		});
 		local Array of Int is out: Array();
@@ -187,44 +187,44 @@ Class is X25519{
 		z:set(index: 0, item: z:get(index: 0, default: 0) & 248);
 		z:set(index: 31, item: (z:get(index: 31, default: 0) & 127) | 64);
 
-		local Array of Int is x: :unpack25519(n: uCoord);
-		local Array of Int is a: :gfOne();
-		local Array of Int is b: :unpack25519(n: uCoord);
-		local Array of Int is c: :gfZero();
-		local Array of Int is d: :gfOne();
-		local Array of Int is d121665: :gf121665();
+		local Array of Int is x: unpack25519(n: uCoord);
+		local Array of Int is a: gfOne();
+		local Array of Int is b: unpack25519(n: uCoord);
+		local Array of Int is c: gfZero();
+		local Array of Int is d: gfOne();
+		local Array of Int is d121665: gf121665();
 
 		i: 254;
 		while({ i >= 0 }, {
 			local Int is r: (z:get(index: i >> 3, default: 0) >> (i & 7)) & 1;
-			:sel25519(p: a, q: b, b: r);
-			:sel25519(p: c, q: d, b: r);
-			local Array of Int is e: :gfAdd(a: a, b: c);
-			a: :gfSub(a: a, b: c);
-			c: :gfAdd(a: b, b: d);
-			b: :gfSub(a: b, b: d);
-			d: :gfSq(a: e);
-			local Array of Int is f: :gfSq(a: a);
-			a: :gfMul(a: c, b: a);
-			c: :gfMul(a: b, b: e);
-			e: :gfAdd(a: a, b: c);
-			a: :gfSub(a: a, b: c);
-			b: :gfSq(a: a);
-			c: :gfSub(a: d, b: f);
-			a: :gfMul(a: c, b: d121665);
-			a: :gfAdd(a: a, b: d);
-			c: :gfMul(a: c, b: a);
-			a: :gfMul(a: d, b: f);
-			d: :gfMul(a: b, b: x);
-			b: :gfSq(a: e);
-			:sel25519(p: a, q: b, b: r);
-			:sel25519(p: c, q: d, b: r);
+			sel25519(p: a, q: b, b: r);
+			sel25519(p: c, q: d, b: r);
+			local Array of Int is e: gfAdd(a: a, b: c);
+			a: gfSub(a: a, b: c);
+			c: gfAdd(a: b, b: d);
+			b: gfSub(a: b, b: d);
+			d: gfSq(a: e);
+			local Array of Int is f: gfSq(a: a);
+			a: gfMul(a: c, b: a);
+			c: gfMul(a: b, b: e);
+			e: gfAdd(a: a, b: c);
+			a: gfSub(a: a, b: c);
+			b: gfSq(a: a);
+			c: gfSub(a: d, b: f);
+			a: gfMul(a: c, b: d121665);
+			a: gfAdd(a: a, b: d);
+			c: gfMul(a: c, b: a);
+			a: gfMul(a: d, b: f);
+			d: gfMul(a: b, b: x);
+			b: gfSq(a: e);
+			sel25519(p: a, q: b, b: r);
+			sel25519(p: c, q: d, b: r);
 			i: i - 1;
 		});
 
-		local Array of Int is invC: :gfInv(iVal: c);
-		local Array of Int is res: :gfMul(a: a, b: invC);
-		return :pack25519(n: res);
+		local Array of Int is invC: gfInv(iVal: c);
+		local Array of Int is res: gfMul(a: a, b: invC);
+		return pack25519(n: res);
 	}
 
 	## Computes X25519 public key for 32-byte [privateKey] (basepoint u = 9).
@@ -233,6 +233,6 @@ Class is X25519{
 			9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 			0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 		]);
-		return :scalarMult(scalar: privateKey, uCoord: basepoint);
+		return scalarMult(scalar: privateKey, uCoord: basepoint);
 	}
 }

@@ -16,14 +16,14 @@ Class of Flex is Row{
 		Array of Boolean is flexFlags: Array(),
 		Align is crossAlign: Align:CENTER
 	){
-		:axis: Axis:HORIZONTAL;
+		axis: Axis:HORIZONTAL;
 		:crossAlign: crossAlign;
 		:gapPt: gapPt;
 		:flexFlags: Array();
 		local Int is i: 0;
 		while({ i < children:length() }, {
 			local Boolean is isExp: i < flexFlags:length() && flexFlags:get(index: i, default: false);
-			:addChildFlex(child: children:get(index: i), expand: isExp);
+			addChildFlex(child: children:get(index: i), expand: isExp);
 			i: i + 1;
 		});
 	}

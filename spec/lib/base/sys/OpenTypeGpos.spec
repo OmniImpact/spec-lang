@@ -32,7 +32,7 @@ Class is OpenTypeGpos{
 	}
 
 	local Function of Int is i16(String is s, Int is off){
-		local Int is u: :u16(s: s, off: off);
+		local Int is u: u16(s: s, off: off);
 		if({ u >= 32768 }, { return u - 65536; });
 		return u;
 	}
@@ -65,13 +65,13 @@ Class is OpenTypeGpos{
 	local Function is reset(){
 		if({ asciiKernPtr != 0 }, {
 			Mem:free(ptr: asciiKernPtr);
-			:asciiKernPtr: 0;
+			asciiKernPtr: 0;
 		});
 		if({ pairCachePtr != 0 }, {
 			Mem:free(ptr: pairCachePtr);
-			:pairCachePtr: 0;
-			:pairCacheCap: 0;
-			:pairCacheCount: 0;
+			pairCachePtr: 0;
+			pairCacheCap: 0;
+			pairCacheCount: 0;
 		});
 		cmapData: '';
 		gposData: '';
@@ -88,29 +88,29 @@ Class is OpenTypeGpos{
 
 	## Initializes a new [OpenTypeGpos] instance.
 	replace Function is init(){
-		:reset();
+		reset();
 	}
 
 	## Destroys native/backing storage owned by this instance.
 	Function is destroy(){
 		if({ asciiKernPtr != 0 }, {
 			Mem:free(ptr: asciiKernPtr);
-			:asciiKernPtr: 0;
+			asciiKernPtr: 0;
 		});
 		if({ pairCachePtr != 0 }, {
 			Mem:free(ptr: pairCachePtr);
-			:pairCachePtr: 0;
-			:pairCacheCap: 0;
-			:pairCacheCount: 0;
+			pairCachePtr: 0;
+			pairCacheCap: 0;
+			pairCacheCount: 0;
 		});
 	}
 
 	## Parses `cmap` and `GPOS` tables from raw SFNT [fontBytes].
 	Function of Boolean is parse(String is fontBytes){
-		:reset();
+		reset();
 		local Int is flen: fontBytes:length();
 		if({ flen < 12 }, { return false; });
-		local Int is numTables: :u16(s: fontBytes, off: 4);
+		local Int is numTables: u16(s: fontBytes, off: 4);
 		if({ 12 + numTables * 16 > flen }, { return false; });
 
 		local Int is cmapOff: -1;
@@ -120,13 +120,13 @@ Class is OpenTypeGpos{
 		local Int is i: 0;
 		while({ i < numTables }, {
 			local Int is rec: 12 + i * 16;
-			if({ :matchTag(s: fontBytes, off: rec, a: 99, b: 109, c: 97, d: 112) }, {
-				cmapOff: :u32(s: fontBytes, off: rec + 8);
-				cmapLen: :u32(s: fontBytes, off: rec + 12);
+			if({ matchTag(s: fontBytes, off: rec, a: 99, b: 109, c: 97, d: 112) }, {
+				cmapOff: u32(s: fontBytes, off: rec + 8);
+				cmapLen: u32(s: fontBytes, off: rec + 12);
 			});
-			if({ :matchTag(s: fontBytes, off: rec, a: 71, b: 80, c: 79, d: 83) }, {
-				gposOff: :u32(s: fontBytes, off: rec + 8);
-				gposLen: :u32(s: fontBytes, off: rec + 12);
+			if({ matchTag(s: fontBytes, off: rec, a: 71, b: 80, c: 79, d: 83) }, {
+				gposOff: u32(s: fontBytes, off: rec + 8);
+				gposLen: u32(s: fontBytes, off: rec + 12);
 			});
 			i: i + 1;
 		});
@@ -137,20 +137,20 @@ Class is OpenTypeGpos{
 		cmapData: fontBytes:substring(start: cmapOff, end: cmapOff + cmapLen);
 		gposData: fontBytes:substring(start: gposOff, end: gposOff + gposLen);
 
-		:parseCmap();
+		parseCmap();
 		if({ cmapFmt12Off < 0 && cmapFmt4Off < 0 }, {
 			cmapData: '';
 			gposData: '';
 			return false;
 		});
 
-		:parseGpos();
+		parseGpos();
 		valid: subOffsets:length() > 0;
 		if({ !valid }, {
 			cmapData: '';
 			gposData: '';
 		}, {
-			:buildAsciiKernCache();
+			buildAsciiKernCache();
 		});
 		return valid;
 	}
@@ -169,9 +169,9 @@ Class is OpenTypeGpos{
 			local Int is ptr: Mem:alloc(bytes: initCap * 16);
 			if({ ptr == 0 }, { return; });
 			Mem:set(dst: ptr, byteVal: 0, bytes: initCap * 16);
-			:pairCachePtr: ptr;
-			:pairCacheCap: initCap;
-			:pairCacheCount: 0;
+			pairCachePtr: ptr;
+			pairCacheCap: initCap;
+			pairCacheCount: 0;
 			return;
 		});
 		if({ (pairCacheCount + 1) * 2 >= pairCacheCap }, {
@@ -184,7 +184,7 @@ Class is OpenTypeGpos{
 			while({ i < pairCacheCap }, {
 				local Int is k: Mem:loadI64(ptr: pairCachePtr, byteOffset: i * 16);
 				if({ k != 0 }, {
-					local Int is s: :pairSlot(key: k, mask: newMask);
+					local Int is s: pairSlot(key: k, mask: newMask);
 					while({ Mem:loadI64(ptr: newPtr, byteOffset: s * 16) != 0 }, {
 						s: (s + 1) & newMask;
 					});
@@ -194,34 +194,34 @@ Class is OpenTypeGpos{
 				i: i + 1;
 			});
 			Mem:free(ptr: pairCachePtr);
-			:pairCachePtr: newPtr;
-			:pairCacheCap: newCap;
+			pairCachePtr: newPtr;
+			pairCacheCap: newCap;
 		});
 	}
 
 	local Function is cachePair(Int is cp1, Int is cp2){
 		if({ !valid }, { return; });
 		if({ cp1 >= 32 && cp1 <= 126 && cp2 >= 32 && cp2 <= 126 }, { return; });
-		:ensurePairCacheCap();
+		ensurePairCacheCap();
 		if({ pairCachePtr == 0 || pairCacheCap == 0 }, { return; });
-		local Int is k: :pairKey(cp1: cp1, cp2: cp2);
+		local Int is k: pairKey(cp1: cp1, cp2: cp2);
 		local Int is mask: pairCacheCap - 1;
-		local Int is s: :pairSlot(key: k, mask: mask);
+		local Int is s: pairSlot(key: k, mask: mask);
 		while({ true }, {
 			local Int is cur: Mem:loadI64(ptr: pairCachePtr, byteOffset: s * 16);
 			if({ cur == k }, { return; });
 			if({ cur == 0 }, {
 				local Int is kv: 0;
-				local Int is g1: :glyphId(cp: cp1);
+				local Int is g1: glyphId(cp: cp1);
 				if({ g1 != 0 }, {
-					local Int is g2: :glyphId(cp: cp2);
+					local Int is g2: glyphId(cp: cp2);
 					if({ g2 != 0 }, {
-						kv: :kernAdvanceByGid(g1: g1, g2: g2);
+						kv: kernAdvanceByGid(g1: g1, g2: g2);
 					});
 				});
 				Mem:storeI64(ptr: pairCachePtr, byteOffset: s * 16, val: k);
 				Mem:storeI32(ptr: pairCachePtr, byteOffset: s * 16 + 8, val: kv);
-				:pairCacheCount: pairCacheCount + 1;
+				pairCacheCount: pairCacheCount + 1;
 				return;
 			});
 			s: (s + 1) & mask;
@@ -257,7 +257,7 @@ Class is OpenTypeGpos{
 			}, {
 				if({ cp >= 32 }, {
 					if({ prevCp != 0 && (prevCp > 126 || cp > 126) }, {
-						:cachePair(cp1: prevCp, cp2: cp);
+						cachePair(cp1: prevCp, cp2: cp);
 					});
 					prevCp: cp;
 				});
@@ -276,7 +276,7 @@ Class is OpenTypeGpos{
 		});
 		local Int is ci: 0;
 		while({ ci < 95 }, {
-			Mem:storeI32(ptr: gids, byteOffset: ci * 4, val: :glyphId(cp: 32 + ci));
+			Mem:storeI32(ptr: gids, byteOffset: ci * 4, val: glyphId(cp: 32 + ci));
 			ci: ci + 1;
 		});
 		local Int is i: 0;
@@ -289,7 +289,7 @@ Class is OpenTypeGpos{
 				if({ g1 != 0 }, {
 					local Int is g2: Mem:loadI32(ptr: gids, byteOffset: j * 4);
 					if({ g2 != 0 }, {
-						kv: :kernAdvanceByGid(g1: g1, g2: g2);
+						kv: kernAdvanceByGid(g1: g1, g2: g2);
 					});
 				});
 				Mem:storeI32(ptr: kbuf, byteOffset: (rowOff + j) * 4, val: kv);
@@ -298,21 +298,21 @@ Class is OpenTypeGpos{
 			i: i + 1;
 		});
 		Mem:free(ptr: gids);
-		:asciiKernPtr: kbuf;
+		asciiKernPtr: kbuf;
 	}
 
 	local Function is parseCmap(){
 		local Int is clen: cmapData:length();
 		if({ clen < 4 }, { return; });
-		local Int is numSub: :u16(s: cmapData, off: 2);
+		local Int is numSub: u16(s: cmapData, off: 2);
 		local Int is i: 0;
 		while({ i < numSub && 4 + (i + 1) * 8 <= clen }, {
 			local Int is rec: 4 + i * 8;
-			local Int is pid: :u16(s: cmapData, off: rec);
-			local Int is eid: :u16(s: cmapData, off: rec + 2);
-			local Int is subOff: :u32(s: cmapData, off: rec + 4);
+			local Int is pid: u16(s: cmapData, off: rec);
+			local Int is eid: u16(s: cmapData, off: rec + 2);
+			local Int is subOff: u32(s: cmapData, off: rec + 4);
 			if({ subOff >= 0 && subOff + 4 <= clen }, {
-				local Int is fmt: :u16(s: cmapData, off: subOff);
+				local Int is fmt: u16(s: cmapData, off: subOff);
 				if({ fmt == 12 && cmapFmt12Off < 0 }, {
 					if({ (pid == 3 && eid == 10) || pid == 0 }, {
 						cmapFmt12Off: subOff;
@@ -331,15 +331,15 @@ Class is OpenTypeGpos{
 	local Function is addPairPosSubtable(Int is p){
 		local Int is glen: gposData:length();
 		if({ p < 0 || p + 10 > glen }, { return; });
-		local Int is fmt: :u16(s: gposData, off: p);
+		local Int is fmt: u16(s: gposData, off: p);
 		if({ fmt != 1 && fmt != 2 }, { return; });
-		local Int is vf1: :u16(s: gposData, off: p + 4);
-		local Int is vf2: :u16(s: gposData, off: p + 6);
+		local Int is vf1: u16(s: gposData, off: p + 4);
+		local Int is vf2: u16(s: gposData, off: p + 6);
 		if({ (vf1 & 4) == 0 }, { return; });
-		local Int is covRel: :u16(s: gposData, off: p + 2);
-		local Int is vr1Size: :popcount8(v: vf1 & 255) * 2;
-		local Int is vr2Size: :popcount8(v: vf2 & 255) * 2;
-		local Int is xAdvOff1: :popcount8(v: vf1 & 3) * 2;
+		local Int is covRel: u16(s: gposData, off: p + 2);
+		local Int is vr1Size: popcount8(v: vf1 & 255) * 2;
+		local Int is vr2Size: popcount8(v: vf2 & 255) * 2;
+		local Int is xAdvOff1: popcount8(v: vf1 & 3) * 2;
 		subOffsets:add(item: p);
 		subFormats:add(item: fmt);
 		subCovOffsets:add(item: p + covRel);
@@ -351,27 +351,27 @@ Class is OpenTypeGpos{
 	local Function is parseGpos(){
 		local Int is glen: gposData:length();
 		if({ glen < 10 }, { return; });
-		local Int is lookupListOff: :u16(s: gposData, off: 8);
+		local Int is lookupListOff: u16(s: gposData, off: 8);
 		if({ lookupListOff + 2 > glen }, { return; });
-		local Int is lookupCount: :u16(s: gposData, off: lookupListOff);
+		local Int is lookupCount: u16(s: gposData, off: lookupListOff);
 		local Int is li: 0;
 		while({ li < lookupCount && lookupListOff + 2 + (li + 1) * 2 <= glen }, {
-			local Int is lOff: lookupListOff + :u16(s: gposData, off: lookupListOff + 2 + li * 2);
+			local Int is lOff: lookupListOff + u16(s: gposData, off: lookupListOff + 2 + li * 2);
 			if({ lOff + 6 <= glen }, {
-				local Int is lType: :u16(s: gposData, off: lOff);
-				local Int is subCnt: :u16(s: gposData, off: lOff + 4);
+				local Int is lType: u16(s: gposData, off: lOff);
+				local Int is subCnt: u16(s: gposData, off: lOff + 4);
 				if({ lType == 2 || lType == 9 }, {
 					local Int is si: 0;
 					while({ si < subCnt && lOff + 6 + (si + 1) * 2 <= glen }, {
-						local Int is sOff: lOff + :u16(s: gposData, off: lOff + 6 + si * 2);
+						local Int is sOff: lOff + u16(s: gposData, off: lOff + 6 + si * 2);
 						if({ lType == 2 }, {
-							:addPairPosSubtable(p: sOff);
+							addPairPosSubtable(p: sOff);
 						}, {
 							if({ sOff + 8 <= glen }, {
-								local Int is extType: :u16(s: gposData, off: sOff + 2);
+								local Int is extType: u16(s: gposData, off: sOff + 2);
 								if({ extType == 2 }, {
-									local Int is extOff: sOff + :u32(s: gposData, off: sOff + 4);
-									:addPairPosSubtable(p: extOff);
+									local Int is extOff: sOff + u32(s: gposData, off: sOff + 4);
+									addPairPosSubtable(p: extOff);
 								});
 							});
 						});
@@ -385,21 +385,21 @@ Class is OpenTypeGpos{
 
 	local Function of Int is glyphId(Int is cp){
 		if({ cmapFmt12Off >= 0 && cmapFmt12Off + 16 <= cmapData:length() }, {
-			local Int is nGroups: :u32(s: cmapData, off: cmapFmt12Off + 12);
+			local Int is nGroups: u32(s: cmapData, off: cmapFmt12Off + 12);
 			local Int is lo: 0;
 			local Int is hi: nGroups - 1;
 			while({ lo <= hi }, {
 				local Int is mid: (lo + hi) / 2;
 				local Int is gOff: cmapFmt12Off + 16 + mid * 12;
-				local Int is startC: :u32(s: cmapData, off: gOff);
-				local Int is endC: :u32(s: cmapData, off: gOff + 4);
+				local Int is startC: u32(s: cmapData, off: gOff);
+				local Int is endC: u32(s: cmapData, off: gOff + 4);
 				if({ cp < startC }, {
 					hi: mid - 1;
 				}, {
 					if({ cp > endC }, {
 						lo: mid + 1;
 					}, {
-						local Int is startG: :u32(s: cmapData, off: gOff + 8);
+						local Int is startG: u32(s: cmapData, off: gOff + 8);
 						return startG + (cp - startC);
 					});
 				});
@@ -407,7 +407,7 @@ Class is OpenTypeGpos{
 			return 0;
 		});
 		if({ cmapFmt4Off >= 0 && cp <= 65535 && cmapFmt4Off + 16 <= cmapData:length() }, {
-			local Int is segCount: :u16(s: cmapData, off: cmapFmt4Off + 6) / 2;
+			local Int is segCount: u16(s: cmapData, off: cmapFmt4Off + 6) / 2;
 			local Int is endBase: cmapFmt4Off + 14;
 			local Int is startBase: endBase + segCount * 2 + 2;
 			local Int is deltaBase: startBase + segCount * 2;
@@ -416,24 +416,24 @@ Class is OpenTypeGpos{
 			local Int is hi: segCount - 1;
 			while({ lo <= hi }, {
 				local Int is mid: (lo + hi) / 2;
-				local Int is ec: :u16(s: cmapData, off: endBase + mid * 2);
+				local Int is ec: u16(s: cmapData, off: endBase + mid * 2);
 				if({ cp > ec }, {
 					lo: mid + 1;
 				}, {
-					local Int is sc: :u16(s: cmapData, off: startBase + mid * 2);
+					local Int is sc: u16(s: cmapData, off: startBase + mid * 2);
 					if({ cp < sc }, {
 						hi: mid - 1;
 					}, {
-						local Int is rOffVal: :u16(s: cmapData, off: rangeBase + mid * 2);
+						local Int is rOffVal: u16(s: cmapData, off: rangeBase + mid * 2);
 						if({ rOffVal == 0 }, {
-							local Int is delta: :i16(s: cmapData, off: deltaBase + mid * 2);
+							local Int is delta: i16(s: cmapData, off: deltaBase + mid * 2);
 							return (cp + delta) & 65535;
 						}, {
 							local Int is glyphPtr: rangeBase + mid * 2 + rOffVal + (cp - sc) * 2;
 							if({ glyphPtr + 2 <= cmapData:length() }, {
-								local Int is gid: :u16(s: cmapData, off: glyphPtr);
+								local Int is gid: u16(s: cmapData, off: glyphPtr);
 								if({ gid == 0 }, { return 0; });
-								local Int is delta: :i16(s: cmapData, off: deltaBase + mid * 2);
+								local Int is delta: i16(s: cmapData, off: deltaBase + mid * 2);
 								return (gid + delta) & 65535;
 							});
 							return 0;
@@ -448,14 +448,14 @@ Class is OpenTypeGpos{
 	local Function of Int is coverageIndex(Int is covOff, Int is gid){
 		local Int is glen: gposData:length();
 		if({ covOff < 0 || covOff + 4 > glen }, { return -1; });
-		local Int is fmt: :u16(s: gposData, off: covOff);
-		local Int is cnt: :u16(s: gposData, off: covOff + 2);
+		local Int is fmt: u16(s: gposData, off: covOff);
+		local Int is cnt: u16(s: gposData, off: covOff + 2);
 		if({ fmt == 1 }, {
 			local Int is lo: 0;
 			local Int is hi: cnt - 1;
 			while({ lo <= hi }, {
 				local Int is mid: (lo + hi) / 2;
-				local Int is g: :u16(s: gposData, off: covOff + 4 + mid * 2);
+				local Int is g: u16(s: gposData, off: covOff + 4 + mid * 2);
 				if({ gid < g }, {
 					hi: mid - 1;
 				}, {
@@ -474,15 +474,15 @@ Class is OpenTypeGpos{
 			while({ lo <= hi }, {
 				local Int is mid: (lo + hi) / 2;
 				local Int is rOff: covOff + 4 + mid * 6;
-				local Int is sg: :u16(s: gposData, off: rOff);
-				local Int is eg: :u16(s: gposData, off: rOff + 2);
+				local Int is sg: u16(s: gposData, off: rOff);
+				local Int is eg: u16(s: gposData, off: rOff + 2);
 				if({ gid < sg }, {
 					hi: mid - 1;
 				}, {
 					if({ gid > eg }, {
 						lo: mid + 1;
 					}, {
-						local Int is scIdx: :u16(s: gposData, off: rOff + 4);
+						local Int is scIdx: u16(s: gposData, off: rOff + 4);
 						return scIdx + (gid - sg);
 					});
 				});
@@ -494,32 +494,32 @@ Class is OpenTypeGpos{
 	local Function of Int is classDefValue(Int is cdOff, Int is gid){
 		local Int is glen: gposData:length();
 		if({ cdOff < 0 || cdOff + 4 > glen }, { return 0; });
-		local Int is fmt: :u16(s: gposData, off: cdOff);
+		local Int is fmt: u16(s: gposData, off: cdOff);
 		if({ fmt == 1 }, {
 			if({ cdOff + 6 > glen }, { return 0; });
-			local Int is startG: :u16(s: gposData, off: cdOff + 2);
-			local Int is cnt: :u16(s: gposData, off: cdOff + 4);
+			local Int is startG: u16(s: gposData, off: cdOff + 2);
+			local Int is cnt: u16(s: gposData, off: cdOff + 4);
 			if({ gid >= startG && gid < startG + cnt && cdOff + 6 + (gid - startG) * 2 + 2 <= glen }, {
-				return :u16(s: gposData, off: cdOff + 6 + (gid - startG) * 2);
+				return u16(s: gposData, off: cdOff + 6 + (gid - startG) * 2);
 			});
 			return 0;
 		});
 		if({ fmt == 2 }, {
-			local Int is cnt: :u16(s: gposData, off: cdOff + 2);
+			local Int is cnt: u16(s: gposData, off: cdOff + 2);
 			local Int is lo: 0;
 			local Int is hi: cnt - 1;
 			while({ lo <= hi }, {
 				local Int is mid: (lo + hi) / 2;
 				local Int is rOff: cdOff + 4 + mid * 6;
-				local Int is sg: :u16(s: gposData, off: rOff);
-				local Int is eg: :u16(s: gposData, off: rOff + 2);
+				local Int is sg: u16(s: gposData, off: rOff);
+				local Int is eg: u16(s: gposData, off: rOff + 2);
 				if({ gid < sg }, {
 					hi: mid - 1;
 				}, {
 					if({ gid > eg }, {
 						lo: mid + 1;
 					}, {
-						return :u16(s: gposData, off: rOff + 4);
+						return u16(s: gposData, off: rOff + 4);
 					});
 				});
 			});
@@ -534,9 +534,9 @@ Class is OpenTypeGpos{
 			return Mem:loadS32(ptr: asciiKernPtr, byteOffset: ((cp1 - 32) * 95 + (cp2 - 32)) * 4);
 		});
 		if({ pairCachePtr != 0 && pairCacheCap > 0 }, {
-			local Int is k: :pairKey(cp1: cp1, cp2: cp2);
+			local Int is k: pairKey(cp1: cp1, cp2: cp2);
 			local Int is mask: pairCacheCap - 1;
-			local Int is s: :pairSlot(key: k, mask: mask);
+			local Int is s: pairSlot(key: k, mask: mask);
 			local Int is probes: 0;
 			while({ probes < pairCacheCap }, {
 				local Int is cur: Mem:loadI64(ptr: pairCachePtr, byteOffset: s * 16);
@@ -551,11 +551,11 @@ Class is OpenTypeGpos{
 				});
 			});
 		});
-		local Int is g1: :glyphId(cp: cp1);
+		local Int is g1: glyphId(cp: cp1);
 		if({ g1 == 0 }, { return 0; });
-		local Int is g2: :glyphId(cp: cp2);
+		local Int is g2: glyphId(cp: cp2);
 		if({ g2 == 0 }, { return 0; });
-		return :kernAdvanceByGid(g1: g1, g2: g2);
+		return kernAdvanceByGid(g1: g1, g2: g2);
 	}
 
 	local Function of Int is kernAdvanceByGid(Int is g1, Int is g2){
@@ -564,47 +564,47 @@ Class is OpenTypeGpos{
 		local Int is scount: subOffsets:length();
 		while({ si < scount }, {
 			local Int is p: subOffsets:get(index: si);
-			local Int is covIdx: :coverageIndex(covOff: subCovOffsets:get(index: si), gid: g1);
+			local Int is covIdx: coverageIndex(covOff: subCovOffsets:get(index: si), gid: g1);
 			if({ covIdx >= 0 }, {
 				local Int is fmt: subFormats:get(index: si);
 				local Int is vr1Size: subVr1Sizes:get(index: si);
 				local Int is vr2Size: subVr2Sizes:get(index: si);
 				local Int is xAdvOff1: subXAdvOff1s:get(index: si);
 				if({ fmt == 1 }, {
-					local Int is pairSetCount: :u16(s: gposData, off: p + 8);
+					local Int is pairSetCount: u16(s: gposData, off: p + 8);
 					if({ covIdx < pairSetCount }, {
-						local Int is psOff: p + :u16(s: gposData, off: p + 10 + covIdx * 2);
-						local Int is pairCount: :u16(s: gposData, off: psOff);
+						local Int is psOff: p + u16(s: gposData, off: p + 10 + covIdx * 2);
+						local Int is pairCount: u16(s: gposData, off: psOff);
 						local Int is recSize: 2 + vr1Size + vr2Size;
 						local Int is lo: 0;
 						local Int is hi: pairCount - 1;
 						while({ lo <= hi }, {
 							local Int is mid: (lo + hi) / 2;
 							local Int is recOff: psOff + 2 + mid * recSize;
-							local Int is sg: :u16(s: gposData, off: recOff);
+							local Int is sg: u16(s: gposData, off: recOff);
 							if({ g2 < sg }, {
 								hi: mid - 1;
 							}, {
 								if({ g2 > sg }, {
 									lo: mid + 1;
 								}, {
-									return :i16(s: gposData, off: recOff + 2 + xAdvOff1);
+									return i16(s: gposData, off: recOff + 2 + xAdvOff1);
 								});
 							});
 						});
 					});
 				}, {
-					local Int is cd1Off: p + :u16(s: gposData, off: p + 8);
-					local Int is cd2Off: p + :u16(s: gposData, off: p + 10);
-					local Int is c1Count: :u16(s: gposData, off: p + 12);
-					local Int is c2Count: :u16(s: gposData, off: p + 14);
-					local Int is c1: :classDefValue(cdOff: cd1Off, gid: g1);
-					local Int is c2: :classDefValue(cdOff: cd2Off, gid: g2);
+					local Int is cd1Off: p + u16(s: gposData, off: p + 8);
+					local Int is cd2Off: p + u16(s: gposData, off: p + 10);
+					local Int is c1Count: u16(s: gposData, off: p + 12);
+					local Int is c2Count: u16(s: gposData, off: p + 14);
+					local Int is c1: classDefValue(cdOff: cd1Off, gid: g1);
+					local Int is c2: classDefValue(cdOff: cd2Off, gid: g2);
 					if({ c1 < c1Count && c2 < c2Count }, {
 						local Int is pairSize: vr1Size + vr2Size;
 						local Int is recOff: p + 16 + (c1 * c2Count + c2) * pairSize;
 						if({ recOff + xAdvOff1 + 2 <= glen }, {
-							return :i16(s: gposData, off: recOff + xAdvOff1);
+							return i16(s: gposData, off: recOff + xAdvOff1);
 						});
 					});
 				});

@@ -38,7 +38,7 @@ Class is Flow of T{
 		if({ pAddr != 0 }, {
 			Mem:retainAddr(objAddr: pAddr);
 		});
-		:producerAddr: pAddr;
+		producerAddr: pAddr;
 	}
 
 	local Function of Flow of T is setProducer(Function is producer){
@@ -46,18 +46,18 @@ Class is Flow of T{
 		if({ pAddr != 0 }, {
 			Mem:retainAddr(objAddr: pAddr);
 		});
-		if({ :producerAddr != 0 }, {
-			Mem:releaseAddr(objAddr: :producerAddr);
+		if({ producerAddr != 0 }, {
+			Mem:releaseAddr(objAddr: producerAddr);
 		});
-		:producerAddr: pAddr;
+		producerAddr: pAddr;
 		return :;
 	}
 
 	## Destroys native/backing storage owned by this instance.
 	Function is destroy(){
-		if({ :producerAddr != 0 }, {
-			Mem:releaseAddr(objAddr: :producerAddr);
-			:producerAddr: 0;
+		if({ producerAddr != 0 }, {
+			Mem:releaseAddr(objAddr: producerAddr);
+			producerAddr: 0;
 		});
 	}
 
@@ -68,7 +68,7 @@ Class is Flow of T{
 	}
 
 	local Function of Flow of T is buildFromArray(Array of T is items){
-		return :setProducer(producer: local Function(Function is emit){
+		return setProducer(producer: local Function(Function is emit){
 			local Int is i: 0;
 			while({ i < items:length() && !Mem:hasPendingError() }, {
 				emit(items:get(index: i));
@@ -79,10 +79,10 @@ Class is Flow of T{
 
 	## Collects all items emitted by this flow on the calling thread.
 	Function is collect(Function is onItem){
-		if({ :producerAddr != 0 }, {
-			local Function is prod: Mem:addrToObj(addr: :producerAddr, default: local Function(Function is _emit){});
+		if({ producerAddr != 0 }, {
+			local Function is prod: Mem:addrToObj(addr: producerAddr, default: local Function(Function is _emit){});
 			if({ Mem:hasClosure(cb: prod) }, {
-				:invokeProducer(prod: prod, emit: onItem);
+				invokeProducer(prod: prod, emit: onItem);
 			});
 		});
 	}
@@ -187,7 +187,7 @@ Class is Flow of T{
 	}
 
 	local Function of Flow of T is buildChannelFlow(Function is producer, Int is capacity){
-		return :setProducer(producer: local Function(Function is emit){
+		return setProducer(producer: local Function(Function is emit){
 			local Channel of T is chan: if({ capacity > 0 }, {
 				Channel:bounded(capacity: capacity)
 			}, {
@@ -222,7 +222,7 @@ Class is Flow of T{
 	}
 
 	local Function of Flow of T is buildMerge(Array of Flow is flows, Int is capacity){
-		return :setProducer(producer: local Function(Function is emit){
+		return setProducer(producer: local Function(Function is emit){
 			local Channel of T is chan: if({ capacity > 0 }, {
 				Channel:bounded(capacity: capacity)
 			}, {

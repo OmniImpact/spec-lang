@@ -18,7 +18,7 @@ Class is LintFileResult{
 
 	replace Function is init(String is path: ''){
 		:path: path;
-		:issues: Array();
-		:syntaxErrors: Array();
+		issues: Array();
+		syntaxErrors: Array();
 	}
 }

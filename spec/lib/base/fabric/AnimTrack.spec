@@ -19,14 +19,14 @@ Class is AnimTrack{
 
 	## Initializes a new [AnimTrack] instance with [initial].
 	replace Function is init(Float is initial: 0.0){
-		:fromVal: initial;
-		:toVal: initial;
-		:current: initial;
-		:startMs: -1;
-		:durationMs: 150;
-		:easing: AnimEasing:EASE_OUT;
-		:active: false;
-		:onComplete: local Function(){};
+		fromVal: initial;
+		toVal: initial;
+		current: initial;
+		startMs: -1;
+		durationMs: 150;
+		easing: AnimEasing:EASE_OUT;
+		active: false;
+		onComplete: local Function(){};
 	}
 
 	## Executes animate with [startVal], [endVal], [durationMs], [easing], ....
@@ -37,16 +37,16 @@ Class is AnimTrack{
 		AnimEasing is easing: AnimEasing:EASE_OUT,
 		Function is onComplete: local Function(){}
 	){
-		:fromVal: startVal;
-		:toVal: endVal;
-		:current: startVal;
-		:startMs: -1;
+		fromVal: startVal;
+		toVal: endVal;
+		current: startVal;
+		startMs: -1;
 		:durationMs: if({ durationMs > 0 }, { durationMs }, { 1 });
 		:easing: easing;
 		:onComplete: onComplete;
-		:active: (startVal != endVal);
+		active: (startVal != endVal);
 		if({ !active }, {
-			:current: endVal;
+			current: endVal;
 			local Function is cb: :onComplete;
 			cb();
 		});
@@ -60,24 +60,24 @@ Class is AnimTrack{
 		Function is onComplete: local Function(){}
 	){
 		if({ !active && current == target }, {
-			:fromVal: target;
-			:toVal: target;
+			fromVal: target;
+			toVal: target;
 			return;
 		});
 		if({ active && toVal == target }, {
 			:onComplete: onComplete;
 			return;
 		});
-		:animate(startVal: current, endVal: target, durationMs: durationMs, easing: easing, onComplete: onComplete);
+		animate(startVal: current, endVal: target, durationMs: durationMs, easing: easing, onComplete: onComplete);
 	}
 
 	## Executes stop with [snapVal].
 	Function is stop(Float is snapVal){
-		:fromVal: snapVal;
-		:toVal: snapVal;
-		:current: snapVal;
-		:startMs: -1;
-		:active: false;
+		fromVal: snapVal;
+		toVal: snapVal;
+		current: snapVal;
+		startMs: -1;
+		active: false;
 	}
 
 	local Function of Float is applyEasing(Float is t){
@@ -94,21 +94,21 @@ Class is AnimTrack{
 	## Performs step ([nowMs]), returning `true` on success.
 	Function of Boolean is step(Int is nowMs){
 		if({ !active }, { return false; });
-		if({ startMs < 0 }, { :startMs: nowMs; });
+		if({ startMs < 0 }, { startMs: nowMs; });
 		local Int is elapsed: nowMs - startMs;
 		if({ elapsed < 0 }, { elapsed: 0; });
 		local Float is t: (elapsed as Float) / (durationMs as Float);
 		if({ t >= 1.0 }, {
-			:current: toVal;
-			:active: false;
-			:startMs: -1;
+			current: toVal;
+			active: false;
+			startMs: -1;
 			local Function is cb: onComplete;
-			:onComplete: local Function(){};
+			onComplete: local Function(){};
 			cb();
 			return true;
 		});
-		local Float is e: :applyEasing(t: t);
-		:current: fromVal + (toVal - fromVal) * e;
+		local Float is e: applyEasing(t: t);
+		current: fromVal + (toVal - fromVal) * e;
 		return true;
 	}
 }

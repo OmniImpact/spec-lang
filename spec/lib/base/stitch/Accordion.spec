@@ -25,7 +25,7 @@ Class of Accordion is Accordion{
 	){
 		(
 			StitchBind:text(prop: title, onUpdate: local Function(String is v){ :title: v; invalidate(); }),
-			StitchBind:bool(prop: expanded, onUpdate: local Function(Boolean is v){ :setExpanded(next: v); invalidate(); }),
+			StitchBind:bool(prop: expanded, onUpdate: local Function(Boolean is v){ setExpanded(next: v); invalidate(); }),
 			child,
 			StitchBind:float(prop: padPt, onUpdate: local Function(Float is v){ :padPt: v; invalidate(); }),
 			StitchBind:text(prop: collapsedIconSvg, onUpdate: local Function(String is v){ :collapsedIconSvg: v; invalidate(); }),

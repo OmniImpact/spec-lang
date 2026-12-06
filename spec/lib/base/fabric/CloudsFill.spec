@@ -87,7 +87,7 @@ Class of FillStyle, FillStyleBase is CloudsFill{
 
 	## Computes/returns apply effects (`Color`) from [c].
 	replace Function of Color is applyEffects(Color is c){
-		return :applyColorEffects(c: c, effTintDeg: tintShiftDeg, effSat: saturationShift, effBri: brightness);
+		return applyColorEffects(c: c, effTintDeg: tintShiftDeg, effSat: saturationShift, effBri: brightness);
 	}
 
 	## Maps normalized scale control [norm] in [0, 1] to base cloud period in pixels (8..256).
@@ -98,7 +98,7 @@ Class of FillStyle, FillStyleBase is CloudsFill{
 
 	## Fast deterministic hash in [0, 1] for integer lattice point ([gx], [gy]).
 	local Function of Float is latticeVal(Int is gx, Int is gy){
-		local Int is h: ((gx * 374761393 + gy * 668265263 + :seed * 1442695041) ^ 1274126177) & 2147483647;
+		local Int is h: ((gx * 374761393 + gy * 668265263 + seed * 1442695041) ^ 1274126177) & 2147483647;
 		h: ((h ^ (h >> 13)) * 1274126177) & 2147483647;
 		h: (h ^ (h >> 16)) & 2147483647;
 		return ((h & 65535) as Float) / 65535.0;
@@ -114,10 +114,10 @@ Class of FillStyle, FillStyleBase is CloudsFill{
 		local Float is fy: y - (iy as Float);
 		local Float is sx: fx * fx * (3.0 - 2.0 * fx);
 		local Float is sy: fy * fy * (3.0 - 2.0 * fy);
-		local Float is v00: :latticeVal(gx: ix, gy: iy);
-		local Float is v10: :latticeVal(gx: ix + 1, gy: iy);
-		local Float is v01: :latticeVal(gx: ix, gy: iy + 1);
-		local Float is v11: :latticeVal(gx: ix + 1, gy: iy + 1);
+		local Float is v00: latticeVal(gx: ix, gy: iy);
+		local Float is v10: latticeVal(gx: ix + 1, gy: iy);
+		local Float is v01: latticeVal(gx: ix, gy: iy + 1);
+		local Float is v11: latticeVal(gx: ix + 1, gy: iy + 1);
 		local Float is vx0: v00 + (v10 - v00) * sx;
 		local Float is vx1: v01 + (v11 - v01) * sx;
 		return vx0 + (vx1 - vx0) * sy;
@@ -130,11 +130,11 @@ Class of FillStyle, FillStyleBase is CloudsFill{
 		local Float is freq: 1.0;
 		local Float is totalW: 0.0;
 		local Int is oct: 0;
-		while({ oct < :octaves }, {
-			sum: sum + :vnoise(x: cx * freq + (oct as Float) * 17.3, y: cy * freq + (oct as Float) * 31.7) * amp;
+		while({ oct < octaves }, {
+			sum: sum + vnoise(x: cx * freq + (oct as Float) * 17.3, y: cy * freq + (oct as Float) * 31.7) * amp;
 			totalW: totalW + amp;
-			amp: amp * :persistence;
-			freq: freq * :lacunarity;
+			amp: amp * persistence;
+			freq: freq * lacunarity;
 			oct: oct + 1;
 		});
 		local Float is v: if({ totalW > 0.0 }, { sum / totalW }, { 0.5 });
@@ -145,18 +145,18 @@ Class of FillStyle, FillStyleBase is CloudsFill{
 			local Float is halfB: b * 0.5;
 			v: Color:clamp01(v: (v - (0.5 - halfB)) / b);
 		});
-		return :quantizeSmooth(t: v, smooth: smoothness);
+		return quantizeSmooth(t: v, smooth: smoothness);
 	}
 
 	## Computes/returns sample at (`Color`) from [u], [v].
 	replace Function of Color is sampleAt(Float is u, Float is v){
-		return :sampleAtPx(lx: (Color:clamp01(v: u) * 256.0) as Int, ly: (Color:clamp01(v: v) * 256.0) as Int, w: 256, h: 256);
+		return sampleAtPx(lx: (Color:clamp01(v: u) * 256.0) as Int, ly: (Color:clamp01(v: v) * 256.0) as Int, w: 256, h: 256);
 	}
 
 	## Computes/returns sample at px (`Color`) from [lx], [ly], [w], [h].
 	replace Function of Color is sampleAtPx(Int is lx, Int is ly, Int is w, Int is h){
-		local Int is gw: :scalePx(norm: cloudWidth);
-		local Int is gh: :scalePx(norm: cloudHeight);
+		local Int is gw: scalePx(norm: cloudWidth);
+		local Int is gh: scalePx(norm: cloudHeight);
 		local Float is lxf: lx as Float;
 		local Float is lyf: ly as Float;
 		local Float is rx: lxf;
@@ -168,8 +168,8 @@ Class of FillStyle, FillStyleBase is CloudsFill{
 			rx: lxf * ca - lyf * sa;
 			ry: lxf * sa + lyf * ca;
 		});
-		local Float is t: :fractalFbm(cx: rx / (gw as Float), cy: ry / (gh as Float));
-		return :applyEffects(c: colorA:mix(other: colorB, t: t));
+		local Float is t: fractalFbm(cx: rx / (gw as Float), cy: ry / (gh as Float));
+		return applyEffects(c: colorA:mix(other: colorB, t: t));
 	}
 
 	## Computes/returns with effects (`FillStyle`) from [brightness], [tintShiftDeg], [saturationShift].
@@ -194,10 +194,10 @@ Class of FillStyle, FillStyleBase is CloudsFill{
 
 	## Computes/returns to json map (`Map of String to Any`).
 	replace Function of Map of String to Any is toJsonMap(){
-		local Map of String to Any is m: Map:init();
+		local Map of String to Any is m: Map();
 		m:set(key: 'mode', value: 'clouds');
-		m:set(key: 'colorA', value: :colorToJsonMap(c: colorA));
-		m:set(key: 'colorB', value: :colorToJsonMap(c: colorB));
+		m:set(key: 'colorA', value: colorToJsonMap(c: colorA));
+		m:set(key: 'colorB', value: colorToJsonMap(c: colorB));
 		m:set(key: 'cloudWidth', value: JsonNumber(rawText: cloudWidth as String, isFloating: true));
 		m:set(key: 'cloudHeight', value: JsonNumber(rawText: cloudHeight as String, isFloating: true));
 		m:set(key: 'angleDeg', value: JsonNumber(rawText: angleDeg as String, isFloating: true));
@@ -226,8 +226,8 @@ Class of FillStyle, FillStyleBase is CloudsFill{
 		local Float is cx: (x as Float) + halfW;
 		local Float is cy: (y as Float) + halfH;
 		local Float is rf: r as Float;
-		local Int is gw: :scalePx(norm: cloudWidth);
-		local Int is gh: :scalePx(norm: cloudHeight);
+		local Int is gw: scalePx(norm: cloudWidth);
+		local Int is gh: scalePx(norm: cloudHeight);
 		local Float is invGw: 1.0 / (gw as Float);
 		local Float is invGh: 1.0 / (gh as Float);
 		local Float is rad: (angleDeg * pi()) / 180.0;
@@ -249,20 +249,20 @@ Class of FillStyle, FillStyleBase is CloudsFill{
 			while({ px < cX1 }, {
 				local Float is cov: 1.0;
 				if({ r > 0 }, {
-					local Float is sd: :roundBoxSd(px: (px as Float) + 0.5, py: (py as Float) + 0.5, cx: cx, cy: cy, halfW: halfW, halfH: halfH, r: rf);
+					local Float is sd: roundBoxSd(px: (px as Float) + 0.5, py: (py as Float) + 0.5, cx: cx, cy: cy, halfW: halfW, halfH: halfH, r: rf);
 					cov: Math:clamp01(val: 0.5 - sd);
 				});
 				if({ cov > 0.0 }, {
 					local Float is lxf: (px - x) as Float;
 					local Float is rx: if({ angleDeg == 0.0 }, { lxf }, { lxf * ux + lyf * uy });
 					local Float is ry: if({ angleDeg == 0.0 }, { lyf }, { (0.0 - lxf) * uy + lyf * ux });
-					local Float is t: :fractalFbm(cx: rx * invGw, cy: ry * invGh);
+					local Float is t: fractalFbm(cx: rx * invGw, cy: ry * invGh);
 					if({ fastFx }, {
-						:blendFastFxPixel(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, aR: aR, aG: aG, aB: aB, aA: aA, bR: bR, bG: bG, bB: bB, bA: bA, bri: brightness, t: t, cov: cov);
+						blendFastFxPixel(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, aR: aR, aG: aG, aB: aB, aA: aA, bR: bR, bG: bG, bB: bB, bA: bA, bri: brightness, t: t, cov: cov);
 					}, {
-						local Color is c: :applyEffects(c: colorA:mix(other: colorB, t: t));
+						local Color is c: applyEffects(c: colorA:mix(other: colorB, t: t));
 						local Int is ab: (((c:alpha() as Float) * cov) + 0.5) as Int;
-						:blendDirect(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: c:red(), srcG: c:green(), srcB: c:blue(), srcA: ab);
+						blendDirect(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: c:red(), srcG: c:green(), srcB: c:blue(), srcA: ab);
 					});
 				});
 				px: px + 1;

@@ -54,7 +54,7 @@ Class is Pem{
 			if({ ch == 61 }, {
 				i: n;
 			}, {
-				local Int is v: :b64Val(ch: ch);
+				local Int is v: b64Val(ch: ch);
 				if({ v >= 0 }, {
 					acc: (acc << 6) | v;
 					bits: bits + 6;
@@ -84,7 +84,7 @@ Class is Pem{
 			local Int is eIdx: pemText:indexOfFrom(search: endMark, from: bodyStart, default: -1);
 			if({ eIdx < 0 }, { return blocks; });
 			local String is b64: pemText:substring(start: bodyStart, end: eIdx);
-			blocks:add(item: :base64Decode(text: b64));
+			blocks:add(item: base64Decode(text: b64));
 			pos: eIdx + endMark:length();
 		});
 		return blocks;

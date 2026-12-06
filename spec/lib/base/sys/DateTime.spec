@@ -131,38 +131,38 @@ Class is DateTime{
 	}
 
 	## Returns year.
-	Function of Int is getYear(){ return :year; }
+	Function of Int is getYear(){ return year; }
 	## Returns month.
-	Function of Int is getMonth(){ return :month; }
+	Function of Int is getMonth(){ return month; }
 	## Returns day.
-	Function of Int is getDay(){ return :day; }
+	Function of Int is getDay(){ return day; }
 	## Returns hour.
-	Function of Int is getHour(){ return :hour; }
+	Function of Int is getHour(){ return hour; }
 	## Returns minute.
-	Function of Int is getMinute(){ return :minute; }
+	Function of Int is getMinute(){ return minute; }
 	## Returns second.
-	Function of Int is getSecond(){ return :second; }
+	Function of Int is getSecond(){ return second; }
 	## Returns millisecond.
-	Function of Int is getMillisecond(){ return :millisecond; }
+	Function of Int is getMillisecond(){ return millisecond; }
 	## Returns day of week.
-	Function of Int is getDayOfWeek(){ return :dayOfWeek; }
+	Function of Int is getDayOfWeek(){ return dayOfWeek; }
 	## Returns day of year.
-	Function of Int is getDayOfYear(){ return :dayOfYear; }
+	Function of Int is getDayOfYear(){ return dayOfYear; }
 	## Returns epoch ms.
-	Function of Int is getEpochMs(){ return :epochMs; }
+	Function of Int is getEpochMs(){ return epochMs; }
 	## Returns epoch sec.
-	Function of Int is getEpochSec(){ return floorDiv(a: :epochMs, b: 1000); }
+	Function of Int is getEpochSec(){ return floorDiv(a: epochMs, b: 1000); }
 	## Returns offset sec.
-	Function of Int is getOffsetSec(){ return :offsetSec; }
+	Function of Int is getOffsetSec(){ return offsetSec; }
 
 	## Returns `true` when is leap year.
 	Function of Boolean is isLeapYear(){
-		return isLeap(y: :year);
+		return isLeap(y: year);
 	}
 
 	## Returns a new DateTime shifted by [ms] milliseconds.
 	Function of DateTime is addMs(Int is ms){
-		return fromEpochMs(epochMs: :epochMs + ms, offsetSec: :offsetSec);
+		return fromEpochMs(epochMs: epochMs + ms, offsetSec: offsetSec);
 	}
 
 	## Returns a new DateTime shifted by [seconds] seconds.
@@ -187,7 +187,7 @@ Class is DateTime{
 
 	## Returns the number of days in this DateTime's month.
 	Function of Int is daysInCurrentMonth(){
-		return daysInMonth(y: :year, m: :month);
+		return daysInMonth(y: year, m: month);
 	}
 
 	## Returns the day of week (0=Sunday .. 6=Saturday) for the 1st of [month] in [year].
@@ -219,7 +219,7 @@ Class is DateTime{
 	Function of DateTime is withDate(Int is year, Int is month, Int is day){
 		local Int is m: if({ month < 1 }, { 1 }, { if({ month > 12 }, { 12 }, { month }) });
 		local Int is d: clampDay(year: year, month: m, day: day);
-		return :of(year: year, month: m, day: d, hour: :hour, minute: :minute, second: :second, millisecond: :millisecond, offsetSec: :offsetSec);
+		return :of(year: year, month: m, day: d, hour: hour, minute: minute, second: second, millisecond: millisecond, offsetSec: offsetSec);
 	}
 
 	## Returns a new DateTime with wall-clock time replaced, preserving calendar date and offset.
@@ -228,7 +228,7 @@ Class is DateTime{
 		local Int is mn: if({ minute < 0 }, { 0 }, { if({ minute > 59 }, { 59 }, { minute }) });
 		local Int is s: if({ second < 0 }, { 0 }, { if({ second > 59 }, { 59 }, { second }) });
 		local Int is ms: if({ millisecond < 0 }, { 0 }, { if({ millisecond > 999 }, { 999 }, { millisecond }) });
-		return :of(year: :year, month: :month, day: :day, hour: h, minute: mn, second: s, millisecond: ms, offsetSec: :offsetSec);
+		return :of(year: year, month: month, day: day, hour: h, minute: mn, second: s, millisecond: ms, offsetSec: offsetSec);
 	}
 
 	## Returns a new DateTime at 00:00:00.000 of the same date.
@@ -238,16 +238,16 @@ Class is DateTime{
 
 	## Returns a new DateTime on the 1st of the same month at 00:00:00.000.
 	Function of DateTime is startOfMonth(){
-		return :of(year: :year, month: :month, day: 1, hour: 0, minute: 0, second: 0, millisecond: 0, offsetSec: :offsetSec);
+		return :of(year: year, month: month, day: 1, hour: 0, minute: 0, second: 0, millisecond: 0, offsetSec: offsetSec);
 	}
 
 	## Returns a new DateTime shifted by [months] calendar months (clamping day to month length).
 	Function of DateTime is addMonths(Int is months){
-		local Int is totalM: (:year * 12 + (:month - 1)) + months;
+		local Int is totalM: (year * 12 + (month - 1)) + months;
 		local Int is ny: floorDiv(a: totalM, b: 12);
 		local Int is nm: floorMod(a: totalM, b: 12) + 1;
-		local Int is nd: clampDay(year: ny, month: nm, day: :day);
-		return :of(year: ny, month: nm, day: nd, hour: :hour, minute: :minute, second: :second, millisecond: :millisecond, offsetSec: :offsetSec);
+		local Int is nd: clampDay(year: ny, month: nm, day: day);
+		return :of(year: ny, month: nm, day: nd, hour: hour, minute: minute, second: second, millisecond: millisecond, offsetSec: offsetSec);
 	}
 
 	## Returns a new DateTime shifted by [years] calendar years (clamping Feb 29 if needed).
@@ -257,18 +257,18 @@ Class is DateTime{
 
 	## Returns true if this DateTime has the same calendar year, month, and day as [other].
 	Function of Boolean is isSameDate(DateTime is other){
-		return :year == other:year && :month == other:month && :day == other:day;
+		return year == other:year && month == other:month && day == other:day;
 	}
 
 	## Returns 12-hour clock hour (1..12).
 	Function of Int is hour12(){
-		local Int is h: :hour % 12;
+		local Int is h: hour % 12;
 		return if({ h == 0 }, { 12 }, { h });
 	}
 
 	## Returns true if the hour is PM (12..23).
 	Function of Boolean is isPm(){
-		return :hour >= 12;
+		return hour >= 12;
 	}
 
 	## Returns the full English month name for [month] (1..12).
@@ -325,17 +325,17 @@ Class is DateTime{
 
 	## Returns the signed difference in milliseconds (`self - other`).
 	Function of Int is diffMs(DateTime is other){
-		return :epochMs - other:epochMs;
+		return epochMs - other:epochMs;
 	}
 
 	## Returns an equivalent DateTime in UTC (offset 0).
 	Function of DateTime is toUtc(){
-		return fromEpochMs(epochMs: :epochMs, offsetSec: 0);
+		return fromEpochMs(epochMs: epochMs, offsetSec: 0);
 	}
 
 	## Returns an equivalent DateTime in the system's local timezone.
 	Function of DateTime is toLocal(){
-		return fromLocalEpochMs(epochMs: :epochMs);
+		return fromLocalEpochMs(epochMs: epochMs);
 	}
 
 	local Function of String is pad2(Int is n){
@@ -370,37 +370,37 @@ Class is DateTime{
 
 	## Formats the calendar date as `YYYY-MM-DD`.
 	Function of String is formatDate(){
-		return pad4(n: :year) . "-" . pad2(n: :month) . "-" . pad2(n: :day);
+		return pad4(n: year) . "-" . pad2(n: month) . "-" . pad2(n: day);
 	}
 
 	## Formats the wall-clock time as `HH:MM:SS`.
 	Function of String is formatTime(){
-		return pad2(n: :hour) . ":" . pad2(n: :minute) . ":" . pad2(n: :second);
+		return pad2(n: hour) . ":" . pad2(n: minute) . ":" . pad2(n: second);
 	}
 
 	## Formats the wall-clock time as `HH:MM`.
 	Function of String is formatTimeShort(){
-		return pad2(n: :hour) . ":" . pad2(n: :minute);
+		return pad2(n: hour) . ":" . pad2(n: minute);
 	}
 
 	## Formats the wall-clock time in 12-hour format (`hh:MM AM/PM`, optionally with seconds).
 	Function of String is formatTime12(Boolean is includeSeconds: false){
 		local String is suffix: if({ isPm() }, { "PM" }, { "AM" });
-		local String is base: pad2(n: hour12()) . ":" . pad2(n: :minute);
+		local String is base: pad2(n: hour12()) . ":" . pad2(n: minute);
 		if({ includeSeconds }, {
-			base: base . ":" . pad2(n: :second);
+			base: base . ":" . pad2(n: second);
 		});
 		return base . " " . suffix;
 	}
 
 	## Formats the date and time in ISO-8601 format (`YYYY-MM-DDTHH:MM:SS.mmmZ` or `±HH:MM`).
 	Function of String is formatIso(){
-		local String is base: formatDate() . "T" . formatTime() . "." . pad3(n: :millisecond);
-		if({ :offsetSec == 0 }, {
+		local String is base: formatDate() . "T" . formatTime() . "." . pad3(n: millisecond);
+		if({ offsetSec == 0 }, {
 			return base . "Z";
 		});
-		local String is sign: if({ :offsetSec >= 0 }, { "+" }, { "-" });
-		local Int is absOff: if({ :offsetSec >= 0 }, { :offsetSec }, { -:offsetSec });
+		local String is sign: if({ offsetSec >= 0 }, { "+" }, { "-" });
+		local Int is absOff: if({ offsetSec >= 0 }, { offsetSec }, { -offsetSec });
 		local Int is offH: absOff / 3600;
 		local Int is offM: (absOff % 3600) / 60;
 		return base . sign . pad2(n: offH) . ":" . pad2(n: offM);
@@ -415,7 +415,7 @@ Class is DateTime{
 		local Int is y: s:substring(start: 0, end: 4):parseInt(default: -1);
 		local Int is mo: s:substring(start: 5, end: 7):parseInt(default: -1);
 		local Int is d: s:substring(start: 8, end: 10):parseInt(default: -1);
-		if({ y < 0 || !:isValidDate(year: y, month: mo, day: d) }, { return default; });
+		if({ y < 0 || !isValidDate(year: y, month: mo, day: d) }, { return default; });
 		local Int is h: 0;
 		local Int is mi: 0;
 		local Int is sec: 0;
@@ -436,7 +436,7 @@ Class is DateTime{
 				sec: s:substring(start: pos + 1, end: pos + 3):parseInt(default: -1);
 				pos: pos + 3;
 			});
-			if({ !:isValidTime(hour: h, minute: mi, second: sec) }, { return default; });
+			if({ !isValidTime(hour: h, minute: mi, second: sec) }, { return default; });
 			if({ pos < n && s:substring(start: pos, end: pos + 1) == '.' }, {
 				pos: pos + 1;
 				local Int is fStart: pos;

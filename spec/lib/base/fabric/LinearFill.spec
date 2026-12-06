@@ -82,7 +82,7 @@ Class of FillStyle, FillStyleBase is LinearFill{
 
 	## Computes/returns apply effects (`Color`) from [c].
 	replace Function of Color is applyEffects(Color is c){
-		return :applyColorEffects(c: c, effTintDeg: tintShiftDeg, effSat: saturationShift, effBri: brightness);
+		return applyColorEffects(c: c, effTintDeg: tintShiftDeg, effSat: saturationShift, effBri: brightness);
 	}
 
 	## Computes/returns sample at (`Color`) from [u], [v].
@@ -148,14 +148,14 @@ Class of FillStyle, FillStyleBase is LinearFill{
 				t: Color:clamp01(v: (pos - lo) / span);
 			}); }); });
 		});
-		return :applyEffects(c: colorA:mix(other: colorB, t: :quantizeSmooth(t: t, smooth: smooth)));
+		return applyEffects(c: colorA:mix(other: colorB, t: quantizeSmooth(t: t, smooth: smooth)));
 	}
 
 	## Computes/returns sample at px (`Color`) from [lx], [ly], [w], [h].
 	replace Function of Color is sampleAtPx(Int is lx, Int is ly, Int is w, Int is h){
 		local Float is u: if({ w > 0 }, { ((lx as Float) + 0.5) / (w as Float) }, { 0.5 });
 		local Float is v: if({ h > 0 }, { ((ly as Float) + 0.5) / (h as Float) }, { 0.5 });
-		return :sampleAt(u: u, v: v);
+		return sampleAt(u: u, v: v);
 	}
 
 	## Computes/returns with effects (`FillStyle`) from [brightness], [tintShiftDeg], [saturationShift].
@@ -178,12 +178,12 @@ Class of FillStyle, FillStyleBase is LinearFill{
 
 	## Computes/returns to json map (`Map of String to Any`).
 	replace Function of Map of String to Any is toJsonMap(){
-		local Map of String to Any is m: Map:init();
+		local Map of String to Any is m: Map();
 		local String is boundsStr: if({ bounds == GradientBounds:CIRCUMSCRIBE }, { 'circumscribe' }, { 'inscribe' });
 		m:set(key: 'mode', value: 'linear');
 		m:set(key: 'bounds', value: boundsStr);
-		m:set(key: 'colorA', value: :colorToJsonMap(c: colorA));
-		m:set(key: 'colorB', value: :colorToJsonMap(c: colorB));
+		m:set(key: 'colorA', value: colorToJsonMap(c: colorA));
+		m:set(key: 'colorB', value: colorToJsonMap(c: colorB));
 		m:set(key: 'centerX', value: JsonNumber(rawText: centerX as String, isFloating: true));
 		m:set(key: 'centerY', value: JsonNumber(rawText: centerY as String, isFloating: true));
 		m:set(key: 'angleDeg', value: JsonNumber(rawText: angleDeg as String, isFloating: true));
@@ -258,7 +258,7 @@ Class of FillStyle, FillStyleBase is LinearFill{
 			while({ px < cX1 }, {
 				local Float is cov: 1.0;
 				if({ r > 0 }, {
-					local Float is sd: :roundBoxSd(px: (px as Float) + 0.5, py: (py as Float) + 0.5, cx: cx, cy: cy, halfW: halfW, halfH: halfH, r: rf);
+					local Float is sd: roundBoxSd(px: (px as Float) + 0.5, py: (py as Float) + 0.5, cx: cx, cy: cy, halfW: halfW, halfH: halfH, r: rf);
 					cov: Math:clamp01(val: 0.5 - sd);
 				});
 				if({ cov > 0.0 }, {
@@ -302,11 +302,11 @@ Class of FillStyle, FillStyleBase is LinearFill{
 							local Int is qi: ((t * qMaxIdx) + 0.5) as Int;
 							t: (qi as Float) / qMaxIdx;
 						});
-						:blendFastFxPixel(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, aR: aR, aG: aG, aB: aB, aA: aA, bR: bR, bG: bG, bB: bB, bA: bA, bri: brightness, t: t, cov: cov);
+						blendFastFxPixel(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, aR: aR, aG: aG, aB: aB, aA: aA, bR: bR, bG: bG, bB: bB, bA: bA, bri: brightness, t: t, cov: cov);
 					}, {
-						local Color is c: :sampleAt(u: u, v: v);
+						local Color is c: sampleAt(u: u, v: v);
 						local Int is ab: (((c:alpha() as Float) * cov) + 0.5) as Int;
-						:blendDirect(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: c:red(), srcG: c:green(), srcB: c:blue(), srcA: ab);
+						blendDirect(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: c:red(), srcG: c:green(), srcB: c:blue(), srcA: ab);
 					});
 				});
 				px: px + 1;

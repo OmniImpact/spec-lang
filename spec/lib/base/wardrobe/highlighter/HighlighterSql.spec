@@ -100,11 +100,11 @@ Class of Highlighter is HighlighterSql{
 				});
 				i: j;
 			}, {
-			if({ :isSqlPunct(b: b) }, {
+			if({ isSqlPunct(b: b) }, {
 				local Int is j: i + 1;
 				local Boolean is keepPunct: true;
 				while({ j < len && keepPunct }, {
-					if({ :isSqlPunct(b: lineStr:byteAt(index: j) & 255) }, {
+					if({ isSqlPunct(b: lineStr:byteAt(index: j) & 255) }, {
 						j: j + 1;
 					}, {
 						keepPunct: false;
@@ -117,7 +117,7 @@ Class of Highlighter is HighlighterSql{
 				local Boolean is stopPlain: false;
 				while({ j < len && !stopPlain }, {
 					local Int is nb: lineStr:byteAt(index: j) & 255;
-					if({ nb == 45 || nb == 47 || nb == 39 || nb == 34 || nb == 96 || isDigit(b: nb) || isAlpha(b: nb) || :isSqlPunct(b: nb) }, {
+					if({ nb == 45 || nb == 47 || nb == 39 || nb == 34 || nb == 96 || isDigit(b: nb) || isAlpha(b: nb) || isSqlPunct(b: nb) }, {
 						stopPlain: true;
 					}, {
 						j: j + 1;

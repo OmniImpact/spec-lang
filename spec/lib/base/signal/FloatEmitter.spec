@@ -15,10 +15,10 @@ Class of Emitter is FloatEmitter{
 	## Initializes a new [FloatEmitter] instance with [initial], [replay].
 	replace Function is init(Float is initial: 0.0, Int is replay: 1){
 		initEmitter(replay: replay);
-		:floatValue: initial;
-		:replayBuffer: Array();
+		floatValue: initial;
+		replayBuffer: Array();
 		if({ replay != 0 }, {
-			:replayBuffer:add(item: initial);
+			replayBuffer:add(item: initial);
 		});
 	}
 
@@ -29,7 +29,7 @@ Class of Emitter is FloatEmitter{
 
 	## Emits a new float [value].
 	Function is emit(Float is value){
-		:floatValue: value;
+		floatValue: value;
 		if({ replayCount != 0 }, {
 			replayBuffer:add(item: value);
 			if({ replayCount > 0 && replayBuffer:length() > replayCount }, {

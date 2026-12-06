@@ -30,7 +30,7 @@ Class is LintRule{
 
 	## Human-friendly display name derived from [id] (e.g. `tab-indentation` -> `Tab Indentation`).
 	Function of String is displayName(){
-		local String is raw: :id();
+		local String is raw: id();
 		if({ raw == '' }, { return 'Rule'; });
 		local Array of String is parts: raw:split(delimiter: '-');
 		local String is out: '';
@@ -75,19 +75,19 @@ Class is LintRule{
 
 	## Inspects the parsed AST program. Default implementation traverses all classes.
 	Function is checkProgram(ProgramNode is program, [LintIssue] is issues){
-		:traverseProgram(program: program, issues: issues);
+		traverseProgram(program: program, issues: issues);
 	}
 
 	## Default AST program traversal.
 	Function is traverseProgram(ProgramNode is program, [LintIssue] is issues){
 		times(count: program:classes:length(), worker: local Function(Int is ci){
-			:checkClass(classDef: program:classes:get(index: ci), issues: issues);
+			checkClass(classDef: program:classes:get(index: ci), issues: issues);
 		});
 	}
 
 	## Inspects a class definition. Default implementation traverses all members.
 	Function is checkClass(ClassInfo is classDef, [LintIssue] is issues){
-		:traverseClass(classDef: classDef, issues: issues);
+		traverseClass(classDef: classDef, issues: issues);
 	}
 
 	## Default class member traversal.
@@ -97,11 +97,11 @@ Class is LintRule{
 			match(on: m:kind, when: [
 				MemberKind:METHOD: {
 					times(count: m:body:length(), worker: local Function(Int is si){
-						:checkStatement(stmt: m:body:get(index: si), issues: issues);
+						checkStatement(stmt: m:body:get(index: si), issues: issues);
 					});
 				},
 				MemberKind:CLASS: {
-					:checkClass(classDef: m:nestedClass, issues: issues);
+					checkClass(classDef: m:nestedClass, issues: issues);
 				},
 				else: {}
 			]);
@@ -110,7 +110,7 @@ Class is LintRule{
 
 	## Inspects a statement node. Default implementation traverses expressions.
 	Function is checkStatement(Statement is stmt, [LintIssue] is issues){
-		:traverseStatement(stmt: stmt, issues: issues);
+		traverseStatement(stmt: stmt, issues: issues);
 	}
 
 	## Default statement traversal.
@@ -118,27 +118,27 @@ Class is LintRule{
 		match(on: stmt, when: [
 			Statement:VarDecl: local Function([String] is modifiers, Type is varType, String is varName, Expression is initExpr, Boolean is hasInit){
 				if({ hasInit }, {
-					:checkExpression(expr: initExpr, issues: issues);
+					checkExpression(expr: initExpr, issues: issues);
 				});
 			},
 			Statement:Assign: local Function(Expression is assignTarget, Expression is assignValue){
-				:checkExpression(expr: assignTarget, issues: issues);
-				:checkExpression(expr: assignValue, issues: issues);
+				checkExpression(expr: assignTarget, issues: issues);
+				checkExpression(expr: assignValue, issues: issues);
 			},
 			Statement:Return: local Function(Expression is returnExpr, Boolean is hasReturnExpr){
 				if({ hasReturnExpr }, {
-					:checkExpression(expr: returnExpr, issues: issues);
+					checkExpression(expr: returnExpr, issues: issues);
 				});
 			},
 			Statement:ClassDecl: local Function(ClassInfo is nestedClass){
-				:checkClass(classDef: nestedClass, issues: issues);
+				checkClass(classDef: nestedClass, issues: issues);
 			},
 			Statement:Expr: local Function(Expression is exprStmt){
-				:checkExpression(expr: exprStmt, issues: issues);
+				checkExpression(expr: exprStmt, issues: issues);
 			},
 			Statement:Forward: local Function([NamedArg] is forwardArgs){
 				times(count: forwardArgs:length(), worker: local Function(Int is fi){
-					:checkExpression(expr: forwardArgs:get(index: fi):value, issues: issues);
+					checkExpression(expr: forwardArgs:get(index: fi):value, issues: issues);
 				});
 			}
 		]);
@@ -146,54 +146,54 @@ Class is LintRule{
 
 	## Inspects an expression node. Default implementation traverses child expressions.
 	Function is checkExpression(Expression is expr, [LintIssue] is issues){
-		:traverseExpression(expr: expr, issues: issues);
+		traverseExpression(expr: expr, issues: issues);
 	}
 
 	## Default expression traversal.
 	Function is traverseExpression(Expression is expr, [LintIssue] is issues){
 		match(on: expr, when: [
 			Expression:Call: local Function(CallData is cd){
-				:checkExpression(expr: cd:target, issues: issues);
+				checkExpression(expr: cd:target, issues: issues);
 				times(count: cd:args:length(), worker: local Function(Int is ai){
-					:checkExpression(expr: cd:args:get(index: ai):value, issues: issues);
+					checkExpression(expr: cd:args:get(index: ai):value, issues: issues);
 				});
 			},
 			Expression:Binary: local Function(String is op, Expression is leftExpr, Expression is rightExpr){
-				:checkExpression(expr: leftExpr, issues: issues);
-				:checkExpression(expr: rightExpr, issues: issues);
+				checkExpression(expr: leftExpr, issues: issues);
+				checkExpression(expr: rightExpr, issues: issues);
 			},
 			Expression:Unary: local Function(String is op, Expression is operand){
-				:checkExpression(expr: operand, issues: issues);
+				checkExpression(expr: operand, issues: issues);
 			},
 			Expression:ArrayLit: local Function([Expression] is items){
 				times(count: items:length(), worker: local Function(Int is ii){
-					:checkExpression(expr: items:get(index: ii), issues: issues);
+					checkExpression(expr: items:get(index: ii), issues: issues);
 				});
 			},
 			Expression:MapLit: local Function([Expression] is keys, [Expression] is values){
 				times(count: keys:length(), worker: local Function(Int is ki){
-					:checkExpression(expr: keys:get(index: ki), issues: issues);
+					checkExpression(expr: keys:get(index: ki), issues: issues);
 				});
 				times(count: values:length(), worker: local Function(Int is vi){
-					:checkExpression(expr: values:get(index: vi), issues: issues);
+					checkExpression(expr: values:get(index: vi), issues: issues);
 				});
 			},
 			Expression:Cast: local Function(Expression is target, String is targetType, [Expression] is args){
-				:checkExpression(expr: target, issues: issues);
+				checkExpression(expr: target, issues: issues);
 				times(count: args:length(), worker: local Function(Int is ai){
-					:checkExpression(expr: args:get(index: ai), issues: issues);
+					checkExpression(expr: args:get(index: ai), issues: issues);
 				});
 			},
 			Expression:FieldAccess: local Function(Expression is target, String is field){
-				:checkExpression(expr: target, issues: issues);
+				checkExpression(expr: target, issues: issues);
 			},
 			Expression:Index: local Function(Expression is target, Expression is index){
-				:checkExpression(expr: target, issues: issues);
-				:checkExpression(expr: index, issues: issues);
+				checkExpression(expr: target, issues: issues);
+				checkExpression(expr: index, issues: issues);
 			},
 			Expression:AnonFn: local Function(Type is returnType, [Parameter] is params, [Statement] is body){
 				times(count: body:length(), worker: local Function(Int is si){
-					:checkStatement(stmt: body:get(index: si), issues: issues);
+					checkStatement(stmt: body:get(index: si), issues: issues);
 				});
 			}
 		], default: {});

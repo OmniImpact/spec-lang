@@ -98,7 +98,7 @@ Class is Font{
 
 	local Function of Boolean is ensureGlyphCacheCapacity(){
 		if({ glyphCacheBytes > 16777216 }, {
-			:clearGlyphCache();
+			clearGlyphCache();
 		});
 		if({ glyphCacheCap == 0 }, {
 			local Int is initCap: 256;
@@ -129,7 +129,7 @@ Class is Font{
 				local Int is oldOff: i * 64;
 				local Int is k: Mem:loadI64(ptr: glyphCachePtr, byteOffset: oldOff);
 				if({ k != 0 }, {
-					local Int is slot: :glyphHashSlot(key: k, mask: newMask);
+					local Int is slot: glyphHashSlot(key: k, mask: newMask);
 					while({ Mem:loadI64(ptr: newPtr, byteOffset: slot * 64) != 0 }, {
 						slot: (slot + 1) & newMask;
 					});
@@ -153,10 +153,10 @@ Class is Font{
 	}
 
 	local Function of Int is lookupOrRasterizeGlyph(Int is fh, Int is cp, Int is pixelHeight, Int is phase){
-		if({ !:ensureGlyphCacheCapacity() }, { return -1; });
-		local Int is key: :glyphKey(fh: fh, cp: cp, pixelHeight: pixelHeight, phase: phase);
+		if({ !ensureGlyphCacheCapacity() }, { return -1; });
+		local Int is key: glyphKey(fh: fh, cp: cp, pixelHeight: pixelHeight, phase: phase);
 		local Int is mask: glyphCacheCap - 1;
-		local Int is slot: :glyphHashSlot(key: key, mask: mask);
+		local Int is slot: glyphHashSlot(key: key, mask: mask);
 		local Int is probes: 0;
 		while({ probes < glyphCacheCap }, {
 			local Int is off: slot * 64;
@@ -232,13 +232,13 @@ Class is Font{
 	}
 
 	local Function is bindCachedGpos(Int is fontHandle){
-		:hasGposTable: false;
+		hasGposTable: false;
 		if({ fontHandle <= 0 }, { return; });
 		local Int is i: 0;
 		while({ i < Font:cachedGposHandles:length() }, {
 			if({ Font:cachedGposHandles:get(index: i) == fontHandle }, {
-				:gposTable: Font:cachedGposTables:get(index: i);
-				:hasGposTable: true;
+				gposTable: Font:cachedGposTables:get(index: i);
+				hasGposTable: true;
 				return;
 			});
 			i: i + 1;
@@ -271,16 +271,16 @@ Class is Font{
 			default: ''
 		);
 		if({ bytes:length() == 0 }, { return false; });
-		if({ !:loadMemory(dataAddr: :cstrAddr(s: bytes), byteLen: bytes:length()) }, {
+		if({ !loadMemory(dataAddr: cstrAddr(s: bytes), byteLen: bytes:length()) }, {
 			return false;
 		});
 		local OpenTypeGpos is gpos: OpenTypeGpos();
 		if({ gpos:parse(fontBytes: bytes) }, {
-			:registerGpos(fontHandle: handle, gpos: gpos);
-			:gposTable: gpos;
-			:hasGposTable: true;
+			registerGpos(fontHandle: handle, gpos: gpos);
+			gposTable: gpos;
+			hasGposTable: true;
 		}, {
-			:hasGposTable: false;
+			hasGposTable: false;
 		});
 		return true;
 	}
@@ -294,7 +294,7 @@ Class is Font{
 			});
 			handle: cached;
 			ownsHandle: false;
-			:bindCachedGpos(fontHandle: cached);
+			bindCachedGpos(fontHandle: cached);
 			return true;
 		});
 		local Int is pathBuf: Mem:alloc(bytes: 512);
@@ -304,7 +304,7 @@ Class is Font{
 			resolved: Mem:strFromBytes(srcAddr: pathBuf, len: pathLen);
 		});
 		Mem:free(ptr: pathBuf);
-		if({ resolved != '' && :load(path: resolved) }, {
+		if({ resolved != '' && load(path: resolved) }, {
 			Font:cachedState:set(index: 0, item: handle);
 			ownsHandle: false;
 			return true;
@@ -319,7 +319,7 @@ Class is Font{
 		local Int is i: 0;
 		while({ i < fallbacksList:length() }, {
 			local String is p: fallbacksList:get(index: i);
-			if({ fileExists(path: p) && :load(path: p) }, {
+			if({ fileExists(path: p) && load(path: p) }, {
 				Font:cachedState:set(index: 0, item: handle);
 				ownsHandle: false;
 				return true;
@@ -331,7 +331,7 @@ Class is Font{
 
 	## Loads a styled variant (bold/italic) of the default sans-serif font, cached process-wide.
 	Function of Boolean is loadStyled(Boolean is bold: false, Boolean is italic: false){
-		if({ !bold && !italic }, { return :loadDefault(); });
+		if({ !bold && !italic }, { return loadDefault(); });
 		local Int is slot: if({ bold && italic }, { 4 }, { if({ bold }, { 2 }, { 3 }) });
 		local Int is cached: Font:cachedState:get(index: slot);
 		if({ cached > 0 }, {
@@ -340,7 +340,7 @@ Class is Font{
 			});
 			handle: cached;
 			ownsHandle: false;
-			:bindCachedGpos(fontHandle: cached);
+			bindCachedGpos(fontHandle: cached);
 			return true;
 		});
 		local Int is bFlag: if({ bold }, { 1 }, { 0 });
@@ -352,7 +352,7 @@ Class is Font{
 			resolved: Mem:strFromBytes(srcAddr: pathBuf, len: pathLen);
 		});
 		Mem:free(ptr: pathBuf);
-		if({ resolved != '' && :load(path: resolved) }, {
+		if({ resolved != '' && load(path: resolved) }, {
 			Font:cachedState:set(index: slot, item: handle);
 			ownsHandle: false;
 			return true;
@@ -381,7 +381,7 @@ Class is Font{
 		local Int is i: 0;
 		while({ i < candidates:length() }, {
 			local String is p: candidates:get(index: i);
-			if({ fileExists(path: p) && :load(path: p) }, {
+			if({ fileExists(path: p) && load(path: p) }, {
 				Font:cachedState:set(index: slot, item: handle);
 				ownsHandle: false;
 				return true;
@@ -401,7 +401,7 @@ Class is Font{
 			});
 			handle: cached;
 			ownsHandle: false;
-			:bindCachedGpos(fontHandle: cached);
+			bindCachedGpos(fontHandle: cached);
 			return true;
 		});
 		local Int is bFlag: if({ bold }, { 1 }, { 0 });
@@ -413,7 +413,7 @@ Class is Font{
 			resolved: Mem:strFromBytes(srcAddr: pathBuf, len: pathLen);
 		});
 		Mem:free(ptr: pathBuf);
-		if({ resolved != '' && :load(path: resolved) }, {
+		if({ resolved != '' && load(path: resolved) }, {
 			Font:cachedState:set(index: slot, item: handle);
 			ownsHandle: false;
 			return true;
@@ -450,7 +450,7 @@ Class is Font{
 		local Int is i: 0;
 		while({ i < candidates:length() }, {
 			local String is p: candidates:get(index: i);
-			if({ fileExists(path: p) && :load(path: p) }, {
+			if({ fileExists(path: p) && load(path: p) }, {
 				Font:cachedState:set(index: slot, item: handle);
 				ownsHandle: false;
 				return true;
@@ -518,12 +518,12 @@ Class is Font{
 			default: ''
 		);
 		if({ bytes:length() <= 0 }, { return -1; });
-		local Int is fh: base:sysinternal:Font:pal_font_init_memory(data_ptr: :cstrAddr(s: bytes), data_len: bytes:length());
+		local Int is fh: base:sysinternal:Font:pal_font_init_memory(data_ptr: cstrAddr(s: bytes), data_len: bytes:length());
 		if({ fh > 0 }, {
 			Font:cachedFallbackHandles:add(item: fh);
 			local OpenTypeGpos is fbGpos: OpenTypeGpos();
 			if({ fbGpos:parse(fontBytes: bytes) }, {
-				:registerGpos(fontHandle: fh, gpos: fbGpos);
+				registerGpos(fontHandle: fh, gpos: fbGpos);
 			});
 			return fh;
 		});
@@ -547,7 +547,7 @@ Class is Font{
 		]);
 		local Int is i: 0;
 		while({ i < paths:length() }, {
-			:loadFallbackPathLocked(p: paths:get(index: i));
+			loadFallbackPathLocked(p: paths:get(index: i));
 			i: i + 1;
 		});
 	}
@@ -570,7 +570,7 @@ Class is Font{
 			local Int is pathLen: base:sysinternal:Font:pal_font_find_path(mono: -1, bold: 128220, italic: 0, out_buf: pathBuf, out_cap: 512);
 			if({ pathLen > 0 }, {
 				local String is fbPath: Mem:strFromBytes(srcAddr: pathBuf, len: pathLen);
-				local Int is newFh: :loadFallbackPathLocked(p: fbPath);
+				local Int is newFh: loadFallbackPathLocked(p: fbPath);
 				if({ newFh > 0 }, {
 					found: newFh;
 				});
@@ -596,14 +596,14 @@ Class is Font{
 		if({ cp < 128 }, { return handle; });
 		if({ preferEmoji && !isFallbackFont }, {
 			Font:fallbackLock:lock();
-			local Int is eh: :ensureEmojiHandleLocked();
+			local Int is eh: ensureEmojiHandleLocked();
 			if({ eh > 0 && base:sysinternal:Font:pal_font_has_glyph(handle: eh, cp: cp) != 0 }, {
 				Font:fallbackLock:unlock();
 				return eh;
 			});
 			Font:fallbackLock:unlock();
 		});
-		if({ :hasGlyph(cp: cp) }, { return handle; });
+		if({ hasGlyph(cp: cp) }, { return handle; });
 		local Int is i: 0;
 		while({ i < fallbacks:length() }, {
 			local Font is fb: fallbacks:get(index: i);
@@ -614,7 +614,7 @@ Class is Font{
 		});
 		if({ isFallbackFont }, { return handle; });
 		Font:fallbackLock:lock();
-		:ensureFallbacksLocked();
+		ensureFallbacksLocked();
 		i: 0;
 		while({ i < Font:cachedFallbackHandles:length() }, {
 			local Int is fh: Font:cachedFallbackHandles:get(index: i);
@@ -640,7 +640,7 @@ Class is Font{
 				if({ pathLen > 0 }, {
 					local String is fbPath: Mem:strFromBytes(srcAddr: pathBuf, len: pathLen);
 					Mem:free(ptr: pathBuf);
-					local Int is newFh: :loadFallbackPathLocked(p: fbPath);
+					local Int is newFh: loadFallbackPathLocked(p: fbPath);
 					if({ newFh > 0 && base:sysinternal:Font:pal_font_has_glyph(handle: newFh, cp: cp) != 0 }, {
 						Font:fallbackLock:unlock();
 						return newFh;
@@ -656,13 +656,13 @@ Class is Font{
 	}
 
 	local Function of Int is resolveHandleFor(Int is cp){
-		return :resolveHandleForWithHint(cp: cp, preferEmoji: :isEmojiCandidate(cp: cp, hasVs16: false));
+		return resolveHandleForWithHint(cp: cp, preferEmoji: isEmojiCandidate(cp: cp, hasVs16: false));
 	}
 
 	local Function of Float is spaceAdvance(Int is pixelHeight, Float is baseScale, Float is tracking, Int is bufPtr: 0){
 		local Int is p: bufPtr;
 		if({ p == 0 }, {
-			:ensureMetricsBuf();
+			ensureMetricsBuf();
 			p: metricsAddr;
 		});
 		base:sysinternal:Font:pal_font_hmetrics(handle: handle, cp: 32, out_2_i32_ptr: p);
@@ -681,11 +681,11 @@ Class is Font{
 	Function is measurePrefixAdvances(String is text, Int is pixelHeight: 16, Int is outAdvI32Ptr: 0, Int is scratchPtr: 0, Float is spacing: -1.0){
 		if({ outAdvI32Ptr == 0 }, { return; });
 		Mem:storeI32(ptr: outAdvI32Ptr, byteOffset: 0, val: 0);
-		:cacheLock:lock();
+		cacheLock:lock();
 		if({ handle > 0 && pixelHeight > 0 && text != '' }, {
 			local Int is bufPtr: scratchPtr;
 			if({ bufPtr == 0 }, {
-				:ensureMetricsBuf();
+				ensureMetricsBuf();
 				bufPtr: metricsAddr;
 			});
 			local Float is baseScale: base:sysinternal:Font:pal_font_scale(handle: handle, pixel_height: pixelHeight);
@@ -698,23 +698,23 @@ Class is Font{
 			local Int is prevCp: 0;
 			local Int is prevH: 0;
 			while({ idx < len }, {
-				local Int is cp: :utf8CodeAt(text: text, idx: idx, len: len);
-				local Int is step: :utf8Step(text: text, idx: idx, len: len);
+				local Int is cp: utf8CodeAt(text: text, idx: idx, len: len);
+				local Int is step: utf8Step(text: text, idx: idx, len: len);
 				if({ cp == 9 }, {
 					if({ tabAdv < 0.0 }, {
-						tabAdv: :spaceAdvance(pixelHeight: pixelHeight, baseScale: baseScale, tracking: tracking, bufPtr: bufPtr) * 4.0;
+						tabAdv: spaceAdvance(pixelHeight: pixelHeight, baseScale: baseScale, tracking: tracking, bufPtr: bufPtr) * 4.0;
 					});
 					xpos: xpos + tabAdv;
 					prevCp: 0;
 					prevH: 0;
 				}, {
-					if({ cp >= 32 && !:isVariationSelector(cp: cp) }, {
+					if({ cp >= 32 && !isVariationSelector(cp: cp) }, {
 						local Int is nextOff: idx + step;
-						local Boolean is hasVs16: (nextOff < len) && (:utf8CodeAt(text: text, idx: nextOff, len: len) == 65039);
-						local Int is gh: :resolveHandleForWithHint(cp: cp, preferEmoji: :isEmojiCandidate(cp: cp, hasVs16: hasVs16));
+						local Boolean is hasVs16: (nextOff < len) && (utf8CodeAt(text: text, idx: nextOff, len: len) == 65039);
+						local Int is gh: resolveHandleForWithHint(cp: cp, preferEmoji: isEmojiCandidate(cp: cp, hasVs16: hasVs16));
 						local Float is gScale: if({ gh == handle }, { baseScale }, { base:sysinternal:Font:pal_font_scale(handle: gh, pixel_height: pixelHeight) });
 						if({ prevCp != 0 && prevH == gh }, {
-							local Int is kern: :kernAdvanceFor(fontHandle: gh, cp1: prevCp, cp2: cp);
+							local Int is kern: kernAdvanceFor(fontHandle: gh, cp1: prevCp, cp2: cp);
 							xpos: xpos + math:toFloat(value: kern) * gScale;
 						});
 						base:sysinternal:Font:pal_font_hmetrics(handle: gh, cp: cp, out_2_i32_ptr: bufPtr);
@@ -734,17 +734,17 @@ Class is Font{
 				idx: nextIdx;
 			});
 		});
-		:cacheLock:unlock();
+		cacheLock:unlock();
 	}
 
 	## Measures the horizontal pixel advance of UTF-8 [text] at [pixelHeight] using an explicit 8-byte [scratchPtr].
 	Function of Int is measureWidthWithScratch(String is text, Int is pixelHeight: 16, Int is scratchPtr: 0, Float is spacing: -1.0){
 		local Int is res: 0;
-		:cacheLock:lock();
+		cacheLock:lock();
 		if({ handle > 0 && pixelHeight > 0 && text != '' }, {
 			local Int is bufPtr: scratchPtr;
 			if({ bufPtr == 0 }, {
-				:ensureMetricsBuf();
+				ensureMetricsBuf();
 				bufPtr: metricsAddr;
 			});
 			local Float is baseScale: base:sysinternal:Font:pal_font_scale(handle: handle, pixel_height: pixelHeight);
@@ -757,22 +757,22 @@ Class is Font{
 			local Int is prevCp: 0;
 			local Int is prevH: 0;
 			while({ idx < len }, {
-				local Int is cp: :utf8CodeAt(text: text, idx: idx, len: len);
-				idx: idx + :utf8Step(text: text, idx: idx, len: len);
+				local Int is cp: utf8CodeAt(text: text, idx: idx, len: len);
+				idx: idx + utf8Step(text: text, idx: idx, len: len);
 				if({ cp == 9 }, {
 					if({ tabAdv < 0.0 }, {
-						tabAdv: :spaceAdvance(pixelHeight: pixelHeight, baseScale: baseScale, tracking: tracking, bufPtr: bufPtr) * 4.0;
+						tabAdv: spaceAdvance(pixelHeight: pixelHeight, baseScale: baseScale, tracking: tracking, bufPtr: bufPtr) * 4.0;
 					});
 					xpos: xpos + tabAdv;
 					prevCp: 0;
 					prevH: 0;
 				}, {
-					if({ cp >= 32 && !:isVariationSelector(cp: cp) }, {
-						local Boolean is hasVs16: (idx < len) && (:utf8CodeAt(text: text, idx: idx, len: len) == 65039);
-						local Int is gh: :resolveHandleForWithHint(cp: cp, preferEmoji: :isEmojiCandidate(cp: cp, hasVs16: hasVs16));
+					if({ cp >= 32 && !isVariationSelector(cp: cp) }, {
+						local Boolean is hasVs16: (idx < len) && (utf8CodeAt(text: text, idx: idx, len: len) == 65039);
+						local Int is gh: resolveHandleForWithHint(cp: cp, preferEmoji: isEmojiCandidate(cp: cp, hasVs16: hasVs16));
 						local Float is gScale: if({ gh == handle }, { baseScale }, { base:sysinternal:Font:pal_font_scale(handle: gh, pixel_height: pixelHeight) });
 						if({ prevCp != 0 && prevH == gh }, {
-							local Int is kern: :kernAdvanceFor(fontHandle: gh, cp1: prevCp, cp2: cp);
+							local Int is kern: kernAdvanceFor(fontHandle: gh, cp1: prevCp, cp2: cp);
 							xpos: xpos + math:toFloat(value: kern) * gScale;
 						});
 						base:sysinternal:Font:pal_font_hmetrics(handle: gh, cp: cp, out_2_i32_ptr: bufPtr);
@@ -785,22 +785,22 @@ Class is Font{
 			});
 			res: math:toInt(value: math:round(value: xpos));
 		});
-		:cacheLock:unlock();
+		cacheLock:unlock();
 		return res;
 	}
 
 	## Measures the horizontal pixel advance of UTF-8 [text] at [pixelHeight].
 	Function of Int is measureWidth(String is text, Int is pixelHeight: 16, Float is spacing: -1.0){
-		return :measureWidthWithScratch(text: text, pixelHeight: pixelHeight, scratchPtr: 0, spacing: spacing);
+		return measureWidthWithScratch(text: text, pixelHeight: pixelHeight, scratchPtr: 0, spacing: spacing);
 	}
 
 	## Measures the scaled vertical line height (`round((ascent - descent) * scale)`) for [pixelHeight].
 	Function of Int is measureHeight(Int is pixelHeight: 16){
 		if({ handle <= 0 || pixelHeight <= 0 }, { return pixelHeight; });
-		:cacheLock:lock();
+		cacheLock:lock();
 		local Int is res: pixelHeight;
 		if({ handle > 0 }, {
-			:ensureMetricsBuf();
+			ensureMetricsBuf();
 			local Float is scale: base:sysinternal:Font:pal_font_scale(handle: handle, pixel_height: pixelHeight);
 			base:sysinternal:Font:pal_font_vmetrics(handle: handle, out_3_i32_ptr: metricsAddr);
 			local Int is ascent: Mem:loadS32(ptr: metricsAddr, byteOffset: 0);
@@ -808,14 +808,14 @@ Class is Font{
 			local Int is h: math:toInt(value: math:round(value: math:toFloat(value: ascent - descent) * scale));
 			if({ h > 0 }, { res: h; });
 		});
-		:cacheLock:unlock();
+		cacheLock:unlock();
 		return res;
 	}
 
 	## Releases the underlying font handle (if owned), custom fallback fonts, glyph cache, and scratch buffers.
 	Function is close(){
-		:cacheLock:lock();
-		:clearGlyphCache();
+		cacheLock:lock();
+		clearGlyphCache();
 		local Array of Font is oldFallbacks: fallbacks;
 		fallbacks: Array();
 		fallbacksLoaded: false;
@@ -835,7 +835,7 @@ Class is Font{
 			scratchAddr: 0;
 			scratchCap: 0;
 		});
-		:cacheLock:unlock();
+		cacheLock:unlock();
 		local Int is i: 0;
 		while({ i < oldFallbacks:length() }, {
 			oldFallbacks:get(index: i):close();
@@ -845,7 +845,7 @@ Class is Font{
 
 	## Destroys native/backing storage owned by this instance.
 	Function is destroy(){
-		:close();
+		close();
 	}
 
 	## Alpha-blends UTF-8 [text] at ([x], [y]) into an ARGB8888 buffer at [pixelsAddr].
@@ -866,10 +866,10 @@ Class is Font{
 		Int is clipH: -1,
 		Boolean is tintColorEmoji: false
 	){
-		:cacheLock:lock();
-		:lastDrawAdvancePx: 0;
+		cacheLock:lock();
+		lastDrawAdvancePx: 0;
 		if({ handle <= 0 || pixelsAddr == 0 || bufW <= 0 || bufH <= 0 || pixelHeight <= 0 || text == '' }, {
-			:cacheLock:unlock();
+			cacheLock:unlock();
 			return false;
 		});
 		local Int is minX: if({ clipW >= 0 && clipX > 0 }, { clipX }, { 0 });
@@ -877,10 +877,10 @@ Class is Font{
 		local Int is minY: if({ clipH >= 0 && clipY > 0 }, { clipY }, { 0 });
 		local Int is maxY: if({ clipH >= 0 && clipY + clipH < bufH }, { clipY + clipH }, { bufH });
 		if({ minX >= maxX || minY >= maxY }, {
-			:cacheLock:unlock();
+			cacheLock:unlock();
 			return true;
 		});
-		:ensureMetricsBuf();
+		ensureMetricsBuf();
 		local Float is scale: base:sysinternal:Font:pal_font_scale(handle: handle, pixel_height: pixelHeight);
 		base:sysinternal:Font:pal_font_vmetrics(handle: handle, out_3_i32_ptr: metricsAddr);
 		local Int is ascent: Mem:loadS32(ptr: metricsAddr, byteOffset: 0);
@@ -908,8 +908,8 @@ Class is Font{
 		local Int is prevCp: 0;
 		local Int is prevH: 0;
 		while({ idx < len }, {
-			local Int is cp: :utf8CodeAt(text: text, idx: idx, len: len);
-			idx: idx + :utf8Step(text: text, idx: idx, len: len);
+			local Int is cp: utf8CodeAt(text: text, idx: idx, len: len);
+			idx: idx + utf8Step(text: text, idx: idx, len: len);
 			if({ cp == 10 }, {
 				xpos: math:toFloat(value: x);
 				baseline: baseline + lineStep;
@@ -918,18 +918,18 @@ Class is Font{
 			}, {
 				if({ cp == 9 }, {
 					if({ tabAdv < 0.0 }, {
-						tabAdv: :spaceAdvance(pixelHeight: pixelHeight, baseScale: scale, tracking: tracking) * 4.0;
+						tabAdv: spaceAdvance(pixelHeight: pixelHeight, baseScale: scale, tracking: tracking) * 4.0;
 					});
 					xpos: xpos + tabAdv;
 					prevCp: 0;
 					prevH: 0;
 				}, {
-					if({ cp >= 32 && !:isVariationSelector(cp: cp) }, {
-						local Boolean is hasVs16: (idx < len) && (:utf8CodeAt(text: text, idx: idx, len: len) == 65039);
-						local Int is gHandle: :resolveHandleForWithHint(cp: cp, preferEmoji: :isEmojiCandidate(cp: cp, hasVs16: hasVs16));
+					if({ cp >= 32 && !isVariationSelector(cp: cp) }, {
+						local Boolean is hasVs16: (idx < len) && (utf8CodeAt(text: text, idx: idx, len: len) == 65039);
+						local Int is gHandle: resolveHandleForWithHint(cp: cp, preferEmoji: isEmojiCandidate(cp: cp, hasVs16: hasVs16));
 						local Float is gScale: if({ gHandle == handle }, { scale }, { base:sysinternal:Font:pal_font_scale(handle: gHandle, pixel_height: pixelHeight) });
 						if({ prevCp != 0 && prevH == gHandle }, {
-							local Int is kern: :kernAdvanceFor(fontHandle: gHandle, cp1: prevCp, cp2: cp);
+							local Int is kern: kernAdvanceFor(fontHandle: gHandle, cp1: prevCp, cp2: cp);
 							xpos: xpos + math:toFloat(value: kern) * gScale;
 						});
 						local Int is basePx: math:toInt(value: math:floor(value: xpos));
@@ -938,7 +938,7 @@ Class is Font{
 						if({ phase < 0 }, { phase: 0; });
 						if({ phase > 3 }, { phase: 3; });
 
-						local Int is eOff: :lookupOrRasterizeGlyph(fh: gHandle, cp: cp, pixelHeight: pixelHeight, phase: phase);
+						local Int is eOff: lookupOrRasterizeGlyph(fh: gHandle, cp: cp, pixelHeight: pixelHeight, phase: phase);
 						local Int is adv: 0;
 						local Int is x0: 0;
 						local Int is y0: 0;
@@ -1047,8 +1047,8 @@ Class is Font{
 				});
 			});
 		});
-		:lastDrawAdvancePx: math:toInt(value: math:round(value: xpos - math:toFloat(value: x)));
-		:cacheLock:unlock();
+		lastDrawAdvancePx: math:toInt(value: math:round(value: xpos - math:toFloat(value: x)));
+		cacheLock:unlock();
 		return true;
 	}
 

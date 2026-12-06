@@ -45,7 +45,7 @@ Class of LintRule is InitShorthandRule{
 		local [LintFix] is fixes: [];
 		local Array of String is srcLines: source:lines();
 		local [String] is maskedLines: [];
-		local SourceMasker is masker: SourceMasker:init();
+		local SourceMasker is masker: SourceMasker();
 		times(count: srcLines:length(), worker: local Function(Int is i){
 			maskedLines:push(item: masker:maskLine(line: srcLines:get(index: i)));
 		});
@@ -71,33 +71,33 @@ Class of LintRule is InitShorthandRule{
 	}
 
 	replace Function is checkStatement(Statement is stmt, [LintIssue] is issues){
-		local Int is prevLine: :currentLine;
+		local Int is prevLine: currentLine;
 		if({ stmt:line > 0 }, {
-			:currentLine: stmt:line;
+			currentLine: stmt:line;
 		});
-		:traverseStatement(stmt: stmt, issues: issues);
-		:currentLine: prevLine;
+		traverseStatement(stmt: stmt, issues: issues);
+		currentLine: prevLine;
 	}
 
 	replace Function is checkClass(ClassInfo is classDef, [LintIssue] is issues){
-		local String is saved: :curClassName;
-		:curClassName: classDef:name;
+		local String is saved: curClassName;
+		curClassName: classDef:name;
 		while([Int is mi: 0], { mi < classDef:members:length() }, {
 			local Member is m: classDef:members:get(index: mi);
 			if({ m:kind == MemberKind:METHOD }, {
 				if({ m:name != 'init' }, {
 					while([Int is si: 0], { si < m:body:length() }, {
-						:checkStatement(stmt: m:body:get(index: si), issues: issues);
+						checkStatement(stmt: m:body:get(index: si), issues: issues);
 						si++;
 					});
 				});
 			});
 			if({ m:kind == MemberKind:CLASS }, {
-				:checkClass(classDef: m:nestedClass, issues: issues);
+				checkClass(classDef: m:nestedClass, issues: issues);
 			});
 			mi++;
 		});
-		:curClassName: saved;
+		curClassName: saved;
 	}
 
 	replace Function is checkExpression(Expression is expr, [LintIssue] is issues){
@@ -106,9 +106,9 @@ Class of LintRule is InitShorthandRule{
 				if({ cd:name == 'init' }, {
 					match(on: cd:target, when: [
 						Expression:Ident: local Function(String is tname){
-							if({ tname != ':' && tname != :curClassName }, {
-								local Int is issueLine: if({ expr:line > 0 }, { expr:line }, { :currentLine });
-								issues:push(item: LintIssue:init(
+							if({ tname != ':' && tname != curClassName }, {
+								local Int is issueLine: if({ expr:line > 0 }, { expr:line }, { currentLine });
+								issues:push(item: LintIssue(
 									line: issueLine,
 									isWarning: :isWarning(),
 									message: "Use constructor shorthand '" . tname . "(...)' instead of '" . tname . ":init(...)'."
@@ -119,6 +119,6 @@ Class of LintRule is InitShorthandRule{
 				});
 			}
 		], default: {});
-		:traverseExpression(expr: expr, issues: issues);
+		traverseExpression(expr: expr, issues: issues);
 	}
 }

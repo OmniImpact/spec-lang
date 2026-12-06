@@ -24,7 +24,7 @@ Class is FixApplier{
 		times(count: fixes:length(), worker: local Function(Int is fi){
 			local LintFix is fix: fixes:get(index: fi);
 			if({ fix:edits:length() == 0 }, { return; });
-			if({ :canAccept(existing: acceptedEdits, candidate: fix:edits) }, {
+			if({ canAccept(existing: acceptedEdits, candidate: fix:edits) }, {
 				times(count: fix:edits:length(), worker: local Function(Int is ei){
 					acceptedEdits:push(item: fix:edits:get(index: ei));
 				});
@@ -73,12 +73,12 @@ Class is FixApplier{
 			local Int is j: i + 1;
 			while({ j < cn }, {
 				local TextEdit is b: candidate:get(index: j);
-				if({ :spansOverlap(a: a, b: b) }, { return false; });
+				if({ spansOverlap(a: a, b: b) }, { return false; });
 				j++;
 			});
 			local Int is k: 0;
 			while({ k < existing:length() }, {
-				if({ :spansOverlap(a: a, b: existing:get(index: k)) }, { return false; });
+				if({ spansOverlap(a: a, b: existing:get(index: k)) }, { return false; });
 				k++;
 			});
 			i++;

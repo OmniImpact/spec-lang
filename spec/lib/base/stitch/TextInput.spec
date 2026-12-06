@@ -30,7 +30,7 @@ Class of TextInput is TextInput{
 		Boolean | BoolEmitter is visible: true
 	){
 		(
-			StitchBind:text(prop: text, onUpdate: local Function(String is v){ :setText(next: v); invalidate(); }),
+			StitchBind:text(prop: text, onUpdate: local Function(String is v){ setText(next: v); invalidate(); }),
 			StitchBind:text(prop: placeholder, onUpdate: local Function(String is v){ :placeholder: v; invalidate(); }),
 			StitchBind:text(prop: suffix, onUpdate: local Function(String is v){ :suffix: v; invalidate(); }),
 			StitchBind:bool(prop: clearable, onUpdate: local Function(Boolean is v){ :clearable: v; invalidate(); }),

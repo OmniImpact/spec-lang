@@ -22,7 +22,7 @@ Class of Fill is ColorFill{
 	){
 		:colorA: colorA;
 		:colorB: colorB;
-		:setMix(value: mix);
+		setMix(value: mix);
 	}
 
 	local Function of Float is clampMix(Float is value){
@@ -33,15 +33,15 @@ Class of Fill is ColorFill{
 
 	## Sets [mix] clamped to `0.0`..`100.0`.
 	Function is setMix(Float is value){
-		:mix: :clampMix(value: value);
+		mix: clampMix(value: value);
 	}
 
 	## Computes the mixed [Color] between [colorA] (`mix=0`) and [colorB] (`mix=100`).
 	Function of Color is resolvedColor(){
-		local Float is t: :clampMix(value: :mix) / 100.0;
-		if({ t <= 0.0 }, { return :colorA; });
-		if({ t >= 1.0 }, { return :colorB; });
-		return :colorA:mix(other: :colorB, t: t);
+		local Float is t: clampMix(value: mix) / 100.0;
+		if({ t <= 0.0 }, { return colorA; });
+		if({ t >= 1.0 }, { return colorB; });
+		return colorA:mix(other: colorB, t: t);
 	}
 
 	## Computes/returns name (`String`).
@@ -60,30 +60,30 @@ Class of Fill is ColorFill{
 
 	## Returns color prop for [key].
 	replace Function of Color is getColorProp(String is key){
-		if({ key == 'colorA' }, { return :colorA; });
-		if({ key == 'colorB' }, { return :colorB; });
+		if({ key == 'colorA' }, { return colorA; });
+		if({ key == 'colorB' }, { return colorB; });
 		return Color();
 	}
 
 	## Sets color prop using [key], [value].
 	replace Function is setColorProp(String is key, Color is value){
-		if({ key == 'colorA' }, { :colorA: value; });
-		if({ key == 'colorB' }, { :colorB: value; });
+		if({ key == 'colorA' }, { colorA: value; });
+		if({ key == 'colorB' }, { colorB: value; });
 	}
 
 	## Returns float prop for [key].
 	replace Function of Float is getFloatProp(String is key){
-		if({ key == 'mix' }, { return :mix; });
+		if({ key == 'mix' }, { return mix; });
 		return 0.0;
 	}
 
 	## Sets float prop using [key], [value].
 	replace Function is setFloatProp(String is key, Float is value){
-		if({ key == 'mix' }, { :setMix(value: value); });
+		if({ key == 'mix' }, { setMix(value: value); });
 	}
 
 	## Computes/returns to fill style (`FillStyle`).
 	replace Function of FillStyle is toFillStyle(){
-		return SolidFill(colorA: :resolvedColor());
+		return SolidFill(colorA: resolvedColor());
 	}
 }

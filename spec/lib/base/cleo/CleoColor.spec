@@ -45,27 +45,27 @@ Class is CleoColor{
 
 	## Returns `true` when is set.
 	Function of Boolean is isSet(){
-		return :kind != 0;
+		return kind != 0;
 	}
 
 	## Computes/returns fg seq (`String`).
 	Function of String is fgSeq(){
-		if({ :kind == 1 }, {
-			return Ansi:fg256(code: :code);
+		if({ kind == 1 }, {
+			return Ansi:fg256(code: code);
 		});
-		if({ :kind == 2 }, {
-			return Ansi:fgRgb(r: :r, g: :g, b: :b);
+		if({ kind == 2 }, {
+			return Ansi:fgRgb(r: r, g: g, b: b);
 		});
 		return '';
 	}
 
 	## Computes/returns bg seq (`String`).
 	Function of String is bgSeq(){
-		if({ :kind == 1 }, {
-			return Ansi:bg256(code: :code);
+		if({ kind == 1 }, {
+			return Ansi:bg256(code: code);
 		});
-		if({ :kind == 2 }, {
-			return Ansi:bgRgb(r: :r, g: :g, b: :b);
+		if({ kind == 2 }, {
+			return Ansi:bgRgb(r: r, g: g, b: b);
 		});
 		return '';
 	}

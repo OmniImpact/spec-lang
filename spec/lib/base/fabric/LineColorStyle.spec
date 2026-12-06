@@ -14,10 +14,10 @@ Class is LineColorStyle{
 	## Initializes a new [LineColorStyle] instance with [color].
 	replace Function is init(Color is color: Color(r: 0, g: 0, b: 0, a: 0), Boolean is hasColor: false){
 		if({ hasColor || color:alpha() > 0 }, {
-			:lineColor: color;
+			lineColor: color;
 			:hasColor: true;
 		}, {
-			:lineColor: Color(r: 120, g: 130, b: 150);
+			lineColor: Color(r: 120, g: 130, b: 150);
 			:hasColor: false;
 		});
 	}

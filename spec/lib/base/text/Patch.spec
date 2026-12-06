@@ -82,8 +82,8 @@ Class is Patch{
 			return Patch(oldPath: oldPath, newPath: newPath, hunks: []);
 		});
 
-		local [String] is aLines: :splitLines(text: original);
-		local [String] is bLines: :splitLines(text: updated);
+		local [String] is aLines: splitLines(text: original);
+		local [String] is bLines: splitLines(text: updated);
 		local Int is aLen: aLines:length();
 		local Int is bLen: bLines:length();
 
@@ -117,7 +117,7 @@ Class is Patch{
 
 		local Int is midA: aLen - prefixLen - suffixLen;
 		local Int is midB: bLen - prefixLen - suffixLen;
-		:appendMiddleOps(
+		appendMiddleOps(
 			aLines: aLines,
 			bLines: bLines,
 			aStart: prefixLen,
@@ -139,7 +139,7 @@ Class is Patch{
 			opNewIdx:push(item: bi);
 		});
 
-		local [PatchHunk] is outHunks: :groupHunks(
+		local [PatchHunk] is outHunks: groupHunks(
 			opKind: opKind,
 			opText: opText,
 			opOldIdx: opOldIdx,
@@ -354,7 +354,7 @@ Class is Patch{
 				local [PatchHunk] is fileHunks: [];
 				while({ i < n && lines:get(index: i):startsWith(prefix: '@@ ') }, {
 					local String is hdr: lines:get(index: i);
-					local PatchHunk is hunk: :parseHunkHeader(header: hdr);
+					local PatchHunk is hunk: parseHunkHeader(header: hdr);
 					if({ hunk:oldStart < 0 }, {
 						return Result:Err(error: SpecError(
 							kind: 'patch-parse',
@@ -406,8 +406,8 @@ Class is Patch{
 		});
 		local String is oldSpec: header:substring(start: minusIdx + 1, end: plusIdx):trim();
 		local String is newSpec: header:substring(start: plusIdx + 1, end: endAt):trim();
-		local [Int] is oldPair: :parseRangeSpec(spec: oldSpec);
-		local [Int] is newPair: :parseRangeSpec(spec: newSpec);
+		local [Int] is oldPair: parseRangeSpec(spec: oldSpec);
+		local [Int] is newPair: parseRangeSpec(spec: newSpec);
 		return PatchHunk(
 			oldStart: oldPair:get(index: 0),
 			oldCount: oldPair:get(index: 1),
@@ -433,7 +433,7 @@ Class is Patch{
 			return Result:Ok(value: original);
 		});
 		local Boolean is hadTrailingNl: original:endsWith(suffix: "\n");
-		local [String] is src: :splitLines(text: original);
+		local [String] is src: splitLines(text: original);
 		local [String] is out: [];
 		local Int is cursor: 0;
 

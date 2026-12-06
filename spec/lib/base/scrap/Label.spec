@@ -39,56 +39,56 @@ Class of Node is Label{
 		:useTextStyle: useTextStyle;
 		:wrap: wrap;
 		:maxWidthPt: maxWidthPt;
-		:pointerTransparent: true;
+		pointerTransparent: true;
 	}
 
 	## Sets text using [next].
 	Function is setText(String is next){
-		if({ :text != next }, {
-			:text: next;
-			:markLayoutDirty();
+		if({ text != next }, {
+			text: next;
+			markLayoutDirty();
 		});
 	}
 
 	local Function of Int is pixelHeight(){
-		if({ :useTextStyle }, {
-			local TextStyleSpec is sp: :activeTheme:textStyles:forStyle(style: :style);
-			return sp:resolvedPx(sizes: :activeTheme:sizes, windowScale: :activeScale:factor);
+		if({ useTextStyle }, {
+			local TextStyleSpec is sp: activeTheme:textStyles:forStyle(style: style);
+			return sp:resolvedPx(sizes: activeTheme:sizes, windowScale: activeScale:factor);
 		});
-		local Int is ph: :px(pt: :activeTheme:sizes:baseTextPt * :activeTheme:sizes:uiScaleFactor * :sizeMultiplier);
+		local Int is ph: px(pt: activeTheme:sizes:baseTextPt * activeTheme:sizes:uiScaleFactor * sizeMultiplier);
 		return if({ ph < 8 }, { 8 }, { ph });
 	}
 
 	local Function of Boolean is effectiveBold(){
-		if({ :useTextStyle }, { return :activeTheme:textStyles:forStyle(style: :style):bold; });
-		return :bold;
+		if({ useTextStyle }, { return activeTheme:textStyles:forStyle(style: style):bold; });
+		return bold;
 	}
 
 	local Function of Boolean is effectiveItalic(){
-		if({ :useTextStyle }, { return :activeTheme:textStyles:forStyle(style: :style):italic; });
+		if({ useTextStyle }, { return activeTheme:textStyles:forStyle(style: style):italic; });
 		return false;
 	}
 
 	local Function of Boolean is effectiveMono(){
-		if({ :useTextStyle }, { return :activeTheme:textStyles:forStyle(style: :style):mono; });
+		if({ useTextStyle }, { return activeTheme:textStyles:forStyle(style: style):mono; });
 		return false;
 	}
 
 	local Function of Boolean is effectiveMuted(){
-		return :muted;
+		return muted;
 	}
 
 	local Function of Int is wrapCapPx(){
-		if({ :maxWidthPt <= 0.0 }, { return 0; });
-		return :px(pt: :maxWidthPt * :activeTheme:sizes:uiScaleFactor);
+		if({ maxWidthPt <= 0.0 }, { return 0; });
+		return px(pt: maxWidthPt * activeTheme:sizes:uiScaleFactor);
 	}
 
 	local Function of Array of String is wrapLines(Int is maxPx, Int is ph){
 		local Array of String is lines: Array();
-		if({ :text == '' }, { return lines; });
+		if({ text == '' }, { return lines; });
 		local String is lf: String:fromCodePoint(code: 10);
 		local String is crlf: String:fromCodePoint(code: 13) . lf;
-		local Array of String is paras: :text:sReplaceAll(search: crlf, replacement: lf):split(delimiter: lf);
+		local Array of String is paras: text:sReplaceAll(search: crlf, replacement: lf):split(delimiter: lf);
 		if({ maxPx <= 0 }, {
 			local Int is pi: 0;
 			while({ pi < paras:length() }, {
@@ -97,9 +97,9 @@ Class of Node is Label{
 			});
 			return lines;
 		});
-		local Boolean is b: :effectiveBold();
-		local Boolean is it: :effectiveItalic();
-		local Boolean is mo: :effectiveMono();
+		local Boolean is b: effectiveBold();
+		local Boolean is it: effectiveItalic();
+		local Boolean is mo: effectiveMono();
 		local Int is pi: 0;
 		while({ pi < paras:length() }, {
 			local String is para: paras:get(index: pi);
@@ -129,65 +129,65 @@ Class of Node is Label{
 			});
 			pi: pi + 1;
 		});
-		if({ lines:length() == 0 }, { lines:add(item: :text); });
+		if({ lines:length() == 0 }, { lines:add(item: text); });
 		return lines;
 	}
 
 	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
-		local Int is ph: :pixelHeight();
+		local Int is ph: pixelHeight();
 		local Int is lineH: DrawContext:measureHeight(pixelHeight: ph);
-		if({ :wrap || :maxWidthPt > 0.0 }, {
-			local Int is capW: :wrapCapPx();
+		if({ wrap || maxWidthPt > 0.0 }, {
+			local Int is capW: wrapCapPx();
 			local Int is availW: capW;
 			if({ c:isBoundedW() && (availW <= 0 || c:maxW < availW) }, {
 				availW: c:maxW;
 			});
-			local Array of String is lines: :wrapLines(maxPx: availW, ph: ph);
+			local Array of String is lines: wrapLines(maxPx: availW, ph: ph);
 			local Int is maxW: 0;
 			local Int is i: 0;
 			while({ i < lines:length() }, {
-				local Int is lw: DrawContext:measureWidth(text: lines:get(index: i), pixelHeight: ph, bold: :effectiveBold(), italic: :effectiveItalic(), mono: :effectiveMono());
+				local Int is lw: DrawContext:measureWidth(text: lines:get(index: i), pixelHeight: ph, bold: effectiveBold(), italic: effectiveItalic(), mono: effectiveMono());
 				if({ lw > maxW }, { maxW: lw; });
 				i: i + 1;
 			});
 			local Int is totalH: lineH * lines:length();
 			return Size(width: c:clampW(w: maxW), height: c:clampH(h: totalH));
 		});
-		local Int is w: DrawContext:measureWidth(text: :text, pixelHeight: ph, bold: :effectiveBold(), italic: :effectiveItalic(), mono: :effectiveMono());
+		local Int is w: DrawContext:measureWidth(text: text, pixelHeight: ph, bold: effectiveBold(), italic: effectiveItalic(), mono: effectiveMono());
 		return Size(width: c:clampW(w: w), height: c:clampH(h: lineH));
 	}
 
 	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
-		if({ :text == '' }, { return; });
-		if({ :useTextStyle && !:muted }, {
-			:activeTheme:textStyles:forStyle(style: :style):draw(
+		if({ text == '' }, { return; });
+		if({ useTextStyle && !muted }, {
+			activeTheme:textStyles:forStyle(style: style):draw(
 				ctx: ctx, x: :bounds:x, y: :bounds:y, text: :text,
 				sizes: :activeTheme:sizes, windowScale: :activeScale:factor,
 				foreground: :activeTheme:foreground
 			);
 			return;
 		});
-		local Int is ph: :pixelHeight();
-		local Int is fgArgb: if({ :effectiveMuted() }, {
-			:activeTheme:foreground:edge:color:toArgb()
+		local Int is ph: pixelHeight();
+		local Int is fgArgb: if({ effectiveMuted() }, {
+			activeTheme:foreground:edge:color:toArgb()
 		}, {
-			:activeTheme:foreground:background:fill:baseColorA():toArgb()
+			activeTheme:foreground:background:fill:baseColorA():toArgb()
 		});
-		if({ :wrap || :maxWidthPt > 0.0 }, {
-			local Int is capW: :wrapCapPx();
-			local Int is availW: :bounds:width;
+		if({ wrap || maxWidthPt > 0.0 }, {
+			local Int is capW: wrapCapPx();
+			local Int is availW: bounds:width;
 			if({ capW > 0 && (availW <= 0 || capW < availW) }, { availW: capW; });
-			local Array of String is lines: :wrapLines(maxPx: availW, ph: ph);
+			local Array of String is lines: wrapLines(maxPx: availW, ph: ph);
 			local Int is lineH: DrawContext:measureHeight(pixelHeight: ph);
 			local Int is i: 0;
 			while({ i < lines:length() }, {
-				ctx:drawText(x: :bounds:x, y: :bounds:y + i * lineH, text: lines:get(index: i), color: fgArgb, pixelHeight: ph, bold: :effectiveBold(), italic: :effectiveItalic(), mono: :effectiveMono());
+				ctx:drawText(x: bounds:x, y: bounds:y + i * lineH, text: lines:get(index: i), color: fgArgb, pixelHeight: ph, bold: effectiveBold(), italic: effectiveItalic(), mono: effectiveMono());
 				i: i + 1;
 			});
 			return;
 		});
-		ctx:drawText(x: :bounds:x, y: :bounds:y, text: :text, color: fgArgb, pixelHeight: ph, bold: :effectiveBold(), italic: :effectiveItalic(), mono: :effectiveMono());
+		ctx:drawText(x: bounds:x, y: bounds:y, text: text, color: fgArgb, pixelHeight: ph, bold: effectiveBold(), italic: effectiveItalic(), mono: effectiveMono());
 	}
 }

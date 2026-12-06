@@ -82,7 +82,7 @@ Class of FillStyle, FillStyleBase is NoiseFill{
 
 	## Computes/returns apply effects (`Color`) from [c].
 	replace Function of Color is applyEffects(Color is c){
-		return :applyColorEffects(c: c, effTintDeg: tintShiftDeg, effSat: saturationShift, effBri: brightness);
+		return applyColorEffects(c: c, effTintDeg: tintShiftDeg, effSat: saturationShift, effBri: brightness);
 	}
 
 	## Maps normalized scale control [norm] in [0, 1] to Diamond-Square tile size in pixels (32..1024).
@@ -93,7 +93,7 @@ Class of FillStyle, FillStyleBase is NoiseFill{
 
 	## Deterministic signed random value in [-1, 1] for Diamond-Square step.
 	local Function of Float is dsRand(Int is x, Int is y, Int is salt){
-		local Int is h: ((x * 374761393 + y * 668265263 + (salt + :seed * 131) * 1442695041) ^ 1274126177) & 2147483647;
+		local Int is h: ((x * 374761393 + y * 668265263 + (salt + seed * 131) * 1442695041) ^ 1274126177) & 2147483647;
 		h: ((h ^ (h >> 13)) * 1274126177) & 2147483647;
 		h: (h ^ (h >> 16)) & 2147483647;
 		return (((h & 65535) as Float) / 32767.5) - 1.0;
@@ -128,7 +128,7 @@ Class of FillStyle, FillStyleBase is NoiseFill{
 					local Float is avg: (c00 + c10 + c01 + c11) * 0.25;
 					local Int is mx: x + half;
 					local Int is my: y + half;
-					Mem:storeF64(ptr: buf, byteOffset: (my * n + mx) * 8, val: avg + :dsRand(x: mx, y: my, salt: step) * amp);
+					Mem:storeF64(ptr: buf, byteOffset: (my * n + mx) * 8, val: avg + dsRand(x: mx, y: my, salt: step) * amp);
 					x: x + step;
 				});
 				y: y + step;
@@ -149,7 +149,7 @@ Class of FillStyle, FillStyleBase is NoiseFill{
 					local Float is u: Mem:loadF64(ptr: buf, byteOffset: (ym * n + x) * 8);
 					local Float is d: Mem:loadF64(ptr: buf, byteOffset: (yp * n + x) * 8);
 					local Float is avg: (l + rVal + u + d) * 0.25;
-					Mem:storeF64(ptr: buf, byteOffset: (y * n + x) * 8, val: avg + :dsRand(x: x, y: y, salt: step + 7) * amp);
+					Mem:storeF64(ptr: buf, byteOffset: (y * n + x) * 8, val: avg + dsRand(x: x, y: y, salt: step + 7) * amp);
 					x: x + step;
 				});
 				y: y + half;
@@ -187,8 +187,8 @@ Class of FillStyle, FillStyleBase is NoiseFill{
 	}
 
 	local Function of Float is sampleTile(Int is buf, Float is tx, Float is ty){
-		local Int is ix0: :floorToInt(v: tx);
-		local Int is iy0: :floorToInt(v: ty);
+		local Int is ix0: floorToInt(v: tx);
+		local Int is iy0: floorToInt(v: ty);
 		local Int is x0: ix0 & 127;
 		local Int is y0: iy0 & 127;
 		local Float is v00: Mem:loadF64(ptr: buf, byteOffset: ((y0 << 7) | x0) * 8);
@@ -215,7 +215,7 @@ Class of FillStyle, FillStyleBase is NoiseFill{
 		if({ hueAmt > 0.001 }, {
 			base: base:saturate(amount: hueAmt * 0.35);
 		});
-		return :applyColorEffects(
+		return applyColorEffects(
 			c: base,
 			effTintDeg: tintShiftDeg + nVar * hueAmt * 120.0,
 			effSat: saturationShift,
@@ -225,12 +225,12 @@ Class of FillStyle, FillStyleBase is NoiseFill{
 
 	## Computes/returns sample at (`Color`) from [u], [v].
 	replace Function of Color is sampleAt(Float is u, Float is v){
-		return :sampleAtPx(lx: (Color:clamp01(v: u) * 256.0) as Int, ly: (Color:clamp01(v: v) * 256.0) as Int, w: 256, h: 256);
+		return sampleAtPx(lx: (Color:clamp01(v: u) * 256.0) as Int, ly: (Color:clamp01(v: v) * 256.0) as Int, w: 256, h: 256);
 	}
 
 	## Computes/returns sample at px (`Color`) from [lx], [ly], [w], [h].
 	replace Function of Color is sampleAtPx(Int is lx, Int is ly, Int is w, Int is h){
-		local Int is buf: :buildDiamondSquareTile();
+		local Int is buf: buildDiamondSquareTile();
 		local Float is txScale: 128.0 / (:tileSizePx(norm: tileWidth) as Float);
 		local Float is tyScale: 128.0 / (:tileSizePx(norm: tileHeight) as Float);
 		local Float is lxf: lx as Float;
@@ -244,9 +244,9 @@ Class of FillStyle, FillStyleBase is NoiseFill{
 			rx: lxf * ca - lyf * sa;
 			ry: lxf * sa + lyf * ca;
 		});
-		local Float is t: :sampleTile(buf: buf, tx: rx * txScale, ty: ry * tyScale);
+		local Float is t: sampleTile(buf: buf, tx: rx * txScale, ty: ry * tyScale);
 		Mem:free(ptr: buf);
-		return :evalCragColor(t: t);
+		return evalCragColor(t: t);
 	}
 
 	## Computes/returns with effects (`FillStyle`) from [brightness], [tintShiftDeg], [saturationShift].
@@ -269,10 +269,10 @@ Class of FillStyle, FillStyleBase is NoiseFill{
 
 	## Computes/returns to json map (`Map of String to Any`).
 	replace Function of Map of String to Any is toJsonMap(){
-		local Map of String to Any is m: Map:init();
+		local Map of String to Any is m: Map();
 		m:set(key: 'mode', value: 'noise');
-		m:set(key: 'colorA', value: :colorToJsonMap(c: colorA));
-		m:set(key: 'colorB', value: :colorToJsonMap(c: colorB));
+		m:set(key: 'colorA', value: colorToJsonMap(c: colorA));
+		m:set(key: 'colorB', value: colorToJsonMap(c: colorB));
 		m:set(key: 'tileWidth', value: JsonNumber(rawText: tileWidth as String, isFloating: true));
 		m:set(key: 'tileHeight', value: JsonNumber(rawText: tileHeight as String, isFloating: true));
 		m:set(key: 'angleDeg', value: JsonNumber(rawText: angleDeg as String, isFloating: true));
@@ -294,7 +294,7 @@ Class of FillStyle, FillStyleBase is NoiseFill{
 		Int is cX0, Int is cY0, Int is cX1, Int is cY1,
 		Int is r
 	){
-		local Int is buf: :buildDiamondSquareTile();
+		local Int is buf: buildDiamondSquareTile();
 		local Float is halfW: (w as Float) * 0.5;
 		local Float is halfH: (h as Float) * 0.5;
 		local Float is cx: (x as Float) + halfW;
@@ -324,19 +324,19 @@ Class of FillStyle, FillStyleBase is NoiseFill{
 			while({ px < cX1 }, {
 				local Float is cov: 1.0;
 				if({ r > 0 }, {
-					local Float is sd: :roundBoxSd(px: (px as Float) + 0.5, py: (py as Float) + 0.5, cx: cx, cy: cy, halfW: halfW, halfH: halfH, r: rf);
+					local Float is sd: roundBoxSd(px: (px as Float) + 0.5, py: (py as Float) + 0.5, cx: cx, cy: cy, halfW: halfW, halfH: halfH, r: rf);
 					cov: Math:clamp01(val: 0.5 - sd);
 				});
 				if({ cov > 0.0 }, {
 					local Float is lxf: (px - x) as Float;
 					local Float is rx: if({ angleDeg == 0.0 }, { lxf }, { lxf * ux + lyf * uy });
 					local Float is ry: if({ angleDeg == 0.0 }, { lyf }, { (0.0 - lxf) * uy + lyf * ux });
-					local Float is t: :sampleTile(buf: buf, tx: rx * txScale, ty: ry * tyScale);
+					local Float is t: sampleTile(buf: buf, tx: rx * txScale, ty: ry * tyScale);
 					if({ fastFx }, {
 						local Float is nVar: (t - 0.5) * 2.0;
 						local Float is effBri: brightness + nVar * briAmt * 0.28;
 						if({ hueAmt <= 0.001 }, {
-							:blendFastFxPixel(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, aR: aR, aG: aG, aB: aB, aA: aA, bR: bR, bG: bG, bB: bB, bA: bA, bri: effBri, t: t, cov: cov);
+							blendFastFxPixel(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, aR: aR, aG: aG, aB: aB, aA: aA, bR: bR, bG: bG, bB: bB, bA: bA, bri: effBri, t: t, cov: cov);
 						}, {
 							local Float is rr: (aR as Float) + ((bR - aR) as Float) * t;
 							local Float is gg: (aG as Float) + ((bG - aG) as Float) * t;
@@ -379,12 +379,12 @@ Class of FillStyle, FillStyleBase is NoiseFill{
 							if({ ig < 0 }, { ig: 0; }); if({ ig > 255 }, { ig: 255; });
 							if({ ib < 0 }, { ib: 0; }); if({ ib > 255 }, { ib: 255; });
 							if({ ia < 0 }, { ia: 0; }); if({ ia > 255 }, { ia: 255; });
-							:blendDirect(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: ir, srcG: ig, srcB: ib, srcA: ia);
+							blendDirect(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: ir, srcG: ig, srcB: ib, srcA: ia);
 						});
 					}, {
-						local Color is c: :evalCragColor(t: t);
+						local Color is c: evalCragColor(t: t);
 						local Int is ab: (((c:alpha() as Float) * cov) + 0.5) as Int;
-						:blendDirect(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: c:red(), srcG: c:green(), srcB: c:blue(), srcA: ab);
+						blendDirect(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: c:red(), srcG: c:green(), srcB: c:blue(), srcA: ab);
 					});
 				});
 				px: px + 1;

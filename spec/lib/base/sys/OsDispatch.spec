@@ -29,27 +29,27 @@ Class is OsDispatch{
 	## Computes/returns for os (`String`) from [os].
 	Function of String is forOs(String is os){
 		return if({ os == 'windows' }, {
-			:windows()
+			windows()
 		}, {
-			if({ os == 'macos' }, { :macos() }, { :linux() })
+			if({ os == 'macos' }, { macos() }, { linux() })
 		});
 	}
 
 	## Computes/returns value (`String`).
 	Function of String is value(){
-		return :forOs(os: Process:osName());
+		return forOs(os: Process:osName());
 	}
 
 	## Returns os block for [separatePosix].
 	Function of String is getOsBlock(Boolean is separatePosix: false){
-		local String is win: :windows();
-		local String is lin: :linux();
+		local String is win: windows();
+		local String is lin: linux();
 		if({ !separatePosix }, {
 			if({ lin == '' }, { return "#if defined(_WIN32)\n{{win}}\n#endif"; });
 			if({ win == '' }, { return "#if !defined(_WIN32)\n{{lin}}\n#endif"; });
 			return "#if defined(_WIN32)\n{{win}}\n#else\n{{lin}}\n#endif";
 		});
-		local String is mac: :macos();
+		local String is mac: macos();
 		return "#if defined(_WIN32)\n{{win}}\n#elif defined(__APPLE__) && defined(__MACH__)\n{{mac}}\n#elif defined(__linux__)\n{{lin}}\n#endif";
 	}
 }

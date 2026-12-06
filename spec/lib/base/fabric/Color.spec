@@ -17,7 +17,7 @@ Class is Color{
 		local Int is cr: Color:clampByte(v: r);
 		local Int is cg: Color:clampByte(v: g);
 		local Int is cb: Color:clampByte(v: b);
-		:argb: (ca << 24) | (cr << 16) | (cg << 8) | cb;
+		argb: (ca << 24) | (cr << 16) | (cg << 8) | cb;
 	}
 
 	## Computes/returns clamp byte (`Int`) from [v].
@@ -68,7 +68,7 @@ Class is Color{
 	## Computes/returns with alpha (`Color`) from [a].
 	Function of Color is withAlpha(Float is a){
 		local Int is ab: ((Color:clamp01(v: a) * 255.0) + 0.5) as Int;
-		return :withAlphaByte(a: ab);
+		return withAlphaByte(a: ab);
 	}
 
 	## Computes/returns luminance (`Float`).
@@ -81,7 +81,7 @@ Class is Color{
 
 	## Returns `true` when is light.
 	Function of Boolean is isLight(){
-		return :luminance() >= 0.5;
+		return luminance() >= 0.5;
 	}
 
 	## Computes/returns mix (`Color`) from [other], [t].
@@ -97,18 +97,18 @@ Class is Color{
 
 	## Computes/returns tint (`Color`) from [target], [amount].
 	Function of Color is tint(Color is target, Float is amount){
-		local Color is blended: :mix(other: target, t: amount);
-		return blended:withAlphaByte(a: :alpha());
+		local Color is blended: mix(other: target, t: amount);
+		return blended:withAlphaByte(a: alpha());
 	}
 
 	## Computes/returns lighten (`Color`) from [amount].
 	Function of Color is lighten(Float is amount){
-		return :tint(target: Color(r: 255, g: 255, b: 255, a: :alpha()), amount: amount);
+		return tint(target: Color(r: 255, g: 255, b: 255, a: alpha()), amount: amount);
 	}
 
 	## Computes/returns darken (`Color`) from [amount].
 	Function of Color is darken(Float is amount){
-		return :tint(target: Color(r: 0, g: 0, b: 0, a: :alpha()), amount: amount);
+		return tint(target: Color(r: 0, g: 0, b: 0, a: alpha()), amount: amount);
 	}
 
 	## Computes/returns rotate hue (`Color`) from [degrees].
@@ -124,7 +124,7 @@ Class is Color{
 			return Color:fromArgb(argb: argb);
 		});
 		local Float is s: if({ l > 0.5 }, { d / (2.0 - maxC - minC) }, { d / (maxC + minC) });
-		local Float is h: (:hueDeg() / 360.0) + (degrees / 360.0);
+		local Float is h: (hueDeg() / 360.0) + (degrees / 360.0);
 		while({ h < 0.0 }, { h: h + 1.0; });
 		while({ h >= 1.0 }, { h: h - 1.0; });
 
@@ -133,24 +133,24 @@ Class is Color{
 		local Int is nr: ((Color:hslChan(p: p, q: q, tRaw: h + (1.0 / 3.0)) * 255.0) + 0.5) as Int;
 		local Int is ng: ((Color:hslChan(p: p, q: q, tRaw: h) * 255.0) + 0.5) as Int;
 		local Int is nb: ((Color:hslChan(p: p, q: q, tRaw: h - (1.0 / 3.0)) * 255.0) + 0.5) as Int;
-		return Color(r: nr, g: ng, b: nb, a: :alpha());
+		return Color(r: nr, g: ng, b: nb, a: alpha());
 	}
 
 	## Computes/returns saturate (`Color`) from [amount].
 	Function of Color is saturate(Float is amount){
-		local Int is avg: (:red() + :green() + :blue()) / 3;
+		local Int is avg: (red() + green() + blue()) / 3;
 		if({ amount < 0.0 }, {
 			local Float is k: Color:clamp01(v: 0.0 - amount);
-			local Int is r: Color:clampByte(v: :red() + ((((avg - :red()) as Float) * k) + 0.5) as Int);
-			local Int is g: Color:clampByte(v: :green() + ((((avg - :green()) as Float) * k) + 0.5) as Int);
-			local Int is b: Color:clampByte(v: :blue() + ((((avg - :blue()) as Float) * k) + 0.5) as Int);
-			return Color(r: r, g: g, b: b, a: :alpha());
+			local Int is r: Color:clampByte(v: red() + ((((avg - red()) as Float) * k) + 0.5) as Int);
+			local Int is g: Color:clampByte(v: green() + ((((avg - green()) as Float) * k) + 0.5) as Int);
+			local Int is b: Color:clampByte(v: blue() + ((((avg - blue()) as Float) * k) + 0.5) as Int);
+			return Color(r: r, g: g, b: b, a: alpha());
 		});
 		local Float is k: Color:clamp01(v: amount) * 2.0;
-		local Int is r: Color:clampByte(v: :red() + ((((:red() - avg) as Float) * k) + 0.5) as Int);
-		local Int is g: Color:clampByte(v: :green() + ((((:green() - avg) as Float) * k) + 0.5) as Int);
-		local Int is b: Color:clampByte(v: :blue() + ((((:blue() - avg) as Float) * k) + 0.5) as Int);
-		return Color(r: r, g: g, b: b, a: :alpha());
+		local Int is r: Color:clampByte(v: red() + ((((red() - avg) as Float) * k) + 0.5) as Int);
+		local Int is g: Color:clampByte(v: green() + ((((green() - avg) as Float) * k) + 0.5) as Int);
+		local Int is b: Color:clampByte(v: blue() + ((((blue() - avg) as Float) * k) + 0.5) as Int);
+		return Color(r: r, g: g, b: b, a: alpha());
 	}
 
 	## Computes/returns hsl chan (`Float`) from [p], [q], [tRaw].
@@ -232,12 +232,12 @@ Class is Color{
 
 	## Computes/returns to hex (`String`).
 	Function of String is toHex(){
-		return '#' . :byteHex(v: :red()) . :byteHex(v: :green()) . :byteHex(v: :blue());
+		return '#' . byteHex(v: red()) . byteHex(v: green()) . byteHex(v: blue());
 	}
 
 	## Computes/returns to hex alpha (`String`).
 	Function of String is toHexAlpha(){
-		return :toHex() . :byteHex(v: :alpha());
+		return toHex() . byteHex(v: alpha());
 	}
 
 	## Computes/returns hex val (`Int`) from [b].

@@ -44,7 +44,7 @@ Class of TextView is CodeEditorView{
 		Float is lineGapPt: 0.0,
 		Float is lineHeightMultiplier: 1.0
 	){
-		:initTextView(
+		initTextView(
 			text: text,
 			wrap: wrap,
 			lineNumbers: lineNumbers,
@@ -64,7 +64,7 @@ Class of TextView is CodeEditorView{
 		);
 		:filePath: filePath;
 		:language: language;
-		:highlighters: Array([
+		highlighters: Array([
 			HighlighterSpec() as Highlighter,
 			HighlighterMarkdown() as Highlighter,
 			HighlighterJson() as Highlighter,
@@ -82,37 +82,37 @@ Class of TextView is CodeEditorView{
 			HighlighterHtml() as Highlighter,
 			HighlighterXml() as Highlighter
 		]);
-		:activeHighlighter: Highlighter();
-		:updateHighlighter();
+		activeHighlighter: Highlighter();
+		updateHighlighter();
 
-		:signalBag:track(
+		signalBag:track(
 			slot: 'filePath',
 			emitter: :filePath,
 			collector: :filePath:collect(onEmit: local Function(String is _p){
-				:updateHighlighter();
-				:layoutDirty: true;
+				updateHighlighter();
+				layoutDirty: true;
 			})
 		);
-		:signalBag:track(
+		signalBag:track(
 			slot: 'language',
 			emitter: :language,
 			collector: :language:collect(onEmit: local Function(String is _l){
-				:updateHighlighter();
-				:layoutDirty: true;
+				updateHighlighter();
+				layoutDirty: true;
 			})
 		);
 	}
 
 	## Registers a custom [Highlighter] implementation and refreshes matching.
 	Function is registerHighlighter(Highlighter is highlighter){
-		:highlighters:add(item: highlighter);
-		:updateHighlighter();
-		:layoutDirty: true;
+		highlighters:add(item: highlighter);
+		updateHighlighter();
+		layoutDirty: true;
 	}
 
 	## Returns the registered language highlighters in detection order.
 	Function of Array of Highlighter is registeredHighlighters(){
-		return :highlighters;
+		return highlighters;
 	}
 
 	## Resolves the highlighter for [langOverride] (if non-empty) or [path] extension.
@@ -120,8 +120,8 @@ Class of TextView is CodeEditorView{
 		local String is lang: langOverride:toLower();
 		local String is low: path:toLower();
 		local Int is i: 0;
-		while({ i < :highlighters:length() }, {
-			local Highlighter is h: :highlighters:get(index: i);
+		while({ i < highlighters:length() }, {
+			local Highlighter is h: highlighters:get(index: i);
 			if({ lang != '' }, {
 				if({ h:languageId() == lang }, { return h; });
 			}, {
@@ -133,29 +133,29 @@ Class of TextView is CodeEditorView{
 	}
 
 	local Function is updateHighlighter(){
-		:activeHighlighter: :highlighterFor(langOverride: :language:current(), path: :filePath:current());
+		activeHighlighter: highlighterFor(langOverride: language:current(), path: filePath:current());
 	}
 
 	## Executes paint line text with [ctx], [x], [y], [lineStr], ....
 	replace Function is paintLineText(DrawContext is ctx, Int is x, Int is y, String is lineStr, Int is rLine, Int is rStart, Int is fpx){
-		:activeHighlighter:monoMode: :monoCached;
-		:activeHighlighter:paintLine(ctx: ctx, theme: :syntaxThemeCache, x: x, y: y, lineStr: lineStr, fpx: fpx);
+		activeHighlighter:monoMode: monoCached;
+		activeHighlighter:paintLine(ctx: ctx, theme: syntaxThemeCache, x: x, y: y, lineStr: lineStr, fpx: fpx);
 	}
 
 	## Computes/returns measure line prefix (`Int`) from [ctx], [lineStr], [col], [fpx].
 	replace Function of Int is measureLinePrefix(DrawContext is ctx, String is lineStr, Int is col, Int is fpx){
-		:activeHighlighter:monoMode: :monoCached;
-		return :activeHighlighter:measureLinePrefix(ctx: ctx, theme: :syntaxThemeCache, lineStr: lineStr, fpx: fpx, col: col);
+		activeHighlighter:monoMode: monoCached;
+		return activeHighlighter:measureLinePrefix(ctx: ctx, theme: syntaxThemeCache, lineStr: lineStr, fpx: fpx, col: col);
 	}
 
 	## Computes/returns create wrap context (`Highlighter`).
 	replace Function of Highlighter is createWrapContext(){
-		return :activeHighlighter:clone();
+		return activeHighlighter:clone();
 	}
 
 	## Executes measure line advances in ctx with [hl], [lineStr], [fpx], [mono], ....
 	replace Function is measureLineAdvancesInCtx(Highlighter is hl, String is lineStr, Int is fpx, Boolean is mono, Int is outAdvI32Ptr, Int is scratchPtr){
 		hl:monoMode: mono;
-		hl:measureLineAdvances(ctx: DrawContext:shared, theme: :syntaxThemeCache, lineStr: lineStr, fpx: fpx, outAdvI32Ptr: outAdvI32Ptr, scratchPtr: scratchPtr);
+		hl:measureLineAdvances(ctx: DrawContext:shared, theme: syntaxThemeCache, lineStr: lineStr, fpx: fpx, outAdvI32Ptr: outAdvI32Ptr, scratchPtr: scratchPtr);
 	}
 }

@@ -66,51 +66,51 @@ Class is DrawContext{
 	## Initializes a new [DrawContext] instance with [canvas].
 	replace Function is init(SuitCanvas is canvas){
 		:canvas: canvas;
-		:hasClip: false;
-		:clipStackHas: Array();
-		:clipStackX: Array();
-		:clipStackY: Array();
-		:clipStackW: Array();
-		:clipStackH: Array();
-		:hasVisual: false;
-		:visOpacity: 1.0;
-		:visOffsetX: 0.0;
-		:visOffsetY: 0.0;
-		:visScaleX: 1.0;
-		:visScaleY: 1.0;
-		:visAnchorX: 0.0;
-		:visAnchorY: 0.0;
+		hasClip: false;
+		clipStackHas: Array();
+		clipStackX: Array();
+		clipStackY: Array();
+		clipStackW: Array();
+		clipStackH: Array();
+		hasVisual: false;
+		visOpacity: 1.0;
+		visOffsetX: 0.0;
+		visOffsetY: 0.0;
+		visScaleX: 1.0;
+		visScaleY: 1.0;
+		visAnchorX: 0.0;
+		visAnchorY: 0.0;
 	}
 
 	## Rebinds this context to [canvas] and resets clip state without allocating a new context.
 	Function is rebind(SuitCanvas is canvas){
 		:canvas: canvas;
-		:hasClip: false;
-		:clipStackHas:clear();
-		:clipStackX:clear();
-		:clipStackY:clear();
-		:clipStackW:clear();
-		:clipStackH:clear();
-		:hasVisual: false;
-		:visOpacity: 1.0;
-		:visOffsetX: 0.0;
-		:visOffsetY: 0.0;
-		:visScaleX: 1.0;
-		:visScaleY: 1.0;
-		:visAnchorX: 0.0;
-		:visAnchorY: 0.0;
-		:visStackHas:clear();
-		:visStackOp:clear();
-		:visStackOx:clear();
-		:visStackOy:clear();
-		:visStackSx:clear();
-		:visStackSy:clear();
-		:visStackAx:clear();
-		:visStackAy:clear();
-		:patOffX: 0;
-		:patOffY: 0;
-		:patStackX:clear();
-		:patStackY:clear();
+		hasClip: false;
+		clipStackHas:clear();
+		clipStackX:clear();
+		clipStackY:clear();
+		clipStackW:clear();
+		clipStackH:clear();
+		hasVisual: false;
+		visOpacity: 1.0;
+		visOffsetX: 0.0;
+		visOffsetY: 0.0;
+		visScaleX: 1.0;
+		visScaleY: 1.0;
+		visAnchorX: 0.0;
+		visAnchorY: 0.0;
+		visStackHas:clear();
+		visStackOp:clear();
+		visStackOx:clear();
+		visStackOy:clear();
+		visStackSx:clear();
+		visStackSy:clear();
+		visStackAx:clear();
+		visStackAy:clear();
+		patOffX: 0;
+		patOffY: 0;
+		patStackX:clear();
+		patStackY:clear();
 	}
 
 	## Pushes a visual transform/opacity layer onto this context (for paint-time animations).
@@ -131,37 +131,37 @@ Class is DrawContext{
 		visStackSy:add(item: visScaleY);
 		visStackAx:add(item: visAnchorX);
 		visStackAy:add(item: visAnchorY);
-		:visOpacity: visOpacity * Math:clamp01(val: opacity);
-		:visOffsetX: visOffsetX + offsetX;
-		:visOffsetY: visOffsetY + offsetY;
-		:visScaleX: visScaleX * scaleX;
-		:visScaleY: visScaleY * scaleY;
-		:visAnchorX: anchorX;
-		:visAnchorY: anchorY;
-		:hasVisual: visOpacity < 0.999 || visOffsetX != 0.0 || visOffsetY != 0.0 || visScaleX != 1.0 || visScaleY != 1.0;
+		visOpacity: visOpacity * Math:clamp01(val: opacity);
+		visOffsetX: visOffsetX + offsetX;
+		visOffsetY: visOffsetY + offsetY;
+		visScaleX: visScaleX * scaleX;
+		visScaleY: visScaleY * scaleY;
+		visAnchorX: anchorX;
+		visAnchorY: anchorY;
+		hasVisual: visOpacity < 0.999 || visOffsetX != 0.0 || visOffsetY != 0.0 || visScaleX != 1.0 || visScaleY != 1.0;
 	}
 
 	## Restores the previous visual transform/opacity layer.
 	Function is popVisual(){
 		local Int is n: visStackHas:length();
 		if({ n <= 0 }, {
-			:hasVisual: false;
-			:visOpacity: 1.0;
-			:visOffsetX: 0.0;
-			:visOffsetY: 0.0;
-			:visScaleX: 1.0;
-			:visScaleY: 1.0;
+			hasVisual: false;
+			visOpacity: 1.0;
+			visOffsetX: 0.0;
+			visOffsetY: 0.0;
+			visScaleX: 1.0;
+			visScaleY: 1.0;
 			return;
 		});
 		local Int is last: n - 1;
-		:hasVisual: visStackHas:get(index: last);
-		:visOpacity: visStackOp:get(index: last);
-		:visOffsetX: visStackOx:get(index: last);
-		:visOffsetY: visStackOy:get(index: last);
-		:visScaleX: visStackSx:get(index: last);
-		:visScaleY: visStackSy:get(index: last);
-		:visAnchorX: visStackAx:get(index: last);
-		:visAnchorY: visStackAy:get(index: last);
+		hasVisual: visStackHas:get(index: last);
+		visOpacity: visStackOp:get(index: last);
+		visOffsetX: visStackOx:get(index: last);
+		visOffsetY: visStackOy:get(index: last);
+		visScaleX: visStackSx:get(index: last);
+		visScaleY: visStackSy:get(index: last);
+		visAnchorX: visStackAx:get(index: last);
+		visAnchorY: visStackAy:get(index: last);
 		visStackHas:pop();
 		visStackOp:pop();
 		visStackOx:pop();
@@ -198,7 +198,7 @@ Class is DrawContext{
 
 	local Function of Int is txColor(Int is color){
 		if({ !hasVisual || visOpacity >= 0.999 }, { return color; });
-		return :scaleColorAlpha(color: color, cov: visOpacity);
+		return scaleColorAlpha(color: color, cov: visOpacity);
 	}
 
 	## Returns the process-wide shared default system [Font] (lazily loaded once).
@@ -223,10 +223,10 @@ Class is DrawContext{
 		clipStackY:add(item: clipY);
 		clipStackW:add(item: clipW);
 		clipStackH:add(item: clipH);
-		local Int is nx: :txX(x: x);
-		local Int is ny: :txY(y: y);
-		local Int is nw: :txW(w: w);
-		local Int is nh: :txH(h: h);
+		local Int is nx: txX(x: x);
+		local Int is ny: txY(y: y);
+		local Int is nw: txW(w: w);
+		local Int is nh: txH(h: h);
 		if({ hasClip }, {
 			local Int is nx2: nx + nw;
 			local Int is ny2: ny + nh;
@@ -239,11 +239,11 @@ Class is DrawContext{
 			nw: if({ nx2 > nx }, { nx2 - nx }, { 0 });
 			nh: if({ ny2 > ny }, { ny2 - ny }, { 0 });
 		});
-		:hasClip: true;
-		:clipX: nx;
-		:clipY: ny;
-		:clipW: nw;
-		:clipH: nh;
+		hasClip: true;
+		clipX: nx;
+		clipY: ny;
+		clipW: nw;
+		clipH: nh;
 	}
 
 	## Executes clear clip.
@@ -251,18 +251,18 @@ Class is DrawContext{
 		local Int is n: clipStackHas:length();
 		if({ n > 0 }, {
 			local Int is last: n - 1;
-			:hasClip: clipStackHas:get(index: last);
-			:clipX: clipStackX:get(index: last);
-			:clipY: clipStackY:get(index: last);
-			:clipW: clipStackW:get(index: last);
-			:clipH: clipStackH:get(index: last);
+			hasClip: clipStackHas:get(index: last);
+			clipX: clipStackX:get(index: last);
+			clipY: clipStackY:get(index: last);
+			clipW: clipStackW:get(index: last);
+			clipH: clipStackH:get(index: last);
 			clipStackHas:removeAt(index: last);
 			clipStackX:removeAt(index: last);
 			clipStackY:removeAt(index: last);
 			clipStackW:removeAt(index: last);
 			clipStackH:removeAt(index: last);
 		}, {
-			:hasClip: false;
+			hasClip: false;
 		});
 	}
 
@@ -305,7 +305,7 @@ Class is DrawContext{
 			});
 			if({ DrawContext:sharedMonoFont:isLoaded() }, { return DrawContext:sharedMonoFont; });
 		});
-		if({ !bold && !italic }, { return :activeFont(); });
+		if({ !bold && !italic }, { return activeFont(); });
 		if({ bold && italic }, {
 			if({ DrawContext:sharedFontState:get(index: 3) == 0 }, {
 				DrawContext:sharedFontState:set(index: 3, item: 1);
@@ -327,7 +327,7 @@ Class is DrawContext{
 			});
 			if({ DrawContext:sharedItalicFont:isLoaded() }, { return DrawContext:sharedItalicFont; });
 		});
-		return :activeFont();
+		return activeFont();
 	}
 
 	## Clears the target canvas to fully transparent (`0x00000000`).
@@ -337,11 +337,11 @@ Class is DrawContext{
 
 	## Fills an axis-aligned rectangle (respecting active clip bounds).
 	Function is fillRect(Int is x, Int is y, Int is w, Int is h, Int is color){
-		local Int is rx: :txX(x: x);
-		local Int is ry: :txY(y: y);
-		local Int is rw: :txW(w: w);
-		local Int is rh: :txH(h: h);
-		local Int is effColor: :txColor(color: color);
+		local Int is rx: txX(x: x);
+		local Int is ry: txY(y: y);
+		local Int is rw: txW(w: w);
+		local Int is rh: txH(h: h);
+		local Int is effColor: txColor(color: color);
 		if({ hasClip }, {
 			local Int is x2: rx + rw;
 			local Int is y2: ry + rh;
@@ -461,7 +461,7 @@ Class is DrawContext{
 		local Int is whole: tF as Int;
 		local Float is frac: tF - (whole as Float);
 		if({ whole > 0 }, {
-			:strokeRect(x: x, y: y, w: w, h: h, color: color, thickness: whole);
+			strokeRect(x: x, y: y, w: w, h: h, color: color, thickness: whole);
 		});
 		if({ frac > 0.001 }, {
 			local Int is ix: x + whole;
@@ -469,9 +469,9 @@ Class is DrawContext{
 			local Int is iw: w - whole * 2;
 			local Int is ih: h - whole * 2;
 			if({ iw > 0 && ih > 0 }, {
-				local Int is aaCol: :scaleColorAlpha(color: color, cov: frac);
+				local Int is aaCol: scaleColorAlpha(color: color, cov: frac);
 				if({ aaCol != 0 }, {
-					:strokeRect(x: ix, y: iy, w: iw, h: ih, color: aaCol, thickness: 1);
+					strokeRect(x: ix, y: iy, w: iw, h: ih, color: aaCol, thickness: 1);
 				});
 			});
 		});
@@ -483,10 +483,10 @@ Class is DrawContext{
 		local Int is t: if({ thickness * 2 > w }, { w / 2 }, { thickness });
 		if({ t * 2 > h }, { t: h / 2; });
 		if({ t < 1 }, { t: 1; });
-		:fillRect(x: x, y: y, w: w, h: t, color: color);
-		:fillRect(x: x, y: y + h - t, w: w, h: t, color: color);
-		:fillRect(x: x, y: y, w: t, h: h, color: color);
-		:fillRect(x: x + w - t, y: y, w: t, h: h, color: color);
+		fillRect(x: x, y: y, w: w, h: t, color: color);
+		fillRect(x: x, y: y + h - t, w: w, h: t, color: color);
+		fillRect(x: x, y: y, w: t, h: h, color: color);
+		fillRect(x: x + w - t, y: y, w: t, h: h, color: color);
 	}
 
 	local Function of Float is roundBoxSd(Float is px, Float is py, Float is cx, Float is cy, Float is halfW, Float is halfH, Float is r){
@@ -506,18 +506,18 @@ Class is DrawContext{
 	Function is fillRoundRect(Int is x, Int is y, Int is w, Int is h, Int is radius, Int is color){
 		if({ w <= 0 || h <= 0 }, { return; });
 		if({ radius <= 0 }, {
-			:fillRect(x: x, y: y, w: w, h: h, color: color);
+			fillRect(x: x, y: y, w: w, h: h, color: color);
 			return;
 		});
 		local Int is maxR: if({ w < h }, { w / 2 }, { h / 2 });
 		local Int is r: if({ radius > maxR }, { maxR }, { radius });
 		if({ r <= 0 }, {
-			:fillRect(x: x, y: y, w: w, h: h, color: color);
+			fillRect(x: x, y: y, w: w, h: h, color: color);
 			return;
 		});
-		:fillRect(x: x + r, y: y, w: w - 2 * r, h: h, color: color);
-		:fillRect(x: x, y: y + r, w: r, h: h - 2 * r, color: color);
-		:fillRect(x: x + w - r, y: y + r, w: r, h: h - 2 * r, color: color);
+		fillRect(x: x + r, y: y, w: w - 2 * r, h: h, color: color);
+		fillRect(x: x, y: y + r, w: r, h: h - 2 * r, color: color);
+		fillRect(x: x + w - r, y: y + r, w: r, h: h - 2 * r, color: color);
 
 		local Color is baseC: Color:fromArgb(argb: color);
 		local Int is baseA: baseC:alpha();
@@ -533,10 +533,10 @@ Class is DrawContext{
 				local Int is ab: (((baseA as Float) * cov) + 0.5) as Int;
 				if({ ab > 0 }, {
 					local Int is pxCol: if({ ab >= baseA }, { color }, { baseC:withAlphaByte(a: ab):toArgb() });
-					:fillRect(x: x + dx, y: y + dy, w: 1, h: 1, color: pxCol);
-					:fillRect(x: x + w - 1 - dx, y: y + dy, w: 1, h: 1, color: pxCol);
-					:fillRect(x: x + dx, y: y + h - 1 - dy, w: 1, h: 1, color: pxCol);
-					:fillRect(x: x + w - 1 - dx, y: y + h - 1 - dy, w: 1, h: 1, color: pxCol);
+					fillRect(x: x + dx, y: y + dy, w: 1, h: 1, color: pxCol);
+					fillRect(x: x + w - 1 - dx, y: y + dy, w: 1, h: 1, color: pxCol);
+					fillRect(x: x + dx, y: y + h - 1 - dy, w: 1, h: 1, color: pxCol);
+					fillRect(x: x + w - 1 - dx, y: y + h - 1 - dy, w: 1, h: 1, color: pxCol);
 				});
 				dx: dx + 1;
 			});
@@ -585,7 +585,7 @@ Class is DrawContext{
 			mb: ((mb as Float) * keep + 0.5) as Int;
 		}); });
 		local Int is ab: if({ cov >= 1.0 }, { ma }, { (((ma as Float) * cov) + 0.5) as Int });
-		:blendDirect(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: mr, srcG: mg, srcB: mb, srcA: ab);
+		blendDirect(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: mr, srcG: mg, srcB: mb, srcA: ab);
 	}
 
 	local Function is blendShadowCorner4Way(
@@ -604,10 +604,10 @@ Class is DrawContext{
 		local Int is rx: sx + w + blur - 1 - dx;
 		local Int is ty: sy - blur + dy;
 		local Int is by: sy + h + blur - 1 - dy;
-		:blendDirect(pixelsPtr: pixelsPtr, strideW: strideW, px: lx, py: ty, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: srcR, srcG: srcG, srcB: srcB, srcA: ab);
-		:blendDirect(pixelsPtr: pixelsPtr, strideW: strideW, px: rx, py: ty, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: srcR, srcG: srcG, srcB: srcB, srcA: ab);
-		:blendDirect(pixelsPtr: pixelsPtr, strideW: strideW, px: lx, py: by, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: srcR, srcG: srcG, srcB: srcB, srcA: ab);
-		:blendDirect(pixelsPtr: pixelsPtr, strideW: strideW, px: rx, py: by, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: srcR, srcG: srcG, srcB: srcB, srcA: ab);
+		blendDirect(pixelsPtr: pixelsPtr, strideW: strideW, px: lx, py: ty, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: srcR, srcG: srcG, srcB: srcB, srcA: ab);
+		blendDirect(pixelsPtr: pixelsPtr, strideW: strideW, px: rx, py: ty, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: srcR, srcG: srcG, srcB: srcB, srcA: ab);
+		blendDirect(pixelsPtr: pixelsPtr, strideW: strideW, px: lx, py: by, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: srcR, srcG: srcG, srcB: srcB, srcA: ab);
+		blendDirect(pixelsPtr: pixelsPtr, strideW: strideW, px: rx, py: by, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: srcR, srcG: srcG, srcB: srcB, srcA: ab);
 	}
 
 	local Function is fillStyledRows(
@@ -776,7 +776,7 @@ Class is DrawContext{
 				while({ px < spanEnd }, {
 					local Float is cov: 1.0;
 					if({ r > 0 }, {
-						local Float is sd: :roundBoxSd(px: (px as Float) + 0.5, py: (py as Float) + 0.5, cx: cx, cy: cy, halfW: halfW, halfH: halfH, r: rf);
+						local Float is sd: roundBoxSd(px: (px as Float) + 0.5, py: (py as Float) + 0.5, cx: cx, cy: cy, halfW: halfW, halfH: halfH, r: rf);
 						cov: Math:clamp01(val: 0.5 - sd);
 					});
 					if({ cov > 0.0 }, {
@@ -788,7 +788,7 @@ Class is DrawContext{
 							Mem:storeI32(ptr: pixelsPtr, byteOffset: off, val: argb);
 						}, {
 							local Int is ab: (((sa as Float) * cov) + 0.5) as Int;
-							:blendDirect(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: (argb >> 16) & 255, srcG: (argb >> 8) & 255, srcB: argb & 255, srcA: ab);
+							blendDirect(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: (argb >> 16) & 255, srcG: (argb >> 8) & 255, srcB: argb & 255, srcA: ab);
 						});
 					});
 					px: px + 1;
@@ -802,7 +802,7 @@ Class is DrawContext{
 	Function is fillRoundRectStyled(Int is x, Int is y, Int is w, Int is h, Int is radius, FillStyle is fill){
 		if({ w <= 0 || h <= 0 }, { return; });
 		if({ fill:isSolid() }, {
-			:fillRoundRect(x: x, y: y, w: w, h: h, radius: radius, color: fill:applyEffects(c: fill:baseColorA()):toArgb());
+			fillRoundRect(x: x, y: y, w: w, h: h, radius: radius, color: fill:applyEffects(c: fill:baseColorA()):toArgb());
 			return;
 		});
 		local Int is pixelsPtr: canvas:pixelsAddr();
@@ -841,7 +841,7 @@ Class is DrawContext{
 			while({ cy <= maxChunkY }, {
 				local Int is cxIdx: minChunkX;
 				while({ cxIdx <= maxChunkX }, {
-					local Int is cp: :getOrBuildPatternChunk(fill: fill, baseKey: baseKey, chunkX: cxIdx, chunkY: cy);
+					local Int is cp: getOrBuildPatternChunk(fill: fill, baseKey: baseKey, chunkX: cxIdx, chunkY: cy);
 					Mem:storeI64(ptr: chunkGridPtr, byteOffset: ((cy - minChunkY) * gridW + (cxIdx - minChunkX)) * 8, val: cp);
 					cxIdx: cxIdx + 1;
 				});
@@ -863,12 +863,12 @@ Class is DrawContext{
 						});
 					}
 				);
-				:releasePatternChunks(chunkGridPtr: chunkGridPtr, count: gridCount);
+				releasePatternChunks(chunkGridPtr: chunkGridPtr, count: gridCount);
 				Mem:free(ptr: chunkGridPtr);
 				return;
 			});
-			:blitChunkRows(pixelsPtr: pixelsPtr, chunkGridPtr: chunkGridPtr, minChunkX: minChunkX, minChunkY: minChunkY, gridW: gridW, strideW: strideW, x: x, y: y, w: w, h: h, yStart: cY0, yEnd: cY1, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, r: r, offX: offX, offY: offY);
-			:releasePatternChunks(chunkGridPtr: chunkGridPtr, count: gridCount);
+			blitChunkRows(pixelsPtr: pixelsPtr, chunkGridPtr: chunkGridPtr, minChunkX: minChunkX, minChunkY: minChunkY, gridW: gridW, strideW: strideW, x: x, y: y, w: w, h: h, yStart: cY0, yEnd: cY1, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, r: r, offX: offX, offY: offY);
+			releasePatternChunks(chunkGridPtr: chunkGridPtr, count: gridCount);
 			Mem:free(ptr: chunkGridPtr);
 			return;
 		});
@@ -891,7 +891,7 @@ Class is DrawContext{
 			);
 			return;
 		});
-		:fillStyledRows(pixelsPtr: pixelsPtr, strideW: strideW, x: x, y: y, w: w, h: h, yStart: cY0, yEnd: cY1, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, r: r, fill: fill);
+		fillStyledRows(pixelsPtr: pixelsPtr, strideW: strideW, x: x, y: y, w: w, h: h, yStart: cY0, yEnd: cY1, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, r: r, fill: fill);
 	}
 
 	## Strokes a rounded rectangle with anti-aliased corners, optionally using separate [topLeftColor] and [botRightColor].
@@ -906,23 +906,23 @@ Class is DrawContext{
 		local Int is tCeil: if({ tFrac > 0.001 }, { t + 1 }, { t });
 		if({ tCeil > halfMin }, { tCeil: halfMin; });
 		if({ radius <= 0 && topLeftColor == botRightColor }, {
-			:strokeRectF(x: x, y: y, w: w, h: h, color: topLeftColor, thicknessF: tF);
+			strokeRectF(x: x, y: y, w: w, h: h, color: topLeftColor, thicknessF: tF);
 			return;
 		});
 		if({ radius <= 0 }, {
 			local Int is tDraw: if({ t < 1 }, { 1 }, { t });
-			local Int is tlUse: if({ t < 1 }, { :scaleColorAlpha(color: topLeftColor, cov: tFrac) }, { topLeftColor });
-			local Int is brUse: if({ t < 1 }, { :scaleColorAlpha(color: botRightColor, cov: tFrac) }, { botRightColor });
-			:fillRect(x: x, y: y, w: w - tDraw, h: tDraw, color: tlUse);
-			:fillRect(x: x, y: y + tDraw, w: tDraw, h: h - tDraw, color: tlUse);
-			:fillRect(x: x + tDraw, y: y + h - tDraw, w: w - tDraw, h: tDraw, color: brUse);
-			:fillRect(x: x + w - tDraw, y: y + tDraw, w: tDraw, h: h - 2 * tDraw, color: brUse);
+			local Int is tlUse: if({ t < 1 }, { scaleColorAlpha(color: topLeftColor, cov: tFrac) }, { topLeftColor });
+			local Int is brUse: if({ t < 1 }, { scaleColorAlpha(color: botRightColor, cov: tFrac) }, { botRightColor });
+			fillRect(x: x, y: y, w: w - tDraw, h: tDraw, color: tlUse);
+			fillRect(x: x, y: y + tDraw, w: tDraw, h: h - tDraw, color: tlUse);
+			fillRect(x: x + tDraw, y: y + h - tDraw, w: w - tDraw, h: tDraw, color: brUse);
+			fillRect(x: x + w - tDraw, y: y + tDraw, w: tDraw, h: h - 2 * tDraw, color: brUse);
 			local Int is mdy: 0;
 			while({ mdy < tDraw }, {
 				local Int is mdx: 0;
 				while({ mdx < tDraw }, {
-					:fillRect(x: x + w - tDraw + mdx, y: y + mdy, w: 1, h: 1, color: if({ mdx + mdy < tDraw }, { tlUse }, { brUse }));
-					:fillRect(x: x + mdx, y: y + h - tDraw + mdy, w: 1, h: 1, color: if({ mdx + mdy < tDraw }, { tlUse }, { brUse }));
+					fillRect(x: x + w - tDraw + mdx, y: y + mdy, w: 1, h: 1, color: if({ mdx + mdy < tDraw }, { tlUse }, { brUse }));
+					fillRect(x: x + mdx, y: y + h - tDraw + mdy, w: 1, h: 1, color: if({ mdx + mdy < tDraw }, { tlUse }, { brUse }));
 					mdx: mdx + 1;
 				});
 				mdy: mdy + 1;
@@ -933,26 +933,26 @@ Class is DrawContext{
 		local Int is box: if({ r > tCeil }, { r }, { tCeil });
 		if({ w > 2 * box }, {
 			if({ t > 0 }, {
-				:fillRect(x: x + box, y: y, w: w - 2 * box, h: t, color: topLeftColor);
-				:fillRect(x: x + box, y: y + h - t, w: w - 2 * box, h: t, color: botRightColor);
+				fillRect(x: x + box, y: y, w: w - 2 * box, h: t, color: topLeftColor);
+				fillRect(x: x + box, y: y + h - t, w: w - 2 * box, h: t, color: botRightColor);
 			});
 			if({ tFrac > 0.001 && h > t * 2 }, {
-				local Int is tlAA: :scaleColorAlpha(color: topLeftColor, cov: tFrac);
-				local Int is brAA: :scaleColorAlpha(color: botRightColor, cov: tFrac);
-				if({ tlAA != 0 }, { :fillRect(x: x + box, y: y + t, w: w - 2 * box, h: 1, color: tlAA); });
-				if({ brAA != 0 }, { :fillRect(x: x + box, y: y + h - 1 - t, w: w - 2 * box, h: 1, color: brAA); });
+				local Int is tlAA: scaleColorAlpha(color: topLeftColor, cov: tFrac);
+				local Int is brAA: scaleColorAlpha(color: botRightColor, cov: tFrac);
+				if({ tlAA != 0 }, { fillRect(x: x + box, y: y + t, w: w - 2 * box, h: 1, color: tlAA); });
+				if({ brAA != 0 }, { fillRect(x: x + box, y: y + h - 1 - t, w: w - 2 * box, h: 1, color: brAA); });
 			});
 		});
 		if({ h > 2 * box }, {
 			if({ t > 0 }, {
-				:fillRect(x: x, y: y + box, w: t, h: h - 2 * box, color: topLeftColor);
-				:fillRect(x: x + w - t, y: y + box, w: t, h: h - 2 * box, color: botRightColor);
+				fillRect(x: x, y: y + box, w: t, h: h - 2 * box, color: topLeftColor);
+				fillRect(x: x + w - t, y: y + box, w: t, h: h - 2 * box, color: botRightColor);
 			});
 			if({ tFrac > 0.001 && w > t * 2 }, {
-				local Int is tlAA: :scaleColorAlpha(color: topLeftColor, cov: tFrac);
-				local Int is brAA: :scaleColorAlpha(color: botRightColor, cov: tFrac);
-				if({ tlAA != 0 }, { :fillRect(x: x + t, y: y + box, w: 1, h: h - 2 * box, color: tlAA); });
-				if({ brAA != 0 }, { :fillRect(x: x + w - 1 - t, y: y + box, w: 1, h: h - 2 * box, color: brAA); });
+				local Int is tlAA: scaleColorAlpha(color: topLeftColor, cov: tFrac);
+				local Int is brAA: scaleColorAlpha(color: botRightColor, cov: tFrac);
+				if({ tlAA != 0 }, { fillRect(x: x + t, y: y + box, w: 1, h: h - 2 * box, color: tlAA); });
+				if({ brAA != 0 }, { fillRect(x: x + w - 1 - t, y: y + box, w: 1, h: h - 2 * box, color: brAA); });
 			});
 		});
 
@@ -990,18 +990,18 @@ Class is DrawContext{
 					local Int is abTL: (((tlA as Float) * cov) + 0.5) as Int;
 					if({ abTL > 0 }, {
 						local Int is colTL: if({ abTL >= tlA }, { topLeftColor }, { tlC:withAlphaByte(a: abTL):toArgb() });
-						:fillRect(x: x + dx, y: y + dy, w: 1, h: 1, color: colTL);
+						fillRect(x: x + dx, y: y + dy, w: 1, h: 1, color: colTL);
 					});
 					local Int is abBR: (((brA as Float) * cov) + 0.5) as Int;
 					if({ abBR > 0 }, {
 						local Int is colBR: if({ abBR >= brA }, { botRightColor }, { brC:withAlphaByte(a: abBR):toArgb() });
-						:fillRect(x: x + w - 1 - dx, y: y + h - 1 - dy, w: 1, h: 1, color: colBR);
+						fillRect(x: x + w - 1 - dx, y: y + h - 1 - dy, w: 1, h: 1, color: colBR);
 					});
 					if({ topLeftColor == botRightColor }, {
 						if({ abTL > 0 }, {
 							local Int is colSame: if({ abTL >= tlA }, { topLeftColor }, { tlC:withAlphaByte(a: abTL):toArgb() });
-							:fillRect(x: x + w - 1 - dx, y: y + dy, w: 1, h: 1, color: colSame);
-							:fillRect(x: x + dx, y: y + h - 1 - dy, w: 1, h: 1, color: colSame);
+							fillRect(x: x + w - 1 - dx, y: y + dy, w: 1, h: 1, color: colSame);
+							fillRect(x: x + dx, y: y + h - 1 - dy, w: 1, h: 1, color: colSame);
 						});
 					}, {
 						local Float is cxPos: if({ cxf > 0.0 }, { cxf }, { 0.0 });
@@ -1010,13 +1010,13 @@ Class is DrawContext{
 						local Color is trC: tlC:mix(other: brC, t: tMixTR);
 						local Int is abTR: (((trC:alpha() as Float) * cov) + 0.5) as Int;
 						if({ abTR > 0 }, {
-							:fillRect(x: x + w - 1 - dx, y: y + dy, w: 1, h: 1, color: trC:withAlphaByte(a: abTR):toArgb());
+							fillRect(x: x + w - 1 - dx, y: y + dy, w: 1, h: 1, color: trC:withAlphaByte(a: abTR):toArgb());
 						});
 						local Float is tMixBL: Math:clamp01(val: atan2(y: cyPos, x: cxPos) / halfPi);
 						local Color is blC: tlC:mix(other: brC, t: tMixBL);
 						local Int is abBL: (((blC:alpha() as Float) * cov) + 0.5) as Int;
 						if({ abBL > 0 }, {
-							:fillRect(x: x + dx, y: y + h - 1 - dy, w: 1, h: 1, color: blC:withAlphaByte(a: abBL):toArgb());
+							fillRect(x: x + dx, y: y + h - 1 - dy, w: 1, h: 1, color: blC:withAlphaByte(a: abBL):toArgb());
 						});
 					});
 				});
@@ -1028,7 +1028,7 @@ Class is DrawContext{
 
 	## Strokes a rounded rectangle outline with anti-aliased corners.
 	Function is strokeRoundRect(Int is x, Int is y, Int is w, Int is h, Int is radius, Int is color, Int is thickness: 1, Float is thicknessF: -1.0){
-		:strokeRoundRectSplit(x: x, y: y, w: w, h: h, radius: radius, topLeftColor: color, botRightColor: color, thickness: thickness, thicknessF: thicknessF);
+		strokeRoundRectSplit(x: x, y: y, w: w, h: h, radius: radius, topLeftColor: color, botRightColor: color, thickness: thickness, thicknessF: thicknessF);
 	}
 
 	## Draws a soft drop shadow for a rounded rectangle with offset, spread, and blur radius (9-slice + 4-way symmetric corner SDF).
@@ -1037,14 +1037,14 @@ Class is DrawContext{
 			local Int is ew: w + spread * 2;
 			local Int is eh: h + spread * 2;
 			local Int is er: if({ radius > 0 }, { Math:max(a: 0, b: radius + spread) }, { 0 });
-			:drawShadow(x: x - spread, y: y - spread, w: ew, h: eh, radius: er, offsetX: offsetX, offsetY: offsetY, blurRadius: blurRadius, color: color, spread: 0);
+			drawShadow(x: x - spread, y: y - spread, w: ew, h: eh, radius: er, offsetX: offsetX, offsetY: offsetY, blurRadius: blurRadius, color: color, spread: 0);
 			return;
 		});
 		if({ w <= 0 || h <= 0 || color == 0 }, { return; });
 		local Int is sx: x + offsetX;
 		local Int is sy: y + offsetY;
 		if({ blurRadius <= 0 }, {
-			:fillRoundRect(x: sx, y: sy, w: w, h: h, radius: radius, color: color);
+			fillRoundRect(x: sx, y: sy, w: w, h: h, radius: radius, color: color);
 			return;
 		});
 		local Int is pixelsPtr: canvas:pixelsAddr();
@@ -1083,7 +1083,7 @@ Class is DrawContext{
 		local Int is midH: midY1 - midY0;
 
 		if({ midW > 0 && midH > 0 }, {
-			:fillRect(x: midX0, y: midY0, w: midW, h: midH, color: color);
+			fillRect(x: midX0, y: midY0, w: midW, h: midH, color: color);
 		});
 
 		if({ midW > 0 }, {
@@ -1096,9 +1096,9 @@ Class is DrawContext{
 					local Int is ab: (((baseA as Float) * smooth) + 0.5) as Int;
 					if({ ab > 0 }, {
 						local Int is rowCol: (ab << 24) | (srcR << 16) | (srcG << 8) | srcB;
-						:fillRect(x: midX0, y: ey, w: midW, h: 1, color: rowCol);
+						fillRect(x: midX0, y: ey, w: midW, h: 1, color: rowCol);
 						local Int is botY: sy + h - 1 - (ey - sy);
-						:fillRect(x: midX0, y: botY, w: midW, h: 1, color: rowCol);
+						fillRect(x: midX0, y: botY, w: midW, h: 1, color: rowCol);
 					});
 				});
 				ey: ey + 1;
@@ -1115,9 +1115,9 @@ Class is DrawContext{
 					local Int is ab: (((baseA as Float) * smooth) + 0.5) as Int;
 					if({ ab > 0 }, {
 						local Int is colC: (ab << 24) | (srcR << 16) | (srcG << 8) | srcB;
-						:fillRect(x: ex, y: midY0, w: 1, h: midH, color: colC);
+						fillRect(x: ex, y: midY0, w: 1, h: midH, color: colC);
 						local Int is rightX: sx + w - 1 - (ex - sx);
-						:fillRect(x: rightX, y: midY0, w: 1, h: midH, color: colC);
+						fillRect(x: rightX, y: midY0, w: 1, h: midH, color: colC);
 					});
 				});
 				ex: ex + 1;
@@ -1174,7 +1174,7 @@ Class is DrawContext{
 					Simd:clamp4(dst: sU, a: sU, lo: 0.0, hi: 1.0);
 					lane: 0;
 					while({ lane < 4 }, {
-						:blendShadowCorner4Way(pixelsPtr: pixelsPtr, strideW: strideW, sx: sx, sy: sy, w: w, h: h, blur: blur, dx: dx + lane, dy: dy, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: srcR, srcG: srcG, srcB: srcB, baseA: baseA, u: Mem:loadF64(ptr: sU, byteOffset: lane * 8));
+						blendShadowCorner4Way(pixelsPtr: pixelsPtr, strideW: strideW, sx: sx, sy: sy, w: w, h: h, blur: blur, dx: dx + lane, dy: dy, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: srcR, srcG: srcG, srcB: srcB, baseA: baseA, u: Mem:loadF64(ptr: sU, byteOffset: lane * 8));
 						lane: lane + 1;
 					});
 					dx: dx + 4;
@@ -1188,7 +1188,7 @@ Class is DrawContext{
 				local Float is inD: if({ maxD < 0.0 }, { maxD }, { 0.0 });
 				local Float is sd: sqrt(value: ox * ox + oy * oy) + inD - rf;
 				local Float is u: Math:clamp01(val: 1.0 - (sd + blurF * 0.25) / denom);
-				:blendShadowCorner4Way(pixelsPtr: pixelsPtr, strideW: strideW, sx: sx, sy: sy, w: w, h: h, blur: blur, dx: dx, dy: dy, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: srcR, srcG: srcG, srcB: srcB, baseA: baseA, u: u);
+				blendShadowCorner4Way(pixelsPtr: pixelsPtr, strideW: strideW, sx: sx, sy: sy, w: w, h: h, blur: blur, dx: dx, dy: dy, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: srcR, srcG: srcG, srcB: srcB, baseA: baseA, u: u);
 				dx: dx + 1;
 			});
 			dy: dy + 1;
@@ -1252,10 +1252,10 @@ Class is DrawContext{
 				}, {
 					local Float is pxf: (px as Float) + 0.5;
 					local Float is pyf: (py as Float) + 0.5;
-					local Float is sdShape: :roundBoxSd(px: pxf, py: pyf, cx: cx, cy: cy, halfW: halfW, halfH: halfH, r: rf);
+					local Float is sdShape: roundBoxSd(px: pxf, py: pyf, cx: cx, cy: cy, halfW: halfW, halfH: halfH, r: rf);
 					local Float is shapeCov: Math:clamp01(val: 0.5 - sdShape);
 					if({ shapeCov > 0.0 }, {
-						local Float is sdShift: :roundBoxSd(px: pxf - ox, py: pyf - oy, cx: cx, cy: cy, halfW: halfW, halfH: halfH, r: rf);
+						local Float is sdShift: roundBoxSd(px: pxf - ox, py: pyf - oy, cx: cx, cy: cy, halfW: halfW, halfH: halfH, r: rf);
 						local Float is u: if({ blur <= 0 }, {
 							if({ sdShift >= 0.0 }, { 1.0 }, { 0.0 })
 						}, {
@@ -1264,7 +1264,7 @@ Class is DrawContext{
 						if({ u > 0.0 }, {
 							local Float is smooth: u * u * (3.0 - 2.0 * u);
 							local Int is ab: (((baseA as Float) * smooth * shapeCov) + 0.5) as Int;
-							:blendDirect(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: srcR, srcG: srcG, srcB: srcB, srcA: ab);
+							blendDirect(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: srcR, srcG: srcG, srcB: srcB, srcA: ab);
 						});
 					});
 					px: px + 1;
@@ -1298,20 +1298,20 @@ Class is DrawContext{
 	){
 		if({ w <= 0 || h <= 0 }, { return; });
 		if({ shadowColor != 0 && (shadowBlur > 0 || shadowOffsetX != 0 || shadowOffsetY != 0 || shadowSpread != 0) }, {
-			:drawShadow(x: x, y: y, w: w, h: h, radius: radius, offsetX: shadowOffsetX, offsetY: shadowOffsetY, blurRadius: shadowBlur, color: shadowColor, spread: shadowSpread);
+			drawShadow(x: x, y: y, w: w, h: h, radius: radius, offsetX: shadowOffsetX, offsetY: shadowOffsetY, blurRadius: shadowBlur, color: shadowColor, spread: shadowSpread);
 		});
 		local Float is tEff: if({ thicknessF >= 0.0 }, { thicknessF }, { thickness as Float });
 		local Boolean is hasBorder: tEff > 0.0 && borderColor != 0 && style != StrokeStyle:NONE;
 		if({ bgColor != 0 }, {
 			if({ hasBorder && tEff >= 1.0 && w > 2 && h > 2 }, {
 				local Int is bgRad: if({ radius > 1 }, { radius - 1 }, { 0 });
-				:fillRoundRect(x: x + 1, y: y + 1, w: w - 2, h: h - 2, radius: bgRad, color: bgColor);
+				fillRoundRect(x: x + 1, y: y + 1, w: w - 2, h: h - 2, radius: bgRad, color: bgColor);
 			}, {
-				:fillRoundRect(x: x, y: y, w: w, h: h, radius: radius, color: bgColor);
+				fillRoundRect(x: x, y: y, w: w, h: h, radius: radius, color: bgColor);
 			});
 		});
 		if({ innerShadowColor != 0 && (innerShadowBlur > 0 || innerShadowOffsetX != 0 || innerShadowOffsetY != 0) }, {
-			:drawInnerShadow(x: x, y: y, w: w, h: h, radius: radius, offsetX: innerShadowOffsetX, offsetY: innerShadowOffsetY, blurRadius: innerShadowBlur, color: innerShadowColor);
+			drawInnerShadow(x: x, y: y, w: w, h: h, radius: radius, offsetX: innerShadowOffsetX, offsetY: innerShadowOffsetY, blurRadius: innerShadowBlur, color: innerShadowColor);
 		});
 		if({ !hasBorder }, { return; });
 		local Color is bc: Color:fromArgb(argb: borderColor);
@@ -1323,10 +1323,10 @@ Class is DrawContext{
 			local Int is t1: if({ thickness >= 3 }, { thickness / 3 }, { 1 });
 			local Int is gap: if({ thickness >= 3 }, { thickness - t1 * 2 }, { 1 });
 			local Int is off: t1 + gap;
-			:strokeRoundRect(x: x, y: y, w: w, h: h, radius: radius, color: borderColor, thickness: t1);
+			strokeRoundRect(x: x, y: y, w: w, h: h, radius: radius, color: borderColor, thickness: t1);
 			if({ w > off * 2 && h > off * 2 }, {
 				local Int is inR: if({ radius > off }, { radius - off }, { 0 });
-				:strokeRoundRect(x: x + off, y: y + off, w: w - off * 2, h: h - off * 2, radius: inR, color: borderColor, thickness: t1);
+				strokeRoundRect(x: x + off, y: y + off, w: w - off * 2, h: h - off * 2, radius: inR, color: borderColor, thickness: t1);
 			});
 			return;
 		});
@@ -1337,32 +1337,32 @@ Class is DrawContext{
 			local Int is loOuter: bc:mix(other: blackC, t: 0.55):toArgb();
 			local Int is hiInner: bc:mix(other: whiteC, t: 0.22):toArgb();
 			local Int is loInner: bc:mix(other: blackC, t: 0.22):toArgb();
-			:strokeRoundRectSplit(x: x, y: y, w: w, h: h, radius: radius, topLeftColor: hiOuter, botRightColor: loOuter, thickness: t1);
+			strokeRoundRectSplit(x: x, y: y, w: w, h: h, radius: radius, topLeftColor: hiOuter, botRightColor: loOuter, thickness: t1);
 			if({ w > t1 * 2 && h > t1 * 2 }, {
 				local Int is inR: if({ radius > t1 }, { radius - t1 }, { 0 });
-				:strokeRoundRectSplit(x: x + t1, y: y + t1, w: w - t1 * 2, h: h - t1 * 2, radius: inR, topLeftColor: hiInner, botRightColor: loInner, thickness: t2);
+				strokeRoundRectSplit(x: x + t1, y: y + t1, w: w - t1 * 2, h: h - t1 * 2, radius: inR, topLeftColor: hiInner, botRightColor: loInner, thickness: t2);
 			});
 			return;
 		});
 		if({ style == StrokeStyle:OUTSET }, {
-			:strokeRoundRectSplit(x: x, y: y, w: w, h: h, radius: radius, topLeftColor: lightC, botRightColor: darkC, thickness: thickness, thicknessF: thicknessF);
+			strokeRoundRectSplit(x: x, y: y, w: w, h: h, radius: radius, topLeftColor: lightC, botRightColor: darkC, thickness: thickness, thicknessF: thicknessF);
 			return;
 		});
 		if({ style == StrokeStyle:INSET }, {
-			:strokeRoundRectSplit(x: x, y: y, w: w, h: h, radius: radius, topLeftColor: darkC, botRightColor: lightC, thickness: thickness, thicknessF: thicknessF);
+			strokeRoundRectSplit(x: x, y: y, w: w, h: h, radius: radius, topLeftColor: darkC, botRightColor: lightC, thickness: thickness, thicknessF: thicknessF);
 			return;
 		});
 		if({ style == StrokeStyle:GROOVE }, {
 			local Int is t1: if({ thickness >= 2 }, { thickness / 2 }, { 1 });
 			local Int is t2: if({ thickness - t1 > 0 }, { thickness - t1 }, { 1 });
-			:strokeRoundRectSplit(x: x, y: y, w: w, h: h, radius: radius, topLeftColor: darkC, botRightColor: lightC, thickness: t1);
+			strokeRoundRectSplit(x: x, y: y, w: w, h: h, radius: radius, topLeftColor: darkC, botRightColor: lightC, thickness: t1);
 			if({ w > t1 * 2 && h > t1 * 2 }, {
 				local Int is inR: if({ radius > t1 }, { radius - t1 }, { 0 });
-				:strokeRoundRectSplit(x: x + t1, y: y + t1, w: w - t1 * 2, h: h - t1 * 2, radius: inR, topLeftColor: lightC, botRightColor: darkC, thickness: t2);
+				strokeRoundRectSplit(x: x + t1, y: y + t1, w: w - t1 * 2, h: h - t1 * 2, radius: inR, topLeftColor: lightC, botRightColor: darkC, thickness: t2);
 			});
 			return;
 		});
-		:strokeRoundRect(x: x, y: y, w: w, h: h, radius: radius, color: borderColor, thickness: thickness, thicknessF: thicknessF);
+		strokeRoundRect(x: x, y: y, w: w, h: h, radius: radius, color: borderColor, thickness: thickness, thicknessF: thicknessF);
 	}
 
 	## Draws a styled box using a [FillStyle] background plus optional drop/inner shadows and styled border.
@@ -1389,20 +1389,20 @@ Class is DrawContext{
 	){
 		if({ w <= 0 || h <= 0 }, { return; });
 		if({ shadowColor != 0 && (shadowBlur > 0 || shadowOffsetX != 0 || shadowOffsetY != 0 || shadowSpread != 0) }, {
-			:drawShadow(x: x, y: y, w: w, h: h, radius: radius, offsetX: shadowOffsetX, offsetY: shadowOffsetY, blurRadius: shadowBlur, color: shadowColor, spread: shadowSpread);
+			drawShadow(x: x, y: y, w: w, h: h, radius: radius, offsetX: shadowOffsetX, offsetY: shadowOffsetY, blurRadius: shadowBlur, color: shadowColor, spread: shadowSpread);
 		});
 		local Float is tEff: if({ thicknessF >= 0.0 }, { thicknessF }, { thickness as Float });
 		local Boolean is hasBorder: tEff > 0.0 && borderColor != 0 && style != StrokeStyle:NONE;
 		if({ hasBorder && tEff >= 1.0 && w > 2 && h > 2 }, {
 			local Int is bgRad: if({ radius > 1 }, { radius - 1 }, { 0 });
-			:fillRoundRectStyled(x: x + 1, y: y + 1, w: w - 2, h: h - 2, radius: bgRad, fill: fill);
+			fillRoundRectStyled(x: x + 1, y: y + 1, w: w - 2, h: h - 2, radius: bgRad, fill: fill);
 		}, {
-			:fillRoundRectStyled(x: x, y: y, w: w, h: h, radius: radius, fill: fill);
+			fillRoundRectStyled(x: x, y: y, w: w, h: h, radius: radius, fill: fill);
 		});
 		if({ innerShadowColor != 0 && (innerShadowBlur > 0 || innerShadowOffsetX != 0 || innerShadowOffsetY != 0) }, {
-			:drawInnerShadow(x: x, y: y, w: w, h: h, radius: radius, offsetX: innerShadowOffsetX, offsetY: innerShadowOffsetY, blurRadius: innerShadowBlur, color: innerShadowColor);
+			drawInnerShadow(x: x, y: y, w: w, h: h, radius: radius, offsetX: innerShadowOffsetX, offsetY: innerShadowOffsetY, blurRadius: innerShadowBlur, color: innerShadowColor);
 		});
-		:drawStyledBox(
+		drawStyledBox(
 			x: x, y: y, w: w, h: h,
 			bgColor: 0, borderColor: borderColor, thickness: thickness,
 			radius: radius, style: style, thicknessF: thicknessF
@@ -1412,11 +1412,11 @@ Class is DrawContext{
 	## Draws an anti-aliased line segment from ([x0], [y0]) to ([x1], [y1]) with [thickness] in pixels.
 	Function is drawLine(Int is x0, Int is y0, Int is x1, Int is y1, Int is color, Float is thickness: 1.0){
 		if({ thickness <= 0.0 || color == 0 }, { return; });
-		local Int is pixelsPtr: :canvas:pixelsAddr();
-		local Int is cw: :canvas:width;
-		local Int is ch: :canvas:height;
+		local Int is pixelsPtr: canvas:pixelsAddr();
+		local Int is cw: canvas:width;
+		local Int is ch: canvas:height;
 		if({ pixelsPtr == 0 || cw <= 0 || ch <= 0 }, { return; });
-		local Int is col: :txColor(color: color);
+		local Int is col: txColor(color: color);
 		local Int is baseA: (col >> 24) & 255;
 		if({ baseA == 0 }, { return; });
 
@@ -1436,11 +1436,11 @@ Class is DrawContext{
 		local Int is cY0: 0;
 		local Int is cX1: cw;
 		local Int is cY1: ch;
-		if({ :hasClip }, {
-			if({ :clipX > cX0 }, { cX0: :clipX; });
-			if({ :clipY > cY0 }, { cY0: :clipY; });
-			if({ :clipX + :clipW < cX1 }, { cX1: :clipX + :clipW; });
-			if({ :clipY + :clipH < cY1 }, { cY1: :clipY + :clipH; });
+		if({ hasClip }, {
+			if({ clipX > cX0 }, { cX0: clipX; });
+			if({ clipY > cY0 }, { cY0: clipY; });
+			if({ clipX + clipW < cX1 }, { cX1: clipX + clipW; });
+			if({ clipY + clipH < cY1 }, { cY1: clipY + clipH; });
 		});
 		if({ minX < cX0 }, { minX: cX0; });
 		if({ minY < cY0 }, { minY: cY0; });
@@ -1473,7 +1473,7 @@ Class is DrawContext{
 				if({ cov > 0.001 }, {
 					local Int is a: (((baseA as Float) * cov) + 0.5) as Int;
 					if({ a > 0 }, {
-						:blendDirect(pixelsPtr: pixelsPtr, strideW: cw, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: srcR, srcG: srcG, srcB: srcB, srcA: a);
+						blendDirect(pixelsPtr: pixelsPtr, strideW: cw, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: srcR, srcG: srcG, srcB: srcB, srcA: a);
 					});
 				});
 				px: px + 1;
@@ -1492,21 +1492,21 @@ Class is DrawContext{
 				local Int is whole: thicknessF as Int;
 				local Float is frac: thicknessF - (whole as Float);
 				if({ horiz }, {
-					if({ whole > 0 }, { :fillRect(x: x, y: y, w: w, h: whole, color: color); });
+					if({ whole > 0 }, { fillRect(x: x, y: y, w: w, h: whole, color: color); });
 					if({ frac > 0.001 }, {
-						local Int is aaCol: :scaleColorAlpha(color: color, cov: frac);
-						if({ aaCol != 0 }, { :fillRect(x: x, y: y + whole, w: w, h: 1, color: aaCol); });
+						local Int is aaCol: scaleColorAlpha(color: color, cov: frac);
+						if({ aaCol != 0 }, { fillRect(x: x, y: y + whole, w: w, h: 1, color: aaCol); });
 					});
 				}, {
-					if({ whole > 0 }, { :fillRect(x: x, y: y, w: whole, h: h, color: color); });
+					if({ whole > 0 }, { fillRect(x: x, y: y, w: whole, h: h, color: color); });
 					if({ frac > 0.001 }, {
-						local Int is aaCol: :scaleColorAlpha(color: color, cov: frac);
-						if({ aaCol != 0 }, { :fillRect(x: x + whole, y: y, w: 1, h: h, color: aaCol); });
+						local Int is aaCol: scaleColorAlpha(color: color, cov: frac);
+						if({ aaCol != 0 }, { fillRect(x: x + whole, y: y, w: 1, h: h, color: aaCol); });
 					});
 				});
 				return;
 			});
-			:fillRect(x: x, y: y, w: w, h: h, color: color);
+			fillRect(x: x, y: y, w: w, h: h, color: color);
 			return;
 		});
 		if({ style == StrokeStyle:DOTTED }, {
@@ -1518,14 +1518,14 @@ Class is DrawContext{
 				local Int is dx: x;
 				while({ dx < x + w }, {
 					local Int is dw: if({ dx + dotSz <= x + w }, { dotSz }, { x + w - dx });
-					:fillRect(x: dx, y: y, w: dw, h: h, color: color);
+					fillRect(x: dx, y: y, w: dw, h: h, color: color);
 					dx: dx + step;
 				});
 			}, {
 				local Int is dy: y;
 				while({ dy < y + h }, {
 					local Int is dh: if({ dy + dotSz <= y + h }, { dotSz }, { y + h - dy });
-					:fillRect(x: x, y: dy, w: w, h: dh, color: color);
+					fillRect(x: x, y: dy, w: w, h: dh, color: color);
 					dy: dy + step;
 				});
 			});
@@ -1540,16 +1540,16 @@ Class is DrawContext{
 		if({ style == StrokeStyle:DOUBLE }, {
 			local Int is secondCol: if({ secondaryColor != 0 }, { secondaryColor }, { color });
 			if({ span < 3 }, {
-				:fillRect(x: x, y: y, w: w, h: h, color: color);
+				fillRect(x: x, y: y, w: w, h: h, color: color);
 				return;
 			});
 			local Int is dt: if({ span >= 3 }, { span / 3 }, { 1 });
 			if({ horiz }, {
-				:fillRect(x: x, y: y, w: w, h: dt, color: color);
-				:fillRect(x: x, y: y + h - dt, w: w, h: dt, color: secondCol);
+				fillRect(x: x, y: y, w: w, h: dt, color: color);
+				fillRect(x: x, y: y + h - dt, w: w, h: dt, color: secondCol);
 			}, {
-				:fillRect(x: x, y: y, w: dt, h: h, color: color);
-				:fillRect(x: x + w - dt, y: y, w: dt, h: h, color: secondCol);
+				fillRect(x: x, y: y, w: dt, h: h, color: color);
+				fillRect(x: x + w - dt, y: y, w: dt, h: h, color: secondCol);
 			});
 			return;
 		});
@@ -1558,15 +1558,15 @@ Class is DrawContext{
 		local Int is firstC: if({ style == StrokeStyle:BEVEL || style == StrokeStyle:OUTSET }, { hiCol }, { loCol });
 		local Int is secondC: if({ style == StrokeStyle:BEVEL || style == StrokeStyle:OUTSET }, { loCol }, { hiCol });
 		if({ span < 2 }, {
-			:fillRect(x: x, y: y, w: w, h: h, color: firstC);
+			fillRect(x: x, y: y, w: w, h: h, color: firstC);
 			return;
 		});
 		if({ horiz }, {
-			:fillRect(x: x, y: y, w: w, h: t1, color: firstC);
-			:fillRect(x: x, y: y + t1, w: w, h: t2, color: secondC);
+			fillRect(x: x, y: y, w: w, h: t1, color: firstC);
+			fillRect(x: x, y: y + t1, w: w, h: t2, color: secondC);
 		}, {
-			:fillRect(x: x, y: y, w: t1, h: h, color: firstC);
-			:fillRect(x: x + t1, y: y, w: t2, h: h, color: secondC);
+			fillRect(x: x, y: y, w: t1, h: h, color: firstC);
+			fillRect(x: x + t1, y: y, w: t2, h: h, color: secondC);
 		});
 	}
 
@@ -1587,7 +1587,7 @@ Class is DrawContext{
 			while({ dx > 0 && (dx * dx + dy * dy) > r2 }, {
 				dx: dx - 1;
 			});
-			:fillRect(x: cx - dx, y: cy + dy, w: dx * 2 + 1, h: 1, color: color);
+			fillRect(x: cx - dx, y: cy + dy, w: dx * 2 + 1, h: 1, color: color);
 			dy: dy + 1;
 		});
 	}
@@ -1599,14 +1599,14 @@ Class is DrawContext{
 		local Int is y: 0;
 		local Int is err: 1 - x;
 		while({ x >= y }, {
-			:plotClipped(x: cx + x, y: cy + y, color: color);
-			:plotClipped(x: cx + y, y: cy + x, color: color);
-			:plotClipped(x: cx - y, y: cy + x, color: color);
-			:plotClipped(x: cx - x, y: cy + y, color: color);
-			:plotClipped(x: cx - x, y: cy - y, color: color);
-			:plotClipped(x: cx - y, y: cy - x, color: color);
-			:plotClipped(x: cx + y, y: cy - x, color: color);
-			:plotClipped(x: cx + x, y: cy - y, color: color);
+			plotClipped(x: cx + x, y: cy + y, color: color);
+			plotClipped(x: cx + y, y: cy + x, color: color);
+			plotClipped(x: cx - y, y: cy + x, color: color);
+			plotClipped(x: cx - x, y: cy + y, color: color);
+			plotClipped(x: cx - x, y: cy - y, color: color);
+			plotClipped(x: cx - y, y: cy - x, color: color);
+			plotClipped(x: cx + y, y: cy - x, color: color);
+			plotClipped(x: cx + x, y: cy - y, color: color);
 			y: y + 1;
 			if({ err < 0 }, {
 				err: err + 2 * y + 1;
@@ -1620,43 +1620,43 @@ Class is DrawContext{
 	## Pre-populates lock-free GPOS kerning caches across styled fonts for any non-ASCII characters in [text].
 	Function is prewarmText(String is text, Boolean is mono: false){
 		if({ text == '' }, { return; });
-		:styledFont(bold: false, italic: false, mono: mono):prewarmGposForText(text: text);
-		:styledFont(bold: true, italic: false, mono: mono):prewarmGposForText(text: text);
-		:styledFont(bold: false, italic: true, mono: mono):prewarmGposForText(text: text);
-		:styledFont(bold: true, italic: true, mono: mono):prewarmGposForText(text: text);
+		styledFont(bold: false, italic: false, mono: mono):prewarmGposForText(text: text);
+		styledFont(bold: true, italic: false, mono: mono):prewarmGposForText(text: text);
+		styledFont(bold: false, italic: true, mono: mono):prewarmGposForText(text: text);
+		styledFont(bold: true, italic: true, mono: mono):prewarmGposForText(text: text);
 	}
 
 	## Measures the pixel width of UTF-8 [text] at [pixelHeight] using the system font.
 	Function of Int is measureTextWidth(String is text, Int is pixelHeight: 15, Boolean is bold: false, Boolean is italic: false, Boolean is mono: false){
-		local Font is f: :styledFont(bold: bold, italic: italic, mono: mono);
+		local Font is f: styledFont(bold: bold, italic: italic, mono: mono);
 		if({ !f:isLoaded() }, { return 0; });
 		return f:measureWidth(text: text, pixelHeight: pixelHeight);
 	}
 
 	## Thread-safe text width measurement using an explicit 8-byte [scratchPtr].
 	Function of Int is measureTextWidthWithScratch(String is text, Int is pixelHeight: 15, Boolean is bold: false, Boolean is italic: false, Boolean is mono: false, Int is scratchPtr: 0){
-		local Font is f: :styledFont(bold: bold, italic: italic, mono: mono);
+		local Font is f: styledFont(bold: bold, italic: italic, mono: mono);
 		if({ !f:isLoaded() }, { return 0; });
 		return f:measureWidthWithScratch(text: text, pixelHeight: pixelHeight, scratchPtr: scratchPtr);
 	}
 
 	## Thread-safe O(N) single-pass cumulative advance measurement into [outAdvI32Ptr].
 	Function is measurePrefixAdvances(String is text, Int is pixelHeight: 15, Boolean is bold: false, Boolean is italic: false, Boolean is mono: false, Int is outAdvI32Ptr: 0, Int is scratchPtr: 0){
-		local Font is f: :styledFont(bold: bold, italic: italic, mono: mono);
+		local Font is f: styledFont(bold: bold, italic: italic, mono: mono);
 		if({ !f:isLoaded() }, { return; });
 		f:measurePrefixAdvances(text: text, pixelHeight: pixelHeight, outAdvI32Ptr: outAdvI32Ptr, scratchPtr: scratchPtr);
 	}
 
 	## Measures the scaled vertical line height (`ascent - descent`) for [pixelHeight].
 	Function of Int is measureTextHeight(Int is pixelHeight: 15, Boolean is bold: false, Boolean is italic: false, Boolean is mono: false){
-		local Font is f: :styledFont(bold: bold, italic: italic, mono: mono);
+		local Font is f: styledFont(bold: bold, italic: italic, mono: mono);
 		if({ !f:isLoaded() }, { return pixelHeight; });
 		return f:measureHeight(pixelHeight: pixelHeight);
 	}
 
 	## Draws UTF-8 [text] at ([x], [y]) using the loaded system TrueType font and returns its pixel advance width.
 	Function of Int is drawTextAdvance(Int is x, Int is y, String is text, Int is color, Int is pixelHeight: 15, Boolean is bold: false, Boolean is italic: false, Boolean is mono: false, Boolean is tintColorEmoji: false){
-		local Font is f: :styledFont(bold: bold, italic: italic, mono: mono);
+		local Font is f: styledFont(bold: bold, italic: italic, mono: mono);
 		if({ !f:isLoaded() }, { return 0; });
 		local Boolean is hasBold: if({ mono }, { DrawContext:sharedMonoBoldFont:isLoaded() }, { DrawContext:sharedBoldFont:isLoaded() });
 		local Float is wOverride: if({ bold && !hasBold }, { 0.75 }, { -1.0 });
@@ -1665,7 +1665,7 @@ Class is DrawContext{
 			effPxH: (((pixelHeight as Float) * ((visScaleX + visScaleY) * 0.5)) + 0.5) as Int;
 			if({ effPxH < 1 }, { effPxH: 1; });
 		});
-		local Int is effColor: :txColor(color: color);
+		local Int is effColor: txColor(color: color);
 		if({ ((effColor >> 24) & 255) == 0 }, { return 0; });
 		f:drawText(
 			pixelsAddr: canvas:pixelsAddr(),
@@ -1688,7 +1688,7 @@ Class is DrawContext{
 
 	## Draws UTF-8 [text] at ([x], [y]) using the loaded system TrueType font.
 	Function is drawText(Int is x, Int is y, String is text, Int is color, Int is pixelHeight: 15, Boolean is bold: false, Boolean is italic: false, Boolean is mono: false, Boolean is tintColorEmoji: false){
-		local Font is f: :styledFont(bold: bold, italic: italic, mono: mono);
+		local Font is f: styledFont(bold: bold, italic: italic, mono: mono);
 		if({ !f:isLoaded() }, { return; });
 		local Boolean is hasBold: if({ mono }, { DrawContext:sharedMonoBoldFont:isLoaded() }, { DrawContext:sharedBoldFont:isLoaded() });
 		local Float is wOverride: if({ bold && !hasBold }, { 0.75 }, { -1.0 });
@@ -1697,7 +1697,7 @@ Class is DrawContext{
 			effPxH: (((pixelHeight as Float) * ((visScaleX + visScaleY) * 0.5)) + 0.5) as Int;
 			if({ effPxH < 1 }, { effPxH: 1; });
 		});
-		local Int is effColor: :txColor(color: color);
+		local Int is effColor: txColor(color: color);
 		if({ ((effColor >> 24) & 255) == 0 }, { return 0; });
 		f:drawText(
 			pixelsAddr: canvas:pixelsAddr(),
@@ -1728,7 +1728,7 @@ Class is DrawContext{
 			local Int is sx: x + shadowOffsetX;
 			local Int is sy: y + shadowOffsetY;
 			if({ shadowBlur <= 0 }, {
-				:drawText(x: sx, y: sy, text: text, color: shadowColor, pixelHeight: pixelHeight, bold: bold, italic: italic, mono: mono);
+				drawText(x: sx, y: sy, text: text, color: shadowColor, pixelHeight: pixelHeight, bold: bold, italic: italic, mono: mono);
 			}, {
 				local Int is r: if({ shadowBlur > 4 }, { 4 }, { shadowBlur });
 				local Int is shA: (shadowColor >> 24) & 255;
@@ -1737,11 +1737,11 @@ Class is DrawContext{
 				if({ tapA < 12 }, { tapA: 12; });
 				local Int is tapCol: (tapA << 24) | shRgb;
 				local Int is step: if({ r > 2 }, { r / 2 }, { 1 });
-				:drawText(x: sx - step, y: sy, text: text, color: tapCol, pixelHeight: pixelHeight, bold: bold, italic: italic, mono: mono);
-				:drawText(x: sx + step, y: sy, text: text, color: tapCol, pixelHeight: pixelHeight, bold: bold, italic: italic, mono: mono);
-				:drawText(x: sx, y: sy - step, text: text, color: tapCol, pixelHeight: pixelHeight, bold: bold, italic: italic, mono: mono);
-				:drawText(x: sx, y: sy + step, text: text, color: tapCol, pixelHeight: pixelHeight, bold: bold, italic: italic, mono: mono);
-				:drawText(x: sx, y: sy, text: text, color: tapCol, pixelHeight: pixelHeight, bold: bold, italic: italic, mono: mono);
+				drawText(x: sx - step, y: sy, text: text, color: tapCol, pixelHeight: pixelHeight, bold: bold, italic: italic, mono: mono);
+				drawText(x: sx + step, y: sy, text: text, color: tapCol, pixelHeight: pixelHeight, bold: bold, italic: italic, mono: mono);
+				drawText(x: sx, y: sy - step, text: text, color: tapCol, pixelHeight: pixelHeight, bold: bold, italic: italic, mono: mono);
+				drawText(x: sx, y: sy + step, text: text, color: tapCol, pixelHeight: pixelHeight, bold: bold, italic: italic, mono: mono);
+				drawText(x: sx, y: sy, text: text, color: tapCol, pixelHeight: pixelHeight, bold: bold, italic: italic, mono: mono);
 			});
 		});
 		if({ outlinePx > 0 }, {
@@ -1752,14 +1752,14 @@ Class is DrawContext{
 				local Int is ox: 0 - r;
 				while({ ox <= r }, {
 					if({ (ox != 0 || oy != 0) && (ox * ox + oy * oy <= r2) }, {
-						:drawText(x: x + ox, y: y + oy, text: text, color: outlineColor, pixelHeight: pixelHeight, bold: bold, italic: italic, mono: mono);
+						drawText(x: x + ox, y: y + oy, text: text, color: outlineColor, pixelHeight: pixelHeight, bold: bold, italic: italic, mono: mono);
 					});
 					ox: ox + 1;
 				});
 				oy: oy + 1;
 			});
 		});
-		:drawText(x: x, y: y, text: text, color: color, pixelHeight: pixelHeight, bold: bold, italic: italic, mono: mono);
+		drawText(x: x, y: y, text: text, color: color, pixelHeight: pixelHeight, bold: bold, italic: italic, mono: mono);
 	}
 
 	## Alpha-blends a byte coverage mask ([maskAddr], [w]x[h]) tinted with ARGB [color] at ([x], [y]).

@@ -17,7 +17,7 @@ Class of Node is Padding{
 		Float is bottom: 0.0,
 		Float is left: 0.0
 	){
-		:setPaddingPt(all: all, top: top, right: right, bottom: bottom, left: left);
-		:addChild(child: child);
+		setPaddingPt(all: all, top: top, right: right, bottom: bottom, left: left);
+		addChild(child: child);
 	}
 }

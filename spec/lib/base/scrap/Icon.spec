@@ -37,11 +37,11 @@ Class of Node is Icon{
 		:sizePt: sizePt;
 		local Int is tintAddr: Mem:objToAddr(obj: tintMaterial);
 		:tintMaterial: if({ tintAddr != 0 }, { tintMaterial }, { Icon:DEFAULT_TINT });
-		:hasTintMaterial: tintAddr != 0 && tintAddr != Mem:objToAddr(obj: Icon:DEFAULT_TINT);
+		hasTintMaterial: tintAddr != 0 && tintAddr != Mem:objToAddr(obj: Icon:DEFAULT_TINT);
 		:muted: muted;
 		:color: color;
 		:tooltip: tooltip;
-		:pointerTransparent: true;
+		pointerTransparent: true;
 	}
 
 	## Inline helper that draws [svg] tinted by [tint] (with optional [effect]) into ([x], [y], [w], [h]).
@@ -94,23 +94,23 @@ Class of Node is Icon{
 
 	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
-		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
-		local Float is pt: if({ :sizePt > 0.0 }, { :sizePt }, { :activeTheme:sizes:baseTextPt * 1.2 });
-		local Int is s: :px(pt: pt * uiSf);
+		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
+		local Float is pt: if({ sizePt > 0.0 }, { sizePt }, { activeTheme:sizes:baseTextPt * 1.2 });
+		local Int is s: px(pt: pt * uiSf);
 		if({ s < 8 }, { s: 8; });
 		return Size(width: c:clampW(w: s), height: c:clampH(h: s));
 	}
 
 	## Advances active animations to [nowMs], returning `true` while still animating.
 	replace Function of Boolean is stepAnimations(Int is nowMs){
-		return :svgFade:isAnimating(nowMs: nowMs);
+		return svgFade:isAnimating(nowMs: nowMs);
 	}
 
 	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
-		local Int is opacity: :svgFade:resolveOpacity(svg: :svg, w: :bounds:width, h: :bounds:height);
+		local Int is opacity: svgFade:resolveOpacity(svg: svg, w: bounds:width, h: bounds:height);
 		if({ opacity <= 0 }, { return; });
-		if({ :color != 0 }, {
+		if({ color != 0 }, {
 			SvgRenderer:shared:draw(
 				ctx: ctx,
 				svgSrc: :svg,
@@ -124,7 +124,7 @@ Class of Node is Icon{
 			);
 			return;
 		});
-		if({ :hasTintMaterial }, {
+		if({ hasTintMaterial }, {
 			Icon:draw(
 				ctx: ctx,
 				svg: :svg,
@@ -137,10 +137,10 @@ Class of Node is Icon{
 			);
 			return;
 		});
-		local Int is effColor: if({ :muted }, {
-			:activeTheme:foreground:edge:color:toArgb()
+		local Int is effColor: if({ muted }, {
+			activeTheme:foreground:edge:color:toArgb()
 		}, {
-			:activeTheme:foreground:background:fill:baseColorA():toArgb()
+			activeTheme:foreground:background:fill:baseColorA():toArgb()
 		});
 		SvgRenderer:shared:draw(
 			ctx: ctx,

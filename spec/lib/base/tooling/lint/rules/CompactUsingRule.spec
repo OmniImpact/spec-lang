@@ -58,7 +58,7 @@ Class of LintRule is CompactUsingRule{
 	local Function of [Int] is findUsingBlocks(ProgramNode is program){
 		local [Int] is starts: [];
 		times(count: program:classes:length(), worker: local Function(Int is ci){
-			:collectUsingLines(cls: program:classes:get(index: ci), out: starts);
+			collectUsingLines(cls: program:classes:get(index: ci), out: starts);
 		});
 		return starts;
 	}
@@ -70,7 +70,7 @@ Class of LintRule is CompactUsingRule{
 				out:push(item: m:line);
 			});
 			if({ m:kind == MemberKind:CLASS }, {
-				:collectUsingLines(cls: m:nestedClass, out: out);
+				collectUsingLines(cls: m:nestedClass, out: out);
 			});
 		});
 	}
@@ -79,17 +79,17 @@ Class of LintRule is CompactUsingRule{
 		local [LintFix] is fixes: [];
 		local Array of String is srcLines: source:lines();
 		local [String] is maskedLines: [];
-		local SourceMasker is masker: SourceMasker:init();
+		local SourceMasker is masker: SourceMasker();
 		times(count: srcLines:length(), worker: local Function(Int is i){
 			maskedLines:push(item: masker:maskLine(line: srcLines:get(index: i)));
 		});
-		local [Int] is usingStarts: :findUsingBlocks(program: program);
+		local [Int] is usingStarts: findUsingBlocks(program: program);
 
 		local Int is ii: 0;
 		while({ ii < issues:length() }, {
 			local LintIssue is iss: issues:get(index: ii);
-			local String is pkgKey: :extractPkgKey(msg: iss:message);
-			local String is disp: :extractDisp(msg: iss:message);
+			local String is pkgKey: extractPkgKey(msg: iss:message);
+			local String is disp: extractDisp(msg: iss:message);
 			if({ pkgKey != '' && disp != '' && iss:line >= 1 && iss:line <= srcLines:length() }, {
 				# Locate the `using: [ ... ];` block covering iss:line
 				local Int is blockStart: iss:line;
@@ -148,7 +148,7 @@ Class of LintRule is CompactUsingRule{
 				if({ matchLines:length() >= 2 && items:length() >= 2 }, {
 					local Int is firstLn: matchLines:get(index: 0);
 					local String is firstRaw: srcLines:get(index: firstLn - 1);
-					local String is indent: :leadingIndent(line: firstRaw);
+					local String is indent: leadingIndent(line: firstRaw);
 					local Int is lastLn: matchLines:get(index: matchLines:length() - 1);
 					local Boolean is lastMatchHadComma: srcLines:get(index: lastLn - 1):trim():endsWith(suffix: ',');
 					local String is trailingComma: if({ lastMatchHadComma || entryCountAfterFirst > 0 }, { ',' }, { '' });
@@ -188,9 +188,9 @@ Class of LintRule is CompactUsingRule{
 		times(count: classDef:members:length(), worker: local Function(Int is mi){
 			local Member is m: classDef:members:get(index: mi);
 			if({ m:name == 'using' && m:hasInit }, {
-				local Map of String to Int is pkgCounts: Map:init();
-				local Map of String to Int is pkgFirstLine: Map:init();
-				local Map of String to String is pkgDisplay: Map:init();
+				local Map of String to Int is pkgCounts: Map();
+				local Map of String to Int is pkgFirstLine: Map();
+				local Map of String to String is pkgDisplay: Map();
 				local [String] is pkgOrder: [];
 
 				match(on: m:initExpr, when: [
@@ -255,7 +255,7 @@ Class of LintRule is CompactUsingRule{
 						local Int is line: pkgFirstLine:get(key: key, default: m:line);
 						if({ line <= 0 }, { line: m:line; });
 						local String is disp: pkgDisplay:getString(key: key, default: key);
-						issues:push(item: LintIssue:init(
+						issues:push(item: LintIssue(
 							line: line,
 							isWarning: :isWarning(),
 							message: "Importing " . (count as String) . " items separately from '" . key . "'; use compact grouped syntax: [" . disp . ", [A, B, ...]]."
@@ -264,7 +264,7 @@ Class of LintRule is CompactUsingRule{
 				});
 			});
 			if({ m:kind == MemberKind:CLASS }, {
-				:checkClass(classDef: m:nestedClass, issues: issues);
+				checkClass(classDef: m:nestedClass, issues: issues);
 			});
 		});
 	}

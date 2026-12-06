@@ -49,120 +49,120 @@ Class of Node is Bar{
 		:onRightClick: onRightClick;
 		:leftWidgets: leftWidgets;
 		:rightWidgets: rightWidgets;
-		:leftRow: Flex(axis: Axis:HORIZONTAL, crossAlign: Align:CENTER, gapPt: 4.0);
-		:rightRow: Flex(axis: Axis:HORIZONTAL, crossAlign: Align:CENTER, gapPt: 4.0);
+		leftRow: Flex(axis: Axis:HORIZONTAL, crossAlign: Align:CENTER, gapPt: 4.0);
+		rightRow: Flex(axis: Axis:HORIZONTAL, crossAlign: Align:CENTER, gapPt: 4.0);
 
 		local Int is i: 0;
 		while({ i < leftWidgets:length() }, {
-			:leftRow:addChild(child: leftWidgets:get(index: i));
+			leftRow:addChild(child: leftWidgets:get(index: i));
 			i: i + 1;
 		});
 		local Int is j: 0;
 		while({ j < rightWidgets:length() }, {
-			:rightRow:addChild(child: rightWidgets:get(index: j));
+			rightRow:addChild(child: rightWidgets:get(index: j));
 			j: j + 1;
 		});
-		:addChild(child: :leftRow);
-		:addChild(child: :rightRow);
+		addChild(child: leftRow);
+		addChild(child: rightRow);
 	}
 
 	## Sets left text using [next].
-	Function is setLeftText(String is next){ :leftText: next; }
+	Function is setLeftText(String is next){ leftText: next; }
 	## Sets center text using [next].
-	Function is setCenterText(String is next){ :centerText: next; }
+	Function is setCenterText(String is next){ centerText: next; }
 	## Sets right text using [next].
-	Function is setRightText(String is next){ :rightText: next; }
+	Function is setRightText(String is next){ rightText: next; }
 
 	local Function of Int is barH(){
-		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
-		local Int is ph: :px(pt: :activeTheme:sizes:baseTextPt * uiSf);
-		local Float is vPadPt: if({ :compact }, { :activeTheme:sizes:compactControlPaddingPt }, { :activeTheme:sizes:controlPaddingPt });
-		local Int is baseH: DrawContext:measureHeight(pixelHeight: ph) + :px(pt: vPadPt * 2.0 * uiSf);
+		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
+		local Int is ph: px(pt: activeTheme:sizes:baseTextPt * uiSf);
+		local Float is vPadPt: if({ compact }, { activeTheme:sizes:compactControlPaddingPt }, { activeTheme:sizes:controlPaddingPt });
+		local Int is baseH: DrawContext:measureHeight(pixelHeight: ph) + px(pt: vPadPt * 2.0 * uiSf);
 		return if({ baseH < 22 }, { 22 }, { baseH });
 	}
 
 	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
-		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
-		local Int is padX: :px(pt: :activeTheme:sizes:controlPaddingPt * uiSf);
-		local Int is padY: :px(pt: (if({ :compact }, { :activeTheme:sizes:compactControlPaddingPt }, { :activeTheme:sizes:controlPaddingPt })) * uiSf);
-		local Size is lsz: :leftRow:measure(c: Constraints(minW: 0, maxW: c:maxW, minH: 0, maxH: c:maxH));
-		local Size is rsz: :rightRow:measure(c: Constraints(minW: 0, maxW: c:maxW, minH: 0, maxH: c:maxH));
-		local Int is maxH: :barH();
+		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
+		local Int is padX: px(pt: activeTheme:sizes:controlPaddingPt * uiSf);
+		local Int is padY: px(pt: (if({ compact }, { activeTheme:sizes:compactControlPaddingPt }, { activeTheme:sizes:controlPaddingPt })) * uiSf);
+		local Size is lsz: leftRow:measure(c: Constraints(minW: 0, maxW: c:maxW, minH: 0, maxH: c:maxH));
+		local Size is rsz: rightRow:measure(c: Constraints(minW: 0, maxW: c:maxW, minH: 0, maxH: c:maxH));
+		local Int is maxH: barH();
 		if({ lsz:height + (padY * 2) > maxH }, { maxH: lsz:height + (padY * 2); });
 		if({ rsz:height + (padY * 2) > maxH }, { maxH: rsz:height + (padY * 2); });
 
-		local Int is ph: :px(pt: :activeTheme:sizes:baseTextPt * uiSf);
+		local Int is ph: px(pt: activeTheme:sizes:baseTextPt * uiSf);
 		local Int is minW: lsz:width + rsz:width + (padX * 2);
-		if({ :leftText != '' }, { minW: minW + DrawContext:measureWidth(text: :leftText, pixelHeight: ph) + padX; });
-		if({ :centerText != '' }, { minW: minW + DrawContext:measureWidth(text: :centerText, pixelHeight: ph) + padX; });
-		if({ :rightText != '' }, { minW: minW + DrawContext:measureWidth(text: :rightText, pixelHeight: ph) + padX; });
+		if({ leftText != '' }, { minW: minW + DrawContext:measureWidth(text: leftText, pixelHeight: ph) + padX; });
+		if({ centerText != '' }, { minW: minW + DrawContext:measureWidth(text: centerText, pixelHeight: ph) + padX; });
+		if({ rightText != '' }, { minW: minW + DrawContext:measureWidth(text: rightText, pixelHeight: ph) + padX; });
 		local Int is w: if({ c:isBoundedW() && c:maxW > minW }, { c:maxW }, { minW });
 		return Size(width: c:clampW(w: w), height: c:clampH(h: maxH));
 	}
 
 	## Arranges this node and its children inside [bounds].
 	replace Function is onArrange(Rect is bounds){
-		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
-		local Int is padX: :px(pt: :activeTheme:sizes:controlPaddingPt * uiSf);
-		local Size is lsz: :leftRow:measure(c: Constraints(minW: 0, maxW: bounds:width, minH: 0, maxH: bounds:height));
-		local Size is rsz: :rightRow:measure(c: Constraints(minW: 0, maxW: bounds:width, minH: 0, maxH: bounds:height));
+		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
+		local Int is padX: px(pt: activeTheme:sizes:controlPaddingPt * uiSf);
+		local Size is lsz: leftRow:measure(c: Constraints(minW: 0, maxW: bounds:width, minH: 0, maxH: bounds:height));
+		local Size is rsz: rightRow:measure(c: Constraints(minW: 0, maxW: bounds:width, minH: 0, maxH: bounds:height));
 		local Int is ly: bounds:y + ((bounds:height - lsz:height) / 2);
 		local Int is ry: bounds:y + ((bounds:height - rsz:height) / 2);
-		:leftRow:arrange(bounds: Rect(x: bounds:x + padX, y: ly, width: lsz:width, height: lsz:height));
-		:rightRow:arrange(bounds: Rect(x: bounds:x + bounds:width - padX - rsz:width, y: ry, width: rsz:width, height: rsz:height));
+		leftRow:arrange(bounds: Rect(x: bounds:x + padX, y: ly, width: lsz:width, height: lsz:height));
+		rightRow:arrange(bounds: Rect(x: bounds:x + bounds:width - padX - rsz:width, y: ry, width: rsz:width, height: rsz:height));
 	}
 
 	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
-		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
-		local Float is sf: :activeScale:factor * uiSf;
-		:activeTheme:panel:render(ctx: ctx, x: :bounds:x, y: :bounds:y, w: :bounds:width, h: :bounds:height, scaleFactor: sf);
-		if({ :drawTopBorder }, {
-			:activeTheme:groove:render(ctx: ctx, x: :bounds:x, y: :bounds:y, w: :bounds:width, h: 1, scaleFactor: sf);
+		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
+		local Float is sf: activeScale:factor * uiSf;
+		activeTheme:panel:render(ctx: ctx, x: bounds:x, y: bounds:y, w: bounds:width, h: bounds:height, scaleFactor: sf);
+		if({ drawTopBorder }, {
+			activeTheme:groove:render(ctx: ctx, x: bounds:x, y: bounds:y, w: bounds:width, h: 1, scaleFactor: sf);
 		});
-		if({ :drawBottomBorder }, {
-			:activeTheme:groove:render(ctx: ctx, x: :bounds:x, y: :bounds:y + :bounds:height - 1, w: :bounds:width, h: 1, scaleFactor: sf);
+		if({ drawBottomBorder }, {
+			activeTheme:groove:render(ctx: ctx, x: bounds:x, y: bounds:y + bounds:height - 1, w: bounds:width, h: 1, scaleFactor: sf);
 		});
 
-		local Int is ph: :px(pt: :activeTheme:sizes:baseTextPt * uiSf);
+		local Int is ph: px(pt: activeTheme:sizes:baseTextPt * uiSf);
 		local Int is th: DrawContext:measureHeight(pixelHeight: ph);
-		local Int is ty: :bounds:y + ((:bounds:height - th) / 2);
-		local Int is padX: :px(pt: :activeTheme:sizes:controlPaddingPt * uiSf);
-		local Int is fg: :activeTheme:foreground:background:fill:baseColorA():toArgb();
+		local Int is ty: bounds:y + ((bounds:height - th) / 2);
+		local Int is padX: px(pt: activeTheme:sizes:controlPaddingPt * uiSf);
+		local Int is fg: activeTheme:foreground:background:fill:baseColorA():toArgb();
 
-		if({ :leftText != '' }, {
-			local Int is lx: :bounds:x + padX + (if({ :leftRow:bounds:width > 0 }, { :leftRow:bounds:width + padX }, { 0 }));
-			ctx:drawText(x: lx, y: ty, text: :leftText, color: fg, pixelHeight: ph);
+		if({ leftText != '' }, {
+			local Int is lx: bounds:x + padX + (if({ leftRow:bounds:width > 0 }, { leftRow:bounds:width + padX }, { 0 }));
+			ctx:drawText(x: lx, y: ty, text: leftText, color: fg, pixelHeight: ph);
 		});
-		if({ :centerText != '' }, {
-			local Int is cw: DrawContext:measureWidth(text: :centerText, pixelHeight: ph);
-			ctx:drawText(x: :bounds:x + ((:bounds:width - cw) / 2), y: ty, text: :centerText, color: fg, pixelHeight: ph);
+		if({ centerText != '' }, {
+			local Int is cw: DrawContext:measureWidth(text: centerText, pixelHeight: ph);
+			ctx:drawText(x: bounds:x + ((bounds:width - cw) / 2), y: ty, text: centerText, color: fg, pixelHeight: ph);
 		});
-		if({ :rightText != '' }, {
-			local Int is rw: DrawContext:measureWidth(text: :rightText, pixelHeight: ph);
-			local Int is rx: :bounds:x + :bounds:width - padX - rw - (if({ :rightRow:bounds:width > 0 }, { :rightRow:bounds:width + padX }, { 0 }));
-			ctx:drawText(x: rx, y: ty, text: :rightText, color: fg, pixelHeight: ph);
+		if({ rightText != '' }, {
+			local Int is rw: DrawContext:measureWidth(text: rightText, pixelHeight: ph);
+			local Int is rx: bounds:x + bounds:width - padX - rw - (if({ rightRow:bounds:width > 0 }, { rightRow:bounds:width + padX }, { 0 }));
+			ctx:drawText(x: rx, y: ty, text: rightText, color: fg, pixelHeight: ph);
 		});
 	}
 
 	## Handles the handle event callback with [ev].
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
-		if({ !:rightInteractive }, { return false; });
+		if({ !rightInteractive }, { return false; });
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
-		if({ pe:kind == 2 && pe:isRightButton() && !pe:pressed && :containsPoint(x: pe:x, y: pe:y) }, {
-			local Function is cb: :onRightClick;
+		if({ pe:kind == 2 && pe:isRightButton() && !pe:pressed && containsPoint(x: pe:x, y: pe:y) }, {
+			local Function is cb: onRightClick;
 			cb(pe:x, pe:y);
 			return true;
 		});
-		if({ pe:kind == 2 && pe:isLeftButton() && !pe:pressed && :rightText != '' && :containsPoint(x: pe:x, y: pe:y) }, {
-			local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
-			local Int is ph: :px(pt: :activeTheme:sizes:baseTextPt * uiSf);
-			local Int is padX: :px(pt: :activeTheme:sizes:controlPaddingPt * uiSf);
-			local Int is rw: DrawContext:measureWidth(text: :rightText, pixelHeight: ph);
-			local Int is rx: :bounds:x + :bounds:width - padX - rw - (if({ :rightRow:bounds:width > 0 }, { :rightRow:bounds:width + padX }, { 0 }));
+		if({ pe:kind == 2 && pe:isLeftButton() && !pe:pressed && rightText != '' && containsPoint(x: pe:x, y: pe:y) }, {
+			local Float is uiSf: activeTheme:sizes:uiScaleFactor;
+			local Int is ph: px(pt: activeTheme:sizes:baseTextPt * uiSf);
+			local Int is padX: px(pt: activeTheme:sizes:controlPaddingPt * uiSf);
+			local Int is rw: DrawContext:measureWidth(text: rightText, pixelHeight: ph);
+			local Int is rx: bounds:x + bounds:width - padX - rw - (if({ rightRow:bounds:width > 0 }, { rightRow:bounds:width + padX }, { 0 }));
 			if({ pe:x >= rx - padX }, {
-				local Function is cb: :onRightClick;
+				local Function is cb: onRightClick;
 				cb(pe:x, pe:y);
 				return true;
 			});

@@ -15,10 +15,10 @@ Class of Emitter is ListEmitter of T{
 	## Initializes a new [ListEmitter] instance with [initial], [replay].
 	replace Function is init([T] is initial: [], Int is replay: 1){
 		initEmitter(replay: replay);
-		:listValue: initial;
-		:replayBuffer: Array();
+		listValue: initial;
+		replayBuffer: Array();
 		if({ replay != 0 }, {
-			:replayBuffer:add(item: initial);
+			replayBuffer:add(item: initial);
 		});
 	}
 
@@ -29,7 +29,7 @@ Class of Emitter is ListEmitter of T{
 
 	## Emits a new list [value].
 	Function is emit([T] is value){
-		:listValue: value;
+		listValue: value;
 		if({ replayCount != 0 }, {
 			replayBuffer:add(item: value);
 			if({ replayCount > 0 && replayBuffer:length() > replayCount }, {

@@ -38,10 +38,10 @@ Class of Node is ImageSvg{
 		:heightPt: heightPt;
 		local Int is tintAddr: Mem:objToAddr(obj: tintMaterial);
 		:tintMaterial: if({ tintAddr != 0 }, { tintMaterial }, { ImageSvg:DEFAULT_TINT });
-		:hasTintMaterial: tintAddr != 0 && tintAddr != Mem:objToAddr(obj: ImageSvg:DEFAULT_TINT);
+		hasTintMaterial: tintAddr != 0 && tintAddr != Mem:objToAddr(obj: ImageSvg:DEFAULT_TINT);
 		:useTint: useTint;
 		:tooltip: tooltip;
-		:pointerTransparent: true;
+		pointerTransparent: true;
 	}
 
 	## Inline helper that draws [svg] either untinted or tinted by [tint] when [useTint] is `true`.
@@ -111,10 +111,10 @@ Class of Node is ImageSvg{
 
 	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
-		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
-		local Float is defPt: :activeTheme:sizes:baseTextPt * 1.6;
-		local Int is w: :px(pt: if({ :widthPt > 0.0 }, { :widthPt }, { defPt }) * uiSf);
-		local Int is h: :px(pt: if({ :heightPt > 0.0 }, { :heightPt }, { defPt }) * uiSf);
+		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
+		local Float is defPt: activeTheme:sizes:baseTextPt * 1.6;
+		local Int is w: px(pt: if({ widthPt > 0.0 }, { widthPt }, { defPt }) * uiSf);
+		local Int is h: px(pt: if({ heightPt > 0.0 }, { heightPt }, { defPt }) * uiSf);
 		if({ w < 8 }, { w: 8; });
 		if({ h < 8 }, { h: 8; });
 		return Size(width: c:clampW(w: w), height: c:clampH(h: h));
@@ -122,16 +122,16 @@ Class of Node is ImageSvg{
 
 	## Advances active animations to [nowMs], returning `true` while still animating.
 	replace Function of Boolean is stepAnimations(Int is nowMs){
-		return :svgFade:isAnimating(nowMs: nowMs);
+		return svgFade:isAnimating(nowMs: nowMs);
 	}
 
 	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
-		local Int is opacity: :svgFade:resolveOpacity(svg: :svg, w: :bounds:width, h: :bounds:height);
+		local Int is opacity: svgFade:resolveOpacity(svg: svg, w: bounds:width, h: bounds:height);
 		if({ opacity <= 0 }, { return; });
-		local Boolean is doTint: :useTint || :hasTintMaterial;
+		local Boolean is doTint: useTint || hasTintMaterial;
 		if({ doTint }, {
-			local Material is mat: if({ :hasTintMaterial }, { :tintMaterial }, { :activeTheme:foreground });
+			local Material is mat: if({ hasTintMaterial }, { tintMaterial }, { activeTheme:foreground });
 			ImageSvg:draw(
 				ctx: ctx,
 				svg: :svg,

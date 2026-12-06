@@ -29,7 +29,7 @@ Class is Cli{
 	replace Function is init(Boolean is quiet: false, String is jsonText: '', String is bundlePath: 'cli.json'){
 		:quiet: quiet;
 		if({ jsonText != '' }, {
-			:loadSchema(jsonText: jsonText);
+			loadSchema(jsonText: jsonText);
 			return;
 		});
 		if({ bundlePath != '' }, {
@@ -37,12 +37,12 @@ Class is Cli{
 			if({ b:isBundled() && b:has(path: bundlePath) }, {
 				local String is txt: b:readText(path: bundlePath, default: '');
 				if({ txt != '' }, {
-					:loadSchema(jsonText: txt);
+					loadSchema(jsonText: txt);
 					return;
 				});
 			});
 		});
-		:ensureDefaultHelp();
+		ensureDefaultHelp();
 	}
 
 	local Function is ensureDefaultHelp(){
@@ -144,7 +144,7 @@ Class is Cli{
 	## Parses raw CLI arguments (`Process:rawArgs()`).
 	## Returns `false` if `--help`/`--version` was handled or validation failed.
 	Function of Boolean is parse(Array of String is rawArgs){
-		values: Map:init();
+		values: Map();
 		posArgs: Array();
 		helpRequested: false;
 		versionRequested: false;
@@ -258,7 +258,7 @@ Class is Cli{
 	## Parses an already-built `Map of String to String` (such as `init(args:)`
 	## or programmatic `Driver:init(args:)` calls), normalizing aliases and defaults.
 	Function of Boolean is parseMap(Map of String to String is args){
-		values: Map:init();
+		values: Map();
 		posArgs: Array();
 		helpRequested: false;
 		versionRequested: false;

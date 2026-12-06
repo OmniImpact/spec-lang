@@ -23,48 +23,48 @@ Class is LayerCompositor{
 
 	## Initializes a new [LayerCompositor] instance.
 	replace Function is init(){
-		:uiLayer: LayerBuffer(transparent: false);
-		:vulkanLayer: LayerBuffer(visible: false, transparent: false);
-		:overlayLayer: LayerBuffer(visible: false, transparent: true);
+		uiLayer: LayerBuffer(transparent: false);
+		vulkanLayer: LayerBuffer(visible: false, transparent: false);
+		overlayLayer: LayerBuffer(visible: false, transparent: true);
 	}
 
 	## Composites visible layers in order (UI -> Vulkan -> Overlay) into [target].
 	## Returns `true` if any layer changed since the previous composite (or [force] is `true`).
 	Function of Boolean is composite(SuitCanvas is target, Boolean is force: false){
-		local Int is ug: :uiLayer:currentGeneration();
-		local Int is vg: :vulkanLayer:currentGeneration();
-		local Int is og: :overlayLayer:currentGeneration();
-		local Boolean is vv: :vulkanLayer:visible;
-		local Boolean is ov: :overlayLayer:visible;
+		local Int is ug: uiLayer:currentGeneration();
+		local Int is vg: vulkanLayer:currentGeneration();
+		local Int is og: overlayLayer:currentGeneration();
+		local Boolean is vv: vulkanLayer:visible;
+		local Boolean is ov: overlayLayer:visible;
 		local Int is tw: target:width;
 		local Int is th: target:height;
 
-		if({ !force && ug == :lastUiGen && vg == :lastVkGen && og == :lastOvGen && vv == :lastVkVis && ov == :lastOvVis && tw == :lastW && th == :lastH }, {
+		if({ !force && ug == lastUiGen && vg == lastVkGen && og == lastOvGen && vv == lastVkVis && ov == lastOvVis && tw == lastW && th == lastH }, {
 			return false;
 		});
 
-		:uiLayer:compositeInto(dst: target);
+		uiLayer:compositeInto(dst: target);
 		if({ vv }, {
-			:vulkanLayer:compositeInto(dst: target);
+			vulkanLayer:compositeInto(dst: target);
 		});
 		if({ ov }, {
-			:overlayLayer:compositeInto(dst: target);
+			overlayLayer:compositeInto(dst: target);
 		});
 
-		:lastUiGen: ug;
-		:lastVkGen: vg;
-		:lastOvGen: og;
-		:lastVkVis: vv;
-		:lastOvVis: ov;
-		:lastW: tw;
-		:lastH: th;
+		lastUiGen: ug;
+		lastVkGen: vg;
+		lastOvGen: og;
+		lastVkVis: vv;
+		lastOvVis: ov;
+		lastW: tw;
+		lastH: th;
 		return true;
 	}
 
 	## Releases all layer buffers.
 	Function is dispose(){
-		:uiLayer:dispose();
-		:vulkanLayer:dispose();
-		:overlayLayer:dispose();
+		uiLayer:dispose();
+		vulkanLayer:dispose();
+		overlayLayer:dispose();
 	}
 }

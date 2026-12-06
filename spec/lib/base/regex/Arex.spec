@@ -28,34 +28,34 @@ Class is Arex{
 
 	## Initializes a new [Arex] instance.
 	replace Function is init(){
-		:defaultFlags: '';
-		:lookaroundEnabled: false;
-		:backrefEnabled: false;
-		:errorHandler: local Function(SpecError of RegexError is _err){};
-		:hasErrorHandler: false;
+		defaultFlags: '';
+		lookaroundEnabled: false;
+		backrefEnabled: false;
+		errorHandler: local Function(SpecError of RegexError is _err){};
+		hasErrorHandler: false;
 	}
 
 	## Sets default regex flags (`i`, `m`, `s`, `u`) for subsequent compiles/matches.
 	Function is setFlags(Str is flags){
-		:defaultFlags: flags;
+		defaultFlags: flags;
 	}
 
 	## Enables or disables lookaround assertions (`(?=...)`, `(?!...)`, `(?<=...)`, `(?<!...)`).
 	## Disabled by default to preserve guaranteed linear-time NFA execution.
 	Function is enableLookaround(Boolean is enabled){
-		:lookaroundEnabled: enabled;
+		lookaroundEnabled: enabled;
 	}
 
 	## Enables or disables backreferences (`\1`..`\9`).
 	## Disabled by default to preserve guaranteed linear-time NFA execution.
 	Function is enableBackreference(Boolean is enabled){
-		:backrefEnabled: enabled;
+		backrefEnabled: enabled;
 	}
 
 	## Registers an error callback `(Str is errorMessage)` invoked when pattern compilation fails.
 	Function is setOnError(Function is handler){
-		:errorHandler: handler;
-		:hasErrorHandler: true;
+		errorHandler: handler;
+		hasErrorHandler: true;
 	}
 
 	local Function of ArexPattern is compileOrReport(
@@ -73,7 +73,7 @@ Class is Arex{
 			enableBackreference: br
 		);
 		if({ prog:hasError() && hasErrCb }, {
-			errCb(SpecError:init(kind: RegexError:COMPILE_FAILED, description: 'regex compile failed: ' . prog:errorMessage()));
+			errCb(SpecError(kind: RegexError:COMPILE_FAILED, description: 'regex compile failed: ' . prog:errorMessage()));
 		});
 		return prog;
 	}
@@ -86,11 +86,11 @@ Class is Arex{
 		Str is flags: '',
 		Function is onError: local Function(SpecError of RegexError is _err){}
 	){
-		local Str is effFlags: :defaultFlags . flags;
-		local Boolean is la: :lookaroundEnabled;
-		local Boolean is br: :backrefEnabled;
-		local Boolean is hasDefErr: :hasErrorHandler;
-		local Function is defErr: :errorHandler;
+		local Str is effFlags: defaultFlags . flags;
+		local Boolean is la: lookaroundEnabled;
+		local Boolean is br: backrefEnabled;
+		local Boolean is hasDefErr: hasErrorHandler;
+		local Function is defErr: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
 			local ArexPattern is compiled: ArexPattern:compile(
 				pattern: pattern,
@@ -100,9 +100,9 @@ Class is Arex{
 			);
 			if({ compiled:hasError() }, {
 				local Str is msg: compiled:errorMessage();
-				onError(SpecError:init(kind: RegexError:COMPILE_FAILED, description: 'regex compile failed: ' . msg));
+				onError(SpecError(kind: RegexError:COMPILE_FAILED, description: 'regex compile failed: ' . msg));
 				if({ hasDefErr }, {
-					defErr(SpecError:init(kind: RegexError:COMPILE_FAILED, description: 'regex compile failed: ' . msg));
+					defErr(SpecError(kind: RegexError:COMPILE_FAILED, description: 'regex compile failed: ' . msg));
 				});
 			}, {
 				result(compiled);
@@ -112,26 +112,26 @@ Class is Arex{
 
 	## Tests whether [pattern] matches anywhere in [input] and invokes [result] with a `Boolean`.
 	Function is rContains(Str is input, Str is pattern, Function is result){
-		local Str is effFlags: :defaultFlags;
-		local Boolean is la: :lookaroundEnabled;
-		local Boolean is br: :backrefEnabled;
-		local Boolean is hasErr: :hasErrorHandler;
-		local Function is errCb: :errorHandler;
+		local Str is effFlags: defaultFlags;
+		local Boolean is la: lookaroundEnabled;
+		local Boolean is br: backrefEnabled;
+		local Boolean is hasErr: hasErrorHandler;
+		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
-			local ArexPattern is p: :compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
+			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
 			if({ !p:hasError() }, { p:rContainsSync(input: input, result: result); });
 		});
 	}
 
 	## Tests whether [pattern] matches anywhere in [input] and invokes [result] with a `Boolean`.
 	Function is rContains(String is input, String is pattern, Function is result){
-		local Str is effFlags: :defaultFlags;
-		local Boolean is la: :lookaroundEnabled;
-		local Boolean is br: :backrefEnabled;
-		local Boolean is hasErr: :hasErrorHandler;
-		local Function is errCb: :errorHandler;
+		local Str is effFlags: defaultFlags;
+		local Boolean is la: lookaroundEnabled;
+		local Boolean is br: backrefEnabled;
+		local Boolean is hasErr: hasErrorHandler;
+		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
-			local ArexPattern is p: :compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
+			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
 			if({ !p:hasError() }, { p:rContainsSync(input: input, result: result); });
 		});
 	}
@@ -152,26 +152,26 @@ Class is Arex{
 
 	## Tests whether the entire [input] matches [pattern] and invokes [result] with a `Boolean`.
 	Function is rEquals(Str is input, Str is pattern, Function is result){
-		local Str is effFlags: :defaultFlags;
-		local Boolean is la: :lookaroundEnabled;
-		local Boolean is br: :backrefEnabled;
-		local Boolean is hasErr: :hasErrorHandler;
-		local Function is errCb: :errorHandler;
+		local Str is effFlags: defaultFlags;
+		local Boolean is la: lookaroundEnabled;
+		local Boolean is br: backrefEnabled;
+		local Boolean is hasErr: hasErrorHandler;
+		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
-			local ArexPattern is p: :compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
+			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
 			if({ !p:hasError() }, { p:rEqualsSync(input: input, result: result); });
 		});
 	}
 
 	## Tests whether the entire [input] matches [pattern] and invokes [result] with a `Boolean`.
 	Function is rEquals(String is input, String is pattern, Function is result){
-		local Str is effFlags: :defaultFlags;
-		local Boolean is la: :lookaroundEnabled;
-		local Boolean is br: :backrefEnabled;
-		local Boolean is hasErr: :hasErrorHandler;
-		local Function is errCb: :errorHandler;
+		local Str is effFlags: defaultFlags;
+		local Boolean is la: lookaroundEnabled;
+		local Boolean is br: backrefEnabled;
+		local Boolean is hasErr: hasErrorHandler;
+		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
-			local ArexPattern is p: :compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
+			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
 			if({ !p:hasError() }, { p:rEqualsSync(input: input, result: result); });
 		});
 	}
@@ -192,26 +192,26 @@ Class is Arex{
 
 	## Tests whether [input] starts with a match of [pattern] and invokes [result] with a `Boolean`.
 	Function is rStartsWith(Str is input, Str is pattern, Function is result){
-		local Str is effFlags: :defaultFlags;
-		local Boolean is la: :lookaroundEnabled;
-		local Boolean is br: :backrefEnabled;
-		local Boolean is hasErr: :hasErrorHandler;
-		local Function is errCb: :errorHandler;
+		local Str is effFlags: defaultFlags;
+		local Boolean is la: lookaroundEnabled;
+		local Boolean is br: backrefEnabled;
+		local Boolean is hasErr: hasErrorHandler;
+		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
-			local ArexPattern is p: :compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
+			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
 			if({ !p:hasError() }, { p:rStartsWithSync(input: input, result: result); });
 		});
 	}
 
 	## Tests whether [input] starts with a match of [pattern] and invokes [result] with a `Boolean`.
 	Function is rStartsWith(String is input, String is pattern, Function is result){
-		local Str is effFlags: :defaultFlags;
-		local Boolean is la: :lookaroundEnabled;
-		local Boolean is br: :backrefEnabled;
-		local Boolean is hasErr: :hasErrorHandler;
-		local Function is errCb: :errorHandler;
+		local Str is effFlags: defaultFlags;
+		local Boolean is la: lookaroundEnabled;
+		local Boolean is br: backrefEnabled;
+		local Boolean is hasErr: hasErrorHandler;
+		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
-			local ArexPattern is p: :compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
+			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
 			if({ !p:hasError() }, { p:rStartsWithSync(input: input, result: result); });
 		});
 	}
@@ -232,26 +232,26 @@ Class is Arex{
 
 	## Tests whether [input] ends with a match of [pattern] and invokes [result] with a `Boolean`.
 	Function is rEndsWith(Str is input, Str is pattern, Function is result){
-		local Str is effFlags: :defaultFlags;
-		local Boolean is la: :lookaroundEnabled;
-		local Boolean is br: :backrefEnabled;
-		local Boolean is hasErr: :hasErrorHandler;
-		local Function is errCb: :errorHandler;
+		local Str is effFlags: defaultFlags;
+		local Boolean is la: lookaroundEnabled;
+		local Boolean is br: backrefEnabled;
+		local Boolean is hasErr: hasErrorHandler;
+		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
-			local ArexPattern is p: :compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
+			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
 			if({ !p:hasError() }, { p:rEndsWithSync(input: input, result: result); });
 		});
 	}
 
 	## Tests whether [input] ends with a match of [pattern] and invokes [result] with a `Boolean`.
 	Function is rEndsWith(String is input, String is pattern, Function is result){
-		local Str is effFlags: :defaultFlags;
-		local Boolean is la: :lookaroundEnabled;
-		local Boolean is br: :backrefEnabled;
-		local Boolean is hasErr: :hasErrorHandler;
-		local Function is errCb: :errorHandler;
+		local Str is effFlags: defaultFlags;
+		local Boolean is la: lookaroundEnabled;
+		local Boolean is br: backrefEnabled;
+		local Boolean is hasErr: hasErrorHandler;
+		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
-			local ArexPattern is p: :compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
+			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
 			if({ !p:hasError() }, { p:rEndsWithSync(input: input, result: result); });
 		});
 	}
@@ -273,13 +273,13 @@ Class is Arex{
 	## Finds the leftmost-longest match of [pattern] in [input] and invokes [result]
 	## with `(Boolean is found, Str is match, Int is start, Int is end)`.
 	Function is rFind(Str is input, Str is pattern, Function is result){
-		local Str is effFlags: :defaultFlags;
-		local Boolean is la: :lookaroundEnabled;
-		local Boolean is br: :backrefEnabled;
-		local Boolean is hasErr: :hasErrorHandler;
-		local Function is errCb: :errorHandler;
+		local Str is effFlags: defaultFlags;
+		local Boolean is la: lookaroundEnabled;
+		local Boolean is br: backrefEnabled;
+		local Boolean is hasErr: hasErrorHandler;
+		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
-			local ArexPattern is p: :compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
+			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
 			if({ !p:hasError() }, { p:rFindSync(input: input, result: result); });
 		});
 	}
@@ -287,13 +287,13 @@ Class is Arex{
 	## Finds the leftmost-longest match of [pattern] in [input] and invokes [result]
 	## with `(Boolean is found, Str is match, Int is start, Int is end)`.
 	Function is rFind(String is input, String is pattern, Function is result){
-		local Str is effFlags: :defaultFlags;
-		local Boolean is la: :lookaroundEnabled;
-		local Boolean is br: :backrefEnabled;
-		local Boolean is hasErr: :hasErrorHandler;
-		local Function is errCb: :errorHandler;
+		local Str is effFlags: defaultFlags;
+		local Boolean is la: lookaroundEnabled;
+		local Boolean is br: backrefEnabled;
+		local Boolean is hasErr: hasErrorHandler;
+		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
-			local ArexPattern is p: :compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
+			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
 			if({ !p:hasError() }, { p:rFindSync(input: input, result: result); });
 		});
 	}
@@ -317,26 +317,26 @@ Class is Arex{
 	## Finds the first match and capture groups of [pattern] in [input] and invokes [result]
 	## with `(Boolean is found, Array of Str is groups)` where `groups[0]` is the full match.
 	Function is rCaptures(Str is input, Str is pattern, Function is result){
-		local Str is effFlags: :defaultFlags;
-		local Boolean is la: :lookaroundEnabled;
-		local Boolean is br: :backrefEnabled;
-		local Boolean is hasErr: :hasErrorHandler;
-		local Function is errCb: :errorHandler;
+		local Str is effFlags: defaultFlags;
+		local Boolean is la: lookaroundEnabled;
+		local Boolean is br: backrefEnabled;
+		local Boolean is hasErr: hasErrorHandler;
+		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
-			local ArexPattern is p: :compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
+			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
 			if({ !p:hasError() }, { p:rCapturesSync(input: input, result: result); });
 		});
 	}
 
 	## Finds the first match and capture groups of [pattern] in [input] and invokes [result].
 	Function is rCaptures(String is input, String is pattern, Function is result){
-		local Str is effFlags: :defaultFlags;
-		local Boolean is la: :lookaroundEnabled;
-		local Boolean is br: :backrefEnabled;
-		local Boolean is hasErr: :hasErrorHandler;
-		local Function is errCb: :errorHandler;
+		local Str is effFlags: defaultFlags;
+		local Boolean is la: lookaroundEnabled;
+		local Boolean is br: backrefEnabled;
+		local Boolean is hasErr: hasErrorHandler;
+		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
-			local ArexPattern is p: :compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
+			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
 			if({ !p:hasError() }, { p:rCapturesSync(input: input, result: result); });
 		});
 	}
@@ -357,26 +357,26 @@ Class is Arex{
 
 	## Counts non-overlapping matches of [pattern] in [input] and invokes [result] with an `Int`.
 	Function is rCount(Str is input, Str is pattern, Function is result){
-		local Str is effFlags: :defaultFlags;
-		local Boolean is la: :lookaroundEnabled;
-		local Boolean is br: :backrefEnabled;
-		local Boolean is hasErr: :hasErrorHandler;
-		local Function is errCb: :errorHandler;
+		local Str is effFlags: defaultFlags;
+		local Boolean is la: lookaroundEnabled;
+		local Boolean is br: backrefEnabled;
+		local Boolean is hasErr: hasErrorHandler;
+		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
-			local ArexPattern is p: :compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
+			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
 			if({ !p:hasError() }, { p:rCountSync(input: input, result: result); });
 		});
 	}
 
 	## Counts non-overlapping matches of [pattern] in [input] and invokes [result] with an `Int`.
 	Function is rCount(String is input, String is pattern, Function is result){
-		local Str is effFlags: :defaultFlags;
-		local Boolean is la: :lookaroundEnabled;
-		local Boolean is br: :backrefEnabled;
-		local Boolean is hasErr: :hasErrorHandler;
-		local Function is errCb: :errorHandler;
+		local Str is effFlags: defaultFlags;
+		local Boolean is la: lookaroundEnabled;
+		local Boolean is br: backrefEnabled;
+		local Boolean is hasErr: hasErrorHandler;
+		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
-			local ArexPattern is p: :compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
+			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
 			if({ !p:hasError() }, { p:rCountSync(input: input, result: result); });
 		});
 	}
@@ -397,26 +397,26 @@ Class is Arex{
 
 	## Finds all non-overlapping matches of [pattern] in [input] and invokes [result] with an `Array of Str`.
 	Function is rFindAll(Str is input, Str is pattern, Function is result){
-		local Str is effFlags: :defaultFlags;
-		local Boolean is la: :lookaroundEnabled;
-		local Boolean is br: :backrefEnabled;
-		local Boolean is hasErr: :hasErrorHandler;
-		local Function is errCb: :errorHandler;
+		local Str is effFlags: defaultFlags;
+		local Boolean is la: lookaroundEnabled;
+		local Boolean is br: backrefEnabled;
+		local Boolean is hasErr: hasErrorHandler;
+		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
-			local ArexPattern is p: :compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
+			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
 			if({ !p:hasError() }, { p:rFindAllSync(input: input, result: result); });
 		});
 	}
 
 	## Finds all non-overlapping matches of [pattern] in [input] and invokes [result] with an `Array of Str`.
 	Function is rFindAll(String is input, String is pattern, Function is result){
-		local Str is effFlags: :defaultFlags;
-		local Boolean is la: :lookaroundEnabled;
-		local Boolean is br: :backrefEnabled;
-		local Boolean is hasErr: :hasErrorHandler;
-		local Function is errCb: :errorHandler;
+		local Str is effFlags: defaultFlags;
+		local Boolean is la: lookaroundEnabled;
+		local Boolean is br: backrefEnabled;
+		local Boolean is hasErr: hasErrorHandler;
+		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
-			local ArexPattern is p: :compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
+			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
 			if({ !p:hasError() }, { p:rFindAllSync(input: input, result: result); });
 		});
 	}
@@ -437,52 +437,52 @@ Class is Arex{
 
 	## Splits [input] around non-overlapping matches of [pattern] and invokes [result] with an `Array of Str`.
 	Function is rSplit(Str is input, Str is pattern, Function is result){
-		local Str is effFlags: :defaultFlags;
-		local Boolean is la: :lookaroundEnabled;
-		local Boolean is br: :backrefEnabled;
-		local Boolean is hasErr: :hasErrorHandler;
-		local Function is errCb: :errorHandler;
+		local Str is effFlags: defaultFlags;
+		local Boolean is la: lookaroundEnabled;
+		local Boolean is br: backrefEnabled;
+		local Boolean is hasErr: hasErrorHandler;
+		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
-			local ArexPattern is p: :compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
+			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
 			if({ !p:hasError() }, { p:rSplitSync(input: input, result: result, limit: -1); });
 		});
 	}
 
 	## Splits [input] around non-overlapping matches of [pattern] and invokes [result] with an `Array of Str`.
 	Function is rSplit(String is input, String is pattern, Function is result){
-		local Str is effFlags: :defaultFlags;
-		local Boolean is la: :lookaroundEnabled;
-		local Boolean is br: :backrefEnabled;
-		local Boolean is hasErr: :hasErrorHandler;
-		local Function is errCb: :errorHandler;
+		local Str is effFlags: defaultFlags;
+		local Boolean is la: lookaroundEnabled;
+		local Boolean is br: backrefEnabled;
+		local Boolean is hasErr: hasErrorHandler;
+		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
-			local ArexPattern is p: :compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
+			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
 			if({ !p:hasError() }, { p:rSplitSync(input: input, result: result, limit: -1); });
 		});
 	}
 
 	## Splits [input] around non-overlapping matches of [pattern] (at most [limit] parts) and invokes [result] with an `Array of Str`.
 	Function is rSplit(Str is input, Str is pattern, Int is limit, Function is result){
-		local Str is effFlags: :defaultFlags;
-		local Boolean is la: :lookaroundEnabled;
-		local Boolean is br: :backrefEnabled;
-		local Boolean is hasErr: :hasErrorHandler;
-		local Function is errCb: :errorHandler;
+		local Str is effFlags: defaultFlags;
+		local Boolean is la: lookaroundEnabled;
+		local Boolean is br: backrefEnabled;
+		local Boolean is hasErr: hasErrorHandler;
+		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
-			local ArexPattern is p: :compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
+			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
 			if({ !p:hasError() }, { p:rSplitSync(input: input, result: result, limit: limit); });
 		});
 	}
 
 	## Splits [input] around non-overlapping matches of [pattern] (at most [limit] parts) and invokes [result] with an `Array of Str`.
 	Function is rSplit(String is input, String is pattern, Int is limit, Function is result){
-		local Str is effFlags: :defaultFlags;
-		local Boolean is la: :lookaroundEnabled;
-		local Boolean is br: :backrefEnabled;
-		local Boolean is hasErr: :hasErrorHandler;
-		local Function is errCb: :errorHandler;
+		local Str is effFlags: defaultFlags;
+		local Boolean is la: lookaroundEnabled;
+		local Boolean is br: backrefEnabled;
+		local Boolean is hasErr: hasErrorHandler;
+		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
-			local ArexPattern is p: :compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
+			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
 			if({ !p:hasError() }, { p:rSplitSync(input: input, result: result, limit: limit); });
 		});
 	}
@@ -517,26 +517,26 @@ Class is Arex{
 
 	## Replaces the first match of [pattern] in [input] with [replacement] and invokes [result] with the resulting [Str].
 	Function is rReplace(Str is input, Str is pattern, Str is replacement, Function is result){
-		local Str is effFlags: :defaultFlags;
-		local Boolean is la: :lookaroundEnabled;
-		local Boolean is br: :backrefEnabled;
-		local Boolean is hasErr: :hasErrorHandler;
-		local Function is errCb: :errorHandler;
+		local Str is effFlags: defaultFlags;
+		local Boolean is la: lookaroundEnabled;
+		local Boolean is br: backrefEnabled;
+		local Boolean is hasErr: hasErrorHandler;
+		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
-			local ArexPattern is p: :compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
+			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
 			if({ !p:hasError() }, { p:rReplaceStrSync(input: input, replacement: replacement, all: false, result: result); });
 		});
 	}
 
 	## Replaces the first match of [pattern] in [input] with [replacement] and invokes [result] with the resulting [Str].
 	Function is rReplace(String is input, String is pattern, String is replacement, Function is result){
-		local Str is effFlags: :defaultFlags;
-		local Boolean is la: :lookaroundEnabled;
-		local Boolean is br: :backrefEnabled;
-		local Boolean is hasErr: :hasErrorHandler;
-		local Function is errCb: :errorHandler;
+		local Str is effFlags: defaultFlags;
+		local Boolean is la: lookaroundEnabled;
+		local Boolean is br: backrefEnabled;
+		local Boolean is hasErr: hasErrorHandler;
+		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
-			local ArexPattern is p: :compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
+			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
 			if({ !p:hasError() }, { p:rReplaceStrSync(input: input, replacement: replacement, all: false, result: result); });
 		});
 	}
@@ -557,26 +557,26 @@ Class is Arex{
 
 	## Replaces the first match of [pattern] in [input] using [replacer] `(Str is match, Int is start, Int is end) -> Str`.
 	Function is rReplaceWith(Str is input, Str is pattern, Function of Str is replacer, Function is result){
-		local Str is effFlags: :defaultFlags;
-		local Boolean is la: :lookaroundEnabled;
-		local Boolean is br: :backrefEnabled;
-		local Boolean is hasErr: :hasErrorHandler;
-		local Function is errCb: :errorHandler;
+		local Str is effFlags: defaultFlags;
+		local Boolean is la: lookaroundEnabled;
+		local Boolean is br: backrefEnabled;
+		local Boolean is hasErr: hasErrorHandler;
+		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
-			local ArexPattern is p: :compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
+			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
 			if({ !p:hasError() }, { p:rReplaceFnSync(input: input, replacer: replacer, all: false, result: result); });
 		});
 	}
 
 	## Replaces the first match of [pattern] in [input] using [replacer] `(Str is match, Int is start, Int is end) -> Str`.
 	Function is rReplaceWith(String is input, String is pattern, Function of Str is replacer, Function is result){
-		local Str is effFlags: :defaultFlags;
-		local Boolean is la: :lookaroundEnabled;
-		local Boolean is br: :backrefEnabled;
-		local Boolean is hasErr: :hasErrorHandler;
-		local Function is errCb: :errorHandler;
+		local Str is effFlags: defaultFlags;
+		local Boolean is la: lookaroundEnabled;
+		local Boolean is br: backrefEnabled;
+		local Boolean is hasErr: hasErrorHandler;
+		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
-			local ArexPattern is p: :compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
+			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
 			if({ !p:hasError() }, { p:rReplaceFnSync(input: input, replacer: replacer, all: false, result: result); });
 		});
 	}
@@ -597,26 +597,26 @@ Class is Arex{
 
 	## Replaces all non-overlapping matches of [pattern] in [input] with [replacement] and invokes [result] with the resulting [Str].
 	Function is rReplaceAll(Str is input, Str is pattern, Str is replacement, Function is result){
-		local Str is effFlags: :defaultFlags;
-		local Boolean is la: :lookaroundEnabled;
-		local Boolean is br: :backrefEnabled;
-		local Boolean is hasErr: :hasErrorHandler;
-		local Function is errCb: :errorHandler;
+		local Str is effFlags: defaultFlags;
+		local Boolean is la: lookaroundEnabled;
+		local Boolean is br: backrefEnabled;
+		local Boolean is hasErr: hasErrorHandler;
+		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
-			local ArexPattern is p: :compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
+			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
 			if({ !p:hasError() }, { p:rReplaceStrSync(input: input, replacement: replacement, all: true, result: result); });
 		});
 	}
 
 	## Replaces all non-overlapping matches of [pattern] in [input] with [replacement] and invokes [result] with the resulting [Str].
 	Function is rReplaceAll(String is input, String is pattern, String is replacement, Function is result){
-		local Str is effFlags: :defaultFlags;
-		local Boolean is la: :lookaroundEnabled;
-		local Boolean is br: :backrefEnabled;
-		local Boolean is hasErr: :hasErrorHandler;
-		local Function is errCb: :errorHandler;
+		local Str is effFlags: defaultFlags;
+		local Boolean is la: lookaroundEnabled;
+		local Boolean is br: backrefEnabled;
+		local Boolean is hasErr: hasErrorHandler;
+		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
-			local ArexPattern is p: :compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
+			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
 			if({ !p:hasError() }, { p:rReplaceStrSync(input: input, replacement: replacement, all: true, result: result); });
 		});
 	}
@@ -637,26 +637,26 @@ Class is Arex{
 
 	## Replaces all non-overlapping matches of [pattern] in [input] using [replacer] `(Str is match, Int is start, Int is end) -> Str`.
 	Function is rReplaceAllWith(Str is input, Str is pattern, Function of Str is replacer, Function is result){
-		local Str is effFlags: :defaultFlags;
-		local Boolean is la: :lookaroundEnabled;
-		local Boolean is br: :backrefEnabled;
-		local Boolean is hasErr: :hasErrorHandler;
-		local Function is errCb: :errorHandler;
+		local Str is effFlags: defaultFlags;
+		local Boolean is la: lookaroundEnabled;
+		local Boolean is br: backrefEnabled;
+		local Boolean is hasErr: hasErrorHandler;
+		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
-			local ArexPattern is p: :compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
+			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
 			if({ !p:hasError() }, { p:rReplaceFnSync(input: input, replacer: replacer, all: true, result: result); });
 		});
 	}
 
 	## Replaces all non-overlapping matches of [pattern] in [input] using [replacer] `(Str is match, Int is start, Int is end) -> Str`.
 	Function is rReplaceAllWith(String is input, String is pattern, Function of Str is replacer, Function is result){
-		local Str is effFlags: :defaultFlags;
-		local Boolean is la: :lookaroundEnabled;
-		local Boolean is br: :backrefEnabled;
-		local Boolean is hasErr: :hasErrorHandler;
-		local Function is errCb: :errorHandler;
+		local Str is effFlags: defaultFlags;
+		local Boolean is la: lookaroundEnabled;
+		local Boolean is br: backrefEnabled;
+		local Boolean is hasErr: hasErrorHandler;
+		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
-			local ArexPattern is p: :compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
+			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
 			if({ !p:hasError() }, { p:rReplaceFnSync(input: input, replacer: replacer, all: true, result: result); });
 		});
 	}

@@ -59,20 +59,20 @@ Class of Fill is PatternFill{
 		:mode: mode;
 		:colorA: colorA;
 		:colorB: colorB;
-		:centerX: :clamp01(v: centerX);
-		:centerY: :clamp01(v: centerY);
+		:centerX: clamp01(v: centerX);
+		:centerY: clamp01(v: centerY);
 		:angleDeg: angleDeg;
-		:blendWidth: :clamp01(v: blendWidth);
-		:smooth: :clamp01(v: smooth);
-		:hueVariation: :clamp01(v: hueVariation);
-		:roughness: :clampRange(v: roughness, lo: 0.1, hi: 1.5);
+		:blendWidth: clamp01(v: blendWidth);
+		:smooth: clamp01(v: smooth);
+		:hueVariation: clamp01(v: hueVariation);
+		:roughness: clampRange(v: roughness, lo: 0.1, hi: 1.5);
 		:octaves: if({ octaves > 0 }, { octaves }, { if({ mode == FillMode:PERLIN }, { 1 }, { 3 }) });
-		:persistence: :clampRange(v: persistence, lo: 0.1, hi: 0.9);
-		:lacunarity: :clampRange(v: lacunarity, lo: 1.2, hi: 3.5);
-		:jitter: :clamp01(v: jitter);
+		:persistence: clampRange(v: persistence, lo: 0.1, hi: 0.9);
+		:lacunarity: clampRange(v: lacunarity, lo: 1.2, hi: 3.5);
+		:jitter: clamp01(v: jitter);
 		:distanceMetric: if({ distanceMetric < 0 }, { 0 }, { if({ distanceMetric > 2 }, { 2 }, { distanceMetric }) });
 		:gradientBounds: if({ gradientBounds < 0 }, { 0 }, { if({ gradientBounds > 1 }, { 1 }, { gradientBounds }) });
-		:borderWidth: :clampRange(v: borderWidth, lo: 0.0, hi: 0.3);
+		:borderWidth: clampRange(v: borderWidth, lo: 0.0, hi: 0.3);
 		:borderColor: borderColor;
 		:seed: if({ seed < 0 }, { 0 }, { seed });
 	}
@@ -128,7 +128,7 @@ Class of Fill is PatternFill{
 
 	## Computes/returns name (`String`).
 	replace Function of String is name(){
-		return Conditional:match(on: :mode, when: [
+		return match(on: mode, when: [
 			FillMode:LINEAR:  { 'Linear' },
 			FillMode:RADIAL:  { 'Radial' },
 			FillMode:GRAIN:   { 'Grain' },
@@ -146,7 +146,7 @@ Class of Fill is PatternFill{
 		specs:set(key: 'colorA', value: FillPropSpec(key: 'colorA', label: 'Color A', kind: FillPropKind:COLOR));
 		specs:set(key: 'colorB', value: FillPropSpec(key: 'colorB', label: 'Color B', kind: FillPropKind:COLOR));
 
-		if({ :mode == FillMode:GRAIN }, {
+		if({ mode == FillMode:GRAIN }, {
 			specs:set(key: 'grainWidth', value: FillPropSpec(key: 'grainWidth', label: 'Grain Width', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 1.0, step: 0.02));
 			specs:set(key: 'grainHeight', value: FillPropSpec(key: 'grainHeight', label: 'Grain Height', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 1.0, step: 0.02));
 			specs:set(key: 'angleDeg', value: FillPropSpec(key: 'angleDeg', label: 'Angle Deg', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 360.0, step: 5.0));
@@ -157,7 +157,7 @@ Class of Fill is PatternFill{
 			return specs;
 		});
 
-		if({ :mode == FillMode:NOISE }, {
+		if({ mode == FillMode:NOISE }, {
 			specs:set(key: 'tileWidth', value: FillPropSpec(key: 'tileWidth', label: 'Tile Width', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 1.0, step: 0.02));
 			specs:set(key: 'tileHeight', value: FillPropSpec(key: 'tileHeight', label: 'Tile Height', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 1.0, step: 0.02));
 			specs:set(key: 'angleDeg', value: FillPropSpec(key: 'angleDeg', label: 'Angle Deg', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 360.0, step: 5.0));
@@ -168,7 +168,7 @@ Class of Fill is PatternFill{
 			return specs;
 		});
 
-		if({ :mode == FillMode:PERLIN }, {
+		if({ mode == FillMode:PERLIN }, {
 			specs:set(key: 'scaleX', value: FillPropSpec(key: 'scaleX', label: 'Scale X', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 1.0, step: 0.02));
 			specs:set(key: 'scaleY', value: FillPropSpec(key: 'scaleY', label: 'Scale Y', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 1.0, step: 0.02));
 			specs:set(key: 'angleDeg', value: FillPropSpec(key: 'angleDeg', label: 'Angle Deg', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 360.0, step: 5.0));
@@ -179,7 +179,7 @@ Class of Fill is PatternFill{
 			return specs;
 		});
 
-		if({ :mode == FillMode:CLOUDS }, {
+		if({ mode == FillMode:CLOUDS }, {
 			specs:set(key: 'cloudWidth', value: FillPropSpec(key: 'cloudWidth', label: 'Cloud Width', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 1.0, step: 0.02));
 			specs:set(key: 'cloudHeight', value: FillPropSpec(key: 'cloudHeight', label: 'Cloud Height', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 1.0, step: 0.02));
 			specs:set(key: 'angleDeg', value: FillPropSpec(key: 'angleDeg', label: 'Angle Deg', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 360.0, step: 5.0));
@@ -192,7 +192,7 @@ Class of Fill is PatternFill{
 			return specs;
 		});
 
-		if({ :mode == FillMode:VORONOI }, {
+		if({ mode == FillMode:VORONOI }, {
 			specs:set(key: 'cellWidth', value: FillPropSpec(key: 'cellWidth', label: 'Cell Width', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 1.0, step: 0.02));
 			specs:set(key: 'cellHeight', value: FillPropSpec(key: 'cellHeight', label: 'Cell Height', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 1.0, step: 0.02));
 			specs:set(key: 'angleDeg', value: FillPropSpec(key: 'angleDeg', label: 'Angle Deg', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 360.0, step: 5.0));
@@ -209,7 +209,7 @@ Class of Fill is PatternFill{
 		specs:set(key: 'bounds', value: FillPropSpec(key: 'bounds', label: 'Bounds', kind: FillPropKind:INT, minVal: 0.0, maxVal: 1.0, step: 1.0, options: Array(['Inscribe', 'Circumscribe'])));
 		specs:set(key: 'centerX', value: FillPropSpec(key: 'centerX', label: 'Center X', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 1.0, step: 0.02));
 		specs:set(key: 'centerY', value: FillPropSpec(key: 'centerY', label: 'Center Y', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 1.0, step: 0.02));
-		if({ :mode != FillMode:RADIAL }, {
+		if({ mode != FillMode:RADIAL }, {
 			specs:set(key: 'angleDeg', value: FillPropSpec(key: 'angleDeg', label: 'Angle Deg', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 360.0, step: 5.0));
 		});
 		specs:set(key: 'blendWidth', value: FillPropSpec(key: 'blendWidth', label: 'Blend Width', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 1.0, step: 0.02));
@@ -219,86 +219,86 @@ Class of Fill is PatternFill{
 
 	## Returns color prop for [key].
 	replace Function of Color is getColorProp(String is key){
-		if({ key == 'colorA' }, { return :colorA; });
-		if({ key == 'colorB' }, { return :colorB; });
-		if({ key == 'borderColor' }, { return :borderColor; });
+		if({ key == 'colorA' }, { return colorA; });
+		if({ key == 'colorB' }, { return colorB; });
+		if({ key == 'borderColor' }, { return borderColor; });
 		return Color();
 	}
 
 	## Sets color prop using [key], [value].
 	replace Function is setColorProp(String is key, Color is value){
-		if({ key == 'colorA' }, { :colorA: value; });
-		if({ key == 'colorB' }, { :colorB: value; });
-		if({ key == 'borderColor' }, { :borderColor: value; });
+		if({ key == 'colorA' }, { colorA: value; });
+		if({ key == 'colorB' }, { colorB: value; });
+		if({ key == 'borderColor' }, { borderColor: value; });
 	}
 
 	## Returns float prop for [key].
 	replace Function of Float is getFloatProp(String is key){
-		if({ key == 'centerX' || key == 'grainWidth' || key == 'tileWidth' || key == 'scaleX' || key == 'cloudWidth' || key == 'cellWidth' }, { return :centerX; });
-		if({ key == 'centerY' || key == 'grainHeight' || key == 'tileHeight' || key == 'scaleY' || key == 'cloudHeight' || key == 'cellHeight' }, { return :centerY; });
-		if({ key == 'angleDeg' }, { return :angleDeg; });
-		if({ key == 'blendWidth' || key == 'colorVariation' || key == 'contrast' }, { return :blendWidth; });
-		if({ key == 'smooth' || key == 'edgeSoftness' || key == 'smoothness' || key == 'borderBlend' }, { return :smooth; });
-		if({ key == 'hueVariation' }, { return :hueVariation; });
-		if({ key == 'roughness' }, { return :roughness; });
-		if({ key == 'persistence' }, { return :persistence; });
-		if({ key == 'lacunarity' }, { return :lacunarity; });
-		if({ key == 'jitter' }, { return :jitter; });
-		if({ key == 'borderWidth' }, { return :borderWidth; });
+		if({ key == 'centerX' || key == 'grainWidth' || key == 'tileWidth' || key == 'scaleX' || key == 'cloudWidth' || key == 'cellWidth' }, { return centerX; });
+		if({ key == 'centerY' || key == 'grainHeight' || key == 'tileHeight' || key == 'scaleY' || key == 'cloudHeight' || key == 'cellHeight' }, { return centerY; });
+		if({ key == 'angleDeg' }, { return angleDeg; });
+		if({ key == 'blendWidth' || key == 'colorVariation' || key == 'contrast' }, { return blendWidth; });
+		if({ key == 'smooth' || key == 'edgeSoftness' || key == 'smoothness' || key == 'borderBlend' }, { return smooth; });
+		if({ key == 'hueVariation' }, { return hueVariation; });
+		if({ key == 'roughness' }, { return roughness; });
+		if({ key == 'persistence' }, { return persistence; });
+		if({ key == 'lacunarity' }, { return lacunarity; });
+		if({ key == 'jitter' }, { return jitter; });
+		if({ key == 'borderWidth' }, { return borderWidth; });
 		return 0.0;
 	}
 
 	## Sets float prop using [key], [value].
 	replace Function is setFloatProp(String is key, Float is value){
-		if({ key == 'centerX' || key == 'grainWidth' || key == 'tileWidth' || key == 'scaleX' || key == 'cloudWidth' || key == 'cellWidth' }, { :centerX: :clamp01(v: value); });
-		if({ key == 'centerY' || key == 'grainHeight' || key == 'tileHeight' || key == 'scaleY' || key == 'cloudHeight' || key == 'cellHeight' }, { :centerY: :clamp01(v: value); });
-		if({ key == 'angleDeg' }, { :angleDeg: value; });
-		if({ key == 'blendWidth' || key == 'colorVariation' || key == 'contrast' }, { :blendWidth: :clamp01(v: value); });
-		if({ key == 'smooth' || key == 'edgeSoftness' || key == 'smoothness' || key == 'borderBlend' }, { :smooth: :clamp01(v: value); });
-		if({ key == 'hueVariation' }, { :hueVariation: :clamp01(v: value); });
-		if({ key == 'roughness' }, { :roughness: :clampRange(v: value, lo: 0.1, hi: 1.5); });
-		if({ key == 'persistence' }, { :persistence: :clampRange(v: value, lo: 0.1, hi: 0.9); });
-		if({ key == 'lacunarity' }, { :lacunarity: :clampRange(v: value, lo: 1.2, hi: 3.5); });
-		if({ key == 'jitter' }, { :jitter: :clamp01(v: value); });
-		if({ key == 'borderWidth' }, { :borderWidth: :clampRange(v: value, lo: 0.0, hi: 0.3); });
+		if({ key == 'centerX' || key == 'grainWidth' || key == 'tileWidth' || key == 'scaleX' || key == 'cloudWidth' || key == 'cellWidth' }, { centerX: clamp01(v: value); });
+		if({ key == 'centerY' || key == 'grainHeight' || key == 'tileHeight' || key == 'scaleY' || key == 'cloudHeight' || key == 'cellHeight' }, { centerY: clamp01(v: value); });
+		if({ key == 'angleDeg' }, { angleDeg: value; });
+		if({ key == 'blendWidth' || key == 'colorVariation' || key == 'contrast' }, { blendWidth: clamp01(v: value); });
+		if({ key == 'smooth' || key == 'edgeSoftness' || key == 'smoothness' || key == 'borderBlend' }, { smooth: clamp01(v: value); });
+		if({ key == 'hueVariation' }, { hueVariation: clamp01(v: value); });
+		if({ key == 'roughness' }, { roughness: clampRange(v: value, lo: 0.1, hi: 1.5); });
+		if({ key == 'persistence' }, { persistence: clampRange(v: value, lo: 0.1, hi: 0.9); });
+		if({ key == 'lacunarity' }, { lacunarity: clampRange(v: value, lo: 1.2, hi: 3.5); });
+		if({ key == 'jitter' }, { jitter: clamp01(v: value); });
+		if({ key == 'borderWidth' }, { borderWidth: clampRange(v: value, lo: 0.0, hi: 0.3); });
 	}
 
 	## Returns int prop for [key].
 	replace Function of Int is getIntProp(String is key){
-		if({ key == 'octaves' }, { return :octaves; });
-		if({ key == 'distanceMetric' }, { return :distanceMetric; });
-		if({ key == 'bounds' }, { return :gradientBounds; });
-		if({ key == 'seed' }, { return :seed; });
+		if({ key == 'octaves' }, { return octaves; });
+		if({ key == 'distanceMetric' }, { return distanceMetric; });
+		if({ key == 'bounds' }, { return gradientBounds; });
+		if({ key == 'seed' }, { return seed; });
 		return 0;
 	}
 
 	## Sets int prop using [key], [value].
 	replace Function is setIntProp(String is key, Int is value){
 		if({ key == 'octaves' }, {
-			local Int is maxOct: if({ :mode == FillMode:PERLIN }, { 4 }, { 6 });
-			:octaves: if({ value < 1 }, { 1 }, { if({ value > maxOct }, { maxOct }, { value }) });
+			local Int is maxOct: if({ mode == FillMode:PERLIN }, { 4 }, { 6 });
+			octaves: if({ value < 1 }, { 1 }, { if({ value > maxOct }, { maxOct }, { value }) });
 		});
 		if({ key == 'distanceMetric' }, {
-			:distanceMetric: if({ value < 0 }, { 0 }, { if({ value > 2 }, { 2 }, { value }) });
+			distanceMetric: if({ value < 0 }, { 0 }, { if({ value > 2 }, { 2 }, { value }) });
 		});
 		if({ key == 'bounds' }, {
-			:gradientBounds: if({ value < 0 }, { 0 }, { if({ value > 1 }, { 1 }, { value }) });
+			gradientBounds: if({ value < 0 }, { 0 }, { if({ value > 1 }, { 1 }, { value }) });
 		});
 		if({ key == 'seed' }, {
-			:seed: if({ value < 0 }, { 0 }, { value });
+			seed: if({ value < 0 }, { 0 }, { value });
 		});
 	}
 
 	## Computes/returns to fill style (`FillStyle`).
 	replace Function of FillStyle is toFillStyle(){
-		local GradientBounds is gb: if({ :gradientBounds == 1 }, { GradientBounds:CIRCUMSCRIBE }, { GradientBounds:INSCRIBE });
-		if({ :mode == FillMode:LINEAR }, { return LinearFill(bounds: gb, colorA: :colorA, colorB: :colorB, centerX: :centerX, centerY: :centerY, angleDeg: :angleDeg, blendWidth: :blendWidth, smooth: :smooth) as FillStyle; });
-		if({ :mode == FillMode:RADIAL }, { return RadialFill(bounds: gb, colorA: :colorA, colorB: :colorB, centerX: :centerX, centerY: :centerY, blendWidth: :blendWidth, smooth: :smooth) as FillStyle; });
-		if({ :mode == FillMode:GRAIN }, { return GrainFill(colorA: :colorA, colorB: :colorB, grainWidth: :centerX, grainHeight: :centerY, angleDeg: :angleDeg, colorVariation: :blendWidth, edgeSoftness: :smooth, hueVariation: :hueVariation, seed: :seed) as FillStyle; });
-		if({ :mode == FillMode:VORONOI }, { return VoronoiFill(colorA: :colorA, colorB: :colorB, cellWidth: :centerX, cellHeight: :centerY, angleDeg: :angleDeg, colorVariation: :blendWidth, borderBlend: :smooth, jitter: :jitter, distanceMetric: :distanceMetric, borderWidth: :borderWidth, borderColor: :borderColor, seed: :seed) as FillStyle; });
-		if({ :mode == FillMode:CLOUDS }, { return CloudsFill(colorA: :colorA, colorB: :colorB, cloudWidth: :centerX, cloudHeight: :centerY, angleDeg: :angleDeg, contrast: :blendWidth, smoothness: :smooth, octaves: :octaves, persistence: :persistence, lacunarity: :lacunarity, seed: :seed) as FillStyle; });
-		if({ :mode == FillMode:NOISE }, { return NoiseFill(colorA: :colorA, colorB: :colorB, tileWidth: :centerX, tileHeight: :centerY, angleDeg: :angleDeg, colorVariation: :blendWidth, smoothness: :smooth, roughness: :roughness, seed: :seed) as FillStyle; });
-		if({ :mode == FillMode:PERLIN }, { return PerlinFill(colorA: :colorA, colorB: :colorB, scaleX: :centerX, scaleY: :centerY, angleDeg: :angleDeg, contrast: :blendWidth, smoothness: :smooth, octaves: :octaves, seed: :seed) as FillStyle; });
+		local GradientBounds is gb: if({ gradientBounds == 1 }, { GradientBounds:CIRCUMSCRIBE }, { GradientBounds:INSCRIBE });
+		if({ mode == FillMode:LINEAR }, { return LinearFill(bounds: gb, colorA: :colorA, colorB: :colorB, centerX: :centerX, centerY: :centerY, angleDeg: :angleDeg, blendWidth: :blendWidth, smooth: :smooth) as FillStyle; });
+		if({ mode == FillMode:RADIAL }, { return RadialFill(bounds: gb, colorA: :colorA, colorB: :colorB, centerX: :centerX, centerY: :centerY, blendWidth: :blendWidth, smooth: :smooth) as FillStyle; });
+		if({ mode == FillMode:GRAIN }, { return GrainFill(colorA: :colorA, colorB: :colorB, grainWidth: :centerX, grainHeight: :centerY, angleDeg: :angleDeg, colorVariation: :blendWidth, edgeSoftness: :smooth, hueVariation: :hueVariation, seed: :seed) as FillStyle; });
+		if({ mode == FillMode:VORONOI }, { return VoronoiFill(colorA: :colorA, colorB: :colorB, cellWidth: :centerX, cellHeight: :centerY, angleDeg: :angleDeg, colorVariation: :blendWidth, borderBlend: :smooth, jitter: :jitter, distanceMetric: :distanceMetric, borderWidth: :borderWidth, borderColor: :borderColor, seed: :seed) as FillStyle; });
+		if({ mode == FillMode:CLOUDS }, { return CloudsFill(colorA: :colorA, colorB: :colorB, cloudWidth: :centerX, cloudHeight: :centerY, angleDeg: :angleDeg, contrast: :blendWidth, smoothness: :smooth, octaves: :octaves, persistence: :persistence, lacunarity: :lacunarity, seed: :seed) as FillStyle; });
+		if({ mode == FillMode:NOISE }, { return NoiseFill(colorA: :colorA, colorB: :colorB, tileWidth: :centerX, tileHeight: :centerY, angleDeg: :angleDeg, colorVariation: :blendWidth, smoothness: :smooth, roughness: :roughness, seed: :seed) as FillStyle; });
+		if({ mode == FillMode:PERLIN }, { return PerlinFill(colorA: :colorA, colorB: :colorB, scaleX: :centerX, scaleY: :centerY, angleDeg: :angleDeg, contrast: :blendWidth, smoothness: :smooth, octaves: :octaves, seed: :seed) as FillStyle; });
 		return SolidFill(colorA: :colorA) as FillStyle;
 	}
 }

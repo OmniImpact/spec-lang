@@ -28,8 +28,8 @@ Class is TlsClient{
 	## the message and its phase kind; the public face delivers the
 	## currency at the call boundary. The state never outlives the call.
 	local Function is setFail(TlsError is kind, String is msg){
-		:lastErr: msg;
-		:lastKind: kind;
+		lastErr: msg;
+		lastKind: kind;
 	}
 	local Int is cipherSuite: 0;
 
@@ -39,7 +39,7 @@ Class is TlsClient{
 	## Initializes a new [TlsClient] instance.
 	replace Function is init(){
 		local [Byte] is emptyRx;
-		:rxBuf: emptyRx;
+		rxBuf: emptyRx;
 	}
 
 	local Array of Int is cAppKey: Array();
@@ -52,7 +52,7 @@ Class is TlsClient{
 
 	## Returns `true` when is connected.
 	Function of Boolean is isConnected(){
-		return :connected;
+		return connected;
 	}
 
 	local Function is appendBytes(Array of Int is dst, Array of Int is src){
@@ -120,42 +120,42 @@ Class is TlsClient{
 			i: i + 1;
 		});
 		local String is errMsg: '';
-		local Int is sent: :sock:send(data: buf, onError: local Function(SpecError of NetError is e){
+		local Int is sent: sock:send(data: buf, onError: local Function(SpecError of NetError is e){
 			errMsg: e:description;
 		});
 		if({ sent < 0 }, {
 			local String is failMsg: if({ errMsg != '' }, { errMsg }, { 'socket send failed' });
-			:setFail(kind: TlsError:SEND_FAILED, msg: failMsg);
+			setFail(kind: TlsError:SEND_FAILED, msg: failMsg);
 			return false;
 		});
 		return true;
 	}
 
 	local Function of Boolean is ensureRxBytes(Int is needed){
-		while({ (:rxBuf:length() - :rxPos) < needed }, local Function of Boolean(){
-			if({ :rxPos >= 4096 && :rxPos * 2 >= :rxBuf:length() }, {
-				:rxBuf: :rxBuf:slice(:rxPos, :rxBuf:length());
-				:rxPos: 0;
+		while({ (rxBuf:length() - rxPos) < needed }, local Function of Boolean(){
+			if({ rxPos >= 4096 && rxPos * 2 >= rxBuf:length() }, {
+				rxBuf: rxBuf:slice(rxPos, rxBuf:length());
+				rxPos: 0;
 			});
 			local String is errMsg: '';
-			local List of Byte is chunk: :sock:receive(maxBytes: 16384, onError: local Function(SpecError of NetError is e){
+			local List of Byte is chunk: sock:receive(maxBytes: 16384, onError: local Function(SpecError of NetError is e){
 				errMsg: e:description;
 			});
 			if({ errMsg != '' }, {
-				:setFail(kind: TlsError:RECV_FAILED, msg: errMsg);
+				setFail(kind: TlsError:RECV_FAILED, msg: errMsg);
 				return false;
 			});
 			if({ chunk:length() == 0 }, {
 				return false;
 			});
-			:rxBuf:appendBytes(chunk);
+			rxBuf:appendBytes(chunk);
 			return true;
 		});
-		return (:rxBuf:length() - :rxPos) >= needed;
+		return (rxBuf:length() - rxPos) >= needed;
 	}
 
 	local Function of Array of Int is readRecord(Array of Int is headerOut){
-		if({ !:ensureRxBytes(needed: 5) }, {
+		if({ !ensureRxBytes(needed: 5) }, {
 			return Array();
 		});
 		local Int is h0: (:rxBuf:get(index: :rxPos, default: 0 as Byte) as Int) & 255;
@@ -163,10 +163,10 @@ Class is TlsClient{
 		local Int is h2: (:rxBuf:get(index: :rxPos + 2, default: 0 as Byte) as Int) & 255;
 		local Int is h3: (:rxBuf:get(index: :rxPos + 3, default: 0 as Byte) as Int) & 255;
 		local Int is h4: (:rxBuf:get(index: :rxPos + 4, default: 0 as Byte) as Int) & 255;
-		local Int is recLen: :rxBuf:readU16BE(:rxPos + 3);
-		:rxPos: :rxPos + 5;
+		local Int is recLen: rxBuf:readU16BE(rxPos + 3);
+		rxPos: rxPos + 5;
 
-		if({ !:ensureRxBytes(needed: recLen) }, {
+		if({ !ensureRxBytes(needed: recLen) }, {
 			return Array();
 		});
 		headerOut:add(item: h0);
@@ -181,19 +181,19 @@ Class is TlsClient{
 			payload:add(item: (:rxBuf:get(index: :rxPos + pi, default: 0 as Byte) as Int) & 255);
 			pi: pi + 1;
 		});
-		:rxPos: :rxPos + recLen;
+		rxPos: rxPos + recLen;
 		return payload;
 	}
 
 	local Function of Array of Int is aeadSeal(Array of Int is key, Array of Int is nonce, Array of Int is aad, Array of Int is plaintext){
-		if({ :cipherSuite == 4865 }, {
+		if({ cipherSuite == 4865 }, {
 			return Aes128Gcm:seal(key: key, nonce: nonce, aad: aad, plaintext: plaintext);
 		});
 		return ChaCha20Poly1305:seal(key: key, nonce: nonce, aad: aad, plaintext: plaintext);
 	}
 
 	local Function of Array of Int is aeadOpen(Array of Int is key, Array of Int is nonce, Array of Int is aad, Array of Int is ctWithTag, Array of Boolean is okOut){
-		if({ :cipherSuite == 4865 }, {
+		if({ cipherSuite == 4865 }, {
 			return Aes128Gcm:open(key: key, nonce: nonce, aad: aad, ctWithTag: ctWithTag, okOut: okOut);
 		});
 		return ChaCha20Poly1305:open(key: key, nonce: nonce, aad: aad, ctWithTag: ctWithTag, okOut: okOut);
@@ -201,18 +201,18 @@ Class is TlsClient{
 
 	local Function of Boolean is sendEncryptedRecord(Array of Int is key, Array of Int is iv, Int is seq, Int is innerType, Array of Int is plaintext){
 		local Array of Int is inner: Array();
-		:appendBytes(dst: inner, src: plaintext);
+		appendBytes(dst: inner, src: plaintext);
 		inner:add(item: innerType & 255);
 
 		local Int is encLen: inner:length() + 16;
 		local Array of Int is aad: Array([23, 3, 3, (encLen >> 8) & 255, encLen & 255]);
-		local Array of Int is nonce: :makeNonce(iv: iv, seq: seq);
-		local Array of Int is ctTag: :aeadSeal(key: key, nonce: nonce, aad: aad, plaintext: inner);
+		local Array of Int is nonce: makeNonce(iv: iv, seq: seq);
+		local Array of Int is ctTag: aeadSeal(key: key, nonce: nonce, aad: aad, plaintext: inner);
 
 		local Array of Int is rec: Array();
-		:appendBytes(dst: rec, src: aad);
-		:appendBytes(dst: rec, src: ctTag);
-		return :sendRawBytes(data: rec);
+		appendBytes(dst: rec, src: aad);
+		appendBytes(dst: rec, src: ctTag);
+		return sendRawBytes(data: rec);
 	}
 
 	local Function of Array of Int is buildClientHello(String is host, Array of Int is clientPub){
@@ -221,10 +221,10 @@ Class is TlsClient{
 		body:add(item: 3);
 		body:add(item: 3);
 		# random (32 bytes)
-		:appendBytes(dst: body, src: :makeRandom32());
+		appendBytes(dst: body, src: makeRandom32());
 		# legacy_session_id (32 bytes for middlebox compat)
 		body:add(item: 32);
-		:appendBytes(dst: body, src: :makeRandom32());
+		appendBytes(dst: body, src: makeRandom32());
 		# cipher_suites: TLS_AES_128_GCM_SHA256 (0x1301), TLS_CHACHA20_POLY1305_SHA256 (0x1303)
 		body:add(item: 0);
 		body:add(item: 4);
@@ -252,7 +252,7 @@ Class is TlsClient{
 		exts:add(item: 0);
 		exts:add(item: (hostLen >> 8) & 255);
 		exts:add(item: hostLen & 255);
-		:appendStrBytes(dst: exts, s: host);
+		appendStrBytes(dst: exts, s: host);
 
 		# 2. supported_versions (0x002b): TLS 1.3 (0x0304)
 		exts:add(item: 0); exts:add(item: 43);
@@ -280,15 +280,15 @@ Class is TlsClient{
 		exts:add(item: 0); exts:add(item: 36);
 		exts:add(item: 0); exts:add(item: 29);
 		exts:add(item: 0); exts:add(item: 32);
-		:appendBytes(dst: exts, src: clientPub);
+		appendBytes(dst: exts, src: clientPub);
 
 		body:add(item: (exts:length() >> 8) & 255);
 		body:add(item: exts:length() & 255);
-		:appendBytes(dst: body, src: exts);
+		appendBytes(dst: body, src: exts);
 
 		# Handshake message header: type=1 (ClientHello), 24-bit length
 		local Array of Int is hsMsg: Array([1, (body:length() >> 16) & 255, (body:length() >> 8) & 255, body:length() & 255]);
-		:appendBytes(dst: hsMsg, src: body);
+		appendBytes(dst: hsMsg, src: body);
 		return hsMsg;
 	}
 
@@ -305,7 +305,7 @@ Class is TlsClient{
 			local Int is cLen: (fullMsg:get(index: pos, default: 0) << 16) | (fullMsg:get(index: pos + 1, default: 0) << 8) | fullMsg:get(index: pos + 2, default: 0);
 			pos: pos + 3;
 			if({ pos + cLen > listEnd }, { return false; });
-			outChain:add(item: :sliceBytes(src: fullMsg, start: pos, count: cLen));
+			outChain:add(item: sliceBytes(src: fullMsg, start: pos, count: cLen));
 			pos: pos + cLen;
 			if({ pos + 2 > listEnd }, { return false; });
 			local Int is extLen: (fullMsg:get(index: pos, default: 0) << 8) | fullMsg:get(index: pos + 1, default: 0);
@@ -319,58 +319,58 @@ Class is TlsClient{
 	## the public face delivers the currency at the call boundary.
 	Function of Boolean is connectImpl(String is host, Int is port: 443, Int is timeoutMs: 15000, Boolean is verifyCert: true){
 		local String is errMsg: '';
-		:sock: Socket:init():connect(host: host, port: port, timeoutMs: timeoutMs, onError: local Function(SpecError of NetError is e){
+		sock: Socket():connect(host: host, port: port, timeoutMs: timeoutMs, onError: local Function(SpecError of NetError is e){
 			errMsg: e:description;
 		});
-		if({ !:sock:isOpen() }, {
+		if({ !sock:isOpen() }, {
 			local String is failMsg: if({ errMsg != '' }, { errMsg }, { 'TCP connect failed to ' . host });
-			:setFail(kind: TlsError:CONNECT_FAILED, msg: failMsg);
+			setFail(kind: TlsError:CONNECT_FAILED, msg: failMsg);
 			return false;
 		});
-		:sock:setTimeout(timeoutMs: timeoutMs);
+		sock:setTimeout(timeoutMs: timeoutMs);
 
-		local Array of Int is clientPriv: :makeRandom32();
+		local Array of Int is clientPriv: makeRandom32();
 		local Array of Int is clientPub: X25519:publicKey(privateKey: clientPriv);
-		local Array of Int is chMsg: :buildClientHello(host: host, clientPub: clientPub);
+		local Array of Int is chMsg: buildClientHello(host: host, clientPub: clientPub);
 
 		# Send ClientHello record (type 22, legacy version 0x0301)
 		local Array of Int is chRec: Array([22, 3, 1, (chMsg:length() >> 8) & 255, chMsg:length() & 255]);
-		:appendBytes(dst: chRec, src: chMsg);
-		if({ !:sendRawBytes(data: chRec) }, {
-			:close();
+		appendBytes(dst: chRec, src: chMsg);
+		if({ !sendRawBytes(data: chRec) }, {
+			close();
 			return false;
 		});
 
 		local Array of Int is transcript: Array();
-		:appendBytes(dst: transcript, src: chMsg);
+		appendBytes(dst: transcript, src: chMsg);
 
 		# Read ServerHello
 		local Array of Int is shMsg: Array();
 		local Boolean is gotSh: false;
 		while({ !gotSh }, {
 			local Array of Int is hdr: Array();
-			local Array of Int is payload: :readRecord(headerOut: hdr);
+			local Array of Int is payload: readRecord(headerOut: hdr);
 			if({ hdr:length() < 5 }, {
-				local String is failMsg: if({ :lastErr != '' }, { :lastErr }, { 'EOF waiting for ServerHello' });
-				:setFail(kind: TlsError:HANDSHAKE_FAILED, msg: failMsg);
-				:close();
+				local String is failMsg: if({ lastErr != '' }, { lastErr }, { 'EOF waiting for ServerHello' });
+				setFail(kind: TlsError:HANDSHAKE_FAILED, msg: failMsg);
+				close();
 				return false;
 			});
 			local Int is rType: hdr:get(index: 0, default: 0);
 			if({ rType == 21 }, {
 				local Int is alertDesc: payload:get(index: 1, default: 0);
-				:setFail(kind: TlsError:HANDSHAKE_FAILED, msg: 'TLS alert during handshake (desc=' . (alertDesc as String) . ')');
-				:close();
+				setFail(kind: TlsError:HANDSHAKE_FAILED, msg: 'TLS alert during handshake (desc=' . (alertDesc as String) . ')');
+				close();
 				return false;
 			});
 			if({ rType == 22 && payload:length() >= 4 && payload:get(index: 0, default: 0) == 2 }, {
 				local Int is mLen: (payload:get(index: 1, default: 0) << 16) | (payload:get(index: 2, default: 0) << 8) | payload:get(index: 3, default: 0);
-				shMsg: :sliceBytes(src: payload, start: 0, count: 4 + mLen);
+				shMsg: sliceBytes(src: payload, start: 0, count: 4 + mLen);
 				gotSh: true;
 			});
 		});
 
-		:appendBytes(dst: transcript, src: shMsg);
+		appendBytes(dst: transcript, src: shMsg);
 
 		# Parse ServerHello to extract server X25519 public key
 		local Int is pos: 4 + 2 + 32;
@@ -379,12 +379,12 @@ Class is TlsClient{
 		local Int is csHi: shMsg:get(index: pos, default: 0);
 		local Int is csLo: shMsg:get(index: pos + 1, default: 0);
 		if({ csHi != 19 || (csLo != 1 && csLo != 3) }, {
-			:setFail(kind: TlsError:HANDSHAKE_FAILED, msg: 'Server selected unsupported cipher suite (' . (csHi as String) . ',' . (csLo as String) . ')');
-			:close();
+			setFail(kind: TlsError:HANDSHAKE_FAILED, msg: 'Server selected unsupported cipher suite (' . (csHi as String) . ',' . (csLo as String) . ')');
+			close();
 			return false;
 		});
-		:cipherSuite: (csHi << 8) | csLo;
-		local Int is keyLen: if({ :cipherSuite == 4865 }, { 16 }, { 32 });
+		cipherSuite: (csHi << 8) | csLo;
+		local Int is keyLen: if({ cipherSuite == 4865 }, { 16 }, { 32 });
 		pos: pos + 3; # cipher_suite(2) + compression(1)
 		local Int is extsLen: (shMsg:get(index: pos, default: 0) << 8) | shMsg:get(index: pos + 1, default: 0);
 		pos: pos + 2;
@@ -398,14 +398,14 @@ Class is TlsClient{
 				local Int is grp: (shMsg:get(index: pos, default: 0) << 8) | shMsg:get(index: pos + 1, default: 0);
 				local Int is kLen: (shMsg:get(index: pos + 2, default: 0) << 8) | shMsg:get(index: pos + 3, default: 0);
 				if({ grp == 29 && kLen == 32 }, {
-					serverPub: :sliceBytes(src: shMsg, start: pos + 4, count: 32);
+					serverPub: sliceBytes(src: shMsg, start: pos + 4, count: 32);
 				});
 			});
 			pos: pos + eLen;
 		});
 		if({ serverPub:length() != 32 }, {
-			:setFail(kind: TlsError:HANDSHAKE_FAILED, msg: 'ServerHello missing X25519 key_share');
-			:close();
+			setFail(kind: TlsError:HANDSHAKE_FAILED, msg: 'ServerHello missing X25519 key_share');
+			close();
 			return false;
 		});
 
@@ -437,26 +437,26 @@ Class is TlsClient{
 
 		while({ !gotFinished }, {
 			local Array of Int is hdr: Array();
-			local Array of Int is payload: :readRecord(headerOut: hdr);
+			local Array of Int is payload: readRecord(headerOut: hdr);
 			if({ hdr:length() < 5 }, {
-				:setFail(kind: TlsError:HANDSHAKE_FAILED, msg: 'EOF during encrypted server handshake');
-				:close();
+				setFail(kind: TlsError:HANDSHAKE_FAILED, msg: 'EOF during encrypted server handshake');
+				close();
 				return false;
 			});
 			local Int is rType: hdr:get(index: 0, default: 0);
 			if({ rType == 21 }, {
-				:setFail(kind: TlsError:HANDSHAKE_FAILED, msg: 'Plaintext TLS alert during handshake (desc=' . (payload:get(index: 1, default: 0) as String) . ')');
-				:close();
+				setFail(kind: TlsError:HANDSHAKE_FAILED, msg: 'Plaintext TLS alert during handshake (desc=' . (payload:get(index: 1, default: 0) as String) . ')');
+				close();
 				return false;
 			});
 			if({ rType == 23 }, {
-				local Array of Int is nonce: :makeNonce(iv: sHsIv, seq: sHsSeq);
+				local Array of Int is nonce: makeNonce(iv: sHsIv, seq: sHsSeq);
 				sHsSeq: sHsSeq + 1;
 				local Array of Boolean is okOut: Array();
-				local Array of Int is inner: :aeadOpen(key: sHsKey, nonce: nonce, aad: hdr, ctWithTag: payload, okOut: okOut);
+				local Array of Int is inner: aeadOpen(key: sHsKey, nonce: nonce, aad: hdr, ctWithTag: payload, okOut: okOut);
 				if({ !okOut:get(index: 0, default: false) }, {
-					:setFail(kind: TlsError:HANDSHAKE_FAILED, msg: 'AEAD authentication failed on server handshake record');
-					:close();
+					setFail(kind: TlsError:HANDSHAKE_FAILED, msg: 'AEAD authentication failed on server handshake record');
+					close();
 					return false;
 				});
 				local Int is endIdx: inner:length() - 1;
@@ -464,14 +464,14 @@ Class is TlsClient{
 					endIdx: endIdx - 1;
 				});
 				if({ endIdx < 0 }, {
-					:setFail(kind: TlsError:HANDSHAKE_FAILED, msg: 'Malformed empty TLS inner plaintext');
-					:close();
+					setFail(kind: TlsError:HANDSHAKE_FAILED, msg: 'Malformed empty TLS inner plaintext');
+					close();
 					return false;
 				});
 				local Int is innerType: inner:get(index: endIdx, default: 0);
 				if({ innerType == 21 }, {
-					:setFail(kind: TlsError:HANDSHAKE_FAILED, msg: 'Encrypted TLS alert during handshake (desc=' . (inner:get(index: 1, default: 0) as String) . ')');
-					:close();
+					setFail(kind: TlsError:HANDSHAKE_FAILED, msg: 'Encrypted TLS alert during handshake (desc=' . (inner:get(index: 1, default: 0) as String) . ')');
+					close();
 					return false;
 				});
 				if({ innerType == 22 }, {
@@ -486,7 +486,7 @@ Class is TlsClient{
 						if({ (hsStream:length() - hsPos) < (4 + mLen) }, {
 							return false;
 						});
-						local Array of Int is fullMsg: :sliceBytes(src: hsStream, start: hsPos, count: 4 + mLen);
+						local Array of Int is fullMsg: sliceBytes(src: hsStream, start: hsPos, count: 4 + mLen);
 						hsPos: hsPos + 4 + mLen;
 						if({ mType == 20 }, {
 							# Verify server Finished MAC
@@ -499,21 +499,21 @@ Class is TlsClient{
 								fi: fi + 1;
 							});
 							if({ mLen != 32 || diff != 0 }, {
-								:setFail(kind: TlsError:HANDSHAKE_FAILED, msg: 'Server Finished MAC verification failed');
-								:close();
+								setFail(kind: TlsError:HANDSHAKE_FAILED, msg: 'Server Finished MAC verification failed');
+								close();
 								return false;
 							});
-							:appendBytes(dst: transcript, src: fullMsg);
+							appendBytes(dst: transcript, src: fullMsg);
 							gotFinished: true;
 							return false;
 						});
 						if({ mType == 11 }, {
-							:parseCertificateMessage(fullMsg: fullMsg, outChain: serverCertChain);
+							parseCertificateMessage(fullMsg: fullMsg, outChain: serverCertChain);
 						});
-						:appendBytes(dst: transcript, src: fullMsg);
+						appendBytes(dst: transcript, src: fullMsg);
 						return true;
 					});
-					if({ :lastErr != '' }, {
+					if({ lastErr != '' }, {
 						return false;
 					});
 				});
@@ -524,8 +524,8 @@ Class is TlsClient{
 			local Array of String is certErr: Array();
 			if({ !TlsVerifier:verifyServerChain(certChain: serverCertChain, host: host, errOut: certErr) }, {
 				local String is failMsg: if({ certErr:length() > 0 }, { certErr:get(index: 0, default: 'X.509 verification failed') }, { 'X.509 verification failed' });
-				:setFail(kind: TlsError:CERT_VERIFY_FAILED, msg: failMsg);
-				:close();
+				setFail(kind: TlsError:CERT_VERIFY_FAILED, msg: failMsg);
+				close();
 				return false;
 			});
 		});
@@ -537,25 +537,25 @@ Class is TlsClient{
 		local Array of Int is cAppTraffic: Sha256:deriveSecret(secret: masterSecret, label: 'c ap traffic', transcriptHash: sFinHash);
 		local Array of Int is sAppTraffic: Sha256:deriveSecret(secret: masterSecret, label: 's ap traffic', transcriptHash: sFinHash);
 
-		:cAppKey: Sha256:hkdfExpandLabel(secret: cAppTraffic, label: 'key', context: Array(), length: keyLen);
-		:cAppIv: Sha256:hkdfExpandLabel(secret: cAppTraffic, label: 'iv', context: Array(), length: 12);
-		:cAppSeq: 0;
+		cAppKey: Sha256:hkdfExpandLabel(secret: cAppTraffic, label: 'key', context: Array(), length: keyLen);
+		cAppIv: Sha256:hkdfExpandLabel(secret: cAppTraffic, label: 'iv', context: Array(), length: 12);
+		cAppSeq: 0;
 
-		:sAppKey: Sha256:hkdfExpandLabel(secret: sAppTraffic, label: 'key', context: Array(), length: keyLen);
-		:sAppIv: Sha256:hkdfExpandLabel(secret: sAppTraffic, label: 'iv', context: Array(), length: 12);
-		:sAppSeq: 0;
+		sAppKey: Sha256:hkdfExpandLabel(secret: sAppTraffic, label: 'key', context: Array(), length: keyLen);
+		sAppIv: Sha256:hkdfExpandLabel(secret: sAppTraffic, label: 'iv', context: Array(), length: 12);
+		sAppSeq: 0;
 
 		# Send Client Finished (encrypted with client handshake key, seq = 0)
 		local Array of Int is cFinKey: Sha256:hkdfExpandLabel(secret: cHsTraffic, label: 'finished', context: Array(), length: 32);
 		local Array of Int is cVerify: Sha256:hmac(key: cFinKey, msg: sFinHash);
 		local Array of Int is cFinMsg: Array([20, 0, 0, 32]);
-		:appendBytes(dst: cFinMsg, src: cVerify);
-		if({ !:sendEncryptedRecord(key: cHsKey, iv: cHsIv, seq: 0, innerType: 22, plaintext: cFinMsg) }, {
-			:close();
+		appendBytes(dst: cFinMsg, src: cVerify);
+		if({ !sendEncryptedRecord(key: cHsKey, iv: cHsIv, seq: 0, innerType: 22, plaintext: cFinMsg) }, {
+			close();
 			return false;
 		});
 
-		:connected: true;
+		connected: true;
 		return true;
 	}
 
@@ -565,9 +565,9 @@ Class is TlsClient{
 	## the variant names the failing phase, the description carries the
 	## detail). The Boolean return observes the outcome regardless.
 	Function of Boolean is connect(String is host, Int is port: 443, Int is timeoutMs: 15000, Boolean is verifyCert: true, Function is onError: local Function(SpecError of TlsError is error){}){
-		local Boolean is ok: :connectImpl(host: host, port: port, timeoutMs: timeoutMs, verifyCert: verifyCert);
-		if({ !ok && :lastErr != '' && Mem:hasClosure(cb: onError) }, {
-			onError(SpecError:init(kind: :lastKind, description: :lastErr));
+		local Boolean is ok: connectImpl(host: host, port: port, timeoutMs: timeoutMs, verifyCert: verifyCert);
+		if({ !ok && lastErr != '' && Mem:hasClosure(cb: onError) }, {
+			onError(SpecError(kind: lastKind, description: lastErr));
 		});
 		return ok;
 	}
@@ -575,17 +575,17 @@ Class is TlsClient{
 	## Sends [text] over the established TLS session, reporting failure
 	## through [onError] as the full error currency.
 	Function of Boolean is sendString(String is text, Function is onError: local Function(SpecError of TlsError is error){}){
-		local Boolean is ok: :sendStringImpl(text: text);
-		if({ !ok && :lastErr != '' && Mem:hasClosure(cb: onError) }, {
-			onError(SpecError:init(kind: :lastKind, description: :lastErr));
+		local Boolean is ok: sendStringImpl(text: text);
+		if({ !ok && lastErr != '' && Mem:hasClosure(cb: onError) }, {
+			onError(SpecError(kind: lastKind, description: lastErr));
 		});
 		return ok;
 	}
 
 	## Performs send string impl ([text]), returning `true` on success.
 	Function of Boolean is sendStringImpl(String is text){
-		if({ !:connected }, {
-			:setFail(kind: TlsError:NOT_CONNECTED, msg: 'TLS client not connected');
+		if({ !connected }, {
+			setFail(kind: TlsError:NOT_CONNECTED, msg: 'TLS client not connected');
 			return false;
 		});
 		local Int is totalLen: text:byteLength();
@@ -598,8 +598,8 @@ Class is TlsClient{
 				chunk:add(item: text:byteAt(index: off + i, default: 0));
 				i: i + 1;
 			});
-			local Boolean is ok: :sendEncryptedRecord(key: :cAppKey, iv: :cAppIv, seq: :cAppSeq, innerType: 23, plaintext: chunk);
-			:cAppSeq: :cAppSeq + 1;
+			local Boolean is ok: sendEncryptedRecord(key: cAppKey, iv: cAppIv, seq: cAppSeq, innerType: 23, plaintext: chunk);
+			cAppSeq: cAppSeq + 1;
 			if({ !ok }, {
 				return false;
 			});
@@ -611,12 +611,12 @@ Class is TlsClient{
 	## Reads and decrypts all application data until close_notify or EOF.
 	Function of String is recvAllString(){
 		local [Byte] is out;
-		if({ !:connected }, {
+		if({ !connected }, {
 			return '';
 		});
 		while({ true }, local Function of Boolean(){
 			local Array of Int is hdr: Array();
-			local Array of Int is payload: :readRecord(headerOut: hdr);
+			local Array of Int is payload: readRecord(headerOut: hdr);
 			if({ hdr:length() < 5 }, {
 				return false;
 			});
@@ -627,12 +627,12 @@ Class is TlsClient{
 			if({ rType != 23 }, {
 				return true;
 			});
-			local Array of Int is nonce: :makeNonce(iv: :sAppIv, seq: :sAppSeq);
-			:sAppSeq: :sAppSeq + 1;
+			local Array of Int is nonce: makeNonce(iv: sAppIv, seq: sAppSeq);
+			sAppSeq: sAppSeq + 1;
 			local Array of Boolean is okOut: Array();
-			local Array of Int is inner: :aeadOpen(key: :sAppKey, nonce: nonce, aad: hdr, ctWithTag: payload, okOut: okOut);
+			local Array of Int is inner: aeadOpen(key: sAppKey, nonce: nonce, aad: hdr, ctWithTag: payload, okOut: okOut);
 			if({ !okOut:get(index: 0, default: false) }, {
-				:setFail(kind: TlsError:SEND_FAILED, msg: 'AEAD authentication failed on application data');
+				setFail(kind: TlsError:SEND_FAILED, msg: 'AEAD authentication failed on application data');
 				return false;
 			});
 			local Int is endIdx: inner:length() - 1;
@@ -660,7 +660,7 @@ Class is TlsClient{
 
 	## Executes close.
 	Function is close(){
-		:connected: false;
-		:sock:close();
+		connected: false;
+		sock:close();
 	}
 }

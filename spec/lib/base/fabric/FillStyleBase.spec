@@ -35,7 +35,7 @@ Class is FillStyleBase{
 
 	## Serializes a [Color] to a JSON-compatible RGBA map.
 	Function of Map of String to Any is colorToJsonMap(Color is c){
-		local Map of String to Any is m: Map:init();
+		local Map of String to Any is m: Map();
 		m:set(key: 'r', value: JsonNumber(rawText: c:red() as String, isFloating: false));
 		m:set(key: 'g', value: JsonNumber(rawText: c:green() as String, isFloating: false));
 		m:set(key: 'b', value: JsonNumber(rawText: c:blue() as String, isFloating: false));
@@ -111,7 +111,7 @@ Class is FillStyleBase{
 			mb: ((mb as Float) * keep + 0.5) as Int;
 		}); });
 		local Int is ab: if({ cov >= 1.0 }, { ma }, { (((ma as Float) * cov) + 0.5) as Int });
-		:blendDirect(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: mr, srcG: mg, srcB: mb, srcA: ab);
+		blendDirect(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: mr, srcG: mg, srcB: mb, srcA: ab);
 	}
 
 	## Default row renderer delegating each covered pixel to [style:sampleAtPx].
@@ -134,13 +134,13 @@ Class is FillStyleBase{
 			while({ px < cX1 }, {
 				local Float is cov: 1.0;
 				if({ r > 0 }, {
-					local Float is sd: :roundBoxSd(px: (px as Float) + 0.5, py: (py as Float) + 0.5, cx: cx, cy: cy, halfW: halfW, halfH: halfH, r: rf);
+					local Float is sd: roundBoxSd(px: (px as Float) + 0.5, py: (py as Float) + 0.5, cx: cx, cy: cy, halfW: halfW, halfH: halfH, r: rf);
 					cov: Math:clamp01(val: 0.5 - sd);
 				});
 				if({ cov > 0.0 }, {
 					local Color is c: style:sampleAtPx(lx: px - x, ly: py - y, w: w, h: h);
 					local Int is ab: (((c:alpha() as Float) * cov) + 0.5) as Int;
-					:blendDirect(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: c:red(), srcG: c:green(), srcB: c:blue(), srcA: ab);
+					blendDirect(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: c:red(), srcG: c:green(), srcB: c:blue(), srcA: ab);
 				});
 				px: px + 1;
 			});

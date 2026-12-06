@@ -18,11 +18,11 @@ Class is ReadOnly of T{
 
 	## Returns the wrapped read-only value.
 	Function of T is get(){
-		return :value;
+		return value;
 	}
 
 	## Invokes [action] with the wrapped read-only value.
 	Function is with(Function is action){
-		:invokeAction(action: action, val: :value);
+		invokeAction(action: action, val: value);
 	}
 }

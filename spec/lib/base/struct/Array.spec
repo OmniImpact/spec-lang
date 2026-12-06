@@ -46,32 +46,32 @@ Class of Mergeable is Array of T{
 
 	## Initializes an Array by copying all elements from a [List].
 	replace Function is init(List of T is items){
-		:elemKind: 0;
-		:addList(other: items);
+		elemKind: 0;
+		addList(other: items);
 	}
 
 	## Destroys native/backing storage owned by this instance.
 	Function is destroy(){
-		if({ :items != 0 }, {
-			if({ :elemKind == 1 }, {
+		if({ items != 0 }, {
+			if({ elemKind == 1 }, {
 				local Int is i: 0;
-				while({ i < :len }, {
-					local Int is it: Mem:loadI64(ptr: :items, byteOffset: i * 8);
+				while({ i < len }, {
+					local Int is it: Mem:loadI64(ptr: items, byteOffset: i * 8);
 					if({ it != 0 }, { Mem:releaseAddr(objAddr: it); });
 					i: i + 1;
 				});
 			});
-			Mem:free(ptr: :items);
-			:items: 0;
+			Mem:free(ptr: items);
+			items: 0;
 		});
 	}
 
 	## Executes visit arc with [cb].
 	Function is visitArc(Int is cb){
-		if({ :items != 0 && :elemKind == 1 }, {
+		if({ items != 0 && elemKind == 1 }, {
 			local Int is i: 0;
-			while({ i < :len }, {
-				local Int is it: Mem:loadI64(ptr: :items, byteOffset: i * 8);
+			while({ i < len }, {
+				local Int is it: Mem:loadI64(ptr: items, byteOffset: i * 8);
 				if({ it != 0 }, { Mem:callVisitCb(cbPtr: cb, childAddr: it); });
 				i: i + 1;
 			});
@@ -86,13 +86,13 @@ Class of Mergeable is Array of T{
 
 	local Function of Array of T is newLike(){
 		local Array of T is out: Array();
-		out:elemKind: :elemKind;
+		out:elemKind: elemKind;
 		return out;
 	}
 
 	## Appends all elements of [other] into this array.
 	Function is addArray(Array of T is other){
-		if({ :frozen }, {
+		if({ frozen }, {
 			Mem:panic(msg: 'Mutation attempted on frozen Array');
 			return;
 		});
@@ -100,55 +100,55 @@ Class of Mergeable is Array of T{
 		local Int is oAddr: Mem:objToAddr(obj: other);
 		if({ oAddr == 0 }, { return; });
 		if({ aAddr == oAddr }, {
-			:lockSelf();
-			local Int is n: :len;
-			if({ n + n > :cap }, {
-				local Int is ncap: if({ :cap == 0 }, { 8 }, { :cap * 2 });
+			lockSelf();
+			local Int is n: len;
+			if({ n + n > cap }, {
+				local Int is ncap: if({ cap == 0 }, { 8 }, { cap * 2 });
 				while({ ncap < n + n }, { ncap: ncap * 2; });
-				:items: Mem:realloc(ptr: :items, bytes: ncap * 8);
-				:cap: ncap;
+				items: Mem:realloc(ptr: items, bytes: ncap * 8);
+				cap: ncap;
 			});
 			local Int is i: 0;
 			while({ i < n }, {
-				local Int is it: Mem:loadI64(ptr: :items, byteOffset: i * 8);
-				if({ :elemKind == 1 && it != 0 }, { Mem:retainAddr(objAddr: it); });
-				Mem:storeI64(ptr: :items, byteOffset: (n + i) * 8, val: it);
+				local Int is it: Mem:loadI64(ptr: items, byteOffset: i * 8);
+				if({ elemKind == 1 && it != 0 }, { Mem:retainAddr(objAddr: it); });
+				Mem:storeI64(ptr: items, byteOffset: (n + i) * 8, val: it);
 				i: i + 1;
 			});
-			:len: n + n;
-			:unlockSelf();
+			len: n + n;
+			unlockSelf();
 			return;
 		});
 		if({ aAddr < oAddr }, {
-			:lockSelf();
+			lockSelf();
 			other:lockSelf();
 		}, {
 			other:lockSelf();
-			:lockSelf();
+			lockSelf();
 		});
 		local Int is oLen: other:len;
 		local Int is oItems: other:items;
-		if({ :len + oLen > :cap }, {
-			local Int is ncap2: if({ :cap == 0 }, { 8 }, { :cap * 2 });
-			while({ ncap2 < :len + oLen }, { ncap2: ncap2 * 2; });
-			:items: Mem:realloc(ptr: :items, bytes: ncap2 * 8);
-			:cap: ncap2;
+		if({ len + oLen > cap }, {
+			local Int is ncap2: if({ cap == 0 }, { 8 }, { cap * 2 });
+			while({ ncap2 < len + oLen }, { ncap2: ncap2 * 2; });
+			items: Mem:realloc(ptr: items, bytes: ncap2 * 8);
+			cap: ncap2;
 		});
 		local Int is j: 0;
 		while({ j < oLen }, {
 			local Int is oit: Mem:loadI64(ptr: oItems, byteOffset: j * 8);
-			if({ :elemKind == 1 && oit != 0 }, { Mem:retainAddr(objAddr: oit); });
-			Mem:storeI64(ptr: :items, byteOffset: (:len + j) * 8, val: oit);
+			if({ elemKind == 1 && oit != 0 }, { Mem:retainAddr(objAddr: oit); });
+			Mem:storeI64(ptr: items, byteOffset: (len + j) * 8, val: oit);
 			j: j + 1;
 		});
-		:len: :len + oLen;
-		:unlockSelf();
+		len: len + oLen;
+		unlockSelf();
 		other:unlockSelf();
 	}
 
 	## Appends all elements of [other] (a List) into this array.
 	Function is addList(List of T is other){
-		if({ :frozen }, {
+		if({ frozen }, {
 			Mem:panic(msg: 'Mutation attempted on frozen Array');
 			return;
 		});
@@ -159,12 +159,12 @@ Class of Mergeable is Array of T{
 		local Int is oData: other:rawDataAddr();
 		if({ oData == 0 }, { return; });
 		local Boolean is oByteMode: other:isByteMode();
-		:lockSelf();
-		if({ :len + oLen > :cap }, {
-			local Int is ncap: if({ :cap == 0 }, { 8 }, { :cap * 2 });
-			while({ ncap < :len + oLen }, { ncap: ncap * 2; });
-			:items: Mem:realloc(ptr: :items, bytes: ncap * 8);
-			:cap: ncap;
+		lockSelf();
+		if({ len + oLen > cap }, {
+			local Int is ncap: if({ cap == 0 }, { 8 }, { cap * 2 });
+			while({ ncap < len + oLen }, { ncap: ncap * 2; });
+			items: Mem:realloc(ptr: items, bytes: ncap * 8);
+			cap: ncap;
 		});
 		local Int is j: 0;
 		while({ j < oLen }, {
@@ -173,36 +173,36 @@ Class of Mergeable is Array of T{
 			}, {
 				Mem:loadI64(ptr: oData, byteOffset: j * 8)
 			});
-			if({ !oByteMode && :elemKind == 1 && oit != 0 }, { Mem:retainAddr(objAddr: oit); });
-			Mem:storeI64(ptr: :items, byteOffset: (:len + j) * 8, val: oit);
+			if({ !oByteMode && elemKind == 1 && oit != 0 }, { Mem:retainAddr(objAddr: oit); });
+			Mem:storeI64(ptr: items, byteOffset: (len + j) * 8, val: oit);
 			j: j + 1;
 		});
-		:len: :len + oLen;
-		:unlockSelf();
+		len: len + oLen;
+		unlockSelf();
 	}
 
 	## Merges all elements of [other] into this array (appending in order).
 	##
 	## @param other: Source array to append.
 	replace Function is merge(Array of T is other){
-		:addArray(other: other);
+		addArray(other: other);
 	}
 
 	## Marks this array as frozen (immutable).
 	Function is freeze(){
-		:lockSelf();
-		:frozen: true;
-		:unlockSelf();
+		lockSelf();
+		frozen: true;
+		unlockSelf();
 	}
 
 	## Returns the number of elements contained in the array.
 	##
 	## @return: Element count.
 	Function of Int is length(){
-		if({ :frozen }, { return :len; });
-		:lockSelf();
-		local Int is n: :len;
-		:unlockSelf();
+		if({ frozen }, { return len; });
+		lockSelf();
+		local Int is n: len;
+		unlockSelf();
 		return n;
 	}
 
@@ -213,8 +213,8 @@ Class of Mergeable is Array of T{
 
 	## Direct element load for frozen arrays when [index] is already in bounds.
 	local Function of T is getFrozenAt(Int is index){
-		local Int is valAddr: Mem:loadI64(ptr: :items, byteOffset: index * 8);
-		if({ :elemKind == 1 && valAddr != 0 }, {
+		local Int is valAddr: Mem:loadI64(ptr: items, byteOffset: index * 8);
+		if({ elemKind == 1 && valAddr != 0 }, {
 			Mem:retainAddr(objAddr: valAddr);
 			Mem:claimPoolAddr(objAddr: valAddr);
 		});
@@ -226,20 +226,20 @@ Class of Mergeable is Array of T{
 	## @param index: Zero-based position.
 	## @return: The element at [index].
 	Function of T is get(Int is index){
-		local Boolean is isFrozen: :frozen;
-		if({ !isFrozen }, { :lockSelf(); });
-		if({ index < 0 || index >= :len }, {
-			local Int is curLen: :len;
-			if({ !isFrozen }, { :unlockSelf(); });
-			:panicIndexOutOfBounds(index: index, curLen: curLen);
+		local Boolean is isFrozen: frozen;
+		if({ !isFrozen }, { lockSelf(); });
+		if({ index < 0 || index >= len }, {
+			local Int is curLen: len;
+			if({ !isFrozen }, { unlockSelf(); });
+			panicIndexOutOfBounds(index: index, curLen: curLen);
 			return Mem:scalarToAny(val: 0);
 		});
-		local Int is valAddr: Mem:loadI64(ptr: :items, byteOffset: index * 8);
-		if({ :elemKind == 1 && valAddr != 0 }, {
+		local Int is valAddr: Mem:loadI64(ptr: items, byteOffset: index * 8);
+		if({ elemKind == 1 && valAddr != 0 }, {
 			Mem:retainAddr(objAddr: valAddr);
 			Mem:claimPoolAddr(objAddr: valAddr);
 		});
-		if({ !isFrozen }, { :unlockSelf(); });
+		if({ !isFrozen }, { unlockSelf(); });
 		return Mem:scalarToAny(val: valAddr);
 	}
 
@@ -250,18 +250,18 @@ Class of Mergeable is Array of T{
 	## @return: The element, or [default].
 	## @fallback: Returns [default] when index < 0 or index >= length().
 	Function of T is get(Int is index, T is default){
-		local Boolean is isFrozen: :frozen;
-		if({ !isFrozen }, { :lockSelf(); });
-		if({ index < 0 || index >= :len }, {
-			if({ !isFrozen }, { :unlockSelf(); });
+		local Boolean is isFrozen: frozen;
+		if({ !isFrozen }, { lockSelf(); });
+		if({ index < 0 || index >= len }, {
+			if({ !isFrozen }, { unlockSelf(); });
 			return default;
 		});
-		local Int is valAddr: Mem:loadI64(ptr: :items, byteOffset: index * 8);
-		if({ :elemKind == 1 && valAddr != 0 }, {
+		local Int is valAddr: Mem:loadI64(ptr: items, byteOffset: index * 8);
+		if({ elemKind == 1 && valAddr != 0 }, {
 			Mem:retainAddr(objAddr: valAddr);
 			Mem:claimPoolAddr(objAddr: valAddr);
 		});
-		if({ !isFrozen }, { :unlockSelf(); });
+		if({ !isFrozen }, { unlockSelf(); });
 		return Mem:scalarToAny(val: valAddr);
 	}
 
@@ -273,20 +273,20 @@ Class of Mergeable is Array of T{
 	## @return: The element, or [default].
 	## @fallback: Returns [default] when index < 0 or index >= length().
 	Function of T is get(Int is index, T is default, Function is error){
-		local Boolean is isFrozen: :frozen;
-		if({ !isFrozen }, { :lockSelf(); });
-		if({ index < 0 || index >= :len }, {
-			local Int is curLen: :len;
-			if({ !isFrozen }, { :unlockSelf(); });
-			:notifyError(error: error, msg: 'Array index out of bounds: index ' . (index as String) . ' for length ' . (curLen as String));
+		local Boolean is isFrozen: frozen;
+		if({ !isFrozen }, { lockSelf(); });
+		if({ index < 0 || index >= len }, {
+			local Int is curLen: len;
+			if({ !isFrozen }, { unlockSelf(); });
+			notifyError(error: error, msg: 'Array index out of bounds: index ' . (index as String) . ' for length ' . (curLen as String));
 			return default;
 		});
-		local Int is valAddr: Mem:loadI64(ptr: :items, byteOffset: index * 8);
-		if({ :elemKind == 1 && valAddr != 0 }, {
+		local Int is valAddr: Mem:loadI64(ptr: items, byteOffset: index * 8);
+		if({ elemKind == 1 && valAddr != 0 }, {
 			Mem:retainAddr(objAddr: valAddr);
 			Mem:claimPoolAddr(objAddr: valAddr);
 		});
-		if({ !isFrozen }, { :unlockSelf(); });
+		if({ !isFrozen }, { unlockSelf(); });
 		return Mem:scalarToAny(val: valAddr);
 	}
 
@@ -294,23 +294,23 @@ Class of Mergeable is Array of T{
 	##
 	## @param item: Value to append.
 	Function is add(Any is item){
-		if({ :frozen }, {
+		if({ frozen }, {
 			Mem:panic(msg: 'Mutation attempted on frozen Array');
 			return;
 		});
-		:lockSelf();
-		if({ :len >= :cap }, {
-			local Int is ncap: if({ :cap == 0 }, { 8 }, { :cap * 2 });
-			:items: Mem:realloc(ptr: :items, bytes: ncap * 8);
-			:cap: ncap;
+		lockSelf();
+		if({ len >= cap }, {
+			local Int is ncap: if({ cap == 0 }, { 8 }, { cap * 2 });
+			items: Mem:realloc(ptr: items, bytes: ncap * 8);
+			cap: ncap;
 		});
 		local Int is itemAddr: Mem:objToAddr(obj: item);
-		if({ :elemKind == 1 && itemAddr != 0 }, {
+		if({ elemKind == 1 && itemAddr != 0 }, {
 			Mem:retainAddr(objAddr: itemAddr);
 		});
-		Mem:storeI64(ptr: :items, byteOffset: :len * 8, val: itemAddr);
-		:len: :len + 1;
-		:unlockSelf();
+		Mem:storeI64(ptr: items, byteOffset: len * 8, val: itemAddr);
+		len: len + 1;
+		unlockSelf();
 	}
 
 	## Replaces the element at the specified zero-based [index] with [item].
@@ -318,48 +318,48 @@ Class of Mergeable is Array of T{
 	## @param index: Zero-based position.
 	## @param item: Replacement element value.
 	Function is set(Int is index, T is item){
-		if({ :frozen }, {
+		if({ frozen }, {
 			Mem:panic(msg: 'Mutation attempted on frozen Array');
 			return;
 		});
-		:lockSelf();
-		if({ index < 0 || index >= :len }, {
-			local Int is curLen: :len;
-			:unlockSelf();
+		lockSelf();
+		if({ index < 0 || index >= len }, {
+			local Int is curLen: len;
+			unlockSelf();
 			Mem:panic(msg: 'Array assignment index out of bounds: index ' . (index as String) . ' for length ' . (curLen as String));
 			return;
 		});
 		local Int is itemAddr: Mem:objToAddr(obj: item);
 		local Int is oldAddr: 0;
-		if({ :elemKind == 1 }, {
+		if({ elemKind == 1 }, {
 			if({ itemAddr != 0 }, { Mem:retainAddr(objAddr: itemAddr); });
-			oldAddr: Mem:loadI64(ptr: :items, byteOffset: index * 8);
+			oldAddr: Mem:loadI64(ptr: items, byteOffset: index * 8);
 		});
-		Mem:storeI64(ptr: :items, byteOffset: index * 8, val: itemAddr);
-		:unlockSelf();
-		if({ :elemKind == 1 && oldAddr != 0 }, {
+		Mem:storeI64(ptr: items, byteOffset: index * 8, val: itemAddr);
+		unlockSelf();
+		if({ elemKind == 1 && oldAddr != 0 }, {
 			Mem:releaseAddr(objAddr: oldAddr);
 		});
 	}
 
 	## Removes and returns the last element in the array (panics if empty).
 	Function of T is pop(){
-		if({ :frozen }, {
+		if({ frozen }, {
 			Mem:panic(msg: 'Mutation attempted on frozen Array');
 			return Mem:scalarToAny(val: 0);
 		});
-		:lockSelf();
-		if({ :len == 0 }, {
-			:unlockSelf();
+		lockSelf();
+		if({ len == 0 }, {
+			unlockSelf();
 			Mem:panic(msg: 'Array pop on empty array');
 			return Mem:scalarToAny(val: 0);
 		});
-		:len: :len - 1;
-		local Int is valAddr: Mem:loadI64(ptr: :items, byteOffset: :len * 8);
-		if({ :elemKind == 1 && valAddr != 0 }, {
+		len: len - 1;
+		local Int is valAddr: Mem:loadI64(ptr: items, byteOffset: len * 8);
+		if({ elemKind == 1 && valAddr != 0 }, {
 			Mem:claimPoolAddr(objAddr: valAddr);
 		});
-		:unlockSelf();
+		unlockSelf();
 		return Mem:scalarToAny(val: valAddr);
 	}
 
@@ -369,21 +369,21 @@ Class of Mergeable is Array of T{
 	## @return: The removed last element, or [default].
 	## @fallback: Returns [default] when the array has zero elements.
 	Function of T is pop(T is default){
-		if({ :frozen }, {
+		if({ frozen }, {
 			Mem:panic(msg: 'Mutation attempted on frozen Array');
 			return default;
 		});
-		:lockSelf();
-		if({ :len == 0 }, {
-			:unlockSelf();
+		lockSelf();
+		if({ len == 0 }, {
+			unlockSelf();
 			return default;
 		});
-		:len: :len - 1;
-		local Int is valAddr: Mem:loadI64(ptr: :items, byteOffset: :len * 8);
-		if({ :elemKind == 1 && valAddr != 0 }, {
+		len: len - 1;
+		local Int is valAddr: Mem:loadI64(ptr: items, byteOffset: len * 8);
+		if({ elemKind == 1 && valAddr != 0 }, {
 			Mem:claimPoolAddr(objAddr: valAddr);
 		});
-		:unlockSelf();
+		unlockSelf();
 		return Mem:scalarToAny(val: valAddr);
 	}
 
@@ -394,48 +394,48 @@ Class of Mergeable is Array of T{
 	## @return: The removed last element, or [default].
 	## @fallback: Returns [default] when the array has zero elements.
 	Function of T is pop(T is default, Function is error){
-		if({ :frozen }, {
+		if({ frozen }, {
 			Mem:panic(msg: 'Mutation attempted on frozen Array');
 			return default;
 		});
-		:lockSelf();
-		if({ :len == 0 }, {
-			:unlockSelf();
-			:notifyError(error: error, msg: 'Array pop on empty array');
+		lockSelf();
+		if({ len == 0 }, {
+			unlockSelf();
+			notifyError(error: error, msg: 'Array pop on empty array');
 			return default;
 		});
-		:len: :len - 1;
-		local Int is valAddr: Mem:loadI64(ptr: :items, byteOffset: :len * 8);
-		if({ :elemKind == 1 && valAddr != 0 }, {
+		len: len - 1;
+		local Int is valAddr: Mem:loadI64(ptr: items, byteOffset: len * 8);
+		if({ elemKind == 1 && valAddr != 0 }, {
 			Mem:claimPoolAddr(objAddr: valAddr);
 		});
-		:unlockSelf();
+		unlockSelf();
 		return Mem:scalarToAny(val: valAddr);
 	}
 
 	## Removes and returns the element at [index], panicking if out of bounds.
 	Function of T is removeAt(Int is index){
-		if({ :frozen }, {
+		if({ frozen }, {
 			Mem:panic(msg: 'Mutation attempted on frozen Array');
 			return Mem:scalarToAny(val: 0);
 		});
-		:lockSelf();
-		if({ index < 0 || index >= :len }, {
-			local Int is curLen: :len;
-			:unlockSelf();
+		lockSelf();
+		if({ index < 0 || index >= len }, {
+			local Int is curLen: len;
+			unlockSelf();
 			Mem:panic(msg: 'Array index out of bounds: index ' . (index as String) . ' for length ' . (curLen as String));
 			return Mem:scalarToAny(val: 0);
 		});
-		local Int is valAddr: Mem:loadI64(ptr: :items, byteOffset: index * 8);
-		local Int is tailCount: :len - index - 1;
+		local Int is valAddr: Mem:loadI64(ptr: items, byteOffset: index * 8);
+		local Int is tailCount: len - index - 1;
 		if({ tailCount > 0 }, {
-			Mem:move(dst: :items + (index * 8), src: :items + ((index + 1) * 8), bytes: tailCount * 8);
+			Mem:move(dst: items + (index * 8), src: items + ((index + 1) * 8), bytes: tailCount * 8);
 		});
-		:len: :len - 1;
-		if({ :elemKind == 1 && valAddr != 0 }, {
+		len: len - 1;
+		if({ elemKind == 1 && valAddr != 0 }, {
 			Mem:claimPoolAddr(objAddr: valAddr);
 		});
-		:unlockSelf();
+		unlockSelf();
 		return Mem:scalarToAny(val: valAddr);
 	}
 
@@ -446,25 +446,25 @@ Class of Mergeable is Array of T{
 	## @return: The removed element, or [default].
 	## @fallback: Returns [default] when index is out of bounds.
 	Function of T is removeAt(Int is index, T is default){
-		if({ :frozen }, {
+		if({ frozen }, {
 			Mem:panic(msg: 'Mutation attempted on frozen Array');
 			return default;
 		});
-		:lockSelf();
-		if({ index < 0 || index >= :len }, {
-			:unlockSelf();
+		lockSelf();
+		if({ index < 0 || index >= len }, {
+			unlockSelf();
 			return default;
 		});
-		local Int is valAddr: Mem:loadI64(ptr: :items, byteOffset: index * 8);
-		local Int is tailCount: :len - index - 1;
+		local Int is valAddr: Mem:loadI64(ptr: items, byteOffset: index * 8);
+		local Int is tailCount: len - index - 1;
 		if({ tailCount > 0 }, {
-			Mem:move(dst: :items + (index * 8), src: :items + ((index + 1) * 8), bytes: tailCount * 8);
+			Mem:move(dst: items + (index * 8), src: items + ((index + 1) * 8), bytes: tailCount * 8);
 		});
-		:len: :len - 1;
-		if({ :elemKind == 1 && valAddr != 0 }, {
+		len: len - 1;
+		if({ elemKind == 1 && valAddr != 0 }, {
 			Mem:claimPoolAddr(objAddr: valAddr);
 		});
-		:unlockSelf();
+		unlockSelf();
 		return Mem:scalarToAny(val: valAddr);
 	}
 
@@ -474,8 +474,8 @@ Class of Mergeable is Array of T{
 	## @param end: Exclusive end index.
 	## @return: New sliced [Array].
 	Function of Array of T is slice(Int is start, Int is end){
-		local Array of T is res: :newLike();
-		local Int is len: :length();
+		local Array of T is res: newLike();
+		local Int is len: length();
 		local Int is s: match(when: [
 			{ start < 0 }: { 0 },
 			else:          { start }
@@ -486,7 +486,7 @@ Class of Mergeable is Array of T{
 		]);
 		local Int is i: s;
 		while({ i < e }, {
-			res:add(item: :get(index: i));
+			res:add(item: get(index: i));
 			i: i + 1;
 		});
 		return res;
@@ -494,18 +494,18 @@ Class of Mergeable is Array of T{
 
 	## Empties the array, resetting its length to zero.
 	Function is clear(){
-		if({ :frozen }, {
+		if({ frozen }, {
 			Mem:panic(msg: 'Mutation attempted on frozen Array');
 			return;
 		});
-		:lockSelf();
-		local Int is oldLen: :len;
-		local Int is oldItems: :items;
-		local Int is kind: :elemKind;
-		:items: 0;
-		:len: 0;
-		:cap: 0;
-		:unlockSelf();
+		lockSelf();
+		local Int is oldLen: len;
+		local Int is oldItems: items;
+		local Int is kind: elemKind;
+		items: 0;
+		len: 0;
+		cap: 0;
+		unlockSelf();
 		if({ oldItems != 0 }, {
 			if({ kind == 1 }, {
 				local Int is i: 0;
@@ -528,7 +528,7 @@ Class of Mergeable is Array of T{
 	## @return: Matching index, or [default].
 	## @fallback: Returns [default] (conventionally -1) if the item is absent.
 	Function of Int is indexOf(String is search, Int is default: -1){
-		local Int is len: :length();
+		local Int is len: length();
 		local Int is i: 0;
 		local Int is found: default;
 		while({ found == default && i < len }, {
@@ -545,19 +545,19 @@ Class of Mergeable is Array of T{
 	##
 	## @param action: Function invoked for each item.
 	Function is each(Function is action){
-		if({ :frozen }, {
+		if({ frozen }, {
 			local Int is len: :len;
 			local Int is i: 0;
 			while({ i < len }, {
-				action(:getFrozenAt(index: i));
+				action(getFrozenAt(index: i));
 				i: i + 1;
 			});
 			return;
 		});
-		local Int is len: :length();
+		local Int is len: length();
 		local Int is i: 0;
 		while({ i < len }, {
-			action(:get(index: i));
+			action(get(index: i));
 			i: i + 1;
 		});
 	}
@@ -567,21 +567,21 @@ Class of Mergeable is Array of T{
 	## @param predicate: Function returning `true` for a match.
 	## @return: `true` if any element matches, `false` otherwise.
 	Function of Boolean is any(Function of Boolean is predicate){
-		if({ :frozen }, {
+		if({ frozen }, {
 			local Int is len: :len;
 			local Int is i: 0;
 			while({ i < len }, {
-				if({ predicate(:getFrozenAt(index: i)) }, {
+				if({ predicate(getFrozenAt(index: i)) }, {
 					return true;
 				});
 				i: i + 1;
 			});
 			return false;
 		});
-		local Int is len: :length();
+		local Int is len: length();
 		local Int is i: 0;
 		while({ i < len }, {
-			if({ predicate(:get(index: i)) }, {
+			if({ predicate(get(index: i)) }, {
 				return true;
 			});
 			i: i + 1;
@@ -594,23 +594,23 @@ Class of Mergeable is Array of T{
 	## @param predicate: Function returning `true` for elements to count.
 	## @return: Count of matching elements.
 	Function of Int is count(Function of Boolean is predicate){
-		if({ :frozen }, {
+		if({ frozen }, {
 			local Int is len: :len;
 			local Int is total: 0;
 			local Int is i: 0;
 			while({ i < len }, {
-				if({ predicate(:getFrozenAt(index: i)) }, {
+				if({ predicate(getFrozenAt(index: i)) }, {
 					total: total + 1;
 				});
 				i: i + 1;
 			});
 			return total;
 		});
-		local Int is len: :length();
+		local Int is len: length();
 		local Int is total: 0;
 		local Int is i: 0;
 		while({ i < len }, {
-			if({ predicate(:get(index: i)) }, {
+			if({ predicate(get(index: i)) }, {
 				total: total + 1;
 			});
 			i: i + 1;
@@ -623,12 +623,12 @@ Class of Mergeable is Array of T{
 	## @param predicate: Function returning `true` for elements to retain.
 	## @return: Filtered [Array].
 	Function of Array of T is filter(Function of Boolean is predicate){
-		local Array of T is out: :newLike();
-		if({ :frozen }, {
+		local Array of T is out: newLike();
+		if({ frozen }, {
 			local Int is len: :len;
 			local Int is i: 0;
 			while({ i < len }, {
-				local T is item: :getFrozenAt(index: i);
+				local T is item: getFrozenAt(index: i);
 				if({ predicate(item) }, {
 					out:add(item: item);
 				});
@@ -636,10 +636,10 @@ Class of Mergeable is Array of T{
 			});
 			return out;
 		});
-		local Int is len: :length();
+		local Int is len: length();
 		local Int is i: 0;
 		while({ i < len }, {
-			local T is item: :get(index: i);
+			local T is item: get(index: i);
 			if({ predicate(item) }, {
 				out:add(item: item);
 			});
@@ -653,11 +653,11 @@ Class of Mergeable is Array of T{
 	## @param transform: Function mapping each item to a transformed value.
 	## @return: Mapped [Array].
 	Function of Array of T is map(Function is transform){
-		local Array of T is out: :newLike();
-		local Int is len: :length();
+		local Array of T is out: newLike();
+		local Int is len: length();
 		local Int is i: 0;
 		while({ i < len }, {
-			out:add(item: transform(:get(index: i)));
+			out:add(item: transform(get(index: i)));
 			i: i + 1;
 		});
 		return out;
@@ -670,10 +670,10 @@ Class of Mergeable is Array of T{
 	## @return: Final accumulated value.
 	Function of Any is fold(Any is initial, Function is accumulate){
 		local Any is acc: initial;
-		local Int is len: :length();
+		local Int is len: length();
 		local Int is i: 0;
 		while({ i < len }, {
-			acc: accumulate(acc, :get(index: i));
+			acc: accumulate(acc, get(index: i));
 			i: i + 1;
 		});
 		return acc;
@@ -684,7 +684,7 @@ Class of Mergeable is Array of T{
 	## @param separator: Delimiter string inserted between adjacent items.
 	## @return: Joined string.
 	Function of String is join(String is separator){
-		local Int is len: :length();
+		local Int is len: length();
 		if({ len == 0 }, {
 			return '';
 		});
@@ -704,7 +704,7 @@ Class of Mergeable is Array of T{
 	##
 	## @return: `true` if empty, `false` otherwise.
 	Function of Boolean is isEmpty(){
-		return :length() == 0;
+		return length() == 0;
 	}
 
 	## Returns whether [search] is present in the array.
@@ -712,7 +712,7 @@ Class of Mergeable is Array of T{
 	## @param search: String value to locate.
 	## @return: `true` if found, `false` otherwise.
 	Function of Boolean is contains(String is search){
-		return :indexOf(search: search, default: -1) >= 0;
+		return indexOf(search: search, default: -1) >= 0;
 	}
 
 	## Returns the first element, or [default] if the array is empty.
@@ -720,10 +720,10 @@ Class of Mergeable is Array of T{
 	## @param default: Fallback value returned when empty.
 	## @return: First element, or [default].
 	Function of T is first(T is default){
-		if({ :length() == 0 }, {
+		if({ length() == 0 }, {
 			return default;
 		});
-		return :get(index: 0, default: default);
+		return get(index: 0, default: default);
 	}
 
 	## Returns the last element, or [default] if the array is empty.
@@ -731,28 +731,28 @@ Class of Mergeable is Array of T{
 	## @param default: Fallback value returned when empty.
 	## @return: Last element, or [default].
 	Function of T is last(T is default){
-		local Int is len: :length();
+		local Int is len: length();
 		if({ len == 0 }, {
 			return default;
 		});
-		return :get(index: len - 1, default: default);
+		return get(index: len - 1, default: default);
 	}
 
 	## Returns a shallow copy of this array.
 	##
 	## @return: New [Array] with the same elements.
 	Function of Array of T is copy(){
-		return :slice(start: 0, end: :length());
+		return slice(start: 0, end: length());
 	}
 
 	## Returns a new array containing the elements in reverse order.
 	##
 	## @return: Reversed [Array].
 	Function of Array of T is reverse(){
-		local Array of T is out: :newLike();
-		local Int is i: :length() - 1;
+		local Array of T is out: newLike();
+		local Int is i: length() - 1;
 		while({ i >= 0 }, {
-			out:add(item: :get(index: i));
+			out:add(item: get(index: i));
 			i: i - 1;
 		});
 		return out;
@@ -764,9 +764,9 @@ Class of Mergeable is Array of T{
 	## @return: Prefix [Array].
 	Function of Array of T is take(Int is n){
 		if({ n <= 0 }, {
-			return :newLike();
+			return newLike();
 		});
-		return :slice(start: 0, end: n);
+		return slice(start: 0, end: n);
 	}
 
 	## Returns a new array with the first [n] elements omitted.
@@ -775,9 +775,9 @@ Class of Mergeable is Array of T{
 	## @return: Suffix [Array].
 	Function of Array of T is drop(Int is n){
 		if({ n <= 0 }, {
-			return :slice(start: 0, end: :length());
+			return slice(start: 0, end: length());
 		});
-		return :slice(start: n, end: :length());
+		return slice(start: n, end: length());
 	}
 
 	## Evaluates whether every element satisfies [predicate] (vacuously `true` when empty).
@@ -785,23 +785,23 @@ Class of Mergeable is Array of T{
 	## @param predicate: Function returning `true` for matching elements.
 	## @return: `true` if all elements match, `false` otherwise.
 	Function of Boolean is all(Function of Boolean is predicate){
-		if({ :frozen }, {
+		if({ frozen }, {
 			local Int is len: :len;
 			local Boolean is ok: true;
 			local Int is i: 0;
 			while({ ok && i < len }, {
-				if({ !predicate(:getFrozenAt(index: i)) }, {
+				if({ !predicate(getFrozenAt(index: i)) }, {
 					ok: false;
 				});
 				i: i + 1;
 			});
 			return ok;
 		});
-		local Int is len: :length();
+		local Int is len: length();
 		local Boolean is ok: true;
 		local Int is i: 0;
 		while({ ok && i < len }, {
-			if({ !predicate(:get(index: i)) }, {
+			if({ !predicate(get(index: i)) }, {
 				ok: false;
 			});
 			i: i + 1;
@@ -814,23 +814,23 @@ Class of Mergeable is Array of T{
 	## @param predicate: Function returning `true` for matching elements.
 	## @return: `true` if zero elements match, `false` otherwise.
 	Function of Boolean is none(Function of Boolean is predicate){
-		if({ :frozen }, {
+		if({ frozen }, {
 			local Int is len: :len;
 			local Boolean is ok: true;
 			local Int is i: 0;
 			while({ ok && i < len }, {
-				if({ predicate(:getFrozenAt(index: i)) }, {
+				if({ predicate(getFrozenAt(index: i)) }, {
 					ok: false;
 				});
 				i: i + 1;
 			});
 			return ok;
 		});
-		local Int is len: :length();
+		local Int is len: length();
 		local Boolean is ok: true;
 		local Int is i: 0;
 		while({ ok && i < len }, {
-			if({ predicate(:get(index: i)) }, {
+			if({ predicate(get(index: i)) }, {
 				ok: false;
 			});
 			i: i + 1;
@@ -844,12 +844,12 @@ Class of Mergeable is Array of T{
 	## @param default: Fallback value returned if no element matches.
 	## @return: First matching element, or [default].
 	Function of T is find(Function of Boolean is predicate, T is default){
-		local Int is len: :length();
+		local Int is len: length();
 		local Any is found: default;
 		local Boolean is hasFound: false;
 		local Int is i: 0;
 		while({ !hasFound && i < len }, {
-			local Any is item: :get(index: i, default: default);
+			local Any is item: get(index: i, default: default);
 			if({ predicate(item) }, {
 				found: item;
 				hasFound: true;

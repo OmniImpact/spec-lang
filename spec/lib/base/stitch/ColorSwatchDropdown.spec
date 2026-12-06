@@ -29,9 +29,9 @@ Class of ColorSwatchDropdown is ColorSwatchDropdown{
 			color,
 			StitchBind:bool(prop: showPicker, onUpdate: local Function(Boolean is v){ :showPicker: v; invalidate(); }),
 			StitchBind:bool(prop: showHistory, onUpdate: local Function(Boolean is v){ :showHistory: v; invalidate(); }),
-			StitchBind:bool(prop: linearPicker, onUpdate: local Function(Boolean is v){ :linearPicker: v; :picker:linear: v; invalidate(); }),
-			StitchBind:bool(prop: compactPicker, onUpdate: local Function(Boolean is v){ :compactPicker: v; :picker:compact: v; invalidate(); }),
-			StitchBind:bool(prop: showAlpha, onUpdate: local Function(Boolean is v){ :showAlpha: v; :picker:showAlpha: v; invalidate(); }),
+			StitchBind:bool(prop: linearPicker, onUpdate: local Function(Boolean is v){ :linearPicker: v; picker:linear: v; invalidate(); }),
+			StitchBind:bool(prop: compactPicker, onUpdate: local Function(Boolean is v){ :compactPicker: v; picker:compact: v; invalidate(); }),
+			StitchBind:bool(prop: showAlpha, onUpdate: local Function(Boolean is v){ :showAlpha: v; picker:showAlpha: v; invalidate(); }),
 			historyColors,
 			onChange,
 			StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); })

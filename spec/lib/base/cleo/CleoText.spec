@@ -85,8 +85,8 @@ Class is CleoText{
 					});
 				});
 			}, else: {
-				local Int is seqLen: :utf8SeqLen(b0: b);
-				cols: cols + :charDisplayWidth(s: text, idx: i, len: len);
+				local Int is seqLen: utf8SeqLen(b0: b);
+				cols: cols + charDisplayWidth(s: text, idx: i, len: len);
 				i: i + seqLen;
 			});
 		});
@@ -96,7 +96,7 @@ Class is CleoText{
 	## Computes/returns truncate (`String`) from [text], [maxCols].
 	Function of String is truncate(String is text, Int is maxCols){
 		if({ maxCols <= 0 }, { return ''; });
-		local Int is total: :displayWidth(text: text);
+		local Int is total: displayWidth(text: text);
 		if({ total <= maxCols }, { return text; });
 		local Int is limit: if({ maxCols > 3 }, { maxCols - 3 }, { maxCols });
 		local Int is len: text:length();
@@ -118,8 +118,8 @@ Class is CleoText{
 				});
 				cutByte: i;
 			}, else: {
-				local Int is seqLen: :utf8SeqLen(b0: b);
-				local Int is w: :charDisplayWidth(s: text, idx: i, len: len);
+				local Int is seqLen: utf8SeqLen(b0: b);
+				local Int is w: charDisplayWidth(s: text, idx: i, len: len);
 				if(check: { cols + w > limit }, then: {
 					keepGoing: false;
 				}, else: {
@@ -160,8 +160,8 @@ Class is CleoText{
 				});
 				cutByte: i;
 			}, else: {
-				local Int is seqLen: :utf8SeqLen(b0: b);
-				local Int is w: :charDisplayWidth(s: text, idx: i, len: len);
+				local Int is seqLen: utf8SeqLen(b0: b);
+				local Int is w: charDisplayWidth(s: text, idx: i, len: len);
 				if(check: { cols + w > limit }, then: {
 					keepGoing: false;
 				}, else: {
@@ -204,7 +204,7 @@ Class is CleoText{
 					});
 					i: i + 1;
 				}, else: {
-					local Int is seqLen: :utf8SeqLen(b0: b);
+					local Int is seqLen: utf8SeqLen(b0: b);
 					atom: atom . text:substring(start: i, end: i + seqLen);
 					i: i + seqLen;
 				});
@@ -227,13 +227,13 @@ Class is CleoText{
 			out:add(item: text);
 			return out;
 		});
-		local Array of String is atoms: :atomsOf(text: text);
+		local Array of String is atoms: atomsOf(text: text);
 		local String is cur: '';
 		local Int is curW: 0;
 		local Int is ai: 0;
 		while({ ai < atoms:length() }, {
 			local String is atom: atoms:get(index: ai, default: '');
-			local Int is aw: :displayWidth(text: atom);
+			local Int is aw: displayWidth(text: atom);
 			if(check: { aw > maxCols }, then: {
 				# Flush the pending row, then hard-break the oversized
 				# atom at the column boundary. Trailing ANSI in the
@@ -245,10 +245,10 @@ Class is CleoText{
 				});
 				local Boolean is keepGoing: true;
 				while({ keepGoing }, {
-					if(check: { :displayWidth(text: atom) <= maxCols }, then: {
+					if(check: { displayWidth(text: atom) <= maxCols }, then: {
 						keepGoing: false;
 					}, else: {
-						local Int is cut: :widthCutByte(text: atom, maxCols: maxCols);
+						local Int is cut: widthCutByte(text: atom, maxCols: maxCols);
 						if(check: { cut <= 0 }, then: {
 							keepGoing: false;
 						}, else: {
@@ -279,9 +279,9 @@ Class is CleoText{
 
 	## Computes/returns pad right (`String`) from [text], [width].
 	Function of String is padRight(String is text, Int is width){
-		local String is fitted: :truncate(text: text, maxCols: width);
-		local Int is w: :displayWidth(text: fitted);
+		local String is fitted: truncate(text: text, maxCols: width);
+		local Int is w: displayWidth(text: fitted);
 		if({ w >= width }, { return fitted; });
-		return fitted . :repeatStr(s: ' ', count: width - w);
+		return fitted . repeatStr(s: ' ', count: width - w);
 	}
 }

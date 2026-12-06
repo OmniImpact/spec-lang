@@ -62,18 +62,18 @@ Class of Node is DateSelector{
 		:allowYearSelect: allowYearSelect;
 		:minYear: minYear;
 		:maxYear: maxYear;
-		local DateTime is clamped: :clampToLimits(dt: value);
+		local DateTime is clamped: clampToLimits(dt: value);
 		:value: clamped;
-		:viewYear: clamped:getYear();
-		:viewMonth: clamped:getMonth();
+		viewYear: clamped:getYear();
+		viewMonth: clamped:getMonth();
 		:prevIconSvg: prevIconSvg;
 		:nextIconSvg: nextIconSvg;
 		:onChange: onChange;
 		:tooltip: tooltip;
-		:yearListCol: Column(gapPt: 2.0);
-		:yearScroll: ScrollView(child: :yearListCol);
-		:yearScroll:setVisible(next: false);
-		:addChild(child: :yearScroll);
+		yearListCol: Column(gapPt: 2.0);
+		yearScroll: ScrollView(child: yearListCol);
+		yearScroll:setVisible(next: false);
+		addChild(child: yearScroll);
 	}
 
 	local Function of Int is dateKey(Int is y, Int is m, Int is d){
@@ -81,29 +81,29 @@ Class of Node is DateSelector{
 	}
 
 	local Function of Boolean is isInRange(Int is y, Int is m, Int is d){
-		local Int is k: :dateKey(y: y, m: m, d: d);
-		local Int is minK: :dateKey(y: :minDate:getYear(), m: :minDate:getMonth(), d: :minDate:getDay());
-		local Int is maxK: :dateKey(y: :maxDate:getYear(), m: :maxDate:getMonth(), d: :maxDate:getDay());
+		local Int is k: dateKey(y: y, m: m, d: d);
+		local Int is minK: dateKey(y: minDate:getYear(), m: minDate:getMonth(), d: minDate:getDay());
+		local Int is maxK: dateKey(y: maxDate:getYear(), m: maxDate:getMonth(), d: maxDate:getDay());
 		return k >= minK && k <= maxK;
 	}
 
 	local Function of DateTime is clampToLimits(DateTime is dt){
-		local Int is k: :dateKey(y: dt:getYear(), m: dt:getMonth(), d: dt:getDay());
-		local Int is minK: :dateKey(y: :minDate:getYear(), m: :minDate:getMonth(), d: :minDate:getDay());
-		local Int is maxK: :dateKey(y: :maxDate:getYear(), m: :maxDate:getMonth(), d: :maxDate:getDay());
+		local Int is k: dateKey(y: dt:getYear(), m: dt:getMonth(), d: dt:getDay());
+		local Int is minK: dateKey(y: minDate:getYear(), m: minDate:getMonth(), d: minDate:getDay());
+		local Int is maxK: dateKey(y: maxDate:getYear(), m: maxDate:getMonth(), d: maxDate:getDay());
 		if({ k < minK }, {
-			return dt:withDate(year: :minDate:getYear(), month: :minDate:getMonth(), day: :minDate:getDay());
+			return dt:withDate(year: minDate:getYear(), month: minDate:getMonth(), day: minDate:getDay());
 		});
 		if({ k > maxK }, {
-			return dt:withDate(year: :maxDate:getYear(), month: :maxDate:getMonth(), day: :maxDate:getDay());
+			return dt:withDate(year: maxDate:getYear(), month: maxDate:getMonth(), day: maxDate:getDay());
 		});
 		return dt;
 	}
 
 	local Function of Boolean is isHighlighted(Int is y, Int is m, Int is d){
 		local Int is i: 0;
-		while({ i < :highlightedDates:length() }, {
-			local DateTime is h: :highlightedDates:get(index: i);
+		while({ i < highlightedDates:length() }, {
+			local DateTime is h: highlightedDates:get(index: i);
 			if({ h:getYear() == y && h:getMonth() == m && h:getDay() == d }, { return true; });
 			i: i + 1;
 		});
@@ -111,116 +111,116 @@ Class of Node is DateSelector{
 	}
 
 	local Function is arrangeYearScroll(){
-		if({ :viewMode == 2 && :bounds:width > 0 && :bounds:height > 0 }, {
-			local Int is pad: :padPx();
-			local Int is x0: :bounds:x + pad;
-			local Int is bodyY: :bounds:y + pad + :hdrH() + 2;
-			local Int is innerW: :bounds:width - pad * 2;
-			local Int is bodyH: :dowH() + :cellH() * 6;
-			:yearScroll:measure(c: Constraints(minW: innerW, maxW: innerW, minH: bodyH, maxH: bodyH));
-			:yearScroll:arrange(bounds: Rect(x: x0, y: bodyY, width: innerW, height: bodyH));
+		if({ viewMode == 2 && bounds:width > 0 && bounds:height > 0 }, {
+			local Int is pad: padPx();
+			local Int is x0: bounds:x + pad;
+			local Int is bodyY: bounds:y + pad + hdrH() + 2;
+			local Int is innerW: bounds:width - pad * 2;
+			local Int is bodyH: dowH() + cellH() * 6;
+			yearScroll:measure(c: Constraints(minW: innerW, maxW: innerW, minH: bodyH, maxH: bodyH));
+			yearScroll:arrange(bounds: Rect(x: x0, y: bodyY, width: innerW, height: bodyH));
 		});
 	}
 
 	local Function is setViewMode(Int is mode){
-		:viewMode: mode;
+		viewMode: mode;
 		if({ mode == 2 }, {
-			:ensureYearList();
-			:yearScroll:setVisible(next: true);
-			:arrangeYearScroll();
-			:layoutDirty: true;
+			ensureYearList();
+			yearScroll:setVisible(next: true);
+			arrangeYearScroll();
+			layoutDirty: true;
 		}, {
-			:yearScroll:setVisible(next: false);
+			yearScroll:setVisible(next: false);
 		});
 	}
 
 	local Function is ensureYearList(){
-		if({ :yearListBuilt }, { return; });
-		:yearListBuilt: true;
-		:yearListCol:clearChildren();
-		local Int is lo: :minYear;
-		if({ :minDate:getYear() > 1 && :minDate:getYear() > lo }, { lo: :minDate:getYear(); });
-		local Int is hi: :maxYear;
-		if({ :maxDate:getYear() < 9999 && :maxDate:getYear() < hi }, { hi: :maxDate:getYear(); });
-		if({ :viewYear < lo }, { lo: :viewYear; });
-		if({ :viewYear > hi }, { hi: :viewYear; });
+		if({ yearListBuilt }, { return; });
+		yearListBuilt: true;
+		yearListCol:clearChildren();
+		local Int is lo: minYear;
+		if({ minDate:getYear() > 1 && minDate:getYear() > lo }, { lo: minDate:getYear(); });
+		local Int is hi: maxYear;
+		if({ maxDate:getYear() < 9999 && maxDate:getYear() < hi }, { hi: maxDate:getYear(); });
+		if({ viewYear < lo }, { lo: viewYear; });
+		if({ viewYear > hi }, { hi: viewYear; });
 		local Int is y: lo;
 		while({ y <= hi }, {
 			local Int is yr: y;
 			local Button is btn: Button(
 				label: '' . yr,
 				onClick: local Function(){
-					:viewYear: yr;
-					:setViewMode(mode: 0);
+					viewYear: yr;
+					setViewMode(mode: 0);
 				}
 			);
-			:yearListCol:addChild(child: btn);
+			yearListCol:addChild(child: btn);
 			y: y + 1;
 		});
-		:yearScroll:applyTheme(theme: :activeTheme);
-		:yearScroll:setScale(scale: :activeScale);
+		yearScroll:applyTheme(theme: activeTheme);
+		yearScroll:setScale(scale: activeScale);
 	}
 
 	## Updates the selected date and navigates the calendar view to its month.
 	Function is setValue(DateTime is next){
-		local DateTime is clamped: :clampToLimits(dt: next);
-		:value: clamped;
-		:viewYear: clamped:getYear();
-		:viewMonth: clamped:getMonth();
-		:setViewMode(mode: 0);
+		local DateTime is clamped: clampToLimits(dt: next);
+		value: clamped;
+		viewYear: clamped:getYear();
+		viewMonth: clamped:getMonth();
+		setViewMode(mode: 0);
 	}
 
 	local Function of Int is cellW(){
-		local Int is w: :px(pt: 20.0 * :activeTheme:sizes:uiScaleFactor);
+		local Int is w: px(pt: 20.0 * activeTheme:sizes:uiScaleFactor);
 		return if({ w < 16 }, { 16 }, { w });
 	}
 
 	local Function of Int is cellH(){
-		local Int is h: :px(pt: 18.0 * :activeTheme:sizes:uiScaleFactor);
+		local Int is h: px(pt: 18.0 * activeTheme:sizes:uiScaleFactor);
 		return if({ h < 14 }, { 14 }, { h });
 	}
 
 	local Function of Int is hdrH(){
-		local Int is h: :px(pt: 20.0 * :activeTheme:sizes:uiScaleFactor);
+		local Int is h: px(pt: 20.0 * activeTheme:sizes:uiScaleFactor);
 		return if({ h < 16 }, { 16 }, { h });
 	}
 
 	local Function of Int is dowH(){
-		local Int is h: :px(pt: 13.0 * :activeTheme:sizes:uiScaleFactor);
+		local Int is h: px(pt: 13.0 * activeTheme:sizes:uiScaleFactor);
 		return if({ h < 11 }, { 11 }, { h });
 	}
 
 	local Function of Int is padPx(){
-		local Int is p: :px(pt: 2.0 * :activeTheme:sizes:uiScaleFactor);
+		local Int is p: px(pt: 2.0 * activeTheme:sizes:uiScaleFactor);
 		return if({ p < 2 }, { 2 }, { p });
 	}
 
 	local Function of Int is todayBtnW(Int is hdrH){
-		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
-		local Int is ph: :px(pt: :activeTheme:sizes:baseTextPt * 0.85 * uiSf);
-		local Int is tw: DrawContext:measureWidth(text: 'Today', pixelHeight: ph) + :px(pt: 6.0 * uiSf);
+		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
+		local Int is ph: px(pt: activeTheme:sizes:baseTextPt * 0.85 * uiSf);
+		local Int is tw: DrawContext:measureWidth(text: 'Today', pixelHeight: ph) + px(pt: 6.0 * uiSf);
 		local Int is minW: hdrH + 8;
 		return if({ tw < minW }, { minW }, { tw });
 	}
 
 	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
-		local Int is pad: :padPx();
-		local Int is w: pad * 2 + :cellW() * 7;
-		local Int is h: pad * 2 + :hdrH() + :dowH() + :cellH() * 6;
+		local Int is pad: padPx();
+		local Int is w: pad * 2 + cellW() * 7;
+		local Int is h: pad * 2 + hdrH() + dowH() + cellH() * 6;
 		return Size(width: c:clampW(w: w), height: c:clampH(h: h));
 	}
 
 	## Arranges this node and its children inside [bounds].
 	replace Function is onArrange(Rect is bounds){
-		:arrangeYearScroll();
+		arrangeYearScroll();
 	}
 
 	local Function is drawNavBtn(DrawContext is ctx, Int is bx, Int is by, Int is bw, Int is bh, Boolean is hov, String is svg, Int is direction, Int is fg){
-		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
-		local Float is sf: :activeScale:factor * uiSf;
-		local EffectConfig is fx: if({ hov }, { :activeTheme:effects:hover }, { EffectConfig() });
-		:activeTheme:button:render(ctx: ctx, x: bx, y: by, w: bw, h: bh, scaleFactor: sf, effect: fx);
+		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
+		local Float is sf: activeScale:factor * uiSf;
+		local EffectConfig is fx: if({ hov }, { activeTheme:effects:hover }, { EffectConfig() });
+		activeTheme:button:render(ctx: ctx, x: bx, y: by, w: bw, h: bh, scaleFactor: sf, effect: fx);
 		if({ svg:length() > 0 }, {
 			local Int is isz: bh - 6;
 			if({ isz < 8 }, { isz: 8; });
@@ -235,9 +235,9 @@ Class of Node is DateSelector{
 				useTint: true
 			);
 		}, {
-			local Int is triW: :px(pt: 5.0 * uiSf);
+			local Int is triW: px(pt: 5.0 * uiSf);
 			if({ triW < 5 }, { triW: 5; });
-			local Int is triH: :px(pt: 7.0 * uiSf);
+			local Int is triH: px(pt: 7.0 * uiSf);
 			if({ triH < 7 }, { triH: 7; });
 			Triangle:draw(
 				ctx: ctx,
@@ -253,46 +253,46 @@ Class of Node is DateSelector{
 
 	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
-		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
-		local Float is sf: :activeScale:factor * uiSf;
-		local Int is fg: :activeTheme:foreground:background:fill:baseColorA():toArgb();
-		local Int is muted: :activeTheme:foreground:background:fill:baseColorA():withAlphaByte(a: 165):toArgb();
-		local Int is disabledCol: :activeTheme:foreground:background:fill:baseColorA():withAlphaByte(a: 75):toArgb();
-		local Int is accentArgb: :activeTheme:accent:background:fill:baseColorA():toArgb();
-		local Color is accCol: :activeTheme:accent:background:fill:baseColorA();
+		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
+		local Float is sf: activeScale:factor * uiSf;
+		local Int is fg: activeTheme:foreground:background:fill:baseColorA():toArgb();
+		local Int is muted: activeTheme:foreground:background:fill:baseColorA():withAlphaByte(a: 165):toArgb();
+		local Int is disabledCol: activeTheme:foreground:background:fill:baseColorA():withAlphaByte(a: 75):toArgb();
+		local Int is accentArgb: activeTheme:accent:background:fill:baseColorA():toArgb();
+		local Color is accCol: activeTheme:accent:background:fill:baseColorA();
 		local Int is accTextCol: if({ accCol:luminance() > 0.55 }, { Color(r: 20, g: 22, b: 26):toArgb() }, { Color(r: 255, g: 255, b: 255):toArgb() });
-		local Int is ph: :px(pt: :activeTheme:sizes:baseTextPt * uiSf);
-		local Int is sph: :px(pt: :activeTheme:sizes:baseTextPt * 0.85 * uiSf);
+		local Int is ph: px(pt: activeTheme:sizes:baseTextPt * uiSf);
+		local Int is sph: px(pt: activeTheme:sizes:baseTextPt * 0.85 * uiSf);
 		local Int is th: DrawContext:measureHeight(pixelHeight: ph);
 		local Int is sth: DrawContext:measureHeight(pixelHeight: sph);
-		local Int is rad: :px(pt: 4.0 * uiSf);
+		local Int is rad: px(pt: 4.0 * uiSf);
 		if({ rad < 2 }, { rad: 2; });
 
-		local Int is pad: :padPx();
-		local Int is x0: :bounds:x + pad;
-		local Int is y0: :bounds:y + pad;
-		local Int is innerW: :bounds:width - pad * 2;
+		local Int is pad: padPx();
+		local Int is x0: bounds:x + pad;
+		local Int is y0: bounds:y + pad;
+		local Int is innerW: bounds:width - pad * 2;
 		local Int is hdrH: :hdrH();
 		local Int is dowH: :dowH();
-		local Int is cw: :cellW();
-		local Int is ch: :cellH();
+		local Int is cw: cellW();
+		local Int is ch: cellH();
 		if({ cw * 7 < innerW }, { cw: innerW / 7; });
 
 		## Header: prev arrow, Month + YYYY, next arrow, Today
 		local Int is navW: hdrH;
-		local Int is todayW: :todayBtnW(hdrH: hdrH);
+		local Int is todayW: todayBtnW(hdrH: hdrH);
 		local Int is todayX: x0 + innerW - todayW;
 		local Int is nextX: todayX - navW - 4;
-		:drawNavBtn(ctx: ctx, bx: x0, by: y0, bw: navW, bh: hdrH, hov: :hoveredZone == 1, svg: :prevIconSvg, direction: Triangle:LEFT, fg: fg);
-		:drawNavBtn(ctx: ctx, bx: nextX, by: y0, bw: navW, bh: hdrH, hov: :hoveredZone == 2, svg: :nextIconSvg, direction: Triangle:RIGHT, fg: fg);
+		drawNavBtn(ctx: ctx, bx: x0, by: y0, bw: navW, bh: hdrH, hov: hoveredZone == 1, svg: prevIconSvg, direction: Triangle:LEFT, fg: fg);
+		drawNavBtn(ctx: ctx, bx: nextX, by: y0, bw: navW, bh: hdrH, hov: hoveredZone == 2, svg: nextIconSvg, direction: Triangle:RIGHT, fg: fg);
 
-		local EffectConfig is todayFx: if({ :hoveredZone == 3 }, { :activeTheme:effects:hover }, { EffectConfig() });
-		:activeTheme:button:render(ctx: ctx, x: todayX, y: y0, w: todayW, h: hdrH, scaleFactor: sf, effect: todayFx);
+		local EffectConfig is todayFx: if({ hoveredZone == 3 }, { activeTheme:effects:hover }, { EffectConfig() });
+		activeTheme:button:render(ctx: ctx, x: todayX, y: y0, w: todayW, h: hdrH, scaleFactor: sf, effect: todayFx);
 		local Int is ttw: DrawContext:measureWidth(text: 'Today', pixelHeight: sph);
 		ctx:drawText(x: todayX + (todayW - ttw) / 2, y: y0 + (hdrH - sth) / 2, text: 'Today', color: fg, pixelHeight: sph);
 
-		local String is mStr: DateTime:monthShortName(month: :viewMonth);
-		local String is yStr: '' . :viewYear;
+		local String is mStr: DateTime:monthShortName(month: viewMonth);
+		local String is yStr: '' . viewYear;
 		local Int is mw: DrawContext:measureWidth(text: mStr, pixelHeight: ph);
 		local Int is yw: DrawContext:measureWidth(text: yStr, pixelHeight: ph);
 		local Int is spW: DrawContext:measureWidth(text: ' ', pixelHeight: ph);
@@ -302,22 +302,22 @@ Class of Node is DateSelector{
 		local Int is mTextX: midLeft + (midW - totalTW) / 2;
 		local Int is yTextX: mTextX + mw + spW;
 
-		if({ :allowMonthSelect && (:hoveredZone == 4 || :viewMode == 1) }, {
-			local EffectConfig is mFx: if({ :viewMode == 1 }, { :activeTheme:effects:active }, { :activeTheme:effects:hover });
-			:activeTheme:button:render(ctx: ctx, x: mTextX - 3, y: y0, w: mw + 6, h: hdrH, scaleFactor: sf, effect: mFx);
+		if({ allowMonthSelect && (hoveredZone == 4 || viewMode == 1) }, {
+			local EffectConfig is mFx: if({ viewMode == 1 }, { activeTheme:effects:active }, { activeTheme:effects:hover });
+			activeTheme:button:render(ctx: ctx, x: mTextX - 3, y: y0, w: mw + 6, h: hdrH, scaleFactor: sf, effect: mFx);
 		});
 		ctx:drawText(x: mTextX, y: y0 + (hdrH - th) / 2, text: mStr, color: fg, pixelHeight: ph);
 
-		if({ :allowYearSelect && (:hoveredZone == 5 || :viewMode == 2) }, {
-			local EffectConfig is yFx: if({ :viewMode == 2 }, { :activeTheme:effects:active }, { :activeTheme:effects:hover });
-			:activeTheme:button:render(ctx: ctx, x: yTextX - 3, y: y0, w: yw + 6, h: hdrH, scaleFactor: sf, effect: yFx);
+		if({ allowYearSelect && (hoveredZone == 5 || viewMode == 2) }, {
+			local EffectConfig is yFx: if({ viewMode == 2 }, { activeTheme:effects:active }, { activeTheme:effects:hover });
+			activeTheme:button:render(ctx: ctx, x: yTextX - 3, y: y0, w: yw + 6, h: hdrH, scaleFactor: sf, effect: yFx);
 		});
 		ctx:drawText(x: yTextX, y: y0 + (hdrH - th) / 2, text: yStr, color: fg, pixelHeight: ph);
 
 		## Body: 0 = days, 1 = 4x3 month grid, 2 = year ScrollView (painted as child)
 		local Int is bodyY: y0 + hdrH + 2;
 		local Int is bodyH: dowH + ch * 6;
-		if({ :viewMode == 1 }, {
+		if({ viewMode == 1 }, {
 			local Int is mcw: innerW / 4;
 			local Int is mch: bodyH / 3;
 			local Int is m: 1;
@@ -328,13 +328,13 @@ Class of Node is DateSelector{
 				local Int is my: bodyY + row * mch + 2;
 				local Int is mbw: mcw - 4;
 				local Int is mbh: mch - 4;
-				local Boolean is isCurM: m == :viewMonth;
-				local Boolean is isHovM: :hoveredZone == 200 + m;
+				local Boolean is isCurM: m == viewMonth;
+				local Boolean is isHovM: hoveredZone == 200 + m;
 				if({ isCurM }, {
 					ctx:fillRoundRect(x: mx, y: my, w: mbw, h: mbh, radius: rad, color: accentArgb);
 				}, {
 					if({ isHovM }, {
-						:activeTheme:button:render(ctx: ctx, x: mx, y: my, w: mbw, h: mbh, scaleFactor: sf, effect: :activeTheme:effects:hover);
+						activeTheme:button:render(ctx: ctx, x: mx, y: my, w: mbw, h: mbh, scaleFactor: sf, effect: activeTheme:effects:hover);
 					});
 				});
 				local String is mName: DateTime:monthShortName(month: m);
@@ -346,7 +346,7 @@ Class of Node is DateSelector{
 			return;
 		});
 
-		if({ :viewMode == 2 }, {
+		if({ viewMode == 2 }, {
 			return;
 		});
 
@@ -361,8 +361,8 @@ Class of Node is DateSelector{
 
 		## Day grid (up to 6 rows)
 		local Int is gridY: bodyY + dowH;
-		local Int is firstDow: DateTime:firstDayOfMonthDow(year: :viewYear, month: :viewMonth);
-		local Int is dim: DateTime:daysInMonth(y: :viewYear, m: :viewMonth);
+		local Int is firstDow: DateTime:firstDayOfMonthDow(year: viewYear, month: viewMonth);
+		local Int is dim: DateTime:daysInMonth(y: viewYear, m: viewMonth);
 		local DateTime is today: DateTime:now();
 
 		local Int is day: 1;
@@ -375,20 +375,20 @@ Class of Node is DateSelector{
 			local Int is cellInnerW: cw - 2;
 			local Int is cellInnerH: ch - 2;
 
-			local Boolean is inRange: :isInRange(y: :viewYear, m: :viewMonth, d: day);
-			local Boolean is isSel: :viewYear == :value:getYear() && :viewMonth == :value:getMonth() && day == :value:getDay();
-			local Boolean is isToday: :viewYear == today:getYear() && :viewMonth == today:getMonth() && day == today:getDay();
-			local Boolean is isHl: :isHighlighted(y: :viewYear, m: :viewMonth, d: day);
-			local Boolean is isHov: inRange && :hoveredZone == 100 + day;
+			local Boolean is inRange: isInRange(y: viewYear, m: viewMonth, d: day);
+			local Boolean is isSel: viewYear == value:getYear() && viewMonth == value:getMonth() && day == value:getDay();
+			local Boolean is isToday: viewYear == today:getYear() && viewMonth == today:getMonth() && day == today:getDay();
+			local Boolean is isHl: isHighlighted(y: viewYear, m: viewMonth, d: day);
+			local Boolean is isHov: inRange && hoveredZone == 100 + day;
 
 			if({ isSel }, {
 				ctx:fillRoundRect(x: cx, y: cy, w: cellInnerW, h: cellInnerH, radius: rad, color: accentArgb);
 			}, {
 				if({ isHl }, {
-					ctx:fillRoundRectStyled(x: cx, y: cy, w: cellInnerW, h: cellInnerH, radius: rad, fill: :highlightFill);
+					ctx:fillRoundRectStyled(x: cx, y: cy, w: cellInnerW, h: cellInnerH, radius: rad, fill: highlightFill);
 				});
 				if({ isHov }, {
-					:activeTheme:button:render(ctx: ctx, x: cx, y: cy, w: cellInnerW, h: cellInnerH, scaleFactor: sf, effect: :activeTheme:effects:hover);
+					activeTheme:button:render(ctx: ctx, x: cx, y: cy, w: cellInnerW, h: cellInnerH, scaleFactor: sf, effect: activeTheme:effects:hover);
 				});
 				if({ isToday }, {
 					ctx:strokeRoundRect(x: cx, y: cy, w: cellInnerW, h: cellInnerH, radius: rad, color: accentArgb, thickness: 1);
@@ -405,18 +405,18 @@ Class of Node is DateSelector{
 	}
 
 	local Function of Int is hitZone(Int is mx, Int is my){
-		if({ !:bounds:contains(px: mx, py: my) }, { return 0; });
-		local Int is pad: :padPx();
-		local Int is x0: :bounds:x + pad;
-		local Int is y0: :bounds:y + pad;
-		local Int is innerW: :bounds:width - pad * 2;
+		if({ !bounds:contains(px: mx, py: my) }, { return 0; });
+		local Int is pad: padPx();
+		local Int is x0: bounds:x + pad;
+		local Int is y0: bounds:y + pad;
+		local Int is innerW: bounds:width - pad * 2;
 		local Int is hdrH: :hdrH();
 		local Int is dowH: :dowH();
-		local Int is cw: :cellW();
-		local Int is ch: :cellH();
+		local Int is cw: cellW();
+		local Int is ch: cellH();
 		if({ cw * 7 < innerW }, { cw: innerW / 7; });
 		local Int is navW: hdrH;
-		local Int is todayW: :todayBtnW(hdrH: hdrH);
+		local Int is todayW: todayBtnW(hdrH: hdrH);
 		local Int is todayX: x0 + innerW - todayW;
 		local Int is nextX: todayX - navW - 4;
 
@@ -425,10 +425,10 @@ Class of Node is DateSelector{
 			if({ mx >= nextX && mx < nextX + navW }, { return 2; });
 			if({ mx >= todayX && mx < todayX + todayW }, { return 3; });
 
-			local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
-			local Int is ph: :px(pt: :activeTheme:sizes:baseTextPt * uiSf);
-			local String is mStr: DateTime:monthShortName(month: :viewMonth);
-			local String is yStr: '' . :viewYear;
+			local Float is uiSf: activeTheme:sizes:uiScaleFactor;
+			local Int is ph: px(pt: activeTheme:sizes:baseTextPt * uiSf);
+			local String is mStr: DateTime:monthShortName(month: viewMonth);
+			local String is yStr: '' . viewYear;
 			local Int is mw: DrawContext:measureWidth(text: mStr, pixelHeight: ph);
 			local Int is yw: DrawContext:measureWidth(text: yStr, pixelHeight: ph);
 			local Int is spW: DrawContext:measureWidth(text: ' ', pixelHeight: ph);
@@ -437,14 +437,14 @@ Class of Node is DateSelector{
 			local Int is midW: nextX - midLeft;
 			local Int is mTextX: midLeft + (midW - totalTW) / 2;
 			local Int is yTextX: mTextX + mw + spW;
-			if({ :allowMonthSelect && mx >= mTextX - 3 && mx < mTextX + mw + 3 }, { return 4; });
-			if({ :allowYearSelect && mx >= yTextX - 3 && mx < yTextX + yw + 3 }, { return 5; });
+			if({ allowMonthSelect && mx >= mTextX - 3 && mx < mTextX + mw + 3 }, { return 4; });
+			if({ allowYearSelect && mx >= yTextX - 3 && mx < yTextX + yw + 3 }, { return 5; });
 			return 0;
 		});
 
 		local Int is bodyY: y0 + hdrH + 2;
 		local Int is bodyH: dowH + ch * 6;
-		if({ :viewMode == 1 }, {
+		if({ viewMode == 1 }, {
 			if({ my >= bodyY && my < bodyY + bodyH && mx >= x0 && mx < x0 + innerW }, {
 				local Int is mcw: innerW / 4;
 				local Int is mch: bodyH / 3;
@@ -457,15 +457,15 @@ Class of Node is DateSelector{
 			return 0;
 		});
 
-		if({ :viewMode == 2 }, { return 0; });
+		if({ viewMode == 2 }, { return 0; });
 
 		local Int is gridY: bodyY + dowH;
 		if({ my >= gridY && mx >= x0 }, {
 			local Int is col: (mx - x0) / cw;
 			local Int is row: (my - gridY) / ch;
 			if({ col >= 0 && col < 7 && row >= 0 && row < 6 }, {
-				local Int is firstDow: DateTime:firstDayOfMonthDow(year: :viewYear, month: :viewMonth);
-				local Int is dim: DateTime:daysInMonth(y: :viewYear, m: :viewMonth);
+				local Int is firstDow: DateTime:firstDayOfMonthDow(year: viewYear, month: viewMonth);
+				local Int is dim: DateTime:daysInMonth(y: viewYear, m: viewMonth);
 				local Int is day: row * 7 + col - firstDow + 1;
 				if({ day >= 1 && day <= dim }, {
 					return 100 + day;
@@ -479,63 +479,63 @@ Class of Node is DateSelector{
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 		if({ pe:kind == 1 }, {
-			local Int is z: :hitZone(mx: pe:x, my: pe:y);
-			local Boolean is changed: z != :hoveredZone;
-			:hoveredZone: z;
+			local Int is z: hitZone(mx: pe:x, my: pe:y);
+			local Boolean is changed: z != hoveredZone;
+			hoveredZone: z;
 			return changed;
 		});
 		if({ pe:kind == 2 && pe:isLeftButton() && !pe:pressed }, {
-			local Int is z: :hitZone(mx: pe:x, my: pe:y);
+			local Int is z: hitZone(mx: pe:x, my: pe:y);
 			if({ z == 1 }, {
-				if({ :viewMode == 1 }, {
-					:viewYear: :viewYear - 1;
+				if({ viewMode == 1 }, {
+					viewYear: viewYear - 1;
 				}, {
-					local DateTime is prev: DateTime:of(year: :viewYear, month: :viewMonth, day: 1):addMonths(months: -1);
-					:viewYear: prev:getYear();
-					:viewMonth: prev:getMonth();
+					local DateTime is prev: DateTime:of(year: viewYear, month: viewMonth, day: 1):addMonths(months: -1);
+					viewYear: prev:getYear();
+					viewMonth: prev:getMonth();
 				});
 				return true;
 			});
 			if({ z == 2 }, {
-				if({ :viewMode == 1 }, {
-					:viewYear: :viewYear + 1;
+				if({ viewMode == 1 }, {
+					viewYear: viewYear + 1;
 				}, {
-					local DateTime is nxt: DateTime:of(year: :viewYear, month: :viewMonth, day: 1):addMonths(months: 1);
-					:viewYear: nxt:getYear();
-					:viewMonth: nxt:getMonth();
+					local DateTime is nxt: DateTime:of(year: viewYear, month: viewMonth, day: 1):addMonths(months: 1);
+					viewYear: nxt:getYear();
+					viewMonth: nxt:getMonth();
 				});
 				return true;
 			});
 			if({ z == 3 }, {
 				local DateTime is t: DateTime:now();
-				local DateTime is next: :clampToLimits(dt: :value:withDate(year: t:getYear(), month: t:getMonth(), day: t:getDay()));
-				:value: next;
-				:viewYear: next:getYear();
-				:viewMonth: next:getMonth();
-				:setViewMode(mode: 0);
-				local Function is cb: :onChange;
+				local DateTime is next: clampToLimits(dt: value:withDate(year: t:getYear(), month: t:getMonth(), day: t:getDay()));
+				value: next;
+				viewYear: next:getYear();
+				viewMonth: next:getMonth();
+				setViewMode(mode: 0);
+				local Function is cb: onChange;
 				cb(next);
 				return true;
 			});
-			if({ z == 4 && :allowMonthSelect }, {
-				:setViewMode(mode: if({ :viewMode == 1 }, { 0 }, { 1 }));
+			if({ z == 4 && allowMonthSelect }, {
+				setViewMode(mode: if({ viewMode == 1 }, { 0 }, { 1 }));
 				return true;
 			});
-			if({ z == 5 && :allowYearSelect }, {
-				:setViewMode(mode: if({ :viewMode == 2 }, { 0 }, { 2 }));
+			if({ z == 5 && allowYearSelect }, {
+				setViewMode(mode: if({ viewMode == 2 }, { 0 }, { 2 }));
 				return true;
 			});
 			if({ z >= 201 && z <= 212 }, {
-				:viewMonth: z - 200;
-				:setViewMode(mode: 0);
+				viewMonth: z - 200;
+				setViewMode(mode: 0);
 				return true;
 			});
 			if({ z >= 101 }, {
 				local Int is day: z - 100;
-				if({ !:isInRange(y: :viewYear, m: :viewMonth, d: day) }, { return false; });
-				local DateTime is next: :value:withDate(year: :viewYear, month: :viewMonth, day: day);
-				:value: next;
-				local Function is cb: :onChange;
+				if({ !isInRange(y: viewYear, m: viewMonth, d: day) }, { return false; });
+				local DateTime is next: value:withDate(year: viewYear, month: viewMonth, day: day);
+				value: next;
+				local Function is cb: onChange;
 				cb(next);
 				return true;
 			});

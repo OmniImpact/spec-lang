@@ -13,6 +13,5 @@ Class is LoopCallback{
 	## Invoked when the associated loop completes.
 	##
 	## @param control: The [LoopControl] coordinator for the finished loop.
-	Function is onComplete(LoopControl is control){
-	}
+	Function is onComplete(LoopControl is control);
 }

@@ -26,22 +26,22 @@ Class is SvgRenderer{
 
 	## Initializes a new [SvgRenderer] instance.
 	replace Function is init(){
-		:docCache: Map:init();
-		:bitmapCache: Map:init();
-		:pendingKeys: Map:init();
+		docCache: Map:init();
+		bitmapCache: Map:init();
+		pendingKeys: Map:init();
 	}
 
 	## Enables or disables asynchronous off-thread SVG rasterization.
 	Function is enableAsync(Boolean is enabled){
-		:asyncEnabled: enabled;
+		asyncEnabled: enabled;
 		if({ !enabled }, {
-			:pendingKeys:clear();
+			pendingKeys:clear();
 		});
 	}
 
 	## Signals [workerLoop] to exit cleanly.
 	Function is stopWorker(){
-		:reqChannel:send(item: SvgRasterJob(isStop: true));
+		reqChannel:send(item: SvgRasterJob(isStop: true));
 	}
 
 	## Background worker loop that rasterizes queued SVGs using a thread-local [SvgRenderer].
@@ -49,12 +49,12 @@ Class is SvgRenderer{
 		local SvgRenderer is worker: SvgRenderer();
 		local Boolean is keepGoing: true;
 		while({ keepGoing }, {
-			local SvgRasterJob is job: :reqChannel:receive(default: SvgRasterJob(isStop: true));
+			local SvgRasterJob is job: reqChannel:receive(default: SvgRasterJob(isStop: true));
 			if({ job:isStop }, {
 				keepGoing: false;
 			}, {
 				local SvgBitmap is bmp: worker:rasterize(svgSrc: job:svgSrc, widthPx: job:widthPx, heightPx: job:heightPx);
-				:doneChannel:send(item: SvgRasterResult(cacheKey: job:cacheKey, bitmap: bmp));
+				doneChannel:send(item: SvgRasterResult(cacheKey: job:cacheKey, bitmap: bmp));
 			});
 		});
 	}
@@ -62,12 +62,12 @@ Class is SvgRenderer{
 	## Drains completed background SVG bitmaps into [bitmapCache] on the UI thread, returning `true` if any arrived.
 	Function of Boolean is drainCompleted(){
 		local Boolean is any: false;
-		local SvgRasterResult is res: :doneChannel:tryReceive(default: SvgRasterResult());
+		local SvgRasterResult is res: doneChannel:tryReceive(default: SvgRasterResult());
 		while({ res:cacheKey != '' }, {
-			:bitmapCache:set(key: res:cacheKey, value: res:bitmap);
-			:pendingKeys:remove(key: res:cacheKey);
+			bitmapCache:set(key: res:cacheKey, value: res:bitmap);
+			pendingKeys:remove(key: res:cacheKey);
 			any: true;
-			res: :doneChannel:tryReceive(default: SvgRasterResult());
+			res: doneChannel:tryReceive(default: SvgRasterResult());
 		});
 		return any;
 	}
@@ -143,7 +143,7 @@ Class is SvgRenderer{
 				if({ i == start }, { i: i + 1; });
 				local String is tok: text:substring(start: start, end: i);
 				if({ tok != '' && tok != '-' && tok != '+' && tok != '.' && tok != '-.' && tok != '+.' }, {
-					out:add(item: :parseFloatStr(s: tok, def: 0.0));
+					out:add(item: parseFloatStr(s: tok, def: 0.0));
 				});
 			});
 		});
@@ -172,7 +172,7 @@ Class is SvgRenderer{
 		}, {
 			if({ fillAttr != '' }, {
 				shape:hasFill: true;
-				shape:fillColor: :parseColor(raw: fillAttr, defColor: defCol);
+				shape:fillColor: parseColor(raw: fillAttr, defColor: defCol);
 			}, {
 				if({ strokeAttr == '' }, {
 					shape:hasFill: true;
@@ -182,10 +182,10 @@ Class is SvgRenderer{
 		});
 		if({ strokeAttr != '' && strokeAttr != 'none' }, {
 			shape:hasStroke: true;
-			shape:strokeColor: :parseColor(raw: strokeAttr, defColor: defCol);
+			shape:strokeColor: parseColor(raw: strokeAttr, defColor: defCol);
 		});
 		if({ swAttr != '' }, {
-			local Float is sw: :parseFloatStr(s: swAttr, def: 1.5);
+			local Float is sw: parseFloatStr(s: swAttr, def: 1.5);
 			if({ sw > 0.0 }, { shape:strokeWidth: sw; });
 		});
 	}
@@ -210,7 +210,7 @@ Class is SvgRenderer{
 				if({ cmd == 90 || cmd == 122 }, {
 					if({ xs:length() > 0 }, {
 						local SvgShape is sh: SvgShape(xs: xs, ys: ys, closed: true);
-						:appendStyleFromNode(node: node, shape: sh);
+						appendStyleFromNode(node: node, shape: sh);
 						shapes:add(item: sh);
 						xs: Array();
 						ys: Array();
@@ -233,7 +233,7 @@ Class is SvgRenderer{
 							i: i + 1;
 						});
 					});
-					local Array of Float is nums: :parseNumberList(text: d:substring(start: nStart, end: i));
+					local Array of Float is nums: parseNumberList(text: d:substring(start: nStart, end: i));
 					local Int is ni: 0;
 					local Int is nCount: nums:length();
 					## M / m
@@ -245,7 +245,7 @@ Class is SvgRenderer{
 							if({ ni == 0 }, {
 								if({ xs:length() > 0 }, {
 									local SvgShape is prev: SvgShape(xs: xs, ys: ys, closed: false);
-									:appendStyleFromNode(node: node, shape: prev);
+									appendStyleFromNode(node: node, shape: prev);
 									shapes:add(item: prev);
 									xs: Array();
 									ys: Array();
@@ -354,7 +354,7 @@ Class is SvgRenderer{
 
 		if({ xs:length() > 0 }, {
 			local SvgShape is rem: SvgShape(xs: xs, ys: ys, closed: false);
-			:appendStyleFromNode(node: node, shape: rem);
+			appendStyleFromNode(node: node, shape: rem);
 			shapes:add(item: rem);
 		});
 	}
@@ -362,34 +362,34 @@ Class is SvgRenderer{
 	local Function is collectXmlShapes(XmlNode is node, Array of SvgShape is shapes){
 		local String is t: node:tag:toLower();
 		if({ t == 'path' }, {
-			:parsePathData(d: node:attr(name: 'd', default: ''), node: node, shapes: shapes);
+			parsePathData(d: node:attr(name: 'd', default: ''), node: node, shapes: shapes);
 		}, {
 		if({ t == 'line' }, {
-			local Float is x1: :parseFloatStr(s: node:attr(name: 'x1', default: '0'));
-			local Float is y1: :parseFloatStr(s: node:attr(name: 'y1', default: '0'));
-			local Float is x2: :parseFloatStr(s: node:attr(name: 'x2', default: '0'));
-			local Float is y2: :parseFloatStr(s: node:attr(name: 'y2', default: '0'));
+			local Float is x1: parseFloatStr(s: node:attr(name: 'x1', default: '0'));
+			local Float is y1: parseFloatStr(s: node:attr(name: 'y1', default: '0'));
+			local Float is x2: parseFloatStr(s: node:attr(name: 'x2', default: '0'));
+			local Float is y2: parseFloatStr(s: node:attr(name: 'y2', default: '0'));
 			local SvgShape is sh: SvgShape(xs: Array([x1, x2]), ys: Array([y1, y2]), closed: false);
-			:appendStyleFromNode(node: node, shape: sh);
+			appendStyleFromNode(node: node, shape: sh);
 			shapes:add(item: sh);
 		}, {
 		if({ t == 'rect' }, {
-			local Float is rx: :parseFloatStr(s: node:attr(name: 'x', default: '0'));
-			local Float is ry: :parseFloatStr(s: node:attr(name: 'y', default: '0'));
-			local Float is rw: :parseFloatStr(s: node:attr(name: 'width', default: '0'));
-			local Float is rh: :parseFloatStr(s: node:attr(name: 'height', default: '0'));
+			local Float is rx: parseFloatStr(s: node:attr(name: 'x', default: '0'));
+			local Float is ry: parseFloatStr(s: node:attr(name: 'y', default: '0'));
+			local Float is rw: parseFloatStr(s: node:attr(name: 'width', default: '0'));
+			local Float is rh: parseFloatStr(s: node:attr(name: 'height', default: '0'));
 			if({ rw > 0.0 && rh > 0.0 }, {
 				local SvgShape is sh: SvgShape(
 					xs: Array([rx, rx + rw, rx + rw, rx]),
 					ys: Array([ry, ry, ry + rh, ry + rh]),
 					closed: true
 				);
-				:appendStyleFromNode(node: node, shape: sh);
+				appendStyleFromNode(node: node, shape: sh);
 				shapes:add(item: sh);
 			});
 		}, {
 		if({ t == 'polyline' || t == 'polygon' }, {
-			local Array of Float is nums: :parseNumberList(text: node:attr(name: 'points', default: ''));
+			local Array of Float is nums: parseNumberList(text: node:attr(name: 'points', default: ''));
 			local Array of Float is pxs: Array();
 			local Array of Float is pys: Array();
 			local Int is pi: 0;
@@ -400,14 +400,14 @@ Class is SvgRenderer{
 			});
 			if({ pxs:length() >= 2 }, {
 				local SvgShape is sh: SvgShape(xs: pxs, ys: pys, closed: (t == 'polygon'));
-				:appendStyleFromNode(node: node, shape: sh);
+				appendStyleFromNode(node: node, shape: sh);
 				shapes:add(item: sh);
 			});
 		}, {
 		if({ t == 'circle' }, {
-			local Float is cx: :parseFloatStr(s: node:attr(name: 'cx', default: '0'));
-			local Float is cy: :parseFloatStr(s: node:attr(name: 'cy', default: '0'));
-			local Float is r: :parseFloatStr(s: node:attr(name: 'r', default: '0'));
+			local Float is cx: parseFloatStr(s: node:attr(name: 'cx', default: '0'));
+			local Float is cy: parseFloatStr(s: node:attr(name: 'cy', default: '0'));
+			local Float is r: parseFloatStr(s: node:attr(name: 'r', default: '0'));
 			if({ r > 0.0 }, {
 				local Array of Float is cxs: Array();
 				local Array of Float is cys: Array();
@@ -420,14 +420,14 @@ Class is SvgRenderer{
 					si: si + 1;
 				});
 				local SvgShape is sh: SvgShape(xs: cxs, ys: cys, closed: true);
-				:appendStyleFromNode(node: node, shape: sh);
+				appendStyleFromNode(node: node, shape: sh);
 				shapes:add(item: sh);
 			});
 		}); }); }); }); });
 
 		local Int is ci: 0;
 		while({ ci < node:children:length() }, {
-			:collectXmlShapes(node: node:children:get(index: ci), shapes: shapes);
+			collectXmlShapes(node: node:children:get(index: ci), shapes: shapes);
 			ci: ci + 1;
 		});
 	}
@@ -445,7 +445,7 @@ Class is SvgRenderer{
 		local Float is vh: 24.0;
 		local String is vb: svgNode:attr(name: 'viewBox', default: '');
 		if({ vb != '' }, {
-			local Array of Float is vnums: :parseNumberList(text: vb);
+			local Array of Float is vnums: parseNumberList(text: vb);
 			if({ vnums:length() >= 4 }, {
 				vx: vnums:get(index: 0);
 				vy: vnums:get(index: 1);
@@ -453,15 +453,15 @@ Class is SvgRenderer{
 				vh: vnums:get(index: 3);
 			});
 		}, {
-			local Float is aw: :parseFloatStr(s: svgNode:attr(name: 'width', default: '24'), def: 24.0);
-			local Float is ah: :parseFloatStr(s: svgNode:attr(name: 'height', default: '24'), def: 24.0);
+			local Float is aw: parseFloatStr(s: svgNode:attr(name: 'width', default: '24'), def: 24.0);
+			local Float is ah: parseFloatStr(s: svgNode:attr(name: 'height', default: '24'), def: 24.0);
 			if({ aw > 0.0 }, { vw: aw; });
 			if({ ah > 0.0 }, { vh: ah; });
 		});
 		if({ vw <= 0.0 }, { vw: 24.0; });
 		if({ vh <= 0.0 }, { vh: 24.0; });
 		local Array of SvgShape is shapes: Array();
-		:collectXmlShapes(node: svgNode, shapes: shapes);
+		collectXmlShapes(node: svgNode, shapes: shapes);
 		local SvgDoc is doc: SvgDoc(viewX: vx, viewY: vy, viewW: vw, viewH: vh, shapes: shapes);
 		docCache:set(key: svgSrc, value: doc);
 		return doc;
@@ -515,7 +515,7 @@ Class is SvgRenderer{
 		local Int is i: 0;
 		while({ i < count }, {
 			local Int is j: if({ i + 1 < n }, { i + 1 }, { 0 });
-			local Float is d2: :distSqToSegment(
+			local Float is d2: distSqToSegment(
 				px: px, py: py,
 				ax: sh:xs:get(index: i), ay: sh:ys:get(index: i),
 				bx: sh:xs:get(index: j), by: sh:ys:get(index: j)
@@ -534,7 +534,7 @@ Class is SvgRenderer{
 			return bitmapCache:get(key: cacheKey, default: SvgBitmap());
 		});
 
-		local SvgDoc is doc: :parse(svgSrc: svgSrc);
+		local SvgDoc is doc: parse(svgSrc: svgSrc);
 		local Int is totalPix: widthPx * heightPx;
 		local Int is maskAddr: Mem:alloc(bytes: totalPix);
 		local Int is argbAddr: Mem:alloc(bytes: totalPix * 4);
@@ -562,11 +562,11 @@ Class is SvgRenderer{
 						local Int is si: 0;
 						while({ si < doc:shapes:length() }, {
 							local SvgShape is sh: doc:shapes:get(index: si);
-							if({ sh:hasFill && :pointInPolygon(px: vpx, py: vpy, xs: sh:xs, ys: sh:ys) }, {
+							if({ sh:hasFill && pointInPolygon(px: vpx, py: vpy, xs: sh:xs, ys: sh:ys) }, {
 								hit: true;
 								sampleColor: sh:fillColor;
 							});
-							if({ sh:hasStroke && :pointOnStroke(px: vpx, py: vpy, sh: sh, halfW: sh:strokeWidth * 0.5) }, {
+							if({ sh:hasStroke && pointOnStroke(px: vpx, py: vpy, sh: sh, halfW: sh:strokeWidth * 0.5) }, {
 								hit: true;
 								sampleColor: sh:strokeColor;
 							});
@@ -605,15 +605,15 @@ Class is SvgRenderer{
 	Function of SvgBitmap is tryGetBitmap(String is svgSrc, Int is widthPx, Int is heightPx){
 		if({ svgSrc == '' || widthPx <= 0 || heightPx <= 0 }, { return SvgBitmap(); });
 		local String is cacheKey: svgSrc . ':' . (widthPx as String) . 'x' . (heightPx as String);
-		if({ :bitmapCache:has(key: cacheKey) }, {
-			return :bitmapCache:get(key: cacheKey, default: SvgBitmap());
+		if({ bitmapCache:has(key: cacheKey) }, {
+			return bitmapCache:get(key: cacheKey, default: SvgBitmap());
 		});
-		if({ !:asyncEnabled }, {
-			return :rasterize(svgSrc: svgSrc, widthPx: widthPx, heightPx: heightPx);
+		if({ !asyncEnabled }, {
+			return rasterize(svgSrc: svgSrc, widthPx: widthPx, heightPx: heightPx);
 		});
-		if({ !:pendingKeys:has(key: cacheKey) }, {
-			:pendingKeys:set(key: cacheKey, value: true);
-			:reqChannel:send(item: SvgRasterJob(cacheKey: cacheKey, svgSrc: svgSrc, widthPx: widthPx, heightPx: heightPx));
+		if({ !pendingKeys:has(key: cacheKey) }, {
+			pendingKeys:set(key: cacheKey, value: true);
+			reqChannel:send(item: SvgRasterJob(cacheKey: cacheKey, svgSrc: svgSrc, widthPx: widthPx, heightPx: heightPx));
 		});
 		return SvgBitmap();
 	}
@@ -631,7 +631,7 @@ Class is SvgRenderer{
 		Int is opacity: 255
 	){
 		if({ svgSrc == '' || widthPx <= 0 || heightPx <= 0 || opacity <= 0 }, { return; });
-		local SvgBitmap is bmp: :tryGetBitmap(svgSrc: svgSrc, widthPx: widthPx, heightPx: heightPx);
+		local SvgBitmap is bmp: tryGetBitmap(svgSrc: svgSrc, widthPx: widthPx, heightPx: heightPx);
 		if({ bmp:width <= 0 || bmp:height <= 0 }, { return; });
 		if({ useTint }, {
 			local Int is effTint: tintColor;

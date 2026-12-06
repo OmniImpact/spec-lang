@@ -25,7 +25,7 @@ Class of Label is Label{
 		String | TextEmitter is tooltip: ''
 	){
 		(
-			StitchBind:text(prop: text, onUpdate: local Function(String is v){ :setText(next: v); invalidate(); }),
+			StitchBind:text(prop: text, onUpdate: local Function(String is v){ setText(next: v); invalidate(); }),
 			StitchBind:float(prop: sizeMultiplier, onUpdate: local Function(Float is v){ :sizeMultiplier: v; invalidate(); }),
 			StitchBind:bool(prop: bold, onUpdate: local Function(Boolean is v){ :bold: v; invalidate(); }),
 			StitchBind:bool(prop: muted, onUpdate: local Function(Boolean is v){ :muted: v; invalidate(); }),

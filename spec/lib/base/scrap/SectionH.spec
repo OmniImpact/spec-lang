@@ -23,7 +23,7 @@ Class of Section is SectionH{
 		Function is onSelect: local Function(Int is _idx){},
 		Function is onReorder: local Function(Int is fromIdx, Int is toIdx){}
 	){
-		:initSection(
+		initSection(
 			axis: Axis:HORIZONTAL,
 			title: title,
 			children: children,

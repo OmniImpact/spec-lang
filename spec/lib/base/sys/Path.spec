@@ -57,10 +57,10 @@ Class is Path{
 
 	## Joins [a] and [b] with `/` (returns normalized [b] if [b] is absolute).
 	Function of String is join(String is a, String is b){
-		if({ a == '' }, { return :normalize(path: b); });
-		if({ b == '' }, { return :normalize(path: a); });
-		if({ :isAbsolute(path: b) }, { return :normalize(path: b); });
-		return :normalize(path: a . '/' . b);
+		if({ a == '' }, { return normalize(path: b); });
+		if({ b == '' }, { return normalize(path: a); });
+		if({ isAbsolute(path: b) }, { return normalize(path: b); });
+		return normalize(path: a . '/' . b);
 	}
 
 	local Function of Int is lastByteIndex(String is s, Int is ch){
@@ -74,18 +74,18 @@ Class is Path{
 
 	## Returns the final path component (filename) of [path].
 	Function of String is basename(String is path){
-		local String is n: :normalize(path: path);
+		local String is n: normalize(path: path);
 		if({ n == '/' || n == '.' }, { return n; });
-		local Int is slash: :lastByteIndex(s: n, ch: 47);
+		local Int is slash: lastByteIndex(s: n, ch: 47);
 		if({ slash < 0 }, { return n; });
 		return n:substring(start: slash + 1, end: n:length());
 	}
 
 	## Returns the parent directory of [path].
 	Function of String is dirname(String is path){
-		local String is n: :normalize(path: path);
+		local String is n: normalize(path: path);
 		if({ n == '/' }, { return '/'; });
-		local Int is slash: :lastByteIndex(s: n, ch: 47);
+		local Int is slash: lastByteIndex(s: n, ch: 47);
 		if({ slash < 0 }, { return '.'; });
 		if({ slash == 0 }, { return '/'; });
 		return n:substring(start: 0, end: slash);
@@ -93,16 +93,16 @@ Class is Path{
 
 	## Returns the file extension including leading `.` (e.g. `'.spec'`), or `''`.
 	Function of String is extension(String is path){
-		local String is base: :basename(path: path);
-		local Int is dot: :lastByteIndex(s: base, ch: 46);
+		local String is base: basename(path: path);
+		local Int is dot: lastByteIndex(s: base, ch: 46);
 		if({ dot <= 0 }, { return ''; });
 		return base:substring(start: dot, end: base:length());
 	}
 
 	## Returns the filename without its last extension.
 	Function of String is stem(String is path){
-		local String is base: :basename(path: path);
-		local Int is dot: :lastByteIndex(s: base, ch: 46);
+		local String is base: basename(path: path);
+		local Int is dot: lastByteIndex(s: base, ch: 46);
 		if({ dot <= 0 }, { return base; });
 		return base:substring(start: 0, end: dot);
 	}

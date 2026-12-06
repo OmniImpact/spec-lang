@@ -19,16 +19,16 @@ Class is Shared of T{
 	## Initializes a new [Shared] instance with [value].
 	replace Function is init(T is value){
 		:value: value;
-		:mutex: Thread:mutexCreate();
-		:ownerTid: 0;
-		:lockDepth: 0;
+		mutex: Thread:mutexCreate();
+		ownerTid: 0;
+		lockDepth: 0;
 	}
 
 	## Destroys native/backing storage owned by this instance.
 	Function is destroy(){
-		if({ :mutex != 0 }, {
-			Thread:mutexDestroy(handle: :mutex);
-			:mutex: 0;
+		if({ mutex != 0 }, {
+			Thread:mutexDestroy(handle: mutex);
+			mutex: 0;
 		});
 	}
 
@@ -44,68 +44,68 @@ Class is Shared of T{
 	## guarded value, and guarantees unlock via [Defer] on normal or error exit.
 	Function is with(Function is action){
 		local Int is tid: Thread:currentId();
-		if({ :ownerTid == tid }, {
-			:lockDepth: :lockDepth + 1;
+		if({ ownerTid == tid }, {
+			lockDepth: lockDepth + 1;
 			Defer:push(action: local Function(){
-				:lockDepth: :lockDepth - 1;
+				lockDepth: lockDepth - 1;
 			});
-			:invokeAction(action: action, val: :value);
+			invokeAction(action: action, val: value);
 			return;
 		});
-		Thread:mutexLock(handle: :mutex);
-		:ownerTid: tid;
-		:lockDepth: 1;
+		Thread:mutexLock(handle: mutex);
+		ownerTid: tid;
+		lockDepth: 1;
 		Defer:push(action: local Function(){
-			:ownerTid: 0;
-			:lockDepth: 0;
-			Thread:mutexUnlock(handle: :mutex);
+			ownerTid: 0;
+			lockDepth: 0;
+			Thread:mutexUnlock(handle: mutex);
 		});
-		:invokeAction(action: action, val: :value);
+		invokeAction(action: action, val: value);
 	}
 
 	## Returns the currently stored value under the lock.
 	Function of T is get(){
 		local Int is tid: Thread:currentId();
-		if({ :ownerTid == tid }, {
-			return :value;
+		if({ ownerTid == tid }, {
+			return value;
 		});
-		Thread:mutexLock(handle: :mutex);
-		local T is out: :value;
-		Thread:mutexUnlock(handle: :mutex);
+		Thread:mutexLock(handle: mutex);
+		local T is out: value;
+		Thread:mutexUnlock(handle: mutex);
 		return out;
 	}
 
 	## Replaces the stored value under the lock.
 	Function is set(T is value){
 		local Int is tid: Thread:currentId();
-		if({ :ownerTid == tid }, {
+		if({ ownerTid == tid }, {
 			:value: value;
 			return;
 		});
-		Thread:mutexLock(handle: :mutex);
+		Thread:mutexLock(handle: mutex);
 		:value: value;
-		Thread:mutexUnlock(handle: :mutex);
+		Thread:mutexUnlock(handle: mutex);
 	}
 
 	## Atomically transforms the stored value under the lock: `value = action(value)`.
 	Function is update(Function is action){
 		local Int is tid: Thread:currentId();
-		if({ :ownerTid == tid }, {
-			:lockDepth: :lockDepth + 1;
+		if({ ownerTid == tid }, {
+			lockDepth: lockDepth + 1;
 			Defer:push(action: local Function(){
-				:lockDepth: :lockDepth - 1;
+				lockDepth: lockDepth - 1;
 			});
-			:value: :invokeUpdate(action: action, val: :value);
+			value: invokeUpdate(action: action, val: value);
 			return;
 		});
-		Thread:mutexLock(handle: :mutex);
-		:ownerTid: tid;
-		:lockDepth: 1;
+		Thread:mutexLock(handle: mutex);
+		ownerTid: tid;
+		lockDepth: 1;
 		Defer:push(action: local Function(){
-			:ownerTid: 0;
-			:lockDepth: 0;
-			Thread:mutexUnlock(handle: :mutex);
+			ownerTid: 0;
+			lockDepth: 0;
+			Thread:mutexUnlock(handle: mutex);
 		});
-		:value: :invokeUpdate(action: action, val: :value);
+		value: invokeUpdate(action: action, val: value);
 	}
 }

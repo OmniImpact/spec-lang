@@ -16,7 +16,7 @@ Class is SpecServePage{
 	Function of String is contentType(){ 'text/html; charset=utf-8' }
 
 	## Additional HTTP response headers.
-	Function of Map of String to String is headers(){ Map:init() }
+	Function of Map of String to String is headers(){ Map() }
 
 	## Response body content.
 	Function of String is body(){ '' }

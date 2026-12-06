@@ -41,7 +41,7 @@ Class of Node is GridFlex{
 		:panels: Array();
 		local Int is i: 0;
 		while({ i < panels:length() }, {
-			:addPanel(panel: panels:get(index: i));
+			addPanel(panel: panels:get(index: i));
 			i: i + 1;
 		});
 	}
@@ -49,29 +49,29 @@ Class of Node is GridFlex{
 	## Executes add panel with [panel].
 	Function is addPanel(GridFlexPanel is panel){
 		panel:child:visible: panel:visible;
-		:panels:add(item: panel);
-		:addChild(child: panel:child);
+		panels:add(item: panel);
+		addChild(child: panel:child);
 	}
 
 	## Sets panel visible using [index], [visible].
 	Function is setPanelVisible(Int is index, Boolean is visible){
-		if({ index < 0 || index >= :panels:length() }, { return; });
-		local GridFlexPanel is p: :panels:get(index: index);
+		if({ index < 0 || index >= panels:length() }, { return; });
+		local GridFlexPanel is p: panels:get(index: index);
 		p:visible: visible;
 		p:child:visible: visible;
-		:dragDivider: -1;
-		:hoverDivider: -1;
-		:markLayoutDirty();
+		dragDivider: -1;
+		hoverDivider: -1;
+		markLayoutDirty();
 	}
 
 	local Function of Int is spacingPx(){
-		local Int is s: :px(pt: :spacingPt * :activeTheme:sizes:uiScaleFactor);
+		local Int is s: px(pt: spacingPt * activeTheme:sizes:uiScaleFactor);
 		return if({ s < 2 }, { 2 }, { s });
 	}
 
 	local Function of Int is clampPanelPx(GridFlexPanel is p, Int is px, Int is totalAvail){
-		local Int is minPx: if({ p:minSizePt > 0.0 }, { :px(pt: p:minSizePt * :activeTheme:sizes:uiScaleFactor) }, { 0 });
-		local Int is maxPx: if({ p:maxSizePt > 0.0 }, { :px(pt: p:maxSizePt * :activeTheme:sizes:uiScaleFactor) }, { totalAvail });
+		local Int is minPx: if({ p:minSizePt > 0.0 }, { :px(pt: p:minSizePt * activeTheme:sizes:uiScaleFactor) }, { 0 });
+		local Int is maxPx: if({ p:maxSizePt > 0.0 }, { :px(pt: p:maxSizePt * activeTheme:sizes:uiScaleFactor) }, { totalAvail });
 		if({ maxPx < minPx }, { maxPx: minPx; });
 		local Int is v: px;
 		if({ v < minPx }, { v: minPx; });
@@ -81,20 +81,20 @@ Class of Node is GridFlex{
 	}
 
 	local Function of Array of Int is computeSizes(Int is totalMain){
-		local Int is count: :panels:length();
+		local Int is count: panels:length();
 		local Array of Int is sizes: Array();
 		if({ count == 0 }, { return sizes; });
 
 		local Int is visCount: 0;
 		local Int is i: 0;
 		while({ i < count }, {
-			if({ :panels:get(index: i):visible }, { visCount: visCount + 1; });
+			if({ panels:get(index: i):visible }, { visCount: visCount + 1; });
 			sizes:add(item: 0);
 			i: i + 1;
 		});
 		if({ visCount == 0 }, { return sizes; });
 
-		local Int is sp: :spacingPx();
+		local Int is sp: spacingPx();
 		local Int is avail: totalMain - (if({ visCount > 1 }, { sp * (visCount - 1) }, { 0 }));
 		if({ avail < 0 }, { avail: 0; });
 
@@ -102,11 +102,11 @@ Class of Node is GridFlex{
 		local Int is flexCount: 0;
 		i: 0;
 		while({ i < count }, {
-			local GridFlexPanel is p: :panels:get(index: i);
+			local GridFlexPanel is p: panels:get(index: i);
 			if({ p:visible }, {
 				if({ !p:flex || p:sizePt > 0.0 }, {
-					local Int is px: if({ p:sizePt > 0.0 }, { :px(pt: p:sizePt * :activeTheme:sizes:uiScaleFactor) }, { :px(pt: p:minSizePt * :activeTheme:sizes:uiScaleFactor) });
-					px: :clampPanelPx(p: p, px: px, totalAvail: avail);
+					local Int is px: if({ p:sizePt > 0.0 }, { :px(pt: p:sizePt * activeTheme:sizes:uiScaleFactor) }, { :px(pt: p:minSizePt * activeTheme:sizes:uiScaleFactor) });
+					px: clampPanelPx(p: p, px: px, totalAvail: avail);
 					sizes:set(index: i, item: px);
 					fixedSum: fixedSum + px;
 				}, {
@@ -124,10 +124,10 @@ Class of Node is GridFlex{
 			local Int is fi: 0;
 			i: 0;
 			while({ i < count }, {
-				local GridFlexPanel is p: :panels:get(index: i);
+				local GridFlexPanel is p: panels:get(index: i);
 				if({ p:visible && p:flex && p:sizePt <= 0.0 }, {
 					local Int is px: each + if({ fi < extra }, { 1 }, { 0 });
-					px: :clampPanelPx(p: p, px: px, totalAvail: avail);
+					px: clampPanelPx(p: p, px: px, totalAvail: avail);
 					sizes:set(index: i, item: px);
 					fi: fi + 1;
 				});
@@ -138,7 +138,7 @@ Class of Node is GridFlex{
 				local Int is sizedFlexCount: 0;
 				i: 0;
 				while({ i < count }, {
-					local GridFlexPanel is p: :panels:get(index: i);
+					local GridFlexPanel is p: panels:get(index: i);
 					if({ p:visible && p:flex }, { sizedFlexCount: sizedFlexCount + 1; });
 					i: i + 1;
 				});
@@ -149,10 +149,10 @@ Class of Node is GridFlex{
 					local Int is fi: 0;
 					i: 0;
 					while({ i < count }, {
-						local GridFlexPanel is p: :panels:get(index: i);
+						local GridFlexPanel is p: panels:get(index: i);
 						if({ p:visible && p:flex }, {
 							local Int is nextPx: sizes:get(index: i, default: 0) + each + if({ fi < extra }, { 1 }, { 0 });
-							nextPx: :clampPanelPx(p: p, px: nextPx, totalAvail: avail);
+							nextPx: clampPanelPx(p: p, px: nextPx, totalAvail: avail);
 							sizes:set(index: i, item: nextPx);
 							fi: fi + 1;
 						});
@@ -166,14 +166,14 @@ Class of Node is GridFlex{
 
 	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
-		local Boolean is horiz: :axis == Axis:HORIZONTAL;
-		local Int is count: :panels:length();
+		local Boolean is horiz: axis == Axis:HORIZONTAL;
+		local Int is count: panels:length();
 		local Int is w: if({ c:isBoundedW() }, { c:maxW }, { 400 });
 		local Int is h: if({ c:isBoundedH() }, { c:maxH }, { 300 });
-		local Array of Int is sizes: :computeSizes(totalMain: if({ horiz }, { w }, { h }));
+		local Array of Int is sizes: computeSizes(totalMain: if({ horiz }, { w }, { h }));
 		local Int is i: 0;
 		while({ i < count }, {
-			local GridFlexPanel is p: :panels:get(index: i);
+			local GridFlexPanel is p: panels:get(index: i);
 			if({ p:visible }, {
 				local Int is sz: sizes:get(index: i, default: 0);
 				if({ horiz }, {
@@ -189,27 +189,27 @@ Class of Node is GridFlex{
 
 	## Arranges this node and its children inside [bounds].
 	replace Function is onArrange(Rect is bounds){
-		local Boolean is horiz: :axis == Axis:HORIZONTAL;
+		local Boolean is horiz: axis == Axis:HORIZONTAL;
 		local Int is totalMain: if({ horiz }, { bounds:width }, { bounds:height });
-		local Int is sp: :spacingPx();
-		:panelSizesPx: :computeSizes(totalMain: totalMain);
-		:dividerPosPx: Array();
-		:dividerLeftIdx: Array();
-		:dividerRightIdx: Array();
+		local Int is sp: spacingPx();
+		panelSizesPx: computeSizes(totalMain: totalMain);
+		dividerPosPx: Array();
+		dividerLeftIdx: Array();
+		dividerRightIdx: Array();
 
 		local Int is cursor: 0;
 		local Int is prevVis: -1;
 		local Int is i: 0;
-		while({ i < :panels:length() }, {
-			local GridFlexPanel is p: :panels:get(index: i);
+		while({ i < panels:length() }, {
+			local GridFlexPanel is p: panels:get(index: i);
 			if({ p:visible }, {
 				if({ prevVis >= 0 }, {
-					:dividerPosPx:add(item: (if({ horiz }, { bounds:x }, { bounds:y })) + cursor);
-					:dividerLeftIdx:add(item: prevVis);
-					:dividerRightIdx:add(item: i);
+					dividerPosPx:add(item: (if({ horiz }, { bounds:x }, { bounds:y })) + cursor);
+					dividerLeftIdx:add(item: prevVis);
+					dividerRightIdx:add(item: i);
 					cursor: cursor + sp;
 				});
-				local Int is sz: :panelSizesPx:get(index: i, default: 0);
+				local Int is sz: panelSizesPx:get(index: i, default: 0);
 				if({ horiz }, {
 					p:child:measure(c: Constraints(minW: sz, maxW: sz, minH: bounds:height, maxH: bounds:height));
 					p:child:arrange(bounds: Rect(x: bounds:x + cursor, y: bounds:y, width: sz, height: bounds:height));
@@ -226,33 +226,33 @@ Class of Node is GridFlex{
 
 	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
-		local Boolean is horiz: :axis == Axis:HORIZONTAL;
-		local Int is sp: :spacingPx();
-		local Float is sf: :activeScale:factor * :activeTheme:sizes:uiScaleFactor;
+		local Boolean is horiz: axis == Axis:HORIZONTAL;
+		local Int is sp: spacingPx();
+		local Float is sf: activeScale:factor * activeTheme:sizes:uiScaleFactor;
 		local Int is i: 0;
-		while({ i < :dividerPosPx:length() }, {
-			local Int is dp: :dividerPosPx:get(index: i, default: 0);
-			local EffectConfig is fx: if({ i == :dragDivider }, { :activeTheme:effects:press }, {
-				if({ i == :hoverDivider }, { :activeTheme:effects:hover }, { EffectConfig() })
+		while({ i < dividerPosPx:length() }, {
+			local Int is dp: dividerPosPx:get(index: i, default: 0);
+			local EffectConfig is fx: if({ i == dragDivider }, { activeTheme:effects:press }, {
+				if({ i == hoverDivider }, { activeTheme:effects:hover }, { EffectConfig() })
 			});
 			if({ horiz }, {
-				:activeTheme:groove:render(ctx: ctx, x: dp, y: :bounds:y, w: sp, h: :bounds:height, scaleFactor: sf, effect: fx);
+				activeTheme:groove:render(ctx: ctx, x: dp, y: bounds:y, w: sp, h: bounds:height, scaleFactor: sf, effect: fx);
 			}, {
-				:activeTheme:groove:render(ctx: ctx, x: :bounds:x, y: dp, w: :bounds:width, h: sp, scaleFactor: sf, effect: fx);
+				activeTheme:groove:render(ctx: ctx, x: bounds:x, y: dp, w: bounds:width, h: sp, scaleFactor: sf, effect: fx);
 			});
 			i: i + 1;
 		});
 	}
 
 	local Function of Int is findDividerAt(Int is mx, Int is my){
-		if({ !:movable || !:containsPoint(x: mx, y: my) }, { return -1; });
-		local Boolean is horiz: :axis == Axis:HORIZONTAL;
+		if({ !movable || !containsPoint(x: mx, y: my) }, { return -1; });
+		local Boolean is horiz: axis == Axis:HORIZONTAL;
 		local Int is pos: if({ horiz }, { mx }, { my });
-		local Int is sp: :spacingPx();
+		local Int is sp: spacingPx();
 		local Int is margin: 4;
 		local Int is i: 0;
-		while({ i < :dividerPosPx:length() }, {
-			local Int is dp: :dividerPosPx:get(index: i, default: 0);
+		while({ i < dividerPosPx:length() }, {
+			local Int is dp: dividerPosPx:get(index: i, default: 0);
 			if({ pos >= dp - margin && pos <= dp + sp + margin }, {
 				return i;
 			});
@@ -263,59 +263,59 @@ Class of Node is GridFlex{
 
 	## Processes input [ev] and returns `true` if handled.
 	replace Function of Boolean is onEvent(InputEvent is ev){
-		if({ !:visible }, { return false; });
+		if({ !visible }, { return false; });
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 
-		if({ :movable }, {
+		if({ movable }, {
 			if({ pe:kind == 2 && pe:isLeftButton() }, {
 				if({ pe:pressed }, {
-					local Int is hit: :findDividerAt(mx: pe:x, my: pe:y);
+					local Int is hit: findDividerAt(mx: pe:x, my: pe:y);
 					if({ hit >= 0 }, {
-						:dragDivider: hit;
-						:dragStartPos: if({ :axis == Axis:HORIZONTAL }, { pe:x }, { pe:y });
-						local Int is li: :dividerLeftIdx:get(index: hit, default: 0);
-						local Int is ri: :dividerRightIdx:get(index: hit, default: 0);
-						:dragStartSizeA: :panelSizesPx:get(index: li, default: 0);
-						:dragStartSizeB: :panelSizesPx:get(index: ri, default: 0);
+						dragDivider: hit;
+						dragStartPos: if({ axis == Axis:HORIZONTAL }, { pe:x }, { pe:y });
+						local Int is li: dividerLeftIdx:get(index: hit, default: 0);
+						local Int is ri: dividerRightIdx:get(index: hit, default: 0);
+						dragStartSizeA: panelSizesPx:get(index: li, default: 0);
+						dragStartSizeB: panelSizesPx:get(index: ri, default: 0);
 						return true;
 					});
 				}, {
-					if({ :dragDivider >= 0 }, {
-						:dragDivider: -1;
+					if({ dragDivider >= 0 }, {
+						dragDivider: -1;
 						return true;
 					});
 				});
 			});
 
 			if({ pe:kind == 1 }, {
-				if({ :dragDivider >= 0 }, {
-					local Int is curPos: if({ :axis == Axis:HORIZONTAL }, { pe:x }, { pe:y });
-					local Int is delta: curPos - :dragStartPos;
-					local Int is li: :dividerLeftIdx:get(index: :dragDivider, default: 0);
-					local Int is ri: :dividerRightIdx:get(index: :dragDivider, default: 0);
-					local GridFlexPanel is pA: :panels:get(index: li);
-					local GridFlexPanel is pB: :panels:get(index: ri);
-					local Int is combined: :dragStartSizeA + :dragStartSizeB;
-					local Int is nextA: :clampPanelPx(p: pA, px: :dragStartSizeA + delta, totalAvail: combined);
-					local Int is nextB: :clampPanelPx(p: pB, px: combined - nextA, totalAvail: combined);
+				if({ dragDivider >= 0 }, {
+					local Int is curPos: if({ axis == Axis:HORIZONTAL }, { pe:x }, { pe:y });
+					local Int is delta: curPos - dragStartPos;
+					local Int is li: dividerLeftIdx:get(index: dragDivider, default: 0);
+					local Int is ri: dividerRightIdx:get(index: dragDivider, default: 0);
+					local GridFlexPanel is pA: panels:get(index: li);
+					local GridFlexPanel is pB: panels:get(index: ri);
+					local Int is combined: dragStartSizeA + dragStartSizeB;
+					local Int is nextA: clampPanelPx(p: pA, px: dragStartSizeA + delta, totalAvail: combined);
+					local Int is nextB: clampPanelPx(p: pB, px: combined - nextA, totalAvail: combined);
 					nextA: combined - nextB;
-					local Float is divScale: :activeScale:factor * :activeTheme:sizes:uiScaleFactor;
+					local Float is divScale: activeScale:factor * activeTheme:sizes:uiScaleFactor;
 					if({ divScale <= 0.0 }, { divScale: 1.0; });
 					pA:sizePt: (nextA as Float) / divScale;
 					if({ !pB:flex || pB:sizePt > 0.0 }, {
 						pB:sizePt: (nextB as Float) / divScale;
 					});
-					:markLayoutDirty();
+					markLayoutDirty();
 					return true;
 				}, {
-					:hoverDivider: :findDividerAt(mx: pe:x, my: pe:y);
+					hoverDivider: findDividerAt(mx: pe:x, my: pe:y);
 				});
 			});
 		});
 
-		local Int is i: :children:length() - 1;
+		local Int is i: children:length() - 1;
 		while({ i >= 0 }, {
-			if({ :children:get(index: i):onEvent(ev: ev) }, { return true; });
+			if({ children:get(index: i):onEvent(ev: ev) }, { return true; });
 			i: i - 1;
 		});
 		return false;

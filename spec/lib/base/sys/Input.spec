@@ -15,7 +15,7 @@ Class is Input{
 	##
 	## @param handler: An [InputHandler] subclass responding to user input events.
 	Function is consIn(InputHandler is handler){
-		:readLine(onLine: local Function(String is text){
+		readLine(onLine: local Function(String is text){
 			handler:onInput(text);
 		});
 	}

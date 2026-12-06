@@ -28,7 +28,7 @@ Class of TabBar is TabBar{
 	){
 		(
 			tabs,
-			StitchBind:int(prop: selectedIndex, onUpdate: local Function(Int is v){ :setSelectedIndex(idx: v); invalidate(); }),
+			StitchBind:int(prop: selectedIndex, onUpdate: local Function(Int is v){ setSelectedIndex(idx: v); invalidate(); }),
 			StitchBind:axis(prop: axis, onUpdate: local Function(Axis is v){ :axis: v; invalidate(); }),
 			StitchBind:bool(prop: draggable, onUpdate: local Function(Boolean is v){ :draggable: v; invalidate(); }),
 			StitchBind:bool(prop: closable, onUpdate: local Function(Boolean is v){ :closable: v; invalidate(); }),

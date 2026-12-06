@@ -92,9 +92,9 @@ Class of Highlighter is MarkupHighlighter{
 					i: openEnd;
 
 					## Tag name
-					if({ i < len && :isTagNameChar(b: lineStr:byteAt(index: i) & 255) }, {
+					if({ i < len && isTagNameChar(b: lineStr:byteAt(index: i) & 255) }, {
 						local Int is tj: i + 1;
-						while({ tj < len && :isTagNameChar(b: lineStr:byteAt(index: tj) & 255) }, {
+						while({ tj < len && isTagNameChar(b: lineStr:byteAt(index: tj) & 255) }, {
 							tj: tj + 1;
 						});
 						curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: lineStr:substring(start: i, end: tj), color: theme:synKeyword, fpx: fpx, bold: true, italic: false);
@@ -131,9 +131,9 @@ Class of Highlighter is MarkupHighlighter{
 							curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: lineStr:substring(start: i, end: sj), color: theme:synString, fpx: fpx, bold: false, italic: true);
 							i: sj;
 						}, {
-						if({ :isTagNameChar(b: tb) }, {
+						if({ isTagNameChar(b: tb) }, {
 							local Int is aj: i + 1;
-							while({ aj < len && :isTagNameChar(b: lineStr:byteAt(index: aj) & 255) }, {
+							while({ aj < len && isTagNameChar(b: lineStr:byteAt(index: aj) & 255) }, {
 								aj: aj + 1;
 							});
 							curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: lineStr:substring(start: i, end: aj), color: theme:synType, fpx: fpx, bold: true, italic: false);
@@ -147,7 +147,7 @@ Class of Highlighter is MarkupHighlighter{
 							local Boolean is stopWs: false;
 							while({ wj < len && !stopWs }, {
 								local Int is wb: lineStr:byteAt(index: wj) & 255;
-								if({ wb == 62 || wb == 47 || wb == 63 || wb == 34 || wb == 39 || wb == 61 || :isTagNameChar(b: wb) }, {
+								if({ wb == 62 || wb == 47 || wb == 63 || wb == 34 || wb == 39 || wb == 61 || isTagNameChar(b: wb) }, {
 									stopWs: true;
 								}, {
 									wj: wj + 1;

@@ -31,12 +31,12 @@ Class is EffectConfig{
 
 	## True when this effect has no visual adjustments.
 	Function of Boolean is isIdentity(){
-		return :brightness == 0.0 && :saturationShift == 0.0 && :tintShiftDeg == 0.0 && :glowBoostPt == 0.0 && :accentColor:alpha() == 0;
+		return brightness == 0.0 && saturationShift == 0.0 && tintShiftDeg == 0.0 && glowBoostPt == 0.0 && accentColor:alpha() == 0;
 	}
 
 	## Applies this effect's brightness, saturation, and tint shifts to [c].
 	Function of Color is applyToColor(Color is c){
-		if({ :brightness == 0.0 && :saturationShift == 0.0 && :tintShiftDeg == 0.0 }, { return c; });
+		if({ brightness == 0.0 && saturationShift == 0.0 && tintShiftDeg == 0.0 }, { return c; });
 		local FillStyle is fx: SolidFill(
 			colorA: c,
 			brightness: :brightness,

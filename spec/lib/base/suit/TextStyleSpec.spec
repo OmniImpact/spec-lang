@@ -46,25 +46,25 @@ Class is TextStyleSpec{
 
 	## Returns the point size scaled by [sizePercent] relative to [baseTextPt].
 	Function of Float is resolvedPt(Float is baseTextPt){
-		return baseTextPt * (:sizePercent / 100.0);
+		return baseTextPt * (sizePercent / 100.0);
 	}
 
 	## Converts the scaled point size to physical pixels using [sizes] and [windowScale].
 	Function of Int is resolvedPx(ThemeSizes is sizes, Float is windowScale: 1.0){
-		local Int is ph: sizes:px(pt: :resolvedPt(baseTextPt: sizes:baseTextPt), windowScale: windowScale);
+		local Int is ph: sizes:px(pt: resolvedPt(baseTextPt: sizes:baseTextPt), windowScale: windowScale);
 		return if({ ph < 8 }, { 8 }, { ph });
 	}
 
 	## Returns the effective ARGB text color from [foreground] (default), [color] ([customFill]), or [material] ([customMaterial]).
 	Function of Int is resolvedArgb(Material is foreground: Material()){
-		if({ !:customFill }, {
+		if({ !customFill }, {
 			if({ foreground:name != '' }, {
 				return foreground:resolvedBackground():fill:baseColorA():toArgb();
 			});
-			return :color:toArgb();
+			return color:toArgb();
 		});
-		if({ :customMaterial }, {
-			local MaterialBackground is bg: :material:resolvedBackground();
+		if({ customMaterial }, {
+			local MaterialBackground is bg: material:resolvedBackground();
 			local Color is c: bg:fill:baseColorA();
 			if({ bg:opacity < 1.0 }, {
 				local Int is a: ((c:alpha() as Float) * bg:opacity) as Int;
@@ -74,7 +74,7 @@ Class is TextStyleSpec{
 			});
 			return c:toArgb();
 		});
-		return :color:toArgb();
+		return color:toArgb();
 	}
 
 	local Function of Int is signedPx(Float is pt, ThemeSizes is sizes, Float is windowScale){
@@ -93,22 +93,22 @@ Class is TextStyleSpec{
 		Float is windowScale: 1.0,
 		Material is foreground: Material()
 	){
-		local Int is ph: :resolvedPx(sizes: sizes, windowScale: windowScale);
-		local Int is fgArgb: :resolvedArgb(foreground: foreground);
-		if({ !:customFill || !:customMaterial }, {
-			ctx:drawText(x: x, y: y, text: text, color: fgArgb, pixelHeight: ph, bold: :bold, italic: :italic, mono: :mono);
+		local Int is ph: resolvedPx(sizes: sizes, windowScale: windowScale);
+		local Int is fgArgb: resolvedArgb(foreground: foreground);
+		if({ !customFill || !customMaterial }, {
+			ctx:drawText(x: x, y: y, text: text, color: fgArgb, pixelHeight: ph, bold: bold, italic: italic, mono: mono);
 			return;
 		});
 
-		local MaterialEdge is ed: :material:resolvedEdge();
-		local MaterialLayer is lay: :material:resolvedLayer();
+		local MaterialEdge is ed: material:resolvedEdge();
+		local MaterialLayer is lay: material:resolvedLayer();
 		local Int is outPx: if({ ed:style != StrokeStyle:NONE && ed:thicknessPt > 0.0 }, {
 			local Int is p: sizes:px(pt: ed:thicknessPt, windowScale: windowScale);
 			if({ p < 1 }, { 1 }, { p })
 		}, { 0 });
 		local Int is outCol: ed:color:toArgb();
-		local Int is shOx: :signedPx(pt: lay:shadowOffsetXPt, sizes: sizes, windowScale: windowScale);
-		local Int is shOy: :signedPx(pt: lay:shadowOffsetYPt, sizes: sizes, windowScale: windowScale);
+		local Int is shOx: signedPx(pt: lay:shadowOffsetXPt, sizes: sizes, windowScale: windowScale);
+		local Int is shOy: signedPx(pt: lay:shadowOffsetYPt, sizes: sizes, windowScale: windowScale);
 		local Int is shBlur: sizes:px(pt: lay:shadowBlurPt, windowScale: windowScale);
 		local Int is shCol: lay:shadowColor:toArgb();
 

@@ -10,8 +10,8 @@ Class of MarkupHighlighter is HighlighterXml{
 
 	## Initializes a new [HighlighterXml] instance.
 	replace Function is init(){
-		:langId: 'xml';
-		:langDisplay: 'XML';
-		:extensions: Array(['.xml', '.svg', '.xsd', '.xsl', '.plist', '.csproj', '.props']);
+		langId: 'xml';
+		langDisplay: 'XML';
+		extensions: Array(['.xml', '.svg', '.xsd', '.xsl', '.plist', '.csproj', '.props']);
 	}
 }

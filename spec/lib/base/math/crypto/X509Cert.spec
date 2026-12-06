@@ -16,6 +16,6 @@ Class is X509Cert{
 
 	## Initializes a new [X509Cert] instance.
 	replace Function is init(){
-		:sanDnsNames: Array();
+		sanDnsNames: Array();
 	}
 }

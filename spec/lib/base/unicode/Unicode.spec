@@ -178,7 +178,7 @@ Class is Unicode{
 		if({ (cp >= 1329 && cp <= 1366) || (cp >= 7312 && cp <= 7354) }, { return true; });
 		if({ cp >= 7680 && cp <= 7929 && (cp & 1) == 0 }, { return true; });
 		if({ (cp >= 65313 && cp <= 65338) || (cp >= 66560 && cp <= 66599) }, { return true; });
-		return :irregularLower:has(key: cp);
+		return irregularLower:has(key: cp);
 	}
 
 	## True when [cp] is a lowercase letter (`Ll`).
@@ -193,12 +193,12 @@ Class is Unicode{
 		if({ (cp >= 1377 && cp <= 1415) || (cp >= 4304 && cp <= 4346) }, { return true; });
 		if({ cp >= 7681 && cp <= 7929 && (cp & 1) == 1 }, { return true; });
 		if({ (cp >= 65345 && cp <= 65370) || (cp >= 66600 && cp <= 66639) }, { return true; });
-		return :irregularUpper:has(key: cp);
+		return irregularUpper:has(key: cp);
 	}
 
 	## True when [cp] is a Unicode alphabetic letter (`Lu`, `Ll`, `Lt`, `Lm`, `Lo`).
 	Function of Boolean is isLetter(Int is cp){
-		if({ :isUpper(cp: cp) || :isLower(cp: cp) }, { return true; });
+		if({ isUpper(cp: cp) || isLower(cp: cp) }, { return true; });
 		if({ cp == 170 || cp == 186 || (cp >= 256 && cp <= 687) }, { return true; });
 		if({ (cp >= 880 && cp <= 1023) || (cp >= 1024 && cp <= 1327) }, { return true; });
 		if({ (cp >= 1329 && cp <= 1415) || (cp >= 1488 && cp <= 1514) }, { return true; });
@@ -233,15 +233,15 @@ Class is Unicode{
 	Function of String is category(Int is cp){
 		if({ cp < 0 || cp > 1114111 }, { return 'Cn'; });
 		if({ cp >= 55296 && cp <= 57343 }, { return 'Cs'; });
-		if({ :isControl(cp: cp) }, { return 'Cc'; });
+		if({ isControl(cp: cp) }, { return 'Cc'; });
 		if({ cp == 8232 }, { return 'Zl'; });
 		if({ cp == 8233 }, { return 'Zp'; });
-		if({ :isWhitespace(cp: cp) }, { return 'Zs'; });
-		if({ :isDigit(cp: cp) }, { return 'Nd'; });
-		if({ :isUpper(cp: cp) }, { return 'Lu'; });
-		if({ :isLower(cp: cp) }, { return 'Ll'; });
-		if({ :isCombiningMark(cp: cp) }, { return 'Mn'; });
-		if({ :isLetter(cp: cp) }, { return 'Lo'; });
+		if({ isWhitespace(cp: cp) }, { return 'Zs'; });
+		if({ isDigit(cp: cp) }, { return 'Nd'; });
+		if({ isUpper(cp: cp) }, { return 'Lu'; });
+		if({ isLower(cp: cp) }, { return 'Ll'; });
+		if({ isCombiningMark(cp: cp) }, { return 'Mn'; });
+		if({ isLetter(cp: cp) }, { return 'Lo'; });
 		if({ cp == 8203 || cp == 8204 || cp == 8205 || cp == 65279 }, { return 'Cf'; });
 		if({ (cp >= 33 && cp <= 47) || (cp >= 58 && cp <= 64) || (cp >= 91 && cp <= 96) || (cp >= 123 && cp <= 126) }, {
 			return 'Po';
@@ -252,8 +252,8 @@ Class is Unicode{
 	## Maps a single Unicode code point [cp] to its simple lowercase mapping.
 	Function of Int is toLowerCodePoint(Int is cp){
 		if({ cp >= 65 && cp <= 90 }, { return cp + 32; });
-		if({ :irregularLower:has(key: cp) }, {
-			return :irregularLower:get(key: cp, default: cp);
+		if({ irregularLower:has(key: cp) }, {
+			return irregularLower:get(key: cp, default: cp);
 		});
 		if({ (cp >= 192 && cp <= 214) || (cp >= 216 && cp <= 222) }, { return cp + 32; });
 		if({ cp >= 256 && cp <= 310 && (cp & 1) == 0 }, { return cp + 1; });
@@ -275,8 +275,8 @@ Class is Unicode{
 	## Maps a single Unicode code point [cp] to its simple uppercase mapping.
 	Function of Int is toUpperCodePoint(Int is cp){
 		if({ cp >= 97 && cp <= 122 }, { return cp - 32; });
-		if({ :irregularUpper:has(key: cp) }, {
-			return :irregularUpper:get(key: cp, default: cp);
+		if({ irregularUpper:has(key: cp) }, {
+			return irregularUpper:get(key: cp, default: cp);
 		});
 		if({ (cp >= 224 && cp <= 246) || (cp >= 248 && cp <= 254) }, { return cp - 32; });
 		if({ cp >= 257 && cp <= 311 && (cp & 1) == 1 }, { return cp - 1; });
@@ -300,7 +300,7 @@ Class is Unicode{
 		if({ cp == 181 }, { return 956; });  # µ -> μ
 		if({ cp == 383 }, { return 115; });  # ſ -> s
 		if({ cp == 962 }, { return 963; });  # ς -> σ
-		return :toLowerCodePoint(cp: cp);
+		return toLowerCodePoint(cp: cp);
 	}
 
 	## Converts UTF-8 string [s] to lowercase using Unicode case mappings.
@@ -311,7 +311,7 @@ Class is Unicode{
 		while({ i < len }, {
 			local Int is cp: s:codePointAt(byteIndex: i, default: 65533);
 			local Int is bLen: s:codePointByteLen(byteIndex: i);
-			out: out . String:fromCodePoint(code: :toLowerCodePoint(cp: cp));
+			out: out . String:fromCodePoint(code: toLowerCodePoint(cp: cp));
 			i: i + bLen;
 		});
 		return out;
@@ -319,7 +319,7 @@ Class is Unicode{
 
 	## Alias for [toLower].
 	Function of String is toLowerUnicode(String is s){
-		return :toLower(s: s);
+		return toLower(s: s);
 	}
 
 	## Converts UTF-8 string [s] to uppercase using Unicode case mappings.
@@ -330,7 +330,7 @@ Class is Unicode{
 		while({ i < len }, {
 			local Int is cp: s:codePointAt(byteIndex: i, default: 65533);
 			local Int is bLen: s:codePointByteLen(byteIndex: i);
-			out: out . String:fromCodePoint(code: :toUpperCodePoint(cp: cp));
+			out: out . String:fromCodePoint(code: toUpperCodePoint(cp: cp));
 			i: i + bLen;
 		});
 		return out;
@@ -338,7 +338,7 @@ Class is Unicode{
 
 	## Alias for [toUpper].
 	Function of String is toUpperUnicode(String is s){
-		return :toUpper(s: s);
+		return toUpper(s: s);
 	}
 
 	## Full Unicode case folding (`CaseFolding.txt` C+F) for case-insensitive comparison.
@@ -368,7 +368,7 @@ Class is Unicode{
 								if({ cp == 64260 }, {
 									out: out . 'ffl';
 								}, {
-									out: out . String:fromCodePoint(code: :foldCodePoint(cp: cp));
+									out: out . String:fromCodePoint(code: foldCodePoint(cp: cp));
 								});
 							});
 						});
@@ -385,10 +385,10 @@ Class is Unicode{
 	## 2 for East Asian Wide/Fullwidth and emoji pictographs; 1 otherwise.
 	Function of Int is displayWidth(Int is cp){
 		if({ cp <= 0 }, { return 0; });
-		if({ :isControl(cp: cp) }, { return 0; });
+		if({ isControl(cp: cp) }, { return 0; });
 		if({ cp == 173 || cp == 8203 || cp == 8204 || cp == 8205 || cp == 65279 }, { return 0; });
 		if({ (cp >= 8206 && cp <= 8207) || (cp >= 8234 && cp <= 8238) || (cp >= 8288 && cp <= 8303) }, { return 0; });
-		if({ :isCombiningMark(cp: cp) }, { return 0; });
+		if({ isCombiningMark(cp: cp) }, { return 0; });
 		if({ cp >= 4448 && cp <= 4607 }, { return 0; }); # Hangul Jungseong/Jongseong conjoining jamo
 		# East Asian Wide (W) & Fullwidth (F) + Emoji ranges
 		if({ cp >= 4352 && cp <= 4447 }, { return 2; });
@@ -437,7 +437,7 @@ Class is Unicode{
 						afterZwj: false;
 					}, {
 						riCount: 0;
-						local Int is w: :displayWidth(cp: cp);
+						local Int is w: displayWidth(cp: cp);
 						if({ afterZwj }, {
 							if({ w > 0 }, {
 								afterZwj: false;
@@ -458,7 +458,7 @@ Class is Unicode{
 
 	## True when [cp] is a grapheme-extending code point (UAX #29 `Extend` / `SpacingMark`).
 	local Function of Boolean is isGraphemeExtend(Int is cp){
-		if({ :isCombiningMark(cp: cp) }, { return true; });
+		if({ isCombiningMark(cp: cp) }, { return true; });
 		if({ (cp >= 2305 && cp <= 2307) || (cp >= 2362 && cp <= 2383) }, { return true; });
 		if({ (cp >= 2433 && cp <= 2435) || (cp >= 2492 && cp <= 2509) }, { return true; });
 		if({ cp == 8204 || (cp >= 127995 && cp <= 127999) }, { return true; });
@@ -499,11 +499,11 @@ Class is Unicode{
 			if({ prevCp == 13 && cp == 10 }, {
 				join: true;
 			}, {
-				local Boolean is prevCtrl: prevCp == 13 || prevCp == 10 || :isControl(cp: prevCp);
-				local Boolean is curCtrl: cp == 13 || cp == 10 || :isControl(cp: cp);
+				local Boolean is prevCtrl: prevCp == 13 || prevCp == 10 || isControl(cp: prevCp);
+				local Boolean is curCtrl: cp == 13 || cp == 10 || isControl(cp: cp);
 				if({ !prevCtrl && !curCtrl }, {
 					# GB9: x (Extend | ZWJ)
-					if({ :isGraphemeExtend(cp: cp) || cp == 8205 }, {
+					if({ isGraphemeExtend(cp: cp) || cp == 8205 }, {
 						join: true;
 					});
 					# GB11: ZWJ x Extended_Pictographic
@@ -515,8 +515,8 @@ Class is Unicode{
 						join: true;
 					});
 					# GB6/GB7/GB8: Hangul L/V/T/LV/LVT rules
-					local Int is hPrev: :hangulSyllableType(cp: prevCp);
-					local Int is hCur: :hangulSyllableType(cp: cp);
+					local Int is hPrev: hangulSyllableType(cp: prevCp);
+					local Int is hCur: hangulSyllableType(cp: cp);
 					if({ hPrev == 1 && (hCur == 1 || hCur == 2 || hCur == 4 || hCur == 5) }, { join: true; });
 					if({ (hPrev == 2 || hPrev == 4) && (hCur == 2 || hCur == 3) }, { join: true; });
 					if({ (hPrev == 3 || hPrev == 5) && hCur == 3 }, { join: true; });
@@ -531,7 +531,7 @@ Class is Unicode{
 			if({ cp >= 127462 && cp <= 127487 }, {
 				riRun: riRun + 1;
 			}, {
-				if({ !:isGraphemeExtend(cp: cp) && cp != 8205 }, {
+				if({ !isGraphemeExtend(cp: cp) && cp != 8205 }, {
 					riRun: 0;
 				});
 			});
@@ -544,7 +544,7 @@ Class is Unicode{
 
 	## Returns the number of extended grapheme clusters in [s] (UAX #29).
 	Function of Int is graphemeCount(String is s){
-		return :graphemes(s: s):length();
+		return graphemes(s: s):length();
 	}
 
 	## Canonical Combining Class (CCC) for common combining marks (0 = starter).
@@ -552,7 +552,7 @@ Class is Unicode{
 		if({ cp >= 768 && cp <= 789 }, { return 230; }); # Above marks
 		if({ cp >= 790 && cp <= 819 }, { return 220; }); # Below marks
 		if({ cp == 807 || cp == 808 }, { return 202; }); # Cedilla / Ogonek attached below
-		if({ :isCombiningMark(cp: cp) }, { return 230; });
+		if({ isCombiningMark(cp: cp) }, { return 230; });
 		return 0;
 	}
 
@@ -576,8 +576,8 @@ Class is Unicode{
 					cps:add(item: tPart);
 				});
 			}, {
-				if({ :canonicalDecomp:has(key: cp) }, {
-					local String is pair: :canonicalDecomp:get(key: cp, default: '');
+				if({ canonicalDecomp:has(key: cp) }, {
+					local String is pair: canonicalDecomp:get(key: cp, default: '');
 					local Array of String is parts: pair:split(delimiter: ':');
 					if({ parts:length() == 2 }, {
 						cps:add(item: parts:get(index: 0, default: '0'):parseInt(base: 10, default: 0));
@@ -594,13 +594,13 @@ Class is Unicode{
 		local Int is n: cps:length();
 		while([Int is k: 1], { k < n }, {
 			local Int is curCp: cps:get(index: k, default: 0);
-			local Int is curCcc: :combiningClass(cp: curCp);
+			local Int is curCcc: combiningClass(cp: curCp);
 			if({ curCcc > 0 }, {
 				local Int is j: k;
 				local Boolean is swapping: true;
 				while({ j > 0 && swapping }, {
 					local Int is prevCp: cps:get(index: j - 1, default: 0);
-					local Int is prevCcc: :combiningClass(cp: prevCp);
+					local Int is prevCcc: combiningClass(cp: prevCp);
 					if({ prevCcc > curCcc }, {
 						cps:set(index: j, item: prevCp);
 						cps:set(index: j - 1, item: curCp);
@@ -623,7 +623,7 @@ Class is Unicode{
 
 	## Returns the NFC (Canonical Decomposition followed by Canonical Composition, UAX #15) form of [s].
 	Function of String is normalizeNfc(String is s){
-		local String is decomp: :normalizeNfd(s: s);
+		local String is decomp: normalizeNfd(s: s);
 		local Array of Int is cps: decomp:codePoints();
 		local Int is n: cps:length();
 		if({ n == 0 }, { return ''; });
@@ -656,8 +656,8 @@ Class is Unicode{
 				if({ (i + 1) < n }, {
 					local Int is mark: cps:get(index: i + 1, default: 0);
 					local String is key: (starter as String) . ':' . (mark as String);
-					if({ :canonicalComp:has(key: key) }, {
-						outCps:add(item: :canonicalComp:get(key: key, default: starter));
+					if({ canonicalComp:has(key: key) }, {
+						outCps:add(item: canonicalComp:get(key: key, default: starter));
 						i: i + 2;
 					}, {
 						outCps:add(item: starter);

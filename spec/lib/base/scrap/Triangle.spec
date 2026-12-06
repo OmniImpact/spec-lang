@@ -29,7 +29,7 @@ Class of Node is Triangle{
 		:direction: direction;
 		:sizePt: sizePt;
 		:color: color;
-		:pointerTransparent: true;
+		pointerTransparent: true;
 	}
 
 	## Draws a crisp filled triangle pointing in [direction] (`UP`, `DOWN`, `LEFT`, `RIGHT`) centered in ([x], [y], [w], [h]).
@@ -90,20 +90,20 @@ Class of Node is Triangle{
 
 	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
-		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
-		local Float is pt: if({ :sizePt > 0.0 }, { :sizePt }, { :activeTheme:sizes:baseTextPt * 0.6 });
-		local Int is s: :px(pt: pt * uiSf);
+		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
+		local Float is pt: if({ sizePt > 0.0 }, { sizePt }, { activeTheme:sizes:baseTextPt * 0.6 });
+		local Int is s: px(pt: pt * uiSf);
 		if({ s < 4 }, { s: 4; });
 		return Size(width: c:clampW(w: s), height: c:clampH(h: s));
 	}
 
 	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
-		if({ :bounds:width <= 0 || :bounds:height <= 0 }, { return; });
-		local Int is col: if({ :color != 0 }, {
-			:color
+		if({ bounds:width <= 0 || bounds:height <= 0 }, { return; });
+		local Int is col: if({ color != 0 }, {
+			color
 		}, {
-			:activeTheme:foreground:background:fill:baseColorA():toArgb()
+			activeTheme:foreground:background:fill:baseColorA():toArgb()
 		});
 		Triangle:draw(
 			ctx: ctx,

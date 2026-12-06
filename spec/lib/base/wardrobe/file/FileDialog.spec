@@ -101,85 +101,85 @@ Class of Dialog is FileDialog{
 		:dialogTitle: dialogTitle;
 		:suggestedName: suggestedName;
 		:allowMultiple: allowMultiple;
-		:initialDir: :resolveDir(dirPath: initialDir);
-		:curDir: :initialDir;
+		:initialDir: resolveDir(dirPath: initialDir);
+		curDir: :initialDir;
 		:filters: filters;
 		:defaultExt: defaultExt;
 		:theme: theme;
 		:scale: scale;
 		:widthPt: widthPt;
 		:heightPt: heightPt;
-		:minWidthPt: 460.0;
-		:minHeightPt: 300.0;
-		:hasContent: true;
+		minWidthPt: 460.0;
+		minHeightPt: 300.0;
+		hasContent: true;
 		:onSelect: onSelect;
 		:onCancel: onCancel;
-		:pinned: FilePinnedLocations();
-		:pinned:load();
-		:entryNames: Array();
-		:entryIsDir: Array();
-		:entrySizes: Array();
-		:selectedPaths: Array();
-		:historyBack: Array();
-		:historyForward: Array();
-		:initWidgets();
-		:onTick: local Function(Int is nowMs){
-			:overwriteDialog:tick(nowMs: nowMs);
-			:overwriteDialog:poll();
+		pinned: FilePinnedLocations();
+		pinned:load();
+		entryNames: Array();
+		entryIsDir: Array();
+		entrySizes: Array();
+		selectedPaths: Array();
+		historyBack: Array();
+		historyForward: Array();
+		initWidgets();
+		onTick: local Function(Int is nowMs){
+			overwriteDialog:tick(nowMs: nowMs);
+			overwriteDialog:poll();
 		};
-		:signalBag:track(
+		signalBag:track(
 			slot: 'fd_open',
 			emitter: :open,
 			collector: :open:collect(onEmit: local Function(Boolean is next){
 				if({ next }, {
 					local String is effTitle: if({ :dialogTitle:current() != '' }, { :dialogTitle:current() }, { :title });
 					:title: effTitle;
-					:fileName: if({ :saveMode:current() }, { :suggestedName:current() }, { '' });
-					:historyBack: Array();
-					:historyForward: Array();
-					:newFolderOpen: false;
-					:newFolderBar:setVisible(next: false);
-					:overwritePendingPath: '';
-					:statusMessage: '';
-					:statusLbl:setText(next: '');
-					:statusLbl:setVisible(next: false);
-					:nameInput:setText(next: :fileName);
-					:loadDirectory(dirPath: :initialDir);
+					fileName: if({ :saveMode:current() }, { :suggestedName:current() }, { '' });
+					historyBack: Array();
+					historyForward: Array();
+					newFolderOpen: false;
+					newFolderBar:setVisible(next: false);
+					overwritePendingPath: '';
+					statusMessage: '';
+					statusLbl:setText(next: '');
+					statusLbl:setVisible(next: false);
+					nameInput:setText(next: fileName);
+					loadDirectory(dirPath: :initialDir);
 				});
 			})
 		);
-		:signalBag:track(
+		signalBag:track(
 			slot: 'fd_title',
 			emitter: :dialogTitle,
 			collector: :dialogTitle:collect(onEmit: local Function(String is next){
 				if({ next != '' }, { :title: next; });
-				:requestRedraw();
+				requestRedraw();
 			})
 		);
-		:signalBag:track(
+		signalBag:track(
 			slot: 'fd_save',
 			emitter: :saveMode,
 			collector: :saveMode:collect(onEmit: local Function(){
-				:syncConfirmButton();
+				syncConfirmButton();
 			})
 		);
-		:signalBag:track(
+		signalBag:track(
 			slot: 'fd_dir',
 			emitter: :directoryMode,
 			collector: :directoryMode:collect(onEmit: local Function(){
-				:syncConfirmButton();
+				syncConfirmButton();
 			})
 		);
-		:signalBag:track(
+		signalBag:track(
 			slot: 'fd_sugg',
 			emitter: :suggestedName,
 			collector: :suggestedName:collect(onEmit: local Function(String is next){
-				:fileName: next;
-				:nameInput:setText(next: next);
-				:syncConfirmButton();
+				fileName: next;
+				nameInput:setText(next: next);
+				syncConfirmButton();
 			})
 		);
-		:loadDirectory(dirPath: :initialDir);
+		loadDirectory(dirPath: :initialDir);
 	}
 
 	local Function of String is resolveDir(String is dirPath){
@@ -253,84 +253,84 @@ Class of Dialog is FileDialog{
 	}
 
 	local Function is initWidgets(){
-		:backBtn: Button(
+		backBtn: Button(
 			label: String:fromCodePoint(code: 8592),
 			compact: true,
 			enabled: false,
-			onClick: local Function(){ :goBack(); }
+			onClick: local Function(){ goBack(); }
 		);
-		:backBtn:tooltip: 'Back';
+		backBtn:tooltip: 'Back';
 
-		:fwdBtn: Button(
+		fwdBtn: Button(
 			label: String:fromCodePoint(code: 8594),
 			compact: true,
 			enabled: false,
-			onClick: local Function(){ :goForward(); }
+			onClick: local Function(){ goForward(); }
 		);
-		:fwdBtn:tooltip: 'Forward';
+		fwdBtn:tooltip: 'Forward';
 
-		:upBtn: Button(
+		upBtn: Button(
 			label: String:fromCodePoint(code: 8593),
 			compact: true,
-			onClick: local Function(){ :navigateTo(dirPath: :parentDir(dir: :curDir), recordHistory: true); }
+			onClick: local Function(){ navigateTo(dirPath: parentDir(dir: curDir), recordHistory: true); }
 		);
-		:upBtn:tooltip: 'Parent directory';
+		upBtn:tooltip: 'Parent directory';
 
-		:pathInput: TextInput(
+		pathInput: TextInput(
 			text: :curDir,
 			placeholder: 'Directory path...',
 			onSubmit: local Function(String is val){
 				if({ val != '' && Dir():isDir(path: val) }, {
-					:navigateTo(dirPath: val, recordHistory: true);
+					navigateTo(dirPath: val, recordHistory: true);
 				}, {
-					:setStatus(msg: 'Directory not found: ' . val);
+					setStatus(msg: 'Directory not found: ' . val);
 				});
 			}
 		);
-		:resetPathBtn: Button(
+		resetPathBtn: Button(
 			label: String:fromCodePoint(code: 8634),
 			compact: true,
 			onClick: local Function(){
-				:pathInput:setText(next: :curDir);
-				:setStatus(msg: '');
+				pathInput:setText(next: curDir);
+				setStatus(msg: '');
 			}
 		);
-		:resetPathBtn:tooltip: 'Reset path to current directory';
+		resetPathBtn:tooltip: 'Reset path to current directory';
 
-		:newFolderBtn: Button(
+		newFolderBtn: Button(
 			label: 'New Folder',
 			compact: true,
-			onClick: local Function(){ :openNewFolderPrompt(); }
+			onClick: local Function(){ openNewFolderPrompt(); }
 		);
-		:newFolderBtn:tooltip: 'Create a new folder in the current directory';
+		newFolderBtn:tooltip: 'Create a new folder in the current directory';
 
-		:hiddenBtn: Button(
+		hiddenBtn: Button(
 			label: 'Hidden',
 			compact: true,
 			selected: :showHidden,
 			onClick: local Function(){
-				:showHidden: !:showHidden;
-				:hiddenBtn:selected: :showHidden;
-				:loadDirectory(dirPath: :curDir);
+				showHidden: !showHidden;
+				hiddenBtn:selected: showHidden;
+				loadDirectory(dirPath: curDir);
 			}
 		);
-		:hiddenBtn:tooltip: 'Show hidden dotfiles';
+		hiddenBtn:tooltip: 'Show hidden dotfiles';
 
-		:pinnedPane: FilePinnedPane(
+		pinnedPane: FilePinnedPane(
 			pinned: :pinned,
 			onSelectPin: local Function(String is p){
 				if({ Dir():isDir(path: p) }, {
-					:navigateTo(dirPath: p, recordHistory: true);
+					navigateTo(dirPath: p, recordHistory: true);
 				}, {
-					:setStatus(msg: 'Pinned directory not found: ' . p);
+					setStatus(msg: 'Pinned directory not found: ' . p);
 				});
 			},
 			onPinnedChanged: local Function(){
-				:markLayoutDirty();
+				markLayoutDirty();
 			}
 		);
 
-		:fileGrid: TableView(
+		fileGrid: TableView(
 			columns: Array(['Name', 'Type', 'Size']),
 			colWidthsPt: Array([180.0, 70.0, 70.0]),
 			sortColumn: 0,
@@ -342,71 +342,71 @@ Class of Dialog is FileDialog{
 			emptyText: 'Empty folder',
 			rowHeightPt: 22.0,
 			onSelect: local Function(Int is idx){
-				:onGridSelect(idx: idx);
+				onGridSelect(idx: idx);
 			},
 			onDoubleClick: local Function(Int is idx){
-				:onGridDoubleClick(idx: idx);
+				onGridDoubleClick(idx: idx);
 			},
 			onRightClickRow: local Function(Int is idx, Int is x, Int is y){
-				:openGridContextMenu(idx: idx, x: x, y: y);
+				openGridContextMenu(idx: idx, x: x, y: y);
 			},
 			onSort: local Function(Int is col, Boolean is asc){
-				:sortColumn: col;
-				:sortAscending: asc;
-				:userSorted: true;
-				:loadDirectory(dirPath: :curDir);
+				sortColumn: col;
+				sortAscending: asc;
+				userSorted: true;
+				loadDirectory(dirPath: curDir);
 			}
 		);
 
-		:newFolderInput: TextInput(
+		newFolderInput: TextInput(
 			text: '',
 			placeholder: 'New folder name...',
-			onSubmit: local Function(String is _val){ :confirmNewFolder(); }
+			onSubmit: local Function(String is _val){ confirmNewFolder(); }
 		);
 
-		:nameInput: TextInput(
+		nameInput: TextInput(
 			text: :fileName,
 			placeholder: 'File name...',
 			onChange: local Function(String is next){
-				:fileName: next;
-				if({ !:saveMode:current() }, {
-					:selectedPaths: Array();
+				fileName: next;
+				if({ !saveMode:current() }, {
+					selectedPaths: Array();
 				});
-				:overwritePendingPath: '';
-				:setStatus(msg: '');
-				:syncConfirmButton();
+				overwritePendingPath: '';
+				setStatus(msg: '');
+				syncConfirmButton();
 			},
 			onSubmit: local Function(String is _val){
-				if({ :canConfirm() }, { :finishOpen(); });
+				if({ canConfirm() }, { finishOpen(); });
 			}
 		);
 
 		local Array of String is filterOpts: Array(['All Files']);
 		local Int is fi: 0;
-		while({ fi < :filters:length() }, {
-			filterOpts:add(item: :filters:get(index: fi));
+		while({ fi < filters:length() }, {
+			filterOpts:add(item: filters:get(index: fi));
 			fi: fi + 1;
 		});
-		:filterDropdown: SelectDropdown(
+		filterDropdown: SelectDropdown(
 			options: filterOpts,
 			selectedIndex: 0,
 			onSelect: local Function(Int is idx){
-				:activeFilterIdx: idx;
-				:loadDirectory(dirPath: :curDir);
+				activeFilterIdx: idx;
+				loadDirectory(dirPath: curDir);
 			}
 		);
 
-		:cancelBtn: Button(
+		cancelBtn: Button(
 			label: 'Cancel',
-			onClick: local Function(){ :finishCancel(); }
+			onClick: local Function(){ finishCancel(); }
 		);
-		:confirmBtn: Button(
+		confirmBtn: Button(
 			label: 'Open',
 			selected: true,
-			onClick: local Function(){ :finishOpen(); }
+			onClick: local Function(){ finishOpen(); }
 		);
 
-		:newFolderBar: Column(
+		newFolderBar: Column(
 			gapPt: 0.0,
 			children: Array([
 				Padding(
@@ -420,18 +420,18 @@ Class of Dialog is FileDialog{
 						children: Array([
 							Label(text: 'New Folder:'),
 							:newFolderInput,
-							Button(label: 'Create', selected: true, compact: true, onClick: local Function(){ :confirmNewFolder(); }),
-							Button(label: 'Cancel', compact: true, onClick: local Function(){ :closeNewFolderPrompt(); })
+							Button(label: 'Create', selected: true, compact: true, onClick: local Function(){ confirmNewFolder(); }),
+							Button(label: 'Cancel', compact: true, onClick: local Function(){ closeNewFolderPrompt(); })
 						])
 					)
 				)
 			])
 		);
-		:newFolderBar:setVisible(next: false);
+		newFolderBar:setVisible(next: false);
 
-		:statusLbl: Label(text: '', muted: true);
-		:statusLbl:setVisible(next: false);
-		:selHintLbl: Label(text: '', muted: true);
+		statusLbl: Label(text: '', muted: true);
+		statusLbl:setVisible(next: false);
+		selHintLbl: Label(text: '', muted: true);
 
 		local Row is topBar: Row(
 			gapPt: 4.0,
@@ -453,8 +453,8 @@ Class of Dialog is FileDialog{
 			:nameInput
 		]);
 		local Array of Boolean is nameRowFlex: Array([false, true]);
-		if({ :filters:length() > 0 }, {
-			nameRowItems:add(item: :filterDropdown);
+		if({ filters:length() > 0 }, {
+			nameRowItems:add(item: filterDropdown);
 			nameRowFlex:add(item: false);
 		});
 
@@ -470,9 +470,9 @@ Class of Dialog is FileDialog{
 			])
 		);
 
-		:contextMenu: MenuContext();
-		:contextMenu:registerShared();
-		:content: Column(
+		contextMenu: MenuContext();
+		contextMenu:registerShared();
+		content: Column(
 			gapPt: 0.0,
 			flexFlags: Array([false, true, false, false, false, false]),
 			children: Array([
@@ -484,148 +484,148 @@ Class of Dialog is FileDialog{
 				:contextMenu
 			])
 		);
-		:syncNavButtons();
-		:syncConfirmButton();
+		syncNavButtons();
+		syncConfirmButton();
 	}
 
 	local Function is onGridSelect(Int is idx){
-		if({ idx < 0 || idx >= :entryNames:length() }, { return; });
-		local String is name: :entryNames:get(index: idx);
-		local Boolean is isD: idx < :entryIsDir:length() && :entryIsDir:get(index: idx);
-		if({ :directoryMode:current() && !isD }, { return; });
+		if({ idx < 0 || idx >= entryNames:length() }, { return; });
+		local String is name: entryNames:get(index: idx);
+		local Boolean is isD: idx < entryIsDir:length() && entryIsDir:get(index: idx);
+		if({ directoryMode:current() && !isD }, { return; });
 
 		if({ isD }, {
-			if({ !:allowMultiple }, { :selectedPaths: Array(); });
-			if({ :directoryMode:current() }, {
-				:fileName: name;
-				:nameInput:setText(next: name);
+			if({ !allowMultiple }, { selectedPaths: Array(); });
+			if({ directoryMode:current() }, {
+				fileName: name;
+				nameInput:setText(next: name);
 			}, {
-				if({ !:saveMode:current() }, {
-					:fileName: '';
-					:nameInput:setText(next: '');
+				if({ !saveMode:current() }, {
+					fileName: '';
+					nameInput:setText(next: '');
 				});
 			});
-			:overwritePendingPath: '';
-			:setStatus(msg: '');
-			:syncConfirmButton();
+			overwritePendingPath: '';
+			setStatus(msg: '');
+			syncConfirmButton();
 			return;
 		});
 
-		local String is full: :joinPath(dir: :curDir, name: name);
-		if({ !:saveMode:current() }, {
-			:selectedPaths: Array([full]);
+		local String is full: joinPath(dir: curDir, name: name);
+		if({ !saveMode:current() }, {
+			selectedPaths: Array([full]);
 		});
-		:fileName: name;
-		:nameInput:setText(next: name);
-		:overwritePendingPath: '';
-		:setStatus(msg: '');
-		:syncConfirmButton();
+		fileName: name;
+		nameInput:setText(next: name);
+		overwritePendingPath: '';
+		setStatus(msg: '');
+		syncConfirmButton();
 	}
 
 	local Function is openGridContextMenu(Int is idx, Int is x, Int is y){
-		if({ idx < 0 || idx >= :entryNames:length() }, { return; });
-		if({ idx >= :entryIsDir:length() || !:entryIsDir:get(index: idx) }, { return; });
-		local String is dirName: :entryNames:get(index: idx);
-		local String is full: :joinPath(dir: :curDir, name: dirName);
+		if({ idx < 0 || idx >= entryNames:length() }, { return; });
+		if({ idx >= entryIsDir:length() || !entryIsDir:get(index: idx) }, { return; });
+		local String is dirName: entryNames:get(index: idx);
+		local String is full: joinPath(dir: curDir, name: dirName);
 		local Array of MenuEntry is items: Array([
 			MenuEntry(label: 'Open', onSelect: local Function(){
-				:navigateTo(dirPath: full, recordHistory: true);
+				navigateTo(dirPath: full, recordHistory: true);
 			}),
 			MenuEntry(label: 'Pin', onSelect: local Function(){
-				if({ :pinned:add(name: dirName, path: full) }, {
-					:pinned:save();
-					:pinnedPane:rebuildItems();
+				if({ pinned:add(name: dirName, path: full) }, {
+					pinned:save();
+					pinnedPane:rebuildItems();
 				});
 			})
 		]);
-		:contextMenu:open(x: x, y: y, items: items);
+		contextMenu:open(x: x, y: y, items: items);
 	}
 
 	local Function is onGridDoubleClick(Int is idx){
-		if({ idx < 0 || idx >= :entryNames:length() }, { return; });
-		local String is name: :entryNames:get(index: idx);
-		local Boolean is isD: idx < :entryIsDir:length() && :entryIsDir:get(index: idx);
-		local String is full: :joinPath(dir: :curDir, name: name);
+		if({ idx < 0 || idx >= entryNames:length() }, { return; });
+		local String is name: entryNames:get(index: idx);
+		local Boolean is isD: idx < entryIsDir:length() && entryIsDir:get(index: idx);
+		local String is full: joinPath(dir: curDir, name: name);
 		if({ isD }, {
-			:navigateTo(dirPath: full, recordHistory: true);
+			navigateTo(dirPath: full, recordHistory: true);
 			return;
 		});
-		if({ :directoryMode:current() }, { return; });
-		if({ !:saveMode:current() }, {
-			:selectedPaths: Array([full]);
+		if({ directoryMode:current() }, { return; });
+		if({ !saveMode:current() }, {
+			selectedPaths: Array([full]);
 		});
-		:fileName: name;
-		:nameInput:setText(next: name);
-		:finishOpen();
+		fileName: name;
+		nameInput:setText(next: name);
+		finishOpen();
 	}
 
 	local Function is setStatus(String is msg){
-		:statusMessage: msg;
-		:statusLbl:setText(next: msg);
-		:statusLbl:setVisible(next: msg != '');
-		:markLayoutDirty();
+		statusMessage: msg;
+		statusLbl:setText(next: msg);
+		statusLbl:setVisible(next: msg != '');
+		markLayoutDirty();
 	}
 
 	local Function is openNewFolderPrompt(){
-		:newFolderOpen: true;
-		:overwritePendingPath: '';
-		:setStatus(msg: '');
-		:newFolderInput:setText(next: '');
-		:newFolderBar:setVisible(next: true);
-		:markLayoutDirty();
+		newFolderOpen: true;
+		overwritePendingPath: '';
+		setStatus(msg: '');
+		newFolderInput:setText(next: '');
+		newFolderBar:setVisible(next: true);
+		markLayoutDirty();
 	}
 
 	local Function is closeNewFolderPrompt(){
-		if({ !:newFolderOpen }, { return; });
-		:newFolderOpen: false;
-		:newFolderBar:setVisible(next: false);
-		:markLayoutDirty();
+		if({ !newFolderOpen }, { return; });
+		newFolderOpen: false;
+		newFolderBar:setVisible(next: false);
+		markLayoutDirty();
 	}
 
 	local Function is confirmNewFolder(){
-		local String is folderName: :newFolderInput:text;
+		local String is folderName: newFolderInput:text;
 		if({ folderName == '' || folderName == '.' || folderName == '..' }, {
-			:setStatus(msg: 'Enter a valid folder name.');
+			setStatus(msg: 'Enter a valid folder name.');
 			return;
 		});
-		local String is target: :joinPath(dir: :curDir, name: folderName);
+		local String is target: joinPath(dir: curDir, name: folderName);
 		if({ Dir():isDir(path: target) }, {
-			:closeNewFolderPrompt();
-			:navigateTo(dirPath: target, recordHistory: true);
+			closeNewFolderPrompt();
+			navigateTo(dirPath: target, recordHistory: true);
 			return;
 		});
 		if({ Dir():makeDir(path: target) }, {
-			:closeNewFolderPrompt();
-			:navigateTo(dirPath: target, recordHistory: true);
+			closeNewFolderPrompt();
+			navigateTo(dirPath: target, recordHistory: true);
 		}, {
-			:setStatus(msg: 'Could not create folder: ' . folderName);
+			setStatus(msg: 'Could not create folder: ' . folderName);
 		});
 	}
 
 	local Function is syncNavButtons(){
-		:backBtn:enabled: :historyBack:length() > 0;
-		:fwdBtn:enabled: :historyForward:length() > 0;
+		backBtn:enabled: historyBack:length() > 0;
+		fwdBtn:enabled: historyForward:length() > 0;
 	}
 
 	local Function is syncConfirmButton(){
-		local String is okLabel: if({ :directoryMode:current() }, { 'Select' }, { if({ :saveMode:current() }, { 'Save' }, { 'Open' }) });
-		:confirmBtn:label: okLabel;
-		:confirmBtn:enabled: :canConfirm();
+		local String is okLabel: if({ directoryMode:current() }, { 'Select' }, { if({ saveMode:current() }, { 'Save' }, { 'Open' }) });
+		confirmBtn:label: okLabel;
+		confirmBtn:enabled: canConfirm();
 	}
 
 	local Function of Boolean is canConfirm(){
-		if({ :directoryMode:current() }, { return true; });
-		if({ :saveMode:current() }, { return :fileName:trim() != ''; });
-		if({ :fileName:trim() != '' || :selectedPaths:length() > 0 }, { return true; });
-		local Int is srow: :fileGrid:selectedIndex;
-		return srow >= 0 && srow < :entryIsDir:length() && :entryIsDir:get(index: srow);
+		if({ directoryMode:current() }, { return true; });
+		if({ saveMode:current() }, { return fileName:trim() != ''; });
+		if({ fileName:trim() != '' || selectedPaths:length() > 0 }, { return true; });
+		local Int is srow: fileGrid:selectedIndex;
+		return srow >= 0 && srow < entryIsDir:length() && entryIsDir:get(index: srow);
 	}
 
 	local Function of Boolean is matchesFilter(String is name){
-		if({ :filters:length() == 0 || :activeFilterIdx <= 0 }, { return true; });
-		local Int is fIdx: :activeFilterIdx - 1;
-		if({ fIdx < 0 || fIdx >= :filters:length() }, { return true; });
-		local String is pat: :filters:get(index: fIdx):toLower();
+		if({ filters:length() == 0 || activeFilterIdx <= 0 }, { return true; });
+		local Int is fIdx: activeFilterIdx - 1;
+		if({ fIdx < 0 || fIdx >= filters:length() }, { return true; });
+		local String is pat: filters:get(index: fIdx):toLower();
 		if({ pat == '*' || pat == '*.*' || pat == 'all files' }, { return true; });
 		local String is ext: if({ pat:startsWith(prefix: '*') }, { pat:substring(start: 1, end: pat:length()) }, { pat });
 		return name:toLower():endsWith(suffix: ext);
@@ -654,8 +654,8 @@ Class of Dialog is FileDialog{
 			local String is aKey: aName:toLower();
 			local String is bKey: bName:toLower();
 			if({ col == 1 }, {
-				aKey: if({ aIsDir }, { '0' }, { '1:' . :extLower(name: aName) });
-				bKey: if({ bIsDir }, { '0' }, { '1:' . :extLower(name: bName) });
+				aKey: if({ aIsDir }, { '0' }, { '1:' . extLower(name: aName) });
+				bKey: if({ bIsDir }, { '0' }, { '1:' . extLower(name: bName) });
 			});
 			cmp: if({ aKey < bKey }, { -1 }, { if({ aKey > bKey }, { 1 }, { 0 }) });
 		});
@@ -678,7 +678,7 @@ Class of Dialog is FileDialog{
 			local Boolean is kDir: if({ hasDirs }, { isDirs:get(index: i) }, { false });
 			local Int is kSize: if({ hasSizes }, { sizes:get(index: i) }, { 0 });
 			local Int is j: i - 1;
-			while({ j >= 0 && :entryLess(aName: kName, aIsDir: kDir, aSize: kSize, bName: names:get(index: j), bIsDir: if({ hasDirs }, { isDirs:get(index: j) }, { false }), bSize: if({ hasSizes }, { sizes:get(index: j) }, { 0 }), col: col, asc: asc) }, {
+			while({ j >= 0 && entryLess(aName: kName, aIsDir: kDir, aSize: kSize, bName: names:get(index: j), bIsDir: if({ hasDirs }, { isDirs:get(index: j) }, { false }), bSize: if({ hasSizes }, { sizes:get(index: j) }, { 0 }), col: col, asc: asc) }, {
 				names:set(index: j + 1, item: names:get(index: j));
 				if({ hasDirs }, { isDirs:set(index: j + 1, item: isDirs:get(index: j)); });
 				if({ hasSizes }, { sizes:set(index: j + 1, item: sizes:get(index: j)); });
@@ -693,32 +693,32 @@ Class of Dialog is FileDialog{
 
 	local Function is navigateTo(String is dirPath, Boolean is recordHistory){
 		if({ dirPath == '' || !Dir():isDir(path: dirPath) }, {
-			:setStatus(msg: 'Directory not found: ' . dirPath);
+			setStatus(msg: 'Directory not found: ' . dirPath);
 			return;
 		});
-		if({ recordHistory && dirPath != :curDir }, {
-			:historyBack:add(item: :curDir);
-			:historyForward: Array();
+		if({ recordHistory && dirPath != curDir }, {
+			historyBack:add(item: curDir);
+			historyForward: Array();
 		});
-		:loadDirectory(dirPath: dirPath);
+		loadDirectory(dirPath: dirPath);
 	}
 
 	local Function is goBack(){
-		if({ :historyBack:length() == 0 }, { return; });
-		local Int is last: :historyBack:length() - 1;
-		local String is prev: :historyBack:get(index: last);
-		:historyBack:removeAt(index: last);
-		:historyForward:add(item: :curDir);
-		:loadDirectory(dirPath: prev);
+		if({ historyBack:length() == 0 }, { return; });
+		local Int is last: historyBack:length() - 1;
+		local String is prev: historyBack:get(index: last);
+		historyBack:removeAt(index: last);
+		historyForward:add(item: curDir);
+		loadDirectory(dirPath: prev);
 	}
 
 	local Function is goForward(){
-		if({ :historyForward:length() == 0 }, { return; });
-		local Int is last: :historyForward:length() - 1;
-		local String is next: :historyForward:get(index: last);
-		:historyForward:removeAt(index: last);
-		:historyBack:add(item: :curDir);
-		:loadDirectory(dirPath: next);
+		if({ historyForward:length() == 0 }, { return; });
+		local Int is last: historyForward:length() - 1;
+		local String is next: historyForward:get(index: last);
+		historyForward:removeAt(index: last);
+		historyBack:add(item: curDir);
+		loadDirectory(dirPath: next);
 	}
 
 	## Executes load directory with [dirPath].
@@ -734,14 +734,14 @@ Class of Dialog is FileDialog{
 		while({ i < raw:length() }, {
 			local String is name: raw:get(index: i);
 			local Boolean is isDot: name:length() > 0 && name:byteAt(index: 0) == 46;
-			local Boolean is isVis: :showHidden || !isDot;
+			local Boolean is isVis: showHidden || !isDot;
 			if({ name != '.' && name != '..' && isVis }, {
-				local String is full: :joinPath(dir: dirPath, name: name);
+				local String is full: joinPath(dir: dirPath, name: name);
 				if({ d:isDir(path: full) }, {
 					dirs:add(item: name);
 					dirSizes:add(item: -1);
 				}, {
-					if({ :matchesFilter(name: name) }, {
+					if({ matchesFilter(name: name) }, {
 						files:add(item: name);
 						fileSizes:add(item: d:fileSize(path: full));
 					});
@@ -750,83 +750,83 @@ Class of Dialog is FileDialog{
 			i: i + 1;
 		});
 
-		:entryNames: Array();
-		:entryIsDir: Array();
-		:entrySizes: Array();
-		if({ :userSorted }, {
+		entryNames: Array();
+		entryIsDir: Array();
+		entrySizes: Array();
+		if({ userSorted }, {
 			i: 0;
 			while({ i < dirs:length() }, {
-				:entryNames:add(item: dirs:get(index: i));
-				:entryIsDir:add(item: true);
-				:entrySizes:add(item: -1);
+				entryNames:add(item: dirs:get(index: i));
+				entryIsDir:add(item: true);
+				entrySizes:add(item: -1);
 				i: i + 1;
 			});
 			i: 0;
 			while({ i < files:length() }, {
-				:entryNames:add(item: files:get(index: i));
-				:entryIsDir:add(item: false);
-				:entrySizes:add(item: fileSizes:get(index: i));
+				entryNames:add(item: files:get(index: i));
+				entryIsDir:add(item: false);
+				entrySizes:add(item: fileSizes:get(index: i));
 				i: i + 1;
 			});
-			:sortParallel(names: :entryNames, isDirs: :entryIsDir, sizes: :entrySizes, col: :sortColumn, asc: :sortAscending);
+			sortParallel(names: entryNames, isDirs: entryIsDir, sizes: entrySizes, col: sortColumn, asc: sortAscending);
 		}, {
-			:sortParallel(names: dirs, isDirs: Array(), sizes: dirSizes, col: 0, asc: true);
-			:sortParallel(names: files, isDirs: Array(), sizes: fileSizes, col: 0, asc: true);
+			sortParallel(names: dirs, isDirs: Array(), sizes: dirSizes, col: 0, asc: true);
+			sortParallel(names: files, isDirs: Array(), sizes: fileSizes, col: 0, asc: true);
 			i: 0;
 			while({ i < dirs:length() }, {
-				:entryNames:add(item: dirs:get(index: i));
-				:entryIsDir:add(item: true);
-				:entrySizes:add(item: -1);
+				entryNames:add(item: dirs:get(index: i));
+				entryIsDir:add(item: true);
+				entrySizes:add(item: -1);
 				i: i + 1;
 			});
 			i: 0;
 			while({ i < files:length() }, {
-				:entryNames:add(item: files:get(index: i));
-				:entryIsDir:add(item: false);
-				:entrySizes:add(item: fileSizes:get(index: i));
+				entryNames:add(item: files:get(index: i));
+				entryIsDir:add(item: false);
+				entrySizes:add(item: fileSizes:get(index: i));
 				i: i + 1;
 			});
 		});
 
 		local Array of Array of String is gridRows: Array();
 		i: 0;
-		while({ i < :entryNames:length() }, {
-			local String is en: :entryNames:get(index: i);
-			if({ :entryIsDir:get(index: i) }, {
+		while({ i < entryNames:length() }, {
+			local String is en: entryNames:get(index: i);
+			if({ entryIsDir:get(index: i) }, {
 				gridRows:add(item: Array([en, 'Folder', '']));
 			}, {
-				local Int is szBytes: :entrySizes:get(index: i);
-				gridRows:add(item: Array([en, :fileExtension(name: en), :formatSize(bytes: szBytes)]));
+				local Int is szBytes: entrySizes:get(index: i);
+				gridRows:add(item: Array([en, fileExtension(name: en), formatSize(bytes: szBytes)]));
 			});
 			i: i + 1;
 		});
 
-		:curDir: dirPath;
-		:pathInput:setText(next: dirPath);
-		:pinnedPane:setCurDir(path: dirPath);
-		if({ :directoryMode:current() }, {
-			:fileName: :dirLabelOf(p: dirPath);
-			:nameInput:setText(next: :fileName);
+		curDir: dirPath;
+		pathInput:setText(next: dirPath);
+		pinnedPane:setCurDir(path: dirPath);
+		if({ directoryMode:current() }, {
+			fileName: dirLabelOf(p: dirPath);
+			nameInput:setText(next: fileName);
 		});
-		if({ !:allowMultiple }, {
-			:selectedPaths: Array();
+		if({ !allowMultiple }, {
+			selectedPaths: Array();
 		});
-		:overwritePendingPath: '';
-		:setStatus(msg: '');
-		:lastDirClickRow: -1;
-		:lastDirClickMs: 0;
+		overwritePendingPath: '';
+		setStatus(msg: '');
+		lastDirClickRow: -1;
+		lastDirClickMs: 0;
 
-		:fileGrid:cellWidgets: Array();
-		:fileGrid:setSelectedIndex(index: -1);
-		:fileGrid:setRows(next: gridRows);
+		fileGrid:cellWidgets: Array();
+		fileGrid:setSelectedIndex(index: -1);
+		fileGrid:setRows(next: gridRows);
 		i: 0;
-		while({ i < :entryNames:length() }, {
-			local String is en2: :entryNames:get(index: i);
+		while({ i < entryNames:length() }, {
+			local String is en2: entryNames:get(index: i);
 			local String is enLow: en2:toLower();
-			if({ :entryIsDir:get(index: i) }, {
+			if({ entryIsDir:get(index: i) }, {
 				local Int is rowIdx: i;
 				local String is dirLabel: en2;
-				:fileGrid:setCellWidget(
+				fileGrid:setCellWidget(
 					row: i,
 					col: 0,
 					widget: Button(
@@ -835,15 +835,15 @@ Class of Dialog is FileDialog{
 						expand: true,
 						dragPayload: :joinPath(dir: :curDir, name: dirLabel),
 						onClick: local Function(){
-							local Int is nowMs: :dirClickClock:monotonicMs();
-							local Boolean is isDouble: (rowIdx == :lastDirClickRow) && ((nowMs - :lastDirClickMs) <= 500);
-							:lastDirClickRow: rowIdx;
-							:lastDirClickMs: nowMs;
-							:fileGrid:setSelectedIndex(index: rowIdx);
+							local Int is nowMs: dirClickClock:monotonicMs();
+							local Boolean is isDouble: (rowIdx == lastDirClickRow) && ((nowMs - lastDirClickMs) <= 500);
+							lastDirClickRow: rowIdx;
+							lastDirClickMs: nowMs;
+							fileGrid:setSelectedIndex(index: rowIdx);
 							if({ isDouble }, {
-								:onGridDoubleClick(idx: rowIdx);
+								onGridDoubleClick(idx: rowIdx);
 							}, {
-								:onGridSelect(idx: rowIdx);
+								onGridSelect(idx: rowIdx);
 							});
 						}
 					),
@@ -851,79 +851,79 @@ Class of Dialog is FileDialog{
 					sortNum: -1,
 					hasSortNum: false
 				);
-				:fileGrid:setCellSortKey(row: i, col: 1, key: '0');
-				:fileGrid:setCellSortNum(row: i, col: 2, num: -1);
+				fileGrid:setCellSortKey(row: i, col: 1, key: '0');
+				fileGrid:setCellSortNum(row: i, col: 2, num: -1);
 			}, {
-				:fileGrid:setCellSortKey(row: i, col: 0, key: enLow);
-				:fileGrid:setCellSortKey(row: i, col: 1, key: '1:' . :extLower(name: en2));
-				:fileGrid:setCellSortNum(row: i, col: 2, num: :entrySizes:get(index: i));
+				fileGrid:setCellSortKey(row: i, col: 0, key: enLow);
+				fileGrid:setCellSortKey(row: i, col: 1, key: '1:' . extLower(name: en2));
+				fileGrid:setCellSortNum(row: i, col: 2, num: entrySizes:get(index: i));
 			});
 			i: i + 1;
 		});
 
-		:syncNavButtons();
-		:syncConfirmButton();
-		:markLayoutDirty();
+		syncNavButtons();
+		syncConfirmButton();
+		markLayoutDirty();
 	}
 
 	local Function is finishCancel(){
-		:open:emit(value: false);
-		local Function is ccb: :onCancel;
+		open:emit(value: false);
+		local Function is ccb: onCancel;
 		ccb();
 	}
 
 	local Function is completeWithPaths(Array of String is paths){
-		:open:emit(value: false);
-		local Function is scb: :onSelect;
+		open:emit(value: false);
+		local Function is scb: onSelect;
 		scb(paths);
 	}
 
 	local Function is finishOpen(){
-		if({ :directoryMode:current() }, {
-			local String is chosenDir: :curDir;
-			local Int is srow: :fileGrid:selectedIndex;
-			if({ srow >= 0 && srow < :entryIsDir:length() && :entryIsDir:get(index: srow) }, {
-				chosenDir: :joinPath(dir: :curDir, name: :entryNames:get(index: srow));
+		if({ directoryMode:current() }, {
+			local String is chosenDir: curDir;
+			local Int is srow: fileGrid:selectedIndex;
+			if({ srow >= 0 && srow < entryIsDir:length() && entryIsDir:get(index: srow) }, {
+				chosenDir: joinPath(dir: curDir, name: entryNames:get(index: srow));
 			});
-			:completeWithPaths(paths: Array([chosenDir]));
+			completeWithPaths(paths: Array([chosenDir]));
 			return;
 		});
 
-		if({ :saveMode:current() }, {
-			local String is saveName: :fileName:trim();
+		if({ saveMode:current() }, {
+			local String is saveName: fileName:trim();
 			if({ saveName == '' }, { return; });
-			if({ :defaultExt != '' && !saveName:contains(needle: '.') }, {
-				local String is dotExt: if({ :defaultExt:startsWith(prefix: '.') }, { :defaultExt }, { '.' . :defaultExt });
+			if({ defaultExt != '' && !saveName:contains(needle: '.') }, {
+				local String is dotExt: if({ defaultExt:startsWith(prefix: '.') }, { defaultExt }, { '.' . defaultExt });
 				saveName: saveName . dotExt;
 			});
-			local String is target: if({ saveName:byteAt(index: 0) == 47 }, { saveName }, { :joinPath(dir: :curDir, name: saveName) });
+			local String is target: if({ saveName:byteAt(index: 0) == 47 }, { saveName }, { joinPath(dir: curDir, name: saveName) });
 			if({ Dir():isDir(path: target) }, {
-				:navigateTo(dirPath: target, recordHistory: true);
+				navigateTo(dirPath: target, recordHistory: true);
 				return;
 			});
-			if({ fileExists(path: target) && :overwritePendingPath != target }, {
-				:overwritePendingPath: target;
-				:overwriteDialogOpen:emit(value: true);
-				:overwriteDialog: Dialog:compose(
+			if({ fileExists(path: target) && overwritePendingPath != target }, {
+				overwritePendingPath: target;
+				overwriteDialogOpen:emit(value: true);
+				overwriteDialog: Dialog:compose(
 					title: 'Confirm Save As',
 					message: Label(text: 'File "' . :dirLabelOf(p: target) . "\" already exists.\nDo you want to replace it?", wrap: true),
 					buttons: Array([
 						DialogButton(
 							title: 'Cancel',
 							onClick: local Function(){
-								:overwritePendingPath: '';
-								:overwriteDialogOpen:emit(value: false);
+								overwritePendingPath: '';
+								overwriteDialogOpen:emit(value: false);
 							}
 						),
 						DialogButton(
 							title: 'Overwrite',
 							primary: true,
 							onClick: local Function(){
-								local String is confirmed: :overwritePendingPath;
-								:overwritePendingPath: '';
-								:overwriteDialogOpen:emit(value: false);
+								local String is confirmed: overwritePendingPath;
+								overwritePendingPath: '';
+								overwriteDialogOpen:emit(value: false);
 								if({ confirmed != '' }, {
-									:completeWithPaths(paths: Array([confirmed]));
+									completeWithPaths(paths: Array([confirmed]));
 								});
 							}
 						)
@@ -938,31 +938,31 @@ Class of Dialog is FileDialog{
 				);
 				return;
 			});
-			:completeWithPaths(paths: Array([target]));
+			completeWithPaths(paths: Array([target]));
 			return;
 		});
 
-		local Array of String is chosen: :selectedPaths;
+		local Array of String is chosen: selectedPaths;
 		if({ chosen:length() == 0 }, {
-			local String is trimmedName: :fileName:trim();
+			local String is trimmedName: fileName:trim();
 			if({ trimmedName == '' }, {
-				local Int is srow2: :fileGrid:selectedIndex;
-				if({ srow2 >= 0 && srow2 < :entryIsDir:length() && :entryIsDir:get(index: srow2) }, {
-					:navigateTo(dirPath: :joinPath(dir: :curDir, name: :entryNames:get(index: srow2)), recordHistory: true);
+				local Int is srow2: fileGrid:selectedIndex;
+				if({ srow2 >= 0 && srow2 < entryIsDir:length() && entryIsDir:get(index: srow2) }, {
+					navigateTo(dirPath: joinPath(dir: curDir, name: entryNames:get(index: srow2)), recordHistory: true);
 				});
 				return;
 			});
-			local String is resolved: if({ trimmedName:byteAt(index: 0) == 47 }, { trimmedName }, { :joinPath(dir: :curDir, name: trimmedName) });
+			local String is resolved: if({ trimmedName:byteAt(index: 0) == 47 }, { trimmedName }, { joinPath(dir: curDir, name: trimmedName) });
 			if({ Dir():isDir(path: resolved) }, {
-				:navigateTo(dirPath: resolved, recordHistory: true);
+				navigateTo(dirPath: resolved, recordHistory: true);
 				return;
 			});
 			if({ !fileExists(path: resolved) }, {
-				:setStatus(msg: 'File does not exist: ' . trimmedName);
+				setStatus(msg: 'File does not exist: ' . trimmedName);
 				return;
 			});
 			chosen: Array([resolved]);
 		});
-		:completeWithPaths(paths: chosen);
+		completeWithPaths(paths: chosen);
 	}
 }

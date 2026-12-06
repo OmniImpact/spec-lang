@@ -8,7 +8,7 @@ Class is Collector{
 
 	## Initializes a new [Collector] instance.
 	replace Function is init(){
-		:active: true;
+		active: true;
 	}
 
 	## Delivers an emitted [value] to this collector if still active.

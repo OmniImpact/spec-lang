@@ -42,21 +42,21 @@ Class is MenuEntry{
 
 	## Returns `true` when has children.
 	Function of Boolean is hasChildren(){
-		return :children:length() > 0;
+		return children:length() > 0;
 	}
 
 	## Returns the uppercase key token from [shortcut] (e.g. `'Z'` from `'Ctrl+Z'`).
 	Function of String is shortcutKey(){
-		if({ :shortcut == '' }, { return ''; });
-		local Array of String is parts: :shortcut:split(delimiter: '+');
+		if({ shortcut == '' }, { return ''; });
+		local Array of String is parts: shortcut:split(delimiter: '+');
 		if({ parts:length() == 0 }, { return ''; });
 		return parts:get(index: parts:length() - 1):toUpper();
 	}
 
 	## Returns the modifier prefix from [shortcut] (e.g. `'Ctrl'` from `'Ctrl+Z'`).
 	Function of String is shortcutModLabel(){
-		if({ :shortcut == '' }, { return ''; });
-		local Array of String is parts: :shortcut:split(delimiter: '+');
+		if({ shortcut == '' }, { return ''; });
+		local Array of String is parts: shortcut:split(delimiter: '+');
 		if({ parts:length() <= 1 }, { return ''; });
 		local String is out: '';
 		local Int is i: 0;
@@ -70,26 +70,26 @@ Class is MenuEntry{
 
 	## Index of the shortcut key character in [label] (case-insensitive), or `-1` if not present.
 	Function of Int is shortcutKeyMatchIndex(){
-		local String is k: :shortcutKey();
-		if({ k:length() != 1 || :label == '' }, { return -1; });
-		return :label:indexOf(search: k, default: -1, caseSensitive: false);
+		local String is k: shortcutKey();
+		if({ k:length() != 1 || label == '' }, { return -1; });
+		return label:indexOf(search: k, default: -1, caseSensitive: false);
 	}
 
 	## Badge text shown at the right end of the menu item: `Ctrl` when key is underlined in [label], or `Ctrl+Z` otherwise.
 	Function of String is shortcutBadgeText(){
-		if({ :shortcut == '' }, { return ''; });
-		local Int is matchIdx: :shortcutKeyMatchIndex();
+		if({ shortcut == '' }, { return ''; });
+		local Int is matchIdx: shortcutKeyMatchIndex();
 		if({ matchIdx >= 0 }, {
-			local String is mods: :shortcutModLabel();
+			local String is mods: shortcutModLabel();
 			if({ mods != '' }, { return mods; });
 		});
-		return :shortcut;
+		return shortcut;
 	}
 
 	## Returns `true` when key press ([key], [mods]) matches this entry's [shortcut].
 	Function of Boolean is matchesShortcut(Int is key, Int is mods){
-		if({ :shortcut == '' || !:enabled || :kind == MenuEntryKind:SEPARATOR }, { return false; });
-		local Array of String is parts: :shortcut:split(delimiter: '+');
+		if({ shortcut == '' || !enabled || kind == MenuEntryKind:SEPARATOR }, { return false; });
+		local Array of String is parts: shortcut:split(delimiter: '+');
 		if({ parts:length() == 0 }, { return false; });
 		local Boolean is needCtrl: false;
 		local Boolean is needAlt: false;

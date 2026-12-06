@@ -39,7 +39,7 @@ Class is FocusNav{
 
 	## Advances keyboard focus across focusable descendants of [root] (forward or [reverse]).
 	Function of Boolean is stepTab(Node is root, Boolean is reverse){
-		local Array of Node is focusables: :collectSorted(root: root);
+		local Array of Node is focusables: collectSorted(root: root);
 		local Int is n: focusables:length();
 		if({ n == 0 }, { return false; });
 		local Int is curIdx: -1;
@@ -66,7 +66,7 @@ Class is FocusNav{
 
 	## Synchronizes focus across focusable descendants of [root] after a pointer click at ([x], [y]).
 	Function of Boolean is syncClick(Node is root, Int is x, Int is y){
-		local Array of Node is focusables: :collectSorted(root: root);
+		local Array of Node is focusables: collectSorted(root: root);
 		local Boolean is changed: false;
 		local Int is n: focusables:length();
 		local Int is i: 0;

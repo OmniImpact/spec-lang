@@ -29,7 +29,7 @@ Class of LintRule is BlankLinesRule{
 		local Int is lineNum: 0;
 		local Int is blankRun: 0;
 		local Boolean is reportedRun: false;
-		local SourceMasker is masker: SourceMasker:init();
+		local SourceMasker is masker: SourceMasker();
 		local Array of String is srcLines: source:lines();
 
 		srcLines:each(action: local Function(String is line){
@@ -45,7 +45,7 @@ Class of LintRule is BlankLinesRule{
 				blankRun: blankRun + 1;
 				if({ blankRun >= 3 && !reportedRun }, {
 					reportedRun: true;
-					issues:push(item: LintIssue:init(
+					issues:push(item: LintIssue(
 						line: lineNum,
 						isWarning: :isWarning(),
 						message: 'More than 2 consecutive blank lines.'
@@ -59,7 +59,7 @@ Class of LintRule is BlankLinesRule{
 
 		local Int is lastByte: source:byteAt(index: source:length() - 1, default: -1);
 		if({ lastByte != 10 }, {
-			issues:push(item: LintIssue:init(
+			issues:push(item: LintIssue(
 				line: lineNum,
 				isWarning: :isWarning(),
 				message: 'File should end with a trailing newline.'

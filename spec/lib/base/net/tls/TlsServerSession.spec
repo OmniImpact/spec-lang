@@ -41,12 +41,12 @@ Class is TlsServerSession{
 	## Initializes a new [TlsServerSession] instance.
 	replace Function is init(){
 		local [Byte] is emptyRx;
-		:rxBuf: emptyRx;
+		rxBuf: emptyRx;
 	}
 
 	local Function is setFail(TlsError is kind, String is msg){
-		:lastErr: msg;
-		:lastKind: kind;
+		lastErr: msg;
+		lastKind: kind;
 	}
 
 	local Function is appendBytes(Array of Int is dst, Array of Int is src){
@@ -101,9 +101,9 @@ Class is TlsServerSession{
 			i: i + 1;
 		});
 		local String is errMsg: '';
-		local Int is sent: :sock:send(data: buf, onError: local Function(SpecError of NetError is e){ errMsg: e:description; });
+		local Int is sent: sock:send(data: buf, onError: local Function(SpecError of NetError is e){ errMsg: e:description; });
 		if({ sent < 0 }, {
-			:setFail(kind: TlsError:SEND_FAILED, msg: if({ errMsg != '' }, { errMsg }, { 'socket send failed' }));
+			setFail(kind: TlsError:SEND_FAILED, msg: if({ errMsg != '' }, { errMsg }, { 'socket send failed' }));
 			return false;
 		});
 		return true;
@@ -111,123 +111,123 @@ Class is TlsServerSession{
 
 	local Function of Boolean is ensureRxBytes(Int is needed){
 		local Boolean is ok: true;
-		while({ ok && (:rxBuf:length() - :rxPos) < needed }, {
-			if({ :rxPos >= 4096 && :rxPos * 2 >= :rxBuf:length() }, {
-				:rxBuf: :rxBuf:slice(:rxPos, :rxBuf:length());
-				:rxPos: 0;
+		while({ ok && (rxBuf:length() - rxPos) < needed }, {
+			if({ rxPos >= 4096 && rxPos * 2 >= rxBuf:length() }, {
+				rxBuf: rxBuf:slice(rxPos, rxBuf:length());
+				rxPos: 0;
 			});
 			local String is errMsg: '';
-			local List of Byte is chunk: :sock:receive(maxBytes: 16384, onError: local Function(SpecError of NetError is e){ errMsg: e:description; });
+			local List of Byte is chunk: sock:receive(maxBytes: 16384, onError: local Function(SpecError of NetError is e){ errMsg: e:description; });
 			if({ errMsg != '' }, {
-				:setFail(kind: TlsError:RECV_FAILED, msg: errMsg);
+				setFail(kind: TlsError:RECV_FAILED, msg: errMsg);
 				ok: false;
 			}, {
 				if({ chunk:length() == 0 }, {
 					ok: false;
 				}, {
-					:rxBuf:appendBytes(chunk);
+					rxBuf:appendBytes(chunk);
 				});
 			});
 		});
-		return (:rxBuf:length() - :rxPos) >= needed;
+		return (rxBuf:length() - rxPos) >= needed;
 	}
 
 	local Function of Array of Int is readRecord(Array of Int is headerOut){
-		if({ !:ensureRxBytes(needed: 5) }, { return Array(); });
+		if({ !ensureRxBytes(needed: 5) }, { return Array(); });
 		local Int is rType: :rxBuf:get(:rxPos, 0 as Byte) as Int;
 		local Int is vMaj: :rxBuf:get(:rxPos + 1, 0 as Byte) as Int;
 		local Int is vMin: :rxBuf:get(:rxPos + 2, 0 as Byte) as Int;
 		local Int is rLen: ((:rxBuf:get(:rxPos + 3, 0 as Byte) as Int) << 8) | (:rxBuf:get(:rxPos + 4, 0 as Byte) as Int);
-		:rxPos: :rxPos + 5;
+		rxPos: rxPos + 5;
 		headerOut:add(item: rType);
 		headerOut:add(item: vMaj);
 		headerOut:add(item: vMin);
 		headerOut:add(item: (rLen >> 8) & 255);
 		headerOut:add(item: rLen & 255);
-		if({ !:ensureRxBytes(needed: rLen) }, { return Array(); });
+		if({ !ensureRxBytes(needed: rLen) }, { return Array(); });
 		local Array of Int is payload: Array();
 		local Int is i: 0;
 		while({ i < rLen }, {
 			payload:add(item: :rxBuf:get(:rxPos + i, 0 as Byte) as Int);
 			i: i + 1;
 		});
-		:rxPos: :rxPos + rLen;
+		rxPos: rxPos + rLen;
 		return payload;
 	}
 
 	local Function of Boolean is sendPlainRecord(Int is rType, Array of Int is payload){
 		local Array of Int is rec: Array([rType & 255, 3, 3, (payload:length() >> 8) & 255, payload:length() & 255]);
-		:appendBytes(dst: rec, src: payload);
-		return :sendRawBytes(data: rec);
+		appendBytes(dst: rec, src: payload);
+		return sendRawBytes(data: rec);
 	}
 
 	local Function of Boolean is sendEncryptedRecord(Array of Int is key, Array of Int is iv, Int is seq, Int is innerType, Array of Int is plaintext){
 		local Array of Int is inner: Array();
-		:appendBytes(dst: inner, src: plaintext);
+		appendBytes(dst: inner, src: plaintext);
 		inner:add(item: innerType & 255);
 		local Int is ctLen: inner:length() + 16;
 		local Array of Int is aad: Array([23, 3, 3, (ctLen >> 8) & 255, ctLen & 255]);
-		local Array of Int is nonce: :makeNonce(iv: iv, seq: seq);
-		local Array of Int is ctTag: if({ :cipherSuite == 4867 }, {
+		local Array of Int is nonce: makeNonce(iv: iv, seq: seq);
+		local Array of Int is ctTag: if({ cipherSuite == 4867 }, {
 			ChaCha20Poly1305:seal(key: key, nonce: nonce, aad: aad, plaintext: inner)
 		}, {
 			Aes128Gcm:seal(key: key, nonce: nonce, aad: aad, plaintext: inner)
 		});
 		local Array of Int is rec: Array();
-		:appendBytes(dst: rec, src: aad);
-		:appendBytes(dst: rec, src: ctTag);
-		return :sendRawBytes(data: rec);
+		appendBytes(dst: rec, src: aad);
+		appendBytes(dst: rec, src: ctTag);
+		return sendRawBytes(data: rec);
 	}
 
 	local Function of Array of Int is decryptRecord(Array of Int is key, Array of Int is iv, Int is seq, Array of Int is hdr, Array of Int is payload, Array of Int is innerTypeOut){
-		local Array of Int is nonce: :makeNonce(iv: iv, seq: seq);
+		local Array of Int is nonce: makeNonce(iv: iv, seq: seq);
 		local Array of Boolean is okFlag: Array();
-		local Array of Int is plain: if({ :cipherSuite == 4867 }, {
+		local Array of Int is plain: if({ cipherSuite == 4867 }, {
 			ChaCha20Poly1305:open(key: key, nonce: nonce, aad: hdr, ctWithTag: payload, okOut: okFlag)
 		}, {
 			Aes128Gcm:open(key: key, nonce: nonce, aad: hdr, ctWithTag: payload, okOut: okFlag)
 		});
 		if({ okFlag:length() == 0 || !okFlag:get(index: 0, default: false) }, {
-			:setFail(kind: TlsError:HANDSHAKE_FAILED, msg: 'TLS record AEAD authentication failed');
+			setFail(kind: TlsError:HANDSHAKE_FAILED, msg: 'TLS record AEAD authentication failed');
 			return Array();
 		});
 		local Int is endIdx: plain:length() - 1;
 		while({ endIdx >= 0 && plain:get(index: endIdx, default: 0) == 0 }, { endIdx: endIdx - 1; });
 		if({ endIdx < 0 }, {
-			:setFail(kind: TlsError:HANDSHAKE_FAILED, msg: 'TLS inner plaintext missing content type');
+			setFail(kind: TlsError:HANDSHAKE_FAILED, msg: 'TLS inner plaintext missing content type');
 			return Array();
 		});
 		innerTypeOut:add(item: plain:get(index: endIdx, default: 0));
-		return :sliceBytes(src: plain, start: 0, count: endIdx);
+		return sliceBytes(src: plain, start: 0, count: endIdx);
 	}
 
 	## Performs the RFC 8446 TLS 1.3 server handshake on an accepted [clientSocket]
 	## using DER certificate chain [certChain] and 32-byte [ed25519Seed].
 	Function of Boolean is acceptHandshake(Socket is clientSocket, Array of Array of Int is certChain, Array of Int is ed25519Seed, Int is timeoutMs: 15000){
-		:sock: clientSocket;
-		:sock:setTimeout(timeoutMs: timeoutMs);
-		:connected: false;
-		:lastErr: '';
+		sock: clientSocket;
+		sock:setTimeout(timeoutMs: timeoutMs);
+		connected: false;
+		lastErr: '';
 
 		# 1. Read ClientHello record
 		local Array of Int is chHdr: Array();
-		local Array of Int is chRec: :readRecord(headerOut: chHdr);
+		local Array of Int is chRec: readRecord(headerOut: chHdr);
 		if({ chHdr:length() < 5 || chHdr:get(index: 0, default: 0) != 22 || chRec:length() < 42 }, {
-			:setFail(kind: TlsError:HANDSHAKE_FAILED, msg: 'Expected TLS ClientHello');
+			setFail(kind: TlsError:HANDSHAKE_FAILED, msg: 'Expected TLS ClientHello');
 			return false;
 		});
 		if({ chRec:get(index: 0, default: 0) != 1 }, {
-			:setFail(kind: TlsError:HANDSHAKE_FAILED, msg: 'Expected ClientHello handshake type');
+			setFail(kind: TlsError:HANDSHAKE_FAILED, msg: 'Expected ClientHello handshake type');
 			return false;
 		});
 		local Int is chMsgLen: (chRec:get(index: 1, default: 0) << 16) | (chRec:get(index: 2, default: 0) << 8) | chRec:get(index: 3, default: 0);
-		local Array of Int is chMsg: :sliceBytes(src: chRec, start: 0, count: 4 + chMsgLen);
+		local Array of Int is chMsg: sliceBytes(src: chRec, start: 0, count: 4 + chMsgLen);
 
 		# Parse ClientHello fields
 		local Int is pos: 4 + 2 + 32;
 		local Int is sidLen: chMsg:get(index: pos, default: 0);
 		pos: pos + 1;
-		local Array of Int is sessionId: :sliceBytes(src: chMsg, start: pos, count: sidLen);
+		local Array of Int is sessionId: sliceBytes(src: chMsg, start: pos, count: sidLen);
 		pos: pos + sidLen;
 
 		local Int is csLen: (chMsg:get(index: pos, default: 0) << 8) | chMsg:get(index: pos + 1, default: 0);
@@ -243,12 +243,12 @@ Class is TlsServerSession{
 		});
 		pos: pos + csLen;
 		if({ hasAes128 }, {
-			:cipherSuite: 4865;
+			cipherSuite: 4865;
 		}, {
 			if({ hasChaCha }, {
-				:cipherSuite: 4867;
+				cipherSuite: 4867;
 			}, {
-				:setFail(kind: TlsError:HANDSHAKE_FAILED, msg: 'No supported TLS 1.3 cipher suite offered');
+				setFail(kind: TlsError:HANDSHAKE_FAILED, msg: 'No supported TLS 1.3 cipher suite offered');
 				return false;
 			});
 		});
@@ -277,7 +277,7 @@ Class is TlsServerSession{
 							sniBytes:push((chMsg:get(index: pos + 5 + si, default: 0) & 255) as Byte);
 							si: si + 1;
 						});
-						:sni: sniBytes:toString();
+						sni: sniBytes:toString();
 					});
 				});
 				if({ eType == 51 && eLen >= 6 }, {
@@ -289,7 +289,7 @@ Class is TlsServerSession{
 						local Int is kLen: (chMsg:get(index: kp + 2, default: 0) << 8) | chMsg:get(index: kp + 3, default: 0);
 						kp: kp + 4;
 						if({ grp == 29 && kLen == 32 && kp + 32 <= chMsg:length() }, {
-							clientX25519Pub: :sliceBytes(src: chMsg, start: kp, count: 32);
+							clientX25519Pub: sliceBytes(src: chMsg, start: kp, count: 32);
 						});
 						kp: kp + kLen;
 					});
@@ -299,22 +299,22 @@ Class is TlsServerSession{
 		});
 
 		if({ clientX25519Pub:length() != 32 }, {
-			:setFail(kind: TlsError:HANDSHAKE_FAILED, msg: 'ClientHello missing X25519 key_share');
+			setFail(kind: TlsError:HANDSHAKE_FAILED, msg: 'ClientHello missing X25519 key_share');
 			return false;
 		});
 
 		# 2. Ephemeral X25519 keypair + shared secret
-		local Array of Int is sPriv: :makeRandom32();
+		local Array of Int is sPriv: makeRandom32();
 		local Array of Int is sPub: X25519:publicKey(privateKey: sPriv);
 		local Array of Int is sharedSecret: X25519:scalarMult(scalar: sPriv, uCoord: clientX25519Pub);
 
 		# 3. Build & send ServerHello
 		local Array of Int is shBody: Array([3, 3]);
-		:appendBytes(dst: shBody, src: :makeRandom32());
+		appendBytes(dst: shBody, src: makeRandom32());
 		shBody:add(item: sessionId:length() & 255);
-		:appendBytes(dst: shBody, src: sessionId);
-		shBody:add(item: (:cipherSuite >> 8) & 255);
-		shBody:add(item: :cipherSuite & 255);
+		appendBytes(dst: shBody, src: sessionId);
+		shBody:add(item: (cipherSuite >> 8) & 255);
+		shBody:add(item: cipherSuite & 255);
 		shBody:add(item: 0);
 		# Extensions: supported_versions (6 bytes) + key_share (40 bytes) = 46 bytes
 		shBody:add(item: 0); shBody:add(item: 46);
@@ -323,19 +323,19 @@ Class is TlsServerSession{
 		# key_share (0x0033): len 36, group 0x001d, keylen 32, sPub
 		shBody:add(item: 0); shBody:add(item: 51); shBody:add(item: 0); shBody:add(item: 36);
 		shBody:add(item: 0); shBody:add(item: 29); shBody:add(item: 0); shBody:add(item: 32);
-		:appendBytes(dst: shBody, src: sPub);
+		appendBytes(dst: shBody, src: sPub);
 
 		local Int is shLen: shBody:length();
 		local Array of Int is shMsg: Array([2, (shLen >> 16) & 255, (shLen >> 8) & 255, shLen & 255]);
-		:appendBytes(dst: shMsg, src: shBody);
-		if({ !:sendPlainRecord(rType: 22, payload: shMsg) }, { return false; });
+		appendBytes(dst: shMsg, src: shBody);
+		if({ !sendPlainRecord(rType: 22, payload: shMsg) }, { return false; });
 		# Middlebox compatibility ChangeCipherSpec
-		if({ !:sendPlainRecord(rType: 20, payload: Array([1])) }, { return false; });
+		if({ !sendPlainRecord(rType: 20, payload: Array([1])) }, { return false; });
 
 		# 4. Transcript & handshake key schedule
 		local Array of Int is transcript: Array();
-		:appendBytes(dst: transcript, src: chMsg);
-		:appendBytes(dst: transcript, src: shMsg);
+		appendBytes(dst: transcript, src: chMsg);
+		appendBytes(dst: transcript, src: shMsg);
 		local Array of Int is shHash: Sha256:digest(data: transcript);
 
 		local Array of Int is zeros32: Array();
@@ -349,7 +349,7 @@ Class is TlsServerSession{
 		local Array of Int is cHsTraffic: Sha256:hkdfExpandLabel(secret: hsSecret, label: 'c hs traffic', context: shHash, length: 32);
 		local Array of Int is sHsTraffic: Sha256:hkdfExpandLabel(secret: hsSecret, label: 's hs traffic', context: shHash, length: 32);
 
-		local Int is keyLen: if({ :cipherSuite == 4867 }, { 32 }, { 16 });
+		local Int is keyLen: if({ cipherSuite == 4867 }, { 32 }, { 16 });
 		local Array of Int is sHsKey: Sha256:hkdfExpandLabel(secret: sHsTraffic, label: 'key', context: Array(), length: keyLen);
 		local Array of Int is sHsIv: Sha256:hkdfExpandLabel(secret: sHsTraffic, label: 'iv', context: Array(), length: 12);
 		local Array of Int is cHsKey: Sha256:hkdfExpandLabel(secret: cHsTraffic, label: 'key', context: Array(), length: keyLen);
@@ -357,8 +357,8 @@ Class is TlsServerSession{
 
 		# 5a. EncryptedExtensions (empty)
 		local Array of Int is eeMsg: Array([8, 0, 0, 2, 0, 0]);
-		:appendBytes(dst: transcript, src: eeMsg);
-		if({ !:sendEncryptedRecord(key: sHsKey, iv: sHsIv, seq: 0, innerType: 22, plaintext: eeMsg) }, { return false; });
+		appendBytes(dst: transcript, src: eeMsg);
+		if({ !sendEncryptedRecord(key: sHsKey, iv: sHsIv, seq: 0, innerType: 22, plaintext: eeMsg) }, { return false; });
 
 		# 5b. Certificate
 		local Array of Int is certEntries: Array();
@@ -369,7 +369,7 @@ Class is TlsServerSession{
 			certEntries:add(item: (dLen >> 16) & 255);
 			certEntries:add(item: (dLen >> 8) & 255);
 			certEntries:add(item: dLen & 255);
-			:appendBytes(dst: certEntries, src: der);
+			appendBytes(dst: certEntries, src: der);
 			certEntries:add(item: 0);
 			certEntries:add(item: 0);
 			ceri: ceri + 1;
@@ -377,9 +377,9 @@ Class is TlsServerSession{
 		local Int is ceLen: certEntries:length();
 		local Int is certBodyLen: 4 + ceLen;
 		local Array of Int is certMsg: Array([11, (certBodyLen >> 16) & 255, (certBodyLen >> 8) & 255, certBodyLen & 255, 0, (ceLen >> 16) & 255, (ceLen >> 8) & 255, ceLen & 255]);
-		:appendBytes(dst: certMsg, src: certEntries);
-		:appendBytes(dst: transcript, src: certMsg);
-		if({ !:sendEncryptedRecord(key: sHsKey, iv: sHsIv, seq: 1, innerType: 22, plaintext: certMsg) }, { return false; });
+		appendBytes(dst: certMsg, src: certEntries);
+		appendBytes(dst: transcript, src: certMsg);
+		if({ !sendEncryptedRecord(key: sHsKey, iv: sHsIv, seq: 1, innerType: 22, plaintext: certMsg) }, { return false; });
 
 		# 5c. CertificateVerify (Ed25519 = 0x0807)
 		local Array of Int is cvHash: Sha256:digest(data: transcript);
@@ -390,20 +390,20 @@ Class is TlsServerSession{
 		local Int is csi: 0;
 		while({ csi < ctxStr:byteLength() }, { cvSignIn:add(item: ctxStr:byteAt(index: csi, default: 0)); csi: csi + 1; });
 		cvSignIn:add(item: 0);
-		:appendBytes(dst: cvSignIn, src: cvHash);
+		appendBytes(dst: cvSignIn, src: cvHash);
 		local Array of Int is sig64: Ed25519:sign(seed: ed25519Seed, msg: cvSignIn);
 		local Array of Int is cvMsg: Array([15, 0, 0, 68, 8, 7, 0, 64]);
-		:appendBytes(dst: cvMsg, src: sig64);
-		:appendBytes(dst: transcript, src: cvMsg);
-		if({ !:sendEncryptedRecord(key: sHsKey, iv: sHsIv, seq: 2, innerType: 22, plaintext: cvMsg) }, { return false; });
+		appendBytes(dst: cvMsg, src: sig64);
+		appendBytes(dst: transcript, src: cvMsg);
+		if({ !sendEncryptedRecord(key: sHsKey, iv: sHsIv, seq: 2, innerType: 22, plaintext: cvMsg) }, { return false; });
 
 		# 5d. Server Finished
 		local Array of Int is sFinKey: Sha256:hkdfExpandLabel(secret: sHsTraffic, label: 'finished', context: Array(), length: 32);
 		local Array of Int is sVerify: Sha256:hmac(key: sFinKey, msg: Sha256:digest(data: transcript));
 		local Array of Int is sFinMsg: Array([20, 0, 0, 32]);
-		:appendBytes(dst: sFinMsg, src: sVerify);
-		:appendBytes(dst: transcript, src: sFinMsg);
-		if({ !:sendEncryptedRecord(key: sHsKey, iv: sHsIv, seq: 3, innerType: 22, plaintext: sFinMsg) }, { return false; });
+		appendBytes(dst: sFinMsg, src: sVerify);
+		appendBytes(dst: transcript, src: sFinMsg);
+		if({ !sendEncryptedRecord(key: sHsKey, iv: sHsIv, seq: 3, innerType: 22, plaintext: sFinMsg) }, { return false; });
 
 		# 6. Derive application traffic keys
 		local Array of Int is sFinHash: Sha256:digest(data: transcript);
@@ -412,21 +412,21 @@ Class is TlsServerSession{
 		local Array of Int is cAppTraffic: Sha256:hkdfExpandLabel(secret: masterSecret, label: 'c ap traffic', context: sFinHash, length: 32);
 		local Array of Int is sAppTraffic: Sha256:hkdfExpandLabel(secret: masterSecret, label: 's ap traffic', context: sFinHash, length: 32);
 
-		:cAppKey: Sha256:hkdfExpandLabel(secret: cAppTraffic, label: 'key', context: Array(), length: keyLen);
-		:cAppIv: Sha256:hkdfExpandLabel(secret: cAppTraffic, label: 'iv', context: Array(), length: 12);
-		:cAppSeq: 0;
-		:sAppKey: Sha256:hkdfExpandLabel(secret: sAppTraffic, label: 'key', context: Array(), length: keyLen);
-		:sAppIv: Sha256:hkdfExpandLabel(secret: sAppTraffic, label: 'iv', context: Array(), length: 12);
-		:sAppSeq: 0;
+		cAppKey: Sha256:hkdfExpandLabel(secret: cAppTraffic, label: 'key', context: Array(), length: keyLen);
+		cAppIv: Sha256:hkdfExpandLabel(secret: cAppTraffic, label: 'iv', context: Array(), length: 12);
+		cAppSeq: 0;
+		sAppKey: Sha256:hkdfExpandLabel(secret: sAppTraffic, label: 'key', context: Array(), length: keyLen);
+		sAppIv: Sha256:hkdfExpandLabel(secret: sAppTraffic, label: 'iv', context: Array(), length: 12);
+		sAppSeq: 0;
 
 		# 7. Read & verify Client Finished (skipping any plaintext CCS record type 20)
 		local Boolean is gotClientFin: false;
 		local Boolean is waitingFin: true;
 		while({ waitingFin && !gotClientFin }, {
 			local Array of Int is cfHdr: Array();
-			local Array of Int is cfPayload: :readRecord(headerOut: cfHdr);
+			local Array of Int is cfPayload: readRecord(headerOut: cfHdr);
 			if({ cfHdr:length() < 5 }, {
-				:setFail(kind: TlsError:HANDSHAKE_FAILED, msg: 'Unexpected EOF waiting for Client Finished');
+				setFail(kind: TlsError:HANDSHAKE_FAILED, msg: 'Unexpected EOF waiting for Client Finished');
 				waitingFin: false;
 			}, {
 				local Int is rt: cfHdr:get(index: 0, default: 0);
@@ -434,13 +434,13 @@ Class is TlsServerSession{
 					# Skip middlebox CCS
 				}, {
 					if({ rt != 23 }, {
-						:setFail(kind: TlsError:HANDSHAKE_FAILED, msg: 'Expected encrypted Client Finished record');
+						setFail(kind: TlsError:HANDSHAKE_FAILED, msg: 'Expected encrypted Client Finished record');
 						waitingFin: false;
 					}, {
 						local Array of Int is inType: Array();
-						local Array of Int is cfPlain: :decryptRecord(key: cHsKey, iv: cHsIv, seq: 0, hdr: cfHdr, payload: cfPayload, innerTypeOut: inType);
+						local Array of Int is cfPlain: decryptRecord(key: cHsKey, iv: cHsIv, seq: 0, hdr: cfHdr, payload: cfPayload, innerTypeOut: inType);
 						if({ inType:length() == 0 || inType:get(index: 0, default: 0) != 22 || cfPlain:length() < 36 || cfPlain:get(index: 0, default: 0) != 20 }, {
-							:setFail(kind: TlsError:HANDSHAKE_FAILED, msg: 'Invalid Client Finished message');
+							setFail(kind: TlsError:HANDSHAKE_FAILED, msg: 'Invalid Client Finished message');
 							waitingFin: false;
 						}, {
 							local Array of Int is cFinKey: Sha256:hkdfExpandLabel(secret: cHsTraffic, label: 'finished', context: Array(), length: 32);
@@ -452,7 +452,7 @@ Class is TlsServerSession{
 								fi: fi + 1;
 							});
 							if({ diff != 0 }, {
-								:setFail(kind: TlsError:HANDSHAKE_FAILED, msg: 'Client Finished MAC mismatch');
+								setFail(kind: TlsError:HANDSHAKE_FAILED, msg: 'Client Finished MAC mismatch');
 							}, {
 								gotClientFin: true;
 							});
@@ -464,13 +464,13 @@ Class is TlsServerSession{
 		});
 
 		if({ !gotClientFin }, { return false; });
-		:connected: true;
+		connected: true;
 		return true;
 	}
 
 	## Sends [text] as encrypted TLS 1.3 application data.
 	Function of Boolean is sendString(String is text){
-		if({ !:connected }, { return false; });
+		if({ !connected }, { return false; });
 		local Int is totalLen: text:byteLength();
 		local Int is off: 0;
 		while({ off < totalLen }, {
@@ -481,8 +481,8 @@ Class is TlsServerSession{
 				chunk:add(item: text:byteAt(index: off + i, default: 0));
 				i: i + 1;
 			});
-			local Boolean is ok: :sendEncryptedRecord(key: :sAppKey, iv: :sAppIv, seq: :sAppSeq, innerType: 23, plaintext: chunk);
-			:sAppSeq: :sAppSeq + 1;
+			local Boolean is ok: sendEncryptedRecord(key: sAppKey, iv: sAppIv, seq: sAppSeq, innerType: 23, plaintext: chunk);
+			sAppSeq: sAppSeq + 1;
 			if({ !ok }, { return false; });
 			off: off + chunkLen;
 		});
@@ -492,19 +492,19 @@ Class is TlsServerSession{
 	## Reads one decrypted application-data record as a String (returns '' on close_notify/EOF).
 	Function of String is recvString(){
 		local [Byte] is buf;
-		local Int is n: :recvChunk(outBuf: buf);
+		local Int is n: recvChunk(outBuf: buf);
 		if({ n <= 0 }, { return ''; });
 		return buf:toString();
 	}
 
 	## Reads one decrypted application-data record into [outBuf] and returns byte count (`<= 0` on EOF/alert).
 	Function of Int is recvChunk(List of Byte is outBuf){
-		if({ !:connected }, { return 0; });
+		if({ !connected }, { return 0; });
 		local Int is got: 0;
 		local Boolean is reading: true;
 		while({ reading }, {
 			local Array of Int is hdr: Array();
-			local Array of Int is payload: :readRecord(headerOut: hdr);
+			local Array of Int is payload: readRecord(headerOut: hdr);
 			if({ hdr:length() < 5 }, {
 				reading: false;
 			}, {
@@ -516,8 +516,8 @@ Class is TlsServerSession{
 						reading: false;
 					}, {
 						local Array of Int is inType: Array();
-						local Array of Int is plain: :decryptRecord(key: :cAppKey, iv: :cAppIv, seq: :cAppSeq, hdr: hdr, payload: payload, innerTypeOut: inType);
-						:cAppSeq: :cAppSeq + 1;
+						local Array of Int is plain: decryptRecord(key: cAppKey, iv: cAppIv, seq: cAppSeq, hdr: hdr, payload: payload, innerTypeOut: inType);
+						cAppSeq: cAppSeq + 1;
 						if({ inType:length() == 0 }, {
 							reading: false;
 						}, {
@@ -543,24 +543,24 @@ Class is TlsServerSession{
 
 	## Executes close.
 	Function is close(){
-		if({ :connected }, {
+		if({ connected }, {
 			# Send encrypted close_notify alert (level=1, desc=0)
-			:sendEncryptedRecord(key: :sAppKey, iv: :sAppIv, seq: :sAppSeq, innerType: 21, plaintext: Array([1, 0]));
-			:sAppSeq: :sAppSeq + 1;
-			:connected: false;
+			sendEncryptedRecord(key: sAppKey, iv: sAppIv, seq: sAppSeq, innerType: 21, plaintext: Array([1, 0]));
+			sAppSeq: sAppSeq + 1;
+			connected: false;
 		});
-		:sock:close();
+		sock:close();
 	}
 
 	## Returns `true` when is connected.
-	Function of Boolean is isConnected(){ :connected }
+	Function of Boolean is isConnected(){ connected }
 
 	## Computes/returns client sni (`String`).
-	Function of String is clientSni(){ :sni }
+	Function of String is clientSni(){ sni }
 
 	## Computes/returns negotiated cipher (`Int`).
-	Function of Int is negotiatedCipher(){ :cipherSuite }
+	Function of Int is negotiatedCipher(){ cipherSuite }
 
 	## Computes/returns last error (`String`).
-	Function of String is lastError(){ :lastErr }
+	Function of String is lastError(){ lastErr }
 }

@@ -154,7 +154,7 @@ Class is Theme{
 
 	## Initializes a new [Theme] instance with [preset].
 	replace Function is init(String is preset: 'dark'){
-		:applyPreset(preset: Theme:presetFromString(name: preset));
+		applyPreset(preset: Theme:presetFromString(name: preset));
 	}
 
 	## Computes/returns presets (`Array of ThemePreset`).
@@ -164,7 +164,7 @@ Class is Theme{
 
 	## Computes/returns preset label (`String`) from [preset].
 	held Function of String is presetLabel(ThemePreset is preset){
-		return Conditional:match(on: preset, when: [
+		return match(on: preset, when: [
 			ThemePreset:LIGHT: { 'Light' },
 			ThemePreset:DARK: { 'Dark' },
 			ThemePreset:MARBLE: { 'Marble' }
@@ -173,7 +173,7 @@ Class is Theme{
 
 	## Computes/returns preset id (`String`) from [preset].
 	held Function of String is presetId(ThemePreset is preset){
-		return Conditional:match(on: preset, when: [
+		return match(on: preset, when: [
 			ThemePreset:LIGHT: { 'light' },
 			ThemePreset:DARK: { 'dark' },
 			ThemePreset:MARBLE: { 'marble' }
@@ -208,196 +208,196 @@ Class is Theme{
 	Function is setBaseTextPt(Float is pt){
 		local Float is clamped: if({ pt < Theme:MIN_BASE_TEXT_PT }, { Theme:MIN_BASE_TEXT_PT }, { if({ pt > Theme:MAX_BASE_TEXT_PT }, { Theme:MAX_BASE_TEXT_PT }, { pt }) });
 		if({ clamped != baseTextPt }, {
-			:baseTextPt: clamped;
+			baseTextPt: clamped;
 			if({ !customMetrics }, {
-				:deriveMetrics();
+				deriveMetrics();
 			}, {
-				:textTinyPt: clamped * 0.25;
-				:textSmallPt: clamped * 0.5;
-				:textPt: clamped;
-				:textMediumPt: clamped * 1.5;
-				:textLargePt: clamped * 2.0;
+				textTinyPt: clamped * 0.25;
+				textSmallPt: clamped * 0.5;
+				textPt: clamped;
+				textMediumPt: clamped * 1.5;
+				textLargePt: clamped * 2.0;
 			});
 		});
-		:deriveColors();
+		deriveColors();
 	}
 
 	## Sets base padding pt using [pt].
 	Function is setBasePaddingPt(Float is pt){
 		local Float is clamped: if({ pt < Theme:MIN_BASE_PADDING_PT }, { Theme:MIN_BASE_PADDING_PT }, { if({ pt > Theme:MAX_BASE_PADDING_PT }, { Theme:MAX_BASE_PADDING_PT }, { pt }) });
 		if({ clamped != basePaddingPt }, {
-			:basePaddingPt: clamped;
+			basePaddingPt: clamped;
 			if({ !customMetrics }, {
-				:deriveMetrics();
+				deriveMetrics();
 			}, {
-				:paddingTinyPt: clamped * 0.25;
-				:paddingSmallPt: clamped * 0.5;
-				:paddingPt: clamped;
-				:paddingMediumPt: clamped * 1.5;
-				:paddingLargePt: clamped * 2.0;
+				paddingTinyPt: clamped * 0.25;
+				paddingSmallPt: clamped * 0.5;
+				paddingPt: clamped;
+				paddingMediumPt: clamped * 1.5;
+				paddingLargePt: clamped * 2.0;
 			});
 		});
 	}
 
 	## Sets section padding pt using [pt].
 	Function is setSectionPaddingPt(Float is pt){
-		:customMetrics: true;
-		:sectionPaddingPt: if({ pt < 0.0 }, { 0.0 }, { if({ pt > 32.0 }, { 32.0 }, { pt }) });
+		customMetrics: true;
+		sectionPaddingPt: if({ pt < 0.0 }, { 0.0 }, { if({ pt > 32.0 }, { 32.0 }, { pt }) });
 	}
 
 	## Sets dialog padding pt using [pt].
 	Function is setDialogPaddingPt(Float is pt){
-		:customMetrics: true;
-		:dialogPaddingPt: if({ pt < 0.0 }, { 0.0 }, { if({ pt > 32.0 }, { 32.0 }, { pt }) });
+		customMetrics: true;
+		dialogPaddingPt: if({ pt < 0.0 }, { 0.0 }, { if({ pt > 32.0 }, { 32.0 }, { pt }) });
 	}
 
 	## Sets splitter spacing pt using [pt].
 	Function is setSplitterSpacingPt(Float is pt){
-		:customMetrics: true;
-		:splitterSpacingPt: if({ pt < 1.0 }, { 1.0 }, { if({ pt > 24.0 }, { 24.0 }, { pt }) });
+		customMetrics: true;
+		splitterSpacingPt: if({ pt < 1.0 }, { 1.0 }, { if({ pt > 24.0 }, { 24.0 }, { pt }) });
 	}
 
 	## Sets line gap pt using [pt].
 	Function is setLineGapPt(Float is pt){
-		:customMetrics: true;
-		:lineGapPt: if({ pt < 0.0 }, { 0.0 }, { if({ pt > 24.0 }, { 24.0 }, { pt }) });
+		customMetrics: true;
+		lineGapPt: if({ pt < 0.0 }, { 0.0 }, { if({ pt > 24.0 }, { 24.0 }, { pt }) });
 	}
 
 	## Sets editor pad pt using [pt].
 	Function is setEditorPadPt(Float is pt){
-		:customMetrics: true;
-		:editorPadPt: if({ pt < 0.0 }, { 0.0 }, { if({ pt > 32.0 }, { 32.0 }, { pt }) });
+		customMetrics: true;
+		editorPadPt: if({ pt < 0.0 }, { 0.0 }, { if({ pt > 32.0 }, { 32.0 }, { pt }) });
 	}
 
 	## Sets ui scale factor using [factor].
 	Function is setUiScaleFactor(Float is factor){
-		:uiScaleFactor: if({ factor > 0.0 }, { factor }, { 1.0 });
+		uiScaleFactor: if({ factor > 0.0 }, { factor }, { 1.0 });
 	}
 
 	## Sets border thickness pt using [pt].
 	Function is setBorderThicknessPt(Float is pt){
-		:borderThicknessPt: if({ pt < 0.0 }, { 0.0 }, { pt });
+		borderThicknessPt: if({ pt < 0.0 }, { 0.0 }, { pt });
 	}
 
 	## Sets border style using [style].
 	Function is setBorderStyle(String is style){
-		:borderStyle: style;
+		borderStyle: style;
 		if({ style == 'none' }, {
-			:borderThicknessPt: 0.0;
+			borderThicknessPt: 0.0;
 		}, {
 		if({ style == 'bold' }, {
-			:borderThicknessPt: Theme:DEFAULT_BORDER_THICKNESS_PT * 2.0;
+			borderThicknessPt: Theme:DEFAULT_BORDER_THICKNESS_PT * 2.0;
 		}, {
-			:borderThicknessPt: Theme:DEFAULT_BORDER_THICKNESS_PT;
+			borderThicknessPt: Theme:DEFAULT_BORDER_THICKNESS_PT;
 		}); });
 		if({ !customMetrics }, {
-			:panelBorderThicknessPt: borderThicknessPt;
-			:dividerThicknessPt: if({ style == 'none' }, { 0.0 }, { if({ style == 'bold' }, { Theme:DEFAULT_DIVIDER_THICKNESS_PT * 2.0 }, { Theme:DEFAULT_DIVIDER_THICKNESS_PT }) });
-			:buttonBorderThicknessPt: borderThicknessPt;
+			panelBorderThicknessPt: borderThicknessPt;
+			dividerThicknessPt: if({ style == 'none' }, { 0.0 }, { if({ style == 'bold' }, { Theme:DEFAULT_DIVIDER_THICKNESS_PT * 2.0 }, { Theme:DEFAULT_DIVIDER_THICKNESS_PT }) });
+			buttonBorderThicknessPt: borderThicknessPt;
 		});
-		:deriveColors();
+		deriveColors();
 	}
 
 	## Sets panel border style using [style].
 	Function is setPanelBorderStyle(StrokeStyle is style){
-		:customMetrics: true;
-		:panelBorderStyle: style;
+		customMetrics: true;
+		panelBorderStyle: style;
 		if({ style == StrokeStyle:NONE }, {
-			:panelBorderThicknessPt: 0.0;
+			panelBorderThicknessPt: 0.0;
 		}, {
 		if({ panelBorderThicknessPt <= 0.0 }, {
-			:panelBorderThicknessPt: Theme:DEFAULT_BORDER_THICKNESS_PT;
+			panelBorderThicknessPt: Theme:DEFAULT_BORDER_THICKNESS_PT;
 		}); });
 	}
 
 	## Sets panel border thickness pt using [pt].
 	Function is setPanelBorderThicknessPt(Float is pt){
-		:customMetrics: true;
-		:panelBorderThicknessPt: if({ pt < 0.0 }, { 0.0 }, { if({ pt > 12.0 }, { 12.0 }, { pt }) });
+		customMetrics: true;
+		panelBorderThicknessPt: if({ pt < 0.0 }, { 0.0 }, { if({ pt > 12.0 }, { 12.0 }, { pt }) });
 	}
 
 	## Sets panel corner radius pt using [pt].
 	Function is setPanelCornerRadiusPt(Float is pt){
-		:customMetrics: true;
-		:panelCornerRadiusPt: if({ pt < 0.0 }, { 0.0 }, { if({ pt > 24.0 }, { 24.0 }, { pt }) });
+		customMetrics: true;
+		panelCornerRadiusPt: if({ pt < 0.0 }, { 0.0 }, { if({ pt > 24.0 }, { 24.0 }, { pt }) });
 	}
 
 	## Sets panel shadow blur pt using [pt].
 	Function is setPanelShadowBlurPt(Float is pt){
-		:customMetrics: true;
-		:panelShadowBlurPt: if({ pt < 0.0 }, { 0.0 }, { if({ pt > 24.0 }, { 24.0 }, { pt }) });
+		customMetrics: true;
+		panelShadowBlurPt: if({ pt < 0.0 }, { 0.0 }, { if({ pt > 24.0 }, { 24.0 }, { pt }) });
 	}
 
 	## Sets panel shadow offset x pt using [pt].
 	Function is setPanelShadowOffsetXPt(Float is pt){
-		:customMetrics: true;
-		:panelShadowOffsetXPt: if({ pt < -16.0 }, { -16.0 }, { if({ pt > 16.0 }, { 16.0 }, { pt }) });
+		customMetrics: true;
+		panelShadowOffsetXPt: if({ pt < -16.0 }, { -16.0 }, { if({ pt > 16.0 }, { 16.0 }, { pt }) });
 	}
 
 	## Sets panel shadow offset y pt using [pt].
 	Function is setPanelShadowOffsetYPt(Float is pt){
-		:customMetrics: true;
-		:panelShadowOffsetYPt: if({ pt < -16.0 }, { -16.0 }, { if({ pt > 16.0 }, { 16.0 }, { pt }) });
+		customMetrics: true;
+		panelShadowOffsetYPt: if({ pt < -16.0 }, { -16.0 }, { if({ pt > 16.0 }, { 16.0 }, { pt }) });
 	}
 
 	## Sets panel inner shadow blur pt using [pt].
 	Function is setPanelInnerShadowBlurPt(Float is pt){
-		:customMetrics: true;
-		:panelInnerShadowBlurPt: if({ pt < 0.0 }, { 0.0 }, { if({ pt > 24.0 }, { 24.0 }, { pt }) });
+		customMetrics: true;
+		panelInnerShadowBlurPt: if({ pt < 0.0 }, { 0.0 }, { if({ pt > 24.0 }, { 24.0 }, { pt }) });
 	}
 
 	## Sets panel inner shadow offset x pt using [pt].
 	Function is setPanelInnerShadowOffsetXPt(Float is pt){
-		:customMetrics: true;
-		:panelInnerShadowOffsetXPt: if({ pt < -16.0 }, { -16.0 }, { if({ pt > 16.0 }, { 16.0 }, { pt }) });
+		customMetrics: true;
+		panelInnerShadowOffsetXPt: if({ pt < -16.0 }, { -16.0 }, { if({ pt > 16.0 }, { 16.0 }, { pt }) });
 	}
 
 	## Sets panel inner shadow offset y pt using [pt].
 	Function is setPanelInnerShadowOffsetYPt(Float is pt){
-		:customMetrics: true;
-		:panelInnerShadowOffsetYPt: if({ pt < -16.0 }, { -16.0 }, { if({ pt > 16.0 }, { 16.0 }, { pt }) });
+		customMetrics: true;
+		panelInnerShadowOffsetYPt: if({ pt < -16.0 }, { -16.0 }, { if({ pt > 16.0 }, { 16.0 }, { pt }) });
 	}
 
 	## Sets divider style using [style].
 	Function is setDividerStyle(StrokeStyle is style){
-		:customMetrics: true;
-		:dividerStyle: style;
+		customMetrics: true;
+		dividerStyle: style;
 		if({ style == StrokeStyle:NONE }, {
-			:dividerThicknessPt: 0.0;
+			dividerThicknessPt: 0.0;
 		}, {
 		if({ dividerThicknessPt <= 0.0 }, {
-			:dividerThicknessPt: Theme:DEFAULT_DIVIDER_THICKNESS_PT;
+			dividerThicknessPt: Theme:DEFAULT_DIVIDER_THICKNESS_PT;
 		}); });
 	}
 
 	## Sets divider thickness pt using [pt].
 	Function is setDividerThicknessPt(Float is pt){
-		:customMetrics: true;
-		:dividerThicknessPt: if({ pt < 0.0 }, { 0.0 }, { if({ pt > 12.0 }, { 12.0 }, { pt }) });
+		customMetrics: true;
+		dividerThicknessPt: if({ pt < 0.0 }, { 0.0 }, { if({ pt > 12.0 }, { 12.0 }, { pt }) });
 	}
 
 	## Sets button border style using [style].
 	Function is setButtonBorderStyle(StrokeStyle is style){
-		:customMetrics: true;
-		:buttonBorderStyle: style;
+		customMetrics: true;
+		buttonBorderStyle: style;
 		if({ style == StrokeStyle:NONE }, {
-			:buttonBorderThicknessPt: 0.0;
+			buttonBorderThicknessPt: 0.0;
 		}, {
 		if({ buttonBorderThicknessPt <= 0.0 }, {
-			:buttonBorderThicknessPt: Theme:DEFAULT_BORDER_THICKNESS_PT;
+			buttonBorderThicknessPt: Theme:DEFAULT_BORDER_THICKNESS_PT;
 		}); });
 	}
 
 	## Sets button border thickness pt using [pt].
 	Function is setButtonBorderThicknessPt(Float is pt){
-		:customMetrics: true;
-		:buttonBorderThicknessPt: if({ pt < 0.0 }, { 0.0 }, { if({ pt > 12.0 }, { 12.0 }, { pt }) });
+		customMetrics: true;
+		buttonBorderThicknessPt: if({ pt < 0.0 }, { 0.0 }, { if({ pt > 12.0 }, { 12.0 }, { pt }) });
 	}
 
 	## Sets button corner radius pt using [pt].
 	Function is setButtonCornerRadiusPt(Float is pt){
-		:customMetrics: true;
-		:buttonCornerRadiusPt: if({ pt < 0.0 }, { 0.0 }, { if({ pt > 20.0 }, { 20.0 }, { pt }) });
+		customMetrics: true;
+		buttonCornerRadiusPt: if({ pt < 0.0 }, { 0.0 }, { if({ pt > 20.0 }, { 20.0 }, { pt }) });
 	}
 
 	## Computes/returns layered shadow color argb (`Int`).
@@ -422,42 +422,42 @@ Class is Theme{
 
 	## Sets layered surface shadow using [enabled].
 	Function is setLayeredSurfaceShadow(Boolean is enabled){
-		:layeredSurfaceShadow: enabled;
+		layeredSurfaceShadow: enabled;
 	}
 
 	## Sets layered shadow style using [shadow].
 	Function is setLayeredShadowStyle(ShadowStyle is shadow){
-		:layeredSurfaceShadow: shadow:isActive();
-		:layeredShadowBlurPt: if({ shadow:blurPt < 0.0 }, { 0.0 }, { shadow:blurPt });
-		:layeredShadowOffsetXPt: shadow:offsetXPt;
-		:layeredShadowOffsetYPt: shadow:offsetYPt;
-		:layeredShadowSpreadPt: shadow:spreadPt;
-		:customLayeredShadowColor: true;
-		:layeredShadowColor: shadow:shadowColor:toArgb();
+		layeredSurfaceShadow: shadow:isActive();
+		layeredShadowBlurPt: if({ shadow:blurPt < 0.0 }, { 0.0 }, { shadow:blurPt });
+		layeredShadowOffsetXPt: shadow:offsetXPt;
+		layeredShadowOffsetYPt: shadow:offsetYPt;
+		layeredShadowSpreadPt: shadow:spreadPt;
+		customLayeredShadowColor: true;
+		layeredShadowColor: shadow:shadowColor:toArgb();
 	}
 
 	## Executes clear layered shadow color.
 	Function is clearLayeredShadowColor(){
-		:customLayeredShadowColor: false;
-		:layeredShadowColor: 0;
+		customLayeredShadowColor: false;
+		layeredShadowColor: 0;
 	}
 
 	## Sets button shadow blur pt using [pt].
 	Function is setButtonShadowBlurPt(Float is pt){
-		:customMetrics: true;
-		:buttonShadowBlurPt: if({ pt < 0.0 }, { 0.0 }, { if({ pt > 20.0 }, { 20.0 }, { pt }) });
+		customMetrics: true;
+		buttonShadowBlurPt: if({ pt < 0.0 }, { 0.0 }, { if({ pt > 20.0 }, { 20.0 }, { pt }) });
 	}
 
 	## Sets button shadow offset x pt using [pt].
 	Function is setButtonShadowOffsetXPt(Float is pt){
-		:customMetrics: true;
-		:buttonShadowOffsetXPt: if({ pt < -16.0 }, { -16.0 }, { if({ pt > 16.0 }, { 16.0 }, { pt }) });
+		customMetrics: true;
+		buttonShadowOffsetXPt: if({ pt < -16.0 }, { -16.0 }, { if({ pt > 16.0 }, { 16.0 }, { pt }) });
 	}
 
 	## Sets button shadow offset y pt using [pt].
 	Function is setButtonShadowOffsetYPt(Float is pt){
-		:customMetrics: true;
-		:buttonShadowOffsetYPt: if({ pt < -16.0 }, { -16.0 }, { if({ pt > 16.0 }, { 16.0 }, { pt }) });
+		customMetrics: true;
+		buttonShadowOffsetYPt: if({ pt < -16.0 }, { -16.0 }, { if({ pt > 16.0 }, { 16.0 }, { pt }) });
 	}
 
 	## Computes/returns border px (`Int`) from [scaleFactor].
@@ -562,174 +562,174 @@ Class is Theme{
 
 	## Sets panel border using [border].
 	Function is setPanelBorder(BorderStyleBox is border){
-		:customMetrics: true;
-		if({ border:hasStyle }, { :setPanelBorderStyle(style: border:style); });
-		if({ border:hasWidth }, { :setPanelBorderThicknessPt(pt: border:widthPt); });
-		if({ border:hasColor }, { :customPanelBorderColor: border:lineColor:toArgb(); });
-		if({ border:hasRadius }, { :setPanelCornerRadiusPt(pt: border:radiusPt); });
+		customMetrics: true;
+		if({ border:hasStyle }, { setPanelBorderStyle(style: border:style); });
+		if({ border:hasWidth }, { setPanelBorderThicknessPt(pt: border:widthPt); });
+		if({ border:hasColor }, { customPanelBorderColor: border:lineColor:toArgb(); });
+		if({ border:hasRadius }, { setPanelCornerRadiusPt(pt: border:radiusPt); });
 		if({ border:hasShadow }, {
-			:setPanelShadowBlurPt(pt: border:shadow:blurPt);
-			:setPanelShadowOffsetXPt(pt: border:shadow:offsetXPt);
-			:setPanelShadowOffsetYPt(pt: border:shadow:offsetYPt);
+			setPanelShadowBlurPt(pt: border:shadow:blurPt);
+			setPanelShadowOffsetXPt(pt: border:shadow:offsetXPt);
+			setPanelShadowOffsetYPt(pt: border:shadow:offsetYPt);
 		});
 		if({ border:hasInnerShadow }, {
-			:setPanelInnerShadowBlurPt(pt: border:innerShadow:blurPt);
-			:setPanelInnerShadowOffsetXPt(pt: border:innerShadow:offsetXPt);
-			:setPanelInnerShadowOffsetYPt(pt: border:innerShadow:offsetYPt);
+			setPanelInnerShadowBlurPt(pt: border:innerShadow:blurPt);
+			setPanelInnerShadowOffsetXPt(pt: border:innerShadow:offsetXPt);
+			setPanelInnerShadowOffsetYPt(pt: border:innerShadow:offsetYPt);
 		});
 	}
 
 	## Sets panel border using [line].
 	Function is setPanelBorder(LineStyle is line){
-		:customMetrics: true;
-		if({ line:hasStyle }, { :setPanelBorderStyle(style: line:style); });
-		if({ line:hasWidth }, { :setPanelBorderThicknessPt(pt: line:widthPt); });
-		if({ line:hasColor }, { :customPanelBorderColor: line:lineColor:toArgb(); });
+		customMetrics: true;
+		if({ line:hasStyle }, { setPanelBorderStyle(style: line:style); });
+		if({ line:hasWidth }, { setPanelBorderThicknessPt(pt: line:widthPt); });
+		if({ line:hasColor }, { customPanelBorderColor: line:lineColor:toArgb(); });
 	}
 
 	## Sets panel border using [width].
 	Function is setPanelBorder(LineWidthStyle is width){
-		if({ width:hasWidth }, { :setPanelBorderThicknessPt(pt: width:widthPt); });
+		if({ width:hasWidth }, { setPanelBorderThicknessPt(pt: width:widthPt); });
 	}
 
 	## Sets panel border using [col].
 	Function is setPanelBorder(LineColorStyle is col){
-		if({ col:hasColor }, { :customPanelBorderColor: col:lineColor:toArgb(); });
+		if({ col:hasColor }, { customPanelBorderColor: col:lineColor:toArgb(); });
 	}
 
 	## Sets panel border using [thicknessPt].
 	Function is setPanelBorder(Float is thicknessPt){
-		:setPanelBorderThicknessPt(pt: thicknessPt);
+		setPanelBorderThicknessPt(pt: thicknessPt);
 	}
 
 	## Sets panel border using [thicknessPt].
 	Function is setPanelBorder(Int is thicknessPt){
-		:setPanelBorderThicknessPt(pt: thicknessPt as Float);
+		setPanelBorderThicknessPt(pt: thicknessPt as Float);
 	}
 
 	## Sets panel border using [color].
 	Function is setPanelBorder(Color is color){
-		:customPanelBorderColor: color:toArgb();
+		customPanelBorderColor: color:toArgb();
 	}
 
 	## Sets divider using [line].
 	Function is setDivider(LineStyle is line){
-		:customMetrics: true;
-		if({ line:hasStyle }, { :setDividerStyle(style: line:style); });
-		if({ line:hasWidth }, { :setDividerThicknessPt(pt: line:widthPt); });
-		if({ line:hasColor }, { :customDividerColor: line:lineColor:toArgb(); });
+		customMetrics: true;
+		if({ line:hasStyle }, { setDividerStyle(style: line:style); });
+		if({ line:hasWidth }, { setDividerThicknessPt(pt: line:widthPt); });
+		if({ line:hasColor }, { customDividerColor: line:lineColor:toArgb(); });
 	}
 
 	## Sets divider using [width].
 	Function is setDivider(LineWidthStyle is width){
-		if({ width:hasWidth }, { :setDividerThicknessPt(pt: width:widthPt); });
+		if({ width:hasWidth }, { setDividerThicknessPt(pt: width:widthPt); });
 	}
 
 	## Sets divider using [col].
 	Function is setDivider(LineColorStyle is col){
-		if({ col:hasColor }, { :customDividerColor: col:lineColor:toArgb(); });
+		if({ col:hasColor }, { customDividerColor: col:lineColor:toArgb(); });
 	}
 
 	## Sets divider using [thicknessPt].
 	Function is setDivider(Float is thicknessPt){
-		:setDividerThicknessPt(pt: thicknessPt);
+		setDividerThicknessPt(pt: thicknessPt);
 	}
 
 	## Sets divider using [thicknessPt].
 	Function is setDivider(Int is thicknessPt){
-		:setDividerThicknessPt(pt: thicknessPt as Float);
+		setDividerThicknessPt(pt: thicknessPt as Float);
 	}
 
 	## Sets divider using [color].
 	Function is setDivider(Color is color){
-		:customDividerColor: color:toArgb();
+		customDividerColor: color:toArgb();
 	}
 
 	## Sets button border using [border].
 	Function is setButtonBorder(BorderStyleBox is border){
-		:customMetrics: true;
-		if({ border:hasStyle }, { :setButtonBorderStyle(style: border:style); });
-		if({ border:hasWidth }, { :setButtonBorderThicknessPt(pt: border:widthPt); });
-		if({ border:hasColor }, { :customButtonBorderColor: border:lineColor:toArgb(); });
-		if({ border:hasRadius }, { :setButtonCornerRadiusPt(pt: border:radiusPt); });
+		customMetrics: true;
+		if({ border:hasStyle }, { setButtonBorderStyle(style: border:style); });
+		if({ border:hasWidth }, { setButtonBorderThicknessPt(pt: border:widthPt); });
+		if({ border:hasColor }, { customButtonBorderColor: border:lineColor:toArgb(); });
+		if({ border:hasRadius }, { setButtonCornerRadiusPt(pt: border:radiusPt); });
 		if({ border:hasShadow }, {
-			:setButtonShadowBlurPt(pt: border:shadow:blurPt);
-			:setButtonShadowOffsetXPt(pt: border:shadow:offsetXPt);
-			:setButtonShadowOffsetYPt(pt: border:shadow:offsetYPt);
+			setButtonShadowBlurPt(pt: border:shadow:blurPt);
+			setButtonShadowOffsetXPt(pt: border:shadow:offsetXPt);
+			setButtonShadowOffsetYPt(pt: border:shadow:offsetYPt);
 		});
 	}
 
 	## Sets button border using [line].
 	Function is setButtonBorder(LineStyle is line){
-		:customMetrics: true;
-		if({ line:hasStyle }, { :setButtonBorderStyle(style: line:style); });
-		if({ line:hasWidth }, { :setButtonBorderThicknessPt(pt: line:widthPt); });
-		if({ line:hasColor }, { :customButtonBorderColor: line:lineColor:toArgb(); });
+		customMetrics: true;
+		if({ line:hasStyle }, { setButtonBorderStyle(style: line:style); });
+		if({ line:hasWidth }, { setButtonBorderThicknessPt(pt: line:widthPt); });
+		if({ line:hasColor }, { customButtonBorderColor: line:lineColor:toArgb(); });
 	}
 
 	## Sets button border using [width].
 	Function is setButtonBorder(LineWidthStyle is width){
-		if({ width:hasWidth }, { :setButtonBorderThicknessPt(pt: width:widthPt); });
+		if({ width:hasWidth }, { setButtonBorderThicknessPt(pt: width:widthPt); });
 	}
 
 	## Sets button border using [col].
 	Function is setButtonBorder(LineColorStyle is col){
-		if({ col:hasColor }, { :customButtonBorderColor: col:lineColor:toArgb(); });
+		if({ col:hasColor }, { customButtonBorderColor: col:lineColor:toArgb(); });
 	}
 
 	## Sets button border using [thicknessPt].
 	Function is setButtonBorder(Float is thicknessPt){
-		:setButtonBorderThicknessPt(pt: thicknessPt);
+		setButtonBorderThicknessPt(pt: thicknessPt);
 	}
 
 	## Sets button border using [thicknessPt].
 	Function is setButtonBorder(Int is thicknessPt){
-		:setButtonBorderThicknessPt(pt: thicknessPt as Float);
+		setButtonBorderThicknessPt(pt: thicknessPt as Float);
 	}
 
 	## Sets button border using [color].
 	Function is setButtonBorder(Color is color){
-		:customButtonBorderColor: color:toArgb();
+		customButtonBorderColor: color:toArgb();
 	}
 
 	## Sets surface fill using [fill].
 	Function is setSurfaceFill(FillStyle is fill){
-		:customSurfaceFill: true;
-		:surfaceFill: fill;
-		:deriveColors();
+		customSurfaceFill: true;
+		surfaceFill: fill;
+		deriveColors();
 	}
 
 	## Sets button fill using [fill].
 	Function is setButtonFill(FillStyle is fill){
-		:customButtonFill: true;
-		:buttonFill: fill;
+		customButtonFill: true;
+		buttonFill: fill;
 	}
 
 	## Sets hover effects using [brightness], [tintShiftDeg], [saturationShift].
 	Function is setHoverEffects(Float is brightness: 0.08, Float is tintShiftDeg: 0.0, Float is saturationShift: 0.0){
-		:customMetrics: true;
-		:hoverBrightness: brightness;
-		:hoverTintShiftDeg: tintShiftDeg;
-		:hoverSaturationShift: saturationShift;
-		:deriveColors();
+		customMetrics: true;
+		hoverBrightness: brightness;
+		hoverTintShiftDeg: tintShiftDeg;
+		hoverSaturationShift: saturationShift;
+		deriveColors();
 	}
 
 	## Sets selected effects using [brightness], [tintShiftDeg], [saturationShift].
 	Function is setSelectedEffects(Float is brightness: 0.22, Float is tintShiftDeg: 0.0, Float is saturationShift: 0.0){
-		:customMetrics: true;
-		:selectedBrightness: brightness;
-		:selectedTintShiftDeg: tintShiftDeg;
-		:selectedSaturationShift: saturationShift;
-		:deriveColors();
+		customMetrics: true;
+		selectedBrightness: brightness;
+		selectedTintShiftDeg: tintShiftDeg;
+		selectedSaturationShift: saturationShift;
+		deriveColors();
 	}
 
 	## Sets focus effects using [brightness], [tintShiftDeg], [saturationShift].
 	Function is setFocusEffects(Float is brightness: 0.14, Float is tintShiftDeg: 0.0, Float is saturationShift: 0.0){
-		:customMetrics: true;
-		:focusBrightness: brightness;
-		:focusTintShiftDeg: tintShiftDeg;
-		:focusSaturationShift: saturationShift;
-		:deriveColors();
+		customMetrics: true;
+		focusBrightness: brightness;
+		focusTintShiftDeg: tintShiftDeg;
+		focusSaturationShift: saturationShift;
+		deriveColors();
 	}
 
 	local Function of FillStyle is applyStateEffects(FillStyle is baseFill, Boolean is selected, Boolean is hovered, Boolean is focused){
@@ -765,7 +765,7 @@ Class is Theme{
 		local FillStyle is baseFill: if({ customButtonFill }, { buttonFill }, {
 			SolidFill(colorA: Color:fromArgb(argb: menuBg))
 		});
-		return :applyStateEffects(baseFill: baseFill, selected: selected, hovered: hovered, focused: focused);
+		return applyStateEffects(baseFill: baseFill, selected: selected, hovered: hovered, focused: focused);
 	}
 
 	## Resolves animated button fill using continuous [hoverT] and [pressT] in 0..1.
@@ -813,7 +813,7 @@ Class is Theme{
 			})
 		});
 		local Boolean is useSelectedFx: if({ isLight }, { !active }, { active });
-		return :applyStateEffects(baseFill: baseFill, selected: useSelectedFx, hovered: hovered, focused: false);
+		return applyStateEffects(baseFill: baseFill, selected: useSelectedFx, hovered: hovered, focused: false);
 	}
 
 	## Computes/returns line px (`Int`) from [scaleFactor].
@@ -831,56 +831,56 @@ Class is Theme{
 
 	## Executes apply preset with [preset].
 	Function is applyPreset(ThemePreset is preset){
-		Conditional:match(on: preset, when: [
+		match(on: preset, when: [
 			ThemePreset:LIGHT: {
-				:background: Color(r: 255, g: 255, b: 255, a: 255);
-				:surface: Color(r: 238, g: 238, b: 238, a: 255);
-				:primary: Color(r: 28, g: 28, b: 28, a: 255);
-				:secondary: Color(r: 96, g: 96, b: 96, a: 255);
-				:accent: Color(r: 40, g: 40, b: 40, a: 255);
-				:highlight: Color(r: 156, g: 156, b: 156, a: 255);
-				:detail: Color(r: 201, g: 201, b: 201, a: 255);
-				:positive: Color(r: 46, g: 125, b: 50, a: 255);
-				:negative: Color(r: 198, g: 40, b: 40, a: 255);
-				:neutral: Color(r: 115, g: 115, b: 115, a: 255);
+				background: Color(r: 255, g: 255, b: 255, a: 255);
+				surface: Color(r: 238, g: 238, b: 238, a: 255);
+				primary: Color(r: 28, g: 28, b: 28, a: 255);
+				secondary: Color(r: 96, g: 96, b: 96, a: 255);
+				accent: Color(r: 40, g: 40, b: 40, a: 255);
+				highlight: Color(r: 156, g: 156, b: 156, a: 255);
+				detail: Color(r: 201, g: 201, b: 201, a: 255);
+				positive: Color(r: 46, g: 125, b: 50, a: 255);
+				negative: Color(r: 198, g: 40, b: 40, a: 255);
+				neutral: Color(r: 115, g: 115, b: 115, a: 255);
 			},
 			ThemePreset:DARK: {
-				:background: Color(r: 28, g: 28, b: 28, a: 255);
-				:surface: Color(r: 41, g: 41, b: 41, a: 255);
-				:primary: Color(r: 235, g: 235, b: 235, a: 255);
-				:secondary: Color(r: 152, g: 152, b: 152, a: 255);
-				:accent: Color(r: 85, g: 85, b: 85, a: 255);
-				:highlight: Color(r: 130, g: 130, b: 130, a: 255);
-				:detail: Color(r: 76, g: 76, b: 76, a: 255);
-				:positive: Color(r: 76, g: 175, b: 80, a: 255);
-				:negative: Color(r: 239, g: 83, b: 80, a: 255);
-				:neutral: Color(r: 146, g: 152, b: 166, a: 255);
+				background: Color(r: 28, g: 28, b: 28, a: 255);
+				surface: Color(r: 41, g: 41, b: 41, a: 255);
+				primary: Color(r: 235, g: 235, b: 235, a: 255);
+				secondary: Color(r: 152, g: 152, b: 152, a: 255);
+				accent: Color(r: 85, g: 85, b: 85, a: 255);
+				highlight: Color(r: 130, g: 130, b: 130, a: 255);
+				detail: Color(r: 76, g: 76, b: 76, a: 255);
+				positive: Color(r: 76, g: 175, b: 80, a: 255);
+				negative: Color(r: 239, g: 83, b: 80, a: 255);
+				neutral: Color(r: 146, g: 152, b: 166, a: 255);
 			},
 			ThemePreset:MARBLE: {
-				:background: Color(r: 255, g: 255, b: 255, a: 255);
-				:surface: Color(r: 238, g: 238, b: 238, a: 255);
-				:primary: Color(r: 28, g: 28, b: 28, a: 255);
-				:secondary: Color(r: 95, g: 118, b: 141, a: 255);
-				:accent: Color(r: 173, g: 173, b: 173, a: 255);
-				:highlight: Color(r: 197, g: 216, b: 234, a: 255);
-				:detail: Color(r: 215, g: 215, b: 215, a: 255);
-				:positive: Color(r: 46, g: 125, b: 50, a: 255);
-				:negative: Color(r: 198, g: 40, b: 40, a: 255);
-				:neutral: Color(r: 115, g: 115, b: 115, a: 255);
+				background: Color(r: 255, g: 255, b: 255, a: 255);
+				surface: Color(r: 238, g: 238, b: 238, a: 255);
+				primary: Color(r: 28, g: 28, b: 28, a: 255);
+				secondary: Color(r: 95, g: 118, b: 141, a: 255);
+				accent: Color(r: 173, g: 173, b: 173, a: 255);
+				highlight: Color(r: 197, g: 216, b: 234, a: 255);
+				detail: Color(r: 215, g: 215, b: 215, a: 255);
+				positive: Color(r: 46, g: 125, b: 50, a: 255);
+				negative: Color(r: 198, g: 40, b: 40, a: 255);
+				neutral: Color(r: 115, g: 115, b: 115, a: 255);
 			}
 		]);
-		:customPanelBorderColor: 0;
-		:customDividerColor: 0;
-		:customButtonBorderColor: 0;
-		:customLayeredShadowColor: false;
-		:layeredShadowColor: 0;
+		customPanelBorderColor: 0;
+		customDividerColor: 0;
+		customButtonBorderColor: 0;
+		customLayeredShadowColor: false;
+		layeredShadowColor: 0;
 		if({ preset == ThemePreset:MARBLE }, {
-			:customMetrics: true;
-			:uiScaleFactor: 1.0;
-			:baseTextPt: 10.0;
-			:borderStyle: 'solid';
-			:customSurfaceFill: true;
-			:surfaceFill: LinearFill(
+			customMetrics: true;
+			uiScaleFactor: 1.0;
+			baseTextPt: 10.0;
+			borderStyle: 'solid';
+			customSurfaceFill: true;
+			surfaceFill: LinearFill(
 				bounds: GradientBounds:INSCRIBE,
 				colorA: Color(r: 255, g: 255, b: 255, a: 255),
 				colorB: Color(r: 220, g: 233, b: 251, a: 255),
@@ -891,8 +891,8 @@ Class is Theme{
 				reflected: false,
 				smooth: 0.5
 			);
-			:customButtonFill: true;
-			:buttonFill: PerlinFill(
+			customButtonFill: true;
+			buttonFill: PerlinFill(
 				colorA: Color(r: 244, g: 244, b: 244, a: 255),
 				colorB: Color(r: 206, g: 214, b: 227, a: 255),
 				scaleX: 0.5,
@@ -901,71 +901,71 @@ Class is Theme{
 				contrast: 0.06,
 				smoothness: 0.06
 			);
-			:hoverBrightness: -0.16;
-			:hoverTintShiftDeg: 0.0;
-			:hoverSaturationShift: 0.0;
-			:selectedBrightness: -0.01;
-			:selectedTintShiftDeg: 0.0;
-			:selectedSaturationShift: -1.0;
-			:focusBrightness: -0.10;
-			:focusTintShiftDeg: 0.0;
-			:focusSaturationShift: 0.0;
-			:panelBorderStyle: StrokeStyle:GROOVE;
-			:panelBorderThicknessPt: 1.1;
-			:panelCornerRadiusPt: 0.0;
-			:panelShadowBlurPt: 0.0;
-			:panelShadowOffsetXPt: 0.0;
-			:panelShadowOffsetYPt: 0.0;
-			:panelInnerShadowBlurPt: 0.0;
-			:panelInnerShadowOffsetXPt: 0.0;
-			:panelInnerShadowOffsetYPt: 0.0;
-			:dividerStyle: StrokeStyle:SINGLE;
-			:dividerThicknessPt: 0.5;
-			:buttonBorderStyle: StrokeStyle:SINGLE;
-			:buttonBorderThicknessPt: 0.7;
-			:buttonCornerRadiusPt: 7.8;
-			:buttonShadowBlurPt: 0.0;
-			:buttonShadowOffsetXPt: 1.0;
-			:buttonShadowOffsetYPt: 0.8;
-			:layeredSurfaceShadow: true;
-			:layeredShadowBlurPt: 0.5;
-			:layeredShadowOffsetXPt: 0.0;
-			:layeredShadowOffsetYPt: 0.5;
-			:layeredShadowSpreadPt: 0.5;
+			hoverBrightness: -0.16;
+			hoverTintShiftDeg: 0.0;
+			hoverSaturationShift: 0.0;
+			selectedBrightness: -0.01;
+			selectedTintShiftDeg: 0.0;
+			selectedSaturationShift: -1.0;
+			focusBrightness: -0.10;
+			focusTintShiftDeg: 0.0;
+			focusSaturationShift: 0.0;
+			panelBorderStyle: StrokeStyle:GROOVE;
+			panelBorderThicknessPt: 1.1;
+			panelCornerRadiusPt: 0.0;
+			panelShadowBlurPt: 0.0;
+			panelShadowOffsetXPt: 0.0;
+			panelShadowOffsetYPt: 0.0;
+			panelInnerShadowBlurPt: 0.0;
+			panelInnerShadowOffsetXPt: 0.0;
+			panelInnerShadowOffsetYPt: 0.0;
+			dividerStyle: StrokeStyle:SINGLE;
+			dividerThicknessPt: 0.5;
+			buttonBorderStyle: StrokeStyle:SINGLE;
+			buttonBorderThicknessPt: 0.7;
+			buttonCornerRadiusPt: 7.8;
+			buttonShadowBlurPt: 0.0;
+			buttonShadowOffsetXPt: 1.0;
+			buttonShadowOffsetYPt: 0.8;
+			layeredSurfaceShadow: true;
+			layeredShadowBlurPt: 0.5;
+			layeredShadowOffsetXPt: 0.0;
+			layeredShadowOffsetYPt: 0.5;
+			layeredShadowSpreadPt: 0.5;
 		}, {
-			:customMetrics: false;
-			:customSurfaceFill: false;
-			:customButtonFill: false;
-			:hoverBrightness: if({ preset == ThemePreset:LIGHT }, { -0.08 }, { 0.12 });
-			:hoverTintShiftDeg: 0.0;
-			:hoverSaturationShift: 0.0;
-			:selectedBrightness: if({ preset == ThemePreset:LIGHT }, { -0.16 }, { 0.22 });
-			:selectedTintShiftDeg: 0.0;
-			:selectedSaturationShift: 0.0;
-			:focusBrightness: if({ preset == ThemePreset:LIGHT }, { -0.10 }, { 0.14 });
-			:focusTintShiftDeg: 0.0;
-			:focusSaturationShift: 0.0;
-			:panelBorderStyle: StrokeStyle:SINGLE;
-			:panelCornerRadiusPt: 0.0;
-			:panelShadowBlurPt: 0.0;
-			:panelShadowOffsetXPt: 0.0;
-			:panelShadowOffsetYPt: 0.0;
-			:panelInnerShadowBlurPt: 0.0;
-			:panelInnerShadowOffsetXPt: 0.0;
-			:panelInnerShadowOffsetYPt: 0.0;
-			:dividerStyle: StrokeStyle:SINGLE;
-			:buttonBorderStyle: StrokeStyle:SINGLE;
-			:buttonCornerRadiusPt: 2.0;
-			:buttonShadowBlurPt: 0.0;
-			:buttonShadowOffsetXPt: 0.0;
-			:buttonShadowOffsetYPt: 0.0;
-			:layeredSurfaceShadow: true;
-			:layeredShadowBlurPt: 0.5;
-			:layeredShadowOffsetXPt: 0.0;
-			:layeredShadowOffsetYPt: 0.5;
-			:layeredShadowSpreadPt: 0.5;
+			customMetrics: false;
+			customSurfaceFill: false;
+			customButtonFill: false;
+			hoverBrightness: if({ preset == ThemePreset:LIGHT }, { -0.08 }, { 0.12 });
+			hoverTintShiftDeg: 0.0;
+			hoverSaturationShift: 0.0;
+			selectedBrightness: if({ preset == ThemePreset:LIGHT }, { -0.16 }, { 0.22 });
+			selectedTintShiftDeg: 0.0;
+			selectedSaturationShift: 0.0;
+			focusBrightness: if({ preset == ThemePreset:LIGHT }, { -0.10 }, { 0.14 });
+			focusTintShiftDeg: 0.0;
+			focusSaturationShift: 0.0;
+			panelBorderStyle: StrokeStyle:SINGLE;
+			panelCornerRadiusPt: 0.0;
+			panelShadowBlurPt: 0.0;
+			panelShadowOffsetXPt: 0.0;
+			panelShadowOffsetYPt: 0.0;
+			panelInnerShadowBlurPt: 0.0;
+			panelInnerShadowOffsetXPt: 0.0;
+			panelInnerShadowOffsetYPt: 0.0;
+			dividerStyle: StrokeStyle:SINGLE;
+			buttonBorderStyle: StrokeStyle:SINGLE;
+			buttonCornerRadiusPt: 2.0;
+			buttonShadowBlurPt: 0.0;
+			buttonShadowOffsetXPt: 0.0;
+			buttonShadowOffsetYPt: 0.0;
+			layeredSurfaceShadow: true;
+			layeredShadowBlurPt: 0.5;
+			layeredShadowOffsetXPt: 0.0;
+			layeredShadowOffsetYPt: 0.5;
+			layeredShadowSpreadPt: 0.5;
 		});
-		:deriveTokens();
+		deriveTokens();
 	}
 
 	## Computes/returns from palette (`Theme`) from [background], [surface], [primary], [secondary], ....
@@ -1017,10 +1017,10 @@ Class is Theme{
 		local FillStyle is selectedFx: SolidFill(brightness: selectedBrightness, tintShiftDeg: selectedTintShiftDeg, saturationShift: selectedSaturationShift);
 		hoverBg: hoverFx:applyEffects(c: menuColor):toArgb();
 		if({ !customSurfaceFill }, {
-			:surfaceFill: SolidFill(colorA: surface);
+			surfaceFill: SolidFill(colorA: surface);
 		});
 		if({ !customButtonFill }, {
-			:buttonFill: SolidFill(colorA: menuColor);
+			buttonFill: SolidFill(colorA: menuColor);
 		});
 		activeBg: selectedFx:applyEffects(c: menuColor):toArgb();
 		panelBg: surface:toArgb();
@@ -1098,8 +1098,8 @@ Class is Theme{
 
 	## Executes derive tokens.
 	Function is deriveTokens(){
-		:deriveColors();
-		if({ !customMetrics }, { :deriveMetrics(); });
+		deriveColors();
+		if({ !customMetrics }, { deriveMetrics(); });
 	}
 
 	## Context-sensitive surface elevation helper
@@ -1150,7 +1150,7 @@ Class is Theme{
 	}
 
 	local Function of Map of String to Any is colorToMap(Color is c){
-		local Map of String to Any is m: Map:init();
+		local Map of String to Any is m: Map();
 		m:set(key: 'r', value: JsonNumber(rawText: c:red() as String, isFloating: false));
 		m:set(key: 'g', value: JsonNumber(rawText: c:green() as String, isFloating: false));
 		m:set(key: 'b', value: JsonNumber(rawText: c:blue() as String, isFloating: false));
@@ -1182,8 +1182,8 @@ Class is Theme{
 		local String is modeStr: j:getString(obj: m, key: 'mode', default: 'solid');
 		local String is boundsStr: j:getString(obj: m, key: 'bounds', default: 'inscribe');
 		local GradientBounds is gb: if({ boundsStr == 'circumscribe' }, { GradientBounds:CIRCUMSCRIBE }, { GradientBounds:INSCRIBE });
-		local Color is ca: :colorFromMap(j: j, obj: m, key: 'colorA', fallback: fallback:baseColorA());
-		local Color is cb: :colorFromMap(j: j, obj: m, key: 'colorB', fallback: fallback:baseColorB());
+		local Color is ca: colorFromMap(j: j, obj: m, key: 'colorA', fallback: fallback:baseColorA());
+		local Color is cb: colorFromMap(j: j, obj: m, key: 'colorB', fallback: fallback:baseColorB());
 		local Float is cx: j:getFloat(obj: m, key: 'centerX', default: 0.5);
 		local Float is cy: j:getFloat(obj: m, key: 'centerY', default: 0.5);
 		local Float is ang: j:getFloat(obj: m, key: 'angleDeg', default: 0.0);
@@ -1212,22 +1212,22 @@ Class is Theme{
 
 	## Serializes this theme (colors, fills, state effects, borders, shadows, metrics) to a formatted JSON string.
 	Function of String is toJson(){
-		local Map of String to Any is obj: Map:init();
-		obj:set(key: 'background', value: :colorToMap(c: background));
-		obj:set(key: 'surface', value: :colorToMap(c: surface));
-		obj:set(key: 'primary', value: :colorToMap(c: primary));
-		obj:set(key: 'secondary', value: :colorToMap(c: secondary));
-		obj:set(key: 'accent', value: :colorToMap(c: accent));
-		obj:set(key: 'highlight', value: :colorToMap(c: highlight));
-		obj:set(key: 'detail', value: :colorToMap(c: detail));
-		obj:set(key: 'positive', value: :colorToMap(c: positive));
-		obj:set(key: 'negative', value: :colorToMap(c: negative));
-		obj:set(key: 'neutral', value: :colorToMap(c: neutral));
+		local Map of String to Any is obj: Map();
+		obj:set(key: 'background', value: colorToMap(c: background));
+		obj:set(key: 'surface', value: colorToMap(c: surface));
+		obj:set(key: 'primary', value: colorToMap(c: primary));
+		obj:set(key: 'secondary', value: colorToMap(c: secondary));
+		obj:set(key: 'accent', value: colorToMap(c: accent));
+		obj:set(key: 'highlight', value: colorToMap(c: highlight));
+		obj:set(key: 'detail', value: colorToMap(c: detail));
+		obj:set(key: 'positive', value: colorToMap(c: positive));
+		obj:set(key: 'negative', value: colorToMap(c: negative));
+		obj:set(key: 'neutral', value: colorToMap(c: neutral));
 
 		obj:set(key: 'customSurfaceFill', value: JsonBool(value: customSurfaceFill));
 		obj:set(key: 'customButtonFill', value: JsonBool(value: customButtonFill));
-		obj:set(key: 'surfaceFill', value: :fillToMap(fs: surfaceFill));
-		obj:set(key: 'buttonFill', value: :fillToMap(fs: buttonFill));
+		obj:set(key: 'surfaceFill', value: fillToMap(fs: surfaceFill));
+		obj:set(key: 'buttonFill', value: fillToMap(fs: buttonFill));
 
 		obj:set(key: 'hoverBrightness', value: JsonNumber(rawText: hoverBrightness as String, isFloating: true));
 		obj:set(key: 'hoverTintShiftDeg', value: JsonNumber(rawText: hoverTintShiftDeg as String, isFloating: true));
@@ -1289,9 +1289,9 @@ Class is Theme{
 	## Restores theme properties from a JSON string produced by [toJson], returning true on valid JSON object.
 	Function of Boolean is fromJson(String is json){
 		local Json is j: Json();
-		local Map of String to Any is obj: Map:init();
+		local Map of String to Any is obj: Map();
 		local Boolean is ok: false;
-		Conditional:match(on: j:parseMapResult(text: json), when: [
+		match(on: j:parseMapResult(text: json), when: [
 			Result:Ok: local Function(Map of String to Any is m){
 				obj: m;
 				ok: true;
@@ -1299,65 +1299,65 @@ Class is Theme{
 		], default: {});
 		if({ !ok }, { return false; });
 
-		:background: :colorFromMap(j: j, obj: obj, key: 'background', fallback: background);
-		:surface: :colorFromMap(j: j, obj: obj, key: 'surface', fallback: surface);
-		:primary: :colorFromMap(j: j, obj: obj, key: 'primary', fallback: primary);
-		:secondary: :colorFromMap(j: j, obj: obj, key: 'secondary', fallback: secondary);
-		:accent: :colorFromMap(j: j, obj: obj, key: 'accent', fallback: accent);
-		:highlight: :colorFromMap(j: j, obj: obj, key: 'highlight', fallback: highlight);
-		:detail: :colorFromMap(j: j, obj: obj, key: 'detail', fallback: detail);
-		:positive: :colorFromMap(j: j, obj: obj, key: 'positive', fallback: positive);
-		:negative: :colorFromMap(j: j, obj: obj, key: 'negative', fallback: negative);
-		:neutral: :colorFromMap(j: j, obj: obj, key: 'neutral', fallback: neutral);
+		background: colorFromMap(j: j, obj: obj, key: 'background', fallback: background);
+		surface: colorFromMap(j: j, obj: obj, key: 'surface', fallback: surface);
+		primary: colorFromMap(j: j, obj: obj, key: 'primary', fallback: primary);
+		secondary: colorFromMap(j: j, obj: obj, key: 'secondary', fallback: secondary);
+		accent: colorFromMap(j: j, obj: obj, key: 'accent', fallback: accent);
+		highlight: colorFromMap(j: j, obj: obj, key: 'highlight', fallback: highlight);
+		detail: colorFromMap(j: j, obj: obj, key: 'detail', fallback: detail);
+		positive: colorFromMap(j: j, obj: obj, key: 'positive', fallback: positive);
+		negative: colorFromMap(j: j, obj: obj, key: 'negative', fallback: negative);
+		neutral: colorFromMap(j: j, obj: obj, key: 'neutral', fallback: neutral);
 
-		:customSurfaceFill: j:getBool(obj: obj, key: 'customSurfaceFill', default: customSurfaceFill);
-		:customButtonFill: j:getBool(obj: obj, key: 'customButtonFill', default: customButtonFill);
-		:surfaceFill: :fillFromMap(j: j, obj: obj, key: 'surfaceFill', fallback: surfaceFill);
-		:buttonFill: :fillFromMap(j: j, obj: obj, key: 'buttonFill', fallback: buttonFill);
+		customSurfaceFill: j:getBool(obj: obj, key: 'customSurfaceFill', default: customSurfaceFill);
+		customButtonFill: j:getBool(obj: obj, key: 'customButtonFill', default: customButtonFill);
+		surfaceFill: fillFromMap(j: j, obj: obj, key: 'surfaceFill', fallback: surfaceFill);
+		buttonFill: fillFromMap(j: j, obj: obj, key: 'buttonFill', fallback: buttonFill);
 
-		:hoverBrightness: j:getFloat(obj: obj, key: 'hoverBrightness', default: hoverBrightness);
-		:hoverTintShiftDeg: j:getFloat(obj: obj, key: 'hoverTintShiftDeg', default: hoverTintShiftDeg);
-		:hoverSaturationShift: j:getFloat(obj: obj, key: 'hoverSaturationShift', default: hoverSaturationShift);
-		:selectedBrightness: j:getFloat(obj: obj, key: 'selectedBrightness', default: selectedBrightness);
-		:selectedTintShiftDeg: j:getFloat(obj: obj, key: 'selectedTintShiftDeg', default: selectedTintShiftDeg);
-		:selectedSaturationShift: j:getFloat(obj: obj, key: 'selectedSaturationShift', default: selectedSaturationShift);
-		:focusBrightness: j:getFloat(obj: obj, key: 'focusBrightness', default: focusBrightness);
-		:focusTintShiftDeg: j:getFloat(obj: obj, key: 'focusTintShiftDeg', default: focusTintShiftDeg);
-		:focusSaturationShift: j:getFloat(obj: obj, key: 'focusSaturationShift', default: focusSaturationShift);
+		hoverBrightness: j:getFloat(obj: obj, key: 'hoverBrightness', default: hoverBrightness);
+		hoverTintShiftDeg: j:getFloat(obj: obj, key: 'hoverTintShiftDeg', default: hoverTintShiftDeg);
+		hoverSaturationShift: j:getFloat(obj: obj, key: 'hoverSaturationShift', default: hoverSaturationShift);
+		selectedBrightness: j:getFloat(obj: obj, key: 'selectedBrightness', default: selectedBrightness);
+		selectedTintShiftDeg: j:getFloat(obj: obj, key: 'selectedTintShiftDeg', default: selectedTintShiftDeg);
+		selectedSaturationShift: j:getFloat(obj: obj, key: 'selectedSaturationShift', default: selectedSaturationShift);
+		focusBrightness: j:getFloat(obj: obj, key: 'focusBrightness', default: focusBrightness);
+		focusTintShiftDeg: j:getFloat(obj: obj, key: 'focusTintShiftDeg', default: focusTintShiftDeg);
+		focusSaturationShift: j:getFloat(obj: obj, key: 'focusSaturationShift', default: focusSaturationShift);
 
-		:customPanelBorderColor: j:getInt(obj: obj, key: 'customPanelBorderColor', default: customPanelBorderColor);
-		:customDividerColor: j:getInt(obj: obj, key: 'customDividerColor', default: customDividerColor);
-		:customButtonBorderColor: j:getInt(obj: obj, key: 'customButtonBorderColor', default: customButtonBorderColor);
-		:borderStyle: j:getString(obj: obj, key: 'borderStyle', default: borderStyle);
-		:panelBorderStyle: :strokeStyleFromJson(j: j, obj: obj, key: 'panelBorderStyle', fallback: panelBorderStyle);
-		:panelBorderThicknessPt: j:getFloat(obj: obj, key: 'panelBorderThicknessPt', default: panelBorderThicknessPt);
-		:panelCornerRadiusPt: j:getFloat(obj: obj, key: 'panelCornerRadiusPt', default: panelCornerRadiusPt);
-		:panelShadowBlurPt: j:getFloat(obj: obj, key: 'panelShadowBlurPt', default: panelShadowBlurPt);
-		:panelShadowOffsetXPt: j:getFloat(obj: obj, key: 'panelShadowOffsetXPt', default: panelShadowOffsetXPt);
-		:panelShadowOffsetYPt: j:getFloat(obj: obj, key: 'panelShadowOffsetYPt', default: panelShadowOffsetYPt);
-		:panelInnerShadowBlurPt: j:getFloat(obj: obj, key: 'panelInnerShadowBlurPt', default: panelInnerShadowBlurPt);
-		:panelInnerShadowOffsetXPt: j:getFloat(obj: obj, key: 'panelInnerShadowOffsetXPt', default: panelInnerShadowOffsetXPt);
-		:panelInnerShadowOffsetYPt: j:getFloat(obj: obj, key: 'panelInnerShadowOffsetYPt', default: panelInnerShadowOffsetYPt);
-		:dividerStyle: :strokeStyleFromJson(j: j, obj: obj, key: 'dividerStyle', fallback: dividerStyle);
-		:dividerThicknessPt: j:getFloat(obj: obj, key: 'dividerThicknessPt', default: dividerThicknessPt);
-		:buttonBorderStyle: :strokeStyleFromJson(j: j, obj: obj, key: 'buttonBorderStyle', fallback: buttonBorderStyle);
-		:buttonBorderThicknessPt: j:getFloat(obj: obj, key: 'buttonBorderThicknessPt', default: buttonBorderThicknessPt);
-		:buttonCornerRadiusPt: j:getFloat(obj: obj, key: 'buttonCornerRadiusPt', default: buttonCornerRadiusPt);
-		:buttonShadowBlurPt: j:getFloat(obj: obj, key: 'buttonShadowBlurPt', default: buttonShadowBlurPt);
-		:buttonShadowOffsetXPt: j:getFloat(obj: obj, key: 'buttonShadowOffsetXPt', default: buttonShadowOffsetXPt);
-		:buttonShadowOffsetYPt: j:getFloat(obj: obj, key: 'buttonShadowOffsetYPt', default: buttonShadowOffsetYPt);
-		:layeredSurfaceShadow: j:getBool(obj: obj, key: 'layeredSurfaceShadow', default: layeredSurfaceShadow);
-		:layeredShadowBlurPt: j:getFloat(obj: obj, key: 'layeredShadowBlurPt', default: layeredShadowBlurPt);
-		:layeredShadowOffsetXPt: j:getFloat(obj: obj, key: 'layeredShadowOffsetXPt', default: layeredShadowOffsetXPt);
-		:layeredShadowOffsetYPt: j:getFloat(obj: obj, key: 'layeredShadowOffsetYPt', default: layeredShadowOffsetYPt);
-		:layeredShadowSpreadPt: j:getFloat(obj: obj, key: 'layeredShadowSpreadPt', default: layeredShadowSpreadPt);
-		:customLayeredShadowColor: j:getBool(obj: obj, key: 'customLayeredShadowColor', default: customLayeredShadowColor);
-		:layeredShadowColor: j:getInt(obj: obj, key: 'layeredShadowColor', default: layeredShadowColor);
-		:baseTextPt: j:getFloat(obj: obj, key: 'baseTextPt', default: baseTextPt);
-		:uiScaleFactor: j:getFloat(obj: obj, key: 'uiScaleFactor', default: uiScaleFactor);
-		:customMetrics: j:getBool(obj: obj, key: 'customMetrics', default: customMetrics);
+		customPanelBorderColor: j:getInt(obj: obj, key: 'customPanelBorderColor', default: customPanelBorderColor);
+		customDividerColor: j:getInt(obj: obj, key: 'customDividerColor', default: customDividerColor);
+		customButtonBorderColor: j:getInt(obj: obj, key: 'customButtonBorderColor', default: customButtonBorderColor);
+		borderStyle: j:getString(obj: obj, key: 'borderStyle', default: borderStyle);
+		panelBorderStyle: strokeStyleFromJson(j: j, obj: obj, key: 'panelBorderStyle', fallback: panelBorderStyle);
+		panelBorderThicknessPt: j:getFloat(obj: obj, key: 'panelBorderThicknessPt', default: panelBorderThicknessPt);
+		panelCornerRadiusPt: j:getFloat(obj: obj, key: 'panelCornerRadiusPt', default: panelCornerRadiusPt);
+		panelShadowBlurPt: j:getFloat(obj: obj, key: 'panelShadowBlurPt', default: panelShadowBlurPt);
+		panelShadowOffsetXPt: j:getFloat(obj: obj, key: 'panelShadowOffsetXPt', default: panelShadowOffsetXPt);
+		panelShadowOffsetYPt: j:getFloat(obj: obj, key: 'panelShadowOffsetYPt', default: panelShadowOffsetYPt);
+		panelInnerShadowBlurPt: j:getFloat(obj: obj, key: 'panelInnerShadowBlurPt', default: panelInnerShadowBlurPt);
+		panelInnerShadowOffsetXPt: j:getFloat(obj: obj, key: 'panelInnerShadowOffsetXPt', default: panelInnerShadowOffsetXPt);
+		panelInnerShadowOffsetYPt: j:getFloat(obj: obj, key: 'panelInnerShadowOffsetYPt', default: panelInnerShadowOffsetYPt);
+		dividerStyle: strokeStyleFromJson(j: j, obj: obj, key: 'dividerStyle', fallback: dividerStyle);
+		dividerThicknessPt: j:getFloat(obj: obj, key: 'dividerThicknessPt', default: dividerThicknessPt);
+		buttonBorderStyle: strokeStyleFromJson(j: j, obj: obj, key: 'buttonBorderStyle', fallback: buttonBorderStyle);
+		buttonBorderThicknessPt: j:getFloat(obj: obj, key: 'buttonBorderThicknessPt', default: buttonBorderThicknessPt);
+		buttonCornerRadiusPt: j:getFloat(obj: obj, key: 'buttonCornerRadiusPt', default: buttonCornerRadiusPt);
+		buttonShadowBlurPt: j:getFloat(obj: obj, key: 'buttonShadowBlurPt', default: buttonShadowBlurPt);
+		buttonShadowOffsetXPt: j:getFloat(obj: obj, key: 'buttonShadowOffsetXPt', default: buttonShadowOffsetXPt);
+		buttonShadowOffsetYPt: j:getFloat(obj: obj, key: 'buttonShadowOffsetYPt', default: buttonShadowOffsetYPt);
+		layeredSurfaceShadow: j:getBool(obj: obj, key: 'layeredSurfaceShadow', default: layeredSurfaceShadow);
+		layeredShadowBlurPt: j:getFloat(obj: obj, key: 'layeredShadowBlurPt', default: layeredShadowBlurPt);
+		layeredShadowOffsetXPt: j:getFloat(obj: obj, key: 'layeredShadowOffsetXPt', default: layeredShadowOffsetXPt);
+		layeredShadowOffsetYPt: j:getFloat(obj: obj, key: 'layeredShadowOffsetYPt', default: layeredShadowOffsetYPt);
+		layeredShadowSpreadPt: j:getFloat(obj: obj, key: 'layeredShadowSpreadPt', default: layeredShadowSpreadPt);
+		customLayeredShadowColor: j:getBool(obj: obj, key: 'customLayeredShadowColor', default: customLayeredShadowColor);
+		layeredShadowColor: j:getInt(obj: obj, key: 'layeredShadowColor', default: layeredShadowColor);
+		baseTextPt: j:getFloat(obj: obj, key: 'baseTextPt', default: baseTextPt);
+		uiScaleFactor: j:getFloat(obj: obj, key: 'uiScaleFactor', default: uiScaleFactor);
+		customMetrics: j:getBool(obj: obj, key: 'customMetrics', default: customMetrics);
 
-		:deriveTokens();
+		deriveTokens();
 		return true;
 	}
 }

@@ -19,6 +19,6 @@ Class is LintReport{
 
 	replace Function is init(String is rootDir: ''){
 		:rootDir: rootDir;
-		:fileResults: Array();
+		fileResults: Array();
 	}
 }

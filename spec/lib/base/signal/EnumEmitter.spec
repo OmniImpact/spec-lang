@@ -14,10 +14,10 @@ Class of Emitter is EnumEmitter of T{
 	## Initializes a new [EnumEmitter] instance with [initial], [replay].
 	replace Function is init(T is initial, Int is replay: 1){
 		initEmitter(replay: replay);
-		:enumValue: initial;
-		:replayBuffer: Array();
+		enumValue: initial;
+		replayBuffer: Array();
 		if({ replay != 0 }, {
-			:replayBuffer:add(item: initial);
+			replayBuffer:add(item: initial);
 		});
 	}
 
@@ -28,7 +28,7 @@ Class of Emitter is EnumEmitter of T{
 
 	## Emits a new enum [value].
 	Function is emit(T is value){
-		:enumValue: value;
+		enumValue: value;
 		if({ replayCount != 0 }, {
 			replayBuffer:add(item: value);
 			if({ replayCount > 0 && replayBuffer:length() > replayCount }, {

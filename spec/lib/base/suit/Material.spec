@@ -34,31 +34,31 @@ Class is Material{
 		:background: background;
 		:edge: edge;
 		:layer: layer;
-		:anchorSlot: [];
-		:texCache: Array();
-		:innerCache: Array();
-		:texCacheHits: 0;
-		:texCacheMisses: 0;
+		anchorSlot: [];
+		texCache: Array();
+		innerCache: Array();
+		texCacheHits: 0;
+		texCacheMisses: 0;
 	}
 
 	## Attaches [anchor] as this material's inheritance/blending anchor.
 	Function is setAnchor(Material is anchor){
-		:anchorSlot: [anchor];
+		anchorSlot: [anchor];
 	}
 
 	## Clears the anchor reference.
 	Function is clearAnchor(){
-		:anchorSlot: [];
+		anchorSlot: [];
 	}
 
 	## True when this material has a non-null anchor material.
 	Function of Boolean is hasAnchor(){
-		return :anchorSlot:length() > 0;
+		return anchorSlot:length() > 0;
 	}
 
 	## Returns the anchor [Material] (check [hasAnchor] first).
 	Function of Material is anchorMaterial(){
-		return :anchorSlot:get(index: 0, default: :);
+		return anchorSlot:get(index: 0, default: :);
 	}
 
 	local Function of Boolean is visitedContains(Array of Int is visited, Int is addr){
@@ -76,7 +76,7 @@ Class is Material{
 		local Material is cur: :;
 		while({ cur:background:inheritFill && cur:hasAnchor() }, {
 			local Int is addr: Mem:objToAddr(obj: cur);
-			if({ :visitedContains(visited: visited, addr: addr) }, {
+			if({ visitedContains(visited: visited, addr: addr) }, {
 				return cur:background;
 			});
 			visited:add(item: addr);
@@ -91,7 +91,7 @@ Class is Material{
 		local Material is cur: :;
 		while({ cur:edge:inheritFromAnchor && cur:hasAnchor() }, {
 			local Int is addr: Mem:objToAddr(obj: cur);
-			if({ :visitedContains(visited: visited, addr: addr) }, {
+			if({ visitedContains(visited: visited, addr: addr) }, {
 				return cur:edge;
 			});
 			visited:add(item: addr);
@@ -106,7 +106,7 @@ Class is Material{
 		local Material is cur: :;
 		while({ cur:layer:inheritFromAnchor && cur:hasAnchor() }, {
 			local Int is addr: Mem:objToAddr(obj: cur);
-			if({ :visitedContains(visited: visited, addr: addr) }, {
+			if({ visitedContains(visited: visited, addr: addr) }, {
 				return cur:layer;
 			});
 			visited:add(item: addr);
@@ -181,7 +181,7 @@ Class is Material{
 		while({ py < h }, {
 			local Int is pxIdx: 0;
 			while({ pxIdx < w }, {
-				local Float is d: :sdfRoundRect(px: (pxIdx as Float) + 0.5, py: (py as Float) + 0.5, hw: hw, hh: hh, r: r);
+				local Float is d: sdfRoundRect(px: (pxIdx as Float) + 0.5, py: (py as Float) + 0.5, hw: hw, hh: hh, r: r);
 				local Float is cov: 0.5 - d;
 				if({ cov < 1.0 }, {
 					local Int is off: (py * w + pxIdx) * 4;
@@ -253,7 +253,7 @@ Class is Material{
 						});
 					});
 					local Float is op: bg:opacity + (bg:endOpacity - bg:opacity) * t;
-					local Int is outPx: :blendPixel(dstPx: dp, srcPx: sp, factor: op * ((sa as Float) / 255.0), mode: bg:blendMode);
+					local Int is outPx: blendPixel(dstPx: dp, srcPx: sp, factor: op * ((sa as Float) / 255.0), mode: bg:blendMode);
 					Mem:storeI32(ptr: dstPtr, byteOffset: off, val: outPx);
 				});
 				pxIdx: pxIdx + 1;
@@ -261,7 +261,7 @@ Class is Material{
 			py: py + 1;
 		});
 
-		:applyRoundRectMask(canvas: targetCanvas, w: w, h: h, radiusPx: radiusPx);
+		applyRoundRectMask(canvas: targetCanvas, w: w, h: h, radiusPx: radiusPx);
 		srcBuf:dispose();
 	}
 
@@ -290,17 +290,17 @@ Class is Material{
 	## Releases all cached offscreen textures held by this material.
 	Function is dispose(){
 		local Int is i: 0;
-		while({ i < :texCache:length() }, {
-			:texCache:get(index: i):canvas:dispose();
+		while({ i < texCache:length() }, {
+			texCache:get(index: i):canvas:dispose();
 			i: i + 1;
 		});
-		:texCache:clear();
+		texCache:clear();
 		local Int is j: 0;
-		while({ j < :innerCache:length() }, {
-			:innerCache:get(index: j):canvas:dispose();
+		while({ j < innerCache:length() }, {
+			innerCache:get(index: j):canvas:dispose();
 			j: j + 1;
 		});
-		:innerCache:clear();
+		innerCache:clear();
 	}
 
 	local Function is renderCachedBackground(
@@ -315,11 +315,11 @@ Class is Material{
 			local SuitCanvas is tmpCanvas: SuitCanvas(width: w, height: h);
 			tmpCanvas:clear(color: 0);
 			if({ useBlend }, {
-				:renderBlendedWithAnchor(targetCanvas: tmpCanvas, w: w, h: h, radiusPx: radiusPx, fgFill: fgFill, bg: bg, anchorMat: :anchorMaterial());
+				renderBlendedWithAnchor(targetCanvas: tmpCanvas, w: w, h: h, radiusPx: radiusPx, fgFill: fgFill, bg: bg, anchorMat: anchorMaterial());
 			}, {
 				local DrawContext is offCtx: DrawContext(canvas: tmpCanvas);
 				offCtx:fillRoundRectStyled(x: 0, y: 0, w: w, h: h, radius: 0, fill: fgFill);
-				:applyRoundRectMask(canvas: tmpCanvas, w: w, h: h, radiusPx: radiusPx);
+				applyRoundRectMask(canvas: tmpCanvas, w: w, h: h, radiusPx: radiusPx);
 			});
 			ctx:blitArgb(dstX: x, dstY: y, srcAddr: tmpCanvas:pixelsAddr(), srcW: w, srcH: h);
 			tmpCanvas:dispose();
@@ -328,28 +328,28 @@ Class is Material{
 
 		local String is key: fgFill:cacheKey() . '|' . (radiusPx as String);
 		if({ useBlend }, {
-			local Material is anc: :anchorMaterial();
+			local Material is anc: anchorMaterial();
 			local Int is opI: (bg:opacity * 100.0) as Int;
 			local Int is eopI: (bg:endOpacity * 100.0) as Int;
 			local Int is angI: bg:angleDeg as Int;
 			key: key . '|' . anc:resolvedBackground():fill:cacheKey() . '|' . (bg:blendMode:ordinal() as String) . '|' . (bg:blendShape:ordinal() as String) . '|' . (opI as String) . '|' . (eopI as String) . '|' . (angI as String);
 		});
 
-		local MaterialTexEntry is entry: :findOrCreateCacheEntry(cache: :texCache, w: w, h: h);
+		local MaterialTexEntry is entry: findOrCreateCacheEntry(cache: texCache, w: w, h: h);
 		if({ entry:key == key }, {
-			:texCacheHits: :texCacheHits + 1;
+			texCacheHits: texCacheHits + 1;
 			ctx:blitArgb(dstX: x, dstY: y, srcAddr: entry:canvas:pixelsAddr(), srcW: w, srcH: h);
 			return;
 		});
 
-		:texCacheMisses: :texCacheMisses + 1;
+		texCacheMisses: texCacheMisses + 1;
 		entry:canvas:clear(color: 0);
 		local DrawContext is offCtx: DrawContext(canvas: entry:canvas);
 		if({ useBlend }, {
-			:renderBlendedWithAnchor(targetCanvas: entry:canvas, w: w, h: h, radiusPx: radiusPx, fgFill: fgFill, bg: bg, anchorMat: :anchorMaterial());
+			renderBlendedWithAnchor(targetCanvas: entry:canvas, w: w, h: h, radiusPx: radiusPx, fgFill: fgFill, bg: bg, anchorMat: anchorMaterial());
 		}, {
 			offCtx:fillRoundRectStyled(x: 0, y: 0, w: w, h: h, radius: 0, fill: fgFill);
-			:applyRoundRectMask(canvas: entry:canvas, w: w, h: h, radiusPx: radiusPx);
+			applyRoundRectMask(canvas: entry:canvas, w: w, h: h, radiusPx: radiusPx);
 		});
 		entry:key: key;
 		ctx:blitArgb(dstX: x, dstY: y, srcAddr: entry:canvas:pixelsAddr(), srcW: w, srcH: h);
@@ -374,16 +374,16 @@ Class is Material{
 		local Boolean is hasInnerGlow: ly:innerGlowBlurPt > 0.0 && ly:innerGlowColor:alpha() > 0;
 		if({ !hasInnerShadow && !hasInnerGlow }, { return; });
 
-		local Int is sBlur: :px(pt: ly:innerShadowBlurPt, scaleFactor: scaleFactor);
+		local Int is sBlur: px(pt: ly:innerShadowBlurPt, scaleFactor: scaleFactor);
 		if({ hasInnerShadow && sBlur < 1 }, { sBlur: 1; });
-		local Int is ox: :signedPx(pt: ly:innerShadowOffsetXPt, scaleFactor: scaleFactor);
-		local Int is oy: :signedPx(pt: ly:innerShadowOffsetYPt, scaleFactor: scaleFactor);
-		local Int is gBlur: :px(pt: ly:innerGlowBlurPt, scaleFactor: scaleFactor);
+		local Int is ox: signedPx(pt: ly:innerShadowOffsetXPt, scaleFactor: scaleFactor);
+		local Int is oy: signedPx(pt: ly:innerShadowOffsetYPt, scaleFactor: scaleFactor);
+		local Int is gBlur: px(pt: ly:innerGlowBlurPt, scaleFactor: scaleFactor);
 		if({ hasInnerGlow && gBlur < 1 }, { gBlur: 1; });
 
 		local String is innerKey: 'inner|' . (rPx as String) . '|' . (sBlur as String) . '|' . (ox as String) . '|' . (oy as String) . '|' . (ly:innerShadowColor:toArgb() as String) . '|' . (gBlur as String) . '|' . (ly:innerGlowColor:toArgb() as String);
 		local MaterialTexEntry is entry: if({ useCache }, {
-			:findOrCreateCacheEntry(cache: :innerCache, w: w, h: h)
+			findOrCreateCacheEntry(cache: innerCache, w: w, h: h)
 		}, {
 			MaterialTexEntry(width: w, height: h, key: '', canvas: SuitCanvas(width: w, height: h))
 		});
@@ -414,14 +414,14 @@ Class is Material{
 			local Int is pxIdx: 0;
 			while({ pxIdx < w }, {
 				local Float is pxf: (pxIdx as Float) + 0.5;
-				local Float is d: :sdfRoundRect(px: pxf, py: pyf, hw: hw, hh: hh, r: r);
+				local Float is d: sdfRoundRect(px: pxf, py: pyf, hw: hw, hh: hh, r: r);
 				if({ d <= 0.0 }, {
 					local Int is outA: 0;
 					local Int is outR: 0;
 					local Int is outG: 0;
 					local Int is outB: 0;
 					if({ hasInnerShadow }, {
-						local Float is ds: :sdfRoundRect(px: pxf - oxF, py: pyf - oyF, hw: hw, hh: hh, r: r);
+						local Float is ds: sdfRoundRect(px: pxf - oxF, py: pyf - oyF, hw: hw, hh: hh, r: r);
 						if({ ds > (0.0 - sBlurF) }, {
 							local Float is st: if({ ds >= 0.0 }, { 1.0 }, { (sBlurF + ds) / sBlurF });
 							st: st * st * (3.0 - 2.0 * st);
@@ -466,9 +466,9 @@ Class is Material{
 
 	## Renders only the outer drop shadow of this material for a rounded rectangle.
 	Function is renderShadow(DrawContext is ctx, Int is x, Int is y, Int is w, Int is h, Int is radiusPx: -1, Float is scaleFactor: 1.0){
-		local MaterialEdge is ed: :resolvedEdge();
-		local MaterialLayer is ly: :resolvedLayer();
-		local Int is rPx: if({ radiusPx >= 0 }, { radiusPx }, { :px(pt: ed:cornerRadiusPt, scaleFactor: scaleFactor) });
+		local MaterialEdge is ed: resolvedEdge();
+		local MaterialLayer is ly: resolvedLayer();
+		local Int is rPx: if({ radiusPx >= 0 }, { radiusPx }, { px(pt: ed:cornerRadiusPt, scaleFactor: scaleFactor) });
 		if({ ly:shadowBlurPt > 0.0 || ly:shadowGrowPt != 0.0 || ly:shadowOffsetXPt != 0.0 || ly:shadowOffsetYPt != 0.0 }, {
 			ctx:drawShadow(
 				x: x, y: y, w: w, h: h, radius: rPx,
@@ -483,10 +483,10 @@ Class is Material{
 
 	## Renders only the edge stroke of this material for a rounded rectangle.
 	Function is renderEdge(DrawContext is ctx, Int is x, Int is y, Int is w, Int is h, Int is radiusPx: -1, Float is scaleFactor: 1.0, EffectConfig is effect: EffectConfig()){
-		local MaterialEdge is ed: :resolvedEdge();
-		local Int is rPx: if({ radiusPx >= 0 }, { radiusPx }, { :px(pt: ed:cornerRadiusPt, scaleFactor: scaleFactor) });
+		local MaterialEdge is ed: resolvedEdge();
+		local Int is rPx: if({ radiusPx >= 0 }, { radiusPx }, { px(pt: ed:cornerRadiusPt, scaleFactor: scaleFactor) });
 		if({ ed:style != StrokeStyle:NONE && ed:thicknessPt > 0.0 }, {
-			local Int is thPx: :px(pt: ed:thicknessPt, scaleFactor: scaleFactor);
+			local Int is thPx: px(pt: ed:thicknessPt, scaleFactor: scaleFactor);
 			if({ thPx < 1 }, { thPx: 1; });
 			local Color is ec: effect:applyToColor(c: ed:color);
 			local Boolean is hasSec: ed:hasSecondaryColor && ed:secondaryColor:alpha() > 0;
@@ -552,10 +552,10 @@ Class is Material{
 		Boolean is useCache: true
 	){
 		if({ w <= 0 || h <= 0 }, { return; });
-		local MaterialBackground is bg: :resolvedBackground();
-		local MaterialEdge is ed: :resolvedEdge();
-		local MaterialLayer is ly: :resolvedLayer();
-		local Int is rPx: :px(pt: ed:cornerRadiusPt, scaleFactor: scaleFactor);
+		local MaterialBackground is bg: resolvedBackground();
+		local MaterialEdge is ed: resolvedEdge();
+		local MaterialLayer is ly: resolvedLayer();
+		local Int is rPx: px(pt: ed:cornerRadiusPt, scaleFactor: scaleFactor);
 
 		# 1. Layer effects (outer glow & drop shadow)
 		local Float is glowPt: ly:glowBlurPt + effect:glowBoostPt;
@@ -571,21 +571,21 @@ Class is Material{
 				);
 			});
 		});
-		:renderShadow(ctx: ctx, x: x, y: y, w: w, h: h, radiusPx: rPx, scaleFactor: scaleFactor);
+		renderShadow(ctx: ctx, x: x, y: y, w: w, h: h, radiusPx: rPx, scaleFactor: scaleFactor);
 
 		# 2. Background fill (cached for non-solid / pattern / fractal / anchor-blended fills)
-		local FillStyle is fgFill: if({ borderEffect }, { bg:fill }, { :applyEffectToFill(f: bg:fill, fx: effect) });
-		local Boolean is useBlend: bg:blendMode != MaterialBlendMode:NONE && :hasAnchor();
+		local FillStyle is fgFill: if({ borderEffect }, { bg:fill }, { applyEffectToFill(f: bg:fill, fx: effect) });
+		local Boolean is useBlend: bg:blendMode != MaterialBlendMode:NONE && hasAnchor();
 		if({ useBlend || !fgFill:isSolid() }, {
-			:renderCachedBackground(ctx: ctx, x: x, y: y, w: w, h: h, radiusPx: rPx, fgFill: fgFill, bg: bg, useBlend: useBlend, useCache: useCache);
+			renderCachedBackground(ctx: ctx, x: x, y: y, w: w, h: h, radiusPx: rPx, fgFill: fgFill, bg: bg, useBlend: useBlend, useCache: useCache);
 		}, {
 			ctx:fillRoundRectStyled(x: x, y: y, w: w, h: h, radius: rPx, fill: fgFill);
 		});
 
 		# 2b. Inner shadow & inner glow
-		:paintInnerEffects(ctx: ctx, x: x, y: y, w: w, h: h, rPx: rPx, ly: ly, scaleFactor: scaleFactor, useCache: useCache);
+		paintInnerEffects(ctx: ctx, x: x, y: y, w: w, h: h, rPx: rPx, ly: ly, scaleFactor: scaleFactor, useCache: useCache);
 
 		# 3. Edge stroke
-		:renderEdge(ctx: ctx, x: x, y: y, w: w, h: h, radiusPx: rPx, scaleFactor: scaleFactor, effect: effect);
+		renderEdge(ctx: ctx, x: x, y: y, w: w, h: h, radiusPx: rPx, scaleFactor: scaleFactor, effect: effect);
 	}
 }

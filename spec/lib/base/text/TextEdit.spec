@@ -72,7 +72,7 @@ Class is TextEdit{
 		while({ i < n }, {
 			local TextEdit is key: sorted:get(index: i);
 			local Int is j: i - 1;
-			while({ j >= 0 && :compare(a: sorted:get(index: j), b: key) > 0 }, {
+			while({ j >= 0 && compare(a: sorted:get(index: j), b: key) > 0 }, {
 				sorted:set(index: j + 1, item: sorted:get(index: j));
 				j--;
 			});
@@ -85,7 +85,7 @@ Class is TextEdit{
 		while({ k + 1 < n }, {
 			local TextEdit is cur: sorted:get(index: k);
 			local TextEdit is nxt: sorted:get(index: k + 1);
-			if({ :overlaps(a: cur, b: nxt) }, {
+			if({ overlaps(a: cur, b: nxt) }, {
 				return Result:Err(error: SpecError(
 					kind: 'edit-overlap',
 					description: "Overlapping text edits near line {{cur:startLine}} and line {{nxt:startLine}}."

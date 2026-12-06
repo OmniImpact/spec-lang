@@ -27,7 +27,7 @@ Class is CubeMesh{
 		iCursor: 0;
 
 		## Front (+Z) - Coral Red
-		:addFace(
+		addFace(
 			x0: -0.5, y0: -0.5, z0: 0.5,
 			x1: 0.5, y1: -0.5, z1: 0.5,
 			x2: 0.5, y2: 0.5, z2: 0.5,
@@ -35,7 +35,7 @@ Class is CubeMesh{
 			r: 0.95, g: 0.28, b: 0.28, baseIdx: 0
 		);
 		## Back (-Z) - Cyan
-		:addFace(
+		addFace(
 			x0: 0.5, y0: -0.5, z0: -0.5,
 			x1: -0.5, y1: -0.5, z1: -0.5,
 			x2: -0.5, y2: 0.5, z2: -0.5,
@@ -43,7 +43,7 @@ Class is CubeMesh{
 			r: 0.22, g: 0.85, b: 0.90, baseIdx: 4
 		);
 		## Left (-X) - Emerald Green
-		:addFace(
+		addFace(
 			x0: -0.5, y0: -0.5, z0: -0.5,
 			x1: -0.5, y1: -0.5, z1: 0.5,
 			x2: -0.5, y2: 0.5, z2: 0.5,
@@ -51,7 +51,7 @@ Class is CubeMesh{
 			r: 0.25, g: 0.88, b: 0.45, baseIdx: 8
 		);
 		## Right (+X) - Magenta
-		:addFace(
+		addFace(
 			x0: 0.5, y0: -0.5, z0: 0.5,
 			x1: 0.5, y1: -0.5, z1: -0.5,
 			x2: 0.5, y2: 0.5, z2: -0.5,
@@ -59,7 +59,7 @@ Class is CubeMesh{
 			r: 0.88, g: 0.28, b: 0.82, baseIdx: 12
 		);
 		## Top (+Y) - Gold Yellow
-		:addFace(
+		addFace(
 			x0: -0.5, y0: 0.5, z0: 0.5,
 			x1: 0.5, y1: 0.5, z1: 0.5,
 			x2: 0.5, y2: 0.5, z2: -0.5,
@@ -67,7 +67,7 @@ Class is CubeMesh{
 			r: 0.98, g: 0.82, b: 0.22, baseIdx: 16
 		);
 		## Bottom (-Y) - Cobalt Blue
-		:addFace(
+		addFace(
 			x0: -0.5, y0: -0.5, z0: -0.5,
 			x1: 0.5, y1: -0.5, z1: -0.5,
 			x2: 0.5, y2: -0.5, z2: 0.5,
@@ -102,14 +102,14 @@ Class is CubeMesh{
 		Float is r, Float is g, Float is b,
 		Int is baseIdx
 	){
-		:pushVertex(x: x0, y: y0, z: z0, r: r, g: g, b: b);
-		:pushVertex(x: x1, y: y1, z: z1, r: r, g: g, b: b);
-		:pushVertex(x: x2, y: y2, z: z2, r: r, g: g, b: b);
-		:pushVertex(x: x3, y: y3, z: z3, r: r, g: g, b: b);
+		pushVertex(x: x0, y: y0, z: z0, r: r, g: g, b: b);
+		pushVertex(x: x1, y: y1, z: z1, r: r, g: g, b: b);
+		pushVertex(x: x2, y: y2, z: z2, r: r, g: g, b: b);
+		pushVertex(x: x3, y: y3, z: z3, r: r, g: g, b: b);
 		if({ inward }, {
-			:pushTriPair(a: baseIdx, b: baseIdx + 2, c: baseIdx + 1, d: baseIdx, e: baseIdx + 3, f: baseIdx + 2);
+			pushTriPair(a: baseIdx, b: baseIdx + 2, c: baseIdx + 1, d: baseIdx, e: baseIdx + 3, f: baseIdx + 2);
 		}, {
-			:pushTriPair(a: baseIdx, b: baseIdx + 1, c: baseIdx + 2, d: baseIdx, e: baseIdx + 2, f: baseIdx + 3);
+			pushTriPair(a: baseIdx, b: baseIdx + 1, c: baseIdx + 2, d: baseIdx, e: baseIdx + 2, f: baseIdx + 3);
 		});
 	}
 
@@ -138,6 +138,6 @@ Class is CubeMesh{
 
 	## Destroys native/backing storage owned by this instance.
 	Function is destroy(){
-		:dispose();
+		dispose();
 	}
 }

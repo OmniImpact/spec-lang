@@ -57,17 +57,17 @@ Class of FillStyle, FillStyleBase is SolidFill{
 
 	## Computes/returns apply effects (`Color`) from [c].
 	replace Function of Color is applyEffects(Color is c){
-		return :applyColorEffects(c: c, effTintDeg: tintShiftDeg, effSat: saturationShift, effBri: brightness);
+		return applyColorEffects(c: c, effTintDeg: tintShiftDeg, effSat: saturationShift, effBri: brightness);
 	}
 
 	## Computes/returns sample at (`Color`) from [u], [v].
 	replace Function of Color is sampleAt(Float is u, Float is v){
-		return :applyEffects(c: colorA);
+		return applyEffects(c: colorA);
 	}
 
 	## Computes/returns sample at px (`Color`) from [lx], [ly], [w], [h].
 	replace Function of Color is sampleAtPx(Int is lx, Int is ly, Int is w, Int is h){
-		return :applyEffects(c: colorA);
+		return applyEffects(c: colorA);
 	}
 
 	## Computes/returns with effects (`FillStyle`) from [brightness], [tintShiftDeg], [saturationShift].
@@ -82,9 +82,9 @@ Class of FillStyle, FillStyleBase is SolidFill{
 
 	## Computes/returns to json map (`Map of String to Any`).
 	replace Function of Map of String to Any is toJsonMap(){
-		local Map of String to Any is m: Map:init();
+		local Map of String to Any is m: Map();
 		m:set(key: 'mode', value: 'solid');
-		m:set(key: 'colorA', value: :colorToJsonMap(c: colorA));
+		m:set(key: 'colorA', value: colorToJsonMap(c: colorA));
 		m:set(key: 'brightness', value: JsonNumber(rawText: brightness as String, isFloating: true));
 		m:set(key: 'tintShiftDeg', value: JsonNumber(rawText: tintShiftDeg as String, isFloating: true));
 		m:set(key: 'saturationShift', value: JsonNumber(rawText: saturationShift as String, isFloating: true));
@@ -99,7 +99,7 @@ Class of FillStyle, FillStyleBase is SolidFill{
 		Int is cX0, Int is cY0, Int is cX1, Int is cY1,
 		Int is r
 	){
-		local Color is c: :applyEffects(c: colorA);
+		local Color is c: applyEffects(c: colorA);
 		local Int is cr: c:red();
 		local Int is cg: c:green();
 		local Int is cb: c:blue();
@@ -115,12 +115,12 @@ Class of FillStyle, FillStyleBase is SolidFill{
 			while({ px < cX1 }, {
 				local Float is cov: 1.0;
 				if({ r > 0 }, {
-					local Float is sd: :roundBoxSd(px: (px as Float) + 0.5, py: (py as Float) + 0.5, cx: cx, cy: cy, halfW: halfW, halfH: halfH, r: rf);
+					local Float is sd: roundBoxSd(px: (px as Float) + 0.5, py: (py as Float) + 0.5, cx: cx, cy: cy, halfW: halfW, halfH: halfH, r: rf);
 					cov: Math:clamp01(val: 0.5 - sd);
 				});
 				if({ cov > 0.0 }, {
 					local Int is ab: (((ca as Float) * cov) + 0.5) as Int;
-					:blendDirect(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: cr, srcG: cg, srcB: cb, srcA: ab);
+					blendDirect(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: cr, srcG: cg, srcB: cb, srcA: ab);
 				});
 				px: px + 1;
 			});

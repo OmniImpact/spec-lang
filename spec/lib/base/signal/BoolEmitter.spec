@@ -15,10 +15,10 @@ Class of Emitter is BoolEmitter{
 	## Initializes a new [BoolEmitter] instance with [initial], [replay].
 	replace Function is init(Boolean is initial: false, Int is replay: 1){
 		initEmitter(replay: replay);
-		:boolValue: initial;
-		:replayBuffer: Array();
+		boolValue: initial;
+		replayBuffer: Array();
 		if({ replay != 0 }, {
-			:replayBuffer:add(item: initial);
+			replayBuffer:add(item: initial);
 		});
 	}
 
@@ -29,7 +29,7 @@ Class of Emitter is BoolEmitter{
 
 	## Emits a new boolean [value].
 	Function is emit(Boolean is value){
-		:boolValue: value;
+		boolValue: value;
 		if({ replayCount != 0 }, {
 			replayBuffer:add(item: value);
 			if({ replayCount > 0 && replayBuffer:length() > replayCount }, {

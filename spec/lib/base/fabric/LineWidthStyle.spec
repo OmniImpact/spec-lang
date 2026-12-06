@@ -11,10 +11,10 @@ Class is LineWidthStyle{
 	replace Function is init(Float is widthPt: -1.0){
 		if({ widthPt >= 0.0 }, {
 			:widthPt: widthPt;
-			:hasWidth: true;
+			hasWidth: true;
 		}, {
 			:widthPt: 0.7;
-			:hasWidth: false;
+			hasWidth: false;
 		});
 	}
 

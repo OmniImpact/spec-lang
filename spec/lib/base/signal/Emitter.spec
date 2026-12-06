@@ -13,8 +13,8 @@ Class is Emitter{
 
 	## Executes init emitter with [replay].
 	Function is initEmitter(Int is replay: 1){
-		:replayCount: replay;
-		:collectors: Array();
+		replayCount: replay;
+		collectors: Array();
 	}
 
 	## Initializes a new [Emitter] instance with [replay].

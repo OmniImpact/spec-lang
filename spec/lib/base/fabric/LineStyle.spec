@@ -27,24 +27,24 @@ Class is LineStyle{
 	){
 		if({ widthPt >= 0.0 }, {
 			:widthPt: widthPt;
-			:hasWidth: true;
+			hasWidth: true;
 		}, {
 			:widthPt: 0.7;
-			:hasWidth: false;
+			hasWidth: false;
 		});
 		if({ color:alpha() > 0 }, {
-			:lineColor: color;
-			:hasColor: true;
+			lineColor: color;
+			hasColor: true;
 		}, {
-			:lineColor: Color(r: 120, g: 130, b: 150);
-			:hasColor: false;
+			lineColor: Color(r: 120, g: 130, b: 150);
+			hasColor: false;
 		});
 		if({ secondaryColor:alpha() > 0 }, {
 			:secondaryColor: secondaryColor;
-			:hasSecondaryColor: true;
+			hasSecondaryColor: true;
 		}, {
 			:secondaryColor: Color(r: 0, g: 0, b: 0, a: 0);
-			:hasSecondaryColor: false;
+			hasSecondaryColor: false;
 		});
 		:style: style;
 		:hasStyle: hasStyle || style != StrokeStyle:SINGLE;
@@ -52,26 +52,26 @@ Class is LineStyle{
 
 	## Returns width pt.
 	Function of Float is getWidthPt(){
-		return :widthPt;
+		return widthPt;
 	}
 	## Returns `true` when is width set.
 	Function of Boolean is isWidthSet(){
-		return :hasWidth;
+		return hasWidth;
 	}
 	## Returns line color.
 	Function of Color is getLineColor(){
-		return :lineColor;
+		return lineColor;
 	}
 	## Returns `true` when is color set.
 	Function of Boolean is isColorSet(){
-		return :hasColor;
+		return hasColor;
 	}
 	## Returns secondary color.
 	Function of Color is getSecondaryColor(){
-		return :secondaryColor;
+		return secondaryColor;
 	}
 	## Returns `true` when is secondary color set.
 	Function of Boolean is isSecondaryColorSet(){
-		return :hasSecondaryColor;
+		return hasSecondaryColor;
 	}
 }

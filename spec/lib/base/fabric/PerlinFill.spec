@@ -81,7 +81,7 @@ Class of FillStyle, FillStyleBase is PerlinFill{
 
 	## Computes/returns apply effects (`Color`) from [c].
 	replace Function of Color is applyEffects(Color is c){
-		return :applyColorEffects(c: c, effTintDeg: tintShiftDeg, effSat: saturationShift, effBri: brightness);
+		return applyColorEffects(c: c, effTintDeg: tintShiftDeg, effSat: saturationShift, effBri: brightness);
 	}
 
 	## Maps normalized scale control [norm] in [0, 1] to Perlin cell size in pixels (8..256).
@@ -92,7 +92,7 @@ Class of FillStyle, FillStyleBase is PerlinFill{
 
 	## Dot product of hashed 8-direction gradient at ([gx], [gy]) with offset ([dx], [dy]).
 	local Function of Float is gradDot(Int is gx, Int is gy, Float is dx, Float is dy){
-		local Int is h: ((gx * 374761393 + gy * 668265263 + :seed * 1442695041) ^ 1274126177) & 2147483647;
+		local Int is h: ((gx * 374761393 + gy * 668265263 + seed * 1442695041) ^ 1274126177) & 2147483647;
 		h: ((h ^ (h >> 13)) * 1274126177) & 2147483647;
 		local Int is g: (h ^ (h >> 16)) & 7;
 		if({ g == 0 }, { return dx + dy; });
@@ -115,10 +115,10 @@ Class of FillStyle, FillStyleBase is PerlinFill{
 		local Float is u: fx * fx * fx * (fx * (fx * 6.0 - 15.0) + 10.0);
 		local Float is v: fy * fy * fy * (fy * (fy * 6.0 - 15.0) + 10.0);
 
-		local Float is n00: :gradDot(gx: ix, gy: iy, dx: fx, dy: fy);
-		local Float is n10: :gradDot(gx: ix + 1, gy: iy, dx: fx - 1.0, dy: fy);
-		local Float is n01: :gradDot(gx: ix, gy: iy + 1, dx: fx, dy: fy - 1.0);
-		local Float is n11: :gradDot(gx: ix + 1, gy: iy + 1, dx: fx - 1.0, dy: fy - 1.0);
+		local Float is n00: gradDot(gx: ix, gy: iy, dx: fx, dy: fy);
+		local Float is n10: gradDot(gx: ix + 1, gy: iy, dx: fx - 1.0, dy: fy);
+		local Float is n01: gradDot(gx: ix, gy: iy + 1, dx: fx, dy: fy - 1.0);
+		local Float is n11: gradDot(gx: ix + 1, gy: iy + 1, dx: fx - 1.0, dy: fy - 1.0);
 
 		local Float is nx0: n00 + (n10 - n00) * u;
 		local Float is nx1: n01 + (n11 - n01) * u;
@@ -132,8 +132,8 @@ Class of FillStyle, FillStyleBase is PerlinFill{
 		local Float is freq: 1.0;
 		local Float is totalW: 0.0;
 		local Int is oct: 0;
-		while({ oct < :octaves }, {
-			sum: sum + :singlePerlinAt(x: x * freq + (oct as Float) * 19.7, y: y * freq + (oct as Float) * 37.3) * amp;
+		while({ oct < octaves }, {
+			sum: sum + singlePerlinAt(x: x * freq + (oct as Float) * 19.7, y: y * freq + (oct as Float) * 37.3) * amp;
 			totalW: totalW + amp;
 			amp: amp * 0.5;
 			freq: freq * 2.03;
@@ -156,18 +156,18 @@ Class of FillStyle, FillStyleBase is PerlinFill{
 			local Float is span: if({ hi - lo < 0.001 }, { 0.001 }, { hi - lo });
 			t: 1.0 - Color:clamp01(v: (dist - lo) / span);
 		}); });
-		return :quantizeSmooth(t: t, smooth: smoothness);
+		return quantizeSmooth(t: t, smooth: smoothness);
 	}
 
 	## Computes/returns sample at (`Color`) from [u], [v].
 	replace Function of Color is sampleAt(Float is u, Float is v){
-		return :sampleAtPx(lx: (Color:clamp01(v: u) * 256.0) as Int, ly: (Color:clamp01(v: v) * 256.0) as Int, w: 256, h: 256);
+		return sampleAtPx(lx: (Color:clamp01(v: u) * 256.0) as Int, ly: (Color:clamp01(v: v) * 256.0) as Int, w: 256, h: 256);
 	}
 
 	## Computes/returns sample at px (`Color`) from [lx], [ly], [w], [h].
 	replace Function of Color is sampleAtPx(Int is lx, Int is ly, Int is w, Int is h){
-		local Int is gw: :scalePx(norm: scaleX);
-		local Int is gh: :scalePx(norm: scaleY);
+		local Int is gw: scalePx(norm: scaleX);
+		local Int is gh: scalePx(norm: scaleY);
 		local Float is lxf: lx as Float;
 		local Float is lyf: ly as Float;
 		local Float is rx: lxf;
@@ -179,8 +179,8 @@ Class of FillStyle, FillStyleBase is PerlinFill{
 			rx: lxf * ca - lyf * sa;
 			ry: lxf * sa + lyf * ca;
 		});
-		local Float is t: :perlinAt(x: rx / (gw as Float), y: ry / (gh as Float));
-		return :applyEffects(c: colorA:mix(other: colorB, t: t));
+		local Float is t: perlinAt(x: rx / (gw as Float), y: ry / (gh as Float));
+		return applyEffects(c: colorA:mix(other: colorB, t: t));
 	}
 
 	## Computes/returns with effects (`FillStyle`) from [brightness], [tintShiftDeg], [saturationShift].
@@ -203,10 +203,10 @@ Class of FillStyle, FillStyleBase is PerlinFill{
 
 	## Computes/returns to json map (`Map of String to Any`).
 	replace Function of Map of String to Any is toJsonMap(){
-		local Map of String to Any is m: Map:init();
+		local Map of String to Any is m: Map();
 		m:set(key: 'mode', value: 'perlin');
-		m:set(key: 'colorA', value: :colorToJsonMap(c: colorA));
-		m:set(key: 'colorB', value: :colorToJsonMap(c: colorB));
+		m:set(key: 'colorA', value: colorToJsonMap(c: colorA));
+		m:set(key: 'colorB', value: colorToJsonMap(c: colorB));
 		m:set(key: 'scaleX', value: JsonNumber(rawText: scaleX as String, isFloating: true));
 		m:set(key: 'scaleY', value: JsonNumber(rawText: scaleY as String, isFloating: true));
 		m:set(key: 'angleDeg', value: JsonNumber(rawText: angleDeg as String, isFloating: true));
@@ -233,8 +233,8 @@ Class of FillStyle, FillStyleBase is PerlinFill{
 		local Float is cx: (x as Float) + halfW;
 		local Float is cy: (y as Float) + halfH;
 		local Float is rf: r as Float;
-		local Int is gw: :scalePx(norm: scaleX);
-		local Int is gh: :scalePx(norm: scaleY);
+		local Int is gw: scalePx(norm: scaleX);
+		local Int is gh: scalePx(norm: scaleY);
 		local Float is invGw: 1.0 / (gw as Float);
 		local Float is invGh: 1.0 / (gh as Float);
 		local Float is rad: (angleDeg * pi()) / 180.0;
@@ -256,20 +256,20 @@ Class of FillStyle, FillStyleBase is PerlinFill{
 			while({ px < cX1 }, {
 				local Float is cov: 1.0;
 				if({ r > 0 }, {
-					local Float is sd: :roundBoxSd(px: (px as Float) + 0.5, py: (py as Float) + 0.5, cx: cx, cy: cy, halfW: halfW, halfH: halfH, r: rf);
+					local Float is sd: roundBoxSd(px: (px as Float) + 0.5, py: (py as Float) + 0.5, cx: cx, cy: cy, halfW: halfW, halfH: halfH, r: rf);
 					cov: Math:clamp01(val: 0.5 - sd);
 				});
 				if({ cov > 0.0 }, {
 					local Float is lxf: (px - x) as Float;
 					local Float is rx: if({ angleDeg == 0.0 }, { lxf }, { lxf * ux + lyf * uy });
 					local Float is ry: if({ angleDeg == 0.0 }, { lyf }, { (0.0 - lxf) * uy + lyf * ux });
-					local Float is t: :perlinAt(x: rx * invGw, y: ry * invGh);
+					local Float is t: perlinAt(x: rx * invGw, y: ry * invGh);
 					if({ fastFx }, {
-						:blendFastFxPixel(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, aR: aR, aG: aG, aB: aB, aA: aA, bR: bR, bG: bG, bB: bB, bA: bA, bri: brightness, t: t, cov: cov);
+						blendFastFxPixel(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, aR: aR, aG: aG, aB: aB, aA: aA, bR: bR, bG: bG, bB: bB, bA: bA, bri: brightness, t: t, cov: cov);
 					}, {
-						local Color is c: :applyEffects(c: colorA:mix(other: colorB, t: t));
+						local Color is c: applyEffects(c: colorA:mix(other: colorB, t: t));
 						local Int is ab: (((c:alpha() as Float) * cov) + 0.5) as Int;
-						:blendDirect(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: c:red(), srcG: c:green(), srcB: c:blue(), srcA: ab);
+						blendDirect(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: c:red(), srcG: c:green(), srcB: c:blue(), srcA: ab);
 					});
 				});
 				px: px + 1;

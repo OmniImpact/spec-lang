@@ -25,18 +25,18 @@ Class of Node is Flow{
 		:crossGapPt: crossGapPt;
 		local Int is i: 0;
 		while({ i < children:length() }, {
-			:addChild(child: children:get(index: i));
+			addChild(child: children:get(index: i));
 			i: i + 1;
 		});
 	}
 
 	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
-		local Boolean is horiz: :axis == Axis:HORIZONTAL;
-		local Int is count: :children:length();
+		local Boolean is horiz: axis == Axis:HORIZONTAL;
+		local Int is count: children:length();
 		if({ count == 0 }, { return Size(width: c:clampW(w: 0), height: c:clampH(h: 0)); });
-		local Int is mg: :px(pt: :mainGapPt);
-		local Int is cg: :px(pt: :crossGapPt);
+		local Int is mg: px(pt: mainGapPt);
+		local Int is cg: px(pt: crossGapPt);
 		local Boolean is bounded: if({ horiz }, { c:isBoundedW() }, { c:isBoundedH() });
 		local Int is limitMain: if({ bounded }, { if({ horiz }, { c:maxW }, { c:maxH }) }, { Constraints:UNBOUNDED });
 		local Constraints is loose: Constraints(minW: 0, maxW: c:maxW, minH: 0, maxH: c:maxH);
@@ -48,7 +48,7 @@ Class of Node is Flow{
 		local Int is lineCount: 0;
 		local Int is i: 0;
 		while({ i < count }, {
-			local Size is sz: :children:get(index: i):measure(c: loose);
+			local Size is sz: children:get(index: i):measure(c: loose);
 			local Int is cm: if({ horiz }, { sz:width }, { sz:height });
 			local Int is cc: if({ horiz }, { sz:height }, { sz:width });
 			local Int is need: if({ lineCount > 0 }, { curMain + mg + cm }, { cm });
@@ -76,11 +76,11 @@ Class of Node is Flow{
 
 	## Arranges this node and its children inside [bounds].
 	replace Function is onArrange(Rect is bounds){
-		local Boolean is horiz: :axis == Axis:HORIZONTAL;
-		local Int is count: :children:length();
+		local Boolean is horiz: axis == Axis:HORIZONTAL;
+		local Int is count: children:length();
 		if({ count == 0 }, { return; });
-		local Int is mg: :px(pt: :mainGapPt);
-		local Int is cg: :px(pt: :crossGapPt);
+		local Int is mg: px(pt: mainGapPt);
+		local Int is cg: px(pt: crossGapPt);
 		local Int is limitMain: if({ horiz }, { bounds:width }, { bounds:height });
 
 		local Int is curMain: 0;
@@ -89,7 +89,7 @@ Class of Node is Flow{
 		local Int is lineCount: 0;
 		local Int is i: 0;
 		while({ i < count }, {
-			local Node is ch: :children:get(index: i);
+			local Node is ch: children:get(index: i);
 			local Int is cm: if({ horiz }, { ch:desiredSize:width }, { ch:desiredSize:height });
 			local Int is cc: if({ horiz }, { ch:desiredSize:height }, { ch:desiredSize:width });
 			local Int is nextMain: if({ lineCount > 0 }, { curMain + mg + cm }, { cm });

@@ -17,12 +17,12 @@ Class is TreeNode of T{
 	## Initializes a new [TreeNode] instance with [value].
 	replace Function is init(T is value){
 		:value: value;
-		:children: Array();
-		:parentAddr: 0;
+		children: Array();
+		parentAddr: 0;
 	}
 
 	## Returns value.
-	Function of T is getValue(){ :value }
+	Function of T is getValue(){ value }
 
 	## Sets value using [value].
 	Function is setValue(T is value){
@@ -30,38 +30,38 @@ Class is TreeNode of T{
 	}
 
 	## Computes/returns child count (`Int`).
-	Function of Int is childCount(){ :children:length() }
+	Function of Int is childCount(){ children:length() }
 
 	## Returns `true` when is leaf.
-	Function of Boolean is isLeaf(){ :children:length() == 0 }
+	Function of Boolean is isLeaf(){ children:length() == 0 }
 
 	## Returns `true` when is root.
-	Function of Boolean is isRoot(){ :parentAddr == 0 }
+	Function of Boolean is isRoot(){ parentAddr == 0 }
 
 	## Returns `true` when has parent.
-	Function of Boolean is hasParent(){ :parentAddr != 0 }
+	Function of Boolean is hasParent(){ parentAddr != 0 }
 
 	## Computes/returns parent address (`Int`).
-	Function of Int is parentAddress(){ :parentAddr }
+	Function of Int is parentAddress(){ parentAddr }
 
 	## Executes clear parent.
 	Function is clearParent(){
-		:parentAddr: 0;
+		parentAddr: 0;
 	}
 
 	## Sets parent address using [addr].
 	Function is setParentAddress(Int is addr){
-		:parentAddr: addr;
+		parentAddr: addr;
 	}
 
 	## Computes/returns child at (`TreeNode of T`) from [index], [default].
 	Function of TreeNode of T is childAt(Int is index, TreeNode of T is default){
-		return :children:get(index: index, default: default);
+		return children:get(index: index, default: default);
 	}
 
 	## Returns children.
 	Function of Array of TreeNode of T is getChildren(){
-		return :children;
+		return children;
 	}
 
 	local Function of Boolean is wouldCycle(TreeNode of T is candidate){
@@ -70,7 +70,7 @@ Class is TreeNode of T{
 		local Int is selfAddr: Mem:objToAddr(obj: :);
 		if({ candAddr == selfAddr }, { return true; });
 		local Map of Int to Boolean is visited: Map();
-		local Int is curAddr: :parentAddr;
+		local Int is curAddr: parentAddr;
 		while({ curAddr != 0 }, {
 			if({ curAddr == candAddr }, { return true; });
 			if({ visited:get(key: curAddr, default: false) }, { return true; });
@@ -84,7 +84,7 @@ Class is TreeNode of T{
 	## Attaches [child] to this node if doing so does not introduce a cycle.
 	## Detaches [child] from its previous parent if already attached elsewhere.
 	Function of Boolean is addChild(TreeNode of T is child){
-		if({ :wouldCycle(candidate: child) }, { return false; });
+		if({ wouldCycle(candidate: child) }, { return false; });
 		local Int is prevParentAddr: child:parentAddress();
 		local Int is selfAddr: Mem:objToAddr(obj: :);
 		if({ prevParentAddr == selfAddr }, { return false; });
@@ -93,7 +93,7 @@ Class is TreeNode of T{
 			prevParent:removeChild(child: child);
 		});
 		child:setParentAddress(addr: selfAddr);
-		:children:add(item: child);
+		children:add(item: child);
 		return true;
 	}
 
@@ -101,11 +101,11 @@ Class is TreeNode of T{
 	Function of Boolean is removeChild(TreeNode of T is child){
 		local Int is targetAddr: Mem:objToAddr(obj: child);
 		local Int is i: 0;
-		while({ i < :children:length() }, {
-			local TreeNode of T is cur: :children:get(index: i, default: child);
+		while({ i < children:length() }, {
+			local TreeNode of T is cur: children:get(index: i, default: child);
 			if({ Mem:objToAddr(obj: cur) == targetAddr }, {
 				cur:clearParent();
-				:children:removeAt(index: i, default: child);
+				children:removeAt(index: i, default: child);
 				return true;
 			});
 			i: i + 1;
@@ -115,10 +115,10 @@ Class is TreeNode of T{
 
 	## Removes the child at [index]; returns `true` if [index] was valid.
 	Function of Boolean is removeChildAt(Int is index){
-		if({ index < 0 || index >= :children:length() }, { return false; });
-		local TreeNode of T is cur: :children:get(index: index, default: :);
+		if({ index < 0 || index >= children:length() }, { return false; });
+		local TreeNode of T is cur: children:get(index: index, default: :);
 		cur:clearParent();
-		:children:removeAt(index: index, default: :);
+		children:removeAt(index: index, default: :);
 		return true;
 	}
 }

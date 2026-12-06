@@ -195,7 +195,7 @@ Class is Window{
 	## Sets title using [title].
 	Function is setTitle(String is title){
 		if({ handle <= 0 }, { return; });
-		base:sysinternal:Window:pal_window_set_title(handle: handle, title_cstr: :cstrAddr(s: title));
+		base:sysinternal:Window:pal_window_set_title(handle: handle, title_cstr: cstrAddr(s: title));
 	}
 
 	## Computes/returns next char (`Int`).
@@ -225,7 +225,7 @@ Class is Window{
 	## Sets app id using [appId].
 	Function is setAppId(String is appId){
 		if({ handle <= 0 }, { return; });
-		base:sysinternal:Window:pal_window_set_app_id(handle: handle, app_id_cstr: :cstrAddr(s: appId));
+		base:sysinternal:Window:pal_window_set_app_id(handle: handle, app_id_cstr: cstrAddr(s: appId));
 	}
 
 	## Sets icon using [pixelsAddr], [width], [height].
@@ -237,7 +237,7 @@ Class is Window{
 	## Sets clipboard using [text].
 	Function is setClipboard(String is text){
 		if({ handle <= 0 }, { return; });
-		base:sysinternal:Window:pal_window_set_clipboard(handle: handle, text_cstr: :cstrAddr(s: text));
+		base:sysinternal:Window:pal_window_set_clipboard(handle: handle, text_cstr: cstrAddr(s: text));
 	}
 
 	## Returns clipboard.
@@ -302,12 +302,12 @@ Class is Window{
 
 	## Performs menu begin ([appTitle]), returning `true` on success.
 	Function of Boolean is menuBegin(String is appTitle: ''){
-		return base:sysinternal:Window:pal_window_menu_begin(app_title_cstr: :cstrAddr(s: appTitle)) != 0;
+		return base:sysinternal:Window:pal_window_menu_begin(app_title_cstr: cstrAddr(s: appTitle)) != 0;
 	}
 
 	## Computes/returns menu add menu (`Int`) from [title].
 	Function of Int is menuAddMenu(String is title){
-		return base:sysinternal:Window:pal_window_menu_add_menu(title_cstr: :cstrAddr(s: title));
+		return base:sysinternal:Window:pal_window_menu_add_menu(title_cstr: cstrAddr(s: title));
 	}
 
 	## Computes/returns menu add item (`Int`) from [parentMenuHandle], [itemUid], [label], [kind], ....

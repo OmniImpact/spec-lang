@@ -25,8 +25,8 @@ Class is Highlighter{
 	Function is destroy(){
 		if({ advTmpPtr != 0 }, {
 			Mem:free(ptr: advTmpPtr);
-			:advTmpPtr: 0;
-			:advTmpCap: 0;
+			advTmpPtr: 0;
+			advTmpCap: 0;
 		});
 	}
 
@@ -70,7 +70,7 @@ Class is Highlighter{
 
 	## Returns `true` when is ident char ([b]).
 	Function of Boolean is isIdentChar(Int is b){
-		return :isAlpha(b: b) || :isDigit(b: b);
+		return isAlpha(b: b) || isDigit(b: b);
 	}
 
 	## Computes/returns draw span (`Int`) from [ctx], [curX], [y], [seg], ....
@@ -92,11 +92,11 @@ Class is Highlighter{
 				local Int is nextCap: if({ advTmpCap > 0 }, { advTmpCap * 2 }, { 256 });
 				while({ nextCap < needBytes }, { nextCap: nextCap * 2; });
 				if({ advTmpPtr != 0 }, {
-					:advTmpPtr: Mem:realloc(ptr: advTmpPtr, bytes: nextCap);
+					advTmpPtr: Mem:realloc(ptr: advTmpPtr, bytes: nextCap);
 				}, {
-					:advTmpPtr: Mem:alloc(bytes: nextCap);
+					advTmpPtr: Mem:alloc(bytes: nextCap);
 				});
-				:advTmpCap: nextCap;
+				advTmpCap: nextCap;
 			});
 			ctx:measurePrefixAdvances(text: seg, pixelHeight: fpx, bold: bold, italic: italic, mono: monoMode, outAdvI32Ptr: advTmpPtr, scratchPtr: advScratchPtr);
 			local Int is si: 1;
@@ -106,7 +106,7 @@ Class is Highlighter{
 				si: si + 1;
 			});
 			local Int is endX: curX + Mem:loadI32(ptr: advTmpPtr, byteOffset: slen * 4);
-			:measureColPos: measureColPos + slen;
+			measureColPos: measureColPos + slen;
 			return endX;
 		});
 		if({ measureOnly }, {
@@ -116,13 +116,13 @@ Class is Highlighter{
 			if({ remaining < segLen }, {
 				local String is part: seg:substring(start: 0, end: remaining);
 				local Int is partW: ctx:measureTextWidth(text: part, pixelHeight: fpx, bold: bold, italic: italic, mono: monoMode);
-				:measureColPos: measureTargetCol;
-				:measureResultX: curX + partW;
+				measureColPos: measureTargetCol;
+				measureResultX: curX + partW;
 				return curX + partW;
 			});
 			local Int is fullW: ctx:measureTextWidth(text: seg, pixelHeight: fpx, bold: bold, italic: italic, mono: monoMode);
-			:measureColPos: measureColPos + segLen;
-			:measureResultX: curX + fullW;
+			measureColPos: measureColPos + segLen;
+			measureResultX: curX + fullW;
 			return curX + fullW;
 		});
 		return curX + ctx:drawTextAdvance(x: curX, y: y, text: seg, color: color, pixelHeight: fpx, bold: bold, italic: italic, mono: monoMode);
@@ -130,19 +130,19 @@ Class is Highlighter{
 
 	## Executes paint line with [ctx], [theme], [x], [y], ....
 	Function is paintLine(DrawContext is ctx, SyntaxTheme is theme, Int is x, Int is y, String is lineStr, Int is fpx){
-		:drawSpan(ctx: ctx, curX: x, y: y, seg: lineStr, color: theme:textPrimary, fpx: fpx, bold: false, italic: false);
+		drawSpan(ctx: ctx, curX: x, y: y, seg: lineStr, color: theme:textPrimary, fpx: fpx, bold: false, italic: false);
 	}
 
 	## Measures pixel X offset at [col] on [lineStr] using the exact styling of `paintLine`.
 	Function of Int is measureLinePrefix(DrawContext is ctx, SyntaxTheme is theme, String is lineStr, Int is fpx, Int is col){
 		if({ col <= 0 || lineStr == '' }, { return 0; });
 		local Int is target: if({ col > lineStr:length() }, { lineStr:length() }, { col });
-		:measureOnly: true;
-		:measureTargetCol: target;
-		:measureColPos: 0;
-		:measureResultX: 0;
-		:paintLine(ctx: ctx, theme: theme, x: 0, y: 0, lineStr: lineStr, fpx: fpx);
-		:measureOnly: false;
+		measureOnly: true;
+		measureTargetCol: target;
+		measureColPos: 0;
+		measureResultX: 0;
+		paintLine(ctx: ctx, theme: theme, x: 0, y: 0, lineStr: lineStr, fpx: fpx);
+		measureOnly: false;
 		return measureResultX;
 	}
 
@@ -151,12 +151,12 @@ Class is Highlighter{
 		if({ outAdvI32Ptr == 0 }, { return; });
 		Mem:storeI32(ptr: outAdvI32Ptr, byteOffset: 0, val: 0);
 		if({ lineStr == '' }, { return; });
-		:advOnly: true;
-		:advOutPtr: outAdvI32Ptr;
-		:advScratchPtr: scratchPtr;
-		:measureColPos: 0;
-		:paintLine(ctx: ctx, theme: theme, x: 0, y: 0, lineStr: lineStr, fpx: fpx);
-		:advOnly: false;
+		advOnly: true;
+		advOutPtr: outAdvI32Ptr;
+		advScratchPtr: scratchPtr;
+		measureColPos: 0;
+		paintLine(ctx: ctx, theme: theme, x: 0, y: 0, lineStr: lineStr, fpx: fpx);
+		advOnly: false;
 	}
 
 	## Shared single-line scanner for C-like and scripting languages parameterized by comment syntax and keyword list.
@@ -177,11 +177,11 @@ Class is Highlighter{
 		while({ i < len }, {
 			local Int is b: lineStr:byteAt(index: i) & 255;
 			if({ lineComment == '#' && b == 35 }, {
-				curX: :drawSpan(ctx: ctx, curX: curX, y: y, seg: lineStr:substring(start: i, end: len), color: theme:synComment, fpx: fpx, bold: false, italic: true);
+				curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: lineStr:substring(start: i, end: len), color: theme:synComment, fpx: fpx, bold: false, italic: true);
 				return;
 			});
 			if({ lineComment == '//' && b == 47 && i + 1 < len && (lineStr:byteAt(index: i + 1) & 255) == 47 }, {
-				curX: :drawSpan(ctx: ctx, curX: curX, y: y, seg: lineStr:substring(start: i, end: len), color: theme:synComment, fpx: fpx, bold: false, italic: true);
+				curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: lineStr:substring(start: i, end: len), color: theme:synComment, fpx: fpx, bold: false, italic: true);
 				return;
 			});
 			if({ blockComments && b == 47 && i + 1 < len && (lineStr:byteAt(index: i + 1) & 255) == 42 }, {
@@ -195,7 +195,7 @@ Class is Highlighter{
 						j: j + 1;
 					});
 				});
-				curX: :drawSpan(ctx: ctx, curX: curX, y: y, seg: lineStr:substring(start: i, end: j), color: theme:synComment, fpx: fpx, bold: false, italic: true);
+				curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: lineStr:substring(start: i, end: j), color: theme:synComment, fpx: fpx, bold: false, italic: true);
 				i: j;
 			}, {
 			if({ b == 34 || b == 39 }, {
@@ -215,30 +215,30 @@ Class is Highlighter{
 						});
 					});
 				});
-				curX: :drawSpan(ctx: ctx, curX: curX, y: y, seg: lineStr:substring(start: i, end: j), color: theme:synString, fpx: fpx, bold: false, italic: true);
+				curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: lineStr:substring(start: i, end: j), color: theme:synString, fpx: fpx, bold: false, italic: true);
 				i: j;
 			}, {
-			if({ :isDigit(b: b) }, {
+			if({ isDigit(b: b) }, {
 				local Int is j: i + 1;
-				while({ j < len && (:isIdentChar(b: lineStr:byteAt(index: j) & 255) || (lineStr:byteAt(index: j) & 255) == 46) }, {
+				while({ j < len && (isIdentChar(b: lineStr:byteAt(index: j) & 255) || (lineStr:byteAt(index: j) & 255) == 46) }, {
 					j: j + 1;
 				});
-				curX: :drawSpan(ctx: ctx, curX: curX, y: y, seg: lineStr:substring(start: i, end: j), color: theme:synNumber, fpx: fpx, bold: false, italic: false);
+				curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: lineStr:substring(start: i, end: j), color: theme:synNumber, fpx: fpx, bold: false, italic: false);
 				i: j;
 			}, {
-			if({ :isAlpha(b: b) }, {
+			if({ isAlpha(b: b) }, {
 				local Int is j: i + 1;
-				while({ j < len && :isIdentChar(b: lineStr:byteAt(index: j) & 255) }, {
+				while({ j < len && isIdentChar(b: lineStr:byteAt(index: j) & 255) }, {
 					j: j + 1;
 				});
 				local String is word: lineStr:substring(start: i, end: j);
 				if({ spaceWrappedKeywords:contains(needle: ' ' . word . ' ') }, {
-					curX: :drawSpan(ctx: ctx, curX: curX, y: y, seg: word, color: theme:synKeyword, fpx: fpx, bold: true, italic: false);
+					curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: word, color: theme:synKeyword, fpx: fpx, bold: true, italic: false);
 				}, {
 					if({ b >= 65 && b <= 90 }, {
-						curX: :drawSpan(ctx: ctx, curX: curX, y: y, seg: word, color: theme:synType, fpx: fpx, bold: true, italic: false);
+						curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: word, color: theme:synType, fpx: fpx, bold: true, italic: false);
 					}, {
-						curX: :drawSpan(ctx: ctx, curX: curX, y: y, seg: word, color: theme:textPrimary, fpx: fpx, bold: false, italic: false);
+						curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: word, color: theme:textPrimary, fpx: fpx, bold: false, italic: false);
 					});
 				});
 				i: j;
@@ -254,20 +254,20 @@ Class is Highlighter{
 						keepPunct: false;
 					});
 				});
-				curX: :drawSpan(ctx: ctx, curX: curX, y: y, seg: lineStr:substring(start: i, end: j), color: theme:synPunct, fpx: fpx, bold: false, italic: false);
+				curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: lineStr:substring(start: i, end: j), color: theme:synPunct, fpx: fpx, bold: false, italic: false);
 				i: j;
 			}, {
 				local Int is j: i + 1;
 				local Boolean is stopPlain: false;
 				while({ j < len && !stopPlain }, {
 					local Int is nb: lineStr:byteAt(index: j) & 255;
-					if({ nb == 35 || nb == 47 || nb == 34 || nb == 39 || :isDigit(b: nb) || :isAlpha(b: nb) || nb == 123 || nb == 125 || nb == 91 || nb == 93 || nb == 40 || nb == 41 || nb == 58 || nb == 59 || nb == 44 || nb == 46 }, {
+					if({ nb == 35 || nb == 47 || nb == 34 || nb == 39 || isDigit(b: nb) || isAlpha(b: nb) || nb == 123 || nb == 125 || nb == 91 || nb == 93 || nb == 40 || nb == 41 || nb == 58 || nb == 59 || nb == 44 || nb == 46 }, {
 						stopPlain: true;
 					}, {
 						j: j + 1;
 					});
 				});
-				curX: :drawSpan(ctx: ctx, curX: curX, y: y, seg: lineStr:substring(start: i, end: j), color: theme:textPrimary, fpx: fpx, bold: false, italic: false);
+				curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: lineStr:substring(start: i, end: j), color: theme:textPrimary, fpx: fpx, bold: false, italic: false);
 				i: j;
 			}); }); }); }); });
 		});

@@ -16,22 +16,22 @@ Class is InputQueue{
 
 	## Initializes a new [InputQueue] instance.
 	replace Function is init(){
-		:lock: SpinLock:init();
-		:items: Array();
+		lock: SpinLock:init();
+		items: Array();
 	}
 
 	## Enqueues [ev] from the main event-polling thread, coalescing consecutive
 	## [InputEvent:PointerMotion] and [InputEvent:PointerAxis] events.
 	Function is push(InputEvent is ev){
-		:lock:lock();
-		local Int is n: :items:length();
+		lock:lock();
+		local Int is n: items:length();
 		if({ n > 0 }, {
 			local Int is ord: ev:ordinal();
 			if({ ord == 1 }, {
-				local InputEvent is last: :items:get(index: n - 1, default: InputEvent:None);
+				local InputEvent is last: items:get(index: n - 1, default: InputEvent:None);
 				if({ last:ordinal() == 1 }, {
-					:items:set(index: n - 1, item: ev);
-					:lock:unlock();
+					items:set(index: n - 1, item: ev);
+					lock:unlock();
 					return;
 				});
 			});
@@ -39,7 +39,7 @@ Class is InputQueue{
 				local Int is newAxis: 0;
 				local Int is newDelta: 0;
 				local Boolean is newPrecise: false;
-				Conditional:match(on: ev, when: [
+				match(on: ev, when: [
 					InputEvent:PointerAxis: local Function(Int is axis, Int is delta, Boolean is precise){
 						newAxis: axis;
 						newDelta: delta;
@@ -50,14 +50,14 @@ Class is InputQueue{
 				local Int is idx: n - 1;
 				local Boolean is merged: false;
 				while({ idx >= 0 && !merged }, {
-					local InputEvent is prev: :items:get(index: idx, default: InputEvent:None);
+					local InputEvent is prev: items:get(index: idx, default: InputEvent:None);
 					if({ prev:ordinal() != 3 }, {
 						idx: -1;
 					}, {
 						local Int is pAxis: -1;
 						local Int is pDelta: 0;
 						local Boolean is pPrecise: false;
-						Conditional:match(on: prev, when: [
+						match(on: prev, when: [
 							InputEvent:PointerAxis: local Function(Int is axis, Int is delta, Boolean is precise){
 								pAxis: axis;
 								pDelta: delta;
@@ -66,7 +66,7 @@ Class is InputQueue{
 							else: {}
 						]);
 						if({ pAxis == newAxis && pPrecise == newPrecise }, {
-							:items:set(index: idx, item: InputEvent:PointerAxis(axis: newAxis, delta: pDelta + newDelta, precise: newPrecise));
+							items:set(index: idx, item: InputEvent:PointerAxis(axis: newAxis, delta: pDelta + newDelta, precise: newPrecise));
 							merged: true;
 						}, {
 							idx: idx - 1;
@@ -74,40 +74,40 @@ Class is InputQueue{
 					});
 				});
 				if({ merged }, {
-					:lock:unlock();
+					lock:unlock();
 					return;
 				});
 			});
 		});
-		:items:add(item: ev);
-		:lock:unlock();
+		items:add(item: ev);
+		lock:unlock();
 	}
 
 	## Atomically drains all queued events into [out] in FIFO order.
 	Function is drain(Array of InputEvent is out){
-		:lock:lock();
+		lock:lock();
 		local Int is i: 0;
-		local Int is count: :items:length();
+		local Int is count: items:length();
 		while({ i < count }, {
-			out:add(item: :items:get(index: i, default: InputEvent:None));
+			out:add(item: items:get(index: i, default: InputEvent:None));
 			i: i + 1;
 		});
-		:items:clear();
-		:lock:unlock();
+		items:clear();
+		lock:unlock();
 	}
 
 	## Current number of queued events.
 	Function of Int is length(){
-		:lock:lock();
-		local Int is n: :items:length();
-		:lock:unlock();
+		lock:lock();
+		local Int is n: items:length();
+		lock:unlock();
 		return n;
 	}
 
 	## Discards all queued events.
 	Function is clear(){
-		:lock:lock();
-		:items:clear();
-		:lock:unlock();
+		lock:lock();
+		items:clear();
+		lock:unlock();
 	}
 }

@@ -45,7 +45,7 @@ Class of Node is Section{
 		Function is onSelect: local Function(Int is _idx){},
 		Function is onReorder: local Function(Int is fromIdx, Int is toIdx){}
 	){
-		:initSection(
+		initSection(
 			axis: axis,
 			title: title,
 			children: children,
@@ -74,7 +74,7 @@ Class of Node is Section{
 		Function is onSelect: local Function(Int is _idx){},
 		Function is onReorder: local Function(Int is fromIdx, Int is toIdx){}
 	){
-		:clearChildren();
+		clearChildren();
 		:axis: axis;
 		:title: title;
 		:gapPt: gapPt;
@@ -84,7 +84,7 @@ Class of Node is Section{
 		:onSelect: onSelect;
 		:onReorder: onReorder;
 		:options: Array();
-		:segmentItems: Array();
+		segmentItems: Array();
 		local Int is oiCopy: 0;
 		while({ oiCopy < options:length() }, {
 			:options:add(item: options:get(index: oiCopy, default: ''));
@@ -108,7 +108,7 @@ Class of Node is Section{
 					label: options:get(index: idx, default: ''),
 					selected: idx == selectedIndex,
 					onClick: local Function(){
-						:setSelectedIndex(index: idx);
+						setSelectedIndex(index: idx);
 						local Function is cb: :onSelect;
 						cb(idx);
 					}
@@ -138,7 +138,7 @@ Class of Node is Section{
 						item:roundBR: idx == nOpt - 1;
 					});
 				});
-				:segmentItems:add(item: item);
+				segmentItems:add(item: item);
 				bodyFlex:addChildFlex(child: item, expand: false);
 				oi: oi + 1;
 			});
@@ -155,49 +155,49 @@ Class of Node is Section{
 			local Flex is outer: Flex(axis: Axis:VERTICAL, crossAlign: Align:STRETCH, gapPt: 4.0);
 			outer:addChildFlex(child: Label(text: title, muted: true), expand: false);
 			outer:addChildFlex(child: bodyFlex, expand: true);
-			:container: outer;
+			container: outer;
 		}, {
-			:container: bodyFlex;
+			container: bodyFlex;
 		});
-		:addChild(child: :container);
+		addChild(child: container);
 	}
 
 	## Updates the active segment index.
 	Function is setSelectedIndex(Int is index){
-		:selectedIndex: index;
+		selectedIndex: index;
 		local Int is i: 0;
-		while({ i < :segmentItems:length() }, {
-			:segmentItems:get(index: i):selected: i == index;
+		while({ i < segmentItems:length() }, {
+			segmentItems:get(index: i):selected: i == index;
 			i: i + 1;
 		});
 	}
 
 	## Executes move segment with [fromIdx], [toIdx].
 	Function is moveSegment(Int is fromIdx, Int is toIdx){
-		local Int is n: :segmentItems:length();
+		local Int is n: segmentItems:length();
 		if({ fromIdx < 0 || fromIdx >= n || toIdx < 0 || toIdx >= n || fromIdx == toIdx }, { return; });
-		local String is mvLabel: :segmentItems:get(index: fromIdx):label;
+		local String is mvLabel: segmentItems:get(index: fromIdx):label;
 		if({ fromIdx < toIdx }, {
 			local Int is k: fromIdx;
 			while({ k < toIdx }, {
-				local String is nxt: :segmentItems:get(index: k + 1):label;
-				:segmentItems:get(index: k):label: nxt;
-				if({ k < :options:length() }, { :options:set(index: k, item: nxt); });
+				local String is nxt: segmentItems:get(index: k + 1):label;
+				segmentItems:get(index: k):label: nxt;
+				if({ k < options:length() }, { options:set(index: k, item: nxt); });
 				k: k + 1;
 			});
 		}, {
 			local Int is k: fromIdx;
 			while({ k > toIdx }, {
-				local String is prv: :segmentItems:get(index: k - 1):label;
-				:segmentItems:get(index: k):label: prv;
-				if({ k < :options:length() }, { :options:set(index: k, item: prv); });
+				local String is prv: segmentItems:get(index: k - 1):label;
+				segmentItems:get(index: k):label: prv;
+				if({ k < options:length() }, { options:set(index: k, item: prv); });
 				k: k - 1;
 			});
 		});
-		:segmentItems:get(index: toIdx):label: mvLabel;
-		if({ toIdx < :options:length() }, { :options:set(index: toIdx, item: mvLabel); });
+		segmentItems:get(index: toIdx):label: mvLabel;
+		if({ toIdx < options:length() }, { options:set(index: toIdx, item: mvLabel); });
 
-		local Int is nextSel: :selectedIndex;
+		local Int is nextSel: selectedIndex;
 		if({ nextSel == fromIdx }, {
 			nextSel: toIdx;
 		}, {
@@ -209,31 +209,31 @@ Class of Node is Section{
 				});
 			});
 		});
-		:setSelectedIndex(index: nextSel);
-		:markLayoutDirty();
-		:onReorder(fromIdx, toIdx);
+		setSelectedIndex(index: nextSel);
+		markLayoutDirty();
+		onReorder(fromIdx, toIdx);
 	}
 
 	## Executes paint with [ctx].
 	replace Function is paint(DrawContext is ctx){
-		if({ !:visible }, { return; });
+		if({ !visible }, { return; });
 		local Int is i: 0;
-		while({ i < :children:length() }, {
-			:children:get(index: i):paint(ctx: ctx);
+		while({ i < children:length() }, {
+			children:get(index: i):paint(ctx: ctx);
 			i: i + 1;
 		});
-		if({ :segmented && :draggable && :dragSegIdx >= 0 && :dragActive && :dragTargetIdx >= 0 && :dragTargetIdx < :segmentItems:length() }, {
-			local Rect is tb: :segmentItems:get(index: :dragTargetIdx):bounds;
-			local Int is col: :activeTheme:accent:resolvedBackground():fill:baseColorA():toArgb();
-			if({ :axis == Axis:HORIZONTAL }, {
-				local Int is lineW: :px(pt: (:activeTheme:panel:resolvedEdge():thicknessPt * 2.0) * :activeTheme:sizes:uiScaleFactor);
+		if({ segmented && draggable && dragSegIdx >= 0 && dragActive && dragTargetIdx >= 0 && dragTargetIdx < segmentItems:length() }, {
+			local Rect is tb: segmentItems:get(index: dragTargetIdx):bounds;
+			local Int is col: activeTheme:accent:resolvedBackground():fill:baseColorA():toArgb();
+			if({ axis == Axis:HORIZONTAL }, {
+				local Int is lineW: px(pt: (activeTheme:panel:resolvedEdge():thicknessPt * 2.0) * activeTheme:sizes:uiScaleFactor);
 				if({ lineW < 2 }, { lineW: 2; });
-				local Int is ix: if({ :dragTargetIdx > :dragSegIdx }, { tb:x + tb:width - lineW }, { tb:x });
+				local Int is ix: if({ dragTargetIdx > dragSegIdx }, { tb:x + tb:width - lineW }, { tb:x });
 				ctx:fillRect(x: ix, y: tb:y, w: lineW, h: tb:height, color: col);
 			}, {
-				local Int is lineH: :px(pt: (:activeTheme:panel:resolvedEdge():thicknessPt * 2.0) * :activeTheme:sizes:uiScaleFactor);
+				local Int is lineH: px(pt: (activeTheme:panel:resolvedEdge():thicknessPt * 2.0) * activeTheme:sizes:uiScaleFactor);
 				if({ lineH < 2 }, { lineH: 2; });
-				local Int is iy: if({ :dragTargetIdx > :dragSegIdx }, { tb:y + tb:height - lineH }, { tb:y });
+				local Int is iy: if({ dragTargetIdx > dragSegIdx }, { tb:y + tb:height - lineH }, { tb:y });
 				ctx:fillRect(x: tb:x, y: iy, w: tb:width, h: lineH, color: col);
 			});
 		});
@@ -241,58 +241,58 @@ Class of Node is Section{
 
 	## Executes paint overlay with [ctx].
 	replace Function is paintOverlay(DrawContext is ctx){
-		if({ !:visible }, { return; });
+		if({ !visible }, { return; });
 		local Int is i: 0;
-		while({ i < :children:length() }, {
-			:children:get(index: i):paintOverlay(ctx: ctx);
+		while({ i < children:length() }, {
+			children:get(index: i):paintOverlay(ctx: ctx);
 			i: i + 1;
 		});
-		if({ :dragActive && DragDropState:shared:active }, {
-			DragDropState:shared:paintOverlay(ctx: ctx, theme: :activeTheme, scale: :activeScale);
+		if({ dragActive && DragDropState:shared:active }, {
+			DragDropState:shared:paintOverlay(ctx: ctx, theme: activeTheme, scale: activeScale);
 		});
 	}
 
 	## Processes overlay input [ev] and returns `true` if handled.
 	replace Function of Boolean is onOverlayEvent(InputEvent is ev){
-		if({ !:visible }, { return false; });
-		local Int is ci: :children:length() - 1;
+		if({ !visible }, { return false; });
+		local Int is ci: children:length() - 1;
 		while({ ci >= 0 }, {
-			if({ :children:get(index: ci):onOverlayEvent(ev: ev) }, { return true; });
+			if({ children:get(index: ci):onOverlayEvent(ev: ev) }, { return true; });
 			ci: ci - 1;
 		});
-		if({ !:segmented || !:draggable || :dragSegIdx < 0 || :segmentItems:length() <= 1 }, {
+		if({ !segmented || !draggable || dragSegIdx < 0 || segmentItems:length() <= 1 }, {
 			return false;
 		});
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 		if({ pe:kind == 1 }, {
-			if({ !:dragActive }, {
-				local Int is dx: if({ pe:x >= :dragStartX }, { pe:x - :dragStartX }, { :dragStartX - pe:x });
-				local Int is dy: if({ pe:y >= :dragStartY }, { pe:y - :dragStartY }, { :dragStartY - pe:y });
-				local Int is thresh: :px(pt: (:activeTheme:sizes:baseTextPt * 0.4) * :activeTheme:sizes:uiScaleFactor);
+			if({ !dragActive }, {
+				local Int is dx: if({ pe:x >= dragStartX }, { pe:x - dragStartX }, { dragStartX - pe:x });
+				local Int is dy: if({ pe:y >= dragStartY }, { pe:y - dragStartY }, { dragStartY - pe:y });
+				local Int is thresh: px(pt: (activeTheme:sizes:baseTextPt * 0.4) * activeTheme:sizes:uiScaleFactor);
 				if({ thresh < 3 }, { thresh: 3; });
 				if({ dx + dy >= thresh }, {
-					:dragActive: true;
+					dragActive: true;
 					local Int is ri: 0;
-					while({ ri < :segmentItems:length() }, {
-						local Button is sb: :segmentItems:get(index: ri);
+					while({ ri < segmentItems:length() }, {
+						local Button is sb: segmentItems:get(index: ri);
 						sb:pressed: false;
 						sb:hovered: false;
 						sb:anim:pressT:stop(snapVal: 0.0);
 						sb:anim:hoverT:stop(snapVal: 0.0);
 						ri: ri + 1;
 					});
-					local String is lbl: :segmentItems:get(index: :dragSegIdx):label;
+					local String is lbl: segmentItems:get(index: dragSegIdx):label;
 					DragDropState:shared:beginDrag(payload: '', label: lbl, x: pe:x, y: pe:y);
 				});
 			});
-			if({ :dragActive }, {
+			if({ dragActive }, {
 				DragDropState:shared:updatePointer(x: pe:x, y: pe:y);
-				local Int is n: :segmentItems:length();
+				local Int is n: segmentItems:length();
 				local Int is newTarget: n - 1;
 				local Int is ti: 0;
 				while({ ti < n }, {
-					local Rect is ib: :segmentItems:get(index: ti):bounds;
-					if({ :axis == Axis:HORIZONTAL }, {
+					local Rect is ib: segmentItems:get(index: ti):bounds;
+					if({ axis == Axis:HORIZONTAL }, {
 						if({ pe:x < ib:x + (ib:width / 2) }, {
 							newTarget: ti;
 							ti: n;
@@ -305,22 +305,22 @@ Class of Node is Section{
 					});
 					ti: ti + 1;
 				});
-				:dragTargetIdx: newTarget;
+				dragTargetIdx: newTarget;
 				return true;
 			});
 			return false;
 		});
 		if({ pe:kind == 2 && pe:isLeftButton() && !pe:pressed }, {
-			local Int is fromI: :dragSegIdx;
-			local Int is toI: :dragTargetIdx;
-			local Boolean is wasDrag: :dragActive;
-			:dragSegIdx: -1;
-			:dragTargetIdx: -1;
-			:dragActive: false;
+			local Int is fromI: dragSegIdx;
+			local Int is toI: dragTargetIdx;
+			local Boolean is wasDrag: dragActive;
+			dragSegIdx: -1;
+			dragTargetIdx: -1;
+			dragActive: false;
 			if({ wasDrag }, {
 				DragDropState:shared:finishDrag();
-				if({ fromI != toI && toI >= 0 && toI < :segmentItems:length() }, {
-					:moveSegment(fromIdx: fromI, toIdx: toI);
+				if({ fromI != toI && toI >= 0 && toI < segmentItems:length() }, {
+					moveSegment(fromIdx: fromI, toIdx: toI);
 				});
 				return true;
 			});
@@ -330,29 +330,29 @@ Class of Node is Section{
 
 	## Processes input [ev] and returns `true` if handled.
 	replace Function of Boolean is onEvent(InputEvent is ev){
-		if({ !:visible }, { return false; });
-		if({ :segmented && :draggable && :segmentItems:length() > 1 }, {
+		if({ !visible }, { return false; });
+		if({ segmented && draggable && segmentItems:length() > 1 }, {
 			local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 			if({ pe:kind == 2 && pe:isLeftButton() && pe:pressed }, {
 				local Int is si: 0;
-				while({ si < :segmentItems:length() }, {
-					if({ :segmentItems:get(index: si):containsPoint(x: pe:x, y: pe:y) }, {
-						:dragSegIdx: si;
-						:dragTargetIdx: si;
-						:dragStartX: pe:x;
-						:dragStartY: pe:y;
-						:dragActive: false;
-						si: :segmentItems:length();
+				while({ si < segmentItems:length() }, {
+					if({ segmentItems:get(index: si):containsPoint(x: pe:x, y: pe:y) }, {
+						dragSegIdx: si;
+						dragTargetIdx: si;
+						dragStartX: pe:x;
+						dragStartY: pe:y;
+						dragActive: false;
+						si: segmentItems:length();
 					});
 					si: si + 1;
 				});
 			});
 		});
-		local Int is i: :children:length() - 1;
+		local Int is i: children:length() - 1;
 		while({ i >= 0 }, {
-			if({ :children:get(index: i):onEvent(ev: ev) }, { return true; });
+			if({ children:get(index: i):onEvent(ev: ev) }, { return true; });
 			i: i - 1;
 		});
-		return :onHandleEvent(ev: ev);
+		return onHandleEvent(ev: ev);
 	}
 }

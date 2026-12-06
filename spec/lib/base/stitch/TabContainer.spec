@@ -32,7 +32,7 @@ Class of TabContainer is TabContainer{
 			titles,
 			pages,
 			StitchBind:tabEdge(prop: edge, onUpdate: local Function(TabEdge is v){ :edge: v; invalidate(); }),
-			StitchBind:int(prop: selectedIndex, onUpdate: local Function(Int is v){ :selectTab(idx: v); invalidate(); }),
+			StitchBind:int(prop: selectedIndex, onUpdate: local Function(Int is v){ selectTab(idx: v); invalidate(); }),
 			StitchBind:bool(prop: draggable, onUpdate: local Function(Boolean is v){ :draggable: v; invalidate(); }),
 			StitchBind:bool(prop: closable, onUpdate: local Function(Boolean is v){ :closable: v; invalidate(); }),
 			StitchBind:bool(prop: useBackgroundSurface, onUpdate: local Function(Boolean is v){ :useBackgroundSurface: v; invalidate(); }),

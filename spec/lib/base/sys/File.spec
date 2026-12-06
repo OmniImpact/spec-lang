@@ -33,15 +33,15 @@ Class is File{
 			local Int is elen: Mem:cstrLen(cstrAddr: ec);
 			detail: Mem:strFromBytes(srcAddr: ec, len: elen);
 		});
-		onError(SpecError:init(kind: kind, description: detail));
+		onError(SpecError(kind: kind, description: detail));
 	}
 
 	## Reads the entire contents of a file with optional success and error callback handlers.
 	Function of String is fileRead(String is path, Function is onSuccess, Function is onError, String is default: ''){
 		local String is defStr: if({ Mem:objToAddr(obj: default) != 0 }, { default }, { '' });
-		local Int is pc: :cstrOf(s: path);
+		local Int is pc: cstrOf(s: path);
 		if({ pc == 0 }, {
-			if({ Mem:hasClosure(cb: onError) }, { onError(SpecError:init(kind: FileError:INVALID_PATH, description: 'invalid path')); });
+			if({ Mem:hasClosure(cb: onError) }, { onError(SpecError(kind: FileError:INVALID_PATH, description: 'invalid path')); });
 			return defStr;
 		});
 		local Int is lenBuf: Mem:alloc(bytes: 8);
@@ -50,9 +50,9 @@ Class is File{
 		Mem:free(ptr: lenBuf);
 		if({ bufAddr < 0 }, {
 			if({ bufAddr == -2 }, {
-				if({ Mem:hasClosure(cb: onError) }, { onError(SpecError:init(kind: FileError:OUT_OF_MEMORY, description: 'out of memory')); });
+				if({ Mem:hasClosure(cb: onError) }, { onError(SpecError(kind: FileError:OUT_OF_MEMORY, description: 'out of memory')); });
 			}, {
-				:emitLastError(kind: FileError:IO_ERROR, onError: onError, fallback: 'read failed');
+				emitLastError(kind: FileError:IO_ERROR, onError: onError, fallback: 'read failed');
 			});
 			return defStr;
 		});
@@ -67,14 +67,14 @@ Class is File{
 	## Reads a file asynchronously inside [scope], notifying completion via callbacks and returning the [Task].
 	Function of Task of String is fileReadAsync(ThreadScope is scope, String is path, Function is onSuccess, Function is onError, String is default: ''){
 		return scope:spawn(task: local Function of String(){
-			return :fileRead(path: path, onSuccess: onSuccess, onError: onError, default: default);
+			return fileRead(path: path, onSuccess: onSuccess, onError: onError, default: default);
 		});
 	}
 
 	local Function of Boolean is writeInternal(String is path, String is content, Int is append, Function is onSuccess, Function is onError){
-		local Int is pc: :cstrOf(s: path);
+		local Int is pc: cstrOf(s: path);
 		if({ pc == 0 }, {
-			if({ Mem:hasClosure(cb: onError) }, { onError(SpecError:init(kind: FileError:INVALID_PATH, description: 'invalid path')); });
+			if({ Mem:hasClosure(cb: onError) }, { onError(SpecError(kind: FileError:INVALID_PATH, description: 'invalid path')); });
 			return false;
 		});
 		local Int is cAddr: Mem:objToAddr(obj: content);
@@ -82,7 +82,7 @@ Class is File{
 		local Int is cLen: if({ cAddr != 0 }, { Mem:loadI64(ptr: cAddr, byteOffset: 8) }, { 0 });
 		local Int is written: base:sysinternal:File:pal_file_write(path_cstr: pc, data_addr: dAddr, len: cLen, append: append);
 		if({ written < 0 }, {
-			:emitLastError(kind: FileError:IO_ERROR, onError: onError, fallback: 'write failed');
+			emitLastError(kind: FileError:IO_ERROR, onError: onError, fallback: 'write failed');
 			return false;
 		});
 		if({ Mem:hasClosure(cb: onSuccess) }, {
@@ -93,48 +93,48 @@ Class is File{
 
 	## Writes string content to a file with optional success and error callback handlers.
 	Function of Boolean is fileWrite(String is path, String is content, Function is onSuccess, Function is onError){
-		return :writeInternal(path: path, content: content, append: 0, onSuccess: onSuccess, onError: onError);
+		return writeInternal(path: path, content: content, append: 0, onSuccess: onSuccess, onError: onError);
 	}
 
 	## Appends string content to a file with optional success and error callback handlers.
 	Function of Boolean is fileAppend(String is path, String is content, Function is onSuccess, Function is onError){
-		return :writeInternal(path: path, content: content, append: 1, onSuccess: onSuccess, onError: onError);
+		return writeInternal(path: path, content: content, append: 1, onSuccess: onSuccess, onError: onError);
 	}
 
 	## Writes string content to a file asynchronously inside [scope], notifying completion via callbacks and returning the [Task].
 	Function of Task of Boolean is fileWriteAsync(ThreadScope is scope, String is path, String is content, Function is onSuccess, Function is onError){
 		return scope:spawn(task: local Function of Boolean(){
-			return :fileWrite(path: path, content: content, onSuccess: onSuccess, onError: onError);
+			return fileWrite(path: path, content: content, onSuccess: onSuccess, onError: onError);
 		});
 	}
 
 	## Tests whether a file or directory exists at the specified path.
 	Function of Boolean is fileExists(String is path){
-		local Int is pc: :cstrOf(s: path);
+		local Int is pc: cstrOf(s: path);
 		if({ pc == 0 }, { return false; });
 		return base:sysinternal:File:pal_file_exists(path_cstr: pc);
 	}
 
 	## Deletes a file at the specified filesystem path.
 	Function of Boolean is fileRemove(String is path, Function is onError: local Function(SpecError of FileError is e){ :raiseError(error: e); }){
-		local Int is pc: :cstrOf(s: path);
+		local Int is pc: cstrOf(s: path);
 		if({ pc == 0 }, {
-			if({ Mem:hasClosure(cb: onError) }, { onError(SpecError:init(kind: FileError:INVALID_PATH, description: 'invalid path')); });
+			if({ Mem:hasClosure(cb: onError) }, { onError(SpecError(kind: FileError:INVALID_PATH, description: 'invalid path')); });
 			return false;
 		});
 		if({ base:sysinternal:File:pal_file_remove(path_cstr: pc) }, {
 			return true;
 		});
-		:emitLastError(kind: FileError:IO_ERROR, onError: onError, fallback: 'remove failed');
+		emitLastError(kind: FileError:IO_ERROR, onError: onError, fallback: 'remove failed');
 		return false;
 	}
 
 	## Creates a unique temporary file securely and returns its path.
 	Function of String is fileTemp(String is template: '/tmp/spec_XXXXXX.c', Function is onError: local Function(SpecError of FileError is e){ :raiseError(error: e); }){
-		local Int is tc: :cstrOf(s: template);
+		local Int is tc: cstrOf(s: template);
 		local Int is outAddr: base:sysinternal:File:pal_file_temp(tpl_cstr: tc);
 		if({ outAddr == 0 }, {
-			:emitLastError(kind: FileError:IO_ERROR, onError: onError, fallback: 'mkstemp failed');
+			emitLastError(kind: FileError:IO_ERROR, onError: onError, fallback: 'mkstemp failed');
 			return '';
 		});
 		local Int is olen: Mem:cstrLen(cstrAddr: outAddr);

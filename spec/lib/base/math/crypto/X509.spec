@@ -89,20 +89,20 @@ Class is X509{
 		local String is foundCn: '';
 		local Int is pos: start;
 		while({ pos < end && foundCn == '' }, local Function of Boolean(){
-			local Array of Int is rdn: :readTlv(der: der, pos: pos, limit: end);
+			local Array of Int is rdn: readTlv(der: der, pos: pos, limit: end);
 			if({ rdn:get(index: 0, default: -1) < 0 }, { return false; });
 			local Int is rPos: rdn:get(index: 1, default: 0);
 			local Int is rEnd: rdn:get(index: 3, default: 0);
 			while({ rPos < rEnd && foundCn == '' }, local Function of Boolean(){
-				local Array of Int is atv: :readTlv(der: der, pos: rPos, limit: rEnd);
+				local Array of Int is atv: readTlv(der: der, pos: rPos, limit: rEnd);
 				if({ atv:get(index: 0, default: -1) != 48 }, { return false; });
 				local Int is aPos: atv:get(index: 1, default: 0);
 				local Int is aEnd: atv:get(index: 3, default: 0);
-				local Array of Int is oidTlv: :readTlv(der: der, pos: aPos, limit: aEnd);
-				if({ oidTlv:get(index: 0, default: -1) == 6 && :isOid(der: der, start: oidTlv:get(index: 1, default: 0), len: oidTlv:get(index: 2, default: 0), expected: oidCn) }, {
-					local Array of Int is valTlv: :readTlv(der: der, pos: oidTlv:get(index: 3, default: 0), limit: aEnd);
+				local Array of Int is oidTlv: readTlv(der: der, pos: aPos, limit: aEnd);
+				if({ oidTlv:get(index: 0, default: -1) == 6 && isOid(der: der, start: oidTlv:get(index: 1, default: 0), len: oidTlv:get(index: 2, default: 0), expected: oidCn) }, {
+					local Array of Int is valTlv: readTlv(der: der, pos: oidTlv:get(index: 3, default: 0), limit: aEnd);
 					if({ valTlv:get(index: 0, default: -1) >= 0 }, {
-						foundCn: :bytesToAscii(src: der, start: valTlv:get(index: 1, default: 0), len: valTlv:get(index: 2, default: 0));
+						foundCn: bytesToAscii(src: der, start: valTlv:get(index: 1, default: 0), len: valTlv:get(index: 2, default: 0));
 						return false;
 					});
 				});
@@ -120,29 +120,29 @@ Class is X509{
 		local Array of Int is oidSan: Array([85, 29, 17]);
 		local Int is pos: extSeqStart;
 		while({ pos < extSeqEnd }, local Function of Boolean(){
-			local Array of Int is ext: :readTlv(der: der, pos: pos, limit: extSeqEnd);
+			local Array of Int is ext: readTlv(der: der, pos: pos, limit: extSeqEnd);
 			if({ ext:get(index: 0, default: -1) != 48 }, { return false; });
 			local Int is ePos: ext:get(index: 1, default: 0);
 			local Int is eEnd: ext:get(index: 3, default: 0);
-			local Array of Int is oidTlv: :readTlv(der: der, pos: ePos, limit: eEnd);
-			if({ oidTlv:get(index: 0, default: -1) == 6 && :isOid(der: der, start: oidTlv:get(index: 1, default: 0), len: oidTlv:get(index: 2, default: 0), expected: oidSan) }, {
+			local Array of Int is oidTlv: readTlv(der: der, pos: ePos, limit: eEnd);
+			if({ oidTlv:get(index: 0, default: -1) == 6 && isOid(der: der, start: oidTlv:get(index: 1, default: 0), len: oidTlv:get(index: 2, default: 0), expected: oidSan) }, {
 				local Int is vPos: oidTlv:get(index: 3, default: 0);
-				local Array of Int is nextTlv: :readTlv(der: der, pos: vPos, limit: eEnd);
+				local Array of Int is nextTlv: readTlv(der: der, pos: vPos, limit: eEnd);
 				if({ nextTlv:get(index: 0, default: -1) == 1 }, {
-					nextTlv: :readTlv(der: der, pos: nextTlv:get(index: 3, default: 0), limit: eEnd);
+					nextTlv: readTlv(der: der, pos: nextTlv:get(index: 3, default: 0), limit: eEnd);
 				});
 				if({ nextTlv:get(index: 0, default: -1) == 4 }, {
 					local Int is octStart: nextTlv:get(index: 1, default: 0);
 					local Int is octEnd: nextTlv:get(index: 3, default: 0);
-					local Array of Int is gnSeq: :readTlv(der: der, pos: octStart, limit: octEnd);
+					local Array of Int is gnSeq: readTlv(der: der, pos: octStart, limit: octEnd);
 					if({ gnSeq:get(index: 0, default: -1) == 48 }, {
 						local Int is gPos: gnSeq:get(index: 1, default: 0);
 						local Int is gEnd: gnSeq:get(index: 3, default: 0);
 						while({ gPos < gEnd }, local Function of Boolean(){
-							local Array of Int is gn: :readTlv(der: der, pos: gPos, limit: gEnd);
+							local Array of Int is gn: readTlv(der: der, pos: gPos, limit: gEnd);
 							if({ gn:get(index: 0, default: -1) < 0 }, { return false; });
 							if({ gn:get(index: 0, default: -1) == 130 }, {
-								outNames:add(item: :bytesToAscii(src: der, start: gn:get(index: 1, default: 0), len: gn:get(index: 2, default: 0)));
+								outNames:add(item: bytesToAscii(src: der, start: gn:get(index: 1, default: 0), len: gn:get(index: 2, default: 0)));
 							});
 							gPos: gn:get(index: 3, default: 0);
 							return true;
@@ -157,60 +157,60 @@ Class is X509{
 
 	## Parses a DER-encoded X.509 certificate into an [X509Cert].
 	Function of X509Cert is parseCert(Array of Int is der){
-		local X509Cert is cert: X509Cert:init();
+		local X509Cert is cert: X509Cert();
 		local Int is limit: der:length();
-		local Array of Int is rootSeq: :readTlv(der: der, pos: 0, limit: limit);
+		local Array of Int is rootSeq: readTlv(der: der, pos: 0, limit: limit);
 		if({ rootSeq:get(index: 0, default: -1) != 48 }, { return cert; });
 
-		local Array of Int is tbs: :readTlv(der: der, pos: rootSeq:get(index: 1, default: 0), limit: rootSeq:get(index: 3, default: 0));
+		local Array of Int is tbs: readTlv(der: der, pos: rootSeq:get(index: 1, default: 0), limit: rootSeq:get(index: 3, default: 0));
 		if({ tbs:get(index: 0, default: -1) != 48 }, { return cert; });
 
 		local Int is pos: tbs:get(index: 1, default: 0);
 		local Int is tbsEnd: tbs:get(index: 3, default: 0);
 
-		local Array of Int is f0: :readTlv(der: der, pos: pos, limit: tbsEnd);
+		local Array of Int is f0: readTlv(der: der, pos: pos, limit: tbsEnd);
 		if({ f0:get(index: 0, default: -1) == 160 }, {
 			pos: f0:get(index: 3, default: 0);
 		});
 
-		local Array of Int is serialTlv: :readTlv(der: der, pos: pos, limit: tbsEnd);
+		local Array of Int is serialTlv: readTlv(der: der, pos: pos, limit: tbsEnd);
 		if({ serialTlv:get(index: 0, default: -1) < 0 }, { return cert; });
 		pos: serialTlv:get(index: 3, default: 0);
 
-		local Array of Int is sigAlgTlv: :readTlv(der: der, pos: pos, limit: tbsEnd);
+		local Array of Int is sigAlgTlv: readTlv(der: der, pos: pos, limit: tbsEnd);
 		if({ sigAlgTlv:get(index: 0, default: -1) < 0 }, { return cert; });
 		pos: sigAlgTlv:get(index: 3, default: 0);
 
 		local Int is issuerStart: pos;
-		local Array of Int is issuerTlv: :readTlv(der: der, pos: pos, limit: tbsEnd);
+		local Array of Int is issuerTlv: readTlv(der: der, pos: pos, limit: tbsEnd);
 		if({ issuerTlv:get(index: 0, default: -1) != 48 }, { return cert; });
 		local Int is issuerNext: issuerTlv:get(index: 3, default: 0);
-		cert:issuerHash: Sha256:toHex(bytes: Sha256:digest(data: :sliceRange(src: der, start: issuerStart, len: issuerNext - issuerStart)));
+		cert:issuerHash: Sha256:toHex(bytes: Sha256:digest(data: sliceRange(src: der, start: issuerStart, len: issuerNext - issuerStart)));
 		pos: issuerNext;
 
-		local Array of Int is valTlv: :readTlv(der: der, pos: pos, limit: tbsEnd);
+		local Array of Int is valTlv: readTlv(der: der, pos: pos, limit: tbsEnd);
 		if({ valTlv:get(index: 0, default: -1) != 48 }, { return cert; });
 		pos: valTlv:get(index: 3, default: 0);
 
 		local Int is subjectStart: pos;
-		local Array of Int is subjectTlv: :readTlv(der: der, pos: pos, limit: tbsEnd);
+		local Array of Int is subjectTlv: readTlv(der: der, pos: pos, limit: tbsEnd);
 		if({ subjectTlv:get(index: 0, default: -1) != 48 }, { return cert; });
 		local Int is subjectNext: subjectTlv:get(index: 3, default: 0);
-		cert:subjectHash: Sha256:toHex(bytes: Sha256:digest(data: :sliceRange(src: der, start: subjectStart, len: subjectNext - subjectStart)));
-		cert:commonName: :extractCommonName(der: der, start: subjectTlv:get(index: 1, default: 0), end: subjectNext);
+		cert:subjectHash: Sha256:toHex(bytes: Sha256:digest(data: sliceRange(src: der, start: subjectStart, len: subjectNext - subjectStart)));
+		cert:commonName: extractCommonName(der: der, start: subjectTlv:get(index: 1, default: 0), end: subjectNext);
 		pos: subjectNext;
 
-		local Array of Int is spkiTlv: :readTlv(der: der, pos: pos, limit: tbsEnd);
+		local Array of Int is spkiTlv: readTlv(der: der, pos: pos, limit: tbsEnd);
 		if({ spkiTlv:get(index: 0, default: -1) != 48 }, { return cert; });
 		pos: spkiTlv:get(index: 3, default: 0);
 
 		while({ pos < tbsEnd }, local Function of Boolean(){
-			local Array of Int is optTlv: :readTlv(der: der, pos: pos, limit: tbsEnd);
+			local Array of Int is optTlv: readTlv(der: der, pos: pos, limit: tbsEnd);
 			if({ optTlv:get(index: 0, default: -1) < 0 }, { return false; });
 			if({ optTlv:get(index: 0, default: -1) == 163 }, {
-				local Array of Int is extSeq: :readTlv(der: der, pos: optTlv:get(index: 1, default: 0), limit: optTlv:get(index: 3, default: 0));
+				local Array of Int is extSeq: readTlv(der: der, pos: optTlv:get(index: 1, default: 0), limit: optTlv:get(index: 3, default: 0));
 				if({ extSeq:get(index: 0, default: -1) == 48 }, {
-					:extractSanDnsNames(der: der, extSeqStart: extSeq:get(index: 1, default: 0), extSeqEnd: extSeq:get(index: 3, default: 0), outNames: cert:sanDnsNames);
+					extractSanDnsNames(der: der, extSeqStart: extSeq:get(index: 1, default: 0), extSeqEnd: extSeq:get(index: 3, default: 0), outNames: cert:sanDnsNames);
 				});
 			});
 			pos: optTlv:get(index: 3, default: 0);
@@ -239,7 +239,7 @@ Class is X509{
 		local Int is n: text:byteLength();
 		while({ i < n }, {
 			local Int is ch: text:byteAt(index: i, default: 0);
-			local Int is v: :b64Val(ch: ch);
+			local Int is v: b64Val(ch: ch);
 			if({ v >= 0 }, {
 				buf: (buf << 6) | v;
 				bits: bits + 6;
@@ -285,8 +285,8 @@ Class is X509{
 					local Int is eIdx: pemText:indexOfFrom(search: endMark, from: bodyStart, default: -1);
 					if({ eIdx < 0 }, { return false; });
 					local String is b64Body: pemText:substring(start: bodyStart, end: eIdx);
-					local Array of Int is der: :decodeBase64(text: b64Body);
-					local X509Cert is rootCert: :parseCert(der: der);
+					local Array of Int is der: decodeBase64(text: b64Body);
+					local X509Cert is rootCert: parseCert(der: der);
 					if({ rootCert:valid && rootCert:subjectHash != '' }, {
 						X509TrustStore:rootSubjectHashes:set(key: rootCert:subjectHash, value: true);
 					});
@@ -307,7 +307,7 @@ Class is X509{
 		});
 		local Int is i: 0;
 		while({ i < certChain:length() }, {
-			local X509Cert is c: :parseCert(der: certChain:get(index: i));
+			local X509Cert is c: parseCert(der: certChain:get(index: i));
 			if({ !c:valid }, {
 				errOut:add(item: 'Failed to parse X.509 certificate at index ' . (i as String));
 				return false;
@@ -327,7 +327,7 @@ Class is X509{
 			i: i + 1;
 		});
 
-		:ensureSystemTrustStore();
+		ensureSystemTrustStore();
 		local X509Cert is top: parsedOut:get(index: parsedOut:length() - 1);
 		local Boolean is trusted: false;
 		Parallel:syncWith(lock: 89, action: {

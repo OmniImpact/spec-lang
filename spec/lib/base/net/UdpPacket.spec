@@ -23,6 +23,6 @@ Class is UdpPacket{
 
 	## Computes/returns text (`String`).
 	Function of String is text(){
-		return :data:toString();
+		return data:toString();
 	}
 }

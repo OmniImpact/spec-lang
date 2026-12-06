@@ -50,29 +50,29 @@ Class of Node is MarkdownView{
 		:canResolveLink: canResolveLink;
 		:headingIcons: headingIcons;
 
-		:contentCol: Column(gapPt: :markdownTheme:blockGapPt, crossAlign: Align:STRETCH);
-		:contentCol:setPaddingPt(all: :markdownTheme:paddingPt);
+		contentCol: Column(gapPt: :markdownTheme:blockGapPt, crossAlign: Align:STRETCH);
+		contentCol:setPaddingPt(all: :markdownTheme:paddingPt);
 
 		if({ :scrollable }, {
-			:scrollView: ScrollView(
+			scrollView: ScrollView(
 				child: :contentCol,
 				showEndCaps: true,
 				showJumpButtons: true
 			);
-			:addChild(child: :scrollView);
+			addChild(child: scrollView);
 		}, {
-			:addChild(child: :contentCol);
+			addChild(child: contentCol);
 		});
 
-		:rebuild();
+		rebuild();
 
-		:signalBag:track(
+		signalBag:track(
 			slot: 'markdown',
 			emitter: :markdown,
 			collector: :markdown:collect(onEmit: local Function(String is _next){
-				:rebuild();
+				rebuild();
 				if({ :scrollable }, {
-					:scrollView:scrollTo(y: 0, animate: false);
+					scrollView:scrollTo(y: 0, animate: false);
 				});
 			})
 		);
@@ -80,18 +80,18 @@ Class of Node is MarkdownView{
 
 	## Sets markdown using [next].
 	Function is setMarkdown(String is next){
-		:markdown:emit(value: next);
+		markdown:emit(value: next);
 	}
 
 	## Sets markdown theme using [next].
 	Function is setMarkdownTheme(MarkdownTheme is next){
-		:markdownTheme: next;
-		:contentCol:setPaddingPt(all: :markdownTheme:paddingPt);
-		:rebuild();
+		markdownTheme: next;
+		contentCol:setPaddingPt(all: markdownTheme:paddingPt);
+		rebuild();
 	}
 
 	local Function of String is toAnchorSlug(String is headingText){
-		local String is low: :cleanInline(raw: headingText):trim():toLower();
+		local String is low: cleanInline(raw: headingText):trim():toLower();
 		local String is out: '';
 		local Int is len: low:runeCount();
 		local Int is i: 0;
@@ -112,28 +112,28 @@ Class of Node is MarkdownView{
 
 	## Performs scroll to anchor ([anchor]), returning `true` on success.
 	Function of Boolean is scrollToAnchor(String is anchor){
-		if({ !:scrollable }, { return false; });
+		if({ !scrollable }, { return false; });
 		local String is slug: anchor:trim():toLower();
 		if({ slug:sStartsWith(prefix: '#') }, {
 			slug: slug:sliceRunes(start: 1, end: slug:runeCount());
 		});
-		if({ slug == '' || !:anchorNodes:has(key: slug) }, { return false; });
-		local Node is targetNode: :anchorNodes:get(key: slug, default: Node());
-		local Int is relY: targetNode:bounds:y - :contentCol:bounds:y;
+		if({ slug == '' || !anchorNodes:has(key: slug) }, { return false; });
+		local Node is targetNode: anchorNodes:get(key: slug, default: Node());
+		local Int is relY: targetNode:bounds:y - contentCol:bounds:y;
 		if({ relY < 0 }, { relY: 0; });
-		:scrollView:scrollTo(y: relY, animate: true);
+		scrollView:scrollTo(y: relY, animate: true);
 		return true;
 	}
 
 	## Sets pending anchor using [anchor].
 	Function is setPendingAnchor(String is anchor){
-		:pendingAnchor: anchor;
+		pendingAnchor: anchor;
 	}
 
 	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
-		if({ :children:length() > 0 }, {
-			local Size is csz: :children:get(index: 0):measure(c: c);
+		if({ children:length() > 0 }, {
+			local Size is csz: children:get(index: 0):measure(c: c);
 			return Size(width: c:clampW(w: csz:width), height: c:clampH(h: csz:height));
 		});
 		return Size(width: c:clampW(w: 0), height: c:clampH(h: 0));
@@ -141,13 +141,13 @@ Class of Node is MarkdownView{
 
 	## Arranges this node and its children inside [bounds].
 	replace Function is onArrange(Rect is bounds){
-		if({ :children:length() > 0 }, {
-			:children:get(index: 0):arrange(bounds: bounds);
+		if({ children:length() > 0 }, {
+			children:get(index: 0):arrange(bounds: bounds);
 		});
-		if({ :pendingAnchor != '' }, {
-			local String is anc: :pendingAnchor;
-			:pendingAnchor: '';
-			:scrollToAnchor(anchor: anc);
+		if({ pendingAnchor != '' }, {
+			local String is anc: pendingAnchor;
+			pendingAnchor: '';
+			scrollToAnchor(anchor: anc);
 		});
 	}
 
@@ -188,14 +188,14 @@ Class of Node is MarkdownView{
 		if({ t:sStartsWith(prefix: '#@arg:') }, { return true; });
 		if({ t:sStartsWith(prefix: '#') }, {
 			local String is slug: t:sliceRunes(start: 1, end: t:runeCount()):trim():toLower();
-			return slug != '' && :knownAnchors:has(key: slug);
+			return slug != '' && knownAnchors:has(key: slug);
 		});
-		return :canResolveLink(t);
+		return canResolveLink(t);
 	}
 
 	local Function is highlightSigArg(String is sigTag, String is argName, Boolean is active){
-		if({ !:sigEditorsByTag:has(key: sigTag) }, { return; });
-		local CodeEditorView is ed: :sigEditorsByTag:get(key: sigTag, default: CodeEditorView());
+		if({ !sigEditorsByTag:has(key: sigTag) }, { return; });
+		local CodeEditorView is ed: sigEditorsByTag:get(key: sigTag, default: CodeEditorView());
 		if({ !active }, {
 			ed:hasSelection: false;
 			ed:selAnchorLine: 0;
@@ -231,10 +231,10 @@ Class of Node is MarkdownView{
 			mono: true,
 			tooltip: 'Parameter: ' . argName,
 			onClick: {
-				:highlightSigArg(sigTag: sigTag, argName: argName, active: true);
+				highlightSigArg(sigTag: sigTag, argName: argName, active: true);
 			},
 			onHover: local Function(Boolean is inside){
-				:highlightSigArg(sigTag: sigTag, argName: argName, active: inside);
+				highlightSigArg(sigTag: sigTag, argName: argName, active: inside);
 			}
 		);
 	}
@@ -247,7 +247,7 @@ Class of Node is MarkdownView{
 			bold: bold,
 			tooltip: target,
 			onClick: {
-				:onLinkClick(target);
+				onLinkClick(target);
 			}
 		);
 	}
@@ -289,8 +289,8 @@ Class of Node is MarkdownView{
 		Boolean is muted,
 		String is prefixMarker
 	){
-		if({ !:hasInlineLinks(raw: raw) }, {
-			local TextView is tv: :makeSelectableText(text: :cleanInline(raw: raw), scale: scale);
+		if({ !hasInlineLinks(raw: raw) }, {
+			local TextView is tv: makeSelectableText(text: cleanInline(raw: raw), scale: scale);
 			if({ prefixMarker == '' }, { return tv as Node; });
 			return SectionH(
 				children: Array([
@@ -309,36 +309,36 @@ Class of Node is MarkdownView{
 		while({ pos < len && safety < 64 }, {
 			local Int is lb: raw:sFind(needle: '[', fromRune: pos);
 			if({ lb < 0 }, {
-				local String is tail: :cleanInline(raw: raw:sliceRunes(start: pos, end: len)):trim();
+				local String is tail: cleanInline(raw: raw:sliceRunes(start: pos, end: len)):trim();
 				if({ tail != '' }, {
-					:appendWords(out: segs, text: tail, scale: scale, bold: bold, muted: muted);
+					appendWords(out: segs, text: tail, scale: scale, bold: bold, muted: muted);
 				});
 				pos: len;
 			}, {
 				local Int is rb: raw:sFind(needle: '](', fromRune: lb);
 				local Int is rp: if({ rb >= 0 }, { raw:sFind(needle: ')', fromRune: rb + 2) }, { -1 });
 				if({ rb < 0 || rp < 0 }, {
-					local String is rest: :cleanInline(raw: raw:sliceRunes(start: pos, end: len)):trim();
+					local String is rest: cleanInline(raw: raw:sliceRunes(start: pos, end: len)):trim();
 					if({ rest != '' }, {
-						:appendWords(out: segs, text: rest, scale: scale, bold: bold, muted: muted);
+						appendWords(out: segs, text: rest, scale: scale, bold: bold, muted: muted);
 					});
 					pos: len;
 				}, {
 					local String is beforeRaw: raw:sliceRunes(start: pos, end: lb);
-					local String is beforeClean: :cleanInline(raw: beforeRaw):trim();
+					local String is beforeClean: cleanInline(raw: beforeRaw):trim();
 					if({ beforeClean != '' }, {
-						:appendWords(out: segs, text: beforeClean, scale: scale, bold: bold, muted: muted);
+						appendWords(out: segs, text: beforeClean, scale: scale, bold: bold, muted: muted);
 					});
-					local String is linkLbl: :cleanInline(raw: raw:sliceRunes(start: lb + 1, end: rb)):trim();
+					local String is linkLbl: cleanInline(raw: raw:sliceRunes(start: lb + 1, end: rb)):trim();
 					local String is linkTgt: raw:sliceRunes(start: rb + 2, end: rp):trim();
 					if({ linkLbl != '' && linkTgt != '' }, {
 						if({ linkTgt:sStartsWith(prefix: '#@arg:') }, {
 							segs:add(item: :makeInlineArgRef(label: linkLbl, target: linkTgt, scale: scale) as Node);
 						}, {
-							if({ :linkResolves(target: linkTgt) }, {
+							if({ linkResolves(target: linkTgt) }, {
 								segs:add(item: :makeInlineLink(label: linkLbl, target: linkTgt, scale: scale, bold: bold) as Node);
 							}, {
-								:appendWords(out: segs, text: linkLbl, scale: scale, bold: bold, muted: muted);
+								appendWords(out: segs, text: linkLbl, scale: scale, bold: bold, muted: muted);
 							});
 						});
 					});
@@ -404,7 +404,7 @@ Class of Node is MarkdownView{
 	}
 
 	local Function of Boolean is isTableSeparator(String is trimmed){
-		if({ !:isTableLine(trimmed: trimmed) }, { return false; });
+		if({ !isTableLine(trimmed: trimmed) }, { return false; });
 		return trimmed:sContains(needle: '---');
 	}
 
@@ -427,31 +427,31 @@ Class of Node is MarkdownView{
 		if({ trimmed == '' }, { return true; });
 		if({ trimmed:sStartsWith(prefix: '```') }, { return true; });
 		if({ trimmed:sStartsWith(prefix: '<!--') }, { return true; });
-		if({ :headingLevel(trimmed: trimmed) > 0 }, { return true; });
-		if({ :isRuleLine(trimmed: trimmed) }, { return true; });
-		if({ :isTableLine(trimmed: trimmed) }, { return true; });
+		if({ headingLevel(trimmed: trimmed) > 0 }, { return true; });
+		if({ isRuleLine(trimmed: trimmed) }, { return true; });
+		if({ isTableLine(trimmed: trimmed) }, { return true; });
 		if({ trimmed:sStartsWith(prefix: '>') }, { return true; });
 		if({ trimmed:sStartsWith(prefix: '- ') || trimmed:sStartsWith(prefix: '* ') || trimmed:sStartsWith(prefix: '+ ') }, { return true; });
-		if({ :orderedListPrefixEnd(trimmed: trimmed) > 0 }, { return true; });
+		if({ orderedListPrefixEnd(trimmed: trimmed) > 0 }, { return true; });
 		return false;
 	}
 
 	local Function is addBlock(Node is child){
-		:contentCol:addChildFlex(child: child, expand: false);
+		contentCol:addChildFlex(child: child, expand: false);
 	}
 
 	local Function is addSpacer(Float is heightPt){
-		:addBlock(child: Padding(top: heightPt, child: Node()));
+		addBlock(child: Padding(top: heightPt, child: Node()));
 	}
 
 	local Function is addHeading(Int is level, String is text, Boolean is isFirst){
-		if({ !isFirst && :markdownTheme:headingTopGapPt > 0.0 }, {
-			:addSpacer(heightPt: :markdownTheme:headingTopGapPt);
+		if({ !isFirst && markdownTheme:headingTopGapPt > 0.0 }, {
+			addSpacer(heightPt: markdownTheme:headingTopGapPt);
 		});
-		local Float is scale: :markdownTheme:h4Scale;
-		if({ level == 1 }, { scale: :markdownTheme:h1Scale; });
-		if({ level == 2 }, { scale: :markdownTheme:h2Scale; });
-		if({ level == 3 }, { scale: :markdownTheme:h3Scale; });
+		local Float is scale: markdownTheme:h4Scale;
+		if({ level == 1 }, { scale: markdownTheme:h1Scale; });
+		if({ level == 2 }, { scale: markdownTheme:h2Scale; });
+		if({ level == 3 }, { scale: markdownTheme:h3Scale; });
 
 		local String is prefix: if({ level == 1 }, { '# ' }, {
 			if({ level == 2 }, { '## ' }, {
@@ -459,18 +459,18 @@ Class of Node is MarkdownView{
 			})
 		});
 		local String is body: text:sliceRunes(start: prefix:runeCount(), end: text:runeCount()):trim();
-		local Node is headingNode: :buildInlineNode(
+		local Node is headingNode: buildInlineNode(
 			raw: body,
 			scale: scale,
 			bold: :markdownTheme:headingBold,
 			muted: false,
 			prefixMarker: ''
 		);
-		local String is slug: :toAnchorSlug(headingText: body);
-		if({ :pendingHeadingIcon != '' }, {
-			local String is iconKey: :pendingHeadingIcon;
-			:pendingHeadingIcon: '';
-			local String is iconSvg: :headingIcons:getString(key: iconKey, default: '');
+		local String is slug: toAnchorSlug(headingText: body);
+		if({ pendingHeadingIcon != '' }, {
+			local String is iconKey: pendingHeadingIcon;
+			pendingHeadingIcon: '';
+			local String is iconSvg: headingIcons:getString(key: iconKey, default: '');
 			if({ iconSvg != '' }, {
 				local Float is iconPt: 14.0 * scale;
 				headingNode: Row(
@@ -484,13 +484,13 @@ Class of Node is MarkdownView{
 				) as Node;
 			});
 		});
-		if({ slug != '' && !:anchorNodes:has(key: slug) }, {
-			:anchorNodes:set(key: slug, value: headingNode);
+		if({ slug != '' && !anchorNodes:has(key: slug) }, {
+			anchorNodes:set(key: slug, value: headingNode);
 		});
-		:addBlock(child: headingNode);
+		addBlock(child: headingNode);
 
-		if({ level <= 2 && :markdownTheme:showHeadingRules }, {
-			:addBlock(child: Line(
+		if({ level <= 2 && markdownTheme:showHeadingRules }, {
+			addBlock(child: Line(
 				orientation: Line:HORIZONTAL,
 				thicknessPt: 1.0,
 				color: :markdownTheme:ruleColor
@@ -500,7 +500,7 @@ Class of Node is MarkdownView{
 
 	local Function is addCodeBlock(String is lang, String is code){
 		local Column is inner: Column(gapPt: 4.0, crossAlign: Align:STRETCH);
-		if({ lang != '' && :markdownTheme:showCodeLanguageHeader }, {
+		if({ lang != '' && markdownTheme:showCodeLanguageHeader }, {
 			inner:addChildFlex(child: Label(
 				text: lang:toUpper(),
 				sizeMultiplier: 0.78,
@@ -522,16 +522,16 @@ Class of Node is MarkdownView{
 			lineGapPt: :markdownTheme:codeLineGapPt
 		);
 		inner:addChildFlex(child: editor, expand: false);
-		if({ :pendingSigTag != '' }, {
-			:sigEditorsByTag:set(key: :pendingSigTag, value: editor);
-			:pendingSigTag: '';
+		if({ pendingSigTag != '' }, {
+			sigEditorsByTag:set(key: pendingSigTag, value: editor);
+			pendingSigTag: '';
 		});
 
 		local Panel is card: Panel(
 			child: inner,
 			paddingPt: :markdownTheme:codePadPt
 		);
-		:addBlock(child: card);
+		addBlock(child: card);
 	}
 
 	local Function is addTable(Array of Array of String is rows){
@@ -548,7 +548,7 @@ Class of Node is MarkdownView{
 			local Int is c: 0;
 			while({ c < colCount }, {
 				local String is rawCell: if({ c < rowCells:length() }, { rowCells:get(index: c) }, { '' });
-				cellNodes:add(item: :buildInlineNode(
+				cellNodes:add(item: buildInlineNode(
 					raw: rawCell,
 					scale: :markdownTheme:bodyScale,
 					bold: (r == 0),
@@ -575,7 +575,7 @@ Class of Node is MarkdownView{
 			r: r + 1;
 		});
 
-		:addBlock(child: Panel(child: tableCol, paddingPt: 8.0));
+		addBlock(child: Panel(child: tableCol, paddingPt: 8.0));
 	}
 
 	local Function is addQuote(String is text){
@@ -585,7 +585,7 @@ Class of Node is MarkdownView{
 			thicknessPt: 3.0,
 			color: :markdownTheme:quoteBarColor
 		);
-		local Node is bodyNode: :buildInlineNode(
+		local Node is bodyNode: buildInlineNode(
 			raw: text,
 			scale: :markdownTheme:bodyScale,
 			bold: false,
@@ -597,7 +597,7 @@ Class of Node is MarkdownView{
 			flexFlags: Array([false, true]),
 			gapPt: :markdownTheme:quoteIndentPt
 		);
-		:addBlock(child: row);
+		addBlock(child: row);
 	}
 
 	local Function of Int is listNestLevel(String is rawLine){
@@ -627,19 +627,19 @@ Class of Node is MarkdownView{
 			if({ nestLevel == 1 }, { effMarker: '◦'; });
 			if({ nestLevel >= 2 }, { effMarker: '▪'; });
 		});
-		local Node is itemNode: :buildInlineNode(
+		local Node is itemNode: buildInlineNode(
 			raw: text,
 			scale: :markdownTheme:bodyScale,
 			bold: false,
 			muted: false,
 			prefixMarker: effMarker
 		);
-		itemNode:setPaddingPt(left: :markdownTheme:listIndentPt * ((nestLevel + 1) as Float));
-		:addBlock(child: itemNode);
+		itemNode:setPaddingPt(left: markdownTheme:listIndentPt * ((nestLevel + 1) as Float));
+		addBlock(child: itemNode);
 	}
 
 	local Function is preScanAnchors(Array of String is lines){
-		:knownAnchors:clear();
+		knownAnchors:clear();
 		local Boolean is inFence: false;
 		local Int is i: 0;
 		while({ i < lines:length() }, {
@@ -648,7 +648,7 @@ Class of Node is MarkdownView{
 				inFence: !inFence;
 			}, {
 				if({ !inFence }, {
-					local Int is hl: :headingLevel(trimmed: t);
+					local Int is hl: headingLevel(trimmed: t);
 					if({ hl > 0 }, {
 						local String is prefix: if({ hl == 1 }, { '# ' }, {
 							if({ hl == 2 }, { '## ' }, {
@@ -656,8 +656,8 @@ Class of Node is MarkdownView{
 							})
 						});
 						local String is body: t:sliceRunes(start: prefix:runeCount(), end: t:runeCount()):trim();
-						local String is slug: :toAnchorSlug(headingText: body);
-						if({ slug != '' }, { :knownAnchors:set(key: slug, value: true); });
+						local String is slug: toAnchorSlug(headingText: body);
+						if({ slug != '' }, { knownAnchors:set(key: slug, value: true); });
 					});
 				});
 			});
@@ -667,22 +667,22 @@ Class of Node is MarkdownView{
 
 	## Executes rebuild.
 	Function is rebuild(){
-		:contentCol:clearChildren();
-		:anchorNodes:clear();
-		:knownAnchors:clear();
-		:sigEditorsByTag:clear();
-		:pendingSigTag: '';
-		:pendingHeadingIcon: '';
+		contentCol:clearChildren();
+		anchorNodes:clear();
+		knownAnchors:clear();
+		sigEditorsByTag:clear();
+		pendingSigTag: '';
+		pendingHeadingIcon: '';
 		local String is lf: String:fromCodePoint(code: 10);
 		local String is crlf: String:fromCodePoint(code: 13) . lf;
-		local String is src: :markdown:current():sReplaceAll(search: crlf, replacement: lf);
+		local String is src: markdown:current():sReplaceAll(search: crlf, replacement: lf);
 		if({ src:trim() == '' }, {
-			:markLayoutDirty();
+			markLayoutDirty();
 			return;
 		});
 
 		local Array of String is lines: src:sSplit(delimiter: lf);
-		:preScanAnchors(lines: lines);
+		preScanAnchors(lines: lines);
 		local Int is n: lines:length();
 		local Int is i: 0;
 		local Boolean is isFirstBlock: true;
@@ -698,11 +698,11 @@ Class of Node is MarkdownView{
 				if({ trimmed:sStartsWith(prefix: '<!--') }, {
 					if({ trimmed:sStartsWith(prefix: '<!-- @sig ') && trimmed:sContains(needle: '-->') }, {
 						local Int is endC: trimmed:sFind(needle: '-->');
-						:pendingSigTag: trimmed:sliceRunes(start: 10, end: endC):trim();
+						pendingSigTag: trimmed:sliceRunes(start: 10, end: endC):trim();
 					});
 					if({ trimmed:sStartsWith(prefix: '<!-- @icon ') && trimmed:sContains(needle: '-->') }, {
 						local Int is endI: trimmed:sFind(needle: '-->');
-						:pendingHeadingIcon: trimmed:sliceRunes(start: 11, end: endI):trim();
+						pendingHeadingIcon: trimmed:sliceRunes(start: 11, end: endI):trim();
 					});
 					while({ i < n && !lines:get(index: i):sContains(needle: '-->') }, {
 						i: i + 1;
@@ -723,17 +723,17 @@ Class of Node is MarkdownView{
 							i: i + 1;
 						});
 						if({ i < n }, { i: i + 1; });
-						:addCodeBlock(lang: lang, code: code);
+						addCodeBlock(lang: lang, code: code);
 						isFirstBlock: false;
 					}, {
-						local Int is hLevel: :headingLevel(trimmed: trimmed);
+						local Int is hLevel: headingLevel(trimmed: trimmed);
 						if({ hLevel > 0 }, {
-							:addHeading(level: hLevel, text: trimmed, isFirst: isFirstBlock);
+							addHeading(level: hLevel, text: trimmed, isFirst: isFirstBlock);
 							isFirstBlock: false;
 							i: i + 1;
 						}, {
-							if({ :isRuleLine(trimmed: trimmed) }, {
-								:addBlock(child: Line(
+							if({ isRuleLine(trimmed: trimmed) }, {
+								addBlock(child: Line(
 									orientation: Line:HORIZONTAL,
 									thicknessPt: 1.0,
 									color: :markdownTheme:ruleColor
@@ -741,16 +741,16 @@ Class of Node is MarkdownView{
 								isFirstBlock: false;
 								i: i + 1;
 							}, {
-								if({ :isTableLine(trimmed: trimmed) }, {
+								if({ isTableLine(trimmed: trimmed) }, {
 									local Array of Array of String is rows: Array();
-									while({ i < n && :isTableLine(trimmed: lines:get(index: i):trim()) }, {
+									while({ i < n && isTableLine(trimmed: lines:get(index: i):trim()) }, {
 										local String is tLine: lines:get(index: i):trim();
-										if({ !:isTableSeparator(trimmed: tLine) }, {
-											rows:add(item: :parseTableCells(trimmed: tLine));
+										if({ !isTableSeparator(trimmed: tLine) }, {
+											rows:add(item: parseTableCells(trimmed: tLine));
 										});
 										i: i + 1;
 									});
-									:addTable(rows: rows);
+									addTable(rows: rows);
 									isFirstBlock: false;
 								}, {
 									if({ trimmed:sStartsWith(prefix: '>') }, {
@@ -763,31 +763,31 @@ Class of Node is MarkdownView{
 											});
 											i: i + 1;
 										});
-										:addQuote(text: qText);
+										addQuote(text: qText);
 										isFirstBlock: false;
 									}, {
 										if({ trimmed:sStartsWith(prefix: '- ') || trimmed:sStartsWith(prefix: '* ') || trimmed:sStartsWith(prefix: '+ ') }, {
 											local String is itemText: trimmed:sliceRunes(start: 2, end: trimmed:runeCount()):trim();
-											:addListItem(marker: '•', text: itemText, nestLevel: :listNestLevel(rawLine: line));
+											addListItem(marker: '•', text: itemText, nestLevel: listNestLevel(rawLine: line));
 											isFirstBlock: false;
 											i: i + 1;
 										}, {
-											local Int is ordEnd: :orderedListPrefixEnd(trimmed: trimmed);
+											local Int is ordEnd: orderedListPrefixEnd(trimmed: trimmed);
 											if({ ordEnd > 0 }, {
 												local String is marker: trimmed:sliceRunes(start: 0, end: ordEnd - 1);
 												local String is itemText: trimmed:sliceRunes(start: ordEnd, end: trimmed:runeCount()):trim();
-												:addListItem(marker: marker, text: itemText, nestLevel: :listNestLevel(rawLine: line));
+												addListItem(marker: marker, text: itemText, nestLevel: listNestLevel(rawLine: line));
 												isFirstBlock: false;
 												i: i + 1;
 											}, {
 												# Paragraph: collect consecutive prose lines
 												local String is para: trimmed;
 												i: i + 1;
-												while({ i < n && !:isBlockStart(trimmed: lines:get(index: i):trim()) }, {
+												while({ i < n && !isBlockStart(trimmed: lines:get(index: i):trim()) }, {
 													para: para . ' ' . lines:get(index: i):trim();
 													i: i + 1;
 												});
-												:addBlock(child: :buildInlineNode(
+												addBlock(child: buildInlineNode(
 													raw: para,
 													scale: :markdownTheme:bodyScale,
 													bold: false,
@@ -806,6 +806,6 @@ Class of Node is MarkdownView{
 			});
 		});
 
-		:markLayoutDirty();
+		markLayoutDirty();
 	}
 }

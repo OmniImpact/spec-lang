@@ -21,26 +21,26 @@ Class is Deflate{
 	local Int is rBitCount: 0;
 
 	local Function is resetWriter(){
-		:outBytes: Array();
-		:bitBuf: 0;
-		:bitCount: 0;
+		outBytes: Array();
+		bitBuf: 0;
+		bitCount: 0;
 	}
 
 	local Function is writeBits(Int is val, Int is nBits){
-		:bitBuf: :bitBuf | ((val & ((1 << nBits) - 1)) << :bitCount);
-		:bitCount: :bitCount + nBits;
-		while({ :bitCount >= 8 }, {
-			:outBytes:add(item: :bitBuf & 255);
-			:bitBuf: :bitBuf >> 8;
-			:bitCount: :bitCount - 8;
+		bitBuf: bitBuf | ((val & ((1 << nBits) - 1)) << bitCount);
+		bitCount: bitCount + nBits;
+		while({ bitCount >= 8 }, {
+			outBytes:add(item: bitBuf & 255);
+			bitBuf: bitBuf >> 8;
+			bitCount: bitCount - 8;
 		});
 	}
 
 	local Function is flushWriter(){
-		if({ :bitCount > 0 }, {
-			:outBytes:add(item: :bitBuf & 255);
-			:bitBuf: 0;
-			:bitCount: 0;
+		if({ bitCount > 0 }, {
+			outBytes:add(item: bitBuf & 255);
+			bitBuf: 0;
+			bitCount: 0;
 		});
 	}
 
@@ -56,18 +56,18 @@ Class is Deflate{
 
 	local Function is writeFixedLitLen(Int is sym){
 		if({ sym <= 143 }, {
-			:writeBits(val: :reverseBits(val: 48 + sym, nBits: 8), nBits: 8);
+			writeBits(val: reverseBits(val: 48 + sym, nBits: 8), nBits: 8);
 			return;
 		});
 		if({ sym <= 255 }, {
-			:writeBits(val: :reverseBits(val: 400 + (sym - 144), nBits: 9), nBits: 9);
+			writeBits(val: reverseBits(val: 400 + (sym - 144), nBits: 9), nBits: 9);
 			return;
 		});
 		if({ sym <= 279 }, {
-			:writeBits(val: :reverseBits(val: sym - 256, nBits: 7), nBits: 7);
+			writeBits(val: reverseBits(val: sym - 256, nBits: 7), nBits: 7);
 			return;
 		});
-		:writeBits(val: :reverseBits(val: 192 + (sym - 280), nBits: 8), nBits: 8);
+		writeBits(val: reverseBits(val: 192 + (sym - 280), nBits: 8), nBits: 8);
 	}
 
 	local Function is writeMatch(Int is matchLen, Int is dist){
@@ -77,10 +77,10 @@ Class is Deflate{
 		while({ li + 1 < 29 && matchLen >= lenBase:get(index: li + 1, default: 259) }, {
 			li: li + 1;
 		});
-		:writeFixedLitLen(sym: 257 + li);
+		writeFixedLitLen(sym: 257 + li);
 		local Int is le: lenExtra:get(index: li, default: 0);
 		if({ le > 0 }, {
-			:writeBits(val: matchLen - lenBase:get(index: li, default: 3), nBits: le);
+			writeBits(val: matchLen - lenBase:get(index: li, default: 3), nBits: le);
 		});
 
 		local Array of Int is distBase: Array([1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577]);
@@ -89,10 +89,10 @@ Class is Deflate{
 		while({ di + 1 < 30 && dist >= distBase:get(index: di + 1, default: 32769) }, {
 			di: di + 1;
 		});
-		:writeBits(val: :reverseBits(val: di, nBits: 5), nBits: 5);
+		writeBits(val: reverseBits(val: di, nBits: 5), nBits: 5);
 		local Int is de: distExtra:get(index: di, default: 0);
 		if({ de > 0 }, {
-			:writeBits(val: dist - distBase:get(index: di, default: 1), nBits: de);
+			writeBits(val: dist - distBase:get(index: di, default: 1), nBits: de);
 		});
 	}
 
@@ -129,12 +129,12 @@ Class is Deflate{
 	## Compresses [data] using RFC 1951 LZ77 + Fixed Huffman (falling back to Stored if smaller).
 	Function of Array of Int is compress(Array of Int is data){
 		local Int is n: data:length();
-		if({ n == 0 }, { return :emitStored(data: data); });
+		if({ n == 0 }, { return emitStored(data: data); });
 
-		:resetWriter();
+		resetWriter();
 		# BFINAL=1, BTYPE=01 (Fixed Huffman)
-		:writeBits(val: 1, nBits: 1);
-		:writeBits(val: 1, nBits: 2);
+		writeBits(val: 1, nBits: 1);
+		writeBits(val: 1, nBits: 2);
 
 		local Map of Int to Int is headTable: Map();
 		local Int is i: 0;
@@ -159,7 +159,7 @@ Class is Deflate{
 				});
 			});
 			if({ bestLen >= 3 }, {
-				:writeMatch(matchLen: bestLen, dist: bestDist);
+				writeMatch(matchLen: bestLen, dist: bestDist);
 				local Int is k: 1;
 				while({ k < bestLen && (i + k + 3) <= n }, {
 					local Int is k2: ((data:get(index: i + k, default: 0) & 255) << 16) | ((data:get(index: i + k + 1, default: 0) & 255) << 8) | (data:get(index: i + k + 2, default: 0) & 255);
@@ -168,40 +168,40 @@ Class is Deflate{
 				});
 				i: i + bestLen;
 			}, {
-				:writeFixedLitLen(sym: data:get(index: i, default: 0) & 255);
+				writeFixedLitLen(sym: data:get(index: i, default: 0) & 255);
 				i: i + 1;
 			});
 		});
-		:writeFixedLitLen(sym: 256);
-		:flushWriter();
+		writeFixedLitLen(sym: 256);
+		flushWriter();
 
 		local Int is storedEst: n + 5 * ((n / 65535) + 1);
-		if({ :outBytes:length() > storedEst }, {
-			return :emitStored(data: data);
+		if({ outBytes:length() > storedEst }, {
+			return emitStored(data: data);
 		});
-		return :outBytes;
+		return outBytes;
 	}
 
 	# --- Full RFC 1951 Inflate (BTYPE 00, 01, 10) ---
 
 	local Function of Int is readBits(Int is nBits){
-		while({ :rBitCount < nBits }, {
-			local Int is b: if({ :inPos < :inBytes:length() }, { :inBytes:get(index: :inPos, default: 0) & 255 }, { 0 });
-			:inPos: :inPos + 1;
-			:rBitBuf: :rBitBuf | (b << :rBitCount);
-			:rBitCount: :rBitCount + 8;
+		while({ rBitCount < nBits }, {
+			local Int is b: if({ inPos < inBytes:length() }, { inBytes:get(index: inPos, default: 0) & 255 }, { 0 });
+			inPos: inPos + 1;
+			rBitBuf: rBitBuf | (b << rBitCount);
+			rBitCount: rBitCount + 8;
 		});
-		local Int is val: :rBitBuf & ((1 << nBits) - 1);
-		:rBitBuf: :rBitBuf >> nBits;
-		:rBitCount: :rBitCount - nBits;
+		local Int is val: rBitBuf & ((1 << nBits) - 1);
+		rBitBuf: rBitBuf >> nBits;
+		rBitCount: rBitCount - nBits;
 		return val;
 	}
 
 	local Function is alignByte(){
-		local Int is drop: :rBitCount & 7;
+		local Int is drop: rBitCount & 7;
 		if({ drop > 0 }, {
-			:rBitBuf: :rBitBuf >> drop;
-			:rBitCount: :rBitCount - drop;
+			rBitBuf: rBitBuf >> drop;
+			rBitCount: rBitCount - drop;
 		});
 	}
 
@@ -247,7 +247,7 @@ Class is Deflate{
 		local Int is index: 0;
 		local Int is len: 1;
 		while({ len < 16 }, {
-			code: (code << 1) | :readBits(nBits: 1);
+			code: (code << 1) | readBits(nBits: 1);
 			local Int is c: counts:get(index: len, default: 0);
 			if({ code - c < first }, {
 				return syms:get(index: index + (code - first), default: -1);
@@ -261,10 +261,10 @@ Class is Deflate{
 
 	## Decompresses an RFC 1951 DEFLATE stream [data] (supports BTYPE 00, 01, and 10).
 	Function of Array of Int is decompress(Array of Int is data){
-		:inBytes: data;
-		:inPos: 0;
-		:rBitBuf: 0;
-		:rBitCount: 0;
+		inBytes: data;
+		inPos: 0;
+		rBitBuf: 0;
+		rBitCount: 0;
 		local Array of Int is out: Array();
 
 		local Array of Int is lenBase: Array([3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258]);
@@ -275,15 +275,15 @@ Class is Deflate{
 
 		local Boolean is done: false;
 		while({ !done }, {
-			local Int is bfinal: :readBits(nBits: 1);
-			local Int is btype: :readBits(nBits: 2);
+			local Int is bfinal: readBits(nBits: 1);
+			local Int is btype: readBits(nBits: 2);
 			if({ btype == 0 }, {
-				:alignByte();
-				local Int is slen: :readBits(nBits: 16);
-				local Int is _nlen: :readBits(nBits: 16);
+				alignByte();
+				local Int is slen: readBits(nBits: 16);
+				local Int is _nlen: readBits(nBits: 16);
 				local Int is si: 0;
 				while({ si < slen }, {
-					out:add(item: :readBits(nBits: 8));
+					out:add(item: readBits(nBits: 8));
 					si: si + 1;
 				});
 			}, {
@@ -299,41 +299,41 @@ Class is Deflate{
 					while({ k < 32 }, { distLens:add(item: 5); k: k + 1; });
 				}, {
 					if({ btype == 2 }, {
-						local Int is hlit: :readBits(nBits: 5) + 257;
-						local Int is hdist: :readBits(nBits: 5) + 1;
-						local Int is hclen: :readBits(nBits: 4) + 4;
+						local Int is hlit: readBits(nBits: 5) + 257;
+						local Int is hdist: readBits(nBits: 5) + 1;
+						local Int is hclen: readBits(nBits: 4) + 4;
 						local Array of Int is clLens: Array();
 						local Int is ci: 0;
 						while({ ci < 19 }, { clLens:add(item: 0); ci: ci + 1; });
 						ci: 0;
 						while({ ci < hclen }, {
-							clLens:set(index: clOrder:get(index: ci, default: 0), item: :readBits(nBits: 3));
+							clLens:set(index: clOrder:get(index: ci, default: 0), item: readBits(nBits: 3));
 							ci: ci + 1;
 						});
 						local Array of Int is clCounts: Array();
 						local Array of Int is clSyms: Array();
-						:buildHuff(lengths: clLens, countsOut: clCounts, symsOut: clSyms);
+						buildHuff(lengths: clLens, countsOut: clCounts, symsOut: clSyms);
 
 						local Array of Int is allLens: Array();
 						local Int is totalCodes: hlit + hdist;
 						while({ allLens:length() < totalCodes }, {
-							local Int is sym: :decodeSym(counts: clCounts, syms: clSyms);
+							local Int is sym: decodeSym(counts: clCounts, syms: clSyms);
 							if({ sym < 0 }, { return out; });
 							if({ sym < 16 }, {
 								allLens:add(item: sym);
 							}, {
 								if({ sym == 16 }, {
-									local Int is rep: :readBits(nBits: 2) + 3;
+									local Int is rep: readBits(nBits: 2) + 3;
 									local Int is prevL: if({ allLens:length() > 0 }, { allLens:get(index: allLens:length() - 1, default: 0) }, { 0 });
 									local Int is ri: 0;
 									while({ ri < rep }, { allLens:add(item: prevL); ri: ri + 1; });
 								}, {
 									if({ sym == 17 }, {
-										local Int is rep2: :readBits(nBits: 3) + 3;
+										local Int is rep2: readBits(nBits: 3) + 3;
 										local Int is ri2: 0;
 										while({ ri2 < rep2 }, { allLens:add(item: 0); ri2: ri2 + 1; });
 									}, {
-										local Int is rep3: :readBits(nBits: 7) + 11;
+										local Int is rep3: readBits(nBits: 7) + 11;
 										local Int is ri3: 0;
 										while({ ri3 < rep3 }, { allLens:add(item: 0); ri3: ri3 + 1; });
 									});
@@ -350,14 +350,14 @@ Class is Deflate{
 
 				local Array of Int is litCounts: Array();
 				local Array of Int is litSyms: Array();
-				:buildHuff(lengths: litLens, countsOut: litCounts, symsOut: litSyms);
+				buildHuff(lengths: litLens, countsOut: litCounts, symsOut: litSyms);
 				local Array of Int is distCounts: Array();
 				local Array of Int is distSyms: Array();
-				:buildHuff(lengths: distLens, countsOut: distCounts, symsOut: distSyms);
+				buildHuff(lengths: distLens, countsOut: distCounts, symsOut: distSyms);
 
 				local Boolean is blockDone: false;
 				while({ !blockDone }, {
-					local Int is s: :decodeSym(counts: litCounts, syms: litSyms);
+					local Int is s: decodeSym(counts: litCounts, syms: litSyms);
 					if({ s < 0 || s == 256 }, {
 						blockDone: true;
 					}, {
@@ -365,9 +365,9 @@ Class is Deflate{
 							out:add(item: s);
 						}, {
 							local Int is lIdx: s - 257;
-							local Int is mLen: lenBase:get(index: lIdx, default: 3) + :readBits(nBits: lenExtra:get(index: lIdx, default: 0));
-							local Int is dSym: :decodeSym(counts: distCounts, syms: distSyms);
-							local Int is dist: distBase:get(index: dSym, default: 1) + :readBits(nBits: distExtra:get(index: dSym, default: 0));
+							local Int is mLen: lenBase:get(index: lIdx, default: 3) + readBits(nBits: lenExtra:get(index: lIdx, default: 0));
+							local Int is dSym: decodeSym(counts: distCounts, syms: distSyms);
+							local Int is dist: distBase:get(index: dSym, default: 1) + readBits(nBits: distExtra:get(index: dSym, default: 0));
 							local Int is mi: 0;
 							while({ mi < mLen }, {
 								local Int is srcIdx: out:length() - dist;

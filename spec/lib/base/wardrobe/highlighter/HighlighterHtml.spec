@@ -10,8 +10,8 @@ Class of MarkupHighlighter is HighlighterHtml{
 
 	## Initializes a new [HighlighterHtml] instance.
 	replace Function is init(){
-		:langId: 'html';
-		:langDisplay: 'HTML';
-		:extensions: Array(['.html', '.htm', '.xhtml']);
+		langId: 'html';
+		langDisplay: 'HTML';
+		extensions: Array(['.html', '.htm', '.xhtml']);
 	}
 }

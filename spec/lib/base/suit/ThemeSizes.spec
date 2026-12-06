@@ -42,7 +42,7 @@ Class is ThemeSizes{
 
 	## Converts a point measurement [pt] to physical pixels using [uiScaleFactor] and [windowScale].
 	Function of Int is px(Float is pt, Float is windowScale: 1.0){
-		local Float is v: pt * :uiScaleFactor * windowScale;
+		local Float is v: pt * uiScaleFactor * windowScale;
 		if({ v <= 0.0 }, { return 0; });
 		return (v + 0.5) as Int;
 	}

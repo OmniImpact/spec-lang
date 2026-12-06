@@ -11,5 +11,5 @@ Class is BinaryCodable{
 	## Writes this object's state into [writer]. Subclasses override this method.
 	##
 	## @param writer: Target binary writer.
-	Function is writeBinary(BinaryWriter is writer){}
+	Function is writeBinary(BinaryWriter is writer);
 }

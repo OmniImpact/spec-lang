@@ -35,15 +35,15 @@ Class is LintIssue{
 	##
 	## @return: `true` if warning, `false` if notice.
 	Function of Boolean is getIsWarning(){
-		return :isWarning;
+		return isWarning;
 	}
 
 	## Formats the issue for terminal display.
 	##
 	## @return: Formatted display string.
 	replace Function of String is toString(){
-		local String is tag: if({ :isWarning }, { '[Warning]' }, { '[Notice] ' });
-		local String is loc: if({ :line > 0 }, { 'Line ' . (:line as String) . ': ' }, { '' });
-		return '  ' . tag . ' ' . loc . :message;
+		local String is tag: if({ isWarning }, { '[Warning]' }, { '[Notice] ' });
+		local String is loc: if({ line > 0 }, { 'Line ' . (line as String) . ': ' }, { '' });
+		return '  ' . tag . ' ' . loc . message;
 	}
 }

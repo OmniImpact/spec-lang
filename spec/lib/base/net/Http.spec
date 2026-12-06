@@ -85,7 +85,7 @@ Class is Http{
 	local Function of HttpResponse is parseResponse(String is rawResp){
 		local Int is sep: rawResp:indexOf(search: "\r\n\r\n", default: -1);
 		if({ sep < 0 }, {
-			return HttpResponse:init(status: 0, statusText: 'Invalid HTTP response', body: rawResp);
+			return HttpResponse(status: 0, statusText: 'Invalid HTTP response', body: rawResp);
 		});
 
 		local String is headerBlock: rawResp:substring(start: 0, end: sep);
@@ -109,7 +109,7 @@ Class is Http{
 			});
 		});
 
-		local HttpResponse is resp: HttpResponse:init(status: status, statusText: statusText, body: '');
+		local HttpResponse is resp: HttpResponse(status: status, statusText: statusText, body: '');
 		local Int is li: 1;
 		while({ li < lines:length() }, {
 			local String is ln: lines:get(index: li, default: '');
@@ -123,7 +123,7 @@ Class is Http{
 		});
 
 		if({ resp:header(name: 'transfer-encoding'):toLower():contains(needle: 'chunked') }, {
-			body: :decodeChunked(raw: body);
+			body: decodeChunked(raw: body);
 		}, {
 			local String is clStr: resp:header(name: 'content-length');
 			if({ clStr != '' }, {
@@ -140,18 +140,18 @@ Class is Http{
 
 	local Function of String is exchangeOnce(Url is u, String is rawReq, Int is timeoutMs, Array of SpecError of HttpError is errOut){
 		if({ u:isHttps() }, {
-			local TlsClient is tls: TlsClient:init();
+			local TlsClient is tls: TlsClient();
 			local String is tlsErr: '';
 			if({ !tls:connect(host: u:host, port: u:port, timeoutMs: timeoutMs, onError: local Function(SpecError of TlsError is e){
 				tlsErr: e:description;
 			}) }, {
-				errOut:add(item: SpecError:init(kind: HttpError:CONNECTION_FAILED, description: 'TLS connect failed: ' . tlsErr));
+				errOut:add(item: SpecError(kind: HttpError:CONNECTION_FAILED, description: 'TLS connect failed: ' . tlsErr));
 				return '';
 			});
 			if({ !tls:sendString(text: rawReq, onError: local Function(SpecError of TlsError is e){
 				tlsErr: e:description;
 			}) }, {
-				errOut:add(item: SpecError:init(kind: HttpError:SEND_FAILED, description: 'TLS send failed: ' . tlsErr));
+				errOut:add(item: SpecError(kind: HttpError:SEND_FAILED, description: 'TLS send failed: ' . tlsErr));
 				tls:close();
 				return '';
 			});
@@ -161,12 +161,12 @@ Class is Http{
 		});
 
 		local String is errMsg: '';
-		local Socket is sock: Socket:init():connect(host: u:host, port: u:port, timeoutMs: timeoutMs, onError: local Function(SpecError of NetError is e){
+		local Socket is sock: Socket():connect(host: u:host, port: u:port, timeoutMs: timeoutMs, onError: local Function(SpecError of NetError is e){
 			errMsg: e:description;
 		});
 		if({ !sock:isOpen() }, {
 			local String is eStr: if({ errMsg != '' }, { errMsg }, { 'TCP connect failed to ' . u:host });
-			errOut:add(item: SpecError:init(kind: HttpError:CONNECTION_FAILED, description: eStr));
+			errOut:add(item: SpecError(kind: HttpError:CONNECTION_FAILED, description: eStr));
 			return '';
 		});
 		sock:setTimeout(timeoutMs: timeoutMs);
@@ -188,21 +188,21 @@ Class is Http{
 		local Url is curUrl: Url:parse(raw: req:url);
 		local HttpRequest is curReq: req;
 		local Int is hops: 0;
-		local HttpResponse is resp: HttpResponse:init(status: 0, body: '');
+		local HttpResponse is resp: HttpResponse(status: 0, body: '');
 		local Array of SpecError of HttpError is errOut: Array();
 
 		while({ hops <= req:maxRedirects }, local Function of Boolean(){
-			local String is rawReq: :buildRawRequest(u: curUrl, req: curReq);
+			local String is rawReq: buildRawRequest(u: curUrl, req: curReq);
 			errOut:clear();
-			local String is rawResp: :exchangeOnce(u: curUrl, rawReq: rawReq, timeoutMs: curReq:timeoutMs, errOut: errOut);
+			local String is rawResp: exchangeOnce(u: curUrl, rawReq: rawReq, timeoutMs: curReq:timeoutMs, errOut: errOut);
 			if({ errOut:length() > 0 }, {
 				if({ Mem:hasClosure(cb: onError) }, { onError(errOut:get(index: 0)); });
-				resp: HttpResponse:init(status: 0, body: '');
+				resp: HttpResponse(status: 0, body: '');
 				return false;
 			});
-			resp: :parseResponse(rawResp: rawResp);
+			resp: parseResponse(rawResp: rawResp);
 			if({ resp:status == 0 }, {
-				if({ Mem:hasClosure(cb: onError) }, { onError(SpecError:init(kind: HttpError:INVALID_RESPONSE, description: 'Invalid HTTP response from ' . curUrl:toString())); });
+				if({ Mem:hasClosure(cb: onError) }, { onError(SpecError(kind: HttpError:INVALID_RESPONSE, description: 'Invalid HTTP response from ' . curUrl:toString())); });
 				return false;
 			});
 			if({ resp:isRedirect() && hops < req:maxRedirects }, {
@@ -210,7 +210,7 @@ Class is Http{
 				if({ loc != '' }, {
 					curUrl: curUrl:resolve(location: loc);
 					if({ resp:status == 303 }, {
-						curReq: HttpRequest:init(method: 'GET', url: curUrl:toString(), timeoutMs: curReq:timeoutMs, maxRedirects: curReq:maxRedirects);
+						curReq: HttpRequest(method: 'GET', url: curUrl:toString(), timeoutMs: curReq:timeoutMs, maxRedirects: curReq:maxRedirects);
 					});
 					hops: hops + 1;
 					return true;
@@ -224,7 +224,7 @@ Class is Http{
 		});
 		if({ resp:status < 200 || resp:status >= 400 }, {
 			local String is msg: 'HTTP ' . (resp:status as String) . ' for ' . curUrl:toString();
-			if({ Mem:hasClosure(cb: onError) }, { onError(SpecError:init(kind: HttpError:HTTP_ERROR, description: msg)); });
+			if({ Mem:hasClosure(cb: onError) }, { onError(SpecError(kind: HttpError:HTTP_ERROR, description: msg)); });
 			return resp;
 		});
 		if({ Mem:hasClosure(cb: onSuccess) }, { onSuccess(resp); });
@@ -237,7 +237,7 @@ Class is Http{
 	Function of Task of HttpResponse is send(ThreadScope is scope, HttpRequest is request, Function is onSuccess: local Function(HttpResponse is _r){}, Function is onError: local Function(SpecError of HttpError is e){ :raiseError(error: e); }){
 		local ReadOnly of HttpRequest is roReq: ReadOnly(value: request);
 		return scope:spawn(task: local Function of HttpResponse(){
-			return :sendSync(req: roReq:get(), onSuccess: onSuccess, onError: onError);
+			return sendSync(req: roReq:get(), onSuccess: onSuccess, onError: onError);
 		});
 	}
 
@@ -245,18 +245,18 @@ Class is Http{
 	## [onSuccess](HttpResponse) or [onError] (a `SpecError of HttpError`)
 	## on the worker thread.
 	Function of Task of HttpResponse is get(ThreadScope is scope, String is url, Function is onSuccess: local Function(HttpResponse is _r){}, Function is onError: local Function(SpecError of HttpError is e){ :raiseError(error: e); }, String is userAgent: 'SpecNet/0.1'){
-		local HttpRequest is req: HttpRequest:init(method: 'GET', url: url);
+		local HttpRequest is req: HttpRequest(method: 'GET', url: url);
 		req:setHeader(name: 'User-Agent', value: userAgent);
-		return :send(scope: scope, request: req, onSuccess: onSuccess, onError: onError);
+		return send(scope: scope, request: req, onSuccess: onSuccess, onError: onError);
 	}
 
 	## Performs an asynchronous HTTP/HTTPS POST inside [scope], invoking
 	## [onSuccess](HttpResponse) or [onError] (a `SpecError of HttpError`)
 	## on the worker thread.
 	Function of Task of HttpResponse is post(ThreadScope is scope, String is url, String is body, String is contentType: 'application/json', Function is onSuccess: local Function(HttpResponse is _r){}, Function is onError: local Function(SpecError of HttpError is e){ :raiseError(error: e); }, String is userAgent: 'SpecNet/0.1'){
-		local HttpRequest is req: HttpRequest:init(method: 'POST', url: url);
+		local HttpRequest is req: HttpRequest(method: 'POST', url: url);
 		req:setHeader(name: 'User-Agent', value: userAgent);
 		req:withBody(body: body, contentType: contentType);
-		return :send(scope: scope, request: req, onSuccess: onSuccess, onError: onError);
+		return send(scope: scope, request: req, onSuccess: onSuccess, onError: onError);
 	}
 }

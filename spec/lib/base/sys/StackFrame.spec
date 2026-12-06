@@ -34,21 +34,21 @@ Class is StackFrame{
 	##
 	## @return: The frame's [SourceLocation].
 	Function of SourceLocation is getLocation(){
-		return :location;
+		return location;
 	}
 
 	## Returns the enclosing class name.
 	##
 	## @return: Class name string.
 	Function of String is getClassName(){
-		return :className;
+		return className;
 	}
 
 	## Returns the method name.
 	##
 	## @return: Method name string.
 	Function of String is getMethodName(){
-		return :methodName;
+		return methodName;
 	}
 
 	## Formats the frame as a standardized stack trace line.
@@ -56,13 +56,13 @@ Class is StackFrame{
 	## @return: "Class:method (file:line:col)" form, omitting absent parts.
 	replace Function of String is toString(){
 		local String is locStr: '';
-		if({ :location:getLine() > 0 }, {
-			locStr: ' (' . :location:toString() . ')';
+		if({ location:getLine() > 0 }, {
+			locStr: ' (' . location:toString() . ')';
 		});
-		local String is cn: :className;
+		local String is cn: className;
 		if({ cn:length() > 0 }, {
-			return cn . ':' . :methodName . locStr;
+			return cn . ':' . methodName . locStr;
 		});
-		return :methodName . locStr;
+		return methodName . locStr;
 	}
 }

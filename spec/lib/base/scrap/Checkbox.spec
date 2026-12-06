@@ -32,39 +32,39 @@ Class of Node is Checkbox{
 		:enabled: enabled;
 		:onChange: onChange;
 		:tooltip: tooltip;
-		:anim:offsetX:stop(snapVal: if({ checked }, { 1.0 }, { 0.0 }));
+		anim:offsetX:stop(snapVal: if({ checked }, { 1.0 }, { 0.0 }));
 	}
 
 	## Returns `true` if this node can accept keyboard focus.
-	replace Function of Boolean is canFocus(){ return :enabled; }
+	replace Function of Boolean is canFocus(){ return enabled; }
 	## Returns `true` if this node currently holds keyboard focus.
-	replace Function of Boolean is isFocused(){ return :focused; }
+	replace Function of Boolean is isFocused(){ return focused; }
 	## Updates keyboard focus state to [next].
-	replace Function is setFocused(Boolean is next){ :focused: next; }
+	replace Function is setFocused(Boolean is next){ focused: next; }
 
 	## Sets checked using [next].
 	Function is setChecked(Boolean is next){
-		if({ :checked != next }, {
-			:checked: next;
-			:anim:offsetX:animateTo(target: if({ next }, { 1.0 }, { 0.0 }), durationMs: 130);
-			:invalidate();
+		if({ checked != next }, {
+			checked: next;
+			anim:offsetX:animateTo(target: if({ next }, { 1.0 }, { 0.0 }), durationMs: 130);
+			invalidate();
 		});
 	}
 
 	local Function of Int is boxSizePx(){
-		local Int is px: :px(pt: :activeTheme:sizes:baseTextPt * :activeTheme:sizes:uiScaleFactor);
+		local Int is px: :px(pt: activeTheme:sizes:baseTextPt * activeTheme:sizes:uiScaleFactor);
 		return if({ px < 12 }, { 12 }, { px });
 	}
 
 	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
-		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
-		local Int is box: :boxSizePx();
-		local Int is ph: :px(pt: :activeTheme:sizes:baseTextPt * uiSf);
-		local Int is padX: :px(pt: :activeTheme:sizes:controlPaddingPt * uiSf);
-		local Int is padSmall: :px(pt: :activeTheme:sizes:compactControlPaddingPt * uiSf);
-		local Int is textW: if({ :label != '' }, { padX + DrawContext:measureWidth(text: :label, pixelHeight: ph) }, { 0 });
-		local Int is textH: if({ :label != '' }, { DrawContext:measureHeight(pixelHeight: ph) }, { 0 });
+		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
+		local Int is box: boxSizePx();
+		local Int is ph: px(pt: activeTheme:sizes:baseTextPt * uiSf);
+		local Int is padX: px(pt: activeTheme:sizes:controlPaddingPt * uiSf);
+		local Int is padSmall: px(pt: activeTheme:sizes:compactControlPaddingPt * uiSf);
+		local Int is textW: if({ label != '' }, { padX + DrawContext:measureWidth(text: label, pixelHeight: ph) }, { 0 });
+		local Int is textH: if({ label != '' }, { DrawContext:measureHeight(pixelHeight: ph) }, { 0 });
 		local Int is h: if({ textH > box }, { textH }, { box }) + (padSmall * 2);
 		local Int is w: box + textW + padSmall;
 		return Size(width: c:clampW(w: w), height: c:clampH(h: h));
@@ -72,25 +72,25 @@ Class of Node is Checkbox{
 
 	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
-		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
-		local Float is sf: :activeScale:factor * uiSf;
-		local Int is box: :boxSizePx();
-		local Int is bx: :bounds:x;
-		local Int is by: :bounds:y + ((:bounds:height - box) / 2);
+		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
+		local Float is sf: activeScale:factor * uiSf;
+		local Int is box: boxSizePx();
+		local Int is bx: bounds:x;
+		local Int is by: bounds:y + ((bounds:height - box) / 2);
 
-		local EffectConfig is fx: if({ :enabled }, {
-			:blendInteractiveEffect(effects: :activeTheme:effects, active: :checked)
+		local EffectConfig is fx: if({ enabled }, {
+			blendInteractiveEffect(effects: activeTheme:effects, active: checked)
 		}, { EffectConfig() });
-		:activeTheme:button:render(ctx: ctx, x: bx, y: by, w: box, h: box, scaleFactor: sf, effect: fx);
+		activeTheme:button:render(ctx: ctx, x: bx, y: by, w: box, h: box, scaleFactor: sf, effect: fx);
 
-		local MaterialEdge is ed: :activeTheme:button:resolvedEdge();
+		local MaterialEdge is ed: activeTheme:button:resolvedEdge();
 		local Int is btnPx: if({ ed:style != StrokeStyle:NONE && ed:thicknessPt > 0.0 }, {
-			local Int is t: :px(pt: ed:thicknessPt * uiSf);
+			local Int is t: px(pt: ed:thicknessPt * uiSf);
 			if({ t < 1 }, { 1 }, { t })
 		}, { 0 });
-		local Int is radPx: :px(pt: ed:cornerRadiusPt * uiSf);
+		local Int is radPx: px(pt: ed:cornerRadiusPt * uiSf);
 
-		local Float is effCheck: :anim:offsetX:current;
+		local Float is effCheck: anim:offsetX:current;
 		if({ effCheck > 0.01 }, {
 			local Int is inset: (box * 22) / 100;
 			local Int is minInset: btnPx + 1;
@@ -112,9 +112,9 @@ Class of Node is Checkbox{
 					local Int is maxInnerRad: innerPx / 2;
 					if({ innerRad > maxInnerRad }, { innerRad: maxInnerRad; });
 				});
-				if({ :enabled && effCheck >= 0.999 }, {
+				if({ enabled && effCheck >= 0.999 }, {
 					local Float is innerRadPt: if({ sf > 0.0 }, { (innerRad as Float) / sf }, { 0.0 });
-					local Material is acc: :activeTheme:accent;
+					local Material is acc: activeTheme:accent;
 					local Material is fillMat: Material(
 						name: 'checkboxFill',
 						background: acc:resolvedBackground(),
@@ -124,10 +124,10 @@ Class of Node is Checkbox{
 					if({ acc:hasAnchor() }, { fillMat:setAnchor(anchor: acc:anchorMaterial()); });
 					fillMat:render(ctx: ctx, x: ix, y: iy, w: innerPx, h: innerPx, scaleFactor: sf, effect: fx, useCache: false);
 				}, {
-					local Color is baseCk: if({ :enabled }, {
-						:activeTheme:accent:resolvedBackground():fill:baseColorA()
+					local Color is baseCk: if({ enabled }, {
+						activeTheme:accent:resolvedBackground():fill:baseColorA()
 					}, {
-						:activeTheme:foreground:edge:color
+						activeTheme:foreground:edge:color
 					});
 					local Int is ckCol: if({ effCheck < 0.999 }, {
 						baseCk:withAlpha(a: effCheck):toArgb()
@@ -137,14 +137,14 @@ Class of Node is Checkbox{
 			});
 		});
 
-		if({ :label != '' }, {
-			local Int is ph: :px(pt: :activeTheme:sizes:baseTextPt * uiSf);
+		if({ label != '' }, {
+			local Int is ph: px(pt: activeTheme:sizes:baseTextPt * uiSf);
 			local Int is th: DrawContext:measureHeight(pixelHeight: ph);
-			local Int is padX: :px(pt: :activeTheme:sizes:controlPaddingPt * uiSf);
-			local Int is fg: if({ :enabled }, {
-				:activeTheme:foreground:background:fill:baseColorA():toArgb()
+			local Int is padX: px(pt: activeTheme:sizes:controlPaddingPt * uiSf);
+			local Int is fg: if({ enabled }, {
+				activeTheme:foreground:background:fill:baseColorA():toArgb()
 			}, {
-				:activeTheme:foreground:edge:color:toArgb()
+				activeTheme:foreground:edge:color:toArgb()
 			});
 			ctx:drawText(
 				x: bx + box + padX,
@@ -160,22 +160,22 @@ Class of Node is Checkbox{
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 		if({ pe:kind == 1 }, {
-			local Boolean is inside: :enabled && :containsPoint(x: pe:x, y: pe:y);
-			if({ inside != :hovered }, {
-				:hovered: inside;
-				:anim:hoverT:animateTo(target: if({ inside }, { 1.0 }, { 0.0 }), durationMs: 110);
+			local Boolean is inside: enabled && containsPoint(x: pe:x, y: pe:y);
+			if({ inside != hovered }, {
+				hovered: inside;
+				anim:hoverT:animateTo(target: if({ inside }, { 1.0 }, { 0.0 }), durationMs: 110);
 			});
 			return false;
 		});
-		if({ !:enabled }, { return false; });
-		if({ pe:kind == 2 && pe:isLeftButton() && !pe:pressed && :containsPoint(x: pe:x, y: pe:y) }, {
-			:setChecked(next: !:checked);
-			:onChange(:checked);
+		if({ !enabled }, { return false; });
+		if({ pe:kind == 2 && pe:isLeftButton() && !pe:pressed && containsPoint(x: pe:x, y: pe:y) }, {
+			setChecked(next: !checked);
+			onChange(checked);
 			return true;
 		});
-		if({ pe:kind == 4 && pe:pressed && :focused && (KeyCode:isEnter(key: pe:key) || pe:key == KeyCode:SPACE) }, {
-			:setChecked(next: !:checked);
-			:onChange(:checked);
+		if({ pe:kind == 4 && pe:pressed && focused && (KeyCode:isEnter(key: pe:key) || pe:key == KeyCode:SPACE) }, {
+			setChecked(next: !checked);
+			onChange(checked);
 			return true;
 		});
 		return false;

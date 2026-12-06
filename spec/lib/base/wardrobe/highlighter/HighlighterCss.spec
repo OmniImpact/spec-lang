@@ -89,15 +89,15 @@ Class of Highlighter is HighlighterCss{
 			}, {
 			if({ b == 64 || b == 33 }, {
 				local Int is j: i + 1;
-				while({ j < len && :isCssIdentChar(b: lineStr:byteAt(index: j) & 255) }, {
+				while({ j < len && isCssIdentChar(b: lineStr:byteAt(index: j) & 255) }, {
 					j: j + 1;
 				});
 				curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: lineStr:substring(start: i, end: j), color: theme:synKeyword, fpx: fpx, bold: true, italic: false);
 				i: j;
 			}, {
-			if({ b == 35 && i + 1 < len && :isHexDigit(b: lineStr:byteAt(index: i + 1) & 255) }, {
+			if({ b == 35 && i + 1 < len && isHexDigit(b: lineStr:byteAt(index: i + 1) & 255) }, {
 				local Int is j: i + 1;
-				while({ j < len && :isHexDigit(b: lineStr:byteAt(index: j) & 255) }, {
+				while({ j < len && isHexDigit(b: lineStr:byteAt(index: j) & 255) }, {
 					j: j + 1;
 				});
 				curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: lineStr:substring(start: i, end: j), color: theme:synNumber, fpx: fpx, bold: false, italic: false);
@@ -114,9 +114,9 @@ Class of Highlighter is HighlighterCss{
 				curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: lineStr:substring(start: i, end: j), color: theme:synNumber, fpx: fpx, bold: false, italic: false);
 				i: j;
 			}, {
-			if({ :isCssIdentStart(b: b) }, {
+			if({ isCssIdentStart(b: b) }, {
 				local Int is j: i + 1;
-				while({ j < len && :isCssIdentChar(b: lineStr:byteAt(index: j) & 255) }, {
+				while({ j < len && isCssIdentChar(b: lineStr:byteAt(index: j) & 255) }, {
 					j: j + 1;
 				});
 				local String is word: lineStr:substring(start: i, end: j);
@@ -135,11 +135,11 @@ Class of Highlighter is HighlighterCss{
 				});
 				i: j;
 			}, {
-			if({ :isCssPunct(b: b) }, {
+			if({ isCssPunct(b: b) }, {
 				local Int is j: i + 1;
 				local Boolean is keepPunct: true;
 				while({ j < len && keepPunct }, {
-					if({ :isCssPunct(b: lineStr:byteAt(index: j) & 255) }, {
+					if({ isCssPunct(b: lineStr:byteAt(index: j) & 255) }, {
 						j: j + 1;
 					}, {
 						keepPunct: false;
@@ -152,7 +152,7 @@ Class of Highlighter is HighlighterCss{
 				local Boolean is stopPlain: false;
 				while({ j < len && !stopPlain }, {
 					local Int is nb: lineStr:byteAt(index: j) & 255;
-					if({ nb == 47 || nb == 34 || nb == 39 || nb == 64 || nb == 33 || nb == 35 || isDigit(b: nb) || :isCssIdentStart(b: nb) || :isCssPunct(b: nb) }, {
+					if({ nb == 47 || nb == 34 || nb == 39 || nb == 64 || nb == 33 || nb == 35 || isDigit(b: nb) || isCssIdentStart(b: nb) || isCssPunct(b: nb) }, {
 						stopPlain: true;
 					}, {
 						j: j + 1;

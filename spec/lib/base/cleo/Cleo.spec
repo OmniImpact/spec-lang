@@ -98,15 +98,15 @@ Class is Cleo{
 		:tickIntervalMs: tickIntervalMs;
 		:altScreen: altScreen;
 		:directOutput: directOutput;
-		:directRef: Array([directOutput]);
-		:directStartedRef: Array([false]);
-		:sections: [];
-		:slotMap: Map:init();
-		:idCounter: Array([0]);
-		:prevLines: Array();
-		:pendingCommits: Array();
+		directRef: Array([directOutput]);
+		directStartedRef: Array([false]);
+		sections: [];
+		slotMap: Map:init();
+		idCounter: Array([0]);
+		prevLines: Array();
+		pendingCommits: Array();
 
-		local CleoSection is defSec: :createSection(
+		local CleoSection is defSec: createSection(
 			title: '',
 			titleColor: :titleColor,
 			titleBgColor: :titleBgColor,
@@ -114,8 +114,8 @@ Class is Cleo{
 			fgColor: :fgColor,
 			bgColor: :bgColor
 		);
-		:defaultSection: defSec;
-		:sections:push(item: defSec);
+		defaultSection: defSec;
+		sections:push(item: defSec);
 	}
 
 	## Creates a standard grayscale rounded Cleo surface for Spec CLI tools.
@@ -135,7 +135,7 @@ Class is Cleo{
 
 	## Adds a standard grayscale section for Spec CLI tools.
 	Function of CleoSection is addToolSection(String is title){
-		return :addSection(
+		return addSection(
 			title: title,
 			titleColor: CleoColor:ansi(code: 254),
 			titleBgColor: CleoColor:ansi(code: 237),
@@ -153,29 +153,29 @@ Class is Cleo{
 		CleoColor is fgColor,
 		CleoColor is bgColor
 	){
-		local CleoSection is sec: CleoSection:init();
+		local CleoSection is sec: CleoSection();
 		sec:title: title;
 		sec:titleColor: titleColor;
 		sec:titleBgColor: titleBgColor;
 		sec:titlePlacement: titlePlacement;
 		sec:fgColor: fgColor;
 		sec:bgColor: bgColor;
-		sec:slotMap: :slotMap;
-		sec:idCounter: :idCounter;
-		sec:dirtyRef: :dirtyRef;
-		sec:directRef: :directRef;
-		sec:directStartedRef: :directStartedRef;
+		sec:slotMap: slotMap;
+		sec:idCounter: idCounter;
+		sec:dirtyRef: dirtyRef;
+		sec:directRef: directRef;
+		sec:directStartedRef: directStartedRef;
 		sec:hasDirectEmitCb: true;
 		sec:directEmitCb: local Function(CleoSection is targetSec, CleoSlot is slot){
-			:emitDirectSlotUnlocked(section: targetSec, slot: slot);
+			emitDirectSlotUnlocked(section: targetSec, slot: slot);
 		};
 		return sec;
 	}
 
 	## Sets direct output using [enabled].
 	Function is setDirectOutput(Boolean is enabled){
-		:directOutput: enabled;
-		:directRef:set(index: 0, item: enabled);
+		directOutput: enabled;
+		directRef:set(index: 0, item: enabled);
 	}
 
 	## Computes/returns add section (`CleoSection`) from [title], [titleColor].
@@ -195,7 +195,7 @@ Class is Cleo{
 		if({ fgColor:isSet() }, { effFg: fgColor; });
 		local CleoColor is effBg: :bgColor;
 		if({ bgColor:isSet() }, { effBg: bgColor; });
-		local CleoSection is sec: :createSection(
+		local CleoSection is sec: createSection(
 			title: title,
 			titleColor: effTC,
 			titleBgColor: effTB,
@@ -205,13 +205,13 @@ Class is Cleo{
 		);
 		Parallel:syncWith(lock: 77, action: {
 			# Replace unused empty initial defaultSection if this is the first explicit section
-			if(check: { :sections:length() == 1 && :defaultSection:slots:length() == 0 && :defaultSection:title == '' }, then: {
-				:sections:set(index: 0, item: sec);
-				:defaultSection: sec;
+			if(check: { sections:length() == 1 && defaultSection:slots:length() == 0 && defaultSection:title == '' }, then: {
+				sections:set(index: 0, item: sec);
+				defaultSection: sec;
 			}, else: {
-				:sections:push(item: sec);
+				sections:push(item: sec);
 			});
-			:dirtyRef:set(index: 0, item: true);
+			dirtyRef:set(index: 0, item: true);
 		});
 		return sec;
 	}
@@ -221,9 +221,9 @@ Class is Cleo{
 	Function of Int is addLine(String is text, CleoColor is color: CleoColor:default(), String is rightText: '', Boolean is bold: false, Boolean is wrap: false){
 		local Int is sid: 0;
 		Parallel:syncWith(lock: 77, action: {
-			sid: :defaultSection:addLine(text: text, color: color, rightText: rightText, bold: bold, wrap: wrap);
+			sid: defaultSection:addLine(text: text, color: color, rightText: rightText, bold: bold, wrap: wrap);
 		});
-		if({ :running }, { :flush(); });
+		if({ running }, { flush(); });
 		return sid;
 	}
 
@@ -231,9 +231,9 @@ Class is Cleo{
 	Function of Int is addThrobber(String is text, CleoColor is color: CleoColor:default(), String is rightText: ''){
 		local Int is sid: 0;
 		Parallel:syncWith(lock: 77, action: {
-			sid: :defaultSection:addThrobber(text: text, color: color, rightText: rightText);
+			sid: defaultSection:addThrobber(text: text, color: color, rightText: rightText);
 		});
-		if({ :running }, { :flush(); });
+		if({ running }, { flush(); });
 		return sid;
 	}
 
@@ -241,9 +241,9 @@ Class is Cleo{
 	Function of Int is addShapeThrobber(ThrobberShape is shape: ThrobberShape:DOT, ThrobberEffect is effect: ThrobberEffect:BLINK, String is text: '', CleoColor is color: CleoColor:default(), Array of CleoColor is palette: Array(), String is rightText: ''){
 		local Int is sid: 0;
 		Parallel:syncWith(lock: 77, action: {
-			sid: :defaultSection:addShapeThrobber(shape: shape, effect: effect, text: text, color: color, palette: palette, rightText: rightText);
+			sid: defaultSection:addShapeThrobber(shape: shape, effect: effect, text: text, color: color, palette: palette, rightText: rightText);
 		});
-		if({ :running }, { :flush(); });
+		if({ running }, { flush(); });
 		return sid;
 	}
 
@@ -251,9 +251,9 @@ Class is Cleo{
 	Function of Int is addProgressArea(String is text: '', CleoColor is stage1Color: CleoColor:ansi(code: 252), CleoColor is stage2Color: CleoColor:ansi(code: 243), CleoColor is trackColor: CleoColor:ansi(code: 236), Boolean is showTwoStagePercent: true){
 		local Int is sid: 0;
 		Parallel:syncWith(lock: 77, action: {
-			sid: :defaultSection:addProgressArea(text: text, stage1Color: stage1Color, stage2Color: stage2Color, trackColor: trackColor, showTwoStagePercent: showTwoStagePercent);
+			sid: defaultSection:addProgressArea(text: text, stage1Color: stage1Color, stage2Color: stage2Color, trackColor: trackColor, showTwoStagePercent: showTwoStagePercent);
 		});
-		if({ :running }, { :flush(); });
+		if({ running }, { flush(); });
 		return sid;
 	}
 
@@ -261,118 +261,118 @@ Class is Cleo{
 	Function of Int is addImage(CleoImage is image){
 		local Int is sid: 0;
 		Parallel:syncWith(lock: 77, action: {
-			sid: :defaultSection:addImage(image: image);
+			sid: defaultSection:addImage(image: image);
 		});
-		if({ :running }, { :flush(); });
+		if({ running }, { flush(); });
 		return sid;
 	}
 
 	## Executes update text with [index], [text], [rightText].
 	Function is updateText(Int is index, String is text, String is rightText: ''){
 		Parallel:syncWith(lock: 77, action: {
-			:defaultSection:updateText(index: index, text: text, rightText: rightText);
+			defaultSection:updateText(index: index, text: text, rightText: rightText);
 		});
-		if({ :running }, { :flush(); });
+		if({ running }, { flush(); });
 	}
 
 	## Sets color using [index], [color].
 	Function is setColor(Int is index, CleoColor is color){
 		Parallel:syncWith(lock: 77, action: {
-			:defaultSection:setColor(index: index, color: color);
+			defaultSection:setColor(index: index, color: color);
 		});
-		if({ :running }, { :flush(); });
+		if({ running }, { flush(); });
 	}
 
 	## Executes resolve slot with [index], [badge], [text], [color].
 	Function is resolveSlot(Int is index, String is badge, String is text, CleoColor is color: CleoColor:default(), String is rightText: ''){
 		Parallel:syncWith(lock: 77, action: {
-			:defaultSection:resolveSlot(index: index, badge: badge, text: text, color: color, rightText: rightText);
+			defaultSection:resolveSlot(index: index, badge: badge, text: text, color: color, rightText: rightText);
 		});
-		if({ :running }, { :flush(); });
+		if({ running }, { flush(); });
 	}
 
 	## Executes update progress with [index], [text], [stage1], [stage2], ....
 	Function is updateProgress(Int is index, String is text, Float is stage1, Float is stage2, String is rightText: ''){
 		Parallel:syncWith(lock: 77, action: {
-			:defaultSection:updateProgress(index: index, text: text, stage1: stage1, stage2: stage2, rightText: rightText);
+			defaultSection:updateProgress(index: index, text: text, stage1: stage1, stage2: stage2, rightText: rightText);
 		});
-		if({ :running }, { :flush(); });
+		if({ running }, { flush(); });
 	}
 
 	## Executes update image with [index], [image].
 	Function is updateImage(Int is index, CleoImage is image){
 		Parallel:syncWith(lock: 77, action: {
-			:defaultSection:updateImage(index: index, image: image);
+			defaultSection:updateImage(index: index, image: image);
 		});
-		if({ :running }, { :flush(); });
+		if({ running }, { flush(); });
 	}
 
 	## Executes commit line unlocked with [text], [color].
 	Function is commitLineUnlocked(String is text, CleoColor is color: CleoColor:default()){
 		local String is styled: if({ color:isSet() }, { color:fgSeq() . text . Ansi:reset() }, { text });
-		:pendingCommits:add(item: styled);
-		:dirtyRef:set(index: 0, item: true);
+		pendingCommits:add(item: styled);
+		dirtyRef:set(index: 0, item: true);
 	}
 
 	## Executes commit slot unlocked with [section], [slotId].
 	Function is commitSlotUnlocked(CleoSection is section, Int is slotId){
-		if({ :directOutput }, { return; });
+		if({ directOutput }, { return; });
 		if({ !section:slotMap:has(key: slotId) }, { return; });
 		local Int is termW: Ansi:terminalWidth();
-		local Int is totalW: :width:resolve(termWidth: termW, minCols: :minWidthCols, maxCols: :maxWidthCols);
-		local Boolean is hasOuter: :outerBorder != BorderStyle:NONE;
+		local Int is totalW: width:resolve(termWidth: termW, minCols: minWidthCols, maxCols: maxWidthCols);
+		local Boolean is hasOuter: outerBorder != BorderStyle:NONE;
 		local Int is innerW: if({ hasOuter }, { totalW - 4 }, { totalW });
 		if({ innerW < 8 }, { innerW: 8; });
-		local BorderGlyphs is og: BorderGlyphs:forStyle(style: :outerBorder);
-		local String is bc: :borderColor:fgSeq();
-		local String is brst: if({ :borderColor:isSet() }, { Ansi:reset() }, { '' });
-		local CleoSlot is slot: section:slotMap:get(key: slotId, default: CleoSlot:init(id: 0, kind: 0));
-		local Array of String is rows: slot:renderInnerLines(innerW: innerW, secFg: section:fgColor, secBg: section:bgColor, tick: :tickCount);
+		local BorderGlyphs is og: BorderGlyphs:forStyle(style: outerBorder);
+		local String is bc: borderColor:fgSeq();
+		local String is brst: if({ borderColor:isSet() }, { Ansi:reset() }, { '' });
+		local CleoSlot is slot: section:slotMap:get(key: slotId, default: CleoSlot(id: 0, kind: 0));
+		local Array of String is rows: slot:renderInnerLines(innerW: innerW, secFg: section:fgColor, secBg: section:bgColor, tick: tickCount);
 		local Int is ri: 0;
 		while({ ri < rows:length() }, {
 			local String is rowText: rows:get(index: ri, default: '');
 			if(check: { hasOuter }, then: {
 				local String is padBg: if({ section:bgColor:isSet() }, { section:bgColor:bgSeq() . ' ' . Ansi:reset() }, { ' ' });
-				:pendingCommits:add(item: bc . og:left . brst . padBg . rowText . padBg . bc . og:right . brst);
+				pendingCommits:add(item: bc . og:left . brst . padBg . rowText . padBg . bc . og:right . brst);
 			}, else: {
-				:pendingCommits:add(item: rowText);
+				pendingCommits:add(item: rowText);
 			});
 			ri: ri + 1;
 		});
-		:dirtyRef:set(index: 0, item: true);
+		dirtyRef:set(index: 0, item: true);
 	}
 
 	## Executes commit line with [text], [color].
 	Function is commitLine(String is text, CleoColor is color: CleoColor:default()){
 		local String is styled: if({ color:isSet() }, { color:fgSeq() . text . Ansi:reset() }, { text });
 		Parallel:syncWith(lock: 77, action: {
-			:pendingCommits:add(item: styled);
-			:dirtyRef:set(index: 0, item: true);
+			pendingCommits:add(item: styled);
+			dirtyRef:set(index: 0, item: true);
 		});
-		if({ :running }, { :flush(); });
+		if({ running }, { flush(); });
 	}
 
 	# --- Lifecycle ---
 
 	Function is emitDirectTopUnlocked(){
-		if({ :directTopPrinted }, { return; });
-		:directTopPrinted: true;
+		if({ directTopPrinted }, { return; });
+		directTopPrinted: true;
 		local Int is termW: Ansi:terminalWidth();
-		local Int is totalW: :width:resolve(termWidth: termW, minCols: :minWidthCols, maxCols: :maxWidthCols);
-		:lastFrameW: totalW;
-		local Boolean is hasOuter: :outerBorder != BorderStyle:NONE;
-		local BorderGlyphs is og: BorderGlyphs:forStyle(style: :outerBorder);
+		local Int is totalW: width:resolve(termWidth: termW, minCols: minWidthCols, maxCols: maxWidthCols);
+		lastFrameW: totalW;
+		local Boolean is hasOuter: outerBorder != BorderStyle:NONE;
+		local BorderGlyphs is og: BorderGlyphs:forStyle(style: outerBorder);
 		local Int is innerW: if({ hasOuter }, { totalW - 4 }, { totalW });
 		if({ innerW < 8 }, { innerW: 8; });
 		if(check: { hasOuter }, then: {
-			Output:line(text: :buildRuleLine(
+			Output:line(text: buildRuleLine(
 				leftCap: og:topLeft, fill: og:top, rightCap: og:topRight,
 				innerW: innerW, lineColor: :borderColor,
 				titleText: :title, tFg: :titleColor, tBg: :titleBgColor
 			));
 		}, else: {
-			if({ :title != '' }, {
-				Output:line(text: :buildHeaderRow(
+			if({ title != '' }, {
+				Output:line(text: buildHeaderRow(
 					leftB: '', rightB: '', innerW: innerW,
 					titleText: :title, tFg: :titleColor, tBg: :titleBgColor,
 					secFg: :fgColor, secBg: :bgColor
@@ -383,29 +383,29 @@ Class is Cleo{
 
 	## Executes emit direct slot unlocked with [section], [slot].
 	Function is emitDirectSlotUnlocked(CleoSection is section, CleoSlot is slot){
-		:emitDirectTopUnlocked();
+		emitDirectTopUnlocked();
 		local Int is termW: Ansi:terminalWidth();
-		local Int is totalW: :width:resolve(termWidth: termW, minCols: :minWidthCols, maxCols: :maxWidthCols);
-		local Boolean is hasOuter: :outerBorder != BorderStyle:NONE;
+		local Int is totalW: width:resolve(termWidth: termW, minCols: minWidthCols, maxCols: maxWidthCols);
+		local Boolean is hasOuter: outerBorder != BorderStyle:NONE;
 		local Int is innerW: if({ hasOuter }, { totalW - 4 }, { totalW });
 		if({ innerW < 8 }, { innerW: 8; });
-		local BorderGlyphs is og: BorderGlyphs:forStyle(style: :outerBorder);
-		local BorderGlyphs is dg: BorderGlyphs:forStyle(style: :dividerBorder);
-		local String is bc: :borderColor:fgSeq();
-		local String is brst: if({ :borderColor:isSet() }, { Ansi:reset() }, { '' });
+		local BorderGlyphs is og: BorderGlyphs:forStyle(style: outerBorder);
+		local BorderGlyphs is dg: BorderGlyphs:forStyle(style: dividerBorder);
+		local String is bc: borderColor:fgSeq();
+		local String is brst: if({ borderColor:isSet() }, { Ansi:reset() }, { '' });
 
 		if({ !section:directHeaderPrinted }, {
 			section:directHeaderPrinted: true;
-			local Int is visIdx: :directSectionsEmitted;
-			:directSectionsEmitted: :directSectionsEmitted + 1;
+			local Int is visIdx: directSectionsEmitted;
+			directSectionsEmitted: directSectionsEmitted + 1;
 			if({ visIdx > 0 }, {
 				local Boolean is inlineSecTitle: section:title != '' && section:titlePlacement == TitlePlacement:INLINE_BORDER;
-				if(check: { :dividerBorder != BorderStyle:NONE }, then: {
+				if(check: { dividerBorder != BorderStyle:NONE }, then: {
 					local String is dl: if({ hasOuter }, { og:divLeft }, { dg:divLeft });
 					local String is dr: if({ hasOuter }, { og:divRight }, { dg:divRight });
 					local String is divTitle: '';
 					if({ inlineSecTitle }, { divTitle: section:title; });
-					Output:line(text: :buildRuleLine(
+					Output:line(text: buildRuleLine(
 						leftCap: dl, fill: dg:divMid, rightCap: dr,
 						innerW: innerW, lineColor: :dividerColor,
 						titleText: divTitle,
@@ -413,7 +413,7 @@ Class is Cleo{
 					));
 				}, else: {
 					if({ inlineSecTitle }, {
-						Output:line(text: :buildHeaderRow(
+						Output:line(text: buildHeaderRow(
 							leftB: og:left, rightB: og:right, innerW: innerW,
 							titleText: section:title, tFg: section:titleColor, tBg: section:titleBgColor,
 							secFg: section:fgColor, secBg: section:bgColor
@@ -421,8 +421,8 @@ Class is Cleo{
 					});
 				});
 			});
-			if({ section:title != '' && (section:titlePlacement == TitlePlacement:HEADER_ROW || (visIdx == 0 && :title != '')) }, {
-				Output:line(text: :buildHeaderRow(
+			if({ section:title != '' && (section:titlePlacement == TitlePlacement:HEADER_ROW || (visIdx == 0 && title != '')) }, {
+				Output:line(text: buildHeaderRow(
 					leftB: og:left, rightB: og:right, innerW: innerW,
 					titleText: section:title, tFg: section:titleColor, tBg: section:titleBgColor,
 					secFg: section:fgColor, secBg: section:bgColor
@@ -447,74 +447,74 @@ Class is Cleo{
 	## Starts direct line-by-line output mode without requiring a ThreadScope.
 	Function is startDirect(){
 		Parallel:syncWith(lock: 77, action: {
-			if({ :running }, { return; });
-			:directOutput: true;
-			:directRef:set(index: 0, item: true);
-			:ttyMode: false;
-			:running: true;
-			:directStartedRef:set(index: 0, item: true);
-			:emitDirectTopUnlocked();
+			if({ running }, { return; });
+			directOutput: true;
+			directRef:set(index: 0, item: true);
+			ttyMode: false;
+			running: true;
+			directStartedRef:set(index: 0, item: true);
+			emitDirectTopUnlocked();
 			local Int is si: 0;
-			while({ si < :sections:length() }, {
-				local CleoSection is sec: :sections:get(index: si);
+			while({ si < sections:length() }, {
+				local CleoSection is sec: sections:get(index: si);
 				local Int is sli: 0;
 				while({ sli < sec:slots:length() }, {
 					local CleoSlot is sl: sec:slots:get(index: sli);
 					if({ sl:kind == 0 }, {
-						:emitDirectSlotUnlocked(section: sec, slot: sl);
+						emitDirectSlotUnlocked(section: sec, slot: sl);
 					});
 					sli: sli + 1;
 				});
 				si: si + 1;
 			});
-			:dirtyRef:set(index: 0, item: true);
+			dirtyRef:set(index: 0, item: true);
 		});
-		:flush();
+		flush();
 	}
 
 	## Executes start with [scope].
 	Function is start(ThreadScope is scope){
 		local Boolean is isDirect: false;
 		Parallel:syncWith(lock: 77, action: {
-			if({ :running }, { return; });
-			isDirect: :directOutput;
+			if({ running }, { return; });
+			isDirect: directOutput;
 			if({ isDirect }, {
-				:ttyMode: false;
-				:running: true;
-				:directStartedRef:set(index: 0, item: true);
-				:emitDirectTopUnlocked();
+				ttyMode: false;
+				running: true;
+				directStartedRef:set(index: 0, item: true);
+				emitDirectTopUnlocked();
 				local Int is si: 0;
-				while({ si < :sections:length() }, {
-					local CleoSection is sec: :sections:get(index: si);
+				while({ si < sections:length() }, {
+					local CleoSection is sec: sections:get(index: si);
 					local Int is sli: 0;
 					while({ sli < sec:slots:length() }, {
 						local CleoSlot is sl: sec:slots:get(index: sli);
 						if({ sl:kind == 0 }, {
-							:emitDirectSlotUnlocked(section: sec, slot: sl);
+							emitDirectSlotUnlocked(section: sec, slot: sl);
 						});
 						sli: sli + 1;
 					});
 					si: si + 1;
 				});
-				:dirtyRef:set(index: 0, item: true);
+				dirtyRef:set(index: 0, item: true);
 				return;
 			});
-			:ttyMode: Ansi:isTty();
-			if({ :ttyMode }, {
+			ttyMode: Ansi:isTty();
+			if({ ttyMode }, {
 				Ansi:enableVirtualTerminal();
-				if({ :altScreen }, {
+				if({ altScreen }, {
 					Output:consOut(text: Ansi:enterAltScreen() . Ansi:hideCursor());
 				}, {
 					Output:consOut(text: Ansi:hideCursor());
 				});
 			});
-			:running: true;
-			:dirtyRef:set(index: 0, item: true);
+			running: true;
+			dirtyRef:set(index: 0, item: true);
 		});
-		:flush();
-		if({ !isDirect && :ttyMode && :tickIntervalMs > 0 }, {
-			:timerId: Time:setInterval(scope: scope, ms: :tickIntervalMs, count: 0, callback: {
-				:tick();
+		flush();
+		if({ !isDirect && ttyMode && tickIntervalMs > 0 }, {
+			timerId: Time:setInterval(scope: scope, ms: tickIntervalMs, count: 0, callback: {
+				tick();
 			});
 		});
 	}
@@ -522,10 +522,10 @@ Class is Cleo{
 	## Executes tick.
 	Function is tick(){
 		Parallel:syncWith(lock: 77, action: {
-			if({ !:running }, { return; });
-			:tickCount: :tickCount + 1;
-			:dirtyRef:set(index: 0, item: true);
-			:flushUnlocked();
+			if({ !running }, { return; });
+			tickCount: tickCount + 1;
+			dirtyRef:set(index: 0, item: true);
+			flushUnlocked();
 		});
 	}
 
@@ -533,25 +533,25 @@ Class is Cleo{
 	Function is finish(){
 		local Int is tid: -1;
 		Parallel:syncWith(lock: 77, action: {
-			tid: :timerId;
-			:timerId: -1;
-			:running: false;
-			:dirtyRef:set(index: 0, item: true);
+			tid: timerId;
+			timerId: -1;
+			running: false;
+			dirtyRef:set(index: 0, item: true);
 		});
 		if({ tid >= 0 }, {
 			Time:cancelTimer(timerId: tid);
 		});
-		if({ :ttyMode && :altScreen }, {
+		if({ ttyMode && altScreen }, {
 			Parallel:syncWith(lock: 77, action: {
-				:prevLines: Array();
-				:prevTermW: 0;
-				:prevTermH: 0;
-				:lastFrameW: 0;
+				prevLines: Array();
+				prevTermW: 0;
+				prevTermH: 0;
+				lastFrameW: 0;
 				Output:consOut(text: Ansi:exitAltScreen());
 			});
 		});
-		:flushFinal();
-		if({ :ttyMode }, {
+		flushFinal();
+		if({ ttyMode }, {
 			Output:consOut(text: Ansi:showCursor());
 		});
 	}
@@ -581,9 +581,9 @@ Class is Cleo{
 		local CleoColor is effBg: if({ tBg:isSet() }, { tBg }, { secBg });
 		local String is padded: CleoText:padRight(text: titleText, width: innerW);
 		local String is styled: effBg:bgSeq() . effFg:fgSeq() . Ansi:bold() . padded . Ansi:reset();
-		local String is bc: :borderColor:fgSeq();
-		local String is brst: if({ :borderColor:isSet() }, { Ansi:reset() }, { '' });
-		if({ :outerBorder == BorderStyle:NONE }, {
+		local String is bc: borderColor:fgSeq();
+		local String is brst: if({ borderColor:isSet() }, { Ansi:reset() }, { '' });
+		if({ outerBorder == BorderStyle:NONE }, {
 			return styled;
 		});
 		return bc . leftB . brst . ' ' . styled . ' ' . bc . rightB . brst;
@@ -592,26 +592,26 @@ Class is Cleo{
 	## Computes/returns build frame lines (`Array of String`).
 	Function of Array of String is buildFrameLines(){
 		local Int is termW: Ansi:terminalWidth();
-		local Int is totalW: :width:resolve(termWidth: termW, minCols: :minWidthCols, maxCols: :maxWidthCols);
-		:lastFrameW: totalW;
-		local Boolean is hasOuter: :outerBorder != BorderStyle:NONE;
-		local BorderGlyphs is og: BorderGlyphs:forStyle(style: :outerBorder);
-		local BorderGlyphs is dg: BorderGlyphs:forStyle(style: :dividerBorder);
+		local Int is totalW: width:resolve(termWidth: termW, minCols: minWidthCols, maxCols: maxWidthCols);
+		lastFrameW: totalW;
+		local Boolean is hasOuter: outerBorder != BorderStyle:NONE;
+		local BorderGlyphs is og: BorderGlyphs:forStyle(style: outerBorder);
+		local BorderGlyphs is dg: BorderGlyphs:forStyle(style: dividerBorder);
 
 		local Int is innerW: if({ hasOuter }, { totalW - 4 }, { totalW });
 		if({ innerW < 8 }, { innerW: 8; });
 
 		local Array of String is lines: Array();
-		if(check: { !:hasCommittedHeader }, then: {
+		if(check: { !hasCommittedHeader }, then: {
 			if(check: { hasOuter }, then: {
-				lines:add(item: :buildRuleLine(
+				lines:add(item: buildRuleLine(
 					leftCap: og:topLeft, fill: og:top, rightCap: og:topRight,
 					innerW: innerW, lineColor: :borderColor,
 					titleText: :title, tFg: :titleColor, tBg: :titleBgColor
 				));
 			}, else: {
-				if({ :title != '' }, {
-					lines:add(item: :buildHeaderRow(
+				if({ title != '' }, {
+					lines:add(item: buildHeaderRow(
 						leftB: '', rightB: '', innerW: innerW,
 						titleText: :title, tFg: :titleColor, tBg: :titleBgColor,
 						secFg: :fgColor, secBg: :bgColor
@@ -620,21 +620,21 @@ Class is Cleo{
 			});
 		});
 
-		local String is bc: :borderColor:fgSeq();
-		local String is brst: if({ :borderColor:isSet() }, { Ansi:reset() }, { '' });
+		local String is bc: borderColor:fgSeq();
+		local String is brst: if({ borderColor:isSet() }, { Ansi:reset() }, { '' });
 		local Int is si: 0;
-		local Int is visIdx: if({ :hasCommittedHeader }, { 1 }, { 0 });
-		while({ si < :sections:length() }, {
-			local CleoSection is sec: :sections:get(index: si);
+		local Int is visIdx: if({ hasCommittedHeader }, { 1 }, { 0 });
+		while({ si < sections:length() }, {
+			local CleoSection is sec: sections:get(index: si);
 			if({ sec:slots:length() > 0 }, {
-				if({ visIdx > 0 && !(:hasCommittedHeader && si == 0) }, {
+				if({ visIdx > 0 && !(hasCommittedHeader && si == 0) }, {
 					local Boolean is inlineSecTitle: sec:title != '' && sec:titlePlacement == TitlePlacement:INLINE_BORDER;
-					if(check: { :dividerBorder != BorderStyle:NONE }, then: {
+					if(check: { dividerBorder != BorderStyle:NONE }, then: {
 						local String is dl: if({ hasOuter }, { og:divLeft }, { dg:divLeft });
 						local String is dr: if({ hasOuter }, { og:divRight }, { dg:divRight });
 						local String is divTitle: '';
 						if({ inlineSecTitle }, { divTitle: sec:title; });
-						lines:add(item: :buildRuleLine(
+						lines:add(item: buildRuleLine(
 							leftCap: dl, fill: dg:divMid, rightCap: dr,
 							innerW: innerW, lineColor: :dividerColor,
 							titleText: divTitle,
@@ -642,7 +642,7 @@ Class is Cleo{
 						));
 					}, else: {
 						if({ inlineSecTitle }, {
-							lines:add(item: :buildHeaderRow(
+							lines:add(item: buildHeaderRow(
 								leftB: og:left, rightB: og:right, innerW: innerW,
 								titleText: sec:title, tFg: sec:titleColor, tBg: sec:titleBgColor,
 								secFg: sec:fgColor, secBg: sec:bgColor
@@ -650,8 +650,8 @@ Class is Cleo{
 						});
 					});
 				});
-				if({ !(:hasCommittedHeader && si == 0) && sec:title != '' && (sec:titlePlacement == TitlePlacement:HEADER_ROW || (visIdx == 0 && :title != '')) }, {
-					lines:add(item: :buildHeaderRow(
+				if({ !(hasCommittedHeader && si == 0) && sec:title != '' && (sec:titlePlacement == TitlePlacement:HEADER_ROW || (visIdx == 0 && title != '')) }, {
+					lines:add(item: buildHeaderRow(
 						leftB: og:left, rightB: og:right, innerW: innerW,
 						titleText: sec:title, tFg: sec:titleColor, tBg: sec:titleBgColor,
 						secFg: sec:fgColor, secBg: sec:bgColor
@@ -660,7 +660,7 @@ Class is Cleo{
 				local Int is sli: 0;
 				while({ sli < sec:slots:length() }, {
 					local CleoSlot is slot: sec:slots:get(index: sli);
-					local Array of String is rows: slot:renderInnerLines(innerW: innerW, secFg: sec:fgColor, secBg: sec:bgColor, tick: :tickCount);
+					local Array of String is rows: slot:renderInnerLines(innerW: innerW, secFg: sec:fgColor, secBg: sec:bgColor, tick: tickCount);
 					local Int is ri: 0;
 					while({ ri < rows:length() }, {
 						local String is rowText: rows:get(index: ri, default: '');
@@ -680,7 +680,7 @@ Class is Cleo{
 		});
 
 		if({ hasOuter }, {
-			lines:add(item: :buildRuleLine(
+			lines:add(item: buildRuleLine(
 				leftCap: og:bottomLeft, fill: og:bottom, rightCap: og:bottomRight,
 				innerW: innerW, lineColor: :borderColor,
 				titleText: '', tFg: CleoColor:default(), tBg: CleoColor:default()
@@ -691,37 +691,37 @@ Class is Cleo{
 
 	## Executes mark dirty.
 	Function is markDirty(){
-		:dirtyRef:set(index: 0, item: true);
+		dirtyRef:set(index: 0, item: true);
 	}
 
 	## Executes flush unlocked.
 	Function is flushUnlocked(){
-		if({ !:dirtyRef:get(index: 0, default: false) && :pendingCommits:length() == 0 }, { return; });
-		:dirtyRef:set(index: 0, item: false);
+		if({ !dirtyRef:get(index: 0, default: false) && pendingCommits:length() == 0 }, { return; });
+		dirtyRef:set(index: 0, item: false);
 
-		if({ !:ttyMode }, {
+		if({ !ttyMode }, {
 			local Int is ci: 0;
-			while({ ci < :pendingCommits:length() }, {
-				Output:line(text: :pendingCommits:get(index: ci, default: ''));
+			while({ ci < pendingCommits:length() }, {
+				Output:line(text: pendingCommits:get(index: ci, default: ''));
 				ci: ci + 1;
 			});
-			:pendingCommits: Array();
+			pendingCommits: Array();
 			return;
 		});
 
-		local Int is prevFrameW: :lastFrameW;
+		local Int is prevFrameW: lastFrameW;
 		local Boolean is pinningNow: false;
-		if({ :pendingCommits:length() > 0 && !:hasCommittedHeader }, {
-			:hasCommittedHeader: true;
+		if({ pendingCommits:length() > 0 && !hasCommittedHeader }, {
+			hasCommittedHeader: true;
 			pinningNow: true;
 		});
-		local Array of String is nextLines: :buildFrameLines();
-		local Int is prevCount: :prevLines:length();
+		local Array of String is nextLines: buildFrameLines();
+		local Int is prevCount: prevLines:length();
 		local Int is nextCount: nextLines:length();
 		local Int is termW: Ansi:terminalWidth();
 		local Int is termH: Ansi:terminalHeight();
 		local Int is visCap: if({ termH > 1 }, { termH - 1 }, { 23 });
-		local Boolean is resized: (:prevTermW > 0 && termW != :prevTermW) || (:prevTermH > 0 && termH != :prevTermH);
+		local Boolean is resized: (prevTermW > 0 && termW != prevTermW) || (prevTermH > 0 && termH != prevTermH);
 		local String is out: Ansi:beginSyncUpdate();
 
 		local Int is startLineIdx: 0;
@@ -729,10 +729,10 @@ Class is Cleo{
 			startLineIdx: nextCount - visCap;
 		});
 
-		if(check: { :altScreen }, then: {
+		if(check: { altScreen }, then: {
 			out: out . Ansi:moveTo(row: 1, col: 1) . Ansi:eraseToEnd();
 		}, else: {
-			local Int is upCount: :computeRewindLines(prevCount: prevCount, prevFrameW: prevFrameW, termW: termW, visCap: visCap);
+			local Int is upCount: computeRewindLines(prevCount: prevCount, prevFrameW: prevFrameW, termW: termW, visCap: visCap);
 			if({ pinningNow && upCount >= 2 }, {
 				upCount: upCount - 2;
 			});
@@ -747,11 +747,11 @@ Class is Cleo{
 
 		# Emit any committed lines permanently above the live frame
 		local Int is ci: 0;
-		while({ ci < :pendingCommits:length() }, {
-			out: out . Ansi:eraseLine() . :pendingCommits:get(index: ci, default: '') . "\n";
+		while({ ci < pendingCommits:length() }, {
+			out: out . Ansi:eraseLine() . pendingCommits:get(index: ci, default: '') . "\n";
 			ci: ci + 1;
 		});
-		:pendingCommits: Array();
+		pendingCommits: Array();
 
 		# Emit live frame lines (visible window when frame exceeds terminal height)
 		local Int is li: startLineIdx;
@@ -763,38 +763,38 @@ Class is Cleo{
 			out: out . Ansi:eraseToEnd();
 		});
 		out: out . Ansi:endSyncUpdate();
-		:prevLines: nextLines;
-		:prevTermW: termW;
-		:prevTermH: termH;
+		prevLines: nextLines;
+		prevTermW: termW;
+		prevTermH: termH;
 		Output:consOut(text: out);
 	}
 
 	## Executes flush.
 	Function is flush(){
 		Parallel:syncWith(lock: 77, action: {
-			:flushUnlocked();
+			flushUnlocked();
 		});
 	}
 
 	## Executes flush final.
 	Function is flushFinal(){
 		Parallel:syncWith(lock: 77, action: {
-			:dirtyRef:set(index: 0, item: false);
-			if({ !:ttyMode }, {
+			dirtyRef:set(index: 0, item: false);
+			if({ !ttyMode }, {
 				local Int is ci: 0;
-				while({ ci < :pendingCommits:length() }, {
-					Output:line(text: :pendingCommits:get(index: ci, default: ''));
+				while({ ci < pendingCommits:length() }, {
+					Output:line(text: pendingCommits:get(index: ci, default: ''));
 					ci: ci + 1;
 				});
-				:pendingCommits: Array();
-				if({ :directOutput }, {
-					if({ :directTopPrinted && :outerBorder != BorderStyle:NONE }, {
+				pendingCommits: Array();
+				if({ directOutput }, {
+					if({ directTopPrinted && outerBorder != BorderStyle:NONE }, {
 						local Int is termW: Ansi:terminalWidth();
-						local Int is totalW: :width:resolve(termWidth: termW, minCols: :minWidthCols, maxCols: :maxWidthCols);
+						local Int is totalW: width:resolve(termWidth: termW, minCols: minWidthCols, maxCols: maxWidthCols);
 						local Int is innerW: totalW - 4;
 						if({ innerW < 8 }, { innerW: 8; });
-						local BorderGlyphs is og: BorderGlyphs:forStyle(style: :outerBorder);
-						Output:line(text: :buildRuleLine(
+						local BorderGlyphs is og: BorderGlyphs:forStyle(style: outerBorder);
+						Output:line(text: buildRuleLine(
 							leftCap: og:bottomLeft, fill: og:bottom, rightCap: og:bottomRight,
 							innerW: innerW, lineColor: :borderColor,
 							titleText: '', tFg: CleoColor:default(), tBg: CleoColor:default()
@@ -802,7 +802,7 @@ Class is Cleo{
 					});
 					return;
 				});
-				local Array of String is finalLines: :buildFrameLines();
+				local Array of String is finalLines: buildFrameLines();
 				local Int is fi: 0;
 				while({ fi < finalLines:length() }, {
 					Output:line(text: finalLines:get(index: fi, default: ''));
@@ -811,17 +811,17 @@ Class is Cleo{
 				return;
 			});
 			# Re-render final frame cleanly
-			local Int is prevFrameW: :lastFrameW;
-			local Array of String is nextLines: :buildFrameLines();
-			local Int is prevCount: :prevLines:length();
+			local Int is prevFrameW: lastFrameW;
+			local Array of String is nextLines: buildFrameLines();
+			local Int is prevCount: prevLines:length();
 			local Int is nextCount: nextLines:length();
 			local Int is termW: Ansi:terminalWidth();
 			local Int is termH: Ansi:terminalHeight();
 			local Int is visCap: if({ termH > 1 }, { termH - 1 }, { 23 });
-			local Boolean is resized: (:prevTermW > 0 && termW != :prevTermW) || (:prevTermH > 0 && termH != :prevTermH);
+			local Boolean is resized: (prevTermW > 0 && termW != prevTermW) || (prevTermH > 0 && termH != prevTermH);
 			local String is out: Ansi:beginSyncUpdate();
 
-			local Int is upCount: :computeRewindLines(prevCount: prevCount, prevFrameW: prevFrameW, termW: termW, visCap: visCap);
+			local Int is upCount: computeRewindLines(prevCount: prevCount, prevFrameW: prevFrameW, termW: termW, visCap: visCap);
 
 			if({ upCount > 0 }, {
 				out: out . Ansi:cursorUp(n: upCount) . Ansi:carriageReturn();
@@ -830,20 +830,20 @@ Class is Cleo{
 				out: out . Ansi:eraseToEnd();
 			});
 			local Int is ci: 0;
-			while({ ci < :pendingCommits:length() }, {
-				out: out . Ansi:eraseLine() . :pendingCommits:get(index: ci, default: '') . "\n";
+			while({ ci < pendingCommits:length() }, {
+				out: out . Ansi:eraseLine() . pendingCommits:get(index: ci, default: '') . "\n";
 				ci: ci + 1;
 			});
-			:pendingCommits: Array();
+			pendingCommits: Array();
 			local Int is li: 0;
 			while({ li < nextCount }, {
 				out: out . Ansi:eraseLine() . nextLines:get(index: li, default: '') . "\n";
 				li: li + 1;
 			});
 			out: out . Ansi:endSyncUpdate();
-			:prevLines: nextLines;
-			:prevTermW: termW;
-			:prevTermH: termH;
+			prevLines: nextLines;
+			prevTermW: termW;
+			prevTermH: termH;
 			Output:consOut(text: out);
 		});
 	}
@@ -851,14 +851,14 @@ Class is Cleo{
 	## Single-buffer mode: builds the current UI buffer once and outputs it immediately
 	## without starting a ThreadScope, timer, or cursor control.
 	Function is render(){
-		local Array of String is lines: :buildFrameLines();
+		local Array of String is lines: buildFrameLines();
 		times(count: lines:length(), worker: local Function(Int is i){
 			Output:line(text: lines:get(index: i, default: ''));
 		});
 	}
 
 	local Function of Int is computeRewindLines(Int is prevCount, Int is prevFrameW, Int is termW, Int is visCap){
-		local Int is prevVisCap: if({ :prevTermH > 1 }, { :prevTermH - 1 }, { visCap });
+		local Int is prevVisCap: if({ prevTermH > 1 }, { prevTermH - 1 }, { visCap });
 		local Int is drawnPrevLines: if({ prevCount > prevVisCap }, { prevVisCap }, { prevCount });
 		local Int is prevVisRows: drawnPrevLines;
 		if({ drawnPrevLines > 0 && termW > 0 && prevFrameW > termW }, {

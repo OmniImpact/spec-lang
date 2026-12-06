@@ -18,49 +18,49 @@ Class of Node is TextCursor{
 	## Initializes a new [TextCursor] instance with [blinkIntervalMs].
 	replace Function is init(Int is blinkIntervalMs: 530){
 		:blinkIntervalMs: blinkIntervalMs;
-		:visibleBlink: true;
-		:alphaByte: 255;
-		:blinkMs: 0;
+		visibleBlink: true;
+		alphaByte: 255;
+		blinkMs: 0;
 	}
 
 	## Resets the blink phase to visible immediately after cursor movement or typing.
 	Function is resetBlink(){
-		:visibleBlink: true;
-		:alphaByte: 255;
-		:blinkMs: 0;
+		visibleBlink: true;
+		alphaByte: 255;
+		blinkMs: 0;
 	}
 
 	## Hides the cursor and clears blink state when focus is lost.
 	Function is clearFocus(){
-		:visibleBlink: false;
-		:alphaByte: 0;
-		:blinkMs: 0;
+		visibleBlink: false;
+		alphaByte: 0;
+		blinkMs: 0;
 	}
 
 	## Advances cursor blink state at [nowMs] while [active] is true.
 	Function of Boolean is stepBlink(Int is nowMs, Boolean is active){
 		if({ !active }, {
-			local Boolean is wasVis: :alphaByte > 0;
-			:blinkMs: 0;
-			:visibleBlink: false;
-			:alphaByte: 0;
+			local Boolean is wasVis: alphaByte > 0;
+			blinkMs: 0;
+			visibleBlink: false;
+			alphaByte: 0;
 			return wasVis;
 		});
-		if({ :blinkMs == 0 }, {
-			local Boolean is changed: :alphaByte != 255;
-			:blinkMs: nowMs;
-			:visibleBlink: true;
-			:alphaByte: 255;
+		if({ blinkMs == 0 }, {
+			local Boolean is changed: alphaByte != 255;
+			blinkMs: nowMs;
+			visibleBlink: true;
+			alphaByte: 255;
 			return changed;
 		});
-		local Int is prevAlpha: :alphaByte;
-		local Int is cycleMs: if({ :blinkIntervalMs > 0 }, { :blinkIntervalMs * 2 }, { 1000 });
+		local Int is prevAlpha: alphaByte;
+		local Int is cycleMs: if({ blinkIntervalMs > 0 }, { blinkIntervalMs * 2 }, { 1000 });
 		local Int is fadeMs: (cycleMs * 12) / 100;
 		if({ fadeMs < 1 }, { fadeMs: 1; });
 		local Int is onMs: (cycleMs / 2) - fadeMs;
 		if({ onMs < 0 }, { onMs: 0; });
 		local Int is offEndMs: cycleMs - fadeMs;
-		local Int is phase: (nowMs - :blinkMs) % cycleMs;
+		local Int is phase: (nowMs - blinkMs) % cycleMs;
 		local Int is nextAlpha: 255;
 		if({ phase < onMs }, {
 			nextAlpha: 255;
@@ -75,8 +75,8 @@ Class of Node is TextCursor{
 		}); }); });
 		if({ nextAlpha < 0 }, { nextAlpha: 0; });
 		if({ nextAlpha > 255 }, { nextAlpha: 255; });
-		:alphaByte: nextAlpha;
-		:visibleBlink: nextAlpha > 0;
+		alphaByte: nextAlpha;
+		visibleBlink: nextAlpha > 0;
 		return nextAlpha != prevAlpha;
 	}
 
@@ -94,33 +94,33 @@ Class of Node is TextCursor{
 	## Paints the cursor bar at ([x], [y]) with height [h] if currently visible in its blink cycle.
 	Function is paintAt(DrawContext is ctx, Int is x, Int is y, Int is h, Theme is theme, Float is scaleFactor){
 		local StrokeStyle is st: theme:cursor:style;
-		if({ :alphaByte <= 0 || h <= 0 || st == StrokeStyle:NONE }, { return; });
+		if({ alphaByte <= 0 || h <= 0 || st == StrokeStyle:NONE }, { return; });
 		local Float is pt: if({ theme:cursor:isWidthSet() }, { theme:cursor:getWidthPt() }, { 1.0 });
 		local Float is tF: pt * scaleFactor;
-		local Int is w: :widthPx(theme: theme, scaleFactor: scaleFactor);
+		local Int is w: widthPx(theme: theme, scaleFactor: scaleFactor);
 		if({ tF > (w as Float) }, { w: (tF as Int) + 1; });
 		local Color is baseCol: if({ theme:cursor:isColorSet() }, {
 			theme:cursor:getLineColor()
 		}, {
 			theme:foreground:background:fill:baseColorA()
 		});
-		local Int is col: baseCol:withAlphaByte(a: (baseCol:alpha() * :alphaByte) / 255):toArgb();
+		local Int is col: baseCol:withAlphaByte(a: (baseCol:alpha() * alphaByte) / 255):toArgb();
 		local Int is secCol: if({ theme:cursor:isSecondaryColorSet() }, {
 			local Color is sc: theme:cursor:getSecondaryColor();
-			sc:withAlphaByte(a: (sc:alpha() * :alphaByte) / 255):toArgb()
+			sc:withAlphaByte(a: (sc:alpha() * alphaByte) / 255):toArgb()
 		}, { 0 });
 		ctx:drawDivider(x: x, y: y, w: w, h: h, color: col, thickness: w, style: st, thicknessF: tF, secondaryColor: secCol);
 	}
 
 	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
-		local Int is w: :widthPx(theme: :activeTheme, scaleFactor: :activeTheme:sizes:uiScaleFactor);
-		local Int is h: :px(pt: :activeTheme:sizes:baseTextPt * :activeTheme:sizes:uiScaleFactor);
+		local Int is w: widthPx(theme: activeTheme, scaleFactor: activeTheme:sizes:uiScaleFactor);
+		local Int is h: px(pt: activeTheme:sizes:baseTextPt * activeTheme:sizes:uiScaleFactor);
 		return Size(width: c:clampW(w: w), height: c:clampH(h: h));
 	}
 
 	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
-		:paintAt(ctx: ctx, x: :bounds:x, y: :bounds:y, h: :bounds:height, theme: :activeTheme, scaleFactor: :activeTheme:sizes:uiScaleFactor);
+		paintAt(ctx: ctx, x: bounds:x, y: bounds:y, h: bounds:height, theme: activeTheme, scaleFactor: activeTheme:sizes:uiScaleFactor);
 	}
 }
