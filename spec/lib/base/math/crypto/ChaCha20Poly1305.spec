@@ -55,7 +55,7 @@ Class is ChaCha20Poly1305{
 			1634760805 as UInt32, 857760878 as UInt32, 2036477234 as UInt32, 1797285236 as UInt32,
 			:loadLe32(b: key, off: 0),  :loadLe32(b: key, off: 4),  :loadLe32(b: key, off: 8),  :loadLe32(b: key, off: 12),
 			:loadLe32(b: key, off: 16), :loadLe32(b: key, off: 20), :loadLe32(b: key, off: 24), :loadLe32(b: key, off: 28),
-			counter as UInt32,
+			(counter & 4294967295) as UInt32,
 			:loadLe32(b: nonce, off: 0), :loadLe32(b: nonce, off: 4), :loadLe32(b: nonce, off: 8)
 		]);
 		local Array of UInt32 is st: Array();

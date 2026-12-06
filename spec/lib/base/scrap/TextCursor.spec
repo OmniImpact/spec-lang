@@ -5,6 +5,7 @@ Class of Node is TextCursor{
 	replace [String] is namespace: ['base', 'scrap'];
 
 	merge [[String]] is using: [
+		['base', 'math', as Math()],
 		['base', 'fabric', [Color, DrawContext, StrokeStyle]],
 		['base', 'suit', Theme],
 		['base', 'suit', 'layout', [Node, Size, Constraints]]
@@ -98,7 +99,7 @@ Class of Node is TextCursor{
 		local Float is pt: if({ theme:cursor:isWidthSet() }, { theme:cursor:getWidthPt() }, { 1.0 });
 		local Float is tF: pt * scaleFactor;
 		local Int is w: widthPx(theme: theme, scaleFactor: scaleFactor);
-		if({ tF > (w as Float) }, { w: (tF as Int) + 1; });
+		if({ tF > (w as Float) }, { w: toInt(value: tF) + 1; });
 		local Color is baseCol: if({ theme:cursor:isColorSet() }, {
 			theme:cursor:getLineColor()
 		}, {

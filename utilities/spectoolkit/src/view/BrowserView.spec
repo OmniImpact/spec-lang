@@ -376,14 +376,25 @@ Class of SuitView, BrowserHost is BrowserView{
 			leftTabs:setTabDot(idx: 1, argbColor: dotArgb);
 		};
 
+		:vm:onRequestLint: local Function(String is dir){
+			workers:requestLint(dir: dir);
+		};
+		:vm:onRequestUnitDiscovery: local Function(String is dir){
+			workers:requestUnitDiscovery(dir: dir);
+		};
+
 		:vm:onProjectFilesChanged: local Function(String is changedPath){
 			if({ changedPath:sEndsWith(suffix: '.spec') && :vm:docIndex:rootDir != '' }, {
 				local String is projRoot: :vm:docIndex:rootDir;
-				if({ !:vm:lintingActive:current() }, {
+				if({ :vm:lintingActive:current() }, {
+					:vm:pendingLintRefresh: true;
+				}, {
 					:vm:prepareLint(dirPath: projRoot);
 					workers:requestLint(dir: projRoot);
 				});
-				if({ !:vm:unitRunning:current() }, {
+				if({ :vm:unitDiscoveringActive || :vm:unitRunning:current() }, {
+					:vm:pendingUnitRefresh: true;
+				}, {
 					:vm:refreshUnitDiscovery(dirPath: projRoot);
 					workers:requestUnitDiscovery(dir: projRoot);
 				});

@@ -120,7 +120,7 @@ Class of FillStyle, FillStyleBase is VoronoiFill{
 	}
 
 	local Function of Int is floorToInt(Float is v){
-		local Int is i: v as Int;
+		local Int is i: toInt(value: v);
 		if({ (i as Float) > v }, { return i - 1; });
 		return i;
 	}

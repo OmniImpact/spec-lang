@@ -148,8 +148,8 @@ Class of Node is Spinner{
 		local Float is aaAng: if({ midR > 1.0 }, { 1.0 / midR }, { 0.08 });
 
 		local Int is rCeil: (outerR + 2.0) as Int;
-		local Int is cxInt: cx as Int;
-		local Int is cyInt: cy as Int;
+		local Int is cxInt: toInt(value: cx);
+		local Int is cyInt: toInt(value: cy);
 		local Int is py: cyInt - rCeil;
 		local Int is yEnd: cyInt + rCeil;
 		local Int is xStart: cxInt - rCeil;
@@ -209,8 +209,8 @@ Class of Node is Spinner{
 			local Int is tw: DrawContext:measureWidth(text: pctTxt, pixelHeight: ph, bold: true);
 			local Int is th: DrawContext:measureHeight(pixelHeight: ph);
 			ctx:drawText(
-				x: (cx as Int) - (tw / 2),
-				y: (cy as Int) - (th / 2),
+				x: toInt(value: cx) - (tw / 2),
+				y: toInt(value: cy) - (th / 2),
 				text: pctTxt,
 				color: :activeTheme:foreground:background:fill:baseColorA():toArgb(),
 				pixelHeight: ph,

@@ -245,7 +245,7 @@ Class is Aes128Gcm{
 		local Array of Int is out: Array();
 		local Int is n: data:length();
 		local Int is pos: 0;
-		local UInt32 is ctr: startCounter as UInt32;
+		local UInt32 is ctr: (startCounter & 4294967295) as UInt32;
 		while({ pos < n }, {
 			local Array of Int is cb: Array();
 			local Int is i: 0;

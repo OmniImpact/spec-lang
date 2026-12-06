@@ -106,9 +106,9 @@ Class of FillStyle, FillStyleBase is CloudsFill{
 
 	## Smooth 2D value noise in [0, 1].
 	local Function of Float is vnoise(Float is x, Float is y){
-		local Int is ix: x as Int;
+		local Int is ix: toInt(value: x);
 		if({ (ix as Float) > x }, { ix: ix - 1; });
-		local Int is iy: y as Int;
+		local Int is iy: toInt(value: y);
 		if({ (iy as Float) > y }, { iy: iy - 1; });
 		local Float is fx: x - (ix as Float);
 		local Float is fy: y - (iy as Float);

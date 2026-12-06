@@ -194,7 +194,7 @@ Class of SpecUnitTest is TestSpeclint{
 		Assert:areEqualInt(3, :countKind(issues: bad, wantWarnings: true));
 
 		# Lossless widening casts (Byte -> Int, UInt8 -> UInt32, Float32 -> Float) and in-range literals stay silent
-		local [LintIssue] is good: :lintSource(src: "Class is F{\n\tFunction is go(Byte is b, UInt8 is u, Float32 is f32){\n\t\tlocal Int is i: b as Int;\n\t\tlocal UInt32 is u32: u as UInt32;\n\t\tlocal Float is f64: f32 as Float;\n\t\tlocal UInt8 is lit: 255 as UInt8;\n\t}\n}\n");
+		local [LintIssue] is good: :lintSource(src: "Class is F{\n\tFunction is go(Byte is b, UInt8 is u, Float32 is f32, Int is n){\n\t\tlocal Int is i: b as Int;\n\t\tlocal UInt32 is u32: u as UInt32;\n\t\tlocal Float is f64: f32 as Float;\n\t\tlocal Float is nf: n as Float;\n\t\tlocal UInt8 is lit: 255 as UInt8;\n\t}\n}\n");
 		Assert:areEqualInt(0, :countKind(issues: good, wantWarnings: true));
 		Assert:areEqualInt(0, :countKind(issues: good, wantWarnings: false));
 	}

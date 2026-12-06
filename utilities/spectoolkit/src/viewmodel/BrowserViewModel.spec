@@ -50,7 +50,12 @@ Class is BrowserViewModel{
 	Array of Array of String is lintBreakdownRows: Array();
 	Function is onLintBreakdownChange: local Function(){};
 	Function is onProjectFilesChanged: local Function(String is _path){};
+	Function is onRequestLint: local Function(String is _dir){};
+	Function is onRequestUnitDiscovery: local Function(String is _dir){};
+	Boolean is pendingLintRefresh: false;
+	Boolean is pendingUnitRefresh: false;
 	BoolEmitter is unitRunning: BoolEmitter(initial: false);
+	Boolean is unitDiscoveringActive: false;
 	BoolEmitter is hasUnitSuites: BoolEmitter(initial: false);
 	TextEmitter is unitSummary: TextEmitter(initial: BrowserStrings:UNIT_IDLE);
 	String is unitRootDir: '';
@@ -368,6 +373,13 @@ Class is BrowserViewModel{
 			host:onTabsChanged(tabs: tabs, selectIdx: activeTabIndex);
 			syncActiveTabNav();
 		});
+		if({ pendingLintRefresh && docIndex:rootDir != '' }, {
+			pendingLintRefresh: false;
+			local String is nextLintDir: docIndex:rootDir;
+			prepareLint(dirPath: nextLintDir);
+			local Function is rcb: onRequestLint;
+			rcb(nextLintDir);
+		});
 		notifyRedraw();
 	}
 
@@ -406,6 +418,8 @@ Class is BrowserViewModel{
 		unitSuites: Array();
 		unitHasRun: false;
 		unitAutoRunPending: false;
+		unitDiscoveringActive: true;
+		pendingUnitRefresh: false;
 		hasUnitSuites:emit(value: false);
 		unitSummary:emit(value: BrowserStrings:UNIT_DISCOVERING);
 		notifyRedraw();
@@ -415,11 +429,13 @@ Class is BrowserViewModel{
 	Function is refreshUnitDiscovery(String is dirPath){
 		if({ dirPath == '' }, { return; });
 		unitRootDir: dirPath;
+		unitDiscoveringActive: true;
 	}
 
 	## Applies discovered [suites] for the active project.
 	Function is applyUnitDiscovery(String is dirPath, Array of SpecUnitSuiteWork is suites){
 		if({ dirPath != unitRootDir }, { return; });
+		unitDiscoveringActive: false;
 		unitSuites: suites;
 		local Boolean is anySuites: suites:length() > 0;
 		hasUnitSuites:emit(value: anySuites);
@@ -448,6 +464,13 @@ Class is BrowserViewModel{
 			});
 			host:onTabsChanged(tabs: tabs, selectIdx: activeTabIndex);
 			syncActiveTabNav();
+		});
+		if({ pendingUnitRefresh && docIndex:rootDir != '' && !unitRunning:current() }, {
+			pendingUnitRefresh: false;
+			local String is nextUnitDir: docIndex:rootDir;
+			refreshUnitDiscovery(dirPath: nextUnitDir);
+			local Function is ucb: onRequestUnitDiscovery;
+			ucb(nextUnitDir);
 		});
 		notifyRedraw();
 	}

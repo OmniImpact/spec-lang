@@ -111,8 +111,7 @@ Class is WebSocket{
 			while({ mi < 4 }, { frame:push((mask:get(index: mi, default: 0) & 255) as Byte); mi: mi + 1; });
 			local Int is i: 0;
 			while({ i < pLen }, {
-				local Int is mb: (payload:get(index: i, default: 0) ^ mask:get(index: i % 4, default: 0)) & 255;
-				frame:push(mb as Byte);
+				frame:push(((payload:get(index: i, default: 0) ^ mask:get(index: i % 4, default: 0)) & 255) as Byte);
 				i: i + 1;
 			});
 		}, {
@@ -186,8 +185,7 @@ Class is WebSocket{
 			local [Byte] is unmasked;
 			local Int is i: 0;
 			while({ i < pLen }, {
-				local Int is u: ((raw:get(i, 0 as Byte) as Int) ^ mask:get(index: i % 4, default: 0)) & 255;
-				unmasked:push(u as Byte);
+				unmasked:push((((raw:get(i, 0 as Byte) as Int) ^ mask:get(index: i % 4, default: 0)) & 255) as Byte);
 				i: i + 1;
 			});
 			return unmasked:toString();

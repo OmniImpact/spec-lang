@@ -458,7 +458,7 @@ Class is DrawContext{
 		local Int is maxTi: if({ w < h }, { w / 2 }, { h / 2 });
 		local Float is maxT: maxTi as Float;
 		local Float is tF: if({ thicknessF > maxT }, { maxT }, { thicknessF });
-		local Int is whole: tF as Int;
+		local Int is whole: toInt(value: tF);
 		local Float is frac: tF - (whole as Float);
 		if({ whole > 0 }, {
 			strokeRect(x: x, y: y, w: w, h: h, color: color, thickness: whole);
@@ -901,7 +901,7 @@ Class is DrawContext{
 		local Int is halfMin: if({ w < h }, { w / 2 }, { h / 2 });
 		local Float is halfMinF: halfMin as Float;
 		local Float is tF: if({ tRaw > halfMinF }, { halfMinF }, { tRaw });
-		local Int is t: tF as Int;
+		local Int is t: toInt(value: tF);
 		local Float is tFrac: tF - (t as Float);
 		local Int is tCeil: if({ tFrac > 0.001 }, { t + 1 }, { t });
 		if({ tCeil > halfMin }, { tCeil: halfMin; });
@@ -1427,10 +1427,10 @@ Class is DrawContext{
 		local Float is halfT: thickness * 0.5;
 		local Int is pad: (halfT + 1.5) as Int;
 
-		local Int is minX: if({ ax0 < ax1 }, { ax0 as Int }, { ax1 as Int }) - pad;
-		local Int is maxX: if({ ax0 > ax1 }, { ax0 as Int }, { ax1 as Int }) + pad;
-		local Int is minY: if({ ay0 < ay1 }, { ay0 as Int }, { ay1 as Int }) - pad;
-		local Int is maxY: if({ ay0 > ay1 }, { ay0 as Int }, { ay1 as Int }) + pad;
+		local Int is minX: if({ ax0 < ax1 }, { toInt(value: ax0) }, { toInt(value: ax1) }) - pad;
+		local Int is maxX: if({ ax0 > ax1 }, { toInt(value: ax0) }, { toInt(value: ax1) }) + pad;
+		local Int is minY: if({ ay0 < ay1 }, { toInt(value: ay0) }, { toInt(value: ay1) }) - pad;
+		local Int is maxY: if({ ay0 > ay1 }, { toInt(value: ay0) }, { toInt(value: ay1) }) + pad;
 
 		local Int is cX0: 0;
 		local Int is cY0: 0;
@@ -1489,7 +1489,7 @@ Class is DrawContext{
 		local Boolean is horiz: w >= h;
 		if({ style == StrokeStyle:SINGLE }, {
 			if({ thicknessF >= 0.0 }, {
-				local Int is whole: thicknessF as Int;
+				local Int is whole: toInt(value: thicknessF);
 				local Float is frac: thicknessF - (whole as Float);
 				if({ horiz }, {
 					if({ whole > 0 }, { fillRect(x: x, y: y, w: w, h: whole, color: color); });

@@ -94,7 +94,7 @@ Class of LintRule is NarrowingCastRule{
 		if({ sSigned && dUnsigned }, { return false; });
 		if({ (sSigned || sUnsigned) && dFloat }, {
 			if({ dst == Primitive:FLOAT32 }, { return sBits <= 16; });
-			return sBits <= 32;
+			return sBits <= 64;
 		});
 		if({ sFloat && dFloat }, {
 			return src == Primitive:FLOAT32 && dst == Primitive:FLOAT;
