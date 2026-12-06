@@ -103,7 +103,7 @@ Class of SpecUnitTest is TestCleo{
 			shape: ThrobberShape:DOT,
 			effect: ThrobberEffect:BLINK,
 			color: CleoColor:ansi(code: 250),
-			text: 'test/cleo/TestCleo.spec'
+			text: 'spec/tests/cleo/TestCleo.spec'
 		);
 		local CleoSection is pSec: out:addSection(
 			title: ' Suite Progress ',
@@ -111,7 +111,7 @@ Class of SpecUnitTest is TestCleo{
 		);
 		local Int is p0: pSec:addProgressArea(text: 'Running suites...');
 		pSec:updateProgress(index: p0, text: '50/100 completed', stage1: 0.5, stage2: 0.75);
-		wSec:resolveSlot(index: s0, badge: '✔', text: 'test/cleo/TestCleo.spec');
+		wSec:resolveSlot(index: s0, badge: '✔', text: 'spec/tests/cleo/TestCleo.spec');
 
 		local Array of String is lines: out:buildFrameLines();
 		Assert:isTrue(lines:length() >= 7);

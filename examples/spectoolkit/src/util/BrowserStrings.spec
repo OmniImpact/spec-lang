@@ -21,6 +21,55 @@ Class is BrowserStrings{
 	held String is LINT_ALL_LINTERS: 'All Linters';
 	held String is LINT_ALL_FILES: 'All Files';
 	held String is LINT_PREVIEW_PLACEHOLDER: 'Select a lint item to preview the file.';
+	held String is LINT_COL_SEVERITY: 'Severity';
+	held String is LINT_COL_RULE: 'Rule';
+	held String is LINT_COL_FILE: 'File';
+	held String is LINT_COL_LINE: 'Line';
+	held String is LINT_COL_MESSAGE: 'Message';
+	held String is LINT_SEV_WARNING: 'Warning';
+	held String is LINT_SEV_NOTICE: 'Notice';
+	held String is LINT_SEV_ERROR: 'Error';
+	held String is LINT_RULE_SYNTAX_ERROR: 'Syntax Error';
+	held String is LINT_RULE_OTHER: 'Other';
+	held String is LINT_NO_LINE: '-';
+	held String is UNIT_SECTION_TITLE: 'Spec Unit';
+	held String is UNIT_IDLE: 'Open a project to discover tests.';
+	held String is UNIT_DISCOVERING: 'Discovering test suites...';
+	held String is UNIT_NO_TESTS: 'No test suites found.';
+	held String is UNIT_OPEN_RUNNER: 'Open Test Runner';
+	held String is UNIT_TAB_TITLE: 'SpecUnit Test Runner';
+	held String is UNIT_BTN_RUN: 'Run';
+	held String is UNIT_BTN_STOP: 'Stop';
+	held String is UNIT_COL_SUITE: 'Suite';
+	held String is UNIT_COL_PROGRESS: 'Progress';
+	held String is UNIT_COL_RESULTS: 'Results';
+	held String is UNIT_STATE_PENDING: 'Pending';
+	held String is UNIT_STATE_COMPILING: 'Compiling...';
+	held String is UNIT_STATE_STOPPED: 'Stopped';
+	held String is UNIT_CASE_PASSED: 'Passed.';
+	held String is UNIT_CASE_FAILED: 'Failed.';
+	held String is UNIT_OUTPUT_PLACEHOLDER: 'Click a completed test suite to view test output.';
+	held String is BTN_CLOSE_GLYPH: '×';
+	held String is BTN_OK: 'OK';
+	held String is DROPDOWN_ALL: 'All';
+	held String is ABOUT_DESCRIPTION: 'Documentation browser, code linter, and test runner for Spec projects. Built with Suit, Scrap, Stitch, and Wardrobe.';
+
+	# Semantic tint kind values for TableView rows and Accordion headers
+	held Int is TINT_NEUTRAL: 0;
+	held Int is TINT_PASS: 1;
+	held Int is TINT_FAIL: -1;
+
+	# DocSymbol kinds
+	held String is SYM_CLASS: 'class';
+	held String is SYM_ENUM: 'enum';
+	held String is SYM_METHOD: 'method';
+	held String is SYM_FIELD: 'field';
+
+	# Navigation target prefixes
+	held String is TARGET_MD: 'md:';
+	held String is TARGET_PKG: 'pkg:';
+	held String is TARGET_SPEC: 'spec:';
+	held String is TARGET_GROUP: 'group:';
 	held String is INITIAL_NAV_TITLE: 'Welcome';
 	held String is INITIAL_INDEX_SUMMARY: 'No project indexed';
 	held String is INITIAL_STATUS: 'Ready — File -> Open Project to select a directory';
@@ -76,6 +125,48 @@ Class is BrowserStrings{
 			"{{summary}} · {{broken}} broken"
 		}, {
 			summary
+		});
+	}
+
+	## Formats the compact Spec Unit suite tally shown in the Code sidebar.
+	held Function of String is formatUnitFound(Int is suites){
+		return "{{suites}} test suite(s) found";
+	}
+
+	## Formats the running status cell text `"Running: x of y (p/f)"`.
+	held Function of String is formatSuiteRunning(Int is done, Int is total, Int is passed, Int is failed){
+		return "Running: {{done}} of {{total}} ({{passed}}/{{failed}})";
+	}
+
+	## Formats the completed status cell text `"Passed xxx%, p/f"`.
+	held Function of String is formatSuiteDone(Int is passed, Int is failed){
+		local Int is total: passed + failed;
+		local Int is pct: Conditional:if({ total > 0 }, { (passed * 100) / total }, { 0 });
+		return "Passed {{pct}}%, {{passed}}/{{failed}}";
+	}
+
+	## Formats the About dialog title.
+	held Function of String is formatAboutTitle(){
+		return "About {{BrowserStrings:APP_TITLE}}";
+	}
+
+	## Formats a multi-select dropdown summary when zero items are selected.
+	held Function of String is formatDropdownNone(Int is total){
+		return "None ({{total}})";
+	}
+
+	## Formats a multi-select dropdown summary when a subset of items is selected.
+	held Function of String is formatDropdownCount(Int is count, Int is total){
+		return "{{count}}/{{total}} selected";
+	}
+
+	## Formats the Lint Analysis tab filter summary tally.
+	held Function of String is formatLintFilterSummary(Int is showing, Int is totalIssues, Int is warnings, Int is notices, Int is files, Int is broken){
+		local String is tally: BrowserStrings:formatLintTally(warnings: warnings, notices: notices, files: files, broken: broken);
+		return Conditional:if({ showing < totalIssues }, {
+			"Showing {{showing}} of {{totalIssues}} · {{tally}}"
+		}, {
+			tally
 		});
 	}
 }

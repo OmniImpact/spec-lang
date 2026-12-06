@@ -82,7 +82,8 @@ Class of Node is DropdownBase{
 		if({ vw > margin * 2 && effW > vw - margin * 2 }, { effW: vw - margin * 2; });
 		local Int is px: :bounds:x + (:bounds:width - effW) / 2;
 		if({ vw > 0 && px + effW > vw - margin }, { px: vw - effW - margin; });
-		if({ px < margin }, { px: if({ vw > effW + margin * 2 }, { margin }, { 0 }); });
+		local Int is minLeft: if({ :bounds:x < margin }, { if({ :bounds:x < 0 }, { 0 }, { :bounds:x }) }, { margin });
+		if({ px < minLeft }, { px: if({ vw > effW + minLeft * 2 }, { minLeft }, { 0 }); });
 
 		local Int is effH: ph;
 		local Int is py: :bounds:y + :bounds:height + 2;

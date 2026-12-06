@@ -6,7 +6,8 @@ Class of SpecUnitTest, BrowserHost is TestSpecToolkit{
 	replace [String] is namespace: ['spectoolkit', 'tests'];
 
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitBatchRunner, SpecUnitCaseResult, SpecUnitProtocol, SpecUnitSuiteOutcome, SpecUnitSuiteWork, SpecUnitTest, as Assert()]],
+		['speclint', [LintFileResult, LintIssue, LintReport]],
 		['base', 'sys', [as File(), as Dir(), as Path()]],
 		['base', 'sys', 'thread', ThreadScope],
 		['base', 'struct', [Array, Map]],
@@ -15,11 +16,11 @@ Class of SpecUnitTest, BrowserHost is TestSpecToolkit{
 		['base', 'suit', SuitApp],
 		['base', 'suit', 'layout', [Constraints, Node, Rect, Size]],
 		['base', 'wardrobe', [MarkdownView, MarkdownTheme, TreeNode]],
-		['spectoolkit', 'model', [DocSymbol, DocFileEntry, DocTabKind, DocTabState, NavHistory, SearchHit, SearchHitKind]],
+		['spectoolkit', 'model', [DocSymbol, DocFileEntry, DocTabKind, DocTabState, NavHistory, SearchHit, SearchHitKind, SuiteDocSummary]],
 		['spectoolkit', 'util', [BrowserStrings, RecentHistoryStore, SettingsStore]],
 		['spectoolkit', 'index', [DocParser, DocIndex, DocSearchRanker]],
-		['spectoolkit', 'viewmodel', [BrowserHost, BrowserViewModel]],
-		['spectoolkit', 'view', [BrowserView, SearchResultsTabView, WelcomeView]]
+		['spectoolkit', 'viewmodel', [BrowserHost, BrowserViewModel, LintAnalysisViewModel, TestRunnerViewModel]],
+		['spectoolkit', 'view', [BrowserView, MultiCheckDropdown, SearchResultsTabView, WelcomeView]]
 	];
 
 	Int is scrolledIdx: -1;
@@ -421,5 +422,175 @@ After example.
 		Assert:areEqualString('', vm:projectDir);
 
 		vm:shutdown();
+	}
+
+	## Verifies DocIndex excludes `Class of SpecUnitTest` files from documentation indexing.
+	Function is testDocIndexExcludesSpecUnitTest(){
+		local DocIndex is idx: DocIndex();
+		idx:indexDirectory(dir: 'examples/spectoolkit');
+		local Array of SearchHit is hits: idx:searchHits(query: 'testSettingsStoreScalePersistence', maxResults: 10);
+		Assert:areEqualInt(0, hits:length());
+	}
+
+	## Verifies LintAnalysisViewModel indexing, rule/file filtering, displayPath, and preview state.
+	Function is testLintAnalysisViewModelAndFiltering(){
+		local LintReport is rep: LintReport(rootDir: 'examples/spectoolkit');
+		local LintFileResult is f1: LintFileResult(path: 'examples/spectoolkit/src/SpecToolkit.spec');
+		local LintIssue is iss1: LintIssue(line: 10, message: 'Warn msg', isWarning: true);
+		iss1:ruleId: 'r1';
+		iss1:ruleName: 'Rule One';
+		local LintIssue is iss2: LintIssue(line: 20, message: 'Notice msg', isWarning: false);
+		iss2:ruleId: 'r2';
+		iss2:ruleName: 'Rule Two';
+		f1:issues:add(item: iss1);
+		f1:issues:add(item: iss2);
+		f1:warningCount: 1;
+		f1:noticeCount: 1;
+		local LintFileResult is f2: LintFileResult(path: 'examples/spectoolkit/src/Broken.spec');
+		f2:broken: true;
+		f2:syntaxErrors:add(item: 'Unexpected token');
+		rep:fileResults:add(item: f1);
+		rep:fileResults:add(item: f2);
+		rep:files: 1;
+		rep:warnings: 1;
+		rep:notices: 1;
+		rep:broken: 1;
+
+		local LintAnalysisViewModel is lvm: LintAnalysisViewModel(report: rep);
+		Assert:areEqualString('src/SpecToolkit.spec', lvm:displayPath(fullPath: 'examples/spectoolkit/src/SpecToolkit.spec'));
+		Assert:areEqualInt(3, lvm:ruleNames:length());
+		Assert:areEqualInt(2, lvm:fileDisplayNames:length());
+
+		# All rules and files enabled -> 3 rows
+		lvm:rebuildFiltered(ruleChecked: Array([true, true, true]), fileChecked: Array([true, true]));
+		Assert:areEqualInt(3, lvm:tableRows:length());
+
+		# Filter to only Rule One -> 1 row
+		lvm:rebuildFiltered(ruleChecked: Array([true, false, false]), fileChecked: Array([true, true]));
+		Assert:areEqualInt(1, lvm:tableRows:length());
+		Assert:areEqualString(BrowserStrings:LINT_SEV_WARNING, lvm:tableRows:get(index: 0):get(index: 0));
+		Assert:areEqualString('Rule One', lvm:tableRows:get(index: 0):get(index: 1));
+
+		# Selecting row 0 loads source preview and returns line 10
+		local Int is lineNum: lvm:selectRow(idx: 0);
+		Assert:areEqualInt(10, lineNum);
+		Assert:isTrue(lvm:hasPreview:current());
+		Assert:isTrue(lvm:codeText:current():sContains(needle: 'Class is SpecToolkit'));
+		lvm:closePreview();
+		Assert:isFalse(lvm:hasPreview:current());
+		Assert:areEqualString(BrowserStrings:LINT_TAB_TITLE, lvm:headerTitleText:current());
+	}
+
+	## Verifies TestRunnerViewModel suite state, progress math, and doc extraction with directive filtering.
+	Function is testTestRunnerViewModelStateAndDocs(){
+		local Array of SpecUnitSuiteWork is suites: Array([
+			SpecUnitSuiteWork(path: 'tests/TestSpecToolkit.spec', kind: SpecUnitProtocol:KIND_SUITE, expectedTests: 2),
+			SpecUnitSuiteWork(path: 'tests/Other.spec', kind: SpecUnitProtocol:KIND_SUITE, expectedTests: 1)
+		]);
+		local TestRunnerViewModel is tvm: TestRunnerViewModel(rootDir: 'examples/spectoolkit', suites: suites);
+		local Array of Array of String is rows: tvm:initialTableRows();
+		Assert:areEqualInt(2, rows:length());
+		Assert:areEqualString(BrowserStrings:UNIT_STATE_PENDING, rows:get(index: 0):get(index: 2));
+		Assert:isFalse(tvm:isCompleted(idx: 0));
+
+		local SpecUnitSuiteOutcome is out0: SpecUnitSuiteOutcome(path: 'tests/TestSpecToolkit.spec', passed: true, testsPassed: 2, testsFailed: 0);
+		local Float is frac: tvm:recordOutcome(idx: 0, outcome: out0);
+		Assert:isTrue(tvm:isCompleted(idx: 0));
+		Assert:isTrue(frac > 0.49 && frac < 0.51);
+		Assert:areEqualInt(BrowserStrings:TINT_PASS, tvm:tintKindFor(passed: true));
+		Assert:areEqualInt(BrowserStrings:TINT_FAIL, tvm:tintKindFor(passed: false));
+		Assert:areEqualString('testFoo', tvm:extractMethodName(caseName: 'TestSuite.testFoo'));
+		Assert:areEqualString(BrowserStrings:UNIT_CASE_PASSED, tvm:caseBodyText(cr: SpecUnitCaseResult(name: 'a', passed: true, output: '')));
+		Assert:areEqualString(BrowserStrings:UNIT_CASE_FAILED, tvm:caseBodyText(cr: SpecUnitCaseResult(name: 'a', passed: false, output: '')));
+
+		# loadSuiteDocs filters out '#! specunit: suite' while retaining real class & method docs
+		local SuiteDocSummary is docs: tvm:loadSuiteDocs(suitePath: 'tests/TestSpecToolkit.spec');
+		Assert:isFalse(docs:classDoc:sContains(needle: 'specunit:'));
+		Assert:isTrue(docs:classDoc:sContains(needle: 'Thorough unit'));
+		Assert:isTrue(docs:methodDocs:get(key: 'testDocIndexExcludesSpecUnitTest', default: ''):sContains(needle: 'SpecUnitTest'));
+	}
+
+	## Verifies BrowserViewModel lint/unit tab flows, stale-discovery guards, and theme/scale/emoji toggles.
+	Function is testBrowserViewModelLintUnitAndPreferences(){
+		local BrowserViewModel is vm: BrowserViewModel();
+		Assert:isTrue(vm:openProjectSync(dirPath: 'examples/spectoolkit'));
+
+		# Lint flow: prepare -> apply -> open tab (deduplicates on second open)
+		vm:prepareLint(dirPath: vm:projectDir);
+		Assert:isTrue(vm:lintingActive:current());
+		local LintReport is rep: LintReport(rootDir: vm:projectDir);
+		rep:files: 3;
+		rep:warnings: 1;
+		rep:notices: 2;
+		vm:applyCompletedLint(report: rep);
+		Assert:isFalse(vm:lintingActive:current());
+		Assert:areEqualString('1 warnings · 2 notices (3 files)', vm:lintSummary:current());
+		vm:openLintAnalysisTab();
+		local Int is tabsAfterLint: vm:tabs:length();
+		vm:openLintAnalysisTab();
+		Assert:areEqualInt(tabsAfterLint, vm:tabs:length());
+
+		# Unit flow: prepare -> ignore stale dir -> apply matching dir -> open tab (deduplicates)
+		vm:prepareUnitDiscovery(dirPath: vm:projectDir);
+		Assert:areEqualString(BrowserStrings:UNIT_DISCOVERING, vm:unitSummary:current());
+		vm:applyUnitDiscovery(dirPath: '/some/other/dir', suites: Array());
+		Assert:areEqualString(BrowserStrings:UNIT_DISCOVERING, vm:unitSummary:current());
+		vm:applyUnitDiscovery(dirPath: vm:projectDir, suites: Array([SpecUnitSuiteWork(path: 'tests/TestSpecToolkit.spec')]));
+		Assert:areEqualInt(1, vm:unitSuites:length());
+		vm:openTestRunnerTab();
+		local Int is tabsAfterUnit: vm:tabs:length();
+		vm:openTestRunnerTab();
+		Assert:areEqualInt(tabsAfterUnit, vm:tabs:length());
+
+		# Scale clamping & emoji toggle
+		vm:applyUiScale(scale: 9.0);
+		Assert:isTrue(vm:uiScale <= 2.5);
+		vm:applyUiScale(scale: 0.1);
+		Assert:isTrue(vm:uiScale >= 0.5);
+		local Boolean is prevEmoji: vm:fullColorEmoji:current();
+		vm:toggleFullColorEmoji();
+		Assert:isTrue(vm:fullColorEmoji:current() != prevEmoji);
+
+		# Closing project clears lint & unit state
+		vm:closeProject();
+		Assert:areEqualString(BrowserStrings:LINT_IDLE, vm:lintSummary:current());
+		Assert:areEqualInt(0, vm:unitSuites:length());
+		vm:shutdown();
+	}
+
+	## Verifies MultiCheckDropdown state mask and BrowserStrings formatting helpers.
+	Function is testMultiCheckDropdownAndBrowserStrings(){
+		local MultiCheckDropdown is dd: MultiCheckDropdown(allLabel: BrowserStrings:LINT_ALL_LINTERS, items: Array(['A', 'B']));
+		Assert:isTrue(dd:isAllChecked());
+		Assert:isTrue(dd:isItemChecked(itemIndex: 0));
+		Assert:areEqualInt(2, dd:checkedItemMask():length());
+		Assert:areEqualString('2 warnings · 3 notices (4 files)', BrowserStrings:formatLintTally(warnings: 2, notices: 3, files: 4, broken: 0));
+		Assert:areEqualString('5 test suite(s) found', BrowserStrings:formatUnitFound(suites: 5));
+		Assert:areEqualString('Running: 2 of 4 (1/1)', BrowserStrings:formatSuiteRunning(done: 2, total: 4, passed: 1, failed: 1));
+		Assert:areEqualString('Passed 75%, 3/1', BrowserStrings:formatSuiteDone(passed: 3, failed: 1));
+		Assert:areEqualString('None (3)', BrowserStrings:formatDropdownNone(total: 3));
+		Assert:areEqualString('2/5 selected', BrowserStrings:formatDropdownCount(count: 2, total: 5));
+	}
+
+	## Verifies SpecUnitBatchRunner structured report parsing, escaping, protocol tags, and discovery.
+	Function is testSpecUnitBatchRunnerStructuredReportAndDiscovery(){
+		Assert:isTrue(SpecUnitProtocol:isDirectiveTag(trimmedLine: 'specunit: suite'));
+		Assert:isTrue(SpecUnitProtocol:isDirectiveTag(trimmedLine: 'case: foo'));
+		Assert:isFalse(SpecUnitProtocol:isDirectiveTag(trimmedLine: 'Regular doc comment'));
+
+		local SpecUnitBatchRunner is runner: SpecUnitBatchRunner();
+		local SpecUnitSuiteOutcome is out: SpecUnitSuiteOutcome(path: 'tests/Demo.spec');
+		local String is reportText: "CASE\t1\t12\tDemo.testOk\t\nCASE\t0\t5\tDemo.testFail\tline1\\nline2\\tcol\\\\end\nSUMMARY\t1\t1\t17\n";
+		local Array of SpecUnitCaseResult is cases: runner:parseStructuredReport(reportText: reportText, outcome: out);
+		Assert:areEqualInt(2, cases:length());
+		Assert:areEqualInt(1, out:testsPassed);
+		Assert:areEqualInt(1, out:testsFailed);
+		Assert:isTrue(cases:get(index: 0):passed);
+		Assert:areEqualString('Demo.testOk', cases:get(index: 0):name);
+		Assert:isFalse(cases:get(index: 1):passed);
+		Assert:areEqualString("line1\nline2\tcol\\end", cases:get(index: 1):output);
+
+		local Array of SpecUnitSuiteWork is found: runner:discoverDefaultDirs(root: 'examples/spectoolkit');
+		Assert:isTrue(found:length() >= 1);
 	}
 }

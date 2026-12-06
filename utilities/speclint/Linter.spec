@@ -125,6 +125,8 @@ Class is Linter{
 		:rules:push(item: BareInterfaceMethodRule:init());
 		:rules:push(item: StitchEmitterBindRule:init());
 		:rules:push(item: PreferCompositionRule:init());
+		:rules:push(item: HeldErrorStateRule:init());
+		:rules:push(item: NarrowingCastRule:init());
 	}
 
 	## Adds a custom rule to the linter.

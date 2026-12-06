@@ -61,7 +61,8 @@ Class is Assert{
 		local String is outPath: helper:workPath(suffix: '.out', stem: stem);
 		files:fileWrite(path: tmp, content: source, onSuccess: local Function(Int is n){}, onError: local Function(SpecError of FileError is s){});
 		local String is bin: helper:resolveSpecBin();
-		local Array of String is args: Array(['-c', 'cd "." && "' . bin . '" --quiet --threads 1 -i "' . tmp . '" -o /dev/null > "' . outPath . '" 2>&1']);
+		local String is srcFlags: helper:resolveSourceDirFlags();
+		local Array of String is args: Array(['-c', 'cd "." && "' . bin . '" --quiet --threads 1' . srcFlags . ' -i "' . tmp . '" -o /dev/null > "' . outPath . '" 2>&1']);
 		local Int is status: proc:execute(command: 'sh', args: args);
 		local String is output: files:fileRead(path: outPath, onSuccess: local Function(String is s){}, onError: local Function(SpecError of FileError is s){}, default: '');
 		files:fileRemove(path: tmp);
@@ -83,8 +84,9 @@ Class is Assert{
 		local String is stem: helper:nextStem();
 		local String is outPath: helper:workPath(suffix: '.out', stem: stem);
 		local String is bin: helper:resolveSpecBin();
+		local String is srcFlags: helper:resolveSourceDirFlags();
 		local String is inPath: filePath:replaceAll(search: '\\', replacement: '/');
-		local Array of String is args: Array(['-c', 'cd "." && "' . bin . '" --quiet --threads 1 -i "' . inPath . '" -o /dev/null > "' . outPath . '" 2>&1']);
+		local Array of String is args: Array(['-c', 'cd "." && "' . bin . '" --quiet --threads 1' . srcFlags . ' -i "' . inPath . '" -o /dev/null > "' . outPath . '" 2>&1']);
 		local Int is status: proc:execute(command: 'sh', args: args);
 		local String is output: files:fileRead(path: outPath, onSuccess: local Function(String is s){}, onError: local Function(SpecError of FileError is s){}, default: '');
 		files:fileRemove(path: outPath);
@@ -99,27 +101,8 @@ Class is Assert{
 	## @param source: The Spec code snippet to run.
 	## @param expect: The expected runtime error substring.
 	held Function is runFails(String is source, String is expect){
-		local Process is proc: Process:init();
-		local File is files: File:init();
 		local AssertHelper is helper: AssertHelper:init();
-		local String is stem: helper:nextStem();
-		local String is tmp: helper:workPath(suffix: '.spec', stem: stem);
-		local String is targetBin: helper:workPath(suffix: helper:resolveExeSuffix(), stem: stem);
-		local String is outPath: helper:workPath(suffix: '.out', stem: stem);
-		files:fileWrite(path: tmp, content: source, onSuccess: local Function(Int is n){}, onError: local Function(SpecError of FileError is s){});
-		local String is bin: helper:resolveSpecBin();
-		local Array of String is cArgs: Array(['-c', 'cd "." && "' . bin . '" --quiet --threads 1 -i "' . tmp . '" -o "' . targetBin . '" > "' . outPath . '" 2>&1']);
-		local Int is cStatus: proc:execute(command: 'sh', args: cArgs);
-		local Array of String is rArgs: Array(['-c', 'cd "." && "' . targetBin . '" < /dev/null > "' . outPath . '" 2>&1']);
-		local Int is rStatus: proc:execute(command: 'sh', args: rArgs);
-		local String is rOut: files:fileRead(path: outPath, onSuccess: local Function(String is s){}, onError: local Function(SpecError of FileError is s){}, default: '');
-		files:fileRemove(path: tmp);
-		files:fileRemove(path: targetBin);
-		files:fileRemove(path: outPath);
-
-		local Boolean is ok: cStatus == 0 && rStatus != 0 && rOut:contains(needle: expect);
-		local String is msg: 'expected run error containing \'' . expect . '\', compile ' . (cStatus as String) . ', exit ' . (rStatus as String) . ', got: ' . rOut;
-		SpecUnitState:checks:add(item: CheckRecord:init(ok: ok, msg: msg));
+		SpecUnitState:checks:add(item: helper:runSnippetCheck(source: source, expect: expect, expectZeroExit: false));
 	}
 
 	## Asserts that compiling and running [source] succeeds with [expect] in output.
@@ -127,27 +110,8 @@ Class is Assert{
 	## @param source: The Spec code snippet to run.
 	## @param expect: The expected runtime output substring.
 	held Function is runSucceeds(String is source, String is expect){
-		local Process is proc: Process:init();
-		local File is files: File:init();
 		local AssertHelper is helper: AssertHelper:init();
-		local String is stem: helper:nextStem();
-		local String is tmp: helper:workPath(suffix: '.spec', stem: stem);
-		local String is targetBin: helper:workPath(suffix: helper:resolveExeSuffix(), stem: stem);
-		local String is outPath: helper:workPath(suffix: '.out', stem: stem);
-		files:fileWrite(path: tmp, content: source, onSuccess: local Function(Int is n){}, onError: local Function(SpecError of FileError is s){});
-		local String is bin: helper:resolveSpecBin();
-		local Array of String is cArgs: Array(['-c', 'cd "." && "' . bin . '" --quiet --threads 1 -i "' . tmp . '" -o "' . targetBin . '" > "' . outPath . '" 2>&1']);
-		local Int is cStatus: proc:execute(command: 'sh', args: cArgs);
-		local Array of String is rArgs: Array(['-c', 'cd "." && "' . targetBin . '" < /dev/null > "' . outPath . '" 2>&1']);
-		local Int is rStatus: proc:execute(command: 'sh', args: rArgs);
-		local String is rOut: files:fileRead(path: outPath, onSuccess: local Function(String is s){}, onError: local Function(SpecError of FileError is s){}, default: '');
-		files:fileRemove(path: tmp);
-		files:fileRemove(path: targetBin);
-		files:fileRemove(path: outPath);
-
-		local Boolean is ok: cStatus == 0 && rStatus == 0 && rOut:contains(needle: expect);
-		local String is msg: 'expected run success containing \'' . expect . '\', compile ' . (cStatus as String) . ', exit ' . (rStatus as String) . ', got: ' . rOut;
-		SpecUnitState:checks:add(item: CheckRecord:init(ok: ok, msg: msg));
+		SpecUnitState:checks:add(item: helper:runSnippetCheck(source: source, expect: expect, expectZeroExit: true));
 	}
 
 	## Records an unconditional failure.

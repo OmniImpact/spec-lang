@@ -8,6 +8,7 @@ Class is DocTabState{
 		['base', 'struct', Array],
 		['base', 'signal', TextEmitter],
 		['speclint', LintReport],
+		['specunit', SpecUnitSuiteWork],
 		['spectoolkit', 'model', [DocTabKind, NavHistory, SearchHit]]
 	];
 
@@ -18,6 +19,8 @@ Class is DocTabState{
 	String is searchQuery: '';
 	Array of SearchHit is searchHits: Array();
 	LintReport is lintReport: LintReport();
+	String is projectRoot: '';
+	Array of SpecUnitSuiteWork is unitSuites: Array();
 	TextEmitter is markdown: TextEmitter(initial: '');
 	TextEmitter is pendingAnchor: TextEmitter(initial: '');
 }

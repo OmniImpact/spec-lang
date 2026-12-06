@@ -111,8 +111,8 @@ bin/specbuild utilities/specinit/specinit.json
 bin/specbuild utilities/speclsp/speclsp.json
 
 # 3. Run the full test suite and linter
-bin/specunit -s bin/spec -t test -t testcompiler
-bin/speclint -t examples -t test -t testcompiler -t spec -t utilities
+bin/specunit -s bin/spec -t spec/tests -t testcompiler
+bin/speclint -t examples -t spec -t testcompiler -t utilities
 ```
 
 ### Building & Running Examples

@@ -6,5 +6,6 @@ Enum is DocTabKind{
 
 	DOC,
 	SEARCH,
-	LINT
+	LINT,
+	TEST_RUNNER
 }

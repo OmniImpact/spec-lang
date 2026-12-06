@@ -67,6 +67,18 @@ Class is DocIndex{
 		cache:load(path: cachePath(), filesByPath: filesByPath)
 	}
 
+	local Function of Boolean is isSpecUnitTestContent(String is content){
+		local Boolean is found: false;
+		content:split(delimiter: "\n"):each(action: local Function(String is rawLine){
+			if({ found }, { return; });
+			local String is t: rawLine:trim();
+			if({ t:startsWith(prefix: 'Class of SpecUnitTest') }, {
+				found: true;
+			});
+		});
+		return found;
+	}
+
 	local Function of DocFileEntry is indexSingleFile(String is filePath, String is forceKind){
 		local FileInfo is info: fileInfo(path: filePath);
 		if({ !info:exists || info:isDir }, {
@@ -100,6 +112,12 @@ Class is DocIndex{
 		});
 
 		if({ kind == 'spec' }, {
+			if({ isSpecUnitTestContent(content: content) }, {
+				if({ filesByPath:has(key: filePath) }, {
+					filesByPath:remove(key: filePath);
+				});
+				return DocFileEntry();
+			});
 			local DocFileEntry is fe: parser:parseSpecFile(
 				filePath: filePath,
 				content: content,

@@ -15,7 +15,7 @@ Class is SpecToolkit{
 	replace Function is init(){
 		local Cli is cli: Cli():parseOrExit();
 		local Int is durationMs: cli:getInt(name: 'duration-ms', default: 0);
-		local String is initialDirArg: cli:getString(name: 'dir', default: '');
+		local String is initialDirArg: cli:getString(name: 'dir');
 
 		local BrowserViewModel is vm: BrowserViewModel();
 		ThreadScope:open(

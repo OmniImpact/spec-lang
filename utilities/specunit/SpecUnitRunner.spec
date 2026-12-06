@@ -10,9 +10,7 @@ Class is SpecUnitRunner{
 	replace [String] is namespace: ['specunit'];
 
 	replace [[String]] is using: [
-		['specunit', SpecUnitState],
-		['specunit', TestResult],
-		['specunit', CheckRecord],
+		['specunit', [SpecUnitProtocol, SpecUnitState, TestResult, CheckRecord]],
 		['base', 'core', SpecError],
 		['base', 'cleo', Cleo],
 		['base', 'cleo', CleoSection],
@@ -28,8 +26,18 @@ Class is SpecUnitRunner{
 		['base', 'sys', as Output()],
 		['base', 'sys', as Loops()],
 		['base', 'sys', as Conditional()],
-		['base', 'sys', as Process()]
+		['base', 'sys', as Process()],
+		['base', 'sys', as File()],
+		['base', 'sys', FileError]
 	];
+
+	local Function of String is escapeReportField(String is s){
+		local String is out: s:replaceAll(search: '\\', replacement: '\\\\');
+		out: out:replaceAll(search: "\t", replacement: '\\t');
+		out: out:replaceAll(search: "\r", replacement: '\\r');
+		out: out:replaceAll(search: "\n", replacement: '\\n');
+		return out;
+	}
 
 	## Discovers and runs every runnable test class whose source basename
 	## starts with [sourcePrefix] — the root file's basename, so a suite
@@ -190,6 +198,28 @@ Class is SpecUnitRunner{
 			});
 			totalMs: totalMs + r:durationMs;
 		});
+		local String is reportPath: Process:getEnv(key: SpecUnitProtocol:ENV_REPORT_PATH, default: '');
+		if(check: { reportPath != '' }, then: {
+			local String is buf: '';
+			SpecUnitState:results:each(action: local Function(TestResult is r){
+				local String is joinedFail: '';
+				each(list: r:failures, action: local Function(String is f){
+					if(check: { joinedFail == '' }, then: {
+						joinedFail: f;
+					}, else: {
+						joinedFail: "{{joinedFail}}\n{{f}}";
+					});
+				});
+				local String is pFlag: if(check: { r:passed }, then: { SpecUnitProtocol:FLAG_PASS }, else: { SpecUnitProtocol:FLAG_FAIL });
+				buf: "{{buf}}{{SpecUnitProtocol:RECORD_CASE}}\t{{pFlag}}\t{{r:durationMs}}\t{{escapeReportField(s: r:name)}}\t{{escapeReportField(s: joinedFail)}}\n";
+			});
+			buf: "{{buf}}{{SpecUnitProtocol:RECORD_SUMMARY}}\t{{passed}}\t{{failed}}\t{{totalMs}}\n";
+			fileWrite(path: reportPath, content: buf, onSuccess: local Function(Int is _n){}, onError: local Function(SpecError of FileError is _e){});
+			local Int is exitCode: if(check: { failed > 0 }, then: { 1 }, else: { 0 });
+			exit(status: exitCode);
+			return;
+		});
+
 		local Cleo is ui: Cleo:toolUi(title: ' SpecUnit ');
 		local CleoSection is rSec: ui:addToolSection(title: ' Results ');
 		SpecUnitState:results:each(action: local Function(TestResult is r){

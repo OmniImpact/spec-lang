@@ -61,5 +61,5 @@ bin/specbuild utilities/speclsp/speclsp.json
 
 Run the full regression test suite:
 ```bash
-bin/specunit -s bin/spec -t test -t testcompiler
+bin/specunit -s bin/spec -t spec/tests -t testcompiler
 ```

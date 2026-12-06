@@ -11,29 +11,35 @@ Class is LintRunner{
 		['base', 'compiler', Error],
 		['base', 'struct', Array],
 		['base', 'sys', SpinLock],
-		['base', 'sys', 'thread', [ThreadScope, Task, ReadOnly]],
 		['base', 'sys', as Dir()],
 		['base', 'sys', as File()],
 		['base', 'sys', as Process()],
 		['base', 'sys', as Time()],
+		['base', 'sys', 'thread', [ThreadScope, Task, ReadOnly]],
 		['speclint', [Linter, LintIssue, LintFileResult, LintReport]]
 	];
 
-	Linter is linter: Linter:init();
+	held String is BANNER_PREFIX: '#! specunit: ';
+	held String is BANNER_NEGATIVE: 'negative';
+	held String is SPEC_EXT: '.spec';
+	held String is DOT_PREFIX: '.';
+
+	Linter is linter: Linter();
 
 	replace Function is init(){
-		:linter: Linter:init();
+		linter: Linter();
 	}
 
 	## Returns the `#! specunit:` banner kind ('' when unmarked).
 	Function of String is bannerKind(String is content){
 		local String is kind: '';
 		local Array of String is lines: content:split(delimiter: "\n");
+		local Int is prefixLen: LintRunner:BANNER_PREFIX:length();
 		local Int is i: 0;
 		while({ i < lines:length() }, {
 			local String is seg: lines:get(index: i);
-			if({ seg:startsWith(prefix: '#! specunit: ') }, {
-				kind: seg:substring(start: 13, end: seg:length());
+			if({ seg:startsWith(prefix: LintRunner:BANNER_PREFIX) }, {
+				kind: seg:substring(start: prefixLen, end: seg:length()):trim();
 			});
 			i: i + 1;
 		});
@@ -46,15 +52,15 @@ Class is LintRunner{
 		local Int is i: 0;
 		while({ i < entries:length() }, {
 			local String is name: entries:get(index: i);
-			if({ !name:startsWith(prefix: '.') }, {
-				local String is childAbs: absDir . '/' . name;
+			if({ !name:startsWith(prefix: LintRunner:DOT_PREFIX) }, {
+				local String is childAbs: "{{absDir}}/{{name}}";
 				local Array of String is children: Dir:dirList(path: childAbs);
 				if({ children:length() > 0 }, {
-					:collectTreeFiles(absDir: childAbs, files: files);
+					collectTreeFiles(absDir: childAbs, files: files);
 				}, {
-					if({ name:endsWith(suffix: '.spec') }, {
+					if({ name:endsWith(suffix: LintRunner:SPEC_EXT) }, {
 						local String is content: fileRead(path: childAbs, default: '');
-						if({ content != '' && :bannerKind(content: content) != 'negative' }, {
+						if({ content != '' && bannerKind(content: content) != LintRunner:BANNER_NEGATIVE }, {
 							files:add(item: childAbs);
 						});
 					});
@@ -68,8 +74,8 @@ Class is LintRunner{
 	Function of LintFileResult is lintFileWith(Linter is activeLinter, String is path){
 		local LintFileResult is res: LintFileResult(path: path);
 		local String is source: fileRead(path: path, default: '');
-		local Lexer is lexer: Lexer:init(source: source);
-		local Parser is parser: Parser:init(tokens: []);
+		local Lexer is lexer: Lexer(source: source);
+		local Parser is parser: Parser(tokens: []);
 		parser:setLexer(lexer: lexer);
 		parser:setSourceFile(file: path);
 		local ProgramNode is program: parser:parseProgram();
@@ -110,7 +116,7 @@ Class is LintRunner{
 
 	## Lints a single `.spec` file at [path] using the shared [linter] instance.
 	Function of LintFileResult is lintFile(String is path){
-		return :lintFileWith(activeLinter: :linter, path: path);
+		return lintFileWith(activeLinter: linter, path: path);
 	}
 
 	## Returns worker thread count: half of available cores, clamped to [1, 4].
@@ -122,27 +128,35 @@ Class is LintRunner{
 		return threads;
 	}
 
-	## Lints all `.spec` files under [dir] using up to half-cores (max 4 threads).
-	Function of LintReport is lintDirectory(String is dir){
+	## Lints all `.spec` files under [dirs] in parallel and returns an aggregated [LintReport].
+	Function of LintReport is lintDirectories(Array of String is dirs){
 		local Int is startMs: Time:monotonicMs();
-		local LintReport is report: LintReport(rootDir: dir);
+		local String is rootLabel: if({ dirs:length() > 0 }, { dirs:get(index: 0) }, { '' });
+		local LintReport is report: LintReport(rootDir: rootLabel);
 		local Array of String is files: Array();
-		if({ Dir:dirList(path: dir):length() > 0 }, {
-			:collectTreeFiles(absDir: dir, files: files);
-		}, {
-			if({ fileExists(path: dir) }, {
-				files:add(item: dir);
+		local Int is di: 0;
+		while({ di < dirs:length() }, {
+			local String is dir: dirs:get(index: di);
+			if({ dir != '' }, {
+				if({ Dir:dirList(path: dir):length() > 0 }, {
+					collectTreeFiles(absDir: dir, files: files);
+				}, {
+					if({ fileExists(path: dir) }, {
+						files:add(item: dir);
+					});
+				});
 			});
+			di: di + 1;
 		});
 
 		local Int is total: files:length();
-		local Int is threads: :defaultThreadCount();
+		local Int is threads: defaultThreadCount();
 		if({ threads > total }, { threads: total; });
 
 		if({ threads <= 1 }, {
 			local Int is i: 0;
 			while({ i < total }, {
-				report:fileResults:add(item: :lintFile(path: files:get(index: i)));
+				report:fileResults:add(item: lintFile(path: files:get(index: i)));
 				i: i + 1;
 			});
 		}, {
@@ -152,7 +166,7 @@ Class is LintRunner{
 				results:add(item: LintFileResult());
 				ri: ri + 1;
 			});
-			local SpinLock is qLock: SpinLock:init();
+			local SpinLock is qLock: SpinLock();
 			local Array of Int is nextIdx: Array([0]);
 			local ReadOnly of LintRunner is roSelf: ReadOnly(value: :);
 			local ReadOnly of Array of String is roFiles: ReadOnly(value: files);
@@ -166,7 +180,7 @@ Class is LintRunner{
 					local Int is ti: 0;
 					while({ ti < threads }, {
 						tasks:add(item: scope:spawn(task: local Function(){
-							local Linter is threadLinter: Linter:init();
+							local Linter is threadLinter: Linter();
 							local Boolean is more: true;
 							while({ more }, {
 								roLock:get():lock();
@@ -214,5 +228,10 @@ Class is LintRunner{
 		});
 		report:elapsedMs: Time:monotonicMs() - startMs;
 		return report;
+	}
+
+	## Lints all `.spec` files under [dir] using up to half-cores (max 4 threads).
+	Function of LintReport is lintDirectory(String is dir){
+		return lintDirectories(dirs: Array([dir]));
 	}
 }

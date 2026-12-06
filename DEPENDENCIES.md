@@ -57,7 +57,7 @@ bin/specbuild utilities/specunit/specunit.json
 bin/specbuild utilities/speclint/speclint.json
 bin/specbuild utilities/specinit/specinit.json
 bin/specbuild utilities/speclsp/speclsp.json
-bin/specunit -s bin/spec -t test -t testcompiler
+bin/specunit -s bin/spec -t spec/tests -t testcompiler
 ```
 
 *(On Windows, use `bin/spec.exe` and `bin/specbuild.exe` / `bin/specunit.exe`.)*

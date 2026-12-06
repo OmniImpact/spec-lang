@@ -6,7 +6,7 @@ Class of Node is Accordion{
 
 	merge [[String]] is using: [
 		['base', 'suit', [InputEvent, KeyCode]],
-		['base', 'fabric', DrawContext],
+		['base', 'fabric', [Color, DrawContext]],
 		['base', 'suit', EffectConfig],
 		['base', 'suit', 'layout', [Node, Size, Rect, Constraints]],
 		['base', 'scrap', [Icon, ParsedEvent, Triangle]]
@@ -17,6 +17,7 @@ Class of Node is Accordion{
 	Float is padPt: -1.0;
 	String is collapsedIconSvg: '';
 	String is expandedIconSvg: '';
+	Int is headerTintKind: 0;
 	Function is onToggle: local Function(Boolean is _expanded){};
 
 	Boolean is hovered: false;
@@ -160,6 +161,14 @@ Class of Node is Accordion{
 			scaleFactor: sf,
 			effect: fx
 		);
+		if({ :headerTintKind != 0 }, {
+			local Color is tc: if({ :headerTintKind > 0 }, {
+				:activeTheme:tints:positive:baseColorA()
+			}, {
+				:activeTheme:tints:negative:baseColorA()
+			});
+			ctx:fillRect(x: :headerBounds:x, y: :headerBounds:y, w: :headerBounds:width, h: :headerBounds:height, color: tc:withAlphaByte(a: 72):toArgb());
+		});
 
 		local Int is padX: :px(pt: :activeTheme:sizes:controlPaddingPt * 2.0 * uiSf);
 		local Int is fpx: :px(pt: :activeTheme:sizes:baseTextPt * uiSf);

@@ -16,7 +16,7 @@ Class of SuitView is AboutDialogView{
 	## Builds the About [Dialog] bound to [open] and [theme].
 	held Function of Dialog is build(BoolEmitter is open, Theme is theme, Function is onClose){
 		local Button is okBtn: Button(
-			label: 'OK',
+			label: BrowserStrings:BTN_OK,
 			selected: true,
 			padXPt: 18.0,
 			onClick: {
@@ -25,7 +25,7 @@ Class of SuitView is AboutDialogView{
 			}
 		);
 		return Dialog(
-			title: "About {{BrowserStrings:APP_TITLE}}",
+			title: BrowserStrings:formatAboutTitle(),
 			open: open,
 			theme: theme,
 			widthPt: 0.0,
@@ -54,7 +54,7 @@ Class of SuitView is AboutDialogView{
 						),
 						Center(
 							child: Label(
-								text: 'Spec documentation browser built with Suit, Wardrobe MarkdownView, TreeView, BinaryWriter/Reader, and FileWatcher.',
+								text: BrowserStrings:ABOUT_DESCRIPTION,
 								wrap: true,
 								maxWidthPt: 340.0,
 								muted: true

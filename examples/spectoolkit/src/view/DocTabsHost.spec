@@ -15,12 +15,13 @@ Class of SuitView is DocTabsHost{
 		['spectoolkit', 'util', BrowserIcons],
 		['spectoolkit', 'model', [DocTabKind, DocTabState, SearchHit]],
 		['spectoolkit', 'viewmodel', BrowserViewModel],
-		['spectoolkit', 'view', [LintAnalysisTabView, SearchResultsTabView]]
+		['spectoolkit', 'view', [BrowserWorkers, LintAnalysisTabView, SearchResultsTabView, TestRunnerTabView]]
 	];
 
 	BrowserViewModel is vm: BrowserViewModel();
 	SuitApp is app: SuitApp();
 	Theme is theme: Theme();
+	BrowserWorkers is workers: BrowserWorkers();
 	TabContainer is docTabs: TabContainer();
 	BoolEmitter is tintColorEmojiEmitter: BoolEmitter(initial: true);
 
@@ -30,10 +31,11 @@ Class of SuitView is DocTabsHost{
 	MarkdownView is dummyMd: MarkdownView();
 
 	## Configures the [TabContainer] and binds it to [vm], [app], and [theme].
-	Function of TabContainer is build(BrowserViewModel is vm, SuitApp is app, Theme is theme){
+	Function of TabContainer is build(BrowserViewModel is vm, SuitApp is app, Theme is theme, BrowserWorkers is workers: BrowserWorkers()){
 		:vm: vm;
 		:app: app;
 		:theme: theme;
+		:workers: workers;
 		tintColorEmojiEmitter: BoolEmitter(initial: !vm:fullColorEmoji:current());
 
 		vm:fullColorEmoji:collect(onEmit: local Function(Boolean is full){
@@ -93,6 +95,20 @@ Class of SuitView is DocTabsHost{
 			renderedPages:add(item: lp);
 			renderedMdViews:add(item: dummyMd);
 			return lp;
+		});
+
+		if({ st:kind == DocTabKind:TEST_RUNNER }, {
+			local Node is tp: TestRunnerTabView():build(
+				rootDir: st:projectRoot,
+				suites: st:unitSuites,
+				vm: vm,
+				workers: workers,
+				app: app
+			);
+			renderedTabs:add(item: st);
+			renderedPages:add(item: tp);
+			renderedMdViews:add(item: dummyMd);
+			return tp;
 		});
 
 		local MarkdownView is mv: MarkdownView(

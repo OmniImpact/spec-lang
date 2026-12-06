@@ -64,6 +64,8 @@ Class of SuitView, BrowserHost is BrowserView{
 			workers:requestIndex(dir: normDir);
 			vm:prepareLint(dirPath: normDir);
 			workers:requestLint(dir: normDir);
+			vm:prepareUnitDiscovery(dirPath: normDir);
+			workers:requestUnitDiscovery(dir: normDir);
 		});
 	}
 
@@ -148,7 +150,7 @@ Class of SuitView, BrowserHost is BrowserView{
 		);
 		:vm:bindHost(host: :);
 
-		local TabContainer is docTabs: tabsHost:build(vm: :vm, app: app, theme: theme);
+		local TabContainer is docTabs: tabsHost:build(vm: :vm, app: app, theme: theme, workers: workers);
 
 		local ProgressBar is indexProgress: ProgressBar(
 			indeterminate: true,
@@ -283,10 +285,34 @@ Class of SuitView, BrowserHost is BrowserView{
 			),
 			paddingPt: 8.0
 		);
+		local ProgressBar is unitProgress: ProgressBar(
+			indeterminate: true,
+			heightPt: 6.0,
+			visible: :vm:unitRunning
+		);
+		local Button is openUnitBtn: Button(
+			label: BrowserStrings:UNIT_OPEN_RUNNER,
+			compact: true,
+			enabled: :vm:hasUnitSuites,
+			onClick: { :vm:openTestRunnerTab(); }
+		);
+		local Panel is unitSection: Panel(
+			child: Column(
+				gapPt: 6.0,
+				crossAlign: Align:STRETCH,
+				children: Array([
+					Label(text: BrowserStrings:UNIT_SECTION_TITLE, bold: true) as Node,
+					Label(text: :vm:unitSummary, muted: true, wrap: true) as Node,
+					unitProgress as Node,
+					openUnitBtn as Node
+				])
+			),
+			paddingPt: 8.0
+		);
 		local Column is codeTabPage: Column(
 			gapPt: 8.0,
 			crossAlign: Align:STRETCH,
-			children: Array([lintSection as Node])
+			children: Array([lintSection as Node, unitSection as Node])
 		);
 		local TabContainer is leftTabs: TabContainer(
 			titles: Array([BrowserStrings:TAB_DOCS, BrowserStrings:TAB_CODE]),

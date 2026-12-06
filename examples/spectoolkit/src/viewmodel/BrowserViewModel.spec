@@ -12,6 +12,7 @@ Class is BrowserViewModel{
 		['base', 'fabric', ThemePreset],
 		['base', 'suit', Theme],
 		['speclint', LintReport],
+		['specunit', SpecUnitSuiteWork],
 		['spectoolkit', 'model', [DocTabKind, DocTabState, NavHistory, SearchHit]],
 		['spectoolkit', 'util', [BrowserStrings, RecentHistoryStore, SettingsStore]],
 		['spectoolkit', 'index', DocIndex],
@@ -46,6 +47,11 @@ Class is BrowserViewModel{
 	BoolEmitter is hasLintReport: BoolEmitter(initial: false);
 	TextEmitter is lintSummary: TextEmitter(initial: BrowserStrings:LINT_IDLE);
 	LintReport is lintReport: LintReport();
+	BoolEmitter is unitRunning: BoolEmitter(initial: false);
+	BoolEmitter is hasUnitSuites: BoolEmitter(initial: false);
+	TextEmitter is unitSummary: TextEmitter(initial: BrowserStrings:UNIT_IDLE);
+	String is unitRootDir: '';
+	Array of SpecUnitSuiteWork is unitSuites: Array();
 	Float is uiScale: 1.0;
 
 	Array of DocTabState is tabs: Array();
@@ -360,6 +366,58 @@ Class is BrowserViewModel{
 		notifyRedraw();
 	}
 
+	## Records discovered test suites for [dirPath] and updates the Code sidebar tally.
+	Function is prepareUnitDiscovery(String is dirPath){
+		if({ dirPath == '' }, { return; });
+		unitRootDir: dirPath;
+		unitSuites: Array();
+		hasUnitSuites:emit(value: false);
+		unitSummary:emit(value: BrowserStrings:UNIT_DISCOVERING);
+		notifyRedraw();
+	}
+
+	## Applies discovered [suites] for the active project.
+	Function is applyUnitDiscovery(String is dirPath, Array of SpecUnitSuiteWork is suites){
+		if({ dirPath != unitRootDir }, { return; });
+		unitSuites: suites;
+		local Boolean is anySuites: suites:length() > 0;
+		hasUnitSuites:emit(value: anySuites);
+		unitSummary:emit(value: if({ anySuites }, {
+			BrowserStrings:formatUnitFound(suites: suites:length())
+		}, {
+			BrowserStrings:UNIT_NO_TESTS
+		}));
+		notifyRedraw();
+	}
+
+	## Opens or focuses the SpecUnit Test Runner tab for the discovered suites.
+	Function is openTestRunnerTab(){
+		if({ !hasUnitSuites:current() }, { return; });
+		local Int is existing: -1;
+		local Int is i: 0;
+		while({ i < tabs:length() }, {
+			if({ tabs:get(index: i):kind == DocTabKind:TEST_RUNNER }, {
+				existing: i;
+			});
+			i: i + 1;
+		});
+		if({ existing >= 0 }, {
+			activeTabIndex: existing;
+		}, {
+			local DocTabState is st: DocTabState(
+				kind: DocTabKind:TEST_RUNNER,
+				title: BrowserStrings:UNIT_TAB_TITLE,
+				projectRoot: unitRootDir,
+				unitSuites: unitSuites
+			);
+			tabs:add(item: st);
+			activeTabIndex: tabs:length() - 1;
+		});
+		host:onTabsChanged(tabs: tabs, selectIdx: activeTabIndex);
+		syncActiveTabNav();
+		notifyRedraw();
+	}
+
 	## Selects tab at [index] and updates active navigation state.
 	Function is selectTab(Int is index){
 		if({ index >= 0 && index < tabs:length() }, {
@@ -534,6 +592,11 @@ Class is BrowserViewModel{
 		hasLintReport:emit(value: false);
 		lintReport: LintReport();
 		lintSummary:emit(value: BrowserStrings:LINT_IDLE);
+		unitRunning:emit(value: false);
+		hasUnitSuites:emit(value: false);
+		unitRootDir: '';
+		unitSuites: Array();
+		unitSummary:emit(value: BrowserStrings:UNIT_IDLE);
 		indexSummary:emit(value: BrowserStrings:INITIAL_INDEX_SUMMARY);
 		navTitle:emit(value: BrowserStrings:INITIAL_NAV_TITLE);
 		statusText:emit(value: BrowserStrings:INITIAL_STATUS);

@@ -29,7 +29,7 @@ jobs:
           bin/specbuild utilities/speclsp/speclsp.json
       - name: Regression suite
         run: |
-          bin/specunit -s bin/spec -t test -t testcompiler
+          bin/specunit -s bin/spec -t spec/tests -t testcompiler
       - name: Package Linux Artifact
         run: |
           mkdir -p dist
@@ -56,7 +56,7 @@ jobs:
           bin/specbuild utilities/specunit/specunit.json
       - name: Regression suite
         run: |
-          bin/specunit -s bin/spec -t test -t testcompiler
+          bin/specunit -s bin/spec -t spec/tests -t testcompiler
 
   macos:
     runs-on: macos-latest
@@ -75,7 +75,7 @@ jobs:
           bin/specbuild utilities/speclsp/speclsp.json
       - name: Regression suite
         run: |
-          bin/specunit -s bin/spec -t test -t testcompiler
+          bin/specunit -s bin/spec -t spec/tests -t testcompiler
       - name: Build GUI apps
         run: |
           bin/spec -i examples/specedit/src/SpecEdit.spec -o bin/specedit
@@ -116,7 +116,7 @@ jobs:
           export SPEC_BIN="bin/spec-asan"
           bin/spec-asan --quiet -i utilities/specbuild/SpecBuild.spec -o bin/specbuild
           bin/specbuild utilities/specunit/specunit.json
-          bin/specunit -s bin/spec-asan -t test -t testcompiler -j 2
+          bin/specunit -s bin/spec-asan -t spec/tests -t testcompiler -j 2
 
   windows:
     runs-on: windows-latest
@@ -151,7 +151,7 @@ jobs:
           bin/specbuild.exe utilities/speclint/speclint.json
           bin/specbuild.exe utilities/specinit/specinit.json
           bin/specbuild.exe utilities/speclsp/speclsp.json
-          bin/specunit.exe -s bin/spec.exe -t test -t testcompiler
+          bin/specunit.exe -s bin/spec.exe -t spec/tests -t testcompiler
       - name: Package Windows Artifact
         run: |
           mkdir -p dist

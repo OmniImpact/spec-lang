@@ -126,6 +126,8 @@ Class of Node is TableView{
 		);
 		:bodyScroll: ScrollView(child: :bodyNode, horizontal: true, compact: true, showEndCaps: true, showJumpButtons: true);
 		:addChild(child: :bodyScroll);
+		:bodyNode:rowTintKinds: Array();
+		:bodyNode:rowMuted: Array();
 		:syncBody();
 	}
 
@@ -158,6 +160,8 @@ Class of Node is TableView{
 		if({ :selectedIndex >= :rows:length() }, {
 			:selectedIndex: :rows:length() - 1;
 		});
+		:bodyNode:rowTintKinds: Array();
+		:bodyNode:rowMuted: Array();
 		:syncBody();
 		:bodyNode:invalidateMeasureCache();
 		:layoutDirty: true;
@@ -241,9 +245,25 @@ Class of Node is TableView{
 		if({ hasSortNum }, { :setCellSortNum(row: row, col: col, num: sortNum); });
 		widget:applyTheme(theme: :activeTheme);
 		widget:setScale(scale: :activeScale);
+		:bodyNode:rowTintKinds: Array();
+		:bodyNode:rowMuted: Array();
 		:syncBody();
 		:bodyNode:invalidateMeasureCache();
 		:layoutDirty: true;
+	}
+
+	## Sets faint semantic row tinting (`0` = none, `1` = positive, `-1` = negative) for [row].
+	Function is setRowTintKind(Int is row, Int is tintKind){
+		if({ row < 0 }, { return; });
+		while({ :bodyNode:rowTintKinds:length() <= row }, { :bodyNode:rowTintKinds:add(item: 0); });
+		:bodyNode:rowTintKinds:set(index: row, item: tintKind);
+	}
+
+	## Sets faded/muted text state for [row].
+	Function is setRowMuted(Int is row, Boolean is muted){
+		if({ row < 0 }, { return; });
+		while({ :bodyNode:rowMuted:length() <= row }, { :bodyNode:rowMuted:add(item: false); });
+		:bodyNode:rowMuted:set(index: row, item: muted);
 	}
 
 	## Updates [selectedIndex] and syncs [TableBody].
@@ -364,7 +384,9 @@ Class of Node is TableView{
 				});
 				i: i + 1;
 			});
-			:syncBody();
+			:bodyNode:rowTintKinds: Array();
+		:bodyNode:rowMuted: Array();
+		:syncBody();
 			:bodyNode:layoutDirty: true;
 			:layoutDirty: true;
 		});

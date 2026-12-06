@@ -1131,26 +1131,29 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:isTrue(sv:stepAnimations(nowMs: 0));
 		Assert:isTrue(sv:stepAnimations(nowMs: 70));
 		Assert:isTrue(sv:scrollY > 0 && sv:scrollY < 15);
-		sv:stepAnimations(nowMs: 200);
-		Assert:isFalse(sv:stepAnimations(nowMs: 201));
+		sv:stepAnimations(nowMs: 150);
+		sv:stepAnimations(nowMs: 230);
+		sv:stepAnimations(nowMs: 310);
+		sv:stepAnimations(nowMs: 390);
+		Assert:isFalse(sv:stepAnimations(nowMs: 400));
 		Assert:areEqualInt(15, sv:scrollY);
 
 		# 2. Smart jump when target is > 1 page (100px) away
 		sv:scrollToEnd();
 		local Int is maxY: sv:contentH - 100;
 		Assert:areEqualInt(maxY - 100, sv:scrollY);
-		Assert:isTrue(sv:stepAnimations(nowMs: 201));
-		Assert:isTrue(sv:stepAnimations(nowMs: 270));
+		Assert:isTrue(sv:stepAnimations(nowMs: 401));
+		Assert:isTrue(sv:stepAnimations(nowMs: 470));
 		Assert:isTrue(sv:scrollY > maxY - 100 && sv:scrollY < maxY);
-		sv:stepAnimations(nowMs: 400);
-		Assert:isFalse(sv:stepAnimations(nowMs: 401));
+		sv:stepAnimations(nowMs: 600);
+		Assert:isFalse(sv:stepAnimations(nowMs: 601));
 		Assert:areEqualInt(maxY, sv:scrollY);
 
 		# 3. Smart jump back to start
 		sv:scrollToStart();
 		Assert:areEqualInt(100, sv:scrollY);
-		sv:stepAnimations(nowMs: 401);
-		sv:stepAnimations(nowMs: 600);
+		sv:stepAnimations(nowMs: 601);
+		sv:stepAnimations(nowMs: 800);
 		Assert:areEqualInt(0, sv:scrollY);
 	}
 
