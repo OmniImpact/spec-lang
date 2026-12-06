@@ -6,18 +6,8 @@ Class of LintRule is UnnecessarySelfColonRule{
 
 	replace [[String]] is using: [
 		['base', 'text', TextEdit],
-		['base', 'tooling', 'lint', LintRule],
-		['base', 'tooling', 'lint', LintIssue],
-		['base', 'tooling', 'lint', LintFix],
-		['base', 'tooling', 'lint', SourceMasker],
-		['base', 'compiler', 'ast', ProgramNode],
-		['base', 'compiler', 'ast', ClassInfo],
-		['base', 'compiler', 'ast', Member],
-		['base', 'compiler', 'ast', MemberKind],
-		['base', 'compiler', 'ast', Parameter],
-		['base', 'compiler', 'ast', Statement],
-		['base', 'compiler', 'ast', Expression],
-		['base', 'compiler', 'ast', CallData],
+		['base', 'tooling', 'lint', [LintRule, LintIssue, LintFix, SourceMasker]],
+		['base', 'compiler', 'ast', [ProgramNode, ClassInfo, Member, MemberKind, Parameter, Statement, Expression, CallData]],
 		['base', 'struct', Array],
 		['base', 'struct', Map],
 		['base', 'sys', as Loops()],
@@ -26,6 +16,7 @@ Class of LintRule is UnnecessarySelfColonRule{
 
 	local Map of String to String is localNames: Map:init();
 	local Int is currentLine: 0;
+	local Boolean is classHasAsScope: false;
 
 	replace Function of String is id(){
 		return 'unnecessary-self-colon';
@@ -201,6 +192,43 @@ Class of LintRule is UnnecessarySelfColonRule{
 	}
 
 	replace Function is checkClass(ClassInfo is classDef, [LintIssue] is issues){
+		local Boolean is prevAsScope: classHasAsScope;
+		classHasAsScope: false;
+		while([Int is ui: 0], { ui < classDef:members:length() }, {
+			local Member is um: classDef:members:get(index: ui);
+			if({ um:name == 'using' && um:hasInit }, {
+				match(on: um:initExpr, when: [
+					Expression:ArrayLit: local Function([Expression] is items){
+						while([Int is ii: 0], { ii < items:length() }, {
+							match(on: items:get(index: ii), when: [
+								Expression:ArrayLit: local Function([Expression] is segs){
+									while([Int is si: 0], { si < segs:length() }, {
+										match(on: segs:get(index: si), when: [
+											Expression:UsingAs: local Function(String is cn, [NamedArg] is _args){
+												if({ cn != 'Conditional' }, { classHasAsScope: true; });
+											},
+											Expression:ArrayLit: local Function([Expression] is innerSegs){
+												while([Int is ji: 0], { ji < innerSegs:length() }, {
+													match(on: innerSegs:get(index: ji), when: [
+														Expression:UsingAs: local Function(String is cn, [NamedArg] is _args){
+															if({ cn != 'Conditional' }, { classHasAsScope: true; });
+														}
+													], default: {});
+													ji++;
+												});
+											}
+										], default: {});
+										si++;
+									});
+								}
+							], default: {});
+							ii++;
+						});
+					}
+				], default: {});
+			});
+			ui++;
+		});
 		while([Int is mi: 0], { mi < classDef:members:length() }, {
 			local Member is m: classDef:members:get(index: mi);
 			if({ m:kind == MemberKind:METHOD }, {
@@ -223,6 +251,11 @@ Class of LintRule is UnnecessarySelfColonRule{
 			});
 			mi++;
 		});
+		classHasAsScope: prevAsScope;
+	}
+
+	local Function of Boolean is isKeywordCall(String is name){
+		return name == 'of' || name == 'is' || name == 'if' || name == 'as' || name == 'to' || name == 'in' || name == 'on';
 	}
 
 	local Function of Boolean is isCompilerSynthField(String is name){
@@ -263,7 +296,7 @@ Class of LintRule is UnnecessarySelfColonRule{
 				});
 			},
 			Expression:Call: local Function(CallData is cd){
-				if({ !cd:isBareCall && isSelfIdent(expr: cd:target) && cd:name != '' && !localNames:has(key: cd:name) }, {
+				if({ !classHasAsScope && !cd:isBareCall && isSelfIdent(expr: cd:target) && cd:name != '' && !isKeywordCall(name: cd:name) && !localNames:has(key: cd:name) }, {
 					issues:push(item: LintIssue(
 						line: issueLine,
 						isWarning: :isWarning(),

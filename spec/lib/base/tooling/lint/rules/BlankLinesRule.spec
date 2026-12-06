@@ -5,9 +5,7 @@ Class of LintRule is BlankLinesRule{
 	replace [String] is namespace: ['base', 'tooling', 'lint', 'rules'];
 
 	replace [[String]] is using: [
-		['base', 'tooling', 'lint', LintRule],
-		['base', 'tooling', 'lint', LintIssue],
-		['base', 'tooling', 'lint', SourceMasker],
+		['base', 'tooling', 'lint', [LintRule, LintIssue, SourceMasker]],
 		['base', 'struct', Array],
 		['base', 'sys', as Conditional()]
 	];

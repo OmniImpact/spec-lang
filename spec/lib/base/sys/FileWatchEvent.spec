@@ -5,9 +5,7 @@ Class is FileWatchEvent{
 	replace [String] is namespace: ['base', 'sys'];
 
 	merge [[String]] is using: [
-		['base', 'sys', FileWatchBackend],
-		['base', 'sys', FileChangeKind],
-		['base', 'sys', FileInfo]
+		['base', 'sys', [FileWatchBackend, FileChangeKind, FileInfo]]
 	];
 
 	String is path: '';

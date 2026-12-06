@@ -6,9 +6,7 @@ Class is Flow of T{
 	replace [String] is namespace: ['base', 'sys', 'thread'];
 
 	merge [[String]] is using: [
-		['base', 'sys', 'thread', ThreadScope],
-		['base', 'sys', 'thread', Task],
-		['base', 'sys', 'thread', Channel],
+		['base', 'sys', 'thread', [ThreadScope, Task, Channel]],
 		['base', 'sys', as Mem()],
 		['base', 'struct', Array]
 	];

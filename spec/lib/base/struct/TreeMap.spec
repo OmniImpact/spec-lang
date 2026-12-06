@@ -23,102 +23,102 @@ Class is TreeMap of K to V{
 
 	## Initializes a new [TreeMap] instance.
 	replace Function is init(){
-		:cap: 16;
-		:nodes: Mem:alloc(bytes: :cap * 40);
-		:allocCount: 0;
-		:freeHead: -1;
-		:root: -1;
-		:len: 0;
-		:keysBuf: Array();
-		:valsBuf: Array();
+		cap: 16;
+		nodes: Mem:alloc(bytes: cap * 40);
+		allocCount: 0;
+		freeHead: -1;
+		root: -1;
+		len: 0;
+		keysBuf: Array();
+		valsBuf: Array();
 	}
 
 	## Destroys native/backing storage owned by this instance.
 	Function is destroy(){
-		if({ :nodes != 0 }, {
-			Mem:free(ptr: :nodes);
-			:nodes: 0;
+		if({ nodes != 0 }, {
+			Mem:free(ptr: nodes);
+			nodes: 0;
 		});
-		:cap: 0;
-		:allocCount: 0;
-		:freeHead: -1;
-		:root: -1;
-		:len: 0;
+		cap: 0;
+		allocCount: 0;
+		freeHead: -1;
+		root: -1;
+		len: 0;
 	}
 
 	local Function of Int is getLeft(Int is n){
 		if({ n < 0 }, { return -1; });
-		return Mem:loadI64(ptr: :nodes, byteOffset: n * 40);
+		return Mem:loadI64(ptr: nodes, byteOffset: n * 40);
 	}
 
 	local Function is setLeft(Int is n, Int is v){
-		if({ n >= 0 }, { Mem:storeI64(ptr: :nodes, byteOffset: n * 40, val: v); });
+		if({ n >= 0 }, { Mem:storeI64(ptr: nodes, byteOffset: n * 40, val: v); });
 	}
 
 	local Function of Int is getRight(Int is n){
 		if({ n < 0 }, { return -1; });
-		return Mem:loadI64(ptr: :nodes, byteOffset: n * 40 + 8);
+		return Mem:loadI64(ptr: nodes, byteOffset: n * 40 + 8);
 	}
 
 	local Function is setRight(Int is n, Int is v){
-		if({ n >= 0 }, { Mem:storeI64(ptr: :nodes, byteOffset: n * 40 + 8, val: v); });
+		if({ n >= 0 }, { Mem:storeI64(ptr: nodes, byteOffset: n * 40 + 8, val: v); });
 	}
 
 	local Function of Int is getParent(Int is n){
 		if({ n < 0 }, { return -1; });
-		return Mem:loadI64(ptr: :nodes, byteOffset: n * 40 + 16);
+		return Mem:loadI64(ptr: nodes, byteOffset: n * 40 + 16);
 	}
 
 	local Function is setParent(Int is n, Int is v){
-		if({ n >= 0 }, { Mem:storeI64(ptr: :nodes, byteOffset: n * 40 + 16, val: v); });
+		if({ n >= 0 }, { Mem:storeI64(ptr: nodes, byteOffset: n * 40 + 16, val: v); });
 	}
 
 	local Function of Int is getColor(Int is n){
 		if({ n < 0 }, { return 0; });
-		return Mem:loadI64(ptr: :nodes, byteOffset: n * 40 + 24);
+		return Mem:loadI64(ptr: nodes, byteOffset: n * 40 + 24);
 	}
 
 	local Function is setColor(Int is n, Int is c){
-		if({ n >= 0 }, { Mem:storeI64(ptr: :nodes, byteOffset: n * 40 + 24, val: c); });
+		if({ n >= 0 }, { Mem:storeI64(ptr: nodes, byteOffset: n * 40 + 24, val: c); });
 	}
 
 	local Function of Int is getFreeNext(Int is n){
-		return Mem:loadI64(ptr: :nodes, byteOffset: n * 40 + 32);
+		return Mem:loadI64(ptr: nodes, byteOffset: n * 40 + 32);
 	}
 
 	local Function is setFreeNext(Int is n, Int is v){
-		Mem:storeI64(ptr: :nodes, byteOffset: n * 40 + 32, val: v);
+		Mem:storeI64(ptr: nodes, byteOffset: n * 40 + 32, val: v);
 	}
 
 	local Function is ensureCapacity(Int is needed){
-		if({ needed <= :cap }, { return; });
-		local Int is newCap: if({ :cap < 16 }, { 16 }, { :cap * 2 });
+		if({ needed <= cap }, { return; });
+		local Int is newCap: if({ cap < 16 }, { 16 }, { cap * 2 });
 		while({ newCap < needed }, {
 			newCap: newCap * 2;
 		});
 		local Int is newNodes: Mem:alloc(bytes: newCap * 40);
-		if({ :nodes != 0 && :allocCount > 0 }, {
-			Mem:copy(dst: newNodes, src: :nodes, bytes: :allocCount * 40);
+		if({ nodes != 0 && allocCount > 0 }, {
+			Mem:copy(dst: newNodes, src: nodes, bytes: allocCount * 40);
 		});
-		if({ :nodes != 0 }, {
-			Mem:free(ptr: :nodes);
+		if({ nodes != 0 }, {
+			Mem:free(ptr: nodes);
 		});
-		:nodes: newNodes;
-		:cap: newCap;
+		nodes: newNodes;
+		cap: newCap;
 	}
 
 	local Function of Int is allocNode(K is key, V is val){
-		local Int is idx: :freeHead;
+		local Int is idx: freeHead;
 		if({ idx >= 0 }, {
-			:freeHead: :getFreeNext(n: idx);
-			:keysBuf:set(index: idx, item: key);
-			:valsBuf:set(index: idx, item: val);
+			freeHead: :getFreeNext(n: idx);
+			keysBuf:set(index: idx, item: key);
+			valsBuf:set(index: idx, item: val);
 		}, {
-			idx: :allocCount;
+			idx: allocCount;
 			:ensureCapacity(needed: idx + 1);
-			:allocCount: idx + 1;
-			:keysBuf:add(item: key);
-			:valsBuf:add(item: val);
+			allocCount: idx + 1;
+			keysBuf:add(item: key);
+			valsBuf:add(item: val);
 		});
 		:setLeft(n: idx, v: -1);
 		:setRight(n: idx, v: -1);
@@ -130,14 +130,14 @@ Class is TreeMap of K to V{
 
 	local Function is freeNode(Int is idx){
 		if({ idx < 0 }, { return; });
-		:keysBuf:set(index: idx, item: :zeroKey);
-		:valsBuf:set(index: idx, item: :zeroVal);
+		keysBuf:set(index: idx, item: zeroKey);
+		valsBuf:set(index: idx, item: zeroVal);
 		:setLeft(n: idx, v: -1);
 		:setRight(n: idx, v: -1);
 		:setParent(n: idx, v: -1);
 		:setColor(n: idx, c: 0);
-		:setFreeNext(n: idx, v: :freeHead);
-		:freeHead: idx;
+		:setFreeNext(n: idx, v: freeHead);
+		freeHead: idx;
 	}
 
 	local Function is rotateLeft(Int is x){
@@ -149,7 +149,7 @@ Class is TreeMap of K to V{
 		local Int is xp: :getParent(n: x);
 		:setParent(n: y, v: xp);
 		if({ xp < 0 }, {
-			:root: y;
+			root: y;
 		}, {
 			if({ x == :getLeft(n: xp) }, {
 				:setLeft(n: xp, v: y);
@@ -170,7 +170,7 @@ Class is TreeMap of K to V{
 		local Int is xp: :getParent(n: x);
 		:setParent(n: y, v: xp);
 		if({ xp < 0 }, {
-			:root: y;
+			root: y;
 		}, {
 			if({ x == :getRight(n: xp) }, {
 				:setRight(n: xp, v: y);
@@ -185,7 +185,7 @@ Class is TreeMap of K to V{
 	local Function is fixInsert(Int is z){
 		local Int is cur: z;
 		local Boolean is running: true;
-		while({ running && cur != :root && :getColor(n: :getParent(n: cur)) == 1 }, {
+		while({ running && cur != root && :getColor(n: :getParent(n: cur)) == 1 }, {
 			local Int is p: :getParent(n: cur);
 			local Int is gp: :getParent(n: p);
 			if({ gp < 0 }, {
@@ -231,13 +231,13 @@ Class is TreeMap of K to V{
 				});
 			});
 		});
-		if({ :root >= 0 }, { :setColor(n: :root, c: 0); });
+		if({ root >= 0 }, { :setColor(n: root, c: 0); });
 	}
 
 	local Function is transplant(Int is u, Int is v){
 		local Int is up: :getParent(n: u);
 		if({ up < 0 }, {
-			:root: v;
+			root: v;
 		}, {
 			if({ u == :getLeft(n: up) }, {
 				:setLeft(n: up, v: v);
@@ -262,7 +262,7 @@ Class is TreeMap of K to V{
 		local Int is x: xStart;
 		local Int is p: pStart;
 		local Boolean is running: true;
-		while({ running && x != :root && :getColor(n: x) == 0 }, {
+		while({ running && x != root && :getColor(n: x) == 0 }, {
 			if({ x >= 0 }, { p: :getParent(n: x); });
 			if({ p < 0 }, {
 				running: false;
@@ -294,7 +294,7 @@ Class is TreeMap of K to V{
 							:setColor(n: p, c: 0);
 							:setColor(n: :getRight(n: w), c: 0);
 							:rotateLeft(x: p);
-							x: :root;
+							x: root;
 						});
 					});
 				}, {
@@ -324,7 +324,7 @@ Class is TreeMap of K to V{
 							:setColor(n: p, c: 0);
 							:setColor(n: :getLeft(n: w2), c: 0);
 							:rotateRight(x: p);
-							x: :root;
+							x: root;
 						});
 					});
 				});
@@ -334,9 +334,9 @@ Class is TreeMap of K to V{
 	}
 
 	local Function of Int is findNode(K is key){
-		local Int is cur: :root;
+		local Int is cur: root;
 		while({ cur >= 0 }, {
-			local K is ck: :keysBuf:get(index: cur, default: :zeroKey);
+			local K is ck: keysBuf:get(index: cur, default: zeroKey);
 			if({ key < ck }, {
 				cur: :getLeft(n: cur);
 			}, {
@@ -351,36 +351,36 @@ Class is TreeMap of K to V{
 	}
 
 	## Computes/returns length (`Int`).
-	Function of Int is length(){ :len }
+	Function of Int is length(){ len }
 
 	## Returns `true` when is empty.
-	Function of Boolean is isEmpty(){ :len == 0 }
+	Function of Boolean is isEmpty(){ len == 0 }
 
 	## Executes clear.
 	Function is clear(){
-		:keysBuf:clear();
-		:valsBuf:clear();
-		:allocCount: 0;
-		:freeHead: -1;
-		:root: -1;
-		:len: 0;
+		keysBuf:clear();
+		valsBuf:clear();
+		allocCount: 0;
+		freeHead: -1;
+		root: -1;
+		len: 0;
 	}
 
 	## Inserts or updates [key] -> [value].
 	Function is set(K is key, V is value){
-		if({ :root < 0 }, {
+		if({ root < 0 }, {
 			local Int is r: :allocNode(key: key, val: value);
 			:setColor(n: r, c: 0);
-			:root: r;
-			:len: 1;
+			root: r;
+			len: 1;
 			return;
 		});
-		local Int is cur: :root;
+		local Int is cur: root;
 		local Int is parent: -1;
 		local Boolean is goLeft: false;
 		while({ cur >= 0 }, {
 			parent: cur;
-			local K is ck: :keysBuf:get(index: cur, default: :zeroKey);
+			local K is ck: keysBuf:get(index: cur, default: zeroKey);
 			if({ key < ck }, {
 				goLeft: true;
 				cur: :getLeft(n: cur);
@@ -389,7 +389,7 @@ Class is TreeMap of K to V{
 					goLeft: false;
 					cur: :getRight(n: cur);
 				}, {
-					:valsBuf:set(index: cur, item: value);
+					valsBuf:set(index: cur, item: value);
 					return;
 				});
 			});
@@ -401,7 +401,7 @@ Class is TreeMap of K to V{
 		}, {
 			:setRight(n: parent, v: n);
 		});
-		:len: :len + 1;
+		len: len + 1;
 		:fixInsert(z: n);
 	}
 
@@ -409,7 +409,7 @@ Class is TreeMap of K to V{
 	Function of V is get(K is key, V is default){
 		local Int is idx: :findNode(key: key);
 		if({ idx < 0 }, { return default; });
-		return :valsBuf:get(index: idx, default: default);
+		return valsBuf:get(index: idx, default: default);
 	}
 
 	## Returns `true` if [key] is present in the map.
@@ -454,7 +454,7 @@ Class is TreeMap of K to V{
 			});
 		});
 		:freeNode(idx: z);
-		:len: :len - 1;
+		len: len - 1;
 		if({ yOrigColor == 0 }, {
 			:fixDelete(xStart: x, pStart: xParent);
 		});
@@ -463,27 +463,27 @@ Class is TreeMap of K to V{
 
 	## Returns the smallest key in the map, or [default] if empty.
 	Function of K is minKey(K is default){
-		local Int is m: :minSubtree(n: :root);
+		local Int is m: :minSubtree(n: root);
 		if({ m < 0 }, { return default; });
-		return :keysBuf:get(index: m, default: default);
+		return keysBuf:get(index: m, default: default);
 	}
 
 	## Returns the largest key in the map, or [default] if empty.
 	Function of K is maxKey(K is default){
-		local Int is cur: :root;
+		local Int is cur: root;
 		if({ cur < 0 }, { return default; });
 		while({ :getRight(n: cur) >= 0 }, {
 			cur: :getRight(n: cur);
 		});
-		return :keysBuf:get(index: cur, default: default);
+		return keysBuf:get(index: cur, default: default);
 	}
 
 	## Returns the greatest key `<= key`, or [default] if none exists.
 	Function of K is floorKey(K is key, K is default){
-		local Int is cur: :root;
+		local Int is cur: root;
 		local Int is best: -1;
 		while({ cur >= 0 }, {
-			local K is ck: :keysBuf:get(index: cur, default: :zeroKey);
+			local K is ck: keysBuf:get(index: cur, default: zeroKey);
 			if({ key == ck }, { return ck; });
 			if({ key < ck }, {
 				cur: :getLeft(n: cur);
@@ -493,15 +493,15 @@ Class is TreeMap of K to V{
 			});
 		});
 		if({ best < 0 }, { return default; });
-		return :keysBuf:get(index: best, default: default);
+		return keysBuf:get(index: best, default: default);
 	}
 
 	## Returns the smallest key `>= key`, or [default] if none exists.
 	Function of K is ceilingKey(K is key, K is default){
-		local Int is cur: :root;
+		local Int is cur: root;
 		local Int is best: -1;
 		while({ cur >= 0 }, {
-			local K is ck: :keysBuf:get(index: cur, default: :zeroKey);
+			local K is ck: keysBuf:get(index: cur, default: zeroKey);
 			if({ key == ck }, { return ck; });
 			if({ key > ck }, {
 				cur: :getRight(n: cur);
@@ -511,13 +511,13 @@ Class is TreeMap of K to V{
 			});
 		});
 		if({ best < 0 }, { return default; });
-		return :keysBuf:get(index: best, default: default);
+		return keysBuf:get(index: best, default: default);
 	}
 
 	## Iterative in-order traversal calling `action(key, value)` in ascending key order.
 	Function is each(Function is action){
 		local Array of Int is stack: Array();
-		local Int is cur: :root;
+		local Int is cur: root;
 		while({ cur >= 0 || stack:length() > 0 }, {
 			while({ cur >= 0 }, {
 				stack:add(item: cur);
@@ -525,7 +525,7 @@ Class is TreeMap of K to V{
 			});
 			local Int is node: stack:pop(default: -1);
 			if({ node >= 0 }, {
-				action(:keysBuf:get(index: node, default: :zeroKey), :valsBuf:get(index: node, default: :zeroVal));
+				action(keysBuf:get(index: node, default: zeroKey), valsBuf:get(index: node, default: zeroVal));
 				cur: :getRight(n: node);
 			});
 		});

@@ -20,23 +20,23 @@ Class is Matrix{
 	replace Function is init(Int is rows: 0, Int is cols: 0, Float is initial: 0.0){
 		local Int is r: if({ rows < 0 }, { 0 }, { rows });
 		local Int is c: if({ cols < 0 }, { 0 }, { cols });
-		:rowsCount: r;
-		:colsCount: c;
-		:len: r * c;
-		if({ :len > 0 }, {
-			:data: alloc(bytes: :len * 8);
+		rowsCount: r;
+		colsCount: c;
+		len: r * c;
+		if({ len > 0 }, {
+			data: alloc(bytes: len * 8);
 			:fill(value: initial);
 		});
 	}
 
 	## Destroys native/backing storage owned by this instance.
 	Function is destroy(){
-		if({ :data != 0 }, {
-			free(ptr: :data);
-			:data: 0;
-			:len: 0;
-			:rowsCount: 0;
-			:colsCount: 0;
+		if({ data != 0 }, {
+			free(ptr: data);
+			data: 0;
+			len: 0;
+			rowsCount: 0;
+			colsCount: 0;
 		});
 	}
 
@@ -48,7 +48,7 @@ Class is Matrix{
 	## Sets this matrix to the identity matrix (1.0 on main diagonal, 0.0 elsewhere).
 	Function is setIdentity(){
 		:fill(value: 0.0);
-		local Int is n: if({ :rowsCount < :colsCount }, { :rowsCount }, { :colsCount });
+		local Int is n: if({ rowsCount < colsCount }, { rowsCount }, { colsCount });
 		local Int is i: 0;
 		while({ i < n }, {
 			:set(row: i, col: i, value: 1.0);
@@ -58,11 +58,11 @@ Class is Matrix{
 
 	## Populates this matrix row-major from [values].
 	Function is setFromArray(Array of Float is values){
-		local Int is n: :len;
+		local Int is n: len;
 		if({ values:length() < n }, { n: values:length(); });
 		local Int is i: 0;
 		while({ i < n }, {
-			storeF64(ptr: :data, byteOffset: i * 8, val: values:get(index: i, default: 0.0));
+			storeF64(ptr: data, byteOffset: i * 8, val: values:get(index: i, default: 0.0));
 			i: i + 1;
 		});
 	}
@@ -82,37 +82,37 @@ Class is Matrix{
 	}
 
 	## Computes/returns rows (`Int`).
-	Function of Int is rows(){ :rowsCount }
+	Function of Int is rows(){ rowsCount }
 
 	## Computes/returns cols (`Int`).
-	Function of Int is cols(){ :colsCount }
+	Function of Int is cols(){ colsCount }
 
 	## Computes/returns length (`Int`).
-	Function of Int is length(){ :len }
+	Function of Int is length(){ len }
 
 	## Computes/returns data addr (`Int`).
-	Function of Int is dataAddr(){ :data }
+	Function of Int is dataAddr(){ data }
 
 	## Computes/returns get (`Float`) from [row], [col], [default].
 	Function of Float is get(Int is row, Int is col, Float is default: 0.0){
-		if({ row < 0 || row >= :rowsCount || col < 0 || col >= :colsCount || :data == 0 }, {
+		if({ row < 0 || row >= rowsCount || col < 0 || col >= colsCount || data == 0 }, {
 			return default;
 		});
-		return loadF64(ptr: :data, byteOffset: (row * :colsCount + col) * 8);
+		return loadF64(ptr: data, byteOffset: (row * colsCount + col) * 8);
 	}
 
 	## Executes set with [row], [col], [value].
 	Function is set(Int is row, Int is col, Float is value){
-		if({ row < 0 || row >= :rowsCount || col < 0 || col >= :colsCount || :data == 0 }, {
+		if({ row < 0 || row >= rowsCount || col < 0 || col >= colsCount || data == 0 }, {
 			return;
 		});
-		storeF64(ptr: :data, byteOffset: (row * :colsCount + col) * 8, val: value);
+		storeF64(ptr: data, byteOffset: (row * colsCount + col) * 8, val: value);
 	}
 
 	## Returns an independent copy of this matrix.
 	Function of Matrix is copy(){
-		local Matrix is out: Matrix(rows: :rowsCount, cols: :colsCount);
-		if({ :len > 0 && :data != 0 && out:dataAddr() != 0 }, {
+		local Matrix is out: Matrix(rows: rowsCount, cols: colsCount);
+		if({ len > 0 && data != 0 && out:dataAddr() != 0 }, {
 			:scale(factor: 1.0, out: out);
 		});
 		return out;
@@ -120,29 +120,29 @@ Class is Matrix{
 
 	## Fills all elements with [value] using 4-wide SIMD when available.
 	Function is fill(Float is value){
-		if({ :len <= 0 || :data == 0 }, { return; });
+		if({ len <= 0 || data == 0 }, { return; });
 		local Int is i: 0;
 		if({ hasSimd() }, {
-			while({ i + 4 <= :len }, {
-				fill4(dst: :data + i * 8, val: value);
+			while({ i + 4 <= len }, {
+				fill4(dst: data + i * 8, val: value);
 				i: i + 4;
 			});
 		});
-		while({ i < :len }, {
-			storeF64(ptr: :data, byteOffset: i * 8, val: value);
+		while({ i < len }, {
+			storeF64(ptr: data, byteOffset: i * 8, val: value);
 			i: i + 1;
 		});
 	}
 
 	local Function of Int is minLen3(Matrix is other, Matrix is out){
-		local Int is n: :len;
+		local Int is n: len;
 		if({ other:length() < n }, { n: other:length(); });
 		if({ out:length() < n }, { n: out:length(); });
 		return n;
 	}
 
 	local Function of Int is minLen2(Matrix is out){
-		local Int is n: :len;
+		local Int is n: len;
 		if({ out:length() < n }, { n: out:length(); });
 		return n;
 	}
@@ -150,7 +150,7 @@ Class is Matrix{
 	## Computes `out = this + other` elementwise.
 	Function is add(Matrix is other, Matrix is out){
 		local Int is n: :minLen3(other: other, out: out);
-		local Int is aPtr: :data;
+		local Int is aPtr: data;
 		local Int is bPtr: other:dataAddr();
 		local Int is dPtr: out:dataAddr();
 		if({ n <= 0 || aPtr == 0 || bPtr == 0 || dPtr == 0 }, { return; });
@@ -172,7 +172,7 @@ Class is Matrix{
 	## Computes `out = this - other` elementwise.
 	Function is sub(Matrix is other, Matrix is out){
 		local Int is n: :minLen3(other: other, out: out);
-		local Int is aPtr: :data;
+		local Int is aPtr: data;
 		local Int is bPtr: other:dataAddr();
 		local Int is dPtr: out:dataAddr();
 		if({ n <= 0 || aPtr == 0 || bPtr == 0 || dPtr == 0 }, { return; });
@@ -194,7 +194,7 @@ Class is Matrix{
 	## Computes `out = this * other` elementwise (Hadamard product).
 	Function is hadamardMul(Matrix is other, Matrix is out){
 		local Int is n: :minLen3(other: other, out: out);
-		local Int is aPtr: :data;
+		local Int is aPtr: data;
 		local Int is bPtr: other:dataAddr();
 		local Int is dPtr: out:dataAddr();
 		if({ n <= 0 || aPtr == 0 || bPtr == 0 || dPtr == 0 }, { return; });
@@ -216,7 +216,7 @@ Class is Matrix{
 	## Computes `out = this * factor` elementwise.
 	Function is scale(Float is factor, Matrix is out){
 		local Int is n: :minLen2(out: out);
-		local Int is aPtr: :data;
+		local Int is aPtr: data;
 		local Int is dPtr: out:dataAddr();
 		if({ n <= 0 || aPtr == 0 || dPtr == 0 }, { return; });
 		local Int is i: 0;
@@ -238,7 +238,7 @@ Class is Matrix{
 	Function is fma(Matrix is b, Matrix is c, Matrix is out){
 		local Int is n: :minLen3(other: b, out: out);
 		if({ c:length() < n }, { n: c:length(); });
-		local Int is aPtr: :data;
+		local Int is aPtr: data;
 		local Int is bPtr: b:dataAddr();
 		local Int is cPtr: c:dataAddr();
 		local Int is dPtr: out:dataAddr();
@@ -261,7 +261,7 @@ Class is Matrix{
 	## Clamps all elements to `[lo, hi]` into [out].
 	Function is clamp(Float is lo, Float is hi, Matrix is out){
 		local Int is n: :minLen2(out: out);
-		local Int is aPtr: :data;
+		local Int is aPtr: data;
 		local Int is dPtr: out:dataAddr();
 		if({ n <= 0 || aPtr == 0 || dPtr == 0 }, { return; });
 		local Int is i: 0;
@@ -285,7 +285,7 @@ Class is Matrix{
 	## Computes `out[i] = sqrt(this[i])` elementwise using hardware SIMD `sqrt`.
 	Function is sqrt(Matrix is out){
 		local Int is n: :minLen2(out: out);
-		local Int is aPtr: :data;
+		local Int is aPtr: data;
 		local Int is dPtr: out:dataAddr();
 		if({ n <= 0 || aPtr == 0 || dPtr == 0 }, { return; });
 		local Int is i: 0;
@@ -306,7 +306,7 @@ Class is Matrix{
 	## Computes `out[i] = abs(this[i])` elementwise using hardware SIMD `fabs`.
 	Function is abs(Matrix is out){
 		local Int is n: :minLen2(out: out);
-		local Int is aPtr: :data;
+		local Int is aPtr: data;
 		local Int is dPtr: out:dataAddr();
 		if({ n <= 0 || aPtr == 0 || dPtr == 0 }, { return; });
 		local Int is i: 0;
@@ -329,7 +329,7 @@ Class is Matrix{
 	## Computes `out[i] = min(this[i], other[i])` elementwise.
 	Function is minElem(Matrix is other, Matrix is out){
 		local Int is n: :minLen3(other: other, out: out);
-		local Int is aPtr: :data;
+		local Int is aPtr: data;
 		local Int is bPtr: other:dataAddr();
 		local Int is dPtr: out:dataAddr();
 		if({ n <= 0 || aPtr == 0 || bPtr == 0 || dPtr == 0 }, { return; });
@@ -353,7 +353,7 @@ Class is Matrix{
 	## Computes `out[i] = max(this[i], other[i])` elementwise.
 	Function is maxElem(Matrix is other, Matrix is out){
 		local Int is n: :minLen3(other: other, out: out);
-		local Int is aPtr: :data;
+		local Int is aPtr: data;
 		local Int is bPtr: other:dataAddr();
 		local Int is dPtr: out:dataAddr();
 		if({ n <= 0 || aPtr == 0 || bPtr == 0 || dPtr == 0 }, { return; });
@@ -376,17 +376,17 @@ Class is Matrix{
 
 	## Returns the sum of all elements using 4-wide SIMD horizontal sum.
 	Function of Float is sum(){
-		if({ :len <= 0 || :data == 0 }, { return 0.0; });
+		if({ len <= 0 || data == 0 }, { return 0.0; });
 		local Float is acc: 0.0;
 		local Int is i: 0;
 		if({ hasSimd() }, {
-			while({ i + 4 <= :len }, {
-				acc: acc + sum4(a: :data + i * 8);
+			while({ i + 4 <= len }, {
+				acc: acc + sum4(a: data + i * 8);
 				i: i + 4;
 			});
 		});
-		while({ i < :len }, {
-			acc: acc + loadF64(ptr: :data, byteOffset: i * 8);
+		while({ i < len }, {
+			acc: acc + loadF64(ptr: data, byteOffset: i * 8);
 			i: i + 1;
 		});
 		return acc;
@@ -394,17 +394,17 @@ Class is Matrix{
 
 	## Returns the sum of elements in row [row].
 	Function of Float is rowSum(Int is row){
-		if({ row < 0 || row >= :rowsCount || :data == 0 }, { return 0.0; });
-		local Int is rowBase: :data + row * :colsCount * 8;
+		if({ row < 0 || row >= rowsCount || data == 0 }, { return 0.0; });
+		local Int is rowBase: data + row * colsCount * 8;
 		local Float is acc: 0.0;
 		local Int is j: 0;
 		if({ hasSimd() }, {
-			while({ j + 4 <= :colsCount }, {
+			while({ j + 4 <= colsCount }, {
 				acc: acc + sum4(a: rowBase + j * 8);
 				j: j + 4;
 			});
 		});
-		while({ j < :colsCount }, {
+		while({ j < colsCount }, {
 			acc: acc + loadF64(ptr: rowBase, byteOffset: j * 8);
 			j: j + 1;
 		});
@@ -413,11 +413,11 @@ Class is Matrix{
 
 	## Returns the sum of elements in column [col].
 	Function of Float is colSum(Int is col){
-		if({ col < 0 || col >= :colsCount || :data == 0 }, { return 0.0; });
+		if({ col < 0 || col >= colsCount || data == 0 }, { return 0.0; });
 		local Float is acc: 0.0;
 		local Int is i: 0;
-		while({ i < :rowsCount }, {
-			acc: acc + loadF64(ptr: :data, byteOffset: (i * :colsCount + col) * 8);
+		while({ i < rowsCount }, {
+			acc: acc + loadF64(ptr: data, byteOffset: (i * colsCount + col) * 8);
 			i: i + 1;
 		});
 		return acc;
@@ -425,9 +425,9 @@ Class is Matrix{
 
 	## Returns the Frobenius inner product `sum(this[i] * other[i])`.
 	Function of Float is dot(Matrix is other){
-		local Int is n: :len;
+		local Int is n: len;
 		if({ other:length() < n }, { n: other:length(); });
-		local Int is aPtr: :data;
+		local Int is aPtr: data;
 		local Int is bPtr: other:dataAddr();
 		if({ n <= 0 || aPtr == 0 || bPtr == 0 }, { return 0.0; });
 		local Float is acc: 0.0;
@@ -454,11 +454,11 @@ Class is Matrix{
 
 	## Returns the trace (sum of main diagonal elements).
 	Function of Float is trace(){
-		local Int is n: if({ :rowsCount < :colsCount }, { :rowsCount }, { :colsCount });
+		local Int is n: if({ rowsCount < colsCount }, { rowsCount }, { colsCount });
 		local Float is acc: 0.0;
 		local Int is i: 0;
 		while({ i < n }, {
-			acc: acc + loadF64(ptr: :data, byteOffset: (i * :colsCount + i) * 8);
+			acc: acc + loadF64(ptr: data, byteOffset: (i * colsCount + i) * 8);
 			i: i + 1;
 		});
 		return acc;
@@ -466,18 +466,18 @@ Class is Matrix{
 
 	## Computes matrix-vector product `out = this * vec` using 4-wide SIMD `dot4`.
 	Function is mulVec(Vector is vec, Vector is out){
-		local Int is r: :rowsCount;
-		local Int is c: :colsCount;
+		local Int is r: rowsCount;
+		local Int is c: colsCount;
 		if({ vec:length() < c }, { c: vec:length(); });
 		if({ out:length() < r }, { r: out:length(); });
-		local Int is aPtr: :data;
+		local Int is aPtr: data;
 		local Int is vPtr: vec:dataAddr();
 		local Int is oPtr: out:dataAddr();
 		if({ r <= 0 || c <= 0 || aPtr == 0 || vPtr == 0 || oPtr == 0 }, { return; });
 		local Boolean is simdOn: hasSimd();
 		local Int is i: 0;
 		while({ i < r }, {
-			local Int is rowBase: aPtr + i * :colsCount * 8;
+			local Int is rowBase: aPtr + i * colsCount * 8;
 			local Float is acc: 0.0;
 			local Int is j: 0;
 			if({ simdOn }, {
@@ -499,11 +499,11 @@ Class is Matrix{
 
 	## Computes `out = this * other` using cache-blocked `ikj` + SIMD `axpy4`.
 	Function is mul(Matrix is other, Matrix is out){
-		local Int is m: :rowsCount;
-		local Int is kDim: :colsCount;
+		local Int is m: rowsCount;
+		local Int is kDim: colsCount;
 		local Int is n: other:cols();
 		if({ other:rows() != kDim || out:rows() != m || out:cols() != n }, { return; });
-		local Int is aPtr: :data;
+		local Int is aPtr: data;
 		local Int is bPtr: other:dataAddr();
 		local Int is cPtr: out:dataAddr();
 		if({ m <= 0 || kDim <= 0 || n <= 0 || aPtr == 0 || bPtr == 0 || cPtr == 0 }, { return; });
@@ -559,25 +559,25 @@ Class is Matrix{
 
 	## Computes cache-blocked `out = transpose(this)`.
 	Function is transpose(Matrix is out){
-		if({ out:rows() != :colsCount || out:cols() != :rowsCount }, { return; });
-		local Int is aPtr: :data;
+		if({ out:rows() != colsCount || out:cols() != rowsCount }, { return; });
+		local Int is aPtr: data;
 		local Int is dPtr: out:dataAddr();
-		if({ :rowsCount <= 0 || :colsCount <= 0 || aPtr == 0 || dPtr == 0 }, { return; });
+		if({ rowsCount <= 0 || colsCount <= 0 || aPtr == 0 || dPtr == 0 }, { return; });
 		local Int is tile: 16;
 		local Int is ii: 0;
-		while({ ii < :rowsCount }, {
+		while({ ii < rowsCount }, {
 			local Int is iEnd: ii + tile;
-			if({ iEnd > :rowsCount }, { iEnd: :rowsCount; });
+			if({ iEnd > rowsCount }, { iEnd: rowsCount; });
 			local Int is jj: 0;
-			while({ jj < :colsCount }, {
+			while({ jj < colsCount }, {
 				local Int is jEnd: jj + tile;
-				if({ jEnd > :colsCount }, { jEnd: :colsCount; });
+				if({ jEnd > colsCount }, { jEnd: colsCount; });
 				local Int is i: ii;
 				while({ i < iEnd }, {
 					local Int is j: jj;
 					while({ j < jEnd }, {
-						local Float is v: loadF64(ptr: aPtr, byteOffset: (i * :colsCount + j) * 8);
-						storeF64(ptr: dPtr, byteOffset: (j * :rowsCount + i) * 8, val: v);
+						local Float is v: loadF64(ptr: aPtr, byteOffset: (i * colsCount + j) * 8);
+						storeF64(ptr: dPtr, byteOffset: (j * rowsCount + i) * 8, val: v);
 						j: j + 1;
 					});
 					i: i + 1;
@@ -590,12 +590,12 @@ Class is Matrix{
 
 	## Returns `true` if dimensions match and every element differs by at most [tol].
 	Function of Boolean is equals(Matrix is other, Float is tol: 0.000000001){
-		if({ :rowsCount != other:rows() || :colsCount != other:cols() }, { return false; });
+		if({ rowsCount != other:rows() || colsCount != other:cols() }, { return false; });
 		local Int is i: 0;
 		local Int is bPtr: other:dataAddr();
-		while({ i < :len }, {
+		while({ i < len }, {
 			local Int is off: i * 8;
-			local Float is diff: loadF64(ptr: :data, byteOffset: off) - loadF64(ptr: bPtr, byteOffset: off);
+			local Float is diff: loadF64(ptr: data, byteOffset: off) - loadF64(ptr: bPtr, byteOffset: off);
 			if({ diff < 0.0 }, { diff: 0.0 - diff; });
 			if({ diff > tol }, { return false; });
 			i: i + 1;

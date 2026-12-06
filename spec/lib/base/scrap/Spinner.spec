@@ -38,7 +38,7 @@ Class of Node is Spinner{
 		:showLabel: showLabel;
 		:label: label;
 		:tooltip: tooltip;
-		:pointerTransparent: true;
+		pointerTransparent: true;
 	}
 
 	local Function of Float is clamp01(Float is v){
@@ -49,7 +49,7 @@ Class of Node is Spinner{
 
 	## Sets progress using [next].
 	Function is setProgress(Float is next){
-		:progress: :clamp01(v: next);
+		progress: :clamp01(v: next);
 	}
 
 	## Sets value using [next].
@@ -59,23 +59,23 @@ Class of Node is Spinner{
 
 	## Sets indeterminate using [next].
 	Function is setIndeterminate(Boolean is next){
-		if({ :indeterminate != next }, {
-			:indeterminate: next;
-			:lastTickMs: 0;
+		if({ indeterminate != next }, {
+			indeterminate: next;
+			lastTickMs: 0;
 		});
 	}
 
 	## Advances active animations to [nowMs], returning `true` while still animating.
 	replace Function of Boolean is stepAnimations(Int is nowMs){
-		if({ !:active || !:indeterminate }, { return false; });
-		if({ :lastTickMs > 0 }, {
-			local Int is dt: nowMs - :lastTickMs;
+		if({ !active || !indeterminate }, { return false; });
+		if({ lastTickMs > 0 }, {
+			local Int is dt: nowMs - lastTickMs;
 			if({ dt > 0 && dt < 500 }, {
-				:animPhase: :animPhase + (dt as Float) / 1100.0;
-				while({ :animPhase >= 1.0 }, { :animPhase: :animPhase - 1.0; });
+				animPhase: animPhase + (dt as Float) / 1100.0;
+				while({ animPhase >= 1.0 }, { animPhase: animPhase - 1.0; });
 			});
 		});
-		:lastTickMs: nowMs;
+		lastTickMs: nowMs;
 		return true;
 	}
 
@@ -107,43 +107,43 @@ Class of Node is Spinner{
 
 	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
-		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
-		local Int is sz: :px(pt: :sizePt * uiSf);
+		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
+		local Int is sz: :px(pt: sizePt * uiSf);
 		if({ sz < 16 }, { sz: 16; });
 		local Int is w: sz;
-		if({ :label != '' }, {
-			local Int is ph: :px(pt: :activeTheme:sizes:baseTextPt * uiSf);
-			local Int is gap: :px(pt: :activeTheme:sizes:compactControlPaddingPt * uiSf);
-			w: w + gap + DrawContext:measureWidth(text: :label, pixelHeight: ph);
+		if({ label != '' }, {
+			local Int is ph: :px(pt: activeTheme:sizes:baseTextPt * uiSf);
+			local Int is gap: :px(pt: activeTheme:sizes:compactControlPaddingPt * uiSf);
+			w: w + gap + DrawContext:measureWidth(text: label, pixelHeight: ph);
 		});
 		return Size(width: c:clampW(w: w), height: c:clampH(h: sz));
 	}
 
 	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
-		if({ !:active }, { return; });
-		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
-		local Int is sz: :px(pt: :sizePt * uiSf);
+		if({ !active }, { return; });
+		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
+		local Int is sz: :px(pt: sizePt * uiSf);
 		if({ sz < 16 }, { sz: 16; });
 
 		local Float is cx: (:bounds:x as Float) + (sz as Float) * 0.5;
 		local Float is cy: (:bounds:y as Float) + (:bounds:height as Float) * 0.5;
 		local Float is outerR: (sz as Float) * 0.45;
 		local Float is innerR: outerR * 0.60;
-		local MaterialEdge is ed: :activeTheme:button:resolvedEdge();
+		local MaterialEdge is ed: activeTheme:button:resolvedEdge();
 		local Int is bwPx: if({ ed:style != StrokeStyle:NONE && ed:thicknessPt > 0.0 }, {
 			local Int is t: :px(pt: ed:thicknessPt * uiSf);
 			if({ t < 1 }, { 1 }, { t })
 		}, { 0 });
 		local Float is borderW: if({ bwPx > 0 }, { bwPx as Float }, { 1.0 });
 
-		local Int is trackCol: :activeTheme:groove:resolvedBackground():fill:baseColorA():toArgb();
-		local Int is fillCol: :activeTheme:accent:resolvedBackground():fill:baseColorA():toArgb();
+		local Int is trackCol: activeTheme:groove:resolvedBackground():fill:baseColorA():toArgb();
+		local Int is fillCol: activeTheme:accent:resolvedBackground():fill:baseColorA():toArgb();
 		local Int is borderCol: ed:color:toArgb();
 
 		local Float is twoPi: 6.283185307;
-		local Float is startAng: if({ :indeterminate }, { :animPhase * twoPi }, { 0.0 });
-		local Float is sweepAng: if({ :indeterminate }, { 1.75 }, { :progress * twoPi });
+		local Float is startAng: if({ indeterminate }, { animPhase * twoPi }, { 0.0 });
+		local Float is sweepAng: if({ indeterminate }, { 1.75 }, { progress * twoPi });
 		local Float is midR: (outerR + innerR) * 0.5;
 		local Float is aaAng: if({ midR > 1.0 }, { 1.0 / midR }, { 0.08 });
 
@@ -201,10 +201,10 @@ Class of Node is Spinner{
 			py: py + 1;
 		});
 
-		if({ :showLabel && !:indeterminate }, {
+		if({ showLabel && !indeterminate }, {
 			local Int is pct: ((:progress * 100.0) + 0.5) as Int;
 			local String is pctTxt: (pct as String) . '%';
-			local Int is ph: :px(pt: (:activeTheme:sizes:baseTextPt * 0.78) * uiSf);
+			local Int is ph: :px(pt: (activeTheme:sizes:baseTextPt * 0.78) * uiSf);
 			if({ ph < 8 }, { ph: 8; });
 			local Int is tw: DrawContext:measureWidth(text: pctTxt, pixelHeight: ph, bold: true);
 			local Int is th: DrawContext:measureHeight(pixelHeight: ph);
@@ -218,10 +218,10 @@ Class of Node is Spinner{
 			);
 		});
 
-		if({ :label != '' }, {
-			local Int is ph: :px(pt: :activeTheme:sizes:baseTextPt * uiSf);
+		if({ label != '' }, {
+			local Int is ph: :px(pt: activeTheme:sizes:baseTextPt * uiSf);
 			local Int is th: DrawContext:measureHeight(pixelHeight: ph);
-			local Int is gap: :px(pt: :activeTheme:sizes:compactControlPaddingPt * uiSf);
+			local Int is gap: :px(pt: activeTheme:sizes:compactControlPaddingPt * uiSf);
 			ctx:drawText(
 				x: :bounds:x + sz + gap,
 				y: :bounds:y + ((:bounds:height - th) / 2),

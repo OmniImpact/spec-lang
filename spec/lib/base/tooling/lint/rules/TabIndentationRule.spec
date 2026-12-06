@@ -6,10 +6,7 @@ Class of LintRule is TabIndentationRule{
 
 	replace [[String]] is using: [
 		['base', 'text', TextEdit],
-		['base', 'tooling', 'lint', LintRule],
-		['base', 'tooling', 'lint', LintIssue],
-		['base', 'tooling', 'lint', LintFix],
-		['base', 'tooling', 'lint', SourceMasker],
+		['base', 'tooling', 'lint', [LintRule, LintIssue, LintFix, SourceMasker]],
 		['base', 'compiler', 'ast', ProgramNode],
 		['base', 'struct', Array],
 		['base', 'sys', as Loops()],

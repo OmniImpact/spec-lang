@@ -5,12 +5,8 @@ Class of LintRule is BareInterfaceMethodRule{
 	replace [String] is namespace: ['base', 'tooling', 'lint', 'rules'];
 
 	replace [[String]] is using: [
-		['base', 'tooling', 'lint', LintRule],
-		['base', 'tooling', 'lint', LintIssue],
-		['base', 'tooling', 'lint', SourceMasker],
-		['base', 'compiler', 'ast', ClassInfo],
-		['base', 'compiler', 'ast', Member],
-		['base', 'compiler', 'ast', MemberKind],
+		['base', 'tooling', 'lint', [LintRule, LintIssue, SourceMasker]],
+		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind]],
 		['base', 'compiler', 'lexer', Keyword],
 		['base', 'struct', Array],
 		['base', 'sys', as Loops()],

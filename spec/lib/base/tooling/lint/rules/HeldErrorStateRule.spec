@@ -11,9 +11,7 @@ Class of LintRule is HeldErrorStateRule{
 	replace [[String]] is using: [
 		['base', 'tooling', 'lint', LintRule],
 		['base', 'tooling', 'lint', LintIssue],
-		['base', 'compiler', 'ast', ClassInfo],
-		['base', 'compiler', 'ast', Member],
-		['base', 'compiler', 'ast', MemberKind],
+		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind]],
 		['base', 'compiler', 'lexer', Keyword],
 		['base', 'sys', as Loops()],
 		['base', 'sys', as Conditional()]

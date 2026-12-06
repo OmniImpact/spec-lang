@@ -6,11 +6,7 @@ Class is Http{
 	replace [String] is namespace: ['base', 'net'];
 
 	merge [[String]] is using: [
-		['base', 'net', HttpError],
-		['base', 'net', Url],
-		['base', 'net', HttpRequest],
-		['base', 'net', HttpResponse],
-		['base', 'net', Socket],
+		['base', 'net', [HttpError, Url, HttpRequest, HttpResponse, Socket]],
 		['base', 'net', 'tls', TlsClient],
 		['base', 'net', 'tls', TlsError],
 		['base', 'sys', 'thread', [ThreadScope, Task, ReadOnly]],

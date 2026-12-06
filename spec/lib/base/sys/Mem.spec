@@ -9,9 +9,7 @@ Class is Mem{
 	replace [String] is namespace: ['base', 'sys'];
 
 	replace [[String]] is using: [
-		['base', 'sysinternal', Mem],
-		['base', 'sysinternal', Pool],
-		['base', 'sysinternal', Arc],
+		['base', 'sysinternal', [Mem, Pool, Arc]],
 		['base', 'sys', as Conditional()]
 	];
 

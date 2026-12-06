@@ -104,7 +104,7 @@ Class is SpecError of T{
 
 	## Executes add frame at with [className], [methodName], [file], [line], ....
 	Function is addFrameAt(String is className, String is methodName, String is file: '', Int is line: 0, Int is col: 1){
-		stackTrace:add(item: StackFrame(location: SourceLocation:init(file: file, line: line, col: col), className: className, methodName: methodName));
+		stackTrace:add(item: StackFrame(location: SourceLocation(file: file, line: line, col: col), className: className, methodName: methodName));
 	}
 
 	## Returns a string representation of this [SpecError].

@@ -8,11 +8,7 @@ Class of LintRule is StitchEmitterBindRule{
 	replace [[String]] is using: [
 		['base', 'tooling', 'lint', LintRule],
 		['base', 'tooling', 'lint', LintIssue],
-		['base', 'compiler', 'ast', ClassInfo],
-		['base', 'compiler', 'ast', Member],
-		['base', 'compiler', 'ast', Statement],
-		['base', 'compiler', 'ast', Expression],
-		['base', 'compiler', 'ast', CallData],
+		['base', 'compiler', 'ast', [ClassInfo, Member, Statement, Expression, CallData]],
 		['base', 'sys', as Loops()],
 		['base', 'sys', as Conditional()]
 	];

@@ -6,9 +6,7 @@ Class is FilePinnedLocations{
 
 	merge [[String]] is using: [
 		['base', 'sys', as File()],
-		['base', 'sys', Dir],
-		['base', 'sys', Process],
-		['base', 'sys', Uri],
+		['base', 'sys', [Dir, Process, Uri]],
 		['base', 'struct', [Array, Map]],
 		['base', 'core', Result],
 		['base', 'data', Json]

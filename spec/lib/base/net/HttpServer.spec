@@ -5,10 +5,7 @@ Class is HttpServer{
 	replace [String] is namespace: ['base', 'net'];
 
 	merge [[String]] is using: [
-		['base', 'net', Socket],
-		['base', 'net', NetError],
-		['base', 'net', HttpRequest],
-		['base', 'net', HttpResponse],
+		['base', 'net', [Socket, NetError, HttpRequest, HttpResponse]],
 		['base', 'net', 'tls', TlsServer],
 		['base', 'net', 'tls', TlsServerSession],
 		['base', 'struct', Array],

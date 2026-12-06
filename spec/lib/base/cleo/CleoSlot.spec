@@ -5,12 +5,9 @@ Class is CleoSlot{
 	replace [String] is namespace: ['base', 'cleo'];
 
 	merge [[String]] is using: [
-		['base', 'cleo', CleoColor],
+		['base', 'cleo', [CleoColor, CleoImage, ThrobberShape, ThrobberEffect]],
 		['base', 'cleo', as CleoColor()],
 		['base', 'cleo', as CleoText()],
-		['base', 'cleo', CleoImage],
-		['base', 'cleo', ThrobberShape],
-		['base', 'cleo', ThrobberEffect],
 		['base', 'struct', Array],
 		['base', 'math', as Math()],
 		['base', 'sys', as Ansi()]

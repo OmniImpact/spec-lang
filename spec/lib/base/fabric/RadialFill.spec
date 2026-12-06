@@ -11,11 +11,7 @@ Class of FillStyle, FillStyleBase is RadialFill{
 		['base', 'math', as Math()],
 		['base', 'struct', Map],
 		['base', 'data', [JsonNumber, JsonBool]],
-		['base', 'fabric', Color],
-		['base', 'fabric', FillMode],
-		['base', 'fabric', GradientBounds],
-		['base', 'fabric', FillStyle],
-		['base', 'fabric', FillStyleBase]
+		['base', 'fabric', [Color, FillMode, GradientBounds, FillStyle, FillStyleBase]]
 	];
 
 	GradientBounds is bounds: GradientBounds:INSCRIBE;

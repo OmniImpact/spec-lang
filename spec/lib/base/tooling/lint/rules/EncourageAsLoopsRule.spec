@@ -7,11 +7,7 @@ Class of LintRule is EncourageAsLoopsRule{
 	replace [[String]] is using: [
 		['base', 'tooling', 'lint', LintRule],
 		['base', 'tooling', 'lint', LintIssue],
-		['base', 'compiler', 'ast', Expression],
-		['base', 'compiler', 'ast', CallData],
-		['base', 'compiler', 'ast', ClassInfo],
-		['base', 'compiler', 'ast', Member],
-		['base', 'compiler', 'ast', MemberKind],
+		['base', 'compiler', 'ast', [Expression, CallData, ClassInfo, Member, MemberKind]],
 		['base', 'compiler', 'lexer', Keyword],
 		['base', 'sys', as Conditional()],
 		['base', 'sys', as Loops()]

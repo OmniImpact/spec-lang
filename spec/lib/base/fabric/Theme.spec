@@ -9,25 +9,9 @@ Class is Theme{
 		['base', 'sys', as Loops()],
 		['base', 'core', Result],
 		['base', 'struct', Array],
-		['base', 'data', Json],
-		['base', 'data', JsonNumber],
-		['base', 'data', JsonBool],
-		['base', 'fabric', Color],
-		['base', 'fabric', ThemePreset],
-		['base', 'fabric', LineWidthStyle],
-		['base', 'fabric', LineColorStyle],
-		['base', 'fabric', ShadowStyle],
-		['base', 'fabric', LineStyle],
-		['base', 'fabric', BorderStyleBox],
-		['base', 'fabric', StrokeStyle],
-		['base', 'fabric', FillMode],
-		['base', 'fabric', GradientBounds],
-		['base', 'fabric', FillStyle],
-		['base', 'fabric', FillStyleParams],
-		['base', 'fabric', as FillStyleRegistry()],
-		['base', 'fabric', SolidFill],
-		['base', 'fabric', LinearFill],
-		['base', 'fabric', PerlinFill]
+		['base', 'data', [Json, JsonNumber, JsonBool]],
+		['base', 'fabric', [Color, ThemePreset, LineWidthStyle, LineColorStyle, ShadowStyle, LineStyle, BorderStyleBox, StrokeStyle, FillMode, GradientBounds, FillStyle, FillStyleParams, SolidFill, LinearFill, PerlinFill]],
+		['base', 'fabric', as FillStyleRegistry()]
 	];
 
 	## Baseline theme colors

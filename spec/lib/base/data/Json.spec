@@ -6,10 +6,7 @@ Class is Json{
 
 	merge [[String]] is using: [
 		['base', 'core', Result],
-		['base', 'data', JsonError],
-		['base', 'data', JsonNull],
-		['base', 'data', JsonBool],
-		['base', 'data', JsonNumber]
+		['base', 'data', [JsonError, JsonNull, JsonBool, JsonNumber]]
 	];
 
 	local Int is parsePos: 0;

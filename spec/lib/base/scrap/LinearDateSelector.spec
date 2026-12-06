@@ -52,7 +52,7 @@ Class of Node is LinearDateSelector{
 
 	## Updates the selected date (clamped to [minDate]..[maxDate]).
 	Function is setValue(DateTime is next){
-		:value: :clampToLimits(dt: next);
+		value: :clampToLimits(dt: next);
 	}
 
 	local Function of Int is dateKey(Int is y, Int is m, Int is d){
@@ -61,21 +61,21 @@ Class of Node is LinearDateSelector{
 
 	local Function of DateTime is clampToLimits(DateTime is dt){
 		local Int is k: :dateKey(y: dt:getYear(), m: dt:getMonth(), d: dt:getDay());
-		local Int is minK: :dateKey(y: :minDate:getYear(), m: :minDate:getMonth(), d: :minDate:getDay());
-		local Int is maxK: :dateKey(y: :maxDate:getYear(), m: :maxDate:getMonth(), d: :maxDate:getDay());
+		local Int is minK: :dateKey(y: minDate:getYear(), m: minDate:getMonth(), d: minDate:getDay());
+		local Int is maxK: :dateKey(y: maxDate:getYear(), m: maxDate:getMonth(), d: maxDate:getDay());
 		if({ k < minK }, {
-			return dt:withDate(year: :minDate:getYear(), month: :minDate:getMonth(), day: :minDate:getDay());
+			return dt:withDate(year: minDate:getYear(), month: minDate:getMonth(), day: minDate:getDay());
 		});
 		if({ k > maxK }, {
-			return dt:withDate(year: :maxDate:getYear(), month: :maxDate:getMonth(), day: :maxDate:getDay());
+			return dt:withDate(year: maxDate:getYear(), month: maxDate:getMonth(), day: maxDate:getDay());
 		});
 		return dt;
 	}
 
 	local Function of Boolean is isHighlighted(DateTime is dt){
 		local Int is i: 0;
-		while({ i < :highlightedDates:length() }, {
-			if({ :highlightedDates:get(index: i):isSameDate(other: dt) }, { return true; });
+		while({ i < highlightedDates:length() }, {
+			if({ highlightedDates:get(index: i):isSameDate(other: dt) }, { return true; });
 			i: i + 1;
 		});
 		return false;
@@ -94,42 +94,42 @@ Class of Node is LinearDateSelector{
 	}
 
 	local Function of Int is padPx(){
-		local Int is p: :px(pt: 2.0 * :activeTheme:sizes:uiScaleFactor);
+		local Int is p: :px(pt: 2.0 * activeTheme:sizes:uiScaleFactor);
 		return if({ p < 2 }, { 2 }, { p });
 	}
 
 	local Function of Int is yearColW(){
-		local Int is w: :px(pt: 38.0 * :activeTheme:sizes:uiScaleFactor);
+		local Int is w: :px(pt: 38.0 * activeTheme:sizes:uiScaleFactor);
 		return if({ w < 32 }, { 32 }, { w });
 	}
 
 	local Function of Int is colW(){
-		local Int is w: :px(pt: 24.0 * :activeTheme:sizes:uiScaleFactor);
+		local Int is w: :px(pt: 24.0 * activeTheme:sizes:uiScaleFactor);
 		return if({ w < 20 }, { 20 }, { w });
 	}
 
 	local Function of Int is sepW(){
-		local Int is w: :px(pt: 6.0 * :activeTheme:sizes:uiScaleFactor);
+		local Int is w: :px(pt: 6.0 * activeTheme:sizes:uiScaleFactor);
 		return if({ w < 4 }, { 4 }, { w });
 	}
 
 	local Function of Int is btnH(){
-		local Int is h: :px(pt: 16.0 * :activeTheme:sizes:uiScaleFactor);
+		local Int is h: :px(pt: 16.0 * activeTheme:sizes:uiScaleFactor);
 		return if({ h < 14 }, { 14 }, { h });
 	}
 
 	local Function of Int is valH(){
-		local Int is h: :px(pt: 20.0 * :activeTheme:sizes:uiScaleFactor);
+		local Int is h: :px(pt: 20.0 * activeTheme:sizes:uiScaleFactor);
 		return if({ h < 16 }, { 16 }, { h });
 	}
 
 	local Function of Int is todayH(){
-		local Int is h: :px(pt: 16.0 * :activeTheme:sizes:uiScaleFactor);
+		local Int is h: :px(pt: 16.0 * activeTheme:sizes:uiScaleFactor);
 		return if({ h < 14 }, { 14 }, { h });
 	}
 
 	local Function of Int is gapPx(){
-		local Int is g: :px(pt: 2.0 * :activeTheme:sizes:uiScaleFactor);
+		local Int is g: :px(pt: 2.0 * activeTheme:sizes:uiScaleFactor);
 		return if({ g < 2 }, { 2 }, { g });
 	}
 
@@ -142,10 +142,10 @@ Class of Node is LinearDateSelector{
 	}
 
 	local Function is drawStepBtn(DrawContext is ctx, Int is bx, Int is by, Int is bw, Int is bh, String is svg, Int is direction, Boolean is hov, Int is fg){
-		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
-		local Float is sf: :activeScale:factor * uiSf;
-		local EffectConfig is fx: if({ hov }, { :activeTheme:effects:hover }, { EffectConfig() });
-		:activeTheme:button:render(ctx: ctx, x: bx, y: by, w: bw, h: bh, scaleFactor: sf, effect: fx);
+		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
+		local Float is sf: activeScale:factor * uiSf;
+		local EffectConfig is fx: if({ hov }, { activeTheme:effects:hover }, { EffectConfig() });
+		activeTheme:button:render(ctx: ctx, x: bx, y: by, w: bw, h: bh, scaleFactor: sf, effect: fx);
 		if({ svg:length() > 0 }, {
 			local Int is isz: bh - 6;
 			if({ isz < 8 }, { isz: 8; });
@@ -177,9 +177,9 @@ Class of Node is LinearDateSelector{
 	}
 
 	local Function is drawValueBox(DrawContext is ctx, Int is bx, Int is by, Int is bw, Int is bh, String is txt, Boolean is hl, Int is fg, Int is ph, Int is th, Int is rad, Float is sf){
-		:activeTheme:surface:render(ctx: ctx, x: bx, y: by, w: bw, h: bh, scaleFactor: sf, effect: EffectConfig());
+		activeTheme:surface:render(ctx: ctx, x: bx, y: by, w: bw, h: bh, scaleFactor: sf, effect: EffectConfig());
 		if({ hl }, {
-			ctx:fillRoundRectStyled(x: bx + 1, y: by + 1, w: bw - 2, h: bh - 2, radius: rad, fill: :highlightFill);
+			ctx:fillRoundRectStyled(x: bx + 1, y: by + 1, w: bw - 2, h: bh - 2, radius: rad, fill: highlightFill);
 		});
 		local Int is tw: DrawContext:measureWidth(text: txt, pixelHeight: ph);
 		ctx:drawText(x: bx + (bw - tw) / 2, y: by + (bh - th) / 2, text: txt, color: fg, pixelHeight: ph);
@@ -187,11 +187,11 @@ Class of Node is LinearDateSelector{
 
 	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
-		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
-		local Float is sf: :activeScale:factor * uiSf;
-		local Int is fg: :activeTheme:foreground:background:fill:baseColorA():toArgb();
-		local Int is ph: :px(pt: :activeTheme:sizes:baseTextPt * uiSf);
-		local Int is sph: :px(pt: :activeTheme:sizes:baseTextPt * 0.85 * uiSf);
+		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
+		local Float is sf: activeScale:factor * uiSf;
+		local Int is fg: activeTheme:foreground:background:fill:baseColorA():toArgb();
+		local Int is ph: :px(pt: activeTheme:sizes:baseTextPt * uiSf);
+		local Int is sph: :px(pt: activeTheme:sizes:baseTextPt * 0.85 * uiSf);
 		local Int is th: DrawContext:measureHeight(pixelHeight: ph);
 		local Int is sth: DrawContext:measureHeight(pixelHeight: sph);
 		local Int is rad: :px(pt: 3.0 * uiSf);
@@ -206,8 +206,8 @@ Class of Node is LinearDateSelector{
 		local Int is thH: :todayH();
 		local Int is gap: :gapPx();
 
-		local Int is x0: :bounds:x + pad;
-		local Int is y0: :bounds:y + pad;
+		local Int is x0: bounds:x + pad;
+		local Int is y0: bounds:y + pad;
 		local Int is valY: y0 + bh + gap;
 		local Int is dnY: valY + vh + gap;
 
@@ -215,45 +215,45 @@ Class of Node is LinearDateSelector{
 		local Int is mX: yrX + yw + sw;
 		local Int is dX: mX + cw + sw;
 
-		local Boolean is hl: :isHighlighted(dt: :value);
-		local String is yStr: :pad4(n: :value:getYear());
-		local String is mStr: :pad2(n: :value:getMonth());
-		local String is dStr: :pad2(n: :value:getDay());
+		local Boolean is hl: :isHighlighted(dt: value);
+		local String is yStr: :pad4(n: value:getYear());
+		local String is mStr: :pad2(n: value:getMonth());
+		local String is dStr: :pad2(n: value:getDay());
 
 		## Year column
-		:drawStepBtn(ctx: ctx, bx: yrX, by: y0, bw: yw, bh: bh, svg: :upIconSvg, direction: Triangle:UP, hov: :hoveredZone == 1, fg: fg);
+		:drawStepBtn(ctx: ctx, bx: yrX, by: y0, bw: yw, bh: bh, svg: upIconSvg, direction: Triangle:UP, hov: hoveredZone == 1, fg: fg);
 		:drawValueBox(ctx: ctx, bx: yrX, by: valY, bw: yw, bh: vh, txt: yStr, hl: hl, fg: fg, ph: ph, th: th, rad: rad, sf: sf);
-		:drawStepBtn(ctx: ctx, bx: yrX, by: dnY, bw: yw, bh: bh, svg: :downIconSvg, direction: Triangle:DOWN, hov: :hoveredZone == 2, fg: fg);
+		:drawStepBtn(ctx: ctx, bx: yrX, by: dnY, bw: yw, bh: bh, svg: downIconSvg, direction: Triangle:DOWN, hov: hoveredZone == 2, fg: fg);
 
 		## Dash 1
 		local Int is s1w: DrawContext:measureWidth(text: '-', pixelHeight: ph);
 		ctx:drawText(x: yrX + yw + (sw - s1w) / 2, y: valY + (vh - th) / 2, text: '-', color: fg, pixelHeight: ph);
 
 		## Month column
-		:drawStepBtn(ctx: ctx, bx: mX, by: y0, bw: cw, bh: bh, svg: :upIconSvg, direction: Triangle:UP, hov: :hoveredZone == 3, fg: fg);
+		:drawStepBtn(ctx: ctx, bx: mX, by: y0, bw: cw, bh: bh, svg: upIconSvg, direction: Triangle:UP, hov: hoveredZone == 3, fg: fg);
 		:drawValueBox(ctx: ctx, bx: mX, by: valY, bw: cw, bh: vh, txt: mStr, hl: hl, fg: fg, ph: ph, th: th, rad: rad, sf: sf);
-		:drawStepBtn(ctx: ctx, bx: mX, by: dnY, bw: cw, bh: bh, svg: :downIconSvg, direction: Triangle:DOWN, hov: :hoveredZone == 4, fg: fg);
+		:drawStepBtn(ctx: ctx, bx: mX, by: dnY, bw: cw, bh: bh, svg: downIconSvg, direction: Triangle:DOWN, hov: hoveredZone == 4, fg: fg);
 
 		## Dash 2
 		local Int is s2w: DrawContext:measureWidth(text: '-', pixelHeight: ph);
 		ctx:drawText(x: mX + cw + (sw - s2w) / 2, y: valY + (vh - th) / 2, text: '-', color: fg, pixelHeight: ph);
 
 		## Day column
-		:drawStepBtn(ctx: ctx, bx: dX, by: y0, bw: cw, bh: bh, svg: :upIconSvg, direction: Triangle:UP, hov: :hoveredZone == 5, fg: fg);
+		:drawStepBtn(ctx: ctx, bx: dX, by: y0, bw: cw, bh: bh, svg: upIconSvg, direction: Triangle:UP, hov: hoveredZone == 5, fg: fg);
 		:drawValueBox(ctx: ctx, bx: dX, by: valY, bw: cw, bh: vh, txt: dStr, hl: hl, fg: fg, ph: ph, th: th, rad: rad, sf: sf);
-		:drawStepBtn(ctx: ctx, bx: dX, by: dnY, bw: cw, bh: bh, svg: :downIconSvg, direction: Triangle:DOWN, hov: :hoveredZone == 6, fg: fg);
+		:drawStepBtn(ctx: ctx, bx: dX, by: dnY, bw: cw, bh: bh, svg: downIconSvg, direction: Triangle:DOWN, hov: hoveredZone == 6, fg: fg);
 
 		## Today button across the bottom
 		local Int is todayY: dnY + bh + gap;
-		local Int is innerW: :bounds:width - pad * 2;
-		local EffectConfig is todayFx: if({ :hoveredZone == 7 }, { :activeTheme:effects:hover }, { EffectConfig() });
-		:activeTheme:button:render(ctx: ctx, x: x0, y: todayY, w: innerW, h: thH, scaleFactor: sf, effect: todayFx);
+		local Int is innerW: bounds:width - pad * 2;
+		local EffectConfig is todayFx: if({ hoveredZone == 7 }, { activeTheme:effects:hover }, { EffectConfig() });
+		activeTheme:button:render(ctx: ctx, x: x0, y: todayY, w: innerW, h: thH, scaleFactor: sf, effect: todayFx);
 		local Int is tw: DrawContext:measureWidth(text: 'Today', pixelHeight: sph);
 		ctx:drawText(x: x0 + (innerW - tw) / 2, y: todayY + (thH - sth) / 2, text: 'Today', color: fg, pixelHeight: sph);
 	}
 
 	local Function of Int is hitZone(Int is mx, Int is my){
-		if({ !:bounds:contains(px: mx, py: my) }, { return 0; });
+		if({ !bounds:contains(px: mx, py: my) }, { return 0; });
 		local Int is pad: :padPx();
 		local Int is yw: :yearColW();
 		local Int is cw: :colW();
@@ -263,12 +263,12 @@ Class of Node is LinearDateSelector{
 		local Int is thH: :todayH();
 		local Int is gap: :gapPx();
 
-		local Int is x0: :bounds:x + pad;
-		local Int is y0: :bounds:y + pad;
+		local Int is x0: bounds:x + pad;
+		local Int is y0: bounds:y + pad;
 		local Int is valY: y0 + bh + gap;
 		local Int is dnY: valY + vh + gap;
 		local Int is todayY: dnY + bh + gap;
-		local Int is innerW: :bounds:width - pad * 2;
+		local Int is innerW: bounds:width - pad * 2;
 
 		local Int is yrX: x0;
 		local Int is mX: yrX + yw + sw;
@@ -295,27 +295,27 @@ Class of Node is LinearDateSelector{
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 		if({ pe:kind == 1 }, {
 			local Int is z: :hitZone(mx: pe:x, my: pe:y);
-			local Boolean is changed: z != :hoveredZone;
-			:hoveredZone: z;
+			local Boolean is changed: z != hoveredZone;
+			hoveredZone: z;
 			return changed;
 		});
 		if({ pe:kind == 2 && pe:isLeftButton() && !pe:pressed }, {
 			local Int is z: :hitZone(mx: pe:x, my: pe:y);
 			if({ z == 0 }, { return false; });
-			local DateTime is candidate: :value;
-			if({ z == 1 }, { candidate: :value:addYears(years: 1); });
-			if({ z == 2 }, { candidate: :value:addYears(years: -1); });
-			if({ z == 3 }, { candidate: :value:addMonths(months: 1); });
-			if({ z == 4 }, { candidate: :value:addMonths(months: -1); });
-			if({ z == 5 }, { candidate: :value:addDays(days: 1); });
-			if({ z == 6 }, { candidate: :value:addDays(days: -1); });
+			local DateTime is candidate: value;
+			if({ z == 1 }, { candidate: value:addYears(years: 1); });
+			if({ z == 2 }, { candidate: value:addYears(years: -1); });
+			if({ z == 3 }, { candidate: value:addMonths(months: 1); });
+			if({ z == 4 }, { candidate: value:addMonths(months: -1); });
+			if({ z == 5 }, { candidate: value:addDays(days: 1); });
+			if({ z == 6 }, { candidate: value:addDays(days: -1); });
 			if({ z == 7 }, {
 				local DateTime is t: DateTime:now();
-				candidate: :value:withDate(year: t:getYear(), month: t:getMonth(), day: t:getDay());
+				candidate: value:withDate(year: t:getYear(), month: t:getMonth(), day: t:getDay());
 			});
 			local DateTime is next: :clampToLimits(dt: candidate);
-			:value: next;
-			local Function is cb: :onChange;
+			value: next;
+			local Function is cb: onChange;
 			cb(next);
 			return true;
 		});

@@ -9,14 +9,10 @@ Class is FileWatcher{
 		['base', 'sys', as Mem()],
 		['base', 'sys', as Dir()],
 		['base', 'sys', as Time()],
-		['base', 'sys', FileInfo],
-		['base', 'sys', FileWatchBackend],
-		['base', 'sys', FileChangeKind],
-		['base', 'sys', FileWatchEvent],
+		['base', 'sys', [FileInfo, FileWatchBackend, FileChangeKind, FileWatchEvent, FileWatchCollector]],
 		['base', 'sys', 'thread', [ThreadScope, Task, ReadOnly]],
 		['base', 'signal', Emitter],
 		['base', 'signal', Collector],
-		['base', 'sys', FileWatchCollector],
 		['base', 'struct', Array],
 		['base', 'struct', Map],
 		['base', 'sysinternal', FileWatcher]
@@ -62,8 +58,8 @@ Class is FileWatcher{
 
 	local Function of Boolean is isIgnoredSegment(String is name){
 		local Int is i: 0;
-		while({ i < :ignoreDirs:length() }, {
-			if({ :ignoreDirs:get(index: i, default: '') == name }, {
+		while({ i < ignoreDirs:length() }, {
+			if({ ignoreDirs:get(index: i, default: '') == name }, {
 				return true;
 			});
 			i: i + 1;
@@ -100,7 +96,7 @@ Class is FileWatcher{
 	local Function is registerDirsRecursive(String is dirPath){
 		local Int is dc: :cstrOf(s: dirPath);
 		if({ dc == 0 }, { return; });
-		base:sysinternal:FileWatcher:pal_watch_add_dir(watch_handle: :watchHandle, dir_cstr: dc);
+		base:sysinternal:FileWatcher:pal_watch_add_dir(watch_handle: watchHandle, dir_cstr: dc);
 		local Array of String is entries: Dir:dirList(path: dirPath);
 		local Int is i: 0;
 		while({ i < entries:length() }, {
@@ -138,30 +134,30 @@ Class is FileWatcher{
 	local Function is recordRawEvent(String is path, Int is kindCode){
 		if({ path == '' || :isIgnoredPath(fullPath: path) }, { return; });
 		local Int is nowMs: Time:monotonicMs();
-		if({ :pendingKind:has(key: path) }, {
-			local Int is prev: :pendingKind:get(key: path, default: 1);
+		if({ pendingKind:has(key: path) }, {
+			local Int is prev: pendingKind:get(key: path, default: 1);
 			# Coalesce bursts: CREATED + MODIFIED stays CREATED; DELETED overrides CREATED/MODIFIED
 			local Int is merged: kindCode;
 			if({ prev == 0 && kindCode == 1 }, {
 				merged: 0;
 			});
-			:pendingKind:set(key: path, value: merged);
+			pendingKind:set(key: path, value: merged);
 		}, {
-			:pendingKind:set(key: path, value: kindCode);
+			pendingKind:set(key: path, value: kindCode);
 		});
-		:pendingMs:set(key: path, value: nowMs);
+		pendingMs:set(key: path, value: nowMs);
 	}
 
 	local Function is emitReady(Boolean is forceAll){
 		local Int is nowMs: Time:monotonicMs();
-		local Array of String is keys: :pendingKind:keys();
+		local Array of String is keys: pendingKind:keys();
 		local Array of String is emitted: Array();
 		local Int is i: 0;
 		while({ i < keys:length() }, {
 			local String is p: keys:get(index: i, default: '');
-			local Int is lastMs: :pendingMs:get(key: p, default: nowMs);
-			if({ forceAll || (nowMs - lastMs) >= :debounceMs }, {
-				local Int is kCode: :pendingKind:get(key: p, default: 1);
+			local Int is lastMs: pendingMs:get(key: p, default: nowMs);
+			if({ forceAll || (nowMs - lastMs) >= debounceMs }, {
+				local Int is kCode: pendingKind:get(key: p, default: 1);
 				local FileInfo is info: Dir:fileInfo(path: p);
 				local FileWatchEvent is ev: FileWatchEvent(
 					path: p,
@@ -170,7 +166,7 @@ Class is FileWatcher{
 					info: info,
 					timestampNs: Time:nowNs()
 				);
-				:onChange:notifyCollectors(value: ev);
+				onChange:notifyCollectors(value: ev);
 				emitted:add(item: p);
 			});
 			i: i + 1;
@@ -178,8 +174,8 @@ Class is FileWatcher{
 		local Int is j: 0;
 		while({ j < emitted:length() }, {
 			local String is ep: emitted:get(index: j, default: '');
-			:pendingKind:remove(key: ep);
-			:pendingMs:remove(key: ep);
+			pendingKind:remove(key: ep);
+			pendingMs:remove(key: ep);
 			j: j + 1;
 		});
 	}
@@ -187,47 +183,47 @@ Class is FileWatcher{
 	## Subscribes [handler] (`Function(FileWatchEvent is ev)`) to coalesced file change events.
 	Function of Collector is subscribe(Function is handler){
 		local FileWatchCollector is col: FileWatchCollector(handler: handler);
-		return :onChange:attach(collector: col);
+		return onChange:attach(collector: col);
 	}
 
 	## Starts watching [rootPath] (native OS backend, or [FileWatchBackend:FALLBACK]).
 	Function of Boolean is start(){
 		:stop();
-		:pendingKind:clear();
-		:pendingMs:clear();
-		:snapshotMtime:clear();
-		:snapshotSize:clear();
+		pendingKind:clear();
+		pendingMs:clear();
+		snapshotMtime:clear();
+		snapshotSize:clear();
 
-		if({ !:forceFallback }, {
+		if({ !forceFallback }, {
 			local Int is bBuf: Mem:alloc(bytes: 8);
 			Mem:storeI64(ptr: bBuf, byteOffset: 0, val: 3);
-			:watchHandle: base:sysinternal:FileWatcher:pal_watch_open(out_backend_addr: bBuf);
+			watchHandle: base:sysinternal:FileWatcher:pal_watch_open(out_backend_addr: bBuf);
 			local Int is bCode: Mem:loadI64(ptr: bBuf, byteOffset: 0);
 			Mem:free(ptr: bBuf);
-			:activeBackend: :backendFromCode(code: bCode);
-			if({ :watchHandle != 0 }, {
-				:registerDirsRecursive(dirPath: :rootPath);
+			activeBackend: :backendFromCode(code: bCode);
+			if({ watchHandle != 0 }, {
+				:registerDirsRecursive(dirPath: rootPath);
 			}, {
-				:activeBackend: FileWatchBackend:FALLBACK;
+				activeBackend: FileWatchBackend:FALLBACK;
 			});
 		}, {
-			:activeBackend: FileWatchBackend:FALLBACK;
+			activeBackend: FileWatchBackend:FALLBACK;
 		});
 
-		if({ :activeBackend == FileWatchBackend:FALLBACK }, {
-			:scanSnapshotRecursive(dirPath: :rootPath, mtimes: :snapshotMtime, sizes: :snapshotSize);
-			:lastFallbackScanMs: Time:monotonicMs();
+		if({ activeBackend == FileWatchBackend:FALLBACK }, {
+			:scanSnapshotRecursive(dirPath: rootPath, mtimes: snapshotMtime, sizes: snapshotSize);
+			lastFallbackScanMs: Time:monotonicMs();
 		});
 
-		:stopRequested: false;
-		:running: true;
+		stopRequested: false;
+		running: true;
 		return true;
 	}
 
 	## Polls the active backend once (blocking at most [timeoutMs]) and emits coalesced events whose debounce window elapsed.
 	Function is pollOnce(Int is timeoutMs: 25){
-		if({ !:running }, { return; });
-		if({ :activeBackend != FileWatchBackend:FALLBACK && :watchHandle != 0 }, {
+		if({ !running }, { return; });
+		if({ activeBackend != FileWatchBackend:FALLBACK && watchHandle != 0 }, {
 			local Int is kindBuf: Mem:alloc(bytes: 8);
 			local Int is pathBuf: Mem:alloc(bytes: 4096);
 			local Int is t: timeoutMs;
@@ -252,27 +248,27 @@ Class is FileWatcher{
 			});
 		}, {
 			local Int is nowMs: Time:monotonicMs();
-			if({ nowMs - :lastFallbackScanMs >= :fallbackPollMs }, {
-				:lastFallbackScanMs: nowMs;
+			if({ nowMs - lastFallbackScanMs >= fallbackPollMs }, {
+				lastFallbackScanMs: nowMs;
 				local Map of String to Int is nextMtime: [:];
 				local Map of String to Int is nextSize: [:];
-				:scanSnapshotRecursive(dirPath: :rootPath, mtimes: nextMtime, sizes: nextSize);
+				:scanSnapshotRecursive(dirPath: rootPath, mtimes: nextMtime, sizes: nextSize);
 				local Array of String is newKeys: nextMtime:keys();
 				local Int is i: 0;
 				while({ i < newKeys:length() }, {
 					local String is np: newKeys:get(index: i, default: '');
 					local Int is nm: nextMtime:get(key: np, default: 0);
 					local Int is ns: nextSize:get(key: np, default: 0);
-					if({ !:snapshotMtime:has(key: np) }, {
+					if({ !snapshotMtime:has(key: np) }, {
 						:recordRawEvent(path: np, kindCode: 0);
 					}, {
-						if({ :snapshotMtime:get(key: np, default: 0) != nm || :snapshotSize:get(key: np, default: 0) != ns }, {
+						if({ snapshotMtime:get(key: np, default: 0) != nm || snapshotSize:get(key: np, default: 0) != ns }, {
 							:recordRawEvent(path: np, kindCode: 1);
 						});
 					});
 					i: i + 1;
 				});
-				local Array of String is oldKeys: :snapshotMtime:keys();
+				local Array of String is oldKeys: snapshotMtime:keys();
 				local Int is k: 0;
 				while({ k < oldKeys:length() }, {
 					local String is op: oldKeys:get(index: k, default: '');
@@ -281,8 +277,8 @@ Class is FileWatcher{
 					});
 					k: k + 1;
 				});
-				:snapshotMtime: nextMtime;
-				:snapshotSize: nextSize;
+				snapshotMtime: nextMtime;
+				snapshotSize: nextSize;
 			}, {
 				if({ timeoutMs > 0 }, {
 					Time:sleepMs(ms: timeoutMs);
@@ -311,16 +307,16 @@ Class is FileWatcher{
 
 	## Stops watching and releases OS watcher resources.
 	Function is stop(){
-		:stopRequested: true;
-		:running: false;
-		if({ :watchHandle != 0 }, {
-			base:sysinternal:FileWatcher:pal_watch_close(watch_handle: :watchHandle);
-			:watchHandle: 0;
+		stopRequested: true;
+		running: false;
+		if({ watchHandle != 0 }, {
+			base:sysinternal:FileWatcher:pal_watch_close(watch_handle: watchHandle);
+			watchHandle: 0;
 		});
 	}
 
 	## True while the watcher is active.
 	Function of Boolean is isRunning(){
-		return :running;
+		return running;
 	}
 }

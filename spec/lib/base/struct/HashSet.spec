@@ -22,36 +22,36 @@ Class is HashSet of T{
 
 	## Initializes a new [HashSet] instance.
 	replace Function is init(){
-		:nbuckets: 16;
-		:buckets: Mem:alloc(bytes: :nbuckets * 8);
+		nbuckets: 16;
+		buckets: Mem:alloc(bytes: nbuckets * 8);
 		local Int is bi: 0;
-		while({ bi < :nbuckets }, {
-			Mem:storeI64(ptr: :buckets, byteOffset: bi * 8, val: -1);
+		while({ bi < nbuckets }, {
+			Mem:storeI64(ptr: buckets, byteOffset: bi * 8, val: -1);
 			bi: bi + 1;
 		});
-		:nodeCap: 16;
-		:nodes: Mem:alloc(bytes: :nodeCap * 24);
-		:allocCount: 0;
-		:freeHead: -1;
-		:len: 0;
-		:keysBuf: Array();
+		nodeCap: 16;
+		nodes: Mem:alloc(bytes: nodeCap * 24);
+		allocCount: 0;
+		freeHead: -1;
+		len: 0;
+		keysBuf: Array();
 	}
 
 	## Destroys native/backing storage owned by this instance.
 	Function is destroy(){
-		if({ :buckets != 0 }, {
-			Mem:free(ptr: :buckets);
-			:buckets: 0;
+		if({ buckets != 0 }, {
+			Mem:free(ptr: buckets);
+			buckets: 0;
 		});
-		if({ :nodes != 0 }, {
-			Mem:free(ptr: :nodes);
-			:nodes: 0;
+		if({ nodes != 0 }, {
+			Mem:free(ptr: nodes);
+			nodes: 0;
 		});
-		:nbuckets: 0;
-		:nodeCap: 0;
-		:allocCount: 0;
-		:freeHead: -1;
-		:len: 0;
+		nbuckets: 0;
+		nodeCap: 0;
+		allocCount: 0;
+		freeHead: -1;
+		len: 0;
 	}
 
 	local Function of Int is hashItem(T is item){
@@ -77,40 +77,40 @@ Class is HashSet of T{
 	}
 
 	local Function of Int is getNext(Int is n){
-		return Mem:loadI64(ptr: :nodes, byteOffset: n * 24);
+		return Mem:loadI64(ptr: nodes, byteOffset: n * 24);
 	}
 
 	local Function is setNext(Int is n, Int is v){
-		Mem:storeI64(ptr: :nodes, byteOffset: n * 24, val: v);
+		Mem:storeI64(ptr: nodes, byteOffset: n * 24, val: v);
 	}
 
 	local Function of Int is getHash(Int is n){
-		return Mem:loadI64(ptr: :nodes, byteOffset: n * 24 + 8);
+		return Mem:loadI64(ptr: nodes, byteOffset: n * 24 + 8);
 	}
 
 	local Function is setHash(Int is n, Int is h){
-		Mem:storeI64(ptr: :nodes, byteOffset: n * 24 + 8, val: h);
+		Mem:storeI64(ptr: nodes, byteOffset: n * 24 + 8, val: h);
 	}
 
 	local Function of Int is getFreeNext(Int is n){
-		return Mem:loadI64(ptr: :nodes, byteOffset: n * 24 + 16);
+		return Mem:loadI64(ptr: nodes, byteOffset: n * 24 + 16);
 	}
 
 	local Function is setFreeNext(Int is n, Int is v){
-		Mem:storeI64(ptr: :nodes, byteOffset: n * 24 + 16, val: v);
+		Mem:storeI64(ptr: nodes, byteOffset: n * 24 + 16, val: v);
 	}
 
 	local Function is ensureNodeCap(Int is needed){
-		if({ needed <= :nodeCap }, { return; });
-		local Int is newCap: if({ :nodeCap < 16 }, { 16 }, { :nodeCap * 2 });
+		if({ needed <= nodeCap }, { return; });
+		local Int is newCap: if({ nodeCap < 16 }, { 16 }, { nodeCap * 2 });
 		while({ newCap < needed }, { newCap: newCap * 2; });
 		local Int is newNodes: Mem:alloc(bytes: newCap * 24);
-		if({ :nodes != 0 && :allocCount > 0 }, {
-			Mem:copy(dst: newNodes, src: :nodes, bytes: :allocCount * 24);
+		if({ nodes != 0 && allocCount > 0 }, {
+			Mem:copy(dst: newNodes, src: nodes, bytes: allocCount * 24);
 		});
-		if({ :nodes != 0 }, { Mem:free(ptr: :nodes); });
-		:nodes: newNodes;
-		:nodeCap: newCap;
+		if({ nodes != 0 }, { Mem:free(ptr: nodes); });
+		nodes: newNodes;
+		nodeCap: newCap;
 	}
 
 	local Function is rehash(Int is newNb){
@@ -121,8 +121,8 @@ Class is HashSet of T{
 			bi: bi + 1;
 		});
 		bi: 0;
-		while({ bi < :nbuckets }, {
-			local Int is cur: Mem:loadI64(ptr: :buckets, byteOffset: bi * 8);
+		while({ bi < nbuckets }, {
+			local Int is cur: Mem:loadI64(ptr: buckets, byteOffset: bi * 8);
 			while({ cur >= 0 }, {
 				local Int is nxt: :getNext(n: cur);
 				local Int is h: :getHash(n: cur);
@@ -134,21 +134,21 @@ Class is HashSet of T{
 			});
 			bi: bi + 1;
 		});
-		Mem:free(ptr: :buckets);
-		:buckets: newBuckets;
-		:nbuckets: newNb;
+		Mem:free(ptr: buckets);
+		buckets: newBuckets;
+		nbuckets: newNb;
 	}
 
 	local Function of Int is allocNode(T is item, Int is h){
-		local Int is idx: :freeHead;
+		local Int is idx: freeHead;
 		if({ idx >= 0 }, {
-			:freeHead: :getFreeNext(n: idx);
-			:keysBuf:set(index: idx, item: item);
+			freeHead: :getFreeNext(n: idx);
+			keysBuf:set(index: idx, item: item);
 		}, {
-			idx: :allocCount;
+			idx: allocCount;
 			:ensureNodeCap(needed: idx + 1);
-			:allocCount: idx + 1;
-			:keysBuf:add(item: item);
+			allocCount: idx + 1;
+			keysBuf:add(item: item);
 		});
 		:setNext(n: idx, v: -1);
 		:setHash(n: idx, h: h);
@@ -157,54 +157,54 @@ Class is HashSet of T{
 	}
 
 	## Computes/returns length (`Int`).
-	Function of Int is length(){ :len }
+	Function of Int is length(){ len }
 
 	## Returns `true` when is empty.
-	Function of Boolean is isEmpty(){ :len == 0 }
+	Function of Boolean is isEmpty(){ len == 0 }
 
 	## Executes clear.
 	Function is clear(){
 		local Int is bi: 0;
-		while({ bi < :nbuckets }, {
-			Mem:storeI64(ptr: :buckets, byteOffset: bi * 8, val: -1);
+		while({ bi < nbuckets }, {
+			Mem:storeI64(ptr: buckets, byteOffset: bi * 8, val: -1);
 			bi: bi + 1;
 		});
-		:keysBuf:clear();
-		:allocCount: 0;
-		:freeHead: -1;
-		:len: 0;
+		keysBuf:clear();
+		allocCount: 0;
+		freeHead: -1;
+		len: 0;
 	}
 
 	## Adds [item] to the set; returns `true` if newly inserted.
 	Function of Boolean is add(T is item){
 		local Int is h: :hashItem(item: item);
-		local Int is bIdx: h % :nbuckets;
-		local Int is cur: Mem:loadI64(ptr: :buckets, byteOffset: bIdx * 8);
+		local Int is bIdx: h % nbuckets;
+		local Int is cur: Mem:loadI64(ptr: buckets, byteOffset: bIdx * 8);
 		while({ cur >= 0 }, {
-			if({ :getHash(n: cur) == h && :keysBuf:get(index: cur, default: :zeroKey) == item }, {
+			if({ :getHash(n: cur) == h && keysBuf:get(index: cur, default: zeroKey) == item }, {
 				return false;
 			});
 			cur: :getNext(n: cur);
 		});
-		if({ (:len + 1) * 10 > :nbuckets * 7 }, {
-			:rehash(newNb: :nbuckets * 2);
-			bIdx: h % :nbuckets;
+		if({ (len + 1) * 10 > nbuckets * 7 }, {
+			:rehash(newNb: nbuckets * 2);
+			bIdx: h % nbuckets;
 		});
 		local Int is nIdx: :allocNode(item: item, h: h);
-		local Int is oldHead: Mem:loadI64(ptr: :buckets, byteOffset: bIdx * 8);
+		local Int is oldHead: Mem:loadI64(ptr: buckets, byteOffset: bIdx * 8);
 		:setNext(n: nIdx, v: oldHead);
-		Mem:storeI64(ptr: :buckets, byteOffset: bIdx * 8, val: nIdx);
-		:len: :len + 1;
+		Mem:storeI64(ptr: buckets, byteOffset: bIdx * 8, val: nIdx);
+		len: len + 1;
 		return true;
 	}
 
 	## Returns `true` if [item] is in the set.
 	Function of Boolean is has(T is item){
 		local Int is h: :hashItem(item: item);
-		local Int is bIdx: h % :nbuckets;
-		local Int is cur: Mem:loadI64(ptr: :buckets, byteOffset: bIdx * 8);
+		local Int is bIdx: h % nbuckets;
+		local Int is cur: Mem:loadI64(ptr: buckets, byteOffset: bIdx * 8);
 		while({ cur >= 0 }, {
-			if({ :getHash(n: cur) == h && :keysBuf:get(index: cur, default: :zeroKey) == item }, {
+			if({ :getHash(n: cur) == h && keysBuf:get(index: cur, default: zeroKey) == item }, {
 				return true;
 			});
 			cur: :getNext(n: cur);
@@ -215,22 +215,22 @@ Class is HashSet of T{
 	## Removes [item] from the set; returns `true` if it was present.
 	Function of Boolean is remove(T is item){
 		local Int is h: :hashItem(item: item);
-		local Int is bIdx: h % :nbuckets;
-		local Int is cur: Mem:loadI64(ptr: :buckets, byteOffset: bIdx * 8);
+		local Int is bIdx: h % nbuckets;
+		local Int is cur: Mem:loadI64(ptr: buckets, byteOffset: bIdx * 8);
 		local Int is prev: -1;
 		while({ cur >= 0 }, {
-			if({ :getHash(n: cur) == h && :keysBuf:get(index: cur, default: :zeroKey) == item }, {
+			if({ :getHash(n: cur) == h && keysBuf:get(index: cur, default: zeroKey) == item }, {
 				local Int is nxt: :getNext(n: cur);
 				if({ prev < 0 }, {
-					Mem:storeI64(ptr: :buckets, byteOffset: bIdx * 8, val: nxt);
+					Mem:storeI64(ptr: buckets, byteOffset: bIdx * 8, val: nxt);
 				}, {
 					:setNext(n: prev, v: nxt);
 				});
-				:keysBuf:set(index: cur, item: :zeroKey);
+				keysBuf:set(index: cur, item: zeroKey);
 				:setNext(n: cur, v: -1);
-				:setFreeNext(n: cur, v: :freeHead);
-				:freeHead: cur;
-				:len: :len - 1;
+				:setFreeNext(n: cur, v: freeHead);
+				freeHead: cur;
+				len: len - 1;
 				return true;
 			});
 			prev: cur;
@@ -242,10 +242,10 @@ Class is HashSet of T{
 	## Calls `action(item)` for every element in the set.
 	Function is each(Function is action){
 		local Int is bi: 0;
-		while({ bi < :nbuckets }, {
-			local Int is cur: Mem:loadI64(ptr: :buckets, byteOffset: bi * 8);
+		while({ bi < nbuckets }, {
+			local Int is cur: Mem:loadI64(ptr: buckets, byteOffset: bi * 8);
 			while({ cur >= 0 }, {
-				action(:keysBuf:get(index: cur, default: :zeroKey));
+				action(keysBuf:get(index: cur, default: zeroKey));
 				cur: :getNext(n: cur);
 			});
 			bi: bi + 1;

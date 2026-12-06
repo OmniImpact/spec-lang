@@ -5,9 +5,7 @@ Class of Emitter is IntEmitter{
 	replace [String] is namespace: ['base', 'signal'];
 
 	merge [[String]] is using: [
-		['base', 'signal', Emitter],
-		['base', 'signal', IntCollector],
-		['base', 'signal', TextEmitter]
+		['base', 'signal', [Emitter, IntCollector, TextEmitter]]
 	];
 
 	Int is intValue: 0;

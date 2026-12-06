@@ -7,14 +7,7 @@ Class is LintRule{
 	replace [[String]] is using: [
 		['base', 'tooling', 'lint', LintIssue],
 		['base', 'tooling', 'lint', LintFix],
-		['base', 'compiler', 'ast', ProgramNode],
-		['base', 'compiler', 'ast', ClassInfo],
-		['base', 'compiler', 'ast', Member],
-		['base', 'compiler', 'ast', MemberKind],
-		['base', 'compiler', 'ast', Statement],
-		['base', 'compiler', 'ast', Expression],
-		['base', 'compiler', 'ast', CallData],
-		['base', 'compiler', 'ast', NamedArg],
+		['base', 'compiler', 'ast', [ProgramNode, ClassInfo, Member, MemberKind, Statement, Expression, CallData, NamedArg]],
 		['base', 'struct', Array],
 		['base', 'sys', as Loops()],
 		['base', 'sys', as Conditional()]

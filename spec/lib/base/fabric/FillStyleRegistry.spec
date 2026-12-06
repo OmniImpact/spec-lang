@@ -6,17 +6,7 @@ Class is FillStyleRegistry{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'fabric', FillStyle],
-		['base', 'fabric', FillStyleParams],
-		['base', 'fabric', FillStyleProvider],
-		['base', 'fabric', SolidFill],
-		['base', 'fabric', LinearFill],
-		['base', 'fabric', RadialFill],
-		['base', 'fabric', GrainFill],
-		['base', 'fabric', VoronoiFill],
-		['base', 'fabric', CloudsFill],
-		['base', 'fabric', NoiseFill],
-		['base', 'fabric', PerlinFill]
+		['base', 'fabric', [FillStyle, FillStyleParams, FillStyleProvider, SolidFill, LinearFill, RadialFill, GrainFill, VoronoiFill, CloudsFill, NoiseFill, PerlinFill]]
 	];
 
 	held Array of FillStyleProvider is providers: Array();

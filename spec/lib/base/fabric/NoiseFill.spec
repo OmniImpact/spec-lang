@@ -9,10 +9,7 @@ Class of FillStyle, FillStyleBase is NoiseFill{
 		['base', 'math', as Math()],
 		['base', 'struct', Map],
 		['base', 'data', [JsonNumber]],
-		['base', 'fabric', Color],
-		['base', 'fabric', FillMode],
-		['base', 'fabric', FillStyle],
-		['base', 'fabric', FillStyleBase]
+		['base', 'fabric', [Color, FillMode, FillStyle, FillStyleBase]]
 	];
 
 	Color is colorA: Color(r: 40, g: 44, b: 56);

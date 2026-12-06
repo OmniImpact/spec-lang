@@ -6,20 +6,11 @@ Class is Cleo{
 	replace [String] is namespace: ['base', 'cleo'];
 
 	merge [[String]] is using: [
-		['base', 'cleo', BorderStyle],
-		['base', 'cleo', BorderGlyphs],
+		['base', 'cleo', [BorderStyle, BorderGlyphs, CleoColor, CleoWidth, CleoSlot, CleoSection, CleoImage, ThrobberShape, ThrobberEffect, TitlePlacement]],
 		['base', 'cleo', as BorderGlyphs()],
-		['base', 'cleo', CleoColor],
 		['base', 'cleo', as CleoColor()],
-		['base', 'cleo', CleoWidth],
 		['base', 'cleo', as CleoWidth()],
 		['base', 'cleo', as CleoText()],
-		['base', 'cleo', CleoSlot],
-		['base', 'cleo', CleoSection],
-		['base', 'cleo', CleoImage],
-		['base', 'cleo', ThrobberShape],
-		['base', 'cleo', ThrobberEffect],
-		['base', 'cleo', TitlePlacement],
 		['base', 'struct', Array],
 		['base', 'sys', as Ansi()],
 		['base', 'sys', as Output()],

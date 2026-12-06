@@ -10,14 +10,7 @@ Class of LintRule is NarrowingCastRule{
 	replace [[String]] is using: [
 		['base', 'tooling', 'lint', LintRule],
 		['base', 'tooling', 'lint', LintIssue],
-		['base', 'compiler', 'ast', ClassInfo],
-		['base', 'compiler', 'ast', Member],
-		['base', 'compiler', 'ast', MemberKind],
-		['base', 'compiler', 'ast', Parameter],
-		['base', 'compiler', 'ast', Primitive],
-		['base', 'compiler', 'ast', Type],
-		['base', 'compiler', 'ast', Statement],
-		['base', 'compiler', 'ast', Expression],
+		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Parameter, Primitive, Type, Statement, Expression]],
 		['base', 'struct', Map],
 		['base', 'sys', as Loops()],
 		['base', 'sys', as Conditional()]

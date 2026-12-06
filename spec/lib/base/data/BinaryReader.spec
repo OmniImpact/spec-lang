@@ -13,9 +13,7 @@ Class is BinaryReader{
 		['base', 'sys', as Conditional()],
 		['base', 'struct', Array],
 		['base', 'struct', Map],
-		['base', 'data', BinaryError],
-		['base', 'data', BinaryWriter],
-		['base', 'data', BinaryCodecRegistry]
+		['base', 'data', [BinaryError, BinaryWriter, BinaryCodecRegistry]]
 	];
 
 	local String is sourceStr: '';

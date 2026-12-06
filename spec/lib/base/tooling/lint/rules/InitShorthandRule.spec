@@ -6,17 +6,8 @@ Class of LintRule is InitShorthandRule{
 
 	replace [[String]] is using: [
 		['base', 'text', TextEdit],
-		['base', 'tooling', 'lint', LintRule],
-		['base', 'tooling', 'lint', LintIssue],
-		['base', 'tooling', 'lint', LintFix],
-		['base', 'tooling', 'lint', SourceMasker],
-		['base', 'compiler', 'ast', ProgramNode],
-		['base', 'compiler', 'ast', ClassInfo],
-		['base', 'compiler', 'ast', Member],
-		['base', 'compiler', 'ast', MemberKind],
-		['base', 'compiler', 'ast', Statement],
-		['base', 'compiler', 'ast', Expression],
-		['base', 'compiler', 'ast', CallData],
+		['base', 'tooling', 'lint', [LintRule, LintIssue, LintFix, SourceMasker]],
+		['base', 'compiler', 'ast', [ProgramNode, ClassInfo, Member, MemberKind, Statement, Expression, CallData]],
 		['base', 'struct', Array],
 		['base', 'sys', as Loops()],
 		['base', 'sys', as Conditional()]

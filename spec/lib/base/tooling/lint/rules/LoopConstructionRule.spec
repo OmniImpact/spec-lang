@@ -7,9 +7,7 @@ Class of LintRule is LoopConstructionRule{
 	replace [[String]] is using: [
 		['base', 'tooling', 'lint', LintRule],
 		['base', 'tooling', 'lint', LintIssue],
-		['base', 'compiler', 'ast', Expression],
-		['base', 'compiler', 'ast', CallData],
-		['base', 'compiler', 'ast', NamedArg],
+		['base', 'compiler', 'ast', [Expression, CallData, NamedArg]],
 		['base', 'sys', as Conditional()],
 		['base', 'sys', as Loops()]
 	];

@@ -49,56 +49,56 @@ Class of Node is TreeBody{
 
 	## Computes/returns row height px (`Int`).
 	Function of Int is rowHeightPx(){
-		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
-		local Int is fpx: :px(pt: :activeTheme:sizes:baseTextPt * uiSf);
-		local Int is pad: :px(pt: :activeTheme:sizes:compactControlPaddingPt * uiSf);
+		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
+		local Int is fpx: :px(pt: activeTheme:sizes:baseTextPt * uiSf);
+		local Int is pad: :px(pt: activeTheme:sizes:compactControlPaddingPt * uiSf);
 		local Int is h: fpx + pad * 2 + 2;
 		return if({ h < 16 }, { 16 }, { h });
 	}
 
 	local Function of Int is indentPx(){
-		local Int is ind: :px(pt: 12.0 * :activeTheme:sizes:uiScaleFactor);
+		local Int is ind: :px(pt: 12.0 * activeTheme:sizes:uiScaleFactor);
 		return if({ ind < 10 }, { 10 }, { ind });
 	}
 
 	## Advances active animations to [nowMs], returning `true` while still animating.
 	replace Function of Boolean is stepAnimations(Int is nowMs){
-		return :revealT:step(nowMs: nowMs);
+		return revealT:step(nowMs: nowMs);
 	}
 
 	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
-		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
+		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
 		local Int is rowH: :rowHeightPx();
-		local Int is fpx: :px(pt: :activeTheme:sizes:baseTextPt * uiSf);
+		local Int is fpx: :px(pt: activeTheme:sizes:baseTextPt * uiSf);
 		local Int is ind: :indentPx();
-		local Int is padX: :px(pt: :activeTheme:sizes:compactControlPaddingPt * uiSf);
+		local Int is padX: :px(pt: activeTheme:sizes:compactControlPaddingPt * uiSf);
 		if({ padX < 2 }, { padX: 2; });
 		local Int is maxW: c:minW;
 		local Int is i: 0;
-		while({ i < :flatNodes:length() }, {
-			local TreeNode is n: :flatNodes:get(index: i);
-			local Int is d: :flatDepths:get(index: i);
+		while({ i < flatNodes:length() }, {
+			local TreeNode is n: flatNodes:get(index: i);
+			local Int is d: flatDepths:get(index: i);
 			local Int is iconSpace: if({ n:iconSvg:length() > 0 }, { fpx + 4 }, { 0 });
 			local Int is labelX: padX + (d + 1) * ind + 2 + iconSpace;
 			local Int is rw: labelX + DrawContext:measureWidth(text: n:label, pixelHeight: fpx) + padX * 2;
 			if({ rw > maxW }, { maxW: rw; });
 			i: i + 1;
 		});
-		local Int is totalH: :flatNodes:length() * rowH;
+		local Int is totalH: flatNodes:length() * rowH;
 		return Size(width: c:clampW(w: maxW), height: c:clampH(h: totalH));
 	}
 
 	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
-		if({ :bounds:width <= 0 || :bounds:height <= 0 }, { return; });
-		local Float is uiSf: :activeTheme:sizes:uiScaleFactor;
-		local Float is sf: :activeScale:factor * uiSf;
+		if({ bounds:width <= 0 || bounds:height <= 0 }, { return; });
+		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
+		local Float is sf: activeScale:factor * uiSf;
 		local Int is rowH: :rowHeightPx();
-		local Int is fpx: :px(pt: :activeTheme:sizes:baseTextPt * uiSf);
+		local Int is fpx: :px(pt: activeTheme:sizes:baseTextPt * uiSf);
 		local Int is th: DrawContext:measureHeight(pixelHeight: fpx);
 		local Int is ind: :indentPx();
-		local Int is padX: :px(pt: :activeTheme:sizes:compactControlPaddingPt * uiSf);
+		local Int is padX: :px(pt: activeTheme:sizes:compactControlPaddingPt * uiSf);
 		if({ padX < 2 }, { padX: 2; });
 
 		local Int is boxSz: :px(pt: 9.0 * uiSf);
@@ -109,45 +109,45 @@ Class of Node is TreeBody{
 		local Int is linePx: :px(pt: 1.0 * uiSf);
 		if({ linePx < 1 }, { linePx: 1; });
 
-		local Int is fg: :activeTheme:foreground:background:fill:baseColorA():toArgb();
-		local Int is lineCol: :activeTheme:foreground:background:fill:baseColorA():withAlphaByte(a: 145):toArgb();
-		local Int is panelBg: :activeTheme:panel:background:fill:baseColorA():toArgb();
+		local Int is fg: activeTheme:foreground:background:fill:baseColorA():toArgb();
+		local Int is lineCol: activeTheme:foreground:background:fill:baseColorA():withAlphaByte(a: 145):toArgb();
+		local Int is panelBg: activeTheme:panel:background:fill:baseColorA():toArgb();
 
-		local Int is totalNodes: :flatNodes:length();
-		local Boolean is hasSubAnim: :animStartIdx >= 0 && :animEndIdx > :animStartIdx && :animEndIdx <= totalNodes;
-		local Int is fullSubH: if({ hasSubAnim }, { (:animEndIdx - :animStartIdx) * rowH }, { 0 });
+		local Int is totalNodes: flatNodes:length();
+		local Boolean is hasSubAnim: animStartIdx >= 0 && animEndIdx > animStartIdx && animEndIdx <= totalNodes;
+		local Int is fullSubH: if({ hasSubAnim }, { (animEndIdx - animStartIdx) * rowH }, { 0 });
 		local Int is visSubH: if({ hasSubAnim }, { ((fullSubH as Float) * :revealT:current + 0.5) as Int }, { 0 });
 		local Int is shiftUp: fullSubH - visSubH;
 
 		local Int is i: 0;
 		local Boolean is subClipped: false;
 		while({ i < totalNodes }, {
-			if({ hasSubAnim && i == :animStartIdx && !subClipped }, {
-				local Int is subTop: :bounds:y + :animStartIdx * rowH;
-				ctx:setClip(x: :bounds:x, y: subTop, w: :bounds:width, h: visSubH);
-				ctx:pushVisual(opacity: :revealT:current);
+			if({ hasSubAnim && i == animStartIdx && !subClipped }, {
+				local Int is subTop: bounds:y + animStartIdx * rowH;
+				ctx:setClip(x: bounds:x, y: subTop, w: bounds:width, h: visSubH);
+				ctx:pushVisual(opacity: revealT:current);
 				subClipped: true;
 			});
-			if({ subClipped && i >= :animEndIdx }, {
+			if({ subClipped && i >= animEndIdx }, {
 				ctx:popVisual();
 				ctx:clearClip();
 				subClipped: false;
 			});
 
-			local Int is ry: :bounds:y + (i * rowH) - if({ hasSubAnim && i >= :animStartIdx }, { shiftUp }, { 0 });
-			local TreeNode is n: :flatNodes:get(index: i);
-			local Int is d: :flatDepths:get(index: i);
-			local Boolean is isLast: :flatIsLast:get(index: i);
-			local Array of Boolean is anc: :flatAncestors:get(index: i);
-			local Boolean is isSel: :selectedId != '' && n:id == :selectedId;
-			local Boolean is isHov: i == :hoverIdx && !isSel;
+			local Int is ry: bounds:y + (i * rowH) - if({ hasSubAnim && i >= animStartIdx }, { shiftUp }, { 0 });
+			local TreeNode is n: flatNodes:get(index: i);
+			local Int is d: flatDepths:get(index: i);
+			local Boolean is isLast: flatIsLast:get(index: i);
+			local Array of Boolean is anc: flatAncestors:get(index: i);
+			local Boolean is isSel: selectedId != '' && n:id == selectedId;
+			local Boolean is isHov: i == hoverIdx && !isSel;
 
 			local Int is rowBg: panelBg;
 			if({ isSel }, {
-				:activeTheme:highlight:render(ctx: ctx, x: :bounds:x, y: ry, w: :bounds:width, h: rowH, scaleFactor: sf, effect: :activeTheme:effects:active);
+				activeTheme:highlight:render(ctx: ctx, x: bounds:x, y: ry, w: bounds:width, h: rowH, scaleFactor: sf, effect: activeTheme:effects:active);
 			}, {
 				if({ isHov }, {
-					:activeTheme:highlight:render(ctx: ctx, x: :bounds:x, y: ry, w: :bounds:width, h: rowH, scaleFactor: sf);
+					activeTheme:highlight:render(ctx: ctx, x: bounds:x, y: ry, w: bounds:width, h: rowH, scaleFactor: sf);
 				});
 			});
 
@@ -159,14 +159,14 @@ Class of Node is TreeBody{
 			local Int is ad: 0;
 			while({ ad < d && ad < anc:length() }, {
 				if({ anc:get(index: ad) }, {
-					local Int is ax: :bounds:x + padX + ad * ind + ind / 2;
+					local Int is ax: bounds:x + padX + ad * ind + ind / 2;
 					Line:draw(ctx: ctx, x: ax, y: ry, length: rowH, thickness: linePx, color: curLineCol, orientation: Line:VERTICAL, style: StrokeStyle:SINGLE);
 				});
 				ad: ad + 1;
 			});
 
 			# Vertical connector at this node's own depth
-			local Int is cx: :bounds:x + padX + d * ind + ind / 2;
+			local Int is cx: bounds:x + padX + d * ind + ind / 2;
 			if({ d > 0 || i > 0 }, {
 				Line:draw(ctx: ctx, x: cx, y: ry, length: cy - ry + linePx, thickness: linePx, color: curLineCol, orientation: Line:VERTICAL, style: StrokeStyle:SINGLE);
 			});
@@ -174,7 +174,7 @@ Class of Node is TreeBody{
 				Line:draw(ctx: ctx, x: cx, y: cy, length: ry + rowH - cy, thickness: linePx, color: curLineCol, orientation: Line:VERTICAL, style: StrokeStyle:SINGLE);
 			});
 
-			local Int is labelX: :bounds:x + padX + (d + 1) * ind + 2;
+			local Int is labelX: bounds:x + padX + (d + 1) * ind + 2;
 			local Int is hEnd: labelX - 4;
 			if({ n:expandable }, {
 				if({ hEnd > cx }, {
@@ -183,7 +183,7 @@ Class of Node is TreeBody{
 				local Int is bx: cx - halfBox;
 				local Int is by: cy - halfBox;
 				ctx:fillRect(x: bx, y: by, w: boxSz, h: boxSz, color: rowBg);
-				local String is boxSvg: if({ n:expanded }, { :minusIconSvg }, { :plusIconSvg });
+				local String is boxSvg: if({ n:expanded }, { minusIconSvg }, { plusIconSvg });
 				if({ boxSvg:length() > 0 }, {
 					SvgRenderer:shared:draw(ctx: ctx, svgSrc: boxSvg, x: bx, y: by, widthPx: boxSz, heightPx: boxSz, tintColor: curFg, useTint: true);
 				}, {
@@ -241,20 +241,20 @@ Class of Node is TreeBody{
 	}
 
 	local Function of Int is rowAt(Int is x, Int is y){
-		if({ !:bounds:contains(px: x, py: y) }, { return -1; });
+		if({ !bounds:contains(px: x, py: y) }, { return -1; });
 		local Int is rowH: :rowHeightPx();
 		if({ rowH <= 0 }, { return -1; });
 		local Int is effY: y;
-		if({ :animStartIdx >= 0 && :animEndIdx > :animStartIdx }, {
-			local Int is subTop: :bounds:y + :animStartIdx * rowH;
-			local Int is fullSubH: (:animEndIdx - :animStartIdx) * rowH;
+		if({ animStartIdx >= 0 && animEndIdx > animStartIdx }, {
+			local Int is subTop: bounds:y + animStartIdx * rowH;
+			local Int is fullSubH: (animEndIdx - animStartIdx) * rowH;
 			local Int is visSubH: ((fullSubH as Float) * :revealT:current + 0.5) as Int;
 			if({ y >= subTop + visSubH }, {
 				effY: y + (fullSubH - visSubH);
 			});
 		});
-		local Int is idx: (effY - :bounds:y) / rowH;
-		if({ idx >= 0 && idx < :flatNodes:length() }, { return idx; });
+		local Int is idx: (effY - bounds:y) / rowH;
+		if({ idx >= 0 && idx < flatNodes:length() }, { return idx; });
 		return -1;
 	}
 
@@ -263,36 +263,36 @@ Class of Node is TreeBody{
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 		if({ pe:kind == 1 }, {
 			local Int is nextHov: :rowAt(x: pe:x, y: pe:y);
-			local Boolean is ch: nextHov != :hoverIdx;
-			:hoverIdx: nextHov;
+			local Boolean is ch: nextHov != hoverIdx;
+			hoverIdx: nextHov;
 			return ch;
 		});
 		if({ pe:kind == 2 && pe:isLeftButton() && !pe:pressed }, {
 			local Int is idx: :rowAt(x: pe:x, y: pe:y);
-			if({ idx < 0 || idx >= :flatNodes:length() }, { return false; });
-			local TreeNode is n: :flatNodes:get(index: idx);
-			:selectedId: n:id;
-			local Function is scb: :onNodeSelect;
+			if({ idx < 0 || idx >= flatNodes:length() }, { return false; });
+			local TreeNode is n: flatNodes:get(index: idx);
+			selectedId: n:id;
+			local Function is scb: onNodeSelect;
 			scb(n);
 
 			if({ n:expandable }, {
-				:lastClickId: '';
-				:lastClickMs: 0;
-				local Function is tcb: :onNodeToggle;
+				lastClickId: '';
+				lastClickMs: 0;
+				local Function is tcb: onNodeToggle;
 				tcb(n, idx);
 				return true;
 			});
 
 			local Int is nowMs: Time:monotonicMs();
-			local Boolean is isDouble: (:lastClickId == n:id) && (nowMs - :lastClickMs <= 450);
+			local Boolean is isDouble: (lastClickId == n:id) && (nowMs - lastClickMs <= 450);
 			if({ isDouble }, {
-				:lastClickId: '';
-				:lastClickMs: 0;
-				local Function is acb: :onNodeActivate;
+				lastClickId: '';
+				lastClickMs: 0;
+				local Function is acb: onNodeActivate;
 				acb(n);
 			}, {
-				:lastClickId: n:id;
-				:lastClickMs: nowMs;
+				lastClickId: n:id;
+				lastClickMs: nowMs;
 			});
 			return true;
 		});

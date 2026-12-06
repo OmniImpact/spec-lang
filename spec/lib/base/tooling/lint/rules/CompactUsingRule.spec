@@ -127,15 +127,17 @@ Class of LintRule is CompactUsingRule{
 						});
 						if({ pIdx >= 0 && closeIdx > pIdx + prefixPat:length() }, {
 							local String is targetPart: raw:substring(start: pIdx + prefixPat:length(), end: closeIdx):trim();
-							if({ targetPart:startsWith(prefix: '[') && targetPart:endsWith(suffix: ']') }, {
-								local String is inner: targetPart:substring(start: 1, end: targetPart:length() - 1):trim();
-								if({ inner != '' }, {
-									items:push(item: inner);
+							if({ !targetPart:contains(needle: "'") }, {
+								if({ targetPart:startsWith(prefix: '[') && targetPart:endsWith(suffix: ']') }, {
+									local String is inner: targetPart:substring(start: 1, end: targetPart:length() - 1):trim();
+									if({ inner != '' }, {
+										items:push(item: inner);
+									});
+								}, {
+									items:push(item: targetPart);
 								});
-							}, {
-								items:push(item: targetPart);
+								matchLines:push(item: ln);
 							});
-							matchLines:push(item: ln);
 						});
 					}, {
 						if({ matchLines:length() > 0 && trimmed:startsWith(prefix: '[') }, {
