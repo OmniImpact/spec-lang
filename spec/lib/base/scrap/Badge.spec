@@ -87,8 +87,7 @@ Class of Node is Badge{
 				layer: btn:resolvedLayer()
 			);
 			tintMat:render(ctx: ctx, x: bounds:x, y: bounds:y, w: bounds:width, h: bounds:height, scaleFactor: sf, useCache: false);
-		}, {
-		if({ accentColor:alpha() > 0 }, {
+		}, { if({ accentColor:alpha() > 0 }, {
 			local Material is accMat: Material(
 				name: 'badgeAccent',
 				background: MaterialBackground(fill: SolidFill(colorA: :accentColor)),

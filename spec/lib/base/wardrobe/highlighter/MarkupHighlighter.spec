@@ -109,13 +109,11 @@ Class of Highlighter is MarkupHighlighter{
 							curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: '>', color: theme:synPunct, fpx: fpx, bold: false, italic: false);
 							i: i + 1;
 							inTag: false;
-						}, {
-						if({ (tb == 47 || tb == 63) && i + 1 < len && (lineStr:byteAt(index: i + 1) & 255) == 62 }, {
+						}, { if({ (tb == 47 || tb == 63) && i + 1 < len && (lineStr:byteAt(index: i + 1) & 255) == 62 }, {
 							curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: lineStr:substring(start: i, end: i + 2), color: theme:synPunct, fpx: fpx, bold: false, italic: false);
 							i: i + 2;
 							inTag: false;
-						}, {
-						if({ tb == 34 || tb == 39 }, {
+						}, { if({ tb == 34 || tb == 39 }, {
 							local Int is q: tb;
 							local Int is sj: i + 1;
 							local Boolean is closedStr: false;
@@ -130,16 +128,14 @@ Class of Highlighter is MarkupHighlighter{
 							});
 							curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: lineStr:substring(start: i, end: sj), color: theme:synString, fpx: fpx, bold: false, italic: true);
 							i: sj;
-						}, {
-						if({ isTagNameChar(b: tb) }, {
+						}, { if({ isTagNameChar(b: tb) }, {
 							local Int is aj: i + 1;
 							while({ aj < len && isTagNameChar(b: lineStr:byteAt(index: aj) & 255) }, {
 								aj: aj + 1;
 							});
 							curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: lineStr:substring(start: i, end: aj), color: theme:synType, fpx: fpx, bold: true, italic: false);
 							i: aj;
-						}, {
-						if({ tb == 61 }, {
+						}, { if({ tb == 61 }, {
 							curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: '=', color: theme:synPunct, fpx: fpx, bold: false, italic: false);
 							i: i + 1;
 						}, {
@@ -158,8 +154,7 @@ Class of Highlighter is MarkupHighlighter{
 						}); }); }); }); });
 					});
 				});
-			}, {
-			if({ b == 38 }, {
+			}, { if({ b == 38 }, {
 				local Int is ej: i + 1;
 				while({ ej < len && ej < i + 16 && (isIdentChar(b: lineStr:byteAt(index: ej) & 255) || (lineStr:byteAt(index: ej) & 255) == 35) }, {
 					ej: ej + 1;

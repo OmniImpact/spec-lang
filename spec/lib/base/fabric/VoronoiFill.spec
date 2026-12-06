@@ -171,8 +171,7 @@ Class of FillStyle, FillStyleBase is VoronoiFill{
 					h2: h1;
 					d1Sq: dSq;
 					h1: ch;
-				}, {
-				if({ dSq < d2Sq }, {
+				}, { if({ dSq < d2Sq }, {
 					d2Sq: dSq;
 					h2: ch;
 				}); });
@@ -392,8 +391,7 @@ Class of FillStyle, FillStyleBase is VoronoiFill{
 						rr: rr + (255.0 - rr) * amt;
 						gg: gg + (255.0 - gg) * amt;
 						bb: bb + (255.0 - bb) * amt;
-					}, {
-					if({ effBri < 0.0 }, {
+					}, { if({ effBri < 0.0 }, {
 						local Float is amt: if({ effBri < -1.0 }, { 1.0 }, { 0.0 - effBri });
 						local Float is keep: 1.0 - amt;
 						rr: rr * keep;
@@ -462,8 +460,7 @@ Class of FillStyle, FillStyleBase is VoronoiFill{
 								c2: c1;
 								d1Sq: dSq;
 								c1: Mem:loadI64(ptr: cellBuf, byteOffset: cellOff + 16);
-							}, {
-							if({ dSq < d2Sq }, {
+							}, { if({ dSq < d2Sq }, {
 								d2Sq: dSq;
 								c2: Mem:loadI64(ptr: cellBuf, byteOffset: cellOff + 16);
 							}); });

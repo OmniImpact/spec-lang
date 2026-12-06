@@ -65,11 +65,9 @@ Class of Node is TextCursor{
 		local Int is nextAlpha: 255;
 		if({ phase < onMs }, {
 			nextAlpha: 255;
-		}, {
-		if({ phase < onMs + fadeMs }, {
+		}, { if({ phase < onMs + fadeMs }, {
 			nextAlpha: ((onMs + fadeMs - phase) * 255) / fadeMs;
-		}, {
-		if({ phase < offEndMs }, {
+		}, { if({ phase < offEndMs }, {
 			nextAlpha: 0;
 		}, {
 			nextAlpha: ((phase - offEndMs) * 255) / fadeMs;

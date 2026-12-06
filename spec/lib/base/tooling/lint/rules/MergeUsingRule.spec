@@ -196,8 +196,7 @@ Class of LintRule is MergeUsingRule{
 								isWarning: :isWarning(),
 								message: "Use 'merge' instead of 'replace' on 'using' and remove inherited import(s) from " . firstProvider . ': ' . listStr
 							));
-						}, {
-						if({ m:hasModifier(kw: Keyword:MERGE) }, {
+						}, { if({ m:hasModifier(kw: Keyword:MERGE) }, {
 							issues:push(item: LintIssue(
 								line: m:line,
 								isWarning: :isWarning(),

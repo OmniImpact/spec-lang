@@ -140,8 +140,7 @@ Class is FtpServer{
 				if({ cmd == 'QUIT' }, {
 					sendLine(sock: ctrl, line: '221 Goodbye');
 					sessionOpen: false;
-				}, {
-				if({ cmd == 'USER' }, {
+				}, { if({ cmd == 'USER' }, {
 					pendingUser: arg;
 					if({ !requireAuth }, {
 						authed: true;
@@ -149,34 +148,26 @@ Class is FtpServer{
 					}, {
 						sendLine(sock: ctrl, line: '331 Password required');
 					});
-				}, {
-				if({ cmd == 'PASS' }, {
+				}, { if({ cmd == 'PASS' }, {
 					if({ !requireAuth || (pendingUser == expectedUser && arg == expectedPass) }, {
 						authed: true;
 						sendLine(sock: ctrl, line: '230 Logged in');
 					}, {
 						sendLine(sock: ctrl, line: '530 Login incorrect');
 					});
-				}, {
-				if({ cmd == 'SYST' }, {
+				}, { if({ cmd == 'SYST' }, {
 					sendLine(sock: ctrl, line: '215 UNIX Type: L8');
-				}, {
-				if({ cmd == 'FEAT' }, {
+				}, { if({ cmd == 'FEAT' }, {
 					sendLine(sock: ctrl, line: '211 End');
-				}, {
-				if({ cmd == 'NOOP' }, {
+				}, { if({ cmd == 'NOOP' }, {
 					sendLine(sock: ctrl, line: '200 OK');
-				}, {
-				if({ cmd == 'TYPE' }, {
+				}, { if({ cmd == 'TYPE' }, {
 					sendLine(sock: ctrl, line: '200 Type set');
-				}, {
-				if({ !authed }, {
+				}, { if({ !authed }, {
 					sendLine(sock: ctrl, line: '530 Not logged in');
-				}, {
-				if({ cmd == 'PWD' }, {
+				}, { if({ cmd == 'PWD' }, {
 					sendLine(sock: ctrl, line: '257 "' . cwd . '" is current directory');
-				}, {
-				if({ cmd == 'CWD' }, {
+				}, { if({ cmd == 'CWD' }, {
 					local String is targetV: normalizeVPath(cwd: cwd, arg: arg);
 					local String is targetFs: toFsPath(vPath: targetV);
 					if({ Dir:isDir(path: targetFs) }, {
@@ -185,12 +176,10 @@ Class is FtpServer{
 					}, {
 						sendLine(sock: ctrl, line: '550 Directory not found');
 					});
-				}, {
-				if({ cmd == 'CDUP' }, {
+				}, { if({ cmd == 'CDUP' }, {
 					cwd: normalizeVPath(cwd: cwd, arg: '..');
 					sendLine(sock: ctrl, line: '250 Directory changed');
-				}, {
-				if({ cmd == 'PASV' }, {
+				}, { if({ cmd == 'PASV' }, {
 					pasvListener:close();
 					local Boolean is pErr: false;
 					pasvListener: Socket():listen(host: pasvHost, port: 0, backlog: 4, onError: local Function(SpecError of NetError is _e){ pErr: true; });
@@ -200,8 +189,7 @@ Class is FtpServer{
 						local Int is pPort: pasvListener:localPort();
 						ctrl:sendString(text: formatPasvReply(ip: pasvHost, port: pPort), onError: local Function(SpecError of NetError is _e){});
 					});
-				}, {
-				if({ cmd == 'LIST' }, {
+				}, { if({ cmd == 'LIST' }, {
 					if({ !pasvListener:isOpen() }, {
 						sendLine(sock: ctrl, line: '425 Use PASV first');
 					}, {
@@ -222,8 +210,7 @@ Class is FtpServer{
 						pasvListener:close();
 						sendLine(sock: ctrl, line: '226 Transfer complete');
 					});
-				}, {
-				if({ cmd == 'RETR' }, {
+				}, { if({ cmd == 'RETR' }, {
 					local String is fV: normalizeVPath(cwd: cwd, arg: arg);
 					local String is fFs: toFsPath(vPath: fV);
 					if({ !pasvListener:isOpen() }, {
@@ -243,8 +230,7 @@ Class is FtpServer{
 							sendLine(sock: ctrl, line: '226 Transfer complete');
 						});
 					});
-				}, {
-				if({ cmd == 'STOR' }, {
+				}, { if({ cmd == 'STOR' }, {
 					local String is fV: normalizeVPath(cwd: cwd, arg: arg);
 					local String is fFs: toFsPath(vPath: fV);
 					if({ !pasvListener:isOpen() }, {
@@ -275,14 +261,12 @@ Class is FtpServer{
 							sendLine(sock: ctrl, line: '550 Write failed');
 						});
 					});
-				}, {
-				if({ cmd == 'DELE' }, {
+				}, { if({ cmd == 'DELE' }, {
 					local String is fV: normalizeVPath(cwd: cwd, arg: arg);
 					local String is fFs: toFsPath(vPath: fV);
 					local Boolean is ok: File:fileRemove(path: fFs, onError: local Function(SpecError of FileError is _e){});
 					if({ ok }, { sendLine(sock: ctrl, line: '250 File deleted'); }, { sendLine(sock: ctrl, line: '550 Delete failed'); });
-				}, {
-				if({ cmd == 'SIZE' }, {
+				}, { if({ cmd == 'SIZE' }, {
 					local String is fV: normalizeVPath(cwd: cwd, arg: arg);
 					local String is fFs: toFsPath(vPath: fV);
 					if({ File:fileExists(path: fFs) }, {
@@ -290,13 +274,11 @@ Class is FtpServer{
 					}, {
 						sendLine(sock: ctrl, line: '550 File not found');
 					});
-				}, {
-				if({ cmd == 'MKD' }, {
+				}, { if({ cmd == 'MKD' }, {
 					local String is dV: normalizeVPath(cwd: cwd, arg: arg);
 					local Boolean is ok: Dir:makeDirAll(path: toFsPath(vPath: dV));
 					if({ ok }, { sendLine(sock: ctrl, line: '257 "' . dV . '" created'); }, { sendLine(sock: ctrl, line: '550 MKD failed'); });
-				}, {
-				if({ cmd == 'RMD' }, {
+				}, { if({ cmd == 'RMD' }, {
 					local String is dV: normalizeVPath(cwd: cwd, arg: arg);
 					local Boolean is ok2: Dir:removeDir(path: toFsPath(vPath: dV));
 					if({ ok2 }, { sendLine(sock: ctrl, line: '250 Directory removed'); }, { sendLine(sock: ctrl, line: '550 RMD failed'); });

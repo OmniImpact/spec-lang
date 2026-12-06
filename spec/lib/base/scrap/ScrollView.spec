@@ -292,8 +292,7 @@ Class of Node is ScrollView{
 			local Int is relR: relL + targetBounds:width;
 			if({ relL < 0 }, {
 				scrollToX(x: scrollX + relL, animate: smoothScroll);
-			}, {
-			if({ relR > vw }, {
+			}, { if({ relR > vw }, {
 				scrollToX(x: scrollX + (relR - vw), animate: smoothScroll);
 			}); });
 		});
@@ -302,8 +301,7 @@ Class of Node is ScrollView{
 			local Int is relB: relT + targetBounds:height;
 			if({ relT < 0 }, {
 				scrollToY(y: scrollY + relT, animate: smoothScroll);
-			}, {
-			if({ relB > vh }, {
+			}, { if({ relB > vh }, {
 				scrollToY(y: scrollY + (relB - vh), animate: smoothScroll);
 			}); });
 		});

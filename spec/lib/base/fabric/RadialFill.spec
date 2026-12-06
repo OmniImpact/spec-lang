@@ -101,8 +101,7 @@ Class of FillStyle, FillStyleBase is RadialFill{
 		local Float is dist: sqrt(value: dx * dx + dy * dy) / radMaxD;
 		if({ b <= 0.001 }, {
 			t: if({ dist <= 0.001 }, { 0.0 }, { 1.0 });
-		}, {
-		if({ b >= 0.999 }, {
+		}, { if({ b >= 0.999 }, {
 			t: 0.0;
 		}, {
 			local Float is lo: if({ b > 0.5 }, { (b - 0.5) * 2.0 }, { 0.0 });
@@ -258,39 +257,38 @@ Class of FillStyle, FillStyleBase is RadialFill{
 					});
 					px: px + 4;
 				}, {
-				local Float is cov: 1.0;
-				if({ r > 0 }, {
-					local Float is sd: roundBoxSd(px: (px as Float) + 0.5, py: (py as Float) + 0.5, cx: cx, cy: cy, halfW: halfW, halfH: halfH, r: rf);
-					cov: Math:clamp01(val: 0.5 - sd);
-				});
-				if({ cov > 0.0 }, {
-					local Float is u: ((px - x) as Float + 0.5) / wf;
-					if({ fastFx }, {
-						local Float is dx: u - centerX;
-						local Float is dy: v - centerY;
-						local Float is dist: sqrt(value: dx * dx + dy * dy) / radMaxD;
-						local Float is t: 0.0;
-						if({ b <= 0.001 }, {
-							t: if({ dist <= 0.001 }, { 0.0 }, { 1.0 });
-						}, {
-						if({ b >= 0.999 }, {
-							t: 0.0;
-						}, {
-							t: Color:clamp01(v: (dist - lo) / spanR);
-						}); });
-						if({ reflected }, { t: 1.0 - t; });
-						if({ useQuant }, {
-							local Int is qi: ((t * qMaxIdx) + 0.5) as Int;
-							t: (qi as Float) / qMaxIdx;
-						});
-						blendFastFxPixel(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, aR: aR, aG: aG, aB: aB, aA: aA, bR: bR, bG: bG, bB: bB, bA: bA, bri: brightness, t: t, cov: cov);
-					}, {
-						local Color is c: sampleAt(u: u, v: v);
-						local Int is ab: (((c:alpha() as Float) * cov) + 0.5) as Int;
-						blendDirect(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: c:red(), srcG: c:green(), srcB: c:blue(), srcA: ab);
+					local Float is cov: 1.0;
+					if({ r > 0 }, {
+						local Float is sd: roundBoxSd(px: (px as Float) + 0.5, py: (py as Float) + 0.5, cx: cx, cy: cy, halfW: halfW, halfH: halfH, r: rf);
+						cov: Math:clamp01(val: 0.5 - sd);
 					});
-				});
-				px: px + 1;
+					if({ cov > 0.0 }, {
+						local Float is u: ((px - x) as Float + 0.5) / wf;
+						if({ fastFx }, {
+							local Float is dx: u - centerX;
+							local Float is dy: v - centerY;
+							local Float is dist: sqrt(value: dx * dx + dy * dy) / radMaxD;
+							local Float is t: 0.0;
+							if({ b <= 0.001 }, {
+								t: if({ dist <= 0.001 }, { 0.0 }, { 1.0 });
+							}, { if({ b >= 0.999 }, {
+								t: 0.0;
+							}, {
+								t: Color:clamp01(v: (dist - lo) / spanR);
+							}); });
+							if({ reflected }, { t: 1.0 - t; });
+							if({ useQuant }, {
+								local Int is qi: ((t * qMaxIdx) + 0.5) as Int;
+								t: (qi as Float) / qMaxIdx;
+							});
+							blendFastFxPixel(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, aR: aR, aG: aG, aB: aB, aA: aA, bR: bR, bG: bG, bB: bB, bA: bA, bri: brightness, t: t, cov: cov);
+						}, {
+							local Color is c: sampleAt(u: u, v: v);
+							local Int is ab: (((c:alpha() as Float) * cov) + 0.5) as Int;
+							blendDirect(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: c:red(), srcG: c:green(), srcB: c:blue(), srcA: ab);
+						});
+					});
+					px: px + 1;
 				});
 			});
 			py: py + 1;

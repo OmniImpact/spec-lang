@@ -218,8 +218,7 @@ Class of Node is MaterialEditor{
 						fillDef:setColorProp(key: k, value: next);
 						mat:background:fill: fillDef:toFillStyle();
 					}));
-				}, {
-				if({ sp:kind == FillPropKind:INT }, {
+				}, { if({ sp:kind == FillPropKind:INT }, {
 					if({ sp:options:length() > 0 }, {
 						addFormRow(cells: targetCells, label: sp:label . ':', ctrl: makeSelectCtrl(options: sp:options, selectedIdx: fillDef:getIntProp(key: k), onUpdate: local Function(Int is idx){
 							fillDef:setIntProp(key: k, value: idx);

@@ -512,7 +512,7 @@ Class is Json{
 				while({ readingExp && (parsePos < textLen) }, {
 					local Int is b: text:byteAt(index: parsePos, default: -1);
 					if({ b >= 48 && b <= 57 }, {
-					parsePos: parsePos + 1;
+						parsePos: parsePos + 1;
 					}, {
 						readingExp: false;
 					});

@@ -66,8 +66,7 @@ Class of Highlighter is HighlighterCss{
 				});
 				curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: lineStr:substring(start: i, end: j), color: theme:synComment, fpx: fpx, bold: false, italic: true);
 				i: j;
-			}, {
-			if({ b == 34 || b == 39 }, {
+			}, { if({ b == 34 || b == 39 }, {
 				local Int is q: b;
 				local Int is j: i + 1;
 				local Boolean is closedStr: false;
@@ -86,24 +85,21 @@ Class of Highlighter is HighlighterCss{
 				});
 				curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: lineStr:substring(start: i, end: j), color: theme:synString, fpx: fpx, bold: false, italic: true);
 				i: j;
-			}, {
-			if({ b == 64 || b == 33 }, {
+			}, { if({ b == 64 || b == 33 }, {
 				local Int is j: i + 1;
 				while({ j < len && isCssIdentChar(b: lineStr:byteAt(index: j) & 255) }, {
 					j: j + 1;
 				});
 				curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: lineStr:substring(start: i, end: j), color: theme:synKeyword, fpx: fpx, bold: true, italic: false);
 				i: j;
-			}, {
-			if({ b == 35 && i + 1 < len && isHexDigit(b: lineStr:byteAt(index: i + 1) & 255) }, {
+			}, { if({ b == 35 && i + 1 < len && isHexDigit(b: lineStr:byteAt(index: i + 1) & 255) }, {
 				local Int is j: i + 1;
 				while({ j < len && isHexDigit(b: lineStr:byteAt(index: j) & 255) }, {
 					j: j + 1;
 				});
 				curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: lineStr:substring(start: i, end: j), color: theme:synNumber, fpx: fpx, bold: false, italic: false);
 				i: j;
-			}, {
-			if({ isDigit(b: b) }, {
+			}, { if({ isDigit(b: b) }, {
 				local Int is j: i + 1;
 				while({ j < len && (isDigit(b: lineStr:byteAt(index: j) & 255) || (lineStr:byteAt(index: j) & 255) == 46) }, {
 					j: j + 1;
@@ -113,8 +109,7 @@ Class of Highlighter is HighlighterCss{
 				});
 				curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: lineStr:substring(start: i, end: j), color: theme:synNumber, fpx: fpx, bold: false, italic: false);
 				i: j;
-			}, {
-			if({ isCssIdentStart(b: b) }, {
+			}, { if({ isCssIdentStart(b: b) }, {
 				local Int is j: i + 1;
 				while({ j < len && isCssIdentChar(b: lineStr:byteAt(index: j) & 255) }, {
 					j: j + 1;
@@ -134,8 +129,7 @@ Class of Highlighter is HighlighterCss{
 					});
 				});
 				i: j;
-			}, {
-			if({ isCssPunct(b: b) }, {
+			}, { if({ isCssPunct(b: b) }, {
 				local Int is j: i + 1;
 				local Boolean is keepPunct: true;
 				while({ j < len && keepPunct }, {

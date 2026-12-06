@@ -242,12 +242,10 @@ Class is OpenTypeGpos{
 				if({ (c0 & 224) == 192 && idx + 1 < len }, {
 					cp: ((c0 & 31) << 6) | (text:byteAt(index: idx + 1) & 63);
 					step: 2;
-				}, {
-				if({ (c0 & 240) == 224 && idx + 2 < len }, {
+				}, { if({ (c0 & 240) == 224 && idx + 2 < len }, {
 					cp: ((c0 & 15) << 12) | ((text:byteAt(index: idx + 1) & 63) << 6) | (text:byteAt(index: idx + 2) & 63);
 					step: 3;
-				}, {
-				if({ (c0 & 248) == 240 && idx + 3 < len }, {
+				}, { if({ (c0 & 248) == 240 && idx + 3 < len }, {
 					cp: ((c0 & 7) << 18) | ((text:byteAt(index: idx + 1) & 63) << 12) | ((text:byteAt(index: idx + 2) & 63) << 6) | (text:byteAt(index: idx + 3) & 63);
 					step: 4;
 				}); }); });

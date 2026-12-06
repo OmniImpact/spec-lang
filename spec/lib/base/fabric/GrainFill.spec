@@ -363,8 +363,7 @@ Class of FillStyle, FillStyleBase is GrainFill{
 								rr: rr + (255.0 - rr) * amt;
 								gg: gg + (255.0 - gg) * amt;
 								bb: bb + (255.0 - bb) * amt;
-							}, {
-							if({ effBri < 0.0 }, {
+							}, { if({ effBri < 0.0 }, {
 								local Float is amt: if({ effBri < -1.0 }, { 1.0 }, { 0.0 - effBri });
 								local Float is keep: 1.0 - amt;
 								rr: rr * keep;

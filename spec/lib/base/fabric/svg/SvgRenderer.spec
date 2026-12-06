@@ -260,9 +260,7 @@ Class is SvgRenderer{
 							ni: ni + 2;
 						});
 						if({ cmd == 77 }, { cmd: 76; }, { cmd: 108; });
-					}, {
-					## L / l
-					if({ cmd == 76 || cmd == 108 }, {
+					}, { if({ cmd == 76 || cmd == 108 }, { # L / l
 						while({ ni + 1 < nCount }, {
 							local Float is nx: nums:get(index: ni);
 							local Float is ny: nums:get(index: ni + 1);
@@ -273,9 +271,7 @@ Class is SvgRenderer{
 							ys:add(item: curY);
 							ni: ni + 2;
 						});
-					}, {
-					## H / h
-					if({ cmd == 72 || cmd == 104 }, {
+					}, { if({ cmd == 72 || cmd == 104 }, { # H / h
 						while({ ni < nCount }, {
 							local Float is nx: nums:get(index: ni);
 							if({ cmd == 104 }, { nx: curX + nx; });
@@ -284,9 +280,7 @@ Class is SvgRenderer{
 							ys:add(item: curY);
 							ni: ni + 1;
 						});
-					}, {
-					## V / v
-					if({ cmd == 86 || cmd == 118 }, {
+					}, { if({ cmd == 86 || cmd == 118 }, { # V / v
 						while({ ni < nCount }, {
 							local Float is ny: nums:get(index: ni);
 							if({ cmd == 118 }, { ny: curY + ny; });
@@ -295,9 +289,7 @@ Class is SvgRenderer{
 							ys:add(item: curY);
 							ni: ni + 1;
 						});
-					}, {
-					## Q / q (quadratic bezier flattened to 6 segments)
-					if({ cmd == 81 || cmd == 113 }, {
+					}, { if({ cmd == 81 || cmd == 113 }, { # Q / q (quadratic bezier flattened to 6 segments)
 						while({ ni + 3 < nCount }, {
 							local Float is cx1: nums:get(index: ni);
 							local Float is cy1: nums:get(index: ni + 1);
@@ -318,9 +310,7 @@ Class is SvgRenderer{
 							curY: ey;
 							ni: ni + 4;
 						});
-					}, {
-					## C / c (cubic bezier flattened to 8 segments)
-					if({ cmd == 67 || cmd == 99 }, {
+					}, { if({ cmd == 67 || cmd == 99 }, { # C / c (cubic bezier flattened to 8 segments)
 						while({ ni + 5 < nCount }, {
 							local Float is c1x: nums:get(index: ni);
 							local Float is c1y: nums:get(index: ni + 1);
@@ -363,8 +353,7 @@ Class is SvgRenderer{
 		local String is t: node:tag:toLower();
 		if({ t == 'path' }, {
 			parsePathData(d: node:attr(name: 'd', default: ''), node: node, shapes: shapes);
-		}, {
-		if({ t == 'line' }, {
+		}, { if({ t == 'line' }, {
 			local Float is x1: parseFloatStr(s: node:attr(name: 'x1', default: '0'));
 			local Float is y1: parseFloatStr(s: node:attr(name: 'y1', default: '0'));
 			local Float is x2: parseFloatStr(s: node:attr(name: 'x2', default: '0'));
@@ -372,8 +361,7 @@ Class is SvgRenderer{
 			local SvgShape is sh: SvgShape(xs: Array([x1, x2]), ys: Array([y1, y2]), closed: false);
 			appendStyleFromNode(node: node, shape: sh);
 			shapes:add(item: sh);
-		}, {
-		if({ t == 'rect' }, {
+		}, { if({ t == 'rect' }, {
 			local Float is rx: parseFloatStr(s: node:attr(name: 'x', default: '0'));
 			local Float is ry: parseFloatStr(s: node:attr(name: 'y', default: '0'));
 			local Float is rw: parseFloatStr(s: node:attr(name: 'width', default: '0'));
@@ -387,8 +375,7 @@ Class is SvgRenderer{
 				appendStyleFromNode(node: node, shape: sh);
 				shapes:add(item: sh);
 			});
-		}, {
-		if({ t == 'polyline' || t == 'polygon' }, {
+		}, { if({ t == 'polyline' || t == 'polygon' }, {
 			local Array of Float is nums: parseNumberList(text: node:attr(name: 'points', default: ''));
 			local Array of Float is pxs: Array();
 			local Array of Float is pys: Array();
@@ -403,8 +390,7 @@ Class is SvgRenderer{
 				appendStyleFromNode(node: node, shape: sh);
 				shapes:add(item: sh);
 			});
-		}, {
-		if({ t == 'circle' }, {
+		}, { if({ t == 'circle' }, {
 			local Float is cx: parseFloatStr(s: node:attr(name: 'cx', default: '0'));
 			local Float is cy: parseFloatStr(s: node:attr(name: 'cy', default: '0'));
 			local Float is r: parseFloatStr(s: node:attr(name: 'r', default: '0'));

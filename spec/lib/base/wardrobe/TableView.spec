@@ -407,10 +407,10 @@ Class of Node is TableView{
 				i: i + 1;
 			});
 			:bodyNode:rowTintKinds: Array();
-		:bodyNode:rowTextTintKinds: Array();
-		:bodyNode:cellTextTintKinds: Array();
-		:bodyNode:rowMuted: Array();
-		:syncBody();
+			:bodyNode:rowTextTintKinds: Array();
+			:bodyNode:cellTextTintKinds: Array();
+			:bodyNode:rowMuted: Array();
+			:syncBody();
 			:bodyNode:layoutDirty: true;
 			:layoutDirty: true;
 		});

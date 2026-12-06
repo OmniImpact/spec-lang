@@ -62,8 +62,7 @@ Class of Highlighter is HighlighterJson{
 					curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: lineStr:substring(start: i, end: j), color: theme:synString, fpx: fpx, bold: false, italic: true);
 				});
 				i: j;
-			}, {
-			if({ isDigit(b: b) || (b == 45 && i + 1 < len && isDigit(b: lineStr:byteAt(index: i + 1) & 255)) }, {
+			}, { if({ isDigit(b: b) || (b == 45 && i + 1 < len && isDigit(b: lineStr:byteAt(index: i + 1) & 255)) }, {
 				local Int is j: i + 1;
 				local Boolean is stopNum: false;
 				while({ j < len && !stopNum }, {
@@ -76,8 +75,7 @@ Class of Highlighter is HighlighterJson{
 				});
 				curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: lineStr:substring(start: i, end: j), color: theme:synNumber, fpx: fpx, bold: false, italic: false);
 				i: j;
-			}, {
-			if({ isAlpha(b: b) }, {
+			}, { if({ isAlpha(b: b) }, {
 				local Int is j: i + 1;
 				while({ j < len && isIdentChar(b: lineStr:byteAt(index: j) & 255) }, {
 					j: j + 1;
@@ -89,8 +87,7 @@ Class of Highlighter is HighlighterJson{
 					curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: word, color: theme:textPrimary, fpx: fpx, bold: false, italic: false);
 				});
 				i: j;
-			}, {
-			if({ b == 123 || b == 125 || b == 91 || b == 93 || b == 58 || b == 44 }, {
+			}, { if({ b == 123 || b == 125 || b == 91 || b == 93 || b == 58 || b == 44 }, {
 				curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: lineStr:substring(start: i, end: i + 1), color: theme:synPunct, fpx: fpx, bold: false, italic: false);
 				i: i + 1;
 			}, {

@@ -427,8 +427,7 @@ Class is DrawContext{
 				local Int is srcA: (col >> 24) & 255;
 				if({ srcA >= 255 }, {
 					Mem:storeI32(ptr: pixelsPtr, byteOffset: dstRowOff + px * 4, val: col);
-				}, {
-				if({ srcA > 0 }, {
+				}, { if({ srcA > 0 }, {
 					local Int is dstOff: dstRowOff + px * 4;
 					local Int is dst: Mem:loadI32(ptr: pixelsPtr, byteOffset: dstOff);
 					local Int is invA: 255 - srcA;
@@ -576,8 +575,7 @@ Class is DrawContext{
 			mr: mr + (((255 - mr) as Float) * amt + 0.5) as Int;
 			mg: mg + (((255 - mg) as Float) * amt + 0.5) as Int;
 			mb: mb + (((255 - mb) as Float) * amt + 0.5) as Int;
-		}, {
-		if({ bri < 0.0 }, {
+		}, { if({ bri < 0.0 }, {
 			local Float is amt: if({ bri < -1.0 }, { 1.0 }, { 0.0 - bri });
 			local Float is keep: 1.0 - amt;
 			mr: ((mr as Float) * keep + 0.5) as Int;

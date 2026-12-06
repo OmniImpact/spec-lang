@@ -110,93 +110,93 @@ Class of LintRule is UnusedUsingRule{
 					scanLine++;
 				});
 				if({ targetLine >= 1 }, {
-				local String is mline: maskedLines:get(index: targetLine - 1);
-				local String is rawLine: srcLines:get(index: targetLine - 1);
-				# Check if this is a grouped import list `[A, B, ...]` on this line
-				local Int is firstOpen: mline:indexOf(search: '[', default: -1);
-				local Int is innerOpen: -1;
-				if({ firstOpen >= 0 }, {
-					local Int is relOpen: mline:substring(start: firstOpen + 1, end: mline:length()):indexOf(search: '[', default: -1);
-					if({ relOpen >= 0 }, { innerOpen: firstOpen + 1 + relOpen; });
-				});
-				local Int is innerClose: -1;
-				if({ innerOpen >= 0 }, {
-					local Int is relClose: mline:substring(start: innerOpen + 1, end: mline:length()):indexOf(search: ']', default: -1);
-					if({ relClose >= 0 }, { innerClose: innerOpen + 1 + relClose; });
-				});
-				local Boolean is handledGrouped: false;
-				if({ innerOpen >= 0 && innerClose > innerOpen }, {
-					local Int is symIdx: findIdentIn(line: mline, name: sym, startAt: innerOpen + 1);
-					if({ symIdx > innerOpen && symIdx < innerClose }, {
-						local Int is afterIdx: symIdx + sym:length();
-						local String is afterSlice: mline:substring(start: afterIdx, end: innerClose);
-						local String is beforeSlice: mline:substring(start: innerOpen + 1, end: symIdx);
-						local Int is commaAfter: afterSlice:indexOf(search: ',', default: -1);
-						if({ commaAfter >= 0 }, {
-							# Remove `sym, ` (keep following item)
-							local Int is delEnd: afterIdx + commaAfter + 1;
-							while({ delEnd < innerClose && rawLine:charAt(index: delEnd, default: '') == ' ' }, {
-								delEnd++;
-							});
-							fixes:push(item: LintFix(
-								ruleId: :id(),
-								title: "Remove unused grouped import '{{sym}}'",
-								safe: true,
-								edits: [TextEdit(startLine: targetLine, startCol: symIdx, endLine: targetLine, endCol: delEnd, newText: '')]
-							));
-							handledGrouped: true;
-						}, {
-							local Int is lastCommaBefore: -1;
-							local Int is bi: beforeSlice:length() - 1;
-							while({ bi >= 0 && lastCommaBefore < 0 }, {
-								if({ beforeSlice:charAt(index: bi, default: '') == ',' }, {
-									lastCommaBefore: bi;
+					local String is mline: maskedLines:get(index: targetLine - 1);
+					local String is rawLine: srcLines:get(index: targetLine - 1);
+					# Check if this is a grouped import list `[A, B, ...]` on this line
+					local Int is firstOpen: mline:indexOf(search: '[', default: -1);
+					local Int is innerOpen: -1;
+					if({ firstOpen >= 0 }, {
+						local Int is relOpen: mline:substring(start: firstOpen + 1, end: mline:length()):indexOf(search: '[', default: -1);
+						if({ relOpen >= 0 }, { innerOpen: firstOpen + 1 + relOpen; });
+					});
+					local Int is innerClose: -1;
+					if({ innerOpen >= 0 }, {
+						local Int is relClose: mline:substring(start: innerOpen + 1, end: mline:length()):indexOf(search: ']', default: -1);
+						if({ relClose >= 0 }, { innerClose: innerOpen + 1 + relClose; });
+					});
+					local Boolean is handledGrouped: false;
+					if({ innerOpen >= 0 && innerClose > innerOpen }, {
+						local Int is symIdx: findIdentIn(line: mline, name: sym, startAt: innerOpen + 1);
+						if({ symIdx > innerOpen && symIdx < innerClose }, {
+							local Int is afterIdx: symIdx + sym:length();
+							local String is afterSlice: mline:substring(start: afterIdx, end: innerClose);
+							local String is beforeSlice: mline:substring(start: innerOpen + 1, end: symIdx);
+							local Int is commaAfter: afterSlice:indexOf(search: ',', default: -1);
+							if({ commaAfter >= 0 }, {
+								# Remove `sym, ` (keep following item)
+								local Int is delEnd: afterIdx + commaAfter + 1;
+								while({ delEnd < innerClose && rawLine:charAt(index: delEnd, default: '') == ' ' }, {
+									delEnd++;
 								});
-								bi--;
-							});
-							if({ lastCommaBefore >= 0 }, {
-								# Remove `, sym` (last item in group)
-								local Int is delStart: innerOpen + 1 + lastCommaBefore;
 								fixes:push(item: LintFix(
 									ruleId: :id(),
 									title: "Remove unused grouped import '{{sym}}'",
 									safe: true,
-									edits: [TextEdit(startLine: targetLine, startCol: delStart, endLine: targetLine, endCol: afterIdx, newText: '')]
+									edits: [TextEdit(startLine: targetLine, startCol: symIdx, endLine: targetLine, endCol: delEnd, newText: '')]
 								));
 								handledGrouped: true;
+							}, {
+								local Int is lastCommaBefore: -1;
+								local Int is bi: beforeSlice:length() - 1;
+								while({ bi >= 0 && lastCommaBefore < 0 }, {
+									if({ beforeSlice:charAt(index: bi, default: '') == ',' }, {
+										lastCommaBefore: bi;
+									});
+									bi--;
+								});
+								if({ lastCommaBefore >= 0 }, {
+									# Remove `, sym` (last item in group)
+									local Int is delStart: innerOpen + 1 + lastCommaBefore;
+									fixes:push(item: LintFix(
+										ruleId: :id(),
+										title: "Remove unused grouped import '{{sym}}'",
+										safe: true,
+										edits: [TextEdit(startLine: targetLine, startCol: delStart, endLine: targetLine, endCol: afterIdx, newText: '')]
+									));
+									handledGrouped: true;
+								});
 							});
 						});
 					});
-				});
 
-				# Standalone import line: delete whole line (and trailing comma on previous line if last item)
-				local String is lineKey: targetLine as String;
-				if({ !handledGrouped && !deletedLines:has(key: lineKey) && targetLine < srcLines:length() }, {
-					deletedLines:set(key: lineKey, value: '1');
-					local [TextEdit] is edits: [
-						TextEdit(startLine: targetLine, startCol: 0, endLine: targetLine + 1, endCol: 0, newText: '')
-					];
-					local String is trimmedRaw: rawLine:trim();
-					if({ !trimmedRaw:endsWith(suffix: ',') && targetLine >= 2 }, {
-						local String is prevRaw: srcLines:get(index: targetLine - 2);
-						local Int is prevLen: prevRaw:length();
-						if({ prevRaw:trim():endsWith(suffix: ',') }, {
-							local Int is ci: prevLen - 1;
-							while({ ci >= 0 && prevRaw:charAt(index: ci, default: '') != ',' }, {
-								ci--;
-							});
-							if({ ci >= 0 }, {
-								edits:push(item: TextEdit(startLine: targetLine - 1, startCol: ci, endLine: targetLine - 1, endCol: ci + 1, newText: ''));
+					# Standalone import line: delete whole line (and trailing comma on previous line if last item)
+					local String is lineKey: targetLine as String;
+					if({ !handledGrouped && !deletedLines:has(key: lineKey) && targetLine < srcLines:length() }, {
+						deletedLines:set(key: lineKey, value: '1');
+						local [TextEdit] is edits: [
+							TextEdit(startLine: targetLine, startCol: 0, endLine: targetLine + 1, endCol: 0, newText: '')
+						];
+						local String is trimmedRaw: rawLine:trim();
+						if({ !trimmedRaw:endsWith(suffix: ',') && targetLine >= 2 }, {
+							local String is prevRaw: srcLines:get(index: targetLine - 2);
+							local Int is prevLen: prevRaw:length();
+							if({ prevRaw:trim():endsWith(suffix: ',') }, {
+								local Int is ci: prevLen - 1;
+								while({ ci >= 0 && prevRaw:charAt(index: ci, default: '') != ',' }, {
+									ci--;
+								});
+								if({ ci >= 0 }, {
+									edits:push(item: TextEdit(startLine: targetLine - 1, startCol: ci, endLine: targetLine - 1, endCol: ci + 1, newText: ''));
+								});
 							});
 						});
+						fixes:push(item: LintFix(
+							ruleId: :id(),
+							title: "Remove unused import '{{sym}}'",
+							safe: true,
+							edits: edits
+						));
 					});
-					fixes:push(item: LintFix(
-						ruleId: :id(),
-						title: "Remove unused import '{{sym}}'",
-						safe: true,
-						edits: edits
-					));
-				});
 				});
 			});
 			ii++;

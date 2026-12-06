@@ -114,8 +114,7 @@ Class of FillStyle, FillStyleBase is LinearFill{
 			local Float is dist: absP / halfSpan;
 			if({ b <= 0.001 }, {
 				t: if({ dist <= 0.01 }, { 1.0 }, { 0.0 });
-			}, {
-			if({ b >= 0.999 }, {
+			}, { if({ b >= 0.999 }, {
 				t: 1.0;
 			}, {
 				local Float is lo: if({ b > 0.5 }, { (b - 0.5) * 2.0 }, { 0.0 });
@@ -127,16 +126,13 @@ Class of FillStyle, FillStyleBase is LinearFill{
 			local Float is pos: 0.5 + proj / (2.0 * halfSpan);
 			if({ b <= 0.001 }, {
 				t: if({ pos >= 0.5 }, { 1.0 }, { 0.0 });
-			}, {
-			if({ b >= 0.999 }, {
+			}, { if({ b >= 0.999 }, {
 				t: 0.5;
-			}, {
-			if({ b > 0.5 }, {
+			}, { if({ b > 0.5 }, {
 				local Float is edge: 1.0 - b;
 				if({ pos <= edge }, {
 					t: Color:clamp01(v: pos / edge) * 0.5;
-				}, {
-				if({ pos >= b }, {
+				}, { if({ pos >= b }, {
 					t: 0.5 + Color:clamp01(v: (pos - b) / edge) * 0.5;
 				}, {
 					t: 0.5;
@@ -271,8 +267,7 @@ Class of FillStyle, FillStyleBase is LinearFill{
 							local Float is dist: absP / linHalfSpan;
 							if({ b <= 0.001 }, {
 								t: if({ dist <= 0.01 }, { 1.0 }, { 0.0 });
-							}, {
-							if({ b >= 0.999 }, {
+							}, { if({ b >= 0.999 }, {
 								t: 1.0;
 							}, {
 								t: 1.0 - Color:clamp01(v: (dist - lo) / spanR);
@@ -281,15 +276,12 @@ Class of FillStyle, FillStyleBase is LinearFill{
 							local Float is pos: 0.5 + proj / (2.0 * linHalfSpan);
 							if({ b <= 0.001 }, {
 								t: if({ pos >= 0.5 }, { 1.0 }, { 0.0 });
-							}, {
-							if({ b >= 0.999 }, {
+							}, { if({ b >= 0.999 }, {
 								t: 0.5;
-							}, {
-							if({ b > 0.5 }, {
+							}, { if({ b > 0.5 }, {
 								if({ pos <= linEdge }, {
 									t: Color:clamp01(v: pos / linEdge) * 0.5;
-								}, {
-								if({ pos >= b }, {
+								}, { if({ pos >= b }, {
 									t: 0.5 + Color:clamp01(v: (pos - b) / linEdge) * 0.5;
 								}, {
 									t: 0.5;

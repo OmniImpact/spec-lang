@@ -284,8 +284,7 @@ Class is Theme{
 		borderStyle: style;
 		if({ style == 'none' }, {
 			borderThicknessPt: 0.0;
-		}, {
-		if({ style == 'bold' }, {
+		}, { if({ style == 'bold' }, {
 			borderThicknessPt: Theme:DEFAULT_BORDER_THICKNESS_PT * 2.0;
 		}, {
 			borderThicknessPt: Theme:DEFAULT_BORDER_THICKNESS_PT;
@@ -304,8 +303,7 @@ Class is Theme{
 		panelBorderStyle: style;
 		if({ style == StrokeStyle:NONE }, {
 			panelBorderThicknessPt: 0.0;
-		}, {
-		if({ panelBorderThicknessPt <= 0.0 }, {
+		}, { if({ panelBorderThicknessPt <= 0.0 }, {
 			panelBorderThicknessPt: Theme:DEFAULT_BORDER_THICKNESS_PT;
 		}); });
 	}
@@ -364,8 +362,7 @@ Class is Theme{
 		dividerStyle: style;
 		if({ style == StrokeStyle:NONE }, {
 			dividerThicknessPt: 0.0;
-		}, {
-		if({ dividerThicknessPt <= 0.0 }, {
+		}, { if({ dividerThicknessPt <= 0.0 }, {
 			dividerThicknessPt: Theme:DEFAULT_DIVIDER_THICKNESS_PT;
 		}); });
 	}
@@ -382,8 +379,7 @@ Class is Theme{
 		buttonBorderStyle: style;
 		if({ style == StrokeStyle:NONE }, {
 			buttonBorderThicknessPt: 0.0;
-		}, {
-		if({ buttonBorderThicknessPt <= 0.0 }, {
+		}, { if({ buttonBorderThicknessPt <= 0.0 }, {
 			buttonBorderThicknessPt: Theme:DEFAULT_BORDER_THICKNESS_PT;
 		}); });
 	}
@@ -1083,8 +1079,7 @@ Class is Theme{
 		local Float is baseBorder: Theme:DEFAULT_BORDER_THICKNESS_PT;
 		if({ borderStyle == 'none' }, {
 			borderThicknessPt: 0.0;
-		}, {
-		if({ borderStyle == 'bold' }, {
+		}, { if({ borderStyle == 'bold' }, {
 			borderThicknessPt: baseBorder * 2.0;
 		}, {
 			borderThicknessPt: baseBorder;

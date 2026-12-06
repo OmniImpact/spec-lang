@@ -58,8 +58,7 @@ Class of Highlighter is HighlighterSql{
 				});
 				curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: lineStr:substring(start: i, end: j), color: theme:synComment, fpx: fpx, bold: false, italic: true);
 				i: j;
-			}, {
-			if({ b == 39 || b == 34 || b == 96 }, {
+			}, { if({ b == 39 || b == 34 || b == 96 }, {
 				local Int is q: b;
 				local Int is j: i + 1;
 				local Boolean is closedStr: false;
@@ -78,16 +77,14 @@ Class of Highlighter is HighlighterSql{
 				});
 				curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: lineStr:substring(start: i, end: j), color: theme:synString, fpx: fpx, bold: false, italic: true);
 				i: j;
-			}, {
-			if({ isDigit(b: b) }, {
+			}, { if({ isDigit(b: b) }, {
 				local Int is j: i + 1;
 				while({ j < len && (isIdentChar(b: lineStr:byteAt(index: j) & 255) || (lineStr:byteAt(index: j) & 255) == 46) }, {
 					j: j + 1;
 				});
 				curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: lineStr:substring(start: i, end: j), color: theme:synNumber, fpx: fpx, bold: false, italic: false);
 				i: j;
-			}, {
-			if({ isAlpha(b: b) }, {
+			}, { if({ isAlpha(b: b) }, {
 				local Int is j: i + 1;
 				while({ j < len && isIdentChar(b: lineStr:byteAt(index: j) & 255) }, {
 					j: j + 1;
@@ -99,8 +96,7 @@ Class of Highlighter is HighlighterSql{
 					curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: word, color: theme:textPrimary, fpx: fpx, bold: false, italic: false);
 				});
 				i: j;
-			}, {
-			if({ isSqlPunct(b: b) }, {
+			}, { if({ isSqlPunct(b: b) }, {
 				local Int is j: i + 1;
 				local Boolean is keepPunct: true;
 				while({ j < len && keepPunct }, {

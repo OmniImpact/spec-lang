@@ -147,8 +147,7 @@ Class of FillStyle, FillStyleBase is PerlinFill{
 		local Float is t: 0.0;
 		if({ b <= 0.001 }, {
 			t: if({ dist <= 0.02 }, { 1.0 }, { 0.0 });
-		}, {
-		if({ b >= 0.999 }, {
+		}, { if({ b >= 0.999 }, {
 			t: 1.0;
 		}, {
 			local Float is lo: if({ b > 0.5 }, { (b - 0.5) * 2.0 }, { 0.0 });

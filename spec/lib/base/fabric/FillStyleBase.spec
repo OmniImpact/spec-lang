@@ -25,8 +25,7 @@ Class is FillStyleBase{
 		if({ effBri > 0.0 }, {
 			local Float is amt: if({ effBri > 1.0 }, { 1.0 }, { effBri });
 			out: out:lighten(amount: amt);
-		}, {
-		if({ effBri < 0.0 }, {
+		}, { if({ effBri < 0.0 }, {
 			local Float is amt: if({ effBri < -1.0 }, { 1.0 }, { 0.0 - effBri });
 			out: out:darken(amount: amt);
 		}); });
@@ -102,8 +101,7 @@ Class is FillStyleBase{
 			mr: mr + (((255 - mr) as Float) * amt + 0.5) as Int;
 			mg: mg + (((255 - mg) as Float) * amt + 0.5) as Int;
 			mb: mb + (((255 - mb) as Float) * amt + 0.5) as Int;
-		}, {
-		if({ bri < 0.0 }, {
+		}, { if({ bri < 0.0 }, {
 			local Float is amt: if({ bri < -1.0 }, { 1.0 }, { 0.0 - bri });
 			local Float is keep: 1.0 - amt;
 			mr: ((mr as Float) * keep + 0.5) as Int;

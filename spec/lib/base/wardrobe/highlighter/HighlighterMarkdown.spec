@@ -66,22 +66,19 @@ Class of Highlighter is HighlighterMarkdown{
 				if({ j < len }, { j: j + 1; });
 				curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: lineStr:substring(start: i, end: j), color: theme:synString, fpx: fpx, bold: false, italic: false);
 				i: j;
-			}, {
-			if({ (b == 42 || b == 95) && i + 1 < len && (lineStr:byteAt(index: i + 1) & 255) == b }, {
+			}, { if({ (b == 42 || b == 95) && i + 1 < len && (lineStr:byteAt(index: i + 1) & 255) == b }, {
 				local Int is j: i + 2;
 				while({ j + 1 < len && !((lineStr:byteAt(index: j) & 255) == b && (lineStr:byteAt(index: j + 1) & 255) == b) }, { j: j + 1; });
 				if({ j + 1 < len }, { j: j + 2; }, { j: len; });
 				curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: lineStr:substring(start: i, end: j), color: theme:synKeyword, fpx: fpx, bold: true, italic: false);
 				i: j;
-			}, {
-			if({ b == 42 || b == 95 }, {
+			}, { if({ b == 42 || b == 95 }, {
 				local Int is j: i + 1;
 				while({ j < len && (lineStr:byteAt(index: j) & 255) != b }, { j: j + 1; });
 				if({ j < len }, { j: j + 1; });
 				curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: lineStr:substring(start: i, end: j), color: theme:synComment, fpx: fpx, bold: false, italic: true);
 				i: j;
-			}, {
-			if({ b == 91 || b == 93 || b == 40 || b == 41 }, {
+			}, { if({ b == 91 || b == 93 || b == 40 || b == 41 }, {
 				curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: lineStr:substring(start: i, end: i + 1), color: theme:synPunct, fpx: fpx, bold: false, italic: false);
 				i: i + 1;
 			}, {
