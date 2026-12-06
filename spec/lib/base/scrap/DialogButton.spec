@@ -8,17 +8,4 @@ Class is DialogButton{
 	String is description: '';
 	Boolean is primary: false;
 	Function is onClick: local Function(){};
-
-	## Initializes a new [DialogButton] instance with [title], [description], [primary], [onClick].
-	replace Function is init(
-		String is title: 'OK',
-		String is description: '',
-		Boolean is primary: false,
-		Function is onClick: local Function(){}
-	){
-		:title: title;
-		:description: description;
-		:primary: primary;
-		:onClick: onClick;
-	}
 }

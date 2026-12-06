@@ -46,12 +46,6 @@ Class is CleoSlot{
 	CleoImage is image: CleoImage:init(pixelWidth: 0, pixelHeight: 0);
 	Array of String is asciiLines: Array();
 
-	## Initializes a new [CleoSlot] instance with [id], [kind].
-	replace Function is init(Int is id, Int is kind){
-		:id: id;
-		:kind: kind;
-	}
-
 	## Computes/returns shape on glyph (`String`) from [sh].
 	Function of String is shapeOnGlyph(ThrobberShape is sh){
 		return match(on: sh, when: [

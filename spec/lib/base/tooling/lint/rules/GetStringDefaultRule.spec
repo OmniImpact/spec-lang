@@ -1,5 +1,5 @@
 #! Package base:tooling:lint:rules
-#! Advises on getString method calls with explicit default parameter.
+#! Flags `getString(..., default: '')` calls where the explicit empty string default is redundant.
 
 Class of LintRule is GetStringDefaultRule{
 	replace [String] is namespace: ['base', 'tooling', 'lint', 'rules'];
@@ -13,7 +13,7 @@ Class of LintRule is GetStringDefaultRule{
 	}
 
 	replace Function of String is description(){
-		return 'Advises on method call getString providing optional parameter default.';
+		return "Flags redundant empty default '' on 'getString' calls.";
 	}
 
 	replace Function of Boolean is isWarning(){
@@ -24,16 +24,21 @@ Class of LintRule is GetStringDefaultRule{
 		match(on: expr, when: [
 			Expression:Call: local Function(CallData is cd){
 				if({ cd:name == 'getString' }, {
-					local Boolean is hasDefault: false;
+					local Boolean is hasEmptyDefault: false;
 					local Int is ai: 0;
-					while({ !hasDefault && ai < cd:args:length() }, {
-						if({ cd:args:get(index: ai):name == 'default' }, {
-							hasDefault: true;
+					while({ !hasEmptyDefault && ai < cd:args:length() }, {
+						local NamedArg is arg: cd:args:get(index: ai);
+						if({ arg:name == 'default' }, {
+							match(on: arg:value, when: [
+								Expression:StringLit: local Function(String is v){
+									if({ v == '' }, { hasEmptyDefault: true; });
+								}
+							], default: {});
 						});
 						ai++;
 					});
-					if({ hasDefault }, {
-						issues:push(item: LintIssue(line: 0, isWarning: false, message: 'Method call \'getString\' provides optional parameter \'default\'.'));
+					if({ hasEmptyDefault }, {
+						issues:push(item: LintIssue(line: expr:line, isWarning: false, message: "Redundant empty default '' on 'getString' call; omit 'default:' since '' is the default."));
 					});
 				});
 			}

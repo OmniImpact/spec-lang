@@ -15,23 +15,6 @@ Class is ThemeTints{
 	FillStyle is hint: SolidFill(colorA: Color(r: 210, g: 194, b: 228)) as FillStyle;
 	FillStyle is passive: SolidFill(colorA: Color(r: 186, g: 208, b: 232)) as FillStyle;
 
-	## Initializes a new [ThemeTints] instance with [positive].
-	replace Function is init(
-		FillStyle is positive: SolidFill(colorA: Color(r: 186, g: 222, b: 194)) as FillStyle,
-		FillStyle is negative: SolidFill(colorA: Color(r: 230, g: 186, b: 186)) as FillStyle,
-		FillStyle is neutral: SolidFill(colorA: Color(r: 232, g: 222, b: 176)) as FillStyle,
-		FillStyle is alert: SolidFill(colorA: Color(r: 235, g: 204, b: 172)) as FillStyle,
-		FillStyle is hint: SolidFill(colorA: Color(r: 210, g: 194, b: 228)) as FillStyle,
-		FillStyle is passive: SolidFill(colorA: Color(r: 186, g: 208, b: 232)) as FillStyle
-	){
-		:positive: positive;
-		:negative: negative;
-		:neutral: neutral;
-		:alert: alert;
-		:hint: hint;
-		:passive: passive;
-	}
-
 	## Looks up a tint [FillStyle] by name (`'positive'`, `'negative'`, `'neutral'`, `'alert'`, `'hint'`, `'passive'`).
 	Function of FillStyle is byName(String is name){
 		if({ name == 'positive' }, { return positive; });

@@ -158,8 +158,8 @@ Class is FilePinnedLocations{
 		local Int is i: 0;
 		while({ i < arr:length() }, {
 			local Map of String to Any is obj: j:getObjectAt(arr: arr, index: i);
-			local String is pname: j:getString(obj: obj, key: 'name', default: '');
-			local String is ppath: j:getString(obj: obj, key: 'path', default: '');
+			local String is pname: j:getString(obj: obj, key: 'name');
+			local String is ppath: j:getString(obj: obj, key: 'path');
 			if({ pname != '' && ppath != '' && Dir():isDir(path: ppath) }, {
 				add(name: pname, path: ppath);
 			});

@@ -20,15 +20,6 @@ Class is SuitWindow{
 	Window is native: Window();
 	Int is evBufAddr: 0;
 
-	## Initializes a new [SuitWindow] instance with [title], [width], [height], [decorated], ....
-	replace Function is init(String is title: 'Suit', Int is width: 800, Int is height: 600, Boolean is decorated: true, Boolean is useVulkan: false){
-		:title: title;
-		:width: width;
-		:height: height;
-		:decorated: decorated;
-		:useVulkan: useVulkan;
-	}
-
 	## Opens the native window; returns `true` on success.
 	Function of Boolean is open(){
 		return native:open(title: title, width: width, height: height, decorated: decorated, useVulkan: useVulkan);

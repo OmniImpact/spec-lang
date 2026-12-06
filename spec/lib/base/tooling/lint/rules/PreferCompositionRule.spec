@@ -39,7 +39,7 @@ Class of LintRule is PreferCompositionRule{
 							match(on: items:get(index: 1), when: [
 								Expression:StringLit: local Function(String is v){ s1: v; }
 							], default: {});
-							if({ s0 == 'base' && (s1 == 'suit' || s1 == 'scrap' || s1 == 'stitch' || s1 == 'wardrobe') }, {
+							if({ s0 == 'base' && (s1 == 'suit' || s1 == 'scrap' || s1 == 'stitch' || s1 == 'wardrobe' || s1 == 'data') }, {
 								res: true;
 							});
 						});

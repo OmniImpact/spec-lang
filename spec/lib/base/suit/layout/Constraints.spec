@@ -11,14 +11,6 @@ Class is Constraints{
 	Int is minH: 0;
 	Int is maxH: 0;
 
-	## Initializes a new [Constraints] instance with [minW], [maxW], [minH], [maxH].
-	replace Function is init(Int is minW: 0, Int is maxW: 0, Int is minH: 0, Int is maxH: 0){
-		:minW: minW;
-		:maxW: maxW;
-		:minH: minH;
-		:maxH: maxH;
-	}
-
 	## Performs equals ([other]), returning `true` on success.
 	Function of Boolean is equals(Constraints is other){
 		return minW == other:minW && maxW == other:maxW && minH == other:minH && maxH == other:maxH;

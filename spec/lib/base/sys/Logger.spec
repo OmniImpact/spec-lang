@@ -17,14 +17,6 @@ Class is Logger{
 	String is filePath: '';
 	Boolean is useStderr: true;
 
-	## Initializes a new [Logger] instance with [tag], [minLevel], [filePath], [useStderr].
-	replace Function is init(String is tag: 'app', Int is minLevel: 1, String is filePath: '', Boolean is useStderr: true){
-		:tag: tag;
-		:minLevel: minLevel;
-		:filePath: filePath;
-		:useStderr: useStderr;
-	}
-
 	## Computes/returns format line (`String`) from [level], [message].
 	Function of String is formatLine(Int is level, String is message){
 		local String is lvlName: 'INFO';

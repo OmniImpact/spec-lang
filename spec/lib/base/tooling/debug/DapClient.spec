@@ -15,7 +15,6 @@ Class is DapClient{
 	Json is json: Json();
 	Int is seq: 0;
 	Int is lastThreadId: 1;
-	String is lastError: '';
 	String is lastOutput: '';
 	Array of Map of String to Any is eventQueue: Array();
 
@@ -38,7 +37,6 @@ Class is DapClient{
 	## Starts the DAP adapter (defaulting to the host OS adapter) in [cwd].
 	Function of Boolean is start(String is gdbPath: '', String is cwd: ''){
 		seq: 0;
-		lastError: '';
 		lastOutput: '';
 		eventQueue: Array();
 		local String is cmd: if({ gdbPath != '' }, { gdbPath }, { defaultAdapterCommand() });
@@ -68,10 +66,10 @@ Class is DapClient{
 	}
 
 	local Function is recordEvent(Map of String to Any is msg){
-		local String is evName: json:getString(obj: msg, key: 'event', default: '');
+		local String is evName: json:getString(obj: msg, key: 'event');
 		if({ evName == 'output' }, {
 			local Map of String to Any is body: json:getObject(obj: msg, key: 'body');
-			local String is txt: json:getString(obj: body, key: 'output', default: '');
+			local String is txt: json:getString(obj: body, key: 'output');
 			if({ txt != '' }, { lastOutput: "{{lastOutput}}{{txt}}"; });
 		}, {
 			eventQueue:add(item: msg);
@@ -83,7 +81,6 @@ Class is DapClient{
 		local Int is reqSeq: nextSeq();
 		local String is payload: "{\"seq\":{{reqSeq}},\"type\":\"request\",\"command\":{{jsonEscape(s: command)}},\"arguments\":{{argsJson}}}";
 		if({ !transport:sendJson(body: payload) }, {
-			lastError: "Failed to write DAP request '{{command}}'";
 			return -1;
 		});
 		return reqSeq;
@@ -97,18 +94,14 @@ Class is DapClient{
 		forever(worker: {
 			local Map of String to Any is msg: transport:readMessage(timeoutMs: timeoutMs);
 			if({ msg:length() == 0 }, {
-				lastError: "Timed out waiting for DAP response to '{{command}}'";
 				return false;
 			});
-			local String is msgType: json:getString(obj: msg, key: 'type', default: '');
+			local String is msgType: json:getString(obj: msg, key: 'type');
 			if({ msgType == 'event' }, {
 				recordEvent(msg: msg);
 				return true;
 			});
 			if({ msgType == 'response' && json:getInt(obj: msg, key: 'request_seq', default: -1) == reqSeq }, {
-				if({ !json:getBool(obj: msg, key: 'success', default: false) }, {
-					lastError: json:getString(obj: msg, key: 'message', default: "DAP '{{command}}' failed");
-				});
 				response: msg;
 				return false;
 			});
@@ -162,7 +155,7 @@ Class is DapClient{
 	}
 
 	local Function of DapStopEvent is decodeStopOrExit(Map of String to Any is ev){
-		local String is evName: json:getString(obj: ev, key: 'event', default: '');
+		local String is evName: json:getString(obj: ev, key: 'event');
 		local Map of String to Any is body: json:getObject(obj: ev, key: 'body');
 		if({ evName == 'stopped' }, {
 			local Int is tid: json:getInt(obj: body, key: 'threadId', default: lastThreadId);
@@ -171,7 +164,7 @@ Class is DapClient{
 				stopped: true,
 				reason: json:getString(obj: body, key: 'reason', default: 'stopped'),
 				threadId: tid,
-				description: json:getString(obj: body, key: 'description', default: '')
+				description: json:getString(obj: body, key: 'description')
 			);
 		});
 		if({ evName == 'exited' }, {
@@ -202,9 +195,9 @@ Class is DapClient{
 		forever(worker: {
 			local Map of String to Any is msg: transport:readMessage(timeoutMs: timeoutMs);
 			if({ msg:length() == 0 }, { return false; });
-			local String is msgType: json:getString(obj: msg, key: 'type', default: '');
+			local String is msgType: json:getString(obj: msg, key: 'type');
 			if({ msgType == 'event' }, {
-				local String is evName: json:getString(obj: msg, key: 'event', default: '');
+				local String is evName: json:getString(obj: msg, key: 'event');
 				if({ evName == 'output' }, {
 					recordEvent(msg: msg);
 					return true;
@@ -258,7 +251,7 @@ Class is DapClient{
 		times(count: arr:length(), worker: local Function(Int is i){
 			local Map of String to Any is f: json:getObjectAt(arr: arr, index: i);
 			local Map of String to Any is src: json:getObject(obj: f, key: 'source');
-			local String is filePath: json:getString(obj: src, key: 'path', default: json:getString(obj: src, key: 'name', default: ''));
+			local String is filePath: json:getString(obj: src, key: 'path', default: json:getString(obj: src, key: 'name'));
 			frames:add(item: DapFrame(
 				id: json:getInt(obj: f, key: 'id', default: 0),
 				name: json:getString(obj: f, key: 'name', default: '<unknown>'),
@@ -276,7 +269,7 @@ Class is DapClient{
 		local Map of String to Any is resp: sendRequest(command: 'evaluate', argsJson: argsJson);
 		if({ !json:getBool(obj: resp, key: 'success', default: false) }, { return ''; });
 		local Map of String to Any is body: json:getObject(obj: resp, key: 'body');
-		return json:getString(obj: body, key: 'result', default: '');
+		return json:getString(obj: body, key: 'result');
 	}
 
 	local Function of String is formatSpecVariable(DapVariable is v, Int is frameId){
@@ -309,8 +302,8 @@ Class is DapClient{
 		local Array is scopes: json:getArray(obj: sBody, key: 'scopes');
 		times(count: scopes:length(), worker: local Function(Int is si){
 			local Map of String to Any is sc: json:getObjectAt(arr: scopes, index: si);
-			local String is scName: json:getString(obj: sc, key: 'name', default: '');
-			local String is hint: json:getString(obj: sc, key: 'presentationHint', default: '');
+			local String is scName: json:getString(obj: sc, key: 'name');
+			local String is hint: json:getString(obj: sc, key: 'presentationHint');
 			local Int is ref: json:getInt(obj: sc, key: 'variablesReference', default: 0);
 			if({ ref > 0 && hint != 'registers' && scName != 'Registers' }, {
 				local Map of String to Any is vResp: sendRequest(command: 'variables', argsJson: "{\"variablesReference\":{{ref}}}");
@@ -318,14 +311,14 @@ Class is DapClient{
 				local Array is vars: json:getArray(obj: vBody, key: 'variables');
 				times(count: vars:length(), worker: local Function(Int is vi){
 					local Map of String to Any is vm: json:getObjectAt(arr: vars, index: vi);
-					local String is vName: json:getString(obj: vm, key: 'name', default: '');
+					local String is vName: json:getString(obj: vm, key: 'name');
 					if({ !SpecValueFormatter:shared:isInternalSymbol(name: vName) }, {
-						local String is rawType: json:getString(obj: vm, key: 'type', default: '');
+						local String is rawType: json:getString(obj: vm, key: 'type');
 						local String is specKind: SpecValueFormatter:shared:specKindForType(typeName: rawType);
 						local DapVariable is dv: DapVariable(
 							name: vName,
 							typeName: if({ specKind != '' }, { specKind }, { rawType }),
-							value: json:getString(obj: vm, key: 'value', default: ''),
+							value: json:getString(obj: vm, key: 'value'),
 							variablesReference: if({ specKind != '' }, { 0 }, { json:getInt(obj: vm, key: 'variablesReference', default: 0) })
 						);
 						local DapVariable is rawForFmt: DapVariable(name: vName, typeName: rawType, value: dv:value);

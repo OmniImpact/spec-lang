@@ -81,9 +81,12 @@ Class of SpecUnitTest is TestSpeclint{
 	}
 
 	Function is testGetStringDefaultIsNotice(){
-		local [LintIssue] is issues: :lintSource(src: "Class is F{\n\tFunction of String is pick(Map of String to String is m){\n\t\treturn m:getString(key: 'k', default: 'x');\n\t}\n}\n");
+		local [LintIssue] is issues: :lintSource(src: "Class is F{\n\tFunction of String is pick(Map of String to String is m){\n\t\treturn m:getString(key: 'k', default: '');\n\t}\n}\n");
 		Assert:areEqualInt(0, :countKind(issues: issues, wantWarnings: true));
 		Assert:areEqualInt(1, :countKind(issues: issues, wantWarnings: false));
+
+		local [LintIssue] is ok: :lintSource(src: "Class is F{\n\tFunction of String is pick(Map of String to String is m){\n\t\treturn m:getString(key: 'k', default: 'x');\n\t}\n}\n");
+		Assert:areEqualInt(0, :countKind(issues: ok, wantWarnings: false));
 	}
 
 	Function is testRandomWithoutRangeIsNotice(){

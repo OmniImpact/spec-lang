@@ -20,13 +20,6 @@ Class is LintIssue{
 	## Human-friendly rule display name (populated by [Linter]).
 	String is ruleName: '';
 
-	## Initializes a lint issue.
-	replace Function is init(Int is line, Boolean is isWarning, String is message){
-		:line: line;
-		:isWarning: isWarning;
-		:message: message;
-	}
-
 	## Returns whether this issue is a warning.
 	##
 	## @return: `true` if warning, `false` if notice.

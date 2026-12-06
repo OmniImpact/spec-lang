@@ -23,11 +23,11 @@ Class is SpecLspServer{
 	Boolean is shutdownRequested: false;
 
 	local Function is handleInitialize(Any is reqId, Map of String to Any is params){
-		local String is rootUri: Json:getString(obj: params, key: 'rootUri', default: '');
+		local String is rootUri: Json:getString(obj: params, key: 'rootUri');
 		if({ rootUri != '' }, {
 			service:workspaceRoot: proto:uriToPath(uri: rootUri);
 		}, {
-			local String is rootPath: Json:getString(obj: params, key: 'rootPath', default: '');
+			local String is rootPath: Json:getString(obj: params, key: 'rootPath');
 			if({ rootPath != '' }, { service:workspaceRoot: rootPath; });
 		});
 
@@ -57,7 +57,7 @@ Class is SpecLspServer{
 
 	## Dispatches a single decoded JSON-RPC request/notification [req].
 	Function is handleRequest(Map of String to Any is req){
-		local String is method: Json:getString(obj: req, key: 'method', default: '');
+		local String is method: Json:getString(obj: req, key: 'method');
 		local Boolean is hasId: req:has(key: 'id');
 		local Any is reqId: if({ hasId }, { req['id'] }, { JsonNull() });
 		local Map of String to Any is params: Json:getObject(obj: req, key: 'params');
@@ -72,28 +72,28 @@ Class is SpecLspServer{
 			'exit': { Process:exit(status: if({ shutdownRequested }, { 0 }, { 1 })); },
 			'textDocument/didOpen': {
 				local Map of String to Any is td: Json:getObject(obj: params, key: 'textDocument');
-				local String is uri: Json:getString(obj: td, key: 'uri', default: '');
-				local String is text: Json:getString(obj: td, key: 'text', default: '');
+				local String is uri: Json:getString(obj: td, key: 'uri');
+				local String is text: Json:getString(obj: td, key: 'text');
 				proto:publishDiagnostics(uri: uri, diags: service:openDocument(uri: uri, text: text));
 			},
 			'textDocument/didChange': {
 				local Map of String to Any is td: Json:getObject(obj: params, key: 'textDocument');
-				local String is uri: Json:getString(obj: td, key: 'uri', default: '');
+				local String is uri: Json:getString(obj: td, key: 'uri');
 				local Array is changes: Json:getArray(obj: params, key: 'contentChanges');
 				if({ changes:length() > 0 }, {
 					local Map of String to Any is ch: Json:getObjectAt(arr: changes, index: changes:length() - 1);
-					local String is text: Json:getString(obj: ch, key: 'text', default: '');
+					local String is text: Json:getString(obj: ch, key: 'text');
 					proto:publishDiagnostics(uri: uri, diags: service:updateDocument(uri: uri, text: text));
 				});
 			},
 			'textDocument/didSave': {
 				local Map of String to Any is td: Json:getObject(obj: params, key: 'textDocument');
-				local String is uri: Json:getString(obj: td, key: 'uri', default: '');
+				local String is uri: Json:getString(obj: td, key: 'uri');
 				proto:publishDiagnostics(uri: uri, diags: service:saveDocument(uri: uri));
 			},
 			'textDocument/didClose': {
 				local Map of String to Any is td: Json:getObject(obj: params, key: 'textDocument');
-				local String is uri: Json:getString(obj: td, key: 'uri', default: '');
+				local String is uri: Json:getString(obj: td, key: 'uri');
 				service:closeDocument(uri: uri);
 				proto:publishDiagnostics(uri: uri, diags: Array());
 			},
@@ -101,7 +101,7 @@ Class is SpecLspServer{
 				local Map of String to Any is td: Json:getObject(obj: params, key: 'textDocument');
 				local Map of String to Any is pos: Json:getObject(obj: params, key: 'position');
 				local String is md: service:hoverAt(
-					uri: Json:getString(obj: td, key: 'uri', default: ''),
+					uri: Json:getString(obj: td, key: 'uri'),
 					line0: Json:getInt(obj: pos, key: 'line', default: 0),
 					char0: Json:getInt(obj: pos, key: 'character', default: 0)
 				);
@@ -120,7 +120,7 @@ Class is SpecLspServer{
 				local Map of String to Any is td: Json:getObject(obj: params, key: 'textDocument');
 				local Map of String to Any is pos: Json:getObject(obj: params, key: 'position');
 				local String is locJson: service:definitionJsonAt(
-					uri: Json:getString(obj: td, key: 'uri', default: ''),
+					uri: Json:getString(obj: td, key: 'uri'),
 					line0: Json:getInt(obj: pos, key: 'line', default: 0),
 					char0: Json:getInt(obj: pos, key: 'character', default: 0)
 				);
@@ -134,7 +134,7 @@ Class is SpecLspServer{
 				local Map of String to Any is td: Json:getObject(obj: params, key: 'textDocument');
 				local Map of String to Any is pos: Json:getObject(obj: params, key: 'position');
 				local Array of String is items: service:completionsAt(
-					uri: Json:getString(obj: td, key: 'uri', default: ''),
+					uri: Json:getString(obj: td, key: 'uri'),
 					line0: Json:getInt(obj: pos, key: 'line', default: 0),
 					char0: Json:getInt(obj: pos, key: 'character', default: 0)
 				);

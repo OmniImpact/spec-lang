@@ -74,14 +74,14 @@ Class is BuildManifest{
 		]);
 		name: Json:getString(obj: cfg, key: 'name', default: 'app');
 		version: Json:getString(obj: cfg, key: 'version', default: '0.1.0');
-		description: Json:getString(obj: cfg, key: 'description', default: '');
-		icon: Json:getString(obj: cfg, key: 'icon', default: '');
-		category: Json:getString(obj: cfg, key: 'category', default: '');
-		source: Json:getString(obj: cfg, key: 'source', default: Json:getString(obj: cfg, key: 'entry', default: ''));
+		description: Json:getString(obj: cfg, key: 'description');
+		icon: Json:getString(obj: cfg, key: 'icon');
+		category: Json:getString(obj: cfg, key: 'category');
+		source: Json:getString(obj: cfg, key: 'source', default: Json:getString(obj: cfg, key: 'entry'));
 		output: Json:getString(obj: cfg, key: 'output', default: "bin/{{name}}");
 		physicalPixelDimensions: Json:getBool(obj: cfg, key: 'physicalPixelDimensions', default: false);
-		compiler: Json:getString(obj: cfg, key: 'compiler', default: '');
-		linter: Json:getString(obj: cfg, key: 'linter', default: '');
+		compiler: Json:getString(obj: cfg, key: 'compiler');
+		linter: Json:getString(obj: cfg, key: 'linter');
 		bundled: Json:getArray(obj: cfg, key: 'bundled');
 
 		local Array is sdRaw: Json:getArray(obj: cfg, key: 'source_dirs');

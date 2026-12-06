@@ -56,7 +56,7 @@ Class is Http{
 		local Int is i: 0;
 		while({ i < hKeys:length() }, {
 			local String is k: hKeys:get(index: i, default: '');
-			local String is v: req:headers:getString(key: k, default: '');
+			local String is v: req:headers:getString(key: k);
 			local String is kl: k:toLower();
 			if({ kl == 'user-agent' }, { hasUa: true; });
 			if({ kl == 'accept' }, { hasAccept: true; });

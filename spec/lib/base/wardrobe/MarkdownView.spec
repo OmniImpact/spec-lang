@@ -470,7 +470,7 @@ Class of Node is MarkdownView{
 		if({ pendingHeadingIcon != '' }, {
 			local String is iconKey: pendingHeadingIcon;
 			pendingHeadingIcon: '';
-			local String is iconSvg: headingIcons:getString(key: iconKey, default: '');
+			local String is iconSvg: headingIcons:getString(key: iconKey);
 			if({ iconSvg != '' }, {
 				local Float is iconPt: 14.0 * scale;
 				headingNode: Row(

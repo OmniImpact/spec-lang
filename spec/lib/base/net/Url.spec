@@ -10,15 +10,6 @@ Class is Url{
 	String is path: '/';
 	String is query: '';
 
-	## Initializes a new [Url] instance with [scheme], [host], [port], [path], ....
-	replace Function is init(String is scheme: 'http', String is host: '', Int is port: 80, String is path: '/', String is query: ''){
-		:scheme: scheme;
-		:host: host;
-		:port: port;
-		:path: path;
-		:query: query;
-	}
-
 	## Parses an HTTP or HTTPS URL string into a [Url] instance.
 	held Function of Url is parse(String is raw){
 		return Url:init():parseRaw(raw: raw);

@@ -14,19 +14,4 @@ Class is SvgDoc{
 	Float is viewW: 24.0;
 	Float is viewH: 24.0;
 	Array of SvgShape is shapes: Array();
-
-	## Initializes a new [SvgDoc] instance with [viewX], [viewY], [viewW], [viewH], ....
-	replace Function is init(
-		Float is viewX: 0.0,
-		Float is viewY: 0.0,
-		Float is viewW: 24.0,
-		Float is viewH: 24.0,
-		Array of SvgShape is shapes: Array()
-	){
-		:viewX: viewX;
-		:viewY: viewY;
-		:viewW: viewW;
-		:viewH: viewH;
-		:shapes: shapes;
-	}
 }

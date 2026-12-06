@@ -257,7 +257,7 @@ Class of Mergeable is Map of K to V{
 	## @param default: Fallback string returned if key is absent.
 	## @return: Mapped value, or [default].
 	## @fallback: Returns [default] when [key] does not exist in the map.
-	Function of String is getString(K is key, String is default){
+	Function of String is getString(K is key, String is default: ''){
 		return :getRaw(keyBits: Mem:objToAddr(obj: key), def: default) as String;
 	}
 
@@ -267,7 +267,7 @@ Class of Mergeable is Map of K to V{
 	## @param default: Fallback integer returned if key is absent.
 	## @return: Mapped value, or [default].
 	Function of Int is getInt(K is key, Int is default){
-		local String is s: :getString(key: key, default: '');
+		local String is s: :getString(key: key);
 		if({ s:length() > 0 }, {
 			return s:parseInt(base: 10, default: default);
 		});
@@ -289,7 +289,7 @@ Class of Mergeable is Map of K to V{
 	## @param default: Fallback boolean returned if key is absent.
 	## @return: Mapped value, or [default].
 	Function of Boolean is getBool(K is key, Boolean is default){
-		local String is s: :getString(key: key, default: '');
+		local String is s: :getString(key: key);
 		return match(on: s, when: [
 			'true': { true },
 			'false': { false },

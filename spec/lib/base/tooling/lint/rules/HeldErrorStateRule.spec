@@ -34,7 +34,9 @@ Class of LintRule is HeldErrorStateRule{
 				# at the same call's boundary (the TlsClient setFail shape)
 				# never crosses calls, so nothing external can poll it.
 				local Boolean is privatePipe: m:hasModifier(kw: Keyword:LOCAL);
-				if({ !privatePipe && (n:endsWith(suffix: 'Error') || n:endsWith(suffix: 'Failed') || n:endsWith(suffix: 'Err')) }, {
+				local String is tName: m:memberType:name;
+				local Boolean is errType: tName == 'Boolean' || tName == 'String' || tName == 'Bool' || tName == 'Str';
+				if({ !privatePipe && errType && (n:endsWith(suffix: 'Error') || n:endsWith(suffix: 'Failed') || n:endsWith(suffix: 'Err')) }, {
 					issues:push(item: LintIssue(line: m:line, isWarning: false, message: 'Field \'' . classDef:name . ':' . n . '\' looks like facility-held error state; carry the failure as a SpecError over result/callback/unwind instead of a pollable field.'));
 				});
 			});

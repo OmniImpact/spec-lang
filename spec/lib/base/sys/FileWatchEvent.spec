@@ -13,19 +13,4 @@ Class is FileWatchEvent{
 	FileWatchBackend is backend: FileWatchBackend:FALLBACK;
 	FileInfo is info: FileInfo();
 	Int is timestampNs: 0;
-
-	## Initializes a new [FileWatchEvent] instance with [path], [kind], [backend], [info].
-	replace Function is init(
-		String is path: '',
-		FileChangeKind is kind: FileChangeKind:MODIFIED,
-		FileWatchBackend is backend: FileWatchBackend:FALLBACK,
-		FileInfo is info: FileInfo(),
-		Int is timestampNs: 0
-	){
-		:path: path;
-		:kind: kind;
-		:backend: backend;
-		:info: info;
-		:timestampNs: timestampNs;
-	}
 }

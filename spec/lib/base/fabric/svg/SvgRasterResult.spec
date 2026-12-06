@@ -10,13 +10,4 @@ Class is SvgRasterResult{
 
 	String is cacheKey: '';
 	SvgBitmap is bitmap: SvgBitmap();
-
-	## Initializes a new [SvgRasterResult] instance with [cacheKey], [bitmap].
-	replace Function is init(
-		String is cacheKey: '',
-		SvgBitmap is bitmap: SvgBitmap()
-	){
-		:cacheKey: cacheKey;
-		:bitmap: bitmap;
-	}
 }

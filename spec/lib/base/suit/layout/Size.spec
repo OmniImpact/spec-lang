@@ -6,10 +6,4 @@ Class is Size{
 
 	Int is width: 0;
 	Int is height: 0;
-
-	## Initializes a new [Size] instance with [width], [height].
-	replace Function is init(Int is width: 0, Int is height: 0){
-		:width: width;
-		:height: height;
-	}
 }

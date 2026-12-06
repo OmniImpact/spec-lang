@@ -6,7 +6,9 @@ Class of LintRule is AutoInitRule{
 	replace [String] is namespace: ['base', 'tooling', 'lint', 'rules'];
 
 	merge [[String]] is using: [
-		['base', 'tooling', 'lint', LintRule]
+		['base', 'tooling', 'lint', LintRule],
+		['base', 'compiler', 'ast', Parameter],
+		['base', 'compiler', 'lexer', Keyword]
 	];
 
 	replace Function of String is id(){
@@ -53,25 +55,55 @@ Class of LintRule is AutoInitRule{
 		return name;
 	}
 
+	local Function of Boolean is isNonZeroDefault(Expression is expr){
+		local Boolean is nonZero: false;
+		match(on: expr, when: [
+			Expression:BoolLit: local Function(Boolean is b){
+				if({ b }, { nonZero: true; });
+			},
+			Expression:NumberLit: local Function(Int is val, String is _t){
+				if({ val != 0 }, { nonZero: true; });
+			},
+			Expression:FloatLit: local Function(String is txt){
+				if({ txt != '0.0' && txt != '0' }, { nonZero: true; });
+			},
+			Expression:StringLit: local Function(String is v){
+				if({ v != '' }, { nonZero: true; });
+			},
+			Expression:Call: local Function(CallData is _cd){
+				nonZero: true;
+			}
+		], default: {});
+		return nonZero;
+	}
+
 	replace Function is checkClass(ClassInfo is classDef, [LintIssue] is issues){
+		if({ classDef:baseClass != '' && classDef:baseClass != 'Class' }, {
+			return;
+		});
 		local Map of String to String is fields: Map();
+		local Int is initCount: 0;
 		while([Int is fi: 0], { fi < classDef:members:length() }, {
 			local Member is fm: classDef:members:get(index: fi);
-			if({ fm:kind == MemberKind:FIELD && fm:name != 'namespace' && fm:name != 'using' }, {
+			if({ fm:kind == MemberKind:FIELD && fm:name != 'namespace' && fm:name != 'using' && !fm:hasModifier(kw: Keyword:LOCAL) && !fm:hasModifier(kw: Keyword:HELD) }, {
 				fields:set(key: fm:name, value: '1');
+			});
+			if({ fm:kind == MemberKind:METHOD && fm:name == 'init' }, {
+				initCount++;
 			});
 			fi++;
 		});
 
 		while([Int is mi: 0], { mi < classDef:members:length() }, {
 			local Member is m: classDef:members:get(index: mi);
-			if({ m:kind == MemberKind:METHOD && m:name == 'init' && m:params:length() > 0 && m:body:length() > 0 }, {
+			if({ initCount == 1 && m:kind == MemberKind:METHOD && m:name == 'init' && m:params:length() > 0 && m:body:length() > 0 }, {
 				local Map of String to String is paramNames: Map();
 				local Boolean is allParamsMatchFields: true;
 				while([Int is pi: 0], { pi < m:params:length() }, {
-					local String is pn: m:params:get(index: pi):name;
+					local Parameter is p: m:params:get(index: pi);
+					local String is pn: p:name;
 					paramNames:set(key: pn, value: '1');
-					if({ !fields:has(key: pn) }, {
+					if({ !fields:has(key: pn) || (p:hasDefault && isNonZeroDefault(expr: p:defaultExpr)) }, {
 						allParamsMatchFields: false;
 					});
 					pi++;

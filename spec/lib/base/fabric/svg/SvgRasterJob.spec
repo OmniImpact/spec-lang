@@ -9,19 +9,4 @@ Class is SvgRasterJob{
 	Int is widthPx: 0;
 	Int is heightPx: 0;
 	Boolean is isStop: false;
-
-	## Initializes a new [SvgRasterJob] instance with [cacheKey], [svgSrc], [widthPx], [heightPx], ....
-	replace Function is init(
-		String is cacheKey: '',
-		String is svgSrc: '',
-		Int is widthPx: 0,
-		Int is heightPx: 0,
-		Boolean is isStop: false
-	){
-		:cacheKey: cacheKey;
-		:svgSrc: svgSrc;
-		:widthPx: widthPx;
-		:heightPx: heightPx;
-		:isStop: isStop;
-	}
 }

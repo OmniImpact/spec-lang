@@ -14,21 +14,6 @@ Class is EffectConfig{
 	Float is glowBoostPt: 0.0;
 	Color is accentColor: Color(r: 0, g: 0, b: 0, a: 0);
 
-	## Initializes a new [EffectConfig] instance with [brightness], [saturationShift], [tintShiftDeg], [glowBoostPt], ....
-	replace Function is init(
-		Float is brightness: 0.0,
-		Float is saturationShift: 0.0,
-		Float is tintShiftDeg: 0.0,
-		Float is glowBoostPt: 0.0,
-		Color is accentColor: Color(r: 0, g: 0, b: 0, a: 0)
-	){
-		:brightness: brightness;
-		:saturationShift: saturationShift;
-		:tintShiftDeg: tintShiftDeg;
-		:glowBoostPt: glowBoostPt;
-		:accentColor: accentColor;
-	}
-
 	## True when this effect has no visual adjustments.
 	Function of Boolean is isIdentity(){
 		return brightness == 0.0 && saturationShift == 0.0 && tintShiftDeg == 0.0 && glowBoostPt == 0.0 && accentColor:alpha() == 0;

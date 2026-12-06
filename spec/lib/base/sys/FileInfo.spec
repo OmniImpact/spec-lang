@@ -15,9 +15,4 @@ Class is FileInfo{
 	Int is mode: 0;
 	String is ownerName: '';
 	String is groupName: '';
-
-	## Initializes a new [FileInfo] instance with [path].
-	replace Function is init(String is path: ''){
-		:path: path;
-	}
 }

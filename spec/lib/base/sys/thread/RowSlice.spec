@@ -16,16 +16,6 @@ Class is RowSlice{
 	Int is yStart: 0;
 	Int is yEnd: 0;
 
-	## Initializes a new [RowSlice] instance with [pixelsPtr], [strideW], [width], [height], ....
-	replace Function is init(Int is pixelsPtr, Int is strideW: 0, Int is width: 0, Int is height: 0, Int is yStart: 0, Int is yEnd: 0){
-		:pixelsPtr: pixelsPtr;
-		:strideW: strideW;
-		:width: width;
-		:height: height;
-		:yStart: yStart;
-		:yEnd: yEnd;
-	}
-
 	## Partitions rows `[0..height)` into up to [chunks] non-overlapping [RowSlice] strips.
 	held Function of Array of RowSlice is split(Int is pixelsPtr, Int is strideW, Int is width, Int is height, Int is chunks){
 		local Array of RowSlice is out: Array();

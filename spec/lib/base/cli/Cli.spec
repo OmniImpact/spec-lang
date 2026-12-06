@@ -72,22 +72,22 @@ Class is Cli{
 		});
 		local Json is j: Json();
 		local Map of String to Any is root: j:parseObjectText(text: jsonText);
-		appName: j:getString(obj: root, key: 'name', default: '');
-		appVersion: j:getString(obj: root, key: 'version', default: '');
-		appDescription: j:getString(obj: root, key: 'description', default: '');
-		usageLine: j:getString(obj: root, key: 'usage', default: '');
+		appName: j:getString(obj: root, key: 'name');
+		appVersion: j:getString(obj: root, key: 'version');
+		appDescription: j:getString(obj: root, key: 'description');
+		usageLine: j:getString(obj: root, key: 'usage');
 
 		local Array of Any is optsArr: j:getArray(obj: root, key: 'options');
 		local Int is i: 0;
 		while({ i < optsArr:length() }, {
 			local Map of String to Any is o: j:getObjectAt(arr: optsArr, index: i);
 			local CliOption is opt: CliOption(
-				shortName: j:getString(obj: o, key: 'short', default: ''),
-				longName: j:getString(obj: o, key: 'long', default: ''),
+				shortName: j:getString(obj: o, key: 'short'),
+				longName: j:getString(obj: o, key: 'long'),
 				optType: j:getString(obj: o, key: 'type', default: 'string'),
-				defaultVal: j:getString(obj: o, key: 'default', default: ''),
-				argLabel: j:getString(obj: o, key: 'arg', default: ''),
-				description: j:getString(obj: o, key: 'description', default: ''),
+				defaultVal: j:getString(obj: o, key: 'default'),
+				argLabel: j:getString(obj: o, key: 'arg'),
+				description: j:getString(obj: o, key: 'description'),
 				required: j:getBool(obj: o, key: 'required', default: false)
 			);
 			if({ opt:canonicalKey() != '' }, {
@@ -122,7 +122,7 @@ Class is Cli{
 		local String is k: opt:canonicalKey();
 		if({ k == '' }, { return; });
 		if({ opt:optType == 'list' && values:has(key: k) }, {
-			local String is prev: values:getString(key: k, default: '');
+			local String is prev: values:getString(key: k);
 			if({ prev != '' }, {
 				values:set(key: k, value: prev . "\n" . val);
 			}, {
@@ -275,7 +275,7 @@ Class is Cli{
 		local Int is ki: 0;
 		while({ ki < ks:length() }, {
 			local String is k: ks:get(index: ki, default: '');
-			local String is val: args:getString(key: k, default: '');
+			local String is val: args:getString(key: k);
 			if({ k != '' }, {
 				local CliOption is opt: findByLong(name: k);
 				if({ opt:canonicalKey() == '' }, {
@@ -355,7 +355,7 @@ Class is Cli{
 		while({ ri < options:length() }, {
 			local CliOption is opt: options:get(index: ri);
 			local String is k: opt:canonicalKey();
-			if({ opt:required && (!values:has(key: k) || values:getString(key: k, default: '') == '') }, {
+			if({ opt:required && (!values:has(key: k) || values:getString(key: k) == '') }, {
 				local String is flagLabel: if({ opt:shortName != '' }, { '-' . opt:shortName }, { '--' . opt:longName });
 				if({ opt:shortName != '' && opt:longName != '' }, {
 					flagLabel: '-' . opt:shortName . ' (or --' . opt:longName . ')';
@@ -464,13 +464,13 @@ Class is Cli{
 	## Returns int for [name], [default].
 	Function of Int is getInt(String is name, Int is default: 0){
 		if({ !values:has(key: name) }, { return default; });
-		return values:getString(key: name, default: ''):parseInt(default: default);
+		return values:getString(key: name):parseInt(default: default);
 	}
 
 	## Returns bool for [name].
 	Function of Boolean is getBool(String is name){
 		if({ !values:has(key: name) }, { return false; });
-		local String is v: values:getString(key: name, default: ''):toLower();
+		local String is v: values:getString(key: name):toLower();
 		return v == 'true' || v == '1' || v == 'yes';
 	}
 
@@ -478,7 +478,7 @@ Class is Cli{
 	Function of Array of String is getList(String is name){
 		local Array of String is out: Array();
 		if({ !values:has(key: name) }, { return out; });
-		local String is raw: values:getString(key: name, default: '');
+		local String is raw: values:getString(key: name);
 		if({ raw == '' }, { return out; });
 		local Array of String is parts: raw:split(delimiter: "\n");
 		local Int is i: 0;

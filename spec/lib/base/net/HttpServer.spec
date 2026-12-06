@@ -150,7 +150,7 @@ Class is HttpServer{
 			local String is kl: k:toLower();
 			if({ kl == 'content-length' }, { hasLen: true; });
 			if({ kl == 'connection' }, { hasConn: true; });
-			out: out . k . ': ' . resp:headers:getString(key: k, default: '') . "\r\n";
+			out: out . k . ': ' . resp:headers:getString(key: k) . "\r\n";
 			i: i + 1;
 		});
 		if({ !hasLen }, {

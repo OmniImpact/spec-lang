@@ -21,29 +21,6 @@ Class is TextStyleSpec{
 	Color is color: Color(r: 28, g: 28, b: 28, a: 255);
 	Material is material: Material(name: 'textStyle');
 
-	## Initializes a new [TextStyleSpec] instance with [name], [sizePercent], [bold], [italic], ....
-	replace Function is init(
-		String is name: 'Body',
-		Float is sizePercent: 100.0,
-		Boolean is bold: false,
-		Boolean is italic: false,
-		Boolean is mono: false,
-		Boolean is customFill: false,
-		Boolean is customMaterial: false,
-		Color is color: Color(r: 28, g: 28, b: 28, a: 255),
-		Material is material: Material(name: 'textStyle')
-	){
-		:name: name;
-		:sizePercent: sizePercent;
-		:bold: bold;
-		:italic: italic;
-		:mono: mono;
-		:customFill: customFill;
-		:customMaterial: customMaterial;
-		:color: color;
-		:material: material;
-	}
-
 	## Returns the point size scaled by [sizePercent] relative to [baseTextPt].
 	Function of Float is resolvedPt(Float is baseTextPt){
 		return baseTextPt * (sizePercent / 100.0);

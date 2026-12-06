@@ -14,13 +14,6 @@ Class is XmlNode{
 	Map of String to String is attrs: Map:init();
 	[XmlNode] is children: [];
 
-	## Initializes a new [XmlNode] instance with [tag], [text], [isText].
-	replace Function is init(String is tag: '', String is text: '', Boolean is isText: false){
-		:tag: tag;
-		:text: text;
-		:isText: isText;
-	}
-
 	## Creates a text node holding [text].
 	held Function of XmlNode is textNode(String is text){
 		return XmlNode(tag: '', text: text, isText: true);
@@ -137,7 +130,7 @@ Class is XmlNode{
 		local Array of String is aKeys: attrs:keys();
 		times(count: aKeys:length(), worker: local Function(Int is ai){
 			local String is k: aKeys:get(index: ai, default: '');
-			out: out . ' ' . k . '="' . attrs:getString(key: k, default: '') . '"';
+			out: out . ' ' . k . '="' . attrs:getString(key: k) . '"';
 		});
 		if({ children:length() == 0 }, {
 			return out . ' />';

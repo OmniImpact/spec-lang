@@ -35,19 +35,6 @@ Class is FileWatcher{
 	local Map of String to Int is snapshotMtime: [:];
 	local Map of String to Int is snapshotSize: [:];
 
-	## Initializes a new [FileWatcher] instance with [rootPath], [debounceMs], [fallbackPollMs], [forceFallback].
-	replace Function is init(
-		String is rootPath: '.',
-		Int is debounceMs: 100,
-		Int is fallbackPollMs: 500,
-		Boolean is forceFallback: false
-	){
-		:rootPath: rootPath;
-		:debounceMs: debounceMs;
-		:fallbackPollMs: fallbackPollMs;
-		:forceFallback: forceFallback;
-	}
-
 	local Function of Int is cstrOf(String is s){
 		local Int is sAddr: Mem:objToAddr(obj: s);
 		if({ sAddr == 0 || Mem:loadI64(ptr: sAddr, byteOffset: 8) == 0 }, {

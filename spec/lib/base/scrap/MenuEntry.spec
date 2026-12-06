@@ -19,27 +19,6 @@ Class is MenuEntry{
 	Array of MenuEntry is children: Array();
 	Function is onSelect: local Function(){};
 
-	## Initializes a new [MenuEntry] instance with [label], [kind], [checked], [enabled], ....
-	replace Function is init(
-		String is label: '',
-		MenuEntryKind is kind: MenuEntryKind:ACTION,
-		Boolean is checked: false,
-		Boolean is enabled: true,
-		Boolean is visible: true,
-		String is shortcut: '',
-		Array of MenuEntry is children: Array(),
-		Function is onSelect: local Function(){}
-	){
-		:label: label;
-		:kind: kind;
-		:checked: checked;
-		:enabled: enabled;
-		:visible: visible;
-		:shortcut: shortcut;
-		:children: children;
-		:onSelect: onSelect;
-	}
-
 	## Returns `true` when has children.
 	Function of Boolean is hasChildren(){
 		return children:length() > 0;
