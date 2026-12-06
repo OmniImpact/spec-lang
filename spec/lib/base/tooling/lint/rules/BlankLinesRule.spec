@@ -45,7 +45,7 @@ Class of LintRule is BlankLinesRule{
 					reportedRun: true;
 					issues:push(item: LintIssue(
 						line: lineNum,
-						isWarning: :isWarning(),
+						isWarning: isWarning(),
 						message: 'More than 2 consecutive blank lines.'
 					));
 				});
@@ -59,7 +59,7 @@ Class of LintRule is BlankLinesRule{
 		if({ lastByte != 10 }, {
 			issues:push(item: LintIssue(
 				line: lineNum,
-				isWarning: :isWarning(),
+				isWarning: isWarning(),
 				message: 'File should end with a trailing newline.'
 			));
 		});

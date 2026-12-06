@@ -43,10 +43,10 @@ Class of Node is MaterialSwatch{
 		local Float is sf: activeScale:factor * uiSf;
 		activeTheme:groove:render(
 			ctx: ctx,
-			x: :bounds:x,
-			y: :bounds:y,
-			w: :bounds:width,
-			h: :bounds:height,
+			x: bounds:x,
+			y: bounds:y,
+			w: bounds:width,
+			h: bounds:height,
 			scaleFactor: sf
 		);
 
@@ -54,9 +54,9 @@ Class of Node is MaterialSwatch{
 		local Int is ph: px(pt: activeTheme:sizes:baseTextPt * uiSf);
 		local Int is mutedCol: activeTheme:foreground:edge:color:toArgb();
 		ctx:drawText(
-			x: :bounds:x + pad,
-			y: :bounds:y + :px(pt: 8.0 * uiSf),
-			text: 'Swatch: ' . :material:name,
+			x: bounds:x + pad,
+			y: bounds:y + px(pt: 8.0 * uiSf),
+			text: 'Swatch: ' . material:name,
 			color: mutedCol,
 			pixelHeight: if({ ph > 9 }, { ph - 1 }, { ph })
 		);
@@ -73,8 +73,8 @@ Class of Node is MaterialSwatch{
 			hSp:draw(ctx: ctx, x: bounds:x + pad, y: textY, text: 'Lorem ipsum', sizes: activeTheme:sizes, windowScale: activeScale:factor);
 			bSp:draw(ctx: ctx, x: bounds:x + pad, y: textY + hPx + px(pt: 6.0 * uiSf), text: 'dolor sit amet,', sizes: activeTheme:sizes, windowScale: activeScale:factor);
 			ctx:drawText(
-				x: :bounds:x + pad,
-				y: textY + hPx + bPx + :px(pt: 12.0 * uiSf),
+				x: bounds:x + pad,
+				y: textY + hPx + bPx + px(pt: 12.0 * uiSf),
 				text: 'consectetur elit.',
 				color: sec,
 				pixelHeight: if({ bPx > 9 }, { bPx - 1 }, { bPx })

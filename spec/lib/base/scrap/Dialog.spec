@@ -173,7 +173,7 @@ Class is Dialog{
 		if({ initW <= 0 }, { initW: 480; });
 		if({ initH <= 0 }, { initH: 180; });
 		win: SuitWindow(
-			title: :title,
+			title: title,
 			width: initW,
 			height: initH,
 			decorated: true,

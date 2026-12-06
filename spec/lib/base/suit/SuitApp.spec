@@ -407,11 +407,11 @@ Class is SuitApp{
 		local Int is openW: if({ screenWidthRatio > 0.0 }, { -((screenWidthRatio * 1000.0) as Int) }, { width });
 		local Int is openH: if({ screenHeightRatio > 0.0 }, { -((screenHeightRatio * 1000.0) as Int) }, { height });
 		local SuitWindow is win: SuitWindow(
-			title: :title,
+			title: title,
 			width: openW,
 			height: openH,
-			decorated: :decorated,
-			useVulkan: :useVulkan
+			decorated: decorated,
+			useVulkan: useVulkan
 		);
 		if({ !win:open() }, { return; });
 		windowThreadId: Thread:currentId();

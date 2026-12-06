@@ -42,7 +42,7 @@ Class is SpecUnitBatchRunner{
 	local Function of String is withTimeout(String is cmd, Int is timeoutSec){
 		ensureTimeoutTool();
 		if({ timeoutTool == '' }, { return cmd; });
-		return "{{:timeoutTool}} --kill-after=5 {{timeoutSec}}s {{cmd}}";
+		return "{{timeoutTool}} --kill-after=5 {{timeoutSec}}s {{cmd}}";
 	}
 
 	local Function of String is resolveItemPath(String is root, String is relOrAbs){

@@ -144,8 +144,8 @@ Class of DropdownBase is TimeDropdown{
 		if({ ah < 4 }, { ah: 4; });
 		Triangle:draw(
 			ctx: ctx,
-			x: :bounds:x + :bounds:width - padX - aw,
-			y: :bounds:y + (:bounds:height - ah) / 2,
+			x: bounds:x + bounds:width - padX - aw,
+			y: bounds:y + (bounds:height - ah) / 2,
 			w: aw,
 			h: ah,
 			color: fg,

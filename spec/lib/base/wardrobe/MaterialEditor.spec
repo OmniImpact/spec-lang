@@ -46,10 +46,10 @@ Class of Node is MaterialEditor{
 		editorStack: NavStack(
 			route: TextEmitter(initial: 'background'),
 			routes: Array([
-				NavRoute(name: 'background', child: :buildBackgroundEditor()),
-				NavRoute(name: 'edge', child: :buildEdgeEditor()),
-				NavRoute(name: 'layer', child: :buildLayerEditor()),
-				NavRoute(name: 'anchor', child: :buildAnchorEditor())
+				NavRoute(name: 'background', child: buildBackgroundEditor()),
+				NavRoute(name: 'edge', child: buildEdgeEditor()),
+				NavRoute(name: 'layer', child: buildLayerEditor()),
+				NavRoute(name: 'anchor', child: buildAnchorEditor())
 			])
 		);
 
@@ -122,8 +122,8 @@ Class of Node is MaterialEditor{
 	local Function of Node is makeColorCtrl(Color is col, Function is onUpdate){
 		return ColorSwatchDropdown(
 			color: col,
-			linearPicker: :compactColorPicker,
-			compactPicker: :compactColorPicker,
+			linearPicker: compactColorPicker,
+			compactPicker: compactColorPicker,
 			showAlpha: true,
 			onChange: local Function(Color is next){
 				onUpdate(next);
@@ -246,7 +246,7 @@ Class of Node is MaterialEditor{
 			propsCol:addChild(child: Accordion(
 				title: 'Advanced',
 				expanded: false,
-				child: :makeFormGrid(cells: advCells),
+				child: makeFormGrid(cells: advCells),
 				onToggle: local Function(Boolean is _e){ onChange(); }
 			));
 		});
@@ -360,7 +360,7 @@ Class of Node is MaterialEditor{
 		col:addChild(child: Accordion(
 			title: 'Material Blending',
 			expanded: false,
-			child: :makeFormGrid(cells: blendCells),
+			child: makeFormGrid(cells: blendCells),
 			onToggle: local Function(Boolean is _e){ onChange(); }
 		));
 		return ScrollView(child: col, horizontal: true, showEndCaps: true, showJumpButtons: true);
@@ -395,8 +395,8 @@ Class of Node is MaterialEditor{
 		local Color is initSecCol: if({ mat:edge:hasSecondaryColor && mat:edge:secondaryColor:alpha() > 0 }, { mat:edge:secondaryColor }, { Color(r: 90, g: 110, b: 140) });
 		local ColorSwatchDropdown is primColorDd: ColorSwatchDropdown(
 			color: mat:edge:color,
-			linearPicker: :compactColorPicker,
-			compactPicker: :compactColorPicker,
+			linearPicker: compactColorPicker,
+			compactPicker: compactColorPicker,
 			showAlpha: true,
 			onChange: local Function(Color is next){
 				mat:edge:color: next;
@@ -405,8 +405,8 @@ Class of Node is MaterialEditor{
 		);
 		local ColorSwatchDropdown is secColorDd: ColorSwatchDropdown(
 			color: initSecCol,
-			linearPicker: :compactColorPicker,
-			compactPicker: :compactColorPicker,
+			linearPicker: compactColorPicker,
+			compactPicker: compactColorPicker,
 			showAlpha: true,
 			onChange: local Function(Color is next){
 				mat:edge:secondaryColor: next;

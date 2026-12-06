@@ -367,7 +367,7 @@ Class of DropdownBase is Popover{
 					color: dotCol,
 					cols: 5,
 					rows: 2,
-					baseTextPt: :activeTheme:sizes:baseTextPt * 1.25,
+					baseTextPt: activeTheme:sizes:baseTextPt * 1.25,
 					scaleFactor: sf
 				);
 			});
@@ -470,8 +470,8 @@ Class of DropdownBase is Popover{
 
 		if({ pe:kind == 1 }, {
 			local Boolean is ghov: inGrip(x: pe:x, y: pe:y)
-				&& !(:hasHeaderLeft && :headerLeft:containsPoint(x: pe:x, y: pe:y))
-				&& !(:hasHeaderRight && :headerRight:containsPoint(x: pe:x, y: pe:y));
+				&& !(hasHeaderLeft && headerLeft:containsPoint(x: pe:x, y: pe:y))
+				&& !(hasHeaderRight && headerRight:containsPoint(x: pe:x, y: pe:y));
 			gripHovered: ghov;
 			hoverResizeMode: hitResizeEdge(x: pe:x, y: pe:y);
 			if({ hasHeaderLeft }, { headerLeft:onEvent(ev: ev); });

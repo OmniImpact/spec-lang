@@ -134,24 +134,24 @@ Class of Node is ImageSvg{
 			local Material is mat: if({ hasTintMaterial }, { tintMaterial }, { activeTheme:foreground });
 			ImageSvg:draw(
 				ctx: ctx,
-				svg: :svg,
-				x: :bounds:x,
-				y: :bounds:y,
-				w: :bounds:width,
-				h: :bounds:height,
+				svg: svg,
+				x: bounds:x,
+				y: bounds:y,
+				w: bounds:width,
+				h: bounds:height,
 				tint: mat,
-				hasTint: :hasTintMaterial,
+				hasTint: hasTintMaterial,
 				useTint: true,
 				opacity: opacity
 			);
 		}, {
 			SvgRenderer:shared:draw(
 				ctx: ctx,
-				svgSrc: :svg,
-				x: :bounds:x,
-				y: :bounds:y,
-				widthPx: :bounds:width,
-				heightPx: :bounds:height,
+				svgSrc: svg,
+				x: bounds:x,
+				y: bounds:y,
+				widthPx: bounds:width,
+				heightPx: bounds:height,
 				useTint: false,
 				opacity: opacity
 			);

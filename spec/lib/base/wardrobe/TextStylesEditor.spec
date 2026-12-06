@@ -114,8 +114,8 @@ Class of Node is TextStylesEditor{
 
 		local ColorSwatchDropdown is colDrop: ColorSwatchDropdown(
 			color: sp:color,
-			linearPicker: :compactColorPicker,
-			compactPicker: :compactColorPicker,
+			linearPicker: compactColorPicker,
+			compactPicker: compactColorPicker,
 			showAlpha: true,
 			onChange: local Function(Color is next){
 				sp:color: next;
@@ -130,7 +130,7 @@ Class of Node is TextStylesEditor{
 			material: sp:material,
 			textPreview: true,
 			showSwatch: false,
-			compactColorPicker: :compactColorPicker,
+			compactColorPicker: compactColorPicker,
 			onChange: local Function(){
 				onChange();
 			}
@@ -180,11 +180,11 @@ Class of Node is TextStylesEditor{
 			Label(text: 'Size % of Base:', wrap: true, maxWidthPt: 82.0),
 			pctCtrl,
 			Label(text: 'Bold:', wrap: true, maxWidthPt: 82.0),
-			:makeSwitchCtrl(checked: sp:bold, onUpdate: local Function(Boolean is next){ sp:bold: next; }),
+			makeSwitchCtrl(checked: sp:bold, onUpdate: local Function(Boolean is next){ sp:bold: next; }),
 			Label(text: 'Italic:', wrap: true, maxWidthPt: 82.0),
-			:makeSwitchCtrl(checked: sp:italic, onUpdate: local Function(Boolean is next){ sp:italic: next; }),
+			makeSwitchCtrl(checked: sp:italic, onUpdate: local Function(Boolean is next){ sp:italic: next; }),
 			Label(text: 'Monospace:', wrap: true, maxWidthPt: 82.0),
-			:makeSwitchCtrl(checked: sp:mono, onUpdate: local Function(Boolean is next){ sp:mono: next; }),
+			makeSwitchCtrl(checked: sp:mono, onUpdate: local Function(Boolean is next){ sp:mono: next; }),
 			Label(text: 'Custom Fill:', wrap: true, maxWidthPt: 82.0),
 			customFillSw,
 			customMatLbl,

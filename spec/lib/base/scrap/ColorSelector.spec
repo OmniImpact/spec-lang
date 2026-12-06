@@ -725,10 +725,10 @@ Class of Node is ColorSelector{
 		local Int is colArgb: color:toArgb();
 		if({
 			cachedInSide != inSide || cachedInOutR != innerOutR || cachedInInR != innerInR ||
-			:cachedCenterR != centerR || :cachedInHue != :hueDeg || :cachedInSat != :sat ||
-			:cachedInLight != :light || :cachedInAlpha != :alpha || :cachedInShowAlpha != :showAlpha ||
-			:cachedInHasCur != :hasCurrent || :cachedInCurArgb != curArgb || :cachedInColArgb != colArgb ||
-			:cachedInBw != bw || :cachedInBorder != borderArgb || :innerCache:length() != inSide * inSide
+			cachedCenterR != centerR || cachedInHue != hueDeg || cachedInSat != sat ||
+			cachedInLight != light || cachedInAlpha != alpha || cachedInShowAlpha != showAlpha ||
+			cachedInHasCur != hasCurrent || cachedInCurArgb != curArgb || cachedInColArgb != colArgb ||
+			cachedInBw != bw || cachedInBorder != borderArgb || innerCache:length() != inSide * inSide
 		}, {
 			local Array of Int is nextIn: Array();
 			local Int is totalIn: inSide * inSide;

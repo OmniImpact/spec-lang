@@ -277,7 +277,7 @@ Class of Dialog is FileDialog{
 		upBtn:tooltip: 'Parent directory';
 
 		pathInput: TextInput(
-			text: :curDir,
+			text: curDir,
 			placeholder: 'Directory path...',
 			onSubmit: local Function(String is val){
 				if({ val != '' && Dir():isDir(path: val) }, {
@@ -307,7 +307,7 @@ Class of Dialog is FileDialog{
 		hiddenBtn: Button(
 			label: 'Hidden',
 			compact: true,
-			selected: :showHidden,
+			selected: showHidden,
 			onClick: local Function(){
 				showHidden: !showHidden;
 				hiddenBtn:selected: showHidden;
@@ -317,7 +317,7 @@ Class of Dialog is FileDialog{
 		hiddenBtn:tooltip: 'Show hidden dotfiles';
 
 		pinnedPane: FilePinnedPane(
-			pinned: :pinned,
+			pinned: pinned,
 			onSelectPin: local Function(String is p){
 				if({ Dir():isDir(path: p) }, {
 					navigateTo(dirPath: p, recordHistory: true);
@@ -365,7 +365,7 @@ Class of Dialog is FileDialog{
 		);
 
 		nameInput: TextInput(
-			text: :fileName,
+			text: fileName,
 			placeholder: 'File name...',
 			onChange: local Function(String is next){
 				fileName: next;
@@ -419,7 +419,7 @@ Class of Dialog is FileDialog{
 						flexFlags: Array([false, true, false, false]),
 						children: Array([
 							Label(text: 'New Folder:'),
-							:newFolderInput,
+							newFolderInput,
 							Button(label: 'Create', selected: true, compact: true, onClick: local Function(){ confirmNewFolder(); }),
 							Button(label: 'Cancel', compact: true, onClick: local Function(){ closeNewFolderPrompt(); })
 						])
@@ -436,13 +436,13 @@ Class of Dialog is FileDialog{
 		local Row is topBar: Row(
 			gapPt: 4.0,
 			flexFlags: Array([false, false, false, true, false, false, false]),
-			children: Array([:backBtn, :fwdBtn, :upBtn, :pathInput, :resetPathBtn, :newFolderBtn, :hiddenBtn])
+			children: Array([backBtn, fwdBtn, upBtn, pathInput, resetPathBtn, newFolderBtn, hiddenBtn])
 		);
 
 		local GridFlexH is bodySplit: GridFlexH(
 			panels: Array([
-				GridFlexPanel(child: :pinnedPane, sizePt: 132.0, minSizePt: 70.0, maxSizePt: 260.0, flex: false),
-				GridFlexPanel(child: :fileGrid, minSizePt: 120.0, flex: true)
+				GridFlexPanel(child: pinnedPane, sizePt: 132.0, minSizePt: 70.0, maxSizePt: 260.0, flex: false),
+				GridFlexPanel(child: fileGrid, minSizePt: 120.0, flex: true)
 			]),
 			spacingPt: 4.0,
 			movable: true
@@ -450,7 +450,7 @@ Class of Dialog is FileDialog{
 
 		local Array of Node is nameRowItems: Array([
 			Label(text: 'Name:'),
-			:nameInput
+			nameInput
 		]);
 		local Array of Boolean is nameRowFlex: Array([false, true]);
 		if({ filters:length() > 0 }, {
@@ -465,7 +465,7 @@ Class of Dialog is FileDialog{
 				Row(
 					gapPt: 6.0,
 					flexFlags: Array([false, true, false, false]),
-					children: Array([:selHintLbl, Node(), :cancelBtn, :confirmBtn])
+					children: Array([selHintLbl, Node(), cancelBtn, confirmBtn])
 				)
 			])
 		);
@@ -478,10 +478,10 @@ Class of Dialog is FileDialog{
 			children: Array([
 				Padding(all: 6.0, child: topBar),
 				bodySplit,
-				:newFolderBar,
-				Padding(top: 2.0, right: 6.0, bottom: 2.0, left: 6.0, child: :statusLbl),
+				newFolderBar,
+				Padding(top: 2.0, right: 6.0, bottom: 2.0, left: 6.0, child: statusLbl),
 				Padding(all: 6.0, child: footerCol),
-				:contextMenu
+				contextMenu
 			])
 		);
 		syncNavButtons();
@@ -833,7 +833,7 @@ Class of Dialog is FileDialog{
 						label: dirLabel,
 						compact: true,
 						expand: true,
-						dragPayload: :joinPath(dir: :curDir, name: dirLabel),
+						dragPayload: :joinPath(dir: curDir, name: dirLabel),
 						onClick: local Function(){
 							local Int is nowMs: dirClickClock:monotonicMs();
 							local Boolean is isDouble: (rowIdx == lastDirClickRow) && ((nowMs - lastDirClickMs) <= 500);
@@ -928,9 +928,9 @@ Class of Dialog is FileDialog{
 							}
 						)
 					]),
-					open: :overwriteDialogOpen,
-					theme: :theme,
-					scale: :scale,
+					open: overwriteDialogOpen,
+					theme: theme,
+					scale: scale,
 					widthPt: 380.0,
 					heightPt: 164.0,
 					minWidthPt: 300.0,

@@ -218,8 +218,8 @@ Class of Node is TextArea{
 			kind: kind,
 			beforeCursor: prevCur,
 			beforeAnchor: prevAnc,
-			afterCursor: :cursor,
-			afterAnchor: :selAnchor
+			afterCursor: cursor,
+			afterAnchor: selAnchor
 		));
 	}
 
@@ -520,7 +520,7 @@ Class of Node is TextArea{
 				canCut: hasSel,
 				canCopy: hasSel,
 				canPaste: hasClip,
-				canSelectAll: :text:length() > 0
+				canSelectAll: text:length() > 0
 			);
 			return true;
 		});

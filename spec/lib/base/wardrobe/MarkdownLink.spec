@@ -78,12 +78,12 @@ Class of Node is MarkdownLink{
 			});
 			ctx:fillRoundRect(x: bounds:x, y: bounds:y, w: bounds:width, h: bounds:height, radius: 4, color: pillBg:toArgb());
 			ctx:drawText(
-				x: :bounds:x + 3,
-				y: :bounds:y,
-				text: :text,
+				x: bounds:x + 3,
+				y: bounds:y,
+				text: text,
 				color: argb,
 				pixelHeight: ph,
-				bold: :bold,
+				bold: bold,
 				italic: false,
 				mono: true
 			);
@@ -91,12 +91,12 @@ Class of Node is MarkdownLink{
 		});
 
 		ctx:drawText(
-			x: :bounds:x,
-			y: :bounds:y,
-			text: :text,
+			x: bounds:x,
+			y: bounds:y,
+			text: text,
 			color: argb,
 			pixelHeight: ph,
-			bold: :bold,
+			bold: bold,
 			italic: false,
 			mono: false
 		);

@@ -55,7 +55,7 @@ Class of Node is MarkdownView{
 
 		if({ :scrollable }, {
 			scrollView: ScrollView(
-				child: :contentCol,
+				child: contentCol,
 				showEndCaps: true,
 				showJumpButtons: true
 			);
@@ -261,7 +261,7 @@ Class of Node is MarkdownView{
 			readOnly: BoolEmitter(initial: true),
 			showBackground: BoolEmitter(initial: false),
 			showGutterBackground: BoolEmitter(initial: false),
-			tintColorEmoji: :tintColorEmoji,
+			tintColorEmoji: tintColorEmoji,
 			defaultContextMenu: true,
 			padPt: 1.0,
 			lineGapPt: 2.0
@@ -462,7 +462,7 @@ Class of Node is MarkdownView{
 		local Node is headingNode: buildInlineNode(
 			raw: body,
 			scale: scale,
-			bold: :markdownTheme:headingBold,
+			bold: markdownTheme:headingBold,
 			muted: false,
 			prefixMarker: ''
 		);
@@ -493,7 +493,7 @@ Class of Node is MarkdownView{
 			addBlock(child: Line(
 				orientation: Line:HORIZONTAL,
 				thicknessPt: 1.0,
-				color: :markdownTheme:ruleColor
+				color: markdownTheme:ruleColor
 			));
 		});
 	}
@@ -511,15 +511,15 @@ Class of Node is MarkdownView{
 		local CodeEditorView is editor: CodeEditorView(
 			text: TextEmitter(initial: code),
 			language: TextEmitter(initial: lang),
-			wrap: BoolEmitter(initial: :markdownTheme:codeWrap),
-			lineNumbers: BoolEmitter(initial: :markdownTheme:codeLineNumbers),
+			wrap: BoolEmitter(initial: markdownTheme:codeWrap),
+			lineNumbers: BoolEmitter(initial: markdownTheme:codeLineNumbers),
 			monospace: BoolEmitter(initial: true),
 			readOnly: BoolEmitter(initial: true),
 			showBackground: BoolEmitter(initial: false),
 			showGutterBackground: BoolEmitter(initial: false),
 			defaultContextMenu: true,
 			padPt: 0.0,
-			lineGapPt: :markdownTheme:codeLineGapPt
+			lineGapPt: markdownTheme:codeLineGapPt
 		);
 		inner:addChildFlex(child: editor, expand: false);
 		if({ pendingSigTag != '' }, {
@@ -529,7 +529,7 @@ Class of Node is MarkdownView{
 
 		local Panel is card: Panel(
 			child: inner,
-			paddingPt: :markdownTheme:codePadPt
+			paddingPt: markdownTheme:codePadPt
 		);
 		addBlock(child: card);
 	}
@@ -550,7 +550,7 @@ Class of Node is MarkdownView{
 				local String is rawCell: if({ c < rowCells:length() }, { rowCells:get(index: c) }, { '' });
 				cellNodes:add(item: buildInlineNode(
 					raw: rawCell,
-					scale: :markdownTheme:bodyScale,
+					scale: markdownTheme:bodyScale,
 					bold: (r == 0),
 					muted: false,
 					prefixMarker: ''
@@ -569,7 +569,7 @@ Class of Node is MarkdownView{
 				tableCol:addChildFlex(child: Line(
 					orientation: Line:HORIZONTAL,
 					thicknessPt: if({ r == 0 }, { 1.5 }, { 1.0 }),
-					color: :markdownTheme:ruleColor
+					color: markdownTheme:ruleColor
 				), expand: false);
 			});
 			r: r + 1;
@@ -583,11 +583,11 @@ Class of Node is MarkdownView{
 			orientation: Line:VERTICAL,
 			lengthPt: 18.0,
 			thicknessPt: 3.0,
-			color: :markdownTheme:quoteBarColor
+			color: markdownTheme:quoteBarColor
 		);
 		local Node is bodyNode: buildInlineNode(
 			raw: text,
-			scale: :markdownTheme:bodyScale,
+			scale: markdownTheme:bodyScale,
 			bold: false,
 			muted: true,
 			prefixMarker: ''
@@ -595,7 +595,7 @@ Class of Node is MarkdownView{
 		local SectionH is row: SectionH(
 			children: Array([bar as Node, bodyNode]),
 			flexFlags: Array([false, true]),
-			gapPt: :markdownTheme:quoteIndentPt
+			gapPt: markdownTheme:quoteIndentPt
 		);
 		addBlock(child: row);
 	}
@@ -629,7 +629,7 @@ Class of Node is MarkdownView{
 		});
 		local Node is itemNode: buildInlineNode(
 			raw: text,
-			scale: :markdownTheme:bodyScale,
+			scale: markdownTheme:bodyScale,
 			bold: false,
 			muted: false,
 			prefixMarker: effMarker
@@ -736,7 +736,7 @@ Class of Node is MarkdownView{
 								addBlock(child: Line(
 									orientation: Line:HORIZONTAL,
 									thicknessPt: 1.0,
-									color: :markdownTheme:ruleColor
+									color: markdownTheme:ruleColor
 								));
 								isFirstBlock: false;
 								i: i + 1;
@@ -789,7 +789,7 @@ Class of Node is MarkdownView{
 												});
 												addBlock(child: buildInlineNode(
 													raw: para,
-													scale: :markdownTheme:bodyScale,
+													scale: markdownTheme:bodyScale,
 													bold: false,
 													muted: false,
 													prefixMarker: ''

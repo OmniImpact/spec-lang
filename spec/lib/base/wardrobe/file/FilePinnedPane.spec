@@ -84,8 +84,8 @@ Class of Node is FilePinnedPane{
 			gapPt: 0.0,
 			flexFlags: Array([false, true]),
 			children: Array([
-				Padding(top: 5.0, right: 6.0, bottom: 4.0, left: 8.0, child: :hdrLabel),
-				:listScroll
+				Padding(top: 5.0, right: 6.0, bottom: 4.0, left: 8.0, child: hdrLabel),
+				listScroll
 			])
 		);
 		addChild(child: rootCol);
@@ -180,7 +180,7 @@ Class of Node is FilePinnedPane{
 				if({ over }, {
 					DragDropState:shared:setDropTarget(
 						accepted: true,
-						bounds: :bounds,
+						bounds: bounds,
 						handler: local Function(String is dropPath){
 							setDragOver(over: false);
 							if({ dropPath != '' && pinned:add(name: baseNameOf(p: dropPath), path: dropPath) }, {

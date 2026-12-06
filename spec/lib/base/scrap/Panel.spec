@@ -48,10 +48,10 @@ Class of Node is Panel{
 		local Float is sf: activeScale:factor * activeTheme:sizes:uiScaleFactor;
 		activeTheme:panel:render(
 			ctx: ctx,
-			x: :bounds:x,
-			y: :bounds:y,
-			w: :bounds:width,
-			h: :bounds:height,
+			x: bounds:x,
+			y: bounds:y,
+			w: bounds:width,
+			h: bounds:height,
 			scaleFactor: sf
 		);
 	}

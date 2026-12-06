@@ -39,9 +39,9 @@ Class is EffectConfig{
 		if({ brightness == 0.0 && saturationShift == 0.0 && tintShiftDeg == 0.0 }, { return c; });
 		local FillStyle is fx: SolidFill(
 			colorA: c,
-			brightness: :brightness,
-			tintShiftDeg: :tintShiftDeg,
-			saturationShift: :saturationShift
+			brightness: brightness,
+			tintShiftDeg: tintShiftDeg,
+			saturationShift: saturationShift
 		);
 		return fx:applyEffects(c: c);
 	}

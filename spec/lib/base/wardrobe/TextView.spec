@@ -720,7 +720,7 @@ Class of Node is TextView{
 					while({ r < endR }, {
 						wrapLineRanges(
 							wrapCtx: wrapCtx,
-							line: :rawLines:get(index: r),
+							line: rawLines:get(index: r),
 							availTextW: availTextW,
 							fpx: fpx,
 							mono: monoVal,
@@ -803,7 +803,7 @@ Class of Node is TextView{
 					line: line,
 					availTextW: availTextW,
 					fpx: fpx,
-					mono: :monoCached,
+					mono: monoCached,
 					scratchPtr: 0,
 					outSegs: lineSegs,
 					outStarts: lineStarts,
@@ -945,10 +945,10 @@ Class of Node is TextView{
 			local Array of Int is starts: Array();
 			wrapLineSingle(
 				wrapCtx: editWrapCtx,
-				line: :rawLines:get(index: sl),
-				availTextW: :lastWrapW,
-				fpx: :lastWrapFpx,
-				mono: :monoCached,
+				line: rawLines:get(index: sl),
+				availTextW: lastWrapW,
+				fpx: lastWrapFpx,
+				mono: monoCached,
 				scratchPtr: 0,
 				outSegs: segs,
 				outStarts: starts,
@@ -1005,10 +1005,10 @@ Class of Node is TextView{
 			local Array of Int is starts: Array();
 			wrapLineSingle(
 				wrapCtx: editWrapCtx,
-				line: :rawLines:get(index: ni),
-				availTextW: :lastWrapW,
-				fpx: :lastWrapFpx,
-				mono: :monoCached,
+				line: rawLines:get(index: ni),
+				availTextW: lastWrapW,
+				fpx: lastWrapFpx,
+				mono: monoCached,
 				scratchPtr: 0,
 				outSegs: segs,
 				outStarts: starts,
@@ -1252,11 +1252,11 @@ Class of Node is TextView{
 			beforeAnchorLine: beforeAL,
 			beforeAnchorCol: beforeAC,
 			beforeHasSel: beforeSel,
-			afterLine: :cursorLine,
-			afterCol: :cursorCol,
-			afterAnchorLine: :selAnchorLine,
-			afterAnchorCol: :selAnchorCol,
-			afterHasSel: :hasSelection
+			afterLine: cursorLine,
+			afterCol: cursorCol,
+			afterAnchorLine: selAnchorLine,
+			afterAnchorCol: selAnchorCol,
+			afterHasSel: hasSelection
 		));
 		notifyEdited(keepWrapCache: kept);
 	}
@@ -1635,8 +1635,8 @@ Class of Node is TextView{
 				deletedText: movedText, insertedText: '', kind: 0,
 				beforeLine: beforeL, beforeCol: beforeC,
 				beforeAnchorLine: beforeAL, beforeAnchorCol: beforeAC, beforeHasSel: beforeSel,
-				afterLine: :cursorLine, afterCol: :cursorCol,
-				afterAnchorLine: :selAnchorLine, afterAnchorCol: :selAnchorCol, afterHasSel: :hasSelection
+				afterLine: cursorLine, afterCol: cursorCol,
+				afterAnchorLine: selAnchorLine, afterAnchorCol: selAnchorCol, afterHasSel: hasSelection
 			));
 			local Int is midL: cursorLine;
 			local Int is midC: cursorCol;
@@ -1649,7 +1649,7 @@ Class of Node is TextView{
 				deletedText: '', insertedText: movedText, kind: 0,
 				beforeLine: midL, beforeCol: midC,
 				beforeAnchorLine: midL, beforeAnchorCol: midC, beforeHasSel: false,
-				afterLine: :cursorLine, afterCol: :cursorCol,
+				afterLine: cursorLine, afterCol: cursorCol,
 				afterAnchorLine: tl, afterAnchorCol: tc, afterHasSel: true
 			));
 			notifyEdited(keepWrapCache: kept);
@@ -1793,7 +1793,7 @@ Class of Node is TextView{
 					canCut: hasSel && writable,
 					canCopy: hasSel,
 					canPaste: writable && clip != '',
-					canSelectAll: :rawLines:length() > 1 || (:rawLines:length() == 1 && :rawLines:get(index: 0):length() > 0)
+					canSelectAll: rawLines:length() > 1 || (rawLines:length() == 1 && rawLines:get(index: 0):length() > 0)
 				);
 			}, {
 				local Function is cb: onRightClickMenu;
@@ -2014,7 +2014,7 @@ Class of Node is TextView{
 									local Int is itint: gutterIconColors:get(index: ii);
 									SvgRenderer:shared:draw(
 										ctx: ctx,
-										svgSrc: :gutterIconSvgs:get(index: ii),
+										svgSrc: gutterIconSvgs:get(index: ii),
 										x: ix,
 										y: iy,
 										widthPx: fpx,

@@ -1040,7 +1040,7 @@ Class is ArexPattern{
 					ti: ti + 1;
 				});
 				pikeAddThread(
-					state: :startState,
+					state: startState,
 					pos: idx,
 					units: units,
 					uLen: uLen,
@@ -1105,7 +1105,7 @@ Class is ArexPattern{
 								ci: ci + 1;
 							});
 							pikeAddThread(
-								state: :out1s:get(index: s),
+								state: out1s:get(index: s),
 								pos: idx + 1,
 								units: units,
 								uLen: uLen,

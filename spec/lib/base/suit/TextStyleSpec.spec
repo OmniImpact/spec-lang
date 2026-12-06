@@ -116,13 +116,13 @@ Class is TextStyleSpec{
 			local Int is gBlur: sizes:px(pt: lay:glowBlurPt, windowScale: windowScale);
 			ctx:drawTextStyled(
 				x: x, y: y, text: text, color: fgArgb, pixelHeight: ph,
-				bold: :bold, italic: :italic, mono: :mono,
+				bold: bold, italic: italic, mono: mono,
 				shadowOffsetX: 0, shadowOffsetY: 0, shadowBlur: gBlur, shadowColor: lay:glowColor:toArgb()
 			);
 		});
 		ctx:drawTextStyled(
 			x: x, y: y, text: text, color: fgArgb, pixelHeight: ph,
-			bold: :bold, italic: :italic, mono: :mono,
+			bold: bold, italic: italic, mono: mono,
 			outlinePx: outPx, outlineColor: outCol,
 			shadowOffsetX: shOx, shadowOffsetY: shOy, shadowBlur: shBlur, shadowColor: shCol
 		);

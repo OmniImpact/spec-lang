@@ -113,12 +113,12 @@ Class of Node is Icon{
 		if({ color != 0 }, {
 			SvgRenderer:shared:draw(
 				ctx: ctx,
-				svgSrc: :svg,
-				x: :bounds:x,
-				y: :bounds:y,
-				widthPx: :bounds:width,
-				heightPx: :bounds:height,
-				tintColor: :color,
+				svgSrc: svg,
+				x: bounds:x,
+				y: bounds:y,
+				widthPx: bounds:width,
+				heightPx: bounds:height,
+				tintColor: color,
 				useTint: true,
 				opacity: opacity
 			);
@@ -127,12 +127,12 @@ Class of Node is Icon{
 		if({ hasTintMaterial }, {
 			Icon:draw(
 				ctx: ctx,
-				svg: :svg,
-				x: :bounds:x,
-				y: :bounds:y,
-				w: :bounds:width,
-				h: :bounds:height,
-				tint: :tintMaterial,
+				svg: svg,
+				x: bounds:x,
+				y: bounds:y,
+				w: bounds:width,
+				h: bounds:height,
+				tint: tintMaterial,
 				opacity: opacity
 			);
 			return;
@@ -144,11 +144,11 @@ Class of Node is Icon{
 		});
 		SvgRenderer:shared:draw(
 			ctx: ctx,
-			svgSrc: :svg,
-			x: :bounds:x,
-			y: :bounds:y,
-			widthPx: :bounds:width,
-			heightPx: :bounds:height,
+			svgSrc: svg,
+			x: bounds:x,
+			y: bounds:y,
+			widthPx: bounds:width,
+			heightPx: bounds:height,
 			tintColor: effColor,
 			useTint: true,
 			opacity: opacity

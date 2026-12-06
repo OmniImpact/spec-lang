@@ -212,7 +212,7 @@ Class of Node is Spinner{
 				x: toInt(value: cx) - (tw / 2),
 				y: toInt(value: cy) - (th / 2),
 				text: pctTxt,
-				color: :activeTheme:foreground:background:fill:baseColorA():toArgb(),
+				color: activeTheme:foreground:background:fill:baseColorA():toArgb(),
 				pixelHeight: ph,
 				bold: true
 			);
@@ -223,10 +223,10 @@ Class of Node is Spinner{
 			local Int is th: DrawContext:measureHeight(pixelHeight: ph);
 			local Int is gap: :px(pt: activeTheme:sizes:compactControlPaddingPt * uiSf);
 			ctx:drawText(
-				x: :bounds:x + sz + gap,
-				y: :bounds:y + ((:bounds:height - th) / 2),
-				text: :label,
-				color: :activeTheme:foreground:edge:color:toArgb(),
+				x: bounds:x + sz + gap,
+				y: bounds:y + ((bounds:height - th) / 2),
+				text: label,
+				color: activeTheme:foreground:edge:color:toArgb(),
 				pixelHeight: ph
 			);
 		});

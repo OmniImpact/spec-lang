@@ -100,7 +100,7 @@ Class of LintRule is TemplateStringRule{
 			if({ mline:contains(needle: '.') && chainHasStrLit(expr: expr) && chainHasNonLit(expr: expr) }, {
 				issues:push(item: LintIssue(
 					line: expr:line,
-					isWarning: :isWarning(),
+					isWarning: isWarning(),
 					message: 'Consider using a template string ("...{{expr}}...") instead of `.` concatenation.'
 				));
 			});

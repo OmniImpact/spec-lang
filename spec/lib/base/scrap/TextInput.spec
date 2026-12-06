@@ -197,8 +197,8 @@ Class of Node is TextInput{
 			kind: kind,
 			beforeCursor: prevCur,
 			beforeAnchor: prevAnc,
-			afterCursor: :cursor,
-			afterAnchor: :selAnchor
+			afterCursor: cursor,
+			afterAnchor: selAnchor
 		));
 	}
 
@@ -493,7 +493,7 @@ Class of Node is TextInput{
 				canCut: hasSel,
 				canCopy: hasSel,
 				canPaste: hasClip,
-				canSelectAll: :text:length() > 0
+				canSelectAll: text:length() > 0
 			);
 			return true;
 		});

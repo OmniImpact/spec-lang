@@ -70,33 +70,46 @@ Class of LintRule is UnnecessarySelfColonRule{
 			local LintIssue is iss: issues:get(index: ii);
 			local String is sym: extractFlaggedName(msg: iss:message);
 			if({ sym != '' && iss:line >= 1 && iss:line <= maskedLines:length() }, {
-				local String is mline: maskedLines:get(index: iss:line - 1);
 				local String is needle: ':' . sym;
-				local Int is searchFrom: 0;
-				while({ searchFrom < mline:length() }, {
-					local String is tail: mline:substring(start: searchFrom, end: mline:length());
-					local Int is relIdx: tail:indexOf(search: needle, default: -1);
-					if({ relIdx < 0 }, {
-						searchFrom: mline:length();
-					}, {
-						local Int is idx: searchFrom + relIdx;
-						local String is prevCh: if({ idx > 0 }, { mline:charAt(index: idx - 1, default: '') }, { '' });
-						local Int is afterPos: idx + needle:length();
-						local String is nextCh: if({ afterPos < mline:length() }, { mline:charAt(index: afterPos, default: '') }, { '' });
-						if({ !isIdentChar(ch: prevCh) && prevCh != ':' && !isIdentChar(ch: nextCh) }, {
-							local String is key: "{{iss:line}}:{{idx}}";
-							if({ !seen:has(key: key) }, {
-								seen:set(key: key, value: '1');
-								fixes:push(item: LintFix(
-									ruleId: :id(),
-									title: "Remove redundant ':' on ':{{sym}}'",
-									safe: true,
-									edits: [TextEdit(startLine: iss:line, startCol: idx, endLine: iss:line, endCol: idx + 1, newText: '')]
-								));
+				local Int is scanLn: iss:line;
+				local Int is maxScan: iss:line + 25;
+				if({ maxScan > maskedLines:length() }, { maxScan: maskedLines:length(); });
+				local Boolean is foundOnFirst: false;
+				local Boolean is stopScan: false;
+				while({ scanLn <= maxScan && !stopScan }, {
+					local String is mline: maskedLines:get(index: scanLn - 1);
+					local Int is searchFrom: 0;
+					while({ searchFrom < mline:length() }, {
+						local String is tail: mline:substring(start: searchFrom, end: mline:length());
+						local Int is relIdx: tail:indexOf(search: needle, default: -1);
+						if({ relIdx < 0 }, {
+							searchFrom: mline:length();
+						}, {
+							local Int is idx: searchFrom + relIdx;
+							local String is prevCh: if({ idx > 0 }, { mline:charAt(index: idx - 1, default: '') }, { '' });
+							local Int is afterPos: idx + needle:length();
+							local String is nextCh: if({ afterPos < mline:length() }, { mline:charAt(index: afterPos, default: '') }, { '' });
+							if({ !isIdentChar(ch: prevCh) && prevCh != ':' && !isIdentChar(ch: nextCh) }, {
+								local String is key: "{{scanLn}}:{{idx}}";
+								if({ !seen:has(key: key) }, {
+									seen:set(key: key, value: '1');
+									fixes:push(item: LintFix(
+										ruleId: :id(),
+										title: "Remove redundant ':' on ':{{sym}}'",
+										safe: true,
+										edits: [TextEdit(startLine: scanLn, startCol: idx, endLine: scanLn, endCol: idx + 1, newText: '')]
+									));
+									if({ scanLn == iss:line }, { foundOnFirst: true; });
+									stopScan: true;
+								});
 							});
+							searchFrom: idx + 1;
 						});
-						searchFrom: idx + 1;
 					});
+					if({ foundOnFirst || mline:contains(needle: ';') }, {
+						stopScan: true;
+					});
+					scanLn++;
 				});
 			});
 			ii++;
@@ -255,7 +268,7 @@ Class of LintRule is UnnecessarySelfColonRule{
 	}
 
 	local Function of Boolean is isKeywordCall(String is name){
-		return name == 'of' || name == 'is' || name == 'if' || name == 'as' || name == 'to' || name == 'in' || name == 'on';
+		return name == 'of' || name == 'is' || name == 'if' || name == 'as' || name == 'to' || name == 'in' || name == 'on' || name == 'each' || name == 'while' || name == 'times' || name == 'repeat' || name == 'run' || name == 'unless' || name == 'match';
 	}
 
 	local Function of Boolean is isCompilerSynthField(String is name){

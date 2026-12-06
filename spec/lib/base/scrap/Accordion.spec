@@ -154,10 +154,10 @@ Class of Node is Accordion{
 		});
 		activeTheme:button:render(
 			ctx: ctx,
-			x: :headerBounds:x,
-			y: :headerBounds:y,
-			w: :headerBounds:width,
-			h: :headerBounds:height,
+			x: headerBounds:x,
+			y: headerBounds:y,
+			w: headerBounds:width,
+			h: headerBounds:height,
 			scaleFactor: sf,
 			effect: fx
 		);
@@ -191,8 +191,8 @@ Class of Node is Accordion{
 		ctx:drawText(
 			x: textX,
 			y: textY,
-			text: :title,
-			color: :activeTheme:foreground:background:fill:baseColorA():toArgb(),
+			text: title,
+			color: activeTheme:foreground:background:fill:baseColorA():toArgb(),
 			pixelHeight: fpx,
 			bold: true
 		);
@@ -200,10 +200,10 @@ Class of Node is Accordion{
 		if({ expanded && bodyBounds:height > 0 && children:length() > 0 }, {
 			activeTheme:panel:render(
 				ctx: ctx,
-				x: :bodyBounds:x,
-				y: :bodyBounds:y,
-				w: :bodyBounds:width,
-				h: :bodyBounds:height,
+				x: bodyBounds:x,
+				y: bodyBounds:y,
+				w: bodyBounds:width,
+				h: bodyBounds:height,
 				scaleFactor: sf
 			);
 			ctx:setClip(x: bodyBounds:x, y: bodyBounds:y, w: bodyBounds:width, h: bodyBounds:height);

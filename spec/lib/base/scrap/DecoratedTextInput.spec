@@ -156,7 +156,7 @@ Class of Node is DecoratedTextInput{
 		if({ cw > 0 && ch > 0 }, {
 			local Material is surfFill: Material(
 				name: 'decCenterFill',
-				background: :activeTheme:surface:resolvedBackground(),
+				background: activeTheme:surface:resolvedBackground(),
 				edge: MaterialEdge(style: StrokeStyle:NONE, thicknessPt: 0.0),
 				layer: MaterialLayer()
 			);

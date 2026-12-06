@@ -148,8 +148,8 @@ Class of Node is Checkbox{
 			});
 			ctx:drawText(
 				x: bx + box + padX,
-				y: :bounds:y + ((:bounds:height - th) / 2),
-				text: :label,
+				y: bounds:y + ((bounds:height - th) / 2),
+				text: label,
 				color: fg,
 				pixelHeight: ph
 			);

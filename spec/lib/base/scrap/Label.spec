@@ -163,9 +163,9 @@ Class of Node is Label{
 		if({ text == '' }, { return; });
 		if({ useTextStyle && !muted }, {
 			activeTheme:textStyles:forStyle(style: style):draw(
-				ctx: ctx, x: :bounds:x, y: :bounds:y, text: :text,
-				sizes: :activeTheme:sizes, windowScale: :activeScale:factor,
-				foreground: :activeTheme:foreground
+				ctx: ctx, x: bounds:x, y: bounds:y, text: text,
+				sizes: activeTheme:sizes, windowScale: activeScale:factor,
+				foreground: activeTheme:foreground
 			);
 			return;
 		});

@@ -90,8 +90,8 @@ Class of Node is Badge{
 		}, { if({ accentColor:alpha() > 0 }, {
 			local Material is accMat: Material(
 				name: 'badgeAccent',
-				background: MaterialBackground(fill: SolidFill(colorA: :accentColor)),
-				edge: MaterialEdge(style: btnEd:style, thicknessPt: btnEd:thicknessPt, color: :accentColor, cornerRadiusPt: pillRadPt),
+				background: MaterialBackground(fill: SolidFill(colorA: accentColor)),
+				edge: MaterialEdge(style: btnEd:style, thicknessPt: btnEd:thicknessPt, color: accentColor, cornerRadiusPt: pillRadPt),
 				layer: btn:resolvedLayer()
 			);
 			accMat:render(ctx: ctx, x: bounds:x, y: bounds:y, w: bounds:width, h: bounds:height, scaleFactor: sf, useCache: false);
@@ -116,20 +116,20 @@ Class of Node is Badge{
 			activeTheme:foreground:background:fill:baseColorA():toArgb()
 		});
 		ctx:drawText(
-			x: :bounds:x + padX,
-			y: :bounds:y + ((:bounds:height - th) / 2),
-			text: :text,
+			x: bounds:x + padX,
+			y: bounds:y + ((bounds:height - th) / 2),
+			text: text,
 			color: fg,
 			pixelHeight: ph,
-			bold: :accent || :accentColor:alpha() > 0
+			bold: accent || accentColor:alpha() > 0
 		);
 		if({ closable }, {
 			local Int is cw: closeZoneW();
 			local Int is xW: DrawContext:measureWidth(text: 'x', pixelHeight: ph);
 			local Int is xCol: if({ hoveredClose }, { activeTheme:effects:hover:applyToColor(c: Color:fromArgb(argb: fg)):toArgb() }, { fg });
 			ctx:drawText(
-				x: :bounds:x + :bounds:width - (padX / 2) - (cw / 2) - (xW / 2),
-				y: :bounds:y + ((:bounds:height - th) / 2),
+				x: bounds:x + bounds:width - (padX / 2) - (cw / 2) - (xW / 2),
+				y: bounds:y + ((bounds:height - th) / 2),
 				text: 'x',
 				color: xCol,
 				pixelHeight: ph

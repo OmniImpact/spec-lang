@@ -302,10 +302,10 @@ Class of Node is TabContainer{
 		if({ surf:hasAnchor() }, { fillOnly:setAnchor(anchor: surf:anchorMaterial()); });
 		fillOnly:render(
 			ctx: ctx,
-			x: :contentBounds:x,
-			y: :contentBounds:y,
-			w: :contentBounds:width,
-			h: :contentBounds:height,
+			x: contentBounds:x,
+			y: contentBounds:y,
+			w: contentBounds:width,
+			h: contentBounds:height,
 			scaleFactor: sf,
 			useCache: false
 		);

@@ -146,8 +146,8 @@ Class of Node is RadioButton{
 			});
 			ctx:drawText(
 				x: bx + dia + padX,
-				y: :bounds:y + ((:bounds:height - th) / 2),
-				text: :label,
+				y: bounds:y + ((bounds:height - th) / 2),
+				text: label,
 				color: fg,
 				pixelHeight: ph
 			);

@@ -72,11 +72,11 @@ Class of Node is VulkanViewport{
 		);
 		if({ vkReady && sphereInCube }, {
 			vk:setMesh(
-				vertAddr: :sphere:vertAddr,
-				vertBytes: :sphere:vertBytes,
-				idxAddr: :sphere:idxAddr,
-				idxBytes: :sphere:idxBytes,
-				idxCount: :sphere:idxCount
+				vertAddr: sphere:vertAddr,
+				vertBytes: sphere:vertBytes,
+				idxAddr: sphere:idxAddr,
+				idxBytes: sphere:idxBytes,
+				idxCount: sphere:idxCount
 			);
 		});
 	}
@@ -139,26 +139,26 @@ Class of Node is VulkanViewport{
 				vi: vi + 1;
 			});
 			vk:setMesh(
-				vertAddr: :sphere:vertAddr,
-				vertBytes: :sphere:vertBytes,
-				idxAddr: :sphere:idxAddr,
-				idxBytes: :sphere:idxBytes,
-				idxCount: :sphere:idxCount
+				vertAddr: sphere:vertAddr,
+				vertBytes: sphere:vertBytes,
+				idxAddr: sphere:idxAddr,
+				idxBytes: sphere:idxBytes,
+				idxCount: sphere:idxCount
 			);
 			vk:setBlendMesh(
-				vertAddr: :roomVert36Addr,
+				vertAddr: roomVert36Addr,
 				vertBytes: r36Bytes,
-				idxAddr: :roomCube:idxAddr,
-				idxBytes: :roomCube:idxBytes,
-				idxCount: :roomCube:idxCount
+				idxAddr: roomCube:idxAddr,
+				idxBytes: roomCube:idxBytes,
+				idxCount: roomCube:idxCount
 			);
 		}, {
 			vk:setMesh(
-				vertAddr: :cube:vertAddr,
-				vertBytes: :cube:vertBytes,
-				idxAddr: :cube:idxAddr,
-				idxBytes: :cube:idxBytes,
-				idxCount: :cube:idxCount
+				vertAddr: cube:vertAddr,
+				vertBytes: cube:vertBytes,
+				idxAddr: cube:idxAddr,
+				idxBytes: cube:idxBytes,
+				idxCount: cube:idxCount
 			);
 		});
 		vkReady: true;

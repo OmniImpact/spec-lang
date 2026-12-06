@@ -162,7 +162,7 @@ Class is FileWatcher{
 				local FileWatchEvent is ev: FileWatchEvent(
 					path: p,
 					kind: :kindFromCode(code: kCode),
-					backend: :activeBackend,
+					backend: activeBackend,
 					info: info,
 					timestampNs: Time:nowNs()
 				);
@@ -229,7 +229,7 @@ Class is FileWatcher{
 			local Int is t: timeoutMs;
 			while({ true }, {
 				local Int is got: base:sysinternal:FileWatcher:pal_watch_poll(
-					watch_handle: :watchHandle,
+					watch_handle: watchHandle,
 					timeout_ms: t,
 					out_kind_addr: kindBuf,
 					out_path_buf: pathBuf,

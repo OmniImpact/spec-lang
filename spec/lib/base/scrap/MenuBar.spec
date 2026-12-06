@@ -668,7 +668,7 @@ Class of Node is MenuBar{
 					textCol: fg,
 					ph: ph,
 					th: th,
-					showBadge: :showTopShortcutBadges
+					showBadge: showTopShortcutBadges
 				);
 			});
 			i: i + 1;
@@ -682,8 +682,8 @@ Class of Node is MenuBar{
 			});
 			local Int is ow: DrawContext:measureWidth(text: '...', pixelHeight: ph);
 			ctx:drawText(
-				x: :overflowBtnRect:x + ((:overflowBtnRect:width - ow) / 2),
-				y: :overflowBtnRect:y + ((:overflowBtnRect:height - th) / 2),
+				x: overflowBtnRect:x + ((overflowBtnRect:width - ow) / 2),
+				y: overflowBtnRect:y + ((overflowBtnRect:height - th) / 2),
 				text: '...',
 				color: fg,
 				pixelHeight: ph

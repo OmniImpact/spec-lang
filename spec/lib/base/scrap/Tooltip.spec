@@ -101,7 +101,7 @@ Class of Node is Tooltip{
 			x: bx + padX,
 			y: by + padY,
 			text: text,
-			color: :activeTheme:foreground:background:fill:baseColorA():toArgb(),
+			color: activeTheme:foreground:background:fill:baseColorA():toArgb(),
 			pixelHeight: ph
 		);
 		ctx:popVisual();

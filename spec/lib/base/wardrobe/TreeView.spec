@@ -222,7 +222,7 @@ Class of Node is TreeView{
 		local Int is i: 0;
 		while({ i < rLen }, {
 			appendFlat(
-				node: :roots:get(index: i),
+				node: roots:get(index: i),
 				depth: 0,
 				isLast: i == rLen - 1,
 				ancestors: Array(),

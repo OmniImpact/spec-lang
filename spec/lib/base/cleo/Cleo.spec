@@ -358,15 +358,15 @@ Class is Cleo{
 		if(check: { hasOuter }, then: {
 			Output:line(text: buildRuleLine(
 				leftCap: og:topLeft, fill: og:top, rightCap: og:topRight,
-				innerW: innerW, lineColor: :borderColor,
-				titleText: :title, tFg: :titleColor, tBg: :titleBgColor
+				innerW: innerW, lineColor: borderColor,
+				titleText: title, tFg: titleColor, tBg: titleBgColor
 			));
 		}, else: {
 			if({ title != '' }, {
 				Output:line(text: buildHeaderRow(
 					leftB: '', rightB: '', innerW: innerW,
-					titleText: :title, tFg: :titleColor, tBg: :titleBgColor,
-					secFg: :fgColor, secBg: :bgColor
+					titleText: title, tFg: titleColor, tBg: titleBgColor,
+					secFg: fgColor, secBg: bgColor
 				));
 			});
 		});
@@ -398,7 +398,7 @@ Class is Cleo{
 					if({ inlineSecTitle }, { divTitle: section:title; });
 					Output:line(text: buildRuleLine(
 						leftCap: dl, fill: dg:divMid, rightCap: dr,
-						innerW: innerW, lineColor: :dividerColor,
+						innerW: innerW, lineColor: dividerColor,
 						titleText: divTitle,
 						tFg: section:titleColor, tBg: section:titleBgColor
 					));
@@ -597,15 +597,15 @@ Class is Cleo{
 			if(check: { hasOuter }, then: {
 				lines:add(item: buildRuleLine(
 					leftCap: og:topLeft, fill: og:top, rightCap: og:topRight,
-					innerW: innerW, lineColor: :borderColor,
-					titleText: :title, tFg: :titleColor, tBg: :titleBgColor
+					innerW: innerW, lineColor: borderColor,
+					titleText: title, tFg: titleColor, tBg: titleBgColor
 				));
 			}, else: {
 				if({ title != '' }, {
 					lines:add(item: buildHeaderRow(
 						leftB: '', rightB: '', innerW: innerW,
-						titleText: :title, tFg: :titleColor, tBg: :titleBgColor,
-						secFg: :fgColor, secBg: :bgColor
+						titleText: title, tFg: titleColor, tBg: titleBgColor,
+						secFg: fgColor, secBg: bgColor
 					));
 				});
 			});
@@ -627,7 +627,7 @@ Class is Cleo{
 						if({ inlineSecTitle }, { divTitle: sec:title; });
 						lines:add(item: buildRuleLine(
 							leftCap: dl, fill: dg:divMid, rightCap: dr,
-							innerW: innerW, lineColor: :dividerColor,
+							innerW: innerW, lineColor: dividerColor,
 							titleText: divTitle,
 							tFg: sec:titleColor, tBg: sec:titleBgColor
 						));
@@ -673,7 +673,7 @@ Class is Cleo{
 		if({ hasOuter }, {
 			lines:add(item: buildRuleLine(
 				leftCap: og:bottomLeft, fill: og:bottom, rightCap: og:bottomRight,
-				innerW: innerW, lineColor: :borderColor,
+				innerW: innerW, lineColor: borderColor,
 				titleText: '', tFg: CleoColor:default(), tBg: CleoColor:default()
 			));
 		});
@@ -787,7 +787,7 @@ Class is Cleo{
 						local BorderGlyphs is og: BorderGlyphs:forStyle(style: outerBorder);
 						Output:line(text: buildRuleLine(
 							leftCap: og:bottomLeft, fill: og:bottom, rightCap: og:bottomRight,
-							innerW: innerW, lineColor: :borderColor,
+							innerW: innerW, lineColor: borderColor,
 							titleText: '', tFg: CleoColor:default(), tBg: CleoColor:default()
 						));
 					});

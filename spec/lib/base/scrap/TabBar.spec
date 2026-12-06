@@ -431,9 +431,9 @@ Class of Node is TabBar{
 		if({ attachedToSurface }, {
 			local Material is btnMat: Material(
 				name: 'tabControlBtn',
-				background: :activeTheme:button:resolvedBackground(),
+				background: activeTheme:button:resolvedBackground(),
 				edge: MaterialEdge(style: StrokeStyle:NONE, thicknessPt: 0.0),
-				layer: :activeTheme:button:resolvedLayer()
+				layer: activeTheme:button:resolvedLayer()
 			);
 			btnMat:render(ctx: ctx, x: r:x, y: r:y, w: r:width, h: r:height, scaleFactor: sf, effect: fx, useCache: false);
 			local MaterialEdge is ed: activeTheme:surface:resolvedEdge();
@@ -677,15 +677,15 @@ Class of Node is TabBar{
 					local Material is tabMat: Material(
 						name: 'activeTab',
 						background: MaterialBackground(
-							fill: :activeTheme:button:resolvedBackground():fill,
+							fill: activeTheme:button:resolvedBackground():fill,
 							blendMode: MaterialBlendMode:NORMAL,
 							blendShape: MaterialBlendShape:LINEAR,
 							opacity: 0.9,
 							endOpacity: 0.0,
-							angleDeg: :blendAngleForEdge(edge: :attachedEdge)
+							angleDeg: blendAngleForEdge(edge: attachedEdge)
 						),
 						edge: MaterialEdge(style: StrokeStyle:NONE, thicknessPt: 0.0),
-						layer: :activeTheme:button:resolvedLayer()
+						layer: activeTheme:button:resolvedLayer()
 					);
 					tabMat:setAnchor(anchor: if({ useBackgroundSurface }, { activeTheme:background }, { activeTheme:surface }));
 					paintTabFillWithOuterRadius(ctx: ctx, baseMat: tabMat, tr: tr, radPt: radPt, rPx: rPx, sf: sf, fx: EffectConfig());
@@ -693,9 +693,9 @@ Class of Node is TabBar{
 					local EffectConfig is fx: if({ isHov }, { activeTheme:effects:hover }, { EffectConfig() });
 					local Material is inactMat: Material(
 						name: 'inactiveTab',
-						background: :activeTheme:button:resolvedBackground(),
+						background: activeTheme:button:resolvedBackground(),
 						edge: MaterialEdge(style: StrokeStyle:NONE, thicknessPt: 0.0),
-						layer: :activeTheme:button:resolvedLayer()
+						layer: activeTheme:button:resolvedLayer()
 					);
 					paintTabFillWithOuterRadius(ctx: ctx, baseMat: inactMat, tr: tr, radPt: radPt, rPx: rPx, sf: sf, fx: fx);
 				});
@@ -807,18 +807,18 @@ Class of Node is TabBar{
 		if({ overflowing }, {
 			ctx:clearClip();
 			paintControlBtn(
-				ctx: ctx, r: :leftBtnRect, dir: -1,
-				hovered: :hoverControl == 1, active: false, enabled: :scrollOffset > 0,
+				ctx: ctx, r: leftBtnRect, dir: -1,
+				hovered: hoverControl == 1, active: false, enabled: scrollOffset > 0,
 				sf: sf, fg: fg, muted: muted
 			);
 			paintControlBtn(
-				ctx: ctx, r: :menuBtnRect, dir: 0,
-				hovered: :hoverControl == 2, active: :menuOpen, enabled: true,
+				ctx: ctx, r: menuBtnRect, dir: 0,
+				hovered: hoverControl == 2, active: menuOpen, enabled: true,
 				sf: sf, fg: fg, muted: muted
 			);
 			paintControlBtn(
-				ctx: ctx, r: :rightBtnRect, dir: 1,
-				hovered: :hoverControl == 3, active: false, enabled: :scrollOffset < :maxScroll,
+				ctx: ctx, r: rightBtnRect, dir: 1,
+				hovered: hoverControl == 3, active: false, enabled: scrollOffset < maxScroll,
 				sf: sf, fg: fg, muted: muted
 			);
 		});
@@ -841,10 +841,10 @@ Class of Node is TabBar{
 		local Float is sf: activeScale:factor * uiSf;
 		activeTheme:layer:render(
 			ctx: ctx,
-			x: :menuPopupRect:x,
-			y: :menuPopupRect:y,
-			w: :menuPopupRect:width,
-			h: :menuPopupRect:height,
+			x: menuPopupRect:x,
+			y: menuPopupRect:y,
+			w: menuPopupRect:width,
+			h: menuPopupRect:height,
 			scaleFactor: sf
 		);
 		ctx:setClip(x: menuPopupRect:x, y: menuPopupRect:y, w: menuPopupRect:width, h: menuPopupRect:height);
@@ -861,21 +861,21 @@ Class of Node is TabBar{
 				local EffectConfig is fx: if({ tabIdx == selectedIndex }, { activeTheme:effects:active }, { activeTheme:effects:hover });
 				activeTheme:button:render(
 					ctx: ctx,
-					x: :menuPopupRect:x + pad,
+					x: menuPopupRect:x + pad,
 					y: iy,
-					w: :menuPopupRect:width - (pad * 2),
+					w: menuPopupRect:width - (pad * 2),
 					h: itemH,
 					scaleFactor: sf,
 					effect: fx
 				);
 			});
 			ctx:drawText(
-				x: :menuPopupRect:x + pad + 8,
+				x: menuPopupRect:x + pad + 8,
 				y: iy + ((itemH - th) / 2),
-				text: :tabs:get(index: tabIdx, default: ''),
+				text: tabs:get(index: tabIdx, default: ''),
 				color: fg,
 				pixelHeight: ph,
-				bold: tabIdx == :selectedIndex
+				bold: tabIdx == selectedIndex
 			);
 			i: i + 1;
 		});

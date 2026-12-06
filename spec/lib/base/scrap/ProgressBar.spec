@@ -106,10 +106,10 @@ Class of Node is ProgressBar{
 		local Float is sf: activeScale:factor * uiSf;
 		activeTheme:groove:render(
 			ctx: ctx,
-			x: :bounds:x,
-			y: :bounds:y,
-			w: :bounds:width,
-			h: :bounds:height,
+			x: bounds:x,
+			y: bounds:y,
+			w: bounds:width,
+			h: bounds:height,
 			scaleFactor: sf
 		);
 
@@ -170,10 +170,10 @@ Class of Node is ProgressBar{
 			local Int is tw: DrawContext:measureWidth(text: txt, pixelHeight: ph, bold: true);
 			local Int is th: DrawContext:measureHeight(pixelHeight: ph);
 			ctx:drawText(
-				x: :bounds:x + ((:bounds:width - tw) / 2),
-				y: :bounds:y + ((:bounds:height - th) / 2),
+				x: bounds:x + ((bounds:width - tw) / 2),
+				y: bounds:y + ((bounds:height - th) / 2),
 				text: txt,
-				color: :activeTheme:foreground:background:fill:baseColorA():toArgb(),
+				color: activeTheme:foreground:background:fill:baseColorA():toArgb(),
 				pixelHeight: ph,
 				bold: true
 			);

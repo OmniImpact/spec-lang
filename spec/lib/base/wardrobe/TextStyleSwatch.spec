@@ -29,10 +29,10 @@ Class of Node is TextStyleSwatch{
 		local Float is sf: activeScale:factor * uiSf;
 		activeTheme:groove:render(
 			ctx: ctx,
-			x: :bounds:x,
-			y: :bounds:y,
-			w: :bounds:width,
-			h: :bounds:height,
+			x: bounds:x,
+			y: bounds:y,
+			w: bounds:width,
+			h: bounds:height,
 			scaleFactor: sf
 		);
 
@@ -43,8 +43,8 @@ Class of Node is TextStyleSwatch{
 
 		ctx:setClip(x: bounds:x + 4, y: bounds:y + 4, w: bounds:width - 8, h: bounds:height - 8);
 		ctx:drawText(
-			x: :bounds:x + pad,
-			y: :bounds:y + :px(pt: 8.0 * uiSf),
+			x: bounds:x + pad,
+			y: bounds:y + px(pt: 8.0 * uiSf),
 			text: sp:name . ' (' . ((sp:sizePercent as Int) as String) . '%)',
 			color: mutedCol,
 			pixelHeight: if({ infoPh > 9 }, { infoPh - 1 }, { infoPh })

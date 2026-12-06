@@ -59,9 +59,9 @@ Class of Node is SelectPopupList{
 				activeTheme:button:render(ctx: ctx, x: bounds:x, y: iy, w: bounds:width, h: itemH, scaleFactor: sf, effect: fx);
 			});
 			ctx:drawText(
-				x: :bounds:x + 6,
+				x: bounds:x + 6,
 				y: iy + ((itemH - th) / 2),
-				text: :options:get(index: i, default: ''),
+				text: options:get(index: i, default: ''),
 				color: fg,
 				pixelHeight: ph
 			);

@@ -228,7 +228,7 @@ Class of Node is NumberInput{
 		if({ centerW > 0 && ch > 0 }, {
 			local Material is numFill: Material(
 				name: 'numCenterFill',
-				background: :activeTheme:surface:resolvedBackground(),
+				background: activeTheme:surface:resolvedBackground(),
 				edge: MaterialEdge(style: StrokeStyle:NONE, thicknessPt: 0.0),
 				layer: MaterialLayer()
 			);

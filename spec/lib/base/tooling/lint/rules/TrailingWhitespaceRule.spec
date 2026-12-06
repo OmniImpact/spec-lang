@@ -47,7 +47,7 @@ Class of LintRule is TrailingWhitespaceRule{
 				});
 				if({ endIdx < line:length() }, {
 					fixes:push(item: LintFix(
-						ruleId: :id(),
+						ruleId: id(),
 						title: 'Remove trailing whitespace',
 						safe: true,
 						edits: [TextEdit(startLine: lineNum, startCol: endIdx, endLine: lineNum, endCol: line:length(), newText: '')]

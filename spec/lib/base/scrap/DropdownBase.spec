@@ -124,8 +124,8 @@ Class of Node is DropdownBase{
 			if({ focused }, { activeTheme:effects:focus }, { EffectConfig() })
 		});
 		activeTheme:button:render(
-			ctx: ctx, x: :bounds:x, y: :bounds:y, w: :bounds:width, h: :bounds:height,
-			scaleFactor: :activeScale:factor * :activeTheme:sizes:uiScaleFactor, effect: fx
+			ctx: ctx, x: bounds:x, y: bounds:y, w: bounds:width, h: bounds:height,
+			scaleFactor: activeScale:factor * activeTheme:sizes:uiScaleFactor, effect: fx
 		);
 	}
 
@@ -157,10 +157,10 @@ Class of Node is DropdownBase{
 			ctx:pushVisual(opacity: alpha, offsetY: anim:offsetY:current);
 			activeTheme:layer:render(
 				ctx: ctx,
-				x: :popupBounds:x,
-				y: :popupBounds:y,
-				w: :popupBounds:width,
-				h: :popupBounds:height,
+				x: popupBounds:x,
+				y: popupBounds:y,
+				w: popupBounds:width,
+				h: popupBounds:height,
 				scaleFactor: sf
 			);
 			ctx:setClip(x: popupBounds:x, y: popupBounds:y, w: popupBounds:width, h: popupBounds:height);

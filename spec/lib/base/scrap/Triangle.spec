@@ -107,12 +107,12 @@ Class of Node is Triangle{
 		});
 		Triangle:draw(
 			ctx: ctx,
-			x: :bounds:x,
-			y: :bounds:y,
-			w: :bounds:width,
-			h: :bounds:height,
+			x: bounds:x,
+			y: bounds:y,
+			w: bounds:width,
+			h: bounds:height,
 			color: col,
-			direction: :direction
+			direction: direction
 		);
 	}
 }

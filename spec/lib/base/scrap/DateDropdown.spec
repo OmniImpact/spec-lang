@@ -169,9 +169,9 @@ Class of DropdownBase is DateDropdown{
 			local Int is isz: ph;
 			SvgRenderer:shared:draw(
 				ctx: ctx,
-				svgSrc: :iconSvg,
+				svgSrc: iconSvg,
 				x: tx,
-				y: :bounds:y + (:bounds:height - isz) / 2,
+				y: bounds:y + (bounds:height - isz) / 2,
 				widthPx: isz,
 				heightPx: isz,
 				tintColor: fg,
@@ -187,8 +187,8 @@ Class of DropdownBase is DateDropdown{
 		if({ ah < 4 }, { ah: 4; });
 		Triangle:draw(
 			ctx: ctx,
-			x: :bounds:x + :bounds:width - padX - aw,
-			y: :bounds:y + (:bounds:height - ah) / 2,
+			x: bounds:x + bounds:width - padX - aw,
+			y: bounds:y + (bounds:height - ah) / 2,
 			w: aw,
 			h: ah,
 			color: fg,

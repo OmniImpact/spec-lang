@@ -147,20 +147,20 @@ Class of Node is Button{
 		local EffectConfig is fx: blendInteractiveEffect(effects: activeTheme:effects, active: selected);
 		if({ enabled && focused && !hovered && !pressed }, {
 			fx: EffectConfig(
-				brightness: fx:brightness + :activeTheme:effects:focus:brightness,
-				saturationShift: fx:saturationShift + :activeTheme:effects:focus:saturationShift,
-				tintShiftDeg: fx:tintShiftDeg + :activeTheme:effects:focus:tintShiftDeg,
-				glowBoostPt: fx:glowBoostPt + :activeTheme:effects:focus:glowBoostPt
+				brightness: fx:brightness + activeTheme:effects:focus:brightness,
+				saturationShift: fx:saturationShift + activeTheme:effects:focus:saturationShift,
+				tintShiftDeg: fx:tintShiftDeg + activeTheme:effects:focus:tintShiftDeg,
+				glowBoostPt: fx:glowBoostPt + activeTheme:effects:focus:glowBoostPt
 			);
 		});
 		local Float is sf: activeScale:factor * activeTheme:sizes:uiScaleFactor;
 		if({ drawTop && drawRight && drawBottom && drawLeft && !flatCorners }, {
 			activeTheme:button:render(
 				ctx: ctx,
-				x: :bounds:x,
-				y: :bounds:y,
-				w: :bounds:width,
-				h: :bounds:height,
+				x: bounds:x,
+				y: bounds:y,
+				w: bounds:width,
+				h: bounds:height,
 				scaleFactor: sf,
 				effect: fx
 			);
@@ -198,10 +198,10 @@ Class of Node is Button{
 				ctx:setClip(x: bounds:x, y: bounds:y, w: bounds:width, h: bounds:height);
 				btn:render(
 					ctx: ctx,
-					x: :bounds:x - padL,
-					y: :bounds:y - padT,
-					w: :bounds:width + padL + padR,
-					h: :bounds:height + padT + padB,
+					x: bounds:x - padL,
+					y: bounds:y - padT,
+					w: bounds:width + padL + padR,
+					h: bounds:height + padT + padB,
 					scaleFactor: sf,
 					effect: fx,
 					useCache: false
