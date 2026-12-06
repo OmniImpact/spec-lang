@@ -339,15 +339,15 @@ Class is DateTime{
 	}
 
 	local Function of String is pad2(Int is n){
-		return if({ n < 10 }, { "0" . (n as String) }, { n as String });
+		return if({ n < 10 }, { "0{{n}}" }, { n as String });
 	}
 
 	local Function of String is pad3(Int is n){
 		if({ n < 10 }, {
-			return "00" . (n as String);
+			return "00{{n}}";
 		});
 		if({ n < 100 }, {
-			return "0" . (n as String);
+			return "0{{n}}";
 		});
 		return n as String;
 	}
@@ -357,25 +357,25 @@ Class is DateTime{
 			return "-" . pad4(n: -n);
 		});
 		if({ n < 10 }, {
-			return "000" . (n as String);
+			return "000{{n}}";
 		});
 		if({ n < 100 }, {
-			return "00" . (n as String);
+			return "00{{n}}";
 		});
 		if({ n < 1000 }, {
-			return "0" . (n as String);
+			return "0{{n}}";
 		});
 		return n as String;
 	}
 
 	## Formats the calendar date as `YYYY-MM-DD`.
 	Function of String is formatDate(){
-		return pad4(n: year) . "-" . pad2(n: month) . "-" . pad2(n: day);
+		return "{{pad4(n: year)}}-{{pad2(n: month)}}-{{pad2(n: day)}}";
 	}
 
 	## Formats the wall-clock time as `HH:MM:SS`.
 	Function of String is formatTime(){
-		return pad2(n: hour) . ":" . pad2(n: minute) . ":" . pad2(n: second);
+		return "{{pad2(n: hour)}}:{{pad2(n: minute)}}:{{pad2(n: second)}}";
 	}
 
 	## Formats the wall-clock time as `HH:MM`.
@@ -395,7 +395,7 @@ Class is DateTime{
 
 	## Formats the date and time in ISO-8601 format (`YYYY-MM-DDTHH:MM:SS.mmmZ` or `±HH:MM`).
 	Function of String is formatIso(){
-		local String is base: formatDate() . "T" . formatTime() . "." . pad3(n: millisecond);
+		local String is base: "{{formatDate()}}T{{formatTime()}}.{{pad3(n: millisecond)}}";
 		if({ offsetSec == 0 }, {
 			return base . "Z";
 		});
@@ -403,7 +403,7 @@ Class is DateTime{
 		local Int is absOff: if({ offsetSec >= 0 }, { offsetSec }, { -offsetSec });
 		local Int is offH: absOff / 3600;
 		local Int is offM: (absOff % 3600) / 60;
-		return base . sign . pad2(n: offH) . ":" . pad2(n: offM);
+		return "{{base}}{{sign}}{{pad2(n: offH)}}:{{pad2(n: offM)}}";
 	}
 
 	## Parses an ISO-8601 timestamp (`YYYY-MM-DD`, `YYYY-MM-DDTHH:MM:SS[.mmm][Z|±HH:MM]`).

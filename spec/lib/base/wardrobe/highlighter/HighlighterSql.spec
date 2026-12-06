@@ -90,7 +90,7 @@ Class of Highlighter is HighlighterSql{
 					j: j + 1;
 				});
 				local String is word: lineStr:substring(start: i, end: j);
-				if({ keywords:contains(needle: ' ' . word:toUpper() . ' ') }, {
+				if({ keywords:contains(needle: " {{word:toUpper()}} ") }, {
 					curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: word, color: theme:synKeyword, fpx: fpx, bold: true, italic: false);
 				}, {
 					curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: word, color: theme:textPrimary, fpx: fpx, bold: false, italic: false);

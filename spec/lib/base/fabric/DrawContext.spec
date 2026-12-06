@@ -646,7 +646,7 @@ Class is DrawContext{
 	}
 
 	local Function of Int is getOrBuildPatternChunk(FillStyle is fill, String is baseKey, Int is chunkX, Int is chunkY){
-		local String is key: baseKey . '|' . (chunkX as String) . '|' . (chunkY as String);
+		local String is key: "{{baseKey}}|{{chunkX}}|{{chunkY}}";
 		DrawContext:fillTexLock:lock();
 		local Int is i: 0;
 		while({ i < DrawContext:fillTexKeys:length() }, {

@@ -71,7 +71,7 @@ Class of FillStyle, FillStyleBase is VoronoiFill{
 	replace Function of Boolean is isScreenSpace(){ return true; }
 	## Computes/returns cache key (`String`).
 	replace Function of String is cacheKey(){
-		return 'voronoi|' . (colorA:toArgb() as String) . '|' . (colorB:toArgb() as String) . '|' . (cellWidth as String) . '|' . (cellHeight as String) . '|' . (angleDeg as String) . '|' . (colorVariation as String) . '|' . (borderBlend as String) . '|' . (jitter as String) . '|' . (distanceMetric as String) . '|' . (borderWidth as String) . '|' . (borderColor:toArgb() as String) . '|' . (seed as String) . '|' . (brightness as String) . '|' . (tintShiftDeg as String) . '|' . (saturationShift as String);
+		return "voronoi|{{colorA:toArgb()}}|{{colorB:toArgb()}}|{{cellWidth}}|{{cellHeight}}|{{angleDeg}}|{{colorVariation}}|{{borderBlend}}|{{jitter}}|{{distanceMetric}}|{{borderWidth}}|{{borderColor:toArgb()}}|{{seed}}|{{brightness}}|{{tintShiftDeg}}|{{saturationShift}}";
 	}
 	## Computes/returns base color a (`Color`).
 	replace Function of Color is baseColorA(){ return colorA; }

@@ -61,7 +61,7 @@ Class of FillStyle, FillStyleBase is PerlinFill{
 	replace Function of Boolean is isScreenSpace(){ return true; }
 	## Computes/returns cache key (`String`).
 	replace Function of String is cacheKey(){
-		return 'perlin|' . (colorA:toArgb() as String) . '|' . (colorB:toArgb() as String) . '|' . (scaleX as String) . '|' . (scaleY as String) . '|' . (angleDeg as String) . '|' . (contrast as String) . '|' . (smoothness as String) . '|' . (octaves as String) . '|' . (seed as String) . '|' . (brightness as String) . '|' . (tintShiftDeg as String) . '|' . (saturationShift as String);
+		return "perlin|{{colorA:toArgb()}}|{{colorB:toArgb()}}|{{scaleX}}|{{scaleY}}|{{angleDeg}}|{{contrast}}|{{smoothness}}|{{octaves}}|{{seed}}|{{brightness}}|{{tintShiftDeg}}|{{saturationShift}}";
 	}
 	## Computes/returns base color a (`Color`).
 	replace Function of Color is baseColorA(){ return colorA; }

@@ -92,13 +92,13 @@ Class of LintRule is PreferCompositionRule{
 						issues:push(item: LintIssue(
 							line: expr:line,
 							isWarning: isWarning(),
-							message: "Prefer declarative composition ('children: Array([...])') when constructing '" . recv . "' instead of imperative '" . cd:name . "(...)'."
+							message: "Prefer declarative composition ('children: Array([...])') when constructing '{{recv}}' instead of imperative '{{cd:name}}(...)'."
 						));
 					}, {
 						issues:push(item: LintIssue(
 							line: expr:line,
 							isWarning: isWarning(),
-							message: "Prefer declarative composition ('children:' or 'setChildren(...)') instead of imperative '" . cd:name . "(...)'."
+							message: "Prefer declarative composition ('children:' or 'setChildren(...)') instead of imperative '{{cd:name}}(...)'."
 						));
 					});
 				});

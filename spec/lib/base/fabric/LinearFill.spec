@@ -61,7 +61,7 @@ Class of FillStyle, FillStyleBase is LinearFill{
 	replace Function of Boolean is isScreenSpace(){ return false; }
 	## Computes/returns cache key (`String`).
 	replace Function of String is cacheKey(){
-		return 'linear|' . (bounds:ordinal() as String) . '|' . (colorA:toArgb() as String) . '|' . (colorB:toArgb() as String) . '|' . (centerX as String) . '|' . (centerY as String) . '|' . (angleDeg as String) . '|' . (blendWidth as String) . '|' . (reflected as String) . '|' . (smooth as String) . '|' . (brightness as String) . '|' . (tintShiftDeg as String) . '|' . (saturationShift as String);
+		return "linear|{{bounds:ordinal()}}|{{colorA:toArgb()}}|{{colorB:toArgb()}}|{{centerX}}|{{centerY}}|{{angleDeg}}|{{blendWidth}}|{{reflected}}|{{smooth}}|{{brightness}}|{{tintShiftDeg}}|{{saturationShift}}";
 	}
 	## Computes/returns base color a (`Color`).
 	replace Function of Color is baseColorA(){ return colorA; }

@@ -515,7 +515,7 @@ Class is SvgRenderer{
 	## Computes/returns rasterize (`SvgBitmap`) from [svgSrc], [widthPx], [heightPx].
 	Function of SvgBitmap is rasterize(String is svgSrc, Int is widthPx, Int is heightPx){
 		if({ widthPx <= 0 || heightPx <= 0 }, { return SvgBitmap(); });
-		local String is cacheKey: svgSrc . ':' . (widthPx as String) . 'x' . (heightPx as String);
+		local String is cacheKey: "{{svgSrc}}:{{widthPx}}x{{heightPx}}";
 		if({ bitmapCache:has(key: cacheKey) }, {
 			return bitmapCache:get(key: cacheKey, default: SvgBitmap());
 		});
@@ -590,7 +590,7 @@ Class is SvgRenderer{
 	## Returns a cached [SvgBitmap], or when [asyncEnabled] is true, queues background rasterization and returns an empty bitmap.
 	Function of SvgBitmap is tryGetBitmap(String is svgSrc, Int is widthPx, Int is heightPx){
 		if({ svgSrc == '' || widthPx <= 0 || heightPx <= 0 }, { return SvgBitmap(); });
-		local String is cacheKey: svgSrc . ':' . (widthPx as String) . 'x' . (heightPx as String);
+		local String is cacheKey: "{{svgSrc}}:{{widthPx}}x{{heightPx}}";
 		if({ bitmapCache:has(key: cacheKey) }, {
 			return bitmapCache:get(key: cacheKey, default: SvgBitmap());
 		});

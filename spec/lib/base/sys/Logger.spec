@@ -24,7 +24,7 @@ Class is Logger{
 		if({ level == 2 }, { lvlName: 'WARN'; });
 		if({ level >= 3 }, { lvlName: 'ERROR'; });
 		local DateTime is ts: DateTime:utcNow();
-		return '[' . ts:formatIso() . '] [' . lvlName . '] [' . tag . '] ' . message;
+		return "[{{ts:formatIso()}}] [{{lvlName}}] [{{tag}}] {{message}}";
 	}
 
 	## Executes log with [level], [message].

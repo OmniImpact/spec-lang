@@ -89,8 +89,9 @@ Class of Node is MaterialEditor{
 		local Int is absS: if({ neg }, { 0 - scaled }, { scaled });
 		local Int is whole: absS / 100;
 		local Int is frac: absS % 100;
-		local String is fracStr: if({ frac < 10 }, { '0' . (frac as String) }, { frac as String });
-		return if({ neg }, { '-' }, { '' }) . (whole as String) . '.' . fracStr;
+		local String is fracStr: if({ frac < 10 }, { "0{{frac}}" }, { frac as String });
+		local String is sign: if({ neg }, { '-' }, { '' });
+		return "{{sign}}{{whole}}.{{fracStr}}";
 	}
 
 	local Function of Node is makeFloatCtrl(

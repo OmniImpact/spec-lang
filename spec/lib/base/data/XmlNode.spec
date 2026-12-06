@@ -130,7 +130,7 @@ Class is XmlNode{
 		local Array of String is aKeys: attrs:keys();
 		times(count: aKeys:length(), worker: local Function(Int is ai){
 			local String is k: aKeys:get(index: ai, default: '');
-			out: out . ' ' . k . '="' . attrs:getString(key: k) . '"';
+			out: "{{out}} {{k}}=\"{{attrs:getString(key: k)}}\"";
 		});
 		if({ children:length() == 0 }, {
 			return out . ' />';
@@ -139,6 +139,6 @@ Class is XmlNode{
 		times(count: children:length(), worker: local Function(Int is i){
 			out: out . children:get(index: i):toXmlString();
 		});
-		return out . '</' . tag . '>';
+		return "{{out}}</{{tag}}>";
 	}
 }

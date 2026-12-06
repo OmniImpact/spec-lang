@@ -170,9 +170,18 @@ Class of SpecUnitTest is TestSpeclint{
 	}
 
 	Function is testTemplateStringNotice(){
-		local [LintIssue] is issues: :lintSource(src: "Class is F{\n\tFunction of String is greet(String is name){\n\t\treturn 'hi ' . name;\n\t}\n}\n");
-		Assert:areEqualInt(0, :countKind(issues: issues, wantWarnings: true));
-		Assert:areEqualInt(1, :countKind(issues: issues, wantWarnings: false));
+		local [LintIssue] is bad: :lintSource(src: "Class is F{\n\tFunction of String is greet(String is name){\n\t\treturn 'hi ' . name . '!';\n\t}\n}\n");
+		Assert:areEqualInt(0, :countKind(issues: bad, wantWarnings: true));
+		Assert:areEqualInt(1, :countKind(issues: bad, wantWarnings: false));
+
+		local [LintIssue] is ok: :lintSource(src: "Class is F{\n\tFunction of String is nl(String is s){\n\t\treturn s . \"\\n\";\n\t}\n}\n");
+		Assert:areEqualInt(0, :countKind(issues: ok, wantWarnings: false));
+
+		local [LintIssue] is multi: :lintSource(src: "Class is F{\n\tFunction of String is m(String is a, String is b){\n\t\treturn 'x'\n\t\t\t. a\n\t\t\t. 'y';\n\t}\n}\n");
+		Assert:areEqualInt(1, :countKind(issues: multi, wantWarnings: false));
+
+		local [LintIssue] is consec: :lintSource(src: "Class is F{\n\tFunction of String is c(String is a, String is b, String is d){\n\t\tlocal String is out: '';\n\t\tout: out . a;\n\t\tout: out . b;\n\t\tout: out . d;\n\t\treturn out;\n\t}\n}\n");
+		Assert:areEqualInt(1, :countKind(issues: consec, wantWarnings: false));
 	}
 
 	Function is testMergeUsingNotice(){

@@ -64,7 +64,7 @@ Class of LintRule is BraceAlignmentRule{
 				if({ openCount > 0 }, {
 					local Int is expectedTabs: (openTabs:get(index: openCount - 1)) as Int;
 					if({ tabs != expectedTabs }, {
-						local String is msg: 'Closing brace indented at ' . (tabs as String) . ' tab(s); the block opened at ' . (expectedTabs as String) . ' tab(s).';
+						local String is msg: "Closing brace indented at {{tabs}} tab(s); the block opened at {{expectedTabs}} tab(s).";
 						issues:push(item: LintIssue(line: lineNum, isWarning: true, message: msg));
 					});
 				});

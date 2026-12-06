@@ -232,7 +232,7 @@ Class is Color{
 
 	## Computes/returns to hex (`String`).
 	Function of String is toHex(){
-		return '#' . byteHex(v: red()) . byteHex(v: green()) . byteHex(v: blue());
+		return "#{{byteHex(v: red())}}{{byteHex(v: green())}}{{byteHex(v: blue())}}";
 	}
 
 	## Computes/returns to hex alpha (`String`).

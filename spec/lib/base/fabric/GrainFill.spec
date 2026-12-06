@@ -61,7 +61,7 @@ Class of FillStyle, FillStyleBase is GrainFill{
 	replace Function of Boolean is isScreenSpace(){ return true; }
 	## Computes/returns cache key (`String`).
 	replace Function of String is cacheKey(){
-		return 'grain|' . (colorA:toArgb() as String) . '|' . (colorB:toArgb() as String) . '|' . (grainWidth as String) . '|' . (grainHeight as String) . '|' . (angleDeg as String) . '|' . (colorVariation as String) . '|' . (edgeSoftness as String) . '|' . (hueVariation as String) . '|' . (seed as String) . '|' . (brightness as String) . '|' . (tintShiftDeg as String) . '|' . (saturationShift as String);
+		return "grain|{{colorA:toArgb()}}|{{colorB:toArgb()}}|{{grainWidth}}|{{grainHeight}}|{{angleDeg}}|{{colorVariation}}|{{edgeSoftness}}|{{hueVariation}}|{{seed}}|{{brightness}}|{{tintShiftDeg}}|{{saturationShift}}";
 	}
 	## Computes/returns base color a (`Color`).
 	replace Function of Color is baseColorA(){ return colorA; }

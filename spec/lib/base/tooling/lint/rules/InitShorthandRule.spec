@@ -98,7 +98,7 @@ Class of LintRule is InitShorthandRule{
 								issues:push(item: LintIssue(
 									line: issueLine,
 									isWarning: isWarning(),
-									message: "Use constructor shorthand '" . tname . "(...)' instead of '" . tname . ":init(...)'."
+									message: "Use constructor shorthand '{{tname}}(...)' instead of '{{tname}}:init(...)'."
 								));
 							});
 						}

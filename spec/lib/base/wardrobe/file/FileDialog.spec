@@ -247,9 +247,9 @@ Class of Dialog is FileDialog{
 
 	local Function of String is formatSize(Int is bytes){
 		if({ bytes < 0 }, { return ''; });
-		if({ bytes < 1024 }, { return (bytes as String) . ' B'; });
-		if({ bytes < 1048576 }, { return ((bytes / 1024) as String) . ' KB'; });
-		return ((bytes / 1048576) as String) . ' MB';
+		if({ bytes < 1024 }, { return "{{bytes}} B"; });
+		if({ bytes < 1048576 }, { return "{{bytes / 1024}} KB"; });
+		return "{{bytes / 1048576}} MB";
 	}
 
 	local Function is initWidgets(){
@@ -906,7 +906,7 @@ Class of Dialog is FileDialog{
 				overwriteDialogOpen:emit(value: true);
 				overwriteDialog: Dialog:compose(
 					title: 'Confirm Save As',
-					message: Label(text: 'File "' . :dirLabelOf(p: target) . "\" already exists.\nDo you want to replace it?", wrap: true),
+					message: Label(text: "File \"{{:dirLabelOf(p: target)}}\" already exists.\nDo you want to replace it?", wrap: true),
 					buttons: Array([
 						DialogButton(
 							title: 'Cancel',

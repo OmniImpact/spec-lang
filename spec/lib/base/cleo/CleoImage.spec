@@ -58,7 +58,7 @@ Class is CleoImage{
 					bg: pixels:get(index: botBase + 1, default: 0);
 					bb: pixels:get(index: botBase + 2, default: 0);
 				});
-				row: row . Ansi:fgRgb(r: tr, g: tg, b: tb) . Ansi:bgRgb(r: br, g: bg, b: bb) . '▀';
+				row: "{{row}}{{Ansi:fgRgb(r: tr, g: tg, b: tb)}}{{Ansi:bgRgb(r: br, g: bg, b: bb)}}▀";
 				x: x + 1;
 			});
 			row: row . Ansi:reset();

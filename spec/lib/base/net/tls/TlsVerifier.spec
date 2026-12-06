@@ -55,7 +55,7 @@ Class is TlsVerifier{
 		});
 		local X509Cert is leaf: parsed:get(index: 0);
 		if({ !matchesHost(cert: leaf, host: host) }, {
-			errOut:add(item: "Certificate hostname mismatch for '" . host . "' (CN='" . leaf:commonName . "')");
+			errOut:add(item: "Certificate hostname mismatch for '{{host}}' (CN='{{leaf:commonName}}')");
 			return false;
 		});
 		return true;

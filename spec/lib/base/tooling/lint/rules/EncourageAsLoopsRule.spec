@@ -50,7 +50,7 @@ Class of LintRule is EncourageAsLoopsRule{
 			Expression:Call: local Function(CallData is cd){
 				local String is targetName: extractTargetName(target: cd:target);
 				if({ targetName == 'Loops' }, {
-					local String is msg: 'Direct call to \'Loops:' . cd:name . '\': import \'as Loops()\' in using and use bare \'' . cd:name . '(...)\'.';
+					local String is msg: "Direct call to 'Loops:{{cd:name}}': import 'as Loops()' in using and use bare '{{cd:name}}(...)'.";
 					issues:push(item: LintIssue(line: expr:line, isWarning: false, message: msg));
 				});
 			}

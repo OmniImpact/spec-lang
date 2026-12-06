@@ -168,9 +168,9 @@ Class is CleoSlot{
 			local Int is p1: ((s1 * 100.0) + 0.5) as Int;
 			local Int is p2: ((s2 * 100.0) + 0.5) as Int;
 			local String is pctLabel: if({ showTwoStagePercent }, {
-				'  ' . (p1 as String) . '% (' . (p2 as String) . '%)'
+				"  {{p1}}% ({{p2}}%)"
 			}, {
-				'  ' . (p1 as String) . '%'
+				"  {{p1}}%"
 			});
 			local Int is labelW: CleoText:displayWidth(text: pctLabel);
 			local Int is barW: Math:max(a: innerW - labelW, b: 4);

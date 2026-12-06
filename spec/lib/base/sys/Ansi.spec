@@ -72,7 +72,7 @@ Class is Ansi{
 	## @param code: 256-color palette index (0..255).
 	## @return: ANSI foreground sequence.
 	Function of String is fg256(Int is code){
-		return "\e[38;5;" . code . 'm';
+		return "\e[38;5;{{code}}m";
 	}
 
 	## Returns the ANSI 256-color background sequence for palette index [code] (0..255).
@@ -80,7 +80,7 @@ Class is Ansi{
 	## @param code: 256-color palette index (0..255).
 	## @return: ANSI background sequence.
 	Function of String is bg256(Int is code){
-		return "\e[48;5;" . code . 'm';
+		return "\e[48;5;{{code}}m";
 	}
 
 	## Wraps [text] in a 256-color foreground sequence followed by a reset code.
@@ -89,7 +89,7 @@ Class is Ansi{
 	## @param text: String content to colorize.
 	## @return: Colorized string with trailing reset.
 	Function of String is color256(Int is code, String is text){
-		return "\e[38;5;" . code . 'm' . text . "\e[0m";
+		return "\e[38;5;{{code}}m{{text}}\e[0m";
 	}
 
 	## Wraps [text] in 256-color foreground and background sequences plus a reset.
@@ -99,7 +99,7 @@ Class is Ansi{
 	## @param text: String content to colorize.
 	## @return: Colorized string with trailing reset.
 	Function of String is paint256(Int is fg, Int is bg, String is text){
-		return "\e[38;5;" . fg . ';48;5;' . bg . 'm' . text . "\e[0m";
+		return "\e[38;5;{{fg}};48;5;{{bg}}m{{text}}\e[0m";
 	}
 
 	## Computes a 256-color 6x6x6 RGB cube index (16..231) from coordinates in 0..5.
@@ -127,7 +127,7 @@ Class is Ansi{
 	## @param b: Blue channel (0..255).
 	## @return: ANSI TrueColor foreground sequence.
 	Function of String is fgRgb(Int is r, Int is g, Int is b){
-		return "\e[38;2;" . r . ';' . g . ';' . b . 'm';
+		return "\e[38;2;{{r}};{{g}};{{b}}m";
 	}
 
 	## Returns the 24-bit TrueColor background sequence for [r], [g], [b] (0..255).
@@ -137,17 +137,17 @@ Class is Ansi{
 	## @param b: Blue channel (0..255).
 	## @return: ANSI TrueColor background sequence.
 	Function of String is bgRgb(Int is r, Int is g, Int is b){
-		return "\e[48;2;" . r . ';' . g . ';' . b . 'm';
+		return "\e[48;2;{{r}};{{g}};{{b}}m";
 	}
 
 	## Returns the sequence moving the cursor up [n] lines.
 	Function of String is cursorUp(Int is n){
-		return "\e[" . n . 'A';
+		return "\e[{{n}}A";
 	}
 
 	## Returns the sequence moving the cursor down [n] lines.
 	Function of String is cursorDown(Int is n){
-		return "\e[" . n . 'B';
+		return "\e[{{n}}B";
 	}
 
 	## Returns a carriage return (`\r`) moving to column 1 of the current line.
@@ -198,7 +198,7 @@ Class is Ansi{
 	## @param col: 1-based terminal column.
 	## @return: ANSI cursor position sequence.
 	Function of String is moveTo(Int is row, Int is col){
-		return "\e[" . row . ';' . col . 'H';
+		return "\e[{{row}};{{col}}H";
 	}
 
 	## Returns the sequence hiding the terminal cursor.
@@ -222,7 +222,7 @@ Class is Ansi{
 	## @param style: DECSCUSR cursor style code (0..6).
 	## @return: ANSI DECSCUSR sequence.
 	Function of String is cursorStyle(Int is style){
-		return "\e[" . style . ' q';
+		return "\e[{{style}} q";
 	}
 
 	## Returns the OSC 12 sequence setting the terminal cursor color.
@@ -230,7 +230,7 @@ Class is Ansi{
 	## @param color: Color specification (e.g. `#ffffff` or `white`).
 	## @return: OSC 12 cursor-color sequence.
 	Function of String is cursorColor(String is color){
-		return "\e]12;" . color . "\e\\";
+		return "\e]12;{{color}}\e\\";
 	}
 
 	## Returns the OSC 112 sequence resetting the terminal cursor color to default.

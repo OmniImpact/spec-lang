@@ -359,7 +359,7 @@ Class is TlsClient{
 			local Int is rType: hdr:get(index: 0, default: 0);
 			if({ rType == 21 }, {
 				local Int is alertDesc: payload:get(index: 1, default: 0);
-				setFail(kind: TlsError:HANDSHAKE_FAILED, msg: 'TLS alert during handshake (desc=' . (alertDesc as String) . ')');
+				setFail(kind: TlsError:HANDSHAKE_FAILED, msg: "TLS alert during handshake (desc={{alertDesc}})");
 				close();
 				return false;
 			});
@@ -379,7 +379,7 @@ Class is TlsClient{
 		local Int is csHi: shMsg:get(index: pos, default: 0);
 		local Int is csLo: shMsg:get(index: pos + 1, default: 0);
 		if({ csHi != 19 || (csLo != 1 && csLo != 3) }, {
-			setFail(kind: TlsError:HANDSHAKE_FAILED, msg: 'Server selected unsupported cipher suite (' . (csHi as String) . ',' . (csLo as String) . ')');
+			setFail(kind: TlsError:HANDSHAKE_FAILED, msg: "Server selected unsupported cipher suite ({{csHi}},{{csLo}})");
 			close();
 			return false;
 		});
@@ -445,7 +445,7 @@ Class is TlsClient{
 			});
 			local Int is rType: hdr:get(index: 0, default: 0);
 			if({ rType == 21 }, {
-				setFail(kind: TlsError:HANDSHAKE_FAILED, msg: 'Plaintext TLS alert during handshake (desc=' . (payload:get(index: 1, default: 0) as String) . ')');
+				setFail(kind: TlsError:HANDSHAKE_FAILED, msg: "Plaintext TLS alert during handshake (desc={{payload:get(index: 1, default: 0)}})");
 				close();
 				return false;
 			});
@@ -470,7 +470,7 @@ Class is TlsClient{
 				});
 				local Int is innerType: inner:get(index: endIdx, default: 0);
 				if({ innerType == 21 }, {
-					setFail(kind: TlsError:HANDSHAKE_FAILED, msg: 'Encrypted TLS alert during handshake (desc=' . (inner:get(index: 1, default: 0) as String) . ')');
+					setFail(kind: TlsError:HANDSHAKE_FAILED, msg: "Encrypted TLS alert during handshake (desc={{inner:get(index: 1, default: 0)}})");
 					close();
 					return false;
 				});

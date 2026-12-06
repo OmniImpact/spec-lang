@@ -57,11 +57,11 @@ Class is StackFrame{
 	replace Function of String is toString(){
 		local String is locStr: '';
 		if({ location:getLine() > 0 }, {
-			locStr: ' (' . location:toString() . ')';
+			locStr: " ({{location:toString()}})";
 		});
 		local String is cn: className;
 		if({ cn:length() > 0 }, {
-			return cn . ':' . methodName . locStr;
+			return "{{cn}}:{{methodName}}{{locStr}}";
 		});
 		return methodName . locStr;
 	}

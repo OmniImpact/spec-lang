@@ -37,7 +37,7 @@ Class of FillStyle, FillStyleBase is SolidFill{
 	replace Function of Boolean is isScreenSpace(){ return false; }
 	## Computes/returns cache key (`String`).
 	replace Function of String is cacheKey(){
-		return 'solid|' . (colorA:toArgb() as String) . '|' . (brightness as String) . '|' . (tintShiftDeg as String) . '|' . (saturationShift as String);
+		return "solid|{{colorA:toArgb()}}|{{brightness}}|{{tintShiftDeg}}|{{saturationShift}}";
 	}
 	## Computes/returns base color a (`Color`).
 	replace Function of Color is baseColorA(){ return colorA; }

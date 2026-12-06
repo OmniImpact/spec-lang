@@ -122,7 +122,7 @@ Class of Highlighter is HighlighterCss{
 				if({ k < len && (lineStr:byteAt(index: k) & 255) == 58 }, {
 					curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: word, color: theme:synType, fpx: fpx, bold: true, italic: false);
 				}, {
-					if({ valueKeywords:contains(needle: ' ' . word . ' ') }, {
+					if({ valueKeywords:contains(needle: " {{word}} ") }, {
 						curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: word, color: theme:synKeyword, fpx: fpx, bold: true, italic: false);
 					}, {
 						curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: word, color: theme:textPrimary, fpx: fpx, bold: false, italic: false);

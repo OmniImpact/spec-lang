@@ -85,7 +85,7 @@ Class is Json{
 		local Any is res: parseValue(text: text);
 		skipWhitespace(text: text);
 		if({ parsePos < textLen }, {
-			syntaxFail(msg: 'Unexpected trailing data at offset ' . (:parsePos as String));
+			syntaxFail(msg: "Unexpected trailing data at offset {{parsePos}}");
 		});
 		return res;
 	}
@@ -645,7 +645,7 @@ Class is Json{
 			return parseNumber(text: text);
 		});
 
-		syntaxFail(msg: 'Unexpected character \x27' . text:substring(start: parsePos, end: parsePos + 1) . '\x27 at offset ' . (parsePos as String));
+		syntaxFail(msg: "Unexpected character '{{text:substring(start: parsePos, end: parsePos + 1)}}' at offset {{parsePos}}");
 		return nullValue();
 	}
 
@@ -725,7 +725,7 @@ Class is Json{
 										out: out . "\\f";
 									}, {
 										if({ b < 32 }, {
-											out: out . "\\u00" . hexDigit(d: b / 16) . hexDigit(d: b % 16);
+											out: "{{out}}\\u00{{hexDigit(d: b / 16)}}{{hexDigit(d: b % 16)}}";
 										}, {
 											out: out . String:fromCharCode(code: b);
 										});
@@ -760,7 +760,7 @@ Class is Json{
 			return jn:toString();
 		});
 		if({ t == 'String' }, {
-			return '"' . escapeString(str: toStr(val: value)) . '"';
+			return "\"{{escapeString(str: toStr(val: value))}}\"";
 		});
 		if({ t == 'Array' }, {
 			local Array of Any is arr: value as Array;
@@ -787,7 +787,7 @@ Class is Json{
 					out: out . ',';
 				});
 				local String is k: keys:get(index: i, default: '');
-				out: out . '"' . escapeString(str: k) . '":' . stringify(value: m:get(key: k, default: ''));
+				out: "{{out}}\"{{escapeString(str: k)}}\":{{stringify(value: m:get(key: k, default: ''))}}";
 				i: i + 1;
 			});
 			return out . '}';
@@ -795,7 +795,7 @@ Class is Json{
 		if({ t == '' }, {
 			return 'null';
 		});
-		return '"' . escapeString(str: toStr(val: value)) . '"';
+		return "\"{{escapeString(str: toStr(val: value))}}\"";
 	}
 
 	## Generates indentation whitespace.
@@ -845,7 +845,7 @@ Class is Json{
 			local Int is ki: 0;
 			while({ ki < kLen }, {
 				local String is k: keys:get(index: ki, default: '');
-				out: out . indentSpaces(level: level + 1, indentStep: indent) . '"' . escapeString(str: k) . '": ' . formatInner(value: m:get(key: k, default: ''), level: level + 1, indent: indent);
+				out: "{{out}}{{indentSpaces(level: level + 1, indentStep: indent)}}\"{{escapeString(str: k)}}\": {{formatInner(value: m:get(key: k, default: ''), level: level + 1, indent: indent)}}";
 				if({ ki + 1 < kLen }, {
 					out: out . ',';
 				});

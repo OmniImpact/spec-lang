@@ -577,7 +577,7 @@ Class is Cleo{
 		if({ outerBorder == BorderStyle:NONE }, {
 			return styled;
 		});
-		return bc . leftB . brst . ' ' . styled . ' ' . bc . rightB . brst;
+		return "{{bc}}{{leftB}}{{brst}} {{styled}} {{bc}}{{rightB}}{{brst}}";
 	}
 
 	## Computes/returns build frame lines (`Array of String`).

@@ -205,14 +205,14 @@ Class is Linter{
 	## @param filePath: Source file path.
 	## @param issues: List of detected [LintIssue] items.
 	Function is report(String is filePath, [LintIssue] is issues){
-		Output:line('Checking \'' . filePath . '\' for Spec code standards...');
+		Output:line("Checking '{{filePath}}' for Spec code standards...");
 		times(count: issues:length(), worker: local Function(Int is ii){
 			Output:line(issues:get(index: ii):toString());
 		});
 
 		local Int is warnings: countWarnings(issues: issues);
 		local Int is notices: countNotices(issues: issues);
-		Output:line("\nLint summary for " . filePath . ': ' . (warnings as String) . ' warning(s), ' . (notices as String) . ' notice(s).');
+		Output:line("\nLint summary for {{filePath}}: {{warnings}} warning(s), {{notices}} notice(s).");
 		if({ warnings == 0 }, {
 			Output:line('All standard checks passed successfully.');
 		});
@@ -434,7 +434,7 @@ Class is Linter{
 				return;
 			});
 		});
-		local String is msg: 'Instance-model worklist: \'' . name . ':' . call:name . '\' calls a member through a class name (' . file . ').';
+		local String is msg: "Instance-model worklist: '{{name}}:{{call:name}}' calls a member through a class name ({{file}}).";
 		auditIssues:push(item: LintIssue(line: 0, isWarning: false, message: msg));
 	}
 
@@ -511,10 +511,10 @@ Class is Linter{
 
 	## Prints the audit worklist: per-site lines, then the total count.
 	Function is auditReport(String is filePath, [LintIssue] is issues){
-		Output:line('Instance-model audit of \'' . filePath . '\':');
+		Output:line("Instance-model audit of '{{filePath}}':");
 		times(count: issues:length(), worker: local Function(Int is ii){
 			Output:line(issues:get(index: ii):toString());
 		});
-		Output:line('Instance-model worklist: ' . (issues:length() as String) . ' call site(s) must migrate (Phase 0.5).');
+		Output:line("Instance-model worklist: {{issues:length()}} call site(s) must migrate (Phase 0.5).");
 	}
 }

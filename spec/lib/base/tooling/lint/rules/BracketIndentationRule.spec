@@ -52,7 +52,7 @@ Class of LintRule is BracketIndentationRule{
 							issues:push(item: LintIssue(
 								line: lineNum,
 								isWarning: isWarning(),
-								message: "Closing '" . closeCh . "' at tab depth " . (tabs as String) . " should align with opening '" . openCh . "' at tab depth " . (expBase as String) . " (line " . (openedAt as String) . ")."
+								message: "Closing '{{closeCh}}' at tab depth {{tabs}} should align with opening '{{openCh}}' at tab depth {{expBase}} (line {{openedAt}})."
 							));
 						});
 					}, {
@@ -60,7 +60,7 @@ Class of LintRule is BracketIndentationRule{
 							issues:push(item: LintIssue(
 								line: lineNum,
 								isWarning: isWarning(),
-								message: "Line inside multi-line '" . openCh . "...' block (opened on line " . (openedAt as String) . ") should be indented at least " . ((expBase + 1) as String) . " tab(s), found " . (tabs as String) . "."
+								message: "Line inside multi-line '{{openCh}}...' block (opened on line {{openedAt}}) should be indented at least {{expBase + 1}} tab(s), found {{tabs}}."
 							));
 						});
 					});

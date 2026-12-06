@@ -884,11 +884,11 @@ Class of Node is ColorSelector{
 			local Int is aInt: (:alpha * 100.0 + 0.5) as Int;
 			local String is sHex: 'Hex: ' . if({ showAlpha }, { color:toHexAlpha() }, { color:toHex() });
 			local String is sRgb: if({ showAlpha }, {
-				'RGBA: ' . (:color:red() as String) . ', ' . (:color:green() as String) . ', ' . (:color:blue() as String) . ', ' . (aInt as String) . '%'
+				"RGBA: {{color:red()}}, {{color:green()}}, {{color:blue()}}, {{aInt}}%"
 			}, {
-				'RGB: ' . (:color:red() as String) . ', ' . (:color:green() as String) . ', ' . (:color:blue() as String)
+				"RGB: {{color:red()}}, {{color:green()}}, {{color:blue()}}"
 			});
-			local String is sHsl: 'HSL: ' . (hInt as String) . 'deg, ' . (sInt as String) . '%, ' . (lInt as String) . '%';
+			local String is sHsl: "HSL: {{hInt}}deg, {{sInt}}%, {{lInt}}%";
 			ctx:drawText(x: b:x + uiPx(pt: 4.0), y: ty0, text: sHex, color: textPrim, pixelHeight: fpx);
 			ctx:drawText(x: b:x + uiPx(pt: 4.0), y: ty0 + lineStep, text: sRgb, color: textMuted, pixelHeight: fpx);
 			ctx:drawText(x: b:x + uiPx(pt: 4.0), y: ty0 + lineStep * 2, text: sHsl, color: textMuted, pixelHeight: fpx);

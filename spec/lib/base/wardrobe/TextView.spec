@@ -435,7 +435,7 @@ Class of Node is TextView{
 	}
 
 	local Function is emitCursorStatus(){
-		cursorStatus:emit(value: 'Ln ' . (cursorLine + 1) . ', Col ' . (cursorCol + 1));
+		cursorStatus:emit(value: "Ln {{cursorLine + 1}}, Col {{cursorCol + 1}}");
 	}
 
 	local Function is rebuildRawLines(String is raw){

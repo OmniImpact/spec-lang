@@ -61,7 +61,7 @@ Class of FillStyle, FillStyleBase is RadialFill{
 	replace Function of Boolean is isScreenSpace(){ return false; }
 	## Computes/returns cache key (`String`).
 	replace Function of String is cacheKey(){
-		return 'radial|' . (bounds:ordinal() as String) . '|' . (colorA:toArgb() as String) . '|' . (colorB:toArgb() as String) . '|' . (centerX as String) . '|' . (centerY as String) . '|' . (blendWidth as String) . '|' . (reflected as String) . '|' . (smooth as String) . '|' . (brightness as String) . '|' . (tintShiftDeg as String) . '|' . (saturationShift as String);
+		return "radial|{{bounds:ordinal()}}|{{colorA:toArgb()}}|{{colorB:toArgb()}}|{{centerX}}|{{centerY}}|{{blendWidth}}|{{reflected}}|{{smooth}}|{{brightness}}|{{tintShiftDeg}}|{{saturationShift}}";
 	}
 	## Computes/returns base color a (`Color`).
 	replace Function of Color is baseColorA(){ return colorA; }

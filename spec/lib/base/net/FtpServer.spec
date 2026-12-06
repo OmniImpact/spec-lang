@@ -101,7 +101,7 @@ Class is FtpServer{
 		local String is csvIp: ip:replaceAll(search: '.', replacement: ',');
 		local Int is p1: (port >> 8) & 255;
 		local Int is p2: port & 255;
-		return '227 Entering Passive Mode (' . csvIp . ',' . (p1 as String) . ',' . (p2 as String) . ")\r\n";
+		return "227 Entering Passive Mode ({{csvIp}},{{p1}},{{p2}})\r\n";
 	}
 
 	local Function is sendLine(Socket is sock, String is line){
@@ -166,7 +166,7 @@ Class is FtpServer{
 				}, { if({ !authed }, {
 					sendLine(sock: ctrl, line: '530 Not logged in');
 				}, { if({ cmd == 'PWD' }, {
-					sendLine(sock: ctrl, line: '257 "' . cwd . '" is current directory');
+					sendLine(sock: ctrl, line: "257 \"{{cwd}}\" is current directory");
 				}, { if({ cmd == 'CWD' }, {
 					local String is targetV: normalizeVPath(cwd: cwd, arg: arg);
 					local String is targetFs: toFsPath(vPath: targetV);
@@ -270,14 +270,14 @@ Class is FtpServer{
 					local String is fV: normalizeVPath(cwd: cwd, arg: arg);
 					local String is fFs: toFsPath(vPath: fV);
 					if({ File:fileExists(path: fFs) }, {
-						sendLine(sock: ctrl, line: '213 ' . (Dir:fileSize(path: fFs) as String));
+						sendLine(sock: ctrl, line: "213 {{Dir:fileSize(path: fFs)}}");
 					}, {
 						sendLine(sock: ctrl, line: '550 File not found');
 					});
 				}, { if({ cmd == 'MKD' }, {
 					local String is dV: normalizeVPath(cwd: cwd, arg: arg);
 					local Boolean is ok: Dir:makeDirAll(path: toFsPath(vPath: dV));
-					if({ ok }, { sendLine(sock: ctrl, line: '257 "' . dV . '" created'); }, { sendLine(sock: ctrl, line: '550 MKD failed'); });
+					if({ ok }, { sendLine(sock: ctrl, line: "257 \"{{dV}}\" created"); }, { sendLine(sock: ctrl, line: '550 MKD failed'); });
 				}, { if({ cmd == 'RMD' }, {
 					local String is dV: normalizeVPath(cwd: cwd, arg: arg);
 					local Boolean is ok2: Dir:removeDir(path: toFsPath(vPath: dV));

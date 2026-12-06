@@ -100,7 +100,7 @@ Class of LintRule is StitchEmitterBindRule{
 					issues:push(item: LintIssue(
 						line: expr:line,
 						isWarning: isWarning(),
-						message: "Retired helper '" . cd:name . "(...)'; pass the emitter directly as a widget prop instead."
+						message: "Retired helper '{{cd:name}}(...)'; pass the emitter directly as a widget prop instead."
 					));
 				});
 				if({ !cd:isBareCall && cd:name == 'collect' && cd:args:length() == 1 }, {
@@ -111,7 +111,7 @@ Class of LintRule is StitchEmitterBindRule{
 								issues:push(item: LintIssue(
 									line: expr:line,
 									isWarning: isWarning(),
-									message: "Single-setter 'collect' calling '" . setter . "(...)'; pass the emitter directly as a widget prop if supported."
+									message: "Single-setter 'collect' calling '{{setter}}(...)'; pass the emitter directly as a widget prop if supported."
 								));
 							});
 						}

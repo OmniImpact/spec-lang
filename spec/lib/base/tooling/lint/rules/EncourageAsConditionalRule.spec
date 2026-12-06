@@ -50,7 +50,7 @@ Class of LintRule is EncourageAsConditionalRule{
 			Expression:Call: local Function(CallData is cd){
 				local String is targetName: extractTargetName(target: cd:target);
 				if({ targetName == 'Conditional' }, {
-					local String is msg: 'Direct call to \'Conditional:' . cd:name . '\': import \'as Conditional()\' in using and use bare \'' . cd:name . '(...)\'.';
+					local String is msg: "Direct call to 'Conditional:{{cd:name}}': import 'as Conditional()' in using and use bare '{{cd:name}}(...)'.";
 					issues:push(item: LintIssue(line: expr:line, isWarning: false, message: msg));
 				});
 			}

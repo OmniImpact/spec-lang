@@ -109,7 +109,7 @@ Class is SpecError of T{
 
 	## Returns a string representation of this [SpecError].
 	replace Function of String is toString(){
-		local String is head: '[' . kindName . ']';
+		local String is head: "[{{kindName}}]";
 		if({ description != '' }, {
 			head: head . ' ' . description;
 		});

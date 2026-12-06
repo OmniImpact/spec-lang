@@ -178,13 +178,13 @@ Class of LintRule is NarrowingCastRule{
 						Expression:NumberLit: local Function(Int is val, String is _t){
 							handledLit: true;
 							if({ !literalFitsIn(val: val, dst: dstPrim) }, {
-								issues:push(item: LintIssue(line: expr:line, isWarning: true, message: 'Narrowing cast: literal ' . (val as String) . ' loses precision or sign when cast to ' . target . '.'));
+								issues:push(item: LintIssue(line: expr:line, isWarning: true, message: "Narrowing cast: literal {{val}} loses precision or sign when cast to {{target}}."));
 							});
 						},
 						Expression:FloatLit: local Function(String is _t){
 							handledLit: true;
 							if({ !isFloatPrim(p: dstPrim) }, {
-								issues:push(item: LintIssue(line: expr:line, isWarning: true, message: 'Narrowing cast: Float literal loses fractional precision when cast to ' . target . '.'));
+								issues:push(item: LintIssue(line: expr:line, isWarning: true, message: "Narrowing cast: Float literal loses fractional precision when cast to {{target}}."));
 							});
 						},
 						Expression:Unary: local Function(String is op, Expression is sub){
@@ -193,7 +193,7 @@ Class of LintRule is NarrowingCastRule{
 									Expression:NumberLit: local Function(Int is val, String is _t){
 										handledLit: true;
 										if({ !literalFitsIn(val: 0 - val, dst: dstPrim) }, {
-											issues:push(item: LintIssue(line: expr:line, isWarning: true, message: 'Narrowing cast: literal -' . (val as String) . ' loses precision or sign when cast to ' . target . '.'));
+											issues:push(item: LintIssue(line: expr:line, isWarning: true, message: "Narrowing cast: literal -{{val}} loses precision or sign when cast to {{target}}."));
 										});
 									}
 								], default: {});
@@ -205,7 +205,7 @@ Class of LintRule is NarrowingCastRule{
 						local Primitive is srcPrim: Primitive:of(srcName);
 						local Boolean is srcNumeric: isSignedIntPrim(p: srcPrim) || isUnsignedIntPrim(p: srcPrim) || isFloatPrim(p: srcPrim);
 						if({ srcNumeric && !isLosslessWidening(src: srcPrim, dst: dstPrim) }, {
-							issues:push(item: LintIssue(line: expr:line, isWarning: true, message: 'Narrowing cast from ' . srcName . ' to ' . target . ' may lose precision or sign.'));
+							issues:push(item: LintIssue(line: expr:line, isWarning: true, message: "Narrowing cast from {{srcName}} to {{target}} may lose precision or sign."));
 						});
 					});
 				});

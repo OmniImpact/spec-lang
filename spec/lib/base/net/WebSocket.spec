@@ -38,12 +38,7 @@ Class is WebSocket{
 		if({ err || !sock:isOpen() }, { return false; });
 		sock:setTimeout(timeoutMs: timeoutMs);
 		local String is wsKey: 'dGhlIHNhbXBsZSBub25jZQ==';
-		local String is req: 'GET ' . path . " HTTP/1.1\r\n"
-			. 'Host: ' . host . ':' . (port as String) . "\r\n"
-			. "Upgrade: websocket\r\n"
-			. "Connection: Upgrade\r\n"
-			. 'Sec-WebSocket-Key: ' . wsKey . "\r\n"
-			. "Sec-WebSocket-Version: 13\r\n\r\n";
+		local String is req: "GET {{path}} HTTP/1.1\r\nHost: {{host}}:{{port}}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: {{wsKey}}\r\nSec-WebSocket-Version: 13\r\n\r\n";
 		sock:sendString(text: req, onError: local Function(SpecError of NetError is _e){ err: true; });
 		if({ err }, { sock:close(); return false; });
 
@@ -72,10 +67,7 @@ Class is WebSocket{
 		local Int is vEnd: req:indexOfFrom(search: "\r\n", from: vStart, default: req:length());
 		local String is clientKey: req:substring(start: vStart, end: vEnd):trim();
 		local String is acceptVal: computeAcceptKey(clientKey: clientKey);
-		local String is resp: "HTTP/1.1 101 Switching Protocols\r\n"
-			. "Upgrade: websocket\r\n"
-			. "Connection: Upgrade\r\n"
-			. 'Sec-WebSocket-Accept: ' . acceptVal . "\r\n\r\n";
+		local String is resp: "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: {{acceptVal}}\r\n\r\n";
 		sock:sendString(text: resp, onError: local Function(SpecError of NetError is _e){ err: true; });
 		if({ err }, { sock:close(); return false; });
 		isClient: false;

@@ -43,8 +43,7 @@ Class is Http{
 	}
 
 	local Function of String is buildRawRequest(Url is u, HttpRequest is req){
-		local String is out: req:method . ' ' . u:requestTarget() . " HTTP/1.1\r\n"
-			. 'Host: ' . u:hostHeader() . "\r\n";
+		local String is out: "{{req:method}} {{u:requestTarget()}} HTTP/1.1\r\nHost: {{u:hostHeader()}}\r\n";
 
 		local Boolean is hasUa: false;
 		local Boolean is hasAccept: false;
@@ -63,7 +62,7 @@ Class is Http{
 			if({ kl == 'accept-encoding' }, { hasAcceptEnc: true; });
 			if({ kl == 'connection' }, { hasConn: true; });
 			if({ kl == 'content-length' }, { hasContentLen: true; });
-			out: out . k . ': ' . v . "\r\n";
+			out: "{{out}}{{k}}: {{v}}\r\n";
 			i: i + 1;
 		});
 
@@ -72,7 +71,7 @@ Class is Http{
 		if({ !hasAcceptEnc }, { out: out . "Accept-Encoding: identity\r\n"; });
 		if({ !hasConn }, { out: out . "Connection: close\r\n"; });
 		if({ !hasContentLen && req:body:byteLength() > 0 }, {
-			out: out . 'Content-Length: ' . (req:body:byteLength() as String) . "\r\n";
+			out: "{{out}}Content-Length: {{req:body:byteLength()}}\r\n";
 		});
 
 		return out . "\r\n" . req:body;
@@ -219,7 +218,7 @@ Class is Http{
 			return resp;
 		});
 		if({ resp:status < 200 || resp:status >= 400 }, {
-			local String is msg: 'HTTP ' . (resp:status as String) . ' for ' . curUrl:toString();
+			local String is msg: "HTTP {{resp:status}} for {{curUrl:toString()}}";
 			if({ Mem:hasClosure(cb: onError) }, { onError(SpecError(kind: HttpError:HTTP_ERROR, description: msg)); });
 			return resp;
 		});

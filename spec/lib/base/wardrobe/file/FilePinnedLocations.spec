@@ -178,11 +178,7 @@ Class is FilePinnedLocations{
 		while({ i < paths:length() }, {
 			local String is nm: names:get(index: i);
 			local String is pp: paths:get(index: i);
-			jsonStr: jsonStr
-				. "  {\n"
-				. "    \"name\": " . j:stringify(value: nm) . ",\n"
-				. "    \"path\": " . j:stringify(value: pp) . "\n"
-				. "  }";
+			jsonStr: "{{jsonStr}}  {\n    \"name\": {{j:stringify(value: nm)}},\n    \"path\": {{j:stringify(value: pp)}}\n  }";
 			if({ i + 1 < paths:length() }, { jsonStr: jsonStr . ','; });
 			jsonStr: jsonStr . "\n";
 			i: i + 1;

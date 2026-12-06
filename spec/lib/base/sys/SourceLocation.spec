@@ -67,8 +67,8 @@ Class is SourceLocation{
 	replace Function of String is toString(){
 		local String is f: file;
 		if({ f:length() > 0 }, {
-			return f . ':' . (:line as String) . ':' . (:col as String);
+			return "{{f}}:{{line}}:{{col}}";
 		});
-		return (:line as String) . ':' . (:col as String);
+		return "{{line}}:{{col}}";
 	}
 }

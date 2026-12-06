@@ -158,7 +158,7 @@ Class is Xml{
 			if({ ch == '>' || ch == '/' }, { return; });
 			local String is attrName: readName(src: src);
 			if({ attrName == '' }, {
-				if({ !htmlMode }, { fail(msg: 'Invalid attribute name at offset ' . (pos as String)); });
+				if({ !htmlMode }, { fail(msg: "Invalid attribute name at offset {{pos}}"); });
 				pos++;
 			}, {
 				skipSpaces(src: src);
@@ -199,7 +199,7 @@ Class is Xml{
 		pos++; # skip '<'
 		local String is tag: readName(src: src);
 		if({ tag == '' }, {
-			if({ !htmlMode }, { fail(msg: 'Expected tag name at offset ' . (pos as String)); });
+			if({ !htmlMode }, { fail(msg: "Expected tag name at offset {{pos}}"); });
 			return XmlNode();
 		});
 		local XmlNode is node: XmlNode:element(tag: tag);
@@ -213,7 +213,7 @@ Class is Xml{
 		if({ pos < len && src:charAt(index: pos, default: '') == '>' }, {
 			pos++;
 		}, {
-			if({ !htmlMode }, { fail(msg: 'Expected \'>\' for tag <' . tag . '>'); });
+			if({ !htmlMode }, { fail(msg: "Expected '>' for tag <{{tag}}>"); });
 		});
 
 		if({ selfClosing || (htmlMode && isVoidHtmlTag(tag: tag)) }, {
@@ -222,7 +222,7 @@ Class is Xml{
 
 		local String is tagLower: tag:toLower();
 		if({ htmlMode && (tagLower == 'script' || tagLower == 'style') }, {
-			local String is closeTag: '</' . tagLower . '>';
+			local String is closeTag: "</{{tagLower}}>";
 			local String is lowerSlice: src:substring(start: pos, end: len):toLower();
 			local Int is endIdx: lowerSlice:indexOf(search: closeTag, default: -1);
 			if({ endIdx >= 0 }, {
@@ -269,7 +269,7 @@ Class is Xml{
 								done: true;
 							}, {
 								if({ !htmlMode }, {
-									fail(msg: 'Mismatched closing tag </' . closeName . '>, expected </' . tag . '>');
+									fail(msg: "Mismatched closing tag </{{closeName}}>, expected </{{tag}}>");
 								});
 								# HTML mode: if closeName matches an ancestor, rewind and let ancestor close
 								local Boolean is matchesAncestor: false;
@@ -310,7 +310,7 @@ Class is Xml{
 
 		if({ !done }, {
 			if({ !htmlMode }, {
-				fail(msg: 'Unclosed tag <' . tag . '>');
+				fail(msg: "Unclosed tag <{{tag}}>");
 			});
 			if({ openStack:length() > 0 }, { openStack:pop(); });
 		});
@@ -362,7 +362,7 @@ Class is Xml{
 		local XmlNode is root: parseElement(src: input, openStack: stack);
 		skipMisc(src: input);
 		if({ pos < len }, {
-			fail(msg: 'Unexpected trailing content at offset ' . (pos as String));
+			fail(msg: "Unexpected trailing content at offset {{pos}}");
 		});
 		return root;
 	}

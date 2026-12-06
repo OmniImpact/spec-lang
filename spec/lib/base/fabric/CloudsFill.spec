@@ -67,7 +67,7 @@ Class of FillStyle, FillStyleBase is CloudsFill{
 	replace Function of Boolean is isScreenSpace(){ return true; }
 	## Computes/returns cache key (`String`).
 	replace Function of String is cacheKey(){
-		return 'clouds|' . (colorA:toArgb() as String) . '|' . (colorB:toArgb() as String) . '|' . (cloudWidth as String) . '|' . (cloudHeight as String) . '|' . (angleDeg as String) . '|' . (contrast as String) . '|' . (smoothness as String) . '|' . (octaves as String) . '|' . (persistence as String) . '|' . (lacunarity as String) . '|' . (seed as String) . '|' . (brightness as String) . '|' . (tintShiftDeg as String) . '|' . (saturationShift as String);
+		return "clouds|{{colorA:toArgb()}}|{{colorB:toArgb()}}|{{cloudWidth}}|{{cloudHeight}}|{{angleDeg}}|{{contrast}}|{{smoothness}}|{{octaves}}|{{persistence}}|{{lacunarity}}|{{seed}}|{{brightness}}|{{tintShiftDeg}}|{{saturationShift}}";
 	}
 	## Computes/returns base color a (`Color`).
 	replace Function of Color is baseColorA(){ return colorA; }

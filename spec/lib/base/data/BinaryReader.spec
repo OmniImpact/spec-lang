@@ -126,7 +126,7 @@ Class is BinaryReader{
 
 	local Function of Boolean is need(Int is bytes){
 		if({ pos + bytes > len || bytes < 0 }, {
-			setError(kind: BinaryError:UNEXPECTED_EOF, desc: 'unexpected end of binary stream at offset ' . (:pos as String));
+			setError(kind: BinaryError:UNEXPECTED_EOF, desc: "unexpected end of binary stream at offset {{pos}}");
 			return false;
 		});
 		return true;
@@ -158,7 +158,7 @@ Class is BinaryReader{
 		local Int is shift: 0;
 		while({ true }, {
 			if({ shift >= 64 }, {
-				setError(kind: BinaryError:INVALID_FORMAT, desc: 'varint overflow at offset ' . (:pos as String));
+				setError(kind: BinaryError:INVALID_FORMAT, desc: "varint overflow at offset {{pos}}");
 				return 0;
 			});
 			local Int is b: rawByte();
@@ -265,7 +265,7 @@ Class is BinaryReader{
 		local String is got: Mem:strFromBytes(srcAddr: dataPtr + pos, len: mLen);
 		pos: pos + mLen;
 		if({ got != expectedMagic }, {
-			setError(kind: BinaryError:INVALID_FORMAT, desc: 'magic header mismatch: expected ' . expectedMagic . ', got ' . got);
+			setError(kind: BinaryError:INVALID_FORMAT, desc: "magic header mismatch: expected {{expectedMagic}}, got {{got}}");
 			return Result:Err(error: lastErr);
 		});
 		local Int is ver: rawUVarint();
@@ -370,12 +370,12 @@ Class is BinaryReader{
 			local Int is refId: rawUVarint();
 			if({ hasErr }, { return Mem:scalarToAny(val: 0); });
 			if({ refId < 0 || refId >= refObjects:length() }, {
-				setError(kind: BinaryError:INVALID_FORMAT, desc: 'invalid object ref id ' . (refId as String));
+				setError(kind: BinaryError:INVALID_FORMAT, desc: "invalid object ref id {{refId}}");
 				return Mem:scalarToAny(val: 0);
 			});
 			return refObjects:get(index: refId, default: Mem:scalarToAny(val: 0));
 		});
-		setError(kind: BinaryError:INVALID_FORMAT, desc: 'unknown binary wire tag ' . (tag as String));
+		setError(kind: BinaryError:INVALID_FORMAT, desc: "unknown binary wire tag {{tag}}");
 		return Mem:scalarToAny(val: 0);
 	}
 
@@ -385,7 +385,7 @@ Class is BinaryReader{
 		local Int is tag: rawByte();
 		if({ hasErr }, { return Result:Err(error: lastErr); });
 		if({ tag != BinaryWriter:TAG_ARRAY }, {
-			setError(kind: BinaryError:TYPE_MISMATCH, desc: 'expected TAG_ARRAY (6), got ' . (tag as String));
+			setError(kind: BinaryError:TYPE_MISMATCH, desc: "expected TAG_ARRAY (6), got {{tag}}");
 			return Result:Err(error: lastErr);
 		});
 		local Array of Any is arr: rawArrayBody();
@@ -399,7 +399,7 @@ Class is BinaryReader{
 		local Int is tag: rawByte();
 		if({ hasErr }, { return Result:Err(error: lastErr); });
 		if({ tag != BinaryWriter:TAG_MAP }, {
-			setError(kind: BinaryError:TYPE_MISMATCH, desc: 'expected TAG_MAP (7), got ' . (tag as String));
+			setError(kind: BinaryError:TYPE_MISMATCH, desc: "expected TAG_MAP (7), got {{tag}}");
 			return Result:Err(error: lastErr);
 		});
 		local Map of Any to Any is m: rawMapBody();
@@ -489,7 +489,7 @@ Class is BinaryReader{
 		local String is got: Mem:strFromBytes(srcAddr: dataPtr + pos, len: mLen);
 		pos: pos + mLen;
 		if({ got != expectedMagic }, {
-			setError(kind: BinaryError:INVALID_FORMAT, desc: 'magic header mismatch: expected ' . expectedMagic . ', got ' . got);
+			setError(kind: BinaryError:INVALID_FORMAT, desc: "magic header mismatch: expected {{expectedMagic}}, got {{got}}");
 			return default;
 		});
 		local Int is ver: rawUVarint();
@@ -502,7 +502,7 @@ Class is BinaryReader{
 		local Int is tag: rawByte();
 		if({ hasErr }, { return Array(); });
 		if({ tag != BinaryWriter:TAG_ARRAY }, {
-			setError(kind: BinaryError:TYPE_MISMATCH, desc: 'expected TAG_ARRAY (6), got ' . (tag as String));
+			setError(kind: BinaryError:TYPE_MISMATCH, desc: "expected TAG_ARRAY (6), got {{tag}}");
 			return Array();
 		});
 		local Array of Any is arr: rawArrayBody();
@@ -515,7 +515,7 @@ Class is BinaryReader{
 		local Int is tag: rawByte();
 		if({ hasErr }, { return Map(); });
 		if({ tag != BinaryWriter:TAG_MAP }, {
-			setError(kind: BinaryError:TYPE_MISMATCH, desc: 'expected TAG_MAP (7), got ' . (tag as String));
+			setError(kind: BinaryError:TYPE_MISMATCH, desc: "expected TAG_MAP (7), got {{tag}}");
 			return Map();
 		});
 		local Map of Any to Any is m: rawMapBody();

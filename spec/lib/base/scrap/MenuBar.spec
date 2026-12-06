@@ -240,23 +240,23 @@ Class of Node is MenuBar{
 	}
 
 	local Function of String is computeEntriesSignature(Array of MenuEntry is items){
-		local String is sig: (items:length() as String) . '[';
+		local String is sig: "{{items:length()}}[";
 		local Int is i: 0;
 		while({ i < items:length() }, {
 			local MenuEntry is it: items:get(index: i);
-			sig: sig . (:entryKindToInt(kind: it:kind) as String) . ':' . computeEntriesSignature(items: it:children) . ';';
+			sig: "{{sig}}{{entryKindToInt(kind: it:kind)}}:{{computeEntriesSignature(items: it:children)}};";
 			i: i + 1;
 		});
 		return sig . ']';
 	}
 
 	local Function of String is computeOsMenuSignature(){
-		local String is sig: (:menus:length() as String) . '|';
+		local String is sig: "{{menus:length()}}|";
 		local Int is mi: 0;
 		while({ mi < menus:length() }, {
 			local MenuEntry is m: menus:get(index: mi);
 			if({ m:visible }, {
-				sig: sig . m:label . ':' . computeEntriesSignature(items: m:children) . '|';
+				sig: "{{sig}}{{m:label}}:{{computeEntriesSignature(items: m:children)}}|";
 			});
 			mi: mi + 1;
 		});

@@ -309,7 +309,7 @@ Class is X509{
 		while({ i < certChain:length() }, {
 			local X509Cert is c: parseCert(der: certChain:get(index: i));
 			if({ !c:valid }, {
-				errOut:add(item: 'Failed to parse X.509 certificate at index ' . (i as String));
+				errOut:add(item: "Failed to parse X.509 certificate at index {{i}}");
 				return false;
 			});
 			parsedOut:add(item: c);
@@ -321,7 +321,7 @@ Class is X509{
 			local X509Cert is child: parsedOut:get(index: i);
 			local X509Cert is parent: parsedOut:get(index: i + 1);
 			if({ child:issuerHash != parent:subjectHash }, {
-				errOut:add(item: 'Broken certificate chain linkage between depth ' . (i as String) . ' and ' . ((i + 1) as String));
+				errOut:add(item: "Broken certificate chain linkage between depth {{i}} and {{i + 1}}");
 				return false;
 			});
 			i: i + 1;

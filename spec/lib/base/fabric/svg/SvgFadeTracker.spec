@@ -20,7 +20,7 @@ Class is SvgFadeTracker{
 	## off-thread, or `0..255` opacity when ready (fading in smoothly if it waited).
 	Function of Int is resolveOpacity(String is svg, Int is w, Int is h){
 		if({ svg == '' || w <= 0 || h <= 0 }, { return -1; });
-		local String is key: svg . ':' . (w as String) . 'x' . (h as String);
+		local String is key: "{{svg}}:{{w}}x{{h}}";
 		if({ key != lastKey }, {
 			lastKey: key;
 			awaiting: false;

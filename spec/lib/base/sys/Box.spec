@@ -36,6 +36,6 @@ Class is Box of T{
 	##
 	## @return: String representation.
 	replace Function of String is toString(){
-		return 'Box(' . (:val as String) . ')';
+		return "Box({{val}})";
 	}
 }

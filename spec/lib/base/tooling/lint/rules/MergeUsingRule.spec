@@ -39,9 +39,9 @@ Class of LintRule is MergeUsingRule{
 			Expression:StringLit: local Function(String is value){ out: value; },
 			Expression:UsingAs: local Function(String is className, [NamedArg] is _args){
 				if({ expr:usingAsAlias == '' }, {
-					out: 'as ' . className . '()';
+					out: "as {{className}}()";
 				}, {
-					out: 'as ' . className . ' is ' . expr:usingAsAlias;
+					out: "as {{className}} is {{expr:usingAsAlias}}";
 				});
 			}
 		], default: {});
@@ -266,13 +266,13 @@ Class of LintRule is MergeUsingRule{
 							issues:push(item: LintIssue(
 								line: m:line,
 								isWarning: isWarning(),
-								message: "Use 'merge' instead of 'replace' on 'using' and remove inherited import(s) from " . firstProvider . ': ' . listStr
+								message: "Use 'merge' instead of 'replace' on 'using' and remove inherited import(s) from {{firstProvider}}: {{listStr}}"
 							));
 						}, { if({ m:hasModifier(kw: Keyword:MERGE) }, {
 							issues:push(item: LintIssue(
 								line: m:line,
 								isWarning: isWarning(),
-								message: "Redundant 'using' import(s) already inherited via 'merge' from " . firstProvider . ': ' . listStr
+								message: "Redundant 'using' import(s) already inherited via 'merge' from {{firstProvider}}: {{listStr}}"
 							));
 						}); });
 					});

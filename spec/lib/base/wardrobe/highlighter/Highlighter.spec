@@ -229,7 +229,7 @@ Class is Highlighter{
 					j: j + 1;
 				});
 				local String is word: lineStr:substring(start: i, end: j);
-				if({ spaceWrappedKeywords:contains(needle: ' ' . word . ' ') }, {
+				if({ spaceWrappedKeywords:contains(needle: " {{word}} ") }, {
 					curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: word, color: theme:synKeyword, fpx: fpx, bold: true, italic: false);
 				}, {
 					if({ b >= 65 && b <= 90 }, {

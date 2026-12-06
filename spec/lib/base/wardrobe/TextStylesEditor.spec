@@ -94,7 +94,7 @@ Class of Node is TextStylesEditor{
 		styleCol:setPaddingPt(top: 6.0, right: 10.0, bottom: 8.0, left: 6.0);
 		styleCol:addChild(child: Label(text: 'Text Style · ' . sp:name, bold: true));
 
-		local Label is pctLbl: Label(text: ((sp:sizePercent as Int) as String) . '%', muted: true);
+		local Label is pctLbl: Label(text: "{{sp:sizePercent as Int}}%", muted: true);
 		local Slider is pctSl: Slider(
 			minVal: 50.0,
 			maxVal: 300.0,
@@ -102,7 +102,7 @@ Class of Node is TextStylesEditor{
 			step: 5.0,
 			onChange: local Function(Float is v){
 				sp:sizePercent: v;
-				pctLbl:setText(next: ((v as Int) as String) . '%');
+				pctLbl:setText(next: "{{v as Int}}%");
 				onChange();
 			}
 		);

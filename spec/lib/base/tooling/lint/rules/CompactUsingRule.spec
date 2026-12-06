@@ -107,7 +107,7 @@ Class of LintRule is CompactUsingRule{
 				});
 				if({ blockEnd > maskedLines:length() }, { blockEnd: maskedLines:length(); });
 
-				local String is prefixPat: "[" . disp . ", ";
+				local String is prefixPat: "[{{disp}}, ";
 				local [Int] is matchLines: [];
 				local [String] is items: [];
 				local Int is entryCountAfterFirst: 0;
@@ -231,7 +231,7 @@ Class of LintRule is CompactUsingRule{
 											local String is dispStr: '';
 											times(count: nsSegs:length(), worker: local Function(Int is ni){
 												if({ ni > 0 }, { dispStr: dispStr . ', '; });
-												dispStr: dispStr . "'" . nsSegs:get(index: ni) . "'";
+												dispStr: "{{dispStr}}'{{nsSegs:get(index: ni)}}'";
 											});
 											pkgDisplay:set(key: key, value: dispStr);
 										}, {
@@ -253,7 +253,7 @@ Class of LintRule is CompactUsingRule{
 						issues:push(item: LintIssue(
 							line: line,
 							isWarning: isWarning(),
-							message: "Importing " . (count as String) . " items separately from '" . key . "'; use compact grouped syntax: [" . disp . ", [A, B, ...]]."
+							message: "Importing {{count}} items separately from '{{key}}'; use compact grouped syntax: [{{disp}}, [A, B, ...]]."
 						));
 					});
 				});

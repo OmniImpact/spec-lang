@@ -95,7 +95,7 @@ Class is Uri{
 			local String is c1: p:charAt(index: 1, default: '');
 			local String is c2: p:charAt(index: 2, default: '');
 			if({ c0 == '/' && isAlpha(ch: c1) && c2 == ':' }, {
-				drivePrefix: '/' . c1 . ':';
+				drivePrefix: "/{{c1}}:";
 				isAbs: true;
 				p: p:substring(start: 3, end: p:length());
 			});
@@ -507,7 +507,7 @@ Class is Uri{
 
 	## Generates a unique temporary file path inside tempDir().
 	Function of String is tempFile(String is prefix: 'spec_', String is suffix: ''){
-		return systemTempDir() . '/' . prefix . (Process:getPid() as String) . '_' . (Process:clockMs() as String) . suffix;
+		return "{{systemTempDir()}}/{{prefix}}{{Process:getPid()}}_{{Process:clockMs()}}{{suffix}}";
 	}
 
 	## Formats as a URI string.
@@ -522,7 +522,7 @@ Class is Uri{
 			return 'file:///' . path;
 		});
 		if({ scheme != '' }, {
-			return scheme . '://' . authority . path;
+			return "{{scheme}}://{{authority}}{{path}}";
 		});
 		return path;
 	}

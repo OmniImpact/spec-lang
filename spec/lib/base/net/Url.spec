@@ -90,7 +90,7 @@ Class is Url{
 		if({ (scheme == 'https' && port == 443) || (scheme == 'http' && port == 80) }, {
 			return host;
 		});
-		return host . ':' . (:port as String);
+		return "{{host}}:{{port}}";
 	}
 
 	## Resolves a redirect [location] (absolute, scheme-relative, or path-relative)
@@ -104,7 +104,7 @@ Class is Url{
 			return Url:parse(raw: scheme . ':' . loc);
 		});
 		if({ loc:startsWith(prefix: '/') }, {
-			return Url:parse(raw: scheme . '://' . hostHeader() . loc);
+			return Url:parse(raw: "{{scheme}}://{{hostHeader()}}{{loc}}");
 		});
 		local Int is lastSlash: 0;
 		local Int is si: 0;
@@ -115,11 +115,11 @@ Class is Url{
 			si: si + 1;
 		});
 		local String is baseDir: path:substring(start: 0, end: lastSlash + 1);
-		return Url:parse(raw: scheme . '://' . hostHeader() . baseDir . loc);
+		return Url:parse(raw: "{{scheme}}://{{hostHeader()}}{{baseDir}}{{loc}}");
 	}
 
 	## Returns a string representation of this [Url].
 	replace Function of String is toString(){
-		return scheme . '://' . hostHeader() . requestTarget();
+		return "{{scheme}}://{{hostHeader()}}{{requestTarget()}}";
 	}
 }

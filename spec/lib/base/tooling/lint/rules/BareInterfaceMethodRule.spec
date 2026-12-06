@@ -64,7 +64,7 @@ Class of LintRule is BareInterfaceMethodRule{
 						issues:push(item: LintIssue(
 							line: m:line,
 							isWarning: isWarning(),
-							message: "Interface method '" . m:name . "' has an empty '{}' body; use a bare ';' declaration instead."
+							message: "Interface method '{{m:name}}' has an empty '{}' body; use a bare ';' declaration instead."
 						));
 					});
 				});

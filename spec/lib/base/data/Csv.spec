@@ -87,7 +87,8 @@ Class is Csv{
 				local String is val: row:get(index: c, default: '');
 				local Boolean is needsQuote: val:contains(needle: delim) || val:contains(needle: '"') || val:contains(needle: "\n") || val:contains(needle: "\r");
 				if({ needsQuote }, {
-					out: out . '"' . val:replaceAll(search: '"', replacement: '""') . '"';
+					local String is escaped: val:replaceAll(search: '"', replacement: '""');
+					out: "{{out}}\"{{escaped}}\"";
 				}, {
 					out: out . val;
 				});

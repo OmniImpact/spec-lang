@@ -208,7 +208,7 @@ Class of Mergeable is Array of T{
 
 	## Cold out-of-bounds panic helper kept out of `get` so the hot path stays inlineable.
 	local Function is panicIndexOutOfBounds(Int is index, Int is curLen){
-		Mem:panic(msg: 'Array index out of bounds: index ' . (index as String) . ' for length ' . (curLen as String));
+		Mem:panic(msg: "Array index out of bounds: index {{index}} for length {{curLen}}");
 	}
 
 	## Direct element load for frozen arrays when [index] is already in bounds.
@@ -278,7 +278,7 @@ Class of Mergeable is Array of T{
 		if({ index < 0 || index >= len }, {
 			local Int is curLen: len;
 			if({ !isFrozen }, { unlockSelf(); });
-			notifyError(error: error, msg: 'Array index out of bounds: index ' . (index as String) . ' for length ' . (curLen as String));
+			notifyError(error: error, msg: "Array index out of bounds: index {{index}} for length {{curLen}}");
 			return default;
 		});
 		local Int is valAddr: Mem:loadI64(ptr: items, byteOffset: index * 8);
@@ -326,7 +326,7 @@ Class of Mergeable is Array of T{
 		if({ index < 0 || index >= len }, {
 			local Int is curLen: len;
 			unlockSelf();
-			Mem:panic(msg: 'Array assignment index out of bounds: index ' . (index as String) . ' for length ' . (curLen as String));
+			Mem:panic(msg: "Array assignment index out of bounds: index {{index}} for length {{curLen}}");
 			return;
 		});
 		local Int is itemAddr: Mem:objToAddr(obj: item);
@@ -423,7 +423,7 @@ Class of Mergeable is Array of T{
 		if({ index < 0 || index >= len }, {
 			local Int is curLen: len;
 			unlockSelf();
-			Mem:panic(msg: 'Array index out of bounds: index ' . (index as String) . ' for length ' . (curLen as String));
+			Mem:panic(msg: "Array index out of bounds: index {{index}} for length {{curLen}}");
 			return Mem:scalarToAny(val: 0);
 		});
 		local Int is valAddr: Mem:loadI64(ptr: items, byteOffset: index * 8);

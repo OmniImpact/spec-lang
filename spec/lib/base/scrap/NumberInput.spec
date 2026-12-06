@@ -122,7 +122,7 @@ Class of Node is NumberInput{
 			fracStr: '0' . fracStr;
 		});
 		local String is sign: if({ neg && (whole > 0 || frac > 0) }, { '-' }, { '' });
-		return sign . (whole as String) . '.' . fracStr . suffix;
+		return "{{sign}}{{whole}}.{{fracStr}}{{suffix}}";
 	}
 
 	local Function of Float is parseBuffer(String is s){

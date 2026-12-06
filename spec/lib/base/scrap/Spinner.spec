@@ -203,7 +203,7 @@ Class of Node is Spinner{
 
 		if({ showLabel && !indeterminate }, {
 			local Int is pct: ((:progress * 100.0) + 0.5) as Int;
-			local String is pctTxt: (pct as String) . '%';
+			local String is pctTxt: "{{pct}}%";
 			local Int is ph: :px(pt: (activeTheme:sizes:baseTextPt * 0.78) * uiSf);
 			if({ ph < 8 }, { ph: 8; });
 			local Int is tw: DrawContext:measureWidth(text: pctTxt, pixelHeight: ph, bold: true);

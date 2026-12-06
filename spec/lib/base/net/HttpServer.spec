@@ -140,7 +140,7 @@ Class is HttpServer{
 	local Function of String is serializeResponse(HttpResponse is resp){
 		local Int is code: if({ resp:status > 0 }, { resp:status }, { 200 });
 		local String is stText: if({ resp:statusText != '' }, { resp:statusText }, { defaultStatusText(code: code) });
-		local String is out: 'HTTP/1.1 ' . (code as String) . ' ' . stText . "\r\n";
+		local String is out: "HTTP/1.1 {{code}} {{stText}}\r\n";
 		local Boolean is hasLen: false;
 		local Boolean is hasConn: false;
 		local Array of String is ks: resp:headers:keys();
@@ -150,11 +150,11 @@ Class is HttpServer{
 			local String is kl: k:toLower();
 			if({ kl == 'content-length' }, { hasLen: true; });
 			if({ kl == 'connection' }, { hasConn: true; });
-			out: out . k . ': ' . resp:headers:getString(key: k) . "\r\n";
+			out: "{{out}}{{k}}: {{resp:headers:getString(key: k)}}\r\n";
 			i: i + 1;
 		});
 		if({ !hasLen }, {
-			out: out . 'Content-Length: ' . (resp:body:byteLength() as String) . "\r\n";
+			out: "{{out}}Content-Length: {{resp:body:byteLength()}}\r\n";
 		});
 		if({ !hasConn }, {
 			out: out . "Connection: close\r\n";

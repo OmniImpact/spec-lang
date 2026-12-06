@@ -342,7 +342,7 @@ Class of LintRule is UnusedUsingRule{
 					issues:push(item: LintIssue(
 						line: issueLine,
 						isWarning: isWarning(),
-						message: "Unused import '" . name . "' in 'using'."
+						message: "Unused import '{{name}}' in 'using'."
 					));
 				});
 			},
@@ -352,7 +352,7 @@ Class of LintRule is UnusedUsingRule{
 					issues:push(item: LintIssue(
 						line: issueLine,
 						isWarning: isWarning(),
-						message: "Unused import alias '" . alias . "' for 'as " . className . "() is " . alias . "'."
+						message: "Unused import alias '{{alias}}' for 'as {{className}}() is {{alias}}'."
 					));
 				});
 			},

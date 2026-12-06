@@ -32,7 +32,7 @@ Class is LintIssue{
 	## @return: Formatted display string.
 	replace Function of String is toString(){
 		local String is tag: if({ isWarning }, { '[Warning]' }, { '[Notice] ' });
-		local String is loc: if({ line > 0 }, { 'Line ' . (line as String) . ': ' }, { '' });
-		return '  ' . tag . ' ' . loc . message;
+		local String is loc: if({ line > 0 }, { "Line {{line}}: " }, { '' });
+		return "  {{tag}} {{loc}}{{message}}";
 	}
 }

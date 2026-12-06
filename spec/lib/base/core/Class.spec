@@ -46,7 +46,7 @@ Class of Stringable is Class{
 	##
 	## @return: Textual representation.
 	replace Function of String is toString(){
-		return Introspection:typeIdentity(obj: :) . '@' . (Introspection:objectHash(obj: :) as String);
+		return "{{Introspection:typeIdentity(obj: :)}}@{{Introspection:objectHash(obj: :)}}";
 	}
 
 	## Root fallback error handler: returns `false` so unhandled errors keep

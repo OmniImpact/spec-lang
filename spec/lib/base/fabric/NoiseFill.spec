@@ -62,7 +62,7 @@ Class of FillStyle, FillStyleBase is NoiseFill{
 	replace Function of Boolean is isScreenSpace(){ return true; }
 	## Computes/returns cache key (`String`).
 	replace Function of String is cacheKey(){
-		return 'noise|' . (colorA:toArgb() as String) . '|' . (colorB:toArgb() as String) . '|' . (tileWidth as String) . '|' . (tileHeight as String) . '|' . (angleDeg as String) . '|' . (colorVariation as String) . '|' . (smoothness as String) . '|' . (roughness as String) . '|' . (seed as String) . '|' . (brightness as String) . '|' . (tintShiftDeg as String) . '|' . (saturationShift as String);
+		return "noise|{{colorA:toArgb()}}|{{colorB:toArgb()}}|{{tileWidth}}|{{tileHeight}}|{{angleDeg}}|{{colorVariation}}|{{smoothness}}|{{roughness}}|{{seed}}|{{brightness}}|{{tintShiftDeg}}|{{saturationShift}}";
 	}
 	## Computes/returns base color a (`Color`).
 	replace Function of Color is baseColorA(){ return colorA; }

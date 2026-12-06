@@ -163,7 +163,7 @@ Class of Node is ProgressBar{
 
 		if({ showPercent || showLabel }, {
 			local String is txt: if({ label != '' }, { label }, {
-				if({ indeterminate }, { '...' }, { ((((:value * 100.0) + 0.5) as Int) as String) . '%' })
+				if({ indeterminate }, { '...' }, { "{{((:value * 100.0) + 0.5) as Int}}%" })
 			});
 			local Int is ph: px(pt: (activeTheme:sizes:baseTextPt * 0.85) * uiSf);
 			if({ ph < 9 }, { ph: 9; });

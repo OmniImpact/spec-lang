@@ -288,7 +288,7 @@ Class of LintRule is UnnecessarySelfColonRule{
 					issues:push(item: LintIssue(
 						line: issueLine,
 						isWarning: isWarning(),
-						message: "Unnecessary leading ':' on ':" . fieldName . "'; no local or parameter shadows '" . fieldName . "'."
+						message: "Unnecessary leading ':' on ':{{fieldName}}'; no local or parameter shadows '{{fieldName}}'."
 					));
 				});
 			},
@@ -299,7 +299,7 @@ Class of LintRule is UnnecessarySelfColonRule{
 						issues:push(item: LintIssue(
 							line: issueLine,
 							isWarning: isWarning(),
-							message: "Unnecessary leading ':' on ':" . first . "'; no local or parameter shadows '" . first . "'."
+							message: "Unnecessary leading ':' on ':{{first}}'; no local or parameter shadows '{{first}}'."
 						));
 					});
 				});
@@ -309,7 +309,7 @@ Class of LintRule is UnnecessarySelfColonRule{
 					issues:push(item: LintIssue(
 						line: issueLine,
 						isWarning: isWarning(),
-						message: "Unnecessary leading ':' on ':" . cd:name . "(...)'; use '" . cd:name . "(...)' directly."
+						message: "Unnecessary leading ':' on ':{{cd:name}}(...)'; use '{{cd:name}}(...)' directly."
 					));
 				});
 			}

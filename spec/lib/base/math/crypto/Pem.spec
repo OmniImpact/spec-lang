@@ -34,9 +34,11 @@ Class is Pem{
 			local Int is c1: (triple >> 12) & 63;
 			local Int is c2: (triple >> 6) & 63;
 			local Int is c3: triple & 63;
-			out: out . alpha:substring(start: c0, end: c0 + 1) . alpha:substring(start: c1, end: c1 + 1);
-			out: out . if({ has1 }, { alpha:substring(start: c2, end: c2 + 1) }, { '=' });
-			out: out . if({ has2 }, { alpha:substring(start: c3, end: c3 + 1) }, { '=' });
+			local String is ch0: alpha:substring(start: c0, end: c0 + 1);
+			local String is ch1: alpha:substring(start: c1, end: c1 + 1);
+			local String is ch2: if({ has1 }, { alpha:substring(start: c2, end: c2 + 1) }, { '=' });
+			local String is ch3: if({ has2 }, { alpha:substring(start: c3, end: c3 + 1) }, { '=' });
+			out: "{{out}}{{ch0}}{{ch1}}{{ch2}}{{ch3}}";
 			i: i + 3;
 		});
 		return out;
@@ -73,8 +75,8 @@ Class is Pem{
 	## and returns each block's decoded DER bytes.
 	Function of Array of Array of Int is decodeBlocks(String is pemText, String is label){
 		local Array of Array of Int is blocks: Array();
-		local String is beginMark: '-----BEGIN ' . label . '-----';
-		local String is endMark: '-----END ' . label . '-----';
+		local String is beginMark: "-----BEGIN {{label}}-----";
+		local String is endMark: "-----END {{label}}-----";
 		local Int is pos: 0;
 		local Int is n: pemText:length();
 		while({ pos < n }, {

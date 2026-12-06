@@ -358,7 +358,7 @@ Class is Cli{
 			if({ opt:required && (!values:has(key: k) || values:getString(key: k) == '') }, {
 				local String is flagLabel: if({ opt:shortName != '' }, { '-' . opt:shortName }, { '--' . opt:longName });
 				if({ opt:shortName != '' && opt:longName != '' }, {
-					flagLabel: '-' . opt:shortName . ' (or --' . opt:longName . ')';
+					flagLabel: "-{{opt:shortName}} (or --{{opt:longName}})";
 				});
 				errorMessage: 'missing required option ' . flagLabel;
 				if({ !quiet }, {
@@ -388,10 +388,10 @@ Class is Cli{
 		});
 
 		if({ usageLine != '' }, {
-			out: out . 'Usage: ' . usageLine . "\n";
+			out: "{{out}}Usage: {{usageLine}}\n";
 		}, {
 			if({ appName != '' }, {
-				out: out . 'Usage: ' . appName . " [options]\n";
+				out: "{{out}}Usage: {{appName}} [options]\n";
 			});
 		});
 
@@ -404,7 +404,7 @@ Class is Cli{
 				local CliOption is opt: options:get(index: i);
 				local String is left: '  ';
 				if({ opt:shortName != '' && opt:longName != '' }, {
-					left: left . '-' . opt:shortName . ', --' . opt:longName;
+					left: "{{left}}-{{opt:shortName}}, --{{opt:longName}}";
 				}, {
 					if({ opt:shortName != '' }, {
 						left: left . '-' . opt:shortName;
@@ -414,7 +414,7 @@ Class is Cli{
 				});
 				if({ opt:optType != 'bool' }, {
 					local String is argLbl: if({ opt:argLabel != '' }, { opt:argLabel }, { 'value' });
-					left: left . ' <' . argLbl . '>';
+					left: "{{left}} <{{argLbl}}>";
 				});
 				if({ left:length() > maxLeft }, { maxLeft: left:length(); });
 				leftCols:add(item: left);
@@ -437,7 +437,7 @@ Class is Cli{
 					desc: desc . ' [required]';
 				});
 				if({ opt:defaultVal != '' }, {
-					desc: desc . ' (default: ' . opt:defaultVal . ')';
+					desc: "{{desc}} (default: {{opt:defaultVal}})";
 				});
 				out: out . left . pad . desc . "\n";
 				i: i + 1;

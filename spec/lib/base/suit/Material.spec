@@ -326,13 +326,13 @@ Class is Material{
 			return;
 		});
 
-		local String is key: fgFill:cacheKey() . '|' . (radiusPx as String);
+		local String is key: "{{fgFill:cacheKey()}}|{{radiusPx}}";
 		if({ useBlend }, {
 			local Material is anc: anchorMaterial();
 			local Int is opI: (bg:opacity * 100.0) as Int;
 			local Int is eopI: (bg:endOpacity * 100.0) as Int;
 			local Int is angI: bg:angleDeg as Int;
-			key: key . '|' . anc:resolvedBackground():fill:cacheKey() . '|' . (bg:blendMode:ordinal() as String) . '|' . (bg:blendShape:ordinal() as String) . '|' . (opI as String) . '|' . (eopI as String) . '|' . (angI as String);
+			key: "{{key}}|{{anc:resolvedBackground():fill:cacheKey()}}|{{bg:blendMode:ordinal()}}|{{bg:blendShape:ordinal()}}|{{opI}}|{{eopI}}|{{angI}}";
 		});
 
 		local MaterialTexEntry is entry: findOrCreateCacheEntry(cache: texCache, w: w, h: h);
@@ -381,7 +381,7 @@ Class is Material{
 		local Int is gBlur: px(pt: ly:innerGlowBlurPt, scaleFactor: scaleFactor);
 		if({ hasInnerGlow && gBlur < 1 }, { gBlur: 1; });
 
-		local String is innerKey: 'inner|' . (rPx as String) . '|' . (sBlur as String) . '|' . (ox as String) . '|' . (oy as String) . '|' . (ly:innerShadowColor:toArgb() as String) . '|' . (gBlur as String) . '|' . (ly:innerGlowColor:toArgb() as String);
+		local String is innerKey: "inner|{{rPx}}|{{sBlur}}|{{ox}}|{{oy}}|{{ly:innerShadowColor:toArgb()}}|{{gBlur}}|{{ly:innerGlowColor:toArgb()}}";
 		local MaterialTexEntry is entry: if({ useCache }, {
 			findOrCreateCacheEntry(cache: innerCache, w: w, h: h)
 		}, {

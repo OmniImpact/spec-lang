@@ -142,7 +142,7 @@ Class of Mergeable is List of T{
 	## @param index: Zero-based position.
 	Function of T is get(Int is index){
 		if({ index < 0 || index >= len }, {
-			Mem:panic(msg: 'List index out of bounds: index ' . (index as String) . ' for length ' . (:len as String));
+			Mem:panic(msg: "List index out of bounds: index {{index}} for length {{len}}");
 			return Mem:scalarToAny(val: 0);
 		});
 		return getAt(index: index);
@@ -162,7 +162,7 @@ Class of Mergeable is List of T{
 	## Overwrites the element at [index], panicking if out of bounds.
 	Function is set(Int is index, T is item){
 		if({ index < 0 || index >= len }, {
-			Mem:panic(msg: 'List assignment index out of bounds: index ' . (index as String) . ' for length ' . (:len as String));
+			Mem:panic(msg: "List assignment index out of bounds: index {{index}} for length {{len}}");
 			return;
 		});
 		local Int is itemBits: Mem:objToAddr(obj: item);

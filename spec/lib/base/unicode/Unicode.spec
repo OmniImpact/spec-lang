@@ -655,7 +655,7 @@ Class is Unicode{
 			}, {
 				if({ (i + 1) < n }, {
 					local Int is mark: cps:get(index: i + 1, default: 0);
-					local String is key: (starter as String) . ':' . (mark as String);
+					local String is key: "{{starter}}:{{mark}}";
 					if({ canonicalComp:has(key: key) }, {
 						outCps:add(item: canonicalComp:get(key: key, default: starter));
 						i: i + 2;

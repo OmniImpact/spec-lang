@@ -45,7 +45,7 @@ Class of Node is TextStyleSwatch{
 		ctx:drawText(
 			x: bounds:x + pad,
 			y: bounds:y + px(pt: 8.0 * uiSf),
-			text: sp:name . ' (' . ((sp:sizePercent as Int) as String) . '%)',
+			text: "{{sp:name}} ({{sp:sizePercent as Int}}%)",
 			color: mutedCol,
 			pixelHeight: if({ infoPh > 9 }, { infoPh - 1 }, { infoPh })
 		);

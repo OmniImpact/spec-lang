@@ -72,7 +72,7 @@ Class of LintRule is TabIndentationRule{
 			local String is rest: line:substring(start: tabs, end: line:length());
 			local Int is spaces: rest:countLeading(search: ' ');
 			if({ spaces > 0 }, {
-				local String is msg: 'Space-based indentation detected (' . (spaces as String) . ' space(s)). Spec standard requires tabs.';
+				local String is msg: "Space-based indentation detected ({{spaces}} space(s)). Spec standard requires tabs.";
 				issues:push(item: LintIssue(line: lineNum, isWarning: true, message: msg));
 			});
 		});
