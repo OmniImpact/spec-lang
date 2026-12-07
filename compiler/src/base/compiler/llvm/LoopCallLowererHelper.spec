@@ -518,7 +518,7 @@ Class is LoopCallLowererHelper{
 		local Int is wantIdx: if({ call:overloadIndex >= 0 }, { call:overloadIndex }, { 0 });
 		local String is clsName: b:resolveInlineTargetClass(call: call);
 		local ClassInfo is targetCls: b:clsMap:get(key: clsName, default: ClassInfo:EMPTY);
-		local Boolean is hasRecv: clsName != 'Loops' && clsName != 'Conditional';
+		local Boolean is hasRecv: clsName != 'Loops' && clsName != 'Conditional' && !call:isBareCall;
 		local String is mKey: "{{clsName}}:{{m:name}}#{{wantIdx}}";
 
 		local String is recvVal: '';

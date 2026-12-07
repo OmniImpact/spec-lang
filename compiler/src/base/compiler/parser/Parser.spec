@@ -20,7 +20,7 @@ Class is Parser{
 		['base', 'compiler', [Error, ErrorText, WellKnown]],
 		['base', 'sys', SourceLocation],
 		['base', 'sys', as Reflection()],
-		['base', 'compiler', 'parser', [ExprParser, TemplateStringExpander, EnumDesugar, InfixRegistry]],
+		['base', 'compiler', 'parser', [ExprParser, TemplateStringExpander, EnumDesugar, InfixRegistry, InfixSignature]],
 		['base', 'compiler', 'utils', Chars],
 		['base', 'struct', Array],
 		['base', 'iterator']
@@ -111,6 +111,48 @@ Class is Parser{
 	## Returns the qualified key of the class currently being parsed in Pass 2.
 	Function of String is getCurrentClassKey(){
 		return currentClassKey;
+	}
+
+	## Resolves [name] against the active [InfixRegistry] (Pass 2) or the
+	## standalone same-file / built-in fallback signatures (single-pass mode).
+	Function of [InfixSignature] is lookupInfix(String is name){
+		if({ currentClassKey != '' }, {
+			return infixRegistry:lookupInfix(classKey: currentClassKey, name: name);
+		});
+		local [InfixSignature] is localSigs: infixRegistry:lookupInfix(classKey: '__standalone__', name: name);
+		if({ localSigs:length() > 0 }, {
+			return localSigs;
+		});
+		return infixRegistry:lookupBuiltinInfix(name: name);
+	}
+
+	local Function is registerStandaloneInfix(Member is m){
+		if({ headersOnly || currentClassKey != '' || !m:hasModifier(kw: Keyword:AS) }, {
+			return;
+		});
+		local Int is minArity: 0;
+		local Int is maxArity: m:params:length();
+		local [String] is paramNames: [];
+		local [Boolean] is paramIsFn: [];
+		times(count: maxArity, worker: local Function(Int is pi){
+			local Parameter is p: m:params:get(index: pi);
+			if({ !p:hasDefault && !p:isVariadic }, {
+				minArity: minArity + 1;
+			});
+			paramNames:push(item: p:name);
+			paramIsFn:push(item: p:paramType:name == 'Function');
+		});
+		infixRegistry:addProviderSignature(
+			providerKey: '__standalone__',
+			sig: InfixSignature(
+				name: m:name,
+				minArity: minArity,
+				maxArity: maxArity,
+				paramNames: paramNames,
+				paramIsFunction: paramIsFn
+			)
+		);
+		infixRegistry:setClassProviders(classKey: '__standalone__', providers: ['__standalone__']);
 	}
 
 	## Sets the template nesting depth (sub-parsers inside holes run at 1).
@@ -550,7 +592,7 @@ Class is Parser{
 	Function of Boolean is atEnumMember(){
 		if({ :checkKeyword(kw: Keyword:LOCAL) || :checkKeyword(kw: Keyword:CONTAINED)
 			|| :checkKeyword(kw: Keyword:REPLACE) || :checkKeyword(kw: Keyword:MERGE)
-			|| :checkKeyword(kw: Keyword:HELD) }, {
+			|| :checkKeyword(kw: Keyword:HELD) || :checkKeyword(kw: Keyword:AS) }, {
 			return true;
 		});
 		if({ :atClassHeader() || :atEnumHeader() }, {
@@ -733,7 +775,7 @@ Class is Parser{
 		local [String] is modifiers: [];
 		while({ :checkKeyword(kw: Keyword:LOCAL) || :checkKeyword(kw: Keyword:CONTAINED)
 			|| :checkKeyword(kw: Keyword:REPLACE) || :checkKeyword(kw: Keyword:MERGE)
-			|| :checkKeyword(kw: Keyword:HELD) }, {
+			|| :checkKeyword(kw: Keyword:HELD) || :checkKeyword(kw: Keyword:AS) }, {
 			local Token is tok: :advance();
 			modifiers:push(item: tok:getValue());
 		});
@@ -813,6 +855,7 @@ Class is Parser{
 			m:memberType: mType;
 			m:name: name;
 			m:params: params;
+			:registerStandaloneInfix(m: m);
 			if({ headersOnly }, {
 				m:deferredBodyTokens: :skipMethodBody();
 				m:hasDeferredBody: m:deferredBodyTokens:length() > 0;
@@ -834,7 +877,11 @@ Class is Parser{
 
 		local Member is m: Member(kind: MemberKind:FIELD);
 		m:setLine(line: nameTok:getLine());
+		m:setSourceFile(file: sourceFile);
 		m:modifiers: modifiers;
+		if({ m:hasModifier(kw: Keyword:AS) }, {
+			:addError(tok: nameTok, message: "'as' modifier is only valid on Function method declarations.");
+		});
 		m:memberType: mType;
 		m:name: name;
 		m:initExpr: initExpr;
@@ -1090,8 +1137,20 @@ Class is Parser{
 			return s;
 		});
 
-		if({ !:checkPunct(p: Punctuation:BLOCK_CLOSE) }, {
-			:matchPunct(p: Punctuation:TERMINATOR);
+		local Boolean is blockTerm: match(on: expr, when: [
+			Expression:Call: local Function of Boolean(CallData is cd){
+				return cd:endedWithBlock;
+			},
+			else: { false }
+		]);
+		if({ blockTerm }, {
+			if({ :checkPunct(p: Punctuation:TERMINATOR) }, {
+				:advance();
+			});
+		}, {
+			if({ !:checkPunct(p: Punctuation:BLOCK_CLOSE) }, {
+				:matchPunct(p: Punctuation:TERMINATOR);
+			});
 		});
 		local Statement is s: Statement:Expr(exprStmt: expr);
 		s:setLine(line: startLine);

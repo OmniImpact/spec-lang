@@ -26,6 +26,13 @@ Class is CallData{
 	## explicit receiver (`:foo(...)` or `obj:foo(...)`).
 	Boolean is isBareCall: false;
 
+	## True when parsed via `as Function` bare infix notation (`if { ... } { ... }`).
+	Boolean is isInfixCall: false;
+
+	## True when an infix call terminated with a `{ ... }` block (so statement
+	## termination does not require a trailing `;`).
+	Boolean is endedWithBlock: false;
+
 	## True when the scoped-region desugarer appended the remainder as the
 	## last argument.
 	Boolean is scopedRemainder: false;

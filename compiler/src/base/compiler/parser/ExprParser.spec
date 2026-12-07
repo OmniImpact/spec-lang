@@ -9,7 +9,7 @@ Class is ExprParser{
 		['base', 'compiler', 'lexer', [Token, TokenKind, Keyword, Punctuation]],
 		['base', 'compiler', 'ast', [Type, Expression, CallData, Statement, Parameter, NamedArg]],
 		['base', 'compiler', [ErrorText, WellKnown]],
-		['base', 'compiler', 'parser', [Parser, PrecedenceLevel]],
+		['base', 'compiler', 'parser', [Parser, PrecedenceLevel, InfixSignature]],
 		['base', 'struct', Array]
 	];
 
@@ -354,8 +354,14 @@ Class is ExprParser{
 				Expression:BoolLit(value: tok:getValue() == names:boolTrue()) as Expression
 			},
 			TokenKind:IDENTIFIER: {
+				local Boolean is wsAfter: parser:hasWhitespaceAfter(offset: 0);
 				parser:advance();
-				Expression:Ident(name: tok:getValue()) as Expression
+				local String is idName: tok:getValue();
+				local [InfixSignature] is infixSigs: parser:lookupInfix(name: idName);
+				if({ infixSigs:length() > 0 && canStartInfixArg(wsAfter: wsAfter) }, {
+					return parseInfixCall(name: idName, sigs: infixSigs);
+				});
+				Expression:Ident(name: idName) as Expression
 			},
 			TokenKind:KEYWORD: {
 				# Expression-initial `as` is the instance-import form
@@ -402,6 +408,176 @@ Class is ExprParser{
 				Expression:Unknown
 			}
 		]);
+	}
+
+	## Returns true when the parenthesized group starting at offset 0 looks like
+	## a normal function call argument list (empty `()`, multi-arg `(a, b)`, or
+	## named-arg `(k: v)`) rather than a single grouped expression `(a - b)`.
+	local Function of Boolean is isParenNormalCall(){
+		if({ parser:peekAhead(offset: 1):getValue() == ')' }, {
+			return true;
+		});
+		local Int is depth: 0;
+		local Int is off: 0;
+		while({ true }, {
+			local Token is t: parser:peekAhead(offset: off);
+			local String is v: t:getValue();
+			if({ t:getTokenKind() == TokenKind:EOF }, { return true; });
+			if({ v == '(' || v == '[' || v == '{' }, {
+				depth: depth + 1;
+			}, {
+				if({ v == ')' || v == ']' || v == '}' }, {
+					depth: depth - 1;
+					if({ depth == 0 }, {
+						return false;
+					});
+				}, {
+					if({ depth == 1 }, {
+						if({ v == ',' }, { return true; });
+						if({ v == ':' && parser:hasWhitespaceAfter(offset: off) }, { return true; });
+					});
+				});
+			});
+			off: off + 1;
+		});
+		return false;
+	}
+
+	## Returns true when the current token can begin a bare `as Function` infix
+	## argument (never hijacking normal `foo(...)`, binary ops, `:`, or terminators).
+	local Function of Boolean is canStartInfixArg(Boolean is wsAfter){
+		local Token is nxt: parser:peek();
+		local TokenKind is k: nxt:getTokenKind();
+		if({ k == TokenKind:INT || k == TokenKind:FLOAT || k == TokenKind:STRING
+			|| k == TokenKind:RAWSTRING || k == TokenKind:TEMPLATESTRING
+			|| k == TokenKind:BOOL || k == TokenKind:IDENTIFIER }, {
+			return true;
+		});
+		if({ parser:checkPunct(p: Punctuation:BLOCK_OPEN) }, {
+			return true;
+		});
+		if({ parser:checkPunct(p: Punctuation:BRACKET_OPEN) }, {
+			return wsAfter;
+		});
+		if({ parser:checkPunct(p: Punctuation:GROUP_OPEN) }, {
+			return wsAfter && !isParenNormalCall();
+		});
+		if({ parser:checkSymbol(value: '!') || parser:checkSymbol(value: '~') }, {
+			return true;
+		});
+		if({ parser:checkKeyword(kw: Keyword:LOCAL) && parser:peekAhead(offset: 1):getValue() == names:fnName() }, {
+			return true;
+		});
+		return false;
+	}
+
+	local Function of Boolean is isContinuationLabel(String is label, Int is argIdx, [InfixSignature] is sigs){
+		local Int is si: 0;
+		while({ si < sigs:length() }, {
+			local InfixSignature is sig: sigs:get(index: si);
+			if({ argIdx < sig:paramNames:length() && sig:paramNames:get(index: argIdx) == label }, {
+				return true;
+			});
+			si++;
+		});
+		return false;
+	}
+
+	local Function of Boolean is paramExpectsFunction(Int is argIdx, [InfixSignature] is sigs){
+		local Int is si: 0;
+		while({ si < sigs:length() }, {
+			local InfixSignature is sig: sigs:get(index: si);
+			if({ argIdx < sig:paramIsFunction:length() && sig:paramIsFunction:get(index: argIdx) }, {
+				return true;
+			});
+			si++;
+		});
+		return false;
+	}
+
+	local Function of Boolean is exprEndsWithBlock(Expression is e){
+		return match(on: e, when: [
+			Expression:AnonFn: local Function of Boolean(Type is _rt, [Parameter] is _ps, [Statement] is _bd){ return true; },
+			Expression:Call: local Function of Boolean(CallData is cd){ return cd:endedWithBlock; },
+			else: { false }
+		]);
+	}
+
+	## Parses a bare `as Function` infix call (e.g. `if { a < b } { ... } else { ... }`,
+	## `repeat 5 { ... }`), producing the exact same [Expression:Call] AST node as a
+	## standard parenthesized call.
+	local Function of Expression is parseInfixCall(String is name, [InfixSignature] is sigs){
+		local Int is baseArity: sigs:get(index: 0):minArity;
+		local Int is maxArity: sigs:get(index: 0):maxArity;
+		local Int is si: 1;
+		while({ si < sigs:length() }, {
+			local InfixSignature is s: sigs:get(index: si);
+			if({ s:minArity < baseArity }, { baseArity: s:minArity; });
+			if({ s:maxArity > maxArity }, { maxArity: s:maxArity; });
+			si++;
+		});
+		if({ baseArity <= 0 }, {
+			return Expression:Ident(name: name);
+		});
+
+		local [NamedArg] is args: [];
+		local Boolean is lastWasBlock: false;
+		local Int is argIdx: 0;
+		while({ argIdx < baseArity }, {
+			# Allow optional parameter-name continuation label before block args (e.g. `attempt { ... } rescue { ... }`).
+			if({ argIdx >= 1 && parser:peek():getTokenKind() == TokenKind:IDENTIFIER }, {
+				local String is lbl: parser:peek():getValue();
+				if({ isContinuationLabel(label: lbl, argIdx: argIdx, sigs: sigs)
+					&& parser:peekAhead(offset: 1):getValue() == '{' }, {
+					parser:advance();
+				});
+			});
+			local Expression is argExpr: parseExpression();
+			lastWasBlock: exprEndsWithBlock(e: argExpr);
+			args:push(item: NamedArg(name: '', value: argExpr));
+			argIdx: argIdx + 1;
+		});
+
+		# Trailing continuation labels for higher-arity overloads (e.g. `else { ... }`,
+		# `else if { ... } { ... }`, `finally { ... }`).
+		local Boolean is moreCont: true;
+		while({ moreCont && argIdx < maxArity }, {
+			local Token is cur: parser:peek();
+			if({ cur:getTokenKind() == TokenKind:IDENTIFIER
+				&& isContinuationLabel(label: cur:getValue(), argIdx: argIdx, sigs: sigs) }, {
+				local Token is afterLbl: parser:peekAhead(offset: 1);
+				local Boolean is isBlockOrInfix: afterLbl:getValue() == '{'
+					|| (afterLbl:getTokenKind() == TokenKind:IDENTIFIER && parser:lookupInfix(name: afterLbl:getValue()):length() > 0);
+				if({ isBlockOrInfix }, {
+					parser:advance();
+					local Expression is contExpr: parseExpression();
+					local Boolean is contBlock: exprEndsWithBlock(e: contExpr);
+					if({ paramExpectsFunction(argIdx: argIdx, sigs: sigs) }, {
+						local Boolean is isAnon: match(on: contExpr, when: [
+							Expression:AnonFn: local Function of Boolean(Type is _rt, [Parameter] is _ps, [Statement] is _bd){ return true; },
+							else: { false }
+						]);
+						if({ !isAnon }, {
+							local Statement is wrapStmt: Statement:Expr(exprStmt: contExpr);
+							contExpr: Expression:AnonFn(returnType: Type(name: names:voidName()), params: [], body: [wrapStmt]);
+						});
+					});
+					lastWasBlock: contBlock;
+					args:push(item: NamedArg(name: '', value: contExpr));
+					argIdx: argIdx + 1;
+				}, {
+					moreCont: false;
+				});
+			}, {
+				moreCont: false;
+			});
+		});
+
+		local CallData is bareCd: CallData(target: Expression:Ident(name: names:selfIdent()), name: name, args: args);
+		bareCd:isBareCall: true;
+		bareCd:isInfixCall: true;
+		bareCd:endedWithBlock: lastWasBlock;
+		return Expression:Call(call: bareCd);
 	}
 
 	## True when the current bracketed sequence begins a typed declaration

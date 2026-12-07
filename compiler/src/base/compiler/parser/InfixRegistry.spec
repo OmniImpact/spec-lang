@@ -117,4 +117,59 @@ Class is InfixRegistry{
 		});
 		return false;
 	}
+
+	## Fallback built-in `as Function` signatures inherited from `Class`
+	## (`Conditional` and `Loops`), used by standalone single-file `Parser`
+	## callers (`speclint`, `speclsp`, parser tests) when no `Loader` table is attached.
+	Function of [InfixSignature] is lookupBuiltinInfix(String is name){
+		if({ name == 'if' }, {
+			return [
+				InfixSignature(name: 'if', minArity: 2, maxArity: 2, paramNames: ['check', 'then'], paramIsFunction: [true, true]),
+				InfixSignature(name: 'if', minArity: 3, maxArity: 3, paramNames: ['check', 'then', 'else'], paramIsFunction: [true, true, true]),
+				InfixSignature(name: 'if', minArity: 4, maxArity: 4, paramNames: ['check', 'then', 'else', 'finally'], paramIsFunction: [true, true, true, true])
+			];
+		});
+		if({ name == 'unless' }, {
+			return [
+				InfixSignature(name: 'unless', minArity: 2, maxArity: 2, paramNames: ['check', 'then'], paramIsFunction: [true, true]),
+				InfixSignature(name: 'unless', minArity: 3, maxArity: 3, paramNames: ['check', 'then', 'else'], paramIsFunction: [true, true, true])
+			];
+		});
+		if({ name == 'try' }, {
+			return [
+				InfixSignature(name: 'try', minArity: 2, maxArity: 2, paramNames: ['body', 'guard'], paramIsFunction: [true, true])
+			];
+		});
+		if({ name == 'while' }, {
+			return [
+				InfixSignature(name: 'while', minArity: 2, maxArity: 2, paramNames: ['evaluate', 'iteration'], paramIsFunction: [true, true])
+			];
+		});
+		if({ name == 'until' }, {
+			return [
+				InfixSignature(name: 'until', minArity: 2, maxArity: 2, paramNames: ['evaluate', 'iteration'], paramIsFunction: [true, true])
+			];
+		});
+		if({ name == 'repeat' }, {
+			return [
+				InfixSignature(name: 'repeat', minArity: 2, maxArity: 2, paramNames: ['count', 'worker'], paramIsFunction: [false, true])
+			];
+		});
+		if({ name == 'times' }, {
+			return [
+				InfixSignature(name: 'times', minArity: 2, maxArity: 2, paramNames: ['count', 'worker'], paramIsFunction: [false, true])
+			];
+		});
+		if({ name == 'range' }, {
+			return [
+				InfixSignature(name: 'range', minArity: 3, maxArity: 3, paramNames: ['start', 'end', 'worker'], paramIsFunction: [false, false, true])
+			];
+		});
+		if({ name == 'downto' }, {
+			return [
+				InfixSignature(name: 'downto', minArity: 3, maxArity: 3, paramNames: ['start', 'end', 'worker'], paramIsFunction: [false, false, true])
+			];
+		});
+		return [];
+	}
 }

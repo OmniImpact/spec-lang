@@ -357,9 +357,13 @@ Class of CallLowerer is ControlFlowCallLowerer{
 					finallyNa: na;
 				},
 				else: {
-					if({ na:name == 'else' || ai >= 2 }, {
+					if({ na:name == 'else' || (na:name == '' && ai == 2) }, {
 						hasElse: true;
 						elseNa: na;
+					});
+					if({ na:name == '' && ai == 3 }, {
+						hasFinally: true;
+						finallyNa: na;
 					});
 				}
 			]);

@@ -13,7 +13,7 @@ Class is Conditional{
 	##
 	## @param check: The condition.
 	## @param then: The closure to run when the condition holds.
-	Function is if(Function of Boolean is check, Function is then){
+	as Function is if(Function of Boolean is check, Function is then){
 		base:sysinternal:Conditional:branch(check: check, then: then);
 	}
 
@@ -23,7 +23,7 @@ Class is Conditional{
 	## @param check: The condition.
 	## @param then: The closure for the true case.
 	## @param else: The closure for the false case.
-	Function is if(Function of Boolean is check, Function is then, Function is else){
+	as Function is if(Function of Boolean is check, Function is then, Function is else){
 		if(check: check, then: then);
 		if(check: { return !check(); }, then: else);
 	}
@@ -34,7 +34,7 @@ Class is Conditional{
 	## @param then: The closure for the true case.
 	## @param else: The closure for the false case.
 	## @param finally: Runs after whichever branch ran.
-	Function is if(Function of Boolean is check, Function is then, Function is else, Function is finally){
+	as Function is if(Function of Boolean is check, Function is then, Function is else, Function is finally){
 		if(check: check, then: then);
 		if(check: { return !check(); }, then: else);
 		finally();
@@ -44,7 +44,7 @@ Class is Conditional{
 	##
 	## @param check: The condition to negate.
 	## @param then: The closure to run when [check] is `false`.
-	Function is unless(Function of Boolean is check, Function is then){
+	as Function is unless(Function of Boolean is check, Function is then){
 		base:sysinternal:Conditional:branch(check: { return !check(); }, then: then);
 	}
 
@@ -53,7 +53,7 @@ Class is Conditional{
 	## @param check: The condition to negate.
 	## @param then: The closure for the `false` case.
 	## @param else: The closure for the `true` case.
-	Function is unless(Function of Boolean is check, Function is then, Function is else){
+	as Function is unless(Function of Boolean is check, Function is then, Function is else){
 		local Boolean is cond: check();
 		base:sysinternal:Conditional:branch(check: { return !cond; }, then: then);
 		base:sysinternal:Conditional:branch(check: { return cond; }, then: else);
@@ -72,7 +72,7 @@ Class is Conditional{
 	## @param body: The zero-parameter region whose value is the result.
 	## @param guard: The one-parameter [SpecError] region yielding the
 	##   fallback value.
-	Function of Any is try(Function is body, Function of Any is guard){
+	as Function of Any is try(Function is body, Function of Any is guard){
 	}
 
 	## Returns `true` only when every Boolean in [checks] is `false`.

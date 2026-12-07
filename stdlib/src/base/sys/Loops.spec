@@ -64,7 +64,7 @@ Class is Loops{
 	##
 	## @param evaluate: Predicate closure returning `true` to continue.
 	## @param iteration: Body closure executed on each step.
-	Function is while(Function of Boolean is evaluate, Function is iteration){
+	as Function is while(Function of Boolean is evaluate, Function is iteration){
 		base:sysinternal:Loops:while(evaluate: evaluate, iterate: iteration);
 	}
 
@@ -94,7 +94,7 @@ Class is Loops{
 	##
 	## @param count: The iteration count.
 	## @param worker: Body closure executed on each step.
-	Function is repeat(Int is count, Function is worker){
+	as Function is repeat(Int is count, Function is worker){
 		local Int is done: 0;
 		base:sysinternal:Loops:while(
 			evaluate: { return done < count; },
@@ -113,7 +113,7 @@ Class is Loops{
 	##
 	## @param evaluate: Predicate closure returning `true` to continue.
 	## @param iteration: Body closure executed on each step.
-	Function is until(Function of Boolean is evaluate, Function is iteration){
+	as Function is until(Function of Boolean is evaluate, Function is iteration){
 		iteration();
 		base:sysinternal:Loops:while(evaluate: { return !evaluate(); }, iterate: iteration);
 	}
@@ -122,7 +122,7 @@ Class is Loops{
 	##
 	## @param count: Number of iterations.
 	## @param worker: Closure receiving the current `Int` index.
-	Function is times(Int is count, Function is worker){
+	as Function is times(Int is count, Function is worker){
 		local Int is idx: 0;
 		base:sysinternal:Loops:while(
 			evaluate: { return idx < count; },
@@ -138,7 +138,7 @@ Class is Loops{
 	## @param start: Inclusive start integer.
 	## @param end: Exclusive end bound.
 	## @param worker: Closure receiving the current `Int` index.
-	Function is range(Int is start, Int is end, Function is worker){
+	as Function is range(Int is start, Int is end, Function is worker){
 		local Int is idx: start;
 		base:sysinternal:Loops:while(
 			evaluate: { return idx < end; },
@@ -154,7 +154,7 @@ Class is Loops{
 	## @param start: Inclusive start integer.
 	## @param end: Inclusive end integer.
 	## @param worker: Closure receiving the current `Int` index.
-	Function is downto(Int is start, Int is end, Function is worker){
+	as Function is downto(Int is start, Int is end, Function is worker){
 		local Int is idx: start;
 		base:sysinternal:Loops:while(
 			evaluate: { return idx >= end; },

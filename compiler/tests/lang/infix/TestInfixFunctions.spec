@@ -1,0 +1,125 @@
+#! End-to-end tests for `as Function` infix calls, dual parenthesized/infix syntax,
+#! continuation labels (`else`, `else if`, `finally`, custom labels), and generalized
+#! zero-closure structural inlining for cross-file `as Function` providers.
+
+Class of SpecUnitTest is TestInfixFunctions{
+	replace [String] is namespace: ['test', 'infix'];
+
+	replace [[String]] is using: [
+		['specunit', [SpecUnitTest, as Assert()]],
+		['test', 'infix', as CustomInfixDsl()]
+	];
+
+	Function is testIfElseAndChainedElseIf(){
+		local Int is a: 3;
+		local Int is b: 7;
+		local String is branch: '';
+
+		if { a < b } {
+			branch: 'less';
+		} else {
+			branch: 'ge';
+		}
+		Assert:areEqualString('less', branch);
+
+		local Int is score: 75;
+		local String is grade: '';
+		if { score >= 90 } {
+			grade: 'A';
+		} else if { score >= 70 } {
+			grade: 'B';
+		} else {
+			grade: 'C';
+		}
+		Assert:areEqualString('B', grade);
+
+		local Int is finRan: 0;
+		if { a > b } {
+			finRan: 10;
+		} else {
+			finRan: 20;
+		} finally {
+			finRan: finRan + 5;
+		}
+		Assert:areEqualInt(25, finRan);
+	}
+
+	Function is testIfExpressionAndDualSyntax(){
+		local Int is a: 10;
+		local Int is b: 20;
+		local Int is picked: if { a < b } { 100 } else { 200 };
+		Assert:areEqualInt(100, picked);
+
+		# Dual syntax: normal parenthesized calls remain valid alongside infix calls.
+		local Int is dual: 0;
+		if({ a < b }, { dual: dual + 1; });
+		if { a < b } {
+			dual: dual + 2;
+		}
+		Assert:areEqualInt(3, dual);
+	}
+
+	Function is testUnlessAndLoopInfixes(){
+		local Int is u: 0;
+		unless { false } {
+			u: 42;
+		} else {
+			u: 99;
+		}
+		Assert:areEqualInt(42, u);
+
+		local Int is w: 0;
+		while { w < 4 } {
+			w: w + 1;
+		}
+		Assert:areEqualInt(4, w);
+
+		local Int is rep: 0;
+		repeat 5 {
+			rep: rep + 2;
+		}
+		Assert:areEqualInt(10, rep);
+
+		local Int is tSum: 0;
+		times 4 Function(Int is i){
+			tSum: tSum + i;
+		}
+		Assert:areEqualInt(6, tSum);
+
+		local Int is rSum: 0;
+		range 2 5 Function(Int is i){
+			rSum: rSum + i;
+		}
+		Assert:areEqualInt(9, rSum);
+
+		local Int is dSum: 0;
+		downto 3 1 Function(Int is i){
+			dSum: dSum + i;
+		}
+		Assert:areEqualInt(6, dSum);
+	}
+
+	Function is testCustomAsFunctionInfixAndBlockInlining(){
+		# Greedy infix with parenthesized arithmetic + dual normal call syntax.
+		local Int is s1: addPair (10 - 3) 5;
+		local Int is s2: addPair(a: 10, b: 20);
+		Assert:areEqualInt(12, s1);
+		Assert:areEqualInt(30, s2);
+
+		# Generalized zero-closure structural inlining mutating an outer local.
+		local Int is hits: 0;
+		runTwice {
+			hits: hits + 3;
+		}
+		Assert:areEqualInt(6, hits);
+
+		# Custom continuation label (`fallback`) on a user-defined `as Function`.
+		local String is out: '';
+		withFallback false {
+			out: 'primary';
+		} fallback {
+			out: 'fallback';
+		}
+		Assert:areEqualString('fallback', out);
+	}
+}

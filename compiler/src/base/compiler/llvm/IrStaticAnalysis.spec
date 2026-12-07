@@ -226,7 +226,39 @@ Class is IrStaticAnalysis{
 				clsName: recvKey;
 			});
 		});
+		# Generalized `as Function` infix/block-inlining: any concrete `as Provider()`
+		# class in `clsMap` (bare provider or explicit receiver) is eligible if the
+		# resolved method carries the `as` modifier (checked in resolveInlineLoopMember).
+		if({ clsName == '' && call:bareProvider != '' }, {
+			if({ b:clsMap:has(key: call:bareProvider) }, {
+				clsName: call:bareProvider;
+			}, {
+				local Array of String is pParts: call:bareProvider:split(delimiter: ':');
+				if({ pParts:length() > 1 }, {
+					local String is bareName: pParts:get(index: pParts:length() - 1, default: '');
+					if({ bareName != '' && b:clsMap:has(key: bareName) }, {
+						clsName: bareName;
+					});
+				});
+			});
+		});
 		return clsName;
+	}
+
+	## True when [cls] declares no instance fields (so `as Provider()` bare calls
+	## have no receiver object, identical to `Conditional` and `Loops`).
+	Function of Boolean is isFieldlessInlineProvider(ClassInfo is cls){
+		local Boolean is hasField: false;
+		local Int is mi: 0;
+		while({ !hasField && mi < cls:members:length() }, {
+			local Member is m: cls:members:get(index: mi);
+			if({ m:kind == MemberKind:FIELD && !m:hasModifier(kw: Keyword:HELD)
+				&& m:name != 'namespace' && m:name != 'using' }, {
+				hasField: true;
+			});
+			mi++;
+		});
+		return !hasField;
 	}
 
 	## Structural safety check for receiver-bearing inlined methods (e.g. Array):
@@ -345,6 +377,13 @@ Class is IrStaticAnalysis{
 		});
 		if({ found:name == '' || found:body:length() == 0 || found:params:length() == 0 }, {
 			return empty;
+		});
+		local Boolean is isArrCls: clsName == 'Array' || b:specBaseMap:get(key: clsName, default: '') == 'Array';
+		if({ clsName != 'Loops' && clsName != 'Conditional' && !isArrCls }, {
+			# Generalized non-builtin structural inlining applies only to `as Function`
+			# methods on field-less `as Provider()` classes (or explicit-receiver calls).
+			if({ !found:hasModifier(kw: Keyword:AS) }, { return empty; });
+			if({ call:isBareCall && !isFieldlessInlineProvider(cls: targetCls) }, { return empty; });
 		});
 		local String is mKey: "{{clsName}}:{{found:name}}#{{wantIdx}}";
 		if({ b:inlineActiveMethods:has(key: mKey) }, { return empty; });
