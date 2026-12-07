@@ -4,16 +4,10 @@
 Class of SpecOptimizer is ConstantFoldPass{
 	replace [String] is namespace: ['base', 'compiler', 'opt'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'compiler', 'opt', SpecOptimizer],
-		['base', 'compiler', 'ir', IrFunction],
-		['base', 'compiler', 'ir', IrBlock],
-		['base', 'compiler', 'ir', IrInst],
-		['base', 'compiler', 'ir', IrType],
-		['base', 'struct', Array],
-		['base', 'struct', Map],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
+		['base', 'compiler', 'ir', [IrFunction, IrBlock, IrInst, IrType]],
+		['base', 'struct', Map]
 	];
 
 	Boolean is foldSimdTrue: false;
@@ -34,14 +28,14 @@ Class of SpecOptimizer is ConstantFoldPass{
 		local Int is bi: 0;
 		while({ bi < fn:blocks:length() }, {
 			local IrBlock is blk: fn:blocks:get(index: bi);
-			:foldBlock(blk: blk);
+			foldBlock(blk: blk);
 			bi++;
 		});
 	}
 
 	local Function is foldBlock(IrBlock is blk){
-		local Map of String to Int is intConsts: Map:init();
-		local Map of String to Boolean is hasIntConst: Map:init();
+		local Map of String to Int is intConsts: Map();
+		local Map of String to Boolean is hasIntConst: Map();
 		local [IrInst] is out: [];
 
 		local Int is ii: 0;
@@ -54,7 +48,7 @@ Class of SpecOptimizer is ConstantFoldPass{
 					return inst;
 				},
 				IrInst:IrCall: local Function of IrInst(String is dst, Boolean is hasDst, IrType is retType, String is callee, [IrType] is argTypes, [String] is args){
-					if({ :foldSimdTrue && hasDst && callee == 'spec_pal_cpu_has_simd' }, {
+					if({ foldSimdTrue && hasDst && callee == 'spec_pal_cpu_has_simd' }, {
 						intConsts:set(key: dst, value: 1);
 						hasIntConst:set(key: dst, value: true);
 						return IrInst:ConstInt(dst: dst, value: 1);

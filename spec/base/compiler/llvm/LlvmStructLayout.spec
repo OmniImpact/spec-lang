@@ -8,34 +8,24 @@
 Class is LlvmStructLayout{
 	replace [String] is namespace: ['base', 'compiler', 'llvm'];
 
-	replace [[String]] is using: [
-		['base', 'struct', Array],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
-	];
-
 	String is structName: '';
 	[String] is fieldNames: [];
 	[String] is fieldTypes: [];
 
-	replace Function is init(String is structName: ''){
-		:structName: structName;
-	}
-
 	Function of LlvmStructLayout is addField(String is name, String is llvmType){
-		:fieldNames:push(item: name);
-		:fieldTypes:push(item: llvmType);
+		fieldNames:push(item: name);
+		fieldTypes:push(item: llvmType);
 		return :;
 	}
 
 	Function of Int is fieldCount(){
-		return :fieldNames:length();
+		return fieldNames:length();
 	}
 
 	Function of Int is fieldIndex(String is name){
 		local Int is found: -1;
-		while([Int is i: 0], { found < 0 && i < :fieldNames:length() }, {
-			if({ :fieldNames:get(index: i) == name }, {
+		while([Int is i: 0], { found < 0 && i < fieldNames:length() }, {
+			if({ fieldNames:get(index: i) == name }, {
 				found: i;
 			});
 			i++;
@@ -45,22 +35,22 @@ Class is LlvmStructLayout{
 
 	Function of String is llvmType(){
 		local String is body: '';
-		range(start: 0, end: :fieldTypes:length(), worker: local Function(Int is i){
+		range(start: 0, end: fieldTypes:length(), worker: local Function(Int is i){
 			if({ i > 0 }, { body: body . ', '; });
-			body: body . :fieldTypes:get(index: i);
+			body: body . fieldTypes:get(index: i);
 		});
-		return '{ ' . body . ' }';
+		return "{ {{body}} }";
 	}
 
 	Function of String is formatConst([String] is values){
 		local String is body: '';
-		range(start: 0, end: :fieldTypes:length(), worker: local Function(Int is i){
+		range(start: 0, end: fieldTypes:length(), worker: local Function(Int is i){
 			if({ i > 0 }, { body: body . ', '; });
-			local String is ty: :fieldTypes:get(index: i);
+			local String is ty: fieldTypes:get(index: i);
 			local String is val: if({ i < values:length() }, { values:get(index: i) }, { 'null' });
-			body: body . ty . ' ' . val;
+			body: "{{body}}{{ty}} {{val}}";
 		});
-		return :llvmType() . ' { ' . body . ' }';
+		return "{{llvmType()}} { {{body}} }";
 	}
 
 	held Function of LlvmStructLayout is objHeader(){

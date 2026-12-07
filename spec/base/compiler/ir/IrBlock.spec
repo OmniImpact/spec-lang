@@ -4,10 +4,8 @@
 Class is IrBlock{
 	replace [String] is namespace: ['base', 'compiler', 'ir'];
 
-	replace [[String]] is using: [
-		['base', 'compiler', 'ir', IrInst],
-		['base', 'struct', Array],
-		['base', 'sys', as Loops()]
+	merge [[String]] is using: [
+		['base', 'compiler', 'ir', IrInst]
 	];
 
 	String is label: 'entry';
@@ -22,25 +20,25 @@ Class is IrBlock{
 	}
 
 	Function is append(IrInst is inst){
-		:appendAt(inst: inst, line: 0);
+		appendAt(inst: inst, line: 0);
 	}
 
 	Function is appendAt(IrInst is inst, Int is line){
-		:insts:push(item: inst);
-		:instLines:push(item: line);
+		insts:push(item: inst);
+		instLines:push(item: line);
 	}
 
 	Function is prependAt(IrInst is inst, Int is line){
-		local Int is n: :insts:length();
-		:insts:push(item: inst);
-		:instLines:push(item: line);
+		local Int is n: insts:length();
+		insts:push(item: inst);
+		instLines:push(item: line);
 		local Int is i: n;
 		while({ i > 0 }, {
-			:insts:set(index: i, item: :insts:get(index: i - 1));
-			:instLines:set(index: i, item: :instLines:get(index: i - 1));
+			insts:set(index: i, item: insts:get(index: i - 1));
+			instLines:set(index: i, item: instLines:get(index: i - 1));
 			i--;
 		});
-		:insts:set(index: 0, item: inst);
-		:instLines:set(index: 0, item: line);
+		insts:set(index: 0, item: inst);
+		instLines:set(index: 0, item: line);
 	}
 }

@@ -4,10 +4,9 @@
 Class of OsDispatch is OsLinkFlags{
 	replace [String] is namespace: ['base', 'compiler', 'driver'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'sys', OsDispatch],
-		['base', 'struct', Array],
-		['base', 'sys', as Conditional()]
+		['base', 'struct', Array]
 	];
 
 	Boolean is pieOff: false;
@@ -17,11 +16,11 @@ Class of OsDispatch is OsLinkFlags{
 	}
 
 	replace Function is init(Boolean is noPie){
-		:pieOff: noPie;
+		pieOff: noPie;
 	}
 
 	replace Function of String is linux(){
-		return if({ :pieOff }, {
+		return if({ pieOff }, {
 			'-ldl -no-pie'
 		}, {
 			'-ldl'
@@ -37,6 +36,6 @@ Class of OsDispatch is OsLinkFlags{
 	}
 
 	Function of Array of String is flags(){
-		return :value():split(delimiter: ' ');
+		return value():split(delimiter: ' ');
 	}
 }

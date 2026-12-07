@@ -6,16 +6,10 @@
 Class of CallLowerer is ByteCallLowerer{
 	replace [String] is namespace: ['base', 'compiler', 'llvm'];
 
-	replace [[String]] is using: [
-		['base', 'compiler', 'llvm', CallLowerer],
-		['base', 'compiler', 'llvm', IrBuilder],
-		['base', 'compiler', 'ast', Expression],
-		['base', 'compiler', 'ast', CallData],
-		['base', 'compiler', 'ast', NamedArg],
-		['base', 'compiler', 'ast', Primitive],
-		['base', 'compiler', 'ir', IrType],
-		['base', 'compiler', 'ir', IrInst],
-		['base', 'sys', as Conditional()]
+	merge [[String]] is using: [
+		['base', 'compiler', 'llvm', [CallLowerer, IrBuilder]],
+		['base', 'compiler', 'ast', [Expression, CallData, NamedArg, Primitive]],
+		['base', 'compiler', 'ir', [IrType, IrInst]]
 	];
 
 	replace Function is init(){
@@ -41,8 +35,8 @@ Class of CallLowerer is ByteCallLowerer{
 	}
 
 	local Function of String is inRange(IrBuilder is b, String is val, Int is lo, Int is hi){
-		local String is cLo: :constI8(b: b, v: lo);
-		local String is cHi: :constI8(b: b, v: hi);
+		local String is cLo: constI8(b: b, v: lo);
+		local String is cHi: constI8(b: b, v: hi);
 		local String is geLo: b:nextTmp();
 		b:emit(inst: IrInst:Cmp(dst: geLo, op: 'u>=', lhs: val, rhs: cLo, ty: IrType:I8));
 		local String is leHi: b:nextTmp();
@@ -53,7 +47,7 @@ Class of CallLowerer is ByteCallLowerer{
 	}
 
 	local Function of String is eqI8(IrBuilder is b, String is val, Int is k){
-		local String is ck: :constI8(b: b, v: k);
+		local String is ck: constI8(b: b, v: k);
 		local String is res: b:nextTmp();
 		b:emit(inst: IrInst:Cmp(dst: res, op: '==', lhs: val, rhs: ck, ty: IrType:I8));
 		return res;
@@ -79,7 +73,7 @@ Class of CallLowerer is ByteCallLowerer{
 
 	local Function of String is lowerArgI8(IrBuilder is b, CallData is call){
 		if({ call:args:length() == 0 }, {
-			return :constI8(b: b, v: 0);
+			return constI8(b: b, v: 0);
 		});
 		local NamedArg is na0: call:args:get(index: 0);
 		local String is raw: b:lowerExpr(expr: na0:value);
@@ -101,36 +95,43 @@ Class of CallLowerer is ByteCallLowerer{
 				local String is digits2: b:nextTmp();
 				b:emit(inst: IrInst:ConstInt(dst: digits2, value: 2));
 				local String is dstH: b:nextTmp();
-				b:emit(inst: IrInst:IrCall(dst: dstH, hasDst: true, retType: IrType:Ptr, callee: 'Str_intToBase', argTypes: [IrType:Ptr, IrType:I64, IrType:I64, IrType:I64], args: ['null', i64v, base16, digits2]));
+				b:emit(inst: IrInst:IrCall(
+					dst: dstH,
+					hasDst: true,
+					retType: IrType:Ptr,
+					callee: 'Str_intToBase',
+					argTypes: [IrType:Ptr, IrType:I64, IrType:I64, IrType:I64],
+					args: ['null', i64v, base16, digits2]
+				));
 				dstH
 			},
 			'highNibble': {
-				local String is c4: :constI8(b: b, v: 4);
+				local String is c4: constI8(b: b, v: 4);
 				local String is res: b:nextTmp();
 				b:emit(inst: IrInst:BinOp(dst: res, op: '>>>', lhs: bv, rhs: c4, ty: IrType:I8));
 				res
 			},
 			'lowNibble': {
-				local String is c15: :constI8(b: b, v: 15);
+				local String is c15: constI8(b: b, v: 15);
 				local String is res: b:nextTmp();
 				b:emit(inst: IrInst:BinOp(dst: res, op: '&', lhs: bv, rhs: c15, ty: IrType:I8));
 				res
 			},
 			'bit': {
-				local String is idx: :lowerArgI8(b: b, call: call);
+				local String is idx: lowerArgI8(b: b, call: call);
 				local String is sh: b:nextTmp();
 				b:emit(inst: IrInst:BinOp(dst: sh, op: '>>>', lhs: bv, rhs: idx, ty: IrType:I8));
-				local String is c1: :constI8(b: b, v: 1);
+				local String is c1: constI8(b: b, v: 1);
 				local String is masked: b:nextTmp();
 				b:emit(inst: IrInst:BinOp(dst: masked, op: '&', lhs: sh, rhs: c1, ty: IrType:I8));
-				local String is c0: :constI8(b: b, v: 0);
+				local String is c0: constI8(b: b, v: 0);
 				local String is res: b:nextTmp();
 				b:emit(inst: IrInst:Cmp(dst: res, op: '!=', lhs: masked, rhs: c0, ty: IrType:I8));
 				res
 			},
 			['setBit', 'clearBit', 'toggleBit']: {
-				local String is idx: :lowerArgI8(b: b, call: call);
-				local String is c1: :constI8(b: b, v: 1);
+				local String is idx: lowerArgI8(b: b, call: call);
+				local String is c1: constI8(b: b, v: 1);
 				local String is mask: b:nextTmp();
 				b:emit(inst: IrInst:BinOp(dst: mask, op: '<<', lhs: c1, rhs: idx, ty: IrType:I8));
 				match(on: m, when: [
@@ -154,11 +155,11 @@ Class of CallLowerer is ByteCallLowerer{
 				])
 			},
 			['rotateLeft', 'rotateRight']: {
-				local String is rawN: :lowerArgI8(b: b, call: call);
-				local String is c7: :constI8(b: b, v: 7);
+				local String is rawN: lowerArgI8(b: b, call: call);
+				local String is c7: constI8(b: b, v: 7);
 				local String is n: b:nextTmp();
 				b:emit(inst: IrInst:BinOp(dst: n, op: '&', lhs: rawN, rhs: c7, ty: IrType:I8));
-				local String is c8: :constI8(b: b, v: 8);
+				local String is c8: constI8(b: b, v: 8);
 				local String is diff: b:nextTmp();
 				b:emit(inst: IrInst:BinOp(dst: diff, op: '-', lhs: c8, rhs: n, ty: IrType:I8));
 				local String is comp: b:nextTmp();
@@ -177,23 +178,23 @@ Class of CallLowerer is ByteCallLowerer{
 				res
 			},
 			'isAscii': {
-				local String is c128: :constI8(b: b, v: 128);
+				local String is c128: constI8(b: b, v: 128);
 				local String is res: b:nextTmp();
 				b:emit(inst: IrInst:Cmp(dst: res, op: 'u<', lhs: bv, rhs: c128, ty: IrType:I8));
 				res
 			},
-			'isDigit': { :inRange(b: b, val: bv, lo: 48, hi: 57) },
+			'isDigit': { inRange(b: b, val: bv, lo: 48, hi: 57) },
 			'isAlpha': {
-				local String is up: :inRange(b: b, val: bv, lo: 65, hi: 90);
-				local String is lo: :inRange(b: b, val: bv, lo: 97, hi: 122);
+				local String is up: inRange(b: b, val: bv, lo: 65, hi: 90);
+				local String is lo: inRange(b: b, val: bv, lo: 97, hi: 122);
 				local String is res: b:nextTmp();
 				b:emit(inst: IrInst:BinOp(dst: res, op: '|', lhs: up, rhs: lo, ty: IrType:I1));
 				res
 			},
 			'isAlphaNum': {
-				local String is up: :inRange(b: b, val: bv, lo: 65, hi: 90);
-				local String is lo: :inRange(b: b, val: bv, lo: 97, hi: 122);
-				local String is dg: :inRange(b: b, val: bv, lo: 48, hi: 57);
+				local String is up: inRange(b: b, val: bv, lo: 65, hi: 90);
+				local String is lo: inRange(b: b, val: bv, lo: 97, hi: 122);
+				local String is dg: inRange(b: b, val: bv, lo: 48, hi: 57);
 				local String is a: b:nextTmp();
 				b:emit(inst: IrInst:BinOp(dst: a, op: '|', lhs: up, rhs: lo, ty: IrType:I1));
 				local String is res: b:nextTmp();
@@ -201,9 +202,9 @@ Class of CallLowerer is ByteCallLowerer{
 				res
 			},
 			'isHexDigit': {
-				local String is dg: :inRange(b: b, val: bv, lo: 48, hi: 57);
-				local String is up: :inRange(b: b, val: bv, lo: 65, hi: 70);
-				local String is lo: :inRange(b: b, val: bv, lo: 97, hi: 102);
+				local String is dg: inRange(b: b, val: bv, lo: 48, hi: 57);
+				local String is up: inRange(b: b, val: bv, lo: 65, hi: 70);
+				local String is lo: inRange(b: b, val: bv, lo: 97, hi: 102);
 				local String is a: b:nextTmp();
 				b:emit(inst: IrInst:BinOp(dst: a, op: '|', lhs: dg, rhs: up, ty: IrType:I1));
 				local String is res: b:nextTmp();
@@ -211,10 +212,10 @@ Class of CallLowerer is ByteCallLowerer{
 				res
 			},
 			'isWhitespace': {
-				local String is c32: :constI8(b: b, v: 32);
-				local String is c9: :constI8(b: b, v: 9);
-				local String is c10: :constI8(b: b, v: 10);
-				local String is c13: :constI8(b: b, v: 13);
+				local String is c32: constI8(b: b, v: 32);
+				local String is c9: constI8(b: b, v: 9);
+				local String is c10: constI8(b: b, v: 10);
+				local String is c13: constI8(b: b, v: 13);
 				local String is e1: b:nextTmp();
 				b:emit(inst: IrInst:Cmp(dst: e1, op: '==', lhs: bv, rhs: c32, ty: IrType:I8));
 				local String is e2: b:nextTmp();
@@ -231,11 +232,11 @@ Class of CallLowerer is ByteCallLowerer{
 				b:emit(inst: IrInst:BinOp(dst: res, op: '|', lhs: o1, rhs: o2, ty: IrType:I1));
 				res
 			},
-			'isPrintable': { :inRange(b: b, val: bv, lo: 32, hi: 126) },
+			'isPrintable': { inRange(b: b, val: bv, lo: 32, hi: 126) },
 			['toUpper', 'toLower']: {
-				local String is cond: if({ m == 'toUpper' }, { :inRange(b: b, val: bv, lo: 97, hi: 122) }, { :inRange(b: b, val: bv, lo: 65, hi: 90) });
+				local String is cond: if({ m == 'toUpper' }, { inRange(b: b, val: bv, lo: 97, hi: 122) }, { inRange(b: b, val: bv, lo: 65, hi: 90) });
 				local String is condI8: b:castIfNeededUnsigned(val: cond, fromTy: IrType:I1, toTy: IrType:I8);
-				local String is c32: :constI8(b: b, v: 32);
+				local String is c32: constI8(b: b, v: 32);
 				local String is delta: b:nextTmp();
 				b:emit(inst: IrInst:BinOp(dst: delta, op: '*', lhs: condI8, rhs: c32, ty: IrType:I8));
 				local String is res: b:nextTmp();
@@ -244,11 +245,11 @@ Class of CallLowerer is ByteCallLowerer{
 				res
 			},
 			'isBase64': {
-				local String is up: :inRange(b: b, val: bv, lo: 65, hi: 90);
-				local String is lo: :inRange(b: b, val: bv, lo: 97, hi: 122);
-				local String is dg: :inRange(b: b, val: bv, lo: 48, hi: 57);
-				local String is pl: :eqI8(b: b, val: bv, k: 43);
-				local String is sl: :eqI8(b: b, val: bv, k: 47);
+				local String is up: inRange(b: b, val: bv, lo: 65, hi: 90);
+				local String is lo: inRange(b: b, val: bv, lo: 97, hi: 122);
+				local String is dg: inRange(b: b, val: bv, lo: 48, hi: 57);
+				local String is pl: eqI8(b: b, val: bv, k: 43);
+				local String is sl: eqI8(b: b, val: bv, k: 47);
 				local String is o1: b:nextTmp();
 				b:emit(inst: IrInst:BinOp(dst: o1, op: '|', lhs: up, rhs: lo, ty: IrType:I1));
 				local String is o2: b:nextTmp();
@@ -260,11 +261,11 @@ Class of CallLowerer is ByteCallLowerer{
 				res
 			},
 			'base64Value': {
-				local String is up: :inRange(b: b, val: bv, lo: 65, hi: 90);
-				local String is lo: :inRange(b: b, val: bv, lo: 97, hi: 122);
-				local String is dg: :inRange(b: b, val: bv, lo: 48, hi: 57);
-				local String is pl: :eqI8(b: b, val: bv, k: 43);
-				local String is sl: :eqI8(b: b, val: bv, k: 47);
+				local String is up: inRange(b: b, val: bv, lo: 65, hi: 90);
+				local String is lo: inRange(b: b, val: bv, lo: 97, hi: 122);
+				local String is dg: inRange(b: b, val: bv, lo: 48, hi: 57);
+				local String is pl: eqI8(b: b, val: bv, k: 43);
+				local String is sl: eqI8(b: b, val: bv, k: 47);
 				local String is o1: b:nextTmp();
 				b:emit(inst: IrInst:BinOp(dst: o1, op: '|', lhs: up, rhs: lo, ty: IrType:I1));
 				local String is o2: b:nextTmp();
@@ -297,42 +298,42 @@ Class of CallLowerer is ByteCallLowerer{
 				b:emit(inst: IrInst:ConstInt(dst: vInv, value: -1));
 				local String is acc: b:nextTmp();
 				b:emit(inst: IrInst:ConstInt(dst: acc, value: 0));
-				acc: :addTermI64(b: b, acc: acc, condI1: up, valI64: vUp);
-				acc: :addTermI64(b: b, acc: acc, condI1: lo, valI64: vLo);
-				acc: :addTermI64(b: b, acc: acc, condI1: dg, valI64: vDg);
-				acc: :addTermI64(b: b, acc: acc, condI1: pl, valI64: vPl);
-				acc: :addTermI64(b: b, acc: acc, condI1: sl, valI64: vSl);
-				acc: :addTermI64(b: b, acc: acc, condI1: invalid, valI64: vInv);
+				acc: addTermI64(b: b, acc: acc, condI1: up, valI64: vUp);
+				acc: addTermI64(b: b, acc: acc, condI1: lo, valI64: vLo);
+				acc: addTermI64(b: b, acc: acc, condI1: dg, valI64: vDg);
+				acc: addTermI64(b: b, acc: acc, condI1: pl, valI64: vPl);
+				acc: addTermI64(b: b, acc: acc, condI1: sl, valI64: vSl);
+				acc: addTermI64(b: b, acc: acc, condI1: invalid, valI64: vInv);
 				acc
 			},
 			'toBase64Char': {
-				local String is c63: :constI8(b: b, v: 63);
+				local String is c63: constI8(b: b, v: 63);
 				local String is v: b:nextTmp();
 				b:emit(inst: IrInst:BinOp(dst: v, op: '&', lhs: bv, rhs: c63, ty: IrType:I8));
-				local String is rUp: :inRange(b: b, val: v, lo: 0, hi: 25);
-				local String is rLo: :inRange(b: b, val: v, lo: 26, hi: 51);
-				local String is rDg: :inRange(b: b, val: v, lo: 52, hi: 61);
-				local String is rPl: :eqI8(b: b, val: v, k: 62);
-				local String is rSl: :eqI8(b: b, val: v, k: 63);
+				local String is rUp: inRange(b: b, val: v, lo: 0, hi: 25);
+				local String is rLo: inRange(b: b, val: v, lo: 26, hi: 51);
+				local String is rDg: inRange(b: b, val: v, lo: 52, hi: 61);
+				local String is rPl: eqI8(b: b, val: v, k: 62);
+				local String is rSl: eqI8(b: b, val: v, k: 63);
 
-				local String is c65: :constI8(b: b, v: 65);
+				local String is c65: constI8(b: b, v: 65);
 				local String is chUp: b:nextTmp();
 				b:emit(inst: IrInst:BinOp(dst: chUp, op: '+', lhs: v, rhs: c65, ty: IrType:I8));
-				local String is c71: :constI8(b: b, v: 71);
+				local String is c71: constI8(b: b, v: 71);
 				local String is chLo: b:nextTmp();
 				b:emit(inst: IrInst:BinOp(dst: chLo, op: '+', lhs: v, rhs: c71, ty: IrType:I8));
-				local String is c4: :constI8(b: b, v: 4);
+				local String is c4: constI8(b: b, v: 4);
 				local String is chDg: b:nextTmp();
 				b:emit(inst: IrInst:BinOp(dst: chDg, op: '-', lhs: v, rhs: c4, ty: IrType:I8));
-				local String is chPl: :constI8(b: b, v: 43);
-				local String is chSl: :constI8(b: b, v: 47);
+				local String is chPl: constI8(b: b, v: 43);
+				local String is chSl: constI8(b: b, v: 47);
 
-				local String is acc: :constI8(b: b, v: 0);
-				acc: :addTermI8(b: b, acc: acc, condI1: rUp, valI8: chUp);
-				acc: :addTermI8(b: b, acc: acc, condI1: rLo, valI8: chLo);
-				acc: :addTermI8(b: b, acc: acc, condI1: rDg, valI8: chDg);
-				acc: :addTermI8(b: b, acc: acc, condI1: rPl, valI8: chPl);
-				acc: :addTermI8(b: b, acc: acc, condI1: rSl, valI8: chSl);
+				local String is acc: constI8(b: b, v: 0);
+				acc: addTermI8(b: b, acc: acc, condI1: rUp, valI8: chUp);
+				acc: addTermI8(b: b, acc: acc, condI1: rLo, valI8: chLo);
+				acc: addTermI8(b: b, acc: acc, condI1: rDg, valI8: chDg);
+				acc: addTermI8(b: b, acc: acc, condI1: rPl, valI8: chPl);
+				acc: addTermI8(b: b, acc: acc, condI1: rSl, valI8: chSl);
 				acc
 			},
 			else: { bv }

@@ -7,17 +7,10 @@
 Class of SpecOptimizer is PoolElisionPass{
 	replace [String] is namespace: ['base', 'compiler', 'opt'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'compiler', 'opt', SpecOptimizer],
-		['base', 'compiler', 'ir', IrModule],
-		['base', 'compiler', 'ir', IrFunction],
-		['base', 'compiler', 'ir', IrBlock],
-		['base', 'compiler', 'ir', IrInst],
-		['base', 'compiler', 'ir', IrType],
-		['base', 'struct', Array],
-		['base', 'struct', Map],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
+		['base', 'compiler', 'ir', [IrModule, IrFunction, IrBlock, IrInst, IrType]],
+		['base', 'struct', Map]
 	];
 
 	replace Function is init(){
@@ -37,16 +30,16 @@ Class of SpecOptimizer is PoolElisionPass{
 	}
 
 	replace Function is runOnModule(IrModule is mod){
-		local Map of String to IrFunction is fnMap: Map:init();
-		local Map of String to Boolean is mayClaimToCaller: Map:init();
-		local Map of String to Boolean is balancedFrame: Map:init();
+		local Map of String to IrFunction is fnMap: Map();
+		local Map of String to Boolean is mayClaimToCaller: Map();
+		local Map of String to Boolean is balancedFrame: Map();
 
 		local Int is fi: 0;
 		while({ fi < mod:functions:length() }, {
 			local IrFunction is fn: mod:functions:get(index: fi);
 			if({ !fn:isExternal }, {
 				fnMap:set(key: fn:name, value: fn);
-				balancedFrame:set(key: fn:name, value: :hasBalancedEntryFrame(fn: fn));
+				balancedFrame:set(key: fn:name, value: hasBalancedEntryFrame(fn: fn));
 				mayClaimToCaller:set(key: fn:name, value: false);
 			});
 			fi++;
@@ -62,7 +55,7 @@ Class of SpecOptimizer is PoolElisionPass{
 				local IrFunction is fn: mod:functions:get(index: fi);
 				if({ !fn:isExternal && !mayClaimToCaller:get(key: fn:name, default: false) }, {
 					if({ !balancedFrame:get(key: fn:name, default: false) }, {
-						if({ :fnBodyMayClaim(fn: fn, fnMap: fnMap, mayClaimToCaller: mayClaimToCaller) }, {
+						if({ fnBodyMayClaim(fn: fn, fnMap: fnMap, mayClaimToCaller: mayClaimToCaller) }, {
 							mayClaimToCaller:set(key: fn:name, value: true);
 							changed: true;
 						});
@@ -76,7 +69,7 @@ Class of SpecOptimizer is PoolElisionPass{
 		while({ fi < mod:functions:length() }, {
 			local IrFunction is fn: mod:functions:get(index: fi);
 			if({ !fn:isExternal }, {
-				:elideInFunction(fn: fn, fnMap: fnMap, mayClaimToCaller: mayClaimToCaller);
+				elideInFunction(fn: fn, fnMap: fnMap, mayClaimToCaller: mayClaimToCaller);
 			});
 			fi++;
 		});
@@ -133,7 +126,7 @@ Class of SpecOptimizer is PoolElisionPass{
 			local IrBlock is blk: fn:blocks:get(index: bi);
 			local Int is ii: 0;
 			while({ ii < blk:insts:length() }, {
-				if({ :instMayClaim(inst: blk:insts:get(index: ii), fnMap: fnMap, mayClaimToCaller: mayClaimToCaller) }, {
+				if({ instMayClaim(inst: blk:insts:get(index: ii), fnMap: fnMap, mayClaimToCaller: mayClaimToCaller) }, {
 					return true;
 				});
 				ii++;
@@ -201,7 +194,7 @@ Class of SpecOptimizer is PoolElisionPass{
 			local Int is ii: 0;
 			while({ ii < blk:insts:length() }, {
 				local IrInst is inst: blk:insts:get(index: ii);
-				if({ :instUsesReg(inst: inst, reg: mark) }, {
+				if({ instUsesReg(inst: inst, reg: mark) }, {
 					local Boolean is isRel: match(on: inst, when: [
 						IrInst:IrCall: local Function of Boolean(String is dst, Boolean is hasDst, IrType is retType, String is callee, [IrType] is argTypes, [String] is args){
 							return callee == 'spec_pool_release_to' && args:length() == 1 && args:get(index: 0, default: '') == mark;
@@ -218,14 +211,14 @@ Class of SpecOptimizer is PoolElisionPass{
 	}
 
 	local Function is elideInFunction(IrFunction is fn, Map of String to IrFunction is fnMap, Map of String to Boolean is mayClaimToCaller){
-		local Map of String to Int is labelToIdx: Map:init();
+		local Map of String to Int is labelToIdx: Map();
 		local Int is bi: 0;
 		while({ bi < fn:blocks:length() }, {
 			labelToIdx:set(key: fn:blocks:get(index: bi):label, value: bi);
 			bi++;
 		});
 
-		local Map of String to Boolean is elideMarks: Map:init();
+		local Map of String to Boolean is elideMarks: Map();
 		bi: 0;
 		while({ bi < fn:blocks:length() }, {
 			local IrBlock is blk: fn:blocks:get(index: bi);
@@ -240,8 +233,8 @@ Class of SpecOptimizer is PoolElisionPass{
 					else: { return ''; }
 				]);
 				if({ mark != '' }, {
-					if({ :markOnlyUsedInRelease(fn: fn, mark: mark) }, {
-						if({ :regionIsPoolFree(fn: fn, startBlk: bi, startInst: ii + 1, mark: mark, labelToIdx: labelToIdx, fnMap: fnMap, mayClaimToCaller: mayClaimToCaller) }, {
+					if({ markOnlyUsedInRelease(fn: fn, mark: mark) }, {
+						if({ regionIsPoolFree(fn: fn, startBlk: bi, startInst: ii + 1, mark: mark, labelToIdx: labelToIdx, fnMap: fnMap, mayClaimToCaller: mayClaimToCaller) }, {
 							elideMarks:set(key: mark, value: true);
 						});
 					});
@@ -281,10 +274,14 @@ Class of SpecOptimizer is PoolElisionPass{
 		});
 	}
 
-	local Function of Boolean is regionIsPoolFree(IrFunction is fn, Int is startBlk, Int is startInst, String is mark, Map of String to Int is labelToIdx, Map of String to IrFunction is fnMap, Map of String to Boolean is mayClaimToCaller){
+	local Function of Boolean is regionIsPoolFree(
+		IrFunction is fn, Int is startBlk, Int is startInst, String is mark,
+		Map of String to Int is labelToIdx, Map of String to IrFunction is fnMap,
+		Map of String to Boolean is mayClaimToCaller
+	){
 		local [Int] is workBlk: [startBlk];
 		local [Int] is workIdx: [startInst];
-		local Map of String to Boolean is visited: Map:init();
+		local Map of String to Boolean is visited: Map();
 		local Int is wi: 0;
 
 		while({ wi < workBlk:length() }, {
@@ -305,7 +302,7 @@ Class of SpecOptimizer is PoolElisionPass{
 				if({ isRel }, {
 					closed: true;
 				}, {
-					if({ :instMayClaim(inst: inst, fnMap: fnMap, mayClaimToCaller: mayClaimToCaller) }, {
+					if({ instMayClaim(inst: inst, fnMap: fnMap, mayClaimToCaller: mayClaimToCaller) }, {
 						return false;
 					});
 				});

@@ -5,18 +5,10 @@
 Class of SpecOptimizer is InlineHintPass{
 	replace [String] is namespace: ['base', 'compiler', 'opt'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'compiler', 'opt', SpecOptimizer],
-		['base', 'compiler', 'ir', IrModule],
-		['base', 'compiler', 'ir', IrStruct],
-		['base', 'compiler', 'ir', IrFunction],
-		['base', 'compiler', 'ir', IrBlock],
-		['base', 'compiler', 'ir', IrInst],
-		['base', 'compiler', 'ir', IrType],
-		['base', 'struct', Array],
-		['base', 'struct', Map],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
+		['base', 'compiler', 'ir', [IrModule, IrStruct, IrFunction, IrBlock, IrInst, IrType]],
+		['base', 'struct', Map]
 	];
 
 	replace Function is init(){
@@ -51,12 +43,12 @@ Class of SpecOptimizer is InlineHintPass{
 	}
 
 	local Function of Boolean is isAcyclicNonRecursive(IrFunction is fn){
-		local Map of String to Int is blkIdx: Map:init();
+		local Map of String to Int is blkIdx: Map();
 		local Int is bi: 0;
 		while({ bi < fn:blocks:length() }, {
 			local IrBlock is blk: fn:blocks:get(index: bi);
 			blkIdx:set(key: blk:label, value: bi);
-			if({ :blockCallsFn(blk: blk, fnName: fn:name) }, { return false; });
+			if({ blockCallsFn(blk: blk, fnName: fn:name) }, { return false; });
 			bi++;
 		});
 		bi: 0;
@@ -90,7 +82,9 @@ Class of SpecOptimizer is InlineHintPass{
 					IrInst:AllocObj: local Function of Boolean(String is dst, String is structName, String is destroyFn){
 						return false;
 					},
-					IrInst:IndirectCall: local Function of Boolean(String is dst, Boolean is hasDst, IrType is retType, String is fnPtr, [IrType] is argTypes, [String] is args){
+					IrInst:IndirectCall: local Function of Boolean(
+						String is dst, Boolean is hasDst, IrType is retType, String is fnPtr, [IrType] is argTypes, [String] is args
+					){
 						return false;
 					},
 					IrInst:IrCall: local Function of Boolean(String is dst, Boolean is hasDst, IrType is retType, String is callee, [IrType] is argTypes, [String] is args){
@@ -107,7 +101,7 @@ Class of SpecOptimizer is InlineHintPass{
 	}
 
 	replace Function is runOnModule(IrModule is mod){
-		local Map of String to Boolean is modelFnSet: Map:init();
+		local Map of String to Boolean is modelFnSet: Map();
 		times(count: mod:structs:length(), worker: local Function(Int is si){
 			local IrStruct is st: mod:structs:get(index: si);
 			local Int is userFields: st:fieldNames:length() - 2;
@@ -134,7 +128,7 @@ Class of SpecOptimizer is InlineHintPass{
 				local Boolean is isSingleBlock: fn:blocks:length() == 1;
 				local Boolean is isModelFn: modelFnSet:has(key: fn:name);
 				local Boolean is isSlabFast: fn:name == 'Slab_allocSlot' || fn:name == 'Slab_classForSize' || fn:name == 'Slab_slotSizeForClass';
-				if({ isSlabFast || (:isAcyclicNonRecursive(fn: fn) && (isSingleBlock || isModelFn || :isIntrinsicLeaf(fn: fn))) }, {
+				if({ isSlabFast || (isAcyclicNonRecursive(fn: fn) && (isSingleBlock || isModelFn || isIntrinsicLeaf(fn: fn))) }, {
 					fn:alwaysInline: true;
 				});
 			});

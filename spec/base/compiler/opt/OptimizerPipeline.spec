@@ -5,21 +5,12 @@
 Class is OptimizerPipeline{
 	replace [String] is namespace: ['base', 'compiler', 'opt'];
 
-	replace [[String]] is using: [
-		['base', 'compiler', 'opt', SpecOptimizer],
-		['base', 'compiler', 'opt', ConstantFoldPass],
-		['base', 'compiler', 'opt', DevirtPass],
-		['base', 'compiler', 'opt', ArcPeepholePass],
-		['base', 'compiler', 'opt', PoolElisionPass],
-		['base', 'compiler', 'opt', WrapperUnwrapPass],
-		['base', 'compiler', 'opt', ConcatFusionPass],
-		['base', 'compiler', 'opt', InlineHintPass],
+	merge [[String]] is using: [
+		['base', 'compiler', 'opt', [SpecOptimizer, ConstantFoldPass, PoolElisionPass]],
 		['base', 'compiler', 'ir', IrModule],
 		['base', 'struct', Array],
 		['base', 'struct', as Sort()],
-		['base', 'sys', as Introspection()],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
+		['base', 'sys', as Introspection()]
 	];
 
 	[SpecOptimizer] is passes: [];
@@ -41,19 +32,19 @@ Class is OptimizerPipeline{
 				local ConstantFoldPass is cfp: p as ConstantFoldPass;
 				cfp:foldSimdTrue: true;
 			});
-			:passes:push(item: p);
+			passes:push(item: p);
 			i++;
 		});
 	}
 
 	Function is run(IrModule is mod){
 		local Int is i: 0;
-		while({ i < :passes:length() }, {
-			local SpecOptimizer is pass: :passes:get(index: i);
+		while({ i < passes:length() }, {
+			local SpecOptimizer is pass: passes:get(index: i);
 			pass:runOnModule(mod: mod);
 			i++;
 		});
-		local PoolElisionPass is cleanupPool: PoolElisionPass:init();
+		local PoolElisionPass is cleanupPool: PoolElisionPass();
 		cleanupPool:runOnModule(mod: mod);
 	}
 }

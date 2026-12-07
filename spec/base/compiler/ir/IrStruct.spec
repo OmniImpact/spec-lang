@@ -4,11 +4,8 @@
 Class is IrStruct{
 	replace [String] is namespace: ['base', 'compiler', 'ir'];
 
-	replace [[String]] is using: [
-		['base', 'compiler', 'ir', IrType],
-		['base', 'struct', Array],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
+	merge [[String]] is using: [
+		['base', 'compiler', 'ir', IrType]
 	];
 
 	String is name: '';
@@ -42,26 +39,26 @@ Class is IrStruct{
 	}
 
 	Function of Int is addField(String is name, IrType is ty){
-		local Int is idx: :fieldNames:length();
-		:fieldNames:push(item: name);
-		:fieldTypes:push(item: ty);
+		local Int is idx: fieldNames:length();
+		fieldNames:push(item: name);
+		fieldTypes:push(item: ty);
 		local Boolean is isPtr: ty == IrType:Ptr;
-		:fieldIsArc:push(item: isPtr);
+		fieldIsArc:push(item: isPtr);
 		return idx;
 	}
 
 	Function of Int is addFieldArc(String is name, IrType is ty, Boolean is isArc){
-		local Int is idx: :fieldNames:length();
-		:fieldNames:push(item: name);
-		:fieldTypes:push(item: ty);
-		:fieldIsArc:push(item: isArc);
+		local Int is idx: fieldNames:length();
+		fieldNames:push(item: name);
+		fieldTypes:push(item: ty);
+		fieldIsArc:push(item: isArc);
 		return idx;
 	}
 
 	Function of Int is fieldIndex(String is name){
 		local Int is res: -1;
-		while([Int is i: 0], { i < :fieldNames:length() && res < 0 }, {
-			if({ :fieldNames:get(index: i) == name }, {
+		while([Int is i: 0], { i < fieldNames:length() && res < 0 }, {
+			if({ fieldNames:get(index: i) == name }, {
 				res: i;
 			});
 			i++;
@@ -71,8 +68,8 @@ Class is IrStruct{
 
 	Function of Int is vtableSlot(String is mname){
 		local Int is res: -1;
-		while([Int is i: 0], { i < :vtableMethodNames:length() && res < 0 }, {
-			if({ :vtableMethodNames:get(index: i) == mname }, {
+		while([Int is i: 0], { i < vtableMethodNames:length() && res < 0 }, {
+			if({ vtableMethodNames:get(index: i) == mname }, {
 				res: i;
 			});
 			i++;
@@ -81,14 +78,14 @@ Class is IrStruct{
 	}
 
 	Function is setVtableMethod(String is mname, String is fnName){
-		local Int is idx: :vtableSlot(mname: mname);
+		local Int is idx: vtableSlot(mname: mname);
 		if({ idx >= 0 }, {
 			if({ fnName != 'null' }, {
-				:vtableFns:set(index: idx, item: fnName);
+				vtableFns:set(index: idx, item: fnName);
 			});
 		}, {
-			:vtableMethodNames:push(item: mname);
-			:vtableFns:push(item: fnName);
+			vtableMethodNames:push(item: mname);
+			vtableFns:push(item: fnName);
 		});
 	}
 }

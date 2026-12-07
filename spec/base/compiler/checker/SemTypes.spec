@@ -8,13 +8,9 @@
 Class is SemTypes{
 	replace [String] is namespace: ['base', 'compiler', 'checker'];
 
-	replace [[String]] is using: [
-		['base', 'compiler', 'ast', Primitive],
-		['base', 'compiler', 'ast', SemType],
-		['base', 'compiler', 'ast', Type],
-		['base', 'struct', Array],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
+	merge [[String]] is using: [
+		['base', 'compiler', 'ast', [Primitive, SemType, Type]],
+		['base', 'struct', Array]
 	];
 
 	held SemType is EMPTY: SemType:Empty;
@@ -161,33 +157,33 @@ Class is SemTypes{
 		if({ name == '' }, { return SemTypes:EMPTY; });
 		if({ name == 'Str' }, { return SemTypes:STR; });
 		local Primitive is p: Primitive:of(name);
-		if({ p != Primitive:NONE }, { return :prim(kind: p); });
+		if({ p != Primitive:NONE }, { return prim(kind: p); });
 		if({ name == 'Array' }, { return SemTypes:BARE_ARRAY; });
 		if({ name == 'List' }, { return SemTypes:BARE_LIST; });
 		if({ name == 'Map' }, { return SemTypes:BARE_MAP; });
-		return SemType:Named(path: :splitPath(name: name), params: []);
+		return SemType:Named(path: splitPath(name: name), params: []);
 	}
 
 	## Constructs a parameterized [SemType:Named] (or builtin container/Fn when applicable).
 	Function of SemType is namedWithParams(String is name, [SemType] is params){
 		if({ name == '' }, { return SemTypes:EMPTY; });
-		if({ params:length() == 0 }, { return :named(name: name); });
+		if({ params:length() == 0 }, { return named(name: name); });
 		return match(on: name, when: [
-			'Array': { :arrayOf(elem: params:get(index: 0)) },
-			'List': { :listOf(elem: params:get(index: 0)) },
+			'Array': { arrayOf(elem: params:get(index: 0)) },
+			'List': { listOf(elem: params:get(index: 0)) },
 			'Map': {
 				if({ params:length() >= 2 }, {
-					:mapOf(key: params:get(index: 0), val: params:get(index: 1))
+					mapOf(key: params:get(index: 0), val: params:get(index: 1))
 				}, {
 					SemTypes:BARE_MAP
 				})
 			},
 			'Function': {
 				local SemType is ret: if({ params:length() >= 2 }, { params:get(index: 1) }, { params:get(index: 0) });
-				:fnOf(ret: ret)
+				fnOf(ret: ret)
 			},
-			'|': { :unionOf(members: params) },
-			else: { SemType:Named(path: :splitPath(name: name), params: params) }
+			'|': { unionOf(members: params) },
+			else: { SemType:Named(path: splitPath(name: name), params: params) }
 		]);
 	}
 
@@ -195,7 +191,7 @@ Class is SemTypes{
 	Function of SemType is namedPath([String] is path, [SemType] is params){
 		if({ path:length() == 0 }, { return SemTypes:EMPTY; });
 		if({ path:length() == 1 }, {
-			return :namedWithParams(name: path:get(index: 0), params: params);
+			return namedWithParams(name: path:get(index: 0), params: params);
 		});
 		return SemType:Named(path: path, params: params);
 	}
@@ -204,12 +200,12 @@ Class is SemTypes{
 	Function of SemType is fromAstType(Type is t){
 		if({ t:name == '' }, { return SemTypes:EMPTY; });
 		if({ t:params:length() == 0 }, {
-			return :named(name: t:name);
+			return named(name: t:name);
 		});
 		local [SemType] is ps: [];
 		times(count: t:params:length(), worker: local Function(Int is i){
-			ps:push(item: :fromAstType(t: t:params:get(index: i)));
+			ps:push(item: fromAstType(t: t:params:get(index: i)));
 		});
-		return :namedWithParams(name: t:name, params: ps);
+		return namedWithParams(name: t:name, params: ps);
 	}
 }

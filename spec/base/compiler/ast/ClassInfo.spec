@@ -4,11 +4,8 @@
 Class is ClassInfo{
 	replace [String] is namespace: ['base', 'compiler', 'ast'];
 
-	replace [[String]] is using: [
-		['base', 'compiler', 'ast', Member],
-		['base', 'compiler', 'ast', Expression],
-		['base', 'sys', as Loops()],
-		['base', 'sys', as Conditional()]
+	merge [[String]] is using: [
+		['base', 'compiler', 'ast', [Member, Expression]]
 	];
 
 	## Shared empty sentinel for read-only default/fallback returns.
@@ -51,7 +48,7 @@ Class is ClassInfo{
 	replace Function is init(String is name, String is baseClass, [Member] is members){
 		:name: name;
 		:baseClass: baseClass;
-		:baseClasses: if({ baseClass != '' }, { [baseClass] }, { [] });
+		baseClasses: if({ baseClass != '' }, { [baseClass] }, { [] });
 		:members: members;
 	}
 
@@ -69,8 +66,8 @@ Class is ClassInfo{
 	## @return: true when an as-form entry names [name].
 	Function of Boolean is instanceImportsAs(String is name){
 		local Boolean is found: false;
-		while([Int is mi: 0], { !found && mi < :members:length() }, {
-			local Member is m: :members:get(index: mi);
+		while([Int is mi: 0], { !found && mi < members:length() }, {
+			local Member is m: members:get(index: mi);
 			if({ m:name == 'using' && m:hasInit }, {
 				match(on: m:initExpr, when: [
 					Expression:ArrayLit: local Function([Expression] is items){
@@ -108,12 +105,12 @@ Class is ClassInfo{
 	## @return: The namespace path, e.g. 'base:sysinternal'.
 	Function of String is namespaceJoined(){
 		local String is joined: '';
-		local Int is count: :members:length();
+		local Int is count: members:length();
 		while(
 			[Int is idx: 0],
 			{ joined == '' && idx < count },
 			{
-				local Member is m: :members:get(index: idx);
+				local Member is m: members:get(index: idx);
 				idx++;
 				if({ m:name == 'namespace' && m:hasInit }, {
 					match(on: m:initExpr, when: [
@@ -150,12 +147,12 @@ Class is ClassInfo{
 	## @return: The namespace segments, e.g. ['base', 'sysinternal'].
 	Function of Array of String is namespaceSegments(){
 		local Array of String is segs: Array();
-		local Int is count: :members:length();
+		local Int is count: members:length();
 		while(
 			[Int is idx: 0],
 			{ segs:length() == 0 && idx < count },
 			{
-				local Member is m: :members:get(index: idx);
+				local Member is m: members:get(index: idx);
 				idx++;
 				if({ m:name == 'namespace' && m:hasInit }, {
 					match(on: m:initExpr, when: [
@@ -192,8 +189,8 @@ Class is ClassInfo{
 	## @return: true when declared by this class.
 	Function of Boolean is declaresMember(Member is member){
 		local Boolean is found: false;
-		while([Int is mi: 0], { !found && mi < :members:length() }, {
-			if({ :members:get(index: mi) == member }, {
+		while([Int is mi: 0], { !found && mi < members:length() }, {
+			if({ members:get(index: mi) == member }, {
 				found: true;
 			});
 			mi++;
@@ -207,20 +204,20 @@ Class is ClassInfo{
 	##
 	## @return: The qualified class name.
 	Function of String is qualifiedName(){
-		if({ :outerName != '' }, {
-			return :outerName . ':' . :name;
+		if({ outerName != '' }, {
+			return outerName . ':' . name;
 		});
-		return :name;
+		return name;
 	}
 
 	Function is setOuter(String is name){
-		:outerName: name;
+		outerName: name;
 	}
 
 	Function is withBaseClasses(String is name, [String] is baseClasses, [Member] is members){
 		:name: name;
 		:baseClasses: baseClasses;
-		:baseClass: if({ baseClasses:length() > 0 }, { baseClasses:get(index: 0) }, { '' });
+		baseClass: if({ baseClasses:length() > 0 }, { baseClasses:get(index: 0) }, { '' });
 		:members: members;
 	}
 
@@ -228,7 +225,7 @@ Class is ClassInfo{
 	##
 	## @param params: Generic parameter identifiers.
 	Function is setTypeParams([String] is params){
-		:typeParams: params;
+		typeParams: params;
 	}
 
 	## Sets the one-based source line.
@@ -242,6 +239,6 @@ Class is ClassInfo{
 	##
 	## @param file: Source file path.
 	Function is setSourceFile(String is file){
-		:sourceFile: file;
+		sourceFile: file;
 	}
 }

@@ -7,22 +7,11 @@
 Class of CallLowerer is SysinternalCallLowerer{
 	replace [String] is namespace: ['base', 'compiler', 'llvm'];
 
-	replace [[String]] is using: [
-		['base', 'compiler', 'llvm', CallLowerer],
-		['base', 'compiler', 'llvm', IrBuilder],
-		['base', 'compiler', 'ast', ClassInfo],
-		['base', 'compiler', 'ast', Member],
-		['base', 'compiler', 'ast', MemberKind],
-		['base', 'compiler', 'ast', Parameter],
-		['base', 'compiler', 'ast', Expression],
-		['base', 'compiler', 'ast', SemType],
-		['base', 'compiler', 'ast', CallData],
-		['base', 'compiler', 'ast', NamedArg],
-		['base', 'compiler', 'ir', IrType],
-		['base', 'compiler', 'ir', IrInst],
-		['base', 'struct', Array],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
+	merge [[String]] is using: [
+		['base', 'compiler', 'llvm', [CallLowerer, IrBuilder]],
+		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Parameter, Expression, SemType, CallData, NamedArg]],
+		['base', 'compiler', 'ir', [IrType, IrInst]],
+		['base', 'struct', Array]
 	];
 
 	replace Function is init(){
@@ -106,7 +95,7 @@ Class of CallLowerer is SysinternalCallLowerer{
 
 	Function of Boolean is matchesSys(CallData is call, String is recvName, String is methodName, Int is minArgs){
 		if({ call:name != methodName || call:args:length() < minArgs }, { return false; });
-		return :isFloorTarget(call: call, domain: recvName);
+		return isFloorTarget(call: call, domain: recvName);
 	}
 
 	Function of String is lowerArg(IrBuilder is b, CallData is call, Int is idx){
@@ -194,21 +183,21 @@ Class of CallLowerer is SysinternalCallLowerer{
 		if({ cand == '' || cand == 'Mem' || cand == 'Math' || cand == 'Reflection' || cand == 'Conditional' || cand == 'Loops' || cand == 'Loadable' }, {
 			return '';
 		});
-		if({ !b:sysinternalClasses:has(key: cand) || !:isFloorTarget(call: call, domain: cand) }, {
+		if({ !b:sysinternalClasses:has(key: cand) || !isFloorTarget(call: call, domain: cand) }, {
 			return '';
 		});
 		return cand;
 	}
 
 	replace Function of Boolean is matches(IrBuilder is b, Expression is expr, CallData is call){
-		local String is dom: :floorDomain(b: b, call: call);
+		local String is dom: floorDomain(b: b, call: call);
 		if({ dom == '' }, { return false; });
 		if({ call:name == 'init' }, { return true; });
 		local ClassInfo is cls: b:sysinternalClasses:get(key: dom, default: ClassInfo(name: '', baseClass: '', members: []));
 		local Int is mi: 0;
 		while({ mi < cls:members:length() }, {
 			local Member is m: cls:members:get(index: mi);
-			if({ m:kind == MemberKind:METHOD && (m:name == call:name || :toSnakeCase(s: m:name) == call:name) }, {
+			if({ m:kind == MemberKind:METHOD && (m:name == call:name || toSnakeCase(s: m:name) == call:name) }, {
 				return true;
 			});
 			mi++;
@@ -218,12 +207,12 @@ Class of CallLowerer is SysinternalCallLowerer{
 
 	replace Function of String is lower(IrBuilder is b, Expression is expr, CallData is call){
 		if({ call:name == 'init' }, { return 'null'; });
-		local String is dom: :floorDomain(b: b, call: call);
+		local String is dom: floorDomain(b: b, call: call);
 		local ClassInfo is cls: b:sysinternalClasses:get(key: dom, default: ClassInfo(name: '', baseClass: '', members: []));
 		local Int is mi: 0;
 		while({ mi < cls:members:length() }, {
 			local Member is m: cls:members:get(index: mi);
-			if({ m:kind == MemberKind:METHOD && (m:name == call:name || :toSnakeCase(s: m:name) == call:name) }, {
+			if({ m:kind == MemberKind:METHOD && (m:name == call:name || toSnakeCase(s: m:name) == call:name) }, {
 				local [IrType] is argTypes: [];
 				local [String] is args: [];
 				times(count: m:params:length(), worker: local Function(Int is pi){
@@ -232,13 +221,13 @@ Class of CallLowerer is SysinternalCallLowerer{
 					local String is defVal: 'null';
 					if({ pty == IrType:I64 || pty == IrType:I1 }, { defVal: '0'; });
 					if({ pty == IrType:F64 }, { defVal: '0.0'; });
-					local String is av: :lowerNamedArg(b: b, call: call, argName: p:name, posIdx: pi, defVal: defVal);
+					local String is av: lowerNamedArg(b: b, call: call, argName: p:name, posIdx: pi, defVal: defVal);
 					argTypes:push(item: pty);
 					args:push(item: av);
 				});
 				local IrType is retTy: b:methodReturnType(mt: m:memberType);
-				local String is callee: 'spec_' . :toSnakeCase(s: m:name);
-				local String is res: :emitSysCall(b: b, retType: retTy, callee: callee, argTypes: argTypes, args: args);
+				local String is callee: 'spec_' . toSnakeCase(s: m:name);
+				local String is res: emitSysCall(b: b, retType: retTy, callee: callee, argTypes: argTypes, args: args);
 				if({ b:isArcTypeNode(t: b:methodReturnTypeNode(mt: m:memberType)) }, {
 					b:emitClaimPool(val: res);
 				});

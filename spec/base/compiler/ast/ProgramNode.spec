@@ -11,11 +11,4 @@ Class is ProgramNode{
 
 	## Top-level classes, in load order.
 	[ClassInfo] is classes: [];
-
-	## Initializes the program node.
-	##
-	## @param classes: Top-level classes.
-	replace Function is init([ClassInfo] is classes){
-		:classes: classes;
-	}
 }

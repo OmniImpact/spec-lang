@@ -4,17 +4,10 @@
 Class of SysinternalCallLowerer is IntrospectionCallLowerer{
 	replace [String] is namespace: ['base', 'compiler', 'llvm'];
 
-	replace [[String]] is using: [
-		['base', 'compiler', 'llvm', SysinternalCallLowerer],
-		['base', 'compiler', 'llvm', IrBuilder],
-		['base', 'compiler', 'ast', Expression],
-		['base', 'compiler', 'ast', SemType],
-		['base', 'compiler', 'ast', CallData],
-		['base', 'compiler', 'ast', NamedArg],
-		['base', 'compiler', 'ir', IrType],
-		['base', 'compiler', 'ir', IrInst],
-		['base', 'struct', Array],
-		['base', 'sys', as Conditional()]
+	merge [[String]] is using: [
+		['base', 'compiler', 'llvm', [SysinternalCallLowerer, IrBuilder]],
+		['base', 'compiler', 'ast', [Expression, SemType, CallData]],
+		['base', 'compiler', 'ir', [IrType, IrInst]]
 	];
 
 	replace Function is init(){
@@ -34,7 +27,7 @@ Class of SysinternalCallLowerer is IntrospectionCallLowerer{
 		if({ call:name == 'typeName' && call:args:length() == 0 && !rtSem:isEmpty() && rtSem:baseName() != 'Class' }, {
 			return true;
 		});
-		if({ :isFloorTarget(call: call, domain: 'Reflection') }, {
+		if({ isFloorTarget(call: call, domain: 'Reflection') }, {
 			if({ call:name == 'init' || call:name == 'class' || call:name == 'method' || call:name == 'file' || call:name == 'line' }, { return true; });
 			return false;
 		});
@@ -42,7 +35,7 @@ Class of SysinternalCallLowerer is IntrospectionCallLowerer{
 	}
 
 	replace Function of String is lower(IrBuilder is b, Expression is expr, CallData is call){
-		if({ :isFloorTarget(call: call, domain: 'Reflection') }, {
+		if({ isFloorTarget(call: call, domain: 'Reflection') }, {
 			return match(on: call:name, when: [
 				'init': { 'null' },
 				'class': {
@@ -70,11 +63,11 @@ Class of SysinternalCallLowerer is IntrospectionCallLowerer{
 				},
 				else: {
 					local String is o: b:lowerExpr(expr: call:target);
-					:emitSysCall(b: b, retType: IrType:Ptr, callee: 'spec_type_name', argTypes: [IrType:Ptr], args: [o])
+					emitSysCall(b: b, retType: IrType:Ptr, callee: 'spec_type_name', argTypes: [IrType:Ptr], args: [o])
 				}
 			]);
 		});
 		local String is o: b:lowerExpr(expr: call:target);
-		return :emitSysCall(b: b, retType: IrType:Ptr, callee: 'spec_type_name', argTypes: [IrType:Ptr], args: [o]);
+		return emitSysCall(b: b, retType: IrType:Ptr, callee: 'spec_type_name', argTypes: [IrType:Ptr], args: [o]);
 	}
 }

@@ -6,16 +6,10 @@
 Class of CallLowerer is MapCallLowerer{
 	replace [String] is namespace: ['base', 'compiler', 'llvm'];
 
-	replace [[String]] is using: [
-		['base', 'compiler', 'llvm', CallLowerer],
-		['base', 'compiler', 'llvm', IrBuilder],
-		['base', 'compiler', 'ast', Expression],
-		['base', 'compiler', 'ast', CallData],
-		['base', 'compiler', 'ast', SemType],
-		['base', 'compiler', 'ir', IrType],
-		['base', 'compiler', 'ir', IrInst],
-		['base', 'struct', Array],
-		['base', 'sys', as Conditional()]
+	merge [[String]] is using: [
+		['base', 'compiler', 'llvm', [CallLowerer, IrBuilder]],
+		['base', 'compiler', 'ast', [Expression, CallData, SemType]],
+		['base', 'compiler', 'ir', [IrType, IrInst]]
 	];
 
 	replace Function is init(){
@@ -56,7 +50,14 @@ Class of CallLowerer is MapCallLowerer{
 		b:emit(inst: IrInst:ConstInt(dst: kkV, value: kk));
 		local String is vkV: b:nextTmp();
 		b:emit(inst: IrInst:ConstInt(dst: vkV, value: vk));
-		b:emit(inst: IrInst:IrCall(dst: '', hasDst: false, retType: IrType:Void, callee: mapStruct . '_init', argTypes: [IrType:Ptr, IrType:I64, IrType:I64], args: [dst, kkV, vkV]));
+		b:emit(inst: IrInst:IrCall(
+			dst: '',
+			hasDst: false,
+			retType: IrType:Void,
+			callee: "{{mapStruct}}_init",
+			argTypes: [IrType:Ptr, IrType:I64, IrType:I64],
+			args: [dst, kkV, vkV]
+		));
 		b:emitClaimPool(val: dst);
 		return dst;
 	}

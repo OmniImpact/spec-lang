@@ -5,10 +5,8 @@
 Class is RuntimePrelude{
 	replace [String] is namespace: ['base', 'compiler', 'pal'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
 		['base', 'sys', as File()],
 		['base', 'sys', as Dir()]
 	];

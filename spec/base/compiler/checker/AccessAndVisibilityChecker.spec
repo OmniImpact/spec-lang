@@ -1,0 +1,873 @@
+#! Package base:compiler:checker
+#! Extracted TypeChecker subsystem: AccessAndVisibilityChecker.
+
+Class is AccessAndVisibilityChecker{
+	replace [String] is namespace: ['base', 'compiler', 'checker'];
+
+	merge [[String]] is using: [
+		['base', 'compiler', 'ast', [Type, Expression, Parameter, Member, MemberKind, ClassInfo, NamedArg, Primitive]],
+		['base', 'compiler', 'checker', [TypeChecker]],
+		['base', 'compiler', 'checker', as SemTypes()],
+		['base', 'struct', [Array, Map]],
+		['base', 'iterator'],
+		['base', 'sys', as Reflection()],
+		['base', 'sys', as Output()]
+	];
+
+	TypeChecker is tc: TypeChecker();
+
+	## True when the current class, or any ancestor (all parents,
+	## transitively), instance-imports [className] — as-imports are
+	## inherited like the fields they synthesize (§2.1).
+	##
+	## @param className: Receiver class name.
+	## @return: true when imported somewhere up the chain.
+	Function of Boolean is isAsImportedInherited(String is className){
+		return importsAsAnywhere(clsName: tc:currentClassName, targetName: className);
+	}
+
+	## Whether a local or field named [name] shadows the bare-call
+	## resolution (E9). Only a Function-typed binding does: the bare
+	## `name(...)` form is a call, and a call resolves to a callable —
+	## a non-Function local that happens to share the name (a String
+	## `line` beside an imported Output:line) must not silence the
+	## provider. The parser normalizes every bare call to the
+	## self-receiver shape, so this guard is what keeps ordinary
+	## variable names out of the call's way.
+	##
+	## @param name: The bare call's method name.
+	## @return: true when a Function-typed local or field holds the name.
+	Function of Boolean is shadowsAsFunction(String is name, Boolean is isBareCall: true){
+		if({ !isBareCall }, {
+			return tc:fieldTypes:get(key: name, default: SemTypes:EMPTY):isFunction();
+		});
+		if({ tc:localVars:has(key: name) }, {
+			return tc:localVars:get(key: name, default: SemTypes:EMPTY):isFunction();
+		});
+		return tc:fieldTypes:get(key: name, default: SemTypes:EMPTY):isFunction();
+	}
+
+	## Recursive import search over the ancestor lattice.
+	##
+	## @param clsName: Class being visited.
+	## @param targetName: The imported class name sought.
+	## @param visited: The visited-class set — the walk marks on entry
+## and terminates on revisit (any depth, cycles included).
+
+	## @return: true when found on this class or an ancestor.
+	Function of Boolean is importsAsAnywhere(String is clsName, String is targetName, Map of String to String is visited: Map:init()){
+		if({ clsName == '' || clsName == 'Any' || visited:has(key: clsName) }, {
+			return false;
+		});
+		visited:set(key: clsName, value: 'true');
+		local ClassInfo is cls: tc:findClass(name: clsName);
+		if({ cls:name == '' }, {
+			return false;
+		});
+		if({ cls:instanceImportsAs(name: targetName) }, {
+			return true;
+		});
+		local Boolean is viaParent: false;
+		each(list: cls:baseClasses, action: local Function(String is baseName){
+			if({ !viaParent }, {
+				local ClassInfo is bCls: tc:findBaseClass(childCls: cls, baseName: baseName);
+				if({ bCls:name != '' && importsAsAnywhere(clsName: tc:classLookupKey(cls: bCls), targetName: targetName, visited: visited) }, {
+					viaParent: true;
+				});
+			});
+		});
+		return viaParent;
+	}
+
+	## §2.3: collects the as-imported classes providing
+	## [methodName] for the bare scope of the current class — own
+	## bindings plus every ancestor's, one level deep. Order-stable
+	## diagnostics; duplicates dropped.
+	##
+	## @param methodName: The bare-called function name.
+	## @return: Provider class names in walk order.
+	Function of Array of String is bareScopeProviders(String is methodName){
+		local Array of String is out: Array();
+		collectBareProviders(clsName: tc:currentClassName, methodName: methodName, acc: out);
+		return out;
+	}
+
+	## Recursive provider collection over the ancestor lattice.
+	##
+	## @param clsName: Class being visited.
+	## @param methodName: The bare-called function name.
+	## @param visited: The visited-class set — the walk marks on entry
+## and terminates on revisit (any depth, cycles included).
+
+	## @param acc: The provider accumulator.
+	Function is collectBareProviders(String is clsName, String is methodName, Map of String to String is visited: Map:init(), Array of String is acc){
+		if({ clsName == '' || clsName == 'Any' || visited:has(key: clsName) }, {
+			return;
+		});
+		visited:set(key: clsName, value: 'true');
+		local ClassInfo is cls: tc:findClass(name: clsName);
+		if({ cls:name == '' }, {
+			return;
+		});
+		times(count: cls:members:length(), worker: local Function(Int is mi){
+			local Member is m: cls:members:get(index: mi);
+			if({ m:name == 'using' && m:hasInit }, {
+				match(on: m:initExpr, when: [
+					Expression:ArrayLit: local Function([Expression] is items){
+						times(count: items:length(), worker: local Function(Int is ii){
+							match(on: items:get(index: ii), when: [
+								Expression:ArrayLit: local Function([Expression] is subItems){
+									times(count: subItems:length(), worker: local Function(Int is si){
+										local Expression is seg: subItems:get(index: si);
+										match(on: seg, when: [
+											Expression:UsingAs: local Function(String is className, [NamedArg] is args){
+												if({ seg:usingAsAlias == '' }, {
+													local Boolean is already: false;
+													acc:each(action: local Function(String is got){
+														if({ got == className }, {
+															already: true;
+														});
+													});
+													local String is pOwner: tc:findMemberOwnerClass(className: className, memberName: methodName);
+													local Boolean is isUserOwner: pOwner != '' && pOwner != 'Class'
+														&& pOwner != 'Stringable' && pOwner != 'Loadable' && pOwner != 'Any';
+													if({ !already && className != tc:currentClassName && isUserOwner }, {
+														acc:add(item: className);
+													});
+												});
+											},
+											Expression:ArrayLit: local Function([Expression] is grpItems){
+												times(count: grpItems:length(), worker: local Function(Int is gi){
+													local Expression is gseg: grpItems:get(index: gi);
+													match(on: gseg, when: [
+														Expression:UsingAs: local Function(String is className, [NamedArg] is args){
+															if({ gseg:usingAsAlias == '' }, {
+																local Boolean is already: false;
+																acc:each(action: local Function(String is got){
+																	if({ got == className }, {
+																		already: true;
+																	});
+																});
+																local String is pOwner: tc:findMemberOwnerClass(className: className, memberName: methodName);
+																local Boolean is isUserOwner: pOwner != '' && pOwner != 'Class'
+																	&& pOwner != 'Stringable' && pOwner != 'Loadable' && pOwner != 'Any';
+																if({ !already && className != tc:currentClassName && isUserOwner }, {
+																	acc:add(item: className);
+																});
+															});
+														},
+														else: {}
+													]);
+												});
+											},
+											else: {}
+										]);
+									});
+								},
+								else: {}
+							]);
+						});
+					},
+					else: {}
+				]);
+			});
+		});
+		each(list: cls:baseClasses, action: local Function(String is baseName){
+			local ClassInfo is bCls: tc:findBaseClass(childCls: cls, baseName: baseName);
+			if({ bCls:name != '' }, {
+				collectBareProviders(clsName: tc:classLookupKey(cls: bCls), methodName: methodName, visited: visited, acc: acc);
+			});
+		});
+	}
+
+	## the per-scope nested-type
+	## map. Built once for [className] — own nested classes, the
+	## as-imported classes' nested classes, then the base lattice (the
+	## outer link serves the inner-of-inner walk) — so a bare nested
+	## reference resolves with ONE lookup instead of a per-type lattice
+	## walk. [nestedScopeMap] is cleared and rebuilt when the scope
+	## changes, keeping the working set small.
+	##
+	## @param className: The class whose scope resolves the reference.
+	## @param typeName: The bare nested-class name sought.
+	## @return: The ';'-joined qualified identities, or '' when none.
+	Function of String is nestedScopeResolve(String is className, String is typeName){
+		if({ tc:nestedScopeFor != className }, {
+			tc:nestedScopeMap: Map();
+			tc:nestedScopeFor: className;
+			collectNestedScopeEntries(clsName: className);
+		});
+		return tc:nestedScopeMap:getString(key: typeName);
+	}
+
+	## One scope-map pass over the ancestor lattice: every visited class
+	## contributes its own nested classes and its as-imported classes'
+	## nested classes to [nestedScopeMap].
+	##
+	## @param clsName: Class being visited.
+	## @param visited: The visited-class set — the walk marks on entry
+## and terminates on revisit (any depth, cycles included).
+
+	Function is collectNestedScopeEntries(String is clsName, Map of String to String is visited: Map:init()){
+		if({ clsName == '' || clsName == 'Any' || visited:has(key: clsName) }, {
+			return;
+		});
+		visited:set(key: clsName, value: 'true');
+		local ClassInfo is cls: tc:findClass(name: clsName);
+		if({ cls:name == '' }, {
+			return;
+		});
+		# Own nested classes.
+		times(count: cls:members:length(), worker: local Function(Int is mi){
+			local Member is m: cls:members:get(index: mi);
+			if({ m:kind == MemberKind:CLASS }, {
+				appendNestedScopeEntry(bare: m:nestedClass:name, q: m:nestedClass:qualifiedName());
+			});
+		});
+		# The as-imported classes' nested classes.
+		times(count: cls:members:length(), worker: local Function(Int is mi){
+			local Member is m: cls:members:get(index: mi);
+			if({ m:name == 'using' && m:hasInit }, {
+				match(on: m:initExpr, when: [
+					Expression:ArrayLit: local Function([Expression] is items){
+						times(count: items:length(), worker: local Function(Int is ii){
+							match(on: items:get(index: ii), when: [
+								Expression:ArrayLit: local Function([Expression] is segs){
+									times(count: segs:length(), worker: local Function(Int is si){
+										match(on: segs:get(index: si), when: [
+											Expression:UsingAs: local Function(String is className, [NamedArg] is args){
+												local ClassInfo is provCls: tc:findClass(name: className);
+												if({ provCls:name != '' }, {
+													times(count: provCls:members:length(), worker: local Function(Int is nmi){
+														local Member is nm: provCls:members:get(index: nmi);
+														if({ nm:kind == MemberKind:CLASS }, {
+															appendNestedScopeEntry(bare: nm:nestedClass:name, q: nm:nestedClass:qualifiedName());
+														});
+													});
+												});
+											}
+										], default: {});
+									});
+								}
+							], default: {});
+						});
+					}
+				], default: {});
+			});
+		});
+		each(list: cls:baseClasses, action: local Function(String is baseName){
+			local ClassInfo is bCls: tc:findBaseClass(childCls: cls, baseName: baseName);
+			if({ bCls:name != '' }, {
+				collectNestedScopeEntries(clsName: tc:classLookupKey(cls: bCls), visited: visited);
+			});
+		});
+	}
+
+	## Adds one qualified identity under its bare name, deduplicating.
+	##
+	## @param bare: The nested class's bare name (the map key).
+	## @param q: The qualified identity ('Outer:Inner').
+	Function is appendNestedScopeEntry(String is bare, String is q){
+		if({ bare == '' || q == '' }, {
+			return;
+		});
+		local String is cur: tc:nestedScopeMap:getString(key: bare);
+		if({ cur == '' }, {
+			tc:nestedScopeMap:set(key: bare, value: q);
+		}, {
+			local Boolean is dup: false;
+			cur:split(delimiter: ';'):each(action: local Function(String is got){
+				if({ got == q }, {
+					dup: true;
+				});
+			});
+			if({ !dup }, {
+				tc:nestedScopeMap:set(key: bare, value: cur . ';' . q);
+			});
+		});
+	}
+
+	## True when an ancestor of [className] (any parent, transitively)
+	## declares [methodName] as a method. The starting class's own members
+	## are excluded — an overload group on the class itself is legal.
+	##
+	## @param className: The class whose ancestors are walked.
+	## @param methodName: The member name.
+	## @param visited: The visited-class set — the walk marks on entry
+## and terminates on revisit (any depth, cycles included).
+
+	## @return: true when an ancestor declares the name.
+	Function of Boolean is ancestorDeclares(String is className, String is methodName, Map of String to String is visited: Map:init()){
+		if({ className == '' || className == 'Any' || visited:has(key: className) }, {
+			return false;
+		});
+		visited:set(key: className, value: 'true');
+		local ClassInfo is cls: tc:findClass(name: className);
+		if({ cls:name == '' }, {
+			local Array of String is parts: className:split(delimiter: ':');
+			cls: tc:findClass(name: parts:get(index: 0));
+		});
+		if({ cls:name == '' }, {
+			return false;
+		});
+		local Boolean is viaParent: false;
+		each(list: cls:baseClasses, action: local Function(String is baseName){
+			if({ !viaParent }, {
+				local ClassInfo is bCls: tc:findBaseClass(childCls: cls, baseName: baseName);
+				if({ bCls:name != '' && declaresOrInherits(className: tc:classLookupKey(cls: bCls), methodName: methodName, visited: visited) }, {
+					viaParent: true;
+				});
+			});
+		});
+		return viaParent;
+	}
+
+	## True when [className] declares [methodName] or inherits it from an
+	## ancestor (all parents walked, nearest declaration wins).
+	##
+	## @param className: Class being visited.
+	## @param methodName: The member name.
+	## @param visited: The visited-class set — the walk marks on entry
+## and terminates on revisit (any depth, cycles included).
+
+	## @return: true when declared here or inherited.
+	Function of Boolean is declaresOrInherits(String is className, String is methodName, Map of String to String is visited: Map:init()){
+		if({ className == '' || className == 'Any' || visited:has(key: className) }, {
+			return false;
+		});
+		visited:set(key: className, value: 'true');
+		local ClassInfo is cls: tc:findClass(name: className);
+		if({ cls:name == '' }, {
+			local Array of String is parts: className:split(delimiter: ':');
+			cls: tc:findClass(name: parts:get(index: 0));
+		});
+		if({ cls:name == '' }, {
+			return false;
+		});
+		local Boolean is found: false;
+		while([Int is mi: 0], { !found && mi < cls:members:length() }, {
+			local Member is m: cls:members:get(index: mi);
+			if({ m:kind == MemberKind:METHOD && m:name == methodName }, {
+				found: true;
+			});
+			mi++;
+		});
+		if({ found }, {
+			return true;
+		});
+		local Boolean is viaParent: false;
+		each(list: cls:baseClasses, action: local Function(String is baseName){
+			if({ !viaParent }, {
+				local ClassInfo is bCls: tc:findBaseClass(childCls: cls, baseName: baseName);
+				if({ bCls:name != '' && declaresOrInherits(className: tc:classLookupKey(cls: bCls), methodName: methodName, visited: visited) }, {
+					viaParent: true;
+				});
+			});
+		});
+		return viaParent;
+	}
+
+	## True when the nearest declaring ancestor of [methodName] above
+	## [className] carries an overload group (two or more same-name
+	## methods) — such names cannot be replaced or merged. The starting
+	## class's own members are excluded.
+	##
+	## @param className: The class whose ancestors are walked.
+	## @param methodName: The member name.
+	## @param visited: The visited-class set — the walk marks on entry
+## and terminates on revisit (any depth, cycles included).
+
+	## @return: true when the inherited name is overloaded.
+	Function of Boolean is ancestorOverloaded(String is className, String is methodName, Map of String to String is visited: Map:init()){
+		if({ className == '' || className == 'Any' || visited:has(key: className) }, {
+			return false;
+		});
+		visited:set(key: className, value: 'true');
+		local ClassInfo is cls: tc:findClass(name: className);
+		if({ cls:name == '' }, {
+			local Array of String is parts: className:split(delimiter: ':');
+			cls: tc:findClass(name: parts:get(index: 0));
+		});
+		if({ cls:name == '' }, {
+			return false;
+		});
+		local Boolean is viaParent: false;
+		each(list: cls:baseClasses, action: local Function(String is baseName){
+			if({ !viaParent }, {
+				local ClassInfo is bCls: tc:findBaseClass(childCls: cls, baseName: baseName);
+				if({ bCls:name != '' && nearestGroupOverloaded(className: tc:classLookupKey(cls: bCls), methodName: methodName, visited: visited) }, {
+					viaParent: true;
+				});
+			});
+		});
+		return viaParent;
+	}
+
+	## True when the nearest declaration of [methodName] at or above
+	## [className] is an overload group.
+	##
+	## @param className: Class being visited.
+	## @param methodName: The member name.
+	## @param visited: The visited-class set — the walk marks on entry
+## and terminates on revisit (any depth, cycles included).
+
+	## @return: true when the nearest declaration is overloaded.
+	Function of Boolean is nearestGroupOverloaded(String is className, String is methodName, Map of String to String is visited: Map:init()){
+		if({ className == '' || className == 'Any' || visited:has(key: className) }, {
+			return false;
+		});
+		visited:set(key: className, value: 'true');
+		local ClassInfo is cls: tc:findClass(name: className);
+		if({ cls:name == '' }, {
+			local Array of String is parts: className:split(delimiter: ':');
+			cls: tc:findClass(name: parts:get(index: 0));
+		});
+		if({ cls:name == '' }, {
+			return false;
+		});
+		local Int is groupSize: 0;
+		times(count: cls:members:length(), worker: local Function(Int is mi){
+			local Member is m: cls:members:get(index: mi);
+			if({ m:kind == MemberKind:METHOD && m:name == methodName }, {
+				groupSize++;
+			});
+		});
+		if({ groupSize >= 2 }, {
+			return true;
+		});
+		if({ groupSize == 1 }, {
+			return false;
+		});
+		local Boolean is viaParent: false;
+		each(list: cls:baseClasses, action: local Function(String is baseName){
+			if({ !viaParent }, {
+				local ClassInfo is bCls: tc:findBaseClass(childCls: cls, baseName: baseName);
+				if({ bCls:name != '' && nearestGroupOverloaded(className: tc:classLookupKey(cls: bCls), methodName: methodName, visited: visited) }, {
+					viaParent: true;
+				});
+			});
+		});
+		return viaParent;
+	}
+
+	## §I.1: validates every class's same-name METHOD groups —
+	## identical signatures are the duplicate error; overload groups must
+	## declare concrete parameter types and must not shadow an inherited
+	## name (the virtual machinery is name-keyed; overloads dispatch
+	## directly). The per-member body nests instead of returning early: an
+	## iteration closure's early `return` compiles to a loop `break`.
+	local Function is checkOverloadGroupLegality(ClassInfo is c, Member is m){
+		local [Member] is members: c:members;
+		while([Int is a: 0], { a < members:length() }, {
+			local Member is ma: members:get(index: a);
+			if({ ma:kind == MemberKind:METHOD && ma:name == m:name }, {
+				while([Int is b: a + 1], { b < members:length() }, {
+					local Member is mb: members:get(index: b);
+					if({ mb:kind == MemberKind:METHOD && mb:name == m:name && checkerSameSignature(a: ma, b: mb) }, {
+						tc:addError(line: m:line, msg: "Methods '{{m:name}}' in class '{{c:name}}' declare identical signatures; overloads must differ (§I.1).");
+					});
+					b++;
+				});
+			});
+			a++;
+		});
+		local Boolean is nonConcrete: false;
+		while([Int is gi: 0], { !nonConcrete && gi < members:length() }, {
+			local Member is g: members:get(index: gi);
+			if({ g:kind == MemberKind:METHOD && g:name == m:name }, {
+				local Boolean is sharesArity: overloadSharesArity(members: members, target: g, name: m:name);
+				while([Int is gpi: 0], { gpi < g:params:length() && !nonConcrete }, {
+					local String is pt: g:params:get(index: gpi):paramType:name;
+					if({ pt == '' || pt == Primitive:ANY:value() || (sharesArity && tc:strListHas(xs: c:typeParams, target: pt)) }, {
+						nonConcrete: true;
+					});
+					gpi++;
+				});
+			});
+			gi++;
+		});
+		if({ nonConcrete }, {
+			tc:addError(line: m:line, msg: "Overloaded method '{{m:name}}' must declare concrete parameter types (§I.3).");
+		});
+		if({ m:name != 'init' && m:name != 'SpecErrorHandler' && ancestorDeclares(className: c:name, methodName: m:name) }, {
+			tc:addError(line: m:line, msg: "Cannot overload '{{m:name}}': the name is declared on an ancestor (§I.3).");
+		});
+	}
+
+	local Function of Boolean is overloadSharesArity([Member] is members, Member is target, String is name){
+		while([Int is oi: 0], { oi < members:length() }, {
+			local Member is other: members:get(index: oi);
+			if({ other != target && other:kind == MemberKind:METHOD && other:name == name && other:params:length() == target:params:length() }, {
+				return true;
+			});
+			oi++;
+		});
+		return false;
+	}
+
+	local Function is checkClassOverloadLegality(ClassInfo is c){
+		local [Member] is members: c:members;
+		while([Int is i: 0], { i < members:length() }, {
+			local Member is m: members:get(index: i);
+			if({ m:kind == MemberKind:METHOD }, {
+				local Boolean is earlier: false;
+				while([Int is ei: 0], { !earlier && ei < i }, {
+					local Member is g: members:get(index: ei);
+					if({ g:kind == MemberKind:METHOD && g:name == m:name }, { earlier: true; });
+					ei++;
+				});
+				if({ !earlier }, {
+					local Int is groupSize: 0;
+					times(count: members:length(), worker: local Function(Int is gi){
+						local Member is g: members:get(index: gi);
+						if({ g:kind == MemberKind:METHOD && g:name == m:name }, { groupSize++; });
+					});
+					if({ groupSize >= 2 }, {
+						checkOverloadGroupLegality(c: c, m: m);
+					});
+				});
+			});
+			i++;
+		});
+	}
+
+	Function is checkOverloadLegality(){
+		times(count: tc:programClasses:length(), worker: local Function(Int is pci){
+			checkClassOverloadLegality(c: tc:programClasses:get(index: pci));
+		});
+	}
+
+	## §I.1: signature equality for the legality pass —
+	## parameter count, names, and types all equal; type spellings are
+	## canonicalized before comparison.
+	##
+	## @param a: First member.
+	## @param b: Second member.
+	## @return: true when signatures are identical.
+	Function of Boolean is checkerSameSignature(Member is a, Member is b){
+		if({ a:params:length() != b:params:length() }, {
+			return false;
+		});
+		local Boolean is same: true;
+		while([Int is idx: 0], { same && idx < a:params:length() }, {
+			local Parameter is pa: a:params:get(index: idx);
+			local Parameter is pb: b:params:get(index: idx);
+			if({ pa:name != pb:name || tc:formatTypeString(t: pa:paramType) != tc:formatTypeString(t: pb:paramType) }, {
+				same: false;
+			});
+			idx++;
+		});
+		return same;
+	}
+
+	## §I.6: the import gate. True when [targetName] is
+	## usable by [className] in type positions and for construction:
+	## the X3 stratum, the class itself, an ancestor, the same source
+	## file, or any using entry of the class or its ancestors (type
+	## imports, as-imports, and package wildcards all grant).
+	##
+	## @param className: The enclosing class.
+	## @param targetName: The referenced class name.
+	## @return: true when access is granted.
+	Function of Boolean is classHasAccess(String is className, String is targetName){
+		local Boolean is isBuiltin: targetName == '' || tc:isPrimitive(t: targetName)
+			|| targetName == 'Array' || targetName == 'Map' || targetName == 'List'
+			|| targetName == 'Str' || targetName == 'String' || targetName == 'SpecError'
+			|| targetName == 'Mergeable' || targetName == 'Function' || targetName == 'LoopControl';
+		if({ isBuiltin }, {
+			return true;
+		});
+		return accessInClass(className: className, targetName: targetName);
+	}
+
+	## True when segment array [fullSegs] equals [prefixSegs] or begins with [prefixSegs] as a package prefix.
+	Function of Boolean is namespaceHasPrefix(Array of String is fullSegs, Array of String is prefixSegs){
+		if({ prefixSegs:length() == 0 || fullSegs:length() < prefixSegs:length() }, {
+			return false;
+		});
+		local Int is i: 0;
+		while({ i < prefixSegs:length() }, {
+			if({ fullSegs:get(index: i) != prefixSegs:get(index: i) }, {
+				return false;
+			});
+			i: i + 1;
+		});
+		return true;
+	}
+
+	## True when segment array [segs] exactly equals [want].
+	Function of Boolean is namespaceEquals(Array of String is segs, Array of String is want){
+		if({ segs:length() != want:length() }, {
+			return false;
+		});
+		return namespaceHasPrefix(fullSegs: segs, prefixSegs: want);
+	}
+
+	## The compilation-unit grant: any class declared in [sourceFile] is
+	## accessible, and any same-file class's using entries grant the
+	## target (type import, as-import, or package wildcard).
+	##
+	## @param sourceFile: The visiting class's source file.
+	## @param targetName: The referenced class name.
+	## @param targetNsSegs: The target's declared namespace segments ([] when unknown).
+	## @return: true when the file grants access.
+	Function of Boolean is fileGrants(String is sourceFile, String is targetName, Array of String is targetNsSegs){
+		# An empty sourceFile is one anonymous unit (the self-checking
+		# snippets): its classes grant one another.
+		local Boolean is granted: false;
+		local Int is pci: 0;
+		while({ !granted && pci < tc:programClasses:length() }, {
+			local ClassInfo is c: tc:programClasses:get(index: pci);
+			if({ c:sourceFile == sourceFile }, {
+				# the flattened nested classes match their qualified
+				# identity too — the outer's own rewritten references
+				# ('LibA:Helper') grant as the bare declaration does.
+				if({ c:name == targetName || c:qualifiedName() == targetName }, {
+					return true;
+				});
+				while([Int is mi: 0], { !granted && mi < c:members:length() }, {
+					local Member is m: c:members:get(index: mi);
+					if({ m:name == 'using' && m:hasInit }, {
+						match(on: m:initExpr, when: [
+							Expression:ArrayLit: local Function([Expression] is items){
+								while([Int is ii: 0], { !granted && ii < items:length() }, {
+									match(on: items:get(index: ii), when: [
+										Expression:ArrayLit: local Function([Expression] is segs){
+											local String is terminal: '';
+											local Array of String is terminals: Array();
+											local Array of String is nsSegs: Array();
+											times(count: segs:length(), worker: local Function(Int is si){
+												match(on: segs:get(index: si), when: [
+													Expression:Ident: local Function(String is s){
+														terminal: s;
+													},
+													Expression:UsingAs: local Function(String is className, [NamedArg] is args){
+														terminal: className;
+													},
+													Expression:ArrayLit: local Function([Expression] is grpItems){
+														times(count: grpItems:length(), worker: local Function(Int is gi){
+															match(on: grpItems:get(index: gi), when: [
+																Expression:Ident: local Function(String is gs){
+																	terminals:add(item: gs);
+																},
+																Expression:UsingAs: local Function(String is gclassName, [NamedArg] is gargs){
+																	terminals:add(item: gclassName);
+																}
+															], default: {});
+														});
+													},
+													Expression:StringLit: local Function(String is s){
+														if({ s != '*' }, {
+															nsSegs:add(item: s);
+														});
+													}
+												], default: {
+												});
+											});
+											# The as-form and plain type import both grant the class
+											# itself (type annotations, construction, static/instance
+											# calls) as well as qualified nested references ('Outer:Inner').
+											local String is targetRoot: targetName:split(delimiter: ':'):get(index: 0);
+											if({ terminal == targetName || terminal == targetRoot }, {
+												granted: true;
+											});
+											terminals:each(action: local Function(String is tm){
+												if({ tm == targetName || tm == targetRoot }, {
+													granted: true;
+												});
+											});
+											if({ terminal == '' && terminals:length() == 0 && targetNsSegs:length() > 0 && namespaceHasPrefix(fullSegs: targetNsSegs, prefixSegs: nsSegs) }, {
+												granted: true;
+											});
+										}
+									], default: {
+									});
+									ii++;
+								});
+							}
+						], default: {
+						});
+					});
+					mi++;
+				});
+			});
+			pci++;
+		});
+		return granted;
+	}
+
+	## Recursive access walk over the ancestor lattice.
+	##
+	## @param className: Class being visited.
+	## @param targetName: The referenced class name.
+	## @param visited: The visited-class set — the walk marks on entry
+## and terminates on revisit (any depth, cycles included).
+
+	## @return: true when access is granted at this level or above.
+	Function of Boolean is accessInClass(String is className, String is targetName, Map of String to String is visited: Map:init()){
+		if({ visited:has(key: className) || className == '' }, {
+			return false;
+		});
+		visited:set(key: className, value: 'true');
+		if({ className == targetName }, {
+			return true;
+		});
+		local ClassInfo is cls: tc:findClass(name: className);
+		if({ cls:name == '' }, {
+			local Array of String is parts: className:split(delimiter: ':');
+			cls: tc:findClass(name: parts:get(index: 0));
+		});
+		if({ cls:name == '' }, {
+			return false;
+		});
+		local Array of String is targetNsSegs: Array();
+		local ClassInfo is tgt: tc:findClass(name: targetName);
+		if({ tgt:name != '' }, {
+			targetNsSegs: tgt:namespaceSegments();
+		});
+		# The file's compilation unit: same-file classes are accessible, and
+		# every same-file class's using declaration grants (nested classes
+		# live under the outer class's using).
+		if({ fileGrants(sourceFile: cls:sourceFile, targetName: targetName, targetNsSegs: targetNsSegs) }, {
+			return true;
+		});
+		local Boolean is granted: false;
+		while([Int is mi: 0], { !granted && mi < cls:members:length() }, {
+			local Member is m: cls:members:get(index: mi);
+			if({ m:name == 'using' && m:hasInit }, {
+				match(on: m:initExpr, when: [
+					Expression:ArrayLit: local Function([Expression] is items){
+						while([Int is ii: 0], { !granted && ii < items:length() }, {
+							match(on: items:get(index: ii), when: [
+								Expression:ArrayLit: local Function([Expression] is segs){
+									local String is terminal: '';
+									local Array of String is terminals: Array();
+									local Array of String is nsSegs: Array();
+									times(count: segs:length(), worker: local Function(Int is si){
+										match(on: segs:get(index: si), when: [
+											Expression:Ident: local Function(String is s){
+												terminal: s;
+											},
+											Expression:UsingAs: local Function(String is className, [NamedArg] is args){
+												terminal: className;
+											},
+											Expression:ArrayLit: local Function([Expression] is grpItems){
+												times(count: grpItems:length(), worker: local Function(Int is gi){
+													match(on: grpItems:get(index: gi), when: [
+														Expression:Ident: local Function(String is gs){
+															terminals:add(item: gs);
+														},
+														Expression:UsingAs: local Function(String is gclassName, [NamedArg] is gargs){
+															terminals:add(item: gclassName);
+														}
+													], default: {});
+												});
+											},
+											Expression:StringLit: local Function(String is s){
+												if({ s != '*' }, {
+													nsSegs:add(item: s);
+												});
+											}
+										], default: {});
+									});
+									# The as-form and plain type import both grant the class
+									# itself (type annotations, construction, static/instance
+									# calls) as well as qualified nested references ('Outer:Inner').
+									local String is targetRoot2: targetName:split(delimiter: ':'):get(index: 0);
+									if({ terminal == targetName || terminal == targetRoot2 }, {
+										granted: true;
+									});
+									terminals:each(action: local Function(String is tm){
+										if({ tm == targetName || tm == targetRoot2 }, {
+											granted: true;
+										});
+									});
+									if({ terminal == '' && terminals:length() == 0 && targetNsSegs:length() > 0 && namespaceHasPrefix(fullSegs: targetNsSegs, prefixSegs: nsSegs) }, {
+										granted: true;
+									});
+								}
+							], default: {});
+							ii++;
+						});
+					}
+				], default: {});
+			});
+			mi++;
+		});
+		if({ granted }, {
+			return true;
+		});
+		local Boolean is viaParent: false;
+		each(list: cls:baseClasses, action: local Function(String is baseName){
+			if({ !viaParent }, {
+				local ClassInfo is bCls: tc:findBaseClass(childCls: cls, baseName: baseName);
+				if({ bCls:name != '' && accessInClass(className: tc:classLookupKey(cls: bCls), targetName: targetName, visited: visited) }, {
+					viaParent: true;
+				});
+			});
+		});
+		return viaParent;
+	}
+
+	## §I.6: gates a declared type — the base name and every
+		## type argument must be accessible from the enclosing class.
+
+	##
+	## @param t: The declared type.
+	## @param line: The declaration's source line.
+	Function is validateTypeAccess(Type is t, Int is line){
+		if({ t:name == '' }, {
+			return;
+		});
+		if({ t:name == '|' }, {
+			times(count: t:params:length(), worker: local Function(Int is pi){
+				validateTypeAccess(t: t:params:get(index: pi), line: line);
+			});
+			return;
+		});
+		if({ t:name:startsWith(prefix: 'Function:') }, {
+			tc:addError(line: line, msg: "Function type must use 'Function of <Ret>' or 'Function of <Arg> to <Ret>', not colon syntax.");
+			return;
+		});
+		# the bare nested-class
+		# reference resolves through the per-scope map — one lookup. Exactly
+		# one provider rewrites the type to its qualified identity (the
+		# parent grant covers it downstream); several collide and force the
+		# qualification — the same rule the bare function calls run.
+		if({ !t:name:contains(needle: ':') }, {
+			local String is idents: nestedScopeResolve(className: tc:currentClassName, typeName: t:name);
+			if({ idents != '' }, {
+				local Array of String is provs: idents:split(delimiter: ';');
+				if({ provs:length() == 1 }, {
+					t:name: provs:get(index: 0);
+				});
+				if({ provs:length() > 1 }, {
+					local String is listed: '';
+					provs:each(action: local Function(String is p){
+						if({ listed == '' }, {
+							listed: p;
+						}, {
+							listed: "{{listed}} and {{p}}";
+						});
+					});
+					tc:addError(line: line, msg: "Type '{{t:name}}' is provided by {{listed}}; qualify the reference.");
+					return;
+				});
+			});
+		});
+		if({ tc:registeredClasses:has(key: t:name) && !classHasAccess(className: tc:currentClassName, targetName: t:name) }, {
+			tc:addError(line: line, msg: "'{{t:name}}' is not imported by '{{tc:currentClassName}}'; add it to the using declaration (§I.6).");
+		}, {
+			local Boolean is isUnknownType: !tc:isPrimitive(t: t:name) && !tc:registeredClasses:has(key: t:name)
+				&& !tc:allEnumNames:has(key: t:name)
+				&& !tc:strListHas(xs: tc:currentClassDef:typeParams, target: t:name)
+				&& !tc:currentMethodTypeParams:has(key: t:name);
+			if({ isUnknownType }, {
+				tc:addError(line: line, msg: "Unknown or unimported type '{{t:name}}' in '{{tc:currentClassName}}'.");
+			});
+		});
+		times(count: t:params:length(), worker: local Function(Int is pi){
+			validateTypeAccess(t: t:params:get(index: pi), line: line);
+		});
+	}
+}

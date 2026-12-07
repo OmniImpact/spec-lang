@@ -82,18 +82,21 @@ Class of LintRule is AutoInitRule{
 			return;
 		});
 		local Map of String to String is fields: Map();
+		local Boolean is hasUninitializedField: false;
 		local Int is initCount: 0;
 		while([Int is fi: 0], { fi < classDef:members:length() }, {
 			local Member is fm: classDef:members:get(index: fi);
 			if({ fm:kind == MemberKind:FIELD && fm:name != 'namespace' && fm:name != 'using' && !fm:hasModifier(kw: Keyword:LOCAL) &&
 				!fm:hasModifier(kw: Keyword:HELD) }, {
 				fields:set(key: fm:name, value: '1');
+				if({ !fm:hasInit }, { hasUninitializedField: true; });
 			});
 			if({ fm:kind == MemberKind:METHOD && fm:name == 'init' }, {
 				initCount++;
 			});
 			fi++;
 		});
+		if({ hasUninitializedField }, { return; });
 
 		while([Int is mi: 0], { mi < classDef:members:length() }, {
 			local Member is m: classDef:members:get(index: mi);

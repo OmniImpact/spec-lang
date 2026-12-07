@@ -1,0 +1,589 @@
+#! Package base:compiler:parser
+#! Recursive-descent expression parser (precedence climbing, unary/postfix/primary,
+#! function blocks, array/map literals, and declaration lists).
+
+Class is ExprParser{
+	replace [String] is namespace: ['base', 'compiler', 'parser'];
+
+	merge [[String]] is using: [
+		['base', 'compiler', 'lexer', [Token, TokenKind, Keyword, Punctuation]],
+		['base', 'compiler', 'ast', [Type, Expression, CallData, Statement, Parameter, NamedArg]],
+		['base', 'compiler', [ErrorText, WellKnown]],
+		['base', 'compiler', 'parser', [Parser, PrecedenceLevel]],
+		['base', 'struct', Array]
+	];
+
+	Parser is parser: Parser(tokens: []);
+	local WellKnown is names: WellKnown();
+	local ErrorText is errText: ErrorText();
+
+	## Parses one full expression (entry at the loosest precedence).
+	##
+	## @return: The expression node.
+	Function of Expression is parseExpression(){
+		return parseLevel(level: PrecedenceLevel:LOGICAL_OR);
+	}
+
+	## Parses one binary precedence level via the parameterized fold loop.
+	##
+	## @param level: The level to fold.
+	## @return: The folded expression.
+	Function of Expression is parseLevel(PrecedenceLevel is level){
+		return match(on: level, when: [
+			PrecedenceLevel:MULTIPLICATIVE: { foldBinary(ops: Array(['*', '/', '%']), next: PrecedenceLevel:NONE) },
+			PrecedenceLevel:ADDITIVE: { foldBinary(ops: Array(['+', '-']), next: PrecedenceLevel:MULTIPLICATIVE) },
+			PrecedenceLevel:SHIFT: { foldBinary(ops: Array(['<<', '>>']), next: PrecedenceLevel:ADDITIVE) },
+			PrecedenceLevel:CONCAT: { foldBinary(ops: Array(['.']), next: PrecedenceLevel:SHIFT) },
+			PrecedenceLevel:RELATIONAL: { foldBinary(ops: Array(['<', '<=', '>', '>=']), next: PrecedenceLevel:CONCAT) },
+			PrecedenceLevel:EQUALITY: { foldBinary(ops: Array(['==', '!=', 'is']), next: PrecedenceLevel:RELATIONAL) },
+			PrecedenceLevel:BIT_AND: { foldBinary(ops: Array(['&']), next: PrecedenceLevel:EQUALITY) },
+			PrecedenceLevel:BIT_XOR: { foldBinary(ops: Array(['^']), next: PrecedenceLevel:BIT_AND) },
+			PrecedenceLevel:BIT_OR: { foldBinary(ops: Array(['|']), next: PrecedenceLevel:BIT_XOR) },
+			PrecedenceLevel:LOGICAL_AND: { foldBinary(ops: Array(['&&']), next: PrecedenceLevel:BIT_OR) },
+			PrecedenceLevel:LOGICAL_OR: { foldBinary(ops: Array(['||']), next: PrecedenceLevel:LOGICAL_AND) },
+			PrecedenceLevel:NONE: { parseUnary() }
+		]);
+	}
+
+	## Folds one level: parse the next-lower level for the left operand,
+	## then run [BinaryFoldLoop] over the operator set.
+	##
+	## @param ops: This level's operator lexemes.
+	## @param next: The next-lower level (NONE descends to unary).
+	## @return: The folded expression.
+	Function of Expression is foldBinary(Array of String is ops, PrecedenceLevel is next){
+		local Expression is left: Expression:Unknown;
+		if({ next == PrecedenceLevel:NONE }, {
+			left: parseUnary();
+		}, {
+			left: parseLevel(level: next);
+		});
+		while({ ops:indexOf(search: parser:peek():getValue(), default: -1) >= 0 }, {
+			local Token is opTok: parser:advance();
+			local String is op: opTok:getValue();
+			if({ op == Keyword:IS:value() }, {
+				op: '==';
+			});
+			local Expression is right: Expression:Unknown;
+			if({ next == PrecedenceLevel:NONE }, {
+				right: parseUnary();
+			}, {
+				right: parseLevel(level: next);
+			});
+			# Real-syntax binaries carry the operator token's line —
+			# lint rules key source lines off it. The template-string
+			# desugar's synthetic concat chains stay line-0 (exempt).
+			local Expression is bin: Expression:Binary(op: op, left: left, right: right);
+			bin:setLine(line: opTok:getLine());
+			left: bin;
+		});
+		return left;
+	}
+
+	## Parses unary operators (~, -, !) or descends to casts.
+	##
+	## @return: The expression node.
+	Function of Expression is parseUnary(){
+		local String is op: match(when: [
+			{ parser:checkSymbol(value: '++') }: { '++' },
+			{ parser:checkSymbol(value: '--') }: { '--' },
+			{ parser:checkSymbol(value: '~') }: { '~' },
+			{ parser:checkSymbol(value: '-') }: { '-' },
+			{ parser:checkSymbol(value: '!') }: { '!' },
+			else: { '' }
+		]);
+		if({ op == '' }, {
+			return parseAs();
+		});
+		parser:advance();
+		local Expression is expr: parseUnary();
+		return Expression:Unary(op: op, operand: expr);
+	}
+
+	## Parses the instance-import form `as ClassName(args)` — a using-entry
+	## terminator (§2.1). Arguments must be direct literal
+	## values (E1); parentheses are required so the form can
+	## never be confused with the postfix cast.
+	##
+	## @return: The USING_AS expression node.
+	Function of Expression is parseUsingAs(){
+		parser:advance();
+		local Token is clsTok: parser:peek();
+		if({ clsTok:getTokenKind() != TokenKind:IDENTIFIER }, {
+			parser:addError(tok: clsTok, message: errText:errUsingAsRequiresClass());
+			return Expression:Unknown;
+		});
+		parser:advance();
+		local String is clsName: clsTok:getValue();
+		local [NamedArg] is args: [];
+		if({ parser:checkPunct(p: Punctuation:GROUP_OPEN) }, {
+			parser:advance();
+			if({ !parser:checkPunct(p: Punctuation:GROUP_CLOSE) }, {
+				args: parser:parseArgs();
+				local Int is ai: 0;
+				while({ ai < args:length() }, {
+					local NamedArg is arg: args:get(index: ai);
+					local Boolean is isLiteral: match(on: arg:value, when: [
+						Expression:StringLit: local Function of Boolean(String is value){ return true; },
+						Expression:NumberLit: local Function of Boolean(Int is value, String is text){ return true; },
+						Expression:FloatLit: local Function of Boolean(String is text){ return true; },
+						Expression:BoolLit: local Function of Boolean(Boolean is value){ return true; },
+						else: { false }
+					]);
+					if({ !isLiteral }, {
+						parser:addError(tok: clsTok, message: errText:errInstanceImportLiteralArgs());
+					});
+					ai++;
+				});
+			});
+			parser:matchPunct(p: Punctuation:GROUP_CLOSE);
+		}, {
+			parser:addError(tok: clsTok, message: errText:errInstanceImportParens(target: clsName));
+		});
+		local String is alias: '';
+		if({ parser:checkKeyword(kw: Keyword:IS) }, {
+			parser:advance();
+			local Token is aliasTok: parser:peek();
+			if({ aliasTok:getTokenKind() != TokenKind:IDENTIFIER }, {
+				parser:addError(tok: aliasTok, message: 'Instance-import alias after \'is\' must be an identifier.');
+				return Expression:Unknown;
+			});
+			parser:advance();
+			alias: aliasTok:getValue();
+		});
+		local Expression is node: Expression:UsingAs(className: clsName, args: args);
+		node:usingAsAlias: alias;
+		return node;
+	}
+
+	## Parses a type cast: `value as Target` or `value as Target(width)`.
+	## Binding is tighter than every binary operator; chaining
+	## (`x as A as B`) is rejected.
+	##
+	## @return: The expression node.
+	Function of Expression is parseAs(){
+		local Expression is left: parsePostfix();
+		if({ parser:checkKeyword(kw: Keyword:AS) }, {
+			parser:advance();
+			local Token is targetTok: parser:advance();
+			local [Expression] is args: [];
+			if({ parser:checkPunct(p: Punctuation:GROUP_OPEN) }, {
+				parser:advance();
+				if({ !parser:checkPunct(p: Punctuation:GROUP_CLOSE) }, {
+					args:push(item: parseExpression());
+				});
+				parser:matchPunct(p: Punctuation:GROUP_CLOSE);
+			});
+			if({ parser:checkKeyword(kw: Keyword:AS) }, {
+				parser:addError(tok: parser:peek(), message: errText:errChainedAsUnsupported());
+			});
+			return Expression:Cast(inner: left, target: targetTok:getValue(), args: args);
+		});
+		return left;
+	}
+
+	## Returns whether the next token starts a postfix operator or access.
+	Function of Boolean is atPostfix(){
+		if({ parser:checkPunct(p: Punctuation:GROUP_OPEN) || parser:checkPunct(p: Punctuation:BRACKET_OPEN)
+			|| parser:checkSymbol(value: '++') || parser:checkSymbol(value: '--') }, {
+			return true;
+		});
+		if({ parser:checkPunct(p: Punctuation:ACCESSOR) }, {
+			# Whitespace before ':' means assignment context, not a path.
+			if({ parser:hasWhitespaceAfter(offset: 0) }, {
+				return false;
+			});
+			local Token is nextTok: parser:peekAhead(offset: 1);
+			return nextTok:getTokenKind() == TokenKind:IDENTIFIER || nextTok:getTokenKind() == TokenKind:KEYWORD || nextTok:getValue() == names:wildcard();
+		});
+		return false;
+	}
+
+	## Parses postfix trailers (calls, indexes, colon-paths) after a
+	## primary expression.
+	##
+	## @return: The expression node.
+	Function of Expression is parsePostfix(){
+		local Expression is currentExpr: parsePrimary();
+		while({ atPostfix() }, {
+			match(when: [
+				{ parser:checkPunct(p: Punctuation:GROUP_OPEN) }: {
+					parser:advance();
+					local [NamedArg] is args: parser:parseArgs();
+					parser:matchPunct(p: Punctuation:GROUP_CLOSE);
+
+					local CallData is cd: match(on: currentExpr, when: [
+						Expression:Ident: local Function of CallData(String is name){
+							if({ name == 'Loops' }, {
+								return CallData(target: currentExpr, name: 'loop', args: args);
+							});
+							local CallData is bareCd: CallData(target: Expression:Ident(name: names:selfIdent()), name: name, args: args);
+							bareCd:isBareCall: true;
+							return bareCd;
+						},
+						else: {
+							CallData(target: currentExpr, name: '', args: args)
+						}
+					]);
+					currentExpr: Expression:Call(call: cd);
+				},
+				{ parser:checkPunct(p: Punctuation:BRACKET_OPEN) }: {
+					parser:advance();
+					local Expression is idxExpr: parseExpression();
+					parser:matchPunct(p: Punctuation:BRACKET_CLOSE);
+
+					currentExpr: Expression:Index(target: currentExpr, index: idxExpr);
+				},
+				{ parser:checkSymbol(value: '++') }: {
+					parser:advance();
+					currentExpr: Expression:Unary(op: 'post++', operand: currentExpr);
+				},
+				{ parser:checkSymbol(value: '--') }: {
+					parser:advance();
+					currentExpr: Expression:Unary(op: 'post--', operand: currentExpr);
+				},
+				{ parser:checkPunct(p: Punctuation:ACCESSOR) }: {
+					parser:advance();
+					local Token is mTok: parser:advance();
+					local String is method: mTok:getValue();
+
+					if({ parser:checkPunct(p: Punctuation:GROUP_OPEN) }, {
+						parser:advance();
+						local [NamedArg] is args: parser:parseArgs();
+						parser:matchPunct(p: Punctuation:GROUP_CLOSE);
+
+						currentExpr: Expression:Call(call: CallData(target: currentExpr, name: method, args: args));
+					}, {
+						local Boolean is isPathOrIdent: match(on: currentExpr, when: [
+							Expression:Path: local Function of Boolean([String] is segments){ return true; },
+							Expression:Ident: local Function of Boolean(String is name){ return true; },
+							else: { false }
+						]);
+						if({ !isPathOrIdent }, {
+							currentExpr: Expression:FieldAccess(target: currentExpr, fieldName: method);
+						}, {
+							local [String] is segs: [];
+							match(on: currentExpr, when: [
+								Expression:Path: local Function([String] is segments){
+									each(list: segments, action: local Function(String is s){
+										segs:push(item: s);
+									});
+								},
+								Expression:Ident: local Function(String is name){
+									segs:push(item: name);
+								},
+								else: {}
+							]);
+							segs:push(item: method);
+							currentExpr: Expression:Path(segments: segs);
+						});
+					});
+				},
+				else: {}
+			]);
+		});
+		return currentExpr;
+	}
+
+	## Parses a primary expression: literals, identifiers, parenthesized
+	## expressions, array/map literals, `when`, inline `if`, and anonymous
+	## functions. Template strings desugar here.
+	##
+	## @return: The expression node.
+	Function of Expression is parsePrimary(){
+		# Anonymous function: `Function of T is (params) { ... }` or its
+		# `local`-prefixed form.
+		local Boolean is isAnonFn: false;
+		if({ parser:checkKeyword(kw: Keyword:LOCAL) && parser:peekAhead(offset: 1):getValue() == names:fnName() }, {
+			isAnonFn: true;
+		});
+		if({ parser:peek():getValue() == names:fnName()
+			&& (parser:peekAhead(offset: 1):getValue() == Punctuation:GROUP_OPEN:value()
+				|| parser:peekAhead(offset: 1):getValue() == Keyword:OF:value()) }, {
+			isAnonFn: true;
+		});
+
+		if({ isAnonFn }, {
+			if({ parser:checkKeyword(kw: Keyword:LOCAL) }, {
+				parser:advance();
+			});
+			parser:advance();
+			local Type is returnType: Type(name: names:voidName());
+			if({ parser:checkKeyword(kw: Keyword:OF) }, {
+				parser:advance();
+				returnType: parser:parseType();
+			});
+			parser:matchPunct(p: Punctuation:GROUP_OPEN);
+			local [Parameter] is params: parser:parseParams();
+			parser:matchPunct(p: Punctuation:GROUP_CLOSE);
+			local [Statement] is body: parser:parseMethodBody(params: params);
+
+			return Expression:AnonFn(returnType: returnType, params: params, body: body);
+		});
+
+
+		local Token is tok: parser:peek();
+
+		return match(on: tok:getTokenKind(), when: [
+			TokenKind:STRING: {
+				parser:advance();
+				Expression:StringLit(value: tok:getValue()) as Expression
+			},
+			TokenKind:RAWSTRING: {
+				parser:advance();
+				Expression:StringLit(value: tok:getValue()) as Expression
+			},
+			TokenKind:TEMPLATESTRING: {
+				parser:advance();
+				parser:expandFancyString(raw: tok:getValue(), originTok: tok, depth: parser:getTemplateDepth())
+			},
+			TokenKind:INT: {
+				parser:advance();
+				Expression:NumberLit(value: 0, text: tok:getValue()) as Expression
+			},
+			TokenKind:FLOAT: {
+				parser:advance();
+				Expression:FloatLit(text: tok:getValue()) as Expression
+			},
+			TokenKind:BOOL: {
+				parser:advance();
+				Expression:BoolLit(value: tok:getValue() == names:boolTrue()) as Expression
+			},
+			TokenKind:IDENTIFIER: {
+				parser:advance();
+				Expression:Ident(name: tok:getValue()) as Expression
+			},
+			TokenKind:KEYWORD: {
+				# Expression-initial `as` is the instance-import form
+				# `as ClassName()` (§2.1); `as` never begins any
+				# other expression (casts are postfix, scoped regions are
+				# statement-initial).
+				if({ parser:checkKeyword(kw: Keyword:AS) }, {
+					return parseUsingAs();
+				});
+				parser:addError(tok: tok, message: errText:errUnexpectedTokenInExpression(token: tok:getValue()));
+				parser:advance();
+				Expression:Unknown
+			},
+			else: {
+				if({ parser:checkPunct(p: Punctuation:GROUP_OPEN) }, {
+					parser:advance();
+					local Expression is inner: parseExpression();
+					parser:matchPunct(p: Punctuation:GROUP_CLOSE);
+					return inner;
+				});
+
+				if({ parser:checkPunct(p: Punctuation:BRACKET_OPEN) }, {
+					return parseArrayOrMap();
+				});
+
+				if({ parser:checkPunct(p: Punctuation:BLOCK_OPEN) }, {
+					return parseFunctionBlock();
+				});
+
+				if({ parser:checkPunct(p: Punctuation:ACCESSOR) }, {
+					local Token is nextTok: parser:peekAhead(offset: 1);
+					local Boolean is isMemberStart: !parser:hasWhitespaceAfter(offset: 0)
+						&& (nextTok:getTokenKind() == TokenKind:IDENTIFIER
+							|| nextTok:getTokenKind() == TokenKind:KEYWORD
+							|| nextTok:getValue() == names:wildcard());
+					if({ !isMemberStart }, {
+						parser:advance();
+					});
+					return Expression:Ident(name: names:selfIdent());
+				});
+
+				parser:addError(tok: tok, message: errText:errUnexpectedTokenInExpression(token: tok:getValue()));
+				parser:advance();
+				Expression:Unknown
+			}
+		]);
+	}
+
+	## True when the current bracketed sequence begins a typed declaration
+	## list `[Type is name: init, ...]` rather than a value array.
+	## The scan is depth-aware: tokens inside balanced `(`/`[`/`{` groups
+	## are skipped, so the `is` of a nested closure body
+	## (`[key: { local X is v: ...; v }]`) never misfires the detector —
+	## only a depth-0 `is` (the decl-list form) or a depth-0 terminator
+	## (`]`, `,`, `;`) decides.
+	##
+	## @return: true when declaration list.
+	Function of Boolean is isDeclListStart(){
+		local Token is firstTok: parser:peekAhead(offset: 1);
+		if({ firstTok:getTokenKind() == TokenKind:KEYWORD && firstTok:getValue() == Keyword:AS:value() }, {
+			return false;
+		});
+		local Int is offset: 1;
+		local Int is depth: 0;
+		local Boolean is running: true;
+		local Boolean is foundIs: false;
+		while({ running }, {
+			local Token is t: parser:peekAhead(offset: offset);
+			local TokenKind is tk: t:getTokenKind();
+			local String is v: t:getValue();
+			if({ tk == TokenKind:EOF }, {
+				running: false;
+			}, {
+				if({ tk != TokenKind:STRING }, {
+					if({ depth == 0 && (v == ']' || v == ',' || v == ';') }, {
+						running: false;
+					}, {
+						if({ v == '(' || v == '[' || v == '{' }, {
+							depth: depth + 1;
+						}, {
+							if({ v == ')' || v == ']' || v == '}' }, {
+								depth: depth - 1;
+							}, {
+								if({ depth == 0 && tk == TokenKind:KEYWORD && v == Keyword:IS:value() }, {
+									foundIs: true;
+									running: false;
+								});
+							});
+						});
+					});
+				});
+				if({ running }, {
+					offset: offset + 1;
+				});
+			});
+		});
+		return foundIs;
+	}
+
+	## Parses a scoped variable declaration list `[Type is name: init, ...]`.
+	##
+	## @return: ARRAY expression carrying parsed parameters in anonParams.
+	Function of Expression is parseDeclList(){
+		parser:matchPunct(p: Punctuation:BRACKET_OPEN);
+		local [Parameter] is params: [];
+		local Boolean is keepGoing: true;
+		while({ keepGoing && !parser:checkPunct(p: Punctuation:BRACKET_CLOSE) && !parser:check(kind: TokenKind:EOF, value: '') }, {
+			local Type is pType: parser:parseType();
+			parser:matchKeyword(kw: Keyword:IS);
+			local Token is nameTok: parser:advance();
+			local Parameter is p: Parameter(name: nameTok:getValue(), paramType: pType);
+			if({ parser:checkPunct(p: Punctuation:ASSIGN) }, {
+				parser:advance();
+				p:setDefault(expr: parseExpression());
+			});
+			params:push(item: p);
+			if({ parser:checkPunct(p: Punctuation:SEPARATOR) }, {
+				parser:advance();
+			}, {
+				keepGoing: false;
+			});
+		});
+		parser:matchPunct(p: Punctuation:BRACKET_CLOSE);
+		local [Statement] is emptyBody: [];
+		return Expression:AnonFn(returnType: Type(name: ''), params: params, body: emptyBody);
+	}
+
+	## Parses a function block shorthand `{ ... }` as an anonymous function.
+	## Statements built here carry their source line: the shorthand bodies
+	## are where user code actually lives (loop/branch arms), and both the
+	## checker's diagnostics and the debug emission's #line directives
+	## read Statement:line.
+	##
+	## @return: The ANON_FN expression.
+	Function of Expression is parseFunctionBlock(){
+		parser:matchPunct(p: Punctuation:BLOCK_OPEN);
+		local [Statement] is body: [];
+		local [Parameter] is params: [];
+		local Type is returnType: Type(name: names:voidName());
+
+		while({ !parser:checkPunct(p: Punctuation:BLOCK_CLOSE) && !parser:check(kind: TokenKind:EOF, value: '') }, {
+			local Int is stmtLine: parser:peek():getLine();
+			if({ !parser:checkKeyword(kw: Keyword:RETURN) && !parser:checkKeyword(kw: Keyword:LOCAL) && !parser:checkKeyword(kw: Keyword:AS) }, {
+				local Expression is expr: parseExpression();
+				if({ parser:checkPunct(p: Punctuation:ASSIGN) }, {
+					parser:advance();
+					local Expression is val: parseExpression();
+					parser:matchPunct(p: Punctuation:TERMINATOR);
+					local Statement is s: Statement:Assign(assignTarget: expr, assignValue: val);
+					s:setLine(line: stmtLine);
+					body:push(item: s);
+				}, {
+					if({ parser:checkPunct(p: Punctuation:BLOCK_CLOSE) }, {
+						local Statement is retS: Statement:Return(returnExpr: expr, hasReturnExpr: true);
+						retS:setLine(line: stmtLine);
+						body:push(item: retS);
+					}, {
+						parser:matchPunct(p: Punctuation:TERMINATOR);
+						local Statement is exprS: Statement:Expr(exprStmt: expr);
+						exprS:setLine(line: stmtLine);
+						body:push(item: exprS);
+					});
+				});
+			}, {
+				body:push(item: parser:parseStatement());
+			});
+		});
+		parser:matchPunct(p: Punctuation:BLOCK_CLOSE);
+
+		return Expression:AnonFn(returnType: returnType, params: params, body: body);
+	}
+
+	## Parses a bracketed `[...]` literal: array, map, or their empty
+	## forms (distinguished by `:]` for an empty map).
+	##
+	## @return: The ARRAY or MAP node.
+	Function of Expression is parseArrayOrMap(){
+		if({ isDeclListStart() }, {
+			return parseDeclList();
+		});
+		parser:advance();
+		if({ parser:checkPunct(p: Punctuation:BRACKET_CLOSE) }, {
+			parser:advance();
+			local [Expression] is emptyItems: [];
+			return Expression:ArrayLit(items: emptyItems);
+		});
+		if({ parser:checkPunct(p: Punctuation:PAIR) && parser:peekAhead(offset: 1):getValue() == Punctuation:BRACKET_CLOSE:value() }, {
+			parser:advance();
+			parser:matchPunct(p: Punctuation:BRACKET_CLOSE);
+			local [Expression] is emptyKeys: [];
+			local [Expression] is emptyVals: [];
+			return Expression:MapLit(keys: emptyKeys, values: emptyVals);
+		});
+		local Expression is firstItem: parseExpression();
+		if({ parser:checkPunct(p: Punctuation:PAIR) }, {
+			parser:advance();
+			local Expression is firstVal: parseExpression();
+			local [Expression] is mKeys: [firstItem];
+			local [Expression] is mVals: [firstVal];
+			if({ parser:checkPunct(p: Punctuation:SEPARATOR) }, {
+				parser:advance();
+				local Boolean is keepGoing: true;
+				while({ keepGoing && !parser:checkPunct(p: Punctuation:BRACKET_CLOSE) && !parser:check(kind: TokenKind:EOF, value: '') }, {
+					local Expression is k: parseExpression();
+					parser:matchPunct(p: Punctuation:PAIR);
+					local Expression is v: parseExpression();
+					mKeys:push(item: k);
+					mVals:push(item: v);
+					if({ parser:checkPunct(p: Punctuation:SEPARATOR) }, {
+						parser:advance();
+					}, {
+						keepGoing: false;
+					});
+				});
+			});
+			parser:matchPunct(p: Punctuation:BRACKET_CLOSE);
+			return Expression:MapLit(keys: mKeys, values: mVals);
+		});
+		local [Expression] is items: [firstItem];
+		if({ parser:checkPunct(p: Punctuation:SEPARATOR) }, {
+			parser:advance();
+			local Boolean is keepGoing: true;
+			while({ keepGoing && !parser:checkPunct(p: Punctuation:BRACKET_CLOSE) && !parser:check(kind: TokenKind:EOF, value: '') }, {
+				items:push(item: parseExpression());
+				if({ parser:checkPunct(p: Punctuation:SEPARATOR) }, {
+					parser:advance();
+				}, {
+					keepGoing: false;
+				});
+			});
+		});
+		parser:matchPunct(p: Punctuation:BRACKET_CLOSE);
+		return Expression:ArrayLit(items: items);
+	}
+}

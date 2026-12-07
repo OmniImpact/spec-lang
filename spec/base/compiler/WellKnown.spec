@@ -42,7 +42,7 @@ Class is WellKnown{
 	## [voidName]: one canonical void spelling across the AST (the
 	## lowercase split was historical legacy; normalized).
 	Function of String is voidMemberType(){
-		return :voidName();
+		return voidName();
 	}
 
 	## The rejected legacy class-declaration spelling, recognized only to

@@ -14,6 +14,5 @@ Class is Loops{
 	##
 	## @param evaluate: The predicate closure returning `true` to continue.
 	## @param iterate: The body closure run on each step.
-	Function is while(Function of Boolean is evaluate, Function is iterate){
-	}
+	Function is while(Function of Boolean is evaluate, Function is iterate);
 }

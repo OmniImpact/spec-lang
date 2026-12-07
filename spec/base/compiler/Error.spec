@@ -28,10 +28,10 @@ Class is Error{
 	##
 	## @param message: Full diagnostic text.
 	## @param location: Structured source location span.
-	replace Function is init(String is message, SourceLocation is location: SourceLocation:init(file: '', line: 0, col: 0, length: 0)){
+	replace Function is init(String is message, SourceLocation is location: SourceLocation(file: '', line: 0, col: 0, length: 0)){
 		:message: message;
 		:location: location;
-		:trace: Array();
+		trace: Array();
 	}
 
 	## Appends a provenance frame carrying source coordinates.
@@ -41,45 +41,46 @@ Class is Error{
 	## @param line: One-based line of the observation.
 	## @param col: One-based column of the observation.
 	Function is addTraceAt(String is className, String is methodName, Int is line, Int is col){
-		:trace:add(item: StackFrame:init(location: SourceLocation:init(file: :location:getFile(), line: line, col: col), className: className, methodName: methodName));
+		local SourceLocation is loc: SourceLocation(file: location:getFile(), line: line, col: col);
+		trace:add(item: StackFrame(location: loc, className: className, methodName: methodName));
 	}
 
 	## Returns the diagnostic message.
 	##
 	## @return: Message string.
 	Function of String is getMessage(){
-		return :message;
+		return message;
 	}
 
 	## Returns the structured source location.
 	##
 	## @return: [SourceLocation] span.
 	Function of SourceLocation is getLocation(){
-		return :location;
+		return location;
 	}
 
 	## Sets or updates the structured source location.
 	##
 	## @param loc: The updated source location.
 	Function is setLocation(SourceLocation is loc){
-		:location: loc;
+		location: loc;
 	}
 
 	## Returns the propagation trace.
 	##
 	## @return: [StackFrame] entries, innermost first.
 	Function of Array of StackFrame is getTrace(){
-		return :trace;
+		return trace;
 	}
 
 	## Renders message then trace lines, innermost first.
 	##
 	## @return: Multi-line diagnostic text.
 	replace Function of String is toString(){
-		local String is out: :message;
-		:trace:each(action: local Function(StackFrame is f){
-			out: out . String:newline() . "  at " . f:toString();
+		local Array of String is parts: Array([message]);
+		trace:each(action: local Function(StackFrame is f){
+			parts:add(item: "  at {{f:toString()}}");
 		});
-		return out;
+		return parts:join(separator: String:newline());
 	}
 }

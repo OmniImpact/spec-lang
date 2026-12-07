@@ -10,12 +10,7 @@ Enum is Expression {
 	replace [String] is namespace: ['base', 'compiler', 'ast'];
 
 	replace [[String]] is using: [
-		['base', 'compiler', 'ast', Type],
-		['base', 'compiler', 'ast', SemType],
-		['base', 'compiler', 'ast', NamedArg],
-		['base', 'compiler', 'ast', Statement],
-		['base', 'compiler', 'ast', Parameter],
-		['base', 'compiler', 'ast', CallData],
+		['base', 'compiler', 'ast', [Type, SemType, NamedArg, Statement, Parameter, CallData]],
 		['base', 'sys', as Conditional()]
 	];
 
@@ -56,12 +51,12 @@ Enum is Expression {
 
 	## Sets the semantic [SemType] sum-type resolved by the checker.
 	Function is setSemType(SemType is st){
-		:semType: st;
+		semType: st;
 	}
 
 	## Returns the semantic [SemType] resolved by the checker ([SemType:Empty] if unset).
 	Function of SemType is getSemType(){
-		return :semType;
+		return semType;
 	}
 
 	## Returns the value expression of the call argument at [index].

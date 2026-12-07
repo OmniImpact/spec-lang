@@ -7,11 +7,8 @@
 Class is SpecOptimizer{
 	replace [String] is namespace: ['base', 'compiler', 'opt'];
 
-	replace [[String]] is using: [
-		['base', 'compiler', 'ir', IrModule],
-		['base', 'compiler', 'ir', IrFunction],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
+	merge [[String]] is using: [
+		['base', 'compiler', 'ir', [IrModule, IrFunction]]
 	];
 
 	replace Function is init(){
@@ -35,7 +32,7 @@ Class is SpecOptimizer{
 		while({ i < mod:functions:length() }, {
 			local IrFunction is fn: mod:functions:get(index: i);
 			if({ !fn:isExternal }, {
-				:runOnFunction(fn: fn);
+				runOnFunction(fn: fn);
 			});
 			i++;
 		});

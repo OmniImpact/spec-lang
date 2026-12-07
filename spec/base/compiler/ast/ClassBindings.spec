@@ -12,15 +12,10 @@
 Class is ClassBindings{
 	replace [String] is namespace: ['base', 'compiler', 'ast'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'compiler', 'ast', ClassInfo],
-		['base', 'compiler', 'ast', Member],
-		['base', 'compiler', 'ast', MemberKind],
-		['base', 'compiler', 'ast', Expression],
+	merge [[String]] is using: [
+		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Expression]],
 		['base', 'compiler', 'lexer', Keyword],
-		['base', 'iterator'],
-		['base', 'sys', as Loops()]
+		['base', 'iterator']
 	];
 
 	## True when [c]'s namespace ends with the segment `sysinternal` — the

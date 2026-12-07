@@ -7,10 +7,6 @@
 Class is TemplateEscapes{
 	replace [String] is namespace: ['base', 'compiler', 'parser'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()]
-	];
-
 	## Expands one escaped character.
 	##
 	## @param escaped: The character after the backslash.

@@ -12,18 +12,8 @@
 Class is EnumDesugar{
 	replace [String] is namespace: ['base', 'compiler', 'parser'];
 
-	replace [[String]] is using: [
-		['base', 'compiler', 'ast', ClassInfo],
-		['base', 'compiler', 'ast', Member],
-		['base', 'compiler', 'ast', MemberKind],
-		['base', 'compiler', 'ast', Type],
-		['base', 'compiler', 'ast', Parameter],
-		['base', 'compiler', 'ast', Expression],
-		['base', 'compiler', 'ast', CallData],
-		['base', 'compiler', 'ast', Statement],
-		['base', 'compiler', 'ast', NamedArg],
-		['base', 'compiler', 'lexer', Keyword],
-		['base', 'sys', as Conditional()]
+	merge [[String]] is using: [
+		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Type, Parameter, Expression, CallData, Statement, NamedArg]]
 	];
 
 	## Rewrites a parsed enum into its class-model form, in place.
@@ -56,19 +46,19 @@ Class is EnumDesugar{
 		local Boolean is isTagged: false;
 		while([Int is mi: 0], { !isTagged && mi < c:members:length() }, {
 			local Member is m: c:members:get(index: mi);
-			local Boolean is isVariant: :hasStaticMod(m: m);
+			local Boolean is isVariant: hasStaticMod(m: m);
 			if({ isVariant && m:params:length() > 0 }, {
 				isTagged: true;
 			});
-			if({ !isVariant && !(m:hasInit && :isArrayExpr(expr: m:initExpr) && m:params:length() == 0) }, {
+			if({ !isVariant && !(m:hasInit && isArrayExpr(expr: m:initExpr) && m:params:length() == 0) }, {
 				isTagged: true;
 			});
 			mi++;
 		});
 		if({ isTagged }, {
-			return :desugarTagged(c: c);
+			return desugarTagged(c: c);
 		});
-		return :desugarValue(c: c, backingType: backingType);
+		return desugarValue(c: c, backingType: backingType);
 	}
 
 	## The tagged desugaring: the base carries the tag machinery, each
@@ -83,10 +73,10 @@ Class is EnumDesugar{
 		local [Member] is common: [];
 		times(count: c:members:length(), worker: local Function(Int is mi){
 			local Member is m: c:members:get(index: mi);
-			if({ m:hasInit && :isArrayExpr(expr: m:initExpr) && m:params:length() == 0 }, {
+			if({ m:hasInit && isArrayExpr(expr: m:initExpr) && m:params:length() == 0 }, {
 				out:push(item: m);
 			}, {
-				if({ :hasStaticMod(m: m) }, {
+				if({ hasStaticMod(m: m) }, {
 					variants:push(item: m);
 				}, {
 					common:push(item: m);
@@ -108,7 +98,7 @@ Class is EnumDesugar{
 		nameFn:memberType: Type(name: 'String');
 		nameFn:name: 'name';
 		local [Statement] is nameBody: [];
-		nameBody:push(item: :tailReturn(expr: :selfPath(member: '_variant_name')));
+		nameBody:push(item: tailReturn(expr: selfPath(member: '_variant_name')));
 		nameFn:body: nameBody;
 		out:push(item: nameFn);
 		local Member is ordFn: Member(kind: MemberKind:METHOD);
@@ -116,7 +106,7 @@ Class is EnumDesugar{
 		ordFn:memberType: Type(name: 'Int');
 		ordFn:name: 'ordinal';
 		local [Statement] is ordBody: [];
-		ordBody:push(item: :tailReturn(expr: :selfPath(member: '_tag')));
+		ordBody:push(item: tailReturn(expr: selfPath(member: '_tag')));
 		ordFn:body: ordBody;
 		out:push(item: ordFn);
 
@@ -151,13 +141,13 @@ Class is EnumDesugar{
 			local [Statement] is initBody: [];
 			times(count: m:params:length(), worker: local Function(Int is pi){
 				local Parameter is p: m:params:get(index: pi);
-				local Statement is a: Statement:Assign(assignTarget: :selfPath(member: p:name), assignValue: :ident(name: p:name));
+				local Statement is a: Statement:Assign(assignTarget: selfPath(member: p:name), assignValue: ident(name: p:name));
 				initBody:push(item: a);
 			});
 			local Expression is tagNum: Expression:NumberLit(value: idx, text: '' . idx);
-			local Statement is tagAssign: Statement:Assign(assignTarget: :selfPath(member: '_tag'), assignValue: tagNum);
+			local Statement is tagAssign: Statement:Assign(assignTarget: selfPath(member: '_tag'), assignValue: tagNum);
 			initBody:push(item: tagAssign);
-			local Statement is vnameAssign: Statement:Assign(assignTarget: :selfPath(member: '_variant_name'), assignValue: :strLit(text: m:name));
+			local Statement is vnameAssign: Statement:Assign(assignTarget: selfPath(member: '_variant_name'), assignValue: strLit(text: m:name));
 			initBody:push(item: vnameAssign);
 			subInit:body: initBody;
 			subMembers:push(item: subInit);
@@ -187,10 +177,10 @@ Class is EnumDesugar{
 		# variants collect for the held rewrite; common members preserved.
 		times(count: c:members:length(), worker: local Function(Int is mi){
 			local Member is m: c:members:get(index: mi);
-			if({ m:hasInit && :isArrayExpr(expr: m:initExpr) && m:params:length() == 0 }, {
+			if({ m:hasInit && isArrayExpr(expr: m:initExpr) && m:params:length() == 0 }, {
 				out:push(item: m);
 			}, {
-				if({ :hasStaticMod(m: m) }, {
+				if({ hasStaticMod(m: m) }, {
 					variants:push(item: m);
 				}, {
 					common:push(item: m);
@@ -208,8 +198,8 @@ Class is EnumDesugar{
 		using:memberType: usingType;
 		using:name: 'using';
 		local [Expression] is entryItems: [];
-		entryItems:push(item: :strLit(text: 'base'));
-		entryItems:push(item: :strLit(text: 'sys'));
+		entryItems:push(item: strLit(text: 'base'));
+		entryItems:push(item: strLit(text: 'sys'));
 		local [NamedArg] is emptyAsArgs: [];
 		local Expression is asFn: Expression:UsingAs(className: 'Conditional', args: emptyAsArgs);
 		entryItems:push(item: asFn);
@@ -235,7 +225,7 @@ Class is EnumDesugar{
 		ctorParams:push(item: cp);
 		ctor:params: ctorParams;
 		local [Statement] is ctorBody: [];
-		local Statement is assign: Statement:Assign(assignTarget: :selfPath(member: '_backing'), assignValue: :ident(name: 'v'));
+		local Statement is assign: Statement:Assign(assignTarget: selfPath(member: '_backing'), assignValue: ident(name: 'v'));
 		ctorBody:push(item: assign);
 		ctor:body: ctorBody;
 		out:push(item: ctor);
@@ -248,7 +238,7 @@ Class is EnumDesugar{
 			hv:modifiers: ['held'];
 			hv:memberType: Type(name: name);
 			hv:name: m:name;
-			hv:initExpr: :ctorCall(enumName: name, tagExpr: m:initExpr);
+			hv:initExpr: ctorCall(enumName: name, tagExpr: m:initExpr);
 			hv:hasInit: true;
 			hv:line: m:line;
 			out:push(item: hv);
@@ -259,19 +249,19 @@ Class is EnumDesugar{
 		# identity scan reflectively over the held metadata (the variants
 		# are the held fields in declaration order), and every desugared
 		# enum inherits it.
-		out:push(item: :synthValue(backingType: backingType));
-		out:push(item: :synthOf(name: name, backingType: backingType, variants: variants));
-		out:push(item: :synthValues(name: name, variants: variants));
+		out:push(item: synthValue(backingType: backingType));
+		out:push(item: synthOf(name: name, backingType: backingType, variants: variants));
+		out:push(item: synthValues(name: name, variants: variants));
 		# The sugar's render contract: variants render their NAME (the
 		# legacy emission's behavior), not the default TypeName@hash.
 		local [Statement] is tsBody: [];
 		times(count: variants:length(), worker: local Function(Int is vi){
 			local Member is v: variants:get(index: vi);
-			local Expression is cond: :eq(left: :ident(name: ':'), right: :variantRef(enumName: name, variant: v:name));
-			tsBody:push(item: :guardIf(cond: cond, val: :strLit(text: v:name)));
+			local Expression is cond: eq(left: ident(name: ':'), right: variantRef(enumName: name, variant: v:name));
+			tsBody:push(item: guardIf(cond: cond, val: strLit(text: v:name)));
 		});
-		tsBody:push(item: :tailReturn(expr: :strLit(text: name)));
-		out:push(item: :synthToString(body: tsBody));
+		tsBody:push(item: tailReturn(expr: strLit(text: name)));
+		out:push(item: synthToString(body: tsBody));
 
 		times(count: common:length(), worker: local Function(Int is ci){
 			out:push(item: common:get(index: ci));
@@ -285,7 +275,7 @@ Class is EnumDesugar{
 	Function of Expression is ctorCall(String is enumName, Expression is tagExpr){
 		local [NamedArg] is args: [];
 		args:push(item: NamedArg(name: '', value: tagExpr));
-		return Expression:Call(call: CallData(target: :ident(name: enumName), name: 'init', args: args));
+		return Expression:Call(call: CallData(target: ident(name: enumName), name: 'init', args: args));
 	}
 
 	Function of Expression is ident(String is name){
@@ -319,22 +309,22 @@ Class is EnumDesugar{
 	Function of Statement is guardIf(Expression is cond, Expression is val){
 		local [NamedArg] is args: [];
 		local [Parameter] is emptyParams: [];
-		local Expression is checkFn: Expression:AnonFn(returnType: Type(name: ''), params: emptyParams, body: :returnBody(expr: cond));
+		local Expression is checkFn: Expression:AnonFn(returnType: Type(name: ''), params: emptyParams, body: returnBody(expr: cond));
 		args:push(item: NamedArg(name: 'check', value: checkFn));
-		local Expression is thenFn: Expression:AnonFn(returnType: Type(name: ''), params: emptyParams, body: :returnBody(expr: val));
+		local Expression is thenFn: Expression:AnonFn(returnType: Type(name: ''), params: emptyParams, body: returnBody(expr: val));
 		args:push(item: NamedArg(name: 'then', value: thenFn));
-		local Expression is call: Expression:Call(call: CallData(target: :ident(name: 'Conditional'), name: 'if', args: args));
+		local Expression is call: Expression:Call(call: CallData(target: ident(name: 'Conditional'), name: 'if', args: args));
 		local Statement is s: Statement:Expr(exprStmt: call);
 		return s;
 	}
 
 	## value(): the backing tag rides the instance.
 	Function of Member is synthValue(String is backingType){
-		local Member is m: Member:init(kind: MemberKind:METHOD);
-		m:memberType: Type:init(name: backingType);
+		local Member is m: Member(kind: MemberKind:METHOD);
+		m:memberType: Type(name: backingType);
 		m:name: 'value';
 		local [Statement] is body: [];
-		body:push(item: :tailReturn(expr: :selfPath(member: '_backing')));
+		body:push(item: tailReturn(expr: selfPath(member: '_backing')));
 		m:body: body;
 		return m;
 	}
@@ -343,9 +333,9 @@ Class is EnumDesugar{
 	## no-match default (the sugar's historical empty-tag default).
 	## HELD: the class-name dispatch is receiver-free.
 	Function of Member is synthOf(String is name, String is backingType, [Member] is variants){
-		local Member is m: Member:init(kind: MemberKind:METHOD);
+		local Member is m: Member(kind: MemberKind:METHOD);
 		m:modifiers: ['held'];
-		m:memberType: Type:init(name: name);
+		m:memberType: Type(name: name);
 		m:name: 'of';
 		local [Parameter] is params: [];
 		# The parameter is 'value' — the sugar's call convention
@@ -359,10 +349,10 @@ Class is EnumDesugar{
 		local Member is first: variants:get(index: 0);
 		times(count: variants:length(), worker: local Function(Int is vi){
 			local Member is v: variants:get(index: vi);
-			local Expression is cond: :eq(left: :ident(name: 'value'), right: v:initExpr);
-			body:push(item: :guardIf(cond: cond, val: :variantRef(enumName: name, variant: v:name)));
+			local Expression is cond: eq(left: ident(name: 'value'), right: v:initExpr);
+			body:push(item: guardIf(cond: cond, val: variantRef(enumName: name, variant: v:name)));
 		});
-		body:push(item: :tailReturn(expr: :variantRef(enumName: name, variant: first:name)));
+		body:push(item: tailReturn(expr: variantRef(enumName: name, variant: first:name)));
 		m:body: body;
 		return m;
 	}
@@ -370,9 +360,9 @@ Class is EnumDesugar{
 	## toString(): the variant name — the sugar's render contract. The
 	## name() dispatch needs the variants, so the caller wires the body.
 	Function of Member is synthToString([Statement] is body){
-		local Member is m: Member:init(kind: MemberKind:METHOD);
+		local Member is m: Member(kind: MemberKind:METHOD);
 		m:modifiers: ['replace'];
-		m:memberType: Type:init(name: 'String');
+		m:memberType: Type(name: 'String');
 		m:name: 'toString';
 		m:body: body;
 		return m;
@@ -380,7 +370,7 @@ Class is EnumDesugar{
 
 	## values(): the instances in declaration order. HELD: receiver-free.
 	Function of Member is synthValues(String is name, [Member] is variants){
-		local Member is m: Member:init(kind: MemberKind:METHOD);
+		local Member is m: Member(kind: MemberKind:METHOD);
 		m:modifiers: ['held'];
 		local Type is listT: Type(name: 'List');
 		listT:params: [Type(name: name)];
@@ -390,17 +380,20 @@ Class is EnumDesugar{
 		local Type is declT: Type(name: 'List');
 		declT:params: [Type(name: name)];
 		local [Expression] is emptyItems: [];
-		local Statement is decl: Statement:VarDecl(modifiers: ['local'], varType: declT, varName: 'all', initExpr: Expression:ArrayLit(items: emptyItems), hasInit: true);
+		local Statement is decl: Statement:VarDecl(
+			modifiers: ['local'], varType: declT, varName: 'all',
+			initExpr: Expression:ArrayLit(items: emptyItems), hasInit: true
+		);
 		body:push(item: decl);
 		times(count: variants:length(), worker: local Function(Int is vi){
 			local Member is v: variants:get(index: vi);
 			local [NamedArg] is args: [];
-			args:push(item: NamedArg(name: 'item', value: :variantRef(enumName: name, variant: v:name)));
-			local Expression is call: Expression:Call(call: CallData(target: :ident(name: 'all'), name: 'push', args: args));
+			args:push(item: NamedArg(name: 'item', value: variantRef(enumName: name, variant: v:name)));
+			local Expression is call: Expression:Call(call: CallData(target: ident(name: 'all'), name: 'push', args: args));
 			local Statement is s: Statement:Expr(exprStmt: call);
 			body:push(item: s);
 		});
-		body:push(item: :tailReturn(expr: :ident(name: 'all')));
+		body:push(item: tailReturn(expr: ident(name: 'all')));
 		m:body: body;
 		return m;
 	}

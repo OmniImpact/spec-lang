@@ -9,10 +9,7 @@ Enum is Statement {
 	replace [String] is namespace: ['base', 'compiler', 'ast'];
 
 	replace [[String]] is using: [
-		['base', 'compiler', 'ast', Type],
-		['base', 'compiler', 'ast', Expression],
-		['base', 'compiler', 'ast', NamedArg],
-		['base', 'compiler', 'ast', ClassInfo]
+		['base', 'compiler', 'ast', [Type, Expression, NamedArg, ClassInfo]]
 	];
 
 	VarDecl([String] is modifiers, Type is varType, String is varName, Expression is initExpr, Boolean is hasInit),

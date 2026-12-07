@@ -4,14 +4,9 @@
 Class is IrModule{
 	replace [String] is namespace: ['base', 'compiler', 'ir'];
 
-	replace [[String]] is using: [
-		['base', 'compiler', 'ir', IrType],
-		['base', 'compiler', 'ir', IrStruct],
-		['base', 'compiler', 'ir', IrFunction],
-		['base', 'struct', Array],
-		['base', 'struct', Map],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
+	merge [[String]] is using: [
+		['base', 'compiler', 'ir', [IrType, IrStruct, IrFunction]],
+		['base', 'struct', Map]
 	];
 
 	[IrStruct] is structs: [];
@@ -29,40 +24,40 @@ Class is IrModule{
 	}
 
 	Function is addVisitEntry(String is destroyFn, String is visitFn){
-		:visitDestroyFns:push(item: destroyFn);
-		:visitFns:push(item: visitFn);
+		visitDestroyFns:push(item: destroyFn);
+		visitFns:push(item: visitFn);
 	}
 
 	Function is addGlobal(String is name, IrType is ty, String is initVal){
-		:globalNames:push(item: name);
-		:globalTypes:push(item: ty);
-		:globalInits:push(item: initVal);
+		globalNames:push(item: name);
+		globalTypes:push(item: ty);
+		globalInits:push(item: initVal);
 	}
 
 	Function of Int is internStringLiteral(String is value){
-		if({ :stringIds:has(key: value) }, {
-			return :stringIds:get(key: value, default: 0);
+		if({ stringIds:has(key: value) }, {
+			return stringIds:get(key: value, default: 0);
 		});
-		local Int is id: :stringLiterals:length();
-		:stringLiterals:push(item: value);
-		:stringIds:set(key: value, value: id);
+		local Int is id: stringLiterals:length();
+		stringLiterals:push(item: value);
+		stringIds:set(key: value, value: id);
 		return id;
 	}
 
 	Function is addStruct(IrStruct is s){
-		:structs:push(item: s);
+		structs:push(item: s);
 	}
 
 	Function is addFunction(IrFunction is fn){
-		:functions:push(item: fn);
+		functions:push(item: fn);
 	}
 
 	Function of IrStruct is findStruct(String is name){
 		local Int is i: 0;
 		local Boolean is found: false;
-		local IrStruct is res: IrStruct:init(name: '');
-		while({ i < :structs:length() && !found }, {
-			local IrStruct is s: :structs:get(index: i);
+		local IrStruct is res: IrStruct(name: '');
+		while({ i < structs:length() && !found }, {
+			local IrStruct is s: structs:get(index: i);
 			if({ s:name == name }, {
 				res: s;
 				found: true;

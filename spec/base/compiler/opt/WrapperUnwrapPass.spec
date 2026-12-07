@@ -8,18 +8,10 @@
 Class of SpecOptimizer is WrapperUnwrapPass{
 	replace [String] is namespace: ['base', 'compiler', 'opt'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'compiler', 'opt', SpecOptimizer],
-		['base', 'compiler', 'ir', IrModule],
-		['base', 'compiler', 'ir', IrFunction],
-		['base', 'compiler', 'ir', IrBlock],
-		['base', 'compiler', 'ir', IrInst],
-		['base', 'compiler', 'ir', IrParam],
-		['base', 'compiler', 'ir', IrType],
-		['base', 'struct', Array],
-		['base', 'struct', Map],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
+		['base', 'compiler', 'ir', [IrModule, IrFunction, IrBlock, IrInst, IrType]],
+		['base', 'struct', Map]
 	];
 
 	replace Function is init(){
@@ -39,10 +31,10 @@ Class of SpecOptimizer is WrapperUnwrapPass{
 	}
 
 	replace Function is runOnModule(IrModule is mod){
-		local Map of String to String is wrapCallee: Map:init();
-		local Map of String to IrType is wrapRetType: Map:init();
-		local Map of String to Boolean is wrapHasDst: Map:init();
-		local Map of String to [IrType] is wrapArgTypes: Map:init();
+		local Map of String to String is wrapCallee: Map();
+		local Map of String to IrType is wrapRetType: Map();
+		local Map of String to Boolean is wrapHasDst: Map();
+		local Map of String to [IrType] is wrapArgTypes: Map();
 		local Map of String to [Int] is wrapParamIdx: Map();
 		local Map of String to [String] is wrapConstArg: Map();
 
@@ -50,7 +42,7 @@ Class of SpecOptimizer is WrapperUnwrapPass{
 		while({ fi < mod:functions:length() }, {
 			local IrFunction is fn: mod:functions:get(index: fi);
 			if({ !fn:isExternal && fn:name != mod:entryFunction }, {
-				:tryAnalyzeWrapper(
+				tryAnalyzeWrapper(
 					fn: fn,
 					wrapCallee: wrapCallee,
 					wrapRetType: wrapRetType,
@@ -74,7 +66,7 @@ Class of SpecOptimizer is WrapperUnwrapPass{
 			while({ fi < mod:functions:length() }, {
 				local IrFunction is fn: mod:functions:get(index: fi);
 				if({ !fn:isExternal }, {
-					if({ :rewriteCallsInFunction(
+					if({ rewriteCallsInFunction(
 						fn: fn,
 						wrapCallee: wrapCallee,
 						wrapRetType: wrapRetType,
@@ -110,11 +102,11 @@ Class of SpecOptimizer is WrapperUnwrapPass{
 		if({ blk:insts:length() < 2 }, { return; });
 
 		# Track which registers hold parameter index i or a constant literal.
-		local Map of String to Int is regParam: Map:init();
-		local Map of String to String is regConst: Map:init();
-		local Map of String to Int is slotParam: Map:init();
-		local Map of String to String is slotConst: Map:init();
-		local Map of String to Boolean is allocas: Map:init();
+		local Map of String to Int is regParam: Map();
+		local Map of String to String is regConst: Map();
+		local Map of String to Int is slotParam: Map();
+		local Map of String to String is slotConst: Map();
+		local Map of String to Boolean is allocas: Map();
 
 		times(count: fn:params:length(), worker: local Function(Int is pi){
 			regParam:set(key: fn:params:get(index: pi):name, value: pi);
@@ -153,26 +145,18 @@ Class of SpecOptimizer is WrapperUnwrapPass{
 						if({ sawCall || !allocas:has(key: slot) }, { ok: false; }, {
 							if({ regParam:has(key: val) }, {
 								slotParam:set(key: slot, value: regParam:get(key: val, default: 0));
-							}, {
-								if({ regConst:has(key: val) }, {
-									slotConst:set(key: slot, value: regConst:get(key: val, default: ''));
-								}, {
-									ok: false;
-								});
-							});
+							}, { if({ regConst:has(key: val) }, {
+								slotConst:set(key: slot, value: regConst:get(key: val, default: ''));
+							}, { ok: false; }); });
 						});
 					},
 					IrInst:Load: local Function(String is dst, String is slot, IrType is ty){
 						if({ sawCall }, { ok: false; }, {
 							if({ slotParam:has(key: slot) }, {
 								regParam:set(key: dst, value: slotParam:get(key: slot, default: 0));
-							}, {
-								if({ slotConst:has(key: slot) }, {
-									regConst:set(key: dst, value: slotConst:get(key: slot, default: ''));
-								}, {
-									ok: false;
-								});
-							});
+							}, { if({ slotConst:has(key: slot) }, {
+								regConst:set(key: dst, value: slotConst:get(key: slot, default: ''));
+							}, { ok: false; }); });
 						});
 					},
 					IrInst:IrCall: local Function(String is dst, Boolean is hasDst, IrType is retType, String is callee, [IrType] is argTypes, [String] is args){
@@ -189,16 +173,11 @@ Class of SpecOptimizer is WrapperUnwrapPass{
 						});
 					},
 					IrInst:Ret: local Function(Boolean is hasVal, String is val, IrType is ty){
-						if({ !sawCall }, { ok: false; }, {
-							if({ !:sameIrType(a: ty, b: fn:retType) || !:sameIrType(a: callRetType, b: fn:retType) }, {
-								ok: false;
-							}, {
-								if({ hasVal }, {
-									if({ !callHasDst || val != callDst }, { ok: false; });
-								}, {
-									if({ callHasDst }, { ok: false; });
-								});
-							});
+						if({ !sawCall || !sameIrType(a: ty, b: fn:retType) || !sameIrType(a: callRetType, b: fn:retType) }, {
+							ok: false;
+						}, {
+							if({ hasVal && (!callHasDst || val != callDst) }, { ok: false; });
+							if({ !hasVal && callHasDst }, { ok: false; });
 							sawRet: true;
 						});
 					},
@@ -215,25 +194,8 @@ Class of SpecOptimizer is WrapperUnwrapPass{
 		# Map each argument of the inner IrCall to a caller param index or constant literal.
 		local [Int] is paramIndices: [];
 		local [String] is constArgs: [];
-		while([Int is ai: 0], { ai < callArgs:length() }, {
-			local String is arg: callArgs:get(index: ai, default: '');
-			if({ regParam:has(key: arg) }, {
-				paramIndices:push(item: regParam:get(key: arg, default: 0));
-				constArgs:push(item: '');
-			}, {
-				if({ regConst:has(key: arg) }, {
-					paramIndices:push(item: -1);
-					constArgs:push(item: regConst:get(key: arg, default: ''));
-				}, {
-					if({ !arg:startsWith(prefix: '%') && !arg:startsWith(prefix: '@') }, {
-						paramIndices:push(item: -1);
-						constArgs:push(item: arg);
-					}, {
-						return;
-					});
-				});
-			});
-			ai++;
+		if({ !mapWrapperCallArgs(callArgs: callArgs, regParam: regParam, regConst: regConst, paramIndices: paramIndices, constArgs: constArgs) }, {
+			return;
 		});
 
 		wrapCallee:set(key: fn:name, value: callCallee);
@@ -242,6 +204,32 @@ Class of SpecOptimizer is WrapperUnwrapPass{
 		wrapArgTypes:set(key: fn:name, value: callArgTypes);
 		wrapParamIdx:set(key: fn:name, value: paramIndices);
 		wrapConstArg:set(key: fn:name, value: constArgs);
+	}
+
+	local Function of Boolean is mapWrapperCallArgs(
+		[String] is callArgs,
+		Map of String to Int is regParam,
+		Map of String to String is regConst,
+		[Int] is paramIndices,
+		[String] is constArgs
+	){
+		while([Int is ai: 0], { ai < callArgs:length() }, {
+			local String is arg: callArgs:get(index: ai, default: '');
+			if({ regParam:has(key: arg) }, {
+				paramIndices:push(item: regParam:get(key: arg, default: 0));
+				constArgs:push(item: '');
+			}, { if({ regConst:has(key: arg) }, {
+				paramIndices:push(item: -1);
+				constArgs:push(item: regConst:get(key: arg, default: ''));
+			}, { if({ !arg:startsWith(prefix: '%') && !arg:startsWith(prefix: '@') }, {
+				paramIndices:push(item: -1);
+				constArgs:push(item: arg);
+			}, {
+				return false;
+			}); }); });
+			ai++;
+		});
+		return true;
 	}
 
 	local Function of Boolean is rewriteCallsInFunction(

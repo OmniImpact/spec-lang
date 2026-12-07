@@ -420,17 +420,7 @@ Class is Arc{
 		});
 	}
 
-	Function of Int is prune(){
-		local Int is st: base:sysinternal:Mem:arcPruneStateAddr();
-		if({ !Mem:atomicCasI64(addr: st + 56, expected: 0, desired: 1) }, { return 0; });
-
-		local Int is ctx: Heap:allocMem(bytes: 64);
-		Mem:set(dst: ctx, byteVal: 0, bytes: 64);
-		Mem:storeI64(ptr: ctx, byteOffset: 0, val: 1);
-		Mem:storeI64(ptr: ctx, byteOffset: 56, val: st);
-		Mem:storeI64(ptr: st, byteOffset: 48, val: ctx);
-
-		# Snapshot and clear possible roots under rootsLock
+	local Function is snapshotPossibleRoots(Int is st, Int is ctx){
 		:lockRoots(st: st);
 		local Int is rootsBuf: Mem:loadI64(ptr: st, byteOffset: 0);
 		local Int is rootsUsed: Mem:loadI64(ptr: st, byteOffset: 8);
@@ -450,11 +440,9 @@ Class is Arc{
 						});
 						local Int is rc: Mem:atomicLoadI32(addr: h);
 						local Int is df: Mem:loadI64(ptr: h, byteOffset: 8);
-						if({ (sf & 5) == 0 && rc > 0 && df != 73083690742142 }, {
-							if({ :ctxMapFind(ctx: ctx, objAddr: obj) < 0 }, {
-								:ctxMapInsert(ctx: ctx, objAddr: obj, trialRc: rc, state: 1, snapRc: rc);
-								:ctxPushWork(ctx: ctx, objAddr: obj);
-							});
+						if({ (sf & 5) == 0 && rc > 0 && df != 73083690742142 && :ctxMapFind(ctx: ctx, objAddr: obj) < 0 }, {
+							:ctxMapInsert(ctx: ctx, objAddr: obj, trialRc: rc, state: 1, snapRc: rc);
+							:ctxPushWork(ctx: ctx, objAddr: obj);
 						});
 					});
 				});
@@ -463,21 +451,37 @@ Class is Arc{
 			Mem:storeI64(ptr: st, byteOffset: 8, val: 0);
 		});
 		:unlockRoots(st: st);
+	}
 
+	local Function is drainPruneWorklist(Int is st, Int is ctx){
+		while({ Mem:loadI64(ptr: ctx, byteOffset: 40) > 0 }, {
+			local Int is wl: Mem:loadI64(ptr: ctx, byteOffset: 40) - 1;
+			Mem:storeI64(ptr: ctx, byteOffset: 40, val: wl);
+			local Int is cur: Mem:loadI64(ptr: Mem:loadI64(ptr: ctx, byteOffset: 32), byteOffset: wl * 8);
+			local Int is dfn: Mem:loadI64(ptr: cur - 16, byteOffset: 8);
+			local Int is vfn: :lookupVisitFn(st: st, destroyFn: dfn);
+			if({ vfn != 0 }, {
+				base:sysinternal:Mem:callVisitArc(fnPtr: vfn, objPtr: cur);
+			});
+		});
+	}
+
+	Function of Int is prune(){
+		local Int is st: base:sysinternal:Mem:arcPruneStateAddr();
+		if({ !Mem:atomicCasI64(addr: st + 56, expected: 0, desired: 1) }, { return 0; });
+
+		local Int is ctx: Heap:allocMem(bytes: 64);
+		Mem:set(dst: ctx, byteVal: 0, bytes: 64);
+		Mem:storeI64(ptr: ctx, byteOffset: 0, val: 1);
+		Mem:storeI64(ptr: ctx, byteOffset: 56, val: st);
+		Mem:storeI64(ptr: st, byteOffset: 48, val: ctx);
+
+		# Snapshot and clear possible roots under rootsLock
+		snapshotPossibleRoots(st: st, ctx: ctx);
 		local Int is deadCount: 0;
 		if({ Mem:loadI64(ptr: ctx, byteOffset: 40) > 0 }, {
 			# Phase 1: Trial deletion (mark gray, subtract internal edges)
-			while({ Mem:loadI64(ptr: ctx, byteOffset: 40) > 0 }, {
-				local Int is wl: Mem:loadI64(ptr: ctx, byteOffset: 40) - 1;
-				Mem:storeI64(ptr: ctx, byteOffset: 40, val: wl);
-				local Int is cur: Mem:loadI64(ptr: Mem:loadI64(ptr: ctx, byteOffset: 32), byteOffset: wl * 8);
-				local Int is dfn: Mem:loadI64(ptr: cur - 16, byteOffset: 8);
-				local Int is vfn: :lookupVisitFn(st: st, destroyFn: dfn);
-				if({ vfn != 0 }, {
-					base:sysinternal:Mem:callVisitArc(fnPtr: vfn, objPtr: cur);
-				});
-			});
-
+			drainPruneWorklist(st: st, ctx: ctx);
 			# Phase 2: Rescue live objects (trialRc > 0) and everything reachable from them
 			Mem:storeI64(ptr: ctx, byteOffset: 0, val: 2);
 			local Int is mBuf: Mem:loadI64(ptr: ctx, byteOffset: 8);
@@ -495,16 +499,7 @@ Class is Arc{
 				});
 				mi: mi + 1;
 			});
-			while({ Mem:loadI64(ptr: ctx, byteOffset: 40) > 0 }, {
-				local Int is wl2: Mem:loadI64(ptr: ctx, byteOffset: 40) - 1;
-				Mem:storeI64(ptr: ctx, byteOffset: 40, val: wl2);
-				local Int is cur2: Mem:loadI64(ptr: Mem:loadI64(ptr: ctx, byteOffset: 32), byteOffset: wl2 * 8);
-				local Int is dfn2: Mem:loadI64(ptr: cur2 - 16, byteOffset: 8);
-				local Int is vfn2: :lookupVisitFn(st: st, destroyFn: dfn2);
-				if({ vfn2 != 0 }, {
-					base:sysinternal:Mem:callVisitArc(fnPtr: vfn2, objPtr: cur2);
-				});
-			});
+			drainPruneWorklist(st: st, ctx: ctx);
 
 			# Phase 3: Collect dead objects (still state == 1 [GRAY]), verifying refcounts didn't change concurrently
 			local Boolean is consistent: true;

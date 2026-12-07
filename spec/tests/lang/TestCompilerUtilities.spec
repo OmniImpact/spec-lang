@@ -1,0 +1,142 @@
+#! specunit: suite
+#! Unit tests for extracted compiler utilities (Parser, Loader, Checker, and LLVM backend helpers).
+
+Class of SpecUnitTest is TestCompilerUtilities{
+	replace [String] is namespace: ['tests', 'lang'];
+
+	merge [[String]] is using: [
+		['specunit', [SpecUnitTest, as Assert()]],
+		['base', 'compiler', 'lexer', [Lexer, Token]],
+		['base', 'compiler', 'parser', [Parser, ExprParser, TemplateStringExpander]],
+		['base', 'compiler', 'ast', [Expression, ClassInfo, Member, MemberKind, Type]],
+		['base', 'compiler', 'loader', [Loader, InstanceImportSynthesizer]],
+		['base', 'compiler', 'checker', [TypeChecker, TypeAssignability, ThreadingChecker, AccessAndVisibilityChecker]],
+		['base', 'compiler', 'ir', IrType],
+		['base', 'compiler', 'llvm', [LlvmInstEmitter, LlvmStructLayout, GenericSpecializer]]
+	];
+
+	## Verifies TemplateStringExpander hex parsing, Unicode escapes, template holes, and error reporting.
+	Function is testTemplateStringExpander(){
+		local TemplateStringExpander is exp: TemplateStringExpander();
+		Assert:areEqualInt(0, exp:hexDigitVal(ch: '0'));
+		Assert:areEqualInt(10, exp:hexDigitVal(ch: 'a'));
+		Assert:areEqualInt(15, exp:hexDigitVal(ch: 'F'));
+		Assert:areEqualInt(-1, exp:hexDigitVal(ch: 'g'));
+
+		local Lexer is lex: Lexer(source: '');
+		local Parser is p: Parser(tokens: lex:tokenize());
+		local Token is tok: p:peek();
+		local String is escaped: exp:expandEscapesOnly(raw: 'A\u0042\u{43}\n', originTok: tok, parser: p);
+		Assert:isFalse(p:hasErrors());
+		Assert:areEqualString("ABC\n", escaped);
+
+		local Expression is tpl: exp:expandFancyString(raw: 'hi {{1 + 2}}!', originTok: tok, depth: 0, parser: p);
+		Assert:isFalse(p:hasErrors());
+		local Boolean is isBin: match(on: tpl, when: [
+			Expression:Binary: local Function of Boolean(String is op, Expression is _l, Expression is _r){ return op == '.'; }
+		], default: { false });
+		Assert:isTrue(isBin);
+
+		# Unterminated hole must report a parser error
+		local Parser is pErr: Parser(tokens: Lexer(source: ''):tokenize());
+		exp:expandFancyString(raw: 'broken {{1 + 2', originTok: pErr:peek(), depth: 0, parser: pErr);
+		Assert:isTrue(pErr:hasErrors());
+	}
+
+	## Verifies ExprParser handles operator precedence (1 + 2 * 3 -> Binary('+', 1, Binary('*', 2, 3))).
+	Function is testExprParserPrecedence(){
+		local [Token] is toks: Lexer(source: '1 + 2 * 3'):tokenize();
+		local Parser is p: Parser(tokens: toks);
+		local Expression is e: ExprParser(parser: p):parseExpression();
+		Assert:isFalse(p:hasErrors());
+		local Boolean is ok: match(on: e, when: [
+			Expression:Binary: local Function of Boolean(String is op, Expression is _l, Expression is right){
+				if({ op != '+' }, { return false; });
+				return match(on: right, when: [
+					Expression:Binary: local Function of Boolean(String is rop, Expression is _rl, Expression is _rr){ return rop == '*'; }
+				], default: { false });
+			}
+		], default: { false });
+		Assert:isTrue(ok);
+	}
+
+	## Verifies InstanceImportSynthesizer:isFieldFul distinguishes field-ful vs field-less classes.
+	Function is testInstanceImportSynthesizerIsFieldFul(){
+		local InstanceImportSynthesizer is synth: InstanceImportSynthesizer(loader: Loader());
+		local ClassInfo is emptyCls: ClassInfo(name: 'Empty', baseClass: '', members: []);
+		Assert:isFalse(synth:isFieldFul(c: emptyCls));
+
+		local Member is fieldM: Member(kind: MemberKind:FIELD, name: 'count');
+		local ClassInfo is statefulCls: ClassInfo(name: 'Counter', baseClass: '', members: [fieldM]);
+		Assert:isTrue(synth:isFieldFul(c: statefulCls));
+	}
+
+	## Verifies TypeAssignability container normalization, implicit root checks, and primitive assignability.
+	Function is testTypeAssignabilityPrimitivesAndContainers(){
+		local TypeChecker is tc: TypeChecker();
+		local TypeAssignability is ta: TypeAssignability(tc: tc);
+		Assert:areEqualString('Array:String', ta:normalizeContainerType(t: 'Array of String'));
+		Assert:areEqualString('Map:String:Int', ta:normalizeContainerType(t: 'Map of String to Int'));
+		Assert:isTrue(ta:isImplicitRootClass(name: 'Any'));
+		Assert:isTrue(ta:isImplicitRootClass(name: 'Enum'));
+		Assert:isFalse(ta:isImplicitRootClass(name: 'MyCustomClass'));
+		Assert:isTrue(ta:isAssignable(target: 'Int', source: 'Int'));
+		Assert:isTrue(ta:isAssignable(target: 'Any', source: 'String'));
+		Assert:isFalse(ta:isAssignable(target: 'Int', source: 'String'));
+	}
+
+	## Verifies ThreadingChecker identifies immutable/thread-safe capture types.
+	Function is testThreadingCheckerSafeCaptureTypes(){
+		local TypeChecker is tc: TypeChecker();
+		local ThreadingChecker is th: ThreadingChecker(tc: tc);
+		Assert:isTrue(th:isThreadSafeCaptureType(t: 'Int'));
+		Assert:isTrue(th:isThreadSafeCaptureType(t: 'String'));
+		Assert:isTrue(th:isThreadSafeCaptureType(t: 'Shared:Int'));
+		Assert:isTrue(th:isThreadSafeCaptureType(t: 'ReadOnly:String'));
+		Assert:isTrue(th:isThreadSafeCaptureType(t: 'Channel:Int'));
+	}
+
+	## Verifies AccessAndVisibilityChecker namespace prefix matching and builtin type access.
+	Function is testAccessAndVisibilityNamespacePrefix(){
+		local TypeChecker is tc: TypeChecker();
+		local AccessAndVisibilityChecker is av: AccessAndVisibilityChecker(tc: tc);
+		Assert:isTrue(av:namespaceHasPrefix(fullSegs: Array(['base', 'sys', 'thread']), prefixSegs: Array(['base', 'sys'])));
+		Assert:isFalse(av:namespaceHasPrefix(fullSegs: Array(['base', 'net']), prefixSegs: Array(['base', 'sys'])));
+		Assert:isTrue(av:classHasAccess(className: 'AnyClass', targetName: 'String'));
+		Assert:isTrue(av:classHasAccess(className: 'AnyClass', targetName: 'Array'));
+	}
+
+	## Verifies LlvmInstEmitter type formatting and C-string global emission.
+	Function is testLlvmInstEmitterTypesAndGlobals(){
+		local LlvmInstEmitter is em: LlvmInstEmitter();
+		Assert:areEqualString('i64', em:llvmType(ty: IrType:I64));
+		Assert:areEqualString('double', em:llvmType(ty: IrType:F64));
+		Assert:areEqualString('ptr', em:llvmType(ty: IrType:Ptr));
+		Assert:areEqualString('void', em:llvmType(ty: IrType:Void));
+		local String is g: em:emitCStrGlobal(sym: '@.str.test', val: 'hi');
+		Assert:isTrue(g:contains(needle: '@.str.test = private unnamed_addr constant [3 x i8] c"hi\\00"'));
+	}
+
+	## Verifies LlvmStructLayout field indexing, LLVM struct type, and constant aggregate formatting.
+	Function is testLlvmStructLayoutFormatting(){
+		local LlvmStructLayout is lay: LlvmStructLayout:objHeader();
+		Assert:areEqualInt(2, lay:fieldCount());
+		Assert:areEqualInt(0, lay:fieldIndex(name: 'type_name'));
+		Assert:areEqualInt(1, lay:fieldIndex(name: 'vtable'));
+		Assert:areEqualInt(-1, lay:fieldIndex(name: 'missing'));
+		Assert:areEqualString('{ ptr, ptr }', lay:llvmType());
+		Assert:areEqualString('{ ptr, ptr } { ptr @t, ptr @v }', lay:formatConst(values: ['@t', '@v']));
+	}
+
+	## Verifies GenericSpecializer type cloning and cached SemType resolution.
+	Function is testGenericSpecializerTypeHelpers(){
+		local GenericSpecializer is gs: GenericSpecializer();
+		local Type is inner: gs:makeType(name: 'Int', params: []);
+		local Type is boxT: gs:makeType(name: 'Box', params: [inner]);
+		local Type is cloned: gs:cloneType(t: boxT);
+		Assert:areEqualString('Box', cloned:name);
+		Assert:areEqualInt(1, cloned:params:length());
+		Assert:areEqualString('Int', cloned:params:get(index: 0):name);
+		Assert:areEqualString('String', gs:cachedNamedSemType(name: 'String'):baseName());
+	}
+}

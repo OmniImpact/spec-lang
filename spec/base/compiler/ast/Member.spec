@@ -4,16 +4,9 @@
 Class is Member{
 	replace [String] is namespace: ['base', 'compiler', 'ast'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'compiler', 'lexer', Keyword],
-		['base', 'compiler', 'ast', Type],
-		['base', 'compiler', 'ast', MemberKind],
-		['base', 'compiler', 'ast', Parameter],
-		['base', 'compiler', 'ast', Statement],
-		['base', 'compiler', 'ast', Expression],
-		['base', 'compiler', 'ast', ClassInfo],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
+		['base', 'compiler', 'ast', [Type, MemberKind, Parameter, Statement, Expression, ClassInfo]]
 	];
 
 	## Member category for enum dispatch.
@@ -48,13 +41,6 @@ Class is Member{
 	## CLASS: the nested class descriptor.
 	ClassInfo is nestedClass: ClassInfo:EMPTY;
 
-	## Initializes a member descriptor.
-	##
-	## @param kind: Member category.
-	replace Function is init(MemberKind is kind){
-		:kind: kind;
-	}
-
 	## Sets the one-based source line.
 	##
 	## @param line: Source line number.
@@ -66,12 +52,12 @@ Class is Member{
 	##
 	## @param file: Source file path.
 	Function is setSourceFile(String is file){
-		:sourceFile: file;
+		sourceFile: file;
 	}
 
 	## Releases statement and expression nodes once method emission finishes.
 	Function is clearBody(){
-		:body: [];
+		body: [];
 	}
 
 	## True when the member carries the given modifier. Modifiers are
@@ -83,8 +69,8 @@ Class is Member{
 	Function of Boolean is hasModifier(Keyword is kw){
 		local String is target: kw:value();
 		local Boolean is found: false;
-		while([Int is i: 0], { !found && i < :modifiers:length() }, {
-			if({ :modifiers:get(index: i) == target }, { found: true; });
+		while([Int is i: 0], { !found && i < modifiers:length() }, {
+			if({ modifiers:get(index: i) == target }, { found: true; });
 			i++;
 		});
 		return found;

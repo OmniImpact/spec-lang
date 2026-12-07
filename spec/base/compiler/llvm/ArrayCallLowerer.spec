@@ -6,19 +6,11 @@
 Class of CallLowerer is ArrayCallLowerer{
 	replace [String] is namespace: ['base', 'compiler', 'llvm'];
 
-	replace [[String]] is using: [
-		['base', 'compiler', 'llvm', CallLowerer],
-		['base', 'compiler', 'llvm', IrBuilder],
-		['base', 'compiler', 'ast', Expression],
-		['base', 'compiler', 'ast', CallData],
-		['base', 'compiler', 'ast', NamedArg],
-		['base', 'compiler', 'ast', Type],
-		['base', 'compiler', 'ast', SemType],
+	merge [[String]] is using: [
+		['base', 'compiler', 'llvm', [CallLowerer, IrBuilder]],
+		['base', 'compiler', 'ast', [Expression, CallData, NamedArg, Type, SemType]],
 		['base', 'compiler', 'checker', as SemTypes()],
-		['base', 'compiler', 'ir', IrType],
-		['base', 'compiler', 'ir', IrInst],
-		['base', 'struct', Array],
-		['base', 'sys', as Conditional()]
+		['base', 'compiler', 'ir', [IrType, IrInst]]
 	];
 
 	replace Function is init(){
@@ -53,7 +45,8 @@ Class of CallLowerer is ArrayCallLowerer{
 				Expression:ArrayLit: local Function of Boolean([Expression] is items){ return true; },
 				else: { false }
 			]);
-			if({ isLitArg && elemName != 'Array' && elemName != 'List' && b:specBaseMap:get(key: elemName, default: '') != 'Array' && b:specBaseMap:get(key: elemName, default: '') != 'List' }, {
+			local String is elemBase: b:specBaseMap:get(key: elemName, default: '');
+			if({ isLitArg && elemName != 'Array' && elemName != 'List' && elemBase != 'Array' && elemBase != 'List' }, {
 				return true;
 			});
 		});
@@ -122,11 +115,15 @@ Class of CallLowerer is ArrayCallLowerer{
 				local String is srcVal: b:lowerExpr(expr: srcExpr);
 				local SemType is srcSem: srcExpr:getSemType();
 				local Boolean is srcIsList: srcSem:isList() || b:specBaseMap:get(key: srcSem:baseName(), default: '') == 'List';
-				if({ srcIsList }, {
-					b:emit(inst: IrInst:IrCall(dst: '', hasDst: false, retType: IrType:Void, callee: arrStruct . '_addList', argTypes: [IrType:Ptr, IrType:Ptr], args: [dst, srcVal]));
-				}, {
-					b:emit(inst: IrInst:IrCall(dst: '', hasDst: false, retType: IrType:Void, callee: arrStruct . '_addArray', argTypes: [IrType:Ptr, IrType:Ptr], args: [dst, srcVal]));
-				});
+				local String is addFn: if({ srcIsList }, { "{{arrStruct}}_addList" }, { "{{arrStruct}}_addArray" });
+				b:emit(inst: IrInst:IrCall(
+					dst: '',
+					hasDst: false,
+					retType: IrType:Void,
+					callee: addFn,
+					argTypes: [IrType:Ptr, IrType:Ptr],
+					args: [dst, srcVal]
+				));
 			});
 			b:emitClaimPool(val: dst);
 			return dst;
@@ -142,11 +139,15 @@ Class of CallLowerer is ArrayCallLowerer{
 		});
 		local SemType is vSem: na0:value:getSemType();
 		local Boolean is vIsList: vSem:isList() || b:specBaseMap:get(key: vSem:baseName(), default: '') == 'List';
-		if({ vIsList }, {
-			b:emit(inst: IrInst:IrCall(dst: '', hasDst: false, retType: IrType:Void, callee: recvStruct . '_addList', argTypes: [IrType:Ptr, IrType:Ptr], args: [aRecv, iv]));
-		}, {
-			b:emit(inst: IrInst:IrCall(dst: '', hasDst: false, retType: IrType:Void, callee: recvStruct . '_addArray', argTypes: [IrType:Ptr, IrType:Ptr], args: [aRecv, iv]));
-		});
+		local String is batchFn: if({ vIsList }, { "{{recvStruct}}_addList" }, { "{{recvStruct}}_addArray" });
+		b:emit(inst: IrInst:IrCall(
+			dst: '',
+			hasDst: false,
+			retType: IrType:Void,
+			callee: batchFn,
+			argTypes: [IrType:Ptr, IrType:Ptr],
+			args: [aRecv, iv]
+		));
 		return '0';
 	}
 }

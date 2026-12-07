@@ -35,10 +35,6 @@ Class is CallData{
 	Int is overloadIndex: 0;
 
 	## Initializes a call payload.
-	##
-	## @param target: Receiver expression.
-	## @param name: Method name.
-	## @param args: Call arguments.
 	replace Function is init(Expression is target, String is name, [NamedArg] is args){
 		:target: target;
 		:name: name;

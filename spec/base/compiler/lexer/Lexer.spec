@@ -17,19 +17,12 @@
 Class is Lexer{
 	replace [String] is namespace: ['base', 'compiler', 'lexer'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'compiler', 'utils', Chars],
-		['base', 'compiler', 'lexer', Token],
-		['base', 'compiler', 'lexer', TokenKind],
-		['base', 'compiler', 'lexer', Keyword],
-		['base', 'compiler', WellKnown],
-		['base', 'compiler', 'lexer', Operator],
-		['base', 'compiler', Error],
-		['base', 'compiler', ErrorText],
+		['base', 'compiler', 'lexer', [Token, TokenKind, Keyword, Operator]],
+		['base', 'compiler', [WellKnown, Error, ErrorText]],
 		['base', 'sys', as Reflection()],
-		['base', 'iterator'],
-		['base', 'sys', as Loops()],
-		['base', 'sys', as Conditional()]
+		['base', 'iterator']
 	];
 
 	## The full source text being scanned. Public because the scan loops
@@ -67,11 +60,11 @@ Class is Lexer{
 	## @param source: Spec source code to tokenize.
 	replace Function is init(Str is source){
 		:source: source;
-		:length: source:length();
-		:pos: 0;
-		:line: 1;
-		:col: 1;
-		:errors: [];
+		length: source:length();
+		pos: 0;
+		line: 1;
+		col: 1;
+		errors: [];
 	}
 
 	## Records a lexical error at the current scan position: the message
@@ -80,23 +73,23 @@ Class is Lexer{
 	##
 	## @param msg: Error description.
 	Function is addError(String is msg){
-		local Error is e: Error(message: "Line {{:line}}: {{msg}}");
-		e:addTraceAt(className: Reflection:class(), methodName: Reflection:method(), line: :line, col: :col);
-		:errors:push(item: e);
+		local Error is e: Error(message: "Line {{line}}: {{msg}}");
+		e:addTraceAt(className: Reflection:class(), methodName: Reflection:method(), line: line, col: col);
+		errors:push(item: e);
 	}
 
 	## Returns whether any lexical errors were recorded.
 	##
 	## @return: true when [errors] is non-empty.
 	Function of Boolean is hasErrors(){
-		return :errors:length() > 0;
+		return errors:length() > 0;
 	}
 
 	## Returns all recorded lexical errors.
 	##
 	## @return: [Error] values, in scan order.
 	Function of [Error] is getErrors(){
-		return :errors;
+		return errors;
 	}
 
 	## Tokenizes the entire source, ending with an EOF token at the final
@@ -105,13 +98,13 @@ Class is Lexer{
 	## @return: The token stream.
 	Function of [Token] is tokenize(){
 		local [Token] is tokens: [];
-		while({ :pos < :length }, {
+		while({ pos < length }, {
 			:skipWhitespaceAndComments();
-			if({ :pos < :length }, {
-				local String is ch: :source:charAt(index: :pos, default: '');
+			if({ pos < length }, {
+				local String is ch: source:charAt(index: pos, default: '');
 				match(when: [
 					{ ch == '"' || ch == '\'' }: {
-						local String is triple: :source:substring(start: :pos, end: :pos + 3);
+						local String is triple: source:substring(start: pos, end: pos + 3);
 						if({ triple == "'''" }, {
 							tokens:push(item: :readTriple(quote: "'''", kind: TokenKind:RAWSTRING));
 						}, {
@@ -119,7 +112,7 @@ Class is Lexer{
 						});
 					},
 					{ ch == '`' }: {
-						local String is triple: :source:substring(start: :pos, end: :pos + 3);
+						local String is triple: source:substring(start: pos, end: pos + 3);
 						if({ triple == "```" }, {
 							tokens:push(item: :readTriple(quote: "```", kind: TokenKind:TEMPLATESTRING));
 						}, {
@@ -138,7 +131,7 @@ Class is Lexer{
 				]);
 			});
 		});
-		tokens:push(item: Token:init(kind: TokenKind:EOF, value: '', line: :line, col: :col));
+		tokens:push(item: Token(kind: TokenKind:EOF, value: '', line: line, col: col));
 		return tokens;
 	}
 
@@ -148,20 +141,20 @@ Class is Lexer{
 	## @return: The next Token.
 	Function of Token is nextToken(){
 		:skipWhitespaceAndComments();
-		if({ :pos >= :length }, {
-			return Token:init(kind: TokenKind:EOF, value: '', line: :line, col: :col);
+		if({ pos >= length }, {
+			return Token(kind: TokenKind:EOF, value: '', line: line, col: col);
 		});
 
-		local String is ch: :source:charAt(index: :pos, default: '');
+		local String is ch: source:charAt(index: pos, default: '');
 		if({ ch == '"' || ch == '\'' }, {
-			local String is triple: :source:substring(start: :pos, end: :pos + 3);
+			local String is triple: source:substring(start: pos, end: pos + 3);
 			if({ triple == "'''" }, {
 				return :readTriple(quote: "'''", kind: TokenKind:RAWSTRING);
 			});
 			return :readString(quote: ch);
 		});
 		if({ ch == '`' }, {
-			local String is triple: :source:substring(start: :pos, end: :pos + 3);
+			local String is triple: source:substring(start: pos, end: pos + 3);
 			if({ triple == "```" }, {
 				return :readTriple(quote: "```", kind: TokenKind:TEMPLATESTRING);
 			});
@@ -198,14 +191,14 @@ Class is Lexer{
 	##
 	## @return: The consumed character ('' at end of source).
 	Function of String is advance(){
-		local Int is b: :source:byteAt(index: :pos, default: -1);
+		local Int is b: source:byteAt(index: pos, default: -1);
 		if({ b < 0 }, { return ''; });
-		:pos: :pos + 1;
+		pos: pos + 1;
 		if({ b == 10 }, {
-			:line: :line + 1;
-			:col: 1;
+			line: line + 1;
+			col: 1;
 		}, {
-			:col: :col + 1;
+			col: col + 1;
 		});
 		return String:fromCharCode(code: b);
 	}
@@ -215,7 +208,7 @@ Class is Lexer{
 	## @param ch: Candidate character.
 	## @return: Classification result.
 	Function of Boolean is isIdentifierStart(String is ch){
-		return :chars:isIdentifierStart(ch: ch);
+		return chars:isIdentifierStart(ch: ch);
 	}
 
 	## True when [ch] may continue an identifier.
@@ -223,26 +216,26 @@ Class is Lexer{
 	## @param ch: Candidate character.
 	## @return: Classification result.
 	Function of Boolean is isIdentifierContinue(String is ch){
-		return :chars:isIdentifierContinue(ch: ch);
+		return chars:isIdentifierContinue(ch: ch);
 	}
 
 	## Skips whitespace and `#` comment lines before the next token.
 	Function is skipWhitespaceAndComments(){
-		local Int is p: :pos;
-		local Int is len: :length;
+		local Int is p: pos;
+		local Int is len: length;
 		local Boolean is skipping: true;
 		while(
 			{ skipping && p < len },
 			{
-				local Int is b: :source:byteAt(index: p, default: -1);
+				local Int is b: source:byteAt(index: p, default: -1);
 				if({ b == 32 || b == 9 || b == 13 }, {
 					p++;
-					:col++;
+					col++;
 				}, {
 					if({ b == 10 }, {
 						p++;
-						:line++;
-						:col: 1;
+						line++;
+						col: 1;
 					}, {
 						if({ b == 35 }, {
 							p++;
@@ -250,7 +243,7 @@ Class is Lexer{
 							while(
 								{ inComment && p < len },
 								{
-									local Int is cb: :source:byteAt(index: p, default: -1);
+									local Int is cb: source:byteAt(index: p, default: -1);
 									if({ cb == 10 }, {
 										inComment: false;
 									}, {
@@ -265,7 +258,7 @@ Class is Lexer{
 				});
 			}
 		);
-		:pos: p;
+		pos: p;
 	}
 
 	## Scans an identifier or reserved word into a token. Reserved words
@@ -273,39 +266,39 @@ Class is Lexer{
 	##
 	## @return: KEYWORD or IDENTIFIER token.
 	Function of Token is readIdentifierOrKeyword(){
-		local Int is startLine: :line;
-		local Int is startCol: :col;
-		local Int is startPos: :pos;
+		local Int is startLine: line;
+		local Int is startCol: col;
+		local Int is startPos: pos;
 
-		local Int is p: :pos;
-		local Int is len: :length;
+		local Int is p: pos;
+		local Int is len: length;
 		local Boolean is scanning: true;
 		while(
 			{ scanning && p < len },
 			{
-				local Int is b: :source:byteAt(index: p, default: -1);
+				local Int is b: source:byteAt(index: p, default: -1);
 				local Boolean is isId: (b >= 97 && b <= 122) || (b >= 65 && b <= 90) || (b >= 48 && b <= 57) || b == 95;
 				if({ isId }, {
 					p++;
-					:col++;
+					col++;
 				}, {
 					scanning: false;
 				});
 			}
 		);
-		:pos: p;
+		pos: p;
 
-		local String is text: :source:substring(start: startPos, end: :pos);
+		local String is text: source:substring(start: startPos, end: pos);
 		local Keyword is kw: Keyword:of(text);
 		local TokenKind is kind: TokenKind:IDENTIFIER;
 		if({ kw != Keyword:NONE }, {
 			kind: TokenKind:KEYWORD;
 		});
 		# Boolean literals are identifier-shaped but scan as their own kind.
-		if({ text == :names:boolTrue() || text == 'false' }, {
+		if({ text == names:boolTrue() || text == 'false' }, {
 			kind: TokenKind:BOOL;
 		});
-		local Token is t: Token:init(kind: kind, value: text:intern(), line: startLine, col: startCol);
+		local Token is t: Token(kind: kind, value: text:intern(), line: startLine, col: startCol);
 		if({ kw != Keyword:NONE }, {
 			t:setKeyword(kw: kw);
 		});
@@ -318,11 +311,11 @@ Class is Lexer{
 	##
 	## @return: INT or FLOAT token.
 	Function of Token is readNumber(){
-		local Int is startLine: :line;
-		local Int is startCol: :col;
+		local Int is startLine: line;
+		local Int is startCol: col;
 
-		local String is ch: :source:charAt(index: :pos, default: '');
-		local String is nextCh: :source:charAt(index: :pos + 1, default: '');
+		local String is ch: source:charAt(index: pos, default: '');
+		local String is nextCh: source:charAt(index: pos + 1, default: '');
 		if({ ch == '0' && nextCh != '' && nextCh != '.' && !nextCh:isDigit() }, {
 			# the base prefix table: 0x/0b/0o (case-insensitive) ground the
 			# literal's base; any other byte falls through to decimal.
@@ -339,8 +332,8 @@ Class is Lexer{
 				local Int is digitCount: 0;
 				local Boolean is hadInvalid: false;
 				local Boolean is keepGoing: true;
-				while({ keepGoing && :pos < :length }, {
-					local String is dch: :source:charAt(index: :pos, default: '');
+				while({ keepGoing && pos < length }, {
+					local String is dch: source:charAt(index: pos, default: '');
 					if({ dch == '_' }, {
 						:advance();
 					}, {
@@ -350,7 +343,7 @@ Class is Lexer{
 							digitCount: digitCount + 1;
 							:advance();
 						}, {
-							if({ :chars:isIdentifierContinue(ch: dch) }, {
+							if({ chars:isIdentifierContinue(ch: dch) }, {
 								hadInvalid: true;
 								:advance();
 							}, {
@@ -360,22 +353,22 @@ Class is Lexer{
 					});
 				});
 				if({ hadInvalid }, {
-					:addError(msg: :errText:errInvalidDigitInBase(base: base));
+					:addError(msg: errText:errInvalidDigitInBase(base: base));
 				});
 				if({ digitCount == 0 }, {
-					:addError(msg: :errText:errMissingDigitsAfterPrefix());
+					:addError(msg: errText:errMissingDigitsAfterPrefix());
 				});
-				return Token:init(kind: TokenKind:INT, value: '' . val, line: startLine, col: startCol);
+				return Token(kind: TokenKind:INT, value: '' . val, line: startLine, col: startCol);
 			});
 		});
 
-		local Int is startPos: :pos;
+		local Int is startPos: pos;
 		local Boolean is isFloat: false;
 		local Boolean is keepScanning: true;
-		while({ keepScanning && :pos < :length }, {
-			local String is dch: :source:charAt(index: :pos, default: '');
+		while({ keepScanning && pos < length }, {
+			local String is dch: source:charAt(index: pos, default: '');
 			if({ dch == '_' }, {
-				local String is nextD: :source:charAt(index: :pos + 1, default: '');
+				local String is nextD: source:charAt(index: pos + 1, default: '');
 				if({ nextD:isDigit() }, {
 					:advance();
 				}, {
@@ -386,7 +379,7 @@ Class is Lexer{
 					:advance();
 				}, {
 					if({ dch == '.' && !isFloat }, {
-						local String is nextD: :source:charAt(index: :pos + 1, default: '');
+						local String is nextD: source:charAt(index: pos + 1, default: '');
 						if({ nextD:isDigit() }, {
 							isFloat: true;
 							:advance();
@@ -400,7 +393,7 @@ Class is Lexer{
 			});
 		});
 
-		local String is text: :source:substring(start: startPos, end: :pos);
+		local String is text: source:substring(start: startPos, end: pos);
 		text: text:replaceAll(search: '_', replacement: '');
 
 		local TokenKind is kind: TokenKind:INT;
@@ -417,7 +410,7 @@ Class is Lexer{
 				}
 			);
 		});
-		return Token:init(kind: kind, value: text, line: startLine, col: startCol);
+		return Token(kind: kind, value: text, line: startLine, col: startCol);
 	}
 
 	## Scans a single- or double-quoted string literal. The scan stays
@@ -429,21 +422,21 @@ Class is Lexer{
 	## @param quote: The quote character being scanned.
 	## @return: TEMPLATESTRING for double quotes, STRING otherwise.
 	Function of Token is readString(String is quote){
-		local Int is startLine: :line;
-		local Int is startCol: :col;
+		local Int is startLine: line;
+		local Int is startCol: col;
 		:advance();
 
 		local String is res: '';
 		local Boolean is keepScanning: true;
-		while({ keepScanning && :pos < :length }, {
-			local String is sch: :source:charAt(index: :pos, default: '');
+		while({ keepScanning && pos < length }, {
+			local String is sch: source:charAt(index: pos, default: '');
 			if({ sch == quote }, {
 				keepScanning: false;
 			}, {
 				if({ sch == "\\" }, {
 					if({ quote == '\'' }, {
 						:advance();
-						if({ :pos < :length }, {
+						if({ pos < length }, {
 							local String is nextCh: :advance();
 							if({ nextCh == '\'' || nextCh == "\\" }, {
 								res: res . nextCh;
@@ -454,11 +447,11 @@ Class is Lexer{
 					}, {
 						res: res . "\\";
 						:advance();
-						if({ :pos < :length }, {
+						if({ pos < length }, {
 							local String is nextCh: :advance();
 							res: res . nextCh;
 							if({ nextCh == 'u' }, {
-								:validateUnicodeEscapeAt(uPos: :pos);
+								:validateUnicodeEscapeAt(uPos: pos);
 							});
 						});
 					});
@@ -469,13 +462,13 @@ Class is Lexer{
 			});
 		});
 
-		if({ :pos < :length }, {
+		if({ pos < length }, {
 			:advance();
 		});
 		if({ quote == '"' }, {
-			return Token:init(kind: TokenKind:TEMPLATESTRING, value: res, line: startLine, col: startCol);
+			return Token(kind: TokenKind:TEMPLATESTRING, value: res, line: startLine, col: startCol);
 		});
-		return Token:init(kind: TokenKind:STRING, value: res, line: startLine, col: startCol);
+		return Token(kind: TokenKind:STRING, value: res, line: startLine, col: startCol);
 	}
 
 	## Validates a `\uXXXX` or `\u{...}` Unicode escape starting immediately
@@ -483,19 +476,19 @@ Class is Lexer{
 	## if the hex sequence is malformed, out of range (`> 0x10FFFF`), or a lone
 	## surrogate (`0xD800..0xDFFF`).
 	Function is validateUnicodeEscapeAt(Int is uPos){
-		if({ uPos >= :length }, {
+		if({ uPos >= length }, {
 			:addError(msg: "Invalid Unicode escape: expected 4 hex digits (\\uXXXX) or braced hex (\\u{...}).");
 			return;
 		});
-		local String is first: :source:charAt(index: uPos, default: '');
+		local String is first: source:charAt(index: uPos, default: '');
 		if({ first == '{' }, {
 			local Int is p: uPos + 1;
 			local Int is digits: 0;
 			local Int is val: 0;
 			local Boolean is closed: false;
 			local Boolean is badChar: false;
-			while({ p < :length && !closed && !badChar }, {
-				local String is ch: :source:charAt(index: p, default: '');
+			while({ p < length && !closed && !badChar }, {
+				local String is ch: source:charAt(index: p, default: '');
 				if({ ch == '}' }, {
 					closed: true;
 				}, {
@@ -525,7 +518,7 @@ Class is Lexer{
 			});
 			return;
 		});
-		if({ uPos + 4 > :length }, {
+		if({ uPos + 4 > length }, {
 			:addError(msg: "Invalid Unicode escape: \\uXXXX requires 4 hexadecimal digits.");
 			return;
 		});
@@ -533,7 +526,7 @@ Class is Lexer{
 		local Int is k: 0;
 		local Boolean is ok4: true;
 		while({ k < 4 }, {
-			local Int is d: :digitValue(ch: :source:charAt(index: uPos + k, default: ''));
+			local Int is d: :digitValue(ch: source:charAt(index: uPos + k, default: ''));
 			if({ d < 0 }, {
 				ok4: false;
 			}, {
@@ -558,19 +551,19 @@ Class is Lexer{
 	## @param kind: RAWSTRING for '''''' or TEMPLATESTRING for backticks.
 	## @return: The heredoc token with raw content.
 	Function of Token is readTriple(String is quote, TokenKind is kind){
-		local Int is startLine: :line;
-		local Int is startCol: :col;
+		local Int is startLine: line;
+		local Int is startCol: col;
 		:advance();
 		:advance();
 		:advance();
-		if({ :pos < :length && :source:charAt(index: :pos, default: '') == "\n" }, {
+		if({ pos < length && source:charAt(index: pos, default: '') == "\n" }, {
 			:advance();
 		});
 
 		local String is res: '';
 		local Boolean is closed: false;
-		while({ !closed && :pos < :length }, {
-			local String is triple: :source:substring(start: :pos, end: :pos + 3);
+		while({ !closed && pos < length }, {
+			local String is triple: source:substring(start: pos, end: pos + 3);
 			if({ triple == quote }, {
 				:advance();
 				:advance();
@@ -582,9 +575,9 @@ Class is Lexer{
 		});
 
 		if({ !closed }, {
-			:addError(msg: :errText:errUnterminatedHeredoc(quote: quote));
+			:addError(msg: errText:errUnterminatedHeredoc(quote: quote));
 		});
-		return Token:init(kind: kind, value: res, line: startLine, col: startCol);
+		return Token(kind: kind, value: res, line: startLine, col: startCol);
 	}
 
 	## Scans one symbol token: two-character operators take precedence over
@@ -593,20 +586,20 @@ Class is Lexer{
 	##
 	## @return: SYMBOL token.
 	Function of Token is readSymbol(){
-		local Int is startLine: :line;
-		local Int is startCol: :col;
+		local Int is startLine: line;
+		local Int is startCol: col;
 		local String is ch: :advance();
-		local String is nextCh: :source:charAt(index: :pos, default: '');
+		local String is nextCh: source:charAt(index: pos, default: '');
 		local String is pair: ch . nextCh;
 
 		local Operator is op: Operator:of(pair);
 		if({ op != Operator:NONE }, {
 			:advance();
-			local Token is t: Token:init(kind: TokenKind:SYMBOL, value: pair:intern(), line: startLine, col: startCol);
+			local Token is t: Token(kind: TokenKind:SYMBOL, value: pair:intern(), line: startLine, col: startCol);
 			t:setOperator(op: op);
 			return t;
 		});
-		return Token:init(kind: TokenKind:SYMBOL, value: ch:intern(), line: startLine, col: startCol);
+		return Token(kind: TokenKind:SYMBOL, value: ch:intern(), line: startLine, col: startCol);
 	}
 
 }

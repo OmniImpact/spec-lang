@@ -8,12 +8,9 @@
 Class is Token{
 	replace [String] is namespace: ['base', 'compiler', 'lexer'];
 
-	replace [[String]] is using: [
-		['base', 'compiler', 'lexer', Keyword],
-		['base', 'compiler', 'lexer', Operator]
-,
-		['base', 'compiler', 'lexer', TokenKind]
-];
+	merge [[String]] is using: [
+		['base', 'compiler', 'lexer', [Keyword, Operator, TokenKind]]
+	];
 
 	## Lexical token category.
 	local TokenKind is kind: TokenKind:EOF;
@@ -53,62 +50,62 @@ Class is Token{
 	##
 	## @param kw: The [Keyword] variant scanned.
 	Function is setKeyword(Keyword is kw){
-		:keyword: kw;
+		keyword: kw;
 	}
 
 	## Returns the token category.
 	##
 	## @return: [TokenKind] variant for `when` dispatch.
 	Function of TokenKind is getTokenKind(){
-		return :kind;
+		return kind;
 	}
 
 	## Returns the reserved-word classification.
 	##
 	## @return: [Keyword] variant; [Keyword:NONE] for non-keyword tokens.
 	Function of Keyword is getKeyword(){
-		return :keyword;
+		return keyword;
 	}
 
 	## Attaches the operator classification to a SYMBOL token.
 	##
 	## @param op: The [Operator] variant scanned.
 	Function is setOperator(Operator is op){
-		:operator: op;
+		operator: op;
 	}
 
 	## Returns the operator classification.
 	##
 	## @return: [Operator] variant; [Operator:NONE] otherwise.
 	Function of Operator is getOperator(){
-		return :operator;
+		return operator;
 	}
 
 	## Returns the raw lexeme.
 	##
 	## @return: Value string.
 	Function of String is getValue(){
-		return :value;
+		return value;
 	}
 
 	## Returns the one-based line coordinate.
 	##
 	## @return: Line number.
 	Function of Int is getLine(){
-		return :line;
+		return line;
 	}
 
 	## Returns the one-based column coordinate.
 	##
 	## @return: Column number.
 	Function of Int is getCol(){
-		return :col;
+		return col;
 	}
 
 	## Human-readable diagnostic form, used verbatim in error messages.
 	##
 	## @return: Text like {{KIND}} '{{value}}' at {{line}}:{{col}}.
 	Function of String is describe(){
-		return "{{:kind:value()}} '{{:value}}' at {{:line}}:{{:col}}";
+		return "{{kind:value()}} '{{value}}' at {{line}}:{{col}}";
 	}
 }

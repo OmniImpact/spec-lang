@@ -11,32 +11,16 @@
 Class is Loader{
 	replace [String] is namespace: ['base', 'compiler', 'loader'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
+	merge [[String]] is using: [
 		['base', 'sys', as File()],
-		['base', 'compiler', 'ast', ProgramNode],
-		['base', 'compiler', 'ast', ClassInfo],
-		['base', 'compiler', 'ast', Member],
-		['base', 'compiler', 'ast', NamedArg],
-		['base', 'compiler', 'ast', CallData],
+		['base', 'sys', as Dir()],
+		['base', 'compiler', 'ast', [ProgramNode, ClassInfo, Member, NamedArg, Expression, Parameter]],
 		['base', 'compiler', 'lexer', Lexer],
 		['base', 'compiler', 'parser', Parser],
-		['base', 'sys', as Dir()],
-		['base', 'struct', Array],
-		['base', 'struct', Map],
+		['base', 'struct', [Array, Map]],
 		['base', 'iterator'],
-		['base', 'sys', as Loops()]
-,
-		['base', 'compiler', 'ast', Expression]
-,
-		['base', 'compiler', 'ast', Parameter]
-,
-		['base', 'compiler', 'lexer', Token]
-,
-		['base', 'compiler', 'ast', Type]
-,
-		['base', 'compiler', Error],
-		['base', 'compiler', ErrorText]
+		['base', 'compiler', [Error, ErrorText]],
+		['base', 'compiler', 'loader', InstanceImportSynthesizer]
 	];
 
 	local Map of String to String is loadedFiles: Map:init();
@@ -48,77 +32,75 @@ Class is Loader{
 	local ErrorText is errText: ErrorText();
 	local [String] is extraSourceDirs: [];
 
-
-
 	replace Function is init(){
-		:loadedFiles: Map();
-		:loadedClasses: [];
-		:seenClassNames: Map();
-		:seenBareNames: Map();
-		:parseErrors: [];
-		:extraSourceDirs: [];
+		loadedFiles: Map();
+		loadedClasses: [];
+		seenClassNames: Map();
+		seenBareNames: Map();
+		parseErrors: [];
+		extraSourceDirs: [];
 	}
 
 	Function of [String] is getParseErrors(){
-		return :parseErrors;
+		return parseErrors;
 	}
 
 	## Releases loaded class lists and tracking maps after program assembly.
 	Function is cleanup(){
-		:loadedFiles: Map();
-		:loadedClasses: [];
-		:seenClassNames: Map:init();
-		:seenBareNames: Map:init();
-		:parseErrors: [];
-		:extraSourceDirs: [];
+		loadedFiles: Map();
+		loadedClasses: [];
+		seenClassNames: Map();
+		seenBareNames: Map();
+		parseErrors: [];
+		extraSourceDirs: [];
 	}
 
 	## Adds an explicit source directory to scan for packages and modules.
 	Function is addSourceDir(String is dir){
 		if({ dir != '' }, {
-			:extraSourceDirs:push(item: dir);
+			extraSourceDirs:push(item: dir);
 		});
 	}
 
 	## Sets explicit source directories to scan for packages and modules.
 	Function is setSourceDirs([String] is dirs){
-		:extraSourceDirs: dirs;
+		extraSourceDirs: dirs;
 	}
 
 	## Recursively reads, tokenizes, and parses a source file and its transitive dependencies.
 	##
 	## @param filePath: Path to target `.spec` file.
 	Function is loadFile(String is filePath){
-		if({ :loadedFiles:has(key: filePath) }, {
+		if({ loadedFiles:has(key: filePath) }, {
 			return;
 		});
-		:loadedFiles:set(key: filePath, value: 'true');
+		loadedFiles:set(key: filePath, value: 'true');
 
 		if({ !fileExists(path: filePath) }, {
-			:parseErrors:push(item: :errText:errModuleFileNotFound(path: filePath));
+			parseErrors:push(item: errText:errModuleFileNotFound(path: filePath));
 			return;
 		});
 
 		local String is src: fileRead(path: filePath, default: '');
-		local Lexer is lexer: Lexer:init(source: src);
-		local Parser is parser: Parser:init(tokens: []);
+		local Lexer is lexer: Lexer(source: src);
+		local Parser is parser: Parser(tokens: []);
 		parser:setLexer(lexer: lexer);
 		parser:setSourceFile(file: filePath);
 		local ProgramNode is prog: parser:parseProgram();
 		if({ lexer:hasErrors() }, {
 			local [Error] is lexErrors: lexer:getErrors();
 			times(count: lexErrors:length(), worker: local Function(Int is lei){
-				:parseErrors:push(item: '  [LexError] [' . filePath . '] ' . lexErrors:get(index: lei):toString());
+				parseErrors:push(item: "  [LexError] [{{filePath}}] {{lexErrors:get(index: lei):toString()}}");
 			});
 		});
 		if({ parser:hasErrors() }, {
 			local [Error] is parseErrs: parser:getErrors();
 			times(count: parseErrs:length(), worker: local Function(Int is pei){
-				:parseErrors:push(item: parseErrs:get(index: pei):toString());
+				parseErrors:push(item: parseErrs:get(index: pei):toString());
 			});
 		});
 
-		Loops:range(start: 0, end: prog:classes:length(), worker: local Function(Int is pci){
+		range(start: 0, end: prog:classes:length(), worker: local Function(Int is pci){
 			local ClassInfo is c: prog:classes:get(index: pci);
 			times(count: c:members:length(), worker: local Function(Int is mi){
 				local Member is m: c:members:get(index: mi);
@@ -137,10 +119,10 @@ Class is Loader{
 			# after the -s roots), failing the import wholesale.
 			local String is qName: c:namespaceJoined() . ':' . c:name;
 			local Boolean is isFloor: c:namespaceJoined():endsWith(suffix: ':sysinternal') || c:namespaceJoined() == 'sysinternal';
-			local Boolean is dup: :seenClassNames:has(key: qName);
+			local Boolean is dup: seenClassNames:has(key: qName);
 			if({ !dup }, {
-				:seenClassNames:set(key: qName, value: 'true');
-				:loadedClasses:push(item: c);
+				seenClassNames:set(key: qName, value: 'true');
+				loadedClasses:push(item: c);
 			});
 			:collectImportsFromClass(c: c);
 		});
@@ -167,7 +149,7 @@ Class is Loader{
 								else: { false }
 							]);
 							if({ !handled }, {
-								:parseErrors:push(item: :errText:errMalformedImport(className: c:name));
+								parseErrors:push(item: errText:errMalformedImport(className: c:name));
 							});
 							ii++;
 						});
@@ -194,7 +176,7 @@ Class is Loader{
 	## inheriting subclass without emitting an error if [termClass] lives
 	## elsewhere (e.g., later in the same file or in another package).
 	Function is tryLoadSamePackageBase(Array of String is parts, String is termClass){
-		if({ !:indexBuilt }, {
+		if({ !indexBuilt }, {
 			:buildScanIndex();
 		});
 		local String is nsJoined: '';
@@ -211,14 +193,14 @@ Class is Loader{
 		local Array of String is cands: :candidatesFor(className: termClass);
 		local Boolean is resolved: false;
 		cands:each(action: local Function(String is cand){
-			if({ !resolved && !:loadedFiles:has(key: cand) }, {
-				local Int is classBefore: :loadedClasses:length();
+			if({ !resolved && !loadedFiles:has(key: cand) }, {
+				local Int is classBefore: loadedClasses:length();
 				:loadFile(filePath: cand);
 				if({ :providesFrom(startIdx: classBefore, nsJoined: nsJoined, className: termClass) }, {
 					resolved: true;
 				}, {
 					:unloadClassesFrom(index: classBefore);
-					:loadedFiles:remove(key: cand);
+					loadedFiles:remove(key: cand);
 				});
 			});
 		});
@@ -255,16 +237,16 @@ Class is Loader{
 	## its path — determines the package it provides; the map only says
 	## where to find candidates, and resolution verifies the namespace.
 	Function is buildScanIndex(){
-		:classPaths: Map:init();
-		:packageDirs: Map:init();
+		classPaths: Map();
+		packageDirs: Map();
 		# 0. User-configured source directories (highest priority project roots).
-		each(list: :extraSourceDirs, action: local Function(String is d){
+		each(list: extraSourceDirs, action: local Function(String is d){
 			if({ d != '' }, {
 				:scanTree(dir: d, depth: 0);
 			});
 		});
 		# 1. The input file's tree (project packages override).
-		local String is inDir: :dirOf(path: :rootInputPath);
+		local String is inDir: :dirOf(path: rootInputPath);
 		if({ inDir != '' }, {
 			:scanTree(dir: inDir, depth: 0);
 		});
@@ -281,7 +263,7 @@ Class is Loader{
 		local Int is indexed: 0;
 		while({ indexed == 0 && exeDir != '' && exeDir != '/' && exeDir != '\\' && !exeDir:endsWith(suffix: ':') }, {
 			:scanTree(dir: exeDir, depth: 0);
-			indexed: :classPaths:keys():length();
+			indexed: classPaths:keys():length();
 			if({ indexed == 0 }, {
 				exeDir: :dirOf(path: exeDir);
 			});
@@ -290,7 +272,7 @@ Class is Loader{
 		# whose packages sit at the cwd, or a stage binary run from the
 		# repository root during bootstrap.
 		:scanTree(dir: '.', depth: 0);
-		:indexBuilt: true;
+		indexBuilt: true;
 	}
 
 	## Recursively collects .spec files under [dir] into the scan map.
@@ -318,15 +300,15 @@ Class is Loader{
 			local String is child: (dir . '/' . name):copy();
 			if({ name:endsWith(suffix: '.spec') }, {
 				local String is stem: name:substring(start: 0, end: name:length() - 5);
-				if({ :classPaths:has(key: stem) }, {
-					:classPaths:set(key: stem, value: :classPaths:getString(key: stem, default: '') . ';' . child);
+				if({ classPaths:has(key: stem) }, {
+					classPaths:set(key: stem, value: classPaths:getString(key: stem) . ';' . child);
 				}, {
-					:classPaths:set(key: stem, value: child);
+					classPaths:set(key: stem, value: child);
 				});
-				if({ :packageDirs:has(key: dir) }, {
-					:packageDirs:set(key: dir, value: :packageDirs:getString(key: dir, default: '') . ';' . name);
+				if({ packageDirs:has(key: dir) }, {
+					packageDirs:set(key: dir, value: packageDirs:getString(key: dir) . ';' . name);
 				}, {
-					:packageDirs:set(key: dir, value: name);
+					packageDirs:set(key: dir, value: name);
 				});
 				return;
 			});
@@ -342,7 +324,7 @@ Class is Loader{
 	## @param className: The class whose file is wanted.
 	## @return: Candidate paths (first-found wins the try order).
 	Function of Array of String is candidatesFor(String is className){
-		local String is joined: :classPaths:getString(key: className, default: '');
+		local String is joined: classPaths:getString(key: className);
 		# The scan order is the try order; empty segments (doubled or
 		# trailing delimiters) carry no candidate and drop out.
 		return joined:split(delimiter: ';'):filter(predicate: local Function of Boolean(String is seg){
@@ -354,7 +336,7 @@ Class is Loader{
 	##
 	## @return: The loaded-file count.
 	Function of Int is loadedFileCount(){
-		return :loadedFiles:length();
+		return loadedFiles:length();
 	}
 
 	## Rolls the loaded-class set back to [index]: pops every class loaded
@@ -363,13 +345,13 @@ Class is Loader{
 	##
 	## @param index: The loadedClasses length to restore.
 	Function is unloadClassesFrom(Int is index){
-		while({ :loadedClasses:length() > index }, {
-			local ClassInfo is c: :loadedClasses:pop();
-			:seenClassNames:remove(key: c:namespaceJoined() . ':' . c:name);
+		while({ loadedClasses:length() > index }, {
+			local ClassInfo is c: loadedClasses:pop();
+			seenClassNames:remove(key: c:namespaceJoined() . ':' . c:name);
 			if({ c:members:length() > 0 }, {
 				local String is sf: c:members:get(index: 0):sourceFile;
 				if({ sf != '' }, {
-					:loadedFiles:remove(key: sf);
+					loadedFiles:remove(key: sf);
 				});
 			});
 		});
@@ -389,8 +371,8 @@ Class is Loader{
 	Function of Boolean is providesFrom(Int is startIdx, String is nsJoined, String is className){
 		local Boolean is ok: false;
 		local Int is ci: startIdx;
-		while({ !ok && ci < :loadedClasses:length() }, {
-			local ClassInfo is c: :loadedClasses:get(index: ci);
+		while({ !ok && ci < loadedClasses:length() }, {
+			local ClassInfo is c: loadedClasses:get(index: ci);
 			# A package-form request (no class name) accepts any class
 			# declaring the namespace; a class form requires the class.
 			if({ className == '' }, {
@@ -415,7 +397,7 @@ Class is Loader{
 	## @param termClass: The trailing class identifier.
 	## @param c: The importing class (for diagnostics).
 	Function is resolveImport(Array of String is parts, String is termClass, ClassInfo is c){
-		if({ !:indexBuilt }, {
+		if({ !indexBuilt }, {
 			:buildScanIndex();
 		});
 		local String is nsJoined: '';
@@ -440,14 +422,14 @@ Class is Loader{
 		local Boolean is resolved: false;
 		if({ termClass != '' }, {
 			cands:each(action: local Function(String is cand){
-				if({ !resolved && !:loadedFiles:has(key: cand) }, {
-					local Int is classBefore: :loadedClasses:length();
+				if({ !resolved && !loadedFiles:has(key: cand) }, {
+					local Int is classBefore: loadedClasses:length();
 					:loadFile(filePath: cand);
 					if({ :providesFrom(startIdx: classBefore, nsJoined: nsJoined, className: termClass) }, {
 						resolved: true;
 					}, {
 						:unloadClassesFrom(index: classBefore);
-						:loadedFiles:remove(key: cand);
+						loadedFiles:remove(key: cand);
 					});
 				});
 			});
@@ -461,10 +443,10 @@ Class is Loader{
 			# The keys array is owned (a var-decl init is a consumption
 			# position): nested loadFile calls claim hundreds of pool slots
 			# and would evict a pool-held keys array mid-iteration.
-			local Array of String is allDirs: :packageDirs:keys();
+			local Array of String is allDirs: packageDirs:keys();
 			allDirs:each(action: local Function(String is dirPath){
 				if({ dirPath:endsWith(suffix: dirSuffix) }, {
-					local String is namesJoined: :packageDirs:getString(key: dirPath, default: '');
+					local String is namesJoined: packageDirs:getString(key: dirPath);
 					local Array of String is names: namesJoined:split(delimiter: ';');
 					names:each(action: local Function(String is name){
 						:loadFile(filePath: (dirPath . '/' . name):copy());
@@ -476,7 +458,7 @@ Class is Loader{
 			});
 		});
 		if({ !resolved }, {
-			:parseErrors:push(item: :errText:errCannotResolveImport(wanted: wanted, className: c:name));
+			parseErrors:push(item: errText:errCannotResolveImport(wanted: wanted, className: c:name));
 		});
 	}
 
@@ -587,15 +569,15 @@ Class is Loader{
 	## @param c: [ClassInfo] to remove.
 	Function is removeClassFromLoaded(ClassInfo is c){
 		local Boolean is found: false;
-		while([Int is idx: 0], { !found && idx < :loadedClasses:length() }, {
-			local ClassInfo is cur: :loadedClasses:get(index: idx);
+		while([Int is idx: 0], { !found && idx < loadedClasses:length() }, {
+			local ClassInfo is cur: loadedClasses:get(index: idx);
 			if({ cur == c }, {
 				local Int is sh: idx;
-				while({ sh + 1 < :loadedClasses:length() }, {
-					:loadedClasses:set(index: sh, item: :loadedClasses:get(index: sh + 1));
+				while({ sh + 1 < loadedClasses:length() }, {
+					loadedClasses:set(index: sh, item: loadedClasses:get(index: sh + 1));
 					sh++;
 				});
-				:loadedClasses:pop();
+				loadedClasses:pop();
 				found: true;
 			}, {
 				idx++;
@@ -604,14 +586,14 @@ Class is Loader{
 	}
 
 	Function of ProgramNode is loadProgram(String is rootPath){
-		:loadedFiles: Map();
-		:loadedClasses: [];
-		:seenClassNames: Map:init();
-		:seenBareNames: Map:init();
-		:parseErrors: [];
+		loadedFiles: Map();
+		loadedClasses: [];
+		seenClassNames: Map();
+		seenBareNames: Map();
+		parseErrors: [];
 
 		# The input path anchors the scan roots before any resolution.
-		:rootInputPath: rootPath;
+		rootInputPath: rootPath;
 
 		# Root class lattice preloads, before any user code. Resolution
 		# prefers the migration stdlib (spec/lib) over the legacy lib.
@@ -642,12 +624,12 @@ Class is Loader{
 			'Cleanup'
 		]);
 		preloads:each(action: local Function(String is cls){
-			if({ !:indexBuilt }, {
+			if({ !indexBuilt }, {
 				:buildScanIndex();
 			});
 			local Array of String is cands: :candidatesFor(className: cls);
 			cands:each(action: local Function(String is cand){
-				if({ !:loadedFiles:has(key: cand) }, {
+				if({ !loadedFiles:has(key: cand) }, {
 					:loadFile(filePath: cand);
 				});
 			});
@@ -657,7 +639,7 @@ Class is Loader{
 		:appendImplicitClass();
 		:synthesizeInstanceImports();
 
-		return ProgramNode:init(classes: :loadedClasses);
+		return ProgramNode(classes: loadedClasses);
 	}
 
 	## E1/E2 full form: a field-ful class instance-imported
@@ -668,236 +650,13 @@ Class is Loader{
 	## imports synthesize nothing: their methods are self-free and
 	## dispatch stays elided (§2.4). Nested classes are included.
 	Function is synthesizeInstanceImports(){
-		:synthesizeInto(classes: :loadedClasses);
+		InstanceImportSynthesizer(loader: :):synthesizeInto(classes: loadedClasses);
 	}
 
-	## Recursive synthesis walk over a class list (nested classes included).
-	##
-	## @param classes: Candidate [ClassInfo] definitions.
-	Function is synthesizeInto([ClassInfo] is classes){
-		Loops:range(start: 0, end: classes:length(), worker: local Function(Int is sci){
-			local ClassInfo is c: classes:get(index: sci);
-			times(count: c:members:length(), worker: local Function(Int is mi){
-				local Member is m: c:members:get(index: mi);
-				if({ m:name == 'using' && m:hasInit }, {
-					match(on: m:initExpr, when: [
-						Expression:ArrayLit: local Function([Expression] is items){
-							times(count: items:length(), worker: local Function(Int is ii){
-								match(on: items:get(index: ii), when: [
-									Expression:ArrayLit: local Function([Expression] is subItems){
-										local String is pkgPrefix: '';
-										times(count: subItems:length(), worker: local Function(Int is si){
-											local Expression is seg: subItems:get(index: si);
-											match(on: seg, when: [
-												Expression:StringLit: local Function(String is value){
-													if({ value != '*' }, {
-														if({ pkgPrefix == '' }, {
-															pkgPrefix: value;
-														}, {
-															pkgPrefix: pkgPrefix . ':' . value;
-														});
-													});
-												},
-												Expression:UsingAs: local Function(String is className, [NamedArg] is args){
-													:synthesizeFor(c: c, asExpr: seg, pkgPrefix: pkgPrefix);
-												},
-												Expression:ArrayLit: local Function([Expression] is grpItems){
-													times(count: grpItems:length(), worker: local Function(Int is gi){
-														local Expression is g: grpItems:get(index: gi);
-														match(on: g, when: [
-															Expression:UsingAs: local Function(String is gclassName, [NamedArg] is gargs){
-																:synthesizeFor(c: c, asExpr: g, pkgPrefix: pkgPrefix);
-															},
-															else: {}
-														]);
-													});
-												},
-												else: {}
-											]);
-										});
-									},
-									else: {}
-								]);
-							});
-						},
-						else: {}
-					]);
-				});
-			});
-			times(count: c:members:length(), worker: local Function(Int is mi){
-				local Member is m: c:members:get(index: mi);
-				if({ m:kind == MemberKind:CLASS }, {
-					local [ClassInfo] is one: [m:nestedClass];
-					:synthesizeInto(classes: one);
-				});
-			});
-			# an inner class inherits the enclosing
-			# chain's as-imports — its instances carry their own synthesized
-			# fields, so the inherited functions dispatch on the inner.
-			:synthesizeInheritedImports(cls: c);
-		});
+	## Appends a diagnostic message to the loader error list.
+	Function is addParseError(String is item){
+		parseErrors:push(item: item);
 	}
-
-	## Walks [cls]'s base lattice and synthesizes each ancestor's as-entries
-	## onto [cls] itself (deduplicated per target by the field-presence
-	## check in synthesizeFor).
-	##
-	## @param cls: The class receiving the inherited imports.
-	## @param visited: The visited-class set — the walk marks on entry and
-	## terminates on revisit (any depth, cycles included).
-	Function is synthesizeInheritedImports(ClassInfo is cls, Map of String to String is visited: Map:init()){
-		:synthesizeInheritedImportsFrom(target: cls, cur: cls, visited: visited);
-	}
-
-	Function is synthesizeInheritedImportsFrom(ClassInfo is target, ClassInfo is cur, Map of String to String is visited){
-		local String is curKey: cur:namespaceJoined() . ':' . cur:name;
-		if({ visited:has(key: curKey) }, {
-			return;
-		});
-		visited:set(key: curKey, value: 'true');
-		each(list: cur:baseClasses, action: local Function(String is baseName){
-			local ClassInfo is base: :findLoadedBaseClass(childCls: cur, baseName: baseName);
-			if({ base:name != '' }, {
-				times(count: base:members:length(), worker: local Function(Int is mi){
-					local Member is m: base:members:get(index: mi);
-					if({ m:name == 'using' && m:hasInit }, {
-						match(on: m:initExpr, when: [
-							Expression:ArrayLit: local Function([Expression] is items){
-								times(count: items:length(), worker: local Function(Int is ii){
-									match(on: items:get(index: ii), when: [
-										Expression:ArrayLit: local Function([Expression] is subItems){
-											local String is pkgPrefix: '';
-											times(count: subItems:length(), worker: local Function(Int is si){
-												local Expression is seg: subItems:get(index: si);
-												match(on: seg, when: [
-													Expression:StringLit: local Function(String is value){
-														if({ value != '*' }, {
-															if({ pkgPrefix == '' }, {
-																pkgPrefix: value;
-															}, {
-																pkgPrefix: pkgPrefix . ':' . value;
-															});
-														});
-													},
-													Expression:UsingAs: local Function(String is className, [NamedArg] is args){
-														:synthesizeFor(c: target, asExpr: seg, pkgPrefix: pkgPrefix);
-													},
-													Expression:ArrayLit: local Function([Expression] is grpItems){
-														times(count: grpItems:length(), worker: local Function(Int is gi){
-															local Expression is g: grpItems:get(index: gi);
-															match(on: g, when: [
-																Expression:UsingAs: local Function(String is gclassName, [NamedArg] is gargs){
-																	:synthesizeFor(c: target, asExpr: g, pkgPrefix: pkgPrefix);
-																},
-																else: {}
-															]);
-														});
-													},
-													else: {}
-												]);
-											});
-										},
-										else: {}
-									]);
-								});
-							},
-							else: {}
-						]);
-					});
-				});
-				:synthesizeInheritedImportsFrom(target: target, cur: base, visited: visited);
-			});
-		});
-	}
-
-	## Synthesizes the hidden field for one as-entry when its target is
-	## field-ful. The synthesized initializer is the constructor call with
-	## the as-form's literal arguments, so argument checking happens
-	## through the ordinary field-init path.
-	##
-	## @param c: The importing class.
-	## @param asExpr: The USING_AS expression node.
-	Function is synthesizeFor(ClassInfo is c, Expression is asExpr, String is pkgPrefix: ''){
-		local String is targetName: '';
-		local [NamedArg] is asArgs: [];
-		match(on: asExpr, when: [
-			Expression:UsingAs: local Function(String is className, [NamedArg] is args){
-				targetName: className;
-				asArgs: args;
-			},
-			else: {}
-		]);
-		local ClassInfo is target: if({ pkgPrefix != '' }, {
-			:findLoadedClassInNamespace(name: targetName, nsJoined: pkgPrefix);
-		}, {
-			:findLoadedClass(name: targetName);
-		});
-		if({ target:name == '' }, {
-			return;
-		});
-		local String is alias: asExpr:usingAsAlias;
-		if({ alias == '' && !:isFieldFul(c: target) }, {
-			return;
-		});
-		local String is fieldName: if({ alias != '' }, { alias }, { '_import_' . targetName });
-		local Boolean is already: false;
-		local [Member] is members: c:members;
-		while([Int is mi: 0], { !already && mi < members:length() }, {
-			local Member is m: members:get(index: mi);
-			if({ m:name == fieldName }, {
-				# an inherited-import synthesis
-				# finds the field already synthesized from the class's own
-				# using (or a prior ancestor hop) — deduplicate silently. A
-				# DECLARED member with that name is still a collision.
-				local Boolean is isCallInit: false;
-				if({ m:kind == MemberKind:FIELD && m:hasInit }, {
-					match(on: m:initExpr, when: [
-						Expression:Call: local Function(CallData is call){
-							isCallInit: true;
-						},
-						else: {}
-					]);
-				});
-				if({ isCallInit }, {
-					already: true;
-				}, {
-					:parseErrors:push(item: :errText:errSyntheticImportCollision(fieldName: fieldName, className: c:name));
-				});
-			});
-			mi++;
-		});
-		if({ already }, {
-			return;
-		});
-		local Member is field: Member(kind: MemberKind:FIELD);
-		field:name: fieldName;
-		field:memberType: Type(name: targetName);
-		local Expression is recv: Expression:Ident(name: targetName);
-		local CallData is callData: CallData(target: recv, name: 'init', args: asArgs);
-		local Expression is ctor: Expression:Call(call: callData);
-		field:hasInit: true;
-		field:initExpr: ctor;
-		field:setSourceFile(file: c:sourceFile);
-		field:setLine(line: asExpr:line);
-		members:push(item: field);
-	}
-
-	## True when [c] declares real fields (metadata pseudo-members excluded).
-	##
-	## @param c: Candidate [ClassInfo] definition.
-	## @return: true when field-ful.
-	Function of Boolean is isFieldFul(ClassInfo is c){
-		local Boolean is found: false;
-		while([Int is mi: 0], { !found && mi < c:members:length() }, {
-			local Member is m: c:members:get(index: mi);
-			if({ m:kind == MemberKind:FIELD && m:name != 'using' && m:name != 'namespace' && m:name != 'castable' }, {
-				found: true;
-			});
-			mi++;
-		});
-		return found;
-	}
-
 	## Finds an already-loaded class by name (top level only; nested
 	## classes are not importable — one class per named file).
 	##
@@ -906,12 +665,12 @@ Class is Loader{
 	Function of ClassInfo is findLoadedClass(String is name){
 		local ClassInfo is res: ClassInfo(name: '', baseClass: '', members: []);
 		local Boolean is found: false;
-		local Int is count: :loadedClasses:length();
+		local Int is count: loadedClasses:length();
 		while(
 			[Int is idx: 0],
 			{ !found && idx < count },
 			{
-				local ClassInfo is cand: :loadedClasses:get(index: idx);
+				local ClassInfo is cand: loadedClasses:get(index: idx);
 				idx++;
 				if({ cand:name == name }, {
 					res: cand;
@@ -981,10 +740,10 @@ Class is Loader{
 		if({ sameNs:name != '' && (sameNs:namespaceJoined() . ':' . sameNs:name) != selfKey }, {
 			return sameNs;
 		});
-		local Int is count: :loadedClasses:length();
+		local Int is count: loadedClasses:length();
 		local Int is idx: 0;
 		while({ idx < count }, {
-			local ClassInfo is cand: :loadedClasses:get(index: idx);
+			local ClassInfo is cand: loadedClasses:get(index: idx);
 			idx++;
 			if({ cand:name == baseName && (cand:namespaceJoined() . ':' . cand:name) != selfKey }, {
 				return cand;
@@ -997,12 +756,12 @@ Class is Loader{
 	Function of ClassInfo is findLoadedClassInNamespace(String is name, String is nsJoined){
 		local ClassInfo is res: ClassInfo(name: '', baseClass: '', members: []);
 		local Boolean is found: false;
-		local Int is count: :loadedClasses:length();
+		local Int is count: loadedClasses:length();
 		while(
 			[Int is idx: 0],
 			{ !found && idx < count },
 			{
-				local ClassInfo is cand: :loadedClasses:get(index: idx);
+				local ClassInfo is cand: loadedClasses:get(index: idx);
 				idx++;
 				if({ cand:name == name && cand:namespaceJoined() == nsJoined }, {
 					res: cand;
@@ -1022,8 +781,8 @@ Class is Loader{
 	## implicit Class would cycle). Enum keeps its own root per the
 	## enumHeader contract.
 	Function is appendImplicitClass(){
-		Loops:range(start: 0, end: :loadedClasses:length(), worker: local Function(Int is ci){
-			local ClassInfo is c: :loadedClasses:get(index: ci);
+		range(start: 0, end: loadedClasses:length(), worker: local Function(Int is ci){
+			local ClassInfo is c: loadedClasses:get(index: ci);
 			if({ c:baseClass != 'Enum' && c:baseClasses:length() == 0 && c:name != 'Any' }, {
 				c:withBaseClasses(name: c:name, baseClasses: ['Class'], members: c:members);
 			});

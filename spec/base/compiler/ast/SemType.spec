@@ -20,7 +20,6 @@ Enum is SemType {
 		['base', 'compiler', 'ast', Primitive],
 		['base', 'compiler', 'ast', Type],
 		['base', 'compiler', 'lexer', Keyword],
-		['base', 'struct', Array],
 		['base', 'struct', Map],
 		['base', 'sys', as Conditional()],
 		['base', 'sys', as Loops()]
@@ -77,7 +76,8 @@ Enum is SemType {
 	## True when this type is an unsigned integer primitive (Byte/UInt8/16/32/64/128/USize/Rune).
 	Function of Boolean is isUnsigned(){
 		local Primitive is p: :primitive();
-		return p == Primitive:BYTE || p == Primitive:UINT8 || p == Primitive:UINT16 || p == Primitive:UINT32 || p == Primitive:UINT64 || p == Primitive:UINT128 || p == Primitive:USIZE || p == Primitive:RUNE;
+		return p == Primitive:BYTE || p == Primitive:UINT8 || p == Primitive:UINT16 || p == Primitive:UINT32
+			|| p == Primitive:UINT64 || p == Primitive:UINT128 || p == Primitive:USIZE || p == Primitive:RUNE;
 	}
 
 	## True when this type is a floating-point primitive (Float32/Float).
@@ -568,7 +568,7 @@ Enum is SemType {
 			},
 			SemType:MapOf: local Function of String(SemType is key, SemType is val){
 				if({ key:isEmpty() || val:isEmpty() }, { return 'Map'; });
-				return ('Map:' . key:toKey() . ':' . val:toKey()):intern();
+				return "Map:{{key:toKey()}}:{{val:toKey()}}":intern();
 			},
 			SemType:FnOf: local Function of String(SemType is ret){
 				if({ ret:isEmpty() || ret:isVoid() }, { return 'Function'; });
@@ -578,20 +578,19 @@ Enum is SemType {
 				if({ path:length() == 1 && params:length() == 0 }, { return path:get(index: 0); });
 				local String is base: :baseName();
 				if({ params:length() == 0 }, { return base; });
-				local String is out: base;
+				local Array of String is parts: Array([base]);
 				times(count: params:length(), worker: local Function(Int is i){
 					local SemType is p: params:get(index: i);
-					out: out . ':' . p:toKey();
+					parts:add(item: p:toKey());
 				});
-				return out:intern();
+				return parts:join(separator: ':'):intern();
 			},
 			SemType:UnionOf: local Function of String([SemType] is members){
-				local String is out: '';
+				local Array of String is parts: Array();
 				times(count: members:length(), worker: local Function(Int is i){
-					if({ i > 0 }, { out: out . '|'; });
-					out: out . members:get(index: i):toKey();
+					parts:add(item: members:get(index: i):toKey());
 				});
-				return out:intern();
+				return parts:join(separator: '|'):intern();
 			}
 		]);
 	}
@@ -605,37 +604,37 @@ Enum is SemType {
 			SemType:StrView: { 'Str' },
 			SemType:ArrayOf: local Function of String(SemType is elem){
 				if({ elem:isEmpty() }, { return 'Array'; });
-				return 'Array ' . Keyword:OF:value() . ' ' . elem:toDisplayString();
+				return "Array {{Keyword:OF:value()}} {{elem:toDisplayString()}}";
 			},
 			SemType:ListOf: local Function of String(SemType is elem){
 				if({ elem:isEmpty() }, { return 'List'; });
-				return 'List ' . Keyword:OF:value() . ' ' . elem:toDisplayString();
+				return "List {{Keyword:OF:value()}} {{elem:toDisplayString()}}";
 			},
 			SemType:MapOf: local Function of String(SemType is key, SemType is val){
 				if({ key:isEmpty() || val:isEmpty() }, { return 'Map'; });
-				return 'Map ' . Keyword:OF:value() . ' ' . key:toDisplayString() . ' ' . Keyword:TO:value() . ' ' . val:toDisplayString();
+				return "Map {{Keyword:OF:value()}} {{key:toDisplayString()}} {{Keyword:TO:value()}} {{val:toDisplayString()}}";
 			},
 			SemType:FnOf: local Function of String(SemType is ret){
 				if({ ret:isEmpty() || ret:isVoid() }, { return 'Function'; });
-				return 'Function ' . Keyword:OF:value() . ' ' . ret:toDisplayString();
+				return "Function {{Keyword:OF:value()}} {{ret:toDisplayString()}}";
 			},
 			SemType:Named: local Function of String([String] is path, [SemType] is params){
 				if({ path:length() == 1 && params:length() == 0 }, { return path:get(index: 0); });
 				local String is base: :baseName();
 				if({ params:length() == 0 }, { return base; });
-				local String is out: base . ' ' . Keyword:OF:value() . ' ' . params:get(index: 0):toDisplayString();
+				local String is head: "{{base}} {{Keyword:OF:value()}} {{params:get(index: 0):toDisplayString()}}";
+				local Array of String is parts: Array([head]);
 				range(start: 1, end: params:length(), worker: local Function(Int is i){
-					out: out . ' ' . Keyword:TO:value() . ' ' . params:get(index: i):toDisplayString();
+					parts:add(item: params:get(index: i):toDisplayString());
 				});
-				return out;
+				return parts:join(separator: " {{Keyword:TO:value()}} ");
 			},
 			SemType:UnionOf: local Function of String([SemType] is members){
-				local String is out: '';
+				local Array of String is parts: Array();
 				times(count: members:length(), worker: local Function(Int is i){
-					if({ i > 0 }, { out: out . ' | '; });
-					out: out . members:get(index: i):toDisplayString();
+					parts:add(item: members:get(index: i):toDisplayString());
 				});
-				return out;
+				return parts:join(separator: ' | ');
 			}
 		]);
 	}
@@ -644,27 +643,27 @@ Enum is SemType {
 	Function of Type is toAstType(){
 		return match(on: :, when: [
 			SemType:Empty: { Type:EMPTY },
-			SemType:Prim: local Function of Type(Primitive is kind){ return Type:init(name: kind:value()); },
-			SemType:StrView: { Type:init(name: 'Str') },
+			SemType:Prim: local Function of Type(Primitive is kind){ return Type(name: kind:value()); },
+			SemType:StrView: { Type(name: 'Str') },
 			SemType:ArrayOf: local Function of Type(SemType is elem){
-				if({ elem:isEmpty() }, { return Type:init(name: 'Array'); });
+				if({ elem:isEmpty() }, { return Type(name: 'Array'); });
 				return Type:withParams(name: 'Array', params: [elem:toAstType()]);
 			},
 			SemType:ListOf: local Function of Type(SemType is elem){
-				if({ elem:isEmpty() }, { return Type:init(name: 'List'); });
+				if({ elem:isEmpty() }, { return Type(name: 'List'); });
 				return Type:withParams(name: 'List', params: [elem:toAstType()]);
 			},
 			SemType:MapOf: local Function of Type(SemType is key, SemType is val){
-				if({ key:isEmpty() || val:isEmpty() }, { return Type:init(name: 'Map'); });
+				if({ key:isEmpty() || val:isEmpty() }, { return Type(name: 'Map'); });
 				return Type:withParams(name: 'Map', params: [key:toAstType(), val:toAstType()]);
 			},
 			SemType:FnOf: local Function of Type(SemType is ret){
-				if({ ret:isEmpty() || ret:isVoid() }, { return Type:init(name: 'Function'); });
+				if({ ret:isEmpty() || ret:isVoid() }, { return Type(name: 'Function'); });
 				return Type:withParams(name: 'Function', params: [ret:toAstType()]);
 			},
 			SemType:Named: local Function of Type([String] is path, [SemType] is params){
 				local String is base: :baseName();
-				if({ params:length() == 0 }, { return Type:init(name: base); });
+				if({ params:length() == 0 }, { return Type(name: base); });
 				local [Type] is ps: [];
 				times(count: params:length(), worker: local Function(Int is i){
 					ps:push(item: params:get(index: i):toAstType());
