@@ -1,5 +1,5 @@
 #! Generic tagged enums (post-name type params, the class grammar):
-#! `Enum is Maybe of T { ... }` and `Enum is Result of T to E { ... }`.
+#! `Enum is Maybe of T { ... }` and `Enum is Result[T, E] { ... }`.
 #! Covers single- and two-parameter declarations, scalar and ref
 #! payloads, bare-path payload-less construction, match binding of the
 #! grounded payload types, and the variant identity contract (name/

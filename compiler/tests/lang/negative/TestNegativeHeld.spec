@@ -26,7 +26,7 @@ Class is N30Base{
 Class of N30Base is N30Child{
 	held replace String is label: 'sub';
 }
-Class is App{ replace Function is init(Map of String to String is args){} }
+Class is App{ replace Function is init(Map of String is args){} }
 ''',
 			expect: "combines 'held' with 'replace'/'merge'"
 		);
@@ -38,7 +38,7 @@ Class is App{ replace Function is init(Map of String to String is args){} }
 Class is N30Self{
 	held String is label: 'seed';
 	held String is fromSelf: :label;
-	replace Function is init(Map of String to String is args){}
+	replace Function is init(Map of String is args){}
 }
 ''',
 			expect: "':' is not available"
@@ -51,7 +51,7 @@ Class is N30Self{
 Class is N30Cycle{
 	held String is a: N30Cycle:b . '!';
 	held String is b: 'seed';
-	replace Function is init(Map of String to String is args){}
+	replace Function is init(Map of String is args){}
 }
 ''',
 			expect: 'of the same class; the once-guards would deadlock'
@@ -80,7 +80,7 @@ Class is Probe{
 Class is N31Fn{
 	held Function of Int is twice(Int is a){ return a * 2; }
 	held Function of Int is twice(Int is a, Int is b){ return a + b; }
-	replace Function is init(Map of String to String is args){}
+	replace Function is init(Map of String is args){}
 }
 ''',
 			expect: 'held functions do not overload'
@@ -95,7 +95,7 @@ Class is N31NoSelf{
 	held Function of Int is usesSelf(){
 		return :scale;
 	}
-	replace Function is init(Map of String to String is args){}
+	replace Function is init(Map of String is args){}
 }
 ''',
 			expect: "A held member body has no instance: ':' is not available"
@@ -109,7 +109,7 @@ Class is N32Bad{
 	held Function of Int is resolveHeld(String is name, Function of String is missing){
 		return 1;
 	}
-	replace Function is init(Map of String to String is args){}
+	replace Function is init(Map of String is args){}
 }
 ''',
 			expect: "must be declared exactly 'held Function of <T> is resolveHeld(String is name, Function of <T> is missing)'"
@@ -123,7 +123,7 @@ Class is N32Loop{
 	held Function of Int is resolveHeld(String is name, Function of Int is missing){
 		return N32Loop:neverDeclared;
 	}
-	replace Function is init(Map of String to String is args){}
+	replace Function is init(Map of String is args){}
 }
 ''',
 			expect: 'The resolution hook cannot resolve through its own class prefix'

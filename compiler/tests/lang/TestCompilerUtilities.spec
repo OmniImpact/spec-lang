@@ -186,7 +186,7 @@ Class of SpecUnitTest is TestCompilerUtilities{
 	Function is testTypeToStringThreeGenericParams(){
 		local Type is t: Type(name: 'Triple');
 		t:params: [Type(name: 'Int'), Type(name: 'String'), Type(name: 'Boolean')];
-		Assert:areEqualString('Triple of Int, String, Boolean', t:toString());
+		Assert:areEqualString('Triple[Int, String, Boolean]', t:toString());
 	}
 
 	## Verifies OptimizerPipeline registers all 7 passes explicitly and reports live order.

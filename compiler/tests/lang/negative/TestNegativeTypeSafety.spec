@@ -40,7 +40,7 @@ Class is StrictListNotArray{
 		Assert:compilerRejects(
 			source: '''
 Class is MapValueMismatch{
-	local Map of String to Int is ages: ['ana': 'ten'];
+	local Map of Int is ages: ['ana': 'ten'];
 }
 ''',
 			expect: "Cannot assign 'Map:String:String' to 'Map:String:Int'"
@@ -51,7 +51,7 @@ Class is MapValueMismatch{
 		Assert:compilerRejects(
 			source: '''
 Class is UndefinedIdentifier{
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local Int is total: untrackedTotal + 1;
 	}
 }
@@ -68,7 +68,7 @@ Class is NonBooleanConditionControl{
 		['base', 'sys', as Conditional()]
 	];
 
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		Conditional:if(check: { 1 }, then: {
 			local Int is unused: 0;
 		});
@@ -89,7 +89,7 @@ Class is UnassignedFieldRead{
 
 	local String is label;
 
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		Output:line(:label);
 	}
 }
@@ -106,7 +106,7 @@ Class is CallArgumentMismatch{
 		return n * 2;
 	}
 
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local Int is result: :double(n: 'not-a-number');
 	}
 }
@@ -143,7 +143,7 @@ Class is IncompleteWhenBranches{
 		Assert:compilerRejects(
 			source: '''
 Class is IncompatibleArrayElements{
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local Int is n: [1, 'mixed']:length();
 	}
 }
@@ -156,7 +156,7 @@ Class is IncompatibleArrayElements{
 		Assert:compilerRejects(
 			source: '''
 Class is ByteAssignmentMismatch{
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local Byte is direct: 5;
 	}
 }
@@ -169,7 +169,7 @@ Class is ByteAssignmentMismatch{
 		Assert:compilerRejects(
 			source: '''
 Class is ByteStringCastMismatch{
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local Byte is fromString: 'hello' as Byte;
 	}
 }
@@ -182,7 +182,7 @@ Class is ByteStringCastMismatch{
 		Assert:compilerRejects(
 			source: '''
 Class is BitwiseOperandMismatch{
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local Int is bad: 'oops' & 1;
 	}
 }
@@ -195,7 +195,7 @@ Class is BitwiseOperandMismatch{
 		Assert:compilerRejects(
 			source: '''
 Class is BitwiseComplementMismatch{
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local Int is badComplement: ~2.5;
 	}
 }
@@ -219,7 +219,7 @@ Class is InvalidHexLiteral{
 		Assert:compilerRejects(
 			source: '''
 Class is BareListGuard{
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local List is bare;
 	}
 }
@@ -244,7 +244,7 @@ Class of StrictAnimal is StrictDog{
 }
 
 Class is StrictNegativeTest{
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local Any is anyRef: StrictDog:init();
 		anyRef:fetch();
 	}
@@ -258,7 +258,7 @@ Class is StrictNegativeTest{
 		Assert:compilerRejects(
 			source: '''
 Class is N17StringRelationalMixed{
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local String is s: 'm';
 		local Int is n: 5;
 		local Boolean is b: s >= n;
@@ -278,7 +278,7 @@ Class is N22FunctionTypedParam{
 		['base', 'sys', as Output()]
 	];
 
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local Function is voidClosure: { Output:line('side effect'); };
 		Conditional:if(check: voidClosure, then: {
 			Output:line('branched');
@@ -298,7 +298,7 @@ Class is N23VoidInValueContext{
 		['base', 'sys', as Conditional()]
 	];
 
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local String is a: Conditional:if(check: { true }, then: { 'x' });
 	}
 }
@@ -311,7 +311,7 @@ Class is N23VoidInValueContext{
 		Assert:compilerRejects(
 			source: '''
 Class is N24FunctionColonSyntax{
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local Function:Int is fn: { 42 };
 	}
 }
@@ -371,7 +371,7 @@ Class is MapDefaultMismatch{
 		['base', 'struct', Map]
 	];
 	replace Function is init(){
-		local Map of String to Int is ages: ['a': 1];
+		local Map of Int is ages: ['a': 1];
 		local Int is v: ages:get(key: 'a', default: 'bad');
 	}
 }
@@ -394,7 +394,7 @@ Class is App{
 	replace [[String]] is using: [
 		['base', 'sys', as Conditional()]
 	];
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local Maybe of Int is m: Maybe:Some(value: 42);
 		local Int is v: match(on: m, when: [
 			Maybe:Some: local Function of Int(String is v){ return 1; },
@@ -411,7 +411,7 @@ Class is App{
 		Assert:compilerRejects(
 			source: '''
 Class is UninitLocalApp{
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local String is s;
 	}
 }
@@ -430,7 +430,7 @@ Class is UninitFieldHolder{
 	}
 }
 Class is UninitFieldApp{
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local UninitFieldHolder is h: UninitFieldHolder:init();
 	}
 }
@@ -444,7 +444,7 @@ Class is UninitFieldApp{
 			source: '''
 Class is UninitHeldApp{
 	held String is cached;
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local Int is x: 1;
 	}
 }
@@ -461,7 +461,7 @@ Class is UninitPubHolder{
 	UninitPubDummy is item;
 }
 Class is UninitPubApp{
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local UninitPubHolder is h: UninitPubHolder:init();
 	}
 }
@@ -482,7 +482,7 @@ Class is MissingReturnApp{
 			return 'ok';
 		});
 	}
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local String is s: :maybeName(flag: true);
 	}
 }
@@ -495,7 +495,7 @@ Class is MissingReturnApp{
 		Assert:compilerRejects(
 			source: '''
 Class is MixedSignedUnsignedCompare{
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local Int is a: -1;
 		local UInt8 is b: 1 as UInt8;
 		local Boolean is c: a < b;
@@ -510,7 +510,7 @@ Class is MixedSignedUnsignedCompare{
 		Assert:compilerRejects(
 			source: '''
 Class is MixedUnsignedWidths{
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local UInt8 is a: 1 as UInt8;
 		local UInt32 is b: 1000 as UInt32;
 		local UInt8 is c: a + b;
@@ -525,7 +525,7 @@ Class is MixedUnsignedWidths{
 		Assert:compilerRejects(
 			source: '''
 Class is MixedSignedUnsignedAdd{
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local UInt8 is a: 1 as UInt8;
 		local UInt8 is b: a + 1;
 	}
@@ -539,7 +539,7 @@ Class is MixedSignedUnsignedAdd{
 		Assert:compilerRejects(
 			source: '''
 Class is MixedSignedUnsignedBitwise{
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local UInt32 is a: 255 as UInt32;
 		local UInt32 is b: a & 15;
 	}
@@ -567,10 +567,10 @@ Class of MergeNonMergeableBase is MergeNonMergeableChild{
 		Assert:compilerRejects(
 			source: '''
 Class is MergeTypeMismatchBase{
-	Map of String to Int is scores: ['a': 1];
+	Map of Int is scores: ['a': 1];
 }
 Class of MergeTypeMismatchBase is MergeTypeMismatchChild{
-	merge Map of String to String is scores: ['a': 'one'];
+	merge Map of String is scores: ['a': 'one'];
 }
 ''',
 			expect: 'does not match ancestor type'

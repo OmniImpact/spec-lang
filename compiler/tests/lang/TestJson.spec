@@ -165,7 +165,7 @@ Class is SideChannelCaller{
 	replace [[String]] is using: [
 		['base', 'data', as Json()]
 	];
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		:hasError();
 	}
 }
@@ -181,7 +181,7 @@ Class is SilentCaller{
 	replace [[String]] is using: [
 		['base', 'data', as Json()]
 	];
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		Json:errorMessage();
 	}
 }

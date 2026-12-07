@@ -597,12 +597,6 @@ Class is Parser{
 			:advance();
 			local Token is tp1: :advance();
 			outParams:push(item: tp1:getValue());
-			# [LEGACY-TO] Remove this `Keyword:TO` branch in Step 5.
-			if({ :checkKeyword(kw: Keyword:TO) }, {
-				:advance();
-				local Token is tp2: :advance();
-				outParams:push(item: tp2:getValue());
-			});
 		});
 	}
 
@@ -1025,12 +1019,6 @@ Class is Parser{
 			if({ typeName == 'Function' }, {
 				params:push(item: :parseType());
 			}, {
-				params:push(item: :parseSingleType());
-			});
-
-			# [LEGACY-TO] Remove this `Keyword:TO` branch in Step 5.
-			if({ :checkKeyword(kw: Keyword:TO) }, {
-				:advance();
 				params:push(item: :parseSingleType());
 			});
 

@@ -10,7 +10,7 @@ Class is App{
 	replace [[String]] is using: [
 		['base', 'sys', as Conditional()]
 	];
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		as: if(check: true, then: {});
 	}
 }
@@ -26,7 +26,7 @@ Class is App{
 	replace [[String]] is using: [
 		['base', 'sys', as Conditional()]
 	];
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local String is x: if({ 1 > 0 }, { 'text' }, { 42 });
 	}
 }
@@ -49,7 +49,7 @@ Class is App{
 	replace [[String]] is using: [
 		['base', 'sys', as Conditional()]
 	];
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local Sink is s: Sink:file;
 		local String is wrong: match(on: s, when: [
 			Mode:on: { 'x' },
@@ -73,7 +73,7 @@ Class is App{
 	replace [[String]] is using: [
 		['base', 'sys', as Conditional()]
 	];
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local String is partial: match(on: Mode:on, when: [
 			Mode:on: { 'on' }
 		]);
@@ -95,7 +95,7 @@ Class is App{
 	replace [[String]] is using: [
 		['base', 'sys', as Conditional()]
 	];
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		match(on: Mode:on, when: [
 			Mode:on: {}
 		]);
@@ -117,7 +117,7 @@ Class is App{
 	replace [[String]] is using: [
 		['base', 'sys', as Conditional()]
 	];
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local String is s: match(on: Mode:on, when: [
 			Mode:on: { 'on' },
 			Mode:off: { 'off' },
@@ -141,7 +141,7 @@ Class is App{
 	replace [[String]] is using: [
 		['base', 'sys', as Conditional()]
 	];
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local Shape is sh: Shape:Circle(r: 5);
 		local Int is x: match(on: sh, when: [
 			Shape:Circle: local Function of Int(Int is r, Int is extra){ return r; },
@@ -165,7 +165,7 @@ Class is App{
 	replace [[String]] is using: [
 		['base', 'sys', as Conditional()]
 	];
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local Shape is sh: Shape:Circle(r: 5);
 		local Int is x: match(on: sh, when: [
 			Shape:Circle: local Function of Int(String is r){ return 1; },
@@ -185,7 +185,7 @@ Class is App{
 	replace [[String]] is using: [
 		['base', 'sys', as Loops()]
 	];
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local Function of Boolean is cond: local Function of Boolean(){ return true; };
 		local Function is body: local Function(){};
 		while([Int is i: 0], cond, body);
@@ -203,8 +203,8 @@ Class is App{
 	replace [[String]] is using: [
 		['base', 'sys', as Conditional()]
 	];
-	replace Function is init(Map of String to String is args){
-		local Map of Any to Any is table: [:];
+	replace Function is init(Map of String is args){
+		local Map[Any, Any] is table: [:];
 		match(when: table);
 	}
 }
@@ -220,7 +220,7 @@ Class is App{
 	replace [[String]] is using: [
 		['base', 'sys', as Conditional()]
 	];
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local Int is n: 5;
 		match(when: [
 			{ n > 1 }: local Function(Int is x){},
@@ -245,7 +245,7 @@ Class is App{
 	replace [[String]] is using: [
 		['base', 'sys', as Conditional()]
 	];
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local Shape is sh: Shape:Dot;
 		local String is r: match(on: sh, when: [
 			Shape:Circle: local Function(Int is r){ return 'circle'; },
@@ -265,7 +265,7 @@ Class is App{
 	replace [[String]] is using: [
 		['base', 'sys', as Conditional()]
 	];
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local Int is score: 50;
 		local String is r: match(when: [
 			{ score >= 90 }: { 'excellent' },

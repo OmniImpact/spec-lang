@@ -108,7 +108,7 @@ Class is ProjectScaffolder{
 		s: "{{s}}\t\t['base', 'sys', as Output()],\n";
 		s: "{{s}}\t\t['base', 'struct', Map]\n";
 		s: "{{s}}\t];\n\n";
-		s: "{{s}}\treplace Function is init(Map of String to String is args){\n";
+		s: "{{s}}\treplace Function is init(Map of String is args){\n";
 		s: "{{s}}\t\tOutput:line(text: \"Hello from {{projectName}}!\");\n";
 		s: "{{s}}\t}\n";
 		s: "{{s}}}\n";

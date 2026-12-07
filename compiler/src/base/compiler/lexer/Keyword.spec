@@ -16,6 +16,5 @@ Enum of String is Keyword {
 	IS: 'is',
 	AS: 'as',
 	OF: 'of',
-	TO: 'to',
 	RETURN: 'return'
 }

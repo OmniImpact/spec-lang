@@ -43,7 +43,7 @@ Class of LintRule is MigrateToGenericsRule{
 			local Int is j: startIdx + 1;
 			while({ j < n && depth > 0 }, {
 				local Token is tj: toks:get(index: j);
-				if({ tj:getTokenKind() == TokenKind:KEYWORD && tj:getValue() == Keyword:TO:value() }, {
+				if({ tj:getTokenKind() == TokenKind:KEYWORD && tj:getValue() == 'to' }, {
 					return -1;
 				});
 				local String is vj: tj:getValue();
@@ -80,7 +80,7 @@ Class of LintRule is MigrateToGenericsRule{
 			if({ innerEnd < 0 }, { return -1; });
 			if({ innerEnd + 1 < n
 				&& toks:get(index: innerEnd + 1):getTokenKind() == TokenKind:KEYWORD
-				&& toks:get(index: innerEnd + 1):getValue() == Keyword:TO:value() }, {
+				&& toks:get(index: innerEnd + 1):getValue() == 'to' }, {
 				return -1;
 			});
 			return innerEnd;
@@ -124,7 +124,7 @@ Class of LintRule is MigrateToGenericsRule{
 		local Int is i: 0;
 		while({ i < n }, {
 			local Token is t: toks:get(index: i);
-			if({ t:getTokenKind() == TokenKind:KEYWORD && t:getValue() == Keyword:TO:value() }, {
+			if({ t:getTokenKind() == TokenKind:KEYWORD && t:getValue() == 'to' }, {
 				local Int is ofIdx: findMatchingOf(toks: toks, toIdx: i);
 				if({ ofIdx >= 1 }, {
 					local String is baseName: toks:get(index: ofIdx - 1):getValue();
@@ -147,7 +147,7 @@ Class of LintRule is MigrateToGenericsRule{
 		local Int is i: 0;
 		while({ i < n }, {
 			local Token is toTok: toks:get(index: i);
-			if({ toTok:getTokenKind() == TokenKind:KEYWORD && toTok:getValue() == Keyword:TO:value() }, {
+			if({ toTok:getTokenKind() == TokenKind:KEYWORD && toTok:getValue() == 'to' }, {
 				local Int is ofIdx: findMatchingOf(toks: toks, toIdx: i);
 				if({ ofIdx >= 1 && ofIdx + 1 < i && i + 1 < n }, {
 					local Token is baseTok: toks:get(index: ofIdx - 1);

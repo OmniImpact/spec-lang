@@ -9,7 +9,7 @@ Class of SpecUnitTest is TestNegativeReceivers{
 Class is N1SelfRead{
 	local Int is count: 5;
 	Function of Int is bump(){ return :count + 1; }
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local Int is v: N1SelfRead:bump();
 	}
 }
@@ -22,7 +22,7 @@ Class is N1SelfRead{
 		Assert:compilerRejects(
 			source: '''
 Class is N2UndefinedBare{
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		nope();
 	}
 }
@@ -39,7 +39,7 @@ Class is N3Collision{
 		['base', 'math', as Math()]
 	];
 	Function of Int is round(){ return 1; }
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		round();
 	}
 }
@@ -52,7 +52,7 @@ Class is N3Collision{
 		Assert:compilerRejects(
 			source: '''
 Class is N10InitOnInstance{
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local N10InitOnInstance is again: N10InitOnInstance:init();
 		again:init();
 	}
@@ -69,7 +69,7 @@ Class is Target{
 	Int is n: 5;
 }
 Class is N11PrefixField{
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local Int is x: Target:n;
 	}
 }
@@ -85,7 +85,7 @@ Class is N12NoMergedOnColon{
 	replace [[String]] is using: [
 		['base', 'math', as Math()]
 	];
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local Int is x: :round(value: 1.5);
 	}
 }
@@ -98,7 +98,7 @@ Class is N12NoMergedOnColon{
 		Assert:compilerRejects(
 			source: '''
 Class is N13NoMagicSelf{
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local N13NoMagicSelf is x: self;
 	}
 }

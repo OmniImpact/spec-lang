@@ -9,7 +9,7 @@ Class of SpecUnitTest is TestNegativeRuntime{
 		Assert:runFails(
 			source: '''
 Class is ByteRangePanicTest{
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local Byte is b: 300 as Byte;
 	}
 }
@@ -43,7 +43,7 @@ Class is HeldPanicRegistry{
 }
 
 Class is HeldResolverPanicTest{
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local HeldEntry2 is boom: HeldPanicRegistry:phantom;
 	}
 }

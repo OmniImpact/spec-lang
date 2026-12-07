@@ -58,7 +58,7 @@ Class of SpecUnitTest is TestSemType{
 		Assert:isTrue(mapNested:mapKeyType():equals(other: SemTypes:STRING));
 		Assert:isTrue(mapNested:mapValType():equals(other: arrInt));
 		Assert:areEqualString('Map:String:Array:Int', mapNested:toKey());
-		Assert:areEqualString('Map of String to Array of Int', mapNested:toDisplayString());
+		Assert:areEqualString('Map[String, Array of Int]', mapNested:toDisplayString());
 
 		local SemType is bareMap: SemTypes:mapOf(key: SemTypes:EMPTY, val: SemTypes:EMPTY);
 		Assert:isTrue(bareMap:isMap());
@@ -121,7 +121,7 @@ Class of SpecUnitTest is TestSemType{
 		local SemType is substituted: pattern:substitute(subst: bindings);
 		Assert:isTrue(substituted:equals(other: concrete));
 
-		# Conflicting binding: Pair of T to T unified with Pair of Int to String must fail.
+		# Conflicting binding: Pair[T, T] unified with Pair[Int, String] must fail.
 		local SemType is tVar: SemTypes:named(name: 'T');
 		local SemType is pairPat: SemTypes:namedWithParams(name: 'Pair', params: [tVar, tVar]);
 		local SemType is pairBad: SemTypes:namedWithParams(name: 'Pair', params: [SemTypes:INT, SemTypes:STRING]);

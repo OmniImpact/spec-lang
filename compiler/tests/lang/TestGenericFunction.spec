@@ -1,5 +1,5 @@
 #! SpecUnit sweep (from generic_function_test.spec): a Function-typed
-#! parameter — a Function of String to Boolean value (held in an
+#! parameter — a Function[String, Boolean] value (held in an
 #! unassigned local, so possibly null) flows through a named-argument
 #! call into a Function-typed parameter and the call still returns.
 

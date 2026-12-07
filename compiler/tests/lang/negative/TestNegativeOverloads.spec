@@ -9,7 +9,7 @@ Class of SpecUnitTest is TestNegativeOverloads{
 Class is N12Identical{
 	Function of Int is f(Int is v){ return v; }
 	Function of Int is f(Int is v){ return v + 1; }
-	replace Function is init(Map of String to String is args){}
+	replace Function is init(Map of String is args){}
 }
 ''',
 			expect: 'declare identical signatures'
@@ -22,7 +22,7 @@ Class is N12Identical{
 Class is N13Ambiguous{
 	Function of Int is f(Int is a){ return a; }
 	Function of Int is f(Int is b){ return b; }
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local Int is x: f(1);
 	}
 }
@@ -37,7 +37,7 @@ Class is N13Ambiguous{
 Class is N14NoExact{
 	Function of Int is f(Int is v){ return v; }
 	Function of Float is f(Float is v){ return v; }
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local Any is anything: 1;
 		local Int is x: f(anything);
 	}
@@ -52,7 +52,7 @@ Class is N14NoExact{
 			source: '''
 Class is N15Mixed{
 	Function of Int is f(Int is a, Int is b){ return a + b; }
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local Int is x: f(1, b: 2);
 	}
 }
@@ -67,11 +67,11 @@ Class is N15Mixed{
 Class is N16Parent{
 	Function of Int is f(Int is v){ return v; }
 	Function of String is f(String is v){ return v; }
-	replace Function is init(Map of String to String is args){}
+	replace Function is init(Map of String is args){}
 }
 Class of N16Parent is N16Child{
 	replace Function of Int is f(Int is v){ return v; }
-	replace Function is init(Map of String to String is args){}
+	replace Function is init(Map of String is args){}
 }
 ''',
 			expect: 'Cannot replace or merge an overloaded method'
@@ -91,7 +91,7 @@ Class of MergeBase is MergeChild{
 	merge Function is orphan(){ (); }
 }
 Class is App{
-	replace Function is init(Map of String to String is args){}
+	replace Function is init(Map of String is args){}
 }
 ''',
 			expect: 'must contain a forward statement'
@@ -110,7 +110,7 @@ Class of FwdBase is FwdChild{
 	}
 }
 Class is App{
-	replace Function is init(Map of String to String is args){}
+	replace Function is init(Map of String is args){}
 }
 ''',
 			expect: "cannot assign 'String' to 'Int'"

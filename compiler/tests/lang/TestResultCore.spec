@@ -1,5 +1,5 @@
 #! base:core:Result — the result-return transport (SPECDEV §8).
-#! Generic payload-variant enum `Result of T to E` whose Err variant
+#! Generic payload-variant enum `Result[T, E]` whose Err variant
 #! carries the full error currency (SpecError of E: kind, description,
 #! stack trace). Covers construction grounding, when-destructuring,
 #! value-yield composition, ref payloads across branches, and the

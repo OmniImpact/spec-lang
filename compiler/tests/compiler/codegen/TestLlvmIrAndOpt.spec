@@ -81,7 +81,7 @@ Class of SpecUnitTest is TestLlvmIrAndOpt{
 			. "\tFunction of Int is addOne(Int is x){\n"
 			. "\t\treturn x + 1;\n"
 			. "\t}\n"
-			. "\treplace Function is init(Map of String to String is args){\n"
+			. "\treplace Function is init(Map of String is args){\n"
 			. "\t\tlocal Int is sum: 0;\n"
 			. "\t\tlocal Int is i: 1;\n"
 			. "\t\twhile({ i <= 10 }, {\n"
@@ -132,11 +132,11 @@ Class of SpecUnitTest is TestLlvmIrAndOpt{
 			. "\t\t['base', 'sys', as Output()],\n"
 			. "\t\t['base', 'sys', as Process()]\n"
 			. "\t];\n"
-			. "\treplace Function is init(Map of String to String is args){\n"
+			. "\treplace Function is init(Map of String is args){\n"
 			. "\t\tlocal Array of Int is nums: Array([10, 20]);\n"
 			. "\t\tnums:add(item: 30);\n"
 			. "\t\tlocal Int is total: nums[0] + nums:get(index: 1) + nums[2];\n"
-			. "\t\tlocal Map of String to String is mp: ['lang': 'spec'];\n"
+			. "\t\tlocal Map of String is mp: ['lang': 'spec'];\n"
 			. "\t\tmp:set(key: 'mode', value: 'llvm');\n"
 			. "\t\tlocal String is mode: mp:get(key: 'mode', default: '');\n"
 			. "\t\tlocal Function of Int is addTen: local Function of Int(Int is x){\n"
@@ -188,7 +188,7 @@ Class of SpecUnitTest is TestLlvmIrAndOpt{
 			. "\t\t['base', 'sys', as Output()],\n"
 			. "\t\t['base', 'sys', as Process()]\n"
 			. "\t];\n"
-			. "\treplace Function is init(Map of String to String is args){\n"
+			. "\treplace Function is init(Map of String is args){\n"
 			. "\t\tlocal Int is base: 100;\n"
 			. "\t\tlocal String is prefix: 'hi-';\n"
 			. "\t\tlocal Function of Int is addBase: local Function of Int(Int is x){\n"
@@ -272,7 +272,7 @@ Class of SpecUnitTest is TestLlvmIrAndOpt{
 			. "\t\t['base', 'sys', as Output()],\n"
 			. "\t\t['base', 'sys', as Process()]\n"
 			. "\t];\n"
-			. "\treplace Function is init(Map of String to String is args){\n"
+			. "\treplace Function is init(Map of String is args){\n"
 			. "\t\tlocal Expr is e1: Expr:Num(v: 19);\n"
 			. "\t\tlocal Expr is e2: Expr:Pair(a: 20, b: 3);\n"
 			. "\t\tlocal Int is v1: match(on: e1, when: [\n"
@@ -336,7 +336,7 @@ Class of SpecUnitTest is TestLlvmIrAndOpt{
 			. "\t\t['base', 'sys', as Process()],\n"
 			. "\t\t['base', 'sys', as File()]\n"
 			. "\t];\n"
-			. "\treplace Function is init(Map of String to String is args){\n"
+			. "\treplace Function is init(Map of String is args){\n"
 			. "\t\tlocal String is os: Process:osName();\n"
 			. "\t\tlocal Int is p: Process:getPid();\n"
 			. "\t\tlocal Int is t: Process:clockMs();\n"
@@ -397,7 +397,7 @@ Class of SpecUnitTest is TestLlvmIrAndOpt{
 			. "\t\t['base', 'sys', as Output()],\n"
 			. "\t\t['base', 'sys', as Process()]\n"
 			. "\t];\n"
-			. "\treplace Function is init(Map of String to String is args){\n"
+			. "\treplace Function is init(Map of String is args){\n"
 			. "\t\tlocal Animal is a: Dog:init();\n"
 			. "\t\tlocal Int is s: a:speak();\n"
 			. "\t\tif({ s == 42 }, {\n"
@@ -461,7 +461,7 @@ Class is LlvmP7{
 		['base', 'sys', as Time()],
 		['demo', as MathHelper()]
 	];
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local Int is tri: triple(x: 7);
 		local Int is sq: toInt(value: sqrt(value: 9.0));
 		local Int is sn: toInt(value: sin(value: 0.0));
@@ -530,7 +530,7 @@ Class is LlvmP8{
 		['base', 'sys', as Output()],
 		['base', 'sys', as Process()]
 	];
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local Int is b: Counter:bump(delta: 5);
 		Counter:tags:add(item: 'ok');
 		if({ b == 15 && Counter:count == 10 && Counter:tags:length() == 1 }, {
@@ -662,7 +662,7 @@ Class is LlvmP9{
 	Function of Res is makeRes(String is tag){
 		return Res:init(name: tag);
 	}
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local Res is r1: Res:init(name: 'first');
 		local Holder is h: Holder:init(item: r1);
 		if({ h:getItem():getName() != 'first' }, { Process:exit(status: 2); });
@@ -754,7 +754,7 @@ Class is LlvmP10{
 	Function of Any is echoAny(Any is x){
 		return x;
 	}
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		# 1. Any boxing/unboxing with Int, Float, Boolean, Class
 		local Any is aInt: 42;
 		local Int is i: aInt as Int;
@@ -852,7 +852,7 @@ Class is LlvmP10{
 		['base', 'sys', as Conditional()],
 		['base', 'sys', as Process()]
 	];
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local Int is a: Mem:alloc(bytes: 32);
 		local Int is b: Mem:alloc(bytes: 32);
 		local Int is c: Mem:alloc(bytes: 32);

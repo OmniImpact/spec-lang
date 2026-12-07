@@ -131,11 +131,11 @@ Class of SpecUnitTest is TestNextGenFeatures{
 		Assert:areEqualInt(777, intBox:get());
 		intBox:set(newVal: 888);
 		Assert:areEqualInt(888, intBox:get());
-		# Multi-parameter generic Pair of String to Int
+		# Multi-parameter generic Pair[String, Int]
 		local Pair[String, Int] is pair: Pair:init(first: 'HTTP_PORT', second: 8080);
 		Assert:areEqualString('HTTP_PORT', pair:getFirst());
 		Assert:areEqualInt(8080, pair:getSecond());
-		# Multi-parameter generic Pair of Int to String
+		# Multi-parameter generic Pair[Int, String]
 		local Pair[Int, String] is statusPair: Pair:init(first: 200, second: 'OK');
 		Assert:areEqualInt(200, statusPair:getFirst());
 		Assert:areEqualString('OK', statusPair:getSecond());

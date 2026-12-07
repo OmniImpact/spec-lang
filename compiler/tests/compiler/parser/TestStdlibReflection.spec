@@ -56,7 +56,7 @@ Class of SpecUnitTest is TestStdlibReflection{
 		mapType:params: mapParams;
 		Assert:areEqualString('Int', intType:toString());
 		Assert:areEqualString('Array of String', arrType:toString());
-		Assert:areEqualString('Map of String to Int', mapType:toString());
+		Assert:areEqualString('Map[String, Int]', mapType:toString());
 	}
 
 	## 3. ClassInfo & Member reflection: the record fields hold what was

@@ -36,7 +36,7 @@ Class of Greeter is LoudGreeter{
 	}
 }
 Class is LoaderE2E{
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local Greeter is g: LoudGreeter:init(g: 'hi');
 		Output:line(text: g:toString());
 	}
@@ -81,7 +81,7 @@ Class is LoaderE2E{
 
 	Function is testUnresolvableImportReported(){
 		fileWrite(path: 'compiler/tests/compiler/semantic/.loader_bad_tmp.spec', content: "Class is BadImporter{
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 	}
 	replace [[String]] is using: [
 		['base', 'sys', as Conditional()],

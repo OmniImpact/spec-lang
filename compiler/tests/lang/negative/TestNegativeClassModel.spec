@@ -43,7 +43,7 @@ Class is DiamondB{
 }
 
 Class of DiamondA, DiamondB is DiamondBadChild{
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 	}
 }
 ''',
@@ -61,7 +61,7 @@ Class is VisBase{
 }
 
 Class is VisBreaker{
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local VisBase is b: VisBase:init();
 		b:secret();
 	}
@@ -81,7 +81,7 @@ Class is VisBase{
 }
 
 Class is VisUnrelated{
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local VisBase is b: VisBase:init();
 		b:helper();
 	}
@@ -146,7 +146,7 @@ Class is N21GroupFragment{
 }
 
 Class is N21GroupCaller{
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local N21GroupTarget is t: N21GroupTarget:init();
 	}
 }

@@ -13,7 +13,7 @@ Class is TransitiveUse{
 		['transitive', 'dep', as TransitiveLib()]
 	];
 
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local Int is t: triplify(4);
 		Output:line(t as String);
 	}

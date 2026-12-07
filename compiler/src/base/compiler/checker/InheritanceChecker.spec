@@ -644,7 +644,7 @@ Class is InheritanceChecker{
 
 	## Enforces canonical declared types on loader metadata fields:
 	## `using` -> `[[String]]`, `namespace` -> `[String]`,
-	## `castable` -> `Map of Any to Function`.
+	## `castable` -> `Map[Any, Function]`.
 	##
 	## @param classDef: Class to validate.
 	Function is checkMetadataFieldTypes(ClassInfo is classDef){
@@ -671,7 +671,7 @@ Class is InheritanceChecker{
 						&& mt:params:get(index: 0):name == Primitive:ANY:value()
 						&& mt:params:get(index: 1):name == 'Function';
 					if({ !okCast }, {
-						tc:addError(line: m:line, msg: "Metadata field 'castable' in class '{{classDef:name}}' must have type 'Map of Any to Function'.");
+						tc:addError(line: m:line, msg: "Metadata field 'castable' in class '{{classDef:name}}' must have type 'Map[Any, Function]'.");
 					});
 				});
 			});

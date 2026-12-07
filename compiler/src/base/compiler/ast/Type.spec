@@ -200,8 +200,8 @@ Class is Type{
 	}
 
 	## Formats the type into canonical Spec syntax
-	## (e.g. Array of String, Map of String to Int). The joining keywords
-	## resolve from the Keyword enum so formatting cannot drift from the
+	## (e.g. Array of String, Map[String, Int]). The joining keyword
+	## resolves from the Keyword enum so formatting cannot drift from the
 	## lexer's keyword set.
 	##
 	## @return: Canonical type string.
@@ -213,17 +213,12 @@ Class is Type{
 			local Type is p0: params:get(index: 0);
 			return "{{name}} {{Keyword:OF:value()}} {{p0:toString()}}";
 		});
-		if({ params:length() == 2 }, {
-			local Type is first: params:get(index: 0);
-			local Type is second: params:get(index: 1);
-			return "{{name}} {{Keyword:OF:value()}} {{first:toString()}} {{Keyword:TO:value()}} {{second:toString()}}";
-		});
 		local Array of String is formatted: Array();
 		local Int is pi: 0;
 		while({ pi < params:length() }, {
 			formatted:add(item: params:get(index: pi):toString());
 			pi++;
 		});
-		return "{{name}} {{Keyword:OF:value()}} {{formatted:join(separator: ', ')}}";
+		return "{{name}}[{{formatted:join(separator: ', ')}}]";
 	}
 }

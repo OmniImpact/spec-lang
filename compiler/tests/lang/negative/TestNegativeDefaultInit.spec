@@ -7,7 +7,7 @@ Class of SpecUnitTest is TestNegativeDefaultInit{
 		Assert:compilerRejects(
 			source: '''
 Class is App{
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local ReqBox is b: ReqBox(titel: 'typo');
 	}
 }
@@ -24,7 +24,7 @@ Class is ReqBox{
 		Assert:compilerRejects(
 			source: '''
 Class is App{
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local ReqBox is b: ReqBox(title: 123);
 	}
 }
@@ -41,7 +41,7 @@ Class is ReqBox{
 		Assert:compilerRejects(
 			source: '''
 Class is App{
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local SealedBox is b: SealedBox(x: 1);
 	}
 }

@@ -612,7 +612,7 @@ Enum is SemType {
 			},
 			SemType:MapOf: local Function of String(SemType is key, SemType is val){
 				if({ key:isEmpty() || val:isEmpty() }, { return 'Map'; });
-				return "Map {{Keyword:OF:value()}} {{key:toDisplayString()}} {{Keyword:TO:value()}} {{val:toDisplayString()}}";
+				return "Map[{{key:toDisplayString()}}, {{val:toDisplayString()}}]";
 			},
 			SemType:FnOf: local Function of String(SemType is ret){
 				if({ ret:isEmpty() || ret:isVoid() }, { return 'Function'; });
@@ -622,12 +622,14 @@ Enum is SemType {
 				if({ path:length() == 1 && params:length() == 0 }, { return path:get(index: 0); });
 				local String is base: :baseName();
 				if({ params:length() == 0 }, { return base; });
-				local String is head: "{{base}} {{Keyword:OF:value()}} {{params:get(index: 0):toDisplayString()}}";
-				local Array of String is parts: Array([head]);
-				range(start: 1, end: params:length(), worker: local Function(Int is i){
+				if({ params:length() == 1 }, {
+					return "{{base}} {{Keyword:OF:value()}} {{params:get(index: 0):toDisplayString()}}";
+				});
+				local Array of String is parts: Array();
+				times(count: params:length(), worker: local Function(Int is i){
 					parts:add(item: params:get(index: i):toDisplayString());
 				});
-				return parts:join(separator: " {{Keyword:TO:value()}} ");
+				return "{{base}}[{{parts:join(separator: ', ')}}]";
 			},
 			SemType:UnionOf: local Function of String([SemType] is members){
 				local Array of String is parts: Array();

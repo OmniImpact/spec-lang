@@ -266,7 +266,7 @@ Class is SpecLanguageService{
 			return "[{{formatType(t: t:params:get(index: 0))}}]";
 		});
 		if({ t:name == 'Map' && t:params:length() == 2 }, {
-			return "Map of {{formatType(t: t:params:get(index: 0))}} to {{formatType(t: t:params:get(index: 1))}}";
+			return "Map[{{formatType(t: t:params:get(index: 0))}}, {{formatType(t: t:params:get(index: 1))}}]";
 		});
 		return "{{t:name}} of {{formatType(t: t:params:get(index: 0))}}";
 	}
