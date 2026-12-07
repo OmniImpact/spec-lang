@@ -21,22 +21,7 @@ Class is LlvmEmitter{
 
 	local Function of String is emitExternalSpecDecls(IrModule is mod){
 		local Map of String to Boolean is known: Map();
-		local Array of String is preludeSyms: Array([
-			'spec_rt_alloc', 'spec_rt_retain', 'spec_rt_release', 'spec_rt_mark_immortal',
-			'spec_pool_frame', 'spec_pool_release_to', 'spec_pool_release_to_transfer', 'spec_claim_pool',
-			'spec_rt_closure_new', 'spec_rt_closure_new_arity', 'spec_rt_check_closure_arity',
-			'spec_rt_box_new', 'spec_rt_box_get', 'spec_rt_box_set',
-			'spec_string_intern', 'spec_to_string_float', 'spec_to_string_bool',
-			'spec_panic', 'spec_panic_byte_range', 'spec_panic_cast',
-			'spec_buf_destroy', 'spec_buf_to_cstring', 'spec_string_copy', 'spec_string_concat', 'spec_type_name',
-			'spec_math_log', 'spec_math_log2', 'spec_math_log10', 'spec_fast_random_seed', 'spec_math_random',
-			'spec_time_monotonic_ns', 'spec_atomic_add', 'spec_atomic_put', 'spec_atomic_get',
-			'spec_pal_random_bytes', 'spec_simd_fill4',
-			'spec_simd_add4', 'spec_simd_sub4', 'spec_simd_mul4', 'spec_simd_scale4',
-			'spec_simd_fma4', 'spec_simd_dot4', 'spec_simd_clamp4',
-			'spec_simd_axpy4', 'spec_simd_sum4', 'spec_simd_sqrt4',
-			'spec_simd_abs4', 'spec_simd_min4', 'spec_simd_max4'
-		]);
+		local Array of String is preludeSyms: LlvmRuntimePrelude:definedSymbols();
 		times(count: preludeSyms:length(), worker: local Function(Int is pi){
 			known:set(key: preludeSyms:get(index: pi, default: ''), value: true);
 		});

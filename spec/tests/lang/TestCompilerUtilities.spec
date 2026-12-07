@@ -13,7 +13,8 @@ Class of SpecUnitTest is TestCompilerUtilities{
 		['base', 'compiler', 'checker', [TypeChecker, TypeAssignability, ThreadingChecker, AccessAndVisibilityChecker]],
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'compiler', 'ir', IrType],
-		['base', 'compiler', 'llvm', [IrBuilder, InlineScopeSnapshot, LlvmInstEmitter, LlvmStructLayout, GenericSpecializer]],
+		['base', 'compiler', 'llvm', [IrBuilder, InlineScopeSnapshot, LlvmInstEmitter, LlvmStructLayout, LlvmRuntimePrelude, GenericSpecializer]],
+		['base', 'compiler', 'opt', OptimizerPipeline],
 		['base', 'sys', DateTime],
 		['base', 'sys', as DateTime()]
 	];
@@ -179,5 +180,23 @@ Class of SpecUnitTest is TestCompilerUtilities{
 		Assert:isFalse(b:localSemTypes:has(key: 'u'));
 		snap:restoreActive(b: b);
 		Assert:isTrue(b:localSemTypes:has(key: 'u'));
+	}
+
+	## Verifies Type:toString() preserves 3+ generic type parameters instead of truncating.
+	Function is testTypeToStringThreeGenericParams(){
+		local Type is t: Type(name: 'Triple');
+		t:params: [Type(name: 'Int'), Type(name: 'String'), Type(name: 'Boolean')];
+		Assert:areEqualString('Triple of Int, String, Boolean', t:toString());
+	}
+
+	## Verifies OptimizerPipeline registers all 7 passes explicitly and reports live order.
+	Function is testOptimizerPipelineExplicitRegistration(){
+		local OptimizerPipeline is pipe: OptimizerPipeline(assumeSimd: false);
+		Assert:areEqualInt(7, pipe:passes:length());
+		local String is names: pipe:passNames();
+		Assert:isTrue(names:contains(needle: 'constant-fold'));
+		Assert:isTrue(names:contains(needle: 'pool-elision'));
+		Assert:isTrue(names:contains(needle: 'devirt'));
+		Assert:isTrue(LlvmRuntimePrelude:definedSymbols():length() >= 45);
 	}
 }

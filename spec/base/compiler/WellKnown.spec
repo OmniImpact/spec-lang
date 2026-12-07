@@ -38,6 +38,56 @@ Class is WellKnown{
 		return 'List';
 	}
 
+	## The String builtin type name.
+	Function of String is stringName(){
+		return Primitive:STRING:value();
+	}
+
+	## The Str builtin type name.
+	Function of String is strName(){
+		return 'Str';
+	}
+
+	## The Array builtin type name.
+	Function of String is arrayName(){
+		return 'Array';
+	}
+
+	## The Map builtin type name.
+	Function of String is mapName(){
+		return 'Map';
+	}
+
+	## The Buf builtin type name.
+	Function of String is bufName(){
+		return 'Buf';
+	}
+
+	## The SpecError root error class name.
+	Function of String is specErrorName(){
+		return 'SpecError';
+	}
+
+	## The Pool sysinternal class name.
+	Function of String is poolName(){
+		return 'Pool';
+	}
+
+	## The Loops control-flow provider name.
+	Function of String is loopsName(){
+		return 'Loops';
+	}
+
+	## The Conditional control-flow provider name.
+	Function of String is conditionalName(){
+		return 'Conditional';
+	}
+
+	## The Lazy evaluation provider name.
+	Function of String is lazyName(){
+		return 'Lazy';
+	}
+
 	## The void spelling for untyped method member types — delegates to
 	## [voidName]: one canonical void spelling across the AST (the
 	## lowercase split was historical legacy; normalized).

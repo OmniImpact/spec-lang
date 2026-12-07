@@ -6,12 +6,16 @@
 Class is LlvmRuntimePrelude{
 	replace [String] is namespace: ['base', 'compiler', 'llvm'];
 
+	merge [[String]] is using: [
+		['base', 'struct', Array]
+	];
+
 	replace Function is init(){
 	}
 
 	Function of Str is emitArcAndPool(){
 		return '''
-@_spec_tls_i64 = internal thread_local global [16 x i64] zeroinitializer
+@_spec_tls_i64 = internal thread_local global [32 x i64] zeroinitializer
 @_spec_arc_prune_state = internal global [8 x i64] zeroinitializer, align 8
 @g_spec_active_threads = external global i32
 @.str.oom = private unnamed_addr constant [14 x i8] c"Out of memory\00"
@@ -469,14 +473,14 @@ define internal void @__spec_mem_store_i64(i64 %base, i64 %off, i64 %val) always
   ret void
 }
 define internal i64 @__spec_mem_tls_get_i64(i64 %slot) alwaysinline {
-  %m = and i64 %slot, 15
-  %p = getelementptr [16 x i64], ptr @_spec_tls_i64, i64 0, i64 %m
+  %m = and i64 %slot, 31
+  %p = getelementptr [32 x i64], ptr @_spec_tls_i64, i64 0, i64 %m
   %v = load i64, ptr %p
   ret i64 %v
 }
 define internal void @__spec_mem_tls_set_i64(i64 %slot, i64 %val) alwaysinline {
-  %m = and i64 %slot, 15
-  %p = getelementptr [16 x i64], ptr @_spec_tls_i64, i64 0, i64 %m
+  %m = and i64 %slot, 31
+  %p = getelementptr [32 x i64], ptr @_spec_tls_i64, i64 0, i64 %m
   store i64 %val, ptr %p
   ret void
 }
@@ -812,7 +816,7 @@ define internal i64 @__spec_mem_slab_alloc() alwaysinline {
   br i1 %isnull, label %oom, label %ok
 oom:
   call void @spec_panic(ptr @.str.oom)
-  br label %ok
+  unreachable
 ok:
   ret i64 %a
 }
@@ -826,7 +830,7 @@ define internal i64 @__spec_mem_vm_alloc(i64 %bytes) alwaysinline {
   br i1 %isnull, label %oom, label %ok
 oom:
   call void @spec_panic(ptr @.str.oom)
-  br label %ok
+  unreachable
 ok:
   ret i64 %a
 }
@@ -840,7 +844,7 @@ define internal i64 @__spec_mem_vm_realloc(i64 %addr, i64 %oldBytes, i64 %newByt
   br i1 %isnull, label %oom, label %ok
 oom:
   call void @spec_panic(ptr @.str.oom)
-  br label %ok
+  unreachable
 ok:
   ret i64 %a
 }
@@ -850,7 +854,7 @@ define internal i1 @__spec_mem_is_multithreaded() alwaysinline {
   ret i1 %is_mt
 }
 define internal ptr @spec_to_string_float(double %v) nounwind {
-  %buf = alloca [64 x i8], align 8
+  %buf = alloca [128 x i8], align 8
   %ba = ptrtoint ptr %buf to i64
   call void @spec_pal_format_float(double %v, i64 %ba)
   %s = call ptr @spec_string_intern(ptr %buf)
@@ -1379,14 +1383,14 @@ define internal void @spec_simd_max4(i64 %dst, i64 %a, i64 %b) alwaysinline {
 	Function of Str is emitAllForShard(Boolean is isPrimary, Boolean is enablePrune: true){
 		local Str is text: emitAll(enablePrune: enablePrune);
 		if({ isPrimary }, {
-			text: text:replaceAll(search: '@_spec_tls_i64 = internal thread_local global [16 x i64] zeroinitializer', replacement: '@_spec_tls_i64 = hidden thread_local global [16 x i64] zeroinitializer');
+			text: text:replaceAll(search: '@_spec_tls_i64 = internal thread_local global [32 x i64] zeroinitializer', replacement: '@_spec_tls_i64 = hidden thread_local global [32 x i64] zeroinitializer');
 			text: text:replaceAll(search: '@_spec_arc_prune_state = internal global [8 x i64] zeroinitializer, align 8', replacement: '@_spec_arc_prune_state = hidden global [8 x i64] zeroinitializer, align 8');
 			text: text:replaceAll(search: '@_spec_intern_state = internal global [2 x i64] zeroinitializer, align 8', replacement: '@_spec_intern_state = hidden global [2 x i64] zeroinitializer, align 8');
 			text: text:replaceAll(search: '@_spec_atomic_levels = internal global [54 x ptr] zeroinitializer, align 8', replacement: '@_spec_atomic_levels = hidden global [54 x ptr] zeroinitializer, align 8');
 			text: text:replaceAll(search: '@_spec_atomic_lock = internal global i32 0, align 4', replacement: '@_spec_atomic_lock = hidden global i32 0, align 4');
 			return text;
 		});
-		text: text:replaceAll(search: '@_spec_tls_i64 = internal thread_local global [16 x i64] zeroinitializer', replacement: '@_spec_tls_i64 = external hidden thread_local global [16 x i64]');
+		text: text:replaceAll(search: '@_spec_tls_i64 = internal thread_local global [32 x i64] zeroinitializer', replacement: '@_spec_tls_i64 = external hidden thread_local global [32 x i64]');
 		text: text:replaceAll(search: '@_spec_arc_prune_state = internal global [8 x i64] zeroinitializer, align 8', replacement: '@_spec_arc_prune_state = external hidden global [8 x i64]');
 		text: text:replaceAll(search: '@_spec_intern_state = internal global [2 x i64] zeroinitializer, align 8', replacement: '@_spec_intern_state = external hidden global [2 x i64]');
 		text: text:replaceAll(search: '@_spec_atomic_levels = internal global [54 x ptr] zeroinitializer, align 8', replacement: '@_spec_atomic_levels = external hidden global [54 x ptr]');
@@ -1399,5 +1403,25 @@ define internal void @spec_simd_max4(i64 %dst, i64 %a, i64 %b) alwaysinline {
 		text: text:replaceAll(search: 'define void @__spec_box_destroy(ptr %self) {', replacement: 'define available_externally void @__spec_box_destroy(ptr %self) {');
 		text: text:replaceAll(search: 'define void @__spec_box_visit(ptr %self, ptr %cb) {', replacement: 'define available_externally void @__spec_box_visit(ptr %self, ptr %cb) {');
 		return text;
+	}
+
+	## Single source of truth for runtime symbols defined/declared by this prelude.
+	held Function of Array of String is definedSymbols(){
+		return Array([
+			'spec_rt_alloc', 'spec_rt_retain', 'spec_rt_release', 'spec_rt_mark_immortal',
+			'spec_pool_frame', 'spec_pool_release_to', 'spec_pool_release_to_transfer', 'spec_claim_pool',
+			'spec_rt_closure_new', 'spec_rt_closure_new_arity', 'spec_rt_check_closure_arity',
+			'spec_rt_box_new', 'spec_rt_box_get', 'spec_rt_box_set',
+			'spec_string_intern', 'spec_to_string_float', 'spec_to_string_bool',
+			'spec_panic', 'spec_panic_byte_range', 'spec_panic_cast',
+			'spec_buf_destroy', 'spec_buf_to_cstring', 'spec_string_copy', 'spec_string_concat', 'spec_type_name',
+			'spec_math_log', 'spec_math_log2', 'spec_math_log10', 'spec_fast_random_seed', 'spec_math_random',
+			'spec_time_monotonic_ns', 'spec_atomic_add', 'spec_atomic_put', 'spec_atomic_get',
+			'spec_pal_random_bytes', 'spec_simd_fill4',
+			'spec_simd_add4', 'spec_simd_sub4', 'spec_simd_mul4', 'spec_simd_scale4',
+			'spec_simd_fma4', 'spec_simd_dot4', 'spec_simd_clamp4',
+			'spec_simd_axpy4', 'spec_simd_sum4', 'spec_simd_sqrt4',
+			'spec_simd_abs4', 'spec_simd_min4', 'spec_simd_max4'
+		]);
 	}
 }

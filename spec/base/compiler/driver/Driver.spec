@@ -158,8 +158,9 @@ Class is Driver{
 		local Int is methodCount: 0;
 		times(count: classCount, worker: local Function(Int is ci){
 			local ClassInfo is c: program:classes:get(index: ci);
-			if({ c:name == 'Audio' }, { builtUsesAudio: true; });
-			if({ c:name == 'Window' }, { builtUsesWindow: true; });
+			local String is qn: c:qualifiedName();
+			if({ qn == 'base:audio:Audio' }, { builtUsesAudio: true; });
+			if({ qn == 'base:sys:Window' }, { builtUsesWindow: true; });
 			times(count: c:members:length(), worker: local Function(Int is mi){
 				if({ c:members:get(index: mi):kind == MemberKind:METHOD }, {
 					methodCount: methodCount + 1;
@@ -249,27 +250,52 @@ Class is Driver{
 			local Int is rtT0: Process:clockMs();
 			local Int is pid: Process:getPid();
 			local String is tmpC: "{{cacheDir}}/spec_runtime_tmp_{{pid}}.c";
-			Process:execute(command: 'mkdir', args: Array(['-p', cacheDir]));
+			Dir:makeDirAll(path: cacheDir);
 			if({ !fileWrite(path: tmpC, content: rtText) }, {
 				cacheDir: "{{Uri:systemTempDir()}}/spec_cache/runtime";
 				runtimeC: "{{cacheDir}}/spec_runtime.c";
 				runtimeO: "{{cacheDir}}/spec_runtime.o";
 				tmpC: "{{cacheDir}}/spec_runtime_tmp_{{pid}}.c";
-				Process:execute(command: 'mkdir', args: Array(['-p', cacheDir]));
+				Dir:makeDirAll(path: cacheDir);
 				fileWrite(path: tmpC, content: rtText);
 			});
 			local String is tmpO: "{{cacheDir}}/spec_runtime_tmp_{{pid}}.o";
 			local Int is rtCc: Process:execute(command: 'clang', args: Array(['-O2', '-ffunction-sections', '-fdata-sections', '-c', tmpC, '-o', tmpO, '-pthread']));
-			if({ rtCc == 0 }, {
-				Process:execute(command: 'mv', args: Array(['-f', tmpC, runtimeC]));
-				Process:execute(command: 'mv', args: Array(['-f', tmpO, runtimeO]));
+			if({ rtCc != 0 }, {
+				Stderr:line("Error: Failed to compile C runtime prelude (exit {{rtCc}}).");
+				return '';
 			});
+			Process:execute(command: 'mv', args: Array(['-f', tmpC, runtimeC]));
+			Process:execute(command: 'mv', args: Array(['-f', tmpO, runtimeO]));
 			local Int is rtMs: Process:clockMs() - rtT0;
 			report:substep(label: 'runtime cache rebuilt (spec_runtime.o)', detail: "{{rtMs}}ms");
 		}, {
 			report:substep(label: 'runtime cache hit (spec_runtime.o)', detail: 'cached');
 		});
 		return runtimeO;
+	}
+
+	local Function is appendCommonLinkFlags(
+		Array of String is args,
+		Array of String is llOsFlags,
+		Boolean is usesWindow,
+		String is extraLinkArg,
+		Boolean is debugMode,
+		Boolean is withSections
+	){
+		llOsFlags:each(action: local Function(String is fl){ args:add(item: fl); });
+		if({ usesWindow && Process:osName() == 'windows' }, { args:add(item: '-mwindows'); });
+		if({ extraLinkArg != '' }, { args:add(item: extraLinkArg); });
+		if({ debugMode }, {
+			args:add(item: '-g');
+		}, {
+			if({ withSections }, {
+				args:add(item: '-ffunction-sections');
+				args:add(item: '-fdata-sections');
+			});
+			local String is gcFlag: if({ Process:osName() == 'macos' }, { '-Wl,-dead_strip' }, { '-Wl,--gc-sections' });
+			args:add(item: gcFlag);
+		});
 	}
 
 	local Function of Int is compileShardsWithClang(
@@ -326,15 +352,10 @@ Class is Driver{
 			linkArgs:add(item: outputPath);
 			linkArgs:add(item: '-pthread');
 			linkArgs:add(item: '-lm');
-			llOsFlags:each(action: local Function(String is fl){ linkArgs:add(item: fl); });
-			if({ usesWindow && Process:osName() == 'windows' }, { linkArgs:add(item: '-mwindows'); });
-			if({ extraLinkArg != '' }, { linkArgs:add(item: extraLinkArg); });
-			if({ debugMode }, {
-				linkArgs:add(item: '-g');
-			}, {
-				local String is gcFlag: if({ Process:osName() == 'macos' }, { '-Wl,-dead_strip' }, { '-Wl,--gc-sections' });
-				linkArgs:add(item: gcFlag);
-			});
+			appendCommonLinkFlags(
+				args: linkArgs, llOsFlags: llOsFlags, usesWindow: usesWindow,
+				extraLinkArg: extraLinkArg, debugMode: debugMode, withSections: false
+			);
 			llStat: Process:execute(command: 'clang', args: linkArgs);
 			local Int is linkMs: Process:clockMs() - linkT0;
 			report:substep(label: "linked native binary -> {{outputPath}}", detail: "{{linkMs}}ms");
@@ -359,17 +380,10 @@ Class is Driver{
 	){
 		local Array of String is llArgs: Array([optFlag, '-Wno-override-module', tempLlPath, runtimeO, '-o', outputPath, '-pthread', '-lm']);
 		if({ nativeCpu }, { llArgs:add(item: '-march=native'); });
-		llOsFlags:each(action: local Function(String is fl){ llArgs:add(item: fl); });
-		if({ usesWindow && Process:osName() == 'windows' }, { llArgs:add(item: '-mwindows'); });
-		if({ extraLinkArg != '' }, { llArgs:add(item: extraLinkArg); });
-		if({ debugMode }, {
-			llArgs:add(item: '-g');
-		}, {
-			llArgs:add(item: '-ffunction-sections');
-			llArgs:add(item: '-fdata-sections');
-			local String is gcFlag: if({ Process:osName() == 'macos' }, { '-Wl,-dead_strip' }, { '-Wl,--gc-sections' });
-			llArgs:add(item: gcFlag);
-		});
+		appendCommonLinkFlags(
+			args: llArgs, llOsFlags: llOsFlags, usesWindow: usesWindow,
+			extraLinkArg: extraLinkArg, debugMode: debugMode, withSections: true
+		);
 		local Int is llStat: Process:execute(command: 'clang', args: llArgs);
 		if({ emitLlvmPath == '' }, { fileRemove(path: tempLlPath, onError: local Function(SpecError of FileError is _e){}); });
 		return llStat;
@@ -453,6 +467,19 @@ Class is Driver{
 		if({ exitCode != 0 }, { Process:exit(status: exitCode); });
 	}
 
+	local Function is runIrOptimization(Map of String to String is args, Boolean is nativeCpu, IrModule is irMod, CompilationReport is report){
+		local Int is optT0: Process:clockMs();
+		if({ !args:has(key: 'no-opt') }, {
+			local OptimizerPipeline is optPipe: OptimizerPipeline(assumeSimd: nativeCpu);
+			optPipe:run(mod: irMod);
+			local Int is optMs: Process:clockMs() - optT0;
+			report:stage(n: 4, total: 6, label: "optimizing IR · {{optMs}}ms");
+			report:substep(label: "passes: {{optPipe:passNames()}}", detail: "{{optMs}}ms");
+		}, {
+			report:stage(n: 4, total: 6, label: 'optimizing IR · skipped (--no-opt)');
+		});
+	}
+
 	local Function of Int is runPipeline(
 		Map of String to String is args,
 		String is inputPath,
@@ -477,15 +504,7 @@ Class is Driver{
 		});
 
 		# 4. IR optimization passes.
-		local Int is optT0: Process:clockMs();
-		if({ !args:has(key: 'no-opt') }, {
-			OptimizerPipeline(assumeSimd: nativeCpu):run(mod: irMod);
-			local Int is optMs: Process:clockMs() - optT0;
-			report:stage(n: 4, total: 6, label: "optimizing IR · {{optMs}}ms");
-			report:substep(label: 'passes: fold, arc, pool, wrap, concat, inline, devirt', detail: "{{optMs}}ms");
-		}, {
-			report:stage(n: 4, total: 6, label: 'optimizing IR · skipped (--no-opt)');
-		});
+		runIrOptimization(args: args, nativeCpu: nativeCpu, irMod: irMod, report: report);
 
 		# 5. LLVM IR emission.
 		local Int is emitT0: Process:clockMs();
@@ -536,6 +555,10 @@ Class is Driver{
 
 		# 6. Native compilation & linking via clang.
 		local String is runtimeO: ensureRuntimeObject(args: args, report: report);
+		if({ runtimeO == '' }, {
+			Process:monitorStop();
+			return 1;
+		});
 		if({ Process:osName() == 'linux' && builtUsesAudio && !fileExists(path: '/usr/include/alsa/asoundlib.h') }, {
 			Stderr:line("Notice: Program uses base:audio. Install libasound2-dev (Debian/Ubuntu) or alsa-lib-devel (Fedora/RHEL) if headers are missing.");
 		});

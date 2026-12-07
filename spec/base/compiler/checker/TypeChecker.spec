@@ -294,11 +294,14 @@ Class is TypeChecker{
 			return (baseName . ':' . :formatVarTypeString(t: p0)):intern();
 		});
 		if({ t:params:length() >= 2 }, {
-			local Type is p0: t:params:get(index: 0);
-			local Type is p1: t:params:get(index: 1);
-			local String is p0Str: :formatVarTypeString(t: p0);
-			local String is p1Str: :formatVarTypeString(t: p1);
-			return "{{baseName}}:{{p0Str}}:{{p1Str}}":intern();
+			local Array of String is parts: Array();
+			parts:add(item: baseName);
+			local Int is pi: 0;
+			while({ pi < t:params:length() }, {
+				parts:add(item: :formatVarTypeString(t: t:params:get(index: pi)));
+				pi++;
+			});
+			return parts:join(separator: ':'):intern();
 		});
 		return baseName;
 	}

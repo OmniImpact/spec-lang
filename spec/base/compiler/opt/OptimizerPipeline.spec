@@ -1,22 +1,36 @@
 #! Package base:compiler:opt
-#! Discovers SpecOptimizer subclasses via Introspection and runs them in
-#! deterministic (order, name) order over an IrModule.
+#! Registers SpecOptimizer passes explicitly and runs them in deterministic
+#! (order, name) order over an IrModule.
 
 Class is OptimizerPipeline{
 	replace [String] is namespace: ['base', 'compiler', 'opt'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'opt', [SpecOptimizer, ConstantFoldPass, PoolElisionPass]],
+		['base', 'compiler', 'opt', [
+			SpecOptimizer, ConstantFoldPass, ArcPeepholePass, PoolElisionPass,
+			WrapperUnwrapPass, ConcatFusionPass, InlineHintPass, DevirtPass
+		]],
 		['base', 'compiler', 'ir', IrModule],
 		['base', 'struct', Array],
-		['base', 'struct', as Sort()],
-		['base', 'sys', as Introspection()]
+		['base', 'struct', as Sort()]
 	];
 
 	[SpecOptimizer] is passes: [];
 
 	replace Function is init(Boolean is assumeSimd: false){
-		local Array of Any is found: Introspection:instantiateSubclasses(baseName: 'SpecOptimizer');
+		local ConstantFoldPass is foldPass: ConstantFoldPass();
+		if({ assumeSimd }, {
+			foldPass:foldSimdTrue: true;
+		});
+		local Array of Any is found: Array([
+			foldPass,
+			ArcPeepholePass(),
+			PoolElisionPass(),
+			WrapperUnwrapPass(),
+			ConcatFusionPass(),
+			InlineHintPass(),
+			DevirtPass()
+		]);
 		Sort:sortBy(values: found, compare: local Function of Int(Any is a, Any is b){
 			local SpecOptimizer is pa: a as SpecOptimizer;
 			local SpecOptimizer is pb: b as SpecOptimizer;
@@ -28,13 +42,20 @@ Class is OptimizerPipeline{
 		local Int is i: 0;
 		while({ i < found:length() }, {
 			local SpecOptimizer is p: found:get(index: i) as SpecOptimizer;
-			if({ assumeSimd && p:name() == 'constant-fold' }, {
-				local ConstantFoldPass is cfp: p as ConstantFoldPass;
-				cfp:foldSimdTrue: true;
-			});
 			passes:push(item: p);
 			i++;
 		});
+	}
+
+	## Returns a comma-separated summary of the active pass names in execution order.
+	Function of String is passNames(){
+		local Array of String is names: Array();
+		local Int is i: 0;
+		while({ i < passes:length() }, {
+			names:add(item: passes:get(index: i):name());
+			i++;
+		});
+		return names:join(separator: ', ');
 	}
 
 	Function is run(IrModule is mod){

@@ -10,7 +10,8 @@ Class is Type{
 
 	merge [[String]] is using: [
 		['base', 'compiler', 'ast', Primitive],
-		['base', 'compiler', 'lexer', Keyword]
+		['base', 'compiler', 'lexer', Keyword],
+		['base', 'struct', Array]
 	];
 
 	## Shared empty sentinel for read-only default/fallback returns.
@@ -212,8 +213,17 @@ Class is Type{
 			local Type is p0: params:get(index: 0);
 			return "{{name}} {{Keyword:OF:value()}} {{p0:toString()}}";
 		});
-		local Type is first: params:get(index: 0);
-		local Type is second: params:get(index: 1);
-		return "{{name}} {{Keyword:OF:value()}} {{first:toString()}} {{Keyword:TO:value()}} {{second:toString()}}";
+		if({ params:length() == 2 }, {
+			local Type is first: params:get(index: 0);
+			local Type is second: params:get(index: 1);
+			return "{{name}} {{Keyword:OF:value()}} {{first:toString()}} {{Keyword:TO:value()}} {{second:toString()}}";
+		});
+		local Array of String is formatted: Array();
+		local Int is pi: 0;
+		while({ pi < params:length() }, {
+			formatted:add(item: params:get(index: pi):toString());
+			pi++;
+		});
+		return "{{name}} {{Keyword:OF:value()}} {{formatted:join(separator: ', ')}}";
 	}
 }
