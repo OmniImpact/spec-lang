@@ -13,6 +13,7 @@ The `base` namespace provides Spec's complete standard library. Every package be
 | `base:compress` | `Gzip`, `Deflate`, `Crc32` | [README](compress/README.md) |
 | `base:regex` | Pure-Spec regex engine (`Arex`, `ArexPattern`) | [README](regex/README.md) |
 | `base:unicode` | Unicode codepoint & UTF-8 helpers (`Unicode`) | [README](unicode/README.md) |
+| `base:text` | Text-editing helpers (`TextBuffer`, `TextPos`, `TextSelection`) | [README](text/README.md) |
 | `base:cli` | Manifest-driven CLI parser (`Cli`, `CliOption`) | [README](cli/README.md) |
 
 ## System, Concurrency, Math & Networking
@@ -43,3 +44,10 @@ The `base` namespace provides Spec's complete standard library. Every package be
 | `base:mold` | 3D math & Vulkan mesh/SPIR-V helpers (`Mat4`, `CubeMesh`, `SpirvBuilder`) | [README](mold/README.md) |
 | `base:theo` | Reactive terminal UI framework (`Frame`, `Col`, `Button`, `CodeTextArea`) | [README](theo/README.md) |
 | `base:cleo` | Thread-safe terminal progress & bordered sections (`Cleo`) | [README](cleo/README.md) |
+
+## Developer Tooling & Document Processing
+
+| Package | Summary | Docs |
+|---|---|---|
+| `base:tooling` | Pure-Spec APIs for `build`, `init`, `lint` (+ `lint:rules`), `unit`, `lsp`, `debug` | [README](tooling/README.md) |
+| `base:stitch` | Pure-Spec document, rich-text, and layout engine (`spec/lib/base/stitch/`) | `stitch/` |

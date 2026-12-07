@@ -32,7 +32,7 @@ bin/spec --quiet -i utilities/specbuild/SpecBuild.spec -o bin/specbuild
 
 ## 3. Build Tooling Binaries via SpecBuild
 
-Now that `bin/specbuild` is available, use it with each tool's manifest to build `specunit` and `speclint`:
+Now that `bin/specbuild` is available, use it with each tool's manifest to build the standard utilities (`specunit`, `speclint`, `specinit`, `speclsp`, and `spectoolkit`):
 
 ### Build the SpecUnit Test Runner (`specunit`)
 ```bash
@@ -52,7 +52,8 @@ bin/spec --quiet -i utilities/specbuild/SpecBuild.spec -o bin/specbuild && \
 bin/specbuild utilities/specunit/specunit.json && \
 bin/specbuild utilities/speclint/speclint.json && \
 bin/specbuild utilities/specinit/specinit.json && \
-bin/specbuild utilities/speclsp/speclsp.json
+bin/specbuild utilities/speclsp/speclsp.json && \
+bin/specbuild utilities/spectoolkit/spectoolkit.json
 ```
 
 *(Note: SpecBuild manifests are also provided for `spec` at [`spec/spec.json`](../spec/spec.json) and `specbuild` at [`utilities/specbuild/specbuild.json`](../utilities/specbuild/specbuild.json) for convenient subsequent rebuilds.)*

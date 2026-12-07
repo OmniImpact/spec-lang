@@ -1,6 +1,6 @@
 # SuitShape3D
 
-Minimal desktop Vulkan 3D spinning cube example built with `base:suit` (`SuitApp`), `base:stitch` (`SuitView`, `VulkanViewport`, `MenuBar`, `Bar`), `base:scrap` (`Dialog`), and `base:mold`.
+Minimal desktop Vulkan 3D spinning cube example built with `base:suit` (`SuitApp`), `base:scrap` (`VulkanViewport`, `MenuBar`, `Bar`, `Dialog`), and `base:fabric` (with `VulkanViewport` backed by `base:mold`).
 
 ## Highlights
 

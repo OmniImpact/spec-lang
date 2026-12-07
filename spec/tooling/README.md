@@ -115,10 +115,10 @@ All resolved classes are merged into an AST with per-file source provenance befo
 ### Compilation Pipeline & Memory Model
 1. **Lexical Analysis (`spec/base/compiler/lexer/Lexer.spec`)**: Tokenizes input source files (`Token.spec`) using $O(1)$ cached string length lookups and a static 256-entry character table with zero per-character heap allocations.
 2. **Multi-File Loader (`spec/base/compiler/loader/Loader.spec`)**: Recursively discovers and parses dependent modules specified in `using` blocks, preloading the root lattice and pure-Spec runtime floor (`Arc`, `Pool`, `Arena`, `Intern`, `CliArgs`).
-3. **Syntactic Parsing (`spec/base/compiler/parser/Parser.spec`)**: Constructs the abstract syntax tree (`spec/base/compiler/ast/`) with statement-boundary error recovery and `[file:line:col]` diagnostics.
-4. **Static Type Checking (`spec/base/compiler/checker/TypeChecker.spec`)**: Validates types, generic class substitutions, definite field assignment, interface contracts, and `replace` override rules.
-5. **Typed SSA IR & Structural Optimization (`spec/base/compiler/ir/`, `spec/base/compiler/opt/`)**: Lowers the AST into typed SSA IR (`IrModule`, `IrFunction`, `IrBlock`, `IrInst`, `IrStruct`) and runs structural `SpecOptimizer` passes (`ConstFoldPass`, `DevirtPass`, `ArcPeepholePass`, `PoolElisionPass`, `WrapperUnwrapPass`, `ConcatFusionPass`, `InlineHintPass`).
-6. **LLVM IR Emission & Native Clang Compilation (`spec/base/compiler/llvm/`, `spec/base/compiler/pal/`)**: Emits LLVM IR (`LlvmEmitter.spec`) and links it with the cached scalar C OS PAL object (`spec_runtime.o`, emitted by `Pal*.spec` classes subclassing `OsDispatch`) via `clang -O2`, producing a standalone native executable. Intermediate `.ll` files are automatically removed upon success unless `--emit-llvm` is specified.
+3. **Syntactic Parsing (`spec/base/compiler/parser/`)**: Constructs the abstract syntax tree (`spec/base/compiler/ast/`) across `Parser.spec`, `ExprParser.spec`, `TemplateStringExpander.spec`, and `InstanceImportSynthesizer.spec`, with statement-boundary error recovery and `[file:line:col]` diagnostics.
+4. **Static Type Checking (`spec/base/compiler/checker/`)**: `TypeChecker.spec` coordinates specialized checkers (`AccessAndVisibilityChecker`, `CallTypeInferrer`, `ExprTypeInferrer`, `InheritanceChecker`, `MatchChecker`, `OverloadResolver`, `SemTypes`, `StmtAndFlowChecker`, `ThreadingChecker`, `TypeAssignability`) to validate types, generic substitutions, definite field assignment, interface contracts, and `replace` override rules.
+5. **Typed SSA IR & Structural Optimization (`spec/base/compiler/ir/`, `spec/base/compiler/opt/`)**: Lowers the AST into typed SSA IR (`IrModule`, `IrFunction`, `IrBlock`, `IrInst`, `IrStruct`) and runs 7 structural `OptimizerPipeline` passes (`ConstantFoldPass`, `DevirtPass`, `ArcPeepholePass`, `PoolElisionPass`, `WrapperUnwrapPass`, `ConcatFusionPass`, `InlineHintPass`).
+6. **LLVM IR Emission & Native Clang Compilation (`spec/base/compiler/llvm/`, `spec/base/compiler/pal/`, `spec/runtime/`)**: Lowers and emits LLVM IR (`IrBuilder` + `LlvmEmitter` + call-lowerer plugins) and links it with the cached scalar C OS PAL object (`spec_runtime.o`, concatenated from `spec/runtime/pal_*.c` by `RuntimePrelude.spec`) via `clang -O2`, producing a standalone native executable. Intermediate `.ll` files are automatically removed upon success unless `--emit-llvm` is specified.
 
 ---
 
@@ -137,7 +137,7 @@ Build the linter binary, then lint one file or whole trees:
 bin/spec --quiet -i utilities/speclint/SpecLint.spec -o bin/speclint
 
 bin/speclint -i path/to/file.spec
-bin/speclint -t examples -t test
+bin/speclint -t examples -t spec/tests
 ```
 
 `-t` is a directory, repeatable or comma-separated, scanned recursively
@@ -188,11 +188,11 @@ This copies `utilities/spec-kate.xml` to KDE syntax definition directories:
 ### XML Definition Rules
 The syntax definition provides:
 - **File Matching**: Automatically activates for all `*.spec` files.
-- **Keywords**: Highlights `local`, `contained`, `replace`, `merge`, `held`, `is`, `as`, `of`, `to`, `if`, `else`, `return`.
-- **Types**: Highlights primitive and object types (`Int`, `Float`, `String`, `Boolean`, `Function`, `Any`, `Array`, `Map`).
+- **Keywords**: Highlights the 10 keywords (`local`, `contained`, `replace`, `merge`, `held`, `is`, `as`, `of`, `to`, `return`), with `Conditional`/`Loops` methods (`if`, `unless`, `match`, `while`, `repeat`, `times`, `range`, etc.) highlighted as control builtins.
+- **Types**: Highlights primitive and object types (`Int`, `Int8`–`Int128`, `UInt8`–`UInt128`, `Float`, `Float32`, `String`, `Str`, `Boolean`, `Rune`, `RawPtr`, `Void`, `Function`, `Any`, `Array`, `List`, `Map`).
 - **Packages**: Context-aware coloring for package paths (`base:math`, `base:struct`, `base:iterator`, `base:sys`).
-- **Comments**: Highlights single-line `#` comments.
-- **String Literals**: Supports double-quoted escape sequences and single-quoted raw expressions.
+- **Comments**: Highlights `#` line comments, `##` doc comments, and `#!` file/package headers.
+- **String Literals**: Supports double-quoted `"..."` and triple-backtick ```` ```...``` ```` template strings with `{{expr}}` interpolation, plus `'...'` and `'''...'''` raw strings.
 
 ---
 
@@ -201,9 +201,9 @@ The syntax definition provides:
 | Target | Description | Path |
 |---|---|---|
 | 🏠 **Repository Root** | Project home & overview | [README.md](../../README.md) |
-| 📚 **Documentation Portal** | Docs index | [docs/README.md](../README.md) |
-| 📖 **Language Guide** | Syntax, types, and control flow | [docs/language/README.md](../language/README.md) |
-| 📦 **Standard Packages** | Standard library API reference | [docs/packages/README.md](../packages/README.md) |
+| 📚 **Documentation Portal** | Docs index | [spec/README.md](../README.md) |
+| 📖 **Language Guide** | Syntax, types, and control flow | [spec/language/README.md](../language/README.md) |
+| 📦 **Standard Packages** | Standard library API reference | [spec/packages/README.md](../packages/README.md) |
 | 📂 **Examples** | Demo programs | [examples/](../../examples) |
-| 🧪 **Tests** | Positive test suites (`test/`, `testcompiler/`) and must-fail suites (`test/negative/`, `testcompiler/negative/`) | [test/](../../test) |
+| 🧪 **Tests** | Positive test suites (`spec/tests/`, `testcompiler/`) and must-fail suites (`spec/tests/lang/negative/`, `testcompiler/negative/`) | [spec/tests/](../tests) |
 | 🗺️ **Alpha Roadmap** | 0.1 Alpha milestones and status | [ROADMAP-ALPHA.md](../../ROADMAP-ALPHA.md) |

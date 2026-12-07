@@ -20,7 +20,7 @@ vm:goBack();
 `parseSpecFile` extracts `#! Package`, class/enum/method/field signatures, `#!` / `##` docblocks, and parameter names without requiring a full compiler AST pass.
 
 <!-- @before spectoolkit:index:DocIndex:indexDirectory -->
-`indexDirectory` loads `.specdoc.idx` (v3 binary cache) first, reuses unchanged entries by `(modifiedNs, size)`, follows relative `.md` links via BFS, and persists the updated index.
+`indexDirectory` loads `.specdoc.idx` (v4 binary cache) first, reuses unchanged entries by `(modifiedNs, size)`, follows relative `.md` links via BFS, and persists the updated index.
 
 <!-- @before spectoolkit:model:NavHistory:goBack -->
 Pops the previous target from `backStack` and pushes `currentId` onto `forwardStack`, returning `''` when at the beginning of history.

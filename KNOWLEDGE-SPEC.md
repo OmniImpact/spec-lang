@@ -4,15 +4,15 @@ Strictly typed, class-based, never-null, tab-indented, self-hosted (`spec/base/c
 
 ## Repository Layout
 - `spec/lib/base/` — stdlib (declared `namespace` IS the package; directories are organization):
-  - `core`: `Any`, `Stringable`, `Class`, `Loadable`, `Str`, `String`, `Enum`, `Mergeable`, `SpecError`, `Result` (`Ok(value)`, `Err(SpecError of E)`).
-  - `sys`: `Conditional`, `Loops`, `Output`, `Input`, `Stderr`, `File`, `Dir`, `Path`, `Process`, `Parallel` (`run`, `sync`, `syncWith`), `sys:thread` (`ThreadScope`, `Task`), `Time`, `DateTime`, `Uri`, `Ansi`, `CliArgs`, `Mem`, `Buf`, `Box`, `OsDispatch`, `Introspection`, `Reflection`, `StackFrame`, `SourceLocation`, `SpinLock`, `Defer`, `Lazy`, `FileWatcher`, `Window`, `Font`, `Vulkan`, `AudioDevice`, `OpenTypeGpos`.
+  - `core`: `Any`, `Stringable`, `Class`, `Str`, `String`, `Enum`, `Mergeable`, `SpecError`, `Result` (`Ok(value)`, `Err(SpecError of E)`).
+  - `sys`: `Loadable`, `AudioError`, `Conditional`, `Loops`, `Output`, `Input`, `Stderr`, `File`, `Dir`, `Path`, `Process`, `Parallel` (`run`, `runScoped`, `sync`, `syncWith`), `sys:thread` (`ThreadScope`, `Task`, `Channel`, `Flow`, `Shared`, `ReadOnly`), `Time`, `DateTime`, `Uri`, `Ansi`, `CliArgs`, `Mem`, `Buf`, `Box`, `OsDispatch`, `Introspection`, `Reflection`, `StackFrame`, `SourceLocation`, `SpinLock`, `Defer`, `Lazy`, `FileWatcher`, `Window`, `Font`, `Vulkan`, `AudioDevice`, `OpenTypeGpos`.
   - `struct`: `Array`, `Map`, `List` (`[T]`, `List of Byte` binary helpers), `Deque`, `Stack`, `HashSet`, `PriorityQueue`, `Tree`, `TreeNode`, `TreeMap`, `TreeSet`, `Sort`.
   - `iterator`: `Loop`, `LoopControl`, `LoopCallback`.
   - `math` (+ `math:crypto`): `Math`, `Sha256`, `X25519`, `ChaCha20Poly1305`, `Aes128Gcm`, `X509`, `X509Cert`.
   - `data`: `Json`, `JsonNull`, `JsonBool`, `JsonNumber`, `JsonError`.
   - `cli`, `compress`, `regex`, `unicode`: `Cli`/`CliOption`, `Crc32`/`Deflate`/`Gzip`, `Arex`/`ArexPattern`/`RegexError`, `Unicode`.
   - `net` (+ `net:tls`): `Socket`, `Url`, `Http`, `HttpRequest`, `HttpResponse`, `HttpError`, `NetError`, `TlsClient`, `TlsVerifier`, `TlsError`.
-  - `audio`: `Audio`, `AudioError`.
+  - `audio`: `Audio` (`AudioError` lives in `base:sys`).
   - `signal`: `Emitter`, `Collector`, `TextEmitter`/`TextCollector`, `IntEmitter`/`IntCollector`, `BoolEmitter`/`BoolCollector`, `EnumEmitter`, `ListEmitter`, `SignalBag`.
   - `fabric`: 2D vector/theme rendering (`DrawContext`, `Color`, `Theme`, `ThemePreset`, `TextStyle`, fills, gradients, `AnimTrack`, `svg`).
   - `suit` (+ `suit:layout`): retained GUI runtime (`SuitApp`, `SuitWindow`, `SuitCanvas`, `SuitFont`, `InputEvent`, `KeyCode`, `KeyMod`, `MouseButton`, `FocusNav`, `LayerCompositor`, `Theme`, `Node`, `Column`, `Row`, `Stack`, `Grid`, `NavStack`, `NavRoute`, `Padding`, `Spacer`, `Align`, `Axis`, `Scale`, `Rect`, `Size`, `Constraints`).
@@ -22,13 +22,13 @@ Strictly typed, class-based, never-null, tab-indented, self-hosted (`spec/base/c
   - `theo` / `cleo`: terminal UI frameworks (`TheoApp`/`TheoScreen`/`Frame`/`Widget`, `Cleo` progress/sections).
 - `spec/base/sysinternal/` — floor (`Arc`, `Slab`, `Heap`, `Pool`, `Arena`, `Intern`, `Mem`, `Introspection`, `Conditional`, `Loops`, scalar OS PAL bindings). Only `base:sys`/stdlib wrappers touch the floor.
 - `spec/base/compiler/` — self-hosted compiler (`lexer`, `parser`, `ast`, `checker`, `ir`, `opt`, `llvm`, `pal`, `loader`, `driver`).
-- `utilities/` — `specbuild`, `specunit`, `speclint`, `specinit`, `speclsp`.
-- `test/` & `testcompiler/` — unit, negative (`#! specunit: negative`), and compiler test suites.
+- `utilities/` — `specbuild`, `specunit`, `speclint`, `specinit`, `speclsp`, `spectoolkit`.
+- `spec/tests/` & `testcompiler/` — unit, negative (`#! specunit: negative` in `spec/tests/lang/negative/`), and compiler test suites.
 
 ## Grammar, Types & Metadata
 - **Keywords (frozen at 10)**: `local` `contained` `replace` `merge` `held` `is` `as` `of` `to` `return`.
 - **Declaration types (not keywords)**: `Class`, `Enum`. Conversion targets of `as`: `Hex`, `Bin`, `Oct`.
-- **Primitives**: `Int` `Byte` `UInt8` `UInt16` `UInt32` `UInt64` `ISize` `USize` `Float` `Float32` `Boolean` `Rune` `RawPtr` `Str` `String` `Function` `Any` `[T]` (`List of T`).
+- **Primitives**: `Int` `Int8` `Int16` `Int32` `Int128` `ISize` `Byte` `UInt8` `UInt16` `UInt32` `UInt64` `UInt128` `USize` `Float` `Float32` `Boolean` `Rune` `RawPtr` `Void` `Str` `String` `Function` `Any` `[T]` (`List of T`).
 - **Syntax**: `<modifiers> <Type> is <name>`.
   - Class: `Class of Parent1, Parent2 is Name of T { ... }` (`of` before name = parents; `of` after name = generics).
   - Field/local: `local Int is count: 0;` (uninitialized fields must be set in `init`; `[T]` auto-initializes to `[]`).
@@ -52,7 +52,7 @@ merge [[String]] is using: [
 	['base', 'scrap', '*']
 ];
 ```
-- `as ClassName()` instance imports **must** be separate entries (never `[as A(), as B()]`). Grants bare calls + `ClassName:fn(...)`, NOT type/construction (`['pkg', ClassName]`).
+- `as ClassName()` instance imports **must** be separate entries (never `[as A(), as B()]`). Grants bare calls + `ClassName:fn(...)` as well as type/construction access.
 - `['pkg', '*']` imports all classes in a namespace. Directories are organization only; `namespace` is identity.
 
 ## Control Flow (`base:sys:Conditional` & `base:sys:Loops`)
@@ -77,7 +77,7 @@ merge [[String]] is using: [
   - `each(list: xs, action: local Function(String is s){ ... })` — `[String]` iteration.
   - `forever(worker: local Function of Boolean(){ ... })` — repeats until `false`.
   - `run(loop: myLoop, control: myCtrl)` — `base:iterator:Loop` + `LoopControl`.
-  - `Parallel:run(threads: n, iterations: count, worker: local Function(Int is start, Int is end){ ... })`.
+  - `Parallel:run(scope: s, threads: n, iterations: count, worker: local Function(Int is threadIndex, Int is count){ ... })` (or `Parallel:runScoped(threads: n, iterations: count, worker: ...)`).
 - **Scoped region desugaring (`as`)**: `as: call(...);` or `as (T is x): call(...);` passes the rest of the block as the trailing callback arg.
 
 ## Enums & Constants Discipline
@@ -99,7 +99,7 @@ merge [[String]] is using: [
 - **Centralized constants**: put shared UI labels, route IDs, keys, and numeric constants in `held` members on a dedicated `util/` class (e.g. `SpecEditStrings`, `SpecEditNumerics`) or `Enum`s — never scatter magic strings/numbers across views and viewmodels.
 
 ## Collections & Data
-- **`[T]` (`List of T`)**: `[]`, `['a', 'b']`, `push(item:)`, `get(index:)`, `set(index:, item:)`, `pop()`, `length()`, `clear()`, `join(separator:)`, `each(action:)`, `map(fn:)`, `filter(pred:)`, `fold(init:, fn:)`.
+- **`[T]` (`List of T`)**: `[]`, `['a', 'b']`, `push(item:)`, `get(index:)`, `set(index:, item:)`, `pop()`, `length()`, `clear()` (for `join`/`each`/`map`/`filter`/`fold`, use `Array of T`).
 - **`Array of T`**: `Array()`, `Array(['a'])`, `add(item:)`, `get(index:, default:)`, `set(index:, item:)`, `removeAt(index:, default:)`, `slice(start:, end:)`, `pop(default:)`, `length()`, `clear()`, `join(separator:)`, `each(action:)`, `map(transform:)`, `filter(predicate:)`, `fold(initial:, accumulate:)`, `count(predicate:)`, `any(predicate:)`. *(Note: `Array:add` with an `Array` concatenates elements — use indexed `set` on pre-sized slots for nested arrays.)*
 - **`Map of K to V`**: `[:]`, `['k': v]`, `getString(key:, default:)`, `getInt`, `getFloat`, `getBool`, `get(key:, default:)`, `getChecked(key:)`, `set(key:, value:)`, `has(key:)`, `remove(key:)`, `keys()`, `length()`, `each(action:)`, `filter(predicate:)`, `any(predicate:)`, `count(predicate:)`.
 - **`Json`** (`['base', 'data', as Json()]`): `parseObjectText(text:) -> Map of String to Any`, `parseArrayText(text:) -> Array of Any`, `stringify(value:) -> String`, `format(value:) -> String`.
@@ -118,8 +118,8 @@ merge [[String]] is using: [
 - **No hardcoded limits**: use growable structures (`[T]`, `Array`, `Map`, visited sets), never fixed capacity caps.
 - **Formatting**: tabs only; `:` on self-fields only when shadowed (`speclint` flags redundant `:`); never null (fallible reads take `default:`).
 - **Commands**:
-  - `bin/spec -i file.spec -o binary [--emit-llvm out.ll] [--emit-runtime out.c] [--debug] [--quiet]`
-  - `bin/specbuild <manifest.json> [build|test|run|clean|install]`
-  - `bin/specunit -s bin/spec -t test -t testcompiler`
-  - `bin/speclint -t examples -t test -t testcompiler -t spec -t utilities`
+  - `bin/spec -i file.spec -o binary [-s dir] [-j threads] [--release|--prod] [--cpu arch] [--no-opt] [--clean-cache] [--link-arg flag] [--emit-llvm out.ll] [--emit-runtime out.c] [--debug] [--quiet]`
+  - `bin/specbuild <manifest.json> [build|run|bundle|install|test|lint|clean]`
+  - `bin/specunit -s bin/spec -t spec/tests -t testcompiler`
+  - `bin/speclint -t examples -t spec -t testcompiler -t utilities`
   - `./bootstrap.sh` (verifies self-hosting fixed point byte-for-byte)

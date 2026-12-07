@@ -38,7 +38,7 @@ CLANG=clang ./bootstrap.sh
   - `mingw-w64-ucrt-x86_64-clang`
   - `diffutils`
   - `git` (if cloning from source)
-- **Win32 import libraries linked by Spec**: `-pthread -lm -lws2_32 -lwinmm -lpsapi`
+- **Win32 import libraries linked by Spec**: `-lws2_32 -lwinmm -lpsapi -luser32 -lgdi32 -Wl,-Bstatic,-lpthread,-Bdynamic`
 
 ```bash
 pacman -S --needed mingw-w64-ucrt-x86_64-clang diffutils

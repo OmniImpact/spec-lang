@@ -10,7 +10,8 @@ Pure-Spec backing APIs for building, scaffolding, linting, testing, debugging, a
 | :--- | :--- | :--- |
 | `base:tooling:build` | Manifest loading, compilation, `SPECBNDL` packing, and clean | `BuildManifest`, `BuildRunner`, `BuildResult` |
 | `base:tooling:init` | Application & library project scaffolding | `ProjectScaffolder`, `ScaffoldResult` |
-| `base:tooling:lint` | AST/source code-standards linter & rule suite | `LintRunner`, `Linter`, `LintReport`, `LintFileResult`, `LintIssue` |
+| `base:tooling:lint` | AST/source code-standards linter engine | `LintRunner`, `Linter`, `LintReport`, `LintFileResult`, `LintIssue`, `SourceMasker`, `FixApplier` |
+| `base:tooling:lint:rules` | Built-in reflection-discovered lint rules (37 rules) | `TabIndentationRule`, `BraceAlignmentRule`, `TemplateStringRule`, `EncourageAsConditionalRule`, etc. |
 | `base:tooling:unit` | Parallel test discovery & batch execution | `SpecUnitBatchRunner`, `SpecUnitBatchListener`, `SpecUnitSuiteWork`, `SpecUnitSuiteOutcome` |
 | `base:tooling:lsp` | In-process diagnostics, hover, go-to-definition, completions & JSON-RPC server | `SpecLanguageService`, `LspProtocol`, `SpecLspServer` |
 | `base:tooling:debug` | Pure-Spec DAP client driving `gdb -i dap` / `lldb-dap` (zero Python) | `DapClient`, `DapTransport`, `SpecValueFormatter`, `DapFrame`, `DapVariable`, `DapStopEvent` |

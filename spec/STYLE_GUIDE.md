@@ -33,7 +33,7 @@ This document establishes the official code style conventions, architectural idi
 
 ## 1. Core Design Principles
 
-1. **Minimalist Grammar**: Spec relies on only **10 keywords** (`local`, `contained`, `replace`, `merge`, `held`, `is`, `as`, `of`, `to`, `return`) and **7 primitive types** (`Int`, `Byte`, `Float`, `Boolean`, `String`, `Function`, `Any`). Control flow (`if`, `match`, `while`, `repeat`, `until`) is served as library methods on standard providers (`Conditional`, `Loops`), inlined to zero-allocation native LLVM IR basic blocks by the compiler.
+1. **Minimalist Grammar**: Spec relies on only **10 keywords** (`local`, `contained`, `replace`, `merge`, `held`, `is`, `as`, `of`, `to`, `return`) and core primitive types (`Int`, `Int8`–`Int128`, `ISize`, `Byte`/`UInt8`–`UInt128`, `USize`, `Float`/`Float32`, `Boolean`, `Rune`, `RawPtr`, `Void`, `String`, `Function`, `Any`). Control flow (`if`, `match`, `while`, `repeat`, `until`) is served as library methods on standard providers (`Conditional`, `Loops`), inlined to zero-allocation native LLVM IR basic blocks by the compiler.
 2. **Never Null**: Null does not exist in Spec grammar or runtime. Every potentially fallible lookup, query, or extraction accepts a caller-provided `default` fallback or returns an empty representation.
 3. **Decoupled Iteration & Modern Control Flow**: Spec has no primitive `while`, `for`, `if`, or `break` keywords. Iteration and branching are provided by `Loops` and `Conditional` in `base:sys`, merged directly into scope with `as` (`['base', 'sys', as Loops()]`, `['base', 'sys', as Conditional()]`).
 4. **Declarative & English-Like**: Code reads as explicit statements of intent: `local String is name: "Hero";`, `Function of Boolean is isAlive()`.
@@ -91,7 +91,7 @@ Spec follows the **One True Brace Style (OTBS)**:
 | **Local Variables** | `camelCase` | `playerClass`, `numExpr`, `tokenList` | Clear, expressive names |
 | **Parameters** | `camelCase` | `source`, `defaultVal`, `maxCount` | Required or named arguments |
 | **Packages / Modules** | `lowercase` | `base:struct:Array`, `base:sys:Process` | Hierarchical namespace segments |
-| **AST / Token Kinds** | `UPPERCASE` | `"KEYWORD"`, `"IDENT"`, `"VAR_DECL"` | String-based tag identifiers |
+| **Enum / AST / Token Variants** | `UPPERCASE` or `PascalCase` | `TokenKind:KEYWORD`, `Statement:VarDecl` | Typed `Enum` variants |
 
 ---
 
@@ -111,11 +111,12 @@ Spec follows the **One True Brace Style (OTBS)**:
   }
   ```
 
-### String Concatenation
-* Use the **dot operator (`.`)** for string concatenation:
+### String Interpolation & Concatenation
+* Prefer **double-quoted template strings (`"...{{expr}}..."`)** when combining text literals with expressions (enforced by `speclint`'s `TemplateStringRule`):
   ```spec
-  line("Player " . name . " has " . health . " HP");
+  line("Player {{name}} has {{health}} HP");
   ```
+* Use the **dot operator (`.`)** when joining two dynamic string expressions (`prefix . suffix`).
 
 ### The "Never Null" Principle
 Every API that retrieves an item by index, key, or path must require a fallback `default` argument:
@@ -179,7 +180,7 @@ replace [[String]] is using: [
   ```
   Each entry is pure package segments plus the class to load; an entry
   ending at the package imports the whole package.
-* **One Primary Class Per File**: The primary class name must match the file name (e.g. `spec/lib/base/sys/SourceLocation.spec` defines `class SourceLocation`). The declared namespace — not the directory — is what makes the file's package.
+* **One Primary Class Per File**: The primary class name must match the file name (e.g. `spec/lib/base/sys/SourceLocation.spec` defines `Class is SourceLocation`). The declared namespace — not the directory — is what makes the file's package.
 
 ---
 

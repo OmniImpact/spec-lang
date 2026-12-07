@@ -201,21 +201,21 @@ check, and emit the NEXT generation's sources. Consequences:
   only, never test concepts. The meta flag vocabulary: 1 = declared
   Void, 2 = zero parameters, 4 = paramless-Function (the empty
   function, a distinct non-void type); emission details live with the
-  registry generator (CodeGenerator, the class-registry emission).
+  IR class-registry builder (`IrBuilder` / `LlvmEmitter`).
 - **Entry semantics and the loudness gate**: the base's argv-Map init
   stamps `SpecUnitTest:entryStamped` (held array — held references are
   immutable, contents are not), fires the `onEntry(args)` hook
   (single-signature, so suites can `replace` it — the overloaded init
   itself cannot be), then calls `runTests()`. Suites pin
   entry-selection semantics by replacing `onEntry`
-  (`test/TestEntryPreference.spec`); the two-hop inherited-entry chain
-  is `test/TestEntryInheritedInit.spec`. The runner FAILS any
-  suite whose binary exits 0 without a `== SpecUnit ==` report table —
+  (`spec/tests/lang/TestEntryPreference.spec`); the two-hop inherited-entry chain
+  is `spec/tests/lang/TestEntryInheritedInit.spec`. The runner FAILS any
+  suite whose binary exits 0 without a `SpecUnit` report table —
   entry-init machinery failing to start the runner is loud, never silent
   empty-green. Entry-emission properties for non-suite entries (a root
   class with no init anywhere, a zero-arg init called at true arity,
   the non-constructible-overload fallback) are verified via
-  `Assert:runSucceeds` in `test/TestEntrySelection.spec`.
+  `Assert:runSucceeds` in `spec/tests/lang/TestEntrySelection.spec`.
 - **Report vocabulary**: a test GROUP is a class, a TEST is one method
   execution — the suite summary reports both (`N test groups, M tests
   passed, F failed`).
@@ -240,7 +240,7 @@ check, and emit the NEXT generation's sources. Consequences:
       -i utilities/specunit/SpecUnit.spec -o bin/specunit-asan
   ASAN_OPTIONS=detect_leaks=0 \
   UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
-      bin/specunit-asan -s bin/spec-asan -t test -t testcompiler -j 2
+      bin/specunit-asan -s bin/spec-asan -t spec/tests -t testcompiler -j 2
   ```
 
   Leak detection is OFF by default: strings are refcounted and
@@ -265,24 +265,27 @@ check, and emit the NEXT generation's sources. Consequences:
   ```
   bin/spec --quiet -i utilities/speclint/SpecLint.spec -o bin/speclint
   bin/speclint -i path/to/file.spec        # one file (the old `spec --lint`)
-  bin/speclint -t examples -t test         # trees, recursive, repeatable
+  bin/speclint -t examples -t spec/tests   # trees, recursive, repeatable
   bin/speclint -a -i file.spec             # the instance-model audit
   ```
 
   Tree mode skips `#! specunit: negative` fixtures (compile-must-fail
   sources — linting them is permanent noise). Exit contract: 0 clean,
   1 warnings or syntax errors (notices are informational and never
-  gate), 2 usage. The indentation rules mask multi-line strings —
-  RuntimePrelude.spec's triple-quoted C runtime is DATA, not Spec
-  style — and the closing-brace rule validates every closer (column-0
-  and tab-indented alike) against the tab indent of the line that
-  opened its block, with statement-indent tracking across operator
-  continuations. The whole tree lints clean: `bin/speclint -t examples
-  -t test -t testcompiler -t spec -t utilities` reports zero warnings.
-- **`utilities/speclint/` layout**: `SpecLint.spec` (the entry program
-  + `LintTally`), `Linter.spec` (the rules: indentation, AST idioms,
-  and the audit), `LintIssue.spec`. `test/TestSpeclint.spec` is the
-  rules' regression net — the first they ever had.
+  gate), 2 usage. The indentation rules mask multi-line strings (`'''...'''`
+  and ```` ```...``` ```` via `SourceMasker.spec`), and the closing-brace
+  rule validates every closer (column-0 and tab-indented alike) against the
+  tab indent of the line that opened its block, with statement-indent
+  tracking across operator continuations. The whole tree lints clean:
+  `bin/speclint -t examples -t spec -t testcompiler -t utilities` reports
+  zero warnings.
+- **Linter layout**: `utilities/speclint/` holds the CLI entry program
+  (`SpecLint.spec`, `cli.json`, `speclint.json`, and `tests/TestSpecLintFix.spec`),
+  while the reusable lint engine and rules live in `spec/lib/base/tooling/lint/`
+  (`Linter.spec`, `LintIssue.spec`, `LintRule.spec`, `LintRunner.spec`,
+  `SourceMasker.spec`, `FixApplier.spec`, and `rules/*.spec`).
+  `spec/tests/lang/TestSpeclint.spec` and `utilities/speclint/tests/TestSpecLintFix.spec`
+  are the rules' regression net.
 - **Loader constraint the split uncovered**: the loader dedupes
   NON-floor classes by BARE name across namespaces (`seenBareNames` in
   Loader's loadFile) — two same-named classes in different namespaces
@@ -291,11 +294,6 @@ check, and emit the NEXT generation's sources. Consequences:
   linter had to be deleted in the SAME landing that added
   `utilities/speclint/`; a two-commit move/rename split is not
   possible for same-named classes.
-- Known lint reality: `RuntimePrelude.spec` (the C runtime held as
-  Spec string data) accounts for ~1,970 of the tree's ~2,030
-  indentation warnings — the raw-text rules count the embedded C's
-  lines. A multi-line-string mask in `lintIndentation` is the tracked
-  follow-up.
 
 ## 4b. When stuck
 
@@ -333,8 +331,8 @@ check, and emit the NEXT generation's sources. Consequences:
      lowered directly by the LLVM IR builder and `CallLowerer` plugins.
   3. **Scalar / byte-slice OS PAL declarations (`Console`, `Dir`, `File`, `Process`, `Socket`, `Audio`, `Time`)**:
      body-less declarations bound structurally by `SysinternalCallLowerer` to
-     `spec_<method>` in the C PAL (`spec/base/compiler/pal/Pal*.spec`, which
-     subclass `OsDispatch` and emit OS-conditional C blocks via `:getOsBlock()`).
+     `spec_<method>` in the C OS PAL (`spec/runtime/pal_*.c`, concatenated by
+     `spec/base/compiler/pal/RuntimePrelude.spec`).
 - The C PAL accepts and returns only scalar `Int`/`Float`/`Boolean` handles and
   raw byte pointers — it never allocates or inspects Spec objects (`SpecHeader`,
   `String`, `Array`, `Map`, `SpecClosure`). All `String`/`Array` construction and
@@ -374,10 +372,11 @@ counterpart:
   - bare function calls resolved through the provider walk,
   - instance dispatch (elided, or field-ful through the synthesized
     `_import_X` field when X has fields),
-  - the qualified NESTED-type references (`X:Inner`).
-- It does NOT grant the bare parent-type reference, and never
-  construction. `['ns', X]` (the plain form) is the type import: type
-  references and construction. The two coexist in one using list.
+  - type annotations, construction, and qualified nested-type references
+    (`X:Inner`) — `AccessAndVisibilityChecker` treats `as X()` as granting
+    both instance calls and type/construction access.
+- `['ns', X]` (the plain form) is a pure type import (no bare calls, no
+  synthesized `_import_X` field). The two coexist in one using list.
 - Declaration-side defaults (`X is x : X:init()`) are construction the
   DECLARING class bakes in; they gate against the declaring class's
   imports like a body expression.
@@ -475,10 +474,10 @@ legible, and fast:
 |---|---|---|
 | the lattice walks | — (no limit) | visited SETS, not counts: marked on entry, terminated on revisit |
 | the claim pool | — (no limit) | thread-local STACK, starts at 8, doubles; the SELF-FRAMING claim wrapper releases at the call boundary |
-| `SPEC_INTERN_BUCKETS 4096` | PERF | load factor degrades speed only; rehash when outgrown |
+| `Intern` bucket table | — (dynamic) | starts at 256 buckets (`Intern.spec`), doubles and rehashes when `count >= cap` |
 | Loader scanTree `depth > 32` | GUARD (documented exception) | the symlink-cycle guard: a dir-symlink loop yields a fresh path per visit — no visited set applies. The eventual BUILD SYSTEM deletes this walk |
 | Loader walk-up | BOUNDARY (no count) | climbs while nothing is indexed; terminates at the filesystem root by construction. Also build-system work |
-| `threads > 64` clamp | GUARD | pthread_create budget per call |
+| `Parallel:run` thread count | — (no upper clamp) | caller-controlled worker count (`Parallel.spec` imposes no fixed thread cap) |
 | argv keys | — (fixed) | `spec_string_from_bytes` (sized) — no fixed buffer |
 
 ### The concurrency contracts (every parallel stage holds these)
@@ -497,11 +496,11 @@ legible, and fast:
 
 ### Deferred and documentation debt
 
-- **Pure-Spec floor completed:** `Arc`, `Pool`, `Arena`, `Intern`, `Mem`,
-  `Buf`, `Vector`, `HashTable`, `CliArgs`, `OsDispatch`, `Math`, and the
+- **Pure-Spec floor completed:** `Arc`, `Slab`, `Heap`, `Pool`, `Arena`,
+  `Intern`, `Mem`, `Buf`, `CliArgs`, `OsDispatch`, `Math`, and the
   containers (`String`, `Array`, `Map`, `List`) are all implemented in pure
-  Spec over `base:sysinternal:Mem`, with OS-specific C PAL emitters in
-  `spec/base/compiler/pal/Pal*.spec` subclassing `OsDispatch`.
+  Spec over `base:sysinternal:Mem`, with OS-specific C PAL files in
+  `spec/runtime/` concatenated by `spec/base/compiler/pal/RuntimePrelude.spec`.
 - **docs/ refresh:** the language guide's runtime-dispatch sections
   should stay in step with the wrapper bodies. Content work, do from
   the code and tests.

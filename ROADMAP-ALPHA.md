@@ -22,17 +22,16 @@ The 0.1 Alpha release represents Spec's transition from an experimental self-hos
 - **Accomplishments**:
   - Migrated all non-exempt call sites (including `Conditional:dispatchScan` and throughout `spec/base/compiler`) to instance calls or explicit `held` functions.
   - Verified `speclint -a` reports **0 call site(s) must migrate** across the entire codebase.
-  - Locked in the instance-model contract with strict typechecker enforcement and dedicated linter rules (`AsConditionalRule`, `AsLoopsRule`).
+  - Locked in the instance-model contract with strict typechecker enforcement and dedicated linter rules (`EncourageAsConditionalRule`, `EncourageAsLoopsRule`).
 
 ### 2.2 On-Demand Precompiled C Runtime Accelerator
 - **Status**: **Completed**.
 - **Accomplishments**:
-  - Partitioned `RuntimePrelude.spec` into `emitHeader()` (types, structs, inlines, and runtime API prototypes) and `emitBody()` (runtime implementation), while preserving `emitRuntime()` for monolithic standalone emission (`--emit-c` and canonical `bootstrap/spec.c`).
-  - Added named tags to anonymous structs (`SpecArray`, `SpecMap`, `SpecByteBuffer`, `SpecVec`, `SpecAudioStream`) and converted cross-boundary symbols (`spec_is_subclass_of`, `spec_held_registry`) to external linkage.
-  - Implemented an on-demand accelerator cache in `Driver.spec` located at `~/.cache/spec/runtime/` (`spec_runtime.h`, `spec_runtime.c`, and compiled `spec_runtime.o`).
-  - Cold compile writes header and source, compiling `spec_runtime.o` via `${CC:-gcc} -O2 -w -c`. Warm compiles emit user programs with `#include ".../spec_runtime.h"` and link `spec_runtime.o` directly.
-  - **Stale/Corrupt Cache Auto-Purge**: If the backend C compiler exits with a failure status (`gccStatus != 0`), cached artifacts are automatically removed so the subsequent compile regenerates cleanly.
-  - Added CLI flags `--no-cache` and `--clean-cache`.
+  - `RuntimePrelude.spec` concatenates the scalar C OS PAL files from `spec/runtime/` (`pal_headers.h` + `pal_*.c`) for both cached object builds and standalone emission (`--emit-runtime` and `bootstrap/spec_runtime.c`).
+  - Implemented an on-demand accelerator cache in `Driver.spec` located at `~/.cache/spec/runtime/` (`spec_runtime.c` and compiled `spec_runtime.o`).
+  - Cold compile compiles `spec_runtime.o` via `clang -O2 -w -c`. Warm compiles emit LLVM IR and link `spec_runtime.o` directly.
+  - **Stale/Corrupt Cache Auto-Purge**: If `clang` exits with a failure status, cached artifacts are automatically removed so the subsequent compile regenerates cleanly.
+  - Added CLI flag `--clean-cache`.
   - Achieved ~2.7x compilation speedup on single-file builds while preserving byte-for-byte fixed-point bootstrap verification.
 
 ### 2.3 Compiler Diagnostic & Error Centralization
@@ -45,18 +44,18 @@ The 0.1 Alpha release represents Spec's transition from an experimental self-hos
   - Verified byte-for-byte fixed-point bootstrap verification in `bootstrap.sh` and 100% green test suite in `specunit`.
 
 ### 2.4 Standard Library Expansion
-- **Native JSON Serialization (`base:data:Json`)** [Completed]: Full-featured, pure Spec JSON library (`spec/lib/base/data/Json.spec`, `JsonNull.spec`, `JsonBool.spec`, `JsonNumber.spec`) providing bidirectional recursive descent parsing (`Json:parse`), typed getters (`getInt`, `getString`, `getBool`, `getFloat`, `getObject`, `getArray`), compact encoding (`Json:stringify`), and pretty printing (`Json:format`). Serves as the shared data interchange foundation for `specbuild.json` manifests and `speclsp` JSON-RPC 2.0 communication. Verified with unit test suite `tests/TestJson.spec` (9/9 passing).
+- **Native JSON Serialization (`base:data:Json`)** [Completed]: Full-featured, pure Spec JSON library (`spec/lib/base/data/Json.spec`, `JsonNull.spec`, `JsonBool.spec`, `JsonNumber.spec`) providing bidirectional recursive descent parsing (`Json:parse`), typed getters (`getInt`, `getString`, `getBool`, `getFloat`, `getObject`, `getArray`), compact encoding (`Json:stringify`), and pretty printing (`Json:format`). Serves as the shared data interchange foundation for `<project>.json` manifests and `speclsp` JSON-RPC 2.0 communication. Verified with unit test suite `spec/tests/lib/TestJson.spec`.
 - **Basic Networking / Sockets (`base:net:Socket`)** [Completed]: TCP client and server stream socket abstraction (`spec/lib/base/net/Socket.spec`) over the `base:sysinternal:Socket` floor.
 - **Cross-Platform Paths & System Primitives** [Completed]: Implemented `base:sys:Uri` (`spec/lib/base/sys/Uri.spec`) for cross-platform path normalization and centralized temp/home/cache directory resolution; exposed `base:sys:Box` for shared heap cells; added `Parallel:sync` and `Parallel:syncWith` for safe multi-threaded synchronization.
-- **Time & Clocks (`base:sys:Time`, `base:sys:DateTime`)** [Completed]: High-resolution monotonic and wall-clock timing (`monotonicNs`/`Us`/`Ms`, `nowMs`/`Ns`/`Sec`), sub-millisecond sleep (`sleepNs`/`Us`/`Ms`, `sleepUntilNs`), synchronous deadline-scheduled and asynchronous cancellable callback timers (`after`, `interval`, `every`, `setTimeout`, `setInterval`, `cancelTimer`), and calendar `DateTime` with UTC/local timezone support, duration arithmetic, and ISO-8601 formatting. Verified with `tests/TestTime.spec` (9/9 passing) and `examples/random_tune.spec`.
-- **Collections** [In Progress]: Ensure `List`, `Array`, and `Map` have consistent API parity across iterations, slicing, filtering, and mutations. Implemented `base:sys:Vector` / `base:sysinternal:Vector`, `base:struct:Stack`, and pure Spec `Array` methods.
+- **Time & Clocks (`base:sys:Time`, `base:sys:DateTime`)** [Completed]: High-resolution monotonic and wall-clock timing (`monotonicNs`/`Us`/`Ms`, `nowMs`/`Ns`/`Sec`), sub-millisecond sleep (`sleepNs`/`Us`/`Ms`, `sleepUntilNs`), synchronous deadline-scheduled and asynchronous cancellable callback timers (`after`, `interval`, `every`, `setTimeout`, `setInterval`, `cancelTimer`), and calendar `DateTime` with UTC/local timezone support, duration arithmetic, and ISO-8601 formatting. Verified with `spec/tests/lib/TestTime.spec`.
+- **Collections** [Completed]: Consistent APIs across `List`, `Array`, `Map`, `Deque`, `Stack`, `HashSet`, `PriorityQueue`, `Tree`, `TreeMap`, `TreeSet`, and `Sort` in `spec/lib/base/struct/`.
 
 ### 2.5 Modern Unit Testing Framework & Negative Test Suite Port
 - **Status**: **Completed**.
 - **Accomplishments**:
   - Extended `Assert` with structured assertion primitives: `Assert:compilerRejects(source:, expect:)`, `Assert:compilerRejectsFile(filePath:, expect:)`, and `Assert:runFails(source:, expect:)`.
   - Replaced ad-hoc loose negative test files with 9 structured, predictable `SpecUnitTest` classes: `TestNegativeReceivers`, `TestNegativeOverloads`, `TestNegativeHeld`, `TestNegativeImportsAndCasts`, `TestNegativeControlFlow`, `TestNegativeTypeSafety`, `TestNegativeClassModel`, `TestNegativeRuntime`, and `TestNegativeMultiFile`.
-  - Organized multi-file fixture assets under `tests/negative/fixtures/` classified as `helper` files.
+  - Organized multi-file fixture assets under `spec/tests/lang/negative/fixtures/` classified as `helper` files.
   - Achieved 100% green status across all test suites in `specunit`.
 
 ### 2.6 Language & AST Modernization
@@ -72,11 +71,11 @@ The 0.1 Alpha release represents Spec's transition from an experimental self-hos
 
 - **Status**: **Completed** (`v0.000.100`).
 - **Accomplishments**:
-  - Replaced monolithic `Linter.spec` with a pluggable, reflection-driven engine (`LintRuleRegistry.spec`) mirroring the design of `SpecUnitRunner`.
+  - Replaced monolithic `Linter.spec` with a pluggable, reflection-driven engine in `spec/lib/base/tooling/lint/` (`Linter.spec`, `LintRule.spec`, `LintRunner.spec`, `FixApplier.spec`) mirroring the design of `SpecUnitRunner`.
   - Defined standard contract `Class of Loadable is LintRule`.
   - Implemented dynamic rule discovery via reflection without hardcoded class lists.
-  - Modularized rules across formatting, naming, AST idioms, and instance-model enforcement (`AsConditionalRule`, `AsLoopsRule`).
-  - Added CLI rule filtering (`--rule` and `--disable`).
+  - Modularized rules across formatting, naming, AST idioms, and instance-model enforcement (`EncourageAsConditionalRule`, `EncourageAsLoopsRule`).
+  - Added CLI rule filtering and auto-fix flags (`--rule`, `--fix`, `--yes`, `--patch`).
 
 ### 3.1 Architecture & The `LintRule` Contract
 Define a standardized contract class in `utilities/speclint/`:
@@ -104,7 +103,7 @@ Class of Loadable is LintRule {
 ### 3.2 Dynamic Rule Discovery via Reflection
 - Leverage Spec's runtime registry and reflection (`base:sys:Reflection` / `base:sys:Introspection`) to discover all classes inheriting from `LintRule`.
 - Automatically register and instantiate rule classes at startup without manual wiring.
-- Allow users to enable, disable, or adjust severities per rule via CLI flags or a project configuration file (e.g. `speclint --disable W01 -t spec/`).
+- Allow users to filter rules or apply auto-fixes via CLI flags (e.g. `speclint --rule template-string -t spec/`, `speclint --fix -t spec/`).
 
 ### 3.3 Rule Categorization
 1. **Formatting & Whitespace Rules**:
@@ -164,11 +163,11 @@ A new tool written in Spec (`utilities/specinit/SpecInit.spec`) to bootstrap new
 - **Accomplishments**:
   - Implemented `utilities/specbuild/SpecBuild.spec` compiled to `bin/specbuild`.
   - Added multi-directory source scanning support (`-s`, `--source-dir`, `--source-dirs`) to the compiler driver (`Driver.spec`) and loader (`Loader.spec`).
-  - Added positional command-line argument support in `CodeGenerator.spec` generated `main` entry points.
+  - Added positional command-line argument support in generated `main` entry points (`IrClassHelperBuilder.spec`).
   - Integrated `base:sys:Uri` for cross-platform path, executable suffix (`.exe` on Windows), and temp directory resolution.
-  - Created standalone manifest build configurations for core tooling (`spec.json`, `utilities/specunit/specunit.json`, `utilities/speclint/speclint.json`) and example programs (`examples/*.json`), and removed tracked binaries in favor of zero-start builds (`bin/README.md`).
-  - Implemented full project lifecycle commands: `specbuild [manifest.json] [build|test|lint|clean|help]`.
-  - Validated via unit test suite `tests/TestSpecBuild.spec` (all passing).
+  - Created standalone manifest build configurations for core tooling (`spec.json`, `utilities/specunit/specunit.json`, `utilities/speclint/speclint.json`) and example programs (`examples/*/*.json`), and removed tracked binaries in favor of zero-start builds (`bin/README.md`).
+  - Implemented full project lifecycle commands: `specbuild [manifest.json] [build|run|bundle|install|test|lint|clean|help]`.
+  - Validated via unit test suite `spec/tests/lib/TestSpecBuild.spec` (all passing).
 
 A lightweight, fast build coordinator (`utilities/specbuild/SpecBuild.spec`) to eliminate ad-hoc shell compile scripts:
 - **Manifest (`specbuild.json`)**:
@@ -194,26 +193,24 @@ A lightweight, fast build coordinator (`utilities/specbuild/SpecBuild.spec`) to 
   - `specbuild clean`: Removes build artifacts and intermediate files.
 
 ### 4.3 Shared Terminal UI (TUI) Framework
-- **Status**: **Planned**.
+- **Status**: **Completed** (`base:cleo` & `base:theo`).
 
-A shared UI library (`spec/lib/base/ui/` or `utilities/common/tui/`) providing consistent, beautiful command-line output across all Spec tools:
+Shared terminal UI libraries (`spec/lib/base/cleo/` and `spec/lib/base/theo/`) provide consistent command-line and interactive TUI output across all Spec tools:
 - **Features**:
-  - **Color & Style Engine**: ANSI 256-color & truecolor formatting with graceful fallback on dumb terminals.
-  - **Status Indicators & Spinners**: Unicode spinners and clear status tags (`[PASS]`, `[FAIL]`, `[WARN]`, `[INFO]`, `[STAGE]`).
-  - **Progress Bars**: Multi-threaded progress displays for `specunit` and batch compilations.
-  - **Diagnostic Renderers**: Formatted error boxes showing file, line, column, source line snippet, and underlined tokens.
+  - **Color & Style Engine**: ANSI 256-color & truecolor formatting with graceful fallback on dumb terminals (`CleoColor`, `TheoTheme`).
+  - **Status Indicators & Spinners**: Unicode throbbers, progress bars, and clear status tags (`Cleo`, `CleoSection`, `ThrobberShape`, `ThrobberEffect`).
+  - **Retained TUI Widgets**: `TheoApp`, `TheoScreen`, `Frame`, `Widget`, `Grid`, `Panel`, `Button`, `TextInput`, `CodeTextArea`, `ListView`, `Dropdown`, `Overlay`.
 - **Integration**:
-  - Update `spec` compilation report for clear 4-stage pipeline rendering.
-  - Modernize `specunit` summary with formatted execution times, pass/fail bars, and worker utilization.
-  - Enhance `speclint` report with formatted file grouping and grouped issue cards.
+  - `spec` compilation report (`CompilationReport.spec`) renders the 6-stage pipeline with `└─` sub-steps via `base:cleo`.
+  - `specunit`, `speclint`, and `specbuild` render live progress and structured summary cards via `base:cleo`.
 
 ### 4.4 Language Server Protocol Server (`speclsp`)
-- **Status**: **Completed** (`utilities/speclsp/SpecLsp.spec`, `utilities/speclsp/speclsp.json`, `tests/TestSpecLsp.spec`).
+- **Status**: **Completed** (`utilities/speclsp/SpecLsp.spec`, `utilities/speclsp/speclsp.json`, `spec/tests/lib/TestSpecLsp.spec`).
 
 A standalone native LSP binary (`utilities/speclsp/SpecLsp.spec` compiled to `bin/speclsp`) implementing JSON-RPC 2.0 over standard input/output to deliver full IDE intelligence across JetBrains products, VS Code, Zed, and Neovim:
 - **Architecture**:
-  - Imports the compiler frontend (`base:compiler:lexer`, `parser`, `ast`, `loader`, `checker`) in-process.
-  - Compiles to native C11 with instant startup (<5ms) and in-memory parsing/typechecking (<10ms).
+  - Imports the compiler frontend (`base:compiler:lexer`, `parser`, `ast`, `loader`, `checker`) in-process via `base:tooling:lsp`.
+  - Compiles to native LLVM IR binary with instant startup (<5ms) and in-memory parsing/typechecking (<10ms).
   - Uses `base:data:Json` for high-throughput JSON-RPC request and response serialization.
 - **0.1 Alpha Capabilities**:
   1. **Live Diagnostics (`textDocument/publishDiagnostics`)**: Surfaces syntax and type errors as in-editor squiggles on file open/save (`TextDocumentSyncKind.Full`).
@@ -258,13 +255,13 @@ A turnkey installation script (`install.sh`) to install Spec on Linux distributi
 ## 6. Cross-Platform Reliability & POSIX Abstraction
 - **Status**: **Completed** (Linux Clang, macOS Clang, Windows MinGW-w64 Clang all verified in CI).
 
-Spec compiles directly to LLVM IR and links with a scalar/byte-slice C OS PAL (`spec/base/compiler/pal/Pal*.spec`, subclassing `base:sys:OsDispatch`):
+Spec compiles directly to LLVM IR and links with a scalar/byte-slice C OS PAL (`spec/runtime/pal_*.c`, concatenated by `spec/base/compiler/pal/RuntimePrelude.spec`):
 
 ### 6.1 Implemented Platform Abstraction
-- **Cross-Platform CI Matrix (`.github/workflows/ci.yml`)**: Full bootstrap, tooling build (`specbuild`, `specunit`, `speclint`), and `specunit` regression suite verified on Linux (`clang`), macOS (`clang`), Windows (`MinGW-w64 clang`), and Linux ASan+UBSan.
-- **Cross-Platform Path & Environment Resolution (`base:sys:Uri` & `base:sys:OsDispatch`)**: Unified path normalization, executable suffix handling, temp/home/cache directory resolution, and `OsDispatch`-based linker flag and C PAL emission across Linux, macOS, and Windows.
+- **Cross-Platform CI Matrix (`.github/workflows/ci.yml`)**: Full bootstrap, tooling build (`specbuild`, `specunit`, `speclint`, `specinit`, `speclsp`), and `specunit` regression suite verified on Linux (`clang`), macOS (`clang`), Windows (`MinGW-w64 clang`), and Linux ASan+UBSan.
+- **Cross-Platform Path & Environment Resolution (`base:sys:Uri` & `base:sys:OsDispatch`)**: Unified path normalization, executable suffix handling, temp/home/cache directory resolution, and `OsDispatch`-based linker flag emission across Linux, macOS, and Windows.
 - **Win32 Runtime Support**: Implemented Win32 `CreateProcessA` execution, CRLF handling, and `spec_pal_file_temp` suffix templates for Windows builds.
-- **Pure-Spec Floor & Scalar OS PAL**: Moved `Arc`, `Pool`, `Arena`, `Intern`, `Buf`, `Vector`, `HashTable`, and `CliArgs` into pure Spec over `base:sysinternal:Mem`, leaving a pure scalar/byte-slice OS PAL.
+- **Pure-Spec Floor & Scalar OS PAL**: Moved `Arc`, `Slab`, `Heap`, `Pool`, `Arena`, `Intern`, `Buf`, and `CliArgs` into pure Spec over `base:sysinternal:Mem`, leaving a pure scalar/byte-slice OS PAL.
 
 ---
 
@@ -273,10 +270,10 @@ Spec compiles directly to LLVM IR and links with a scalar/byte-slice C OS PAL (`
 | Milestone | Deliverables | Target Status |
 |---|---|---|
 | **M1: Core Solidification** | - Phase 0.5 instance-model worklist clean (`speclint -a` = 0) [Completed - `v0.000.100`]<br>- Modern unit testing framework extensions & negative test suite porting [Completed]<br>- On-demand precompiled C runtime accelerator (`~/.cache/spec/runtime/` with auto-purge on failure) [Completed]<br>- Compiler diagnostics & structured spans migration to `ErrorText.spec` [Completed]<br>- Unified shared mutable closure capture semantics (`Box`) & `Parallel:sync`/`syncWith` [Completed]<br>- Enhanced Enum sum types & AST migration (`Statement`, `Expression`) + `match` `default:` closures [Completed] | Completed |
-| **M2: Modular Linter** | - Refactor `speclint` with reflection-based `LintRule` discovery [Completed]<br>- Separate formatting, naming, and AST idiom rules into dedicated classes [Completed]<br>- Instance-model migration rules (`AsConditionalRule`, `AsLoopsRule`) [Completed]<br>- CLI rule filtering flags (`--rule` and `--disable`) [Completed] | Completed (`v0.000.100`) |
-| **M3: Serialization & Tooling** | - Implement `base:data:Json` (JSON parser & stringifier) [Completed]<br>- Build `specbuild` manifest-driven orchestrator (`specbuild.json`) [Completed]<br>- Build `specinit` project scaffolder [Completed]<br>- Build `speclsp` Language Server Protocol binary (Diagnostics, Hover, Definition, Completion) [Completed]<br>- Implement shared TUI color/status module [Planned] | In Progress |
-| **M4: Platform & Packaging** | - Automated multi-platform release deployment (Linux, macOS, Windows bundles + source archive) [Completed]<br>- Cross-platform runtime & CI verification (Linux GCC/Clang, macOS Clang, Windows MinGW-w64, ASan+UBSan) [Completed]<br>- Cross-platform `base:sys:Uri` path/cache/temp abstraction [Completed]<br>- Networking sockets (`base:net:Socket`) & `Vector`/`Stack` collections [Completed]<br>- Standard library `base:sys:Time` & `base:sys:DateTime` [Completed]<br>- Complete `install.sh` for Linux [Planned] | In Progress |
-| **M5: 0.1 Alpha Release** | - Fixed-point bootstrap verification across GCC and Clang [Completed in CI]<br>- Full documentation sweep [Planned]<br>- Tag `v0.1.0-alpha` and publish release tarballs [Planned] | Planned |
+| **M2: Modular Linter** | - Refactor `speclint` with reflection-based `LintRule` discovery (`spec/lib/base/tooling/lint/`) [Completed]<br>- Separate formatting, naming, and AST idiom rules into dedicated classes [Completed]<br>- Instance-model migration rules (`EncourageAsConditionalRule`, `EncourageAsLoopsRule`) [Completed]<br>- CLI rule filtering & auto-fix flags (`--rule`, `--fix`, `--yes`, `--patch`) [Completed] | Completed (`v0.000.100`) |
+| **M3: Serialization & Tooling** | - Implement `base:data:Json` (JSON parser & stringifier) [Completed]<br>- Build `specbuild` manifest-driven orchestrator (`<project>.json` / `specbuild.json`) [Completed]<br>- Build `specinit` project scaffolder [Completed]<br>- Build `speclsp` Language Server Protocol binary (Diagnostics, Hover, Definition, Completion) [Completed]<br>- Shared TUI frameworks (`base:cleo` & `base:theo`) [Completed] | Completed |
+| **M4: Platform & Packaging** | - Automated multi-platform release deployment (Linux, macOS, Windows bundles + source archive) [Completed]<br>- Cross-platform runtime & CI verification (Linux Clang, macOS Clang, Windows MinGW-w64, ASan+UBSan) [Completed]<br>- Cross-platform `base:sys:Uri` path/cache/temp abstraction [Completed]<br>- Networking sockets (`base:net:Socket`), TLS/HTTP, and `base:struct` collections [Completed]<br>- Standard library `base:sys:Time` & `base:sys:DateTime` [Completed]<br>- Complete `install.sh` for Linux [Planned] | In Progress |
+| **M5: 0.1 Alpha Release** | - Fixed-point bootstrap verification across Clang platforms [Completed in CI]<br>- Full documentation sweep [Completed]<br>- Tag `v0.1.0-alpha` and publish release tarballs [Planned] | In Progress |
 
 ---
 
@@ -286,18 +283,17 @@ Spec compiles directly to LLVM IR and links with a scalar/byte-slice C OS PAL (`
 Targeted ergonomics, type-safety, reliability, and runtime improvements before Alpha 0.1:
 
 1. **Deterministic Async Tests (Slot-Polling with Timeout)**
-   - Replace fixed `sleep` waits in `tests/TestFileAsync.spec` and `tests/TestTime.spec` with `Time:monotonicMs()`-bounded polling loops (`Time:sleepMs(ms: 5)`) so tests are non-flaky under load and portable on Windows.
+   - Replace fixed `sleep` waits in `spec/tests/lib/TestFileAsync.spec` and `spec/tests/lib/TestTime.spec` with `Time:monotonicMs()`-bounded polling loops (`Time:sleepMs(ms: 5)`) so tests are non-flaky under load and portable on Windows.
 2. **Unified `as` Import Class Access**
-   - Update `TypeChecker.spec` (`fileGrants` and `accessInClass`) so importing a class with `as` (e.g. `['base', 'sys', as File()]`) automatically grants full class access (type annotations, static calls, and `init()`) without requiring a separate plain import line.
+   - Update `AccessAndVisibilityChecker.spec` (`fileGrants` and `accessInClass`) so importing a class with `as` (e.g. `['base', 'sys', as File()]`) automatically grants full class access (type annotations, static calls, and construction) without requiring a separate plain import line.
 3. **Stronger Enum Sum-Type `match` Checks**
    - Enforce exhaustiveness (all variants or `else:`) on both value-yielding and statement-form (void) enum `match`es (including empty `when: []`).
    - Flag redundant `else:` when all enum variants are already covered.
    - Validate tagged-variant payload closure arity and explicit parameter type annotations.
-4. **Comprehensive `onError` Callbacks in Stdlib I/O & Device Classes**
-   - Add optional `onError: Function(String is error)` callbacks receiving actual failure descriptions to `File:fileRemove`, `File:fileTemp`, `Dir:dirList`, `Socket` (`connect`, `listen`, `accept`, `send`, `sendString`, `receive`, `receiveString`), and `Audio` (`open`, `write`).
-5. **Flexible, Leaner `SpecMap` Implementation**
-   - Lower `SPEC_MAP_INITIAL_BUCKETS` from `64` to `8` (retaining dynamic doubling at load factor 1 via `spec_map_grow`).
-   - Generalize `SpecMap` and compiler `Map of K to V` codegen/typechecking to support `String`, `Int`, `Boolean`, `Float`, and `Enum`/object identity keys in addition to `String` keys.
+4. **Structured `SpecError` `onError` Callbacks in Stdlib I/O & Device Classes**
+   - Provide optional typed `onError: Function(SpecError of E is error)` callbacks across `File`, `Dir`, `Socket`, `Http`, `TlsClient`, and `Audio` (with absent handlers propagating `SpecError`).
+5. **Flexible, Leaner `Map` Implementation**
+   - Pure-Spec `Map of K to V` (`spec/lib/base/struct/Map.spec`) starts at 8 buckets with dynamic doubling on load, supporting `String`, `Int`, `Boolean`, `Float`, and `Enum`/object identity keys.
 
 ---
 

@@ -53,11 +53,11 @@ local String is lang: hl:languageId();
 `SyntaxTheme` maps semantic token kinds (keyword, type, string, comment, number, operator) to `Color` values, or derives a matching palette via `SyntaxTheme:fromSuitTheme`.
 <!-- @after base:wardrobe:highlighter:SyntaxTheme -->
 ```spec
-local SyntaxTheme is st: SyntaxTheme:fromSuitTheme(theme: theme);
+local SyntaxTheme is st: SyntaxTheme:fromSuitTheme(t: theme);
 ```
 
 <!-- @before base:wardrobe:highlighter:HighlighterSpec -->
-`HighlighterSpec` highlights Spec (`.spec`) source files, including `#!` / `##` docblocks, `Class`/`Enum`/`Function` keywords, and `[Symbol]` cross-refs.
+`HighlighterSpec` highlights Spec (`.spec`) source files, including `#` comments, `'...'`/`"..."`/`'''...'''`/```` ```...``` ```` strings, numeric literals (including `0x`/`0b`/`0o` and `_` separators), keywords, and PascalCase type names.
 <!-- @after base:wardrobe:highlighter:HighlighterSpec -->
 ```spec
 local HighlighterSpec is hl: HighlighterSpec();

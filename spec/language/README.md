@@ -128,15 +128,15 @@ the conflict. Abstract declarations never conflict: unimplemented methods and
 valueless fields compose into interface contracts. A shared base reached via
 multiple paths counts once (diamond sharing is not a conflict).
 
-### The Root Class (`Any`)
-Every class without explicit parents implicitly extends the root class `Any`
-(`Class of Stringable is Any`), which supplies:
+### The Root Classes (`Class` and `Any`)
+`Any` (`Class is Any{}`) is the universal top type for heterogeneous containers (`Map of String to Any`). Every class without explicit parents implicitly extends `Class` (`Class of Stringable is Class`), which supplies:
 - `toString()` — default rendering via the declaring class name (override with `replace`)
-- `init()` — default no-op constructor
-- the `using` declaration slot
+- `init()` — default constructor with named-argument field assignment
+- `raiseError()` and `SpecErrorHandler` support
+- the `using` and `namespace` declaration slots (inherited via `Stringable -> Loadable`)
 
 `typeName()` on any instance reports its runtime class. Any-typed references
-dispatch `Any`-declared methods (like `toString`) through the receiver's vtable.
+dispatch root-contract methods (like `toString`) through the receiver's vtable.
 
 ### Member Visibility
 Members are **public by default** — overridable and callable from anywhere.
@@ -161,14 +161,14 @@ Class is Greeter{
 }
 ```
 
-Inheritance and generic parameters follow the declaration name:
+Parent classes use the pre-name `of` slot, and generic parameters use the post-name `of` slot:
 
 ```spec
-of Greeter  is EnglishGreeter{ ... }
-Class of T is Box { ... }
+Class of Greeter is EnglishGreeter{ ... }
+Class is Box of T{ ... }
 ```
 
-Because declarations are type-level constructs, the reflection descriptor type was renamed `base:reflect:Class` → `base:reflect:ClassInfo`; the lowercase `class` keyword has been retired and files using it receive a pointed syntax error.
+Because declarations are type-level constructs, the compiler's AST descriptor type is `base:compiler:ast:ClassInfo` (and runtime reflection lives in `base:sys:Reflection` / `Introspection`); the lowercase `class` keyword has been retired and files using it receive a pointed syntax error.
 
 ### Variables & Declarations
 Variables are declared using `<Modifiers> <Type> is <name>: <initial_value>;`:
@@ -187,7 +187,7 @@ Methods and functions declare their signatures using the `Function` type:
 - **`merge`** is the data-structure-aware counterpart of `replace`: valid on fields whose type supports merging (currently `Array`), it folds the ancestor's constant array literal and the child's into one — parent items first, then child items — satisfying the override requirement without `replace`:
 
 ```spec
-of MergeBase is MergeChild{
+Class of MergeBase is MergeChild{
 	merge local [[String]] is using: [['base', 'struct', Array]];
 	merge local Array of String is tags: ["extended"];
 }
@@ -202,7 +202,7 @@ of MergeBase is MergeChild{
 implementation. Arguments may be constants or derived from the method's parameters:
 
 ```spec
-of LoggerBase is ChildLogger{
+Class of LoggerBase is ChildLogger{
 	merge local Function of Int is add(Int is a, Int is b){
 		local Int is bumped: a + 100;
 		(bumped, b);
@@ -808,7 +808,7 @@ The rules:
 - **Match is identity dispatch over class instances**: class-typed held members compare by pointer (the lazy singletons make pointer equality the identity); enum variants compare their tags.
 - **Values are closures** — statement bodies mutate the enclosing scope; a closure's last expression is the arm's value (the value form unifies the arms' types).
 - **`else` is a plain identifier key** and closes the table (arms after it are unreachable — a compile error).
-- **Exhaustiveness keys on the Enum root**: an enum-rooted subject requires full coverage of its variants or an `else` arm in the value-yielding form; statement-form matches fall through freely. A value-yielding match over any other class requires `else`.
+- **Exhaustiveness keys on the Enum root**: an enum-rooted subject requires full coverage of its variants or an `else` arm in both value-yielding and statement forms (redundant `else` when all variants are already covered is also a compile error). A value-yielding match over any other class requires `else`.
 
 #### Payload Destructuring in Match Arms
 An arm closure with parameters binds the tagged variant's payload fields — the parameters pair by index with the variant's declared payload fields:
@@ -857,12 +857,12 @@ The Spec compiler coordinates multi-file compilation with precise diagnostics:
 
 ## Unblockable Concurrency & Iteration Model
 
-Spec's looping is decoupled into explicit state-machine lifecycle contracts driven by the `Loops` provider (`base:iterator`), served bare through the as-import like `Conditional`.
+Spec's looping is decoupled into explicit state-machine lifecycle contracts driven by the `Loops` provider (`base:sys`), served bare through the as-import like `Conditional`.
 
 ### Pure Loop Decoupling
 Loops in Spec are non-blocking, decoupled state machines:
 ```spec
-of Loop is CounterLoop{
+Class of Loop is CounterLoop{
 	replace [[String]] is using: [
 		['base', 'sys', as Output()]
 	];
@@ -880,7 +880,7 @@ of Loop is CounterLoop{
 	}
 }
 
-Loops:run(loop: CounterLoop:init(), control: LoopControl:init());
+Loops:run(loop: CounterLoop(), control: LoopControl());
 ```
 
 ### The `Loops` Provider
@@ -965,13 +965,13 @@ replace Function of Boolean is iteration(LoopControl is control){
 ### Event-Driven Non-Blocking Input
 Interactive console I/O delegates to event handlers rather than freezing thread execution:
 ```spec
-of InputHandler is ActionHandler{
+Class of InputHandler is ActionHandler{
 	replace Function is onInput(String is action){
-		line("User chose: " . action);
+		line("User chose: {{action}}");
 	}
 }
 
-consIn(ActionHandler:init());
+consIn(ActionHandler());
 ```
 
 ---
@@ -981,10 +981,10 @@ consIn(ActionHandler:init());
 | Target | Description | Path |
 |---|---|---|
 | 🏠 **Repository Root** | Project home & overview | [README.md](../../README.md) |
-| 📚 **Documentation Portal** | Docs index | [docs/README.md](../README.md) |
-| 📦 **Standard Packages** | Standard library API reference | [docs/packages/README.md](../packages/README.md) |
-| 🛠️ **Tooling Guide** | Compiler CLI, linter, editor plugins | [docs/tooling/README.md](../tooling/README.md) |
+| 📚 **Documentation Portal** | Docs index | [spec/README.md](../README.md) |
+| 📦 **Standard Packages** | Standard library API reference | [spec/packages/README.md](../packages/README.md) |
+| 🛠️ **Tooling Guide** | Compiler CLI, linter, editor plugins | [spec/tooling/README.md](../tooling/README.md) |
 | 📂 **Examples** | Demo programs | [examples/](../../examples) |
-| 🧪 **Tests** | Positive and negative test suites | [test/](../../test) |
+| 🧪 **Tests** | Positive and negative test suites | [spec/tests/](../tests) |
 | 🗺️ **Alpha Roadmap** | 0.1 Alpha milestones and status | [ROADMAP-ALPHA.md](../../ROADMAP-ALPHA.md) |
 

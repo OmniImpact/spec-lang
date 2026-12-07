@@ -29,7 +29,7 @@ compares to the languages it draws on.
 
 ### 1. Minimal Core & Maximum Standard Library
 Spec is architected with a strict philosophy: **keep the compiler minimal, and build the language in the standard library**.
-- **Ultra-Lean Compiler**: The entire grammar is the ten-keyword table in the overview (`local`, `contained`, `replace`, `merge`, `held`, `is`, `as`, `of`, `to`, `return`), plus the primitive types (`Int`, `Byte`/`UInt8`, `UInt16`/`UInt32`/`UInt64`, `ISize`/`USize`, `Float`/`Float32`, `Boolean`, `Rune`, `RawPtr`, `Str`, `String`, `Function`, `Any`, `[T]`). Structural conventions such as `using` and `namespace` are Loader-recognized typed metadata fields, not keywords.
+- **Ultra-Lean Compiler**: The entire grammar is the ten-keyword table in the overview (`local`, `contained`, `replace`, `merge`, `held`, `is`, `as`, `of`, `to`, `return`), plus the primitive types (`Int`, `Int8`/`Int16`/`Int32`/`Int128`, `ISize`, `Byte`/`UInt8`, `UInt16`/`UInt32`/`UInt64`/`UInt128`, `USize`, `Float`/`Float32`, `Boolean`, `Rune`, `RawPtr`, `Void`, `Str`, `String`, `Function`, `Any`, `[T]`). Structural conventions such as `using` and `namespace` are Loader-recognized typed metadata fields, not keywords.
 - **Userland Implementation**: Rich language features live in the standard library (`spec/lib/`) written in pure Spec — including dynamic collections (`Array`, `Map`, `List`), filesystem operations (`File`), process management (`Process`), the conditional provider (`Conditional` — `if`, `unless`, `try`, `noneOf`, and `match` tables), and concurrency/iteration runners (`Loops`, `Loop`, `Parallel`, `ThreadScope`).
 - **No Magic**: Language abstractions are not compiler special cases; they can be inspected, extended, or replaced using ordinary Spec code.
 
@@ -40,10 +40,10 @@ In Spec, both `Class` and `Function` are **types**, not keywords. This establish
 - **Capitalization Discipline**: Keywords are lowercase (`local`, `contained`, `replace`, `merge`, `held`, `is`), while declaration types are PascalCase (`Class`, `Enum`, `Int`, `String`, `Function`). Structural conventions such as `using` are Loader-recognized pseudo-fields, not keywords.
 
 - **Symmetrical Declaration Grammar**: Classes, variables, and methods share the exact same structural pattern — `<modifiers> <Type> is <name>`:
-  - Class declaration: parents use the pre-name `of` slot (mirroring `Enum of Int is Status`)
+  - Class declaration: parents use the pre-name `of` slot, generic type parameters use the post-name `of` slot:
     ```spec
     Class of Greeter is EnglishGreeter { ... }
-    Class of T is Box { ... }
+    Class is Box of T { ... }
     ```
   - Variable: `<modifiers> <Type> is <name>: <value>;`
     ```spec
@@ -58,7 +58,7 @@ In Spec, both `Class` and `Function` are **types**, not keywords. This establish
 
 - **First-Class Callables**: Because `Function` is a type, functions and closures can be stored in variables, passed to higher-order functions, and typed generically (`Function of Param to Return`).
 
-- **The Root Class `Any`**: Every class without explicit parents implicitly extends the root class `Any` (`Class of Stringable is Any`), which supplies default `toString()`, a no-op `init()`, and the `using` slot. Any-typed references dispatch only root-contract members — cast to a concrete class for the rest.
+- **The Root Classes `Class` and `Any`**: `Any` (`Class is Any{}`) is the universal top type for heterogeneous containers (`Map of String to Any`), while every class without explicit parents implicitly extends `Class` (`Class of Stringable is Class`), which supplies default `toString()`, `init()`, `raiseError()`, and inherits `using`/`namespace` via `Stringable -> Loadable`. Any-typed references dispatch only root-contract members — cast to a concrete class for the rest.
 
 ### 3. The "Never Null" Safety Standard
 In Spec, `null` does not exist as a runtime value, pointer, or type:
@@ -150,7 +150,7 @@ replace [[String]] is using: [
 
 - **User-Defined Generic Classes**: Express reusable parametric types with automated type parameter substitution and casting:
   ```spec
-  Class of T is Box {
+  Class is Box of T {
   	local T is item;
   	replace Function is init(T is item){ :item: item; }
   	Function of T is get(){ return item; }
@@ -271,14 +271,14 @@ replace [[String]] is using: [
 
 - **Parallel Execution**: Fans pure worker closures across pthreads with lock-free per-thread RNG and atomic coordination:
   ```spec
-  Parallel:run(
+  Parallel:runScoped(
   	threads: 4,
   	iterations: 1000000,
-  	worker: local Function(Int is start, Int is end){ ... }
+  	worker: local Function(Int is threadIndex, Int is count){ ... }
   );
   ```
 
-- **High-Efficiency LLVM IR Backend & Pure-Spec Runtime**: 24-byte `SpecBuf` small-buffer optimization (SBO), 16-byte packed `SpecHeader`, 10-class 64 KiB aligned slab cartons (`Slab.spec`, `32..4096` bytes) with single-threaded non-atomic fast paths in `Arc` and `Slab`, general raw heap (`Heap.spec`) over `Slab` and OS virtual memory (`mmap`/`mremap`/`VirtualAlloc`, zero glibc `malloc`/`free` in Spec-managed memory), structural `SpecOptimizer` passes (`DevirtPass`, `ArcPeepholePass`, `PoolElisionPass`, `WrapperUnwrapPass`, `ConcatFusionPass`, `InlineHintPass`), and zero-allocation character table lookups.
+- **High-Efficiency LLVM IR Backend & Pure-Spec Runtime**: 24-byte `SpecBuf` small-buffer optimization (SBO), 16-byte packed `SpecHeader`, 10-class 64 KiB aligned slab cartons (`Slab.spec`, `32..4096` bytes) with single-threaded non-atomic fast paths in `Arc` and `Slab`, general raw heap (`Heap.spec`) over `Slab` and OS virtual memory (`mmap`/`mremap`/`VirtualAlloc`, zero glibc `malloc`/`free` in Spec-managed memory), 7 structural `OptimizerPipeline` passes (`ConstantFoldPass`, `DevirtPass`, `ArcPeepholePass`, `PoolElisionPass`, `WrapperUnwrapPass`, `ConcatFusionPass`, `InlineHintPass`), and zero-allocation character table lookups.
 - **One Uniform Memory Path — Pure-Spec ARC with Claim Pools, Compiler Included**: Memory is automatic reference counting (`base:sysinternal:Arc`) over thread-local claim pools (`base:sysinternal:Pool`) drained at scope exit. `Arc`, `Slab`, `Heap`, `Pool`, `Arena`, and `Intern` are all written in pure Spec over `base:sysinternal:Mem`'s OS virtual memory floor and compiled inside the same `IrModule` as user code. There is no garbage collector and no separate compiler arena: the compiler runs on the exact same ARC machinery it generates for user programs.
 
 - **Scope-Merged Imports (`as ClassName()`)**: Instance imports materialize an owned singleton instance scoped to the declaring class, merging its methods directly into bare scope with zero global namespace pollution:
@@ -340,7 +340,7 @@ inlines them into native LLVM IR branches with zero closure allocation.
 
   local String is grade: if({ score >= 90 }, { 'A' }, { 'B' });
   ```
-- **Match tables**: `match(on: value, when: [key: { body }, ...])` — the arm-table form with held-member keys, array keys for multiple matching, `else` as a plain identifier key, and payload arms whose closure parameters bind a tagged variant's fields. See the [Language Guide](docs/language/README.md#matching-with-match).
+- **Match tables**: `match(on: value, when: [key: { body }, ...])` — the arm-table form with held-member keys, array keys for multiple matching, `else` as a plain identifier key, and payload arms whose closure parameters bind a tagged variant's fields. See the [Language Guide](spec/language/README.md#matching-with-match).
 - **Predicate tables**: `match(when: [{ cond }: { body }, ...])` — drops `on:` so each key is a closure predicate; the first matching branch runs, replacing nested else-if pyramids with flat, zero-allocation decision tables.
 
 ---

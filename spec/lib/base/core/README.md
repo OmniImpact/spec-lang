@@ -13,8 +13,8 @@ Every `Class` in Spec sits on a shared inheritance and mixin spine:
 - [`Any`](Any.spec) — Root of the entire object model. Provides identity, runtime type inspection (`typeName()`), and equality/hashing hooks.
 - [`Stringable`](Stringable.spec) — Contract for types convertible to a human-readable `String` via `toString()`.
 - [`Class`](Class.spec) — Base class for all standard `Class is ...` definitions; automatically merges [`Conditional`](../sys/Conditional.spec) (`if`, `unless`, `try`, `match`) and [`Loops`](../sys/Loops.spec) (`while`, `each`, `range`, `repeat`, `until`).
-- [`Loadable`](Loadable.spec) — Lifecycle contract for classes that participate in declarative package/resource loading.
 - [`Mergeable`](Mergeable.spec) — Contract for classes that can be instance-imported (`as Provider()`) or `merge`d into another class's lexical scope.
+- *(Note: [`Loadable`](../sys/Loadable.spec) lives in `base:sys`.)*
 
 ---
 

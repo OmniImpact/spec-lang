@@ -29,8 +29,8 @@ This document details the standard library packages available in the Spec runtim
 | **`base:scrap`** | `Button`, `Label`, `TextInput`, `TextArea`, `ScrollView`, `MenuBar`, `MenuEntry`, `SelectDropdown`, `TabBar`, `Dialog`, `Panel`, `Slider`, `Switch`, `Checkbox`, `RadioGroup`, `ProgressBar`, `Tooltip`, `VulkanViewport`, etc. | Composable desktop GUI widget library over `base:suit` and `base:fabric`. |
 | **`base:wardrobe`** | `CodeEditorView`, `TextView`, `TreeView`, `FileTreeView`, `ListView`, `TableView`, `Popover`, `Toast`, `base:wardrobe:file:FileDialog`, `base:wardrobe:highlighter` | High-level composite desktop views, file dialog, and syntax highlighters. |
 | **`base:mold`** | `CubeMesh`, `SphereMesh`, `Mat4`, `SpirvBuilder` | 3D mesh, matrix math, and SPIR-V shader builder helpers for Vulkan viewports. |
-| **`base:audio`** | `Audio` (`open`, `write`, `drain`, `close`, `isOpen`), `AudioError` | Cross-platform raw PCM audio playback. |
-| **`base:sys`** | `Conditional` (`if`, `unless`, `try`, `noneOf`, `match`), `Loops` (`while`, `loop`, `repeat`, `until`, `times`, `range`, `downto`, `rangeStep`, `each`, `forever`, `run`), `Output`, `Stderr`, `Input`, `File`, `Dir`, `Path`, `Time`, `DateTime`, `Uri`, `OsDispatch`, `Box`, `Mem`, `Buf`, `CliArgs`, `AudioDevice`, `Ansi`, `Process`, `Parallel`, `SpinLock`, `Defer`, `Lazy`, `FileWatcher`, `Window`, `Font`, `Vulkan`, `base:sys:thread` (`ThreadScope`, `Task`), `SourceLocation`, `StackFrame` | Control-flow providers, system I/O, CSPRNG, structured concurrency, timing, paths, OS dispatch, and windowing/font/Vulkan wrappers over `base:sysinternal`. |
+| **`base:audio`** | `Audio` (`open`, `write`, `drain`, `close`, `isOpen`) (`AudioError` lives in `base:sys`) | Cross-platform raw PCM audio playback. |
+| **`base:sys`** | `Loadable`, `AudioError`, `Conditional` (`if`, `unless`, `try`, `noneOf`, `match`), `Loops` (`while`, `loop`, `repeat`, `until`, `times`, `range`, `downto`, `rangeStep`, `each`, `forever`, `run`), `Output`, `Stderr`, `Input`, `File`, `Dir`, `Path`, `Time`, `DateTime`, `Uri`, `OsDispatch`, `Box`, `Mem`, `Buf`, `CliArgs`, `AudioDevice`, `Ansi`, `Process`, `Parallel`, `SpinLock`, `Defer`, `Lazy`, `FileWatcher`, `Window`, `Font`, `Vulkan`, `base:sys:thread` (`ThreadScope`, `Task`, `Channel`, `Flow`, `Shared`, `ReadOnly`), `SourceLocation`, `StackFrame` | Control-flow providers, system I/O, CSPRNG, structured concurrency, timing, paths, OS dispatch, and windowing/font/Vulkan wrappers over `base:sysinternal`. |
 
 Full API reference by package below.
 
@@ -67,7 +67,7 @@ API decides which they should use:
 
 ## 1. `base:core`
 
-The root class lattice (`spec/lib/base/core/`): `Any`, `Stringable`, `Class`, `Loadable`, `Str`, `String`, `Enum`, `Mergeable`, `SpecError`, and `Result of T to E`.
+The root class lattice (`spec/lib/base/core/`): `Any`, `Stringable`, `Class`, `Str`, `String`, `Enum`, `Mergeable`, `SpecError`, and `Result of T to E` (`Loadable` lives in `base:sys`).
 
 - **Use cases**: Root contract (`toString()`, `typeName()`, `init()`), value/sum-type enums (`Enum`), and structured error transport (`Result` + `SpecError`).
 
@@ -288,7 +288,7 @@ local Array of Int is primes: [2, 3, 5, 7];
 ---
 
 ### `base:struct:Map`
-A thread-safe, dynamically growing FNV-1a key-value hash table container (starting at 8 buckets and doubling on load) supporting `String`, `Int`, `Float`, `Boolean`, and arbitrary object key and value types (`lib/base/struct/Map.spec` over `base:sys:HashTable`).
+A thread-safe, dynamically growing FNV-1a key-value hash table container (starting at 8 buckets and doubling on load) supporting `String`, `Int`, `Float`, `Boolean`, and arbitrary object key and value types (`spec/lib/base/struct/Map.spec`).
 
 #### Literal Initialization & Bracket Syntax
 Maps can be initialized with inline map literals and accessed via bracket notation:
@@ -485,23 +485,23 @@ Provides external process execution and operating system invocation:
 - **`Process:getPid() -> Int`**:
   Returns the operating system process identifier (PID) of the current running process.
 
-### `base:sys:OsDispatch` (`lib/base/sys/OsDispatch.spec`)
+### `base:sys:OsDispatch` (`spec/lib/base/sys/OsDispatch.spec`)
 Base class for OS-specific value dispatch (`linux()`, `macos()`, `windows()`):
 - **`value() -> String`**: Returns the overridden string for the current host OS (`Process:osName()`).
 - **`forOs(String is os) -> String`**: Returns the overridden string for an explicit target OS name (`'linux'`, `'macos'`, or `'windows'`).
-- **`getOsBlock(Boolean is separatePosix: false) -> String`**: Joins the OS-specific strings inside `#if defined(_WIN32)` / `#elif defined(__APPLE__) && defined(__MACH__)` / `#else` / `#endif` blocks for clean C PAL emission.
+- **`getOsBlock(Boolean is separatePosix: false) -> String`**: Joins the OS-specific strings inside `#if defined(_WIN32)` / `#elif defined(__APPLE__) && defined(__MACH__)` / `#else` / `#endif` blocks.
 
-### `base:sys:SourceLocation` (`lib/base/sys/SourceLocation.spec`)
+### `base:sys:SourceLocation` (`spec/lib/base/sys/SourceLocation.spec`)
 Encapsulates source file provenance, line numbers, and column offsets:
-- `SourceLocation:init(file: String, line: Int, col: Int)`
+- `SourceLocation(file: String, line: Int, col: Int)`
 - `loc:getFile() -> String`
 - `loc:getLine() -> Int`
 - `loc:getCol() -> Int`
 - `loc:toString() -> String` (e.g. `"Player.spec:42:15"`)
 
-### `base:sys:StackFrame` (`lib/base/sys/StackFrame.spec`)
+### `base:sys:StackFrame` (`spec/lib/base/sys/StackFrame.spec`)
 Represents a call frame in a runtime call stack or debugging trace:
-- `StackFrame:init(location: SourceLocation, className: String, methodName: String)`
+- `StackFrame(location: SourceLocation, className: String, methodName: String)`
 - `frame:getLocation() -> SourceLocation`
 - `frame:getClassName() -> String`
 - `frame:getMethodName() -> String`
@@ -512,7 +512,7 @@ Represents a call frame in a runtime call stack or debugging trace:
 ### Process Introspection
 - `Process:clockMs() -> Int` — monotonic wall-clock milliseconds (measure elapsed time as a difference of two calls).
 - `Process:peakMemoryKb() -> Int` — peak resident set size in kilobytes (`getrusage`), `0` when unavailable.
-- `Process:threadCount() -> Int` — live OS thread count for the current process (`/proc/self/status`), `1` when unavailable.
+- `Process:threadCount() -> Int` — hardware thread / logical CPU count for the host machine, `1` when unavailable.
 
 ## 6. String Inspection Primitives
 
@@ -639,10 +639,10 @@ app:run();
 | Target | Description | Path |
 |---|---|---|
 | 🏠 **Repository Root** | Project home & overview | [README.md](../../README.md) |
-| 📚 **Documentation Portal** | Docs index | [docs/README.md](../README.md) |
-| 📖 **Language Guide** | Syntax, types, and control flow | [docs/language/README.md](../language/README.md) |
-| 🛠️ **Tooling Guide** | Compiler CLI, linter, editor plugins | [docs/tooling/README.md](../tooling/README.md) |
+| 📚 **Documentation Portal** | Docs index | [spec/README.md](../README.md) |
+| 📖 **Language Guide** | Syntax, types, and control flow | [spec/language/README.md](../language/README.md) |
+| 🛠️ **Tooling Guide** | Compiler CLI, linter, editor plugins | [spec/tooling/README.md](../tooling/README.md) |
 | 📂 **Examples** | Demo programs | [examples/](../../examples) |
-| 🧪 **Tests** | Positive and negative test suites | [test/](../../test) |
+| 🧪 **Tests** | Positive and negative test suites | [spec/tests/](../tests) |
 | 🗺️ **Alpha Roadmap** | 0.1 Alpha milestones and status | [ROADMAP-ALPHA.md](../../ROADMAP-ALPHA.md) |
 

@@ -17,11 +17,14 @@ Core system I/O, control-flow providers, high-resolution timing, filesystem & na
 - [`File`](File.spec), [`Dir`](Dir.spec), [`Path`](Path.spec), [`FileInfo`](FileInfo.spec), [`FileError`](FileError.spec), [`Uri`](Uri.spec) — Synchronous and async file I/O, directory traversal, path manipulation, and OS config/cache URIs.
 - [`FileWatcher`](FileWatcher.spec), [`FileWatchEvent`](FileWatchEvent.spec), [`FileWatchCollector`](FileWatchCollector.spec), [`FileChangeKind`](FileChangeKind.spec), [`FileWatchBackend`](FileWatchBackend.spec) — Cross-platform filesystem watcher (Linux inotify, macOS FSEvents/kqueue, Windows ReadDirectoryChanges, plus fallback polling) with event debouncing.
 
-### Processes, Timing, Memory & Concurrency
-- [`Process`](Process.spec), [`CliArgs`](CliArgs.spec), [`OsDispatch`](OsDispatch.spec) — Subprocess execution and OS integration.
+### Processes, Timing, Memory, Platform & Concurrency
+- [`Loadable`](Loadable.spec), [`AudioError`](AudioError.spec), [`AudioDevice`](AudioDevice.spec) — Package-loading contract and native audio device/error types.
+- [`Process`](Process.spec), [`ProcessPipe`](ProcessPipe.spec), [`Pty`](Pty.spec), [`CliArgs`](CliArgs.spec), [`OsDispatch`](OsDispatch.spec), [`Bundle`](Bundle.spec), [`Cpu`](Cpu.spec), [`Logger`](Logger.spec) — Subprocess execution, pipes/PTYs, CPU/bundle helpers, and OS integration.
 - [`Time`](Time.spec), [`DateTime`](DateTime.spec) — Monotonic/wall clocks and calendar date/time formatting.
-- [`Mem`](Mem.spec), [`Buf`](Buf.spec), [`Box`](Box.spec), [`Defer`](Defer.spec), [`Lazy`](Lazy.spec), [`SpinLock`](SpinLock.spec), [`Parallel`](Parallel.spec) — Memory buffers, RAII `Defer`, lazy init, spin locks, and parallel loops.
-- **Structured Concurrency**: [`base:sys:thread`](thread/README.md) (`ThreadScope`, `Task`, `Channel`, `Flow`, `Shared`, `ReadOnly`).
+- [`Mem`](Mem.spec), [`Buf`](Buf.spec), [`Box`](Box.spec), [`FileStream`](FileStream.spec), [`Defer`](Defer.spec), [`Lazy`](Lazy.spec), [`SpinLock`](SpinLock.spec), [`Parallel`](Parallel.spec), [`Thread`](Thread.spec), [`Simd`](Simd.spec) — Memory buffers, streaming I/O, RAII `Defer`, lazy init, locks, threads, and SIMD helpers.
+- [`Reflection`](Reflection.spec), [`Introspection`](Introspection.spec), [`SourceLocation`](SourceLocation.spec), [`StackFrame`](StackFrame.spec) — Runtime type metadata and stack traces.
+- [`Window`](Window.spec), [`Font`](Font.spec), [`OpenTypeGpos`](OpenTypeGpos.spec), [`Vulkan`](Vulkan.spec) — Native windowing, font shaping, and Vulkan surface/device wrappers.
+- **Structured Concurrency**: [`base:sys:thread`](thread/README.md) (`ThreadScope`, `Task`, `Channel`, `Flow`, `Shared`, `ReadOnly`, `ThreadError`).
 
 ---
 
@@ -29,17 +32,19 @@ Core system I/O, control-flow providers, high-resolution timing, filesystem & na
 
 ```spec
 merge [[String]] is using: [
-	['base', 'sys', [as Output(), as File(), as Parallel()]],
+	['base', 'sys', as Output()],
+	['base', 'sys', as File()],
+	['base', 'sys', as Parallel()],
 	['base', 'sys', 'thread', [ThreadScope, Task]]
 ];
 
 if({ fileExists(path: 'config.json') }, {
 	local String is raw: fileRead(path: 'config.json', default: '{}');
-	line('Loaded ' . (raw:length() as String) . ' bytes');
+	line("Loaded {{raw:length()}} bytes");
 });
 
 while([Int is i: 0], { i < 3 }, {
-	line('Step ' . (i as String));
+	line("Step {{i}}");
 	i++;
 });
 ```
