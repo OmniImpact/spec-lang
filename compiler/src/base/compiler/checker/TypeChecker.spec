@@ -278,9 +278,6 @@ Class is TypeChecker{
 		if { cls:name != '' && cls:typeParamDefaults:length() > 0 && t:params:length() < cls:typeParams:length() } then {
 			return cls:expandTypeArgs(supplied: t:params);
 		}
-		if { t:name == 'Map' && t:params:length() == 1 } then {
-			return [Type(name: 'String'), t:params:get(index: 0)];
-		}
 		return t:params;
 	}
 

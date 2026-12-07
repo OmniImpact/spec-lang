@@ -486,21 +486,11 @@ Class is IrBuilder{
 	}
 
 	## The source spelling of a declared type node — parameterized
-	## containers spell out ('Map of String to Int'), bare names pass
+	## containers spell out ('Map[String, Int]'), bare names pass
 	## through — so synthesized call artifacts carry the parameter's
 	## own types instead of a hardcoded erased shape.
 	Function of String is typeSpelling(Type is t){
-		if { t:params:length() == 0 } then { return t:name; }
-		if { t:name == 'Map' && t:params:length() == 2 } then {
-			local String is kSp: typeSpelling(t: t:params:get(index: 0));
-			local String is vSp: typeSpelling(t: t:params:get(index: 1));
-			return "{{t:name}} of {{kSp}} to {{vSp}}";
-		}
-		local Array of String is parts: Array([t:name]);
-		times t:params:length() { (Int is i)
-			parts:add(item: typeSpelling(t: t:params:get(index: i)));
-		}
-		return parts:join(separator: ' of ');
+		return t:toString();
 	}
 
 	Function of Boolean is isListSem(SemType is st){

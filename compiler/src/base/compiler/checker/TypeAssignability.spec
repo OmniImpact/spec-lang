@@ -304,8 +304,8 @@ Class is TypeAssignability{
 		});
 	}
 
-	## Normalizes 'of' and 'to' container type spellings ('Array of String',
-	## 'Map of String to Int') to the canonical colon form ('Array:String',
+	## Normalizes 'of' and bracketed generic type spellings ('Array of String',
+	## 'Map[String, Int]') to the canonical colon form ('Array:String',
 	## 'Map:String:Int').
 	##
 	## @param t: Type name.
@@ -317,10 +317,8 @@ Class is TypeAssignability{
 			norm: "{{norm:substring(start: 0, end: ofIdx)}}:{{norm:substring(start: ofIdx + 4, end: norm:length())}}";
 			ofIdx: norm:indexOf(search: ' of ', default: -1);
 		}
-		local Int is toIdx: norm:indexOf(search: ' to ', default: -1);
-		while { toIdx > 0 } {
-			norm: "{{norm:substring(start: 0, end: toIdx)}}:{{norm:substring(start: toIdx + 4, end: norm:length())}}";
-			toIdx: norm:indexOf(search: ' to ', default: -1);
+		if { norm:contains(needle: '[') && norm:endsWith(suffix: ']') } then {
+			norm: norm:replaceAll(search: '[', replacement: ':'):replaceAll(search: ', ', replacement: ':'):replaceAll(search: ',', replacement: ':'):replaceAll(search: ']', replacement: '');
 		}
 		return norm;
 	}

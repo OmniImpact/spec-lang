@@ -84,7 +84,7 @@ Class of SpecUnitTest is TestCompilerUtilities{
 		local TypeChecker is tc: TypeChecker();
 		local TypeAssignability is ta: TypeAssignability(tc: tc);
 		Assert:areEqualString('Array:String', ta:normalizeContainerType(t: 'Array of String'));
-		Assert:areEqualString('Map:String:Int', ta:normalizeContainerType(t: 'Map of String to Int'));
+		Assert:areEqualString('Map:String:Int', ta:normalizeContainerType(t: 'Map[String, Int]'));
 		Assert:isTrue(ta:isImplicitRootClass(name: 'Any'));
 		Assert:isTrue(ta:isImplicitRootClass(name: 'Enum'));
 		Assert:isFalse(ta:isImplicitRootClass(name: 'MyCustomClass'));

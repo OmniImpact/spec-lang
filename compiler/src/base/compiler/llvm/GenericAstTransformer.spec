@@ -49,14 +49,8 @@ Class is GenericAstTransformer{
 		}
 		if { gs:templates:has(key: bName) } then {
 			local ClassInfo is tpl: gs:templates:get(key: bName, default: ClassInfo(name: '', baseClass: '', members: []));
-			if { newParams:length() > 0 && newParams:length() < tpl:typeParams:length() } then {
-				if { tpl:typeParamDefaults:length() == tpl:typeParams:length() } then {
-					newParams: tpl:expandTypeArgs(supplied: newParams);
-				} else {
-					if { bName == 'Map' && newParams:length() == 1 } then {
-						newParams: [Type(name: 'String'), newParams:get(index: 0)];
-					}
-				}
+			if { newParams:length() > 0 && newParams:length() < tpl:typeParams:length() && tpl:typeParamDefaults:length() == tpl:typeParams:length() } then {
+				newParams: tpl:expandTypeArgs(supplied: newParams);
 			}
 			if { newParams:length() == tpl:typeParams:length() && newParams:length() > 0 } then {
 				if { bName == 'List' && selfTemplateName == 'Array' } then {
@@ -272,7 +266,7 @@ Class is GenericAstTransformer{
 		if { subst:has(key: s) } then {
 			return gs:cloneType(t: subst:get(key: s, default: Type(name: s)));
 		}
-		local String is norm: s:replaceAll(search: ' of ', replacement: ':'):replaceAll(search: ' to ', replacement: ':');
+		local String is norm: s:replaceAll(search: ' of ', replacement: ':');
 		local Array of String is rawParts: norm:split(delimiter: ':');
 		# Greedy pass first; on an ill-formed outer type (an arity-1
 		# container absorbing a sibling argument of the outer generic),

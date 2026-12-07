@@ -634,11 +634,14 @@ Class is IrStmtLowerer{
 	}
 
 	Function is setMapHintsFromTypeStr(String is t){
-		local Int is toIdx: t:indexOf(search: ' to ', default: -1);
-		if { t:startsWith(prefix: 'Map of ') && toIdx > 7 } then {
-			b:expectedMapKeyType: t:substring(start: 7, end: toIdx);
-			b:expectedMapValType: t:substring(start: toIdx + 4, end: t:length());
-			return;
+		if { t:startsWith(prefix: 'Map[') && t:endsWith(suffix: ']') } then {
+			local String is inner: t:substring(start: 4, end: t:length() - 1);
+			local Int is cmIdx: inner:indexOf(search: ',', default: -1);
+			if { cmIdx > 0 } then {
+				b:expectedMapKeyType: inner:substring(start: 0, end: cmIdx):trim();
+				b:expectedMapValType: inner:substring(start: cmIdx + 1, end: inner:length()):trim();
+				return;
+			}
 		}
 		if { t:startsWith(prefix: 'Map:') } then {
 			local String is afterMap: t:substring(start: 4, end: t:length());
