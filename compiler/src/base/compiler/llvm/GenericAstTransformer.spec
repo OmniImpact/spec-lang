@@ -49,6 +49,15 @@ Class is GenericAstTransformer{
 		});
 		if({ gs:templates:has(key: bName) }, {
 			local ClassInfo is tpl: gs:templates:get(key: bName, default: ClassInfo(name: '', baseClass: '', members: []));
+			if({ newParams:length() > 0 && newParams:length() < tpl:typeParams:length() }, {
+				if({ tpl:typeParamDefaults:length() == tpl:typeParams:length() }, {
+					newParams: tpl:expandTypeArgs(supplied: newParams);
+				}, {
+					if({ bName == 'Map' && newParams:length() == 1 }, {
+						newParams: [Type(name: 'String'), newParams:get(index: 0)];
+					});
+				});
+			});
 			if({ newParams:length() == tpl:typeParams:length() && newParams:length() > 0 }, {
 				if({ bName == 'List' && selfTemplateName == 'Array' }, {
 					gs:bareTemplateUsed:set(key: 'List', value: true);

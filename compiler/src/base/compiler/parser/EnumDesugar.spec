@@ -138,6 +138,7 @@ Class is EnumDesugar{
 			# carries the root's type parameters — payload field types bound
 			# to them pass validation and substitute at instantiation.
 			sub:setTypeParams(params: c:typeParams);
+			sub:setTypeParamDefaults(defaults: c:typeParamDefaults);
 			local [Statement] is initBody: [];
 			times(count: m:params:length(), worker: local Function(Int is pi){
 				local Parameter is p: m:params:get(index: pi);

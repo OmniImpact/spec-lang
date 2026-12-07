@@ -6,7 +6,7 @@
 ## Monomorphized per instantiation (Map__String__Int and friends) with real
 ## Spec fields and SpinLock concurrency control over base:sys:Mem.
 
-Class of Mergeable is Map of K to V{
+Class of Mergeable is Map[K: String, V]{
 	replace [String] is namespace: ['base', 'struct'];
 
 	replace [[String]] is using: [

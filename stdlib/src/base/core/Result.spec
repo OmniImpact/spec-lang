@@ -13,7 +13,7 @@
 ## a result converts to an unwind without information loss:
 ## `raiseError(try(r))`.
 
-Enum is Result of T to E {
+Enum is Result[T, E: Any] {
 	[[String]] is using: [
 		['base', 'core', SpecError]
 	];

@@ -267,6 +267,23 @@ Class is TypeChecker{
 		return :formatTypeString(t: t);
 	}
 
+	## Expands omitted defaulted generic type arguments on [t] using the target
+	## class's declared [typeParamDefaults] (e.g. `Map of Int` -> `Map[String, Int]`,
+	## `Result of String` -> `Result[String, Any]`).
+	local Function of [Type] is expandAstTypeParams(Type is t){
+		if({ t:params:length() == 0 }, {
+			return t:params;
+		});
+		local ClassInfo is cls: :findClass(name: t:name);
+		if({ cls:name != '' && cls:typeParamDefaults:length() > 0 && t:params:length() < cls:typeParams:length() }, {
+			return cls:expandTypeArgs(supplied: t:params);
+		});
+		if({ t:name == 'Map' && t:params:length() == 1 }, {
+			return [Type(name: 'String'), t:params:get(index: 0)];
+		});
+		return t:params;
+	}
+
 	## Formats a [Type] descriptor into the internal colon form
 	## (Array:X, Map:K:V); Function formats to its return type.
 	##
@@ -287,18 +304,19 @@ Class is TypeChecker{
 			});
 			return names:voidName();
 		});
-		if({ t:params:length() == 1 }, {
-			local Type is p0: t:params:get(index: 0);
+		local [Type] is expParams: :expandAstTypeParams(t: t);
+		if({ expParams:length() == 1 }, {
+			local Type is p0: expParams:get(index: 0);
 			# the stamp vocabulary repeats — the
 			# interning collapses the retained copies to one object.
 			return (baseName . ':' . :formatVarTypeString(t: p0)):intern();
 		});
-		if({ t:params:length() >= 2 }, {
+		if({ expParams:length() >= 2 }, {
 			local Array of String is parts: Array();
 			parts:add(item: baseName);
 			local Int is pi: 0;
-			while({ pi < t:params:length() }, {
-				parts:add(item: :formatVarTypeString(t: t:params:get(index: pi)));
+			while({ pi < expParams:length() }, {
+				parts:add(item: :formatVarTypeString(t: expParams:get(index: pi)));
 				pi++;
 			});
 			return parts:join(separator: ':'):intern();
@@ -385,9 +403,10 @@ Class is TypeChecker{
 		if({ t:params:length() == 0 }, {
 			return :parseSemType(s: t:name);
 		});
+		local [Type] is expParams: :expandAstTypeParams(t: t);
 		local [SemType] is ps: [];
-		times(count: t:params:length(), worker: local Function(Int is i){
-			ps:push(item: :semTypeFromAst(t: t:params:get(index: i)));
+		times(count: expParams:length(), worker: local Function(Int is i){
+			ps:push(item: :semTypeFromAst(t: expParams:get(index: i)));
 		});
 		return SemTypes:namedWithParams(name: t:name, params: ps);
 	}

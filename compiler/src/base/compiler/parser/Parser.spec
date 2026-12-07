@@ -537,18 +537,11 @@ Class is Parser{
 		local Token is nameTok: :advance();
 		local String is name: nameTok:getValue();
 
-		# Post-name `of`: generic type parameters.
+		# Post-name generic type parameters: bracketed `[T1, T2: Default, ...]`
+		# or fast-path `of T` (plus legacy `of A to B`).
 		local [String] is typeParams: [];
-		if({ :checkKeyword(kw: Keyword:OF) }, {
-			:advance();
-			local Token is tp1: :advance();
-			typeParams:push(item: tp1:getValue());
-			if({ :checkKeyword(kw: Keyword:TO) }, {
-				:advance();
-				local Token is tp2: :advance();
-				typeParams:push(item: tp2:getValue());
-			});
-		});
+		local [Type] is typeParamDefaults: [];
+		:parseDeclTypeParams(outParams: typeParams, outDefaults: typeParamDefaults);
 
 		:matchPunct(p: Punctuation:BLOCK_OPEN);
 		local [Member] is members: [];
@@ -561,8 +554,56 @@ Class is Parser{
 		c:setLine(line: nameTok:getLine());
 		c:setSourceFile(file: sourceFile);
 		c:setTypeParams(params: typeParams);
+		c:setTypeParamDefaults(defaults: typeParamDefaults);
 		c:withBaseClasses(name: name, baseClasses: baseClasses, members: members);
 		return c;
+	}
+
+	## Parses optional generic type parameters on a `Class` or `Enum` header:
+	##   - Arbitrary-length bracketed list with optional defaults: `[K: String, V]` or `[A, B, C]`
+	##   - Fast-path single parameter: `of T`
+	##   - [LEGACY-TO] Two-parameter `of A to B` (to be removed in Step 5)
+	local Function is parseDeclTypeParams([String] is outParams, [Type] is outDefaults){
+		if({ :checkPunct(p: Punctuation:BRACKET_OPEN) }, {
+			:advance();
+			local Boolean is hasAnyDefault: false;
+			local [Type] is rawDefaults: [];
+			local Boolean is keepGoing: true;
+			while({ keepGoing && !:checkPunct(p: Punctuation:BRACKET_CLOSE) && !:check(kind: TokenKind:EOF, value: '') }, {
+				local Token is tpTok: :advance();
+				outParams:push(item: tpTok:getValue());
+				if({ :checkPunct(p: Punctuation:DEFAULT) }, {
+					:advance();
+					rawDefaults:push(item: :parseType());
+					hasAnyDefault: true;
+				}, {
+					rawDefaults:push(item: Type:EMPTY);
+				});
+				if({ :checkPunct(p: Punctuation:SEPARATOR) }, {
+					:advance();
+				}, {
+					keepGoing: false;
+				});
+			});
+			:matchPunct(p: Punctuation:BRACKET_CLOSE);
+			if({ hasAnyDefault }, {
+				times(count: rawDefaults:length(), worker: local Function(Int is di){
+					outDefaults:push(item: rawDefaults:get(index: di));
+				});
+			});
+			return;
+		});
+		if({ :checkKeyword(kw: Keyword:OF) }, {
+			:advance();
+			local Token is tp1: :advance();
+			outParams:push(item: tp1:getValue());
+			# [LEGACY-TO] Remove this `Keyword:TO` branch in Step 5.
+			if({ :checkKeyword(kw: Keyword:TO) }, {
+				:advance();
+				local Token is tp2: :advance();
+				outParams:push(item: tp2:getValue());
+			});
+		});
 	}
 
 	local Function of Boolean is isParenFollowedByBlock(){
@@ -678,20 +719,12 @@ Class is Parser{
 		local Token is nameTok: :advance();
 		local String is name: nameTok:getValue();
 
-		# Post-name `of`: generic type parameters over the tagged shape —
-		# the same grammar as `Class is Box of T`. The pre-name `of` keeps
-		# its meaning: the value-enum backing type.
+		# Post-name generic type parameters: bracketed `[T, E: Any]` or `of T`
+		# (plus legacy `of T to E`). The pre-name `of` keeps its meaning:
+		# the value-enum backing type.
 		local [String] is enumTypeParams: [];
-		if({ :checkKeyword(kw: Keyword:OF) }, {
-			:advance();
-			local Token is ep1: :advance();
-			enumTypeParams:push(item: ep1:getValue());
-			if({ :checkKeyword(kw: Keyword:TO) }, {
-				:advance();
-				local Token is ep2: :advance();
-				enumTypeParams:push(item: ep2:getValue());
-			});
-		});
+		local [Type] is enumTypeParamDefaults: [];
+		:parseDeclTypeParams(outParams: enumTypeParams, outDefaults: enumTypeParamDefaults);
 
 		:matchPunct(p: Punctuation:BLOCK_OPEN);
 
@@ -755,6 +788,7 @@ Class is Parser{
 		local EnumDesugar is ds: EnumDesugar();
 		local ClassInfo is dc: ClassInfo(name: name, baseClass: names:enumHeader(), members: members);
 		dc:setTypeParams(params: enumTypeParams);
+		dc:setTypeParamDefaults(defaults: enumTypeParamDefaults);
 		local ClassInfo is desugared: ds:desugar(c: dc, backingType: backingType);
 		members: desugared:members;
 
@@ -762,6 +796,7 @@ Class is Parser{
 		c:setLine(line: nameTok:getLine());
 		c:setSourceFile(file: sourceFile);
 		c:setTypeParams(params: enumTypeParams);
+		c:setTypeParamDefaults(defaults: enumTypeParamDefaults);
 		c:withBaseClasses(name: name, baseClasses: [names:enumHeader()], members: members);
 		return c;
 	}
@@ -966,6 +1001,24 @@ Class is Parser{
 		});
 		local String is typeName: typeParts:join(separator: ':');
 
+		if({ :checkPunct(p: Punctuation:BRACKET_OPEN) }, {
+			:advance();
+			local [Type] is bParams: [];
+			local Boolean is keepGoing: true;
+			while({ keepGoing && !:checkPunct(p: Punctuation:BRACKET_CLOSE) && !:check(kind: TokenKind:EOF, value: '') }, {
+				bParams:push(item: :parseType());
+				if({ :checkPunct(p: Punctuation:SEPARATOR) }, {
+					:advance();
+				}, {
+					keepGoing: false;
+				});
+			});
+			:matchPunct(p: Punctuation:BRACKET_CLOSE);
+			local Type is bNode: Type(name: typeName);
+			bNode:params: bParams;
+			return bNode;
+		});
+
 		if({ :checkKeyword(kw: Keyword:OF) }, {
 			:advance();
 			local [Type] is params: [];
@@ -975,6 +1028,7 @@ Class is Parser{
 				params:push(item: :parseSingleType());
 			});
 
+			# [LEGACY-TO] Remove this `Keyword:TO` branch in Step 5.
 			if({ :checkKeyword(kw: Keyword:TO) }, {
 				:advance();
 				params:push(item: :parseSingleType());

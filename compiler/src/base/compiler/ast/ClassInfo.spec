@@ -5,7 +5,7 @@ Class is ClassInfo{
 	replace [String] is namespace: ['base', 'compiler', 'ast'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'ast', [Member, Expression]]
+		['base', 'compiler', 'ast', [Member, Expression, Type]]
 	];
 
 	## Shared empty sentinel for read-only default/fallback returns.
@@ -36,6 +36,10 @@ Class is ClassInfo{
 
 	## Generic type parameter names declared on the class (e.g. T).
 	[String] is typeParams: [];
+
+	## Optional default type bindings parallel to [typeParams] (`Type:EMPTY` when required;
+	## empty list when no type parameter declares a default).
+	[Type] is typeParamDefaults: [];
 
 	## Class members (methods, fields, nested classes).
 	[Member] is members: [];
@@ -226,6 +230,50 @@ Class is ClassInfo{
 	## @param params: Generic parameter identifiers.
 	Function is setTypeParams([String] is params){
 		typeParams: params;
+	}
+
+	## Sets the parallel default type bindings for generic type parameters.
+	Function is setTypeParamDefaults([Type] is defaults){
+		typeParamDefaults: defaults;
+	}
+
+	## Expands [supplied] type arguments to full [typeParams] length by filling
+	## omitted defaulted slots (supports both leading defaults like `Map[K: String, V]`
+	## and trailing defaults like `Result[T, E: Any]`).
+	Function of [Type] is expandTypeArgs([Type] is supplied){
+		local Int is total: typeParams:length();
+		local Int is supLen: supplied:length();
+		if({ supLen == total || supLen == 0 || supLen > total || typeParamDefaults:length() != total }, {
+			return supplied;
+		});
+		local Int is reqCount: 0;
+		times(count: total, worker: local Function(Int is i){
+			if({ typeParamDefaults:get(index: i):isEmpty() }, {
+				reqCount: reqCount + 1;
+			});
+		});
+		if({ supLen < reqCount }, {
+			return supplied;
+		});
+		local Int is extra: supLen - reqCount;
+		local [Type] is out: [];
+		local Int is si: 0;
+		times(count: total, worker: local Function(Int is i){
+			local Type is defT: typeParamDefaults:get(index: i);
+			if({ !defT:isEmpty() }, {
+				if({ extra > 0 }, {
+					out:push(item: supplied:get(index: si));
+					si: si + 1;
+					extra: extra - 1;
+				}, {
+					out:push(item: defT:clone());
+				});
+			}, {
+				out:push(item: supplied:get(index: si));
+				si: si + 1;
+			});
+		});
+		return out;
 	}
 
 	## Sets the one-based source line.

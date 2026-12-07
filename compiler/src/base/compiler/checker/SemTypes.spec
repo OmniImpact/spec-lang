@@ -175,7 +175,11 @@ Class is SemTypes{
 				if({ params:length() >= 2 }, {
 					mapOf(key: params:get(index: 0), val: params:get(index: 1))
 				}, {
-					SemTypes:BARE_MAP
+					if({ params:length() == 1 }, {
+						mapOf(key: SemTypes:STRING, val: params:get(index: 0))
+					}, {
+						SemTypes:BARE_MAP
+					})
 				})
 			},
 			'Function': {
