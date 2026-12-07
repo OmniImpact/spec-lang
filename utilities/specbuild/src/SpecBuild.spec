@@ -3,7 +3,7 @@
 ##
 ## Reads a specbuild.json manifest, validates source directories, entrypoint source,
 ## and build flags, and coordinates compiler invocations, test execution, and
-## linting. All paths (source, source_dirs, output) are resolved relative to the
+## linting. All paths (source, sourceDirs, output) are resolved relative to the
 ## build configuration file.
 ##
 ## Usage:
@@ -411,17 +411,26 @@ Class is SpecBuild{
 		local String is description: Json:getString(obj: cfg, key: 'description', default: '');
 		local String is rawIcon: Json:getString(obj: cfg, key: 'icon', default: '');
 		local String is category: Json:getString(obj: cfg, key: 'category', default: '');
-		local Array is fileExtsCfg: Json:getArray(obj: cfg, key: 'file_extensions');
+		local Array is fileExtsCfg: Json:getArray(obj: cfg, key: 'fileExtensions');
+		if({ fileExtsCfg:length() == 0 }, {
+			fileExtsCfg: Json:getArray(obj: cfg, key: 'file_extensions');
+		});
 		if({ fileExtsCfg:length() == 0 }, {
 			fileExtsCfg: Json:getArray(obj: cfg, key: 'extensions');
 		});
-		local Array is defaultExtsCfg: Json:getArray(obj: cfg, key: 'default_extensions');
+		local Array is defaultExtsCfg: Json:getArray(obj: cfg, key: 'defaultExtensions');
+		if({ defaultExtsCfg:length() == 0 }, {
+			defaultExtsCfg: Json:getArray(obj: cfg, key: 'default_extensions');
+		});
 		local String is source: Json:getString(obj: cfg, key: 'source', default: '');
 		if({ source == '' }, {
 			source: Json:getString(obj: cfg, key: 'entry', default: '');
 		});
 		local String is rawOutput: Json:getString(obj: cfg, key: 'output', default: '');
-		local Array is sourceDirs: Json:getArray(obj: cfg, key: 'source_dirs');
+		local Array is sourceDirs: Json:getArray(obj: cfg, key: 'sourceDirs');
+		if({ sourceDirs:length() == 0 }, {
+			sourceDirs: Json:getArray(obj: cfg, key: 'source_dirs');
+		});
 		local Array is flags: Json:getArray(obj: cfg, key: 'flags');
 		local Array is bundledCfg: Json:getArray(obj: cfg, key: 'bundled');
 		local Boolean is physicalPixelDimensions: Json:getBool(obj: cfg, key: 'physicalPixelDimensions', default: false);

@@ -61,8 +61,8 @@ Class is AssertHelper{
 		if(check: { File:fileExists(path: repoRoot . '/spec/base/compiler/driver/Driver.spec') }, then: {
 			flags: flags . ' -s "' . repoRoot . '/spec"';
 		});
-		if(check: { File:fileExists(path: repoRoot . '/utilities/specunit/SpecUnitTest.spec') }, then: {
-			flags: flags . ' -s "' . repoRoot . '/utilities/specunit"';
+		if(check: { File:fileExists(path: repoRoot . '/utilities/specunit/src/SpecUnitTest.spec') }, then: {
+			flags: flags . ' -s "' . repoRoot . '/utilities/specunit/src"';
 		});
 		return flags;
 	}

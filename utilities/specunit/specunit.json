@@ -1,9 +1,9 @@
 {
   "name": "specunit",
   "version": "0.1.0",
-  "source": "SpecUnit.spec",
-  "source_dirs": [
-    ".",
+  "source": "src/SpecUnit.spec",
+  "sourceDirs": [
+    "src",
     "../../spec"
   ],
   "output": "../../bin/specunit",

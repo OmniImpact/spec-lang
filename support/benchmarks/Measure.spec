@@ -2,7 +2,7 @@
 #!
 #! Replaces measure.py: spawns a command directly via Process:measure and
 #! prints wall time, child CPU time, peak RSS (KiB), and exit status in
-#! the __MEASURE__ format parsed by utilities/run_benchmarks.sh.
+#! the __MEASURE__ format parsed by support/run_benchmarks.sh.
 
 Class is Measure{
 

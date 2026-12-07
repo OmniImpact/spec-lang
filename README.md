@@ -104,7 +104,7 @@ See [DEPENDENCIES.md](DEPENDENCIES.md) for platform prerequisites (`clang` on Li
 ./bootstrap.sh
 
 # 2. Build the core tooling (specbuild, specunit, speclint, specinit, speclsp)
-bin/spec --quiet -i utilities/specbuild/SpecBuild.spec -o bin/specbuild
+bin/spec --quiet -i utilities/specbuild/src/SpecBuild.spec -o bin/specbuild
 bin/specbuild utilities/specunit/specunit.json
 bin/specbuild utilities/speclint/speclint.json
 bin/specbuild utilities/specinit/specinit.json
@@ -134,7 +134,7 @@ bin/specbuild examples/cleoweather/cleoweather.json
 
 ```bash
 bin/spec --debug -i examples/helloworld/src/HelloWorld.spec -s examples/helloworld/src -o helloworld_dbg
-gdb -ex "source utilities/spec-gdb.py" ./helloworld_dbg
+gdb -ex "source support/spec-gdb.py" ./helloworld_dbg
 ```
 
 ---
@@ -148,7 +148,7 @@ gdb -ex "source utilities/spec-gdb.py" ./helloworld_dbg
   - **[Tooling & Compiler Guide](spec/tooling/README.md)**
   - **[Code Style & SpecDoc Guide](spec/STYLE_GUIDE.md)**
 - **[DEPENDENCIES.md](DEPENDENCIES.md)** — Build and runtime dependencies across Linux, macOS, and Windows.
-- **[README-PERFORMANCE.md](README-PERFORMANCE.md)** — Cross-language benchmarks (`utilities/run_benchmarks.sh`).
+- **[README-PERFORMANCE.md](README-PERFORMANCE.md)** — Cross-language benchmarks (`support/run_benchmarks.sh`).
 
 ---
 

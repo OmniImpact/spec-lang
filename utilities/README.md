@@ -6,7 +6,7 @@ All Spec developer tooling is written in pure Spec and built into `bin/`. The re
 
 ```bash
 ./bootstrap.sh
-bin/spec --quiet -i utilities/specbuild/SpecBuild.spec -o bin/specbuild
+bin/spec --quiet -i utilities/specbuild/src/SpecBuild.spec -o bin/specbuild
 bin/specbuild utilities/specunit/specunit.json
 bin/specbuild utilities/speclint/speclint.json
 bin/specbuild utilities/specinit/specinit.json
@@ -45,13 +45,11 @@ bin/specbuild utilities/spectoolkit/spectoolkit.json
   bin/specinit my_app
   ```
 
-- **`speclsp/`** — Thin stdio CLI wrapper over `base:tooling:lsp` (`SpecLspServer` + `SpecLanguageService`) providing live diagnostics, hover, go-to-definition, and completions for IDEs (used by `jetbrains/`).
+- **`speclsp/`** — Thin stdio CLI wrapper over `base:tooling:lsp` (`SpecLspServer` + `SpecLanguageService`) providing live diagnostics, hover, go-to-definition, and completions for IDEs (used by `support/jetbrains/`).
 
 - **`spectoolkit/`** — Native Suit GUI developer toolkit providing documentation browsing, live `base:tooling:lint` analysis, and `base:tooling:unit` test running.
   ```bash
   bin/specbuild utilities/spectoolkit/spectoolkit.json
   ```
 
-- **`benchmarks/` & `run_benchmarks.sh`** — Reproducible cross-language benchmark suite (`mc_pi`, `binary_trees`, `word_freq`) with pure-Spec measurement wrapper (`Measure.spec`). See [`README-PERFORMANCE.md`](../README-PERFORMANCE.md).
-
-- **`spec-gdb.py`, `spec-dap.py`, `textmate/`, `install-textmate-syntax.sh`, `spec-kate.xml`, `install-kate-syntax.sh`** — GDB/DAP pretty-printers for `spec --debug` binaries and syntax highlighting definitions for TextMate/JetBrains IDEs and Kate/KWrite.
+For non-Spec editor/IDE plugins, syntax highlighters, GDB/DAP scripts, and cross-language benchmarks, see [`support/`](../support/).

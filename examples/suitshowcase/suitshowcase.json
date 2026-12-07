@@ -5,10 +5,16 @@
   "icon": "resources/icons/app-icon.svg",
   "category": "Development",
   "source": "src/SuitShowcase.spec",
-  "source_dirs": [
+  "sourceDirs": [
     "src",
     "../../spec"
   ],
   "output": "../../bin/suitshowcase",
-  "physicalPixelDimensions": false
+  "physicalPixelDimensions": false,
+  "tests": {
+    "dirs": [
+      "tests"
+    ],
+    "runner": "specunit"
+  }
 }

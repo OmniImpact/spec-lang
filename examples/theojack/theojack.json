@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "Theo TUI Blackjack game",
   "source": "src/TheoJack.spec",
-  "source_dirs": [
+  "sourceDirs": [
     "src",
     "../../spec"
   ],
@@ -14,5 +14,11 @@
       "src": "rules.json",
       "dest": "rules.json"
     }
-  ]
+  ],
+  "tests": {
+    "dirs": [
+      "tests"
+    ],
+    "runner": "specunit"
+  }
 }

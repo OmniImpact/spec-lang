@@ -74,7 +74,7 @@ object SpecToolchain {
     fun readManifestSourceDirs(manifestPath: Path): List<Path> {
         if (!Files.isRegularFile(manifestPath)) return emptyList()
         val text = Files.readString(manifestPath)
-        val arrMatch = Regex(""""source_dirs"\s*:\s*\[([^\]]*)]""", RegexOption.DOT_MATCHES_ALL).find(text)
+        val arrMatch = Regex(""""(?:sourceDirs|source_dirs)"\s*:\s*\[([^\]]*)]""", RegexOption.DOT_MATCHES_ALL).find(text)
             ?: return emptyList()
         val dir = manifestPath.parent ?: return emptyList()
         return Regex(""""([^"]+)"""").findAll(arrMatch.groupValues[1])

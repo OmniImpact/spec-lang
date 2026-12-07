@@ -2,9 +2,9 @@
   "name": "specinit",
   "version": "0.1.0",
   "description": "Project scaffolding tool for Spec",
-  "source": "SpecInit.spec",
-  "source_dirs": [
-    ".",
+  "source": "src/SpecInit.spec",
+  "sourceDirs": [
+    "src",
     "../../spec"
   ],
   "output": "../../bin/specinit",

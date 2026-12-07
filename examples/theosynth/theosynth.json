@@ -3,10 +3,16 @@
   "version": "0.1.0",
   "description": "Interactive 3-octave terminal synthesizer built with Theo and base:audio",
   "source": "src/TheoSynth.spec",
-  "source_dirs": [
+  "sourceDirs": [
     "src",
     "../../spec"
   ],
   "output": "../../bin/theosynth",
-  "physicalPixelDimensions": false
+  "physicalPixelDimensions": false,
+  "tests": {
+    "dirs": [
+      "tests"
+    ],
+    "runner": "specunit"
+  }
 }

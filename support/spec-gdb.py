@@ -3,7 +3,7 @@
 #
 # Source this from gdb, then debug Spec programs at their own level:
 #
-#   (gdb) source utilities/spec-gdb.py
+#   (gdb) source support/spec-gdb.py
 #   (gdb) print myString     -> "Hello, Spec!"        (SpecBuf rendered as text)
 #   (gdb) print myArray      -> [1, 2, 3]  ["a", "b"] (elements sniffed + rendered)
 #   (gdb) print myMap        -> {"k": "v", ...}       (key/value pairs)

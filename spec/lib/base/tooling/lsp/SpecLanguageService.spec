@@ -65,7 +65,10 @@ Class is SpecLanguageService{
 				if({ raw != '' }, {
 					match(on: Json:parseMapResult(text: raw), when: [
 						Result:Ok: local Function(Map is parsed){
-							local Array is srcDirs: Json:getArray(obj: parsed, key: 'source_dirs');
+							local Array is srcDirs: Json:getArray(obj: parsed, key: 'sourceDirs');
+							if({ srcDirs:length() == 0 }, {
+								srcDirs: Json:getArray(obj: parsed, key: 'source_dirs');
+							});
 							times(count: srcDirs:length(), worker: local Function(Int is i){
 								local String is sd: Json:getStringAt(arr: srcDirs, index: i, default: '');
 								if({ sd != '' }, { addDirIfExists(loader: loader, dirPath: "{{dir}}/{{sd}}"); });
@@ -85,12 +88,12 @@ Class is SpecLanguageService{
 
 		if({ workspaceRoot != '' }, {
 			addDirIfExists(loader: loader, dirPath: "{{workspaceRoot}}/spec");
-			addDirIfExists(loader: loader, dirPath: "{{workspaceRoot}}/utilities/specunit");
+			addDirIfExists(loader: loader, dirPath: "{{workspaceRoot}}/utilities/specunit/src");
 		});
 		local String is exeDir: Dir:exeDir();
 		if({ exeDir != '' }, {
 			addDirIfExists(loader: loader, dirPath: "{{exeDir}}/../spec");
-			addDirIfExists(loader: loader, dirPath: "{{exeDir}}/../utilities/specunit");
+			addDirIfExists(loader: loader, dirPath: "{{exeDir}}/../utilities/specunit/src");
 		});
 	}
 

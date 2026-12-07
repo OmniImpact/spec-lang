@@ -3,10 +3,16 @@
   "version": "0.1.0",
   "description": "Minimal Vulkan 3D spinning cube example using Suit, Mold, and Scrap",
   "source": "src/SuitShape3D.spec",
-  "source_dirs": [
+  "sourceDirs": [
     "src",
     "../../spec"
   ],
   "output": "../../bin/suitshape3d",
-  "physicalPixelDimensions": false
+  "physicalPixelDimensions": false,
+  "tests": {
+    "dirs": [
+      "tests"
+    ],
+    "runner": "specunit"
+  }
 }

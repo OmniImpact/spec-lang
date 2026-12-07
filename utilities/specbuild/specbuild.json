@@ -2,9 +2,9 @@
   "name": "specbuild",
   "version": "0.1.0",
   "description": "Project build orchestrator for Spec",
-  "source": "SpecBuild.spec",
-  "source_dirs": [
-    ".",
+  "source": "src/SpecBuild.spec",
+  "sourceDirs": [
+    "src",
     "../../spec"
   ],
   "output": "../../bin/specbuild",

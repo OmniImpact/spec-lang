@@ -2,9 +2,9 @@
   "name": "speclsp",
   "version": "0.1.0",
   "description": "Language Server Protocol (LSP) server for Spec",
-  "source": "SpecLsp.spec",
-  "source_dirs": [
-    ".",
+  "source": "src/SpecLsp.spec",
+  "sourceDirs": [
+    "src",
     "../../spec"
   ],
   "output": "../../bin/speclsp",

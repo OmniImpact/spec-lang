@@ -699,7 +699,10 @@ Class is SpecUnit{
 		});
 		local String is exeDir: Dir:exeDir();
 		if(check: { exeDir != '' }, then: {
-			local String is bundledUnit: exeDir . '/../utilities/specunit';
+			local String is bundledUnit: exeDir . '/../utilities/specunit/src';
+			if(check: { !fileExists(path: bundledUnit) }, then: {
+				bundledUnit: exeDir . '/../utilities/specunit';
+			});
 			if(check: { fileExists(path: bundledUnit) }, then: {
 				out: out . ' -s "' . bundledUnit . '"';
 			});

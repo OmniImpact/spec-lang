@@ -2,9 +2,9 @@
   "name": "speclint",
   "version": "0.1.0",
   "description": "Static linter and import auditor for Spec",
-  "source": "SpecLint.spec",
-  "source_dirs": [
-    ".",
+  "source": "src/SpecLint.spec",
+  "sourceDirs": [
+    "src",
     "../../spec"
   ],
   "output": "../../bin/speclint",

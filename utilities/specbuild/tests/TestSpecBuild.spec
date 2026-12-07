@@ -26,21 +26,21 @@ Class of SpecUnitTest is TestSpecBuild{
 	}
 
 	Function of String is resolveRoot(){
-		if({ fileExists(path: 'utilities/specbuild/SpecBuild.spec') }, {
+		if({ fileExists(path: 'utilities/specbuild/src/SpecBuild.spec') }, {
 			return '.';
 		});
 		local String is specEnv: Process:getEnv(key: 'SPEC_BIN', default: '');
 		if({ specEnv != '' }, {
 			local String is d: :dirOf(path: specEnv);
-			if({ fileExists(path: d . '/../utilities/specbuild/SpecBuild.spec') }, {
+			if({ fileExists(path: d . '/../utilities/specbuild/src/SpecBuild.spec') }, {
 				return d . '/..';
 			});
 		});
 		local String is exeDir: Dir:exeDir();
-		if({ exeDir != '' && fileExists(path: exeDir . '/../utilities/specbuild/SpecBuild.spec') }, {
+		if({ exeDir != '' && fileExists(path: exeDir . '/../utilities/specbuild/src/SpecBuild.spec') }, {
 			return exeDir . '/..';
 		});
-		if({ fileExists(path: '/home/daniel/Projects/Spec/utilities/specbuild/SpecBuild.spec') }, {
+		if({ fileExists(path: '/home/daniel/Projects/Spec/utilities/specbuild/src/SpecBuild.spec') }, {
 			return '/home/daniel/Projects/Spec';
 		});
 		return '.';
@@ -72,7 +72,7 @@ Class of SpecUnitTest is TestSpecBuild{
 			});
 		});
 
-		local String is srcPath: root . '/utilities/specbuild/SpecBuild.spec';
+		local String is srcPath: root . '/utilities/specbuild/src/SpecBuild.spec';
 		if({ fileExists(path: srcPath) }, {
 			Process:execute(command: compiler, args: Array(['-i', srcPath, '-s', root . '/spec', '-o', cand, '--quiet']));
 			if({ fileExists(path: cand) }, {
@@ -84,7 +84,7 @@ Class of SpecUnitTest is TestSpecBuild{
 	}
 
 	Function is testSpecBuildConfigParsing(){
-		local String is manifest: '{"name": "test_app", "version": "1.2.3", "source": "src/Main.spec", "source_dirs": ["src", "lib"], "output": "bin/test_app"}';
+		local String is manifest: '{"name": "test_app", "version": "1.2.3", "source": "src/Main.spec", "sourceDirs": ["src", "lib"], "output": "bin/test_app"}';
 		local Result of Map of String to Any to JsonError is r: Json:parseMapResult(text: manifest);
 		local Map of String to Any is cfg: [:];
 		match(on: r, when: [
@@ -99,7 +99,7 @@ Class of SpecUnitTest is TestSpecBuild{
 		Assert:areEqualString('1.2.3', Json:getString(obj: cfg, key: 'version'));
 		Assert:areEqualString('src/Main.spec', Json:getString(obj: cfg, key: 'source'));
 		Assert:areEqualString('bin/test_app', Json:getString(obj: cfg, key: 'output'));
-		local Array is sdirs: Json:getArray(obj: cfg, key: 'source_dirs');
+		local Array is sdirs: Json:getArray(obj: cfg, key: 'sourceDirs');
 		Assert:areEqualInt(2, sdirs:length());
 		Assert:areEqualString('src', Json:getStringAt(arr: sdirs, index: 0));
 		Assert:areEqualString('lib', Json:getStringAt(arr: sdirs, index: 1));
@@ -117,7 +117,7 @@ Class of SpecUnitTest is TestSpecBuild{
 		local String is appSrc: "Class is SbApp{\n\treplace [[String]] is using: [\n\t\t['base', 'sys', as Output()]\n\t];\n\treplace Function is init(){\n\t\tline('SB_APP_OK');\n\t}\n}\n";
 		fileWrite(path: appSrcFile, content: appSrc);
 
-		local String is manifest: '{"name": "sb_app", "version": "0.1.0", "source": "sb_app.spec", "source_dirs": [".", "' . specDir . '"], "output": "sb_app_bin"}';
+		local String is manifest: '{"name": "sb_app", "version": "0.1.0", "source": "sb_app.spec", "sourceDirs": [".", "' . specDir . '"], "output": "sb_app_bin"}';
 		fileWrite(path: manifestFile, content: manifest);
 
 		if({ fileExists(path: outBin) }, {

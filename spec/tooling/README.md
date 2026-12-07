@@ -54,7 +54,7 @@ clang -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined \
 clang -O1 -g -Wno-override-module -fsanitize=address,undefined -fno-sanitize-recover=undefined \
     -fno-omit-frame-pointer bootstrap/spec.ll /tmp/spec_rt_asan.o -o bin/spec-asan -pthread -lm -ldl -no-pie
 ASAN_OPTIONS=detect_leaks=0 bin/spec-asan --quiet \
-    -i utilities/specunit/SpecUnit.spec -o bin/specunit-asan
+    -i utilities/specunit/src/SpecUnit.spec -o bin/specunit-asan
 ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
     bin/specunit-asan -s bin/spec-asan -t spec/tests -t utilities -j 2
 ```
@@ -134,7 +134,7 @@ and iterating on lint rules never rebuilds or reconverges the compiler.
 Build the linter binary, then lint one file or whole trees:
 
 ```bash
-bin/spec --quiet -i utilities/speclint/SpecLint.spec -o bin/speclint
+bin/spec --quiet -i utilities/speclint/src/SpecLint.spec -o bin/speclint
 
 bin/speclint -i path/to/file.spec
 bin/speclint -t examples -t spec/tests
@@ -178,10 +178,10 @@ Spec includes official syntax highlighting definition files for KDE Kate and KWr
 Run the automated installer from the repository root:
 
 ```bash
-./utilities/install-kate-syntax.sh
+./support/install-kate-syntax.sh
 ```
 
-This copies `utilities/spec-kate.xml` to KDE syntax definition directories:
+This copies `support/spec-kate.xml` to KDE syntax definition directories:
 - `~/.local/share/org.kde.syntax-highlighting/syntax/spec.xml`
 - `~/.local/share/katepart5/syntax/spec.xml`
 

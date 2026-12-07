@@ -98,7 +98,7 @@ Class is SpecUnitBatchRunner{
 		local Array of String is dirs: Array();
 		local String is exeParent: Path:normalize(path: "{{Dir:exeDir()}}/..");
 		addFirstExisting(dirs: dirs, candidates: Array(["{{root}}/spec", root, "{{exeParent}}/spec"]), marker: 'base/compiler/driver/Driver.spec');
-		addFirstExisting(dirs: dirs, candidates: Array(["{{root}}/utilities/specunit", "{{root}}/../utilities/specunit", "{{exeParent}}/utilities/specunit"]), marker: 'SpecUnitTest.spec');
+		addFirstExisting(dirs: dirs, candidates: Array(["{{root}}/utilities/specunit/src", "{{root}}/utilities/specunit", "{{root}}/../utilities/specunit/src", "{{exeParent}}/utilities/specunit/src", "{{exeParent}}/utilities/specunit"]), marker: 'SpecUnitTest.spec');
 		addFirstExisting(dirs: dirs, candidates: Array(["{{root}}/utilities/speclint", "{{root}}/../utilities/speclint", "{{exeParent}}/utilities/speclint"]), marker: 'Linter.spec');
 		addFirstExisting(dirs: dirs, candidates: Array(["{{root}}/utilities/specbuild", "{{root}}/../utilities/specbuild", "{{exeParent}}/utilities/specbuild"]), marker: 'SpecBuild.spec');
 		return dirs;

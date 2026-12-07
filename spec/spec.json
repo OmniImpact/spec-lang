@@ -2,7 +2,7 @@
   "name": "spec",
   "version": "0.1.0",
   "source": "base/compiler/driver/Driver.spec",
-  "source_dirs": [
+  "sourceDirs": [
     "."
   ],
   "output": "../bin/spec",

@@ -2,7 +2,7 @@
 
 A reproducible cross-language benchmark comparing **Spec** against **C, C++, Rust, Go, Java, Kotlin, Python, and Ruby** across three distinct workloads: numeric compute, object allocation & recursion, and string/hash-map processing.
 
-All benchmark sources and the measurement harness live in [`utilities/benchmarks/`](utilities/benchmarks/) and can be re-run with [`utilities/run_benchmarks.sh`](utilities/run_benchmarks.sh).
+All benchmark sources and the measurement harness live in [`support/benchmarks/`](support/benchmarks/) and can be re-run with [`support/run_benchmarks.sh`](support/run_benchmarks.sh).
 
 ---
 
@@ -132,7 +132,7 @@ Wall time and peak RSS for building each benchmark binary in release mode.
 
 - **Hardware & OS:** AMD Ryzen AI 7 350 (8 cores / 16 threads), Linux.
 - **Toolchains:** `gcc`/`g++` (`-O2`), `rustc` (`-O`), `go`, OpenJDK, `kotlinc`, CPython 3.14, CRuby 3.3 (without YJIT), Spec (`--release`).
-- **Measurement:** Every run is measured in an isolated child process by [`utilities/benchmarks/Measure.spec`](utilities/benchmarks/Measure.spec), recording wall time, total CPU time, and peak RSS. All numbers are the **median of 3 measured runs**.
+- **Measurement:** Every run is measured in an isolated child process by [`support/benchmarks/Measure.spec`](support/benchmarks/Measure.spec), recording wall time, total CPU time, and peak RSS. All numbers are the **median of 3 measured runs**.
 - **JVM wall time:** Java and Kotlin wall times include JVM startup and in-process warm-up; the reported throughput rate reflects the measured round only.
 - **Interpreted-lane scaling:** Python and Ruby run smaller problem sizes (20M points for `mc_pi`, depth 14 for `binary_trees`, 200K lines for `word_freq`) and xorshift32 in `mc_pi`; rates are directly comparable.
-- **Reproduce locally:** Run `./utilities/run_benchmarks.sh` to regenerate all results under `/tmp/spec-bench/`.
+- **Reproduce locally:** Run `./support/run_benchmarks.sh` to regenerate all results under `/tmp/spec-bench/`.

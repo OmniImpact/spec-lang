@@ -84,8 +84,8 @@ Class is BuildManifest{
 		linter: Json:getString(obj: cfg, key: 'linter');
 		bundled: Json:getArray(obj: cfg, key: 'bundled');
 
-		local Array is sdRaw: Json:getArray(obj: cfg, key: 'source_dirs');
-		if({ sdRaw:length() == 0 }, { sdRaw: Json:getArray(obj: cfg, key: 'sourceDirs'); });
+		local Array is sdRaw: Json:getArray(obj: cfg, key: 'sourceDirs');
+		if({ sdRaw:length() == 0 }, { sdRaw: Json:getArray(obj: cfg, key: 'source_dirs'); });
 		sourceDirs: Array();
 		times(count: sdRaw:length(), worker: local Function(Int is i){
 			local String is sd: Json:getStringAt(arr: sdRaw, index: i, default: '');

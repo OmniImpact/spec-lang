@@ -3,10 +3,16 @@
   "version": "0.1.0",
   "description": "Headless HTTP/1.1 web server for static assets and SpecServePage .spec files",
   "source": "src/SpecServ.spec",
-  "source_dirs": [
+  "sourceDirs": [
     "src",
     "../../spec"
   ],
   "output": "../../bin/specserv",
-  "physicalPixelDimensions": false
+  "physicalPixelDimensions": false,
+  "tests": {
+    "dirs": [
+      "tests"
+    ],
+    "runner": "specunit"
+  }
 }

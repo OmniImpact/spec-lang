@@ -1,5 +1,5 @@
 #! specunit: suite
-#! Unit tests for the Spec Language Server (utilities/speclsp/SpecLsp.spec).
+#! Unit tests for the Spec Language Server (utilities/speclsp/src/SpecLsp.spec).
 
 Class of SpecUnitTest is TestSpecLsp{
 
@@ -25,18 +25,18 @@ Class of SpecUnitTest is TestSpecLsp{
 	}
 
 	local Function of String is resolveRoot(){
-		if({ fileExists(path: 'utilities/speclsp/SpecLsp.spec') }, {
+		if({ fileExists(path: 'utilities/speclsp/src/SpecLsp.spec') }, {
 			return '.';
 		});
 		local String is specEnv: Process:getEnv(key: 'SPEC_BIN', default: '');
 		if({ specEnv != '' }, {
 			local String is d: :dirOf(path: specEnv);
-			if({ fileExists(path: d . '/../utilities/speclsp/SpecLsp.spec') }, {
+			if({ fileExists(path: d . '/../utilities/speclsp/src/SpecLsp.spec') }, {
 				return d . '/..';
 			});
 		});
 		local String is exeDir: Dir:exeDir();
-		if({ exeDir != '' && fileExists(path: exeDir . '/../utilities/speclsp/SpecLsp.spec') }, {
+		if({ exeDir != '' && fileExists(path: exeDir . '/../utilities/speclsp/src/SpecLsp.spec') }, {
 			return exeDir . '/..';
 		});
 		return '.';
@@ -63,7 +63,7 @@ Class of SpecUnitTest is TestSpecLsp{
 		local String is specBin: :resolveCompiler(root: root);
 		local String is tmpDir: :dirOf(path: Uri:tempFile());
 		local String is built: tmpDir . '/speclsp_test_bin' . exeSuf;
-		Process:execute(command: specBin, args: Array(['--quiet', '-i', root . '/utilities/speclsp/SpecLsp.spec', '-o', built]));
+		Process:execute(command: specBin, args: Array(['--quiet', '-i', root . '/utilities/speclsp/src/SpecLsp.spec', '-o', built]));
 		return built;
 	}
 

@@ -5,8 +5,14 @@
   "source": "src/SpecDbg.spec",
   "output": "../../bin/specdbg",
   "physicalPixelDimensions": false,
-  "source_dirs": [
+  "sourceDirs": [
     "src",
     "../../spec"
-  ]
+  ],
+  "tests": {
+    "dirs": [
+      "tests"
+    ],
+    "runner": "specunit"
+  }
 }

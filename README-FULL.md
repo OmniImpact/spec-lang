@@ -349,7 +349,7 @@ inlines them into native LLVM IR branches with zero closure allocation.
 
 Install syntax highlighting definitions for the KDE Kate editor:
 ```bash
-./utilities/install-kate-syntax.sh
+./support/install-kate-syntax.sh
 ```
 *Installs `spec.xml` to `~/.local/share/org.kde.syntax-highlighting/syntax/` with priority association for `*.spec`.*
 

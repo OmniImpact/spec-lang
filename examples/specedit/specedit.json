@@ -4,7 +4,7 @@
   "description": "Text Editor Built in Spec",
   "icon": "resources/icons/app-icon.svg",
   "category": "Utility",
-  "file_extensions": [
+  "fileExtensions": [
     {
       "ext": ".spec",
       "mime": "text/x-spec",
@@ -37,7 +37,7 @@
     ".svg"
   ],
   "source": "src/SpecEdit.spec",
-  "source_dirs": [
+  "sourceDirs": [
     "src",
     "../../spec"
   ],
@@ -48,5 +48,11 @@
       "src": "resources",
       "dest": "resources"
     }
-  ]
+  ],
+  "tests": {
+    "dirs": [
+      "tests"
+    ],
+    "runner": "specunit"
+  }
 }

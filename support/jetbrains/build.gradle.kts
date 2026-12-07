@@ -36,25 +36,25 @@ dependencies {
     }
 }
 
-val repoRoot = layout.projectDirectory.dir("..").asFile
+val repoRoot = layout.projectDirectory.dir("../..").asFile
 val binDir = file("$repoRoot/bin")
 val specStdlibDir = file("$repoRoot/spec")
-val specUnitDir = file("$repoRoot/utilities/specunit")
-val textmateDir = file("$repoRoot/utilities/textmate/spec")
-val specGdbPy = file("$repoRoot/utilities/spec-gdb.py")
-val specDapPy = file("$repoRoot/utilities/spec-dap.py")
+val specUnitDir = file("$repoRoot/utilities/specunit/src")
+val textmateDir = file("$repoRoot/support/textmate/spec")
+val specGdbPy = file("$repoRoot/support/spec-gdb.py")
+val specDapPy = file("$repoRoot/support/spec-dap.py")
 
 val ensureSpecToolchain by tasks.registering(Exec::class) {
     group = "spec"
-    description = "Ensures bootstrap compiler and Spec utility binaries exist in ../bin"
+    description = "Ensures bootstrap compiler and Spec utility binaries exist in ../../bin"
     workingDir = repoRoot
 
     val specBin = file("$binDir/spec")
     val utilBins = listOf(
-        "speclsp" to "utilities/speclsp/SpecLsp.spec",
-        "specbuild" to "utilities/specbuild/SpecBuild.spec",
-        "specunit" to "utilities/specunit/SpecUnit.spec",
-        "speclint" to "utilities/speclint/SpecLint.spec"
+        "speclsp" to "utilities/speclsp/src/SpecLsp.spec",
+        "specbuild" to "utilities/specbuild/src/SpecBuild.spec",
+        "specunit" to "utilities/specunit/src/SpecUnit.spec",
+        "speclint" to "utilities/speclint/src/SpecLint.spec"
     )
 
     onlyIf {

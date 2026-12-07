@@ -1,5 +1,5 @@
 #! specunit: suite
-#! Unit tests for the SpecInit project scaffolder (utilities/specinit/SpecInit.spec).
+#! Unit tests for the SpecInit project scaffolder (utilities/specinit/src/SpecInit.spec).
 
 Class of SpecUnitTest is TestSpecInit{
 
@@ -21,18 +21,18 @@ Class of SpecUnitTest is TestSpecInit{
 	}
 
 	local Function of String is resolveRoot(){
-		if({ fileExists(path: 'utilities/specinit/SpecInit.spec') }, {
+		if({ fileExists(path: 'utilities/specinit/src/SpecInit.spec') }, {
 			return '.';
 		});
 		local String is specEnv: Process:getEnv(key: 'SPEC_BIN', default: '');
 		if({ specEnv != '' }, {
 			local String is d: :dirOf(path: specEnv);
-			if({ fileExists(path: d . '/../utilities/specinit/SpecInit.spec') }, {
+			if({ fileExists(path: d . '/../utilities/specinit/src/SpecInit.spec') }, {
 				return d . '/..';
 			});
 		});
 		local String is exeDir: Dir:exeDir();
-		if({ exeDir != '' && fileExists(path: exeDir . '/../utilities/specinit/SpecInit.spec') }, {
+		if({ exeDir != '' && fileExists(path: exeDir . '/../utilities/specinit/src/SpecInit.spec') }, {
 			return exeDir . '/..';
 		});
 		return '.';
@@ -59,7 +59,7 @@ Class of SpecUnitTest is TestSpecInit{
 		local String is specBin: :resolveCompiler(root: root);
 		local String is tmpDir: :dirOf(path: Uri:tempFile());
 		local String is built: tmpDir . '/specinit_test_bin' . exeSuf;
-		Process:execute(command: specBin, args: Array(['--quiet', '-i', root . '/utilities/specinit/SpecInit.spec', '-o', built]));
+		Process:execute(command: specBin, args: Array(['--quiet', '-i', root . '/utilities/specinit/src/SpecInit.spec', '-o', built]));
 		return built;
 	}
 

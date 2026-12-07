@@ -52,7 +52,7 @@ CLANG=clang ./bootstrap.sh
 Once `./bootstrap.sh` completes and produces `bin/spec`:
 
 ```bash
-bin/spec --quiet -i utilities/specbuild/SpecBuild.spec -o bin/specbuild
+bin/spec --quiet -i utilities/specbuild/src/SpecBuild.spec -o bin/specbuild
 bin/specbuild utilities/specunit/specunit.json
 bin/specbuild utilities/speclint/speclint.json
 bin/specbuild utilities/specinit/specinit.json

@@ -7,7 +7,7 @@
   "source": "src/SpecTerm.spec",
   "output": "../../bin/specterm",
   "physicalPixelDimensions": false,
-  "source_dirs": [
+  "sourceDirs": [
     "../../spec",
     "src"
   ],
@@ -16,5 +16,11 @@
       "src": "resources",
       "dest": "resources"
     }
-  ]
+  ],
+  "tests": {
+    "dirs": [
+      "tests"
+    ],
+    "runner": "specunit"
+  }
 }

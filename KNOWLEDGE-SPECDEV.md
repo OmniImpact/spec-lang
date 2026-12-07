@@ -126,7 +126,7 @@ check, and emit the NEXT generation's sources. Consequences:
 
 ## 4a. Running the tests
 
-- **The runner is specunit** — `utilities/specunit/SpecUnit.spec`, a
+- **The runner is specunit** — `utilities/specunit/src/SpecUnit.spec`, a
   standalone Spec program that is part of the language's ecosystem, not
   a compiler mode. The compiler stays lean: it has no test mode and no
   knowledge of the framework; iterating on specunit or the specunit
@@ -136,7 +136,7 @@ check, and emit the NEXT generation's sources. Consequences:
   project's tests:
 
   ```
-  bin/spec --quiet -i utilities/specunit/SpecUnit.spec -o bin/specunit
+  bin/spec --quiet -i utilities/specunit/src/SpecUnit.spec -o bin/specunit
   bin/specunit -s bin/spec -t spec/tests -t utilities
   ```
 
@@ -237,7 +237,7 @@ check, and emit the NEXT generation's sources. Consequences:
   clang -O1 -g -Wno-override-module -fsanitize=address,undefined -fno-sanitize-recover=undefined \
       -fno-omit-frame-pointer bootstrap/spec.ll /tmp/spec_rt_asan.o -o bin/spec-asan -pthread -lm -ldl -no-pie
   ASAN_OPTIONS=detect_leaks=0 bin/spec-asan --quiet \
-      -i utilities/specunit/SpecUnit.spec -o bin/specunit-asan
+      -i utilities/specunit/src/SpecUnit.spec -o bin/specunit-asan
   ASAN_OPTIONS=detect_leaks=0 \
   UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
       bin/specunit-asan -s bin/spec-asan -t spec/tests -t utilities -j 2
@@ -248,7 +248,7 @@ check, and emit the NEXT generation's sources. Consequences:
   MB / ~86k allocs, dominated by fresh-owned values consumed by
   retaining sites. The gate covers the dangerous classes:
   use-after-free, out-of-bounds, double-free, fatal UB.
-- **Cross-language benchmarks**: `utilities/run_benchmarks.sh` (see
+- **Cross-language benchmarks**: `support/run_benchmarks.sh` (see
   README-PERFORMANCE.md).
 
 ### speclint — the standalone linter
@@ -263,7 +263,7 @@ check, and emit the NEXT generation's sources. Consequences:
 - **Building and invoking:**
 
   ```
-  bin/spec --quiet -i utilities/speclint/SpecLint.spec -o bin/speclint
+  bin/spec --quiet -i utilities/speclint/src/SpecLint.spec -o bin/speclint
   bin/speclint -i path/to/file.spec        # one file (the old `spec --lint`)
   bin/speclint -t examples -t spec/tests   # trees, recursive, repeatable
   bin/speclint -a -i file.spec             # the instance-model audit

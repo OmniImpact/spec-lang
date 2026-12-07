@@ -3,10 +3,16 @@
   "version": "0.1.0",
   "description": "Theo TUI text editor",
   "source": "src/TheoEdit.spec",
-  "source_dirs": [
+  "sourceDirs": [
     "src",
     "../../spec"
   ],
   "output": "../../bin/theoedit",
-  "physicalPixelDimensions": false
+  "physicalPixelDimensions": false,
+  "tests": {
+    "dirs": [
+      "tests"
+    ],
+    "runner": "specunit"
+  }
 }

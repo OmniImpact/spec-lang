@@ -84,7 +84,7 @@ Class is ProjectScaffolder{
 		manifest['name']: projectName;
 		manifest['version']: '0.1.0';
 		manifest['source']: entrySource;
-		manifest['source_dirs']: sourceDirs;
+		manifest['sourceDirs']: sourceDirs;
 		manifest['output']: outputBin;
 		manifest['physicalPixelDimensions']: false;
 		manifest['flags']: Array(['--quiet']);

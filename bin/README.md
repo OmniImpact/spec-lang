@@ -27,7 +27,7 @@ This compiles `bootstrap/spec_runtime.c` and `bootstrap/spec.ll` into `bin/spec`
 Once `bin/spec` is built, use it to compile `specbuild`:
 
 ```bash
-bin/spec --quiet -i utilities/specbuild/SpecBuild.spec -o bin/specbuild
+bin/spec --quiet -i utilities/specbuild/src/SpecBuild.spec -o bin/specbuild
 ```
 
 ## 3. Build Tooling Binaries via SpecBuild
@@ -48,7 +48,7 @@ bin/specbuild utilities/speclint/speclint.json
 From zero to complete toolchain:
 ```bash
 ./bootstrap.sh && \
-bin/spec --quiet -i utilities/specbuild/SpecBuild.spec -o bin/specbuild && \
+bin/spec --quiet -i utilities/specbuild/src/SpecBuild.spec -o bin/specbuild && \
 bin/specbuild utilities/specunit/specunit.json && \
 bin/specbuild utilities/speclint/speclint.json && \
 bin/specbuild utilities/specinit/specinit.json && \

@@ -16,7 +16,7 @@
 #
 # Missing toolchains are skipped with a notice, not fatal.
 #
-# Usage:  utilities/run_benchmarks.sh
+# Usage:  support/run_benchmarks.sh
 # Env:    RUNS=3 PAR=8 SPEC_BENCH_OUT=/tmp/spec-bench GO=<path> KOTLINC=<path>
 #         JAVAC=<path>
 # =============================================================================

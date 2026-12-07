@@ -5,7 +5,7 @@
   "icon": "resources/icons/app-icon.svg",
   "category": "Development",
   "source": "src/SuitHelloWorld.spec",
-  "source_dirs": [
+  "sourceDirs": [
     "src",
     "../../spec"
   ],
@@ -16,5 +16,11 @@
       "src": "resources",
       "dest": "resources"
     }
-  ]
+  ],
+  "tests": {
+    "dirs": [
+      "tests"
+    ],
+    "runner": "specunit"
+  }
 }

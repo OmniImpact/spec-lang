@@ -15,7 +15,7 @@
 *.c
 !bootstrap/spec_runtime.c
 !spec/runtime/*.c
-!utilities/benchmarks/*.c
+!support/benchmarks/*.c
 # Editor project files
 *.kdev4
 .kdev4/
@@ -26,12 +26,13 @@
 gmon.out
 .idea/
 skills/
-jetbrains/.gradle/
-jetbrains/.intellijPlatform/
-jetbrains/build/
+support/jetbrains/.gradle/
+support/jetbrains/.intellijPlatform/
+support/jetbrains/build/
 
 # macOS Finder metadata
 .DS_Store
 
 # Spec Toolkit binary index cache
 .specdoc.idx
+*.specdoc.idx
