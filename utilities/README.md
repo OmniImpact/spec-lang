@@ -29,13 +29,13 @@ bin/specbuild utilities/spectoolkit/spectoolkit.json
 
 - **`specunit/`** — Parallel unit & integration test runner with Cleo TUI output. Discovers `SpecUnitTest` suites, `#! specunit: negative` compile-must-fail fixtures, and `run-fail` cases recursively across `-t` directories. Supports `-s`, `-t`, `-S`/`--source-dirs`, `--root`, `-j`/`--threads`, `--timeout`, `--compile-timeout`, `--llvm`, and `--pretty`.
   ```bash
-  bin/specunit -s bin/spec -t spec/tests -t testcompiler
+  bin/specunit -s bin/spec -t spec/tests -t utilities
   ```
 
 - **`speclint/`** — Reflection-driven code standards linter checking tab indentation, brace alignment, AST idioms, unused/redundant `:` self-qualifiers, auto-fixes (`-f`/`--fix`, `-y`/`--yes`, `-r`/`--rule`, `-p`/`--patch`), and instance-model audits (`-a`).
   ```bash
   bin/speclint -i examples/specedit/src/SpecEdit.spec
-  bin/speclint -t examples -t spec -t testcompiler -t utilities
+  bin/speclint -t examples -t spec -t utilities
   bin/speclint -f -y -t examples/specedit/src
   bin/speclint -a -i spec/base/compiler/driver/Driver.spec
   ```

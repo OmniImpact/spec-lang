@@ -8,5 +8,11 @@
   "output": "bin/spec",
   "flags": [
     "--quiet"
-  ]
+  ],
+  "tests": {
+    "dirs": [
+      "spec/tests"
+    ],
+    "runner": "specunit"
+  }
 }

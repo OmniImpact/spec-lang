@@ -16,5 +16,11 @@
       "src": "resources",
       "dest": "resources"
     }
-  ]
+  ],
+  "tests": {
+    "dirs": [
+      "tests"
+    ],
+    "runner": "specunit"
+  }
 }

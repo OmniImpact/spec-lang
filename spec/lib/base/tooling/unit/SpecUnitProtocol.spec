@@ -54,6 +54,6 @@ Class is SpecUnitProtocol{
 
 	## Returns the default test directory names probed under a project root.
 	held Function of Array of String is defaultTestDirs(){
-		return Array(['test', 'tests', 'testcompiler']);
+		return Array(['tests', 'test']);
 	}
 }

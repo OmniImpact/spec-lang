@@ -126,7 +126,7 @@ Class is CodeSample{
 		Assert:isTrue(rendered:sContains(needle: 'local [String] is items: [];'));
 	}
 
-	## Verifies DocIndex indexes a real package, round-trips the v3 binary cache,
+	## Verifies DocIndex indexes a real package, round-trips the v4 binary cache,
 	## builds primary-header TreeNodes, resolves cross-refs, and formats search anchors.
 	Function is testDocIndexBinaryCacheAndCrossRefs(){
 		local DocIndex is idx: DocIndex();
@@ -138,7 +138,7 @@ Class is CodeSample{
 
 		# Anchored DOCS.md blocks from parent/sibling package should render alongside inline docblocks
 		local String is docIndexMd: idx:renderSpecFileMarkdown(filePath: normalize(path: 'utilities/spectoolkit/src/index/DocIndex.spec'));
-		Assert:isTrue(docIndexMd:sContains(needle: 'v3 binary cache'));
+		Assert:isTrue(docIndexMd:sContains(needle: 'v4 binary cache'));
 
 		# Reload from binary cache into a fresh DocIndex
 		local DocIndex is reloaded: DocIndex();

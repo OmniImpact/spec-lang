@@ -47,11 +47,6 @@ Official code style conventions, architectural idioms, and documentation standar
 
 ---
 
-### 5. [Alpha Roadmap](../ROADMAP-ALPHA.md)
-Tracks the 0.1 Alpha milestones, self-hosting status, and upcoming language and tooling work.
-
----
-
 ## Quick Navigation
 
 | Target | Description | Path |
@@ -63,7 +58,5 @@ Tracks the 0.1 Alpha milestones, self-hosting status, and upcoming language and 
 | 🛠️ **Tooling Guide** | Compiler, linter, editor plugins | [spec/tooling/README.md](tooling/README.md) |
 | 📜 **Code Style & SpecDoc** | Style guide and SpecDoc documentation standard | [spec/STYLE_GUIDE.md](STYLE_GUIDE.md) |
 | 📂 **Examples** | Demo programs | [examples/](../examples) |
-| 🧪 **Library & Language Tests** | Unit and negative test suites | [spec/tests/](tests/) |
-| 🔬 **Compiler Tests** | Lexer, parser, checker, optimizer, and LLVM IR suites | [testcompiler/](../testcompiler) |
-| 🗺️ **Alpha Roadmap** | 0.1 Alpha milestones and status | [ROADMAP-ALPHA.md](../ROADMAP-ALPHA.md) |
+| 🧪 **Library, Language & Compiler Tests** | Unit, negative, and compiler test suites | [spec/tests/](tests/) |
 | ⚙️ **Compiler Dev Guide** | Bootstrap ratchet and contributor discipline | [KNOWLEDGE-SPECDEV.md](../KNOWLEDGE-SPECDEV.md) |

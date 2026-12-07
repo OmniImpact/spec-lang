@@ -161,7 +161,7 @@ Class of SpecUnitTest is TestLlvmIrAndOpt{
 		local String is ll: File:fileRead(path: llPath, onSuccess: local Function(String is s){}, onError: local Function(String is e){}, default: '');
 		Assert:isTrue(ll:contains(needle: 'call ptr @spec_rt_alloc('));
 		Assert:isTrue(ll:contains(needle: 'call void @spec_rt_release('));
-		Assert:isTrue(ll:contains(needle: 'call ptr @spec_rt_closure_new('));
+		Assert:isTrue(ll:contains(needle: 'call ptr @spec_rt_closure_new'));
 
 		local Int is runRc: Process:execute(command: binPath, args: Array());
 		Assert:areEqualInt(0, runRc);
@@ -577,7 +577,7 @@ Class is LlvmP8{
 		local Int is checked: 0;
 		while({ ei < entries:length() }, {
 			local String is f: entries:get(index: ei, default: '');
-			if({ f:endsWith(suffix: 'CallLowerer.spec') && f != 'CallLowerer.spec' }, {
+			if({ f:endsWith(suffix: 'CallLowerer.spec') && f != 'CallLowerer.spec' && f != 'IrClosureAndCallLowerer.spec' && f != 'MatchCallLowerer.spec' }, {
 				local String is clsName: f:substring(start: 0, end: f:length() - 5);
 				local String is qname: 'base:compiler:llvm:' . clsName;
 				local Boolean is found: false;

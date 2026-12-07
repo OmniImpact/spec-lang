@@ -16,5 +16,11 @@
       "src": "cli.json",
       "dest": "cli.json"
     }
-  ]
+  ],
+  "tests": {
+    "dirs": [
+      "tests"
+    ],
+    "runner": "specunit"
+  }
 }

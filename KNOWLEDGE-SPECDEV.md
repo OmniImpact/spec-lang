@@ -20,7 +20,7 @@ check, and emit the NEXT generation's sources. Consequences:
   prerequisites first, each converging alone; the semantic change last,
   once the seed can carry it.
 - Every step: converge (`./bootstrap.sh`), gate
-  (`bin/specunit -s bin/spec -t test -t testcompiler` — see §4a for
+  (`bin/specunit -s bin/spec -t spec/tests -t utilities` — see §4a for
   building the runner and the sanitized wave), commit.
 
 ### The escape patterns (when the old binary blocks the change)
@@ -103,7 +103,7 @@ check, and emit the NEXT generation's sources. Consequences:
     two observed failure modes;
   - beware indentation-scoped patterns missing deep-indented sites.
 - After any mechanical pass: grep for stragglers
-  (`grep -rn <old-spelling> spec/ test/ testcompiler/ examples/`), then converge.
+  (`grep -rn <old-spelling> spec/ utilities/ examples/`), then converge.
 
 ### Formatting
 
@@ -137,7 +137,7 @@ check, and emit the NEXT generation's sources. Consequences:
 
   ```
   bin/spec --quiet -i utilities/specunit/SpecUnit.spec -o bin/specunit
-  bin/specunit -s bin/spec -t test -t testcompiler
+  bin/specunit -s bin/spec -t spec/tests -t utilities
   ```
 
   `-s` is the compiler executable the tests are compiled with (default
@@ -171,8 +171,8 @@ check, and emit the NEXT generation's sources. Consequences:
   done, failed items' evidence underneath, then the summary and the CI
   exit (1 on any failure).
 - **What it runs**: the specunit suites (`test/`, including the
-  compiler-as-library suites in `testcompiler/`), and the negative fixtures
-  (`test/negative/` and `testcompiler/negative/` — compile-must-fail with `expect:` diagnostics,
+  compiler-as-library suites in `spec/tests/compiler/`), and the negative fixtures
+  (`spec/tests/lang/negative/` — compile-must-fail with `expect:` diagnostics,
   plus the run-fail form). The bootstrap fixed-point freshness is the
   bootstrap gate's job (`./bootstrap.sh` verifies the fixed point
   byte-for-byte; emit at the DEFAULT thread count — the fixed point is
@@ -240,7 +240,7 @@ check, and emit the NEXT generation's sources. Consequences:
       -i utilities/specunit/SpecUnit.spec -o bin/specunit-asan
   ASAN_OPTIONS=detect_leaks=0 \
   UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
-      bin/specunit-asan -s bin/spec-asan -t spec/tests -t testcompiler -j 2
+      bin/specunit-asan -s bin/spec-asan -t spec/tests -t utilities -j 2
   ```
 
   Leak detection is OFF by default: strings are refcounted and
@@ -277,7 +277,7 @@ check, and emit the NEXT generation's sources. Consequences:
   rule validates every closer (column-0 and tab-indented alike) against the
   tab indent of the line that opened its block, with statement-indent
   tracking across operator continuations. The whole tree lints clean:
-  `bin/speclint -t examples -t spec -t testcompiler -t utilities` reports
+  `bin/speclint -t examples -t spec -t utilities` reports
   zero warnings.
 - **Linter layout**: `utilities/speclint/` holds the CLI entry program
   (`SpecLint.spec`, `cli.json`, `speclint.json`, and `tests/TestSpecLintFix.spec`),

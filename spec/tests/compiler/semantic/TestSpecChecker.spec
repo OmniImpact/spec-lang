@@ -29,7 +29,30 @@ Class of SpecUnitTest is TestSpecChecker{
 	## @return: Rendered type errors (empty when clean).
 	Function of Array of String is checkOf(String is src){
 		local [ClassInfo] is all: [];
-		local Array of String is preloads: Array(['spec/lib/base/core/Mergeable.spec', 'spec/lib/base/sys/Conditional.spec', 'spec/lib/base/iterator/Loop.spec', 'spec/lib/base/iterator/LoopControl.spec', 'spec/lib/base/sys/Loops.spec', 'spec/lib/base/sys/Mem.spec', 'spec/lib/base/sys/SpinLock.spec', 'spec/lib/base/sys/Buf.spec', 'spec/lib/base/core/Str.spec', 'spec/lib/base/core/String.spec', 'spec/lib/base/struct/List.spec', 'spec/lib/base/struct/Array.spec', 'spec/lib/base/struct/Map.spec']);
+		all:push(item: ClassInfo(name: 'Enum', baseClass: '', members: []));
+		local Array of String is preloads: Array([
+			'spec/base/sysinternal/Conditional.spec',
+			'spec/base/sysinternal/Loops.spec',
+			'spec/base/sysinternal/Mem.spec',
+			'spec/base/sysinternal/Slab.spec',
+			'spec/base/sysinternal/Heap.spec',
+			'spec/base/sysinternal/Arc.spec',
+			'spec/base/sysinternal/Intern.spec',
+			'spec/base/sysinternal/Pool.spec',
+			'spec/lib/base/core/Mergeable.spec',
+			'spec/lib/base/sys/Conditional.spec',
+			'spec/lib/base/iterator/Loop.spec',
+			'spec/lib/base/iterator/LoopControl.spec',
+			'spec/lib/base/sys/Loops.spec',
+			'spec/lib/base/sys/Mem.spec',
+			'spec/lib/base/sys/SpinLock.spec',
+			'spec/lib/base/sys/Buf.spec',
+			'spec/lib/base/core/Str.spec',
+			'spec/lib/base/core/String.spec',
+			'spec/lib/base/struct/List.spec',
+			'spec/lib/base/struct/Array.spec',
+			'spec/lib/base/struct/Map.spec'
+		]);
 		preloads:each(action: local Function(String is path){
 			local Lexer is plex: Lexer(source: fileRead(path: path, default: ''));
 			local Parser is ppar: Parser(tokens: plex:tokenize());

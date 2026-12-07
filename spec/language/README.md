@@ -985,6 +985,5 @@ consIn(ActionHandler());
 | 📦 **Standard Packages** | Standard library API reference | [spec/packages/README.md](../packages/README.md) |
 | 🛠️ **Tooling Guide** | Compiler CLI, linter, editor plugins | [spec/tooling/README.md](../tooling/README.md) |
 | 📂 **Examples** | Demo programs | [examples/](../../examples) |
-| 🧪 **Tests** | Positive and negative test suites | [spec/tests/](../tests) |
-| 🗺️ **Alpha Roadmap** | 0.1 Alpha milestones and status | [ROADMAP-ALPHA.md](../../ROADMAP-ALPHA.md) |
+| 🧪 **Tests** | Positive, negative, and compiler test suites | [spec/tests/](../tests) |
 

@@ -22,8 +22,8 @@ Strictly typed, class-based, never-null, tab-indented, self-hosted (`spec/base/c
   - `theo` / `cleo`: terminal UI frameworks (`TheoApp`/`TheoScreen`/`Frame`/`Widget`, `Cleo` progress/sections).
 - `spec/base/sysinternal/` — floor (`Arc`, `Slab`, `Heap`, `Pool`, `Arena`, `Intern`, `Mem`, `Introspection`, `Conditional`, `Loops`, scalar OS PAL bindings). Only `base:sys`/stdlib wrappers touch the floor.
 - `spec/base/compiler/` — self-hosted compiler (`lexer`, `parser`, `ast`, `checker`, `ir`, `opt`, `llvm`, `pal`, `loader`, `driver`).
-- `utilities/` — `specbuild`, `specunit`, `speclint`, `specinit`, `speclsp`, `spectoolkit`.
-- `spec/tests/` & `testcompiler/` — unit, negative (`#! specunit: negative` in `spec/tests/lang/negative/`), and compiler test suites.
+- `utilities/` — `specbuild`, `specunit`, `speclint`, `specinit`, `speclsp`, `spectoolkit` (each with its own `<tool>.json` manifest and `tests/` suite).
+- `spec/tests/` — language, stdlib, negative (`#! specunit: negative` in `spec/tests/lang/negative/`), and compiler (`spec/tests/compiler/`) test suites.
 
 ## Grammar, Types & Metadata
 - **Keywords (frozen at 10)**: `local` `contained` `replace` `merge` `held` `is` `as` `of` `to` `return`.
@@ -120,6 +120,6 @@ merge [[String]] is using: [
 - **Commands**:
   - `bin/spec -i file.spec -o binary [-s dir] [-j threads] [--release|--prod] [--cpu arch] [--no-opt] [--clean-cache] [--link-arg flag] [--emit-llvm out.ll] [--emit-runtime out.c] [--debug] [--quiet]`
   - `bin/specbuild <manifest.json> [build|run|bundle|install|test|lint|clean]`
-  - `bin/specunit -s bin/spec -t spec/tests -t testcompiler`
-  - `bin/speclint -t examples -t spec -t testcompiler -t utilities`
+  - `bin/specunit -s bin/spec -t spec/tests -t utilities`
+  - `bin/speclint -t examples -t spec -t utilities`
   - `./bootstrap.sh` (verifies self-hosting fixed point byte-for-byte)

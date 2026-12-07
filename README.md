@@ -111,8 +111,8 @@ bin/specbuild utilities/specinit/specinit.json
 bin/specbuild utilities/speclsp/speclsp.json
 
 # 3. Run the full test suite and linter
-bin/specunit -s bin/spec -t spec/tests -t testcompiler
-bin/speclint -t examples -t spec -t testcompiler -t utilities
+bin/specunit -s bin/spec -t spec/tests -t utilities
+bin/speclint -t examples -t spec -t utilities
 ```
 
 ### Building & Running Examples
@@ -148,7 +148,6 @@ gdb -ex "source utilities/spec-gdb.py" ./helloworld_dbg
   - **[Tooling & Compiler Guide](spec/tooling/README.md)**
   - **[Code Style & SpecDoc Guide](spec/STYLE_GUIDE.md)**
 - **[DEPENDENCIES.md](DEPENDENCIES.md)** — Build and runtime dependencies across Linux, macOS, and Windows.
-- **[ROADMAP-ALPHA.md](ROADMAP-ALPHA.md)** — Alpha release milestones.
 - **[README-PERFORMANCE.md](README-PERFORMANCE.md)** — Cross-language benchmarks (`utilities/run_benchmarks.sh`).
 
 ---

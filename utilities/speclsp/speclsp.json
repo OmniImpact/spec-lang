@@ -11,5 +11,11 @@
   "physicalPixelDimensions": false,
   "flags": [
     "--quiet"
-  ]
+  ],
+  "tests": {
+    "dirs": [
+      "tests"
+    ],
+    "runner": "specunit"
+  }
 }
