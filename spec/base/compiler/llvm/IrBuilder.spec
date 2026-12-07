@@ -9,7 +9,7 @@ Class is IrBuilder{
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'compiler', 'lexer', Keyword],
 		['base', 'compiler', 'ir', [IrType, IrInst, IrBlock, IrFunction, IrStruct, IrModule]],
-		['base', 'compiler', 'llvm', [CallLowerer, CallLowererRegistry, GenericSpecializer, IrReachabilityAnalyzer, IrClassHelperBuilder, IrHeldAndLazyBuilder, IrStaticAnalysis, IrStmtLowerer, IrExprLowerer, IrClosureAndCallLowerer]],
+		['base', 'compiler', 'llvm', [CallLowerer, CallLowererRegistry, GenericSpecializer, InlineScopeSnapshot, IrReachabilityAnalyzer, IrClassHelperBuilder, IrHeldAndLazyBuilder, IrStaticAnalysis, IrStmtLowerer, IrExprLowerer, IrClosureAndCallLowerer]],
 		['base', 'compiler', Error],
 		['base', 'struct', [Array, Map]],
 		['base', 'sys', SourceLocation]
@@ -77,29 +77,7 @@ Class is IrBuilder{
 	Boolean is inInlineLoopCallee: false;
 	Map of String to Expression is inlineFnParams: Map();
 	Map of String to Boolean is inlineActiveMethods: Map();
-	Boolean is inlineCallerInInline: false;
-	String is inlineCallerClass: '';
-	ClassInfo is inlineCallerClassInfo: ClassInfo(name: '', baseClass: '', members: []);
-	Map of String to Expression is inlineCallerFnParams: Map();
-	Map of String to Boolean is inlineCallerActiveMethods: Map();
-	Map of String to String is inlineCallerSlots: Map();
-	Map of String to IrType is inlineCallerTypes: Map();
-	Map of String to Boolean is inlineCallerIsArc: Map();
-	Map of String to String is inlineCallerSpecTypes: Map();
-	Map of String to SemType is inlineCallerLocalSemTypes: Map();
-	Map of String to Boolean is inlineCallerBoxed: Map();
-	Map of String to Boolean is inlineCallerCaptured: Map();
-	Map of String to String is inlineCallerLazyStateSlots: Map();
-	Map of String to Expression is inlineCallerLazyExprs: Map();
-	[String] is inlineCallerScopeVars: [];
-	[String] is inlineCallerScopeOldSlots: [];
-	[IrType] is inlineCallerScopeOldTypes: [];
-	[Boolean] is inlineCallerScopeOldArcs: [];
-	[String] is inlineCallerScopeOldSpecs: [];
-	[Boolean] is inlineCallerScopeOldBoxed: [];
-	[String] is inlineCallerScopeOldLazyStates: [];
-	[Expression] is inlineCallerScopeOldLazyExprs: [];
-	[Int] is inlineCallerScopeMarks: [];
+	InlineScopeSnapshot is inlineCallerSnap: InlineScopeSnapshot();
 	String is expectedMapKeyType: '';
 	String is expectedMapValType: '';
 	Expression is currentCallExpr: Expression:Unknown;
@@ -523,6 +501,11 @@ Class is IrBuilder{
 			parts:add(item: typeSpelling(t: t:params:get(index: i)));
 		});
 		return parts:join(separator: ' of ');
+	}
+
+	Function of Boolean is isListSem(SemType is st){
+		local String is tName: st:baseName();
+		return st:isList() || tName:startsWith(prefix: 'List__') || specBaseMap:get(key: tName, default: '') == 'List';
 	}
 
 	Function of Boolean is isMapRecvType(String is specType){

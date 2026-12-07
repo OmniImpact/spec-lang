@@ -199,4 +199,21 @@ Class of SpecUnitTest is TestCompilerUtilities{
 		Assert:isTrue(names:contains(needle: 'devirt'));
 		Assert:isTrue(LlvmRuntimePrelude:definedSymbols():length() >= 45);
 	}
+
+	## Verifies parseSemType distinguishes top-level unions from container/generic union arguments.
+	Function is testParseSemTypeUnionVsContainer(){
+		local TypeChecker is tc: TypeChecker();
+		Assert:isTrue(tc:parseSemType(s: 'Int | String'):isUnion());
+		Assert:isFalse(tc:parseSemType(s: 'Array of Int | String'):isUnion());
+	}
+
+	## Verifies InlineScopeSnapshot caller capture/restore uses IrBuilder's single snapshot field.
+	Function is testInlineCallerSnapshotRoundTrip(){
+		local IrBuilder is b: IrBuilder();
+		b:currentClass: 'OuterCls';
+		local InlineScopeSnapshot is snap: InlineScopeSnapshot:captureActive(b: b);
+		snap:restoreCaller(b: b);
+		local InlineScopeSnapshot is got: InlineScopeSnapshot:captureCaller(b: b);
+		Assert:areEqualString('OuterCls', got:cls);
+	}
 }

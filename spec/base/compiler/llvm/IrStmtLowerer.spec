@@ -537,8 +537,7 @@ Class is IrStmtLowerer{
 				}, {
 					local String is idxV: b:castIfNeeded(val: iv, fromTy: b:irTypeForSem(st: index:getSemType()), toTy: IrType:I64);
 					local String is vp: b:castIfNeeded(val: val, fromTy: valTy, toTy: IrType:Ptr);
-					local Boolean is isListT: tSem:isList() || tType:startsWith(prefix: 'List__') || b:specBaseMap:get(key: tType, default: '') == 'List';
-					local String is setCallee: if({ isListT }, { 'List_set' }, { 'Array_set' });
+					local String is setCallee: if({ b:isListSem(st: tSem) }, { 'List_set' }, { 'Array_set' });
 					b:emit(inst: IrInst:IrCall(
 						dst: '', hasDst: false, retType: IrType:Void,
 						callee: setCallee, argTypes: [IrType:Ptr, IrType:I64, IrType:Ptr], args: [tv, idxV, vp]

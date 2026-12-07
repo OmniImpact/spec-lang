@@ -65,33 +65,9 @@ Class is InlineScopeSnapshot{
 		return s;
 	}
 
-	## Captures [b]'s saved inline-caller scope fields.
+	## Captures [b]'s saved inline-caller scope snapshot.
 	held Function of InlineScopeSnapshot is captureCaller(IrBuilder is b){
-		local InlineScopeSnapshot is s: InlineScopeSnapshot();
-		s:inInline: b:inlineCallerInInline;
-		s:cls: b:inlineCallerClass;
-		s:clsInfo: b:inlineCallerClassInfo;
-		s:fnParams: b:inlineCallerFnParams;
-		s:activeMethods: b:inlineCallerActiveMethods;
-		s:slots: b:inlineCallerSlots;
-		s:types: b:inlineCallerTypes;
-		s:isArc: b:inlineCallerIsArc;
-		s:specTypes: b:inlineCallerSpecTypes;
-		s:localSemTypes: b:inlineCallerLocalSemTypes;
-		s:boxed: b:inlineCallerBoxed;
-		s:captured: b:inlineCallerCaptured;
-		s:lazyState: b:inlineCallerLazyStateSlots;
-		s:lazyExprs: b:inlineCallerLazyExprs;
-		s:scopeVars: b:inlineCallerScopeVars;
-		s:scopeOldSlots: b:inlineCallerScopeOldSlots;
-		s:scopeOldTypes: b:inlineCallerScopeOldTypes;
-		s:scopeOldArcs: b:inlineCallerScopeOldArcs;
-		s:scopeOldSpecs: b:inlineCallerScopeOldSpecs;
-		s:scopeOldBoxed: b:inlineCallerScopeOldBoxed;
-		s:scopeOldLazyStates: b:inlineCallerScopeOldLazyStates;
-		s:scopeOldLazyExprs: b:inlineCallerScopeOldLazyExprs;
-		s:scopeMarks: b:inlineCallerScopeMarks;
-		return s;
+		return b:inlineCallerSnap;
 	}
 
 	## Restores this snapshot onto [b]'s active lexical scope.
@@ -121,31 +97,9 @@ Class is InlineScopeSnapshot{
 		b:scopeMarkStack: scopeMarks;
 	}
 
-	## Restores this snapshot onto [b]'s saved inline-caller scope fields.
+	## Restores this snapshot onto [b]'s saved inline-caller scope field.
 	Function is restoreCaller(IrBuilder is b){
-		b:inlineCallerInInline: inInline;
-		b:inlineCallerClass: cls;
-		b:inlineCallerClassInfo: clsInfo;
-		b:inlineCallerFnParams: fnParams;
-		b:inlineCallerActiveMethods: activeMethods;
-		b:inlineCallerSlots: slots;
-		b:inlineCallerTypes: types;
-		b:inlineCallerIsArc: isArc;
-		b:inlineCallerSpecTypes: specTypes;
-		b:inlineCallerLocalSemTypes: localSemTypes;
-		b:inlineCallerBoxed: boxed;
-		b:inlineCallerCaptured: captured;
-		b:inlineCallerLazyStateSlots: lazyState;
-		b:inlineCallerLazyExprs: lazyExprs;
-		b:inlineCallerScopeVars: scopeVars;
-		b:inlineCallerScopeOldSlots: scopeOldSlots;
-		b:inlineCallerScopeOldTypes: scopeOldTypes;
-		b:inlineCallerScopeOldArcs: scopeOldArcs;
-		b:inlineCallerScopeOldSpecs: scopeOldSpecs;
-		b:inlineCallerScopeOldBoxed: scopeOldBoxed;
-		b:inlineCallerScopeOldLazyStates: scopeOldLazyStates;
-		b:inlineCallerScopeOldLazyExprs: scopeOldLazyExprs;
-		b:inlineCallerScopeMarks: scopeMarks;
+		b:inlineCallerSnap: :;
 	}
 
 	## Resets [b]'s active lexical scope to a fresh empty state for an inlined callee.

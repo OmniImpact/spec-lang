@@ -975,8 +975,7 @@ Class is IrExprLowerer{
 				));
 			});
 		}, {
-			local Boolean is isListT: tSem:isList() || tType:startsWith(prefix: 'List__') || b:specBaseMap:get(key: tType, default: '') == 'List';
-			local String is getCallee: if({ isListT }, { 'List_get' }, { 'Array_get' });
+			local String is getCallee: if({ b:isListSem(st: tSem) }, { 'List_get' }, { 'Array_get' });
 			b:emit(inst: IrInst:IrCall(dst: raw, hasDst: true, retType: IrType:Ptr, callee: getCallee, argTypes: [IrType:Ptr, IrType:I64], args: [tv, iv]));
 		});
 		local IrType is rty: b:irTypeForSem(st: eSem);

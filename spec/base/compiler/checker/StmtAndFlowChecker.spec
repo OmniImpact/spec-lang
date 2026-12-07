@@ -436,21 +436,21 @@ Class is StmtAndFlowChecker{
 								});
 							});
 							if({ maxParams > m:params:length() }, {
-								local String is names: '';
+								local Array of String is paramNames: Array();
+								local Map of String to Boolean is seenParamNames: Map();
 								times(count: group:length(), worker: local Function(Int is gi){
 									local Member is g: group:get(index: gi);
 									if({ g:params:length() == maxParams }, {
 										times(count: g:params:length(), worker: local Function(Int is gpi){
 											local Parameter is p: g:params:get(index: gpi);
-											if({ names:endsWith(suffix: p:name) == false }, {
-												if({ names != '' }, {
-													names: "{{names}}, ";
-												});
-												names: names . p:name;
+											if({ !seenParamNames:has(key: p:name) }, {
+												seenParamNames:set(key: p:name, value: true);
+												paramNames:add(item: p:name);
 											});
 										});
 									});
 								});
+								local String is names: paramNames:join(separator: ', ');
 								note: "{{note}} ({{maxParams}} parameters are available: {{names}})";
 							});
 						});
