@@ -24,9 +24,9 @@ Class is DateTime{
 	local Function of Int is floorDiv(Int is a, Int is b){
 		local Int is q: a / b;
 		local Int is r: a % b;
-		if({ r != 0 && ((r < 0) != (b < 0)) }, {
+		if { r != 0 && ((r < 0) != (b < 0)) } then {
 			q: q - 1;
-		});
+		}
 		return q;
 	}
 
@@ -51,12 +51,12 @@ Class is DateTime{
 
 	## Returns the number of days in [m] (1..12) for year [y].
 	Function of Int is daysInMonth(Int is y, Int is m){
-		if({ m == 2 }, {
+		if { m == 2 } then {
 			return if({ isLeap(y: y) }, { 29 }, { 28 });
-		});
-		if({ m == 4 || m == 6 || m == 9 || m == 11 }, {
+		}
+		if { m == 4 || m == 6 || m == 9 || m == 11 } then {
 			return 30;
-		});
+		}
 		return 31;
 	}
 
@@ -84,9 +84,9 @@ Class is DateTime{
 		local Int is mp: (5 * doy + 2) / 153;
 		local Int is d: doy - (153 * mp + 2) / 5 + 1;
 		local Int is m: mp + if({ mp < 10 }, { 3 }, { -9 });
-		if({ m <= 2 }, {
+		if { m <= 2 } then {
 			y: y + 1;
-		});
+		}
 
 		dt:year: y;
 		dt:month: m;
@@ -207,7 +207,7 @@ Class is DateTime{
 
 	## Returns true if [year], [month] (1..12), [day] (1..daysInMonth) is a valid calendar date.
 	Function of Boolean is isValidDate(Int is year, Int is month, Int is day){
-		if({ month < 1 || month > 12 }, { return false; });
+		if { month < 1 || month > 12 } then { return false; }
 		return day >= 1 && day <= daysInMonth(y: year, m: month);
 	}
 
@@ -219,8 +219,8 @@ Class is DateTime{
 	## Clamps [day] into 1..daysInMonth(year, month).
 	Function of Int is clampDay(Int is year, Int is month, Int is day){
 		local Int is dim: daysInMonth(y: year, m: month);
-		if({ day < 1 }, { return 1; });
-		if({ day > dim }, { return dim; });
+		if { day < 1 } then { return 1; }
+		if { day > dim } then { return dim; }
 		return day;
 	}
 
@@ -352,28 +352,28 @@ Class is DateTime{
 	}
 
 	local Function of String is pad3(Int is n){
-		if({ n < 10 }, {
+		if { n < 10 } then {
 			return "00{{n}}";
-		});
-		if({ n < 100 }, {
+		}
+		if { n < 100 } then {
 			return "0{{n}}";
-		});
+		}
 		return n as String;
 	}
 
 	local Function of String is pad4(Int is n){
-		if({ n < 0 }, {
+		if { n < 0 } then {
 			return "-" . pad4(n: -n);
-		});
-		if({ n < 10 }, {
+		}
+		if { n < 10 } then {
 			return "000{{n}}";
-		});
-		if({ n < 100 }, {
+		}
+		if { n < 100 } then {
 			return "00{{n}}";
-		});
-		if({ n < 1000 }, {
+		}
+		if { n < 1000 } then {
 			return "0{{n}}";
-		});
+		}
 		return n as String;
 	}
 
@@ -396,18 +396,18 @@ Class is DateTime{
 	Function of String is formatTime12(Boolean is includeSeconds: false){
 		local String is suffix: if({ isPm() }, { "PM" }, { "AM" });
 		local String is base: pad2(n: hour12()) . ":" . pad2(n: minute);
-		if({ includeSeconds }, {
+		if { includeSeconds } then {
 			base: base . ":" . pad2(n: second);
-		});
+		}
 		return base . " " . suffix;
 	}
 
 	## Formats the date and time in ISO-8601 format (`YYYY-MM-DDTHH:MM:SS.mmmZ` or `±HH:MM`).
 	Function of String is formatIso(){
 		local String is base: "{{formatDate()}}T{{formatTime()}}.{{pad3(n: millisecond)}}";
-		if({ offsetSec == 0 }, {
+		if { offsetSec == 0 } then {
 			return base . "Z";
-		});
+		}
 		local String is sign: if({ offsetSec >= 0 }, { "+" }, { "-" });
 		local Int is absOff: if({ offsetSec >= 0 }, { offsetSec }, { -offsetSec });
 		local Int is offH: absOff / 3600;
@@ -419,12 +419,12 @@ Class is DateTime{
 	## Returns [default] when [text] is malformed.
 	Function of DateTime is parseIso(String is text, DateTime is default){
 		local String is s: text:trim();
-		if({ s:length() < 10 }, { return default; });
-		if({ s:substring(start: 4, end: 5) != '-' || s:substring(start: 7, end: 8) != '-' }, { return default; });
+		if { s:length() < 10 } then { return default; }
+		if { s:substring(start: 4, end: 5) != '-' || s:substring(start: 7, end: 8) != '-' } then { return default; }
 		local Int is y: s:substring(start: 0, end: 4):parseInt(default: -1);
 		local Int is mo: s:substring(start: 5, end: 7):parseInt(default: -1);
 		local Int is d: s:substring(start: 8, end: 10):parseInt(default: -1);
-		if({ y < 0 || !isValidDate(year: y, month: mo, day: d) }, { return default; });
+		if { y < 0 || !isValidDate(year: y, month: mo, day: d) } then { return default; }
 		local Int is h: 0;
 		local Int is mi: 0;
 		local Int is sec: 0;
@@ -432,50 +432,50 @@ Class is DateTime{
 		local Int is offSec: 0;
 		local Int is pos: 10;
 		local Int is n: s:length();
-		if({ pos < n }, {
+		if { pos < n } then {
 			local String is sep: s:substring(start: pos, end: pos + 1);
-			if({ sep != 'T' && sep != 't' && sep != ' ' }, { return default; });
+			if { sep != 'T' && sep != 't' && sep != ' ' } then { return default; }
 			pos: pos + 1;
-			if({ pos + 5 > n }, { return default; });
+			if { pos + 5 > n } then { return default; }
 			h: s:substring(start: pos, end: pos + 2):parseInt(default: -1);
-			if({ s:substring(start: pos + 2, end: pos + 3) != ':' }, { return default; });
+			if { s:substring(start: pos + 2, end: pos + 3) != ':' } then { return default; }
 			mi: s:substring(start: pos + 3, end: pos + 5):parseInt(default: -1);
 			pos: pos + 5;
-			if({ pos + 3 <= n && s:substring(start: pos, end: pos + 1) == ':' }, {
+			if { pos + 3 <= n && s:substring(start: pos, end: pos + 1) == ':' } then {
 				sec: s:substring(start: pos + 1, end: pos + 3):parseInt(default: -1);
 				pos: pos + 3;
-			});
-			if({ !isValidTime(hour: h, minute: mi, second: sec) }, { return default; });
-			if({ pos < n && s:substring(start: pos, end: pos + 1) == '.' }, {
+			}
+			if { !isValidTime(hour: h, minute: mi, second: sec) } then { return default; }
+			if { pos < n && s:substring(start: pos, end: pos + 1) == '.' } then {
 				pos: pos + 1;
 				local Int is fStart: pos;
 				local Boolean is readingFrac: true;
-				while({ readingFrac && pos < n }, {
+				while { readingFrac && pos < n } {
 					local Int is ch: s:byteAt(index: pos, default: 0);
-					if({ ch >= 48 && ch <= 57 }, { pos: pos + 1; }, { readingFrac: false; });
-				});
+					if { ch >= 48 && ch <= 57 } then { pos: pos + 1; } else { readingFrac: false; }
+				}
 				local String is frac: s:substring(start: fStart, end: pos);
-				if({ frac:length() == 1 }, { ms: frac:parseInt(default: 0) * 100; });
-				if({ frac:length() == 2 }, { ms: frac:parseInt(default: 0) * 10; });
-				if({ frac:length() >= 3 }, { ms: frac:substring(start: 0, end: 3):parseInt(default: 0); });
-			});
-			if({ pos < n }, {
+				if { frac:length() == 1 } then { ms: frac:parseInt(default: 0) * 100; }
+				if { frac:length() == 2 } then { ms: frac:parseInt(default: 0) * 10; }
+				if { frac:length() >= 3 } then { ms: frac:substring(start: 0, end: 3):parseInt(default: 0); }
+			}
+			if { pos < n } then {
 				local String is tz: s:substring(start: pos, end: pos + 1);
-				if({ tz == 'Z' || tz == 'z' }, {
+				if { tz == 'Z' || tz == 'z' } then {
 					offSec: 0;
-				}, {
-					if({ (tz == '+' || tz == '-') && pos + 6 <= n && s:substring(start: pos + 3, end: pos + 4) == ':' }, {
+				} else {
+					if { (tz == '+' || tz == '-') && pos + 6 <= n && s:substring(start: pos + 3, end: pos + 4) == ':' } then {
 						local Int is oh: s:substring(start: pos + 1, end: pos + 3):parseInt(default: -1);
 						local Int is om: s:substring(start: pos + 4, end: pos + 6):parseInt(default: -1);
-						if({ oh < 0 || oh > 23 || om < 0 || om > 59 }, { return default; });
+						if { oh < 0 || oh > 23 || om < 0 || om > 59 } then { return default; }
 						offSec: oh * 3600 + om * 60;
-						if({ tz == '-' }, { offSec: 0 - offSec; });
-					}, {
+						if { tz == '-' } then { offSec: 0 - offSec; }
+					} else {
 						return default;
-					});
-				});
-			});
-		});
+					}
+				}
+			}
+		}
 		return :of(year: y, month: mo, day: d, hour: h, minute: mi, second: sec, millisecond: ms, offsetSec: offSec);
 	}
 

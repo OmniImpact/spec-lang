@@ -186,13 +186,13 @@ Class of SpecUnitTest is TestSpecLintFix{
 		local [LintIssue] is issues: linter:lint(source: src, program: prog);
 		local Int is compactLine: 0;
 		local Int is ii: 0;
-		while({ ii < issues:length() }, {
+		while { ii < issues:length() } {
 			local LintIssue is iss: issues:get(index: ii);
-			if({ iss:ruleId == 'compact-using' }, {
+			if { iss:ruleId == 'compact-using' } then {
 				compactLine: iss:line;
-			});
+			}
 			ii++;
-		});
+		}
 		Assert:isTrue(compactLine >= 2);
 
 		local LintFixFileResult is res: linter:fixSource(path: 'Foo.spec', source: src, program: prog, ruleFilter: 'compact-using');
@@ -234,10 +234,10 @@ Class of SpecUnitTest is TestSpecLintFix{
 
 	local Function of Boolean is hasRule([LintIssue] is issues, String is ruleId){
 		local Int is i: 0;
-		while({ i < issues:length() }, {
-			if({ issues:get(index: i):ruleId == ruleId }, { return true; });
+		while { i < issues:length() } {
+			if { issues:get(index: i):ruleId == ruleId } then { return true; }
 			i++;
-		});
+		}
 		return false;
 	}
 
@@ -260,14 +260,14 @@ Class of SpecUnitTest is TestSpecLintFix{
 		local Int is unusedCount: 0;
 		local Boolean is flaggedDeadVar: false;
 		local Int is i: 0;
-		while({ i < issues:length() }, {
+		while { i < issues:length() } {
 			local LintIssue is iss: issues:get(index: i);
-			if({ iss:ruleId == 'unused-local' }, {
+			if { iss:ruleId == 'unused-local' } then {
 				unusedCount++;
-				if({ iss:message:contains(needle: 'deadVar') }, { flaggedDeadVar: true; });
-			});
+				if { iss:message:contains(needle: 'deadVar') } then { flaggedDeadVar: true; }
+			}
 			i++;
-		});
+		}
 		Assert:areEqualInt(1, unusedCount);
 		Assert:isTrue(flaggedDeadVar);
 	}

@@ -45,17 +45,17 @@ Class is CleoWidth{
 	Function of Int is resolve(Int is termWidth, Int is minCols: 20, Int is maxCols: 0){
 		local Int is tw: if({ termWidth > 0 }, { termWidth }, { 78 });
 		local Int is target: tw;
-		if({ kind == 0 }, {
+		if { kind == 0 } then {
 			local Int is pct: Math:clamp(val: value, minVal: 1, maxVal: 100);
 			target: (tw * pct) / 100;
-		});
-		if({ kind == 1 }, {
+		}
+		if { kind == 1 } then {
 			target: value / cellPxFallback;
-		});
-		if({ kind == 2 }, {
+		}
+		if { kind == 2 } then {
 			target: value;
-		});
-		if({ maxCols > 0 }, { target: Math:min(a: target, b: maxCols); });
+		}
+		if { maxCols > 0 } then { target: Math:min(a: target, b: maxCols); }
 		return Math:clamp(val: target, minVal: Math:min(a: tw, b: minCols), maxVal: tw);
 	}
 }

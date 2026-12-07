@@ -44,7 +44,7 @@ Class of Widget is NavOverlay{
 		boxY: y;
 		boxW: w;
 		boxH: h;
-		if({ !fitsIn(w: w, h: h) || buttons:length() < 6 }, { return; });
+		if { !fitsIn(w: w, h: h) || buttons:length() < 6 } then { return; }
 		local Int is rx: x + w - 12;
 		local Int is topY: y + h - 3;
 		local Int is botY: y + h - 2;
@@ -57,32 +57,32 @@ Class of Widget is NavOverlay{
 	}
 
 	replace Function is paint(TheoBuffer is buf, TheoRenderer is renderer){
-		if({ !fitsIn(w: boxW, h: boxH) }, { return; });
+		if { !fitsIn(w: boxW, h: boxH) } then { return; }
 		buttons:each(action: local Function(Button is btn){
 			btn:paint(buf: buf, renderer: renderer);
 		});
 	}
 
 	replace Function of Boolean is handleMouse(MouseEvent is event){
-		if({ !fitsIn(w: boxW, h: boxH) }, { return false; });
+		if { !fitsIn(w: boxW, h: boxH) } then { return false; }
 		while([Int is i: 0], { i < buttons:length() }, {
-			if({ buttons:get(index: i):handleMouse(event: event) }, { return true; });
+			if { buttons:get(index: i):handleMouse(event: event) } then { return true; }
 			i++;
 		});
 		return false;
 	}
 
 	replace Function of Boolean is handleKey(KeyEvent is event){
-		if({ !fitsIn(w: boxW, h: boxH) }, { return false; });
+		if { !fitsIn(w: boxW, h: boxH) } then { return false; }
 		while([Int is i: 0], { i < buttons:length() }, {
-			if({ buttons:get(index: i):handleKey(event: event) }, { return true; });
+			if { buttons:get(index: i):handleKey(event: event) } then { return true; }
 			i++;
 		});
 		return false;
 	}
 
 	replace Function is collectFocus(Array of FocusTarget is targets, Array of Widget is owners){
-		if({ !fitsIn(w: boxW, h: boxH) }, { return; });
+		if { !fitsIn(w: boxW, h: boxH) } then { return; }
 		buttons:each(action: local Function(Button is btn){
 			btn:collectFocus(targets: targets, owners: owners);
 		});

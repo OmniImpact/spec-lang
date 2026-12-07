@@ -30,10 +30,10 @@ Class is UndoHistory{
 	## Sets limit using [maxSteps].
 	Function is setLimit(Int is maxSteps){
 		:maxSteps: Math:max(a: maxSteps, b: 1);
-		while({ ops:length() > :maxSteps }, {
+		while { ops:length() > :maxSteps } {
 			ops:removeAt(index: 0);
-			if({ cursor > 0 }, { cursor: cursor - 1; });
-		});
+			if { cursor > 0 } then { cursor: cursor - 1; }
+		}
 	}
 
 	## Sets pause ms using [ms].
@@ -71,57 +71,57 @@ Class is UndoHistory{
 	}
 
 	local Function of Boolean is canCoalesce(TextEditOp is prev, TextEditOp is next){
-		if({ next:kind == 0 || prev:kind != next:kind }, { return false; });
-		if({ next:line != prev:line }, { return false; });
-		if({ (next:timestampMs - prev:timestampMs) > pauseMs }, { return false; });
-		if({ hasNewline(s: next:insertedText) || hasNewline(s: next:deletedText) }, { return false; });
-		if({ hasNewline(s: prev:insertedText) || hasNewline(s: prev:deletedText) }, { return false; });
-		if({ next:kind == 1 }, {
-			if({ prev:deletedText != '' || next:deletedText != '' }, { return false; });
-			if({ isWhitespaceOnly(s: next:insertedText) || isWhitespaceOnly(s: prev:insertedText) }, { return false; });
-			if({ useLineCol }, {
+		if { next:kind == 0 || prev:kind != next:kind } then { return false; }
+		if { next:line != prev:line } then { return false; }
+		if { (next:timestampMs - prev:timestampMs) > pauseMs } then { return false; }
+		if { hasNewline(s: next:insertedText) || hasNewline(s: next:deletedText) } then { return false; }
+		if { hasNewline(s: prev:insertedText) || hasNewline(s: prev:deletedText) } then { return false; }
+		if { next:kind == 1 } then {
+			if { prev:deletedText != '' || next:deletedText != '' } then { return false; }
+			if { isWhitespaceOnly(s: next:insertedText) || isWhitespaceOnly(s: prev:insertedText) } then { return false; }
+			if { useLineCol } then {
 				return next:col == (prev:col + prev:insertedText:length());
-			});
+			}
 			return next:offset == (prev:offset + prev:insertedText:length());
-		});
-		if({ next:kind == 2 }, {
-			if({ prev:insertedText != '' || next:insertedText != '' }, { return false; });
-			if({ useLineCol }, {
+		}
+		if { next:kind == 2 } then {
+			if { prev:insertedText != '' || next:insertedText != '' } then { return false; }
+			if { useLineCol } then {
 				return (next:col + next:deletedText:length()) == prev:col;
-			});
+			}
 			return (next:offset + next:deletedText:length()) == prev:offset;
-		});
-		if({ next:kind == 3 }, {
-			if({ prev:insertedText != '' || next:insertedText != '' }, { return false; });
-			if({ useLineCol }, {
+		}
+		if { next:kind == 3 } then {
+			if { prev:insertedText != '' || next:insertedText != '' } then { return false; }
+			if { useLineCol } then {
 				return next:col == prev:col;
-			});
+			}
 			return next:offset == prev:offset;
-		});
+		}
 		return false;
 	}
 
 	## Executes record with [op].
 	Function is record(TextEditOp is op){
-		if({ op:deletedText == '' && op:insertedText == '' }, { return; });
-		if({ op:timestampMs <= 0 }, { op:timestampMs: clock:nowMs(); });
-		while({ ops:length() > cursor }, {
+		if { op:deletedText == '' && op:insertedText == '' } then { return; }
+		if { op:timestampMs <= 0 } then { op:timestampMs: clock:nowMs(); }
+		while { ops:length() > cursor } {
 			ops:removeAt(index: ops:length() - 1);
-		});
-		if({ cursor > 0 }, {
+		}
+		if { cursor > 0 } then {
 			local TextEditOp is prev: ops:get(index: cursor - 1);
-			if({ canCoalesce(prev: prev, next: op) }, {
-				if({ op:kind == 1 }, {
+			if { canCoalesce(prev: prev, next: op) } then {
+				if { op:kind == 1 } then {
 					prev:insertedText: prev:insertedText . op:insertedText;
-				});
-				if({ op:kind == 2 }, {
+				}
+				if { op:kind == 2 } then {
 					prev:deletedText: op:deletedText . prev:deletedText;
 					prev:offset: op:offset;
 					prev:col: op:col;
-				});
-				if({ op:kind == 3 }, {
+				}
+				if { op:kind == 3 } then {
 					prev:deletedText: prev:deletedText . op:deletedText;
-				});
+				}
 				prev:afterCursor: op:afterCursor;
 				prev:afterAnchor: op:afterAnchor;
 				prev:afterLine: op:afterLine;
@@ -131,26 +131,26 @@ Class is UndoHistory{
 				prev:afterHasSel: op:afterHasSel;
 				prev:timestampMs: op:timestampMs;
 				return;
-			});
-		});
+			}
+		}
 		ops:add(item: op);
 		cursor: ops:length();
-		while({ ops:length() > maxSteps }, {
+		while { ops:length() > maxSteps } {
 			ops:removeAt(index: 0);
-			if({ cursor > 0 }, { cursor: cursor - 1; });
-		});
+			if { cursor > 0 } then { cursor: cursor - 1; }
+		}
 	}
 
 	## Computes/returns step undo (`TextEditOp`).
 	Function of TextEditOp is stepUndo(){
-		if({ cursor <= 0 }, { return TextEditOp(); });
+		if { cursor <= 0 } then { return TextEditOp(); }
 		cursor: cursor - 1;
 		return ops:get(index: cursor);
 	}
 
 	## Computes/returns step redo (`TextEditOp`).
 	Function of TextEditOp is stepRedo(){
-		if({ cursor >= ops:length() }, { return TextEditOp(); });
+		if { cursor >= ops:length() } then { return TextEditOp(); }
 		local TextEditOp is op: ops:get(index: cursor);
 		cursor: cursor + 1;
 		return op;

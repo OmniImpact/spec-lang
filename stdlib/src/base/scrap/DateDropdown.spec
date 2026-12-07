@@ -109,27 +109,27 @@ Class of DropdownBase is DateDropdown{
 
 	## Handles the open callback.
 	replace Function is onOpen(){
-		if({ linear }, {
+		if { linear } then {
 			linearSelector:setValue(next: value);
-		}, {
+		} else {
 			selector:setValue(next: value);
-		});
+		}
 	}
 
 	## Executes update popup bounds.
 	replace Function is updatePopupBounds(){
 		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
 		local Int is pad: px(pt: 3.0 * uiSf);
-		if({ pad < 2 }, { pad: 2; });
-		if({ linear }, {
+		if { pad < 2 } then { pad: 2; }
+		if { linear } then {
 			local Size is ss: linearSelector:measure(c: Constraints(minW: 0, maxW: px(pt: 320.0 * uiSf), minH: 0, maxH: 1000));
 			placePopupRect(pw: ss:width + pad * 2, ph: ss:height + pad * 2);
 			linearSelector:arrange(bounds: Rect(x: popupBounds:x + pad, y: popupBounds:y + pad, width: ss:width, height: ss:height));
-		}, {
+		} else {
 			local Size is ss: selector:measure(c: Constraints(minW: 0, maxW: px(pt: 360.0 * uiSf), minH: 0, maxH: 1000));
 			placePopupRect(pw: ss:width + pad * 2, ph: ss:height + pad * 2);
 			selector:arrange(bounds: Rect(x: popupBounds:x + pad, y: popupBounds:y + pad, width: ss:width, height: ss:height));
-		});
+		}
 	}
 
 	## Measures the desired size of this node within [c].
@@ -141,10 +141,10 @@ Class of DropdownBase is DateDropdown{
 		local Int is padY: px(pt: activeTheme:sizes:compactControlPaddingPt * uiSf);
 		local Int is textH: DrawContext:measureHeight(pixelHeight: ph);
 		local Int is h: textH + padY * 2;
-		if({ h < 20 }, { h: 20; });
+		if { h < 20 } then { h: 20; }
 		local Int is iconSpace: if({ iconSvg:length() > 0 }, { ph + padX / 2 }, { 0 });
 		local Int is arrowW: px(pt: 7.0 * uiSf);
-		if({ arrowW < 7 }, { arrowW: 7; });
+		if { arrowW < 7 } then { arrowW: 7; }
 		local Int is w: padX + iconSpace + tw + padX + arrowW + padX;
 		return Size(width: c:clampW(w: w), height: c:clampH(h: h));
 	}
@@ -165,7 +165,7 @@ Class of DropdownBase is DateDropdown{
 		local Int is tx: bounds:x + padX;
 		local Int is ty: bounds:y + ((bounds:height - th) / 2);
 
-		if({ iconSvg:length() > 0 }, {
+		if { iconSvg:length() > 0 } then {
 			local Int is isz: ph;
 			SvgRenderer:shared:draw(
 				ctx: ctx,
@@ -178,13 +178,13 @@ Class of DropdownBase is DateDropdown{
 				useTint: true
 			);
 			tx: tx + isz + padX / 2;
-		});
+		}
 
 		ctx:drawText(x: tx, y: ty, text: value:formatDate(), color: fg, pixelHeight: ph);
 		local Int is aw: px(pt: 7.0 * uiSf);
-		if({ aw < 7 }, { aw: 7; });
+		if { aw < 7 } then { aw: 7; }
 		local Int is ah: px(pt: 4.0 * uiSf);
-		if({ ah < 4 }, { ah: 4; });
+		if { ah < 4 } then { ah: 4; }
 		Triangle:draw(
 			ctx: ctx,
 			x: bounds:x + bounds:width - padX - aw,
@@ -198,33 +198,33 @@ Class of DropdownBase is DateDropdown{
 
 	## Handles the paint popup callback with [ctx], [popupRect].
 	replace Function is onPaintPopup(DrawContext is ctx, Rect is popupRect){
-		if({ linear }, {
+		if { linear } then {
 			linearSelector:paint(ctx: ctx);
-		}, {
+		} else {
 			selector:paint(ctx: ctx);
-		});
+		}
 	}
 
 	## Handles the popup event callback with [ev], [popupRect].
 	replace Function of Boolean is onPopupEvent(InputEvent is ev, Rect is popupRect){
-		if({ linear }, {
-			if({ linearSelector:onEvent(ev: ev) }, { return true; });
-		}, {
-			if({ selector:onEvent(ev: ev) }, { return true; });
-		});
+		if { linear } then {
+			if { linearSelector:onEvent(ev: ev) } then { return true; }
+		} else {
+			if { selector:onEvent(ev: ev) } then { return true; }
+		}
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
-		if({ pe:kind == 2 && pe:isLeftButton() && pe:pressed && popupRect:contains(px: pe:x, py: pe:y) }, {
+		if { pe:kind == 2 && pe:isLeftButton() && pe:pressed && popupRect:contains(px: pe:x, py: pe:y) } then {
 			return true;
-		});
+		}
 		return false;
 	}
 
 	## Computes/returns tooltip at (`String`) from [x], [y].
 	replace Function of String is tooltipAt(Int is x, Int is y){
-		if({ isOpen && popupBounds:contains(px: x, py: y) }, {
-			if({ linear }, { return linearSelector:tooltipAt(x: x, y: y); });
+		if { isOpen && popupBounds:contains(px: x, py: y) } then {
+			if { linear } then { return linearSelector:tooltipAt(x: x, y: y); }
 			return selector:tooltipAt(x: x, y: y);
-		});
+		}
 		return tooltip;
 	}
 }

@@ -16,51 +16,51 @@ Class is Bundle{
 
 	## Initializes a new [Bundle] instance with [autoLoad].
 	replace Function is init(Boolean is autoLoad: true){
-		if({ autoLoad }, {
+		if { autoLoad } then {
 			local String is exe: exePath();
-			if({ exe != '' }, {
-				if({ !loadFromFile(path: exe) }, {
+			if { exe != '' } then {
+				if { !loadFromFile(path: exe) } then {
 					local String is dir: exeDir();
-					if({ dir != '' }, {
+					if { dir != '' } then {
 						local String is sidecar: dir . '/../Resources/spec.bundle';
-						if({ fileExists(path: sidecar) }, {
+						if { fileExists(path: sidecar) } then {
 							loadFromFile(path: sidecar);
-						});
-					});
-				});
-			});
-		});
+						}
+					}
+				}
+			}
+		}
 	}
 
 	local Function of String is normalizeKey(String is rawPath){
 		local String is p: rawPath:replaceAll(search: '\\', replacement: '/');
-		while({ p:startsWith(prefix: './') }, {
+		while { p:startsWith(prefix: './') } {
 			p: p:substring(start: 2, end: p:byteLength());
-		});
-		while({ p:startsWith(prefix: '/') }, {
+		}
+		while { p:startsWith(prefix: '/') } {
 			p: p:substring(start: 1, end: p:byteLength());
-		});
+		}
 		return p;
 	}
 
 	local Function is pushU32LE(List of Byte is buf, Int is val){
 		local Int is v: val;
 		local Int is i: 0;
-		while({ i < 4 }, {
+		while { i < 4 } {
 			buf:push(item: (v % 256) as Byte);
 			v: v / 256;
 			i: i + 1;
-		});
+		}
 	}
 
 	local Function is pushU64LE(List of Byte is buf, Int is val){
 		local Int is v: val;
 		local Int is i: 0;
-		while({ i < 8 }, {
+		while { i < 8 } {
 			buf:push(item: (v % 256) as Byte);
 			v: v / 256;
 			i: i + 1;
-		});
+		}
 	}
 
 	local Function of Int is readU32LE(String is raw, Int is offset){
@@ -75,12 +75,12 @@ Class is Bundle{
 		local Int is total: 0;
 		local Int is mul: 1;
 		local Int is i: 0;
-		while({ i < 8 }, {
+		while { i < 8 } {
 			local Int is b: raw:byteAt(index: offset + i, default: 0);
 			total: total + (b * mul);
 			mul: mul * 256;
 			i: i + 1;
-		});
+		}
 		return total;
 	}
 
@@ -88,10 +88,10 @@ Class is Bundle{
 	Function of String is pack(Array of String is destPaths, Array of String is payloads){
 		local List of Byte is body: List(byteMode: true);
 		local Int is count: destPaths:length();
-		if({ payloads:length() < count }, { count: payloads:length(); });
+		if { payloads:length() < count } then { count: payloads:length(); }
 		pushU32LE(buf: body, val: count);
 		local Int is i: 0;
-		while({ i < count }, {
+		while { i < count } {
 			local String is key: normalizeKey(rawPath: destPaths:get(index: i));
 			local String is data: payloads:get(index: i);
 			pushU32LE(buf: body, val: key:byteLength());
@@ -99,7 +99,7 @@ Class is Bundle{
 			pushU64LE(buf: body, val: data:byteLength());
 			body:appendString(value: data);
 			i: i + 1;
-		});
+		}
 		local String is bodyStr: body:toString();
 		local List of Byte is out: List(byteMode: true);
 		out:appendString(value: bodyStr);
@@ -114,33 +114,33 @@ Class is Bundle{
 		entryKeys: Array();
 		loaded: false;
 		local Int is totalLen: raw:byteLength();
-		if({ totalLen < 16 }, { return false; });
-		if({ raw:substring(start: totalLen - 8, end: totalLen) != MAGIC }, { return false; });
+		if { totalLen < 16 } then { return false; }
+		if { raw:substring(start: totalLen - 8, end: totalLen) != MAGIC } then { return false; }
 
 		local Int is bundleLen: readU64LE(raw: raw, offset: totalLen - 16);
-		if({ bundleLen < 4 || bundleLen > totalLen - 16 }, { return false; });
+		if { bundleLen < 4 || bundleLen > totalLen - 16 } then { return false; }
 		local Int is pos: totalLen - 16 - bundleLen;
 		local Int is endPos: totalLen - 16;
 
 		local Int is count: readU32LE(raw: raw, offset: pos);
 		pos: pos + 4;
 		local Int is i: 0;
-		while({ i < count }, {
-			if({ pos + 4 > endPos }, { return false; });
+		while { i < count } {
+			if { pos + 4 > endPos } then { return false; }
 			local Int is keyLen: readU32LE(raw: raw, offset: pos);
 			pos: pos + 4;
-			if({ keyLen < 0 || pos + keyLen + 8 > endPos }, { return false; });
+			if { keyLen < 0 || pos + keyLen + 8 > endPos } then { return false; }
 			local String is key: normalizeKey(rawPath: raw:substring(start: pos, end: pos + keyLen));
 			pos: pos + keyLen;
 			local Int is dataLen: readU64LE(raw: raw, offset: pos);
 			pos: pos + 8;
-			if({ dataLen < 0 || pos + dataLen > endPos }, { return false; });
+			if { dataLen < 0 || pos + dataLen > endPos } then { return false; }
 			local String is data: raw:substring(start: pos, end: pos + dataLen);
 			pos: pos + dataLen;
 			entries:set(key: key, value: data);
 			entryKeys:add(item: key);
 			i: i + 1;
-		});
+		}
 		loaded: true;
 		return true;
 	}
@@ -148,7 +148,7 @@ Class is Bundle{
 	## Loads an appended bundle from the file at [path].
 	Function of Boolean is loadFromFile(String is path){
 		local String is raw: fileRead(path: path, default: '');
-		if({ raw == '' }, { return false; });
+		if { raw == '' } then { return false; }
 		return loadFromBytes(raw: raw);
 	}
 
@@ -157,38 +157,38 @@ Class is Bundle{
 
 	## Returns true if [path] exists in the loaded bundle.
 	Function of Boolean is has(String is path){
-		if({ !loaded }, { return false; });
+		if { !loaded } then { return false; }
 		return entries:has(key: normalizeKey(rawPath: path));
 	}
 
 	## Reads the bundled text/bytes at [path], or returns [default] if missing.
 	Function of String is readText(String is path, String is default: ''){
-		if({ !loaded }, { return default; });
+		if { !loaded } then { return default; }
 		local String is key: normalizeKey(rawPath: path);
-		if({ !entries:has(key: key) }, { return default; });
+		if { !entries:has(key: key) } then { return default; }
 		return entries:getString(key: key, default: default);
 	}
 
 	## Returns `true` when the `specbuild` manifest configured `"physicalPixelDimensions": true`.
 	Function of Boolean is physicalPixelDimensions(){
 		local String is cfg: readText(path: '.specbuild/config.json', default: '');
-		if({ cfg == '' }, { return false; });
+		if { cfg == '' } then { return false; }
 		return cfg:contains(needle: '"physicalPixelDimensions":true') || cfg:contains(needle: '"physicalPixelDimensions": true');
 	}
 
 	## Lists all bundled paths matching [prefix].
 	Function of Array of String is list(String is prefix: ''){
 		local Array of String is out: Array();
-		if({ !loaded }, { return out; });
+		if { !loaded } then { return out; }
 		local String is normPrefix: normalizeKey(rawPath: prefix);
 		local Int is i: 0;
-		while({ i < entryKeys:length() }, {
+		while { i < entryKeys:length() } {
 			local String is k: entryKeys:get(index: i);
-			if({ normPrefix == '' || k:startsWith(prefix: normPrefix) }, {
+			if { normPrefix == '' || k:startsWith(prefix: normPrefix) } then {
 				out:add(item: k);
-			});
+			}
 			i: i + 1;
-		});
+		}
 		return out;
 	}
 }

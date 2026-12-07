@@ -23,16 +23,16 @@ Class is InstrumentRegistry{
 
 	Function of [String] is optionNames(){
 		local [String] is names: [];
-		times(count: instruments:length(), worker: local Function(Int is i){
+		times instruments:length() { (Int is i)
 			names:push(item: instruments:get(index: i):name());
-		});
+		}
 		return names;
 	}
 
 	Function of Instrument is findByName(String is name){
 		while([Int is i: 0], { i < instruments:length() }, {
 			local Instrument is inst: instruments:get(index: i);
-			if({ inst:name() == name }, { return inst; });
+			if { inst:name() == name } then { return inst; }
 			i++;
 		});
 		return instruments:get(index: 0);
@@ -41,7 +41,7 @@ Class is InstrumentRegistry{
 	Function of Instrument is findByWaveform(Waveform is wave){
 		while([Int is i: 0], { i < instruments:length() }, {
 			local Instrument is inst: instruments:get(index: i);
-			if({ inst:waveform() == wave }, { return inst; });
+			if { inst:waveform() == wave } then { return inst; }
 			i++;
 		});
 		return instruments:get(index: 0);

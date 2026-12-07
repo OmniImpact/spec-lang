@@ -27,48 +27,48 @@ Class is BorderGlyphs{
 	## Computes/returns for style (`BorderGlyphs`) from [style].
 	Function of BorderGlyphs is forStyle(BorderStyle is style){
 		local BorderGlyphs is g: BorderGlyphs:init();
-		if({ style == BorderStyle:ASCII }, {
+		if { style == BorderStyle:ASCII } then {
 			g:topLeft: '+';  g:top: '-';  g:topRight: '+';
 			g:left: '|';                  g:right: '|';
 			g:bottomLeft: '+'; g:bottom: '-'; g:bottomRight: '+';
 			g:divLeft: '+';  g:divMid: '-'; g:divRight: '+';
 			return g;
-		});
-		if({ style == BorderStyle:THIN }, {
+		}
+		if { style == BorderStyle:THIN } then {
 			g:topLeft: '┌';  g:top: '─';  g:topRight: '┐';
 			g:left: '│';                  g:right: '│';
 			g:bottomLeft: '└'; g:bottom: '─'; g:bottomRight: '┘';
 			g:divLeft: '├';  g:divMid: '─'; g:divRight: '┤';
 			return g;
-		});
-		if({ style == BorderStyle:THICK }, {
+		}
+		if { style == BorderStyle:THICK } then {
 			g:topLeft: '┏';  g:top: '━';  g:topRight: '┓';
 			g:left: '┃';                  g:right: '┃';
 			g:bottomLeft: '┗'; g:bottom: '━'; g:bottomRight: '┛';
 			g:divLeft: '┣';  g:divMid: '━'; g:divRight: '┫';
 			return g;
-		});
-		if({ style == BorderStyle:DOUBLE }, {
+		}
+		if { style == BorderStyle:DOUBLE } then {
 			g:topLeft: '╔';  g:top: '═';  g:topRight: '╗';
 			g:left: '║';                  g:right: '║';
 			g:bottomLeft: '╚'; g:bottom: '═'; g:bottomRight: '╝';
 			g:divLeft: '╠';  g:divMid: '═'; g:divRight: '╣';
 			return g;
-		});
-		if({ style == BorderStyle:ROUNDED }, {
+		}
+		if { style == BorderStyle:ROUNDED } then {
 			g:topLeft: '╭';  g:top: '─';  g:topRight: '╮';
 			g:left: '│';                  g:right: '│';
 			g:bottomLeft: '╰'; g:bottom: '─'; g:bottomRight: '╯';
 			g:divLeft: '├';  g:divMid: '─'; g:divRight: '┤';
 			return g;
-		});
-		if({ style == BorderStyle:DASHED }, {
+		}
+		if { style == BorderStyle:DASHED } then {
 			g:topLeft: '┌';  g:top: '╌';  g:topRight: '┐';
 			g:left: '┆';                  g:right: '┆';
 			g:bottomLeft: '└'; g:bottom: '╌'; g:bottomRight: '┘';
 			g:divLeft: '├';  g:divMid: '╌'; g:divRight: '┤';
 			return g;
-		});
+		}
 		return g;
 	}
 }

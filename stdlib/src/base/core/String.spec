@@ -33,32 +33,32 @@ Class of Str is String{
 	## @return: UTF-8 string for [code] (or `U+FFFD` if invalid).
 	Function of String is fromCodePoint(Int is code){
 		local Int is cp: code;
-		if({ cp < 0 || cp > 1114111 || (cp >= 55296 && cp <= 57343) }, {
+		if { cp < 0 || cp > 1114111 || (cp >= 55296 && cp <= 57343) } then {
 			cp: 65533;
-		});
+		}
 		local Int is scratch: Mem:tlsGetI64(slot: 2);
-		if({ scratch == 0 }, {
+		if { scratch == 0 } then {
 			scratch: Mem:alloc(bytes: 256);
 			Mem:tlsSetI64(slot: 2, val: scratch);
-		});
-		if({ cp <= 127 }, {
+		}
+		if { cp <= 127 } then {
 			Mem:storeByte(ptr: scratch, byteOffset: 0, val: cp);
 			Mem:storeByte(ptr: scratch, byteOffset: 1, val: 0);
 			return Mem:strFromBytes(srcAddr: scratch, len: 1);
-		});
-		if({ cp <= 2047 }, {
+		}
+		if { cp <= 2047 } then {
 			Mem:storeByte(ptr: scratch, byteOffset: 0, val: 192 | (cp >> 6));
 			Mem:storeByte(ptr: scratch, byteOffset: 1, val: 128 | (cp & 63));
 			Mem:storeByte(ptr: scratch, byteOffset: 2, val: 0);
 			return Mem:strFromBytes(srcAddr: scratch, len: 2);
-		});
-		if({ cp <= 65535 }, {
+		}
+		if { cp <= 65535 } then {
 			Mem:storeByte(ptr: scratch, byteOffset: 0, val: 224 | (cp >> 12));
 			Mem:storeByte(ptr: scratch, byteOffset: 1, val: 128 | ((cp >> 6) & 63));
 			Mem:storeByte(ptr: scratch, byteOffset: 2, val: 128 | (cp & 63));
 			Mem:storeByte(ptr: scratch, byteOffset: 3, val: 0);
 			return Mem:strFromBytes(srcAddr: scratch, len: 3);
-		});
+		}
 		Mem:storeByte(ptr: scratch, byteOffset: 0, val: 240 | (cp >> 18));
 		Mem:storeByte(ptr: scratch, byteOffset: 1, val: 128 | ((cp >> 12) & 63));
 		Mem:storeByte(ptr: scratch, byteOffset: 2, val: 128 | ((cp >> 6) & 63));
@@ -76,28 +76,28 @@ Class of Str is String{
 	## @return: Decoded Unicode scalar value, `65533`, or [default].
 	Function of Int is codePointAt(Int is byteIndex, Int is default: -1){
 		local Int is addr: Mem:objToAddr(obj: :);
-		if({ addr == 0 }, { return default; });
+		if { addr == 0 } then { return default; }
 		local Int is len: Mem:loadI64(ptr: addr, byteOffset: 8);
-		if({ byteIndex < 0 || byteIndex >= len }, { return default; });
+		if { byteIndex < 0 || byteIndex >= len } then { return default; }
 		local Int is data: Mem:loadI64(ptr: addr, byteOffset: 0);
 		local Int is b0: Mem:loadByte(ptr: data, byteOffset: byteIndex);
-		if({ b0 < 128 }, { return b0; });
+		if { b0 < 128 } then { return b0; }
 		local Int is vlen: :validUtf8SeqLen(data: data, idx: byteIndex, len: len);
-		if({ vlen == 2 }, {
+		if { vlen == 2 } then {
 			local Int is b1: Mem:loadByte(ptr: data, byteOffset: byteIndex + 1);
 			return ((b0 & 31) << 6) | (b1 & 63);
-		});
-		if({ vlen == 3 }, {
+		}
+		if { vlen == 3 } then {
 			local Int is b1: Mem:loadByte(ptr: data, byteOffset: byteIndex + 1);
 			local Int is b2: Mem:loadByte(ptr: data, byteOffset: byteIndex + 2);
 			return ((b0 & 15) << 12) | ((b1 & 63) << 6) | (b2 & 63);
-		});
-		if({ vlen == 4 }, {
+		}
+		if { vlen == 4 } then {
 			local Int is b1: Mem:loadByte(ptr: data, byteOffset: byteIndex + 1);
 			local Int is b2: Mem:loadByte(ptr: data, byteOffset: byteIndex + 2);
 			local Int is b3: Mem:loadByte(ptr: data, byteOffset: byteIndex + 3);
 			return ((b0 & 7) << 18) | ((b1 & 63) << 12) | ((b2 & 63) << 6) | (b3 & 63);
-		});
+		}
 		return 65533;
 	}
 
@@ -107,29 +107,29 @@ Class of Str is String{
 	## address on non-ASCII strings, or `0` for short strings (`<= 64` bytes).
 	local Function of Int is ensureCheckpoints(){
 		local Int is addr: Mem:objToAddr(obj: :);
-		if({ addr == 0 }, { return 0; });
+		if { addr == 0 } then { return 0; }
 		local Int is len: Mem:loadI64(ptr: addr, byteOffset: 8);
-		if({ len <= 64 }, { return 0; });
+		if { len <= 64 } then { return 0; }
 		local Int is ck: Mem:atomicLoadI64(addr: addr + 40);
-		if({ ck != 0 }, { return ck; });
+		if { ck != 0 } then { return ck; }
 
 		local Int is data: Mem:loadI64(ptr: addr, byteOffset: 0);
 		local Int is runes: 0;
 		local Int is i: 0;
-		while({ i < len }, {
+		while { i < len } {
 			local Int is b0: Mem:loadByte(ptr: data, byteOffset: i);
-			if({ b0 < 128 }, {
+			if { b0 < 128 } then {
 				i: i + 1;
-			}, {
+			} else {
 				local Int is vlen: :validUtf8SeqLen(data: data, idx: i, len: len);
 				i: i + if({ vlen > 0 }, { vlen }, { 1 });
-			});
+			}
 			runes: runes + 1;
-		});
-		if({ runes == len }, {
+		}
+		if { runes == len } then {
 			Mem:atomicCasI64(addr: addr + 40, expected: 0, desired: -1);
 			return -1;
-		});
+		}
 
 		local Int is numCk: (runes >> 5) + 1;
 		local Int is newCk: Mem:alloc(bytes: 16 + (numCk * 4));
@@ -137,22 +137,22 @@ Class of Str is String{
 		Mem:storeI64(ptr: newCk, byteOffset: 8, val: numCk);
 		local Int is rIdx: 0;
 		i: 0;
-		while({ i < len }, {
-			if({ (rIdx & 31) == 0 }, {
+		while { i < len } {
+			if { (rIdx & 31) == 0 } then {
 				Mem:storeI32(ptr: newCk, byteOffset: 16 + ((rIdx >> 5) * 4), val: i);
-			});
+			}
 			local Int is b0: Mem:loadByte(ptr: data, byteOffset: i);
-			if({ b0 < 128 }, {
+			if { b0 < 128 } then {
 				i: i + 1;
-			}, {
+			} else {
 				local Int is vlen: :validUtf8SeqLen(data: data, idx: i, len: len);
 				i: i + if({ vlen > 0 }, { vlen }, { 1 });
-			});
+			}
 			rIdx: rIdx + 1;
-		});
-		if({ Mem:atomicCasI64(addr: addr + 40, expected: 0, desired: newCk) }, {
+		}
+		if { Mem:atomicCasI64(addr: addr + 40, expected: 0, desired: newCk) } then {
 			return newCk;
-		});
+		}
 		Mem:free(ptr: newCk);
 		return Mem:atomicLoadI64(addr: addr + 40);
 	}
@@ -163,27 +163,27 @@ Class of Str is String{
 	## @return: Code-point count.
 	Function of Int is runeCount(){
 		local Int is addr: Mem:objToAddr(obj: :);
-		if({ addr == 0 }, { return 0; });
+		if { addr == 0 } then { return 0; }
 		local Int is len: Mem:loadI64(ptr: addr, byteOffset: 8);
-		if({ len <= 0 }, { return 0; });
-		if({ len > 64 }, {
+		if { len <= 0 } then { return 0; }
+		if { len > 64 } then {
 			local Int is ck: :ensureCheckpoints();
-			if({ ck == -1 }, { return len; });
-			if({ ck > 0 }, { return Mem:loadI64(ptr: ck, byteOffset: 0); });
-		});
+			if { ck == -1 } then { return len; }
+			if { ck > 0 } then { return Mem:loadI64(ptr: ck, byteOffset: 0); }
+		}
 		local Int is data: Mem:loadI64(ptr: addr, byteOffset: 0);
 		local Int is count: 0;
 		local Int is i: 0;
-		while({ i < len }, {
+		while { i < len } {
 			local Int is b0: Mem:loadByte(ptr: data, byteOffset: i);
-			if({ b0 < 128 }, {
+			if { b0 < 128 } then {
 				i: i + 1;
-			}, {
+			} else {
 				local Int is vlen: :validUtf8SeqLen(data: data, idx: i, len: len);
 				i: i + if({ vlen > 0 }, { vlen }, { 1 });
-			});
+			}
 			count: count + 1;
-		});
+		}
 		return count;
 	}
 
@@ -194,35 +194,35 @@ Class of Str is String{
 	## @return: Byte offset in `0..byteLength()`.
 	Function of Int is runeToByteOffset(Int is runeIndex){
 		local Int is addr: Mem:objToAddr(obj: :);
-		if({ addr == 0 || runeIndex <= 0 }, { return 0; });
+		if { addr == 0 || runeIndex <= 0 } then { return 0; }
 		local Int is len: Mem:loadI64(ptr: addr, byteOffset: 8);
-		if({ len <= 0 }, { return 0; });
+		if { len <= 0 } then { return 0; }
 		local Int is data: Mem:loadI64(ptr: addr, byteOffset: 0);
 		local Int is bPos: 0;
 		local Int is rem: runeIndex;
-		if({ len > 64 }, {
+		if { len > 64 } then {
 			local Int is ck: :ensureCheckpoints();
-			if({ ck == -1 }, {
+			if { ck == -1 } then {
 				return if({ runeIndex >= len }, { len }, { runeIndex });
-			});
-			if({ ck > 0 }, {
+			}
+			if { ck > 0 } then {
 				local Int is totalRunes: Mem:loadI64(ptr: ck, byteOffset: 0);
-				if({ runeIndex >= totalRunes }, { return len; });
+				if { runeIndex >= totalRunes } then { return len; }
 				local Int is chunk: runeIndex >> 5;
 				rem: runeIndex & 31;
 				bPos: Mem:loadI32(ptr: ck, byteOffset: 16 + (chunk * 4));
-			});
-		});
-		while({ rem > 0 && bPos < len }, {
+			}
+		}
+		while { rem > 0 && bPos < len } {
 			local Int is b0: Mem:loadByte(ptr: data, byteOffset: bPos);
-			if({ b0 < 128 }, {
+			if { b0 < 128 } then {
 				bPos: bPos + 1;
-			}, {
+			} else {
 				local Int is vlen: :validUtf8SeqLen(data: data, idx: bPos, len: len);
 				bPos: bPos + if({ vlen > 0 }, { vlen }, { 1 });
-			});
+			}
 			rem: rem - 1;
-		});
+		}
 		return bPos;
 	}
 
@@ -233,9 +233,9 @@ Class of Str is String{
 	## @param default: Fallback when out of bounds.
 	## @return: Decoded code point, or [default].
 	Function of Int is codePointAtRune(Int is runeIndex, Int is default: -1){
-		if({ runeIndex < 0 }, { return default; });
+		if { runeIndex < 0 } then { return default; }
 		local Int is total: :runeCount();
-		if({ runeIndex >= total }, { return default; });
+		if { runeIndex >= total } then { return default; }
 		local Int is bOff: :runeToByteOffset(runeIndex: runeIndex);
 		return :codePointAt(byteIndex: bOff, default: default);
 	}
@@ -247,9 +247,9 @@ Class of Str is String{
 	## @param default: Fallback when out of bounds.
 	## @return: UTF-8 character string, or [default].
 	Function of String is runeAt(Int is runeIndex, String is default: ''){
-		if({ runeIndex < 0 }, { return default:copy(); });
+		if { runeIndex < 0 } then { return default:copy(); }
 		local Int is total: :runeCount();
-		if({ runeIndex >= total }, { return default:copy(); });
+		if { runeIndex >= total } then { return default:copy(); }
 		local Int is bStart: :runeToByteOffset(runeIndex: runeIndex);
 		local Int is bLen: :codePointByteLen(byteIndex: bStart);
 		return :substring(start: bStart, end: bStart + bLen);
@@ -264,10 +264,10 @@ Class of Str is String{
 	Function of String is sliceRunes(Int is start, Int is end){
 		local Int is s: if({ start < 0 }, { 0 }, { start });
 		local Int is e: end;
-		if({ e <= s }, { return ''; });
+		if { e <= s } then { return ''; }
 		local Int is bStart: :runeToByteOffset(runeIndex: s);
 		local Int is bEnd: :runeToByteOffset(runeIndex: e);
-		if({ bStart >= bEnd }, { return ''; });
+		if { bStart >= bEnd } then { return ''; }
 		return :substring(start: bStart, end: bEnd);
 	}
 
@@ -277,27 +277,27 @@ Class of Str is String{
 	Function of Array of Int is codePoints(){
 		local Array of Int is res: Array();
 		local Int is addr: Mem:objToAddr(obj: :);
-		if({ addr == 0 }, { return res; });
+		if { addr == 0 } then { return res; }
 		local Int is len: Mem:loadI64(ptr: addr, byteOffset: 8);
-		if({ len <= 0 }, { return res; });
+		if { len <= 0 } then { return res; }
 		local Int is data: Mem:loadI64(ptr: addr, byteOffset: 0);
 		local Int is i: 0;
-		while({ i < len }, {
+		while { i < len } {
 			local Int is b0: Mem:loadByte(ptr: data, byteOffset: i);
-			if({ b0 < 128 }, {
+			if { b0 < 128 } then {
 				res:add(item: b0);
 				i: i + 1;
-			}, {
+			} else {
 				local Int is vlen: :validUtf8SeqLen(data: data, idx: i, len: len);
-				if({ vlen == 0 }, {
+				if { vlen == 0 } then {
 					res:add(item: 65533);
 					i: i + 1;
-				}, {
+				} else {
 					res:add(item: :codePointAt(byteIndex: i, default: 65533));
 					i: i + vlen;
-				});
-			});
-		});
+				}
+			}
+		}
 		return res;
 	}
 
@@ -305,70 +305,70 @@ Class of Str is String{
 	## are `< 128`, or maps Unicode case when non-ASCII bytes are present).
 	replace Function of String is toLower(){
 		local Int is addr: Mem:objToAddr(obj: :);
-		if({ addr == 0 }, { return ''; });
+		if { addr == 0 } then { return ''; }
 		local Int is len: Mem:loadI64(ptr: addr, byteOffset: 8);
-		if({ len <= 0 }, { return ''; });
+		if { len <= 0 } then { return ''; }
 		local Int is data: Mem:loadI64(ptr: addr, byteOffset: 0);
 		local Boolean is allAscii: true;
 		local Int is i: 0;
-		while({ allAscii && i < len }, {
-			if({ Mem:loadByte(ptr: data, byteOffset: i) >= 128 }, {
+		while { allAscii && i < len } {
+			if { Mem:loadByte(ptr: data, byteOffset: i) >= 128 } then {
 				allAscii: false;
-			});
+			}
 			i: i + 1;
-		});
-		if({ allAscii }, {
+		}
+		if { allAscii } then {
 			local Int is tmp: Mem:alloc(bytes: len + 1);
 			i: 0;
-			while({ i < len }, {
+			while { i < len } {
 				local Int is b: Mem:loadByte(ptr: data, byteOffset: i);
-				if({ b >= 65 && b <= 90 }, {
+				if { b >= 65 && b <= 90 } then {
 					Mem:storeByte(ptr: tmp, byteOffset: i, val: b + 32);
-				}, {
+				} else {
 					Mem:storeByte(ptr: tmp, byteOffset: i, val: b);
-				});
+				}
 				i: i + 1;
-			});
+			}
 			Mem:storeByte(ptr: tmp, byteOffset: len, val: 0);
 			local String is res: Mem:strFromBytes(srcAddr: tmp, len: len);
 			Mem:free(ptr: tmp);
 			return res;
-		});
+		}
 		local String is out: '';
 		i: 0;
-		while({ i < len }, {
+		while { i < len } {
 			local Int is b0: Mem:loadByte(ptr: data, byteOffset: i);
-			if({ b0 < 128 }, {
-				if({ b0 >= 65 && b0 <= 90 }, {
+			if { b0 < 128 } then {
+				if { b0 >= 65 && b0 <= 90 } then {
 					out: out . :fromCharCode(code: b0 + 32);
-				}, {
+				} else {
 					out: out . :fromCharCode(code: b0);
-				});
+				}
 				i: i + 1;
-			}, {
+			} else {
 				local Int is vlen: :validUtf8SeqLen(data: data, idx: i, len: len);
-				if({ vlen == 0 }, {
+				if { vlen == 0 } then {
 					out: out . String:fromCodePoint(code: 65533);
 					i: i + 1;
-				}, {
+				} else {
 					local Int is cp: :codePointAt(byteIndex: i, default: 65533);
 					local Int is mapped: cp;
 					if({ (cp >= 192 && cp <= 214) || (cp >= 216 && cp <= 222) || (cp >= 913 && cp <= 937 && cp != 930) || (cp >= 1040 && cp <= 1071) ||
 						(cp >= 65313 && cp <= 65338) }, {
 						mapped: cp + 32;
 					}, {
-						if({ cp >= 256 && cp <= 310 && (cp & 1) == 0 }, {
+						if { cp >= 256 && cp <= 310 && (cp & 1) == 0 } then {
 							mapped: cp + 1;
-						});
-						if({ cp >= 1024 && cp <= 1039 }, {
+						}
+						if { cp >= 1024 && cp <= 1039 } then {
 							mapped: cp + 80;
-						});
+						}
 					});
 					out: out . String:fromCodePoint(code: mapped);
 					i: i + vlen;
-				});
-			});
-		});
+				}
+			}
+		}
 		return out;
 	}
 
@@ -376,73 +376,73 @@ Class of Str is String{
 	## are `< 128`, or maps Unicode case when non-ASCII bytes are present).
 	replace Function of String is toUpper(){
 		local Int is addr: Mem:objToAddr(obj: :);
-		if({ addr == 0 }, { return ''; });
+		if { addr == 0 } then { return ''; }
 		local Int is len: Mem:loadI64(ptr: addr, byteOffset: 8);
-		if({ len <= 0 }, { return ''; });
+		if { len <= 0 } then { return ''; }
 		local Int is data: Mem:loadI64(ptr: addr, byteOffset: 0);
 		local Boolean is allAscii: true;
 		local Int is i: 0;
-		while({ allAscii && i < len }, {
-			if({ Mem:loadByte(ptr: data, byteOffset: i) >= 128 }, {
+		while { allAscii && i < len } {
+			if { Mem:loadByte(ptr: data, byteOffset: i) >= 128 } then {
 				allAscii: false;
-			});
+			}
 			i: i + 1;
-		});
-		if({ allAscii }, {
+		}
+		if { allAscii } then {
 			local Int is tmp: Mem:alloc(bytes: len + 1);
 			i: 0;
-			while({ i < len }, {
+			while { i < len } {
 				local Int is b: Mem:loadByte(ptr: data, byteOffset: i);
-				if({ b >= 97 && b <= 122 }, {
+				if { b >= 97 && b <= 122 } then {
 					Mem:storeByte(ptr: tmp, byteOffset: i, val: b - 32);
-				}, {
+				} else {
 					Mem:storeByte(ptr: tmp, byteOffset: i, val: b);
-				});
+				}
 				i: i + 1;
-			});
+			}
 			Mem:storeByte(ptr: tmp, byteOffset: len, val: 0);
 			local String is res: Mem:strFromBytes(srcAddr: tmp, len: len);
 			Mem:free(ptr: tmp);
 			return res;
-		});
+		}
 		local String is out: '';
 		i: 0;
-		while({ i < len }, {
+		while { i < len } {
 			local Int is b0: Mem:loadByte(ptr: data, byteOffset: i);
-			if({ b0 < 128 }, {
-				if({ b0 >= 97 && b0 <= 122 }, {
+			if { b0 < 128 } then {
+				if { b0 >= 97 && b0 <= 122 } then {
 					out: out . :fromCharCode(code: b0 - 32);
-				}, {
+				} else {
 					out: out . :fromCharCode(code: b0);
-				});
+				}
 				i: i + 1;
-			}, {
+			} else {
 				local Int is vlen: :validUtf8SeqLen(data: data, idx: i, len: len);
-				if({ vlen == 0 }, {
+				if { vlen == 0 } then {
 					out: out . String:fromCodePoint(code: 65533);
 					i: i + 1;
-				}, {
+				} else {
 					local Int is cp: :codePointAt(byteIndex: i, default: 65533);
 					local Int is mapped: cp;
 					if({ (cp >= 224 && cp <= 246) || (cp >= 248 && cp <= 254) || (cp >= 945 && cp <= 969 && cp != 962) || (cp >= 1072 && cp <= 1103) ||
 						(cp >= 65345 && cp <= 65370) }, {
 						mapped: cp - 32;
 					}, {
-						if({ cp == 962 }, {
+						if { cp == 962 } then {
 							mapped: 931;
-						});
-						if({ cp >= 257 && cp <= 311 && (cp & 1) == 1 }, {
+						}
+						if { cp >= 257 && cp <= 311 && (cp & 1) == 1 } then {
 							mapped: cp - 1;
-						});
-						if({ cp >= 1104 && cp <= 1119 }, {
+						}
+						if { cp >= 1104 && cp <= 1119 } then {
 							mapped: cp - 80;
-						});
+						}
 					});
 					out: out . String:fromCodePoint(code: mapped);
 					i: i + vlen;
-				});
-			});
-		});
+				}
+			}
+		}
 		return out;
 	}
 
@@ -456,21 +456,21 @@ Class of Str is String{
 		local Int is aLen: if({ aAddr == 0 }, { 0 }, { Mem:loadI64(ptr: aAddr, byteOffset: 8) });
 		local Int is bLen: if({ bAddr == 0 }, { 0 }, { Mem:loadI64(ptr: bAddr, byteOffset: 8) });
 		local Int is total: aLen + bLen;
-		if({ total == 0 }, { return ''; });
-		if({ aLen == 0 }, { return other:copy(); });
-		if({ bLen == 0 }, { return :copy(); });
+		if { total == 0 } then { return ''; }
+		if { aLen == 0 } then { return other:copy(); }
+		if { bLen == 0 } then { return :copy(); }
 		local Int is aData: Mem:loadI64(ptr: aAddr, byteOffset: 0);
 		local Int is bData: Mem:loadI64(ptr: bAddr, byteOffset: 0);
-		if({ total <= 256 }, {
+		if { total <= 256 } then {
 			local Int is scratch: Mem:tlsGetI64(slot: 2);
-			if({ scratch == 0 }, {
+			if { scratch == 0 } then {
 				scratch: Mem:alloc(bytes: 256);
 				Mem:tlsSetI64(slot: 2, val: scratch);
-			});
+			}
 			Mem:copy(dst: scratch, src: aData, bytes: aLen);
 			Mem:copy(dst: scratch + aLen, src: bData, bytes: bLen);
 			return Mem:strFromBytes(srcAddr: scratch, len: total);
-		});
+		}
 		local String is out: Mem:strFromBytes(srcAddr: aData, len: aLen);
 		Buf:bufAppendBuf(dst: out, src: other);
 		return out;
@@ -478,24 +478,24 @@ Class of Str is String{
 
 	local Function of Array of Int is sRunesFor(Str is s, Boolean is caseSensitive){
 		local String is str: s:copy();
-		if({ !caseSensitive }, {
+		if { !caseSensitive } then {
 			str: str:toLower();
-		});
+		}
 		return str:codePoints();
 	}
 
 	local Function of Boolean is sMatchRunesAt(Array of Int is hay, Int is pos, Array of Int is nd){
 		local Int is nlen: nd:length();
-		if({ pos + nlen > hay:length() }, {
+		if { pos + nlen > hay:length() } then {
 			return false;
-		});
+		}
 		local Int is j: 0;
-		while({ j < nlen }, {
-			if({ hay:get(index: pos + j) != nd:get(index: j) }, {
+		while { j < nlen } {
+			if { hay:get(index: pos + j) != nd:get(index: j) } then {
 				return false;
-			});
+			}
 			j: j + 1;
-		});
+		}
 		return true;
 	}
 
@@ -503,31 +503,31 @@ Class of Str is String{
 		local Int is hlen: hay:length();
 		local Int is nlen: nd:length();
 		local Int is start: fromRune;
-		if({ start < 0 }, { start: 0; });
-		if({ nlen == 0 }, {
-			if({ start <= hlen }, { return start; });
+		if { start < 0 } then { start: 0; }
+		if { nlen == 0 } then {
+			if { start <= hlen } then { return start; }
 			return defaultVal;
-		});
+		}
 		local Int is i: start;
-		while({ i + nlen <= hlen }, {
-			if({ :sMatchRunesAt(hay: hay, pos: i, nd: nd) }, {
+		while { i + nlen <= hlen } {
+			if { :sMatchRunesAt(hay: hay, pos: i, nd: nd) } then {
 				return i;
-			});
+			}
 			i: i + 1;
-		});
+		}
 		return defaultVal;
 	}
 
 	## True when this Unicode string equals [other] (optionally case-insensitive via Unicode `toLower`).
 	Function of Boolean is sEquals(Str is other, Boolean is caseSensitive: true){
-		if({ caseSensitive }, {
+		if { caseSensitive } then {
 			return : == other;
-		});
+		}
 		local Array of Int is a: :sRunesFor(s: :, caseSensitive: false);
 		local Array of Int is b: :sRunesFor(s: other, caseSensitive: false);
-		if({ a:length() != b:length() }, {
+		if { a:length() != b:length() } then {
 			return false;
-		});
+		}
 		return :sMatchRunesAt(hay: a, pos: 0, nd: b);
 	}
 
@@ -544,9 +544,9 @@ Class of Str is String{
 		local Array of Int is nd: :sRunesFor(s: suffix, caseSensitive: caseSensitive);
 		local Int is hlen: hay:length();
 		local Int is nlen: nd:length();
-		if({ nlen > hlen }, {
+		if { nlen > hlen } then {
 			return false;
-		});
+		}
 		return :sMatchRunesAt(hay: hay, pos: hlen - nlen, nd: nd);
 	}
 
@@ -568,16 +568,16 @@ Class of Str is String{
 		local Array of Int is hay: :sRunesFor(s: :, caseSensitive: caseSensitive);
 		local Array of Int is nd: :sRunesFor(s: needle, caseSensitive: caseSensitive);
 		local Int is nlen: nd:length();
-		if({ nlen == 0 }, {
+		if { nlen == 0 } then {
 			return out;
-		});
+		}
 		local Int is pos: 0;
 		local Int is idx: :sFindInRunes(hay: hay, nd: nd, fromRune: pos, defaultVal: -1);
-		while({ idx >= 0 }, {
+		while { idx >= 0 } {
 			out:add(item: :sliceRunes(start: idx, end: idx + nlen));
 			pos: idx + nlen;
 			idx: :sFindInRunes(hay: hay, nd: nd, fromRune: pos, defaultVal: -1);
-		});
+		}
 		return out;
 	}
 
@@ -586,17 +586,17 @@ Class of Str is String{
 		local Array of Int is hay: :sRunesFor(s: :, caseSensitive: caseSensitive);
 		local Array of Int is nd: :sRunesFor(s: needle, caseSensitive: caseSensitive);
 		local Int is nlen: nd:length();
-		if({ nlen == 0 }, {
+		if { nlen == 0 } then {
 			return 0;
-		});
+		}
 		local Int is total: 0;
 		local Int is pos: 0;
 		local Int is idx: :sFindInRunes(hay: hay, nd: nd, fromRune: pos, defaultVal: -1);
-		while({ idx >= 0 }, {
+		while { idx >= 0 } {
 			total: total + 1;
 			pos: idx + nlen;
 			idx: :sFindInRunes(hay: hay, nd: nd, fromRune: pos, defaultVal: -1);
-		});
+		}
 		return total;
 	}
 
@@ -605,38 +605,38 @@ Class of Str is String{
 		local Array of String is res: Array();
 		local Array of Int is hay: :sRunesFor(s: :, caseSensitive: caseSensitive);
 		local Int is hlen: hay:length();
-		if({ hlen == 0 }, {
+		if { hlen == 0 } then {
 			return res;
-		});
-		if({ limit == 1 }, {
+		}
+		if { limit == 1 } then {
 			res:add(item: :copy());
 			return res;
-		});
+		}
 		local Array of Int is nd: :sRunesFor(s: delimiter, caseSensitive: caseSensitive);
 		local Int is dlen: nd:length();
-		if({ dlen == 0 }, {
+		if { dlen == 0 } then {
 			local Int is i: 0;
-			while({ i < hlen }, {
-				if({ limit > 0 && res:length() + 1 >= limit }, {
+			while { i < hlen } {
+				if { limit > 0 && res:length() + 1 >= limit } then {
 					res:add(item: :sliceRunes(start: i, end: hlen));
 					return res;
-				});
+				}
 				res:add(item: :runeAt(runeIndex: i, default: ''));
 				i: i + 1;
-			});
+			}
 			return res;
-		});
+		}
 		local Int is pos: 0;
 		local Int is idx: :sFindInRunes(hay: hay, nd: nd, fromRune: 0, defaultVal: -1);
-		while({ idx >= 0 }, {
-			if({ limit > 0 && res:length() + 1 >= limit }, {
+		while { idx >= 0 } {
+			if { limit > 0 && res:length() + 1 >= limit } then {
 				res:add(item: :sliceRunes(start: pos, end: hlen));
 				return res;
-			});
+			}
 			res:add(item: :sliceRunes(start: pos, end: idx));
 			pos: idx + dlen;
 			idx: :sFindInRunes(hay: hay, nd: nd, fromRune: pos, defaultVal: -1);
-		});
+		}
 		res:add(item: :sliceRunes(start: pos, end: hlen));
 		return res;
 	}
@@ -646,13 +646,13 @@ Class of Str is String{
 		local Array of Int is hay: :sRunesFor(s: :, caseSensitive: caseSensitive);
 		local Array of Int is nd: :sRunesFor(s: search, caseSensitive: caseSensitive);
 		local Int is nlen: nd:length();
-		if({ nlen == 0 }, {
+		if { nlen == 0 } then {
 			return :copy();
-		});
+		}
 		local Int is idx: :sFindInRunes(hay: hay, nd: nd, fromRune: 0, defaultVal: -1);
-		if({ idx < 0 }, {
+		if { idx < 0 } then {
 			return :copy();
-		});
+		}
 		return :sliceRunes(start: 0, end: idx) . replacement . :sliceRunes(start: idx + nlen, end: hay:length());
 	}
 
@@ -661,13 +661,13 @@ Class of Str is String{
 		local Array of Int is hay: :sRunesFor(s: :, caseSensitive: caseSensitive);
 		local Array of Int is nd: :sRunesFor(s: search, caseSensitive: caseSensitive);
 		local Int is nlen: nd:length();
-		if({ nlen == 0 }, {
+		if { nlen == 0 } then {
 			return :copy();
-		});
+		}
 		local Int is idx: :sFindInRunes(hay: hay, nd: nd, fromRune: 0, defaultVal: -1);
-		if({ idx < 0 }, {
+		if { idx < 0 } then {
 			return :copy();
-		});
+		}
 		local String is m: :sliceRunes(start: idx, end: idx + nlen);
 		local Str is rep: replacer(m, idx, idx + nlen);
 		return :sliceRunes(start: 0, end: idx) . rep . :sliceRunes(start: idx + nlen, end: hay:length());
@@ -678,18 +678,18 @@ Class of Str is String{
 		local Array of Int is hay: :sRunesFor(s: :, caseSensitive: caseSensitive);
 		local Array of Int is nd: :sRunesFor(s: search, caseSensitive: caseSensitive);
 		local Int is nlen: nd:length();
-		if({ nlen == 0 }, {
+		if { nlen == 0 } then {
 			return :copy();
-		});
+		}
 		local Int is hlen: hay:length();
 		local String is out: '';
 		local Int is pos: 0;
 		local Int is idx: :sFindInRunes(hay: hay, nd: nd, fromRune: pos, defaultVal: -1);
-		while({ idx >= 0 }, {
+		while { idx >= 0 } {
 			out: out . :sliceRunes(start: pos, end: idx) . replacement;
 			pos: idx + nlen;
 			idx: :sFindInRunes(hay: hay, nd: nd, fromRune: pos, defaultVal: -1);
-		});
+		}
 		out: out . :sliceRunes(start: pos, end: hlen);
 		return out;
 	}
@@ -699,38 +699,38 @@ Class of Str is String{
 		local Array of Int is hay: :sRunesFor(s: :, caseSensitive: caseSensitive);
 		local Array of Int is nd: :sRunesFor(s: search, caseSensitive: caseSensitive);
 		local Int is nlen: nd:length();
-		if({ nlen == 0 }, {
+		if { nlen == 0 } then {
 			return :copy();
-		});
+		}
 		local Int is hlen: hay:length();
 		local String is out: '';
 		local Int is pos: 0;
 		local Int is idx: :sFindInRunes(hay: hay, nd: nd, fromRune: pos, defaultVal: -1);
-		while({ idx >= 0 }, {
+		while { idx >= 0 } {
 			local String is m: :sliceRunes(start: idx, end: idx + nlen);
 			local Str is rep: replacer(m, idx, idx + nlen);
 			out: out . :sliceRunes(start: pos, end: idx) . rep;
 			pos: idx + nlen;
 			idx: :sFindInRunes(hay: hay, nd: nd, fromRune: pos, defaultVal: -1);
-		});
+		}
 		out: out . :sliceRunes(start: pos, end: hlen);
 		return out;
 	}
 
 	local Function of String is sPadBuild(Int is needed, String is fill){
 		local Int is flen: fill:runeCount();
-		if({ needed <= 0 || flen == 0 }, {
+		if { needed <= 0 || flen == 0 } then {
 			return '';
-		});
+		}
 		local String is out: '';
 		local Int is remaining: needed;
-		while({ remaining >= flen }, {
+		while { remaining >= flen } {
 			out: out . fill;
 			remaining: remaining - flen;
-		});
-		if({ remaining > 0 }, {
+		}
+		if { remaining > 0 } then {
 			out: out . fill:sliceRunes(start: 0, end: remaining);
-		});
+		}
 		return out;
 	}
 
@@ -738,9 +738,9 @@ Class of Str is String{
 	Function of String is sPadStart(Int is width, Str is fill: ' '){
 		local String is fillStr: fill:copy();
 		local Int is needed: width - :runeCount();
-		if({ needed <= 0 || fillStr:runeCount() == 0 }, {
+		if { needed <= 0 || fillStr:runeCount() == 0 } then {
 			return :copy();
-		});
+		}
 		return :sPadBuild(needed: needed, fill: fillStr) . :;
 	}
 
@@ -748,9 +748,9 @@ Class of Str is String{
 	Function of String is sPadEnd(Int is width, Str is fill: ' '){
 		local String is fillStr: fill:copy();
 		local Int is needed: width - :runeCount();
-		if({ needed <= 0 || fillStr:runeCount() == 0 }, {
+		if { needed <= 0 || fillStr:runeCount() == 0 } then {
 			return :copy();
-		});
+		}
 		return : . :sPadBuild(needed: needed, fill: fillStr);
 	}
 }

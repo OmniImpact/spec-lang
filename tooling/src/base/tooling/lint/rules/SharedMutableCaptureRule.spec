@@ -30,7 +30,7 @@ Class of LintRule is SharedMutableCaptureRule{
 
 	local Function is checkTaskStmts([Statement] is stmts, Map of String is outerLocals, Map of String is taskLocals, [LintIssue] is issues){
 		local Int is si: 0;
-		while({ si < stmts:length() }, {
+		while { si < stmts:length() } {
 			local Statement is st: stmts:get(index: si);
 			match(on: st, when: [
 				Statement:VarDecl: local Function([String] is _m, Type is _t, String is vn, Expression is _ie, Boolean is _hi){
@@ -38,37 +38,37 @@ Class of LintRule is SharedMutableCaptureRule{
 				},
 				Statement:Assign: local Function(Expression is lhs, Expression is _rhs){
 					local String is ln: identName(expr: lhs);
-					if({ ln != '' && outerLocals:has(key: ln) && !taskLocals:has(key: ln) }, {
+					if { ln != '' && outerLocals:has(key: ln) && !taskLocals:has(key: ln) } then {
 						issues:push(item: LintIssue(
 							line: st:line,
 							isWarning: isWarning(),
 							message: "Task closure mutates outer local variable '{{ln}}'; use Atomic/Shared/Channel instead of unsynchronized capture."
 						));
-					});
+					}
 				},
 				Statement:Expr: local Function(Expression is e){
 					checkTaskExpr(expr: e, outerLocals: outerLocals, taskLocals: taskLocals, issues: issues);
 				}
 			], default: {});
 			si++;
-		});
+		}
 	}
 
 	local Function is checkTaskExpr(Expression is expr, Map of String is outerLocals, Map of String is taskLocals, [LintIssue] is issues){
 		match(on: expr, when: [
 			Expression:Call: local Function(CallData is cd){
 				local Int is ai: 0;
-				while({ ai < cd:args:length() }, {
+				while { ai < cd:args:length() } {
 					checkTaskExpr(expr: cd:args:get(index: ai):value, outerLocals: outerLocals, taskLocals: taskLocals, issues: issues);
 					ai++;
-				});
+				}
 			},
 			Expression:AnonFn: local Function(Type is _rt, [Parameter] is ps, [Statement] is body){
 				local Int is pi: 0;
-				while({ pi < ps:length() }, {
+				while { pi < ps:length() } {
 					taskLocals:set(key: ps:get(index: pi):name, value: '1');
 					pi++;
-				});
+				}
 				checkTaskStmts(stmts: body, outerLocals: outerLocals, taskLocals: taskLocals, issues: issues);
 			}
 		], default: {});
@@ -77,35 +77,35 @@ Class of LintRule is SharedMutableCaptureRule{
 	local Function is scanExprForSpawn(Expression is expr, Map of String is outerLocals, [LintIssue] is issues){
 		match(on: expr, when: [
 			Expression:Call: local Function(CallData is cd){
-				if({ !cd:isBareCall && (cd:name == 'spawn' || cd:name == 'run') }, {
+				if { !cd:isBareCall && (cd:name == 'spawn' || cd:name == 'run') } then {
 					local Int is ai: 0;
-					while({ ai < cd:args:length() }, {
+					while { ai < cd:args:length() } {
 						match(on: cd:args:get(index: ai):value, when: [
 							Expression:AnonFn: local Function(Type is _rt, [Parameter] is ps, [Statement] is body){
 								local Map of String is taskLocals: Map();
 								local Int is pi: 0;
-								while({ pi < ps:length() }, {
+								while { pi < ps:length() } {
 									taskLocals:set(key: ps:get(index: pi):name, value: '1');
 									pi++;
-								});
+								}
 								checkTaskStmts(stmts: body, outerLocals: outerLocals, taskLocals: taskLocals, issues: issues);
 							}
 						], default: {});
 						ai++;
-					});
-				});
+					}
+				}
 				local Int is ai2: 0;
-				while({ ai2 < cd:args:length() }, {
+				while { ai2 < cd:args:length() } {
 					scanExprForSpawn(expr: cd:args:get(index: ai2):value, outerLocals: outerLocals, issues: issues);
 					ai2++;
-				});
+				}
 			},
 			Expression:AnonFn: local Function(Type is _rt, [Parameter] is _ps, [Statement] is body){
 				local Int is si: 0;
-				while({ si < body:length() }, {
+				while { si < body:length() } {
 					scanStmtForSpawn(stmt: body:get(index: si), outerLocals: outerLocals, issues: issues);
 					si++;
-				});
+				}
 			}
 		], default: {});
 	}
@@ -114,7 +114,7 @@ Class of LintRule is SharedMutableCaptureRule{
 		match(on: stmt, when: [
 			Statement:VarDecl: local Function([String] is _m, Type is _t, String is vn, Expression is ie, Boolean is hi){
 				outerLocals:set(key: vn, value: '1');
-				if({ hi }, { scanExprForSpawn(expr: ie, outerLocals: outerLocals, issues: issues); });
+				if { hi } then { scanExprForSpawn(expr: ie, outerLocals: outerLocals, issues: issues); }
 			},
 			Statement:Expr: local Function(Expression is e){ scanExprForSpawn(expr: e, outerLocals: outerLocals, issues: issues); },
 			Statement:Assign: local Function(Expression is _t, Expression is v){ scanExprForSpawn(expr: v, outerLocals: outerLocals, issues: issues); }
@@ -123,25 +123,25 @@ Class of LintRule is SharedMutableCaptureRule{
 
 	replace Function is checkClass(ClassInfo is classDef, [LintIssue] is issues){
 		local Int is mi: 0;
-		while({ mi < classDef:members:length() }, {
+		while { mi < classDef:members:length() } {
 			local Member is m: classDef:members:get(index: mi);
-			if({ m:kind == MemberKind:METHOD }, {
+			if { m:kind == MemberKind:METHOD } then {
 				local Map of String is outerLocals: Map();
 				local Int is pi: 0;
-				while({ pi < m:params:length() }, {
+				while { pi < m:params:length() } {
 					outerLocals:set(key: m:params:get(index: pi):name, value: '1');
 					pi++;
-				});
+				}
 				local Int is si: 0;
-				while({ si < m:body:length() }, {
+				while { si < m:body:length() } {
 					scanStmtForSpawn(stmt: m:body:get(index: si), outerLocals: outerLocals, issues: issues);
 					si++;
-				});
-			});
-			if({ m:kind == MemberKind:CLASS }, {
+				}
+			}
+			if { m:kind == MemberKind:CLASS } then {
 				checkClass(classDef: m:nestedClass, issues: issues);
-			});
+			}
 			mi++;
-		});
+		}
 	}
 }

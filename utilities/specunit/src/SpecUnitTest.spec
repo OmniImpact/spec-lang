@@ -114,9 +114,9 @@ Class is SpecUnitTest{
 	Function of Int is methodCount(){
 		local Int is n: 0;
 		Introspection:functions(className: :name()):each(action: local Function(Array of String is path){
-			if(check: { path:get(index: 1):startsWith(prefix: 'test') }, then: {
+			if { path:get(index: 1):startsWith(prefix: 'test') } then {
 				n: n + 1;
-			});
+			}
 		});
 		return n;
 	}

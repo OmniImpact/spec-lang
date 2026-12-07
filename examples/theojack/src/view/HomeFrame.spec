@@ -72,18 +72,18 @@ Class of Frame is HomeFrame{
 		addOverlay(overlay: aboutOv);
 
 		vm:aboutOpen:collect(onEmit: {
-			if({ aboutOverlays:length() == 0 }, { return; });
+			if { aboutOverlays:length() == 0 } then { return; }
 			local Overlay is ov: aboutOverlays:get(index: 0);
-			if({ vm:aboutOpen:current() }, {
-				if({ !ov:open }, {
+			if { vm:aboutOpen:current() } then {
+				if { !ov:open } then {
 					local Widget is anchor: if({ aboutButtons:length() > 0 }, { aboutButtons:get(index: 0) }, { Widget() });
 					showOverlay(overlay: ov, anchor: anchor);
-				});
-			}, {
-				if({ ov:open }, {
+				}
+			} else {
+				if { ov:open } then {
 					closeOverlay(overlay: ov);
-				});
-			});
+				}
+			}
 		});
 	}
 
@@ -92,10 +92,10 @@ Class of Frame is HomeFrame{
 	replace Function of Boolean is onTick(){ vm:onTick() }
 
 	replace Function of Boolean is onKey(KeyEvent is event){
-		if({ event:isEsc() || (event:isChar() && event:key:toLower() == 'q') }, {
+		if { event:isEsc() || (event:isChar() && event:key:toLower() == 'q') } then {
 			vm:quit();
 			return true;
-		});
+		}
 		return false;
 	}
 

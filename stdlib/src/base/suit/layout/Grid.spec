@@ -21,71 +21,71 @@ Class of Node is Grid{
 		:rowGapPt: rowGapPt;
 		:fitColumns: fitColumns;
 		local Int is i: 0;
-		while({ i < children:length() }, {
+		while { i < children:length() } {
 			addChild(child: children:get(index: i));
 			i: i + 1;
-		});
+		}
 	}
 
 	## Replaces all child nodes with [children] and marks layout dirty.
 	Function is setChildren(Array of Node is children){
 		clearChildren();
 		local Int is i: 0;
-		while({ i < children:length() }, {
+		while { i < children:length() } {
 			addChild(child: children:get(index: i));
 			i: i + 1;
-		});
+		}
 		markLayoutDirty();
 	}
 
 	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Int is count: children:length();
-		if({ count == 0 }, { return Size(width: c:clampW(w: 0), height: c:clampH(h: 0)); });
+		if { count == 0 } then { return Size(width: c:clampW(w: 0), height: c:clampH(h: 0)); }
 		local Int is cols: if({ columns < 1 }, { 1 }, { columns });
 		local Int is cg: px(pt: colGapPt);
 		local Int is rg: px(pt: rowGapPt);
-		if({ fitColumns }, {
+		if { fitColumns } then {
 			local Array of Int is colWidths: Array();
 			local Int is ci: 0;
-			while({ ci < cols }, {
+			while { ci < cols } {
 				colWidths:add(item: 0);
 				ci: ci + 1;
-			});
+			}
 			local Constraints is freeC: Constraints(minW: 0, maxW: c:maxW, minH: 0, maxH: c:maxH);
 			local Int is rows: (count + cols - 1) / cols;
 			local Int is totalH: 0;
 			local Int is r: 0;
-			while({ r < rows }, {
+			while { r < rows } {
 				local Int is rowH: 0;
 				local Int is col: 0;
-				while({ col < cols }, {
+				while { col < cols } {
 					local Int is idx: r * cols + col;
-					if({ idx < count }, {
+					if { idx < count } then {
 						local Size is sz: children:get(index: idx):measure(c: freeC);
-						if({ sz:height > rowH }, { rowH: sz:height; });
-						if({ sz:width > colWidths:get(index: col) }, { colWidths:set(index: col, item: sz:width); });
-					});
+						if { sz:height > rowH } then { rowH: sz:height; }
+						if { sz:width > colWidths:get(index: col) } then { colWidths:set(index: col, item: sz:width); }
+					}
 					col: col + 1;
-				});
+				}
 				totalH: totalH + rowH;
-				if({ r > 0 }, { totalH: totalH + rg; });
+				if { r > 0 } then { totalH: totalH + rg; }
 				r: r + 1;
-			});
+			}
 			local Int is totalW: cg * (cols - 1);
 			ci: 0;
-			while({ ci < cols }, {
+			while { ci < cols } {
 				totalW: totalW + colWidths:get(index: ci);
 				ci: ci + 1;
-			});
+			}
 			return Size(width: c:clampW(w: totalW), height: c:clampH(h: totalH));
-		});
+		}
 		local Int is cellW: 0;
-		if({ c:isBoundedW() }, {
+		if { c:isBoundedW() } then {
 			local Int is remW: c:maxW - cg * (cols - 1);
-			if({ remW < 0 }, { remW: 0; });
+			if { remW < 0 } then { remW: 0; }
 			cellW: remW / cols;
-		});
+		}
 		local Constraints is cellC: if({ cellW > 0 }, {
 			Constraints(minW: cellW, maxW: cellW, minH: 0, maxH: c:maxH)
 		}, {
@@ -96,22 +96,22 @@ Class of Node is Grid{
 		local Int is totalH: 0;
 		local Int is maxColW: cellW;
 		local Int is r: 0;
-		while({ r < rows }, {
+		while { r < rows } {
 			local Int is rowH: 0;
 			local Int is col: 0;
-			while({ col < cols }, {
+			while { col < cols } {
 				local Int is idx: r * cols + col;
-				if({ idx < count }, {
+				if { idx < count } then {
 					local Size is sz: children:get(index: idx):measure(c: cellC);
-					if({ sz:height > rowH }, { rowH: sz:height; });
-					if({ sz:width > maxColW }, { maxColW: sz:width; });
-				});
+					if { sz:height > rowH } then { rowH: sz:height; }
+					if { sz:width > maxColW } then { maxColW: sz:width; }
+				}
 				col: col + 1;
-			});
+			}
 			totalH: totalH + rowH;
-			if({ r > 0 }, { totalH: totalH + rg; });
+			if { r > 0 } then { totalH: totalH + rg; }
 			r: r + 1;
-		});
+		}
 		local Int is totalW: maxColW * cols + cg * (cols - 1);
 		return Size(width: c:clampW(w: totalW), height: c:clampH(h: totalH));
 	}
@@ -119,96 +119,96 @@ Class of Node is Grid{
 	## Arranges this node and its children inside [bounds].
 	replace Function is onArrange(Rect is bounds){
 		local Int is count: children:length();
-		if({ count == 0 }, { return; });
+		if { count == 0 } then { return; }
 		local Int is cols: if({ columns < 1 }, { 1 }, { columns });
 		local Int is cg: px(pt: colGapPt);
 		local Int is rg: px(pt: rowGapPt);
-		if({ fitColumns }, {
+		if { fitColumns } then {
 			local Array of Int is colWidths: Array();
 			local Int is ci: 0;
-			while({ ci < cols }, {
+			while { ci < cols } {
 				colWidths:add(item: 0);
 				ci: ci + 1;
-			});
+			}
 			local Constraints is freeC: Constraints(minW: 0, maxW: bounds:width, minH: 0, maxH: bounds:height);
 			local Int is rows: (count + cols - 1) / cols;
 			local Int is r: 0;
-			while({ r < rows }, {
+			while { r < rows } {
 				local Int is col: 0;
-				while({ col < cols }, {
+				while { col < cols } {
 					local Int is idx: r * cols + col;
-					if({ idx < count }, {
+					if { idx < count } then {
 						local Size is sz: children:get(index: idx):measure(c: freeC);
-						if({ sz:width > colWidths:get(index: col) }, { colWidths:set(index: col, item: sz:width); });
-					});
+						if { sz:width > colWidths:get(index: col) } then { colWidths:set(index: col, item: sz:width); }
+					}
 					col: col + 1;
-				});
+				}
 				r: r + 1;
-			});
+			}
 			local Array of Int is colX: Array();
 			local Int is curX: 0;
 			ci: 0;
-			while({ ci < cols }, {
+			while { ci < cols } {
 				colX:add(item: curX);
 				curX: curX + colWidths:get(index: ci) + cg;
 				ci: ci + 1;
-			});
+			}
 			local Int is yOff: 0;
 			r: 0;
-			while({ r < rows }, {
+			while { r < rows } {
 				local Int is rowH: 0;
 				local Int is col: 0;
-				while({ col < cols }, {
+				while { col < cols } {
 					local Int is idx: r * cols + col;
-					if({ idx < count }, {
+					if { idx < count } then {
 						local Size is sz: children:get(index: idx):measure(c: freeC);
-						if({ sz:height > rowH }, { rowH: sz:height; });
-					});
+						if { sz:height > rowH } then { rowH: sz:height; }
+					}
 					col: col + 1;
-				});
+				}
 				col: 0;
-				while({ col < cols }, {
+				while { col < cols } {
 					local Int is idx: r * cols + col;
-					if({ idx < count }, {
+					if { idx < count } then {
 						local Node is ch: children:get(index: idx);
 						local Size is sz: ch:measure(c: freeC);
 						local Int is cy: bounds:y + yOff + (rowH - sz:height) / 2;
 						ch:arrange(bounds: Rect(x: bounds:x + colX:get(index: col), y: cy, width: sz:width, height: sz:height));
-					});
+					}
 					col: col + 1;
-				});
+				}
 				yOff: yOff + rowH + rg;
 				r: r + 1;
-			});
+			}
 			return;
-		});
+		}
 		local Int is availW: bounds:width - cg * (cols - 1);
-		if({ availW < 0 }, { availW: 0; });
+		if { availW < 0 } then { availW: 0; }
 		local Int is cellW: availW / cols;
 		local Int is rows: (count + cols - 1) / cols;
 		local Int is yOff: 0;
 		local Int is r: 0;
-		while({ r < rows }, {
+		while { r < rows } {
 			local Int is rowH: 0;
 			local Int is col: 0;
-			while({ col < cols }, {
+			while { col < cols } {
 				local Int is idx: r * cols + col;
-				if({ idx < count }, {
+				if { idx < count } then {
 					local Size is sz: children:get(index: idx):measure(c: Constraints(minW: cellW, maxW: cellW, minH: 0, maxH: bounds:height));
-					if({ sz:height > rowH }, { rowH: sz:height; });
-				});
+					if { sz:height > rowH } then { rowH: sz:height; }
+				}
 				col: col + 1;
-			});
+			}
 			col: 0;
-			while({ col < cols }, {
+			while { col < cols } {
 				local Int is idx: r * cols + col;
-				if({ idx < count }, {
+				if { idx < count } then {
 					children:get(index: idx):arrange(bounds: Rect(x: bounds:x + col * (cellW + cg), y: bounds:y + yOff, width: cellW, height: rowH));
-				});
+				}
 				col: col + 1;
-			});
+			}
 			yOff: yOff + rowH + rg;
 			r: r + 1;
-		});
+		}
 	}
 }

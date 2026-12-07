@@ -66,9 +66,9 @@ Class is SourceLocation{
 	## @return: "file:line:col", or "line:col" when no file is recorded.
 	replace Function of String is toString(){
 		local String is f: file;
-		if({ f:length() > 0 }, {
+		if { f:length() > 0 } then {
 			return "{{f}}:{{line}}:{{col}}";
-		});
+		}
 		return "{{line}}:{{col}}";
 	}
 }

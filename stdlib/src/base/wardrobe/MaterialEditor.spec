@@ -59,10 +59,10 @@ Class of Node is MaterialEditor{
 			options: Array(['Background', 'Edge', 'Layer', 'Anchor']),
 			selectedIndex: 0,
 			onSelect: local Function(Int is idx){
-				if({ idx >= 0 && idx < routeNames:length() }, {
+				if { idx >= 0 && idx < routeNames:length() } then {
 					editorStack:replaceRoute(name: routeNames:get(index: idx, default: 'background'));
 					:onChange();
-				});
+				}
 			}
 		);
 
@@ -77,9 +77,9 @@ Class of Node is MaterialEditor{
 		splitRow: Row(gapPt: 10.0, crossAlign: Align:STRETCH);
 		splitRow:addChildFlex(child: leftCol, expand: false);
 		splitRow:addChildFlex(child: editorStack, expand: true);
-		if({ showSwatch }, {
+		if { showSwatch } then {
 			splitRow:addChildFlex(child: Center(child: swatch), expand: false);
-		});
+		}
 		addChild(child: splitRow);
 	}
 
@@ -209,18 +209,18 @@ Class of Node is MaterialEditor{
 		local Array of Node is mainCells: Array();
 		local Array of Node is advCells: Array();
 		local Int is i: 0;
-		while({ i < orderedKeys:length() }, {
+		while { i < orderedKeys:length() } {
 			local String is k: orderedKeys:get(index: i, default: '');
-			if({ specs:has(key: k) }, {
+			if { specs:has(key: k) } then {
 				local FillPropSpec is sp: specs:get(key: k, default: FillPropSpec());
 				local Array of Node is targetCells: if({ sp:advanced }, { advCells }, { mainCells });
-				if({ sp:kind == FillPropKind:COLOR }, {
+				if { sp:kind == FillPropKind:COLOR } then {
 					addFormRow(cells: targetCells, label: sp:label . ':', ctrl: makeColorCtrl(col: fillDef:getColorProp(key: k), onUpdate: local Function(Color is next){
 						fillDef:setColorProp(key: k, value: next);
 						mat:background:fill: fillDef:toFillStyle();
 					}));
-				}, { if({ sp:kind == FillPropKind:INT }, {
-					if({ sp:options:length() > 0 }, {
+				} else { if { sp:kind == FillPropKind:INT } then {
+					if { sp:options:length() > 0 } then {
 						addFormRow(
 							cells: targetCells,
 							label: sp:label . ':',
@@ -229,7 +229,7 @@ Class of Node is MaterialEditor{
 								mat:background:fill: fillDef:toFillStyle();
 							})
 						);
-					}, {
+					} else {
 						addFormRow(
 							cells: targetCells,
 							label: sp:label . ':',
@@ -238,8 +238,8 @@ Class of Node is MaterialEditor{
 								mat:background:fill: fillDef:toFillStyle();
 							})
 						);
-					});
-				}, {
+					}
+				} else {
 					addFormRow(
 						cells: targetCells,
 						label: sp:label . ':',
@@ -248,21 +248,21 @@ Class of Node is MaterialEditor{
 							mat:background:fill: fillDef:toFillStyle();
 						})
 					);
-				}); });
-			});
+				} }
+			}
 			i: i + 1;
-		});
-		if({ mainCells:length() > 0 }, {
+		}
+		if { mainCells:length() > 0 } then {
 			propsCol:addChild(child: makeFormGrid(cells: mainCells));
-		});
-		if({ advCells:length() > 0 }, {
+		}
+		if { advCells:length() > 0 } then {
 			propsCol:addChild(child: Accordion(
 				title: 'Advanced',
 				expanded: false,
 				child: makeFormGrid(cells: advCells),
 				onToggle: local Function(Boolean is _e){ onChange(); }
 			));
-		});
+		}
 		propsCol:markLayoutDirty();
 	}
 
@@ -275,10 +275,10 @@ Class of Node is MaterialEditor{
 		local FillMode is curMode: mat:background:fill:fillMode();
 		local Int is fillModeIdx: 0;
 		local Int is fi: 0;
-		while({ fi < fillModes:length() }, {
-			if({ fillModes:get(index: fi) == curMode }, { fillModeIdx: fi; });
+		while { fi < fillModes:length() } {
+			if { fillModes:get(index: fi) == curMode } then { fillModeIdx: fi; }
 			fi: fi + 1;
-		});
+		}
 
 		local Fill is fillDef: PatternFill:fromFillStyle(fs: mat:background:fill);
 		local Column is propsCol: Column(gapPt: 8.0);
@@ -290,10 +290,10 @@ Class of Node is MaterialEditor{
 		]);
 		local Int is modeIdx: 0;
 		local Int is mi: 0;
-		while({ mi < modes:length() }, {
-			if({ modes:get(index: mi) == mat:background:blendMode }, { modeIdx: mi; });
+		while { mi < modes:length() } {
+			if { modes:get(index: mi) == mat:background:blendMode } then { modeIdx: mi; }
 			mi: mi + 1;
-		});
+		}
 
 		local Array of MaterialBlendShape is shapes: Array([
 			MaterialBlendShape:UNIFORM,
@@ -302,10 +302,10 @@ Class of Node is MaterialEditor{
 		]);
 		local Int is shapeIdx: 0;
 		local Int is si: 0;
-		while({ si < shapes:length() }, {
-			if({ shapes:get(index: si) == mat:background:blendShape }, { shapeIdx: si; });
+		while { si < shapes:length() } {
+			if { shapes:get(index: si) == mat:background:blendShape } then { shapeIdx: si; }
 			si: si + 1;
-		});
+		}
 
 		local Column is col: Column(gapPt: 8.0);
 		col:setPaddingPt(top: 6.0, right: 10.0, bottom: 8.0, left: 6.0);
@@ -315,18 +315,18 @@ Class of Node is MaterialEditor{
 			options: Array(['Solid / Color', 'Linear', 'Radial', 'Grain', 'Voronoi', 'Clouds', 'Noise', 'Perlin']),
 			selectedIdx: fillModeIdx,
 			onUpdate: local Function(Int is idx){
-				if({ idx >= 0 && idx < fillModes:length() }, {
+				if { idx >= 0 && idx < fillModes:length() } then {
 					local FillMode is m: fillModes:get(index: idx);
 					local Color is ca: mat:background:fill:baseColorA();
 					local Color is cb: mat:background:fill:baseColorB();
-					if({ ca:toArgb() == cb:toArgb() }, { cb: ca:darken(amount: 0.25); });
+					if { ca:toArgb() == cb:toArgb() } then { cb: ca:darken(amount: 0.25); }
 					local Fill is nextDef: PatternFill(mode: m, colorA: ca, colorB: cb) as Fill;
-					if({ m == FillMode:SOLID }, {
+					if { m == FillMode:SOLID } then {
 						nextDef: ColorFill(colorA: ca, colorB: cb, mix: 0.0) as Fill;
-					});
+					}
 					mat:background:fill: nextDef:toFillStyle();
 					rebuildFillProps(propsCol: propsCol, fillDef: nextDef, mat: mat);
-				});
+				}
 			}
 		));
 		col:addChild(child: makeFormGrid(cells: typeCells));
@@ -336,14 +336,14 @@ Class of Node is MaterialEditor{
 			options: Array(['None', 'Normal', 'Multiply', 'Screen', 'Overlay']),
 			selectedIdx: modeIdx,
 			onUpdate: local Function(Int is idx){
-				if({ idx >= 0 && idx < modes:length() }, { mat:background:blendMode: modes:get(index: idx); });
+				if { idx >= 0 && idx < modes:length() } then { mat:background:blendMode: modes:get(index: idx); }
 			}
 		));
 		addFormRow(cells: blendCells, label: 'Blend Shape:', ctrl: makeSelectCtrl(
 			options: Array(['Uniform', 'Linear', 'Radial']),
 			selectedIdx: shapeIdx,
 			onUpdate: local Function(Int is idx){
-				if({ idx >= 0 && idx < shapes:length() }, { mat:background:blendShape: shapes:get(index: idx); });
+				if { idx >= 0 && idx < shapes:length() } then { mat:background:blendShape: shapes:get(index: idx); }
 			}
 		));
 		addFormRow(
@@ -399,10 +399,10 @@ Class of Node is MaterialEditor{
 		]);
 		local Int is styleIdx: 0;
 		local Int is i: 0;
-		while({ i < styles:length() }, {
-			if({ styles:get(index: i) == mat:edge:style }, { styleIdx: i; });
+		while { i < styles:length() } {
+			if { styles:get(index: i) == mat:edge:style } then { styleIdx: i; }
 			i: i + 1;
-		});
+		}
 
 		local Column is col: Column(gapPt: 8.0);
 		col:setPaddingPt(top: 6.0, right: 10.0, bottom: 8.0, left: 6.0);
@@ -437,9 +437,9 @@ Class of Node is MaterialEditor{
 		);
 		local Switch is secSwitch: Switch(checked: mat:edge:hasSecondaryColor, onChange: local Function(Boolean is next){
 			mat:edge:hasSecondaryColor: next;
-			if({ next && mat:edge:secondaryColor:alpha() == 0 }, {
+			if { next && mat:edge:secondaryColor:alpha() == 0 } then {
 				mat:edge:secondaryColor: initSecCol;
-			});
+			}
 			onChange();
 		});
 		local Array of Node is edgeCells: Array();
@@ -447,7 +447,7 @@ Class of Node is MaterialEditor{
 			options: Array(['None', 'Single', 'Double', 'Bevel', 'Groove', 'Inset', 'Outset']),
 			selectedIdx: styleIdx,
 			onUpdate: local Function(Int is idx){
-				if({ idx >= 0 && idx < styles:length() }, { mat:edge:style: styles:get(index: idx); });
+				if { idx >= 0 && idx < styles:length() } then { mat:edge:style: styles:get(index: idx); }
 			}
 		));
 		addFormRow(
@@ -455,7 +455,7 @@ Class of Node is MaterialEditor{
 			label: 'Thickness Pt:',
 			ctrl: makeFloatCtrl(val: mat:edge:thicknessPt, minVal: 0.0, maxVal: thickMax, step: thickStep, onUpdate: local Function(Float is v){
 				mat:edge:thicknessPt: v;
-				if({ v > 0.0 && mat:edge:style == StrokeStyle:NONE }, { mat:edge:style: StrokeStyle:SINGLE; });
+				if { v > 0.0 && mat:edge:style == StrokeStyle:NONE } then { mat:edge:style: StrokeStyle:SINGLE; }
 			})
 		);
 		addFormRow(cells: edgeCells, label: 'Primary Color:', ctrl: primColorDd);
@@ -560,7 +560,7 @@ Class of Node is MaterialEditor{
 			label: 'Glow Blur Pt:',
 			ctrl: makeFloatCtrl(val: mat:layer:glowBlurPt, minVal: 0.0, maxVal: blurMax, step: blurStep, onUpdate: local Function(Float is v){
 				mat:layer:glowBlurPt: v;
-				if({ v > 0.0 && mat:layer:glowColor:alpha() == 0 }, { mat:layer:glowColor: Color(r: 100, g: 160, b: 255, a: 140); });
+				if { v > 0.0 && mat:layer:glowColor:alpha() == 0 } then { mat:layer:glowColor: Color(r: 100, g: 160, b: 255, a: 140); }
 			})
 		);
 		addFormRow(
@@ -608,41 +608,41 @@ Class of Node is MaterialEditor{
 		local Label is statusLbl: Label(text: 'Current Anchor: ' . curAnchor, muted: true);
 		col:addChild(child: statusLbl);
 
-		if({ anchorChoices:length() > 0 }, {
+		if { anchorChoices:length() > 0 } then {
 			local Array of String is optNames: Array(['(None)']);
 			local Int is selIdx: 0;
 			local Int is i: 0;
-			while({ i < anchorChoices:length() }, {
+			while { i < anchorChoices:length() } {
 				local Material is cand: anchorChoices:get(index: i);
 				optNames:add(item: cand:name);
-				if({ mat:hasAnchor() && cand:name == mat:anchorMaterial():name }, {
+				if { mat:hasAnchor() && cand:name == mat:anchorMaterial():name } then {
 					selIdx: i + 1;
-				});
+				}
 				i: i + 1;
-			});
+			}
 			local Array of Node is ancCells: Array();
 			addFormRow(cells: ancCells, label: 'Anchor Material:', ctrl: makeSelectCtrl(
 				options: optNames,
 				selectedIdx: selIdx,
 				onUpdate: local Function(Int is idx){
-					if({ idx == 0 }, {
+					if { idx == 0 } then {
 						mat:clearAnchor();
 						statusLbl:setText(next: 'Current Anchor: None');
-					}, {
+					} else {
 						local Material is chosen: anchorChoices:get(index: idx - 1);
 						mat:setAnchor(anchor: chosen);
 						statusLbl:setText(next: 'Current Anchor: ' . chosen:name);
-					});
+					}
 				}
 			));
 			col:addChild(child: makeFormGrid(cells: ancCells));
-		}, {
+		} else {
 			col:addChild(child: Button(label: 'Clear Anchor', onClick: local Function(){
 				mat:clearAnchor();
 				statusLbl:setText(next: 'Current Anchor: None');
 				onChange();
 			}));
-		});
+		}
 		return ScrollView(child: col, horizontal: true, showEndCaps: true, showJumpButtons: true);
 	}
 

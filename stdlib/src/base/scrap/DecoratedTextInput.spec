@@ -81,15 +81,15 @@ Class of Node is DecoratedTextInput{
 
 	## Executes collect focusables with [out].
 	replace Function is collectFocusables(Array of Node is out){
-		if({ !visible }, { return; });
-		if({ focusPriority != 0 && input:focusPriority == 0 }, {
+		if { !visible } then { return; }
+		if { focusPriority != 0 && input:focusPriority == 0 } then {
 			input:focusPriority: focusPriority;
-		});
+		}
 		input:collectFocusables(out: out);
 	}
 
 	local Function of Int is btnWidthPx(){
-		if({ bounds:height > 0 }, { return bounds:height; });
+		if { bounds:height > 0 } then { return bounds:height; }
 		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
 		local Int is ph: px(pt: activeTheme:sizes:baseTextPt * uiSf);
 		return DrawContext:measureHeight(pixelHeight: ph) + px(pt: activeTheme:sizes:controlPaddingPt * 2.0 * uiSf);
@@ -97,9 +97,9 @@ Class of Node is DecoratedTextInput{
 
 	local Function of Int is zoneAtX(Int is x){
 		local Int is bw: btnWidthPx();
-		if({ bw * 2 >= bounds:width }, { bw: bounds:width / 3; });
-		if({ x < bounds:x + bw }, { return 1; });
-		if({ x >= bounds:x + bounds:width - bw }, { return 3; });
+		if { bw * 2 >= bounds:width } then { bw: bounds:width / 3; }
+		if { x < bounds:x + bw } then { return 1; }
+		if { x >= bounds:x + bounds:width - bw } then { return 3; }
 		return 2;
 	}
 
@@ -123,13 +123,13 @@ Class of Node is DecoratedTextInput{
 			if({ t < 1 }, { 1 }, { t })
 		}, { 0 });
 		local Int is bw: btnWidthPx();
-		if({ bw * 2 >= bounds:width }, { bw: bounds:width / 3; });
+		if { bw * 2 >= bounds:width } then { bw: bounds:width / 3; }
 		local Int is ix: bounds:x + bw + 1;
 		local Int is iy: bounds:y + btnPx;
 		local Int is iw: bounds:width - (bw * 2) - 2;
 		local Int is ih: bounds:height - (btnPx * 2);
-		if({ iw < 0 }, { iw: 0; });
-		if({ ih < 0 }, { ih: 0; });
+		if { iw < 0 } then { iw: 0; }
+		if { ih < 0 } then { ih: 0; }
 		input:arrange(bounds: Rect(x: ix, y: iy, width: iw, height: ih));
 	}
 
@@ -146,100 +146,100 @@ Class of Node is DecoratedTextInput{
 			if({ t < 1 }, { 1 }, { t })
 		}, { 0 });
 		local Int is bw: btnWidthPx();
-		if({ bw * 2 >= bounds:width }, { bw: bounds:width / 3; });
+		if { bw * 2 >= bounds:width } then { bw: bounds:width / 3; }
 		local Int is rightX: bounds:x + bounds:width - bw;
 
 		# Center borderless surface fill behind borderless TextInput
 		local Int is cx: bounds:x + bw + 1;
 		local Int is cw: bounds:width - (bw * 2) - 2;
 		local Int is ch: bounds:height - (btnPx * 2);
-		if({ cw > 0 && ch > 0 }, {
+		if { cw > 0 && ch > 0 } then {
 			local Material is surfFill: Material(
 				name: 'decCenterFill',
 				background: activeTheme:surface:resolvedBackground(),
 				edge: MaterialEdge(style: StrokeStyle:NONE, thicknessPt: 0.0),
 				layer: MaterialLayer()
 			);
-			if({ activeTheme:surface:hasAnchor() }, { surfFill:setAnchor(anchor: activeTheme:surface:anchorMaterial()); });
+			if { activeTheme:surface:hasAnchor() } then { surfFill:setAnchor(anchor: activeTheme:surface:anchorMaterial()); }
 			surfFill:render(ctx: ctx, x: cx, y: bounds:y + btnPx, w: cw, h: ch, scaleFactor: sf, useCache: false);
-		});
+		}
 
 		# Left and right hover highlights
-		if({ hoverZone == 1 && ch > 0 && bw > btnPx }, {
+		if { hoverZone == 1 && ch > 0 && bw > btnPx } then {
 			activeTheme:button:render(ctx: ctx, x: bounds:x + btnPx, y: bounds:y + btnPx, w: bw - btnPx, h: ch, scaleFactor: sf, effect: activeTheme:effects:hover);
-		});
-		if({ hoverZone == 3 && ch > 0 && bw > btnPx }, {
+		}
+		if { hoverZone == 3 && ch > 0 && bw > btnPx } then {
 			activeTheme:button:render(ctx: ctx, x: rightX, y: bounds:y + btnPx, w: bw - btnPx, h: ch, scaleFactor: sf, effect: activeTheme:effects:hover);
-		});
+		}
 
 		local Int is ph: px(pt: activeTheme:sizes:baseTextPt * uiSf);
 		local Int is fg: activeTheme:foreground:background:fill:baseColorA():toArgb();
 		local Int is iconSz: px(pt: (activeTheme:sizes:baseTextPt * 1.2) * uiSf);
-		if({ iconSz < 10 }, { iconSz: 10; });
-		if({ leftIconSvg != '' }, {
+		if { iconSz < 10 } then { iconSz: 10; }
+		if { leftIconSvg != '' } then {
 			local Int is lx: bounds:x + ((bw - iconSz) / 2);
 			local Int is ly: bounds:y + ((bounds:height - iconSz) / 2);
 			Icon:draw(ctx: ctx, svg: leftIconSvg, x: lx, y: ly, w: iconSz, h: iconSz, tint: activeTheme:foreground);
-		}, {
-			if({ leftLabel != '' }, {
+		} else {
+			if { leftLabel != '' } then {
 				local Boolean is isIconL: leftLabel:runeCount() == 1 && leftLabel:codePointAtRune(runeIndex: 0) > 127;
 				local Int is lph: if({ isIconL }, { px(pt: (activeTheme:sizes:baseTextPt * 1.35) * uiSf) }, { ph });
-				if({ isIconL && bounds:height > 6 && lph > bounds:height - 4 }, { lph: bounds:height - 4; });
+				if { isIconL && bounds:height > 6 && lph > bounds:height - 4 } then { lph: bounds:height - 4; }
 				local Int is lw: DrawContext:measureWidth(text: leftLabel, pixelHeight: lph);
 				local Int is lth: DrawContext:measureHeight(pixelHeight: lph);
 				ctx:drawText(x: bounds:x + ((bw - lw) / 2), y: bounds:y + ((bounds:height - lth) / 2), text: leftLabel, color: fg, pixelHeight: lph);
-			});
-		});
-		if({ rightIconSvg != '' }, {
+			}
+		}
+		if { rightIconSvg != '' } then {
 			local Int is rx: rightX + ((bw - iconSz) / 2);
 			local Int is ry: bounds:y + ((bounds:height - iconSz) / 2);
 			Icon:draw(ctx: ctx, svg: rightIconSvg, x: rx, y: ry, w: iconSz, h: iconSz, tint: activeTheme:foreground);
-		}, {
-			if({ rightLabel != '' }, {
+		} else {
+			if { rightLabel != '' } then {
 				local Boolean is isIconR: rightLabel:runeCount() == 1 && rightLabel:codePointAtRune(runeIndex: 0) > 127;
 				local Int is rph: if({ isIconR }, { px(pt: (activeTheme:sizes:baseTextPt * 1.35) * uiSf) }, { ph });
-				if({ isIconR && bounds:height > 6 && rph > bounds:height - 4 }, { rph: bounds:height - 4; });
+				if { isIconR && bounds:height > 6 && rph > bounds:height - 4 } then { rph: bounds:height - 4; }
 				local Int is rw: DrawContext:measureWidth(text: rightLabel, pixelHeight: rph);
 				local Int is rth: DrawContext:measureHeight(pixelHeight: rph);
 				ctx:drawText(x: rightX + ((bw - rw) / 2), y: bounds:y + ((bounds:height - rth) / 2), text: rightLabel, color: fg, pixelHeight: rph);
-			});
-		});
+			}
+		}
 
 		local Int is divCol: ed:color:toArgb();
-		if({ ch > 0 }, {
+		if { ch > 0 } then {
 			ctx:fillRect(x: bounds:x + bw, y: bounds:y + btnPx, w: 1, h: ch, color: divCol);
 			ctx:fillRect(x: rightX - 1, y: bounds:y + btnPx, w: 1, h: ch, color: divCol);
-		});
+		}
 	}
 
 	## Handles the handle event callback with [ev].
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
-		if({ pe:kind == 1 }, {
+		if { pe:kind == 1 } then {
 			local Boolean is inside: containsPoint(x: pe:x, y: pe:y);
 			hoverZone: if({ inside }, { zoneAtX(x: pe:x) }, { 0 });
-			if({ inside != hovered }, {
+			if { inside != hovered } then {
 				hovered: inside;
 				anim:hoverT:animateTo(target: if({ inside }, { 1.0 }, { 0.0 }), durationMs: 100);
-			});
+			}
 			input:onEvent(ev: ev);
 			return false;
-		});
-		if({ pe:kind == 2 && pe:isLeftButton() && !pe:pressed }, {
-			if({ !containsPoint(x: pe:x, y: pe:y) }, {
+		}
+		if { pe:kind == 2 && pe:isLeftButton() && !pe:pressed } then {
+			if { !containsPoint(x: pe:x, y: pe:y) } then {
 				input:onEvent(ev: ev);
 				return false;
-			});
+			}
 			local Int is z: zoneAtX(x: pe:x);
-			if({ z == 1 }, {
+			if { z == 1 } then {
 				onLeftClick();
 				return true;
-			});
-			if({ z == 3 }, {
+			}
+			if { z == 3 } then {
 				onRightClick();
 				return true;
-			});
-		});
+			}
+		}
 		return input:onEvent(ev: ev);
 	}
 }

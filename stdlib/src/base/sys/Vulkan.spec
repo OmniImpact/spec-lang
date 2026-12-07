@@ -22,7 +22,7 @@ Class is Vulkan{
 		Int is fragSpvAddr,
 		Int is fragSpvBytes
 	){
-		if({ handle != 0 }, { shutdown(); });
+		if { handle != 0 } then { shutdown(); }
 		handle: base:sysinternal:Vulkan:pal_vulkan_create(
 			wl_display: displayHandle,
 			wl_surface: surfaceHandle,
@@ -45,7 +45,7 @@ Class is Vulkan{
 		Int is fragSpvAddr,
 		Int is fragSpvBytes
 	){
-		if({ handle != 0 }, { shutdown(); });
+		if { handle != 0 } then { shutdown(); }
 		handle: base:sysinternal:Vulkan:pal_vulkan_create(
 			wl_display: 0,
 			wl_surface: 0,
@@ -61,7 +61,7 @@ Class is Vulkan{
 
 	## Uploads vertex and index buffers for the active mesh.
 	Function of Boolean is setMesh(Int is vertAddr, Int is vertBytes, Int is idxAddr, Int is idxBytes, Int is idxCount){
-		if({ handle == 0 }, { return false; });
+		if { handle == 0 } then { return false; }
 		return base:sysinternal:Vulkan:pal_vulkan_set_mesh(
 			handle: handle,
 			vert_ptr: vertAddr,
@@ -74,7 +74,7 @@ Class is Vulkan{
 
 	## Renders a frame with the given 64-byte column-major `mat4` push constant at [mvpF32Addr].
 	Function of Boolean is render(Int is mvpF32Addr, Int is width, Int is height){
-		if({ handle == 0 }, { return false; });
+		if { handle == 0 } then { return false; }
 		return base:sysinternal:Vulkan:pal_vulkan_render(
 			handle: handle,
 			mvp_f32_ptr: mvpF32Addr,
@@ -85,7 +85,7 @@ Class is Vulkan{
 
 	## Uploads vertex and index buffers for a secondary translucent mesh (offscreen mode).
 	Function of Boolean is setBlendMesh(Int is vertAddr, Int is vertBytes, Int is idxAddr, Int is idxBytes, Int is idxCount){
-		if({ handle == 0 }, { return false; });
+		if { handle == 0 } then { return false; }
 		return base:sysinternal:Vulkan:pal_vulkan_set_mesh(
 			handle: handle,
 			vert_ptr: vertAddr,
@@ -98,7 +98,7 @@ Class is Vulkan{
 
 	## Renders an offscreen frame and copies BGRA8 pixels to [outPixelsAddr].
 	Function of Boolean is renderToPixels(Int is mvpF32Addr, Int is outPixelsAddr, Int is width, Int is height){
-		if({ handle == 0 }, { return false; });
+		if { handle == 0 } then { return false; }
 		base:sysinternal:Vulkan:pal_vulkan_set_overlay(
 			handle: handle,
 			pixels_addr: outPixelsAddr,
@@ -115,7 +115,7 @@ Class is Vulkan{
 
 	## Uploads an ARGB8888 2D overlay buffer at [pixelsAddr] to composite over the 3D scene.
 	Function of Boolean is setOverlay(Int is pixelsAddr, Int is width, Int is height){
-		if({ handle == 0 || pixelsAddr == 0 || width <= 0 || height <= 0 }, { return false; });
+		if { handle == 0 || pixelsAddr == 0 || width <= 0 || height <= 0 } then { return false; }
 		return base:sysinternal:Vulkan:pal_vulkan_set_overlay(
 			handle: handle,
 			pixels_addr: pixelsAddr,
@@ -126,7 +126,7 @@ Class is Vulkan{
 
 	## Constrains the 3D render viewport and scissor to ([x], [y], [w], [h]).
 	Function of Boolean is setViewport(Int is x, Int is y, Int is w, Int is h){
-		if({ handle == 0 }, { return false; });
+		if { handle == 0 } then { return false; }
 		return base:sysinternal:Vulkan:pal_vulkan_set_viewport(handle: handle, x: x, y: y, w: w, h: h) != 0;
 	}
 
@@ -139,7 +139,7 @@ Class is Vulkan{
 		Int is quadAddr,
 		Int is quadBytes
 	){
-		if({ handle == 0 }, { return false; });
+		if { handle == 0 } then { return false; }
 		return base:sysinternal:Vulkan:pal_vulkan_set_overlay_pipeline(
 			handle: handle,
 			vert_spv_ptr: vertSpvAddr,
@@ -153,16 +153,16 @@ Class is Vulkan{
 
 	## Sets the 3D renderpass background clear color.
 	Function of Boolean is setClearColor(Float is r, Float is g, Float is b, Float is a: 1.0){
-		if({ handle == 0 }, { return false; });
+		if { handle == 0 } then { return false; }
 		return base:sysinternal:Vulkan:pal_vulkan_set_clear_color(handle: handle, r: r, g: g, b: b, a: a) != 0;
 	}
 
 	## Destroys the Vulkan context and releases GPU resources.
 	Function is shutdown(){
-		if({ handle != 0 }, {
+		if { handle != 0 } then {
 			base:sysinternal:Vulkan:pal_vulkan_destroy(handle: handle);
 			handle: 0;
-		});
+		}
 	}
 
 	## Returns `true` if a Vulkan context is active.
@@ -173,9 +173,9 @@ Class is Vulkan{
 	## Returns the last Vulkan error message, or `''`.
 	Function of String is lastError(){
 		local Int is cstr: base:sysinternal:Vulkan:pal_vulkan_last_error();
-		if({ cstr == 0 }, { return ''; });
+		if { cstr == 0 } then { return ''; }
 		local Int is len: Mem:cstrLen(cstrAddr: cstr);
-		if({ len <= 0 }, { return ''; });
+		if { len <= 0 } then { return ''; }
 		return Mem:strFromBytes(srcAddr: cstr, len: len);
 	}
 

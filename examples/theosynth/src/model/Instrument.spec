@@ -26,23 +26,23 @@ Class is Instrument{
 		local Float is amplitude: 11000.0;
 		local InstrumentVoice is v: createVoice(midi: 69, freqHz: freqHz, sampleRate: rate);
 
-		times(count: totalSamples, worker: local Function(Int is i){
+		times totalSamples { (Int is i)
 			local Float is envK: 1.0;
-			if({ i > (totalSamples - fadeSamples) && fadeSamples > 0 }, {
+			if { i > (totalSamples - fadeSamples) && fadeSamples > 0 } then {
 				envK: toFloat(value: totalSamples - i) / toFloat(value: fadeSamples);
-			});
+			}
 			local Float is sVal: v:nextSample() * amplitude * envK;
 			local Int is s: toInt(value: round(value: sVal));
-			if({ s < -32768 }, { s: -32768; });
-			if({ s > 32767 }, { s: 32767; });
-			if({ s < 0 }, { s: s + 65536; });
+			if { s < -32768 } then { s: -32768; }
+			if { s > 32767 } then { s: 32767; }
+			if { s < 0 } then { s: s + 65536; }
 			local Byte is lo: (s & 255) as Byte;
 			local Byte is hi: ((s >> 8) & 255) as Byte;
 			buf:push(lo);
 			buf:push(hi);
 			buf:push(lo);
 			buf:push(hi);
-		});
+		}
 		v:destroy();
 		return buf;
 	}

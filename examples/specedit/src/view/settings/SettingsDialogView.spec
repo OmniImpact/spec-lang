@@ -35,9 +35,9 @@ Class of Dialog is SettingsDialogView{
 		interfaceView: InterfaceSettingsView(vm: vm);
 		content: buildContent();
 		onTick: local Function(Int is _ms){
-			if({ vm:stepPending() }, {
+			if { vm:stepPending() } then {
 				requestRedraw();
-			});
+			}
 		};
 		vm:bindViewRefresh(onRefresh: local Function(){
 			sync();
@@ -64,9 +64,9 @@ Class of Dialog is SettingsDialogView{
 			options: catLabels,
 			selectedIndex: vm:selectedCategoryIdx,
 			onSelect: local Function(Int is idx){
-				if({ idx >= 0 && idx < categories:length() }, {
+				if { idx >= 0 && idx < categories:length() } then {
 					vm:selectRoute(routeName: SpecEditStrings:settingsCategoryRoute(cat: categories:get(index: idx)));
-				});
+				}
 			}
 		);
 

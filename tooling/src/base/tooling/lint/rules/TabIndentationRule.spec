@@ -32,20 +32,20 @@ Class of LintRule is TabIndentationRule{
 		local Array of String is srcLines: source:lines();
 		srcLines:each(action: local Function(String is line){
 			lineNum: lineNum + 1;
-			if({ masker:isInsideString() }, {
+			if { masker:isInsideString() } then {
 				masker:maskLine(line: line);
 				return;
-			});
+			}
 			masker:maskLine(line: line);
 			local Int is tabs: line:countLeading(search: "\t");
 			local String is rest: line:substring(start: tabs, end: line:length());
 			local Int is spaces: rest:countLeading(search: ' ');
-			if({ spaces > 0 }, {
+			if { spaces > 0 } then {
 				local Int is tabCount: (spaces + 3) / 4;
 				local Array of String is repParts: Array();
-				times(count: tabCount, worker: local Function(Int is _ti){
+				times tabCount { (Int is _ti)
 					repParts:add(item: "\t");
-				});
+				}
 				local String is rep: repParts:join(separator: '');
 				fixes:push(item: LintFix(
 					ruleId: id(),
@@ -53,7 +53,7 @@ Class of LintRule is TabIndentationRule{
 					safe: true,
 					edits: [TextEdit(startLine: lineNum, startCol: tabs, endLine: lineNum, endCol: tabs + spaces, newText: rep)]
 				));
-			});
+			}
 		});
 		return fixes;
 	}
@@ -64,18 +64,18 @@ Class of LintRule is TabIndentationRule{
 		local Array of String is srcLines: source:lines();
 		srcLines:each(action: local Function(String is line){
 			lineNum: lineNum + 1;
-			if({ masker:isInsideString() }, {
+			if { masker:isInsideString() } then {
 				masker:maskLine(line: line);
 				return;
-			});
+			}
 			masker:maskLine(line: line);
 			local Int is tabs: line:countLeading(search: "\t");
 			local String is rest: line:substring(start: tabs, end: line:length());
 			local Int is spaces: rest:countLeading(search: ' ');
-			if({ spaces > 0 }, {
+			if { spaces > 0 } then {
 				local String is msg: "Space-based indentation detected ({{spaces}} space(s)). Spec standard requires tabs.";
 				issues:push(item: LintIssue(line: lineNum, isWarning: true, message: msg));
-			});
+			}
 		});
 	}
 }

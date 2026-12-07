@@ -21,15 +21,15 @@ Class of Frame is FileManagerFrame{
 
 	replace Function is init(FileManagerViewModel is vm){
 		:vm: vm;
-		if({ vm:isSaveAs() }, {
+		if { vm:isSaveAs() } then {
 			listFocus: FocusTarget(initial: false);
 			inputFocus: FocusTarget(initial: true);
-		});
+		}
 
 		local [FocusTarget] is targets: [listFocus, inputFocus, okFocus, cancelFocus];
 		local [FileManagerFocus] is focusIds: [FileManagerFocus:LIST, FileManagerFocus:INPUT, FileManagerFocus:OK, FileManagerFocus:CANCEL];
 
-		times(count: targets:length(), worker: local Function(Int is i){
+		times targets:length() { (Int is i)
 			local FocusTarget is ft: targets:get(index: i);
 			local FileManagerFocus is fid: focusIds:get(index: i);
 			ft:onFocus(handler: {
@@ -38,39 +38,39 @@ Class of Frame is FileManagerFrame{
 			ft:onHover(handler: {
 				vm:setHover(target: fid, isHovered: ft:hovered);
 			});
-		});
+		}
 
 		vm:focus:collect(onEmit: {
 			local FileManagerFocus is cur: vm:focus:current();
-			times(count: targets:length(), worker: local Function(Int is i){
+			times targets:length() { (Int is i)
 				local FocusTarget is ft: targets:get(index: i);
-				if({ focusIds:get(index: i) == cur }, {
-					if({ !ft:focused }, {
+				if { focusIds:get(index: i) == cur } then {
+					if { !ft:focused } then {
 						ft:requestFocus();
-					});
-				}, {
+					}
+				} else {
 					ft:focused: false;
-				});
-			});
+				}
+			}
 		});
 	}
 
 	replace Function of Boolean is onKey(KeyEvent is event){
-		if({ event:isEsc() }, {
+		if { event:isEsc() } then {
 			vm:handleEscKey();
 			return true;
-		});
-		if({ (event:ctrl || event:alt) && event:key == 'm' }, {
+		}
+		if { (event:ctrl || event:alt) && event:key == 'm' } then {
 			vm:handleMenuKey();
 			return true;
-		});
-		if({ (event:ctrl || event:alt) && event:key == 'f' }, {
+		}
+		if { (event:ctrl || event:alt) && event:key == 'f' } then {
 			vm:handleFocusToggleKey();
 			return true;
-		});
-		if({ event:isUp() }, {
+		}
+		if { event:isUp() } then {
 			return vm:handleUpFromActions();
-		});
+		}
 		false;
 	}
 

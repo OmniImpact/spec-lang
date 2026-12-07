@@ -172,9 +172,9 @@ Class of Widget is ListView{
 
 	## Computes/returns selected item (`String`).
 	Function of String is selectedItem(){
-		if({ selectedIdx >= 0 && selectedIdx < items:length() }, {
+		if { selectedIdx >= 0 && selectedIdx < items:length() } then {
 			return items:get(index: selectedIdx);
-		});
+		}
 		return '';
 	}
 
@@ -192,95 +192,95 @@ Class of Widget is ListView{
 
 	## Executes paint with [buf], [renderer].
 	replace Function is paint(TheoBuffer is buf, TheoRenderer is renderer){
-		if({ boxW <= 0 || boxH <= 0 }, { return; });
-		if({ selectedIdx < scrollY }, { scrollY: selectedIdx; });
-		if({ selectedIdx >= scrollY + boxH }, { scrollY: selectedIdx - boxH + 1; });
-		if({ scrollY < 0 }, { scrollY: 0; });
+		if { boxW <= 0 || boxH <= 0 } then { return; }
+		if { selectedIdx < scrollY } then { scrollY: selectedIdx; }
+		if { selectedIdx >= scrollY + boxH } then { scrollY: selectedIdx - boxH + 1; }
+		if { scrollY < 0 } then { scrollY: 0; }
 
 		local TheoColor is effFg: if({ fg:isSet() }, { fg }, { activeTheme:foreground });
 		local TheoColor is effSelFg: if({ selectedFg:isSet() }, { selectedFg }, { activeTheme:buttonFocusFg });
 		local TheoColor is effSelBg: if({ selectedBg:isSet() }, { selectedBg }, { activeTheme:buttonFocusBg });
 		local Int is r: 0;
-		while({ r < boxH && scrollY + r < items:length() }, {
+		while { r < boxH && scrollY + r < items:length() } {
 			local Int is idx: scrollY + r;
 			local String is item: items:get(index: idx);
-			if({ idx == selectedIdx && focusTarget:focused }, {
+			if { idx == selectedIdx && focusTarget:focused } then {
 				buf:fillRect(x: boxX, y: boxY + r, w: boxW, h: 1, fg: effSelFg, bg: effSelBg);
 				buf:drawText(x: boxX, y: boxY + r, text: "  {{item}}", fg: effSelFg, bg: effSelBg, bold: true);
-			}, {
-				if({ idx == selectedIdx }, {
+			} else {
+				if { idx == selectedIdx } then {
 					buf:drawText(x: boxX, y: boxY + r, text: "> {{item}}", fg: effFg, bold: true);
-				}, {
+				} else {
 					buf:drawText(x: boxX, y: boxY + r, text: "  {{item}}", fg: effFg);
-				});
-			});
+				}
+			}
 			r: r + 1;
-		});
+		}
 	}
 
 	## Performs handle mouse ([event]), returning `true` on success.
 	replace Function of Boolean is handleMouse(MouseEvent is event){
-		if({ !containsPoint(x: event:x, y: event:y) }, { return false; });
-		if({ items:length() == 0 }, { return false; });
-		if({ event:isWheelUp() }, {
-			if({ scrollY > 0 }, {
+		if { !containsPoint(x: event:x, y: event:y) } then { return false; }
+		if { items:length() == 0 } then { return false; }
+		if { event:isWheelUp() } then {
+			if { scrollY > 0 } then {
 				scrollY: scrollY - 1;
 				invalidate();
 				return true;
-			});
+			}
 			return false;
-		});
-		if({ event:isWheelDown() }, {
+		}
+		if { event:isWheelDown() } then {
 			local Int is maxScroll: items:length() - boxH;
-			if({ maxScroll < 0 }, { maxScroll: 0; });
-			if({ scrollY < maxScroll }, {
+			if { maxScroll < 0 } then { maxScroll: 0; }
+			if { scrollY < maxScroll } then {
 				scrollY: scrollY + 1;
 				invalidate();
 				return true;
-			});
+			}
 			return false;
-		});
-		if({ event:isLeftPress() }, {
+		}
+		if { event:isLeftPress() } then {
 			focusTarget:requestFocus();
 			local Int is idx: scrollY + (event:y - boxY);
-			if({ idx >= 0 && idx < items:length() }, {
-				if({ idx == selectedIdx }, {
+			if { idx >= 0 && idx < items:length() } then {
+				if { idx == selectedIdx } then {
 					onActivate(selectedItem());
-				}, {
+				} else {
 					selectedIdx: idx;
 					onSelectChange(selectedItem());
-				});
+				}
 				invalidate();
-			});
+			}
 			return true;
-		});
+		}
 		return false;
 	}
 
 	## Performs handle key ([event]), returning `true` on success.
 	replace Function of Boolean is handleKey(KeyEvent is event){
-		if({ !focusTarget:focused }, { return false; });
-		if({ items:length() == 0 }, { return false; });
-		if({ event:isUp() }, {
-			if({ selectedIdx > 0 }, {
+		if { !focusTarget:focused } then { return false; }
+		if { items:length() == 0 } then { return false; }
+		if { event:isUp() } then {
+			if { selectedIdx > 0 } then {
 				selectedIdx: selectedIdx - 1;
 				onSelectChange(selectedItem());
 				invalidate();
-			});
+			}
 			return true;
-		});
-		if({ event:isDown() }, {
-			if({ selectedIdx + 1 < items:length() }, {
+		}
+		if { event:isDown() } then {
+			if { selectedIdx + 1 < items:length() } then {
 				selectedIdx: selectedIdx + 1;
 				onSelectChange(selectedItem());
 				invalidate();
-			});
+			}
 			return true;
-		});
-		if({ event:isEnter() && !event:isRepeat() }, {
+		}
+		if { event:isEnter() && !event:isRepeat() } then {
 			onActivate(selectedItem());
 			return true;
-		});
+		}
 		return false;
 	}
 

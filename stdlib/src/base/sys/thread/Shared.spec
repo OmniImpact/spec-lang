@@ -26,10 +26,10 @@ Class is Shared of T{
 
 	## Destroys native/backing storage owned by this instance.
 	Function is destroy(){
-		if({ mutex != 0 }, {
+		if { mutex != 0 } then {
 			Thread:mutexDestroy(handle: mutex);
 			mutex: 0;
-		});
+		}
 	}
 
 	local Function is invokeAction(Function is action, T is val){
@@ -44,14 +44,14 @@ Class is Shared of T{
 	## guarded value, and guarantees unlock via [Defer] on normal or error exit.
 	Function is with(Function is action){
 		local Int is tid: Thread:currentId();
-		if({ ownerTid == tid }, {
+		if { ownerTid == tid } then {
 			lockDepth: lockDepth + 1;
 			Defer:push(action: local Function(){
 				lockDepth: lockDepth - 1;
 			});
 			invokeAction(action: action, val: value);
 			return;
-		});
+		}
 		Thread:mutexLock(handle: mutex);
 		ownerTid: tid;
 		lockDepth: 1;
@@ -66,9 +66,9 @@ Class is Shared of T{
 	## Returns the currently stored value under the lock.
 	Function of T is get(){
 		local Int is tid: Thread:currentId();
-		if({ ownerTid == tid }, {
+		if { ownerTid == tid } then {
 			return value;
-		});
+		}
 		Thread:mutexLock(handle: mutex);
 		local T is out: value;
 		Thread:mutexUnlock(handle: mutex);
@@ -78,10 +78,10 @@ Class is Shared of T{
 	## Replaces the stored value under the lock.
 	Function is set(T is value){
 		local Int is tid: Thread:currentId();
-		if({ ownerTid == tid }, {
+		if { ownerTid == tid } then {
 			:value: value;
 			return;
-		});
+		}
 		Thread:mutexLock(handle: mutex);
 		:value: value;
 		Thread:mutexUnlock(handle: mutex);
@@ -90,14 +90,14 @@ Class is Shared of T{
 	## Atomically transforms the stored value under the lock: `value = action(value)`.
 	Function is update(Function is action){
 		local Int is tid: Thread:currentId();
-		if({ ownerTid == tid }, {
+		if { ownerTid == tid } then {
 			lockDepth: lockDepth + 1;
 			Defer:push(action: local Function(){
 				lockDepth: lockDepth - 1;
 			});
 			value: invokeUpdate(action: action, val: value);
 			return;
-		});
+		}
 		Thread:mutexLock(handle: mutex);
 		ownerTid: tid;
 		lockDepth: 1;

@@ -40,7 +40,7 @@ Class of Widget is TextLine{
 	## Computes/returns measure width (`Int`) from [maxW].
 	replace Function of Int is measureWidth(Int is maxW){
 		local Int is len: if({ width > 0 }, { width }, { textValue:length() });
-		if({ len > maxW }, { return maxW; });
+		if { len > maxW } then { return maxW; }
 		return len;
 	}
 
@@ -49,7 +49,7 @@ Class of Widget is TextLine{
 
 	## Executes paint with [buf], [renderer].
 	replace Function is paint(TheoBuffer is buf, TheoRenderer is renderer){
-		if({ boxW <= 0 || boxH <= 0 }, { return; });
+		if { boxW <= 0 || boxH <= 0 } then { return; }
 		local TheoColor is effColor: if({ color:isSet() }, { color }, { activeTheme:foreground });
 		buf:drawText(x: boxX, y: boxY, text: textValue, fg: effColor, bold: bold);
 	}

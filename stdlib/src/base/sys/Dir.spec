@@ -17,9 +17,9 @@ Class is Dir{
 
 	local Function of Int is cstrOf(String is s){
 		local Int is sAddr: Mem:objToAddr(obj: s);
-		if({ sAddr == 0 || Mem:loadI64(ptr: sAddr, byteOffset: 8) == 0 }, {
+		if { sAddr == 0 || Mem:loadI64(ptr: sAddr, byteOffset: 8) == 0 } then {
 			return 0;
-		});
+		}
 		return Mem:loadI64(ptr: sAddr, byteOffset: 0);
 	}
 
@@ -34,27 +34,27 @@ Class is Dir{
 	Function of Array of String is dirList(String is path, Function is onError: local Function(SpecError of FileError is error){}){
 		local Array of String is out: Array();
 		local Int is pc: cstrOf(s: path);
-		if({ pc == 0 }, {
-			if({ Mem:hasClosure(cb: onError) }, {
+		if { pc == 0 } then {
+			if { Mem:hasClosure(cb: onError) } then {
 				onError(SpecError(kind: FileError:INVALID_PATH, description: 'invalid path'));
-			});
+			}
 			return out;
-		});
+		}
 		local Int is handle: base:sysinternal:Dir:pal_dir_open_cstr(path_cstr: pc);
-		if({ handle == 0 }, {
+		if { handle == 0 } then {
 			local Int is ec: base:sysinternal:Dir:pal_last_error_cstr();
 			local Int is elen: Mem:cstrLen(cstrAddr: ec);
-			if({ Mem:hasClosure(cb: onError) }, {
+			if { Mem:hasClosure(cb: onError) } then {
 				onError(SpecError(kind: FileError:IO_ERROR, description: Mem:strFromBytes(srcAddr: ec, len: elen)));
-			});
+			}
 			return out;
-		});
+		}
 		local Int is nameAddr: base:sysinternal:Dir:pal_dir_next(handle: handle);
-		while({ nameAddr != 0 }, {
+		while { nameAddr != 0 } {
 			local Int is nlen: Mem:cstrLen(cstrAddr: nameAddr);
 			out:add(item: Mem:strFromBytes(srcAddr: nameAddr, len: nlen));
 			nameAddr: base:sysinternal:Dir:pal_dir_next(handle: handle);
-		});
+		}
 		base:sysinternal:Dir:pal_dir_close(handle: handle);
 		return out;
 	}
@@ -87,16 +87,16 @@ Class is Dir{
 	## @return: Size in bytes, or -1.
 	Function of Int is fileSize(String is path){
 		local Int is pc: cstrOf(s: path);
-		if({ pc == 0 }, { return -1; });
+		if { pc == 0 } then { return -1; }
 		return base:sysinternal:Dir:pal_file_size_cstr(path_cstr: pc);
 	}
 
 	## Returns `true` when [path] exists and is a directory.
 	Function of Boolean is isDir(String is path){
 		local Int is pc: cstrOf(s: path);
-		if({ pc == 0 }, { return false; });
+		if { pc == 0 } then { return false; }
 		local Int is handle: base:sysinternal:Dir:pal_dir_open_cstr(path_cstr: pc);
-		if({ handle == 0 }, { return false; });
+		if { handle == 0 } then { return false; }
 		base:sysinternal:Dir:pal_dir_close(handle: handle);
 		return true;
 	}
@@ -104,40 +104,40 @@ Class is Dir{
 	## Creates a single directory at [path]; returns `true` on success.
 	Function of Boolean is makeDir(String is path){
 		local Int is pc: cstrOf(s: path);
-		if({ pc == 0 }, { return false; });
+		if { pc == 0 } then { return false; }
 		return base:sysinternal:Dir:pal_dir_mkdir(path_cstr: pc);
 	}
 
 	## Creates [path] and any missing parent directories; returns `true` if [path] exists as a directory.
 	Function of Boolean is makeDirAll(String is path){
-		if({ path == '' }, { return false; });
-		if({ isDir(path: path) }, { return true; });
+		if { path == '' } then { return false; }
+		if { isDir(path: path) } then { return true; }
 		local String is norm: path:replaceAll(search: "\\", replacement: '/');
 		local Boolean is isAbs: norm:startsWith(prefix: '/');
 		local Array of String is parts: norm:split(delimiter: '/');
 		local String is cur: if({ isAbs }, { '' }, { '.' });
 		local Int is i: 0;
-		while({ i < parts:length() }, {
+		while { i < parts:length() } {
 			local String is seg: parts:get(index: i, default: '');
-			if({ seg != '' }, {
-				if({ cur == '' }, {
+			if { seg != '' } then {
+				if { cur == '' } then {
 					cur: '/' . seg;
-				}, {
-					if({ cur == '.' }, { cur: seg; }, { cur: cur . '/' . seg; });
-				});
-				if({ !isDir(path: cur) }, {
+				} else {
+					if { cur == '.' } then { cur: seg; } else { cur: cur . '/' . seg; }
+				}
+				if { !isDir(path: cur) } then {
 					makeDir(path: cur);
-				});
-			});
+				}
+			}
 			i: i + 1;
-		});
+		}
 		return isDir(path: path);
 	}
 
 	## Removes an empty directory at [path]; returns `true` on success.
 	Function of Boolean is removeDir(String is path){
 		local Int is pc: cstrOf(s: path);
-		if({ pc == 0 }, { return false; });
+		if { pc == 0 } then { return false; }
 		return base:sysinternal:Dir:pal_dir_rmdir(path_cstr: pc);
 	}
 
@@ -145,10 +145,10 @@ Class is Dir{
 	Function of FileInfo is fileInfo(String is path){
 		local FileInfo is info: FileInfo(path: path);
 		local Int is pc: cstrOf(s: path);
-		if({ pc == 0 }, { return info; });
+		if { pc == 0 } then { return info; }
 		local Int is buf: Mem:alloc(bytes: 64);
 		local Boolean is ok: base:sysinternal:Dir:pal_file_stat_cstr(path_cstr: pc, out_buf_addr: buf);
-		if({ ok }, {
+		if { ok } then {
 			info:exists: Mem:loadI64(ptr: buf, byteOffset: 0) != 0;
 			info:isDir: Mem:loadI64(ptr: buf, byteOffset: 8) != 0;
 			info:size: Mem:loadI64(ptr: buf, byteOffset: 16);
@@ -159,15 +159,15 @@ Class is Dir{
 			info:mode: Mem:loadI64(ptr: buf, byteOffset: 56);
 			local Int is nameBuf: Mem:alloc(bytes: 256);
 			local Int is uLen: base:sysinternal:Dir:pal_uid_name(uid: info:ownerUid, out_buf_addr: nameBuf, cap: 256);
-			if({ uLen > 0 }, {
+			if { uLen > 0 } then {
 				info:ownerName: Mem:strFromBytes(srcAddr: nameBuf, len: uLen);
-			});
+			}
 			local Int is gLen: base:sysinternal:Dir:pal_gid_name(gid: info:ownerGid, out_buf_addr: nameBuf, cap: 256);
-			if({ gLen > 0 }, {
+			if { gLen > 0 } then {
 				info:groupName: Mem:strFromBytes(srcAddr: nameBuf, len: gLen);
-			});
+			}
 			Mem:free(ptr: nameBuf);
-		});
+		}
 		Mem:free(ptr: buf);
 		return info;
 	}

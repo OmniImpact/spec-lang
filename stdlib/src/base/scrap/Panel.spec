@@ -34,12 +34,12 @@ Class of Node is Panel{
 
 		local Int is w: fw;
 		local Int is h: fh;
-		if({ children:length() > 0 }, {
+		if { children:length() > 0 } then {
 			local Constraints is inner: c:deflate(dw: padX, dh: padY);
 			local Size is csz: children:get(index: 0):measure(c: inner);
-			if({ fw <= 0 }, { w: csz:width + padX; });
-			if({ fh <= 0 }, { h: csz:height + padY; });
-		});
+			if { fw <= 0 } then { w: csz:width + padX; }
+			if { fh <= 0 } then { h: csz:height + padY; }
+		}
 		return Size(width: c:clampW(w: w), height: c:clampH(h: h));
 	}
 

@@ -94,7 +94,7 @@ Class is TerminalViewModel{
 	){
 		local String is cmd: if({ command != '' }, { command }, { defaultShell() });
 		local Boolean is ok: pty:spawn(command: cmd, args: Array(), cwd: cwd, cols: buffer:cols, rows: buffer:rows);
-		if({ !ok }, { return false; });
+		if { !ok } then { return false; }
 
 		stateLock:lock();
 		stopping: false;
@@ -106,19 +106,19 @@ Class is TerminalViewModel{
 		local Channel of String is chOut: outChannel;
 		scope:spawn(task: local Function(){
 			forever(worker: {
-				if({ roSelf:get():isStopping() }, { return false; });
+				if { roSelf:get():isStopping() } then { return false; }
 				local String is chunk: roSelf:get():pty:readChunk(maxBytes: 32768);
-				if({ chunk:length() > 0 }, {
+				if { chunk:length() > 0 } then {
 					chOut:send(item: chunk);
 					roApp:get():requestUiRedraw();
 					Process:sleep(milliseconds: 1);
 					return true;
-				});
-				if({ !roSelf:get():pty:isAlive() }, {
+				}
+				if { !roSelf:get():pty:isAlive() } then {
 					roSelf:get():markExited();
 					roApp:get():requestUiRedraw();
 					return false;
-				});
+				}
 				Process:sleep(milliseconds: 8);
 				return true;
 			});
@@ -145,30 +145,30 @@ Class is TerminalViewModel{
 	Function of Boolean is poll(){
 		local Boolean is changed: false;
 		local Int is budget: 16;
-		while({ budget > 0 }, {
+		while { budget > 0 } {
 			local String is chunk: outChannel:tryReceive(default: '');
-			if({ chunk == '' }, {
+			if { chunk == '' } then {
 				budget: 0;
-			}, {
+			} else {
 				parser:feed(chunk: chunk, buf: buffer);
 				changed: true;
 				budget--;
-			});
-		});
+			}
+		}
 		return changed;
 	}
 
 	## Sends keyboard input [text] to the PTY and snaps viewport to the live bottom.
 	Function is sendInput(String is text){
-		if({ text:length() == 0 }, { return; });
+		if { text:length() == 0 } then { return; }
 		buffer:scrollOffset: 0;
 		pty:write(text: text);
 	}
 
 	## Resizes both the [TerminalBuffer] and the underlying [Pty].
 	Function is resize(Int is cols, Int is rows){
-		if({ cols <= 1 || rows <= 1 }, { return; });
-		if({ cols == buffer:cols && rows == buffer:rows }, { return; });
+		if { cols <= 1 || rows <= 1 } then { return; }
+		if { cols == buffer:cols && rows == buffer:rows } then { return; }
 		buffer:resize(newCols: cols, newRows: rows);
 		pty:resize(cols: cols, rows: rows);
 	}

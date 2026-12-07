@@ -60,13 +60,13 @@ Class of SuitView, BrowserHost is BrowserView{
 
 	local Function is openProjectAsync(String is dirPath){
 		local String is normDir: vm:prepareOpenDirectory(dirPath: dirPath);
-		if({ normDir != '' }, {
+		if { normDir != '' } then {
 			workers:requestIndex(dir: normDir);
 			vm:prepareLint(dirPath: normDir);
 			workers:requestLint(dir: normDir);
 			vm:prepareUnitDiscovery(dirPath: normDir);
 			workers:requestUnitDiscovery(dir: normDir);
-		});
+		}
 	}
 
 	replace Function is onTreeUpdated(Array of TreeNode is roots){
@@ -76,12 +76,12 @@ Class of SuitView, BrowserHost is BrowserView{
 
 	replace Function is onSearchUpdated(Array of SearchHit is hits, Boolean is hasQuery){
 		local Array of Node is cards: Array();
-		if({ hasQuery }, {
-			if({ hits:length() == 0 }, {
+		if { hasQuery } then {
+			if { hits:length() == 0 } then {
 				cards:add(item: Label(text: BrowserStrings:NO_MATCHES_LABEL, muted: true) as Node);
-			}, {
+			} else {
 				local Int is i: 0;
-				while({ i < hits:length() }, {
+				while { i < hits:length() } {
 					local SearchHit is h: hits:get(index: i);
 					cards:add(item: cardView:compact(
 						hit: h,
@@ -90,9 +90,9 @@ Class of SuitView, BrowserHost is BrowserView{
 						}
 					));
 					i: i + 1;
-				});
-			});
-		});
+				}
+			}
+		}
 		searchCardsCol:setChildren(children: cards);
 		searchCardsCol:applyTheme(theme: theme);
 		leftPane:markLayoutDirty();
@@ -343,36 +343,36 @@ Class of SuitView, BrowserHost is BrowserView{
 
 		:vm:onLintBreakdownChange: local Function(){
 			lintBreakdownTable:setRows(next: :vm:lintBreakdownRows);
-			if({ :vm:lintBreakdownRows:length() >= 4 }, {
+			if { :vm:lintBreakdownRows:length() >= 4 } then {
 				lintBreakdownTable:setCellTextTintKind(row: 0, col: 1, tintKind: if({ :vm:lintReport:warnings > 0 }, { -1 }, { 1 }));
 				lintBreakdownTable:setCellTextTintKind(row: 1, col: 1, tintKind: if({ :vm:lintReport:notices > 0 }, { 2 }, { 1 }));
 				lintBreakdownTable:setCellTextTintKind(row: 2, col: 1, tintKind: 3);
 				lintBreakdownTable:setCellTextTintKind(row: 3, col: 1, tintKind: 0);
-			});
+			}
 			lintBreakdownTable:markLayoutDirty();
 
 			local Int is dotArgb: 0;
-			if({ :vm:hasLintReport:current() }, {
+			if { :vm:hasLintReport:current() } then {
 				local Theme is th: leftTabs:activeTheme;
 				local Boolean is isDarkBg: th:foreground:background:fill:baseColorA():luminance() > 0.5;
-				if({ :vm:lintReport:broken > 0 }, {
+				if { :vm:lintReport:broken > 0 } then {
 					local Color is c: th:tints:alert:baseColorA();
 					local Color is adj: if({ isDarkBg }, { c:saturate(amount: 0.45):lighten(amount: 0.32) }, { c:saturate(amount: 0.45):darken(amount: 0.48) });
 					dotArgb: adj:toArgb();
-				}, {
-					if({ :vm:lintReport:warnings > 0 }, {
+				} else {
+					if { :vm:lintReport:warnings > 0 } then {
 						local Color is c: th:tints:negative:baseColorA();
 						local Color is adj: if({ isDarkBg }, { c:saturate(amount: 0.45):lighten(amount: 0.32) }, { c:saturate(amount: 0.45):darken(amount: 0.48) });
 						dotArgb: adj:toArgb();
-					}, {
-						if({ :vm:lintReport:notices > 0 }, {
+					} else {
+						if { :vm:lintReport:notices > 0 } then {
 							local Color is c: th:tints:neutral:baseColorA();
 							local Color is adj: if({ isDarkBg }, { c:saturate(amount: 0.45):lighten(amount: 0.32) }, { c:saturate(amount: 0.45):darken(amount: 0.48) });
 							dotArgb: adj:toArgb();
-						});
-					});
-				});
-			});
+						}
+					}
+				}
+			}
 			leftTabs:setTabDot(idx: 1, argbColor: dotArgb);
 		};
 
@@ -384,21 +384,21 @@ Class of SuitView, BrowserHost is BrowserView{
 		};
 
 		:vm:onProjectFilesChanged: local Function(String is changedPath){
-			if({ changedPath:sEndsWith(suffix: '.spec') && :vm:docIndex:rootDir != '' }, {
+			if { changedPath:sEndsWith(suffix: '.spec') && :vm:docIndex:rootDir != '' } then {
 				local String is projRoot: :vm:docIndex:rootDir;
-				if({ :vm:lintingActive:current() }, {
+				if { :vm:lintingActive:current() } then {
 					:vm:pendingLintRefresh: true;
-				}, {
+				} else {
 					:vm:prepareLint(dirPath: projRoot);
 					workers:requestLint(dir: projRoot);
-				});
-				if({ :vm:unitDiscoveringActive || :vm:unitRunning:current() }, {
+				}
+				if { :vm:unitDiscoveringActive || :vm:unitRunning:current() } then {
 					:vm:pendingUnitRefresh: true;
-				}, {
+				} else {
 					:vm:refreshUnitDiscovery(dirPath: projRoot);
 					workers:requestUnitDiscovery(dir: projRoot);
-				});
-			});
+				}
+			}
 		};
 
 		local GridFlexH is midSplit: GridFlexH(
@@ -435,31 +435,31 @@ Class of SuitView, BrowserHost is BrowserView{
 
 		:vm:searchingActive:collect(onEmit: local Function(Boolean is active){
 			searchInput:setEnabled(next: !active);
-			if({ active }, {
+			if { active } then {
 				openSearchTabBtn:enabled: false;
 				openSearchTabWrap:setVisible(next: false);
-			});
+			}
 			indexProgress:setVisible(next: :vm:indexingActive:current() || :vm:searchingActive:current());
 			app:requestUiRedraw();
 		});
 
 		:vm:searchExpanded:collect(onEmit: local Function(Boolean is expanded){
-			if({ !expanded }, {
+			if { !expanded } then {
 				searchGridPanel:sizePt: 42.0;
-			}, {
-				if({ searchGridPanel:sizePt < 200.0 }, {
+			} else {
+				if { searchGridPanel:sizePt < 200.0 } then {
 					searchGridPanel:sizePt: 220.0;
-				});
-			});
+				}
+			}
 			leftPane:markLayoutDirty();
 			app:requestUiRedraw();
 		});
 
 		searchInput:onSubmit: local Function(String is val){
 			local String is q: :vm:prepareSearch(query: val);
-			if({ q != '' }, {
+			if { q != '' } then {
 				workers:requestSearch(query: q);
-			});
+			}
 		};
 		searchInput:onChange: local Function(String is next){
 			:vm:onSearchInputChanged(text: next);
@@ -473,9 +473,9 @@ Class of SuitView, BrowserHost is BrowserView{
 			directoryMode: BoolEmitter(initial: true),
 			initialDir: '.',
 			onSelect: local Function(Array of String is paths){
-				if({ paths:length() > 0 }, {
+				if { paths:length() > 0 } then {
 					openProjectAsync(dirPath: paths:get(index: 0));
-				});
+				}
 			}
 		);
 		dirDlg:applyTheme(theme: theme);
@@ -504,20 +504,20 @@ Class of SuitView, BrowserHost is BrowserView{
 				app:stop();
 			},
 			onThemePreset: local Function(ThemePreset is preset){
-				if({ onThemeSyncSlot:length() > 0 }, {
+				if { onThemeSyncSlot:length() > 0 } then {
 					local Function is syncFn: onThemeSyncSlot:get(index: 0);
 					syncFn(preset);
-				}, {
+				} else {
 					:vm:applyThemePreset(preset: preset);
-				});
+				}
 			},
 			onUiScale: local Function(Float is scale){
-				if({ onScaleSyncSlot:length() > 0 }, {
+				if { onScaleSyncSlot:length() > 0 } then {
 					local Function is syncFn: onScaleSyncSlot:get(index: 0);
 					syncFn(scale);
-				}, {
+				} else {
 					:vm:applyUiScale(scale: scale);
-				});
+				}
 			},
 			onToggleFullColorEmoji: {
 				:vm:toggleFullColorEmoji();
@@ -589,22 +589,22 @@ Class of SuitView, BrowserHost is BrowserView{
 			ctxMenu:viewportH: h;
 
 			local Float is maxProgPt: ((w as Float) / 4.0) / theme:sizes:uiScaleFactor;
-			if({ maxProgPt < 40.0 }, { maxProgPt: 40.0; });
-			if({ indexProgress:maxWidthPt != maxProgPt }, {
+			if { maxProgPt < 40.0 } then { maxProgPt: 40.0; }
+			if { indexProgress:maxWidthPt != maxProgPt } then {
 				indexProgress:maxWidthPt: maxProgPt;
 				indexProgress:markLayoutDirty();
-			});
+			}
 
 			workers:poll(vm: :vm);
-			if({ indexProgress:visible }, {
+			if { indexProgress:visible } then {
 				app:requestUiRedraw();
-			});
+			}
 			:vm:pollWatcher();
 		};
 
-		if({ initialDir != '' }, {
+		if { initialDir != '' } then {
 			openProjectAsync(dirPath: initialDir);
-		});
+		}
 
 		return app;
 	}

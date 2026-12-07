@@ -20,49 +20,49 @@ Class is PriorityQueue of T{
 	}
 
 	local Function of Boolean is higherPriority(T is a, T is b){
-		if({ isMax }, { return a > b; });
+		if { isMax } then { return a > b; }
 		return a < b;
 	}
 
 	local Function is siftUp(Int is startIdx){
 		local Int is idx: startIdx;
-		while({ idx > 0 }, {
+		while { idx > 0 } {
 			local Int is parent: (idx - 1) / 2;
 			local T is curVal: heap:get(index: idx, default: zeroVal);
 			local T is parVal: heap:get(index: parent, default: zeroVal);
-			if({ higherPriority(a: curVal, b: parVal) }, {
+			if { higherPriority(a: curVal, b: parVal) } then {
 				heap:set(index: idx, item: parVal);
 				heap:set(index: parent, item: curVal);
 				idx: parent;
-			}, {
+			} else {
 				return;
-			});
-		});
+			}
+		}
 	}
 
 	local Function is siftDown(Int is startIdx){
 		local Int is n: heap:length();
 		local Int is idx: startIdx;
-		while({ true }, {
+		while { true } {
 			local Int is left: idx * 2 + 1;
 			local Int is right: left + 1;
 			local Int is best: idx;
-			if({ left < n }, {
-				if({ higherPriority(a: heap:get(index: left, default: zeroVal), b: heap:get(index: best, default: zeroVal)) }, {
+			if { left < n } then {
+				if { higherPriority(a: heap:get(index: left, default: zeroVal), b: heap:get(index: best, default: zeroVal)) } then {
 					best: left;
-				});
-			});
-			if({ right < n }, {
-				if({ higherPriority(a: heap:get(index: right, default: zeroVal), b: heap:get(index: best, default: zeroVal)) }, {
+				}
+			}
+			if { right < n } then {
+				if { higherPriority(a: heap:get(index: right, default: zeroVal), b: heap:get(index: best, default: zeroVal)) } then {
 					best: right;
-				});
-			});
-			if({ best == idx }, { return; });
+				}
+			}
+			if { best == idx } then { return; }
 			local T is tmp: heap:get(index: idx, default: zeroVal);
 			heap:set(index: idx, item: heap:get(index: best, default: zeroVal));
 			heap:set(index: best, item: tmp);
 			idx: best;
-		});
+		}
 	}
 
 	## Computes/returns length (`Int`).
@@ -84,20 +84,20 @@ Class is PriorityQueue of T{
 
 	## Returns the highest-priority element without removing it, or [default] if empty.
 	Function of T is peek(T is default){
-		if({ heap:length() == 0 }, { return default; });
+		if { heap:length() == 0 } then { return default; }
 		return heap:get(index: 0, default: default);
 	}
 
 	## Removes and returns the highest-priority element in O(log n) time, or [default] if empty.
 	Function of T is pop(T is default){
 		local Int is n: heap:length();
-		if({ n == 0 }, { return default; });
+		if { n == 0 } then { return default; }
 		local T is top: heap:get(index: 0, default: default);
 		local T is last: heap:pop(default: default);
-		if({ heap:length() > 0 }, {
+		if { heap:length() > 0 } then {
 			heap:set(index: 0, item: last);
 			siftDown(startIdx: 0);
-		});
+		}
 		return top;
 	}
 

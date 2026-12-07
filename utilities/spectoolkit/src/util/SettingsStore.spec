@@ -28,18 +28,18 @@ Class is SettingsStore{
 
 	local Function of Map of Any is readSettingsMap(){
 		local Map of Any is obj: [:];
-		if({ overridePath != '' }, {
-			if({ fileExists(path: overridePath) }, {
+		if { overridePath != '' } then {
+			if { fileExists(path: overridePath) } then {
 				local String is raw: fileRead(path: overridePath, default: '', onSuccess: {}, onError: {});
-				if({ raw:trim() != '' }, {
+				if { raw:trim() != '' } then {
 					match(on: Json():parseMapResult(text: raw), when: [
 						Result:Ok: local Function(Map of Any is m){ obj: m; }
 					], default: {});
-				});
-			});
-		}, {
+				}
+			}
+		} else {
 			obj: config:loadMap();
-		});
+		}
 		return obj;
 	}
 
@@ -48,11 +48,11 @@ Class is SettingsStore{
 			'theme': themeName,
 			'scale': JsonNumber(rawText: uiScale as String, isFloating: true)
 		];
-		if({ overridePath != '' }, {
+		if { overridePath != '' } then {
 			fileWrite(path: overridePath, content: Json():stringify(value: obj), onSuccess: {}, onError: {});
-		}, {
+		} else {
 			config:saveMap(obj: obj);
-		});
+		}
 	}
 
 	## Loads saved settings from [AppConfig] (or [overridePath]) and returns the configured [ThemePreset].
@@ -63,7 +63,7 @@ Class is SettingsStore{
 		themeName: if({ t == 'dark' }, { 'dark' }, { 'light' });
 		local Float is s: j:getFloat(obj: obj, key: 'scale', default: 1.0);
 		uiScale: if({ s >= 0.5 && s <= 2.5 }, { s }, { 1.0 });
-		if({ themeName == 'dark' }, { return ThemePreset:DARK; });
+		if { themeName == 'dark' } then { return ThemePreset:DARK; }
 		return ThemePreset:LIGHT;
 	}
 

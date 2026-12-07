@@ -37,29 +37,29 @@ Class of Widget is Overlay{
 	Function is show(Widget is anchor: Widget()){
 		:anchor: anchor;
 		open: true;
-		if({ blocking }, {
+		if { blocking } then {
 			local Array of FocusTarget is fts: Array();
 			local Array of Widget is fws: Array();
 			content:collectFocus(targets: fts, owners: fws);
-			if({ fts:length() > 0 }, {
+			if { fts:length() > 0 } then {
 				fts:get(index: 0):requestFocus();
-			});
-		});
+			}
+		}
 		invalidate();
 	}
 
 	## Closes this overlay and restores focus to [anchor] if blocking and [anchor] has a [FocusTarget].
 	Function is close(){
-		if({ !open }, { return; });
+		if { !open } then { return; }
 		open: false;
-		if({ blocking }, {
+		if { blocking } then {
 			local Array of FocusTarget is fts: Array();
 			local Array of Widget is fws: Array();
 			anchor:collectFocus(targets: fts, owners: fws);
-			if({ fts:length() > 0 }, {
+			if { fts:length() > 0 } then {
 				fts:get(index: 0):requestFocus();
-			});
-		});
+			}
+		}
 		onClose();
 		invalidate();
 	}
@@ -87,37 +87,37 @@ Class of Widget is Overlay{
 
 	## Executes paint with [buf], [renderer].
 	replace Function is paint(TheoBuffer is buf, TheoRenderer is renderer){
-		if({ !open }, { return; });
+		if { !open } then { return; }
 		content:paint(buf: buf, renderer: renderer);
 	}
 
 	## Performs handle key ([event]), returning `true` on success.
 	replace Function of Boolean is handleKey(KeyEvent is event){
-		if({ !open }, { return false; });
-		if({ !blocking }, { return false; });
-		if({ content:handleKey(event: event) }, {
+		if { !open } then { return false; }
+		if { !blocking } then { return false; }
+		if { content:handleKey(event: event) } then {
 			return true;
-		});
-		if({ closeOnEsc && event:isEsc() }, {
+		}
+		if { closeOnEsc && event:isEsc() } then {
 			close();
-		});
+		}
 		return true;
 	}
 
 	## Performs handle mouse ([event]), returning `true` on success.
 	replace Function of Boolean is handleMouse(MouseEvent is event){
-		if({ !open }, { return false; });
-		if({ !blocking }, { return false; });
+		if { !open } then { return false; }
+		if { !blocking } then { return false; }
 		content:handleMouse(event: event);
-		if({ closeOnBackdrop && event:isLeftPress() && !content:containsPoint(x: event:x, y: event:y) }, {
+		if { closeOnBackdrop && event:isLeftPress() && !content:containsPoint(x: event:x, y: event:y) } then {
 			close();
-		});
+		}
 		return true;
 	}
 
 	## Executes collect focus with [targets], [owners].
 	replace Function is collectFocus(Array of FocusTarget is targets, Array of Widget is owners){
-		if({ !open || !blocking }, { return; });
+		if { !open || !blocking } then { return; }
 		content:collectFocus(targets: targets, owners: owners);
 	}
 

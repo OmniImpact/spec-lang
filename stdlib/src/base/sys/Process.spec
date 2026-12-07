@@ -24,14 +24,14 @@ Class is Process{
 
 	local Function of Int is buildCArgv(Array of String is args){
 		local Int is n: args:length();
-		if({ n <= 0 }, { return 0; });
+		if { n <= 0 } then { return 0; }
 		local Int is buf: Mem:alloc(bytes: n * 8);
 		local Int is i: 0;
-		while({ i < n }, {
+		while { i < n } {
 			local String is s: args:get(index: i, default: '');
 			Mem:storeI64(ptr: buf, byteOffset: i * 8, val: cstrAddr(s: s));
 			i: i + 1;
-		});
+		}
 		return buf;
 	}
 
@@ -44,7 +44,7 @@ Class is Process{
 		local Int is n: args:length();
 		local Int is argvBuf: buildCArgv(args: args);
 		local Int is code: base:sysinternal:Process:pal_process_execute_cstr(cmd_cstr: cstrAddr(s: command), argv_addr: argvBuf, nargs: n);
-		if({ argvBuf != 0 }, { Mem:free(ptr: argvBuf); });
+		if { argvBuf != 0 } then { Mem:free(ptr: argvBuf); }
 		return code;
 	}
 
@@ -66,7 +66,7 @@ Class is Process{
 		local Int is argvBuf: buildCArgv(args: args);
 		local Int is outBuf: Mem:alloc(bytes: 32);
 		base:sysinternal:Process:pal_process_measure_cstr(cmd_cstr: cstrAddr(s: command), argv_addr: argvBuf, nargs: n, out_addr: outBuf);
-		if({ argvBuf != 0 }, { Mem:free(ptr: argvBuf); });
+		if { argvBuf != 0 } then { Mem:free(ptr: argvBuf); }
 		local Map of String is m: Map();
 		m:set(key: 'exit', value: Mem:loadI64(ptr: outBuf, byteOffset: 0) as String);
 		m:set(key: 'wall_us', value: Mem:loadI64(ptr: outBuf, byteOffset: 8) as String);
@@ -97,7 +97,7 @@ Class is Process{
 	## @return: The environment variable value.
 	Function of String is getEnv(String is key, String is default){
 		local Int is valCstr: base:sysinternal:Process:pal_getenv(key_cstr: cstrAddr(s: key));
-		if({ valCstr == 0 }, { return default; });
+		if { valCstr == 0 } then { return default; }
 		return Mem:strFromBytes(srcAddr: valCstr, len: Mem:cstrLen(cstrAddr: valCstr));
 	}
 
@@ -106,7 +106,7 @@ Class is Process{
 	## @return: Operating system name string.
 	Function of String is osName(){
 		local Int is cstr: base:sysinternal:Process:pal_os_name();
-		if({ cstr == 0 }, { return 'unknown'; });
+		if { cstr == 0 } then { return 'unknown'; }
 		return Mem:strFromBytes(srcAddr: cstr, len: Mem:cstrLen(cstrAddr: cstr));
 	}
 
@@ -170,9 +170,9 @@ Class is Process{
 	## Starts the background resource monitor task inside [scope] (samples RSS and CPU).
 	Function is monitorStart(ThreadScope is scope){
 		scope:spawn(task: local Function(){
-			if({ !scope:isCancelled() }, {
+			if { !scope:isCancelled() } then {
 				base:sysinternal:Process:monitor_start();
-			});
+			}
 		});
 	}
 

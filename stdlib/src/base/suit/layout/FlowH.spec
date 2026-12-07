@@ -15,9 +15,9 @@ Class of Flow is FlowH{
 		:mainGapPt: mainGapPt;
 		:crossGapPt: crossGapPt;
 		local Int is i: 0;
-		while({ i < children:length() }, {
+		while { i < children:length() } {
 			addChild(child: children:get(index: i));
 			i: i + 1;
-		});
+		}
 	}
 }

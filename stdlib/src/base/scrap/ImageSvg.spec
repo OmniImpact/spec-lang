@@ -114,8 +114,8 @@ Class of Node is ImageSvg{
 		local Float is defPt: activeTheme:sizes:baseTextPt * 1.6;
 		local Int is w: px(pt: if({ widthPt > 0.0 }, { widthPt }, { defPt }) * uiSf);
 		local Int is h: px(pt: if({ heightPt > 0.0 }, { heightPt }, { defPt }) * uiSf);
-		if({ w < 8 }, { w: 8; });
-		if({ h < 8 }, { h: 8; });
+		if { w < 8 } then { w: 8; }
+		if { h < 8 } then { h: 8; }
 		return Size(width: c:clampW(w: w), height: c:clampH(h: h));
 	}
 
@@ -127,9 +127,9 @@ Class of Node is ImageSvg{
 	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
 		local Int is opacity: svgFade:resolveOpacity(svg: svg, w: bounds:width, h: bounds:height);
-		if({ opacity <= 0 }, { return; });
+		if { opacity <= 0 } then { return; }
 		local Boolean is doTint: useTint || hasTintMaterial;
-		if({ doTint }, {
+		if { doTint } then {
 			local Material is mat: if({ hasTintMaterial }, { tintMaterial }, { activeTheme:foreground });
 			ImageSvg:draw(
 				ctx: ctx,
@@ -143,7 +143,7 @@ Class of Node is ImageSvg{
 				useTint: true,
 				opacity: opacity
 			);
-		}, {
+		} else {
 			SvgRenderer:shared:draw(
 				ctx: ctx,
 				svgSrc: svg,
@@ -154,6 +154,6 @@ Class of Node is ImageSvg{
 				useTint: false,
 				opacity: opacity
 			);
-		});
+		}
 	}
 }

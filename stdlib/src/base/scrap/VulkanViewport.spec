@@ -70,7 +70,7 @@ Class of Node is VulkanViewport{
 			g: (next:green() as Float) / 255.0,
 			b: (next:blue() as Float) / 255.0
 		);
-		if({ vkReady && sphereInCube }, {
+		if { vkReady && sphereInCube } then {
 			vk:setMesh(
 				vertAddr: sphere:vertAddr,
 				vertBytes: sphere:vertBytes,
@@ -78,37 +78,37 @@ Class of Node is VulkanViewport{
 				idxBytes: sphere:idxBytes,
 				idxCount: sphere:idxCount
 			);
-		});
+		}
 	}
 
 	## Sets Blinn-Phong specularity in [0.0, 1.0].
 	Function is setSpecularity(Float is next){
 		local Float is v: next;
-		if({ v < 0.0 }, { v: 0.0; });
-		if({ v > 1.0 }, { v: 1.0; });
+		if { v < 0.0 } then { v: 0.0; }
+		if { v > 1.0 } then { v: 1.0; }
 		specularity: v;
 	}
 
 	## Sets room-cube reflectivity in [0.0, 1.0].
 	Function is setReflectivity(Float is next){
 		local Float is v: next;
-		if({ v < 0.0 }, { v: 0.0; });
-		if({ v > 1.0 }, { v: 1.0; });
+		if { v < 0.0 } then { v: 0.0; }
+		if { v > 1.0 } then { v: 1.0; }
 		reflectivity: v;
 	}
 
 	local Function is ensureVulkan(Int is w, Int is h){
-		if({ vkTried }, { return; });
+		if { vkTried } then { return; }
 		vkTried: true;
 		local SpirvBuilder is vertSpv: SpirvBuilder();
 		local SpirvBuilder is fragSpv: SpirvBuilder();
-		if({ sphereInCube }, {
+		if { sphereInCube } then {
 			vertSpv:buildLitReflectVertexShader();
 			fragSpv:buildLitReflectFragmentShader();
-		}, {
+		} else {
 			vertSpv:buildColorVertexShader();
 			fragSpv:buildColorFragmentShader();
-		});
+		}
 		local Boolean is ok: vk:createOffscreen(
 			width: w,
 			height: h,
@@ -119,25 +119,25 @@ Class of Node is VulkanViewport{
 		);
 		vertSpv:dispose();
 		fragSpv:dispose();
-		if({ !ok }, { return; });
+		if { !ok } then { return; }
 		vk:setClearColor(r: 0.0, g: 0.0, b: 0.0, a: 0.0);
-		if({ sphereInCube }, {
+		if { sphereInCube } then {
 			local Int is r36Bytes: 24 * 36;
-			if({ roomVert36Addr == 0 }, { roomVert36Addr: alloc(bytes: r36Bytes); });
+			if { roomVert36Addr == 0 } then { roomVert36Addr: alloc(bytes: r36Bytes); }
 			local Int is vi: 0;
-			while({ vi < 24 }, {
+			while { vi < 24 } {
 				local Int is srcOff: vi * 24;
 				local Int is dstOff: vi * 36;
 				local Int is k: 0;
-				while({ k < 24 }, {
+				while { k < 24 } {
 					storeI32(ptr: roomVert36Addr, byteOffset: dstOff + k, val: loadI32(ptr: roomCube:vertAddr, byteOffset: srcOff + k));
 					k: k + 4;
-				});
+				}
 				vk:packF32(dstAddr: roomVert36Addr, byteOffset: dstOff + 24, val: 0.0);
 				vk:packF32(dstAddr: roomVert36Addr, byteOffset: dstOff + 28, val: 0.0);
 				vk:packF32(dstAddr: roomVert36Addr, byteOffset: dstOff + 32, val: 0.0);
 				vi: vi + 1;
-			});
+			}
 			vk:setMesh(
 				vertAddr: sphere:vertAddr,
 				vertBytes: sphere:vertBytes,
@@ -152,7 +152,7 @@ Class of Node is VulkanViewport{
 				idxBytes: roomCube:idxBytes,
 				idxCount: roomCube:idxCount
 			);
-		}, {
+		} else {
 			vk:setMesh(
 				vertAddr: cube:vertAddr,
 				vertBytes: cube:vertBytes,
@@ -160,21 +160,21 @@ Class of Node is VulkanViewport{
 				idxBytes: cube:idxBytes,
 				idxCount: cube:idxCount
 			);
-		});
+		}
 		vkReady: true;
 	}
 
 	## Advances active animations to [nowMs], returning `true` while still animating.
 	replace Function of Boolean is stepAnimations(Int is nowMs){
-		if({ !visible || sphereInCube }, { return false; });
-		if({ lastTickMs > 0 }, {
+		if { !visible || sphereInCube } then { return false; }
+		if { lastTickMs > 0 } then {
 			local Int is dt: nowMs - lastTickMs;
-			if({ dt > 0 && dt < 200 }, {
+			if { dt > 0 && dt < 200 } then {
 				local Float is dtf: ((dt as Float) / 1000.0) * speedMult;
 				rotY: rotY + dtf * 1.1;
 				rotX: rotX + dtf * 0.65;
-			});
-		});
+			}
+		}
 		lastTickMs: nowMs;
 		return true;
 	}
@@ -189,23 +189,23 @@ Class of Node is VulkanViewport{
 
 	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
-		if({ bounds:width <= 0 || bounds:height <= 0 }, { return; });
+		if { bounds:width <= 0 || bounds:height <= 0 } then { return; }
 		ensureVulkan(w: bounds:width, h: bounds:height);
-		if({ !vkReady }, {
+		if { !vkReady } then {
 			local Int is fpx: px(pt: activeTheme:sizes:baseTextPt * activeTheme:sizes:uiScaleFactor);
 			local String is errMsg: vk:lastError();
 			local String is msg: if({ errMsg != '' }, { 'Vulkan unavailable: ' . errMsg }, { 'Vulkan unavailable' });
 			local Int is muted: activeTheme:foreground:background:fill:baseColorA():toArgb();
 			ctx:drawText(x: bounds:x + 8, y: bounds:y + bounds:height / 2, text: msg, color: muted, pixelHeight: fpx);
 			return;
-		});
+		}
 
 		local Int is needBytes: bounds:width * bounds:height * 4;
-		if({ outBufAddr == 0 || needBytes > outBufBytes }, {
-			if({ outBufAddr != 0 }, { free(ptr: outBufAddr); });
+		if { outBufAddr == 0 || needBytes > outBufBytes } then {
+			if { outBufAddr != 0 } then { free(ptr: outBufAddr); }
 			outBufAddr: alloc(bytes: needBytes);
 			outBufBytes: needBytes;
-		});
+		}
 
 		local Float is aspect: (:bounds:width as Float) / (:bounds:height as Float);
 		local Mat4 is proj: Mat4():perspective(fovRad: 0.785398, aspect: aspect, nearZ: 0.1, farZ: 20.0);
@@ -227,35 +227,35 @@ Class of Node is VulkanViewport{
 		vk:packF32(dstAddr: mvpAddr, byteOffset: 88, val: 0.40);
 		vk:packF32(dstAddr: mvpAddr, byteOffset: 92, val: 0.45);
 
-		if({ !vk:renderToPixels(mvpF32Addr: mvpAddr, outPixelsAddr: outBufAddr, width: bounds:width, height: bounds:height) }, {
+		if { !vk:renderToPixels(mvpF32Addr: mvpAddr, outPixelsAddr: outBufAddr, width: bounds:width, height: bounds:height) } then {
 			return;
-		});
+		}
 
 		ctx:blitArgb(dstX: bounds:x, dstY: bounds:y, srcAddr: outBufAddr, srcW: bounds:width, srcH: bounds:height);
 	}
 
 	## Releases native pixel/push-constant buffers, GPU meshes, and offscreen Vulkan state.
 	replace Function is dispose(){
-		if({ vkReady }, {
+		if { vkReady } then {
 			vk:shutdown();
 			vkReady: false;
-		});
+		}
 		cube:dispose();
 		roomCube:dispose();
 		sphere:dispose();
-		if({ mvpAddr != 0 }, {
+		if { mvpAddr != 0 } then {
 			free(ptr: mvpAddr);
 			mvpAddr: 0;
-		});
-		if({ outBufAddr != 0 }, {
+		}
+		if { outBufAddr != 0 } then {
 			free(ptr: outBufAddr);
 			outBufAddr: 0;
 			outBufBytes: 0;
-		});
-		if({ roomVert36Addr != 0 }, {
+		}
+		if { roomVert36Addr != 0 } then {
 			free(ptr: roomVert36Addr);
 			roomVert36Addr: 0;
-		});
+		}
 	}
 
 	## Destroys native/backing storage owned by this instance.

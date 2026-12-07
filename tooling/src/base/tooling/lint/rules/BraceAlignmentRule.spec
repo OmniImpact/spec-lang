@@ -29,69 +29,69 @@ Class of LintRule is BraceAlignmentRule{
 		local Array of String is srcLines: source:lines();
 		srcLines:each(action: local Function(String is line){
 			lineNum: lineNum + 1;
-			if({ masker:isInsideString() }, {
+			if { masker:isInsideString() } then {
 				masker:maskLine(line: line);
 				prevOpen: false;
 				return;
-			});
+			}
 			local String is masked: masker:maskLine(line: line);
 			local Int is tabs: line:countLeading(search: "\t");
 
 			local String is trimmed: masked;
 			local Boolean is trimming: true;
-			while({ trimming && trimmed:length() > 0 }, {
+			while { trimming && trimmed:length() > 0 } {
 				local String is first: trimmed:charAt(index: 0, default: '');
-				if({ first == ' ' || first == "\t" }, {
+				if { first == ' ' || first == "\t" } then {
 					trimmed: trimmed:substring(start: 1, end: trimmed:length());
-				}, {
+				} else {
 					trimming: false;
-				});
-			});
+				}
+			}
 			local String is firstCh: trimmed:charAt(index: 0, default: '');
 			local Int is pushTabs: tabs;
-			if({ trimmed:length() > 0 }, {
-				if({ firstCh == '&' || firstCh == '|' || firstCh == '.' || firstCh == '?' || prevOpen }, {
+			if { trimmed:length() > 0 } then {
+				if { firstCh == '&' || firstCh == '|' || firstCh == '.' || firstCh == '?' || prevOpen } then {
 					pushTabs: stmtTabs;
-				}, {
-					if({ firstCh != '}' }, {
+				} else {
+					if { firstCh != '}' } then {
 						stmtTabs: tabs;
-					});
-				});
-			});
+					}
+				}
+			}
 
-			if({ trimmed:length() > 0 && firstCh == '}' }, {
+			if { trimmed:length() > 0 && firstCh == '}' } then {
 				local Int is openCount: openTabs:length();
-				if({ openCount > 0 }, {
+				if { openCount > 0 } then {
 					local Int is expectedTabs: (openTabs:get(index: openCount - 1)) as Int;
-					if({ tabs != expectedTabs }, {
+					if { tabs != expectedTabs } then {
 						local String is msg: "Closing brace indented at {{tabs}} tab(s); the block opened at {{expectedTabs}} tab(s).";
 						issues:push(item: LintIssue(line: lineNum, isWarning: true, message: msg));
-					});
-				});
-			});
+					}
+				}
+			}
 
-			times(count: masked:length(), worker: local Function(Int is ci){
+			times masked:length() { (Int is ci)
 				local String is ch: masked:charAt(index: ci, default: '');
 				match(on: ch, when: [
 					'{': { openTabs:push(item: pushTabs); },
 					'}': {
-						if({ openTabs:length() > 0 }, {
+						if { openTabs:length() > 0 } then {
 							openTabs:pop();
-						});
+						}
 					}
 				]);
-			});
+			}
 
 			local String is tail: masked;
 			local Boolean is tTrimming: true;
-			while({ tTrimming && tail:length() > 0 }, {
+			while { tTrimming && tail:length() > 0 } {
 				local String is last: tail:charAt(index: tail:length() - 1, default: '');
-				if({ last == ' ' || last == "\t" }, {
+				if { last == ' ' || last == "\t" } then {
 					tail: tail:substring(start: 0, end: tail:length() - 1);
-				}, {
+				} else {
 					tTrimming: false;
-				});
-			});
+				}
+			}
 			prevOpen: tail:endsWith(suffix: '&&') || tail:endsWith(suffix: '||') || tail:endsWith(suffix: '&') || tail:endsWith(suffix: '|') ||
 				tail:endsWith(suffix: '+') || tail:endsWith(suffix: '-') || tail:endsWith(suffix: '*') || tail:endsWith(suffix: '.') || tail:endsWith(suffix: '?');
 		});

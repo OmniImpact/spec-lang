@@ -66,11 +66,11 @@ Class of BaseView is UndoHistoryPopoverView{
 	}
 
 	local Function of String is formatHistoryTime(Int is tsMs, Int is nowMs){
-		if({ tsMs <= 0 }, { return '—'; });
+		if { tsMs <= 0 } then { return '—'; }
 		local Int is diffSec: (nowMs - tsMs) / 1000;
-		if({ diffSec < 1 }, { return 'now'; });
-		if({ diffSec < 60 }, { return "{{diffSec}}s"; });
-		if({ diffSec <= 600 }, { return "{{diffSec / 60}}m"; });
+		if { diffSec < 1 } then { return 'now'; }
+		if { diffSec < 60 } then { return "{{diffSec}}s"; }
+		if { diffSec <= 600 } then { return "{{diffSec / 60}}m"; }
 		local DateTime is dt: DateTime:fromLocalEpochMs(epochMs: tsMs);
 		local Int is h24: dt:getHour();
 		local Int is min: dt:getMinute();
@@ -106,39 +106,39 @@ Class of BaseView is UndoHistoryPopoverView{
 		local Array of Array of String is nextRows: Array();
 		local Array of Int is stepIndices: Array();
 		table:cellWidgets: Array();
-		if({ ops:length() > 0 }, {
-			downto(start: ops:length() - 1, end: 0, worker: local Function(Int is i){
+		if { ops:length() > 0 } then {
+			downto (ops:length() - 1) 0 { (Int is i)
 				local Int is stepIdx: i + 1;
 				local TextEditOp is op: ops:get(index: i);
 				local String is tStr: formatHistoryTime(tsMs: op:timestampMs, nowMs: nowMs);
 				local String is cStr: if({ op:changeSummary != '' }, { op:changeSummary }, { op:label });
 				nextRows:add(item: Array([tStr, op:changeType, cStr, '']));
 				stepIndices:add(item: stepIdx);
-			});
+			}
 			nextRows:add(item: Array(['—', 'Initial', SpecEditStrings:UNDO_HISTORY_INITIAL, '']));
 			stepIndices:add(item: 0);
-		});
+		}
 		table:setRows(next: nextRows);
-		times(count: stepIndices:length(), worker: local Function(Int is r){
+		times stepIndices:length() { (Int is r)
 			local Int is sIdx: stepIndices:get(index: r);
 			table:setCellWidget(row: r, col: 3, widget: historyActionButton(stepIdx: sIdx, cursorIdx: curIdx));
-		});
+		}
 		table:markLayoutDirty();
 		panel:markLayoutDirty();
 	}
 
 	## Refreshes the timeline if the popover is currently open.
 	Function is refreshIfOpen(){
-		if({ popover:isOpen }, { refresh(); });
+		if { popover:isOpen } then { refresh(); }
 	}
 
 	## Toggles the undo-history popover open or closed.
 	Function is toggle(){
-		if({ popover:isOpen }, {
+		if { popover:isOpen } then {
 			popover:setOpen(next: false);
-		}, {
+		} else {
 			refresh();
 			popover:setOpen(next: true);
-		});
+		}
 	}
 }

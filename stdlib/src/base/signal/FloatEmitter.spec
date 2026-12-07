@@ -17,9 +17,9 @@ Class of Emitter is FloatEmitter{
 		initEmitter(replay: replay);
 		floatValue: initial;
 		replayBuffer: Array();
-		if({ replay != 0 }, {
+		if { replay != 0 } then {
 			replayBuffer:add(item: initial);
-		});
+		}
 	}
 
 	## Returns the most recent float value.
@@ -30,24 +30,24 @@ Class of Emitter is FloatEmitter{
 	## Emits a new float [value].
 	Function is emit(Float is value){
 		floatValue: value;
-		if({ replayCount != 0 }, {
+		if { replayCount != 0 } then {
 			replayBuffer:add(item: value);
-			if({ replayCount > 0 && replayBuffer:length() > replayCount }, {
+			if { replayCount > 0 && replayBuffer:length() > replayCount } then {
 				replayBuffer:removeAt(index: 0);
-			});
-		});
+			}
+		}
 		notifyCollectors(value: Box(value: value));
 	}
 
 	## Executes replay into [collector].
 	replace Function is replayInto(Collector is collector){
 		local Int is i: 0;
-		while({ i < replayBuffer:length() }, {
-			if({ collector:active }, {
+		while { i < replayBuffer:length() } {
+			if { collector:active } then {
 				collector:onSignal(value: Box(value: replayBuffer:get(index: i)));
-			});
+			}
 			i: i + 1;
-		});
+		}
 	}
 
 	## Attaches a callback as a [FloatCollector] and returns it.
@@ -62,10 +62,10 @@ Class of Emitter is FloatEmitter{
 		local TextEmitter is out: TextEmitter(initial: "{{prefix}}{{floatValue}}{{suffix}}", replay: replayCount);
 		local Boolean is first: true;
 		attach(collector: FloatCollector(onEmit: {
-			if({ first }, {
+			if { first } then {
 				first: false;
 				return;
-			});
+			}
 			out:emit(value: "{{prefix}}{{floatValue}}{{suffix}}");
 		}));
 		return out;

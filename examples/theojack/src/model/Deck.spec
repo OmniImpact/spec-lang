@@ -23,20 +23,20 @@ Class is Deck{
 		];
 		local [Suit] is suits: [Suit:SPADES, Suit:HEARTS, Suit:DIAMONDS, Suit:CLUBS];
 		local [Card] is fresh: [];
-		times(count: suits:length(), worker: local Function(Int is si){
-			times(count: ranks:length(), worker: local Function(Int is ri){
+		times suits:length() { (Int is si)
+			times ranks:length() { (Int is ri)
 				fresh:push(item: Card(rank: ranks:get(index: ri), suit: suits:get(index: si)));
-			});
-		});
+			}
+		}
 
-		downto(start: fresh:length() - 1, end: 1, worker: local Function(Int is i){
+		downto (fresh:length() - 1) 1 { (Int is i)
 			local Int is j: toInt(value: random(min: 0.0, max: (i + 1) as Float));
-			if({ j < 0 }, { j: 0; });
-			if({ j > i }, { j: i; });
+			if { j < 0 } then { j: 0; }
+			if { j > i } then { j: i; }
 			local Card is tmp: fresh:get(index: i);
 			fresh:set(index: i, item: fresh:get(index: j));
 			fresh:set(index: j, item: tmp);
-		});
+		}
 		cards: fresh;
 		pos: 0;
 	}
@@ -48,9 +48,9 @@ Class is Deck{
 	Function of Boolean is needsShuffle(Int is cutCards){ remaining() < cutCards }
 
 	Function of Card is draw(){
-		if({ pos >= cards:length() }, {
+		if { pos >= cards:length() } then {
 			shuffle();
-		});
+		}
 		local Card is c: cards:get(index: pos);
 		pos++;
 		return c;

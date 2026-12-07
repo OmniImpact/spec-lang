@@ -30,52 +30,52 @@ Class is SourceMasker{
 	Function of String is maskLine(String is line){
 		local String is out: '';
 		local Int is i: 0;
-		while({ i < line:length() }, {
+		while { i < line:length() } {
 			local String is ch: line:charAt(index: i, default: '');
-			if({ quote != '' }, {
-				if({ quote == "'''" && matchTripleChar(line: line, index: i, target: '\'') }, {
+			if { quote != '' } then {
+				if { quote == "'''" && matchTripleChar(line: line, index: i, target: '\'') } then {
 					quote: '';
 					out: out . '   ';
 					i: i + 2;
-				}, {
-					if({ quote == '```' && matchTripleChar(line: line, index: i, target: '`') }, {
+				} else {
+					if { quote == '```' && matchTripleChar(line: line, index: i, target: '`') } then {
 						quote: '';
 						out: out . '   ';
 						i: i + 2;
-					}, {
-						if({ quote != "'''" && ch == "\\" }, {
+					} else {
+						if { quote != "'''" && ch == "\\" } then {
 							out: out . '  ';
 							i: i + 1;
-						}, {
-							if({ ch == quote }, {
+						} else {
+							if { ch == quote } then {
 								quote: '';
 								out: out . ' ';
-							}, {
+							} else {
 								out: out . ' ';
-							});
-						});
-					});
-				});
-			}, {
+							}
+						}
+					}
+				}
+			} else {
 				match(on: ch, when: [
 					['"', '\'']: {
-						if({ matchTripleChar(line: line, index: i, target: '\'') }, {
+						if { matchTripleChar(line: line, index: i, target: '\'') } then {
 							quote: "'''";
 							out: out . '   ';
 							i: i + 2;
-						}, {
+						} else {
 							quote: ch;
 							out: out . ' ';
-						});
+						}
 					},
 					'`': {
-						if({ matchTripleChar(line: line, index: i, target: '`') }, {
+						if { matchTripleChar(line: line, index: i, target: '`') } then {
 							quote: '```';
 							out: out . '   ';
 							i: i + 2;
-						}, {
+						} else {
 							out: out . ch;
-						});
+						}
 					},
 					'#': {
 						i: line:length();
@@ -84,9 +84,9 @@ Class is SourceMasker{
 						out: out . ch;
 					}
 				]);
-			});
+			}
 			i: i + 1;
-		});
+		}
 		return out;
 	}
 

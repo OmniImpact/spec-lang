@@ -16,19 +16,19 @@ Class is FillStyleBase{
 	## Applies tint (hue), saturation, and brightness adjustments to [c].
 	Function of Color is applyColorEffects(Color is c, Float is effTintDeg, Float is effSat, Float is effBri){
 		local Color is out: c;
-		if({ effTintDeg != 0.0 }, {
+		if { effTintDeg != 0.0 } then {
 			out: out:rotateHue(degrees: effTintDeg);
-		});
-		if({ effSat != 0.0 }, {
+		}
+		if { effSat != 0.0 } then {
 			out: out:saturate(amount: effSat);
-		});
-		if({ effBri > 0.0 }, {
+		}
+		if { effBri > 0.0 } then {
 			local Float is amt: if({ effBri > 1.0 }, { 1.0 }, { effBri });
 			out: out:lighten(amount: amt);
-		}, { if({ effBri < 0.0 }, {
+		} else { if { effBri < 0.0 } then {
 			local Float is amt: if({ effBri < -1.0 }, { 1.0 }, { 0.0 - effBri });
 			out: out:darken(amount: amt);
-		}); });
+		} }
 		return out;
 	}
 
@@ -46,7 +46,7 @@ Class is FillStyleBase{
 	## 0.5 -> 65 steps (balanced), 0.0 -> 2 steps (hard bands), >= 0.99 -> continuous.
 	Function of Float is quantizeSmooth(Float is t, Float is smooth){
 		local Float is s: Color:clamp01(v: smooth);
-		if({ s >= 0.99 }, { return Color:clamp01(v: t); });
+		if { s >= 0.99 } then { return Color:clamp01(v: t); }
 		local Int is steps: 2 + (((s * s) * 254.0 + 0.5) as Int);
 		local Float is maxIdx: (steps - 1) as Float;
 		local Int is idx: ((Color:clamp01(v: t) * maxIdx) + 0.5) as Int;
@@ -82,12 +82,12 @@ Class is FillStyleBase{
 		Int is srcB,
 		Int is srcA
 	){
-		if({ srcA <= 0 || px < cX0 || px >= cX1 || py < cY0 || py >= cY1 }, { return; });
+		if { srcA <= 0 || px < cX0 || px >= cX1 || py < cY0 || py >= cY1 } then { return; }
 		local Int is off: (py * strideW + px) * 4;
-		if({ srcA >= 255 }, {
+		if { srcA >= 255 } then {
 			Mem:storeI32(ptr: pixelsPtr, byteOffset: off, val: (255 << 24) | (srcR << 16) | (srcG << 8) | srcB);
 			return;
-		});
+		}
 		local Int is dst: Mem:loadI32(ptr: pixelsPtr, byteOffset: off);
 		local Int is invA: 255 - srcA;
 		local Int is outR: (srcR * srcA + ((dst >> 16) & 255) * invA) / 255;
@@ -109,18 +109,18 @@ Class is FillStyleBase{
 		local Int is mg: (aG as Float + ((bG - aG) as Float) * t + 0.5) as Int;
 		local Int is mb: (aB as Float + ((bB - aB) as Float) * t + 0.5) as Int;
 		local Int is ma: (aA as Float + ((bA - aA) as Float) * t + 0.5) as Int;
-		if({ bri > 0.0 }, {
+		if { bri > 0.0 } then {
 			local Float is amt: if({ bri > 1.0 }, { 1.0 }, { bri });
 			mr: mr + (((255 - mr) as Float) * amt + 0.5) as Int;
 			mg: mg + (((255 - mg) as Float) * amt + 0.5) as Int;
 			mb: mb + (((255 - mb) as Float) * amt + 0.5) as Int;
-		}, { if({ bri < 0.0 }, {
+		} else { if { bri < 0.0 } then {
 			local Float is amt: if({ bri < -1.0 }, { 1.0 }, { 0.0 - bri });
 			local Float is keep: 1.0 - amt;
 			mr: ((mr as Float) * keep + 0.5) as Int;
 			mg: ((mg as Float) * keep + 0.5) as Int;
 			mb: ((mb as Float) * keep + 0.5) as Int;
-		}); });
+		} }
 		local Int is ab: if({ cov >= 1.0 }, { ma }, { (((ma as Float) * cov) + 0.5) as Int });
 		blendDirect(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: mr, srcG: mg, srcB: mb, srcA: ab);
 	}
@@ -140,15 +140,15 @@ Class is FillStyleBase{
 		local Float is cy: (y as Float) + halfH;
 		local Float is rf: r as Float;
 		local Int is py: yStart;
-		while({ py < yEnd }, {
+		while { py < yEnd } {
 			local Int is px: cX0;
-			while({ px < cX1 }, {
+			while { px < cX1 } {
 				local Float is cov: 1.0;
-				if({ r > 0 }, {
+				if { r > 0 } then {
 					local Float is sd: roundBoxSd(px: (px as Float) + 0.5, py: (py as Float) + 0.5, cx: cx, cy: cy, halfW: halfW, halfH: halfH, r: rf);
 					cov: Math:clamp01(val: 0.5 - sd);
-				});
-				if({ cov > 0.0 }, {
+				}
+				if { cov > 0.0 } then {
 					local Color is c: style:sampleAtPx(lx: px - x, ly: py - y, w: w, h: h);
 					local Int is ab: (((c:alpha() as Float) * cov) + 0.5) as Int;
 					blendDirect(
@@ -165,10 +165,10 @@ Class is FillStyleBase{
 						srcB: c:blue(),
 						srcA: ab
 					);
-				});
+				}
 				px: px + 1;
-			});
+			}
 			py: py + 1;
-		});
+		}
 	}
 }

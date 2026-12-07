@@ -73,51 +73,51 @@ Class is LintAnalysisViewModel{
 	## Formats [fullPath] relative to the report root directory.
 	Function of String is displayPath(String is fullPath){
 		local String is prefix: "{{report:rootDir}}/";
-		if({ report:rootDir != '' && fullPath:startsWith(prefix: prefix) }, {
+		if { report:rootDir != '' && fullPath:startsWith(prefix: prefix) } then {
 			return fullPath:substring(start: prefix:length(), end: fullPath:length());
-		});
+		}
 		return fullPath;
 	}
 
 	## Returns the display label for a [LintIssue]'s rule.
 	Function of String is ruleDisplayName(LintIssue is iss){
-		if({ iss:ruleName != '' }, { return iss:ruleName; });
-		if({ iss:ruleId != '' }, { return iss:ruleId; });
+		if { iss:ruleName != '' } then { return iss:ruleName; }
+		if { iss:ruleId != '' } then { return iss:ruleId; }
 		return BrowserStrings:LINT_RULE_OTHER;
 	}
 
 	local Function is indexReport(){
 		local Int is fi: 0;
-		while({ fi < report:fileResults:length() }, {
+		while { fi < report:fileResults:length() } {
 			local LintFileResult is fr: report:fileResults:get(index: fi);
 			local Boolean is hasItems: fr:broken || fr:issues:length() > 0;
-			if({ hasItems }, {
-				if({ !fileIndexMap:has(key: fr:path) }, {
+			if { hasItems } then {
+				if { !fileIndexMap:has(key: fr:path) } then {
 					fileIndexMap:set(key: fr:path, value: fileFullPaths:length());
 					fileFullPaths:add(item: fr:path);
 					fileDisplayNames:add(item: displayPath(fullPath: fr:path));
-				});
-				if({ fr:broken }, {
-					if({ !ruleIndexMap:has(key: BrowserStrings:LINT_RULE_SYNTAX_ERROR) }, {
+				}
+				if { fr:broken } then {
+					if { !ruleIndexMap:has(key: BrowserStrings:LINT_RULE_SYNTAX_ERROR) } then {
 						ruleIndexMap:set(key: BrowserStrings:LINT_RULE_SYNTAX_ERROR, value: ruleNames:length());
 						ruleNames:add(item: BrowserStrings:LINT_RULE_SYNTAX_ERROR);
-					});
+					}
 					totalIssues: totalIssues + fr:syntaxErrors:length();
-				}, {
+				} else {
 					local Int is ii: 0;
-					while({ ii < fr:issues:length() }, {
+					while { ii < fr:issues:length() } {
 						local String is rName: ruleDisplayName(iss: fr:issues:get(index: ii));
-						if({ !ruleIndexMap:has(key: rName) }, {
+						if { !ruleIndexMap:has(key: rName) } then {
 							ruleIndexMap:set(key: rName, value: ruleNames:length());
 							ruleNames:add(item: rName);
-						});
+						}
 						ii: ii + 1;
-					});
+					}
 					totalIssues: totalIssues + fr:issues:length();
-				});
-			});
+				}
+			}
 			fi: fi + 1;
-		});
+		}
 	}
 
 	## Rebuilds [tableRows], [rowPaths], [rowLines], and [filterSummary] for the selected [ruleChecked], [fileChecked], and [typeChecked] masks.
@@ -133,46 +133,46 @@ Class is LintAnalysisViewModel{
 		rowLines:clear();
 		rowIssues:clear();
 		local Int is fi: 0;
-		while({ fi < report:fileResults:length() }, {
+		while { fi < report:fileResults:length() } {
 			local LintFileResult is fr: report:fileResults:get(index: fi);
 			local Int is fIdx: fileIndexMap:get(key: fr:path, default: -1);
 			local Boolean is fileOk: fIdx < 0 || fIdx >= fileChecked:length() || fileChecked:get(index: fIdx, default: true);
-			if({ fileOk }, {
+			if { fileOk } then {
 				local String is relPath: displayPath(fullPath: fr:path);
-				if({ fr:broken }, {
+				if { fr:broken } then {
 					local Int is srIdx: ruleIndexMap:get(key: BrowserStrings:LINT_RULE_SYNTAX_ERROR, default: -1);
 					local Boolean is srOk: srIdx < 0 || srIdx >= ruleChecked:length() || ruleChecked:get(index: srIdx, default: true);
-					if({ srOk && allowBroken }, {
+					if { srOk && allowBroken } then {
 						local Int is sei: 0;
-						while({ sei < fr:syntaxErrors:length() }, {
+						while { sei < fr:syntaxErrors:length() } {
 							tableRows:add(item: Array([BrowserStrings:LINT_SEV_ERROR, BrowserStrings:LINT_RULE_SYNTAX_ERROR, relPath, BrowserStrings:LINT_NO_LINE, fr:syntaxErrors:get(index: sei)]));
 							rowPaths:add(item: fr:path);
 							rowLines:add(item: 1);
 							rowIssues:add(item: LintIssue(line: 1, isWarning: true, message: fr:syntaxErrors:get(index: sei)));
 							sei: sei + 1;
-						});
-					});
-				}, {
+						}
+					}
+				} else {
 					local Int is ii: 0;
-					while({ ii < fr:issues:length() }, {
+					while { ii < fr:issues:length() } {
 						local LintIssue is iss: fr:issues:get(index: ii);
 						local String is rName: ruleDisplayName(iss: iss);
 						local Int is rIdx: ruleIndexMap:get(key: rName, default: -1);
 						local Boolean is ruleOk: rIdx < 0 || rIdx >= ruleChecked:length() || ruleChecked:get(index: rIdx, default: true);
-						if({ ruleOk && ((iss:isWarning && allowWarn) || (!iss:isWarning && allowNotice)) }, {
+						if { ruleOk && ((iss:isWarning && allowWarn) || (!iss:isWarning && allowNotice)) } then {
 							local String is sev: if({ iss:isWarning }, { BrowserStrings:LINT_SEV_WARNING }, { BrowserStrings:LINT_SEV_NOTICE });
 							local String is lineStr: if({ iss:line > 0 }, { "{{iss:line}}" }, { BrowserStrings:LINT_NO_LINE });
 							tableRows:add(item: Array([sev, rName, relPath, lineStr, iss:message]));
 							rowPaths:add(item: fr:path);
 							rowLines:add(item: if({ iss:line > 0 }, { iss:line }, { 1 }));
 							rowIssues:add(item: iss);
-						});
+						}
 						ii: ii + 1;
-					});
-				});
-			});
+					}
+				}
+			}
 			fi: fi + 1;
-		});
+		}
 		filterSummary:emit(value: BrowserStrings:formatLintFilterSummary(
 			showing: tableRows:length(),
 			totalIssues: totalIssues,
@@ -185,9 +185,9 @@ Class is LintAnalysisViewModel{
 
 	## Loads source code preview for row [idx] and returns the target 1-based line number (`0` if invalid).
 	Function of Int is selectRow(Int is idx){
-		if({ idx < 0 || idx >= rowPaths:length() }, { return 0; });
+		if { idx < 0 || idx >= rowPaths:length() } then { return 0; }
 		local String is fpath: rowPaths:get(index: idx);
-		if({ fpath == '' }, { return 0; });
+		if { fpath == '' } then { return 0; }
 		local Int is lineNum: rowLines:get(index: idx);
 		local String is src: fileRead(path: fpath, default: '');
 		codeFilePath:emit(value: fpath);
@@ -195,11 +195,11 @@ Class is LintAnalysisViewModel{
 		local String is relName: displayPath(fullPath: fpath);
 		headerTitleText:emit(value: "{{relName}}:{{lineNum}}");
 		hasPreview:emit(value: true);
-		if({ idx < rowIssues:length() }, {
+		if { idx < rowIssues:length() } then {
 			:prepareFixPreview(fpath: fpath, src: src, lineNum: lineNum, iss: rowIssues:get(index: idx));
-		}, {
+		} else {
 			:clearFixPreview();
-		});
+		}
 		return lineNum;
 	}
 
@@ -225,80 +225,80 @@ Class is LintAnalysisViewModel{
 	}
 
 	local Function of [String] is splitSourceLines(String is src){
-		if({ src == '' }, { return []; });
+		if { src == '' } then { return []; }
 		local Array of String is raw: src:split(delimiter: "\n");
 		local [String] is out: [];
 		local Int is limit: raw:length();
-		if({ limit > 0 && raw:get(index: limit - 1) == '' && src:endsWith(suffix: "\n") }, {
+		if { limit > 0 && raw:get(index: limit - 1) == '' && src:endsWith(suffix: "\n") } then {
 			limit--;
-		});
+		}
 		local Int is i: 0;
-		while({ i < limit }, {
+		while { i < limit } {
 			out:push(item: raw:get(index: i));
 			i++;
-		});
+		}
 		return out;
 	}
 
 	local Function of String is sliceLines([String] is lines, Int is startLine, Int is endLine){
-		if({ lines:length() == 0 }, { return ''; });
+		if { lines:length() == 0 } then { return ''; }
 		local Int is s: if({ startLine < 1 }, { 1 }, { startLine });
 		local Int is e: if({ endLine > lines:length() }, { lines:length() }, { endLine });
 		local String is out: '';
 		local Int is i: s;
-		while({ i <= e }, {
-			if({ i > s }, { out: out . "\n"; });
+		while { i <= e } {
+			if { i > s } then { out: out . "\n"; }
 			out: out . lines:get(index: i - 1);
 			i++;
-		});
+		}
 		return out;
 	}
 
 	local Function is prepareFixPreview(String is fpath, String is src, Int is lineNum, LintIssue is iss){
 		:clearFixPreview();
-		if({ iss:ruleId == '' || src == '' }, { return; });
+		if { iss:ruleId == '' || src == '' } then { return; }
 		local Lexer is lexer: Lexer(source: src);
 		local Parser is parser: Parser(tokens: []);
 		parser:setLexer(lexer: lexer);
 		parser:setSourceFile(file: fpath);
 		local ProgramNode is prog: parser:parseProgram();
-		if({ lexer:hasErrors() || parser:hasErrors() }, { return; });
+		if { lexer:hasErrors() || parser:hasErrors() } then { return; }
 
 		local [LintFix] is fixes: fixLinter:collectFixes(source: src, program: prog, ruleFilter: iss:ruleId);
-		if({ fixes:length() == 0 }, { return; });
+		if { fixes:length() == 0 } then { return; }
 
 		local LintFix is chosen: fixes:get(index: 0);
 		local Boolean is matched: false;
 		local Int is fi: 0;
-		while({ !matched && fi < fixes:length() }, {
+		while { !matched && fi < fixes:length() } {
 			local LintFix is cand: fixes:get(index: fi);
-			if({ cand:edits:length() > 0 && cand:edits:get(index: 0):startLine == lineNum }, {
+			if { cand:edits:length() > 0 && cand:edits:get(index: 0):startLine == lineNum } then {
 				chosen: cand;
 				matched: true;
-			});
+			}
 			fi++;
-		});
-		if({ !matched && iss:ruleId == 'unused-using' }, {
+		}
+		if { !matched && iss:ruleId == 'unused-using' } then {
 			local Int is q1: iss:message:indexOf(search: "'", default: -1);
-			if({ q1 >= 0 }, {
+			if { q1 >= 0 } then {
 				local String is rest: iss:message:substring(start: q1 + 1, end: iss:message:length());
 				local Int is q2: rest:indexOf(search: "'", default: -1);
-				if({ q2 > 0 }, {
+				if { q2 > 0 } then {
 					local String is sym: rest:substring(start: 0, end: q2);
 					local Int is si: 0;
-					while({ !matched && si < fixes:length() }, {
+					while { !matched && si < fixes:length() } {
 						local LintFix is cand: fixes:get(index: si);
-						if({ cand:title:contains(needle: "'{{sym}}'") }, {
+						if { cand:title:contains(needle: "'{{sym}}'") } then {
 							chosen: cand;
 							matched: true;
-						});
+						}
 						si++;
-					});
-				});
-			});
-		});
+					}
+				}
+			}
+		}
 
-		if({ chosen:edits:length() == 0 }, { return; });
+		if { chosen:edits:length() == 0 } then { return; }
 
 		local String is updatedSrc: '';
 		local Boolean is appliedOk: false;
@@ -311,17 +311,17 @@ Class is LintAnalysisViewModel{
 				appliedOk: false;
 			}
 		]);
-		if({ !appliedOk || updatedSrc == src }, { return; });
+		if { !appliedOk || updatedSrc == src } then { return; }
 
 		local Int is minLine: chosen:edits:get(index: 0):startLine;
 		local Int is maxLine: chosen:edits:get(index: 0):endLine;
 		local Int is ei: 1;
-		while({ ei < chosen:edits:length() }, {
+		while { ei < chosen:edits:length() } {
 			local TextEdit is ed: chosen:edits:get(index: ei);
-			if({ ed:startLine < minLine }, { minLine: ed:startLine; });
-			if({ ed:endLine > maxLine }, { maxLine: ed:endLine; });
+			if { ed:startLine < minLine } then { minLine: ed:startLine; }
+			if { ed:endLine > maxLine } then { maxLine: ed:endLine; }
 			ei++;
-		});
+		}
 
 		local [String] is beforeLines: :splitSourceLines(src: src);
 		local [String] is afterLines: :splitSourceLines(src: updatedSrc);
@@ -329,8 +329,8 @@ Class is LintAnalysisViewModel{
 		local Int is beforeEnd: if({ maxLine + 1 <= beforeLines:length() }, { maxLine + 1 }, { beforeLines:length() });
 		local Int is delta: afterLines:length() - beforeLines:length();
 		local Int is afterEnd: beforeEnd + delta;
-		if({ afterEnd < ctxStart }, { afterEnd: ctxStart; });
-		if({ afterEnd > afterLines:length() }, { afterEnd: afterLines:length(); });
+		if { afterEnd < ctxStart } then { afterEnd: ctxStart; }
+		if { afterEnd > afterLines:length() } then { afterEnd: afterLines:length(); }
 
 		:activeFixPath: fpath;
 		:activeFixUpdatedSource: updatedSrc;
@@ -338,14 +338,14 @@ Class is LintAnalysisViewModel{
 		:fixBeforeChangeStart: minLine - ctxStart;
 		:fixBeforeChangeEnd: maxLine - ctxStart;
 		:fixAfterLineCount: afterEnd - ctxStart + 1;
-		if({ maxLine + delta >= minLine }, {
+		if { maxLine + delta >= minLine } then {
 			:fixAfterChangeStart: minLine - ctxStart;
 			:fixAfterChangeEnd: maxLine + delta - ctxStart;
-			if({ :fixAfterChangeEnd >= :fixAfterLineCount }, { :fixAfterChangeEnd: :fixAfterLineCount - 1; });
-		}, {
+			if { :fixAfterChangeEnd >= :fixAfterLineCount } then { :fixAfterChangeEnd: :fixAfterLineCount - 1; }
+		} else {
 			:fixAfterChangeStart: -1;
 			:fixAfterChangeEnd: -1;
-		});
+		}
 		:buildInlineSpans(edits: chosen:edits, ctxStart: ctxStart);
 		fixTitleText:emit(value: chosen:title);
 		fixBeforeText:emit(value: :sliceLines(lines: beforeLines, startLine: ctxStart, endLine: beforeEnd));
@@ -362,20 +362,20 @@ Class is LintAnalysisViewModel{
 		local Boolean is hasChange: false;
 		local Boolean is hasAdd: false;
 		local Int is ei: 0;
-		while({ ei < edits:length() }, {
+		while { ei < edits:length() } {
 			local TextEdit is ed: edits:get(index: ei);
 			local Int is sl: ed:startLine - ctxStart;
 			local Int is el: ed:endLine - ctxStart;
-			if({ sl >= 0 && el >= sl }, {
+			if { sl >= 0 && el >= sl } then {
 				local Boolean is pureInsert: sl == el && ed:endCol <= ed:startCol && ed:newText != '';
 				local Boolean is pureDelete: ed:newText == '';
-				if({ pureDelete }, {
+				if { pureDelete } then {
 					hasRemove: true;
 					local Int is ec: if({ sl == el && ed:endCol <= ed:startCol }, { ed:startCol + 1 }, { ed:endCol });
 					:fixBeforeInlineSpans:add(item: TextEdit(startLine: sl, startCol: ed:startCol, endLine: el, endCol: ec, newText: ''));
 					:fixBeforeSpanKinds:add(item: 'remove');
-				}, {
-					if({ pureInsert }, {
+				} else {
+					if { pureInsert } then {
 						hasAdd: true;
 						:fixAfterInlineSpans:add(item: TextEdit(
 							startLine: sl,
@@ -385,7 +385,7 @@ Class is LintAnalysisViewModel{
 							newText: ''
 						));
 						:fixAfterSpanKinds:add(item: 'add');
-					}, {
+					} else {
 						hasChange: true;
 						:fixBeforeInlineSpans:add(item: TextEdit(startLine: sl, startCol: ed:startCol, endLine: el, endCol: ed:endCol, newText: ''));
 						:fixBeforeSpanKinds:add(item: 'change');
@@ -397,11 +397,11 @@ Class is LintAnalysisViewModel{
 							newText: ''
 						));
 						:fixAfterSpanKinds:add(item: 'change');
-					});
-				});
-			});
+					}
+				}
+			}
 			ei++;
-		});
+		}
 		:fixBeforeLineKind: if({ hasChange }, { 'change' }, { if({ hasRemove }, { 'remove' }, { '' }) });
 		:fixAfterLineKind: if({ hasAdd }, { 'add' }, { if({ hasChange }, { 'change' }, { '' }) });
 	}
@@ -413,7 +413,7 @@ Class is LintAnalysisViewModel{
 
 	## Applies the currently previewed fix to disk, re-lints that file, and refreshes the table.
 	Function of Boolean is applySelectedFix(){
-		if({ :activeFixPath == '' || :activeFixUpdatedSource == '' }, { return false; });
+		if { :activeFixPath == '' || :activeFixUpdatedSource == '' } then { return false; }
 		local String is targetPath: :activeFixPath;
 		local String is nextSource: :activeFixUpdatedSource;
 		fileWrite(path: targetPath, content: nextSource);
@@ -423,17 +423,17 @@ Class is LintAnalysisViewModel{
 		local Int is newNotice: 0;
 		local Int is newTotal: 0;
 		local Int is fi: 0;
-		while({ fi < report:fileResults:length() }, {
+		while { fi < report:fileResults:length() } {
 			local LintFileResult is fr: report:fileResults:get(index: fi);
-			if({ fr:path == targetPath }, {
+			if { fr:path == targetPath } then {
 				report:fileResults:set(index: fi, item: nextRes);
 				fr: nextRes;
-			});
+			}
 			newWarn: newWarn + fr:warningCount;
 			newNotice: newNotice + fr:noticeCount;
 			newTotal: newTotal + (if({ fr:broken }, { fr:syntaxErrors:length() }, { fr:issues:length() }));
 			fi++;
-		});
+		}
 		report:warnings: newWarn;
 		report:notices: newNotice;
 		:totalIssues: newTotal;

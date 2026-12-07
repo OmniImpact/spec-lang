@@ -47,9 +47,9 @@ Class is EditorViewModel{
 		dirty: doc:dirty;
 		currentPath:emit(value: doc:filePath);
 		title:emit(value: paths:formatDocumentTitle(filePath: doc:filePath, dirty: doc:dirty));
-		if({ emitContent }, {
+		if { emitContent } then {
 			content:emit(value: doc:text);
-		});
+		}
 	}
 
 	Function is load(){
@@ -70,15 +70,15 @@ Class is EditorViewModel{
 		doc:updateText(nextText: nextText);
 		dirty: doc:dirty;
 		content:emit(value: nextText);
-		if({ !wasDirty }, {
+		if { !wasDirty } then {
 			title:emit(value: paths:formatDocumentTitle(filePath: doc:filePath, dirty: doc:dirty));
-		});
+		}
 	}
 
 	Function of Boolean is save(){
-		if({ doc:filePath == '' }, {
+		if { doc:filePath == '' } then {
 			return false;
-		});
+		}
 		return saveTo(path: doc:filePath);
 	}
 
@@ -91,33 +91,33 @@ Class is EditorViewModel{
 				errMsg: msg;
 			}
 		);
-		if({ ok }, {
+		if { ok } then {
 			doc:markSaved(path: path);
 			messageMode: EditorMessageMode:NONE;
 			syncFromDoc(emitContent: false);
 			status:emit(value: EditorStrings:STATUS_SAVED);
-		}, {
+		} else {
 			status:emit(value: EditorStrings:saveFailed(err: errMsg));
-		});
+		}
 		return ok;
 	}
 
 	Function is setFocus(EditorFocus is target){
-		if({ focus:current() != target }, {
+		if { focus:current() != target } then {
 			focus:emit(value: target);
-		});
+		}
 	}
 
 	Function is setHover(EditorFocus is target, Boolean is isHovered){
-		if({ isHovered }, {
-			if({ hover:current() != target }, {
+		if { isHovered } then {
+			if { hover:current() != target } then {
 				hover:emit(value: target);
-			});
+			}
 			return;
-		});
-		if({ hover:current() == target }, {
+		}
+		if { hover:current() == target } then {
 			hover:emit(value: EditorFocus:NONE);
-		});
+		}
 	}
 
 	local Function is focusEditor(){
@@ -149,11 +149,11 @@ Class is EditorViewModel{
 						onQuit();
 					}
 				);
-				if({ !finished }, {
+				if { !finished } then {
 					onPopFileManager();
 					focusEditor();
 					openPendingFileDialog();
-				});
+				}
 			},
 			onCancel: {
 				clearMessage();
@@ -165,10 +165,10 @@ Class is EditorViewModel{
 	}
 
 	Function is triggerSave(){
-		if({ doc:filePath == '' }, {
+		if { doc:filePath == '' } then {
 			openFileDialog(mode: FileDialogMode:SAVE_AS);
 			return;
-		});
+		}
 		save();
 		focusEditor();
 	}
@@ -178,32 +178,32 @@ Class is EditorViewModel{
 	}
 
 	Function is triggerOpen(){
-		if({ doc:dirty }, {
+		if { doc:dirty } then {
 			messageMode: EditorMessageMode:CONFIRM_OPEN;
 			messageText:emit(value: EditorStrings:PROMPT_UNSAVED_OPEN);
 			onRebuild();
 			focusPromptSave();
 			return;
-		});
+		}
 		openFileDialog(mode: FileDialogMode:OPEN);
 	}
 
 	## Opens the Open dialog that a save-then-open prompt deferred until the
 	## Save As dialog had been dismissed.
 	Function is openPendingFileDialog(){
-		if({ reopenPending }, {
+		if { reopenPending } then {
 			reopenPending: false;
 			openFileDialog(mode: FileDialogMode:OPEN);
-		});
+		}
 	}
 
 	Function is triggerQuit(){
-		if({ doc:dirty }, {
+		if { doc:dirty } then {
 			showUnsavedPrompt();
 			onRebuild();
 			focusPromptSave();
 			return;
-		});
+		}
 		onQuit();
 	}
 
@@ -211,31 +211,31 @@ Class is EditorViewModel{
 		local Boolean is opening: messageMode == EditorMessageMode:CONFIRM_OPEN;
 		clearMessage();
 		onRebuild();
-		if({ doc:filePath == '' }, {
-			if({ opening }, {
+		if { doc:filePath == '' } then {
+			if { opening } then {
 				openAfterSave: true;
-			}, {
+			} else {
 				quitAfterSave: true;
-			});
+			}
 			openFileDialog(mode: FileDialogMode:SAVE_AS);
 			return;
-		});
-		if({ save() }, {
-			if({ opening }, {
+		}
+		if { save() } then {
+			if { opening } then {
 				openFileDialog(mode: FileDialogMode:OPEN);
-			}, {
+			} else {
 				onQuit();
-			});
-		});
+			}
+		}
 	}
 
 	Function is triggerPromptDiscard(){
-		if({ messageMode == EditorMessageMode:CONFIRM_OPEN }, {
+		if { messageMode == EditorMessageMode:CONFIRM_OPEN } then {
 			clearMessage();
 			onRebuild();
 			openFileDialog(mode: FileDialogMode:OPEN);
 			return;
-		});
+		}
 		onQuit();
 	}
 
@@ -246,32 +246,32 @@ Class is EditorViewModel{
 	}
 
 	Function is toggleMenuOrCancelPrompt(){
-		if({ hasMessage() }, {
+		if { hasMessage() } then {
 			triggerPromptCancel();
 			return;
-		});
-		if({ focus:current() == EditorFocus:EDITOR }, {
+		}
+		if { focus:current() == EditorFocus:EDITOR } then {
 			focusMenu();
-		}, {
+		} else {
 			focusEditor();
-		});
+		}
 	}
 
 	Function is completeFileDialog(FileDialogMode is mode, String is path, Function is onReadyToQuit){
-		if({ mode == FileDialogMode:SAVE_AS }, {
+		if { mode == FileDialogMode:SAVE_AS } then {
 			local Boolean is shouldQuit: quitAfterSave;
 			local Boolean is shouldOpen: openAfterSave;
 			local Boolean is saved: saveTo(path: path);
 			quitAfterSave: false;
 			openAfterSave: false;
-			if({ saved && shouldQuit }, {
+			if { saved && shouldQuit } then {
 				onReadyToQuit();
-			});
-			if({ saved && shouldOpen }, {
+			}
+			if { saved && shouldOpen } then {
 				reopenPending: true;
-			});
+			}
 			return;
-		});
+		}
 		openFile(path: path);
 	}
 

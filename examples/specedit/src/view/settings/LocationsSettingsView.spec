@@ -16,10 +16,10 @@ Class of BaseView is LocationsSettingsView{
 	local Function is rebuildRows(){
 		local Array of Node is rows: Array();
 		local Int is count: vm:pinned:paths:length();
-		if({ count == 0 }, {
+		if { count == 0 } then {
 			rows:add(item: Label(text: 'No pinned locations.', muted: true) as Node);
-		}, {
-			times(count: count, worker: local Function(Int is i){
+		} else {
+			times count { (Int is i)
 				local Int is rowIdx: i;
 				local String is nm: vm:pinned:names:get(index: i);
 				local String is pp: vm:pinned:paths:get(index: i);
@@ -50,8 +50,8 @@ Class of BaseView is LocationsSettingsView{
 						)
 					)
 				) as Node);
-			});
-		});
+			}
+		}
 		listGrid:setChildren(children: rows);
 		listGrid:applyTheme(theme: listGrid:activeTheme);
 		listGrid:setScale(scale: listGrid:activeScale);

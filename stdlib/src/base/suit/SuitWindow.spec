@@ -121,10 +121,10 @@ Class is SuitWindow{
 	## covering all pointer buttons (left/right/middle/side/extra), pointer motion, scroll axes,
 	## keys (press/release), UTF-8 chars, touch events, and enter/focus events.
 	Function of InputEvent is pollEvent(){
-		if({ evBufAddr == 0 }, { evBufAddr: Mem:alloc(bytes: 20); });
-		if({ !native:pollEventRaw(out5I32Addr: evBufAddr) }, { return InputEvent:None; });
+		if { evBufAddr == 0 } then { evBufAddr: Mem:alloc(bytes: 20); }
+		if { !native:pollEventRaw(out5I32Addr: evBufAddr) } then { return InputEvent:None; }
 		local Int is kind: Mem:loadI32(ptr: evBufAddr, byteOffset: 0);
-		if({ kind < 0 || kind >= SuitWindow:eventBuilders:length() }, { return InputEvent:None; });
+		if { kind < 0 || kind >= SuitWindow:eventBuilders:length() } then { return InputEvent:None; }
 		local Function is ctor: SuitWindow:eventBuilders:get(index: kind);
 		local Int is rawB: Mem:loadI32(ptr: evBufAddr, byteOffset: 8);
 		local Int is bVal: if({ kind == 3 && rawB >= 2147483648 }, { rawB - 4294967296 }, { rawB });
@@ -138,10 +138,10 @@ Class is SuitWindow{
 
 	## Destroys native/backing storage owned by this instance.
 	Function is destroy(){
-		if({ evBufAddr != 0 }, {
+		if { evBufAddr != 0 } then {
 			Mem:free(ptr: evBufAddr);
 			evBufAddr: 0;
-		});
+		}
 	}
 	## Computes/returns poll scroll y (`Int`).
 	Function of Int is pollScrollY(){ return native:pollScrollY(); }

@@ -4,7 +4,7 @@
 <!-- v4: if/else are methods (not keywords); Conditional/Loops constructs -->
 <!-- highlight as builtins; '''...''' raw heredocs, "..." and ```...``` -->
 <!-- template strings with {{...}} interpolation. -->
-<language name="Spec" version="5" kateversion="5.0" section="Sources" extensions="*.spec;*.SPEC" mimetype="text/x-spec" priority="10" author="Spec Language Team" license="MIT">
+<language name="Spec" version="6" kateversion="5.0" section="Sources" extensions="*.spec;*.SPEC" mimetype="text/x-spec" priority="10" author="Spec Language Team" license="MIT">
   <highlighting>
     <list name="keywords">
       <item>local</item>
@@ -55,9 +55,13 @@
          highlighted as builtins (they are methods, not keywords). -->
     <list name="control">
       <item>if</item>
+      <item>then</item>
+      <item>else</item>
+      <item>finally</item>
       <item>unless</item>
       <item>match</item>
       <item>try</item>
+      <item>guard</item>
       <item>noneOf</item>
       <item>while</item>
       <item>until</item>

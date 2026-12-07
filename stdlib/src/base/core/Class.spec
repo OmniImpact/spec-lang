@@ -27,17 +27,17 @@ Class of Stringable is Class{
 	replace Function is init(Map of Any is *args){
 		args:keys():each(action: local Function(String is name){
 			local Any is val: args:getChecked(key: name);
-			if({ Introspection:hasField(obj: :, name: name) }, {
+			if { Introspection:hasField(obj: :, name: name) } then {
 				local String is expected: Introspection:fieldType(obj: :, name: name);
-				if({ expected == 'Function' }, {
+				if { expected == 'Function' } then {
 					Introspection:setField(obj: :, name: name, value: val);
-				}, {
+				} else {
 					local String is actual: val:typeName();
-					if({ actual == expected || actual == '' }, {
+					if { actual == expected || actual == '' } then {
 						Introspection:setField(obj: :, name: name, value: val);
-					});
-				});
-			});
+					}
+				}
+			}
 		});
 	}
 	## Default rendering: the declaring type name and the object's

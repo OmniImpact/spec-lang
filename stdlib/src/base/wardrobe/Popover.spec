@@ -96,11 +96,11 @@ Class of DropdownBase is Popover{
 		hasHeaderLeft: lsz:width > 0 || lsz:height > 0;
 
 		local Size is rsz: rightButton:measure(c: Constraints(minW: 0, maxW: 400, minH: 0, maxH: 200));
-		if({ rsz:width > 0 || rsz:height > 0 }, {
+		if { rsz:width > 0 || rsz:height > 0 } then {
 			headerRight: rightButton;
 			hasHeaderRight: true;
-		}, {
-			if({ showCloseButton }, {
+		} else {
+			if { showCloseButton } then {
 				local Button is closeBtn: Button(
 					label: '×',
 					compact: true,
@@ -111,11 +111,11 @@ Class of DropdownBase is Popover{
 				closeBtn:tooltip: 'Close';
 				headerRight: closeBtn as Node;
 				hasHeaderRight: true;
-			}, {
+			} else {
 				headerRight: rightButton;
 				hasHeaderRight: false;
-			});
-		});
+			}
+		}
 	}
 
 	local Function of Node is popupRoot(){
@@ -124,14 +124,14 @@ Class of DropdownBase is Popover{
 
 	## Opens or closes the popover and fires [onOpenChange].
 	Function is setOpen(Boolean is next){
-		if({ next }, {
-			if({ !isOpen }, {
+		if { next } then {
+			if { !isOpen } then {
 				open();
 				local Function is cb: onOpenChange;
 				cb(true);
-			});
-		}, {
-			if({ isOpen }, {
+			}
+		} else {
+			if { isOpen } then {
 				dragging: false;
 				gripHovered: false;
 				resizeMode: 0;
@@ -139,49 +139,49 @@ Class of DropdownBase is Popover{
 				close();
 				local Function is cb: onOpenChange;
 				cb(false);
-			});
-		});
+			}
+		}
 	}
 
 	local Function of Int is gripHeight(){
-		if({ !draggable && !hasHeaderLeft && !hasHeaderRight }, { return 0; });
+		if { !draggable && !hasHeaderLeft && !hasHeaderRight } then { return 0; }
 		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
 		local Int is gh: px(pt: 16.0 * uiSf);
-		if({ gh < 14 }, { gh: 14; });
+		if { gh < 14 } then { gh: 14; }
 		local Int is padY: px(pt: 2.0 * uiSf);
 		local Constraints is loose: Constraints(minW: 0, maxW: 400, minH: 0, maxH: 200);
-		if({ hasHeaderLeft }, {
+		if { hasHeaderLeft } then {
 			local Size is lsz: headerLeft:measure(c: loose);
-			if({ lsz:height + padY > gh }, { gh: lsz:height + padY; });
-		});
-		if({ hasHeaderRight }, {
+			if { lsz:height + padY > gh } then { gh: lsz:height + padY; }
+		}
+		if { hasHeaderRight } then {
 			local Size is rsz: headerRight:measure(c: loose);
-			if({ rsz:height + padY > gh }, { gh: rsz:height + padY; });
-		});
+			if { rsz:height + padY > gh } then { gh: rsz:height + padY; }
+		}
 		return gh;
 	}
 
 	local Function of Boolean is inGrip(Int is x, Int is y){
-		if({ !draggable || !isOpen }, { return false; });
+		if { !draggable || !isOpen } then { return false; }
 		local Int is gh: gripHeight();
-		if({ gh <= 0 }, { return false; });
+		if { gh <= 0 } then { return false; }
 		return x >= popupBounds:x && x < popupBounds:x + popupBounds:width && y >= popupBounds:y && y < popupBounds:y + gh;
 	}
 
 	local Function of Int is hitResizeEdge(Int is x, Int is y){
-		if({ !resizable || !isOpen }, { return 0; });
+		if { !resizable || !isOpen } then { return 0; }
 		local Int is edge: px(pt: 6.0 * activeTheme:sizes:uiScaleFactor);
-		if({ edge < 6 }, { edge: 6; });
+		if { edge < 6 } then { edge: 6; }
 		local Int is rx: popupBounds:x + popupBounds:width;
 		local Int is by: popupBounds:y + popupBounds:height;
 		local Boolean is inX: x >= popupBounds:x && x <= rx + 2;
 		local Boolean is inY: y >= popupBounds:y && y <= by + 2;
-		if({ !inX || !inY }, { return 0; });
+		if { !inX || !inY } then { return 0; }
 		local Boolean is onRight: x >= rx - edge;
 		local Boolean is onBottom: y >= by - edge;
-		if({ onRight && onBottom }, { return 3; });
-		if({ onRight }, { return 1; });
-		if({ onBottom }, { return 2; });
+		if { onRight && onBottom } then { return 3; }
+		if { onRight } then { return 1; }
+		if { onBottom } then { return 2; }
 		return 0;
 	}
 
@@ -190,8 +190,8 @@ Class of DropdownBase is Popover{
 		activeTheme: theme;
 		anchor:applyTheme(theme: theme);
 		popupRoot():applyTheme(theme: theme);
-		if({ hasHeaderLeft }, { headerLeft:applyTheme(theme: theme); });
-		if({ hasHeaderRight }, { headerRight:applyTheme(theme: theme); });
+		if { hasHeaderLeft } then { headerLeft:applyTheme(theme: theme); }
+		if { hasHeaderRight } then { headerRight:applyTheme(theme: theme); }
 	}
 
 	## Propagates display DPI [scale] to this node and its children.
@@ -200,8 +200,8 @@ Class of DropdownBase is Popover{
 		layoutDirty: true;
 		anchor:setScale(scale: scale);
 		popupRoot():setScale(scale: scale);
-		if({ hasHeaderLeft }, { headerLeft:setScale(scale: scale); });
-		if({ hasHeaderRight }, { headerRight:setScale(scale: scale); });
+		if { hasHeaderLeft } then { headerLeft:setScale(scale: scale); }
+		if { hasHeaderRight } then { headerRight:setScale(scale: scale); }
 	}
 
 	## Measures the desired size of this node within [c].
@@ -221,8 +221,8 @@ Class of DropdownBase is Popover{
 		local Int is gh: gripHeight();
 		local Int is maxW: :px(pt: maxWidthPt * uiSf);
 		local Int is maxH: :px(pt: maxHeightPt * uiSf);
-		if({ viewportW > 24 && (maxW <= 0 || maxW > viewportW - 24) }, { maxW: viewportW - 24; });
-		if({ viewportH > 24 && (maxH <= 0 || maxH > viewportH - 24) }, { maxH: viewportH - 24; });
+		if { viewportW > 24 && (maxW <= 0 || maxW > viewportW - 24) } then { maxW: viewportW - 24; }
+		if { viewportH > 24 && (maxH <= 0 || maxH > viewportH - 24) } then { maxH: viewportH - 24; }
 
 		local Int is bw: if({ activeTheme:layer:edge:thicknessPt > 0.0 }, {
 			local Int is b: :px(pt: activeTheme:layer:edge:thicknessPt * uiSf);
@@ -233,68 +233,68 @@ Class of DropdownBase is Popover{
 		local Size is cs: content:measure(c: Constraints(minW: 0, maxW: cMaxW, minH: 0, maxH: Constraints:UNBOUNDED));
 		local Int is pw: cs:width + pad * 2 + bw * 2;
 		local Int is ph: cs:height + gh + pad * 2 + bw;
-		if({ scrollable && maxH > 0 && ph > maxH }, {
+		if { scrollable && maxH > 0 && ph > maxH } then {
 			local Int is sbW: :px(pt: activeTheme:sizes:compactScrollbarSizePt * uiSf);
-			if({ sbW < 4 }, { sbW: 4; });
+			if { sbW < 4 } then { sbW: 4; }
 			pw: pw + sbW;
-		});
+		}
 
 		local Constraints is loose: Constraints(minW: 0, maxW: 400, minH: 0, maxH: 200);
 		local Int is btnPadX: :px(pt: 4.0 * uiSf);
 		local Int is headerMinW: btnPadX * 2;
-		if({ hasHeaderLeft }, {
+		if { hasHeaderLeft } then {
 			local Size is lsz: headerLeft:measure(c: loose);
 			headerMinW: headerMinW + lsz:width + btnPadX;
-		});
-		if({ hasHeaderRight }, {
+		}
+		if { hasHeaderRight } then {
 			local Size is rsz: headerRight:measure(c: loose);
 			headerMinW: headerMinW + rsz:width + btnPadX;
-		});
-		if({ draggable }, {
+		}
+		if { draggable } then {
 			headerMinW: headerMinW + :px(pt: 28.0 * uiSf);
-		});
-		if({ pw < headerMinW }, { pw: headerMinW; });
-		if({ maxW > 0 && pw > maxW && (!resizable || customWidthPx == 0) }, { pw: maxW; });
-		if({ maxH > 0 && ph > maxH && (!resizable || customHeightPx == 0) }, { ph: maxH; });
+		}
+		if { pw < headerMinW } then { pw: headerMinW; }
+		if { maxW > 0 && pw > maxW && (!resizable || customWidthPx == 0) } then { pw: maxW; }
+		if { maxH > 0 && ph > maxH && (!resizable || customHeightPx == 0) } then { ph: maxH; }
 
-		if({ resizable && customWidthPx > 0 }, {
+		if { resizable && customWidthPx > 0 } then {
 			local Int is minW: :px(pt: 180.0 * uiSf);
 			pw: customWidthPx;
-			if({ pw < minW }, { pw: minW; });
-			if({ viewportW > 16 && pw > viewportW - 16 }, { pw: viewportW - 16; });
-		});
-		if({ resizable && customHeightPx > 0 }, {
+			if { pw < minW } then { pw: minW; }
+			if { viewportW > 16 && pw > viewportW - 16 } then { pw: viewportW - 16; }
+		}
+		if { resizable && customHeightPx > 0 } then {
 			local Int is minH: :px(pt: 120.0 * uiSf);
 			ph: customHeightPx;
-			if({ ph < minH }, { ph: minH; });
-			if({ viewportH > 16 && ph > viewportH - 16 }, { ph: viewportH - 16; });
-		});
+			if { ph < minH } then { ph: minH; }
+			if { viewportH > 16 && ph > viewportH - 16 } then { ph: viewportH - 16; }
+		}
 
 		local Int is px: 0;
 		local Int is py: 0;
-		if({ hasPinnedPos }, {
+		if { hasPinnedPos } then {
 			px: pinnedX + dragOffsetX;
 			py: pinnedY + dragOffsetY;
-		}, {
+		} else {
 			placePopupRect(pw: pw, ph: ph);
 			px: popupBounds:x + dragOffsetX;
 			py: popupBounds:y + dragOffsetY;
 			pw: popupBounds:width;
 			ph: popupBounds:height;
-		});
+		}
 
-		if({ viewportW > 0 }, {
-			if({ px + pw > viewportW - 4 }, { px: viewportW - pw - 4; });
-			if({ px < 4 }, { px: 4; });
-		});
-		if({ viewportH > 0 }, {
-			if({ py + ph > viewportH - 4 }, { py: viewportH - ph - 4; });
-			if({ py < 4 }, { py: 4; });
-		});
+		if { viewportW > 0 } then {
+			if { px + pw > viewportW - 4 } then { px: viewportW - pw - 4; }
+			if { px < 4 } then { px: 4; }
+		}
+		if { viewportH > 0 } then {
+			if { py + ph > viewportH - 4 } then { py: viewportH - ph - 4; }
+			if { py < 4 } then { py: 4; }
+		}
 		popupBounds: Rect(x: px, y: py, width: pw, height: ph);
 
-		if({ gh > 0 }, {
-			if({ hasHeaderLeft }, {
+		if { gh > 0 } then {
+			if { hasHeaderLeft } then {
 				local Size is lsz2: headerLeft:measure(c: loose);
 				headerLeft:arrange(bounds: Rect(
 					x: px + btnPadX,
@@ -302,8 +302,8 @@ Class of DropdownBase is Popover{
 					width: lsz2:width,
 					height: lsz2:height
 				));
-			});
-			if({ hasHeaderRight }, {
+			}
+			if { hasHeaderRight } then {
 				local Size is rsz2: headerRight:measure(c: loose);
 				headerRight:arrange(bounds: Rect(
 					x: px + pw - btnPadX - rsz2:width,
@@ -311,21 +311,21 @@ Class of DropdownBase is Popover{
 					width: rsz2:width,
 					height: rsz2:height
 				));
-			});
-		});
+			}
+		}
 
 		local Node is pr: popupRoot();
-		if({ scrollable }, {
+		if { scrollable } then {
 			local Int is scrollW: if({ pw > bw * 2 }, { pw - bw * 2 }, { 0 });
 			local Int is scrollH: if({ ph > gh + bw }, { ph - gh - bw }, { 0 });
 			contentScroll:measure(c: Constraints(minW: scrollW, maxW: scrollW, minH: scrollH, maxH: scrollH));
 			contentScroll:arrange(bounds: Rect(x: px + bw, y: py + gh, width: scrollW, height: scrollH));
-		}, {
+		} else {
 			local Int is innerW: if({ pw > pad * 2 + bw * 2 }, { pw - pad * 2 - bw * 2 }, { 0 });
 			local Int is innerH: if({ ph > gh + pad * 2 + bw }, { ph - gh - pad * 2 - bw }, { 0 });
 			pr:measure(c: Constraints(minW: innerW, maxW: innerW, minH: 0, maxH: innerH));
 			pr:arrange(bounds: Rect(x: px + bw + pad, y: py + gh + pad, width: innerW, height: innerH));
-		});
+		}
 	}
 
 	## Handles the paint trigger callback with [ctx].
@@ -338,24 +338,24 @@ Class of DropdownBase is Popover{
 		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
 		local Float is sf: activeScale:factor * uiSf;
 		local Int is gh: gripHeight();
-		if({ gh > 0 }, {
+		if { gh > 0 } then {
 			local Int is bw: if({ activeTheme:layer:edge:thicknessPt > 0.0 }, {
 				local Int is b: px(pt: activeTheme:layer:edge:thicknessPt * uiSf);
 				if({ b < 1 }, { 1 }, { b })
 			}, { 0 });
-			if({ dragging || gripHovered }, {
+			if { dragging || gripHovered } then {
 				local Color is hBg: activeTheme:effects:hover:applyToColor(c: activeTheme:layer:background:fill:baseColorA());
 				local Int is hx: popupRect:x + bw;
 				local Int is hy: popupRect:y + bw;
 				local Int is hw: popupRect:width - bw * 2;
 				local Int is hh: gh - bw - 1;
-				if({ hw > 0 && hh > 0 }, {
+				if { hw > 0 && hh > 0 } then {
 					ctx:fillRect(x: hx, y: hy, w: hw, h: hh, color: hBg:toArgb());
-				});
-			});
+				}
+			}
 			local Int is lineCol: activeTheme:layer:edge:color:toArgb();
 			ctx:fillRect(x: popupRect:x, y: popupRect:y + gh - 1, w: popupRect:width, h: 1, color: lineCol);
-			if({ draggable }, {
+			if { draggable } then {
 				local Color is fgCol: activeTheme:foreground:background:fill:baseColorA();
 				local Int is dotCol: if({ dragging || gripHovered }, { fgCol:toArgb() }, { fgCol:withAlphaByte(a: 140):toArgb() });
 				Gripper:shared:drawCentered(
@@ -370,138 +370,138 @@ Class of DropdownBase is Popover{
 					baseTextPt: activeTheme:sizes:baseTextPt * 1.25,
 					scaleFactor: sf
 				);
-			});
-			if({ hasHeaderLeft }, { headerLeft:paint(ctx: ctx); });
-			if({ hasHeaderRight }, { headerRight:paint(ctx: ctx); });
-		});
+			}
+			if { hasHeaderLeft } then { headerLeft:paint(ctx: ctx); }
+			if { hasHeaderRight } then { headerRight:paint(ctx: ctx); }
+		}
 
 		popupRoot():paint(ctx: ctx);
 
-		if({ resizable }, {
+		if { resizable } then {
 			local Int is activeEdge: if({ resizeMode != 0 }, { resizeMode }, { hoverResizeMode });
 			local Int is accCol: activeTheme:accent:background:fill:baseColorA():toArgb();
-			if({ activeEdge != 0 }, {
+			if { activeEdge != 0 } then {
 				local Int is linePx: px(pt: 2.0 * uiSf);
-				if({ linePx < 2 }, { linePx: 2; });
-				if({ activeEdge == 1 || activeEdge == 3 }, {
+				if { linePx < 2 } then { linePx: 2; }
+				if { activeEdge == 1 || activeEdge == 3 } then {
 					ctx:fillRect(x: popupRect:x + popupRect:width - linePx, y: popupRect:y, w: linePx, h: popupRect:height, color: accCol);
-				});
-				if({ activeEdge == 2 || activeEdge == 3 }, {
+				}
+				if { activeEdge == 2 || activeEdge == 3 } then {
 					ctx:fillRect(x: popupRect:x, y: popupRect:y + popupRect:height - linePx, w: popupRect:width, h: linePx, color: accCol);
-				});
-			});
+				}
+			}
 			local Int is diagCol: if({ activeEdge != 0 }, {
 				activeTheme:accent:background:fill:baseColorA():withAlphaByte(a: 128):toArgb()
 			}, {
 				activeTheme:foreground:background:fill:baseColorA():withAlphaByte(a: 128):toArgb()
 			});
 			local Int is inset: px(pt: 2.5 * uiSf);
-			if({ inset < 2 }, { inset: 2; });
+			if { inset < 2 } then { inset: 2; }
 			local Int is span: px(pt: 4.5 * uiSf);
-			if({ span < 4 }, { span: 4; });
+			if { span < 4 } then { span: 4; }
 			local Float is diagTh: 1.25 * sf;
-			if({ diagTh < 1.25 }, { diagTh: 1.25; });
+			if { diagTh < 1.25 } then { diagTh: 1.25; }
 			local Int is xR: popupRect:x + popupRect:width - inset;
 			local Int is yB: popupRect:y + popupRect:height - inset;
 			Line:drawSegment(ctx: ctx, x0: xR - span, y0: yB, x1: xR, y1: yB - span, color: diagCol, thickness: diagTh);
-		});
+		}
 	}
 
 	## Handles the popup event callback with [ev], [popupRect].
 	replace Function of Boolean is onPopupEvent(InputEvent is ev, Rect is popupRect){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
-		if({ hasHeaderLeft && headerLeft:onEvent(ev: ev) }, { return true; });
-		if({ hasHeaderRight && headerRight:onEvent(ev: ev) }, { return true; });
-		if({ popupRoot():onEvent(ev: ev) }, { return true; });
-		if({ pe:kind == 2 && pe:isLeftButton() && pe:pressed && popupRect:contains(px: pe:x, py: pe:y) }, {
+		if { hasHeaderLeft && headerLeft:onEvent(ev: ev) } then { return true; }
+		if { hasHeaderRight && headerRight:onEvent(ev: ev) } then { return true; }
+		if { popupRoot():onEvent(ev: ev) } then { return true; }
+		if { pe:kind == 2 && pe:isLeftButton() && pe:pressed && popupRect:contains(px: pe:x, py: pe:y) } then {
 			return true;
-		});
+		}
 		return false;
 	}
 
 	## Processes overlay input [ev] and returns `true` if handled.
 	replace Function of Boolean is onOverlayEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
-		if({ !visible || !isOpen }, {
-			if({ popSuppressRelease && pe:kind == 2 && pe:isLeftButton() && !pe:pressed }, {
+		if { !visible || !isOpen } then {
+			if { popSuppressRelease && pe:kind == 2 && pe:isLeftButton() && !pe:pressed } then {
 				popSuppressRelease: false;
 				return true;
-			});
+			}
 			return false;
-		});
+		}
 		updatePopupBounds();
 
-		if({ dragging }, {
-			if({ pe:kind == 1 }, {
+		if { dragging } then {
+			if { pe:kind == 1 } then {
 				dragOffsetX: dragStartOffX + (pe:x - dragStartPtrX);
 				dragOffsetY: dragStartOffY + (pe:y - dragStartPtrY);
 				updatePopupBounds();
 				return true;
-			});
-			if({ pe:kind == 2 && pe:isLeftButton() && !pe:pressed }, {
+			}
+			if { pe:kind == 2 && pe:isLeftButton() && !pe:pressed } then {
 				dragging: false;
 				return true;
-			});
+			}
 			return true;
-		});
+		}
 
-		if({ resizeMode != 0 }, {
-			if({ pe:kind == 1 }, {
-				if({ resizeMode == 1 || resizeMode == 3 }, {
+		if { resizeMode != 0 } then {
+			if { pe:kind == 1 } then {
+				if { resizeMode == 1 || resizeMode == 3 } then {
 					customWidthPx: resizeStartW + (pe:x - resizeStartPtrX);
-				});
-				if({ resizeMode == 2 || resizeMode == 3 }, {
+				}
+				if { resizeMode == 2 || resizeMode == 3 } then {
 					customHeightPx: resizeStartH + (pe:y - resizeStartPtrY);
-				});
+				}
 				updatePopupBounds();
 				return true;
-			});
-			if({ pe:kind == 2 && pe:isLeftButton() && !pe:pressed }, {
+			}
+			if { pe:kind == 2 && pe:isLeftButton() && !pe:pressed } then {
 				resizeMode: 0;
 				return true;
-			});
+			}
 			return true;
-		});
+		}
 
-		if({ pe:kind == 4 && pe:pressed && pe:key == KeyCode:ESC }, {
+		if { pe:kind == 4 && pe:pressed && pe:key == KeyCode:ESC } then {
 			setOpen(next: false);
 			return true;
-		});
+		}
 
-		if({ pe:kind == 1 }, {
+		if { pe:kind == 1 } then {
 			local Boolean is ghov: inGrip(x: pe:x, y: pe:y)
 				&& !(hasHeaderLeft && headerLeft:containsPoint(x: pe:x, y: pe:y))
 				&& !(hasHeaderRight && headerRight:containsPoint(x: pe:x, y: pe:y));
 			gripHovered: ghov;
 			hoverResizeMode: hitResizeEdge(x: pe:x, y: pe:y);
-			if({ hasHeaderLeft }, { headerLeft:onEvent(ev: ev); });
-			if({ hasHeaderRight }, { headerRight:onEvent(ev: ev); });
-			if({ popupBounds:contains(px: pe:x, py: pe:y) }, {
+			if { hasHeaderLeft } then { headerLeft:onEvent(ev: ev); }
+			if { hasHeaderRight } then { headerRight:onEvent(ev: ev); }
+			if { popupBounds:contains(px: pe:x, py: pe:y) } then {
 				popupRoot():onEvent(ev: ev);
 				return true;
-			});
+			}
 			return ghov || hoverResizeMode != 0;
-		});
+		}
 
-		if({ pe:kind == 2 && pe:isLeftButton() && pe:pressed }, {
-			if({ hasHeaderLeft && headerLeft:containsPoint(x: pe:x, y: pe:y) }, {
+		if { pe:kind == 2 && pe:isLeftButton() && pe:pressed } then {
+			if { hasHeaderLeft && headerLeft:containsPoint(x: pe:x, y: pe:y) } then {
 				headerLeft:onEvent(ev: ev);
 				return true;
-			});
-			if({ hasHeaderRight && headerRight:containsPoint(x: pe:x, y: pe:y) }, {
+			}
+			if { hasHeaderRight && headerRight:containsPoint(x: pe:x, y: pe:y) } then {
 				headerRight:onEvent(ev: ev);
 				return true;
-			});
-			if({ inGrip(x: pe:x, y: pe:y) }, {
+			}
+			if { inGrip(x: pe:x, y: pe:y) } then {
 				dragging: true;
 				dragStartPtrX: pe:x;
 				dragStartPtrY: pe:y;
 				dragStartOffX: dragOffsetX;
 				dragStartOffY: dragOffsetY;
 				return true;
-			});
+			}
 			local Int is re: hitResizeEdge(x: pe:x, y: pe:y);
-			if({ re != 0 }, {
+			if { re != 0 } then {
 				resizeMode: re;
 				resizeStartPtrX: pe:x;
 				resizeStartPtrY: pe:y;
@@ -513,81 +513,81 @@ Class of DropdownBase is Popover{
 				dragOffsetX: 0;
 				dragOffsetY: 0;
 				return true;
-			});
-		});
+			}
+		}
 
-		if({ onPopupEvent(ev: ev, popupRect: popupBounds) }, {
+		if { onPopupEvent(ev: ev, popupRect: popupBounds) } then {
 			return true;
-		});
-		if({ pe:kind == 3 && popupBounds:contains(px: pe:x, py: pe:y) }, {
+		}
+		if { pe:kind == 3 && popupBounds:contains(px: pe:x, py: pe:y) } then {
 			return true;
-		});
-		if({ closeOnOutsideClick && pe:kind == 2 && pe:isLeftButton() && pe:pressed }, {
-			if({ !popupBounds:contains(px: pe:x, py: pe:y) && !containsPoint(x: pe:x, y: pe:y) }, {
+		}
+		if { closeOnOutsideClick && pe:kind == 2 && pe:isLeftButton() && pe:pressed } then {
+			if { !popupBounds:contains(px: pe:x, py: pe:y) && !containsPoint(x: pe:x, y: pe:y) } then {
 				setOpen(next: false);
 				popSuppressRelease: true;
 				return true;
-			});
-		});
+			}
+		}
 		return popupBounds:contains(px: pe:x, py: pe:y);
 	}
 
 	## Advances active animations to [nowMs], returning `true` while still animating.
 	replace Function of Boolean is stepAnimations(Int is nowMs){
-		if({ !visible }, { return false; });
+		if { !visible } then { return false; }
 		local Boolean is active: anim:step(nowMs: nowMs);
-		if({ anchor:stepAnimations(nowMs: nowMs) }, { active: true; });
-		if({ isOpen }, {
-			if({ hasHeaderLeft && headerLeft:stepAnimations(nowMs: nowMs) }, { active: true; });
-			if({ hasHeaderRight && headerRight:stepAnimations(nowMs: nowMs) }, { active: true; });
-			if({ popupRoot():stepAnimations(nowMs: nowMs) }, { active: true; });
-		});
+		if { anchor:stepAnimations(nowMs: nowMs) } then { active: true; }
+		if { isOpen } then {
+			if { hasHeaderLeft && headerLeft:stepAnimations(nowMs: nowMs) } then { active: true; }
+			if { hasHeaderRight && headerRight:stepAnimations(nowMs: nowMs) } then { active: true; }
+			if { popupRoot():stepAnimations(nowMs: nowMs) } then { active: true; }
+		}
 		return active;
 	}
 
 	## Handles the handle event callback with [ev].
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
-		if({ pe:kind == 1 }, {
+		if { pe:kind == 1 } then {
 			hovered: containsPoint(x: pe:x, y: pe:y);
-		});
+		}
 		local Boolean is anchorHandled: anchor:onEvent(ev: ev);
-		if({ toggleOnAnchorClick && pe:kind == 2 && pe:isLeftButton() && !pe:pressed && containsPoint(x: pe:x, y: pe:y) }, {
+		if { toggleOnAnchorClick && pe:kind == 2 && pe:isLeftButton() && !pe:pressed && containsPoint(x: pe:x, y: pe:y) } then {
 			setOpen(next: !isOpen);
 			return true;
-		});
+		}
 		return anchorHandled;
 	}
 
 	## Computes/returns cursor overlay at (`Int`) from [x], [y].
 	replace Function of Int is cursorOverlayAt(Int is x, Int is y){
-		if({ !visible || !isOpen }, { return 0; });
+		if { !visible || !isOpen } then { return 0; }
 		local Int is re: if({ resizeMode != 0 }, { resizeMode }, { hitResizeEdge(x: x, y: y) });
-		if({ re == 1 }, { return 3; });
-		if({ re == 2 }, { return 4; });
-		if({ re == 3 }, { return 5; });
-		if({ popupBounds:contains(px: x, py: y) }, {
+		if { re == 1 } then { return 3; }
+		if { re == 2 } then { return 4; }
+		if { re == 3 } then { return 5; }
+		if { popupBounds:contains(px: x, py: y) } then {
 			return popupRoot():cursorAt(x: x, y: y);
-		});
+		}
 		return 0;
 	}
 
 	## Computes/returns tooltip at (`String`) from [x], [y].
 	replace Function of String is tooltipAt(Int is x, Int is y){
-		if({ isOpen }, {
-			if({ hasHeaderLeft && headerLeft:containsPoint(x: x, y: y) }, {
+		if { isOpen } then {
+			if { hasHeaderLeft && headerLeft:containsPoint(x: x, y: y) } then {
 				return headerLeft:tooltipAt(x: x, y: y);
-			});
-			if({ hasHeaderRight && headerRight:containsPoint(x: x, y: y) }, {
+			}
+			if { hasHeaderRight && headerRight:containsPoint(x: x, y: y) } then {
 				return headerRight:tooltipAt(x: x, y: y);
-			});
-			if({ inGrip(x: x, y: y) && !dragging }, {
+			}
+			if { inGrip(x: x, y: y) && !dragging } then {
 				return 'Drag to move';
-			});
-			if({ popupBounds:contains(px: x, py: y) }, {
+			}
+			if { popupBounds:contains(px: x, py: y) } then {
 				return popupRoot():tooltipAt(x: x, y: y);
-			});
-		});
+			}
+		}
 		return anchor:tooltipAt(x: x, y: y);
 	}
 }

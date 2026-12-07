@@ -18,27 +18,27 @@ Class is Url{
 	local Function of Url is parseRaw(String is raw){
 		local String is sc: 'http';
 		local String is rest: raw:trim();
-		if({ rest:startsWith(prefix: 'https://') }, {
+		if { rest:startsWith(prefix: 'https://') } then {
 			sc: 'https';
 			rest: rest:substring(start: 8, end: rest:length());
-		}, {
-			if({ rest:startsWith(prefix: 'http://') }, {
+		} else {
+			if { rest:startsWith(prefix: 'http://') } then {
 				sc: 'http';
 				rest: rest:substring(start: 7, end: rest:length());
-			});
-		});
+			}
+		}
 
 		# Strip fragment (#...)
 		local Int is hashIdx: rest:indexOf(search: '#', default: -1);
-		if({ hashIdx >= 0 }, {
+		if { hashIdx >= 0 } then {
 			rest: rest:substring(start: 0, end: hashIdx);
-		});
+		}
 
 		local Int is slashIdx: rest:indexOf(search: '/', default: -1);
 		local Int is qIdx: rest:indexOf(search: '?', default: -1);
 		local Int is authEnd: rest:length();
-		if({ slashIdx >= 0 && slashIdx < authEnd }, { authEnd: slashIdx; });
-		if({ qIdx >= 0 && qIdx < authEnd }, { authEnd: qIdx; });
+		if { slashIdx >= 0 && slashIdx < authEnd } then { authEnd: slashIdx; }
+		if { qIdx >= 0 && qIdx < authEnd } then { authEnd: qIdx; }
 
 		local String is authority: rest:substring(start: 0, end: authEnd);
 		local String is pathAndQuery: rest:substring(start: authEnd, end: rest:length());
@@ -46,23 +46,23 @@ Class is Url{
 		local String is h: authority;
 		local Int is p: if({ sc == 'https' }, { 443 }, { 80 });
 		local Int is colonIdx: authority:indexOf(search: ':', default: -1);
-		if({ colonIdx >= 0 }, {
+		if { colonIdx >= 0 } then {
 			h: authority:substring(start: 0, end: colonIdx);
 			p: authority:substring(start: colonIdx + 1, end: authority:length()):parseInt(default: p);
-		});
+		}
 
 		local String is pth: '/';
 		local String is qry: '';
-		if({ pathAndQuery:length() > 0 }, {
+		if { pathAndQuery:length() > 0 } then {
 			local Int is pqIdx: pathAndQuery:indexOf(search: '?', default: -1);
-			if({ pqIdx >= 0 }, {
+			if { pqIdx >= 0 } then {
 				pth: pathAndQuery:substring(start: 0, end: pqIdx);
 				qry: pathAndQuery:substring(start: pqIdx + 1, end: pathAndQuery:length());
-			}, {
+			} else {
 				pth: pathAndQuery;
-			});
-			if({ pth == '' }, { pth: '/'; });
-		});
+			}
+			if { pth == '' } then { pth: '/'; }
+		}
 
 		scheme: sc;
 		host: h;
@@ -79,17 +79,17 @@ Class is Url{
 
 	## Returns the HTTP/1.1 request-target (`path` or `path?query`).
 	Function of String is requestTarget(){
-		if({ query != '' }, {
+		if { query != '' } then {
 			return path . '?' . query;
-		});
+		}
 		return path;
 	}
 
 	## Returns the HTTP `Host` header value (omitting default ports 80/443).
 	Function of String is hostHeader(){
-		if({ (scheme == 'https' && port == 443) || (scheme == 'http' && port == 80) }, {
+		if { (scheme == 'https' && port == 443) || (scheme == 'http' && port == 80) } then {
 			return host;
-		});
+		}
 		return "{{host}}:{{port}}";
 	}
 
@@ -97,23 +97,23 @@ Class is Url{
 	## against this base URL.
 	Function of Url is resolve(String is location){
 		local String is loc: location:trim();
-		if({ loc:startsWith(prefix: 'http://') || loc:startsWith(prefix: 'https://') }, {
+		if { loc:startsWith(prefix: 'http://') || loc:startsWith(prefix: 'https://') } then {
 			return Url:parse(raw: loc);
-		});
-		if({ loc:startsWith(prefix: '//') }, {
+		}
+		if { loc:startsWith(prefix: '//') } then {
 			return Url:parse(raw: scheme . ':' . loc);
-		});
-		if({ loc:startsWith(prefix: '/') }, {
+		}
+		if { loc:startsWith(prefix: '/') } then {
 			return Url:parse(raw: "{{scheme}}://{{hostHeader()}}{{loc}}");
-		});
+		}
 		local Int is lastSlash: 0;
 		local Int is si: 0;
-		while({ si < path:length() }, {
-			if({ path:byteAt(index: si, default: 0) == 47 }, {
+		while { si < path:length() } {
+			if { path:byteAt(index: si, default: 0) == 47 } then {
 				lastSlash: si;
-			});
+			}
 			si: si + 1;
-		});
+		}
 		local String is baseDir: path:substring(start: 0, end: lastSlash + 1);
 		return Url:parse(raw: "{{scheme}}://{{hostHeader()}}{{baseDir}}{{loc}}");
 	}

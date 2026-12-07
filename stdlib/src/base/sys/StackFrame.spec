@@ -56,13 +56,13 @@ Class is StackFrame{
 	## @return: "Class:method (file:line:col)" form, omitting absent parts.
 	replace Function of String is toString(){
 		local String is locStr: '';
-		if({ location:getLine() > 0 }, {
+		if { location:getLine() > 0 } then {
 			locStr: " ({{location:toString()}})";
-		});
+		}
 		local String is cn: className;
-		if({ cn:length() > 0 }, {
+		if { cn:length() > 0 } then {
 			return "{{cn}}:{{methodName}}{{locStr}}";
-		});
+		}
 		return methodName . locStr;
 	}
 }

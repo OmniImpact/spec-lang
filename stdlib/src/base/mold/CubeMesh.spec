@@ -106,11 +106,11 @@ Class is CubeMesh{
 		pushVertex(x: x1, y: y1, z: z1, r: r, g: g, b: b);
 		pushVertex(x: x2, y: y2, z: z2, r: r, g: g, b: b);
 		pushVertex(x: x3, y: y3, z: z3, r: r, g: g, b: b);
-		if({ inward }, {
+		if { inward } then {
 			pushTriPair(a: baseIdx, b: baseIdx + 2, c: baseIdx + 1, d: baseIdx, e: baseIdx + 3, f: baseIdx + 2);
-		}, {
+		} else {
 			pushTriPair(a: baseIdx, b: baseIdx + 1, c: baseIdx + 2, d: baseIdx, e: baseIdx + 2, f: baseIdx + 3);
-		});
+		}
 	}
 
 	## Computes/returns vertex addr (`Int`).
@@ -126,14 +126,14 @@ Class is CubeMesh{
 
 	## Frees the native vertex and index buffers.
 	Function is dispose(){
-		if({ vertAddr != 0 }, {
+		if { vertAddr != 0 } then {
 			free(ptr: vertAddr);
 			vertAddr: 0;
-		});
-		if({ idxAddr != 0 }, {
+		}
+		if { idxAddr != 0 } then {
 			free(ptr: idxAddr);
 			idxAddr: 0;
-		});
+		}
 	}
 
 	## Destroys native/backing storage owned by this instance.

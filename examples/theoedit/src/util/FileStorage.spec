@@ -11,9 +11,9 @@ Class is FileStorage{
 	];
 
 	Function of String is readText(String is path){
-		if({ path != '' && fileExists(path: path) }, {
+		if { path != '' && fileExists(path: path) } then {
 			return fileRead(path: path, default: '');
-		});
+		}
 		return '';
 	}
 

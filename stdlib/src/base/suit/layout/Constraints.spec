@@ -28,15 +28,15 @@ Class is Constraints{
 
 	## Computes/returns clamp w (`Int`) from [w].
 	Function of Int is clampW(Int is w){
-		if({ w < minW }, { return minW; });
-		if({ maxW > 0 && w > maxW }, { return maxW; });
+		if { w < minW } then { return minW; }
+		if { maxW > 0 && w > maxW } then { return maxW; }
 		return w;
 	}
 
 	## Computes/returns clamp h (`Int`) from [h].
 	Function of Int is clampH(Int is h){
-		if({ h < minH }, { return minH; });
-		if({ maxH > 0 && h > maxH }, { return maxH; });
+		if { h < minH } then { return minH; }
+		if { maxH > 0 && h > maxH } then { return maxH; }
 		return h;
 	}
 

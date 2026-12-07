@@ -16,8 +16,8 @@ Class is LocationLoader{
 
 	## Resolves [filePath] locally or relative to the repository root.
 	Function of String is resolvePath(){
-		if({ fileExists(path: filePath) }, { return filePath; });
-		if({ fileExists(path: 'examples/cleoweather/locations.json') }, { return 'examples/cleoweather/locations.json'; });
+		if { fileExists(path: filePath) } then { return filePath; }
+		if { fileExists(path: 'examples/cleoweather/locations.json') } then { return 'examples/cleoweather/locations.json'; }
 		return filePath;
 	}
 
@@ -26,13 +26,13 @@ Class is LocationLoader{
 		local [StateGroup] is out: [];
 		local String is raw: '';
 		local String is diskPath: resolvePath();
-		if({ fileExists(path: diskPath) }, {
+		if { fileExists(path: diskPath) } then {
 			raw: fileRead(path: diskPath, default: '');
-		});
-		if({ raw == '' }, {
+		}
+		if { raw == '' } then {
 			raw: Bundle():readText(path: filePath, default: '');
-		});
-		if({ raw == '' }, { return out; });
+		}
+		if { raw == '' } then { return out; }
 
 		local Result[Map of Any, JsonError] is rootR: parseMapResult(text: raw);
 		local Map of Any is root: Map();
@@ -44,16 +44,16 @@ Class is LocationLoader{
 			},
 			Result:Err: local Function of Void(SpecError of JsonError is _e){ }
 		]);
-		if({ !ok }, { return out; });
+		if { !ok } then { return out; }
 
 		local Array is statesArr: getArray(obj: root, key: 'states');
-		times(count: statesArr:length(), worker: local Function(Int is si){
+		times statesArr:length() { (Int is si)
 			local Map is stObj: getObjectAt(arr: statesArr, index: si);
 			local String is code: getString(obj: stObj, key: 'code', default: '');
 			local String is name: getString(obj: stObj, key: 'name', default: '');
 			local Array is citiesArr: getArray(obj: stObj, key: 'cities');
 			local [CityLocation] is cities: [];
-			times(count: citiesArr:length(), worker: local Function(Int is ci){
+			times citiesArr:length() { (Int is ci)
 				local Map is cObj: getObjectAt(arr: citiesArr, index: ci);
 				cities:push(item: CityLocation(
 					name: getString(obj: cObj, key: 'name', default: ''),
@@ -61,11 +61,11 @@ Class is LocationLoader{
 					gridX: getInt(obj: cObj, key: 'gridX', default: 0),
 					gridY: getInt(obj: cObj, key: 'gridY', default: 0)
 				));
-			});
-			if({ code != '' && name != '' && cities:length() > 0 }, {
+			}
+			if { code != '' && name != '' && cities:length() > 0 } then {
 				out:push(item: StateGroup(code: code, name: name, cities: cities));
-			});
-		});
+			}
+		}
 		return out;
 	}
 }

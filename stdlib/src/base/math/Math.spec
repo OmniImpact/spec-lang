@@ -20,20 +20,20 @@ Class is Math{
 	## @param value: Input floating point number.
 	## @return: Nearest whole number float.
 	Function of Float is round(Float is value){
-		if({ !(value == value) || value >= 4503599627370496.0 || value <= -4503599627370496.0 }, {
+		if { !(value == value) || value >= 4503599627370496.0 || value <= -4503599627370496.0 } then {
 			return value;
-		});
-		if({ value >= 0.0 }, {
+		}
+		if { value >= 0.0 } then {
 			local Float is fl: floor(value: value);
-			if({ (value - fl) >= 0.5 }, {
+			if { (value - fl) >= 0.5 } then {
 				return fl + 1.0;
-			});
+			}
 			return fl;
-		});
+		}
 		local Float is ce: ceil(value: value);
-		if({ (ce - value) >= 0.5 }, {
+		if { (ce - value) >= 0.5 } then {
 			return ce - 1.0;
-		});
+		}
 		return ce;
 	}
 
@@ -42,14 +42,14 @@ Class is Math{
 	## @param value: Input floating point number.
 	## @return: Floored float.
 	Function of Float is floor(Float is value){
-		if({ !(value == value) || value >= 4503599627370496.0 || value <= -4503599627370496.0 }, {
+		if { !(value == value) || value >= 4503599627370496.0 || value <= -4503599627370496.0 } then {
 			return value;
-		});
+		}
 		local Int is i: toInt(value: value);
 		local Float is f: toFloat(value: i);
-		if({ f > value }, {
+		if { f > value } then {
 			return f - 1.0;
-		});
+		}
 		return f;
 	}
 
@@ -58,14 +58,14 @@ Class is Math{
 	## @param value: Input floating point number.
 	## @return: Ceiled float.
 	Function of Float is ceil(Float is value){
-		if({ !(value == value) || value >= 4503599627370496.0 || value <= -4503599627370496.0 }, {
+		if { !(value == value) || value >= 4503599627370496.0 || value <= -4503599627370496.0 } then {
 			return value;
-		});
+		}
 		local Int is i: toInt(value: value);
 		local Float is f: toFloat(value: i);
-		if({ f < value }, {
+		if { f < value } then {
 			return f + 1.0;
-		});
+		}
 		return f;
 	}
 
@@ -178,12 +178,12 @@ Class is Math{
 
 	## Computes the hyperbolic tangent of [value].
 	Function of Float is tanh(Float is value){
-		if({ value > 20.0 }, {
+		if { value > 20.0 } then {
 			return 1.0;
-		});
-		if({ value < -20.0 }, {
+		}
+		if { value < -20.0 } then {
 			return -1.0;
-		});
+		}
 		local Float is e2x: exp(value: 2.0 * value);
 		return (e2x - 1.0) / (e2x + 1.0);
 	}
@@ -248,12 +248,12 @@ Class is Math{
 	## @return: Uniform float in [0, 1).
 	Function of Float is fastRandom(){
 		local Int is x: tlsGetI64(slot: 0);
-		if({ x == 0 }, {
+		if { x == 0 } then {
 			local Int is p: alloc(bytes: 8);
 			free(ptr: p);
 			x: p ^ -7046029254386353131;
-			if({ x == 0 }, { x: 1; });
-		});
+			if { x == 0 } then { x: 1; }
+		}
 		x: x ^ ((x >> 12) & 4503599627370495);
 		x: x ^ (x << 25);
 		x: x ^ ((x >> 27) & 137438953471);
@@ -267,9 +267,9 @@ Class is Math{
 	## @param value: Input number.
 	## @return: Non-negative magnitude float.
 	Function of Float is abs(Float is value){
-		if({ value < 0.0 }, {
+		if { value < 0.0 } then {
 			return -value;
-		});
+		}
 		return value;
 	}
 
@@ -278,9 +278,9 @@ Class is Math{
 	## @param value: Input integer.
 	## @return: Non-negative magnitude.
 	Function of Int is abs(Int is value){
-		if({ value < 0 }, {
+		if { value < 0 } then {
 			return -value;
-		});
+		}
 		return value;
 	}
 
@@ -290,9 +290,9 @@ Class is Math{
 	## @param b: Second operand.
 	## @return: Smaller of [a] and [b].
 	Function of Int is min(Int is a, Int is b){
-		if({ a < b }, {
+		if { a < b } then {
 			return a;
-		});
+		}
 		return b;
 	}
 
@@ -302,26 +302,26 @@ Class is Math{
 	## @param b: Second operand.
 	## @return: Smaller of [a] and [b].
 	Function of Float is min(Float is a, Float is b){
-		if({ a < b }, {
+		if { a < b } then {
 			return a;
-		});
+		}
 		return b;
 	}
 
 	## Returns the smallest element in [values], or `0` if empty.
 	Function of Int is min(Array of Int is values){
-		if({ values:length() == 0 }, {
+		if { values:length() == 0 } then {
 			return 0;
-		});
+		}
 		local Int is best: values:get(index: 0);
 		local Int is idx: 1;
-		while({ idx < values:length() }, {
+		while { idx < values:length() } {
 			local Int is v: values:get(index: idx);
-			if({ v < best }, {
+			if { v < best } then {
 				best: v;
-			});
+			}
 			idx: idx + 1;
-		});
+		}
 		return best;
 	}
 
@@ -331,9 +331,9 @@ Class is Math{
 	## @param b: Second operand.
 	## @return: Larger of [a] and [b].
 	Function of Int is max(Int is a, Int is b){
-		if({ a > b }, {
+		if { a > b } then {
 			return a;
-		});
+		}
 		return b;
 	}
 
@@ -343,26 +343,26 @@ Class is Math{
 	## @param b: Second operand.
 	## @return: Larger of [a] and [b].
 	Function of Float is max(Float is a, Float is b){
-		if({ a > b }, {
+		if { a > b } then {
 			return a;
-		});
+		}
 		return b;
 	}
 
 	## Returns the largest element in [values], or `0` if empty.
 	Function of Int is max(Array of Int is values){
-		if({ values:length() == 0 }, {
+		if { values:length() == 0 } then {
 			return 0;
-		});
+		}
 		local Int is best: values:get(index: 0);
 		local Int is idx: 1;
-		while({ idx < values:length() }, {
+		while { idx < values:length() } {
 			local Int is v: values:get(index: idx);
-			if({ v > best }, {
+			if { v > best } then {
 				best: v;
-			});
+			}
 			idx: idx + 1;
-		});
+		}
 		return best;
 	}
 

@@ -47,15 +47,15 @@ Class is TheoColor{
 
 	## Computes/returns fg seq (`String`).
 	Function of String is fgSeq(){
-		if({ kind == 1 }, { return fg256(code: c1); });
-		if({ kind == 2 }, { return fgRgb(r: c1, g: c2, b: c3); });
+		if { kind == 1 } then { return fg256(code: c1); }
+		if { kind == 2 } then { return fgRgb(r: c1, g: c2, b: c3); }
 		return '';
 	}
 
 	## Computes/returns bg seq (`String`).
 	Function of String is bgSeq(){
-		if({ kind == 1 }, { return bg256(code: c1); });
-		if({ kind == 2 }, { return bgRgb(r: c1, g: c2, b: c3); });
+		if { kind == 1 } then { return bg256(code: c1); }
+		if { kind == 2 } then { return bgRgb(r: c1, g: c2, b: c3); }
 		return '';
 	}
 }

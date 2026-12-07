@@ -36,24 +36,24 @@ Class is ShortcutKey{
 
 	## Performs matches ([event]), returning `true` on success.
 	Function of Boolean is matches(KeyEvent is event){
-		if({ !isSet() }, { return false; });
-		if({ event:ctrl != ctrl || event:alt != alt }, { return false; });
+		if { !isSet() } then { return false; }
+		if { event:ctrl != ctrl || event:alt != alt } then { return false; }
 		return event:key:toLower() == key || event:kind:value():toLower() == key;
 	}
 
 	## Performs matches char ([ch]), returning `true` on success.
 	Function of Boolean is matchesChar(String is ch){
-		if({ !isSet() }, { return false; });
+		if { !isSet() } then { return false; }
 		return ch:toLower() == key;
 	}
 
 	## Computes/returns display text (`String`).
 	Function of String is displayText(){
-		if({ !isSet() }, { return ''; });
+		if { !isSet() } then { return ''; }
 		local String is up: key:toUpper();
-		if({ ctrl && alt }, { return "Ctrl+Alt+{{up}}"; });
-		if({ ctrl }, { return "Ctrl+{{up}}"; });
-		if({ alt }, { return "Alt+{{up}}"; });
+		if { ctrl && alt } then { return "Ctrl+Alt+{{up}}"; }
+		if { ctrl } then { return "Ctrl+{{up}}"; }
+		if { alt } then { return "Alt+{{up}}"; }
 		return up;
 	}
 }

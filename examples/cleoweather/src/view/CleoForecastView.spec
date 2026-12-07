@@ -14,26 +14,26 @@ Class is CleoForecastView{
 	];
 
 	local Function of CleoColor is periodColor(Int is temp, Int is index){
-		if({ index % 2 == 0 }, {
-			if({ temp >= 80 }, { return ansi(code: 215); });
-			if({ temp <= 40 }, { return ansi(code: 117); });
+		if { index % 2 == 0 } then {
+			if { temp >= 80 } then { return ansi(code: 215); }
+			if { temp <= 40 } then { return ansi(code: 117); }
 			return ansi(code: 120);
-		});
+		}
 		return ansi(code: 250);
 	}
 
 	local Function is renderPeriods(CleoSection is fcSec, WeatherViewModel is vm){
-		if({ vm:fetchError != '' }, {
+		if { vm:fetchError != '' } then {
 			fcSec:addLine(text: "Error fetching forecast: {{vm:fetchError}}", color: ansi(code: 203));
 			return;
-		});
-		if({ !vm:report:isOk() }, {
+		}
+		if { !vm:report:isOk() } then {
 			fcSec:addLine(text: vm:report:errorMessage, color: ansi(code: 203));
 			return;
-		});
+		}
 		fcSec:addLine(text: "Updated: {{vm:report:updatedAt}}", color: ansi(code: 245));
 		local Int is count: vm:report:periods:length();
-		times(count: count, worker: local Function(Int is i){
+		times count { (Int is i)
 			local ForecastPeriod is p: vm:report:periods:get(index: i);
 			fcSec:addLine(
 				text: p:summaryText(),
@@ -41,7 +41,7 @@ Class is CleoForecastView{
 				rightText: p:windText(),
 				bold: i == 0
 			);
-		});
+		}
 	}
 
 	## Fetches and displays the NWS forecast for the city currently selected in [vm].

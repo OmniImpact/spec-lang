@@ -15,11 +15,11 @@ Class of TextArea is CodeTextArea{
 	String is language: 'auto';
 
 	local Function is syncLanguage(String is filePath){
-		if({ language == 'auto' }, {
+		if { language == 'auto' } then {
 			highlighter:setLanguageFromPath(path: filePath);
-		}, {
+		} else {
 			highlighter:language: language;
-		});
+		}
 		highlighter:computeStates(lines: lines);
 	}
 

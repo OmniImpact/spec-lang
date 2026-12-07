@@ -18,11 +18,11 @@ Class of Collector is FloatCollector{
 
 	## Handles the signal callback with [value].
 	replace Function is onSignal(Any is value){
-		if({ active }, {
+		if { active } then {
 			local Function is f: cb;
 			local Box of Float is boxed: value as Box;
 			local Float is fv: boxed:get();
 			f(fv);
-		});
+		}
 	}
 }

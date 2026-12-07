@@ -40,40 +40,40 @@ Class of Node is TextCursor{
 
 	## Advances cursor blink state at [nowMs] while [active] is true.
 	Function of Boolean is stepBlink(Int is nowMs, Boolean is active){
-		if({ !active }, {
+		if { !active } then {
 			local Boolean is wasVis: alphaByte > 0;
 			blinkMs: 0;
 			visibleBlink: false;
 			alphaByte: 0;
 			return wasVis;
-		});
-		if({ blinkMs == 0 }, {
+		}
+		if { blinkMs == 0 } then {
 			local Boolean is changed: alphaByte != 255;
 			blinkMs: nowMs;
 			visibleBlink: true;
 			alphaByte: 255;
 			return changed;
-		});
+		}
 		local Int is prevAlpha: alphaByte;
 		local Int is cycleMs: if({ blinkIntervalMs > 0 }, { blinkIntervalMs * 2 }, { 1000 });
 		local Int is fadeMs: (cycleMs * 12) / 100;
-		if({ fadeMs < 1 }, { fadeMs: 1; });
+		if { fadeMs < 1 } then { fadeMs: 1; }
 		local Int is onMs: (cycleMs / 2) - fadeMs;
-		if({ onMs < 0 }, { onMs: 0; });
+		if { onMs < 0 } then { onMs: 0; }
 		local Int is offEndMs: cycleMs - fadeMs;
 		local Int is phase: (nowMs - blinkMs) % cycleMs;
 		local Int is nextAlpha: 255;
-		if({ phase < onMs }, {
+		if { phase < onMs } then {
 			nextAlpha: 255;
-		}, { if({ phase < onMs + fadeMs }, {
+		} else { if { phase < onMs + fadeMs } then {
 			nextAlpha: ((onMs + fadeMs - phase) * 255) / fadeMs;
-		}, { if({ phase < offEndMs }, {
+		} else { if { phase < offEndMs } then {
 			nextAlpha: 0;
-		}, {
+		} else {
 			nextAlpha: ((phase - offEndMs) * 255) / fadeMs;
-		}); }); });
-		if({ nextAlpha < 0 }, { nextAlpha: 0; });
-		if({ nextAlpha > 255 }, { nextAlpha: 255; });
+		} } }
+		if { nextAlpha < 0 } then { nextAlpha: 0; }
+		if { nextAlpha > 255 } then { nextAlpha: 255; }
 		alphaByte: nextAlpha;
 		visibleBlink: nextAlpha > 0;
 		return nextAlpha != prevAlpha;
@@ -93,11 +93,11 @@ Class of Node is TextCursor{
 	## Paints the cursor bar at ([x], [y]) with height [h] if currently visible in its blink cycle.
 	Function is paintAt(DrawContext is ctx, Int is x, Int is y, Int is h, Theme is theme, Float is scaleFactor){
 		local StrokeStyle is st: theme:cursor:style;
-		if({ alphaByte <= 0 || h <= 0 || st == StrokeStyle:NONE }, { return; });
+		if { alphaByte <= 0 || h <= 0 || st == StrokeStyle:NONE } then { return; }
 		local Float is pt: if({ theme:cursor:isWidthSet() }, { theme:cursor:getWidthPt() }, { 1.0 });
 		local Float is tF: pt * scaleFactor;
 		local Int is w: widthPx(theme: theme, scaleFactor: scaleFactor);
-		if({ tF > (w as Float) }, { w: toInt(value: tF) + 1; });
+		if { tF > (w as Float) } then { w: toInt(value: tF) + 1; }
 		local Color is baseCol: if({ theme:cursor:isColorSet() }, {
 			theme:cursor:getLineColor()
 		}, {

@@ -32,15 +32,15 @@ Class is AnimState{
 	## Performs step ([nowMs]), returning `true` on success.
 	Function of Boolean is step(Int is nowMs){
 		local Boolean is running: false;
-		if({ offsetX:step(nowMs: nowMs) }, { running: true; });
-		if({ offsetY:step(nowMs: nowMs) }, { running: true; });
-		if({ scaleX:step(nowMs: nowMs) }, { running: true; });
-		if({ scaleY:step(nowMs: nowMs) }, { running: true; });
-		if({ opacity:step(nowMs: nowMs) }, { running: true; });
-		if({ brightness:step(nowMs: nowMs) }, { running: true; });
-		if({ saturation:step(nowMs: nowMs) }, { running: true; });
-		if({ hoverT:step(nowMs: nowMs) }, { running: true; });
-		if({ pressT:step(nowMs: nowMs) }, { running: true; });
+		if { offsetX:step(nowMs: nowMs) } then { running: true; }
+		if { offsetY:step(nowMs: nowMs) } then { running: true; }
+		if { scaleX:step(nowMs: nowMs) } then { running: true; }
+		if { scaleY:step(nowMs: nowMs) } then { running: true; }
+		if { opacity:step(nowMs: nowMs) } then { running: true; }
+		if { brightness:step(nowMs: nowMs) } then { running: true; }
+		if { saturation:step(nowMs: nowMs) } then { running: true; }
+		if { hoverT:step(nowMs: nowMs) } then { running: true; }
+		if { pressT:step(nowMs: nowMs) } then { running: true; }
 		return running;
 	}
 }

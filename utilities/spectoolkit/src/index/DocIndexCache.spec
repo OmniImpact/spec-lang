@@ -18,20 +18,20 @@ Class is DocIndexCache{
 	local Function is writeStringArray(BinaryWriter is w, Array of String is arr){
 		w:writeUVarint(v: arr:length());
 		local Int is i: 0;
-		while({ i < arr:length() }, {
+		while { i < arr:length() } {
 			w:writeString(s: arr:get(index: i));
 			i: i + 1;
-		});
+		}
 	}
 
 	local Function of Array of String is readStringArray(BinaryReader is r){
 		local Int is count: r:readUVarintOr(default: 0);
 		local Array of String is out: Array();
 		local Int is i: 0;
-		while({ i < count }, {
+		while { i < count } {
 			out:add(item: r:readStringOr(default: ''));
 			i: i + 1;
-		});
+		}
 		return out;
 	}
 
@@ -39,30 +39,30 @@ Class is DocIndexCache{
 		local Array of String is keys: m:keys();
 		w:writeUVarint(v: keys:length());
 		local Int is i: 0;
-		while({ i < keys:length() }, {
+		while { i < keys:length() } {
 			local String is k: keys:get(index: i);
 			w:writeString(s: k);
 			w:writeString(s: m:getString(key: k, default: ''));
 			i: i + 1;
-		});
+		}
 	}
 
 	local Function of Map of String is readStringMap(BinaryReader is r){
 		local Int is count: r:readUVarintOr(default: 0);
 		local Map of String is out: [:];
 		local Int is i: 0;
-		while({ i < count }, {
+		while { i < count } {
 			local String is k: r:readStringOr(default: '');
 			local String is v: r:readStringOr(default: '');
-			if({ k != '' }, { out:set(key: k, value: v); });
+			if { k != '' } then { out:set(key: k, value: v); }
 			i: i + 1;
-		});
+		}
 		return out;
 	}
 
 	## Persists [filesByPath] into the binary cache file at [path].
 	Function is save(String is path, Map of DocFileEntry is filesByPath){
-		if({ path == '' }, { return; });
+		if { path == '' } then { return; }
 
 		local BinaryWriter is w: BinaryWriter(initialCapacity: 4096);
 		w:writeString(s: DocIndexCache:INDEX_MAGIC);
@@ -71,7 +71,7 @@ Class is DocIndexCache{
 		w:writeUVarint(v: keys:length());
 
 		local Int is i: 0;
-		while({ i < keys:length() }, {
+		while { i < keys:length() } {
 			local DocFileEntry is fe: filesByPath:get(key: keys:get(index: i), default: DocFileEntry());
 			w:writeString(s: fe:path);
 			w:writeString(s: fe:kind);
@@ -85,7 +85,7 @@ Class is DocIndexCache{
 
 			w:writeUVarint(v: fe:symbols:length());
 			local Int is si: 0;
-			while({ si < fe:symbols:length() }, {
+			while { si < fe:symbols:length() } {
 				local DocSymbol is sym: fe:symbols:get(index: si);
 				w:writeString(s: sym:kind);
 				w:writeString(s: sym:name);
@@ -95,13 +95,13 @@ Class is DocIndexCache{
 				w:writeUVarint(v: sym:lineNumber);
 				writeStringArray(w: w, arr: sym:paramNames);
 				si: si + 1;
-			});
+			}
 
 			writeStringMap(w: w, m: fe:beforeAnchors);
 			writeStringMap(w: w, m: fe:afterAnchors);
 			writeStringArray(w: w, arr: fe:links);
 			i: i + 1;
-		});
+		}
 
 		local String is payload: w:toString();
 		w:dispose();
@@ -110,22 +110,22 @@ Class is DocIndexCache{
 
 	## Loads cached entries from [path] into [filesByPath]; returns `true` if a valid cache was read.
 	Function of Boolean is load(String is path, Map of DocFileEntry is filesByPath){
-		if({ path == '' || !fileExists(path: path) }, { return false; });
+		if { path == '' || !fileExists(path: path) } then { return false; }
 
 		local String is raw: fileRead(path: path, default: '', onSuccess: {}, onError: {});
-		if({ raw == '' }, { return false; });
+		if { raw == '' } then { return false; }
 
 		local BinaryReader is r: BinaryReader:fromString(data: raw);
 		local String is magic: r:readStringOr(default: '');
 		local Int is ver: r:readUVarintOr(default: 0);
-		if({ magic != DocIndexCache:INDEX_MAGIC || ver != DocIndexCache:INDEX_VERSION }, {
+		if { magic != DocIndexCache:INDEX_MAGIC || ver != DocIndexCache:INDEX_VERSION } then {
 			r:dispose();
 			return false;
-		});
+		}
 
 		local Int is fileCount: r:readUVarintOr(default: 0);
 		local Int is i: 0;
-		while({ i < fileCount }, {
+		while { i < fileCount } {
 			local String is fPath: r:readStringOr(default: '');
 			local String is fKind: r:readStringOr(default: 'spec');
 			local Int is fMod: r:readI64Or(default: 0);
@@ -139,7 +139,7 @@ Class is DocIndexCache{
 			local Int is symCount: r:readUVarintOr(default: 0);
 			local Array of DocSymbol is syms: Array();
 			local Int is si: 0;
-			while({ si < symCount }, {
+			while { si < symCount } {
 				syms:add(item: DocSymbol(
 					kind: r:readStringOr(default: 'method'),
 					name: r:readStringOr(default: ''),
@@ -150,13 +150,13 @@ Class is DocIndexCache{
 					paramNames: readStringArray(r: r)
 				));
 				si: si + 1;
-			});
+			}
 
 			local Map of String is bef: readStringMap(r: r);
 			local Map of String is aft: readStringMap(r: r);
 			local Array of String is lnk: readStringArray(r: r);
 
-			if({ fPath != '' }, {
+			if { fPath != '' } then {
 				filesByPath:set(key: fPath, value: DocFileEntry(
 					path: fPath,
 					kind: fKind,
@@ -172,9 +172,9 @@ Class is DocIndexCache{
 					afterAnchors: aft,
 					links: lnk
 				));
-			});
+			}
 			i: i + 1;
-		});
+		}
 
 		r:dispose();
 		return true;

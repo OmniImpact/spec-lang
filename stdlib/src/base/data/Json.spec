@@ -73,20 +73,20 @@ Class is Json{
 		parsePos: 0;
 		textLen: text:length();
 
-		if({ textLen == 0 }, {
+		if { textLen == 0 } then {
 			syntaxFail(msg: 'Empty input');
-		});
+		}
 
 		skipWhitespace(text: text);
-		if({ parsePos >= textLen }, {
+		if { parsePos >= textLen } then {
 			syntaxFail(msg: 'Empty input');
-		});
+		}
 
 		local Any is res: parseValue(text: text);
 		skipWhitespace(text: text);
-		if({ parsePos < textLen }, {
+		if { parsePos < textLen } then {
 			syntaxFail(msg: "Unexpected trailing data at offset {{parsePos}}");
-		});
+		}
 		return res;
 	}
 
@@ -98,9 +98,9 @@ Class is Json{
 			body: local Function of Array(){
 				local Any is v: parseText(text: text);
 				local String is vt: Introspection:typeIdentity(obj: v);
-				if({ vt != 'Array' }, {
+				if { vt != 'Array' } then {
 					raiseError(error: SpecError(kind: JsonError:TYPE_MISMATCH, description: 'document root is not an array'));
-				});
+				}
 				return v as Array;
 			},
 			guard: local Function of Array(SpecError of JsonError is e){
@@ -108,10 +108,10 @@ Class is Json{
 				return Array();
 			}
 		);
-		if({ failErr:description == '' }, {
+		if { failErr:description == '' } then {
 			local Result[Array, JsonError] is okR: Result:Ok(value: arr);
 			return okR;
-		});
+		}
 		local Result[Array, JsonError] is errR: Result:Err(error: failErr);
 		return errR;
 	}
@@ -124,9 +124,9 @@ Class is Json{
 			body: local Function of Map of Any(){
 				local Any is v: parseText(text: text);
 				local String is vt: Introspection:typeIdentity(obj: v);
-				if({ vt != 'Map' }, {
+				if { vt != 'Map' } then {
 					raiseError(error: SpecError(kind: JsonError:TYPE_MISMATCH, description: 'document root is not an object'));
-				});
+				}
 				return v;
 			},
 			guard: local Function of Map of Any(SpecError of JsonError is e){
@@ -134,251 +134,251 @@ Class is Json{
 				return isEmptyMap();
 			}
 		);
-		if({ failErr:description == '' }, {
+		if { failErr:description == '' } then {
 			local Result[Map of Any, JsonError] is okR: Result:Ok(value: m);
 			return okR;
-		});
+		}
 		local Result[Map of Any, JsonError] is errR: Result:Err(error: failErr);
 		return errR;
 	}
 
 	## Looks up an integer value from a parsed JSON map.
 	Function of Int is getInt(Map of Any is obj, String is key, Int is default: 0){
-		if({ !obj:has(key: key) }, {
+		if { !obj:has(key: key) } then {
 			return default;
-		});
+		}
 		local Any is val: obj:get(key: key, default: '');
 		local String is t: Introspection:typeIdentity(obj: val);
-		if({ t == 'base:data:JsonNumber' || t == 'JsonNumber' }, {
+		if { t == 'base:data:JsonNumber' || t == 'JsonNumber' } then {
 			local JsonNumber is n: val as JsonNumber;
 			return n:toInt(default: default);
-		});
-		if({ t == 'String' }, {
+		}
+		if { t == 'String' } then {
 			local String is s: toStr(val: val);
 			return s:parseInt(base: 10, default: default);
-		});
+		}
 		return default;
 	}
 
 	## Looks up a floating point value from a parsed JSON map.
 	Function of Float is getFloat(Map of Any is obj, String is key, Float is default: 0.0){
-		if({ !obj:has(key: key) }, {
+		if { !obj:has(key: key) } then {
 			return default;
-		});
+		}
 		local Any is val: obj:get(key: key, default: '');
 		local String is t: Introspection:typeIdentity(obj: val);
-		if({ t == 'base:data:JsonNumber' || t == 'JsonNumber' }, {
+		if { t == 'base:data:JsonNumber' || t == 'JsonNumber' } then {
 			local JsonNumber is n: val as JsonNumber;
 			return n:toFloat(default: default);
-		});
-		if({ t == 'String' }, {
+		}
+		if { t == 'String' } then {
 			local String is s: toStr(val: val);
 			local JsonNumber is tempNum: JsonNumber(rawText: s, isFloating: true);
 			return tempNum:toFloat(default: default);
-		});
+		}
 		return default;
 	}
 
 	## Looks up a string value from a parsed JSON map.
 	Function of String is getString(Map of Any is obj, String is key, String is default: ''){
-		if({ !obj:has(key: key) }, {
+		if { !obj:has(key: key) } then {
 			return default;
-		});
+		}
 		local Any is val: obj:get(key: key, default: '');
 		local String is t: Introspection:typeIdentity(obj: val);
-		if({ t == 'String' }, {
+		if { t == 'String' } then {
 			return toStr(val: val);
-		});
-		if({ t == 'base:data:JsonNumber' || t == 'JsonNumber' }, {
+		}
+		if { t == 'base:data:JsonNumber' || t == 'JsonNumber' } then {
 			local JsonNumber is n: val as JsonNumber;
 			return n:toString();
-		});
-		if({ t == 'base:data:JsonBool' || t == 'JsonBool' }, {
+		}
+		if { t == 'base:data:JsonBool' || t == 'JsonBool' } then {
 			local JsonBool is b: val as JsonBool;
 			return b:toString();
-		});
+		}
 		return default;
 	}
 
 	## Looks up a boolean value from a parsed JSON map.
 	Function of Boolean is getBool(Map of Any is obj, String is key, Boolean is default: false){
-		if({ !obj:has(key: key) }, {
+		if { !obj:has(key: key) } then {
 			return default;
-		});
+		}
 		local Any is val: obj:get(key: key, default: '');
 		local String is t: Introspection:typeIdentity(obj: val);
-		if({ t == 'base:data:JsonBool' || t == 'JsonBool' }, {
+		if { t == 'base:data:JsonBool' || t == 'JsonBool' } then {
 			local JsonBool is b: val as JsonBool;
 			return b:value();
-		});
-		if({ t == 'String' }, {
+		}
+		if { t == 'String' } then {
 			local String is s: toStr(val: val);
-			if({ s == 'true' }, {
+			if { s == 'true' } then {
 				return true;
-			});
-			if({ s == 'false' }, {
+			}
+			if { s == 'false' } then {
 				return false;
-			});
-		});
+			}
+		}
 		return default;
 	}
 
 	## Looks up a nested Map from a parsed JSON map.
 	Function of Map of Any is getObject(Map of Any is obj, String is key){
-		if({ !obj:has(key: key) }, {
+		if { !obj:has(key: key) } then {
 			return isEmptyMap();
-		});
+		}
 		local Any is val: obj:get(key: key, default: isEmptyMap());
 		local String is t: Introspection:typeIdentity(obj: val);
-		if({ t == 'Map' }, {
+		if { t == 'Map' } then {
 			return val;
-		});
+		}
 		return isEmptyMap();
 	}
 
 	## Looks up a nested Array from a parsed JSON map.
 	Function of Array is getArray(Map of Any is obj, String is key){
-		if({ !obj:has(key: key) }, {
+		if { !obj:has(key: key) } then {
 			return Array();
-		});
+		}
 		local Any is val: obj:get(key: key, default: Array());
 		local String is t: Introspection:typeIdentity(obj: val);
-		if({ t == 'Array' }, {
+		if { t == 'Array' } then {
 			return val as Array;
-		});
+		}
 		return Array();
 	}
 
 	## Looks up an integer value from a parsed JSON array.
 	Function of Int is getIntAt(Array is arr, Int is index, Int is default: 0){
-		if({ index < 0 || index >= arr:length() }, {
+		if { index < 0 || index >= arr:length() } then {
 			return default;
-		});
+		}
 		local Any is val: arr:get(index: index, default: '');
 		local String is t: Introspection:typeIdentity(obj: val);
-		if({ t == 'base:data:JsonNumber' || t == 'JsonNumber' }, {
+		if { t == 'base:data:JsonNumber' || t == 'JsonNumber' } then {
 			local JsonNumber is n: val as JsonNumber;
 			return n:toInt(default: default);
-		});
-		if({ t == 'String' }, {
+		}
+		if { t == 'String' } then {
 			local String is s: toStr(val: val);
 			return s:parseInt(base: 10, default: default);
-		});
+		}
 		return default;
 	}
 
 	## Looks up a string value from a parsed JSON array.
 	Function of String is getStringAt(Array is arr, Int is index, String is default: ''){
-		if({ index < 0 || index >= arr:length() }, {
+		if { index < 0 || index >= arr:length() } then {
 			return default;
-		});
+		}
 		local Any is val: arr:get(index: index, default: '');
 		local String is t: Introspection:typeIdentity(obj: val);
-		if({ t == 'String' }, {
+		if { t == 'String' } then {
 			return toStr(val: val);
-		});
-		if({ t == 'base:data:JsonNumber' || t == 'JsonNumber' }, {
+		}
+		if { t == 'base:data:JsonNumber' || t == 'JsonNumber' } then {
 			local JsonNumber is n: val as JsonNumber;
 			return n:toString();
-		});
-		if({ t == 'base:data:JsonBool' || t == 'JsonBool' }, {
+		}
+		if { t == 'base:data:JsonBool' || t == 'JsonBool' } then {
 			local JsonBool is b: val as JsonBool;
 			return b:toString();
-		});
+		}
 		return default;
 	}
 
 	## Looks up a boolean value from a parsed JSON array.
 	Function of Boolean is getBoolAt(Array is arr, Int is index, Boolean is default: false){
-		if({ index < 0 || index >= arr:length() }, {
+		if { index < 0 || index >= arr:length() } then {
 			return default;
-		});
+		}
 		local Any is val: arr:get(index: index, default: '');
 		local String is t: Introspection:typeIdentity(obj: val);
-		if({ t == 'base:data:JsonBool' || t == 'JsonBool' }, {
+		if { t == 'base:data:JsonBool' || t == 'JsonBool' } then {
 			local JsonBool is b: val as JsonBool;
 			return b:value();
-		});
-		if({ t == 'String' }, {
+		}
+		if { t == 'String' } then {
 			local String is s: toStr(val: val);
-			if({ s == 'true' }, {
+			if { s == 'true' } then {
 				return true;
-			});
-			if({ s == 'false' }, {
+			}
+			if { s == 'false' } then {
 				return false;
-			});
-		});
+			}
+		}
 		return default;
 	}
 
 	## Looks up a float value from a parsed JSON array.
 	Function of Float is getFloatAt(Array is arr, Int is index, Float is default: 0.0){
-		if({ index < 0 || index >= arr:length() }, {
+		if { index < 0 || index >= arr:length() } then {
 			return default;
-		});
+		}
 		local Any is val: arr:get(index: index, default: '');
 		local String is t: Introspection:typeIdentity(obj: val);
-		if({ t == 'base:data:JsonNumber' || t == 'JsonNumber' }, {
+		if { t == 'base:data:JsonNumber' || t == 'JsonNumber' } then {
 			local JsonNumber is n: val as JsonNumber;
 			return n:toFloat(default: default);
-		});
-		if({ t == 'String' }, {
+		}
+		if { t == 'String' } then {
 			local String is s: toStr(val: val);
 			local JsonNumber is tempNum: JsonNumber(rawText: s, isFloating: true);
 			return tempNum:toFloat(default: default);
-		});
+		}
 		return default;
 	}
 
 	## Looks up a nested Map from a parsed JSON array.
 	Function of Map of Any is getObjectAt(Array is arr, Int is index){
-		if({ index < 0 || index >= arr:length() }, {
+		if { index < 0 || index >= arr:length() } then {
 			return isEmptyMap();
-		});
+		}
 		local Any is val: arr:get(index: index, default: isEmptyMap());
 		local String is t: Introspection:typeIdentity(obj: val);
-		if({ t == 'Map' }, {
+		if { t == 'Map' } then {
 			return val;
-		});
+		}
 		return isEmptyMap();
 	}
 
 	## Looks up a nested Array from a parsed JSON array.
 	Function of Array is getArrayAt(Array is arr, Int is index){
-		if({ index < 0 || index >= arr:length() }, {
+		if { index < 0 || index >= arr:length() } then {
 			return Array();
-		});
+		}
 		local Any is val: arr:get(index: index, default: Array());
 		local String is t: Introspection:typeIdentity(obj: val);
-		if({ t == 'Array' }, {
+		if { t == 'Array' } then {
 			return val as Array;
-		});
+		}
 		return Array();
 	}
 
 	## Advances parse position past ASCII whitespace.
 	Function is skipWhitespace(String is text){
 		local Boolean is checking: true;
-		while({ checking && (parsePos < textLen) }, {
+		while { checking && (parsePos < textLen) } {
 			local Int is b: text:byteAt(index: parsePos, default: -1);
-			if({ b == 32 || b == 9 || b == 10 || b == 13 }, {
+			if { b == 32 || b == 9 || b == 10 || b == 13 } then {
 				parsePos: parsePos + 1;
-			}, {
+			} else {
 				checking: false;
-			});
-		});
+			}
+		}
 	}
 
 	## Converts a Unicode code point to a UTF-8 encoded String.
 	Function of String is codePointToUtf8(Int is cp){
-		if({ cp < 128 }, {
+		if { cp < 128 } then {
 			return String:fromCharCode(code: cp);
-		});
-		if({ cp < 2048 }, {
+		}
+		if { cp < 2048 } then {
 			local Int is b1: 192 + (cp / 64);
 			local Int is b2: 128 + (cp % 64);
 			return String:fromCharCode(code: b1) . String:fromCharCode(code: b2);
-		});
+		}
 		local Int is b1: 224 + (cp / 4096);
 		local Int is b2: 128 + ((cp / 64) % 64);
 		local Int is b3: 128 + (cp % 64);
@@ -393,71 +393,71 @@ Class is Json{
 		local Boolean is scanning: true;
 		local Boolean is closed: false;
 
-		while({ scanning && (parsePos < textLen) }, {
+		while { scanning && (parsePos < textLen) } {
 			local Int is b: text:byteAt(index: parsePos, default: -1);
-			if({ b < 0 }, {
+			if { b < 0 } then {
 				syntaxFail(msg: 'Unexpected end of input inside string literal');
-			});
-			if({ scanning && b == 92 }, {
-				if({ parsePos > startPos }, {
+			}
+			if { scanning && b == 92 } then {
+				if { parsePos > startPos } then {
 					out: out . text:substring(start: startPos, end: parsePos);
-				});
+				}
 				parsePos: parsePos + 1;
 				local Int is esc: text:byteAt(index: parsePos, default: -1);
-				if({ esc == 34 }, {
+				if { esc == 34 } then {
 					out: out . '"';
-				});
-				if({ esc == 92 }, {
+				}
+				if { esc == 92 } then {
 					out: out . '\\';
-				});
-				if({ esc == 47 }, {
+				}
+				if { esc == 47 } then {
 					out: out . '/';
-				});
-				if({ esc == 98 }, {
+				}
+				if { esc == 98 } then {
 					out: out . String:fromCharCode(code: 8);
-				});
-				if({ esc == 102 }, {
+				}
+				if { esc == 102 } then {
 					out: out . String:fromCharCode(code: 12);
-				});
-				if({ esc == 110 }, {
+				}
+				if { esc == 110 } then {
 					out: out . "\n";
-				});
-				if({ esc == 114 }, {
+				}
+				if { esc == 114 } then {
 					out: out . String:fromCharCode(code: 13);
-				});
-				if({ esc == 116 }, {
+				}
+				if { esc == 116 } then {
 					out: out . "\t";
-				});
-				if({ esc == 117 }, {
-					if({ parsePos + 4 < textLen }, {
+				}
+				if { esc == 117 } then {
+					if { parsePos + 4 < textLen } then {
 						local String is hexStr: text:substring(start: parsePos + 1, end: parsePos + 5);
 						local Int is cp: hexStr:parseInt(base: 16, default: 0);
 						out: out . codePointToUtf8(cp: cp);
 						parsePos: parsePos + 4;
-					}, {
+					} else {
 						syntaxFail(msg: 'Incomplete \\uXXXX escape sequence');
-					});
-				});
+					}
+				}
 				parsePos: parsePos + 1;
 				startPos: parsePos;
-			}, {
-				if({ scanning && b == 34 }, {
-					if({ parsePos > startPos }, {
+			} else {
+				if { scanning && b == 34 } then {
+					if { parsePos > startPos } then {
 						out: out . text:substring(start: startPos, end: parsePos);
-					});
+					}
 					parsePos: parsePos + 1;
 					closed: true;
 					scanning: false;
-				}, {
-					if({ scanning }, {
+				} else {
+					if { scanning } then {
 						parsePos: parsePos + 1;
-					});
-				});
-			});
-		});
-		if({ !closed }, {
+					}
+				}
+			}
+		}
+		if { !closed } then {
 			syntaxFail(msg: 'Unclosed string literal');
-		});
+		}
 		return out;
 	}
 
@@ -466,61 +466,61 @@ Class is Json{
 		local Int is start: parsePos;
 		local Boolean is isFloating: false;
 
-		if({ parsePos < textLen && text:byteAt(index: parsePos, default: -1) == 45 }, {
+		if { parsePos < textLen && text:byteAt(index: parsePos, default: -1) == 45 } then {
 			parsePos: parsePos + 1;
-		});
+		}
 
 		local Boolean is readingInt: true;
-		while({ readingInt && (parsePos < textLen) }, {
+		while { readingInt && (parsePos < textLen) } {
 			local Int is b: text:byteAt(index: parsePos, default: -1);
-			if({ b >= 48 && b <= 57 }, {
+			if { b >= 48 && b <= 57 } then {
 				parsePos: parsePos + 1;
-			}, {
+			} else {
 				readingInt: false;
-			});
-		});
+			}
+		}
 
-		if({ parsePos < textLen && text:byteAt(index: parsePos, default: -1) == 46 }, {
+		if { parsePos < textLen && text:byteAt(index: parsePos, default: -1) == 46 } then {
 			isFloating: true;
 			parsePos: parsePos + 1;
 			local Boolean is readingFrac: true;
-			while({ readingFrac && (parsePos < textLen) }, {
+			while { readingFrac && (parsePos < textLen) } {
 				local Int is b: text:byteAt(index: parsePos, default: -1);
-				if({ b >= 48 && b <= 57 }, {
+				if { b >= 48 && b <= 57 } then {
 					parsePos: parsePos + 1;
-				}, {
+				} else {
 					readingFrac: false;
-				});
-			});
-		});
+				}
+			}
+		}
 
-		if({ parsePos < textLen }, {
+		if { parsePos < textLen } then {
 			local Int is expCh: text:byteAt(index: parsePos, default: -1);
-			if({ expCh == 101 || expCh == 69 }, {
+			if { expCh == 101 || expCh == 69 } then {
 				isFloating: true;
 				parsePos: parsePos + 1;
-				if({ parsePos < textLen }, {
+				if { parsePos < textLen } then {
 					local Int is signCh: text:byteAt(index: parsePos, default: -1);
-					if({ signCh == 43 || signCh == 45 }, {
+					if { signCh == 43 || signCh == 45 } then {
 						parsePos: parsePos + 1;
-					});
-				});
+					}
+				}
 				local Boolean is readingExp: true;
-				while({ readingExp && (parsePos < textLen) }, {
+				while { readingExp && (parsePos < textLen) } {
 					local Int is b: text:byteAt(index: parsePos, default: -1);
-					if({ b >= 48 && b <= 57 }, {
+					if { b >= 48 && b <= 57 } then {
 						parsePos: parsePos + 1;
-					}, {
+					} else {
 						readingExp: false;
-					});
-				});
-			});
-		});
+					}
+				}
+			}
+		}
 
 		local String is numStr: text:substring(start: start, end: parsePos);
-		if({ numStr == '-' || numStr == '' }, {
+		if { numStr == '-' || numStr == '' } then {
 			syntaxFail(msg: 'Invalid number literal');
-		});
+		}
 		return numberRaw(rawText: numStr, isFloating: isFloating);
 	}
 
@@ -530,33 +530,33 @@ Class is Json{
 		parsePos: parsePos + 1;
 		skipWhitespace(text: text);
 
-		if({ parsePos < textLen && text:byteAt(index: parsePos, default: -1) == 93 }, {
+		if { parsePos < textLen && text:byteAt(index: parsePos, default: -1) == 93 } then {
 			parsePos: parsePos + 1;
 			return arr;
-		});
+		}
 
 		local Boolean is parsing: true;
 		local Boolean is closed: false;
-		while({ parsing && (parsePos < textLen) }, {
+		while { parsing && (parsePos < textLen) } {
 			local Any is item: parseValue(text: text);
 			arr:add(item: item);
 			skipWhitespace(text: text);
 			local Int is nextCh: text:byteAt(index: parsePos, default: -1);
-			if({ nextCh == 44 }, {
+			if { nextCh == 44 } then {
 				parsePos: parsePos + 1;
-			}, {
-				if({ nextCh == 93 }, {
+			} else {
+				if { nextCh == 93 } then {
 					parsePos: parsePos + 1;
 					closed: true;
 					parsing: false;
-				}, {
+				} else {
 					syntaxFail(msg: 'Expected \x27,\x27 or \x27]\x27 in array');
-				});
-			});
-		});
-		if({ !closed }, {
+				}
+			}
+		}
+		if { !closed } then {
 			syntaxFail(msg: 'Unclosed array, expected \x27]\x27');
-		});
+		}
 		return arr;
 	}
 
@@ -566,84 +566,84 @@ Class is Json{
 		parsePos: parsePos + 1;
 		skipWhitespace(text: text);
 
-		if({ parsePos < textLen && text:byteAt(index: parsePos, default: -1) == 125 }, {
+		if { parsePos < textLen && text:byteAt(index: parsePos, default: -1) == 125 } then {
 			parsePos: parsePos + 1;
 			return obj;
-		});
+		}
 
 		local Boolean is parsing: true;
 		local Boolean is closed: false;
-		while({ parsing && (parsePos < textLen) }, {
+		while { parsing && (parsePos < textLen) } {
 			skipWhitespace(text: text);
-			if({ text:byteAt(index: parsePos, default: -1) != 34 }, {
+			if { text:byteAt(index: parsePos, default: -1) != 34 } then {
 				syntaxFail(msg: 'Expected string key in object');
-			});
+			}
 			local String is key: parseString(text: text);
 			skipWhitespace(text: text);
-			if({ text:byteAt(index: parsePos, default: -1) != 58 }, {
+			if { text:byteAt(index: parsePos, default: -1) != 58 } then {
 				syntaxFail(msg: 'Expected \x27:\x27 after key in object');
-			});
+			}
 			parsePos: parsePos + 1;
 			local Any is val: parseValue(text: text);
 			obj:set(key: key, value: val);
 			skipWhitespace(text: text);
 			local Int is nextCh: text:byteAt(index: parsePos, default: -1);
-			if({ nextCh == 44 }, {
+			if { nextCh == 44 } then {
 				parsePos: parsePos + 1;
-			}, {
-				if({ nextCh == 125 }, {
+			} else {
+				if { nextCh == 125 } then {
 					parsePos: parsePos + 1;
 					closed: true;
 					parsing: false;
-				}, {
+				} else {
 					syntaxFail(msg: 'Expected \x27,\x27 or \x27}\x27 in object');
-				});
-			});
-		});
-		if({ !closed }, {
+				}
+			}
+		}
+		if { !closed } then {
 			syntaxFail(msg: 'Unclosed object, expected \x27}\x27');
-		});
+		}
 		return obj;
 	}
 
 	## Parses a JSON value at the current position.
 	Function of Any is parseValue(String is text){
 		skipWhitespace(text: text);
-		if({ parsePos >= textLen }, {
+		if { parsePos >= textLen } then {
 			syntaxFail(msg: 'Unexpected end of input');
-		});
+		}
 
 		local Int is b: text:byteAt(index: parsePos, default: -1);
-		if({ b == 123 }, {
+		if { b == 123 } then {
 			return parseObject(text: text);
-		});
-		if({ b == 91 }, {
+		}
+		if { b == 91 } then {
 			return parseArray(text: text);
-		});
-		if({ b == 34 }, {
+		}
+		if { b == 34 } then {
 			return parseString(text: text);
-		});
-		if({ b == 116 }, {
-			if({ parsePos + 4 <= textLen && text:substring(start: parsePos, end: parsePos + 4) == 'true' }, {
+		}
+		if { b == 116 } then {
+			if { parsePos + 4 <= textLen && text:substring(start: parsePos, end: parsePos + 4) == 'true' } then {
 				parsePos: parsePos + 4;
 				return bool(b: true);
-			});
-		});
-		if({ b == 102 }, {
-			if({ parsePos + 5 <= textLen && text:substring(start: parsePos, end: parsePos + 5) == 'false' }, {
+			}
+		}
+		if { b == 102 } then {
+			if { parsePos + 5 <= textLen && text:substring(start: parsePos, end: parsePos + 5) == 'false' } then {
 				parsePos: parsePos + 5;
 				return bool(b: false);
-			});
-		});
-		if({ b == 110 }, {
-			if({ parsePos + 4 <= textLen && text:substring(start: parsePos, end: parsePos + 4) == 'null' }, {
+			}
+		}
+		if { b == 110 } then {
+			if { parsePos + 4 <= textLen && text:substring(start: parsePos, end: parsePos + 4) == 'null' } then {
 				parsePos: parsePos + 4;
 				return nullValue();
-			});
-		});
-		if({ b == 45 || (b >= 48 && b <= 57) }, {
+			}
+		}
+		if { b == 45 || (b >= 48 && b <= 57) } then {
 			return parseNumber(text: text);
-		});
+		}
 
 		syntaxFail(msg: "Unexpected character '{{text:substring(start: parsePos, end: parsePos + 1)}}' at offset {{parsePos}}");
 		return nullValue();
@@ -670,9 +670,9 @@ Class is Json{
 	Function of Map of Any is parseObjectText(String is text){
 		local Any is res: parse(text: text, default: isEmptyMap());
 		local String is t: Introspection:typeIdentity(obj: res);
-		if({ t == 'Map' }, {
+		if { t == 'Map' } then {
 			return res;
-		});
+		}
 		return isEmptyMap();
 	}
 
@@ -680,18 +680,18 @@ Class is Json{
 	Function of Array is parseArrayText(String is text){
 		local Any is res: parse(text: text, default: Array());
 		local String is t: Introspection:typeIdentity(obj: res);
-		if({ t == 'Array' }, {
+		if { t == 'Array' } then {
 			return res as Array;
-		});
+		}
 		return Array();
 	}
 
 	## Converts a single hex digit (0-15) to a lowercase character.
 	Function of String is hexDigit(Int is d){
 		local String is hexChars: '0123456789abcdef';
-		if({ d >= 0 && d < 16 }, {
+		if { d >= 0 && d < 16 } then {
 			return hexChars:substring(start: d, end: d + 1);
-		});
+		}
 		return '0';
 	}
 
@@ -701,158 +701,158 @@ Class is Json{
 		local String is out: '';
 		local Int is i: 0;
 
-		while({ i < len }, {
+		while { i < len } {
 			local Int is b: str:byteAt(index: i, default: -1);
-			if({ b == 34 }, {
+			if { b == 34 } then {
 				out: out . "\\\"";
-			}, {
-				if({ b == 92 }, {
+			} else {
+				if { b == 92 } then {
 					out: out . "\\\\";
-				}, {
-					if({ b == 10 }, {
+				} else {
+					if { b == 10 } then {
 						out: out . "\\n";
-					}, {
-						if({ b == 13 }, {
+					} else {
+						if { b == 13 } then {
 							out: out . "\\r";
-						}, {
-							if({ b == 9 }, {
+						} else {
+							if { b == 9 } then {
 								out: out . "\\t";
-							}, {
-								if({ b == 8 }, {
+							} else {
+								if { b == 8 } then {
 									out: out . "\\b";
-								}, {
-									if({ b == 12 }, {
+								} else {
+									if { b == 12 } then {
 										out: out . "\\f";
-									}, {
-										if({ b < 32 }, {
+									} else {
+										if { b < 32 } then {
 											out: "{{out}}\\u00{{hexDigit(d: b / 16)}}{{hexDigit(d: b % 16)}}";
-										}, {
+										} else {
 											out: out . String:fromCharCode(code: b);
-										});
-									});
-								});
-							});
-						});
-					});
-				});
-			});
+										}
+									}
+								}
+							}
+						}
+					}
+				}
+			}
 			i: i + 1;
-		});
+		}
 		return out;
 	}
 
 	## Serializes a Spec value into a compact JSON string.
 	Function of String is stringify(Any is value){
-		if({ isNull(value: value) }, {
+		if { isNull(value: value) } then {
 			return 'null';
-		});
+		}
 
 		local String is t: Introspection:typeIdentity(obj: value);
-		if({ t == 'base:data:JsonNull' || t == 'JsonNull' }, {
+		if { t == 'base:data:JsonNull' || t == 'JsonNull' } then {
 			return 'null';
-		});
-		if({ t == 'base:data:JsonBool' || t == 'JsonBool' }, {
+		}
+		if { t == 'base:data:JsonBool' || t == 'JsonBool' } then {
 			local JsonBool is jb: value as JsonBool;
 			return jb:toString();
-		});
-		if({ t == 'base:data:JsonNumber' || t == 'JsonNumber' }, {
+		}
+		if { t == 'base:data:JsonNumber' || t == 'JsonNumber' } then {
 			local JsonNumber is jn: value as JsonNumber;
 			return jn:toString();
-		});
-		if({ t == 'String' }, {
+		}
+		if { t == 'String' } then {
 			return "\"{{escapeString(str: toStr(val: value))}}\"";
-		});
-		if({ t == 'Array' }, {
+		}
+		if { t == 'Array' } then {
 			local Array of Any is arr: value as Array;
 			local String is out: '[';
 			local Array of String is parts: Array();
 			local Int is len: arr:length();
 			local Int is i: 0;
-			while({ i < len }, {
+			while { i < len } {
 				parts:add(item: stringify(value: arr:get(index: i, default: '')));
 				i: i + 1;
-			});
+			}
 			return "[{{parts:join(separator: ',')}}]";
-		});
-		if({ t == 'Map' }, {
+		}
+		if { t == 'Map' } then {
 			local Map of Any is m: value;
 			local Array of String is keys: m:keys();
 			local Array of String is parts: Array();
 			local Int is len: keys:length();
 			local Int is i: 0;
-			while({ i < len }, {
+			while { i < len } {
 				local String is k: keys:get(index: i, default: '');
 				parts:add(item: "\"{{escapeString(str: k)}}\":{{stringify(value: m:get(key: k, default: ''))}}");
 				i: i + 1;
-			});
+			}
 			local String is openB: '{';
 			local String is closeB: '}';
 			local String is body: parts:join(separator: ',');
 			return "{{openB}}{{body}}{{closeB}}";
-		});
-		if({ t == '' }, {
+		}
+		if { t == '' } then {
 			return 'null';
-		});
+		}
 		return "\"{{escapeString(str: toStr(val: value))}}\"";
 	}
 
 	## Generates indentation whitespace.
 	Function of String is indentSpaces(Int is level, Int is indentStep){
 		local Int is total: level * indentStep;
-		if({ total <= 0 }, { return ''; });
+		if { total <= 0 } then { return ''; }
 		local Array of String is parts: Array();
-		times(count: total, worker: local Function(Int is _i){
+		times total { (Int is _i)
 			parts:add(item: ' ');
-		});
+		}
 		return parts:join(separator: '');
 	}
 
 	## Recursive formatter for pretty-printed JSON.
 	Function of String is formatInner(Any is value, Int is level, Int is indent){
-		if({ isNull(value: value) }, {
+		if { isNull(value: value) } then {
 			return 'null';
-		});
+		}
 
 		local String is t: Introspection:typeIdentity(obj: value);
-		if({ t == 'Array' }, {
+		if { t == 'Array' } then {
 			local Array of Any is arr: value as Array;
 			local Int is aLen: arr:length();
-			if({ aLen == 0 }, {
+			if { aLen == 0 } then {
 				return '[]';
-			});
+			}
 			local Array of String is parts: Array();
 			local Int is ai: 0;
-			while({ ai < aLen }, {
+			while { ai < aLen } {
 				parts:add(item: indentSpaces(level: level + 1, indentStep: indent) . formatInner(value: arr:get(index: ai, default: ''), level: level + 1, indent: indent));
 				ai: ai + 1;
-			});
+			}
 			local String is sep: ",\n";
 			local String is joined: parts:join(separator: sep);
 			local String is pad: indentSpaces(level: level, indentStep: indent);
 			return "[\n{{joined}}\n{{pad}}]";
-		});
-		if({ t == 'Map' }, {
+		}
+		if { t == 'Map' } then {
 			local Map of Any is m: value;
 			local Array of String is keys: m:keys();
 			local Int is kLen: keys:length();
-			if({ kLen == 0 }, {
+			if { kLen == 0 } then {
 				return '{}';
-			});
+			}
 			local Array of String is parts: Array();
 			local Int is ki: 0;
-			while({ ki < kLen }, {
+			while { ki < kLen } {
 				local String is k: keys:get(index: ki, default: '');
 				local String is itemPad: indentSpaces(level: level + 1, indentStep: indent);
 				local String is escK: escapeString(str: k);
 				local String is fmtV: formatInner(value: m:get(key: k, default: ''), level: level + 1, indent: indent);
 				parts:add(item: "{{itemPad}}\"{{escK}}\": {{fmtV}}");
 				ki: ki + 1;
-			});
+			}
 			local String is sep: ",\n";
 			local String is joined: parts:join(separator: sep);
 			local String is pad: indentSpaces(level: level, indentStep: indent);
 			return "{\n{{joined}}\n{{pad}}}";
-		});
+		}
 		return stringify(value: value);
 	}
 

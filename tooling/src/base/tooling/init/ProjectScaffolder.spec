@@ -14,9 +14,9 @@ Class is ProjectScaffolder{
 	];
 
 	local Function of String is joinPath(String is baseDir, String is relPath){
-		if({ baseDir == '' || baseDir == '.' }, {
+		if { baseDir == '' || baseDir == '.' } then {
 			return Uri:fromFilePath(filePath: relPath):toFilePath();
-		});
+		}
 		local Uri is baseUri: Uri:fromFilePath(filePath: "{{baseDir}}/dummy");
 		return baseUri:resolve(relativePath: relPath):toFilePath();
 	}
@@ -24,57 +24,57 @@ Class is ProjectScaffolder{
 	local Function of String is extractProjectName(String is path){
 		local String is norm: Uri:fromFilePath(filePath: path):toFilePath();
 		local Int is len: norm:length();
-		while({ len > 1 && (norm:substring(start: len - 1, end: len) == '/' || norm:substring(start: len - 1, end: len) == '\\') }, {
+		while { len > 1 && (norm:substring(start: len - 1, end: len) == '/' || norm:substring(start: len - 1, end: len) == '\\') } {
 			norm: norm:substring(start: 0, end: len - 1);
 			len: norm:length();
-		});
+		}
 		local Int is lastSlash: -1;
-		times(count: len, worker: local Function(Int is i){
+		times len { (Int is i)
 			local String is ch: norm:substring(start: i, end: i + 1);
-			if({ ch == '/' || ch == '\\' }, { lastSlash: i; });
-		});
-		if({ lastSlash >= 0 && lastSlash + 1 < len }, {
+			if { ch == '/' || ch == '\\' } then { lastSlash: i; }
+		}
+		if { lastSlash >= 0 && lastSlash + 1 < len } then {
 			return norm:substring(start: lastSlash + 1, end: len);
-		});
+		}
 		return norm;
 	}
 
 	local Function of String is sanitizeIdent(String is raw, Boolean is isPascal){
 		local String is out: '';
 		local Boolean is capNext: isPascal;
-		times(count: raw:length(), worker: local Function(Int is i){
+		times raw:length() { (Int is i)
 			local String is ch: raw:substring(start: i, end: i + 1);
 			local Int is code: raw:byteAt(index: i, default: 0);
 			local Boolean is isLower: code >= 97 && code <= 122;
 			local Boolean is isUpper: code >= 65 && code <= 90;
 			local Boolean is isDigit: code >= 48 && code <= 57;
-			if({ isLower || isUpper || isDigit }, {
-				if({ out == '' && isDigit }, { out: 'p'; });
+			if { isLower || isUpper || isDigit } then {
+				if { out == '' && isDigit } then { out: 'p'; }
 				match(when: [
 					{ capNext && isLower }: { out: "{{out}}{{String:fromCharCode(code: code - 32)}}"; },
 					{ !capNext && isUpper && !isPascal }: { out: "{{out}}{{String:fromCharCode(code: code + 32)}}"; },
 					else: { out: "{{out}}{{ch}}"; }
 				]);
 				capNext: false;
-			}, {
+			} else {
 				capNext: true;
-			});
-		});
-		if({ out == '' }, { return if({ isPascal }, { 'App' }, { 'app' }); });
+			}
+		}
+		if { out == '' } then { return if { isPascal } then { 'App' } else { 'app' }; }
 		return out;
 	}
 
 	local Function of Boolean is ensureDir(String is dirPath){
-		if({ dirPath == '' || dirPath == '.' }, { return true; });
+		if { dirPath == '' || dirPath == '.' } then { return true; }
 		return Process:execute(command: 'mkdir', args: Array(['-p', dirPath])) == 0;
 	}
 
 	local Function of Boolean is writeTracked(String is path, String is content, ScaffoldResult is res){
 		local Boolean is ok: File:fileWrite(path: path, content: content, onSuccess: {}, onError: {});
-		if({ ok }, {
+		if { ok } then {
 			res:createdFiles:add(item: path);
 			return true;
-		});
+		}
 		res:errorMessage: "Failed to write '{{path}}'";
 		return false;
 	}
@@ -170,30 +170,30 @@ Class is ProjectScaffolder{
 		res:modeLabel: if({ isLib }, { 'library' }, { 'application' });
 
 		local String is projectName: extractProjectName(path: targetPath);
-		if({ projectName == '' || projectName == '.' }, { projectName: 'spec_project'; });
+		if { projectName == '' || projectName == '.' } then { projectName: 'spec_project'; }
 		res:projectName: projectName;
 		local String is pkgName: sanitizeIdent(raw: projectName, isPascal: false);
 		local String is pascalName: sanitizeIdent(raw: projectName, isPascal: true);
 
 		local String is manifestPath: joinPath(baseDir: targetPath, relPath: "{{projectName}}.json");
 		res:manifestPath: manifestPath;
-		if({ File:fileExists(path: manifestPath) && !force }, {
+		if { File:fileExists(path: manifestPath) && !force } then {
 			res:errorMessage: "'{{manifestPath}}' already exists. Pass --force to overwrite.";
 			return res;
-		});
+		}
 
 		local String is srcDir: joinPath(baseDir: targetPath, relPath: 'src');
 		local String is testsDir: joinPath(baseDir: targetPath, relPath: 'tests');
-		if({ !ensureDir(dirPath: targetPath) || !ensureDir(dirPath: srcDir) || !ensureDir(dirPath: testsDir) }, {
+		if { !ensureDir(dirPath: targetPath) || !ensureDir(dirPath: srcDir) || !ensureDir(dirPath: testsDir) } then {
 			res:errorMessage: "Could not create project directories under '{{targetPath}}'";
 			return res;
-		});
+		}
 
-		if({ !writeTracked(path: joinPath(baseDir: targetPath, relPath: '.gitignore'), content: buildGitignore(), res: res) }, {
+		if { !writeTracked(path: joinPath(baseDir: targetPath, relPath: '.gitignore'), content: buildGitignore(), res: res) } then {
 			return res;
-		});
+		}
 
-		if({ isLib }, {
+		if { isLib } then {
 			local String is libFile: "{{pascalName}}.spec";
 			local String is testClass: "{{pascalName}}Test";
 			local String is testFile: "{{testClass}}.spec";
@@ -203,26 +203,26 @@ Class is ProjectScaffolder{
 				outputBin: "bin/{{pkgName}}_tests",
 				sourceDirs: Array(['src', 'tests'])
 			);
-			if({ !writeTracked(path: manifestPath, content: manifestStr, res: res) }, { return res; });
+			if { !writeTracked(path: manifestPath, content: manifestStr, res: res) } then { return res; }
 			local String is libStr: buildLibSpec(projectName: projectName, pkgName: pkgName, className: pascalName);
-			if({ !writeTracked(path: joinPath(baseDir: srcDir, relPath: libFile), content: libStr, res: res) }, { return res; });
+			if { !writeTracked(path: joinPath(baseDir: srcDir, relPath: libFile), content: libStr, res: res) } then { return res; }
 			local String is testStr: buildLibTestSpec(projectName: projectName, pkgName: pkgName, className: pascalName, testClass: testClass);
-			if({ !writeTracked(path: joinPath(baseDir: testsDir, relPath: testFile), content: testStr, res: res) }, { return res; });
-		}, {
+			if { !writeTracked(path: joinPath(baseDir: testsDir, relPath: testFile), content: testStr, res: res) } then { return res; }
+		} else {
 			local String is manifestStr: buildManifest(
 				projectName: projectName,
 				entrySource: 'src/Main.spec',
 				outputBin: "bin/{{pkgName}}",
 				sourceDirs: Array(['src'])
 			);
-			if({ !writeTracked(path: manifestPath, content: manifestStr, res: res) }, { return res; });
+			if { !writeTracked(path: manifestPath, content: manifestStr, res: res) } then { return res; }
 			local String is mainStr: buildMainSpec(projectName: projectName, pkgName: pkgName);
-			if({ !writeTracked(path: joinPath(baseDir: srcDir, relPath: 'Main.spec'), content: mainStr, res: res) }, {
+			if { !writeTracked(path: joinPath(baseDir: srcDir, relPath: 'Main.spec'), content: mainStr, res: res) } then {
 				return res;
-			});
+			}
 			local String is appTestStr: buildAppTestSpec(projectName: projectName, pkgName: pkgName);
-			if({ !writeTracked(path: joinPath(baseDir: testsDir, relPath: 'MainTest.spec'), content: appTestStr, res: res) }, { return res; });
-		});
+			if { !writeTracked(path: joinPath(baseDir: testsDir, relPath: 'MainTest.spec'), content: appTestStr, res: res) } then { return res; }
+		}
 
 		res:ok: true;
 		return res;

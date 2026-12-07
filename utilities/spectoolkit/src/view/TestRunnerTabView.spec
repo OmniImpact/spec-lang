@@ -31,10 +31,10 @@ Class of SuitView is TestRunnerTabView{
 		local Array of Array of String is tableRows: runnerVm:initialTableRows();
 		local Array of ProgressBar is suiteBars: Array();
 		local Int is i: 0;
-		while({ i < suites:length() }, {
+		while { i < suites:length() } {
 			suiteBars:add(item: ProgressBar(value: 0.0, indeterminate: false, minWidthPt: 80.0, heightPt: 10.0));
 			i: i + 1;
-		});
+		}
 
 		local Label is outputTitleLbl: Label(text: BrowserStrings:UNIT_OUTPUT_PLACEHOLDER, bold: true, wrap: true);
 		local Label is classDocLbl: Label(text: '', muted: true, wrap: true);
@@ -96,7 +96,7 @@ Class of SuitView is TestRunnerTabView{
 			sortable: false,
 			emptyText: BrowserStrings:UNIT_NO_TESTS,
 			onSelect: local Function(Int is idx){
-				if({ !runnerVm:isCompleted(idx: idx) }, { return; });
+				if { !runnerVm:isCompleted(idx: idx) } then { return; }
 				local SpecUnitSuiteOutcome is out: runnerVm:outcomeAt(idx: idx);
 				outputTitleLbl:setText(next: out:path);
 
@@ -106,7 +106,7 @@ Class of SuitView is TestRunnerTabView{
 
 				local Array of Node is accNodes: Array();
 				local Int is ci: 0;
-				while({ ci < out:cases:length() }, {
+				while { ci < out:cases:length() } {
 					local SpecUnitCaseResult is cr: out:cases:get(index: ci);
 					local String is msgText: runnerVm:caseBodyText(cr: cr);
 					local String is mName: runnerVm:extractMethodName(caseName: cr:name);
@@ -131,7 +131,7 @@ Class of SuitView is TestRunnerTabView{
 					acc:headerTintKind: runnerVm:tintKindFor(passed: cr:passed);
 					accNodes:add(item: acc as Node);
 					ci: ci + 1;
-				});
+				}
 				accordionCol:setChildren(children: accNodes);
 				accordionCol:applyTheme(theme: vm:theme);
 				accordionCol:markLayoutDirty();
@@ -143,11 +143,11 @@ Class of SuitView is TestRunnerTabView{
 		);
 
 		i: 0;
-		while({ i < suiteBars:length() }, {
+		while { i < suiteBars:length() } {
 			grid:setCellWidget(row: i, col: 1, widget: Padding(left: 4.0, right: 4.0, top: 3.0, bottom: 3.0, child: suiteBars:get(index: i)));
 			grid:setRowMuted(row: i, muted: true);
 			i: i + 1;
-		});
+		}
 
 		splitPane:addPanel(panel: GridFlexPanel(child: grid, minSizePt: 260.0, flex: true));
 		splitPane:addPanel(panel: GridFlexPanel(child: outputPanel, minSizePt: 240.0, flex: true, visible: false));
@@ -159,21 +159,21 @@ Class of SuitView is TestRunnerTabView{
 			padXPt: 14.0
 		);
 		runStopBtn:onClick: {
-			if({ vm:unitRunning:current() }, {
+			if { vm:unitRunning:current() } then {
 				workers:cancelUnitRun();
 				app:requestUiRedraw();
-			}, {
-				if({ suites:length() == 0 }, { return; });
+			} else {
+				if { suites:length() == 0 } then { return; }
 				runnerVm:resetForRun();
 				local Int is ri: 0;
-				while({ ri < suites:length() }, {
+				while { ri < suites:length() } {
 					suiteBars:get(index: ri):setIndeterminate(next: false);
 					suiteBars:get(index: ri):setValue(next: 0.0);
 					tableRows:get(index: ri):set(index: 2, item: BrowserStrings:UNIT_STATE_PENDING);
 					grid:setRowMuted(row: ri, muted: true);
 					grid:setRowTintKind(row: ri, tintKind: BrowserStrings:TINT_NEUTRAL);
 					ri: ri + 1;
-				});
+				}
 				overallBar:setValue(next: 0.0);
 				splitPane:setPanelVisible(index: 1, visible: false);
 				splitPane:onArrange(bounds: splitPane:bounds);
@@ -183,18 +183,18 @@ Class of SuitView is TestRunnerTabView{
 				runStopBtn:markLayoutDirty();
 				workers:requestUnitRun(rootDir: rootDir, suites: suites);
 				app:requestUiRedraw();
-			});
+			}
 		};
 
 		workers:onUnitProgress: local Function(UnitProgressEvent is ev){
 			local Int is sIdx: ev:suiteIdx;
-			if({ ev:kind == UnitProgressKind:COMPILING && sIdx >= 0 && sIdx < suiteBars:length() }, {
+			if { ev:kind == UnitProgressKind:COMPILING && sIdx >= 0 && sIdx < suiteBars:length() } then {
 				suiteBars:get(index: sIdx):setIndeterminate(next: true);
 				tableRows:get(index: sIdx):set(index: 2, item: BrowserStrings:UNIT_STATE_COMPILING);
 				grid:markLayoutDirty();
 				app:requestUiRedraw();
-			}, {
-				if({ ev:kind == UnitProgressKind:RUNNING && sIdx >= 0 && sIdx < suiteBars:length() }, {
+			} else {
+				if { ev:kind == UnitProgressKind:RUNNING && sIdx >= 0 && sIdx < suiteBars:length() } then {
 					local ProgressBar is sb: suiteBars:get(index: sIdx);
 					sb:setIndeterminate(next: false);
 					sb:setValue(next: runnerVm:suiteProgressFraction(done: ev:done, total: ev:total));
@@ -206,8 +206,8 @@ Class of SuitView is TestRunnerTabView{
 					));
 					grid:markLayoutDirty();
 					app:requestUiRedraw();
-				}, {
-					if({ ev:kind == UnitProgressKind:COMPLETED && sIdx >= 0 && sIdx < suiteBars:length() }, {
+				} else {
+					if { ev:kind == UnitProgressKind:COMPLETED && sIdx >= 0 && sIdx < suiteBars:length() } then {
 						local ProgressBar is sb: suiteBars:get(index: sIdx);
 						sb:setIndeterminate(next: false);
 						sb:setValue(next: 1.0);
@@ -222,28 +222,28 @@ Class of SuitView is TestRunnerTabView{
 						overallBar:setValue(next: overallFrac);
 						grid:markLayoutDirty();
 						app:requestUiRedraw();
-					}, {
-						if({ ev:kind == UnitProgressKind:FINISHED }, {
+					} else {
+						if { ev:kind == UnitProgressKind:FINISHED } then {
 							local Int is ri: 0;
-							while({ ri < suites:length() }, {
-								if({ !runnerVm:isCompleted(idx: ri) }, {
+							while { ri < suites:length() } {
+								if { !runnerVm:isCompleted(idx: ri) } then {
 									suiteBars:get(index: ri):setIndeterminate(next: false);
 									suiteBars:get(index: ri):setValue(next: 0.0);
 									local String is curStatus: tableRows:get(index: ri):get(index: 2, default: '');
-									if({ curStatus != BrowserStrings:UNIT_STATE_PENDING }, {
+									if { curStatus != BrowserStrings:UNIT_STATE_PENDING } then {
 										tableRows:get(index: ri):set(index: 2, item: BrowserStrings:UNIT_STATE_STOPPED);
-									});
-								});
+									}
+								}
 								ri: ri + 1;
-							});
+							}
 							grid:markLayoutDirty();
 							runStopBtn:label: BrowserStrings:UNIT_BTN_RUN;
 							runStopBtn:markLayoutDirty();
 							app:requestUiRedraw();
-						});
-					});
-				});
-			});
+						}
+					}
+				}
+			}
 		};
 
 		local Row is bottomControls: Row(
@@ -263,11 +263,11 @@ Class of SuitView is TestRunnerTabView{
 			])
 		);
 		col:setPaddingPt(all: 8.0);
-		if({ vm:unitAutoRunPending && suites:length() > 0 && !vm:unitRunning:current() }, {
+		if { vm:unitAutoRunPending && suites:length() > 0 && !vm:unitRunning:current() } then {
 			vm:unitAutoRunPending: false;
 			local Function is triggerRun: runStopBtn:onClick;
 			triggerRun();
-		});
+		}
 		return col as Node;
 	}
 }

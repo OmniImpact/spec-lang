@@ -20,7 +20,7 @@ Class is DomainGrid{
 		while([Int is i: 0], { i < threads }, {
 			local Int is gx: (telemetry:workerX(threadIndex: i) * width) / 1000;
 			local Int is gy: (telemetry:workerY(threadIndex: i) * height) / 1000;
-			if({ gx == col && gy == row }, { return i; });
+			if { gx == col && gy == row } then { return i; }
 			i++;
 		});
 		return -1;
@@ -29,7 +29,7 @@ Class is DomainGrid{
 	## Renders a single [row] of the unit circle with live worker markers from [telemetry].
 	Function of String is renderRow(Int is row, Int is threads, PiTelemetry is telemetry){
 		local String is buf: '';
-		times(count: width, worker: local Function(Int is col){
+		times width { (Int is col)
 			local Float is cx: ((toFloat(value: col) + 0.5) / toFloat(value: width)) * 2.0 - 1.0;
 			local Float is cy: ((toFloat(value: row) + 0.5) / toFloat(value: height)) * 2.0 - 1.0;
 			local Float is dist: sqrt(value: cx * cx + cy * cy);
@@ -39,7 +39,7 @@ Class is DomainGrid{
 				{ dist <= 1.0 }: { buf: buf . color256(code: 24, text: '·'); },
 				else:            { buf: "{{buf}} "; }
 			]);
-		});
+		}
 		return buf;
 	}
 }

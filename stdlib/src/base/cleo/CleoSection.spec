@@ -60,12 +60,12 @@ Class is CleoSection{
 		s:bold: bold;
 		s:wrap: wrap;
 		local Int is sid: allocSlot(slot: s);
-		if({ directRef:get(index: 0, default: false) && directStartedRef:get(index: 0, default: false) && hasDirectEmitCb }, {
+		if { directRef:get(index: 0, default: false) && directStartedRef:get(index: 0, default: false) && hasDirectEmitCb } then {
 			Parallel:syncWith(lock: 77, action: {
 				local Function is cb: directEmitCb;
 				cb(:, s);
 			});
-		});
+		}
 		return sid;
 	}
 
@@ -146,16 +146,16 @@ Class is CleoSection{
 
 	## Executes update text with [index], [text], [rightText].
 	Function is updateText(Int is index, String is text, String is rightText: ''){
-		if({ !slotMap:has(key: index) }, { return; });
+		if { !slotMap:has(key: index) } then { return; }
 		local CleoSlot is s: slotMap:get(key: index, default: CleoSlot(id: 0, kind: 0));
 		s:text: text;
-		if({ rightText != '' }, { s:rightText: rightText; });
+		if { rightText != '' } then { s:rightText: rightText; }
 		markDirty();
 	}
 
 	## Sets color using [index], [color].
 	Function is setColor(Int is index, CleoColor is color){
-		if({ !slotMap:has(key: index) }, { return; });
+		if { !slotMap:has(key: index) } then { return; }
 		local CleoSlot is s: slotMap:get(key: index, default: CleoSlot(id: 0, kind: 0));
 		s:fgColor: color;
 		markDirty();
@@ -163,73 +163,73 @@ Class is CleoSection{
 
 	## Executes resolve slot with [index], [badge], [text], [color].
 	Function is resolveSlot(Int is index, String is badge, String is text, CleoColor is color: CleoColor:default(), String is rightText: ''){
-		if({ !slotMap:has(key: index) }, { return; });
+		if { !slotMap:has(key: index) } then { return; }
 		local CleoSlot is s: slotMap:get(key: index, default: CleoSlot(id: 0, kind: 0));
 		s:queued: false;
 		s:resolved: true;
 		s:badge: badge;
 		s:text: text;
-		if({ rightText != '' }, { s:rightText: rightText; });
-		if({ color:isSet() }, { s:fgColor: color; });
-		if({ groupResolvedFirst }, {
+		if { rightText != '' } then { s:rightText: rightText; }
+		if { color:isSet() } then { s:fgColor: color; }
+		if { groupResolvedFirst } then {
 			local Int is n: slots:length();
 			local Int is curPos: -1;
 			local Int is k: 0;
-			while({ k < n && curPos < 0 }, {
-				if({ slots:get(index: k):id == s:id }, { curPos: k; });
+			while { k < n && curPos < 0 } {
+				if { slots:get(index: k):id == s:id } then { curPos: k; }
 				k: k + 1;
-			});
-			if({ curPos > 0 }, {
+			}
+			if { curPos > 0 } then {
 				local Int is insPos: 0;
-				while({ insPos < curPos && slots:get(index: insPos):resolved }, {
+				while { insPos < curPos && slots:get(index: insPos):resolved } {
 					insPos: insPos + 1;
-				});
-				if({ insPos < curPos }, {
+				}
+				if { insPos < curPos } then {
 					local Int is sh: curPos;
-					while({ sh > insPos }, {
+					while { sh > insPos } {
 						slots:set(index: sh, item: slots:get(index: sh - 1));
 						sh: sh - 1;
-					});
+					}
 					slots:set(index: insPos, item: s);
-				});
-			});
-		});
+				}
+			}
+		}
 		markDirty();
-		if({ directRef:get(index: 0, default: false) && directStartedRef:get(index: 0, default: false) && hasDirectEmitCb }, {
+		if { directRef:get(index: 0, default: false) && directStartedRef:get(index: 0, default: false) && hasDirectEmitCb } then {
 			Parallel:syncWith(lock: 77, action: {
 				local Function is cb: directEmitCb;
 				cb(:, s);
 			});
-		});
+		}
 	}
 
 	## Executes reopen throbber with [index], [text], [color].
 	Function is reopenThrobber(Int is index, String is text, CleoColor is color: CleoColor:default(), String is rightText: ''){
-		if({ !slotMap:has(key: index) }, { return; });
+		if { !slotMap:has(key: index) } then { return; }
 		local CleoSlot is s: slotMap:get(key: index, default: CleoSlot(id: 0, kind: 0));
 		s:queued: false;
 		s:resolved: false;
 		s:badge: '';
 		s:text: text;
-		if({ rightText != '' }, { s:rightText: rightText; });
-		if({ color:isSet() }, { s:fgColor: color; });
+		if { rightText != '' } then { s:rightText: rightText; }
+		if { color:isSet() } then { s:fgColor: color; }
 		markDirty();
 	}
 
 	## Executes update progress with [index], [text], [stage1], [stage2], ....
 	Function is updateProgress(Int is index, String is text, Float is stage1, Float is stage2, String is rightText: ''){
-		if({ !slotMap:has(key: index) }, { return; });
+		if { !slotMap:has(key: index) } then { return; }
 		local CleoSlot is s: slotMap:get(key: index, default: CleoSlot(id: 0, kind: 0));
 		s:text: text;
 		s:stage1: stage1;
 		s:stage2: stage2;
-		if({ rightText != '' }, { s:rightText: rightText; });
+		if { rightText != '' } then { s:rightText: rightText; }
 		markDirty();
 	}
 
 	## Executes update image with [index], [image].
 	Function is updateImage(Int is index, CleoImage is image){
-		if({ !slotMap:has(key: index) }, { return; });
+		if { !slotMap:has(key: index) } then { return; }
 		local CleoSlot is s: slotMap:get(key: index, default: CleoSlot(id: 0, kind: 0));
 		s:hasImage: true;
 		s:image: image;
@@ -238,17 +238,17 @@ Class is CleoSection{
 
 	## Executes remove slot with [index].
 	Function is removeSlot(Int is index){
-		if({ !slotMap:has(key: index) }, { return; });
+		if { !slotMap:has(key: index) } then { return; }
 		slotMap:remove(key: index);
 		local [CleoSlot] is kept: [];
 		local Int is k: 0;
-		while({ k < slots:length() }, {
+		while { k < slots:length() } {
 			local CleoSlot is cur: slots:get(index: k);
-			if({ cur:id != index }, {
+			if { cur:id != index } then {
 				kept:push(item: cur);
-			});
+			}
 			k: k + 1;
-		});
+		}
 		slots: kept;
 		markDirty();
 	}

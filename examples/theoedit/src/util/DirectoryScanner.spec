@@ -22,7 +22,7 @@ Class is DirectoryScanner{
 	Function of String is normalizeDir(String is path){ fromFilePath(filePath: path):toFilePath() }
 
 	local Function of Boolean is entryLess(String is a, String is aLow, String is b, String is bLow){
-		if({ aLow != bLow }, { return aLow < bLow; });
+		if { aLow != bLow } then { return aLow < bLow; }
 		return a < b;
 	}
 
@@ -30,34 +30,34 @@ Class is DirectoryScanner{
 		local Int is i: left;
 		local Int is j: mid;
 		local Int is k: left;
-		while({ i < mid && j < right }, {
+		while { i < mid && j < right } {
 			local String is ai: items:get(index: i);
 			local String is ali: lows:get(index: i);
 			local String is bj: items:get(index: j);
 			local String is blj: lows:get(index: j);
-			if({ entryLess(a: ai, aLow: ali, b: bj, bLow: blj) }, {
+			if { entryLess(a: ai, aLow: ali, b: bj, bLow: blj) } then {
 				tmpItems:set(index: k, item: ai);
 				tmpLows:set(index: k, item: ali);
 				i++;
-			}, {
+			} else {
 				tmpItems:set(index: k, item: bj);
 				tmpLows:set(index: k, item: blj);
 				j++;
-			});
+			}
 			k++;
-		});
-		while({ i < mid }, {
+		}
+		while { i < mid } {
 			tmpItems:set(index: k, item: items:get(index: i));
 			tmpLows:set(index: k, item: lows:get(index: i));
 			i++;
 			k++;
-		});
-		while({ j < right }, {
+		}
+		while { j < right } {
 			tmpItems:set(index: k, item: items:get(index: j));
 			tmpLows:set(index: k, item: lows:get(index: j));
 			j++;
 			k++;
-		});
+		}
 		while([Int is p: left], { p < right }, {
 			items:set(index: p, item: tmpItems:get(index: p));
 			lows:set(index: p, item: tmpLows:get(index: p));
@@ -66,7 +66,7 @@ Class is DirectoryScanner{
 	}
 
 	local Function is mergeSortRange(Array of String is items, Array of String is lows, Array of String is tmpItems, Array of String is tmpLows, Int is left, Int is right){
-		if({ right - left <= 1 }, { return; });
+		if { right - left <= 1 } then { return; }
 		local Int is mid: left + (right - left) / 2;
 		mergeSortRange(items: items, lows: lows, tmpItems: tmpItems, tmpLows: tmpLows, left: left, right: mid);
 		mergeSortRange(items: items, lows: lows, tmpItems: tmpItems, tmpLows: tmpLows, left: mid, right: right);
@@ -75,16 +75,16 @@ Class is DirectoryScanner{
 
 	Function is sortAlpha(Array of String is items){
 		local Int is n: items:length();
-		if({ n <= 1 }, { return; });
+		if { n <= 1 } then { return; }
 		local Array of String is lows: Array();
 		local Array of String is tmpItems: Array();
 		local Array of String is tmpLows: Array();
-		times(count: n, worker: local Function(Int is i){
+		times n { (Int is i)
 			local String is s: items:get(index: i);
 			lows:add(item: s:toLower());
 			tmpItems:add(item: s);
 			tmpLows:add(item: '');
-		});
+		}
 		mergeSortRange(items: items, lows: lows, tmpItems: tmpItems, tmpLows: tmpLows, left: 0, right: n);
 	}
 
@@ -93,13 +93,13 @@ Class is DirectoryScanner{
 		local Array of String is dirs: Array();
 		local Array of String is files: Array();
 		dirList(path: normDir):each(action: local Function(String is name){
-			if({ name:startsWith(prefix: '.') }, { return; });
+			if { name:startsWith(prefix: '.') } then { return; }
 			local String is full: "{{normDir}}/{{name}}";
-			if({ isDirectory(path: full) }, {
+			if { isDirectory(path: full) } then {
 				dirs:add(item: "{{name}}/");
-			}, {
+			} else {
 				files:add(item: name);
-			});
+			}
 		});
 		sortAlpha(items: dirs);
 		sortAlpha(items: files);

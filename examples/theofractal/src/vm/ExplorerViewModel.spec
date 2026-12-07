@@ -47,7 +47,7 @@ Class is ExplorerViewModel{
 	Function of Boolean is hasFractal(){ activeFractal:length() > 0 }
 
 	Function of String is activeFractalName(){
-		if({ activeFractal:length() == 0 }, { return ''; });
+		if { activeFractal:length() == 0 } then { return ''; }
 		return activeFractal:get(index: 0):name();
 	}
 
@@ -58,9 +58,9 @@ Class is ExplorerViewModel{
 
 	Function is selectFractal(String is name){
 		activeFractal: registry:findByName(name: name);
-		if({ activeFractal:length() > 0 }, {
+		if { activeFractal:length() > 0 } then {
 			viewport:copyFrom(other: activeFractal:get(index: 0):defaultViewport());
-		});
+		}
 		markRenderDirty();
 	}
 
@@ -71,24 +71,24 @@ Class is ExplorerViewModel{
 	}
 
 	Function is setPaletteRotate(Boolean is enabled){
-		if({ paletteRotate == enabled }, { return; });
+		if { paletteRotate == enabled } then { return; }
 		paletteRotate: enabled;
-		if({ enabled }, {
+		if { enabled } then {
 			local Int is nowMs: monotonicMs();
 			rotateStartMs: nowMs - toInt(value: paletteOffset * 6000.0);
 			lastPaletteTickMs: 0;
-		});
+		}
 		paletteDirty: true;
 		onRenderChanged();
 	}
 
 	Function of Boolean is tickPalette(){
-		if({ !paletteRotate || !hasFractal() }, { return false; });
+		if { !paletteRotate || !hasFractal() } then { return false; }
 		local Int is nowMs: monotonicMs();
-		if({ lastPaletteTickMs > 0 && (nowMs - lastPaletteTickMs) < 40 }, { return false; });
+		if { lastPaletteTickMs > 0 && (nowMs - lastPaletteTickMs) < 40 } then { return false; }
 		lastPaletteTickMs: nowMs;
 		local Int is elapsed: (nowMs - rotateStartMs) % 6000;
-		if({ elapsed < 0 }, { elapsed: elapsed + 6000; });
+		if { elapsed < 0 } then { elapsed: elapsed + 6000; }
 		paletteOffset: toFloat(value: elapsed) / 6000.0;
 		paletteDirty: true;
 		return true;
@@ -103,68 +103,68 @@ Class is ExplorerViewModel{
 	}
 
 	Function of String is metricsTitle(){
-		if({ !hasFractal() }, { return ' Metrics: idle '; });
+		if { !hasFractal() } then { return ' Metrics: idle '; }
 		return " Iter: {{lastIterations}} | Thr: {{lastThreadCount}} | {{formatTenths(v: lastRenderMs)}}ms | {{formatTenths(v: lastFps)}} fps ";
 	}
 
 	Function is setAntialiasing(Boolean is enabled){
-		if({ antialiasing == enabled }, { return; });
+		if { antialiasing == enabled } then { return; }
 		antialiasing: enabled;
 		markRenderDirty();
 	}
 
 	Function is panLeft(){
-		if({ !hasFractal() }, { return; });
+		if { !hasFractal() } then { return; }
 		viewport:pan(dxFraction: -0.15, dyFraction: 0.0);
 		markRenderDirty();
 	}
 
 	Function is panRight(){
-		if({ !hasFractal() }, { return; });
+		if { !hasFractal() } then { return; }
 		viewport:pan(dxFraction: 0.15, dyFraction: 0.0);
 		markRenderDirty();
 	}
 
 	Function is panUp(){
-		if({ !hasFractal() }, { return; });
+		if { !hasFractal() } then { return; }
 		local Float is dir: if({ activeFractal:get(index: 0):isYUp() }, { 0.15 }, { -0.15 });
 		viewport:pan(dxFraction: 0.0, dyFraction: dir);
 		markRenderDirty();
 	}
 
 	Function is panDown(){
-		if({ !hasFractal() }, { return; });
+		if { !hasFractal() } then { return; }
 		local Float is dir: if({ activeFractal:get(index: 0):isYUp() }, { -0.15 }, { 0.15 });
 		viewport:pan(dxFraction: 0.0, dyFraction: dir);
 		markRenderDirty();
 	}
 
 	Function is zoomIn(){
-		if({ !hasFractal() }, { return; });
+		if { !hasFractal() } then { return; }
 		viewport:zoomBy(factor: 1.4);
 		markRenderDirty();
 	}
 
 	Function is zoomOut(){
-		if({ !hasFractal() }, { return; });
+		if { !hasFractal() } then { return; }
 		viewport:zoomBy(factor: 1.0 / 1.4);
 		markRenderDirty();
 	}
 
 	Function is resetView(){
-		if({ !hasFractal() }, { return; });
+		if { !hasFractal() } then { return; }
 		viewport:copyFrom(other: activeFractal:get(index: 0):defaultViewport());
 		markRenderDirty();
 	}
 
 	Function is openHelp(){
-		if({ helpOpen }, { return; });
+		if { helpOpen } then { return; }
 		helpOpen: true;
 		onHelpChanged();
 	}
 
 	Function is closeHelp(){
-		if({ !helpOpen }, { return; });
+		if { !helpOpen } then { return; }
 		helpOpen: false;
 		onHelpChanged();
 	}
@@ -174,24 +174,24 @@ Class is ExplorerViewModel{
 	}
 
 	Function of Boolean is handleShortcut(String is key, Boolean is ctrl){
-		if({ ctrl && (key == 'q' || key == 'Q') }, {
+		if { ctrl && (key == 'q' || key == 'Q') } then {
 			quit();
 			return true;
-		});
-		if({ key == 'a' || key == 'A' }, { panLeft(); return true; });
-		if({ key == 'd' || key == 'D' }, { panRight(); return true; });
-		if({ key == 'w' || key == 'W' }, { panUp(); return true; });
-		if({ key == 's' || key == 'S' }, { panDown(); return true; });
-		if({ key == 'q' || key == 'Q' }, { zoomOut(); return true; });
-		if({ key == 'e' || key == 'E' }, { zoomIn(); return true; });
-		if({ key == 'r' || key == 'R' }, { resetView(); return true; });
-		if({ key == 'p' || key == 'P' }, { setPaletteRotate(enabled: !paletteRotate); return true; });
-		if({ key == 'h' || key == 'H' || key == '?' }, { openHelp(); return true; });
+		}
+		if { key == 'a' || key == 'A' } then { panLeft(); return true; }
+		if { key == 'd' || key == 'D' } then { panRight(); return true; }
+		if { key == 'w' || key == 'W' } then { panUp(); return true; }
+		if { key == 's' || key == 'S' } then { panDown(); return true; }
+		if { key == 'q' || key == 'Q' } then { zoomOut(); return true; }
+		if { key == 'e' || key == 'E' } then { zoomIn(); return true; }
+		if { key == 'r' || key == 'R' } then { resetView(); return true; }
+		if { key == 'p' || key == 'P' } then { setPaletteRotate(enabled: !paletteRotate); return true; }
+		if { key == 'h' || key == 'H' || key == '?' } then { openHelp(); return true; }
 		return false;
 	}
 
 	Function of [Int] is ensurePixels(Int is w, Int is h){
-		if({ !hasFractal() || w <= 0 || h <= 0 }, {
+		if { !hasFractal() || w <= 0 || h <= 0 } then {
 			cachedSamples: SampleGrid();
 			cachedPixels: [];
 			cachedW: 0;
@@ -205,22 +205,22 @@ Class is ExplorerViewModel{
 			lastFrameNs: 0;
 			onMetricsChanged();
 			return cachedPixels;
-		});
+		}
 		local Boolean is needSample: renderDirty || cachedW != w || cachedH != h;
-		if({ needSample || paletteDirty }, {
+		if { needSample || paletteDirty } then {
 			local Int is t0: monotonicNs();
-			if({ lastFrameNs > 0 && t0 > lastFrameNs }, {
+			if { lastFrameNs > 0 && t0 > lastFrameNs } then {
 				local Float is instFps: 1000000000.0 / toFloat(value: t0 - lastFrameNs);
-				if({ lastFps <= 0.0 }, {
+				if { lastFps <= 0.0 } then {
 					lastFps: instFps;
-				}, {
+				} else {
 					lastFps: lastFps * 0.8 + instFps * 0.2;
-				});
-			});
+				}
+			}
 			lastFrameNs: t0;
 
 			local Fractal is frac: activeFractal:get(index: 0);
-			if({ needSample }, {
+			if { needSample } then {
 				cachedSamples: renderer:sampleFractal(
 					fractal: frac,
 					viewport: viewport,
@@ -233,7 +233,7 @@ Class is ExplorerViewModel{
 				renderDirty: false;
 				lastIterations: frac:lastIterations;
 				lastThreadCount: frac:lastThreadCount;
-			});
+			}
 			cachedPixels: renderer:colorizeSamples(
 				samples: cachedSamples,
 				theme: selectedTheme,
@@ -243,7 +243,7 @@ Class is ExplorerViewModel{
 			local Int is elapsedNs: monotonicNs() - t0;
 			lastRenderMs: toFloat(value: elapsedNs) / 1000000.0;
 			onMetricsChanged();
-		});
+		}
 		return cachedPixels;
 	}
 }

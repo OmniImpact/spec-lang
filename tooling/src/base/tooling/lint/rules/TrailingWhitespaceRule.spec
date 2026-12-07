@@ -32,25 +32,25 @@ Class of LintRule is TrailingWhitespaceRule{
 		local Array of String is srcLines: source:lines();
 		srcLines:each(action: local Function(String is line){
 			lineNum: lineNum + 1;
-			if({ masker:isInsideString() }, {
+			if { masker:isInsideString() } then {
 				masker:maskLine(line: line);
 				return;
-			});
+			}
 			masker:maskLine(line: line);
-			if({ !masker:isInsideString() && line:length() > 0 }, {
+			if { !masker:isInsideString() && line:length() > 0 } then {
 				local Int is endIdx: line:length();
-				while({ endIdx > 0 && (line:charAt(index: endIdx - 1, default: '') == ' ' || line:charAt(index: endIdx - 1, default: '') == "\t") }, {
+				while { endIdx > 0 && (line:charAt(index: endIdx - 1, default: '') == ' ' || line:charAt(index: endIdx - 1, default: '') == "\t") } {
 					endIdx--;
-				});
-				if({ endIdx < line:length() }, {
+				}
+				if { endIdx < line:length() } then {
 					fixes:push(item: LintFix(
 						ruleId: id(),
 						title: 'Remove trailing whitespace',
 						safe: true,
 						edits: [TextEdit(startLine: lineNum, startCol: endIdx, endLine: lineNum, endCol: line:length(), newText: '')]
 					));
-				});
-			});
+				}
+			}
 		});
 		return fixes;
 	}
@@ -61,16 +61,16 @@ Class of LintRule is TrailingWhitespaceRule{
 		local Array of String is srcLines: source:lines();
 		srcLines:each(action: local Function(String is line){
 			lineNum: lineNum + 1;
-			if({ masker:isInsideString() }, {
+			if { masker:isInsideString() } then {
 				masker:maskLine(line: line);
 				return;
-			});
+			}
 			masker:maskLine(line: line);
-			if({ !masker:isInsideString() }, {
-				if({ line:length() > 0 && (line:charAt(index: line:length() - 1, default: ' ') == ' ' || line:charAt(index: line:length() - 1, default: ' ') == "\t") }, {
+			if { !masker:isInsideString() } then {
+				if { line:length() > 0 && (line:charAt(index: line:length() - 1, default: ' ') == ' ' || line:charAt(index: line:length() - 1, default: ' ') == "\t") } then {
 					issues:push(item: LintIssue(line: lineNum, isWarning: true, message: 'Trailing whitespace detected.'));
-				});
-			});
+				}
+			}
 		});
 	}
 }

@@ -12,7 +12,7 @@ Class is PiStats{
 
 	## Estimates Pi as `4.0 * hits / samples`, returning `0.0` if [samples] <= 0.
 	Function of Float is estimatePi(Int is hits, Int is samples){
-		if({ samples <= 0 }, { return 0.0; });
+		if { samples <= 0 } then { return 0.0; }
 		return (4.0 * toFloat(value: hits)) / toFloat(value: samples);
 	}
 

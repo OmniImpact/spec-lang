@@ -44,19 +44,19 @@ Class is DragDropState{
 	Function is updatePointer(Int is x, Int is y){
 		ptrX: x;
 		ptrY: y;
-		if({ dropAccepted && !dropBounds:contains(px: x, py: y) }, {
+		if { dropAccepted && !dropBounds:contains(px: x, py: y) } then {
 			dropAccepted: false;
 			dropBounds: Rect();
 			activeDropHandler: local Function(String is _payload){};
-		});
+		}
 	}
 
 	## Executes finish drag.
 	Function is finishDrag(){
-		if({ active && dropAccepted }, {
+		if { active && dropAccepted } then {
 			local Function is cb: activeDropHandler;
 			cb(payload);
-		});
+		}
 		active: false;
 		payload: '';
 		label: '';
@@ -67,11 +67,11 @@ Class is DragDropState{
 
 	## Executes paint overlay with [ctx], [theme], [scale], [winW], ....
 	Function is paintOverlay(DrawContext is ctx, Theme is theme, Scale is scale, Int is winW: 0, Int is winH: 0){
-		if({ !active || label == '' || ptrX < 0 || ptrY < 0 }, { return; });
+		if { !active || label == '' || ptrX < 0 || ptrY < 0 } then { return; }
 		local Float is uiSf: theme:sizes:uiScaleFactor;
 		local Float is sf: scale:factor * uiSf;
 		local Int is fpx: scale:px(pt: theme:sizes:baseTextPt * uiSf);
-		if({ fpx < 10 }, { fpx: 10; });
+		if { fpx < 10 } then { fpx: 10; }
 		local Int is padX: scale:px(pt: theme:sizes:controlPaddingPt * 2.0 * uiSf);
 		local Int is padY: scale:px(pt: theme:sizes:compactControlPaddingPt * 2.0 * uiSf);
 		local Int is tw: DrawContext:measureWidth(text: label, pixelHeight: fpx);
@@ -80,10 +80,10 @@ Class is DragDropState{
 		local Int is bh: th + padY * 2;
 		local Int is gx: ptrX + scale:px(pt: (theme:sizes:baseTextPt * 1.2) * uiSf);
 		local Int is gy: ptrY + scale:px(pt: (theme:sizes:baseTextPt * 1.2) * uiSf);
-		if({ winW > 0 && gx + bw > winW - 2 }, { gx: winW - bw - 2; });
-		if({ winH > 0 && gy + bh > winH - 2 }, { gy: winH - bh - 2; });
-		if({ gx < 2 }, { gx: 2; });
-		if({ gy < 2 }, { gy: 2; });
+		if { winW > 0 && gx + bw > winW - 2 } then { gx: winW - bw - 2; }
+		if { winH > 0 && gy + bh > winH - 2 } then { gy: winH - bh - 2; }
+		if { gx < 2 } then { gx: 2; }
+		if { gy < 2 } then { gy: 2; }
 
 		local Material is btn: theme:button;
 		local MaterialEdge is ed: btn:resolvedEdge();
@@ -97,7 +97,7 @@ Class is DragDropState{
 			edge: MaterialEdge(style: ed:style, thicknessPt: edgeThick, color: borderCol, cornerRadiusPt: ed:cornerRadiusPt),
 			layer: theme:layer:resolvedLayer()
 		);
-		if({ btn:hasAnchor() }, { badgeMat:setAnchor(anchor: btn:anchorMaterial()); });
+		if { btn:hasAnchor() } then { badgeMat:setAnchor(anchor: btn:anchorMaterial()); }
 		badgeMat:render(ctx: ctx, x: gx, y: gy, w: bw, h: bh, scaleFactor: sf, effect: theme:effects:active, useCache: false);
 		local Int is fg: theme:foreground:background:fill:baseColorA():toArgb();
 		ctx:drawText(x: gx + padX, y: gy + padY, text: label, color: fg, pixelHeight: fpx);

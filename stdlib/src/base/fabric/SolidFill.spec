@@ -107,21 +107,21 @@ Class of FillStyle, FillStyleBase is SolidFill{
 		local Float is cy: (y as Float) + halfH;
 		local Float is rf: r as Float;
 		local Int is py: yStart;
-		while({ py < yEnd }, {
+		while { py < yEnd } {
 			local Int is px: cX0;
-			while({ px < cX1 }, {
+			while { px < cX1 } {
 				local Float is cov: 1.0;
-				if({ r > 0 }, {
+				if { r > 0 } then {
 					local Float is sd: roundBoxSd(px: (px as Float) + 0.5, py: (py as Float) + 0.5, cx: cx, cy: cy, halfW: halfW, halfH: halfH, r: rf);
 					cov: Math:clamp01(val: 0.5 - sd);
-				});
-				if({ cov > 0.0 }, {
+				}
+				if { cov > 0.0 } then {
 					local Int is ab: (((ca as Float) * cov) + 0.5) as Int;
 					blendDirect(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: cr, srcG: cg, srcB: cb, srcA: ab);
-				});
+				}
 				px: px + 1;
-			});
+			}
 			py: py + 1;
-		});
+		}
 	}
 }

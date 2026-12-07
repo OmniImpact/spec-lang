@@ -28,11 +28,11 @@ Class of Frame is SynthFrame{
 			invalidate();
 		};
 		vm:onPlayModeChanged: {
-			if({ :vm:playMode }, {
+			if { :vm:playMode } then {
 				pianoFocus:requestFocus();
-			}, {
+			} else {
 				instrumentFocus:requestFocus();
-			});
+			}
 			invalidate();
 		};
 		vm:onAboutChanged: {
@@ -70,9 +70,9 @@ Class of Frame is SynthFrame{
 	## Releases widget/overlay and view-model bindings to break reference cycles on exit.
 	Function is teardown(){
 		dispose();
-		times(count: instrumentPickers:length(), worker: local Function(Int is i){
+		times instrumentPickers:length() { (Int is i)
 			instrumentPickers:get(index: i):detach();
-		});
+		}
 		overlays: Array();
 		instrumentPickers: Array();
 		aboutButtons: Array();
@@ -81,17 +81,17 @@ Class of Frame is SynthFrame{
 	}
 
 	local Function is syncAboutOverlay(){
-		if({ aboutOverlays:length() == 0 || aboutButtons:length() == 0 }, { return; });
+		if { aboutOverlays:length() == 0 || aboutButtons:length() == 0 } then { return; }
 		local Overlay is aOv: aboutOverlays:get(index: 0);
-		if({ vm:aboutOpen }, {
-			if({ !aOv:open }, {
+		if { vm:aboutOpen } then {
+			if { !aOv:open } then {
 				showOverlay(overlay: aOv, anchor: aboutButtons:get(index: 0));
-			});
-		}, {
-			if({ aOv:open }, {
+			}
+		} else {
+			if { aOv:open } then {
 				closeOverlay(overlay: aOv);
-			});
-		});
+			}
+		}
 	}
 
 	replace Function of Widget is ui(){

@@ -96,7 +96,7 @@ Class of Node is Icon{
 		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
 		local Float is pt: if({ sizePt > 0.0 }, { sizePt }, { activeTheme:sizes:baseTextPt * 1.2 });
 		local Int is s: px(pt: pt * uiSf);
-		if({ s < 8 }, { s: 8; });
+		if { s < 8 } then { s: 8; }
 		return Size(width: c:clampW(w: s), height: c:clampH(h: s));
 	}
 
@@ -108,8 +108,8 @@ Class of Node is Icon{
 	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
 		local Int is opacity: svgFade:resolveOpacity(svg: svg, w: bounds:width, h: bounds:height);
-		if({ opacity <= 0 }, { return; });
-		if({ color != 0 }, {
+		if { opacity <= 0 } then { return; }
+		if { color != 0 } then {
 			SvgRenderer:shared:draw(
 				ctx: ctx,
 				svgSrc: svg,
@@ -122,8 +122,8 @@ Class of Node is Icon{
 				opacity: opacity
 			);
 			return;
-		});
-		if({ hasTintMaterial }, {
+		}
+		if { hasTintMaterial } then {
 			Icon:draw(
 				ctx: ctx,
 				svg: svg,
@@ -135,7 +135,7 @@ Class of Node is Icon{
 				opacity: opacity
 			);
 			return;
-		});
+		}
 		local Int is effColor: if({ muted }, {
 			activeTheme:foreground:edge:color:toArgb()
 		}, {

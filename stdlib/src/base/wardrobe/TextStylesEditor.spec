@@ -42,14 +42,14 @@ Class of Node is TextStylesEditor{
 		local Array of String is names: Array();
 		local Array of NavRoute is routes: Array();
 		local Int is i: 0;
-		while({ i < specs:length() }, {
+		while { i < specs:length() } {
 			local TextStyleSpec is sp: specs:get(index: i);
 			names:add(item: sp:name);
 			routes:add(item: NavRoute(name: sp:name, builder: local Function of Node(){
 				return buildStyleEditor(sp: sp);
 			}));
 			i: i + 1;
-		});
+		}
 
 		editorStack: NavStack(
 			route: TextEmitter(initial: names:get(index: 0, default: 'Display')),
@@ -61,11 +61,11 @@ Class of Node is TextStylesEditor{
 			options: names,
 			selectedIndex: 0,
 			onSelect: local Function(Int is idx){
-				if({ idx >= 0 && idx < specs:length() }, {
+				if { idx >= 0 && idx < specs:length() } then {
 					swatch:spec: specs:get(index: idx);
 					editorStack:replaceRoute(name: names:get(index: idx, default: 'Display'));
 					:onChange();
-				});
+				}
 			}
 		);
 

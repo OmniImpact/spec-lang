@@ -50,39 +50,39 @@ Class of Widget is Grid{
 		local Int is fixedUsed: 0;
 		local Float is weightSum: 0.0;
 		panes:each(action: local Function(GridPane is gp){
-			if({ gp:isFixed }, {
+			if { gp:isFixed } then {
 				fixedUsed: fixedUsed + gp:fixedSize;
-			}, {
+			} else {
 				weightSum: weightSum + gp:weightVal;
-			});
+			}
 		});
 		local Int is rem: if({ total > fixedUsed }, { total - fixedUsed }, { 0 });
 		local Int is pos: 0;
 		local Int is idx: 0;
 		local Int is count: panes:length();
-		while({ idx < count }, {
+		while { idx < count } {
 			local GridPane is gp: panes:get(index: idx);
 			local Int is sz: 0;
-			if({ gp:isFixed }, {
+			if { gp:isFixed } then {
 				sz: gp:fixedSize;
-			}, {
-				if({ idx == count - 1 }, {
+			} else {
+				if { idx == count - 1 } then {
 					sz: total - pos;
-				}, {
-					if({ weightSum > 0.0 }, {
+				} else {
+					if { weightSum > 0.0 } then {
 						sz: toInt(value: (toFloat(value: rem) * gp:weightVal) / weightSum);
-					});
-				});
-			});
-			if({ sz < 0 }, { sz: 0; });
-			if({ orientation == Orientation:HORIZONTAL }, {
+					}
+				}
+			}
+			if { sz < 0 } then { sz: 0; }
+			if { orientation == Orientation:HORIZONTAL } then {
 				gp:child:layout(x: x + pos, y: y, w: sz, h: h);
-			}, {
+			} else {
 				gp:child:layout(x: x, y: y + pos, w: w, h: sz);
-			});
+			}
 			pos: pos + sz;
 			idx: idx + 1;
-		});
+		}
 	}
 
 	## Executes paint with [buf], [renderer].
@@ -95,13 +95,13 @@ Class of Widget is Grid{
 	## Performs handle key ([event]), returning `true` on success.
 	replace Function of Boolean is handleKey(KeyEvent is event){
 		local Int is i: 0;
-		while({ i < panes:length() }, {
+		while { i < panes:length() } {
 			local GridPane is gp: panes:get(index: i);
-			if({ gp:child:handleKey(event: event) }, {
+			if { gp:child:handleKey(event: event) } then {
 				return true;
-			});
+			}
 			i: i + 1;
-		});
+		}
 		return false;
 	}
 
@@ -110,14 +110,14 @@ Class of Widget is Grid{
 		local Boolean is isMove: event:isMove();
 		local Boolean is anyChanged: false;
 		local Int is i: 0;
-		while({ i < panes:length() }, {
+		while { i < panes:length() } {
 			local GridPane is gp: panes:get(index: i);
-			if({ gp:child:handleMouse(event: event) }, {
-				if({ !isMove }, { return true; });
+			if { gp:child:handleMouse(event: event) } then {
+				if { !isMove } then { return true; }
 				anyChanged: true;
-			});
+			}
 			i: i + 1;
-		});
+		}
 		return anyChanged;
 	}
 

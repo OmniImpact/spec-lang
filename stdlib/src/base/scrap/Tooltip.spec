@@ -37,40 +37,40 @@ Class of Node is Tooltip{
 	## Handles the handle event callback with [ev].
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
-		if({ pe:kind == 1 }, {
+		if { pe:kind == 1 } then {
 			ptrX: pe:x;
 			ptrY: pe:y;
-			if({ hasTarget }, {
+			if { hasTarget } then {
 				local String is nextText: targetNode:tooltipAt(x: pe:x, y: pe:y);
-				if({ nextText != activeText }, {
-					if({ nextText != '' }, {
-						if({ activeText == '' }, {
+				if { nextText != activeText } then {
+					if { nextText != '' } then {
+						if { activeText == '' } then {
 							closingText: '';
 							anim:opacity:animate(startVal: 0.0, endVal: 1.0, durationMs: 110);
 							anim:offsetY:animate(startVal: 3.0, endVal: 0.0, durationMs: 110);
-						});
-					}, {
-						if({ activeText != '' }, {
+						}
+					} else {
+						if { activeText != '' } then {
 							closingText: activeText;
 							anim:opacity:animateTo(target: 0.0, durationMs: 100, onComplete: Function(){
 								closingText: '';
 							});
 							anim:offsetY:animateTo(target: 2.0, durationMs: 100);
-						});
-					});
+						}
+					}
 					activeText: nextText;
-				});
-			});
-		});
+				}
+			}
+		}
 		return false;
 	}
 
 	## Executes paint overlay with [ctx].
 	replace Function is paintOverlay(DrawContext is ctx){
 		local String is text: if({ activeText != '' }, { activeText }, { closingText });
-		if({ !visible || text == '' || ptrX < 0 || ptrY < 0 }, { return; });
+		if { !visible || text == '' || ptrX < 0 || ptrY < 0 } then { return; }
 		local Float is alpha: anim:opacity:current;
-		if({ alpha <= 0.001 }, { return; });
+		if { alpha <= 0.001 } then { return; }
 		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
 		local Float is sf: activeScale:factor * uiSf;
 		local Int is ph: px(pt: (activeTheme:sizes:baseTextPt * 0.9) * uiSf);
@@ -84,17 +84,17 @@ Class of Node is Tooltip{
 		local Int is gapY: px(pt: (activeTheme:sizes:baseTextPt * 0.6) * uiSf);
 		local Int is bx: ptrX + gapX;
 		local Int is by: ptrY - bh - gapY;
-		if({ by < 2 }, {
+		if { by < 2 } then {
 			by: ptrY + px(pt: (activeTheme:sizes:baseTextPt * 1.2) * uiSf);
-		});
-		if({ hasTarget }, {
+		}
+		if { hasTarget } then {
 			local Int is winW: targetNode:bounds:width;
 			local Int is winH: targetNode:bounds:height;
-			if({ winW > 0 && bx + bw > winW - 2 }, { bx: winW - bw - 2; });
-			if({ winH > 0 && by + bh > winH - 2 }, { by: winH - bh - 2; });
-			if({ bx < 2 }, { bx: 2; });
-			if({ by < 2 }, { by: 2; });
-		});
+			if { winW > 0 && bx + bw > winW - 2 } then { bx: winW - bw - 2; }
+			if { winH > 0 && by + bh > winH - 2 } then { by: winH - bh - 2; }
+			if { bx < 2 } then { bx: 2; }
+			if { by < 2 } then { by: 2; }
+		}
 		ctx:pushVisual(opacity: alpha, offsetY: anim:offsetY:current);
 		activeTheme:layer:render(ctx: ctx, x: bx, y: by, w: bw, h: bh, scaleFactor: sf);
 		ctx:drawText(

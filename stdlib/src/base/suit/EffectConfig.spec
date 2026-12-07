@@ -21,7 +21,7 @@ Class is EffectConfig{
 
 	## Applies this effect's brightness, saturation, and tint shifts to [c].
 	Function of Color is applyToColor(Color is c){
-		if({ brightness == 0.0 && saturationShift == 0.0 && tintShiftDeg == 0.0 }, { return c; });
+		if { brightness == 0.0 && saturationShift == 0.0 && tintShiftDeg == 0.0 } then { return c; }
 		local FillStyle is fx: SolidFill(
 			colorA: c,
 			brightness: brightness,

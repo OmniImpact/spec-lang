@@ -14,27 +14,27 @@ Class is Sha512{
 	local Function of Array of Int is rotr64(Int is hi, Int is lo, Int is n){
 		local Int is rHi: 0;
 		local Int is rLo: 0;
-		if({ n < 32 }, {
+		if { n < 32 } then {
 			rHi: u32((hi >> n) | (lo << (32 - n)));
 			rLo: u32((lo >> n) | (hi << (32 - n)));
-		}, {
+		} else {
 			local Int is m: n - 32;
 			rHi: u32((lo >> m) | (hi << (32 - m)));
 			rLo: u32((hi >> m) | (lo << (32 - m)));
-		});
+		}
 		return Array([rHi, rLo]);
 	}
 
 	local Function of Array of Int is shr64(Int is hi, Int is lo, Int is n){
 		local Int is rHi: 0;
 		local Int is rLo: 0;
-		if({ n < 32 }, {
+		if { n < 32 } then {
 			rHi: u32(hi >> n);
 			rLo: u32((lo >> n) | (hi << (32 - n)));
-		}, {
+		} else {
 			rHi: 0;
 			rLo: u32(hi >> (n - 32));
-		});
+		}
 		return Array([rHi, rLo]);
 	}
 
@@ -47,7 +47,7 @@ Class is Sha512{
 
 	local Function is compressBlock(Array of Int is wHi, Array of Int is wLo, Array of Int is hHi, Array of Int is hLo, Array of Int is kHi, Array of Int is kLo){
 		local Int is wi: 16;
-		while({ wi < 80 }, {
+		while { wi < 80 } {
 			local Int is p15h: wHi:get(index: wi - 15, default: 0);
 			local Int is p15l: wLo:get(index: wi - 15, default: 0);
 			local Array of Int is r1: rotr64(hi: p15h, lo: p15l, n: 1);
@@ -75,7 +75,7 @@ Class is Sha512{
 			wHi:set(index: wi, item: t3:get(index: 0, default: 0));
 			wLo:set(index: wi, item: t3:get(index: 1, default: 0));
 			wi: wi + 1;
-		});
+		}
 
 		local Int is ah: hHi:get(index: 0, default: 0); local Int is al: hLo:get(index: 0, default: 0);
 		local Int is bh: hHi:get(index: 1, default: 0); local Int is bl: hLo:get(index: 1, default: 0);
@@ -87,7 +87,7 @@ Class is Sha512{
 		local Int is hh: hHi:get(index: 7, default: 0); local Int is hl: hLo:get(index: 7, default: 0);
 
 		local Int is r: 0;
-		while({ r < 80 }, {
+		while { r < 80 } {
 			local Array of Int is e14: rotr64(hi: eh, lo: el, n: 14);
 			local Array of Int is e18: rotr64(hi: eh, lo: el, n: 18);
 			local Array of Int is e41: rotr64(hi: eh, lo: el, n: 41);
@@ -136,7 +136,7 @@ Class is Sha512{
 			);
 			ah: na:get(index: 0, default: 0); al: na:get(index: 1, default: 0);
 			r: r + 1;
-		});
+		}
 
 		local Array of Int is s0: add64(aHi: hHi:get(index: 0, default: 0), aLo: hLo:get(index: 0, default: 0), bHi: ah, bLo: al);
 		local Array of Int is s1: add64(aHi: hHi:get(index: 1, default: 0), aLo: hLo:get(index: 1, default: 0), bHi: bh, bLo: bl);
@@ -206,40 +206,40 @@ Class is Sha512{
 		local Int is msgLen: msg:length();
 		local Array of Int is padded: Array();
 		local Int is i: 0;
-		while({ i < msgLen }, {
+		while { i < msgLen } {
 			padded:add(item: msg:get(index: i, default: 0) & 255);
 			i: i + 1;
-		});
+		}
 		padded:add(item: 128);
-		while({ (padded:length() % 128) != 112 }, {
+		while { (padded:length() % 128) != 112 } {
 			padded:add(item: 0);
-		});
+		}
 		# 128-bit big-endian bit length (top 64 bits = 0)
 		local Int is z: 0;
-		while({ z < 8 }, {
+		while { z < 8 } {
 			padded:add(item: 0);
 			z: z + 1;
-		});
+		}
 		local Int is bitLen: msgLen * 8;
 		local Int is sh: 56;
-		while({ sh >= 0 }, {
+		while { sh >= 0 } {
 			padded:add(item: (bitLen >> sh) & 255);
 			sh: sh - 8;
-		});
+		}
 
 		local Array of Int is wHi: Array();
 		local Array of Int is wLo: Array();
 		local Int is wi: 0;
-		while({ wi < 80 }, {
+		while { wi < 80 } {
 			wHi:add(item: 0);
 			wLo:add(item: 0);
 			wi: wi + 1;
-		});
+		}
 
 		local Int is off: 0;
-		while({ off < padded:length() }, {
+		while { off < padded:length() } {
 			wi: 0;
-			while({ wi < 16 }, {
+			while { wi < 16 } {
 				local Int is base: off + wi * 8;
 				local Int is bh: ((padded:get(index: base, default: 0) << 24) | (padded:get(index: base + 1, default: 0) << 16) |
 					(padded:get(index: base + 2, default: 0) << 8) | padded:get(index: base + 3, default: 0));
@@ -248,14 +248,14 @@ Class is Sha512{
 				wHi:set(index: wi, item: u32(bh));
 				wLo:set(index: wi, item: u32(bl));
 				wi: wi + 1;
-			});
+			}
 			compressBlock(wHi: wHi, wLo: wLo, hHi: hHi, hLo: hLo, kHi: kHi, kLo: kLo);
 			off: off + 128;
-		});
+		}
 
 		local Array of Int is out: Array();
 		local Int is oi: 0;
-		while({ oi < 8 }, {
+		while { oi < 8 } {
 			local Int is oh: hHi:get(index: oi, default: 0);
 			local Int is ol: hLo:get(index: oi, default: 0);
 			out:add(item: (oh >> 24) & 255);
@@ -267,7 +267,7 @@ Class is Sha512{
 			out:add(item: (ol >> 8) & 255);
 			out:add(item: ol & 255);
 			oi: oi + 1;
-		});
+		}
 		return out;
 	}
 }

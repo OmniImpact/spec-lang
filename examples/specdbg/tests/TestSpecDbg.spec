@@ -18,11 +18,11 @@ Class of SpecUnitTest is TestSpecDbg{
 		Assert:isTrue(p:spawn(command: '/bin/sh', args: Array(['-c', 'echo hello_specdbg_pipe'])));
 		local String is out: '';
 		local Int is tries: 0;
-		while({ tries < 80 && !out:contains(needle: 'hello_specdbg_pipe') }, {
+		while { tries < 80 && !out:contains(needle: 'hello_specdbg_pipe') } {
 			local String is ch: p:readChunk(maxBytes: 1024);
-			if({ ch != '' }, { out: "{{out}}{{ch}}"; }, { Process:sleep(milliseconds: 10); });
+			if { ch != '' } then { out: "{{out}}{{ch}}"; } else { Process:sleep(milliseconds: 10); }
 			tries: tries + 1;
-		});
+		}
 		p:close();
 		Assert:isTrue(out:contains(needle: 'hello_specdbg_pipe'));
 	}
@@ -75,10 +75,10 @@ Class of SpecUnitTest is TestSpecDbg{
 		# Verify locals filtering (no registers or _-prefixed compiler internals leak) and DAP evaluate
 		local Array of DapVariable is vars: client:locals(frameId: top:id);
 		local Boolean is sawInternal: false;
-		times(count: vars:length(), worker: local Function(Int is i){
+		times vars:length() { (Int is i)
 			local DapVariable is v: vars:get(index: i);
-			if({ v:name:startsWith(prefix: '_') || v:name == 'rax' }, { sawInternal: true; });
-		});
+			if { v:name:startsWith(prefix: '_') || v:name == 'rax' } then { sawInternal: true; }
+		}
 		Assert:isFalse(sawInternal);
 		Assert:areEqualString('42', client:evaluate(expr: '40 + 2', frameId: top:id));
 

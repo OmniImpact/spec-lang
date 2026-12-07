@@ -141,22 +141,22 @@ Class is ArexPattern{
 	}
 
 	local Function is setError(Str is msg){
-		if({ compileError == '' }, {
+		if { compileError == '' } then {
 			compileError: msg;
-		});
+		}
 	}
 
 	local Function is applyFlagString(Str is flags, Boolean is enable){
 		local Int is i: 0;
 		local Int is flen: flags:length();
-		while({ i < flen }, {
+		while { i < flen } {
 			local Int is b: flags:byteAt(index: i);
-			if({ b == 105 }, { flagI: enable; }); # 'i'
-			if({ b == 109 }, { flagM: enable; }); # 'm'
-			if({ b == 115 }, { flagS: enable; }); # 's'
-			if({ b == 117 }, { flagU: enable; }); # 'u'
+			if { b == 105 } then { flagI: enable; } # 'i'
+			if { b == 109 } then { flagM: enable; } # 'm'
+			if { b == 115 } then { flagS: enable; } # 's'
+			if { b == 117 } then { flagU: enable; } # 'u'
 			i: i + 1;
-		});
+		}
 	}
 
 	local Function of Int is addNode(Int is op, Int is arg1, Int is arg2, Int is out1, Int is out2){
@@ -170,15 +170,15 @@ Class is ArexPattern{
 	}
 
 	local Function of Int is foldCodepoint(Int is cp){
-		if({ cp >= 65 && cp <= 90 }, { return cp + 32; });
-		if({ !flagU }, { return cp; });
+		if { cp >= 65 && cp <= 90 } then { return cp + 32; }
+		if { !flagU } then { return cp; }
 		if({ (cp >= 192 && cp <= 214) || (cp >= 216 && cp <= 222) || (cp >= 913 && cp <= 937 && cp != 930) || (cp >= 1040 && cp <= 1071) ||
 			(cp >= 65313 && cp <= 65338) }, {
 			return cp + 32;
 		});
-		if({ cp == 930 }, { return 962; });
-		if({ cp >= 256 && cp <= 310 && (cp & 1) == 0 }, { return cp + 1; });
-		if({ cp >= 1024 && cp <= 1039 }, { return cp + 80; });
+		if { cp == 930 } then { return 962; }
+		if { cp >= 256 && cp <= 310 && (cp & 1) == 0 } then { return cp + 1; }
+		if { cp >= 1024 && cp <= 1039 } then { return cp + 80; }
 		return cp;
 	}
 
@@ -203,91 +203,91 @@ Class is ArexPattern{
 		addClassRange(cid: cid, lo: 65, hi: 90);
 		addClassRange(cid: cid, lo: 95, hi: 95);
 		addClassRange(cid: cid, lo: 97, hi: 122);
-		if({ flagU }, {
+		if { flagU } then {
 			addClassRange(cid: cid, lo: 192, hi: 687);
 			addClassRange(cid: cid, lo: 880, hi: 1153);
-		});
+		}
 	}
 
 	local Function is addSpaceRanges(Int is cid){
 		addClassRange(cid: cid, lo: 9, hi: 13);
 		addClassRange(cid: cid, lo: 32, hi: 32);
-		if({ flagU }, {
+		if { flagU } then {
 			addClassRange(cid: cid, lo: 160, hi: 160);
 			addClassRange(cid: cid, lo: 8192, hi: 8202);
 			addClassRange(cid: cid, lo: 12288, hi: 12288);
-		});
+		}
 	}
 
 	local Function of Boolean is classMatches(Int is cid, Int is cp, Int is caseFold){
 		local Int is target: cp;
-		if({ caseFold == 1 }, {
+		if { caseFold == 1 } then {
 			target: foldCodepoint(cp: cp);
-		});
+		}
 		local Int is n: classRangeCid:length();
 		local Boolean is hit: false;
 		local Int is i: 0;
-		while({ i < n }, {
-			if({ classRangeCid:get(index: i) == cid }, {
+		while { i < n } {
+			if { classRangeCid:get(index: i) == cid } then {
 				local Int is lo: classRangeLo:get(index: i);
 				local Int is hi: classRangeHi:get(index: i);
-				if({ caseFold == 1 }, {
+				if { caseFold == 1 } then {
 					lo: foldCodepoint(cp: lo);
 					hi: foldCodepoint(cp: hi);
-					if({ lo > hi }, {
+					if { lo > hi } then {
 						local Int is tmp: lo;
 						lo: hi;
 						hi: tmp;
-					});
-				});
-				if({ target >= lo && target <= hi }, {
+					}
+				}
+				if { target >= lo && target <= hi } then {
 					hit: true;
 					i: n;
-				}, {
+				} else {
 					i: i + 1;
-				});
-			}, {
+				}
+			} else {
 				i: i + 1;
-			});
-		});
-		if({ classNegated:get(index: cid) == 1 }, {
+			}
+		}
+		if { classNegated:get(index: cid) == 1 } then {
 			return !hit;
-		});
+		}
 		return hit;
 	}
 
 	local Function of Int is flagIVal(){
-		if({ flagI }, { return 1; });
+		if { flagI } then { return 1; }
 		return 0;
 	}
 
 	local Function of Int is flagMVal(){
-		if({ flagM }, { return 1; });
+		if { flagM } then { return 1; }
 		return 0;
 	}
 
 	local Function of Int is flagSVal(){
-		if({ flagS }, { return 1; });
+		if { flagS } then { return 1; }
 		return 0;
 	}
 
 	local Function of Int is peekUnit(){
-		if({ pos >= pLen }, { return -1; });
-		if({ flagU }, {
+		if { pos >= pLen } then { return -1; }
+		if { flagU } then {
 			return patStr:codePointAt(byteIndex: pos, default: -1);
-		});
+		}
 		return pat:byteAt(index: pos);
 	}
 
 	local Function of Int is readUnit(){
-		if({ pos >= pLen }, { return -1; });
-		if({ flagU }, {
+		if { pos >= pLen } then { return -1; }
+		if { flagU } then {
 			local Int is cp: patStr:codePointAt(byteIndex: pos, default: -1);
 			local Int is blen: patStr:codePointByteLen(byteIndex: pos);
-			if({ blen <= 0 }, { blen: 1; });
+			if { blen <= 0 } then { blen: 1; }
 			pos: pos + blen;
 			return cp;
-		});
+		}
 		local Int is b: pat:byteAt(index: pos);
 		pos: pos + 1;
 		return b;
@@ -327,11 +327,11 @@ Class is ArexPattern{
 	local Function of Array of Int is starFrag(Array of Int is a, Boolean is lazy){
 		local Int is exit: addNode(op: 0, arg1: 0, arg2: 0, out1: -1, out2: -1);
 		local Int is start: 0;
-		if({ lazy }, {
+		if { lazy } then {
 			start: addNode(op: 0, arg1: 0, arg2: 0, out1: exit, out2: a:get(index: 0));
-		}, {
+		} else {
 			start: addNode(op: 0, arg1: 0, arg2: 0, out1: a:get(index: 0), out2: exit);
-		});
+		}
 		out1s:set(index: a:get(index: 1), item: start);
 		return makeFrag(start: start, exit: exit);
 	}
@@ -339,11 +339,11 @@ Class is ArexPattern{
 	local Function of Array of Int is plusFrag(Array of Int is a, Boolean is lazy){
 		local Int is exit: addNode(op: 0, arg1: 0, arg2: 0, out1: -1, out2: -1);
 		local Int is loop: 0;
-		if({ lazy }, {
+		if { lazy } then {
 			loop: addNode(op: 0, arg1: 0, arg2: 0, out1: exit, out2: a:get(index: 0));
-		}, {
+		} else {
 			loop: addNode(op: 0, arg1: 0, arg2: 0, out1: a:get(index: 0), out2: exit);
-		});
+		}
 		out1s:set(index: a:get(index: 1), item: loop);
 		return makeFrag(start: a:get(index: 0), exit: exit);
 	}
@@ -351,11 +351,11 @@ Class is ArexPattern{
 	local Function of Array of Int is optFrag(Array of Int is a, Boolean is lazy){
 		local Int is exit: addNode(op: 0, arg1: 0, arg2: 0, out1: -1, out2: -1);
 		local Int is start: 0;
-		if({ lazy }, {
+		if { lazy } then {
 			start: addNode(op: 0, arg1: 0, arg2: 0, out1: exit, out2: a:get(index: 0));
-		}, {
+		} else {
 			start: addNode(op: 0, arg1: 0, arg2: 0, out1: a:get(index: 0), out2: exit);
-		});
+		}
 		out1s:set(index: a:get(index: 1), item: exit);
 		return makeFrag(start: start, exit: exit);
 	}
@@ -369,189 +369,189 @@ Class is ArexPattern{
 	}
 
 	local Function of Int is unescapeChar(Int is b){
-		if({ b == 110 }, { return 10; }); # \n
-		if({ b == 114 }, { return 13; }); # \r
-		if({ b == 116 }, { return 9; });  # \t
+		if { b == 110 } then { return 10; } # \n
+		if { b == 114 } then { return 13; } # \r
+		if { b == 116 } then { return 9; }  # \t
 		return b;
 	}
 
 	local Function of Array of Int is parseEscapeAtom(){
-		if({ pos >= pLen }, {
+		if { pos >= pLen } then {
 			setError(msg: 'Trailing backslash in regex pattern.');
 			return singleNodeFrag(op: 1, arg1: 92, arg2: 0);
-		});
+		}
 		local Int is b: readUnit();
-		if({ b == 98 }, { # \b
+		if { b == 98 } then { # \b
 			return singleNodeFrag(op: 8, arg1: 0, arg2: 0);
-		});
-		if({ b == 66 }, { # \B
+		}
+		if { b == 66 } then { # \B
 			return singleNodeFrag(op: 9, arg1: 0, arg2: 0);
-		});
-		if({ b >= 49 && b <= 57 }, { # \1 .. \9
-			if({ !allowBackref }, {
+		}
+		if { b >= 49 && b <= 57 } then { # \1 .. \9
+			if { !allowBackref } then {
 				setError(msg: 'Backreferences are disabled; call enableBackreference(true) to enable them.');
 				return emptyFrag();
-			});
+			}
 			hasBackref: true;
 			return singleNodeFrag(op: 14, arg1: b - 48, arg2: flagIVal());
-		});
-		if({ b == 100 || b == 68 }, { # \d, \D
+		}
+		if { b == 100 || b == 68 } then { # \d, \D
 			local Int is neg: 0;
-			if({ b == 68 }, { neg: 1; });
+			if { b == 68 } then { neg: 1; }
 			local Int is cid: newClass(negated: neg);
 			addDigitRanges(cid: cid);
 			return singleNodeFrag(op: 3, arg1: cid, arg2: 0);
-		});
-		if({ b == 119 || b == 87 }, { # \w, \W
+		}
+		if { b == 119 || b == 87 } then { # \w, \W
 			local Int is neg: 0;
-			if({ b == 87 }, { neg: 1; });
+			if { b == 87 } then { neg: 1; }
 			local Int is cid: newClass(negated: neg);
 			addWordRanges(cid: cid);
 			return singleNodeFrag(op: 3, arg1: cid, arg2: 0);
-		});
-		if({ b == 115 || b == 83 }, { # \s, \S
+		}
+		if { b == 115 || b == 83 } then { # \s, \S
 			local Int is neg: 0;
-			if({ b == 83 }, { neg: 1; });
+			if { b == 83 } then { neg: 1; }
 			local Int is cid: newClass(negated: neg);
 			addSpaceRanges(cid: cid);
 			return singleNodeFrag(op: 3, arg1: cid, arg2: 0);
-		});
+		}
 		local Int is ch: unescapeChar(b: b);
 		local Int is cf: flagIVal();
-		if({ cf == 1 }, { ch: foldCodepoint(cp: ch); });
+		if { cf == 1 } then { ch: foldCodepoint(cp: ch); }
 		return singleNodeFrag(op: 1, arg1: ch, arg2: cf);
 	}
 
 	local Function of Int is readClassChar(){
 		local Int is b: readUnit();
-		if({ b == 92 }, {
-			if({ pos >= pLen }, {
+		if { b == 92 } then {
+			if { pos >= pLen } then {
 				setError(msg: 'Trailing backslash inside character class.');
 				return 92;
-			});
+			}
 			local Int is esc: readUnit();
 			return unescapeChar(b: esc);
-		});
+		}
 		return b;
 	}
 
 	local Function of Array of Int is parseClassAtom(){
 		local Int is negated: 0;
-		if({ peekUnit() == 94 }, { # '^'
+		if { peekUnit() == 94 } then { # '^'
 			negated: 1;
 			readUnit();
-		});
+		}
 		local Int is cid: newClass(negated: negated);
 		local Boolean is first: true;
-		while({ pos < pLen }, {
+		while { pos < pLen } {
 			local Int is b: peekUnit();
-			if({ b == 93 && !first }, { # ']'
+			if { b == 93 && !first } then { # ']'
 				readUnit();
 				return singleNodeFrag(op: 3, arg1: cid, arg2: flagIVal());
-			});
+			}
 			first: false;
-			if({ b == 92 && pos + 1 < pLen }, {
+			if { b == 92 && pos + 1 < pLen } then {
 				local Int is nextB: pat:byteAt(index: pos + 1);
-				if({ nextB == 100 }, { # \d
+				if { nextB == 100 } then { # \d
 					pos: pos + 2;
 					addDigitRanges(cid: cid);
-				}, {
-					if({ nextB == 119 }, { # \w
+				} else {
+					if { nextB == 119 } then { # \w
 						pos: pos + 2;
 						addWordRanges(cid: cid);
-					}, {
-						if({ nextB == 115 }, { # \s
+					} else {
+						if { nextB == 115 } then { # \s
 							pos: pos + 2;
 							addSpaceRanges(cid: cid);
-						}, {
+						} else {
 							local Int is ch: readClassChar();
-							if({ peekUnit() == 45 && pos + 1 < pLen && pat:byteAt(index: pos + 1) != 93 }, {
+							if { peekUnit() == 45 && pos + 1 < pLen && pat:byteAt(index: pos + 1) != 93 } then {
 								readUnit();
 								local Int is hi: readClassChar();
 								addClassRange(cid: cid, lo: ch, hi: hi);
-							}, {
+							} else {
 								addClassRange(cid: cid, lo: ch, hi: ch);
-							});
-						});
-					});
-				});
-			}, {
+							}
+						}
+					}
+				}
+			} else {
 				local Int is ch: readClassChar();
-				if({ peekUnit() == 45 && pos + 1 < pLen && pat:byteAt(index: pos + 1) != 93 }, {
+				if { peekUnit() == 45 && pos + 1 < pLen && pat:byteAt(index: pos + 1) != 93 } then {
 					readUnit();
 					local Int is hi: readClassChar();
 					addClassRange(cid: cid, lo: ch, hi: hi);
-				}, {
+				} else {
 					addClassRange(cid: cid, lo: ch, hi: ch);
-				});
-			});
-		});
+				}
+			}
+		}
 		setError(msg: 'Unclosed character class \'[\' in regex pattern.');
 		return singleNodeFrag(op: 3, arg1: cid, arg2: flagIVal());
 	}
 
 	local Function of Array of Int is parseGroupAtom(){
-		if({ peekUnit() == 63 }, { # '(?'
+		if { peekUnit() == 63 } then { # '(?'
 			readUnit();
 			local Int is next: peekUnit();
-			if({ next == 58 }, { # '(?:' non-capturing
+			if { next == 58 } then { # '(?:' non-capturing
 				readUnit();
 				local Array of Int is inner: parseAlt();
-				if({ peekUnit() == 41 }, { readUnit(); }, { setError(msg: 'Unclosed group \'(\' in regex pattern.'); });
+				if { peekUnit() == 41 } then { readUnit(); } else { setError(msg: 'Unclosed group \'(\' in regex pattern.'); }
 				return inner;
-			});
-			if({ next == 61 || next == 33 }, { # '(?=' or '(?!'
+			}
+			if { next == 61 || next == 33 } then { # '(?=' or '(?!'
 				readUnit();
-				if({ !allowLookaround }, {
+				if { !allowLookaround } then {
 					setError(msg: 'Lookaround is disabled; call enableLookaround(true) to enable it.');
 					parseAlt();
-					if({ peekUnit() == 41 }, { readUnit(); });
+					if { peekUnit() == 41 } then { readUnit(); }
 					return emptyFrag();
-				});
+				}
 				hasLookaround: true;
 				local Int is laOp: 10;
-				if({ next == 33 }, { laOp: 11; });
+				if { next == 33 } then { laOp: 11; }
 				local Array of Int is sub: parseAlt();
-				if({ peekUnit() == 41 }, { readUnit(); }, { setError(msg: 'Unclosed lookahead group in regex pattern.'); });
+				if { peekUnit() == 41 } then { readUnit(); } else { setError(msg: 'Unclosed lookahead group in regex pattern.'); }
 				local Int is subMatch: addNode(op: 6, arg1: 0, arg2: 0, out1: -1, out2: -1);
 				out1s:set(index: sub:get(index: 1), item: subMatch);
 				return singleNodeFrag(op: laOp, arg1: sub:get(index: 0), arg2: 0);
-			});
-			if({ next == 60 }, { # '(?<' -> lookbehind '(?<=' / '(?<!' OR named capture '(?<name>...)'
+			}
+			if { next == 60 } then { # '(?<' -> lookbehind '(?<=' / '(?<!' OR named capture '(?<name>...)'
 				readUnit();
 				local Int is lbCh: peekUnit();
-				if({ lbCh == 61 || lbCh == 33 }, {
+				if { lbCh == 61 || lbCh == 33 } then {
 					readUnit();
-					if({ !allowLookaround }, {
+					if { !allowLookaround } then {
 						setError(msg: 'Lookaround is disabled; call enableLookaround(true) to enable it.');
 						parseAlt();
-						if({ peekUnit() == 41 }, { readUnit(); });
+						if { peekUnit() == 41 } then { readUnit(); }
 						return emptyFrag();
-					});
+					}
 					hasLookaround: true;
 					local Int is lbOp: 12;
-					if({ lbCh == 33 }, { lbOp: 13; });
+					if { lbCh == 33 } then { lbOp: 13; }
 					local Array of Int is sub: parseAlt();
-					if({ peekUnit() == 41 }, { readUnit(); }, { setError(msg: 'Unclosed lookbehind group in regex pattern.'); });
+					if { peekUnit() == 41 } then { readUnit(); } else { setError(msg: 'Unclosed lookbehind group in regex pattern.'); }
 					local Int is subMatch: addNode(op: 6, arg1: 0, arg2: 0, out1: -1, out2: -1);
 					out1s:set(index: sub:get(index: 1), item: subMatch);
 					return singleNodeFrag(op: lbOp, arg1: sub:get(index: 0), arg2: 0);
-				});
+				}
 				# Named capturing group (?<name>...)
 				local Array of String is gParts: Array();
-				while({ pos < pLen && peekUnit() != 62 }, {
+				while { pos < pLen && peekUnit() != 62 } {
 					local Int is ch: readUnit();
 					gParts:add(item: String:fromCodePoint(code: ch));
-				});
+				}
 				local String is gName: gParts:join(separator: '');
-				if({ peekUnit() == 62 }, { readUnit(); }, { setError(msg: 'Unclosed named group \'(?<...>\' in regex pattern.'); });
+				if { peekUnit() == 62 } then { readUnit(); } else { setError(msg: 'Unclosed named group \'(?<...>\' in regex pattern.'); }
 				numGroups: numGroups + 1;
 				local Int is gIdx: numGroups;
 				groupNames:add(item: gName);
 				local Array of Int is inner: parseAlt();
-				if({ peekUnit() == 41 }, { readUnit(); }, { setError(msg: 'Unclosed group \'(\' in regex pattern.'); });
+				if { peekUnit() == 41 } then { readUnit(); } else { setError(msg: 'Unclosed group \'(\' in regex pattern.'); }
 				return wrapCaptureFrag(inner: inner, groupIdx: gIdx);
-			});
+			}
 			# Inline flags (?i), (?ims), (?i:...)
 			local Boolean is savedI: flagI;
 			local Boolean is savedM: flagM;
@@ -559,74 +559,74 @@ Class is ArexPattern{
 			local Boolean is savedU: flagU;
 			local Boolean is negMode: false;
 			local Boolean is flagLoop: true;
-			while({ flagLoop && pos < pLen }, {
+			while { flagLoop && pos < pLen } {
 				local Int is fc: peekUnit();
-				if({ fc == 45 }, { # '-'
+				if { fc == 45 } then { # '-'
 					negMode: true;
 					readUnit();
-				}, {
-					if({ fc == 105 }, { flagI: !negMode; readUnit(); }, {
-						if({ fc == 109 }, { flagM: !negMode; readUnit(); }, {
-							if({ fc == 115 }, { flagS: !negMode; readUnit(); }, {
-								if({ fc == 117 }, { flagU: !negMode; readUnit(); }, {
+				} else {
+					if { fc == 105 } then { flagI: !negMode; readUnit(); } else {
+						if { fc == 109 } then { flagM: !negMode; readUnit(); } else {
+							if { fc == 115 } then { flagS: !negMode; readUnit(); } else {
+								if { fc == 117 } then { flagU: !negMode; readUnit(); } else {
 									flagLoop: false;
-								});
-							});
-						});
-					});
-				});
-			});
-			if({ peekUnit() == 58 }, { # '(?ims:...)' scoped flags
+								}
+							}
+						}
+					}
+				}
+			}
+			if { peekUnit() == 58 } then { # '(?ims:...)' scoped flags
 				readUnit();
 				local Array of Int is inner: parseAlt();
-				if({ peekUnit() == 41 }, { readUnit(); }, { setError(msg: 'Unclosed group \'(\' in regex pattern.'); });
+				if { peekUnit() == 41 } then { readUnit(); } else { setError(msg: 'Unclosed group \'(\' in regex pattern.'); }
 				flagI: savedI;
 				flagM: savedM;
 				flagS: savedS;
 				flagU: savedU;
 				return inner;
-			});
-			if({ peekUnit() == 41 }, {
+			}
+			if { peekUnit() == 41 } then {
 				readUnit();
 				return emptyFrag();
-			});
+			}
 			setError(msg: 'Invalid inline group syntax \'(?...)\' in regex pattern.');
 			return emptyFrag();
-		});
+		}
 		numGroups: numGroups + 1;
 		local Int is gIdx: numGroups;
 		groupNames:add(item: '');
 		local Array of Int is inner: parseAlt();
-		if({ peekUnit() == 41 }, {
+		if { peekUnit() == 41 } then {
 			readUnit();
-		}, {
+		} else {
 			setError(msg: 'Unclosed group \'(\' in regex pattern.');
-		});
+		}
 		return wrapCaptureFrag(inner: inner, groupIdx: gIdx);
 	}
 
 	local Function of Array of Int is parseAtom(){
 		local Int is b: readUnit();
-		if({ b == 40 }, { # '('
+		if { b == 40 } then { # '('
 			return parseGroupAtom();
-		});
-		if({ b == 91 }, { # '['
+		}
+		if { b == 91 } then { # '['
 			return parseClassAtom();
-		});
-		if({ b == 92 }, { # '\'
+		}
+		if { b == 92 } then { # '\'
 			return parseEscapeAtom();
-		});
-		if({ b == 46 }, { # '.'
+		}
+		if { b == 46 } then { # '.'
 			return singleNodeFrag(op: 2, arg1: 0, arg2: flagSVal());
-		});
-		if({ b == 94 }, { # '^'
+		}
+		if { b == 94 } then { # '^'
 			return singleNodeFrag(op: 4, arg1: 0, arg2: flagMVal());
-		});
-		if({ b == 36 }, { # '$'
+		}
+		if { b == 36 } then { # '$'
 			return singleNodeFrag(op: 5, arg1: 0, arg2: flagMVal());
-		});
+		}
 		local Int is cf: flagIVal();
-		if({ cf == 1 }, { b: foldCodepoint(cp: b); });
+		if { cf == 1 } then { b: foldCodepoint(cp: b); }
 		return singleNodeFrag(op: 1, arg1: b, arg2: cf);
 	}
 
@@ -635,80 +635,80 @@ Class is ArexPattern{
 		pos: pos + 1; # skip '{'
 		local Int is minVal: 0;
 		local Boolean is hasMin: false;
-		while({ pos < pLen && pat:byteAt(index: pos) >= 48 && pat:byteAt(index: pos) <= 57 }, {
+		while { pos < pLen && pat:byteAt(index: pos) >= 48 && pat:byteAt(index: pos) <= 57 } {
 			hasMin: true;
 			minVal: minVal * 10 + (pat:byteAt(index: pos) - 48);
 			pos: pos + 1;
-		});
-		if({ !hasMin || pos >= pLen }, {
+		}
+		if { !hasMin || pos >= pLen } then {
 			pos: savePos;
 			return baseFrag;
-		});
+		}
 		local Int is maxVal: minVal;
 		local Boolean is unbounded: false;
 		local Int is sep: pat:byteAt(index: pos);
-		if({ sep == 44 }, { # ','
+		if { sep == 44 } then { # ','
 			pos: pos + 1;
-			if({ pos < pLen && pat:byteAt(index: pos) == 125 }, { # '}'
+			if { pos < pLen && pat:byteAt(index: pos) == 125 } then { # '}'
 				unbounded: true;
-			}, {
+			} else {
 				maxVal: 0;
 				local Boolean is hasMax: false;
-				while({ pos < pLen && pat:byteAt(index: pos) >= 48 && pat:byteAt(index: pos) <= 57 }, {
+				while { pos < pLen && pat:byteAt(index: pos) >= 48 && pat:byteAt(index: pos) <= 57 } {
 					hasMax: true;
 					maxVal: maxVal * 10 + (pat:byteAt(index: pos) - 48);
 					pos: pos + 1;
-				});
-				if({ !hasMax }, {
+				}
+				if { !hasMax } then {
 					pos: savePos;
 					return baseFrag;
-				});
-			});
-		});
-		if({ pos >= pLen || pat:byteAt(index: pos) != 125 }, { # '}'
+				}
+			}
+		}
+		if { pos >= pLen || pat:byteAt(index: pos) != 125 } then { # '}'
 			pos: savePos;
 			return baseFrag;
-		});
+		}
 		pos: pos + 1; # skip '}'
-		if({ !unbounded && maxVal < minVal }, {
+		if { !unbounded && maxVal < minVal } then {
 			setError(msg: 'Invalid repetition range {min,max}: max < min.');
 			return baseFrag;
-		});
+		}
 		local Boolean is lazy: false;
-		if({ pos < pLen && pat:byteAt(index: pos) == 63 }, {
+		if { pos < pLen && pat:byteAt(index: pos) == 63 } then {
 			lazy: true;
 			pos: pos + 1;
-		});
+		}
 		local Int is afterBracePos: pos;
 
 		local Array of Int is res: baseFrag;
-		if({ minVal == 0 }, {
+		if { minVal == 0 } then {
 			res: emptyFrag();
-		});
+		}
 		local Int is count: 1;
-		while({ count < minVal }, {
+		while { count < minVal } {
 			pos: atomStart;
 			numGroups: savedGroups;
 			local Array of Int is copy: parseAtom();
 			res: concatFrag(a: res, b: copy);
 			count: count + 1;
-		});
-		if({ unbounded }, {
+		}
+		if { unbounded } then {
 			pos: atomStart;
 			numGroups: savedGroups;
 			local Array of Int is tail: starFrag(a: parseAtom(), lazy: lazy);
 			res: concatFrag(a: res, b: tail);
-		}, {
+		} else {
 			local Int is optCount: minVal;
-			if({ minVal == 0 }, { optCount: 0; });
-			while({ optCount < maxVal }, {
+			if { minVal == 0 } then { optCount: 0; }
+			while { optCount < maxVal } {
 				pos: atomStart;
 				numGroups: savedGroups;
 				local Array of Int is optCopy: optFrag(a: parseAtom(), lazy: lazy);
 				res: concatFrag(a: res, b: optCopy);
 				optCount: optCount + 1;
-			});
-		});
+			}
+		}
 		pos: afterBracePos;
 		return res;
 	}
@@ -718,39 +718,39 @@ Class is ArexPattern{
 		local Int is savedGroups: numGroups;
 		local Array of Int is frag: parseAtom();
 		local Boolean is more: true;
-		while({ more && pos < pLen }, {
+		while { more && pos < pLen } {
 			local Int is q: pat:byteAt(index: pos);
-			if({ q == 42 }, { # '*'
+			if { q == 42 } then { # '*'
 				pos: pos + 1;
 				local Boolean is lazy: false;
-				if({ pos < pLen && pat:byteAt(index: pos) == 63 }, { lazy: true; pos: pos + 1; });
+				if { pos < pLen && pat:byteAt(index: pos) == 63 } then { lazy: true; pos: pos + 1; }
 				frag: starFrag(a: frag, lazy: lazy);
-			}, {
-				if({ q == 43 }, { # '+'
+			} else {
+				if { q == 43 } then { # '+'
 					pos: pos + 1;
 					local Boolean is lazy: false;
-					if({ pos < pLen && pat:byteAt(index: pos) == 63 }, { lazy: true; pos: pos + 1; });
+					if { pos < pLen && pat:byteAt(index: pos) == 63 } then { lazy: true; pos: pos + 1; }
 					frag: plusFrag(a: frag, lazy: lazy);
-				}, {
-					if({ q == 63 }, { # '?'
+				} else {
+					if { q == 63 } then { # '?'
 						pos: pos + 1;
 						local Boolean is lazy: false;
-						if({ pos < pLen && pat:byteAt(index: pos) == 63 }, { lazy: true; pos: pos + 1; });
+						if { pos < pLen && pat:byteAt(index: pos) == 63 } then { lazy: true; pos: pos + 1; }
 						frag: optFrag(a: frag, lazy: lazy);
-					}, {
-						if({ q == 123 }, { # '{'
+					} else {
+						if { q == 123 } then { # '{'
 							local Int is before: pos;
 							frag: parseRepetitionSpan(baseFrag: frag, atomStart: atomStart, savedGroups: savedGroups);
-							if({ pos == before }, {
+							if { pos == before } then {
 								more: false;
-							});
-						}, {
+							}
+						} else {
 							more: false;
-						});
-					});
-				});
-			});
-		});
+						}
+					}
+				}
+			}
+		}
 		return frag;
 	}
 
@@ -758,35 +758,35 @@ Class is ArexPattern{
 		local Array of Int is frag: emptyFrag();
 		local Boolean is hasOne: false;
 		local Boolean is more: true;
-		while({ more && pos < pLen }, {
+		while { more && pos < pLen } {
 			local Int is b: pat:byteAt(index: pos);
-			if({ b == 41 || b == 124 }, { # ')' or '|'
+			if { b == 41 || b == 124 } then { # ')' or '|'
 				more: false;
-			}, {
-				if({ b == 42 || b == 43 || b == 63 }, {
+			} else {
+				if { b == 42 || b == 43 || b == 63 } then {
 					setError(msg: 'Nothing to repeat before quantifier in regex pattern.');
 					pos: pos + 1;
-				}, {
+				} else {
 					local Array of Int is nextFrag: parseQuantified();
-					if({ !hasOne }, {
+					if { !hasOne } then {
 						frag: nextFrag;
 						hasOne: true;
-					}, {
+					} else {
 						frag: concatFrag(a: frag, b: nextFrag);
-					});
-				});
-			});
-		});
+					}
+				}
+			}
+		}
 		return frag;
 	}
 
 	local Function of Array of Int is parseAlt(){
 		local Array of Int is left: parseSeq();
-		while({ pos < pLen && pat:byteAt(index: pos) == 124 }, { # '|'
+		while { pos < pLen && pat:byteAt(index: pos) == 124 } { # '|'
 			pos: pos + 1;
 			local Array of Int is right: parseSeq();
 			left: altFrag(a: left, b: right);
-		});
+		}
 		return left;
 	}
 
@@ -796,9 +796,9 @@ Class is ArexPattern{
 		pLen: pattern:length();
 		pos: 0;
 		local Array of Int is root: parseAlt();
-		if({ pos < pLen }, {
+		if { pos < pLen } then {
 			setError(msg: 'Unmatched \')\' in regex pattern.');
-		});
+		}
 		local Array of Int is wrapped: wrapCaptureFrag(inner: root, groupIdx: 0);
 		local Int is matchNode: addNode(op: 6, arg1: 0, arg2: 0, out1: -1, out2: -1);
 		out1s:set(index: wrapped:get(index: 1), item: matchNode);
@@ -809,36 +809,36 @@ Class is ArexPattern{
 
 	local Function is prepareUnits(Str is input, Array of Int is units, Array of Int is byteOffsets){
 		local Int is blen: input:length();
-		if({ !flagU }, {
+		if { !flagU } then {
 			local Int is i: 0;
-			while({ i < blen }, {
+			while { i < blen } {
 				units:add(item: input:byteAt(index: i));
 				byteOffsets:add(item: i);
 				i: i + 1;
-			});
+			}
 			byteOffsets:add(item: blen);
 			return;
-		});
+		}
 		local String is inStr: input:copy();
 		local Int is i: 0;
-		while({ i < blen }, {
+		while { i < blen } {
 			local Int is cp: inStr:codePointAt(byteIndex: i, default: 65533);
 			local Int is clen: inStr:codePointByteLen(byteIndex: i);
-			if({ clen <= 0 }, { clen: 1; });
+			if { clen <= 0 } then { clen: 1; }
 			units:add(item: cp);
 			byteOffsets:add(item: i);
 			i: i + clen;
-		});
+		}
 		byteOffsets:add(item: blen);
 	}
 
 	local Function of Boolean is isWordUnit(Int is cp){
-		if({ (cp >= 48 && cp <= 57) || (cp >= 65 && cp <= 90) || cp == 95 || (cp >= 97 && cp <= 122) }, {
+		if { (cp >= 48 && cp <= 57) || (cp >= 65 && cp <= 90) || cp == 95 || (cp >= 97 && cp <= 122) } then {
 			return true;
-		});
-		if({ flagU && ((cp >= 192 && cp <= 687) || (cp >= 880 && cp <= 1153)) }, {
+		}
+		if { flagU && ((cp >= 192 && cp <= 687) || (cp >= 880 && cp <= 1153)) } then {
 			return true;
-		});
+		}
 		return false;
 	}
 
@@ -846,38 +846,38 @@ Class is ArexPattern{
 		local Boolean is prevW: pos > 0 && isWordUnit(cp: units:get(index: pos - 1));
 		local Boolean is currW: pos < uLen && isWordUnit(cp: units:get(index: pos));
 		local Boolean is isBound: prevW != currW;
-		if({ wantBoundary }, { return isBound; });
+		if { wantBoundary } then { return isBound; }
 		return !isBound;
 	}
 
 	local Function of Boolean is checkAnchorStart(Array of Int is units, Int is pos, Int is multiline){
-		if({ pos == 0 }, { return true; });
-		if({ multiline == 1 && units:get(index: pos - 1) == 10 }, { return true; });
+		if { pos == 0 } then { return true; }
+		if { multiline == 1 && units:get(index: pos - 1) == 10 } then { return true; }
 		return false;
 	}
 
 	local Function of Boolean is checkAnchorEnd(Array of Int is units, Int is pos, Int is uLen, Int is multiline){
-		if({ pos == uLen }, { return true; });
-		if({ multiline == 1 && units:get(index: pos) == 10 }, { return true; });
+		if { pos == uLen } then { return true; }
+		if { multiline == 1 && units:get(index: pos) == 10 } then { return true; }
 		return false;
 	}
 
 	local Function of Boolean is unitMatchesNode(Int is s, Int is u){
 		local Int is op: ops:get(index: s);
-		if({ op == 1 }, {
+		if { op == 1 } then {
 			local Int is target: u;
-			if({ arg2s:get(index: s) == 1 }, {
+			if { arg2s:get(index: s) == 1 } then {
 				target: foldCodepoint(cp: u);
-			});
+			}
 			return target == arg1s:get(index: s);
-		});
-		if({ op == 2 }, {
-			if({ arg2s:get(index: s) == 1 }, { return true; });
+		}
+		if { op == 2 } then {
+			if { arg2s:get(index: s) == 1 } then { return true; }
 			return u != 10;
-		});
-		if({ op == 3 }, {
+		}
+		if { op == 3 } then {
 			return classMatches(cid: arg1s:get(index: s), cp: u, caseFold: arg2s:get(index: s));
-		});
+		}
 		return false;
 	}
 
@@ -897,17 +897,17 @@ Class is ArexPattern{
 		Array of Int is stackStates,
 		Array of Int is stackCaps
 	){
-		if({ state < 0 }, { return; });
+		if { state < 0 } then { return; }
 		stackStates:clear();
 		stackCaps:clear();
 		stackStates:add(item: state);
 		local Int is ci: 0;
-		while({ ci < capStride }, {
+		while { ci < capStride } {
 			stackCaps:add(item: baseCaps:get(index: ci));
 			ci: ci + 1;
-		});
+		}
 
-		while({ stackStates:length() > 0 }, {
+		while { stackStates:length() > 0 } {
 			local Int is top: stackStates:length() - 1;
 			local Int is s: stackStates:get(index: top);
 			stackStates:removeAt(index: top);
@@ -915,79 +915,79 @@ Class is ArexPattern{
 			local Array of Int is curC: Array();
 			local Int is cBase: stackCaps:length() - capStride;
 			ci: 0;
-			while({ ci < capStride }, {
+			while { ci < capStride } {
 				curC:add(item: stackCaps:get(index: cBase + ci));
 				ci: ci + 1;
-			});
+			}
 			ci: 0;
-			while({ ci < capStride }, {
+			while { ci < capStride } {
 				stackCaps:removeAt(index: stackCaps:length() - 1);
 				ci: ci + 1;
-			});
+			}
 
-			if({ s >= 0 && stamps:get(index: s) != stamp }, {
+			if { s >= 0 && stamps:get(index: s) != stamp } then {
 				stamps:set(index: s, item: stamp);
 				local Int is op: ops:get(index: s);
-				if({ op == 0 }, {
+				if { op == 0 } then {
 					local Int is o2: out2s:get(index: s);
 					local Int is o1: out1s:get(index: s);
-					if({ o2 >= 0 }, {
+					if { o2 >= 0 } then {
 						stackStates:add(item: o2);
 						ci: 0;
-						while({ ci < capStride }, {
+						while { ci < capStride } {
 							stackCaps:add(item: curC:get(index: ci));
 							ci: ci + 1;
-						});
-					});
-					if({ o1 >= 0 }, {
+						}
+					}
+					if { o1 >= 0 } then {
 						stackStates:add(item: o1);
 						ci: 0;
-						while({ ci < capStride }, {
+						while { ci < capStride } {
 							stackCaps:add(item: curC:get(index: ci));
 							ci: ci + 1;
-						});
-					});
-				}, {
-					if({ op == 7 }, { # SAVE
+						}
+					}
+				} else {
+					if { op == 7 } then { # SAVE
 						local Int is slot: arg1s:get(index: s);
 						local Int is o1: out1s:get(index: s);
-						if({ o1 >= 0 }, {
+						if { o1 >= 0 } then {
 							curC:set(index: slot, item: pos);
 							stackStates:add(item: o1);
 							ci: 0;
-							while({ ci < capStride }, {
+							while { ci < capStride } {
 								stackCaps:add(item: curC:get(index: ci));
 								ci: ci + 1;
-							});
-						});
-					}, {
-						if({ op == 4 || op == 5 || op == 8 || op == 9 }, {
+							}
+						}
+					} else {
+						if { op == 4 || op == 5 || op == 8 || op == 9 } then {
 							local Boolean is ok: false;
-							if({ op == 4 }, { ok: checkAnchorStart(units: units, pos: pos, multiline: arg2s:get(index: s)); });
-							if({ op == 5 }, { ok: checkAnchorEnd(units: units, pos: pos, uLen: uLen, multiline: arg2s:get(index: s)); });
-							if({ op == 8 }, { ok: checkWordBoundary(units: units, pos: pos, uLen: uLen, wantBoundary: true); });
-							if({ op == 9 }, { ok: checkWordBoundary(units: units, pos: pos, uLen: uLen, wantBoundary: false); });
+							if { op == 4 } then { ok: checkAnchorStart(units: units, pos: pos, multiline: arg2s:get(index: s)); }
+							if { op == 5 } then { ok: checkAnchorEnd(units: units, pos: pos, uLen: uLen, multiline: arg2s:get(index: s)); }
+							if { op == 8 } then { ok: checkWordBoundary(units: units, pos: pos, uLen: uLen, wantBoundary: true); }
+							if { op == 9 } then { ok: checkWordBoundary(units: units, pos: pos, uLen: uLen, wantBoundary: false); }
 							local Int is o1: out1s:get(index: s);
-							if({ ok && o1 >= 0 }, {
+							if { ok && o1 >= 0 } then {
 								stackStates:add(item: o1);
 								ci: 0;
-								while({ ci < capStride }, {
+								while { ci < capStride } {
 									stackCaps:add(item: curC:get(index: ci));
 									ci: ci + 1;
-								});
-							});
-						}, {
+								}
+							}
+						} else {
 							listStates:add(item: s);
 							ci: 0;
-							while({ ci < capStride }, {
+							while { ci < capStride } {
 								listCaps:add(item: curC:get(index: ci));
 								ci: ci + 1;
-							});
-						});
-					});
-				});
-			});
-		});
+							}
+						}
+					}
+				}
+			}
+		}
 	}
 
 	local Function of Int is stepPikeThreads(
@@ -1009,16 +1009,16 @@ Class is ArexPattern{
 		nextStates:clear();
 		nextCaps:clear();
 		local Int is k: 0;
-		while({ k < currStates:length() }, {
+		while { k < currStates:length() } {
 			local Int is s: currStates:get(index: k);
-			if({ unitMatchesNode(s: s, u: u) }, {
+			if { unitMatchesNode(s: s, u: u) } then {
 				local Array of Int is tCaps: Array();
 				local Int is cBase: k * capStride;
 				local Int is ci: 0;
-				while({ ci < capStride }, {
+				while { ci < capStride } {
 					tCaps:add(item: currCaps:get(index: cBase + ci));
 					ci: ci + 1;
-				});
+				}
 				pikeAddThread(
 					state: out1s:get(index: s),
 					pos: idx + 1,
@@ -1033,33 +1033,33 @@ Class is ArexPattern{
 					stackStates: stackStates,
 					stackCaps: stackCaps
 				);
-			});
+			}
 			k: k + 1;
-		});
+		}
 		currStates:clear();
 		currCaps:clear();
 		k: 0;
-		while({ k < nextStates:length() }, {
+		while { k < nextStates:length() } {
 			currStates:add(item: nextStates:get(index: k));
 			k: k + 1;
-		});
+		}
 		local Int is ci2: 0;
-		while({ ci2 < nextCaps:length() }, {
+		while { ci2 < nextCaps:length() } {
 			currCaps:add(item: nextCaps:get(index: ci2));
 			ci2: ci2 + 1;
-		});
+		}
 		return nextStamp;
 	}
 
 	local Function is truncateLowerPriorityThreads(Int is limitThreads, Int is capStride, Array of Int is currStates, Array of Int is currCaps){
-		while({ currStates:length() > limitThreads }, {
+		while { currStates:length() > limitThreads } {
 			currStates:removeAt(index: currStates:length() - 1);
 			local Int is ci: 0;
-			while({ ci < capStride }, {
+			while { ci < capStride } {
 				currCaps:removeAt(index: currCaps:length() - 1);
 				ci: ci + 1;
-			});
-		});
+			}
+		}
 	}
 
 	local Function of Array of Int is pikeMatchUnits(
@@ -1074,10 +1074,10 @@ Class is ArexPattern{
 
 		local Array of Int is emptyCaps: Array();
 		local Int is ci: 0;
-		while({ ci < capStride }, {
+		while { ci < capStride } {
 			emptyCaps:add(item: -1);
 			ci: ci + 1;
-		});
+		}
 
 		local Array of Int is currStates: Array();
 		local Array of Int is currCaps: Array();
@@ -1088,31 +1088,31 @@ Class is ArexPattern{
 		local Array of Int is stackCaps: Array();
 
 		local Int is i: 0;
-		while({ i < numStates }, {
+		while { i < numStates } {
 			stamps:add(item: 0);
 			i: i + 1;
-		});
+		}
 
 		local Int is stamp: 1;
 		local Boolean is found: false;
 		local Array of Int is bestCaps: Array();
 		ci: 0;
-		while({ ci < capStride }, {
+		while { ci < capStride } {
 			bestCaps:add(item: -1);
 			ci: ci + 1;
-		});
+		}
 
 		local Int is idx: startOffset;
-		while({ idx <= uLen }, {
-			if({ (!anchorStart && !found) || (anchorStart && idx == 0) }, {
+		while { idx <= uLen } {
+			if { (!anchorStart && !found) || (anchorStart && idx == 0) } then {
 				stamp: stamp + 1;
 				# Preserve existing thread deduplication by seeding after existing threads
 				# (leftmost threads stay ahead of new threads!).
 				local Int is ti: 0;
-				while({ ti < currStates:length() }, {
+				while { ti < currStates:length() } {
 					stamps:set(index: currStates:get(index: ti), item: stamp);
 					ti: ti + 1;
-				});
+				}
 				pikeAddThread(
 					state: startState,
 					pos: idx,
@@ -1127,35 +1127,35 @@ Class is ArexPattern{
 					stackStates: stackStates,
 					stackCaps: stackCaps
 				);
-			});
+			}
 
 			# Scan ordered threads: first MATCH wins for its priority, and cuts off lower-priority threads.
 			local Int is limitThreads: currStates:length();
 			local Int is k: 0;
-			while({ k < limitThreads }, {
+			while { k < limitThreads } {
 				local Int is s: currStates:get(index: k);
-				if({ ops:get(index: s) == 6 && (!anchorEnd || idx == uLen) }, {
+				if { ops:get(index: s) == 6 && (!anchorEnd || idx == uLen) } then {
 					found: true;
 					local Int is cBase: k * capStride;
 					ci: 0;
-					while({ ci < capStride }, {
+					while { ci < capStride } {
 						bestCaps:set(index: ci, item: currCaps:get(index: cBase + ci));
 						ci: ci + 1;
-					});
+					}
 					limitThreads: k;
-				});
+				}
 				k: k + 1;
-			});
+			}
 
 			# Truncate lower-priority threads after a MATCH.
-			if({ limitThreads < currStates:length() }, {
+			if { limitThreads < currStates:length() } then {
 				truncateLowerPriorityThreads(limitThreads: limitThreads, capStride: capStride, currStates: currStates, currCaps: currCaps);
-			});
+			}
 
-			if({ currStates:length() == 0 && (found || anchorStart) }, {
+			if { currStates:length() == 0 && (found || anchorStart) } then {
 				idx: uLen + 1;
-			}, {
-				if({ idx < uLen }, {
+			} else {
+				if { idx < uLen } then {
 					stamp: stepPikeThreads(
 						units: units, idx: idx, uLen: uLen, capStride: capStride,
 						currStates: currStates, currCaps: currCaps,
@@ -1163,18 +1163,18 @@ Class is ArexPattern{
 						stamps: stamps, stamp: stamp,
 						stackStates: stackStates, stackCaps: stackCaps
 					);
-				});
+				}
 				idx: idx + 1;
-			});
-		});
+			}
+		}
 
 		local Array of Int is out: Array();
-		if({ found }, { out:add(item: 1); }, { out:add(item: 0); });
+		if { found } then { out:add(item: 1); } else { out:add(item: 0); }
 		ci: 0;
-		while({ ci < capStride }, {
+		while { ci < capStride } {
 			out:add(item: bestCaps:get(index: ci));
 			ci: ci + 1;
-		});
+		}
 		return out;
 	}
 
@@ -1188,87 +1188,87 @@ Class is ArexPattern{
 		Array of Int is caps,
 		Int is exactEndPos
 	){
-		if({ s < 0 }, { return false; });
+		if { s < 0 } then { return false; }
 		local Int is op: ops:get(index: s);
-		if({ op == 6 }, { # MATCH
-			if({ exactEndPos >= 0 && pos != exactEndPos }, { return false; });
+		if { op == 6 } then { # MATCH
+			if { exactEndPos >= 0 && pos != exactEndPos } then { return false; }
 			return true;
-		});
-		if({ op == 0 }, { # SPLIT
-			if({ btExec(s: out1s:get(index: s), pos: pos, units: units, uLen: uLen, caps: caps, exactEndPos: exactEndPos) }, {
+		}
+		if { op == 0 } then { # SPLIT
+			if { btExec(s: out1s:get(index: s), pos: pos, units: units, uLen: uLen, caps: caps, exactEndPos: exactEndPos) } then {
 				return true;
-			});
+			}
 			return btExec(s: out2s:get(index: s), pos: pos, units: units, uLen: uLen, caps: caps, exactEndPos: exactEndPos);
-		});
-		if({ op == 7 }, { # SAVE
+		}
+		if { op == 7 } then { # SAVE
 			local Int is slot: arg1s:get(index: s);
 			local Int is oldVal: caps:get(index: slot);
 			caps:set(index: slot, item: pos);
-			if({ btExec(s: out1s:get(index: s), pos: pos, units: units, uLen: uLen, caps: caps, exactEndPos: exactEndPos) }, {
+			if { btExec(s: out1s:get(index: s), pos: pos, units: units, uLen: uLen, caps: caps, exactEndPos: exactEndPos) } then {
 				return true;
-			});
+			}
 			caps:set(index: slot, item: oldVal);
 			return false;
-		});
-		if({ op == 4 }, {
-			if({ !checkAnchorStart(units: units, pos: pos, multiline: arg2s:get(index: s)) }, { return false; });
+		}
+		if { op == 4 } then {
+			if { !checkAnchorStart(units: units, pos: pos, multiline: arg2s:get(index: s)) } then { return false; }
 			return btExec(s: out1s:get(index: s), pos: pos, units: units, uLen: uLen, caps: caps, exactEndPos: exactEndPos);
-		});
-		if({ op == 5 }, {
-			if({ !checkAnchorEnd(units: units, pos: pos, uLen: uLen, multiline: arg2s:get(index: s)) }, { return false; });
+		}
+		if { op == 5 } then {
+			if { !checkAnchorEnd(units: units, pos: pos, uLen: uLen, multiline: arg2s:get(index: s)) } then { return false; }
 			return btExec(s: out1s:get(index: s), pos: pos, units: units, uLen: uLen, caps: caps, exactEndPos: exactEndPos);
-		});
-		if({ op == 8 || op == 9 }, {
-			if({ !checkWordBoundary(units: units, pos: pos, uLen: uLen, wantBoundary: op == 8) }, { return false; });
+		}
+		if { op == 8 || op == 9 } then {
+			if { !checkWordBoundary(units: units, pos: pos, uLen: uLen, wantBoundary: op == 8) } then { return false; }
 			return btExec(s: out1s:get(index: s), pos: pos, units: units, uLen: uLen, caps: caps, exactEndPos: exactEndPos);
-		});
-		if({ op == 10 || op == 11 }, { # LOOKAHEAD_POS / LOOKAHEAD_NEG
+		}
+		if { op == 10 || op == 11 } then { # LOOKAHEAD_POS / LOOKAHEAD_NEG
 			local Int is subStart: arg1s:get(index: s);
 			local Boolean is ok: btExec(s: subStart, pos: pos, units: units, uLen: uLen, caps: caps, exactEndPos: -1);
-			if({ op == 11 }, { ok: !ok; });
-			if({ !ok }, { return false; });
+			if { op == 11 } then { ok: !ok; }
+			if { !ok } then { return false; }
 			return btExec(s: out1s:get(index: s), pos: pos, units: units, uLen: uLen, caps: caps, exactEndPos: exactEndPos);
-		});
-		if({ op == 12 || op == 13 }, { # LOOKBEHIND_POS / LOOKBEHIND_NEG
+		}
+		if { op == 12 || op == 13 } then { # LOOKBEHIND_POS / LOOKBEHIND_NEG
 			local Int is subStart: arg1s:get(index: s);
 			local Boolean is matchedLb: false;
 			local Int is lbStart: pos;
-			while({ lbStart >= 0 && !matchedLb }, {
-				if({ btExec(s: subStart, pos: lbStart, units: units, uLen: uLen, caps: caps, exactEndPos: pos) }, {
+			while { lbStart >= 0 && !matchedLb } {
+				if { btExec(s: subStart, pos: lbStart, units: units, uLen: uLen, caps: caps, exactEndPos: pos) } then {
 					matchedLb: true;
-				}, {
+				} else {
 					lbStart: lbStart - 1;
-				});
-			});
+				}
+			}
 			local Boolean is ok: matchedLb;
-			if({ op == 13 }, { ok: !matchedLb; });
-			if({ !ok }, { return false; });
+			if { op == 13 } then { ok: !matchedLb; }
+			if { !ok } then { return false; }
 			return btExec(s: out1s:get(index: s), pos: pos, units: units, uLen: uLen, caps: caps, exactEndPos: exactEndPos);
-		});
-		if({ op == 14 }, { # BACKREF
+		}
+		if { op == 14 } then { # BACKREF
 			local Int is g: arg1s:get(index: s);
-			if({ g * 2 + 1 >= caps:length() }, { return false; });
+			if { g * 2 + 1 >= caps:length() } then { return false; }
 			local Int is gs: caps:get(index: g * 2);
 			local Int is ge: caps:get(index: g * 2 + 1);
-			if({ gs < 0 || ge < gs }, { return false; });
+			if { gs < 0 || ge < gs } then { return false; }
 			local Int is glen: ge - gs;
-			if({ pos + glen > uLen }, { return false; });
+			if { pos + glen > uLen } then { return false; }
 			local Int is cf: arg2s:get(index: s);
 			local Int is j: 0;
-			while({ j < glen }, {
+			while { j < glen } {
 				local Int is u1: units:get(index: gs + j);
 				local Int is u2: units:get(index: pos + j);
-				if({ cf == 1 }, {
+				if { cf == 1 } then {
 					u1: foldCodepoint(cp: u1);
 					u2: foldCodepoint(cp: u2);
-				});
-				if({ u1 != u2 }, { return false; });
+				}
+				if { u1 != u2 } then { return false; }
 				j: j + 1;
-			});
+			}
 			return btExec(s: out1s:get(index: s), pos: pos + glen, units: units, uLen: uLen, caps: caps, exactEndPos: exactEndPos);
-		});
-		if({ pos >= uLen }, { return false; });
-		if({ !unitMatchesNode(s: s, u: units:get(index: pos)) }, { return false; });
+		}
+		if { pos >= uLen } then { return false; }
+		if { !unitMatchesNode(s: s, u: units:get(index: pos)) } then { return false; }
 		return btExec(s: out1s:get(index: s), pos: pos + 1, units: units, uLen: uLen, caps: caps, exactEndPos: exactEndPos);
 	}
 
@@ -1282,38 +1282,38 @@ Class is ArexPattern{
 		local Int is capStride: (numGroups + 1) * 2;
 		local Array of Int is caps: Array();
 		local Int is ci: 0;
-		while({ ci < capStride }, {
+		while { ci < capStride } {
 			caps:add(item: -1);
 			ci: ci + 1;
-		});
+		}
 		local Int is exactEnd: -1;
-		if({ anchorEnd }, { exactEnd: uLen; });
+		if { anchorEnd } then { exactEnd: uLen; }
 		local Int is maxStart: uLen;
-		if({ anchorStart }, { maxStart: 0; });
+		if { anchorStart } then { maxStart: 0; }
 		local Int is sPos: startOffset;
-		while({ sPos <= maxStart }, {
+		while { sPos <= maxStart } {
 			ci: 0;
-			while({ ci < capStride }, {
+			while { ci < capStride } {
 				caps:set(index: ci, item: -1);
 				ci: ci + 1;
-			});
-			if({ btExec(s: startState, pos: sPos, units: units, uLen: uLen, caps: caps, exactEndPos: exactEnd) }, {
+			}
+			if { btExec(s: startState, pos: sPos, units: units, uLen: uLen, caps: caps, exactEndPos: exactEnd) } then {
 				local Array of Int is out: Array([1]);
 				ci: 0;
-				while({ ci < capStride }, {
+				while { ci < capStride } {
 					out:add(item: caps:get(index: ci));
 					ci: ci + 1;
-				});
+				}
 				return out;
-			});
+			}
 			sPos: sPos + 1;
-		});
+		}
 		local Array of Int is miss: Array([0]);
 		ci: 0;
-		while({ ci < capStride }, {
+		while { ci < capStride } {
 			miss:add(item: -1);
 			ci: ci + 1;
-		});
+		}
 		return miss;
 	}
 
@@ -1323,9 +1323,9 @@ Class is ArexPattern{
 		Boolean is anchorStart,
 		Boolean is anchorEnd
 	){
-		if({ hasLookaround || hasBackref }, {
+		if { hasLookaround || hasBackref } then {
 			return btMatchUnits(units: units, startOffset: startOffset, anchorStart: anchorStart, anchorEnd: anchorEnd);
-		});
+		}
 		return pikeMatchUnits(units: units, startOffset: startOffset, anchorStart: anchorStart, anchorEnd: anchorEnd);
 	}
 
@@ -1333,36 +1333,36 @@ Class is ArexPattern{
 		local Int is tlen: template:length();
 		local String is out: '';
 		local Int is i: 0;
-		while({ i < tlen }, {
+		while { i < tlen } {
 			local Int is b: template:byteAt(index: i);
-			if({ b == 36 && i + 1 < tlen }, { # '$'
+			if { b == 36 && i + 1 < tlen } then { # '$'
 				local Int is nb: template:byteAt(index: i + 1);
-				if({ nb == 36 }, { # '$$'
+				if { nb == 36 } then { # '$$'
 					out: out . '$';
 					i: i + 2;
-				}, {
-					if({ nb >= 48 && nb <= 57 }, { # '$0'..'$9'
+				} else {
+					if { nb >= 48 && nb <= 57 } then { # '$0'..'$9'
 						local Int is g: nb - 48;
-						if({ g <= numGroups }, {
+						if { g <= numGroups } then {
 							local Int is us: matchRes:get(index: 1 + g * 2);
 							local Int is ue: matchRes:get(index: 1 + g * 2 + 1);
-							if({ us >= 0 && ue >= us }, {
+							if { us >= 0 && ue >= us } then {
 								local Int is bs: byteOffsets:get(index: us);
 								local Int is be: byteOffsets:get(index: ue);
 								out: out . input:substring(start: bs, end: be);
-							});
-						});
+							}
+						}
 						i: i + 2;
-					}, {
+					} else {
 						out: out . template:substring(start: i, end: i + 1);
 						i: i + 1;
-					});
-				});
-			}, {
+					}
+				}
+			} else {
 				out: out . template:substring(start: i, end: i + 1);
 				i: i + 1;
-			});
-		});
+			}
+		}
 		return out;
 	}
 
@@ -1417,11 +1417,11 @@ Class is ArexPattern{
 		local Int is start: -1;
 		local Int is end: -1;
 		local Str is matchedText: '';
-		if({ found }, {
+		if { found } then {
 			start: byteOffsets:get(index: matchRes:get(index: 1));
 			end: byteOffsets:get(index: matchRes:get(index: 2));
 			matchedText: input:substring(start: start, end: end);
-		});
+		}
 		result(found, matchedText, start, end);
 	}
 
@@ -1433,19 +1433,19 @@ Class is ArexPattern{
 		local Array of Int is matchRes: runUnitMatch(units: units, startOffset: 0, anchorStart: false, anchorEnd: false);
 		local Boolean is found: matchRes:get(index: 0) == 1;
 		local Array of Str is groups: Array();
-		if({ found }, {
+		if { found } then {
 			local Int is g: 0;
-			while({ g <= numGroups }, {
+			while { g <= numGroups } {
 				local Int is us: matchRes:get(index: 1 + g * 2);
 				local Int is ue: matchRes:get(index: 1 + g * 2 + 1);
-				if({ us >= 0 && ue >= us }, {
+				if { us >= 0 && ue >= us } then {
 					groups:add(item: input:substring(start: byteOffsets:get(index: us), end: byteOffsets:get(index: ue)));
-				}, {
+				} else {
 					groups:add(item: '');
-				});
+				}
 				g: g + 1;
-			});
-		});
+			}
+		}
 		result(found, groups);
 	}
 
@@ -1458,22 +1458,22 @@ Class is ArexPattern{
 		local Int is cursor: 0;
 		local Int is total: 0;
 		local Boolean is running: true;
-		while({ running && cursor <= uLen }, {
+		while { running && cursor <= uLen } {
 			local Array of Int is m: runUnitMatch(units: units, startOffset: cursor, anchorStart: false, anchorEnd: false);
-			if({ m:get(index: 0) == 1 }, {
+			if { m:get(index: 0) == 1 } then {
 				total: total + 1;
 				local Int is s: m:get(index: 1);
 				local Int is e: m:get(index: 2);
-				if({ e > s }, {
+				if { e > s } then {
 					cursor: e;
-				}, {
+				} else {
 					cursor: e + 1;
-					if({ e >= uLen }, { running: false; });
-				});
-			}, {
+					if { e >= uLen } then { running: false; }
+				}
+			} else {
 				running: false;
-			});
-		});
+			}
+		}
 		result(total);
 	}
 
@@ -1486,22 +1486,22 @@ Class is ArexPattern{
 		local Array of Str is matches: Array();
 		local Int is cursor: 0;
 		local Boolean is running: true;
-		while({ running && cursor <= uLen }, {
+		while { running && cursor <= uLen } {
 			local Array of Int is m: runUnitMatch(units: units, startOffset: cursor, anchorStart: false, anchorEnd: false);
-			if({ m:get(index: 0) == 1 }, {
+			if { m:get(index: 0) == 1 } then {
 				local Int is s: m:get(index: 1);
 				local Int is e: m:get(index: 2);
 				matches:add(item: input:substring(start: byteOffsets:get(index: s), end: byteOffsets:get(index: e)));
-				if({ e > s }, {
+				if { e > s } then {
 					cursor: e;
-				}, {
+				} else {
 					cursor: e + 1;
-					if({ e >= uLen }, { running: false; });
-				});
-			}, {
+					if { e >= uLen } then { running: false; }
+				}
+			} else {
 				running: false;
-			});
-		});
+			}
+		}
 		result(matches);
 	}
 
@@ -1513,40 +1513,40 @@ Class is ArexPattern{
 		local Int is uLen: units:length();
 		local Int is inLen: input:length();
 		local Array of Str is parts: Array();
-		if({ limit == 1 }, {
+		if { limit == 1 } then {
 			parts:add(item: input);
 			result(parts);
 			return;
-		});
+		}
 		local Int is cursor: 0;
 		local Boolean is running: true;
-		while({ running && cursor <= uLen }, {
-			if({ limit > 0 && parts:length() + 1 >= limit }, {
+		while { running && cursor <= uLen } {
+			if { limit > 0 && parts:length() + 1 >= limit } then {
 				parts:add(item: input:substring(start: byteOffsets:get(index: cursor), end: inLen));
 				cursor: uLen + 1;
 				running: false;
-			}, {
+			} else {
 				local Array of Int is m: runUnitMatch(units: units, startOffset: cursor, anchorStart: false, anchorEnd: false);
-				if({ m:get(index: 0) == 1 }, {
+				if { m:get(index: 0) == 1 } then {
 					local Int is s: m:get(index: 1);
 					local Int is e: m:get(index: 2);
 					parts:add(item: input:substring(start: byteOffsets:get(index: cursor), end: byteOffsets:get(index: s)));
-					if({ e > s }, {
+					if { e > s } then {
 						cursor: e;
-					}, {
+					} else {
 						cursor: e + 1;
-						if({ e >= uLen }, { running: false; });
-					});
-				}, {
+						if { e >= uLen } then { running: false; }
+					}
+				} else {
 					parts:add(item: input:substring(start: byteOffsets:get(index: cursor), end: inLen));
 					cursor: uLen + 1;
 					running: false;
-				});
-			});
-		});
-		if({ cursor == uLen }, {
+				}
+			}
+		}
+		if { cursor == uLen } then {
 			parts:add(item: '');
-		});
+		}
 		result(parts);
 	}
 
@@ -1560,32 +1560,32 @@ Class is ArexPattern{
 		local Array of String is chunks: Array();
 		local Int is cursor: 0;
 		local Boolean is running: true;
-		while({ running && cursor <= uLen }, {
+		while { running && cursor <= uLen } {
 			local Array of Int is m: runUnitMatch(units: units, startOffset: cursor, anchorStart: false, anchorEnd: false);
-			if({ m:get(index: 0) == 1 }, {
+			if { m:get(index: 0) == 1 } then {
 				local Int is s: m:get(index: 1);
 				local Int is e: m:get(index: 2);
 				chunks:add(item: input:substring(start: byteOffsets:get(index: cursor), end: byteOffsets:get(index: s)));
 				chunks:add(item: expandReplacement(template: replacement, input: input, matchRes: m, byteOffsets: byteOffsets));
-				if({ e > s }, {
+				if { e > s } then {
 					cursor: e;
-				}, {
-					if({ e < uLen }, {
+				} else {
+					if { e < uLen } then {
 						chunks:add(item: input:substring(start: byteOffsets:get(index: e), end: byteOffsets:get(index: e + 1)));
-					});
+					}
 					cursor: e + 1;
-					if({ e >= uLen }, { running: false; });
-				});
-				if({ !all }, {
+					if { e >= uLen } then { running: false; }
+				}
+				if { !all } then {
 					running: false;
-				});
-			}, {
+				}
+			} else {
 				running: false;
-			});
-		});
-		if({ cursor <= uLen }, {
+			}
+		}
+		if { cursor <= uLen } then {
 			chunks:add(item: input:substring(start: byteOffsets:get(index: cursor), end: inLen));
-		});
+		}
 		local Str is out: chunks:join(separator: '');
 		result(out);
 	}
@@ -1600,9 +1600,9 @@ Class is ArexPattern{
 		local Array of String is chunks: Array();
 		local Int is cursor: 0;
 		local Boolean is running: true;
-		while({ running && cursor <= uLen }, {
+		while { running && cursor <= uLen } {
 			local Array of Int is m: runUnitMatch(units: units, startOffset: cursor, anchorStart: false, anchorEnd: false);
-			if({ m:get(index: 0) == 1 }, {
+			if { m:get(index: 0) == 1 } then {
 				local Int is s: m:get(index: 1);
 				local Int is e: m:get(index: 2);
 				local Int is bs: byteOffsets:get(index: s);
@@ -1611,25 +1611,25 @@ Class is ArexPattern{
 				local Str is matchedStr: input:substring(start: bs, end: be);
 				local Str is rep: replacer(matchedStr, bs, be);
 				chunks:add(item: rep as String);
-				if({ e > s }, {
+				if { e > s } then {
 					cursor: e;
-				}, {
-					if({ e < uLen }, {
+				} else {
+					if { e < uLen } then {
 						chunks:add(item: input:substring(start: byteOffsets:get(index: e), end: byteOffsets:get(index: e + 1)));
-					});
+					}
 					cursor: e + 1;
-					if({ e >= uLen }, { running: false; });
-				});
-				if({ !all }, {
+					if { e >= uLen } then { running: false; }
+				}
+				if { !all } then {
 					running: false;
-				});
-			}, {
+				}
+			} else {
 				running: false;
-			});
-		});
-		if({ cursor <= uLen }, {
+			}
+		}
+		if { cursor <= uLen } then {
 			chunks:add(item: input:substring(start: byteOffsets:get(index: cursor), end: inLen));
-		});
+		}
 		local Str is out: chunks:join(separator: '');
 		result(out);
 	}

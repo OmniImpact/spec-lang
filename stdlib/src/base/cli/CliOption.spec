@@ -14,7 +14,7 @@ Class is CliOption{
 
 	## Computes/returns canonical key (`String`).
 	Function of String is canonicalKey(){
-		if({ longName != '' }, { return longName; });
+		if { longName != '' } then { return longName; }
 		return shortName;
 	}
 }

@@ -69,7 +69,7 @@ Class of SuitView is LintAnalysisTabView{
 
 		local Boolean is syncingFixScroll: false;
 		local Function is syncScrollByPct: local Function(ScrollView is src, ScrollView is dst, Int is sx, Int is sy){
-			if({ syncingFixScroll }, { return; });
+			if { syncingFixScroll } then { return; }
 			syncingFixScroll: true;
 			local Int is srcMaxX: src:maxScrollX();
 			local Int is srcMaxY: src:maxScrollY();
@@ -88,8 +88,8 @@ Class of SuitView is LintAnalysisTabView{
 		});
 
 		local Function is kindColor: local Function of Color(Theme is th, String is kind){
-			if({ kind == 'remove' }, { return th:tints:negative:baseColorA(); });
-			if({ kind == 'add' }, { return th:tints:positive:baseColorA(); });
+			if { kind == 'remove' } then { return th:tints:negative:baseColorA(); }
+			if { kind == 'add' } then { return th:tints:positive:baseColorA(); }
 			return th:tints:neutral:baseColorA();
 		};
 
@@ -99,12 +99,12 @@ Class of SuitView is LintAnalysisTabView{
 			viewer:clearLineBackgrounds();
 			viewer:clearInlineHighlights();
 			local Theme is th: viewer:activeTheme;
-			if({ chStart >= 0 && chEnd >= chStart && lineKind != '' }, {
+			if { chStart >= 0 && chEnd >= chStart && lineKind != '' } then {
 				local Color is lineTint: kindColor(th: th, kind: lineKind);
 				viewer:addLineBackground(startLine: chStart, endLine: chEnd, color: lineTint:withAlpha(a: 0.45));
-			});
+			}
 			local Int is si: 0;
-			while({ si < spans:length() }, {
+			while { si < spans:length() } {
 				local TextEdit is sp: spans:get(index: si);
 				local String is sk: spanKinds:get(index: si, default: lineKind);
 				local Color is spTint: kindColor(th: th, kind: sk);
@@ -116,7 +116,7 @@ Class of SuitView is LintAnalysisTabView{
 					color: spTint:withAlpha(a: 0.85)
 				);
 				si++;
-			});
+			}
 		};
 
 		local GridFlexV is rightColumn: GridFlexV(
@@ -144,7 +144,7 @@ Class of SuitView is LintAnalysisTabView{
 			emptyText: BrowserStrings:LINT_CLEAN_MSG,
 			onSelect: local Function(Int is idx){
 				local Int is lineNum: lintVm:selectRow(idx: idx);
-				if({ lineNum <= 0 }, { return; });
+				if { lineNum <= 0 } then { return; }
 				splitPane:setPanelVisible(index: 1, visible: true);
 				rightColumn:setPanelVisible(index: 1, visible: lintVm:hasActiveFix());
 				splitPane:onArrange(bounds: splitPane:bounds);
@@ -152,7 +152,7 @@ Class of SuitView is LintAnalysisTabView{
 				codeScroll:onArrange(bounds: codeScroll:bounds);
 				beforeScroll:scrollTo(x: 0, y: 0, animate: false);
 				afterScroll:scrollTo(x: 0, y: 0, animate: false);
-				if({ lintVm:hasActiveFix() }, {
+				if { lintVm:hasActiveFix() } then {
 					applyDiffHighlights(
 						viewer: beforeViewer,
 						chStart: lintVm:fixBeforeChangeStart,
@@ -169,7 +169,7 @@ Class of SuitView is LintAnalysisTabView{
 						spans: lintVm:fixAfterInlineSpans,
 						spanKinds: lintVm:fixAfterSpanKinds
 					);
-				}, {
+				} else {
 					beforeViewer:clearGutterLineBackgrounds();
 					beforeViewer:clearGutterBars();
 					beforeViewer:clearLineBackgrounds();
@@ -178,7 +178,7 @@ Class of SuitView is LintAnalysisTabView{
 					afterViewer:clearGutterBars();
 					afterViewer:clearLineBackgrounds();
 					afterViewer:clearInlineHighlights();
-				});
+				}
 				codeViewer:clearGutterLineBackgrounds();
 				codeViewer:clearGutterBars();
 				codeViewer:clearLineBackgrounds();
@@ -204,10 +204,10 @@ Class of SuitView is LintAnalysisTabView{
 				);
 				local Int is lineCount: codeViewer:rawLines:length();
 				local Int is lineH: if({ lineCount > 0 && codeViewer:bounds:height > 0 }, { codeViewer:bounds:height / lineCount }, { 18 });
-				if({ lineH < 12 }, { lineH: 18; });
+				if { lineH < 12 } then { lineH: 18; }
 				local Int is viewH: codeScroll:bounds:height;
 				local Int is targetY: (zeroLine * lineH) - (viewH / 3);
-				if({ targetY < 0 }, { targetY: 0; });
+				if { targetY < 0 } then { targetY: 0; }
 				codeScroll:scrollTo(x: 0, y: targetY, animate: false);
 			}
 		);
@@ -245,7 +245,7 @@ Class of SuitView is LintAnalysisTabView{
 			padXPt: 10.0,
 			padYPt: 3.0,
 			onClick: {
-				if({ lintVm:applySelectedFix() }, {
+				if { lintVm:applySelectedFix() } then {
 					grid:setRows(next: lintVm:tableRows);
 					grid:setSelectedIndex(index: -1);
 					rightColumn:setPanelVisible(index: 1, visible: false);
@@ -254,7 +254,7 @@ Class of SuitView is LintAnalysisTabView{
 					codeViewer:clearGutterBars();
 					codeViewer:clearLineBackgrounds();
 					codeViewer:hasSelection: false;
-				});
+				}
 			}
 		);
 		local Row is applyRow: Row(

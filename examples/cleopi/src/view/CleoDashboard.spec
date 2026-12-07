@@ -50,9 +50,9 @@ Class is CleoDashboard{
 			fgColor: ansi(code: 195)
 		);
 		domainSlots: [];
-		times(count: grid:height, worker: local Function(Int is r){
+		times grid:height { (Int is r)
 			domainSlots:push(item: domainSec:addLine(text: grid:renderRow(row: r, threads: vm:threads, telemetry: vm:telemetry), color: ansi(code: 195)));
-		});
+		}
 
 		wSec: ui:addSection(
 			title: vm:workersTitle(),
@@ -100,9 +100,9 @@ Class is CleoDashboard{
 
 	## Refreshes all dashboard sections from [vm].
 	Function is sync(){
-		times(count: grid:height, worker: local Function(Int is r){
+		times grid:height { (Int is r)
 			domainSec:updateText(index: domainSlots:get(index: r), text: grid:renderRow(row: r, threads: vm:threads, telemetry: vm:telemetry));
-		});
+		}
 
 		wSec:updateText(index: wBarSlot, text: vm:workerBarText(), rightText: vm:workerCountText());
 		sSec:updateText(index: estSlot, text: vm:piEstimateText(), rightText: vm:piErrorText());

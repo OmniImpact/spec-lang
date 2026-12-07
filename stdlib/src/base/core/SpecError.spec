@@ -26,17 +26,17 @@ Class is SpecError of T{
 
 	local Function of String is resolveKindName(T is k){
 		local Int is idx: Introspection:heldIndexOf(obj: k);
-		if({ idx >= 0 }, {
+		if { idx >= 0 } then {
 			return Introspection:heldName(obj: k, index: idx);
-		});
+		}
 		local String is ti: Introspection:typeIdentity(obj: k);
-		if({ ti == 'String' || ti == 'Str' }, {
+		if { ti == 'String' || ti == 'Str' } then {
 			return k as String;
-		});
+		}
 		local Int is us: ti:indexOf(search: '_', default: -1);
-		if({ us >= 0 && us + 1 < ti:length() }, {
+		if { us >= 0 && us + 1 < ti:length() } then {
 			return ti:substring(start: us + 1, end: ti:length());
-		});
+		}
 		return ti;
 	}
 
@@ -62,11 +62,11 @@ Class is SpecError of T{
 		Mem:retainAddr(objAddr: Mem:objToAddr(obj: panicRunner));
 		:kind: kind;
 		:description: description;
-		if({ kindName != '' }, {
+		if { kindName != '' } then {
 			:kindName: kindName;
-		}, {
+		} else {
 			:kindName: resolveKindName(k: kind);
-		});
+		}
 		stackTrace: Array();
 		secondaryErrors: Array();
 		addFrameAt(className: callerClass, methodName: callerMethod, file: callerFile, line: callerLine, col: 1);
@@ -75,9 +75,9 @@ Class is SpecError of T{
 	## Executes add secondary with [error].
 	Function is addSecondary(SpecError is error){
 		local Int is eAddr: Mem:objToAddr(obj: error);
-		if({ eAddr != 0 && eAddr != Mem:objToAddr(obj: :) }, {
+		if { eAddr != 0 && eAddr != Mem:objToAddr(obj: :) } then {
 			secondaryErrors:add(item: error);
-		});
+		}
 	}
 
 	## Returns secondary errors.
@@ -118,22 +118,22 @@ Class is SpecError of T{
 	## Returns a string representation of this [SpecError].
 	replace Function of String is toString(){
 		local String is head: "[{{kindName}}]";
-		if({ description != '' }, {
+		if { description != '' } then {
 			head: head . ' ' . description;
-		});
+		}
 		local String is out: head;
 		local Int is i: 0;
-		while({ i < stackTrace:length() }, {
+		while { i < stackTrace:length() } {
 			local StackFrame is f: stackTrace:get(index: i);
 			out: out . "\n  at " . f:toString();
 			i: i + 1;
-		});
+		}
 		local Int is si: 0;
-		while({ si < secondaryErrors:length() }, {
+		while { si < secondaryErrors:length() } {
 			local SpecError is sec: secondaryErrors:get(index: si);
 			out: out . "\n  Secondary: " . sec:toString();
 			si: si + 1;
-		});
+		}
 		return out;
 	}
 }

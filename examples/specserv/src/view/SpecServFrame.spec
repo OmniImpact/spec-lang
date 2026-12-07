@@ -44,16 +44,16 @@ Class of Frame, SpecServHost is SpecServFrame{
 	replace Function is dispose(){
 		disposeBindings();
 		local Int is i: 0;
-		while({ i < overlays:length() }, {
+		while { i < overlays:length() } {
 			overlays:get(index: i):dispose();
 			i: i + 1;
-		});
+		}
 		overlays: Array();
-		if({ built }, {
+		if { built } then {
 			rootWidget:dispose();
 			rootWidget: Widget();
 			built: false;
-		});
+		}
 		siteLists: Array();
 		logLists: Array();
 		nameInputs: Array();
@@ -77,18 +77,18 @@ Class of Frame, SpecServHost is SpecServFrame{
 	}
 
 	local Function is syncLogs(){
-		if({ logLists:length() > 0 }, {
+		if { logLists:length() > 0 } then {
 			local ListView is lv: logLists:get(index: 0);
 			lv:setItems(nextItems: vm:logs);
-			if({ vm:logs:length() > 0 }, {
+			if { vm:logs:length() > 0 } then {
 				lv:selectedIdx: vm:logs:length() - 1;
-			});
-		});
-		if({ logPanels:length() > 0 }, {
+			}
+		}
+		if { logPanels:length() > 0 } then {
 			local Panel is lp: logPanels:get(index: 0);
 			lp:topTitle: vm:logPanelTitle();
 			lp:invalidate();
-		});
+		}
 	}
 
 	local Function of String is formattedStatus(){
@@ -97,40 +97,40 @@ Class of Frame, SpecServHost is SpecServFrame{
 		}, {
 			"Status: {{vm:statusMessage}}"
 		});
-		if({ raw:length() > 46 }, {
+		if { raw:length() > 46 } then {
 			return "{{raw:substring(start: 0, end: 43)}}...";
-		});
+		}
 		return raw;
 	}
 
 	local Function is syncFromVm(){
-		if({ siteLists:length() > 0 }, {
+		if { siteLists:length() > 0 } then {
 			local ListView is sv: siteLists:get(index: 0);
 			sv:setItems(nextItems: vm:siteItems());
 			sv:selectedIdx: vm:selectedIndex;
-		});
-		if({ nameInputs:length() > 0 }, {
+		}
+		if { nameInputs:length() > 0 } then {
 			nameInputs:get(index: 0):setText(value: vm:draftName);
-		});
-		if({ dirInputs:length() > 0 }, {
+		}
+		if { dirInputs:length() > 0 } then {
 			dirInputs:get(index: 0):setText(value: vm:draftDirectory);
-		});
-		if({ portInputs:length() > 0 }, {
+		}
+		if { portInputs:length() > 0 } then {
 			portInputs:get(index: 0):setText(value: vm:draftPort);
-		});
-		if({ cfgInputs:length() > 0 }, {
+		}
+		if { cfgInputs:length() > 0 } then {
 			cfgInputs:get(index: 0):setText(value: vm:configPath);
-		});
-		if({ startStopBtns:length() > 0 }, {
+		}
+		if { startStopBtns:length() > 0 } then {
 			local Button is sb: startStopBtns:get(index: 0);
 			sb:label: if({ vm:serversRunning }, { ' Stop ' }, { ' Start ' });
 			sb:invalidate();
-		});
-		if({ statusLines:length() > 0 }, {
+		}
+		if { statusLines:length() > 0 } then {
 			local TextLine is sl: statusLines:get(index: 0);
 			sl:textValue: formattedStatus();
 			sl:invalidate();
-		});
+		}
 		syncLogs();
 	}
 
@@ -139,10 +139,10 @@ Class of Frame, SpecServHost is SpecServFrame{
 	}
 
 	replace Function of Boolean is onKey(KeyEvent is event){
-		if({ event:ctrl && (event:key == 'q' || event:key == 'Q') }, {
+		if { event:ctrl && (event:key == 'q' || event:key == 'Q') } then {
 			vm:quit();
 			return true;
-		});
+		}
 		return false;
 	}
 
@@ -156,11 +156,11 @@ Class of Frame, SpecServHost is SpecServFrame{
 			focusTarget: sitesFocus,
 			onSelectChange: local Function(String is item){
 				local Array of String is items: model:siteItems();
-				times(count: items:length(), worker: local Function(Int is i){
-					if({ items:get(index: i) == item }, {
+				times items:length() { (Int is i)
+					if { items:get(index: i) == item } then {
 						model:selectSite(index: i);
-					});
-				});
+					}
+				}
 			}
 		);
 		siteList:selectedIdx: model:selectedIndex;
@@ -179,7 +179,7 @@ Class of Frame, SpecServHost is SpecServFrame{
 			label: if({ model:serversRunning }, { ' Stop ' }, { ' Start ' }),
 			focusTarget: startStopFocus,
 			onClick: {
-				if({ model:serversRunning }, { model:stopServers(); }, { model:startServers(); });
+				if { model:serversRunning } then { model:stopServers(); } else { model:startServers(); }
 			}
 		);
 		startStopBtns: Array([startBtn]);
@@ -188,7 +188,7 @@ Class of Frame, SpecServHost is SpecServFrame{
 			items: vm:logs,
 			focusTarget: logFocus
 		);
-		if({ vm:logs:length() > 0 }, { logList:selectedIdx: vm:logs:length() - 1; });
+		if { vm:logs:length() > 0 } then { logList:selectedIdx: vm:logs:length() - 1; }
 		logLists: Array([logList]);
 
 		local Widget is header: Panel(

@@ -22,35 +22,35 @@ Class is SpecUnitBatchRunner{
 	local Boolean is timeoutProbed: false;
 
 	local Function is ensureTimeoutTool(){
-		if({ timeoutProbed }, { return; });
+		if { timeoutProbed } then { return; }
 		timeoutProbed: true;
-		if({ Process:osName() == 'windows' }, {
+		if { Process:osName() == 'windows' } then {
 			timeoutTool: '';
 			return;
-		});
-		if({ Process:execute(command: 'sh', args: Array(['-c', 'command -v timeout >/dev/null 2>&1'])) == 0 }, {
+		}
+		if { Process:execute(command: 'sh', args: Array(['-c', 'command -v timeout >/dev/null 2>&1'])) == 0 } then {
 			timeoutTool: 'timeout';
 			return;
-		});
-		if({ Process:execute(command: 'sh', args: Array(['-c', 'command -v gtimeout >/dev/null 2>&1'])) == 0 }, {
+		}
+		if { Process:execute(command: 'sh', args: Array(['-c', 'command -v gtimeout >/dev/null 2>&1'])) == 0 } then {
 			timeoutTool: 'gtimeout';
 			return;
-		});
+		}
 		timeoutTool: '';
 	}
 
 	local Function of String is withTimeout(String is cmd, Int is timeoutSec){
 		ensureTimeoutTool();
-		if({ timeoutTool == '' }, { return cmd; });
+		if { timeoutTool == '' } then { return cmd; }
 		return "{{timeoutTool}} --kill-after=5 {{timeoutSec}}s {{cmd}}";
 	}
 
 	local Function of String is resolveItemPath(String is root, String is relOrAbs){
-		if({ relOrAbs:startsWith(prefix: '/') || (relOrAbs:length() >= 2 && relOrAbs:substring(start: 1, end: 2) == ':') }, {
+		if { relOrAbs:startsWith(prefix: '/') || (relOrAbs:length() >= 2 && relOrAbs:substring(start: 1, end: 2) == ':') } then {
 			return relOrAbs;
-		});
-		if({ root == '.' || root == '' }, { return relOrAbs; });
-		if({ root:endsWith(suffix: '/') }, { return "{{root}}{{relOrAbs}}"; });
+		}
+		if { root == '.' || root == '' } then { return relOrAbs; }
+		if { root:endsWith(suffix: '/') } then { return "{{root}}{{relOrAbs}}"; }
 		return "{{root}}/{{relOrAbs}}";
 	}
 
@@ -66,31 +66,31 @@ Class is SpecUnitBatchRunner{
 	}
 
 	local Function is safeRemove(String is path){
-		if({ path == '' || !File:fileExists(path: path) }, { return; });
+		if { path == '' || !File:fileExists(path: path) } then { return; }
 		fileRemove(path: path, onError: local Function(SpecError of FileError is _e){});
 	}
 
 	## Resolves the `spec` compiler binary path for [root].
 	Function of String is resolveSpecBin(String is root){
 		local String is localBin: "{{root}}/bin/spec";
-		if({ File:fileExists(path: localBin) }, { return localBin; });
+		if { File:fileExists(path: localBin) } then { return localBin; }
 		local String is siblingBin: "{{Dir:exeDir()}}/spec";
-		if({ File:fileExists(path: siblingBin) }, { return Path:normalize(path: siblingBin); });
+		if { File:fileExists(path: siblingBin) } then { return Path:normalize(path: siblingBin); }
 		local String is parentBin: "{{root}}/../bin/spec";
-		if({ File:fileExists(path: parentBin) }, { return Path:normalize(path: parentBin); });
+		if { File:fileExists(path: parentBin) } then { return Path:normalize(path: parentBin); }
 		return 'spec';
 	}
 
 	local Function is addFirstExisting(Array of String is dirs, Array of String is candidates, String is marker){
 		local Int is i: 0;
-		while({ i < candidates:length() }, {
+		while { i < candidates:length() } {
 			local String is cand: Path:normalize(path: candidates:get(index: i));
-			if({ File:fileExists(path: "{{cand}}/{{marker}}") }, {
+			if { File:fileExists(path: "{{cand}}/{{marker}}") } then {
 				dirs:add(item: cand);
 				return;
-			});
+			}
 			i: i + 1;
-		});
+		}
 	}
 
 	## Resolves the standard Spec and SpecUnit source directories for [root].
@@ -108,13 +108,13 @@ Class is SpecUnitBatchRunner{
 	local Function of String is buildSourceDirFlags(Array of String is dirs){
 		local String is flags: '';
 		local Int is i: 0;
-		while({ i < dirs:length() }, {
+		while { i < dirs:length() } {
 			local String is d: dirs:get(index: i);
-			if({ d != '' }, {
+			if { d != '' } then {
 				flags: "{{flags}} -s \"{{d}}\"";
-			});
+			}
 			i: i + 1;
-		});
+		}
 		return flags;
 	}
 
@@ -127,25 +127,25 @@ Class is SpecUnitBatchRunner{
 		local String is out: '';
 		local Int is i: 0;
 		local Int is n: s:length();
-		while({ i < n }, {
+		while { i < n } {
 			local String is ch: s:substring(start: i, end: i + 1);
-			if({ ch == '\\' && i + 1 < n }, {
+			if { ch == '\\' && i + 1 < n } then {
 				local String is nxt: s:substring(start: i + 1, end: i + 2);
-				if({ nxt == 'n' }, { out: out . "\n"; i: i + 2; }, {
-					if({ nxt == 'r' }, { out: out . "\r"; i: i + 2; }, {
-						if({ nxt == 't' }, { out: out . "\t"; i: i + 2; }, {
-							if({ nxt == '\\' }, { out: out . '\\'; i: i + 2; }, {
+				if { nxt == 'n' } then { out: out . "\n"; i: i + 2; } else {
+					if { nxt == 'r' } then { out: out . "\r"; i: i + 2; } else {
+						if { nxt == 't' } then { out: out . "\t"; i: i + 2; } else {
+							if { nxt == '\\' } then { out: out . '\\'; i: i + 2; } else {
 								out: out . ch;
 								i: i + 1;
-							});
-						});
-					});
-				});
-			}, {
+							}
+						}
+					}
+				}
+			} else {
 				out: out . ch;
 				i: i + 1;
-			});
-		});
+			}
+		}
 		return out;
 	}
 
@@ -156,21 +156,21 @@ Class is SpecUnitBatchRunner{
 		local String is casePrefix: "{{SpecUnitProtocol:RECORD_CASE}}\t";
 		local Array of String is lines: reportText:split(delimiter: "\n");
 		local Int is li: 0;
-		while({ li < lines:length() }, {
+		while { li < lines:length() } {
 			local String is rawLine: lines:get(index: li);
 			local String is ln: if({ rawLine:endsWith(suffix: "\r") }, { rawLine:substring(start: 0, end: rawLine:length() - 1) }, { rawLine });
-			if({ ln:startsWith(prefix: casePrefix) }, {
+			if { ln:startsWith(prefix: casePrefix) } then {
 				local Array of String is cols: ln:split(delimiter: "\t");
-				if({ cols:length() >= 5 }, {
+				if { cols:length() >= 5 } then {
 					local Boolean is ok: cols:get(index: 1) == SpecUnitProtocol:FLAG_PASS;
 					local String is cName: unescapeReportField(s: cols:get(index: 3));
 					local String is cMsg: unescapeReportField(s: cols:get(index: 4)):trim();
-					if({ ok }, { tp: tp + 1; }, { tf: tf + 1; });
+					if { ok } then { tp: tp + 1; } else { tf: tf + 1; }
 					cases:add(item: SpecUnitCaseResult(name: cName, passed: ok, output: cMsg));
-				});
-			});
+				}
+			}
 			li: li + 1;
-		});
+		}
 		outcome:testsPassed: tp;
 		outcome:testsFailed: tf;
 		return cases;
@@ -185,7 +185,7 @@ Class is SpecUnitBatchRunner{
 	local Function of Boolean is allPresent(String is text, [String] is expect){
 		local Boolean is ok: true;
 		each(list: expect, action: local Function(String is needle){
-			if({ !text:contains(needle: needle) }, { ok: false; });
+			if { !text:contains(needle: needle) } then { ok: false; }
 		});
 		return ok;
 	}
@@ -194,9 +194,9 @@ Class is SpecUnitBatchRunner{
 		local Int is count: 0;
 		content:split(delimiter: "\n"):each(action: local Function(String is segRaw){
 			local String is t: segRaw:trim();
-			if({ t:startsWith(prefix: 'Function is test') && t:contains(needle: '(') }, {
+			if { t:startsWith(prefix: 'Function is test') && t:contains(needle: '(') } then {
 				count: count + 1;
-			});
+			}
 		});
 		return if({ count > 0 }, { count }, { 1 });
 	}
@@ -209,8 +209,8 @@ Class is SpecUnitBatchRunner{
 		local Int is expectPrefixLen: SpecUnitProtocol:DIRECTIVE_EXPECT:length();
 		content:split(delimiter: "\n"):each(action: local Function(String is segRaw){
 			local String is seg: if({ segRaw:endsWith(suffix: "\r") }, { segRaw:substring(start: 0, end: segRaw:length() - 1) }, { segRaw });
-			if({ seg:startsWith(prefix: SpecUnitProtocol:DIRECTIVE_CASE) }, {
-				if({ curCase != '' }, {
+			if { seg:startsWith(prefix: SpecUnitProtocol:DIRECTIVE_CASE) } then {
+				if { curCase != '' } then {
 					out:add(item: SpecUnitSuiteWork(
 						path: "{{relPath}}#{{curCase}}",
 						kind: SpecUnitProtocol:KIND_NEGATIVE_CASE,
@@ -219,21 +219,21 @@ Class is SpecUnitBatchRunner{
 						expectedTests: 1,
 						priorityPosition: prio
 					));
-				});
+				}
 				curCase: seg:substring(start: casePrefixLen, end: seg:length()):trim();
 				curExpect: [];
 				curSrc: '';
-			}, {
-				if({ curCase != '' }, {
-					if({ seg:startsWith(prefix: SpecUnitProtocol:DIRECTIVE_EXPECT) }, {
+			} else {
+				if { curCase != '' } then {
+					if { seg:startsWith(prefix: SpecUnitProtocol:DIRECTIVE_EXPECT) } then {
 						curExpect:push(item: seg:substring(start: expectPrefixLen, end: seg:length()));
-					}, {
+					} else {
 						curSrc: "{{curSrc}}{{seg}}\n";
-					});
-				});
-			});
+					}
+				}
+			}
 		});
-		if({ curCase != '' }, {
+		if { curCase != '' } then {
 			out:add(item: SpecUnitSuiteWork(
 				path: "{{relPath}}#{{curCase}}",
 				kind: SpecUnitProtocol:KIND_NEGATIVE_CASE,
@@ -242,17 +242,17 @@ Class is SpecUnitBatchRunner{
 				expectedTests: 1,
 				priorityPosition: prio
 			));
-		});
+		}
 	}
 
 	local Function of Boolean is isSuiteClassSource(String is content){
 		local Boolean is found: false;
 		content:split(delimiter: "\n"):each(action: local Function(String is segRaw){
-			if({ found }, { return; });
+			if { found } then { return; }
 			local String is trimmed: segRaw:trim();
-			if({ trimmed:startsWith(prefix: 'Class of ') && trimmed:contains(needle: 'SpecUnitTest') }, {
+			if { trimmed:startsWith(prefix: 'Class of ') && trimmed:contains(needle: 'SpecUnitTest') } then {
 				found: true;
-			});
+			}
 		});
 		return found;
 	}
@@ -260,14 +260,14 @@ Class is SpecUnitBatchRunner{
 	local Function is enqueueFile(Array of SpecUnitSuiteWork is out, String is root, String is relPath){
 		local String is absPath: resolveItemPath(root: root, relOrAbs: relPath);
 		local String is content: fileRead(path: absPath, default: '');
-		if({ content == '' || !isSuiteClassSource(content: content) }, { return; });
+		if { content == '' || !isSuiteClassSource(content: content) } then { return; }
 		local Int is prio: 0;
 		local Int is prioLen: SpecUnitProtocol:DIRECTIVE_PRIORITY:length();
 		content:split(delimiter: "\n"):each(action: local Function(String is segRaw){
 			local String is seg: if({ segRaw:endsWith(suffix: "\r") }, { segRaw:substring(start: 0, end: segRaw:length() - 1) }, { segRaw });
-			if({ seg:startsWith(prefix: SpecUnitProtocol:DIRECTIVE_PRIORITY) }, {
+			if { seg:startsWith(prefix: SpecUnitProtocol:DIRECTIVE_PRIORITY) } then {
 				prio: seg:substring(start: prioLen, end: seg:length()):trim():parseInt(default: 0);
-			});
+			}
 		});
 		local Int is estTests: estimateTestCount(content: content);
 		out:add(item: SpecUnitSuiteWork(
@@ -282,17 +282,17 @@ Class is SpecUnitBatchRunner{
 
 	local Function is enqueueTree(Array of SpecUnitSuiteWork is out, String is root, String is absDir, String is relDir){
 		Dir:dirList(path: absDir):each(action: local Function(String is name){
-			if({ name:startsWith(prefix: '.') }, { return; });
+			if { name:startsWith(prefix: '.') } then { return; }
 			local String is childAbs: "{{absDir}}/{{name}}";
 			local String is childRel: "{{relDir}}{{name}}";
 			local Array of String is children: Dir:dirList(path: childAbs);
-			if({ children:length() > 0 }, {
+			if { children:length() > 0 } then {
 				enqueueTree(out: out, root: root, absDir: childAbs, relDir: "{{childRel}}/");
-			}, {
-				if({ name:endsWith(suffix: '.spec') }, {
+			} else {
+				if { name:endsWith(suffix: '.spec') } then {
 					enqueueFile(out: out, root: root, relPath: childRel);
-				});
-			});
+				}
+			}
 		});
 	}
 
@@ -301,29 +301,29 @@ Class is SpecUnitBatchRunner{
 		local Array of SpecUnitSuiteWork is out: Array();
 		dirsRaw:split(delimiter: ','):each(action: local Function(String is raw){
 			local String is d: raw:trim();
-			if({ d == '' }, { return; });
+			if { d == '' } then { return; }
 			local String is absDir: resolveItemPath(root: root, relOrAbs: d);
-			if({ Dir:dirList(path: absDir):length() > 0 }, {
+			if { Dir:dirList(path: absDir):length() > 0 } then {
 				local String is prefix: if({ d:endsWith(suffix: '/') }, { d }, { "{{d}}/" });
 				enqueueTree(out: out, root: root, absDir: absDir, relDir: prefix);
-			}, {
-				if({ d:endsWith(suffix: '.spec') }, {
+			} else {
+				if { d:endsWith(suffix: '.spec') } then {
 					enqueueFile(out: out, root: root, relPath: d);
-				});
-			});
+				}
+			}
 		});
 		# Stable insertion sort by priorityPosition ascending
 		local Int is n: out:length();
-		range(start: 1, end: n, worker: local Function(Int is i){
+		range 1 n { (Int is i)
 			local SpecUnitSuiteWork is keyItem: out:get(index: i);
 			local Int is keyPrio: keyItem:priorityPosition;
 			local Int is j: i - 1;
-			while({ j >= 0 && out:get(index: j):priorityPosition > keyPrio }, {
+			while { j >= 0 && out:get(index: j):priorityPosition > keyPrio } {
 				out:set(index: j + 1, item: out:get(index: j));
 				j: j - 1;
-			});
+			}
 			out:set(index: j + 1, item: keyItem);
-		});
+		}
 		return out;
 	}
 
@@ -332,14 +332,14 @@ Class is SpecUnitBatchRunner{
 		local Array of String is candDirs: Array();
 		local Array of String is defaults: SpecUnitProtocol:defaultTestDirs();
 		local Int is di: 0;
-		while({ di < defaults:length() }, {
+		while { di < defaults:length() } {
 			local String is sub: defaults:get(index: di);
 			local String is fullSub: "{{root}}/{{sub}}";
-			if({ Dir:dirList(path: fullSub):length() > 0 }, {
+			if { Dir:dirList(path: fullSub):length() > 0 } then {
 				candDirs:add(item: sub);
-			});
+			}
 			di: di + 1;
-		});
+		}
 		local String is dirsArg: if({ candDirs:length() > 0 }, { candDirs:join(separator: ',') }, { '.' });
 		return discover(root: root, dirsRaw: dirsArg);
 	}
@@ -358,20 +358,20 @@ Class is SpecUnitBatchRunner{
 		local String is srcDirFlags: buildSourceDirFlags(dirs: effectiveDirs);
 		local SpecUnitSuiteOutcome is outcome: SpecUnitSuiteOutcome(path: item:path, kind: item:kind);
 
-		if({ item:kind == SpecUnitProtocol:KIND_NEGATIVE || item:kind == SpecUnitProtocol:KIND_NEGATIVE_CASE }, {
+		if { item:kind == SpecUnitProtocol:KIND_NEGATIVE || item:kind == SpecUnitProtocol:KIND_NEGATIVE_CASE } then {
 			local String is src: '';
 			local Boolean is tempSrc: false;
-			if({ item:kind == SpecUnitProtocol:KIND_NEGATIVE_CASE }, {
+			if { item:kind == SpecUnitProtocol:KIND_NEGATIVE_CASE } then {
 				src: workPath(suffix: '.spec', idx: idx, stem: 'negcase');
-				if({ !fileWrite(path: src, content: item:inlineSource, onSuccess: local Function(Int is _n){}, onError: local Function(SpecError of FileError is _e){}) }, {
+				if { !fileWrite(path: src, content: item:inlineSource, onSuccess: local Function(Int is _n){}, onError: local Function(SpecError of FileError is _e){}) } then {
 					outcome:passed: false;
 					outcome:note: "Failed to write temp source '{{src}}'";
 					return SpecUnitReadyRun(hasOutcome: true, outcome: outcome);
-				});
+				}
 				tempSrc: true;
-			}, {
+			} else {
 				src: item:path;
-			});
+			}
 			local String is bin: workPath(suffix: '.neg', idx: idx, stem: 'neg');
 			local String is outPath: "{{bin}}.out";
 			local String is cmd: withTimeout(cmd: "\"{{effectiveSpecBin}}\" --quiet --threads 1{{srcDirFlags}} -i \"{{src}}\" -o \"{{bin}}\"", timeoutSec: compileTimeoutSec);
@@ -380,27 +380,27 @@ Class is SpecUnitBatchRunner{
 			local String is diag: fileRead(path: outPath, default: '');
 			safeRemove(path: outPath);
 			safeRemove(path: bin);
-			if({ tempSrc }, { safeRemove(path: src); });
-			if({ status == SpecUnitProtocol:EXIT_TIMEOUT_TERM || status == SpecUnitProtocol:EXIT_TIMEOUT_KILL }, {
+			if { tempSrc } then { safeRemove(path: src); }
+			if { status == SpecUnitProtocol:EXIT_TIMEOUT_TERM || status == SpecUnitProtocol:EXIT_TIMEOUT_KILL } then {
 				outcome:passed: false;
 				outcome:note: "timed out after {{compileTimeoutSec}}s (killed)";
-			}, {
-				if({ status == 0 }, {
+			} else {
+				if { status == 0 } then {
 					outcome:passed: false;
 					outcome:note: 'compiled without error (expected failure)';
-				}, {
-					if({ !allPresent(text: diag, expect: item:expect) }, {
+				} else {
+					if { !allPresent(text: diag, expect: item:expect) } then {
 						outcome:passed: false;
 						outcome:note: 'missing expected diagnostic';
-					});
-				});
-			});
+					}
+				}
+			}
 			outcome:rawOutput: diag;
 			outcome:testsPassed: if({ outcome:passed }, { 1 }, { 0 });
 			outcome:testsFailed: if({ outcome:passed }, { 0 }, { 1 });
 			outcome:cases: Array([SpecUnitCaseResult(name: item:path, passed: outcome:passed, output: diag:trim())]);
 			return SpecUnitReadyRun(idx: idx, item: item, hasOutcome: true, outcome: outcome);
-		});
+		}
 
 		local String is src: item:path;
 		local String is exeSuffix: if({ Process:osName() == 'windows' }, { '.exe' }, { '.bin' });
@@ -409,7 +409,7 @@ Class is SpecUnitBatchRunner{
 		local String is compileCmd: withTimeout(cmd: "\"{{effectiveSpecBin}}\" --quiet --threads 1{{srcDirFlags}} -i \"{{src}}\" -o \"{{bin}}\"", timeoutSec: compileTimeoutSec);
 		local Map of String is cRes: Process:measure(command: 'sh', args: Array(['-c', "cd \"{{root}}\" && {{compileCmd}} > \"{{compileOut}}\" 2>&1"]));
 		local Int is cStatus: cRes:getInt(key: 'exit', default: -1);
-		if({ cStatus != 0 }, {
+		if { cStatus != 0 } then {
 			local String is diag: fileRead(path: compileOut, default: '');
 			outcome:passed: false;
 			outcome:note: if({ cStatus == SpecUnitProtocol:EXIT_TIMEOUT_TERM || cStatus == SpecUnitProtocol:EXIT_TIMEOUT_KILL }, { "compilation timed out after {{compileTimeoutSec}}s (killed)" }, { "compilation failed: {{firstLine(text: diag)}}" });
@@ -420,7 +420,7 @@ Class is SpecUnitBatchRunner{
 			safeRemove(path: bin);
 			outcome:cases: Array([SpecUnitCaseResult(name: item:path, passed: false, output: diag:trim())]);
 			return SpecUnitReadyRun(idx: idx, item: item, hasOutcome: true, outcome: outcome);
-		});
+		}
 		safeRemove(path: compileOut);
 		return SpecUnitReadyRun(idx: idx, item: item, binPath: bin, hasOutcome: false);
 	}
@@ -432,7 +432,7 @@ Class is SpecUnitBatchRunner{
 		String is specBin: '',
 		Int is runTimeoutSec: 120
 	){
-		if({ ready:hasOutcome }, { return ready:outcome; });
+		if { ready:hasOutcome } then { return ready:outcome; }
 		local String is effectiveSpecBin: if({ specBin != '' }, { specBin }, { resolveSpecBin(root: root) });
 		local Array of String is effectiveDirs: resolveSourceDirs(root: root);
 		local String is srcDirsEnv: joinSourceDirsEnv(dirs: effectiveDirs);
@@ -453,49 +453,49 @@ Class is SpecUnitBatchRunner{
 		safeRemove(path: reportPath);
 
 		outcome:rawOutput: out;
-		if({ item:kind == SpecUnitProtocol:KIND_RUN_FAIL }, {
-			if({ timedOut }, {
+		if { item:kind == SpecUnitProtocol:KIND_RUN_FAIL } then {
+			if { timedOut } then {
 				outcome:passed: false;
 				outcome:note: "timed out after {{runTimeoutSec}}s (killed)";
-			}, {
-				if({ rStatus == 0 }, {
+			} else {
+				if { rStatus == 0 } then {
 					outcome:passed: false;
 					outcome:note: 'exited 0 but must fail';
-				}, {
-					if({ !allPresent(text: out, expect: item:expect) }, {
+				} else {
+					if { !allPresent(text: out, expect: item:expect) } then {
 						outcome:passed: false;
 						outcome:note: 'missing expected run diagnostic';
-					});
-				});
-			});
+					}
+				}
+			}
 			outcome:testsPassed: if({ outcome:passed }, { 1 }, { 0 });
 			outcome:testsFailed: if({ outcome:passed }, { 0 }, { 1 });
 			outcome:cases: Array([SpecUnitCaseResult(name: item:path, passed: outcome:passed, output: out:trim())]);
 			return outcome;
-		});
+		}
 
 		outcome:passed: rStatus == 0;
-		if({ timedOut }, {
+		if { timedOut } then {
 			outcome:passed: false;
 			outcome:note: "timed out after {{runTimeoutSec}}s (killed)";
-		});
-		if({ reportText:trim() != '' }, {
+		}
+		if { reportText:trim() != '' } then {
 			outcome:cases: parseStructuredReport(reportText: reportText, outcome: outcome);
-			if({ !outcome:passed && outcome:note == '' }, {
+			if { !outcome:passed && outcome:note == '' } then {
 				outcome:note: "exit {{rStatus}}";
-			});
-		}, {
-			if({ outcome:passed }, {
+			}
+		} else {
+			if { outcome:passed } then {
 				outcome:passed: false;
 				outcome:note: 'exited 0 but produced no SpecUnit report';
-			});
-			if({ !outcome:passed && outcome:note == '' }, {
+			}
+			if { !outcome:passed && outcome:note == '' } then {
 				outcome:note: "exit {{rStatus}} — {{firstLine(text: out)}}";
-			});
+			}
 			outcome:testsPassed: 0;
 			outcome:testsFailed: item:expectedTests;
 			outcome:cases: Array([SpecUnitCaseResult(name: item:path, passed: false, output: if({ out:trim() != '' }, { out:trim() }, { outcome:note }))]);
-		});
+		}
 		return outcome;
 	}
 
@@ -518,7 +518,7 @@ Class is SpecUnitBatchRunner{
 			specBin: specBin,
 			compileTimeoutSec: compileTimeoutSec
 		);
-		if({ ready:hasOutcome }, { return ready:outcome; });
+		if { ready:hasOutcome } then { return ready:outcome; }
 		onRunning(0, item:expectedTests, 0, 0);
 		return executeStep(ready: ready, root: root, specBin: specBin, runTimeoutSec: runTimeoutSec);
 	}
@@ -532,12 +532,12 @@ Class is SpecUnitBatchRunner{
 		SpecUnitBatchListener is listener
 	){
 		local Int is total: suites:length();
-		if({ total <= 0 }, { return; });
+		if { total <= 0 } then { return; }
 
 		local Int is cores: Process:threadCount();
 		local Int is threads: cores - 2;
-		if({ threads < 1 }, { threads: 1; });
-		if({ threads > total }, { threads: total; });
+		if { threads < 1 } then { threads: 1; }
+		if { threads > total } then { threads: total; }
 
 		local SpinLock is qLock: SpinLock();
 		local Array of SpecUnitReadyRun is readyRuns: Array();
@@ -555,7 +555,7 @@ Class is SpecUnitBatchRunner{
 			onError: local Function of Boolean(Any is _e){ return false; },
 			body: local Function(ThreadScope is runScope){
 				local Array of Task is workers: Array();
-				times(count: threads, worker: local Function(Int is _ti){
+				times threads { (Int is _ti)
 					local Task is wt: runScope:spawn(task: local Function(){
 						local SpecUnitBatchRunner is wRunner: SpecUnitBatchRunner();
 						local Array of SpecUnitSuiteWork is wSuites: roSuites:get();
@@ -565,36 +565,36 @@ Class is SpecUnitBatchRunner{
 						local Array of Int is ni: roNextIdx:get();
 						local Array of Int is ac: roActive:get();
 						local Boolean is wKeep: true;
-						while({ wKeep }, {
-							if({ wListener:isCancelled() }, {
+						while { wKeep } {
+							if { wListener:isCancelled() } then {
 								wKeep: false;
-							}, {
+							} else {
 								local SpecUnitReadyRun is rItem: SpecUnitReadyRun();
 								local Int is cIdx: -1;
 								local Boolean is waitPending: false;
 
 								ql:lock();
-								if({ rr:length() > 0 }, {
+								if { rr:length() > 0 } then {
 									rItem: rr:get(index: 0);
 									rr:removeAt(index: 0);
 									ac:set(index: 0, item: ac:get(index: 0) + 1);
-								}, {
+								} else {
 									local Int is nextI: ni:get(index: 0);
-									if({ nextI < wSuites:length() }, {
+									if { nextI < wSuites:length() } then {
 										cIdx: nextI;
 										ni:set(index: 0, item: nextI + 1);
 										ac:set(index: 0, item: ac:get(index: 0) + 1);
-									}, {
-										if({ ac:get(index: 0) > 0 }, {
+									} else {
+										if { ac:get(index: 0) > 0 } then {
 											waitPending: true;
-										}, {
+										} else {
 											wKeep: false;
-										});
-									});
-								});
+										}
+									}
+								}
 								ql:unlock();
 
-								if({ rItem:idx >= 0 }, {
+								if { rItem:idx >= 0 } then {
 									local SpecUnitSuiteWork is wItem: rItem:item;
 									wListener:onRunning(idx: rItem:idx, expectedTests: wItem:expectedTests);
 									local SpecUnitSuiteOutcome is out: wRunner:executeStep(ready: rItem, root: root);
@@ -602,8 +602,8 @@ Class is SpecUnitBatchRunner{
 									ql:lock();
 									ac:set(index: 0, item: ac:get(index: 0) - 1);
 									ql:unlock();
-								}, {
-									if({ cIdx >= 0 }, {
+								} else {
+									if { cIdx >= 0 } then {
 										local SpecUnitSuiteWork is wItem: wSuites:get(index: cIdx);
 										wListener:onCompiling(idx: cIdx);
 										local SpecUnitReadyRun is compiled: wRunner:compileStep(
@@ -611,28 +611,28 @@ Class is SpecUnitBatchRunner{
 											idx: cIdx,
 											root: root
 										);
-										if({ compiled:hasOutcome }, {
+										if { compiled:hasOutcome } then {
 											wListener:onCompleted(idx: cIdx, expectedTests: wItem:expectedTests, outcome: compiled:outcome);
 											ql:lock();
 											ac:set(index: 0, item: ac:get(index: 0) - 1);
 											ql:unlock();
-										}, {
+										} else {
 											ql:lock();
 											rr:add(item: compiled);
 											ac:set(index: 0, item: ac:get(index: 0) - 1);
 											ql:unlock();
-										});
-									}, {
-										if({ waitPending }, {
+										}
+									} else {
+										if { waitPending } then {
 											Process:sleep(milliseconds: 10);
-										});
-									});
-								});
-							});
-						});
+										}
+									}
+								}
+							}
+						}
 					});
 					workers:add(item: wt);
-				});
+				}
 				runScope:awaitAll(group: workers);
 			}
 		);

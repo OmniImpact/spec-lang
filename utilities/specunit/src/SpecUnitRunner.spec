@@ -53,15 +53,15 @@ Class is SpecUnitRunner{
 	Function is runAll(String is sourcePrefix, Int is timeoutMs: 30000){
 		local Int is found: 0;
 		classNames():each(action: local Function(String is cn){
-			if(check: { :isTestClass(className: cn, sourcePrefix: sourcePrefix) }, then: {
+			if { :isTestClass(className: cn, sourcePrefix: sourcePrefix) } then {
 				found: found + 1;
 				:runClass(className: cn, timeoutMs: timeoutMs);
-			});
+			}
 		});
-		if(check: { found == 0 }, then: {
+		if { found == 0 } then {
 			line('No test classes found in ' . sourcePrefix);
 			exit(status: 1);
-		});
+		}
 		:report();
 	}
 
@@ -73,30 +73,30 @@ Class is SpecUnitRunner{
 	## @param sourcePrefix: The root source basename prefix.
 	## @return: True when the class contributes at least one test.
 	Function of Boolean is isTestClass(String is className, String is sourcePrefix){
-		if(check: { !extendsClass(className: className, baseName: 'SpecUnitTest') }, then: {
+		if { !extendsClass(className: className, baseName: 'SpecUnitTest') } then {
 			return false;
-		});
-		if(check: { !classSourceFile(className: className):startsWith(prefix: sourcePrefix) }, then: {
+		}
+		if { !classSourceFile(className: className):startsWith(prefix: sourcePrefix) } then {
 			return false;
-		});
+		}
 		local Boolean is has: false;
 		functions(className: className):each(action: local Function(Array of String is path){
-			if(check: { path:get(index: 1):startsWith(prefix: 'test') }, then: {
+			if { path:get(index: 1):startsWith(prefix: 'test') } then {
 				has: true;
-			});
+			}
 		});
 		return has;
 	}
 
 	local Function is recordUnhandledError(Int is errAddr, String is phase){
-		if(check: { errAddr == 0 }, then: { return; });
+		if { errAddr == 0 } then { return; }
 		local SpecError is err: Mem:addrToObj(addr: errAddr, default: Mem:scalarToAny(val: 0)) as SpecError;
 		local Array of TestResult is cell: SpecUnitState:currentCell;
-		if(check: { cell:length() > 0 }, then: {
+		if { cell:length() > 0 } then {
 			local TestResult is r: cell:get(index: 0);
 			r:passed: false;
 			r:failures:push(item: 'Unhandled SpecError in ' . phase . ': ' . err:toString());
-		});
+		}
 		Mem:releaseAddr(objAddr: errAddr);
 	}
 
@@ -113,35 +113,35 @@ Class is SpecUnitRunner{
 		local Boolean is hasAfter: hasMethod(className: className, methodName: 'afterEach');
 		functions(className: className):each(action: local Function(Array of String is path){
 			local String is m: path:get(index: 1);
-			if(check: { m:startsWith(prefix: 'test') }, then: {
+			if { m:startsWith(prefix: 'test') } then {
 				:beginTest(name: className . '.' . m);
 				local Any is instance: instantiate(className: className);
 				local Int is beforeErrAddr: 0;
-				if(check: { hasBefore }, then: {
+				if { hasBefore } then {
 					beforeErrAddr: Mem:callCatching(action: local Function(){
 						invokeVoid(instance: instance, methodName: 'beforeEach');
 					});
-				});
-				if(check: { beforeErrAddr != 0 }, then: {
+				}
+				if { beforeErrAddr != 0 } then {
 					:recordUnhandledError(errAddr: beforeErrAddr, phase: 'beforeEach');
-				}, else: {
+				} else {
 					local Int is testErrAddr: Mem:callCatching(action: local Function(){
 						invokeVoid(instance: instance, methodName: m);
 					});
-					if(check: { testErrAddr != 0 }, then: {
+					if { testErrAddr != 0 } then {
 						:recordUnhandledError(errAddr: testErrAddr, phase: m);
-					});
-				});
-				if(check: { hasAfter }, then: {
+					}
+				}
+				if { hasAfter } then {
 					local Int is afterErrAddr: Mem:callCatching(action: local Function(){
 						invokeVoid(instance: instance, methodName: 'afterEach');
 					});
-					if(check: { afterErrAddr != 0 }, then: {
+					if { afterErrAddr != 0 } then {
 						:recordUnhandledError(errAddr: afterErrAddr, phase: 'afterEach');
-					});
-				});
+					}
+				}
 				:endTest(timeoutMs: timeoutMs);
-			});
+			}
 		});
 	}
 
@@ -164,21 +164,21 @@ Class is SpecUnitRunner{
 	## the held-side Assert appended records unconditionally.
 	Function is endTest(Int is timeoutMs: 30000){
 		local Array of TestResult is cell: SpecUnitState:currentCell;
-		if(check: { cell:length() > 0 }, then: {
+		if { cell:length() > 0 } then {
 			local TestResult is r: cell:get(index: 0);
 			r:durationMs: clockMs() - r:startedAtMs;
-			if(check: { timeoutMs > 0 && r:durationMs > timeoutMs }, then: {
+			if { timeoutMs > 0 && r:durationMs > timeoutMs } then {
 				r:passed: false;
 				r:failures:push(item: 'test exceeded timeout of ' . (timeoutMs as String) . 'ms (' . (r:durationMs as String) . 'ms)');
-			});
-			range(start: r:checksBefore, end: SpecUnitState:checks:length(), worker: local Function(Int is idx){
+			}
+			range r:checksBefore SpecUnitState:checks:length() { (Int is idx)
 				local CheckRecord is rec: SpecUnitState:checks:get(index: idx);
-				if(check: { !rec:ok }, then: {
+				if { !rec:ok } then {
 					r:passed: false;
 					r:failures:push(item: rec:msg);
-				});
-			});
-		});
+				}
+			}
+		}
 	}
 
 	## Prints the report table and exits: 1 when any test failed, 0
@@ -189,27 +189,27 @@ Class is SpecUnitRunner{
 		local Int is totalMs: 0;
 		local Int is nameLen: 12;
 		SpecUnitState:results:each(action: local Function(TestResult is r){
-			if(check: { r:name:length() > nameLen }, then: {
+			if { r:name:length() > nameLen } then {
 				nameLen: r:name:length();
-			});
-			if(check: { r:passed }, then: {
+			}
+			if { r:passed } then {
 				passed: passed + 1;
-			}, else: {
+			} else {
 				failed: failed + 1;
-			});
+			}
 			totalMs: totalMs + r:durationMs;
 		});
 		local String is reportPath: Process:getEnv(key: SpecUnitProtocol:ENV_REPORT_PATH, default: '');
-		if(check: { reportPath != '' }, then: {
+		if { reportPath != '' } then {
 			local String is buf: '';
 			SpecUnitState:results:each(action: local Function(TestResult is r){
 				local String is joinedFail: '';
 				each(list: r:failures, action: local Function(String is f){
-					if(check: { joinedFail == '' }, then: {
+					if { joinedFail == '' } then {
 						joinedFail: f;
-					}, else: {
+					} else {
 						joinedFail: "{{joinedFail}}\n{{f}}";
-					});
+					}
 				});
 				local String is pFlag: if(check: { r:passed }, then: { SpecUnitProtocol:FLAG_PASS }, else: { SpecUnitProtocol:FLAG_FAIL });
 				buf: "{{buf}}{{SpecUnitProtocol:RECORD_CASE}}\t{{pFlag}}\t{{r:durationMs}}\t{{escapeReportField(s: r:name)}}\t{{escapeReportField(s: joinedFail)}}\n";
@@ -219,7 +219,7 @@ Class is SpecUnitRunner{
 			local Int is exitCode: if(check: { failed > 0 }, then: { 1 }, else: { 0 });
 			exit(status: exitCode);
 			return;
-		});
+		}
 
 		local Cleo is ui: Cleo:toolUi(title: ' SpecUnit ');
 		local CleoSection is rSec: ui:addToolSection(title: ' Results ');
@@ -227,11 +227,11 @@ Class is SpecUnitRunner{
 			local String is status: if(check: { r:passed }, then: { '[PASS]' }, else: { '[FAIL]' });
 			local CleoColor is c: if(check: { r:passed }, then: { CleoColor:ansi(code: 114) }, else: { CleoColor:ansi(code: 203) });
 			rSec:addLine(text: status . ' ' . r:name, color: c, rightText: (r:durationMs as String) . 'ms');
-			if(check: { !r:passed }, then: {
+			if { !r:passed } then {
 				each(list: r:failures, action: local Function(String is f){
 					rSec:addLine(text: '       - ' . f, color: CleoColor:ansi(code: 203), wrap: true);
 				});
-			});
+			}
 		});
 		local String is verdict: if(check: { failed == 0 }, then: { 'ALL PASSED' }, else: { 'FAILED' });
 		local CleoColor is vColor: if(check: { failed == 0 }, then: { CleoColor:ansi(code: 114) }, else: { CleoColor:ansi(code: 203) });
@@ -243,13 +243,13 @@ Class is SpecUnitRunner{
 		local String is lastGroup: '';
 		SpecUnitState:results:each(action: local Function(TestResult is r){
 			local Int is dot: r:name:indexOf(search: '.', default: -1);
-			if(check: { dot > 0 }, then: {
+			if { dot > 0 } then {
 				local String is g: r:name:substring(start: 0, end: dot);
-				if(check: { g != lastGroup }, then: {
+				if { g != lastGroup } then {
 					groups: groups + 1;
 					lastGroup: g;
-				});
-			});
+				}
+			}
 		});
 		local CleoSection is sumSec: ui:addToolSection(title: ' Summary ');
 		sumSec:addLine(text: (groups as String) . ' test groups · ' . (passed as String) . ' passed · ' . (failed as String) . ' failed · ' . (totalMs as String) . 'ms', color: vColor, rightText: verdict);

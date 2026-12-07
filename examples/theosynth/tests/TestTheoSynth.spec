@@ -136,20 +136,20 @@ Class of SpecUnitTest is TestTheoSynth{
 		Assert:isTrue(pressed);
 		local Int is firstIdx: vm:lastPlayedIdx;
 		Assert:isTrue(firstIdx >= 0);
-		if({ firstIdx < 0 }, { return; });
+		if { firstIdx < 0 } then { return; }
 		Assert:isTrue(vm:heldFlags:get(index: firstIdx) == 1);
 
 		# Tick decay many times: held mouse button must not auto-release
-		repeat(count: 25, worker: {
+		repeat 25 {
 			vm:tickDecay();
-		});
+		}
 		Assert:isTrue(vm:heldFlags:get(index: firstIdx) == 1);
 
 		# Drag onto another key in the same row
 		frame:handleMouse(event: MouseEvent(kind: MouseKind:MOVE, x: 37, y: 4, button: 0));
 		local Int is secondIdx: vm:lastPlayedIdx;
 		Assert:isTrue(secondIdx >= 0 && secondIdx != firstIdx);
-		if({ secondIdx < 0 }, { return; });
+		if { secondIdx < 0 } then { return; }
 		Assert:isTrue(vm:heldFlags:get(index: firstIdx) == 0);
 		Assert:isTrue(vm:heldFlags:get(index: secondIdx) == 1);
 

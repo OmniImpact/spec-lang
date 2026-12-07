@@ -92,21 +92,21 @@ Class of FillStyle, FillStyleBase is PerlinFill{
 		local Int is h: ((gx * 374761393 + gy * 668265263 + seed * 1442695041) ^ 1274126177) & 2147483647;
 		h: ((h ^ (h >> 13)) * 1274126177) & 2147483647;
 		local Int is g: (h ^ (h >> 16)) & 7;
-		if({ g == 0 }, { return dx + dy; });
-		if({ g == 1 }, { return dy - dx; });
-		if({ g == 2 }, { return dx - dy; });
-		if({ g == 3 }, { return 0.0 - dx - dy; });
-		if({ g == 4 }, { return dx; });
-		if({ g == 5 }, { return 0.0 - dx; });
-		if({ g == 6 }, { return dy; });
+		if { g == 0 } then { return dx + dy; }
+		if { g == 1 } then { return dy - dx; }
+		if { g == 2 } then { return dx - dy; }
+		if { g == 3 } then { return 0.0 - dx - dy; }
+		if { g == 4 } then { return dx; }
+		if { g == 5 } then { return 0.0 - dx; }
+		if { g == 6 } then { return dy; }
 		return 0.0 - dy;
 	}
 
 	local Function of Float is singlePerlinAt(Float is x, Float is y){
 		local Int is ix: toInt(value: x);
-		if({ (ix as Float) > x }, { ix: ix - 1; });
+		if { (ix as Float) > x } then { ix: ix - 1; }
 		local Int is iy: toInt(value: y);
-		if({ (iy as Float) > y }, { iy: iy - 1; });
+		if { (iy as Float) > y } then { iy: iy - 1; }
 		local Float is fx: x - (ix as Float);
 		local Float is fy: y - (iy as Float);
 		local Float is u: fx * fx * fx * (fx * (fx * 6.0 - 15.0) + 10.0);
@@ -129,29 +129,29 @@ Class of FillStyle, FillStyleBase is PerlinFill{
 		local Float is freq: 1.0;
 		local Float is totalW: 0.0;
 		local Int is oct: 0;
-		while({ oct < octaves }, {
+		while { oct < octaves } {
 			sum: sum + singlePerlinAt(x: x * freq + (oct as Float) * 19.7, y: y * freq + (oct as Float) * 37.3) * amp;
 			totalW: totalW + amp;
 			amp: amp * 0.5;
 			freq: freq * 2.03;
 			oct: oct + 1;
-		});
+		}
 		local Float is raw: if({ totalW > 0.0 }, { sum / totalW }, { 0.5 });
 		local Float is val: Color:clamp01(v: raw);
 		local Float is dist: (if({ val < 0.5 }, { 0.5 - val }, { val - 0.5 })) * 2.0;
 
 		local Float is b: Color:clamp01(v: contrast);
 		local Float is t: 0.0;
-		if({ b <= 0.001 }, {
+		if { b <= 0.001 } then {
 			t: if({ dist <= 0.02 }, { 1.0 }, { 0.0 });
-		}, { if({ b >= 0.999 }, {
+		} else { if { b >= 0.999 } then {
 			t: 1.0;
-		}, {
+		} else {
 			local Float is lo: if({ b > 0.5 }, { (b - 0.5) * 2.0 }, { 0.0 });
 			local Float is hi: if({ b > 0.5 }, { 1.0 }, { b * 2.0 });
 			local Float is span: if({ hi - lo < 0.001 }, { 0.001 }, { hi - lo });
 			t: 1.0 - Color:clamp01(v: (dist - lo) / span);
-		}); });
+		} }
 		return quantizeSmooth(t: t, smooth: smoothness);
 	}
 
@@ -168,13 +168,13 @@ Class of FillStyle, FillStyleBase is PerlinFill{
 		local Float is lyf: ly as Float;
 		local Float is rx: lxf;
 		local Float is ry: lyf;
-		if({ angleDeg != 0.0 }, {
+		if { angleDeg != 0.0 } then {
 			local Float is rad: ((0.0 - angleDeg) * pi()) / 180.0;
 			local Float is ca: cos(value: rad);
 			local Float is sa: sin(value: rad);
 			rx: lxf * ca - lyf * sa;
 			ry: lxf * sa + lyf * ca;
-		});
+		}
 		local Float is t: perlinAt(x: rx / (gw as Float), y: ry / (gh as Float));
 		return applyEffects(c: colorA:mix(other: colorB, t: t));
 	}
@@ -246,21 +246,21 @@ Class of FillStyle, FillStyleBase is PerlinFill{
 		local Int is bB: colorB:blue();
 		local Int is bA: colorB:alpha();
 		local Int is py: yStart;
-		while({ py < yEnd }, {
+		while { py < yEnd } {
 			local Float is lyf: (py - y) as Float;
 			local Int is px: cX0;
-			while({ px < cX1 }, {
+			while { px < cX1 } {
 				local Float is cov: 1.0;
-				if({ r > 0 }, {
+				if { r > 0 } then {
 					local Float is sd: roundBoxSd(px: (px as Float) + 0.5, py: (py as Float) + 0.5, cx: cx, cy: cy, halfW: halfW, halfH: halfH, r: rf);
 					cov: Math:clamp01(val: 0.5 - sd);
-				});
-				if({ cov > 0.0 }, {
+				}
+				if { cov > 0.0 } then {
 					local Float is lxf: (px - x) as Float;
 					local Float is rx: if({ angleDeg == 0.0 }, { lxf }, { lxf * ux + lyf * uy });
 					local Float is ry: if({ angleDeg == 0.0 }, { lyf }, { (0.0 - lxf) * uy + lyf * ux });
 					local Float is t: perlinAt(x: rx * invGw, y: ry * invGh);
-					if({ fastFx }, {
+					if { fastFx } then {
 						blendFastFxPixel(
 							pixelsPtr: pixelsPtr,
 							strideW: strideW,
@@ -282,7 +282,7 @@ Class of FillStyle, FillStyleBase is PerlinFill{
 							t: t,
 							cov: cov
 						);
-					}, {
+					} else {
 						local Color is c: applyEffects(c: colorA:mix(other: colorB, t: t));
 						local Int is ab: (((c:alpha() as Float) * cov) + 0.5) as Int;
 						blendDirect(
@@ -299,11 +299,11 @@ Class of FillStyle, FillStyleBase is PerlinFill{
 							srcB: c:blue(),
 							srcA: ab
 						);
-					});
-				});
+					}
+				}
 				px: px + 1;
-			});
+			}
 			py: py + 1;
-		});
+		}
 	}
 }

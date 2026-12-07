@@ -21,7 +21,7 @@ Class of LintRule is BlankLinesRule{
 	}
 
 	replace Function is checkSource(String is source, [LintIssue] is issues){
-		if({ source:length() == 0 }, { return; });
+		if { source:length() == 0 } then { return; }
 		local Int is lineNum: 0;
 		local Int is blankRun: 0;
 		local Boolean is reportedRun: false;
@@ -32,34 +32,34 @@ Class of LintRule is BlankLinesRule{
 			lineNum: lineNum + 1;
 			local Boolean is wasInStr: masker:isInsideString();
 			masker:maskLine(line: line);
-			if({ wasInStr }, {
+			if { wasInStr } then {
 				blankRun: 0;
 				reportedRun: false;
 				return;
-			});
-			if({ line:trim():length() == 0 }, {
+			}
+			if { line:trim():length() == 0 } then {
 				blankRun: blankRun + 1;
-				if({ blankRun >= 3 && !reportedRun }, {
+				if { blankRun >= 3 && !reportedRun } then {
 					reportedRun: true;
 					issues:push(item: LintIssue(
 						line: lineNum,
 						isWarning: isWarning(),
 						message: 'More than 2 consecutive blank lines.'
 					));
-				});
-			}, {
+				}
+			} else {
 				blankRun: 0;
 				reportedRun: false;
-			});
+			}
 		});
 
 		local Int is lastByte: source:byteAt(index: source:length() - 1, default: -1);
-		if({ lastByte != 10 }, {
+		if { lastByte != 10 } then {
 			issues:push(item: LintIssue(
 				line: lineNum,
 				isWarning: isWarning(),
 				message: 'File should end with a trailing newline.'
 			));
-		});
+		}
 	}
 }

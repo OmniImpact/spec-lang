@@ -30,22 +30,22 @@ Class is TextEdit{
 
 	## Compares two edits in document order (returns negative if [a] precedes [b]).
 	Function of Int is compare(TextEdit is a, TextEdit is b){
-		if({ a:startLine != b:startLine }, {
+		if { a:startLine != b:startLine } then {
 			return a:startLine - b:startLine;
-		});
-		if({ a:startCol != b:startCol }, {
+		}
+		if { a:startCol != b:startCol } then {
 			return a:startCol - b:startCol;
-		});
-		if({ a:endLine != b:endLine }, {
+		}
+		if { a:endLine != b:endLine } then {
 			return a:endLine - b:endLine;
-		});
+		}
 		return a:endCol - b:endCol;
 	}
 
 	## Returns `true` when [a] and [b] (with `compare(a, b) <= 0`) overlap.
 	Function of Boolean is overlaps(TextEdit is a, TextEdit is b){
-		if({ a:endLine > b:startLine }, { return true; });
-		if({ a:endLine == b:startLine && a:endCol > b:startCol }, { return true; });
+		if { a:endLine > b:startLine } then { return true; }
+		if { a:endLine == b:startLine && a:endCol > b:startCol } then { return true; }
 		return false;
 	}
 
@@ -55,78 +55,78 @@ Class is TextEdit{
 	## @param edits: Edits to apply (may be in any order).
 	## @return: `Result:Ok(updatedSource)` or `Result:Err(SpecError)` on overlap/bounds error.
 	Function of Result[String, String] is applyAll(String is source, [TextEdit] is edits){
-		if({ edits:length() == 0 }, {
+		if { edits:length() == 0 } then {
 			return Result:Ok(value: source);
-		});
+		}
 
 		# Copy and sort ascending by document position
 		local [TextEdit] is sorted: [];
-		times(count: edits:length(), worker: local Function(Int is i){
+		times edits:length() { (Int is i)
 			sorted:push(item: edits:get(index: i));
-		});
+		}
 		local Int is n: sorted:length();
 		local Int is i: 1;
-		while({ i < n }, {
+		while { i < n } {
 			local TextEdit is key: sorted:get(index: i);
 			local Int is j: i - 1;
-			while({ j >= 0 && compare(a: sorted:get(index: j), b: key) > 0 }, {
+			while { j >= 0 && compare(a: sorted:get(index: j), b: key) > 0 } {
 				sorted:set(index: j + 1, item: sorted:get(index: j));
 				j--;
-			});
+			}
 			sorted:set(index: j + 1, item: key);
 			i++;
-		});
+		}
 
 		# Validate non-overlapping spans
 		local Int is k: 0;
-		while({ k + 1 < n }, {
+		while { k + 1 < n } {
 			local TextEdit is cur: sorted:get(index: k);
 			local TextEdit is nxt: sorted:get(index: k + 1);
-			if({ overlaps(a: cur, b: nxt) }, {
+			if { overlaps(a: cur, b: nxt) } then {
 				return Result:Err(error: SpecError(
 					kind: 'edit-overlap',
 					description: "Overlapping text edits near line {{cur:startLine}} and line {{nxt:startLine}}."
 				));
-			});
+			}
 			k++;
-		});
+		}
 
 		# Compute 0-based character offset of the start of each 1-based line
 		local [Int] is lineStarts: [0];
 		local Int is slen: source:length();
-		times(count: slen, worker: local Function(Int is idx){
-			if({ source:charAt(index: idx, default: '') == "\n" }, {
+		times slen { (Int is idx)
+			if { source:charAt(index: idx, default: '') == "\n" } then {
 				lineStarts:push(item: idx + 1);
-			});
-		});
+			}
+		}
 		local Int is lineCount: lineStarts:length();
 
 		# Apply bottom-up so earlier character offsets remain valid
 		local String is out: source;
 		local Int is ei: n - 1;
-		while({ ei >= 0 }, {
+		while { ei >= 0 } {
 			local TextEdit is ed: sorted:get(index: ei);
-			if({ ed:startLine < 1 || ed:endLine < ed:startLine || ed:endLine > lineCount }, {
+			if { ed:startLine < 1 || ed:endLine < ed:startLine || ed:endLine > lineCount } then {
 				return Result:Err(error: SpecError(
 					kind: 'edit-bounds',
 					description: "Edit line range {{ed:startLine}}..{{ed:endLine}} out of bounds (1..{{lineCount}})."
 				));
-			});
+			}
 			local Int is sLineOff: lineStarts:get(index: ed:startLine - 1);
 			local Int is eLineOff: lineStarts:get(index: ed:endLine - 1);
 			local Int is startOff: sLineOff + ed:startCol;
 			local Int is endOff: eLineOff + ed:endCol;
-			if({ startOff < 0 || endOff < startOff || endOff > out:length() }, {
+			if { startOff < 0 || endOff < startOff || endOff > out:length() } then {
 				return Result:Err(error: SpecError(
 					kind: 'edit-bounds',
 					description: "Edit column range out of bounds at line {{ed:startLine}}."
 				));
-			});
+			}
 			local String is before: out:substring(start: 0, end: startOff);
 			local String is after: out:substring(start: endOff, end: out:length());
 			out: before . ed:newText . after;
 			ei--;
-		});
+		}
 
 		return Result:Ok(value: out);
 	}

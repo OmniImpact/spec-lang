@@ -36,14 +36,14 @@ Class of SuitView is SearchCardView{
 		);
 
 		local Array of Node is kids: Array([headerRow as Node]);
-		if({ hit:snippet != '' }, {
+		if { hit:snippet != '' } then {
 			kids:add(item: Label(
 				text: hit:snippet,
 				sizeMultiplier: 0.84,
 				muted: true,
 				wrap: true
 			) as Node);
-		});
+		}
 
 		return Panel(
 			child: Column(gapPt: 3.0, crossAlign: Align:STRETCH, children: kids),
@@ -80,13 +80,13 @@ Class of SuitView is SearchCardView{
 		);
 
 		local Array of Node is kids: Array([headerRow as Node]);
-		if({ hit:fullSnippet != '' }, {
+		if { hit:fullSnippet != '' } then {
 			kids:add(item: Label(
 				text: hit:fullSnippet,
 				sizeMultiplier: 0.94,
 				wrap: true
 			) as Node);
-		});
+		}
 
 		return Panel(
 			child: Column(gapPt: 6.0, crossAlign: Align:STRETCH, children: kids),

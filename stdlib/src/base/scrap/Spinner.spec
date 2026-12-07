@@ -42,8 +42,8 @@ Class of Node is Spinner{
 	}
 
 	local Function of Float is clamp01(Float is v){
-		if({ v < 0.0 }, { return 0.0; });
-		if({ v > 1.0 }, { return 1.0; });
+		if { v < 0.0 } then { return 0.0; }
+		if { v > 1.0 } then { return 1.0; }
 		return v;
 	}
 
@@ -59,22 +59,22 @@ Class of Node is Spinner{
 
 	## Sets indeterminate using [next].
 	Function is setIndeterminate(Boolean is next){
-		if({ indeterminate != next }, {
+		if { indeterminate != next } then {
 			indeterminate: next;
 			lastTickMs: 0;
-		});
+		}
 	}
 
 	## Advances active animations to [nowMs], returning `true` while still animating.
 	replace Function of Boolean is stepAnimations(Int is nowMs){
-		if({ !active || !indeterminate }, { return false; });
-		if({ lastTickMs > 0 }, {
+		if { !active || !indeterminate } then { return false; }
+		if { lastTickMs > 0 } then {
 			local Int is dt: nowMs - lastTickMs;
-			if({ dt > 0 && dt < 500 }, {
+			if { dt > 0 && dt < 500 } then {
 				animPhase: animPhase + (dt as Float) / 1100.0;
-				while({ animPhase >= 1.0 }, { animPhase: animPhase - 1.0; });
-			});
-		});
+				while { animPhase >= 1.0 } { animPhase: animPhase - 1.0; }
+			}
+		}
 		lastTickMs: nowMs;
 		return true;
 	}
@@ -100,8 +100,8 @@ Class of Node is Spinner{
 		local Float is k: :clamp01(v: alpha);
 		local Int is srcA: (argb >> 24) & 255;
 		local Int is a: ((((srcA as Float) * k)) + 0.5) as Int;
-		if({ a <= 0 }, { return 0; });
-		if({ a > 255 }, { a: 255; });
+		if { a <= 0 } then { return 0; }
+		if { a > 255 } then { a: 255; }
 		return (a << 24) | (argb & 16777215);
 	}
 
@@ -109,22 +109,22 @@ Class of Node is Spinner{
 	replace Function of Size is onMeasure(Constraints is c){
 		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
 		local Int is sz: :px(pt: sizePt * uiSf);
-		if({ sz < 16 }, { sz: 16; });
+		if { sz < 16 } then { sz: 16; }
 		local Int is w: sz;
-		if({ label != '' }, {
+		if { label != '' } then {
 			local Int is ph: :px(pt: activeTheme:sizes:baseTextPt * uiSf);
 			local Int is gap: :px(pt: activeTheme:sizes:compactControlPaddingPt * uiSf);
 			w: w + gap + DrawContext:measureWidth(text: label, pixelHeight: ph);
-		});
+		}
 		return Size(width: c:clampW(w: w), height: c:clampH(h: sz));
 	}
 
 	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
-		if({ !active }, { return; });
+		if { !active } then { return; }
 		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
 		local Int is sz: :px(pt: sizePt * uiSf);
-		if({ sz < 16 }, { sz: 16; });
+		if { sz < 16 } then { sz: 16; }
 
 		local Float is cx: (:bounds:x as Float) + (sz as Float) * 0.5;
 		local Float is cy: (:bounds:y as Float) + (:bounds:height as Float) * 0.5;
@@ -155,23 +155,23 @@ Class of Node is Spinner{
 		local Int is xStart: cxInt - rCeil;
 		local Int is xEnd: cxInt + rCeil;
 
-		while({ py <= yEnd }, {
+		while { py <= yEnd } {
 			local Float is dy: ((py as Float) + 0.5) - cy;
 			local Int is px: xStart;
-			while({ px <= xEnd }, {
+			while { px <= xEnd } {
 				local Float is dx: ((px as Float) + 0.5) - cx;
 				local Float is dist: Math:sqrt(value: dx * dx + dy * dy);
 				local Float is outerCov: :clamp01(v: (outerR + 0.5) - dist);
 				local Float is innerCov: :clamp01(v: dist - (innerR - 0.5));
 				local Float is ringCov: outerCov * innerCov;
 
-				if({ ringCov > 0.01 }, {
+				if { ringCov > 0.01 } then {
 					local Float is ang: Math:atan2(y: dx, x: 0.0 - dy);
-					if({ ang < 0.0 }, { ang: ang + twoPi; });
+					if { ang < 0.0 } then { ang: ang + twoPi; }
 
 					local Float is rel: ang - startAng;
-					while({ rel < 0.0 }, { rel: rel + twoPi; });
-					while({ rel >= twoPi }, { rel: rel - twoPi; });
+					while { rel < 0.0 } { rel: rel + twoPi; }
+					while { rel >= twoPi } { rel: rel - twoPi; }
 
 					local Float is arcCov: computeArcCov(rel: rel, sweepAng: sweepAng, twoPi: twoPi, aaAng: aaAng);
 					local Int is interiorCol: :blendArgb(c0: trackCol, c1: fillCol, t: arcCov);
@@ -180,20 +180,20 @@ Class of Node is Spinner{
 					local Float is bCov: if({ bOuter > bInner }, { bOuter }, { bInner });
 					local Int is pxCol: :blendArgb(c0: interiorCol, c1: borderCol, t: bCov);
 					local Int is outArgb: :scaleAlpha(argb: pxCol, alpha: ringCov);
-					if({ outArgb != 0 }, {
+					if { outArgb != 0 } then {
 						ctx:fillRect(x: px, y: py, w: 1, h: 1, color: outArgb);
-					});
-				});
+					}
+				}
 				px: px + 1;
-			});
+			}
 			py: py + 1;
-		});
+		}
 
-		if({ showLabel && !indeterminate }, {
+		if { showLabel && !indeterminate } then {
 			local Int is pct: ((:progress * 100.0) + 0.5) as Int;
 			local String is pctTxt: "{{pct}}%";
 			local Int is ph: :px(pt: (activeTheme:sizes:baseTextPt * 0.78) * uiSf);
-			if({ ph < 8 }, { ph: 8; });
+			if { ph < 8 } then { ph: 8; }
 			local Int is tw: DrawContext:measureWidth(text: pctTxt, pixelHeight: ph, bold: true);
 			local Int is th: DrawContext:measureHeight(pixelHeight: ph);
 			ctx:drawText(
@@ -204,9 +204,9 @@ Class of Node is Spinner{
 				pixelHeight: ph,
 				bold: true
 			);
-		});
+		}
 
-		if({ label != '' }, {
+		if { label != '' } then {
 			local Int is ph: :px(pt: activeTheme:sizes:baseTextPt * uiSf);
 			local Int is th: DrawContext:measureHeight(pixelHeight: ph);
 			local Int is gap: :px(pt: activeTheme:sizes:compactControlPaddingPt * uiSf);
@@ -217,12 +217,12 @@ Class of Node is Spinner{
 				color: activeTheme:foreground:edge:color:toArgb(),
 				pixelHeight: ph
 			);
-		});
+		}
 	}
 
 	local Function of Float is computeArcCov(Float is rel, Float is sweepAng, Float is twoPi, Float is aaAng){
-		if({ sweepAng >= twoPi - 0.001 }, { return 1.0; });
-		if({ sweepAng <= 0.001 || rel > sweepAng + aaAng }, { return 0.0; });
+		if { sweepAng >= twoPi - 0.001 } then { return 1.0; }
+		if { sweepAng <= 0.001 || rel > sweepAng + aaAng } then { return 0.0; }
 		local Float is covStart: :clamp01(v: rel / aaAng + 0.5);
 		local Float is covEnd: :clamp01(v: (sweepAng - rel) / aaAng + 0.5);
 		return if({ covStart < covEnd }, { covStart }, { covEnd });

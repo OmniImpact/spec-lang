@@ -36,9 +36,9 @@ Class is FileManagerViewModel{
 		fileName:emit(value: initialName);
 		:onConfirm: onConfirm;
 		:onCancel: onCancel;
-		if({ isSaveAs() }, {
+		if { isSaveAs() } then {
 			focus:emit(value: FileManagerFocus:INPUT);
-		});
+		}
 		navigateTo(nextDir: initialDir);
 	}
 
@@ -60,22 +60,22 @@ Class is FileManagerViewModel{
 	}
 
 	Function is activateEntry(String is entry){
-		if({ entry == '..' }, {
+		if { entry == '..' } then {
 			navigateTo(nextDir: paths:parentDir(dir: curDir));
 			return;
-		});
-		if({ entry:endsWith(suffix: '/') }, {
+		}
+		if { entry:endsWith(suffix: '/') } then {
 			navigateTo(nextDir: paths:childDir(dir: curDir, entry: entry));
 			return;
-		});
+		}
 		fileName:emit(value: entry);
 		confirm(typedName: entry);
 	}
 
 	Function is selectEntry(String is entry){
-		if({ !paths:isDirectoryEntry(entry: entry) }, {
+		if { !paths:isDirectoryEntry(entry: entry) } then {
 			fileName:emit(value: entry);
-		});
+		}
 	}
 
 	Function is onNameChanged(String is typedName){
@@ -88,7 +88,7 @@ Class is FileManagerViewModel{
 
 	Function is confirm(String is typedName){
 		local String is full: paths:resolveTargetPath(dir: curDir, typedName: typedName);
-		if({ full == '' }, { return; });
+		if { full == '' } then { return; }
 		onConfirm(full);
 	}
 
@@ -97,21 +97,21 @@ Class is FileManagerViewModel{
 	}
 
 	Function is setFocus(FileManagerFocus is target){
-		if({ focus:current() != target }, {
+		if { focus:current() != target } then {
 			focus:emit(value: target);
-		});
+		}
 	}
 
 	Function is setHover(FileManagerFocus is target, Boolean is isHovered){
-		if({ isHovered }, {
-			if({ hover:current() != target }, {
+		if { isHovered } then {
+			if { hover:current() != target } then {
 				hover:emit(value: target);
-			});
+			}
 			return;
-		});
-		if({ hover:current() == target }, {
+		}
+		if { hover:current() == target } then {
 			hover:emit(value: FileManagerFocus:NONE);
-		});
+		}
 	}
 
 	Function is handleEscKey(){
@@ -120,31 +120,31 @@ Class is FileManagerViewModel{
 
 	Function is handleMenuKey(){
 		local FileManagerFocus is cur: focus:current();
-		if({ cur == FileManagerFocus:OK || cur == FileManagerFocus:CANCEL }, {
-			if({ isSaveAs() }, {
+		if { cur == FileManagerFocus:OK || cur == FileManagerFocus:CANCEL } then {
+			if { isSaveAs() } then {
 				focus:emit(value: FileManagerFocus:INPUT);
-			}, {
+			} else {
 				focus:emit(value: FileManagerFocus:LIST);
-			});
+			}
 			return;
-		});
+		}
 		focus:emit(value: FileManagerFocus:OK);
 	}
 
 	Function is handleFocusToggleKey(){
-		if({ focus:current() == FileManagerFocus:LIST }, {
+		if { focus:current() == FileManagerFocus:LIST } then {
 			focus:emit(value: FileManagerFocus:INPUT);
-		}, {
+		} else {
 			focus:emit(value: FileManagerFocus:LIST);
-		});
+		}
 	}
 
 	Function of Boolean is handleUpFromActions(){
 		local FileManagerFocus is cur: focus:current();
-		if({ cur == FileManagerFocus:OK || cur == FileManagerFocus:CANCEL }, {
+		if { cur == FileManagerFocus:OK || cur == FileManagerFocus:CANCEL } then {
 			focus:emit(value: FileManagerFocus:INPUT);
 			return true;
-		});
+		}
 		return false;
 	}
 }

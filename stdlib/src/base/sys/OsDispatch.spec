@@ -44,11 +44,11 @@ Class is OsDispatch{
 	Function of String is getOsBlock(Boolean is separatePosix: false){
 		local String is win: windows();
 		local String is lin: linux();
-		if({ !separatePosix }, {
-			if({ lin == '' }, { return "#if defined(_WIN32)\n{{win}}\n#endif"; });
-			if({ win == '' }, { return "#if !defined(_WIN32)\n{{lin}}\n#endif"; });
+		if { !separatePosix } then {
+			if { lin == '' } then { return "#if defined(_WIN32)\n{{win}}\n#endif"; }
+			if { win == '' } then { return "#if !defined(_WIN32)\n{{lin}}\n#endif"; }
 			return "#if defined(_WIN32)\n{{win}}\n#else\n{{lin}}\n#endif";
-		});
+		}
 		local String is mac: macos();
 		return "#if defined(_WIN32)\n{{win}}\n#elif defined(__APPLE__) && defined(__MACH__)\n{{mac}}\n#elif defined(__linux__)\n{{lin}}\n#endif";
 	}

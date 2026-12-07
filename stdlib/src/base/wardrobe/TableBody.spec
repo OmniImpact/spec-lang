@@ -62,9 +62,9 @@ Class of Node is TableBody{
 	}
 
 	local Function of Boolean is hasWidgetAt(Int is row, Int is col){
-		if({ row < 0 || row >= hasCellWidget:length() }, { return false; });
+		if { row < 0 || row >= hasCellWidget:length() } then { return false; }
 		local Array of Boolean is hb: hasCellWidget:get(index: row);
-		if({ col < 0 || col >= hb:length() }, { return false; });
+		if { col < 0 || col >= hb:length() } then { return false; }
 		return hb:get(index: col);
 	}
 
@@ -73,112 +73,112 @@ Class of Node is TableBody{
 	}
 
 	local Function of String is ellipsizeLine(String is s, Int is maxPx, Int is fpx){
-		if({ s == '' || maxPx <= 0 }, { return ''; });
-		if({ DrawContext:measureWidth(text: s, pixelHeight: fpx) <= maxPx }, { return s; });
+		if { s == '' || maxPx <= 0 } then { return ''; }
+		if { DrawContext:measureWidth(text: s, pixelHeight: fpx) <= maxPx } then { return s; }
 		local Int is ellW: DrawContext:measureWidth(text: '...', pixelHeight: fpx);
-		if({ maxPx < ellW }, { return ''; });
+		if { maxPx < ellW } then { return ''; }
 		local Int is target: maxPx - ellW;
 		local Int is lo: 0;
 		local Int is hi: s:length();
 		local Int is best: 0;
-		while({ lo <= hi }, {
+		while { lo <= hi } {
 			local Int is mid: lo + (hi - lo) / 2;
 			local Int is w: DrawContext:measureWidth(text: s:substring(start: 0, end: mid), pixelHeight: fpx);
-			if({ w <= target }, {
+			if { w <= target } then {
 				best: mid;
 				lo: mid + 1;
-			}, {
+			} else {
 				hi: mid - 1;
-			});
-		});
+			}
+		}
 		return s:substring(start: 0, end: best) . '...';
 	}
 
 	local Function of String is flattenNewlines(String is s){
-		if({ s:indexOf(search: "\n") < 0 }, { return s; });
+		if { s:indexOf(search: "\n") < 0 } then { return s; }
 		return s:split(delimiter: "\n"):join(separator: ' ');
 	}
 
 	local Function of Array of String is wrapAndEllipsizeLines(String is text, Int is maxPx, Int is fpx, Int is maxLines){
 		local Array of String is out: Array();
-		if({ text == '' || maxPx <= 0 }, {
+		if { text == '' || maxPx <= 0 } then {
 			out:add(item: '');
 			return out;
-		});
-		if({ maxLines <= 1 }, {
+		}
+		if { maxLines <= 1 } then {
 			local String is flat: flattenNewlines(s: text);
 			out:add(item: ellipsizeLine(s: flat, maxPx: maxPx, fpx: fpx));
 			return out;
-		});
+		}
 		local String is rem: text;
 		local Int is lineIdx: 0;
-		while({ lineIdx < maxLines && rem:length() > 0 }, {
+		while { lineIdx < maxLines && rem:length() > 0 } {
 			local Int is nlPos: rem:indexOf(search: "\n");
 			local Boolean is isLast: lineIdx == maxLines - 1;
-			if({ isLast }, {
+			if { isLast } then {
 				local String is tail: flattenNewlines(s: rem);
 				out:add(item: ellipsizeLine(s: tail, maxPx: maxPx, fpx: fpx));
 				return out;
-			});
+			}
 			local String is seg: if({ nlPos >= 0 }, { rem:substring(start: 0, end: nlPos) }, { rem });
-			if({ DrawContext:measureWidth(text: seg, pixelHeight: fpx) <= maxPx }, {
+			if { DrawContext:measureWidth(text: seg, pixelHeight: fpx) <= maxPx } then {
 				out:add(item: seg);
-				if({ nlPos >= 0 }, {
+				if { nlPos >= 0 } then {
 					rem: rem:substring(start: nlPos + 1, end: rem:length());
-				}, {
+				} else {
 					rem: '';
-				});
-			}, {
+				}
+			} else {
 				local Int is lo: 1;
 				local Int is hi: seg:length();
 				local Int is best: 1;
-				while({ lo <= hi }, {
+				while { lo <= hi } {
 					local Int is mid: lo + (hi - lo) / 2;
 					local Int is w: DrawContext:measureWidth(text: seg:substring(start: 0, end: mid), pixelHeight: fpx);
-					if({ w <= maxPx }, {
+					if { w <= maxPx } then {
 						best: mid;
 						lo: mid + 1;
-					}, {
+					} else {
 						hi: mid - 1;
-					});
-				});
+					}
+				}
 				local Int is splitAt: best;
 				local Int is nextStart: best;
-				if({ best < seg:length() }, {
+				if { best < seg:length() } then {
 					local Int is sp: best - 1;
-					while({ sp > 0 && seg:substring(start: sp, end: sp + 1) != ' ' }, {
+					while { sp > 0 && seg:substring(start: sp, end: sp + 1) != ' ' } {
 						sp: sp - 1;
-					});
-					if({ sp > 0 }, {
+					}
+					if { sp > 0 } then {
 						splitAt: sp;
 						nextStart: sp + 1;
-					});
-				});
+					}
+				}
 				out:add(item: seg:substring(start: 0, end: splitAt));
 				rem: rem:substring(start: nextStart, end: rem:length());
-			});
+			}
 			lineIdx: lineIdx + 1;
-		});
-		if({ out:length() == 0 }, { out:add(item: ''); });
+		}
+		if { out:length() == 0 } then { out:add(item: ''); }
 		return out;
 	}
 
 	## Executes sync widget styles.
 	Function is syncWidgetStyles(){
 		local Int is r: 0;
-		while({ r < cellWidgets:length() }, {
+		while { r < cellWidgets:length() } {
 			local Array of Node is rowW: cellWidgets:get(index: r);
 			local Int is c: 0;
-			while({ c < rowW:length() }, {
-				if({ hasWidgetAt(row: r, col: c) }, {
+			while { c < rowW:length() } {
+				if { hasWidgetAt(row: r, col: c) } then {
 					local Node is w: rowW:get(index: c);
 					w:applyTheme(theme: activeTheme);
 					w:setScale(scale: activeScale);
-				});
+				}
 				c: c + 1;
-			});
+			}
 			r: r + 1;
-		});
+		}
 	}
 
 	## Applies [theme] styling tokens to this node and its subtree.
@@ -198,44 +198,44 @@ Class of Node is TableBody{
 	replace Function of Boolean is stepAnimations(Int is nowMs){
 		local Boolean is changed: false;
 		local Int is r: 0;
-		while({ r < cellWidgets:length() }, {
+		while { r < cellWidgets:length() } {
 			local Array of Node is rowW: cellWidgets:get(index: r);
 			local Int is c: 0;
-			while({ c < rowW:length() }, {
-				if({ hasWidgetAt(row: r, col: c) }, {
-					if({ rowW:get(index: c):stepAnimations(nowMs: nowMs) }, { changed: true; });
-				});
+			while { c < rowW:length() } {
+				if { hasWidgetAt(row: r, col: c) } then {
+					if { rowW:get(index: c):stepAnimations(nowMs: nowMs) } then { changed: true; }
+				}
 				c: c + 1;
-			});
+			}
 			r: r + 1;
-		});
+		}
 		return changed;
 	}
 
 	local Function of Int is rowHeightAt(Int is r){
-		if({ r >= 0 && r < rowHeightsPx:length() }, { return rowHeightsPx:get(index: r); });
+		if { r >= 0 && r < rowHeightsPx:length() } then { return rowHeightsPx:get(index: r); }
 		return rowHeight;
 	}
 
 	local Function of Int is rowYAt(Int is r){
-		if({ r >= 0 && r < rowYsPx:length() }, { return rowYsPx:get(index: r); });
+		if { r >= 0 && r < rowYsPx:length() } then { return rowYsPx:get(index: r); }
 		return r * rowHeight;
 	}
 
 	local Function of Int is rowAtLocalY(Int is relY){
-		if({ relY < 0 || rows:length() == 0 }, { return -1; });
+		if { relY < 0 || rows:length() == 0 } then { return -1; }
 		local Int is n: rows:length();
-		if({ rowYsPx:length() != n }, {
+		if { rowYsPx:length() != n } then {
 			local Int is idx: relY / rowHeight;
 			return if({ idx >= 0 && idx < n }, { idx }, { -1 });
-		});
+		}
 		local Int is r: 0;
-		while({ r < n }, {
+		while { r < n } {
 			local Int is ry: rowYsPx:get(index: r);
 			local Int is rh: rowHeightAt(r: r);
-			if({ relY >= ry && relY < ry + rh }, { return r; });
+			if { relY >= ry && relY < ry + rh } then { return r; }
 			r: r + 1;
-		});
+		}
 		return -1;
 	}
 
@@ -248,67 +248,67 @@ Class of Node is TableBody{
 		local Int is totalW: 0;
 		local Boolean is sameCols: cachedColWidthsPx:length() == colWidthsPx:length();
 		local Int is ci: 0;
-		while({ ci < colWidthsPx:length() }, {
+		while { ci < colWidthsPx:length() } {
 			local Int is cwItem: colWidthsPx:get(index: ci);
 			totalW: totalW + cwItem;
-			if({ sameCols && cachedColWidthsPx:get(index: ci) != cwItem }, {
+			if { sameCols && cachedColWidthsPx:get(index: ci) != cwItem } then {
 				sameCols: false;
-			});
+			}
 			ci: ci + 1;
-		});
+		}
 
 		if({ measureCacheValid && sameCols && cachedRowCount == rows:length() && cachedFpx == fpx && cachedRowHeight == rowHeight &&
 			cachedMaxCellLines == maxCellLines && cachedTrailingPadPx == trailingPadPx && cachedWidgetRowCount == hasCellWidget:length() }, {
 			return Size(width: c:clampW(w: cachedTotalW), height: c:clampH(h: cachedTotalH));
 		});
-		if({ colWidthsPx:length() > 0 && trailingPadPx > 0 }, {
+		if { colWidthsPx:length() > 0 && trailingPadPx > 0 } then {
 			totalW: totalW + trailingPadPx;
-		});
+		}
 
 		local Array of Int is rHeights: Array();
 		local Array of Int is rYs: Array();
 		local Int is curY: 0;
-		if({ maxCellLines <= 1 && hasCellWidget:length() == 0 }, {
+		if { maxCellLines <= 1 && hasCellWidget:length() == 0 } then {
 			local Int is r: 0;
-			while({ r < rows:length() }, {
+			while { r < rows:length() } {
 				rHeights:add(item: rowHeight);
 				rYs:add(item: curY);
 				curY: curY + rowHeight;
 				r: r + 1;
-			});
-		}, {
+			}
+		} else {
 			local Int is r: 0;
-			while({ r < rows:length() }, {
+			while { r < rows:length() } {
 				local Array of String is row: rows:get(index: r);
 				local Int is rh: rowHeight;
 				local Int is colIdx: 0;
-				while({ colIdx < columns:length() && colIdx < colWidthsPx:length() }, {
+				while { colIdx < columns:length() && colIdx < colWidthsPx:length() } {
 					local Int is cw: colWidthsPx:get(index: colIdx);
-					if({ hasWidgetAt(row: r, col: colIdx) }, {
+					if { hasWidgetAt(row: r, col: colIdx) } then {
 						local Node is w: widgetAt(row: r, col: colIdx);
 						local Int is maxW: cw - padX * 2;
-						if({ maxW < 4 }, { maxW: 4; });
+						if { maxW < 4 } then { maxW: 4; }
 						local Size is ws: w:measure(c: Constraints(minW: 0, maxW: maxW, minH: 0, maxH: rowHeight * 4));
-						if({ ws:height + 4 > rh }, { rh: ws:height + 4; });
-					}, {
-						if({ maxCellLines > 1 && colIdx < row:length() }, {
+						if { ws:height + 4 > rh } then { rh: ws:height + 4; }
+					} else {
+						if { maxCellLines > 1 && colIdx < row:length() } then {
 							local Array of String is lines: wrapAndEllipsizeLines(text: row:get(index: colIdx), maxPx: cw - padX * 2, fpx: fpx, maxLines: maxCellLines);
 							local Int is neededH: lines:length() * lineH + 8;
-							if({ neededH > rh }, { rh: neededH; });
-						});
-					});
+							if { neededH > rh } then { rh: neededH; }
+						}
+					}
 					colIdx: colIdx + 1;
-				});
+				}
 				rHeights:add(item: rh);
 				rYs:add(item: curY);
 				curY: curY + rh;
 				r: r + 1;
-			});
-		});
+			}
+		}
 		rowHeightsPx: rHeights;
 		rowYsPx: rYs;
 		local Int is totalH: curY;
-		if({ totalH == 0 && emptyText != '' }, { totalH: rowHeight * 2; });
+		if { totalH == 0 && emptyText != '' } then { totalH: rowHeight * 2; }
 		measureCacheValid: true;
 		cachedRowCount: rows:length();
 		cachedFpx: fpx;
@@ -318,10 +318,10 @@ Class of Node is TableBody{
 		cachedWidgetRowCount: hasCellWidget:length();
 		local Array of Int is savedCols: Array();
 		local Int is sci: 0;
-		while({ sci < colWidthsPx:length() }, {
+		while { sci < colWidthsPx:length() } {
 			savedCols:add(item: colWidthsPx:get(index: sci));
 			sci: sci + 1;
-		});
+		}
 		cachedColWidthsPx: savedCols;
 		cachedTotalW: totalW;
 		cachedTotalH: totalH;
@@ -333,32 +333,32 @@ Class of Node is TableBody{
 		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
 		local Int is padX: px(pt: activeTheme:sizes:controlPaddingPt * uiSf) + 2;
 		local Int is r: 0;
-		while({ r < rows:length() }, {
+		while { r < rows:length() } {
 			local Int is ry: bounds:y + rowYAt(r: r);
 			local Int is rh: rowHeightAt(r: r);
 			local Int is cx: bounds:x;
 			local Int is c: 0;
-			while({ c < columns:length() && c < colWidthsPx:length() }, {
+			while { c < columns:length() && c < colWidthsPx:length() } {
 				local Int is cw: colWidthsPx:get(index: c);
-				if({ hasWidgetAt(row: r, col: c) }, {
+				if { hasWidgetAt(row: r, col: c) } then {
 					local Node is w: widgetAt(row: r, col: c);
 					local Int is maxW: cw - padX * 2;
-					if({ maxW < 4 }, { maxW: 4; });
+					if { maxW < 4 } then { maxW: 4; }
 					local Size is ws: w:measure(c: Constraints(minW: 0, maxW: maxW, minH: 0, maxH: rh - 2));
 					local Int is ww: if({ ws:width < maxW }, { ws:width }, { maxW });
 					local Int is wh: if({ ws:height < rh - 2 }, { ws:height }, { rh - 2 });
 					w:arrange(bounds: Rect(x: cx + padX, y: ry + (rh - wh) / 2, width: ww, height: wh));
-				});
+				}
 				cx: cx + cw;
 				c: c + 1;
-			});
+			}
 			r: r + 1;
-		});
+		}
 	}
 
 	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
-		if({ bounds:width <= 0 || bounds:height <= 0 }, { return; });
+		if { bounds:width <= 0 || bounds:height <= 0 } then { return; }
 		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
 		local Float is sf: activeScale:factor * uiSf;
 		local Int is fpx: px(pt: activeTheme:sizes:baseTextPt * uiSf);
@@ -372,30 +372,30 @@ Class of Node is TableBody{
 		local Int is accTextCol: if({ accCol:luminance() > 0.55 }, { Color(r: 20, g: 22, b: 26):toArgb() }, { Color(r: 255, g: 255, b: 255):toArgb() });
 		local Int is divCol: activeTheme:foreground:background:fill:baseColorA():withAlphaByte(a: 30):toArgb();
 
-		if({ rows:length() == 0 && emptyText != '' }, {
+		if { rows:length() == 0 && emptyText != '' } then {
 			local Int is ew: DrawContext:measureWidth(text: emptyText, pixelHeight: fpx);
 			ctx:drawText(x: bounds:x + (bounds:width - ew) / 2, y: bounds:y + (bounds:height - th) / 2, text: emptyText, color: muted, pixelHeight: fpx);
 			return;
-		});
+		}
 
 		local Int is minY: if({ ctx:hasClip }, { ctx:clipY }, { bounds:y });
 		local Int is maxY: if({ ctx:hasClip }, { ctx:clipY + ctx:clipH }, { bounds:y + bounds:height });
 		local Int is r: 0;
-		while({ r < rows:length() }, {
+		while { r < rows:length() } {
 			local Int is ry: bounds:y + rowYAt(r: r);
 			local Int is rh: rowHeightAt(r: r);
-			if({ ry > maxY }, {
+			if { ry > maxY } then {
 				r: rows:length();
-			}, {
-				if({ ry + rh >= minY }, {
+			} else {
+				if { ry + rh >= minY } then {
 					paintTableRow(
 						ctx: ctx, r: r, ry: ry, rh: rh, padX: padX, fpx: fpx, lineH: lineH,
 						fg: fg, muted: muted, accArgb: accArgb, accTextCol: accTextCol, divCol: divCol, sf: sf
 					);
-				});
+				}
 				r: r + 1;
-			});
-		});
+			}
+		}
 	}
 
 	local Function is paintTableRow(
@@ -410,10 +410,10 @@ Class of Node is TableBody{
 		local Color is fgColorObj: activeTheme:foreground:background:fill:baseColorA();
 		local Boolean is isDarkBg: fgColorObj:luminance() > 0.5;
 		local Boolean is isMutedRow: if({ r < rowMuted:length() }, { rowMuted:get(index: r, default: false) }, { false });
-		if({ isSel }, {
+		if { isSel } then {
 			ctx:fillRect(x: bounds:x, y: ry, w: bounds:width, h: rh, color: accArgb);
-		}, {
-			if({ tintKind != 0 }, {
+		} else {
+			if { tintKind != 0 } then {
 				local Color is tc: if({ tintKind == 2 }, {
 					activeTheme:tints:neutral:baseColorA()
 				}, { if({ tintKind > 0 }, {
@@ -422,16 +422,16 @@ Class of Node is TableBody{
 					activeTheme:tints:negative:baseColorA()
 				}) });
 				ctx:fillRect(x: bounds:x, y: ry, w: bounds:width, h: rh, color: tc:withAlphaByte(a: 80):toArgb());
-			});
-			if({ isHov }, {
+			}
+			if { isHov } then {
 				activeTheme:highlight:render(ctx: ctx, x: bounds:x, y: ry, w: bounds:width, h: rh, scaleFactor: sf);
-			});
-		});
+			}
+		}
 
 		local Array of String is row: rows:get(index: r);
 		local Int is cx: bounds:x;
 		local Int is c: 0;
-		while({ c < columns:length() && c < colWidthsPx:length() }, {
+		while { c < columns:length() && c < colWidthsPx:length() } {
 			local Int is cw: colWidthsPx:get(index: c);
 			paintCell(
 				ctx: ctx, r: r, c: c, row: row, cx: cx, ry: ry, cw: cw, rh: rh, padX: padX, fpx: fpx, lineH: lineH,
@@ -440,13 +440,13 @@ Class of Node is TableBody{
 			);
 			cx: cx + cw;
 			c: c + 1;
-		});
+		}
 
 		ctx:fillRect(x: bounds:x, y: ry + rh - 1, w: bounds:width, h: 1, color: divCol);
 	}
 
 	local Function of Int is tintedCellColor(Int is cTint, Int is fg, Boolean is isDarkBg){
-		if({ cTint == 0 }, { return fg; });
+		if { cTint == 0 } then { return fg; }
 		local Color is baseTc: if({ cTint == 3 }, {
 			activeTheme:tints:alert:baseColorA()
 		}, { if({ cTint == 2 }, {
@@ -485,11 +485,11 @@ Class of Node is TableBody{
 		Int is rowTextTintKind,
 		Array of Int is rowCellTints
 	){
-		if({ hasWidgetAt(row: r, col: c) }, {
+		if { hasWidgetAt(row: r, col: c) } then {
 			widgetAt(row: r, col: c):paint(ctx: ctx);
 			return;
-		});
-		if({ c >= row:length() || cw <= padX * 2 }, { return; });
+		}
+		if { c >= row:length() || cw <= padX * 2 } then { return; }
 		local Int is cTint: if({ c < rowCellTints:length() }, { rowCellTints:get(index: c, default: 0) }, { rowTextTintKind });
 		local Int is cellFgCol: tintedCellColor(cTint: cTint, fg: fg, isDarkBg: isDarkBg);
 		local Int is tCol: if({ isSel }, { accTextCol }, { if({ isMutedRow }, { muted }, { cellFgCol }) });
@@ -497,99 +497,99 @@ Class of Node is TableBody{
 		local Int is startY: ry + (rh - lines:length() * lineH) / 2;
 		ctx:setClip(x: cx + padX, y: ry, w: cw - padX * 2, h: rh);
 		local Int is li: 0;
-		while({ li < lines:length() }, {
+		while { li < lines:length() } {
 			ctx:drawText(x: cx + padX, y: startY + li * lineH, text: lines:get(index: li), color: tCol, pixelHeight: fpx);
 			li: li + 1;
-		});
+		}
 		ctx:clearClip();
 	}
 
 	## Executes paint overlay with [ctx].
 	replace Function is paintOverlay(DrawContext is ctx){
-		if({ !visible }, { return; });
+		if { !visible } then { return; }
 		local Int is r: 0;
-		while({ r < cellWidgets:length() }, {
+		while { r < cellWidgets:length() } {
 			local Array of Node is rowW: cellWidgets:get(index: r);
 			local Int is c: 0;
-			while({ c < rowW:length() }, {
-				if({ hasWidgetAt(row: r, col: c) }, {
+			while { c < rowW:length() } {
+				if { hasWidgetAt(row: r, col: c) } then {
 					rowW:get(index: c):paintOverlay(ctx: ctx);
-				});
+				}
 				c: c + 1;
-			});
+			}
 			r: r + 1;
-		});
+		}
 	}
 
 	## Processes overlay input [ev] and returns `true` if handled.
 	replace Function of Boolean is onOverlayEvent(InputEvent is ev){
-		if({ !visible }, { return false; });
+		if { !visible } then { return false; }
 		local Int is r: 0;
-		while({ r < cellWidgets:length() }, {
+		while { r < cellWidgets:length() } {
 			local Array of Node is rowW: cellWidgets:get(index: r);
 			local Int is c: 0;
-			while({ c < rowW:length() }, {
-				if({ hasWidgetAt(row: r, col: c) }, {
-					if({ rowW:get(index: c):onOverlayEvent(ev: ev) }, { return true; });
-				});
+			while { c < rowW:length() } {
+				if { hasWidgetAt(row: r, col: c) } then {
+					if { rowW:get(index: c):onOverlayEvent(ev: ev) } then { return true; }
+				}
 				c: c + 1;
-			});
+			}
 			r: r + 1;
-		});
+		}
 		return false;
 	}
 
 	## Handles the handle event callback with [ev].
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
-		if({ pe:kind == 1 }, {
+		if { pe:kind == 1 } then {
 			local Int is r: 0;
-			while({ r < cellWidgets:length() }, {
+			while { r < cellWidgets:length() } {
 				local Array of Node is rowW: cellWidgets:get(index: r);
 				local Int is c: 0;
-				while({ c < rowW:length() }, {
-					if({ hasWidgetAt(row: r, col: c) }, {
+				while { c < rowW:length() } {
+					if { hasWidgetAt(row: r, col: c) } then {
 						rowW:get(index: c):onEvent(ev: ev);
-					});
+					}
 					c: c + 1;
-				});
+				}
 				r: r + 1;
-			});
+			}
 			local Int is nextHov: if({ bounds:contains(px: pe:x, py: pe:y) }, { rowAtLocalY(relY: pe:y - bounds:y) }, { -1 });
 			local Boolean is ch: nextHov != hoverRow;
 			hoverRow: nextHov;
 			return ch;
-		});
+		}
 
-		if({ pe:kind == 2 && pe:isRightButton() && !pe:pressed && bounds:contains(px: pe:x, py: pe:y) }, {
+		if { pe:kind == 2 && pe:isRightButton() && !pe:pressed && bounds:contains(px: pe:x, py: pe:y) } then {
 			local Int is rIdx: rowAtLocalY(relY: pe:y - bounds:y);
-			if({ rIdx >= 0 }, {
+			if { rIdx >= 0 } then {
 				selectedIndex: rIdx;
 				local Function is rcb: onRowRightClick;
 				rcb(rIdx, pe:x, pe:y);
 				return true;
-			});
-		});
+			}
+		}
 
-		if({ pe:kind == 2 && pe:isLeftButton() && bounds:contains(px: pe:x, py: pe:y) }, {
+		if { pe:kind == 2 && pe:isLeftButton() && bounds:contains(px: pe:x, py: pe:y) } then {
 			local Int is r: 0;
-			while({ r < cellWidgets:length() }, {
+			while { r < cellWidgets:length() } {
 				local Array of Node is rowW: cellWidgets:get(index: r);
 				local Int is c: 0;
-				while({ c < rowW:length() }, {
-					if({ hasWidgetAt(row: r, col: c) }, {
+				while { c < rowW:length() } {
+					if { hasWidgetAt(row: r, col: c) } then {
 						local Node is w: rowW:get(index: c);
-						if({ w:bounds:contains(px: pe:x, py: pe:y) && w:onEvent(ev: ev) }, {
+						if { w:bounds:contains(px: pe:x, py: pe:y) && w:onEvent(ev: ev) } then {
 							return true;
-						});
-					});
+						}
+					}
 					c: c + 1;
-				});
+				}
 				r: r + 1;
-			});
-			if({ !pe:pressed }, {
+			}
+			if { !pe:pressed } then {
 				local Int is idx: rowAtLocalY(relY: pe:y - bounds:y);
-				if({ idx >= 0 }, {
+				if { idx >= 0 } then {
 					local Int is nowMs: Time:monotonicMs();
 					local Boolean is isDouble: (idx == lastClickRow) && (nowMs - lastClickMs <= 350);
 					lastClickRow: idx;
@@ -598,9 +598,9 @@ Class of Node is TableBody{
 					local Function is cb: onRowClick;
 					cb(idx, pe:mods, isDouble);
 					return true;
-				});
-			});
-		});
+				}
+			}
+		}
 		return false;
 	}
 }

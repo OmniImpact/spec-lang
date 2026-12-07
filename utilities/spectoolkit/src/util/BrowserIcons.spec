@@ -21,7 +21,7 @@ Class is BrowserIcons{
 
 	local Function of String is loadIcon(String is relPath){
 		local String is bundled: bundle:readText(path: relPath);
-		if({ bundled != '' }, { return bundled; });
+		if { bundled != '' } then { return bundled; }
 		return fileRead(path: "utilities/spectoolkit/{{relPath}}", default: '', onSuccess: {}, onError: {});
 	}
 
@@ -36,12 +36,12 @@ Class is BrowserIcons{
 
 	## Returns the monochrome SVG icon matching a [SearchHitKind].
 	Function of String is iconForKind(SearchHitKind is kind){
-		if({ kind == SearchHitKind:CLASS || kind == SearchHitKind:PACKAGE }, {
+		if { kind == SearchHitKind:CLASS || kind == SearchHitKind:PACKAGE } then {
 			return classPkg;
-		});
-		if({ kind == SearchHitKind:METHOD || kind == SearchHitKind:FIELD }, {
+		}
+		if { kind == SearchHitKind:METHOD || kind == SearchHitKind:FIELD } then {
 			return fnIcon;
-		});
+		}
 		return docIcon;
 	}
 

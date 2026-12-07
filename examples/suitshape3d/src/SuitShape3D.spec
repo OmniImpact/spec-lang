@@ -25,10 +25,10 @@ Class is SuitShape3D{
 		local Shape3DViewModel is vm: Shape3DViewModel(model: model);
 		local SuitApp is app: Shape3DView():build(vm: vm);
 
-		if({ durationMs > 0 }, {
+		if { durationMs > 0 } then {
 			app:runHeadless(durationMs: durationMs);
-		}, {
+		} else {
 			app:run(durationMs: 0);
-		});
+		}
 	}
 }

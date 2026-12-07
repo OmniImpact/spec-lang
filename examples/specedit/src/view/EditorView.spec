@@ -138,9 +138,9 @@ Class of BaseView, EditorHost is EditorView{
 
 	Function of SuitApp is build(){
 		local Boolean is hadConfig: vm:settingsVm:model:hasPersistedConfig;
-		if({ !hadConfig }, {
+		if { !hadConfig } then {
 			vm:settingsVm:model:save();
-		});
+		}
 
 		local SuitApp is app: SuitApp(
 			title: vm:title:current(),
@@ -271,24 +271,24 @@ Class of BaseView, EditorHost is EditorView{
 			local Boolean is handled: false;
 			match(on: ev, when: [
 				InputEvent:Key: local Function(Int is key, Boolean is pressed, Int is mods){
-					if({ pressed && vm:handleShortcut(key: key, ctrl: KeyMod:hasCtrl(mods: mods), shift: KeyMod:hasShift(mods: mods)) }, {
+					if { pressed && vm:handleShortcut(key: key, ctrl: KeyMod:hasCtrl(mods: mods), shift: KeyMod:hasShift(mods: mods)) } then {
 						handled: true;
-					});
+					}
 				},
 				else: {}
 			]);
-			if({ !handled }, {
+			if { !handled } then {
 				handled: root:onOverlayEvent(ev: ev) || root:onEvent(ev: ev);
-			});
-			if({ handled }, {
+			}
+			if { handled } then {
 				app:markInputHandled();
 				vm:refreshMenuStates();
 				app:requestUiRedraw();
-			});
+			}
 		};
 
 		app:onBeforeRenderUi: local Function(Int is w, Int is h, Float is _scale){
-			if({ !vm:running:current() }, { app:stop(); return; });
+			if { !vm:running:current() } then { app:stop(); return; }
 			vm:stepFileMonitor(nowMs: historyClock:nowMs());
 			ctxMenu:viewportW: w;
 			ctxMenu:viewportH: h;

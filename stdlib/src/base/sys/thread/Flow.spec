@@ -33,30 +33,30 @@ Class is Flow of T{
 	## Initializes a new [Flow] instance with [producer].
 	replace Function is init(Function is producer: local Function(Function is _emit){}){
 		local Int is pAddr: Mem:objToAddr(obj: producer);
-		if({ pAddr != 0 }, {
+		if { pAddr != 0 } then {
 			Mem:retainAddr(objAddr: pAddr);
-		});
+		}
 		producerAddr: pAddr;
 	}
 
 	local Function of Flow of T is setProducer(Function is producer){
 		local Int is pAddr: Mem:objToAddr(obj: producer);
-		if({ pAddr != 0 }, {
+		if { pAddr != 0 } then {
 			Mem:retainAddr(objAddr: pAddr);
-		});
-		if({ producerAddr != 0 }, {
+		}
+		if { producerAddr != 0 } then {
 			Mem:releaseAddr(objAddr: producerAddr);
-		});
+		}
 		producerAddr: pAddr;
 		return :;
 	}
 
 	## Destroys native/backing storage owned by this instance.
 	Function is destroy(){
-		if({ producerAddr != 0 }, {
+		if { producerAddr != 0 } then {
 			Mem:releaseAddr(objAddr: producerAddr);
 			producerAddr: 0;
-		});
+		}
 	}
 
 	## Creates a cold [Flow] that emits each element of [items] in order.
@@ -68,21 +68,21 @@ Class is Flow of T{
 	local Function of Flow of T is buildFromArray(Array of T is items){
 		return setProducer(producer: local Function(Function is emit){
 			local Int is i: 0;
-			while({ i < items:length() && !Mem:hasPendingError() }, {
+			while { i < items:length() && !Mem:hasPendingError() } {
 				emit(items:get(index: i));
 				i: i + 1;
-			});
+			}
 		});
 	}
 
 	## Collects all items emitted by this flow on the calling thread.
 	Function is collect(Function is onItem){
-		if({ producerAddr != 0 }, {
+		if { producerAddr != 0 } then {
 			local Function is prod: Mem:addrToObj(addr: producerAddr, default: local Function(Function is _emit){});
-			if({ Mem:hasClosure(cb: prod) }, {
+			if { Mem:hasClosure(cb: prod) } then {
 				invokeProducer(prod: prod, emit: onItem);
-			});
-		});
+			}
+		}
 	}
 
 	## Transforms each emitted item using [transform].
@@ -91,12 +91,12 @@ Class is Flow of T{
 		local Flow of R is out: Flow:init();
 		return out:setProducer(producer: local Function(Function is emit){
 			upstream:collect(onItem: local Function(T is item){
-				if({ !Mem:hasPendingError() }, {
+				if { !Mem:hasPendingError() } then {
 					local R is mapped: transform(item);
-					if({ !Mem:hasPendingError() }, {
+					if { !Mem:hasPendingError() } then {
 						emit(mapped);
-					});
-				});
+					}
+				}
 			});
 		});
 	}
@@ -106,11 +106,11 @@ Class is Flow of T{
 		local Flow of T is upstream: :;
 		return Flow:init(producer: local Function(Function is emit){
 			upstream:collect(onItem: local Function(T is item){
-				if({ !Mem:hasPendingError() }, {
-					if({ upstream:invokePredicate(pred: predicate, item: item) && !Mem:hasPendingError() }, {
+				if { !Mem:hasPendingError() } then {
+					if { upstream:invokePredicate(pred: predicate, item: item) && !Mem:hasPendingError() } then {
 						upstream:invokeEmit(emit: emit, item: item);
-					});
-				});
+					}
+				}
 			});
 		});
 	}
@@ -121,10 +121,10 @@ Class is Flow of T{
 		return Flow:init(producer: local Function(Function is emit){
 			local Int is taken: 0;
 			upstream:collect(onItem: local Function(T is item){
-				if({ taken < count && !Mem:hasPendingError() }, {
+				if { taken < count && !Mem:hasPendingError() } then {
 					taken: taken + 1;
 					upstream:invokeEmit(emit: emit, item: item);
-				});
+				}
 			});
 		});
 	}
@@ -134,12 +134,12 @@ Class is Flow of T{
 		local Flow of T is upstream: :;
 		return Flow:init(producer: local Function(Function is emit){
 			upstream:collect(onItem: local Function(T is item){
-				if({ !Mem:hasPendingError() }, {
+				if { !Mem:hasPendingError() } then {
 					upstream:invokeEmit(emit: action, item: item);
-					if({ !Mem:hasPendingError() }, {
+					if { !Mem:hasPendingError() } then {
 						upstream:invokeEmit(emit: emit, item: item);
-					});
-				});
+					}
+				}
 			});
 		});
 	}
@@ -149,9 +149,9 @@ Class is Flow of T{
 		local Flow of T is upstream: :;
 		return Flow:init(producer: local Function(Function is emit){
 			upstream:collect(onItem: emit);
-			if({ !Mem:hasPendingError() && Mem:hasClosure(cb: action) }, {
+			if { !Mem:hasPendingError() && Mem:hasClosure(cb: action) } then {
 				action();
-			});
+			}
 		});
 	}
 
@@ -230,7 +230,7 @@ Class is Flow of T{
 				body: local Function(ThreadScope is scope){
 					local Array of Task is producers: Array();
 					local Int is i: 0;
-					while({ i < flows:length() }, {
+					while { i < flows:length() } {
 						local Flow of T is f: flows:get(index: i);
 						local Task is pt: scope:spawn(task: local Function(){
 							f:collect(onItem: local Function(T is item){
@@ -239,7 +239,7 @@ Class is Flow of T{
 						});
 						producers:add(item: pt);
 						i: i + 1;
-					});
+					}
 					scope:spawn(task: local Function(){
 						scope:awaitAll(group: producers);
 						chan:close();

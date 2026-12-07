@@ -32,12 +32,12 @@ Class is Audio{
 	){
 		local Audio is a: Audio:init();
 		local Int is h: AudioDevice:open(sampleRate: sampleRate, channels: channels, format: format, onError: onError);
-		if({ h > 0 }, {
+		if { h > 0 } then {
 			a:handle: h;
 			a:isClosed: false;
 			a:sampleRate: sampleRate;
 			a:channels: channels;
-		});
+		}
 		return a;
 	}
 
@@ -53,18 +53,18 @@ Class is Audio{
 
 	## Drains the output queue, blocking until all buffered audio finishes playing.
 	Function is drain(){
-		if({ !isClosed }, {
+		if { !isClosed } then {
 			AudioDevice:drain(handle: handle);
-		});
+		}
 	}
 
 	## Closes the audio stream and releases hardware resources.
 	Function is close(){
-		if({ !isClosed }, {
+		if { !isClosed } then {
 			AudioDevice:close(handle: handle);
 			isClosed: true;
 			handle: -1;
-		});
+		}
 	}
 
 	## Returns true if the audio stream is open.

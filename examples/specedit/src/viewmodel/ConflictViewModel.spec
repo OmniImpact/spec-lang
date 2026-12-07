@@ -26,12 +26,12 @@ Class of BaseViewModel is ConflictViewModel{
 	## @param doc: Newly activated [EditorModel].
 	Function is syncForDocument(EditorModel is doc){
 		readOnlyMode:emit(value: doc:readOnly);
-		if({ doc:conflictPending }, {
+		if { doc:conflictPending } then {
 			bannerMessage:emit(value: SpecEditStrings:CONFLICT_BANNER_PREFIX . doc:documentName . SpecEditStrings:CONFLICT_BANNER_SUFFIX);
 			bannerOpen:emit(value: true);
-		}, {
+		} else {
 			bannerOpen:emit(value: false);
-		});
+		}
 	}
 
 	## Clears read-only and conflict-banner state when no document is active.
@@ -58,7 +58,7 @@ Class of BaseViewModel is ConflictViewModel{
 	## @param nowMs: Current monotonic clock in milliseconds.
 	## @return: Whether a disk-change check should run on this tick.
 	Function of Boolean is shouldPollMonitor(Int is nowMs){
-		if({ nowMs - lastFileMonitorMs < SpecEditNumerics:FILE_MONITOR_INTERVAL_MS }, { return false; });
+		if { nowMs - lastFileMonitorMs < SpecEditNumerics:FILE_MONITOR_INTERVAL_MS } then { return false; }
 		lastFileMonitorMs: nowMs;
 		return true;
 	}

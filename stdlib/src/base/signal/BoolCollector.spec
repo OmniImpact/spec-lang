@@ -16,10 +16,10 @@ Class of Collector is BoolCollector{
 
 	## Handles the signal callback with [value].
 	replace Function is onSignal(Any is value){
-		if({ active }, {
+		if { active } then {
 			local Function is f: cb;
 			local Boolean is bv: (value as String) == 'true';
 			f(bv);
-		});
+		}
 	}
 }

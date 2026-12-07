@@ -25,15 +25,15 @@ Class is Emitter{
 	## Notifies all active collectors with [value] and prunes disposed ones.
 	Function is notifyCollectors(Any is value){
 		local Int is i: 0;
-		while({ i < collectors:length() }, {
+		while { i < collectors:length() } {
 			local Collector is c: collectors:get(index: i);
-			if({ c:active }, {
+			if { c:active } then {
 				c:onSignal(value: value);
 				i: i + 1;
-			}, {
+			} else {
 				collectors:removeAt(index: i);
-			});
-		});
+			}
+		}
 	}
 
 	## Override in subclasses to replay buffered values into [collector].
@@ -51,12 +51,12 @@ Class is Emitter{
 	Function is detach(Collector is collector){
 		collector:dispose();
 		local Int is i: 0;
-		while({ i < collectors:length() }, {
-			if({ collectors:get(index: i) == collector }, {
+		while { i < collectors:length() } {
+			if { collectors:get(index: i) == collector } then {
 				collectors:removeAt(index: i);
 				return;
-			});
+			}
 			i: i + 1;
-		});
+		}
 	}
 }

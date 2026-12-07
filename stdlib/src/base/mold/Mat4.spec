@@ -18,18 +18,18 @@ Class is Mat4{
 	## Initializes a 4x4 identity matrix.
 	replace Function is init(){
 		data: Mem:alloc(bytes: 128);
-		if({ Cpu:hasSimd() }, {
+		if { Cpu:hasSimd() } then {
 			Simd:fill4(dst: data, val: 0.0);
 			Simd:fill4(dst: data + 32, val: 0.0);
 			Simd:fill4(dst: data + 64, val: 0.0);
 			Simd:fill4(dst: data + 96, val: 0.0);
-		}, {
+		} else {
 			local Int is i: 0;
-			while({ i < 16 }, {
+			while { i < 16 } {
 				Mem:storeF64(ptr: data, byteOffset: i * 8, val: 0.0);
 				i: i + 1;
-			});
-		});
+			}
+		}
 		Mem:storeF64(ptr: data, byteOffset: 0, val: 1.0);
 		Mem:storeF64(ptr: data, byteOffset: 40, val: 1.0);
 		Mem:storeF64(ptr: data, byteOffset: 80, val: 1.0);
@@ -38,10 +38,10 @@ Class is Mat4{
 
 	## Destroys native/backing storage owned by this instance.
 	Function is destroy(){
-		if({ data != 0 }, {
+		if { data != 0 } then {
 			Mem:free(ptr: data);
 			data: 0;
-		});
+		}
 	}
 
 	## Returns the raw pointer to the 16-element column-major f64 buffer.
@@ -49,13 +49,13 @@ Class is Mat4{
 
 	## Returns element at ([col], [row]).
 	Function of Float is get(Int is col, Int is row){
-		if({ data == 0 || col < 0 || col >= 4 || row < 0 || row >= 4 }, { return 0.0; });
+		if { data == 0 || col < 0 || col >= 4 || row < 0 || row >= 4 } then { return 0.0; }
 		return Mem:loadF64(ptr: data, byteOffset: (col * 4 + row) * 8);
 	}
 
 	## Sets element at ([col], [row]) to [val].
 	Function is set(Int is col, Int is row, Float is val){
-		if({ data == 0 || col < 0 || col >= 4 || row < 0 || row >= 4 }, { return; });
+		if { data == 0 || col < 0 || col >= 4 || row < 0 || row >= 4 } then { return; }
 		Mem:storeF64(ptr: data, byteOffset: (col * 4 + row) * 8, val: val);
 	}
 
@@ -70,12 +70,12 @@ Class is Mat4{
 		local Int is aPtr: data;
 		local Int is bPtr: other:dataAddr();
 		local Int is oPtr: out:dataAddr();
-		if({ aPtr == 0 || bPtr == 0 || oPtr == 0 }, { return; });
+		if { aPtr == 0 || bPtr == 0 || oPtr == 0 } then { return; }
 		local Boolean is aliased: oPtr == aPtr || oPtr == bPtr;
 		local Int is dstPtr: if({ aliased }, { Mem:alloc(bytes: 128) }, { oPtr });
-		if({ Cpu:hasSimd() }, {
+		if { Cpu:hasSimd() } then {
 			local Int is col: 0;
-			while({ col < 4 }, {
+			while { col < 4 } {
 				local Int is bColOff: col * 32;
 				local Int is dCol: dstPtr + bColOff;
 				local Float is b0: Mem:loadF64(ptr: bPtr, byteOffset: bColOff);
@@ -87,28 +87,28 @@ Class is Mat4{
 				Simd:axpy4(dst: dCol, a: aPtr + 64, scalar: b2, c: dCol);
 				Simd:axpy4(dst: dCol, a: aPtr + 96, scalar: b3, c: dCol);
 				col: col + 1;
-			});
-		}, {
+			}
+		} else {
 			local Int is col2: 0;
-			while({ col2 < 4 }, {
+			while { col2 < 4 } {
 				local Int is row: 0;
-				while({ row < 4 }, {
+				while { row < 4 } {
 					local Float is sum: 0.0;
 					local Int is k: 0;
-					while({ k < 4 }, {
+					while { k < 4 } {
 						sum: sum + Mem:loadF64(ptr: aPtr, byteOffset: (k * 4 + row) * 8) * Mem:loadF64(ptr: bPtr, byteOffset: (col2 * 4 + k) * 8);
 						k: k + 1;
-					});
+					}
 					Mem:storeF64(ptr: dstPtr, byteOffset: (col2 * 4 + row) * 8, val: sum);
 					row: row + 1;
-				});
+				}
 				col2: col2 + 1;
-			});
-		});
-		if({ aliased }, {
+			}
+		}
+		if { aliased } then {
 			Mem:copy(dst: oPtr, src: dstPtr, bytes: 128);
 			Mem:free(ptr: dstPtr);
-		});
+		}
 	}
 
 	## Multiplies `this * other` and returns the resulting `Mat4`.
@@ -181,11 +181,11 @@ Class is Mat4{
 
 	## Packs all 16 elements as 32-bit IEEE-754 floats (64 bytes) at [dstAddr].
 	Function is packF32(Int is dstAddr){
-		if({ data == 0 }, { return; });
+		if { data == 0 } then { return; }
 		local Int is i: 0;
-		while({ i < 16 }, {
+		while { i < 16 } {
 			Mat4:sharedVulkan:packF32(dstAddr: dstAddr, byteOffset: i * 4, val: Mem:loadF64(ptr: data, byteOffset: i * 8));
 			i: i + 1;
-		});
+		}
 	}
 }

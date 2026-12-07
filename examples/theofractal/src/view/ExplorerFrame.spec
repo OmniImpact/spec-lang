@@ -100,26 +100,26 @@ Class of Frame is ExplorerFrame{
 	}
 
 	local Function is syncHelpOverlay(){
-		if({ helpOverlays:length() == 0 || helpButtons:length() == 0 }, { return; });
+		if { helpOverlays:length() == 0 || helpButtons:length() == 0 } then { return; }
 		local Overlay is hOv: helpOverlays:get(index: 0);
-		if({ vm:helpOpen }, {
-			if({ !hOv:open }, {
+		if { vm:helpOpen } then {
+			if { !hOv:open } then {
 				showOverlay(overlay: hOv, anchor: helpButtons:get(index: 0));
-			});
-		}, {
-			if({ hOv:open }, {
+			}
+		} else {
+			if { hOv:open } then {
 				closeOverlay(overlay: hOv);
-			});
-		});
+			}
+		}
 	}
 
 	local Function is syncRotateSwitch(){
-		if({ rotateSwitches:length() == 0 }, { return; });
+		if { rotateSwitches:length() == 0 } then { return; }
 		rotateSwitches:get(index: 0):checked: vm:paletteRotate;
 	}
 
 	local Function is syncMetricsTitle(){
-		if({ bottomPanels:length() == 0 }, { return; });
+		if { bottomPanels:length() == 0 } then { return; }
 		bottomPanels:get(index: 0):topTitle: vm:metricsTitle();
 	}
 

@@ -44,11 +44,11 @@ Class of Node is Checkbox{
 
 	## Sets checked using [next].
 	Function is setChecked(Boolean is next){
-		if({ checked != next }, {
+		if { checked != next } then {
 			checked: next;
 			anim:offsetX:animateTo(target: if({ next }, { 1.0 }, { 0.0 }), durationMs: 130);
 			invalidate();
-		});
+		}
 	}
 
 	local Function of Int is boxSizePx(){
@@ -91,28 +91,28 @@ Class of Node is Checkbox{
 		local Int is radPx: px(pt: ed:cornerRadiusPt * uiSf);
 
 		local Float is effCheck: anim:offsetX:current;
-		if({ effCheck > 0.01 }, {
+		if { effCheck > 0.01 } then {
 			local Int is inset: (box * 22) / 100;
 			local Int is minInset: btnPx + 1;
-			if({ inset < minInset }, { inset: minInset; });
+			if { inset < minInset } then { inset: minInset; }
 			local Int is maxInset: (box - 4) / 2;
-			if({ maxInset < 1 }, { maxInset: 1; });
-			if({ inset > maxInset }, { inset: maxInset; });
+			if { maxInset < 1 } then { maxInset: 1; }
+			if { inset > maxInset } then { inset: maxInset; }
 			local Int is fullInner: box - (inset * 2);
 			local Int is innerPx: if({ effCheck >= 0.999 }, { fullInner }, { ((fullInner as Float) * effCheck + 0.5) as Int });
-			if({ innerPx > 0 }, {
+			if { innerPx > 0 } then {
 				local Int is ix: bx + ((box - innerPx) / 2);
 				local Int is iy: by + ((box - innerPx) / 2);
 				local Int is maxOuterRad: box / 2;
 				local Int is clampedRad: if({ radPx > maxOuterRad }, { maxOuterRad }, { radPx });
 				local Int is innerRad: 0;
-				if({ clampedRad > 0 }, {
+				if { clampedRad > 0 } then {
 					innerRad: (clampedRad * innerPx + (box / 2)) / box;
-					if({ innerRad < 1 }, { innerRad: 1; });
+					if { innerRad < 1 } then { innerRad: 1; }
 					local Int is maxInnerRad: innerPx / 2;
-					if({ innerRad > maxInnerRad }, { innerRad: maxInnerRad; });
-				});
-				if({ enabled && effCheck >= 0.999 }, {
+					if { innerRad > maxInnerRad } then { innerRad: maxInnerRad; }
+				}
+				if { enabled && effCheck >= 0.999 } then {
 					local Float is innerRadPt: if({ sf > 0.0 }, { (innerRad as Float) / sf }, { 0.0 });
 					local Material is acc: activeTheme:accent;
 					local Material is fillMat: Material(
@@ -121,9 +121,9 @@ Class of Node is Checkbox{
 						edge: MaterialEdge(style: StrokeStyle:NONE, thicknessPt: 0.0, cornerRadiusPt: innerRadPt),
 						layer: MaterialLayer()
 					);
-					if({ acc:hasAnchor() }, { fillMat:setAnchor(anchor: acc:anchorMaterial()); });
+					if { acc:hasAnchor() } then { fillMat:setAnchor(anchor: acc:anchorMaterial()); }
 					fillMat:render(ctx: ctx, x: ix, y: iy, w: innerPx, h: innerPx, scaleFactor: sf, effect: fx, useCache: false);
-				}, {
+				} else {
 					local Color is baseCk: if({ enabled }, {
 						activeTheme:accent:resolvedBackground():fill:baseColorA()
 					}, {
@@ -133,11 +133,11 @@ Class of Node is Checkbox{
 						baseCk:withAlpha(a: effCheck):toArgb()
 					}, { baseCk:toArgb() });
 					ctx:fillRoundRect(x: ix, y: iy, w: innerPx, h: innerPx, radius: innerRad, color: ckCol);
-				});
-			});
-		});
+				}
+			}
+		}
 
-		if({ label != '' }, {
+		if { label != '' } then {
 			local Int is ph: px(pt: activeTheme:sizes:baseTextPt * uiSf);
 			local Int is th: DrawContext:measureHeight(pixelHeight: ph);
 			local Int is padX: px(pt: activeTheme:sizes:controlPaddingPt * uiSf);
@@ -153,31 +153,31 @@ Class of Node is Checkbox{
 				color: fg,
 				pixelHeight: ph
 			);
-		});
+		}
 	}
 
 	## Handles the handle event callback with [ev].
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
-		if({ pe:kind == 1 }, {
+		if { pe:kind == 1 } then {
 			local Boolean is inside: enabled && containsPoint(x: pe:x, y: pe:y);
-			if({ inside != hovered }, {
+			if { inside != hovered } then {
 				hovered: inside;
 				anim:hoverT:animateTo(target: if({ inside }, { 1.0 }, { 0.0 }), durationMs: 110);
-			});
+			}
 			return false;
-		});
-		if({ !enabled }, { return false; });
-		if({ pe:kind == 2 && pe:isLeftButton() && !pe:pressed && containsPoint(x: pe:x, y: pe:y) }, {
+		}
+		if { !enabled } then { return false; }
+		if { pe:kind == 2 && pe:isLeftButton() && !pe:pressed && containsPoint(x: pe:x, y: pe:y) } then {
 			setChecked(next: !checked);
 			onChange(checked);
 			return true;
-		});
-		if({ pe:kind == 4 && pe:pressed && focused && (KeyCode:isEnter(key: pe:key) || pe:key == KeyCode:SPACE) }, {
+		}
+		if { pe:kind == 4 && pe:pressed && focused && (KeyCode:isEnter(key: pe:key) || pe:key == KeyCode:SPACE) } then {
 			setChecked(next: !checked);
 			onChange(checked);
 			return true;
-		});
+		}
 		return false;
 	}
 }

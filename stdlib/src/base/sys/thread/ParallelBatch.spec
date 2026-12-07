@@ -19,21 +19,21 @@ Class is ParallelBatch of R{
 	Function of Array of R is collect(ThreadScope is scope, Int is count, Function is worker){
 		local Array of Task of R is tasks: Array();
 		local Int is i: 0;
-		while({ i < count }, {
+		while { i < count } {
 			local Int is idx: i;
 			local Task of R is t: scope:spawn(task: local Function of R(){
 				return invokeWorker(worker: worker, index: idx);
 			});
 			tasks:add(item: t);
 			i: i + 1;
-		});
+		}
 		local Array of R is results: Array();
 		local Int is k: 0;
-		while({ k < tasks:length() }, {
+		while { k < tasks:length() } {
 			local Task of R is tk: tasks:get(index: k);
 			results:add(item: tk:await());
 			k: k + 1;
-		});
+		}
 		return results;
 	}
 }

@@ -61,7 +61,7 @@ Class of Node is MaterialSwatch{
 			pixelHeight: if({ ph > 9 }, { ph - 1 }, { ph })
 		);
 
-		if({ textPreview }, {
+		if { textPreview } then {
 			local Int is sec: material:resolvedEdge():color:toArgb();
 			local Int is textY: bounds:y + px(pt: 30.0 * uiSf);
 			local TextStyleSpec is hSp: TextStyleSpec(sizePercent: 140.0, bold: true, customFill: true, customMaterial: true, material: material);
@@ -88,18 +88,18 @@ Class of Node is MaterialSwatch{
 			);
 			ctx:clearClip();
 			return;
-		});
+		}
 
 		local Int is availW: bounds:width - (pad * 2);
 		local Int is availH: bounds:height - px(pt: 38.0 * uiSf);
 		local Int is sw: px(pt: 120.0 * uiSf);
 		local Int is sh: px(pt: 78.0 * uiSf);
-		if({ sw > availW }, { sw: availW; });
-		if({ sh > availH }, { sh: availH; });
-		if({ sw > 4 && sh > 4 }, {
+		if { sw > availW } then { sw: availW; }
+		if { sh > availH } then { sh: availH; }
+		if { sw > 4 && sh > 4 } then {
 			local Int is sx: bounds:x + ((bounds:width - sw) / 2);
 			local Int is sy: bounds:y + px(pt: 28.0 * uiSf) + ((availH - sh) / 2);
 			material:render(ctx: ctx, x: sx, y: sy, w: sw, h: sh, scaleFactor: sf);
-		});
+		}
 	}
 }

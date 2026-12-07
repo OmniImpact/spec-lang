@@ -33,35 +33,35 @@ Class of LintRule is InitShorthandRule{
 		local Array of String is srcLines: source:lines();
 		local [String] is maskedLines: [];
 		local SourceMasker is masker: SourceMasker();
-		times(count: srcLines:length(), worker: local Function(Int is i){
+		times srcLines:length() { (Int is i)
 			maskedLines:push(item: masker:maskLine(line: srcLines:get(index: i)));
-		});
+		}
 
 		local Int is ii: 0;
-		while({ ii < issues:length() }, {
+		while { ii < issues:length() } {
 			local LintIssue is iss: issues:get(index: ii);
-			if({ iss:line >= 1 && iss:line <= maskedLines:length() }, {
+			if { iss:line >= 1 && iss:line <= maskedLines:length() } then {
 				local String is mline: maskedLines:get(index: iss:line - 1);
 				local Int is idx: mline:indexOf(search: ':init(', default: -1);
-				if({ idx > 0 }, {
+				if { idx > 0 } then {
 					fixes:push(item: LintFix(
 						ruleId: id(),
 						title: 'Use constructor shorthand',
 						safe: true,
 						edits: [TextEdit(startLine: iss:line, startCol: idx, endLine: iss:line, endCol: idx + 5, newText: '')]
 					));
-				});
-			});
+				}
+			}
 			ii++;
-		});
+		}
 		return fixes;
 	}
 
 	replace Function is checkStatement(Statement is stmt, [LintIssue] is issues){
 		local Int is prevLine: currentLine;
-		if({ stmt:line > 0 }, {
+		if { stmt:line > 0 } then {
 			currentLine: stmt:line;
-		});
+		}
 		traverseStatement(stmt: stmt, issues: issues);
 		currentLine: prevLine;
 	}
@@ -71,17 +71,17 @@ Class of LintRule is InitShorthandRule{
 		curClassName: classDef:name;
 		while([Int is mi: 0], { mi < classDef:members:length() }, {
 			local Member is m: classDef:members:get(index: mi);
-			if({ m:kind == MemberKind:METHOD }, {
-				if({ m:name != 'init' }, {
+			if { m:kind == MemberKind:METHOD } then {
+				if { m:name != 'init' } then {
 					while([Int is si: 0], { si < m:body:length() }, {
 						checkStatement(stmt: m:body:get(index: si), issues: issues);
 						si++;
 					});
-				});
-			});
-			if({ m:kind == MemberKind:CLASS }, {
+				}
+			}
+			if { m:kind == MemberKind:CLASS } then {
 				checkClass(classDef: m:nestedClass, issues: issues);
-			});
+			}
 			mi++;
 		});
 		curClassName: saved;
@@ -90,20 +90,20 @@ Class of LintRule is InitShorthandRule{
 	replace Function is checkExpression(Expression is expr, [LintIssue] is issues){
 		match(on: expr, when: [
 			Expression:Call: local Function(CallData is cd){
-				if({ cd:name == 'init' }, {
+				if { cd:name == 'init' } then {
 					match(on: cd:target, when: [
 						Expression:Ident: local Function(String is tname){
-							if({ tname != ':' && tname != curClassName }, {
+							if { tname != ':' && tname != curClassName } then {
 								local Int is issueLine: if({ expr:line > 0 }, { expr:line }, { currentLine });
 								issues:push(item: LintIssue(
 									line: issueLine,
 									isWarning: isWarning(),
 									message: "Use constructor shorthand '{{tname}}(...)' instead of '{{tname}}:init(...)'."
 								));
-							});
+							}
 						}
 					], default: {});
-				});
+				}
 			}
 		], default: {});
 		traverseExpression(expr: expr, issues: issues);

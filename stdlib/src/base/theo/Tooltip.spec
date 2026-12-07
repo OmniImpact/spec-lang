@@ -46,25 +46,25 @@ Class of Widget is Tooltip{
 
 	## Executes show.
 	Function is show(){
-		if({ hostFrames:length() == 0 || tipOverlays:length() == 0 }, { return; });
+		if { hostFrames:length() == 0 || tipOverlays:length() == 0 } then { return; }
 		local Overlay is ov: tipOverlays:get(index: 0);
-		if({ !ov:open }, {
+		if { !ov:open } then {
 			hostFrames:get(index: 0):showOverlay(overlay: ov, anchor: child);
-		});
+		}
 	}
 
 	## Executes hide.
 	Function is hide(){
-		if({ hostFrames:length() == 0 || tipOverlays:length() == 0 }, { return; });
+		if { hostFrames:length() == 0 || tipOverlays:length() == 0 } then { return; }
 		local Overlay is ov: tipOverlays:get(index: 0);
-		if({ ov:open }, {
+		if { ov:open } then {
 			hostFrames:get(index: 0):closeOverlay(overlay: ov);
-		});
+		}
 	}
 
 	## Returns `true` when is showing.
 	Function of Boolean is isShowing(){
-		if({ tipOverlays:length() == 0 }, { return false; });
+		if { tipOverlays:length() == 0 } then { return false; }
 		return tipOverlays:get(index: 0):open;
 	}
 
@@ -94,7 +94,7 @@ Class of Widget is Tooltip{
 		boxH: h;
 		child:layout(x: x, y: y, w: w, h: h);
 
-		if({ tipOverlays:length() > 0 }, {
+		if { tipOverlays:length() > 0 } then {
 			local Overlay is ov: tipOverlays:get(index: 0);
 			local Int is tipW: text:runeCount() + 4;
 			local Int is tipH: 3;
@@ -102,23 +102,23 @@ Class of Widget is Tooltip{
 			local Int is hostH: if({ hostFrames:length() > 0 && hostFrames:get(index: 0):boxH > 0 }, { hostFrames:get(index: 0):boxH }, { 24 });
 			local Int is tx: x + (w - tipW) / 2;
 			local Int is ty: y - tipH;
-			if({ side == TooltipSide:BOTTOM }, {
+			if { side == TooltipSide:BOTTOM } then {
 				ty: y + h;
-			});
-			if({ side == TooltipSide:LEFT }, {
+			}
+			if { side == TooltipSide:LEFT } then {
 				tx: x - tipW - 1;
 				ty: y + (h - tipH) / 2;
-			});
-			if({ side == TooltipSide:RIGHT }, {
+			}
+			if { side == TooltipSide:RIGHT } then {
 				tx: x + w + 1;
 				ty: y + (h - tipH) / 2;
-			});
-			if({ tx + tipW > hostW }, { tx: hostW - tipW; });
-			if({ tx < 0 }, { tx: 0; });
-			if({ ty + tipH > hostH }, { ty: hostH - tipH; });
-			if({ ty < 0 }, { ty: 0; });
+			}
+			if { tx + tipW > hostW } then { tx: hostW - tipW; }
+			if { tx < 0 } then { tx: 0; }
+			if { ty + tipH > hostH } then { ty: hostH - tipH; }
+			if { ty < 0 } then { ty: 0; }
 			ov:content:layout(x: tx, y: ty, w: tipW, h: tipH);
-		});
+		}
 	}
 
 	## Executes paint with [buf], [renderer].
@@ -131,22 +131,22 @@ Class of Widget is Tooltip{
 
 	## Performs handle mouse ([event]), returning `true` on success.
 	replace Function of Boolean is handleMouse(MouseEvent is event){
-		if({ event:isMove() }, {
+		if { event:isMove() } then {
 			local Boolean is inside: containsPoint(x: event:x, y: event:y);
 			local Boolean is handled: child:handleMouse(event: event);
-			if({ inside }, {
-				if({ !isShowing() }, {
+			if { inside } then {
+				if { !isShowing() } then {
 					show();
 					return true;
-				});
-			}, {
-				if({ isShowing() }, {
+				}
+			} else {
+				if { isShowing() } then {
 					hide();
 					return true;
-				});
-			});
+				}
+			}
 			return handled;
-		});
+		}
 		return child:handleMouse(event: event);
 	}
 
@@ -158,12 +158,12 @@ Class of Widget is Tooltip{
 	## Releases native/retained resources owned by this instance.
 	replace Function is dispose(){
 		disposeBindings();
-		if({ hostFrames:length() > 0 && tipOverlays:length() > 0 }, {
+		if { hostFrames:length() > 0 && tipOverlays:length() > 0 } then {
 			local Overlay is ov: tipOverlays:get(index: 0);
 			ov:close();
 			hostFrames:get(index: 0):removeOverlay(overlay: ov);
 			ov:dispose();
-		});
+		}
 		child:dispose();
 	}
 }

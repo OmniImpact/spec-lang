@@ -33,10 +33,10 @@ Class of Frame is OptionsFrame{
 	}
 
 	replace Function of Boolean is onKey(KeyEvent is event){
-		if({ event:isEsc() }, {
+		if { event:isEsc() } then {
 			vm:cancel();
 			return true;
-		});
+		}
 		return false;
 	}
 

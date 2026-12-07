@@ -39,11 +39,11 @@ Class of SelectDropdown is MenuDropdown{
 		local Int is padY: px(pt: activeTheme:sizes:controlPaddingPt * uiSf);
 		local Int is maxOptW: tw;
 		local Int is i: 0;
-		while({ i < options:length() }, {
+		while { i < options:length() } {
 			local Int is ow: DrawContext:measureWidth(text: options:get(index: i, default: ''), pixelHeight: ph);
-			if({ ow > maxOptW }, { maxOptW: ow; });
+			if { ow > maxOptW } then { maxOptW: ow; }
 			i: i + 1;
-		});
+		}
 		local Float is popW: ((maxOptW as Float) / uiSf) + 18.0;
 		popupWidthPt: if({ popW < 96.0 }, { 96.0 }, { popW });
 		return Size(width: c:clampW(w: tw + (padX * 2)), height: c:clampH(h: th + (padY * 2)));

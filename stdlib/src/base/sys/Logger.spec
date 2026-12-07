@@ -20,34 +20,34 @@ Class is Logger{
 	## Computes/returns format line (`String`) from [level], [message].
 	Function of String is formatLine(Int is level, String is message){
 		local String is lvlName: 'INFO';
-		if({ level <= 0 }, { lvlName: 'DEBUG'; });
-		if({ level == 2 }, { lvlName: 'WARN'; });
-		if({ level >= 3 }, { lvlName: 'ERROR'; });
+		if { level <= 0 } then { lvlName: 'DEBUG'; }
+		if { level == 2 } then { lvlName: 'WARN'; }
+		if { level >= 3 } then { lvlName: 'ERROR'; }
 		local DateTime is ts: DateTime:utcNow();
 		return "[{{ts:formatIso()}}] [{{lvlName}}] [{{tag}}] {{message}}";
 	}
 
 	## Executes log with [level], [message].
 	Function is log(Int is level, String is message){
-		if({ level < minLevel }, { return; });
+		if { level < minLevel } then { return; }
 		local String is formatted: formatLine(level: level, message: message);
-		if({ filePath != '' }, {
+		if { filePath != '' } then {
 			local Boolean is appended: File:fileAppend(
 				path: filePath,
 				content: formatted . "\n",
 				onSuccess: local Function(Int is _n){},
 				onError: local Function(SpecError of FileError is _e){}
 			);
-			if({ !appended }, {
+			if { !appended } then {
 				Stderr:line("Logger: failed to write '{{filePath}}'");
-			});
+			}
 			return;
-		});
-		if({ useStderr }, {
+		}
+		if { useStderr } then {
 			Stderr:line(formatted);
-		}, {
+		} else {
 			Output:line(formatted);
-		});
+		}
 	}
 
 	## Executes debug with [message].

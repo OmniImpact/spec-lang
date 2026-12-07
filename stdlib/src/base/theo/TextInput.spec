@@ -66,9 +66,9 @@ Class of Widget is TextInput{
 			runMuted(action: { value:emit(value: next); });
 		};
 		trackBinding(slot: 'value', emitter: value, collector: value:collect(onEmit: local Function(String is next){
-			if({ !isMuted() }, {
+			if { !isMuted() } then {
 				setText(value: next);
-			});
+			}
 		}));
 	}
 
@@ -100,10 +100,10 @@ Class of Widget is TextInput{
 
 	## Computes/returns measure width (`Int`) from [maxW].
 	replace Function of Int is measureWidth(Int is maxW){
-		if({ width > 0 }, {
-			if({ width > maxW }, { return maxW; });
+		if { width > 0 } then {
+			if { width > maxW } then { return maxW; }
 			return width;
-		});
+		}
 		return maxW;
 	}
 
@@ -112,87 +112,87 @@ Class of Widget is TextInput{
 
 	## Executes paint with [buf], [renderer].
 	replace Function is paint(TheoBuffer is buf, TheoRenderer is renderer){
-		if({ boxW <= 0 || boxH <= 0 }, { return; });
+		if { boxW <= 0 || boxH <= 0 } then { return; }
 		local TheoColor is effFg: if({ fg:isSet() }, { fg }, { activeTheme:titleColor });
 		local TheoColor is effPlaceholderFg: if({ placeholderFg:isSet() }, { placeholderFg }, { activeTheme:mutedColor });
-		if({ text:length() == 0 && placeholder:length() > 0 }, {
+		if { text:length() == 0 && placeholder:length() > 0 } then {
 			buf:drawText(x: boxX, y: boxY, text: placeholder, fg: effPlaceholderFg);
-		}, {
+		} else {
 			buf:drawText(x: boxX, y: boxY, text: text, fg: effFg);
-		});
-		if({ focusTarget:focused }, {
+		}
+		if { focusTarget:focused } then {
 			local Int is cx: cursor;
-			if({ cx >= boxW }, { cx: boxW - 1; });
+			if { cx >= boxW } then { cx: boxW - 1; }
 			renderer:setCursor(visible: true, x: boxX + cx, y: boxY);
-		});
+		}
 	}
 
 	## Performs handle mouse ([event]), returning `true` on success.
 	replace Function of Boolean is handleMouse(MouseEvent is event){
-		if({ event:isLeftPress() && containsPoint(x: event:x, y: event:y) }, {
+		if { event:isLeftPress() && containsPoint(x: event:x, y: event:y) } then {
 			focusTarget:requestFocus();
 			local Int is targetCol: event:x - boxX;
-			if({ targetCol < 0 }, { targetCol: 0; });
-			if({ targetCol > text:length() }, { targetCol: text:length(); });
+			if { targetCol < 0 } then { targetCol: 0; }
+			if { targetCol > text:length() } then { targetCol: text:length(); }
 			cursor: targetCol;
 			invalidate();
 			return true;
-		});
+		}
 		return false;
 	}
 
 	## Performs handle key ([event]), returning `true` on success.
 	replace Function of Boolean is handleKey(KeyEvent is event){
-		if({ !focusTarget:focused }, { return false; });
-		if({ event:isEnter() }, {
+		if { !focusTarget:focused } then { return false; }
+		if { event:isEnter() } then {
 			onSubmit(text);
 			return true;
-		});
-		if({ event:isLeft() }, {
-			if({ cursor > 0 }, { cursor: cursor - 1; invalidate(); });
+		}
+		if { event:isLeft() } then {
+			if { cursor > 0 } then { cursor: cursor - 1; invalidate(); }
 			return true;
-		});
-		if({ event:isRight() }, {
-			if({ cursor < text:length() }, { cursor: cursor + 1; invalidate(); });
+		}
+		if { event:isRight() } then {
+			if { cursor < text:length() } then { cursor: cursor + 1; invalidate(); }
 			return true;
-		});
-		if({ event:isHome() }, {
+		}
+		if { event:isHome() } then {
 			cursor: 0;
 			invalidate();
 			return true;
-		});
-		if({ event:isEnd() }, {
+		}
+		if { event:isEnd() } then {
 			cursor: text:length();
 			invalidate();
 			return true;
-		});
-		if({ event:isBackspace() }, {
-			if({ cursor > 0 }, {
+		}
+		if { event:isBackspace() } then {
+			if { cursor > 0 } then {
 				local String is left: text:substring(start: 0, end: cursor - 1);
 				local String is right: text:substring(start: cursor, end: text:length());
 				text: "{{left}}{{right}}";
 				cursor: cursor - 1;
 				notifyChanged();
-			});
+			}
 			return true;
-		});
-		if({ event:isDelete() }, {
-			if({ cursor < text:length() }, {
+		}
+		if { event:isDelete() } then {
+			if { cursor < text:length() } then {
 				local String is left: text:substring(start: 0, end: cursor);
 				local String is right: text:substring(start: cursor + 1, end: text:length());
 				text: "{{left}}{{right}}";
 				notifyChanged();
-			});
+			}
 			return true;
-		});
-		if({ event:isChar() && !event:ctrl && !event:alt }, {
+		}
+		if { event:isChar() && !event:ctrl && !event:alt } then {
 			local String is left: text:substring(start: 0, end: cursor);
 			local String is right: text:substring(start: cursor, end: text:length());
 			text: "{{left}}{{event:key}}{{right}}";
 			cursor: cursor + event:key:length();
 			notifyChanged();
 			return true;
-		});
+		}
 		return false;
 	}
 

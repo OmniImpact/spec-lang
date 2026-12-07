@@ -83,9 +83,9 @@ Class of DropdownBase is ColorDropdown{
 		local Int is radPx: px(pt: ed:cornerRadiusPt * uiSf);
 		local Int is padX: px(pt: activeTheme:sizes:controlPaddingPt * uiSf);
 		local Int is padY: px(pt: activeTheme:sizes:compactControlPaddingPt * uiSf);
-		if({ padY < btnPx + 1 }, { padY: btnPx + 1; });
+		if { padY < btnPx + 1 } then { padY: btnPx + 1; }
 		local Int is sw: bounds:height - (padY * 2);
-		if({ sw < 8 }, { sw: 8; });
+		if { sw < 8 } then { sw: 8; }
 		local Int is swRad: if({ radPx > sw / 2 }, { sw / 2 }, { radPx });
 		ctx:fillRoundRect(x: bounds:x + padX, y: bounds:y + padY, w: sw, h: sw, radius: swRad, color: color:toArgb());
 		ctx:strokeRoundRect(x: bounds:x + padX, y: bounds:y + padY, w: sw, h: sw, radius: swRad, color: activeTheme:foreground:edge:color:toArgb(), thickness: btnPx);
@@ -99,7 +99,7 @@ Class of DropdownBase is ColorDropdown{
 	local Function is layoutPopupSliders(Rect is popupRect){
 		local Int is sx: popupRect:x + 30;
 		local Int is sw: popupRect:width - 42;
-		if({ sw < 40 }, { sw: 40; });
+		if { sw < 40 } then { sw: 40; }
 		local Int is rowH: 26;
 		local Int is y0: popupRect:y + 10;
 		rSlider:applyTheme(theme: activeTheme);
@@ -132,10 +132,10 @@ Class of DropdownBase is ColorDropdown{
 	## Handles the popup event callback with [ev], [popupRect].
 	replace Function of Boolean is onPopupEvent(InputEvent is ev, Rect is popupRect){
 		layoutPopupSliders(popupRect: popupRect);
-		if({ rSlider:onEvent(ev: ev) }, { return true; });
-		if({ gSlider:onEvent(ev: ev) }, { return true; });
-		if({ bSlider:onEvent(ev: ev) }, { return true; });
-		if({ aSlider:onEvent(ev: ev) }, { return true; });
+		if { rSlider:onEvent(ev: ev) } then { return true; }
+		if { gSlider:onEvent(ev: ev) } then { return true; }
+		if { bSlider:onEvent(ev: ev) } then { return true; }
+		if { aSlider:onEvent(ev: ev) } then { return true; }
 		return false;
 	}
 }

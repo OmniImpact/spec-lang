@@ -13,19 +13,19 @@ Class is Crc32{
 		local Int is crc: 4294967295;
 		local Int is n: data:length();
 		local Int is i: 0;
-		while({ i < n }, {
+		while { i < n } {
 			crc: (crc ^ (data:get(index: i, default: 0) & 255)) & 4294967295;
 			local Int is b: 0;
-			while({ b < 8 }, {
-				if({ (crc & 1) != 0 }, {
+			while { b < 8 } {
+				if { (crc & 1) != 0 } then {
 					crc: ((crc >> 1) ^ 3988292384) & 4294967295;
-				}, {
+				} else {
 					crc: (crc >> 1) & 4294967295;
-				});
+				}
 				b: b + 1;
-			});
+			}
 			i: i + 1;
-		});
+		}
 		return (crc ^ 4294967295) & 4294967295;
 	}
 
@@ -35,11 +35,11 @@ Class is Crc32{
 		local Int is b: 0;
 		local Int is n: data:length();
 		local Int is i: 0;
-		while({ i < n }, {
+		while { i < n } {
 			a: (a + (data:get(index: i, default: 0) & 255)) % 65521;
 			b: (b + a) % 65521;
 			i: i + 1;
-		});
+		}
 		return ((b << 16) | a) & 4294967295;
 	}
 }

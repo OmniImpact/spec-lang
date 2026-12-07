@@ -28,10 +28,10 @@ Class is TheoScreen{
 
 	## Executes mark dirty.
 	Function is markDirty(){
-		if({ dirtyHooks:length() > 0 }, {
+		if { dirtyHooks:length() > 0 } then {
 			local Function is fn: dirtyHooks:get(index: 0);
 			fn();
-		});
+		}
 	}
 
 	## Computes/returns current (`Frame`).
@@ -39,12 +39,12 @@ Class is TheoScreen{
 
 	## Executes push with [frame].
 	Function is push(Frame is frame){
-		if({ stack:length() > 0 }, {
+		if { stack:length() > 0 } then {
 			current():onPause();
-		});
-		if({ dirtyHooks:length() > 0 }, {
+		}
+		if { dirtyHooks:length() > 0 } then {
 			frame:bindDirty(cb: dirtyHooks:get(index: 0));
-		});
+		}
 		stack:add(item: frame);
 		frame:onEnter();
 		markDirty();
@@ -52,7 +52,7 @@ Class is TheoScreen{
 
 	## Executes pop.
 	Function is pop(){
-		if({ stack:length() <= 1 }, { return; });
+		if { stack:length() <= 1 } then { return; }
 		local Int is topIdx: stack:length() - 1;
 		local Frame is top: stack:get(index: topIdx);
 		top:onExit();
@@ -63,15 +63,15 @@ Class is TheoScreen{
 
 	## Executes replace with [frame].
 	Function is replace(Frame is frame){
-		if({ stack:length() > 0 }, {
+		if { stack:length() > 0 } then {
 			local Int is topIdx: stack:length() - 1;
 			local Frame is top: stack:get(index: topIdx);
 			top:onExit();
 			stack:removeAt(index: topIdx);
-		});
-		if({ dirtyHooks:length() > 0 }, {
+		}
+		if { dirtyHooks:length() > 0 } then {
 			frame:bindDirty(cb: dirtyHooks:get(index: 0));
-		});
+		}
 		stack:add(item: frame);
 		frame:onEnter();
 		markDirty();

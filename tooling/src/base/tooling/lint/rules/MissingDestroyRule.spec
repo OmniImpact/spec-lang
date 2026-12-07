@@ -24,13 +24,13 @@ Class of LintRule is MissingDestroyRule{
 		local Boolean is ok: false;
 		match(on: expr, when: [
 			Expression:Call: local Function(CallData is cd){
-				if({ !cd:isBareCall && (cd:name == 'alloc' || cd:name == 'calloc') }, {
+				if { !cd:isBareCall && (cd:name == 'alloc' || cd:name == 'calloc') } then {
 					match(on: cd:target, when: [
 						Expression:Ident: local Function(String is t){
-							if({ t == 'Mem' }, { ok: true; });
+							if { t == 'Mem' } then { ok: true; }
 						}
 					], default: {});
-				});
+				}
 			}
 		], default: {});
 		return ok;
@@ -42,7 +42,7 @@ Class of LintRule is MissingDestroyRule{
 			Expression:Ident: local Function(String is n){ res: n; },
 			Expression:FieldAccess: local Function(Expression is _t, String is f){ res: f; },
 			Expression:Path: local Function([String] is segs){
-				if({ segs:length() == 2 && segs:get(index: 0) == ':' }, { res: segs:get(index: 1); });
+				if { segs:length() == 2 && segs:get(index: 0) == ':' } then { res: segs:get(index: 1); }
 			}
 		], default: {});
 		return res;
@@ -52,44 +52,44 @@ Class of LintRule is MissingDestroyRule{
 		local Map of String is classFields: Map();
 		local Boolean is hasDestroy: false;
 		local Int is mi: 0;
-		while({ mi < classDef:members:length() }, {
+		while { mi < classDef:members:length() } {
 			local Member is m: classDef:members:get(index: mi);
-			if({ m:kind == MemberKind:FIELD && m:name != 'namespace' && m:name != 'using' }, {
+			if { m:kind == MemberKind:FIELD && m:name != 'namespace' && m:name != 'using' } then {
 				classFields:set(key: m:name, value: '1');
-			});
-			if({ m:kind == MemberKind:METHOD && m:name == 'destroy' }, {
+			}
+			if { m:kind == MemberKind:METHOD && m:name == 'destroy' } then {
 				hasDestroy: true;
-			});
-			if({ m:kind == MemberKind:CLASS }, {
+			}
+			if { m:kind == MemberKind:CLASS } then {
 				checkClass(classDef: m:nestedClass, issues: issues);
-			});
+			}
 			mi++;
-		});
+		}
 
-		if({ hasDestroy }, { return; });
+		if { hasDestroy } then { return; }
 
 		mi: 0;
-		while({ mi < classDef:members:length() }, {
+		while { mi < classDef:members:length() } {
 			local Member is m: classDef:members:get(index: mi);
-			if({ m:kind == MemberKind:METHOD }, {
+			if { m:kind == MemberKind:METHOD } then {
 				local Int is si: 0;
-				while({ si < m:body:length() }, {
+				while { si < m:body:length() } {
 					match(on: m:body:get(index: si), when: [
 						Statement:Assign: local Function(Expression is lhs, Expression is rhs){
 							local String is fn: targetFieldName(expr: lhs);
-							if({ fn != '' && classFields:has(key: fn) && isMemAllocCall(expr: rhs) }, {
+							if { fn != '' && classFields:has(key: fn) && isMemAllocCall(expr: rhs) } then {
 								issues:push(item: LintIssue(
 									line: m:body:get(index: si):line,
 									isWarning: isWarning(),
 									message: "Class '{{classDef:name}}' stores 'Mem:alloc'/'Mem:calloc' in field '{{fn}}' without defining 'destroy()'."
 								));
-							});
+							}
 						}
 					], default: {});
 					si++;
-				});
-			});
+				}
+			}
 			mi++;
-		});
+		}
 	}
 }

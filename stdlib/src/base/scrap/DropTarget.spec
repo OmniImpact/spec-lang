@@ -41,46 +41,46 @@ Class of Node is DropTarget{
 
 	## Executes paint with [ctx].
 	replace Function is paint(DrawContext is ctx){
-		if({ !visible }, { return; });
+		if { !visible } then { return; }
 		local Int is i: 0;
-		while({ i < children:length() }, {
+		while { i < children:length() } {
 			children:get(index: i):paint(ctx: ctx);
 			i: i + 1;
-		});
-		if({ dragHover && DragDropState:shared:active }, {
+		}
+		if { dragHover && DragDropState:shared:active } then {
 			local Int is bw: px(pt: (activeTheme:panel:resolvedEdge():thicknessPt * 2.0) * activeTheme:sizes:uiScaleFactor);
-			if({ bw < 2 }, { bw: 2; });
+			if { bw < 2 } then { bw: 2; }
 			local Int is radPx: px(pt: activeTheme:panel:resolvedEdge():cornerRadiusPt * activeTheme:sizes:uiScaleFactor);
 			local Int is col: activeTheme:accent:resolvedBackground():fill:baseColorA():toArgb();
 			ctx:strokeRoundRect(x: bounds:x, y: bounds:y, w: bounds:width, h: bounds:height, radius: radPx, color: col, thickness: bw);
-		});
+		}
 	}
 
 	## Processes overlay input [ev] and returns `true` if handled.
 	replace Function of Boolean is onOverlayEvent(InputEvent is ev){
-		if({ !visible }, { return false; });
+		if { !visible } then { return false; }
 		local Int is i: children:length() - 1;
-		while({ i >= 0 }, {
-			if({ children:get(index: i):onOverlayEvent(ev: ev) }, { return true; });
+		while { i >= 0 } {
+			if { children:get(index: i):onOverlayEvent(ev: ev) } then { return true; }
 			i: i - 1;
-		});
+		}
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
-		if({ DragDropState:shared:active }, {
-			if({ pe:kind == 1 }, {
+		if { DragDropState:shared:active } then {
+			if { pe:kind == 1 } then {
 				local Boolean is over: containsPoint(x: pe:x, y: pe:y);
-				if({ over }, {
+				if { over } then {
 					DragDropState:shared:setDropTarget(accepted: true, bounds: bounds, handler: onDrop);
-				});
+				}
 				dragHover: over;
 				return false;
-			});
-			if({ pe:kind == 2 && pe:isLeftButton() && !pe:pressed }, {
+			}
+			if { pe:kind == 2 && pe:isLeftButton() && !pe:pressed } then {
 				dragHover: false;
 				return false;
-			});
-		}, {
-			if({ dragHover }, { dragHover: false; });
-		});
+			}
+		} else {
+			if { dragHover } then { dragHover: false; }
+		}
 		return false;
 	}
 }

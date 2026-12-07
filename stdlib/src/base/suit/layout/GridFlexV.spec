@@ -20,9 +20,9 @@ Class of GridFlex is GridFlexV{
 		:movable: movable;
 		:panels: Array();
 		local Int is i: 0;
-		while({ i < panels:length() }, {
+		while { i < panels:length() } {
 			addPanel(panel: panels:get(index: i));
 			i: i + 1;
-		});
+		}
 	}
 }

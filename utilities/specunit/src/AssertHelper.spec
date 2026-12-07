@@ -43,33 +43,33 @@ Class is AssertHelper{
 	Function of String is resolveSourceDirFlags(){
 		local String is flags: '';
 		local String is envDirs: Process:getEnv(key: SpecUnitProtocol:ENV_SOURCE_DIRS, default: '');
-		if(check: { envDirs != '' }, then: {
+		if { envDirs != '' } then {
 			local String is sep: if(check: { Process:osName() == 'windows' }, then: { ';' }, else: { ':' });
 			local Array of String is parts: envDirs:split(delimiter: sep);
 			local Int is i: 0;
-			while({ i < parts:length() }, {
+			while { i < parts:length() } {
 				local String is td: parts:get(index: i):trim();
-				if({ td != '' }, {
+				if { td != '' } then {
 					flags: flags . ' -s "' . td . '"';
-				});
+				}
 				i: i + 1;
-			});
+			}
 			return flags;
-		});
+		}
 		local String is binPath: :resolveSpecBin();
 		local String is repoRoot: Path:normalize(path: binPath . '/../..');
-		if(check: { File:fileExists(path: repoRoot . '/compiler/src/base/compiler/driver/Driver.spec') }, then: {
+		if { File:fileExists(path: repoRoot . '/compiler/src/base/compiler/driver/Driver.spec') } then {
 			flags: flags . ' -s "' . repoRoot . '/compiler/src"';
-		});
-		if(check: { File:fileExists(path: repoRoot . '/stdlib/src/base/core/Any.spec') }, then: {
+		}
+		if { File:fileExists(path: repoRoot . '/stdlib/src/base/core/Any.spec') } then {
 			flags: flags . ' -s "' . repoRoot . '/stdlib/src"';
-		});
-		if(check: { File:fileExists(path: repoRoot . '/tooling/src/base/tooling/build/BuildManifest.spec') }, then: {
+		}
+		if { File:fileExists(path: repoRoot . '/tooling/src/base/tooling/build/BuildManifest.spec') } then {
 			flags: flags . ' -s "' . repoRoot . '/tooling/src"';
-		});
-		if(check: { File:fileExists(path: repoRoot . '/utilities/specunit/src/SpecUnitTest.spec') }, then: {
+		}
+		if { File:fileExists(path: repoRoot . '/utilities/specunit/src/SpecUnitTest.spec') } then {
 			flags: flags . ' -s "' . repoRoot . '/utilities/specunit/src"';
-		});
+		}
 		return flags;
 	}
 
@@ -91,14 +91,14 @@ Class is AssertHelper{
 		local Array of String is cArgs: Array(['-c', 'cd "." && "' . bin . '" --quiet --threads 1' . srcFlags . ' -i "' . tmp . '" -o "' . targetBin . '" > "' . outPath . '" 2>&1']);
 		local Int is cStatus: proc:execute(command: 'sh', args: cArgs);
 		local Int is rStatus: -1;
-		if({ cStatus == 0 }, {
+		if { cStatus == 0 } then {
 			local Array of String is rArgs: Array(['-c', 'cd "." && "' . targetBin . '" < /dev/null > "' . outPath . '" 2>&1']);
 			rStatus: proc:execute(command: 'sh', args: rArgs);
-		});
+		}
 		local String is rOut: files:fileRead(path: outPath, onSuccess: local Function(String is _s){}, onError: local Function(SpecError of FileError is _e){}, default: '');
-		if({ File:fileExists(path: tmp) }, { files:fileRemove(path: tmp, onError: local Function(SpecError of FileError is _e){}); });
-		if({ File:fileExists(path: targetBin) }, { files:fileRemove(path: targetBin, onError: local Function(SpecError of FileError is _e){}); });
-		if({ File:fileExists(path: outPath) }, { files:fileRemove(path: outPath, onError: local Function(SpecError of FileError is _e){}); });
+		if { File:fileExists(path: tmp) } then { files:fileRemove(path: tmp, onError: local Function(SpecError of FileError is _e){}); }
+		if { File:fileExists(path: targetBin) } then { files:fileRemove(path: targetBin, onError: local Function(SpecError of FileError is _e){}); }
+		if { File:fileExists(path: outPath) } then { files:fileRemove(path: outPath, onError: local Function(SpecError of FileError is _e){}); }
 
 		local Boolean is statusOk: if({ expectZeroExit }, { rStatus == 0 }, { rStatus != 0 });
 		local Boolean is ok: cStatus == 0 && statusOk && rOut:contains(needle: expect);

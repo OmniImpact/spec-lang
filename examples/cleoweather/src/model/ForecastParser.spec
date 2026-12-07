@@ -24,15 +24,15 @@ Class is ForecastParser{
 				parseMsg: e:description;
 			}
 		]);
-		if({ parseMsg != '' }, {
+		if { parseMsg != '' } then {
 			return ForecastReport(errorMessage: "JSON parse error: {{parseMsg}}");
-		});
+		}
 
 		local Map is props: getObject(obj: root, key: 'properties');
 		local String is updated: getString(obj: props, key: 'updateTime', default: getString(obj: props, key: 'updated', default: 'unknown'));
 		local Array is rawPeriods: getArray(obj: props, key: 'periods');
 		local [ForecastPeriod] is periods: [];
-		times(count: rawPeriods:length(), worker: local Function(Int is i){
+		times rawPeriods:length() { (Int is i)
 			local Map is p: getObjectAt(arr: rawPeriods, index: i);
 			periods:push(item: ForecastPeriod(
 				name: getString(obj: p, key: 'name', default: '?'),
@@ -42,7 +42,7 @@ Class is ForecastParser{
 				windDirection: getString(obj: p, key: 'windDirection', default: ''),
 				shortForecast: getString(obj: p, key: 'shortForecast', default: '')
 			));
-		});
+		}
 		return ForecastReport(updatedAt: updated, periods: periods);
 	}
 }

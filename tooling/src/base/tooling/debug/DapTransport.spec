@@ -35,27 +35,27 @@ Class is DapTransport{
 		local Array of String is chunks: Array([rxBuf]);
 		forever(worker: {
 			local String is ch: pipe:readChunk(maxBytes: 8192);
-			if({ ch == '' }, { return false; });
+			if { ch == '' } then { return false; }
 			chunks:add(item: ch);
 			return true;
 		});
-		if({ chunks:length() > 1 }, {
+		if { chunks:length() > 1 } then {
 			rxBuf: chunks:join(separator: '');
-		});
+		}
 	}
 
 	## Attempts to extract one complete DAP JSON message from [rxBuf], or returns an empty [Map].
 	Function of Map of Any is tryPopMessage(){
 		local Int is sep: rxBuf:indexOf(search: "\r\n\r\n");
-		if({ sep < 0 }, { return Map(); });
+		if { sep < 0 } then { return Map(); }
 		local String is headerBlock: rxBuf:substring(start: 0, end: sep);
 		local Int is contentLen: parseContentLength(headerBlock: headerBlock);
 		local Int is bodyStart: sep + 4;
-		if({ contentLen <= 0 }, {
+		if { contentLen <= 0 } then {
 			rxBuf: rxBuf:substring(start: bodyStart, end: rxBuf:byteLength());
 			return Map();
-		});
-		if({ rxBuf:byteLength() < bodyStart + contentLen }, { return Map(); });
+		}
+		if { rxBuf:byteLength() < bodyStart + contentLen } then { return Map(); }
 		local String is body: rxBuf:substring(start: bodyStart, end: bodyStart + contentLen);
 		rxBuf: rxBuf:substring(start: bodyStart + contentLen, end: rxBuf:byteLength());
 		return match(on: json:parseMapResult(text: body), when: [
@@ -67,14 +67,14 @@ Class is DapTransport{
 	local Function of Int is parseContentLength(String is headerBlock){
 		local Array of String is lines: headerBlock:split(delimiter: "\r\n");
 		local Int is found: -1;
-		times(count: lines:length(), worker: local Function(Int is i){
+		times lines:length() { (Int is i)
 			local String is ln: lines:get(index: i);
 			local String is low: ln:toLower();
-			if({ low:startsWith(prefix: 'content-length:') }, {
+			if { low:startsWith(prefix: 'content-length:') } then {
 				local String is valStr: ln:substring(start: 15, end: ln:length()):trim();
 				found: valStr:parseInt(default: -1);
-			});
-		});
+			}
+		}
 		return found;
 	}
 
@@ -85,12 +85,12 @@ Class is DapTransport{
 		forever(worker: {
 			pump();
 			local Map of Any is msg: tryPopMessage();
-			if({ msg:length() > 0 }, {
+			if { msg:length() > 0 } then {
 				result: msg;
 				return false;
-			});
-			if({ !pipe:isAlive() }, { return false; });
-			if({ Time:monotonicMs() - startMs >= timeoutMs }, { return false; });
+			}
+			if { !pipe:isAlive() } then { return false; }
+			if { Time:monotonicMs() - startMs >= timeoutMs } then { return false; }
 			Process:sleep(milliseconds: 5);
 			return true;
 		});

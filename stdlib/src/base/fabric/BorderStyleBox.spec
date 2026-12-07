@@ -25,29 +25,29 @@ Class of LineStyle is BorderStyleBox{
 		ShadowStyle is shadow: ShadowStyle(specified: false),
 		ShadowStyle is innerShadow: ShadowStyle(inset: true, specified: false)
 	){
-		if({ widthPt >= 0.0 }, {
+		if { widthPt >= 0.0 } then {
 			:widthPt: widthPt;
 			hasWidth: true;
-		}, {
+		} else {
 			:widthPt: 0.7;
 			hasWidth: false;
-		});
-		if({ color:alpha() > 0 }, {
+		}
+		if { color:alpha() > 0 } then {
 			lineColor: color;
 			hasColor: true;
-		}, {
+		} else {
 			lineColor: Color(r: 120, g: 130, b: 150);
 			hasColor: false;
-		});
+		}
 		:style: style;
 		:hasStyle: hasStyle || style != StrokeStyle:SINGLE;
-		if({ radiusPt >= 0.0 }, {
+		if { radiusPt >= 0.0 } then {
 			:radiusPt: radiusPt;
 			hasRadius: true;
-		}, {
+		} else {
 			:radiusPt: 0.0;
 			hasRadius: false;
-		});
+		}
 		:shadow: shadow;
 		hasShadow: shadow:specified || shadow:isActive();
 		:innerShadow: innerShadow;

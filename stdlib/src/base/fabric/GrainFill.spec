@@ -96,17 +96,17 @@ Class of FillStyle, FillStyleBase is GrainFill{
 
 	## Maps fractional position [f] in [0, 1) to a smoothstep blend factor over [s] of the cell spacing.
 	Function of Float is blendAxis(Float is f, Float is s){
-		if({ s <= 0.001 }, { return 0.0; });
+		if { s <= 0.001 } then { return 0.0; }
 		local Float is start: 1.0 - s;
-		if({ f <= start }, { return 0.0; });
+		if { f <= start } then { return 0.0; }
 		local Float is t: (f - start) / s;
-		if({ t >= 1.0 }, { return 1.0; });
+		if { t >= 1.0 } then { return 1.0; }
 		return t * t * (3.0 - 2.0 * t);
 	}
 
 	local Function of Int is floorToInt(Float is v){
 		local Int is i: toInt(value: v);
-		if({ (i as Float) > v }, { return i - 1; });
+		if { (i as Float) > v } then { return i - 1; }
 		return i;
 	}
 
@@ -115,9 +115,9 @@ Class of FillStyle, FillStyleBase is GrainFill{
 		local Float is briAmt: Color:clamp01(v: b * 2.0);
 		local Float is hueAmt: Color:clamp01(v: (b - 0.5) * 2.0) * (hueVariation * 2.0);
 		local Color is base: colorA:mix(other: colorB, t: nMix);
-		if({ hueAmt > 0.001 }, {
+		if { hueAmt > 0.001 } then {
 			base: base:saturate(amount: hueAmt * 0.35);
-		});
+		}
 		return applyColorEffects(
 			c: base,
 			effTintDeg: tintShiftDeg + nHue * hueAmt * 120.0,
@@ -144,14 +144,14 @@ Class of FillStyle, FillStyleBase is GrainFill{
 		local Float is cy: ry / (gh as Float);
 		local Int is gx: floorToInt(v: cx);
 		local Int is gy: floorToInt(v: cy);
-		if({ edgeSoftness <= 0.001 }, {
+		if { edgeSoftness <= 0.001 } then {
 			return sampleGrainCell(gx: gx, gy: gy);
-		});
+		}
 		local Float is sx: blendAxis(f: cx - (gx as Float), s: edgeSoftness);
 		local Float is sy: blendAxis(f: cy - (gy as Float), s: edgeSoftness);
-		if({ sx <= 0.0001 && sy <= 0.0001 }, {
+		if { sx <= 0.0001 && sy <= 0.0001 } then {
 			return sampleGrainCell(gx: gx, gy: gy);
-		});
+		}
 
 		local Int is h00: grainHash(gx: gx, gy: gy);
 		local Int is h10: grainHash(gx: gx + 1, gy: gy);
@@ -196,9 +196,9 @@ Class of FillStyle, FillStyleBase is GrainFill{
 
 	## Computes/returns sample at px (`Color`) from [lx], [ly], [w], [h].
 	replace Function of Color is sampleAtPx(Int is lx, Int is ly, Int is w, Int is h){
-		if({ angleDeg == 0.0 }, {
+		if { angleDeg == 0.0 } then {
 			return sampleAtCoord(rx: lx as Float, ry: ly as Float);
-		});
+		}
 		local Float is rad: ((0.0 - angleDeg) * pi()) / 180.0;
 		local Float is ca: cos(value: rad);
 		local Float is sa: sin(value: rad);
@@ -258,37 +258,37 @@ Class of FillStyle, FillStyleBase is GrainFill{
 		local Float is dg: gg - avg;
 		local Float is db: bb - avg;
 		local Float is adSum: (if({ dr < 0.0 }, { 0.0 - dr }, { dr })) + (if({ dg < 0.0 }, { 0.0 - dg }, { dg })) + (if({ db < 0.0 }, { 0.0 - db }, { db }));
-		if({ adSum < 24.0 }, {
+		if { adSum < 24.0 } then {
 			dr: dr + hueAmt * 42.0;
 			dg: dg - hueAmt * 21.0;
 			db: db - hueAmt * 21.0;
-		});
+		}
 		local Float is theta: nHue * hueAmt * 2.1;
 		local Float is ct: cos(value: theta);
 		local Float is st: sin(value: theta) * 0.577350269;
 		rr: avg + dr * ct + st * (db - dg);
 		gg: avg + dg * ct + st * (dr - db);
 		bb: avg + db * ct + st * (dg - dr);
-		if({ effBri > 0.0 }, {
+		if { effBri > 0.0 } then {
 			local Float is amt: if({ effBri > 1.0 }, { 1.0 }, { effBri });
 			rr: rr + (255.0 - rr) * amt;
 			gg: gg + (255.0 - gg) * amt;
 			bb: bb + (255.0 - bb) * amt;
-		}, { if({ effBri < 0.0 }, {
+		} else { if { effBri < 0.0 } then {
 			local Float is amt: if({ effBri < -1.0 }, { 1.0 }, { 0.0 - effBri });
 			local Float is keep: 1.0 - amt;
 			rr: rr * keep;
 			gg: gg * keep;
 			bb: bb * keep;
-		}); });
+		} }
 		local Int is ir: (rr + 0.5) as Int;
 		local Int is ig: (gg + 0.5) as Int;
 		local Int is ib: (bb + 0.5) as Int;
 		local Int is ia: ((aa * cov) + 0.5) as Int;
-		if({ ir < 0 }, { ir: 0; }); if({ ir > 255 }, { ir: 255; });
-		if({ ig < 0 }, { ig: 0; }); if({ ig > 255 }, { ig: 255; });
-		if({ ib < 0 }, { ib: 0; }); if({ ib > 255 }, { ib: 255; });
-		if({ ia < 0 }, { ia: 0; }); if({ ia > 255 }, { ia: 255; });
+		if { ir < 0 } then { ir: 0; } if { ir > 255 } then { ir: 255; }
+		if { ig < 0 } then { ig: 0; } if { ig > 255 } then { ig: 255; }
+		if { ib < 0 } then { ib: 0; } if { ib > 255 } then { ib: 255; }
+		if { ia < 0 } then { ia: 0; } if { ia > 255 } then { ia: 255; }
 		blendDirect(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: ir, srcG: ig, srcB: ib, srcA: ia);
 	}
 
@@ -326,16 +326,16 @@ Class of FillStyle, FillStyleBase is GrainFill{
 		local Int is bB: colorB:blue();
 		local Int is bA: colorB:alpha();
 		local Int is py: yStart;
-		while({ py < yEnd }, {
+		while { py < yEnd } {
 			local Float is lyf: (py - y) as Float;
 			local Int is px: cX0;
-			while({ px < cX1 }, {
+			while { px < cX1 } {
 				local Float is cov: 1.0;
-				if({ r > 0 }, {
+				if { r > 0 } then {
 					local Float is sd: roundBoxSd(px: (px as Float) + 0.5, py: (py as Float) + 0.5, cx: cx, cy: cy, halfW: halfW, halfH: halfH, r: rf);
 					cov: Math:clamp01(val: 0.5 - sd);
-				});
-				if({ cov > 0.0 }, {
+				}
+				if { cov > 0.0 } then {
 					local Float is lxf: (px - x) as Float;
 					local Float is rx: if({ angleDeg == 0.0 }, { lxf }, { lxf * ux + lyf * uy });
 					local Float is ry: if({ angleDeg == 0.0 }, { lyf }, { (0.0 - lxf) * uy + lyf * ux });
@@ -344,11 +344,11 @@ Class of FillStyle, FillStyleBase is GrainFill{
 						rx: rx, ry: ry, cov: cov, fastFx: fastFx, invGw: invGw, invGh: invGh, sm: sm,
 						briAmt: briAmt, hueAmt: hueAmt, aR: aR, aG: aG, aB: aB, aA: aA, bR: bR, bG: bG, bB: bB, bA: bA
 					);
-				});
+				}
 				px: px + 1;
-			});
+			}
 			py: py + 1;
-		});
+		}
 	}
 
 	local Function is paintGrainPixel(
@@ -356,7 +356,7 @@ Class of FillStyle, FillStyleBase is GrainFill{
 		Float is rx, Float is ry, Float is cov, Boolean is fastFx, Float is invGw, Float is invGh, Float is sm,
 		Float is briAmt, Float is hueAmt, Int is aR, Int is aG, Int is aB, Int is aA, Int is bR, Int is bG, Int is bB, Int is bA
 	){
-		if({ fastFx }, {
+		if { fastFx } then {
 			local Float is gcx: rx * invGw;
 			local Float is gcy: ry * invGh;
 			local Int is gx: floorToInt(v: gcx);
@@ -368,7 +368,7 @@ Class of FillStyle, FillStyleBase is GrainFill{
 			local Float is nBri: ((((h00 >> 15) & 65535) as Float) / 32767.5) - 1.0;
 			local Int is j00: ((h00 ^ (h00 >> 7)) * 2246822519) & 2147483647;
 			local Float is nHue: (((j00 & 65535) as Float) / 32767.5) - 1.0;
-			if({ sx > 0.0001 || sy > 0.0001 }, {
+			if { sx > 0.0001 || sy > 0.0001 } then {
 				local Int is h10: grainHash(gx: gx + 1, gy: gyc);
 				local Int is h01: grainHash(gx: gx, gy: gyc + 1);
 				local Int is h11: grainHash(gx: gx + 1, gy: gyc + 1);
@@ -384,7 +384,7 @@ Class of FillStyle, FillStyleBase is GrainFill{
 				local Float is br0: nBri + (b10 - nBri) * sx;
 				local Float is br1: b01 + (b11 - b01) * sx;
 				nBri: br0 + (br1 - br0) * sy;
-				if({ hueAmt > 0.001 }, {
+				if { hueAmt > 0.001 } then {
 					local Int is j10: ((h10 ^ (h10 >> 7)) * 2246822519) & 2147483647;
 					local Int is j01: ((h01 ^ (h01 >> 7)) * 2246822519) & 2147483647;
 					local Int is j11: ((h11 ^ (h11 >> 7)) * 2246822519) & 2147483647;
@@ -394,10 +394,10 @@ Class of FillStyle, FillStyleBase is GrainFill{
 					local Float is hu0: nHue + (u10 - nHue) * sx;
 					local Float is hu1: u01 + (u11 - u01) * sx;
 					nHue: hu0 + (hu1 - hu0) * sy;
-				});
-			});
+				}
+			}
 			local Float is effBri: brightness + nBri * briAmt * 0.28;
-			if({ hueAmt <= 0.001 }, {
+			if { hueAmt <= 0.001 } then {
 				blendFastFxPixel(
 					pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py,
 					cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1,
@@ -405,7 +405,7 @@ Class of FillStyle, FillStyleBase is GrainFill{
 					bR: bR, bG: bG, bB: bB, bA: bA,
 					bri: effBri, t: nMix, cov: cov
 				);
-			}, {
+			} else {
 				blendHueShiftedGrainPixel(
 					pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py,
 					cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1,
@@ -413,8 +413,8 @@ Class of FillStyle, FillStyleBase is GrainFill{
 					bR: bR, bG: bG, bB: bB, bA: bA,
 					nMix: nMix, nHue: nHue, hueAmt: hueAmt, effBri: effBri, cov: cov
 				);
-			});
-		}, {
+			}
+		} else {
 			local Color is gc: sampleAtCoord(rx: rx, ry: ry);
 			local Int is ab: (((gc:alpha() as Float) * cov) + 0.5) as Int;
 			blendDirect(
@@ -422,6 +422,6 @@ Class of FillStyle, FillStyleBase is GrainFill{
 				cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1,
 				srcR: gc:red(), srcG: gc:green(), srcB: gc:blue(), srcA: ab
 			);
-		});
+		}
 	}
 }

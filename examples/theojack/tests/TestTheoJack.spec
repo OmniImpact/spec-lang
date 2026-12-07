@@ -24,13 +24,13 @@ Class of SpecUnitTest is TestTheoJack{
 		);
 		local HomeFrame is home: HomeFrame(vm: vm);
 		local [FocusTarget] is fts: [home:playFocus, home:rulesFocus, home:optionsFocus, home:aboutFocus, home:quitFocus, home:aboutCloseFocus];
-		times(count: fts:length(), worker: local Function(Int is i){
+		times fts:length() { (Int is i)
 			fts:get(index: i):bindOwner(handler: local Function(Any is _t){
-				times(count: fts:length(), worker: local Function(Int is j){
+				times fts:length() { (Int is j)
 					fts:get(index: j):focused: j == i;
-				});
+				}
 			});
-		});
+		}
 		local TheoScreen is scr: TheoScreen(root: home);
 		local TheoBuffer is buf: TheoBuffer(width: 80, height: 24);
 		local TheoRenderer is ren: TheoRenderer();
@@ -86,7 +86,7 @@ Class of SpecUnitTest is TestTheoJack{
 		Assert:isTrue(defaultStorage:filePath:endsWith(suffix: '/theojack/options.json'));
 
 		local String is tmpPath: "/tmp/theojack_opts_{{getPid()}}.json";
-		if({ fileExists(path: tmpPath) }, { fileRemove(path: tmpPath); });
+		if { fileExists(path: tmpPath) } then { fileRemove(path: tmpPath); }
 		local OptionsStorage is storage: OptionsStorage(filePath: tmpPath);
 		Assert:isTrue(storage:loadCardStyle() == CardStyle:WIREFRAME);
 
@@ -179,9 +179,9 @@ Class of SpecUnitTest is TestTheoJack{
 	Function is testMatchEndsWithSummaryThenResets(){
 		local GameViewModel is gvm: GameViewModel(startingAmount: 500, maxRounds: 1);
 		gvm:deal();
-		if({ gvm:game:phase == GamePhase:PLAYER_TURN }, {
+		if { gvm:game:phase == GamePhase:PLAYER_TURN } then {
 			gvm:stand();
-		});
+		}
 		Assert:isTrue(gvm:game:phase == GamePhase:ROUND_OVER);
 		Assert:areEqualString('See Results', gvm:resultButtonLabel());
 
@@ -199,27 +199,27 @@ Class of SpecUnitTest is TestTheoJack{
 
 	Function is testDeckReshufflesBetweenRoundsNotMidRound(){
 		local BlackjackGame is game: BlackjackGame(startingAmount: 100000, maxRounds: 1000);
-		times(count: 40, worker: local Function(Int is _r){
+		times 40 { (Int is _r)
 			game:deal();
-			if({ game:phase == GamePhase:PLAYER_TURN }, {
+			if { game:phase == GamePhase:PLAYER_TURN } then {
 				game:stand();
-			});
+			}
 			Assert:isTrue(game:phase == GamePhase:ROUND_OVER);
 			local [String] is labels: [];
-			times(count: game:playerHand:count(), worker: local Function(Int is pi){
+			times game:playerHand:count() { (Int is pi)
 				labels:push(item: game:playerHand:cards:get(index: pi):label());
-			});
-			times(count: game:dealerHand:count(), worker: local Function(Int is di){
+			}
+			times game:dealerHand:count() { (Int is di)
 				labels:push(item: game:dealerHand:cards:get(index: di):label());
-			});
-			times(count: labels:length(), worker: local Function(Int is a){
+			}
+			times labels:length() { (Int is a)
 				while([Int is b: a + 1], { b < labels:length() }, {
 					Assert:isFalse(labels:get(index: a) == labels:get(index: b));
 					b++;
 				});
-			});
+			}
 			game:nextRound();
-		});
+		}
 	}
 
 	Function is testGamePlayDealStandAndWinLoseOverlay(){
@@ -248,15 +248,15 @@ Class of SpecUnitTest is TestTheoJack{
 
 		# Verify Dealer title on right edge (x=79) and Player title on left edge (x=0)
 		local Boolean is foundDealerR: false;
-		range(start: 3, end: 10, worker: local Function(Int is ry){
-			if({ buf:cellAt(x: 79, y: ry):ch == 'D' }, { foundDealerR: true; });
-		});
+		range 3 10 { (Int is ry)
+			if { buf:cellAt(x: 79, y: ry):ch == 'D' } then { foundDealerR: true; }
+		}
 		Assert:isTrue(foundDealerR);
 
 		local Boolean is foundPlayerL: false;
-		range(start: 11, end: 18, worker: local Function(Int is ry){
-			if({ buf:cellAt(x: 0, y: ry):ch == 'P' }, { foundPlayerL: true; });
-		});
+		range 11 18 { (Int is ry)
+			if { buf:cellAt(x: 0, y: ry):ch == 'P' } then { foundPlayerL: true; }
+		}
 		Assert:isTrue(foundPlayerL);
 
 		# Hover over -$10 button (at x=2..10, y=20..22) -> shows non-blocking tooltip above it
@@ -277,9 +277,9 @@ Class of SpecUnitTest is TestTheoJack{
 		gvm:adjustBet(delta: 10);
 		Assert:areEqualInt(20, gvm:game:currentBet);
 		gvm:deal();
-		if({ gvm:game:phase == GamePhase:PLAYER_TURN }, {
+		if { gvm:game:phase == GamePhase:PLAYER_TURN } then {
 			gvm:stand();
-		});
+		}
 		Assert:isTrue(gvm:game:phase == GamePhase:ROUND_OVER);
 		Assert:isTrue(gf:hasOpenOverlay());
 

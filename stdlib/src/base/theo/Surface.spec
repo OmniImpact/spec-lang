@@ -50,24 +50,24 @@ Class of Widget is Surface{
 	## Computes/returns measure width (`Int`) from [maxW].
 	replace Function of Int is measureWidth(Int is maxW){
 		local Int is w: width;
-		if({ w <= 0 }, {
+		if { w <= 0 } then {
 			w: child:measureWidth(maxW: maxW - padX * 2) + padX * 2;
-		});
-		if({ w > maxW }, { return maxW; });
-		if({ w < 0 }, { return 0; });
+		}
+		if { w > maxW } then { return maxW; }
+		if { w < 0 } then { return 0; }
 		return w;
 	}
 
 	## Computes/returns measure height (`Int`) from [maxW], [maxH].
 	replace Function of Int is measureHeight(Int is maxW, Int is maxH){
 		local Int is h: height;
-		if({ h <= 0 }, {
+		if { h <= 0 } then {
 			local Int is cw: measureWidth(maxW: maxW) - padX * 2;
-			if({ cw < 0 }, { cw: 0; });
+			if { cw < 0 } then { cw: 0; }
 			h: child:measureHeight(maxW: cw, maxH: maxH - padY * 2) + padY * 2;
-		});
-		if({ h > maxH }, { return maxH; });
-		if({ h < 0 }, { return 0; });
+		}
+		if { h > maxH } then { return maxH; }
+		if { h < 0 } then { return 0; }
 		return h;
 	}
 
@@ -79,14 +79,14 @@ Class of Widget is Surface{
 		boxH: h;
 		local Int is innerW: w - padX * 2;
 		local Int is innerH: h - padY * 2;
-		if({ innerW < 0 }, { innerW: 0; });
-		if({ innerH < 0 }, { innerH: 0; });
+		if { innerW < 0 } then { innerW: 0; }
+		if { innerH < 0 } then { innerH: 0; }
 		child:layout(x: x + padX, y: y + padY, w: innerW, h: innerH);
 	}
 
 	## Executes paint with [buf], [renderer].
 	replace Function is paint(TheoBuffer is buf, TheoRenderer is renderer){
-		if({ boxW <= 0 || boxH <= 0 }, { return; });
+		if { boxW <= 0 || boxH <= 0 } then { return; }
 		local TheoColor is effBg: if({ background:isSet() }, { background }, { activeTheme:surfaceBg });
 		local TheoColor is effFg: if({ foreground:isSet() }, { foreground }, { activeTheme:foreground });
 		buf:fillRect(x: boxX, y: boxY, w: boxW, h: boxH, fg: effFg, bg: effBg);

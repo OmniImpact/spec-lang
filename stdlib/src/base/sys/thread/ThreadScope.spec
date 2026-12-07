@@ -61,61 +61,61 @@ Class is ThreadScope{
 	}
 
 	local Function of Int is mergeUnhandledError(Int is primaryAddr, Int is nextAddr){
-		if({ nextAddr == 0 }, { return primaryAddr; });
-		if({ primaryAddr == 0 }, { return nextAddr; });
-		if({ primaryAddr != nextAddr }, {
+		if { nextAddr == 0 } then { return primaryAddr; }
+		if { primaryAddr == 0 } then { return nextAddr; }
+		if { primaryAddr != nextAddr } then {
 			local SpecError is primaryErr: Mem:addrToObj(addr: primaryAddr, default: Mem:scalarToAny(val: 0)) as SpecError;
 			local SpecError is nextErr: Mem:addrToObj(addr: nextAddr, default: Mem:scalarToAny(val: 0)) as SpecError;
 			primaryErr:addSecondary(error: nextErr);
-		});
+		}
 		Mem:releaseAddr(objAddr: nextAddr);
 		return primaryAddr;
 	}
 
 	local Function of Int is handleSingleErrorAddr(Int is errAddr){
-		if({ errAddr == 0 }, { return 0; });
-		if({ !hasErrorHandler || errorHandlerAddr == 0 }, {
+		if { errAddr == 0 } then { return 0; }
+		if { !hasErrorHandler || errorHandlerAddr == 0 } then {
 			Mem:retainAddr(objAddr: errAddr);
 			return errAddr;
-		});
+		}
 		local Boolean is handled: false;
 		local Int is raisedAddr: Mem:callCatching(action: local Function(){
 			local Function is errCb: Mem:addrToObj(addr: errorHandlerAddr, default: local Function of Boolean(Any is _e){ false });
 			local Any is errVal: Mem:addrToObj(addr: errAddr, default: Mem:scalarToAny(val: 0));
 			handled: invokeErrorHandler(cb: errCb, err: errVal);
 		});
-		if({ raisedAddr != 0 }, {
+		if { raisedAddr != 0 } then {
 			return raisedAddr;
-		});
-		if({ handled }, {
+		}
+		if { handled } then {
 			return 0;
-		});
+		}
 		Mem:retainAddr(objAddr: errAddr);
 		return errAddr;
 	}
 
 	local Function of Int is handleErrorAddr(Int is errAddr){
-		if({ errAddr == 0 }, { return 0; });
+		if { errAddr == 0 } then { return 0; }
 		local SpecError is errObj: Mem:addrToObj(addr: errAddr, default: Mem:scalarToAny(val: 0)) as SpecError;
 		local Array of SpecError is secs: errObj:getSecondaryErrors();
-		if({ secs:length() == 0 }, {
+		if { secs:length() == 0 } then {
 			return handleSingleErrorAddr(errAddr: errAddr);
-		});
+		}
 		local Array of SpecError is savedSecs: Array();
 		local Int is i: 0;
-		while({ i < secs:length() }, {
+		while { i < secs:length() } {
 			savedSecs:add(item: secs:get(index: i));
 			i: i + 1;
-		});
+		}
 		secs:clear();
 		local Int is mergedAddr: handleSingleErrorAddr(errAddr: errAddr);
 		i: 0;
-		while({ i < savedSecs:length() }, {
+		while { i < savedSecs:length() } {
 			local SpecError is sErr: savedSecs:get(index: i);
 			local Int is uSecAddr: handleSingleErrorAddr(errAddr: Mem:objToAddr(obj: sErr));
 			mergedAddr: mergeUnhandledError(primaryAddr: mergedAddr, nextAddr: uSecAddr);
 			i: i + 1;
-		});
+		}
 		return mergedAddr;
 	}
 
@@ -126,9 +126,9 @@ Class is ThreadScope{
 		cancelledAddr: Mem:alloc(bytes: 8);
 		Mem:storeI64(ptr: cancelledAddr, byteOffset: 0, val: 0);
 		local Int is ehAddr: Mem:objToAddr(obj: onError);
-		if({ ehAddr != 0 }, {
+		if { ehAddr != 0 } then {
 			Mem:retainAddr(objAddr: ehAddr);
-		});
+		}
 		errorHandlerAddr: ehAddr;
 		hasErrorHandler: Mem:hasClosure(cb: onError);
 	}
@@ -144,30 +144,30 @@ Class is ThreadScope{
 		local Int is tid: Thread:currentId();
 		ThreadScope:pushActiveScope(tid: tid, scopeAddr: Mem:objToAddr(obj: :));
 		local Int is bodyErrAddr: Mem:callCatching(action: local Function(){
-			if({ Mem:hasClosure(cb: body) }, {
+			if { Mem:hasClosure(cb: body) } then {
 				body(:);
-			});
+			}
 		});
 		ThreadScope:popActiveScope(tid: tid);
-		if({ bodyErrAddr != 0 }, {
+		if { bodyErrAddr != 0 } then {
 			cancel();
-		});
+		}
 		local Int is joinErrAddr: Mem:callCatching(action: local Function(){
 			joinAll();
 		});
 		local Int is finalUnhandledAddr: 0;
-		if({ bodyErrAddr != 0 }, {
+		if { bodyErrAddr != 0 } then {
 			local Int is uBodyAddr: handleErrorAddr(errAddr: bodyErrAddr);
 			Mem:releaseAddr(objAddr: bodyErrAddr);
 			finalUnhandledAddr: mergeUnhandledError(primaryAddr: finalUnhandledAddr, nextAddr: uBodyAddr);
-		});
-		if({ joinErrAddr != 0 }, {
+		}
+		if { joinErrAddr != 0 } then {
 			finalUnhandledAddr: mergeUnhandledError(primaryAddr: finalUnhandledAddr, nextAddr: joinErrAddr);
-		});
-		if({ finalUnhandledAddr != 0 }, {
+		}
+		if { finalUnhandledAddr != 0 } then {
 			Mem:raisePendingErrorAddr(addr: finalUnhandledAddr);
 			Mem:releaseAddr(objAddr: finalUnhandledAddr);
-		});
+		}
 	}
 
 	local Function is registerTask(Task is task){
@@ -186,28 +186,28 @@ Class is ThreadScope{
 			local Int is workerTid: Thread:currentId();
 			ThreadScope:pushActiveScope(tid: workerTid, scopeAddr: Mem:objToAddr(obj: :));
 			local Int is errAddr: Mem:callCatching(action: local Function(){
-				if({ hasResult }, {
+				if { hasResult } then {
 					local Any is res: task();
-					if({ !Mem:hasPendingError() }, {
+					if { !Mem:hasPendingError() } then {
 						local Int is rAddr: Mem:objToAddr(obj: res);
-						if({ rAddr != 0 }, {
+						if { rAddr != 0 } then {
 							Mem:retainAddr(objAddr: rAddr);
-						});
+						}
 						t:complete(value: res);
-					});
-				}, {
+					}
+				} else {
 					task();
-					if({ !Mem:hasPendingError() }, {
+					if { !Mem:hasPendingError() } then {
 						t:completeVoid();
-					});
-				});
+					}
+				}
 			});
 			ThreadScope:popActiveScope(tid: workerTid);
-			if({ errAddr != 0 }, {
+			if { errAddr != 0 } then {
 				cancel();
 				t:failAddr(errAddr: errAddr);
 				Mem:releaseAddr(objAddr: errAddr);
-			});
+			}
 		};
 		t:start(worker: worker);
 		return t;
@@ -224,16 +224,16 @@ Class is ThreadScope{
 			ThreadScope:pushActiveScope(tid: workerTid, scopeAddr: Mem:objToAddr(obj: :));
 			local Int is errAddr: Mem:callCatching(action: local Function(){
 				local T is res: task();
-				if({ !Mem:hasPendingError() }, {
+				if { !Mem:hasPendingError() } then {
 					t:complete(value: res);
-				});
+				}
 			});
 			ThreadScope:popActiveScope(tid: workerTid);
-			if({ errAddr != 0 }, {
+			if { errAddr != 0 } then {
 				cancel();
 				t:failAddr(errAddr: errAddr);
 				Mem:releaseAddr(objAddr: errAddr);
-			});
+			}
 		};
 		t:start(worker: worker);
 		return t;
@@ -241,14 +241,14 @@ Class is ThreadScope{
 
 	## Marks this scope as cooperatively cancelled.
 	Function is cancel(){
-		if({ cancelledAddr != 0 }, {
+		if { cancelledAddr != 0 } then {
 			Mem:atomicStoreI64(addr: cancelledAddr, val: 1);
-		});
+		}
 	}
 
 	## True when this scope has been cancelled.
 	Function of Boolean is isCancelled(){
-		if({ cancelledAddr == 0 }, { return false; });
+		if { cancelledAddr == 0 } then { return false; }
 		return Mem:atomicLoadI64(addr: cancelledAddr) != 0;
 	}
 
@@ -258,88 +258,88 @@ Class is ThreadScope{
 	Function is awaitAll(Array of Task is group, Function is then: local Function(){}){
 		local Int is primaryErrAddr: 0;
 		local Int is i: 0;
-		while({ i < group:length() }, {
+		while { i < group:length() } {
 			local Task is t: group:get(index: i);
-			if({ Mem:objToAddr(obj: t) != 0 }, {
+			if { Mem:objToAddr(obj: t) != 0 } then {
 				t:joinOnly();
-				if({ t:isFailed() && !t:isErrorConsumed() }, {
+				if { t:isFailed() && !t:isErrorConsumed() } then {
 					t:markErrorConsumed();
 					cancel();
 					local Int is tErrAddr: t:getErrorAddr();
-					if({ tErrAddr != 0 }, {
+					if { tErrAddr != 0 } then {
 						Mem:retainAddr(objAddr: tErrAddr);
 						primaryErrAddr: mergeUnhandledError(primaryAddr: primaryErrAddr, nextAddr: tErrAddr);
-					});
-				});
-			});
+					}
+				}
+			}
 			i: i + 1;
-		});
-		if({ primaryErrAddr != 0 }, {
+		}
+		if { primaryErrAddr != 0 } then {
 			Mem:raisePendingErrorAddr(addr: primaryErrAddr);
 			Mem:releaseAddr(objAddr: primaryErrAddr);
 			return;
-		});
-		if({ Mem:hasClosure(cb: then) }, {
+		}
+		if { Mem:hasClosure(cb: then) } then {
 			then();
-		});
+		}
 	}
 
 	## Joins all tasks currently in the scope and invokes [then] if no unhandled errors occurred.
 	Function is onComplete(Function is then){
 		joinAll();
-		if({ !Mem:hasPendingError() && Mem:hasClosure(cb: then) }, {
+		if { !Mem:hasPendingError() && Mem:hasClosure(cb: then) } then {
 			then();
-		});
+		}
 	}
 
 	## Joins all tasks spawned in this scope (including tasks spawned dynamically by children).
 	Function is joinAll(){
-		if({ mutex == 0 }, { return; });
+		if { mutex == 0 } then { return; }
 		local Int is idx: 0;
 		local Boolean is more: true;
 		local Int is primaryUnhandledAddr: 0;
 		local Task is emptyTask: Task();
-		while({ more }, {
+		while { more } {
 			Thread:mutexLock(handle: mutex);
 			local Int is total: tasks:length();
 			local Boolean is hasNext: idx < total;
 			local Task is nextTask: if({ hasNext }, { tasks:get(index: idx) }, { emptyTask });
 			Thread:mutexUnlock(handle: mutex);
-			if({ hasNext }, {
-				if({ Mem:objToAddr(obj: nextTask) != 0 }, {
+			if { hasNext } then {
+				if { Mem:objToAddr(obj: nextTask) != 0 } then {
 					nextTask:joinOnly();
-					if({ nextTask:isFailed() && !nextTask:isErrorConsumed() }, {
+					if { nextTask:isFailed() && !nextTask:isErrorConsumed() } then {
 						nextTask:markErrorConsumed();
 						cancel();
 						local Int is uAddr: handleErrorAddr(errAddr: nextTask:getErrorAddr());
 						primaryUnhandledAddr: mergeUnhandledError(primaryAddr: primaryUnhandledAddr, nextAddr: uAddr);
-					});
-				});
+					}
+				}
 				idx: idx + 1;
-			}, {
+			} else {
 				more: false;
-			});
-		});
-		if({ primaryUnhandledAddr != 0 }, {
+			}
+		}
+		if { primaryUnhandledAddr != 0 } then {
 			Mem:raisePendingErrorAddr(addr: primaryUnhandledAddr);
 			Mem:releaseAddr(objAddr: primaryUnhandledAddr);
-		});
+		}
 	}
 
 	## Destroys native/backing storage owned by this instance.
 	Function is destroy(){
 		joinAll();
-		if({ errorHandlerAddr != 0 }, {
+		if { errorHandlerAddr != 0 } then {
 			Mem:releaseAddr(objAddr: errorHandlerAddr);
 			errorHandlerAddr: 0;
-		});
-		if({ mutex != 0 }, {
+		}
+		if { mutex != 0 } then {
 			Thread:mutexDestroy(handle: mutex);
 			mutex: 0;
-		});
-		if({ cancelledAddr != 0 }, {
+		}
+		if { cancelledAddr != 0 } then {
 			Mem:free(ptr: cancelledAddr);
 			cancelledAddr: 0;
-		});
+		}
 	}
 }

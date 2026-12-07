@@ -31,22 +31,22 @@ Class is LspProtocol{
 				gotLine: true;
 				line: t;
 			});
-			if({ !gotLine }, {
+			if { !gotLine } then {
 				eof: true;
 				return false;
-			});
+			}
 			local String is trimmed: line:trim();
-			if({ trimmed == '' }, { return false; });
+			if { trimmed == '' } then { return false; }
 			local Int is colonIdx: trimmed:indexOf(search: ':');
-			if({ colonIdx > 0 }, {
+			if { colonIdx > 0 } then {
 				local String is hName: trimmed:substring(start: 0, end: colonIdx):toLower();
-				if({ hName == 'content-length' }, {
+				if { hName == 'content-length' } then {
 					contentLength: trimmed:substring(start: colonIdx + 1, end: trimmed:length()):trim():parseInt(default: -1);
-				});
-			});
+				}
+			}
 			return true;
 		});
-		if({ eof || contentLength <= 0 }, { return ''; });
+		if { eof || contentLength <= 0 } then { return ''; }
 		return Input:readBytes(count: contentLength);
 	}
 
@@ -125,7 +125,7 @@ Class is LspProtocol{
 
 	## Converts a `file://` [uri] to a local filesystem path.
 	Function of String is uriToPath(String is uri){
-		if({ uri:startsWith(prefix: 'file://') }, { return Uri:parse(text: uri):toFilePath(); });
+		if { uri:startsWith(prefix: 'file://') } then { return Uri:parse(text: uri):toFilePath(); }
 		return uri;
 	}
 

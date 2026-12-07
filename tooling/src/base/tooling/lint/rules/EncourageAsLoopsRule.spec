@@ -30,29 +30,29 @@ Class of LintRule is EncourageAsLoopsRule{
 	replace Function is checkClass(ClassInfo is classDef, [LintIssue] is issues){
 		currentClass: classDef:name;
 		# Exclude Loops definition itself, compiler-synthesized Enums, and held methods (no instance ':')
-		if({ currentClass != 'Loops' && classDef:baseClass != 'Enum' }, {
-			times(count: classDef:members:length(), worker: local Function(Int is mi){
+		if { currentClass != 'Loops' && classDef:baseClass != 'Enum' } then {
+			times classDef:members:length() { (Int is mi)
 				local Member is m: classDef:members:get(index: mi);
-				if({ m:kind == MemberKind:METHOD && !m:hasModifier(kw: Keyword:HELD) }, {
-					times(count: m:body:length(), worker: local Function(Int is si){
+				if { m:kind == MemberKind:METHOD && !m:hasModifier(kw: Keyword:HELD) } then {
+					times m:body:length() { (Int is si)
 						checkStatement(stmt: m:body:get(index: si), issues: issues);
-					});
-				});
-				if({ m:kind == MemberKind:CLASS }, {
+					}
+				}
+				if { m:kind == MemberKind:CLASS } then {
 					checkClass(classDef: m:nestedClass, issues: issues);
-				});
-			});
-		});
+				}
+			}
+		}
 	}
 
 	replace Function is checkExpression(Expression is expr, [LintIssue] is issues){
 		match(on: expr, when: [
 			Expression:Call: local Function(CallData is cd){
 				local String is targetName: extractTargetName(target: cd:target);
-				if({ targetName == 'Loops' }, {
+				if { targetName == 'Loops' } then {
 					local String is msg: "Direct call to 'Loops:{{cd:name}}': import 'as Loops()' in using and use bare '{{cd:name}}(...)'.";
 					issues:push(item: LintIssue(line: expr:line, isWarning: false, message: msg));
-				});
+				}
 			}
 		], default: {});
 

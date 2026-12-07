@@ -53,16 +53,16 @@ Class of Node is MarkdownView{
 		contentCol: Column(gapPt: :markdownTheme:blockGapPt, crossAlign: Align:STRETCH);
 		contentCol:setPaddingPt(all: :markdownTheme:paddingPt);
 
-		if({ :scrollable }, {
+		if { :scrollable } then {
 			scrollView: ScrollView(
 				child: contentCol,
 				showEndCaps: true,
 				showJumpButtons: true
 			);
 			addChild(child: scrollView);
-		}, {
+		} else {
 			addChild(child: contentCol);
-		});
+		}
 
 		rebuild();
 
@@ -71,9 +71,9 @@ Class of Node is MarkdownView{
 			emitter: :markdown,
 			collector: :markdown:collect(onEmit: local Function(String is _next){
 				rebuild();
-				if({ :scrollable }, {
+				if { :scrollable } then {
 					scrollView:scrollTo(y: 0, animate: false);
-				});
+				}
 			})
 		);
 	}
@@ -95,32 +95,32 @@ Class of Node is MarkdownView{
 		local String is out: '';
 		local Int is len: low:runeCount();
 		local Int is i: 0;
-		while({ i < len }, {
+		while { i < len } {
 			local Int is cp: low:codePointAtRune(runeIndex: i, default: 0);
 			local Boolean is isAlnum: (cp >= 97 && cp <= 122) || (cp >= 48 && cp <= 57);
-			if({ isAlnum || cp == 45 }, {
+			if { isAlnum || cp == 45 } then {
 				out: out . low:runeAt(runeIndex: i, default: '');
-			}, {
-				if({ cp == 32 || cp == 95 }, {
+			} else {
+				if { cp == 32 || cp == 95 } then {
 					out: out . '-';
-				});
-			});
+				}
+			}
 			i: i + 1;
-		});
+		}
 		return out;
 	}
 
 	## Performs scroll to anchor ([anchor]), returning `true` on success.
 	Function of Boolean is scrollToAnchor(String is anchor){
-		if({ !scrollable }, { return false; });
+		if { !scrollable } then { return false; }
 		local String is slug: anchor:trim():toLower();
-		if({ slug:sStartsWith(prefix: '#') }, {
+		if { slug:sStartsWith(prefix: '#') } then {
 			slug: slug:sliceRunes(start: 1, end: slug:runeCount());
-		});
-		if({ slug == '' || !anchorNodes:has(key: slug) }, { return false; });
+		}
+		if { slug == '' || !anchorNodes:has(key: slug) } then { return false; }
 		local Node is targetNode: anchorNodes:get(key: slug, default: Node());
 		local Int is relY: targetNode:bounds:y - contentCol:bounds:y;
-		if({ relY < 0 }, { relY: 0; });
+		if { relY < 0 } then { relY: 0; }
 		scrollView:scrollTo(y: relY, animate: true);
 		return true;
 	}
@@ -132,23 +132,23 @@ Class of Node is MarkdownView{
 
 	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
-		if({ children:length() > 0 }, {
+		if { children:length() > 0 } then {
 			local Size is csz: children:get(index: 0):measure(c: c);
 			return Size(width: c:clampW(w: csz:width), height: c:clampH(h: csz:height));
-		});
+		}
 		return Size(width: c:clampW(w: 0), height: c:clampH(h: 0));
 	}
 
 	## Arranges this node and its children inside [bounds].
 	replace Function is onArrange(Rect is bounds){
-		if({ children:length() > 0 }, {
+		if { children:length() > 0 } then {
 			children:get(index: 0):arrange(bounds: bounds);
-		});
-		if({ pendingAnchor != '' }, {
+		}
+		if { pendingAnchor != '' } then {
 			local String is anc: pendingAnchor;
 			pendingAnchor: '';
 			scrollToAnchor(anchor: anc);
-		});
+		}
 	}
 
 	local Function of String is cleanInline(String is raw){
@@ -157,64 +157,64 @@ Class of Node is MarkdownView{
 		out: out:sReplaceAll(search: '__', replacement: '');
 		out: out:sReplaceAll(search: '`', replacement: '');
 		local Int is safety: 0;
-		while({ safety < 64 }, {
+		while { safety < 64 } {
 			local Int is lb: out:sFind(needle: '[');
-			if({ lb < 0 }, { return out; });
+			if { lb < 0 } then { return out; }
 			local Int is rb: out:sFind(needle: '](', fromRune: lb);
-			if({ rb < 0 }, { return out; });
+			if { rb < 0 } then { return out; }
 			local Int is rp: out:sFind(needle: ')', fromRune: rb + 2);
-			if({ rp < 0 }, { return out; });
+			if { rp < 0 } then { return out; }
 			local String is before: out:sliceRunes(start: 0, end: lb);
 			local String is label: out:sliceRunes(start: lb + 1, end: rb);
 			local String is after: out:sliceRunes(start: rp + 1, end: out:runeCount());
 			out: before . label . after;
 			safety: safety + 1;
-		});
+		}
 		return out;
 	}
 
 	local Function of Boolean is hasInlineLinks(String is raw){
 		local Int is lb: raw:sFind(needle: '[');
-		if({ lb < 0 }, { return false; });
+		if { lb < 0 } then { return false; }
 		local Int is rb: raw:sFind(needle: '](', fromRune: lb);
-		if({ rb < 0 }, { return false; });
+		if { rb < 0 } then { return false; }
 		local Int is rp: raw:sFind(needle: ')', fromRune: rb + 2);
 		return rp > rb;
 	}
 
 	local Function of Boolean is linkResolves(String is target){
 		local String is t: target:trim();
-		if({ t == '' }, { return false; });
-		if({ t:sStartsWith(prefix: '#@arg:') }, { return true; });
-		if({ t:sStartsWith(prefix: '#') }, {
+		if { t == '' } then { return false; }
+		if { t:sStartsWith(prefix: '#@arg:') } then { return true; }
+		if { t:sStartsWith(prefix: '#') } then {
 			local String is slug: t:sliceRunes(start: 1, end: t:runeCount()):trim():toLower();
 			return slug != '' && knownAnchors:has(key: slug);
-		});
+		}
 		return canResolveLink(t);
 	}
 
 	local Function is highlightSigArg(String is sigTag, String is argName, Boolean is active){
-		if({ !sigEditorsByTag:has(key: sigTag) }, { return; });
+		if { !sigEditorsByTag:has(key: sigTag) } then { return; }
 		local CodeEditorView is ed: sigEditorsByTag:get(key: sigTag, default: CodeEditorView());
-		if({ !active }, {
+		if { !active } then {
 			ed:hasSelection: false;
 			ed:selAnchorLine: 0;
 			ed:selAnchorCol: 0;
 			ed:cursorLine: 0;
 			ed:cursorCol: 0;
 			return;
-		});
+		}
 		local String is sigText: ed:text:current();
 		local String is pattern: ' is ' . argName;
 		local Int is pIdx: sigText:sFind(needle: pattern);
 		local Int is col: if({ pIdx >= 0 }, { pIdx + 4 }, { sigText:sFind(needle: argName) });
-		if({ col >= 0 }, {
+		if { col >= 0 } then {
 			ed:hasSelection: true;
 			ed:selAnchorLine: 0;
 			ed:selAnchorCol: col;
 			ed:cursorLine: 0;
 			ed:cursorCol: col + argName:runeCount();
-		});
+		}
 	}
 
 	local Function of MarkdownLink is makeInlineArgRef(String is label, String is target, Float is scale){
@@ -273,13 +273,13 @@ Class of Node is MarkdownView{
 	local Function is appendWords(Array of Node is out, String is text, Float is scale, Boolean is bold, Boolean is muted){
 		local Array of String is words: text:sSplit(delimiter: ' ');
 		local Int is wi: 0;
-		while({ wi < words:length() }, {
+		while { wi < words:length() } {
 			local String is w: words:get(index: wi):trim();
-			if({ w != '' }, {
+			if { w != '' } then {
 				out:add(item: Label(text: w, sizeMultiplier: scale, bold: bold, muted: muted) as Node);
-			});
+			}
 			wi: wi + 1;
-		});
+		}
 	}
 
 	local Function of Node is buildInlineNode(
@@ -289,9 +289,9 @@ Class of Node is MarkdownView{
 		Boolean is muted,
 		String is prefixMarker
 	){
-		if({ !hasInlineLinks(raw: raw) }, {
+		if { !hasInlineLinks(raw: raw) } then {
 			local TextView is tv: makeSelectableText(text: cleanInline(raw: raw), scale: scale);
-			if({ prefixMarker == '' }, { return tv as Node; });
+			if { prefixMarker == '' } then { return tv as Node; }
 			return SectionH(
 				children: Array([
 					Label(text: prefixMarker, sizeMultiplier: scale, bold: true) as Node,
@@ -300,59 +300,59 @@ Class of Node is MarkdownView{
 				flexFlags: Array([false, true]),
 				gapPt: 6.0
 			) as Node;
-		});
+		}
 
 		local Array of Node is segs: Array();
 		local Int is pos: 0;
 		local Int is len: raw:runeCount();
 		local Int is safety: 0;
-		while({ pos < len && safety < 64 }, {
+		while { pos < len && safety < 64 } {
 			local Int is lb: raw:sFind(needle: '[', fromRune: pos);
-			if({ lb < 0 }, {
+			if { lb < 0 } then {
 				local String is tail: cleanInline(raw: raw:sliceRunes(start: pos, end: len)):trim();
-				if({ tail != '' }, {
+				if { tail != '' } then {
 					appendWords(out: segs, text: tail, scale: scale, bold: bold, muted: muted);
-				});
+				}
 				pos: len;
-			}, {
+			} else {
 				local Int is rb: raw:sFind(needle: '](', fromRune: lb);
 				local Int is rp: if({ rb >= 0 }, { raw:sFind(needle: ')', fromRune: rb + 2) }, { -1 });
-				if({ rb < 0 || rp < 0 }, {
+				if { rb < 0 || rp < 0 } then {
 					local String is rest: cleanInline(raw: raw:sliceRunes(start: pos, end: len)):trim();
-					if({ rest != '' }, {
+					if { rest != '' } then {
 						appendWords(out: segs, text: rest, scale: scale, bold: bold, muted: muted);
-					});
+					}
 					pos: len;
-				}, {
+				} else {
 					local String is beforeRaw: raw:sliceRunes(start: pos, end: lb);
 					local String is beforeClean: cleanInline(raw: beforeRaw):trim();
-					if({ beforeClean != '' }, {
+					if { beforeClean != '' } then {
 						appendWords(out: segs, text: beforeClean, scale: scale, bold: bold, muted: muted);
-					});
+					}
 					local String is linkLbl: cleanInline(raw: raw:sliceRunes(start: lb + 1, end: rb)):trim();
 					local String is linkTgt: raw:sliceRunes(start: rb + 2, end: rp):trim();
-					if({ linkLbl != '' && linkTgt != '' }, {
-						if({ linkTgt:sStartsWith(prefix: '#@arg:') }, {
+					if { linkLbl != '' && linkTgt != '' } then {
+						if { linkTgt:sStartsWith(prefix: '#@arg:') } then {
 							segs:add(item: :makeInlineArgRef(label: linkLbl, target: linkTgt, scale: scale) as Node);
-						}, {
-							if({ linkResolves(target: linkTgt) }, {
+						} else {
+							if { linkResolves(target: linkTgt) } then {
 								segs:add(item: :makeInlineLink(label: linkLbl, target: linkTgt, scale: scale, bold: bold) as Node);
-							}, {
+							} else {
 								appendWords(out: segs, text: linkLbl, scale: scale, bold: bold, muted: muted);
-							});
-						});
-					});
+							}
+						}
+					}
 					pos: rp + 1;
-				});
-			});
+				}
+			}
 			safety: safety + 1;
-		});
+		}
 
-		if({ segs:length() == 0 }, {
+		if { segs:length() == 0 } then {
 			return :makeSelectableText(text: :cleanInline(raw: raw), scale: scale) as Node;
-		});
+		}
 		local FlowH is flow: FlowH(children: segs, mainGapPt: 4.0, crossGapPt: 2.0);
-		if({ prefixMarker == '' }, { return flow as Node; });
+		if { prefixMarker == '' } then { return flow as Node; }
 		return SectionH(
 			children: Array([
 				Label(text: prefixMarker, sizeMultiplier: scale, bold: true) as Node,
@@ -364,38 +364,38 @@ Class of Node is MarkdownView{
 	}
 
 	local Function of Boolean is isRuleLine(String is trimmed){
-		if({ trimmed == '---' || trimmed == '***' || trimmed == '___' }, { return true; });
-		if({ trimmed:runeCount() >= 3 }, {
-			if({ trimmed:sStartsWith(prefix: '----') || trimmed:sStartsWith(prefix: '****') || trimmed:sStartsWith(prefix: '____') }, {
+		if { trimmed == '---' || trimmed == '***' || trimmed == '___' } then { return true; }
+		if { trimmed:runeCount() >= 3 } then {
+			if { trimmed:sStartsWith(prefix: '----') || trimmed:sStartsWith(prefix: '****') || trimmed:sStartsWith(prefix: '____') } then {
 				return true;
-			});
-		});
+			}
+		}
 		return false;
 	}
 
 	local Function of Int is headingLevel(String is trimmed){
-		if({ trimmed:sStartsWith(prefix: '#### ') }, { return 4; });
-		if({ trimmed:sStartsWith(prefix: '### ') }, { return 3; });
-		if({ trimmed:sStartsWith(prefix: '## ') }, { return 2; });
-		if({ trimmed:sStartsWith(prefix: '# ') }, { return 1; });
+		if { trimmed:sStartsWith(prefix: '#### ') } then { return 4; }
+		if { trimmed:sStartsWith(prefix: '### ') } then { return 3; }
+		if { trimmed:sStartsWith(prefix: '## ') } then { return 2; }
+		if { trimmed:sStartsWith(prefix: '# ') } then { return 1; }
 		return 0;
 	}
 
 	local Function of Int is orderedListPrefixEnd(String is trimmed){
 		local Int is len: trimmed:runeCount();
-		if({ len < 3 }, { return -1; });
+		if { len < 3 } then { return -1; }
 		local Int is i: 0;
-		while({ i < len && i < 6 }, {
+		while { i < len && i < 6 } {
 			local Int is cp: trimmed:codePointAtRune(runeIndex: i, default: 0);
-			if({ cp >= 48 && cp <= 57 }, {
+			if { cp >= 48 && cp <= 57 } then {
 				i: i + 1;
-			}, {
-				if({ i > 0 && cp == 46 && (i + 1) < len && trimmed:codePointAtRune(runeIndex: i + 1, default: 0) == 32 }, {
+			} else {
+				if { i > 0 && cp == 46 && (i + 1) < len && trimmed:codePointAtRune(runeIndex: i + 1, default: 0) == 32 } then {
 					return i + 2;
-				});
+				}
 				return -1;
-			});
-		});
+			}
+		}
 		return -1;
 	}
 
@@ -404,7 +404,7 @@ Class of Node is MarkdownView{
 	}
 
 	local Function of Boolean is isTableSeparator(String is trimmed){
-		if({ !isTableLine(trimmed: trimmed) }, { return false; });
+		if { !isTableLine(trimmed: trimmed) } then { return false; }
 		return trimmed:sContains(needle: '---');
 	}
 
@@ -413,26 +413,26 @@ Class of Node is MarkdownView{
 		local Array of String is cells: Array();
 		local Int is start: 0;
 		local Int is end: rawParts:length();
-		if({ end > 0 && rawParts:get(index: 0):trim() == '' }, { start: 1; });
-		if({ end > start && rawParts:get(index: end - 1):trim() == '' }, { end: end - 1; });
+		if { end > 0 && rawParts:get(index: 0):trim() == '' } then { start: 1; }
+		if { end > start && rawParts:get(index: end - 1):trim() == '' } then { end: end - 1; }
 		local Int is i: start;
-		while({ i < end }, {
+		while { i < end } {
 			cells:add(item: rawParts:get(index: i):trim());
 			i: i + 1;
-		});
+		}
 		return cells;
 	}
 
 	local Function of Boolean is isBlockStart(String is trimmed){
-		if({ trimmed == '' }, { return true; });
-		if({ trimmed:sStartsWith(prefix: '```') }, { return true; });
-		if({ trimmed:sStartsWith(prefix: '<!--') }, { return true; });
-		if({ headingLevel(trimmed: trimmed) > 0 }, { return true; });
-		if({ isRuleLine(trimmed: trimmed) }, { return true; });
-		if({ isTableLine(trimmed: trimmed) }, { return true; });
-		if({ trimmed:sStartsWith(prefix: '>') }, { return true; });
-		if({ trimmed:sStartsWith(prefix: '- ') || trimmed:sStartsWith(prefix: '* ') || trimmed:sStartsWith(prefix: '+ ') }, { return true; });
-		if({ orderedListPrefixEnd(trimmed: trimmed) > 0 }, { return true; });
+		if { trimmed == '' } then { return true; }
+		if { trimmed:sStartsWith(prefix: '```') } then { return true; }
+		if { trimmed:sStartsWith(prefix: '<!--') } then { return true; }
+		if { headingLevel(trimmed: trimmed) > 0 } then { return true; }
+		if { isRuleLine(trimmed: trimmed) } then { return true; }
+		if { isTableLine(trimmed: trimmed) } then { return true; }
+		if { trimmed:sStartsWith(prefix: '>') } then { return true; }
+		if { trimmed:sStartsWith(prefix: '- ') || trimmed:sStartsWith(prefix: '* ') || trimmed:sStartsWith(prefix: '+ ') } then { return true; }
+		if { orderedListPrefixEnd(trimmed: trimmed) > 0 } then { return true; }
 		return false;
 	}
 
@@ -445,13 +445,13 @@ Class of Node is MarkdownView{
 	}
 
 	local Function is addHeading(Int is level, String is text, Boolean is isFirst){
-		if({ !isFirst && markdownTheme:headingTopGapPt > 0.0 }, {
+		if { !isFirst && markdownTheme:headingTopGapPt > 0.0 } then {
 			addSpacer(heightPt: markdownTheme:headingTopGapPt);
-		});
+		}
 		local Float is scale: markdownTheme:h4Scale;
-		if({ level == 1 }, { scale: markdownTheme:h1Scale; });
-		if({ level == 2 }, { scale: markdownTheme:h2Scale; });
-		if({ level == 3 }, { scale: markdownTheme:h3Scale; });
+		if { level == 1 } then { scale: markdownTheme:h1Scale; }
+		if { level == 2 } then { scale: markdownTheme:h2Scale; }
+		if { level == 3 } then { scale: markdownTheme:h3Scale; }
 
 		local String is prefix: if({ level == 1 }, { '# ' }, {
 			if({ level == 2 }, { '## ' }, {
@@ -467,11 +467,11 @@ Class of Node is MarkdownView{
 			prefixMarker: ''
 		);
 		local String is slug: toAnchorSlug(headingText: body);
-		if({ pendingHeadingIcon != '' }, {
+		if { pendingHeadingIcon != '' } then {
 			local String is iconKey: pendingHeadingIcon;
 			pendingHeadingIcon: '';
 			local String is iconSvg: headingIcons:getString(key: iconKey);
-			if({ iconSvg != '' }, {
+			if { iconSvg != '' } then {
 				local Float is iconPt: 14.0 * scale;
 				headingNode: Row(
 					gapPt: 6.0,
@@ -482,32 +482,32 @@ Class of Node is MarkdownView{
 						headingNode
 					])
 				) as Node;
-			});
-		});
-		if({ slug != '' && !anchorNodes:has(key: slug) }, {
+			}
+		}
+		if { slug != '' && !anchorNodes:has(key: slug) } then {
 			anchorNodes:set(key: slug, value: headingNode);
-		});
+		}
 		addBlock(child: headingNode);
 
-		if({ level <= 2 && markdownTheme:showHeadingRules }, {
+		if { level <= 2 && markdownTheme:showHeadingRules } then {
 			addBlock(child: Line(
 				orientation: Line:HORIZONTAL,
 				thicknessPt: 1.0,
 				color: markdownTheme:ruleColor
 			));
-		});
+		}
 	}
 
 	local Function is addCodeBlock(String is lang, String is code){
 		local Column is inner: Column(gapPt: 4.0, crossAlign: Align:STRETCH);
-		if({ lang != '' && markdownTheme:showCodeLanguageHeader }, {
+		if { lang != '' && markdownTheme:showCodeLanguageHeader } then {
 			inner:addChildFlex(child: Label(
 				text: lang:toUpper(),
 				sizeMultiplier: 0.78,
 				bold: true,
 				muted: true
 			), expand: false);
-		});
+		}
 		local CodeEditorView is editor: CodeEditorView(
 			text: TextEmitter(initial: code),
 			language: TextEmitter(initial: lang),
@@ -522,10 +522,10 @@ Class of Node is MarkdownView{
 			lineGapPt: markdownTheme:codeLineGapPt
 		);
 		inner:addChildFlex(child: editor, expand: false);
-		if({ pendingSigTag != '' }, {
+		if { pendingSigTag != '' } then {
 			sigEditorsByTag:set(key: pendingSigTag, value: editor);
 			pendingSigTag: '';
-		});
+		}
 
 		local Panel is card: Panel(
 			child: inner,
@@ -535,18 +535,18 @@ Class of Node is MarkdownView{
 	}
 
 	local Function is addTable(Array of Array of String is rows){
-		if({ rows:length() == 0 }, { return; });
+		if { rows:length() == 0 } then { return; }
 		local Int is colCount: rows:get(index: 0):length();
-		if({ colCount <= 0 }, { return; });
+		if { colCount <= 0 } then { return; }
 
 		local Column is tableCol: Column(gapPt: 5.0, crossAlign: Align:STRETCH);
 		local Int is r: 0;
-		while({ r < rows:length() }, {
+		while { r < rows:length() } {
 			local Array of String is rowCells: rows:get(index: r);
 			local Array of Node is cellNodes: Array();
 			local Array of Boolean is flags: Array();
 			local Int is c: 0;
-			while({ c < colCount }, {
+			while { c < colCount } {
 				local String is rawCell: if({ c < rowCells:length() }, { rowCells:get(index: c) }, { '' });
 				cellNodes:add(item: buildInlineNode(
 					raw: rawCell,
@@ -557,7 +557,7 @@ Class of Node is MarkdownView{
 				));
 				flags:add(item: true);
 				c: c + 1;
-			});
+			}
 
 			local SectionH is rowNode: SectionH(
 				children: cellNodes,
@@ -565,15 +565,15 @@ Class of Node is MarkdownView{
 				gapPt: 10.0
 			);
 			tableCol:addChildFlex(child: rowNode, expand: false);
-			if({ r + 1 < rows:length() }, {
+			if { r + 1 < rows:length() } then {
 				tableCol:addChildFlex(child: Line(
 					orientation: Line:HORIZONTAL,
 					thicknessPt: if({ r == 0 }, { 1.5 }, { 1.0 }),
 					color: markdownTheme:ruleColor
 				), expand: false);
-			});
+			}
 			r: r + 1;
-		});
+		}
 
 		addBlock(child: Panel(child: tableCol, paddingPt: 8.0));
 	}
@@ -604,29 +604,29 @@ Class of Node is MarkdownView{
 		local Int is spaces: 0;
 		local Int is i: 0;
 		local Int is len: rawLine:runeCount();
-		while({ i < len }, {
+		while { i < len } {
 			local Int is cp: rawLine:codePointAtRune(runeIndex: i, default: 0);
-			if({ cp == 32 }, {
+			if { cp == 32 } then {
 				spaces: spaces + 1;
 				i: i + 1;
-			}, {
-				if({ cp == 9 }, {
+			} else {
+				if { cp == 9 } then {
 					spaces: spaces + 2;
 					i: i + 1;
-				}, {
+				} else {
 					return spaces / 2;
-				});
-			});
-		});
+				}
+			}
+		}
 		return spaces / 2;
 	}
 
 	local Function is addListItem(String is marker, String is text, Int is nestLevel){
 		local String is effMarker: marker;
-		if({ marker == '•' }, {
-			if({ nestLevel == 1 }, { effMarker: '◦'; });
-			if({ nestLevel >= 2 }, { effMarker: '▪'; });
-		});
+		if { marker == '•' } then {
+			if { nestLevel == 1 } then { effMarker: '◦'; }
+			if { nestLevel >= 2 } then { effMarker: '▪'; }
+		}
 		local Node is itemNode: buildInlineNode(
 			raw: text,
 			scale: markdownTheme:bodyScale,
@@ -639,9 +639,9 @@ Class of Node is MarkdownView{
 	}
 
 	local Function of String is headingPrefix(Int is hl){
-		if({ hl == 1 }, { return '# '; });
-		if({ hl == 2 }, { return '## '; });
-		if({ hl == 3 }, { return '### '; });
+		if { hl == 1 } then { return '# '; }
+		if { hl == 2 } then { return '## '; }
+		if { hl == 3 } then { return '### '; }
 		return '#### ';
 	}
 
@@ -649,45 +649,45 @@ Class of Node is MarkdownView{
 		knownAnchors:clear();
 		local Boolean is inFence: false;
 		local Int is i: 0;
-		while({ i < lines:length() }, {
+		while { i < lines:length() } {
 			local String is t: lines:get(index: i):trim();
-			if({ t:sStartsWith(prefix: '```') }, {
+			if { t:sStartsWith(prefix: '```') } then {
 				inFence: !inFence;
-			}, { if({ !inFence }, {
+			} else { if { !inFence } then {
 				local Int is hl: headingLevel(trimmed: t);
-				if({ hl > 0 }, {
+				if { hl > 0 } then {
 					local String is prefix: headingPrefix(hl: hl);
 					local String is body: t:sliceRunes(start: prefix:runeCount(), end: t:runeCount()):trim();
 					local String is slug: toAnchorSlug(headingText: body);
-					if({ slug != '' }, { knownAnchors:set(key: slug, value: true); });
-				});
-			}); });
+					if { slug != '' } then { knownAnchors:set(key: slug, value: true); }
+				}
+			} }
 			i: i + 1;
-		});
+		}
 	}
 
 	local Function of Int is rebuildSpecialBlock(Array of String is lines, Int is startI, Int is n, String is trimmed, String is lf, Boolean is isFirstBlock){
 		local Int is i: startI;
-		if({ trimmed:sStartsWith(prefix: '<!--') }, {
-			if({ trimmed:sStartsWith(prefix: '<!-- @sig ') && trimmed:sContains(needle: '-->') }, {
+		if { trimmed:sStartsWith(prefix: '<!--') } then {
+			if { trimmed:sStartsWith(prefix: '<!-- @sig ') && trimmed:sContains(needle: '-->') } then {
 				local Int is endC: trimmed:sFind(needle: '-->');
 				pendingSigTag: trimmed:sliceRunes(start: 10, end: endC):trim();
-			});
-			if({ trimmed:sStartsWith(prefix: '<!-- @icon ') && trimmed:sContains(needle: '-->') }, {
+			}
+			if { trimmed:sStartsWith(prefix: '<!-- @icon ') && trimmed:sContains(needle: '-->') } then {
 				local Int is endI: trimmed:sFind(needle: '-->');
 				pendingHeadingIcon: trimmed:sliceRunes(start: 11, end: endI):trim();
-			});
-			while({ i < n && !lines:get(index: i):sContains(needle: '-->') }, { i: i + 1; });
+			}
+			while { i < n && !lines:get(index: i):sContains(needle: '-->') } { i: i + 1; }
 			return i + 1;
-		});
+		}
 		local String is lang: trimmed:sliceRunes(start: 3, end: trimmed:runeCount()):trim();
 		local String is code: '';
 		i: i + 1;
-		while({ i < n && !lines:get(index: i):trim():sStartsWith(prefix: '```') }, {
+		while { i < n && !lines:get(index: i):trim():sStartsWith(prefix: '```') } {
 			code: if({ code == '' }, { lines:get(index: i) }, { code . lf . lines:get(index: i) });
 			i: i + 1;
-		});
-		if({ i < n }, { i: i + 1; });
+		}
+		if { i < n } then { i: i + 1; }
 		addCodeBlock(lang: lang, code: code);
 		return i;
 	}
@@ -703,10 +703,10 @@ Class of Node is MarkdownView{
 		local String is lf: String:fromCodePoint(code: 10);
 		local String is crlf: String:fromCodePoint(code: 13) . lf;
 		local String is src: markdown:current():sReplaceAll(search: crlf, replacement: lf);
-		if({ src:trim() == '' }, {
+		if { src:trim() == '' } then {
 			markLayoutDirty();
 			return;
-		});
+		}
 
 		local Array of String is lines: src:sSplit(delimiter: lf);
 		preScanAnchors(lines: lines);
@@ -714,50 +714,50 @@ Class of Node is MarkdownView{
 		local Int is i: 0;
 		local Boolean is isFirstBlock: true;
 
-		while({ i < n }, {
+		while { i < n } {
 			local String is line: lines:get(index: i);
 			local String is trimmed: line:trim();
 
-			if({ trimmed:sStartsWith(prefix: '<!--') || trimmed:sStartsWith(prefix: '```') }, {
+			if { trimmed:sStartsWith(prefix: '<!--') || trimmed:sStartsWith(prefix: '```') } then {
 				local Boolean is wasFence: trimmed:sStartsWith(prefix: '```');
 				i: rebuildSpecialBlock(lines: lines, startI: i, n: n, trimmed: trimmed, lf: lf, isFirstBlock: isFirstBlock);
-				if({ wasFence }, { isFirstBlock: false; });
-			}, {
+				if { wasFence } then { isFirstBlock: false; }
+			} else {
 					local Int is hLevel: headingLevel(trimmed: trimmed);
-					if({ hLevel > 0 }, {
+					if { hLevel > 0 } then {
 						addHeading(level: hLevel, text: trimmed, isFirst: isFirstBlock);
 						isFirstBlock: false;
 						i: i + 1;
-					}, { if({ isRuleLine(trimmed: trimmed) }, {
+					} else { if { isRuleLine(trimmed: trimmed) } then {
 						addBlock(child: Line(orientation: Line:HORIZONTAL, thicknessPt: 1.0, color: markdownTheme:ruleColor));
 						isFirstBlock: false;
 						i: i + 1;
-					}, { if({ isTableLine(trimmed: trimmed) }, {
+					} else { if { isTableLine(trimmed: trimmed) } then {
 						i: parseAndAddTable(lines: lines, startI: i, n: n);
 						isFirstBlock: false;
-					}, { if({ trimmed:sStartsWith(prefix: '>') }, {
+					} else { if { trimmed:sStartsWith(prefix: '>') } then {
 						i: parseAndAddQuote(lines: lines, startI: i, n: n);
 						isFirstBlock: false;
-					}, { if({ trimmed:sStartsWith(prefix: '- ') || trimmed:sStartsWith(prefix: '* ') || trimmed:sStartsWith(prefix: '+ ') }, {
+					} else { if { trimmed:sStartsWith(prefix: '- ') || trimmed:sStartsWith(prefix: '* ') || trimmed:sStartsWith(prefix: '+ ') } then {
 						local String is itemText: trimmed:sliceRunes(start: 2, end: trimmed:runeCount()):trim();
 						addListItem(marker: '•', text: itemText, nestLevel: listNestLevel(rawLine: line));
 						isFirstBlock: false;
 						i: i + 1;
-					}, {
+					} else {
 						local Int is ordEnd: orderedListPrefixEnd(trimmed: trimmed);
-						if({ ordEnd > 0 }, {
+						if { ordEnd > 0 } then {
 							local String is marker: trimmed:sliceRunes(start: 0, end: ordEnd - 1);
 							local String is itemText: trimmed:sliceRunes(start: ordEnd, end: trimmed:runeCount()):trim();
 							addListItem(marker: marker, text: itemText, nestLevel: listNestLevel(rawLine: line));
 							isFirstBlock: false;
 							i: i + 1;
-						}, {
+						} else {
 							i: parseAndAddParagraph(lines: lines, startI: i, n: n, trimmed: trimmed);
 							isFirstBlock: false;
-						});
-					}); }); }); }); });
-			});
-		});
+						}
+					} } } } }
+			}
+		}
 
 		markLayoutDirty();
 	}
@@ -765,11 +765,11 @@ Class of Node is MarkdownView{
 	local Function of Int is parseAndAddTable(Array of String is lines, Int is startI, Int is n){
 		local Int is i: startI;
 		local Array of Array of String is rows: Array();
-		while({ i < n && isTableLine(trimmed: lines:get(index: i):trim()) }, {
+		while { i < n && isTableLine(trimmed: lines:get(index: i):trim()) } {
 			local String is tLine: lines:get(index: i):trim();
-			if({ !isTableSeparator(trimmed: tLine) }, { rows:add(item: parseTableCells(trimmed: tLine)); });
+			if { !isTableSeparator(trimmed: tLine) } then { rows:add(item: parseTableCells(trimmed: tLine)); }
 			i: i + 1;
-		});
+		}
 		addTable(rows: rows);
 		return i;
 	}
@@ -777,14 +777,14 @@ Class of Node is MarkdownView{
 	local Function of Int is parseAndAddQuote(Array of String is lines, Int is startI, Int is n){
 		local Int is i: startI;
 		local String is qText: '';
-		while({ i < n && lines:get(index: i):trim():sStartsWith(prefix: '>') }, {
+		while { i < n && lines:get(index: i):trim():sStartsWith(prefix: '>') } {
 			local String is qt: lines:get(index: i):trim();
 			local String is piece: qt:sliceRunes(start: 1, end: qt:runeCount()):trim();
-			if({ piece != '' }, {
+			if { piece != '' } then {
 				qText: if({ qText == '' }, { piece }, { qText . ' ' . piece });
-			});
+			}
 			i: i + 1;
-		});
+		}
 		addQuote(text: qText);
 		return i;
 	}
@@ -793,10 +793,10 @@ Class of Node is MarkdownView{
 		local Int is i: startI + 1;
 		local Array of String is paraParts: Array();
 		paraParts:add(item: trimmed);
-		while({ i < n && !isBlockStart(trimmed: lines:get(index: i):trim()) }, {
+		while { i < n && !isBlockStart(trimmed: lines:get(index: i):trim()) } {
 			paraParts:add(item: lines:get(index: i):trim());
 			i: i + 1;
-		});
+		}
 		local String is para: paraParts:join(separator: ' ');
 		addBlock(child: buildInlineNode(
 			raw: para,

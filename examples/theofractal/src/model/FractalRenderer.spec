@@ -17,10 +17,10 @@ Class is FractalRenderer{
 		Int is h,
 		Boolean is antialiasing: false
 	){
-		if({ w <= 0 || h <= 0 }, { return SampleGrid(); });
-		if({ !antialiasing }, {
+		if { w <= 0 || h <= 0 } then { return SampleGrid(); }
+		if { !antialiasing } then {
 			return fractal:sampleGridChannels(viewport: viewport, w: w, h: h);
-		});
+		}
 
 		local Int is sw: w * 2;
 		local Int is sh: h * 2;
@@ -44,11 +44,11 @@ Class is FractalRenderer{
 				local Float is c11: sub:coverage:get(index: i11);
 				local Float is cSum: c00 + c10 + c01 + c11;
 
-				if({ cSum <= 0.0 }, {
+				if { cSum <= 0.0 } then {
 					pal:push(item: -1.0);
 					cov:push(item: 0.0);
 					glow:push(item: 0.0);
-				}, {
+				} else {
 					local Float is p00: if({ c00 > 0.0 }, { sub:paletteT:get(index: i00) }, { 0.0 });
 					local Float is p10: if({ c10 > 0.0 }, { sub:paletteT:get(index: i10) }, { 0.0 });
 					local Float is p01: if({ c01 > 0.0 }, { sub:paletteT:get(index: i01) }, { 0.0 });
@@ -61,7 +61,7 @@ Class is FractalRenderer{
 					pal:push(item: (p00 * c00 + p10 * c10 + p01 * c01 + p11 * c11) / cSum);
 					cov:push(item: cSum * 0.25);
 					glow:push(item: (g00 * c00 + g10 * c10 + g01 * c01 + g11 * c11) / cSum);
-				});
+				}
 				px++;
 			});
 			py++;

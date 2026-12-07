@@ -28,35 +28,35 @@ Class of Node is NavStack{
 		signalBag: SignalBag();
 
 		local Int is i: 0;
-		while({ i < routes:length() }, {
+		while { i < routes:length() } {
 			local NavRoute is r: routes:get(index: i);
-			if({ r:isLazy }, {
+			if { r:isLazy } then {
 				addLazyRoute(name: r:name, builder: r:builder, keepAlive: r:keepAlive);
-			}, {
+			} else {
 				addRoute(name: r:name, child: r:child);
-			});
+			}
 			i: i + 1;
-		});
+		}
 
 		local String is initialName: :route:current();
-		if({ initialName != '' }, {
+		if { initialName != '' } then {
 			history:add(item: initialName);
-		}, {
-			if({ :routes:length() > 0 }, {
+		} else {
+			if { :routes:length() > 0 } then {
 				local String is firstName: :routes:get(index: 0):name;
 				history:add(item: firstName);
 				:route:emit(value: firstName);
-			});
-		});
+			}
+		}
 
 		syncVisibility();
 		signalBag:track(
 			slot: 'route',
 			emitter: :route,
 			collector: :route:collect(onEmit: local Function(String is next){
-				if({ next != '' && (history:length() == 0 || history:get(index: history:length() - 1) != next) }, {
+				if { next != '' && (history:length() == 0 || history:get(index: history:length() - 1) != next) } then {
 					history:add(item: next);
-				});
+				}
 				syncVisibility();
 				markLayoutDirty();
 			})
@@ -64,41 +64,41 @@ Class of Node is NavStack{
 	}
 
 	local Function is syncVisibility(){
-		if({ syncVisibilityCore() }, {
+		if { syncVisibilityCore() } then {
 			Mem:prune();
-		});
+		}
 	}
 
 	local Function of Boolean is syncVisibilityCore(){
 		local String is cur: route:current();
 		local Boolean is didUnmount: false;
 		local Int is i: 0;
-		while({ i < routes:length() }, {
+		while { i < routes:length() } {
 			local NavRoute is r: routes:get(index: i);
-			if({ r:name == cur }, {
-				if({ r:isLazy && !r:mounted }, {
+			if { r:name == cur } then {
+				if { r:isLazy && !r:mounted } then {
 					r:child: r:builder();
 					r:mounted: true;
 					r:child:visible: true;
 					addChild(child: r:child);
-				}, {
+				} else {
 					r:child:visible: true;
-				});
-			}, {
-				if({ r:isLazy && !r:keepAlive && r:mounted }, {
+				}
+			} else {
+				if { r:isLazy && !r:keepAlive && r:mounted } then {
 					removeChild(child: r:child);
 					r:child:dispose();
 					r:child: Node();
 					r:mounted: false;
 					didUnmount: true;
-				}, {
-					if({ r:mounted }, {
+				} else {
+					if { r:mounted } then {
 						r:child:visible: false;
-					});
-				});
-			});
+					}
+				}
+			}
 			i: i + 1;
-		});
+		}
 		return didUnmount;
 	}
 
@@ -115,12 +115,12 @@ Class of Node is NavStack{
 	Function is addLazyRoute(String is name, Function of Node is builder, Boolean is keepAlive: false){
 		local NavRoute is nr: NavRoute(name: name, builder: builder, keepAlive: keepAlive);
 		routes:add(item: nr);
-		if({ name == route:current() }, {
+		if { name == route:current() } then {
 			nr:child: nr:builder();
 			nr:mounted: true;
 			nr:child:visible: true;
 			addChild(child: nr:child);
-		});
+		}
 	}
 
 	## Cleans up resources when this node is disposed.
@@ -138,11 +138,11 @@ Class of Node is NavStack{
 
 	## Replaces the top route with [name] without growing history.
 	Function is replaceRoute(String is name){
-		if({ history:length() > 0 }, {
+		if { history:length() > 0 } then {
 			history:set(index: history:length() - 1, item: name);
-		}, {
+		} else {
 			history:add(item: name);
-		});
+		}
 		route:emit(value: name);
 		syncVisibility();
 		markLayoutDirty();
@@ -150,7 +150,7 @@ Class of Node is NavStack{
 
 	## Pops the top route and activates the previous one; returns `false` when at root.
 	Function of Boolean is pop(){
-		if({ history:length() <= 1 }, { return false; });
+		if { history:length() <= 1 } then { return false; }
 		history:removeAt(index: history:length() - 1);
 		local String is prev: history:get(index: history:length() - 1, default: '');
 		route:emit(value: prev);
@@ -172,28 +172,28 @@ Class of Node is NavStack{
 	local Function of Node is activeChild(){
 		local String is cur: route:current();
 		local Int is i: 0;
-		while({ i < routes:length() }, {
+		while { i < routes:length() } {
 			local NavRoute is r: routes:get(index: i);
-			if({ r:name == cur }, { return r:child; });
+			if { r:name == cur } then { return r:child; }
 			i: i + 1;
-		});
-		if({ routes:length() > 0 }, { return routes:get(index: 0):child; });
+		}
+		if { routes:length() > 0 } then { return routes:get(index: 0):child; }
 		return Node();
 	}
 
 	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		syncVisibility();
-		if({ routes:length() == 0 }, {
+		if { routes:length() == 0 } then {
 			return Size(width: c:clampW(w: 0), height: c:clampH(h: 0));
-		});
+		}
 		return activeChild():measure(c: c);
 	}
 
 	## Arranges this node and its children inside [bounds].
 	replace Function is onArrange(Rect is bounds){
 		syncVisibility();
-		if({ routes:length() == 0 }, { return; });
+		if { routes:length() == 0 } then { return; }
 		activeChild():arrange(bounds: bounds);
 	}
 }

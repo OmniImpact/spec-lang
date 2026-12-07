@@ -131,7 +131,7 @@ Class of Dialog is FileDialog{
 			slot: 'fd_open',
 			emitter: :open,
 			collector: :open:collect(onEmit: local Function(Boolean is next){
-				if({ next }, {
+				if { next } then {
 					local String is effTitle: if({ :dialogTitle:current() != '' }, { :dialogTitle:current() }, { :title });
 					:title: effTitle;
 					fileName: if({ :saveMode:current() }, { :suggestedName:current() }, { '' });
@@ -145,14 +145,14 @@ Class of Dialog is FileDialog{
 					statusLbl:setVisible(next: false);
 					nameInput:setText(next: fileName);
 					loadDirectory(dirPath: :initialDir);
-				});
+				}
 			})
 		);
 		signalBag:track(
 			slot: 'fd_title',
 			emitter: :dialogTitle,
 			collector: :dialogTitle:collect(onEmit: local Function(String is next){
-				if({ next != '' }, { :title: next; });
+				if { next != '' } then { :title: next; }
 				requestRedraw();
 			})
 		);
@@ -183,72 +183,72 @@ Class of Dialog is FileDialog{
 	}
 
 	local Function of String is resolveDir(String is dirPath){
-		if({ dirPath == '.' || dirPath == '' }, {
+		if { dirPath == '.' || dirPath == '' } then {
 			local String is home: Process():getEnv(key: 'HOME', default: '');
-			if({ home == '' }, {
+			if { home == '' } then {
 				home: Process():getEnv(key: 'USERPROFILE', default: '');
-			});
-			if({ home != '' && Dir():isDir(path: home) }, { return home; });
+			}
+			if { home != '' && Dir():isDir(path: home) } then { return home; }
 			local String is pwd: Process():getEnv(key: 'PWD', default: '');
-			if({ pwd != '' && Dir():isDir(path: pwd) }, { return pwd; });
+			if { pwd != '' && Dir():isDir(path: pwd) } then { return pwd; }
 			return '.';
-		});
+		}
 		return dirPath;
 	}
 
 	local Function of String is joinPath(String is dir, String is name){
-		if({ dir == '' || dir == '.' }, { return name; });
+		if { dir == '' || dir == '.' } then { return name; }
 		local Int is len: dir:length();
-		if({ dir:byteAt(index: len - 1) == 47 }, { return dir . name; });
+		if { dir:byteAt(index: len - 1) == 47 } then { return dir . name; }
 		return dir . '/' . name;
 	}
 
 	local Function of String is parentDir(String is dir){
-		if({ dir == '' || dir == '.' }, { return '..'; });
-		if({ dir == '..' }, { return '../..'; });
-		if({ dir == '/' }, { return '/'; });
+		if { dir == '' || dir == '.' } then { return '..'; }
+		if { dir == '..' } then { return '../..'; }
+		if { dir == '/' } then { return '/'; }
 		local Int is len: dir:length();
-		if({ len >= 3 && dir:substring(start: len - 3, end: len) == '/..' }, {
+		if { len >= 3 && dir:substring(start: len - 3, end: len) == '/..' } then {
 			return dir . '/..';
-		});
+		}
 		local Int is i: len - 1;
-		while({ i > 0 && dir:byteAt(index: i) == 47 }, { i: i - 1; });
-		while({ i > 0 && dir:byteAt(index: i) != 47 }, { i: i - 1; });
-		if({ i == 0 }, {
-			if({ dir:byteAt(index: 0) == 47 }, { return '/'; });
+		while { i > 0 && dir:byteAt(index: i) == 47 } { i: i - 1; }
+		while { i > 0 && dir:byteAt(index: i) != 47 } { i: i - 1; }
+		if { i == 0 } then {
+			if { dir:byteAt(index: 0) == 47 } then { return '/'; }
 			return '.';
-		});
+		}
 		return dir:substring(start: 0, end: i);
 	}
 
 	local Function of String is dirLabelOf(String is p){
-		if({ p == '' || p == '/' }, { return '/'; });
+		if { p == '' || p == '/' } then { return '/'; }
 		local Int is len: p:length();
 		local Int is i: len - 1;
-		while({ i > 0 && p:byteAt(index: i) == 47 }, { i: i - 1; });
+		while { i > 0 && p:byteAt(index: i) == 47 } { i: i - 1; }
 		local Int is endIdx: i + 1;
-		while({ i >= 0 && p:byteAt(index: i) != 47 }, { i: i - 1; });
-		if({ i + 1 < endIdx }, { return p:substring(start: i + 1, end: endIdx); });
+		while { i >= 0 && p:byteAt(index: i) != 47 } { i: i - 1; }
+		if { i + 1 < endIdx } then { return p:substring(start: i + 1, end: endIdx); }
 		return p;
 	}
 
 	local Function of String is fileExtension(String is name){
 		local Int is len: name:length();
 		local Int is i: len - 1;
-		while({ i > 0 }, {
-			if({ name:byteAt(index: i) == 46 }, {
-				if({ i + 1 < len }, { return name:substring(start: i + 1, end: len):toUpper(); });
+		while { i > 0 } {
+			if { name:byteAt(index: i) == 46 } then {
+				if { i + 1 < len } then { return name:substring(start: i + 1, end: len):toUpper(); }
 				return '';
-			});
+			}
 			i: i - 1;
-		});
+		}
 		return '';
 	}
 
 	local Function of String is formatSize(Int is bytes){
-		if({ bytes < 0 }, { return ''; });
-		if({ bytes < 1024 }, { return "{{bytes}} B"; });
-		if({ bytes < 1048576 }, { return "{{bytes / 1024}} KB"; });
+		if { bytes < 0 } then { return ''; }
+		if { bytes < 1024 } then { return "{{bytes}} B"; }
+		if { bytes < 1048576 } then { return "{{bytes / 1024}} KB"; }
 		return "{{bytes / 1048576}} MB";
 	}
 
@@ -280,11 +280,11 @@ Class of Dialog is FileDialog{
 			text: curDir,
 			placeholder: 'Directory path...',
 			onSubmit: local Function(String is val){
-				if({ val != '' && Dir():isDir(path: val) }, {
+				if { val != '' && Dir():isDir(path: val) } then {
 					navigateTo(dirPath: val, recordHistory: true);
-				}, {
+				} else {
 					setStatus(msg: 'Directory not found: ' . val);
-				});
+				}
 			}
 		);
 		resetPathBtn: Button(
@@ -323,19 +323,19 @@ Class of Dialog is FileDialog{
 			placeholder: 'File name...',
 			onChange: local Function(String is next){
 				fileName: next;
-				if({ !saveMode:current() }, { selectedPaths: Array(); });
+				if { !saveMode:current() } then { selectedPaths: Array(); }
 				overwritePendingPath: '';
 				setStatus(msg: '');
 				syncConfirmButton();
 			},
-			onSubmit: local Function(String is _val){ if({ canConfirm() }, { finishOpen(); }); }
+			onSubmit: local Function(String is _val){ if { canConfirm() } then { finishOpen(); } }
 		);
 		local Array of String is filterOpts: Array(['All Files']);
 		local Int is fi: 0;
-		while({ fi < filters:length() }, {
+		while { fi < filters:length() } {
 			filterOpts:add(item: filters:get(index: fi));
 			fi: fi + 1;
-		});
+		}
 		filterDropdown: SelectDropdown(
 			options: filterOpts,
 			selectedIndex: 0,
@@ -373,11 +373,11 @@ Class of Dialog is FileDialog{
 		pinnedPane: FilePinnedPane(
 			pinned: pinned,
 			onSelectPin: local Function(String is p){
-				if({ Dir():isDir(path: p) }, {
+				if { Dir():isDir(path: p) } then {
 					navigateTo(dirPath: p, recordHistory: true);
-				}, {
+				} else {
 					setStatus(msg: 'Pinned directory not found: ' . p);
-				});
+				}
 			},
 			onPinnedChanged: local Function(){
 				markLayoutDirty();
@@ -444,10 +444,10 @@ Class of Dialog is FileDialog{
 			nameInput
 		]);
 		local Array of Boolean is nameRowFlex: Array([false, true]);
-		if({ filters:length() > 0 }, {
+		if { filters:length() > 0 } then {
 			nameRowItems:add(item: filterDropdown);
 			nameRowFlex:add(item: false);
-		});
+		}
 
 		local Column is footerCol: Column(
 			gapPt: 5.0,
@@ -480,32 +480,32 @@ Class of Dialog is FileDialog{
 	}
 
 	local Function is onGridSelect(Int is idx){
-		if({ idx < 0 || idx >= entryNames:length() }, { return; });
+		if { idx < 0 || idx >= entryNames:length() } then { return; }
 		local String is name: entryNames:get(index: idx);
 		local Boolean is isD: idx < entryIsDir:length() && entryIsDir:get(index: idx);
-		if({ directoryMode:current() && !isD }, { return; });
+		if { directoryMode:current() && !isD } then { return; }
 
-		if({ isD }, {
-			if({ !allowMultiple }, { selectedPaths: Array(); });
-			if({ directoryMode:current() }, {
+		if { isD } then {
+			if { !allowMultiple } then { selectedPaths: Array(); }
+			if { directoryMode:current() } then {
 				fileName: name;
 				nameInput:setText(next: name);
-			}, {
-				if({ !saveMode:current() }, {
+			} else {
+				if { !saveMode:current() } then {
 					fileName: '';
 					nameInput:setText(next: '');
-				});
-			});
+				}
+			}
 			overwritePendingPath: '';
 			setStatus(msg: '');
 			syncConfirmButton();
 			return;
-		});
+		}
 
 		local String is full: joinPath(dir: curDir, name: name);
-		if({ !saveMode:current() }, {
+		if { !saveMode:current() } then {
 			selectedPaths: Array([full]);
-		});
+		}
 		fileName: name;
 		nameInput:setText(next: name);
 		overwritePendingPath: '';
@@ -514,8 +514,8 @@ Class of Dialog is FileDialog{
 	}
 
 	local Function is openGridContextMenu(Int is idx, Int is x, Int is y){
-		if({ idx < 0 || idx >= entryNames:length() }, { return; });
-		if({ idx >= entryIsDir:length() || !entryIsDir:get(index: idx) }, { return; });
+		if { idx < 0 || idx >= entryNames:length() } then { return; }
+		if { idx >= entryIsDir:length() || !entryIsDir:get(index: idx) } then { return; }
 		local String is dirName: entryNames:get(index: idx);
 		local String is full: joinPath(dir: curDir, name: dirName);
 		local Array of MenuEntry is items: Array([
@@ -523,28 +523,28 @@ Class of Dialog is FileDialog{
 				navigateTo(dirPath: full, recordHistory: true);
 			}),
 			MenuEntry(label: 'Pin', onSelect: local Function(){
-				if({ pinned:add(name: dirName, path: full) }, {
+				if { pinned:add(name: dirName, path: full) } then {
 					pinned:save();
 					pinnedPane:rebuildItems();
-				});
+				}
 			})
 		]);
 		contextMenu:open(x: x, y: y, items: items);
 	}
 
 	local Function is onGridDoubleClick(Int is idx){
-		if({ idx < 0 || idx >= entryNames:length() }, { return; });
+		if { idx < 0 || idx >= entryNames:length() } then { return; }
 		local String is name: entryNames:get(index: idx);
 		local Boolean is isD: idx < entryIsDir:length() && entryIsDir:get(index: idx);
 		local String is full: joinPath(dir: curDir, name: name);
-		if({ isD }, {
+		if { isD } then {
 			navigateTo(dirPath: full, recordHistory: true);
 			return;
-		});
-		if({ directoryMode:current() }, { return; });
-		if({ !saveMode:current() }, {
+		}
+		if { directoryMode:current() } then { return; }
+		if { !saveMode:current() } then {
 			selectedPaths: Array([full]);
-		});
+		}
 		fileName: name;
 		nameInput:setText(next: name);
 		finishOpen();
@@ -567,7 +567,7 @@ Class of Dialog is FileDialog{
 	}
 
 	local Function is closeNewFolderPrompt(){
-		if({ !newFolderOpen }, { return; });
+		if { !newFolderOpen } then { return; }
 		newFolderOpen: false;
 		newFolderBar:setVisible(next: false);
 		markLayoutDirty();
@@ -575,22 +575,22 @@ Class of Dialog is FileDialog{
 
 	local Function is confirmNewFolder(){
 		local String is folderName: newFolderInput:text;
-		if({ folderName == '' || folderName == '.' || folderName == '..' }, {
+		if { folderName == '' || folderName == '.' || folderName == '..' } then {
 			setStatus(msg: 'Enter a valid folder name.');
 			return;
-		});
+		}
 		local String is target: joinPath(dir: curDir, name: folderName);
-		if({ Dir():isDir(path: target) }, {
+		if { Dir():isDir(path: target) } then {
 			closeNewFolderPrompt();
 			navigateTo(dirPath: target, recordHistory: true);
 			return;
-		});
-		if({ Dir():makeDir(path: target) }, {
+		}
+		if { Dir():makeDir(path: target) } then {
 			closeNewFolderPrompt();
 			navigateTo(dirPath: target, recordHistory: true);
-		}, {
+		} else {
 			setStatus(msg: 'Could not create folder: ' . folderName);
-		});
+		}
 	}
 
 	local Function is syncNavButtons(){
@@ -605,31 +605,31 @@ Class of Dialog is FileDialog{
 	}
 
 	local Function of Boolean is canConfirm(){
-		if({ directoryMode:current() }, { return true; });
-		if({ saveMode:current() }, { return fileName:trim() != ''; });
-		if({ fileName:trim() != '' || selectedPaths:length() > 0 }, { return true; });
+		if { directoryMode:current() } then { return true; }
+		if { saveMode:current() } then { return fileName:trim() != ''; }
+		if { fileName:trim() != '' || selectedPaths:length() > 0 } then { return true; }
 		local Int is srow: fileGrid:selectedIndex;
 		return srow >= 0 && srow < entryIsDir:length() && entryIsDir:get(index: srow);
 	}
 
 	local Function of Boolean is matchesFilter(String is name){
-		if({ filters:length() == 0 || activeFilterIdx <= 0 }, { return true; });
+		if { filters:length() == 0 || activeFilterIdx <= 0 } then { return true; }
 		local Int is fIdx: activeFilterIdx - 1;
-		if({ fIdx < 0 || fIdx >= filters:length() }, { return true; });
+		if { fIdx < 0 || fIdx >= filters:length() } then { return true; }
 		local String is pat: filters:get(index: fIdx):toLower();
-		if({ pat == '*' || pat == '*.*' || pat == 'all files' }, { return true; });
+		if { pat == '*' || pat == '*.*' || pat == 'all files' } then { return true; }
 		local String is ext: if({ pat:startsWith(prefix: '*') }, { pat:substring(start: 1, end: pat:length()) }, { pat });
 		return name:toLower():endsWith(suffix: ext);
 	}
 
 	local Function of String is extLower(String is name){
 		local Int is i: name:length() - 1;
-		while({ i > 0 }, {
-			if({ name:byteAt(index: i) == 46 }, {
+		while { i > 0 } {
+			if { name:byteAt(index: i) == 46 } then {
 				return name:substring(start: i + 1, end: name:length()):toLower();
-			});
+			}
 			i: i - 1;
-		});
+		}
 		return '';
 	}
 
@@ -639,23 +639,23 @@ Class of Dialog is FileDialog{
 		Int is col, Boolean is asc
 	){
 		local Int is cmp: 0;
-		if({ col == 2 }, {
+		if { col == 2 } then {
 			cmp: if({ aSize < bSize }, { -1 }, { if({ aSize > bSize }, { 1 }, { 0 }) });
-		}, {
+		} else {
 			local String is aKey: aName:toLower();
 			local String is bKey: bName:toLower();
-			if({ col == 1 }, {
+			if { col == 1 } then {
 				aKey: if({ aIsDir }, { '0' }, { '1:' . extLower(name: aName) });
 				bKey: if({ bIsDir }, { '0' }, { '1:' . extLower(name: bName) });
-			});
+			}
 			cmp: if({ aKey < bKey }, { -1 }, { if({ aKey > bKey }, { 1 }, { 0 }) });
-		});
-		if({ cmp == 0 }, {
+		}
+		if { cmp == 0 } then {
 			local String is al: aName:toLower();
 			local String is bl: bName:toLower();
 			cmp: if({ al < bl }, { -1 }, { if({ al > bl }, { 1 }, { 0 }) });
 			return cmp < 0;
-		});
+		}
 		return if({ asc }, { cmp < 0 }, { cmp > 0 });
 	}
 
@@ -664,44 +664,44 @@ Class of Dialog is FileDialog{
 		local Boolean is hasDirs: isDirs:length() == n;
 		local Boolean is hasSizes: sizes:length() == n;
 		local Int is i: 1;
-		while({ i < n }, {
+		while { i < n } {
 			local String is kName: names:get(index: i);
 			local Boolean is kDir: if({ hasDirs }, { isDirs:get(index: i) }, { false });
 			local Int is kSize: if({ hasSizes }, { sizes:get(index: i) }, { 0 });
 			local Int is j: i - 1;
-			while({ j >= 0 && entryLess(
+			while { j >= 0 && entryLess(
 				aName: kName, aIsDir: kDir, aSize: kSize,
 				bName: names:get(index: j),
 				bIsDir: if({ hasDirs }, { isDirs:get(index: j) }, { false }),
 				bSize: if({ hasSizes }, { sizes:get(index: j) }, { 0 }),
 				col: col, asc: asc
-			) }, {
+			) } {
 				names:set(index: j + 1, item: names:get(index: j));
-				if({ hasDirs }, { isDirs:set(index: j + 1, item: isDirs:get(index: j)); });
-				if({ hasSizes }, { sizes:set(index: j + 1, item: sizes:get(index: j)); });
+				if { hasDirs } then { isDirs:set(index: j + 1, item: isDirs:get(index: j)); }
+				if { hasSizes } then { sizes:set(index: j + 1, item: sizes:get(index: j)); }
 				j: j - 1;
-			});
+			}
 			names:set(index: j + 1, item: kName);
-			if({ hasDirs }, { isDirs:set(index: j + 1, item: kDir); });
-			if({ hasSizes }, { sizes:set(index: j + 1, item: kSize); });
+			if { hasDirs } then { isDirs:set(index: j + 1, item: kDir); }
+			if { hasSizes } then { sizes:set(index: j + 1, item: kSize); }
 			i: i + 1;
-		});
+		}
 	}
 
 	local Function is navigateTo(String is dirPath, Boolean is recordHistory){
-		if({ dirPath == '' || !Dir():isDir(path: dirPath) }, {
+		if { dirPath == '' || !Dir():isDir(path: dirPath) } then {
 			setStatus(msg: 'Directory not found: ' . dirPath);
 			return;
-		});
-		if({ recordHistory && dirPath != curDir }, {
+		}
+		if { recordHistory && dirPath != curDir } then {
 			historyBack:add(item: curDir);
 			historyForward: Array();
-		});
+		}
 		loadDirectory(dirPath: dirPath);
 	}
 
 	local Function is goBack(){
-		if({ historyBack:length() == 0 }, { return; });
+		if { historyBack:length() == 0 } then { return; }
 		local Int is last: historyBack:length() - 1;
 		local String is prev: historyBack:get(index: last);
 		historyBack:removeAt(index: last);
@@ -710,7 +710,7 @@ Class of Dialog is FileDialog{
 	}
 
 	local Function is goForward(){
-		if({ historyForward:length() == 0 }, { return; });
+		if { historyForward:length() == 0 } then { return; }
 		local Int is last: historyForward:length() - 1;
 		local String is next: historyForward:get(index: last);
 		historyForward:removeAt(index: last);
@@ -723,27 +723,27 @@ Class of Dialog is FileDialog{
 		entryNames: Array();
 		entryIsDir: Array();
 		entrySizes: Array();
-		if({ !userSorted }, {
+		if { !userSorted } then {
 			sortParallel(names: dirs, isDirs: Array(), sizes: dirSizes, col: 0, asc: true);
 			sortParallel(names: files, isDirs: Array(), sizes: fileSizes, col: 0, asc: true);
-		});
+		}
 		local Int is i: 0;
-		while({ i < dirs:length() }, {
+		while { i < dirs:length() } {
 			entryNames:add(item: dirs:get(index: i));
 			entryIsDir:add(item: true);
 			entrySizes:add(item: -1);
 			i: i + 1;
-		});
+		}
 		i: 0;
-		while({ i < files:length() }, {
+		while { i < files:length() } {
 			entryNames:add(item: files:get(index: i));
 			entryIsDir:add(item: false);
 			entrySizes:add(item: fileSizes:get(index: i));
 			i: i + 1;
-		});
-		if({ userSorted }, {
+		}
+		if { userSorted } then {
 			sortParallel(names: entryNames, isDirs: entryIsDir, sizes: entrySizes, col: sortColumn, asc: sortAscending);
-		});
+		}
 	}
 
 	## Loads directory entries from [dirPath].
@@ -756,50 +756,50 @@ Class of Dialog is FileDialog{
 		local Array of Int is fileSizes: Array();
 
 		local Int is i: 0;
-		while({ i < raw:length() }, {
+		while { i < raw:length() } {
 			local String is name: raw:get(index: i);
 			local Boolean is isDot: name:length() > 0 && name:byteAt(index: 0) == 46;
 			local Boolean is isVis: showHidden || !isDot;
-			if({ name != '.' && name != '..' && isVis }, {
+			if { name != '.' && name != '..' && isVis } then {
 				local String is full: joinPath(dir: dirPath, name: name);
-				if({ d:isDir(path: full) }, {
+				if { d:isDir(path: full) } then {
 					dirs:add(item: name);
 					dirSizes:add(item: -1);
-				}, {
-					if({ matchesFilter(name: name) }, {
+				} else {
+					if { matchesFilter(name: name) } then {
 						files:add(item: name);
 						fileSizes:add(item: d:fileSize(path: full));
-					});
-				});
-			});
+					}
+				}
+			}
 			i: i + 1;
-		});
+		}
 
 		populateSortedEntries(dirs: dirs, files: files, fileSizes: fileSizes, dirSizes: dirSizes);
 
 		local Array of Array of String is gridRows: Array();
 		i: 0;
-		while({ i < entryNames:length() }, {
+		while { i < entryNames:length() } {
 			local String is en: entryNames:get(index: i);
-			if({ entryIsDir:get(index: i) }, {
+			if { entryIsDir:get(index: i) } then {
 				gridRows:add(item: Array([en, 'Folder', '']));
-			}, {
+			} else {
 				local Int is szBytes: entrySizes:get(index: i);
 				gridRows:add(item: Array([en, fileExtension(name: en), formatSize(bytes: szBytes)]));
-			});
+			}
 			i: i + 1;
-		});
+		}
 
 		curDir: dirPath;
 		pathInput:setText(next: dirPath);
 		pinnedPane:setCurDir(path: dirPath);
-		if({ directoryMode:current() }, {
+		if { directoryMode:current() } then {
 			fileName: dirLabelOf(p: dirPath);
 			nameInput:setText(next: fileName);
-		});
-		if({ !allowMultiple }, {
+		}
+		if { !allowMultiple } then {
 			selectedPaths: Array();
-		});
+		}
 		overwritePendingPath: '';
 		setStatus(msg: '');
 		lastDirClickRow: -1;
@@ -809,10 +809,10 @@ Class of Dialog is FileDialog{
 		fileGrid:setSelectedIndex(index: -1);
 		fileGrid:setRows(next: gridRows);
 		i: 0;
-		while({ i < entryNames:length() }, {
+		while { i < entryNames:length() } {
 			local String is en2: entryNames:get(index: i);
 			local String is enLow: en2:toLower();
-			if({ entryIsDir:get(index: i) }, {
+			if { entryIsDir:get(index: i) } then {
 				local Int is rowIdx: i;
 				local String is dirLabel: en2;
 				fileGrid:setCellWidget(
@@ -829,11 +829,11 @@ Class of Dialog is FileDialog{
 							lastDirClickRow: rowIdx;
 							lastDirClickMs: nowMs;
 							fileGrid:setSelectedIndex(index: rowIdx);
-							if({ isDouble }, {
+							if { isDouble } then {
 								onGridDoubleClick(idx: rowIdx);
-							}, {
+							} else {
 								onGridSelect(idx: rowIdx);
-							});
+							}
 						}
 					),
 					sortKey: enLow,
@@ -842,13 +842,13 @@ Class of Dialog is FileDialog{
 				);
 				fileGrid:setCellSortKey(row: i, col: 1, key: '0');
 				fileGrid:setCellSortNum(row: i, col: 2, num: -1);
-			}, {
+			} else {
 				fileGrid:setCellSortKey(row: i, col: 0, key: enLow);
 				fileGrid:setCellSortKey(row: i, col: 1, key: '1:' . extLower(name: en2));
 				fileGrid:setCellSortNum(row: i, col: 2, num: entrySizes:get(index: i));
-			});
+			}
 			i: i + 1;
-		});
+		}
 
 		syncNavButtons();
 		syncConfirmButton();
@@ -868,29 +868,29 @@ Class of Dialog is FileDialog{
 	}
 
 	local Function is finishOpen(){
-		if({ directoryMode:current() }, {
+		if { directoryMode:current() } then {
 			local String is chosenDir: curDir;
 			local Int is srow: fileGrid:selectedIndex;
-			if({ srow >= 0 && srow < entryIsDir:length() && entryIsDir:get(index: srow) }, {
+			if { srow >= 0 && srow < entryIsDir:length() && entryIsDir:get(index: srow) } then {
 				chosenDir: joinPath(dir: curDir, name: entryNames:get(index: srow));
-			});
+			}
 			completeWithPaths(paths: Array([chosenDir]));
 			return;
-		});
+		}
 
-		if({ saveMode:current() }, {
+		if { saveMode:current() } then {
 			local String is saveName: fileName:trim();
-			if({ saveName == '' }, { return; });
-			if({ defaultExt != '' && !saveName:contains(needle: '.') }, {
+			if { saveName == '' } then { return; }
+			if { defaultExt != '' && !saveName:contains(needle: '.') } then {
 				local String is dotExt: if({ defaultExt:startsWith(prefix: '.') }, { defaultExt }, { '.' . defaultExt });
 				saveName: saveName . dotExt;
-			});
+			}
 			local String is target: if({ saveName:byteAt(index: 0) == 47 }, { saveName }, { joinPath(dir: curDir, name: saveName) });
-			if({ Dir():isDir(path: target) }, {
+			if { Dir():isDir(path: target) } then {
 				navigateTo(dirPath: target, recordHistory: true);
 				return;
-			});
-			if({ fileExists(path: target) && overwritePendingPath != target }, {
+			}
+			if { fileExists(path: target) && overwritePendingPath != target } then {
 				overwritePendingPath: target;
 				overwriteDialogOpen:emit(value: true);
 				overwriteDialog: Dialog:compose(
@@ -911,9 +911,9 @@ Class of Dialog is FileDialog{
 								local String is confirmed: overwritePendingPath;
 								overwritePendingPath: '';
 								overwriteDialogOpen:emit(value: false);
-								if({ confirmed != '' }, {
+								if { confirmed != '' } then {
 									completeWithPaths(paths: Array([confirmed]));
-								});
+								}
 							}
 						)
 					]),
@@ -926,32 +926,32 @@ Class of Dialog is FileDialog{
 					minHeightPt: 140.0
 				);
 				return;
-			});
+			}
 			completeWithPaths(paths: Array([target]));
 			return;
-		});
+		}
 
 		local Array of String is chosen: selectedPaths;
-		if({ chosen:length() == 0 }, {
+		if { chosen:length() == 0 } then {
 			local String is trimmedName: fileName:trim();
-			if({ trimmedName == '' }, {
+			if { trimmedName == '' } then {
 				local Int is srow2: fileGrid:selectedIndex;
-				if({ srow2 >= 0 && srow2 < entryIsDir:length() && entryIsDir:get(index: srow2) }, {
+				if { srow2 >= 0 && srow2 < entryIsDir:length() && entryIsDir:get(index: srow2) } then {
 					navigateTo(dirPath: joinPath(dir: curDir, name: entryNames:get(index: srow2)), recordHistory: true);
-				});
+				}
 				return;
-			});
+			}
 			local String is resolved: if({ trimmedName:byteAt(index: 0) == 47 }, { trimmedName }, { joinPath(dir: curDir, name: trimmedName) });
-			if({ Dir():isDir(path: resolved) }, {
+			if { Dir():isDir(path: resolved) } then {
 				navigateTo(dirPath: resolved, recordHistory: true);
 				return;
-			});
-			if({ !fileExists(path: resolved) }, {
+			}
+			if { !fileExists(path: resolved) } then {
 				setStatus(msg: 'File does not exist: ' . trimmedName);
 				return;
-			});
+			}
 			chosen: Array([resolved]);
-		});
+		}
 		completeWithPaths(paths: chosen);
 	}
 }

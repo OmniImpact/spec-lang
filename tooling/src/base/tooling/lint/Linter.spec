@@ -63,14 +63,14 @@ Class is Linter{
 	Function is discoverRules(){
 		rules: [];
 		classNames():each(action: local Function(String is cn){
-			if({ extendsClass(className: cn, baseName: 'LintRule') && cn != 'LintRule' }, {
+			if { extendsClass(className: cn, baseName: 'LintRule') && cn != 'LintRule' } then {
 				local LintRule is rule: instantiate(className: cn) as LintRule;
 				rules:push(item: rule);
-			});
+			}
 		});
-		if({ rules:length() == 0 }, {
+		if { rules:length() == 0 } then {
 			registerDefaultRules();
-		});
+		}
 	}
 
 	## Explicit fallback registration of default rules.
@@ -131,36 +131,36 @@ Class is Linter{
 		local [LintIssue] is issues: [];
 
 		# 1. Source-level checks across registered rules
-		times(count: rules:length(), worker: local Function(Int is ri){
+		times rules:length() { (Int is ri)
 			local LintRule is rule: rules:get(index: ri);
 			local Int is beforeCount: issues:length();
 			rule:checkSource(source: source, issues: issues);
 			local String is rid: rule:id();
 			local String is rname: rule:displayName();
 			local Int is k: beforeCount;
-			while({ k < issues:length() }, {
+			while { k < issues:length() } {
 				local LintIssue is iss: issues:get(index: k);
-				if({ iss:ruleId == '' }, { iss:ruleId: rid; });
-				if({ iss:ruleName == '' }, { iss:ruleName: rname; });
+				if { iss:ruleId == '' } then { iss:ruleId: rid; }
+				if { iss:ruleName == '' } then { iss:ruleName: rname; }
 				k: k + 1;
-			});
-		});
+			}
+		}
 
 		# 2. AST-level checks across registered rules
-		times(count: rules:length(), worker: local Function(Int is ri){
+		times rules:length() { (Int is ri)
 			local LintRule is rule: rules:get(index: ri);
 			local Int is beforeCount: issues:length();
 			rule:checkProgram(program: program, issues: issues);
 			local String is rid: rule:id();
 			local String is rname: rule:displayName();
 			local Int is k: beforeCount;
-			while({ k < issues:length() }, {
+			while { k < issues:length() } {
 				local LintIssue is iss: issues:get(index: k);
-				if({ iss:ruleId == '' }, { iss:ruleId: rid; });
-				if({ iss:ruleName == '' }, { iss:ruleName: rname; });
+				if { iss:ruleId == '' } then { iss:ruleId: rid; }
+				if { iss:ruleName == '' } then { iss:ruleName: rname; }
 				k: k + 1;
-			});
-		});
+			}
+		}
 
 		return issues;
 	}
@@ -168,22 +168,22 @@ Class is Linter{
 	## Collects structured [LintFix]es from all fixable rules (optionally filtered by [ruleFilter]).
 	Function of [LintFix] is collectFixes(String is source, ProgramNode is program, String is ruleFilter: ''){
 		local [LintFix] is fixes: [];
-		times(count: rules:length(), worker: local Function(Int is ri){
+		times rules:length() { (Int is ri)
 			local LintRule is rule: rules:get(index: ri);
-			if({ !rule:canFix() }, { return; });
-			if({ ruleFilter != '' && rule:id() != ruleFilter }, { return; });
+			if { !rule:canFix() } then { return; }
+			if { ruleFilter != '' && rule:id() != ruleFilter } then { return; }
 			local [LintIssue] is ruleIssues: [];
 			rule:checkSource(source: source, issues: ruleIssues);
 			rule:checkProgram(program: program, issues: ruleIssues);
-			if({ ruleIssues:length() > 0 }, {
+			if { ruleIssues:length() > 0 } then {
 				local [LintFix] is produced: rule:collectFixes(source: source, program: program, issues: ruleIssues);
-				times(count: produced:length(), worker: local Function(Int is fi){
+				times produced:length() { (Int is fi)
 					local LintFix is f: produced:get(index: fi);
-					if({ f:ruleId == '' }, { f:ruleId: rule:id(); });
+					if { f:ruleId == '' } then { f:ruleId: rule:id(); }
 					fixes:push(item: f);
-				});
-			});
-		});
+				}
+			}
+		}
 		return fixes;
 	}
 
@@ -199,11 +199,11 @@ Class is Linter{
 	## @return: Count of warnings.
 	Function of Int is countWarnings([LintIssue] is issues){
 		local Int is res: 0;
-		times(count: issues:length(), worker: local Function(Int is ii){
-			if({ issues:get(index: ii):isWarning }, {
+		times issues:length() { (Int is ii)
+			if { issues:get(index: ii):isWarning } then {
 				res: res + 1;
-			});
-		});
+			}
+		}
 		return res;
 	}
 
@@ -213,11 +213,11 @@ Class is Linter{
 	## @return: Count of notices.
 	Function of Int is countNotices([LintIssue] is issues){
 		local Int is res: 0;
-		times(count: issues:length(), worker: local Function(Int is ii){
-			if({ !issues:get(index: ii):isWarning }, {
+		times issues:length() { (Int is ii)
+			if { !issues:get(index: ii):isWarning } then {
 				res: res + 1;
-			});
-		});
+			}
+		}
 		return res;
 	}
 
@@ -227,16 +227,16 @@ Class is Linter{
 	## @param issues: List of detected [LintIssue] items.
 	Function is report(String is filePath, [LintIssue] is issues){
 		Output:line("Checking '{{filePath}}' for Spec code standards...");
-		times(count: issues:length(), worker: local Function(Int is ii){
+		times issues:length() { (Int is ii)
 			Output:line(issues:get(index: ii):toString());
-		});
+		}
 
 		local Int is warnings: countWarnings(issues: issues);
 		local Int is notices: countNotices(issues: issues);
 		Output:line("\nLint summary for {{filePath}}: {{warnings}} warning(s), {{notices}} notice(s).");
-		if({ warnings == 0 }, {
+		if { warnings == 0 } then {
 			Output:line('All standard checks passed successfully.');
-		});
+		}
 	}
 
 	## =========================================================================
@@ -251,54 +251,54 @@ Class is Linter{
 	Function of [LintIssue] is auditProgram(ProgramNode is program){
 		auditIssues: [];
 		buildAuditNameSets(classes: program:classes);
-		times(count: program:classes:length(), worker: local Function(Int is ci){
+		times program:classes:length() { (Int is ci)
 			auditClass(classDef: program:classes:get(index: ci));
-		});
+		}
 		return auditIssues;
 	}
 
 	## Registers one class or enum name, nested classes included.
 	Function is registerAuditName(ClassInfo is c){
-		if({ c:baseClass == 'Enum' }, {
+		if { c:baseClass == 'Enum' } then {
 			auditEnums:set(key: c:name, value: 'true');
-		}, {
+		} else {
 			auditClasses:set(key: c:name, value: 'true');
-		});
+		}
 		auditClassNodes:set(key: c:name, value: c);
 		auditClassList:push(item: c);
-		times(count: c:members:length(), worker: local Function(Int is mi){
+		times c:members:length() { (Int is mi)
 			local Member is m: c:members:get(index: mi);
-			if({ m:kind == MemberKind:CLASS }, {
+			if { m:kind == MemberKind:CLASS } then {
 				registerAuditName(c: m:nestedClass);
-			});
-		});
+			}
+		}
 	}
 
 	## Collects class and enum names into the audit sets.
 	Function is buildAuditNameSets([ClassInfo] is classes){
-		times(count: classes:length(), worker: local Function(Int is ci){
+		times classes:length() { (Int is ci)
 			registerAuditName(c: classes:get(index: ci));
-		});
+		}
 	}
 
 	## Audits every method body of a class definition, nested classes included.
 	Function is auditClass(ClassInfo is classDef){
 		local ClassInfo is savedOwner: auditOwner;
 		auditOwner: classDef;
-		times(count: classDef:members:length(), worker: local Function(Int is mi){
+		times classDef:members:length() { (Int is mi)
 			local Member is m: classDef:members:get(index: mi);
 			match(on: m:kind, when: [
 				MemberKind:METHOD: {
-					times(count: m:body:length(), worker: local Function(Int is si){
+					times m:body:length() { (Int is si)
 						auditStatement(stmt: m:body:get(index: si), file: m:sourceFile);
-					});
+					}
 				},
 				MemberKind:CLASS: {
 					auditClass(classDef: m:nestedClass);
 				},
 				else: {}
 			]);
-		});
+		}
 		auditOwner: savedOwner;
 	}
 
@@ -306,18 +306,18 @@ Class is Linter{
 	Function is auditStatement(Statement is stmt, String is file){
 		match(on: stmt, when: [
 			Statement:VarDecl: local Function([String] is modifiers, Type is varType, String is varName, Expression is initExpr, Boolean is hasInit){
-				if({ hasInit }, {
+				if { hasInit } then {
 					auditExpression(expr: initExpr, file: file);
-				});
+				}
 			},
 			Statement:Assign: local Function(Expression is assignTarget, Expression is assignValue){
 				auditExpression(expr: assignTarget, file: file);
 				auditExpression(expr: assignValue, file: file);
 			},
 			Statement:Return: local Function(Expression is returnExpr, Boolean is hasReturnExpr){
-				if({ hasReturnExpr }, {
+				if { hasReturnExpr } then {
 					auditExpression(expr: returnExpr, file: file);
-				});
+				}
 			},
 			Statement:ClassDecl: local Function(ClassInfo is nestedClass){
 				auditClass(classDef: nestedClass);
@@ -327,10 +327,10 @@ Class is Linter{
 			},
 			Statement:Forward: local Function([NamedArg] is forwardArgs){
 				local Int is fi: 0;
-				while({ fi < forwardArgs:length() }, {
+				while { fi < forwardArgs:length() } {
 					auditExpression(expr: forwardArgs:get(index: fi):value, file: file);
 					fi++;
-				});
+				}
 			}
 		]);
 	}
@@ -342,10 +342,10 @@ Class is Linter{
 				auditReceiver(call: cd, file: file);
 				auditExpression(expr: cd:target, file: file);
 				local Int is ai: 0;
-				while({ ai < cd:args:length() }, {
+				while { ai < cd:args:length() } {
 					auditExpression(expr: cd:args:get(index: ai):value, file: file);
 					ai++;
-				});
+				}
 			},
 			Expression:Binary: local Function(String is op, Expression is leftExpr, Expression is rightExpr){
 				auditExpression(expr: leftExpr, file: file);
@@ -386,10 +386,10 @@ Class is Linter{
 			},
 			Expression:AnonFn: local Function(Type is returnType, [Parameter] is params, [Statement] is body){
 				local Int is si: 0;
-				while({ si < body:length() }, {
+				while { si < body:length() } {
 					auditStatement(stmt: body:get(index: si), file: file);
 					si++;
-				});
+				}
 			}
 		], default: {});
 	}
@@ -405,56 +405,56 @@ Class is Linter{
 				recognizedTarget: true;
 			},
 			Expression:Path: local Function([String] is segs){
-				if({ segs:length() > 0 }, {
+				if { segs:length() > 0 } then {
 					name: segs:get(index: segs:length() - 1);
 					each(list: segs, action: local Function(String is seg){
-						if({ seg == 'sysinternal' }, {
+						if { seg == 'sysinternal' } then {
 							isFloorChain: true;
-						});
+						}
 					});
 					recognizedTarget: true;
-				});
+				}
 			}
 		], default: {});
-		if({ !recognizedTarget || isFloorChain || name == '' || name == ':' }, {
+		if { !recognizedTarget || isFloorChain || name == '' || name == ':' } then {
 			return;
-		});
-		if({ call:name == 'init' }, {
+		}
+		if { call:name == 'init' } then {
 			return;
-		});
-		if({ isUpperName(name: name) }, {
-			if({ auditEnums:has(key: name) }, {
+		}
+		if { isUpperName(name: name) } then {
+			if { auditEnums:has(key: name) } then {
 				return;
-			});
+			}
 			local Boolean is isExempt: false;
 			each(list: exemptClasses, action: local Function(String is e){
-				if({ e == name }, {
+				if { e == name } then {
 					isExempt: true;
-				});
+				}
 			});
-			if({ isExempt }, {
+			if { isExempt } then {
 				return;
-			});
-			if({ !auditClasses:has(key: name) }, {
+			}
+			if { !auditClasses:has(key: name) } then {
 				return;
-			});
-			if({ auditOwnerImportsAs(name: name) }, {
+			}
+			if { auditOwnerImportsAs(name: name) } then {
 				return;
-			});
-			if({ isHeldMember(clsName: name, memberName: call:name) }, {
+			}
+			if { isHeldMember(clsName: name, memberName: call:name) } then {
 				return;
-			});
-		}, {
+			}
+		} else {
 			local Boolean is isAlias: false;
 			each(list: floorAliases, action: local Function(String is a){
-				if({ a == name }, {
+				if { a == name } then {
 					isAlias: true;
-				});
+				}
 			});
-			if({ !isAlias }, {
+			if { !isAlias } then {
 				return;
-			});
-		});
+			}
+		}
 		local String is msg: "Instance-model worklist: '{{name}}:{{call:name}}' calls a member through a class name ({{file}}).";
 		auditIssues:push(item: LintIssue(line: 0, isWarning: false, message: msg));
 	}
@@ -466,62 +466,62 @@ Class is Linter{
 
 	## Recursive import search over the audit's ancestor lattice.
 	Function of Boolean is auditImportsAsAnywhere(String is clsName, String is targetName, Map of String is visited: Map:init()){
-		if({ clsName == '' || clsName == 'Any' || visited:has(key: clsName) }, {
+		if { clsName == '' || clsName == 'Any' || visited:has(key: clsName) } then {
 			return false;
-		});
+		}
 		visited:set(key: clsName, value: 'true');
 		local ClassInfo is cls: auditClassNodes:get(key: clsName, default: auditOwner);
-		if({ cls:name != clsName }, {
+		if { cls:name != clsName } then {
 			return false;
-		});
-		if({ cls:instanceImportsAs(name: targetName) }, {
+		}
+		if { cls:instanceImportsAs(name: targetName) } then {
 			return true;
-		});
+		}
 		local Boolean is viaParent: false;
 		each(list: cls:baseClasses, action: local Function(String is baseName){
-			if({ !viaParent && auditImportsAsAnywhere(clsName: baseName, targetName: targetName, visited: visited) }, {
+			if { !viaParent && auditImportsAsAnywhere(clsName: baseName, targetName: targetName, visited: visited) } then {
 				viaParent: true;
-			});
+			}
 		});
 		return viaParent;
 	}
 
 	## True when [memberName] is a held member on [clsName] or any of its ancestors.
 	Function of Boolean is isHeldMember(String is clsName, String is memberName, Map of String is visited: Map:init()){
-		if({ clsName == '' || clsName == 'Any' || visited:has(key: clsName) }, {
+		if { clsName == '' || clsName == 'Any' || visited:has(key: clsName) } then {
 			return false;
-		});
+		}
 		visited:set(key: clsName, value: 'true');
 		local Boolean is found: false;
 		local Int is ci: 0;
-		while({ !found && ci < auditClassList:length() }, {
+		while { !found && ci < auditClassList:length() } {
 			local ClassInfo is cls: auditClassList:get(index: ci);
-			if({ cls:name == clsName }, {
+			if { cls:name == clsName } then {
 				while([Int is mi: 0], { !found && mi < cls:members:length() }, {
 					local Member is m: cls:members:get(index: mi);
-					if({ m:name == memberName && m:hasModifier(kw: Keyword:HELD) }, {
+					if { m:name == memberName && m:hasModifier(kw: Keyword:HELD) } then {
 						found: true;
-					});
+					}
 					mi++;
 				});
-				if({ !found }, {
+				if { !found } then {
 					each(list: cls:baseClasses, action: local Function(String is baseName){
-						if({ !found && isHeldMember(clsName: baseName, memberName: memberName, visited: visited) }, {
+						if { !found && isHeldMember(clsName: baseName, memberName: memberName, visited: visited) } then {
 							found: true;
-						});
+						}
 					});
-				});
-			});
+				}
+			}
 			ci++;
-		});
+		}
 		return found;
 	}
 
 	## True when [name] starts with an uppercase letter.
 	Function of Boolean is isUpperName(String is name){
-		if({ name:length() == 0 }, {
+		if { name:length() == 0 } then {
 			return false;
-		});
+		}
 		local String is first: name:charAt(index: 0, default: '');
 		return match(on: first, when: [
 			['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M']: { true },
@@ -533,9 +533,9 @@ Class is Linter{
 	## Prints the audit worklist: per-site lines, then the total count.
 	Function is auditReport(String is filePath, [LintIssue] is issues){
 		Output:line("Instance-model audit of '{{filePath}}':");
-		times(count: issues:length(), worker: local Function(Int is ii){
+		times issues:length() { (Int is ii)
 			Output:line(issues:get(index: ii):toString());
-		});
+		}
 		Output:line("Instance-model worklist: {{issues:length()}} call site(s) must migrate (Phase 0.5).");
 	}
 }

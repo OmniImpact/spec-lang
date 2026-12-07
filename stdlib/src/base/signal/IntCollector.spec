@@ -16,10 +16,10 @@ Class of Collector is IntCollector{
 
 	## Handles the signal callback with [value].
 	replace Function is onSignal(Any is value){
-		if({ active }, {
+		if { active } then {
 			local Function is f: cb;
 			local Int is iv: (value as String):parseInt(default: 0);
 			f(iv);
-		});
+		}
 	}
 }

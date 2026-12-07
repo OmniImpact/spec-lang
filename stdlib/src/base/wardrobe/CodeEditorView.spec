@@ -120,15 +120,15 @@ Class of TextView is CodeEditorView{
 		local String is lang: langOverride:toLower();
 		local String is low: path:toLower();
 		local Int is i: 0;
-		while({ i < highlighters:length() }, {
+		while { i < highlighters:length() } {
 			local Highlighter is h: highlighters:get(index: i);
-			if({ lang != '' }, {
-				if({ h:languageId() == lang }, { return h; });
-			}, {
-				if({ h:matchesExtension(lowPath: low) }, { return h; });
-			});
+			if { lang != '' } then {
+				if { h:languageId() == lang } then { return h; }
+			} else {
+				if { h:matchesExtension(lowPath: low) } then { return h; }
+			}
 			i: i + 1;
-		});
+		}
 		return Highlighter();
 	}
 

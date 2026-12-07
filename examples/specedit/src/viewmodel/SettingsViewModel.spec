@@ -51,7 +51,7 @@ Class of BaseViewModel is SettingsViewModel{
 	local Function of Int is zoomIndexOf(Int is pct){
 		local Array of Int is zooms: SpecEditNumerics:zoomPresets();
 		while([Int is i: 0], { i < zooms:length() }, {
-			if({ zooms:get(index: i) == pct }, { return i; });
+			if { zooms:get(index: i) == pct } then { return i; }
 			i++;
 		});
 		return SpecEditNumerics:DEFAULT_ZOOM_PRESET_IDX;
@@ -124,7 +124,7 @@ Class of BaseViewModel is SettingsViewModel{
 	##
 	## @param routeName: Route identifier from [SpecEditStrings].
 	Function is selectRoute(String is routeName){
-		if({ !SpecEditStrings:isValidSettingsRoute(routeName: routeName) }, { return; });
+		if { !SpecEditStrings:isValidSettingsRoute(routeName: routeName) } then { return; }
 		selectedRoute:emit(value: routeName);
 		notifyRefresh();
 	}
@@ -139,7 +139,7 @@ Class of BaseViewModel is SettingsViewModel{
 	##
 	## @return: `true` if a pending callback was executed, `false` when the queue is empty.
 	Function of Boolean is stepPending(){
-		if({ pendingApplies:length() == 0 }, { return false; });
+		if { pendingApplies:length() == 0 } then { return false; }
 		local Function is work: pendingApplies:get(index: 0);
 		pendingApplies:removeAt(index: 0);
 		work();
@@ -165,8 +165,8 @@ Class of BaseViewModel is SettingsViewModel{
 	## @param nextVal: Requested offset in points.
 	Function is setDocTextDelta(Float is nextVal){
 		local Float is next: nextVal;
-		if({ next < -6.0 }, { next: -6.0; });
-		if({ next > 16.0 }, { next: 16.0; });
+		if { next < -6.0 } then { next: -6.0; }
+		if { next > 16.0 } then { next: 16.0; }
 		model:docTextDeltaPt: next;
 		notifyRefresh();
 		enqueueApply(work: local Function(){
@@ -181,8 +181,8 @@ Class of BaseViewModel is SettingsViewModel{
 	## @param nextVal: Requested base text size in points.
 	Function is setBaseTextPt(Float is nextVal){
 		local Float is next: nextVal;
-		if({ next < 8.0 }, { next: 8.0; });
-		if({ next > 20.0 }, { next: 20.0; });
+		if { next < 8.0 } then { next: 8.0; }
+		if { next > 20.0 } then { next: 20.0; }
 		model:baseTextPt: next;
 		notifyRefresh();
 		local ThemePreset is preset: model:themePreset;
@@ -197,7 +197,7 @@ Class of BaseViewModel is SettingsViewModel{
 	##
 	## @param pct: Zoom percentage.
 	Function is selectZoomPct(Int is pct){
-		if({ pct != 70 && pct != 100 && pct != 115 && pct != 130 }, { return; });
+		if { pct != 70 && pct != 100 && pct != 115 && pct != 130 } then { return; }
 		model:uiZoomPct: pct;
 		notifyRefresh();
 		local Float is z: model:zoomFactor();
@@ -245,12 +245,12 @@ Class of BaseViewModel is SettingsViewModel{
 	##
 	## @param index: Zero-based index in `pinned:paths`.
 	Function is removePinned(Int is index){
-		if({ pinned:removeAt(index: index) }, {
+		if { pinned:removeAt(index: index) } then {
 			pinned:save();
 			local Function is cb: pinnedChangeHandler;
 			cb();
 			notifyRefresh();
-		});
+		}
 	}
 
 	## Moves a pinned location from [fromIdx] to [toIdx] and saves the updated order.
@@ -258,26 +258,26 @@ Class of BaseViewModel is SettingsViewModel{
 	## @param fromIdx: Source index.
 	## @param toIdx: Destination index.
 	Function is movePinned(Int is fromIdx, Int is toIdx){
-		if({ pinned:move(fromIdx: fromIdx, toIdx: toIdx) }, {
+		if { pinned:move(fromIdx: fromIdx, toIdx: toIdx) } then {
 			pinned:save();
 			local Function is cb: pinnedChangeHandler;
 			cb();
 			notifyRefresh();
-		});
+		}
 	}
 
 	## Pins a valid directory [path] if it is not already pinned.
 	##
 	## @param path: Directory path to pin.
 	Function is pinPath(String is path){
-		if({ path == '' || !Dir():isDir(path: path) }, { return; });
+		if { path == '' || !Dir():isDir(path: path) } then { return; }
 		local String is name: SpecEditStrings:baseName(path: path, fallback: path);
-		if({ pinned:add(name: name, path: path) }, {
+		if { pinned:add(name: name, path: path) } then {
 			pinned:save();
 			local Function is cb: pinnedChangeHandler;
 			cb();
 			notifyRefresh();
-		});
+		}
 	}
 
 	## Triggers the host's folder-picker dialog to pin a new location.
@@ -328,9 +328,9 @@ Class of BaseViewModel is SettingsViewModel{
 
 	Function is setUndoLimit(Int is nextVal){
 		local Int is clamped: nextVal;
-		if({ clamped < SpecEditNumerics:UNDO_LIMIT_MIN }, { clamped: SpecEditNumerics:UNDO_LIMIT_MIN; });
-		if({ clamped > SpecEditNumerics:UNDO_LIMIT_MAX }, { clamped: SpecEditNumerics:UNDO_LIMIT_MAX; });
-		if({ clamped != model:undoLimit }, {
+		if { clamped < SpecEditNumerics:UNDO_LIMIT_MIN } then { clamped: SpecEditNumerics:UNDO_LIMIT_MIN; }
+		if { clamped > SpecEditNumerics:UNDO_LIMIT_MAX } then { clamped: SpecEditNumerics:UNDO_LIMIT_MAX; }
+		if { clamped != model:undoLimit } then {
 			model:undoLimit: clamped;
 			notifyRefresh();
 			enqueueApply(work: local Function(){
@@ -338,7 +338,7 @@ Class of BaseViewModel is SettingsViewModel{
 				local Function is cb: undoLimitChangeHandler;
 				cb(clamped);
 			});
-		});
+		}
 	}
 
 	Function is resetUndoLimit(){

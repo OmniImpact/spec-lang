@@ -31,30 +31,30 @@ Class of Mergeable is List of T{
 
 	## Destroys native/backing storage owned by this instance.
 	Function is destroy(){
-		if({ data != 0 }, {
-			if({ !byteMode && elemKind == 1 }, {
+		if { data != 0 } then {
+			if { !byteMode && elemKind == 1 } then {
 				local Int is i: 0;
-				while({ i < len }, {
+				while { i < len } {
 					local Int is it: Mem:loadI64(ptr: data, byteOffset: i * 8);
-					if({ it != 0 }, { Mem:releaseAddr(objAddr: it); });
+					if { it != 0 } then { Mem:releaseAddr(objAddr: it); }
 					i: i + 1;
-				});
-			});
+				}
+			}
 			Mem:free(ptr: data);
 			data: 0;
-		});
+		}
 	}
 
 	## Executes visit arc with [cb].
 	Function is visitArc(Int is cb){
-		if({ data != 0 && !byteMode && elemKind == 1 }, {
+		if { data != 0 && !byteMode && elemKind == 1 } then {
 			local Int is i: 0;
-			while({ i < len }, {
+			while { i < len } {
 				local Int is it: Mem:loadI64(ptr: data, byteOffset: i * 8);
-				if({ it != 0 }, { Mem:callVisitCb(cbPtr: cb, childAddr: it); });
+				if { it != 0 } then { Mem:callVisitCb(cbPtr: cb, childAddr: it); }
 				i: i + 1;
-			});
-		});
+			}
+		}
 	}
 
 	## Returns the raw backing buffer address (for low-level I/O bridges).
@@ -69,22 +69,22 @@ Class of Mergeable is List of T{
 
 	## Adopts a newly allocated raw byte buffer into this [List of Byte].
 	Function is adoptRawBuffer(Int is dataPtr, Int is length, Int is capacity){
-		if({ data != 0 }, {
+		if { data != 0 } then {
 			Mem:free(ptr: data);
-		});
+		}
 		data: dataPtr;
 		len: length;
 		cap: capacity;
 	}
 
 	local Function is appendRawBytes(Int is srcAddr, Int is count){
-		if({ count <= 0 || srcAddr == 0 }, { return; });
-		if({ len + count > cap }, {
+		if { count <= 0 || srcAddr == 0 } then { return; }
+		if { len + count > cap } then {
 			local Int is ncap: if({ cap == 0 }, { 16 }, { cap });
-			while({ ncap < len + count }, { ncap: ncap * 2; });
+			while { ncap < len + count } { ncap: ncap * 2; }
 			data: Mem:realloc(ptr: data, bytes: ncap);
 			cap: ncap;
-		});
+		}
 		Mem:copy(dst: data + len, src: srcAddr, bytes: count);
 		len: len + count;
 	}
@@ -92,24 +92,24 @@ Class of Mergeable is List of T{
 	## Appends [item] to this list. Infallible: the backing buffer grows.
 	Function is push(T is item){
 		local Int is itemBits: Mem:objToAddr(obj: item);
-		if({ byteMode }, {
-			if({ len >= cap }, {
+		if { byteMode } then {
+			if { len >= cap } then {
 				local Int is ncap: if({ cap == 0 }, { 16 }, { cap * 2 });
 				data: Mem:realloc(ptr: data, bytes: ncap);
 				cap: ncap;
-			});
+			}
 			Mem:storeByte(ptr: data, byteOffset: len, val: itemBits);
 			len: len + 1;
 			return;
-		});
-		if({ len >= cap }, {
+		}
+		if { len >= cap } then {
 			local Int is ncap2: if({ cap == 0 }, { 8 }, { cap * 2 });
 			data: Mem:realloc(ptr: data, bytes: ncap2 * 8);
 			cap: ncap2;
-		});
-		if({ elemKind == 1 && itemBits != 0 }, {
+		}
+		if { elemKind == 1 && itemBits != 0 } then {
 			Mem:retainAddr(objAddr: itemBits);
-		});
+		}
 		Mem:storeI64(ptr: data, byteOffset: len * 8, val: itemBits);
 		len: len + 1;
 	}
@@ -117,23 +117,23 @@ Class of Mergeable is List of T{
 	## Appends the bytes of [value] to a [Byte] buffer. Infallible: the buffer grows.
 	Function is appendString(String is value){
 		local Int is sAddr: Mem:objToAddr(obj: value);
-		if({ sAddr == 0 }, { return; });
+		if { sAddr == 0 } then { return; }
 		local Int is n: Mem:loadI64(ptr: sAddr, byteOffset: 8);
-		if({ n <= 0 }, { return; });
+		if { n <= 0 } then { return; }
 		local Int is sData: Mem:loadI64(ptr: sAddr, byteOffset: 0);
 		appendRawBytes(srcAddr: sData, count: n);
 	}
 
 	## Returns the element at [index], panicking if out of bounds.
 	local Function of T is getAt(Int is index){
-		if({ byteMode }, {
+		if { byteMode } then {
 			return Mem:scalarToAny(val: Mem:loadByte(ptr: data, byteOffset: index));
-		});
+		}
 		local Int is valAddr: Mem:loadI64(ptr: data, byteOffset: index * 8);
-		if({ elemKind == 1 && valAddr != 0 }, {
+		if { elemKind == 1 && valAddr != 0 } then {
 			Mem:retainAddr(objAddr: valAddr);
 			Mem:claimPoolAddr(objAddr: valAddr);
-		});
+		}
 		return Mem:scalarToAny(val: valAddr);
 	}
 
@@ -141,10 +141,10 @@ Class of Mergeable is List of T{
 	##
 	## @param index: Zero-based position.
 	Function of T is get(Int is index){
-		if({ index < 0 || index >= len }, {
+		if { index < 0 || index >= len } then {
 			Mem:panic(msg: "List index out of bounds: index {{index}} for length {{len}}");
 			return Mem:scalarToAny(val: 0);
-		});
+		}
 		return getAt(index: index);
 	}
 
@@ -153,45 +153,45 @@ Class of Mergeable is List of T{
 	## @param index: Zero-based position.
 	## @param default: Fallback value returned if [index] is out of bounds.
 	Function of T is get(Int is index, T is default){
-		if({ index < 0 || index >= len }, {
+		if { index < 0 || index >= len } then {
 			return default;
-		});
+		}
 		return getAt(index: index);
 	}
 
 	## Overwrites the element at [index], panicking if out of bounds.
 	Function is set(Int is index, T is item){
-		if({ index < 0 || index >= len }, {
+		if { index < 0 || index >= len } then {
 			Mem:panic(msg: "List assignment index out of bounds: index {{index}} for length {{len}}");
 			return;
-		});
+		}
 		local Int is itemBits: Mem:objToAddr(obj: item);
-		if({ byteMode }, {
+		if { byteMode } then {
 			Mem:storeByte(ptr: data, byteOffset: index, val: itemBits);
 			return;
-		});
-		if({ elemKind == 1 }, {
-			if({ itemBits != 0 }, { Mem:retainAddr(objAddr: itemBits); });
+		}
+		if { elemKind == 1 } then {
+			if { itemBits != 0 } then { Mem:retainAddr(objAddr: itemBits); }
 			local Int is oldAddr: Mem:loadI64(ptr: data, byteOffset: index * 8);
-			if({ oldAddr != 0 }, { Mem:releaseAddr(objAddr: oldAddr); });
-		});
+			if { oldAddr != 0 } then { Mem:releaseAddr(objAddr: oldAddr); }
+		}
 		Mem:storeI64(ptr: data, byteOffset: index * 8, val: itemBits);
 	}
 
 	## Removes and returns the last element, panicking if empty.
 	Function of T is pop(){
-		if({ len == 0 }, {
+		if { len == 0 } then {
 			Mem:panic(msg: 'List pop on empty list');
 			return Mem:scalarToAny(val: 0);
-		});
+		}
 		len: len - 1;
-		if({ byteMode }, {
+		if { byteMode } then {
 			return Mem:scalarToAny(val: Mem:loadByte(ptr: data, byteOffset: len));
-		});
+		}
 		local Int is valAddr: Mem:loadI64(ptr: data, byteOffset: len * 8);
-		if({ elemKind == 1 && valAddr != 0 }, {
+		if { elemKind == 1 && valAddr != 0 } then {
 			Mem:claimPoolAddr(objAddr: valAddr);
-		});
+		}
 		return Mem:scalarToAny(val: valAddr);
 	}
 
@@ -207,73 +207,73 @@ Class of Mergeable is List of T{
 
 	## Removes all elements. Capacity is retained for byte buffers.
 	Function is clear(){
-		if({ byteMode }, {
+		if { byteMode } then {
 			len: 0;
 			return;
-		});
+		}
 		local Int is oldData: data;
 		local Int is oldLen: len;
 		data: 0;
 		len: 0;
 		cap: 0;
-		if({ oldData != 0 }, {
-			if({ elemKind == 1 }, {
+		if { oldData != 0 } then {
+			if { elemKind == 1 } then {
 				local Int is i: 0;
-				while({ i < oldLen }, {
+				while { i < oldLen } {
 					local Int is elem: Mem:loadI64(ptr: oldData, byteOffset: i * 8);
-					if({ elem != 0 }, { Mem:releaseAddr(objAddr: elem); });
+					if { elem != 0 } then { Mem:releaseAddr(objAddr: elem); }
 					i: i + 1;
-				});
-			});
+				}
+			}
 			Mem:free(ptr: oldData);
-		});
+		}
 	}
 
 	## Returns the buffered bytes as a string ([Byte] buffers only).
 	replace Function of String is toString(){
-		if({ len <= 0 || data == 0 }, { return ''; });
+		if { len <= 0 || data == 0 } then { return ''; }
 		return Mem:strFromBytes(srcAddr: data, len: len);
 	}
 
 	## Appends all bytes of [other] into this [Byte] buffer.
 	Function is appendBytes(List of Byte is other){
 		local Int is n: other:length();
-		if({ n <= 0 }, { return; });
+		if { n <= 0 } then { return; }
 		local Int is oAddr: Mem:objToAddr(obj: other);
-		if({ Mem:objToAddr(obj: :) == oAddr }, {
-			if({ len + n > cap }, {
+		if { Mem:objToAddr(obj: :) == oAddr } then {
+			if { len + n > cap } then {
 				local Int is ncap: if({ cap == 0 }, { 16 }, { cap });
-				while({ ncap < len + n }, { ncap: ncap * 2; });
+				while { ncap < len + n } { ncap: ncap * 2; }
 				data: Mem:realloc(ptr: data, bytes: ncap);
 				cap: ncap;
-			});
+			}
 			Mem:move(dst: data + len, src: data, bytes: n);
 			len: len + n;
 			return;
-		});
+		}
 		appendRawBytes(srcAddr: other:rawDataAddr(), count: n);
 	}
 
 	## Appends [count] bytes starting at [start] from [other] into this [Byte] buffer.
 	Function is appendRange(List of Byte is other, Int is start, Int is count){
-		if({ count <= 0 }, { return; });
+		if { count <= 0 } then { return; }
 		local Int is oLen: other:length();
 		local Int is s: if({ start < 0 }, { 0 }, { start });
-		if({ s >= oLen }, { return; });
+		if { s >= oLen } then { return; }
 		local Int is n: if({ s + count > oLen }, { oLen - s }, { count });
-		if({ n <= 0 }, { return; });
+		if { n <= 0 } then { return; }
 		local Int is oAddr: Mem:objToAddr(obj: other);
-		if({ Mem:objToAddr(obj: :) == oAddr }, {
-			if({ len + n > cap }, {
+		if { Mem:objToAddr(obj: :) == oAddr } then {
+			if { len + n > cap } then {
 				local Int is ncap: if({ cap == 0 }, { 16 }, { cap });
-				while({ ncap < len + n }, { ncap: ncap * 2; });
+				while { ncap < len + n } { ncap: ncap * 2; }
 				data: Mem:realloc(ptr: data, bytes: ncap);
 				cap: ncap;
-			});
+			}
 			Mem:move(dst: data + len, src: data + s, bytes: n);
 			len: len + n;
 			return;
-		});
+		}
 		appendRawBytes(srcAddr: other:rawDataAddr() + s, count: n);
 	}
 
@@ -282,9 +282,9 @@ Class of Mergeable is List of T{
 		local [Byte] is out;
 		local Int is s: if({ start < 0 }, { 0 }, { start });
 		local Int is e: if({ end > len }, { len }, { end });
-		if({ e > s && data != 0 }, {
+		if { e > s && data != 0 } then {
 			out:appendRawBytes(srcAddr: data + s, count: e - s);
-		});
+		}
 		return out;
 	}
 
@@ -312,7 +312,7 @@ Class of Mergeable is List of T{
 
 	## Reads a 16-bit big-endian unsigned integer at [offset], or [default] if out of bounds.
 	Function of Int is readU16BE(Int is offset, Int is default: 0){
-		if({ offset < 0 || offset + 2 > len || data == 0 }, { return default; });
+		if { offset < 0 || offset + 2 > len || data == 0 } then { return default; }
 		local Int is b0: Mem:loadByte(ptr: data, byteOffset: offset);
 		local Int is b1: Mem:loadByte(ptr: data, byteOffset: offset + 1);
 		return (b0 << 8) | b1;
@@ -320,7 +320,7 @@ Class of Mergeable is List of T{
 
 	## Reads a 32-bit big-endian unsigned integer at [offset], or [default] if out of bounds.
 	Function of Int is readU32BE(Int is offset, Int is default: 0){
-		if({ offset < 0 || offset + 4 > len || data == 0 }, { return default; });
+		if { offset < 0 || offset + 4 > len || data == 0 } then { return default; }
 		local Int is b0: Mem:loadByte(ptr: data, byteOffset: offset);
 		local Int is b1: Mem:loadByte(ptr: data, byteOffset: offset + 1);
 		local Int is b2: Mem:loadByte(ptr: data, byteOffset: offset + 2);
@@ -330,7 +330,7 @@ Class of Mergeable is List of T{
 
 	## Reads a 32-bit little-endian unsigned integer at [offset], or [default] if out of bounds.
 	Function of Int is readU32LE(Int is offset, Int is default: 0){
-		if({ offset < 0 || offset + 4 > len || data == 0 }, { return default; });
+		if { offset < 0 || offset + 4 > len || data == 0 } then { return default; }
 		local Int is b0: Mem:loadByte(ptr: data, byteOffset: offset);
 		local Int is b1: Mem:loadByte(ptr: data, byteOffset: offset + 1);
 		local Int is b2: Mem:loadByte(ptr: data, byteOffset: offset + 2);
@@ -340,7 +340,7 @@ Class of Mergeable is List of T{
 
 	## Overwrites a 32-bit little-endian unsigned integer at [offset] if in bounds.
 	Function is setU32LE(Int is offset, Int is v){
-		if({ offset < 0 || offset + 4 > len || data == 0 }, { return; });
+		if { offset < 0 || offset + 4 > len || data == 0 } then { return; }
 		Mem:storeByte(ptr: data, byteOffset: offset, val: v & 255);
 		Mem:storeByte(ptr: data, byteOffset: offset + 1, val: (v >> 8) & 255);
 		Mem:storeByte(ptr: data, byteOffset: offset + 2, val: (v >> 16) & 255);
@@ -359,29 +359,29 @@ Class of Mergeable is List of T{
 	## @param other: Source list to append.
 	replace Function is merge(List of T is other){
 		local Int is n: other:length();
-		if({ n <= 0 }, { return; });
-		if({ byteMode }, {
+		if { n <= 0 } then { return; }
+		if { byteMode } then {
 			local Int is oAddr: Mem:objToAddr(obj: other);
-			if({ Mem:objToAddr(obj: :) == oAddr }, {
-				if({ len + n > cap }, {
+			if { Mem:objToAddr(obj: :) == oAddr } then {
+				if { len + n > cap } then {
 					local Int is ncap: if({ cap == 0 }, { 16 }, { cap });
-					while({ ncap < len + n }, { ncap: ncap * 2; });
+					while { ncap < len + n } { ncap: ncap * 2; }
 					data: Mem:realloc(ptr: data, bytes: ncap);
 					cap: ncap;
-				});
+				}
 				Mem:move(dst: data + len, src: data, bytes: n);
 				len: len + n;
 				return;
-			});
+			}
 			appendRawBytes(srcAddr: other:rawDataAddr(), count: n);
 			return;
-		});
+		}
 		local Int is i: 0;
-		while({ i < n }, {
+		while { i < n } {
 			local Int is bits: Mem:loadI64(ptr: other:rawDataAddr(), byteOffset: i * 8);
 			push(item: Mem:scalarToAny(val: bits));
 			i: i + 1;
-		});
+		}
 	}
 
 }

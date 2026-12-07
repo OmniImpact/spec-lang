@@ -29,10 +29,10 @@ Class of Widget is Switch{
 			invalidate();
 		});
 		:checked: TheoBind:bool(owner: :, prop: checked, slot: 'checked', onUpdate: local Function(Boolean is next){
-			if({ :checked != next }, {
+			if { :checked != next } then {
 				:checked: next;
 				invalidate();
-			});
+			}
 		});
 		match(on: checked, when: [
 			Boolean: local Function(Boolean is _b){},
@@ -61,7 +61,7 @@ Class of Widget is Switch{
 
 	## Sets checked using [next].
 	Function is setChecked(Boolean is next){
-		if({ checked == next }, { return; });
+		if { checked == next } then { return; }
 		checked: next;
 		local Function is syncFn: syncCheckedOut;
 		syncFn(checked);
@@ -72,10 +72,10 @@ Class of Widget is Switch{
 	## Computes/returns measure width (`Int`) from [maxW].
 	replace Function of Int is measureWidth(Int is maxW){
 		local Int is w: 5;
-		if({ label != '' }, {
+		if { label != '' } then {
 			w: label:runeCount() + 6;
-		});
-		if({ w > maxW }, { return maxW; });
+		}
+		if { w > maxW } then { return maxW; }
 		return w;
 	}
 
@@ -90,65 +90,65 @@ Class of Widget is Switch{
 
 	## Executes paint with [buf], [renderer].
 	replace Function is paint(TheoBuffer is buf, TheoRenderer is renderer){
-		if({ boxW <= 0 || boxH <= 0 }, { return; });
+		if { boxW <= 0 || boxH <= 0 } then { return; }
 		local Boolean is foc: focusTarget:focused;
 		local TheoColor is useFg: if({ foc }, { activeTheme:buttonFocusFg }, { if({ hovered }, { activeTheme:buttonHoverFg }, { activeTheme:buttonFg }) });
 		local TheoColor is useBg: if({ foc }, { activeTheme:buttonFocusBg }, { if({ hovered }, { activeTheme:buttonHoverBg }, { activeTheme:buttonBg }) });
 		local String is track: if({ checked }, { '  ●' }, { '○  ' });
 		local Boolean is bold: foc || hovered;
 
-		if({ label == '' }, {
-			if({ boxW >= 5 }, {
+		if { label == '' } then {
+			if { boxW >= 5 } then {
 				paintTrack(buf: buf, tx: boxX, ty: boxY, track: track, useFg: useFg, useBg: useBg, bold: bold);
-			}, {
+			} else {
 				buf:drawText(x: boxX, y: boxY, text: track, fg: useFg, bg: useBg, bold: bold);
-			});
+			}
 			return;
-		});
+		}
 
 		local Int is maxLabel: boxW - 6;
 		local String is shown: if({ maxLabel > 0 }, {
 			if({ label:runeCount() > maxLabel }, { label:sliceRunes(start: 0, end: maxLabel) }, { label })
 		}, { '' });
-		if({ shown != '' }, {
+		if { shown != '' } then {
 			buf:drawText(x: boxX, y: boxY, text: shown, fg: activeTheme:foreground, bg: TheoColor:none(), bold: bold);
 			local Int is tx: boxX + shown:runeCount() + 1;
-			if({ tx + 5 <= boxX + boxW }, {
+			if { tx + 5 <= boxX + boxW } then {
 				paintTrack(buf: buf, tx: tx, ty: boxY, track: track, useFg: useFg, useBg: useBg, bold: bold);
-			});
-		}, {
-			if({ boxW >= 5 }, {
+			}
+		} else {
+			if { boxW >= 5 } then {
 				paintTrack(buf: buf, tx: boxX, ty: boxY, track: track, useFg: useFg, useBg: useBg, bold: bold);
-			});
-		});
+			}
+		}
 	}
 
 	## Performs handle mouse ([event]), returning `true` on success.
 	replace Function of Boolean is handleMouse(MouseEvent is event){
 		local Boolean is inside: containsPoint(x: event:x, y: event:y);
-		if({ event:isMove() }, {
-			if({ hovered != inside }, {
+		if { event:isMove() } then {
+			if { hovered != inside } then {
 				hovered: inside;
 				focusTarget:setHovered(next: inside);
 				return true;
-			});
+			}
 			return false;
-		});
-		if({ event:isLeftPress() && inside }, {
+		}
+		if { event:isLeftPress() && inside } then {
 			focusTarget:requestFocus();
 			toggle();
 			return true;
-		});
+		}
 		return false;
 	}
 
 	## Performs handle key ([event]), returning `true` on success.
 	replace Function of Boolean is handleKey(KeyEvent is event){
-		if({ !focusTarget:focused }, { return false; });
-		if({ event:isEnter() || event:key == ' ' }, {
+		if { !focusTarget:focused } then { return false; }
+		if { event:isEnter() || event:key == ' ' } then {
 			toggle();
 			return true;
-		});
+		}
 		return false;
 	}
 

@@ -154,12 +154,12 @@ Class is CodeSample{
 		Assert:isTrue(hits:length() >= 2);
 		local Boolean is foundAnchor: false;
 		local Int is hi: 1;
-		while({ hi < hits:length() }, {
-			if({ hits:get(index: hi):sContains(needle: '#navigatetoid') }, {
+		while { hi < hits:length() } {
+			if { hits:get(index: hi):sContains(needle: '#navigatetoid') } then {
 				foundAnchor: true;
-			});
+			}
 			hi: hi + 2;
-		});
+		}
 		Assert:isTrue(foundAnchor);
 
 		# Package markdown should contain clickable links to .spec files
@@ -276,26 +276,26 @@ Class is CodeSample{
 		);
 		local Array of TreeNode is roots: vm:docIndex:buildTreeNodes();
 		local Int is ri: 0;
-		while({ ri < roots:length() }, {
+		while { ri < roots:length() } {
 			local TreeNode is grp: roots:get(index: ri);
 			local Int is ci: 0;
-			while({ ci < grp:children:length() }, {
+			while { ci < grp:children:length() } {
 				local TreeNode is ch: grp:children:get(index: ci);
 				vm:navigateToId(targetId: ch:id, recordHistory: true);
 				local Size is sz: mv:measure(c: Constraints(minW: 0, maxW: 700, minH: 0, maxH: 500));
 				mv:arrange(bounds: Rect(x: 0, y: 0, width: sz:width, height: sz:height));
 				local Int is gi: 0;
-				while({ gi < ch:children:length() }, {
+				while { gi < ch:children:length() } {
 					local TreeNode is sub: ch:children:get(index: gi);
 					vm:navigateToId(targetId: sub:id, recordHistory: true);
 					local Size is ssz: mv:measure(c: Constraints(minW: 0, maxW: 700, minH: 0, maxH: 500));
 					mv:arrange(bounds: Rect(x: 0, y: 0, width: ssz:width, height: ssz:height));
 					gi: gi + 1;
-				});
+				}
 				ci: ci + 1;
-			});
+			}
 			ri: ri + 1;
-		});
+		}
 		vm:shutdown();
 	}
 

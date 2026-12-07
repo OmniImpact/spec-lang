@@ -26,12 +26,12 @@ Class of InstrumentVoice is PluckVoice{
 
 	replace Function of Float is nextSample(){
 		local Int is dLen: dl:length();
-		if({ dLen < 2 }, { return 0.0; });
+		if { dLen < 2 } then { return 0.0; }
 		local Float is cur: dl:get(index: pos);
 		dl:set(index: pos, value: 0.5 * (cur + prev) * 0.994);
 		prev: cur;
 		pos++;
-		if({ pos >= dLen }, { pos: 0; });
+		if { pos >= dLen } then { pos: 0; }
 		return cur;
 	}
 

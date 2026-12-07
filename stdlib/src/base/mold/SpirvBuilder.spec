@@ -58,10 +58,10 @@ Class is SpirvBuilder{
 		local Int is count: args:length() + 1;
 		emitWord(w: (count * 65536) + op);
 		local Int is i: 0;
-		while({ i < args:length() }, {
+		while { i < args:length() } {
 			emitWord(w: args:get(index: i));
 			i: i + 1;
-		});
+		}
 	}
 
 	## Executes emit op1 with [op], [a].
@@ -142,9 +142,9 @@ Class is SpirvBuilder{
 		local Int is count: words:length();
 		bufferBytes: count * 4;
 		bufferAddr: alloc(bytes: bufferBytes);
-		times(count: count, worker: local Function(Int is i){
+		times count { (Int is i)
 			storeI32(ptr: bufferAddr, byteOffset: i * 4, val: words:get(index: i));
-		});
+		}
 	}
 
 	## Builds the default vertex shader:
@@ -479,11 +479,11 @@ Class is SpirvBuilder{
 
 	## Frees the native SPIR-V buffer.
 	Function is dispose(){
-		if({ bufferAddr != 0 }, {
+		if { bufferAddr != 0 } then {
 			free(ptr: bufferAddr);
 			bufferAddr: 0;
 			bufferBytes: 0;
-		});
+		}
 	}
 
 	## Destroys native/backing storage owned by this instance.

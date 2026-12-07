@@ -66,37 +66,37 @@ Class of Widget is Col{
 	replace Function of Int is measureWidth(Int is maxW){
 		local Int is best: 0;
 		local Int is avail: maxW - (padX * 2);
-		if({ avail < 0 }, { avail: 0; });
+		if { avail < 0 } then { avail: 0; }
 		local Int is i: 0;
-		while({ i < children:length() }, {
+		while { i < children:length() } {
 			local Widget is ch: children:get(index: i);
-			if({ ch:flexWeight() <= 0.0 }, {
+			if { ch:flexWeight() <= 0.0 } then {
 				local Int is cw: ch:measureWidth(maxW: avail);
-				if({ cw > best }, { best: cw; });
-			});
+				if { cw > best } then { best: cw; }
+			}
 			i: i + 1;
-		});
+		}
 		local Int is total: best + (padX * 2);
-		if({ total > maxW }, { return maxW; });
+		if { total > maxW } then { return maxW; }
 		return total;
 	}
 
 	## Computes/returns measure height (`Int`) from [maxW], [maxH].
 	replace Function of Int is measureHeight(Int is maxW, Int is maxH){
 		local Int is count: children:length();
-		if({ count == 0 }, { return padY * 2; });
+		if { count == 0 } then { return padY * 2; }
 		local Int is availW: maxW - (padX * 2);
-		if({ availW < 0 }, { availW: 0; });
+		if { availW < 0 } then { availW: 0; }
 		local Int is total: (count - 1) * gap + (padY * 2);
 		local Int is i: 0;
-		while({ i < count }, {
+		while { i < count } {
 			local Widget is ch: children:get(index: i);
-			if({ ch:flexWeight() <= 0.0 }, {
+			if { ch:flexWeight() <= 0.0 } then {
 				total: total + ch:measureHeight(maxW: availW, maxH: maxH);
-			});
+			}
 			i: i + 1;
-		});
-		if({ total > maxH }, { return maxH; });
+		}
+		if { total > maxH } then { return maxH; }
 		return total;
 	}
 
@@ -107,49 +107,49 @@ Class of Widget is Col{
 		boxW: w;
 		boxH: h;
 		local Int is count: children:length();
-		if({ count == 0 }, { return; });
+		if { count == 0 } then { return; }
 		local Int is innerW: w - (padX * 2);
-		if({ innerW < 0 }, { innerW: 0; });
+		if { innerW < 0 } then { innerW: 0; }
 		local Int is fixedTotal: (count - 1) * gap + (padY * 2);
 		local Float is weightTotal: 0.0;
 		local Int is i: 0;
-		while({ i < count }, {
+		while { i < count } {
 			local Widget is ch: children:get(index: i);
 			local Float is fw: ch:flexWeight();
-			if({ fw > 0.0 }, {
+			if { fw > 0.0 } then {
 				weightTotal: weightTotal + fw;
-			}, {
+			} else {
 				fixedTotal: fixedTotal + ch:measureHeight(maxW: innerW, maxH: h);
-			});
+			}
 			i: i + 1;
-		});
+		}
 		local Int is rem: if({ h > fixedTotal }, { h - fixedTotal }, { 0 });
 		contentH: fixedTotal;
-		if({ scrollable }, {
+		if { scrollable } then {
 			local Int is maxScroll: contentH - h;
-			if({ maxScroll < 0 }, { maxScroll: 0; });
-			if({ scrollY > maxScroll }, { scrollY: maxScroll; });
-			if({ scrollY < 0 }, { scrollY: 0; });
-		}, {
+			if { maxScroll < 0 } then { maxScroll: 0; }
+			if { scrollY > maxScroll } then { scrollY: maxScroll; }
+			if { scrollY < 0 } then { scrollY: 0; }
+		} else {
 			scrollY: 0;
-		});
+		}
 		local Int is curY: if({ scrollable }, { y + padY - scrollY }, { y + padY });
 		i: 0;
-		while({ i < count }, {
+		while { i < count } {
 			local Widget is ch: children:get(index: i);
 			local Float is fw: ch:flexWeight();
 			local Int is chH: 0;
-			if({ fw > 0.0 }, {
-				if({ weightTotal > 0.0 }, {
+			if { fw > 0.0 } then {
+				if { weightTotal > 0.0 } then {
 					chH: toInt(value: (toFloat(value: rem) * fw) / weightTotal);
-				});
-			}, {
+				}
+			} else {
 				chH: ch:measureHeight(maxW: innerW, maxH: h);
-			});
+			}
 			ch:layout(x: x + padX, y: curY, w: innerW, h: chH);
 			curY: curY + chH + gap;
 			i: i + 1;
-		});
+		}
 	}
 
 	## Executes paint with [buf], [renderer].
@@ -162,88 +162,88 @@ Class of Widget is Col{
 	## Performs handle key ([event]), returning `true` on success.
 	replace Function of Boolean is handleKey(KeyEvent is event){
 		local Int is i: 0;
-		while({ i < children:length() }, {
-			if({ children:get(index: i):handleKey(event: event) }, {
+		while { i < children:length() } {
+			if { children:get(index: i):handleKey(event: event) } then {
 				return true;
-			});
+			}
 			i: i + 1;
-		});
-		if({ arrowFocus && (event:isUp() || event:isDown()) }, {
+		}
+		if { arrowFocus && (event:isUp() || event:isDown()) } then {
 			local Array of FocusTarget is fts: Array();
 			local Array of Widget is fws: Array();
 			collectFocus(targets: fts, owners: fws);
 			local Int is n: fts:length();
-			if({ n > 1 }, {
+			if { n > 1 } then {
 				local Int is cur: -1;
 				local Int is fi: 0;
-				while({ fi < n }, {
-					if({ fts:get(index: fi):focused }, { cur: fi; });
+				while { fi < n } {
+					if { fts:get(index: fi):focused } then { cur: fi; }
 					fi: fi + 1;
-				});
-				if({ cur >= 0 }, {
+				}
+				if { cur >= 0 } then {
 					local Int is next: if({ event:isUp() }, { (cur - 1 + n) % n }, { (cur + 1) % n });
 					fts:get(index: next):requestFocus();
 					return true;
-				});
-			});
-		});
-		if({ scrollable }, {
+				}
+			}
+		}
+		if { scrollable } then {
 			local Int is maxScroll: contentH - boxH;
-			if({ maxScroll < 0 }, { maxScroll: 0; });
-			if({ event:isUp() && scrollY > 0 }, {
+			if { maxScroll < 0 } then { maxScroll: 0; }
+			if { event:isUp() && scrollY > 0 } then {
 				scrollY: scrollY - 1;
 				invalidate();
 				return true;
-			});
-			if({ event:isDown() && scrollY < maxScroll }, {
+			}
+			if { event:isDown() && scrollY < maxScroll } then {
 				scrollY: scrollY + 1;
 				invalidate();
 				return true;
-			});
-			if({ event:isPageUp() && scrollY > 0 }, {
+			}
+			if { event:isPageUp() && scrollY > 0 } then {
 				local Int is nextY: scrollY - boxH;
-				if({ nextY < 0 }, { nextY: 0; });
+				if { nextY < 0 } then { nextY: 0; }
 				scrollY: nextY;
 				invalidate();
 				return true;
-			});
-			if({ event:isPageDown() && scrollY < maxScroll }, {
+			}
+			if { event:isPageDown() && scrollY < maxScroll } then {
 				local Int is nextY: scrollY + boxH;
-				if({ nextY > maxScroll }, { nextY: maxScroll; });
+				if { nextY > maxScroll } then { nextY: maxScroll; }
 				scrollY: nextY;
 				invalidate();
 				return true;
-			});
-		});
+			}
+		}
 		return false;
 	}
 
 	## Performs handle mouse ([event]), returning `true` on success.
 	replace Function of Boolean is handleMouse(MouseEvent is event){
-		if({ scrollable && containsPoint(x: event:x, y: event:y) }, {
+		if { scrollable && containsPoint(x: event:x, y: event:y) } then {
 			local Int is maxScroll: contentH - boxH;
-			if({ maxScroll < 0 }, { maxScroll: 0; });
-			if({ event:isWheelUp() && scrollY > 0 }, {
+			if { maxScroll < 0 } then { maxScroll: 0; }
+			if { event:isWheelUp() && scrollY > 0 } then {
 				scrollY: scrollY - 1;
 				invalidate();
 				return true;
-			});
-			if({ event:isWheelDown() && scrollY < maxScroll }, {
+			}
+			if { event:isWheelDown() && scrollY < maxScroll } then {
 				scrollY: scrollY + 1;
 				invalidate();
 				return true;
-			});
-		});
+			}
+		}
 		local Boolean is isMove: event:isMove();
 		local Boolean is anyChanged: false;
 		local Int is i: 0;
-		while({ i < children:length() }, {
-			if({ children:get(index: i):handleMouse(event: event) }, {
-				if({ !isMove }, { return true; });
+		while { i < children:length() } {
+			if { children:get(index: i):handleMouse(event: event) } then {
+				if { !isMove } then { return true; }
 				anyChanged: true;
-			});
+			}
 			i: i + 1;
-		});
+		}
 		return anyChanged;
 	}
 

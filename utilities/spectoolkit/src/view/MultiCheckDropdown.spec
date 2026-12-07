@@ -56,7 +56,7 @@ Class of SelectDropdown is MultiCheckDropdown{
 		childNodes:add(item: Padding(left: 4.0, right: 4.0, top: 1.0, bottom: 1.0, child: allBox) as Node);
 
 		local Int is i: 0;
-		while({ i < items:length() }, {
+		while { i < items:length() } {
 			local String is lbl: items:get(index: i);
 			options:add(item: lbl);
 			checked:add(item: true);
@@ -64,7 +64,7 @@ Class of SelectDropdown is MultiCheckDropdown{
 			itemBoxes:add(item: cb);
 			childNodes:add(item: Padding(left: 4.0, right: 4.0, top: 1.0, bottom: 1.0, child: cb) as Node);
 			i: i + 1;
-		});
+		}
 
 		itemsCol:setChildren(children: childNodes);
 		selectedIndex: 0;
@@ -73,33 +73,33 @@ Class of SelectDropdown is MultiCheckDropdown{
 	}
 
 	local Function is onBoxToggled(Int is idx){
-		if({ syncingChecks || idx < 0 || idx >= checked:length() }, { return; });
+		if { syncingChecks || idx < 0 || idx >= checked:length() } then { return; }
 		syncingChecks: true;
-		if({ idx == 0 }, {
+		if { idx == 0 } then {
 			local Boolean is nextAll: !isAllChecked();
 			local Int is i: 0;
-			while({ i < checked:length() }, {
+			while { i < checked:length() } {
 				checked:set(index: i, item: nextAll);
 				itemBoxes:get(index: i):setChecked(next: nextAll);
 				i: i + 1;
-			});
-		}, {
+			}
+		} else {
 			local Boolean is cur: checked:get(index: idx, default: true);
 			local Boolean is nextVal: !cur;
 			checked:set(index: idx, item: nextVal);
 			itemBoxes:get(index: idx):setChecked(next: nextVal);
 			local Boolean is allOn: true;
 			local Int is i: 1;
-			while({ i < checked:length() }, {
-				if({ !checked:get(index: i, default: true) }, { allOn: false; });
+			while { i < checked:length() } {
+				if { !checked:get(index: i, default: true) } then { allOn: false; }
 				i: i + 1;
-			});
+			}
 			checked:set(index: 0, item: allOn);
 			itemBoxes:get(index: 0):setChecked(next: allOn);
-		});
-		if({ options:length() > 0 }, {
+		}
+		if { options:length() > 0 } then {
 			options:set(index: 0, item: triggerLabel());
-		});
+		}
 		syncingChecks: false;
 		local Function is cbFn: onChange;
 		cbFn();
@@ -108,13 +108,13 @@ Class of SelectDropdown is MultiCheckDropdown{
 	## Returns `true` when item [itemIndex] (0..N-1) is currently checked.
 	Function of Boolean is isItemChecked(Int is itemIndex){
 		local Int is idx: itemIndex + 1;
-		if({ idx < 1 || idx >= checked:length() }, { return true; });
+		if { idx < 1 || idx >= checked:length() } then { return true; }
 		return checked:get(index: idx, default: true);
 	}
 
 	## Returns `true` when all items are checked.
 	Function of Boolean is isAllChecked(){
-		if({ checked:length() == 0 }, { return true; });
+		if { checked:length() == 0 } then { return true; }
 		return checked:get(index: 0, default: true);
 	}
 
@@ -122,28 +122,28 @@ Class of SelectDropdown is MultiCheckDropdown{
 	Function of Array of Boolean is checkedItemMask(){
 		local Array of Boolean is mask: Array();
 		local Int is i: 1;
-		while({ i < checked:length() }, {
+		while { i < checked:length() } {
 			mask:add(item: checked:get(index: i, default: true));
 			i: i + 1;
-		});
+		}
 		return mask;
 	}
 
 	local Function of Int is checkedCount(){
 		local Int is c: 0;
 		local Int is i: 1;
-		while({ i < checked:length() }, {
-			if({ checked:get(index: i, default: false) }, { c: c + 1; });
+		while { i < checked:length() } {
+			if { checked:get(index: i, default: false) } then { c: c + 1; }
 			i: i + 1;
-		});
+		}
 		return c;
 	}
 
 	local Function of String is triggerLabel(){
 		local Int is total: options:length() - 1;
-		if({ total <= 0 || isAllChecked() }, { return allLabel; });
+		if { total <= 0 || isAllChecked() } then { return allLabel; }
 		local Int is count: checkedCount();
-		if({ count == 0 }, { return BrowserStrings:formatDropdownNone(total: total); });
+		if { count == 0 } then { return BrowserStrings:formatDropdownNone(total: total); }
 		return BrowserStrings:formatDropdownCount(count: count, total: total);
 	}
 }

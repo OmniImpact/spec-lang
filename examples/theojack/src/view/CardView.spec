@@ -29,60 +29,60 @@ Class of Widget is CardView{
 	}
 
 	replace Function of Int is measureWidth(Int is maxW){
-		if({ 11 > maxW }, { return maxW; });
+		if { 11 > maxW } then { return maxW; }
 		return 11;
 	}
 
 	replace Function of Int is measureHeight(Int is maxW, Int is maxH){
-		if({ 7 > maxH }, { return maxH; });
+		if { 7 > maxH } then { return maxH; }
 		return 7;
 	}
 
 	local Function of TheoColor is resolveBg(){
-		if({ style == CardStyle:BLACK }, {
+		if { style == CardStyle:BLACK } then {
 			return TheoColor:ansi(code: 16);
-		});
-		if({ style == CardStyle:WHITE }, {
+		}
+		if { style == CardStyle:WHITE } then {
 			return TheoColor:ansi(code: 255);
-		});
-		if({ style == CardStyle:METALLIC }, {
-			if({ card:isRed() }, {
+		}
+		if { style == CardStyle:METALLIC } then {
+			if { card:isRed() } then {
 				return TheoColor:ansi(code: 94);
-			});
+			}
 			return TheoColor:ansi(code: 240);
-		});
+		}
 		return TheoColor:none();
 	}
 
 	local Function of TheoColor is resolveFg(){
 		local Boolean is red: card:isRed();
-		if({ style == CardStyle:WHITE }, {
-			if({ red }, { return TheoColor:ansi(code: 160); });
+		if { style == CardStyle:WHITE } then {
+			if { red } then { return TheoColor:ansi(code: 160); }
 			return TheoColor:ansi(code: 16);
-		});
-		if({ style == CardStyle:METALLIC }, {
-			if({ red }, { return TheoColor:ansi(code: 220); });
+		}
+		if { style == CardStyle:METALLIC } then {
+			if { red } then { return TheoColor:ansi(code: 220); }
 			return TheoColor:ansi(code: 252);
-		});
-		if({ red }, { return TheoColor:ansi(code: 196); });
+		}
+		if { red } then { return TheoColor:ansi(code: 196); }
 		return TheoColor:ansi(code: 255);
 	}
 
 	replace Function is paint(TheoBuffer is buf, TheoRenderer is renderer){
-		if({ boxW < 11 || boxH < 7 }, { return; });
+		if { boxW < 11 || boxH < 7 } then { return; }
 		local TheoColor is fg: resolveFg();
 		local TheoColor is bg: resolveBg();
-		if({ bg:isSet() }, {
+		if { bg:isSet() } then {
 			buf:fillRect(x: boxX, y: boxY, w: 11, h: 7, fg: fg, bg: bg);
-		});
+		}
 		buf:drawBox(x: boxX, y: boxY, w: 11, h: 7, borderColor: fg, bg: bg, rounded: true);
 
-		if({ faceDown }, {
-			range(start: 1, end: 5, worker: local Function(Int is ry){
+		if { faceDown } then {
+			range 1 5 { (Int is ry)
 				buf:drawText(x: boxX + 2, y: boxY + ry, text: '░░░░░░░', fg: fg, bg: bg);
-			});
+			}
 			return;
-		});
+		}
 
 		local String is r: card:rank:value();
 		local String is s: card:suit:value();

@@ -34,9 +34,9 @@ Class of BaseView is ThemeScaleSection{
 			selectedIndex: vm:themePresetIdx,
 			onSelect: local Function(Int is idx){
 				local Array of ThemePreset is ps: allPresets();
-				if({ idx >= 0 && idx < ps:length() }, {
+				if { idx >= 0 && idx < ps:length() } then {
 					vm:selectTheme(preset: ps:get(index: idx));
-				});
+				}
 			}
 		);
 
@@ -49,9 +49,9 @@ Class of BaseView is ThemeScaleSection{
 			options: zoomLabels,
 			selectedIndex: vm:zoomPresetIdx,
 			onSelect: local Function(Int is idx){
-				if({ idx >= 0 && idx < zoomValues:length() }, {
+				if { idx >= 0 && idx < zoomValues:length() } then {
 					vm:selectZoomPct(pct: zoomValues:get(index: idx));
-				});
+				}
 			}
 		);
 

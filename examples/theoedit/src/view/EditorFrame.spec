@@ -31,7 +31,7 @@ Class of Frame is EditorFrame{
 		local [FocusTarget] is targets: [editorFocus, saveFocus, saveAsFocus, openFocus, exitFocus, msgSaveFocus, msgDiscardFocus, msgCancelFocus];
 		local [EditorFocus] is focusIds: [EditorFocus:EDITOR, EditorFocus:SAVE, EditorFocus:SAVE_AS, EditorFocus:OPEN, EditorFocus:QUIT, EditorFocus:PROMPT_SAVE, EditorFocus:PROMPT_DISCARD, EditorFocus:PROMPT_CANCEL];
 
-		times(count: targets:length(), worker: local Function(Int is i){
+		times targets:length() { (Int is i)
 			local FocusTarget is ft: targets:get(index: i);
 			local EditorFocus is fid: focusIds:get(index: i);
 			ft:onFocus(handler: {
@@ -40,20 +40,20 @@ Class of Frame is EditorFrame{
 			ft:onHover(handler: {
 				vm:setHover(target: fid, isHovered: ft:hovered);
 			});
-		});
+		}
 
 		vm:focus:collect(onEmit: {
 			local EditorFocus is cur: vm:focus:current();
-			times(count: targets:length(), worker: local Function(Int is i){
+			times targets:length() { (Int is i)
 				local FocusTarget is ft: targets:get(index: i);
-				if({ focusIds:get(index: i) == cur }, {
-					if({ !ft:focused }, {
+				if { focusIds:get(index: i) == cur } then {
+					if { !ft:focused } then {
 						ft:requestFocus();
-					});
-				}, {
+					}
+				} else {
 					ft:focused: false;
-				});
-			});
+				}
+			}
 		});
 	}
 
@@ -67,10 +67,10 @@ Class of Frame is EditorFrame{
 	}
 
 	replace Function of Boolean is onKey(KeyEvent is event){
-		if({ ((event:ctrl || event:alt) && event:key == 'm') || event:isEsc() }, {
+		if { ((event:ctrl || event:alt) && event:key == 'm') || event:isEsc() } then {
 			vm:toggleMenuOrCancelPrompt();
 			return true;
-		});
+		}
 		false;
 	}
 
@@ -91,7 +91,7 @@ Class of Frame is EditorFrame{
 				)
 			)
 		]);
-		if({ vm:hasMessage() }, {
+		if { vm:hasMessage() } then {
 			panes:add(item: Grid:fixed(
 				size: 3,
 				child: MessagePanel(
@@ -104,7 +104,7 @@ Class of Frame is EditorFrame{
 					onCancel: { vm:triggerPromptCancel(); }
 				)
 			));
-		});
+		}
 		panes:add(item: Grid:fixed(
 			size: 3,
 			child: BottomActionBar(

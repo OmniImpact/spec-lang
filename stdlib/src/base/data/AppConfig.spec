@@ -30,7 +30,7 @@ Class is AppConfig{
 
 	## Returns the per-app configuration directory without trailing slash.
 	Function of String is dir(){
-		if({ appName == '' }, { return Uri():configDir(); });
+		if { appName == '' } then { return Uri():configDir(); }
 		return Uri():appConfigDir(appName: appName);
 	}
 
@@ -47,18 +47,18 @@ Class is AppConfig{
 			onError: local Function(Any is _err){},
 			default: ''
 		);
-		if({ raw != '' }, { return raw; });
+		if { raw != '' } then { return raw; }
 		local Int is i: 0;
-		while({ i < legacyPaths:length() }, {
+		while { i < legacyPaths:length() } {
 			raw: fileRead(
 				path: legacyPaths:get(index: i),
 				onSuccess: local Function(String is _s){},
 				onError: local Function(Any is _err){},
 				default: ''
 			);
-			if({ raw != '' }, { return raw; });
+			if { raw != '' } then { return raw; }
 			i: i + 1;
-		});
+		}
 		return '';
 	}
 
@@ -66,7 +66,7 @@ Class is AppConfig{
 	Function of Map of Any is loadMap(){
 		local String is raw: loadText();
 		local Map of Any is obj: Map();
-		if({ raw == '' }, { return obj; });
+		if { raw == '' } then { return obj; }
 		match(on: Json():parseMapResult(text: raw), when: [
 			Result:Ok: local Function(Map of Any is m){ obj: m; }
 		], default: {});
@@ -76,17 +76,17 @@ Class is AppConfig{
 	## Ensures the app config directory exists and writes [content] to [path].
 	Function is saveText(String is content){
 		local String is d: dir();
-		if({ !Dir():isDir(path: d) }, {
+		if { !Dir():isDir(path: d) } then {
 			Dir():makeDirAll(path: d);
-		});
-		if({ !fileWrite(
+		}
+		if { !fileWrite(
 			path: :path(),
 			content: content,
 			onSuccess: local Function(Int is _n){},
 			onError: local Function(Any is _err){}
-		) }, {
+		) } then {
 			return;
-		});
+		}
 	}
 
 	## Formats [obj] as indented JSON and saves it via [saveText].

@@ -50,23 +50,23 @@ Class is CleoColor{
 
 	## Computes/returns fg seq (`String`).
 	Function of String is fgSeq(){
-		if({ kind == 1 }, {
+		if { kind == 1 } then {
 			return Ansi:fg256(code: code);
-		});
-		if({ kind == 2 }, {
+		}
+		if { kind == 2 } then {
 			return Ansi:fgRgb(r: r, g: g, b: b);
-		});
+		}
 		return '';
 	}
 
 	## Computes/returns bg seq (`String`).
 	Function of String is bgSeq(){
-		if({ kind == 1 }, {
+		if { kind == 1 } then {
 			return Ansi:bg256(code: code);
-		});
-		if({ kind == 2 }, {
+		}
+		if { kind == 2 } then {
 			return Ansi:bgRgb(r: r, g: g, b: b);
-		});
+		}
 		return '';
 	}
 }

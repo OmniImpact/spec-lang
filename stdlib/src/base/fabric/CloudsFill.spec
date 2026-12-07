@@ -104,9 +104,9 @@ Class of FillStyle, FillStyleBase is CloudsFill{
 	## Smooth 2D value noise in [0, 1].
 	local Function of Float is vnoise(Float is x, Float is y){
 		local Int is ix: toInt(value: x);
-		if({ (ix as Float) > x }, { ix: ix - 1; });
+		if { (ix as Float) > x } then { ix: ix - 1; }
 		local Int is iy: toInt(value: y);
-		if({ (iy as Float) > y }, { iy: iy - 1; });
+		if { (iy as Float) > y } then { iy: iy - 1; }
 		local Float is fx: x - (ix as Float);
 		local Float is fy: y - (iy as Float);
 		local Float is sx: fx * fx * (3.0 - 2.0 * fx);
@@ -127,21 +127,21 @@ Class of FillStyle, FillStyleBase is CloudsFill{
 		local Float is freq: 1.0;
 		local Float is totalW: 0.0;
 		local Int is oct: 0;
-		while({ oct < octaves }, {
+		while { oct < octaves } {
 			sum: sum + vnoise(x: cx * freq + (oct as Float) * 17.3, y: cy * freq + (oct as Float) * 31.7) * amp;
 			totalW: totalW + amp;
 			amp: amp * persistence;
 			freq: freq * lacunarity;
 			oct: oct + 1;
-		});
+		}
 		local Float is v: if({ totalW > 0.0 }, { sum / totalW }, { 0.5 });
 		local Float is b: Color:clamp01(v: contrast);
-		if({ b <= 0.001 }, {
+		if { b <= 0.001 } then {
 			v: if({ v >= 0.5 }, { 1.0 }, { 0.0 });
-		}, {
+		} else {
 			local Float is halfB: b * 0.5;
 			v: Color:clamp01(v: (v - (0.5 - halfB)) / b);
-		});
+		}
 		return quantizeSmooth(t: v, smooth: smoothness);
 	}
 
@@ -158,13 +158,13 @@ Class of FillStyle, FillStyleBase is CloudsFill{
 		local Float is lyf: ly as Float;
 		local Float is rx: lxf;
 		local Float is ry: lyf;
-		if({ angleDeg != 0.0 }, {
+		if { angleDeg != 0.0 } then {
 			local Float is rad: ((0.0 - angleDeg) * pi()) / 180.0;
 			local Float is ca: cos(value: rad);
 			local Float is sa: sin(value: rad);
 			rx: lxf * ca - lyf * sa;
 			ry: lxf * sa + lyf * ca;
-		});
+		}
 		local Float is t: fractalFbm(cx: rx / (gw as Float), cy: ry / (gh as Float));
 		return applyEffects(c: colorA:mix(other: colorB, t: t));
 	}
@@ -240,21 +240,21 @@ Class of FillStyle, FillStyleBase is CloudsFill{
 		local Int is bB: colorB:blue();
 		local Int is bA: colorB:alpha();
 		local Int is py: yStart;
-		while({ py < yEnd }, {
+		while { py < yEnd } {
 			local Float is lyf: (py - y) as Float;
 			local Int is px: cX0;
-			while({ px < cX1 }, {
+			while { px < cX1 } {
 				local Float is cov: 1.0;
-				if({ r > 0 }, {
+				if { r > 0 } then {
 					local Float is sd: roundBoxSd(px: (px as Float) + 0.5, py: (py as Float) + 0.5, cx: cx, cy: cy, halfW: halfW, halfH: halfH, r: rf);
 					cov: Math:clamp01(val: 0.5 - sd);
-				});
-				if({ cov > 0.0 }, {
+				}
+				if { cov > 0.0 } then {
 					local Float is lxf: (px - x) as Float;
 					local Float is rx: if({ angleDeg == 0.0 }, { lxf }, { lxf * ux + lyf * uy });
 					local Float is ry: if({ angleDeg == 0.0 }, { lyf }, { (0.0 - lxf) * uy + lyf * ux });
 					local Float is t: fractalFbm(cx: rx * invGw, cy: ry * invGh);
-					if({ fastFx }, {
+					if { fastFx } then {
 						blendFastFxPixel(
 							pixelsPtr: pixelsPtr,
 							strideW: strideW,
@@ -276,7 +276,7 @@ Class of FillStyle, FillStyleBase is CloudsFill{
 							t: t,
 							cov: cov
 						);
-					}, {
+					} else {
 						local Color is c: applyEffects(c: colorA:mix(other: colorB, t: t));
 						local Int is ab: (((c:alpha() as Float) * cov) + 0.5) as Int;
 						blendDirect(
@@ -293,11 +293,11 @@ Class of FillStyle, FillStyleBase is CloudsFill{
 							srcB: c:blue(),
 							srcA: ab
 						);
-					});
-				});
+					}
+				}
 				px: px + 1;
-			});
+			}
 			py: py + 1;
-		});
+		}
 	}
 }

@@ -32,30 +32,30 @@ Class is DocIndex{
 	local DocMarkdownRenderer is renderer: DocMarkdownRenderer();
 
 	local Function of Boolean is isIgnoredDirName(String is name){
-		if({ name == '' || name:sStartsWith(prefix: '.') }, { return true; });
-		if({ name == 'bin' || name == 'build' || name == 'bootstrap' || name == 'obj' || name == 'node_modules' }, { return true; });
+		if { name == '' || name:sStartsWith(prefix: '.') } then { return true; }
+		if { name == 'bin' || name == 'build' || name == 'bootstrap' || name == 'obj' || name == 'node_modules' } then { return true; }
 		return false;
 	}
 
 	local Function of String is cachePath(){
-		if({ rootDir == '' }, { return ''; });
+		if { rootDir == '' } then { return ''; }
 		return join(a: rootDir, b: DocIndex:INDEX_FILENAME);
 	}
 
 	local Function of String is relativeToRoot(String is fullPath){
-		if({ rootDir == '' }, { return fullPath; });
+		if { rootDir == '' } then { return fullPath; }
 		local String is prefix: "{{rootDir}}/";
-		if({ fullPath:sStartsWith(prefix: prefix) }, {
+		if { fullPath:sStartsWith(prefix: prefix) } then {
 			return fullPath:sliceRunes(start: prefix:runeCount(), end: fullPath:runeCount());
-		});
+		}
 		return fullPath;
 	}
 
 	local Function of String is inferPackageName(String is dirPath){
 		local String is rel: relativeToRoot(fullPath: dirPath);
-		if({ rel == rootDir || rel == '' || rel == '.' }, {
+		if { rel == rootDir || rel == '' || rel == '.' } then {
 			return basename(path: rootDir);
-		});
+		}
 		return rel:sReplaceAll(search: '/', replacement: ':');
 	}
 
@@ -70,73 +70,73 @@ Class is DocIndex{
 	local Function of Boolean is isSpecUnitTestContent(String is content){
 		local Boolean is found: false;
 		content:split(delimiter: "\n"):each(action: local Function(String is rawLine){
-			if({ found }, { return; });
+			if { found } then { return; }
 			local String is t: rawLine:trim();
-			if({ t:startsWith(prefix: 'Class of SpecUnitTest') }, {
+			if { t:startsWith(prefix: 'Class of SpecUnitTest') } then {
 				found: true;
-			});
+			}
 		});
 		return found;
 	}
 
 	local Function of DocFileEntry is indexSingleFile(String is filePath, String is forceKind){
 		local FileInfo is info: fileInfo(path: filePath);
-		if({ !info:exists || info:isDir }, {
+		if { !info:exists || info:isDir } then {
 			return DocFileEntry();
-		});
+		}
 
-		if({ filesByPath:has(key: filePath) }, {
+		if { filesByPath:has(key: filePath) } then {
 			local DocFileEntry is cached: filesByPath:get(key: filePath, default: DocFileEntry());
-			if({ cached:path == filePath && cached:modifiedNs == info:modifiedNs && cached:size == info:size }, {
+			if { cached:path == filePath && cached:modifiedNs == info:modifiedNs && cached:size == info:size } then {
 				return cached;
-			});
-		});
+			}
+		}
 
 		local String is content: fileRead(path: filePath, default: '', onSuccess: {}, onError: {});
 		local String is bname: basename(path: filePath);
 		local String is kind: forceKind;
-		if({ kind == '' }, {
-			if({ bname:sEndsWith(suffix: '.spec') }, {
+		if { kind == '' } then {
+			if { bname:sEndsWith(suffix: '.spec') } then {
 				kind: 'spec';
-			}, {
-				if({ bname == 'README.md' }, {
+			} else {
+				if { bname == 'README.md' } then {
 					kind: 'readme';
-				}, {
-					if({ bname == 'DOCS.md' }, {
+				} else {
+					if { bname == 'DOCS.md' } then {
 						kind: 'docs';
-					}, {
+					} else {
 						kind: 'md';
-					});
-				});
-			});
-		});
+					}
+				}
+			}
+		}
 
-		if({ kind == 'spec' }, {
-			if({ isSpecUnitTestContent(content: content) }, {
-				if({ filesByPath:has(key: filePath) }, {
+		if { kind == 'spec' } then {
+			if { isSpecUnitTestContent(content: content) } then {
+				if { filesByPath:has(key: filePath) } then {
 					filesByPath:remove(key: filePath);
-				});
+				}
 				return DocFileEntry();
-			});
+			}
 			local DocFileEntry is fe: parser:parseSpecFile(
 				filePath: filePath,
 				content: content,
 				modifiedNs: info:modifiedNs,
 				size: info:size
 			);
-			if({ fe:packageName == '' }, {
+			if { fe:packageName == '' } then {
 				fe:packageName: inferPackageName(dirPath: dirname(path: filePath));
-			});
+			}
 			fe:searchTextLower: content:toLower();
 			filesByPath:set(key: filePath, value: fe);
 			return fe;
-		});
+		}
 
 		local Map of String is bef: [:];
 		local Map of String is aft: [:];
-		if({ kind == 'docs' }, {
+		if { kind == 'docs' } then {
 			parser:parseDocsAnchors(content: content, beforeAnchors: bef, afterAnchors: aft);
-		});
+		}
 		local Array of String is links: if({ kind == 'readme' || kind == 'docs' || kind == 'md' }, {
 			parser:extractMarkdownLinks(content: content)
 		}, {
@@ -162,39 +162,39 @@ Class is DocIndex{
 	local Function is collectFilesRecursive(String is dirPath, Array of String is discovered, Array of String is linkQueue){
 		local Array of String is entries: dirList(path: dirPath);
 		local Int is i: 0;
-		while({ i < entries:length() }, {
+		while { i < entries:length() } {
 			local String is name: entries:get(index: i, default: '');
-			if({ name != '' && !isIgnoredDirName(name: name) }, {
+			if { name != '' && !isIgnoredDirName(name: name) } then {
 				local String is full: join(a: dirPath, b: name);
 				local FileInfo is info: fileInfo(path: full);
-				if({ info:exists }, {
-					if({ info:isDir }, {
+				if { info:exists } then {
+					if { info:isDir } then {
 						collectFilesRecursive(dirPath: full, discovered: discovered, linkQueue: linkQueue);
-					}, {
-						if({ name:sEndsWith(suffix: '.spec') || name == 'README.md' || name == 'DOCS.md' }, {
+					} else {
+						if { name:sEndsWith(suffix: '.spec') || name == 'README.md' || name == 'DOCS.md' } then {
 							local DocFileEntry is fe: indexSingleFile(filePath: full, forceKind: '');
 							discovered:add(item: full);
-							if({ fe:kind == 'readme' || fe:kind == 'docs' }, {
+							if { fe:kind == 'readme' || fe:kind == 'docs' } then {
 								local String is baseDir: dirname(path: full);
 								local Int is li: 0;
-								while({ li < fe:links:length() }, {
+								while { li < fe:links:length() } {
 									local String is rel: fe:links:get(index: li);
 									local String is target: normalize(path: join(a: baseDir, b: rel));
-									if({ isDir(path: target) }, {
+									if { isDir(path: target) } then {
 										target: join(a: target, b: 'README.md');
-									});
-									if({ target:sEndsWith(suffix: '.md') && fileExists(path: target) }, {
+									}
+									if { target:sEndsWith(suffix: '.md') && fileExists(path: target) } then {
 										linkQueue:add(item: target);
-									});
+									}
 									li: li + 1;
-								});
-							});
-						});
-					});
-				});
-			});
+								}
+							}
+						}
+					}
+				}
+			}
 			i: i + 1;
-		});
+		}
 	}
 
 	local Function is rebuildPackages(){
@@ -209,54 +209,54 @@ Class is DocIndex{
 		local Map of String is dirToPkgName: [:];
 		local Array of String is keys: filesByPath:keys();
 		local Int is di: 0;
-		while({ di < keys:length() }, {
+		while { di < keys:length() } {
 			local String is fPath: keys:get(index: di);
 			local DocFileEntry is fe: filesByPath:get(key: fPath, default: DocFileEntry());
-			if({ fe:kind == 'spec' && fe:packageName != '' }, {
+			if { fe:kind == 'spec' && fe:packageName != '' } then {
 				local String is d: dirname(path: fPath);
-				if({ !dirToPkgName:has(key: d) }, {
+				if { !dirToPkgName:has(key: d) } then {
 					dirToPkgName:set(key: d, value: fe:packageName);
-				});
-			});
+				}
+			}
 			di: di + 1;
-		});
+		}
 
 		local Int is i: 0;
-		while({ i < keys:length() }, {
+		while { i < keys:length() } {
 			local String is fPath: keys:get(index: i);
 			local DocFileEntry is fe: filesByPath:get(key: fPath, default: DocFileEntry());
-			if({ fe:kind == 'md' }, {
+			if { fe:kind == 'md' } then {
 				linkedGuides:add(item: fPath);
-			}, {
+			} else {
 				local String is fDir: dirname(path: fPath);
 				local String is pkgName: if({ fe:kind != 'spec' && dirToPkgName:has(key: fDir) }, {
 					dirToPkgName:get(key: fDir, default: '')
 				}, {
 					if({ fe:packageName != '' }, { fe:packageName }, { inferPackageName(dirPath: fDir) })
 				});
-				if({ !packagesByName:has(key: pkgName) }, {
+				if { !packagesByName:has(key: pkgName) } then {
 					packagesByName:set(key: pkgName, value: DocPackage(
 						name: pkgName,
 						dirPath: fDir
 					));
 					packageOrder:add(item: pkgName);
-				});
+				}
 				local DocPackage is pkg: packagesByName:get(key: pkgName, default: DocPackage());
-				if({ fe:kind == 'readme' }, { pkg:readmePath: fPath; });
-				if({ fe:kind == 'docs' }, { pkg:docsPath: fPath; });
-				if({ fe:kind == 'spec' }, {
+				if { fe:kind == 'readme' } then { pkg:readmePath: fPath; }
+				if { fe:kind == 'docs' } then { pkg:docsPath: fPath; }
+				if { fe:kind == 'spec' } then {
 					pkg:specFiles:add(item: fPath);
 					local String is clsName: stem(path: fPath);
-					if({ !specPathBySymbol:has(key: clsName) }, {
+					if { !specPathBySymbol:has(key: clsName) } then {
 						specPathBySymbol:set(key: clsName, value: fPath);
-					});
-					if({ pkgName != '' }, {
+					}
+					if { pkgName != '' } then {
 						specPathBySymbol:set(key: "{{pkgName}}:{{clsName}}", value: fPath);
-					});
-				});
-			});
+					}
+				}
+			}
 			i: i + 1;
-		});
+		}
 	}
 
 	Function is indexDirectory(String is dir){
@@ -271,46 +271,46 @@ Class is DocIndex{
 		# Follow links from README.md / DOCS.md (BFS with visited set)
 		local Map of Boolean is seen: [:];
 		local Int is di: 0;
-		while({ di < discovered:length() }, {
+		while { di < discovered:length() } {
 			seen:set(key: discovered:get(index: di), value: true);
 			di: di + 1;
-		});
+		}
 
 		local Int is qi: 0;
-		while({ qi < linkQueue:length() }, {
+		while { qi < linkQueue:length() } {
 			local String is target: linkQueue:get(index: qi);
 			qi: qi + 1;
-			if({ !seen:has(key: target) }, {
+			if { !seen:has(key: target) } then {
 				seen:set(key: target, value: true);
-				if({ fileExists(path: target) && target:sEndsWith(suffix: '.md') }, {
+				if { fileExists(path: target) && target:sEndsWith(suffix: '.md') } then {
 					local DocFileEntry is fe: indexSingleFile(filePath: target, forceKind: 'md');
 					discovered:add(item: target);
 					local String is baseDir: dirname(path: target);
 					local Int is li: 0;
-					while({ li < fe:links:length() }, {
+					while { li < fe:links:length() } {
 						local String is nextTarget: normalize(path: join(a: baseDir, b: fe:links:get(index: li)));
-						if({ isDir(path: nextTarget) }, {
+						if { isDir(path: nextTarget) } then {
 							nextTarget: join(a: nextTarget, b: 'README.md');
-						});
-						if({ nextTarget:sEndsWith(suffix: '.md') && !seen:has(key: nextTarget) && fileExists(path: nextTarget) }, {
+						}
+						if { nextTarget:sEndsWith(suffix: '.md') && !seen:has(key: nextTarget) && fileExists(path: nextTarget) } then {
 							linkQueue:add(item: nextTarget);
-						});
+						}
 						li: li + 1;
-					});
-				});
-			});
-		});
+					}
+				}
+			}
+		}
 
 		# Prune files that no longer exist on disk
 		local Array of String is existingKeys: filesByPath:keys();
 		local Int is ei: 0;
-		while({ ei < existingKeys:length() }, {
+		while { ei < existingKeys:length() } {
 			local String is k: existingKeys:get(index: ei);
-			if({ !seen:has(key: k) }, {
+			if { !seen:has(key: k) } then {
 				filesByPath:remove(key: k);
-			});
+			}
 			ei: ei + 1;
-		});
+		}
 
 		rebuildPackages();
 		saveBinaryIndex();
@@ -318,42 +318,42 @@ Class is DocIndex{
 
 	Function is startWatcher(Function is onUpdated){
 		stopWatcher();
-		if({ rootDir == '' }, { return; });
+		if { rootDir == '' } then { return; }
 		watcher: FileWatcher(rootPath: rootDir, debounceMs: 120);
 		watcher:subscribe(handler: local Function(FileWatchEvent is ev){
 			local String is p: normalize(path: ev:path);
 			local String is bname: basename(path: p);
 			local Boolean is relevant: bname:sEndsWith(suffix: '.spec') || bname:sEndsWith(suffix: '.md');
-			if({ !relevant }, { return; });
+			if { !relevant } then { return; }
 
-			if({ ev:kind == FileChangeKind:DELETED }, {
-				if({ filesByPath:has(key: p) }, {
+			if { ev:kind == FileChangeKind:DELETED } then {
+				if { filesByPath:has(key: p) } then {
 					filesByPath:remove(key: p);
 					rebuildPackages();
 					saveBinaryIndex();
 					onUpdated(p);
-				});
-			}, {
+				}
+			} else {
 				indexSingleFile(filePath: p, forceKind: '');
 				rebuildPackages();
 				saveBinaryIndex();
 				onUpdated(p);
-			});
+			}
 		});
 		watcherActive: watcher:start();
 	}
 
 	Function is stopWatcher(){
-		if({ watcherActive }, {
+		if { watcherActive } then {
 			watcher:stop();
 			watcherActive: false;
-		});
+		}
 	}
 
 	Function is pollWatcher(){
-		if({ watcherActive }, {
+		if { watcherActive } then {
 			watcher:pollOnce(timeoutMs: 0);
-		});
+		}
 	}
 
 	Function of Int is packageCount(){
@@ -364,11 +364,11 @@ Class is DocIndex{
 		local Int is count: 0;
 		local Array of String is keys: filesByPath:keys();
 		local Int is i: 0;
-		while({ i < keys:length() }, {
+		while { i < keys:length() } {
 			local DocFileEntry is fe: filesByPath:get(key: keys:get(index: i), default: DocFileEntry());
-			if({ fe:kind == 'spec' }, { count: count + 1; });
+			if { fe:kind == 'spec' } then { count: count + 1; }
 			i: i + 1;
-		});
+		}
 		return count;
 	}
 
@@ -376,27 +376,27 @@ Class is DocIndex{
 		local Int is count: 0;
 		local Array of String is keys: filesByPath:keys();
 		local Int is i: 0;
-		while({ i < keys:length() }, {
+		while { i < keys:length() } {
 			local DocFileEntry is fe: filesByPath:get(key: keys:get(index: i), default: DocFileEntry());
 			count: count + fe:symbols:length();
 			i: i + 1;
-		});
+		}
 		return count;
 	}
 
 	## Returns the primary Markdown `#` header title for [filePath], falling back to its file basename.
 	Function of String is mdTitleForPath(String is filePath){
-		if({ filesByPath:has(key: filePath) }, {
+		if { filesByPath:has(key: filePath) } then {
 			local DocFileEntry is fe: filesByPath:get(key: filePath, default: DocFileEntry());
-			if({ fe:title != '' }, { return fe:title; });
-		});
-		if({ fileExists(path: filePath) }, {
+			if { fe:title != '' } then { return fe:title; }
+		}
+		if { fileExists(path: filePath) } then {
 			local String is content: fileRead(path: filePath, default: '');
-			if({ content != '' }, {
+			if { content != '' } then {
 				local String is h: parser:extractPrimaryHeader(content: content);
-				if({ h != '' }, { return h; });
-			});
-		});
+				if { h != '' } then { return h; }
+			}
+		}
 		return basename(path: filePath);
 	}
 
@@ -430,17 +430,17 @@ Class is DocIndex{
 		local Array of SearchHit is ranked: searchHits(query: query, maxResults: maxResults);
 		local Array of String is out: Array();
 		local Int is i: 0;
-		while({ i < ranked:length() }, {
+		while { i < ranked:length() } {
 			local SearchHit is h: ranked:get(index: i);
 			out:add(item: h:title);
 			out:add(item: h:targetId);
 			i: i + 1;
-		});
+		}
 		return out;
 	}
 
 	Function of String is packageDir(String is pkgName){
-		if({ !packagesByName:has(key: pkgName) }, { return ''; });
+		if { !packagesByName:has(key: pkgName) } then { return ''; }
 		return packagesByName:get(key: pkgName, default: DocPackage()):dirPath;
 	}
 
@@ -453,9 +453,9 @@ Class is DocIndex{
 	}
 
 	Function of String is renderSpecFileMarkdown(String is filePath){
-		if({ !filesByPath:has(key: filePath) }, {
+		if { !filesByPath:has(key: filePath) } then {
 			indexSingleFile(filePath: filePath, forceKind: 'spec');
-		});
+		}
 		local DocFileEntry is fe: filesByPath:get(key: filePath, default: DocFileEntry());
 		renderer:renderSpecFile(
 			rootDir: rootDir,

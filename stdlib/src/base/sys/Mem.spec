@@ -95,9 +95,9 @@ Class is Mem{
 
 	## Loads a pointer at [ptr + byteOffset] as [Any], returning [default] if [ptr] or the loaded address is 0.
 	Function of Any is loadPtr(Int is ptr, Int is byteOffset, Any is default){
-		if({ ptr == 0 }, { return default; });
+		if { ptr == 0 } then { return default; }
 		local Any is loaded: base:sysinternal:Mem:loadPtr(ptr: ptr, byteOffset: byteOffset);
-		if({ objToAddr(obj: loaded) == 0 }, { return default; });
+		if { objToAddr(obj: loaded) == 0 } then { return default; }
 		return loaded;
 	}
 
@@ -123,7 +123,7 @@ Class is Mem{
 
 	## Converts an object address [addr] to [Any], returning [default] if [addr] is 0.
 	Function of Any is addrToObj(Int is addr, Any is default){
-		if({ addr == 0 }, { return default; });
+		if { addr == 0 } then { return default; }
 		return base:sysinternal:Mem:addrToObj(addr: addr);
 	}
 
@@ -135,7 +135,7 @@ Class is Mem{
 	## Returns `true` when [cb] holds a non-empty callable closure.
 	Function of Boolean is hasClosure(Function is cb){
 		local Int is addr: objToAddr(obj: cb);
-		if({ addr == 0 }, { return false; });
+		if { addr == 0 } then { return false; }
 		return loadI64(ptr: addr, byteOffset: 0) != 0;
 	}
 
@@ -283,20 +283,20 @@ Class is Mem{
 	## Computes/returns take pending error addr (`Int`).
 	Function of Int is takePendingErrorAddr(){
 		local Int is addr: base:sysinternal:Mem:tlsGetI64(slot: 15);
-		if({ addr != 0 }, {
+		if { addr != 0 } then {
 			base:sysinternal:Mem:tlsSetI64(slot: 15, val: 0);
-		});
+		}
 		return addr;
 	}
 
 	## Executes raise pending error addr with [addr].
 	Function is raisePendingErrorAddr(Int is addr){
-		if({ addr == 0 }, { return; });
+		if { addr == 0 } then { return; }
 		base:sysinternal:Mem:retainAddr(objAddr: addr);
 		local Int is prev: base:sysinternal:Mem:tlsGetI64(slot: 15);
-		if({ prev != 0 }, {
+		if { prev != 0 } then {
 			base:sysinternal:Mem:releaseAddr(objAddr: prev);
-		});
+		}
 		base:sysinternal:Mem:tlsSetI64(slot: 15, val: addr);
 	}
 

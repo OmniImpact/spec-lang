@@ -44,10 +44,10 @@ Class of Node is Draggable{
 	}
 
 	local Function of Int is gripWidthPx(){
-		if({ !showGrip }, { return 0; });
+		if { !showGrip } then { return 0; }
 		local Float is sf: activeScale:factor * activeTheme:sizes:uiScaleFactor;
 		local Int is pad: px(pt: activeTheme:sizes:controlPaddingPt * activeTheme:sizes:uiScaleFactor);
-		if({ pad < 2 }, { pad: 2; });
+		if { pad < 2 } then { pad: 2; }
 		return Gripper:shared:gridWidthPx(cols: 2, baseTextPt: activeTheme:sizes:baseTextPt, scaleFactor: sf) + (pad * 2);
 	}
 
@@ -70,10 +70,10 @@ Class of Node is Draggable{
 
 	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
-		if({ showGrip }, {
+		if { showGrip } then {
 			local Float is sf: activeScale:factor * activeTheme:sizes:uiScaleFactor;
 			local Int is pad: px(pt: activeTheme:sizes:controlPaddingPt * activeTheme:sizes:uiScaleFactor);
-			if({ pad < 2 }, { pad: 2; });
+			if { pad < 2 } then { pad: 2; }
 			local Int is gx: bounds:x + pad;
 			local Int is gy: bounds:y + ((bounds:height - Gripper:shared:gridHeightPx(rows: 3, baseTextPt: activeTheme:sizes:baseTextPt, scaleFactor: sf)) / 2);
 			local Int is gCol: if({ dragging }, {
@@ -82,84 +82,84 @@ Class of Node is Draggable{
 				activeTheme:foreground:edge:color:toArgb()
 			});
 			Gripper:shared:draw(ctx: ctx, x: gx, y: gy, color: gCol, baseTextPt: activeTheme:sizes:baseTextPt, scaleFactor: sf);
-		});
+		}
 	}
 
 	## Executes paint overlay with [ctx].
 	replace Function is paintOverlay(DrawContext is ctx){
-		if({ !visible }, { return; });
+		if { !visible } then { return; }
 		local Int is i: 0;
-		while({ i < children:length() }, {
+		while { i < children:length() } {
 			children:get(index: i):paintOverlay(ctx: ctx);
 			i: i + 1;
-		});
-		if({ startedThreshold && DragDropState:shared:active }, {
+		}
+		if { startedThreshold && DragDropState:shared:active } then {
 			DragDropState:shared:paintOverlay(ctx: ctx, theme: activeTheme, scale: activeScale);
-		});
+		}
 	}
 
 	## Processes overlay input [ev] and returns `true` if handled.
 	replace Function of Boolean is onOverlayEvent(InputEvent is ev){
-		if({ !visible }, { return false; });
+		if { !visible } then { return false; }
 		local Int is i: children:length() - 1;
-		while({ i >= 0 }, {
-			if({ children:get(index: i):onOverlayEvent(ev: ev) }, { return true; });
+		while { i >= 0 } {
+			if { children:get(index: i):onOverlayEvent(ev: ev) } then { return true; }
 			i: i - 1;
-		});
-		if({ !dragging }, { return false; });
+		}
+		if { !dragging } then { return false; }
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
-		if({ pe:kind == 1 }, {
-			if({ !startedThreshold }, {
+		if { pe:kind == 1 } then {
+			if { !startedThreshold } then {
 				local Int is dx: if({ pe:x >= startX }, { pe:x - startX }, { startX - pe:x });
 				local Int is dy: if({ pe:y >= startY }, { pe:y - startY }, { startY - pe:y });
 				local Int is thresh: px(pt: (activeTheme:sizes:baseTextPt * 0.4) * activeTheme:sizes:uiScaleFactor);
-				if({ thresh < 3 }, { thresh: 3; });
-				if({ dx + dy >= thresh }, {
+				if { thresh < 3 } then { thresh: 3; }
+				if { dx + dy >= thresh } then {
 					startedThreshold: true;
 					local String is lbl: if({ dragLabel != '' }, { dragLabel }, { payload });
 					DragDropState:shared:beginDrag(payload: payload, label: lbl, x: pe:x, y: pe:y);
 					local Function is scb: onDragStart;
 					scb(payload);
-				});
-			}, {
+				}
+			} else {
 				DragDropState:shared:updatePointer(x: pe:x, y: pe:y);
-			});
+			}
 			return false;
-		});
-		if({ pe:kind == 2 && pe:isLeftButton() && !pe:pressed }, {
+		}
+		if { pe:kind == 2 && pe:isLeftButton() && !pe:pressed } then {
 			local Boolean is wasActive: startedThreshold;
 			dragging: false;
 			startedThreshold: false;
-			if({ wasActive }, {
+			if { wasActive } then {
 				DragDropState:shared:finishDrag();
 				local Function is ecb: onDragEnd;
 				ecb(payload);
-			});
+			}
 			return true;
-		});
+		}
 		return false;
 	}
 
 	## Processes input [ev] and returns `true` if handled.
 	replace Function of Boolean is onEvent(InputEvent is ev){
-		if({ !visible }, { return false; });
+		if { !visible } then { return false; }
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
-		if({ pe:kind == 2 && pe:isLeftButton() && pe:pressed && containsPoint(x: pe:x, y: pe:y) }, {
+		if { pe:kind == 2 && pe:isLeftButton() && pe:pressed && containsPoint(x: pe:x, y: pe:y) } then {
 			local Int is gw: gripWidthPx();
-			if({ gw > 0 && pe:x < bounds:x + gw }, {
+			if { gw > 0 && pe:x < bounds:x + gw } then {
 				dragging: true;
 				startX: pe:x;
 				startY: pe:y;
 				startedThreshold: false;
 				return true;
-			});
-			if({ child:onEvent(ev: ev) }, { return true; });
+			}
+			if { child:onEvent(ev: ev) } then { return true; }
 			dragging: true;
 			startX: pe:x;
 			startY: pe:y;
 			startedThreshold: false;
 			return true;
-		});
+		}
 		return child:onEvent(ev: ev);
 	}
 }

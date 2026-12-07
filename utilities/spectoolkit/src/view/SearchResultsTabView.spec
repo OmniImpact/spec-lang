@@ -30,18 +30,18 @@ Class of SuitView is SearchResultsTabView{
 			Line(thicknessPt: 1.0) as Node
 		]);
 
-		if({ hits:length() == 0 }, {
+		if { hits:length() == 0 } then {
 			kids:add(item: Label(text: BrowserStrings:NO_SEARCH_RESULTS_TAB, muted: true) as Node);
-		}, {
+		} else {
 			local Int is i: 0;
-			while({ i < hits:length() }, {
+			while { i < hits:length() } {
 				kids:add(item: cardView:full(
 					hit: hits:get(index: i),
 					onOpenHit: onOpenHit
 				));
 				i: i + 1;
-			});
-		});
+			}
+		}
 
 		local Column is col: Column(
 			gapPt: 10.0,

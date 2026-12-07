@@ -23,9 +23,9 @@ Class is FractalRegistry{
 	## Returns dropdown option labels starting with `"Select Fractal"`, followed by each registered fractal's name.
 	Function of [String] is optionNames(){
 		local [String] is out: [FractalStrings:OPT_SELECT_FRACTAL];
-		times(count: fractals:length(), worker: local Function(Int is i){
+		times fractals:length() { (Int is i)
 			out:push(item: fractals:get(index: i):name());
-		});
+		}
 		return out;
 	}
 
@@ -33,9 +33,9 @@ Class is FractalRegistry{
 	Function of Array of Fractal is findByName(String is name){
 		while([Int is i: 0], { i < fractals:length() }, {
 			local Fractal is f: fractals:get(index: i);
-			if({ f:name() == name }, {
+			if { f:name() == name } then {
 				return Array([f]);
-			});
+			}
 			i++;
 		});
 		return Array();

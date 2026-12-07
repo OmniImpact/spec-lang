@@ -18,22 +18,22 @@ Class is ServerConfig{
 	## True when [port] is already used by any active/enabled site (or any site if [enabledOnly] is false).
 	Function of Boolean is isPortUsed(Int is port, Boolean is enabledOnly: false){
 		local Int is i: 0;
-		while({ i < sites:length() }, {
+		while { i < sites:length() } {
 			local SiteConfig is s: sites:get(index: i);
-			if({ s:port == port && (!enabledOnly || s:enabled) }, {
+			if { s:port == port && (!enabledOnly || s:enabled) } then {
 				return true;
-			});
+			}
 			i++;
-		});
+		}
 		return false;
 	}
 
 	## Returns the default port (47321) or the next higher port not used by any active site.
 	Function of Int is nextAvailablePort(){
 		local Int is cand: ServerConfig:DEFAULT_BASE_PORT;
-		while({ isPortUsed(port: cand, enabledOnly: false) }, {
+		while { isPortUsed(port: cand, enabledOnly: false) } {
 			cand++;
-		});
+		}
 		return cand;
 	}
 
@@ -47,24 +47,24 @@ Class is ServerConfig{
 	}
 
 	Function of Boolean is removeAt(Int is index){
-		if({ index < 0 || index >= sites:length() }, { return false; });
+		if { index < 0 || index >= sites:length() } then { return false; }
 		local [SiteConfig] is next: [];
-		times(count: sites:length(), worker: local Function(Int is i){
-			if({ i != index }, { next:push(item: sites:get(index: i)); });
-		});
+		times sites:length() { (Int is i)
+			if { i != index } then { next:push(item: sites:get(index: i)); }
+		}
 		sites: next;
 		return true;
 	}
 
 	Function of String is toJsonString(){
 		local String is out: "{\n  \"sites\": [";
-		times(count: sites:length(), worker: local Function(Int is i){
+		times sites:length() { (Int is i)
 			local SiteConfig is s: sites:get(index: i);
-			if({ i > 0 }, { out: "{{out}},"; });
+			if { i > 0 } then { out: "{{out}},"; }
 			local String is enStr: if({ s:enabled }, { 'true' }, { 'false' });
 			out: "{{out}}\n    {\n      \"name\": \"{{escapeString(str: s:name)}}\",\n      \"directory\": \"{{escapeString(str: s:directory)}}\",\n      \"port\": {{s:port}},\n      \"enabled\": {{enStr}}\n    }";
-		});
-		if({ sites:length() > 0 }, { out: "{{out}}\n  "; });
+		}
+		if { sites:length() > 0 } then { out: "{{out}}\n  "; }
 		return "{{out}}]\n}";
 	}
 
@@ -75,25 +75,25 @@ Class is ServerConfig{
 	Function of ServerConfig is loadFromJson(String is jsonText){
 		local ServerConfig is cfg: ServerConfig();
 		local Map of Any is root: parseObjectText(text: jsonText);
-		if({ !root:has(key: 'sites') }, { return cfg; });
+		if { !root:has(key: 'sites') } then { return cfg; }
 		local Array of Any is rawSites: getArray(obj: root, key: 'sites', default: Array());
-		times(count: rawSites:length(), worker: local Function(Int is i){
+		times rawSites:length() { (Int is i)
 			local Map of Any is item: getObjectAt(arr: rawSites, index: i);
 			local String is nm: getString(obj: item, key: 'name', default: 'Site');
 			local String is dir: getString(obj: item, key: 'directory', default: '.');
 			local Int is pt: getInt(obj: item, key: 'port', default: 0);
 			local Boolean is en: getBool(obj: item, key: 'enabled', default: true);
 			cfg:addDirectory(name: nm, directory: dir, port: pt, enabled: en);
-		});
+		}
 		return cfg;
 	}
 
 	Function of ServerConfig is loadFromFile(String is path){
-		if({ !fileExists(path: path) }, {
+		if { !fileExists(path: path) } then {
 			return ServerConfig();
-		});
+		}
 		local String is text: fileRead(path: path, onSuccess: local Function(String is _s){}, onError: local Function(Any is _e){}, default: '');
-		if({ text:trim() == '' }, { return ServerConfig(); });
+		if { text:trim() == '' } then { return ServerConfig(); }
 		return loadFromJson(jsonText: text);
 	}
 }

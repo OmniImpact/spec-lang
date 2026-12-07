@@ -39,13 +39,13 @@ Class of LintRule is TemplateStringRule{
 				handled: true;
 			},
 			Expression:Binary: local Function(String is op, Expression is l, Expression is r){
-				if({ op == '.' }, {
+				if { op == '.' } then {
 					count: countStrLits(expr: l) + countStrLits(expr: r);
 					handled: true;
-				});
+				}
 			}
 		], default: {});
-		if({ handled }, { return count; });
+		if { handled } then { return count; }
 		return 0;
 	}
 
@@ -58,13 +58,13 @@ Class of LintRule is TemplateStringRule{
 				handled: true;
 			},
 			Expression:Binary: local Function(String is op, Expression is l, Expression is r){
-				if({ op == '.' }, {
+				if { op == '.' } then {
 					count: countNonLits(expr: l) + countNonLits(expr: r);
 					handled: true;
-				});
+				}
 			}
 		], default: {});
-		if({ handled }, { return count; });
+		if { handled } then { return count; }
 		return 1;
 	}
 
@@ -72,12 +72,12 @@ Class of LintRule is TemplateStringRule{
 		local Boolean is res: false;
 		match(on: expr, when: [
 			Expression:StringLit: local Function(String is v){
-				if({ v:trim():length() > 0 }, { res: true; });
+				if { v:trim():length() > 0 } then { res: true; }
 			},
 			Expression:Binary: local Function(String is op, Expression is l, Expression is r){
-				if({ op == '.' }, {
+				if { op == '.' } then {
 					res: hasTextLit(expr: l) || hasTextLit(expr: r);
-				});
+				}
 			}
 		], default: {});
 		return res;
@@ -87,12 +87,12 @@ Class of LintRule is TemplateStringRule{
 		local Boolean is res: false;
 		match(on: expr, when: [
 			Expression:Cast: local Function(Expression is _inner, String is target, [Expression] is _args){
-				if({ target == 'String' }, { res: true; });
+				if { target == 'String' } then { res: true; }
 			},
 			Expression:Binary: local Function(String is op, Expression is l, Expression is r){
-				if({ op == '.' }, {
+				if { op == '.' } then {
 					res: hasStringCast(expr: l) || hasStringCast(expr: r);
-				});
+				}
 			}
 		], default: {});
 		return res;
@@ -102,7 +102,7 @@ Class of LintRule is TemplateStringRule{
 		local Boolean is res: false;
 		match(on: expr, when: [
 			Expression:Binary: local Function(String is op, Expression is _l, Expression is _r){
-				if({ op == '.' }, { res: true; });
+				if { op == '.' } then { res: true; }
 			}
 		], default: {});
 		return res;
@@ -111,11 +111,11 @@ Class of LintRule is TemplateStringRule{
 	local Function is traverseNonConcat(Expression is expr, [LintIssue] is issues){
 		match(on: expr, when: [
 			Expression:Binary: local Function(String is op, Expression is l, Expression is r){
-				if({ op == '.' }, {
+				if { op == '.' } then {
 					traverseNonConcat(expr: l, issues: issues);
 					traverseNonConcat(expr: r, issues: issues);
 					return;
-				});
+				}
 			}
 		], default: {});
 		traverseExpression(expr: expr, issues: issues);
@@ -124,13 +124,13 @@ Class of LintRule is TemplateStringRule{
 	local Function of Boolean is hasDotNearLine(Int is startLn){
 		local Int is ln: startLn;
 		local Int is maxLn: startLn + 6;
-		if({ maxLn > maskedLines:length() }, { maxLn: maskedLines:length(); });
-		while({ ln <= maxLn }, {
-			if({ ln >= 1 && maskedLines:get(index: ln - 1):contains(needle: '.') }, {
+		if { maxLn > maskedLines:length() } then { maxLn: maskedLines:length(); }
+		while { ln <= maxLn } {
+			if { ln >= 1 && maskedLines:get(index: ln - 1):contains(needle: '.') } then {
 				return true;
-			});
+			}
 			ln++;
-		});
+		}
 		return false;
 	}
 
@@ -149,15 +149,15 @@ Class of LintRule is TemplateStringRule{
 		match(on: stmt, when: [
 			Statement:Assign: local Function(Expression is lhs, Expression is rhs){
 				local String is ln: identName(expr: lhs);
-				if({ ln != '' && (targetName == '' || ln == targetName) && isDotConcat(expr: rhs) }, {
+				if { ln != '' && (targetName == '' || ln == targetName) && isDotConcat(expr: rhs) } then {
 					match(on: rhs, when: [
 						Expression:Binary: local Function(String is _op, Expression is l, Expression is _r){
-							if({ identName(expr: l) == ln || isDotConcat(expr: l) }, {
+							if { identName(expr: l) == ln || isDotConcat(expr: l) } then {
 								ok: true;
-							});
+							}
 						}
 					], default: {});
-				});
+				}
 			}
 		], default: {});
 		return ok;
@@ -165,9 +165,9 @@ Class of LintRule is TemplateStringRule{
 
 	local Function is checkConsecutiveConcats([Statement] is stmts, [LintIssue] is issues){
 		local Int is si: 0;
-		while({ si < stmts:length() }, {
+		while { si < stmts:length() } {
 			local Statement is st: stmts:get(index: si);
-			if({ isSelfConcatAssign(stmt: st, targetName: '') }, {
+			if { isSelfConcatAssign(stmt: st, targetName: '') } then {
 				local String is varName: '';
 				match(on: st, when: [
 					Statement:Assign: local Function(Expression is lhs, Expression is _rhs){
@@ -175,33 +175,33 @@ Class of LintRule is TemplateStringRule{
 					}
 				], default: {});
 				local Int is runEnd: si + 1;
-				while({ runEnd < stmts:length() && isSelfConcatAssign(stmt: stmts:get(index: runEnd), targetName: varName) }, {
+				while { runEnd < stmts:length() && isSelfConcatAssign(stmt: stmts:get(index: runEnd), targetName: varName) } {
 					runEnd++;
-				});
-				if({ runEnd - si >= 3 && hasDotNearLine(startLn: st:line) }, {
+				}
+				if { runEnd - si >= 3 && hasDotNearLine(startLn: st:line) } then {
 					issues:push(item: LintIssue(
 						line: st:line,
 						isWarning: isWarning(),
 						message: "Consecutive '.' concatenations to '{{varName}}'; consider combining into a template string."
 					));
-				});
+				}
 				si: runEnd;
-			}, {
+			} else {
 				si++;
-			});
-		});
+			}
+		}
 	}
 
 	replace Function is checkClass(ClassInfo is classDef, [LintIssue] is issues){
 		traverseClass(classDef: classDef, issues: issues);
 		local Int is mi: 0;
-		while({ mi < classDef:members:length() }, {
+		while { mi < classDef:members:length() } {
 			local Member is m: classDef:members:get(index: mi);
-			if({ m:kind == MemberKind:METHOD }, {
+			if { m:kind == MemberKind:METHOD } then {
 				checkConsecutiveConcats(stmts: m:body, issues: issues);
-			});
+			}
 			mi++;
-		});
+		}
 	}
 
 	replace Function is checkExpression(Expression is expr, [LintIssue] is issues){
@@ -210,21 +210,21 @@ Class of LintRule is TemplateStringRule{
 				checkConsecutiveConcats(stmts: body, issues: issues);
 			}
 		], default: {});
-		if({ isDotConcat(expr: expr) }, {
+		if { isDotConcat(expr: expr) } then {
 			local Int is litCount: countStrLits(expr: expr);
 			local Int is nonLitCount: countNonLits(expr: expr);
 			local Int is totalParts: litCount + nonLitCount;
 			local Boolean is messy: hasStringCast(expr: expr) || litCount >= 2 || (totalParts >= 4 && hasTextLit(expr: expr));
-			if({ hasDotNearLine(startLn: expr:line) && litCount >= 1 && nonLitCount >= 1 && messy }, {
+			if { hasDotNearLine(startLn: expr:line) && litCount >= 1 && nonLitCount >= 1 && messy } then {
 				issues:push(item: LintIssue(
 					line: expr:line,
 					isWarning: isWarning(),
 					message: 'Consider using a template string ("...{{expr}}...") instead of `.` concatenation.'
 				));
-			});
+			}
 			traverseNonConcat(expr: expr, issues: issues);
 			return;
-		});
+		}
 		traverseExpression(expr: expr, issues: issues);
 	}
 }

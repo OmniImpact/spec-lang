@@ -29,13 +29,13 @@ Class is SuitFont{
 			'C:/Windows/Fonts/arial.ttf'
 		];
 		local Int is i: 0;
-		while({ i < candidates:length() }, {
+		while { i < candidates:length() } {
 			local String is p: candidates:get(index: i);
-			if({ fileExists(path: p) }, {
-				if({ native:load(path: p) }, { return true; });
-			});
+			if { fileExists(path: p) } then {
+				if { native:load(path: p) } then { return true; }
+			}
 			i: i + 1;
-		});
+		}
 		return false;
 	}
 

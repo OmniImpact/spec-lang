@@ -21,7 +21,7 @@ Class is Widget{
 
 	## Updates visibility state and requests redraw when changed.
 	Function is setVisible(Boolean is next){
-		if({ visible == next }, { return; });
+		if { visible == next } then { return; }
 		visible: next;
 		invalidate();
 	}
@@ -38,10 +38,10 @@ Class is Widget{
 
 	## Executes invalidate.
 	Function is invalidate(){
-		if({ dirtyListeners:length() > 0 }, {
+		if { dirtyListeners:length() > 0 } then {
 			local Function is fn: dirtyListeners:get(index: 0);
 			fn();
-		});
+		}
 	}
 
 	## Computes/returns measure width (`Int`) from [maxW].

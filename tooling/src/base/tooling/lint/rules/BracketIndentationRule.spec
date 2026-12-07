@@ -30,59 +30,59 @@ Class of LintRule is BracketIndentationRule{
 
 		srcLines:each(action: local Function(String is line){
 			lineNum: lineNum + 1;
-			if({ masker:isInsideString() }, {
+			if { masker:isInsideString() } then {
 				masker:maskLine(line: line);
 				return;
-			});
+			}
 			local String is masked: masker:maskLine(line: line);
 			local Int is tabs: line:countLeading(search: "\t");
 			local String is trimmed: masked:trim();
 			local String is firstCh: trimmed:charAt(index: 0, default: '');
 
-			if({ trimmed:length() > 0 && openTabs:length() > 0 }, {
+			if { trimmed:length() > 0 && openTabs:length() > 0 } then {
 				local Int is topIdx: openTabs:length() - 1;
 				local Int is expBase: openTabs:get(index: topIdx);
 				local Int is openedAt: openLines:get(index: topIdx);
 				local String is openCh: openChars:get(index: topIdx);
 				local String is closeCh: if({ openCh == '[' }, { ']' }, { ')' });
 
-				if({ lineNum > openedAt }, {
-					if({ firstCh == closeCh }, {
-						if({ tabs != expBase }, {
+				if { lineNum > openedAt } then {
+					if { firstCh == closeCh } then {
+						if { tabs != expBase } then {
 							issues:push(item: LintIssue(
 								line: lineNum,
 								isWarning: isWarning(),
 								message: "Closing '{{closeCh}}' at tab depth {{tabs}} should align with opening '{{openCh}}' at tab depth {{expBase}} (line {{openedAt}})."
 							));
-						});
-					}, {
-						if({ firstCh != '}' && tabs < expBase + 1 }, {
+						}
+					} else {
+						if { firstCh != '}' && tabs < expBase + 1 } then {
 							issues:push(item: LintIssue(
 								line: lineNum,
 								isWarning: isWarning(),
 								message: "Line inside multi-line '{{openCh}}...' block (opened on line {{openedAt}}) should be indented at least {{expBase + 1}} tab(s), found {{tabs}}."
 							));
-						});
-					});
-				});
-			});
+						}
+					}
+				}
+			}
 
-			times(count: masked:length(), worker: local Function(Int is i){
+			times masked:length() { (Int is i)
 				local String is ch: masked:charAt(index: i, default: '');
-				if({ ch == '[' || ch == '(' }, {
+				if { ch == '[' || ch == '(' } then {
 					openTabs:push(item: tabs);
 					openLines:push(item: lineNum);
 					openChars:push(item: ch);
-				}, {
-					if({ ch == ']' || ch == ')' }, {
-						if({ openTabs:length() > 0 }, {
+				} else {
+					if { ch == ']' || ch == ')' } then {
+						if { openTabs:length() > 0 } then {
 							openTabs:pop();
 							openLines:pop();
 							openChars:pop();
-						});
-					});
-				});
-			});
+						}
+					}
+				}
+			}
 		});
 	}
 }

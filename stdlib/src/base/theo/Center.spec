@@ -40,11 +40,11 @@ Class of Widget is Center{
 		boxW: w;
 		boxH: h;
 		local Int is cw: child:measureWidth(maxW: w);
-		if({ cw > w }, { cw: w; });
-		if({ cw < 0 }, { cw: 0; });
+		if { cw > w } then { cw: w; }
+		if { cw < 0 } then { cw: 0; }
 		local Int is ch: child:measureHeight(maxW: cw, maxH: h);
-		if({ ch > h }, { ch: h; });
-		if({ ch < 0 }, { ch: 0; });
+		if { ch > h } then { ch: h; }
+		if { ch < 0 } then { ch: 0; }
 		local Int is cx: x + (w - cw) / 2;
 		local Int is cy: y + (h - ch) / 2;
 		child:layout(x: cx, y: cy, w: cw, h: ch);

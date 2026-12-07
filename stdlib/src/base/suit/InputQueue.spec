@@ -24,17 +24,17 @@ Class is InputQueue{
 	Function is push(InputEvent is ev){
 		lock:lock();
 		local Int is n: items:length();
-		if({ n > 0 }, {
+		if { n > 0 } then {
 			local Int is ord: ev:ordinal();
-			if({ ord == 1 }, {
+			if { ord == 1 } then {
 				local InputEvent is last: items:get(index: n - 1, default: InputEvent:None);
-				if({ last:ordinal() == 1 }, {
+				if { last:ordinal() == 1 } then {
 					items:set(index: n - 1, item: ev);
 					lock:unlock();
 					return;
-				});
-			});
-			if({ ord == 3 }, {
+				}
+			}
+			if { ord == 3 } then {
 				local Int is newAxis: 0;
 				local Int is newDelta: 0;
 				local Boolean is newPrecise: false;
@@ -48,11 +48,11 @@ Class is InputQueue{
 				]);
 				local Int is idx: n - 1;
 				local Boolean is merged: false;
-				while({ idx >= 0 && !merged }, {
+				while { idx >= 0 && !merged } {
 					local InputEvent is prev: items:get(index: idx, default: InputEvent:None);
-					if({ prev:ordinal() != 3 }, {
+					if { prev:ordinal() != 3 } then {
 						idx: -1;
-					}, {
+					} else {
 						local Int is pAxis: -1;
 						local Int is pDelta: 0;
 						local Boolean is pPrecise: false;
@@ -64,20 +64,20 @@ Class is InputQueue{
 							},
 							else: {}
 						]);
-						if({ pAxis == newAxis && pPrecise == newPrecise }, {
+						if { pAxis == newAxis && pPrecise == newPrecise } then {
 							items:set(index: idx, item: InputEvent:PointerAxis(axis: newAxis, delta: pDelta + newDelta, precise: newPrecise));
 							merged: true;
-						}, {
+						} else {
 							idx: idx - 1;
-						});
-					});
-				});
-				if({ merged }, {
+						}
+					}
+				}
+				if { merged } then {
 					lock:unlock();
 					return;
-				});
-			});
-		});
+				}
+			}
+		}
 		items:add(item: ev);
 		lock:unlock();
 	}
@@ -87,10 +87,10 @@ Class is InputQueue{
 		lock:lock();
 		local Int is i: 0;
 		local Int is count: items:length();
-		while({ i < count }, {
+		while { i < count } {
 			out:add(item: items:get(index: i, default: InputEvent:None));
 			i: i + 1;
-		});
+		}
 		items:clear();
 		lock:unlock();
 	}

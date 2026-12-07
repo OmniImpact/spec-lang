@@ -43,7 +43,7 @@ Class is CleoSelectorView{
 				local Int is num: idx + 1;
 				local String is numPad: if({ num < 10 }, { " {{num}}" }, { "{{num}}" });
 				local String is cell: "{{numPad}}. {{st:code}}";
-				if({ col > 0 }, { row: "{{row}}    {{cell}}"; }, { row: "  {{cell}}"; });
+				if { col > 0 } then { row: "{{row}}    {{cell}}"; } else { row: "  {{cell}}"; }
 				col++;
 			});
 			sec:addLine(text: row, color: ansi(code: 195));
@@ -53,21 +53,21 @@ Class is CleoSelectorView{
 
 		local StateGroup is defState: vm:selectedState();
 		local Boolean is picked: false;
-		until({ picked }, {
+		until { picked } {
 			consOut(text: "Select state [{{defState:code}}]: ");
 			readLine(onLine: local Function(String is lineText){
 				local String is trimmed: lineText:trim();
-				if({ trimmed == '' }, {
+				if { trimmed == '' } then {
 					picked: true;
-				}, {
-					if({ vm:selectStateByInput(input: trimmed) }, {
+				} else {
+					if { vm:selectStateByInput(input: trimmed) } then {
 						picked: true;
-					}, {
+					} else {
 						line("  Unknown state '{{trimmed}}'. Enter a number (1-{{vm:states:length()}}), code, or name.");
-					});
-				});
+					}
+				}
 			});
-		});
+		}
 	}
 
 	## Prompts the user to select a major city in the chosen state from [vm].
@@ -81,32 +81,32 @@ Class is CleoSelectorView{
 			titlePlacement: TitlePlacement:INLINE_BORDER,
 			fgColor: ansi(code: 252)
 		);
-		times(count: st:cities:length(), worker: local Function(Int is i){
+		times st:cities:length() { (Int is i)
 			local CityLocation is city: st:cities:get(index: i);
 			sec:addLine(
 				text: "  {{i + 1}}. {{city:name}}",
 				color: ansi(code: 195),
 				rightText: city:gridLabel()
 			);
-		});
+		}
 		ui:flushFinal();
 
 		local CityLocation is defCity: vm:selectedCity();
 		local Boolean is picked: false;
-		until({ picked }, {
+		until { picked } {
 			consOut(text: "Select city [{{defCity:name}}]: ");
 			readLine(onLine: local Function(String is lineText){
 				local String is trimmed: lineText:trim();
-				if({ trimmed == '' }, {
+				if { trimmed == '' } then {
 					picked: true;
-				}, {
-					if({ vm:selectCityByInput(input: trimmed) }, {
+				} else {
+					if { vm:selectCityByInput(input: trimmed) } then {
 						picked: true;
-					}, {
+					} else {
 						line("  Unknown city '{{trimmed}}'. Enter a number (1-{{st:cities:length()}}) or city name.");
-					});
-				});
+					}
+				}
 			});
-		});
+		}
 	}
 }

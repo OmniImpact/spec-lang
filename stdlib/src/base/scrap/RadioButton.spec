@@ -44,10 +44,10 @@ Class of Node is RadioButton{
 
 	## Sets selected using [next].
 	Function is setSelected(Boolean is next){
-		if({ selected != next }, {
+		if { selected != next } then {
 			selected: next;
 			anim:offsetX:animateTo(target: if({ next }, { 1.0 }, { 0.0 }), durationMs: 140);
-		});
+		}
 	}
 
 	local Function of Int is circleSizePx(){
@@ -89,7 +89,7 @@ Class of Node is RadioButton{
 			edge: MaterialEdge(style: ed:style, thicknessPt: ed:thicknessPt, color: ed:color, cornerRadiusPt: radPt),
 			layer: btn:resolvedLayer()
 		);
-		if({ btn:hasAnchor() }, { circMat:setAnchor(anchor: btn:anchorMaterial()); });
+		if { btn:hasAnchor() } then { circMat:setAnchor(anchor: btn:anchorMaterial()); }
 		circMat:render(ctx: ctx, x: bx, y: by, w: dia, h: dia, scaleFactor: sf, effect: fx, useCache: false);
 
 		local Int is btnPx: if({ ed:style != StrokeStyle:NONE && ed:thicknessPt > 0.0 }, {
@@ -98,19 +98,19 @@ Class of Node is RadioButton{
 		}, { 0 });
 
 		local Float is effSel: anim:offsetX:current;
-		if({ effSel > 0.01 }, {
+		if { effSel > 0.01 } then {
 			local Int is inset: (dia * 22) / 100;
 			local Int is minInset: btnPx + 1;
-			if({ inset < minInset }, { inset: minInset; });
+			if { inset < minInset } then { inset: minInset; }
 			local Int is maxInset: (dia - 4) / 2;
-			if({ maxInset < 1 }, { maxInset: 1; });
-			if({ inset > maxInset }, { inset: maxInset; });
+			if { maxInset < 1 } then { maxInset: 1; }
+			if { inset > maxInset } then { inset: maxInset; }
 			local Int is fullDot: dia - (inset * 2);
 			local Int is dot: if({ effSel >= 0.999 }, { fullDot }, { ((fullDot as Float) * effSel + 0.5) as Int });
-			if({ dot > 0 }, {
+			if { dot > 0 } then {
 				local Int is dx: bx + ((dia - dot) / 2);
 				local Int is dy: by + ((dia - dot) / 2);
-				if({ enabled && effSel >= 0.999 }, {
+				if { enabled && effSel >= 0.999 } then {
 					local Float is dotRadPt: if({ sf > 0.0 }, { ((dot as Float) * 0.5) / sf }, { (dot as Float) * 0.5 });
 					local Material is acc: activeTheme:accent;
 					local Material is dotMat: Material(
@@ -119,9 +119,9 @@ Class of Node is RadioButton{
 						edge: MaterialEdge(style: StrokeStyle:NONE, thicknessPt: 0.0, cornerRadiusPt: dotRadPt),
 						layer: MaterialLayer()
 					);
-					if({ acc:hasAnchor() }, { dotMat:setAnchor(anchor: acc:anchorMaterial()); });
+					if { acc:hasAnchor() } then { dotMat:setAnchor(anchor: acc:anchorMaterial()); }
 					dotMat:render(ctx: ctx, x: dx, y: dy, w: dot, h: dot, scaleFactor: sf, effect: fx, useCache: false);
-				}, {
+				} else {
 					local Color is baseDot: if({ enabled }, {
 						activeTheme:accent:resolvedBackground():fill:baseColorA()
 					}, {
@@ -131,11 +131,11 @@ Class of Node is RadioButton{
 						baseDot:withAlpha(a: effSel):toArgb()
 					}, { baseDot:toArgb() });
 					ctx:fillRoundRect(x: dx, y: dy, w: dot, h: dot, radius: dot / 2, color: dotCol);
-				});
-			});
-		});
+				}
+			}
+		}
 
-		if({ label != '' }, {
+		if { label != '' } then {
 			local Int is ph: px(pt: activeTheme:sizes:baseTextPt * uiSf);
 			local Int is th: DrawContext:measureHeight(pixelHeight: ph);
 			local Int is padX: px(pt: activeTheme:sizes:controlPaddingPt * uiSf);
@@ -151,31 +151,31 @@ Class of Node is RadioButton{
 				color: fg,
 				pixelHeight: ph
 			);
-		});
+		}
 	}
 
 	## Handles the handle event callback with [ev].
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
-		if({ pe:kind == 1 }, {
+		if { pe:kind == 1 } then {
 			local Boolean is inside: enabled && containsPoint(x: pe:x, y: pe:y);
-			if({ inside != hovered }, {
+			if { inside != hovered } then {
 				hovered: inside;
 				anim:hoverT:animateTo(target: if({ inside }, { 1.0 }, { 0.0 }), durationMs: 110);
-			});
+			}
 			return false;
-		});
-		if({ !enabled }, { return false; });
-		if({ pe:kind == 2 && pe:isLeftButton() && !pe:pressed && containsPoint(x: pe:x, y: pe:y) }, {
+		}
+		if { !enabled } then { return false; }
+		if { pe:kind == 2 && pe:isLeftButton() && !pe:pressed && containsPoint(x: pe:x, y: pe:y) } then {
 			setSelected(next: true);
 			onSelect();
 			return true;
-		});
-		if({ pe:kind == 4 && pe:pressed && focused && (KeyCode:isEnter(key: pe:key) || pe:key == KeyCode:SPACE) }, {
+		}
+		if { pe:kind == 4 && pe:pressed && focused && (KeyCode:isEnter(key: pe:key) || pe:key == KeyCode:SPACE) } then {
 			setSelected(next: true);
 			onSelect();
 			return true;
-		});
+		}
 		return false;
 	}
 }

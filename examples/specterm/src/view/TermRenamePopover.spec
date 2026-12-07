@@ -29,10 +29,10 @@ Class is TermRenamePopover{
 
 		local Function is commitRename: local Function(){
 			local String is nextName: input:text:trim();
-			if({ targetIndex >= 0 && nextName:length() > 0 }, {
+			if { targetIndex >= 0 && nextName:length() > 0 } then {
 				local Function is cb: :onRename;
 				cb(targetIndex, nextName);
-			});
+			}
 			input:setFocused(next: false);
 			popover:setOpen(next: false);
 		};
@@ -80,11 +80,11 @@ Class is TermRenamePopover{
 			maxWidthPt: 280.0,
 			maxHeightPt: 150.0,
 			onOpenChange: local Function(Boolean is isOpen){
-				if({ !isOpen }, {
+				if { !isOpen } then {
 					input:setFocused(next: false);
 					local Function is closeCb: :onClose;
 					closeCb();
-				});
+				}
 			}
 		);
 	}

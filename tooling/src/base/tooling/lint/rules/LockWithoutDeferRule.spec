@@ -36,7 +36,7 @@ Class of LintRule is LockWithoutDeferRule{
 			Statement:Expr: local Function(Expression is e){
 				match(on: e, when: [
 					Expression:Call: local Function(CallData is cd){
-						if({ cd:name == methodName }, { found: true; });
+						if { cd:name == methodName } then { found: true; }
 					}
 				], default: {});
 			}
@@ -48,28 +48,28 @@ Class of LintRule is LockWithoutDeferRule{
 		local Boolean is found: false;
 		match(on: expr, when: [
 			Expression:Call: local Function(CallData is cd){
-				if({ cd:name == methodName }, {
+				if { cd:name == methodName } then {
 					found: true;
-				});
-				if({ !found && exprCallsMethod(expr: cd:target, methodName: methodName) }, {
+				}
+				if { !found && exprCallsMethod(expr: cd:target, methodName: methodName) } then {
 					found: true;
-				});
+				}
 				local Int is ai: 0;
-				while({ !found && ai < cd:args:length() }, {
-					if({ exprCallsMethod(expr: cd:args:get(index: ai):value, methodName: methodName) }, {
+				while { !found && ai < cd:args:length() } {
+					if { exprCallsMethod(expr: cd:args:get(index: ai):value, methodName: methodName) } then {
 						found: true;
-					});
+					}
 					ai++;
-				});
+				}
 			},
 			Expression:AnonFn: local Function(Type is _rt, [Parameter] is _ps, [Statement] is body){
 				local Int is si: 0;
-				while({ !found && si < body:length() }, {
-					if({ stmtCallsMethod(stmt: body:get(index: si), methodName: methodName) }, {
+				while { !found && si < body:length() } {
+					if { stmtCallsMethod(stmt: body:get(index: si), methodName: methodName) } then {
 						found: true;
-					});
+					}
 					si++;
-				});
+				}
 			},
 			Expression:Binary: local Function(String is _op, Expression is l, Expression is r){
 				found: exprCallsMethod(expr: l, methodName: methodName) || exprCallsMethod(expr: r, methodName: methodName);
@@ -88,13 +88,13 @@ Class of LintRule is LockWithoutDeferRule{
 				found: exprCallsMethod(expr: e, methodName: methodName);
 			},
 			Statement:VarDecl: local Function([String] is _m, Type is _t, String is _vn, Expression is initExpr, Boolean is hasInit){
-				if({ hasInit }, { found: exprCallsMethod(expr: initExpr, methodName: methodName); });
+				if { hasInit } then { found: exprCallsMethod(expr: initExpr, methodName: methodName); }
 			},
 			Statement:Assign: local Function(Expression is _t, Expression is v){
 				found: exprCallsMethod(expr: v, methodName: methodName);
 			},
 			Statement:Return: local Function(Expression is e, Boolean is hasE){
-				if({ hasE }, { found: exprCallsMethod(expr: e, methodName: methodName); });
+				if { hasE } then { found: exprCallsMethod(expr: e, methodName: methodName); }
 			}
 		], default: {});
 		return found;
@@ -106,9 +106,9 @@ Class of LintRule is LockWithoutDeferRule{
 			Statement:Expr: local Function(Expression is e){
 				match(on: e, when: [
 					Expression:Call: local Function(CallData is cd){
-						if({ (cd:name == 'defer' || cd:name == 'push') && exprCallsMethod(expr: e, methodName: 'unlock') }, {
+						if { (cd:name == 'defer' || cd:name == 'push') && exprCallsMethod(expr: e, methodName: 'unlock') } then {
 							ok: true;
-						});
+						}
 					}
 				], default: {});
 			}
@@ -117,7 +117,7 @@ Class of LintRule is LockWithoutDeferRule{
 	}
 
 	local Function of Boolean is lineHasReturnKeyword(Int is ln){
-		if({ ln < 1 || ln > maskedLines:length() }, { return false; });
+		if { ln < 1 || ln > maskedLines:length() } then { return false; }
 		return maskedLines:get(index: ln - 1):contains(needle: 'return');
 	}
 
@@ -131,19 +131,19 @@ Class of LintRule is LockWithoutDeferRule{
 				match(on: e, when: [
 					Expression:Call: local Function(CallData is cd){
 						local Int is ai: 0;
-						while({ !found && ai < cd:args:length() }, {
+						while { !found && ai < cd:args:length() } {
 							match(on: cd:args:get(index: ai):value, when: [
 								Expression:AnonFn: local Function(Type is _rt, [Parameter] is _ps, [Statement] is body){
 									local Int is si: 0;
-									while({ !found && si < body:length() }, {
+									while { !found && si < body:length() } {
 										local Statement is bs: body:get(index: si);
-										if({ lineHasReturnKeyword(ln: bs:line) && stmtHasReturn(stmt: bs) }, { found: true; });
+										if { lineHasReturnKeyword(ln: bs:line) && stmtHasReturn(stmt: bs) } then { found: true; }
 										si++;
-									});
+									}
 								}
 							], default: {});
 							ai++;
-						});
+						}
 					}
 				], default: {});
 			}
@@ -153,42 +153,42 @@ Class of LintRule is LockWithoutDeferRule{
 
 	local Function is checkBlock([Statement] is stmts, [LintIssue] is issues){
 		local Int is si: 0;
-		while({ si < stmts:length() }, {
+		while { si < stmts:length() } {
 			local Statement is st: stmts:get(index: si);
-			if({ isDirectMethodCall(stmt: st, methodName: 'lock') }, {
+			if { isDirectMethodCall(stmt: st, methodName: 'lock') } then {
 				local Boolean is hasDefer: false;
 				local Boolean is hasUnlock: false;
 				local Boolean is hasEarlyReturn: false;
 				local Int is j: si + 1;
-				while({ j < stmts:length() }, {
+				while { j < stmts:length() } {
 					local Statement is nxt: stmts:get(index: j);
-					if({ isDeferUnlock(stmt: nxt) }, { hasDefer: true; });
-					if({ isDirectMethodCall(stmt: nxt, methodName: 'unlock') }, { hasUnlock: true; });
-					if({ !hasUnlock && stmtHasReturn(stmt: nxt) }, { hasEarlyReturn: true; });
+					if { isDeferUnlock(stmt: nxt) } then { hasDefer: true; }
+					if { isDirectMethodCall(stmt: nxt, methodName: 'unlock') } then { hasUnlock: true; }
+					if { !hasUnlock && stmtHasReturn(stmt: nxt) } then { hasEarlyReturn: true; }
 					j++;
-				});
-				if({ !hasDefer && (!hasUnlock || hasEarlyReturn) }, {
+				}
+				if { !hasDefer && (!hasUnlock || hasEarlyReturn) } then {
 					issues:push(item: LintIssue(
 						line: st:line,
 						isWarning: isWarning(),
 						message: "Lock acquired via 'lock()' without a 'defer' unlock guard; risk of deadlock on early return."
 					));
-				});
-			});
+				}
+			}
 			si++;
-		});
+		}
 	}
 
 	replace Function is checkClass(ClassInfo is classDef, [LintIssue] is issues){
 		traverseClass(classDef: classDef, issues: issues);
 		local Int is mi: 0;
-		while({ mi < classDef:members:length() }, {
+		while { mi < classDef:members:length() } {
 			local Member is m: classDef:members:get(index: mi);
-			if({ m:kind == MemberKind:METHOD }, {
+			if { m:kind == MemberKind:METHOD } then {
 				checkBlock(stmts: m:body, issues: issues);
-			});
+			}
 			mi++;
-		});
+		}
 	}
 
 	replace Function is checkExpression(Expression is expr, [LintIssue] is issues){

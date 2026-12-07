@@ -27,65 +27,65 @@ Class of LintRule is CompactUsingRule{
 
 	local Function of String is extractPkgKey(String is msg){
 		local Int is q1: msg:indexOf(search: "from '", default: -1);
-		if({ q1 < 0 }, { return ''; });
+		if { q1 < 0 } then { return ''; }
 		local String is rest: msg:substring(start: q1 + 6, end: msg:length());
 		local Int is q2: rest:indexOf(search: "'", default: -1);
-		if({ q2 <= 0 }, { return ''; });
+		if { q2 <= 0 } then { return ''; }
 		return rest:substring(start: 0, end: q2);
 	}
 
 	local Function of String is extractDisp(String is msg){
 		local Int is b1: msg:indexOf(search: ": [", default: -1);
-		if({ b1 < 0 }, { return ''; });
+		if { b1 < 0 } then { return ''; }
 		local String is rest: msg:substring(start: b1 + 3, end: msg:length());
 		local Int is b2: rest:indexOf(search: ", [", default: -1);
-		if({ b2 <= 0 }, { return ''; });
+		if { b2 <= 0 } then { return ''; }
 		return rest:substring(start: 0, end: b2);
 	}
 
 	local Function of String is leadingIndent(String is line){
 		local Int is i: 0;
-		while({ i < line:length() && (line:charAt(index: i, default: '') == "\t" || line:charAt(index: i, default: '') == ' ') }, {
+		while { i < line:length() && (line:charAt(index: i, default: '') == "\t" || line:charAt(index: i, default: '') == ' ') } {
 			i++;
-		});
+		}
 		return line:substring(start: 0, end: i);
 	}
 
 	local Function of [Int] is findUsingBlocks(ProgramNode is program){
 		local [Int] is starts: [];
-		times(count: program:classes:length(), worker: local Function(Int is ci){
+		times program:classes:length() { (Int is ci)
 			collectUsingLines(cls: program:classes:get(index: ci), out: starts);
-		});
+		}
 		return starts;
 	}
 
 	local Function is collectUsingLines(ClassInfo is cls, [Int] is out){
-		times(count: cls:members:length(), worker: local Function(Int is mi){
+		times cls:members:length() { (Int is mi)
 			local Member is m: cls:members:get(index: mi);
-			if({ m:name == 'using' && m:hasInit && m:line > 0 }, {
+			if { m:name == 'using' && m:hasInit && m:line > 0 } then {
 				out:push(item: m:line);
-			});
-			if({ m:kind == MemberKind:CLASS }, {
+			}
+			if { m:kind == MemberKind:CLASS } then {
 				collectUsingLines(cls: m:nestedClass, out: out);
-			});
-		});
+			}
+		}
 	}
 
 	local Function is collectPrefixEntry(String is raw, String is prefixPat, Int is ln, [String] is items, [Int] is matchLines){
 		local Int is pIdx: raw:indexOf(search: prefixPat, default: -1);
 		local Int is closeIdx: raw:length() - 1;
-		while({ closeIdx >= 0 && raw:charAt(index: closeIdx, default: '') != ']' }, {
+		while { closeIdx >= 0 && raw:charAt(index: closeIdx, default: '') != ']' } {
 			closeIdx--;
-		});
-		if({ pIdx < 0 || closeIdx <= pIdx + prefixPat:length() }, { return; });
+		}
+		if { pIdx < 0 || closeIdx <= pIdx + prefixPat:length() } then { return; }
 		local String is targetPart: raw:substring(start: pIdx + prefixPat:length(), end: closeIdx):trim();
-		if({ targetPart:contains(needle: "'") || targetPart:contains(needle: 'as ') }, { return; });
-		if({ targetPart:startsWith(prefix: '[') && targetPart:endsWith(suffix: ']') }, {
+		if { targetPart:contains(needle: "'") || targetPart:contains(needle: 'as ') } then { return; }
+		if { targetPart:startsWith(prefix: '[') && targetPart:endsWith(suffix: ']') } then {
 			local String is inner: targetPart:substring(start: 1, end: targetPart:length() - 1):trim();
-			if({ inner != '' }, { items:push(item: inner); });
-		}, {
+			if { inner != '' } then { items:push(item: inner); }
+		} else {
 			items:push(item: targetPart);
-		});
+		}
 		matchLines:push(item: ln);
 	}
 
@@ -94,56 +94,56 @@ Class of LintRule is CompactUsingRule{
 		local Array of String is srcLines: source:lines();
 		local [String] is maskedLines: [];
 		local SourceMasker is masker: SourceMasker();
-		times(count: srcLines:length(), worker: local Function(Int is i){
+		times srcLines:length() { (Int is i)
 			maskedLines:push(item: masker:maskLine(line: srcLines:get(index: i)));
-		});
+		}
 		local [Int] is usingStarts: findUsingBlocks(program: program);
 
 		local Int is ii: 0;
-		while({ ii < issues:length() }, {
+		while { ii < issues:length() } {
 			local LintIssue is iss: issues:get(index: ii);
 			local String is pkgKey: extractPkgKey(msg: iss:message);
 			local String is disp: extractDisp(msg: iss:message);
-			if({ pkgKey != '' && disp != '' && iss:line >= 1 && iss:line <= srcLines:length() }, {
+			if { pkgKey != '' && disp != '' && iss:line >= 1 && iss:line <= srcLines:length() } then {
 				# Locate the `using: [ ... ];` block covering iss:line
 				local Int is blockStart: iss:line;
 				local Int is ui: 0;
-				while({ ui < usingStarts:length() }, {
+				while { ui < usingStarts:length() } {
 					local Int is cand: usingStarts:get(index: ui);
-					if({ cand <= iss:line && cand > blockStart }, {
+					if { cand <= iss:line && cand > blockStart } then {
 						blockStart: cand;
-					}, {
-						if({ cand <= iss:line && blockStart == iss:line }, {
+					} else {
+						if { cand <= iss:line && blockStart == iss:line } then {
 							blockStart: cand;
-						});
-					});
+						}
+					}
 					ui++;
-				});
+				}
 				local Int is blockEnd: blockStart;
-				while({ blockEnd <= maskedLines:length() && !maskedLines:get(index: blockEnd - 1):contains(needle: '];') }, {
+				while { blockEnd <= maskedLines:length() && !maskedLines:get(index: blockEnd - 1):contains(needle: '];') } {
 					blockEnd++;
-				});
-				if({ blockEnd > maskedLines:length() }, { blockEnd: maskedLines:length(); });
+				}
+				if { blockEnd > maskedLines:length() } then { blockEnd: maskedLines:length(); }
 
 				local String is prefixPat: "[{{disp}}, ";
 				local [Int] is matchLines: [];
 				local [String] is items: [];
 				local Int is entryCountAfterFirst: 0;
 				local Int is ln: blockStart;
-				while({ ln <= blockEnd }, {
+				while { ln <= blockEnd } {
 					local String is raw: srcLines:get(index: ln - 1);
 					local String is trimmed: raw:trim();
-					if({ trimmed:startsWith(prefix: prefixPat) }, {
+					if { trimmed:startsWith(prefix: prefixPat) } then {
 						collectPrefixEntry(raw: raw, prefixPat: prefixPat, ln: ln, items: items, matchLines: matchLines);
-					}, {
-						if({ matchLines:length() > 0 && trimmed:startsWith(prefix: '[') }, {
+					} else {
+						if { matchLines:length() > 0 && trimmed:startsWith(prefix: '[') } then {
 							entryCountAfterFirst++;
-						});
-					});
+						}
+					}
 					ln++;
-				});
+				}
 
-				if({ matchLines:length() >= 2 && items:length() >= 2 }, {
+				if { matchLines:length() >= 2 && items:length() >= 2 } then {
 					local Int is firstLn: matchLines:get(index: 0);
 					local String is firstRaw: srcLines:get(index: firstLn - 1);
 					local String is indent: leadingIndent(line: firstRaw);
@@ -152,40 +152,40 @@ Class of LintRule is CompactUsingRule{
 					local String is trailingComma: if({ lastMatchHadComma || entryCountAfterFirst > 0 }, { ',' }, { '' });
 					local Array of String is itemParts: Array();
 					local Int is ti: 0;
-					while({ ti < items:length() }, {
+					while { ti < items:length() } {
 						itemParts:add(item: items:get(index: ti));
 						ti++;
-					});
+					}
 					local String is joinedItems: itemParts:join(separator: ', ');
 					local String is replacement: "{{indent}}[{{disp}}, [{{joinedItems}}]]{{trailingComma}}";
 					local [TextEdit] is edits: [
 						TextEdit(startLine: firstLn, startCol: 0, endLine: firstLn, endCol: firstRaw:length(), newText: replacement)
 					];
 					local Int is mi: 1;
-					while({ mi < matchLines:length() }, {
+					while { mi < matchLines:length() } {
 						local Int is delLn: matchLines:get(index: mi);
-						if({ delLn < srcLines:length() }, {
+						if { delLn < srcLines:length() } then {
 							edits:push(item: TextEdit(startLine: delLn, startCol: 0, endLine: delLn + 1, endCol: 0, newText: ''));
-						});
+						}
 						mi++;
-					});
+					}
 					fixes:push(item: LintFix(
 						ruleId: id(),
 						title: "Compact '{{pkgKey}}' imports into one grouped line",
 						safe: true,
 						edits: edits
 					));
-				});
-			});
+				}
+			}
 			ii++;
-		});
+		}
 		return fixes;
 	}
 
 	replace Function is checkClass(ClassInfo is classDef, [LintIssue] is issues){
-		times(count: classDef:members:length(), worker: local Function(Int is mi){
+		times classDef:members:length() { (Int is mi)
 			local Member is m: classDef:members:get(index: mi);
-			if({ m:name == 'using' && m:hasInit }, {
+			if { m:name == 'using' && m:hasInit } then {
 				local Map of Int is pkgCounts: Map();
 				local Map of Int is pkgFirstLine: Map();
 				local Map of String is pkgDisplay: Map();
@@ -193,21 +193,21 @@ Class of LintRule is CompactUsingRule{
 
 				match(on: m:initExpr, when: [
 					Expression:ArrayLit: local Function([Expression] is items){
-						times(count: items:length(), worker: local Function(Int is ii){
+						times items:length() { (Int is ii)
 							local Expression is item: items:get(index: ii);
 							match(on: item, when: [
 								Expression:ArrayLit: local Function([Expression] is segs){
 									local [String] is nsSegs: [];
 									local Boolean is hasTarget: false;
 									local Boolean is isWildcard: false;
-									times(count: segs:length(), worker: local Function(Int is si){
+									times segs:length() { (Int is si)
 										match(on: segs:get(index: si), when: [
 											Expression:StringLit: local Function(String is s){
-												if({ s == '*' }, {
+												if { s == '*' } then {
 													isWildcard: true;
-												}, {
+												} else {
 													nsSegs:push(item: s);
-												});
+												}
 											},
 											Expression:Ident: local Function(String is _name){
 												hasTarget: true;
@@ -216,49 +216,49 @@ Class of LintRule is CompactUsingRule{
 												hasTarget: true;
 											}
 										], default: {});
-									});
-									if({ nsSegs:length() > 0 && hasTarget && !isWildcard }, {
+									}
+									if { nsSegs:length() > 0 && hasTarget && !isWildcard } then {
 										local Array of String is keyParts: Array();
 										local Array of String is dispParts: Array();
-										times(count: nsSegs:length(), worker: local Function(Int is ni){
+										times nsSegs:length() { (Int is ni)
 											local String is seg: nsSegs:get(index: ni);
 											keyParts:add(item: seg);
 											dispParts:add(item: "'{{seg}}'");
-										});
+										}
 										local String is key: keyParts:join(separator: ':');
-										if({ !pkgCounts:has(key: key) }, {
+										if { !pkgCounts:has(key: key) } then {
 											pkgOrder:push(item: key);
 											pkgCounts:set(key: key, value: 1);
 											local Int is firstLn: if({ item:line > 0 }, { item:line }, { m:line });
 											pkgFirstLine:set(key: key, value: firstLn);
 											pkgDisplay:set(key: key, value: dispParts:join(separator: ', '));
-										}, {
+										} else {
 											pkgCounts:set(key: key, value: pkgCounts:get(key: key, default: 0) + 1);
-										});
-									});
+										}
+									}
 								}
 							], default: {});
-						});
+						}
 					}
 				], default: {});
 
 				each(list: pkgOrder, action: local Function(String is key){
 					local Int is count: pkgCounts:get(key: key, default: 0);
-					if({ count >= 3 }, {
+					if { count >= 3 } then {
 						local Int is line: pkgFirstLine:get(key: key, default: m:line);
-						if({ line <= 0 }, { line: m:line; });
+						if { line <= 0 } then { line: m:line; }
 						local String is disp: pkgDisplay:getString(key: key, default: key);
 						issues:push(item: LintIssue(
 							line: line,
 							isWarning: isWarning(),
 							message: "Importing {{count}} items separately from '{{key}}'; use compact grouped syntax: [{{disp}}, [A, B, ...]]."
 						));
-					});
+					}
 				});
-			});
-			if({ m:kind == MemberKind:CLASS }, {
+			}
+			if { m:kind == MemberKind:CLASS } then {
 				checkClass(classDef: m:nestedClass, issues: issues);
-			});
-		});
+			}
+		}
 	}
 }

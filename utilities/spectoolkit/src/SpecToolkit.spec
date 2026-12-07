@@ -26,11 +26,11 @@ Class is SpecToolkit{
 					scope: scope,
 					initialDir: initialDirArg
 				);
-				if({ durationMs > 0 }, {
+				if { durationMs > 0 } then {
 					app:runHeadless(durationMs: durationMs);
-				}, {
+				} else {
 					app:run(durationMs: 0);
-				});
+				}
 				vm:shutdown();
 			}
 		);

@@ -9,13 +9,13 @@ Class is LineWidthStyle{
 
 	## Initializes a new [LineWidthStyle] instance with [widthPt].
 	replace Function is init(Float is widthPt: -1.0){
-		if({ widthPt >= 0.0 }, {
+		if { widthPt >= 0.0 } then {
 			:widthPt: widthPt;
 			hasWidth: true;
-		}, {
+		} else {
 			:widthPt: 0.7;
 			hasWidth: false;
-		});
+		}
 	}
 
 	## Returns width pt.

@@ -31,9 +31,9 @@ Class of Loadable is Enum{
 	## @return: The variant name; '' when the receiver is not a variant.
 	Function of String is name(){
 		local Int is idx: Introspection:heldIndexOf(obj: :);
-		if({ idx >= 0 }, {
+		if { idx >= 0 } then {
 			return Introspection:heldName(obj: :, index: idx);
-		});
+		}
 		return '';
 	}
 

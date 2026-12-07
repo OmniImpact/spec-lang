@@ -67,7 +67,7 @@ Class of Frame is GameFrame{
 	}
 
 	local Function is syncResultOverlay(){
-		if({ vm:isResultShown() }, {
+		if { vm:isResultShown() } then {
 			local Overlay is ov: Overlay(
 				closeOnEsc: false,
 				closeOnBackdrop: false,
@@ -77,7 +77,7 @@ Class of Frame is GameFrame{
 			overlays: Array();
 			showOverlay(overlay: ov);
 			return;
-		});
+		}
 		resultOverlays: Array();
 		overlays: Array();
 	}
@@ -85,30 +85,30 @@ Class of Frame is GameFrame{
 	local Function of Array of Widget is buildDealerCards(){
 		local Array of Widget is out: Array();
 		local Boolean is hideHole: vm:shouldHideDealerHole();
-		times(count: vm:game:dealerHand:count(), worker: local Function(Int is i){
+		times vm:game:dealerHand:count() { (Int is i)
 			out:add(item: CardView(
 				card: vm:game:dealerHand:cards:get(index: i),
 				style: vm:cardStyle,
 				faceDown: hideHole && i == 1
 			));
-		});
+		}
 		return out;
 	}
 
 	local Function of Array of Widget is buildPlayerCards(){
 		local Array of Widget is out: Array();
-		times(count: vm:game:playerHand:count(), worker: local Function(Int is i){
+		times vm:game:playerHand:count() { (Int is i)
 			out:add(item: CardView(
 				card: vm:game:playerHand:cards:get(index: i),
 				style: vm:cardStyle
 			));
-		});
+		}
 		return out;
 	}
 
 	local Function of Array of Widget is buildActionButtons(){
 		local Array of Widget is btns: Array();
-		if({ vm:isBetting() }, {
+		if { vm:isBetting() } then {
 			btns:add(item: Tooltip(
 				host: :,
 				text: 'Decrease bet by $10',
@@ -146,7 +146,7 @@ Class of Frame is GameFrame{
 					onClick: { vm:deal(); }
 				)
 			));
-		}, {
+		} else {
 			btns:add(item: Button(
 				label: HomeStrings:ACTION_HIT,
 				shortcut: ShortcutKey:ctrl(key: 'h'),
@@ -163,7 +163,7 @@ Class of Frame is GameFrame{
 				focusTarget: secondaryFocus,
 				onClick: { vm:stand(); }
 			));
-			if({ vm:canDouble() }, {
+			if { vm:canDouble() } then {
 				btns:add(item: Button(
 					label: HomeStrings:ACTION_DOUBLE,
 					shortcut: ShortcutKey:ctrl(key: 'b'),
@@ -172,8 +172,8 @@ Class of Frame is GameFrame{
 					focusTarget: doubleFocus,
 					onClick: { vm:doubleDown(); }
 				));
-			});
-		});
+			}
+		}
 		btns:add(item: Spacer(weight: 1.0));
 		btns:add(item: Button(
 			label: HomeStrings:ACTION_HOME,
@@ -187,10 +187,10 @@ Class of Frame is GameFrame{
 	}
 
 	replace Function of Boolean is onKey(KeyEvent is event){
-		if({ event:isEsc() }, {
+		if { event:isEsc() } then {
 			vm:goHome();
 			return true;
-		});
+		}
 		return false;
 	}
 

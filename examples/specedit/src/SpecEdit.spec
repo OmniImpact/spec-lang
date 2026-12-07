@@ -21,13 +21,13 @@ Class is SpecEdit{
 		local EditorViewModel is vm: EditorViewModel();
 		local EditorView is view: EditorView(vm: vm);
 		local SuitApp is app: view:build();
-		if({ files:length() > 0 }, {
+		if { files:length() > 0 } then {
 			vm:openFiles(paths: files);
-		});
-		if({ durationMs > 0 }, {
+		}
+		if { durationMs > 0 } then {
 			app:runHeadless(durationMs: durationMs);
-		}, {
+		} else {
 			app:run(durationMs: 0);
-		});
+		}
 	}
 }

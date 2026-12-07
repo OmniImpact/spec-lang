@@ -18,10 +18,10 @@ Class is SuitShowcase{
 		local ShowcaseViewModel is vm: ShowcaseViewModel();
 		local SuitApp is app: ShowcaseView:build(vm: vm);
 
-		if({ durationMs > 0 }, {
+		if { durationMs > 0 } then {
 			app:runHeadless(durationMs: durationMs);
-		}, {
+		} else {
 			app:run(durationMs: 0);
-		});
+		}
 	}
 }

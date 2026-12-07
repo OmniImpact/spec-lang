@@ -72,9 +72,9 @@ Class is Arex{
 			enableLookaround: la,
 			enableBackreference: br
 		);
-		if({ prog:hasError() && hasErrCb }, {
+		if { prog:hasError() && hasErrCb } then {
 			errCb(SpecError(kind: RegexError:COMPILE_FAILED, description: 'regex compile failed: ' . prog:errorMessage()));
-		});
+		}
 		return prog;
 	}
 
@@ -98,15 +98,15 @@ Class is Arex{
 				enableLookaround: la,
 				enableBackreference: br
 			);
-			if({ compiled:hasError() }, {
+			if { compiled:hasError() } then {
 				local Str is msg: compiled:errorMessage();
 				onError(SpecError(kind: RegexError:COMPILE_FAILED, description: 'regex compile failed: ' . msg));
-				if({ hasDefErr }, {
+				if { hasDefErr } then {
 					defErr(SpecError(kind: RegexError:COMPILE_FAILED, description: 'regex compile failed: ' . msg));
-				});
-			}, {
+				}
+			} else {
 				result(compiled);
-			});
+			}
 		});
 	}
 
@@ -119,7 +119,7 @@ Class is Arex{
 		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
 			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
-			if({ !p:hasError() }, { p:rContainsSync(input: input, result: result); });
+			if { !p:hasError() } then { p:rContainsSync(input: input, result: result); }
 		});
 	}
 
@@ -132,7 +132,7 @@ Class is Arex{
 		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
 			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
-			if({ !p:hasError() }, { p:rContainsSync(input: input, result: result); });
+			if { !p:hasError() } then { p:rContainsSync(input: input, result: result); }
 		});
 	}
 
@@ -159,7 +159,7 @@ Class is Arex{
 		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
 			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
-			if({ !p:hasError() }, { p:rEqualsSync(input: input, result: result); });
+			if { !p:hasError() } then { p:rEqualsSync(input: input, result: result); }
 		});
 	}
 
@@ -172,7 +172,7 @@ Class is Arex{
 		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
 			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
-			if({ !p:hasError() }, { p:rEqualsSync(input: input, result: result); });
+			if { !p:hasError() } then { p:rEqualsSync(input: input, result: result); }
 		});
 	}
 
@@ -199,7 +199,7 @@ Class is Arex{
 		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
 			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
-			if({ !p:hasError() }, { p:rStartsWithSync(input: input, result: result); });
+			if { !p:hasError() } then { p:rStartsWithSync(input: input, result: result); }
 		});
 	}
 
@@ -212,7 +212,7 @@ Class is Arex{
 		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
 			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
-			if({ !p:hasError() }, { p:rStartsWithSync(input: input, result: result); });
+			if { !p:hasError() } then { p:rStartsWithSync(input: input, result: result); }
 		});
 	}
 
@@ -239,7 +239,7 @@ Class is Arex{
 		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
 			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
-			if({ !p:hasError() }, { p:rEndsWithSync(input: input, result: result); });
+			if { !p:hasError() } then { p:rEndsWithSync(input: input, result: result); }
 		});
 	}
 
@@ -252,7 +252,7 @@ Class is Arex{
 		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
 			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
-			if({ !p:hasError() }, { p:rEndsWithSync(input: input, result: result); });
+			if { !p:hasError() } then { p:rEndsWithSync(input: input, result: result); }
 		});
 	}
 
@@ -280,7 +280,7 @@ Class is Arex{
 		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
 			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
-			if({ !p:hasError() }, { p:rFindSync(input: input, result: result); });
+			if { !p:hasError() } then { p:rFindSync(input: input, result: result); }
 		});
 	}
 
@@ -294,7 +294,7 @@ Class is Arex{
 		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
 			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
-			if({ !p:hasError() }, { p:rFindSync(input: input, result: result); });
+			if { !p:hasError() } then { p:rFindSync(input: input, result: result); }
 		});
 	}
 
@@ -324,7 +324,7 @@ Class is Arex{
 		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
 			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
-			if({ !p:hasError() }, { p:rCapturesSync(input: input, result: result); });
+			if { !p:hasError() } then { p:rCapturesSync(input: input, result: result); }
 		});
 	}
 
@@ -337,7 +337,7 @@ Class is Arex{
 		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
 			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
-			if({ !p:hasError() }, { p:rCapturesSync(input: input, result: result); });
+			if { !p:hasError() } then { p:rCapturesSync(input: input, result: result); }
 		});
 	}
 
@@ -364,7 +364,7 @@ Class is Arex{
 		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
 			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
-			if({ !p:hasError() }, { p:rCountSync(input: input, result: result); });
+			if { !p:hasError() } then { p:rCountSync(input: input, result: result); }
 		});
 	}
 
@@ -377,7 +377,7 @@ Class is Arex{
 		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
 			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
-			if({ !p:hasError() }, { p:rCountSync(input: input, result: result); });
+			if { !p:hasError() } then { p:rCountSync(input: input, result: result); }
 		});
 	}
 
@@ -404,7 +404,7 @@ Class is Arex{
 		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
 			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
-			if({ !p:hasError() }, { p:rFindAllSync(input: input, result: result); });
+			if { !p:hasError() } then { p:rFindAllSync(input: input, result: result); }
 		});
 	}
 
@@ -417,7 +417,7 @@ Class is Arex{
 		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
 			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
-			if({ !p:hasError() }, { p:rFindAllSync(input: input, result: result); });
+			if { !p:hasError() } then { p:rFindAllSync(input: input, result: result); }
 		});
 	}
 
@@ -444,7 +444,7 @@ Class is Arex{
 		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
 			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
-			if({ !p:hasError() }, { p:rSplitSync(input: input, result: result, limit: -1); });
+			if { !p:hasError() } then { p:rSplitSync(input: input, result: result, limit: -1); }
 		});
 	}
 
@@ -457,7 +457,7 @@ Class is Arex{
 		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
 			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
-			if({ !p:hasError() }, { p:rSplitSync(input: input, result: result, limit: -1); });
+			if { !p:hasError() } then { p:rSplitSync(input: input, result: result, limit: -1); }
 		});
 	}
 
@@ -470,7 +470,7 @@ Class is Arex{
 		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
 			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
-			if({ !p:hasError() }, { p:rSplitSync(input: input, result: result, limit: limit); });
+			if { !p:hasError() } then { p:rSplitSync(input: input, result: result, limit: limit); }
 		});
 	}
 
@@ -483,7 +483,7 @@ Class is Arex{
 		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
 			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
-			if({ !p:hasError() }, { p:rSplitSync(input: input, result: result, limit: limit); });
+			if { !p:hasError() } then { p:rSplitSync(input: input, result: result, limit: limit); }
 		});
 	}
 
@@ -524,7 +524,7 @@ Class is Arex{
 		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
 			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
-			if({ !p:hasError() }, { p:rReplaceStrSync(input: input, replacement: replacement, all: false, result: result); });
+			if { !p:hasError() } then { p:rReplaceStrSync(input: input, replacement: replacement, all: false, result: result); }
 		});
 	}
 
@@ -537,7 +537,7 @@ Class is Arex{
 		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
 			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
-			if({ !p:hasError() }, { p:rReplaceStrSync(input: input, replacement: replacement, all: false, result: result); });
+			if { !p:hasError() } then { p:rReplaceStrSync(input: input, replacement: replacement, all: false, result: result); }
 		});
 	}
 
@@ -564,7 +564,7 @@ Class is Arex{
 		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
 			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
-			if({ !p:hasError() }, { p:rReplaceFnSync(input: input, replacer: replacer, all: false, result: result); });
+			if { !p:hasError() } then { p:rReplaceFnSync(input: input, replacer: replacer, all: false, result: result); }
 		});
 	}
 
@@ -577,7 +577,7 @@ Class is Arex{
 		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
 			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
-			if({ !p:hasError() }, { p:rReplaceFnSync(input: input, replacer: replacer, all: false, result: result); });
+			if { !p:hasError() } then { p:rReplaceFnSync(input: input, replacer: replacer, all: false, result: result); }
 		});
 	}
 
@@ -604,7 +604,7 @@ Class is Arex{
 		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
 			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
-			if({ !p:hasError() }, { p:rReplaceStrSync(input: input, replacement: replacement, all: true, result: result); });
+			if { !p:hasError() } then { p:rReplaceStrSync(input: input, replacement: replacement, all: true, result: result); }
 		});
 	}
 
@@ -617,7 +617,7 @@ Class is Arex{
 		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
 			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
-			if({ !p:hasError() }, { p:rReplaceStrSync(input: input, replacement: replacement, all: true, result: result); });
+			if { !p:hasError() } then { p:rReplaceStrSync(input: input, replacement: replacement, all: true, result: result); }
 		});
 	}
 
@@ -644,7 +644,7 @@ Class is Arex{
 		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
 			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
-			if({ !p:hasError() }, { p:rReplaceFnSync(input: input, replacer: replacer, all: true, result: result); });
+			if { !p:hasError() } then { p:rReplaceFnSync(input: input, replacer: replacer, all: true, result: result); }
 		});
 	}
 
@@ -657,7 +657,7 @@ Class is Arex{
 		local Function is errCb: errorHandler;
 		ThreadScope:dispatch(task: local Function(){
 			local ArexPattern is p: compileOrReport(pattern: pattern, flags: effFlags, la: la, br: br, hasErrCb: hasErr, errCb: errCb);
-			if({ !p:hasError() }, { p:rReplaceFnSync(input: input, replacer: replacer, all: true, result: result); });
+			if { !p:hasError() } then { p:rReplaceFnSync(input: input, replacer: replacer, all: true, result: result); }
 		});
 	}
 

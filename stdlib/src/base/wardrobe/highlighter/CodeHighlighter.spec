@@ -46,10 +46,10 @@ Class of Highlighter is CodeHighlighter{
 	## Performs matches extension ([lowPath]), returning `true` on success.
 	replace Function of Boolean is matchesExtension(String is lowPath){
 		local Int is i: 0;
-		while({ i < extensions:length() }, {
-			if({ endsWith(s: lowPath, suffix: extensions:get(index: i)) }, { return true; });
+		while { i < extensions:length() } {
+			if { endsWith(s: lowPath, suffix: extensions:get(index: i)) } then { return true; }
 			i: i + 1;
-		});
+		}
 		return false;
 	}
 

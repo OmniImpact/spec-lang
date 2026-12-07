@@ -18,9 +18,9 @@ Class of Collector is EnumCollector of T{
 
 	## Handles the signal callback with [value].
 	replace Function is onSignal(Any is value){
-		if({ active }, {
+		if { active } then {
 			local Function is f: cb;
 			f(value as T);
-		});
+		}
 	}
 }

@@ -14,8 +14,8 @@ Class is ForecastPeriod{
 	Function of String is summaryText(){ "{{name}}: {{temperature}}°{{temperatureUnit}} · {{shortForecast}}" }
 
 	Function of String is windText(){
-		if({ windSpeed == '' }, { return ''; });
-		if({ windDirection == '' }, { return "Wind {{windSpeed}}"; });
+		if { windSpeed == '' } then { return ''; }
+		if { windDirection == '' } then { return "Wind {{windSpeed}}"; }
 		return "Wind {{windDirection}} {{windSpeed}}";
 	}
 }

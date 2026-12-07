@@ -59,102 +59,102 @@ Class is SpecBuild{
 
 	## Resolves a path relative to the configuration file's directory.
 	Function of String is resolvePath(String is baseDir, String is relPath){
-		if({ relPath == '' }, {
+		if { relPath == '' } then {
 			return '';
-		});
+		}
 		local Uri is relUri: Uri:fromFilePath(filePath: relPath);
-		if({ relUri:isAbsolute() }, {
+		if { relUri:isAbsolute() } then {
 			return relUri:toFilePath();
-		});
-		if({ baseDir == '' || baseDir == '.' }, {
+		}
+		if { baseDir == '' || baseDir == '.' } then {
 			return relUri:toFilePath();
-		});
+		}
 		local Uri is baseUri: Uri:fromFilePath(filePath: baseDir . '/dummy');
 		return baseUri:resolve(relativePath: relPath):toFilePath();
 	}
 	Function of String is resolveCompiler(String is custom){
-		if({ custom != '' && fileExists(path: custom) }, {
+		if { custom != '' && fileExists(path: custom) } then {
 			return custom;
-		});
+		}
 		local String is envBin: Process:getEnv(key: 'SPEC_BIN', default: '');
-		if({ envBin != '' && fileExists(path: envBin) }, {
+		if { envBin != '' && fileExists(path: envBin) } then {
 			return envBin;
-		});
+		}
 		local String is exeDir: Dir:exeDir();
-		if({ exeDir != '' && fileExists(path: exeDir . '/spec') }, {
+		if { exeDir != '' && fileExists(path: exeDir . '/spec') } then {
 			return exeDir . '/spec';
-		});
-		if({ exeDir != '' && fileExists(path: exeDir . '/spec.exe') }, {
+		}
+		if { exeDir != '' && fileExists(path: exeDir . '/spec.exe') } then {
 			return exeDir . '/spec.exe';
-		});
-		if({ fileExists(path: 'bin/spec') }, {
+		}
+		if { fileExists(path: 'bin/spec') } then {
 			return 'bin/spec';
-		});
-		if({ fileExists(path: 'bin/spec.exe') }, {
+		}
+		if { fileExists(path: 'bin/spec.exe') } then {
 			return 'bin/spec.exe';
-		});
+		}
 		return 'spec';
 	}
 
 	Function of String is resolveRunner(String is custom){
-		if({ custom != '' && fileExists(path: custom) }, {
+		if { custom != '' && fileExists(path: custom) } then {
 			return custom;
-		});
+		}
 		local String is exeDir: Dir:exeDir();
-		if({ exeDir != '' && fileExists(path: exeDir . '/specunit') }, {
+		if { exeDir != '' && fileExists(path: exeDir . '/specunit') } then {
 			return exeDir . '/specunit';
-		});
-		if({ exeDir != '' && fileExists(path: exeDir . '/specunit.exe') }, {
+		}
+		if { exeDir != '' && fileExists(path: exeDir . '/specunit.exe') } then {
 			return exeDir . '/specunit.exe';
-		});
-		if({ fileExists(path: 'bin/specunit') }, {
+		}
+		if { fileExists(path: 'bin/specunit') } then {
 			return 'bin/specunit';
-		});
-		if({ fileExists(path: 'bin/specunit.exe') }, {
+		}
+		if { fileExists(path: 'bin/specunit.exe') } then {
 			return 'bin/specunit.exe';
-		});
+		}
 		return 'specunit';
 	}
 
 	Function of String is resolveLinter(String is custom){
-		if({ custom != '' && fileExists(path: custom) }, {
+		if { custom != '' && fileExists(path: custom) } then {
 			return custom;
-		});
+		}
 		local String is exeDir: Dir:exeDir();
-		if({ exeDir != '' && fileExists(path: exeDir . '/speclint') }, {
+		if { exeDir != '' && fileExists(path: exeDir . '/speclint') } then {
 			return exeDir . '/speclint';
-		});
-		if({ exeDir != '' && fileExists(path: exeDir . '/speclint.exe') }, {
+		}
+		if { exeDir != '' && fileExists(path: exeDir . '/speclint.exe') } then {
 			return exeDir . '/speclint.exe';
-		});
-		if({ fileExists(path: 'bin/speclint') }, {
+		}
+		if { fileExists(path: 'bin/speclint') } then {
 			return 'bin/speclint';
-		});
-		if({ fileExists(path: 'bin/speclint.exe') }, {
+		}
+		if { fileExists(path: 'bin/speclint.exe') } then {
 			return 'bin/speclint.exe';
-		});
+		}
 		return 'speclint';
 	}
 
 	local Function is collectBundleEntry(String is srcPath, String is destPath, Array of String is dests, Array of String is payloads){
-		if({ !Dir:isDir(path: srcPath) && fileExists(path: srcPath) }, {
+		if { !Dir:isDir(path: srcPath) && fileExists(path: srcPath) } then {
 			dests:add(item: destPath);
 			payloads:add(item: File:fileRead(path: srcPath, onSuccess: {}, onError: {}, default: ''));
 			return;
-		});
+		}
 		local Array of String is children: Dir:dirList(path: srcPath);
 		local Int is i: 0;
-		while({ i < children:length() }, {
+		while { i < children:length() } {
 			local String is childName: children:get(index: i);
 			local String is childSrc: "{{srcPath}}/{{childName}}";
 			local String is childDest: if({ destPath == '' }, { childName }, { "{{destPath}}/{{childName}}" });
 			collectBundleEntry(srcPath: childSrc, destPath: childDest, dests: dests, payloads: payloads);
 			i: i + 1;
-		});
+		}
 	}
 
 	local Function of String is injectCliMetadata(String is rawJson, String is appName, String is appVersion, String is appDescription){
-		if({ rawJson:trim() == '' }, { return rawJson; });
+		if { rawJson:trim() == '' } then { return rawJson; }
 		local Map of Any is root: Json:parseObjectText(text: rawJson);
 		local String is finalName: if({ appName != '' }, { appName }, { Json:getString(obj: root, key: 'name', default: '') });
 		local String is finalVer: if({ appVersion != '' }, { appVersion }, { Json:getString(obj: root, key: 'version', default: '') });
@@ -165,13 +165,13 @@ Class is SpecBuild{
 		local String is out: '{"name":"' . Json:escapeString(str: finalName) . '"'
 			. ',"version":"' . Json:escapeString(str: finalVer) . '"'
 			. ',"description":"' . Json:escapeString(str: finalDesc) . '"';
-		if({ usage != '' }, {
+		if { usage != '' } then {
 			out: out . ',"usage":"' . Json:escapeString(str: usage) . '"';
-		});
+		}
 		out: out . ',"options":[';
 		local Int is oi: 0;
-		while({ oi < optsArr:length() }, {
-			if({ oi > 0 }, { out: out . ','; });
+		while { oi < optsArr:length() } {
+			if { oi > 0 } then { out: out . ','; }
 			local Map of Any is o: Json:getObjectAt(arr: optsArr, index: oi);
 			local String is oShort: Json:getString(obj: o, key: 'short', default: '');
 			local String is oLong: Json:getString(obj: o, key: 'long', default: '');
@@ -188,7 +188,7 @@ Class is SpecBuild{
 				. ',"description":"' . Json:escapeString(str: oDesc) . '"'
 				. ',"required":' . if({ oReq }, { 'true' }, { 'false' }) . '}';
 			oi: oi + 1;
-		});
+		}
 		out: out . ']}';
 		return out;
 	}
@@ -198,39 +198,39 @@ Class is SpecBuild{
 		local Array of String is payloads: Array();
 		local Boolean is hasCliJson: false;
 		local Int is i: 0;
-		while({ i < bundledCfg:length() }, {
+		while { i < bundledCfg:length() } {
 			local Map is entry: Json:getObjectAt(arr: bundledCfg, index: i);
 			local String is src: Json:getString(obj: entry, key: 'src', default: Json:getString(obj: entry, key: 'source', default: ''));
 			local String is dest: Json:getString(obj: entry, key: 'dest', default: Json:getString(obj: entry, key: 'destination', default: src));
-			if({ src != '' }, {
+			if { src != '' } then {
 				local String is resolvedSrc: :resolvePath(baseDir: configDir, relPath: src);
 				local Int is before: dests:length();
 				collectBundleEntry(srcPath: resolvedSrc, destPath: dest, dests: dests, payloads: payloads);
-				if({ dests:length() == before }, {
+				if { dests:length() == before } then {
 					bSec:addLine(text: "Bundle path not found: {{resolvedSrc}}", color: CleoColor:ansi(code: 203), rightText: '✖ FAILED');
 					Process:exit(status: 1);
-				});
-				if({ dest == 'cli.json' || dest:endsWith(suffix: '/cli.json') }, {
+				}
+				if { dest == 'cli.json' || dest:endsWith(suffix: '/cli.json') } then {
 					hasCliJson: true;
-				});
-			});
+				}
+			}
 			i: i + 1;
-		});
-		if({ !hasCliJson }, {
+		}
+		if { !hasCliJson } then {
 			local String is autoCli: :resolvePath(baseDir: configDir, relPath: 'cli.json');
-			if({ fileExists(path: autoCli) }, {
+			if { fileExists(path: autoCli) } then {
 				collectBundleEntry(srcPath: autoCli, destPath: 'cli.json', dests: dests, payloads: payloads);
-			});
-		});
-		if({ physicalPixelDimensions }, {
+			}
+		}
+		if { physicalPixelDimensions } then {
 			dests:add(item: '.specbuild/config.json');
 			payloads:add(item: '{"physicalPixelDimensions":true}');
-		});
-		if({ dests:length() == 0 }, { return ''; });
+		}
+		if { dests:length() == 0 } then { return ''; }
 		local Int is pi: 0;
-		while({ pi < dests:length() }, {
+		while { pi < dests:length() } {
 			local String is dPath: dests:get(index: pi, default: '');
-			if({ dPath == 'cli.json' || dPath:endsWith(suffix: '/cli.json') }, {
+			if { dPath == 'cli.json' || dPath:endsWith(suffix: '/cli.json') } then {
 				local String is updated: injectCliMetadata(
 					rawJson: payloads:get(index: pi, default: ''),
 					appName: appName,
@@ -238,26 +238,26 @@ Class is SpecBuild{
 					appDescription: appDescription
 				);
 				payloads:set(index: pi, item: updated);
-			});
+			}
 			pi: pi + 1;
-		});
+		}
 		local String is blob: Bundle(autoLoad: false):pack(destPaths: dests, payloads: payloads);
 		bSec:addLine(text: "Bundled {{dests:length()}} asset(s)", color: CleoColor:ansi(code: 250), rightText: 'SPECBNDL');
 		return blob;
 	}
 
 	local Function is appendBundleBlob(String is output, String is blob, CleoSection is bSec){
-		if({ blob == '' }, { return; });
+		if { blob == '' } then { return; }
 		local Boolean is ok: File:fileAppend(
 			path: output,
 			content: blob,
 			onSuccess: local Function(Int is _n){ },
 			onError: local Function(SpecError of FileError is _e){ }
 		);
-		if({ !ok }, {
+		if { !ok } then {
 			bSec:addLine(text: "Failed to append bundle to {{output}}", color: CleoColor:ansi(code: 203), rightText: '✖ FAILED');
 			Process:exit(status: 1);
-		});
+		}
 	}
 
 	Function is printHelp() {
@@ -290,33 +290,33 @@ Class is SpecBuild{
 	## Resolves the project manifest inside [dir]: checks `<dirname>.json`,
 	## then a single `*.json` file in [dir], falling back to `specbuild.json`.
 	Function of String is resolveDirManifest(String is dir){
-		if({ dir != '.' }, {
+		if { dir != '.' } then {
 			local String is cleanDir: dir;
-			if({ cleanDir:endsWith(suffix: '/') && cleanDir:length() > 1 }, {
+			if { cleanDir:endsWith(suffix: '/') && cleanDir:length() > 1 } then {
 				cleanDir: cleanDir:substring(start: 0, end: cleanDir:length() - 1);
-			});
+			}
 			local Array of String is parts: cleanDir:split(delimiter: '/');
 			local String is baseName: parts:get(index: parts:length() - 1, default: '');
 			local String is named: "{{cleanDir}}/{{baseName}}.json";
-			if({ baseName != '' && fileExists(path: named) }, {
+			if { baseName != '' && fileExists(path: named) } then {
 				return named;
-			});
-		});
+			}
+		}
 		local String is fallback: if({ dir == '.' }, { 'specbuild.json' }, { "{{dir}}/specbuild.json" });
-		if({ fileExists(path: fallback) }, {
+		if { fileExists(path: fallback) } then {
 			return fallback;
-		});
+		}
 		local String is found: '';
 		local Int is count: 0;
 		Dir:dirList(path: dir):each(action: local Function(String is entry){
-			if({ entry:endsWith(suffix: '.json') && !entry:startsWith(prefix: '.') }, {
+			if { entry:endsWith(suffix: '.json') && !entry:startsWith(prefix: '.') } then {
 				found: if({ dir == '.' }, { entry }, { "{{dir}}/{{entry}}" });
 				count: count + 1;
-			});
+			}
 		});
-		if({ count == 1 }, {
+		if { count == 1 } then {
 			return found;
-		});
+		}
 		return fallback;
 	}
 
@@ -331,52 +331,52 @@ Class is SpecBuild{
 		local String is pos0: pos:get(index: 0, default: '');
 		local String is pos1: pos:get(index: 1, default: '');
 
-		if({ pos0 != '' }, {
-			if({ pos0:endsWith(suffix: '.json') }, {
-				if({ configPath == '' }, {
+		if { pos0 != '' } then {
+			if { pos0:endsWith(suffix: '.json') } then {
+				if { configPath == '' } then {
 					configPath: pos0;
-				});
-				if({ pos1 != '' }, {
+				}
+				if { pos1 != '' } then {
 					command: pos1;
-				});
-			}, {
-				if({ pos0 == 'build' || pos0 == 'run' || pos0 == 'bundle' || pos0 == 'install' || pos0 == 'test' || pos0 == 'clean' || pos0 == 'lint' || pos0 == 'help' }, {
+				}
+			} else {
+				if { pos0 == 'build' || pos0 == 'run' || pos0 == 'bundle' || pos0 == 'install' || pos0 == 'test' || pos0 == 'clean' || pos0 == 'lint' || pos0 == 'help' } then {
 					command: pos0;
-					if({ pos1 != '' && pos1:endsWith(suffix: '.json') && configPath == '' }, {
+					if { pos1 != '' && pos1:endsWith(suffix: '.json') && configPath == '' } then {
 						configPath: pos1;
-					});
-				}, {
-					if({ configPath == '' }, {
+					}
+				} else {
+					if { configPath == '' } then {
 						configPath: pos0;
-					});
-					if({ pos1 != '' }, {
+					}
+					if { pos1 != '' } then {
 						command: pos1;
-					});
-				});
-			});
-		});
+					}
+				}
+			}
+		}
 
-		if({ command == 'help' }, {
+		if { command == 'help' } then {
 			:printHelp();
 			Process:exit(status: 0);
-		});
+		}
 
-		if({ configPath == '' }, {
+		if { configPath == '' } then {
 			configPath: resolveDirManifest(dir: '.');
-		}, {
-			if({ Dir:dirList(path: configPath):length() > 0 }, {
+		} else {
+			if { Dir:dirList(path: configPath):length() > 0 } then {
 				configPath: resolveDirManifest(dir: configPath);
-			});
-		});
+			}
+		}
 
-		if({ !fileExists(path: configPath) }, {
-			if({ fileExists(path: "{{configPath}}.json") }, {
+		if { !fileExists(path: configPath) } then {
+			if { fileExists(path: "{{configPath}}.json") } then {
 				configPath: "{{configPath}}.json";
-			}, {
+			} else {
 				Stderr:line("[specbuild] Error: Configuration file not found: {{configPath}}");
 				Process:exit(status: 1);
-			});
-		});
+			}
+		}
 
 		local String is rawText: fileRead(path: configPath, default: '');
 		local Result[Map of Any, JsonError] is cfgR: Json:parseMapResult(text: rawText);
@@ -388,10 +388,10 @@ Class is SpecBuild{
 				parseMsg: e:description;
 			}
 		]);
-		if({ parseMsg != '' }, {
+		if { parseMsg != '' } then {
 			Stderr:line('[specbuild] Error: Failed to parse ' . configPath . ': ' . parseMsg);
 			Process:exit(status: 1);
-		});
+		}
 		local Map of Any is cfg: Map:init();
 		match(on: cfgR, when: [
 			Result:Ok: local Function of Void(Map of Any is v){
@@ -401,10 +401,10 @@ Class is SpecBuild{
 			}
 		]);
 
-		if({ !rawText:trim():startsWith(prefix: '{') }, {
+		if { !rawText:trim():startsWith(prefix: '{') } then {
 			Stderr:line('[specbuild] Error: Configuration root in ' . configPath . ' must be a JSON object');
 			Process:exit(status: 1);
-		});
+		}
 
 		local String is name: Json:getString(obj: cfg, key: 'name', default: 'app');
 		local String is version: Json:getString(obj: cfg, key: 'version', default: '0.1.0');
@@ -412,25 +412,25 @@ Class is SpecBuild{
 		local String is rawIcon: Json:getString(obj: cfg, key: 'icon', default: '');
 		local String is category: Json:getString(obj: cfg, key: 'category', default: '');
 		local Array is fileExtsCfg: Json:getArray(obj: cfg, key: 'fileExtensions');
-		if({ fileExtsCfg:length() == 0 }, {
+		if { fileExtsCfg:length() == 0 } then {
 			fileExtsCfg: Json:getArray(obj: cfg, key: 'file_extensions');
-		});
-		if({ fileExtsCfg:length() == 0 }, {
+		}
+		if { fileExtsCfg:length() == 0 } then {
 			fileExtsCfg: Json:getArray(obj: cfg, key: 'extensions');
-		});
+		}
 		local Array is defaultExtsCfg: Json:getArray(obj: cfg, key: 'defaultExtensions');
-		if({ defaultExtsCfg:length() == 0 }, {
+		if { defaultExtsCfg:length() == 0 } then {
 			defaultExtsCfg: Json:getArray(obj: cfg, key: 'default_extensions');
-		});
+		}
 		local String is source: Json:getString(obj: cfg, key: 'source', default: '');
-		if({ source == '' }, {
+		if { source == '' } then {
 			source: Json:getString(obj: cfg, key: 'entry', default: '');
-		});
+		}
 		local String is rawOutput: Json:getString(obj: cfg, key: 'output', default: '');
 		local Array is sourceDirs: Json:getArray(obj: cfg, key: 'sourceDirs');
-		if({ sourceDirs:length() == 0 }, {
+		if { sourceDirs:length() == 0 } then {
 			sourceDirs: Json:getArray(obj: cfg, key: 'source_dirs');
-		});
+		}
 		local Array is flags: Json:getArray(obj: cfg, key: 'flags');
 		local Array is bundledCfg: Json:getArray(obj: cfg, key: 'bundled');
 		local Boolean is physicalPixelDimensions: Json:getBool(obj: cfg, key: 'physicalPixelDimensions', default: false);
@@ -442,185 +442,185 @@ Class is SpecBuild{
 
 		local String is rawCompiler: Json:getString(obj: cfg, key: 'compiler', default: '');
 		local String is customCompiler: '';
-		if({ rawCompiler != '' }, {
+		if { rawCompiler != '' } then {
 			customCompiler: :resolvePath(baseDir: configDir, relPath: rawCompiler);
-		});
+		}
 		local String is rawLinter: Json:getString(obj: cfg, key: 'linter', default: '');
 		local String is customLinter: '';
-		if({ rawLinter != '' }, {
+		if { rawLinter != '' } then {
 			customLinter: :resolvePath(baseDir: configDir, relPath: rawLinter);
-		});
+		}
 
-		if({ command == 'clean' }, {
-			if({ output == '' }, {
+		if { command == 'clean' } then {
+			if { output == '' } then {
 				output: :resolvePath(baseDir: configDir, relPath: 'bin/' . name);
-			});
+			}
 			local Boolean is cleanedAny: false;
-			if({ fileExists(path: output) }, {
+			if { fileExists(path: output) } then {
 				File:fileRemove(path: output);
 				Output:line('[specbuild] Removed: ' . output);
 				cleanedAny: true;
-			});
-			if({ fileExists(path: output . '.exe') }, {
+			}
+			if { fileExists(path: output . '.exe') } then {
 				File:fileRemove(path: output . '.exe');
 				Output:line('[specbuild] Removed: ' . output . '.exe');
 				cleanedAny: true;
-			});
-			if({ Process:osName() == 'macos' && fileExists(path: output . '.app/Contents/Info.plist') }, {
+			}
+			if { Process:osName() == 'macos' && fileExists(path: output . '.app/Contents/Info.plist') } then {
 				Process:execute(command: 'rm', args: Array(['-rf', output . '.app']));
 				Output:line('[specbuild] Removed: ' . output . '.app');
 				cleanedAny: true;
-			});
-			if({ !cleanedAny }, {
+			}
+			if { !cleanedAny } then {
 				Output:line('[specbuild] Clean: target ' . output . ' does not exist.');
-			});
+			}
 			Process:exit(status: 0);
-		});
+		}
 
-		if({ command == 'lint' }, {
+		if { command == 'lint' } then {
 			local String is linter: :resolveLinter(custom: customLinter);
 			local Array of String is lintArgs: Array();
 			local Int is dirCount: sourceDirs:length();
-			if({ dirCount == 0 }, {
+			if { dirCount == 0 } then {
 				lintArgs:add(item: '-t');
-				if({ configDir != '' }, {
+				if { configDir != '' } then {
 					lintArgs:add(item: configDir);
-				}, {
+				} else {
 					lintArgs:add(item: '.');
-				});
-			}, {
-				times(count: dirCount, worker: local Function(Int is di){
+				}
+			} else {
+				times dirCount { (Int is di)
 					local String is sd: Json:getStringAt(arr: sourceDirs, index: di, default: '');
-					if({ sd != '' }, {
+					if { sd != '' } then {
 						lintArgs:add(item: '-t');
 						lintArgs:add(item: :resolvePath(baseDir: configDir, relPath: sd));
-					});
-				});
-			});
+					}
+				}
+			}
 			Output:line('[specbuild] Linting ' . name . ' via ' . linter);
 			local Int is lintCode: Process:execute(command: linter, args: lintArgs);
 			Process:exit(status: lintCode);
-		});
+		}
 
-		if({ command == 'test' }, {
+		if { command == 'test' } then {
 			local String is runnerName: Json:getString(obj: testsCfg, key: 'runner', default: 'specunit');
 			local String is resolvedRunner: runnerName;
-			if({ runnerName != '' && runnerName != 'specunit' }, {
+			if { runnerName != '' && runnerName != 'specunit' } then {
 				resolvedRunner: :resolvePath(baseDir: configDir, relPath: runnerName);
-			});
+			}
 			local String is runner: :resolveRunner(custom: resolvedRunner);
 			local String is testCompiler: :resolveCompiler(custom: customCompiler);
 			local Array is testDirs: Json:getArray(obj: testsCfg, key: 'dirs');
 			local Array of String is testArgs: Array(['-s', testCompiler]);
 			local Int is sdCount: sourceDirs:length();
-			times(count: sdCount, worker: local Function(Int is si){
+			times sdCount { (Int is si)
 				local String is sd: Json:getStringAt(arr: sourceDirs, index: si, default: '');
-				if({ sd != '' }, {
+				if { sd != '' } then {
 					testArgs:add(item: '-S');
 					testArgs:add(item: :resolvePath(baseDir: configDir, relPath: sd));
-				});
-			});
+				}
+			}
 			local Int is tdCount: testDirs:length();
-			if({ tdCount == 0 }, {
+			if { tdCount == 0 } then {
 				testArgs:add(item: '-t');
 				testArgs:add(item: :resolvePath(baseDir: configDir, relPath: 'tests'));
-			}, {
-				times(count: tdCount, worker: local Function(Int is ti){
+			} else {
+				times tdCount { (Int is ti)
 					local String is td: Json:getStringAt(arr: testDirs, index: ti, default: '');
-					if({ td != '' }, {
+					if { td != '' } then {
 						testArgs:add(item: '-t');
 						testArgs:add(item: :resolvePath(baseDir: configDir, relPath: td));
-					});
-				});
-			});
+					}
+				}
+			}
 			Output:line('[specbuild] Running tests for ' . name . ' via ' . runner);
 			local Int is testCode: Process:execute(command: runner, args: testArgs);
 			Process:exit(status: testCode);
-		});
+		}
 
 		# Default command: build
-		if({ resolvedSource == '' }, {
+		if { resolvedSource == '' } then {
 			Stderr:line('[specbuild] Error: Missing required property \"source\" in ' . configPath);
 			Process:exit(status: 1);
-		});
+		}
 
-		if({ !fileExists(path: resolvedSource) }, {
+		if { !fileExists(path: resolvedSource) } then {
 			Stderr:line('[specbuild] Error: Source file not found: ' . resolvedSource);
 			Process:exit(status: 1);
-		});
+		}
 
-		if({ output == '' }, {
+		if { output == '' } then {
 			output: :resolvePath(baseDir: configDir, relPath: 'bin/' . name);
-		});
-		if({ Process:osName() == 'windows' && !output:toLower():endsWith(suffix: '.exe') }, {
+		}
+		if { Process:osName() == 'windows' && !output:toLower():endsWith(suffix: '.exe') } then {
 			output: output . '.exe';
-		});
+		}
 
 		local String is outParent: :dirOf(path: output);
-		if({ outParent != '' && !fileExists(path: outParent) }, {
+		if { outParent != '' && !fileExists(path: outParent) } then {
 			Process:execute(command: 'mkdir', args: Array(['-p', outParent]));
-		});
+		}
 
 		local String is compiler: :resolveCompiler(custom: customCompiler);
 		local Array of String is specArgs: Array(['-i', resolvedSource, '-o', output]);
-		if({ (args:has(key: 'release') || args:has(key: 'prod')) && !args:has(key: 'debug') }, {
+		if { (args:has(key: 'release') || args:has(key: 'prod')) && !args:has(key: 'debug') } then {
 			specArgs:add(item: '--release');
-		});
-		if({ args:has(key: 'debug') }, {
+		}
+		if { args:has(key: 'debug') } then {
 			specArgs:add(item: '--debug');
-		});
+		}
 
 		local Int is sLen: sourceDirs:length();
-		times(count: sLen, worker: local Function(Int is si){
+		times sLen { (Int is si)
 			local String is sd: Json:getStringAt(arr: sourceDirs, index: si, default: '');
-			if({ sd != '' }, {
+			if { sd != '' } then {
 				specArgs:add(item: '-s');
 				specArgs:add(item: :resolvePath(baseDir: configDir, relPath: sd));
-			});
-		});
+			}
+		}
 
 		local Int is fLen: flags:length();
-		times(count: fLen, worker: local Function(Int is fi){
+		times fLen { (Int is fi)
 			local String is flg: Json:getStringAt(arr: flags, index: fi, default: '');
-			if({ flg != '' }, {
+			if { flg != '' } then {
 				specArgs:add(item: flg);
-			});
-		});
+			}
+		}
 
 		local String is resolvedIcon: if({ rawIcon != '' }, { :resolvePath(baseDir: configDir, relPath: rawIcon) }, { '' });
 		local String is winResObj: :buildWindowsIconResource(iconPath: resolvedIcon);
-		if({ winResObj != '' }, {
+		if { winResObj != '' } then {
 			specArgs:add(item: '--link-arg');
 			specArgs:add(item: winResObj);
-		});
+		}
 
 		local Cleo is prepUi: Cleo:toolUi(title: ' specbuild ', directOutput: true);
 		local CleoSection is prepSec: prepUi:addToolSection(title: ' Building · ' . name . ' v' . version . ' ');
 		prepSec:addLine(text: 'Source: ' . resolvedSource, color: CleoColor:ansi(code: 250), rightText: 'Output: ' . output);
-		if({ verbose }, {
+		if { verbose } then {
 			local String is cmdLine: compiler;
 			local Int is aiLen: specArgs:length();
-			times(count: aiLen, worker: local Function(Int is ai){
+			times aiLen { (Int is ai)
 				cmdLine: cmdLine . ' ' . specArgs:get(index: ai, default: '');
-			});
+			}
 			prepSec:addLine(text: 'Command: ' . cmdLine, color: CleoColor:ansi(code: 245));
-		});
+		}
 		prepUi:startDirect();
 		prepUi:finish();
 
 		local Int is exitCode: Process:execute(command: compiler, args: specArgs);
-		if({ winResObj != '' }, {
+		if { winResObj != '' } then {
 			fileRemove(path: winResObj, onError: local Function(SpecError of FileError is _e){});
-		});
+		}
 
 		local Cleo is ui: Cleo:toolUi(title: ' specbuild ');
 		local CleoSection is bSec: ui:addToolSection(title: ' Build · ' . name . ' v' . version . ' ');
 		bSec:addLine(text: 'Source: ' . resolvedSource, color: CleoColor:ansi(code: 250), rightText: 'Output: ' . output);
-		if({ exitCode != 0 }, {
+		if { exitCode != 0 } then {
 			bSec:addLine(text: 'Build failed (exit ' . (exitCode as String) . ')', color: CleoColor:ansi(code: 203), rightText: '✖ FAILED');
 			ui:render();
 			Process:exit(status: exitCode);
-		});
+		}
 		local String is bundleBlob: :buildBundleBlob(
 			configDir: configDir,
 			bundledCfg: bundledCfg,
@@ -631,17 +631,17 @@ Class is SpecBuild{
 			bSec: bSec
 		);
 		local String is bundleFmt: cli:getString(name: 'bundle', default: ''):toLower();
-		if({ cli:getBool(name: 'zip') }, {
+		if { cli:getBool(name: 'zip') } then {
 			bundleFmt: 'zip';
-		}, {
-			if({ bundleFmt == '' && (command == 'bundle' || cli:getBool(name: 'dmg') || cli:getBool(name: 'bundle')) }, {
+		} else {
+			if { bundleFmt == '' && (command == 'bundle' || cli:getBool(name: 'dmg') || cli:getBool(name: 'bundle')) } then {
 				bundleFmt: 'dmg';
-			});
-		});
+			}
+		}
 		local Boolean is wantBundle: bundleFmt != '';
 
 		local String is builtAppBundle: '';
-		if({ Process:osName() == 'macos' && (resolvedIcon != '' || category != '' || fileExtsCfg:length() > 0 || wantBundle) }, {
+		if { Process:osName() == 'macos' && (resolvedIcon != '' || category != '' || fileExtsCfg:length() > 0 || wantBundle) } then {
 			local String is appBundlePath: output . '.app';
 			local Boolean is bundledApp: :packageMacosAppBundle(
 				bundlePath: appBundlePath,
@@ -653,29 +653,29 @@ Class is SpecBuild{
 				iconPath: resolvedIcon,
 				fileExtsCfg: fileExtsCfg
 			);
-			if({ bundledApp }, {
+			if { bundledApp } then {
 				builtAppBundle: appBundlePath;
 				bSec:addLine(text: 'App bundle -> ' . appBundlePath, color: CleoColor:ansi(code: 250), rightText: 'APP');
-			});
-		});
+			}
+		}
 		local String is cleanMacExe: if({ builtAppBundle != '' }, { builtAppBundle . '/Contents/MacOS/' . name }, { output });
 		:appendBundleBlob(output: output, blob: bundleBlob, bSec: bSec);
-		if({ wantBundle && Process:osName() == 'macos' && builtAppBundle != '' }, {
-			if({ bundleFmt == 'zip' }, {
+		if { wantBundle && Process:osName() == 'macos' && builtAppBundle != '' } then {
+			if { bundleFmt == 'zip' } then {
 				local String is zipPath: output . '.zip';
 				local Int is zRc: Process:execute(command: '/bin/sh', args: Array([
 					'-c',
 					'rm -f "$2" && ditto -c -k --sequesterRsrc --keepParent "$1" "$2"',
 					'_', builtAppBundle, zipPath
 				]));
-				if({ zRc == 0 }, {
+				if { zRc == 0 } then {
 					bSec:addLine(text: 'ZIP bundle -> ' . zipPath, color: CleoColor:ansi(code: 250), rightText: 'ZIP');
-				}, {
+				} else {
 					bSec:addLine(text: 'ZIP bundle failed -> ' . zipPath, color: CleoColor:ansi(code: 203), rightText: '✖ FAILED');
 					ui:render();
 					Process:exit(status: 1);
-				});
-			}, {
+				}
+			} else {
 				local String is dmgPath: output . '.dmg';
 				local String is stageDir: Uri:systemTempDir() . '/specbuild_dmg_' . (Process:getPid() as String);
 				local String is icnsPath: builtAppBundle . '/Contents/Resources/' . name . '.icns';
@@ -697,31 +697,31 @@ Class is SpecBuild{
 				local Int is dRc: Process:execute(command: '/bin/sh', args: Array([
 					'-c', dmgCmd, '_', builtAppBundle, dmgPath, stageDir, name, icnsPath
 				]));
-				if({ dRc == 0 && fileExists(path: icnsPath) }, {
+				if { dRc == 0 && fileExists(path: icnsPath) } then {
 					Process:execute(command: '/usr/bin/osascript', args: Array([
 						'-l', 'JavaScript', '-e',
 						'function run(argv){ObjC.import("AppKit");var img=$.NSImage.alloc.initWithContentsOfFile(argv[0]);if(img){$.NSWorkspace.sharedWorkspace.setIconForFileOptions(img,argv[1],0);}}',
 						icnsPath, dmgPath
 					]));
-				});
-				if({ dRc == 0 }, {
+				}
+				if { dRc == 0 } then {
 					bSec:addLine(text: 'DMG bundle -> ' . dmgPath, color: CleoColor:ansi(code: 250), rightText: 'DMG');
-				}, {
+				} else {
 					bSec:addLine(text: 'DMG bundle failed -> ' . dmgPath, color: CleoColor:ansi(code: 203), rightText: '✖ FAILED');
 					ui:render();
 					Process:exit(status: 1);
-				});
-			});
-		});
+				}
+			}
+		}
 		bSec:addLine(text: 'Build succeeded -> ' . output, color: CleoColor:ansi(code: 252), rightText: '✔ BUILT');
 		ui:render();
 
-		if({ command == 'run' }, {
+		if { command == 'run' } then {
 			local Int is runCode: Process:execute(command: output, args: Array());
 			Process:exit(status: runCode);
-		});
+		}
 
-		if({ command == 'install' }, {
+		if { command == 'install' } then {
 			local String is iconPath: if({ rawIcon != '' }, { :resolvePath(baseDir: configDir, relPath: rawIcon) }, { '' });
 			:installApp(
 				name: name,
@@ -735,42 +735,42 @@ Class is SpecBuild{
 				fileExtsCfg: fileExtsCfg,
 				defaultExtsCfg: defaultExtsCfg
 			);
-		});
+		}
 	}
 
 	local Function of String is normalizeExt(String is ext){
 		local String is e: ext:trim():toLower();
-		if({ e == '' }, { return ''; });
-		if({ !e:startsWith(prefix: '.') }, { return '.' . e; });
+		if { e == '' } then { return ''; }
+		if { !e:startsWith(prefix: '.') } then { return '.' . e; }
 		return e;
 	}
 
 	local Function of String is mimeTypeForExt(String is ext){
 		local String is e: :normalizeExt(ext: ext);
-		if({ e == '.spec' }, { return 'text/x-spec'; });
-		if({ e == '.txt' }, { return 'text/plain'; });
-		if({ e == '.md' || e == '.markdown' }, { return 'text/markdown'; });
-		if({ e == '.json' }, { return 'application/json'; });
-		if({ e == '.c' }, { return 'text/x-csrc'; });
-		if({ e == '.h' }, { return 'text/x-chdr'; });
-		if({ e == '.cpp' || e == '.cc' || e == '.cxx' }, { return 'text/x-c++src'; });
-		if({ e == '.hpp' || e == '.hh' || e == '.hxx' }, { return 'text/x-c++hdr'; });
-		if({ e == '.py' }, { return 'text/x-python'; });
-		if({ e == '.java' }, { return 'text/x-java'; });
-		if({ e == '.rs' }, { return 'text/rust'; });
-		if({ e == '.rb' }, { return 'application/x-ruby'; });
-		if({ e == '.js' || e == '.mjs' || e == '.cjs' || e == '.jsx' }, { return 'text/javascript'; });
-		if({ e == '.kt' || e == '.kts' }, { return 'text/x-kotlin'; });
-		if({ e == '.css' }, { return 'text/css'; });
-		if({ e == '.cs' }, { return 'text/x-csharp'; });
-		if({ e == '.php' || e == '.phtml' }, { return 'application/x-php'; });
-		if({ e == '.sql' }, { return 'application/sql'; });
-		if({ e == '.html' || e == '.htm' || e == '.xhtml' }, { return 'text/html'; });
-		if({ e == '.xml' }, { return 'application/xml'; });
-		if({ e == '.svg' }, { return 'image/svg+xml'; });
-		if({ e:length() > 1 }, {
+		if { e == '.spec' } then { return 'text/x-spec'; }
+		if { e == '.txt' } then { return 'text/plain'; }
+		if { e == '.md' || e == '.markdown' } then { return 'text/markdown'; }
+		if { e == '.json' } then { return 'application/json'; }
+		if { e == '.c' } then { return 'text/x-csrc'; }
+		if { e == '.h' } then { return 'text/x-chdr'; }
+		if { e == '.cpp' || e == '.cc' || e == '.cxx' } then { return 'text/x-c++src'; }
+		if { e == '.hpp' || e == '.hh' || e == '.hxx' } then { return 'text/x-c++hdr'; }
+		if { e == '.py' } then { return 'text/x-python'; }
+		if { e == '.java' } then { return 'text/x-java'; }
+		if { e == '.rs' } then { return 'text/rust'; }
+		if { e == '.rb' } then { return 'application/x-ruby'; }
+		if { e == '.js' || e == '.mjs' || e == '.cjs' || e == '.jsx' } then { return 'text/javascript'; }
+		if { e == '.kt' || e == '.kts' } then { return 'text/x-kotlin'; }
+		if { e == '.css' } then { return 'text/css'; }
+		if { e == '.cs' } then { return 'text/x-csharp'; }
+		if { e == '.php' || e == '.phtml' } then { return 'application/x-php'; }
+		if { e == '.sql' } then { return 'application/sql'; }
+		if { e == '.html' || e == '.htm' || e == '.xhtml' } then { return 'text/html'; }
+		if { e == '.xml' } then { return 'application/xml'; }
+		if { e == '.svg' } then { return 'image/svg+xml'; }
+		if { e:length() > 1 } then {
 			return 'text/x-' . e:substring(start: 1, end: e:length());
-		});
+		}
 		return 'text/plain';
 	}
 
@@ -781,35 +781,35 @@ Class is SpecBuild{
 
 	local Function of String is normalizeCategory(String is cat){
 		local String is c: cat:trim();
-		if({ c == '' }, { return 'Utility'; });
+		if { c == '' } then { return 'Utility'; }
 		local String is low: c:toLower();
-		if({ low == 'utility' || low == 'utilities' || low == 'accessories' }, { return 'Utility'; });
-		if({ low == 'development' || low == 'dev' || low == 'ide' }, { return 'Development'; });
-		if({ low == 'graphics' }, { return 'Graphics'; });
-		if({ low == 'office' }, { return 'Office'; });
-		if({ low == 'network' || low == 'internet' }, { return 'Network'; });
-		if({ low == 'system' }, { return 'System'; });
-		if({ low == 'settings' }, { return 'Settings'; });
-		if({ low == 'game' || low == 'games' }, { return 'Game'; });
+		if { low == 'utility' || low == 'utilities' || low == 'accessories' } then { return 'Utility'; }
+		if { low == 'development' || low == 'dev' || low == 'ide' } then { return 'Development'; }
+		if { low == 'graphics' } then { return 'Graphics'; }
+		if { low == 'office' } then { return 'Office'; }
+		if { low == 'network' || low == 'internet' } then { return 'Network'; }
+		if { low == 'system' } then { return 'System'; }
+		if { low == 'settings' } then { return 'Settings'; }
+		if { low == 'game' || low == 'games' } then { return 'Game'; }
 		return c;
 	}
 
 	local Function is appendUniqueStr(Array of String is list, String is val){
-		if({ val == '' }, { return; });
+		if { val == '' } then { return; }
 		local Int is i: 0;
-		while({ i < list:length() }, {
-			if({ list:get(index: i, default: '') == val }, { return; });
+		while { i < list:length() } {
+			if { list:get(index: i, default: '') == val } then { return; }
 			i: i + 1;
-		});
+		}
 		list:add(item: val);
 	}
 
 	local Function of Boolean is arrayContainsStr(Array of String is list, String is val){
 		local Int is i: 0;
-		while({ i < list:length() }, {
-			if({ list:get(index: i, default: '') == val }, { return true; });
+		while { i < list:length() } {
+			if { list:get(index: i, default: '') == val } then { return true; }
 			i: i + 1;
-		});
+		}
 		return false;
 	}
 
@@ -826,32 +826,32 @@ Class is SpecBuild{
 	}
 
 	local Function of String is buildWindowsIconResource(String is iconPath){
-		if({ Process:osName() != 'windows' || iconPath == '' || !fileExists(path: iconPath) }, {
+		if { Process:osName() != 'windows' || iconPath == '' || !fileExists(path: iconPath) } then {
 			return '';
-		});
+		}
 		local String is low: iconPath:toLower();
 		local String is tmpDir: Uri:systemTempDir();
 		local String is pidStr: Process:getPid() as String;
 		local String is icoPath: '';
 		local Boolean is tempIco: false;
 
-		if({ low:endsWith(suffix: '.ico') }, {
+		if { low:endsWith(suffix: '.ico') } then {
 			icoPath: iconPath;
-		}, {
-			if({ !low:endsWith(suffix: '.svg') }, {
+		} else {
+			if { !low:endsWith(suffix: '.svg') } then {
 				return '';
-			});
+			}
 			local String is svgText: fileRead(path: iconPath, default: '');
-			if({ svgText == '' }, { return ''; });
+			if { svgText == '' } then { return ''; }
 
 			local Array of Int is sizes: Array([16, 32, 48, 256]);
 			local Array of String is dibBlobs: Array();
 			local Array of Int is validSizes: Array();
 			local Int is si: 0;
-			while({ si < sizes:length() }, {
+			while { si < sizes:length() } {
 				local Int is sz: sizes:get(index: si);
 				local SvgBitmap is bmp: SvgRenderer:shared:rasterize(svgSrc: svgText, widthPx: sz, heightPx: sz);
-				if({ bmp:argbAddr != 0 && bmp:width == sz && bmp:height == sz }, {
+				if { bmp:argbAddr != 0 && bmp:width == sz && bmp:height == sz } then {
 					local Int is maskRow: ((sz + 31) / 32) * 4;
 					local Int is imgBytes: sz * sz * 4 + maskRow * sz;
 					local List of Byte is dib: List(byteMode: true);
@@ -868,27 +868,27 @@ Class is SpecBuild{
 					:pushIcoU32(buf: dib, val: 0);
 
 					local Int is y: sz - 1;
-					while({ y >= 0 }, {
+					while { y >= 0 } {
 						local Int is rowOff: y * sz * 4;
 						local Int is x: 0;
-						while({ x < sz * 4 }, {
+						while { x < sz * 4 } {
 							dib:push(item: (Mem:loadByte(ptr: bmp:argbAddr, byteOffset: rowOff + x) & 255) as Byte);
 							x: x + 1;
-						});
+						}
 						y: y - 1;
-					});
+					}
 					local Int is mBytes: maskRow * sz;
 					local Int is mi: 0;
-					while({ mi < mBytes }, {
+					while { mi < mBytes } {
 						dib:push(item: 0 as Byte);
 						mi: mi + 1;
-					});
+					}
 					dibBlobs:add(item: dib:toString());
 					validSizes:add(item: sz);
-				});
+				}
 				si: si + 1;
-			});
-			if({ dibBlobs:length() == 0 }, { return ''; });
+			}
+			if { dibBlobs:length() == 0 } then { return ''; }
 
 			local List of Byte is ico: List(byteMode: true);
 			local Int is cnt: dibBlobs:length();
@@ -897,7 +897,7 @@ Class is SpecBuild{
 			:pushIcoU16(buf: ico, val: cnt);
 			local Int is dataOff: 6 + cnt * 16;
 			local Int is di: 0;
-			while({ di < cnt }, {
+			while { di < cnt } {
 				local Int is s: validSizes:get(index: di);
 				local Int is dLen: dibBlobs:get(index: di):byteLength();
 				local Int is dimVal: if({ s >= 256 }, { 0 }, { s });
@@ -911,31 +911,31 @@ Class is SpecBuild{
 				:pushIcoU32(buf: ico, val: dataOff);
 				dataOff: dataOff + dLen;
 				di: di + 1;
-			});
+			}
 			di: 0;
-			while({ di < cnt }, {
+			while { di < cnt } {
 				ico:appendString(value: dibBlobs:get(index: di));
 				di: di + 1;
-			});
+			}
 			icoPath: tmpDir . '/spec_icon_' . pidStr . '.ico';
-			if({ !fileWrite(path: icoPath, content: ico:toString()) }, { return ''; });
+			if { !fileWrite(path: icoPath, content: ico:toString()) } then { return ''; }
 			tempIco: true;
-		});
+		}
 
 		local String is rcPath: tmpDir . '/spec_icon_' . pidStr . '.rc';
 		local String is resPath: tmpDir . '/spec_icon_' . pidStr . '.res.o';
 		local String is icoEsc: icoPath:replaceAll(search: '\\', replacement: '/');
-		if({ !fileWrite(path: rcPath, content: '1 ICON "' . icoEsc . '"' . "\n") }, {
-			if({ tempIco }, { fileRemove(path: icoPath, onError: local Function(SpecError of FileError is _e){}); });
+		if { !fileWrite(path: rcPath, content: '1 ICON "' . icoEsc . '"' . "\n") } then {
+			if { tempIco } then { fileRemove(path: icoPath, onError: local Function(SpecError of FileError is _e){}); }
 			return '';
-		});
+		}
 		local Int is wrCode: Process:execute(command: 'windres', args: Array(['-i', rcPath, '-O', 'coff', '-o', resPath]));
 		fileRemove(path: rcPath, onError: local Function(SpecError of FileError is _e){});
-		if({ tempIco }, { fileRemove(path: icoPath, onError: local Function(SpecError of FileError is _e){}); });
-		if({ wrCode != 0 }, {
+		if { tempIco } then { fileRemove(path: icoPath, onError: local Function(SpecError of FileError is _e){}); }
+		if { wrCode != 0 } then {
 			fileRemove(path: resPath, onError: local Function(SpecError of FileError is _e){});
 			return '';
-		});
+		}
 		return resPath;
 	}
 
@@ -944,7 +944,7 @@ Class is SpecBuild{
 	}
 
 	local Function of Boolean is writeTgaFromBitmap(SvgBitmap is bmp, String is tgaPath){
-		if({ bmp:argbAddr == 0 || bmp:width <= 0 || bmp:height <= 0 }, { return false; });
+		if { bmp:argbAddr == 0 || bmp:width <= 0 || bmp:height <= 0 } then { return false; }
 		local Int is w: bmp:width;
 		local Int is h: bmp:height;
 		local List of Byte is tga: List(byteMode: true);
@@ -952,20 +952,20 @@ Class is SpecBuild{
 		tga:push(item: 0 as Byte);
 		tga:push(item: 2 as Byte);
 		local Int is zi: 0;
-		while({ zi < 9 }, {
+		while { zi < 9 } {
 			tga:push(item: 0 as Byte);
 			zi: zi + 1;
-		});
+		}
 		:pushIcoU16(buf: tga, val: w);
 		:pushIcoU16(buf: tga, val: h);
 		tga:push(item: 32 as Byte);
 		tga:push(item: 40 as Byte);
 		local Int is totalBytes: w * h * 4;
 		local Int is bi: 0;
-		while({ bi < totalBytes }, {
+		while { bi < totalBytes } {
 			tga:push(item: (Mem:loadByte(ptr: bmp:argbAddr, byteOffset: bi) & 255) as Byte);
 			bi: bi + 1;
-		});
+		}
 		return fileWrite(path: tgaPath, content: tga:toString());
 	}
 
@@ -977,14 +977,14 @@ Class is SpecBuild{
 	}
 
 	local Function of Boolean is buildMacosIcns(String is iconPath, String is destIcns){
-		if({ iconPath == '' || !fileExists(path: iconPath) }, { return false; });
+		if { iconPath == '' || !fileExists(path: iconPath) } then { return false; }
 		local String is low: iconPath:toLower();
-		if({ low:endsWith(suffix: '.icns') }, {
+		if { low:endsWith(suffix: '.icns') } then {
 			return Process:execute(command: 'cp', args: Array(['-f', iconPath, destIcns])) == 0;
-		});
-		if({ !low:endsWith(suffix: '.svg') && !low:endsWith(suffix: '.png') }, {
+		}
+		if { !low:endsWith(suffix: '.svg') && !low:endsWith(suffix: '.png') } then {
 			return false;
-		});
+		}
 
 		local String is tmpDir: Uri:systemTempDir();
 		local String is pidStr: Process:getPid() as String;
@@ -994,70 +994,70 @@ Class is SpecBuild{
 		local Array of String is chunkData: Array();
 
 		local String is svgText: '';
-		if({ low:endsWith(suffix: '.svg') }, {
+		if { low:endsWith(suffix: '.svg') } then {
 			svgText: fileRead(path: iconPath, default: '');
-			if({ svgText == '' }, { return false; });
-		});
+			if { svgText == '' } then { return false; }
+		}
 
 		local Int is si: 0;
-		while({ si < sizes:length() }, {
+		while { si < sizes:length() } {
 			local Int is sz: sizes:get(index: si, default: 0);
 			local String is tag: tags:get(index: si, default: '');
 			local String is szStr: sz as String;
 			local String is pngPath: tmpDir . '/spec_icon_' . pidStr . '_' . szStr . '.png';
 			local Boolean is madePng: false;
-			if({ svgText != '' }, {
+			if { svgText != '' } then {
 				local SvgBitmap is bmp: SvgRenderer:shared:rasterize(svgSrc: svgText, widthPx: sz, heightPx: sz);
 				local String is tgaPath: tmpDir . '/spec_icon_' . pidStr . '_' . szStr . '.tga';
-				if({ :writeTgaFromBitmap(bmp: bmp, tgaPath: tgaPath) }, {
+				if { :writeTgaFromBitmap(bmp: bmp, tgaPath: tgaPath) } then {
 					local Int is sc: Process:execute(command: '/bin/sh', args: Array(['-c', 'sips -s format png "$1" --out "$2" >/dev/null 2>&1', '_', tgaPath, pngPath]));
 					fileRemove(path: tgaPath, onError: local Function(SpecError of FileError is _e){});
 					madePng: (sc == 0 && fileExists(path: pngPath));
-				});
+				}
 				bmp:destroy();
-			}, {
+			} else {
 				local Int is sc: Process:execute(command: '/bin/sh', args: Array(['-c', 'sips -z "$1" "$1" "$2" --out "$3" >/dev/null 2>&1', '_', szStr, iconPath, pngPath]));
 				madePng: (sc == 0 && fileExists(path: pngPath));
-			});
-			if({ madePng }, {
+			}
+			if { madePng } then {
 				local String is pngBytes: fileRead(path: pngPath, default: '');
 				fileRemove(path: pngPath, onError: local Function(SpecError of FileError is _e){});
-				if({ pngBytes:byteLength() > 0 }, {
+				if { pngBytes:byteLength() > 0 } then {
 					chunkTags:add(item: tag);
 					chunkData:add(item: pngBytes);
-					if({ sz == 256 }, {
+					if { sz == 256 } then {
 						chunkTags:add(item: 'ic13');
 						chunkData:add(item: pngBytes);
-					});
-					if({ sz == 512 }, {
+					}
+					if { sz == 512 } then {
 						chunkTags:add(item: 'ic14');
 						chunkData:add(item: pngBytes);
-					});
-				});
-			});
+					}
+				}
+			}
 			si: si + 1;
-		});
+		}
 
-		if({ chunkTags:length() == 0 }, { return false; });
+		if { chunkTags:length() == 0 } then { return false; }
 		local Int is totalLen: 8;
 		local Int is ci: 0;
-		while({ ci < chunkData:length() }, {
+		while { ci < chunkData:length() } {
 			totalLen: totalLen + 8 + chunkData:get(index: ci, default: ''):byteLength();
 			ci: ci + 1;
-		});
+		}
 
 		local List of Byte is icns: List(byteMode: true);
 		icns:appendString(value: 'icns');
 		:pushBeU32(buf: icns, val: totalLen);
 		ci: 0;
-		while({ ci < chunkTags:length() }, {
+		while { ci < chunkTags:length() } {
 			local String is cTag: chunkTags:get(index: ci, default: '');
 			local String is cDat: chunkData:get(index: ci, default: '');
 			icns:appendString(value: cTag);
 			:pushBeU32(buf: icns, val: 8 + cDat:byteLength());
 			icns:appendString(value: cDat);
 			ci: ci + 1;
-		});
+		}
 		return fileWrite(path: destIcns, content: icns:toString());
 	}
 
@@ -1075,28 +1075,28 @@ Class is SpecBuild{
 		local String is macosDir: contentsDir . '/MacOS';
 		local String is resDir: contentsDir . '/Resources';
 		Process:execute(command: 'rm', args: Array(['-rf', bundlePath]));
-		if({ Process:execute(command: 'mkdir', args: Array(['-p', macosDir, resDir])) != 0 }, {
+		if { Process:execute(command: 'mkdir', args: Array(['-p', macosDir, resDir])) != 0 } then {
 			return false;
-		});
+		}
 
 		local String is destBin: macosDir . '/' . name;
-		if({ Process:execute(command: 'cp', args: Array(['-f', cleanExe, destBin])) != 0 }, {
+		if { Process:execute(command: 'cp', args: Array(['-f', cleanExe, destBin])) != 0 } then {
 			return false;
-		});
+		}
 		Process:execute(command: 'chmod', args: Array(['755', destBin]));
 
-		if({ bundleBlob != '' }, {
-			if({ !fileWrite(path: resDir . '/spec.bundle', content: bundleBlob) }, {
+		if { bundleBlob != '' } then {
+			if { !fileWrite(path: resDir . '/spec.bundle', content: bundleBlob) } then {
 				return false;
-			});
-		});
+			}
+		}
 		fileWrite(path: contentsDir . '/PkgInfo', content: 'APPL????');
 
 		local Boolean is hasIcon: false;
-		if({ iconPath != '' && fileExists(path: iconPath) }, {
+		if { iconPath != '' && fileExists(path: iconPath) } then {
 			local String is destIcns: resDir . '/' . name . '.icns';
 			hasIcon: :buildMacosIcns(iconPath: iconPath, destIcns: destIcns);
-		});
+		}
 
 		local String is safeName: :escapeXml(s: name);
 		local String is safeVer: :escapeXml(s: if({ version != '' }, { version }, { '0.1.0' }));
@@ -1129,29 +1129,29 @@ Class is SpecBuild{
 			. "  <true/>\n"
 			. "  <key>NSSupportsAutomaticGraphicsSwitching</key>\n"
 			. "  <true/>\n";
-		if({ hasIcon }, {
+		if { hasIcon } then {
 			plist: plist
 				. "  <key>CFBundleIconFile</key>\n"
 				. "  <string>" . safeName . ".icns</string>\n";
-		});
+		}
 
 		local Array of String is bareExts: Array();
 		local Int is ei: 0;
-		while({ ei < fileExtsCfg:length() }, {
+		while { ei < fileExtsCfg:length() } {
 			local String is rawExt: Json:getStringAt(arr: fileExtsCfg, index: ei, default: '');
 			local String is ext: '';
-			if({ rawExt != '' }, {
+			if { rawExt != '' } then {
 				ext: :normalizeExt(ext: rawExt);
-			}, {
+			} else {
 				local Map is obj: Json:getObjectAt(arr: fileExtsCfg, index: ei);
 				ext: :normalizeExt(ext: Json:getString(obj: obj, key: 'ext', default: ''));
-			});
-			if({ ext:startsWith(prefix: '.') && ext:length() > 1 }, {
+			}
+			if { ext:startsWith(prefix: '.') && ext:length() > 1 } then {
 				:appendUniqueStr(list: bareExts, val: ext:substring(start: 1, end: ext:length()));
-			});
+			}
 			ei: ei + 1;
-		});
-		if({ bareExts:length() > 0 }, {
+		}
+		if { bareExts:length() > 0 } then {
 			local String is roleName: if({ description != '' }, { :escapeXml(s: description) }, { safeName . ' Document' });
 			plist: plist
 				. "  <key>CFBundleDocumentTypes</key>\n"
@@ -1164,21 +1164,21 @@ Class is SpecBuild{
 				. "      <key>CFBundleTypeExtensions</key>\n"
 				. "      <array>\n";
 			local Int is bi: 0;
-			while({ bi < bareExts:length() }, {
+			while { bi < bareExts:length() } {
 				plist: plist . "        <string>" . :escapeXml(s: bareExts:get(index: bi, default: '')) . "</string>\n";
 				bi: bi + 1;
-			});
+			}
 			plist: plist
 				. "      </array>\n"
 				. "    </dict>\n"
 				. "  </array>\n";
-		});
+		}
 
 		plist: plist . "</dict>\n</plist>\n";
 		local String is plistPath: contentsDir . '/Info.plist';
-		if({ !fileWrite(path: plistPath, content: plist) }, {
+		if { !fileWrite(path: plistPath, content: plist) } then {
 			return false;
-		});
+		}
 		Process:execute(command: '/bin/sh', args: Array(['-c', 'codesign --force --deep -s - "$1" >/dev/null 2>&1; touch "$1"; /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$1" >/dev/null 2>&1 || true', '_', bundlePath]));
 		return true;
 	}
@@ -1196,7 +1196,7 @@ Class is SpecBuild{
 		Array is defaultExtsCfg
 	){
 		local String is os: Process:osName();
-		if({ os == 'macos' }, {
+		if { os == 'macos' } then {
 			:installMacos(
 				name: name,
 				version: version,
@@ -1207,8 +1207,8 @@ Class is SpecBuild{
 				fileExtsCfg: fileExtsCfg
 			);
 			return;
-		});
-		if({ os == 'windows' }, {
+		}
+		if { os == 'windows' } then {
 			:installWindows(
 				name: name,
 				description: description,
@@ -1217,7 +1217,7 @@ Class is SpecBuild{
 				defaultExtsCfg: defaultExtsCfg
 			);
 			return;
-		});
+		}
 		:installLinux(
 			name: name,
 			description: description,
@@ -1239,14 +1239,14 @@ Class is SpecBuild{
 		Array is fileExtsCfg
 	){
 		local String is home: Uri:homeDir();
-		if({ home == '' }, {
+		if { home == '' } then {
 			Stderr:line('[specbuild] Error: Could not determine user home directory for macOS install.');
 			Process:exit(status: 1);
-		});
+		}
 		local String is appsDir: home . '/Applications';
 		Process:execute(command: 'mkdir', args: Array(['-p', appsDir]));
 		local String is bundlePath: appsDir . '/' . name . '.app';
-		if({ !:packageMacosAppBundle(
+		if { !:packageMacosAppBundle(
 			bundlePath: bundlePath,
 			name: name,
 			version: version,
@@ -1255,10 +1255,10 @@ Class is SpecBuild{
 			bundleBlob: bundleBlob,
 			iconPath: iconPath,
 			fileExtsCfg: fileExtsCfg
-		) }, {
+		) } then {
 			Stderr:line('[specbuild] Error: Failed to package macOS app bundle at ' . bundlePath);
 			Process:exit(status: 1);
-		});
+		}
 		local Cleo is instUi: Cleo:toolUi(title: ' specbuild ');
 		local CleoSection is iSec: instUi:addToolSection(title: ' Install · ' . name . ' (macOS) ');
 		iSec:addLine(text: 'App bundle -> ' . bundlePath, color: CleoColor:ansi(code: 250), rightText: '✔ APP');
@@ -1273,14 +1273,14 @@ Class is SpecBuild{
 		Array is defaultExtsCfg
 	){
 		local String is localApp: Process:getEnv(key: 'LOCALAPPDATA', default: '');
-		if({ localApp == '' }, {
+		if { localApp == '' } then {
 			local String is home: Uri:homeDir();
-			if({ home == '' }, {
+			if { home == '' } then {
 				Stderr:line('[specbuild] Error: Could not determine LOCALAPPDATA or home directory for Windows install.');
 				Process:exit(status: 1);
-			});
+			}
 			localApp: home . '/AppData/Local';
-		});
+		}
 		local String is localAppUnix: localApp:replaceAll(search: '\\', replacement: '/');
 		local String is installDir: localAppUnix . '/Programs/' . name;
 		Process:execute(command: 'mkdir', args: Array(['-p', installDir]));
@@ -1288,10 +1288,10 @@ Class is SpecBuild{
 		local String is exeName: if({ name:toLower():endsWith(suffix: '.exe') }, { name }, { name . '.exe' });
 		local String is destBin: installDir . '/' . exeName;
 		local Int is cpBin: Process:execute(command: 'cp', args: Array(['-f', output, destBin]));
-		if({ cpBin != 0 }, {
+		if { cpBin != 0 } then {
 			Stderr:line('[specbuild] Error: Failed to copy executable to ' . destBin);
 			Process:exit(status: 1);
-		});
+		}
 
 		local String is destBinWin: destBin:replaceAll(search: '/', replacement: '\\');
 		local String is installDirWin: installDir:replaceAll(search: '/', replacement: '\\');
@@ -1299,14 +1299,14 @@ Class is SpecBuild{
 
 		## Create Start Menu shortcut
 		local String is appData: Process:getEnv(key: 'APPDATA', default: '');
-		if({ appData != '' }, {
+		if { appData != '' } then {
 			local String is startMenuDir: appData:replaceAll(search: '\\', replacement: '/') . '/Microsoft/Windows/Start Menu/Programs';
 			Process:execute(command: 'mkdir', args: Array(['-p', startMenuDir]));
 			local String is lnkPath: (startMenuDir . '/' . name . '.lnk'):replaceAll(search: '/', replacement: '\\');
 			local String is psCmd: "$ws = New-Object -ComObject WScript.Shell; $s = $ws.CreateShortcut('" . lnkPath . "'); $s.TargetPath = '" . destBinWin . "'; $s.WorkingDirectory = '" . installDirWin . "'; $s.Description = '" . descStr:replaceAll(search: "'", replacement: "''") . "'; $s.IconLocation = '" . destBinWin . ",0'; $s.Save()";
 			Process:execute(command: 'powershell', args: Array(['-NoProfile', '-NonInteractive', '-Command', psCmd]));
 			Process:execute(command: 'ie4uinit.exe', args: Array(['-show']));
-		});
+		}
 
 		## Register ProgID and per-user file associations in HKCU\Software\Classes
 		local String is progId: 'SpecBuild.' . name;
@@ -1318,42 +1318,42 @@ Class is SpecBuild{
 
 		local Array of String is defaultExts: Array();
 		local Int is di: 0;
-		while({ di < defaultExtsCfg:length() }, {
+		while { di < defaultExtsCfg:length() } {
 			local String is de: :normalizeExt(ext: Json:getStringAt(arr: defaultExtsCfg, index: di, default: ''));
 			:appendUniqueStr(list: defaultExts, val: de);
 			di: di + 1;
-		});
+		}
 
 		local Int is extCount: 0;
 		local Int is ei: 0;
-		while({ ei < fileExtsCfg:length() }, {
+		while { ei < fileExtsCfg:length() } {
 			local String is rawExt: Json:getStringAt(arr: fileExtsCfg, index: ei, default: '');
 			local String is ext: '';
 			local Boolean is isDefault: false;
-			if({ rawExt != '' }, {
+			if { rawExt != '' } then {
 				ext: :normalizeExt(ext: rawExt);
-			}, {
+			} else {
 				local Map is obj: Json:getObjectAt(arr: fileExtsCfg, index: ei);
 				ext: :normalizeExt(ext: Json:getString(obj: obj, key: 'ext', default: ''));
 				isDefault: Json:getBool(obj: obj, key: 'default', default: false);
-			});
-			if({ ext != '' }, {
+			}
+			if { ext != '' } then {
 				extCount: extCount + 1;
 				Process:execute(command: 'reg', args: Array(['add', 'HKCU\\Software\\Classes\\' . ext . '\\OpenWithProgids', '/v', progId, '/t', 'REG_NONE', '/f']));
-				if({ isDefault || :arrayContainsStr(list: defaultExts, val: ext) }, {
+				if { isDefault || :arrayContainsStr(list: defaultExts, val: ext) } then {
 					Process:execute(command: 'reg', args: Array(['add', 'HKCU\\Software\\Classes\\' . ext, '/ve', '/d', progId, '/f']));
-				});
-			});
+				}
+			}
 			ei: ei + 1;
-		});
+		}
 
 		Output:line('[specbuild] Installed binary:  ' . destBinWin);
-		if({ appData != '' }, {
+		if { appData != '' } then {
 			Output:line('[specbuild] Start Menu link:   ' . (appData:replaceAll(search: '/', replacement: '\\')) . '\\Microsoft\\Windows\\Start Menu\\Programs\\' . name . '.lnk');
-		});
-		if({ extCount > 0 }, {
+		}
+		if { extCount > 0 } then {
 			Output:line('[specbuild] File associations: ' . (extCount as String) . ' extension(s) registered under HKCU\\Software\\Classes');
-		});
+		}
 	}
 
 	local Function is installLinux(
@@ -1366,10 +1366,10 @@ Class is SpecBuild{
 		Array is defaultExtsCfg
 	){
 		local String is home: Uri:homeDir();
-		if({ home == '' }, {
+		if { home == '' } then {
 			Stderr:line('[specbuild] Error: Could not determine user home directory for install.');
 			Process:exit(status: 1);
-		});
+		}
 
 		local String is binDir: home . '/.local/bin';
 		local String is appDir: home . '/.local/share/applications';
@@ -1382,15 +1382,15 @@ Class is SpecBuild{
 		## 1. Install executable into ~/.local/bin/<name>
 		local String is destBin: binDir . '/' . name;
 		local Int is cpBin: Process:execute(command: 'cp', args: Array(['-f', output, destBin]));
-		if({ cpBin != 0 }, {
+		if { cpBin != 0 } then {
 			Stderr:line('[specbuild] Error: Failed to copy executable to ' . destBin);
 			Process:exit(status: 1);
-		});
+		}
 		Process:execute(command: 'chmod', args: Array(['755', destBin]));
 
 		## 2. Install icon into ~/.local/share/icons/hicolor/...
 		local String is iconEntry: '';
-		if({ iconPath != '' && fileExists(path: iconPath) }, {
+		if { iconPath != '' && fileExists(path: iconPath) } then {
 			local String is lowIcon: iconPath:toLower();
 			local Boolean is isSvg: lowIcon:endsWith(suffix: '.svg');
 			local String is iconSubDir: if({ isSvg }, { iconRootDir . '/scalable/apps' }, { iconRootDir . '/256x256/apps' });
@@ -1399,16 +1399,16 @@ Class is SpecBuild{
 			local String is destIcon: iconSubDir . '/' . name . iconExt;
 			Process:execute(command: 'cp', args: Array(['-f', iconPath, destIcon]));
 			iconEntry: destIcon;
-		});
+		}
 
 		## 3. Collect file extensions, MIME types, and defaults
 		local Array of String is defaultExts: Array();
 		local Int is di: 0;
-		while({ di < defaultExtsCfg:length() }, {
+		while { di < defaultExtsCfg:length() } {
 			local String is de: :normalizeExt(ext: Json:getStringAt(arr: defaultExtsCfg, index: di, default: ''));
 			:appendUniqueStr(list: defaultExts, val: de);
 			di: di + 1;
-		});
+		}
 
 		local Array of String is mimeTypes: Array();
 		local Array of String is defaultMimes: Array();
@@ -1416,38 +1416,38 @@ Class is SpecBuild{
 		local Array of String is customExts: Array();
 
 		local Int is ei: 0;
-		while({ ei < fileExtsCfg:length() }, {
+		while { ei < fileExtsCfg:length() } {
 			local String is rawExt: Json:getStringAt(arr: fileExtsCfg, index: ei, default: '');
 			local String is ext: '';
 			local String is explicitMime: '';
 			local Boolean is isDefault: false;
-			if({ rawExt != '' }, {
+			if { rawExt != '' } then {
 				ext: :normalizeExt(ext: rawExt);
-			}, {
+			} else {
 				local Map is obj: Json:getObjectAt(arr: fileExtsCfg, index: ei);
 				ext: :normalizeExt(ext: Json:getString(obj: obj, key: 'ext', default: ''));
 				explicitMime: Json:getString(obj: obj, key: 'mime', default: '');
 				isDefault: Json:getBool(obj: obj, key: 'default', default: false);
-			});
-			if({ ext != '' }, {
+			}
+			if { ext != '' } then {
 				local String is mime: if({ explicitMime != '' }, { explicitMime }, { :mimeTypeForExt(ext: ext) });
 				:appendUniqueStr(list: mimeTypes, val: mime);
-				if({ isDefault || :arrayContainsStr(list: defaultExts, val: ext) }, {
+				if { isDefault || :arrayContainsStr(list: defaultExts, val: ext) } then {
 					:appendUniqueStr(list: defaultMimes, val: mime);
-				});
-				if({ explicitMime != '' || :needsCustomMimeDef(ext: ext) }, {
+				}
+				if { explicitMime != '' || :needsCustomMimeDef(ext: ext) } then {
 					customMimes:add(item: mime);
 					customExts:add(item: ext);
-				});
-			});
+				}
+			}
 			ei: ei + 1;
-		});
+		}
 
 		## 4. Write custom MIME XML if any custom extensions exist
-		if({ customMimes:length() > 0 }, {
+		if { customMimes:length() > 0 } then {
 			local String is xml: "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<mime-info xmlns=\"http://www.freedesktop.org/standards/shared-mime-info\">\n";
 			local Int is ci: 0;
-			while({ ci < customMimes:length() }, {
+			while { ci < customMimes:length() } {
 				local String is cm: customMimes:get(index: ci, default: '');
 				local String is ce: customExts:get(index: ci, default: '');
 				xml: xml . "  <mime-type type=\"" . cm . "\">\n"
@@ -1455,37 +1455,37 @@ Class is SpecBuild{
 					. "    <glob pattern=\"*" . ce . "\"/>\n"
 					. "  </mime-type>\n";
 				ci: ci + 1;
-			});
+			}
 			xml: xml . "</mime-info>\n";
 			local String is mimeXmlPath: mimePkgDir . '/' . name . '.xml';
 			File:fileWrite(path: mimeXmlPath, content: xml, onSuccess: {}, onError: {});
 			Process:execute(command: 'update-mime-database', args: Array([mimeRootDir]));
-		});
+		}
 
 		## 5. Write ~/.local/share/applications/<name>.desktop
 		local String is normCat: :normalizeCategory(cat: category);
 		local String is mimeLine: '';
 		local Int is mi: 0;
-		while({ mi < mimeTypes:length() }, {
+		while { mi < mimeTypes:length() } {
 			mimeLine: mimeLine . mimeTypes:get(index: mi, default: '') . ';';
 			mi: mi + 1;
-		});
+		}
 
 		local String is desktop: "[Desktop Entry]\n"
 			. "Type=Application\n"
 			. "Name=" . name . "\n";
-		if({ description != '' }, {
+		if { description != '' } then {
 			desktop: desktop . "Comment=" . description . "\n";
-		});
+		}
 		desktop: desktop . "Exec=" . destBin . " %F\n";
-		if({ iconEntry != '' }, {
+		if { iconEntry != '' } then {
 			desktop: desktop . "Icon=" . iconEntry . "\n";
-		});
+		}
 		desktop: desktop . "Terminal=false\n"
 			. "Categories=" . normCat . ";\n";
-		if({ mimeLine != '' }, {
+		if { mimeLine != '' } then {
 			desktop: desktop . "MimeType=" . mimeLine . "\n";
-		});
+		}
 
 		local String is desktopFile: name . '.desktop';
 		local String is desktopPath: appDir . '/' . desktopFile;
@@ -1493,37 +1493,37 @@ Class is SpecBuild{
 
 		## 6. Register default MIME associations and refresh Linux desktop menu caches
 		local Int is dmi: 0;
-		while({ dmi < defaultMimes:length() }, {
+		while { dmi < defaultMimes:length() } {
 			local String is dm: defaultMimes:get(index: dmi, default: '');
 			Process:execute(command: 'xdg-mime', args: Array(['default', desktopFile, dm]));
 			dmi: dmi + 1;
-		});
+		}
 		Process:execute(command: 'update-desktop-database', args: Array([appDir]));
-		if({ iconEntry != '' }, {
+		if { iconEntry != '' } then {
 			Process:execute(command: 'gtk-update-icon-cache', args: Array(['-f', '-t', iconRootDir]));
 			local String is kdeIconCache: home . '/.cache/icon-cache.kcache';
-			if({ fileExists(path: kdeIconCache) }, {
+			if { fileExists(path: kdeIconCache) } then {
 				File:fileRemove(path: kdeIconCache);
-			});
-		});
-		if({ fileExists(path: '/usr/bin/kbuildsycoca6') }, {
+			}
+		}
+		if { fileExists(path: '/usr/bin/kbuildsycoca6') } then {
 			Process:execute(command: 'kbuildsycoca6', args: Array(['--noincremental']));
-		}, {
-			if({ fileExists(path: '/usr/bin/kbuildsycoca5') }, {
+		} else {
+			if { fileExists(path: '/usr/bin/kbuildsycoca5') } then {
 				Process:execute(command: 'kbuildsycoca5', args: Array(['--noincremental']));
-			});
-		});
+			}
+		}
 
 		local Cleo is instUi: Cleo:toolUi(title: ' specbuild ');
 		local CleoSection is iSec: instUi:addToolSection(title: ' Install · ' . name . ' (Linux) ');
 		iSec:addLine(text: 'Binary -> ' . destBin, color: CleoColor:ansi(code: 250), rightText: '✔ BIN');
-		if({ iconEntry != '' }, {
+		if { iconEntry != '' } then {
 			iSec:addLine(text: 'Icon -> ' . iconEntry, color: CleoColor:ansi(code: 250), rightText: '✔ ICON');
-		});
+		}
 		iSec:addLine(text: 'Desktop -> ' . desktopPath, color: CleoColor:ansi(code: 250), rightText: '✔ DESKTOP');
-		if({ defaultMimes:length() > 0 }, {
+		if { defaultMimes:length() > 0 } then {
 			iSec:addLine(text: 'Default MIME count: ' . (defaultMimes:length() as String), color: CleoColor:ansi(code: 250), rightText: '✔ XDG');
-		});
+		}
 		instUi:render();
 	}
 }

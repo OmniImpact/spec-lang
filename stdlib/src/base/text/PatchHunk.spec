@@ -27,9 +27,9 @@ Class is PatchHunk{
 	## Formats the hunk in standard unified diff format.
 	replace Function of String is toString(){
 		local Array of String is parts: Array(["@@ -{{oldStart}},{{oldCount}} +{{newStart}},{{newCount}} @@"]);
-		times(count: lines:length(), worker: local Function(Int is i){
+		times lines:length() { (Int is i)
 			parts:add(item: lines:get(index: i));
-		});
+		}
 		return parts:join(separator: "\n");
 	}
 }

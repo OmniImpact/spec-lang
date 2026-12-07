@@ -149,9 +149,9 @@ Class of Widget is Panel{
 		local Int is padL: innerPadLeft();
 		local Int is padR: innerPadRight();
 		local Int is avail: maxW - padL - padR;
-		if({ avail < 0 }, { avail: 0; });
+		if { avail < 0 } then { avail: 0; }
 		local Int is w: child:measureWidth(maxW: avail) + padL + padR;
-		if({ w > maxW }, { return maxW; });
+		if { w > maxW } then { return maxW; }
 		return w;
 	}
 
@@ -163,27 +163,27 @@ Class of Widget is Panel{
 		local Int is padB: innerPadBottom();
 		local Int is availW: maxW - padL - padR;
 		local Int is availH: maxH - padT - padB;
-		if({ availW < 0 }, { availW: 0; });
-		if({ availH < 0 }, { availH: 0; });
+		if { availW < 0 } then { availW: 0; }
+		if { availH < 0 } then { availH: 0; }
 		local Int is h: child:measureHeight(maxW: availW, maxH: availH) + padT + padB;
-		if({ h > maxH }, { return maxH; });
+		if { h > maxH } then { return maxH; }
 		return h;
 	}
 
 	local Function of Boolean is showVScroll(Int is innerW, Int is innerH){
-		if({ !scrollable || verticalScrollbar == ScrollbarMode:NEVER || innerW <= 1 || innerH <= 0 }, {
+		if { !scrollable || verticalScrollbar == ScrollbarMode:NEVER || innerW <= 1 || innerH <= 0 } then {
 			return false;
-		});
-		if({ verticalScrollbar == ScrollbarMode:ALWAYS }, { return true; });
+		}
+		if { verticalScrollbar == ScrollbarMode:ALWAYS } then { return true; }
 		return child:scrollContentH() > innerH;
 	}
 
 	local Function of Boolean is showHScroll(Int is innerW, Int is innerH, Boolean is hasV){
 		local Int is availW: innerW - if({ hasV }, { 1 }, { 0 });
-		if({ !scrollable || horizontalScrollbar == ScrollbarMode:NEVER || innerH <= 1 || availW <= 0 }, {
+		if { !scrollable || horizontalScrollbar == ScrollbarMode:NEVER || innerH <= 1 || availW <= 0 } then {
 			return false;
-		});
-		if({ horizontalScrollbar == ScrollbarMode:ALWAYS }, { return true; });
+		}
+		if { horizontalScrollbar == ScrollbarMode:ALWAYS } then { return true; }
 		return child:scrollContentW() > availW;
 	}
 
@@ -201,24 +201,24 @@ Class of Widget is Panel{
 		TheoColor is trackColor,
 		TheoColor is thumbColor
 	){
-		if({ trackLen <= 0 }, { return; });
+		if { trackLen <= 0 } then { return; }
 		local Int is thumbLen: trackLen;
 		local Int is thumbStart: 0;
-		if({ contentLen > viewportLen && viewportLen > 0 }, {
+		if { contentLen > viewportLen && viewportLen > 0 } then {
 			thumbLen: (viewportLen * trackLen) / contentLen;
-			if({ thumbLen < 1 }, { thumbLen: 1; });
-			if({ thumbLen > trackLen }, { thumbLen: trackLen; });
+			if { thumbLen < 1 } then { thumbLen: 1; }
+			if { thumbLen > trackLen } then { thumbLen: trackLen; }
 			local Int is maxOffset: contentLen - viewportLen;
 			local Int is maxStart: trackLen - thumbLen;
-			if({ maxOffset > 0 && maxStart > 0 }, {
+			if { maxOffset > 0 && maxStart > 0 } then {
 				local Int is clampedOff: offset;
-				if({ clampedOff < 0 }, { clampedOff: 0; });
-				if({ clampedOff > maxOffset }, { clampedOff: maxOffset; });
+				if { clampedOff < 0 } then { clampedOff: 0; }
+				if { clampedOff > maxOffset } then { clampedOff: maxOffset; }
 				thumbStart: (clampedOff * maxStart) / maxOffset;
-			});
-		});
+			}
+		}
 		local Int is i: 0;
-		while({ i < trackLen }, {
+		while { i < trackLen } {
 			local Boolean is isThumb: i >= thumbStart && i < thumbStart + thumbLen;
 			local String is ch: if({ isThumb }, { thumbChar }, { trackChar });
 			local TheoColor is fg: if({ isThumb }, { thumbColor }, { trackColor });
@@ -226,45 +226,45 @@ Class of Widget is Panel{
 			local Int is cy: if({ vertical }, { startY + i }, { startY });
 			buf:setCell(x: cx, y: cy, ch: ch, fg: fg, bg: background);
 			i: i + 1;
-		});
+		}
 	}
 
 	local Function is paintTitleHorizontal(TheoBuffer is buf, Int is y, String is title, TitleAlign is align, TheoColor is fg, TheoColor is bg){
-		if({ title == '' }, { return; });
+		if { title == '' } then { return; }
 		local Int is margin: if({ border }, { 1 }, { 0 });
 		local Int is spanX: boxX + margin;
 		local Int is spanW: boxW - (margin * 2);
-		if({ spanW <= 0 }, { return; });
+		if { spanW <= 0 } then { return; }
 		local String is shown: if({ title:runeCount() > spanW }, { title:sliceRunes(start: 0, end: spanW) }, { title });
 		local Int is tLen: shown:runeCount();
 		local Int is startX: spanX + (spanW - tLen) / 2;
-		if({ align == TitleAlign:LEFT }, { startX: spanX; });
-		if({ align == TitleAlign:RIGHT }, { startX: spanX + spanW - tLen; });
-		if({ bg:isSet() }, {
+		if { align == TitleAlign:LEFT } then { startX: spanX; }
+		if { align == TitleAlign:RIGHT } then { startX: spanX + spanW - tLen; }
+		if { bg:isSet() } then {
 			buf:fillRect(x: spanX, y: y, w: spanW, h: 1, fg: fg, bg: bg);
-		});
+		}
 		buf:drawText(x: startX, y: y, text: shown, fg: fg, bg: bg, bold: true);
 	}
 
 	local Function is paintTitleVertical(TheoBuffer is buf, Int is x, String is title, TitleAlign is align, TheoColor is fg, TheoColor is bg){
-		if({ title == '' }, { return; });
+		if { title == '' } then { return; }
 		local Int is margin: if({ border }, { 1 }, { 0 });
 		local Int is spanY: boxY + margin;
 		local Int is spanH: boxH - (margin * 2);
-		if({ spanH <= 0 }, { return; });
+		if { spanH <= 0 } then { return; }
 		local String is shown: if({ title:runeCount() > spanH }, { title:sliceRunes(start: 0, end: spanH) }, { title });
 		local Int is tLen: shown:runeCount();
 		local Int is startY: spanY + (spanH - tLen) / 2;
-		if({ align == TitleAlign:LEFT }, { startY: spanY; });
-		if({ align == TitleAlign:RIGHT }, { startY: spanY + spanH - tLen; });
-		if({ bg:isSet() }, {
+		if { align == TitleAlign:LEFT } then { startY: spanY; }
+		if { align == TitleAlign:RIGHT } then { startY: spanY + spanH - tLen; }
+		if { bg:isSet() } then {
 			buf:fillRect(x: x, y: spanY, w: 1, h: spanH, fg: fg, bg: bg);
-		});
+		}
 		local Int is i: 0;
-		while({ i < tLen }, {
+		while { i < tLen } {
 			buf:setCell(x: x, y: startY + i, ch: shown:runeAt(runeIndex: i, default: ' '), fg: fg, bg: bg, bold: true);
 			i: i + 1;
-		});
+		}
 	}
 
 	## Executes layout with [x], [y], [w], [h].
@@ -279,36 +279,36 @@ Class of Widget is Panel{
 		local Int is pb: innerPadBottom();
 		local Int is innerW: w - pl - pr;
 		local Int is innerH: h - pt - pb;
-		if({ innerW < 0 }, { innerW: 0; });
-		if({ innerH < 0 }, { innerH: 0; });
+		if { innerW < 0 } then { innerW: 0; }
+		if { innerH < 0 } then { innerH: 0; }
 		local Boolean is hasV: showVScroll(innerW: innerW, innerH: innerH);
 		local Boolean is hasH: showHScroll(innerW: innerW, innerH: innerH, hasV: hasV);
 		local Int is childW: innerW - if({ hasV }, { 1 }, { 0 });
 		local Int is childH: innerH - if({ hasH }, { 1 }, { 0 });
-		if({ childW < 0 }, { childW: 0; });
-		if({ childH < 0 }, { childH: 0; });
+		if { childW < 0 } then { childW: 0; }
+		if { childH < 0 } then { childH: 0; }
 		child:layout(x: x + pl, y: y + pt, w: childW, h: childH);
 	}
 
 	## Executes paint with [buf], [renderer].
 	replace Function is paint(TheoBuffer is buf, TheoRenderer is renderer){
-		if({ boxW <= 0 || boxH <= 0 }, { return; });
-		if({ background:isSet() || foreground:isSet() }, {
+		if { boxW <= 0 || boxH <= 0 } then { return; }
+		if { background:isSet() || foreground:isSet() } then {
 			buf:fillRect(x: boxX, y: boxY, w: boxW, h: boxH, fg: foreground, bg: background);
-		});
-		if({ border }, {
+		}
+		if { border } then {
 			local Array of FocusTarget is fts: Array();
 			local Array of Widget is fws: Array();
 			child:collectFocus(targets: fts, owners: fws);
 			local Boolean is hasFocused: false;
 			fts:each(action: local Function(FocusTarget is ft){
-				if({ ft:focused }, { hasFocused: true; });
+				if { ft:focused } then { hasFocused: true; }
 			});
 			local TheoColor is effBorder: if({ borderColor:isSet() }, { borderColor }, { activeTheme:borderColor });
 			local TheoColor is effFocusBorder: if({ focusBorderColor:isSet() }, { focusBorderColor }, { activeTheme:focusBorderColor });
 			local TheoColor is useBorder: if({ hasFocused && effFocusBorder:isSet() }, { effFocusBorder }, { effBorder });
 			buf:drawBox(x: boxX, y: boxY, w: boxW, h: boxH, borderColor: useBorder, bg: background, rounded: rounded);
-		});
+		}
 		local TheoColor is effTitleFg: if({ titleFg:isSet() }, { titleFg }, { activeTheme:titleBarFg });
 		local TheoColor is effTitleBg: if({ titleBg:isSet() }, { titleBg }, { if({ background:isSet() }, { background }, { activeTheme:titleBarBg }) });
 		paintTitleHorizontal(buf: buf, y: boxY, title: topTitle, align: topTitleAlign, fg: effTitleFg, bg: effTitleBg);
@@ -321,21 +321,21 @@ Class of Widget is Panel{
 		local Int is pb: innerPadBottom();
 		local Int is innerW: boxW - pl - pr;
 		local Int is innerH: boxH - pt - pb;
-		if({ innerW > 0 && innerH > 0 }, {
+		if { innerW > 0 && innerH > 0 } then {
 			local Boolean is hasV: showVScroll(innerW: innerW, innerH: innerH);
 			local Boolean is hasH: showHScroll(innerW: innerW, innerH: innerH, hasV: hasV);
 			local Int is childW: innerW - if({ hasV }, { 1 }, { 0 });
 			local Int is childH: innerH - if({ hasH }, { 1 }, { 0 });
-			if({ childW > 0 && childH > 0 }, {
+			if { childW > 0 && childH > 0 } then {
 				buf:setClip(x: boxX + pl, y: boxY + pt, w: childW, h: childH);
 				child:paint(buf: buf, renderer: renderer);
 				buf:clearClip();
-			});
-			if({ hasV || hasH }, {
+			}
+			if { hasV || hasH } then {
 				local TheoColor is effTrack: if({ scrollTrackColor:isSet() }, { scrollTrackColor }, { activeTheme:scrollTrackColor });
 				local TheoColor is effThumb: if({ scrollThumbColor:isSet() }, { scrollThumbColor }, { activeTheme:scrollThumbColor });
 				buf:setClip(x: boxX + pl, y: boxY + pt, w: innerW, h: innerH);
-				if({ hasV }, {
+				if { hasV } then {
 					paintScrollbar(
 						buf: buf,
 						vertical: true,
@@ -350,8 +350,8 @@ Class of Widget is Panel{
 						trackColor: effTrack,
 						thumbColor: effThumb
 					);
-				});
-				if({ hasH }, {
+				}
+				if { hasH } then {
 					local String is hTrack: if({ scrollHTrackChar != '' }, { scrollHTrackChar }, { if({ scrollTrackChar == '▐' }, { '▄' }, { scrollTrackChar }) });
 					local String is hThumb: if({ scrollHThumbChar != '' }, { scrollHThumbChar }, { if({ scrollThumbChar == '▐' }, { '▄' }, { scrollThumbChar }) });
 					paintScrollbar(
@@ -368,10 +368,10 @@ Class of Widget is Panel{
 						trackColor: effTrack,
 						thumbColor: effThumb
 					);
-				});
+				}
 				buf:clearClip();
-			});
-		});
+			}
+		}
 	}
 
 	## Performs handle key ([event]), returning `true` on success.

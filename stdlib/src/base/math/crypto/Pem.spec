@@ -9,11 +9,11 @@ Class is Pem{
 	];
 
 	local Function of Int is b64Val(Int is ch){
-		if({ ch >= 65 && ch <= 90 }, { return ch - 65; });
-		if({ ch >= 97 && ch <= 122 }, { return ch - 97 + 26; });
-		if({ ch >= 48 && ch <= 57 }, { return ch - 48 + 52; });
-		if({ ch == 43 }, { return 62; });
-		if({ ch == 47 }, { return 63; });
+		if { ch >= 65 && ch <= 90 } then { return ch - 65; }
+		if { ch >= 97 && ch <= 122 } then { return ch - 97 + 26; }
+		if { ch >= 48 && ch <= 57 } then { return ch - 48 + 52; }
+		if { ch == 43 } then { return 62; }
+		if { ch == 47 } then { return 63; }
 		return -1;
 	}
 
@@ -23,7 +23,7 @@ Class is Pem{
 		local Array of String is outParts: Array();
 		local Int is n: data:length();
 		local Int is i: 0;
-		while({ i < n }, {
+		while { i < n } {
 			local Int is b0: data:get(index: i, default: 0) & 255;
 			local Boolean is has1: (i + 1) < n;
 			local Boolean is has2: (i + 2) < n;
@@ -40,7 +40,7 @@ Class is Pem{
 			local String is ch3: if({ has2 }, { alpha:substring(start: c3, end: c3 + 1) }, { '=' });
 			outParts:add(item: "{{ch0}}{{ch1}}{{ch2}}{{ch3}}");
 			i: i + 3;
-		});
+		}
 		return outParts:join(separator: '');
 	}
 
@@ -51,23 +51,23 @@ Class is Pem{
 		local Int is acc: 0;
 		local Int is bits: 0;
 		local Int is i: 0;
-		while({ i < n }, {
+		while { i < n } {
 			local Int is ch: text:byteAt(index: i, default: 0);
-			if({ ch == 61 }, {
+			if { ch == 61 } then {
 				i: n;
-			}, {
+			} else {
 				local Int is v: b64Val(ch: ch);
-				if({ v >= 0 }, {
+				if { v >= 0 } then {
 					acc: (acc << 6) | v;
 					bits: bits + 6;
-					if({ bits >= 8 }, {
+					if { bits >= 8 } then {
 						bits: bits - 8;
 						out:add(item: (acc >> bits) & 255);
-					});
-				});
+					}
+				}
 				i: i + 1;
-			});
-		});
+			}
+		}
 		return out;
 	}
 
@@ -79,16 +79,16 @@ Class is Pem{
 		local String is endMark: "-----END {{label}}-----";
 		local Int is pos: 0;
 		local Int is n: pemText:length();
-		while({ pos < n }, {
+		while { pos < n } {
 			local Int is bIdx: pemText:indexOfFrom(search: beginMark, from: pos, default: -1);
-			if({ bIdx < 0 }, { return blocks; });
+			if { bIdx < 0 } then { return blocks; }
 			local Int is bodyStart: bIdx + beginMark:length();
 			local Int is eIdx: pemText:indexOfFrom(search: endMark, from: bodyStart, default: -1);
-			if({ eIdx < 0 }, { return blocks; });
+			if { eIdx < 0 } then { return blocks; }
 			local String is b64: pemText:substring(start: bodyStart, end: eIdx);
 			blocks:add(item: base64Decode(text: b64));
 			pos: eIdx + endMark:length();
-		});
+		}
 		return blocks;
 	}
 
@@ -96,19 +96,19 @@ Class is Pem{
 	## (OID 1.3.101.112 -> ends with 0x04 0x20 <32-byte seed>). Returns empty Array on error.
 	Function of Array of Int is extractEd25519Seed(Array of Int is der){
 		local Int is n: der:length();
-		if({ n == 32 }, { return der; });
-		if({ n < 34 }, { return Array(); });
+		if { n == 32 } then { return der; }
+		if { n < 34 } then { return Array(); }
 		# Scan for inner OCTET STRING header 0x04 0x20 followed by 32 bytes at the end
 		local Int is start: n - 34;
-		if({ der:get(index: start, default: 0) == 4 && der:get(index: start + 1, default: 0) == 32 }, {
+		if { der:get(index: start, default: 0) == 4 && der:get(index: start + 1, default: 0) == 32 } then {
 			local Array of Int is seed: Array();
 			local Int is i: 0;
-			while({ i < 32 }, {
+			while { i < 32 } {
 				seed:add(item: der:get(index: start + 2 + i, default: 0) & 255);
 				i: i + 1;
-			});
+			}
 			return seed;
-		});
+		}
 		return Array();
 	}
 }

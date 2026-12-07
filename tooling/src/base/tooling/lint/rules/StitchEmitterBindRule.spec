@@ -27,10 +27,10 @@ Class of LintRule is StitchEmitterBindRule{
 		local Boolean is res: false;
 		while([Int is mi: 0], { mi < classDef:members:length() }, {
 			local Member is m: classDef:members:get(index: mi);
-			if({ m:name == 'namespace' && m:hasInit }, {
+			if { m:name == 'namespace' && m:hasInit } then {
 				match(on: m:initExpr, when: [
 					Expression:ArrayLit: local Function([Expression] is items){
-						if({ items:length() >= 2 }, {
+						if { items:length() >= 2 } then {
 							local String is s0: '';
 							local String is s1: '';
 							match(on: items:get(index: 0), when: [
@@ -39,13 +39,13 @@ Class of LintRule is StitchEmitterBindRule{
 							match(on: items:get(index: 1), when: [
 								Expression:StringLit: local Function(String is v){ s1: v; }
 							], default: {});
-							if({ s0 == 'base' && (s1 == 'stitch' || s1 == 'signal' || s1 == 'scrap' || s1 == 'suit') }, {
+							if { s0 == 'base' && (s1 == 'stitch' || s1 == 'signal' || s1 == 'scrap' || s1 == 'suit') } then {
 								res: true;
-							});
-						});
+							}
+						}
 					}
 				], default: {});
-			});
+			}
 			mi++;
 		});
 		return res;
@@ -66,17 +66,17 @@ Class of LintRule is StitchEmitterBindRule{
 	}
 
 	local Function of String is singleSetterCallName([Statement] is body){
-		if({ body:length() != 1 }, {
+		if { body:length() != 1 } then {
 			return '';
-		});
+		}
 		local String is found: '';
 		match(on: body:get(index: 0), when: [
 			Statement:Expr: local Function(Expression is e){
 				match(on: e, when: [
 					Expression:Call: local Function(CallData is cd){
-						if({ !cd:isBareCall && isWidgetPropSetter(name: cd:name) }, {
+						if { !cd:isBareCall && isWidgetPropSetter(name: cd:name) } then {
 							found: cd:name;
-						});
+						}
 					}
 				], default: {});
 			}
@@ -87,36 +87,36 @@ Class of LintRule is StitchEmitterBindRule{
 	replace Function is checkClass(ClassInfo is classDef, [LintIssue] is issues){
 		local Boolean is prev: inStitchFramework;
 		inStitchFramework: isFrameworkNamespace(classDef: classDef);
-		if({ !inStitchFramework }, {
+		if { !inStitchFramework } then {
 			traverseClass(classDef: classDef, issues: issues);
-		});
+		}
 		inStitchFramework: prev;
 	}
 
 	replace Function is checkExpression(Expression is expr, [LintIssue] is issues){
 		match(on: expr, when: [
 			Expression:Call: local Function(CallData is cd){
-				if({ isRetiredBindHelper(name: cd:name) }, {
+				if { isRetiredBindHelper(name: cd:name) } then {
 					issues:push(item: LintIssue(
 						line: expr:line,
 						isWarning: isWarning(),
 						message: "Retired helper '{{cd:name}}(...)'; pass the emitter directly as a widget prop instead."
 					));
-				});
-				if({ !cd:isBareCall && cd:name == 'collect' && cd:args:length() == 1 }, {
+				}
+				if { !cd:isBareCall && cd:name == 'collect' && cd:args:length() == 1 } then {
 					match(on: cd:args:get(index: 0):value, when: [
 						Expression:AnonFn: local Function(Type is _rt, [Parameter] is _ps, [Statement] is body){
 							local String is setter: singleSetterCallName(body: body);
-							if({ setter != '' }, {
+							if { setter != '' } then {
 								issues:push(item: LintIssue(
 									line: expr:line,
 									isWarning: isWarning(),
 									message: "Single-setter 'collect' calling '{{setter}}(...)'; pass the emitter directly as a widget prop if supported."
 								));
-							});
+							}
 						}
 					], default: {});
-				});
+				}
 			}
 		], default: {});
 		traverseExpression(expr: expr, issues: issues);

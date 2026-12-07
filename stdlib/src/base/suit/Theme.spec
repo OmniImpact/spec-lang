@@ -48,10 +48,10 @@ Class is Theme{
 		highlight:setAnchor(anchor: surface);
 		accent:setAnchor(anchor: surface);
 		local Int is ti: 0;
-		while({ ti < textStyles:all():length() }, {
+		while { ti < textStyles:all():length() } {
 			textStyles:all():get(index: ti):material:setAnchor(anchor: foreground);
 			ti: ti + 1;
-		});
+		}
 	}
 
 	## Populates all 6 materials, [effects], and [sizes] for [preset].

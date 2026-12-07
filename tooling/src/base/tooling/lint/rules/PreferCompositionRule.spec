@@ -27,10 +27,10 @@ Class of LintRule is PreferCompositionRule{
 		local Boolean is res: false;
 		while([Int is mi: 0], { mi < classDef:members:length() }, {
 			local Member is m: classDef:members:get(index: mi);
-			if({ m:name == 'namespace' && m:hasInit }, {
+			if { m:name == 'namespace' && m:hasInit } then {
 				match(on: m:initExpr, when: [
 					Expression:ArrayLit: local Function([Expression] is items){
-						if({ items:length() >= 2 }, {
+						if { items:length() >= 2 } then {
 							local String is s0: '';
 							local String is s1: '';
 							match(on: items:get(index: 0), when: [
@@ -39,13 +39,13 @@ Class of LintRule is PreferCompositionRule{
 							match(on: items:get(index: 1), when: [
 								Expression:StringLit: local Function(String is v){ s1: v; }
 							], default: {});
-							if({ s0 == 'base' && (s1 == 'suit' || s1 == 'scrap' || s1 == 'stitch' || s1 == 'wardrobe' || s1 == 'data') }, {
+							if { s0 == 'base' && (s1 == 'suit' || s1 == 'scrap' || s1 == 'stitch' || s1 == 'wardrobe' || s1 == 'data') } then {
 								res: true;
-							});
-						});
+							}
+						}
 					}
 				], default: {});
-			});
+			}
 			mi++;
 		});
 		return res;
@@ -59,12 +59,12 @@ Class of LintRule is PreferCompositionRule{
 	}
 
 	replace Function is checkClass(ClassInfo is classDef, [LintIssue] is issues){
-		if({ isLayoutFrameworkNamespace(classDef: classDef) }, {
+		if { isLayoutFrameworkNamespace(classDef: classDef) } then {
 			return;
-		});
+		}
 		while([Int is mi: 0], { mi < classDef:members:length() }, {
 			local Member is m: classDef:members:get(index: mi);
-			if({ m:kind == MemberKind:METHOD && m:name != 'addChild' }, {
+			if { m:kind == MemberKind:METHOD && m:name != 'addChild' } then {
 				localVars: Map();
 				while([Int is si: 0], { si < m:body:length() }, {
 					match(on: m:body:get(index: si), when: [
@@ -75,10 +75,10 @@ Class of LintRule is PreferCompositionRule{
 					checkStatement(stmt: m:body:get(index: si), issues: issues);
 					si++;
 				});
-			});
-			if({ m:kind == MemberKind:CLASS }, {
+			}
+			if { m:kind == MemberKind:CLASS } then {
 				checkClass(classDef: m:nestedClass, issues: issues);
-			});
+			}
 			mi++;
 		});
 	}
@@ -86,22 +86,22 @@ Class of LintRule is PreferCompositionRule{
 	replace Function is checkExpression(Expression is expr, [LintIssue] is issues){
 		match(on: expr, when: [
 			Expression:Call: local Function(CallData is cd){
-				if({ !cd:isBareCall && isImperativeChildMethod(name: cd:name) }, {
+				if { !cd:isBareCall && isImperativeChildMethod(name: cd:name) } then {
 					local String is recv: extractTargetName(target: cd:target);
-					if({ recv != '' && localVars:has(key: recv) }, {
+					if { recv != '' && localVars:has(key: recv) } then {
 						issues:push(item: LintIssue(
 							line: expr:line,
 							isWarning: isWarning(),
 							message: "Prefer declarative composition ('children: Array([...])') when constructing '{{recv}}' instead of imperative '{{cd:name}}(...)'."
 						));
-					}, {
+					} else {
 						issues:push(item: LintIssue(
 							line: expr:line,
 							isWarning: isWarning(),
 							message: "Prefer declarative composition ('children:' or 'setChildren(...)') instead of imperative '{{cd:name}}(...)'."
 						));
-					});
-				});
+					}
+				}
 			}
 		], default: {});
 		traverseExpression(expr: expr, issues: issues);

@@ -14,7 +14,7 @@ Class is FillStyleRegistry{
 	## Registers the built-in fill providers once on first use.
 	Function is ensureDefaults(){
 		local Array of FillStyleProvider is list: FillStyleRegistry:providers;
-		if({ list:length() > 0 }, { return; });
+		if { list:length() > 0 } then { return; }
 		list:add(item: FillStyleProvider(
 			key: 'solid',
 			label: 'Solid',
@@ -113,13 +113,13 @@ Class is FillStyleRegistry{
 		ensureDefaults();
 		local Array of FillStyleProvider is list: FillStyleRegistry:providers;
 		local Int is i: 0;
-		while({ i < list:length() }, {
-			if({ list:get(index: i):key == provider:key }, {
+		while { i < list:length() } {
+			if { list:get(index: i):key == provider:key } then {
 				list:set(index: i, item: provider);
 				return;
-			});
+			}
 			i: i + 1;
-		});
+		}
 		list:add(item: provider);
 	}
 
@@ -134,11 +134,11 @@ Class is FillStyleRegistry{
 		ensureDefaults();
 		local Array of FillStyleProvider is list: FillStyleRegistry:providers;
 		local Int is i: 0;
-		while({ i < list:length() }, {
+		while { i < list:length() } {
 			local FillStyleProvider is p: list:get(index: i);
-			if({ p:key == key }, { return p; });
+			if { p:key == key } then { return p; }
 			i: i + 1;
-		});
+		}
 		return list:get(index: 0);
 	}
 

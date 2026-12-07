@@ -233,9 +233,9 @@ Class of SpecUnitTest is TestTheoEditor{
 		Assert:isTrue(fmTop:inputFocus:focused);
 
 		# Type savePath into FileManagerFrame's TextInput and press Enter -> saves & pops back
-		times(count: savePath:length(), worker: local Function(Int is i){
+		times savePath:length() { (Int is i)
 			top:handleKey(event: KeyEvent(kind: KeyKind:CHAR, key: savePath:charAt(index: i, default: '')));
-		});
+		}
 		Assert:isTrue(top:handleKey(event: KeyEvent(kind: KeyKind:ENTER)));
 		Assert:isTrue(scr:stack:length() == 1);
 		Assert:areEqualString('x', fileRead(path: savePath, default: ''));

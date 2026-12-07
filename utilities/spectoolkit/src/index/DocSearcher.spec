@@ -14,11 +14,11 @@ Class is DocSearcher{
 	local DocSearchRanker is ranker: DocSearchRanker();
 
 	local Function of String is relativeToRoot(String is rootDir, String is fullPath){
-		if({ rootDir == '' }, { return fullPath; });
+		if { rootDir == '' } then { return fullPath; }
 		local String is prefix: "{{rootDir}}/";
-		if({ fullPath:sStartsWith(prefix: prefix) }, {
+		if { fullPath:sStartsWith(prefix: prefix) } then {
 			return fullPath:sliceRunes(start: prefix:runeCount(), end: fullPath:runeCount());
-		});
+		}
 		return fullPath;
 	}
 
@@ -33,17 +33,17 @@ Class is DocSearcher{
 		local Int is docScore: 0;
 		local Boolean is allMatched: true;
 		local Int is ti: 0;
-		while({ ti < tokens:length() }, {
+		while { ti < tokens:length() } {
 			local String is tok: tokens:get(index: ti);
 			local Int is ts: 0;
 			ts: ts + ranker:scoreField(haystack: fe:title, lowToken: tok, baseWeight: 125);
 			ts: ts + ranker:scoreField(haystack: displayLabel, lowToken: tok, baseWeight: 60);
 			ts: ts + ranker:scoreTermFrequency(searchTextLower: fe:searchTextLower, lowToken: tok);
-			if({ ts <= 0 }, { allMatched: false; });
+			if { ts <= 0 } then { allMatched: false; }
 			docScore: docScore + ts;
 			ti: ti + 1;
-		});
-		if({ allMatched && docScore > 0 }, {
+		}
+		if { allMatched && docScore > 0 } then {
 			local String is shortSnip: ranker:extractContextSnippet(rawText: fe:searchTextLower, tokens: tokens, wordsBefore: 3, wordsAfter: 4);
 			local String is fullSnip: ranker:extractContextSnippet(rawText: fe:searchTextLower, tokens: tokens, wordsBefore: 14, wordsAfter: 24);
 			hits:add(item: SearchHit(
@@ -55,28 +55,28 @@ Class is DocSearcher{
 				targetId: "md:{{fe:path}}"
 			));
 			scores:add(item: docScore);
-		});
+		}
 
 		# Score individual section headlines inside the Markdown file for direct anchor jumps
 		local Int is hi: 0;
-		while({ hi < fe:headings:length() }, {
+		while { hi < fe:headings:length() } {
 			local String is rawH: fe:headings:get(index: hi);
 			local Int is colonIdx: rawH:sFind(needle: ':');
-			if({ colonIdx > 0 }, {
+			if { colonIdx > 0 } then {
 				local Int is lvl: rawH:sliceRunes(start: 0, end: colonIdx) as Int;
 				local String is hText: rawH:sliceRunes(start: colonIdx + 1, end: rawH:runeCount());
 				local Int is hw: ranker:headingWeight(level: lvl);
 				local Int is hScore: 0;
 				local Boolean is hAll: true;
 				local Int is hti: 0;
-				while({ hti < tokens:length() }, {
+				while { hti < tokens:length() } {
 					local String is tok: tokens:get(index: hti);
 					local Int is hs: ranker:scoreField(haystack: hText, lowToken: tok, baseWeight: hw);
-					if({ hs <= 0 }, { hAll: false; });
+					if { hs <= 0 } then { hAll: false; }
 					hScore: hScore + hs + (ranker:scoreTermFrequency(searchTextLower: fe:searchTextLower, lowToken: tok) / 2);
 					hti: hti + 1;
-				});
-				if({ hAll && hScore > 0 }, {
+				}
+				if { hAll && hScore > 0 } then {
 					local String is slug: ranker:toAnchorSlug(headingText: hText);
 					local String is tid: if({ slug != '' }, { "md:{{fe:path}}#{{slug}}" }, { "md:{{fe:path}}" });
 					local String is hSnip: ranker:extractContextSnippet(rawText: fe:searchTextLower, tokens: tokens, wordsBefore: 3, wordsAfter: 4);
@@ -90,10 +90,10 @@ Class is DocSearcher{
 						targetId: tid
 					));
 					scores:add(item: hScore);
-				});
-			});
+				}
+			}
 			hi: hi + 1;
-		});
+		}
 	}
 
 	## Searches indexed guides, headlines, packages, classes, and symbols using weighted ranking.
@@ -107,38 +107,38 @@ Class is DocSearcher{
 		Int is maxResults: 40
 	){
 		local Array of String is tokens: ranker:tokenizeQuery(query: query);
-		if({ tokens:length() == 0 }, { return Array(); });
+		if { tokens:length() == 0 } then { return Array(); }
 
 		local Array of SearchHit is hits: Array();
 		local Array of Int is scores: Array();
 
 		local Int is gi: 0;
-		while({ gi < linkedGuides:length() }, {
+		while { gi < linkedGuides:length() } {
 			local String is gp: linkedGuides:get(index: gi);
-			if({ filesByPath:has(key: gp) }, {
+			if { filesByPath:has(key: gp) } then {
 				local DocFileEntry is gfe: filesByPath:get(key: gp, default: DocFileEntry());
 				local String is rel: relativeToRoot(rootDir: rootDir, fullPath: gp);
 				local String is lbl: if({ gfe:title != '' }, { gfe:title }, { rel });
 				scoreMarkdownHits(rootDir: rootDir, fe: gfe, displayLabel: lbl, tokens: tokens, hits: hits, scores: scores);
-			});
+			}
 			gi: gi + 1;
-		});
+		}
 
 		local Int is pi: 0;
-		while({ pi < packageOrder:length() }, {
+		while { pi < packageOrder:length() } {
 			local String is pkgName: packageOrder:get(index: pi);
 			local DocPackage is pkg: packagesByName:get(key: pkgName, default: DocPackage());
 
 			local Int is pkgScore: 0;
 			local Boolean is pkgAll: true;
 			local Int is pti: 0;
-			while({ pti < tokens:length() }, {
+			while { pti < tokens:length() } {
 				local Int is ps: ranker:scoreField(haystack: pkgName, lowToken: tokens:get(index: pti), baseWeight: 95);
-				if({ ps <= 0 }, { pkgAll: false; });
+				if { ps <= 0 } then { pkgAll: false; }
 				pkgScore: pkgScore + ps;
 				pti: pti + 1;
-			});
-			if({ pkgAll && pkgScore > 0 }, {
+			}
+			if { pkgAll && pkgScore > 0 } then {
 				local String is pkgDesc: "{{pkgName}} package ({{pkg:specFiles:length()}} classes)";
 				hits:add(item: SearchHit(
 					title: pkgName,
@@ -149,19 +149,19 @@ Class is DocSearcher{
 					targetId: "pkg:{{pkgName}}"
 				));
 				scores:add(item: pkgScore);
-			});
+			}
 
-			if({ pkg:readmePath != '' && filesByPath:has(key: pkg:readmePath) }, {
+			if { pkg:readmePath != '' && filesByPath:has(key: pkg:readmePath) } then {
 				local DocFileEntry is rfe: filesByPath:get(key: pkg:readmePath, default: DocFileEntry());
 				scoreMarkdownHits(rootDir: rootDir, fe: rfe, displayLabel: "{{pkgName}} README", tokens: tokens, hits: hits, scores: scores);
-			});
-			if({ pkg:docsPath != '' && filesByPath:has(key: pkg:docsPath) }, {
+			}
+			if { pkg:docsPath != '' && filesByPath:has(key: pkg:docsPath) } then {
 				local DocFileEntry is dfe: filesByPath:get(key: pkg:docsPath, default: DocFileEntry());
 				scoreMarkdownHits(rootDir: rootDir, fe: dfe, displayLabel: "{{pkgName}} DOCS", tokens: tokens, hits: hits, scores: scores);
-			});
+			}
 
 			local Int is si: 0;
-			while({ si < pkg:specFiles:length() }, {
+			while { si < pkg:specFiles:length() } {
 				local String is sp: pkg:specFiles:get(index: si);
 				local String is clsName: stem(path: sp);
 				local DocFileEntry is fe: filesByPath:get(key: sp, default: DocFileEntry());
@@ -169,16 +169,16 @@ Class is DocSearcher{
 				local Int is clsScore: 0;
 				local Boolean is clsAll: true;
 				local Int is cti: 0;
-				while({ cti < tokens:length() }, {
+				while { cti < tokens:length() } {
 					local String is tok: tokens:get(index: cti);
 					local Int is cs: ranker:scoreField(haystack: clsName, lowToken: tok, baseWeight: 115);
 					cs: cs + ranker:scoreField(haystack: fe:summary, lowToken: tok, baseWeight: 25);
 					cs: cs + ranker:scoreTermFrequency(searchTextLower: fe:searchTextLower, lowToken: tok);
-					if({ cs <= 0 }, { clsAll: false; });
+					if { cs <= 0 } then { clsAll: false; }
 					clsScore: clsScore + cs;
 					cti: cti + 1;
-				});
-				if({ clsAll && clsScore > 0 }, {
+				}
+				if { clsAll && clsScore > 0 } then {
 					local String is clsCtxSrc: if({ fe:summary != '' }, { fe:summary }, { fe:searchTextLower });
 					hits:add(item: SearchHit(
 						title: clsName,
@@ -189,26 +189,26 @@ Class is DocSearcher{
 						targetId: "spec:{{sp}}"
 					));
 					scores:add(item: clsScore);
-				});
+				}
 
 				local Int is symI: 0;
-				while({ symI < fe:symbols:length() }, {
+				while { symI < fe:symbols:length() } {
 					local DocSymbol is sym: fe:symbols:get(index: symI);
-					if({ sym:kind != 'class' }, {
+					if { sym:kind != 'class' } then {
 						local Int is fnWeight: if({ sym:kind == 'method' }, { 105 }, { 70 });
 						local Int is symScore: 0;
 						local Boolean is symAll: true;
 						local Int is sti: 0;
-						while({ sti < tokens:length() }, {
+						while { sti < tokens:length() } {
 							local String is tok: tokens:get(index: sti);
 							local Int is ss: ranker:scoreField(haystack: sym:name, lowToken: tok, baseWeight: fnWeight);
 							ss: ss + ranker:scoreField(haystack: clsName, lowToken: tok, baseWeight: 20);
 							ss: ss + ranker:scoreField(haystack: sym:docComment, lowToken: tok, baseWeight: 20);
-							if({ ss <= 0 }, { symAll: false; });
+							if { ss <= 0 } then { symAll: false; }
 							symScore: symScore + ss + (ranker:scoreTermFrequency(searchTextLower: fe:searchTextLower, lowToken: tok) / 2);
 							sti: sti + 1;
-						});
-						if({ symAll && symScore > 0 }, {
+						}
+						if { symAll && symScore > 0 } then {
 							local String is anchor: sym:name:toLower();
 							local String is symCtxSrc: if({ sym:docComment != '' }, { sym:docComment }, { sym:signature });
 							local String is symDocClean: ranker:unwrapParagraphs(raw: sym:docComment);
@@ -225,14 +225,14 @@ Class is DocSearcher{
 								targetId: "spec:{{sp}}#{{anchor}}"
 							));
 							scores:add(item: symScore);
-						});
-					});
+						}
+					}
 					symI: symI + 1;
-				});
+				}
 				si: si + 1;
-			});
+			}
 			pi: pi + 1;
-		});
+		}
 
 		return ranker:sortHits(hits: hits, scores: scores, maxResults: maxResults);
 	}

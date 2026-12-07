@@ -37,8 +37,8 @@ Class is CleoPiViewModel{
 		Int is gridHeight: 20
 	){
 		local Int is t: threads;
-		if({ t < 1 }, { t: 1; });
-		if({ t > 16 }, { t: 16; });
+		if { t < 1 } then { t: 1; }
+		if { t > 16 } then { t: 16; }
 		:threads: t;
 		:points: points;
 		:refreshMs: refreshMs;
@@ -53,24 +53,24 @@ Class is CleoPiViewModel{
 
 	Function of String is workerBarText(){
 		local String is boxes: '';
-		times(count: threads, worker: local Function(Int is wi){
-			if({ wi > 0 }, { boxes: "{{boxes}} "; });
-			if({ telemetry:isWorkerActive(threadIndex: wi) }, {
+		times threads { (Int is wi)
+			if { wi > 0 } then { boxes: "{{boxes}} "; }
+			if { telemetry:isWorkerActive(threadIndex: wi) } then {
 				boxes: "{{boxes}}■";
-			}, {
+			} else {
 				boxes: "{{boxes}}□";
-			});
-		});
+			}
+		}
 		return boxes;
 	}
 
 	Function of String is workerCountText(){
 		local Int is activeCount: 0;
-		times(count: threads, worker: local Function(Int is wi){
-			if({ telemetry:isWorkerActive(threadIndex: wi) }, {
+		times threads { (Int is wi)
+			if { telemetry:isWorkerActive(threadIndex: wi) } then {
 				activeCount++;
-			});
-		});
+			}
+		}
 		return "{{activeCount}}/{{threads}} active";
 	}
 
@@ -96,9 +96,9 @@ Class is CleoPiViewModel{
 	Function of String is progressText(){ "{{curSamples}}/{{points}} points" }
 
 	Function of Float is progressFraction(){
-		if({ points <= 0 }, { return 1.0; });
+		if { points <= 0 } then { return 1.0; }
 		local Float is pct: toFloat(value: curSamples) / toFloat(value: points);
-		if({ pct > 1.0 }, { return 1.0; });
+		if { pct > 1.0 } then { return 1.0; }
 		return pct;
 	}
 
@@ -128,31 +128,31 @@ Class is CleoPiViewModel{
 			local Int is lastHits: 0;
 			local Int is lastDraw: clockMs();
 
-			while({ done < count }, {
+			while { done < count } {
 				local Int is b: 0;
-				while({ b < batch && done < count }, {
+				while { b < batch && done < count } {
 					local Float is x: fastRandom();
 					local Float is y: fastRandom();
-					if({ (x * x + y * y) <= 1.0 }, {
+					if { (x * x + y * y) <= 1.0 } then {
 						hits++;
-					});
+					}
 					lastXf: x;
 					lastYf: y;
 					done++;
 					b++;
-				});
+				}
 				telemetry:recordBatch(batchSamples: batch, batchHits: hits - lastHits);
 				lastHits: hits;
 				telemetry:setWorkerPos(threadIndex: threadIndex, x: toInt(value: lastXf * 1000.0), y: toInt(value: lastYf * 1000.0));
 
-				if({ threadIndex == 0 }, {
+				if { threadIndex == 0 } then {
 					local Int is now: clockMs();
-					if({ now - lastDraw >= refreshMs }, {
+					if { now - lastDraw >= refreshMs } then {
 						syncSnapshot(samples: telemetry:samples(), hits: telemetry:hits(), timestampMs: now);
 						lastDraw: now;
-					});
-				});
-			});
+					}
+				}
+			}
 			telemetry:setWorkerActive(threadIndex: threadIndex, active: false);
 			return hits;
 		};

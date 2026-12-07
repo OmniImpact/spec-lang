@@ -47,18 +47,18 @@ Class of BaseViewModel is AboutViewModel{
 	Function is stepStats(Int is nowMs){
 		local Int is elapsed: nowMs - statsWindowWallMs;
 		# Throttle sampling to 250 ms windows so tick-driven repaints stay cheap and CPU% is stable.
-		if({ elapsed < 250 }, { return; });
+		if { elapsed < 250 } then { return; }
 		local Int is pid: Process:getPid();
 		local Int is cpuUs: Process:cpuTimeUs();
 		local Int is memKb: Process:currentMemoryKb();
 		local Int is dCpuUs: cpuUs - statsWindowCpuUs;
 		local Float is instPct: (toFloat(value: dCpuUs) / (toFloat(value: elapsed) * 10.0));
 		# Smooth instantaneous CPU% with an exponential moving average (60% prior, 40% new sample).
-		if({ emaCpuPct <= 0.0 }, {
+		if { emaCpuPct <= 0.0 } then {
 			emaCpuPct: instPct;
-		}, {
+		} else {
 			emaCpuPct: (emaCpuPct * 0.6) + (instPct * 0.4);
-		});
+		}
 		statsWindowWallMs: nowMs;
 		statsWindowCpuUs: cpuUs;
 		emitProcessStats(pid: pid, cpuMs: cpuUs / 1000, cpuPct: (emaCpuPct + 0.5) as Int, memKb: memKb);

@@ -43,18 +43,18 @@ Class is BinaryWriter{
 	}
 
 	local Function is ensureCap(Int is extra){
-		if({ bufPtr == 0 }, {
+		if { bufPtr == 0 } then {
 			cap: if({ extra < 256 }, { 256 }, { extra });
 			bufPtr: Mem:alloc(bytes: cap);
 			len: 0;
 			return;
-		});
+		}
 		local Int is needed: len + extra;
-		if({ needed <= cap }, { return; });
+		if { needed <= cap } then { return; }
 		local Int is nextCap: cap * 2;
-		while({ nextCap < needed }, {
+		while { nextCap < needed } {
 			nextCap: nextCap * 2;
-		});
+		}
 		bufPtr: Mem:realloc(ptr: bufPtr, bytes: nextCap);
 		cap: nextCap;
 	}
@@ -68,10 +68,10 @@ Class is BinaryWriter{
 
 	## Frees the underlying native buffer. Safe to call multiple times.
 	Function is dispose(){
-		if({ bufPtr != 0 }, {
+		if { bufPtr != 0 } then {
 			Mem:free(ptr: bufPtr);
 			bufPtr: 0;
-		});
+		}
 		len: 0;
 		cap: 0;
 		refMap:clear();
@@ -113,18 +113,18 @@ Class is BinaryWriter{
 	Function is writeUVarint(Int is v){
 		local Int is u: v;
 		ensureCap(extra: 10);
-		while({ true }, {
+		while { true } {
 			local Int is b: u & 127;
 			# Logical unsigned shift right by 7
 			u: (u >> 7) & 144115188075855871;
-			if({ u == 0 }, {
+			if { u == 0 } then {
 				Mem:storeByte(ptr: bufPtr, byteOffset: len, val: b);
 				len: len + 1;
 				return;
-			});
+			}
 			Mem:storeByte(ptr: bufPtr, byteOffset: len, val: b | 128);
 			len: len + 1;
-		});
+		}
 	}
 
 	## Writes a signed ZigZag + LEB128 varint.
@@ -141,9 +141,9 @@ Class is BinaryWriter{
 	## Writes raw bytes without a length prefix.
 	Function is writeRawBytes(String is raw){
 		local Int is sAddr: Mem:objToAddr(obj: raw);
-		if({ sAddr == 0 }, { return; });
+		if { sAddr == 0 } then { return; }
 		local Int is sLen: Mem:loadI64(ptr: sAddr, byteOffset: 8);
-		if({ sLen <= 0 }, { return; });
+		if { sLen <= 0 } then { return; }
 		local Int is sData: Mem:loadI64(ptr: sAddr, byteOffset: 0);
 		ensureCap(extra: sLen);
 		Mem:copy(dst: bufPtr + len, src: sData, bytes: sLen);
@@ -153,35 +153,35 @@ Class is BinaryWriter{
 	## Writes a length-prefixed UTF-8 string.
 	Function is writeString(String is s){
 		local Int is sAddr: Mem:objToAddr(obj: s);
-		if({ sAddr == 0 }, {
+		if { sAddr == 0 } then {
 			writeUVarint(v: 0);
 			return;
-		});
+		}
 		local Int is sLen: Mem:loadI64(ptr: sAddr, byteOffset: 8);
 		writeUVarint(v: sLen);
-		if({ sLen > 0 }, {
+		if { sLen > 0 } then {
 			local Int is sData: Mem:loadI64(ptr: sAddr, byteOffset: 0);
 			ensureCap(extra: sLen);
 			Mem:copy(dst: bufPtr + len, src: sData, bytes: sLen);
 			len: len + sLen;
-		});
+		}
 	}
 
 	## Writes a length-prefixed [Buf].
 	Function is writeBuf(Buf is buf){
 		local Int is bAddr: Mem:objToAddr(obj: buf);
-		if({ bAddr == 0 }, {
+		if { bAddr == 0 } then {
 			writeUVarint(v: 0);
 			return;
-		});
+		}
 		local Int is bLen: Mem:loadI64(ptr: bAddr, byteOffset: 8);
 		writeUVarint(v: bLen);
-		if({ bLen > 0 }, {
+		if { bLen > 0 } then {
 			local Int is bData: Mem:loadI64(ptr: bAddr, byteOffset: 0);
 			ensureCap(extra: bLen);
 			Mem:copy(dst: bufPtr + len, src: bData, bytes: bLen);
 			len: len + bLen;
-		});
+		}
 	}
 
 	## Writes a 4-byte magic signature and format version.
@@ -196,18 +196,18 @@ Class is BinaryWriter{
 		writeByte(v: ek);
 		writeUVarint(v: count);
 		local Int is i: 0;
-		if({ ek == 1 }, {
-			while({ i < count }, {
+		if { ek == 1 } then {
+			while { i < count } {
 				writeAny(value: arr:get(index: i, default: Mem:scalarToAny(val: 0)));
 				i: i + 1;
-			});
-		}, {
-			while({ i < count }, {
+			}
+		} else {
+			while { i < count } {
 				local Int is rawVal: Mem:objToAddr(obj: arr:get(index: i, default: Mem:scalarToAny(val: 0)));
 				writeVarint(v: rawVal);
 				i: i + 1;
-			});
-		});
+			}
+		}
 	}
 
 	local Function is writeMapBody(Map[Any, Any] is m){
@@ -219,21 +219,21 @@ Class is BinaryWriter{
 		writeByte(v: vk);
 		writeUVarint(v: count);
 		local Int is i: 0;
-		while({ i < count }, {
+		while { i < count } {
 			local Any is k: keys:get(index: i, default: Mem:scalarToAny(val: 0));
 			local Any is v: m:get(key: k, default: Mem:scalarToAny(val: 0));
-			if({ kk == 0 }, {
+			if { kk == 0 } then {
 				writeAny(value: k);
-			}, {
+			} else {
 				writeVarint(v: Mem:objToAddr(obj: k));
-			});
-			if({ vk == 1 }, {
+			}
+			if { vk == 1 } then {
 				writeAny(value: v);
-			}, {
+			} else {
 				writeVarint(v: Mem:objToAddr(obj: v));
-			});
+			}
 			i: i + 1;
-		});
+		}
 	}
 
 	local Function is writeIntrospectedObject(Any is obj, String is typeName){
@@ -242,28 +242,28 @@ Class is BinaryWriter{
 		local Int is count: fnames:length();
 		writeUVarint(v: count);
 		local Int is i: 0;
-		while({ i < count }, {
+		while { i < count } {
 			local String is fname: fnames:get(index: i, default: '');
 			local String is ftype: Introspection:fieldType(obj: obj, name: fname);
 			local Any is rawField: Introspection:getField(obj: obj, name: fname);
 			writeString(s: fname);
-			if({ ftype == 'Int' }, {
+			if { ftype == 'Int' } then {
 				writeByte(v: BinaryWriter:TAG_INT);
 				writeVarint(v: Mem:objToAddr(obj: rawField));
-			}, {
-				if({ ftype == 'Boolean' }, {
+			} else {
+				if { ftype == 'Boolean' } then {
 					writeByte(v: if({ Mem:objToAddr(obj: rawField) != 0 }, { BinaryWriter:TAG_TRUE }, { BinaryWriter:TAG_FALSE }));
-				}, {
-					if({ ftype == 'Float' }, {
+				} else {
+					if { ftype == 'Float' } then {
 						writeByte(v: BinaryWriter:TAG_FLOAT);
 						writeI64(v: Mem:objToAddr(obj: rawField));
-					}, {
+					} else {
 						writeAny(value: rawField);
-					});
-				});
-			});
+					}
+				}
+			}
 			i: i + 1;
-		});
+		}
 	}
 
 	## Writes a tagged [Array] (supporting both primitive and object element arrays).
@@ -281,27 +281,27 @@ Class is BinaryWriter{
 	## Writes any Spec object: uses [BinaryCodable] when implemented, otherwise serializes fields via [Introspection].
 	Function is writeObject(Any is obj){
 		local Int is addr: Mem:objToAddr(obj: obj);
-		if({ addr == 0 }, {
+		if { addr == 0 } then {
 			writeByte(v: BinaryWriter:TAG_NULL);
 			return;
-		});
-		if({ useRefs && refMap:has(key: addr) }, {
+		}
+		if { useRefs && refMap:has(key: addr) } then {
 			writeByte(v: BinaryWriter:TAG_OBJECT_REF);
 			writeUVarint(v: refMap:get(key: addr, default: 0));
 			return;
-		});
-		if({ useRefs }, {
+		}
+		if { useRefs } then {
 			refMap:set(key: addr, value: nextRefId);
 			nextRefId: nextRefId + 1;
-		});
+		}
 		local String is t: Introspection:typeIdentity(obj: obj);
-		if({ Introspection:extendsClass(className: t, baseName: 'BinaryCodable') || Introspection:extendsClass(className: t, baseName: 'base:data:BinaryCodable') }, {
+		if { Introspection:extendsClass(className: t, baseName: 'BinaryCodable') || Introspection:extendsClass(className: t, baseName: 'base:data:BinaryCodable') } then {
 			writeByte(v: BinaryWriter:TAG_CODABLE_OBJECT);
 			writeString(s: t);
 			local BinaryCodable is codable: obj as BinaryCodable;
 			codable:writeBinary(writer: :);
 			return;
-		});
+		}
 		writeByte(v: BinaryWriter:TAG_INTROSPECT_OBJECT);
 		writeIntrospectedObject(obj: obj, typeName: t);
 	}
@@ -310,46 +310,46 @@ Class is BinaryWriter{
 	## as well as null or small unboxed integers.
 	Function is writeAny(Any is value){
 		local Int is addr: Mem:objToAddr(obj: value);
-		if({ addr == 0 }, {
+		if { addr == 0 } then {
 			writeByte(v: BinaryWriter:TAG_NULL);
 			return;
-		});
-		if({ addr < 4096 }, {
+		}
+		if { addr < 4096 } then {
 			writeByte(v: BinaryWriter:TAG_INT);
 			writeVarint(v: addr);
 			return;
-		});
+		}
 		local String is t: Introspection:typeIdentity(obj: value);
-		if({ t == 'String' }, {
+		if { t == 'String' } then {
 			writeByte(v: BinaryWriter:TAG_STRING);
 			writeString(s: value as String);
 			return;
-		});
-		if({ t == 'Buf' }, {
+		}
+		if { t == 'Buf' } then {
 			writeByte(v: BinaryWriter:TAG_BUF);
 			writeBuf(buf: value as Buf);
 			return;
-		});
-		if({ t == 'Array' }, {
+		}
+		if { t == 'Array' } then {
 			writeByte(v: BinaryWriter:TAG_ARRAY);
 			writeArrayBody(arr: value as Array);
 			return;
-		});
-		if({ t == 'Map' }, {
+		}
+		if { t == 'Map' } then {
 			writeByte(v: BinaryWriter:TAG_MAP);
 			writeMapBody(m: value as Map);
 			return;
-		});
-		if({ t == '' }, {
+		}
+		if { t == '' } then {
 			writeByte(v: BinaryWriter:TAG_NULL);
 			return;
-		});
+		}
 		writeObject(obj: value);
 	}
 
 	## Exports the written bytes as a binary-safe [String] (compatible with `File:fileWrite`).
 	replace Function of String is toString(){
-		if({ bufPtr == 0 || len <= 0 }, { return ''; });
+		if { bufPtr == 0 || len <= 0 } then { return ''; }
 		return Mem:strFromBytes(srcAddr: bufPtr, len: len);
 	}
 
@@ -357,19 +357,19 @@ Class is BinaryWriter{
 	Function of Array of Int is toArray(){
 		local Array of Int is out: Array();
 		local Int is i: 0;
-		while({ i < len }, {
+		while { i < len } {
 			out:add(item: Mem:loadByte(ptr: bufPtr, byteOffset: i));
 			i: i + 1;
-		});
+		}
 		return out;
 	}
 
 	## Releases the native buffer owned by this [BinaryWriter].
 	Function is destroy(){
-		if({ bufPtr != 0 }, {
+		if { bufPtr != 0 } then {
 			Mem:free(ptr: bufPtr);
 			bufPtr: 0;
-		});
+		}
 		len: 0;
 		cap: 0;
 	}

@@ -63,33 +63,33 @@ Class of Node is LinearDateSelector{
 		local Int is k: :dateKey(y: dt:getYear(), m: dt:getMonth(), d: dt:getDay());
 		local Int is minK: :dateKey(y: minDate:getYear(), m: minDate:getMonth(), d: minDate:getDay());
 		local Int is maxK: :dateKey(y: maxDate:getYear(), m: maxDate:getMonth(), d: maxDate:getDay());
-		if({ k < minK }, {
+		if { k < minK } then {
 			return dt:withDate(year: minDate:getYear(), month: minDate:getMonth(), day: minDate:getDay());
-		});
-		if({ k > maxK }, {
+		}
+		if { k > maxK } then {
 			return dt:withDate(year: maxDate:getYear(), month: maxDate:getMonth(), day: maxDate:getDay());
-		});
+		}
 		return dt;
 	}
 
 	local Function of Boolean is isHighlighted(DateTime is dt){
 		local Int is i: 0;
-		while({ i < highlightedDates:length() }, {
-			if({ highlightedDates:get(index: i):isSameDate(other: dt) }, { return true; });
+		while { i < highlightedDates:length() } {
+			if { highlightedDates:get(index: i):isSameDate(other: dt) } then { return true; }
 			i: i + 1;
-		});
+		}
 		return false;
 	}
 
 	local Function of String is pad2(Int is n){
-		if({ n < 10 }, { return '0' . n; });
+		if { n < 10 } then { return '0' . n; }
 		return '' . n;
 	}
 
 	local Function of String is pad4(Int is n){
-		if({ n < 10 }, { return '000' . n; });
-		if({ n < 100 }, { return '00' . n; });
-		if({ n < 1000 }, { return '0' . n; });
+		if { n < 10 } then { return '000' . n; }
+		if { n < 100 } then { return '00' . n; }
+		if { n < 1000 } then { return '0' . n; }
 		return '' . n;
 	}
 
@@ -146,9 +146,9 @@ Class of Node is LinearDateSelector{
 		local Float is sf: activeScale:factor * uiSf;
 		local EffectConfig is fx: if({ hov }, { activeTheme:effects:hover }, { EffectConfig() });
 		activeTheme:button:render(ctx: ctx, x: bx, y: by, w: bw, h: bh, scaleFactor: sf, effect: fx);
-		if({ svg:length() > 0 }, {
+		if { svg:length() > 0 } then {
 			local Int is isz: bh - 6;
-			if({ isz < 8 }, { isz: 8; });
+			if { isz < 8 } then { isz: 8; }
 			SvgRenderer:shared:draw(
 				ctx: ctx,
 				svgSrc: svg,
@@ -159,11 +159,11 @@ Class of Node is LinearDateSelector{
 				tintColor: fg,
 				useTint: true
 			);
-		}, {
+		} else {
 			local Int is triW: :px(pt: 7.0 * uiSf);
-			if({ triW < 7 }, { triW: 7; });
+			if { triW < 7 } then { triW: 7; }
 			local Int is triH: :px(pt: 4.0 * uiSf);
-			if({ triH < 4 }, { triH: 4; });
+			if { triH < 4 } then { triH: 4; }
 			Triangle:draw(
 				ctx: ctx,
 				x: bx + (bw - triW) / 2,
@@ -173,7 +173,7 @@ Class of Node is LinearDateSelector{
 				color: fg,
 				direction: direction
 			);
-		});
+		}
 	}
 
 	local Function is drawValueBox(
@@ -191,9 +191,9 @@ Class of Node is LinearDateSelector{
 		Float is sf
 	){
 		activeTheme:surface:render(ctx: ctx, x: bx, y: by, w: bw, h: bh, scaleFactor: sf, effect: EffectConfig());
-		if({ hl }, {
+		if { hl } then {
 			ctx:fillRoundRectStyled(x: bx + 1, y: by + 1, w: bw - 2, h: bh - 2, radius: rad, fill: highlightFill);
-		});
+		}
 		local Int is tw: DrawContext:measureWidth(text: txt, pixelHeight: ph);
 		ctx:drawText(x: bx + (bw - tw) / 2, y: by + (bh - th) / 2, text: txt, color: fg, pixelHeight: ph);
 	}
@@ -208,7 +208,7 @@ Class of Node is LinearDateSelector{
 		local Int is th: DrawContext:measureHeight(pixelHeight: ph);
 		local Int is sth: DrawContext:measureHeight(pixelHeight: sph);
 		local Int is rad: :px(pt: 3.0 * uiSf);
-		if({ rad < 2 }, { rad: 2; });
+		if { rad < 2 } then { rad: 2; }
 
 		local Int is pad: :padPx();
 		local Int is yw: :yearColW();
@@ -266,7 +266,7 @@ Class of Node is LinearDateSelector{
 	}
 
 	local Function of Int is hitZone(Int is mx, Int is my){
-		if({ !bounds:contains(px: mx, py: my) }, { return 0; });
+		if { !bounds:contains(px: mx, py: my) } then { return 0; }
 		local Int is pad: :padPx();
 		local Int is yw: :yearColW();
 		local Int is cw: :colW();
@@ -287,51 +287,51 @@ Class of Node is LinearDateSelector{
 		local Int is mX: yrX + yw + sw;
 		local Int is dX: mX + cw + sw;
 
-		if({ my >= y0 && my < y0 + bh }, {
-			if({ mx >= yrX && mx < yrX + yw }, { return 1; });
-			if({ mx >= mX && mx < mX + cw }, { return 3; });
-			if({ mx >= dX && mx < dX + cw }, { return 5; });
-		});
-		if({ my >= dnY && my < dnY + bh }, {
-			if({ mx >= yrX && mx < yrX + yw }, { return 2; });
-			if({ mx >= mX && mx < mX + cw }, { return 4; });
-			if({ mx >= dX && mx < dX + cw }, { return 6; });
-		});
-		if({ my >= todayY && my < todayY + thH && mx >= x0 && mx < x0 + innerW }, {
+		if { my >= y0 && my < y0 + bh } then {
+			if { mx >= yrX && mx < yrX + yw } then { return 1; }
+			if { mx >= mX && mx < mX + cw } then { return 3; }
+			if { mx >= dX && mx < dX + cw } then { return 5; }
+		}
+		if { my >= dnY && my < dnY + bh } then {
+			if { mx >= yrX && mx < yrX + yw } then { return 2; }
+			if { mx >= mX && mx < mX + cw } then { return 4; }
+			if { mx >= dX && mx < dX + cw } then { return 6; }
+		}
+		if { my >= todayY && my < todayY + thH && mx >= x0 && mx < x0 + innerW } then {
 			return 7;
-		});
+		}
 		return 0;
 	}
 
 	## Handles the handle event callback with [ev].
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
-		if({ pe:kind == 1 }, {
+		if { pe:kind == 1 } then {
 			local Int is z: :hitZone(mx: pe:x, my: pe:y);
 			local Boolean is changed: z != hoveredZone;
 			hoveredZone: z;
 			return changed;
-		});
-		if({ pe:kind == 2 && pe:isLeftButton() && !pe:pressed }, {
+		}
+		if { pe:kind == 2 && pe:isLeftButton() && !pe:pressed } then {
 			local Int is z: :hitZone(mx: pe:x, my: pe:y);
-			if({ z == 0 }, { return false; });
+			if { z == 0 } then { return false; }
 			local DateTime is candidate: value;
-			if({ z == 1 }, { candidate: value:addYears(years: 1); });
-			if({ z == 2 }, { candidate: value:addYears(years: -1); });
-			if({ z == 3 }, { candidate: value:addMonths(months: 1); });
-			if({ z == 4 }, { candidate: value:addMonths(months: -1); });
-			if({ z == 5 }, { candidate: value:addDays(days: 1); });
-			if({ z == 6 }, { candidate: value:addDays(days: -1); });
-			if({ z == 7 }, {
+			if { z == 1 } then { candidate: value:addYears(years: 1); }
+			if { z == 2 } then { candidate: value:addYears(years: -1); }
+			if { z == 3 } then { candidate: value:addMonths(months: 1); }
+			if { z == 4 } then { candidate: value:addMonths(months: -1); }
+			if { z == 5 } then { candidate: value:addDays(days: 1); }
+			if { z == 6 } then { candidate: value:addDays(days: -1); }
+			if { z == 7 } then {
 				local DateTime is t: DateTime:now();
 				candidate: value:withDate(year: t:getYear(), month: t:getMonth(), day: t:getDay());
-			});
+			}
 			local DateTime is next: :clampToLimits(dt: candidate);
 			value: next;
 			local Function is cb: onChange;
 			cb(next);
 			return true;
-		});
+		}
 		return false;
 	}
 }

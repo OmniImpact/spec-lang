@@ -60,13 +60,13 @@ Class is SphereMesh{
 		local Float is pi: 3.14159265;
 		local Int is vCursor: 0;
 		local Int is st: 0;
-		while({ st <= stacks }, {
+		while { st <= stacks } {
 			local Float is v: (st as Float) / (stacks as Float);
 			local Float is phi: v * pi;
 			local Float is sinP: Math:sin(value: phi);
 			local Float is cosP: Math:cos(value: phi);
 			local Int is sl: 0;
-			while({ sl <= slices }, {
+			while { sl <= slices } {
 				local Float is u: (sl as Float) / (slices as Float);
 				local Float is theta: u * 2.0 * pi;
 				local Float is nx: sinP * Math:cos(value: theta);
@@ -86,16 +86,16 @@ Class is SphereMesh{
 				vk:packF32(dstAddr: vertAddr, byteOffset: vCursor + 32, val: nz);
 				vCursor: vCursor + 36;
 				sl: sl + 1;
-			});
+			}
 			st: st + 1;
-		});
+		}
 
 		local Int is iCursor: 0;
 		local Int is s: 0;
 		local Int is stride: slices + 1;
-		while({ s < stacks }, {
+		while { s < stacks } {
 			local Int is c: 0;
-			while({ c < slices }, {
+			while { c < slices } {
 				local Int is a: s * stride + c;
 				local Int is b: a + stride;
 				local Int is c0: a + 1;
@@ -106,9 +106,9 @@ Class is SphereMesh{
 				storeI32(ptr: idxAddr, byteOffset: iCursor + 8, val: (b * 65536) + d0);
 				iCursor: iCursor + 12;
 				c: c + 1;
-			});
+			}
 			s: s + 1;
-		});
+		}
 	}
 
 	## Computes/returns vertex addr (`Int`).
@@ -124,8 +124,8 @@ Class is SphereMesh{
 
 	## Releases native/retained resources owned by this instance.
 	Function is dispose(){
-		if({ vertAddr != 0 }, { free(ptr: vertAddr); vertAddr: 0; });
-		if({ idxAddr != 0 }, { free(ptr: idxAddr); idxAddr: 0; });
+		if { vertAddr != 0 } then { free(ptr: vertAddr); vertAddr: 0; }
+		if { idxAddr != 0 } then { free(ptr: idxAddr); idxAddr: 0; }
 	}
 
 	## Destroys native/backing storage owned by this instance.

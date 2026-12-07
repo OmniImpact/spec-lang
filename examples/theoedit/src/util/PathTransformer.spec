@@ -12,10 +12,10 @@ Class is PathTransformer{
 
 	Function of String is parentDir(String is dir){
 		local Array of String is parts: dir:split(delimiter: '/');
-		if({ parts:length() > 2 }, {
+		if { parts:length() > 2 } then {
 			parts:removeAt(index: parts:length() - 1);
 			return parts:join(separator: '/');
-		});
+		}
 		return '/';
 	}
 
@@ -30,8 +30,8 @@ Class is PathTransformer{
 
 	Function of String is resolveTargetPath(String is dir, String is typedName){
 		local String is typed: typedName:trim();
-		if({ typed == '' }, { return ''; });
-		if({ typed:startsWith(prefix: '/') }, { return typed; });
+		if { typed == '' } then { return ''; }
+		if { typed:startsWith(prefix: '/') } then { return typed; }
 		return if({ dir == '/' }, { "/{{typed}}" }, { "{{dir}}/{{typed}}" });
 	}
 

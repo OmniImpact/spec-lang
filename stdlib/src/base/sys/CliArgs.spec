@@ -21,19 +21,19 @@ Class is CliArgs{
 	}
 
 	local Function of String is argvAt(Int is argvAddr, Int is idx){
-		if({ argvAddr == 0 }, { return ''; });
+		if { argvAddr == 0 } then { return ''; }
 		local Int is cstr: Mem:loadI64(ptr: argvAddr, byteOffset: idx * 8);
-		if({ cstr == 0 }, { return ''; });
+		if { cstr == 0 } then { return ''; }
 		return Mem:strFromBytes(srcAddr: cstr, len: Mem:cstrLen(cstrAddr: cstr));
 	}
 
 	local Function is setArg(Map of String is args, String is key, String is val){
-		if({ args:has(key: key) }, {
+		if { args:has(key: key) } then {
 			local String is prev: args:get(key: key, default: '');
 			args:set(key: key, value: prev . "\n" . val);
-		}, {
+		} else {
 			args:set(key: key, value: val);
-		});
+		}
 	}
 
 	## Parses command-line arguments (`argv[1..argc-1]`) into the entry-point
@@ -43,50 +43,50 @@ Class is CliArgs{
 		local Map of String is args: Map();
 		local Int is posIdx: 0;
 		local Int is i: 1;
-		while({ i < argc }, {
+		while { i < argc } {
 			local String is arg: argvAt(argvAddr: argvAddr, idx: i);
 			local Int is alen: arg:length();
-			if({ alen >= 2 && arg:byteAt(index: 0, default: 0) == 45 && arg:byteAt(index: 1, default: 0) == 45 }, {
+			if { alen >= 2 && arg:byteAt(index: 0, default: 0) == 45 && arg:byteAt(index: 1, default: 0) == 45 } then {
 				local String is rest: arg:substring(start: 2, end: alen);
 				local Int is eq: rest:indexOf(search: '=', default: -1);
-				if({ eq >= 0 }, {
+				if { eq >= 0 } then {
 					setArg(args: args, key: rest:substring(start: 0, end: eq), val: rest:substring(start: eq + 1, end: rest:length()));
-				}, {
+				} else {
 					local String is val: 'true';
-					if({ i + 1 < argc }, {
+					if { i + 1 < argc } then {
 						local String is nextArg: argvAt(argvAddr: argvAddr, idx: i + 1);
-						if({ nextArg:byteAt(index: 0, default: 0) != 45 }, {
+						if { nextArg:byteAt(index: 0, default: 0) != 45 } then {
 							i: i + 1;
 							val: nextArg;
-						});
-					});
+						}
+					}
 					setArg(args: args, key: rest, val: val);
-				});
-			}, {
-				if({ alen >= 2 && arg:byteAt(index: 0, default: 0) == 45 }, {
+				}
+			} else {
+				if { alen >= 2 && arg:byteAt(index: 0, default: 0) == 45 } then {
 					local String is rest: arg:substring(start: 1, end: alen);
 					local Int is eq: rest:indexOf(search: '=', default: -1);
-					if({ eq >= 0 }, {
+					if { eq >= 0 } then {
 						setArg(args: args, key: rest:substring(start: 0, end: eq), val: rest:substring(start: eq + 1, end: rest:length()));
-					}, {
+					} else {
 						local String is val: 'true';
-						if({ i + 1 < argc }, {
+						if { i + 1 < argc } then {
 							local String is nextArg: argvAt(argvAddr: argvAddr, idx: i + 1);
-							if({ nextArg:byteAt(index: 0, default: 0) != 45 }, {
+							if { nextArg:byteAt(index: 0, default: 0) != 45 } then {
 								i: i + 1;
 								val: nextArg;
-							});
-						});
+							}
+						}
 						setArg(args: args, key: rest, val: val);
-					});
-				}, {
+					}
+				} else {
 					setArg(args: args, key: posIdx as String, val: arg);
 					posIdx: posIdx + 1;
 					setArg(args: args, key: '', val: arg);
-				});
-			});
+				}
+			}
 			i: i + 1;
-		});
+		}
 		return args;
 	}
 
@@ -101,10 +101,10 @@ Class is CliArgs{
 	Function of Array of String is rawArgs(Int is argc, Int is argvAddr){
 		local Array of String is out: Array();
 		local Int is i: 1;
-		while({ i < argc }, {
+		while { i < argc } {
 			out:add(item: argvAt(argvAddr: argvAddr, idx: i));
 			i: i + 1;
-		});
+		}
 		return out;
 	}
 }

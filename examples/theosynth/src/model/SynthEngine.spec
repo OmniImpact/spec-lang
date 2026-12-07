@@ -45,26 +45,26 @@ Class is SynthEngine{
 		mutexLock(handle: mutex);
 		local Int is found: -1;
 		while([Int is i: 0], { i < voices:length() && found < 0 }, {
-			if({ voices:get(index: i):midi == midi }, { found: i; });
+			if { voices:get(index: i):midi == midi } then { found: i; }
 			i++;
 		});
-		if({ found >= 0 }, {
+		if { found >= 0 } then {
 			voices:get(index: found):destroy();
 			voices:set(index: found, item: nextVoice);
-		}, {
+		} else {
 			local Int is slot: -1;
 			while([Int is j: 0], { j < voices:length() && slot < 0 }, {
 				local InstrumentVoice is v: voices:get(index: j);
-				if({ v:gate == 0 && v:env <= 0.001 }, { slot: j; });
+				if { v:gate == 0 && v:env <= 0.001 } then { slot: j; }
 				j++;
 			});
-			if({ slot >= 0 }, {
+			if { slot >= 0 } then {
 				voices:get(index: slot):destroy();
 				voices:set(index: slot, item: nextVoice);
-			}, {
+			} else {
 				voices:add(item: nextVoice);
-			});
-		});
+			}
+		}
 		mutexUnlock(handle: mutex);
 	}
 
@@ -76,24 +76,24 @@ Class is SynthEngine{
 	## Begins smooth release of [midi] (respecting minimum attack hold so fast taps still sound).
 	Function is noteOff(Int is midi){
 		mutexLock(handle: mutex);
-		times(count: voices:length(), worker: local Function(Int is i){
+		times voices:length() { (Int is i)
 			local InstrumentVoice is v: voices:get(index: i);
-			if({ v:midi == midi }, {
-				if({ v:holdFrames > 0 }, {
+			if { v:midi == midi } then {
+				if { v:holdFrames > 0 } then {
 					v:relPending: 1;
-				}, {
+				} else {
 					v:gate: 0;
-				});
-			});
-		});
+				}
+			}
+		}
 		mutexUnlock(handle: mutex);
 	}
 
 	local Function is pushSample16(List of Byte is outBuf, Float is sample){
 		local Int is s: toInt(value: round(value: sample));
-		if({ s < -32768 }, { s: -32768; });
-		if({ s > 32767 }, { s: 32767; });
-		if({ s < 0 }, { s: s + 65536; });
+		if { s < -32768 } then { s: -32768; }
+		if { s > 32767 } then { s: 32767; }
+		if { s < 0 } then { s: s + 65536; }
 		outBuf:push((s & 255) as Byte);
 		outBuf:push(((s >> 8) & 255) as Byte);
 	}
@@ -107,49 +107,49 @@ Class is SynthEngine{
 
 		mutexLock(handle: mutex);
 		local Int is nv: voices:length();
-		repeat(count: frames, worker: {
+		repeat frames {
 			local Float is sum: 0.0;
 			local Int is activeCount: 0;
-			times(count: nv, worker: local Function(Int is vi){
+			times nv { (Int is vi)
 				local InstrumentVoice is v: voices:get(index: vi);
-				if({ v:holdFrames > 0 }, {
+				if { v:holdFrames > 0 } then {
 					v:holdFrames: v:holdFrames - 1;
-					if({ v:holdFrames == 0 && v:relPending == 1 }, {
+					if { v:holdFrames == 0 && v:relPending == 1 } then {
 						v:gate: 0;
 						v:relPending: 0;
-					});
-				});
-				if({ v:gate == 1 }, {
+					}
+				}
+				if { v:gate == 1 } then {
 					v:env: v:env + attackStep;
-					if({ v:env > 1.0 }, { v:env: 1.0; });
-				}, {
-					if({ v:env > 0.0 }, {
+					if { v:env > 1.0 } then { v:env: 1.0; }
+				} else {
+					if { v:env > 0.0 } then {
 						v:env: v:env - releaseStep;
-						if({ v:env < 0.0 }, { v:env: 0.0; });
-					});
-				});
-				if({ v:env > 0.0005 }, {
+						if { v:env < 0.0 } then { v:env: 0.0; }
+					}
+				}
+				if { v:env > 0.0005 } then {
 					sum: sum + v:nextSample() * v:env;
 					activeCount++;
-				});
-			});
+				}
+			}
 
 			local Float is targetGain: if({ activeCount > 1 }, { 1.0 / toFloat(value: activeCount) }, { 1.0 });
 			normGain: normGain + (targetGain - normGain) * 0.04;
 			local Float is out: sum * normGain * amp;
 			pushSample16(outBuf: outBuf, sample: out);
 			pushSample16(outBuf: outBuf, sample: out);
-		});
+		}
 		mutexUnlock(handle: mutex);
 	}
 
 	## Starts the low-latency background audio mixer thread inside [scope].
 	Function is startAudio(ThreadScope is scope){
 		mutexLock(handle: mutex);
-		if({ running }, {
+		if { running } then {
 			mutexUnlock(handle: mutex);
 			return;
-		});
+		}
 		running: true;
 		mutexUnlock(handle: mutex);
 
@@ -165,37 +165,37 @@ Class is SynthEngine{
 					errMsg: error:description;
 				}
 			);
-			if({ errMsg != '' }, { return; });
+			if { errMsg != '' } then { return; }
 
 			local List of Byte is chunkBuf;
 			local Int is chunkFrames: 220;
-			while({ true }, {
+			while { true } {
 				Thread:mutexLock(handle: eng:mutex);
 				local Boolean is keepGoing: eng:running;
 				Thread:mutexUnlock(handle: eng:mutex);
-				if({ !keepGoing }, {
+				if { !keepGoing } then {
 					dev:close();
 					return;
-				});
+				}
 				eng:mixChunk(outBuf: chunkBuf, frames: chunkFrames);
 				dev:write(samples: chunkBuf, onError: local Function(SpecError of AudioError is _err){});
-			});
+			}
 		});
 	}
 
 	Function is close(){
-		if({ mutex != 0 }, {
+		if { mutex != 0 } then {
 			mutexLock(handle: mutex);
 			running: false;
 			mutexUnlock(handle: mutex);
-		});
+		}
 	}
 
 	## Destroys native mutex resources owned by this instance.
 	Function is destroy(){
-		if({ mutex != 0 }, {
+		if { mutex != 0 } then {
 			mutexDestroy(handle: mutex);
 			mutex: 0;
-		});
+		}
 	}
 }

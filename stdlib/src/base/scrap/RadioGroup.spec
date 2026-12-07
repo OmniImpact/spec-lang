@@ -36,7 +36,7 @@ Class of Node is RadioGroup{
 		container: Flex(axis: axis, gapPt: initGap, crossAlign: Align:START);
 
 		local Int is i: 0;
-		while({ i < options:length() }, {
+		while { i < options:length() } {
 			local Int is idx: i;
 			local RadioButton is rb: RadioButton(
 				label: options:get(index: i, default: ''),
@@ -48,19 +48,19 @@ Class of Node is RadioGroup{
 			buttons:add(item: rb);
 			container:addChild(child: rb);
 			i: i + 1;
-		});
+		}
 		addChild(child: container);
 	}
 
 	## Executes select index with [idx].
 	Function is selectIndex(Int is idx){
-		if({ idx < 0 || idx >= buttons:length() }, { return; });
+		if { idx < 0 || idx >= buttons:length() } then { return; }
 		selectedIndex: idx;
 		local Int is i: 0;
-		while({ i < buttons:length() }, {
+		while { i < buttons:length() } {
 			buttons:get(index: i):setSelected(next: i == idx);
 			i: i + 1;
-		});
+		}
 		onSelect(idx);
 	}
 
@@ -71,13 +71,13 @@ Class of Node is RadioGroup{
 
 	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
-		if({ gapPt <= 0.0 }, {
+		if { gapPt <= 0.0 } then {
 			container:gapPt: if({ axis == Axis:HORIZONTAL }, {
 				activeTheme:sizes:containerSpacingPt * activeTheme:sizes:uiScaleFactor
 			}, {
 				activeTheme:sizes:compactControlPaddingPt * activeTheme:sizes:uiScaleFactor
 			});
-		});
+		}
 		return container:measure(c: c);
 	}
 

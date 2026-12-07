@@ -60,12 +60,12 @@ Class is ChaCha20Poly1305{
 		]);
 		local Array of UInt32 is st: Array();
 		local Int is i: 0;
-		while({ i < 16 }, {
+		while { i < 16 } {
 			st:add(item: initSt:get(index: i, default: 0 as UInt32));
 			i: i + 1;
-		});
+		}
 		local Int is r: 0;
-		while({ r < 10 }, {
+		while { r < 10 } {
 			quarterRound(st: st, a: 0, b: 4, c: 8,  d: 12);
 			quarterRound(st: st, a: 1, b: 5, c: 9,  d: 13);
 			quarterRound(st: st, a: 2, b: 6, c: 10, d: 14);
@@ -75,14 +75,14 @@ Class is ChaCha20Poly1305{
 			quarterRound(st: st, a: 2, b: 7, c: 8,  d: 13);
 			quarterRound(st: st, a: 3, b: 4, c: 9,  d: 14);
 			r: r + 1;
-		});
+		}
 		local Array of Int is out: Array();
 		i: 0;
-		while({ i < 16 }, {
+		while { i < 16 } {
 			local UInt32 is w: st:get(index: i, default: 0 as UInt32) + initSt:get(index: i, default: 0 as UInt32);
 			storeLe32(out: out, v: w as Int);
 			i: i + 1;
-		});
+		}
 		return out;
 	}
 
@@ -92,16 +92,16 @@ Class is ChaCha20Poly1305{
 		local Int is n: data:length();
 		local Int is pos: 0;
 		local Int is blkCnt: counter;
-		while({ pos < n }, {
+		while { pos < n } {
 			local Array of Int is ks: chacha20Block(key: key, counter: blkCnt, nonce: nonce);
 			local Int is j: 0;
-			while({ j < 64 && pos < n }, {
+			while { j < 64 && pos < n } {
 				out:add(item: (data:get(index: pos, default: 0) ^ ks:get(index: j, default: 0)) & 255);
 				pos: pos + 1;
 				j: j + 1;
-			});
+			}
 			blkCnt: blkCnt + 1;
-		});
+		}
 		return out;
 	}
 
@@ -132,19 +132,19 @@ Class is ChaCha20Poly1305{
 
 		local Int is n: msg:length();
 		local Int is off: 0;
-		while({ off < n }, {
+		while { off < n } {
 			local Int is rem: n - off;
 			local Int is blkLen: if({ rem >= 16 }, { 16 }, { rem });
 			local Array of Int is blk: Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
 			local Int is bi: 0;
-			while({ bi < blkLen }, {
+			while { bi < blkLen } {
 				blk:set(index: bi, item: msg:get(index: off + bi, default: 0) & 255);
 				bi: bi + 1;
-			});
+			}
 			local Int is hibit: if({ blkLen == 16 }, { 16777216 }, { 0 });
-			if({ blkLen < 16 }, {
+			if { blkLen < 16 } then {
 				blk:set(index: blkLen, item: 1);
-			});
+			}
 
 			local Int is b0: :loadLe32(b: blk, off: 0) as Int;
 			local Int is b1: :loadLe32(b: blk, off: 4) as Int;
@@ -172,7 +172,7 @@ Class is ChaCha20Poly1305{
 			h1: h1 + c;
 
 			off: off + 16;
-		});
+		}
 
 		# Final carry & conditional reduction mod 2^130 - 5
 		local Int is cf: h1 >> 26; h1: h1 & 67108863;
@@ -217,21 +217,21 @@ Class is ChaCha20Poly1305{
 	local Function of Array of Int is buildPolyData(Array of Int is aad, Array of Int is ct){
 		local Array of Int is macData: Array();
 		local Int is i: 0;
-		while({ i < aad:length() }, {
+		while { i < aad:length() } {
 			macData:add(item: aad:get(index: i, default: 0) & 255);
 			i: i + 1;
-		});
-		while({ (macData:length() % 16) != 0 }, {
+		}
+		while { (macData:length() % 16) != 0 } {
 			macData:add(item: 0);
-		});
+		}
 		i: 0;
-		while({ i < ct:length() }, {
+		while { i < ct:length() } {
 			macData:add(item: ct:get(index: i, default: 0) & 255);
 			i: i + 1;
-		});
-		while({ (macData:length() % 16) != 0 }, {
+		}
+		while { (macData:length() % 16) != 0 } {
 			macData:add(item: 0);
-		});
+		}
 		local Int is al: aad:length();
 		local Int is cl: ct:length();
 		storeLe32(out: macData, v: al & 4294967295);
@@ -246,54 +246,54 @@ Class is ChaCha20Poly1305{
 		local Array of Int is blk0: chacha20Block(key: key, counter: 0, nonce: nonce);
 		local Array of Int is otk: Array();
 		local Int is i: 0;
-		while({ i < 32 }, {
+		while { i < 32 } {
 			otk:add(item: blk0:get(index: i, default: 0));
 			i: i + 1;
-		});
+		}
 		local Array of Int is ct: chacha20Xor(key: key, counter: 1, nonce: nonce, data: plaintext);
 		local Array of Int is macData: buildPolyData(aad: aad, ct: ct);
 		local Array of Int is tag: poly1305Mac(otk: otk, msg: macData);
 		i: 0;
-		while({ i < 16 }, {
+		while { i < 16 } {
 			ct:add(item: tag:get(index: i, default: 0));
 			i: i + 1;
-		});
+		}
 		return ct;
 	}
 
 	## AEAD decrypt: verifies 16-byte tag on [ctWithTag].
 	## Returns plaintext on success, or empty array with [okOut] = [false] on auth failure.
 	Function of Array of Int is open(Array of Int is key, Array of Int is nonce, Array of Int is aad, Array of Int is ctWithTag, Array of Boolean is okOut){
-		if({ ctWithTag:length() < 16 }, {
+		if { ctWithTag:length() < 16 } then {
 			okOut:add(item: false);
 			return Array();
-		});
+		}
 		local Int is ctLen: ctWithTag:length() - 16;
 		local Array of Int is ct: Array();
 		local Int is i: 0;
-		while({ i < ctLen }, {
+		while { i < ctLen } {
 			ct:add(item: ctWithTag:get(index: i, default: 0));
 			i: i + 1;
-		});
+		}
 		local Array of Int is blk0: chacha20Block(key: key, counter: 0, nonce: nonce);
 		local Array of Int is otk: Array();
 		i: 0;
-		while({ i < 32 }, {
+		while { i < 32 } {
 			otk:add(item: blk0:get(index: i, default: 0));
 			i: i + 1;
-		});
+		}
 		local Array of Int is macData: buildPolyData(aad: aad, ct: ct);
 		local Array of Int is expectedTag: poly1305Mac(otk: otk, msg: macData);
 		local Int is diff: 0;
 		i: 0;
-		while({ i < 16 }, {
+		while { i < 16 } {
 			diff: diff | (expectedTag:get(index: i, default: 0) ^ ctWithTag:get(index: ctLen + i, default: 0));
 			i: i + 1;
-		});
-		if({ diff != 0 }, {
+		}
+		if { diff != 0 } then {
 			okOut:add(item: false);
 			return Array();
-		});
+		}
 		okOut:add(item: true);
 		return chacha20Xor(key: key, counter: 1, nonce: nonce, data: ct);
 	}

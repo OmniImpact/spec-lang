@@ -21,10 +21,10 @@ Class is Ed25519{
 	local Function of Array of Int is gfCopy(Array of Int is a){
 		local Array of Int is o: gfZero();
 		local Int is i: 0;
-		while({ i < 16 }, {
+		while { i < 16 } {
 			o:set(index: i, item: a:get(index: i, default: 0));
 			i: i + 1;
-		});
+		}
 		return o;
 	}
 
@@ -51,26 +51,26 @@ Class is Ed25519{
 	local Function of Array of Int is gfAdd(Array of Int is a, Array of Int is b){
 		local Array of Int is o: gfZero();
 		local Int is i: 0;
-		while({ i < 16 }, {
+		while { i < 16 } {
 			o:set(index: i, item: a:get(index: i, default: 0) + b:get(index: i, default: 0));
 			i: i + 1;
-		});
+		}
 		return o;
 	}
 
 	local Function of Array of Int is gfSub(Array of Int is a, Array of Int is b){
 		local Array of Int is o: gfZero();
 		local Int is i: 0;
-		while({ i < 16 }, {
+		while { i < 16 } {
 			o:set(index: i, item: a:get(index: i, default: 0) - b:get(index: i, default: 0));
 			i: i + 1;
-		});
+		}
 		return o;
 	}
 
 	local Function is car25519(Array of Int is o){
 		local Int is i: 0;
-		while({ i < 16 }, {
+		while { i < 16 } {
 			local Int is oi: o:get(index: i, default: 0) + 65536;
 			local Int is c: oi >> 16;
 			local Int is nextIdx: if({ i < 15 }, { i + 1 }, { 0 });
@@ -78,35 +78,35 @@ Class is Ed25519{
 			o:set(index: nextIdx, item: o:get(index: nextIdx, default: 0) + addVal);
 			o:set(index: i, item: oi - (c << 16));
 			i: i + 1;
-		});
+		}
 	}
 
 	local Function of Array of Int is gfMul(Array of Int is a, Array of Int is b){
 		local Array of Int is t: Array();
 		local Int is i: 0;
-		while({ i < 31 }, { t:add(item: 0); i: i + 1; });
+		while { i < 31 } { t:add(item: 0); i: i + 1; }
 		i: 0;
-		while({ i < 16 }, {
+		while { i < 16 } {
 			local Int is ai: a:get(index: i, default: 0);
 			local Int is j: 0;
-			while({ j < 16 }, {
+			while { j < 16 } {
 				local Int is idx: i + j;
 				t:set(index: idx, item: t:get(index: idx, default: 0) + ai * b:get(index: j, default: 0));
 				j: j + 1;
-			});
+			}
 			i: i + 1;
-		});
+		}
 		i: 0;
-		while({ i < 15 }, {
+		while { i < 15 } {
 			t:set(index: i, item: t:get(index: i, default: 0) + 38 * t:get(index: i + 16, default: 0));
 			i: i + 1;
-		});
+		}
 		local Array of Int is o: gfZero();
 		i: 0;
-		while({ i < 16 }, {
+		while { i < 16 } {
 			o:set(index: i, item: t:get(index: i, default: 0));
 			i: i + 1;
-		});
+		}
 		car25519(o: o);
 		car25519(o: o);
 		return o;
@@ -119,36 +119,36 @@ Class is Ed25519{
 	local Function of Array of Int is gfInv(Array of Int is z){
 		local Array of Int is c: gfCopy(a: z);
 		local Int is a: 253;
-		while({ a >= 0 }, {
+		while { a >= 0 } {
 			c: gfSq(a: c);
-			if({ a != 2 && a != 4 }, { c: gfMul(a: c, b: z); });
+			if { a != 2 && a != 4 } then { c: gfMul(a: c, b: z); }
 			a: a - 1;
-		});
+		}
 		return c;
 	}
 
 	local Function of Array of Int is pow2523(Array of Int is iVal){
 		local Array of Int is c: gfCopy(a: iVal);
 		local Int is a: 250;
-		while({ a >= 0 }, {
+		while { a >= 0 } {
 			c: gfSq(a: c);
-			if({ a != 1 }, { c: gfMul(a: c, b: iVal); });
+			if { a != 1 } then { c: gfMul(a: c, b: iVal); }
 			a: a - 1;
-		});
+		}
 		return c;
 	}
 
 	local Function is sel25519(Array of Int is p, Array of Int is q, Int is b){
 		local Int is mask: 0 - (b & 1);
 		local Int is i: 0;
-		while({ i < 16 }, {
+		while { i < 16 } {
 			local Int is pi: p:get(index: i, default: 0);
 			local Int is qi: q:get(index: i, default: 0);
 			local Int is t: mask & (pi ^ qi);
 			p:set(index: i, item: pi ^ t);
 			q:set(index: i, item: qi ^ t);
 			i: i + 1;
-		});
+		}
 	}
 
 	local Function of Array of Int is pack25519(Array of Int is n){
@@ -158,40 +158,40 @@ Class is Ed25519{
 		car25519(o: t);
 		local Array of Int is m: gfZero();
 		local Int is j: 0;
-		while({ j < 2 }, {
+		while { j < 2 } {
 			m:set(index: 0, item: t:get(index: 0, default: 0) - 65517);
 			local Int is i: 1;
-			while({ i < 15 }, {
+			while { i < 15 } {
 				local Int is prev: m:get(index: i - 1, default: 0);
 				m:set(index: i, item: t:get(index: i, default: 0) - 65535 - ((prev >> 16) & 1));
 				m:set(index: i - 1, item: prev & 65535);
 				i: i + 1;
-			});
+			}
 			local Int is prev14: m:get(index: 14, default: 0);
 			m:set(index: 15, item: t:get(index: 15, default: 0) - 32767 - ((prev14 >> 16) & 1));
 			local Int is b: (m:get(index: 15, default: 0) >> 16) & 1;
 			m:set(index: 14, item: prev14 & 65535);
 			sel25519(p: t, q: m, b: 1 - b);
 			j: j + 1;
-		});
+		}
 		local Array of Int is out: Array();
 		local Int is k: 0;
-		while({ k < 16 }, {
+		while { k < 16 } {
 			local Int is tk: t:get(index: k, default: 0);
 			out:add(item: tk & 255);
 			out:add(item: (tk >> 8) & 255);
 			k: k + 1;
-		});
+		}
 		return out;
 	}
 
 	local Function of Array of Int is unpack25519(Array of Int is n){
 		local Array of Int is o: gfZero();
 		local Int is i: 0;
-		while({ i < 16 }, {
+		while { i < 16 } {
 			o:set(index: i, item: (n:get(index: 2 * i, default: 0) & 255) + ((n:get(index: 2 * i + 1, default: 0) & 255) << 8));
 			i: i + 1;
-		});
+		}
 		o:set(index: 15, item: o:get(index: 15, default: 0) & 32767);
 		return o;
 	}
@@ -206,10 +206,10 @@ Class is Ed25519{
 		local Array of Int is d: pack25519(n: b);
 		local Int is diff: 0;
 		local Int is i: 0;
-		while({ i < 32 }, {
+		while { i < 32 } {
 			diff: diff | (c:get(index: i, default: 0) ^ d:get(index: i, default: 0));
 			i: i + 1;
-		});
+		}
 		return diff != 0;
 	}
 
@@ -247,10 +247,10 @@ Class is Ed25519{
 
 	local Function is cswapPoint(Array of Array of Int is p, Array of Array of Int is q, Int is b){
 		local Int is i: 0;
-		while({ i < 4 }, {
+		while { i < 4 } {
 			sel25519(p: p:get(index: i), q: q:get(index: i), b: b);
 			i: i + 1;
-		});
+		}
 	}
 
 	local Function of Array of Array of Int is scalarMult(Array of Array of Int is qIn, Array of Int is s){
@@ -262,14 +262,14 @@ Class is Ed25519{
 			gfCopy(a: qIn:get(index: 3))
 		]);
 		local Int is i: 255;
-		while({ i >= 0 }, {
+		while { i >= 0 } {
 			local Int is bit: (s:get(index: i >> 3, default: 0) >> (i & 7)) & 1;
 			cswapPoint(p: p, q: q, b: bit);
 			pointAdd(p: q, q: p);
 			pointAdd(p: p, q: p);
 			cswapPoint(p: p, q: q, b: bit);
 			i: i - 1;
-		});
+		}
 		return p;
 	}
 
@@ -292,53 +292,53 @@ Class is Ed25519{
 	local Function of Array of Int is modL(Array of Int is x){
 		local Array of Int is L: Array([237, 211, 245, 92, 26, 99, 18, 88, 214, 156, 247, 162, 222, 249, 222, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 16]);
 		local Int is i: 63;
-		while({ i >= 32 }, {
+		while { i >= 32 } {
 			local Int is carry: 0;
 			local Int is j: i - 32;
 			local Int is k: i - 12;
-			while({ j < k }, {
+			while { j < k } {
 				local Int is xj: x:get(index: j, default: 0) + carry - 16 * x:get(index: i, default: 0) * L:get(index: j - (i - 32), default: 0);
 				carry: (xj + 128) >> 8;
 				x:set(index: j, item: xj - carry * 256);
 				j: j + 1;
-			});
+			}
 			x:set(index: j, item: x:get(index: j, default: 0) + carry);
 			x:set(index: i, item: 0);
 			i: i - 1;
-		});
+		}
 		local Int is carry2: 0;
 		local Int is j2: 0;
-		while({ j2 < 32 }, {
+		while { j2 < 32 } {
 			local Int is xj2: x:get(index: j2, default: 0) + carry2 - (x:get(index: 31, default: 0) >> 4) * L:get(index: j2, default: 0);
 			carry2: xj2 >> 8;
 			x:set(index: j2, item: xj2 & 255);
 			j2: j2 + 1;
-		});
+		}
 		j2: 0;
-		while({ j2 < 32 }, {
+		while { j2 < 32 } {
 			x:set(index: j2, item: x:get(index: j2, default: 0) - carry2 * L:get(index: j2, default: 0));
 			j2: j2 + 1;
-		});
+		}
 		local Array of Int is r: Array();
 		i: 0;
-		while({ i < 32 }, {
+		while { i < 32 } {
 			local Int is xi: x:get(index: i, default: 0);
-			if({ i < 31 }, {
+			if { i < 31 } then {
 				x:set(index: i + 1, item: x:get(index: i + 1, default: 0) + (xi >> 8));
-			});
+			}
 			r:add(item: xi & 255);
 			i: i + 1;
-		});
+		}
 		return r;
 	}
 
 	local Function of Array of Int is reduce64(Array of Int is h64){
 		local Array of Int is x: Array();
 		local Int is i: 0;
-		while({ i < 64 }, {
+		while { i < 64 } {
 			x:add(item: h64:get(index: i, default: 0) & 255);
 			i: i + 1;
-		});
+		}
 		return modL(x: x);
 	}
 
@@ -361,52 +361,52 @@ Class is Ed25519{
 		# r = H(d[32..63] || msg) mod L
 		local Array of Int is rIn: Array();
 		local Int is i: 32;
-		while({ i < 64 }, { rIn:add(item: d:get(index: i, default: 0) & 255); i: i + 1; });
+		while { i < 64 } { rIn:add(item: d:get(index: i, default: 0) & 255); i: i + 1; }
 		i: 0;
-		while({ i < msg:length() }, { rIn:add(item: msg:get(index: i, default: 0) & 255); i: i + 1; });
+		while { i < msg:length() } { rIn:add(item: msg:get(index: i, default: 0) & 255); i: i + 1; }
 		local Array of Int is r: reduce64(h64: Sha512:hash(msg: rIn));
 		local Array of Int is R: packPoint(p: scalarMultBase(s: r));
 
 		# h = H(R || pub || msg) mod L
 		local Array of Int is hIn: Array();
 		i: 0;
-		while({ i < 32 }, { hIn:add(item: R:get(index: i, default: 0) & 255); i: i + 1; });
+		while { i < 32 } { hIn:add(item: R:get(index: i, default: 0) & 255); i: i + 1; }
 		i: 0;
-		while({ i < 32 }, { hIn:add(item: pub:get(index: i, default: 0) & 255); i: i + 1; });
+		while { i < 32 } { hIn:add(item: pub:get(index: i, default: 0) & 255); i: i + 1; }
 		i: 0;
-		while({ i < msg:length() }, { hIn:add(item: msg:get(index: i, default: 0) & 255); i: i + 1; });
+		while { i < msg:length() } { hIn:add(item: msg:get(index: i, default: 0) & 255); i: i + 1; }
 		local Array of Int is h: reduce64(h64: Sha512:hash(msg: hIn));
 
 		# S = (r + h * a) mod L
 		local Array of Int is x: Array();
 		i: 0;
-		while({ i < 64 }, { x:add(item: 0); i: i + 1; });
+		while { i < 64 } { x:add(item: 0); i: i + 1; }
 		i: 0;
-		while({ i < 32 }, { x:set(index: i, item: r:get(index: i, default: 0) & 255); i: i + 1; });
+		while { i < 32 } { x:set(index: i, item: r:get(index: i, default: 0) & 255); i: i + 1; }
 		i: 0;
-		while({ i < 32 }, {
+		while { i < 32 } {
 			local Int is hi: h:get(index: i, default: 0) & 255;
 			local Int is j: 0;
-			while({ j < 32 }, {
+			while { j < 32 } {
 				local Int is idx: i + j;
 				x:set(index: idx, item: x:get(index: idx, default: 0) + hi * (d:get(index: j, default: 0) & 255));
 				j: j + 1;
-			});
+			}
 			i: i + 1;
-		});
+		}
 		local Array of Int is S: modL(x: x);
 
 		local Array of Int is sig: Array();
 		i: 0;
-		while({ i < 32 }, { sig:add(item: R:get(index: i, default: 0) & 255); i: i + 1; });
+		while { i < 32 } { sig:add(item: R:get(index: i, default: 0) & 255); i: i + 1; }
 		i: 0;
-		while({ i < 32 }, { sig:add(item: S:get(index: i, default: 0) & 255); i: i + 1; });
+		while { i < 32 } { sig:add(item: S:get(index: i, default: 0) & 255); i: i + 1; }
 		return sig;
 	}
 
 	## Verifies a 64-byte Ed25519 [sig] over [msg] against 32-byte [pubKey].
 	Function of Boolean is verify(Array of Int is pubKey, Array of Int is msg, Array of Int is sig){
-		if({ pubKey:length() != 32 || sig:length() != 64 }, { return false; });
+		if { pubKey:length() != 32 || sig:length() != 64 } then { return false; }
 		# Unpack pubKey -> point A
 		local Array of Int is py: unpack25519(n: pubKey);
 		local Array of Int is num: gfSub(a: gfSq(a: py), b: gfOne());
@@ -422,29 +422,29 @@ Class is Ed25519{
 		t: gfMul(a: t, b: den);
 		local Array of Int is px: gfMul(a: t, b: den);
 		local Array of Int is chk: gfMul(a: den, b: gfSq(a: px));
-		if({ neq25519(a: chk, b: num) }, {
+		if { neq25519(a: chk, b: num) } then {
 			px: gfMul(a: px, b: gfI());
-		});
+		}
 		chk: gfMul(a: den, b: gfSq(a: px));
-		if({ neq25519(a: chk, b: num) }, { return false; });
-		if({ par25519(a: px) == ((pubKey:get(index: 31, default: 0) >> 7) & 1) }, {
+		if { neq25519(a: chk, b: num) } then { return false; }
+		if { par25519(a: px) == ((pubKey:get(index: 31, default: 0) >> 7) & 1) } then {
 			px: gfSub(a: gfZero(), b: px);
-		});
+		}
 		local Array of Array of Int is negA: Array([px, py, gfOne(), gfMul(a: px, b: py)]);
 
 		# h = H(R || pubKey || msg) mod L
 		local Array of Int is hIn: Array();
 		local Int is i: 0;
-		while({ i < 32 }, { hIn:add(item: sig:get(index: i, default: 0) & 255); i: i + 1; });
+		while { i < 32 } { hIn:add(item: sig:get(index: i, default: 0) & 255); i: i + 1; }
 		i: 0;
-		while({ i < 32 }, { hIn:add(item: pubKey:get(index: i, default: 0) & 255); i: i + 1; });
+		while { i < 32 } { hIn:add(item: pubKey:get(index: i, default: 0) & 255); i: i + 1; }
 		i: 0;
-		while({ i < msg:length() }, { hIn:add(item: msg:get(index: i, default: 0) & 255); i: i + 1; });
+		while { i < msg:length() } { hIn:add(item: msg:get(index: i, default: 0) & 255); i: i + 1; }
 		local Array of Int is h: reduce64(h64: Sha512:hash(msg: hIn));
 
 		local Array of Int is sBytes: Array();
 		i: 32;
-		while({ i < 64 }, { sBytes:add(item: sig:get(index: i, default: 0) & 255); i: i + 1; });
+		while { i < 64 } { sBytes:add(item: sig:get(index: i, default: 0) & 255); i: i + 1; }
 
 		local Array of Array of Int is p1: scalarMult(qIn: negA, s: h);
 		local Array of Array of Int is p2: scalarMultBase(s: sBytes);
@@ -453,10 +453,10 @@ Class is Ed25519{
 
 		local Int is diff: 0;
 		i: 0;
-		while({ i < 32 }, {
+		while { i < 32 } {
 			diff: diff | ((rCheck:get(index: i, default: 0) & 255) ^ (sig:get(index: i, default: 0) & 255));
 			i: i + 1;
-		});
+		}
 		return diff == 0;
 	}
 }

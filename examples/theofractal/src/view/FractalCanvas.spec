@@ -43,11 +43,11 @@ Class of Widget is FractalCanvas{
 	}
 
 	replace Function is paint(TheoBuffer is buf, TheoRenderer is renderer){
-		if({ boxW <= 0 || boxH <= 0 }, { return; });
-		if({ !vm:hasFractal() }, {
+		if { boxW <= 0 || boxH <= 0 } then { return; }
+		if { !vm:hasFractal() } then {
 			buf:fillRect(x: boxX, y: boxY, w: boxW, h: boxH, fg: activeTheme:foreground, bg: activeTheme:background);
 			return;
-		});
+		}
 
 		local Int is pixH: boxH * 2;
 		local [Int] is pixels: vm:ensurePixels(w: boxW, h: pixH);
@@ -57,17 +57,17 @@ Class of Widget is FractalCanvas{
 	}
 
 	replace Function of Boolean is handleMouse(MouseEvent is event){
-		if({ !vm:hasFractal() }, { return false; });
+		if { !vm:hasFractal() } then { return false; }
 		return navOverlay:handleMouse(event: event);
 	}
 
 	replace Function of Boolean is handleKey(KeyEvent is event){
-		if({ !vm:hasFractal() }, { return false; });
+		if { !vm:hasFractal() } then { return false; }
 		return navOverlay:handleKey(event: event);
 	}
 
 	replace Function is collectFocus(Array of FocusTarget is targets, Array of Widget is owners){
-		if({ !vm:hasFractal() }, { return; });
+		if { !vm:hasFractal() } then { return; }
 		navOverlay:collectFocus(targets: targets, owners: owners);
 	}
 }

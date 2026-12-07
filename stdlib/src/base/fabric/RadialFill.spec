@@ -88,24 +88,24 @@ Class of FillStyle, FillStyleBase is RadialFill{
 		local Float is dx: u - centerX;
 		local Float is dy: v - centerY;
 		local Float is radMaxD: 0.5;
-		if({ bounds == GradientBounds:CIRCUMSCRIBE }, {
+		if { bounds == GradientBounds:CIRCUMSCRIBE } then {
 			local Float is mx: if({ centerX > 1.0 - centerX }, { centerX }, { 1.0 - centerX });
 			local Float is my: if({ centerY > 1.0 - centerY }, { centerY }, { 1.0 - centerY });
 			radMaxD: sqrt(value: mx * mx + my * my);
-			if({ radMaxD < 0.001 }, { radMaxD: 0.001; });
-		});
+			if { radMaxD < 0.001 } then { radMaxD: 0.001; }
+		}
 		local Float is dist: sqrt(value: dx * dx + dy * dy) / radMaxD;
-		if({ b <= 0.001 }, {
+		if { b <= 0.001 } then {
 			t: if({ dist <= 0.001 }, { 0.0 }, { 1.0 });
-		}, { if({ b >= 0.999 }, {
+		} else { if { b >= 0.999 } then {
 			t: 0.0;
-		}, {
+		} else {
 			local Float is lo: if({ b > 0.5 }, { (b - 0.5) * 2.0 }, { 0.0 });
 			local Float is hi: if({ b > 0.5 }, { 1.0 }, { b * 2.0 });
 			local Float is span: if({ hi - lo < 0.001 }, { 0.001 }, { hi - lo });
 			t: Color:clamp01(v: (dist - lo) / span);
-		}); });
-		if({ reflected }, { t: 1.0 - t; });
+		} }
+		if { reflected } then { t: 1.0 - t; }
 		return applyEffects(c: colorA:mix(other: colorB, t: quantizeSmooth(t: t, smooth: smooth)));
 	}
 
@@ -158,7 +158,7 @@ Class of FillStyle, FillStyleBase is RadialFill{
 		Boolean is reflected, Boolean is useQuant, Float is qMaxIdx,
 		Int is aR, Int is aG, Int is aB, Int is aA, Int is bR, Int is bG, Int is bB, Int is bA
 	){
-		if({ !fastFx }, {
+		if { !fastFx } then {
 			local Color is c: sampleAt(u: u, v: v);
 			local Int is ab: (((c:alpha() as Float) * cov) + 0.5) as Int;
 			blendDirect(
@@ -176,23 +176,23 @@ Class of FillStyle, FillStyleBase is RadialFill{
 				srcA: ab
 			);
 			return;
-		});
+		}
 		local Float is dx: u - centerX;
 		local Float is dy: v - centerY;
 		local Float is dist: sqrt(value: dx * dx + dy * dy) / radMaxD;
 		local Float is t: 0.0;
-		if({ b <= 0.001 }, {
+		if { b <= 0.001 } then {
 			t: if({ dist <= 0.001 }, { 0.0 }, { 1.0 });
-		}, { if({ b >= 0.999 }, {
+		} else { if { b >= 0.999 } then {
 			t: 0.0;
-		}, {
+		} else {
 			t: Color:clamp01(v: (dist - lo) / spanR);
-		}); });
-		if({ reflected }, { t: 1.0 - t; });
-		if({ useQuant }, {
+		} }
+		if { reflected } then { t: 1.0 - t; }
+		if { useQuant } then {
 			local Int is qi: ((t * qMaxIdx) + 0.5) as Int;
 			t: (qi as Float) / qMaxIdx;
-		});
+		}
 		blendFastFxPixel(
 			pixelsPtr: pixelsPtr,
 			strideW: strideW,
@@ -236,13 +236,13 @@ Class of FillStyle, FillStyleBase is RadialFill{
 		Simd:scale4(dst: sT, a: sT, scalar: invSpanR);
 		Simd:clamp4(dst: sT, a: sT, lo: 0.0, hi: 1.0);
 		local Int is lane: 0;
-		while({ lane < 4 }, {
+		while { lane < 4 } {
 			local Float is tl: Mem:loadF64(ptr: sT, byteOffset: lane * 8);
-			if({ reflected }, { tl: 1.0 - tl; });
-			if({ useQuant }, {
+			if { reflected } then { tl: 1.0 - tl; }
+			if { useQuant } then {
 				local Int is qi: ((tl * qMaxIdx) + 0.5) as Int;
 				tl: (qi as Float) / qMaxIdx;
-			});
+			}
 			blendFastFxPixel(
 				pixelsPtr: pixelsPtr,
 				strideW: strideW,
@@ -265,7 +265,7 @@ Class of FillStyle, FillStyleBase is RadialFill{
 				cov: 1.0
 			);
 			lane: lane + 1;
-		});
+		}
 	}
 
 	## Executes render rows with [pixelsPtr], [strideW], [x], [y], ....
@@ -288,12 +288,12 @@ Class of FillStyle, FillStyleBase is RadialFill{
 		local Float is hi: if({ b > 0.5 }, { 1.0 }, { b * 2.0 });
 		local Float is spanR: if({ hi - lo < 0.001 }, { 0.001 }, { hi - lo });
 		local Float is radMaxD: 0.5;
-		if({ bounds == GradientBounds:CIRCUMSCRIBE }, {
+		if { bounds == GradientBounds:CIRCUMSCRIBE } then {
 			local Float is mx: if({ centerX > 1.0 - centerX }, { centerX }, { 1.0 - centerX });
 			local Float is my: if({ centerY > 1.0 - centerY }, { centerY }, { 1.0 - centerY });
 			radMaxD: sqrt(value: mx * mx + my * my);
-			if({ radMaxD < 0.001 }, { radMaxD: 0.001; });
-		});
+			if { radMaxD < 0.001 } then { radMaxD: 0.001; }
+		}
 		local Float is sm: Color:clamp01(v: smooth);
 		local Boolean is useQuant: sm < 0.99;
 		local Int is qSteps: 2 + (((sm * sm) * 254.0 + 0.5) as Int);
@@ -318,7 +318,7 @@ Class of FillStyle, FillStyleBase is RadialFill{
 		local Float is invWf: 1.0 / wf;
 		local Float is invRadMaxD: 1.0 / radMaxD;
 		local Float is invSpanR: 1.0 / spanR;
-		if({ useRadialSimd }, {
+		if { useRadialSimd } then {
 			simdScratch: Mem:alloc(bytes: 160);
 			sDx: simdScratch;
 			sDy2: simdScratch + 32;
@@ -326,24 +326,24 @@ Class of FillStyle, FillStyleBase is RadialFill{
 			sLo: simdScratch + 96;
 			sT: simdScratch + 128;
 			Simd:fill4(dst: sLo, val: lo);
-		});
+		}
 
 		local Int is py: yStart;
-		while({ py < yEnd }, {
+		while { py < yEnd } {
 			local Float is v: ((py - y) as Float + 0.5) / hf;
 			local Int is inX0: cX0;
 			local Int is inX1: cX1;
-			if({ r > 0 && (py < y + r || py >= y + h - r) }, {
-				if({ x + r > inX0 }, { inX0: x + r; });
-				if({ x + w - r < inX1 }, { inX1: x + w - r; });
-			});
-			if({ useRadialSimd }, {
+			if { r > 0 && (py < y + r || py >= y + h - r) } then {
+				if { x + r > inX0 } then { inX0: x + r; }
+				if { x + w - r < inX1 } then { inX1: x + w - r; }
+			}
+			if { useRadialSimd } then {
 				local Float is dyRow: v - centerY;
 				Simd:fill4(dst: sDy2, val: dyRow * dyRow);
-			});
+			}
 			local Int is px: cX0;
-			while({ px < cX1 }, {
-				if({ useRadialSimd && px >= inX0 && px + 4 <= inX1 }, {
+			while { px < cX1 } {
+				if { useRadialSimd && px >= inX0 && px + 4 <= inX1 } then {
 					renderSimdRow4(
 						pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1,
 						invWf: invWf, centerX: centerX, invRadMaxD: invRadMaxD, invSpanR: invSpanR,
@@ -352,13 +352,13 @@ Class of FillStyle, FillStyleBase is RadialFill{
 						aR: aR, aG: aG, aB: aB, aA: aA, bR: bR, bG: bG, bB: bB, bA: bA, x: x, wf: wf
 					);
 					px: px + 4;
-				}, {
+				} else {
 					local Float is cov: 1.0;
-					if({ r > 0 }, {
+					if { r > 0 } then {
 						local Float is sd: roundBoxSd(px: (px as Float) + 0.5, py: (py as Float) + 0.5, cx: cx, cy: cy, halfW: halfW, halfH: halfH, r: rf);
 						cov: Math:clamp01(val: 0.5 - sd);
-					});
-					if({ cov > 0.0 }, {
+					}
+					if { cov > 0.0 } then {
 						local Float is u: ((px - x) as Float + 0.5) / wf;
 						renderScalarPixel(
 							pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1,
@@ -366,14 +366,14 @@ Class of FillStyle, FillStyleBase is RadialFill{
 							reflected: reflected, useQuant: useQuant, qMaxIdx: qMaxIdx,
 							aR: aR, aG: aG, aB: aB, aA: aA, bR: bR, bG: bG, bB: bB, bA: bA
 						);
-					});
+					}
 					px: px + 1;
-				});
-			});
+				}
+			}
 			py: py + 1;
-		});
-		if({ simdScratch != 0 }, {
+		}
+		if { simdScratch != 0 } then {
 			Mem:free(ptr: simdScratch);
-		});
+		}
 	}
 }

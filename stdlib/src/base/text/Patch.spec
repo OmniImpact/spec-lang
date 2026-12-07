@@ -39,24 +39,24 @@ Class is Patch{
 
 	## Formats this patch in standard unified diff format (`git apply` compatible).
 	Function of String is toUnifiedString(){
-		if({ hunks:length() == 0 }, { return ''; });
+		if { hunks:length() == 0 } then { return ''; }
 		local Array of String is parts: Array(["--- {{oldPath}}\n+++ {{newPath}}"]);
-		times(count: hunks:length(), worker: local Function(Int is i){
+		times hunks:length() { (Int is i)
 			parts:add(item: hunks:get(index: i):toString());
-		});
+		}
 		return parts:join(separator: "\n") . "\n";
 	}
 
 	## Formats this patch with ANSI colors for interactive terminal preview.
 	Function of String is toColoredString(){
-		if({ hunks:length() == 0 }, { return ''; });
+		if { hunks:length() == 0 } then { return ''; }
 		local String is bold: Ansi:bold();
 		local String is reset: Ansi:reset();
 		local Array of String is parts: Array(["{{bold}}--- {{oldPath}}{{reset}}\n{{bold}}+++ {{newPath}}{{reset}}"]);
-		times(count: hunks:length(), worker: local Function(Int is hi){
+		times hunks:length() { (Int is hi)
 			local PatchHunk is h: hunks:get(index: hi);
 			parts:add(item: Ansi:color256(code: 45, text: "@@ -{{h:oldStart}},{{h:oldCount}} +{{h:newStart}},{{h:newCount}} @@"));
-			times(count: h:lines:length(), worker: local Function(Int is li){
+			times h:lines:length() { (Int is li)
 				local String is ln: h:lines:get(index: li);
 				local String is prefix: ln:charAt(index: 0, default: ' ');
 				match(on: prefix, when: [
@@ -64,16 +64,16 @@ Class is Patch{
 					'+': { parts:add(item: Ansi:color256(code: 114, text: ln)); },
 					else: { parts:add(item: Ansi:color256(code: 245, text: ln)); }
 				]);
-			});
-		});
+			}
+		}
 		return parts:join(separator: "\n") . "\n";
 	}
 
 	## Computes a unified diff [Patch] between [original] and [updated].
 	Function of Patch is diff(String is oldPath, String is newPath, String is original, String is updated, Int is contextLines: 3){
-		if({ original == updated }, {
+		if { original == updated } then {
 			return Patch(oldPath: oldPath, newPath: newPath, hunks: []);
-		});
+		}
 
 		local [String] is aLines: splitLines(text: original);
 		local [String] is bLines: splitLines(text: updated);
@@ -82,18 +82,18 @@ Class is Patch{
 
 		# Trim common prefix and suffix to keep DP small on large files
 		local Int is prefixLen: 0;
-		while({ prefixLen < aLen && prefixLen < bLen && aLines:get(index: prefixLen) == bLines:get(index: prefixLen) }, {
+		while { prefixLen < aLen && prefixLen < bLen && aLines:get(index: prefixLen) == bLines:get(index: prefixLen) } {
 			prefixLen++;
-		});
+		}
 
 		local Int is suffixLen: 0;
-		while({
+		while {
 			suffixLen < (aLen - prefixLen) &&
 			suffixLen < (bLen - prefixLen) &&
 			aLines:get(index: aLen - 1 - suffixLen) == bLines:get(index: bLen - 1 - suffixLen)
-		}, {
+		} {
 			suffixLen++;
-		});
+		}
 
 		# Build full edit operations: [kind, text, oldIdx, newIdx] stored as parallel arrays
 		local [String] is opKind: [];
@@ -101,12 +101,12 @@ Class is Patch{
 		local [Int] is opOldIdx: [];
 		local [Int] is opNewIdx: [];
 
-		times(count: prefixLen, worker: local Function(Int is pi){
+		times prefixLen { (Int is pi)
 			opKind:push(item: ' ');
 			opText:push(item: aLines:get(index: pi));
 			opOldIdx:push(item: pi);
 			opNewIdx:push(item: pi);
-		});
+		}
 
 		local Int is midA: aLen - prefixLen - suffixLen;
 		local Int is midB: bLen - prefixLen - suffixLen;
@@ -123,14 +123,14 @@ Class is Patch{
 			opNewIdx: opNewIdx
 		);
 
-		times(count: suffixLen, worker: local Function(Int is si){
+		times suffixLen { (Int is si)
 			local Int is ai: aLen - suffixLen + si;
 			local Int is bi: bLen - suffixLen + si;
 			opKind:push(item: ' ');
 			opText:push(item: aLines:get(index: ai));
 			opOldIdx:push(item: ai);
 			opNewIdx:push(item: bi);
-		});
+		}
 
 		local [PatchHunk] is outHunks: groupHunks(
 			opKind: opKind,
@@ -143,16 +143,16 @@ Class is Patch{
 	}
 
 	local Function of [String] is splitLines(String is text){
-		if({ text == '' }, { return []; });
+		if { text == '' } then { return []; }
 		local Array of String is raw: text:split(delimiter: "\n");
 		local [String] is out: [];
 		local Int is limit: raw:length();
-		if({ limit > 0 && raw:get(index: limit - 1) == '' && text:endsWith(suffix: "\n") }, {
+		if { limit > 0 && raw:get(index: limit - 1) == '' && text:endsWith(suffix: "\n") } then {
 			limit--;
-		});
-		times(count: limit, worker: local Function(Int is i){
+		}
+		times limit { (Int is i)
 			out:push(item: raw:get(index: i));
-		});
+		}
 		return out;
 	}
 
@@ -168,92 +168,92 @@ Class is Patch{
 		[Int] is opOldIdx,
 		[Int] is opNewIdx
 	){
-		if({ midA == 0 && midB == 0 }, { return; });
-		if({ midA == 0 }, {
-			times(count: midB, worker: local Function(Int is j){
+		if { midA == 0 && midB == 0 } then { return; }
+		if { midA == 0 } then {
+			times midB { (Int is j)
 				opKind:push(item: '+');
 				opText:push(item: bLines:get(index: bStart + j));
 				opOldIdx:push(item: aStart);
 				opNewIdx:push(item: bStart + j);
-			});
+			}
 			return;
-		});
-		if({ midB == 0 }, {
-			times(count: midA, worker: local Function(Int is i){
+		}
+		if { midB == 0 } then {
+			times midA { (Int is i)
 				opKind:push(item: '-');
 				opText:push(item: aLines:get(index: aStart + i));
 				opOldIdx:push(item: aStart + i);
 				opNewIdx:push(item: bStart);
-			});
+			}
 			return;
-		});
+		}
 
 		# Standard LCS DP table over the trimmed middle slice (rows = midA+1, cols = midB+1)
 		local Int is cols: midB + 1;
 		local [Int] is dp: [];
-		times(count: (midA + 1) * cols, worker: local Function(Int is _k){
+		times ((midA + 1) * cols) { (Int is _k)
 			dp:push(item: 0);
-		});
+		}
 
 		local Int is i: midA - 1;
-		while({ i >= 0 }, {
+		while { i >= 0 } {
 			local Int is j: midB - 1;
-			while({ j >= 0 }, {
+			while { j >= 0 } {
 				local Int is idx: i * cols + j;
-				if({ aLines:get(index: aStart + i) == bLines:get(index: bStart + j) }, {
+				if { aLines:get(index: aStart + i) == bLines:get(index: bStart + j) } then {
 					dp:set(index: idx, item: dp:get(index: (i + 1) * cols + (j + 1)) + 1);
-				}, {
+				} else {
 					local Int is down: dp:get(index: (i + 1) * cols + j);
 					local Int is right: dp:get(index: i * cols + (j + 1));
 					dp:set(index: idx, item: if({ down >= right }, { down }, { right }));
-				});
+				}
 				j--;
-			});
+			}
 			i--;
-		});
+		}
 
 		local Int is ai: 0;
 		local Int is bi: 0;
-		while({ ai < midA && bi < midB }, {
-			if({ aLines:get(index: aStart + ai) == bLines:get(index: bStart + bi) }, {
+		while { ai < midA && bi < midB } {
+			if { aLines:get(index: aStart + ai) == bLines:get(index: bStart + bi) } then {
 				opKind:push(item: ' ');
 				opText:push(item: aLines:get(index: aStart + ai));
 				opOldIdx:push(item: aStart + ai);
 				opNewIdx:push(item: bStart + bi);
 				ai++;
 				bi++;
-			}, {
+			} else {
 				local Int is down: dp:get(index: (ai + 1) * cols + bi);
 				local Int is right: dp:get(index: ai * cols + (bi + 1));
-				if({ down >= right }, {
+				if { down >= right } then {
 					opKind:push(item: '-');
 					opText:push(item: aLines:get(index: aStart + ai));
 					opOldIdx:push(item: aStart + ai);
 					opNewIdx:push(item: bStart + bi);
 					ai++;
-				}, {
+				} else {
 					opKind:push(item: '+');
 					opText:push(item: bLines:get(index: bStart + bi));
 					opOldIdx:push(item: aStart + ai);
 					opNewIdx:push(item: bStart + bi);
 					bi++;
-				});
-			});
-		});
-		while({ ai < midA }, {
+				}
+			}
+		}
+		while { ai < midA } {
 			opKind:push(item: '-');
 			opText:push(item: aLines:get(index: aStart + ai));
 			opOldIdx:push(item: aStart + ai);
 			opNewIdx:push(item: bStart + bi);
 			ai++;
-		});
-		while({ bi < midB }, {
+		}
+		while { bi < midB } {
 			opKind:push(item: '+');
 			opText:push(item: bLines:get(index: bStart + bi));
 			opOldIdx:push(item: aStart + ai);
 			opNewIdx:push(item: bStart + bi);
 			bi++;
-		});
+		}
 	}
 
 	local Function of [PatchHunk] is groupHunks(
@@ -268,47 +268,47 @@ Class is Patch{
 		local Int is ctx: if({ contextLines < 0 }, { 0 }, { contextLines });
 		local Int is pos: 0;
 
-		while({ pos < n }, {
+		while { pos < n } {
 			# Find next non-context operation
-			while({ pos < n && opKind:get(index: pos) == ' ' }, {
+			while { pos < n && opKind:get(index: pos) == ' ' } {
 				pos++;
-			});
-			if({ pos < n }, {
+			}
+			if { pos < n } then {
 				local Int is hunkStart: if({ pos - ctx > 0 }, { pos - ctx }, { 0 });
 				local Int is lastChange: pos;
 				local Int is scan: pos + 1;
 				local Boolean is scanning: true;
-				while({ scanning && scan < n }, {
-					if({ opKind:get(index: scan) != ' ' }, {
+				while { scanning && scan < n } {
+					if { opKind:get(index: scan) != ' ' } then {
 						lastChange: scan;
 						scan++;
-					}, {
-						if({ scan - lastChange <= ctx * 2 }, {
+					} else {
+						if { scan - lastChange <= ctx * 2 } then {
 							scan++;
-						}, {
+						} else {
 							scanning: false;
-						});
-					});
-				});
+						}
+					}
+				}
 				local Int is hunkEnd: if({ lastChange + ctx < n - 1 }, { lastChange + ctx }, { n - 1 });
 
 				local [String] is hLines: [];
 				local Int is oldCount: 0;
 				local Int is newCount: 0;
 				local Int is k: hunkStart;
-				while({ k <= hunkEnd }, {
+				while { k <= hunkEnd } {
 					local String is kind: opKind:get(index: k);
 					local String is txt: opText:get(index: k);
 					hLines:push(item: kind . txt);
-					if({ kind == ' ' || kind == '-' }, { oldCount++; });
-					if({ kind == ' ' || kind == '+' }, { newCount++; });
+					if { kind == ' ' || kind == '-' } then { oldCount++; }
+					if { kind == ' ' || kind == '+' } then { newCount++; }
 					k++;
-				});
+				}
 
 				local Int is oldStart: opOldIdx:get(index: hunkStart) + 1;
 				local Int is newStart: opNewIdx:get(index: hunkStart) + 1;
-				if({ oldCount == 0 }, { oldStart: opOldIdx:get(index: hunkStart); });
-				if({ newCount == 0 }, { newStart: opNewIdx:get(index: hunkStart); });
+				if { oldCount == 0 } then { oldStart: opOldIdx:get(index: hunkStart); }
+				if { newCount == 0 } then { newStart: opNewIdx:get(index: hunkStart); }
 
 				result:push(item: PatchHunk(
 					oldStart: oldStart,
@@ -318,8 +318,8 @@ Class is Patch{
 					lines: hLines
 				));
 				pos: hunkEnd + 1;
-			});
-		});
+			}
+		}
 		return result;
 	}
 
@@ -330,66 +330,66 @@ Class is Patch{
 		local Int is n: lines:length();
 		local Int is i: 0;
 
-		while({ i < n }, {
+		while { i < n } {
 			local String is ln: lines:get(index: i);
-			if({ ln:startsWith(prefix: '--- ') }, {
+			if { ln:startsWith(prefix: '--- ') } then {
 				local String is oldP: ln:substring(start: 4, end: ln:length()):trim();
-				if({ i + 1 >= n || !lines:get(index: i + 1):startsWith(prefix: '+++ ') }, {
+				if { i + 1 >= n || !lines:get(index: i + 1):startsWith(prefix: '+++ ') } then {
 					return Result:Err(error: SpecError(
 						kind: 'patch-parse',
 						description: "Expected '+++' header after '---' at line {{i + 1}}."
 					));
-				});
+				}
 				local String is newLine: lines:get(index: i + 1);
 				local String is newP: newLine:substring(start: 4, end: newLine:length()):trim();
 				i: i + 2;
 
 				local [PatchHunk] is fileHunks: [];
-				while({ i < n && lines:get(index: i):startsWith(prefix: '@@ ') }, {
+				while { i < n && lines:get(index: i):startsWith(prefix: '@@ ') } {
 					local String is hdr: lines:get(index: i);
 					local PatchHunk is hunk: parseHunkHeader(header: hdr);
-					if({ hunk:oldStart < 0 }, {
+					if { hunk:oldStart < 0 } then {
 						return Result:Err(error: SpecError(
 							kind: 'patch-parse',
 							description: "Invalid hunk header at line {{i + 1}}: {{hdr}}"
 						));
-					});
+					}
 					i++;
 					i: readHunkBody(lines: lines, startIdx: i, n: n, hunk: hunk);
 					fileHunks:push(item: hunk);
-				});
+				}
 				patches:push(item: Patch(oldPath: oldP, newPath: newP, hunks: fileHunks));
-			}, {
+			} else {
 				i++;
-			});
-		});
+			}
+		}
 
 		return Result:Ok(value: patches);
 	}
 
 	local Function of Int is readHunkBody(Array of String is lines, Int is startIdx, Int is n, PatchHunk is hunk){
 		local Int is i: startIdx;
-		while({ i < n }, {
+		while { i < n } {
 			local String is bodyLine: lines:get(index: i);
-			if({ bodyLine:startsWith(prefix: '@@ ') || bodyLine:startsWith(prefix: '--- ') || bodyLine:startsWith(prefix: 'diff ') }, {
+			if { bodyLine:startsWith(prefix: '@@ ') || bodyLine:startsWith(prefix: '--- ') || bodyLine:startsWith(prefix: 'diff ') } then {
 				return i;
-			});
-			if({ bodyLine == "\\ No newline at end of file" }, {
+			}
+			if { bodyLine == "\\ No newline at end of file" } then {
 				i++;
-			}, {
+			} else {
 				local String is ch: bodyLine:charAt(index: 0, default: '');
-				if({ ch == ' ' || ch == '-' || ch == '+' }, {
+				if { ch == ' ' || ch == '-' || ch == '+' } then {
 					hunk:lines:push(item: bodyLine);
 					i++;
-				}, {
-					if({ bodyLine == '' && i == n - 1 }, {
+				} else {
+					if { bodyLine == '' && i == n - 1 } then {
 						i++;
-					}, {
+					} else {
 						return i;
-					});
-				});
-			});
-		});
+					}
+				}
+			}
+		}
 		return i;
 	}
 
@@ -398,9 +398,9 @@ Class is Patch{
 		local Int is minusIdx: header:indexOf(search: '-', default: -1);
 		local Int is plusIdx: header:indexOf(search: '+', default: -1);
 		local Int is endAt: header:indexOf(search: ' @@', default: -1);
-		if({ minusIdx < 0 || plusIdx < minusIdx || endAt < plusIdx }, {
+		if { minusIdx < 0 || plusIdx < minusIdx || endAt < plusIdx } then {
 			return PatchHunk(oldStart: -1);
-		});
+		}
 		local String is oldSpec: header:substring(start: minusIdx + 1, end: plusIdx):trim();
 		local String is newSpec: header:substring(start: plusIdx + 1, end: endAt):trim();
 		local [Int] is oldPair: parseRangeSpec(spec: oldSpec);
@@ -416,9 +416,9 @@ Class is Patch{
 
 	local Function of [Int] is parseRangeSpec(String is spec){
 		local Int is comma: spec:indexOf(search: ',', default: -1);
-		if({ comma < 0 }, {
+		if { comma < 0 } then {
 			return [(spec as Int), 1];
-		});
+		}
 		local String is sPart: spec:substring(start: 0, end: comma):trim();
 		local String is cPart: spec:substring(start: comma + 1, end: spec:length()):trim();
 		return [(sPart as Int), (cPart as Int)];
@@ -426,68 +426,68 @@ Class is Patch{
 
 	## Applies all hunks of this [Patch] to [original] and returns the updated text.
 	Function of Result[String, String] is applyTo(String is original){
-		if({ hunks:length() == 0 }, {
+		if { hunks:length() == 0 } then {
 			return Result:Ok(value: original);
-		});
+		}
 		local Boolean is hadTrailingNl: original:endsWith(suffix: "\n");
 		local [String] is src: splitLines(text: original);
 		local [String] is out: [];
 		local Int is cursor: 0;
 
 		local Int is hi: 0;
-		while({ hi < hunks:length() }, {
+		while { hi < hunks:length() } {
 			local PatchHunk is h: hunks:get(index: hi);
 			local Int is targetIdx: if({ h:oldCount == 0 }, { h:oldStart }, { h:oldStart - 1 });
-			if({ targetIdx < cursor || targetIdx > src:length() }, {
+			if { targetIdx < cursor || targetIdx > src:length() } then {
 				return Result:Err(error: SpecError(
 					kind: 'patch-mismatch',
 					description: "Hunk {{hi + 1}} target line {{h:oldStart}} out of range."
 				));
-			});
-			while({ cursor < targetIdx }, {
+			}
+			while { cursor < targetIdx } {
 				out:push(item: src:get(index: cursor));
 				cursor++;
-			});
+			}
 
 			local Int is li: 0;
-			while({ li < h:lines:length() }, {
+			while { li < h:lines:length() } {
 				local String is hLine: h:lines:get(index: li);
 				local String is kind: hLine:charAt(index: 0, default: ' ');
 				local String is body: if({ hLine:length() > 1 }, { hLine:substring(start: 1, end: hLine:length()) }, { '' });
-				if({ kind == ' ' || kind == '-' }, {
-					if({ cursor >= src:length() || src:get(index: cursor) != body }, {
+				if { kind == ' ' || kind == '-' } then {
+					if { cursor >= src:length() || src:get(index: cursor) != body } then {
 						return Result:Err(error: SpecError(
 							kind: 'patch-mismatch',
 							description: "Hunk {{hi + 1}} context mismatch at line {{cursor + 1}}."
 						));
-					});
-					if({ kind == ' ' }, {
+					}
+					if { kind == ' ' } then {
 						out:push(item: src:get(index: cursor));
-					});
+					}
 					cursor++;
-				}, {
-					if({ kind == '+' }, {
+				} else {
+					if { kind == '+' } then {
 						out:push(item: body);
-					});
-				});
+					}
+				}
 				li++;
-			});
+			}
 			hi++;
-		});
+		}
 
-		while({ cursor < src:length() }, {
+		while { cursor < src:length() } {
 			out:push(item: src:get(index: cursor));
 			cursor++;
-		});
+		}
 
 		local Array of String is joinParts: Array();
-		times(count: out:length(), worker: local Function(Int is oi){
+		times out:length() { (Int is oi)
 			joinParts:add(item: out:get(index: oi));
-		});
+		}
 		local String is joined: joinParts:join(separator: "\n");
-		if({ hadTrailingNl && out:length() > 0 }, {
+		if { hadTrailingNl && out:length() > 0 } then {
 			joined: joined . "\n";
-		});
+		}
 		return Result:Ok(value: joined);
 	}
 }

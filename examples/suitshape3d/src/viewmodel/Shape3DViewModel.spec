@@ -45,19 +45,19 @@ Class is Shape3DViewModel{
 
 	## Updates the 200ms moving-average FPS emitter from monotonic [nowMs].
 	Function is recordFrame(Int is nowMs){
-		if({ fpsWindowStartMs == 0 }, {
+		if { fpsWindowStartMs == 0 } then {
 			fpsWindowStartMs: nowMs;
 			return;
-		});
+		}
 		frameCount++;
 		local Int is fpsElapsed: nowMs - fpsWindowStartMs;
-		if({ fpsElapsed >= 200 }, {
+		if { fpsElapsed >= 200 } then {
 			local Float is instFps: (toFloat(value: frameCount) * 1000.0) / toFloat(value: fpsElapsed);
 			emaFps: if({ emaFps <= 0.0 }, { instFps }, { (emaFps * 0.6) + (instFps * 0.4) });
 			local Int is displayFps: toInt(value: round(value: emaFps));
 			fpsText:emit(value: "FPS: {{displayFps}}");
 			fpsWindowStartMs: nowMs;
 			frameCount: 0;
-		});
+		}
 	}
 }

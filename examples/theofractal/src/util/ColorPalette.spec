@@ -13,8 +13,8 @@ Class is ColorPalette{
 
 	Function of Int is toByte(Float is v){
 		local Int is b: toInt(value: round(value: clamp01(val: v) * 255.0));
-		if({ b < 0 }, { return 0; });
-		if({ b > 255 }, { return 255; });
+		if { b < 0 } then { return 0; }
+		if { b > 255 } then { return 255; }
 		return b;
 	}
 
@@ -31,17 +31,17 @@ Class is ColorPalette{
 
 	## Maps a normalized value [t] in `[0.0, 1.0]` (or `< 0.0` for background) to a packed [Color32] under [theme] with optional cyclic palette [offset] in `[0.0, 1.0)`.
 	Function of Int is color32ForValue(Float is t, ColorTheme is theme, Float is offset: 0.0){
-		if({ t < 0.0 }, {
+		if { t < 0.0 } then {
 			return Color32:pack(r: 10, g: 12, b: 18);
-		});
+		}
 		local Float is rawU: clamp01(val: t);
 		local Float is phase: rawU;
 		local Float is u: rawU;
-		if({ offset != 0.0 }, {
+		if { offset != 0.0 } then {
 			phase: rawU + offset;
 			phase: phase - floor(value: phase);
 			u: 1.0 - abs(value: 2.0 * phase - 1.0);
-		});
+		}
 		return match(when: [
 			{ theme == ColorTheme:GRAYSCALE }: {
 				local Int is v: toByte(v: 0.12 + 0.88 * u);
@@ -70,7 +70,7 @@ Class is ColorPalette{
 				local Float is pg: 0.04 + 0.14 * (u * u);
 				local Float is pb: 0.36 + 0.58 * sqrt(value: u);
 				local Float is dist: abs(value: phase - 0.72);
-				if({ dist > 0.5 }, { dist: 1.0 - dist; });
+				if { dist > 0.5 } then { dist: 1.0 - dist; }
 				local Float is normD: dist / 0.045;
 				local Float is band: exp(value: -(normD * normD));
 				local Int is r: toByte(v: pr + (1.0 - pr) * band);
@@ -90,27 +90,27 @@ Class is ColorPalette{
 
 	## Combines base palette color at ([paletteT], [theme], [offset]) with [edgeGlow] rim highlight and [coverage] edge AA against the background.
 	Function of Int is color32ForSample(Float is paletteT, Float is coverage, Float is edgeGlow, ColorTheme is theme, Float is offset: 0.0){
-		if({ coverage <= 0.0 || paletteT < 0.0 }, {
+		if { coverage <= 0.0 || paletteT < 0.0 } then {
 			return Color32:pack(r: 10, g: 12, b: 18);
-		});
+		}
 		local Int is base: color32ForValue(t: paletteT, theme: theme, offset: offset);
 		local Float is r: toFloat(value: Color32:red(color: base));
 		local Float is g: toFloat(value: Color32:green(color: base));
 		local Float is b: toFloat(value: Color32:blue(color: base));
 
 		local Float is gl: clamp01(val: edgeGlow) * 0.45;
-		if({ gl > 0.0 }, {
+		if { gl > 0.0 } then {
 			r: r + (255.0 - r) * gl;
 			g: g + (255.0 - g) * gl;
 			b: b + (255.0 - b) * gl;
-		});
+		}
 
 		local Float is cov: clamp01(val: coverage);
-		if({ cov < 1.0 }, {
+		if { cov < 1.0 } then {
 			r: 10.0 + (r - 10.0) * cov;
 			g: 12.0 + (g - 12.0) * cov;
 			b: 18.0 + (b - 18.0) * cov;
-		});
+		}
 
 		return Color32:pack(
 			r: toInt(value: round(value: r)),

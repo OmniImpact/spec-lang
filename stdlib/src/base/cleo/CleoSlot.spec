@@ -73,34 +73,34 @@ Class is CleoSlot{
 
 	## Computes/returns effective prefix (`String`) from [tick], [fallbackFg].
 	Function of String is effectivePrefix(Int is tick, CleoColor is fallbackFg){
-		if({ kind != 1 && kind != 2 }, {
+		if { kind != 1 && kind != 2 } then {
 			return '';
-		});
-		if({ resolved }, {
+		}
+		if { resolved } then {
 			local CleoColor is c: if({ fgColor:isSet() }, { fgColor }, { fallbackFg });
 			return c:fgSeq() . badge . Ansi:reset() . ' ';
-		});
-		if({ queued }, {
+		}
+		if { queued } then {
 			local CleoColor is c: if({ fgColor:isSet() }, { fgColor }, { fallbackFg });
 			return c:fgSeq() . shapeOffGlyph(sh: shape) . Ansi:reset() . ' ';
-		});
-		if({ kind == 1 }, {
+		}
+		if { kind == 1 } then {
 			local Int is n: frames:length();
 			local String is f: if({ n > 0 }, { frames:get(index: tick % n, default: '*') }, { '*' });
 			local CleoColor is c: if({ fgColor:isSet() }, { fgColor }, { fallbackFg });
 			return c:fgSeq() . f . Ansi:reset() . ' ';
-		});
+		}
 		# Shape throbber
 		local String is glyph: shapeOnGlyph(sh: shape);
-		if({ effect == ThrobberEffect:BLINK || effect == ThrobberEffect:BLINK_AND_COLOR }, {
-			if({ (tick % 2) == 1 }, {
+		if { effect == ThrobberEffect:BLINK || effect == ThrobberEffect:BLINK_AND_COLOR } then {
+			if { (tick % 2) == 1 } then {
 				glyph: shapeOffGlyph(sh: shape);
-			});
-		});
+			}
+		}
 		local CleoColor is activeColor: if({ fgColor:isSet() }, { fgColor }, { fallbackFg });
-		if({ (effect == ThrobberEffect:COLOR_CYCLE || effect == ThrobberEffect:BLINK_AND_COLOR) && palette:length() > 0 }, {
+		if { (effect == ThrobberEffect:COLOR_CYCLE || effect == ThrobberEffect:BLINK_AND_COLOR) && palette:length() > 0 } then {
 			activeColor: palette:get(index: tick % palette:length(), default: activeColor);
-		});
+		}
 		return activeColor:fgSeq() . glyph . Ansi:reset() . ' ';
 	}
 
@@ -110,12 +110,12 @@ Class is CleoSlot{
 		local CleoColor is effBg: if({ bgColor:isSet() }, { bgColor }, { secBg });
 		local String is padded: CleoText:padRight(text: raw, width: innerW);
 		local String is prefix: '';
-		if({ effBg:isSet() }, { prefix: prefix . effBg:bgSeq(); });
-		if({ effFg:isSet() }, { prefix: prefix . effFg:fgSeq(); });
-		if({ bold }, { prefix: prefix . Ansi:bold(); });
-		if({ prefix == '' }, {
+		if { effBg:isSet() } then { prefix: prefix . effBg:bgSeq(); }
+		if { effFg:isSet() } then { prefix: prefix . effFg:fgSeq(); }
+		if { bold } then { prefix: prefix . Ansi:bold(); }
+		if { prefix == '' } then {
 			return padded;
-		});
+		}
 		# Re-apply section/slot bg after any inner ANSI reset so full row background stays intact
 		local String is patched: padded:replaceAll(search: Ansi:reset(), replacement: Ansi:reset() . prefix);
 		return prefix . patched . Ansi:reset();
@@ -123,45 +123,45 @@ Class is CleoSlot{
 
 	## Computes/returns format row with right (`String`) from [leftPart], [rightPart], [innerW].
 	Function of String is formatRowWithRight(String is leftPart, String is rightPart, Int is innerW){
-		if({ rightPart == '' }, {
+		if { rightPart == '' } then {
 			return leftPart;
-		});
+		}
 		local Int is rw: CleoText:displayWidth(text: rightPart);
 		local Int is lw: CleoText:displayWidth(text: leftPart);
-		if({ lw + 1 + rw <= innerW }, {
+		if { lw + 1 + rw <= innerW } then {
 			return leftPart . CleoText:repeatStr(s: ' ', count: innerW - lw - rw) . rightPart;
-		});
+		}
 		local Int is avail: innerW - rw - 1;
-		if({ avail > 0 }, {
+		if { avail > 0 } then {
 			return CleoText:padRight(text: leftPart, width: avail) . ' ' . rightPart;
-		});
+		}
 		return leftPart;
 	}
 
 	## Computes/returns render inner lines (`Array of String`) from [innerW], [secFg], [secBg], [tick].
 	Function of Array of String is renderInnerLines(Int is innerW, CleoColor is secFg, CleoColor is secBg, Int is tick){
 		local Array of String is out: Array();
-		if({ kind == 0 || kind == 1 || kind == 2 }, {
+		if { kind == 0 || kind == 1 || kind == 2 } then {
 			local String is pfx: effectivePrefix(tick: tick, fallbackFg: secFg);
-			if(check: { wrap && rightText == '' && pfx == '' }, then: {
+			if { wrap && rightText == '' && pfx == '' } then {
 				local Array of String is wrapped: CleoText:wrap(text: text, maxCols: innerW);
 				local Int is wi: 0;
-				while({ wi < wrapped:length() }, {
+				while { wi < wrapped:length() } {
 					out:add(item: styleLine(raw: wrapped:get(index: wi, default: ''), innerW: innerW, secFg: secFg, secBg: secBg));
 					wi++;
-				});
+				}
 				return out;
-			});
+			}
 			local String is combined: formatRowWithRight(leftPart: pfx . text, rightPart: rightText, innerW: innerW);
 			out:add(item: styleLine(raw: combined, innerW: innerW, secFg: secFg, secBg: secBg));
 			return out;
-		});
-		if({ kind == 3 }, {
+		}
+		if { kind == 3 } then {
 			# Progress Area: text block + two-stage overlaid bar
-			if({ text != '' }, {
+			if { text != '' } then {
 				local String is header: formatRowWithRight(leftPart: text, rightPart: rightText, innerW: innerW);
 				out:add(item: styleLine(raw: header, innerW: innerW, secFg: secFg, secBg: secBg));
-			});
+			}
 			local Float is s1: Math:clamp01(val: stage1);
 			local Float is s2: Math:clamp(val: stage2, minVal: s1, maxVal: 1.0);
 
@@ -180,32 +180,32 @@ Class is CleoSlot{
 			local Int is c3: barW - c2;
 
 			local String is bar: '';
-			if({ c1 > 0 }, {
+			if { c1 > 0 } then {
 				bar: bar . stage1Color:fgSeq() . CleoText:repeatStr(s: '█', count: c1) . Ansi:reset();
-			});
-			if({ (c2 - c1) > 0 }, {
+			}
+			if { (c2 - c1) > 0 } then {
 				bar: bar . stage2Color:fgSeq() . CleoText:repeatStr(s: '▓', count: c2 - c1) . Ansi:reset();
-			});
-			if({ c3 > 0 }, {
+			}
+			if { c3 > 0 } then {
 				bar: bar . trackColor:fgSeq() . CleoText:repeatStr(s: '░', count: c3) . Ansi:reset();
-			});
+			}
 			bar: bar . pctLabel;
 			out:add(item: styleLine(raw: bar, innerW: innerW, secFg: secFg, secBg: secBg));
 			return out;
-		});
-		if({ kind == 4 }, {
-			if({ hasImage }, {
+		}
+		if { kind == 4 } then {
+			if { hasImage } then {
 				image:renderLines():each(action: local Function(String is row){
 					out:add(item: styleLine(raw: row, innerW: innerW, secFg: secFg, secBg: secBg));
 				});
-			});
-			if({ !hasImage }, {
+			}
+			if { !hasImage } then {
 				asciiLines:each(action: local Function(String is row){
 					out:add(item: styleLine(raw: row, innerW: innerW, secFg: secFg, secBg: secBg));
 				});
-			});
+			}
 			return out;
-		});
+		}
 		return out;
 	}
 }

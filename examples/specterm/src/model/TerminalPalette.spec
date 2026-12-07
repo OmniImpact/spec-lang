@@ -62,7 +62,7 @@ Class is TerminalPalette{
 
 	## Returns the ARGB color for a standard 16-color ANSI index (`0..15`).
 	Function of Int is ansi16(Int is idx){
-		if({ idx >= 0 && idx < 16 }, { return TerminalPalette:ANSI_16:get(index: idx); });
+		if { idx >= 0 && idx < 16 } then { return TerminalPalette:ANSI_16:get(index: idx); }
 		return defaultFg();
 	}
 

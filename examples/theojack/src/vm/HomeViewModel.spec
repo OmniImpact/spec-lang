@@ -48,12 +48,12 @@ Class is HomeViewModel{
 	}
 
 	Function of Boolean is onTick(){
-		if({ aboutOpen:current() }, { return false; });
+		if { aboutOpen:current() } then { return false; }
 		local Int is now: monotonicMs();
-		if({ now - lastCardMs >= 1000 }, {
+		if { now - lastCardMs >= 1000 } then {
 			randomizeCard();
 			return true;
-		});
+		}
 		return false;
 	}
 

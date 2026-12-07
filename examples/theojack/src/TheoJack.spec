@@ -23,7 +23,7 @@ Class is TheoJack{
 		local HomeViewModel is homeVm: HomeViewModel(
 			initialStyle: storage:cardStyle,
 			onOpenPlay: {
-				if({ screens:length() > 0 && homeVms:length() > 0 }, {
+				if { screens:length() > 0 && homeVms:length() > 0 } then {
 					local TheoScreen is scr: screens:get(index: 0);
 					local HomeViewModel is hvm: homeVms:get(index: 0);
 					local GameViewModel is gvm: GameViewModel(
@@ -33,10 +33,10 @@ Class is TheoJack{
 						onHome: { scr:pop(); }
 					);
 					scr:push(frame: GameFrame(vm: gvm));
-				});
+				}
 			},
 			onOpenRules: {
-				if({ screens:length() > 0 && homeVms:length() > 0 }, {
+				if { screens:length() > 0 && homeVms:length() > 0 } then {
 					local TheoScreen is scr: screens:get(index: 0);
 					local HomeViewModel is hvm: homeVms:get(index: 0);
 					local RulesViewModel is rvm: RulesViewModel(
@@ -44,10 +44,10 @@ Class is TheoJack{
 						onDone: { scr:pop(); }
 					);
 					scr:push(frame: RulesFrame(vm: rvm));
-				});
+				}
 			},
 			onOpenOptions: {
-				if({ screens:length() > 0 && homeVms:length() > 0 }, {
+				if { screens:length() > 0 && homeVms:length() > 0 } then {
 					local TheoScreen is scr: screens:get(index: 0);
 					local HomeViewModel is hvm: homeVms:get(index: 0);
 					local OptionsViewModel is ovm: OptionsViewModel(
@@ -62,7 +62,7 @@ Class is TheoJack{
 						}
 					);
 					scr:push(frame: OptionsFrame(vm: ovm));
-				});
+				}
 			},
 			onQuit: { app:quit(); }
 		);

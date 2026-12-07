@@ -32,15 +32,15 @@ Class is ThreadScopeRegistry{
 	Function is pop(Int is tid){
 		Thread:mutexLock(handle: mutex);
 		local Int is i: threadIds:length() - 1;
-		while({ i >= 0 }, {
-			if({ threadIds:get(index: i) == tid }, {
+		while { i >= 0 } {
+			if { threadIds:get(index: i) == tid } then {
 				threadIds:removeAt(index: i);
 				scopeAddrs:removeAt(index: i);
 				i: -1;
-			}, {
+			} else {
 				i: i - 1;
-			});
-		});
+			}
+		}
 		Thread:mutexUnlock(handle: mutex);
 	}
 
@@ -50,14 +50,14 @@ Class is ThreadScopeRegistry{
 		local Int is found: 0;
 		Thread:mutexLock(handle: mutex);
 		local Int is i: threadIds:length() - 1;
-		while({ i >= 0 }, {
-			if({ threadIds:get(index: i) == tid }, {
+		while { i >= 0 } {
+			if { threadIds:get(index: i) == tid } then {
 				found: scopeAddrs:get(index: i);
 				i: -1;
-			}, {
+			} else {
 				i: i - 1;
-			});
-		});
+			}
+		}
 		Thread:mutexUnlock(handle: mutex);
 		return found;
 	}

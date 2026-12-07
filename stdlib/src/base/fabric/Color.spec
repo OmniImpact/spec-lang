@@ -120,13 +120,13 @@ Class is Color{
 		local Float is minC: Math:min(a: r, b: Math:min(a: g, b: b));
 		local Float is l: (maxC + minC) * 0.5;
 		local Float is d: maxC - minC;
-		if({ d <= 0.00001 }, {
+		if { d <= 0.00001 } then {
 			return Color:fromArgb(argb: argb);
-		});
+		}
 		local Float is s: if({ l > 0.5 }, { d / (2.0 - maxC - minC) }, { d / (maxC + minC) });
 		local Float is h: (hueDeg() / 360.0) + (degrees / 360.0);
-		while({ h < 0.0 }, { h: h + 1.0; });
-		while({ h >= 1.0 }, { h: h - 1.0; });
+		while { h < 0.0 } { h: h + 1.0; }
+		while { h >= 1.0 } { h: h - 1.0; }
 
 		local Float is q: if({ l < 0.5 }, { l * (1.0 + s) }, { l + s - l * s });
 		local Float is p: 2.0 * l - q;
@@ -139,13 +139,13 @@ Class is Color{
 	## Computes/returns saturate (`Color`) from [amount].
 	Function of Color is saturate(Float is amount){
 		local Int is avg: (red() + green() + blue()) / 3;
-		if({ amount < 0.0 }, {
+		if { amount < 0.0 } then {
 			local Float is k: Color:clamp01(v: 0.0 - amount);
 			local Int is r: Color:clampByte(v: red() + ((((avg - red()) as Float) * k) + 0.5) as Int);
 			local Int is g: Color:clampByte(v: green() + ((((avg - green()) as Float) * k) + 0.5) as Int);
 			local Int is b: Color:clampByte(v: blue() + ((((avg - blue()) as Float) * k) + 0.5) as Int);
 			return Color(r: r, g: g, b: b, a: alpha());
-		});
+		}
 		local Float is k: Color:clamp01(v: amount) * 2.0;
 		local Int is r: Color:clampByte(v: red() + ((((red() - avg) as Float) * k) + 0.5) as Int);
 		local Int is g: Color:clampByte(v: green() + ((((green() - avg) as Float) * k) + 0.5) as Int);
@@ -191,7 +191,7 @@ Class is Color{
 		local Float is maxC: Math:max(a: r, b: Math:max(a: g, b: b));
 		local Float is minC: Math:min(a: r, b: Math:min(a: g, b: b));
 		local Float is d: maxC - minC;
-		if({ d <= 0.00001 }, { return 0.0; });
+		if { d <= 0.00001 } then { return 0.0; }
 		local Float is h: match(when: [
 			{ maxC == r }: { ((g - b) / d) + if({ g < b }, { 6.0 }, { 0.0 }) },
 			{ maxC == g }: { ((b - r) / d) + 2.0 },
@@ -208,7 +208,7 @@ Class is Color{
 		local Float is maxC: Math:max(a: r, b: Math:max(a: g, b: b));
 		local Float is minC: Math:min(a: r, b: Math:min(a: g, b: b));
 		local Float is d: maxC - minC;
-		if({ d <= 0.00001 }, { return 0.0; });
+		if { d <= 0.00001 } then { return 0.0; }
 		local Float is l: (maxC + minC) * 0.5;
 		return if({ l > 0.5 }, { d / (2.0 - maxC - minC) }, { d / (maxC + minC) });
 	}

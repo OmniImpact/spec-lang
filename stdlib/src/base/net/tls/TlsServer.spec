@@ -35,9 +35,9 @@ Class is TlsServer{
 	Function of Boolean is loadPemCredentials(String is certPem, String is keyPem){
 		local Array of Array of Int is certs: Pem:decodeBlocks(pemText: certPem, label: 'CERTIFICATE');
 		local Array of Array of Int is keys: Pem:decodeBlocks(pemText: keyPem, label: 'PRIVATE KEY');
-		if({ certs:length() == 0 || keys:length() == 0 }, { return false; });
+		if { certs:length() == 0 || keys:length() == 0 } then { return false; }
 		local Array of Int is seed: Pem:extractEd25519Seed(der: keys:get(index: 0));
-		if({ seed:length() != 32 }, { return false; });
+		if { seed:length() != 32 } then { return false; }
 		certChain: certs;
 		ed25519Seed: seed;
 		return true;
@@ -49,7 +49,7 @@ Class is TlsServer{
 		listener: Socket():listen(host: host, port: port, backlog: backlog, onError: local Function(SpecError of NetError is _e){
 			failed: true;
 		});
-		if({ failed || !listener:isOpen() }, { return false; });
+		if { failed || !listener:isOpen() } then { return false; }
 		running: true;
 		return true;
 	}
@@ -67,10 +67,10 @@ Class is TlsServer{
 	## Accepts one TCP client and performs the TLS 1.3 server handshake.
 	Function of TlsServerSession is accept(Int is timeoutMs: 15000){
 		local TlsServerSession is sess: TlsServerSession();
-		if({ !running }, { return sess; });
+		if { !running } then { return sess; }
 		local Boolean is err: false;
 		local Socket is client: listener:accept(onError: local Function(SpecError of NetError is _e){ err: true; });
-		if({ err || !client:isOpen() }, { return sess; });
+		if { err || !client:isOpen() } then { return sess; }
 		sess:acceptHandshake(clientSocket: client, certChain: certChain, ed25519Seed: ed25519Seed, timeoutMs: timeoutMs);
 		return sess;
 	}

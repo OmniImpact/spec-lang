@@ -46,7 +46,7 @@ Class is FtpServer{
 		listener: Socket():listen(host: host, port: port, backlog: backlog, onError: local Function(SpecError of NetError is _e){
 			failed: true;
 		});
-		if({ failed || !listener:isOpen() }, { return false; });
+		if { failed || !listener:isOpen() } then { return false; }
 		running: true;
 		return true;
 	}
@@ -69,25 +69,25 @@ Class is FtpServer{
 		local Array of String is parts: combined:split(delimiter: '/');
 		local Array of String is stack: Array();
 		local Int is i: 0;
-		while({ i < parts:length() }, {
+		while { i < parts:length() } {
 			local String is seg: parts:get(index: i, default: '');
-			if({ seg == '' || seg == '.' }, {
+			if { seg == '' || seg == '.' } then {
 				# skip
-			}, {
-				if({ seg == '..' }, {
-					if({ stack:length() > 0 }, { stack:pop(default: ''); });
-				}, {
+			} else {
+				if { seg == '..' } then {
+					if { stack:length() > 0 } then { stack:pop(default: ''); }
+				} else {
 					stack:add(item: seg);
-				});
-			});
+				}
+			}
 			i: i + 1;
-		});
-		if({ stack:length() == 0 }, { return '/'; });
+		}
+		if { stack:length() == 0 } then { return '/'; }
 		return '/' . stack:join(separator: '/');
 	}
 
 	local Function of String is toFsPath(String is vPath){
-		if({ vPath == '/' }, { return rootDir; });
+		if { vPath == '/' } then { return rootDir; }
 		return rootDir . vPath;
 	}
 
@@ -99,45 +99,45 @@ Class is FtpServer{
 	}
 
 	local Function is sendLine(Socket is sock, String is line){
-		if({ sock:sendString(text: line . "\r\n", onError: local Function(SpecError of NetError is _e){}) < 0 }, {
+		if { sock:sendString(text: line . "\r\n", onError: local Function(SpecError of NetError is _e){}) < 0 } then {
 			sock:close();
-		});
+		}
 	}
 
 	local Function is handleListCmd(Socket is ctrl, Socket is pasvListener, String is cwd, String is arg){
-		if({ !pasvListener:isOpen() }, {
+		if { !pasvListener:isOpen() } then {
 			sendLine(sock: ctrl, line: '425 Use PASV first');
 			return;
-		});
+		}
 		sendLine(sock: ctrl, line: '150 Opening data connection');
 		local Socket is dataSock: pasvListener:accept(onError: local Function(SpecError of NetError is _e){});
 		local String is listV: if({ arg == '' }, { cwd }, { normalizeVPath(cwd: cwd, arg: arg) });
 		local Array of String is entries: Dir:dirList(path: toFsPath(vPath: listV));
 		local Array of String is listParts: Array();
 		local Int is ei: 0;
-		while({ ei < entries:length() }, {
+		while { ei < entries:length() } {
 			listParts:add(item: entries:get(index: ei, default: '') . "\r\n");
 			ei: ei + 1;
-		});
+		}
 		local String is listing: listParts:join(separator: '');
-		if({ dataSock:isOpen() }, {
+		if { dataSock:isOpen() } then {
 			local Int is _sent: dataSock:sendString(text: listing, onError: local Function(SpecError of NetError is _e){});
 			dataSock:close();
-		});
+		}
 		pasvListener:close();
 		sendLine(sock: ctrl, line: '226 Transfer complete');
 	}
 
 	local Function is handleRetrCmd(Socket is ctrl, Socket is pasvListener, String is cwd, String is arg){
 		local String is fFs: toFsPath(vPath: normalizeVPath(cwd: cwd, arg: arg));
-		if({ !pasvListener:isOpen() }, {
+		if { !pasvListener:isOpen() } then {
 			sendLine(sock: ctrl, line: '425 Use PASV first');
 			return;
-		});
-		if({ !File:fileExists(path: fFs) }, {
+		}
+		if { !File:fileExists(path: fFs) } then {
 			sendLine(sock: ctrl, line: '550 File not found');
 			return;
-		});
+		}
 		sendLine(sock: ctrl, line: '150 Opening data connection');
 		local Socket is dataSock: pasvListener:accept(onError: local Function(SpecError of NetError is _e){});
 		local String is content: File:fileRead(
@@ -146,37 +146,37 @@ Class is FtpServer{
 			onError: local Function(SpecError of FileError is _e){},
 			default: ''
 		);
-		if({ dataSock:isOpen() }, {
+		if { dataSock:isOpen() } then {
 			local Int is _sent: dataSock:sendString(text: content, onError: local Function(SpecError of NetError is _e){});
 			dataSock:close();
-		});
+		}
 		pasvListener:close();
 		sendLine(sock: ctrl, line: '226 Transfer complete');
 	}
 
 	local Function is handleStorCmd(Socket is ctrl, Socket is pasvListener, String is cwd, String is arg){
 		local String is fFs: toFsPath(vPath: normalizeVPath(cwd: cwd, arg: arg));
-		if({ !pasvListener:isOpen() }, {
+		if { !pasvListener:isOpen() } then {
 			sendLine(sock: ctrl, line: '425 Use PASV first');
 			return;
-		});
+		}
 		sendLine(sock: ctrl, line: '150 Ready to receive');
 		local Socket is dataSock: pasvListener:accept(onError: local Function(SpecError of NetError is _e){});
 		local String is payload: '';
-		if({ dataSock:isOpen() }, {
+		if { dataSock:isOpen() } then {
 			dataSock:setTimeout(timeoutMs: clientTimeoutMs);
 			local Boolean is readingData: true;
-			while({ readingData }, {
+			while { readingData } {
 				local Boolean is dErr: false;
 				local String is c: dataSock:receiveString(maxBytes: 8192, onError: local Function(SpecError of NetError is _e){ dErr: true; });
-				if({ dErr || c:byteLength() == 0 }, {
+				if { dErr || c:byteLength() == 0 } then {
 					readingData: false;
-				}, {
+				} else {
 					payload: payload . c;
-				});
-			});
+				}
+			}
 			dataSock:close();
-		});
+		}
 		pasvListener:close();
 		local Boolean is wrote: File:fileWrite(
 			path: fFs,
@@ -184,11 +184,11 @@ Class is FtpServer{
 			onSuccess: local Function(Int is _n){},
 			onError: local Function(SpecError of FileError is _e){}
 		);
-		if({ wrote }, {
+		if { wrote } then {
 			sendLine(sock: ctrl, line: '226 Transfer complete');
-		}, {
+		} else {
 			sendLine(sock: ctrl, line: '550 Write failed');
-		});
+		}
 	}
 
 	local Function is handleSession(Socket is ctrl){
@@ -201,121 +201,121 @@ Class is FtpServer{
 		local Socket is pasvListener: Socket();
 		local Boolean is sessionOpen: true;
 
-		while({ sessionOpen }, {
+		while { sessionOpen } {
 			local Int is nl: rx:indexOf(search: "\n", default: -1);
-			while({ nl < 0 && sessionOpen }, {
+			while { nl < 0 && sessionOpen } {
 				local Boolean is err: false;
 				local String is chunk: ctrl:receiveString(maxBytes: 4096, onError: local Function(SpecError of NetError is _e){ err: true; });
-				if({ err || chunk:byteLength() == 0 }, {
+				if { err || chunk:byteLength() == 0 } then {
 					sessionOpen: false;
-				}, {
+				} else {
 					rx: rx . chunk;
 					nl: rx:indexOf(search: "\n", default: -1);
-				});
-			});
-			if({ sessionOpen && nl >= 0 }, {
+				}
+			}
+			if { sessionOpen && nl >= 0 } then {
 				local String is rawLine: rx:substring(start: 0, end: nl):trim();
 				rx: rx:substring(start: nl + 1, end: rx:length());
 				local Int is sp: rawLine:indexOf(search: ' ', default: -1);
 				local String is cmd: if({ sp >= 0 }, { rawLine:substring(start: 0, end: sp):toUpper() }, { rawLine:toUpper() });
 				local String is arg: if({ sp >= 0 }, { rawLine:substring(start: sp + 1, end: rawLine:length()):trim() }, { '' });
 
-				if({ cmd == 'QUIT' }, {
+				if { cmd == 'QUIT' } then {
 					sendLine(sock: ctrl, line: '221 Goodbye');
 					sessionOpen: false;
-				}, { if({ cmd == 'USER' }, {
+				} else { if { cmd == 'USER' } then {
 					pendingUser: arg;
-					if({ !requireAuth }, {
+					if { !requireAuth } then {
 						authed: true;
 						sendLine(sock: ctrl, line: '230 Logged in');
-					}, {
+					} else {
 						sendLine(sock: ctrl, line: '331 Password required');
-					});
-				}, { if({ cmd == 'PASS' }, {
-					if({ !requireAuth || (pendingUser == expectedUser && arg == expectedPass) }, {
+					}
+				} else { if { cmd == 'PASS' } then {
+					if { !requireAuth || (pendingUser == expectedUser && arg == expectedPass) } then {
 						authed: true;
 						sendLine(sock: ctrl, line: '230 Logged in');
-					}, {
+					} else {
 						sendLine(sock: ctrl, line: '530 Login incorrect');
-					});
-				}, { if({ cmd == 'SYST' }, {
+					}
+				} else { if { cmd == 'SYST' } then {
 					sendLine(sock: ctrl, line: '215 UNIX Type: L8');
-				}, { if({ cmd == 'FEAT' }, {
+				} else { if { cmd == 'FEAT' } then {
 					sendLine(sock: ctrl, line: '211 End');
-				}, { if({ cmd == 'NOOP' }, {
+				} else { if { cmd == 'NOOP' } then {
 					sendLine(sock: ctrl, line: '200 OK');
-				}, { if({ cmd == 'TYPE' }, {
+				} else { if { cmd == 'TYPE' } then {
 					sendLine(sock: ctrl, line: '200 Type set');
-				}, { if({ !authed }, {
+				} else { if { !authed } then {
 					sendLine(sock: ctrl, line: '530 Not logged in');
-				}, { if({ cmd == 'PWD' }, {
+				} else { if { cmd == 'PWD' } then {
 					sendLine(sock: ctrl, line: "257 \"{{cwd}}\" is current directory");
-				}, { if({ cmd == 'CWD' }, {
+				} else { if { cmd == 'CWD' } then {
 					local String is targetV: normalizeVPath(cwd: cwd, arg: arg);
 					local String is targetFs: toFsPath(vPath: targetV);
-					if({ Dir:isDir(path: targetFs) }, {
+					if { Dir:isDir(path: targetFs) } then {
 						cwd: targetV;
 						sendLine(sock: ctrl, line: '250 Directory changed');
-					}, {
+					} else {
 						sendLine(sock: ctrl, line: '550 Directory not found');
-					});
-				}, { if({ cmd == 'CDUP' }, {
+					}
+				} else { if { cmd == 'CDUP' } then {
 					cwd: normalizeVPath(cwd: cwd, arg: '..');
 					sendLine(sock: ctrl, line: '250 Directory changed');
-				}, { if({ cmd == 'PASV' }, {
+				} else { if { cmd == 'PASV' } then {
 					pasvListener:close();
 					local Boolean is pErr: false;
 					pasvListener: Socket():listen(host: pasvHost, port: 0, backlog: 4, onError: local Function(SpecError of NetError is _e){ pErr: true; });
-					if({ pErr || !pasvListener:isOpen() }, {
+					if { pErr || !pasvListener:isOpen() } then {
 						sendLine(sock: ctrl, line: '425 Cannot open passive connection');
-					}, {
+					} else {
 						local Int is pPort: pasvListener:localPort();
-						if({ ctrl:sendString(text: formatPasvReply(ip: pasvHost, port: pPort), onError: local Function(SpecError of NetError is _e){}) < 0 }, {
+						if { ctrl:sendString(text: formatPasvReply(ip: pasvHost, port: pPort), onError: local Function(SpecError of NetError is _e){}) < 0 } then {
 							ctrl:close();
-						});
-					});
-				}, { if({ cmd == 'LIST' }, {
+						}
+					}
+				} else { if { cmd == 'LIST' } then {
 					handleListCmd(ctrl: ctrl, pasvListener: pasvListener, cwd: cwd, arg: arg);
-				}, { if({ cmd == 'RETR' }, {
+				} else { if { cmd == 'RETR' } then {
 					handleRetrCmd(ctrl: ctrl, pasvListener: pasvListener, cwd: cwd, arg: arg);
-				}, { if({ cmd == 'STOR' }, {
+				} else { if { cmd == 'STOR' } then {
 					handleStorCmd(ctrl: ctrl, pasvListener: pasvListener, cwd: cwd, arg: arg);
-				}, { if({ cmd == 'DELE' }, {
+				} else { if { cmd == 'DELE' } then {
 					local String is fV: normalizeVPath(cwd: cwd, arg: arg);
 					local String is fFs: toFsPath(vPath: fV);
 					local Boolean is ok: File:fileRemove(path: fFs, onError: local Function(SpecError of FileError is _e){});
-					if({ ok }, { sendLine(sock: ctrl, line: '250 File deleted'); }, { sendLine(sock: ctrl, line: '550 Delete failed'); });
-				}, { if({ cmd == 'SIZE' }, {
+					if { ok } then { sendLine(sock: ctrl, line: '250 File deleted'); } else { sendLine(sock: ctrl, line: '550 Delete failed'); }
+				} else { if { cmd == 'SIZE' } then {
 					local String is fV: normalizeVPath(cwd: cwd, arg: arg);
 					local String is fFs: toFsPath(vPath: fV);
-					if({ File:fileExists(path: fFs) }, {
+					if { File:fileExists(path: fFs) } then {
 						sendLine(sock: ctrl, line: "213 {{Dir:fileSize(path: fFs)}}");
-					}, {
+					} else {
 						sendLine(sock: ctrl, line: '550 File not found');
-					});
-				}, { if({ cmd == 'MKD' }, {
+					}
+				} else { if { cmd == 'MKD' } then {
 					local String is dV: normalizeVPath(cwd: cwd, arg: arg);
 					local Boolean is ok: Dir:makeDirAll(path: toFsPath(vPath: dV));
-					if({ ok }, { sendLine(sock: ctrl, line: "257 \"{{dV}}\" created"); }, { sendLine(sock: ctrl, line: '550 MKD failed'); });
-				}, { if({ cmd == 'RMD' }, {
+					if { ok } then { sendLine(sock: ctrl, line: "257 \"{{dV}}\" created"); } else { sendLine(sock: ctrl, line: '550 MKD failed'); }
+				} else { if { cmd == 'RMD' } then {
 					local String is dV: normalizeVPath(cwd: cwd, arg: arg);
 					local Boolean is ok2: Dir:removeDir(path: toFsPath(vPath: dV));
-					if({ ok2 }, { sendLine(sock: ctrl, line: '250 Directory removed'); }, { sendLine(sock: ctrl, line: '550 RMD failed'); });
-				}, {
+					if { ok2 } then { sendLine(sock: ctrl, line: '250 Directory removed'); } else { sendLine(sock: ctrl, line: '550 RMD failed'); }
+				} else {
 					sendLine(sock: ctrl, line: '502 Command not implemented');
-				}); }); }); }); }); }); }); }); }); }); }); }); }); }); }); }); }); }); });
-			});
-		});
+				} } } } } } } } } } } } } } } } } } }
+			}
+		}
 		pasvListener:close();
 		ctrl:close();
 	}
 
 	## Accepts and handles one FTP client session synchronously.
 	Function of Boolean is serveOne(){
-		if({ !running }, { return false; });
+		if { !running } then { return false; }
 		local Boolean is err: false;
 		local Socket is client: listener:accept(onError: local Function(SpecError of NetError is _e){ err: true; });
-		if({ err || !client:isOpen() }, { return false; });
+		if { err || !client:isOpen() } then { return false; }
 		handleSession(ctrl: client);
 		return true;
 	}
@@ -323,17 +323,17 @@ Class is FtpServer{
 	## Runs a concurrent FTP accept loop inside [scope] until `stop()` is called.
 	Function is serve(ThreadScope is scope){
 		local ReadOnly of FtpServer is roSrv: ReadOnly(value: :);
-		while({ running }, {
-			if({ listener:poll(mode: 1, timeoutMs: 100) }, {
+		while { running } {
+			if { listener:poll(mode: 1, timeoutMs: 100) } then {
 				local Boolean is err: false;
 				local Socket is client: listener:accept(onError: local Function(SpecError of NetError is _e){ err: true; });
-				if({ !err && client:isOpen() }, {
+				if { !err && client:isOpen() } then {
 					local Shared of Socket is shClient: Shared(value: client);
 					scope:spawn(task: local Function(){
 						roSrv:get():handleSession(ctrl: shClient:get());
 					});
-				});
-			});
-		});
+				}
+			}
+		}
 	}
 }

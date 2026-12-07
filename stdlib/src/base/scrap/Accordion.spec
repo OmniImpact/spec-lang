@@ -44,7 +44,7 @@ Class of Node is Accordion{
 		:onToggle: onToggle;
 		:tooltip: tooltip;
 		addChild(child: child);
-		if({ !expanded }, { child:visible: false; });
+		if { !expanded } then { child:visible: false; }
 	}
 
 	## Returns `true` if this node can accept keyboard focus.
@@ -64,20 +64,20 @@ Class of Node is Accordion{
 
 	## Sets the expanded state programmatically.
 	Function is setExpanded(Boolean is next){
-		if({ expanded != next }, {
+		if { expanded != next } then {
 			expanded: next;
-			if({ children:length() > 0 }, {
+			if { children:length() > 0 } then {
 				children:get(index: 0):visible: next;
-			});
+			}
 			markLayoutDirty();
-		});
+		}
 	}
 
 	local Function is toggleExpanded(){
 		expanded: !expanded;
-		if({ children:length() > 0 }, {
+		if { children:length() > 0 } then {
 			children:get(index: 0):visible: expanded;
-		});
+		}
 		local Function is cb: onToggle;
 		cb(expanded);
 		markLayoutDirty();
@@ -102,11 +102,11 @@ Class of Node is Accordion{
 		local Int is fpx: px(pt: activeTheme:sizes:baseTextPt * uiSf);
 		local Int is padX: px(pt: activeTheme:sizes:controlPaddingPt * 2.0 * uiSf);
 		local Int is minHeaderW: padX * 3 + DrawContext:measureWidth(text: title, pixelHeight: fpx);
-		if({ !expanded || children:length() == 0 }, {
+		if { !expanded || children:length() == 0 } then {
 			local Int is w: if({ c:isBoundedW() }, { c:maxW }, { minHeaderW });
-			if({ w < minHeaderW }, { w: minHeaderW; });
+			if { w < minHeaderW } then { w: minHeaderW; }
 			return Size(width: c:clampW(w: w), height: c:clampH(h: hh));
-		});
+		}
 		local Int is pad: bodyPadPx();
 		local Int is availW: if({ c:isBoundedW() }, {
 			if({ c:maxW > pad * 2 }, { c:maxW - pad * 2 }, { 0 })
@@ -117,7 +117,7 @@ Class of Node is Accordion{
 		local Size is cs: children:get(index: 0):measure(c: Constraints(minW: 0, maxW: availW, minH: 0, maxH: availH));
 		local Int is contentW: cs:width + pad * 2;
 		local Int is totalW: if({ contentW > minHeaderW }, { contentW }, { minHeaderW });
-		if({ c:isBoundedW() && c:maxW > totalW }, { totalW: c:maxW; });
+		if { c:isBoundedW() && c:maxW > totalW } then { totalW: c:maxW; }
 		local Int is totalH: hh + cs:height + pad * 2;
 		return Size(width: c:clampW(w: totalW), height: c:clampH(h: totalH));
 	}
@@ -125,9 +125,9 @@ Class of Node is Accordion{
 	## Arranges this node and its children inside [bounds].
 	replace Function is onArrange(Rect is bounds){
 		local Int is hh: headerHeightPx();
-		if({ hh > bounds:height }, { hh: bounds:height; });
+		if { hh > bounds:height } then { hh: bounds:height; }
 		headerBounds: Rect(x: bounds:x, y: bounds:y, width: bounds:width, height: hh);
-		if({ expanded && children:length() > 0 }, {
+		if { expanded && children:length() > 0 } then {
 			local Node is ch: children:get(index: 0);
 			ch:visible: true;
 			local Int is pad: bodyPadPx();
@@ -136,17 +136,17 @@ Class of Node is Accordion{
 			local Int is cw: if({ bodyBounds:width > pad * 2 }, { bodyBounds:width - pad * 2 }, { 0 });
 			local Int is chH: if({ bodyBounds:height > pad * 2 }, { bodyBounds:height - pad * 2 }, { 0 });
 			ch:arrange(bounds: Rect(x: bodyBounds:x + pad, y: bodyBounds:y + pad, width: cw, height: chH));
-		}, {
+		} else {
 			bodyBounds: Rect();
-			if({ children:length() > 0 }, {
+			if { children:length() > 0 } then {
 				children:get(index: 0):visible: false;
-			});
-		});
+			}
+		}
 	}
 
 	## Executes paint with [ctx].
 	replace Function is paint(DrawContext is ctx){
-		if({ !visible }, { return; });
+		if { !visible } then { return; }
 		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
 		local Float is sf: activeScale:factor * uiSf;
 		local EffectConfig is fx: if({ hovered }, { activeTheme:effects:hover }, {
@@ -161,29 +161,29 @@ Class of Node is Accordion{
 			scaleFactor: sf,
 			effect: fx
 		);
-		if({ headerTintKind != 0 }, {
+		if { headerTintKind != 0 } then {
 			local Color is tc: if({ headerTintKind > 0 }, {
 				activeTheme:tints:positive:baseColorA()
 			}, {
 				activeTheme:tints:negative:baseColorA()
 			});
 			ctx:fillRect(x: headerBounds:x, y: headerBounds:y, w: headerBounds:width, h: headerBounds:height, color: tc:withAlphaByte(a: 72):toArgb());
-		});
+		}
 
 		local Int is padX: px(pt: activeTheme:sizes:controlPaddingPt * 2.0 * uiSf);
 		local Int is fpx: px(pt: activeTheme:sizes:baseTextPt * uiSf);
 		local Int is iconSz: px(pt: (activeTheme:sizes:baseTextPt * 0.85) * uiSf);
-		if({ iconSz < 6 }, { iconSz: 6; });
+		if { iconSz < 6 } then { iconSz: 6; }
 		local Int is iconX: headerBounds:x + padX;
 		local Int is iconY: headerBounds:y + ((headerBounds:height - iconSz) / 2);
 		local String is customSvg: if({ expanded }, { expandedIconSvg }, { collapsedIconSvg });
-		if({ customSvg != '' }, {
+		if { customSvg != '' } then {
 			Icon:draw(ctx: ctx, svg: customSvg, x: iconX, y: iconY, w: iconSz, h: iconSz, tint: activeTheme:foreground);
-		}, {
+		} else {
 			local Int is fg: activeTheme:foreground:background:fill:baseColorA():toArgb();
 			local Int is dir: if({ expanded }, { Triangle:DOWN }, { Triangle:RIGHT });
 			Triangle:draw(ctx: ctx, x: iconX, y: iconY, w: iconSz, h: iconSz, color: fg, direction: dir);
-		});
+		}
 
 		local Int is th: DrawContext:measureHeight(pixelHeight: fpx);
 		local Int is textX: iconX + iconSz + padX;
@@ -197,7 +197,7 @@ Class of Node is Accordion{
 			bold: true
 		);
 
-		if({ expanded && bodyBounds:height > 0 && children:length() > 0 }, {
+		if { expanded && bodyBounds:height > 0 && children:length() > 0 } then {
 			activeTheme:panel:render(
 				ctx: ctx,
 				x: bodyBounds:x,
@@ -209,35 +209,35 @@ Class of Node is Accordion{
 			ctx:setClip(x: bodyBounds:x, y: bodyBounds:y, w: bodyBounds:width, h: bodyBounds:height);
 			children:get(index: 0):paint(ctx: ctx);
 			ctx:clearClip();
-		});
+		}
 	}
 
 	## Processes input [ev] and returns `true` if handled.
 	replace Function of Boolean is onEvent(InputEvent is ev){
-		if({ !visible }, { return false; });
+		if { !visible } then { return false; }
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
-		if({ pe:kind == 1 }, {
+		if { pe:kind == 1 } then {
 			hovered: headerBounds:contains(px: pe:x, py: pe:y);
-		});
-		if({ pe:kind == 2 && pe:isLeftButton() && headerBounds:contains(px: pe:x, py: pe:y) }, {
-			if({ !pe:pressed }, {
+		}
+		if { pe:kind == 2 && pe:isLeftButton() && headerBounds:contains(px: pe:x, py: pe:y) } then {
+			if { !pe:pressed } then {
 				toggleExpanded();
-			});
+			}
 			return true;
-		});
-		if({ expanded && children:length() > 0 }, {
-			if({ children:get(index: 0):onEvent(ev: ev) }, { return true; });
-		});
+		}
+		if { expanded && children:length() > 0 } then {
+			if { children:get(index: 0):onEvent(ev: ev) } then { return true; }
+		}
 		return onHandleEvent(ev: ev);
 	}
 
 	## Handles the handle event callback with [ev].
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
-		if({ pe:kind == 4 && pe:pressed && focused && (pe:key == KeyCode:ENTER || pe:key == KeyCode:SPACE) }, {
+		if { pe:kind == 4 && pe:pressed && focused && (pe:key == KeyCode:ENTER || pe:key == KeyCode:SPACE) } then {
 			toggleExpanded();
 			return true;
-		});
+		}
 		return false;
 	}
 }

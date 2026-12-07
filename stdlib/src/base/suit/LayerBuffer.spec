@@ -46,17 +46,17 @@ Class is LayerBuffer{
 
 	## Returns the producer-owned back [SuitCanvas], resized to ([width], [height]) if needed.
 	Function of SuitCanvas is acquireBack(Int is width, Int is height){
-		if({ width > 0 && height > 0 }, {
+		if { width > 0 && height > 0 } then {
 			back:resize(width: width, height: height);
-		});
+		}
 		return back;
 	}
 
 	## Swaps the completed back buffer to front and advances [generation] atomically.
 	Function of Int is publish(Int is x: -999999, Int is y: -999999){
 		lock:lock();
-		if({ x != -999999 }, { :x: x; });
-		if({ y != -999999 }, { :y: y; });
+		if { x != -999999 } then { :x: x; }
+		if { y != -999999 } then { :y: y; }
 		local SuitCanvas is tmp: front;
 		front: back;
 		back: tmp;
@@ -78,7 +78,7 @@ Class is LayerBuffer{
 
 	## Copies the current front buffer into [dst] at ([x], [y]) under lock, handling alpha when [transparent] is true.
 	Function is compositeInto(SuitCanvas is dst){
-		if({ !visible }, { return; });
+		if { !visible } then { return; }
 		lock:lock();
 		push(action: local Function(){ lock:unlock(); });
 		local Int is sw: front:width;
@@ -87,47 +87,47 @@ Class is LayerBuffer{
 		local Int is dstPtr: dst:pixelsAddr();
 		local Int is dw: dst:width;
 		local Int is dh: dst:height;
-		if({ srcPtr == 0 || dstPtr == 0 || sw <= 0 || sh <= 0 || dw <= 0 || dh <= 0 }, {
+		if { srcPtr == 0 || dstPtr == 0 || sw <= 0 || sh <= 0 || dw <= 0 || dh <= 0 } then {
 			return;
-		});
+		}
 
 		local Int is dx0: x;
 		local Int is dy0: y;
 		local Int is sx0: 0;
 		local Int is sy0: 0;
-		if({ dx0 < 0 }, { sx0: 0 - dx0; dx0: 0; });
-		if({ dy0 < 0 }, { sy0: 0 - dy0; dy0: 0; });
+		if { dx0 < 0 } then { sx0: 0 - dx0; dx0: 0; }
+		if { dy0 < 0 } then { sy0: 0 - dy0; dy0: 0; }
 		local Int is copyW: sw - sx0;
-		if({ dx0 + copyW > dw }, { copyW: dw - dx0; });
+		if { dx0 + copyW > dw } then { copyW: dw - dx0; }
 		local Int is copyH: sh - sy0;
-		if({ dy0 + copyH > dh }, { copyH: dh - dy0; });
+		if { dy0 + copyH > dh } then { copyH: dh - dy0; }
 
-		if({ copyW <= 0 || copyH <= 0 }, {
+		if { copyW <= 0 || copyH <= 0 } then {
 			return;
-		});
+		}
 
-		if({ !transparent }, {
+		if { !transparent } then {
 			local Int is row: 0;
 			local Int is rowBytes: copyW * 4;
-			while({ row < copyH }, {
+			while { row < copyH } {
 				local Int is sOff: ((sy0 + row) * sw + sx0) * 4;
 				local Int is dOff: ((dy0 + row) * dw + dx0) * 4;
 				Mem:copy(dst: dstPtr + dOff, src: srcPtr + sOff, bytes: rowBytes);
 				row: row + 1;
-			});
-		}, {
+			}
+		} else {
 			local Int is row: 0;
-			while({ row < copyH }, {
+			while { row < copyH } {
 				local Int is col: 0;
 				local Int is sRowBase: (sy0 + row) * sw + sx0;
 				local Int is dRowBase: (dy0 + row) * dw + dx0;
-				while({ col < copyW }, {
+				while { col < copyW } {
 					local Int is sp: Mem:loadI32(ptr: srcPtr, byteOffset: (sRowBase + col) * 4);
 					local Int is sa: (sp >> 24) & 255;
-					if({ sa == 255 }, {
+					if { sa == 255 } then {
 						Mem:storeI32(ptr: dstPtr, byteOffset: (dRowBase + col) * 4, val: sp);
-					}, {
-						if({ sa > 0 }, {
+					} else {
+						if { sa > 0 } then {
 							local Int is dp: Mem:loadI32(ptr: dstPtr, byteOffset: (dRowBase + col) * 4);
 							local Int is invA: 255 - sa;
 							local Int is sr: (sp >> 16) & 255;
@@ -141,13 +141,13 @@ Class is LayerBuffer{
 							local Int is ob: ((sb * sa) + (db * invA)) / 255;
 							local Int is outPx: (255 << 24) | (or << 16) | (og << 8) | ob;
 							Mem:storeI32(ptr: dstPtr, byteOffset: (dRowBase + col) * 4, val: outPx);
-						});
-					});
+						}
+					}
 					col: col + 1;
-				});
+				}
 				row: row + 1;
-			});
-		});
+			}
+		}
 	}
 
 	## True when either front or back canvas holds an allocated pixel buffer.

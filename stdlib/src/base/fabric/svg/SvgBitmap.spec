@@ -15,7 +15,7 @@ Class is SvgBitmap{
 
 	## Destroys native/backing storage owned by this instance.
 	Function is destroy(){
-		if({ maskAddr != 0 }, { Mem:free(ptr: maskAddr); maskAddr: 0; });
-		if({ argbAddr != 0 }, { Mem:free(ptr: argbAddr); argbAddr: 0; });
+		if { maskAddr != 0 } then { Mem:free(ptr: maskAddr); maskAddr: 0; }
+		if { argbAddr != 0 } then { Mem:free(ptr: argbAddr); argbAddr: 0; }
 	}
 }

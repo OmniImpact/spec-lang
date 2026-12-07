@@ -18,11 +18,11 @@ Class is PiTelemetry{
 	Function is reset(Int is threads){
 		atomicPut(slot: SLOT_SAMPLES, value: 0);
 		atomicPut(slot: SLOT_HITS, value: 0);
-		times(count: threads, worker: local Function(Int is wi){
+		times threads { (Int is wi)
 			atomicPut(slot: SLOT_COORDS_BASE + wi * 2, value: 500);
 			atomicPut(slot: SLOT_COORDS_BASE + wi * 2 + 1, value: 500);
 			atomicPut(slot: SLOT_ACTIVE_BASE + wi, value: 0);
-		});
+		}
 	}
 
 	## Atomically adds a completed batch's [batchSamples] and [batchHits] to the global totals.

@@ -24,79 +24,79 @@ Class is SpecServ{
 		local Int is cutoff: nowMs - 60000;
 		local Int is firstValid: 0;
 		local Int is n: reqTimestamps:length();
-		while({ firstValid < n && reqTimestamps:get(index: firstValid, default: 0) < cutoff }, {
+		while { firstValid < n && reqTimestamps:get(index: firstValid, default: 0) < cutoff } {
 			firstValid++;
-		});
-		if({ firstValid > 0 }, {
+		}
+		if { firstValid > 0 } then {
 			local Array of Int is kept: Array();
 			local Int is i: firstValid;
-			while({ i < n }, {
+			while { i < n } {
 				kept:add(item: reqTimestamps:get(index: i, default: 0));
 				i++;
-			});
+			}
 			reqTimestamps: kept;
-		});
+		}
 	}
 
 	local Function of Int is sampleCpuTenths(){
 		local Int is nowWall: monotonicUs();
 		local Int is nowCpu: cpuTimeUs();
 		local Int is dWall: nowWall - lastWallUs;
-		if({ dWall >= 1000000 }, {
+		if { dWall >= 1000000 } then {
 			local Int is dCpu: nowCpu - lastCpuUs;
-			if({ dCpu < 0 }, { dCpu: 0; });
+			if { dCpu < 0 } then { dCpu: 0; }
 			cachedCpuTenths: (dCpu * 1000) / dWall;
 			lastWallUs: nowWall;
 			lastCpuUs: nowCpu;
-		});
+		}
 		return cachedCpuTenths;
 	}
 
 	local Function is recordLog(Array of String is history, String is logFile, String is msg){
 		line(text: msg);
 		history:add(item: msg);
-		if({ msg:startsWith(prefix: ':') }, {
+		if { msg:startsWith(prefix: ':') } then {
 			local Int is nowMs: monotonicMs();
 			reqTimestamps:add(item: nowMs);
 			pruneOldRequests(nowMs: nowMs);
-		});
-		if({ logFile != '' }, {
+		}
+		if { logFile != '' } then {
 			fileAppend(path: logFile, content: "{{msg}}\n", onSuccess: local Function(Int is _n){}, onError: local Function(Any is _e){});
-		});
+		}
 	}
 
 	local Function of Boolean is handleControlClient(Socket is client, Array of String is history){
 		client:setTimeout(timeoutMs: 1000);
 		local String is cmd: client:receiveString(maxBytes: 1024, onError: local Function(SpecError is _e){}):trim();
-		if({ cmd == 'STOP' }, {
+		if { cmd == 'STOP' } then {
 			client:sendString(text: "OK\n", onError: local Function(SpecError is _e){});
 			client:close();
 			return true;
-		});
-		if({ cmd:startsWith(prefix: 'LOGS') }, {
+		}
+		if { cmd:startsWith(prefix: 'LOGS') } then {
 			local Int is cursor: 0;
-			if({ cmd:length() > 5 }, {
+			if { cmd:length() > 5 } then {
 				cursor: cmd:substring(start: 5, end: cmd:length()):trim():parseInt(default: 0);
-			});
-			if({ cursor < 0 }, { cursor: 0; });
+			}
+			if { cursor < 0 } then { cursor: 0; }
 			local Int is total: history:length();
-			if({ cursor > total }, { cursor: total; });
+			if { cursor > total } then { cursor: total; }
 			local String is out: '';
 			local Int is i: cursor;
-			while({ i < total }, {
+			while { i < total } {
 				out: "{{out}}LOG {{history:get(index: i, default: '')}}\n";
 				i++;
-			});
+			}
 			local Int is nowMs: monotonicMs();
 			pruneOldRequests(nowMs: nowMs);
 			local Int is cpuTenths: sampleCpuTenths();
 			local Int is rssKb: currentMemoryKb();
-			if({ rssKb <= 0 }, { rssKb: peakMemoryKb(); });
+			if { rssKb <= 0 } then { rssKb: peakMemoryKb(); }
 			local Int is reqCount: reqTimestamps:length();
 			out: "{{out}}STATS {{cpuTenths}} {{rssKb}} {{reqCount}}\n";
 			out: "{{out}}END {{total}}\n";
 			client:sendString(text: out, onError: local Function(SpecError is _e){});
-		});
+		}
 		client:close();
 		return false;
 	}
@@ -111,104 +111,104 @@ Class is SpecServ{
 		lastCpuUs: cpuTimeUs();
 
 		local ServerConfig is cfg: ServerConfig();
-		if({ fileExists(path: cfgPath) }, {
+		if { fileExists(path: cfgPath) } then {
 			cfg: ServerConfig():loadFromFile(path: cfgPath);
-		}, {
-			if({ dirList(path: 'examples/specserv/site'):length() > 0 }, {
+		} else {
+			if { dirList(path: 'examples/specserv/site'):length() > 0 } then {
 				cfg:addDirectory(name: 'Spec Docs', directory: 'examples/specserv/site', port: 0, enabled: true);
-			});
-		});
+			}
+		}
 
 		local [SiteServer] is servers: [];
-		times(count: cfg:sites:length(), worker: local Function(Int is i){
+		times cfg:sites:length() { (Int is i)
 			local SiteConfig is sc: cfg:sites:get(index: i);
-			if({ sc:enabled }, {
+			if { sc:enabled } then {
 				servers:push(item: SiteServer(site: sc));
-			});
-		});
+			}
+		}
 
 		local Array of String is history: Array();
-		if({ servers:length() == 0 }, {
+		if { servers:length() == 0 } then {
 			recordLog(history: history, logFile: logFile, msg: 'SpecServ: no enabled sites to serve.');
 			return;
-		});
+		}
 
 		local Boolean is hasControl: false;
 		local Socket is controlListener: Socket();
-		if({ controlPort > 0 }, {
+		if { controlPort > 0 } then {
 			local Boolean is ctrlOk: true;
 			controlListener: listen(host: '127.0.0.1', port: controlPort, onError: local Function(SpecError of NetError is err){
 				ctrlOk: false;
 				recordLog(history: history, logFile: logFile, msg: "Control socket error: {{err:description}}");
 			});
-			if({ ctrlOk && controlListener:isOpen() }, {
+			if { ctrlOk && controlListener:isOpen() } then {
 				hasControl: true;
-			});
-		});
+			}
+		}
 
 		ThreadScope:open(
 			onError: local Function of Boolean(SpecError is _err){ true },
 			body: local Function(ThreadScope is scope){
-				times(count: servers:length(), worker: local Function(Int is i){
+				times servers:length() { (Int is i)
 					local ReadOnly of SiteServer is roSrv: ReadOnly(value: servers:get(index: i));
 					scope:spawn(task: local Function(){
 						roSrv:get():serveLoop();
 					});
-				});
+				}
 
 				recordLog(history: history, logFile: logFile, msg: "SpecServ running ({{servers:length()}} site(s)). Press Ctrl-C to stop.");
 				local Boolean is keepRunning: true;
-				while({ keepRunning }, {
-					times(count: servers:length(), worker: local Function(Int is i){
+				while { keepRunning } {
+					times servers:length() { (Int is i)
 						local SiteServer is srv: servers:get(index: i);
 						local Boolean is draining: true;
-						while({ draining }, {
+						while { draining } {
 							local String is msg: srv:logChannel:tryReceive(default: '');
-							if({ msg != '' }, {
+							if { msg != '' } then {
 								recordLog(history: history, logFile: logFile, msg: msg);
-							}, {
+							} else {
 								draining: false;
-							});
-						});
-					});
-					if({ hasControl }, {
-						if({ controlListener:poll(mode: 1, timeoutMs: 30) }, {
+							}
+						}
+					}
+					if { hasControl } then {
+						if { controlListener:poll(mode: 1, timeoutMs: 30) } then {
 							local Boolean is accOk: true;
 							local Socket is client: controlListener:accept(onError: local Function(SpecError of NetError is _e){
 								accOk: false;
 							});
-							if({ accOk && client:isOpen() }, {
-								if({ handleControlClient(client: client, history: history) }, {
+							if { accOk && client:isOpen() } then {
+								if { handleControlClient(client: client, history: history) } then {
 									keepRunning: false;
-								});
-							});
-						});
-					}, {
+								}
+							}
+						}
+					} else {
 						sleep(milliseconds: 50);
-					});
-				});
+					}
+				}
 
-				times(count: servers:length(), worker: local Function(Int is i){
+				times servers:length() { (Int is i)
 					servers:get(index: i):requestStop();
-				});
+				}
 				sleep(milliseconds: 120);
-				times(count: servers:length(), worker: local Function(Int is i){
+				times servers:length() { (Int is i)
 					local SiteServer is srv: servers:get(index: i);
 					local Boolean is draining: true;
-					while({ draining }, {
+					while { draining } {
 						local String is msg: srv:logChannel:tryReceive(default: '');
-						if({ msg != '' }, {
+						if { msg != '' } then {
 							recordLog(history: history, logFile: logFile, msg: msg);
-						}, {
+						} else {
 							draining: false;
-						});
-					});
-				});
+						}
+					}
+				}
 			}
 		);
 
-		if({ hasControl }, {
+		if { hasControl } then {
 			controlListener:close();
-		});
+		}
 	}
 }

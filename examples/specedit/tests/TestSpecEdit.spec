@@ -76,10 +76,10 @@ Class of SpecUnitTest is TestSpecEdit{
 
 		local Array of TreeNode is nodes: Array();
 		local Int is i: 0;
-		while({ i < 20 }, {
+		while { i < 20 } {
 			nodes:add(item: TreeNode(id: 'n{i}', label: 'very_long_filename_that_overflows_horizontally_{i}.spec'));
 			i: i + 1;
-		});
+		}
 
 		local TreeView is treeView: TreeView();
 		treeView:setRoots(roots: nodes);

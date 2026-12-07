@@ -90,7 +90,7 @@ Class of FillStyle, FillStyleBase is LinearFill{
 		local Float is uy: sin(value: rad);
 		local Float is proj: (u - centerX) * ux + (v - centerY) * uy;
 		local Float is halfSpan: 0.5;
-		if({ bounds == GradientBounds:CIRCUMSCRIBE }, {
+		if { bounds == GradientBounds:CIRCUMSCRIBE } then {
 			local Float is p00: (0.0 - centerX) * ux + (0.0 - centerY) * uy;
 			local Float is p10: (1.0 - centerX) * ux + (0.0 - centerY) * uy;
 			local Float is p01: (0.0 - centerX) * ux + (1.0 - centerY) * uy;
@@ -100,46 +100,46 @@ Class of FillStyle, FillStyleBase is LinearFill{
 			local Float is a01: if({ p01 < 0.0 }, { 0.0 - p01 }, { p01 });
 			local Float is a11: if({ p11 < 0.0 }, { 0.0 - p11 }, { p11 });
 			halfSpan: a00;
-			if({ a10 > halfSpan }, { halfSpan: a10; });
-			if({ a01 > halfSpan }, { halfSpan: a01; });
-			if({ a11 > halfSpan }, { halfSpan: a11; });
-			if({ halfSpan < 0.001 }, { halfSpan: 0.001; });
-		});
-		if({ reflected }, {
+			if { a10 > halfSpan } then { halfSpan: a10; }
+			if { a01 > halfSpan } then { halfSpan: a01; }
+			if { a11 > halfSpan } then { halfSpan: a11; }
+			if { halfSpan < 0.001 } then { halfSpan: 0.001; }
+		}
+		if { reflected } then {
 			local Float is absP: if({ proj < 0.0 }, { 0.0 - proj }, { proj });
 			local Float is dist: absP / halfSpan;
-			if({ b <= 0.001 }, {
+			if { b <= 0.001 } then {
 				t: if({ dist <= 0.01 }, { 1.0 }, { 0.0 });
-			}, { if({ b >= 0.999 }, {
+			} else { if { b >= 0.999 } then {
 				t: 1.0;
-			}, {
+			} else {
 				local Float is lo: if({ b > 0.5 }, { (b - 0.5) * 2.0 }, { 0.0 });
 				local Float is hi: if({ b > 0.5 }, { 1.0 }, { b * 2.0 });
 				local Float is span: if({ hi - lo < 0.001 }, { 0.001 }, { hi - lo });
 				t: 1.0 - Color:clamp01(v: (dist - lo) / span);
-			}); });
-		}, {
+			} }
+		} else {
 			local Float is pos: 0.5 + proj / (2.0 * halfSpan);
-			if({ b <= 0.001 }, {
+			if { b <= 0.001 } then {
 				t: if({ pos >= 0.5 }, { 1.0 }, { 0.0 });
-			}, { if({ b >= 0.999 }, {
+			} else { if { b >= 0.999 } then {
 				t: 0.5;
-			}, { if({ b > 0.5 }, {
+			} else { if { b > 0.5 } then {
 				local Float is edge: 1.0 - b;
-				if({ pos <= edge }, {
+				if { pos <= edge } then {
 					t: Color:clamp01(v: pos / edge) * 0.5;
-				}, { if({ pos >= b }, {
+				} else { if { pos >= b } then {
 					t: 0.5 + Color:clamp01(v: (pos - b) / edge) * 0.5;
-				}, {
+				} else {
 					t: 0.5;
-				}); });
-			}, {
+				} }
+			} else {
 				local Float is lo: 0.5 - b;
 				local Float is hi: 0.5 + b;
 				local Float is span: if({ hi - lo < 0.001 }, { 0.001 }, { hi - lo });
 				t: Color:clamp01(v: (pos - lo) / span);
-			}); }); });
-		});
+			} } }
+		}
 		return applyEffects(c: colorA:mix(other: colorB, t: quantizeSmooth(t: t, smooth: smooth)));
 	}
 
@@ -204,27 +204,27 @@ Class of FillStyle, FillStyleBase is LinearFill{
 		Boolean is reflected
 	){
 		local Float is proj: (u - centerX) * ux + (v - centerY) * uy;
-		if({ reflected }, {
+		if { reflected } then {
 			local Float is absP: if({ proj < 0.0 }, { 0.0 - proj }, { proj });
 			local Float is dist: absP / linHalfSpan;
-			if({ b <= 0.001 }, { return if({ dist <= 0.01 }, { 1.0 }, { 0.0 }); });
-			if({ b >= 0.999 }, { return 1.0; });
+			if { b <= 0.001 } then { return if { dist <= 0.01 } then { 1.0 } else { 0.0 }; }
+			if { b >= 0.999 } then { return 1.0; }
 			return 1.0 - Color:clamp01(v: (dist - lo) / spanR);
-		});
+		}
 		local Float is pos: 0.5 + proj / (2.0 * linHalfSpan);
-		if({ b <= 0.001 }, { return if({ pos >= 0.5 }, { 1.0 }, { 0.0 }); });
-		if({ b >= 0.999 }, { return 0.5; });
-		if({ b > 0.5 }, {
-			if({ pos <= linEdge }, { return Color:clamp01(v: pos / linEdge) * 0.5; });
-			if({ pos >= b }, { return 0.5 + Color:clamp01(v: (pos - b) / linEdge) * 0.5; });
+		if { b <= 0.001 } then { return if { pos >= 0.5 } then { 1.0 } else { 0.0 }; }
+		if { b >= 0.999 } then { return 0.5; }
+		if { b > 0.5 } then {
+			if { pos <= linEdge } then { return Color:clamp01(v: pos / linEdge) * 0.5; }
+			if { pos >= b } then { return 0.5 + Color:clamp01(v: (pos - b) / linEdge) * 0.5; }
 			return 0.5;
-		});
+		}
 		return Color:clamp01(v: (pos - linLo) / linSpan);
 	}
 
 	local Function of Float is computeLinHalfSpan(Float is ux, Float is uy){
 		local Float is linHalfSpan: 0.5;
-		if({ bounds == GradientBounds:CIRCUMSCRIBE }, {
+		if { bounds == GradientBounds:CIRCUMSCRIBE } then {
 			local Float is p00: (0.0 - centerX) * ux + (0.0 - centerY) * uy;
 			local Float is p10: (1.0 - centerX) * ux + (0.0 - centerY) * uy;
 			local Float is p01: (0.0 - centerX) * ux + (1.0 - centerY) * uy;
@@ -234,11 +234,11 @@ Class of FillStyle, FillStyleBase is LinearFill{
 			local Float is a01: if({ p01 < 0.0 }, { 0.0 - p01 }, { p01 });
 			local Float is a11: if({ p11 < 0.0 }, { 0.0 - p11 }, { p11 });
 			linHalfSpan: a00;
-			if({ a10 > linHalfSpan }, { linHalfSpan: a10; });
-			if({ a01 > linHalfSpan }, { linHalfSpan: a01; });
-			if({ a11 > linHalfSpan }, { linHalfSpan: a11; });
-			if({ linHalfSpan < 0.001 }, { linHalfSpan: 0.001; });
-		});
+			if { a10 > linHalfSpan } then { linHalfSpan: a10; }
+			if { a01 > linHalfSpan } then { linHalfSpan: a01; }
+			if { a11 > linHalfSpan } then { linHalfSpan: a11; }
+			if { linHalfSpan < 0.001 } then { linHalfSpan: 0.001; }
+		}
 		return linHalfSpan;
 	}
 
@@ -282,18 +282,18 @@ Class of FillStyle, FillStyleBase is LinearFill{
 		local Int is bB: colorB:blue();
 		local Int is bA: colorB:alpha();
 		local Int is py: yStart;
-		while({ py < yEnd }, {
+		while { py < yEnd } {
 			local Float is v: ((py - y) as Float + 0.5) / hf;
 			local Int is px: cX0;
-			while({ px < cX1 }, {
+			while { px < cX1 } {
 				local Float is cov: 1.0;
-				if({ r > 0 }, {
+				if { r > 0 } then {
 					local Float is sd: roundBoxSd(px: (px as Float) + 0.5, py: (py as Float) + 0.5, cx: cx, cy: cy, halfW: halfW, halfH: halfH, r: rf);
 					cov: Math:clamp01(val: 0.5 - sd);
-				});
-				if({ cov > 0.0 }, {
+				}
+				if { cov > 0.0 } then {
 					local Float is u: ((px - x) as Float + 0.5) / wf;
-					if({ fastFx }, {
+					if { fastFx } then {
 						local Float is t: evalLinearFastT(
 							u: u,
 							v: v,
@@ -308,10 +308,10 @@ Class of FillStyle, FillStyleBase is LinearFill{
 							spanR: spanR,
 							reflected: reflected
 						);
-						if({ useQuant }, {
+						if { useQuant } then {
 							local Int is qi: ((t * qMaxIdx) + 0.5) as Int;
 							t: (qi as Float) / qMaxIdx;
-						});
+						}
 						blendFastFxPixel(
 							pixelsPtr: pixelsPtr,
 							strideW: strideW,
@@ -333,7 +333,7 @@ Class of FillStyle, FillStyleBase is LinearFill{
 							t: t,
 							cov: cov
 						);
-					}, {
+					} else {
 						local Color is c: sampleAt(u: u, v: v);
 						local Int is ab: (((c:alpha() as Float) * cov) + 0.5) as Int;
 						blendDirect(
@@ -350,11 +350,11 @@ Class of FillStyle, FillStyleBase is LinearFill{
 							srcB: c:blue(),
 							srcA: ab
 						);
-					});
-				});
+					}
+				}
 				px: px + 1;
-			});
+			}
 			py: py + 1;
-		});
+		}
 	}
 }

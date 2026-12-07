@@ -42,26 +42,26 @@ Class of Fractal is SierpinskiFractal{
 		local Float is scy: worldToScreenYUp(wy: cy, yMax: yMax, invSpanY: invSpanY, h: h);
 
 		local Float is minX: sax;
-		if({ sbx < minX }, { minX: sbx; });
-		if({ scx < minX }, { minX: scx; });
+		if { sbx < minX } then { minX: sbx; }
+		if { scx < minX } then { minX: scx; }
 		local Float is maxX: sax;
-		if({ sbx > maxX }, { maxX: sbx; });
-		if({ scx > maxX }, { maxX: scx; });
+		if { sbx > maxX } then { maxX: sbx; }
+		if { scx > maxX } then { maxX: scx; }
 		local Float is minY: say;
-		if({ sby < minY }, { minY: sby; });
-		if({ scy < minY }, { minY: scy; });
+		if { sby < minY } then { minY: sby; }
+		if { scy < minY } then { minY: scy; }
 		local Float is maxY: say;
-		if({ sby > maxY }, { maxY: sby; });
-		if({ scy > maxY }, { maxY: scy; });
+		if { sby > maxY } then { maxY: sby; }
+		if { scy > maxY } then { maxY: scy; }
 
-		if({ maxX < -1.0 || minX >= toFloat(value: w) + 1.0 || maxY < -1.0 || minY >= toFloat(value: h) + 1.0 }, {
+		if { maxX < -1.0 || minX >= toFloat(value: w) + 1.0 || maxY < -1.0 || minY >= toFloat(value: h) + 1.0 } then {
 			return;
-		});
+		}
 
 		local Float is bw: maxX - minX;
 		local Float is bh: maxY - minY;
-		if({ (bw <= 1.5 && bh <= 1.5) || depth >= 48 }, {
-			if({ depth > lastIterations }, { lastIterations: depth; });
+		if { (bw <= 1.5 && bh <= 1.5) || depth >= 48 } then {
+			if { depth > lastIterations } then { lastIterations: depth; }
 			local Float is t: clamp01(val: 0.25 + 0.75 * ((ay + 0.5) / 1.5));
 			local Int is ix0: toInt(value: round(value: sax));
 			local Int is iy0: toInt(value: round(value: say));
@@ -73,7 +73,7 @@ Class of Fractal is SierpinskiFractal{
 			drawLine(grid: grid, w: w, h: h, x0: ix1, y0: iy1, x1: ix2, y1: iy2, val: t);
 			drawLine(grid: grid, w: w, h: h, x0: ix2, y0: iy2, x1: ix0, y1: iy0, val: t);
 			return;
-		});
+		}
 
 		local Float is abx: (ax + bx) * 0.5;
 		local Float is aby: (ay + by) * 0.5;

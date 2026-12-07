@@ -25,41 +25,41 @@ Class of SpecUnitTest is TestSpecLsp{
 	}
 
 	local Function of String is resolveRoot(){
-		if({ fileExists(path: 'utilities/speclsp/src/SpecLsp.spec') }, {
+		if { fileExists(path: 'utilities/speclsp/src/SpecLsp.spec') } then {
 			return '.';
-		});
+		}
 		local String is specEnv: Process:getEnv(key: 'SPEC_BIN', default: '');
-		if({ specEnv != '' }, {
+		if { specEnv != '' } then {
 			local String is d: :dirOf(path: specEnv);
-			if({ fileExists(path: d . '/../utilities/speclsp/src/SpecLsp.spec') }, {
+			if { fileExists(path: d . '/../utilities/speclsp/src/SpecLsp.spec') } then {
 				return d . '/..';
-			});
-		});
+			}
+		}
 		local String is exeDir: Dir:exeDir();
-		if({ exeDir != '' && fileExists(path: exeDir . '/../utilities/speclsp/src/SpecLsp.spec') }, {
+		if { exeDir != '' && fileExists(path: exeDir . '/../utilities/speclsp/src/SpecLsp.spec') } then {
 			return exeDir . '/..';
-		});
+		}
 		return '.';
 	}
 
 	local Function of String is resolveCompiler(String is root){
 		local String is envBin: Process:getEnv(key: 'SPEC_BIN', default: '');
-		if({ envBin != '' && fileExists(path: envBin) }, {
+		if { envBin != '' && fileExists(path: envBin) } then {
 			return envBin;
-		});
+		}
 		local String is exeSuf: Uri:exeSuffix();
-		if({ fileExists(path: root . '/bin/spec' . exeSuf) }, {
+		if { fileExists(path: root . '/bin/spec' . exeSuf) } then {
 			return root . '/bin/spec' . exeSuf;
-		});
+		}
 		return 'bin/spec' . exeSuf;
 	}
 
 	local Function of String is resolveSpecLsp(String is root){
 		local String is exeSuf: Uri:exeSuffix();
 		local String is cand: root . '/bin/speclsp' . exeSuf;
-		if({ fileExists(path: cand) }, {
+		if { fileExists(path: cand) } then {
 			return cand;
-		});
+		}
 		local String is specBin: :resolveCompiler(root: root);
 		local String is tmpDir: :dirOf(path: Uri:tempFile());
 		local String is built: tmpDir . '/speclsp_test_bin' . exeSuf;
@@ -103,14 +103,14 @@ Class of SpecUnitTest is TestSpecLsp{
 		fileWrite(path: inPath, content: reqs, onSuccess: {}, onError: {});
 
 		local Int is code: 1;
-		if({ Process:osName() == 'windows' }, {
+		if { Process:osName() == 'windows' } then {
 			local String is lspWin: lsp:replaceAll(search: '/', replacement: '\\');
 			local String is inWin: inPath:replaceAll(search: '/', replacement: '\\');
 			local String is outWin: outPath:replaceAll(search: '/', replacement: '\\');
 			code: Process:execute(command: 'cmd.exe', args: Array(['/c', lspWin . ' < ' . inWin . ' > ' . outWin]));
-		}, {
+		} else {
 			code: Process:execute(command: '/bin/sh', args: Array(['-c', lsp . ' < ' . inPath . ' > ' . outPath]));
-		});
+		}
 		Assert:areEqualInt(0, code);
 
 		local String is outRaw: fileRead(path: outPath, default: '', onSuccess: {}, onError: {});

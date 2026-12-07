@@ -17,9 +17,9 @@ Class of Emitter is TextEmitter{
 		initEmitter(replay: replay);
 		textValue: initial;
 		replayBuffer: Array();
-		if({ replay != 0 }, {
+		if { replay != 0 } then {
 			replayBuffer:add(item: initial);
-		});
+		}
 	}
 
 	## Returns the most recent string value.
@@ -30,24 +30,24 @@ Class of Emitter is TextEmitter{
 	## Emits a new string [value].
 	Function is emit(String is value){
 		textValue: value;
-		if({ replayCount != 0 }, {
+		if { replayCount != 0 } then {
 			replayBuffer:add(item: value);
-			if({ replayCount > 0 && replayBuffer:length() > replayCount }, {
+			if { replayCount > 0 && replayBuffer:length() > replayCount } then {
 				replayBuffer:removeAt(index: 0);
-			});
-		});
+			}
+		}
 		notifyCollectors(value: value);
 	}
 
 	## Executes replay into with [collector].
 	replace Function is replayInto(Collector is collector){
 		local Int is i: 0;
-		while({ i < replayBuffer:length() }, {
-			if({ collector:active }, {
+		while { i < replayBuffer:length() } {
+			if { collector:active } then {
 				collector:onSignal(value: replayBuffer:get(index: i));
-			});
+			}
 			i: i + 1;
-		});
+		}
 	}
 
 	## Attaches a callback directly as a [TextCollector] and returns it.
@@ -64,10 +64,10 @@ Class of Emitter is TextEmitter{
 		local TextEmitter is out: TextEmitter(initial: initVal, replay: replayCount);
 		local Boolean is first: true;
 		attach(collector: TextCollector(onEmit: local Function(String is v){
-			if({ first }, {
+			if { first } then {
 				first: false;
 				return;
-			});
+			}
 			local String is mapped: fn(v);
 			out:emit(value: mapped);
 		}));
@@ -82,18 +82,18 @@ Class of Emitter is TextEmitter{
 		local Boolean is firstA: true;
 		local Boolean is firstB: true;
 		attach(collector: TextCollector(onEmit: local Function(String is a){
-			if({ firstA }, {
+			if { firstA } then {
 				firstA: false;
 				return;
-			});
+			}
 			local String is res: fn(a, other:current());
 			out:emit(value: res);
 		}));
 		other:attach(collector: TextCollector(onEmit: local Function(String is b){
-			if({ firstB }, {
+			if { firstB } then {
 				firstB: false;
 				return;
-			});
+			}
 			local String is res: fn(current(), b);
 			out:emit(value: res);
 		}));
@@ -109,34 +109,34 @@ Class of Emitter is TextEmitter{
 		local Boolean is firstA: true;
 		local Boolean is firstB: true;
 		attach(collector: TextCollector(onEmit: local Function(String is a){
-			if({ firstA }, {
+			if { firstA } then {
 				firstA: false;
 				return;
-			});
+			}
 			qA:add(item: a);
-			if({ qB:length() > 0 }, {
+			if { qB:length() > 0 } then {
 				local String is av: qA:get(index: 0);
 				local String is bv: qB:get(index: 0);
 				qA:removeAt(index: 0);
 				qB:removeAt(index: 0);
 				local String is res: fn(av, bv);
 				out:emit(value: res);
-			});
+			}
 		}));
 		other:attach(collector: TextCollector(onEmit: local Function(String is b){
-			if({ firstB }, {
+			if { firstB } then {
 				firstB: false;
 				return;
-			});
+			}
 			qB:add(item: b);
-			if({ qA:length() > 0 }, {
+			if { qA:length() > 0 } then {
 				local String is av: qA:get(index: 0);
 				local String is bv: qB:get(index: 0);
 				qA:removeAt(index: 0);
 				qB:removeAt(index: 0);
 				local String is res: fn(av, bv);
 				out:emit(value: res);
-			});
+			}
 		}));
 		return out;
 	}

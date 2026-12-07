@@ -23,7 +23,7 @@ Class is Hand{
 	Function of Int is score(){
 		local Int is total: 0;
 		local Int is aces: 0;
-		times(count: cards:length(), worker: local Function(Int is i){
+		times cards:length() { (Int is i)
 			local Rank is r: cards:get(index: i):rank;
 			match(when: [
 				{ r == Rank:ACE }: {
@@ -37,11 +37,11 @@ Class is Hand{
 					total: total + (r:value() as Int);
 				}
 			]);
-		});
-		while({ total > 21 && aces > 0 }, {
+		}
+		while { total > 21 && aces > 0 } {
 			total: total - 10;
 			aces--;
-		});
+		}
 		return total;
 	}
 

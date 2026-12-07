@@ -41,10 +41,10 @@ Class is SettingsModel{
 
 	Function is load(){
 		local String is raw: cfg:loadText();
-		if({ raw == '' }, {
+		if { raw == '' } then {
 			hasPersistedConfig: false;
 			return;
-		});
+		}
 		hasPersistedConfig: true;
 		local Json is j: Json();
 		local Map of Any is obj: Map();
@@ -57,17 +57,17 @@ Class is SettingsModel{
 		local Float is bpt: j:getFloat(obj: obj, key: 'baseTextPt', default: 10.0);
 		baseTextPt: if({ bpt < 8.0 }, { 8.0 }, { if({ bpt > 20.0 }, { 20.0 }, { bpt }) });
 		local Int is zp: j:getInt(obj: obj, key: 'uiZoomPct', default: SpecEditNumerics:DEFAULT_UI_ZOOM_PCT);
-		if({ zp == 70 || zp == 100 || zp == 115 || zp == 130 }, {
+		if { zp == 70 || zp == 100 || zp == 115 || zp == 130 } then {
 			uiZoomPct: zp;
-		}, {
+		} else {
 			uiZoomPct: 100;
-		});
+		}
 		defaultMonospace: j:getBool(obj: obj, key: 'defaultMonospace', default: false);
 		defaultWrap: j:getBool(obj: obj, key: 'defaultWrap', default: false);
 		defaultShowFileTree: j:getBool(obj: obj, key: 'defaultShowFileTree', default: true);
 		local Int is ul: j:getInt(obj: obj, key: 'undoLimit', default: SpecEditNumerics:UNDO_LIMIT_DEFAULT);
-		if({ ul < SpecEditNumerics:UNDO_LIMIT_MIN }, { ul: SpecEditNumerics:UNDO_LIMIT_MIN; });
-		if({ ul > SpecEditNumerics:UNDO_LIMIT_MAX }, { ul: SpecEditNumerics:UNDO_LIMIT_MAX; });
+		if { ul < SpecEditNumerics:UNDO_LIMIT_MIN } then { ul: SpecEditNumerics:UNDO_LIMIT_MIN; }
+		if { ul > SpecEditNumerics:UNDO_LIMIT_MAX } then { ul: SpecEditNumerics:UNDO_LIMIT_MAX; }
 		undoLimit: ul;
 	}
 

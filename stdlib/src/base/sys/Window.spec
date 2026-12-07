@@ -18,7 +18,7 @@ Class is Window{
 
 	## Opens a native OS window.
 	Function of Boolean is open(String is title: 'Suit', Int is width: 800, Int is height: 600, Boolean is decorated: true, Boolean is useVulkan: false){
-		if({ handle > 0 }, { close(); });
+		if { handle > 0 } then { close(); }
 		local Int is decFlag: if({ decorated }, { 1 }, { 0 });
 		local Int is vkFlag: if({ useVulkan }, { 1 }, { 0 });
 		handle: base:sysinternal:Window:pal_window_open_ex(
@@ -33,41 +33,41 @@ Class is Window{
 
 	## Returns the native display handle (`wl_display*`, etc.).
 	Function of Int is nativeDisplayHandle(){
-		if({ handle <= 0 }, { return 0; });
+		if { handle <= 0 } then { return 0; }
 		return base:sysinternal:Window:pal_window_display_handle(handle: handle);
 	}
 
 	## Returns the native surface handle (`wl_surface*`, etc.).
 	Function of Int is nativeSurfaceHandle(){
-		if({ handle <= 0 }, { return 0; });
+		if { handle <= 0 } then { return 0; }
 		return base:sysinternal:Window:pal_window_surface_handle(handle: handle);
 	}
 
 	## Dispatches pending window events; returns `true` while the window remains open.
 	Function of Boolean is poll(){
-		if({ handle <= 0 }, { return false; });
+		if { handle <= 0 } then { return false; }
 		local Int is alive: base:sysinternal:Window:pal_window_poll(handle: handle);
-		if({ alive == 0 }, {
+		if { alive == 0 } then {
 			close();
 			return false;
-		});
+		}
 		return true;
 	}
 
 	## Dispatches pending window events, waiting up to [timeoutMs] ms for input; returns `true` while open.
 	Function of Boolean is pollTimeout(Int is timeoutMs){
-		if({ handle <= 0 }, { return false; });
+		if { handle <= 0 } then { return false; }
 		local Int is alive: base:sysinternal:Window:pal_window_poll_timeout(handle: handle, timeout_ms: timeoutMs);
-		if({ alive == 0 }, {
+		if { alive == 0 } then {
 			close();
 			return false;
-		});
+		}
 		return true;
 	}
 
 	## Returns the display DPI (`96` = 100%, `144` = 150%, `192` = 200%).
 	Function of Int is dpi(){
-		if({ handle <= 0 }, { return 96; });
+		if { handle <= 0 } then { return 96; }
 		local Int is d: base:sysinternal:Window:pal_window_dpi(handle: handle);
 		return if({ d > 0 }, { d }, { 96 });
 	}
@@ -84,10 +84,10 @@ Class is Window{
 
 	## Closes the window if open.
 	Function is close(){
-		if({ handle > 0 }, {
+		if { handle > 0 } then {
 			base:sysinternal:Window:pal_window_close(handle: handle);
 			handle: -1;
-		});
+		}
 	}
 
 	## True when the native window is currently open.
@@ -98,195 +98,195 @@ Class is Window{
 	## Returns the last windowing error message.
 	Function of String is lastError(){
 		local Int is cstr: base:sysinternal:Window:pal_window_last_error();
-		if({ cstr == 0 }, { return ''; });
+		if { cstr == 0 } then { return ''; }
 		return Mem:strFromBytes(srcAddr: cstr, len: Mem:cstrLen(cstrAddr: cstr));
 	}
 
 	## Returns the next queued ASCII/key code, or `0` if none.
 	Function of Int is nextKey(){
-		if({ handle <= 0 }, { return 0; });
+		if { handle <= 0 } then { return 0; }
 		return base:sysinternal:Window:pal_window_next_key(handle: handle);
 	}
 
 	## Returns the current content width in pixels.
 	Function of Int is width(){
-		if({ handle <= 0 }, { return 0; });
+		if { handle <= 0 } then { return 0; }
 		return base:sysinternal:Window:pal_window_width(handle: handle);
 	}
 
 	## Returns the current content height in pixels.
 	Function of Int is height(){
-		if({ handle <= 0 }, { return 0; });
+		if { handle <= 0 } then { return 0; }
 		return base:sysinternal:Window:pal_window_height(handle: handle);
 	}
 
 	## Computes/returns pointer x (`Int`).
 	Function of Int is pointerX(){
-		if({ handle <= 0 }, { return 0; });
+		if { handle <= 0 } then { return 0; }
 		return base:sysinternal:Window:pal_window_pointer_x(handle: handle);
 	}
 
 	## Computes/returns pointer y (`Int`).
 	Function of Int is pointerY(){
-		if({ handle <= 0 }, { return 0; });
+		if { handle <= 0 } then { return 0; }
 		return base:sysinternal:Window:pal_window_pointer_y(handle: handle);
 	}
 
 	## Performs poll click, returning `true` on success.
 	Function of Boolean is pollClick(){
-		if({ handle <= 0 }, { return false; });
+		if { handle <= 0 } then { return false; }
 		return base:sysinternal:Window:pal_window_poll_click(handle: handle) != 0;
 	}
 
 	## Computes/returns click x (`Int`).
 	Function of Int is clickX(){
-		if({ handle <= 0 }, { return 0; });
+		if { handle <= 0 } then { return 0; }
 		return base:sysinternal:Window:pal_window_click_x(handle: handle);
 	}
 
 	## Computes/returns click y (`Int`).
 	Function of Int is clickY(){
-		if({ handle <= 0 }, { return 0; });
+		if { handle <= 0 } then { return 0; }
 		return base:sysinternal:Window:pal_window_click_y(handle: handle);
 	}
 
 	## Performs poll right click, returning `true` on success.
 	Function of Boolean is pollRightClick(){
-		if({ handle <= 0 }, { return false; });
+		if { handle <= 0 } then { return false; }
 		return base:sysinternal:Window:pal_window_poll_right_click(handle: handle) != 0;
 	}
 
 	## Computes/returns right click x (`Int`).
 	Function of Int is rightClickX(){
-		if({ handle <= 0 }, { return 0; });
+		if { handle <= 0 } then { return 0; }
 		return base:sysinternal:Window:pal_window_right_click_x(handle: handle);
 	}
 
 	## Computes/returns right click y (`Int`).
 	Function of Int is rightClickY(){
-		if({ handle <= 0 }, { return 0; });
+		if { handle <= 0 } then { return 0; }
 		return base:sysinternal:Window:pal_window_right_click_y(handle: handle);
 	}
 
 	## Pops the next raw input event into 5 `i32` slots `[kind, a, b, c, d]` at [out5I32Addr]; returns `true` if popped.
 	Function of Boolean is pollEventRaw(Int is out5I32Addr){
-		if({ handle <= 0 || out5I32Addr == 0 }, { return false; });
+		if { handle <= 0 || out5I32Addr == 0 } then { return false; }
 		return base:sysinternal:Window:pal_window_poll_event(handle: handle, out_5_i32_ptr: out5I32Addr) != 0;
 	}
 
 	## Computes/returns poll scroll y (`Int`).
 	Function of Int is pollScrollY(){
-		if({ handle <= 0 }, { return 0; });
+		if { handle <= 0 } then { return 0; }
 		return base:sysinternal:Window:pal_window_poll_scroll_y(handle: handle);
 	}
 
 	## Computes/returns poll scroll x (`Int`).
 	Function of Int is pollScrollX(){
-		if({ handle <= 0 }, { return 0; });
+		if { handle <= 0 } then { return 0; }
 		return base:sysinternal:Window:pal_window_poll_scroll_x(handle: handle);
 	}
 
 	## Performs pointer down, returning `true` on success.
 	Function of Boolean is pointerDown(){
-		if({ handle <= 0 }, { return false; });
+		if { handle <= 0 } then { return false; }
 		return base:sysinternal:Window:pal_window_pointer_down(handle: handle) != 0;
 	}
 
 	## Sets title using [title].
 	Function is setTitle(String is title){
-		if({ handle <= 0 }, { return; });
+		if { handle <= 0 } then { return; }
 		base:sysinternal:Window:pal_window_set_title(handle: handle, title_cstr: cstrAddr(s: title));
 	}
 
 	## Computes/returns next char (`Int`).
 	Function of Int is nextChar(){
-		if({ handle <= 0 }, { return 0; });
+		if { handle <= 0 } then { return 0; }
 		return base:sysinternal:Window:pal_window_next_char(handle: handle);
 	}
 
 	## Computes/returns mods (`Int`).
 	Function of Int is mods(){
-		if({ handle <= 0 }, { return 0; });
+		if { handle <= 0 } then { return 0; }
 		return base:sysinternal:Window:pal_window_mods(handle: handle);
 	}
 
 	## Sets cursor using [kind].
 	Function is setCursor(Int is kind){
-		if({ handle <= 0 }, { return; });
+		if { handle <= 0 } then { return; }
 		base:sysinternal:Window:pal_window_set_cursor(handle: handle, kind: kind);
 	}
 
 	## Sets min size using [minW], [minH].
 	Function is setMinSize(Int is minW, Int is minH){
-		if({ handle <= 0 }, { return; });
+		if { handle <= 0 } then { return; }
 		base:sysinternal:Window:pal_window_set_min_size(handle: handle, min_w: minW, min_h: minH);
 	}
 
 	## Sets app id using [appId].
 	Function is setAppId(String is appId){
-		if({ handle <= 0 }, { return; });
+		if { handle <= 0 } then { return; }
 		base:sysinternal:Window:pal_window_set_app_id(handle: handle, app_id_cstr: cstrAddr(s: appId));
 	}
 
 	## Sets icon using [pixelsAddr], [width], [height].
 	Function is setIcon(Int is pixelsAddr, Int is width, Int is height){
-		if({ handle <= 0 || pixelsAddr == 0 || width <= 0 || height <= 0 }, { return; });
+		if { handle <= 0 || pixelsAddr == 0 || width <= 0 || height <= 0 } then { return; }
 		base:sysinternal:Window:pal_window_set_icon(handle: handle, pixels_addr: pixelsAddr, width: width, height: height);
 	}
 
 	## Sets clipboard using [text].
 	Function is setClipboard(String is text){
-		if({ handle <= 0 }, { return; });
+		if { handle <= 0 } then { return; }
 		base:sysinternal:Window:pal_window_set_clipboard(handle: handle, text_cstr: cstrAddr(s: text));
 	}
 
 	## Returns clipboard.
 	Function of String is getClipboard(){
-		if({ handle <= 0 }, { return ''; });
+		if { handle <= 0 } then { return ''; }
 		local Int is ptr: base:sysinternal:Window:pal_window_get_clipboard(handle: handle);
-		if({ ptr == 0 }, { return ''; });
+		if { ptr == 0 } then { return ''; }
 		return Mem:strFromBytes(srcAddr: ptr, len: Mem:cstrLen(cstrAddr: ptr));
 	}
 
 	## Sets intercept close using [enabled].
 	Function is setInterceptClose(Boolean is enabled){
-		if({ handle <= 0 }, { return; });
+		if { handle <= 0 } then { return; }
 		base:sysinternal:Window:pal_window_set_intercept_close(handle: handle, enabled: if({ enabled }, { 1 }, { 0 }));
 	}
 
 	## Performs consume close requested, returning `true` on success.
 	Function of Boolean is consumeCloseRequested(){
-		if({ handle <= 0 }, { return false; });
+		if { handle <= 0 } then { return false; }
 		return base:sysinternal:Window:pal_window_consume_close_request(handle: handle) != 0;
 	}
 
 	## Computes/returns screen width (`Int`).
 	Function of Int is screenWidth(){
-		if({ handle <= 0 }, { return 1920; });
+		if { handle <= 0 } then { return 1920; }
 		return base:sysinternal:Window:pal_window_screen_width(handle: handle);
 	}
 
 	## Computes/returns screen height (`Int`).
 	Function of Int is screenHeight(){
-		if({ handle <= 0 }, { return 1080; });
+		if { handle <= 0 } then { return 1080; }
 		return base:sysinternal:Window:pal_window_screen_height(handle: handle);
 	}
 
 	## Sets size using [width], [height].
 	Function is setSize(Int is width, Int is height){
-		if({ handle <= 0 }, { return; });
+		if { handle <= 0 } then { return; }
 		base:sysinternal:Window:pal_window_set_size(handle: handle, width: width, height: height);
 	}
 
 	## Executes center.
 	Function is center(){
-		if({ handle <= 0 }, { return; });
+		if { handle <= 0 } then { return; }
 		base:sysinternal:Window:pal_window_center(handle: handle);
 	}
 
 	## Executes maximize.
 	Function is maximize(){
-		if({ handle <= 0 }, { return; });
+		if { handle <= 0 } then { return; }
 		base:sysinternal:Window:pal_window_maximize(handle: handle);
 	}
 
@@ -359,7 +359,7 @@ Class is Window{
 
 	## Presents an ARGB8888 pixel buffer at [pixelsAddr] to the window.
 	Function of Boolean is present(Int is pixelsAddr, Int is width, Int is height){
-		if({ handle <= 0 || pixelsAddr == 0 }, { return false; });
+		if { handle <= 0 || pixelsAddr == 0 } then { return false; }
 		return base:sysinternal:Window:pal_window_present(
 			handle: handle,
 			pixels_addr: pixelsAddr,

@@ -39,17 +39,17 @@ Class is LayerCompositor{
 		local Int is tw: target:width;
 		local Int is th: target:height;
 
-		if({ !force && ug == lastUiGen && vg == lastVkGen && og == lastOvGen && vv == lastVkVis && ov == lastOvVis && tw == lastW && th == lastH }, {
+		if { !force && ug == lastUiGen && vg == lastVkGen && og == lastOvGen && vv == lastVkVis && ov == lastOvVis && tw == lastW && th == lastH } then {
 			return false;
-		});
+		}
 
 		uiLayer:compositeInto(dst: target);
-		if({ vv }, {
+		if { vv } then {
 			vulkanLayer:compositeInto(dst: target);
-		});
-		if({ ov }, {
+		}
+		if { ov } then {
 			overlayLayer:compositeInto(dst: target);
-		});
+		}
 
 		lastUiGen: ug;
 		lastVkGen: vg;

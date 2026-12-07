@@ -34,19 +34,19 @@ Class of SpecUnitTest is TestTheoFractal{
 			FractalStrings:OPT_DRAGON
 		];
 		local Int is bg: Color32:pack(r: 10, g: 12, b: 18);
-		times(count: names:length(), worker: local Function(Int is ni){
+		times names:length() { (Int is ni)
 			vm:selectFractal(name: names:get(index: ni));
 			Assert:isTrue(vm:hasFractal());
 			local [Int] is pixels: vm:ensurePixels(w: 48, h: 48);
 			Assert:isTrue(pixels:length() == 48 * 48);
 			local Int is litCount: 0;
-			times(count: pixels:length(), worker: local Function(Int is pi){
-				if({ pixels:get(index: pi) != bg }, {
+			times pixels:length() { (Int is pi)
+				if { pixels:get(index: pi) != bg } then {
 					litCount++;
-				});
-			});
+				}
+			}
 			Assert:isTrue(litCount > 10);
-		});
+		}
 	}
 
 	Function is testThemesAndColorMapping(){
@@ -164,15 +164,15 @@ Class of SpecUnitTest is TestTheoFractal{
 		Assert:isFalse(vm:antialiasing);
 
 		vm:selectFractal(name: FractalStrings:OPT_BARNSLEY_FERN);
-		repeat(count: 4, worker: { vm:zoomIn(); });
+		repeat 4 { vm:zoomIn(); }
 		local [Int] is zoomedFern: vm:ensurePixels(w: 48, h: 48);
 		local Int is bg: Color32:pack(r: 10, g: 12, b: 18);
 		local Int is lit: 0;
-		times(count: zoomedFern:length(), worker: local Function(Int is zi){
-			if({ zoomedFern:get(index: zi) != bg }, {
+		times zoomedFern:length() { (Int is zi)
+			if { zoomedFern:get(index: zi) != bg } then {
 				lit++;
-			});
-		});
+			}
+		}
 		Assert:isTrue(lit > 50);
 	}
 
@@ -215,9 +215,9 @@ Class of SpecUnitTest is TestTheoFractal{
 		Assert:isTrue(deepFern:length() == 32 * 32);
 		local Int is fernBg: Color32:pack(r: 10, g: 12, b: 18);
 		local Int is fernLit: 0;
-		times(count: deepFern:length(), worker: local Function(Int is fi){
-			if({ deepFern:get(index: fi) != fernBg }, { fernLit++; });
-		});
+		times deepFern:length() { (Int is fi)
+			if { deepFern:get(index: fi) != fernBg } then { fernLit++; }
+		}
 		Assert:isTrue(fernLit > 10);
 	}
 

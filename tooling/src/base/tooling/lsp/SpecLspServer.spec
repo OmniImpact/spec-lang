@@ -24,12 +24,12 @@ Class is SpecLspServer{
 
 	local Function is handleInitialize(Any is reqId, Map of Any is params){
 		local String is rootUri: Json:getString(obj: params, key: 'rootUri');
-		if({ rootUri != '' }, {
+		if { rootUri != '' } then {
 			service:workspaceRoot: proto:uriToPath(uri: rootUri);
-		}, {
+		} else {
 			local String is rootPath: Json:getString(obj: params, key: 'rootPath');
-			if({ rootPath != '' }, { service:workspaceRoot: rootPath; });
-		});
+			if { rootPath != '' } then { service:workspaceRoot: rootPath; }
+		}
 
 		local Map of Any is syncOpts: [:];
 		syncOpts['openClose']: proto:jBool(b: true);
@@ -80,11 +80,11 @@ Class is SpecLspServer{
 				local Map of Any is td: Json:getObject(obj: params, key: 'textDocument');
 				local String is uri: Json:getString(obj: td, key: 'uri');
 				local Array is changes: Json:getArray(obj: params, key: 'contentChanges');
-				if({ changes:length() > 0 }, {
+				if { changes:length() > 0 } then {
 					local Map of Any is ch: Json:getObjectAt(arr: changes, index: changes:length() - 1);
 					local String is text: Json:getString(obj: ch, key: 'text');
 					proto:publishDiagnostics(uri: uri, diags: service:updateDocument(uri: uri, text: text));
-				});
+				}
 			},
 			'textDocument/didSave': {
 				local Map of Any is td: Json:getObject(obj: params, key: 'textDocument');
@@ -105,16 +105,16 @@ Class is SpecLspServer{
 					line0: Json:getInt(obj: pos, key: 'line', default: 0),
 					char0: Json:getInt(obj: pos, key: 'character', default: 0)
 				);
-				if({ md == '' }, {
+				if { md == '' } then {
 					proto:sendResponse(reqId: reqId, result: JsonNull());
-				}, {
+				} else {
 					local Map of Any is contents: [:];
 					contents['kind']: 'markdown';
 					contents['value']: md;
 					local Map of Any is res: [:];
 					res['contents']: contents;
 					proto:sendResponse(reqId: reqId, result: res);
-				});
+				}
 			},
 			'textDocument/definition': {
 				local Map of Any is td: Json:getObject(obj: params, key: 'textDocument');
@@ -124,11 +124,11 @@ Class is SpecLspServer{
 					line0: Json:getInt(obj: pos, key: 'line', default: 0),
 					char0: Json:getInt(obj: pos, key: 'character', default: 0)
 				);
-				if({ locJson == '' }, {
+				if { locJson == '' } then {
 					proto:sendResponse(reqId: reqId, result: JsonNull());
-				}, {
+				} else {
 					proto:sendRawMessage(body: "{\"jsonrpc\":\"2.0\",\"id\":{{Json:stringify(value: reqId)}},\"result\":{{locJson}}}");
-				});
+				}
 			},
 			'textDocument/completion': {
 				local Map of Any is td: Json:getObject(obj: params, key: 'textDocument');
@@ -141,9 +141,9 @@ Class is SpecLspServer{
 				proto:sendRawMessage(body: "{\"jsonrpc\":\"2.0\",\"id\":{{Json:stringify(value: reqId)}},\"result\":[{{items:join(separator: ',')}}]}");
 			},
 			else: {
-				if({ hasId }, {
+				if { hasId } then {
 					proto:sendError(reqId: reqId, code: -32601, message: "Method not found: {{method}}");
-				});
+				}
 			}
 		]);
 	}
@@ -153,7 +153,7 @@ Class is SpecLspServer{
 		Input:setBinaryMode();
 		forever(worker: {
 			local String is payload: proto:readMessage();
-			if({ payload == '' }, { return false; });
+			if { payload == '' } then { return false; }
 			local Any is parsed: Json:parse(text: payload);
 			handleRequest(req: parsed);
 			return true;

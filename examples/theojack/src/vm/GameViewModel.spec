@@ -51,11 +51,11 @@ Class is GameViewModel{
 	}
 
 	Function is advanceFromResult(){
-		if({ game:phase == GamePhase:MATCH_OVER }, {
+		if { game:phase == GamePhase:MATCH_OVER } then {
 			game:resetMatch();
-		}, {
+		} else {
 			game:nextRound();
-		});
+		}
 		onStateChanged();
 	}
 
@@ -78,35 +78,35 @@ Class is GameViewModel{
 	Function of String is betText(){ "Bet: \${{game:currentBet}}" }
 
 	Function of String is dealerScoreText(){
-		if({ game:dealerHand:count() == 0 }, { return 'Waiting for deal...'; });
-		if({ shouldHideDealerHole() }, { return 'Score: ?'; });
+		if { game:dealerHand:count() == 0 } then { return 'Waiting for deal...'; }
+		if { shouldHideDealerHole() } then { return 'Score: ?'; }
 		return "Score: {{game:dealerHand:score()}}";
 	}
 
 	Function of String is playerScoreText(){
-		if({ game:playerHand:count() == 0 }, { return 'Place your bet and deal.'; });
+		if { game:playerHand:count() == 0 } then { return 'Place your bet and deal.'; }
 		return "Score: {{game:playerHand:score()}}";
 	}
 
 	Function of String is resultTitle(){
-		if({ game:phase == GamePhase:MATCH_OVER }, { return ' Match Over '; });
+		if { game:phase == GamePhase:MATCH_OVER } then { return ' Match Over '; }
 		return game:outcomeTitle;
 	}
 
 	Function of String is resultMessage(){
-		if({ game:phase == GamePhase:MATCH_OVER }, {
+		if { game:phase == GamePhase:MATCH_OVER } then {
 			return "Finished {{game:currentRound}} round(s). Final bankroll: \${{game:bankroll}}";
-		});
+		}
 		return game:outcomeMessage;
 	}
 
 	Function of String is resultButtonLabel(){
-		if({ game:phase == GamePhase:MATCH_OVER }, {
+		if { game:phase == GamePhase:MATCH_OVER } then {
 			return HomeStrings:ACTION_PLAY_AGAIN;
-		});
-		if({ game:isMatchFinished() }, {
+		}
+		if { game:isMatchFinished() } then {
 			return HomeStrings:ACTION_SEE_RESULTS;
-		});
+		}
 		return HomeStrings:ACTION_NEXT_ROUND;
 	}
 }

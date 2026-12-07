@@ -33,12 +33,12 @@ Class of Widget is TextGraphic{
 	replace Function of Int is measureWidth(Int is maxW){
 		local Int is best: 0;
 		local Int is i: 0;
-		while({ i < rows:length() }, {
+		while { i < rows:length() } {
 			local Int is w: rows:get(index: i):runeCount();
-			if({ w > best }, { best: w; });
+			if { w > best } then { best: w; }
 			i: i + 1;
-		});
-		if({ best > maxW }, { return maxW; });
+		}
+		if { best > maxW } then { return maxW; }
 		return best;
 	}
 
@@ -49,9 +49,9 @@ Class of Widget is TextGraphic{
 	replace Function is paint(TheoBuffer is buf, TheoRenderer is renderer){
 		local TheoColor is effColor: if({ color:isSet() }, { color }, { activeTheme:foreground });
 		local Int is i: 0;
-		while({ i < rows:length() && i < boxH }, {
+		while { i < rows:length() && i < boxH } {
 			buf:drawText(x: boxX, y: boxY + i, text: rows:get(index: i), fg: effColor);
 			i: i + 1;
-		});
+		}
 	}
 }

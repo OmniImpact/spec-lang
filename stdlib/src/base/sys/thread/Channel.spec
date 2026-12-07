@@ -47,41 +47,41 @@ Class is Channel of T{
 	}
 
 	local Function of Channel of T is ensureBounded(){
-		if({ maxCapacity < 1 }, {
+		if { maxCapacity < 1 } then {
 			maxCapacity: 1;
-		});
+		}
 		return :;
 	}
 
 	local Function is compactIfNeeded(){
-		if({ count == 0 }, {
+		if { count == 0 } then {
 			buf:clear();
 			head: 0;
 			return;
-		});
-		if({ head >= 64 && head * 2 >= buf:length() }, {
+		}
+		if { head >= 64 && head * 2 >= buf:length() } then {
 			local Array of T is compact: Array();
 			local Int is ci: head;
-			while({ ci < buf:length() }, {
+			while { ci < buf:length() } {
 				compact:add(item: buf:get(index: ci, default: zeroDefault));
 				ci: ci + 1;
-			});
+			}
 			buf: compact;
 			head: 0;
-		});
+		}
 	}
 
 	## Enqueues [item] into the channel, blocking if the channel is bounded and full.
 	## Returns `false` if the channel is closed.
 	Function of Boolean is send(T is item){
 		Thread:mutexLock(handle: mutex);
-		while({ !closed && maxCapacity > 0 && count >= maxCapacity }, {
+		while { !closed && maxCapacity > 0 && count >= maxCapacity } {
 			Thread:condWait(cond: notFull, mutex: mutex);
-		});
-		if({ closed }, {
+		}
+		if { closed } then {
 			Thread:mutexUnlock(handle: mutex);
 			return false;
-		});
+		}
 		buf:add(item: item);
 		count: count + 1;
 		Thread:condSignal(cond: notEmpty);
@@ -93,20 +93,20 @@ Class is Channel of T{
 	## channel closes. Returns [default] when closed and empty.
 	Function of T is receive(T is default){
 		Thread:mutexLock(handle: mutex);
-		while({ count == 0 && !closed }, {
+		while { count == 0 && !closed } {
 			Thread:condWait(cond: notEmpty, mutex: mutex);
-		});
-		if({ count == 0 }, {
+		}
+		if { count == 0 } then {
 			Thread:mutexUnlock(handle: mutex);
 			return default;
-		});
+		}
 		local T is val: buf:get(index: head, default: default);
 		head: head + 1;
 		count: count - 1;
 		compactIfNeeded();
-		if({ maxCapacity > 0 }, {
+		if { maxCapacity > 0 } then {
 			Thread:condSignal(cond: notFull);
-		});
+		}
 		Thread:mutexUnlock(handle: mutex);
 		return val;
 	}
@@ -115,17 +115,17 @@ Class is Channel of T{
 	## available, or returns [default] when empty.
 	Function of T is tryReceive(T is default){
 		Thread:mutexLock(handle: mutex);
-		if({ count == 0 }, {
+		if { count == 0 } then {
 			Thread:mutexUnlock(handle: mutex);
 			return default;
-		});
+		}
 		local T is val: buf:get(index: head, default: default);
 		head: head + 1;
 		count: count - 1;
 		compactIfNeeded();
-		if({ maxCapacity > 0 }, {
+		if { maxCapacity > 0 } then {
 			Thread:condSignal(cond: notFull);
-		});
+		}
 		Thread:mutexUnlock(handle: mutex);
 		return val;
 	}
@@ -159,44 +159,44 @@ Class is Channel of T{
 	## until the channel is closed and empty.
 	Function is collect(Function is onItem){
 		local Boolean is active: true;
-		while({ active }, {
+		while { active } {
 			Thread:mutexLock(handle: mutex);
-			while({ count == 0 && !closed }, {
+			while { count == 0 && !closed } {
 				Thread:condWait(cond: notEmpty, mutex: mutex);
-			});
-			if({ count == 0 }, {
+			}
+			if { count == 0 } then {
 				Thread:mutexUnlock(handle: mutex);
 				active: false;
-			}, {
+			} else {
 				local T is item: buf:get(index: head, default: zeroDefault);
 				head: head + 1;
 				count: count - 1;
 				compactIfNeeded();
-				if({ maxCapacity > 0 }, {
+				if { maxCapacity > 0 } then {
 					Thread:condSignal(cond: notFull);
-				});
+				}
 				Thread:mutexUnlock(handle: mutex);
 				onItem(item);
-				if({ Mem:hasPendingError() }, {
+				if { Mem:hasPendingError() } then {
 					active: false;
-				});
-			});
-		});
+				}
+			}
+		}
 	}
 
 	## Destroys native/backing storage owned by this instance.
 	Function is destroy(){
-		if({ notEmpty != 0 }, {
+		if { notEmpty != 0 } then {
 			Thread:condDestroy(handle: notEmpty);
 			notEmpty: 0;
-		});
-		if({ notFull != 0 }, {
+		}
+		if { notFull != 0 } then {
 			Thread:condDestroy(handle: notFull);
 			notFull: 0;
-		});
-		if({ mutex != 0 }, {
+		}
+		if { mutex != 0 } then {
 			Thread:mutexDestroy(handle: mutex);
 			mutex: 0;
-		});
+		}
 	}
 }

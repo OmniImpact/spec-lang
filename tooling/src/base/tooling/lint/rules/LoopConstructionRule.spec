@@ -33,35 +33,35 @@ Class of LintRule is LoopConstructionRule{
 				handledCall: true;
 				local String is method: cd:name;
 
-				if({ method == 'init' && loopDepth > 0 && isClassTarget(target: cd:target) }, {
+				if { method == 'init' && loopDepth > 0 && isClassTarget(target: cd:target) } then {
 					issues:push(item: LintIssue(line: 0, isWarning: true, message: 'Construction inside a loop body: hoist the instance out of the loop (E10).'));
-				});
+				}
 
 				checkExpression(expr: cd:target, issues: issues);
 				local Boolean is isLoop: isLoopCall(call: cd);
 				local Int is ai: 0;
-				while({ ai < cd:args:length() }, {
+				while { ai < cd:args:length() } {
 					local NamedArg is arg: cd:args:get(index: ai);
 					local Boolean is isAnon: match(on: arg:value, when: [
 						Expression:AnonFn: local Function(Type is rt, [Parameter] is ps, [Statement] is bd){ true; },
 						else: { false; }
 					], default: {});
-					if({ isLoop && isAnon }, {
+					if { isLoop && isAnon } then {
 						local Int is savedDepth: loopDepth;
 						loopDepth: loopDepth + 1;
 						checkExpression(expr: arg:value, issues: issues);
 						loopDepth: savedDepth;
-					}, {
+					} else {
 						checkExpression(expr: arg:value, issues: issues);
-					});
+					}
 					ai++;
-				});
+				}
 			}
 		], default: {});
 
-		if({ !handledCall }, {
+		if { !handledCall } then {
 			traverseExpression(expr: expr, issues: issues);
-		});
+		}
 	}
 
 	## True when [call] is a loop driver call (Loops:*, Loop:*, or bare while/loop/repeat).

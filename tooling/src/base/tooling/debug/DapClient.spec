@@ -31,7 +31,7 @@ Class is DapClient{
 
 	## Returns the default CLI arguments for [adapterCmd] (`-i dap --quiet` for `gdb`, empty for `lldb-dap`).
 	Function of Array of String is defaultAdapterArgs(String is adapterCmd){
-		if({ adapterCmd:toLower():contains(needle: 'lldb') }, { return Array(); });
+		if { adapterCmd:toLower():contains(needle: 'lldb') } then { return Array(); }
 		return Array(['-i', 'dap', '--quiet']);
 	}
 
@@ -60,61 +60,61 @@ Class is DapClient{
 
 	local Function of String is buildStringArrayJson(Array of String is items){
 		local Array of String is parts: Array();
-		times(count: items:length(), worker: local Function(Int is i){
+		times items:length() { (Int is i)
 			parts:add(item: jsonEscape(s: items:get(index: i)));
-		});
+		}
 		return "[{{parts:join(separator: ',')}}]";
 	}
 
 	local Function is recordEvent(Map of Any is msg){
 		local String is evName: json:getString(obj: msg, key: 'event');
-		if({ evName == 'output' }, {
+		if { evName == 'output' } then {
 			local Map of Any is body: json:getObject(obj: msg, key: 'body');
 			local String is txt: json:getString(obj: body, key: 'output');
-			if({ txt != '' }, { lastOutput: "{{lastOutput}}{{txt}}"; });
-		}, {
+			if { txt != '' } then { lastOutput: "{{lastOutput}}{{txt}}"; }
+		} else {
 			eventQueue:add(item: msg);
-		});
+		}
 	}
 
 	## Sends a DAP request without waiting for its response (used for `launch` before `configurationDone`).
 	Function of Int is sendRequestAsync(String is command, String is argsJson: '{}'){
 		local Int is reqSeq: nextSeq();
 		local String is payload: "{\"seq\":{{reqSeq}},\"type\":\"request\",\"command\":{{jsonEscape(s: command)}},\"arguments\":{{argsJson}}}";
-		if({ !transport:sendJson(body: payload) }, {
+		if { !transport:sendJson(body: payload) } then {
 			return -1;
-		});
+		}
 		return reqSeq;
 	}
 
 	## Sends a DAP request and waits up to [timeoutMs] for its matching response, queueing any events.
 	Function of Map of Any is sendRequest(String is command, String is argsJson: '{}', Int is timeoutMs: 5000){
 		local Int is reqSeq: sendRequestAsync(command: command, argsJson: argsJson);
-		if({ reqSeq < 0 }, {
+		if { reqSeq < 0 } then {
 			lastError: "Failed to send DAP request '{{command}}'";
 			return Map();
-		});
+		}
 		local Map of Any is response: Map();
 		forever(worker: {
 			local Map of Any is msg: transport:readMessage(timeoutMs: timeoutMs);
-			if({ msg:length() == 0 }, {
+			if { msg:length() == 0 } then {
 				lastError: "Timed out waiting for DAP response to '{{command}}'";
 				return false;
-			});
+			}
 			local String is msgType: json:getString(obj: msg, key: 'type');
-			if({ msgType == 'event' }, {
+			if { msgType == 'event' } then {
 				recordEvent(msg: msg);
 				return true;
-			});
-			if({ msgType == 'response' && json:getInt(obj: msg, key: 'request_seq', default: -1) == reqSeq }, {
+			}
+			if { msgType == 'response' && json:getInt(obj: msg, key: 'request_seq', default: -1) == reqSeq } then {
 				response: msg;
-				if({ !json:getBool(obj: msg, key: 'success', default: false) }, {
+				if { !json:getBool(obj: msg, key: 'success', default: false) } then {
 					lastError: json:getString(obj: msg, key: 'message', default: "DAP request '{{command}}' failed");
-				}, {
+				} else {
 					lastError: '';
-				});
+				}
 				return false;
-			});
+			}
 			return true;
 		});
 		return response;
@@ -138,22 +138,22 @@ Class is DapClient{
 	## Sets line breakpoints in [file] for [lines], returning verified line numbers.
 	Function of Array of Int is setBreakpoints(String is file, Array of Int is lines){
 		local Array of String is bpParts: Array();
-		times(count: lines:length(), worker: local Function(Int is i){
+		times lines:length() { (Int is i)
 			bpParts:add(item: "{\"line\":{{lines:get(index: i)}}}");
-		});
+		}
 		local String is bps: "[{{bpParts:join(separator: ',')}}]";
 		local String is argsJson: "{\"source\":{\"path\":{{jsonEscape(s: file)}}},\"breakpoints\":{{bps}}}";
 		local Map of Any is resp: sendRequest(command: 'setBreakpoints', argsJson: argsJson);
 		local Array of Int is verified: Array();
 		local Map of Any is body: json:getObject(obj: resp, key: 'body');
 		local Array is arr: json:getArray(obj: body, key: 'breakpoints');
-		times(count: arr:length(), worker: local Function(Int is i){
+		times arr:length() { (Int is i)
 			local Map of Any is bp: json:getObjectAt(arr: arr, index: i);
 			local Int is bpLine: json:getInt(obj: bp, key: 'line', default: 0);
-			if({ json:getBool(obj: bp, key: 'verified', default: false) || json:getInt(obj: bp, key: 'id', default: 0) > 0 }, {
+			if { json:getBool(obj: bp, key: 'verified', default: false) || json:getInt(obj: bp, key: 'id', default: 0) > 0 } then {
 				verified:add(item: if({ bpLine > 0 }, { bpLine }, { lines:get(index: i, default: 0) }));
-			});
-		});
+			}
+		}
 		return verified;
 	}
 
@@ -166,7 +166,7 @@ Class is DapClient{
 	local Function of DapStopEvent is decodeStopOrExit(Map of Any is ev){
 		local String is evName: json:getString(obj: ev, key: 'event');
 		local Map of Any is body: json:getObject(obj: ev, key: 'body');
-		if({ evName == 'stopped' }, {
+		if { evName == 'stopped' } then {
 			local Int is tid: json:getInt(obj: body, key: 'threadId', default: lastThreadId);
 			lastThreadId: tid;
 			return DapStopEvent(
@@ -175,17 +175,17 @@ Class is DapClient{
 				threadId: tid,
 				description: json:getString(obj: body, key: 'description')
 			);
-		});
-		if({ evName == 'exited' }, {
+		}
+		if { evName == 'exited' } then {
 			return DapStopEvent(
 				exited: true,
 				reason: 'exited',
 				exitCode: json:getInt(obj: body, key: 'exitCode', default: 0)
 			);
-		});
-		if({ evName == 'terminated' }, {
+		}
+		if { evName == 'terminated' } then {
 			return DapStopEvent(exited: true, reason: 'terminated');
-		});
+		}
 		return DapStopEvent();
 	}
 
@@ -193,30 +193,30 @@ Class is DapClient{
 	Function of DapStopEvent is waitForStop(Int is timeoutMs: 8000){
 		local DapStopEvent is found: DapStopEvent();
 		# Check any already-queued events first
-		while({ eventQueue:length() > 0 && !found:stopped && !found:exited }, {
+		while { eventQueue:length() > 0 && !found:stopped && !found:exited } {
 			local Map of Any is ev: eventQueue:get(index: 0);
 			eventQueue:removeAt(index: 0);
 			local DapStopEvent is decoded: decodeStopOrExit(ev: ev);
-			if({ decoded:stopped || decoded:exited }, { found: decoded; });
-		});
-		if({ found:stopped || found:exited }, { return found; });
+			if { decoded:stopped || decoded:exited } then { found: decoded; }
+		}
+		if { found:stopped || found:exited } then { return found; }
 
 		forever(worker: {
 			local Map of Any is msg: transport:readMessage(timeoutMs: timeoutMs);
-			if({ msg:length() == 0 }, { return false; });
+			if { msg:length() == 0 } then { return false; }
 			local String is msgType: json:getString(obj: msg, key: 'type');
-			if({ msgType == 'event' }, {
+			if { msgType == 'event' } then {
 				local String is evName: json:getString(obj: msg, key: 'event');
-				if({ evName == 'output' }, {
+				if { evName == 'output' } then {
 					recordEvent(msg: msg);
 					return true;
-				});
+				}
 				local DapStopEvent is decoded: decodeStopOrExit(ev: msg);
-				if({ decoded:stopped || decoded:exited }, {
+				if { decoded:stopped || decoded:exited } then {
 					found: decoded;
 					return false;
-				});
-			});
+				}
+			}
 			return true;
 		});
 		return found;
@@ -257,7 +257,7 @@ Class is DapClient{
 		local Array of DapFrame is frames: Array();
 		local Map of Any is body: json:getObject(obj: resp, key: 'body');
 		local Array is arr: json:getArray(obj: body, key: 'stackFrames');
-		times(count: arr:length(), worker: local Function(Int is i){
+		times arr:length() { (Int is i)
 			local Map of Any is f: json:getObjectAt(arr: arr, index: i);
 			local Map of Any is src: json:getObject(obj: f, key: 'source');
 			local String is filePath: json:getString(obj: src, key: 'path', default: json:getString(obj: src, key: 'name'));
@@ -268,7 +268,7 @@ Class is DapClient{
 				line: json:getInt(obj: f, key: 'line', default: 0),
 				column: json:getInt(obj: f, key: 'column', default: 0)
 			));
-		});
+		}
 		return frames;
 	}
 
@@ -276,30 +276,30 @@ Class is DapClient{
 	Function of String is evaluate(String is expr, Int is frameId: 0){
 		local String is argsJson: "{\"expression\":{{jsonEscape(s: expr)}},\"frameId\":{{frameId}},\"context\":\"watch\"}";
 		local Map of Any is resp: sendRequest(command: 'evaluate', argsJson: argsJson);
-		if({ !json:getBool(obj: resp, key: 'success', default: false) }, { return ''; });
+		if { !json:getBool(obj: resp, key: 'success', default: false) } then { return ''; }
 		local Map of Any is body: json:getObject(obj: resp, key: 'body');
 		return json:getString(obj: body, key: 'result');
 	}
 
 	local Function of String is formatSpecVariable(DapVariable is v, Int is frameId){
 		local String is kind: SpecValueFormatter:shared:specKindForType(typeName: v:typeName);
-		if({ kind == '' }, { return v:value; });
-		if({ kind == 'Function' }, { return '<closure>'; });
-		if({ kind == 'String' }, {
+		if { kind == '' } then { return v:value; }
+		if { kind == 'Function' } then { return '<closure>'; }
+		if { kind == 'String' } then {
 			local String is strEval: evaluate(expr: "(char*)(((SpecBuf*){{v:name}})->data)", frameId: frameId);
-			if({ strEval != '' }, { return SpecValueFormatter:shared:extractGdbString(evalResult: strEval); });
+			if { strEval != '' } then { return SpecValueFormatter:shared:extractGdbString(evalResult: strEval); }
 			return v:value;
-		});
-		if({ kind == 'Array' }, {
+		}
+		if { kind == 'Array' } then {
 			local String is lenStr: evaluate(expr: "((SpecArray*){{v:name}})->length", frameId: frameId);
-			if({ lenStr != '' }, { return "Array[len={{lenStr}}]"; });
+			if { lenStr != '' } then { return "Array[len={{lenStr}}]"; }
 			return 'Array';
-		});
-		if({ kind == 'Map' }, {
+		}
+		if { kind == 'Map' } then {
 			local String is lenStr: evaluate(expr: "((SpecMap*){{v:name}})->length", frameId: frameId);
-			if({ lenStr != '' }, { return "Map{len={{lenStr}}}"; });
+			if { lenStr != '' } then { return "Map{len={{lenStr}}}"; }
 			return 'Map';
-		});
+		}
 		return v:value;
 	}
 
@@ -309,19 +309,19 @@ Class is DapClient{
 		local Map of Any is scopesResp: sendRequest(command: 'scopes', argsJson: "{\"frameId\":{{frameId}}}");
 		local Map of Any is sBody: json:getObject(obj: scopesResp, key: 'body');
 		local Array is scopes: json:getArray(obj: sBody, key: 'scopes');
-		times(count: scopes:length(), worker: local Function(Int is si){
+		times scopes:length() { (Int is si)
 			local Map of Any is sc: json:getObjectAt(arr: scopes, index: si);
 			local String is scName: json:getString(obj: sc, key: 'name');
 			local String is hint: json:getString(obj: sc, key: 'presentationHint');
 			local Int is ref: json:getInt(obj: sc, key: 'variablesReference', default: 0);
-			if({ ref > 0 && hint != 'registers' && scName != 'Registers' }, {
+			if { ref > 0 && hint != 'registers' && scName != 'Registers' } then {
 				local Map of Any is vResp: sendRequest(command: 'variables', argsJson: "{\"variablesReference\":{{ref}}}");
 				local Map of Any is vBody: json:getObject(obj: vResp, key: 'body');
 				local Array is vars: json:getArray(obj: vBody, key: 'variables');
-				times(count: vars:length(), worker: local Function(Int is vi){
+				times vars:length() { (Int is vi)
 					local Map of Any is vm: json:getObjectAt(arr: vars, index: vi);
 					local String is vName: json:getString(obj: vm, key: 'name');
-					if({ !SpecValueFormatter:shared:isInternalSymbol(name: vName) }, {
+					if { !SpecValueFormatter:shared:isInternalSymbol(name: vName) } then {
 						local String is rawType: json:getString(obj: vm, key: 'type');
 						local String is specKind: SpecValueFormatter:shared:specKindForType(typeName: rawType);
 						local DapVariable is dv: DapVariable(
@@ -333,18 +333,18 @@ Class is DapClient{
 						local DapVariable is rawForFmt: DapVariable(name: vName, typeName: rawType, value: dv:value);
 						dv:value: formatSpecVariable(v: rawForFmt, frameId: frameId);
 						out:add(item: dv);
-					});
-				});
-			});
-		});
+					}
+				}
+			}
+		}
 		return out;
 	}
 
 	## Disconnects cleanly from the debug adapter and closes the pipe.
 	Function is close(){
-		if({ transport:isAlive() }, {
+		if { transport:isAlive() } then {
 			sendRequestAsync(command: 'disconnect', argsJson: '{"terminateDebuggee":true}');
-		});
+		}
 		transport:close();
 	}
 }

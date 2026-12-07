@@ -29,18 +29,18 @@ Class is BrowserMenuBar{
 	## Updates the `File -> Open Recent` submenu from [recentDirs].
 	Function is syncRecent(Array of String is recentDirs, Function is onPickRecent){
 		local Array of MenuEntry is items: Array();
-		if({ recentDirs:length() == 0 }, {
+		if { recentDirs:length() == 0 } then {
 			items:add(item: MenuEntry(label: BrowserStrings:MENU_EMPTY, enabled: false));
-		}, {
+		} else {
 			local Int is i: 0;
-			while({ i < recentDirs:length() }, {
+			while { i < recentDirs:length() } {
 				items:add(item: makeRecentEntry(
 					dirPath: recentDirs:get(index: i),
 					onPickRecent: onPickRecent
 				));
 				i: i + 1;
-			});
-		});
+			}
+		}
 		openRecentEntry:children: items;
 		menuBar:markLayoutDirty();
 	}

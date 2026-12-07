@@ -14,20 +14,20 @@ Class is Gzip{
 	local Function of Array of Int is strToBytes(String is text){
 		local Array of Int is out: Array();
 		local Int is i: 0;
-		while({ i < text:byteLength() }, {
+		while { i < text:byteLength() } {
 			out:add(item: text:byteAt(index: i, default: 0));
 			i: i + 1;
-		});
+		}
 		return out;
 	}
 
 	local Function of String is bytesToStr(Array of Int is bytes){
 		local [Byte] is b;
 		local Int is i: 0;
-		while({ i < bytes:length() }, {
+		while { i < bytes:length() } {
 			b:push((bytes:get(index: i, default: 0) & 255) as Byte);
 			i: i + 1;
-		});
+		}
 		return b:toString();
 	}
 
@@ -39,7 +39,7 @@ Class is Gzip{
 		local Int is isize: data:length() & 4294967295;
 		local Array of Int is out: Array([31, 139, 8, 0, 0, 0, 0, 0, 0, 255]);
 		local Int is i: 0;
-		while({ i < body:length() }, { out:add(item: body:get(index: i, default: 0)); i: i + 1; });
+		while { i < body:length() } { out:add(item: body:get(index: i, default: 0)); i: i + 1; }
 		out:add(item: crc & 255);
 		out:add(item: (crc >> 8) & 255);
 		out:add(item: (crc >> 16) & 255);
@@ -54,38 +54,38 @@ Class is Gzip{
 	## Decompresses an RFC 1952 Gzip stream [data]; returns empty Array on invalid header/CRC.
 	Function of Array of Int is decompress(Array of Int is data){
 		local Int is n: data:length();
-		if({ n < 18 || data:get(index: 0, default: 0) != 31 || data:get(index: 1, default: 0) != 139 || data:get(index: 2, default: 0) != 8 }, {
+		if { n < 18 || data:get(index: 0, default: 0) != 31 || data:get(index: 1, default: 0) != 139 || data:get(index: 2, default: 0) != 8 } then {
 			return Array();
-		});
+		}
 		local Int is flg: data:get(index: 3, default: 0);
 		local Int is pos: 10;
-		if({ (flg & 4) != 0 && pos + 2 <= n }, {
+		if { (flg & 4) != 0 && pos + 2 <= n } then {
 			local Int is xlen: data:get(index: pos, default: 0) | (data:get(index: pos + 1, default: 0) << 8);
 			pos: pos + 2 + xlen;
-		});
-		if({ (flg & 8) != 0 }, {
-			while({ pos < n && data:get(index: pos, default: 0) != 0 }, { pos: pos + 1; });
+		}
+		if { (flg & 8) != 0 } then {
+			while { pos < n && data:get(index: pos, default: 0) != 0 } { pos: pos + 1; }
 			pos: pos + 1;
-		});
-		if({ (flg & 16) != 0 }, {
-			while({ pos < n && data:get(index: pos, default: 0) != 0 }, { pos: pos + 1; });
+		}
+		if { (flg & 16) != 0 } then {
+			while { pos < n && data:get(index: pos, default: 0) != 0 } { pos: pos + 1; }
 			pos: pos + 1;
-		});
-		if({ (flg & 2) != 0 }, { pos: pos + 2; });
-		if({ pos > n - 8 }, { return Array(); });
+		}
+		if { (flg & 2) != 0 } then { pos: pos + 2; }
+		if { pos > n - 8 } then { return Array(); }
 
 		local Array of Int is deflatePayload: Array();
 		local Int is i: pos;
-		while({ i < n - 8 }, {
+		while { i < n - 8 } {
 			deflatePayload:add(item: data:get(index: i, default: 0));
 			i: i + 1;
-		});
+		}
 		local Deflate is def: Deflate();
 		local Array of Int is plain: def:decompress(data: deflatePayload);
 
 		local Int is wantCrc: data:get(index: n - 8, default: 0) | (data:get(index: n - 7, default: 0) << 8) | (data:get(index: n - 6, default: 0) << 16) |
 			(data:get(index: n - 5, default: 0) << 24);
-		if({ Crc32:crc32(data: plain) != wantCrc }, { return Array(); });
+		if { Crc32:crc32(data: plain) != wantCrc } then { return Array(); }
 		return plain;
 	}
 
@@ -96,7 +96,7 @@ Class is Gzip{
 		local Int is adler: Crc32:adler32(data: data);
 		local Array of Int is out: Array([120, 156]);
 		local Int is i: 0;
-		while({ i < body:length() }, { out:add(item: body:get(index: i, default: 0)); i: i + 1; });
+		while { i < body:length() } { out:add(item: body:get(index: i, default: 0)); i: i + 1; }
 		out:add(item: (adler >> 24) & 255);
 		out:add(item: (adler >> 16) & 255);
 		out:add(item: (adler >> 8) & 255);
@@ -107,20 +107,20 @@ Class is Gzip{
 	## Decompresses an RFC 1950 Zlib stream [data]; returns empty Array on invalid header/Adler-32.
 	Function of Array of Int is zlibDecompress(Array of Int is data){
 		local Int is n: data:length();
-		if({ n < 6 }, { return Array(); });
+		if { n < 6 } then { return Array(); }
 		local Int is cmf: data:get(index: 0, default: 0);
 		local Int is flg: data:get(index: 1, default: 0);
-		if({ (cmf & 15) != 8 || (((cmf << 8) | flg) % 31) != 0 }, { return Array(); });
+		if { (cmf & 15) != 8 || (((cmf << 8) | flg) % 31) != 0 } then { return Array(); }
 		local Int is start: if({ (flg & 32) != 0 }, { 6 }, { 2 });
-		if({ start > n - 4 }, { return Array(); });
+		if { start > n - 4 } then { return Array(); }
 		local Array of Int is payload: Array();
 		local Int is i: start;
-		while({ i < n - 4 }, { payload:add(item: data:get(index: i, default: 0)); i: i + 1; });
+		while { i < n - 4 } { payload:add(item: data:get(index: i, default: 0)); i: i + 1; }
 		local Deflate is def: Deflate();
 		local Array of Int is plain: def:decompress(data: payload);
 		local Int is wantAdler: (data:get(index: n - 4, default: 0) << 24) | (data:get(index: n - 3, default: 0) << 16) |
 			(data:get(index: n - 2, default: 0) << 8) | data:get(index: n - 1, default: 0);
-		if({ Crc32:adler32(data: plain) != wantAdler }, { return Array(); });
+		if { Crc32:adler32(data: plain) != wantAdler } then { return Array(); }
 		return plain;
 	}
 

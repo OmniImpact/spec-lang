@@ -37,7 +37,7 @@ Class of SpecUnitTest is TestSuitShape3D{
 		Assert:isTrue(vm:speedMult:current() > 1.99 && vm:speedMult:current() < 2.01);
 
 		vm:recordFrame(nowMs: 1000);
-		repeat(count: 12, worker: { vm:recordFrame(nowMs: 1200); });
+		repeat 12 { vm:recordFrame(nowMs: 1200); }
 		Assert:isTrue(vm:fpsText:current():startsWith(prefix: 'FPS: '));
 
 		vm:requestAbout();

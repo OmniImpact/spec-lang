@@ -27,11 +27,11 @@ Class of Node is Flex{
 		:gapPt: gapPt;
 		:flexFlags: Array();
 		local Int is i: 0;
-		while({ i < children:length() }, {
+		while { i < children:length() } {
 			local Boolean is isExp: i < flexFlags:length() && flexFlags:get(index: i, default: false);
 			addChildFlex(child: children:get(index: i), expand: isExp);
 			i: i + 1;
-		});
+		}
 	}
 
 	## Appends [child]; if [expand] is true, it shares remaining main-axis space.
@@ -45,11 +45,11 @@ Class of Node is Flex{
 		clearChildren();
 		:flexFlags: Array();
 		local Int is i: 0;
-		while({ i < children:length() }, {
+		while { i < children:length() } {
 			local Boolean is isExp: i < flexFlags:length() && flexFlags:get(index: i, default: false);
 			addChildFlex(child: children:get(index: i), expand: isExp);
 			i: i + 1;
-		});
+		}
 		markLayoutDirty();
 	}
 
@@ -73,46 +73,46 @@ Class of Node is Flex{
 
 		local Constraints is loose: Constraints(minW: 0, maxW: inner:maxW, minH: 0, maxH: inner:maxH);
 		local Int is i: 0;
-		while({ i < count }, {
-			if({ isFlexAt(idx: i) }, {
+		while { i < count } {
+			if { isFlexAt(idx: i) } then {
 				flexCount: flexCount + 1;
-			}, {
+			} else {
 				local Size is sz: children:get(index: i):measure(c: loose);
 				local Int is m: if({ horiz }, { sz:width }, { sz:height });
 				local Int is cr: if({ horiz }, { sz:height }, { sz:width });
 				fixedMain: fixedMain + m;
-				if({ cr > maxCross }, { maxCross: cr; });
-			});
+				if { cr > maxCross } then { maxCross: cr; }
+			}
 			i: i + 1;
-		});
+		}
 
 		local Int is totalMain: fixedMain + totalGap;
-		if({ flexCount > 0 }, {
+		if { flexCount > 0 } then {
 			local Constraints is flexC: loose;
 			local Boolean is bounded: if({ horiz }, { inner:isBoundedW() }, { inner:isBoundedH() });
-			if({ bounded }, {
+			if { bounded } then {
 				local Int is maxMain: if({ horiz }, { inner:maxW }, { inner:maxH });
 				local Int is rem: maxMain - fixedMain - totalGap;
-				if({ rem < 0 }, { rem: 0; });
+				if { rem < 0 } then { rem: 0; }
 				local Int is eachMain: rem / flexCount;
 				flexC: if({ horiz }, {
 					Constraints(minW: eachMain, maxW: eachMain, minH: 0, maxH: inner:maxH)
 				}, {
 					Constraints(minW: 0, maxW: inner:maxW, minH: eachMain, maxH: eachMain)
 				});
-			});
+			}
 			local Int is fi: 0;
-			while({ fi < count }, {
-				if({ isFlexAt(idx: fi) }, {
+			while { fi < count } {
+				if { isFlexAt(idx: fi) } then {
 					local Size is sz: children:get(index: fi):measure(c: flexC);
 					local Int is m: if({ horiz }, { sz:width }, { sz:height });
 					local Int is cr: if({ horiz }, { sz:height }, { sz:width });
 					totalMain: totalMain + m;
-					if({ cr > maxCross }, { maxCross: cr; });
-				});
+					if { cr > maxCross } then { maxCross: cr; }
+				}
 				fi: fi + 1;
-			});
-		});
+			}
+		}
 
 		local Int is outW: if({ horiz }, { totalMain + padX }, { maxCross + padX });
 		local Int is outH: if({ horiz }, { maxCross + padY }, { totalMain + padY });
@@ -138,34 +138,34 @@ Class of Node is Flex{
 		local Int is flexCount: 0;
 
 		local Int is i: 0;
-		while({ i < count }, {
-			if({ isFlexAt(idx: i) }, {
+		while { i < count } {
+			if { isFlexAt(idx: i) } then {
 				flexCount: flexCount + 1;
-			}, {
+			} else {
 				local Size is ds: children:get(index: i):desiredSize;
 				fixedMain: fixedMain + if({ horiz }, { ds:width }, { ds:height });
-			});
+			}
 			i: i + 1;
-		});
+		}
 
 		local Int is availMain: if({ horiz }, { innerW }, { innerH });
 		local Int is availCross: if({ horiz }, { innerH }, { innerW });
 		local Int is flexEach: 0;
 		local Int is flexRem: 0;
-		if({ flexCount > 0 }, {
+		if { flexCount > 0 } then {
 			local Int is rem: availMain - fixedMain;
-			if({ rem < 0 }, { rem: 0; });
+			if { rem < 0 } then { rem: 0; }
 			flexEach: rem / flexCount;
 			flexRem: rem % flexCount;
-		});
+		}
 
 		local Int is cursor: 0;
 		local Int is flexIdx: 0;
 		local Int is j: 0;
-		while({ j < count }, {
+		while { j < count } {
 			local Node is ch: children:get(index: j);
 			local Int is cMain: 0;
-			if({ isFlexAt(idx: j) }, {
+			if { isFlexAt(idx: j) } then {
 				cMain: flexEach + if({ flexIdx < flexRem }, { 1 }, { 0 });
 				flexIdx: flexIdx + 1;
 				ch:measure(c: if({ horiz }, {
@@ -173,32 +173,32 @@ Class of Node is Flex{
 				}, {
 					Constraints(minW: 0, maxW: innerW, minH: cMain, maxH: cMain)
 				}));
-			}, {
+			} else {
 				cMain: if({ horiz }, { ch:desiredSize:width }, { ch:desiredSize:height });
-			});
+			}
 
 			local Int is cCross: if({ crossAlign == Align:STRETCH }, { availCross }, {
 				if({ horiz }, { ch:desiredSize:height }, { ch:desiredSize:width })
 			});
-			if({ cCross > availCross }, { cCross: availCross; });
+			if { cCross > availCross } then { cCross: availCross; }
 
 			local Int is crossOff: 0;
-			if({ crossAlign == Align:CENTER }, {
+			if { crossAlign == Align:CENTER } then {
 				crossOff: (availCross - cCross) / 2;
-			}, {
-				if({ crossAlign == Align:END }, {
+			} else {
+				if { crossAlign == Align:END } then {
 					crossOff: availCross - cCross;
-				});
-			});
-			if({ crossOff < 0 }, { crossOff: 0; });
+				}
+			}
+			if { crossOff < 0 } then { crossOff: 0; }
 
-			if({ horiz }, {
+			if { horiz } then {
 				ch:arrange(bounds: Rect(x: innerX + cursor, y: innerY + crossOff, width: cMain, height: cCross));
-			}, {
+			} else {
 				ch:arrange(bounds: Rect(x: innerX + crossOff, y: innerY + cursor, width: cCross, height: cMain));
-			});
+			}
 			cursor: cursor + cMain + gapPx;
 			j: j + 1;
-		});
+		}
 	}
 }

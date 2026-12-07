@@ -42,22 +42,22 @@ Class is OptionsViewModel{
 	}
 
 	Function is selectAmount(Int is next){
-		if({ next > 0 }, {
+		if { next > 0 } then {
 			selectedAmount:emit(value: next);
-		});
+		}
 	}
 
 	Function is selectAmountText(String is raw){
 		local Int is parsed: raw:trim() as Int;
-		if({ parsed > 0 }, {
+		if { parsed > 0 } then {
 			selectedAmount:emit(value: parsed);
-		});
+		}
 	}
 
 	Function is selectRounds(Int is next){
-		if({ next > 0 }, {
+		if { next > 0 } then {
 			selectedRounds:emit(value: next);
-		});
+		}
 	}
 
 	Function is cancel(){

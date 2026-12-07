@@ -79,7 +79,7 @@ Class of BaseViewModel is EditorViewModel{
 	}
 
 	local Function of String is computeTitle(){
-		if({ !hasOpenDocument() }, { return SpecEditStrings:APP_NAME; });
+		if { !hasOpenDocument() } then { return SpecEditStrings:APP_NAME; }
 		local String is base: SpecEditStrings:baseTitle(documentName: model:documentName);
 		return if({ model:dirty }, { SpecEditStrings:dirtyTitle(base: base) }, { base });
 	}
@@ -101,37 +101,37 @@ Class of BaseViewModel is EditorViewModel{
 	}
 
 	local Function is syncFileTreeDirtyPaths(){
-		if({ !hasHost }, { return; });
+		if { !hasHost } then { return; }
 		local Array of String is dirtyList: Array();
 		documents:each(action: local Function(EditorModel is d){
-			if({ d:dirty && d:filePath != '' }, {
+			if { d:dirty && d:filePath != '' } then {
 				dirtyList:add(item: d:filePath);
-			});
+			}
 		});
 		host:onDirtyPathsChanged(paths: dirtyList);
 	}
 
 	local Function is syncTabs(){
 		local Array of String is labels: Array();
-		times(count: documents:length(), worker: local Function(Int is i){
+		times documents:length() { (Int is i)
 			local EditorModel is d: documents:get(index: i);
 			local String is lbl: if({ d:dirty }, { "{{String:fromCodePoint(code: 8226)}} {{d:documentName}}" }, { d:documentName });
 			labels:add(item: lbl);
-		});
+		}
 		host:onTabsChanged(labels: labels, selectedIdx: activeDocIdx);
 	}
 
 	local Function is syncSyntaxState(){
-		if({ !hasOpenDocument() }, {
+		if { !hasOpenDocument() } then {
 			activeLanguage:emit(value: '');
 			syntaxStatus:emit(value: '');
 			return;
-		});
+		}
 		activeLanguage:emit(value: model:languageOverride);
 		local String is label: SpecEditStrings:SYNTAX_PLAIN_LABEL;
-		if({ hasHost }, {
+		if { hasHost } then {
 			label: host:syntaxName(langOverride: model:languageOverride, path: model:filePath);
-		});
+		}
 		syntaxStatus:emit(value: label);
 	}
 
@@ -140,9 +140,9 @@ Class of BaseViewModel is EditorViewModel{
 		documents:each(action: local Function(EditorModel is d){
 			d:undoHistory:setLimit(maxSteps: limit);
 		});
-		if({ hasHost }, {
+		if { hasHost } then {
 			host:onUndoLimitChanged(limit: limit);
-		});
+		}
 		refreshMenuStates();
 	}
 
@@ -150,7 +150,7 @@ Class of BaseViewModel is EditorViewModel{
 	##
 	## @param langId: Highlighter ID (e.g. `'spec'`, `'plain'`), or `''` for auto-detect.
 	Function is setDocumentLanguage(String is langId){
-		if({ !hasOpenDocument() }, { return; });
+		if { !hasOpenDocument() } then { return; }
 		model:languageOverride: langId;
 		syncSyntaxState();
 	}
@@ -160,7 +160,7 @@ Class of BaseViewModel is EditorViewModel{
 	## @param x: Pointer X coordinate.
 	## @param y: Pointer Y coordinate.
 	Function is showSyntaxMenu(Int is x, Int is y){
-		if({ !hasOpenDocument() || !hasHost }, { return; });
+		if { !hasOpenDocument() || !hasHost } then { return; }
 		local String is detectedName: host:syntaxName(langOverride: '', path: model:filePath);
 		local String is curOverride: model:languageOverride;
 		local Array of MenuEntry is items: Array();
@@ -176,21 +176,21 @@ Class of BaseViewModel is EditorViewModel{
 		));
 		local Array of String is regIds: host:syntaxIds();
 		local Array of String is regNames: host:syntaxNames();
-		times(count: regIds:length(), worker: local Function(Int is i){
+		times regIds:length() { (Int is i)
 			local String is lid: regIds:get(index: i);
 			items:add(item: SpecEditMenus:radio(
 				label: regNames:get(index: i),
 				checked: (curOverride == lid),
 				onSelect: local Function(){ setDocumentLanguage(langId: lid); }
 			));
-		});
+		}
 		host:onContextMenu(x: x, y: y, items: items);
 	}
 
 	## Returns display labels for the syntax-language [SelectDropdown].
 	Function of Array of String is syntaxOptionLabels(){
 		local Array of String is out: Array();
-		if({ !hasOpenDocument() || !hasHost }, { return out; });
+		if { !hasOpenDocument() || !hasHost } then { return out; }
 		out:add(item: SpecEditStrings:SYNTAX_AUTO_PREFIX . host:syntaxName(langOverride: '', path: model:filePath) . SpecEditStrings:SYNTAX_AUTO_SUFFIX);
 		out:add(item: SpecEditStrings:SYNTAX_PLAIN_LABEL);
 		host:syntaxNames():each(action: local Function(String is nm){
@@ -202,7 +202,7 @@ Class of BaseViewModel is EditorViewModel{
 	## Returns language IDs corresponding to [syntaxOptionLabels].
 	Function of Array of String is syntaxOptionIds(){
 		local Array of String is out: Array();
-		if({ !hasOpenDocument() || !hasHost }, { return out; });
+		if { !hasOpenDocument() || !hasHost } then { return out; }
 		out:add(item: '');
 		out:add(item: SpecEditStrings:SYNTAX_PLAIN_ID);
 		host:syntaxIds():each(action: local Function(String is lid){
@@ -213,11 +213,11 @@ Class of BaseViewModel is EditorViewModel{
 
 	## Returns the selected option index in [syntaxOptionLabels] for the active document.
 	Function of Int is syntaxSelectedIndex(){
-		if({ !hasOpenDocument() }, { return 0; });
+		if { !hasOpenDocument() } then { return 0; }
 		local Array of String is ids: syntaxOptionIds();
 		local String is cur: model:languageOverride;
 		while([Int is i: 0], { i < ids:length() }, {
-			if({ ids:get(index: i) == cur }, { return i; });
+			if { ids:get(index: i) == cur } then { return i; }
 			i++;
 		});
 		return 0;
@@ -226,22 +226,22 @@ Class of BaseViewModel is EditorViewModel{
 	## Selects a syntax-language override by [SelectDropdown] index.
 	Function is selectSyntaxByIndex(Int is idx){
 		local Array of String is ids: syntaxOptionIds();
-		if({ idx >= 0 && idx < ids:length() }, {
+		if { idx >= 0 && idx < ids:length() } then {
 			setDocumentLanguage(langId: ids:get(index: idx));
-		});
+		}
 	}
 
 	local Function is activateDocument(Int is idx){
-		if({ idx < 0 || idx >= documents:length() }, { return; });
+		if { idx < 0 || idx >= documents:length() } then { return; }
 		activeDocIdx: idx;
 		model: documents:get(index: idx);
 		model:undoHistory:setLimit(maxSteps: settingsVm:model:undoLimit);
-		if({ hasHost }, {
+		if { hasHost } then {
 			host:onUndoHistoryChanged(next: model:undoHistory);
-		});
-		if({ undoHistoryOpen && hasHost }, {
+		}
+		if { undoHistoryOpen && hasHost } then {
 			host:onRefreshUndoHistory();
-		});
+		}
 		activeRoute:emit(value: SpecEditStrings:ROUTE_FILES);
 		documentText:emit(value: model:text);
 		activeFilePath:emit(value: model:filePath);
@@ -335,17 +335,17 @@ Class of BaseViewModel is EditorViewModel{
 
 	## Saves the active document to its existing path, or falls back to Save As when untitled.
 	Function is requestSave(){
-		if({ !hasOpenDocument() }, { return; });
-		if({ model:filePath != '' }, {
+		if { !hasOpenDocument() } then { return; }
+		if { model:filePath != '' } then {
 			saveDocumentToPath(path: model:filePath);
 			return;
-		});
+		}
 		requestSaveAs();
 	}
 
 	## Opens the file-chooser dialog in Save As mode with a suggested filename.
 	Function is requestSaveAs(){
-		if({ !hasOpenDocument() }, { return; });
+		if { !hasOpenDocument() } then { return; }
 		local String is suggested: if({ model:filePath != '' }, { baseName(path: model:filePath) }, { '' });
 		fileDialogSaveMode:emit(value: true);
 		fileDialogTitle:emit(value: SpecEditStrings:SAVE_DIALOG_TITLE);
@@ -359,33 +359,33 @@ Class of BaseViewModel is EditorViewModel{
 
 	Function is onFileDialogSelected(Array of String is paths){
 		fileDialogOpen:emit(value: false);
-		if({ paths:length() == 0 }, {
+		if { paths:length() == 0 } then {
 			fileDialogPinMode: false;
 			fileDialogDirMode:emit(value: false);
 			return;
-		});
-		if({ fileDialogPinMode }, {
+		}
+		if { fileDialogPinMode } then {
 			fileDialogPinMode: false;
 			fileDialogDirMode:emit(value: false);
 			settingsVm:pinPath(path: paths:get(index: 0));
 			return;
-		});
-		if({ fileDialogSaveMode:current() }, {
+		}
+		if { fileDialogSaveMode:current() } then {
 			saveDocumentToPath(path: paths:get(index: 0));
 			return;
-		});
+		}
 		openFiles(paths: paths);
 	}
 
 	local Function is saveDocumentToPath(String is path){
-		if({ !hasOpenDocument() || path == '' }, { return; });
+		if { !hasOpenDocument() || path == '' } then { return; }
 		local Boolean is ok: fileWrite(
 			path: path,
 			content: model:text,
 			onSuccess: local Function(Int is _written){},
 			onError: local Function(Any is _err){}
 		);
-		if({ ok }, {
+		if { ok } then {
 			model:filePath: path;
 			model:documentName: baseName(path: path);
 			model:diskText: model:text;
@@ -401,25 +401,25 @@ Class of BaseViewModel is EditorViewModel{
 			syncTabs();
 			syncFileTreeDirtyPaths();
 			refreshMenuStates();
-		});
+		}
 	}
 
 	## Opens selected files into tabs (reusing already-open tabs or replacing an empty initial Untitled tab).
 	Function is openFiles(Array of String is paths){
 		fileDialogOpen:emit(value: false);
-		if({ paths:length() == 0 }, { return; });
+		if { paths:length() == 0 } then { return; }
 		paths:each(action: local Function(String is path){
 			local Int is existingIdx: -1;
 			while([Int is k: 0], { k < documents:length() && existingIdx < 0 }, {
-				if({ documents:get(index: k):filePath == path }, {
+				if { documents:get(index: k):filePath == path } then {
 					existingIdx: k;
-				});
+				}
 				k++;
 			});
 
-			if({ existingIdx >= 0 }, {
+			if { existingIdx >= 0 } then {
 				activateDocument(idx: existingIdx);
-			}, {
+			} else {
 				local String is content: fileRead(
 					path: path,
 					onSuccess: local Function(String is _s){},
@@ -427,7 +427,7 @@ Class of BaseViewModel is EditorViewModel{
 					default: ''
 				);
 				local Boolean is reuseEmpty: (documents:length() == 1) && (model:filePath == '') && (model:text == '') && (!model:dirty);
-				if({ reuseEmpty }, {
+				if { reuseEmpty } then {
 					model:filePath: path;
 					model:documentName: baseName(path: path);
 					model:text: content;
@@ -437,7 +437,7 @@ Class of BaseViewModel is EditorViewModel{
 					model:conflictPending: false;
 					model:readOnly: false;
 					activateDocument(idx: 0);
-				}, {
+				} else {
 					local EditorModel is doc: EditorModel(documentName: baseName(path: path), undoLimit: settingsVm:model:undoLimit);
 					doc:filePath: path;
 					doc:text: content;
@@ -448,8 +448,8 @@ Class of BaseViewModel is EditorViewModel{
 					doc:readOnly: false;
 					documents:add(item: doc);
 					activateDocument(idx: documents:length() - 1);
-				});
-			});
+				}
+			}
 		});
 	}
 
@@ -466,14 +466,14 @@ Class of BaseViewModel is EditorViewModel{
 	## @param toIdx: Target tab index.
 	Function is reorderTab(Int is fromIdx, Int is toIdx){
 		local Int is n: documents:length();
-		if({ fromIdx < 0 || fromIdx >= n || toIdx < 0 || toIdx >= n || fromIdx == toIdx }, { return; });
+		if { fromIdx < 0 || fromIdx >= n || toIdx < 0 || toIdx >= n || fromIdx == toIdx } then { return; }
 		local EditorModel is moved: documents:get(index: fromIdx);
 		local Array of EditorModel is nextDocs: Array();
-		times(count: n, worker: local Function(Int is i){
-			if({ i == toIdx && toIdx < fromIdx }, { nextDocs:add(item: moved); });
-			if({ i != fromIdx }, { nextDocs:add(item: documents:get(index: i)); });
-			if({ i == toIdx && toIdx > fromIdx }, { nextDocs:add(item: moved); });
-		});
+		times n { (Int is i)
+			if { i == toIdx && toIdx < fromIdx } then { nextDocs:add(item: moved); }
+			if { i != fromIdx } then { nextDocs:add(item: documents:get(index: i)); }
+			if { i == toIdx && toIdx > fromIdx } then { nextDocs:add(item: moved); }
+		}
 		documents: nextDocs;
 		activeDocIdx: match(when: [
 			{ activeDocIdx == fromIdx }: { toIdx },
@@ -485,24 +485,24 @@ Class of BaseViewModel is EditorViewModel{
 	}
 
 	local Function is performCloseTab(Int is index){
-		if({ index < 0 || index >= documents:length() }, { return; });
-		if({ documents:length() == 1 }, {
+		if { index < 0 || index >= documents:length() } then { return; }
+		if { documents:length() == 1 } then {
 			performCloseAllTabs();
 			return;
-		});
+		}
 		documents:removeAt(index: index);
 		local Int is nextActive: activeDocIdx;
-		if({ index < activeDocIdx }, {
+		if { index < activeDocIdx } then {
 			nextActive: activeDocIdx - 1;
-		});
-		if({ nextActive >= documents:length() }, {
+		}
+		if { nextActive >= documents:length() } then {
 			nextActive: documents:length() - 1;
-		});
+		}
 		activateDocument(idx: nextActive);
 	}
 
 	local Function is performCloseOtherTabs(Int is keepIndex){
-		if({ keepIndex < 0 || keepIndex >= documents:length() }, { return; });
+		if { keepIndex < 0 || keepIndex >= documents:length() } then { return; }
 		local EditorModel is kept: documents:get(index: keepIndex);
 		documents: Array([kept]);
 		activateDocument(idx: 0);
@@ -529,15 +529,15 @@ Class of BaseViewModel is EditorViewModel{
 	##
 	## @param index: Zero-based tab index to close.
 	Function is closeTab(Int is index){
-		if({ index < 0 || index >= documents:length() }, { return; });
+		if { index < 0 || index >= documents:length() } then { return; }
 		local EditorModel is doc: documents:get(index: index);
-		if({ doc:dirty }, {
+		if { doc:dirty } then {
 			conflictVm:requestUnsavedCloseConfirm(
 				message: SpecEditStrings:UNSAVED_CLOSE_MSG_PREFIX . doc:documentName . SpecEditStrings:UNSAVED_CLOSE_MSG_SUFFIX,
 				onConfirm: local Function(){ performCloseTab(index: index); }
 			);
 			return;
-		});
+		}
 		performCloseTab(index: index);
 	}
 
@@ -545,18 +545,18 @@ Class of BaseViewModel is EditorViewModel{
 	##
 	## @param keepIndex: Index of the tab to keep open.
 	Function is closeOtherTabs(Int is keepIndex){
-		if({ keepIndex < 0 || keepIndex >= documents:length() }, { return; });
+		if { keepIndex < 0 || keepIndex >= documents:length() } then { return; }
 		local Boolean is anyDirty: false;
-		times(count: documents:length(), worker: local Function(Int is i){
-			if({ i != keepIndex && documents:get(index: i):dirty }, { anyDirty: true; });
-		});
-		if({ anyDirty }, {
+		times documents:length() { (Int is i)
+			if { i != keepIndex && documents:get(index: i):dirty } then { anyDirty: true; }
+		}
+		if { anyDirty } then {
 			conflictVm:requestUnsavedCloseConfirm(
 				message: SpecEditStrings:UNSAVED_CLOSE_MULTI_MSG,
 				onConfirm: local Function(){ performCloseOtherTabs(keepIndex: keepIndex); }
 			);
 			return;
-		});
+		}
 		performCloseOtherTabs(keepIndex: keepIndex);
 	}
 
@@ -564,15 +564,15 @@ Class of BaseViewModel is EditorViewModel{
 	Function is closeAllTabs(){
 		local Boolean is anyDirty: false;
 		documents:each(action: local Function(EditorModel is d){
-			if({ d:dirty }, { anyDirty: true; });
+			if { d:dirty } then { anyDirty: true; }
 		});
-		if({ anyDirty }, {
+		if { anyDirty } then {
 			conflictVm:requestUnsavedCloseConfirm(
 				message: SpecEditStrings:UNSAVED_CLOSE_MULTI_MSG,
 				onConfirm: local Function(){ performCloseAllTabs(); }
 			);
 			return;
-		});
+		}
 		performCloseAllTabs();
 	}
 
@@ -607,45 +607,45 @@ Class of BaseViewModel is EditorViewModel{
 	##
 	## @param text: Updated full document text.
 	Function is onDocumentEdited(String is text){
-		if({ !hasOpenDocument() || model:readOnly }, { return; });
+		if { !hasOpenDocument() || model:readOnly } then { return; }
 		model:text: text;
 		local String is normText: text:replaceAll(search: "\r\n", replacement: "\n");
 		local String is normDisk: model:diskText:replaceAll(search: "\r\n", replacement: "\n");
 		local Boolean is atSavedCursor: (model:savedCursor >= 0 && model:undoHistory:cursor == model:savedCursor);
 		local Boolean is nextDirty: (!atSavedCursor) && (normText != normDisk);
-		if({ nextDirty != model:dirty }, {
+		if { nextDirty != model:dirty } then {
 			model:dirty: nextDirty;
 			title:emit(value: computeTitle());
 			syncTabs();
 			syncFileTreeDirtyPaths();
-		});
+		}
 		refreshMenuStates();
 	}
 
 	## Checks whether the active file has changed on disk; locks it read-only and shows the conflict banner if so.
 	Function is checkActiveFileChanges(){
-		if({ !hasOpenDocument() || model:filePath == '' || model:conflictPending }, { return; });
-		if({ !fileExists(path: model:filePath) }, { return; });
+		if { !hasOpenDocument() || model:filePath == '' || model:conflictPending } then { return; }
+		if { !fileExists(path: model:filePath) } then { return; }
 		local String is diskNow: fileRead(
 			path: model:filePath,
 			onSuccess: local Function(String is _s){},
 			onError: local Function(Any is _err){},
 			default: model:diskText
 		);
-		if({ diskNow != model:diskText }, {
+		if { diskNow != model:diskText } then {
 			conflictVm:triggerConflict(doc: model);
 			refreshMenuStates();
-		});
+		}
 	}
 
 	## Starts or updates [fileWatcher] to watch the active document's path for external changes.
 	Function is syncFileWatcher(){
-		if({ !hasOpenDocument() || model:filePath == '' }, {
-			if({ fileWatcher:isRunning() }, { fileWatcher:stop(); });
+		if { !hasOpenDocument() || model:filePath == '' } then {
+			if { fileWatcher:isRunning() } then { fileWatcher:stop(); }
 			watchedFilePath: '';
 			return;
-		});
-		if({ model:filePath != watchedFilePath || !fileWatcher:isRunning() }, {
+		}
+		if { model:filePath != watchedFilePath || !fileWatcher:isRunning() } then {
 			fileWatcher:stop();
 			watchedFilePath: model:filePath;
 			fileWatcher: FileWatcher(rootPath: model:filePath, debounceMs: 80);
@@ -653,39 +653,39 @@ Class of BaseViewModel is EditorViewModel{
 				checkActiveFileChanges();
 			});
 			fileWatcher:start();
-		});
+		}
 	}
 
 	## Polls [fileWatcher] for native disk-change events, plus fallback/tree monitoring.
 	##
 	## @param nowMs: Current monotonic clock in milliseconds.
 	Function is stepFileMonitor(Int is nowMs){
-		if({ fileWatcher:isRunning() }, {
+		if { fileWatcher:isRunning() } then {
 			fileWatcher:pollOnce(timeoutMs: 0);
-		});
-		if({ conflictVm:shouldPollMonitor(nowMs: nowMs) }, {
+		}
+		if { conflictVm:shouldPollMonitor(nowMs: nowMs) } then {
 			checkActiveFileChanges();
-		});
-		if({ hasHost && fileTreeEnabled:current() && (nowMs - lastTreeMonitorMs >= SpecEditNumerics:TREE_MONITOR_INTERVAL_MS) }, {
+		}
+		if { hasHost && fileTreeEnabled:current() && (nowMs - lastTreeMonitorMs >= SpecEditNumerics:TREE_MONITOR_INTERVAL_MS) } then {
 			lastTreeMonitorMs: nowMs;
 			host:onFileTreeRefresh();
-		});
+		}
 	}
 
 	## Opens a confirmation alert dialog before reloading from disk over unsaved changes.
 	Function is requestReloadConfirm(){
-		if({ !hasOpenDocument() }, { return; });
+		if { !hasOpenDocument() } then { return; }
 		conflictVm:requestReloadConfirm(docName: model:documentName, onConfirm: local Function(){ reloadActiveFromDisk(); });
 	}
 
 	## Opens a confirmation alert dialog before overwriting external disk changes.
 	Function is requestOverwriteConfirm(){
-		if({ !hasOpenDocument() }, { return; });
+		if { !hasOpenDocument() } then { return; }
 		conflictVm:requestOverwriteConfirm(docName: model:documentName, onConfirm: local Function(){ overwriteDiskFromActive(); });
 	}
 
 	local Function is reloadActiveFromDisk(){
-		if({ !hasOpenDocument() || model:filePath == '' }, { return; });
+		if { !hasOpenDocument() || model:filePath == '' } then { return; }
 		local String is diskNow: fileRead(
 			path: model:filePath,
 			onSuccess: local Function(String is _s){},
@@ -709,13 +709,13 @@ Class of BaseViewModel is EditorViewModel{
 	}
 
 	local Function is overwriteDiskFromActive(){
-		if({ !hasOpenDocument() || model:filePath == '' }, { return; });
+		if { !hasOpenDocument() || model:filePath == '' } then { return; }
 		saveDocumentToPath(path: model:filePath);
 	}
 
 	## Copies the active document into a new background tab, reloads the existing tab from disk, and notifies the user.
 	Function is openConflictAsNewTab(){
-		if({ !hasOpenDocument() }, { return; });
+		if { !hasOpenDocument() } then { return; }
 		local String is origName: model:documentName;
 		local EditorModel is copyDoc: EditorModel(documentName: origName . SpecEditStrings:COPY_SUFFIX, undoLimit: settingsVm:model:undoLimit);
 		copyDoc:text: model:text;
@@ -727,12 +727,12 @@ Class of BaseViewModel is EditorViewModel{
 	}
 
 	Function is requestUndo(){
-		if({ hasHost }, { host:onUndo(); });
+		if { hasHost } then { host:onUndo(); }
 		refreshMenuStates();
 	}
 
 	Function is requestRedo(){
-		if({ hasHost }, { host:onRedo(); });
+		if { hasHost } then { host:onRedo(); }
 		refreshMenuStates();
 	}
 
@@ -742,33 +742,33 @@ Class of BaseViewModel is EditorViewModel{
 	}
 
 	Function is requestUndoHistory(){
-		if({ hasHost }, { host:onToggleUndoHistory(); });
+		if { hasHost } then { host:onToggleUndoHistory(); }
 	}
 
 	Function is restoreUndoHistory(Int is index){
-		if({ !hasOpenDocument() || !hasHost || model:readOnly }, { return; });
+		if { !hasOpenDocument() || !hasHost || model:readOnly } then { return; }
 		host:onRestoreHistoryIndex(index: index);
 		refreshMenuStates();
 	}
 
 	## Invokes the bound editor copy action.
 	Function is requestCopy(){
-		if({ hasHost }, { host:onCopy(); });
+		if { hasHost } then { host:onCopy(); }
 	}
 
 	## Invokes the bound editor cut action.
 	Function is requestCut(){
-		if({ hasHost }, { host:onCut(); });
+		if { hasHost } then { host:onCut(); }
 	}
 
 	## Invokes the bound editor paste action.
 	Function is requestPaste(){
-		if({ hasHost }, { host:onPaste(); });
+		if { hasHost } then { host:onPaste(); }
 	}
 
 	## Invokes the bound editor select-all action.
 	Function is requestSelectAll(){
-		if({ hasHost }, { host:onSelectAll(); });
+		if { hasHost } then { host:onSelectAll(); }
 	}
 
 	## Toggles word wrapping in the editor and updates the View menu checkmark.
@@ -823,12 +823,12 @@ Class of BaseViewModel is EditorViewModel{
 		local Int is dirtyCount: 0;
 		local String is firstDirtyName: '';
 		documents:each(action: local Function(EditorModel is d){
-			if({ d:dirty }, {
+			if { d:dirty } then {
 				dirtyCount++;
-				if({ firstDirtyName == '' }, { firstDirtyName: d:documentName; });
-			});
+				if { firstDirtyName == '' } then { firstDirtyName: d:documentName; }
+			}
 		});
-		if({ dirtyCount == 0 }, { return true; });
+		if { dirtyCount == 0 } then { return true; }
 		local String is msg: if({ dirtyCount == 1 }, {
 			SpecEditStrings:UNSAVED_CLOSE_MSG_PREFIX . firstDirtyName . SpecEditStrings:UNSAVED_CLOSE_MSG_SUFFIX
 		}, {
@@ -843,25 +843,25 @@ Class of BaseViewModel is EditorViewModel{
 
 	## Command invoked by menu/keyboard bindings to exit the application.
 	Function is requestQuit(){
-		if({ requestWindowClose() }, {
+		if { requestWindowClose() } then {
 			running:emit(value: false);
-		});
+		}
 	}
 
 	## Handles system-wide keyboard shortcuts across Welcome and Files containers.
 	Function of Boolean is handleShortcut(Int is key, Boolean is ctrl, Boolean is shift){
-		if({ !ctrl }, { return false; });
-		if({ key == 110 || key == 78 }, { newDocument(); return true; });
-		if({ key == 111 || key == 79 }, { requestOpen(); return true; });
-		if({ key == 115 || key == 83 }, {
-			if({ shift }, { requestSaveAs(); }, { requestSave(); });
+		if { !ctrl } then { return false; }
+		if { key == 110 || key == 78 } then { newDocument(); return true; }
+		if { key == 111 || key == 79 } then { requestOpen(); return true; }
+		if { key == 115 || key == 83 } then {
+			if { shift } then { requestSaveAs(); } else { requestSave(); }
 			return true;
-		});
-		if({ key == 119 || key == 87 }, {
-			if({ hasOpenDocument() }, { closeTab(index: activeDocIdx); });
+		}
+		if { key == 119 || key == 87 } then {
+			if { hasOpenDocument() } then { closeTab(index: activeDocIdx); }
 			return true;
-		});
-		if({ key == 113 || key == 81 }, { requestQuit(); return true; });
+		}
+		if { key == 113 || key == 81 } then { requestQuit(); return true; }
 		return false;
 	}
 }

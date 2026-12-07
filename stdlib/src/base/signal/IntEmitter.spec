@@ -16,9 +16,9 @@ Class of Emitter is IntEmitter{
 		initEmitter(replay: replay);
 		intValue: initial;
 		replayBuffer: Array();
-		if({ replay != 0 }, {
+		if { replay != 0 } then {
 			replayBuffer:add(item: initial);
-		});
+		}
 	}
 
 	## Returns the most recent integer value.
@@ -29,24 +29,24 @@ Class of Emitter is IntEmitter{
 	## Emits a new integer [value].
 	Function is emit(Int is value){
 		intValue: value;
-		if({ replayCount != 0 }, {
+		if { replayCount != 0 } then {
 			replayBuffer:add(item: value);
-			if({ replayCount > 0 && replayBuffer:length() > replayCount }, {
+			if { replayCount > 0 && replayBuffer:length() > replayCount } then {
 				replayBuffer:removeAt(index: 0);
-			});
-		});
+			}
+		}
 		notifyCollectors(value: value as String);
 	}
 
 	## Executes replay into with [collector].
 	replace Function is replayInto(Collector is collector){
 		local Int is i: 0;
-		while({ i < replayBuffer:length() }, {
-			if({ collector:active }, {
+		while { i < replayBuffer:length() } {
+			if { collector:active } then {
 				collector:onSignal(value: replayBuffer:get(index: i) as String);
-			});
+			}
 			i: i + 1;
-		});
+		}
 	}
 
 	## Attaches a zero-argument change callback as an [IntCollector] and returns it.
@@ -61,10 +61,10 @@ Class of Emitter is IntEmitter{
 		local TextEmitter is out: TextEmitter(initial: "{{prefix}}{{intValue}}{{suffix}}", replay: replayCount);
 		local Boolean is first: true;
 		attach(collector: IntCollector(onEmit: {
-			if({ first }, {
+			if { first } then {
 				first: false;
 				return;
-			});
+			}
 			out:emit(value: "{{prefix}}{{intValue}}{{suffix}}");
 		}));
 		return out;

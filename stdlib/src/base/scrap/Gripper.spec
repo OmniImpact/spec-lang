@@ -24,13 +24,13 @@ Class is Gripper{
 
 	## Computes/returns grid width px (`Int`) from [cols], [baseTextPt], [scaleFactor].
 	Function of Int is gridWidthPx(Int is cols: 2, Float is baseTextPt: 10.0, Float is scaleFactor: 1.0){
-		if({ cols <= 0 }, { return 0; });
+		if { cols <= 0 } then { return 0; }
 		return (cols - 1) * stepSizePx(baseTextPt: baseTextPt, scaleFactor: scaleFactor) + dotSizePx(baseTextPt: baseTextPt, scaleFactor: scaleFactor);
 	}
 
 	## Computes/returns grid height px (`Int`) from [rows], [baseTextPt], [scaleFactor].
 	Function of Int is gridHeightPx(Int is rows: 3, Float is baseTextPt: 10.0, Float is scaleFactor: 1.0){
-		if({ rows <= 0 }, { return 0; });
+		if { rows <= 0 } then { return 0; }
 		return (rows - 1) * stepSizePx(baseTextPt: baseTextPt, scaleFactor: scaleFactor) + dotSizePx(baseTextPt: baseTextPt, scaleFactor: scaleFactor);
 	}
 
@@ -39,9 +39,9 @@ Class is Gripper{
 		local Int is dot: dotSizePx(baseTextPt: baseTextPt, scaleFactor: scaleFactor);
 		local Int is step: stepSizePx(baseTextPt: baseTextPt, scaleFactor: scaleFactor);
 		local Int is r: 0;
-		while({ r < rows }, {
+		while { r < rows } {
 			local Int is c: 0;
-			while({ c < cols }, {
+			while { c < cols } {
 				ctx:fillRect(
 					x: x + c * step,
 					y: y + r * step,
@@ -50,9 +50,9 @@ Class is Gripper{
 					color: color
 				);
 				c: c + 1;
-			});
+			}
 			r: r + 1;
-		});
+		}
 	}
 
 	## Draws a [cols] x [rows] dot gripper centered inside ([x], [y], [w], [h]).

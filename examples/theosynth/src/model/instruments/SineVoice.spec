@@ -12,7 +12,7 @@ Class of InstrumentVoice is SineVoice{
 	replace Function of Float is nextSample(){
 		local Float is out: sin(value: 6.283185307179586 * phase);
 		phase: phase + step;
-		if({ phase >= 1.0 }, { phase: phase - 1.0; });
+		if { phase >= 1.0 } then { phase: phase - 1.0; }
 		return out;
 	}
 }

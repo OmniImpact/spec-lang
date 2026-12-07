@@ -44,11 +44,11 @@ Class of Node is MenuContext{
 
 	## Registers this [MenuContext] as the active window-level context menu target.
 	Function is registerShared(){
-		if({ MenuContext:sharedStack:length() == 0 }, {
+		if { MenuContext:sharedStack:length() == 0 } then {
 			MenuContext:sharedStack:add(item: :);
-		}, {
+		} else {
 			MenuContext:sharedStack:set(index: 0, item: :);
-		});
+		}
 	}
 
 	## Opens the active shared [MenuContext] at ([x], [y]) with [items], if registered.
@@ -90,19 +90,19 @@ Class of Node is MenuContext{
 		hoverIdx: -1;
 		isClosing: false;
 		isOpen: items:length() > 0;
-		if({ isOpen }, {
+		if { isOpen } then {
 			syncHelper();
 			popupRect: helper:computeMenuRect(items: :items, anchorX: posX, anchorY: posY);
 			anim:opacity:animate(startVal: 0.0, endVal: 1.0, durationMs: 120);
 			anim:offsetY:animate(startVal: -4.0, endVal: 0.0, durationMs: 120);
-		}, {
+		} else {
 			popupRect: Rect();
-		});
+		}
 	}
 
 	## Closes the context menu.
 	Function is close(){
-		if({ !isOpen || isClosing }, { return; });
+		if { !isOpen || isClosing } then { return; }
 		isOpen: false;
 		isClosing: true;
 		hoverIdx: -1;
@@ -125,19 +125,19 @@ Class of Node is MenuContext{
 
 	## Advances active animations to [nowMs], returning `true` while still animating.
 	replace Function of Boolean is stepAnimations(Int is nowMs){
-		if({ !visible }, { return false; });
+		if { !visible } then { return false; }
 		return anim:step(nowMs: nowMs);
 	}
 
 	## Executes paint overlay with [ctx].
 	replace Function is paintOverlay(DrawContext is ctx){
 		registerShared();
-		if({ !visible || (!isOpen && !isClosing) }, { return; });
-		if({ items:length() == 0 }, { return; });
+		if { !visible || (!isOpen && !isClosing) } then { return; }
+		if { items:length() == 0 } then { return; }
 		local Float is alpha: anim:opacity:current;
-		if({ alpha <= 0.001 }, { return; });
-		if({ ctx:canvas:width > 0 }, { viewportW: ctx:canvas:width; });
-		if({ ctx:canvas:height > 0 }, { viewportH: ctx:canvas:height; });
+		if { alpha <= 0.001 } then { return; }
+		if { ctx:canvas:width > 0 } then { viewportW: ctx:canvas:width; }
+		if { ctx:canvas:height > 0 } then { viewportH: ctx:canvas:height; }
 		syncHelper();
 		popupRect: helper:computeMenuRect(items: items, anchorX: posX, anchorY: posY);
 		ctx:pushVisual(opacity: alpha, offsetY: anim:offsetY:current);
@@ -153,57 +153,57 @@ Class of Node is MenuContext{
 	## Processes overlay input [ev] and returns `true` if handled.
 	replace Function of Boolean is onOverlayEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
-		if({ !visible || !isOpen }, {
-			if({ suppressNextRelease && pe:kind == 2 && pe:isLeftButton() && !pe:pressed }, {
+		if { !visible || !isOpen } then {
+			if { suppressNextRelease && pe:kind == 2 && pe:isLeftButton() && !pe:pressed } then {
 				suppressNextRelease: false;
 				return true;
-			});
+			}
 			return false;
-		});
+		}
 		syncHelper();
 		popupRect: helper:computeMenuRect(items: items, anchorX: posX, anchorY: posY);
-		if({ pe:kind == 4 && pe:pressed && pe:key == KeyCode:ESC }, {
+		if { pe:kind == 4 && pe:pressed && pe:key == KeyCode:ESC } then {
 			close();
 			return true;
-		});
-		if({ pe:kind == 3 }, {
+		}
+		if { pe:kind == 3 } then {
 			return true;
-		});
+		}
 		local Int is pad: px(pt: activeTheme:sizes:compactControlPaddingPt * activeTheme:sizes:uiScaleFactor);
-		if({ pe:kind == 1 }, {
-			if({ popupRect:contains(px: pe:x, py: pe:y) }, {
+		if { pe:kind == 1 } then {
+			if { popupRect:contains(px: pe:x, py: pe:y) } then {
 				local Int is idx: helper:itemIndexAtY(items: items, baseY: popupRect:y + pad, y: pe:y);
-				if({ idx >= 0 && idx < items:length() }, {
+				if { idx >= 0 && idx < items:length() } then {
 					local MenuEntry is it: items:get(index: idx);
 					hoverIdx: if({ it:kind == MenuEntryKind:SEPARATOR || !it:enabled }, { -1 }, { idx });
-				}, {
+				} else {
 					hoverIdx: -1;
-				});
+				}
 				return true;
-			});
+			}
 			hoverIdx: -1;
 			return true;
-		});
-		if({ pe:kind == 2 && pe:isLeftButton() && !pe:pressed }, {
-			if({ popupRect:contains(px: pe:x, py: pe:y) }, {
+		}
+		if { pe:kind == 2 && pe:isLeftButton() && !pe:pressed } then {
+			if { popupRect:contains(px: pe:x, py: pe:y) } then {
 				local Int is idx: helper:itemIndexAtY(items: items, baseY: popupRect:y + pad, y: pe:y);
-				if({ idx >= 0 && idx < items:length() }, {
+				if { idx >= 0 && idx < items:length() } then {
 					local MenuEntry is it: items:get(index: idx);
-					if({ it:kind == MenuEntryKind:SEPARATOR || !it:enabled }, { return true; });
+					if { it:kind == MenuEntryKind:SEPARATOR || !it:enabled } then { return true; }
 					close();
 					helper:activateEntry(entry: it, siblings: items);
 					return true;
-				});
+				}
 				return true;
-			});
-		});
-		if({ pe:kind == 2 && pe:isLeftButton() && pe:pressed }, {
-			if({ !popupRect:contains(px: pe:x, py: pe:y) }, {
+			}
+		}
+		if { pe:kind == 2 && pe:isLeftButton() && pe:pressed } then {
+			if { !popupRect:contains(px: pe:x, py: pe:y) } then {
 				close();
 				suppressNextRelease: true;
 				return true;
-			});
-		});
+			}
+		}
 		return popupRect:contains(px: pe:x, py: pe:y);
 	}
 }

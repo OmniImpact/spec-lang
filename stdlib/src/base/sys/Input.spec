@@ -26,18 +26,18 @@ Class is Input{
 		local Int is lineAddr: base:sysinternal:Console:pal_read_line(out_len_addr: lenBuf);
 		local Int is len: Mem:loadI64(ptr: lenBuf, byteOffset: 0);
 		Mem:free(ptr: lenBuf);
-		if({ lineAddr != 0 }, {
+		if { lineAddr != 0 } then {
 			local String is text: Mem:strFromBytes(srcAddr: lineAddr, len: len);
 			base:sysinternal:Console:pal_console_free(ptr: lineAddr);
-			if({ Mem:hasClosure(cb: onLine) }, {
+			if { Mem:hasClosure(cb: onLine) } then {
 				onLine(text);
-			});
-		});
+			}
+		}
 	}
 
 	## Reads up to [count] raw bytes from standard input.
 	Function of String is readBytes(Int is count){
-		if({ count <= 0 }, { return ''; });
+		if { count <= 0 } then { return ''; }
 		local Int is buf: Mem:alloc(bytes: count);
 		local Int is got: base:sysinternal:Console:pal_read_bytes(dst_addr: buf, count: count);
 		local String is res: Mem:strFromBytes(srcAddr: buf, len: got);
@@ -53,7 +53,7 @@ Class is Input{
 	## Enables or disables raw terminal input mode (registers an exit restore guard).
 	Function is setRawMode(Boolean is enabled){
 		local Int is flag: 0;
-		if({ enabled }, { flag: 1; });
+		if { enabled } then { flag: 1; }
 		base:sysinternal:Console:pal_raw_mode(enable: flag);
 	}
 

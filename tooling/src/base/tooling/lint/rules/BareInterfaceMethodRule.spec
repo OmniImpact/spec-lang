@@ -40,36 +40,36 @@ Class of LintRule is BareInterfaceMethodRule{
 
 		while([Int is mi: 0], { mi < classDef:members:length() }, {
 			local Member is m: classDef:members:get(index: mi);
-			if({ m:kind == MemberKind:FIELD && m:name != 'namespace' && m:name != 'using' }, {
+			if { m:kind == MemberKind:FIELD && m:name != 'namespace' && m:name != 'using' } then {
 				hasDataFields: true;
-			});
-			if({ m:kind == MemberKind:METHOD && m:name != 'init' }, {
+			}
+			if { m:kind == MemberKind:METHOD && m:name != 'init' } then {
 				methodCount++;
-				if({ m:body:length() > 0 }, {
+				if { m:body:length() > 0 } then {
 					hasNonEmptyMethod: true;
-				});
-			});
-			if({ m:kind == MemberKind:CLASS }, {
+				}
+			}
+			if { m:kind == MemberKind:CLASS } then {
 				checkClass(classDef: m:nestedClass, issues: issues);
-			});
+			}
 			mi++;
 		});
 
-		if({ !hasDataFields && methodCount > 0 && !hasNonEmptyMethod }, {
+		if { !hasDataFields && methodCount > 0 && !hasNonEmptyMethod } then {
 			while([Int is mi: 0], { mi < classDef:members:length() }, {
 				local Member is m: classDef:members:get(index: mi);
-				if({ m:kind == MemberKind:METHOD && m:name != 'init' && !m:hasModifier(kw: Keyword:REPLACE) && m:line > 0 && m:line <= maskedLines:length() }, {
+				if { m:kind == MemberKind:METHOD && m:name != 'init' && !m:hasModifier(kw: Keyword:REPLACE) && m:line > 0 && m:line <= maskedLines:length() } then {
 					local String is ln: maskedLines:get(index: m:line - 1);
-					if({ ln:sContains(needle: '{') }, {
+					if { ln:sContains(needle: '{') } then {
 						issues:push(item: LintIssue(
 							line: m:line,
 							isWarning: isWarning(),
 							message: "Interface method '{{m:name}}' has an empty '{}' body; use a bare ';' declaration instead."
 						));
-					});
-				});
+					}
+				}
 				mi++;
 			});
-		});
+		}
 	}
 }

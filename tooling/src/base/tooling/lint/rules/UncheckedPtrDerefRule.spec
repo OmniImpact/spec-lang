@@ -38,28 +38,28 @@ Class of LintRule is UncheckedPtrDerefRule{
 		local Boolean is found: false;
 		match(on: expr, when: [
 			Expression:Binary: local Function(String is op, Expression is l, Expression is r){
-				if({ op == '!=' || op == '==' || op == '<=' || op == '>' }, {
-					if({ identName(expr: l) == name || identName(expr: r) == name }, {
+				if { op == '!=' || op == '==' || op == '<=' || op == '>' } then {
+					if { identName(expr: l) == name || identName(expr: r) == name } then {
 						found: true;
-					});
-				});
-				if({ !found }, {
+					}
+				}
+				if { !found } then {
 					found: exprHasZeroCheck(expr: l, name: name) || exprHasZeroCheck(expr: r, name: name);
-				});
+				}
 			},
 			Expression:Call: local Function(CallData is cd){
 				local Int is ai: 0;
-				while({ !found && ai < cd:args:length() }, {
-					if({ exprHasZeroCheck(expr: cd:args:get(index: ai):value, name: name) }, { found: true; });
+				while { !found && ai < cd:args:length() } {
+					if { exprHasZeroCheck(expr: cd:args:get(index: ai):value, name: name) } then { found: true; }
 					ai++;
-				});
+				}
 			},
 			Expression:AnonFn: local Function(Type is _rt, [Parameter] is _ps, [Statement] is body){
 				local Int is si: 0;
-				while({ !found && si < body:length() }, {
-					if({ stmtHasZeroCheck(stmt: body:get(index: si), name: name) }, { found: true; });
+				while { !found && si < body:length() } {
+					if { stmtHasZeroCheck(stmt: body:get(index: si), name: name) } then { found: true; }
 					si++;
-				});
+				}
 			}
 		], default: {});
 		return found;
@@ -70,11 +70,11 @@ Class of LintRule is UncheckedPtrDerefRule{
 		match(on: stmt, when: [
 			Statement:Expr: local Function(Expression is e){ found: exprHasZeroCheck(expr: e, name: name); },
 			Statement:VarDecl: local Function([String] is _m, Type is _t, String is _vn, Expression is ie, Boolean is hi){
-				if({ hi }, { found: exprHasZeroCheck(expr: ie, name: name); });
+				if { hi } then { found: exprHasZeroCheck(expr: ie, name: name); }
 			},
 			Statement:Assign: local Function(Expression is _t, Expression is v){ found: exprHasZeroCheck(expr: v, name: name); },
 			Statement:Return: local Function(Expression is e, Boolean is he){
-				if({ he }, { found: exprHasZeroCheck(expr: e, name: name); });
+				if { he } then { found: exprHasZeroCheck(expr: e, name: name); }
 			}
 		], default: {});
 		return found;
@@ -83,47 +83,47 @@ Class of LintRule is UncheckedPtrDerefRule{
 	local Function is scanExpr(Expression is expr, Map of String is ptrParams, [Statement] is methodBody, [LintIssue] is issues){
 		match(on: expr, when: [
 			Expression:Call: local Function(CallData is cd){
-				if({ !cd:isBareCall && isMemDerefMethod(name: cd:name) && identName(expr: cd:target) == 'Mem' }, {
+				if { !cd:isBareCall && isMemDerefMethod(name: cd:name) && identName(expr: cd:target) == 'Mem' } then {
 					local Int is ai: 0;
-					while({ ai < cd:args:length() }, {
+					while { ai < cd:args:length() } {
 						local NamedArg is arg: cd:args:get(index: ai);
-						if({ arg:name == 'ptr' || arg:name == 'addr' || arg:name == 'dst' || arg:name == 'src' }, {
+						if { arg:name == 'ptr' || arg:name == 'addr' || arg:name == 'dst' || arg:name == 'src' } then {
 							local String is pn: identName(expr: arg:value);
-							if({ pn != '' && ptrParams:has(key: pn) }, {
+							if { pn != '' && ptrParams:has(key: pn) } then {
 								local Boolean is checked: false;
 								local Int is si: 0;
-								while({ !checked && si < methodBody:length() }, {
-									if({ stmtHasZeroCheck(stmt: methodBody:get(index: si), name: pn) }, {
+								while { !checked && si < methodBody:length() } {
+									if { stmtHasZeroCheck(stmt: methodBody:get(index: si), name: pn) } then {
 										checked: true;
-									});
+									}
 									si++;
-								});
-								if({ !checked }, {
+								}
+								if { !checked } then {
 									local Int is ln: if({ expr:line > 0 }, { expr:line }, { currentLine });
 									issues:push(item: LintIssue(
 										line: ln,
 										isWarning: isWarning(),
 										message: "Pointer parameter '{{pn}}' passed to 'Mem:{{cd:name}}' without a zero/null check in method."
 									));
-								});
-							});
-						});
+								}
+							}
+						}
 						ai++;
-					});
-				});
+					}
+				}
 				scanExpr(expr: cd:target, ptrParams: ptrParams, methodBody: methodBody, issues: issues);
 				local Int is ai2: 0;
-				while({ ai2 < cd:args:length() }, {
+				while { ai2 < cd:args:length() } {
 					scanExpr(expr: cd:args:get(index: ai2):value, ptrParams: ptrParams, methodBody: methodBody, issues: issues);
 					ai2++;
-				});
+				}
 			},
 			Expression:AnonFn: local Function(Type is _rt, [Parameter] is _ps, [Statement] is body){
 				local Int is si: 0;
-				while({ si < body:length() }, {
+				while { si < body:length() } {
 					scanStmt(stmt: body:get(index: si), ptrParams: ptrParams, methodBody: methodBody, issues: issues);
 					si++;
-				});
+				}
 			},
 			Expression:Binary: local Function(String is _op, Expression is l, Expression is r){
 				scanExpr(expr: l, ptrParams: ptrParams, methodBody: methodBody, issues: issues);
@@ -134,15 +134,15 @@ Class of LintRule is UncheckedPtrDerefRule{
 
 	local Function is scanStmt(Statement is stmt, Map of String is ptrParams, [Statement] is methodBody, [LintIssue] is issues){
 		local Int is prevLine: currentLine;
-		if({ stmt:line > 0 }, { currentLine: stmt:line; });
+		if { stmt:line > 0 } then { currentLine: stmt:line; }
 		match(on: stmt, when: [
 			Statement:Expr: local Function(Expression is e){ scanExpr(expr: e, ptrParams: ptrParams, methodBody: methodBody, issues: issues); },
 			Statement:VarDecl: local Function([String] is _m, Type is _t, String is _vn, Expression is ie, Boolean is hi){
-				if({ hi }, { scanExpr(expr: ie, ptrParams: ptrParams, methodBody: methodBody, issues: issues); });
+				if { hi } then { scanExpr(expr: ie, ptrParams: ptrParams, methodBody: methodBody, issues: issues); }
 			},
 			Statement:Assign: local Function(Expression is _t, Expression is v){ scanExpr(expr: v, ptrParams: ptrParams, methodBody: methodBody, issues: issues); },
 			Statement:Return: local Function(Expression is e, Boolean is he){
-				if({ he }, { scanExpr(expr: e, ptrParams: ptrParams, methodBody: methodBody, issues: issues); });
+				if { he } then { scanExpr(expr: e, ptrParams: ptrParams, methodBody: methodBody, issues: issues); }
 			}
 		], default: {});
 		currentLine: prevLine;
@@ -150,30 +150,30 @@ Class of LintRule is UncheckedPtrDerefRule{
 
 	replace Function is checkClass(ClassInfo is classDef, [LintIssue] is issues){
 		local Int is mi: 0;
-		while({ mi < classDef:members:length() }, {
+		while { mi < classDef:members:length() } {
 			local Member is m: classDef:members:get(index: mi);
-			if({ m:kind == MemberKind:METHOD }, {
+			if { m:kind == MemberKind:METHOD } then {
 				local Map of String is ptrParams: Map();
 				local Int is pi: 0;
-				while({ pi < m:params:length() }, {
+				while { pi < m:params:length() } {
 					local String is pn: m:params:get(index: pi):name;
-					if({ pn == 'ptr' || pn == 'addr' || pn:endsWith(suffix: 'Ptr') || pn:endsWith(suffix: 'Addr') }, {
+					if { pn == 'ptr' || pn == 'addr' || pn:endsWith(suffix: 'Ptr') || pn:endsWith(suffix: 'Addr') } then {
 						ptrParams:set(key: pn, value: '1');
-					});
+					}
 					pi++;
-				});
-				if({ ptrParams:length() > 0 }, {
+				}
+				if { ptrParams:length() > 0 } then {
 					local Int is si: 0;
-					while({ si < m:body:length() }, {
+					while { si < m:body:length() } {
 						scanStmt(stmt: m:body:get(index: si), ptrParams: ptrParams, methodBody: m:body, issues: issues);
 						si++;
-					});
-				});
-			});
-			if({ m:kind == MemberKind:CLASS }, {
+					}
+				}
+			}
+			if { m:kind == MemberKind:CLASS } then {
 				checkClass(classDef: m:nestedClass, issues: issues);
-			});
+			}
 			mi++;
-		});
+		}
 	}
 }

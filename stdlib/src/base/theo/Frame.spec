@@ -15,14 +15,14 @@ Class of Widget is Frame{
 	## Registers [overlay] with this frame (forwarding theme and dirty hooks).
 	Function is addOverlay(Overlay is overlay){
 		local Int is i: 0;
-		while({ i < overlays:length() }, {
-			if({ overlays:get(index: i) == overlay }, { return; });
+		while { i < overlays:length() } {
+			if { overlays:get(index: i) == overlay } then { return; }
 			i: i + 1;
-		});
+		}
 		overlay:applyTheme(theme: activeTheme);
-		if({ dirtyListeners:length() > 0 }, {
+		if { dirtyListeners:length() > 0 } then {
 			overlay:bindDirty(cb: dirtyListeners:get(index: 0));
-		});
+		}
 		overlays:add(item: overlay);
 	}
 
@@ -40,33 +40,33 @@ Class of Widget is Frame{
 	## Unregisters [overlay] from this frame.
 	Function is removeOverlay(Overlay is overlay){
 		local Int is i: 0;
-		while({ i < overlays:length() }, {
-			if({ overlays:get(index: i) == overlay }, {
+		while { i < overlays:length() } {
+			if { overlays:get(index: i) == overlay } then {
 				overlays:removeAt(index: i);
 				return;
-			});
+			}
 			i: i + 1;
-		});
+		}
 	}
 
 	## True when at least one overlay on this frame is currently open.
 	Function of Boolean is hasOpenOverlay(){
 		local Int is i: 0;
-		while({ i < overlays:length() }, {
-			if({ overlays:get(index: i):open }, { return true; });
+		while { i < overlays:length() } {
+			if { overlays:get(index: i):open } then { return true; }
 			i: i + 1;
-		});
+		}
 		return false;
 	}
 
 	## True when at least one blocking overlay on this frame is currently open.
 	Function of Boolean is hasBlockingOverlay(){
 		local Int is i: 0;
-		while({ i < overlays:length() }, {
+		while { i < overlays:length() } {
 			local Overlay is ov: overlays:get(index: i);
-			if({ ov:open && ov:blocking }, { return true; });
+			if { ov:open && ov:blocking } then { return true; }
 			i: i + 1;
-		});
+		}
 		return false;
 	}
 
@@ -93,34 +93,34 @@ Class of Widget is Frame{
 
 	## Executes ensure built.
 	Function is ensureBuilt(){
-		if({ !built }, {
+		if { !built } then {
 			rootWidget: ui();
 			built: true;
 			rootWidget:applyTheme(theme: activeTheme);
-			if({ dirtyListeners:length() > 0 }, {
+			if { dirtyListeners:length() > 0 } then {
 				rootWidget:bindDirty(cb: dirtyListeners:get(index: 0));
-			});
-		});
+			}
+		}
 	}
 
 	## Applies [theme] styling tokens to this node and its subtree.
 	replace Function is applyTheme(TheoTheme is theme){
 		activeTheme: theme;
-		if({ built }, {
+		if { built } then {
 			rootWidget:applyTheme(theme: theme);
-		});
+		}
 		local Int is i: 0;
-		while({ i < overlays:length() }, {
+		while { i < overlays:length() } {
 			overlays:get(index: i):applyTheme(theme: theme);
 			i: i + 1;
-		});
+		}
 	}
 
 	## Executes rebuild.
 	Function is rebuild(){
-		if({ built }, {
+		if { built } then {
 			rootWidget:dispose();
-		});
+		}
 		built: false;
 		ensureBuilt();
 		invalidate();
@@ -129,14 +129,14 @@ Class of Widget is Frame{
 	## Executes bind dirty with [cb].
 	replace Function is bindDirty(Function is cb){
 		dirtyListeners: Array([cb]);
-		if({ built }, {
+		if { built } then {
 			rootWidget:bindDirty(cb: cb);
-		});
+		}
 		local Int is i: 0;
-		while({ i < overlays:length() }, {
+		while { i < overlays:length() } {
 			overlays:get(index: i):bindDirty(cb: cb);
 			i: i + 1;
-		});
+		}
 	}
 
 	## Computes/returns measure width (`Int`) from [maxW].
@@ -159,10 +159,10 @@ Class of Widget is Frame{
 		boxH: h;
 		ensureBuilt();
 		local Int is i: 0;
-		while({ i < overlays:length() }, {
+		while { i < overlays:length() } {
 			overlays:get(index: i):layout(x: x, y: y, w: w, h: h);
 			i: i + 1;
-		});
+		}
 		rootWidget:layout(x: x, y: y, w: w, h: h);
 	}
 
@@ -171,13 +171,13 @@ Class of Widget is Frame{
 		ensureBuilt();
 		rootWidget:paint(buf: buf, renderer: renderer);
 		local Int is i: 0;
-		while({ i < overlays:length() }, {
+		while { i < overlays:length() } {
 			local Overlay is ov: overlays:get(index: i);
-			if({ ov:open }, {
+			if { ov:open } then {
 				ov:paint(buf: buf, renderer: renderer);
-			});
+			}
 			i: i + 1;
-		});
+		}
 	}
 
 	## Override to receive [KeyAction:RELEASE] events in [onKey] (default false).
@@ -185,23 +185,23 @@ Class of Widget is Frame{
 
 	## Performs handle key ([event]), returning `true` on success.
 	replace Function of Boolean is handleKey(KeyEvent is event){
-		if({ event:isRelease() }, {
-			if({ wantsKeyRelease() }, {
+		if { event:isRelease() } then {
+			if { wantsKeyRelease() } then {
 				return onKey(event: event);
-			});
+			}
 			return false;
-		});
+		}
 		local Int is i: overlays:length() - 1;
-		while({ i >= 0 }, {
+		while { i >= 0 } {
 			local Overlay is ov: overlays:get(index: i);
-			if({ ov:open && ov:blocking }, {
+			if { ov:open && ov:blocking } then {
 				return ov:handleKey(event: event);
-			});
+			}
 			i: i - 1;
-		});
-		if({ onKey(event: event) }, {
+		}
+		if { onKey(event: event) } then {
 			return true;
-		});
+		}
 		ensureBuilt();
 		return rootWidget:handleKey(event: event);
 	}
@@ -209,13 +209,13 @@ Class of Widget is Frame{
 	## Performs handle mouse ([event]), returning `true` on success.
 	replace Function of Boolean is handleMouse(MouseEvent is event){
 		local Int is i: overlays:length() - 1;
-		while({ i >= 0 }, {
+		while { i >= 0 } {
 			local Overlay is ov: overlays:get(index: i);
-			if({ ov:open && ov:blocking }, {
+			if { ov:open && ov:blocking } then {
 				return ov:handleMouse(event: event);
-			});
+			}
 			i: i - 1;
-		});
+		}
 		ensureBuilt();
 		return rootWidget:handleMouse(event: event);
 	}
@@ -223,14 +223,14 @@ Class of Widget is Frame{
 	## Executes collect focus with [targets], [owners].
 	replace Function is collectFocus(Array of FocusTarget is targets, Array of Widget is owners){
 		local Int is i: overlays:length() - 1;
-		while({ i >= 0 }, {
+		while { i >= 0 } {
 			local Overlay is ov: overlays:get(index: i);
-			if({ ov:open && ov:blocking }, {
+			if { ov:open && ov:blocking } then {
 				ov:collectFocus(targets: targets, owners: owners);
 				return;
-			});
+			}
 			i: i - 1;
-		});
+		}
 		ensureBuilt();
 		rootWidget:collectFocus(targets: targets, owners: owners);
 	}
@@ -239,14 +239,14 @@ Class of Widget is Frame{
 	replace Function is dispose(){
 		disposeBindings();
 		local Int is i: 0;
-		while({ i < overlays:length() }, {
+		while { i < overlays:length() } {
 			overlays:get(index: i):dispose();
 			i: i + 1;
-		});
-		if({ built }, {
+		}
+		if { built } then {
 			rootWidget:dispose();
 			rootWidget: Widget();
 			built: false;
-		});
+		}
 	}
 }

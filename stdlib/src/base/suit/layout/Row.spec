@@ -21,10 +21,10 @@ Class of Flex is Row{
 		:gapPt: gapPt;
 		:flexFlags: Array();
 		local Int is i: 0;
-		while({ i < children:length() }, {
+		while { i < children:length() } {
 			local Boolean is isExp: i < flexFlags:length() && flexFlags:get(index: i, default: false);
 			addChildFlex(child: children:get(index: i), expand: isExp);
 			i: i + 1;
-		});
+		}
 	}
 }

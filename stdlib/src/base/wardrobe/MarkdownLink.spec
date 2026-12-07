@@ -59,7 +59,7 @@ Class of Node is MarkdownLink{
 
 	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
-		if({ text == '' }, { return; });
+		if { text == '' } then { return; }
 		local Int is ph: pixelHeight();
 		local Color is bg: activeTheme:panel:background:fill:baseColorA();
 		local Color is baseTint: activeTheme:tints:passive:baseColorA();
@@ -70,7 +70,7 @@ Class of Node is MarkdownLink{
 		});
 		local Int is argb: linkCol:toArgb();
 
-		if({ mono }, {
+		if { mono } then {
 			local Color is pillBg: if({ hovered }, {
 				baseTint:withAlphaByte(a: 60)
 			}, {
@@ -88,7 +88,7 @@ Class of Node is MarkdownLink{
 				mono: true
 			);
 			return;
-		});
+		}
 
 		ctx:drawText(
 			x: bounds:x,
@@ -110,29 +110,29 @@ Class of Node is MarkdownLink{
 	## Handles the handle event callback with [ev].
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
-		if({ pe:kind == 1 }, {
+		if { pe:kind == 1 } then {
 			local Boolean is inside: containsPoint(x: pe:x, y: pe:y);
-			if({ inside != hovered }, {
+			if { inside != hovered } then {
 				hovered: inside;
 				onHover(inside);
-			});
-			if({ !inside && pressed }, {
+			}
+			if { !inside && pressed } then {
 				pressed: false;
-			});
+			}
 			return false;
-		});
-		if({ pe:kind == 2 && pe:isLeftButton() }, {
+		}
+		if { pe:kind == 2 && pe:isLeftButton() } then {
 			local Boolean is inside: containsPoint(x: pe:x, y: pe:y);
-			if({ pe:pressed && inside }, {
+			if { pe:pressed && inside } then {
 				pressed: true;
 				return true;
-			});
-			if({ !pe:pressed && pressed }, {
+			}
+			if { !pe:pressed && pressed } then {
 				pressed: false;
-				if({ inside }, { onClick(); });
+				if { inside } then { onClick(); }
 				return true;
-			});
-		});
+			}
+		}
 		return false;
 	}
 }

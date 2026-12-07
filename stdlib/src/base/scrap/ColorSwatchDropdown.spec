@@ -58,12 +58,12 @@ Class of DropdownBase is ColorSwatchDropdown{
 				cb(next);
 			},
 			onCommit: local Function(Color is next){
-				if({ :showHistory }, { history:addColor(c: next); });
+				if { :showHistory } then { history:addColor(c: next); }
 			}
 		);
 
 		local Array of Color is initHist: historyColors;
-		if({ showHistory && initHist:length() == 0 }, {
+		if { showHistory && initHist:length() == 0 } then {
 			initHist: Array([
 				Color(r: 20, g: 23, b: 33),
 				Color(r: 242, g: 245, b: 250),
@@ -72,7 +72,7 @@ Class of DropdownBase is ColorSwatchDropdown{
 				Color(r: 239, g: 83, b: 80),
 				Color(r: 255, g: 193, b: 7)
 			]);
-		});
+		}
 		history: ColorSwatchHistory(
 			colors: initHist,
 			maxColors: 10,
@@ -91,8 +91,8 @@ Class of DropdownBase is ColorSwatchDropdown{
 
 	local Function is rebuildPopup(){
 		local Array of Node is items: Array();
-		if({ showPicker }, { items:add(item: picker); });
-		if({ showHistory }, { items:add(item: history); });
+		if { showPicker } then { items:add(item: picker); }
+		if { showHistory } then { items:add(item: history); }
 		popupCol: Column(children: items, gapPt: if({ compactPicker }, { 4.0 }, { 8.0 }));
 		popupCol:applyTheme(theme: activeTheme);
 		popupCol:setScale(scale: activeScale);
@@ -126,7 +126,7 @@ Class of DropdownBase is ColorSwatchDropdown{
 	replace Function is updatePopupBounds(){
 		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
 		local Int is pad: px(pt: activeTheme:sizes:containerPaddingPt * uiSf);
-		if({ pad < 6 }, { pad: 6; });
+		if { pad < 6 } then { pad: 6; }
 		local Size is cs: popupCol:measure(c: Constraints(minW: 0, maxW: px(pt: 240.0 * uiSf), minH: 0, maxH: 1000));
 		local Int is pw: cs:width + pad * 2;
 		local Int is ph: cs:height + pad * 2;
@@ -144,9 +144,9 @@ Class of DropdownBase is ColorSwatchDropdown{
 		local Int is padY: px(pt: activeTheme:sizes:compactControlPaddingPt * uiSf);
 		local Int is textH: DrawContext:measureHeight(pixelHeight: ph);
 		local Int is h: textH + padY * 2;
-		if({ h < 20 }, { h: 20; });
+		if { h < 20 } then { h: 20; }
 		local Int is sw: h - padY * 2;
-		if({ sw < 10 }, { sw: 10; });
+		if { sw < 10 } then { sw: 10; }
 		local Int is w: padX + sw + padX + tw + padX;
 		return Size(width: c:clampW(w: w), height: c:clampH(h: h));
 	}
@@ -168,29 +168,29 @@ Class of DropdownBase is ColorSwatchDropdown{
 		local Int is radPx: px(pt: ed:cornerRadiusPt * uiSf);
 		local Int is padX: px(pt: activeTheme:sizes:controlPaddingPt * uiSf);
 		local Int is padY: px(pt: activeTheme:sizes:compactControlPaddingPt * uiSf);
-		if({ padY < bw + 1 }, { padY: bw + 1; });
+		if { padY < bw + 1 } then { padY: bw + 1; }
 		local Int is sw: bounds:height - padY * 2;
-		if({ sw < 8 }, { sw: 8; });
+		if { sw < 8 } then { sw: 8; }
 		local Int is sx: bounds:x + padX;
 		local Int is sy: bounds:y + (bounds:height - sw) / 2;
 		local Int is swRad: if({ radPx > sw / 2 }, { sw / 2 }, { radPx });
 
 		activeTheme:button:renderShadow(ctx: ctx, x: sx, y: sy, w: sw, h: sw, radiusPx: swRad, scaleFactor: sf);
-		if({ showAlpha || color:alpha() < 255 }, {
+		if { showAlpha || color:alpha() < 255 } then {
 			local Int is cy: 0;
-			while({ cy < sw }, {
+			while { cy < sw } {
 				local Int is ch: if({ cy + 4 <= sw }, { 4 }, { sw - cy });
 				local Int is cx: 0;
-				while({ cx < sw }, {
+				while { cx < sw } {
 					local Int is cw: if({ cx + 4 <= sw }, { 4 }, { sw - cx });
 					local Int is chk: ((cx / 4) + (cy / 4)) & 1;
 					local Int is cc: if({ chk == 0 }, { -3618616 }, { -8224126 });
 					ctx:fillRect(x: sx + cx, y: sy + cy, w: cw, h: ch, color: cc);
 					cx: cx + 4;
-				});
+				}
 				cy: cy + 4;
-			});
-		});
+			}
+		}
 		ctx:fillRoundRect(x: sx, y: sy, w: sw, h: sw, radius: swRad, color: color:toArgb());
 		activeTheme:button:renderEdge(ctx: ctx, x: sx, y: sy, w: sw, h: sw, radiusPx: swRad, scaleFactor: sf);
 
@@ -208,19 +208,19 @@ Class of DropdownBase is ColorSwatchDropdown{
 
 	## Handles the popup event callback with [ev], [popupRect].
 	replace Function of Boolean is onPopupEvent(InputEvent is ev, Rect is popupRect){
-		if({ popupCol:onEvent(ev: ev) }, { return true; });
+		if { popupCol:onEvent(ev: ev) } then { return true; }
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
-		if({ pe:kind == 2 && pe:isLeftButton() && pe:pressed && popupRect:contains(px: pe:x, py: pe:y) }, {
+		if { pe:kind == 2 && pe:isLeftButton() && pe:pressed && popupRect:contains(px: pe:x, py: pe:y) } then {
 			return true;
-		});
+		}
 		return false;
 	}
 
 	## Computes/returns tooltip at (`String`) from [x], [y].
 	replace Function of String is tooltipAt(Int is x, Int is y){
-		if({ isOpen && popupBounds:contains(px: x, py: y) }, {
+		if { isOpen && popupBounds:contains(px: x, py: y) } then {
 			return popupCol:tooltipAt(x: x, y: y);
-		});
+		}
 		return tooltip;
 	}
 }

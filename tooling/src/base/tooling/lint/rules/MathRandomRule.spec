@@ -23,13 +23,13 @@ Class of LintRule is MathRandomRule{
 	replace Function is checkExpression(Expression is expr, [LintIssue] is issues){
 		match(on: expr, when: [
 			Expression:Call: local Function(CallData is cd){
-				if({ cd:name == 'random' }, {
+				if { cd:name == 'random' } then {
 					local String is msg: 'Method call \'math:random\' provides optional min/max range parameters.';
-					if({ cd:args:length() == 0 }, {
+					if { cd:args:length() == 0 } then {
 						msg: 'Method call \'math:random\' omits optional min/max parameters (using default [0.0, 1.0)).';
-					});
+					}
 					issues:push(item: LintIssue(line: 0, isWarning: false, message: msg));
-				});
+				}
 			}
 		], default: {});
 

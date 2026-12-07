@@ -78,15 +78,15 @@ Class of SpecUnitTest is TestSpecTerm{
 
 		local String is collected: '';
 		local Int is tries: 0;
-		while({ tries < 80 && !collected:contains(needle: 'hello_specterm_pty') }, {
+		while { tries < 80 && !collected:contains(needle: 'hello_specterm_pty') } {
 			local String is ch: pty:readChunk(maxBytes: 1024);
-			if({ ch:length() > 0 }, {
+			if { ch:length() > 0 } then {
 				collected: "{{collected}}{{ch}}";
-			}, {
+			} else {
 				Process:sleep(milliseconds: 15);
-			});
+			}
 			tries: tries + 1;
-		});
+		}
 		pty:close();
 		Assert:isTrue(collected:contains(needle: 'hello_specterm_pty'));
 	}
@@ -248,10 +248,10 @@ Class of SpecUnitTest is TestSpecTerm{
 		sv:arrange(bounds: Rect(x: 0, y: 0, width: 640, height: 300));
 
 		local Int is li: 0;
-		while({ li < 60 }, {
+		while { li < 60 } {
 			vm:parser:feed(chunk: "Line {{li}}\r\n", buf: vm:buffer);
 			li: li + 1;
-		});
+		}
 		Assert:isTrue(vm:buffer:scrollback:length() > 20);
 
 		# Re-arrange ScrollView with new content height and snap to bottom

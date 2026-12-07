@@ -38,11 +38,11 @@ Class of Widget is PixelCanvas{
 
 	## Executes paint with [buf], [renderer].
 	replace Function is paint(TheoBuffer is buf, TheoRenderer is renderer){
-		if({ boxW <= 0 || boxH <= 0 }, { return; });
-		if({ pixelWidth != boxW || pixelHeight != boxH * 2 || pixels:length() < boxW * boxH * 2 }, {
+		if { boxW <= 0 || boxH <= 0 } then { return; }
+		if { pixelWidth != boxW || pixelHeight != boxH * 2 || pixels:length() < boxW * boxH * 2 } then {
 			buf:fillRect(x: boxX, y: boxY, w: boxW, h: boxH, fg: activeTheme:foreground, bg: activeTheme:background);
 			return;
-		});
+		}
 		buf:blitRgb(x: boxX, y: boxY, w: boxW, h: boxH, pixels: pixels);
 	}
 }

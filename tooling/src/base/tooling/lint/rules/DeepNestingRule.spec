@@ -29,11 +29,11 @@ Class of LintRule is DeepNestingRule{
 	}
 
 	local Function of Boolean is isElseIfBranch(NamedArg is arg, Int is argIndex, String is callName){
-		if({ callName != 'if' }, { return false; });
-		if({ arg:name != 'else' && !(arg:name == '' && argIndex == 2) }, { return false; });
+		if { callName != 'if' } then { return false; }
+		if { arg:name != 'else' && !(arg:name == '' && argIndex == 2) } then { return false; }
 		return match(on: arg:value, when: [
 			Expression:AnonFn: local Function of Boolean(Type is _rt, [Parameter] is _ps, [Statement] is body){
-				if({ body:length() != 1 }, { return false; });
+				if { body:length() != 1 } then { return false; }
 				return match(on: body:get(index: 0), when: [
 					Statement:Expr: local Function of Boolean(Expression is e){
 						return match(on: e, when: [
@@ -49,29 +49,29 @@ Class of LintRule is DeepNestingRule{
 		match(on: expr, when: [
 			Expression:Call: local Function(CallData is cd){
 				local Int is nextDepth: depth;
-				if({ isControlCall(name: cd:name) }, {
+				if { isControlCall(name: cd:name) } then {
 					nextDepth: depth + 1;
-					if({ nextDepth > maxDepthSeen }, {
+					if { nextDepth > maxDepthSeen } then {
 						maxDepthSeen: nextDepth;
 						local Int is ln: if({ expr:line > 0 }, { expr:line }, { currentLine });
-						if({ ln > 0 }, { deepestLine: ln; });
-					});
-				});
+						if { ln > 0 } then { deepestLine: ln; }
+					}
+				}
 				walkExpr(expr: cd:target, depth: depth);
 				local Int is ai: 0;
-				while({ ai < cd:args:length() }, {
+				while { ai < cd:args:length() } {
 					local NamedArg is arg: cd:args:get(index: ai);
 					local Int is argDepth: if({ arg:name == 'cond' || isElseIfBranch(arg: arg, argIndex: ai, callName: cd:name) }, { depth }, { nextDepth });
 					walkExpr(expr: arg:value, depth: argDepth);
 					ai++;
-				});
+				}
 			},
 			Expression:AnonFn: local Function(Type is _rt, [Parameter] is _ps, [Statement] is body){
 				local Int is si: 0;
-				while({ si < body:length() }, {
+				while { si < body:length() } {
 					walkStmt(stmt: body:get(index: si), depth: depth);
 					si++;
-				});
+				}
 			},
 			Expression:Binary: local Function(String is _op, Expression is l, Expression is r){
 				walkExpr(expr: l, depth: depth);
@@ -82,10 +82,10 @@ Class of LintRule is DeepNestingRule{
 
 	local Function is walkStmt(Statement is stmt, Int is depth){
 		local Int is prevLine: currentLine;
-		if({ stmt:line > 0 }, { currentLine: stmt:line; });
+		if { stmt:line > 0 } then { currentLine: stmt:line; }
 		match(on: stmt, when: [
 			Statement:VarDecl: local Function([String] is _m, Type is _t, String is _vn, Expression is ie, Boolean is hi){
-				if({ hi }, { walkExpr(expr: ie, depth: depth); });
+				if { hi } then { walkExpr(expr: ie, depth: depth); }
 			},
 			Statement:Assign: local Function(Expression is _t, Expression is v){
 				walkExpr(expr: v, depth: depth);
@@ -94,7 +94,7 @@ Class of LintRule is DeepNestingRule{
 				walkExpr(expr: e, depth: depth);
 			},
 			Statement:Return: local Function(Expression is e, Boolean is he){
-				if({ he }, { walkExpr(expr: e, depth: depth); });
+				if { he } then { walkExpr(expr: e, depth: depth); }
 			}
 		], default: {});
 		currentLine: prevLine;
@@ -102,28 +102,28 @@ Class of LintRule is DeepNestingRule{
 
 	replace Function is checkClass(ClassInfo is classDef, [LintIssue] is issues){
 		local Int is mi: 0;
-		while({ mi < classDef:members:length() }, {
+		while { mi < classDef:members:length() } {
 			local Member is m: classDef:members:get(index: mi);
-			if({ m:kind == MemberKind:METHOD }, {
+			if { m:kind == MemberKind:METHOD } then {
 				maxDepthSeen: 0;
 				deepestLine: m:line;
 				local Int is si: 0;
-				while({ si < m:body:length() }, {
+				while { si < m:body:length() } {
 					walkStmt(stmt: m:body:get(index: si), depth: 0);
 					si++;
-				});
-				if({ maxDepthSeen > 5 }, {
+				}
+				if { maxDepthSeen > 5 } then {
 					issues:push(item: LintIssue(
 						line: deepestLine,
 						isWarning: isWarning(),
 						message: "Control-flow nesting depth {{maxDepthSeen}} in '{{m:name}}' exceeds 5 levels; consider extracting helpers or early returns."
 					));
-				});
-			});
-			if({ m:kind == MemberKind:CLASS }, {
+				}
+			}
+			if { m:kind == MemberKind:CLASS } then {
 				checkClass(classDef: m:nestedClass, issues: issues);
-			});
+			}
 			mi++;
-		});
+		}
 	}
 }

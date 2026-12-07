@@ -20,20 +20,20 @@ Class of Instrument is PianoInstrument{
 	local Function of Vector is makeHammerDelayLine(Float is freqHz, Int is rate){
 		local Vector is dl: pluckBase:makeNoiseDelayLine(freqHz: freqHz, rate: rate);
 		local Int is dLen: dl:length();
-		repeat(count: 6, worker: {
+		repeat 6 {
 			local Float is prev: dl:get(index: dLen - 1);
-			times(count: dLen, worker: local Function(Int is i){
+			times dLen { (Int is i)
 				local Float is cur: dl:get(index: i);
 				dl:set(index: i, value: 0.5 * (cur + prev));
 				prev: cur;
-			});
-		});
+			}
+		}
 		local Float is twoPi: 6.283185307179586;
-		times(count: dLen, worker: local Function(Int is j){
+		times dLen { (Int is j)
 			local Float is ph: twoPi * toFloat(value: j) / toFloat(value: dLen);
 			local Float is harm: 0.62 * sin(value: ph) + 0.26 * sin(value: 2.0 * ph) + 0.12 * sin(value: 3.0 * ph);
 			dl:set(index: j, value: 0.90 * harm + 0.10 * dl:get(index: j));
-		});
+		}
 		return dl;
 	}
 

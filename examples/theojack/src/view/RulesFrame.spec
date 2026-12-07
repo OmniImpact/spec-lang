@@ -17,7 +17,7 @@ Class of Frame is RulesFrame{
 
 	local Function of Array of Widget is buildContentWidgets(){
 		local Array of Widget is out: Array();
-		times(count: vm:items:length(), worker: local Function(Int is i){
+		times vm:items:length() { (Int is i)
 			local RuleItem is item: vm:items:get(index: i);
 			match(on: item:kind, when: [
 				RuleKind:HEADER: {
@@ -32,7 +32,7 @@ Class of Frame is RulesFrame{
 				},
 				RuleKind:BULLET: {
 					local Array of Widget is bulletRows: Array();
-					times(count: item:bullets:length(), worker: local Function(Int is bi){
+					times item:bullets:length() { (Int is bi)
 						bulletRows:add(item: Row(
 							gap: 1,
 							children: Array([
@@ -40,26 +40,26 @@ Class of Frame is RulesFrame{
 								TextGraphic(graphic: item:bullets:get(index: bi))
 							])
 						));
-					});
+					}
 					out:add(item: Col(gap: 0, padX: 1, children: bulletRows));
 				},
 				RuleKind:CARDS: {
 					local Array of Widget is rowKids: Array();
-					times(count: item:cards:length(), worker: local Function(Int is ci){
+					times item:cards:length() { (Int is ci)
 						rowKids:add(item: CardView(card: item:cards:get(index: ci), style: vm:cardStyle));
-					});
+					}
 					out:add(item: Row(gap: 2, children: rowKids));
 				}
 			]);
-		});
+		}
 		return out;
 	}
 
 	replace Function of Boolean is onKey(KeyEvent is event){
-		if({ event:isEsc() || (event:isChar() && event:key:toLower() == 'd') }, {
+		if { event:isEsc() || (event:isChar() && event:key:toLower() == 'd') } then {
 			vm:done();
 			return true;
-		});
+		}
 		return false;
 	}
 

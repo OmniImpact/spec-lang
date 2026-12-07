@@ -66,32 +66,32 @@ Class is TreeNode of T{
 
 	local Function of Boolean is wouldCycle(TreeNode of T is candidate){
 		local Int is candAddr: Mem:objToAddr(obj: candidate);
-		if({ candAddr == 0 }, { return true; });
+		if { candAddr == 0 } then { return true; }
 		local Int is selfAddr: Mem:objToAddr(obj: :);
-		if({ candAddr == selfAddr }, { return true; });
+		if { candAddr == selfAddr } then { return true; }
 		local Map[Int, Boolean] is visited: Map();
 		local Int is curAddr: parentAddr;
-		while({ curAddr != 0 }, {
-			if({ curAddr == candAddr }, { return true; });
-			if({ visited:get(key: curAddr, default: false) }, { return true; });
+		while { curAddr != 0 } {
+			if { curAddr == candAddr } then { return true; }
+			if { visited:get(key: curAddr, default: false) } then { return true; }
 			visited:set(key: curAddr, value: true);
 			local TreeNode of T is curNode: Mem:addrToObj(addr: curAddr, default: :) as TreeNode;
 			curAddr: curNode:parentAddress();
-		});
+		}
 		return false;
 	}
 
 	## Attaches [child] to this node if doing so does not introduce a cycle.
 	## Detaches [child] from its previous parent if already attached elsewhere.
 	Function of Boolean is addChild(TreeNode of T is child){
-		if({ wouldCycle(candidate: child) }, { return false; });
+		if { wouldCycle(candidate: child) } then { return false; }
 		local Int is prevParentAddr: child:parentAddress();
 		local Int is selfAddr: Mem:objToAddr(obj: :);
-		if({ prevParentAddr == selfAddr }, { return false; });
-		if({ prevParentAddr != 0 }, {
+		if { prevParentAddr == selfAddr } then { return false; }
+		if { prevParentAddr != 0 } then {
 			local TreeNode of T is prevParent: Mem:addrToObj(addr: prevParentAddr, default: :) as TreeNode;
 			prevParent:removeChild(child: child);
-		});
+		}
 		child:setParentAddress(addr: selfAddr);
 		children:add(item: child);
 		return true;
@@ -101,21 +101,21 @@ Class is TreeNode of T{
 	Function of Boolean is removeChild(TreeNode of T is child){
 		local Int is targetAddr: Mem:objToAddr(obj: child);
 		local Int is i: 0;
-		while({ i < children:length() }, {
+		while { i < children:length() } {
 			local TreeNode of T is cur: children:get(index: i, default: child);
-			if({ Mem:objToAddr(obj: cur) == targetAddr }, {
+			if { Mem:objToAddr(obj: cur) == targetAddr } then {
 				cur:clearParent();
 				children:removeAt(index: i, default: child);
 				return true;
-			});
+			}
 			i: i + 1;
-		});
+		}
 		return false;
 	}
 
 	## Removes the child at [index]; returns `true` if [index] was valid.
 	Function of Boolean is removeChildAt(Int is index){
-		if({ index < 0 || index >= children:length() }, { return false; });
+		if { index < 0 || index >= children:length() } then { return false; }
 		local TreeNode of T is cur: children:get(index: index, default: :);
 		cur:clearParent();
 		children:removeAt(index: index, default: :);

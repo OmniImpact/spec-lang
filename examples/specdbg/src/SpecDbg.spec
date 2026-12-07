@@ -21,77 +21,77 @@ Class is SpecDbg{
 	}
 
 	local Function is printLocationAndLocals(DapClient is client, DapStopEvent is ev){
-		if({ ev:exited }, {
+		if { ev:exited } then {
 			Output:line("[exited] reason={{ev:reason}} code={{ev:exitCode}}");
 			return;
-		});
-		if({ !ev:stopped }, {
+		}
+		if { !ev:stopped } then {
 			Output:line('[timeout] no stop event received');
 			return;
-		});
+		}
 		Output:line("[stopped] reason={{ev:reason}} thread={{ev:threadId}} {{ev:description}}");
 		local Array of DapFrame is frames: client:stackTrace(threadId: ev:threadId);
-		if({ frames:length() > 0 }, {
+		if { frames:length() > 0 } then {
 			local DapFrame is top: frames:get(index: 0);
 			Output:line("  at {{top:name}} ({{top:file}}:{{top:line}})");
 			local Array of DapVariable is vars: client:locals(frameId: top:id);
-			times(count: vars:length(), worker: local Function(Int is i){
+			times vars:length() { (Int is i)
 				local DapVariable is v: vars:get(index: i);
 				Output:line("    {{v:name}} : {{v:typeName}} = {{v:value}}");
-			});
-		});
+			}
+		}
 	}
 
 	local Function is printBacktrace(DapClient is client){
 		local Array of DapFrame is frames: client:stackTrace();
-		times(count: frames:length(), worker: local Function(Int is i){
+		times frames:length() { (Int is i)
 			local DapFrame is f: frames:get(index: i);
 			Output:line("  #{{i}} {{f:name}} at {{f:file}}:{{f:line}}");
-		});
+		}
 	}
 
 	local Function of Int is lastColonIndex(String is s){
 		local Int is last: -1;
-		times(count: s:length(), worker: local Function(Int is idx){
-			if({ s:substring(start: idx, end: idx + 1) == ':' }, { last: idx; });
-		});
+		times s:length() { (Int is idx)
+			if { s:substring(start: idx, end: idx + 1) == ':' } then { last: idx; }
+		}
 		return last;
 	}
 
 	local Function is addBreakpointSpec(Map of Array of Int is bpMap, String is spec){
 		local Int is colon: lastColonIndex(s: spec);
-		if({ colon <= 0 || colon + 1 >= spec:length() }, { return; });
+		if { colon <= 0 || colon + 1 >= spec:length() } then { return; }
 		local String is file: spec:substring(start: 0, end: colon);
 		local Int is line: spec:substring(start: colon + 1, end: spec:length()):parseInt(default: 0);
-		if({ line <= 0 }, { return; });
-		if({ !bpMap:has(key: file) }, {
+		if { line <= 0 } then { return; }
+		if { !bpMap:has(key: file) } then {
 			bpMap:set(key: file, value: Array());
-		});
+		}
 		local Array of Int is lines: bpMap:get(key: file, default: Array());
 		lines:add(item: line);
 	}
 
 	local Function is applyAllBreakpoints(DapClient is client, Map of Array of Int is bpMap){
 		local Array of String is files: bpMap:keys();
-		times(count: files:length(), worker: local Function(Int is i){
+		times files:length() { (Int is i)
 			local String is file: files:get(index: i);
 			local Array of Int is lines: bpMap:get(key: file, default: Array());
 			local Array of Int is verified: client:setBreakpoints(file: file, lines: lines);
 			Output:line("[bp] {{file}}: {{verified:length()}}/{{lines:length()}} verified");
-		});
+		}
 	}
 
 	replace Function is init(Map of String is args){
-		if({ args:has(key: 'help') || args:has(key: 'h') }, {
+		if { args:has(key: 'help') || args:has(key: 'h') } then {
 			printUsage();
 			Process:exit(status: 0);
-		});
+		}
 
 		local String is program: args:get(key: '0', default: args:get(key: 'program', default: ''));
-		if({ program == '' }, {
+		if { program == '' } then {
 			printUsage();
 			Process:exit(status: 1);
-		});
+		}
 
 		local String is gdbPath: args:get(key: 'gdb', default: DbgStrings:DEFAULT_GDB);
 		local Boolean is batchMode: args:has(key: 'batch');
@@ -99,23 +99,23 @@ Class is SpecDbg{
 		local Map of Array of Int is bpMap: Map();
 
 		local String is rawBreaks: args:get(key: 'break', default: args:get(key: 'b', default: ''));
-		if({ rawBreaks != '' }, {
+		if { rawBreaks != '' } then {
 			local Array of String is specs: rawBreaks:split(delimiter: "\n");
-			times(count: specs:length(), worker: local Function(Int is i){
+			times specs:length() { (Int is i)
 				addBreakpointSpec(bpMap: bpMap, spec: specs:get(index: i):trim());
-			});
-		});
+			}
+		}
 
 		local DapClient is client: DapClient();
-		if({ !client:start(gdbPath: gdbPath) }, {
+		if { !client:start(gdbPath: gdbPath) } then {
 			Stderr:line("Failed to launch {{gdbPath}} -i dap");
 			Process:exit(status: 1);
-		});
-		if({ !client:initialize() }, {
+		}
+		if { !client:initialize() } then {
 			Stderr:line("DAP initialize failed: {{client:lastError}}");
 			client:close();
 			Process:exit(status: 1);
-		});
+		}
 
 		client:launch(program: program, args: Array(), stopAtEntry: stopAtEntry);
 		applyAllBreakpoints(client: client, bpMap: bpMap);
@@ -124,14 +124,14 @@ Class is SpecDbg{
 		local DapStopEvent is ev: client:waitForStop(timeoutMs: 10000);
 		printLocationAndLocals(client: client, ev: ev);
 
-		if({ batchMode || ev:exited }, {
-			if({ client:lastOutput != '' }, {
+		if { batchMode || ev:exited } then {
+			if { client:lastOutput != '' } then {
 				Output:line('--- program output ---');
 				Output:consOut(text: client:lastOutput);
-			});
+			}
 			client:close();
 			return;
-		});
+		}
 
 		# Interactive REPL
 		forever(worker: {
@@ -142,8 +142,8 @@ Class is SpecDbg{
 				gotLine: true;
 				line: text:trim();
 			});
-			if({ !gotLine }, { return false; });
-			if({ line == '' }, { return true; });
+			if { !gotLine } then { return false; }
+			if { line == '' } then { return true; }
 			local Int is sp: line:indexOf(search: ' ');
 			local String is cmd: if({ sp > 0 }, { line:substring(start: 0, end: sp) }, { line });
 			local String is rest: if({ sp > 0 }, { line:substring(start: sp + 1, end: line:length()):trim() }, { '' });
@@ -154,13 +154,13 @@ Class is SpecDbg{
 				{ cmd == DbgStrings:CMD_BT }: { printBacktrace(client: client); true },
 				{ cmd == DbgStrings:CMD_LOCALS }: {
 					local Array of DapFrame is frs: client:stackTrace();
-					if({ frs:length() > 0 }, {
+					if { frs:length() > 0 } then {
 						local Array of DapVariable is vs: client:locals(frameId: frs:get(index: 0):id);
-						times(count: vs:length(), worker: local Function(Int is vi){
+						times vs:length() { (Int is vi)
 							local DapVariable is v: vs:get(index: vi);
 							Output:line("  {{v:name}} : {{v:typeName}} = {{v:value}}");
-						});
-					});
+						}
+					}
 					true
 				},
 				{ cmd == DbgStrings:CMD_BREAK || cmd == DbgStrings:CMD_BREAK_LONG }: {

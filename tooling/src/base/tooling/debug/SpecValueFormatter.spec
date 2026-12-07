@@ -21,25 +21,25 @@ Class is SpecValueFormatter{
 
 	## Returns `true` when [name] is a compiler- or runtime-internal symbol that should be hidden.
 	Function of Boolean is isInternalSymbol(String is name){
-		if({ name == '' || name:startsWith(prefix: '_') }, { return true; });
-		if({ name:startsWith(prefix: 'spec_') && name:endsWith(suffix: '_registry') }, { return true; });
+		if { name == '' || name:startsWith(prefix: '_') } then { return true; }
+		if { name:startsWith(prefix: 'spec_') && name:endsWith(suffix: '_registry') } then { return true; }
 		local Boolean is hidden: false;
 		local Int is n: SpecValueFormatter:INTERNAL_SUFFIXES:length();
 		local Int is i: 0;
-		while({ i < n && !hidden }, {
-			if({ name:endsWith(suffix: SpecValueFormatter:INTERNAL_SUFFIXES:get(index: i)) }, {
+		while { i < n && !hidden } {
+			if { name:endsWith(suffix: SpecValueFormatter:INTERNAL_SUFFIXES:get(index: i)) } then {
 				hidden: true;
-			});
+			}
 			i: i + 1;
-		});
+		}
 		return hidden;
 	}
 
 	## Strips leading `volatile ` / `const ` qualifiers from a GDB DWARF type string.
 	Function of String is cleanType(String is rawType){
 		local String is t: rawType:trim();
-		if({ t:startsWith(prefix: 'volatile ') }, { t: t:substring(start: 9, end: t:length()):trim(); });
-		if({ t:startsWith(prefix: 'const ') }, { t: t:substring(start: 6, end: t:length()):trim(); });
+		if { t:startsWith(prefix: 'volatile ') } then { t: t:substring(start: 9, end: t:length()):trim(); }
+		if { t:startsWith(prefix: 'const ') } then { t: t:substring(start: 6, end: t:length()):trim(); }
 		return t;
 	}
 
@@ -58,7 +58,7 @@ Class is SpecValueFormatter{
 	## Extracts the quoted string literal from a GDB `char*` evaluation result (e.g. `0x5555 "hello"` -> `"hello"`).
 	Function of String is extractGdbString(String is evalResult){
 		local Int is q0: evalResult:indexOf(search: '"');
-		if({ q0 < 0 }, { return evalResult; });
+		if { q0 < 0 } then { return evalResult; }
 		return evalResult:substring(start: q0, end: evalResult:length());
 	}
 }

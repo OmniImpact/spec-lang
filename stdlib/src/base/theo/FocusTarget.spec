@@ -38,28 +38,28 @@ Class is FocusTarget{
 
 	## Sets hovered using [next].
 	Function is setHovered(Boolean is next){
-		if({ hovered == next }, { return; });
+		if { hovered == next } then { return; }
 		hovered: next;
 		local Int is i: 0;
-		while({ i < hoverListeners:length() }, {
+		while { i < hoverListeners:length() } {
 			local Function is fn: hoverListeners:get(index: i);
 			fn(:);
 			i: i + 1;
-		});
+		}
 	}
 
 	## Executes request focus.
 	Function is requestFocus(){
 		focused: true;
-		if({ ownerHooks:length() > 0 }, {
+		if { ownerHooks:length() > 0 } then {
 			local Function is fn: ownerHooks:get(index: 0);
 			fn(:);
-		});
+		}
 		local Int is i: 0;
-		while({ i < focusListeners:length() }, {
+		while { i < focusListeners:length() } {
 			local Function is lfn: focusListeners:get(index: i);
 			lfn(:);
 			i: i + 1;
-		});
+		}
 	}
 }

@@ -21,22 +21,22 @@ Class is SpecInit{
 		local Boolean is isLib: cli:getBool(name: 'lib');
 		local Boolean is force: cli:getBool(name: 'force');
 
-		if({ pos:length() > 1 }, {
+		if { pos:length() > 1 } then {
 			Stderr:line(text: "Error: Unexpected argument '{{pos:get(index: 1, default: '')}}'");
 			cli:printHelp();
 			Process:exit(status: 2);
-		});
-		if({ targetPath == '' }, {
+		}
+		if { targetPath == '' } then {
 			Stderr:line(text: 'Error: Missing <project_path> argument.');
 			cli:printHelp();
 			Process:exit(status: 2);
-		});
+		}
 
 		local ScaffoldResult is res: ProjectScaffolder():scaffold(targetPath: targetPath, isLib: isLib, force: force);
-		if({ !res:ok }, {
+		if { !res:ok } then {
 			Stderr:line(text: "Error: {{res:errorMessage}}");
 			Process:exit(status: 1);
-		});
+		}
 
 		local Cleo is ui: Cleo:toolUi(title: ' specinit ');
 		local CleoSection is pSec: ui:addToolSection(title: " Project · {{res:projectName}} ");

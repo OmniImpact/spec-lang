@@ -20,15 +20,15 @@ Class is SpinLock{
 
 	## Acquires the spinlock, spinning until the lock becomes available.
 	Function is lock(){
-		if({ !Mem:isMultithreaded() }, { return; });
+		if { !Mem:isMultithreaded() } then { return; }
 		local Int is slotAddr: Mem:objToAddr(obj: :) + 16;
-		while({ !Mem:atomicCasI64(addr: slotAddr, expected: 0, desired: 1) }, {
-		});
+		while { !Mem:atomicCasI64(addr: slotAddr, expected: 0, desired: 1) } {
+		}
 	}
 
 	## Releases the spinlock.
 	Function is unlock(){
-		if({ !Mem:isMultithreaded() }, { return; });
+		if { !Mem:isMultithreaded() } then { return; }
 		Mem:atomicStoreI64(addr: Mem:objToAddr(obj: :) + 16, val: 0);
 	}
 }

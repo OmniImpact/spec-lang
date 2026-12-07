@@ -62,9 +62,9 @@ Class is Time{
 	## Suspends the current thread until the monotonic clock reaches [targetNs].
 	Function is sleepUntilNs(Int is targetNs){
 		local Int is remaining: targetNs - base:sysinternal:Time:time_monotonic_ns();
-		if({ remaining > 0 }, {
+		if { remaining > 0 } then {
 			base:sysinternal:Time:time_sleep_ns(ns: remaining);
-		});
+		}
 	}
 
 	## Returns the local timezone offset from UTC in seconds at [epochSec].
@@ -110,21 +110,21 @@ Class is Time{
 	## Invokes [callback] [count] times spaced by [intervalUs] microseconds using
 	## drift-compensated monotonic deadline scheduling.
 	Function is intervalUs(Int is intervalUs, Int is count, Function is callback){
-		if({ count <= 0 }, {
+		if { count <= 0 } then {
 			return;
-		});
+		}
 		local Int is stepNs: intervalUs * 1000;
 		local Int is nextDeadline: base:sysinternal:Time:time_monotonic_ns() + stepNs;
 		local Int is i: 0;
-		while({ i < count }, {
+		while { i < count } {
 			local Int is rem: nextDeadline - base:sysinternal:Time:time_monotonic_ns();
-			if({ rem > 0 }, {
+			if { rem > 0 } then {
 				base:sysinternal:Time:time_sleep_ns(ns: rem);
-			});
+			}
 			callback();
 			nextDeadline: nextDeadline + stepNs;
 			i: i + 1;
-		});
+		}
 	}
 
 	## Repeatedly invokes [callback] every [intervalMs] milliseconds using
@@ -133,14 +133,14 @@ Class is Time{
 		local Int is stepNs: intervalMs * 1000000;
 		local Int is nextDeadline: base:sysinternal:Time:time_monotonic_ns() + stepNs;
 		local Boolean is keepGoing: true;
-		while({ keepGoing }, {
+		while { keepGoing } {
 			local Int is rem: nextDeadline - base:sysinternal:Time:time_monotonic_ns();
-			if({ rem > 0 }, {
+			if { rem > 0 } then {
 				base:sysinternal:Time:time_sleep_ns(ns: rem);
-			});
+			}
 			keepGoing: callback();
 			nextDeadline: nextDeadline + stepNs;
-		});
+		}
 	}
 
 	## Schedules [callback] to run asynchronously inside [scope] after [ms]
@@ -162,48 +162,48 @@ Class is Time{
 			local Int is targetNs: base:sysinternal:Time:time_monotonic_ns() + intervalNs;
 			local Int is executed: 0;
 			local Boolean is keepGoing: true;
-			while({ keepGoing && (count <= 0 || executed < count) }, {
+			while { keepGoing && (count <= 0 || executed < count) } {
 				local Boolean is waiting: true;
-				while({ waiting }, {
+				while { waiting } {
 					local Boolean is isCancelled: scope:isCancelled();
-					if({ !isCancelled }, {
+					if { !isCancelled } then {
 						Parallel:syncWith(lock: 78, action: {
-							if({ Time:activeTimers:get(index: tid - 1, default: 1) != 0 }, {
+							if { Time:activeTimers:get(index: tid - 1, default: 1) != 0 } then {
 								isCancelled: true;
-							});
+							}
 						});
-					});
-					if({ isCancelled }, {
+					}
+					if { isCancelled } then {
 						waiting: false;
 						keepGoing: false;
-					}, {
+					} else {
 						local Int is remNs: targetNs - base:sysinternal:Time:time_monotonic_ns();
-						if({ remNs <= 0 }, {
+						if { remNs <= 0 } then {
 							waiting: false;
-						}, {
+						} else {
 							local Int is chunkNs: if({ remNs > 5000000 }, { 5000000 }, { remNs });
 							base:sysinternal:Time:time_sleep_ns(ns: chunkNs);
-						});
-					});
-				});
-				if({ keepGoing }, {
+						}
+					}
+				}
+				if { keepGoing } then {
 					local Boolean is isCancelledNow: scope:isCancelled();
-					if({ !isCancelledNow }, {
+					if { !isCancelledNow } then {
 						Parallel:syncWith(lock: 78, action: {
-							if({ Time:activeTimers:get(index: tid - 1, default: 1) != 0 }, {
+							if { Time:activeTimers:get(index: tid - 1, default: 1) != 0 } then {
 								isCancelledNow: true;
-							});
+							}
 						});
-					});
-					if({ !isCancelledNow }, {
+					}
+					if { !isCancelledNow } then {
 						callback();
 						executed: executed + 1;
 						targetNs: targetNs + intervalNs;
-					}, {
+					} else {
 						keepGoing: false;
-					});
-				});
-			});
+					}
+				}
+			}
 			Parallel:syncWith(lock: 78, action: {
 				Time:activeTimers:set(index: tid - 1, item: 2);
 			});
@@ -216,10 +216,10 @@ Class is Time{
 	Function of Boolean is cancelTimer(Int is timerId){
 		local Boolean is found: false;
 		Parallel:syncWith(lock: 78, action: {
-			if({ timerId >= 1 && timerId <= Time:activeTimers:length() && Time:activeTimers:get(index: timerId - 1, default: 1) == 0 }, {
+			if { timerId >= 1 && timerId <= Time:activeTimers:length() && Time:activeTimers:get(index: timerId - 1, default: 1) == 0 } then {
 				Time:activeTimers:set(index: timerId - 1, item: 1);
 				found: true;
-			});
+			}
 		});
 		return found;
 	}

@@ -28,7 +28,7 @@ Class of LintRule is HeldErrorStateRule{
 	replace Function is checkClass(ClassInfo is classDef, [LintIssue] is issues){
 		while([Int is mi: 0], { mi < classDef:members:length() }, {
 			local Member is m: classDef:members:get(index: mi);
-			if({ m:kind == MemberKind:FIELD }, {
+			if { m:kind == MemberKind:FIELD } then {
 				local String is n: m:name;
 				# Private plumbing is exempt: a `local`-marked field consumed
 				# at the same call's boundary (the TlsClient setFail shape)
@@ -36,13 +36,13 @@ Class of LintRule is HeldErrorStateRule{
 				local Boolean is privatePipe: m:hasModifier(kw: Keyword:LOCAL);
 				local String is tName: m:memberType:name;
 				local Boolean is errType: tName == 'Boolean' || tName == 'String' || tName == 'Bool' || tName == 'Str';
-				if({ !privatePipe && errType && (n:endsWith(suffix: 'Error') || n:endsWith(suffix: 'Failed') || n:endsWith(suffix: 'Err')) }, {
+				if { !privatePipe && errType && (n:endsWith(suffix: 'Error') || n:endsWith(suffix: 'Failed') || n:endsWith(suffix: 'Err')) } then {
 					issues:push(item: LintIssue(line: m:line, isWarning: false, message: "Field '{{classDef:name}}:{{n}}' looks like facility-held error state; carry the failure as a SpecError over result/callback/unwind instead of a pollable field."));
-				});
-			});
-			if({ m:kind == MemberKind:CLASS }, {
+				}
+			}
+			if { m:kind == MemberKind:CLASS } then {
 				checkClass(classDef: m:nestedClass, issues: issues);
-			});
+			}
 			mi++;
 		});
 	}

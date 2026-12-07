@@ -32,24 +32,24 @@ Class is BuildManifest{
 
 	local Function of String is dirOf(String is path){
 		local Int is lastSep: -1;
-		times(count: path:length(), worker: local Function(Int is i){
+		times path:length() { (Int is i)
 			local String is ch: path:substring(start: i, end: i + 1);
-			if({ ch == '/' || ch == '\\' }, { lastSep: i; });
-		});
-		if({ lastSep < 0 }, { return '.'; });
-		if({ lastSep == 0 }, { return '/'; });
+			if { ch == '/' || ch == '\\' } then { lastSep: i; }
+		}
+		if { lastSep < 0 } then { return '.'; }
+		if { lastSep == 0 } then { return '/'; }
 		return path:substring(start: 0, end: lastSep);
 	}
 
 	## Resolves [relPath] relative to this manifest's [configDir].
 	Function of String is resolvePath(String is relPath){
-		if({ relPath == '' }, { return ''; });
-		if({ relPath:startsWith(prefix: '/') || (relPath:length() >= 2 && relPath:substring(start: 1, end: 2) == ':') }, {
+		if { relPath == '' } then { return ''; }
+		if { relPath:startsWith(prefix: '/') || (relPath:length() >= 2 && relPath:substring(start: 1, end: 2) == ':') } then {
 			return relPath;
-		});
-		if({ configDir == '' || configDir == '.' }, {
+		}
+		if { configDir == '' || configDir == '.' } then {
 			return Uri:fromFilePath(filePath: relPath):toFilePath();
-		});
+		}
 		return Uri:fromFilePath(filePath: "{{configDir}}/dummy"):resolve(relativePath: relPath):toFilePath();
 	}
 
@@ -57,17 +57,17 @@ Class is BuildManifest{
 	Function of BuildManifest is load(String is path){
 		configPath: path;
 		configDir: dirOf(path: path);
-		if({ !File:fileExists(path: path) }, {
+		if { !File:fileExists(path: path) } then {
 			errorMessage: "Manifest not found: '{{path}}'";
 			ok: false;
 			return :;
-		});
+		}
 		local String is raw: File:fileRead(path: path, default: '', onSuccess: {}, onError: {});
-		if({ !raw:trim():startsWith(prefix: '{') }, {
+		if { !raw:trim():startsWith(prefix: '{') } then {
 			errorMessage: "Manifest root in '{{path}}' must be a JSON object";
 			ok: false;
 			return :;
-		});
+		}
 		local Map of Any is cfg: match(on: Json:parseMapResult(text: raw), when: [
 			Result:Ok: local Function(Map of Any is m){ m },
 			Result:Err: local Function(Any is _e){ Map() }
@@ -85,22 +85,22 @@ Class is BuildManifest{
 		bundled: Json:getArray(obj: cfg, key: 'bundled');
 
 		local Array is sdRaw: Json:getArray(obj: cfg, key: 'sourceDirs');
-		if({ sdRaw:length() == 0 }, { sdRaw: Json:getArray(obj: cfg, key: 'source_dirs'); });
+		if { sdRaw:length() == 0 } then { sdRaw: Json:getArray(obj: cfg, key: 'source_dirs'); }
 		sourceDirs: Array();
-		times(count: sdRaw:length(), worker: local Function(Int is i){
+		times sdRaw:length() { (Int is i)
 			local String is sd: Json:getStringAt(arr: sdRaw, index: i, default: '');
-			if({ sd != '' }, { sourceDirs:add(item: sd); });
-		});
+			if { sd != '' } then { sourceDirs:add(item: sd); }
+		}
 
 		local Array is flRaw: Json:getArray(obj: cfg, key: 'flags');
 		flags: Array();
-		times(count: flRaw:length(), worker: local Function(Int is i){
+		times flRaw:length() { (Int is i)
 			local String is fl: Json:getStringAt(arr: flRaw, index: i, default: '');
-			if({ fl != '' }, { flags:add(item: fl); });
-		});
+			if { fl != '' } then { flags:add(item: fl); }
+		}
 
 		ok: source != '';
-		if({ !ok }, { errorMessage: "Manifest '{{path}}' is missing 'source'"; });
+		if { !ok } then { errorMessage: "Manifest '{{path}}' is missing 'source'"; }
 		return :;
 	}
 }

@@ -192,18 +192,18 @@ Class is Theme{
 		local Float is clamped: if({ pt < Theme:MIN_BASE_TEXT_PT }, { Theme:MIN_BASE_TEXT_PT }, {
 			if({ pt > Theme:MAX_BASE_TEXT_PT }, { Theme:MAX_BASE_TEXT_PT }, { pt })
 		});
-		if({ clamped != baseTextPt }, {
+		if { clamped != baseTextPt } then {
 			baseTextPt: clamped;
-			if({ !customMetrics }, {
+			if { !customMetrics } then {
 				deriveMetrics();
-			}, {
+			} else {
 				textTinyPt: clamped * 0.25;
 				textSmallPt: clamped * 0.5;
 				textPt: clamped;
 				textMediumPt: clamped * 1.5;
 				textLargePt: clamped * 2.0;
-			});
-		});
+			}
+		}
 		deriveColors();
 	}
 
@@ -212,18 +212,18 @@ Class is Theme{
 		local Float is clamped: if({ pt < Theme:MIN_BASE_PADDING_PT }, { Theme:MIN_BASE_PADDING_PT }, {
 			if({ pt > Theme:MAX_BASE_PADDING_PT }, { Theme:MAX_BASE_PADDING_PT }, { pt })
 		});
-		if({ clamped != basePaddingPt }, {
+		if { clamped != basePaddingPt } then {
 			basePaddingPt: clamped;
-			if({ !customMetrics }, {
+			if { !customMetrics } then {
 				deriveMetrics();
-			}, {
+			} else {
 				paddingTinyPt: clamped * 0.25;
 				paddingSmallPt: clamped * 0.5;
 				paddingPt: clamped;
 				paddingMediumPt: clamped * 1.5;
 				paddingLargePt: clamped * 2.0;
-			});
-		});
+			}
+		}
 	}
 
 	## Sets section padding pt using [pt].
@@ -269,20 +269,20 @@ Class is Theme{
 	## Sets border style using [style].
 	Function is setBorderStyle(String is style){
 		borderStyle: style;
-		if({ style == 'none' }, {
+		if { style == 'none' } then {
 			borderThicknessPt: 0.0;
-		}, { if({ style == 'bold' }, {
+		} else { if { style == 'bold' } then {
 			borderThicknessPt: Theme:DEFAULT_BORDER_THICKNESS_PT * 2.0;
-		}, {
+		} else {
 			borderThicknessPt: Theme:DEFAULT_BORDER_THICKNESS_PT;
-		}); });
-		if({ !customMetrics }, {
+		} }
+		if { !customMetrics } then {
 			panelBorderThicknessPt: borderThicknessPt;
 			dividerThicknessPt: if({ style == 'none' }, { 0.0 }, {
 				if({ style == 'bold' }, { Theme:DEFAULT_DIVIDER_THICKNESS_PT * 2.0 }, { Theme:DEFAULT_DIVIDER_THICKNESS_PT })
 			});
 			buttonBorderThicknessPt: borderThicknessPt;
-		});
+		}
 		deriveColors();
 	}
 
@@ -290,11 +290,11 @@ Class is Theme{
 	Function is setPanelBorderStyle(StrokeStyle is style){
 		customMetrics: true;
 		panelBorderStyle: style;
-		if({ style == StrokeStyle:NONE }, {
+		if { style == StrokeStyle:NONE } then {
 			panelBorderThicknessPt: 0.0;
-		}, { if({ panelBorderThicknessPt <= 0.0 }, {
+		} else { if { panelBorderThicknessPt <= 0.0 } then {
 			panelBorderThicknessPt: Theme:DEFAULT_BORDER_THICKNESS_PT;
-		}); });
+		} }
 	}
 
 	## Sets panel border thickness pt using [pt].
@@ -349,11 +349,11 @@ Class is Theme{
 	Function is setDividerStyle(StrokeStyle is style){
 		customMetrics: true;
 		dividerStyle: style;
-		if({ style == StrokeStyle:NONE }, {
+		if { style == StrokeStyle:NONE } then {
 			dividerThicknessPt: 0.0;
-		}, { if({ dividerThicknessPt <= 0.0 }, {
+		} else { if { dividerThicknessPt <= 0.0 } then {
 			dividerThicknessPt: Theme:DEFAULT_DIVIDER_THICKNESS_PT;
-		}); });
+		} }
 	}
 
 	## Sets divider thickness pt using [pt].
@@ -366,11 +366,11 @@ Class is Theme{
 	Function is setButtonBorderStyle(StrokeStyle is style){
 		customMetrics: true;
 		buttonBorderStyle: style;
-		if({ style == StrokeStyle:NONE }, {
+		if { style == StrokeStyle:NONE } then {
 			buttonBorderThicknessPt: 0.0;
-		}, { if({ buttonBorderThicknessPt <= 0.0 }, {
+		} else { if { buttonBorderThicknessPt <= 0.0 } then {
 			buttonBorderThicknessPt: Theme:DEFAULT_BORDER_THICKNESS_PT;
-		}); });
+		} }
 	}
 
 	## Sets button border thickness pt using [pt].
@@ -387,15 +387,15 @@ Class is Theme{
 
 	## Computes/returns layered shadow color argb (`Int`).
 	Function of Int is layeredShadowColorArgb(){
-		if({ customLayeredShadowColor }, { return layeredShadowColor; });
+		if { customLayeredShadowColor } then { return layeredShadowColor; }
 		return Color:fromArgb(argb: textPrimary):withAlpha(a: 0.1):toArgb();
 	}
 
 	## Computes/returns layered surface shadow style (`ShadowStyle`).
 	Function of ShadowStyle is layeredSurfaceShadowStyle(){
-		if({ !layeredSurfaceShadow }, {
+		if { !layeredSurfaceShadow } then {
 			return ShadowStyle(blurPt: 0.0, offsetXPt: 0.0, offsetYPt: 0.0, spreadPt: 0.0, color: Color:fromArgb(argb: 0));
-		});
+		}
 		return ShadowStyle(
 			blurPt: layeredShadowBlurPt,
 			offsetXPt: layeredShadowOffsetXPt,
@@ -447,7 +447,7 @@ Class is Theme{
 
 	## Computes/returns border px (`Int`) from [scaleFactor].
 	Function of Int is borderPx(Float is scaleFactor: 1.0){
-		if({ borderStyle == 'none' || borderThicknessPt <= 0.0 }, { return 0; });
+		if { borderStyle == 'none' || borderThicknessPt <= 0.0 } then { return 0; }
 		local Float is sf: if({ scaleFactor > 0.0 }, { scaleFactor }, { 1.0 });
 		local Int is px: ((borderThicknessPt * uiScaleFactor * sf) + 0.5) as Int;
 		return if({ px < 1 }, { 1 }, { px });
@@ -455,7 +455,7 @@ Class is Theme{
 
 	## Computes/returns panel border px (`Int`) from [scaleFactor].
 	Function of Int is panelBorderPx(Float is scaleFactor: 1.0){
-		if({ panelBorderStyle == StrokeStyle:NONE || panelBorderThicknessPt <= 0.0 }, { return 0; });
+		if { panelBorderStyle == StrokeStyle:NONE || panelBorderThicknessPt <= 0.0 } then { return 0; }
 		local Float is sf: if({ scaleFactor > 0.0 }, { scaleFactor }, { 1.0 });
 		local Int is px: ((panelBorderThicknessPt * uiScaleFactor * sf) + 0.5) as Int;
 		return if({ px < 1 }, { 1 }, { px });
@@ -463,14 +463,14 @@ Class is Theme{
 
 	## Computes/returns panel border px f (`Float`) from [scaleFactor].
 	Function of Float is panelBorderPxF(Float is scaleFactor: 1.0){
-		if({ panelBorderStyle == StrokeStyle:NONE || panelBorderThicknessPt <= 0.0 }, { return 0.0; });
+		if { panelBorderStyle == StrokeStyle:NONE || panelBorderThicknessPt <= 0.0 } then { return 0.0; }
 		local Float is sf: if({ scaleFactor > 0.0 }, { scaleFactor }, { 1.0 });
 		return panelBorderThicknessPt * uiScaleFactor * sf;
 	}
 
 	## Computes/returns divider px (`Int`) from [scaleFactor].
 	Function of Int is dividerPx(Float is scaleFactor: 1.0){
-		if({ dividerStyle == StrokeStyle:NONE || dividerThicknessPt <= 0.0 }, { return 0; });
+		if { dividerStyle == StrokeStyle:NONE || dividerThicknessPt <= 0.0 } then { return 0; }
 		local Float is sf: if({ scaleFactor > 0.0 }, { scaleFactor }, { 1.0 });
 		local Int is px: ((dividerThicknessPt * uiScaleFactor * sf) + 0.5) as Int;
 		return if({ px < 1 }, { 1 }, { px });
@@ -478,14 +478,14 @@ Class is Theme{
 
 	## Computes/returns divider px f (`Float`) from [scaleFactor].
 	Function of Float is dividerPxF(Float is scaleFactor: 1.0){
-		if({ dividerStyle == StrokeStyle:NONE || dividerThicknessPt <= 0.0 }, { return 0.0; });
+		if { dividerStyle == StrokeStyle:NONE || dividerThicknessPt <= 0.0 } then { return 0.0; }
 		local Float is sf: if({ scaleFactor > 0.0 }, { scaleFactor }, { 1.0 });
 		return dividerThicknessPt * uiScaleFactor * sf;
 	}
 
 	## Computes/returns button border px (`Int`) from [scaleFactor].
 	Function of Int is buttonBorderPx(Float is scaleFactor: 1.0){
-		if({ buttonBorderStyle == StrokeStyle:NONE || buttonBorderThicknessPt <= 0.0 }, { return 0; });
+		if { buttonBorderStyle == StrokeStyle:NONE || buttonBorderThicknessPt <= 0.0 } then { return 0; }
 		local Float is sf: if({ scaleFactor > 0.0 }, { scaleFactor }, { 1.0 });
 		local Int is px: ((buttonBorderThicknessPt * uiScaleFactor * sf) + 0.5) as Int;
 		return if({ px < 1 }, { 1 }, { px });
@@ -493,7 +493,7 @@ Class is Theme{
 
 	## Computes/returns button border px f (`Float`) from [scaleFactor].
 	Function of Float is buttonBorderPxF(Float is scaleFactor: 1.0){
-		if({ buttonBorderStyle == StrokeStyle:NONE || buttonBorderThicknessPt <= 0.0 }, { return 0.0; });
+		if { buttonBorderStyle == StrokeStyle:NONE || buttonBorderThicknessPt <= 0.0 } then { return 0.0; }
 		local Float is sf: if({ scaleFactor > 0.0 }, { scaleFactor }, { 1.0 });
 		return buttonBorderThicknessPt * uiScaleFactor * sf;
 	}
@@ -548,38 +548,38 @@ Class is Theme{
 	## Sets panel border using [border].
 	Function is setPanelBorder(BorderStyleBox is border){
 		customMetrics: true;
-		if({ border:hasStyle }, { setPanelBorderStyle(style: border:style); });
-		if({ border:hasWidth }, { setPanelBorderThicknessPt(pt: border:widthPt); });
-		if({ border:hasColor }, { customPanelBorderColor: border:lineColor:toArgb(); });
-		if({ border:hasRadius }, { setPanelCornerRadiusPt(pt: border:radiusPt); });
-		if({ border:hasShadow }, {
+		if { border:hasStyle } then { setPanelBorderStyle(style: border:style); }
+		if { border:hasWidth } then { setPanelBorderThicknessPt(pt: border:widthPt); }
+		if { border:hasColor } then { customPanelBorderColor: border:lineColor:toArgb(); }
+		if { border:hasRadius } then { setPanelCornerRadiusPt(pt: border:radiusPt); }
+		if { border:hasShadow } then {
 			setPanelShadowBlurPt(pt: border:shadow:blurPt);
 			setPanelShadowOffsetXPt(pt: border:shadow:offsetXPt);
 			setPanelShadowOffsetYPt(pt: border:shadow:offsetYPt);
-		});
-		if({ border:hasInnerShadow }, {
+		}
+		if { border:hasInnerShadow } then {
 			setPanelInnerShadowBlurPt(pt: border:innerShadow:blurPt);
 			setPanelInnerShadowOffsetXPt(pt: border:innerShadow:offsetXPt);
 			setPanelInnerShadowOffsetYPt(pt: border:innerShadow:offsetYPt);
-		});
+		}
 	}
 
 	## Sets panel border using [line].
 	Function is setPanelBorder(LineStyle is line){
 		customMetrics: true;
-		if({ line:hasStyle }, { setPanelBorderStyle(style: line:style); });
-		if({ line:hasWidth }, { setPanelBorderThicknessPt(pt: line:widthPt); });
-		if({ line:hasColor }, { customPanelBorderColor: line:lineColor:toArgb(); });
+		if { line:hasStyle } then { setPanelBorderStyle(style: line:style); }
+		if { line:hasWidth } then { setPanelBorderThicknessPt(pt: line:widthPt); }
+		if { line:hasColor } then { customPanelBorderColor: line:lineColor:toArgb(); }
 	}
 
 	## Sets panel border using [width].
 	Function is setPanelBorder(LineWidthStyle is width){
-		if({ width:hasWidth }, { setPanelBorderThicknessPt(pt: width:widthPt); });
+		if { width:hasWidth } then { setPanelBorderThicknessPt(pt: width:widthPt); }
 	}
 
 	## Sets panel border using [col].
 	Function is setPanelBorder(LineColorStyle is col){
-		if({ col:hasColor }, { customPanelBorderColor: col:lineColor:toArgb(); });
+		if { col:hasColor } then { customPanelBorderColor: col:lineColor:toArgb(); }
 	}
 
 	## Sets panel border using [thicknessPt].
@@ -600,19 +600,19 @@ Class is Theme{
 	## Sets divider using [line].
 	Function is setDivider(LineStyle is line){
 		customMetrics: true;
-		if({ line:hasStyle }, { setDividerStyle(style: line:style); });
-		if({ line:hasWidth }, { setDividerThicknessPt(pt: line:widthPt); });
-		if({ line:hasColor }, { customDividerColor: line:lineColor:toArgb(); });
+		if { line:hasStyle } then { setDividerStyle(style: line:style); }
+		if { line:hasWidth } then { setDividerThicknessPt(pt: line:widthPt); }
+		if { line:hasColor } then { customDividerColor: line:lineColor:toArgb(); }
 	}
 
 	## Sets divider using [width].
 	Function is setDivider(LineWidthStyle is width){
-		if({ width:hasWidth }, { setDividerThicknessPt(pt: width:widthPt); });
+		if { width:hasWidth } then { setDividerThicknessPt(pt: width:widthPt); }
 	}
 
 	## Sets divider using [col].
 	Function is setDivider(LineColorStyle is col){
-		if({ col:hasColor }, { customDividerColor: col:lineColor:toArgb(); });
+		if { col:hasColor } then { customDividerColor: col:lineColor:toArgb(); }
 	}
 
 	## Sets divider using [thicknessPt].
@@ -633,33 +633,33 @@ Class is Theme{
 	## Sets button border using [border].
 	Function is setButtonBorder(BorderStyleBox is border){
 		customMetrics: true;
-		if({ border:hasStyle }, { setButtonBorderStyle(style: border:style); });
-		if({ border:hasWidth }, { setButtonBorderThicknessPt(pt: border:widthPt); });
-		if({ border:hasColor }, { customButtonBorderColor: border:lineColor:toArgb(); });
-		if({ border:hasRadius }, { setButtonCornerRadiusPt(pt: border:radiusPt); });
-		if({ border:hasShadow }, {
+		if { border:hasStyle } then { setButtonBorderStyle(style: border:style); }
+		if { border:hasWidth } then { setButtonBorderThicknessPt(pt: border:widthPt); }
+		if { border:hasColor } then { customButtonBorderColor: border:lineColor:toArgb(); }
+		if { border:hasRadius } then { setButtonCornerRadiusPt(pt: border:radiusPt); }
+		if { border:hasShadow } then {
 			setButtonShadowBlurPt(pt: border:shadow:blurPt);
 			setButtonShadowOffsetXPt(pt: border:shadow:offsetXPt);
 			setButtonShadowOffsetYPt(pt: border:shadow:offsetYPt);
-		});
+		}
 	}
 
 	## Sets button border using [line].
 	Function is setButtonBorder(LineStyle is line){
 		customMetrics: true;
-		if({ line:hasStyle }, { setButtonBorderStyle(style: line:style); });
-		if({ line:hasWidth }, { setButtonBorderThicknessPt(pt: line:widthPt); });
-		if({ line:hasColor }, { customButtonBorderColor: line:lineColor:toArgb(); });
+		if { line:hasStyle } then { setButtonBorderStyle(style: line:style); }
+		if { line:hasWidth } then { setButtonBorderThicknessPt(pt: line:widthPt); }
+		if { line:hasColor } then { customButtonBorderColor: line:lineColor:toArgb(); }
 	}
 
 	## Sets button border using [width].
 	Function is setButtonBorder(LineWidthStyle is width){
-		if({ width:hasWidth }, { setButtonBorderThicknessPt(pt: width:widthPt); });
+		if { width:hasWidth } then { setButtonBorderThicknessPt(pt: width:widthPt); }
 	}
 
 	## Sets button border using [col].
 	Function is setButtonBorder(LineColorStyle is col){
-		if({ col:hasColor }, { customButtonBorderColor: col:lineColor:toArgb(); });
+		if { col:hasColor } then { customButtonBorderColor: col:lineColor:toArgb(); }
 	}
 
 	## Sets button border using [thicknessPt].
@@ -718,35 +718,35 @@ Class is Theme{
 	}
 
 	local Function of FillStyle is applyStateEffects(FillStyle is baseFill, Boolean is selected, Boolean is hovered, Boolean is focused){
-		if({ !selected && !hovered && !focused }, {
+		if { !selected && !hovered && !focused } then {
 			return baseFill;
-		});
+		}
 		local Float is bri: baseFill:effectBrightness();
 		local Float is tint: baseFill:effectTintShiftDeg();
 		local Float is sat: baseFill:effectSaturationShift();
-		if({ selected }, {
+		if { selected } then {
 			bri: bri + selectedBrightness;
 			tint: tint + selectedTintShiftDeg;
 			sat: sat + selectedSaturationShift;
-		});
-		if({ focused }, {
+		}
+		if { focused } then {
 			bri: bri + focusBrightness;
 			tint: tint + focusTintShiftDeg;
 			sat: sat + focusSaturationShift;
-		});
-		if({ hovered }, {
+		}
+		if { hovered } then {
 			bri: bri + hoverBrightness;
 			tint: tint + hoverTintShiftDeg;
 			sat: sat + hoverSaturationShift;
-		});
+		}
 		return baseFill:withEffects(brightness: bri, tintShiftDeg: tint, saturationShift: sat);
 	}
 
 	## Computes/returns resolve button fill (`FillStyle`) from [enabled], [selected], [hovered], [focused].
 	Function of FillStyle is resolveButtonFill(Boolean is enabled, Boolean is selected, Boolean is hovered, Boolean is focused: false){
-		if({ !enabled }, {
+		if { !enabled } then {
 			return SolidFill(colorA: Color:fromArgb(argb: toolbarBg));
-		});
+		}
 		local FillStyle is baseFill: if({ customButtonFill }, { buttonFill }, {
 			SolidFill(colorA: Color:fromArgb(argb: menuBg))
 		});
@@ -755,36 +755,36 @@ Class is Theme{
 
 	## Resolves animated button fill using continuous [hoverT] and [pressT] in 0..1.
 	Function of FillStyle is resolveButtonFillAnimated(Boolean is enabled, Boolean is selected, Float is hoverT, Float is pressT: 0.0, Boolean is focused: false){
-		if({ !enabled }, {
+		if { !enabled } then {
 			return SolidFill(colorA: Color:fromArgb(argb: toolbarBg));
-		});
+		}
 		local FillStyle is baseFill: if({ customButtonFill }, { buttonFill }, {
 			SolidFill(colorA: Color:fromArgb(argb: menuBg))
 		});
-		if({ !selected && !focused && hoverT <= 0.001 && pressT <= 0.001 }, {
+		if { !selected && !focused && hoverT <= 0.001 && pressT <= 0.001 } then {
 			return baseFill;
-		});
+		}
 		local Float is bri: baseFill:effectBrightness();
 		local Float is tint: baseFill:effectTintShiftDeg();
 		local Float is sat: baseFill:effectSaturationShift();
-		if({ selected }, {
+		if { selected } then {
 			bri: bri + selectedBrightness;
 			tint: tint + selectedTintShiftDeg;
 			sat: sat + selectedSaturationShift;
-		});
-		if({ focused }, {
+		}
+		if { focused } then {
 			bri: bri + focusBrightness;
 			tint: tint + focusTintShiftDeg;
 			sat: sat + focusSaturationShift;
-		});
-		if({ hoverT > 0.001 }, {
+		}
+		if { hoverT > 0.001 } then {
 			bri: bri + hoverBrightness * hoverT;
 			tint: tint + hoverTintShiftDeg * hoverT;
 			sat: sat + hoverSaturationShift * hoverT;
-		});
-		if({ pressT > 0.001 }, {
+		}
+		if { pressT > 0.001 } then {
 			bri: bri - 0.08 * pressT;
-		});
+		}
 		return baseFill:withEffects(brightness: bri, tintShiftDeg: tint, saturationShift: sat);
 	}
 
@@ -803,7 +803,7 @@ Class is Theme{
 
 	## Computes/returns line px (`Int`) from [scaleFactor].
 	Function of Int is linePx(Float is scaleFactor: 1.0){
-		if({ lineThicknessPt <= 0.0 }, { return 0; });
+		if { lineThicknessPt <= 0.0 } then { return 0; }
 		local Float is sf: if({ scaleFactor > 0.0 }, { scaleFactor }, { 1.0 });
 		local Int is px: ((lineThicknessPt * uiScaleFactor * sf) + 0.5) as Int;
 		return if({ px < 1 }, { 1 }, { px });
@@ -859,11 +859,11 @@ Class is Theme{
 		customButtonBorderColor: 0;
 		customLayeredShadowColor: false;
 		layeredShadowColor: 0;
-		if({ preset == ThemePreset:MARBLE }, {
+		if { preset == ThemePreset:MARBLE } then {
 			applyMarbleMetrics();
-		}, {
+		} else {
 			applyStandardMetrics(preset: preset);
-		});
+		}
 		deriveTokens();
 	}
 
@@ -1009,22 +1009,22 @@ Class is Theme{
 		local FillStyle is hoverFx: SolidFill(brightness: hoverBrightness, tintShiftDeg: hoverTintShiftDeg, saturationShift: hoverSaturationShift);
 		local FillStyle is selectedFx: SolidFill(brightness: selectedBrightness, tintShiftDeg: selectedTintShiftDeg, saturationShift: selectedSaturationShift);
 		hoverBg: hoverFx:applyEffects(c: menuColor):toArgb();
-		if({ !customSurfaceFill }, {
+		if { !customSurfaceFill } then {
 			surfaceFill: SolidFill(colorA: surface);
-		});
-		if({ !customButtonFill }, {
+		}
+		if { !customButtonFill } then {
 			buttonFill: SolidFill(colorA: menuColor);
-		});
+		}
 		activeBg: selectedFx:applyEffects(c: menuColor):toArgb();
 		panelBg: surface:toArgb();
 		panelBorder: if({ light }, { toolbarBorder }, { detail:lighten(amount: 0.08):withAlphaByte(a: 235):toArgb() });
 		buttonBorder: if({ light }, { surface:darken(amount: 0.26):toArgb() }, { highlight:lighten(amount: 0.16):toArgb() });
-		if({ borderStyle == 'subtle' }, {
+		if { borderStyle == 'subtle' } then {
 			toolbarBorder: Color:fromArgb(argb: toolbarBorder):withAlphaByte(a: 110):toArgb();
 			menuBorder: Color:fromArgb(argb: menuBorder):withAlphaByte(a: 120):toArgb();
 			panelBorder: Color:fromArgb(argb: panelBorder):withAlphaByte(a: 110):toArgb();
 			buttonBorder: Color:fromArgb(argb: buttonBorder):withAlphaByte(a: 120):toArgb();
-		});
+		}
 
 		textPrimary: primary:toArgb();
 		textMuted: secondary:toArgb();
@@ -1074,13 +1074,13 @@ Class is Theme{
 		lineGapPt: basePaddingPt;
 		editorPadPt: basePaddingPt;
 		local Float is baseBorder: Theme:DEFAULT_BORDER_THICKNESS_PT;
-		if({ borderStyle == 'none' }, {
+		if { borderStyle == 'none' } then {
 			borderThicknessPt: 0.0;
-		}, { if({ borderStyle == 'bold' }, {
+		} else { if { borderStyle == 'bold' } then {
 			borderThicknessPt: baseBorder * 2.0;
-		}, {
+		} else {
 			borderThicknessPt: baseBorder;
-		}); });
+		} }
 		lineThicknessPt: baseBorder;
 		panelBorderThicknessPt: borderThicknessPt;
 		dividerThicknessPt: if({ borderStyle == 'none' }, { 0.0 }, {
@@ -1093,12 +1093,12 @@ Class is Theme{
 	## Executes derive tokens.
 	Function is deriveTokens(){
 		deriveColors();
-		if({ !customMetrics }, { deriveMetrics(); });
+		if { !customMetrics } then { deriveMetrics(); }
 	}
 
 	## Context-sensitive surface elevation helper
 	Function of Int is surfaceAt(Float is elevation){
-		if({ elevation <= 0.0 }, { return background:toArgb(); });
+		if { elevation <= 0.0 } then { return background:toArgb(); }
 		local Float is k: if({ elevation > 1.0 }, { 1.0 }, { elevation });
 		return background:mix(other: surface, t: k):toArgb();
 	}
@@ -1153,9 +1153,9 @@ Class is Theme{
 	}
 
 	local Function of Color is colorFromMap(Json is j, Map of Any is obj, String is key, Color is fallback){
-		if({ !obj:has(key: key) }, { return fallback; });
+		if { !obj:has(key: key) } then { return fallback; }
 		local Any is raw: obj:get(key: key, default: '');
-		if({ Introspection:typeIdentity(obj: raw) != 'Map' }, { return fallback; });
+		if { Introspection:typeIdentity(obj: raw) != 'Map' } then { return fallback; }
 		local Map of Any is m: raw as Map;
 		local Int is r: j:getInt(obj: m, key: 'r', default: fallback:red());
 		local Int is g: j:getInt(obj: m, key: 'g', default: fallback:green());
@@ -1169,9 +1169,9 @@ Class is Theme{
 	}
 
 	local Function of FillStyle is fillFromMap(Json is j, Map of Any is obj, String is key, FillStyle is fallback){
-		if({ !obj:has(key: key) }, { return fallback; });
+		if { !obj:has(key: key) } then { return fallback; }
 		local Any is raw: obj:get(key: key, default: '');
-		if({ Introspection:typeIdentity(obj: raw) != 'Map' }, { return fallback; });
+		if { Introspection:typeIdentity(obj: raw) != 'Map' } then { return fallback; }
 		local Map of Any is m: raw as Map;
 		local String is modeStr: j:getString(obj: m, key: 'mode', default: 'solid');
 		local String is boundsStr: j:getString(obj: m, key: 'bounds', default: 'inscribe');
@@ -1268,15 +1268,15 @@ Class is Theme{
 	}
 
 	local Function of StrokeStyle is strokeStyleFromJson(Json is j, Map of Any is obj, String is key, StrokeStyle is fallback){
-		if({ !obj:has(key: key) }, { return fallback; });
+		if { !obj:has(key: key) } then { return fallback; }
 		local String is raw: j:getString(obj: obj, key: key, default: fallback:value()):toLower();
 		local [StrokeStyle] is all: StrokeStyle:values();
 		local Int is i: 0;
-		while({ i < all:length() }, {
+		while { i < all:length() } {
 			local StrokeStyle is candidate: all:get(index: i);
-			if({ candidate:value() == raw }, { return candidate; });
+			if { candidate:value() == raw } then { return candidate; }
 			i: i + 1;
-		});
+		}
 		return fallback;
 	}
 
@@ -1291,7 +1291,7 @@ Class is Theme{
 				ok: true;
 			}
 		], default: {});
-		if({ !ok }, { return false; });
+		if { !ok } then { return false; }
 
 		background: colorFromMap(j: j, obj: obj, key: 'background', fallback: background);
 		surface: colorFromMap(j: j, obj: obj, key: 'surface', fallback: surface);

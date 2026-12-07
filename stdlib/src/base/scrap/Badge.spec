@@ -42,10 +42,10 @@ Class of Node is Badge{
 
 	## Sets text using [next].
 	Function is setText(String is next){
-		if({ text != next }, {
+		if { text != next } then {
 			text: next;
 			markLayoutDirty();
-		});
+		}
 	}
 
 	local Function of Int is fontPx(){
@@ -54,7 +54,7 @@ Class of Node is Badge{
 	}
 
 	local Function of Int is closeZoneW(){
-		if({ !closable }, { return 0; });
+		if { !closable } then { return 0; }
 		return px(pt: (activeTheme:sizes:baseTextPt + activeTheme:sizes:compactControlPaddingPt) * activeTheme:sizes:uiScaleFactor);
 	}
 
@@ -78,7 +78,7 @@ Class of Node is Badge{
 		local MaterialEdge is btnEd: btn:resolvedEdge();
 		local Float is pillRadPt: if({ sf > 0.0 }, { ((:bounds:height as Float) * 0.5) / sf }, { (:bounds:height as Float) * 0.5 });
 
-		if({ tint != '' }, {
+		if { tint != '' } then {
 			local FillStyle is tf: activeTheme:tints:byName(name: tint);
 			local Material is tintMat: Material(
 				name: 'badgeTint',
@@ -87,7 +87,7 @@ Class of Node is Badge{
 				layer: btn:resolvedLayer()
 			);
 			tintMat:render(ctx: ctx, x: bounds:x, y: bounds:y, w: bounds:width, h: bounds:height, scaleFactor: sf, useCache: false);
-		}, { if({ accentColor:alpha() > 0 }, {
+		} else { if { accentColor:alpha() > 0 } then {
 			local Material is accMat: Material(
 				name: 'badgeAccent',
 				background: MaterialBackground(fill: SolidFill(colorA: accentColor)),
@@ -95,17 +95,17 @@ Class of Node is Badge{
 				layer: btn:resolvedLayer()
 			);
 			accMat:render(ctx: ctx, x: bounds:x, y: bounds:y, w: bounds:width, h: bounds:height, scaleFactor: sf, useCache: false);
-		}, {
+		} else {
 			local Material is pillMat: Material(
 				name: 'badgePill',
 				background: btn:resolvedBackground(),
 				edge: MaterialEdge(style: btnEd:style, thicknessPt: btnEd:thicknessPt, color: btnEd:color, cornerRadiusPt: pillRadPt),
 				layer: btn:resolvedLayer()
 			);
-			if({ btn:hasAnchor() }, { pillMat:setAnchor(anchor: btn:anchorMaterial()); });
+			if { btn:hasAnchor() } then { pillMat:setAnchor(anchor: btn:anchorMaterial()); }
 			local EffectConfig is fx: if({ accent }, { activeTheme:effects:active }, { EffectConfig() });
 			pillMat:render(ctx: ctx, x: bounds:x, y: bounds:y, w: bounds:width, h: bounds:height, scaleFactor: sf, effect: fx, useCache: false);
-		}); });
+		} }
 
 		local Int is ph: fontPx();
 		local Int is th: DrawContext:measureHeight(pixelHeight: ph);
@@ -123,7 +123,7 @@ Class of Node is Badge{
 			pixelHeight: ph,
 			bold: accent || accentColor:alpha() > 0
 		);
-		if({ closable }, {
+		if { closable } then {
 			local Int is cw: closeZoneW();
 			local Int is xW: DrawContext:measureWidth(text: 'x', pixelHeight: ph);
 			local Int is xCol: if({ hoveredClose }, { activeTheme:effects:hover:applyToColor(c: Color:fromArgb(argb: fg)):toArgb() }, { fg });
@@ -134,25 +134,25 @@ Class of Node is Badge{
 				color: xCol,
 				pixelHeight: ph
 			);
-		});
+		}
 	}
 
 	## Handles the handle event callback with [ev].
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
-		if({ !closable }, { return false; });
+		if { !closable } then { return false; }
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 		local Int is cw: closeZoneW() + px(pt: activeTheme:sizes:compactControlPaddingPt * activeTheme:sizes:uiScaleFactor);
-		if({ pe:kind == 1 }, {
+		if { pe:kind == 1 } then {
 			local Boolean is overX: containsPoint(x: pe:x, y: pe:y) && pe:x >= bounds:x + bounds:width - cw;
-			if({ overX != hoveredClose }, { hoveredClose: overX; });
+			if { overX != hoveredClose } then { hoveredClose: overX; }
 			return false;
-		});
-		if({ pe:kind == 2 && pe:isLeftButton() && !pe:pressed && containsPoint(x: pe:x, y: pe:y) }, {
-			if({ pe:x >= bounds:x + bounds:width - cw }, {
+		}
+		if { pe:kind == 2 && pe:isLeftButton() && !pe:pressed && containsPoint(x: pe:x, y: pe:y) } then {
+			if { pe:x >= bounds:x + bounds:width - cw } then {
 				onClose();
 				return true;
-			});
-		});
+			}
+		}
 		return false;
 	}
 }

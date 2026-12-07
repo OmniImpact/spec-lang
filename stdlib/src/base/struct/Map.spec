@@ -27,14 +27,14 @@ Class of Mergeable is Map[K: String, V]{
 	local Boolean is frozen: false;
 
 	local Function is lockSelf(){
-		if({ !Mem:isMultithreaded() }, { return; });
+		if { !Mem:isMultithreaded() } then { return; }
 		local Int is slotAddr: Mem:objToAddr(obj: :) + 16;
-		while({ !Mem:atomicCasI64(addr: slotAddr, expected: 0, desired: 1) }, {
-		});
+		while { !Mem:atomicCasI64(addr: slotAddr, expected: 0, desired: 1) } {
+		}
 	}
 
 	local Function is unlockSelf(){
-		if({ !Mem:isMultithreaded() }, { return; });
+		if { !Mem:isMultithreaded() } then { return; }
 		Mem:atomicStoreI64(addr: Mem:objToAddr(obj: :) + 16, val: 0);
 	}
 
@@ -48,63 +48,63 @@ Class of Mergeable is Map[K: String, V]{
 
 	## Destroys native/backing storage owned by this instance.
 	Function is destroy(){
-		if({ buckets == 0 }, { return; });
+		if { buckets == 0 } then { return; }
 		local Int is i: 0;
-		while({ i < nbuckets }, {
+		while { i < nbuckets } {
 			local Int is curr: Mem:loadI64(ptr: buckets, byteOffset: i * 8);
-			while({ curr != 0 }, {
+			while { curr != 0 } {
 				local Int is next: Mem:loadI64(ptr: curr, byteOffset: 24);
 				local Int is kBits: Mem:loadI64(ptr: curr, byteOffset: 0);
-				if({ keyKind == 0 && kBits != 0 }, {
+				if { keyKind == 0 && kBits != 0 } then {
 					Mem:releaseAddr(objAddr: kBits);
-				});
+				}
 				local Int is vBits: Mem:loadI64(ptr: curr, byteOffset: 8);
 				local Int is isArc: Mem:loadByte(ptr: curr, byteOffset: 16);
-				if({ (isArc != 0 || valKind == 1) && vBits != 0 }, {
+				if { (isArc != 0 || valKind == 1) && vBits != 0 } then {
 					Mem:releaseAddr(objAddr: vBits);
-				});
+				}
 				Mem:free(ptr: curr);
 				curr: next;
-			});
+			}
 			i: i + 1;
-		});
+		}
 		Mem:free(ptr: buckets);
 		buckets: 0;
 	}
 
 	## Executes visit arc with [cb].
 	Function is visitArc(Int is cb){
-		if({ buckets == 0 }, { return; });
+		if { buckets == 0 } then { return; }
 		local Int is i: 0;
-		while({ i < nbuckets }, {
+		while { i < nbuckets } {
 			local Int is curr: Mem:loadI64(ptr: buckets, byteOffset: i * 8);
-			while({ curr != 0 }, {
+			while { curr != 0 } {
 				local Int is next: Mem:loadI64(ptr: curr, byteOffset: 24);
 				local Int is kBits: Mem:loadI64(ptr: curr, byteOffset: 0);
-				if({ keyKind == 0 && kBits != 0 }, {
+				if { keyKind == 0 && kBits != 0 } then {
 					Mem:callVisitCb(cbPtr: cb, childAddr: kBits);
-				});
+				}
 				local Int is vBits: Mem:loadI64(ptr: curr, byteOffset: 8);
 				local Int is isArc: Mem:loadByte(ptr: curr, byteOffset: 16);
-				if({ (isArc != 0 || valKind == 1) && vBits != 0 }, {
+				if { (isArc != 0 || valKind == 1) && vBits != 0 } then {
 					Mem:callVisitCb(cbPtr: cb, childAddr: vBits);
-				});
+				}
 				curr: next;
-			});
+			}
 			i: i + 1;
-		});
+		}
 	}
 
 	local Function of Int is hashString(Int is strAddr, Int is nb){
-		if({ strAddr == 0 }, { return 0; });
+		if { strAddr == 0 } then { return 0; }
 		local Int is data: Mem:loadI64(ptr: strAddr, byteOffset: 0);
 		local Int is slen: Mem:loadI64(ptr: strAddr, byteOffset: 8);
 		local Int is h: 1469598103934665603;
 		local Int is i: 0;
-		while({ i < slen }, {
+		while { i < slen } {
 			h: (h ^ Mem:loadByte(ptr: data, byteOffset: i)) * 1099511628211;
 			i: i + 1;
-		});
+		}
 		return h & (nb - 1);
 	}
 
@@ -119,25 +119,25 @@ Class of Mergeable is Map[K: String, V]{
 	}
 
 	local Function of Boolean is strKeyEquals(Int is aAddr, Int is bAddr){
-		if({ aAddr == bAddr }, { return true; });
-		if({ aAddr == 0 || bAddr == 0 }, { return false; });
+		if { aAddr == bAddr } then { return true; }
+		if { aAddr == 0 || bAddr == 0 } then { return false; }
 		local Int is aLen: Mem:loadI64(ptr: aAddr, byteOffset: 8);
 		local Int is bLen: Mem:loadI64(ptr: bAddr, byteOffset: 8);
-		if({ aLen != bLen }, { return false; });
-		if({ aLen == 0 }, { return true; });
+		if { aLen != bLen } then { return false; }
+		if { aLen == 0 } then { return true; }
 		local Int is aData: Mem:loadI64(ptr: aAddr, byteOffset: 0);
 		local Int is bData: Mem:loadI64(ptr: bAddr, byteOffset: 0);
 		return Mem:cmp(a: aData, b: bData, bytes: aLen) == 0;
 	}
 
 	local Function is growBuckets(){
-		if({ len < nbuckets }, { return; });
+		if { len < nbuckets } then { return; }
 		local Int is newNb: nbuckets * 2;
 		local Int is grown: Mem:alloc(bytes: newNb * 8);
 		local Int is i: 0;
-		while({ i < nbuckets }, {
+		while { i < nbuckets } {
 			local Int is curr: Mem:loadI64(ptr: buckets, byteOffset: i * 8);
-			while({ curr != 0 }, {
+			while { curr != 0 } {
 				local Int is next: Mem:loadI64(ptr: curr, byteOffset: 24);
 				local Int is kBits: Mem:loadI64(ptr: curr, byteOffset: 0);
 				local Int is idx: if({ keyKind == 0 }, {
@@ -148,88 +148,88 @@ Class of Mergeable is Map[K: String, V]{
 				Mem:storeI64(ptr: curr, byteOffset: 24, val: Mem:loadI64(ptr: grown, byteOffset: idx * 8));
 				Mem:storeI64(ptr: grown, byteOffset: idx * 8, val: curr);
 				curr: next;
-			});
+			}
 			i: i + 1;
-		});
+		}
 		Mem:free(ptr: buckets);
 		buckets: grown;
 		nbuckets: newNb;
 	}
 
 	local Function of Int is normKeyBits(Int is keyBits){
-		if({ keyKind == 2 && (keyBits << 1) == 0 }, { return 0; });
+		if { keyKind == 2 && (keyBits << 1) == 0 } then { return 0; }
 		return keyBits;
 	}
 
 	local Function of Any is getRaw(Int is keyBits, Any is def){
 		keyBits: :normKeyBits(keyBits: keyBits);
-		if({ keyKind == 0 && keyBits == 0 }, { return def; });
+		if { keyKind == 0 && keyBits == 0 } then { return def; }
 		local Boolean is isFrozen: frozen;
-		if({ !isFrozen }, { :lockSelf(); });
+		if { !isFrozen } then { :lockSelf(); }
 		local Int is idx: if({ keyKind == 0 }, {
 			:hashString(strAddr: keyBits, nb: nbuckets)
 		}, {
 			:hashBits(k: keyBits, nb: nbuckets)
 		});
 		local Int is curr: Mem:loadI64(ptr: buckets, byteOffset: idx * 8);
-		while({ curr != 0 }, {
+		while { curr != 0 } {
 			local Int is cKey: Mem:loadI64(ptr: curr, byteOffset: 0);
 			local Boolean is matched: if({ keyKind == 0 }, {
 				:strKeyEquals(aAddr: cKey, bAddr: keyBits)
 			}, {
 				cKey == keyBits
 			});
-			if({ matched }, {
+			if { matched } then {
 				local Int is valBits: Mem:loadI64(ptr: curr, byteOffset: 8);
 				local Int is isArc: Mem:loadByte(ptr: curr, byteOffset: 16);
-				if({ (isArc != 0 || valKind == 1) && valBits != 0 }, {
+				if { (isArc != 0 || valKind == 1) && valBits != 0 } then {
 					Mem:retainAddr(objAddr: valBits);
 					Mem:claimPoolAddr(objAddr: valBits);
-				});
-				if({ !isFrozen }, { :unlockSelf(); });
+				}
+				if { !isFrozen } then { :unlockSelf(); }
 				return Mem:scalarToAny(val: valBits);
-			});
+			}
 			curr: Mem:loadI64(ptr: curr, byteOffset: 24);
-		});
-		if({ !isFrozen }, { :unlockSelf(); });
+		}
+		if { !isFrozen } then { :unlockSelf(); }
 		return def;
 	}
 
 	## Looks up the value mapped to [key], panicking if not found.
 	Function of V is getChecked(K is key){
 		local Int is keyBits: :normKeyBits(keyBits: Mem:objToAddr(obj: key));
-		if({ keyKind == 0 && keyBits == 0 }, {
+		if { keyKind == 0 && keyBits == 0 } then {
 			Mem:panic(msg: 'Map key not found');
 			return Mem:scalarToAny(val: 0);
-		});
+		}
 		local Boolean is isFrozen: frozen;
-		if({ !isFrozen }, { :lockSelf(); });
+		if { !isFrozen } then { :lockSelf(); }
 		local Int is idx: if({ keyKind == 0 }, {
 			:hashString(strAddr: keyBits, nb: nbuckets)
 		}, {
 			:hashBits(k: keyBits, nb: nbuckets)
 		});
 		local Int is curr: Mem:loadI64(ptr: buckets, byteOffset: idx * 8);
-		while({ curr != 0 }, {
+		while { curr != 0 } {
 			local Int is cKey: Mem:loadI64(ptr: curr, byteOffset: 0);
 			local Boolean is matched: if({ keyKind == 0 }, {
 				:strKeyEquals(aAddr: cKey, bAddr: keyBits)
 			}, {
 				cKey == keyBits
 			});
-			if({ matched }, {
+			if { matched } then {
 				local Int is valBits: Mem:loadI64(ptr: curr, byteOffset: 8);
 				local Int is isArc: Mem:loadByte(ptr: curr, byteOffset: 16);
-				if({ (isArc != 0 || valKind == 1) && valBits != 0 }, {
+				if { (isArc != 0 || valKind == 1) && valBits != 0 } then {
 					Mem:retainAddr(objAddr: valBits);
 					Mem:claimPoolAddr(objAddr: valBits);
-				});
-				if({ !isFrozen }, { :unlockSelf(); });
+				}
+				if { !isFrozen } then { :unlockSelf(); }
 				return Mem:scalarToAny(val: valBits);
-			});
+			}
 			curr: Mem:loadI64(ptr: curr, byteOffset: 24);
-		});
-		if({ !isFrozen }, { :unlockSelf(); });
+		}
+		if { !isFrozen } then { :unlockSelf(); }
 		Mem:panic(msg: 'Map key not found');
 		return Mem:scalarToAny(val: 0);
 	}
@@ -268,9 +268,9 @@ Class of Mergeable is Map[K: String, V]{
 	## @return: Mapped value, or [default].
 	Function of Int is getInt(K is key, Int is default){
 		local String is s: :getString(key: key);
-		if({ s:length() > 0 }, {
+		if { s:length() > 0 } then {
 			return s:parseInt(base: 10, default: default);
-		});
+		}
 		return default;
 	}
 
@@ -300,12 +300,12 @@ Class of Mergeable is Map[K: String, V]{
 	## Inserts or updates an entry in the map, with an explicit per-entry ARC flag
 	## (used by heterogeneous map literals and index assignment).
 	Function is setEntry(K is key, V is value, Boolean is valIsArc){
-		if({ frozen }, {
+		if { frozen } then {
 			Mem:panic(msg: 'Mutation attempted on frozen Map');
 			return;
-		});
+		}
 		local Int is keyBits: :normKeyBits(keyBits: Mem:objToAddr(obj: key));
-		if({ keyKind == 0 && keyBits == 0 }, { return; });
+		if { keyKind == 0 && keyBits == 0 } then { return; }
 		local Int is valBits: Mem:objToAddr(obj: value);
 		:lockSelf();
 		local Boolean is retainVal: valIsArc || (valKind == 1);
@@ -316,43 +316,43 @@ Class of Mergeable is Map[K: String, V]{
 			:hashBits(k: keyBits, nb: nbuckets)
 		});
 		local Int is curr: Mem:loadI64(ptr: buckets, byteOffset: idx * 8);
-		while({ curr != 0 }, {
+		while { curr != 0 } {
 			local Int is cKey: Mem:loadI64(ptr: curr, byteOffset: 0);
 			local Boolean is matched: if({ keyKind == 0 }, {
 				:strKeyEquals(aAddr: cKey, bAddr: keyBits)
 			}, {
 				cKey == keyBits
 			});
-			if({ matched }, {
-				if({ retainVal && valBits != 0 }, {
+			if { matched } then {
+				if { retainVal && valBits != 0 } then {
 					Mem:retainAddr(objAddr: valBits);
-				});
+				}
 				local Int is oldVal: Mem:loadI64(ptr: curr, byteOffset: 8);
 				local Int is oldIsArc: Mem:loadByte(ptr: curr, byteOffset: 16);
-				if({ (oldIsArc != 0 || valKind == 1) && oldVal != 0 }, {
+				if { (oldIsArc != 0 || valKind == 1) && oldVal != 0 } then {
 					Mem:releaseAddr(objAddr: oldVal);
-				});
+				}
 				Mem:storeI64(ptr: curr, byteOffset: 8, val: valBits);
 				Mem:storeByte(ptr: curr, byteOffset: 16, val: arcByte);
 				:unlockSelf();
 				return;
-			});
+			}
 			curr: Mem:loadI64(ptr: curr, byteOffset: 24);
-		});
-		if({ retainVal && valBits != 0 }, {
+		}
+		if { retainVal && valBits != 0 } then {
 			Mem:retainAddr(objAddr: valBits);
-		});
-		if({ keyKind == 0 && keyBits != 0 }, {
+		}
+		if { keyKind == 0 && keyBits != 0 } then {
 			Mem:retainAddr(objAddr: keyBits);
-		});
-		if({ len >= nbuckets }, {
+		}
+		if { len >= nbuckets } then {
 			:growBuckets();
 			idx: if({ keyKind == 0 }, {
 				:hashString(strAddr: keyBits, nb: nbuckets)
 			}, {
 				:hashBits(k: keyBits, nb: nbuckets)
 			});
-		});
+		}
 		local Int is e: Mem:alloc(bytes: 32);
 		Mem:storeI64(ptr: e, byteOffset: 0, val: keyBits);
 		Mem:storeI64(ptr: e, byteOffset: 8, val: valBits);
@@ -377,29 +377,29 @@ Class of Mergeable is Map[K: String, V]{
 	## @return: `true` if key is present, `false` otherwise.
 	Function of Boolean is has(K is key){
 		local Int is keyBits: :normKeyBits(keyBits: Mem:objToAddr(obj: key));
-		if({ keyKind == 0 && keyBits == 0 }, { return false; });
+		if { keyKind == 0 && keyBits == 0 } then { return false; }
 		local Boolean is isFrozen: frozen;
-		if({ !isFrozen }, { :lockSelf(); });
+		if { !isFrozen } then { :lockSelf(); }
 		local Int is idx: if({ keyKind == 0 }, {
 			:hashString(strAddr: keyBits, nb: nbuckets)
 		}, {
 			:hashBits(k: keyBits, nb: nbuckets)
 		});
 		local Int is curr: Mem:loadI64(ptr: buckets, byteOffset: idx * 8);
-		while({ curr != 0 }, {
+		while { curr != 0 } {
 			local Int is cKey: Mem:loadI64(ptr: curr, byteOffset: 0);
 			local Boolean is matched: if({ keyKind == 0 }, {
 				:strKeyEquals(aAddr: cKey, bAddr: keyBits)
 			}, {
 				cKey == keyBits
 			});
-			if({ matched }, {
-				if({ !isFrozen }, { :unlockSelf(); });
+			if { matched } then {
+				if { !isFrozen } then { :unlockSelf(); }
 				return true;
-			});
+			}
 			curr: Mem:loadI64(ptr: curr, byteOffset: 24);
-		});
-		if({ !isFrozen }, { :unlockSelf(); });
+		}
+		if { !isFrozen } then { :unlockSelf(); }
 		return false;
 	}
 
@@ -408,12 +408,12 @@ Class of Mergeable is Map[K: String, V]{
 	## @param key: Key to remove.
 	## @return: `true` if removed, `false` if key was not present.
 	Function of Boolean is remove(K is key){
-		if({ frozen }, {
+		if { frozen } then {
 			Mem:panic(msg: 'Mutation attempted on frozen Map');
 			return false;
-		});
+		}
 		local Int is keyBits: :normKeyBits(keyBits: Mem:objToAddr(obj: key));
-		if({ keyKind == 0 && keyBits == 0 }, { return false; });
+		if { keyKind == 0 && keyBits == 0 } then { return false; }
 		:lockSelf();
 		local Int is idx: if({ keyKind == 0 }, {
 			:hashString(strAddr: keyBits, nb: nbuckets)
@@ -422,36 +422,36 @@ Class of Mergeable is Map[K: String, V]{
 		});
 		local Int is curr: Mem:loadI64(ptr: buckets, byteOffset: idx * 8);
 		local Int is prev: 0;
-		while({ curr != 0 }, {
+		while { curr != 0 } {
 			local Int is cKey: Mem:loadI64(ptr: curr, byteOffset: 0);
 			local Boolean is matched: if({ keyKind == 0 }, {
 				:strKeyEquals(aAddr: cKey, bAddr: keyBits)
 			}, {
 				cKey == keyBits
 			});
-			if({ matched }, {
+			if { matched } then {
 				local Int is next: Mem:loadI64(ptr: curr, byteOffset: 24);
-				if({ prev != 0 }, {
+				if { prev != 0 } then {
 					Mem:storeI64(ptr: prev, byteOffset: 24, val: next);
-				}, {
+				} else {
 					Mem:storeI64(ptr: buckets, byteOffset: idx * 8, val: next);
-				});
-				if({ keyKind == 0 && cKey != 0 }, {
+				}
+				if { keyKind == 0 && cKey != 0 } then {
 					Mem:releaseAddr(objAddr: cKey);
-				});
+				}
 				local Int is valBits: Mem:loadI64(ptr: curr, byteOffset: 8);
 				local Int is isArc: Mem:loadByte(ptr: curr, byteOffset: 16);
-				if({ (isArc != 0 || valKind == 1) && valBits != 0 }, {
+				if { (isArc != 0 || valKind == 1) && valBits != 0 } then {
 					Mem:releaseAddr(objAddr: valBits);
-				});
+				}
 				Mem:free(ptr: curr);
 				len: len - 1;
 				:unlockSelf();
 				return true;
-			});
+			}
 			prev: curr;
 			curr: Mem:loadI64(ptr: curr, byteOffset: 24);
-		});
+		}
 		:unlockSelf();
 		return false;
 	}
@@ -462,18 +462,18 @@ Class of Mergeable is Map[K: String, V]{
 	Function of Array of K is keys(){
 		local Array of K is a: Array();
 		local Boolean is isFrozen: frozen;
-		if({ !isFrozen }, { :lockSelf(); });
+		if { !isFrozen } then { :lockSelf(); }
 		local Int is i: 0;
-		while({ i < nbuckets }, {
+		while { i < nbuckets } {
 			local Int is curr: Mem:loadI64(ptr: buckets, byteOffset: i * 8);
-			while({ curr != 0 }, {
+			while { curr != 0 } {
 				local Int is kBits: Mem:loadI64(ptr: curr, byteOffset: 0);
 				a:add(item: Mem:scalarToAny(val: kBits));
 				curr: Mem:loadI64(ptr: curr, byteOffset: 24);
-			});
+			}
 			i: i + 1;
-		});
-		if({ !isFrozen }, { :unlockSelf(); });
+		}
+		if { !isFrozen } then { :unlockSelf(); }
 		return a;
 	}
 
@@ -481,7 +481,7 @@ Class of Mergeable is Map[K: String, V]{
 	##
 	## @return: Entry count.
 	Function of Int is length(){
-		if({ frozen }, { return len; });
+		if { frozen } then { return len; }
 		:lockSelf();
 		local Int is n: len;
 		:unlockSelf();
@@ -494,11 +494,11 @@ Class of Mergeable is Map[K: String, V]{
 	Function is each(Function is action){
 		local Array of K is ks: :keys();
 		local Int is i: 0;
-		while({ i < ks:length() }, {
+		while { i < ks:length() } {
 			local K is k: ks:get(index: i);
 			action(k, :getRaw(keyBits: Mem:objToAddr(obj: k), def: 0));
 			i: i + 1;
-		});
+		}
 	}
 
 	## Returns whether the map contains zero entries.
@@ -543,9 +543,9 @@ Class of Mergeable is Map[K: String, V]{
 	Function of Map[K, V] is filter(Function of Boolean is predicate){
 		local Map[K, V] is out: Map:init(keyKind: keyKind, valKind: valKind);
 		:each(action: local Function(K is k, V is v){
-			if({ predicate(k, v) }, {
+			if { predicate(k, v) } then {
 				out:set(key: k, value: v);
-			});
+			}
 		});
 		return out;
 	}
@@ -557,9 +557,9 @@ Class of Mergeable is Map[K: String, V]{
 	Function of Boolean is any(Function of Boolean is predicate){
 		local Boolean is found: false;
 		:each(action: local Function(K is k, Any is v){
-			if({ !found && predicate(k, v) }, {
+			if { !found && predicate(k, v) } then {
 				found: true;
-			});
+			}
 		});
 		return found;
 	}
@@ -571,9 +571,9 @@ Class of Mergeable is Map[K: String, V]{
 	Function of Int is count(Function of Boolean is predicate){
 		local Int is total: 0;
 		:each(action: local Function(K is k, Any is v){
-			if({ predicate(k, v) }, {
+			if { predicate(k, v) } then {
 				total: total + 1;
-			});
+			}
 		});
 		return total;
 	}

@@ -33,18 +33,18 @@ Class is TermSettingsStore{
 
 	local Function of Map of Any is readSettingsMap(){
 		local Map of Any is obj: [:];
-		if({ overridePath != '' }, {
-			if({ fileExists(path: overridePath) }, {
+		if { overridePath != '' } then {
+			if { fileExists(path: overridePath) } then {
 				local String is raw: fileRead(path: overridePath, default: '', onSuccess: {}, onError: {});
-				if({ raw:trim() != '' }, {
+				if { raw:trim() != '' } then {
 					match(on: Json():parseMapResult(text: raw), when: [
 						Result:Ok: local Function(Map of Any is m){ obj: m; }
 					], default: {});
-				});
-			});
-		}, {
+				}
+			}
+		} else {
 			obj: config:loadMap();
-		});
+		}
 		return obj;
 	}
 
@@ -53,11 +53,11 @@ Class is TermSettingsStore{
 		obj:set(key: TermStrings:KEY_THEME, value: themeName);
 		obj:set(key: TermStrings:KEY_SCALE, value: JsonNumber(rawText: uiScale as String, isFloating: true));
 		obj:set(key: TermStrings:KEY_FONT_PT, value: JsonNumber(rawText: fontPt as String, isFloating: true));
-		if({ overridePath != '' }, {
+		if { overridePath != '' } then {
 			fileWrite(path: overridePath, content: Json():stringify(value: obj), onSuccess: {}, onError: {});
-		}, {
+		} else {
 			config:saveMap(obj: obj);
-		});
+		}
 	}
 
 	## Loads all saved preferences from disk.
@@ -74,7 +74,7 @@ Class is TermSettingsStore{
 
 	## Returns the currently loaded [ThemePreset].
 	Function of ThemePreset is currentThemePreset(){
-		if({ themeName == TermStrings:VAL_LIGHT }, { return ThemePreset:LIGHT; });
+		if { themeName == TermStrings:VAL_LIGHT } then { return ThemePreset:LIGHT; }
 		return ThemePreset:DARK;
 	}
 

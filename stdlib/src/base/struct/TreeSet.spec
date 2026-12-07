@@ -29,7 +29,7 @@ Class is TreeSet of T{
 
 	## Adds [item] to the set; returns `true` if newly inserted.
 	Function of Boolean is add(T is item){
-		if({ map:has(key: item) }, { return false; });
+		if { map:has(key: item) } then { return false; }
 		map:set(key: item, value: true);
 		return true;
 	}
@@ -92,9 +92,9 @@ Class is TreeSet of T{
 	Function of TreeSet of T is intersect(TreeSet of T is other){
 		local TreeSet of T is out: TreeSet();
 		:each(action: local Function(T is item){
-			if({ other:has(item: item) }, {
+			if { other:has(item: item) } then {
 				out:add(item: item);
-			});
+			}
 		});
 		return out;
 	}
@@ -103,9 +103,9 @@ Class is TreeSet of T{
 	Function of TreeSet of T is difference(TreeSet of T is other){
 		local TreeSet of T is out: TreeSet();
 		:each(action: local Function(T is item){
-			if({ !other:has(item: item) }, {
+			if { !other:has(item: item) } then {
 				out:add(item: item);
-			});
+			}
 		});
 		return out;
 	}

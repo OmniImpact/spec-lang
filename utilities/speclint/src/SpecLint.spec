@@ -48,54 +48,54 @@ Class is SpecLint{
 		local String is dirsRaw: cli:getString(name: 'tests');
 		local Array of String is pos: cli:positionals();
 		local String is pos0: pos:get(index: 0, default: '');
-		if({ inputPath == '' && dirsRaw == '' && pos0 != '' }, {
-			if({ Dir:dirList(path: pos0):length() > 0 }, {
+		if { inputPath == '' && dirsRaw == '' && pos0 != '' } then {
+			if { Dir:dirList(path: pos0):length() > 0 } then {
 				dirsRaw: pos0;
-			}, {
+			} else {
 				inputPath: pos0;
-			});
-		});
+			}
+		}
 		local Boolean is auditMode: cli:getBool(name: 'audit');
 		local Boolean is fixMode: cli:getBool(name: 'fix');
 		local Boolean is autoYes: cli:getBool(name: 'yes');
 		local String is ruleFilter: cli:getString(name: 'rule');
 		local String is patchOutPath: cli:getString(name: 'patch');
 
-		if({ auditMode }, {
-			if({ inputPath == '' }, {
+		if { auditMode } then {
+			if { inputPath == '' } then {
 				Stderr:line('Usage: speclint -a -i <file.spec>');
 				Process:exit(status: 2);
-			});
-			if({ !fileExists(path: inputPath) }, {
+			}
+			if { !fileExists(path: inputPath) } then {
 				Stderr:line("Error: Source file not found: {{inputPath}}");
 				Process:exit(status: 1);
-			});
+			}
 			auditFile(path: inputPath);
 			Process:exit(status: 0);
-		});
+		}
 
 		local LintRunner is runner: LintRunner();
 
-		if({ fixMode || patchOutPath != '' }, {
+		if { fixMode || patchOutPath != '' } then {
 			local Array of String is targetDirs: Array();
-			if({ inputPath == '' }, {
+			if { inputPath == '' } then {
 				local Array of String is segs: dirsRaw:split(delimiter: "\n");
 				local Int is si: 0;
-				while({ si < segs:length() }, {
+				while { si < segs:length() } {
 					local Array of String is parts: segs:get(index: si):split(delimiter: ',');
 					local Int is pi: 0;
-					while({ pi < parts:length() }, {
+					while { pi < parts:length() } {
 						local String is d: parts:get(index: pi):trim();
-						if({ d != '' }, { targetDirs:add(item: d); });
+						if { d != '' } then { targetDirs:add(item: d); }
 						pi: pi + 1;
-					});
+					}
 					si: si + 1;
-				});
-				if({ targetDirs:length() == 0 }, {
+				}
+				if { targetDirs:length() == 0 } then {
 					Stderr:line('Usage: speclint --fix [-y] [-r <rule-id>] [-p <file.patch>] (-i <file.spec> | -t <dir>)');
 					Process:exit(status: 2);
-				});
-			});
+				}
+			}
 			runFixOrPatch(
 				runner: runner,
 				inputPath: inputPath,
@@ -105,21 +105,21 @@ Class is SpecLint{
 				interactive: !autoYes && patchOutPath == ''
 			);
 			Process:exit(status: 0);
-		});
+		}
 
-		if({ inputPath != '' }, {
-			if({ !fileExists(path: inputPath) }, {
+		if { inputPath != '' } then {
+			if { !fileExists(path: inputPath) } then {
 				Stderr:line("Error: Source file not found: {{inputPath}}");
 				Process:exit(status: 1);
-			});
+			}
 			local LintFileResult is res: runner:lintFile(path: inputPath);
-			if({ res:broken }, {
+			if { res:broken } then {
 				Stderr:line('Errors encountered during linting:');
-				times(count: res:syntaxErrors:length(), worker: local Function(Int is sei){
+				times res:syntaxErrors:length() { (Int is sei)
 					Stderr:line(res:syntaxErrors:get(index: sei));
-				});
+				}
 				Process:exit(status: 1);
-			});
+			}
 			local LintReport is report: LintReport(rootDir: inputPath);
 			report:files: 1;
 			report:warnings: res:warningCount;
@@ -131,40 +131,40 @@ Class is SpecLint{
 			local CleoSection is sumSec: ui:addToolSection(title: ' Lint Summary ');
 			populateSummary(sumSec: sumSec, report: report);
 			ui:render();
-			if({ report:warnings > 0 }, {
+			if { report:warnings > 0 } then {
 				Process:exit(status: 1);
-			});
+			}
 			Process:exit(status: 0);
-		});
+		}
 
 		local Array of String is rootDirs: Array();
 		local Array of String is segs: dirsRaw:split(delimiter: "\n");
 		local Int is si: 0;
-		while({ si < segs:length() }, {
+		while { si < segs:length() } {
 			local Array of String is parts: segs:get(index: si):split(delimiter: ',');
 			local Int is pi: 0;
-			while({ pi < parts:length() }, {
+			while { pi < parts:length() } {
 				local String is d: parts:get(index: pi):trim();
-				if({ d != '' }, { rootDirs:add(item: d); });
+				if { d != '' } then { rootDirs:add(item: d); }
 				pi: pi + 1;
-			});
+			}
 			si: si + 1;
-		});
-		if({ rootDirs:length() == 0 }, {
+		}
+		if { rootDirs:length() == 0 } then {
 			Output:line('SpecLint (Pure Spec)');
 			Stderr:line('Usage: speclint <file_or_dir> | speclint -i <file.spec> | speclint -t <dir> [-t <dir> ...] | speclint -a -i <file.spec>');
 			Process:exit(status: 2);
-		});
+		}
 
 		local LintReport is report: runner:lintDirectories(dirs: rootDirs);
 		local Cleo is ui: Cleo:toolUi(title: ' speclint ');
 		local Int is total: report:fileResults:length();
-		times(count: total, worker: local Function(Int is idx){
+		times total { (Int is idx)
 			renderFileResult(res: report:fileResults:get(index: idx), strict: false, ui: ui);
-		});
+		}
 		local CleoSection is sumSec: ui:addToolSection(title: ' Lint Summary ');
 		populateSummary(sumSec: sumSec, report: report);
-		if({ total > 1 }, {
+		if { total > 1 } then {
 			local CleoSection is pSec: ui:addToolSection(title: ' Progress ');
 			local String is countLabel: "{{total}}/{{total}} files";
 			local Int is pSlot: pSec:addProgressArea(
@@ -180,12 +180,12 @@ Class is SpecLint{
 				stage1: 1.0,
 				stage2: 1.0
 			);
-		});
+		}
 		ui:render();
 		local Boolean is clean: (report:warnings + report:broken) == 0;
-		if({ !clean }, {
+		if { !clean } then {
 			Process:exit(status: 1);
-		});
+		}
 		Process:exit(status: 0);
 	}
 
@@ -201,15 +201,15 @@ Class is SpecLint{
 	}
 
 	Function is renderFileResult(LintFileResult is res, Boolean is strict, Cleo is ui){
-		if({ res:broken }, {
+		if { res:broken } then {
 			Stderr:line('Errors encountered during linting:');
-			times(count: res:syntaxErrors:length(), worker: local Function(Int is sei){
+			times res:syntaxErrors:length() { (Int is sei)
 				Stderr:line(res:syntaxErrors:get(index: sei));
-			});
+			}
 			return;
-		});
+		}
 		local Array of LintIssue is issues: res:issues;
-		if({ strict || issues:length() > 0 }, {
+		if { strict || issues:length() > 0 } then {
 			local CleoSection is fSec: ui:addSection(
 				title: " {{res:path}} ",
 				titleColor: CleoColor:ansi(code: 254),
@@ -217,17 +217,17 @@ Class is SpecLint{
 				titlePlacement: TitlePlacement:HEADER_ROW,
 				fgColor: CleoColor:ansi(code: 250)
 			);
-			if({ issues:length() == 0 }, {
+			if { issues:length() == 0 } then {
 				fSec:addLine(text: "{{Ansi:color256(code: 114, text: '●')}} All standard checks passed.", color: CleoColor:ansi(code: 255), rightText: '✔ CLEAN');
-			}, {
-				times(count: issues:length(), worker: local Function(Int is ii){
+			} else {
+				times issues:length() { (Int is ii)
 					local LintIssue is issue: issues:get(index: ii);
 					local String is dot: if({ issue:isWarning }, { Ansi:color256(code: 203, text: '●') }, { Ansi:color256(code: 220, text: '●') });
 					local String is loc: if({ issue:line > 0 }, { "line {{issue:line}}" }, { '' });
 					fSec:addLine(text: "{{dot}} {{issue:message}}", color: CleoColor:ansi(code: 255), rightText: loc);
-				});
-			});
-		});
+				}
+			}
+		}
 	}
 
 	## The Phase 0.5 instance-model audit over the fully loaded program.
@@ -236,7 +236,7 @@ Class is SpecLint{
 		local ProgramNode is program: loader:loadProgram(rootPath: path);
 		local Int is memMb: Process:peakMemoryKb() / 1024;
 		Output:line("loading packages · {{loader:loadedFileCount()}} files, {{program:classes:length()}} classes · {{memMb}} MB");
-		if({ loader:getParseErrors():length() > 0 }, {
+		if { loader:getParseErrors():length() > 0 } then {
 			Stderr:line('Compilation errors encountered during loading:');
 			local [String] is loadErrors: loader:getParseErrors();
 			each(list: loadErrors, action: local Function(String is err){
@@ -244,7 +244,7 @@ Class is SpecLint{
 			});
 			Stderr:line('Compilation aborted due to syntax or load errors.');
 			Process:exit(status: 1);
-		});
+		}
 		loader:cleanup();
 		local Linter is auditor: Linter();
 		local [LintIssue] is auditIssues: auditor:auditProgram(program: program);
@@ -260,49 +260,49 @@ Class is SpecLint{
 		Boolean is interactive
 	){
 		local [LintFixFileResult] is results: [];
-		if({ inputPath != '' }, {
-			if({ !fileExists(path: inputPath) }, {
+		if { inputPath != '' } then {
+			if { !fileExists(path: inputPath) } then {
 				Stderr:line("Error: Source file not found: {{inputPath}}");
 				Process:exit(status: 1);
-			});
+			}
 			local LintFixFileResult is single: runner:planFixesForFile(path: inputPath, ruleFilter: ruleFilter);
-			if({ single:broken }, {
+			if { single:broken } then {
 				Stderr:line('Errors encountered during linting:');
 				Process:exit(status: 1);
-			});
-			if({ single:hasChanges() }, {
+			}
+			if { single:hasChanges() } then {
 				results:push(item: single);
-			});
-		}, {
+			}
+		} else {
 			results: runner:planFixesForDirectories(dirs: dirs, ruleFilter: ruleFilter);
-		});
+		}
 
-		if({ results:length() == 0 }, {
+		if { results:length() == 0 } then {
 			Output:line('No fixable lint issues found.');
 			return;
-		});
+		}
 
-		if({ patchOutPath != '' }, {
+		if { patchOutPath != '' } then {
 			local String is fullPatch: '';
 			local Int is ri: 0;
-			while({ ri < results:length() }, {
+			while { ri < results:length() } {
 				fullPatch: fullPatch . results:get(index: ri):patch:toUnifiedString();
 				ri++;
-			});
+			}
 			fileWrite(path: patchOutPath, content: fullPatch);
 			Output:line("Wrote unified patch for {{results:length()}} file(s) to {{patchOutPath}}.");
 			return;
-		});
+		}
 
 		local Boolean is applyAll: !interactive;
 		local Boolean is quitRequested: false;
 		local Int is appliedFiles: 0;
 		local Int is appliedFixes: 0;
 		local Int is ri: 0;
-		while({ !quitRequested && ri < results:length() }, {
+		while { !quitRequested && ri < results:length() } {
 			local LintFixFileResult is res: results:get(index: ri);
 			local Boolean is accept: applyAll;
-			if({ !accept }, {
+			if { !accept } then {
 				Output:line('');
 				Output:line(res:patch:toColoredString());
 				Output:line("[{{ri + 1}}/{{results:length()}}] {{res:path}} ({{res:appliedFixes:length()}} fix(es))");
@@ -311,26 +311,26 @@ Class is SpecLint{
 				Input:readLine(onLine: local Function(String is line){
 					answer: line:trim():toLower();
 				});
-				if({ answer == 'q' || answer == 'quit' }, {
+				if { answer == 'q' || answer == 'quit' } then {
 					quitRequested: true;
-				}, {
-					if({ answer == 'a' || answer == 'all' }, {
+				} else {
+					if { answer == 'a' || answer == 'all' } then {
 						applyAll: true;
 						accept: true;
-					}, {
-						if({ answer == 'y' || answer == 'yes' }, {
+					} else {
+						if { answer == 'y' || answer == 'yes' } then {
 							accept: true;
-						});
-					});
-				});
-			});
-			if({ accept }, {
+						}
+					}
+				}
+			}
+			if { accept } then {
 				fileWrite(path: res:path, content: res:updatedSource);
 				appliedFiles++;
 				appliedFixes: appliedFixes + res:appliedFixes:length();
-			});
+			}
 			ri++;
-		});
+		}
 		Output:line("Applied {{appliedFixes}} fix(es) across {{appliedFiles}} file(s).");
 	}
 }

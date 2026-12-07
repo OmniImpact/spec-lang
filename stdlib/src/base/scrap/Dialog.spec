@@ -74,16 +74,16 @@ Class is Dialog{
 	}
 
 	local Function is attachContentInvalidation(){
-		if({ hasContent }, {
+		if { hasContent } then {
 			local ReadOnly of Dialog is roSelf: ReadOnly(value: :);
 			content:setOnInvalidate(fn: { roSelf:get():markLayoutDirty(); });
-		});
+		}
 	}
 
 	## Applies [theme] to the dialog and its content subtree.
 	Function is applyTheme(Theme is theme){
 		:theme: theme;
-		if({ hasContent }, { content:applyTheme(theme: theme); });
+		if { hasContent } then { content:applyTheme(theme: theme); }
 		tipOverlay:applyTheme(theme: theme);
 		layoutDirty: true;
 		isDirty: true;
@@ -92,7 +92,7 @@ Class is Dialog{
 	## Applies [scale] to the dialog and its content subtree.
 	Function is setScale(Scale is scale){
 		:scale: scale;
-		if({ hasContent }, { content:setScale(scale: scale); });
+		if { hasContent } then { content:setScale(scale: scale); }
 		tipOverlay:setScale(scale: scale);
 		layoutDirty: true;
 		isDirty: true;
@@ -112,16 +112,16 @@ Class is Dialog{
 	local Function is paintDialog(){
 		local Int is w: win:width();
 		local Int is h: win:height();
-		if({ w <= 0 || h <= 0 }, { return; });
-		if({ w != lastW || h != lastH }, {
+		if { w <= 0 || h <= 0 } then { return; }
+		if { w != lastW || h != lastH } then {
 			canvas:resize(width: w, height: h);
 			layoutDirty: true;
-		});
+		}
 		paintCtx:rebind(canvas: canvas);
 		local DrawContext is ctx: paintCtx;
 		theme:background:render(ctx: ctx, x: 0, y: 0, w: w, h: h, scaleFactor: scale:factor * theme:sizes:uiScaleFactor);
-		if({ hasContent }, {
-			if({ layoutDirty }, {
+		if { hasContent } then {
+			if { layoutDirty } then {
 				content:applyTheme(theme: theme);
 				content:setScale(scale: scale);
 				content:measure(c: Constraints(minW: w, maxW: w, minH: h, maxH: h));
@@ -130,14 +130,14 @@ Class is Dialog{
 				tipOverlay:setScale(scale: scale);
 				tipOverlay:setTarget(root: content);
 				layoutDirty: false;
-			});
+			}
 			content:paint(ctx: ctx);
 			content:paintOverlay(ctx: ctx);
 			tipOverlay:paintOverlay(ctx: ctx);
-		}, {
+		} else {
 			local Function is cb: onPaint;
 			cb(ctx, w, h, theme, scale);
-		});
+		}
 		win:present(canvas: canvas);
 		lastW: w;
 		lastH: h;
@@ -145,31 +145,31 @@ Class is Dialog{
 	}
 
 	local Function is openWindow(){
-		if({ isShown }, { return; });
+		if { isShown } then { return; }
 		local Float is uiSf: theme:sizes:uiScaleFactor;
 		local Float is preSc: if({ scale:factor > 0.0 }, { scale:factor }, { 1.0 });
 		local Float is preEff: preSc * uiSf;
 		local Int is preW: ((:widthPt * preEff) + 0.5) as Int;
 		local Int is preH: ((:heightPt * preEff) + 0.5) as Int;
-		if({ hasContent && (widthPt <= 0.0 || heightPt <= 0.0) }, {
+		if { hasContent && (widthPt <= 0.0 || heightPt <= 0.0) } then {
 			content:applyTheme(theme: theme);
 			content:setScale(scale: scale);
 			local Int is preCapW: if({ widthPt > 0.0 }, { preW }, { ((900.0 * preEff) + 0.5) as Int });
 			local Int is preCapH: if({ heightPt > 0.0 }, { preH }, { ((700.0 * preEff) + 0.5) as Int });
 			local Size is preSz: content:measure(c: Constraints(minW: 0, maxW: preCapW, minH: 0, maxH: preCapH));
-			if({ widthPt <= 0.0 }, { preW: preSz:width; });
-			if({ heightPt <= 0.0 }, { preH: preSz:height; });
-		});
+			if { widthPt <= 0.0 } then { preW: preSz:width; }
+			if { heightPt <= 0.0 } then { preH: preSz:height; }
+		}
 		local Int is preMinW: ((:minWidthPt * preEff) + 0.5) as Int;
 		local Int is preMinH: ((:minHeightPt * preEff) + 0.5) as Int;
-		if({ preW < preMinW }, { preW: preMinW; });
-		if({ preH < preMinH }, { preH: preMinH; });
+		if { preW < preMinW } then { preW: preMinW; }
+		if { preH < preMinH } then { preH: preMinH; }
 		local Float is bufSc: preSc * 0.75;
-		if({ bufSc <= 0.0 }, { bufSc: 1.0; });
+		if { bufSc <= 0.0 } then { bufSc: 1.0; }
 		local Int is initW: (((preW as Float) / bufSc) + 0.5) as Int;
 		local Int is initH: (((preH as Float) / bufSc) + 0.5) as Int;
-		if({ initW <= 0 }, { initW: 480; });
-		if({ initH <= 0 }, { initH: 180; });
+		if { initW <= 0 } then { initW: 480; }
+		if { initH <= 0 } then { initH: 180; }
 		win: SuitWindow(
 			title: title,
 			width: initW,
@@ -177,46 +177,46 @@ Class is Dialog{
 			decorated: true,
 			useVulkan: false
 		);
-		if({ !win:open() }, {
+		if { !win:open() } then {
 			open:emit(value: false);
 			return;
-		});
+		}
 		local Float is winSc: win:scaleFactor();
-		if({ winSc > 0.0 }, {
+		if { winSc > 0.0 } then {
 			scale: Scale(factor: winSc);
-		});
+		}
 		local Float is effSc: scale:factor * uiSf;
 		local Int is targetW: ((:widthPt * effSc) + 0.5) as Int;
 		local Int is targetH: ((:heightPt * effSc) + 0.5) as Int;
-		if({ hasContent && (widthPt <= 0.0 || heightPt <= 0.0) }, {
+		if { hasContent && (widthPt <= 0.0 || heightPt <= 0.0) } then {
 			content:applyTheme(theme: theme);
 			content:setScale(scale: scale);
 			local Int is capW: if({ widthPt > 0.0 }, { targetW }, { ((900.0 * effSc) + 0.5) as Int });
 			local Int is capH: if({ heightPt > 0.0 }, { targetH }, { ((700.0 * effSc) + 0.5) as Int });
 			local Size is csz: content:measure(c: Constraints(minW: 0, maxW: capW, minH: 0, maxH: capH));
-			if({ widthPt <= 0.0 }, { targetW: csz:width; });
-			if({ heightPt <= 0.0 }, { targetH: csz:height; });
-		});
+			if { widthPt <= 0.0 } then { targetW: csz:width; }
+			if { heightPt <= 0.0 } then { targetH: csz:height; }
+		}
 		local Int is scaledMinW: ((:minWidthPt * effSc) + 0.5) as Int;
 		local Int is scaledMinH: ((:minHeightPt * effSc) + 0.5) as Int;
-		if({ targetW < scaledMinW }, { targetW: scaledMinW; });
-		if({ targetH < scaledMinH }, { targetH: scaledMinH; });
+		if { targetW < scaledMinW } then { targetW: scaledMinW; }
+		if { targetH < scaledMinH } then { targetH: scaledMinH; }
 		local Int is sw: win:screenWidth();
 		local Int is sh: win:screenHeight();
-		if({ sw > 0 && targetW > (sw * 90) / 100 }, { targetW: (sw * 90) / 100; });
-		if({ sh > 0 && targetH > (sh * 90) / 100 }, { targetH: (sh * 90) / 100; });
-		if({ scaledMinW > targetW }, { scaledMinW: targetW; });
-		if({ scaledMinH > targetH }, { scaledMinH: targetH; });
+		if { sw > 0 && targetW > (sw * 90) / 100 } then { targetW: (sw * 90) / 100; }
+		if { sh > 0 && targetH > (sh * 90) / 100 } then { targetH: (sh * 90) / 100; }
+		if { scaledMinW > targetW } then { scaledMinW: targetW; }
+		if { scaledMinH > targetH } then { scaledMinH: targetH; }
 		local Int is dw: targetW - win:width();
 		local Int is dh: targetH - win:height();
-		if({ dw < 0 }, { dw: -dw; });
-		if({ dh < 0 }, { dh: -dh; });
-		if({ targetW > 0 && targetH > 0 && (dw > 8 || dh > 8) }, {
+		if { dw < 0 } then { dw: -dw; }
+		if { dh < 0 } then { dh: -dh; }
+		if { targetW > 0 && targetH > 0 && (dw > 8 || dh > 8) } then {
 			win:setSize(width: targetW, height: targetH);
-		});
-		if({ scaledMinW > 0 || scaledMinH > 0 }, {
+		}
+		if { scaledMinW > 0 || scaledMinH > 0 } then {
 			win:setMinSize(minW: scaledMinW, minH: scaledMinH);
-		});
+		}
 		canvas: SuitCanvas(width: win:width(), height: win:height());
 		attachContentInvalidation();
 		layoutDirty: true;
@@ -226,7 +226,7 @@ Class is Dialog{
 
 	## Closes the native dialog window if open.
 	Function is closeWindow(){
-		if({ !isShown }, { return; });
+		if { !isShown } then { return; }
 		isShown: false;
 		canvas:dispose();
 		win:close();
@@ -234,108 +234,108 @@ Class is Dialog{
 
 	## Advances dialog tick callback and content animations; returns `true` if a repaint is needed.
 	Function of Boolean is tick(Int is nowMs){
-		if({ !isShown }, { return false; });
+		if { !isShown } then { return false; }
 		local Boolean is wasDirty: isDirty;
 		local Function is cb: onTick;
 		cb(nowMs);
-		if({ hasContent && content:stepAnimations(nowMs: nowMs) }, {
+		if { hasContent && content:stepAnimations(nowMs: nowMs) } then {
 			isDirty: true;
 			return true;
-		});
+		}
 		return !wasDirty && isDirty;
 	}
 
 	## Polls window events and repaints when needed; returns `true` when activity occurred.
 	Function of Boolean is poll(){
 		local Boolean is wantOpen: open:current();
-		if({ wantOpen && !isShown }, {
+		if { wantOpen && !isShown } then {
 			openWindow();
 			return true;
-		});
-		if({ !wantOpen && isShown }, {
+		}
+		if { !wantOpen && isShown } then {
 			closeWindow();
 			return true;
-		});
-		if({ !isShown }, { return false; });
+		}
+		if { !isShown } then { return false; }
 
-		if({ !win:pollTimeout(timeoutMs: 0) || win:consumeCloseRequested() }, {
+		if { !win:pollTimeout(timeoutMs: 0) || win:consumeCloseRequested() } then {
 			closeWindow();
 			open:emit(value: false);
 			return true;
-		});
+		}
 
 		local Boolean is active: isDirty;
 		local Float is winSc: win:scaleFactor();
-		if({ winSc > 0.0 && winSc != scale:factor }, {
+		if { winSc > 0.0 && winSc != scale:factor } then {
 			setScale(scale: Scale(factor: winSc));
 			active: true;
-		});
-		if({ win:width() != lastW || win:height() != lastH }, {
+		}
+		if { win:width() != lastW || win:height() != lastH } then {
 			layoutDirty: true;
 			isDirty: true;
 			active: true;
-		});
+		}
 
 		local Boolean is polling: true;
 		local Int is drained: 0;
-		while({ polling && drained < 256 }, {
+		while { polling && drained < 256 } {
 			local InputEvent is ev: win:pollEvent();
-			if({ ev:ordinal() == 0 }, {
+			if { ev:ordinal() == 0 } then {
 				polling: false;
-			}, {
+			} else {
 				drained: drained + 1;
 				active: true;
 				local Boolean is escPressed: false;
 				match(on: ev, when: [
 					InputEvent:Key: local Function(Int is key, Boolean is pressed, Int is mods){
-						if({ pressed && key == KeyCode:ESC }, {
+						if { pressed && key == KeyCode:ESC } then {
 							escPressed: true;
-						});
-						if({ !escPressed && hasContent && pressed && key == KeyCode:TAB }, {
-							if({ FocusNav:shared:stepTab(root: content, reverse: KeyMod:hasShift(mods: mods)) }, {
+						}
+						if { !escPressed && hasContent && pressed && key == KeyCode:TAB } then {
+							if { FocusNav:shared:stepTab(root: content, reverse: KeyMod:hasShift(mods: mods)) } then {
 								isDirty: true;
-							});
-						});
+							}
+						}
 					},
 					InputEvent:PointerButton: local Function(Int is button, Boolean is pressed, Int is x, Int is y){
-						if({ hasContent && pressed && (button == 1 || button == 272) }, {
-							if({ FocusNav:shared:syncClick(root: content, x: x, y: y) }, {
+						if { hasContent && pressed && (button == 1 || button == 272) } then {
+							if { FocusNav:shared:syncClick(root: content, x: x, y: y) } then {
 								isDirty: true;
-							});
-						});
+							}
+						}
 					},
 					else: local Function(){
 						local Int is _noop: 0;
 					}
 				]);
-				if({ escPressed }, {
+				if { escPressed } then {
 					closeWindow();
 					open:emit(value: false);
 					return true;
-				});
-				if({ hasContent }, {
+				}
+				if { hasContent } then {
 					tipOverlay:onOverlayEvent(ev: ev) || content:onOverlayEvent(ev: ev) || content:onEvent(ev: ev);
 					isDirty: true;
-					if({ !open:current() }, {
+					if { !open:current() } then {
 						closeWindow();
 						return true;
-					});
-				});
-			});
-		});
+					}
+				}
+			}
+		}
 
-		if({ drained > 0 && hasContent }, {
+		if { drained > 0 && hasContent } then {
 			local Int is wantCur: content:cursorAt(x: win:pointerX(), y: win:pointerY());
-			if({ wantCur != lastAppliedCursor }, {
+			if { wantCur != lastAppliedCursor } then {
 				lastAppliedCursor: wantCur;
 				win:setCursor(kind: wantCur);
-			});
-		});
+			}
+		}
 
-		if({ isDirty }, {
+		if { isDirty } then {
 			paintDialog();
 			active: true;
-		});
+		}
 		return active;
 	}
 

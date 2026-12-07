@@ -41,9 +41,9 @@ Class is Task of T{
 	Function is start(Function is worker){
 		Thread:mutexLock(handle: mutex);
 		handle: Thread:threadSpawn(task: worker);
-		if({ handle == 0 }, {
+		if { handle == 0 } then {
 			joined: true;
-		});
+		}
 		Thread:mutexUnlock(handle: mutex);
 	}
 
@@ -77,12 +77,12 @@ Class is Task of T{
 	## Marks this task as failed with [errAddr] (retaining it) and wakes all waiting threads.
 	Function is failAddr(Int is errAddr){
 		Thread:mutexLock(handle: mutex);
-		if({ errAddr != 0 }, {
+		if { errAddr != 0 } then {
 			Mem:retainAddr(objAddr: errAddr);
-		});
-		if({ errorAddr != 0 }, {
+		}
+		if { errorAddr != 0 } then {
 			Mem:releaseAddr(objAddr: errorAddr);
-		});
+		}
 		errorAddr: errAddr;
 		hasError: true;
 		Mem:atomicStoreI64(addr: stateAddr, val: 3);
@@ -92,13 +92,13 @@ Class is Task of T{
 
 	## True when the task has completed (either normally or with an error).
 	Function of Boolean is isDone(){
-		if({ stateAddr == 0 }, { return true; });
+		if { stateAddr == 0 } then { return true; }
 		return Mem:atomicLoadI64(addr: stateAddr) >= 2;
 	}
 
 	## True when the task terminated with an unhandled error.
 	Function of Boolean is isFailed(){
-		if({ stateAddr == 0 }, { return false; });
+		if { stateAddr == 0 } then { return false; }
 		return Mem:atomicLoadI64(addr: stateAddr) == 3;
 	}
 
@@ -124,54 +124,54 @@ Class is Task of T{
 
 	## Waits for the task to finish and joins the underlying OS thread once.
 	Function is joinOnly(){
-		if({ stateAddr == 0 }, { return; });
+		if { stateAddr == 0 } then { return; }
 		Thread:mutexLock(handle: mutex);
-		while({ Mem:atomicLoadI64(addr: stateAddr) < 2 }, {
+		while { Mem:atomicLoadI64(addr: stateAddr) < 2 } {
 			Thread:condWait(cond: cond, mutex: mutex);
-		});
-		if({ !joined }, {
+		}
+		if { !joined } then {
 			joined: true;
-			if({ handle != 0 }, {
+			if { handle != 0 } then {
 				Thread:threadJoin(handle: handle);
 				handle: 0;
-			});
-		});
+			}
+		}
 		Thread:mutexUnlock(handle: mutex);
 	}
 
 	## Waits for the task to finish and returns its result [T] (or re-raises its captured error).
 	Function of T is await(){
 		joinOnly();
-		if({ hasError }, {
+		if { hasError } then {
 			errorConsumed: true;
 			Mem:raisePendingErrorAddr(addr: errorAddr);
 			return resultVal;
-		});
+		}
 		return resultVal;
 	}
 
 	## Destroys native/backing storage owned by this instance.
 	Function is destroy(){
-		if({ stateAddr != 0 }, {
-			if({ !joined && handle != 0 }, {
+		if { stateAddr != 0 } then {
+			if { !joined && handle != 0 } then {
 				Thread:threadJoin(handle: handle);
 				handle: 0;
 				joined: true;
-			});
-			if({ hasError && errorAddr != 0 }, {
+			}
+			if { hasError && errorAddr != 0 } then {
 				Mem:releaseAddr(objAddr: errorAddr);
 				errorAddr: 0;
-			});
-			if({ cond != 0 }, {
+			}
+			if { cond != 0 } then {
 				Thread:condDestroy(handle: cond);
 				cond: 0;
-			});
-			if({ mutex != 0 }, {
+			}
+			if { mutex != 0 } then {
 				Thread:mutexDestroy(handle: mutex);
 				mutex: 0;
-			});
+			}
 			Mem:free(ptr: stateAddr);
 			stateAddr: 0;
-		});
+		}
 	}
 }

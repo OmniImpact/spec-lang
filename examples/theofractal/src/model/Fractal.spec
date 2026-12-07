@@ -30,18 +30,18 @@ Class is Fractal{
 		local [Float] is cov: [];
 		local [Float] is glow: [];
 		local Int is n: raw:length();
-		times(count: n, worker: local Function(Int is i){
+		times n { (Int is i)
 			local Float is v: raw:get(index: i);
-			if({ v < 0.0 }, {
+			if { v < 0.0 } then {
 				pal:push(item: -1.0);
 				cov:push(item: 0.0);
 				glow:push(item: 0.0);
-			}, {
+			} else {
 				pal:push(item: v);
 				cov:push(item: 1.0);
 				glow:push(item: v * 0.15);
-			});
-		});
+			}
+		}
 		return SampleGrid(paletteT: pal, coverage: cov, edgeGlow: glow);
 	}
 }

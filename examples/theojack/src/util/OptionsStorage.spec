@@ -17,29 +17,29 @@ Class is OptionsStorage{
 	Int is numRounds: 10;
 
 	replace Function is init(String is filePath: ''){
-		if({ filePath != '' }, {
+		if { filePath != '' } then {
 			:filePath: filePath;
-		}, {
+		} else {
 			:filePath: "{{appConfigDir(appName: 'theojack')}}/options.json";
-		});
+		}
 		load();
 	}
 
 	local Function is ensureParentDir(){
 		local String is rawDir: fromFilePath(filePath: filePath):dirPath();
-		if({ rawDir == '' || rawDir == '.' || rawDir == '/' }, { return; });
+		if { rawDir == '' || rawDir == '.' || rawDir == '/' } then { return; }
 		local String is dir: Uri(scheme: 'file', path: rawDir):toNativeFilePath();
-		if({ osName() == 'windows' }, {
+		if { osName() == 'windows' } then {
 			execute(command: 'cmd', args: Array(['/c', "if not exist \"{{dir}}\" mkdir \"{{dir}}\""]));
-		}, {
+		} else {
 			execute(command: 'mkdir', args: Array(['-p', dir]));
-		});
+		}
 	}
 
 	Function of CardStyle is styleFromName(String is name){
-		if({ name == CardStyle:BLACK:value() }, { return CardStyle:BLACK; });
-		if({ name == CardStyle:WHITE:value() }, { return CardStyle:WHITE; });
-		if({ name == CardStyle:METALLIC:value() }, { return CardStyle:METALLIC; });
+		if { name == CardStyle:BLACK:value() } then { return CardStyle:BLACK; }
+		if { name == CardStyle:WHITE:value() } then { return CardStyle:WHITE; }
+		if { name == CardStyle:METALLIC:value() } then { return CardStyle:METALLIC; }
 		return CardStyle:WIREFRAME;
 	}
 
@@ -48,19 +48,19 @@ Class is OptionsStorage{
 		startingAmount: 500;
 		numRounds: 10;
 		local String is raw: fileRead(path: filePath, default: '');
-		if({ raw == '' }, { return; });
+		if { raw == '' } then { return; }
 		local Map of Any is obj: parseObjectText(text: raw);
-		if({ obj:has(key: 'cardStyle') }, {
+		if { obj:has(key: 'cardStyle') } then {
 			cardStyle: styleFromName(name: asString(val: obj:getChecked(key: 'cardStyle')));
-		});
-		if({ obj:has(key: 'startingAmount') }, {
+		}
+		if { obj:has(key: 'startingAmount') } then {
 			local Int is amt: (asString(val: obj:getChecked(key: 'startingAmount'))) as Int;
-			if({ amt > 0 }, { startingAmount: amt; });
-		});
-		if({ obj:has(key: 'numRounds') }, {
+			if { amt > 0 } then { startingAmount: amt; }
+		}
+		if { obj:has(key: 'numRounds') } then {
 			local Int is rds: (asString(val: obj:getChecked(key: 'numRounds'))) as Int;
-			if({ rds > 0 }, { numRounds: rds; });
-		});
+			if { rds > 0 } then { numRounds: rds; }
+		}
 	}
 
 	Function of CardStyle is loadCardStyle(){

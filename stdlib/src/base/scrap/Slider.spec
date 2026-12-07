@@ -46,22 +46,22 @@ Class of Node is Slider{
 	## Sets value using [next].
 	Function is setValue(Float is next){
 		local Float is v: next;
-		if({ v < minVal }, { v: minVal; });
-		if({ v > maxVal }, { v: maxVal; });
-		if({ step > 0.0 }, {
+		if { v < minVal } then { v: minVal; }
+		if { v > maxVal } then { v: maxVal; }
+		if { step > 0.0 } then {
 			local Int is steps: (((v - :minVal) / :step) + 0.5) as Int;
 			v: minVal + ((steps as Float) * step);
-			if({ v > maxVal }, { v: maxVal; });
-		});
+			if { v > maxVal } then { v: maxVal; }
+		}
 		value: v;
 	}
 
 	local Function of Float is norm(){
 		local Float is span: maxVal - minVal;
-		if({ span <= 0.000001 }, { return 0.0; });
+		if { span <= 0.000001 } then { return 0.0; }
 		local Float is t: (value - minVal) / span;
-		if({ t < 0.0 }, { return 0.0; });
-		if({ t > 1.0 }, { return 1.0; });
+		if { t < 0.0 } then { return 0.0; }
+		if { t > 1.0 } then { return 1.0; }
 		return t;
 	}
 
@@ -70,7 +70,7 @@ Class of Node is Slider{
 		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
 		local Int is w: if({ c:isBoundedW() }, { c:maxW }, { px(pt: (activeTheme:sizes:baseTextPt * 14.0) * uiSf) });
 		local Int is h: px(pt: (activeTheme:sizes:baseTextPt + activeTheme:sizes:compactControlPaddingPt * 2.0) * uiSf);
-		if({ h < 12 }, { h: 12; });
+		if { h < 12 } then { h: 12; }
 		return Size(width: c:clampW(w: w), height: c:clampH(h: h));
 	}
 
@@ -79,18 +79,18 @@ Class of Node is Slider{
 		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
 		local Float is sf: activeScale:factor * uiSf;
 		local Int is th: px(pt: (activeTheme:sizes:baseTextPt * 0.4) * uiSf);
-		if({ th < 3 }, { th: 3; });
+		if { th < 3 } then { th: 3; }
 		local Int is thumbW: px(pt: activeTheme:sizes:baseTextPt * uiSf);
-		if({ thumbW < 6 }, { thumbW: 6; });
+		if { thumbW < 6 } then { thumbW: 6; }
 		local Int is trackX: bounds:x + (thumbW / 2);
 		local Int is trackW: bounds:width - thumbW;
-		if({ trackW < 4 }, { trackW: 4; });
+		if { trackW < 4 } then { trackW: 4; }
 		local Int is trackY: bounds:y + ((bounds:height - th) / 2);
 
 		activeTheme:groove:render(ctx: ctx, x: trackX, y: trackY, w: trackW, h: th, scaleFactor: sf);
 
 		local Int is fillW: ((trackW as Float) * :norm() + 0.5) as Int;
-		if({ fillW > 0 }, {
+		if { fillW > 0 } then {
 			local MaterialEdge is grEd: activeTheme:groove:resolvedEdge();
 			local Material is acc: activeTheme:accent;
 			local Material is fillMat: Material(
@@ -99,12 +99,12 @@ Class of Node is Slider{
 				edge: MaterialEdge(style: StrokeStyle:NONE, thicknessPt: 0.0, cornerRadiusPt: grEd:cornerRadiusPt),
 				layer: MaterialLayer()
 			);
-			if({ acc:hasAnchor() }, { fillMat:setAnchor(anchor: acc:anchorMaterial()); });
+			if { acc:hasAnchor() } then { fillMat:setAnchor(anchor: acc:anchorMaterial()); }
 			fillMat:render(ctx: ctx, x: trackX, y: trackY, w: fillW, h: th, scaleFactor: sf, useCache: false);
-		});
+		}
 
 		local Int is thumbH: bounds:height - 2;
-		if({ thumbH < 8 }, { thumbH: 8; });
+		if { thumbH < 8 } then { thumbH: 8; }
 		local Int is thumbX: trackX + fillW - (thumbW / 2);
 		local EffectConfig is fx: if({ dragging }, { activeTheme:effects:press }, {
 			if({ hovered }, { activeTheme:effects:hover }, {
@@ -116,66 +116,66 @@ Class of Node is Slider{
 
 	local Function is updateFromX(Int is mx){
 		local Int is thumbW: px(pt: activeTheme:sizes:baseTextPt * activeTheme:sizes:uiScaleFactor);
-		if({ thumbW < 6 }, { thumbW: 6; });
+		if { thumbW < 6 } then { thumbW: 6; }
 		local Int is trackX: bounds:x + (thumbW / 2);
 		local Int is trackW: bounds:width - thumbW;
-		if({ trackW <= 0 }, { return; });
+		if { trackW <= 0 } then { return; }
 		local Float is t: ((mx - trackX) as Float) / (trackW as Float);
-		if({ t < 0.0 }, { t: 0.0; });
-		if({ t > 1.0 }, { t: 1.0; });
+		if { t < 0.0 } then { t: 0.0; }
+		if { t > 1.0 } then { t: 1.0; }
 		local Float is prev: value;
 		setValue(next: minVal + (maxVal - minVal) * t);
-		if({ value != prev }, { onChange(value); });
+		if { value != prev } then { onChange(value); }
 	}
 
 	## Handles the handle event callback with [ev].
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
-		if({ pe:kind == 1 }, {
+		if { pe:kind == 1 } then {
 			hovered: containsPoint(x: pe:x, y: pe:y);
-			if({ dragging }, {
+			if { dragging } then {
 				updateFromX(mx: pe:x);
 				return true;
-			});
+			}
 			return false;
-		});
-		if({ pe:kind == 2 && pe:isLeftButton() }, {
-			if({ pe:pressed && containsPoint(x: pe:x, y: pe:y) }, {
+		}
+		if { pe:kind == 2 && pe:isLeftButton() } then {
+			if { pe:pressed && containsPoint(x: pe:x, y: pe:y) } then {
 				dragging: true;
 				updateFromX(mx: pe:x);
 				return true;
-			});
-			if({ !pe:pressed && dragging }, {
+			}
+			if { !pe:pressed && dragging } then {
 				dragging: false;
 				return true;
-			});
-		});
-		if({ pe:kind == 4 && pe:pressed && focused }, {
+			}
+		}
+		if { pe:kind == 4 && pe:pressed && focused } then {
 			local Float is span: maxVal - minVal;
 			local Float is inc: if({ step > 0.0 }, { step }, { span / 20.0 });
-			if({ inc <= 0.0 }, { inc: 1.0; });
+			if { inc <= 0.0 } then { inc: 1.0; }
 			local Float is prev: value;
-			if({ pe:key == KeyCode:LEFT || pe:key == KeyCode:DOWN }, {
+			if { pe:key == KeyCode:LEFT || pe:key == KeyCode:DOWN } then {
 				setValue(next: value - inc);
-				if({ value != prev }, { onChange(value); });
+				if { value != prev } then { onChange(value); }
 				return true;
-			});
-			if({ pe:key == KeyCode:RIGHT || pe:key == KeyCode:UP }, {
+			}
+			if { pe:key == KeyCode:RIGHT || pe:key == KeyCode:UP } then {
 				setValue(next: value + inc);
-				if({ value != prev }, { onChange(value); });
+				if { value != prev } then { onChange(value); }
 				return true;
-			});
-			if({ pe:key == KeyCode:HOME }, {
+			}
+			if { pe:key == KeyCode:HOME } then {
 				setValue(next: minVal);
-				if({ value != prev }, { onChange(value); });
+				if { value != prev } then { onChange(value); }
 				return true;
-			});
-			if({ pe:key == KeyCode:END }, {
+			}
+			if { pe:key == KeyCode:END } then {
 				setValue(next: maxVal);
-				if({ value != prev }, { onChange(value); });
+				if { value != prev } then { onChange(value); }
 				return true;
-			});
-		});
+			}
+		}
 		return false;
 	}
 }

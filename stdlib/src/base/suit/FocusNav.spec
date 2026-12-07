@@ -18,22 +18,22 @@ Class is FocusNav{
 		root:collectFocusables(out: list);
 		local Int is n: list:length();
 		local Int is i: 1;
-		while({ i < n }, {
+		while { i < n } {
 			local Node is keyNode: list:get(index: i);
 			local Int is keyPrio: keyNode:focusPriority;
 			local Int is j: i - 1;
 			local Boolean is shifting: true;
-			while({ shifting && j >= 0 }, {
-				if({ list:get(index: j):focusPriority < keyPrio }, {
+			while { shifting && j >= 0 } {
+				if { list:get(index: j):focusPriority < keyPrio } then {
 					list:set(index: j + 1, item: list:get(index: j));
 					j: j - 1;
-				}, {
+				} else {
 					shifting: false;
-				});
-			});
+				}
+			}
 			list:set(index: j + 1, item: keyNode);
 			i: i + 1;
-		});
+		}
 		return list;
 	}
 
@@ -41,23 +41,23 @@ Class is FocusNav{
 	Function of Boolean is stepTab(Node is root, Boolean is reverse){
 		local Array of Node is focusables: collectSorted(root: root);
 		local Int is n: focusables:length();
-		if({ n == 0 }, { return false; });
+		if { n == 0 } then { return false; }
 		local Int is curIdx: -1;
 		local Int is i: 0;
-		while({ i < n }, {
+		while { i < n } {
 			local Node is cur: focusables:get(index: i);
-			if({ cur:isFocused() }, {
-				if({ curIdx < 0 }, { curIdx: i; });
+			if { cur:isFocused() } then {
+				if { curIdx < 0 } then { curIdx: i; }
 				cur:setFocused(next: false);
-			});
+			}
 			i: i + 1;
-		});
+		}
 		local Int is nextIdx: 0;
-		if({ reverse }, {
+		if { reverse } then {
 			nextIdx: if({ curIdx <= 0 }, { n - 1 }, { curIdx - 1 });
-		}, {
+		} else {
 			nextIdx: if({ curIdx < 0 || curIdx + 1 >= n }, { 0 }, { curIdx + 1 });
-		});
+		}
 		local Node is target: focusables:get(index: nextIdx);
 		target:setFocused(next: true);
 		target:notifyParentEnsureVisible(targetBounds: target:bounds);
@@ -70,15 +70,15 @@ Class is FocusNav{
 		local Boolean is changed: false;
 		local Int is n: focusables:length();
 		local Int is i: 0;
-		while({ i < n }, {
+		while { i < n } {
 			local Node is node: focusables:get(index: i);
 			local Boolean is hit: node:isPointClippedVisible(x: x, y: y);
-			if({ node:isFocused() != hit }, {
+			if { node:isFocused() != hit } then {
 				node:setFocused(next: hit);
 				changed: true;
-			});
+			}
 			i: i + 1;
-		});
+		}
 		return changed;
 	}
 }

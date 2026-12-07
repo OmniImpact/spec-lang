@@ -87,30 +87,30 @@ Class of Node is TreeView{
 	replace Function is setFocused(Boolean is next){ focused: next; }
 
 	local Function of Int is subtreeEndIndex(Int is parentIdx){
-		if({ parentIdx < 0 || parentIdx >= bodyNode:flatDepths:length() }, { return parentIdx + 1; });
+		if { parentIdx < 0 || parentIdx >= bodyNode:flatDepths:length() } then { return parentIdx + 1; }
 		local Int is pDepth: bodyNode:flatDepths:get(index: parentIdx);
 		local Int is j: parentIdx + 1;
-		while({ j < bodyNode:flatDepths:length() && bodyNode:flatDepths:get(index: j) > pDepth }, {
+		while { j < bodyNode:flatDepths:length() && bodyNode:flatDepths:get(index: j) > pDepth } {
 			j: j + 1;
-		});
+		}
 		return j;
 	}
 
 	local Function is handleToggleNode(TreeNode is node, Int is idx){
-		if({ bodyNode:animCollapsing }, {
+		if { bodyNode:animCollapsing } then {
 			bodyNode:animStartIdx: -1;
 			bodyNode:animEndIdx: -1;
 			bodyNode:animCollapsing: false;
 			bodyNode:revealT:stop(snapVal: 1.0);
 			rebuildFlat();
-		});
-		if({ !node:expanded }, {
+		}
+		if { !node:expanded } then {
 			node:expanded: true;
 			local Function is togCb: onToggle;
 			togCb(node);
 			rebuildFlat();
 			local Int is endIdx: subtreeEndIndex(parentIdx: idx);
-			if({ endIdx > idx + 1 }, {
+			if { endIdx > idx + 1 } then {
 				bodyNode:animStartIdx: idx + 1;
 				bodyNode:animEndIdx: endIdx;
 				bodyNode:animCollapsing: false;
@@ -119,16 +119,16 @@ Class of Node is TreeView{
 					bodyNode:animEndIdx: -1;
 					bodyNode:animCollapsing: false;
 				});
-			}, {
+			} else {
 				bodyNode:animStartIdx: -1;
 				bodyNode:animEndIdx: -1;
-			});
-		}, {
+			}
+		} else {
 			local Int is endIdx: subtreeEndIndex(parentIdx: idx);
 			node:expanded: false;
 			local Function is togCb: onToggle;
 			togCb(node);
-			if({ endIdx > idx + 1 }, {
+			if { endIdx > idx + 1 } then {
 				bodyNode:animStartIdx: idx + 1;
 				bodyNode:animEndIdx: endIdx;
 				bodyNode:animCollapsing: true;
@@ -138,10 +138,10 @@ Class of Node is TreeView{
 					bodyNode:animCollapsing: false;
 					rebuildFlat();
 				});
-			}, {
+			} else {
 				rebuildFlat();
-			});
-		});
+			}
+		}
 	}
 
 	## Replaces the root nodes and rebuilds the flattened visible list.
@@ -173,28 +173,28 @@ Class of Node is TreeView{
 		Array of Array of Boolean is outAncs
 	){
 		local Int is nodeAddr: Mem:objToAddr(obj: node);
-		if({ !visited:add(item: nodeAddr) }, { return; });
+		if { !visited:add(item: nodeAddr) } then { return; }
 		outNodes:add(item: node);
 		outDepths:add(item: depth);
 		outIsLast:add(item: isLast);
 		local Array of Boolean is ancCopy: Array();
 		local Int is ai: 0;
-		while({ ai < ancestors:length() }, {
+		while { ai < ancestors:length() } {
 			ancCopy:add(item: ancestors:get(index: ai));
 			ai: ai + 1;
-		});
+		}
 		outAncs:add(item: ancCopy);
-		if({ node:expandable && node:expanded }, {
+		if { node:expandable && node:expanded } then {
 			local Array of Boolean is nextAnc: Array();
 			ai: 0;
-			while({ ai < ancCopy:length() }, {
+			while { ai < ancCopy:length() } {
 				nextAnc:add(item: ancCopy:get(index: ai));
 				ai: ai + 1;
-			});
+			}
 			nextAnc:add(item: !isLast);
 			local Int is chLen: node:children:length();
 			local Int is i: 0;
-			while({ i < chLen }, {
+			while { i < chLen } {
 				appendFlat(
 					node: node:children:get(index: i),
 					depth: depth + 1,
@@ -207,8 +207,8 @@ Class of Node is TreeView{
 					outAncs: outAncs
 				);
 				i: i + 1;
-			});
-		});
+			}
+		}
 	}
 
 	## Rebuilds the flattened visible node list from [roots].
@@ -220,7 +220,7 @@ Class of Node is TreeView{
 		local TreeSet of Int is visited: TreeSet();
 		local Int is rLen: roots:length();
 		local Int is i: 0;
-		while({ i < rLen }, {
+		while { i < rLen } {
 			appendFlat(
 				node: roots:get(index: i),
 				depth: 0,
@@ -233,7 +233,7 @@ Class of Node is TreeView{
 				outAncs: outAncs
 			);
 			i: i + 1;
-		});
+		}
 		bodyNode:flatNodes: outNodes;
 		bodyNode:flatDepths: outDepths;
 		bodyNode:flatIsLast: outIsLast;
@@ -263,74 +263,74 @@ Class of Node is TreeView{
 		local Int is ins: insetPx();
 		local Int is innerW: bounds:width - ins * 2;
 		local Int is innerH: bounds:height - ins * 2;
-		if({ innerW < 0 }, { innerW: 0; });
-		if({ innerH < 0 }, { innerH: 0; });
+		if { innerW < 0 } then { innerW: 0; }
+		if { innerH < 0 } then { innerH: 0; }
 		bodyScroll:measure(c: Constraints(minW: innerW, maxW: innerW, minH: innerH, maxH: innerH));
 		bodyScroll:arrange(bounds: Rect(x: bounds:x + ins, y: bounds:y + ins, width: innerW, height: innerH));
 	}
 
 	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
-		if({ bounds:width <= 0 || bounds:height <= 0 }, { return; });
-		if({ showBackground && showBorder }, {
+		if { bounds:width <= 0 || bounds:height <= 0 } then { return; }
+		if { showBackground && showBorder } then {
 			local Float is sf: activeScale:factor * activeTheme:sizes:uiScaleFactor;
 			local EffectConfig is fx: if({ focused }, { activeTheme:effects:focus }, { EffectConfig() });
 			activeTheme:surface:render(ctx: ctx, x: bounds:x, y: bounds:y, w: bounds:width, h: bounds:height, scaleFactor: sf, effect: fx);
-		});
+		}
 	}
 
 	local Function of Int is selectedFlatIndex(){
 		local Int is i: 0;
-		while({ i < bodyNode:flatNodes:length() }, {
-			if({ bodyNode:flatNodes:get(index: i):id == selectedId }, { return i; });
+		while { i < bodyNode:flatNodes:length() } {
+			if { bodyNode:flatNodes:get(index: i):id == selectedId } then { return i; }
 			i: i + 1;
-		});
+		}
 		return -1;
 	}
 
 	## Handles the handle event callback with [ev].
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
-		if({ pe:kind == 4 && pe:pressed && focused && bodyNode:flatNodes:length() > 0 }, {
+		if { pe:kind == 4 && pe:pressed && focused && bodyNode:flatNodes:length() > 0 } then {
 			local Int is nLen: bodyNode:flatNodes:length();
 			local Int is cur: selectedFlatIndex();
-			if({ pe:key == KeyCode:UP }, {
+			if { pe:key == KeyCode:UP } then {
 				local Int is next: if({ cur <= 0 }, { 0 }, { cur - 1 });
 				local TreeNode is node: bodyNode:flatNodes:get(index: next);
 				selectById(id: node:id);
 				local Function is cb: onSelect;
 				cb(node);
 				return true;
-			});
-			if({ pe:key == KeyCode:DOWN }, {
+			}
+			if { pe:key == KeyCode:DOWN } then {
 				local Int is next: if({ cur < 0 }, { 0 }, { if({ cur >= nLen - 1 }, { nLen - 1 }, { cur + 1 }) });
 				local TreeNode is node: bodyNode:flatNodes:get(index: next);
 				selectById(id: node:id);
 				local Function is cb: onSelect;
 				cb(node);
 				return true;
-			});
-			if({ pe:key == KeyCode:RIGHT && cur >= 0 }, {
+			}
+			if { pe:key == KeyCode:RIGHT && cur >= 0 } then {
 				local TreeNode is node: bodyNode:flatNodes:get(index: cur);
-				if({ node:expandable && !node:expanded }, {
+				if { node:expandable && !node:expanded } then {
 					handleToggleNode(node: node, idx: cur);
 					return true;
-				});
-			});
-			if({ pe:key == KeyCode:LEFT && cur >= 0 }, {
+				}
+			}
+			if { pe:key == KeyCode:LEFT && cur >= 0 } then {
 				local TreeNode is node: bodyNode:flatNodes:get(index: cur);
-				if({ node:expandable && node:expanded }, {
+				if { node:expandable && node:expanded } then {
 					handleToggleNode(node: node, idx: cur);
 					return true;
-				});
-			});
-			if({ KeyCode:isEnter(key: pe:key) && cur >= 0 }, {
+				}
+			}
+			if { KeyCode:isEnter(key: pe:key) && cur >= 0 } then {
 				local TreeNode is node: bodyNode:flatNodes:get(index: cur);
 				local Function is acb: onActivate;
 				acb(node);
 				return true;
-			});
-		});
+			}
+		}
 		return false;
 	}
 }

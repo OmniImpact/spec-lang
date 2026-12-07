@@ -32,24 +32,24 @@ Class is LintRunner{
 	Function is collectTreeFiles(String is absDir, Array of String is files){
 		local Array of String is entries: Dir:dirList(path: absDir);
 		local Int is i: 0;
-		while({ i < entries:length() }, {
+		while { i < entries:length() } {
 			local String is name: entries:get(index: i);
-			if({ !name:startsWith(prefix: LintRunner:DOT_PREFIX) }, {
+			if { !name:startsWith(prefix: LintRunner:DOT_PREFIX) } then {
 				local String is childAbs: "{{absDir}}/{{name}}";
 				local Array of String is children: Dir:dirList(path: childAbs);
-				if({ children:length() > 0 }, {
+				if { children:length() > 0 } then {
 					collectTreeFiles(absDir: childAbs, files: files);
-				}, {
-					if({ name:endsWith(suffix: LintRunner:SPEC_EXT) }, {
+				} else {
+					if { name:endsWith(suffix: LintRunner:SPEC_EXT) } then {
 						local String is content: fileRead(path: childAbs, default: '');
-						if({ content != '' }, {
+						if { content != '' } then {
 							files:add(item: childAbs);
-						});
-					});
-				});
-			});
+						}
+					}
+				}
+			}
 			i: i + 1;
-		});
+		}
 	}
 
 	## Lints a single `.spec` file at [path] using [activeLinter].
@@ -61,38 +61,38 @@ Class is LintRunner{
 		parser:setLexer(lexer: lexer);
 		parser:setSourceFile(file: path);
 		local ProgramNode is program: parser:parseProgram();
-		if({ lexer:hasErrors() }, {
+		if { lexer:hasErrors() } then {
 			res:broken: true;
 			local [Error] is lexErrors: lexer:getErrors();
 			local Int is li: 0;
-			while({ li < lexErrors:length() }, {
+			while { li < lexErrors:length() } {
 				res:syntaxErrors:add(item: lexErrors:get(index: li):toString());
 				li: li + 1;
-			});
+			}
 			return res;
-		});
-		if({ parser:hasErrors() }, {
+		}
+		if { parser:hasErrors() } then {
 			res:broken: true;
 			local [Error] is parseErrs: parser:getErrors();
 			local Int is pi: 0;
-			while({ pi < parseErrs:length() }, {
+			while { pi < parseErrs:length() } {
 				res:syntaxErrors:add(item: parseErrs:get(index: pi):toString());
 				pi: pi + 1;
-			});
+			}
 			return res;
-		});
+		}
 		local [LintIssue] is issues: activeLinter:lint(source: source, program: program);
 		local Int is ii: 0;
-		while({ ii < issues:length() }, {
+		while { ii < issues:length() } {
 			local LintIssue is issue: issues:get(index: ii);
 			res:issues:add(item: issue);
-			if({ issue:isWarning }, {
+			if { issue:isWarning } then {
 				res:warningCount: res:warningCount + 1;
-			}, {
+			} else {
 				res:noticeCount: res:noticeCount + 1;
-			});
+			}
 			ii: ii + 1;
-		});
+		}
 		return res;
 	}
 
@@ -114,26 +114,26 @@ Class is LintRunner{
 		parser:setLexer(lexer: lexer);
 		parser:setSourceFile(file: path);
 		local ProgramNode is program: parser:parseProgram();
-		if({ lexer:hasErrors() || parser:hasErrors() }, {
+		if { lexer:hasErrors() || parser:hasErrors() } then {
 			res:broken: true;
-			if({ lexer:hasErrors() }, {
+			if { lexer:hasErrors() } then {
 				local [Error] is lexErrors: lexer:getErrors();
 				local Int is li: 0;
-				while({ li < lexErrors:length() }, {
+				while { li < lexErrors:length() } {
 					res:syntaxErrors:push(item: lexErrors:get(index: li):toString());
 					li++;
-				});
-			});
-			if({ parser:hasErrors() }, {
+				}
+			}
+			if { parser:hasErrors() } then {
 				local [Error] is parseErrs: parser:getErrors();
 				local Int is pi: 0;
-				while({ pi < parseErrs:length() }, {
+				while { pi < parseErrs:length() } {
 					res:syntaxErrors:push(item: parseErrs:get(index: pi):toString());
 					pi++;
-				});
-			});
+				}
+			}
 			return res;
-		});
+		}
 		return linter:fixSource(path: path, source: source, program: program, ruleFilter: ruleFilter);
 	}
 
@@ -141,28 +141,28 @@ Class is LintRunner{
 	Function of [LintFixFileResult] is planFixesForDirectories(Array of String is dirs, String is ruleFilter: ''){
 		local Array of String is files: Array();
 		local Int is di: 0;
-		while({ di < dirs:length() }, {
+		while { di < dirs:length() } {
 			local String is dir: dirs:get(index: di);
-			if({ dir != '' }, {
-				if({ Dir:dirList(path: dir):length() > 0 }, {
+			if { dir != '' } then {
+				if { Dir:dirList(path: dir):length() > 0 } then {
 					collectTreeFiles(absDir: dir, files: files);
-				}, {
-					if({ fileExists(path: dir) }, {
+				} else {
+					if { fileExists(path: dir) } then {
 						files:add(item: dir);
-					});
-				});
-			});
+					}
+				}
+			}
 			di++;
-		});
+		}
 		local [LintFixFileResult] is out: [];
 		local Int is fi: 0;
-		while({ fi < files:length() }, {
+		while { fi < files:length() } {
 			local LintFixFileResult is res: planFixesForFile(path: files:get(index: fi), ruleFilter: ruleFilter);
-			if({ !res:broken && res:hasChanges() }, {
+			if { !res:broken && res:hasChanges() } then {
 				out:push(item: res);
-			});
+			}
 			fi++;
-		});
+		}
 		return out;
 	}
 
@@ -170,8 +170,8 @@ Class is LintRunner{
 	Function of Int is defaultThreadCount(){
 		local Int is cores: Process:threadCount();
 		local Int is threads: cores / 2;
-		if({ threads < 1 }, { threads: 1; });
-		if({ threads > 4 }, { threads: 4; });
+		if { threads < 1 } then { threads: 1; }
+		if { threads > 4 } then { threads: 4; }
 		return threads;
 	}
 
@@ -182,37 +182,37 @@ Class is LintRunner{
 		local LintReport is report: LintReport(rootDir: rootLabel);
 		local Array of String is files: Array();
 		local Int is di: 0;
-		while({ di < dirs:length() }, {
+		while { di < dirs:length() } {
 			local String is dir: dirs:get(index: di);
-			if({ dir != '' }, {
-				if({ Dir:dirList(path: dir):length() > 0 }, {
+			if { dir != '' } then {
+				if { Dir:dirList(path: dir):length() > 0 } then {
 					collectTreeFiles(absDir: dir, files: files);
-				}, {
-					if({ fileExists(path: dir) }, {
+				} else {
+					if { fileExists(path: dir) } then {
 						files:add(item: dir);
-					});
-				});
-			});
+					}
+				}
+			}
 			di: di + 1;
-		});
+		}
 
 		local Int is total: files:length();
 		local Int is threads: defaultThreadCount();
-		if({ threads > total }, { threads: total; });
+		if { threads > total } then { threads: total; }
 
-		if({ threads <= 1 }, {
+		if { threads <= 1 } then {
 			local Int is i: 0;
-			while({ i < total }, {
+			while { i < total } {
 				report:fileResults:add(item: lintFile(path: files:get(index: i)));
 				i: i + 1;
-			});
-		}, {
+			}
+		} else {
 			local Array of LintFileResult is results: Array();
 			local Int is ri: 0;
-			while({ ri < total }, {
+			while { ri < total } {
 				results:add(item: LintFileResult());
 				ri: ri + 1;
-			});
+			}
 			local SpinLock is qLock: SpinLock();
 			local Array of Int is nextIdx: Array([0]);
 			local ReadOnly of LintRunner is roSelf: ReadOnly(value: :);
@@ -225,54 +225,54 @@ Class is LintRunner{
 				body: local Function(ThreadScope is scope){
 					local Array of Task of Void is tasks: Array();
 					local Int is ti: 0;
-					while({ ti < threads }, {
+					while { ti < threads } {
 						tasks:add(item: scope:spawn(task: local Function(){
 							local Linter is threadLinter: Linter();
 							local Boolean is more: true;
-							while({ more }, {
+							while { more } {
 								roLock:get():lock();
 								local Int is idx: roNext:get():get(index: 0);
-								if({ idx < total }, {
+								if { idx < total } then {
 									roNext:get():set(index: 0, item: idx + 1);
-								});
+								}
 								roLock:get():unlock();
-								if({ idx >= total }, {
+								if { idx >= total } then {
 									more: false;
-								}, {
+								} else {
 									local String is fpath: roFiles:get():get(index: idx);
 									local LintFileResult is fRes: roSelf:get():lintFileWith(activeLinter: threadLinter, path: fpath);
 									roResults:get():set(index: idx, item: fRes);
-								});
-							});
+								}
+							}
 						}));
 						ti: ti + 1;
-					});
+					}
 					local Int is wi: 0;
-					while({ wi < tasks:length() }, {
+					while { wi < tasks:length() } {
 						tasks:get(index: wi):await();
 						wi: wi + 1;
-					});
+					}
 				}
 			);
 			local Int is ci: 0;
-			while({ ci < total }, {
+			while { ci < total } {
 				report:fileResults:add(item: results:get(index: ci));
 				ci: ci + 1;
-			});
-		});
+			}
+		}
 
 		local Int is agg: 0;
-		while({ agg < report:fileResults:length() }, {
+		while { agg < report:fileResults:length() } {
 			local LintFileResult is fRes: report:fileResults:get(index: agg);
-			if({ fRes:broken }, {
+			if { fRes:broken } then {
 				report:broken: report:broken + 1;
-			}, {
+			} else {
 				report:files: report:files + 1;
 				report:warnings: report:warnings + fRes:warningCount;
 				report:notices: report:notices + fRes:noticeCount;
-			});
+			}
 			agg: agg + 1;
-		});
+		}
 		report:elapsedMs: Time:monotonicMs() - startMs;
 		return report;
 	}

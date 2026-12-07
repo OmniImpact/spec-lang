@@ -25,27 +25,27 @@ Class is LineStyle{
 		StrokeStyle is style: StrokeStyle:SINGLE,
 		Boolean is hasStyle: false
 	){
-		if({ widthPt >= 0.0 }, {
+		if { widthPt >= 0.0 } then {
 			:widthPt: widthPt;
 			hasWidth: true;
-		}, {
+		} else {
 			:widthPt: 0.7;
 			hasWidth: false;
-		});
-		if({ color:alpha() > 0 }, {
+		}
+		if { color:alpha() > 0 } then {
 			lineColor: color;
 			hasColor: true;
-		}, {
+		} else {
 			lineColor: Color(r: 120, g: 130, b: 150);
 			hasColor: false;
-		});
-		if({ secondaryColor:alpha() > 0 }, {
+		}
+		if { secondaryColor:alpha() > 0 } then {
 			:secondaryColor: secondaryColor;
 			hasSecondaryColor: true;
-		}, {
+		} else {
 			:secondaryColor: Color(r: 0, g: 0, b: 0, a: 0);
 			hasSecondaryColor: false;
-		});
+		}
 		:style: style;
 		:hasStyle: hasStyle || style != StrokeStyle:SINGLE;
 	}

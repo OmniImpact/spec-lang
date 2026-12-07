@@ -37,9 +37,9 @@ Class is Stack of T{
 	## @return: The top element, or [default].
 	Function of T is peek(T is default){
 		local Int is len: storage:length();
-		if({ len == 0 }, {
+		if { len == 0 } then {
 			return default;
-		});
+		}
 		return storage:get(index: len - 1, default: default);
 	}
 
@@ -69,10 +69,10 @@ Class is Stack of T{
 		local Array of T is out: Array();
 		local Int is len: storage:length();
 		local Int is i: 0;
-		while({ i < len }, {
+		while { i < len } {
 			out:add(item: storage:get(index: i, default: zeroDefault));
 			i: i + 1;
-		});
+		}
 		return out;
 	}
 }

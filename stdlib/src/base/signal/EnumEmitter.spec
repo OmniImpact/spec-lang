@@ -16,9 +16,9 @@ Class of Emitter is EnumEmitter of T{
 		initEmitter(replay: replay);
 		enumValue: initial;
 		replayBuffer: Array();
-		if({ replay != 0 }, {
+		if { replay != 0 } then {
 			replayBuffer:add(item: initial);
-		});
+		}
 	}
 
 	## Returns the most recent enum value.
@@ -29,24 +29,24 @@ Class of Emitter is EnumEmitter of T{
 	## Emits a new enum [value].
 	Function is emit(T is value){
 		enumValue: value;
-		if({ replayCount != 0 }, {
+		if { replayCount != 0 } then {
 			replayBuffer:add(item: value);
-			if({ replayCount > 0 && replayBuffer:length() > replayCount }, {
+			if { replayCount > 0 && replayBuffer:length() > replayCount } then {
 				replayBuffer:removeAt(index: 0);
-			});
-		});
+			}
+		}
 		notifyCollectors(value: value);
 	}
 
 	## Executes replay into with [collector].
 	replace Function is replayInto(Collector is collector){
 		local Int is i: 0;
-		while({ i < replayBuffer:length() }, {
-			if({ collector:active }, {
+		while { i < replayBuffer:length() } {
+			if { collector:active } then {
 				collector:onSignal(value: replayBuffer:get(index: i));
-			});
+			}
 			i: i + 1;
-		});
+		}
 	}
 
 	## Attaches a typed enum callback as an [EnumCollector] and returns it.

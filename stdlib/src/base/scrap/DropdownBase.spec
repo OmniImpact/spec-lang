@@ -57,7 +57,7 @@ Class of Node is DropdownBase{
 
 	## Closes the floating popup.
 	Function is close(){
-		if({ !isOpen }, { return; });
+		if { !isOpen } then { return; }
 		isOpen: false;
 		isClosing: true;
 		local Float is endOffY: if({ openedAbove }, { 3.0 }, { -3.0 });
@@ -69,7 +69,7 @@ Class of Node is DropdownBase{
 
 	## Toggles open/closed state.
 	Function is toggle(){
-		if({ isOpen }, { close(); }, { open(); });
+		if { isOpen } then { close(); } else { open(); }
 	}
 
 	## Places [popupBounds] horizontally centered on [bounds] and clamped within the viewport,
@@ -79,41 +79,41 @@ Class of Node is DropdownBase{
 		local Int is vh: viewportH;
 		local Int is margin: 4;
 		local Int is effW: pw;
-		if({ vw > margin * 2 && effW > vw - margin * 2 }, { effW: vw - margin * 2; });
+		if { vw > margin * 2 && effW > vw - margin * 2 } then { effW: vw - margin * 2; }
 		local Int is px: bounds:x + (bounds:width - effW) / 2;
-		if({ vw > 0 && px + effW > vw - margin }, { px: vw - effW - margin; });
+		if { vw > 0 && px + effW > vw - margin } then { px: vw - effW - margin; }
 		local Int is minLeft: if({ bounds:x < margin }, { if({ bounds:x < 0 }, { 0 }, { bounds:x }) }, { margin });
-		if({ px < minLeft }, { px: if({ vw > effW + minLeft * 2 }, { minLeft }, { 0 }); });
+		if { px < minLeft } then { px: if { vw > effW + minLeft * 2 } then { minLeft } else { 0 }; }
 
 		local Int is effH: ph;
 		local Int is py: bounds:y + bounds:height + 2;
-		if({ vh > 0 }, {
+		if { vh > 0 } then {
 			local Int is belowSpace: vh - (bounds:y + bounds:height + 2) - margin;
 			local Int is aboveSpace: bounds:y - 2 - margin;
-			if({ belowSpace >= effH }, {
+			if { belowSpace >= effH } then {
 				py: bounds:y + bounds:height + 2;
-			}, {
-				if({ aboveSpace >= effH }, {
+			} else {
+				if { aboveSpace >= effH } then {
 					py: bounds:y - effH - 2;
-				}, {
-					if({ belowSpace >= aboveSpace }, {
+				} else {
+					if { belowSpace >= aboveSpace } then {
 						effH: if({ belowSpace > 24 }, { belowSpace }, { 24 });
 						py: bounds:y + bounds:height + 2;
-					}, {
+					} else {
 						effH: if({ aboveSpace > 24 }, { aboveSpace }, { 24 });
 						py: bounds:y - effH - 2;
-					});
-				});
-			});
-		});
-		if({ py < margin }, { py: margin; });
+					}
+				}
+			}
+		}
+		if { py < margin } then { py: margin; }
 		popupBounds: Rect(x: px, y: py, width: effW, height: effH);
 	}
 
 	## Computes [popupBounds] anchored centered on this widget's [bounds].
 	Function is updatePopupBounds(){
 		local Int is pw: px(pt: popupWidthPt * activeTheme:sizes:uiScaleFactor);
-		if({ pw < bounds:width }, { pw: bounds:width; });
+		if { pw < bounds:width } then { pw: bounds:width; }
 		local Int is ph: px(pt: popupHeightPt * activeTheme:sizes:uiScaleFactor);
 		placePopupRect(pw: pw, ph: ph);
 	}
@@ -146,12 +146,12 @@ Class of Node is DropdownBase{
 
 	## Executes paint overlay with [ctx].
 	replace Function is paintOverlay(DrawContext is ctx){
-		if({ !visible }, { return; });
-		if({ isOpen || isClosing }, {
+		if { !visible } then { return; }
+		if { isOpen || isClosing } then {
 			local Float is alpha: anim:opacity:current;
-			if({ alpha <= 0.001 }, { return; });
-			if({ ctx:canvas:width > 0 }, { viewportW: ctx:canvas:width; });
-			if({ ctx:canvas:height > 0 }, { viewportH: ctx:canvas:height; });
+			if { alpha <= 0.001 } then { return; }
+			if { ctx:canvas:width > 0 } then { viewportW: ctx:canvas:width; }
+			if { ctx:canvas:height > 0 } then { viewportH: ctx:canvas:height; }
 			updatePopupBounds();
 			local Float is sf: activeScale:factor * activeTheme:sizes:uiScaleFactor;
 			ctx:pushVisual(opacity: alpha, offsetY: anim:offsetY:current);
@@ -167,7 +167,7 @@ Class of Node is DropdownBase{
 			onPaintPopup(ctx: ctx, popupRect: popupBounds);
 			ctx:clearClip();
 			ctx:popVisual();
-		});
+		}
 	}
 
 	## Returns `true` when has open overlay.
@@ -178,62 +178,62 @@ Class of Node is DropdownBase{
 	## Processes overlay input [ev] and returns `true` if handled.
 	replace Function of Boolean is onOverlayEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
-		if({ !visible || !isOpen }, {
-			if({ suppressNextRelease && pe:kind == 2 && pe:isLeftButton() && !pe:pressed }, {
+		if { !visible || !isOpen } then {
+			if { suppressNextRelease && pe:kind == 2 && pe:isLeftButton() && !pe:pressed } then {
 				suppressNextRelease: false;
 				return true;
-			});
+			}
 			return false;
-		});
+		}
 		updatePopupBounds();
-		if({ pe:kind == 4 && pe:pressed && pe:key == KeyCode:ESC }, {
+		if { pe:kind == 4 && pe:pressed && pe:key == KeyCode:ESC } then {
 			close();
 			return true;
-		});
-		if({ onPopupEvent(ev: ev, popupRect: popupBounds) }, {
+		}
+		if { onPopupEvent(ev: ev, popupRect: popupBounds) } then {
 			return true;
-		});
-		if({ pe:kind == 1 }, {
+		}
+		if { pe:kind == 1 } then {
 			return true;
-		});
-		if({ pe:kind == 3 }, {
+		}
+		if { pe:kind == 3 } then {
 			return true;
-		});
-		if({ pe:kind == 2 && pe:isLeftButton() && pe:pressed }, {
-			if({ !popupBounds:contains(px: pe:x, py: pe:y) && !containsPoint(x: pe:x, y: pe:y) }, {
+		}
+		if { pe:kind == 2 && pe:isLeftButton() && pe:pressed } then {
+			if { !popupBounds:contains(px: pe:x, py: pe:y) && !containsPoint(x: pe:x, y: pe:y) } then {
 				close();
 				suppressNextRelease: true;
 				return true;
-			});
-		});
+			}
+		}
 		return popupBounds:contains(px: pe:x, py: pe:y);
 	}
 
 	## Handles the handle event callback with [ev].
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
-		if({ pe:kind == 1 }, {
+		if { pe:kind == 1 } then {
 			local Boolean is inside: containsPoint(x: pe:x, y: pe:y);
-			if({ inside != hovered }, {
+			if { inside != hovered } then {
 				hovered: inside;
 				return true;
-			});
+			}
 			return false;
-		});
-		if({ pe:kind == 2 && pe:isLeftButton() && !pe:pressed && containsPoint(x: pe:x, y: pe:y) }, {
+		}
+		if { pe:kind == 2 && pe:isLeftButton() && !pe:pressed && containsPoint(x: pe:x, y: pe:y) } then {
 			toggle();
 			return true;
-		});
-		if({ pe:kind == 4 && pe:pressed && focused }, {
-			if({ KeyCode:isEnter(key: pe:key) || pe:key == KeyCode:SPACE || pe:key == KeyCode:DOWN }, {
-				if({ !isOpen }, { open(); });
+		}
+		if { pe:kind == 4 && pe:pressed && focused } then {
+			if { KeyCode:isEnter(key: pe:key) || pe:key == KeyCode:SPACE || pe:key == KeyCode:DOWN } then {
+				if { !isOpen } then { open(); }
 				return true;
-			});
-			if({ pe:key == KeyCode:ESC && isOpen }, {
+			}
+			if { pe:key == KeyCode:ESC && isOpen } then {
 				close();
 				return true;
-			});
-		});
+			}
+		}
 		return false;
 	}
 }

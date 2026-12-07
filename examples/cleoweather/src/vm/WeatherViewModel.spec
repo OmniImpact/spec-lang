@@ -22,28 +22,28 @@ Class is WeatherViewModel{
 	replace Function is init(String is locationsPath: 'locations.json'){
 		local LocationLoader is loader: LocationLoader(filePath: locationsPath);
 		states: loader:loadStates();
-		if({ states:length() > 0 }, {
+		if { states:length() > 0 } then {
 			selectedStateIdx: 0;
-			if({ states:get(index: 0):cities:length() > 0 }, {
+			if { states:get(index: 0):cities:length() > 0 } then {
 				selectedCityIdx: 0;
-			});
-		});
+			}
+		}
 	}
 
 	Function of Boolean is hasStates(){ states:length() > 0 }
 
 	Function of StateGroup is selectedState(){
-		if({ selectedStateIdx >= 0 && selectedStateIdx < states:length() }, {
+		if { selectedStateIdx >= 0 && selectedStateIdx < states:length() } then {
 			return states:get(index: selectedStateIdx);
-		});
+		}
 		return StateGroup();
 	}
 
 	Function of CityLocation is selectedCity(){
 		local StateGroup is st: selectedState();
-		if({ selectedCityIdx >= 0 && selectedCityIdx < st:cities:length() }, {
+		if { selectedCityIdx >= 0 && selectedCityIdx < st:cities:length() } then {
 			return st:cities:get(index: selectedCityIdx);
-		});
+		}
 		return CityLocation();
 	}
 
@@ -57,29 +57,29 @@ Class is WeatherViewModel{
 
 	local Function of Int is parseOneBasedIndex(String is raw, Int is limit){
 		local String is trimmed: raw:trim();
-		if({ trimmed == '' }, { return -1; });
+		if { trimmed == '' } then { return -1; }
 		local Int is n: trimmed:parseInt(default: 0);
-		if({ n >= 1 && n <= limit }, { return n - 1; });
+		if { n >= 1 && n <= limit } then { return n - 1; }
 		return -1;
 	}
 
 	## Selects a state by 1-based number, 2-letter code, or full name. Returns true on match.
 	Function of Boolean is selectStateByInput(String is input){
 		local String is q: input:trim():toLower();
-		if({ q == '' }, { return false; });
+		if { q == '' } then { return false; }
 		local Int is idx: parseOneBasedIndex(raw: q, limit: states:length());
-		if({ idx >= 0 }, {
+		if { idx >= 0 } then {
 			selectedStateIdx: idx;
 			selectedCityIdx: 0;
 			return true;
-		});
+		}
 		while([Int is i: 0], { i < states:length() }, {
 			local StateGroup is st: states:get(index: i);
-			if({ st:code:toLower() == q || st:name:toLower() == q }, {
+			if { st:code:toLower() == q || st:name:toLower() == q } then {
 				selectedStateIdx: i;
 				selectedCityIdx: 0;
 				return true;
-			});
+			}
 			i++;
 		});
 		return false;
@@ -89,17 +89,17 @@ Class is WeatherViewModel{
 	Function of Boolean is selectCityByInput(String is input){
 		local StateGroup is st: selectedState();
 		local String is q: input:trim():toLower();
-		if({ q == '' }, { return false; });
+		if { q == '' } then { return false; }
 		local Int is idx: parseOneBasedIndex(raw: q, limit: st:cities:length());
-		if({ idx >= 0 }, {
+		if { idx >= 0 } then {
 			selectedCityIdx: idx;
 			return true;
-		});
+		}
 		while([Int is i: 0], { i < st:cities:length() }, {
-			if({ st:cities:get(index: i):name:toLower() == q }, {
+			if { st:cities:get(index: i):name:toLower() == q } then {
 				selectedCityIdx: i;
 				return true;
-			});
+			}
 			i++;
 		});
 		return false;

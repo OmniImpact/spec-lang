@@ -50,76 +50,76 @@ Class is BrowserWorkers{
 
 		scope:spawn(task: local Function(){
 			local Boolean is keepGoing: true;
-			while({ keepGoing }, {
+			while { keepGoing } {
 				local String is dirToIndex: idxReq:receive(default: '');
-				if({ dirToIndex == '' }, {
+				if { dirToIndex == '' } then {
 					keepGoing: false;
-				}, {
+				} else {
 					local DocIndex is bg: DocIndex();
 					bg:indexDirectory(dir: dirToIndex);
 					idxOut:send(item: bg);
 					roApp:get():requestUiRedraw();
-				});
-			});
+				}
+			}
 		});
 
 		scope:spawn(task: local Function(){
 			local Boolean is keepGoing: true;
-			while({ keepGoing }, {
+			while { keepGoing } {
 				local String is q: srchReq:receive(default: '');
-				if({ q == '' }, {
+				if { q == '' } then {
 					keepGoing: false;
-				}, {
+				} else {
 					local Array of SearchHit is hits: roVm:get():docIndex:searchHits(query: q, maxResults: 40);
 					srchOut:send(item: SearchResultBatch(hasQuery: true, query: q, hits: hits));
 					roApp:get():requestUiRedraw();
-				});
-			});
+				}
+			}
 		});
 
 		scope:spawn(task: local Function(){
 			local LintRunner is runner: LintRunner();
 			local Boolean is keepGoing: true;
-			while({ keepGoing }, {
+			while { keepGoing } {
 				local String is dirToLint: lntReq:receive(default: '');
-				if({ dirToLint == '' }, {
+				if { dirToLint == '' } then {
 					keepGoing: false;
-				}, {
+				} else {
 					local LintReport is rep: runner:lintDirectory(dir: dirToLint);
 					lntOut:send(item: rep);
 					roApp:get():requestUiRedraw();
-				});
-			});
+				}
+			}
 		});
 
 		scope:spawn(task: local Function(){
 			local SpecUnitBatchRunner is runner: SpecUnitBatchRunner();
 			local Boolean is keepGoing: true;
-			while({ keepGoing }, {
+			while { keepGoing } {
 				local String is dirToDiscover: uDiscReq:receive(default: '');
-				if({ dirToDiscover == '' }, {
+				if { dirToDiscover == '' } then {
 					keepGoing: false;
-				}, {
+				} else {
 					local Array of SpecUnitSuiteWork is suites: runner:discoverDefaultDirs(root: dirToDiscover);
 					uDiscOut:send(item: UnitDiscoveryBatch(dirPath: dirToDiscover, suites: suites));
 					roApp:get():requestUiRedraw();
-				});
-			});
+				}
+			}
 		});
 
 		scope:spawn(task: local Function(){
 			local SpecUnitBatchRunner is runner: SpecUnitBatchRunner();
 			local Boolean is keepGoing: true;
-			while({ keepGoing }, {
+			while { keepGoing } {
 				local UnitRunRequest is req: uRunReq:receive(default: UnitRunRequest());
-				if({ req:rootDir == '' }, {
+				if { req:rootDir == '' } then {
 					keepGoing: false;
-				}, {
+				} else {
 					runner:runBatchParallel(root: req:rootDir, suites: req:suites, listener: roListener:get());
 					uProgOut:send(item: UnitProgressEvent(kind: UnitProgressKind:FINISHED));
 					roApp:get():requestUiRedraw();
-				});
-			});
+				}
+			}
 		});
 	}
 
@@ -157,34 +157,34 @@ Class is BrowserWorkers{
 	## Drains any completed background index, search, lint, or SpecUnit results into [vm].
 	Function is poll(BrowserViewModel is vm){
 		local DocIndex is completed: indexChannel:tryReceive(default: DocIndex());
-		if({ completed:rootDir != '' }, {
+		if { completed:rootDir != '' } then {
 			vm:applyCompletedIndex(completed: completed);
-		});
+		}
 		local SearchResultBatch is sBatch: searchChannel:tryReceive(default: SearchResultBatch());
-		if({ sBatch:hasQuery }, {
+		if { sBatch:hasQuery } then {
 			vm:applySearchResults(hits: sBatch:hits, query: sBatch:query, hasQuery: true);
-		});
+		}
 		local LintReport is lRep: lintChannel:tryReceive(default: LintReport());
-		if({ lRep:rootDir != '' }, {
+		if { lRep:rootDir != '' } then {
 			vm:applyCompletedLint(report: lRep);
-		});
+		}
 		local UnitDiscoveryBatch is uDisc: unitDiscChannel:tryReceive(default: UnitDiscoveryBatch());
-		if({ uDisc:dirPath != '' }, {
+		if { uDisc:dirPath != '' } then {
 			vm:applyUnitDiscovery(dirPath: uDisc:dirPath, suites: uDisc:suites);
-		});
+		}
 		local Boolean is drainingUnit: true;
-		while({ drainingUnit }, {
+		while { drainingUnit } {
 			local UnitProgressEvent is uev: unitProgressChannel:tryReceive(default: UnitProgressEvent());
-			if({ uev:kind == UnitProgressKind:NONE }, {
+			if { uev:kind == UnitProgressKind:NONE } then {
 				drainingUnit: false;
-			}, {
-				if({ uev:kind == UnitProgressKind:FINISHED }, {
+			} else {
+				if { uev:kind == UnitProgressKind:FINISHED } then {
 					vm:unitRunning:emit(value: false);
-				});
+				}
 				local Function is ucb: onUnitProgress;
 				ucb(uev);
-			});
-		});
+			}
+		}
 	}
 
 	## Signals all worker threads to exit cleanly.

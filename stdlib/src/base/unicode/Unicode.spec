@@ -146,70 +146,70 @@ Class is Unicode{
 
 	## True when [cp] is a Unicode `White_Space` code point.
 	Function of Boolean is isWhitespace(Int is cp){
-		if({ cp == 32 || (cp >= 9 && cp <= 13) }, { return true; });
-		if({ cp == 133 || cp == 160 || cp == 5760 }, { return true; });
-		if({ cp >= 8192 && cp <= 8202 }, { return true; });
-		if({ cp == 8232 || cp == 8233 || cp == 8239 || cp == 8287 || cp == 12288 }, { return true; });
+		if { cp == 32 || (cp >= 9 && cp <= 13) } then { return true; }
+		if { cp == 133 || cp == 160 || cp == 5760 } then { return true; }
+		if { cp >= 8192 && cp <= 8202 } then { return true; }
+		if { cp == 8232 || cp == 8233 || cp == 8239 || cp == 8287 || cp == 12288 } then { return true; }
 		return false;
 	}
 
 	## True when [cp] is a Unicode decimal digit (`Nd`).
 	Function of Boolean is isDigit(Int is cp){
-		if({ cp >= 48 && cp <= 57 }, { return true; });
-		if({ (cp >= 1632 && cp <= 1641) || (cp >= 1776 && cp <= 1785) || (cp >= 1984 && cp <= 1993) }, { return true; });
-		if({ (cp >= 2406 && cp <= 2415) || (cp >= 2534 && cp <= 2543) || (cp >= 2662 && cp <= 2671) }, { return true; });
-		if({ (cp >= 2790 && cp <= 2799) || (cp >= 2918 && cp <= 2927) || (cp >= 3046 && cp <= 3055) }, { return true; });
-		if({ (cp >= 3174 && cp <= 3183) || (cp >= 3302 && cp <= 3311) || (cp >= 3430 && cp <= 3439) }, { return true; });
-		if({ (cp >= 3664 && cp <= 3673) || (cp >= 3792 && cp <= 3801) || (cp >= 3872 && cp <= 3881) }, { return true; });
-		if({ (cp >= 4160 && cp <= 4169) || (cp >= 6112 && cp <= 6121) || (cp >= 6160 && cp <= 6169) }, { return true; });
-		if({ (cp >= 65296 && cp <= 65305) || (cp >= 120782 && cp <= 120831) }, { return true; });
+		if { cp >= 48 && cp <= 57 } then { return true; }
+		if { (cp >= 1632 && cp <= 1641) || (cp >= 1776 && cp <= 1785) || (cp >= 1984 && cp <= 1993) } then { return true; }
+		if { (cp >= 2406 && cp <= 2415) || (cp >= 2534 && cp <= 2543) || (cp >= 2662 && cp <= 2671) } then { return true; }
+		if { (cp >= 2790 && cp <= 2799) || (cp >= 2918 && cp <= 2927) || (cp >= 3046 && cp <= 3055) } then { return true; }
+		if { (cp >= 3174 && cp <= 3183) || (cp >= 3302 && cp <= 3311) || (cp >= 3430 && cp <= 3439) } then { return true; }
+		if { (cp >= 3664 && cp <= 3673) || (cp >= 3792 && cp <= 3801) || (cp >= 3872 && cp <= 3881) } then { return true; }
+		if { (cp >= 4160 && cp <= 4169) || (cp >= 6112 && cp <= 6121) || (cp >= 6160 && cp <= 6169) } then { return true; }
+		if { (cp >= 65296 && cp <= 65305) || (cp >= 120782 && cp <= 120831) } then { return true; }
 		return false;
 	}
 
 	## True when [cp] is an uppercase letter (`Lu`).
 	Function of Boolean is isUpper(Int is cp){
-		if({ cp >= 65 && cp <= 90 }, { return true; });
-		if({ (cp >= 192 && cp <= 214) || (cp >= 216 && cp <= 222) }, { return true; });
-		if({ cp >= 256 && cp <= 310 && (cp & 1) == 0 }, { return true; });
-		if({ cp >= 313 && cp <= 327 && (cp & 1) == 1 }, { return true; });
-		if({ cp >= 330 && cp <= 374 && (cp & 1) == 0 }, { return true; });
-		if({ cp == 376 || (cp >= 377 && cp <= 381 && (cp & 1) == 1) }, { return true; });
-		if({ (cp >= 913 && cp <= 937 && cp != 930) || (cp >= 1024 && cp <= 1071) }, { return true; });
-		if({ (cp >= 1329 && cp <= 1366) || (cp >= 7312 && cp <= 7354) }, { return true; });
-		if({ cp >= 7680 && cp <= 7929 && (cp & 1) == 0 }, { return true; });
-		if({ (cp >= 65313 && cp <= 65338) || (cp >= 66560 && cp <= 66599) }, { return true; });
+		if { cp >= 65 && cp <= 90 } then { return true; }
+		if { (cp >= 192 && cp <= 214) || (cp >= 216 && cp <= 222) } then { return true; }
+		if { cp >= 256 && cp <= 310 && (cp & 1) == 0 } then { return true; }
+		if { cp >= 313 && cp <= 327 && (cp & 1) == 1 } then { return true; }
+		if { cp >= 330 && cp <= 374 && (cp & 1) == 0 } then { return true; }
+		if { cp == 376 || (cp >= 377 && cp <= 381 && (cp & 1) == 1) } then { return true; }
+		if { (cp >= 913 && cp <= 937 && cp != 930) || (cp >= 1024 && cp <= 1071) } then { return true; }
+		if { (cp >= 1329 && cp <= 1366) || (cp >= 7312 && cp <= 7354) } then { return true; }
+		if { cp >= 7680 && cp <= 7929 && (cp & 1) == 0 } then { return true; }
+		if { (cp >= 65313 && cp <= 65338) || (cp >= 66560 && cp <= 66599) } then { return true; }
 		return irregularLower:has(key: cp);
 	}
 
 	## True when [cp] is a lowercase letter (`Ll`).
 	Function of Boolean is isLower(Int is cp){
-		if({ cp >= 97 && cp <= 122 }, { return true; });
-		if({ cp == 181 || (cp >= 223 && cp <= 246) || (cp >= 248 && cp <= 255) }, { return true; });
-		if({ cp >= 257 && cp <= 311 && (cp & 1) == 1 }, { return true; });
-		if({ cp == 312 || (cp >= 314 && cp <= 328 && (cp & 1) == 0) }, { return true; });
-		if({ cp == 329 || (cp >= 331 && cp <= 375 && (cp & 1) == 1) }, { return true; });
-		if({ (cp >= 378 && cp <= 382 && (cp & 1) == 0) || cp == 383 }, { return true; });
-		if({ (cp >= 945 && cp <= 969) || (cp >= 1072 && cp <= 1119) }, { return true; });
-		if({ (cp >= 1377 && cp <= 1415) || (cp >= 4304 && cp <= 4346) }, { return true; });
-		if({ cp >= 7681 && cp <= 7929 && (cp & 1) == 1 }, { return true; });
-		if({ (cp >= 65345 && cp <= 65370) || (cp >= 66600 && cp <= 66639) }, { return true; });
+		if { cp >= 97 && cp <= 122 } then { return true; }
+		if { cp == 181 || (cp >= 223 && cp <= 246) || (cp >= 248 && cp <= 255) } then { return true; }
+		if { cp >= 257 && cp <= 311 && (cp & 1) == 1 } then { return true; }
+		if { cp == 312 || (cp >= 314 && cp <= 328 && (cp & 1) == 0) } then { return true; }
+		if { cp == 329 || (cp >= 331 && cp <= 375 && (cp & 1) == 1) } then { return true; }
+		if { (cp >= 378 && cp <= 382 && (cp & 1) == 0) || cp == 383 } then { return true; }
+		if { (cp >= 945 && cp <= 969) || (cp >= 1072 && cp <= 1119) } then { return true; }
+		if { (cp >= 1377 && cp <= 1415) || (cp >= 4304 && cp <= 4346) } then { return true; }
+		if { cp >= 7681 && cp <= 7929 && (cp & 1) == 1 } then { return true; }
+		if { (cp >= 65345 && cp <= 65370) || (cp >= 66600 && cp <= 66639) } then { return true; }
 		return irregularUpper:has(key: cp);
 	}
 
 	## True when [cp] is a Unicode alphabetic letter (`Lu`, `Ll`, `Lt`, `Lm`, `Lo`).
 	Function of Boolean is isLetter(Int is cp){
-		if({ isUpper(cp: cp) || isLower(cp: cp) }, { return true; });
-		if({ cp == 170 || cp == 186 || (cp >= 256 && cp <= 687) }, { return true; });
-		if({ (cp >= 880 && cp <= 1023) || (cp >= 1024 && cp <= 1327) }, { return true; });
-		if({ (cp >= 1329 && cp <= 1415) || (cp >= 1488 && cp <= 1514) }, { return true; });
-		if({ (cp >= 1568 && cp <= 1610) || (cp >= 1646 && cp <= 1747) }, { return true; });
-		if({ (cp >= 2308 && cp <= 2361) || (cp >= 3585 && cp <= 3630) }, { return true; });
-		if({ (cp >= 4256 && cp <= 4346) || (cp >= 4352 && cp <= 4607) }, { return true; });
-		if({ (cp >= 7424 && cp <= 7935) || (cp >= 12353 && cp <= 12438) }, { return true; });
-		if({ (cp >= 12449 && cp <= 12538) || (cp >= 12549 && cp <= 12591) }, { return true; });
-		if({ (cp >= 12593 && cp <= 12686) || (cp >= 13312 && cp <= 19903) }, { return true; });
-		if({ (cp >= 19968 && cp <= 40959) || (cp >= 40960 && cp <= 42124) }, { return true; });
-		if({ (cp >= 44032 && cp <= 55203) || (cp >= 131072 && cp <= 196605) }, { return true; });
+		if { isUpper(cp: cp) || isLower(cp: cp) } then { return true; }
+		if { cp == 170 || cp == 186 || (cp >= 256 && cp <= 687) } then { return true; }
+		if { (cp >= 880 && cp <= 1023) || (cp >= 1024 && cp <= 1327) } then { return true; }
+		if { (cp >= 1329 && cp <= 1415) || (cp >= 1488 && cp <= 1514) } then { return true; }
+		if { (cp >= 1568 && cp <= 1610) || (cp >= 1646 && cp <= 1747) } then { return true; }
+		if { (cp >= 2308 && cp <= 2361) || (cp >= 3585 && cp <= 3630) } then { return true; }
+		if { (cp >= 4256 && cp <= 4346) || (cp >= 4352 && cp <= 4607) } then { return true; }
+		if { (cp >= 7424 && cp <= 7935) || (cp >= 12353 && cp <= 12438) } then { return true; }
+		if { (cp >= 12449 && cp <= 12538) || (cp >= 12549 && cp <= 12591) } then { return true; }
+		if { (cp >= 12593 && cp <= 12686) || (cp >= 13312 && cp <= 19903) } then { return true; }
+		if { (cp >= 19968 && cp <= 40959) || (cp >= 40960 && cp <= 42124) } then { return true; }
+		if { (cp >= 44032 && cp <= 55203) || (cp >= 131072 && cp <= 196605) } then { return true; }
 		return false;
 	}
 
@@ -221,85 +221,85 @@ Class is Unicode{
 	## True when [cp] is a zero-width combining mark, variation selector, or
 	## emoji modifier (`Mn`, `Me`, `Cf` extenders).
 	Function of Boolean is isCombiningMark(Int is cp){
-		if({ (cp >= 768 && cp <= 879) || (cp >= 1155 && cp <= 1161) }, { return true; });
-		if({ (cp >= 1425 && cp <= 1469) || (cp >= 1552 && cp <= 1562) || (cp >= 1611 && cp <= 1631) }, { return true; });
-		if({ (cp >= 6832 && cp <= 6911) || (cp >= 7616 && cp <= 7679) }, { return true; });
-		if({ (cp >= 8400 && cp <= 8447) || (cp >= 65024 && cp <= 65039) || (cp >= 65056 && cp <= 65071) }, { return true; });
-		if({ (cp >= 127995 && cp <= 127999) || (cp >= 917760 && cp <= 917999) }, { return true; });
+		if { (cp >= 768 && cp <= 879) || (cp >= 1155 && cp <= 1161) } then { return true; }
+		if { (cp >= 1425 && cp <= 1469) || (cp >= 1552 && cp <= 1562) || (cp >= 1611 && cp <= 1631) } then { return true; }
+		if { (cp >= 6832 && cp <= 6911) || (cp >= 7616 && cp <= 7679) } then { return true; }
+		if { (cp >= 8400 && cp <= 8447) || (cp >= 65024 && cp <= 65039) || (cp >= 65056 && cp <= 65071) } then { return true; }
+		if { (cp >= 127995 && cp <= 127999) || (cp >= 917760 && cp <= 917999) } then { return true; }
 		return false;
 	}
 
 	## Returns the 2-letter Unicode General Category of [cp].
 	Function of String is category(Int is cp){
-		if({ cp < 0 || cp > 1114111 }, { return 'Cn'; });
-		if({ cp >= 55296 && cp <= 57343 }, { return 'Cs'; });
-		if({ isControl(cp: cp) }, { return 'Cc'; });
-		if({ cp == 8232 }, { return 'Zl'; });
-		if({ cp == 8233 }, { return 'Zp'; });
-		if({ isWhitespace(cp: cp) }, { return 'Zs'; });
-		if({ isDigit(cp: cp) }, { return 'Nd'; });
-		if({ isUpper(cp: cp) }, { return 'Lu'; });
-		if({ isLower(cp: cp) }, { return 'Ll'; });
-		if({ isCombiningMark(cp: cp) }, { return 'Mn'; });
-		if({ isLetter(cp: cp) }, { return 'Lo'; });
-		if({ cp == 8203 || cp == 8204 || cp == 8205 || cp == 65279 }, { return 'Cf'; });
-		if({ (cp >= 33 && cp <= 47) || (cp >= 58 && cp <= 64) || (cp >= 91 && cp <= 96) || (cp >= 123 && cp <= 126) }, {
+		if { cp < 0 || cp > 1114111 } then { return 'Cn'; }
+		if { cp >= 55296 && cp <= 57343 } then { return 'Cs'; }
+		if { isControl(cp: cp) } then { return 'Cc'; }
+		if { cp == 8232 } then { return 'Zl'; }
+		if { cp == 8233 } then { return 'Zp'; }
+		if { isWhitespace(cp: cp) } then { return 'Zs'; }
+		if { isDigit(cp: cp) } then { return 'Nd'; }
+		if { isUpper(cp: cp) } then { return 'Lu'; }
+		if { isLower(cp: cp) } then { return 'Ll'; }
+		if { isCombiningMark(cp: cp) } then { return 'Mn'; }
+		if { isLetter(cp: cp) } then { return 'Lo'; }
+		if { cp == 8203 || cp == 8204 || cp == 8205 || cp == 65279 } then { return 'Cf'; }
+		if { (cp >= 33 && cp <= 47) || (cp >= 58 && cp <= 64) || (cp >= 91 && cp <= 96) || (cp >= 123 && cp <= 126) } then {
 			return 'Po';
-		});
+		}
 		return 'So';
 	}
 
 	## Maps a single Unicode code point [cp] to its simple lowercase mapping.
 	Function of Int is toLowerCodePoint(Int is cp){
-		if({ cp >= 65 && cp <= 90 }, { return cp + 32; });
-		if({ irregularLower:has(key: cp) }, {
+		if { cp >= 65 && cp <= 90 } then { return cp + 32; }
+		if { irregularLower:has(key: cp) } then {
 			return irregularLower:get(key: cp, default: cp);
-		});
-		if({ (cp >= 192 && cp <= 214) || (cp >= 216 && cp <= 222) }, { return cp + 32; });
-		if({ cp >= 256 && cp <= 310 && (cp & 1) == 0 }, { return cp + 1; });
-		if({ cp >= 313 && cp <= 327 && (cp & 1) == 1 }, { return cp + 1; });
-		if({ cp >= 330 && cp <= 374 && (cp & 1) == 0 }, { return cp + 1; });
-		if({ cp >= 377 && cp <= 381 && (cp & 1) == 1 }, { return cp + 1; });
-		if({ cp >= 913 && cp <= 937 && cp != 930 }, { return cp + 32; });
-		if({ cp >= 1024 && cp <= 1039 }, { return cp + 80; });
-		if({ cp >= 1040 && cp <= 1071 }, { return cp + 32; });
-		if({ cp >= 1120 && cp <= 1214 && (cp & 1) == 0 }, { return cp + 1; });
-		if({ cp >= 1329 && cp <= 1366 }, { return cp + 48; });
-		if({ cp >= 7312 && cp <= 7354 }, { return cp - 3008; });
-		if({ cp >= 7680 && cp <= 7929 && (cp & 1) == 0 }, { return cp + 1; });
-		if({ cp >= 65313 && cp <= 65338 }, { return cp + 32; });
-		if({ cp >= 66560 && cp <= 66599 }, { return cp + 40; });
+		}
+		if { (cp >= 192 && cp <= 214) || (cp >= 216 && cp <= 222) } then { return cp + 32; }
+		if { cp >= 256 && cp <= 310 && (cp & 1) == 0 } then { return cp + 1; }
+		if { cp >= 313 && cp <= 327 && (cp & 1) == 1 } then { return cp + 1; }
+		if { cp >= 330 && cp <= 374 && (cp & 1) == 0 } then { return cp + 1; }
+		if { cp >= 377 && cp <= 381 && (cp & 1) == 1 } then { return cp + 1; }
+		if { cp >= 913 && cp <= 937 && cp != 930 } then { return cp + 32; }
+		if { cp >= 1024 && cp <= 1039 } then { return cp + 80; }
+		if { cp >= 1040 && cp <= 1071 } then { return cp + 32; }
+		if { cp >= 1120 && cp <= 1214 && (cp & 1) == 0 } then { return cp + 1; }
+		if { cp >= 1329 && cp <= 1366 } then { return cp + 48; }
+		if { cp >= 7312 && cp <= 7354 } then { return cp - 3008; }
+		if { cp >= 7680 && cp <= 7929 && (cp & 1) == 0 } then { return cp + 1; }
+		if { cp >= 65313 && cp <= 65338 } then { return cp + 32; }
+		if { cp >= 66560 && cp <= 66599 } then { return cp + 40; }
 		return cp;
 	}
 
 	## Maps a single Unicode code point [cp] to its simple uppercase mapping.
 	Function of Int is toUpperCodePoint(Int is cp){
-		if({ cp >= 97 && cp <= 122 }, { return cp - 32; });
-		if({ irregularUpper:has(key: cp) }, {
+		if { cp >= 97 && cp <= 122 } then { return cp - 32; }
+		if { irregularUpper:has(key: cp) } then {
 			return irregularUpper:get(key: cp, default: cp);
-		});
-		if({ (cp >= 224 && cp <= 246) || (cp >= 248 && cp <= 254) }, { return cp - 32; });
-		if({ cp >= 257 && cp <= 311 && (cp & 1) == 1 }, { return cp - 1; });
-		if({ cp >= 314 && cp <= 328 && (cp & 1) == 0 }, { return cp - 1; });
-		if({ cp >= 331 && cp <= 375 && (cp & 1) == 1 }, { return cp - 1; });
-		if({ cp >= 378 && cp <= 382 && (cp & 1) == 0 }, { return cp - 1; });
-		if({ cp >= 945 && cp <= 969 && cp != 962 }, { return cp - 32; });
-		if({ cp >= 1072 && cp <= 1103 }, { return cp - 32; });
-		if({ cp >= 1104 && cp <= 1119 }, { return cp - 80; });
-		if({ cp >= 1121 && cp <= 1215 && (cp & 1) == 1 }, { return cp - 1; });
-		if({ cp >= 1377 && cp <= 1414 }, { return cp - 48; });
-		if({ cp >= 4304 && cp <= 4346 }, { return cp + 3008; });
-		if({ cp >= 7681 && cp <= 7929 && (cp & 1) == 1 }, { return cp - 1; });
-		if({ cp >= 65345 && cp <= 65370 }, { return cp - 32; });
-		if({ cp >= 66600 && cp <= 66639 }, { return cp - 40; });
+		}
+		if { (cp >= 224 && cp <= 246) || (cp >= 248 && cp <= 254) } then { return cp - 32; }
+		if { cp >= 257 && cp <= 311 && (cp & 1) == 1 } then { return cp - 1; }
+		if { cp >= 314 && cp <= 328 && (cp & 1) == 0 } then { return cp - 1; }
+		if { cp >= 331 && cp <= 375 && (cp & 1) == 1 } then { return cp - 1; }
+		if { cp >= 378 && cp <= 382 && (cp & 1) == 0 } then { return cp - 1; }
+		if { cp >= 945 && cp <= 969 && cp != 962 } then { return cp - 32; }
+		if { cp >= 1072 && cp <= 1103 } then { return cp - 32; }
+		if { cp >= 1104 && cp <= 1119 } then { return cp - 80; }
+		if { cp >= 1121 && cp <= 1215 && (cp & 1) == 1 } then { return cp - 1; }
+		if { cp >= 1377 && cp <= 1414 } then { return cp - 48; }
+		if { cp >= 4304 && cp <= 4346 } then { return cp + 3008; }
+		if { cp >= 7681 && cp <= 7929 && (cp & 1) == 1 } then { return cp - 1; }
+		if { cp >= 65345 && cp <= 65370 } then { return cp - 32; }
+		if { cp >= 66600 && cp <= 66639 } then { return cp - 40; }
 		return cp;
 	}
 
 	## Simple case folding for a single code point [cp] (`CaseFolding.txt` C+S).
 	Function of Int is foldCodePoint(Int is cp){
-		if({ cp == 181 }, { return 956; });  # µ -> μ
-		if({ cp == 383 }, { return 115; });  # ſ -> s
-		if({ cp == 962 }, { return 963; });  # ς -> σ
+		if { cp == 181 } then { return 956; }  # µ -> μ
+		if { cp == 383 } then { return 115; }  # ſ -> s
+		if { cp == 962 } then { return 963; }  # ς -> σ
 		return toLowerCodePoint(cp: cp);
 	}
 
@@ -308,12 +308,12 @@ Class is Unicode{
 		local Array of String is parts: Array();
 		local Int is len: s:byteLength();
 		local Int is i: 0;
-		while({ i < len }, {
+		while { i < len } {
 			local Int is cp: s:codePointAt(byteIndex: i, default: 65533);
 			local Int is bLen: s:codePointByteLen(byteIndex: i);
 			parts:add(item: String:fromCodePoint(code: toLowerCodePoint(cp: cp)));
 			i: i + bLen;
-		});
+		}
 		return parts:join(separator: '');
 	}
 
@@ -327,12 +327,12 @@ Class is Unicode{
 		local Array of String is parts: Array();
 		local Int is len: s:byteLength();
 		local Int is i: 0;
-		while({ i < len }, {
+		while { i < len } {
 			local Int is cp: s:codePointAt(byteIndex: i, default: 65533);
 			local Int is bLen: s:codePointByteLen(byteIndex: i);
 			parts:add(item: String:fromCodePoint(code: toUpperCodePoint(cp: cp)));
 			i: i + bLen;
-		});
+		}
 		return parts:join(separator: '');
 	}
 
@@ -346,37 +346,37 @@ Class is Unicode{
 		local String is out: '';
 		local Int is len: s:byteLength();
 		local Int is i: 0;
-		while({ i < len }, {
+		while { i < len } {
 			local Int is cp: s:codePointAt(byteIndex: i, default: 65533);
 			local Int is bLen: s:codePointByteLen(byteIndex: i);
-			if({ cp == 223 || cp == 7838 }, {
+			if { cp == 223 || cp == 7838 } then {
 				# U+00DF ß and U+1E9E ẞ fold to "ss"
 				out: out . 'ss';
-			}, {
-				if({ cp == 64256 }, {
+			} else {
+				if { cp == 64256 } then {
 					out: out . 'ff';
-				}, {
-					if({ cp == 64257 }, {
+				} else {
+					if { cp == 64257 } then {
 						out: out . 'fi';
-					}, {
-						if({ cp == 64258 }, {
+					} else {
+						if { cp == 64258 } then {
 							out: out . 'fl';
-						}, {
-							if({ cp == 64259 }, {
+						} else {
+							if { cp == 64259 } then {
 								out: out . 'ffi';
-							}, {
-								if({ cp == 64260 }, {
+							} else {
+								if { cp == 64260 } then {
 									out: out . 'ffl';
-								}, {
+								} else {
 									out: out . String:fromCodePoint(code: foldCodePoint(cp: cp));
-								});
-							});
-						});
-					});
-				});
-			});
+								}
+							}
+						}
+					}
+				}
+			}
 			i: i + bLen;
-		});
+		}
 		return out;
 	}
 
@@ -384,22 +384,22 @@ Class is Unicode{
 	## 0 for controls, combining marks, zero-width joiners, and variation selectors;
 	## 2 for East Asian Wide/Fullwidth and emoji pictographs; 1 otherwise.
 	Function of Int is displayWidth(Int is cp){
-		if({ cp <= 0 }, { return 0; });
-		if({ isControl(cp: cp) }, { return 0; });
-		if({ cp == 173 || cp == 8203 || cp == 8204 || cp == 8205 || cp == 65279 }, { return 0; });
-		if({ (cp >= 8206 && cp <= 8207) || (cp >= 8234 && cp <= 8238) || (cp >= 8288 && cp <= 8303) }, { return 0; });
-		if({ isCombiningMark(cp: cp) }, { return 0; });
-		if({ cp >= 4448 && cp <= 4607 }, { return 0; }); # Hangul Jungseong/Jongseong conjoining jamo
+		if { cp <= 0 } then { return 0; }
+		if { isControl(cp: cp) } then { return 0; }
+		if { cp == 173 || cp == 8203 || cp == 8204 || cp == 8205 || cp == 65279 } then { return 0; }
+		if { (cp >= 8206 && cp <= 8207) || (cp >= 8234 && cp <= 8238) || (cp >= 8288 && cp <= 8303) } then { return 0; }
+		if { isCombiningMark(cp: cp) } then { return 0; }
+		if { cp >= 4448 && cp <= 4607 } then { return 0; } # Hangul Jungseong/Jongseong conjoining jamo
 		# East Asian Wide (W) & Fullwidth (F) + Emoji ranges
-		if({ cp >= 4352 && cp <= 4447 }, { return 2; });
-		if({ cp == 8986 || cp == 8987 || (cp >= 9193 && cp <= 9203) }, { return 2; });
-		if({ (cp >= 11904 && cp <= 12350) || (cp >= 12352 && cp <= 13311) }, { return 2; });
-		if({ (cp >= 13312 && cp <= 19903) || (cp >= 19968 && cp <= 42191) }, { return 2; });
-		if({ (cp >= 44032 && cp <= 55203) || (cp >= 63744 && cp <= 64255) }, { return 2; });
-		if({ (cp >= 65040 && cp <= 65049) || (cp >= 65072 && cp <= 65135) }, { return 2; });
-		if({ (cp >= 65281 && cp <= 65376) || (cp >= 65504 && cp <= 65510) }, { return 2; });
-		if({ (cp >= 127462 && cp <= 127487) || (cp >= 127744 && cp <= 129535) || (cp >= 129648 && cp <= 129791) }, { return 2; });
-		if({ cp >= 131072 && cp <= 262141 }, { return 2; });
+		if { cp >= 4352 && cp <= 4447 } then { return 2; }
+		if { cp == 8986 || cp == 8987 || (cp >= 9193 && cp <= 9203) } then { return 2; }
+		if { (cp >= 11904 && cp <= 12350) || (cp >= 12352 && cp <= 13311) } then { return 2; }
+		if { (cp >= 13312 && cp <= 19903) || (cp >= 19968 && cp <= 42191) } then { return 2; }
+		if { (cp >= 44032 && cp <= 55203) || (cp >= 63744 && cp <= 64255) } then { return 2; }
+		if { (cp >= 65040 && cp <= 65049) || (cp >= 65072 && cp <= 65135) } then { return 2; }
+		if { (cp >= 65281 && cp <= 65376) || (cp >= 65504 && cp <= 65510) } then { return 2; }
+		if { (cp >= 127462 && cp <= 127487) || (cp >= 127744 && cp <= 129535) || (cp >= 129648 && cp <= 129791) } then { return 2; }
+		if { cp >= 131072 && cp <= 262141 } then { return 2; }
 		return 1;
 	}
 
@@ -413,67 +413,67 @@ Class is Unicode{
 		local Boolean is afterZwj: false;
 		local Int is riCount: 0;
 		local Int is prevWidth: 0;
-		while({ i < len }, {
+		while { i < len } {
 			local Int is cp: s:codePointAt(byteIndex: i, default: 65533);
 			local Int is bLen: s:codePointByteLen(byteIndex: i);
-			if({ cp == 8205 }, {
+			if { cp == 8205 } then {
 				afterZwj: true;
 				riCount: 0;
-			}, {
-				if({ cp == 65039 }, {
+			} else {
+				if { cp == 65039 } then {
 					# U+FE0F VS16 widens a narrow base character into 2-column emoji presentation
-					if({ prevWidth == 1 && !afterZwj }, {
+					if { prevWidth == 1 && !afterZwj } then {
 						cols: cols + 1;
 						prevWidth: 2;
-					});
-				}, {
-					if({ cp >= 127462 && cp <= 127487 }, {
+					}
+				} else {
+					if { cp >= 127462 && cp <= 127487 } then {
 						# Regional Indicator: a pair forms one 2-column flag
 						riCount: riCount + 1;
-						if({ (riCount & 1) == 1 }, {
+						if { (riCount & 1) == 1 } then {
 							cols: cols + 2;
 							prevWidth: 2;
-						});
+						}
 						afterZwj: false;
-					}, {
+					} else {
 						riCount: 0;
 						local Int is w: displayWidth(cp: cp);
-						if({ afterZwj }, {
-							if({ w > 0 }, {
+						if { afterZwj } then {
+							if { w > 0 } then {
 								afterZwj: false;
-							});
-						}, {
+							}
+						} else {
 							cols: cols + w;
-							if({ w > 0 }, {
+							if { w > 0 } then {
 								prevWidth: w;
-							});
-						});
-					});
-				});
-			});
+							}
+						}
+					}
+				}
+			}
 			i: i + bLen;
-		});
+		}
 		return cols;
 	}
 
 	## True when [cp] is a grapheme-extending code point (UAX #29 `Extend` / `SpacingMark`).
 	local Function of Boolean is isGraphemeExtend(Int is cp){
-		if({ isCombiningMark(cp: cp) }, { return true; });
-		if({ (cp >= 2305 && cp <= 2307) || (cp >= 2362 && cp <= 2383) }, { return true; });
-		if({ (cp >= 2433 && cp <= 2435) || (cp >= 2492 && cp <= 2509) }, { return true; });
-		if({ cp == 8204 || (cp >= 127995 && cp <= 127999) }, { return true; });
+		if { isCombiningMark(cp: cp) } then { return true; }
+		if { (cp >= 2305 && cp <= 2307) || (cp >= 2362 && cp <= 2383) } then { return true; }
+		if { (cp >= 2433 && cp <= 2435) || (cp >= 2492 && cp <= 2509) } then { return true; }
+		if { cp == 8204 || (cp >= 127995 && cp <= 127999) } then { return true; }
 		return false;
 	}
 
 	## Hangul syllable type for UAX #29 (0 = Other, 1 = L, 2 = V, 3 = T, 4 = LV, 5 = LVT).
 	local Function of Int is hangulSyllableType(Int is cp){
-		if({ (cp >= 4352 && cp <= 4447) || (cp >= 43360 && cp <= 43388) }, { return 1; });
-		if({ (cp >= 4448 && cp <= 4519) || (cp >= 55216 && cp <= 55238) }, { return 2; });
-		if({ (cp >= 4520 && cp <= 4607) || (cp >= 55243 && cp <= 55291) }, { return 3; });
-		if({ cp >= 44032 && cp <= 55203 }, {
-			if({ ((cp - 44032) % 28) == 0 }, { return 4; });
+		if { (cp >= 4352 && cp <= 4447) || (cp >= 43360 && cp <= 43388) } then { return 1; }
+		if { (cp >= 4448 && cp <= 4519) || (cp >= 55216 && cp <= 55238) } then { return 2; }
+		if { (cp >= 4520 && cp <= 4607) || (cp >= 55243 && cp <= 55291) } then { return 3; }
+		if { cp >= 44032 && cp <= 55203 } then {
+			if { ((cp - 44032) % 28) == 0 } then { return 4; }
 			return 5;
-		});
+		}
 		return 0;
 	}
 
@@ -483,61 +483,61 @@ Class is Unicode{
 	Function of Array of String is graphemes(String is s){
 		local Array of String is out: Array();
 		local Int is len: s:byteLength();
-		if({ len <= 0 }, { return out; });
+		if { len <= 0 } then { return out; }
 
 		local Int is clusterStart: 0;
 		local Int is prevCp: s:codePointAt(byteIndex: 0, default: -1);
 		local Int is i: s:codePointByteLen(byteIndex: 0);
 		local Int is riRun: if({ prevCp >= 127462 && prevCp <= 127487 }, { 1 }, { 0 });
 
-		while({ i < len }, {
+		while { i < len } {
 			local Int is cp: s:codePointAt(byteIndex: i, default: 65533);
 			local Int is bLen: s:codePointByteLen(byteIndex: i);
 			local Boolean is join: false;
 
 			# GB3: CR x LF
-			if({ prevCp == 13 && cp == 10 }, {
+			if { prevCp == 13 && cp == 10 } then {
 				join: true;
-			}, {
+			} else {
 				local Boolean is prevCtrl: prevCp == 13 || prevCp == 10 || isControl(cp: prevCp);
 				local Boolean is curCtrl: cp == 13 || cp == 10 || isControl(cp: cp);
-				if({ !prevCtrl && !curCtrl }, {
+				if { !prevCtrl && !curCtrl } then {
 					# GB9: x (Extend | ZWJ)
-					if({ isGraphemeExtend(cp: cp) || cp == 8205 }, {
+					if { isGraphemeExtend(cp: cp) || cp == 8205 } then {
 						join: true;
-					});
+					}
 					# GB11: ZWJ x Extended_Pictographic
-					if({ prevCp == 8205 }, {
+					if { prevCp == 8205 } then {
 						join: true;
-					});
+					}
 					# GB12/GB13: RI x RI (pairs only)
-					if({ cp >= 127462 && cp <= 127487 && (riRun & 1) == 1 }, {
+					if { cp >= 127462 && cp <= 127487 && (riRun & 1) == 1 } then {
 						join: true;
-					});
+					}
 					# GB6/GB7/GB8: Hangul L/V/T/LV/LVT rules
 					local Int is hPrev: hangulSyllableType(cp: prevCp);
 					local Int is hCur: hangulSyllableType(cp: cp);
-					if({ hPrev == 1 && (hCur == 1 || hCur == 2 || hCur == 4 || hCur == 5) }, { join: true; });
-					if({ (hPrev == 2 || hPrev == 4) && (hCur == 2 || hCur == 3) }, { join: true; });
-					if({ (hPrev == 3 || hPrev == 5) && hCur == 3 }, { join: true; });
-				});
-			});
+					if { hPrev == 1 && (hCur == 1 || hCur == 2 || hCur == 4 || hCur == 5) } then { join: true; }
+					if { (hPrev == 2 || hPrev == 4) && (hCur == 2 || hCur == 3) } then { join: true; }
+					if { (hPrev == 3 || hPrev == 5) && hCur == 3 } then { join: true; }
+				}
+			}
 
-			if({ !join }, {
+			if { !join } then {
 				out:add(item: s:substring(start: clusterStart, end: i));
 				clusterStart: i;
 				riRun: 0;
-			});
-			if({ cp >= 127462 && cp <= 127487 }, {
+			}
+			if { cp >= 127462 && cp <= 127487 } then {
 				riRun: riRun + 1;
-			}, {
-				if({ !isGraphemeExtend(cp: cp) && cp != 8205 }, {
+			} else {
+				if { !isGraphemeExtend(cp: cp) && cp != 8205 } then {
 					riRun: 0;
-				});
-			});
+				}
+			}
 			prevCp: cp;
 			i: i + bLen;
-		});
+		}
 		out:add(item: s:substring(start: clusterStart, end: len));
 		return out;
 	}
@@ -549,10 +549,10 @@ Class is Unicode{
 
 	## Canonical Combining Class (CCC) for common combining marks (0 = starter).
 	local Function of Int is combiningClass(Int is cp){
-		if({ cp >= 768 && cp <= 789 }, { return 230; }); # Above marks
-		if({ cp >= 790 && cp <= 819 }, { return 220; }); # Below marks
-		if({ cp == 807 || cp == 808 }, { return 202; }); # Cedilla / Ogonek attached below
-		if({ isCombiningMark(cp: cp) }, { return 230; });
+		if { cp >= 768 && cp <= 789 } then { return 230; } # Above marks
+		if { cp >= 790 && cp <= 819 } then { return 220; } # Below marks
+		if { cp == 807 || cp == 808 } then { return 202; } # Cedilla / Ogonek attached below
+		if { isCombiningMark(cp: cp) } then { return 230; }
 		return 0;
 	}
 
@@ -561,10 +561,10 @@ Class is Unicode{
 		local Array of Int is cps: Array();
 		local Int is len: s:byteLength();
 		local Int is i: 0;
-		while({ i < len }, {
+		while { i < len } {
 			local Int is cp: s:codePointAt(byteIndex: i, default: 65533);
 			local Int is bLen: s:codePointByteLen(byteIndex: i);
-			if({ cp >= 44032 && cp <= 55203 }, {
+			if { cp >= 44032 && cp <= 55203 } then {
 				# Algorithmic Hangul syllable decomposition (SBase = 0xAC00)
 				local Int is sIndex: cp - 44032;
 				local Int is lPart: 4352 + (sIndex / 588);
@@ -572,44 +572,44 @@ Class is Unicode{
 				local Int is tPart: 4519 + (sIndex % 28);
 				cps:add(item: lPart);
 				cps:add(item: vPart);
-				if({ tPart != 4519 }, {
+				if { tPart != 4519 } then {
 					cps:add(item: tPart);
-				});
-			}, {
-				if({ canonicalDecomp:has(key: cp) }, {
+				}
+			} else {
+				if { canonicalDecomp:has(key: cp) } then {
 					local String is pair: canonicalDecomp:get(key: cp, default: '');
 					local Array of String is parts: pair:split(delimiter: ':');
-					if({ parts:length() == 2 }, {
+					if { parts:length() == 2 } then {
 						cps:add(item: parts:get(index: 0, default: '0'):parseInt(base: 10, default: 0));
 						cps:add(item: parts:get(index: 1, default: '0'):parseInt(base: 10, default: 0));
-					});
-				}, {
+					}
+				} else {
 					cps:add(item: cp);
-				});
-			});
+				}
+			}
 			i: i + bLen;
-		});
+		}
 
 		# Canonical Ordering Algorithm: sort adjacent marks with CCC > 0 by CCC
 		local Int is n: cps:length();
 		while([Int is k: 1], { k < n }, {
 			local Int is curCp: cps:get(index: k, default: 0);
 			local Int is curCcc: combiningClass(cp: curCp);
-			if({ curCcc > 0 }, {
+			if { curCcc > 0 } then {
 				local Int is j: k;
 				local Boolean is swapping: true;
-				while({ j > 0 && swapping }, {
+				while { j > 0 && swapping } {
 					local Int is prevCp: cps:get(index: j - 1, default: 0);
 					local Int is prevCcc: combiningClass(cp: prevCp);
-					if({ prevCcc > curCcc }, {
+					if { prevCcc > curCcc } then {
 						cps:set(index: j, item: prevCp);
 						cps:set(index: j - 1, item: curCp);
 						j: j - 1;
-					}, {
+					} else {
 						swapping: false;
-					});
-				});
-			});
+					}
+				}
+			}
 			k++;
 		});
 
@@ -626,49 +626,49 @@ Class is Unicode{
 		local String is decomp: normalizeNfd(s: s);
 		local Array of Int is cps: decomp:codePoints();
 		local Int is n: cps:length();
-		if({ n == 0 }, { return ''; });
+		if { n == 0 } then { return ''; }
 
 		local Array of Int is outCps: Array();
 		local Int is i: 0;
-		while({ i < n }, {
+		while { i < n } {
 			local Int is starter: cps:get(index: i, default: 0);
 			# Hangul L + V (+ T) composition
-			if({ starter >= 4352 && starter <= 4370 && (i + 1) < n }, {
+			if { starter >= 4352 && starter <= 4370 && (i + 1) < n } then {
 				local Int is nextV: cps:get(index: i + 1, default: 0);
-				if({ nextV >= 4449 && nextV <= 4469 }, {
+				if { nextV >= 4449 && nextV <= 4469 } then {
 					local Int is lIdx: starter - 4352;
 					local Int is vIdx: nextV - 4449;
 					local Int is lvCp: 44032 + ((lIdx * 21 + vIdx) * 28);
 					i: i + 2;
-					if({ i < n }, {
+					if { i < n } then {
 						local Int is nextT: cps:get(index: i, default: 0);
-						if({ nextT >= 4520 && nextT <= 4546 }, {
+						if { nextT >= 4520 && nextT <= 4546 } then {
 							lvCp: lvCp + (nextT - 4519);
 							i: i + 1;
-						});
-					});
+						}
+					}
 					outCps:add(item: lvCp);
-				}, {
+				} else {
 					outCps:add(item: starter);
 					i: i + 1;
-				});
-			}, {
-				if({ (i + 1) < n }, {
+				}
+			} else {
+				if { (i + 1) < n } then {
 					local Int is mark: cps:get(index: i + 1, default: 0);
 					local String is key: "{{starter}}:{{mark}}";
-					if({ canonicalComp:has(key: key) }, {
+					if { canonicalComp:has(key: key) } then {
 						outCps:add(item: canonicalComp:get(key: key, default: starter));
 						i: i + 2;
-					}, {
+					} else {
 						outCps:add(item: starter);
 						i: i + 1;
-					});
-				}, {
+					}
+				} else {
 					outCps:add(item: starter);
 					i: i + 1;
-				});
-			});
-		});
+				}
+			}
+		}
 
 		local Array of String is outParts: Array();
 		while([Int is m: 0], { m < outCps:length() }, {

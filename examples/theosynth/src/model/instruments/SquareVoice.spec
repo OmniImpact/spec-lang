@@ -11,7 +11,7 @@ Class of InstrumentVoice is SquareVoice{
 	replace Function of Float is nextSample(){
 		local Float is out: if({ phase < 0.5 }, { 1.0 }, { -1.0 });
 		phase: phase + step;
-		if({ phase >= 1.0 }, { phase: phase - 1.0; });
+		if { phase >= 1.0 } then { phase: phase - 1.0; }
 		return out;
 	}
 }

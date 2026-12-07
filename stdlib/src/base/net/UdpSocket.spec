@@ -15,21 +15,21 @@ Class is UdpSocket{
 
 	local Function of Int is cstrAddr(String is s){
 		local Int is sAddr: Mem:objToAddr(obj: s);
-		if({ sAddr == 0 || Mem:loadI64(ptr: sAddr, byteOffset: 8) == 0 }, {
+		if { sAddr == 0 || Mem:loadI64(ptr: sAddr, byteOffset: 8) == 0 } then {
 			return 0;
-		});
+		}
 		return Mem:loadI64(ptr: sAddr, byteOffset: 0);
 	}
 
 	local Function is emitLastError(NetError is kind, Function is onError){
-		if({ !Mem:hasClosure(cb: onError) }, { return; });
+		if { !Mem:hasClosure(cb: onError) } then { return; }
 		local Int is errPtr: Socket:rawLastError();
 		local String is msg: 'UDP socket error';
-		if({ errPtr != 0 }, {
+		if { errPtr != 0 } then {
 			local Int is n: 0;
-			while({ Mem:loadByte(ptr: errPtr, byteOffset: n) != 0 }, { n: n + 1; });
-			if({ n > 0 }, { msg: Mem:strFromBytes(srcAddr: errPtr, len: n); });
-		});
+			while { Mem:loadByte(ptr: errPtr, byteOffset: n) != 0 } { n: n + 1; }
+			if { n > 0 } then { msg: Mem:strFromBytes(srcAddr: errPtr, len: n); }
+		}
 		onError(SpecError(kind: kind, description: msg));
 	}
 
@@ -41,10 +41,10 @@ Class is UdpSocket{
 	){
 		local UdpSocket is s: UdpSocket:init();
 		local Int is fd: Socket:rawUdpBind(hostCstr: s:cstrAddr(s: host), port: port);
-		if({ fd < 0 }, {
+		if { fd < 0 } then {
 			s:emitLastError(kind: NetError:LISTEN_FAILED, onError: onError);
 			return s;
-		});
+		}
 		s:descriptor: fd;
 		s:isClosed: false;
 		return s;
@@ -52,7 +52,7 @@ Class is UdpSocket{
 
 	## Returns the local bound port (useful after `bind(port: 0)`), or -1 if closed.
 	Function of Int is localPort(){
-		if({ isClosed }, { return -1; });
+		if { isClosed } then { return -1; }
 		return Socket:rawLocalPort(fd: descriptor);
 	}
 
@@ -63,16 +63,16 @@ Class is UdpSocket{
 		List of Byte is data,
 		Function is onError: local Function(SpecError of NetError is error){ :raiseError(error: error); }
 	){
-		if({ isClosed }, {
-			if({ Mem:hasClosure(cb: onError) }, { onError(SpecError(kind: NetError:IO_ERROR, description: 'UDP socket is closed')); });
+		if { isClosed } then {
+			if { Mem:hasClosure(cb: onError) } then { onError(SpecError(kind: NetError:IO_ERROR, description: 'UDP socket is closed')); }
 			return -1;
-		});
+		}
 		local Int is len: data:length();
-		if({ len <= 0 }, { return 0; });
+		if { len <= 0 } then { return 0; }
 		local Int is sent: Socket:rawUdpSendTo(fd: descriptor, hostCstr: cstrAddr(s: host), port: port, dataAddr: data:rawDataAddr(), len: len);
-		if({ sent < 0 }, {
+		if { sent < 0 } then {
 			emitLastError(kind: NetError:IO_ERROR, onError: onError);
-		});
+		}
 		return sent;
 	}
 
@@ -83,29 +83,29 @@ Class is UdpSocket{
 		String is text,
 		Function is onError: local Function(SpecError of NetError is error){ :raiseError(error: error); }
 	){
-		if({ isClosed }, {
-			if({ Mem:hasClosure(cb: onError) }, { onError(SpecError(kind: NetError:IO_ERROR, description: 'UDP socket is closed')); });
+		if { isClosed } then {
+			if { Mem:hasClosure(cb: onError) } then { onError(SpecError(kind: NetError:IO_ERROR, description: 'UDP socket is closed')); }
 			return -1;
-		});
+		}
 		local Int is sAddr: Mem:objToAddr(obj: text);
-		if({ sAddr == 0 }, { return 0; });
+		if { sAddr == 0 } then { return 0; }
 		local Int is dataPtr: Mem:loadI64(ptr: sAddr, byteOffset: 0);
 		local Int is len: Mem:loadI64(ptr: sAddr, byteOffset: 8);
-		if({ len <= 0 }, { return 0; });
+		if { len <= 0 } then { return 0; }
 		local Int is sent: Socket:rawUdpSendTo(fd: descriptor, hostCstr: cstrAddr(s: host), port: port, dataAddr: dataPtr, len: len);
-		if({ sent < 0 }, {
+		if { sent < 0 } then {
 			emitLastError(kind: NetError:IO_ERROR, onError: onError);
-		});
+		}
 		return sent;
 	}
 
 	## Receives up to [maxBytes] into a [UdpPacket] with peer `host` and `port`.
 	Function of UdpPacket is receiveFrom(Int is maxBytes: 4096, Function is onError: local Function(SpecError of NetError is error){ :raiseError(error: error); }){
 		local List of Byte is empty;
-		if({ isClosed }, {
-			if({ Mem:hasClosure(cb: onError) }, { onError(SpecError(kind: NetError:IO_ERROR, description: 'UDP socket is closed')); });
+		if { isClosed } then {
+			if { Mem:hasClosure(cb: onError) } then { onError(SpecError(kind: NetError:IO_ERROR, description: 'UDP socket is closed')); }
 			return UdpPacket(data: empty, host: '', port: 0, length: -1);
-		});
+		}
 		local Int is cap: if({ maxBytes > 0 }, { maxBytes }, { 4096 });
 		local Int is dataPtr: Mem:alloc(bytes: cap);
 		local Int is hostBuf: Mem:alloc(bytes: 64);
@@ -114,18 +114,18 @@ Class is UdpSocket{
 		local Int is n: Socket:rawUdpRecvFrom(fd: descriptor, dstAddr: dataPtr, maxBytes: cap, hostBuf: hostBuf, hostBufLen: 64, portOutAddr: portBox);
 		local Int is peerPort: Mem:loadI64(ptr: portBox, byteOffset: 0);
 		local String is peerHost: '';
-		if({ n >= 0 }, {
+		if { n >= 0 } then {
 			local Int is hLen: 0;
-			while({ hLen < 63 && Mem:loadByte(ptr: hostBuf, byteOffset: hLen) != 0 }, { hLen: hLen + 1; });
-			if({ hLen > 0 }, { peerHost: Mem:strFromBytes(srcAddr: hostBuf, len: hLen); });
-		});
+			while { hLen < 63 && Mem:loadByte(ptr: hostBuf, byteOffset: hLen) != 0 } { hLen: hLen + 1; }
+			if { hLen > 0 } then { peerHost: Mem:strFromBytes(srcAddr: hostBuf, len: hLen); }
+		}
 		Mem:free(ptr: hostBuf);
 		Mem:free(ptr: portBox);
-		if({ n < 0 }, {
+		if { n < 0 } then {
 			Mem:free(ptr: dataPtr);
 			emitLastError(kind: NetError:IO_ERROR, onError: onError);
 			return UdpPacket(data: empty, host: '', port: 0, length: -1);
-		});
+		}
 		local List of Byte is payload;
 		payload:adoptRawBuffer(dataPtr: dataPtr, length: n, capacity: cap);
 		return UdpPacket(data: payload, host: peerHost, port: peerPort, length: n);
@@ -133,23 +133,23 @@ Class is UdpSocket{
 
 	## Performs poll ([mode], [timeoutMs]), returning `true` on success.
 	Function of Boolean is poll(Int is mode: 1, Int is timeoutMs: 0){
-		if({ isClosed }, { return false; });
+		if { isClosed } then { return false; }
 		return Socket:rawPoll(fd: descriptor, mode: mode, timeoutMs: timeoutMs) == 1;
 	}
 
 	## Sets timeout using [timeoutMs].
 	Function of Boolean is setTimeout(Int is timeoutMs){
-		if({ isClosed }, { return false; });
+		if { isClosed } then { return false; }
 		return Socket:rawSetTimeout(fd: descriptor, timeoutMs: timeoutMs) == 0;
 	}
 
 	## Executes close.
 	Function is close(){
-		if({ !isClosed }, {
+		if { !isClosed } then {
 			Socket:rawClose(fd: descriptor);
 			isClosed: true;
 			descriptor: -1;
-		});
+		}
 	}
 
 	## Returns `true` when is open.

@@ -87,9 +87,9 @@ Class of Node is ListView{
 	## Replaces the list items and clamps [selectedIndex].
 	Function is setItems(Array of String is next){
 		items: next;
-		if({ selectedIndex >= items:length() }, {
+		if { selectedIndex >= items:length() } then {
 			selectedIndex: items:length() - 1;
-		});
+		}
 		bodyNode:hoverIdx: -1;
 		syncBody();
 		layoutDirty: true;
@@ -97,17 +97,17 @@ Class of Node is ListView{
 
 	## Updates [selectedIndex] if within bounds (`-1` clears selection).
 	Function is setSelectedIndex(Int is index){
-		if({ index < -1 || index >= items:length() }, { return; });
+		if { index < -1 || index >= items:length() } then { return; }
 		selectedIndex: index;
 		bodyNode:selectedIndex: index;
 	}
 
 	local Function of Int is rowHeightPx(){
 		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
-		if({ rowHeightPt > 0.0 }, {
+		if { rowHeightPt > 0.0 } then {
 			local Int is h: px(pt: rowHeightPt * uiSf);
 			return if({ h < 16 }, { 16 }, { h });
-		});
+		}
 		local Int is fpx: px(pt: activeTheme:sizes:baseTextPt * uiSf);
 		local Int is pad: px(pt: activeTheme:sizes:compactControlPaddingPt * uiSf);
 		local Int is h: fpx + pad * 2 + 2;
@@ -128,11 +128,11 @@ Class of Node is ListView{
 		local Int is maxTextW: px(pt: minWidthPt * uiSf);
 		local Int is fpx: px(pt: activeTheme:sizes:baseTextPt * uiSf);
 		local Int is i: 0;
-		while({ i < items:length() }, {
+		while { i < items:length() } {
 			local Int is tw: DrawContext:measureWidth(text: items:get(index: i), pixelHeight: fpx) + padX + gripSpace + ins * 2;
-			if({ tw > maxTextW }, { maxTextW: tw; });
+			if { tw > maxTextW } then { maxTextW: tw; }
 			i: i + 1;
-		});
+		}
 		local Int is prefW: c:clampW(w: maxTextW);
 		local Int is contentH: items:length() * rh + ins * 2;
 		local Int is prefH: if({ heightPt > 0.0 }, { px(pt: heightPt * uiSf) }, { contentH });
@@ -144,8 +144,8 @@ Class of Node is ListView{
 		local Int is ins: insetPx();
 		local Int is innerW: bounds:width - ins * 2;
 		local Int is innerH: bounds:height - ins * 2;
-		if({ innerW < 0 }, { innerW: 0; });
-		if({ innerH < 0 }, { innerH: 0; });
+		if { innerW < 0 } then { innerW: 0; }
+		if { innerH < 0 } then { innerH: 0; }
 		bodyNode:rowHeight: rowHeightPx();
 		bodyScroll:measure(c: Constraints(minW: innerW, maxW: innerW, minH: innerH, maxH: innerH));
 		bodyScroll:arrange(bounds: Rect(x: bounds:x + ins, y: bounds:y + ins, width: innerW, height: innerH));
@@ -153,46 +153,46 @@ Class of Node is ListView{
 
 	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
-		if({ bounds:width <= 0 || bounds:height <= 0 }, { return; });
-		if({ showBorder }, {
+		if { bounds:width <= 0 || bounds:height <= 0 } then { return; }
+		if { showBorder } then {
 			local Float is sf: activeScale:factor * activeTheme:sizes:uiScaleFactor;
 			local EffectConfig is fx: if({ focused }, { activeTheme:effects:focus }, { EffectConfig() });
 			activeTheme:surface:render(ctx: ctx, x: bounds:x, y: bounds:y, w: bounds:width, h: bounds:height, scaleFactor: sf, effect: fx);
-		});
+		}
 	}
 
 	## Handles the handle event callback with [ev].
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
-		if({ pe:kind == 4 && pe:pressed && focused && items:length() > 0 }, {
+		if { pe:kind == 4 && pe:pressed && focused && items:length() > 0 } then {
 			local Int is n: items:length();
-			if({ pe:key == KeyCode:UP }, {
+			if { pe:key == KeyCode:UP } then {
 				local Int is next: if({ selectedIndex <= 0 }, { 0 }, { selectedIndex - 1 });
 				setSelectedIndex(index: next);
 				local Function is scb: onSelect;
 				scb(next);
 				return true;
-			});
-			if({ pe:key == KeyCode:DOWN }, {
+			}
+			if { pe:key == KeyCode:DOWN } then {
 				local Int is next: if({ selectedIndex < 0 }, { 0 }, { if({ selectedIndex >= n - 1 }, { n - 1 }, { selectedIndex + 1 }) });
 				setSelectedIndex(index: next);
 				local Function is scb: onSelect;
 				scb(next);
 				return true;
-			});
-			if({ pe:key == KeyCode:HOME }, {
+			}
+			if { pe:key == KeyCode:HOME } then {
 				setSelectedIndex(index: 0);
 				local Function is scb: onSelect;
 				scb(0);
 				return true;
-			});
-			if({ pe:key == KeyCode:END }, {
+			}
+			if { pe:key == KeyCode:END } then {
 				setSelectedIndex(index: n - 1);
 				local Function is scb: onSelect;
 				scb(n - 1);
 				return true;
-			});
-		});
+			}
+		}
 		return false;
 	}
 }

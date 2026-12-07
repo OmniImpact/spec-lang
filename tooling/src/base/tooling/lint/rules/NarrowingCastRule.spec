@@ -68,7 +68,7 @@ Class of LintRule is NarrowingCastRule{
 
 	## True when casting from [src] to [dst] is guaranteed lossless (widening or identical).
 	local Function of Boolean is isLosslessWidening(Primitive is src, Primitive is dst){
-		if({ src == dst }, { return true; });
+		if { src == dst } then { return true; }
 		local Boolean is sSigned: isSignedIntPrim(p: src);
 		local Boolean is dSigned: isSignedIntPrim(p: dst);
 		local Boolean is sUnsigned: isUnsignedIntPrim(p: src);
@@ -78,18 +78,18 @@ Class of LintRule is NarrowingCastRule{
 		local Int is sBits: intBitWidth(p: src);
 		local Int is dBits: intBitWidth(p: dst);
 
-		if({ sSigned && dSigned }, { return dBits >= sBits; });
-		if({ sUnsigned && dUnsigned }, { return dBits >= sBits; });
-		if({ sUnsigned && dSigned }, { return dBits > sBits; });
-		if({ sSigned && dUnsigned }, { return false; });
-		if({ (sSigned || sUnsigned) && dFloat }, {
-			if({ dst == Primitive:FLOAT32 }, { return sBits <= 16; });
+		if { sSigned && dSigned } then { return dBits >= sBits; }
+		if { sUnsigned && dUnsigned } then { return dBits >= sBits; }
+		if { sUnsigned && dSigned } then { return dBits > sBits; }
+		if { sSigned && dUnsigned } then { return false; }
+		if { (sSigned || sUnsigned) && dFloat } then {
+			if { dst == Primitive:FLOAT32 } then { return sBits <= 16; }
 			return sBits <= 64;
-		});
-		if({ sFloat && dFloat }, {
+		}
+		if { sFloat && dFloat } then {
 			return src == Primitive:FLOAT32 && dst == Primitive:FLOAT;
-		});
-		if({ sFloat && (dSigned || dUnsigned) }, { return false; });
+		}
+		if { sFloat && (dSigned || dUnsigned) } then { return false; }
 		return true;
 	}
 
@@ -98,15 +98,15 @@ Class of LintRule is NarrowingCastRule{
 			Expression:NumberLit: local Function of String(Int is _v, String is _t){ return Primitive:INT:value(); },
 			Expression:FloatLit: local Function of String(String is _t){ return Primitive:FLOAT:value(); },
 			Expression:Ident: local Function of String(String is name){
-				if({ localTypes:has(key: name) }, { return localTypes:get(key: name, default: ''); });
-				if({ fieldTypes:has(key: name) }, { return fieldTypes:get(key: name, default: ''); });
+				if { localTypes:has(key: name) } then { return localTypes:get(key: name, default: ''); }
+				if { fieldTypes:has(key: name) } then { return fieldTypes:get(key: name, default: ''); }
 				return '';
 			},
 			Expression:Cast: local Function of String(Expression is _inner, String is target, [Expression] is _args){
 				return target;
 			},
 			Expression:Unary: local Function of String(String is op, Expression is operand){
-				if({ op == '-' || op == '~' }, { return inferExprTypeName(expr: operand); });
+				if { op == '-' || op == '~' } then { return inferExprTypeName(expr: operand); }
 				return '';
 			},
 			else: { '' }
@@ -118,18 +118,18 @@ Class of LintRule is NarrowingCastRule{
 		fieldTypes: Map();
 		while([Int is mi: 0], { mi < classDef:members:length() }, {
 			local Member is m: classDef:members:get(index: mi);
-			if({ m:kind == MemberKind:FIELD }, {
+			if { m:kind == MemberKind:FIELD } then {
 				fieldTypes:set(key: m:name, value: m:memberType:name);
-			});
+			}
 			mi++;
 		});
 		while([Int is mi: 0], { mi < classDef:members:length() }, {
 			local Member is m: classDef:members:get(index: mi);
 			match(on: m:kind, when: [
 				MemberKind:FIELD: {
-					if({ m:hasInit }, {
+					if { m:hasInit } then {
 						checkExpression(expr: m:initExpr, issues: issues);
-					});
+					}
 				},
 				MemberKind:METHOD: {
 					local Map of String is savedLocals: localTypes;
@@ -159,9 +159,9 @@ Class of LintRule is NarrowingCastRule{
 		match(on: stmt, when: [
 			Statement:VarDecl: local Function([String] is _mods, Type is varType, String is varName, Expression is initExpr, Boolean is hasInit){
 				localTypes:set(key: varName, value: varType:name);
-				if({ hasInit }, {
+				if { hasInit } then {
 					checkExpression(expr: initExpr, issues: issues);
-				});
+				}
 			}
 		], default: {
 			traverseStatement(stmt: stmt, issues: issues);
@@ -173,44 +173,44 @@ Class of LintRule is NarrowingCastRule{
 			Expression:Cast: local Function(Expression is inner, String is target, [Expression] is _args){
 				local Primitive is dstPrim: Primitive:of(target);
 				local Boolean is dstNumeric: isSignedIntPrim(p: dstPrim) || isUnsignedIntPrim(p: dstPrim) || isFloatPrim(p: dstPrim);
-				if({ dstNumeric }, {
+				if { dstNumeric } then {
 					local Boolean is handledLit: false;
 					match(on: inner, when: [
 						Expression:NumberLit: local Function(Int is val, String is _t){
 							handledLit: true;
-							if({ !literalFitsIn(val: val, dst: dstPrim) }, {
+							if { !literalFitsIn(val: val, dst: dstPrim) } then {
 								issues:push(item: LintIssue(line: expr:line, isWarning: true, message: "Narrowing cast: literal {{val}} loses precision or sign when cast to {{target}}."));
-							});
+							}
 						},
 						Expression:FloatLit: local Function(String is _t){
 							handledLit: true;
-							if({ !isFloatPrim(p: dstPrim) }, {
+							if { !isFloatPrim(p: dstPrim) } then {
 								issues:push(item: LintIssue(line: expr:line, isWarning: true, message: "Narrowing cast: Float literal loses fractional precision when cast to {{target}}."));
-							});
+							}
 						},
 						Expression:Unary: local Function(String is op, Expression is sub){
-							if({ op == '-' }, {
+							if { op == '-' } then {
 								match(on: sub, when: [
 									Expression:NumberLit: local Function(Int is val, String is _t){
 										handledLit: true;
-										if({ !literalFitsIn(val: 0 - val, dst: dstPrim) }, {
+										if { !literalFitsIn(val: 0 - val, dst: dstPrim) } then {
 											local String is msg: "Narrowing cast: literal -{{val}} loses precision or sign when cast to {{target}}.";
 											issues:push(item: LintIssue(line: expr:line, isWarning: true, message: msg));
-										});
+										}
 									}
 								], default: {});
-							});
+							}
 						}
 					], default: {});
-					if({ !handledLit }, {
+					if { !handledLit } then {
 						local String is srcName: inferExprTypeName(expr: inner);
 						local Primitive is srcPrim: Primitive:of(srcName);
 						local Boolean is srcNumeric: isSignedIntPrim(p: srcPrim) || isUnsignedIntPrim(p: srcPrim) || isFloatPrim(p: srcPrim);
-						if({ srcNumeric && !isLosslessWidening(src: srcPrim, dst: dstPrim) }, {
+						if { srcNumeric && !isLosslessWidening(src: srcPrim, dst: dstPrim) } then {
 							issues:push(item: LintIssue(line: expr:line, isWarning: true, message: "Narrowing cast from {{srcName}} to {{target}} may lose precision or sign."));
-						});
-					});
-				});
+						}
+					}
+				}
 			}
 		], default: {});
 		traverseExpression(expr: expr, issues: issues);

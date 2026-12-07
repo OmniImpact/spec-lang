@@ -30,20 +30,20 @@ Class is Sha256{
 		local Int is origLen: data:length();
 		local Array of Int is msg: Array();
 		local Int is i: 0;
-		while({ i < origLen }, {
+		while { i < origLen } {
 			msg:add(item: data:get(index: i, default: 0) & 255);
 			i: i + 1;
-		});
+		}
 		msg:add(item: 128);
-		while({ (msg:length() % 64) != 56 }, {
+		while { (msg:length() % 64) != 56 } {
 			msg:add(item: 0);
-		});
+		}
 		local Int is bitLen: origLen * 8;
 		local Int is s: 56;
-		while({ s >= 0 }, {
+		while { s >= 0 } {
 			msg:add(item: (bitLen >> s) & 255);
 			s: s - 8;
-		});
+		}
 
 		local UInt32 is h0: 1779033703 as UInt32;
 		local UInt32 is h1: 3144134277 as UInt32;
@@ -56,23 +56,23 @@ Class is Sha256{
 
 		local Array of UInt32 is w: Array();
 		i: 0;
-		while({ i < 64 }, {
+		while { i < 64 } {
 			w:add(item: 0 as UInt32);
 			i: i + 1;
-		});
+		}
 
 		local Int is off: 0;
-		while({ off < msg:length() }, {
+		while { off < msg:length() } {
 			local Int is t: 0;
-			while({ t < 16 }, {
+			while { t < 16 } {
 				local Int is b0: msg:get(index: off + t * 4, default: 0);
 				local Int is b1: msg:get(index: off + t * 4 + 1, default: 0);
 				local Int is b2: msg:get(index: off + t * 4 + 2, default: 0);
 				local Int is b3: msg:get(index: off + t * 4 + 3, default: 0);
 				w:set(index: t, item: ((b0 << 24) | (b1 << 16) | (b2 << 8) | b3) as UInt32);
 				t: t + 1;
-			});
-			while({ t < 64 }, {
+			}
+			while { t < 64 } {
 				local UInt32 is w15: w:get(index: t - 15, default: 0 as UInt32);
 				local UInt32 is w2: w:get(index: t - 2, default: 0 as UInt32);
 				local UInt32 is s0: rotr32(x: w15, n: 7) ^ rotr32(x: w15, n: 18) ^ (w15 >> 3);
@@ -80,7 +80,7 @@ Class is Sha256{
 				local UInt32 is wt: w:get(index: t - 16, default: 0 as UInt32) + s0 + w:get(index: t - 7, default: 0 as UInt32) + s1;
 				w:set(index: t, item: wt);
 				t: t + 1;
-			});
+			}
 
 			local UInt32 is a: h0;
 			local UInt32 is b: h1;
@@ -92,7 +92,7 @@ Class is Sha256{
 			local UInt32 is h: h7;
 
 			t: 0;
-			while({ t < 64 }, {
+			while { t < 64 } {
 				local UInt32 is S1: rotr32(x: e, n: 6) ^ rotr32(x: e, n: 11) ^ rotr32(x: e, n: 25);
 				local UInt32 is ch: (e & f) ^ ((~e) & g);
 				local UInt32 is temp1: h + S1 + ch + (:kTable:get(index: t, default: 0) as UInt32) + w:get(index: t, default: 0 as UInt32);
@@ -109,7 +109,7 @@ Class is Sha256{
 				b: a;
 				a: temp1 + temp2;
 				t: t + 1;
-			});
+			}
 
 			h0: h0 + a;
 			h1: h1 + b;
@@ -120,63 +120,63 @@ Class is Sha256{
 			h6: h6 + g;
 			h7: h7 + h;
 			off: off + 64;
-		});
+		}
 
 		local Array of UInt32 is hs: Array([h0, h1, h2, h3, h4, h5, h6, h7]);
 		local Array of Int is out: Array();
 		i: 0;
-		while({ i < 8 }, {
+		while { i < 8 } {
 			local UInt32 is hv: hs:get(index: i, default: 0 as UInt32);
 			out:add(item: ((hv >> 24) as Int) & 255);
 			out:add(item: ((hv >> 16) as Int) & 255);
 			out:add(item: ((hv >> 8) as Int) & 255);
 			out:add(item: (hv as Int) & 255);
 			i: i + 1;
-		});
+		}
 		return out;
 	}
 
 	## Computes HMAC-SHA256(key, msg).
 	Function of Array of Int is hmac(Array of Int is key, Array of Int is msg){
 		local Array of Int is k: key;
-		if({ k:length() > 64 }, {
+		if { k:length() > 64 } then {
 			k: digest(data: k);
-		});
+		}
 		local Array of Int is ipad: Array();
 		local Array of Int is opad: Array();
 		local Int is i: 0;
-		while({ i < 64 }, {
+		while { i < 64 } {
 			local Int is kb: if({ i < k:length() }, { k:get(index: i, default: 0) & 255 }, { 0 });
 			ipad:add(item: kb ^ 54);
 			opad:add(item: kb ^ 92);
 			i: i + 1;
-		});
+		}
 		i: 0;
-		while({ i < msg:length() }, {
+		while { i < msg:length() } {
 			ipad:add(item: msg:get(index: i, default: 0) & 255);
 			i: i + 1;
-		});
+		}
 		local Array of Int is inner: digest(data: ipad);
 		i: 0;
-		while({ i < inner:length() }, {
+		while { i < inner:length() } {
 			opad:add(item: inner:get(index: i, default: 0) & 255);
 			i: i + 1;
-		});
+		}
 		return digest(data: opad);
 	}
 
 	## HKDF-Extract(salt, ikm) = HMAC-SHA256(salt, ikm).
 	Function of Array of Int is hkdfExtract(Array of Int is salt, Array of Int is ikm){
 		local Array of Int is s: salt;
-		if({ s:length() == 0 }, {
+		if { s:length() == 0 } then {
 			local Array of Int is zeros: Array();
 			local Int is i: 0;
-			while({ i < 32 }, {
+			while { i < 32 } {
 				zeros:add(item: 0);
 				i: i + 1;
-			});
+			}
 			s: zeros;
-		});
+		}
 		return hmac(key: s, msg: ikm);
 	}
 
@@ -185,27 +185,27 @@ Class is Sha256{
 		local Array of Int is out: Array();
 		local Array of Int is prev: Array();
 		local Int is counter: 1;
-		while({ out:length() < length }, {
+		while { out:length() < length } {
 			local Array of Int is input: Array();
 			local Int is i: 0;
-			while({ i < prev:length() }, {
+			while { i < prev:length() } {
 				input:add(item: prev:get(index: i, default: 0));
 				i: i + 1;
-			});
+			}
 			i: 0;
-			while({ i < info:length() }, {
+			while { i < info:length() } {
 				input:add(item: info:get(index: i, default: 0));
 				i: i + 1;
-			});
+			}
 			input:add(item: counter & 255);
 			prev: hmac(key: prk, msg: input);
 			i: 0;
-			while({ i < prev:length() && out:length() < length }, {
+			while { i < prev:length() && out:length() < length } {
 				out:add(item: prev:get(index: i, default: 0));
 				i: i + 1;
-			});
+			}
 			counter: counter + 1;
-		});
+		}
 		return out;
 	}
 
@@ -218,16 +218,16 @@ Class is Sha256{
 		hkdfLabel:add(item: length & 255);
 		hkdfLabel:add(item: lblLen & 255);
 		local Int is i: 0;
-		while({ i < lblLen }, {
+		while { i < lblLen } {
 			hkdfLabel:add(item: fullLabel:byteAt(index: i, default: 0));
 			i: i + 1;
-		});
+		}
 		hkdfLabel:add(item: context:length() & 255);
 		i: 0;
-		while({ i < context:length() }, {
+		while { i < context:length() } {
 			hkdfLabel:add(item: context:get(index: i, default: 0) & 255);
 			i: i + 1;
-		});
+		}
 		return hkdfExpand(prk: secret, info: hkdfLabel, length: length);
 	}
 
@@ -241,13 +241,13 @@ Class is Sha256{
 		local String is digits: '0123456789abcdef';
 		local Array of String is outParts: Array();
 		local Int is i: 0;
-		while({ i < bytes:length() }, {
+		while { i < bytes:length() } {
 			local Int is b: bytes:get(index: i, default: 0) & 255;
 			local Int is hi: (b >> 4) & 15;
 			local Int is lo: b & 15;
 			outParts:add(item: digits:substring(start: hi, end: hi + 1) . digits:substring(start: lo, end: lo + 1));
 			i: i + 1;
-		});
+		}
 		return outParts:join(separator: '');
 	}
 }

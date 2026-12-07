@@ -35,11 +35,11 @@ Class of SpecUnitTest is TestSpeclint{
 	## @return: The count of that severity.
 	Function of Int is countKind([LintIssue] is issues, Boolean is wantWarnings){
 		local Int is n: 0;
-		times(count: issues:length(), worker: local Function(Int is ii){
-			if({ issues:get(index: ii):isWarning == wantWarnings }, {
+		times issues:length() { (Int is ii)
+			if { issues:get(index: ii):isWarning == wantWarnings } then {
 				n: n + 1;
-			});
-		});
+			}
+		}
 		return n;
 	}
 
@@ -150,11 +150,11 @@ Class of SpecUnitTest is TestSpeclint{
 	Function is testHeldErrorStateNotice(){
 		local [LintIssue] is issues: :lintSource(src: "Class is F{\n\tBoolean is parseFailed: false;\n\tString is parseError: '';\n\tInt is errorCount: 0;\n}\n");
 		local Int is n: 0;
-		times(count: issues:length(), worker: local Function(Int is ii){
-			if({ issues:get(index: ii):message:contains(needle: 'facility-held error state') }, {
+		times issues:length() { (Int is ii)
+			if { issues:get(index: ii):message:contains(needle: 'facility-held error state') } then {
 				n: n + 1;
-			});
-		});
+			}
+		}
 		Assert:areEqualInt(2, n);
 	}
 

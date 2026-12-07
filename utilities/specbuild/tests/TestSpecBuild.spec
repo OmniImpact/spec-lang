@@ -26,59 +26,59 @@ Class of SpecUnitTest is TestSpecBuild{
 	}
 
 	Function of String is resolveRoot(){
-		if({ fileExists(path: 'utilities/specbuild/src/SpecBuild.spec') }, {
+		if { fileExists(path: 'utilities/specbuild/src/SpecBuild.spec') } then {
 			return '.';
-		});
+		}
 		local String is specEnv: Process:getEnv(key: 'SPEC_BIN', default: '');
-		if({ specEnv != '' }, {
+		if { specEnv != '' } then {
 			local String is d: :dirOf(path: specEnv);
-			if({ fileExists(path: d . '/../utilities/specbuild/src/SpecBuild.spec') }, {
+			if { fileExists(path: d . '/../utilities/specbuild/src/SpecBuild.spec') } then {
 				return d . '/..';
-			});
-		});
+			}
+		}
 		local String is exeDir: Dir:exeDir();
-		if({ exeDir != '' && fileExists(path: exeDir . '/../utilities/specbuild/src/SpecBuild.spec') }, {
+		if { exeDir != '' && fileExists(path: exeDir . '/../utilities/specbuild/src/SpecBuild.spec') } then {
 			return exeDir . '/..';
-		});
-		if({ fileExists(path: '/home/daniel/Projects/Spec/utilities/specbuild/src/SpecBuild.spec') }, {
+		}
+		if { fileExists(path: '/home/daniel/Projects/Spec/utilities/specbuild/src/SpecBuild.spec') } then {
 			return '/home/daniel/Projects/Spec';
-		});
+		}
 		return '.';
 	}
 
 	Function of String is resolveSpecBuild(String is root){
 		local String is exeSuf: Uri:exeSuffix();
 		local String is cand: root . '/bin/specbuild' . exeSuf;
-		if({ fileExists(path: cand) }, {
+		if { fileExists(path: cand) } then {
 			return cand;
-		});
-		if({ exeSuf != '' && fileExists(path: root . '/bin/specbuild') }, {
+		}
+		if { exeSuf != '' && fileExists(path: root . '/bin/specbuild') } then {
 			return root . '/bin/specbuild';
-		});
+		}
 
 		local String is compiler: '';
 		local String is specEnv: Process:getEnv(key: 'SPEC_BIN', default: '');
-		if({ specEnv != '' && fileExists(path: specEnv) }, {
+		if { specEnv != '' && fileExists(path: specEnv) } then {
 			compiler: specEnv;
-		}, {
-			if({ fileExists(path: root . '/bin/spec' . exeSuf) }, {
+		} else {
+			if { fileExists(path: root . '/bin/spec' . exeSuf) } then {
 				compiler: root . '/bin/spec' . exeSuf;
-			}, {
-				if({ fileExists(path: root . '/bin/spec') }, {
+			} else {
+				if { fileExists(path: root . '/bin/spec') } then {
 					compiler: root . '/bin/spec';
-				}, {
+				} else {
 					compiler: 'spec';
-				});
-			});
-		});
+				}
+			}
+		}
 
 		local String is srcPath: root . '/utilities/specbuild/src/SpecBuild.spec';
-		if({ fileExists(path: srcPath) }, {
+		if { fileExists(path: srcPath) } then {
 			Process:execute(command: compiler, args: Array(['-i', srcPath, '-s', root . '/spec', '-o', cand, '--quiet']));
-			if({ fileExists(path: cand) }, {
+			if { fileExists(path: cand) } then {
 				return cand;
-			});
-		});
+			}
+		}
 
 		return cand;
 	}
@@ -121,12 +121,12 @@ Class of SpecUnitTest is TestSpecBuild{
 		local String is manifest: '{"name": "sb_app", "version": "0.1.0", "source": "sb_app.spec", "sourceDirs": [".", "' . stdlibDir . '", "' . compilerDir . '"], "output": "sb_app_bin"}';
 		fileWrite(path: manifestFile, content: manifest);
 
-		if({ fileExists(path: outBin) }, {
+		if { fileExists(path: outBin) } then {
 			fileRemove(path: outBin);
-		});
-		if({ fileExists(path: outBinNoExt) }, {
+		}
+		if { fileExists(path: outBinNoExt) } then {
 			fileRemove(path: outBinNoExt);
-		});
+		}
 
 		local String is sbBin: :resolveSpecBuild(root: root);
 		local Int is buildCode: Process:execute(command: sbBin, args: Array([manifestFile]));

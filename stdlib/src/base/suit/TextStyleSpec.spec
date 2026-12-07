@@ -34,29 +34,29 @@ Class is TextStyleSpec{
 
 	## Returns the effective ARGB text color from [foreground] (default), [color] ([customFill]), or [material] ([customMaterial]).
 	Function of Int is resolvedArgb(Material is foreground: Material()){
-		if({ !customFill }, {
-			if({ foreground:name != '' }, {
+		if { !customFill } then {
+			if { foreground:name != '' } then {
 				return foreground:resolvedBackground():fill:baseColorA():toArgb();
-			});
+			}
 			return color:toArgb();
-		});
-		if({ customMaterial }, {
+		}
+		if { customMaterial } then {
 			local MaterialBackground is bg: material:resolvedBackground();
 			local Color is c: bg:fill:baseColorA();
-			if({ bg:opacity < 1.0 }, {
+			if { bg:opacity < 1.0 } then {
 				local Int is a: ((c:alpha() as Float) * bg:opacity) as Int;
-				if({ a < 0 }, { a: 0; });
-				if({ a > 255 }, { a: 255; });
+				if { a < 0 } then { a: 0; }
+				if { a > 255 } then { a: 255; }
 				return Color(r: c:red(), g: c:green(), b: c:blue(), a: a):toArgb();
-			});
+			}
 			return c:toArgb();
-		});
+		}
 		return color:toArgb();
 	}
 
 	local Function of Int is signedPx(Float is pt, ThemeSizes is sizes, Float is windowScale){
 		local Float is v: pt * sizes:uiScaleFactor * windowScale;
-		if({ v >= 0.0 }, { return (v + 0.5) as Int; });
+		if { v >= 0.0 } then { return (v + 0.5) as Int; }
 		return (v - 0.5) as Int;
 	}
 
@@ -72,10 +72,10 @@ Class is TextStyleSpec{
 	){
 		local Int is ph: resolvedPx(sizes: sizes, windowScale: windowScale);
 		local Int is fgArgb: resolvedArgb(foreground: foreground);
-		if({ !customFill || !customMaterial }, {
+		if { !customFill || !customMaterial } then {
 			ctx:drawText(x: x, y: y, text: text, color: fgArgb, pixelHeight: ph, bold: bold, italic: italic, mono: mono);
 			return;
-		});
+		}
 
 		local MaterialEdge is ed: material:resolvedEdge();
 		local MaterialLayer is lay: material:resolvedLayer();
@@ -89,14 +89,14 @@ Class is TextStyleSpec{
 		local Int is shBlur: sizes:px(pt: lay:shadowBlurPt, windowScale: windowScale);
 		local Int is shCol: lay:shadowColor:toArgb();
 
-		if({ lay:glowBlurPt > 0.0 && lay:glowColor:alpha() > 0 }, {
+		if { lay:glowBlurPt > 0.0 && lay:glowColor:alpha() > 0 } then {
 			local Int is gBlur: sizes:px(pt: lay:glowBlurPt, windowScale: windowScale);
 			ctx:drawTextStyled(
 				x: x, y: y, text: text, color: fgArgb, pixelHeight: ph,
 				bold: bold, italic: italic, mono: mono,
 				shadowOffsetX: 0, shadowOffsetY: 0, shadowBlur: gBlur, shadowColor: lay:glowColor:toArgb()
 			);
-		});
+		}
 		ctx:drawTextStyled(
 			x: x, y: y, text: text, color: fgArgb, pixelHeight: ph,
 			bold: bold, italic: italic, mono: mono,

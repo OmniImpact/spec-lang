@@ -34,7 +34,7 @@ Class is AboutViewModel{
 	## Samples process CPU/memory stats every 250 ms.
 	Function is stepStats(Int is nowMs){
 		local Int is elapsed: nowMs - statsWindowWallMs;
-		if({ elapsed < 250 }, { return; });
+		if { elapsed < 250 } then { return; }
 		local Int is pid: Process:getPid();
 		local Int is cpuUs: Process:cpuTimeUs();
 		local Int is memKb: Process:currentMemoryKb();

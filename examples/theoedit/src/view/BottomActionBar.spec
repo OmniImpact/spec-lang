@@ -20,10 +20,10 @@ Class of Frame is BottomActionBar{
 	Function is onReturnToEditor: local Function(){};
 
 	replace Function of Boolean is onKey(KeyEvent is event){
-		if({ (saveFocus:focused || saveAsFocus:focused || openFocus:focused || exitFocus:focused) && event:isUp() }, {
+		if { (saveFocus:focused || saveAsFocus:focused || openFocus:focused || exitFocus:focused) && event:isUp() } then {
 			onReturnToEditor();
 			return true;
-		});
+		}
 		false;
 	}
 

@@ -34,25 +34,25 @@ Class is SpecServViewModel{
 		:allowThreads: allowThreads;
 		:configPath: configPath;
 		:onQuit: onQuit;
-		if({ fileExists(path: configPath) }, {
+		if { fileExists(path: configPath) } then {
 			config: ServerConfig():loadFromFile(path: configPath);
-		}, {
-			if({ dirList(path: 'examples/specserv/site'):length() > 0 }, {
+		} else {
+			if { dirList(path: 'examples/specserv/site'):length() > 0 } then {
 				config:addDirectory(name: 'Spec Docs', directory: 'examples/specserv/site', port: 0, enabled: true);
-			});
-		});
-		if({ config:sites:length() > 0 }, {
+			}
+		}
+		if { config:sites:length() > 0 } then {
 			selectSite(index: 0);
-		}, {
+		} else {
 			draftPort: config:nextAvailablePort() as String;
-		});
-		if({ allowThreads }, {
-			if({ control:probeExisting(port: 47320, onLog: local Function(String is ln){ appendLog(line: ln); }) }, {
+		}
+		if { allowThreads } then {
+			if { control:probeExisting(port: 47320, onLog: local Function(String is ln){ appendLog(line: ln); }) } then {
 				serversRunning: true;
 				attachedExternal: true;
 				statusMessage: 'Running (attached :47320)';
-			});
-		});
+			}
+		}
 	}
 
 	## Binds the [SpecServHost] UI contract implementation.
@@ -67,28 +67,28 @@ Class is SpecServViewModel{
 
 	local Function is appendLog(String is line){
 		logs:add(item: line);
-		if({ logs:length() > 200 }, {
+		if { logs:length() > 200 } then {
 			local Array of String is trimmed: Array();
-			range(start: logs:length() - 200, end: logs:length(), worker: local Function(Int is i){
+			range (logs:length() - 200) logs:length() { (Int is i)
 				trimmed:add(item: logs:get(index: i, default: ''));
-			});
+			}
 			logs: trimmed;
-		});
+		}
 	}
 
 	Function of Array of String is siteItems(){
 		local Array of String is out: Array();
-		times(count: config:sites:length(), worker: local Function(Int is i){
+		times config:sites:length() { (Int is i)
 			out:add(item: config:sites:get(index: i):summary());
-		});
+		}
 		return out;
 	}
 
 	Function is selectSite(Int is index){
-		if({ index < 0 || index >= config:sites:length() }, {
+		if { index < 0 || index >= config:sites:length() } then {
 			selectedIndex: -1;
 			return;
-		});
+		}
 		selectedIndex: index;
 		local SiteConfig is s: config:sites:get(index: index);
 		draftName: s:name;
@@ -100,7 +100,7 @@ Class is SpecServViewModel{
 	Function is addSite(String is name, String is directory, String is portText){
 		local Int is p: portText:trim():parseInt(default: 0);
 		local String is dir: directory:trim();
-		if({ dir == '' }, { dir: '.'; });
+		if { dir == '' } then { dir: '.'; }
 		local SiteConfig is s: config:addDirectory(name: name, directory: dir, port: p, enabled: true);
 		selectedIndex: config:sites:length() - 1;
 		draftName: s:name;
@@ -112,29 +112,29 @@ Class is SpecServViewModel{
 	}
 
 	Function is updateSelectedSite(String is name, String is directory, String is portText){
-		if({ selectedIndex < 0 || selectedIndex >= config:sites:length() }, {
+		if { selectedIndex < 0 || selectedIndex >= config:sites:length() } then {
 			addSite(name: name, directory: directory, portText: portText);
 			return;
-		});
+		}
 		local SiteConfig is s: config:sites:get(index: selectedIndex);
 		local String is cleanName: name:trim();
-		if({ cleanName != '' }, { s:name: cleanName; });
+		if { cleanName != '' } then { s:name: cleanName; }
 		local String is cleanDir: directory:trim();
-		if({ cleanDir != '' }, { s:directory: cleanDir; });
+		if { cleanDir != '' } then { s:directory: cleanDir; }
 		local Int is p: portText:trim():parseInt(default: 0);
-		if({ p > 0 }, {
+		if { p > 0 } then {
 			local Boolean is conflict: false;
-			times(count: config:sites:length(), worker: local Function(Int is i){
-				if({ i != selectedIndex && config:sites:get(index: i):port == p }, {
+			times config:sites:length() { (Int is i)
+				if { i != selectedIndex && config:sites:get(index: i):port == p } then {
 					conflict: true;
-				});
-			});
-			if({ !conflict }, {
+				}
+			}
+			if { !conflict } then {
 				s:port: p;
-			}, {
+			} else {
 				s:port: config:nextAvailablePort();
-			});
-		});
+			}
+		}
 		draftName: s:name;
 		draftDirectory: s:directory;
 		draftPort: s:port as String;
@@ -143,26 +143,26 @@ Class is SpecServViewModel{
 	}
 
 	Function is removeSelectedSite(){
-		if({ selectedIndex < 0 || selectedIndex >= config:sites:length() }, { return; });
+		if { selectedIndex < 0 || selectedIndex >= config:sites:length() } then { return; }
 		local String is removed: config:sites:get(index: selectedIndex):name;
 		config:removeAt(index: selectedIndex);
-		if({ config:sites:length() == 0 }, {
+		if { config:sites:length() == 0 } then {
 			selectedIndex: -1;
 			draftName: '';
 			draftDirectory: '';
 			draftPort: config:nextAvailablePort() as String;
-		}, {
-			if({ selectedIndex >= config:sites:length() }, {
+		} else {
+			if { selectedIndex >= config:sites:length() } then {
 				selectedIndex: config:sites:length() - 1;
-			});
+			}
 			selectSite(index: selectedIndex);
-		});
+		}
 		statusMessage: "Removed {{removed}}";
 		host:onChanged();
 	}
 
 	Function is toggleSelectedEnabled(){
-		if({ selectedIndex < 0 || selectedIndex >= config:sites:length() }, { return; });
+		if { selectedIndex < 0 || selectedIndex >= config:sites:length() } then { return; }
 		local SiteConfig is s: config:sites:get(index: selectedIndex);
 		s:enabled: !s:enabled;
 		statusMessage: s:name . if({ s:enabled }, { ' enabled' }, { ' disabled' });
@@ -172,13 +172,13 @@ Class is SpecServViewModel{
 	Function is saveConfig(String is path){
 		local String is target: if({ path:trim() != '' }, { path:trim() }, { configPath });
 		configPath: target;
-		if({ config:saveToFile(path: target) }, {
+		if { config:saveToFile(path: target) } then {
 			statusMessage: "Saved config to {{target}}";
 			appendLog(line: statusMessage);
-		}, {
+		} else {
 			statusMessage: "Failed to save {{target}}";
 			appendLog(line: statusMessage);
-		});
+		}
 		host:onChanged();
 	}
 
@@ -186,12 +186,12 @@ Class is SpecServViewModel{
 		local String is target: if({ path:trim() != '' }, { path:trim() }, { configPath });
 		configPath: target;
 		config: ServerConfig():loadFromFile(path: target);
-		if({ config:sites:length() > 0 }, {
+		if { config:sites:length() > 0 } then {
 			selectSite(index: 0);
-		}, {
+		} else {
 			selectedIndex: -1;
 			draftPort: config:nextAvailablePort() as String;
-		});
+		}
 		statusMessage: "Loaded {{config:sites:length()}} site(s) from {{target}}";
 		appendLog(line: statusMessage);
 		host:onChanged();
@@ -202,25 +202,25 @@ Class is SpecServViewModel{
 	}
 
 	Function is startServers(){
-		if({ serversRunning }, { return; });
+		if { serversRunning } then { return; }
 		local Int is enabledCount: 0;
-		times(count: config:sites:length(), worker: local Function(Int is i){
-			if({ config:sites:get(index: i):enabled }, {
+		times config:sites:length() { (Int is i)
+			if { config:sites:get(index: i):enabled } then {
 				enabledCount++;
-			});
-		});
-		if({ enabledCount == 0 }, {
+			}
+		}
+		if { enabledCount == 0 } then {
 			statusMessage: 'No enabled sites to start';
 			appendLog(line: statusMessage);
 			host:onChanged();
 			return;
-		});
-		if({ !config:saveToFile(path: configPath) }, {
+		}
+		if { !config:saveToFile(path: configPath) } then {
 			statusMessage: "Failed to save {{configPath}}";
 			appendLog(line: statusMessage);
 			host:onChanged();
 			return;
-		});
+		}
 		local String is binPath: control:spawn(config: config, configPath: configPath, logFilePath: logFilePath, allowThreads: allowThreads);
 		serversRunning: true;
 		attachedExternal: false;
@@ -230,7 +230,7 @@ Class is SpecServViewModel{
 	}
 
 	Function is stopServers(){
-		if({ !serversRunning }, { return; });
+		if { !serversRunning } then { return; }
 		control:stop(allowThreads: allowThreads, attachedExternal: attachedExternal);
 		serversRunning: false;
 		attachedExternal: false;
@@ -241,28 +241,28 @@ Class is SpecServViewModel{
 
 	Function of Boolean is pollLogs(){
 		local Boolean is anyNew: false;
-		if({ serversRunning }, {
+		if { serversRunning } then {
 			anyNew: control:pollLogs(onLog: local Function(String is ln){ appendLog(line: ln); });
 			local Int is exitCode: control:pollExitCode();
-			if({ exitCode != -9999 }, {
+			if { exitCode != -9999 } then {
 				serversRunning: false;
 				control:reset();
 				statusMessage: "Stopped (exit {{exitCode}})";
 				appendLog(line: "specserv exited with code {{exitCode}}");
 				host:onChanged();
 				anyNew: true;
-			});
-		});
-		if({ anyNew }, {
+			}
+		}
+		if { anyNew } then {
 			host:onLogsChanged();
-		});
+		}
 		return anyNew;
 	}
 
 	Function is quit(){
-		if({ !attachedExternal }, {
+		if { !attachedExternal } then {
 			stopServers();
-		});
+		}
 		onQuit();
 	}
 }

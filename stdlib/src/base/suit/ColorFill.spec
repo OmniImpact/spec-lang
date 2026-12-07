@@ -26,8 +26,8 @@ Class of Fill is ColorFill{
 	}
 
 	local Function of Float is clampMix(Float is value){
-		if({ value < 0.0 }, { return 0.0; });
-		if({ value > 100.0 }, { return 100.0; });
+		if { value < 0.0 } then { return 0.0; }
+		if { value > 100.0 } then { return 100.0; }
 		return value;
 	}
 
@@ -39,8 +39,8 @@ Class of Fill is ColorFill{
 	## Computes the mixed [Color] between [colorA] (`mix=0`) and [colorB] (`mix=100`).
 	Function of Color is resolvedColor(){
 		local Float is t: clampMix(value: mix) / 100.0;
-		if({ t <= 0.0 }, { return colorA; });
-		if({ t >= 1.0 }, { return colorB; });
+		if { t <= 0.0 } then { return colorA; }
+		if { t >= 1.0 } then { return colorB; }
 		return colorA:mix(other: colorB, t: t);
 	}
 
@@ -60,26 +60,26 @@ Class of Fill is ColorFill{
 
 	## Returns color prop for [key].
 	replace Function of Color is getColorProp(String is key){
-		if({ key == 'colorA' }, { return colorA; });
-		if({ key == 'colorB' }, { return colorB; });
+		if { key == 'colorA' } then { return colorA; }
+		if { key == 'colorB' } then { return colorB; }
 		return Color();
 	}
 
 	## Sets color prop using [key], [value].
 	replace Function is setColorProp(String is key, Color is value){
-		if({ key == 'colorA' }, { colorA: value; });
-		if({ key == 'colorB' }, { colorB: value; });
+		if { key == 'colorA' } then { colorA: value; }
+		if { key == 'colorB' } then { colorB: value; }
 	}
 
 	## Returns float prop for [key].
 	replace Function of Float is getFloatProp(String is key){
-		if({ key == 'mix' }, { return mix; });
+		if { key == 'mix' } then { return mix; }
 		return 0.0;
 	}
 
 	## Sets float prop using [key], [value].
 	replace Function is setFloatProp(String is key, Float is value){
-		if({ key == 'mix' }, { setMix(value: value); });
+		if { key == 'mix' } then { setMix(value: value); }
 	}
 
 	## Computes/returns to fill style (`FillStyle`).

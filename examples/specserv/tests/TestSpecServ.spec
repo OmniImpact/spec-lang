@@ -22,14 +22,14 @@ Class of SpecUnitTest is TestSpecServ{
 		sock:sendString(text: "GET {{path}} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
 		local String is out: '';
 		local Boolean is reading: true;
-		while({ reading }, {
+		while { reading } {
 			local String is chunk: sock:receiveString(maxBytes: 8192, onError: local Function(SpecError of NetError is _e){});
-			if({ chunk == '' }, {
+			if { chunk == '' } then {
 				reading: false;
-			}, {
+			} else {
 				out: out . chunk;
-			});
-		});
+			}
+		}
 		sock:close();
 		return out;
 	}
@@ -102,10 +102,10 @@ Class of SpecUnitTest is TestSpecServ{
 
 				# Wait briefly for listener to bind
 				local Int is tries: 0;
-				while({ !srv:running && tries < 50 }, {
+				while { !srv:running && tries < 50 } {
 					sleep(milliseconds: 20);
 					tries++;
-				});
+				}
 				Assert:isTrue(srv:running);
 
 				local String is rHtml: httpGet(port: port, path: '/index.html');
@@ -137,20 +137,20 @@ Class of SpecUnitTest is TestSpecServ{
 				local Boolean is sawTimedHtmlLog: false;
 				local Boolean is sawTimedSearchLog: false;
 				local Boolean is draining: true;
-				while({ draining }, {
+				while { draining } {
 					local String is lm: srv:logChannel:tryReceive(default: '');
-					if({ lm == '' }, {
+					if { lm == '' } then {
 						draining: false;
-					}, {
+					} else {
 						local Boolean is hasUnit: lm:contains(needle: 'us)') || lm:contains(needle: 'ms)') || lm:contains(needle: 's)');
-						if({ lm:contains(needle: 'GET /index.html -> 200 (') && hasUnit }, {
+						if { lm:contains(needle: 'GET /index.html -> 200 (') && hasUnit } then {
 							sawTimedHtmlLog: true;
-						});
-						if({ lm:contains(needle: 'GET /search.spec -> 200 (') && hasUnit }, {
+						}
+						if { lm:contains(needle: 'GET /search.spec -> 200 (') && hasUnit } then {
 							sawTimedSearchLog: true;
-						});
-					});
-				});
+						}
+					}
+				}
 				Assert:isTrue(sawTimedHtmlLog);
 				Assert:isTrue(sawTimedSearchLog);
 
@@ -160,7 +160,7 @@ Class of SpecUnitTest is TestSpecServ{
 	}
 
 	Function is testViewModelControlsSpecServProcess(){
-		if({ !fileExists(path: 'bin/specserv') }, { return; });
+		if { !fileExists(path: 'bin/specserv') } then { return; }
 		ThreadScope:open(
 			onError: local Function of Boolean(SpecError is _e){ true },
 			body: local Function(ThreadScope is _scope){
@@ -172,20 +172,20 @@ Class of SpecUnitTest is TestSpecServ{
 
 				local Boolean is ready: false;
 				local Int is tries: 0;
-				while({ !ready && tries < 60 }, {
+				while { !ready && tries < 60 } {
 					vm:pollLogs();
 					local Int is li: 0;
-					while({ li < vm:logs:length() }, {
-						if({ vm:logs:get(index: li, default: ''):contains(needle: 'Serving ') }, {
+					while { li < vm:logs:length() } {
+						if { vm:logs:get(index: li, default: ''):contains(needle: 'Serving ') } then {
 							ready: true;
-						});
+						}
 						li++;
-					});
-					if({ !ready }, {
+					}
+					if { !ready } then {
 						sleep(milliseconds: 25);
 						tries++;
-					});
-				});
+					}
+				}
 				Assert:isTrue(ready);
 
 				local String is body: httpGet(port: 47482, path: '/index.html');
@@ -193,21 +193,21 @@ Class of SpecUnitTest is TestSpecServ{
 
 				local Boolean is sawReqLog: false;
 				local Int is ltries: 0;
-				while({ !sawReqLog && ltries < 30 }, {
+				while { !sawReqLog && ltries < 30 } {
 					vm:pollLogs();
 					local Int is lj: 0;
-					while({ lj < vm:logs:length() }, {
+					while { lj < vm:logs:length() } {
 						local String is entry: vm:logs:get(index: lj, default: '');
-						if({ entry:contains(needle: ':47482 GET /index.html -> 200 (') }, {
+						if { entry:contains(needle: ':47482 GET /index.html -> 200 (') } then {
 							sawReqLog: true;
-						});
+						}
 						lj++;
-					});
-					if({ !sawReqLog }, {
+					}
+					if { !sawReqLog } then {
 						sleep(milliseconds: 25);
 						ltries++;
-					});
-				});
+					}
+				}
 				Assert:isTrue(sawReqLog);
 				Assert:isTrue(vm:control:memKb > 0);
 				Assert:isTrue(vm:control:reqLast60s >= 1);

@@ -49,17 +49,17 @@ Class of Fractal is DragonFractal{
 		local Float is minY: if({ sy1 < sy2 }, { sy1 }, { sy2 }) - pad;
 		local Float is maxY: if({ sy1 > sy2 }, { sy1 }, { sy2 }) + pad;
 
-		if({ maxX < 0.0 || minX >= toFloat(value: w) || maxY < 0.0 || minY >= toFloat(value: h) }, {
+		if { maxX < 0.0 || minX >= toFloat(value: w) || maxY < 0.0 || minY >= toFloat(value: h) } then {
 			return;
-		});
+		}
 
-		if({ len < 0.75 || depth >= 84 }, {
-			if({ depth > lastIterations }, { lastIterations: depth; });
-			if({ len < 0.75 }, {
+		if { len < 0.75 || depth >= 84 } then {
+			if { depth > lastIterations } then { lastIterations: depth; }
+			if { len < 0.75 } then {
 				local Int is mxp: toInt(value: round(value: (sx1 + sx2) * 0.5));
 				local Int is myp: toInt(value: round(value: (sy1 + sy2) * 0.5));
 				plotPoint(grid: grid, w: w, h: h, x: mxp, y: myp, val: clamp01(val: (tStart + tEnd) * 0.5));
-			}, {
+			} else {
 				drawLine(
 					grid: grid,
 					w: w,
@@ -70,9 +70,9 @@ Class of Fractal is DragonFractal{
 					y1: toInt(value: round(value: sy2)),
 					val: clamp01(val: (tStart + tEnd) * 0.5)
 				);
-			});
+			}
 			return;
-		});
+		}
 
 		local Float is mx: (x1 + x2) * 0.5 + sign * (y2 - y1) * 0.5;
 		local Float is my: (y1 + y2) * 0.5 - sign * (x2 - x1) * 0.5;

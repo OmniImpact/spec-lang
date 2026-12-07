@@ -95,7 +95,7 @@ Class of Node is Button{
 	replace Function is setFocused(Boolean is next){ focused: next; }
 
 	local Function of Int is gripReservePx(){
-		if({ !showGrip }, { return 0; });
+		if { !showGrip } then { return 0; }
 		local Float is sf: activeScale:factor * activeTheme:sizes:uiScaleFactor;
 		local Int is gripW: Gripper:shared:gridWidthPx(cols: 2, baseTextPt: activeTheme:sizes:baseTextPt, scaleFactor: sf);
 		return gripW + px(pt: activeTheme:sizes:controlPaddingPt * activeTheme:sizes:uiScaleFactor);
@@ -111,12 +111,12 @@ Class of Node is Button{
 
 	local Function of Int is closeBtnSizePx(){
 		local Int is cs: DrawContext:measureHeight(pixelHeight: textPx());
-		if({ cs < 12 }, { cs: 12; });
+		if { cs < 12 } then { cs: 12; }
 		return cs;
 	}
 
 	local Function of Int is closeReservePx(){
-		if({ !closable }, { return 0; });
+		if { !closable } then { return 0; }
 		return closeBtnSizePx() + padXPx();
 	}
 
@@ -138,7 +138,7 @@ Class of Node is Button{
 			if({ compact }, { activeTheme:sizes:compactControlPaddingPt * 0.75 }, { activeTheme:sizes:controlPaddingPt })
 		});
 		local Int is w: tw + (padXPx() * 2) + gripReservePx() + closeReservePx();
-		if({ expand && c:maxW > 0 && c:maxW > w }, { w: c:maxW; });
+		if { expand && c:maxW > 0 && c:maxW > w } then { w: c:maxW; }
 		local Int is h: th + (px(pt: pyPt * uiSf) * 2);
 		return Size(width: c:clampW(w: w), height: c:clampH(h: h));
 	}
@@ -148,28 +148,28 @@ Class of Node is Button{
 		local MaterialEdge is ed: btn:resolvedEdge();
 		local Boolean is hasOuterRound: (roundTL || roundTR || roundBR || roundBL) && ed:cornerRadiusPt > 0.0;
 		local Int is thPx: px(pt: ed:thicknessPt * activeTheme:sizes:uiScaleFactor);
-		if({ thPx < 1 }, { thPx: 1; });
+		if { thPx < 1 } then { thPx: 1; }
 		local Color is edgeC: fx:applyToColor(c: ed:color);
 		local Int is ec: edgeC:toArgb();
 
 		local Float is divRatio: activeTheme:sizes:dividerRatio;
-		if({ divRatio < 0.0 }, { divRatio: 0.0; });
+		if { divRatio < 0.0 } then { divRatio: 0.0; }
 		local Float is rawDivPx: ed:thicknessPt * divRatio * activeTheme:sizes:uiScaleFactor * activeScale:factor;
 		local Int is divPx: if({ divRatio <= 0.0 }, { 0 }, {
 			local Int is d: px(pt: ed:thicknessPt * divRatio * activeTheme:sizes:uiScaleFactor);
 			if({ d < 1 }, { 1 }, { d })
 		});
 		local Int is divEc: ec;
-		if({ divPx == 1 && rawDivPx > 0.0 && rawDivPx < 1.0 }, {
+		if { divPx == 1 && rawDivPx > 0.0 && rawDivPx < 1.0 } then {
 			local Int is da: ((edgeC:alpha() as Float) * rawDivPx) as Int;
-			if({ da < 0 }, { da: 0; });
-			if({ da > 255 }, { da: 255; });
+			if { da < 0 } then { da: 0; }
+			if { da > 255 } then { da: 255; }
 			divEc: Color(r: edgeC:red(), g: edgeC:green(), b: edgeC:blue(), a: da):toArgb();
-		});
+		}
 
-		if({ hasOuterRound }, {
+		if { hasOuterRound } then {
 			local Int is radPx: px(pt: ed:cornerRadiusPt * sf);
-			if({ radPx < 2 }, { radPx: 2; });
+			if { radPx < 2 } then { radPx: 2; }
 			local Int is padL: if({ !roundTL && !roundBL }, { radPx }, { 0 });
 			local Int is padR: if({ !roundTR && !roundBR }, { radPx }, { 0 });
 			local Int is padT: if({ !roundTL && !roundTR }, { radPx }, { 0 });
@@ -186,63 +186,63 @@ Class of Node is Button{
 				useCache: false
 			);
 			ctx:clearClip();
-			if({ ed:style != StrokeStyle:NONE && ed:thicknessPt > 0.0 }, {
-				if({ drawTop && dividerTop && divPx > 0 }, { ctx:fillRect(x: bounds:x, y: bounds:y, w: bounds:width, h: divPx, color: divEc); });
-				if({ drawBottom && dividerBottom && divPx > 0 }, {
+			if { ed:style != StrokeStyle:NONE && ed:thicknessPt > 0.0 } then {
+				if { drawTop && dividerTop && divPx > 0 } then { ctx:fillRect(x: bounds:x, y: bounds:y, w: bounds:width, h: divPx, color: divEc); }
+				if { drawBottom && dividerBottom && divPx > 0 } then {
 					ctx:fillRect(x: bounds:x, y: bounds:y + bounds:height - divPx, w: bounds:width, h: divPx, color: divEc);
-				});
-				if({ drawLeft && dividerLeft && divPx > 0 }, { ctx:fillRect(x: bounds:x, y: bounds:y, w: divPx, h: bounds:height, color: divEc); });
-				if({ drawRight && dividerRight && divPx > 0 }, {
+				}
+				if { drawLeft && dividerLeft && divPx > 0 } then { ctx:fillRect(x: bounds:x, y: bounds:y, w: divPx, h: bounds:height, color: divEc); }
+				if { drawRight && dividerRight && divPx > 0 } then {
 					ctx:fillRect(x: bounds:x + bounds:width - divPx, y: bounds:y, w: divPx, h: bounds:height, color: divEc);
-				});
-			});
+				}
+			}
 			return;
-		});
+		}
 		local Material is fillOnly: Material(
 			name: 'segBtnFill',
 			background: btn:resolvedBackground(),
 			edge: MaterialEdge(style: StrokeStyle:NONE, thicknessPt: 0.0, cornerRadiusPt: 0.0),
 			layer: btn:resolvedLayer()
 		);
-		if({ btn:hasAnchor() }, { fillOnly:setAnchor(anchor: btn:anchorMaterial()); });
+		if { btn:hasAnchor() } then { fillOnly:setAnchor(anchor: btn:anchorMaterial()); }
 		fillOnly:render(ctx: ctx, x: bounds:x, y: bounds:y, w: bounds:width, h: bounds:height, scaleFactor: sf, effect: fx, useCache: false);
-		if({ ed:style != StrokeStyle:NONE && ed:thicknessPt > 0.0 }, {
-			if({ drawTop }, {
+		if { ed:style != StrokeStyle:NONE && ed:thicknessPt > 0.0 } then {
+			if { drawTop } then {
 				local Int is hTop: if({ dividerTop }, { divPx }, { thPx });
-				if({ hTop > 0 }, { ctx:fillRect(x: bounds:x, y: bounds:y, w: bounds:width, h: hTop, color: if({ dividerTop }, { divEc }, { ec })); });
-			});
-			if({ drawBottom }, {
+				if { hTop > 0 } then { ctx:fillRect(x: bounds:x, y: bounds:y, w: bounds:width, h: hTop, color: if({ dividerTop }, { divEc }, { ec })); }
+			}
+			if { drawBottom } then {
 				local Int is hBot: if({ dividerBottom }, { divPx }, { thPx });
-				if({ hBot > 0 }, {
+				if { hBot > 0 } then {
 					ctx:fillRect(x: bounds:x, y: bounds:y + bounds:height - hBot, w: bounds:width, h: hBot, color: if({ dividerBottom }, { divEc }, { ec }));
-				});
-			});
-			if({ drawLeft }, {
+				}
+			}
+			if { drawLeft } then {
 				local Int is wLeft: if({ dividerLeft }, { divPx }, { thPx });
-				if({ wLeft > 0 }, { ctx:fillRect(x: bounds:x, y: bounds:y, w: wLeft, h: bounds:height, color: if({ dividerLeft }, { divEc }, { ec })); });
-			});
-			if({ drawRight }, {
+				if { wLeft > 0 } then { ctx:fillRect(x: bounds:x, y: bounds:y, w: wLeft, h: bounds:height, color: if({ dividerLeft }, { divEc }, { ec })); }
+			}
+			if { drawRight } then {
 				local Int is wRight: if({ dividerRight }, { divPx }, { thPx });
-				if({ wRight > 0 }, {
+				if { wRight > 0 } then {
 					ctx:fillRect(x: bounds:x + bounds:width - wRight, y: bounds:y, w: wRight, h: bounds:height, color: if({ dividerRight }, { divEc }, { ec }));
-				});
-			});
-		});
+				}
+			}
+		}
 	}
 
 	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
 		local EffectConfig is fx: blendInteractiveEffect(effects: activeTheme:effects, active: selected);
-		if({ enabled && focused && !hovered && !pressed }, {
+		if { enabled && focused && !hovered && !pressed } then {
 			fx: EffectConfig(
 				brightness: fx:brightness + activeTheme:effects:focus:brightness,
 				saturationShift: fx:saturationShift + activeTheme:effects:focus:saturationShift,
 				tintShiftDeg: fx:tintShiftDeg + activeTheme:effects:focus:tintShiftDeg,
 				glowBoostPt: fx:glowBoostPt + activeTheme:effects:focus:glowBoostPt
 			);
-		});
+		}
 		local Float is sf: activeScale:factor * activeTheme:sizes:uiScaleFactor;
-		if({ drawTop && drawRight && drawBottom && drawLeft && !flatCorners }, {
+		if { drawTop && drawRight && drawBottom && drawLeft && !flatCorners } then {
 			activeTheme:button:render(
 				ctx: ctx,
 				x: bounds:x,
@@ -252,11 +252,11 @@ Class of Node is Button{
 				scaleFactor: sf,
 				effect: fx
 			);
-		}, {
+		} else {
 			paintSegmentedButton(ctx: ctx, sf: sf, fx: fx);
-		});
+		}
 		local Int is gripOff: gripReservePx();
-		if({ showGrip }, {
+		if { showGrip } then {
 			local Int is gPad: px(pt: activeTheme:sizes:controlPaddingPt * activeTheme:sizes:uiScaleFactor);
 			local Int is gx: bounds:x + gPad;
 			local Int is gy: bounds:y + ((bounds:height - Gripper:shared:gridHeightPx(rows: 3, baseTextPt: activeTheme:sizes:baseTextPt, scaleFactor: sf)) / 2);
@@ -266,10 +266,10 @@ Class of Node is Button{
 				activeTheme:foreground:edge:color:withAlpha(a: 0.5):toArgb()
 			});
 			Gripper:shared:draw(ctx: ctx, x: gx, y: gy, color: gCol, baseTextPt: activeTheme:sizes:baseTextPt, scaleFactor: sf);
-		});
-		if({ label != '' }, {
+		}
+		if { label != '' } then {
 			local Int is ph: textPx();
-			if({ isUnicodeIcon() && bounds:height > 6 && ph > bounds:height - 4 }, { ph: bounds:height - 4; });
+			if { isUnicodeIcon() && bounds:height > 6 && ph > bounds:height - 4 } then { ph: bounds:height - 4; }
 			local Int is tw: DrawContext:measureWidth(text: label, pixelHeight: ph);
 			local Int is th: DrawContext:measureHeight(pixelHeight: ph);
 			local Int is textAreaX: bounds:x + gripOff;
@@ -284,15 +284,15 @@ Class of Node is Button{
 				activeTheme:foreground:edge:color:toArgb()
 			});
 			local Int is clipW: if({ closable }, { textAreaW - padX }, { bounds:width });
-			if({ clipW > 0 }, {
+			if { clipW > 0 } then {
 				ctx:setClip(x: bounds:x, y: bounds:y, w: clipW, h: bounds:height);
 				ctx:drawText(x: tx, y: ty, text: label, color: col, pixelHeight: ph);
 				ctx:clearClip();
-			});
-		});
-		if({ closable }, {
+			}
+		}
+		if { closable } then {
 			local Rect is cr: closeBtnRect();
-			if({ enabled && (closeHovered || closePressed) }, {
+			if { enabled && (closeHovered || closePressed) } then {
 				local EffectConfig is cfx: if({ closePressed }, { activeTheme:effects:active }, { activeTheme:effects:hover });
 				activeTheme:button:render(
 					ctx: ctx,
@@ -303,9 +303,9 @@ Class of Node is Button{
 					scaleFactor: sf,
 					effect: cfx
 				);
-			});
+			}
 			local Int is iconSz: (cr:width * 7) / 10;
-			if({ iconSz < 6 }, { iconSz: 6; });
+			if { iconSz < 6 } then { iconSz: 6; }
 			local Int is iconCol: if({ enabled }, {
 				activeTheme:foreground:background:fill:baseColorA():toArgb()
 			}, {
@@ -321,101 +321,101 @@ Class of Node is Button{
 				tintColor: iconCol,
 				useTint: true
 			);
-		});
+		}
 	}
 
 	## Executes paint overlay with [ctx].
 	replace Function is paintOverlay(DrawContext is ctx){
-		if({ dragStarted && DragDropState:shared:active }, {
+		if { dragStarted && DragDropState:shared:active } then {
 			DragDropState:shared:paintOverlay(ctx: ctx, theme: activeTheme, scale: activeScale);
-		});
+		}
 	}
 
 	## Processes overlay input [ev] and returns `true` if handled.
 	replace Function of Boolean is onOverlayEvent(InputEvent is ev){
-		if({ !dragPressActive && !dragStarted }, { return false; });
+		if { !dragPressActive && !dragStarted } then { return false; }
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
-		if({ pe:kind == 1 }, {
-			if({ dragPressActive && !dragStarted }, {
+		if { pe:kind == 1 } then {
+			if { dragPressActive && !dragStarted } then {
 				local Int is dx: pe:x - dragStartX;
 				local Int is dy: pe:y - dragStartY;
-				if({ dx * dx + dy * dy > 36 }, {
+				if { dx * dx + dy * dy > 36 } then {
 					dragStarted: true;
 					pressed: false;
 					anim:pressT:animateTo(target: 0.0, durationMs: 70);
 					DragDropState:shared:beginDrag(payload: dragPayload, label: label, x: pe:x, y: pe:y);
 					return true;
-				});
+				}
 				return false;
-			});
-			if({ dragStarted }, {
+			}
+			if { dragStarted } then {
 				DragDropState:shared:updatePointer(x: pe:x, y: pe:y);
 				return false;
-			});
-		});
-		if({ pe:kind == 2 && pe:isLeftButton() && !pe:pressed }, {
-			if({ dragStarted }, {
+			}
+		}
+		if { pe:kind == 2 && pe:isLeftButton() && !pe:pressed } then {
+			if { dragStarted } then {
 				dragStarted: false;
 				dragPressActive: false;
 				DragDropState:shared:finishDrag();
 				return true;
-			});
+			}
 			dragPressActive: false;
-		});
+		}
 		return false;
 	}
 
 	## Handles the handle event callback with [ev].
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
-		if({ !enabled }, { return false; });
+		if { !enabled } then { return false; }
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
-		if({ pe:kind == 1 }, {
+		if { pe:kind == 1 } then {
 			local Boolean is inside: containsPoint(x: pe:x, y: pe:y);
-			if({ inside != hovered }, {
+			if { inside != hovered } then {
 				hovered: inside;
 				anim:hoverT:animateTo(target: if({ inside }, { 1.0 }, { 0.0 }), durationMs: 110);
-			});
+			}
 			closeHovered: closable && inside && closeBtnRect():contains(px: pe:x, py: pe:y);
-			if({ !inside && pressed }, {
+			if { !inside && pressed } then {
 				pressed: false;
 				anim:pressT:animateTo(target: 0.0, durationMs: 70);
-			});
-			if({ !inside && closePressed }, {
+			}
+			if { !inside && closePressed } then {
 				closePressed: false;
-			});
+			}
 			return false;
-		});
-		if({ pe:kind == 2 && pe:isLeftButton() }, {
+		}
+		if { pe:kind == 2 && pe:isLeftButton() } then {
 			local Boolean is inside: containsPoint(x: pe:x, y: pe:y);
 			local Boolean is onCloseBtn: closable && inside && closeBtnRect():contains(px: pe:x, py: pe:y);
-			if({ pe:pressed && inside }, {
-				if({ onCloseBtn }, {
+			if { pe:pressed && inside } then {
+				if { onCloseBtn } then {
 					closePressed: true;
 					return true;
-				});
+				}
 				pressed: true;
 				anim:pressT:animateTo(target: 1.0, durationMs: 70);
-				if({ dragPayload != '' }, {
+				if { dragPayload != '' } then {
 					dragPressActive: true;
 					dragStarted: false;
 					dragStartX: pe:x;
 					dragStartY: pe:y;
-				});
+				}
 				return true;
-			});
-			if({ !pe:pressed && closePressed }, {
+			}
+			if { !pe:pressed && closePressed } then {
 				closePressed: false;
-				if({ onCloseBtn }, { onClose(); });
+				if { onCloseBtn } then { onClose(); }
 				return true;
-			});
-			if({ !pe:pressed && pressed }, {
+			}
+			if { !pe:pressed && pressed } then {
 				pressed: false;
 				dragPressActive: false;
 				anim:pressT:animateTo(target: 0.0, durationMs: 70);
-				if({ inside }, { onClick(); });
+				if { inside } then { onClick(); }
 				return true;
-			});
-		});
+			}
+		}
 		return false;
 	}
 }

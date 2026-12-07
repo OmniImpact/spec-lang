@@ -24,7 +24,7 @@ Class of Node is SelectPopupList{
 	}
 
 	local Function of Float is effItemHeightPt(){
-		if({ itemHeightPt >= 0.0 }, { return itemHeightPt; });
+		if { itemHeightPt >= 0.0 } then { return itemHeightPt; }
 		return activeTheme:sizes:baseTextPt + (activeTheme:sizes:compactControlPaddingPt * 2.0);
 	}
 
@@ -47,17 +47,17 @@ Class of Node is SelectPopupList{
 		local Int is minY: if({ ctx:hasClip }, { ctx:clipY }, { bounds:y });
 		local Int is maxY: if({ ctx:hasClip }, { ctx:clipY + ctx:clipH }, { bounds:y + bounds:height });
 		local Int is startIdx: if({ itemH > 0 }, { (minY - bounds:y) / itemH }, { 0 });
-		if({ startIdx < 0 }, { startIdx: 0; });
+		if { startIdx < 0 } then { startIdx: 0; }
 		local Int is endIdx: if({ itemH > 0 }, { ((maxY - bounds:y) / itemH) + 1 }, { options:length() - 1 });
-		if({ endIdx >= options:length() }, { endIdx: options:length() - 1; });
+		if { endIdx >= options:length() } then { endIdx: options:length() - 1; }
 
 		local Int is i: startIdx;
-		while({ i <= endIdx }, {
+		while { i <= endIdx } {
 			local Int is iy: bounds:y + (i * itemH);
-			if({ i == selectedIndex || i == hoverIndex }, {
+			if { i == selectedIndex || i == hoverIndex } then {
 				local EffectConfig is fx: if({ i == selectedIndex }, { activeTheme:effects:active }, { activeTheme:effects:hover });
 				activeTheme:button:render(ctx: ctx, x: bounds:x, y: iy, w: bounds:width, h: itemH, scaleFactor: sf, effect: fx);
-			});
+			}
 			ctx:drawText(
 				x: bounds:x + 6,
 				y: iy + ((itemH - th) / 2),
@@ -66,30 +66,30 @@ Class of Node is SelectPopupList{
 				pixelHeight: ph
 			);
 			i: i + 1;
-		});
+		}
 	}
 
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 		local Int is itemH: px(pt: effItemHeightPt() * activeTheme:sizes:uiScaleFactor);
-		if({ itemH <= 0 }, { return false; });
-		if({ pe:kind == 1 }, {
+		if { itemH <= 0 } then { return false; }
+		if { pe:kind == 1 } then {
 			local Int is prevHover: hoverIndex;
-			if({ bounds:contains(px: pe:x, py: pe:y) }, {
+			if { bounds:contains(px: pe:x, py: pe:y) } then {
 				local Int is idx: (pe:y - bounds:y) / itemH;
 				hoverIndex: if({ idx >= 0 && idx < options:length() }, { idx }, { -1 });
-			}, {
+			} else {
 				hoverIndex: -1;
-			});
+			}
 			return hoverIndex != prevHover;
-		});
-		if({ pe:kind == 2 && pe:isLeftButton() && !pe:pressed && bounds:contains(px: pe:x, py: pe:y) }, {
+		}
+		if { pe:kind == 2 && pe:isLeftButton() && !pe:pressed && bounds:contains(px: pe:x, py: pe:y) } then {
 			local Int is idx: (pe:y - bounds:y) / itemH;
-			if({ idx >= 0 && idx < options:length() }, {
+			if { idx >= 0 && idx < options:length() } then {
 				onPick(idx);
 				return true;
-			});
-		});
+			}
+		}
 		return false;
 	}
 }

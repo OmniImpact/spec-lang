@@ -140,9 +140,9 @@ Class is SpecTestUi{
 		:testsTotal: testsTotal;
 		:suiteNameToSlotId: nameToSlot;
 		:workerActive: [];
-		times(count: threads, worker: local Function(Int is _i){
+		times threads { (Int is _i)
 			:workerActive:push(item: 0);
-		});
+		}
 		:renderWorkersBar();
 	}
 
@@ -150,16 +150,16 @@ Class is SpecTestUi{
 		local Int is n: :workerActive:length();
 		local Int is activeCount: 0;
 		local String is boxes: '';
-		times(count: n, worker: local Function(Int is i){
+		times n { (Int is i)
 			local Int is st: :workerActive:get(index: i);
-			if({ i > 0 }, { boxes: boxes . ' '; });
-			if(check: { st != 0 }, then: {
+			if { i > 0 } then { boxes: boxes . ' '; }
+			if { st != 0 } then {
 				boxes: boxes . '■';
 				activeCount: activeCount + 1;
-			}, else: {
+			} else {
 				boxes: boxes . '□';
-			});
-		});
+			}
+		}
 		local String is rt: (activeCount as String) . '/' . (n as String) . ' active';
 		:wSec:updateText(index: :wBarSlot, text: boxes, rightText: rt);
 	}
@@ -167,20 +167,20 @@ Class is SpecTestUi{
 	Function is syncProgress(){
 		local Float is s1: if({ :testsTotal > 0 }, { (:testsCompleted as Float) / (:testsTotal as Float) }, { if({ :total > 0 }, { (:completedCount as Float) / (:total as Float) }, { 1.0 }) });
 		local Float is s2: if({ :total > 0 }, { (:startedCount as Float) / (:total as Float) }, { 1.0 });
-		if({ s1 > 1.0 }, { s1: 1.0; });
-		if({ s2 > 1.0 }, { s2: 1.0; });
+		if { s1 > 1.0 } then { s1: 1.0; }
+		if { s2 > 1.0 } then { s2: 1.0; }
 		local String is msg: (:completedCount as String) . '/' . (:total as String) . ' suites · ' . (:testsCompleted as String) . '/' . (:testsTotal as String) . ' tests (' . (:failedCount as String) . ' failed)';
 		:pSec:updateProgress(index: :pSlot, text: msg, stage1: s1, stage2: s2);
 	}
 
 	Function is onStarted(Int is threadIndex, String is itemPath){
 		:startedCount: :startedCount + 1;
-		if({ !:ui:directOutput }, {
-			if({ threadIndex >= 0 && threadIndex < :workerActive:length() }, {
+		if { !:ui:directOutput } then {
+			if { threadIndex >= 0 && threadIndex < :workerActive:length() } then {
 				:workerActive:set(index: threadIndex, item: 1);
-			});
+			}
 			:renderWorkersBar();
-		});
+		}
 
 		local Int is slotId: :sSec:addShapeThrobber(
 			shape: ThrobberShape:CIRCLE_DOT,
@@ -190,93 +190,93 @@ Class is SpecTestUi{
 			rightText: 'compiling'
 		);
 		:suiteNameToSlotId:set(key: itemPath, value: slotId);
-		if({ !:ui:directOutput }, {
+		if { !:ui:directOutput } then {
 			:syncProgress();
 			:ui:markDirty();
 			:ui:flushUnlocked();
-		});
+		}
 	}
 
 	Function is onCompiledReady(String is itemPath){
-		if({ :ui:directOutput }, { return; });
-		if({ :suiteNameToSlotId:has(key: itemPath) }, {
+		if { :ui:directOutput } then { return; }
+		if { :suiteNameToSlotId:has(key: itemPath) } then {
 			local Int is slotId: :suiteNameToSlotId:get(key: itemPath, default: 0);
 			:sSec:updateText(index: slotId, text: itemPath, rightText: 'queued');
 			:ui:markDirty();
 			:ui:flushUnlocked();
-		});
+		}
 	}
 
 	Function is onRunning(Int is threadIndex, String is itemPath){
-		if({ :ui:directOutput }, { return; });
-		if({ threadIndex >= 0 && threadIndex < :workerActive:length() }, {
+		if { :ui:directOutput } then { return; }
+		if { threadIndex >= 0 && threadIndex < :workerActive:length() } then {
 			:workerActive:set(index: threadIndex, item: 1);
-		});
+		}
 		:renderWorkersBar();
-		if({ :suiteNameToSlotId:has(key: itemPath) }, {
+		if { :suiteNameToSlotId:has(key: itemPath) } then {
 			local Int is slotId: :suiteNameToSlotId:get(key: itemPath, default: 0);
 			:sSec:updateText(index: slotId, text: itemPath, rightText: 'running');
 			:ui:markDirty();
 			:ui:flushUnlocked();
-		});
+		}
 	}
 
 	Function is onWorkerIdle(Int is threadIndex){
-		if({ :ui:directOutput }, { return; });
-		if({ threadIndex >= 0 && threadIndex < :workerActive:length() }, {
+		if { :ui:directOutput } then { return; }
+		if { threadIndex >= 0 && threadIndex < :workerActive:length() } then {
 			:workerActive:set(index: threadIndex, item: 0);
-		});
+		}
 		:renderWorkersBar();
 	}
 
 	Function is onResult(String is name, Boolean is passed, String is note, Int is expectedTests, Int is tPassed, Int is tFailed){
 		:completedCount: :completedCount + 1;
-		if({ passed }, { :passedCount: :passedCount + 1; });
-		if({ !passed }, { :failedCount: :failedCount + 1; });
+		if { passed } then { :passedCount: :passedCount + 1; }
+		if { !passed } then { :failedCount: :failedCount + 1; }
 		local Int is actualTests: tPassed + tFailed;
-		if({ actualTests <= 0 }, {
+		if { actualTests <= 0 } then {
 			actualTests: if({ expectedTests > 0 }, { expectedTests }, { 1 });
-			if({ passed }, {
+			if { passed } then {
 				tPassed: actualTests;
 				tFailed: 0;
-			}, {
+			} else {
 				tPassed: 0;
 				tFailed: actualTests;
-			});
-		});
+			}
+		}
 		:testsTotal: :testsTotal + (actualTests - expectedTests);
 		:testsCompleted: :testsCompleted + actualTests;
 		:testsPassed: :testsPassed + tPassed;
 		:testsFailed: :testsFailed + tFailed;
 
-		if({ :suiteNameToSlotId:has(key: name) }, {
+		if { :suiteNameToSlotId:has(key: name) } then {
 			local Int is slotId: :suiteNameToSlotId:get(key: name, default: 0);
 			local String is rt: if({ passed }, { 'passed' }, { 'failed' });
-			if({ :ui:directOutput }, {
+			if { :ui:directOutput } then {
 				local Int is pct: if({ :total > 0 }, { (:completedCount * 100) / :total }, { 100 });
 				rt: rt . ' · ' . (pct as String) . '% (' . (:completedCount as String) . '/' . (:total as String) . ')';
-			});
+			}
 			local String is badge: if({ passed }, { '●' }, { '✘' });
 			local CleoColor is c: if({ passed }, { CleoColor:ansi(code: 255) }, { CleoColor:ansi(code: 242) });
 			:sSec:resolveSlot(index: slotId, badge: badge, text: name, color: c, rightText: rt);
 			:ui:commitSlotUnlocked(section: :sSec, slotId: slotId);
 			:sSec:removeSlot(index: slotId);
-		});
+		}
 
-		if({ !:ui:directOutput }, {
+		if { !:ui:directOutput } then {
 			:syncProgress();
 			:ui:markDirty();
 			:ui:flushUnlocked();
-		});
+		}
 	}
 
 	Function is onMetrics(Int is cpuUs, Int is rssKb){
 		:totalCpuUs: :totalCpuUs + cpuUs;
-		if({ rssKb > 0 }, {
+		if { rssKb > 0 } then {
 			:totalRssKb: :totalRssKb + rssKb;
 			:metricSamples: :metricSamples + 1;
-			if({ rssKb > :peakRssKb }, { :peakRssKb: rssKb; });
-		});
+			if { rssKb > :peakRssKb } then { :peakRssKb: rssKb; }
+		}
 	}
 
 	Function of String is fmtSec(Int is ms){
@@ -520,15 +520,15 @@ Class is SpecUnit{
 	## Probes once at startup for GNU `timeout` or Homebrew `gtimeout`.
 	## Returns empty string on Windows or POSIX hosts without either (e.g. vanilla macOS).
 	Function of String is detectTimeoutTool(){
-		if(check: { Process:osName() == 'windows' }, then: {
+		if { Process:osName() == 'windows' } then {
 			return '';
-		});
-		if(check: { Process:execute(command: 'sh', args: Array(['-c', 'command -v timeout >/dev/null 2>&1'])) == 0 }, then: {
+		}
+		if { Process:execute(command: 'sh', args: Array(['-c', 'command -v timeout >/dev/null 2>&1'])) == 0 } then {
 			return 'timeout';
-		});
-		if(check: { Process:execute(command: 'sh', args: Array(['-c', 'command -v gtimeout >/dev/null 2>&1'])) == 0 }, then: {
+		}
+		if { Process:execute(command: 'sh', args: Array(['-c', 'command -v gtimeout >/dev/null 2>&1'])) == 0 } then {
 			return 'gtimeout';
-		});
+		}
 		return '';
 	}
 
@@ -537,49 +537,49 @@ Class is SpecUnit{
 
 		:timeoutTool: :detectTimeoutTool();
 		local String is specBin: cli:getString(name: 'spec', default: 'bin/spec');
-		if(check: { specBin == '.' || specBin == '' }, then: {
+		if { specBin == '.' || specBin == '' } then {
 			specBin: 'bin/spec';
-		});
+		}
 		local String is root: cli:getString(name: 'root', default: '.');
 		local String is dirsRaw: cli:getString(name: 'tests', default: '');
 		local String is srcDirsRaw: cli:getString(name: 'source-dirs', default: '');
 		local Boolean is useLlvm: cli:getBool(name: 'llvm');
 		local Boolean is prettyMode: cli:getBool(name: 'pretty');
 		local String is srcDirFlags: :buildSourceDirFlags(raw: srcDirsRaw);
-		if(check: { useLlvm }, then: {
+		if { useLlvm } then {
 			srcDirFlags: ' --llvm' . srcDirFlags;
-		});
+		}
 		local Int is cores: Process:threadCount();
 		local Int is threads: if(check: { cli:has(name: 'threads') }, then: {
 			cli:getInt(name: 'threads', default: 1)
 		}, else: {
 			cores - 2
 		});
-		if(check: { threads < 1 }, then: {
+		if { threads < 1 } then {
 			threads: 1;
-		});
+		}
 		local Int is timeoutSec: cli:getInt(name: 'timeout', default: 120);
-		if(check: { timeoutSec < 5 }, then: {
+		if { timeoutSec < 5 } then {
 			timeoutSec: 5;
-		});
+		}
 		local Int is compileTimeoutSec: cli:getInt(name: 'compile-timeout', default: 300);
-		if(check: { compileTimeoutSec < 10 }, then: {
+		if { compileTimeoutSec < 10 } then {
 			compileTimeoutSec: 10;
-		});
+		}
 		:enqueueDirs(dirsRaw: dirsRaw, root: root);
 		:sortQueueByPriority();
 		local Int is total: SpecTestRegistry:queue:length();
-		if(check: { total == 0 }, then: {
+		if { total == 0 } then {
 			line(color256(code: 203, text: 'specunit: no test suites found in: ' . dirsRaw));
 			exit(status: 1);
-		});
+		}
 		local Int is testsTotal: 0;
 		SpecTestRegistry:queue:each(action: local Function(WorkItem is wi){
 			testsTotal: testsTotal + wi:expectedTests;
 		});
-		if(check: { threads > total }, then: {
+		if { threads > total } then {
 			threads: total;
-		});
+		}
 
 		# Grayscale Cleo UI at 100% terminal width (direct line-by-line by default; interactive with --pretty)
 		local Cleo is ui: Cleo:init(
@@ -611,9 +611,9 @@ Class is SpecUnit{
 			fgColor: CleoColor:ansi(code: 250)
 		);
 		local Int is wBarSlot: -1;
-		if(check: { prettyMode }, then: {
+		if { prettyMode } then {
 			wBarSlot: wSec:addLine(text: '', color: CleoColor:ansi(code: 252), rightText: '0/' . (threads as String) . ' active');
-		});
+		}
 
 		local CleoSection is rSec: ui:addSection(
 			title: ' Results ',
@@ -631,7 +631,7 @@ Class is SpecUnit{
 			fgColor: CleoColor:ansi(code: 250)
 		);
 		local Int is pSlot: -1;
-		if(check: { prettyMode }, then: {
+		if { prettyMode } then {
 			pSlot: pSec:addProgressArea(
 				text: '0/' . (total as String) . ' suites · 0/' . (testsTotal as String) . ' tests (' . specBin . ')',
 				stage1Color: CleoColor:ansi(code: 252),
@@ -639,7 +639,7 @@ Class is SpecUnit{
 				trackColor: CleoColor:ansi(code: 236),
 				showTwoStagePercent: true
 			);
-		});
+		}
 
 		SpecTestRegistry:setupUi(ui: ui, wSec: wSec, wBarSlot: wBarSlot, sSec: sSec, rSec: rSec, pSec: pSec, pSlot: pSlot, total: total, testsTotal: testsTotal, threads: threads, nameToSlot: nameToSlot);
 		local Int is startMs: Time:monotonicMs();
@@ -648,36 +648,36 @@ Class is SpecUnit{
 			ui:start(scope: scope);
 
 			local Array of Task is workers: Array();
-			times(count: threads, worker: local Function(Int is ti){
+			times threads { (Int is ti)
 				local Task is wt: scope:spawn(task: local Function(){
 					local SpecUnit is runner: roRunner:get();
 					local Boolean is keepGoing: true;
-					while({ keepGoing }, {
+					while { keepGoing } {
 						# Running takes precedence over compiling whenever a compiled test is ready.
 						local ReadyRunItem is rItem: SpecTestRegistry:nextReadyRun();
-						if(check: { rItem:idx >= 0 }, then: {
+						if { rItem:idx >= 0 } then {
 							SpecTestRegistry:markRunning(threadIndex: ti, itemPath: rItem:item:path);
 							runner:executeReadyItem(rItem: rItem, specBin: specBin, root: root, timeoutSec: timeoutSec);
 							SpecTestRegistry:markWorkerIdle(threadIndex: ti);
-						}, else: {
+						} else {
 							local Int is idx: SpecTestRegistry:nextCompileIndex();
-							if(check: { idx >= 0 }, then: {
+							if { idx >= 0 } then {
 								local WorkItem is item: SpecTestRegistry:queue:get(index: idx);
 								SpecTestRegistry:markStarted(threadIndex: ti, itemPath: item:path);
 								runner:compileItem(item: item, idx: idx, specBin: specBin, root: root, srcDirFlags: srcDirFlags, timeoutSec: compileTimeoutSec);
 								SpecTestRegistry:markWorkerIdle(threadIndex: ti);
-							}, else: {
-								if(check: { SpecTestRegistry:hasPendingWork() }, then: {
+							} else {
+								if { SpecTestRegistry:hasPendingWork() } then {
 									Process:sleep(milliseconds: 10);
-								}, else: {
+								} else {
 									keepGoing: false;
-								});
-							});
-						});
-					});
+								}
+							}
+						}
+					}
 				});
 				workers:add(item: wt);
-			});
+			}
 			scope:awaitAll(group: workers);
 
 			local Int is wallMs: Time:monotonicMs() - startMs;
@@ -689,43 +689,43 @@ Class is SpecUnit{
 
 	Function of String is buildSourceDirFlags(String is raw){
 		local String is out: '';
-		if(check: { raw != '' }, then: {
+		if { raw != '' } then {
 			raw:split(delimiter: ','):each(action: local Function(String is seg){
 				local String is sd: seg:trim();
-				if(check: { sd != '' }, then: {
+				if { sd != '' } then {
 					out: out . ' -s "' . sd . '"';
-				});
+				}
 			});
-		});
+		}
 		local String is exeDir: Dir:exeDir();
-		if(check: { exeDir != '' }, then: {
+		if { exeDir != '' } then {
 			local String is bundledUnit: exeDir . '/../utilities/specunit/src';
-			if(check: { !fileExists(path: bundledUnit) }, then: {
+			if { !fileExists(path: bundledUnit) } then {
 				bundledUnit: exeDir . '/../utilities/specunit';
-			});
-			if(check: { fileExists(path: bundledUnit) }, then: {
+			}
+			if { fileExists(path: bundledUnit) } then {
 				out: out . ' -s "' . bundledUnit . '"';
-			});
+			}
 			local String is bundledCompiler: exeDir . '/../compiler/src';
-			if(check: { fileExists(path: bundledCompiler) }, then: {
+			if { fileExists(path: bundledCompiler) } then {
 				out: out . ' -s "' . bundledCompiler . '"';
-			});
+			}
 			local String is bundledStdlib: exeDir . '/../stdlib/src';
-			if(check: { fileExists(path: bundledStdlib) }, then: {
+			if { fileExists(path: bundledStdlib) } then {
 				out: out . ' -s "' . bundledStdlib . '"';
-			});
+			}
 			local String is bundledTooling: exeDir . '/../tooling/src';
-			if(check: { fileExists(path: bundledTooling) }, then: {
+			if { fileExists(path: bundledTooling) } then {
 				out: out . ' -s "' . bundledTooling . '"';
-			});
-		});
+			}
+		}
 		return out;
 	}
 
 	Function of String is resolveItemPath(String is root, String is relOrAbs){
-		if(check: { relOrAbs:startsWith(prefix: '/') || (relOrAbs:length() >= 2 && relOrAbs:substring(start: 1, end: 2) == ':') }, then: {
+		if { relOrAbs:startsWith(prefix: '/') || (relOrAbs:length() >= 2 && relOrAbs:substring(start: 1, end: 2) == ':') } then {
 			return relOrAbs;
-		});
+		}
 		return root . '/' . relOrAbs;
 	}
 
@@ -736,14 +736,14 @@ Class is SpecUnit{
 			local String is seg: if(check: { segRaw:endsWith(suffix: "\r") }, then: { segRaw:substring(start: 0, end: segRaw:length() - 1); }, else: { segRaw; });
 			seg:split(delimiter: ','):each(action: local Function(String is dirRaw){
 				local String is dir: if(check: { dirRaw:endsWith(suffix: "\r") }, then: { dirRaw:substring(start: 0, end: dirRaw:length() - 1); }, else: { dirRaw; });
-				if(check: { dir != '' }, then: {
+				if { dir != '' } then {
 					local String is absDir: :resolveItemPath(root: root, relOrAbs: dir);
-					if(check: { !fileExists(path: absDir) }, then: {
+					if { !fileExists(path: absDir) } then {
 						line(color256(code: 203, text: 'specunit: test directory not found: ' . dir));
 						exit(status: 1);
-					});
+					}
 					:enqueueTree(absDir: absDir, relDir: dir . '/');
-				});
+				}
 			});
 		});
 	}
@@ -754,19 +754,19 @@ Class is SpecUnit{
 	## `#!` banner classifies it.
 	Function is enqueueTree(String is absDir, String is relDir){
 		Dir:dirList(path: absDir):each(action: local Function(String is name){
-			if(check: { name:startsWith(prefix: '.') }, then: {
+			if { name:startsWith(prefix: '.') } then {
 				return;
-			});
+			}
 			local String is childAbs: absDir . '/' . name;
 			local String is childRel: relDir . name;
 			local Array of String is children: Dir:dirList(path: childAbs);
-			if(check: { children:length() > 0 }, then: {
+			if { children:length() > 0 } then {
 				:enqueueTree(absDir: childAbs, relDir: childRel . '/');
-			}, else: {
-				if(check: { name:endsWith(suffix: '.spec') && fileRead(path: childAbs, default: '') != '' }, then: {
+			} else {
+				if { name:endsWith(suffix: '.spec') && fileRead(path: childAbs, default: '') != '' } then {
 					:enqueueFile(relPath: childRel);
-				});
-			});
+				}
+			}
 		});
 	}
 
@@ -776,9 +776,9 @@ Class is SpecUnit{
 		local Int is count: 0;
 		content:split(delimiter: "\n"):each(action: local Function(String is segRaw){
 			local String is t: segRaw:trim();
-			if(check: { t:startsWith(prefix: 'Function is test') && t:contains(needle: '(') }, then: {
+			if { t:startsWith(prefix: 'Function is test') && t:contains(needle: '(') } then {
 				count: count + 1;
-			});
+			}
 		});
 		return if(check: { count > 0 }, then: { count; }, else: { 1; });
 	}
@@ -787,26 +787,26 @@ Class is SpecUnit{
 	## ascending (lower numbers such as -100 are queued first).
 	Function is sortQueueByPriority(){
 		local Int is n: SpecTestRegistry:queue:length();
-		range(start: 1, end: n, worker: local Function(Int is i){
+		range 1 n { (Int is i)
 			local WorkItem is keyItem: SpecTestRegistry:queue:get(index: i);
 			local Int is keyPrio: keyItem:priorityPosition;
 			local Int is j: i - 1;
-			while({ j >= 0 && SpecTestRegistry:queue:get(index: j):priorityPosition > keyPrio }, {
+			while { j >= 0 && SpecTestRegistry:queue:get(index: j):priorityPosition > keyPrio } {
 				SpecTestRegistry:queue:set(index: j + 1, item: SpecTestRegistry:queue:get(index: j));
 				j: j - 1;
-			});
+			}
 			SpecTestRegistry:queue:set(index: j + 1, item: keyItem);
-		});
+		}
 	}
 
 	Function of Boolean is isSuiteClassSource(String is content){
 		local Boolean is found: false;
 		content:split(delimiter: "\n"):each(action: local Function(String is segRaw){
-			if({ found }, { return; });
+			if { found } then { return; }
 			local String is trimmed: segRaw:trim();
-			if({ trimmed:startsWith(prefix: 'Class of ') && trimmed:contains(needle: 'SpecUnitTest') }, {
+			if { trimmed:startsWith(prefix: 'Class of ') && trimmed:contains(needle: 'SpecUnitTest') } then {
 				found: true;
-			});
+			}
 		});
 		return found;
 	}
@@ -816,15 +816,15 @@ Class is SpecUnit{
 	## extend the base test class are not runnable as suites.
 	Function is enqueueFile(String is relPath){
 		local String is content: fileRead(path: relPath, default: '');
-		if(check: { content == '' || !:isSuiteClassSource(content: content) }, then: {
+		if { content == '' || !:isSuiteClassSource(content: content) } then {
 			return;
-		});
+		}
 		local Int is prio: 0;
 		content:split(delimiter: "\n"):each(action: local Function(String is segRaw){
 			local String is seg: if(check: { segRaw:endsWith(suffix: "\r") }, then: { segRaw:substring(start: 0, end: segRaw:length() - 1); }, else: { segRaw; });
-			if(check: { seg:startsWith(prefix: '#! priorityPosition: ') }, then: {
+			if { seg:startsWith(prefix: '#! priorityPosition: ') } then {
 				prio: seg:substring(start: 21, end: seg:length()):trim():parseInt(default: 0);
-			});
+			}
 		});
 		local Int is estTests: :estimateTestCount(content: content);
 		SpecTestRegistry:queue:add(item: WorkItem:init(itemPath: relPath, itemKind: 'suite', itemExpect: [], source: '', expectedTests: estTests, priorityPosition: prio));
@@ -838,35 +838,35 @@ Class is SpecUnit{
 		local String is curSrc: '';
 		content:split(delimiter: "\n"):each(action: local Function(String is segRaw){
 			local String is seg: if(check: { segRaw:endsWith(suffix: "\r") }, then: { segRaw:substring(start: 0, end: segRaw:length() - 1); }, else: { segRaw; });
-			if(check: { seg:startsWith(prefix: '#! case: ') }, then: {
-				if(check: { curCase != '' }, then: {
+			if { seg:startsWith(prefix: '#! case: ') } then {
+				if { curCase != '' } then {
 					SpecTestRegistry:queue:add(item: WorkItem:init(itemPath: relPath . '#' . curCase, itemKind: 'negative-case', itemExpect: curExpect, source: curSrc, expectedTests: 1, priorityPosition: prio));
-				});
+				}
 				curCase: seg:substring(start: 9, end: seg:length()):trim();
 				curExpect: [];
 				curSrc: '';
-			}, else: {
-				if(check: { curCase != '' }, then: {
-					if(check: { seg:startsWith(prefix: '#! expect: ') }, then: {
+			} else {
+				if { curCase != '' } then {
+					if { seg:startsWith(prefix: '#! expect: ') } then {
 						curExpect:push(item: seg:substring(start: 11, end: seg:length()));
-					}, else: {
+					} else {
 						curSrc: curSrc . seg . "\n";
-					});
-				});
-			});
+					}
+				}
+			}
 		});
-		if(check: { curCase != '' }, then: {
+		if { curCase != '' } then {
 			SpecTestRegistry:queue:add(item: WorkItem:init(itemPath: relPath . '#' . curCase, itemKind: 'negative-case', itemExpect: curExpect, source: curSrc, expectedTests: 1, priorityPosition: prio));
-		});
+		}
 	}
 
 	## Wraps a shell command with `<timeoutTool> --kill-after=5 <timeoutSec>s`
 	## when GNU `timeout` or `gtimeout` is available so hung compiles or hung
 	## test binaries are cleanly terminated.
 	Function of String is withTimeout(String is cmd, Int is timeoutSec){
-		if(check: { :timeoutTool == '' }, then: {
+		if { :timeoutTool == '' } then {
 			return cmd;
-		});
+		}
 		return :timeoutTool . ' --kill-after=5 ' . (timeoutSec as String) . 's ' . cmd;
 	}
 
@@ -875,13 +875,13 @@ Class is SpecUnit{
 		local Int is p: 0;
 		local Int is f: 0;
 		out:split(delimiter: "\n"):each(action: local Function(String is ln){
-			if(check: { ln:startsWith(prefix: '[PASS] ') }, then: {
+			if { ln:startsWith(prefix: '[PASS] ') } then {
 				p: p + 1;
-			}, else: {
-				if(check: { ln:startsWith(prefix: '[FAIL] ') }, then: {
+			} else {
+				if { ln:startsWith(prefix: '[FAIL] ') } then {
 					f: f + 1;
-				});
-			});
+				}
+			}
 		});
 		return [p, f];
 	}
@@ -890,11 +890,11 @@ Class is SpecUnit{
 	## items (`suite`, `run-fail`) enqueue their compiled binary onto
 	## `SpecTestRegistry:readyRuns` so any free worker runs it with priority.
 	Function is compileItem(WorkItem is item, Int is idx, String is specBin, String is root, String is srcDirFlags, Int is timeoutSec){
-		if(check: { item:kind == 'negative' || item:kind == 'negative-case' }, then: {
+		if { item:kind == 'negative' || item:kind == 'negative-case' } then {
 			:runNegative(item: item, idx: idx, specBin: specBin, root: root, srcDirFlags: srcDirFlags, timeoutSec: timeoutSec);
 			SpecTestRegistry:finishCompileOnly();
 			return;
-		});
+		}
 		local String is src: :resolveItemPath(root: root, relOrAbs: item:path);
 		local String is exeSuffix: if(check: { Process:osName() == 'windows' }, then: { '.exe' }, else: { '.bin' });
 		local String is bin: :workPath(suffix: exeSuffix, idx: idx, stem: :fileStem(path: item:path));
@@ -905,18 +905,18 @@ Class is SpecUnit{
 		local Int is cStatus: cRes:getInt(key: 'exit', default: -1);
 		local Int is cCpu: cRes:getInt(key: 'cpu_us', default: 0);
 		local Int is cRss: cRes:getInt(key: 'rss_kb', default: 0);
-		if(check: { cStatus != 0 }, then: {
+		if { cStatus != 0 } then {
 			SpecTestRegistry:recordMetrics(cpuUs: cCpu, rssKb: cRss);
 			local String is diag: fileRead(path: compileOut, default: '');
 			local String is note: if(check: { cStatus == 124 || cStatus == 137 }, then: { 'compilation timed out after ' . (timeoutSec as String) . 's (killed)'; }, else: { 'compilation failed: ' . :firstLine(text: diag); });
 			SpecTestRegistry:addResult(name: item:path, passed: false, note: note, report: diag, expectedTests: item:expectedTests, tPassed: 0, tFailed: item:expectedTests);
 			:safeRemove(path: compileOut);
-			if(check: { File:fileExists(path: bin) }, then: {
+			if { File:fileExists(path: bin) } then {
 				:safeRemove(path: bin);
-			});
+			}
 			SpecTestRegistry:finishCompileOnly();
 			return;
-		});
+		}
 		:safeRemove(path: compileOut);
 		SpecTestRegistry:enqueueReadyRun(rItem: ReadyRunItem:init(item: item, idx: idx, binPath: bin, compileCpuUs: cCpu, compileRssKb: cRss));
 	}
@@ -941,41 +941,41 @@ Class is SpecUnit{
 		local String is note: '';
 		local Int is tPassed: 0;
 		local Int is tFailed: 0;
-		if(check: { item:kind == 'run-fail' }, then: {
-			if(check: { timedOut }, then: {
+		if { item:kind == 'run-fail' } then {
+			if { timedOut } then {
 				passed: false;
 				note: 'timed out after ' . (timeoutSec as String) . 's (killed)';
-			}, else: {
-				if(check: { rStatus == 0 }, then: {
+			} else {
+				if { rStatus == 0 } then {
 					passed: false;
 					note: 'exited 0 but must fail';
-				}, else: {
-					if(check: { !:allPresent(text: out, expect: item:expect) }, then: {
+				} else {
+					if { !:allPresent(text: out, expect: item:expect) } then {
 						passed: false;
 						note: 'missing expected run diagnostic';
-					});
-				});
-			});
+					}
+				}
+			}
 			tPassed: if(check: { passed }, then: { 1; }, else: { 0; });
 			tFailed: if(check: { passed }, then: { 0; }, else: { 1; });
-		}, else: {
+		} else {
 			passed: rStatus == 0;
 			local [Int] is counts: :countReportTests(out: out);
 			tPassed: counts:get(index: 0);
 			tFailed: counts:get(index: 1);
-			if(check: { timedOut }, then: {
+			if { timedOut } then {
 				passed: false;
 				note: 'timed out after ' . (timeoutSec as String) . 's (killed)';
-			}, else: {
-				if(check: { passed && !out:contains(needle: 'SpecUnit') }, then: {
+			} else {
+				if { passed && !out:contains(needle: 'SpecUnit') } then {
 					passed: false;
 					note: 'exited 0 but produced no SpecUnit report table';
-				});
-				if(check: { !passed && note == '' }, then: {
+				}
+				if { !passed && note == '' } then {
 					note: 'exit ' . (rStatus as String) . ' — ' . :firstLine(text: out);
-				});
-			});
-		});
+				}
+			}
+		}
 		SpecTestRegistry:addResult(name: item:path, passed: passed, note: note, report: out, expectedTests: item:expectedTests, tPassed: tPassed, tFailed: tFailed);
 		:safeRemove(path: bin);
 		:safeRemove(path: runOut);
@@ -986,13 +986,13 @@ Class is SpecUnit{
 	Function is runNegative(WorkItem is item, Int is idx, String is specBin, String is root, String is srcDirFlags, Int is timeoutSec){
 		local String is src: '';
 		local Boolean is tempSrc: false;
-		if(check: { item:kind == 'negative-case' }, then: {
+		if { item:kind == 'negative-case' } then {
 			src: :workPath(suffix: '.spec', idx: idx, stem: 'negcase');
 			fileWrite(path: src, content: item:inlineSource, onSuccess: local Function(Int is _n){}, onError: local Function(SpecError of FileError is _e){});
 			tempSrc: true;
-		}, else: {
+		} else {
 			src: :resolveItemPath(root: root, relOrAbs: item:path);
-		});
+		}
 		local String is compileOut: :workPath(suffix: '.compile', idx: idx, stem: :fileStem(path: item:path));
 		local String is compileCmd: :withTimeout(cmd: '"' . specBin . '" --quiet --threads 1' . srcDirFlags . ' -i "' . src . '" -o "/dev/null"', timeoutSec: timeoutSec);
 		local Array of String is cArgs: Array(['-c', 'cd "' . root . '" && ' . compileCmd . ' > "' . compileOut . '" 2>&1']);
@@ -1002,34 +1002,34 @@ Class is SpecUnit{
 		local String is cText: fileRead(path: compileOut, default: '');
 		local Boolean is passed: true;
 		local String is note: '';
-		if(check: { cStatus == 124 || cStatus == 137 }, then: {
+		if { cStatus == 124 || cStatus == 137 } then {
 			passed: false;
 			note: 'compilation timed out after ' . (timeoutSec as String) . 's (killed)';
-		}, else: {
-			if(check: { cStatus == 0 }, then: {
+		} else {
+			if { cStatus == 0 } then {
 				passed: false;
 				note: 'compilation succeeded but must fail';
-			}, else: {
-				if(check: { !:allPresent(text: cText, expect: item:expect) }, then: {
+			} else {
+				if { !:allPresent(text: cText, expect: item:expect) } then {
 					passed: false;
 					note: 'missing expected diagnostic';
-				});
-			});
-		});
+				}
+			}
+		}
 		local Int is tp: if(check: { passed }, then: { 1; }, else: { 0; });
 		local Int is tf: if(check: { passed }, then: { 0; }, else: { 1; });
 		SpecTestRegistry:addResult(name: item:path, passed: passed, note: note, report: cText, expectedTests: 1, tPassed: tp, tFailed: tf);
 		:safeRemove(path: compileOut);
-		if(check: { tempSrc }, then: {
+		if { tempSrc } then {
 			:safeRemove(path: src);
-		});
+		}
 	}
 
 	## Removes a temporary test artifact, ignoring transient Windows file-lock errors.
 	Function is safeRemove(String is path){
-		if(check: { path == '' || !File:fileExists(path: path) }, then: {
+		if { path == '' || !File:fileExists(path: path) } then {
 			return;
-		});
+		}
 		fileRemove(path: path, onError: local Function(SpecError of FileError is _e){});
 	}
 
@@ -1044,24 +1044,24 @@ Class is SpecUnit{
 		local Int is passed: 0;
 		local Int is failed: 0;
 		SpecTestRegistry:results:each(action: local Function(SuiteResult is r){
-			if(check: { r:passed }, then: {
+			if { r:passed } then {
 				passed: passed + 1;
-			}, else: {
+			} else {
 				failed: failed + 1;
-			});
+			}
 		});
-		if(check: { failed > 0 }, then: {
+		if { failed > 0 } then {
 			line('');
 			line(bold() . color256(code: 203, text: '== Failures =='));
 			SpecTestRegistry:results:each(action: local Function(SuiteResult is r){
-				if(check: { !r:passed }, then: {
+				if { !r:passed } then {
 					line(color256(code: 203, text: '[FAIL] ' . r:name . '  ' . r:note));
-					if(check: { r:report != '' }, then: {
+					if { r:report != '' } then {
 						line(color256(code: 203, text: r:report));
-					});
-				});
+					}
+				}
 			});
-		});
+		}
 		local Int is exitCode: if(check: { failed > 0 }, then: { 1 }, else: { 0 });
 		exit(status: exitCode);
 	}
@@ -1070,18 +1070,18 @@ Class is SpecUnit{
 	Function of Boolean is allPresent(String is text, [String] is expect){
 		local Boolean is all: true;
 		each(list: expect, action: local Function(String is msg){
-			if(check: { !text:contains(needle: msg) }, then: {
+			if { !text:contains(needle: msg) } then {
 				all: false;
-			});
+			}
 		});
 		return all;
 	}
 
 	## The first line of [text] — the compile/run diagnostic headline.
 	Function of String is firstLine(String is text){
-		if(check: { text == '' }, then: {
+		if { text == '' } then {
 			return '';
-		});
+		}
 		local Int is nl: text:indexOf(search: "\n", default: text:length());
 		return text:substring(start: 0, end: nl);
 	}

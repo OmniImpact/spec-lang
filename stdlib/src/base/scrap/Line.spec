@@ -95,21 +95,21 @@ Class of Node is Line{
 				if({ c:isBoundedH() }, { c:maxH }, { px(pt: (activeTheme:sizes:baseTextPt * 4.0) * uiSf) })
 			})
 		});
-		if({ orientation == 0 }, {
+		if { orientation == 0 } then {
 			return Size(width: c:clampW(w: len), height: c:clampH(h: th));
-		});
+		}
 		return Size(width: c:clampW(w: th), height: c:clampH(h: len));
 	}
 
 	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
-		if({ bounds:width <= 0 || bounds:height <= 0 }, { return; });
+		if { bounds:width <= 0 || bounds:height <= 0 } then { return; }
 		local Int is col: if({ color != 0 }, {
 			color
 		}, {
 			activeTheme:foreground:edge:color:toArgb()
 		});
-		if({ orientation == 0 }, {
+		if { orientation == 0 } then {
 			Line:draw(
 				ctx: ctx,
 				x: bounds:x,
@@ -121,7 +121,7 @@ Class of Node is Line{
 				style: style,
 				secondaryColor: secondaryColor
 			);
-		}, {
+		} else {
 			Line:draw(
 				ctx: ctx,
 				x: bounds:x,
@@ -133,6 +133,6 @@ Class of Node is Line{
 				style: style,
 				secondaryColor: secondaryColor
 			);
-		});
+		}
 	}
 }

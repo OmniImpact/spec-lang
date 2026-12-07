@@ -19,10 +19,10 @@ Class of Frame is MessagePanel{
 	Function is onCancel: local Function(){};
 
 	replace Function of Boolean is onKey(KeyEvent is event){
-		if({ (saveFocus:focused || discardFocus:focused || cancelFocus:focused) && event:isEsc() }, {
+		if { (saveFocus:focused || discardFocus:focused || cancelFocus:focused) && event:isEsc() } then {
 			onCancel();
 			return true;
-		});
+		}
 		false;
 	}
 

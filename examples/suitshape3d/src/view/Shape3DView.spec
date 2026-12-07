@@ -61,7 +61,7 @@ Class of SuitView is Shape3DView{
 
 		# Reactive bindings from ViewModel Emitters -> SuitApp / MenuEntry state
 		vm:running:collect(onEmit: local Function(Boolean is active){
-			if({ !active }, { app:stop(); });
+			if { !active } then { app:stop(); }
 		});
 		vm:targetFps:collect(onEmit: local Function(Int is fps){
 			app:setTargetFps(fps: fps);

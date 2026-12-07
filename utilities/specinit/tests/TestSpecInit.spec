@@ -21,41 +21,41 @@ Class of SpecUnitTest is TestSpecInit{
 	}
 
 	local Function of String is resolveRoot(){
-		if({ fileExists(path: 'utilities/specinit/src/SpecInit.spec') }, {
+		if { fileExists(path: 'utilities/specinit/src/SpecInit.spec') } then {
 			return '.';
-		});
+		}
 		local String is specEnv: Process:getEnv(key: 'SPEC_BIN', default: '');
-		if({ specEnv != '' }, {
+		if { specEnv != '' } then {
 			local String is d: :dirOf(path: specEnv);
-			if({ fileExists(path: d . '/../utilities/specinit/src/SpecInit.spec') }, {
+			if { fileExists(path: d . '/../utilities/specinit/src/SpecInit.spec') } then {
 				return d . '/..';
-			});
-		});
+			}
+		}
 		local String is exeDir: Dir:exeDir();
-		if({ exeDir != '' && fileExists(path: exeDir . '/../utilities/specinit/src/SpecInit.spec') }, {
+		if { exeDir != '' && fileExists(path: exeDir . '/../utilities/specinit/src/SpecInit.spec') } then {
 			return exeDir . '/..';
-		});
+		}
 		return '.';
 	}
 
 	local Function of String is resolveCompiler(String is root){
 		local String is envBin: Process:getEnv(key: 'SPEC_BIN', default: '');
-		if({ envBin != '' && fileExists(path: envBin) }, {
+		if { envBin != '' && fileExists(path: envBin) } then {
 			return envBin;
-		});
+		}
 		local String is exeSuf: Uri:exeSuffix();
-		if({ fileExists(path: root . '/bin/spec' . exeSuf) }, {
+		if { fileExists(path: root . '/bin/spec' . exeSuf) } then {
 			return root . '/bin/spec' . exeSuf;
-		});
+		}
 		return 'bin/spec' . exeSuf;
 	}
 
 	local Function of String is resolveSpecInit(String is root){
 		local String is exeSuf: Uri:exeSuffix();
 		local String is cand: root . '/bin/specinit' . exeSuf;
-		if({ fileExists(path: cand) }, {
+		if { fileExists(path: cand) } then {
 			return cand;
-		});
+		}
 		local String is specBin: :resolveCompiler(root: root);
 		local String is tmpDir: :dirOf(path: Uri:tempFile());
 		local String is built: tmpDir . '/specinit_test_bin' . exeSuf;
@@ -67,9 +67,9 @@ Class of SpecUnitTest is TestSpecInit{
 		local String is root: :resolveRoot();
 		local String is si: :resolveSpecInit(root: root);
 		Assert:isTrue(fileExists(path: si));
-		if({ !fileExists(path: si) }, {
+		if { !fileExists(path: si) } then {
 			return;
-		});
+		}
 
 		local Int is helpCode: Process:execute(command: si, args: Array(['--help']));
 		Assert:areEqualInt(0, helpCode);

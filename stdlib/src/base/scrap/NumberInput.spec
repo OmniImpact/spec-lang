@@ -69,19 +69,19 @@ Class of Node is NumberInput{
 
 	## Updates keyboard focus state to [next].
 	replace Function is setFocused(Boolean is next){
-		if({ !next && editing }, { commitEdit(); });
+		if { !next && editing } then { commitEdit(); }
 		focused: next;
-		if({ next }, {
+		if { next } then {
 			caret:resetBlink();
-		}, {
+		} else {
 			caret:clearFocus();
-		});
+		}
 		caretVisible: caret:visibleBlink;
 	}
 
 	local Function of Float is clampVal(Float is v){
-		if({ v < minVal }, { return minVal; });
-		if({ v > maxVal }, { return maxVal; });
+		if { v < minVal } then { return minVal; }
+		if { v > maxVal } then { return maxVal; }
 		return v;
 	}
 
@@ -89,31 +89,31 @@ Class of Node is NumberInput{
 	Function is setValue(Float is next){
 		local Float is c: clampVal(v: next);
 		editing: false;
-		if({ c != value }, {
+		if { c != value } then {
 			value: c;
 			onChange(value);
-		});
+		}
 	}
 
 	local Function of Int is roundFloat(Float is v){
-		if({ v >= 0.0 }, { return (v + 0.5) as Int; });
+		if { v >= 0.0 } then { return (v + 0.5) as Int; }
 		return (v - 0.5) as Int;
 	}
 
 	local Function of String is formatValue(Float is v){
-		if({ decimals <= 0 }, {
+		if { decimals <= 0 } then {
 			local Int is iv: roundFloat(v: v);
 			return (iv as String) . suffix;
-		});
+		}
 		local Float is mult: 1.0;
 		local Int is d: 0;
-		while({ d < decimals }, {
+		while { d < decimals } {
 			mult: mult * 10.0;
 			d: d + 1;
-		});
+		}
 		local Int is scaled: roundFloat(v: v * mult);
 		local Boolean is neg: scaled < 0;
-		if({ neg }, { scaled: 0 - scaled; });
+		if { neg } then { scaled: 0 - scaled; }
 		local Int is imult: roundFloat(v: mult);
 		local Int is whole: scaled / imult;
 		local Int is frac: scaled - whole * imult;
@@ -124,55 +124,55 @@ Class of Node is NumberInput{
 
 	local Function of Float is parseBuffer(String is s){
 		local Int is n: s:runeCount();
-		if({ n == 0 }, { return value; });
+		if { n == 0 } then { return value; }
 		local Int is i: 0;
 		local Boolean is neg: false;
-		if({ s:codePointAtRune(runeIndex: 0) == 45 }, {
+		if { s:codePointAtRune(runeIndex: 0) == 45 } then {
 			neg: true;
 			i: 1;
-		}, {
-			if({ s:codePointAtRune(runeIndex: 0) == 43 }, { i: 1; });
-		});
+		} else {
+			if { s:codePointAtRune(runeIndex: 0) == 43 } then { i: 1; }
+		}
 		local Float is intPart: 0.0;
 		local Float is fracPart: 0.0;
 		local Float is fracDiv: 1.0;
 		local Boolean is seenDot: false;
 		local Boolean is seenDigit: false;
-		while({ i < n }, {
+		while { i < n } {
 			local Int is cp: s:codePointAtRune(runeIndex: i);
-			if({ cp >= 48 && cp <= 57 }, {
+			if { cp >= 48 && cp <= 57 } then {
 				seenDigit: true;
 				local Float is digit: (cp - 48) as Float;
-				if({ seenDot }, {
+				if { seenDot } then {
 					fracDiv: fracDiv * 10.0;
 					fracPart: fracPart + digit / fracDiv;
-				}, {
+				} else {
 					intPart: intPart * 10.0 + digit;
-				});
-			}, {
-				if({ cp == 46 && !seenDot }, { seenDot: true; });
-			});
+				}
+			} else {
+				if { cp == 46 && !seenDot } then { seenDot: true; }
+			}
 			i: i + 1;
-		});
-		if({ !seenDigit }, { return value; });
+		}
+		if { !seenDigit } then { return value; }
 		local Float is res: intPart + fracPart;
-		if({ neg }, { res: 0.0 - res; });
+		if { neg } then { res: 0.0 - res; }
 		return clampVal(v: res);
 	}
 
 	local Function is commitEdit(){
-		if({ !editing }, { return; });
+		if { !editing } then { return; }
 		local Float is next: parseBuffer(s: editBuffer);
 		editing: false;
 		allSelected: false;
-		if({ next != value }, {
+		if { next != value } then {
 			value: next;
 			onChange(value);
-		});
+		}
 	}
 
 	local Function is stepBy(Float is delta){
-		if({ editing }, { commitEdit(); });
+		if { editing } then { commitEdit(); }
 		setValue(next: value + delta);
 	}
 
@@ -200,7 +200,7 @@ Class of Node is NumberInput{
 	## Arranges this node and its children inside [bounds].
 	replace Function is onArrange(Rect is bounds){
 		local Int is btnW: bounds:height;
-		if({ btnW * 2 >= bounds:width }, { btnW: bounds:width / 3; });
+		if { btnW * 2 >= bounds:width } then { btnW: bounds:width / 3; }
 		minusRect: Rect(x: bounds:x, y: bounds:y, width: btnW, height: bounds:height);
 		plusRect: Rect(x: bounds:x + bounds:width - btnW, y: bounds:y, width: btnW, height: bounds:height);
 	}
@@ -222,23 +222,23 @@ Class of Node is NumberInput{
 
 		local Int is centerX: bounds:x + bw + 1;
 		local Int is centerW: bounds:width - (bw * 2) - 2;
-		if({ centerW > 0 && ch > 0 }, {
+		if { centerW > 0 && ch > 0 } then {
 			local Material is numFill: Material(
 				name: 'numCenterFill',
 				background: activeTheme:surface:resolvedBackground(),
 				edge: MaterialEdge(style: StrokeStyle:NONE, thicknessPt: 0.0),
 				layer: MaterialLayer()
 			);
-			if({ activeTheme:surface:hasAnchor() }, { numFill:setAnchor(anchor: activeTheme:surface:anchorMaterial()); });
+			if { activeTheme:surface:hasAnchor() } then { numFill:setAnchor(anchor: activeTheme:surface:anchorMaterial()); }
 			numFill:render(ctx: ctx, x: centerX, y: bounds:y + btnPx, w: centerW, h: ch, scaleFactor: sf, useCache: false);
-		});
+		}
 
-		if({ hoverZone == 1 && ch > 0 && bw > btnPx }, {
+		if { hoverZone == 1 && ch > 0 && bw > btnPx } then {
 			activeTheme:button:render(ctx: ctx, x: bounds:x + btnPx, y: bounds:y + btnPx, w: bw - btnPx, h: ch, scaleFactor: sf, effect: activeTheme:effects:hover);
-		});
-		if({ hoverZone == 3 && ch > 0 && bw > btnPx }, {
+		}
+		if { hoverZone == 3 && ch > 0 && bw > btnPx } then {
 			activeTheme:button:render(ctx: ctx, x: plusRect:x, y: bounds:y + btnPx, w: bw - btnPx, h: ch, scaleFactor: sf, effect: activeTheme:effects:hover);
-		});
+		}
 
 		local Int is ph: px(pt: activeTheme:sizes:baseTextPt * uiSf);
 		local Int is th: DrawContext:measureHeight(pixelHeight: ph);
@@ -264,181 +264,181 @@ Class of Node is NumberInput{
 			pixelHeight: ph
 		);
 
-		if({ ch > 0 }, {
+		if { ch > 0 } then {
 			local Int is divCol: ed:color:toArgb();
 			ctx:fillRect(x: bounds:x + bw, y: bounds:y + btnPx, w: 1, h: ch, color: divCol);
 			ctx:fillRect(x: plusRect:x - 1, y: bounds:y + btnPx, w: 1, h: ch, color: divCol);
-		});
+		}
 
-		if({ centerW > 0 }, {
+		if { centerW > 0 } then {
 			local String is txt: if({ editing }, { editBuffer }, { formatValue(v: value) });
 			local Int is tw: DrawContext:measureWidth(text: txt, pixelHeight: ph, mono: true);
 			ctx:setClip(x: centerX, y: bounds:y, w: centerW, h: bounds:height);
 			local Int is tx: centerX + ((centerW - tw) / 2);
-			if({ tx < centerX + 4 }, { tx: centerX + 4; });
+			if { tx < centerX + 4 } then { tx: centerX + 4; }
 			local Int is ty: bounds:y + ((bounds:height - th) / 2);
-			if({ focused && editing && allSelected && tw > 0 }, {
+			if { focused && editing && allSelected && tw > 0 } then {
 				activeTheme:highlight:render(ctx: ctx, x: tx, y: ty, w: tw, h: th, scaleFactor: sf);
-			});
+			}
 			ctx:drawText(x: tx, y: ty, text: txt, color: fg, pixelHeight: ph, mono: true);
-			if({ focused && editing }, {
+			if { focused && editing } then {
 				local Int is cx: tx + tw + 1;
-				if({ cx >= centerX && cx < centerX + centerW }, {
+				if { cx >= centerX && cx < centerX + centerW } then {
 					caret:paintAt(ctx: ctx, x: cx, y: ty - 1, h: th + 2, theme: activeTheme, scaleFactor: sf);
-				});
-			});
+				}
+			}
 			ctx:clearClip();
-		});
+		}
 	}
 
 	local Function of Boolean is handleCtrlKey(Int is key){
-		if({ key == 97 || key == 65 || key == 1 }, {
-			if({ !editing }, { editing: true; editBuffer: formatValue(v: value); });
+		if { key == 97 || key == 65 || key == 1 } then {
+			if { !editing } then { editing: true; editBuffer: formatValue(v: value); }
 			allSelected: true;
 			caret:resetBlink();
 			caretVisible: caret:visibleBlink;
 			return true;
-		});
-		if({ key == 99 || key == 67 || key == 3 }, {
+		}
+		if { key == 99 || key == 67 || key == 3 } then {
 			local String is txt: if({ editing }, { editBuffer }, { formatValue(v: value) });
-			if({ txt != '' }, { TextEditUtil:shared:writeClipboard(text: txt); });
+			if { txt != '' } then { TextEditUtil:shared:writeClipboard(text: txt); }
 			return true;
-		});
-		if({ key == 120 || key == 88 || key == 24 }, {
+		}
+		if { key == 120 || key == 88 || key == 24 } then {
 			local String is txt: if({ editing }, { editBuffer }, { formatValue(v: value) });
-			if({ txt != '' }, { TextEditUtil:shared:writeClipboard(text: txt); });
+			if { txt != '' } then { TextEditUtil:shared:writeClipboard(text: txt); }
 			editing: true;
 			editBuffer: '';
 			allSelected: false;
 			return true;
-		});
-		if({ key == 118 || key == 86 || key == 22 }, {
+		}
+		if { key == 118 || key == 86 || key == 22 } then {
 			local String is clip: TextEditUtil:shared:readClipboard();
-			if({ clip != '' }, {
-				if({ !editing || allSelected }, { editing: true; editBuffer: clip; }, { editBuffer: editBuffer . clip; });
+			if { clip != '' } then {
+				if { !editing || allSelected } then { editing: true; editBuffer: clip; } else { editBuffer: editBuffer . clip; }
 				allSelected: false;
-			});
+			}
 			return true;
-		});
+		}
 		return false;
 	}
 
 	## Handles the handle event callback with [ev].
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
-		if({ pe:kind == 1 }, {
+		if { pe:kind == 1 } then {
 			local Boolean is inside: containsPoint(x: pe:x, y: pe:y);
-			if({ inside != hovered }, {
+			if { inside != hovered } then {
 				hovered: inside;
 				anim:hoverT:animateTo(target: if({ inside }, { 1.0 }, { 0.0 }), durationMs: 100);
-			});
+			}
 			hoverZone: if({ !inside }, { 0 }, {
 				if({ minusRect:contains(px: pe:x, py: pe:y) }, { 1 }, {
 					if({ plusRect:contains(px: pe:x, py: pe:y) }, { 3 }, { 2 })
 				})
 			});
 			return false;
-		});
+		}
 
-		if({ pe:kind == 3 && hovered }, {
-			if({ pe:delta > 0 }, { stepBy(delta: step); }, {
-				if({ pe:delta < 0 }, { stepBy(delta: 0.0 - step); });
-			});
+		if { pe:kind == 3 && hovered } then {
+			if { pe:delta > 0 } then { stepBy(delta: step); } else {
+				if { pe:delta < 0 } then { stepBy(delta: 0.0 - step); }
+			}
 			return true;
-		});
+		}
 
-		if({ pe:kind == 2 && pe:isLeftButton() && !pe:pressed }, {
-			if({ !containsPoint(x: pe:x, y: pe:y) }, {
+		if { pe:kind == 2 && pe:isLeftButton() && !pe:pressed } then {
+			if { !containsPoint(x: pe:x, y: pe:y) } then {
 				setFocused(next: false);
 				return false;
-			});
+			}
 			focused: true;
-			if({ minusRect:contains(px: pe:x, py: pe:y) }, {
+			if { minusRect:contains(px: pe:x, py: pe:y) } then {
 				stepBy(delta: 0.0 - step);
 				return true;
-			});
-			if({ plusRect:contains(px: pe:x, py: pe:y) }, {
+			}
+			if { plusRect:contains(px: pe:x, py: pe:y) } then {
 				stepBy(delta: step);
 				return true;
-			});
+			}
 			local Int is nowMs: clock:monotonicMs();
-			if({ lastClickMs > 0 && (nowMs - lastClickMs) <= 450 }, {
+			if { lastClickMs > 0 && (nowMs - lastClickMs) <= 450 } then {
 				clickStreak: clickStreak + 1;
-				if({ clickStreak > 3 }, { clickStreak: 1; });
-			}, {
+				if { clickStreak > 3 } then { clickStreak: 1; }
+			} else {
 				clickStreak: 1;
-			});
+			}
 			lastClickMs: nowMs;
-			if({ !editing }, {
+			if { !editing } then {
 				editing: true;
 				local Int is iv: roundFloat(v: value);
 				editBuffer: if({ decimals <= 0 }, { iv as String }, { formatValue(v: value) });
-			});
+			}
 			allSelected: clickStreak >= 2;
 			caret:resetBlink();
 			caretVisible: caret:visibleBlink;
 			return true;
-		});
+		}
 
-		if({ !focused }, { return false; });
+		if { !focused } then { return false; }
 
-		if({ pe:kind == 5 && pe:codepoint >= 32 }, {
-			if({ KeyMod:hasCtrl(mods: pe:mods) || KeyMod:hasAlt(mods: pe:mods) }, { return false; });
+		if { pe:kind == 5 && pe:codepoint >= 32 } then {
+			if { KeyMod:hasCtrl(mods: pe:mods) || KeyMod:hasAlt(mods: pe:mods) } then { return false; }
 			local Int is cp: pe:codepoint;
 			local Boolean is ok: (cp >= 48 && cp <= 57) || cp == 46 || cp == 45;
-			if({ ok }, {
+			if { ok } then {
 				local String is ch: '':fromCharCode(code: cp);
-				if({ !editing }, {
+				if { !editing } then {
 					editing: true;
 					editBuffer: ch;
-				}, {
-					if({ allSelected }, {
+				} else {
+					if { allSelected } then {
 						editBuffer: ch;
 						allSelected: false;
-					}, {
+					} else {
 						editBuffer: editBuffer . ch;
-					});
-				});
+					}
+				}
 				caret:resetBlink();
 				caretVisible: caret:visibleBlink;
-			});
+			}
 			return true;
-		});
+		}
 
-		if({ pe:kind == 4 && pe:pressed }, {
-			if({ KeyMod:hasCtrl(mods: pe:mods) }, {
+		if { pe:kind == 4 && pe:pressed } then {
+			if { KeyMod:hasCtrl(mods: pe:mods) } then {
 				return handleCtrlKey(key: pe:key);
-			});
-			if({ pe:key == KeyCode:UP || pe:key == KeyCode:RIGHT }, {
+			}
+			if { pe:key == KeyCode:UP || pe:key == KeyCode:RIGHT } then {
 				stepBy(delta: step);
 				return true;
-			});
-			if({ pe:key == KeyCode:DOWN || pe:key == KeyCode:LEFT }, {
+			}
+			if { pe:key == KeyCode:DOWN || pe:key == KeyCode:LEFT } then {
 				stepBy(delta: 0.0 - step);
 				return true;
-			});
-			if({ KeyCode:isEnter(key: pe:key) }, {
+			}
+			if { KeyCode:isEnter(key: pe:key) } then {
 				commitEdit();
 				return true;
-			});
-			if({ pe:key == KeyCode:ESC || pe:key == KeyCode:TAB }, {
+			}
+			if { pe:key == KeyCode:ESC || pe:key == KeyCode:TAB } then {
 				editing: false;
 				allSelected: false;
 				return true;
-			});
-			if({ (pe:key == KeyCode:BACKSPACE || pe:key == KeyCode:DELETE) && editing }, {
-				if({ allSelected }, {
+			}
+			if { (pe:key == KeyCode:BACKSPACE || pe:key == KeyCode:DELETE) && editing } then {
+				if { allSelected } then {
 					editBuffer: '';
 					allSelected: false;
-				}, {
+				} else {
 					local Int is n: editBuffer:length();
-					if({ n > 0 }, { editBuffer: editBuffer:substring(start: 0, end: n - 1); });
-				});
+					if { n > 0 } then { editBuffer: editBuffer:substring(start: 0, end: n - 1); }
+				}
 				caret:resetBlink();
 				caretVisible: caret:visibleBlink;
 				return true;
-			});
-		});
+			}
+		}
 		return false;
 	}
 }

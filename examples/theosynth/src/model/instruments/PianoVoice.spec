@@ -34,23 +34,23 @@ Class of InstrumentVoice is PianoVoice{
 
 	replace Function of Float is nextSample(){
 		local Int is dLen1: dl1:length();
-		if({ dLen1 < 2 }, { return 0.0; });
+		if { dLen1 < 2 } then { return 0.0; }
 		local Float is c1: dl1:get(index: pos1);
 		dl1:set(index: pos1, value: 0.5 * (c1 + prev1) * 0.9996);
 		prev1: c1;
 		pos1++;
-		if({ pos1 >= dLen1 }, { pos1: 0; });
+		if { pos1 >= dLen1 } then { pos1: 0; }
 
 		local Float is sOut: c1;
 		local Int is dLen2: dl2:length();
-		if({ dLen2 >= 2 }, {
+		if { dLen2 >= 2 } then {
 			local Float is c2: dl2:get(index: pos2);
 			dl2:set(index: pos2, value: 0.5 * (c2 + prev2) * 0.9996);
 			prev2: c2;
 			pos2++;
-			if({ pos2 >= dLen2 }, { pos2: 0; });
+			if { pos2 >= dLen2 } then { pos2: 0; }
 			sOut: 0.5 * (c1 + c2);
-		});
+		}
 		body: body * 0.45 + sOut * 0.55;
 		return body;
 	}

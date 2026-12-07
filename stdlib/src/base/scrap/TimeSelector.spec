@@ -57,12 +57,12 @@ Class of Node is TimeSelector{
 		local Int is s: :timeSec(dt: dt);
 		local Int is minS: :timeSec(dt: minTime);
 		local Int is maxS: :timeSec(dt: maxTime);
-		if({ s < minS }, {
+		if { s < minS } then {
 			return dt:withTime(hour: minTime:getHour(), minute: minTime:getMinute(), second: minTime:getSecond());
-		});
-		if({ s > maxS }, {
+		}
+		if { s > maxS } then {
 			return dt:withTime(hour: maxTime:getHour(), minute: maxTime:getMinute(), second: maxTime:getSecond());
-		});
+		}
 		return dt;
 	}
 
@@ -72,7 +72,7 @@ Class of Node is TimeSelector{
 	}
 
 	local Function of String is pad2(Int is n){
-		if({ n < 10 }, { return '0' . n; });
+		if { n < 10 } then { return '0' . n; }
 		return '' . n;
 	}
 
@@ -125,7 +125,7 @@ Class of Node is TimeSelector{
 		local Int is gap: :gapPx();
 		local Int is cols: if({ showSeconds }, { 3 }, { 2 });
 		local Int is w: pad * 2 + cw * cols + sw * (cols - 1);
-		if({ !use24Hour }, { w: w + gap + aw; });
+		if { !use24Hour } then { w: w + gap + aw; }
 		local Int is h: pad * 2 + :btnH() * 2 + :valH() + gap * 3 + :nowH();
 		return Size(width: c:clampW(w: w), height: c:clampH(h: h));
 	}
@@ -135,9 +135,9 @@ Class of Node is TimeSelector{
 		local Float is sf: activeScale:factor * uiSf;
 		local EffectConfig is fx: if({ hov }, { activeTheme:effects:hover }, { EffectConfig() });
 		activeTheme:button:render(ctx: ctx, x: bx, y: by, w: bw, h: bh, scaleFactor: sf, effect: fx);
-		if({ svg:length() > 0 }, {
+		if { svg:length() > 0 } then {
 			local Int is isz: bh - 6;
-			if({ isz < 8 }, { isz: 8; });
+			if { isz < 8 } then { isz: 8; }
 			SvgRenderer:shared:draw(
 				ctx: ctx,
 				svgSrc: svg,
@@ -148,11 +148,11 @@ Class of Node is TimeSelector{
 				tintColor: fg,
 				useTint: true
 			);
-		}, {
+		} else {
 			local Int is triW: :px(pt: 7.0 * uiSf);
-			if({ triW < 7 }, { triW: 7; });
+			if { triW < 7 } then { triW: 7; }
 			local Int is triH: :px(pt: 4.0 * uiSf);
-			if({ triH < 4 }, { triH: 4; });
+			if { triH < 4 } then { triH: 4; }
 			Triangle:draw(
 				ctx: ctx,
 				x: bx + (bw - triW) / 2,
@@ -162,7 +162,7 @@ Class of Node is TimeSelector{
 				color: fg,
 				direction: direction
 			);
-		});
+		}
 	}
 
 	local Function is drawBtn(DrawContext is ctx, Int is bx, Int is by, Int is bw, Int is bh, String is label, Boolean is hov, Int is fg, Int is ph){
@@ -225,7 +225,7 @@ Class of Node is TimeSelector{
 		ctx:drawText(x: mX + (cw - mw) / 2, y: valY + (vh - th) / 2, text: mStr, color: fg, pixelHeight: ph);
 		:drawStepBtn(ctx: ctx, bx: mX, by: dnY, bw: cw, bh: bh, svg: downIconSvg, direction: Triangle:DOWN, hov: hoveredZone == 4, fg: fg);
 
-		if({ showSeconds }, {
+		if { showSeconds } then {
 			local Int is c2w: DrawContext:measureWidth(text: ':', pixelHeight: ph);
 			ctx:drawText(x: mX + cw + (sw - c2w) / 2, y: valY + (vh - th) / 2, text: ':', color: fg, pixelHeight: ph);
 
@@ -234,12 +234,12 @@ Class of Node is TimeSelector{
 			local Int is stw: DrawContext:measureWidth(text: sStr, pixelHeight: ph);
 			ctx:drawText(x: sX + (cw - stw) / 2, y: valY + (vh - th) / 2, text: sStr, color: fg, pixelHeight: ph);
 			:drawStepBtn(ctx: ctx, bx: sX, by: dnY, bw: cw, bh: bh, svg: downIconSvg, direction: Triangle:DOWN, hov: hoveredZone == 6, fg: fg);
-		});
+		}
 
-		if({ !use24Hour }, {
+		if { !use24Hour } then {
 			local String is ap: if({ value:isPm() }, { 'PM' }, { 'AM' });
 			:drawBtn(ctx: ctx, bx: ampmX, by: valY, bw: aw, bh: vh, label: ap, hov: hoveredZone == 7, fg: fg, ph: sph);
-		});
+		}
 
 		## Now button across the bottom
 		local Int is nowY: dnY + bh + gap;
@@ -248,7 +248,7 @@ Class of Node is TimeSelector{
 	}
 
 	local Function of Int is hitZone(Int is mx, Int is my){
-		if({ !bounds:contains(px: mx, py: my) }, { return 0; });
+		if { !bounds:contains(px: mx, py: my) } then { return 0; }
 		local Int is pad: :padPx();
 		local Int is cw: :colW();
 		local Int is sw: :sepW();
@@ -270,47 +270,47 @@ Class of Node is TimeSelector{
 		local Int is sX: mX + cw + sw;
 		local Int is ampmX: if({ showSeconds }, { sX + cw + gap }, { mX + cw + gap });
 
-		if({ my >= y0 && my < y0 + bh }, {
-			if({ mx >= hX && mx < hX + cw }, { return 1; });
-			if({ mx >= mX && mx < mX + cw }, { return 3; });
-			if({ showSeconds && mx >= sX && mx < sX + cw }, { return 5; });
-		});
-		if({ my >= dnY && my < dnY + bh }, {
-			if({ mx >= hX && mx < hX + cw }, { return 2; });
-			if({ mx >= mX && mx < mX + cw }, { return 4; });
-			if({ showSeconds && mx >= sX && mx < sX + cw }, { return 6; });
-		});
-		if({ !use24Hour && my >= valY && my < valY + vh && mx >= ampmX && mx < ampmX + aw }, {
+		if { my >= y0 && my < y0 + bh } then {
+			if { mx >= hX && mx < hX + cw } then { return 1; }
+			if { mx >= mX && mx < mX + cw } then { return 3; }
+			if { showSeconds && mx >= sX && mx < sX + cw } then { return 5; }
+		}
+		if { my >= dnY && my < dnY + bh } then {
+			if { mx >= hX && mx < hX + cw } then { return 2; }
+			if { mx >= mX && mx < mX + cw } then { return 4; }
+			if { showSeconds && mx >= sX && mx < sX + cw } then { return 6; }
+		}
+		if { !use24Hour && my >= valY && my < valY + vh && mx >= ampmX && mx < ampmX + aw } then {
 			return 7;
-		});
-		if({ my >= nowY && my < nowY + nh && mx >= x0 && mx < x0 + innerW }, {
+		}
+		if { my >= nowY && my < nowY + nh && mx >= x0 && mx < x0 + innerW } then {
 			return 8;
-		});
+		}
 		return 0;
 	}
 
 	## Handles the handle event callback with [ev].
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
-		if({ pe:kind == 1 }, {
+		if { pe:kind == 1 } then {
 			local Int is z: :hitZone(mx: pe:x, my: pe:y);
 			local Boolean is changed: z != hoveredZone;
 			hoveredZone: z;
 			return changed;
-		});
-		if({ pe:kind == 2 && pe:isLeftButton() && !pe:pressed }, {
+		}
+		if { pe:kind == 2 && pe:isLeftButton() && !pe:pressed } then {
 			local Int is z: :hitZone(mx: pe:x, my: pe:y);
-			if({ z == 0 }, { return false; });
+			if { z == 0 } then { return false; }
 			local Int is hr: value:getHour();
 			local Int is mn: value:getMinute();
 			local Int is sc: value:getSecond();
-			if({ z == 1 }, { hr: (hr + 1) % 24; });
-			if({ z == 2 }, { hr: (hr + 23) % 24; });
-			if({ z == 3 }, { mn: (mn + 1) % 60; });
-			if({ z == 4 }, { mn: (mn + 59) % 60; });
-			if({ z == 5 }, { sc: (sc + 1) % 60; });
-			if({ z == 6 }, { sc: (sc + 59) % 60; });
-			if({ z == 7 }, { hr: (hr + 12) % 24; });
+			if { z == 1 } then { hr: (hr + 1) % 24; }
+			if { z == 2 } then { hr: (hr + 23) % 24; }
+			if { z == 3 } then { mn: (mn + 1) % 60; }
+			if { z == 4 } then { mn: (mn + 59) % 60; }
+			if { z == 5 } then { sc: (sc + 1) % 60; }
+			if { z == 6 } then { sc: (sc + 59) % 60; }
+			if { z == 7 } then { hr: (hr + 12) % 24; }
 			local DateTime is candidate: if({ z == 8 }, {
 				local DateTime is t: DateTime:now();
 				value:withTime(hour: t:getHour(), minute: t:getMinute(), second: t:getSecond())
@@ -322,7 +322,7 @@ Class of Node is TimeSelector{
 			local Function is cb: onChange;
 			cb(next);
 			return true;
-		});
+		}
 		return false;
 	}
 }

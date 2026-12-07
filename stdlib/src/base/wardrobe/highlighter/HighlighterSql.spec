@@ -39,89 +39,89 @@ Class of Highlighter is HighlighterSql{
 		local Int is len: lineStr:length();
 		local Int is i: 0;
 		local Int is curX: x;
-		while({ i < len }, {
+		while { i < len } {
 			local Int is b: lineStr:byteAt(index: i) & 255;
-			if({ b == 45 && i + 1 < len && (lineStr:byteAt(index: i + 1) & 255) == 45 }, {
+			if { b == 45 && i + 1 < len && (lineStr:byteAt(index: i + 1) & 255) == 45 } then {
 				curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: lineStr:substring(start: i, end: len), color: theme:synComment, fpx: fpx, bold: false, italic: true);
 				return;
-			});
-			if({ b == 47 && i + 1 < len && (lineStr:byteAt(index: i + 1) & 255) == 42 }, {
+			}
+			if { b == 47 && i + 1 < len && (lineStr:byteAt(index: i + 1) & 255) == 42 } then {
 				local Int is j: i + 2;
 				local Boolean is closedCmt: false;
-				while({ j < len && !closedCmt }, {
-					if({ j + 1 < len && (lineStr:byteAt(index: j) & 255) == 42 && (lineStr:byteAt(index: j + 1) & 255) == 47 }, {
+				while { j < len && !closedCmt } {
+					if { j + 1 < len && (lineStr:byteAt(index: j) & 255) == 42 && (lineStr:byteAt(index: j + 1) & 255) == 47 } then {
 						j: j + 2;
 						closedCmt: true;
-					}, {
+					} else {
 						j: j + 1;
-					});
-				});
+					}
+				}
 				curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: lineStr:substring(start: i, end: j), color: theme:synComment, fpx: fpx, bold: false, italic: true);
 				i: j;
-			}, { if({ b == 39 || b == 34 || b == 96 }, {
+			} else { if { b == 39 || b == 34 || b == 96 } then {
 				local Int is q: b;
 				local Int is j: i + 1;
 				local Boolean is closedStr: false;
-				while({ j < len && !closedStr }, {
+				while { j < len && !closedStr } {
 					local Int is ch: lineStr:byteAt(index: j) & 255;
-					if({ ch == 92 && j + 1 < len }, {
+					if { ch == 92 && j + 1 < len } then {
 						j: j + 2;
-					}, {
-						if({ ch == q }, {
+					} else {
+						if { ch == q } then {
 							j: j + 1;
 							closedStr: true;
-						}, {
+						} else {
 							j: j + 1;
-						});
-					});
-				});
+						}
+					}
+				}
 				curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: lineStr:substring(start: i, end: j), color: theme:synString, fpx: fpx, bold: false, italic: true);
 				i: j;
-			}, { if({ isDigit(b: b) }, {
+			} else { if { isDigit(b: b) } then {
 				local Int is j: i + 1;
-				while({ j < len && (isIdentChar(b: lineStr:byteAt(index: j) & 255) || (lineStr:byteAt(index: j) & 255) == 46) }, {
+				while { j < len && (isIdentChar(b: lineStr:byteAt(index: j) & 255) || (lineStr:byteAt(index: j) & 255) == 46) } {
 					j: j + 1;
-				});
+				}
 				curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: lineStr:substring(start: i, end: j), color: theme:synNumber, fpx: fpx, bold: false, italic: false);
 				i: j;
-			}, { if({ isAlpha(b: b) }, {
+			} else { if { isAlpha(b: b) } then {
 				local Int is j: i + 1;
-				while({ j < len && isIdentChar(b: lineStr:byteAt(index: j) & 255) }, {
+				while { j < len && isIdentChar(b: lineStr:byteAt(index: j) & 255) } {
 					j: j + 1;
-				});
+				}
 				local String is word: lineStr:substring(start: i, end: j);
-				if({ keywords:contains(needle: " {{word:toUpper()}} ") }, {
+				if { keywords:contains(needle: " {{word:toUpper()}} ") } then {
 					curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: word, color: theme:synKeyword, fpx: fpx, bold: true, italic: false);
-				}, {
+				} else {
 					curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: word, color: theme:textPrimary, fpx: fpx, bold: false, italic: false);
-				});
+				}
 				i: j;
-			}, { if({ isSqlPunct(b: b) }, {
+			} else { if { isSqlPunct(b: b) } then {
 				local Int is j: i + 1;
 				local Boolean is keepPunct: true;
-				while({ j < len && keepPunct }, {
-					if({ isSqlPunct(b: lineStr:byteAt(index: j) & 255) }, {
+				while { j < len && keepPunct } {
+					if { isSqlPunct(b: lineStr:byteAt(index: j) & 255) } then {
 						j: j + 1;
-					}, {
+					} else {
 						keepPunct: false;
-					});
-				});
+					}
+				}
 				curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: lineStr:substring(start: i, end: j), color: theme:synPunct, fpx: fpx, bold: false, italic: false);
 				i: j;
-			}, {
+			} else {
 				local Int is j: i + 1;
 				local Boolean is stopPlain: false;
-				while({ j < len && !stopPlain }, {
+				while { j < len && !stopPlain } {
 					local Int is nb: lineStr:byteAt(index: j) & 255;
-					if({ nb == 45 || nb == 47 || nb == 39 || nb == 34 || nb == 96 || isDigit(b: nb) || isAlpha(b: nb) || isSqlPunct(b: nb) }, {
+					if { nb == 45 || nb == 47 || nb == 39 || nb == 34 || nb == 96 || isDigit(b: nb) || isAlpha(b: nb) || isSqlPunct(b: nb) } then {
 						stopPlain: true;
-					}, {
+					} else {
 						j: j + 1;
-					});
-				});
+					}
+				}
 				curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: lineStr:substring(start: i, end: j), color: theme:textPrimary, fpx: fpx, bold: false, italic: false);
 				i: j;
-			}); }); }); }); });
-		});
+			} } } } }
+		}
 	}
 }

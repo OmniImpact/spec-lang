@@ -15,27 +15,27 @@ Class is BuildRunner{
 	];
 
 	local Function of String is resolveCompiler(BuildManifest is m, String is compilerOverride){
-		if({ compilerOverride != '' }, { return compilerOverride; });
-		if({ m:compiler != '' }, { return m:resolvePath(relPath: m:compiler); });
-		if({ File:fileExists(path: 'bin/spec') }, { return 'bin/spec'; });
+		if { compilerOverride != '' } then { return compilerOverride; }
+		if { m:compiler != '' } then { return m:resolvePath(relPath: m:compiler); }
+		if { File:fileExists(path: 'bin/spec') } then { return 'bin/spec'; }
 		return 'spec';
 	}
 
 	local Function is collectBundleEntry(String is srcPath, String is destPath, Array of String is dests, Array of String is payloads){
-		if({ Dir:isDirectory(path: srcPath) }, {
+		if { Dir:isDirectory(path: srcPath) } then {
 			local Array of String is entries: Dir:list(path: srcPath);
-			times(count: entries:length(), worker: local Function(Int is i){
+			times entries:length() { (Int is i)
 				local String is name: entries:get(index: i);
-				if({ name != '.' && name != '..' }, {
+				if { name != '.' && name != '..' } then {
 					collectBundleEntry(srcPath: "{{srcPath}}/{{name}}", destPath: "{{destPath}}/{{name}}", dests: dests, payloads: payloads);
-				});
-			});
+				}
+			}
 			return;
-		});
-		if({ File:fileExists(path: srcPath) }, {
+		}
+		if { File:fileExists(path: srcPath) } then {
 			dests:add(item: destPath);
 			payloads:add(item: File:fileRead(path: srcPath, default: '', onSuccess: {}, onError: {}));
-		});
+		}
 	}
 
 	## Compiles and bundles the project described by [manifestPath], returning a [BuildResult].
@@ -48,26 +48,26 @@ Class is BuildRunner{
 		local BuildResult is res: BuildResult();
 		local BuildManifest is m: BuildManifest():load(path: manifestPath);
 		res:manifest: m;
-		if({ !m:ok }, {
+		if { !m:ok } then {
 			res:exitCode: 1;
 			res:errorMessage: m:errorMessage;
 			return res;
-		});
+		}
 
 		local String is resolvedSource: m:resolvePath(relPath: m:source);
 		local String is outPath: m:resolvePath(relPath: m:output);
 		res:outputPath: outPath;
 
 		local Array of String is args: Array();
-		if({ quiet }, { args:add(item: '--quiet'); });
-		if({ debug }, { args:add(item: '--debug'); });
-		times(count: m:flags:length(), worker: local Function(Int is i){
+		if { quiet } then { args:add(item: '--quiet'); }
+		if { debug } then { args:add(item: '--debug'); }
+		times m:flags:length() { (Int is i)
 			args:add(item: m:flags:get(index: i));
-		});
-		times(count: m:sourceDirs:length(), worker: local Function(Int is i){
+		}
+		times m:sourceDirs:length() { (Int is i)
 			args:add(item: '-s');
 			args:add(item: m:resolvePath(relPath: m:sourceDirs:get(index: i)));
-		});
+		}
 		args:add(item: '-i');
 		args:add(item: resolvedSource);
 		args:add(item: '-o');
@@ -76,34 +76,34 @@ Class is BuildRunner{
 		local String is compilerBin: resolveCompiler(m: m, compilerOverride: compilerOverride);
 		local Int is code: Process:execute(command: compilerBin, args: args);
 		res:exitCode: code;
-		if({ code != 0 }, {
+		if { code != 0 } then {
 			res:errorMessage: "Compiler exited with code {{code}}";
 			return res;
-		});
+		}
 
 		local Array of String is dests: Array();
 		local Array of String is payloads: Array();
-		times(count: m:bundled:length(), worker: local Function(Int is i){
+		times m:bundled:length() { (Int is i)
 			local Map of Any is entry: Json:getObjectAt(arr: m:bundled, index: i);
 			local String is src: Json:getString(obj: entry, key: 'src', default: Json:getString(obj: entry, key: 'source'));
 			local String is dest: Json:getString(obj: entry, key: 'dest', default: Json:getString(obj: entry, key: 'destination', default: src));
-			if({ src != '' }, {
+			if { src != '' } then {
 				collectBundleEntry(srcPath: m:resolvePath(relPath: src), destPath: dest, dests: dests, payloads: payloads);
-			});
-		});
-		if({ m:physicalPixelDimensions }, {
+			}
+		}
+		if { m:physicalPixelDimensions } then {
 			dests:add(item: '.specbuild/config.json');
 			payloads:add(item: '{"physicalPixelDimensions":true}');
-		});
-		if({ dests:length() > 0 }, {
+		}
+		if { dests:length() > 0 } then {
 			local String is blob: Bundle(autoLoad: false):pack(destPaths: dests, payloads: payloads);
-			if({ !File:fileAppend(path: outPath, content: blob, onSuccess: {}, onError: {}) }, {
+			if { !File:fileAppend(path: outPath, content: blob, onSuccess: {}, onError: {}) } then {
 				res:exitCode: 1;
 				res:errorMessage: "Failed to append SPECBNDL to '{{outPath}}'";
 				return res;
-			});
+			}
 			res:bundledCount: dests:length();
-		});
+		}
 
 		res:ok: true;
 		return res;
@@ -112,11 +112,11 @@ Class is BuildRunner{
 	## Removes the built output binary for [manifestPath]. Returns `true` if a file was removed.
 	Function of Boolean is clean(String is manifestPath){
 		local BuildManifest is m: BuildManifest():load(path: manifestPath);
-		if({ !m:ok }, { return false; });
+		if { !m:ok } then { return false; }
 		local String is outPath: m:resolvePath(relPath: m:output);
-		if({ File:fileExists(path: outPath) }, {
+		if { File:fileExists(path: outPath) } then {
 			return File:fileDelete(path: outPath, onSuccess: {}, onError: {});
-		});
+		}
 		return false;
 	}
 }

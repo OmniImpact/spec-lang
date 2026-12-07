@@ -65,25 +65,25 @@ Class of Widget is Button{
 
 	## Computes/returns measure width (`Int`) from [maxW].
 	replace Function of Int is measureWidth(Int is maxW){
-		if({ width > 0 }, {
-			if({ width > maxW }, { return maxW; });
+		if { width > 0 } then {
+			if { width > maxW } then { return maxW; }
 			return width;
-		});
+		}
 		local Int is w: label:runeCount() + (padX * 2);
-		if({ w > maxW }, { return maxW; });
+		if { w > maxW } then { return maxW; }
 		return w;
 	}
 
 	## Computes/returns measure height (`Int`) from [maxW], [maxH].
 	replace Function of Int is measureHeight(Int is maxW, Int is maxH){
 		local Int is h: 1 + (padY * 2);
-		if({ h > maxH }, { return maxH; });
+		if { h > maxH } then { return maxH; }
 		return h;
 	}
 
 	## Executes paint with [buf], [renderer].
 	replace Function is paint(TheoBuffer is buf, TheoRenderer is renderer){
-		if({ boxW <= 0 || boxH <= 0 }, { return; });
+		if { boxW <= 0 || boxH <= 0 } then { return; }
 		local Boolean is foc: focusTarget:focused;
 		local TheoColor is effFg: if({ fg:isSet() }, { fg }, { activeTheme:buttonFg });
 		local TheoColor is effBg: if({ bg:isSet() }, { bg }, { activeTheme:buttonBg });
@@ -96,64 +96,64 @@ Class of Widget is Button{
 		local Boolean is underlinedShortcut: false;
 		local Int is n: label:runeCount();
 		local Int is padLeft: 0;
-		if({ boxW > n }, {
+		if { boxW > n } then {
 			padLeft: (boxW - n) / 2;
-		});
+		}
 		local Int is textRow: boxY + (boxH - 1) / 2;
 		local Int is row: 0;
-		while({ row < boxH }, {
+		while { row < boxH } {
 			local Int is py: boxY + row;
 			local Int is col: 0;
-			while({ col < boxW }, {
+			while { col < boxW } {
 				local String is ch: ' ';
 				local Boolean is under: false;
-				if({ py == textRow }, {
+				if { py == textRow } then {
 					local Int is li: col - padLeft;
-					if({ li >= 0 && li < n }, {
+					if { li >= 0 && li < n } then {
 						ch: label:runeAt(runeIndex: li, default: ' ');
-						if({ !underlinedShortcut && shortcut:matchesChar(ch: ch) }, {
+						if { !underlinedShortcut && shortcut:matchesChar(ch: ch) } then {
 							under: true;
 							underlinedShortcut: true;
-						});
-					});
-				});
+						}
+					}
+				}
 				buf:setCell(x: boxX + col, y: py, ch: ch, fg: useFg, bg: useBg, bold: foc || hovered, underline: under);
 				col: col + 1;
-			});
+			}
 			row: row + 1;
-		});
+		}
 	}
 
 	## Performs handle mouse ([event]), returning `true` on success.
 	replace Function of Boolean is handleMouse(MouseEvent is event){
 		local Boolean is inside: containsPoint(x: event:x, y: event:y);
-		if({ event:isMove() }, {
-			if({ hovered != inside }, {
+		if { event:isMove() } then {
+			if { hovered != inside } then {
 				hovered: inside;
 				focusTarget:setHovered(next: inside);
 				return true;
-			});
+			}
 			return false;
-		});
-		if({ event:isLeftPress() && inside }, {
+		}
+		if { event:isLeftPress() && inside } then {
 			focusTarget:requestFocus();
 			onClick();
 			return true;
-		});
+		}
 		return false;
 	}
 
 	## Performs handle key ([event]), returning `true` on success.
 	replace Function of Boolean is handleKey(KeyEvent is event){
-		if({ shortcut:matches(event: event) }, {
+		if { shortcut:matches(event: event) } then {
 			onClick();
 			return true;
-		});
-		if({ !focusTarget:focused }, { return false; });
-		if({ event:isEnter() || (event:isChar() && event:key == ' ') }, {
+		}
+		if { !focusTarget:focused } then { return false; }
+		if { event:isEnter() || (event:isChar() && event:key == ' ') } then {
 			onClick();
 			return true;
-		});
+		}
 		return false;
 	}
 

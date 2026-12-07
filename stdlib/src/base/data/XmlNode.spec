@@ -40,19 +40,19 @@ Class is XmlNode{
 	}
 
 	local Function is collectText(Boolean is skipInvisible, Array of String is parts){
-		if({ isText }, {
-			if({ text != '' }, { parts:add(item: text); });
+		if { isText } then {
+			if { text != '' } then { parts:add(item: text); }
 			return;
-		});
-		if({ skipInvisible }, {
+		}
+		if { skipInvisible } then {
 			local String is lt: tag:toLower();
-			if({ lt == 'script' || lt == 'style' || lt == 'noscript' }, {
+			if { lt == 'script' || lt == 'style' || lt == 'noscript' } then {
 				return;
-			});
-		});
-		times(count: children:length(), worker: local Function(Int is i){
+			}
+		}
+		times children:length() { (Int is i)
 			children:get(index: i):collectText(skipInvisible: skipInvisible, parts: parts);
-		});
+		}
 	}
 
 	## Returns all concatenated text content under this node.
@@ -72,34 +72,34 @@ Class is XmlNode{
 		local String is cur: '';
 		local Int is n: raw:length();
 		local Int is i: 0;
-		while({ i < n }, {
+		while { i < n } {
 			local String is ch: raw:charAt(index: i, default: '');
-			if({ ch == ' ' || ch == "\t" || ch == "\n" || ch == "\r" }, {
-				if({ cur != '' }, {
+			if { ch == ' ' || ch == "\t" || ch == "\n" || ch == "\r" } then {
+				if { cur != '' } then {
 					words:push(item: cur);
 					cur: '';
-				});
-			}, {
+				}
+			} else {
 				cur: cur . ch;
-			});
+			}
 			i++;
-		});
-		if({ cur != '' }, { words:push(item: cur); });
+		}
+		if { cur != '' } then { words:push(item: cur); }
 		local Array of String is out: Array();
-		times(count: words:length(), worker: local Function(Int is wi){
+		times words:length() { (Int is wi)
 			out:add(item: words:get(index: wi));
-		});
+		}
 		return out:join(separator: ' ');
 	}
 
 	local Function is collectByTag(String is wantLower, [XmlNode] is out){
-		if({ isText }, { return; });
-		if({ tag:toLower() == wantLower }, {
+		if { isText } then { return; }
+		if { tag:toLower() == wantLower } then {
 			out:push(item: :);
-		});
-		times(count: children:length(), worker: local Function(Int is i){
+		}
+		times children:length() { (Int is i)
 			children:get(index: i):collectByTag(wantLower: wantLower, out: out);
-		});
+		}
 	}
 
 	## Finds all descendant elements (including self) matching [tagName] (case-insensitive).
@@ -112,34 +112,34 @@ Class is XmlNode{
 	## Returns the first descendant element (including self) matching [tagName], or an empty node.
 	Function of XmlNode is firstByTag(String is tagName){
 		local [XmlNode] is hits: findByTag(tagName: tagName);
-		if({ hits:length() > 0 }, { return hits:get(index: 0); });
+		if { hits:length() > 0 } then { return hits:get(index: 0); }
 		return XmlNode();
 	}
 
 	## Serializes this node and its subtree back to XML text.
 	Function of String is toXmlString(){
-		if({ isText }, { return text; });
-		if({ tag == '' }, {
+		if { isText } then { return text; }
+		if { tag == '' } then {
 			local Array of String is parts: Array();
-			times(count: children:length(), worker: local Function(Int is i){
+			times children:length() { (Int is i)
 				parts:add(item: children:get(index: i):toXmlString());
-			});
+			}
 			return parts:join(separator: '');
-		});
+		}
 		local Array of String is outParts: Array(['<' . tag]);
 		local Array of String is aKeys: attrs:keys();
-		times(count: aKeys:length(), worker: local Function(Int is ai){
+		times aKeys:length() { (Int is ai)
 			local String is k: aKeys:get(index: ai, default: '');
 			outParts:add(item: " {{k}}=\"{{attrs:getString(key: k)}}\"");
-		});
-		if({ children:length() == 0 }, {
+		}
+		if { children:length() == 0 } then {
 			outParts:add(item: ' />');
 			return outParts:join(separator: '');
-		});
+		}
 		outParts:add(item: '>');
-		times(count: children:length(), worker: local Function(Int is i){
+		times children:length() { (Int is i)
 			outParts:add(item: children:get(index: i):toXmlString());
-		});
+		}
 		outParts:add(item: "</{{tag}}>");
 		return outParts:join(separator: '');
 	}

@@ -12,17 +12,17 @@ Class is Sort{
 	## Sorts [values] in place in ascending integer order using quicksort.
 	Function is sortInts(Array of Int is values){
 		local Int is len: values:length();
-		if({ len > 1 }, {
+		if { len > 1 } then {
 			qsortInts(values: values, lo: 0, hi: len - 1, desc: false);
-		});
+		}
 	}
 
 	## Sorts [values] in place in descending integer order using quicksort.
 	Function is sortIntsDesc(Array of Int is values){
 		local Int is len: values:length();
-		if({ len > 1 }, {
+		if { len > 1 } then {
 			qsortInts(values: values, lo: 0, hi: len - 1, desc: true);
-		});
+		}
 	}
 
 	## Returns a new array containing [values] sorted in ascending integer order.
@@ -42,17 +42,17 @@ Class is Sort{
 	## Sorts [values] in place in ascending lexicographical order.
 	Function is sortStrings(Array of String is values){
 		local Int is len: values:length();
-		if({ len > 1 }, {
+		if { len > 1 } then {
 			qsortStrings(values: values, lo: 0, hi: len - 1, desc: false);
-		});
+		}
 	}
 
 	## Sorts [values] in place in descending lexicographical order.
 	Function is sortStringsDesc(Array of String is values){
 		local Int is len: values:length();
-		if({ len > 1 }, {
+		if { len > 1 } then {
 			qsortStrings(values: values, lo: 0, hi: len - 1, desc: true);
-		});
+		}
 	}
 
 	## Returns a new array containing [values] sorted in ascending lexicographical order.
@@ -72,9 +72,9 @@ Class is Sort{
 	## Sorts [values] in place using [compare](a, b) returning `< 0` if `a < b`, `0` if equal, `> 0` if `a > b`.
 	Function is sortBy(Array is values, Function of Int is compare){
 		local Int is len: values:length();
-		if({ len > 1 }, {
+		if { len > 1 } then {
 			qsortBy(values: values, lo: 0, hi: len - 1, compare: compare);
-		});
+		}
 	}
 
 	## Returns a new array containing [values] sorted using [compare](a, b).
@@ -85,111 +85,111 @@ Class is Sort{
 	}
 
 	local Function is qsortInts(Array of Int is values, Int is lo, Int is hi, Boolean is desc){
-		if({ lo >= hi }, {
+		if { lo >= hi } then {
 			return;
-		});
+		}
 		local Int is pivot: values:get(index: (lo + hi) / 2, default: 0);
 		local Int is i: lo;
 		local Int is j: hi;
-		while({ i <= j }, {
-			if({ desc }, {
-				while({ values:get(index: i, default: 0) > pivot }, { i: i + 1; });
-				while({ values:get(index: j, default: 0) < pivot }, { j: j - 1; });
-			}, {
-				while({ values:get(index: i, default: 0) < pivot }, { i: i + 1; });
-				while({ values:get(index: j, default: 0) > pivot }, { j: j - 1; });
-			});
-			if({ i <= j }, {
+		while { i <= j } {
+			if { desc } then {
+				while { values:get(index: i, default: 0) > pivot } { i: i + 1; }
+				while { values:get(index: j, default: 0) < pivot } { j: j - 1; }
+			} else {
+				while { values:get(index: i, default: 0) < pivot } { i: i + 1; }
+				while { values:get(index: j, default: 0) > pivot } { j: j - 1; }
+			}
+			if { i <= j } then {
 				local Int is tmp: values:get(index: i, default: 0);
 				values:set(index: i, item: values:get(index: j, default: 0));
 				values:set(index: j, item: tmp);
 				i: i + 1;
 				j: j - 1;
-			});
-		});
-		if({ lo < j }, { qsortInts(values: values, lo: lo, hi: j, desc: desc); });
-		if({ i < hi }, { qsortInts(values: values, lo: i, hi: hi, desc: desc); });
+			}
+		}
+		if { lo < j } then { qsortInts(values: values, lo: lo, hi: j, desc: desc); }
+		if { i < hi } then { qsortInts(values: values, lo: i, hi: hi, desc: desc); }
 	}
 
 	local Function is qsortStrings(Array of String is values, Int is lo, Int is hi, Boolean is desc){
-		if({ lo >= hi }, {
+		if { lo >= hi } then {
 			return;
-		});
+		}
 		local String is pivot: values:get(index: (lo + hi) / 2, default: '');
 		local Int is i: lo;
 		local Int is j: hi;
-		while({ i <= j }, {
-			if({ desc }, {
-				while({ values:get(index: i, default: '') > pivot }, { i: i + 1; });
-				while({ values:get(index: j, default: '') < pivot }, { j: j - 1; });
-			}, {
-				while({ values:get(index: i, default: '') < pivot }, { i: i + 1; });
-				while({ values:get(index: j, default: '') > pivot }, { j: j - 1; });
-			});
-			if({ i <= j }, {
+		while { i <= j } {
+			if { desc } then {
+				while { values:get(index: i, default: '') > pivot } { i: i + 1; }
+				while { values:get(index: j, default: '') < pivot } { j: j - 1; }
+			} else {
+				while { values:get(index: i, default: '') < pivot } { i: i + 1; }
+				while { values:get(index: j, default: '') > pivot } { j: j - 1; }
+			}
+			if { i <= j } then {
 				local String is tmp: values:get(index: i, default: '');
 				values:set(index: i, item: values:get(index: j, default: ''));
 				values:set(index: j, item: tmp);
 				i: i + 1;
 				j: j - 1;
-			});
-		});
-		if({ lo < j }, { qsortStrings(values: values, lo: lo, hi: j, desc: desc); });
-		if({ i < hi }, { qsortStrings(values: values, lo: i, hi: hi, desc: desc); });
+			}
+		}
+		if { lo < j } then { qsortStrings(values: values, lo: lo, hi: j, desc: desc); }
+		if { i < hi } then { qsortStrings(values: values, lo: i, hi: hi, desc: desc); }
 	}
 
 	local Function is qsortBy(Array is values, Int is lo, Int is hi, Function of Int is compare){
-		if({ lo >= hi }, {
+		if { lo >= hi } then {
 			return;
-		});
+		}
 		local Any is pivot: values:get(index: (lo + hi) / 2, default: '');
 		local Int is i: lo;
 		local Int is j: hi;
-		while({ i <= j }, {
+		while { i <= j } {
 			local Boolean is scanI: true;
-			while({ scanI }, {
+			while { scanI } {
 				local Any is curI: values:get(index: i, default: '');
-				if({ compare(curI, pivot) < 0 }, {
+				if { compare(curI, pivot) < 0 } then {
 					i: i + 1;
-				}, {
+				} else {
 					scanI: false;
-				});
-			});
+				}
+			}
 			local Boolean is scanJ: true;
-			while({ scanJ }, {
+			while { scanJ } {
 				local Any is curJ: values:get(index: j, default: '');
-				if({ compare(curJ, pivot) > 0 }, {
+				if { compare(curJ, pivot) > 0 } then {
 					j: j - 1;
-				}, {
+				} else {
 					scanJ: false;
-				});
-			});
-			if({ i <= j }, {
+				}
+			}
+			if { i <= j } then {
 				local Any is tmp: values:get(index: i, default: '');
 				values:set(index: i, item: values:get(index: j, default: ''));
 				values:set(index: j, item: tmp);
 				i: i + 1;
 				j: j - 1;
-			});
-		});
-		if({ lo < j }, { qsortBy(values: values, lo: lo, hi: j, compare: compare); });
-		if({ i < hi }, { qsortBy(values: values, lo: i, hi: hi, compare: compare); });
+			}
+		}
+		if { lo < j } then { qsortBy(values: values, lo: lo, hi: j, compare: compare); }
+		if { i < hi } then { qsortBy(values: values, lo: i, hi: hi, compare: compare); }
 	}
 
 	## Sorts [values] in place in ascending floating-point order.
 	Function is sortFloats(Array of Float is values){
 		local Int is len: values:length();
-		if({ len > 1 }, {
+		if { len > 1 } then {
 			qsortFloats(values: values, lo: 0, hi: len - 1, desc: false);
-		});
+		}
 	}
 
 	## Sorts [values] in place in descending floating-point order.
 	Function is sortFloatsDesc(Array of Float is values){
 		local Int is len: values:length();
-		if({ len > 1 }, {
+		if { len > 1 } then {
 			qsortFloats(values: values, lo: 0, hi: len - 1, desc: true);
-		});
+		}
 	}
 
 	## Returns a new array containing [values] sorted in ascending floating-point order.
@@ -207,33 +207,33 @@ Class is Sort{
 	}
 
 	local Function is qsortFloats(Array of Float is values, Int is lo, Int is hi, Boolean is desc){
-		if({ lo >= hi }, { return; });
+		if { lo >= hi } then { return; }
 		local Float is pivot: values:get(index: (lo + hi) / 2, default: 0.0);
 		local Int is i: lo;
 		local Int is j: hi;
-		while({ i <= j }, {
+		while { i <= j } {
 			local Boolean is scanI: true;
-			while({ scanI }, {
+			while { scanI } {
 				local Float is curI: values:get(index: i, default: 0.0);
 				local Boolean is advI: if({ desc }, { curI > pivot }, { curI < pivot });
-				if({ advI }, { i: i + 1; }, { scanI: false; });
-			});
+				if { advI } then { i: i + 1; } else { scanI: false; }
+			}
 			local Boolean is scanJ: true;
-			while({ scanJ }, {
+			while { scanJ } {
 				local Float is curJ: values:get(index: j, default: 0.0);
 				local Boolean is advJ: if({ desc }, { curJ < pivot }, { curJ > pivot });
-				if({ advJ }, { j: j - 1; }, { scanJ: false; });
-			});
-			if({ i <= j }, {
+				if { advJ } then { j: j - 1; } else { scanJ: false; }
+			}
+			if { i <= j } then {
 				local Float is tmp: values:get(index: i, default: 0.0);
 				values:set(index: i, item: values:get(index: j, default: 0.0));
 				values:set(index: j, item: tmp);
 				i: i + 1;
 				j: j - 1;
-			});
-		});
-		if({ lo < j }, { qsortFloats(values: values, lo: lo, hi: j, desc: desc); });
-		if({ i < hi }, { qsortFloats(values: values, lo: i, hi: hi, desc: desc); });
+			}
+		}
+		if { lo < j } then { qsortFloats(values: values, lo: lo, hi: j, desc: desc); }
+		if { i < hi } then { qsortFloats(values: values, lo: i, hi: hi, desc: desc); }
 	}
 
 }

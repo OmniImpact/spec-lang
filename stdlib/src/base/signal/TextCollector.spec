@@ -16,9 +16,9 @@ Class of Collector is TextCollector{
 
 	## Handles the signal callback with [value].
 	replace Function is onSignal(Any is value){
-		if({ active }, {
+		if { active } then {
 			local Function is f: cb;
 			f(value as String);
-		});
+		}
 	}
 }
