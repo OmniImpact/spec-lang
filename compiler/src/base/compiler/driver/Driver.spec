@@ -248,18 +248,18 @@ Class is Driver{
 		local String is rtText: rp:emitRuntime();
 		if { !fileExists(path: runtimeO) || Dir:fileSize(path: runtimeC) != rtText:length() || cleanCache } then {
 			local Int is rtT0: Process:clockMs();
-			local Int is pid: Process:getPid();
-			local String is tmpC: "{{cacheDir}}/spec_runtime_tmp_{{pid}}.c";
+			local String is rtTok: "{{Process:getPid()}}_{{rtT0}}";
+			local String is tmpC: "{{cacheDir}}/spec_runtime_tmp_{{rtTok}}.c";
 			Dir:makeDirAll(path: cacheDir);
 			if { !fileWrite(path: tmpC, content: rtText) } then {
 				cacheDir: "{{Uri:systemTempDir()}}/spec_cache/runtime";
 				runtimeC: "{{cacheDir}}/spec_runtime.c";
 				runtimeO: "{{cacheDir}}/spec_runtime.o";
-				tmpC: "{{cacheDir}}/spec_runtime_tmp_{{pid}}.c";
+				tmpC: "{{cacheDir}}/spec_runtime_tmp_{{rtTok}}.c";
 				Dir:makeDirAll(path: cacheDir);
 				fileWrite(path: tmpC, content: rtText);
 			}
-			local String is tmpO: "{{cacheDir}}/spec_runtime_tmp_{{pid}}.o";
+			local String is tmpO: "{{cacheDir}}/spec_runtime_tmp_{{rtTok}}.o";
 			local Int is rtCc: Process:execute(command: 'clang', args: Array(['-O2', '-ffunction-sections', '-fdata-sections', '-c', tmpC, '-o', tmpO, '-pthread']));
 			if { rtCc != 0 } then {
 				Stderr:line("Error: Failed to compile C runtime prelude (exit {{rtCc}}).");
@@ -516,11 +516,15 @@ Class is Driver{
 		local Int is llLines: 0;
 		local String is tempLlPath: emitLlvmPath;
 		local Array of String is shardLlPaths: Array();
-		local Int is pid: Process:getPid();
+		local Int is pathHash: 5381;
+		times outputPath:length() { (Int is hi)
+			pathHash: ((pathHash * 33) + outputPath:byteAt(index: hi)) & 2147483647;
+		}
+		local String is tmpTok: "{{Process:getPid()}}_{{Process:clockMs()}}_{{pathHash}}";
 		if { useShards } then {
 			local Int is nShards: if({ threadCount > 8 }, { 8 }, { threadCount });
 			local [String] is shardTexts: emitter:emitShardsScoped(mod: irMod, scope: scope, shards: nShards);
-			local String is shardPrefix: "{{Uri:systemTempDir()}}/_spec_shard_{{pid}}_";
+			local String is shardPrefix: "{{Uri:systemTempDir()}}/_spec_shard_{{tmpTok}}_";
 			range 0 shardTexts:length() { (Int is si)
 				local String is sText: shardTexts:get(index: si);
 				llLines: llLines + sText:countByte(byteVal: 10);
@@ -531,7 +535,7 @@ Class is Driver{
 		} else {
 			local String is llText: emitter:emitModuleScoped(mod: irMod, scope: scope, threads: threadCount);
 			llLines: llText:countByte(byteVal: 10);
-			if { tempLlPath == '' } then { tempLlPath: "{{Uri:systemTempDir()}}/_spec_stage_{{pid}}.ll"; }
+			if { tempLlPath == '' } then { tempLlPath: "{{Uri:systemTempDir()}}/_spec_stage_{{tmpTok}}.ll"; }
 			fileWrite(path: tempLlPath, content: llText);
 		}
 		local Int is genMs: Process:clockMs() - builtIrGenT0;
