@@ -5,7 +5,7 @@ Class is Member{
 	replace [String] is namespace: ['base', 'compiler', 'ast'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'lexer', Keyword],
+		['base', 'compiler', 'lexer', [Keyword, Token]],
 		['base', 'compiler', 'ast', [Type, MemberKind, Parameter, Statement, Expression, ClassInfo]]
 	];
 
@@ -34,6 +34,11 @@ Class is Member{
 	## METHOD: implementation statements.
 	[Statement] is body: [];
 
+	## METHOD (two-pass parsing): deferred body tokens (`{ ... }`) collected
+	## during Pass 1 and cleared once Pass 2 populates [body].
+	[Token] is deferredBodyTokens: [];
+	Boolean is hasDeferredBody: false;
+
 	## FIELD: initializer expression and its presence flag.
 	Expression is initExpr: Expression:Unknown;
 	Boolean is hasInit: false;
@@ -58,6 +63,14 @@ Class is Member{
 	## Releases statement and expression nodes once method emission finishes.
 	Function is clearBody(){
 		body: [];
+		deferredBodyTokens: [];
+		hasDeferredBody: false;
+	}
+
+	## Releases deferred body tokens once Pass 2 finishes parsing the method body.
+	Function is clearDeferredBody(){
+		deferredBodyTokens: [];
+		hasDeferredBody: false;
 	}
 
 	## True when the member carries the given modifier. Modifiers are

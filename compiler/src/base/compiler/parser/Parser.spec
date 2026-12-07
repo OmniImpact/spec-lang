@@ -20,7 +20,7 @@ Class is Parser{
 		['base', 'compiler', [Error, ErrorText, WellKnown]],
 		['base', 'sys', SourceLocation],
 		['base', 'sys', as Reflection()],
-		['base', 'compiler', 'parser', [ExprParser, TemplateStringExpander, EnumDesugar]],
+		['base', 'compiler', 'parser', [ExprParser, TemplateStringExpander, EnumDesugar, InfixRegistry]],
 		['base', 'compiler', 'utils', Chars],
 		['base', 'struct', Array],
 		['base', 'iterator']
@@ -37,6 +37,15 @@ Class is Parser{
 	local [Token] is lookahead: [];
 	local Int is lookaheadHead: 0;
 	local Boolean is streaming: false;
+
+	# Two-pass parsing state:
+	# - When [headersOnly] is true (Pass 1), method bodies are skipped via balanced
+	#   brace scanning and retained as raw tokens on [Member:deferredBodyTokens].
+	# - During Pass 2, [infixRegistry] and [currentClassKey] provide the resolved
+	#   `as Class()` -> `as Function` infix signatures in scope for the class.
+	local Boolean is headersOnly: false;
+	local InfixRegistry is infixRegistry: InfixRegistry();
+	local String is currentClassKey: '';
 
 	# Nesting depth of template desugaring: 0 at statement level, >= 1
 	# inside a template hole (inner strings stay plain — no nested
@@ -63,6 +72,9 @@ Class is Parser{
 		streaming: false;
 		lookahead: [];
 		lookaheadHead: 0;
+		headersOnly: false;
+		infixRegistry: InfixRegistry();
+		currentClassKey: '';
 	}
 
 	## Configures the parser to stream tokens on-demand from a lexer.
@@ -80,6 +92,25 @@ Class is Parser{
 	## @param file: Source file path.
 	Function is setSourceFile(String is file){
 		sourceFile: file;
+	}
+
+	## Attaches the resolved Pass 1 [InfixRegistry] and current class key for Pass 2.
+	##
+	## @param registry: Frozen [InfixRegistry] built after Pass 1.
+	## @param classKey: Qualified key (`ns:ClassName`) of the enclosing class.
+	Function is setInfixContext(InfixRegistry is registry, String is classKey){
+		infixRegistry: registry;
+		currentClassKey: classKey;
+	}
+
+	## Returns the active [InfixRegistry] (empty in standalone single-pass mode).
+	Function of InfixRegistry is getInfixRegistry(){
+		return infixRegistry;
+	}
+
+	## Returns the qualified key of the class currently being parsed in Pass 2.
+	Function of String is getCurrentClassKey(){
+		return currentClassKey;
 	}
 
 	## Sets the template nesting depth (sub-parsers inside holes run at 1).
@@ -353,10 +384,28 @@ Class is Parser{
 		return params;
 	}
 
-	## Parses the token stream into a root [ProgramNode].
+	## Parses the token stream into a root [ProgramNode] (single-pass full parse,
+	## used by standalone callers such as `speclint`, `speclsp`, and parser tests).
 	##
-	## @return: All top-level class definitions.
+	## @return: All top-level class definitions with parsed method bodies.
 	Function of ProgramNode is parseProgram(){
+		headersOnly: false;
+		return :parseProgramInternal();
+	}
+
+	## Pass 1 (Two-Pass Parsing): parses class/enum headers, `namespace`, `using`,
+	## field declarations, and method signatures while deferring `{ ... }` method
+	## bodies as raw token slices on [Member:deferredBodyTokens].
+	##
+	## @return: All top-level class definitions with deferred method bodies.
+	Function of ProgramNode is parseProgramHeaders(){
+		headersOnly: true;
+		local ProgramNode is prog: :parseProgramInternal();
+		headersOnly: false;
+		return prog;
+	}
+
+	local Function of ProgramNode is parseProgramInternal(){
 		local [ClassInfo] is classes: [];
 		while({ !:check(kind: TokenKind:EOF, value: '') }, {
 			if({ :atEnumHeader() }, {
@@ -717,15 +766,20 @@ Class is Parser{
 
 			local [Parameter] is params: :parseParams();
 			:matchPunct(p: Punctuation:GROUP_CLOSE);
-			local [Statement] is body: :parseMethodBody(params: params);
 
 			local Member is m: Member(kind: MemberKind:METHOD);
 			m:setLine(line: nameTok:getLine());
+			m:setSourceFile(file: sourceFile);
 			m:modifiers: modifiers;
 			m:memberType: Type(name: names:voidMemberType());
 			m:name: name;
 			m:params: params;
-			m:body: body;
+			if({ headersOnly }, {
+				m:deferredBodyTokens: :skipMethodBody();
+				m:hasDeferredBody: m:deferredBodyTokens:length() > 0;
+			}, {
+				m:body: :parseMethodBody(params: params);
+			});
 			return m;
 		});
 
@@ -744,21 +798,27 @@ Class is Parser{
 				:advance();
 				local Member is m: Member(kind: MemberKind:METHOD);
 				m:setLine(line: nameTok:getLine());
+				m:setSourceFile(file: sourceFile);
 				m:modifiers: modifiers;
 				m:memberType: mType;
 				m:name: name;
 				m:params: params;
 				return m;
 			});
-			local [Statement] is body: :parseMethodBody(params: params);
 
 			local Member is m: Member(kind: MemberKind:METHOD);
 			m:setLine(line: nameTok:getLine());
+			m:setSourceFile(file: sourceFile);
 			m:modifiers: modifiers;
 			m:memberType: mType;
 			m:name: name;
 			m:params: params;
-			m:body: body;
+			if({ headersOnly }, {
+				m:deferredBodyTokens: :skipMethodBody();
+				m:hasDeferredBody: m:deferredBodyTokens:length() > 0;
+			}, {
+				m:body: :parseMethodBody(params: params);
+			});
 			return m;
 		});
 
@@ -780,6 +840,37 @@ Class is Parser{
 		m:initExpr: initExpr;
 		m:hasInit: hasInit;
 		return m;
+	}
+
+	## Pass 1 helper: consumes a balanced `{ ... }` method body without
+	## building statement/expression AST nodes, returning the raw token slice
+	## for deferred Pass 2 parsing.
+	##
+	## @return: Raw tokens from the opening `{` through the matching `}`.
+	Function of [Token] is skipMethodBody(){
+		if({ !:checkPunct(p: Punctuation:BLOCK_OPEN) }, {
+			:matchPunct(p: Punctuation:BLOCK_OPEN);
+			return [];
+		});
+		local [Token] is bodyTokens: [];
+		local Token is openTok: :advance();
+		bodyTokens:push(item: openTok);
+		local Int is depth: 1;
+		while({ depth > 0 && !:check(kind: TokenKind:EOF, value: '') }, {
+			local Token is tok: :advance();
+			bodyTokens:push(item: tok);
+			if({ tok:getTokenKind() == TokenKind:SYMBOL }, {
+				local String is val: tok:getValue();
+				if({ val == '{' }, {
+					depth: depth + 1;
+				}, {
+					if({ val == '}' }, {
+						depth: depth - 1;
+					});
+				});
+			});
+		});
+		return bodyTokens;
 	}
 
 	## Parses a method body.

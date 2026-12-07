@@ -16,11 +16,12 @@ Class is Loader{
 		['base', 'sys', as Dir()],
 		['base', 'compiler', 'ast', [ProgramNode, ClassInfo, Member, NamedArg, Expression, Parameter]],
 		['base', 'compiler', 'lexer', Lexer],
-		['base', 'compiler', 'parser', Parser],
+		['base', 'compiler', 'parser', [Parser, InfixRegistry]],
 		['base', 'struct', [Array, Map]],
 		['base', 'iterator'],
 		['base', 'compiler', [Error, ErrorText]],
-		['base', 'compiler', 'loader', InstanceImportSynthesizer]
+		['base', 'compiler', 'loader', [InstanceImportSynthesizer, Pass2BodyParser]],
+		['base', 'sys', 'thread', ThreadScope]
 	];
 
 	local Map of String to String is loadedFiles: Map:init();
@@ -31,6 +32,7 @@ Class is Loader{
 	local [String] is parseErrors: [];
 	local ErrorText is errText: ErrorText();
 	local [String] is extraSourceDirs: [];
+	local InfixRegistry is lastInfixRegistry: InfixRegistry();
 
 	replace Function is init(){
 		loadedFiles: Map();
@@ -39,10 +41,16 @@ Class is Loader{
 		seenBareNames: Map();
 		parseErrors: [];
 		extraSourceDirs: [];
+		lastInfixRegistry: InfixRegistry();
 	}
 
 	Function of [String] is getParseErrors(){
 		return parseErrors;
+	}
+
+	## Returns the [InfixRegistry] built during Pass 1 of the most recent load.
+	Function of InfixRegistry is getInfixRegistry(){
+		return lastInfixRegistry;
 	}
 
 	## Releases loaded class lists and tracking maps after program assembly.
@@ -53,6 +61,7 @@ Class is Loader{
 		seenBareNames: Map();
 		parseErrors: [];
 		extraSourceDirs: [];
+		lastInfixRegistry: InfixRegistry();
 	}
 
 	## Adds an explicit source directory to scan for packages and modules.
@@ -86,7 +95,7 @@ Class is Loader{
 		local Parser is parser: Parser(tokens: []);
 		parser:setLexer(lexer: lexer);
 		parser:setSourceFile(file: filePath);
-		local ProgramNode is prog: parser:parseProgram();
+		local ProgramNode is prog: parser:parseProgramHeaders();
 		if({ lexer:hasErrors() }, {
 			local [Error] is lexErrors: lexer:getErrors();
 			times(count: lexErrors:length(), worker: local Function(Int is lei){
@@ -585,7 +594,10 @@ Class is Loader{
 		});
 	}
 
-	Function of ProgramNode is loadProgram(String is rootPath){
+	## Pass 1 (serial): resolves the full import graph using header/signature parsing,
+	## appends implicit `Class` inheritance, synthesizes `as Class()` backing fields,
+	## and builds the [InfixRegistry] for Pass 2.
+	local Function of InfixRegistry is runPass1(String is rootPath){
 		loadedFiles: Map();
 		loadedClasses: [];
 		seenClassNames: Map();
@@ -639,6 +651,34 @@ Class is Loader{
 		:appendImplicitClass();
 		:synthesizeInstanceImports();
 
+		lastInfixRegistry: Pass2BodyParser():buildInfixRegistry(loader: :, classes: loadedClasses);
+		return lastInfixRegistry;
+	}
+
+	## Loads [rootPath] and all transitive imports using two-pass parsing
+	## (Pass 1 headers/signatures, Pass 2 serial body parsing).
+	Function of ProgramNode is loadProgram(String is rootPath){
+		local InfixRegistry is reg: :runPass1(rootPath: rootPath);
+		local [String] is bodyErrs: Pass2BodyParser():parseBodiesSerial(classes: loadedClasses, registry: reg);
+		times(count: bodyErrs:length(), worker: local Function(Int is ei){
+			parseErrors:push(item: bodyErrs:get(index: ei));
+		});
+		return ProgramNode(classes: loadedClasses);
+	}
+
+	## Loads [rootPath] and all transitive imports using two-pass parsing with
+	## Pass 2 (method body parsing) parallelized across [threads] workers inside [scope].
+	Function of ProgramNode is loadProgramScoped(String is rootPath, ThreadScope is scope, Int is threads: 1){
+		local InfixRegistry is reg: :runPass1(rootPath: rootPath);
+		local [String] is bodyErrs: Pass2BodyParser():parseBodiesScoped(
+			classes: loadedClasses,
+			registry: reg,
+			scope: scope,
+			threads: threads
+		);
+		times(count: bodyErrs:length(), worker: local Function(Int is ei){
+			parseErrors:push(item: bodyErrs:get(index: ei));
+		});
 		return ProgramNode(classes: loadedClasses);
 	}
 

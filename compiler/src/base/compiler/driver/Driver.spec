@@ -151,7 +151,7 @@ Class is Driver{
 		sourceDirs:each(action: local Function(String is d){
 			loader:addSourceDir(dir: d);
 		});
-		local ProgramNode is program: loader:loadProgram(rootPath: inputPath);
+		local ProgramNode is program: loader:loadProgramScoped(rootPath: inputPath, scope: scope, threads: threadCount);
 		builtLoadMs: Process:clockMs() - loadT0;
 
 		local Int is classCount: program:classes:length();
@@ -172,7 +172,7 @@ Class is Driver{
 		local Int is loadedFiles: loader:loadedFileCount();
 		local Int is loadPeakMb: Process:peakMemoryKb() / 1024;
 		report:stage(n: 1, total: 6, label: "loading packages · {{loadedFiles}} files, {{classCount}} classes · {{loadPeakMb}} MB");
-		report:substep(label: "parsed {{methodCount}} methods & synthesized instance imports", detail: "{{builtLoadMs}}ms");
+		report:substep(label: "parsed {{methodCount}} methods across {{threadCount}} thread(s) & synthesized instance imports", detail: "{{builtLoadMs}}ms");
 		if({ loader:getParseErrors():length() > 0 }, {
 			Stderr:line('Compilation errors encountered during loading:');
 			local [String] is loadErrors: loader:getParseErrors();
