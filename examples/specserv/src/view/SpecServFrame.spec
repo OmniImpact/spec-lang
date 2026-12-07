@@ -41,6 +41,31 @@ Class of Frame, SpecServHost is SpecServFrame{
 		vm:bindHost(host: :);
 	}
 
+	replace Function is dispose(){
+		disposeBindings();
+		local Int is i: 0;
+		while({ i < overlays:length() }, {
+			overlays:get(index: i):dispose();
+			i: i + 1;
+		});
+		overlays: Array();
+		if({ built }, {
+			rootWidget:dispose();
+			rootWidget: Widget();
+			built: false;
+		});
+		siteLists: Array();
+		logLists: Array();
+		nameInputs: Array();
+		dirInputs: Array();
+		portInputs: Array();
+		cfgInputs: Array();
+		startStopBtns: Array();
+		statusLines: Array();
+		logPanels: Array();
+		vm:unbindHost();
+	}
+
 	replace Function is onChanged(){
 		syncFromVm();
 		invalidate();
@@ -122,35 +147,39 @@ Class of Frame, SpecServHost is SpecServFrame{
 	}
 
 	replace Function of Widget is ui(){
+		local SpecServViewModel is model: vm;
 		local TextLine is statusLine: TextLine(value: formattedStatus(), bold: true);
 		statusLines: Array([statusLine]);
 
 		local ListView is siteList: ListView:fromArray(
-			items: vm:siteItems(),
+			items: model:siteItems(),
 			focusTarget: sitesFocus,
-			onSelectChange: local Function(String is _item){
-				if({ siteLists:length() > 0 }, {
-					vm:selectSite(index: siteLists:get(index: 0):selectedIdx);
+			onSelectChange: local Function(String is item){
+				local Array of String is items: model:siteItems();
+				times(count: items:length(), worker: local Function(Int is i){
+					if({ items:get(index: i) == item }, {
+						model:selectSite(index: i);
+					});
 				});
 			}
 		);
-		siteList:selectedIdx: vm:selectedIndex;
+		siteList:selectedIdx: model:selectedIndex;
 		siteLists: Array([siteList]);
 
-		local TextInput is nameIn: TextInput(value: vm:draftName, placeholder: 'Site Name', focusTarget: nameFocus);
-		local TextInput is dirIn: TextInput(value: vm:draftDirectory, placeholder: 'Directory path', focusTarget: dirFocus);
-		local TextInput is portIn: TextInput(value: vm:draftPort, placeholder: 'Port (default 47321)', focusTarget: portFocus);
-		local TextInput is cfgIn: TextInput(value: vm:configPath, placeholder: 'specserv.json', focusTarget: cfgPathFocus);
+		local TextInput is nameIn: TextInput(value: model:draftName, placeholder: 'Site Name', focusTarget: nameFocus);
+		local TextInput is dirIn: TextInput(value: model:draftDirectory, placeholder: 'Directory path', focusTarget: dirFocus);
+		local TextInput is portIn: TextInput(value: model:draftPort, placeholder: 'Port (default 47321)', focusTarget: portFocus);
+		local TextInput is cfgIn: TextInput(value: model:configPath, placeholder: 'specserv.json', focusTarget: cfgPathFocus);
 		nameInputs: Array([nameIn]);
 		dirInputs: Array([dirIn]);
 		portInputs: Array([portIn]);
 		cfgInputs: Array([cfgIn]);
 
 		local Button is startBtn: Button(
-			label: if({ vm:serversRunning }, { ' Stop ' }, { ' Start ' }),
+			label: if({ model:serversRunning }, { ' Stop ' }, { ' Start ' }),
 			focusTarget: startStopFocus,
 			onClick: {
-				if({ vm:serversRunning }, { vm:stopServers(); }, { vm:startServers(); });
+				if({ model:serversRunning }, { model:stopServers(); }, { model:startServers(); });
 			}
 		);
 		startStopBtns: Array([startBtn]);
@@ -173,7 +202,7 @@ Class of Frame, SpecServHost is SpecServFrame{
 				panes: Array([
 					Grid:weight(weight: 1.0, child: statusLine),
 					Grid:fixed(size: 10, child: startBtn),
-					Grid:fixed(size: 9, child: Button(label: ' Quit ', focusTarget: quitFocus, onClick: { vm:quit(); }))
+					Grid:fixed(size: 9, child: Button(label: ' Quit ', focusTarget: quitFocus, onClick: { model:quit(); }))
 				])
 			)
 		);
@@ -202,16 +231,16 @@ Class of Frame, SpecServHost is SpecServFrame{
 						arrowFocus: true,
 						children: Array([
 							Button(label: ' Add ', focusTarget: addFocus, onClick: {
-								vm:addSite(name: nameIn:text, directory: dirIn:text, portText: portIn:text);
+								model:addSite(name: nameIn:text, directory: dirIn:text, portText: portIn:text);
 							}),
 							Button(label: ' Update ', focusTarget: updateFocus, onClick: {
-								vm:updateSelectedSite(name: nameIn:text, directory: dirIn:text, portText: portIn:text);
+								model:updateSelectedSite(name: nameIn:text, directory: dirIn:text, portText: portIn:text);
 							}),
 							Button(label: ' Enable/Disable ', focusTarget: toggleFocus, onClick: {
-								vm:toggleSelectedEnabled();
+								model:toggleSelectedEnabled();
 							}),
 							Button(label: ' Remove ', focusTarget: removeFocus, onClick: {
-								vm:removeSelectedSite();
+								model:removeSelectedSite();
 							})
 						])
 					),
@@ -221,10 +250,10 @@ Class of Frame, SpecServHost is SpecServFrame{
 						arrowFocus: true,
 						children: Array([
 							Button(label: ' Save JSON ', focusTarget: saveFocus, onClick: {
-								vm:saveConfig(path: cfgIn:text);
+								model:saveConfig(path: cfgIn:text);
 							}),
 							Button(label: ' Load JSON ', focusTarget: loadFocus, onClick: {
-								vm:loadConfig(path: cfgIn:text);
+								model:loadConfig(path: cfgIn:text);
 							})
 						])
 					)

@@ -307,4 +307,13 @@ Class of Widget is Dropdown{
 		targets:add(item: focusTarget);
 		owners:add(item: :);
 	}
+
+	## Detaches host-frame and menu-overlay references to break reference cycles on teardown.
+	Function is detach(){
+		disposeBindings();
+		hostFrames: [];
+		menuOverlays: [];
+		menuLists: [];
+		onSelect: local Function(String is _val){};
+	}
 }

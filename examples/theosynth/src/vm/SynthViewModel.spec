@@ -43,6 +43,14 @@ Class is SynthViewModel{
 		});
 	}
 
+	## Clears UI callback bindings to break the view-model/frame reference cycle.
+	Function is unbind(){
+		onStateChanged: {};
+		onPlayModeChanged: {};
+		onAboutChanged: {};
+		onQuit: {};
+	}
+
 	local Function is buildOctave(Int is row, Int is baseMidi, String is octStr, [String] is chars){
 		local [String] is noteNames: ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
 		local [Int] is offsets: [0, 2, 4, 5, 7, 9, 11];

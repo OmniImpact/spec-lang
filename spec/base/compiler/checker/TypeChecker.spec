@@ -320,21 +320,12 @@ Class is TypeChecker{
 	}
 
 	local Function of Boolean is isTopLevelUnionTypeStr(String is s){
-		local Int is pipeIdx: s:indexOf(search: '|', default: -1);
-		if({ pipeIdx < 0 }, { return false; });
+		if({ !s:contains(needle: '|') }, { return false; });
 		if({ s:startsWith(prefix: 'Array:') || s:startsWith(prefix: 'List:') || s:startsWith(prefix: 'Map:') || s:startsWith(prefix: 'Function:') }, {
 			return false;
 		});
 		if({ s:startsWith(prefix: 'Array of ') || s:startsWith(prefix: 'List of ') || s:startsWith(prefix: 'Map of ') || s:startsWith(prefix: 'Function of ') }, {
 			return false;
-		});
-		local Int is colonIdx: s:indexOf(search: ':', default: -1);
-		if({ colonIdx > 0 && colonIdx < pipeIdx }, {
-			local String is head: s:substring(start: 0, end: colonIdx);
-			local ClassInfo is headCls: :findClass(name: head);
-			if({ headCls:name != '' && headCls:typeParams:length() > 0 }, {
-				return false;
-			});
 		});
 		return true;
 	}

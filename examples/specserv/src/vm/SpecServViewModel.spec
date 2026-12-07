@@ -60,6 +60,11 @@ Class is SpecServViewModel{
 		:host: host;
 	}
 
+	## Releases the bound [SpecServHost] to break the view-model/frame reference cycle.
+	Function is unbindHost(){
+		:host: SpecServHost();
+	}
+
 	local Function is appendLog(String is line){
 		logs:add(item: line);
 		if({ logs:length() > 200 }, {

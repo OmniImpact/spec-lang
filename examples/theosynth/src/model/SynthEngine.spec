@@ -190,4 +190,12 @@ Class is SynthEngine{
 			mutexUnlock(handle: mutex);
 		});
 	}
+
+	## Destroys native mutex resources owned by this instance.
+	Function is destroy(){
+		if({ mutex != 0 }, {
+			mutexDestroy(handle: mutex);
+			mutex: 0;
+		});
+	}
 }

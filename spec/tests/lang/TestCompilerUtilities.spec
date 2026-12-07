@@ -200,10 +200,11 @@ Class of SpecUnitTest is TestCompilerUtilities{
 		Assert:isTrue(LlvmRuntimePrelude:definedSymbols():length() >= 45);
 	}
 
-	## Verifies parseSemType distinguishes top-level unions from container/generic union arguments.
+	## Verifies parseSemType distinguishes top-level unions from container union arguments.
 	Function is testParseSemTypeUnionVsContainer(){
 		local TypeChecker is tc: TypeChecker();
 		Assert:isTrue(tc:parseSemType(s: 'Int | String'):isUnion());
+		Assert:isTrue(tc:parseSemType(s: 'EnumEmitter:TabEdge|TabEdge'):isUnion());
 		Assert:isFalse(tc:parseSemType(s: 'Array of Int | String'):isUnion());
 	}
 

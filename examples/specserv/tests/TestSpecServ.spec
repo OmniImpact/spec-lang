@@ -84,6 +84,7 @@ Class of SpecUnitTest is TestSpecServ{
 		Assert:isTrue(vm:config:sites:length() >= 1);
 		vm:addSite(name: 'TestSite', directory: 'examples/helloworld', portText: '47399');
 		Assert:isTrue(vm:config:sites:length() >= 2);
+		frame:dispose();
 	}
 
 	Function is testLiveStaticAndSpecServePage(){

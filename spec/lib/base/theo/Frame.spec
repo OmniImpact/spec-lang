@@ -245,6 +245,7 @@ Class of Widget is Frame{
 		});
 		if({ built }, {
 			rootWidget:dispose();
+			rootWidget: Widget();
 			built: false;
 		});
 	}

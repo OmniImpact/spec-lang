@@ -67,6 +67,19 @@ Class of Frame is SynthFrame{
 		addOverlay(overlay: aOv);
 	}
 
+	## Releases widget/overlay and view-model bindings to break reference cycles on exit.
+	Function is teardown(){
+		dispose();
+		times(count: instrumentPickers:length(), worker: local Function(Int is i){
+			instrumentPickers:get(index: i):detach();
+		});
+		overlays: Array();
+		instrumentPickers: Array();
+		aboutButtons: Array();
+		aboutOverlays: Array();
+		vm:unbind();
+	}
+
 	local Function is syncAboutOverlay(){
 		if({ aboutOverlays:length() == 0 || aboutButtons:length() == 0 }, { return; });
 		local Overlay is aOv: aboutOverlays:get(index: 0);

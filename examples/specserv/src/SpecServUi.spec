@@ -33,6 +33,7 @@ Class is SpecServUi{
 				local SpecServFrame is frame: SpecServFrame(vm: vm);
 				local TheoScreen is screen: TheoScreen(root: frame);
 				app:run(screen: screen);
+				vm:unbindHost();
 				if({ !vm:attachedExternal }, {
 					vm:stopServers();
 				});

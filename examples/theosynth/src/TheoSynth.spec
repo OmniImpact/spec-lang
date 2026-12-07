@@ -26,6 +26,7 @@ Class is TheoSynth{
 				vm:startAudio(scope: scope);
 				app:run(screen: screen);
 				vm:engine:close();
+				frame:teardown();
 			},
 			onError: local Function of Boolean(SpecError is _err){ false }
 		);

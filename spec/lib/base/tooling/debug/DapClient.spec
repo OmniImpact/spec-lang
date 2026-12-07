@@ -16,6 +16,7 @@ Class is DapClient{
 	Int is seq: 0;
 	Int is lastThreadId: 1;
 	String is lastOutput: '';
+	String is lastError: '';
 	Array of Map of String to Any is eventQueue: Array();
 
 	## Returns the default native DAP adapter binary for the host OS (`gdb` on Linux, `lldb-dap` on macOS/Windows).
@@ -38,6 +39,7 @@ Class is DapClient{
 	Function of Boolean is start(String is gdbPath: '', String is cwd: ''){
 		seq: 0;
 		lastOutput: '';
+		lastError: '';
 		eventQueue: Array();
 		local String is cmd: if({ gdbPath != '' }, { gdbPath }, { defaultAdapterCommand() });
 		return transport:start(
@@ -88,11 +90,15 @@ Class is DapClient{
 	## Sends a DAP request and waits up to [timeoutMs] for its matching response, queueing any events.
 	Function of Map of String to Any is sendRequest(String is command, String is argsJson: '{}', Int is timeoutMs: 5000){
 		local Int is reqSeq: sendRequestAsync(command: command, argsJson: argsJson);
-		if({ reqSeq < 0 }, { return Map(); });
+		if({ reqSeq < 0 }, {
+			lastError: "Failed to send DAP request '{{command}}'";
+			return Map();
+		});
 		local Map of String to Any is response: Map();
 		forever(worker: {
 			local Map of String to Any is msg: transport:readMessage(timeoutMs: timeoutMs);
 			if({ msg:length() == 0 }, {
+				lastError: "Timed out waiting for DAP response to '{{command}}'";
 				return false;
 			});
 			local String is msgType: json:getString(obj: msg, key: 'type');
@@ -102,6 +108,11 @@ Class is DapClient{
 			});
 			if({ msgType == 'response' && json:getInt(obj: msg, key: 'request_seq', default: -1) == reqSeq }, {
 				response: msg;
+				if({ !json:getBool(obj: msg, key: 'success', default: false) }, {
+					lastError: json:getString(obj: msg, key: 'message', default: "DAP request '{{command}}' failed");
+				}, {
+					lastError: '';
+				});
 				return false;
 			});
 			return true;

@@ -101,6 +101,7 @@ Class of SpecUnitTest is TestTheoSynth{
 		Assert:isTrue(botRow:contains(needle: 'Quit'));
 		Assert:isTrue(botRow:contains(needle: 'Instrument:'));
 		Assert:isTrue(botRow:contains(needle: 'About'));
+		frame:teardown();
 
 		# Verify Dropdown opens, navigates with Down, and selects Square via Enter
 		local SynthViewModel is vm2: SynthViewModel(audioEnabled: false);
@@ -122,6 +123,7 @@ Class of SpecUnitTest is TestTheoSynth{
 		app2:runHeadless(screen: screen2, keys: pickKeys, width: 90, height: 24);
 		Assert:isFalse(frame2:instrumentPickers:get(index: 0):isOpen());
 		Assert:isTrue(vm2:selectedWaveform == Waveform:SQUARE);
+		frame2:teardown();
 	}
 
 	Function is testMouseHoldAndDrag(){
@@ -155,5 +157,6 @@ Class of SpecUnitTest is TestTheoSynth{
 		local Boolean is released: frame:handleMouse(event: MouseEvent(kind: MouseKind:RELEASE, x: 37, y: 23, button: 0));
 		Assert:isTrue(released);
 		Assert:isTrue(vm:heldFlags:get(index: secondIdx) == 0);
+		frame:teardown();
 	}
 }
