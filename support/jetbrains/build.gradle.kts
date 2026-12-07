@@ -38,7 +38,9 @@ dependencies {
 
 val repoRoot = layout.projectDirectory.dir("../..").asFile
 val binDir = file("$repoRoot/bin")
-val specStdlibDir = file("$repoRoot/spec")
+val compilerSrcDir = file("$repoRoot/compiler/src")
+val stdlibSrcDir = file("$repoRoot/stdlib/src")
+val toolingSrcDir = file("$repoRoot/tooling/src")
 val specUnitDir = file("$repoRoot/utilities/specunit/src")
 val textmateDir = file("$repoRoot/support/textmate/spec")
 val specGdbPy = file("$repoRoot/support/spec-gdb.py")
@@ -80,8 +82,14 @@ tasks {
                 unix("rwxr-xr-x")
             }
         }
-        from(specStdlibDir) {
-            into("${intellijPlatform.projectName.get()}/spec")
+        from(compilerSrcDir) {
+            into("${intellijPlatform.projectName.get()}/compiler/src")
+        }
+        from(stdlibSrcDir) {
+            into("${intellijPlatform.projectName.get()}/stdlib/src")
+        }
+        from(toolingSrcDir) {
+            into("${intellijPlatform.projectName.get()}/tooling/src")
         }
         from(specUnitDir) {
             into("${intellijPlatform.projectName.get()}/utilities/specunit")

@@ -39,7 +39,8 @@
   "source": "src/SpecEdit.spec",
   "sourceDirs": [
     "src",
-    "../../spec"
+    "../../stdlib/src",
+    "../../compiler/src"
   ],
   "output": "../../bin/specedit",
   "physicalPixelDimensions": false,

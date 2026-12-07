@@ -5,7 +5,9 @@
   "source": "src/SpecInit.spec",
   "sourceDirs": [
     "src",
-    "../../spec"
+    "../../stdlib/src",
+    "../../compiler/src",
+    "../../tooling/src"
   ],
   "output": "../../bin/specinit",
   "physicalPixelDimensions": false,

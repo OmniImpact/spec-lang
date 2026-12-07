@@ -4,7 +4,7 @@
 #! compiler's front-end by namespace (lexer, parser, ast) plus the
 #! `base:tooling:lint` rules, so linting is in-process: no compiler subprocess,
 #! no diagnostic scraping. Editing anything in utilities/speclint/ or
-#! spec/lib/base/tooling/lint/ rebuilds only this binary — the bootstrap seed
+#! tooling/src/base/tooling/lint/ rebuilds only this binary — the bootstrap seed
 #! never reconverges for a lint change. See KNOWLEDGE-SPECDEV.md §4a.
 #!
 #! CLI:

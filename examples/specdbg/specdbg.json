@@ -7,7 +7,9 @@
   "physicalPixelDimensions": false,
   "sourceDirs": [
     "src",
-    "../../spec"
+    "../../stdlib/src",
+    "../../compiler/src",
+    "../../tooling/src"
   ],
   "tests": {
     "dirs": [

@@ -11,7 +11,7 @@ merge [[String]] is using: [
 ];
 
 local BrowserViewModel is vm: BrowserViewModel();
-vm:openProjectSync(dirPath: 'spec/lib/base/core');
+vm:openProjectSync(dirPath: 'stdlib/src/base/core');
 vm:navigateToId(targetId: 'pkg:base:core', recordHistory: true);
 vm:goBack();
 ```

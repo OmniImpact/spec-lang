@@ -20,7 +20,7 @@ if [ ! -f "bootstrap/spec.ll" ] || [ ! -f "bootstrap/spec_runtime.c" ]; then
 fi
 
 CLANG_BIN="${CLANG:-clang}"
-DRIVER="spec/base/compiler/driver/Driver.spec"
+DRIVER="compiler/src/base/compiler/driver/Driver.spec"
 
 EXTRA_LIBS=""
 OS_NAME="$(uname -s)"
@@ -162,7 +162,7 @@ for cycle in 1 2 3; do
 	"${CLANG_BIN}" -O2 -Wno-override-module bootstrap/spec.ll /tmp/spec_bootstrap_runtime.o -o bin/spec -pthread -lm ${EXTRA_LIBS}
 
 	echo "Verifying the self-hosting fixed point (cycle ${cycle})..."
-	bin/spec -i "$DRIVER" --emit-llvm /tmp/spec_fixedpoint_verify.ll --emit-runtime /tmp/spec_runtime_verify.c --quiet
+	bin/spec -i "$DRIVER" -s compiler/src -s stdlib/src --emit-llvm /tmp/spec_fixedpoint_verify.ll --emit-runtime /tmp/spec_runtime_verify.c --quiet
 	if file_cmp /tmp/spec_fixedpoint_verify.ll bootstrap/spec.ll && file_cmp /tmp/spec_runtime_verify.c bootstrap/spec_runtime.c; then
 		echo "Fixed point verified: the compiler reproduces its own seed byte-for-byte."
 		rm -f /tmp/spec_fixedpoint_verify.ll /tmp/spec_runtime_verify.c /tmp/spec_bootstrap_runtime.o

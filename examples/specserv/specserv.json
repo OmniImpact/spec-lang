@@ -5,7 +5,8 @@
   "source": "src/SpecServ.spec",
   "sourceDirs": [
     "src",
-    "../../spec"
+    "../../stdlib/src",
+    "../../compiler/src"
   ],
   "output": "../../bin/specserv",
   "physicalPixelDimensions": false,

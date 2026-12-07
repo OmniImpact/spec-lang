@@ -5,7 +5,8 @@
   "source": "src/TheoEdit.spec",
   "sourceDirs": [
     "src",
-    "../../spec"
+    "../../stdlib/src",
+    "../../compiler/src"
   ],
   "output": "../../bin/theoedit",
   "physicalPixelDimensions": false,

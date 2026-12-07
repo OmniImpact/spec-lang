@@ -7,7 +7,9 @@
   "source": "src/SpecToolkit.spec",
   "sourceDirs": [
     "src",
-    "../../spec"
+    "../../stdlib/src",
+    "../../compiler/src",
+    "../../tooling/src"
   ],
   "output": "../../bin/spectoolkit",
   "physicalPixelDimensions": false,

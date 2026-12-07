@@ -5,7 +5,8 @@
   "source": "src/CleoWeather.spec",
   "sourceDirs": [
     "src",
-    "../../spec"
+    "../../stdlib/src",
+    "../../compiler/src"
   ],
   "output": "../../bin/cleoweather",
   "physicalPixelDimensions": false,

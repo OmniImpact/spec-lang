@@ -706,9 +706,17 @@ Class is SpecUnit{
 			if(check: { fileExists(path: bundledUnit) }, then: {
 				out: out . ' -s "' . bundledUnit . '"';
 			});
-			local String is bundledSpec: exeDir . '/../spec';
-			if(check: { fileExists(path: bundledSpec) }, then: {
-				out: out . ' -s "' . bundledSpec . '"';
+			local String is bundledCompiler: exeDir . '/../compiler/src';
+			if(check: { fileExists(path: bundledCompiler) }, then: {
+				out: out . ' -s "' . bundledCompiler . '"';
+			});
+			local String is bundledStdlib: exeDir . '/../stdlib/src';
+			if(check: { fileExists(path: bundledStdlib) }, then: {
+				out: out . ' -s "' . bundledStdlib . '"';
+			});
+			local String is bundledTooling: exeDir . '/../tooling/src';
+			if(check: { fileExists(path: bundledTooling) }, then: {
+				out: out . ' -s "' . bundledTooling . '"';
 			});
 		});
 		return out;

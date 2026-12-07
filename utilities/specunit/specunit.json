@@ -4,7 +4,9 @@
   "source": "src/SpecUnit.spec",
   "sourceDirs": [
     "src",
-    "../../spec"
+    "../../stdlib/src",
+    "../../compiler/src",
+    "../../tooling/src"
   ],
   "output": "../../bin/specunit",
   "physicalPixelDimensions": false,

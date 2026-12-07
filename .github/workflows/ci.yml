@@ -20,7 +20,7 @@ jobs:
       - name: Bootstrap compiler (clang)
         run: CLANG=clang ./bootstrap.sh
       - name: Build specbuild
-        run: bin/spec --quiet -i utilities/specbuild/src/SpecBuild.spec -o bin/specbuild
+        run: bin/spec --quiet -i utilities/specbuild/src/SpecBuild.spec -s utilities/specbuild/src -s stdlib/src -s compiler/src -s tooling/src -o bin/specbuild
       - name: Build tooling
         run: |
           bin/specbuild utilities/specunit/specunit.json
@@ -29,7 +29,7 @@ jobs:
           bin/specbuild utilities/speclsp/speclsp.json
       - name: Regression suite
         run: |
-          bin/specunit -s bin/spec -t spec/tests -t utilities
+          bin/specunit -s bin/spec -t compiler/tests -t stdlib/tests -t utilities
       - name: Package Linux Artifact
         run: |
           mkdir -p dist
@@ -52,11 +52,11 @@ jobs:
         run: CLANG=clang ./bootstrap.sh
       - name: Build specunit
         run: |
-          bin/spec --quiet -i utilities/specbuild/src/SpecBuild.spec -o bin/specbuild
+          bin/spec --quiet -i utilities/specbuild/src/SpecBuild.spec -s utilities/specbuild/src -s stdlib/src -s compiler/src -s tooling/src -o bin/specbuild
           bin/specbuild utilities/specunit/specunit.json
       - name: Regression suite
         run: |
-          bin/specunit -s bin/spec -t spec/tests -t utilities
+          bin/specunit -s bin/spec -t compiler/tests -t stdlib/tests -t utilities
 
   macos:
     runs-on: macos-latest
@@ -66,7 +66,7 @@ jobs:
       - name: Bootstrap compiler (macOS clang)
         run: CLANG=clang ./bootstrap.sh
       - name: Build specbuild
-        run: bin/spec --quiet -i utilities/specbuild/src/SpecBuild.spec -o bin/specbuild
+        run: bin/spec --quiet -i utilities/specbuild/src/SpecBuild.spec -s utilities/specbuild/src -s stdlib/src -s compiler/src -s tooling/src -o bin/specbuild
       - name: Build tooling
         run: |
           bin/specbuild utilities/specunit/specunit.json
@@ -75,7 +75,7 @@ jobs:
           bin/specbuild utilities/speclsp/speclsp.json
       - name: Regression suite
         run: |
-          bin/specunit -s bin/spec -t spec/tests -t utilities
+          bin/specunit -s bin/spec -t compiler/tests -t stdlib/tests -t utilities
       - name: Build GUI apps
         run: |
           bin/specbuild examples/specedit/specedit.json
@@ -118,9 +118,9 @@ jobs:
           export ASAN_OPTIONS=detect_leaks=0
           export UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1
           export SPEC_BIN="bin/spec-asan"
-          bin/spec-asan --quiet -i utilities/specbuild/src/SpecBuild.spec -o bin/specbuild
+          bin/spec-asan --quiet -i utilities/specbuild/src/SpecBuild.spec -s utilities/specbuild/src -s stdlib/src -s compiler/src -s tooling/src -o bin/specbuild
           bin/specbuild utilities/specunit/specunit.json
-          bin/specunit -s bin/spec-asan -t spec/tests -t utilities -j 2
+          bin/specunit -s bin/spec-asan -t compiler/tests -t stdlib/tests -t utilities -j 2
 
   windows:
     runs-on: windows-latest
@@ -142,7 +142,7 @@ jobs:
       - name: Bootstrap compiler (MinGW UCRT64 clang)
         run: CLANG=clang ./bootstrap.sh
       - name: Build specbuild
-        run: bin/spec.exe --quiet -i utilities/specbuild/src/SpecBuild.spec -o bin/specbuild.exe
+        run: bin/spec.exe --quiet -i utilities/specbuild/src/SpecBuild.spec -s utilities/specbuild/src -s stdlib/src -s compiler/src -s tooling/src -o bin/specbuild.exe
       - name: Build tooling and run regression suite
         run: |
           CUR_DRIVE="$(pwd | cut -d/ -f2)"
@@ -155,7 +155,7 @@ jobs:
           bin/specbuild.exe utilities/speclint/speclint.json
           bin/specbuild.exe utilities/specinit/specinit.json
           bin/specbuild.exe utilities/speclsp/speclsp.json
-          bin/specunit.exe -s bin/spec.exe -t spec/tests -t utilities
+          bin/specunit.exe -s bin/spec.exe -t compiler/tests -t stdlib/tests -t utilities
       - name: Package Windows Artifact
         run: |
           mkdir -p dist

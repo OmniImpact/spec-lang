@@ -107,7 +107,8 @@ Class of SpecUnitTest is TestSpecBuild{
 
 	Function is testBuildAndCleanLifecycle(){
 		local String is root: :resolveRoot();
-		local String is specDir: root . '/spec';
+		local String is stdlibDir: root . '/stdlib/src';
+		local String is compilerDir: root . '/compiler/src';
 		local String is tmpDir: Uri:systemTempDir();
 		local String is appSrcFile: tmpDir . '/sb_app.spec';
 		local String is manifestFile: tmpDir . '/sb_manifest.json';
@@ -117,7 +118,7 @@ Class of SpecUnitTest is TestSpecBuild{
 		local String is appSrc: "Class is SbApp{\n\treplace [[String]] is using: [\n\t\t['base', 'sys', as Output()]\n\t];\n\treplace Function is init(){\n\t\tline('SB_APP_OK');\n\t}\n}\n";
 		fileWrite(path: appSrcFile, content: appSrc);
 
-		local String is manifest: '{"name": "sb_app", "version": "0.1.0", "source": "sb_app.spec", "sourceDirs": [".", "' . specDir . '"], "output": "sb_app_bin"}';
+		local String is manifest: '{"name": "sb_app", "version": "0.1.0", "source": "sb_app.spec", "sourceDirs": [".", "' . stdlibDir . '", "' . compilerDir . '"], "output": "sb_app_bin"}';
 		fileWrite(path: manifestFile, content: manifest);
 
 		if({ fileExists(path: outBin) }, {

@@ -104,15 +104,15 @@ See [DEPENDENCIES.md](DEPENDENCIES.md) for platform prerequisites (`clang` on Li
 ./bootstrap.sh
 
 # 2. Build the core tooling (specbuild, specunit, speclint, specinit, speclsp)
-bin/spec --quiet -i utilities/specbuild/src/SpecBuild.spec -o bin/specbuild
+bin/spec --quiet -i utilities/specbuild/src/SpecBuild.spec -s utilities/specbuild/src -s stdlib/src -s compiler/src -s tooling/src -o bin/specbuild
 bin/specbuild utilities/specunit/specunit.json
 bin/specbuild utilities/speclint/speclint.json
 bin/specbuild utilities/specinit/specinit.json
 bin/specbuild utilities/speclsp/speclsp.json
 
 # 3. Run the full test suite and linter
-bin/specunit -s bin/spec -t spec/tests -t utilities
-bin/speclint -t examples -t spec -t utilities
+bin/specunit -s bin/spec -t compiler/tests -t stdlib/tests -t utilities
+bin/speclint -t compiler -t stdlib -t tooling -t utilities -t examples
 ```
 
 ### Building & Running Examples

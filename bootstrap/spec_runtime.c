@@ -2086,6 +2086,397 @@ long long spec_pal_cpu_has_avx2(void) {
     return 0;
 #endif
 }
+
+/* ============================================================================
+ * Interactive PTY (Pseudo-Terminal) PAL
+ * ============================================================================ */
+#if !defined(_WIN32)
+#include <fcntl.h>
+#include <signal.h>
+#include <termios.h>
+#include <sys/ioctl.h>
+
+typedef struct {
+    int master_fd;
+    pid_t child_pid;
+    int alive;
+} SpecPtyHandle;
+
+long long spec_pal_pty_spawn(long long cmd_cstr, long long argv_addr, long long nargs_ll, long long cwd_cstr, long long cols_ll, long long rows_ll) {
+    const char* cmd = (const char*)(intptr_t)cmd_cstr;
+    if (!cmd || !*cmd) return 0;
+    const char* cwd = (const char*)(intptr_t)cwd_cstr;
+    int cols = (int)(cols_ll > 0 ? cols_ll : 80);
+    int rows = (int)(rows_ll > 0 ? rows_ll : 24);
+
+    int master_fd = posix_openpt(O_RDWR | O_NOCTTY);
+    if (master_fd < 0) return 0;
+    if (grantpt(master_fd) != 0 || unlockpt(master_fd) != 0) {
+        close(master_fd);
+        return 0;
+    }
+    const char* slave_name = ptsname(master_fd);
+    if (!slave_name) {
+        close(master_fd);
+        return 0;
+    }
+    char slave_copy[256];
+    strncpy(slave_copy, slave_name, sizeof(slave_copy) - 1);
+    slave_copy[sizeof(slave_copy) - 1] = '\0';
+
+    struct winsize ws;
+    memset(&ws, 0, sizeof(ws));
+    ws.ws_col = (unsigned short)cols;
+    ws.ws_row = (unsigned short)rows;
+    ioctl(master_fd, TIOCSWINSZ, &ws);
+
+    long long nargs = nargs_ll > 0 ? nargs_ll : 0;
+    char** argv_exec = (char**)malloc((size_t)(nargs + 2) * sizeof(char*));
+    if (!argv_exec) {
+        close(master_fd);
+        return 0;
+    }
+    argv_exec[0] = (char*)cmd;
+    if (argv_addr && nargs > 0) {
+        long long* raw = (long long*)(intptr_t)argv_addr;
+        for (long long i = 0; i < nargs; i++) {
+            argv_exec[i + 1] = (char*)(intptr_t)raw[i];
+        }
+    }
+    argv_exec[nargs + 1] = NULL;
+
+    pid_t pid = fork();
+    if (pid < 0) {
+        free(argv_exec);
+        close(master_fd);
+        return 0;
+    }
+    if (pid == 0) {
+        close(master_fd);
+        setsid();
+        int slave_fd = open(slave_copy, O_RDWR);
+        if (slave_fd < 0) _exit(126);
+        ioctl(slave_fd, TIOCSCTTY, 0);
+        ioctl(slave_fd, TIOCSWINSZ, &ws);
+        dup2(slave_fd, STDIN_FILENO);
+        dup2(slave_fd, STDOUT_FILENO);
+        dup2(slave_fd, STDERR_FILENO);
+        if (slave_fd > STDERR_FILENO) close(slave_fd);
+        if (cwd && *cwd) {
+            if (chdir(cwd) != 0) { /* ignore */ }
+        }
+        setenv("TERM", "xterm-256color", 1);
+        setenv("COLORTERM", "truecolor", 1);
+        execvp(cmd, argv_exec);
+        _exit(127);
+    }
+
+    free(argv_exec);
+    int flags = fcntl(master_fd, F_GETFL, 0);
+    if (flags >= 0) fcntl(master_fd, F_SETFL, flags | O_NONBLOCK);
+
+    SpecPtyHandle* h = (SpecPtyHandle*)malloc(sizeof(SpecPtyHandle));
+    if (!h) {
+        close(master_fd);
+        kill(pid, SIGHUP);
+        return 0;
+    }
+    h->master_fd = master_fd;
+    h->child_pid = pid;
+    h->alive = 1;
+    return (long long)(intptr_t)h;
+}
+
+long long spec_pal_pty_read(long long handle_ll, long long buf_addr, long long max_len) {
+    SpecPtyHandle* h = (SpecPtyHandle*)(intptr_t)handle_ll;
+    if (!h || h->master_fd < 0 || !buf_addr || max_len <= 0) return -1;
+    ssize_t n = read(h->master_fd, (void*)(intptr_t)buf_addr, (size_t)max_len);
+    if (n > 0) return (long long)n;
+    if (n == 0) {
+        h->alive = 0;
+        return -1;
+    }
+    if (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR) return 0;
+    h->alive = 0;
+    return -1;
+}
+
+long long spec_pal_pty_write(long long handle_ll, long long buf_addr, long long len) {
+    SpecPtyHandle* h = (SpecPtyHandle*)(intptr_t)handle_ll;
+    if (!h || h->master_fd < 0 || !buf_addr || len <= 0) return -1;
+    ssize_t n = write(h->master_fd, (const void*)(intptr_t)buf_addr, (size_t)len);
+    if (n >= 0) return (long long)n;
+    if (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR) return 0;
+    return -1;
+}
+
+long long spec_pal_pty_resize(long long handle_ll, long long cols_ll, long long rows_ll) {
+    SpecPtyHandle* h = (SpecPtyHandle*)(intptr_t)handle_ll;
+    if (!h || h->master_fd < 0 || cols_ll <= 0 || rows_ll <= 0) return -1;
+    struct winsize ws;
+    memset(&ws, 0, sizeof(ws));
+    ws.ws_col = (unsigned short)cols_ll;
+    ws.ws_row = (unsigned short)rows_ll;
+    if (ioctl(h->master_fd, TIOCSWINSZ, &ws) != 0) return -1;
+    if (h->child_pid > 0 && h->alive) {
+        kill(-h->child_pid, SIGWINCH);
+    }
+    return 0;
+}
+
+long long spec_pal_pty_is_alive(long long handle_ll) {
+    SpecPtyHandle* h = (SpecPtyHandle*)(intptr_t)handle_ll;
+    if (!h || !h->alive || h->child_pid <= 0) return 0;
+    int status = 0;
+    pid_t res = waitpid(h->child_pid, &status, WNOHANG);
+    if (res == 0) return 1;
+    h->alive = 0;
+    return 0;
+}
+
+void spec_pal_pty_close(long long handle_ll) {
+    SpecPtyHandle* h = (SpecPtyHandle*)(intptr_t)handle_ll;
+    if (!h) return;
+    if (h->master_fd >= 0) {
+        close(h->master_fd);
+        h->master_fd = -1;
+    }
+    if (h->child_pid > 0 && h->alive) {
+        kill(h->child_pid, SIGHUP);
+        int status = 0;
+        waitpid(h->child_pid, &status, WNOHANG);
+        h->alive = 0;
+    }
+    free(h);
+}
+#else
+/* Windows ConPTY stubs (CreatePseudoConsole, ResizePseudoConsole, ClosePseudoConsole,
+ * CreatePipe, InitializeProcThreadAttributeList + PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE,
+ * CreateProcessW, PeekNamedPipe + ReadFile / WriteFile). */
+long long spec_pal_pty_spawn(long long cmd_cstr, long long argv_addr, long long nargs_ll, long long cwd_cstr, long long cols_ll, long long rows_ll) {
+    (void)cmd_cstr; (void)argv_addr; (void)nargs_ll; (void)cwd_cstr; (void)cols_ll; (void)rows_ll;
+    return 0;
+}
+long long spec_pal_pty_read(long long handle_ll, long long buf_addr, long long max_len) {
+    (void)handle_ll; (void)buf_addr; (void)max_len;
+    return -1;
+}
+long long spec_pal_pty_write(long long handle_ll, long long buf_addr, long long len) {
+    (void)handle_ll; (void)buf_addr; (void)len;
+    return -1;
+}
+long long spec_pal_pty_resize(long long handle_ll, long long cols_ll, long long rows_ll) {
+    (void)handle_ll; (void)cols_ll; (void)rows_ll;
+    return -1;
+}
+long long spec_pal_pty_is_alive(long long handle_ll) {
+    (void)handle_ll;
+    return 0;
+}
+void spec_pal_pty_close(long long handle_ll) {
+    (void)handle_ll;
+}
+#endif
+
+/* ============================================================================
+ * Bidirectional Async Process Pipe PAL (stdin / stdout / stderr)
+ * ============================================================================ */
+#if !defined(_WIN32)
+typedef struct {
+    int in_fd;
+    int out_fd;
+    int err_fd;
+    pid_t child_pid;
+    int alive;
+} SpecPipeHandle;
+
+long long spec_pal_pipe_spawn(long long cmd_cstr, long long argv_addr, long long nargs_ll, long long cwd_cstr) {
+    const char* cmd = (const char*)(intptr_t)cmd_cstr;
+    if (!cmd || !*cmd) return 0;
+    const char* cwd = (const char*)(intptr_t)cwd_cstr;
+
+    int in_pipe[2] = {-1, -1};
+    int out_pipe[2] = {-1, -1};
+    int err_pipe[2] = {-1, -1};
+    if (pipe(in_pipe) != 0) return 0;
+    if (pipe(out_pipe) != 0) {
+        close(in_pipe[0]); close(in_pipe[1]);
+        return 0;
+    }
+    if (pipe(err_pipe) != 0) {
+        close(in_pipe[0]); close(in_pipe[1]);
+        close(out_pipe[0]); close(out_pipe[1]);
+        return 0;
+    }
+
+    long long nargs = nargs_ll > 0 ? nargs_ll : 0;
+    char** argv_exec = (char**)malloc((size_t)(nargs + 2) * sizeof(char*));
+    if (!argv_exec) {
+        close(in_pipe[0]); close(in_pipe[1]);
+        close(out_pipe[0]); close(out_pipe[1]);
+        close(err_pipe[0]); close(err_pipe[1]);
+        return 0;
+    }
+    argv_exec[0] = (char*)cmd;
+    if (argv_addr && nargs > 0) {
+        long long* raw = (long long*)(intptr_t)argv_addr;
+        for (long long i = 0; i < nargs; i++) {
+            argv_exec[i + 1] = (char*)(intptr_t)raw[i];
+        }
+    }
+    argv_exec[nargs + 1] = NULL;
+
+    pid_t pid = fork();
+    if (pid < 0) {
+        free(argv_exec);
+        close(in_pipe[0]); close(in_pipe[1]);
+        close(out_pipe[0]); close(out_pipe[1]);
+        close(err_pipe[0]); close(err_pipe[1]);
+        return 0;
+    }
+    if (pid == 0) {
+        close(in_pipe[1]);
+        close(out_pipe[0]);
+        close(err_pipe[0]);
+        dup2(in_pipe[0], STDIN_FILENO);
+        dup2(out_pipe[1], STDOUT_FILENO);
+        dup2(err_pipe[1], STDERR_FILENO);
+        close(in_pipe[0]);
+        close(out_pipe[1]);
+        close(err_pipe[1]);
+        if (cwd && *cwd) {
+            if (chdir(cwd) != 0) { /* ignore */ }
+        }
+        execvp(cmd, argv_exec);
+        _exit(127);
+    }
+
+    free(argv_exec);
+    close(in_pipe[0]);
+    close(out_pipe[1]);
+    close(err_pipe[1]);
+
+    int out_fl = fcntl(out_pipe[0], F_GETFL, 0);
+    if (out_fl >= 0) fcntl(out_pipe[0], F_SETFL, out_fl | O_NONBLOCK);
+    int err_fl = fcntl(err_pipe[0], F_GETFL, 0);
+    if (err_fl >= 0) fcntl(err_pipe[0], F_SETFL, err_fl | O_NONBLOCK);
+
+    SpecPipeHandle* h = (SpecPipeHandle*)malloc(sizeof(SpecPipeHandle));
+    if (!h) {
+        close(in_pipe[1]);
+        close(out_pipe[0]);
+        close(err_pipe[0]);
+        kill(pid, SIGTERM);
+        return 0;
+    }
+    h->in_fd = in_pipe[1];
+    h->out_fd = out_pipe[0];
+    h->err_fd = err_pipe[0];
+    h->child_pid = pid;
+    h->alive = 1;
+    return (long long)(intptr_t)h;
+}
+
+static long long _spec_pipe_read_fd(int fd, long long buf_addr, long long max_len) {
+    if (fd < 0 || !buf_addr || max_len <= 0) return -1;
+    ssize_t n = read(fd, (void*)(intptr_t)buf_addr, (size_t)max_len);
+    if (n > 0) return (long long)n;
+    if (n == 0) return -1;
+    if (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR) return 0;
+    return -1;
+}
+
+long long spec_pal_pipe_read(long long handle_ll, long long buf_addr, long long max_len) {
+    SpecPipeHandle* h = (SpecPipeHandle*)(intptr_t)handle_ll;
+    if (!h) return -1;
+    return _spec_pipe_read_fd(h->out_fd, buf_addr, max_len);
+}
+
+long long spec_pal_pipe_read_err(long long handle_ll, long long buf_addr, long long max_len) {
+    SpecPipeHandle* h = (SpecPipeHandle*)(intptr_t)handle_ll;
+    if (!h) return -1;
+    return _spec_pipe_read_fd(h->err_fd, buf_addr, max_len);
+}
+
+long long spec_pal_pipe_write(long long handle_ll, long long buf_addr, long long len) {
+    SpecPipeHandle* h = (SpecPipeHandle*)(intptr_t)handle_ll;
+    if (!h || h->in_fd < 0 || !buf_addr || len <= 0) return -1;
+    const char* p = (const char*)(intptr_t)buf_addr;
+    size_t left = (size_t)len;
+    size_t total = 0;
+    while (left > 0) {
+        ssize_t n = write(h->in_fd, p + total, left);
+        if (n > 0) {
+            total += (size_t)n;
+            left -= (size_t)n;
+        } else if (n < 0 && errno == EINTR) {
+            continue;
+        } else {
+            return total > 0 ? (long long)total : -1;
+        }
+    }
+    return (long long)total;
+}
+
+long long spec_pal_pipe_is_alive(long long handle_ll) {
+    SpecPipeHandle* h = (SpecPipeHandle*)(intptr_t)handle_ll;
+    if (!h || !h->alive || h->child_pid <= 0) return 0;
+    int status = 0;
+    pid_t res = waitpid(h->child_pid, &status, WNOHANG);
+    if (res == 0) return 1;
+    h->alive = 0;
+    return 0;
+}
+
+void spec_pal_pipe_close(long long handle_ll) {
+    SpecPipeHandle* h = (SpecPipeHandle*)(intptr_t)handle_ll;
+    if (!h) return;
+    if (h->in_fd >= 0) { close(h->in_fd); h->in_fd = -1; }
+    if (h->out_fd >= 0) { close(h->out_fd); h->out_fd = -1; }
+    if (h->err_fd >= 0) { close(h->err_fd); h->err_fd = -1; }
+    if (h->child_pid > 0 && h->alive) {
+        kill(h->child_pid, SIGTERM);
+        int status = 0;
+        if (waitpid(h->child_pid, &status, WNOHANG) == 0) {
+            usleep(20000);
+            if (waitpid(h->child_pid, &status, WNOHANG) == 0) {
+                kill(h->child_pid, SIGKILL);
+                waitpid(h->child_pid, &status, 0);
+            }
+        }
+        h->alive = 0;
+    }
+    free(h);
+}
+#else
+/* Windows bidirectional pipe stubs (CreatePipe for stdin/stdout/stderr, SetHandleInformation,
+ * CreateProcessW with STARTF_USESTDHANDLES, PeekNamedPipe + ReadFile / WriteFile,
+ * WaitForSingleObject(0), TerminateProcess + CloseHandle).
+ * Note: macOS uses the POSIX implementation above out of the box. */
+long long spec_pal_pipe_spawn(long long cmd_cstr, long long argv_addr, long long nargs_ll, long long cwd_cstr) {
+    (void)cmd_cstr; (void)argv_addr; (void)nargs_ll; (void)cwd_cstr;
+    return 0;
+}
+long long spec_pal_pipe_read(long long handle_ll, long long buf_addr, long long max_len) {
+    (void)handle_ll; (void)buf_addr; (void)max_len;
+    return -1;
+}
+long long spec_pal_pipe_read_err(long long handle_ll, long long buf_addr, long long max_len) {
+    (void)handle_ll; (void)buf_addr; (void)max_len;
+    return -1;
+}
+long long spec_pal_pipe_write(long long handle_ll, long long buf_addr, long long len) {
+    (void)handle_ll; (void)buf_addr; (void)len;
+    return -1;
+}
+long long spec_pal_pipe_is_alive(long long handle_ll) {
+    (void)handle_ll;
+    return 0;
+}
+void spec_pal_pipe_close(long long handle_ll) {
+    (void)handle_ll;
+}
+#endif
 #if defined(_WIN32)
 long long spec_time_monotonic_ns(void) {
     LARGE_INTEGER freq, count;
@@ -3478,6 +3869,12 @@ long long spec_pal_window_last_error(void) {
     return (long long)(intptr_t)_spec_last_win_err;
 }
 
+static int _spec_physical_dpi_mode = 0;
+
+void spec_pal_window_set_physical_dpi(long long enabled) {
+    _spec_physical_dpi_mode = enabled ? 1 : 0;
+}
+
 #if defined(__linux__)
 
 /* Minimal Wayland + libdecor ABI declarations loaded dynamically via dlopen
@@ -4277,16 +4674,19 @@ static long long _spec_effective_scale_milli(SpecWaylandWindow* w) {
 }
 
 static long long _spec_effective_dpi(SpecWaylandWindow* w) {
-    double base_dpi = 96.0;
-    if (w && w->output_phys_w_mm > 0 && w->output_mode_w > 0) {
+    double base_dpi = 0.0;
+    if (_spec_physical_dpi_mode && w && w->output_phys_w_mm > 0 && w->output_mode_w > 0) {
         double dpi = ((double)w->output_mode_w * 25.4) / (double)w->output_phys_w_mm;
         if (dpi > 0.0) {
             base_dpi = dpi;
         }
     }
-    long long sm = _spec_effective_scale_milli(w);
-    if (sm > 0) {
-        base_dpi *= (double)sm / 1000.0;
+    if (base_dpi <= 0.0) {
+        base_dpi = 96.0;
+        long long sm = _spec_effective_scale_milli(w);
+        if (sm > 0) {
+            base_dpi *= (double)sm / 1000.0;
+        }
     }
     const char* env = getenv("SPEC_UI_SCALE");
     if (!env || !*env) env = getenv("GDK_SCALE");
@@ -6189,7 +6589,12 @@ static int _spec_win32_compute_dpi(HWND hwnd) {
             HMONITOR mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
             if (mon) {
                 UINT dpiX = 0, dpiY = 0;
-                if (pGetMonDpi(mon, 2 /* MDT_RAW_DPI */, &dpiX, &dpiY) == 0 && dpiX > 0) {
+                int primaryType = _spec_physical_dpi_mode ? 2 /* MDT_RAW_DPI */ : 0 /* MDT_EFFECTIVE_DPI */;
+                if (pGetMonDpi(mon, primaryType, &dpiX, &dpiY) == 0 && dpiX > 0) {
+                    FreeLibrary(shcore);
+                    return (int)dpiX;
+                }
+                if (_spec_physical_dpi_mode && pGetMonDpi(mon, 0 /* MDT_EFFECTIVE_DPI */, &dpiX, &dpiY) == 0 && dpiX > 0) {
                     FreeLibrary(shcore);
                     return (int)dpiX;
                 }
@@ -8811,7 +9216,7 @@ double spec_pal_font_scale(long long handle, long long pixel_height) {
 #if defined(__linux__)
     if (f->ft_face) return (double)pixel_height / 1000.0;
 #endif
-    return (double)stbtt_ScaleForPixelHeight(&f->info, (float)pixel_height);
+    return (double)stbtt_ScaleForMappingEmToPixels(&f->info, (float)pixel_height);
 }
 
 long long spec_pal_font_vmetrics(long long handle, long long out_3_i32_ptr) {
@@ -8909,7 +9314,7 @@ long long spec_pal_font_glyph_box_subpixel(long long handle, long long cp, long 
         return ret;
     }
 #endif
-    float s = stbtt_ScaleForPixelHeight(&f->info, (float)pixel_height);
+    float s = stbtt_ScaleForMappingEmToPixels(&f->info, (float)pixel_height);
     if (f->colr && f->cpal) {
         int base_gid = stbtt_FindGlyphIndex(&f->info, (int)cp);
         uint16_t first_layer = 0, num_layers = 0;
@@ -9011,7 +9416,7 @@ long long spec_pal_font_rasterize_glyph_subpixel(long long handle, long long cp,
         return ret;
     }
 #endif
-    float s = stbtt_ScaleForPixelHeight(&f->info, (float)pixel_height);
+    float s = stbtt_ScaleForMappingEmToPixels(&f->info, (float)pixel_height);
     if (f->colr && f->cpal) {
         int base_gid = stbtt_FindGlyphIndex(&f->info, (int)cp);
         uint16_t first_layer = 0, num_layers = 0;
@@ -10051,9 +10456,9 @@ static bool _spec_mac_resolve_glyph(
 
 static double _spec_mac_face_scale(int ascent, int descent, int upem, long long pixel_height) {
     if (pixel_height <= 0) return 0.0;
+    if (upem > 0) return (double)pixel_height / (double)upem;
     int span = ascent - descent;
-    if (span > 0) return (double)pixel_height / (double)span;
-    return upem > 0 ? ((double)pixel_height / (double)upem) : 0.0;
+    return span > 0 ? ((double)pixel_height / (double)span) : 0.0;
 }
 
 static double _spec_mac_font_scale_val(SpecMacFont* f, long long pixel_height) {

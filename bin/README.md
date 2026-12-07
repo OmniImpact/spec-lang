@@ -27,7 +27,7 @@ This compiles `bootstrap/spec_runtime.c` and `bootstrap/spec.ll` into `bin/spec`
 Once `bin/spec` is built, use it to compile `specbuild`:
 
 ```bash
-bin/spec --quiet -i utilities/specbuild/src/SpecBuild.spec -o bin/specbuild
+bin/spec --quiet -i utilities/specbuild/src/SpecBuild.spec -s utilities/specbuild/src -s stdlib/src -s compiler/src -s tooling/src -o bin/specbuild
 ```
 
 ## 3. Build Tooling Binaries via SpecBuild
@@ -48,7 +48,7 @@ bin/specbuild utilities/speclint/speclint.json
 From zero to complete toolchain:
 ```bash
 ./bootstrap.sh && \
-bin/spec --quiet -i utilities/specbuild/src/SpecBuild.spec -o bin/specbuild && \
+bin/spec --quiet -i utilities/specbuild/src/SpecBuild.spec -s utilities/specbuild/src -s stdlib/src -s compiler/src -s tooling/src -o bin/specbuild && \
 bin/specbuild utilities/specunit/specunit.json && \
 bin/specbuild utilities/speclint/speclint.json && \
 bin/specbuild utilities/specinit/specinit.json && \
@@ -56,11 +56,11 @@ bin/specbuild utilities/speclsp/speclsp.json && \
 bin/specbuild utilities/spectoolkit/spectoolkit.json
 ```
 
-*(Note: SpecBuild manifests are also provided for `spec` at [`spec/spec.json`](../spec/spec.json) and `specbuild` at [`utilities/specbuild/specbuild.json`](../utilities/specbuild/specbuild.json) for convenient subsequent rebuilds.)*
+*(Note: SpecBuild manifests are also provided for `spec` at [`compiler/compiler.json`](../compiler/compiler.json) and `specbuild` at [`utilities/specbuild/specbuild.json`](../utilities/specbuild/specbuild.json) for convenient subsequent rebuilds.)*
 
 ## 4. Verify
 
 Run the full regression test suite:
 ```bash
-bin/specunit -s bin/spec -t spec/tests -t utilities
+bin/specunit -s bin/spec -t compiler/tests -t stdlib/tests -t utilities
 ```

@@ -1,0 +1,10 @@
+{
+  "name": "tooling",
+  "version": "0.1.0",
+  "description": "Pure-Spec developer tooling library (base:tooling:* — build, init, lint, lsp, unit, debug)",
+  "sourceDirs": [
+    "src",
+    "../stdlib/src",
+    "../compiler/src"
+  ]
+}

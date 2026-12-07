@@ -14,7 +14,7 @@
 *.spec.c
 *.c
 !bootstrap/spec_runtime.c
-!spec/runtime/*.c
+!compiler/runtime/*.c
 !support/benchmarks/*.c
 # Editor project files
 *.kdev4

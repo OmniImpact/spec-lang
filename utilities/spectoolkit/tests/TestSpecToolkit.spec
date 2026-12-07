@@ -194,7 +194,7 @@ Class is CodeSample{
 		local RecentHistoryStore is store: RecentHistoryStore(appName: 'spectoolkit_test', fileName: 'recent_test.txt');
 		Assert:isFalse(store:record(dirPath: '/nonexistent/path/xyz_123'));
 		Assert:isTrue(store:record(dirPath: 'utilities/spectoolkit'));
-		Assert:isTrue(store:record(dirPath: 'spec/lib/base/core'));
+		Assert:isTrue(store:record(dirPath: 'stdlib/src/base/core'));
 		Assert:isTrue(store:record(dirPath: 'utilities/spectoolkit'));
 		Assert:areEqualInt(2, store:entries:length());
 		Assert:areEqualString(normalize(path: 'utilities/spectoolkit'), store:entries:get(index: 0));
@@ -204,7 +204,7 @@ Class is CodeSample{
 	Function is testBrowserViewModelAndViews(){
 		local BrowserViewModel is vm: BrowserViewModel();
 		Assert:areEqualString(BrowserStrings:INITIAL_NAV_TITLE, vm:navTitle:current());
-		Assert:isTrue(vm:openProjectSync(dirPath: 'spec/lib/base/core'));
+		Assert:isTrue(vm:openProjectSync(dirPath: 'stdlib/src/base/core'));
 		Assert:isFalse(vm:indexingActive:current());
 		Assert:isTrue(vm:canResolveLink(target: 'DOCS.md'));
 		Assert:isFalse(vm:canResolveLink(target: 'DOES_NOT_EXIST.md'));

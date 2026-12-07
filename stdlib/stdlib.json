@@ -1,0 +1,14 @@
+{
+  "name": "stdlib",
+  "version": "0.1.0",
+  "description": "Spec standard library (base:*, dependency-free from compiler)",
+  "sourceDirs": [
+    "src"
+  ],
+  "tests": {
+    "dirs": [
+      "tests"
+    ],
+    "runner": "specunit"
+  }
+}

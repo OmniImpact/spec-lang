@@ -5,7 +5,8 @@
   "source": "src/SuitShape3D.spec",
   "sourceDirs": [
     "src",
-    "../../spec"
+    "../../stdlib/src",
+    "../../compiler/src"
   ],
   "output": "../../bin/suitshape3d",
   "physicalPixelDimensions": false,

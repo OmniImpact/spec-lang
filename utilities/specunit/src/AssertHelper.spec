@@ -58,8 +58,14 @@ Class is AssertHelper{
 		});
 		local String is binPath: :resolveSpecBin();
 		local String is repoRoot: Path:normalize(path: binPath . '/../..');
-		if(check: { File:fileExists(path: repoRoot . '/spec/base/compiler/driver/Driver.spec') }, then: {
-			flags: flags . ' -s "' . repoRoot . '/spec"';
+		if(check: { File:fileExists(path: repoRoot . '/compiler/src/base/compiler/driver/Driver.spec') }, then: {
+			flags: flags . ' -s "' . repoRoot . '/compiler/src"';
+		});
+		if(check: { File:fileExists(path: repoRoot . '/stdlib/src/base/core/Any.spec') }, then: {
+			flags: flags . ' -s "' . repoRoot . '/stdlib/src"';
+		});
+		if(check: { File:fileExists(path: repoRoot . '/tooling/src/base/tooling/build/BuildManifest.spec') }, then: {
+			flags: flags . ' -s "' . repoRoot . '/tooling/src"';
 		});
 		if(check: { File:fileExists(path: repoRoot . '/utilities/specunit/src/SpecUnitTest.spec') }, then: {
 			flags: flags . ' -s "' . repoRoot . '/utilities/specunit/src"';

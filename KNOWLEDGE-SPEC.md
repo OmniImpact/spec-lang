@@ -1,9 +1,9 @@
 # Spec — AI Agent Reference
 
-Strictly typed, class-based, never-null, tab-indented, self-hosted (`spec/base/compiler/` -> LLVM IR + C OS PAL `spec/runtime/`, converged via `./bootstrap.sh`). Memory: pure-Spec ARC (`base:sysinternal:Arc`) + thread-local claim pools (`Pool`) + 64 KiB slab cartons (`Slab`) + VM heap (`Heap`), zero GC.
+Strictly typed, class-based, never-null, tab-indented, self-hosted (`compiler/src/base/compiler/` -> LLVM IR + C OS PAL `compiler/runtime/`, converged via `./bootstrap.sh`). Memory: pure-Spec ARC (`base:sysinternal:Arc`) + thread-local claim pools (`Pool`) + 64 KiB slab cartons (`Slab`) + VM heap (`Heap`), zero GC.
 
 ## Repository Layout
-- `spec/lib/base/` — stdlib (declared `namespace` IS the package; directories are organization):
+- `stdlib/` (`stdlib/stdlib.json`, `stdlib/src/base/`, `stdlib/tests/`) — dependency-free stdlib (declared `namespace` IS the package; directories are organization):
   - `core`: `Any`, `Stringable`, `Class`, `Str`, `String`, `Enum`, `Mergeable`, `SpecError`, `Result` (`Ok(value)`, `Err(SpecError of E)`).
   - `sys`: `Loadable`, `AudioError`, `Conditional`, `Loops`, `Output`, `Input`, `Stderr`, `File`, `Dir`, `Path`, `Process`, `Parallel` (`run`, `runScoped`, `sync`, `syncWith`), `sys:thread` (`ThreadScope`, `Task`, `Channel`, `Flow`, `Shared`, `ReadOnly`), `Time`, `DateTime`, `Uri`, `Ansi`, `CliArgs`, `Mem`, `Buf`, `Box`, `OsDispatch`, `Introspection`, `Reflection`, `StackFrame`, `SourceLocation`, `SpinLock`, `Defer`, `Lazy`, `FileWatcher`, `Window`, `Font`, `Vulkan`, `AudioDevice`, `OpenTypeGpos`.
   - `struct`: `Array`, `Map`, `List` (`[T]`, `List of Byte` binary helpers), `Deque`, `Stack`, `HashSet`, `PriorityQueue`, `Tree`, `TreeNode`, `TreeMap`, `TreeSet`, `Sort`.
@@ -20,10 +20,11 @@ Strictly typed, class-based, never-null, tab-indented, self-hosted (`spec/base/c
   - `wardrobe` (+ `wardrobe:file`, `wardrobe:highlighter`): high-level views (`CodeEditorView`, `TextView`, `TreeView`, `FileTreeView`, `ListView`, `TableView`, `Popover`, `Toast`, `FileDialog`, syntax highlighters).
   - `mold`: 3D helpers (`CubeMesh`, `SphereMesh`, `Mat4`, `SpirvBuilder`).
   - `theo` / `cleo`: terminal UI frameworks (`TheoApp`/`TheoScreen`/`Frame`/`Widget`, `Cleo` progress/sections).
-- `spec/base/sysinternal/` — floor (`Arc`, `Slab`, `Heap`, `Pool`, `Arena`, `Intern`, `Mem`, `Introspection`, `Conditional`, `Loops`, scalar OS PAL bindings). Only `base:sys`/stdlib wrappers touch the floor.
-- `spec/base/compiler/` — self-hosted compiler (`lexer`, `parser`, `ast`, `checker`, `ir`, `opt`, `llvm`, `pal`, `loader`, `driver`).
-- `utilities/` — `specbuild`, `specunit`, `speclint`, `specinit`, `speclsp`, `spectoolkit` (each with its own `<tool>.json` manifest and `tests/` suite).
-- `spec/tests/` — language, stdlib, negative (`#! specunit: negative` in `spec/tests/lang/negative/`), and compiler (`spec/tests/compiler/`) test suites.
+- `compiler/` (`compiler/compiler.json`, `compiler/src/base/{compiler,sysinternal}/`, `compiler/runtime/`, `compiler/tests/`) — self-hosted compiler (`lexer`, `parser`, `ast`, `checker`, `ir`, `opt`, `llvm`, `pal`, `loader`, `driver`), runtime floor (`Arc`, `Slab`, `Heap`, `Pool`, `Arena`, `Intern`, `Mem`, `Introspection`, `Conditional`, `Loops`, scalar OS PAL bindings), C OS PAL, and compiler/language/negative test suites.
+- `tooling/` (`tooling/tooling.json`, `tooling/src/base/tooling/`) — pure-Spec developer tooling libraries (`build`, `init`, `lint`, `lsp`, `unit`, `debug`).
+- `utilities/` — `specbuild`, `specunit`, `speclint`, `specinit`, `speclsp`, `spectoolkit` (each a `<tool>/{<tool>.json, cli.json, src/, tests/}` project).
+- `docs/` — language, package, tooling, and style documentation.
+- `support/` — non-Spec editor/IDE plugins (`jetbrains/`, `textmate/`, `spec-kate.xml`), GDB/DAP scripts, and cross-language benchmarks.
 
 ## Grammar, Types & Metadata
 - **Keywords (frozen at 10)**: `local` `contained` `replace` `merge` `held` `is` `as` `of` `to` `return`.
@@ -120,6 +121,6 @@ merge [[String]] is using: [
 - **Commands**:
   - `bin/spec -i file.spec -o binary [-s dir] [-j threads] [--release|--prod] [--cpu arch] [--no-opt] [--clean-cache] [--link-arg flag] [--emit-llvm out.ll] [--emit-runtime out.c] [--debug] [--quiet]`
   - `bin/specbuild <manifest.json> [build|run|bundle|install|test|lint|clean]`
-  - `bin/specunit -s bin/spec -t spec/tests -t utilities`
-  - `bin/speclint -t examples -t spec -t utilities`
+  - `bin/specunit -s bin/spec -t compiler/tests -t stdlib/tests -t utilities`
+  - `bin/speclint -t compiler -t stdlib -t tooling -t utilities -t examples`
   - `./bootstrap.sh` (verifies self-hosting fixed point byte-for-byte)
