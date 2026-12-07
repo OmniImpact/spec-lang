@@ -368,4 +368,42 @@ Class of SpecUnitTest is TestSpecLintFix{
 		Assert:isTrue(hasRule(issues: badIssues, ruleId: 'ignored-error-callback'));
 		Assert:isTrue(hasRule(issues: badIssues, ruleId: 'loop-string-concat'));
 	}
+
+	Function is testEncourageInfixNotationMultiLineAndLoops(){
+		local String is src: "Class is Demo{\n"
+			. "\tFunction is run(Int is a, Int is b){\n"
+			. "\t\tif({ a < b }, {\n"
+			. "\t\t\ta++;\n"
+			. "\t\t}, {\n"
+			. "\t\t\tb++;\n"
+			. "\t\t});\n"
+			. "\t\trepeat(count: 5, worker: {\n"
+			. "\t\t\ta++;\n"
+			. "\t\t});\n"
+			. "\t\ttimes(count: b, worker: local Function(Int is i){\n"
+			. "\t\t\ta: a + i;\n"
+			. "\t\t});\n"
+			. "\t\trange(start: a + 1, end: b, worker: local Function(Int is i){\n"
+			. "\t\t\tb: b + i;\n"
+			. "\t\t});\n"
+			. "\t}\n"
+			. "}\n";
+		local Linter is linter: Linter();
+		local LintFixFileResult is res: linter:fixSource(
+			path: 'Demo.spec',
+			source: src,
+			program: :parseStrict(src: src),
+			ruleFilter: 'encourage-infix-notation'
+		);
+		Assert:areEqualInt(4, res:appliedFixes:length());
+		Assert:isTrue(res:updatedSource:contains(needle: "\t\tif { a < b } {\n\t\t\ta++;\n\t\t} else {\n\t\t\tb++;\n\t\t}\n"));
+		Assert:isTrue(res:updatedSource:contains(needle: "\t\trepeat 5 {\n\t\t\ta++;\n\t\t}\n"));
+		Assert:isTrue(res:updatedSource:contains(needle: "\t\ttimes b { (Int is i)\n\t\t\ta: a + i;\n\t\t}\n"));
+		Assert:isTrue(res:updatedSource:contains(needle: "\t\trange (a + 1) b { (Int is i)\n\t\t\tb: b + i;\n\t\t}\n"));
+		# Fixed source must re-parse cleanly and have 0 warnings from BraceAlignment/TrailingWhitespace.
+		local ProgramNode is reParsed: :parseStrict(src: res:updatedSource);
+		local [LintIssue] is afterIssues: linter:lint(source: res:updatedSource, program: reParsed);
+		Assert:areEqualInt(0, linter:countWarnings(issues: afterIssues));
+		Assert:isFalse(hasRule(issues: afterIssues, ruleId: 'encourage-infix-notation'));
+	}
 }

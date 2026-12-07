@@ -666,11 +666,100 @@ Class is ExprParser{
 	## read Statement:line.
 	##
 	## @return: The ANON_FN expression.
+	## Returns true when the opening `(` immediately after `{` in a function block
+	## begins a typed parameter list `(Type is name, ...)` (optionally followed by
+	## `of RetType`) rather than a parenthesized expression like `(a + b) * c` or `(a is b)`.
+	local Function of Boolean is isBlockParamListStart(){
+		if({ !parser:checkPunct(p: Punctuation:GROUP_OPEN) }, {
+			return false;
+		});
+		local Int is depth: 0;
+		local Int is off: 0;
+		local Boolean is segHasIs: false;
+		local Boolean is allSegsHaveIs: true;
+		local Boolean is segHasNonTypeOp: false;
+		local Int is segCount: 0;
+		local Int is closeOff: -1;
+		while({ closeOff < 0 }, {
+			local Token is t: parser:peekAhead(offset: off);
+			local String is v: t:getValue();
+			if({ t:getTokenKind() == TokenKind:EOF }, { return false; });
+			if({ v == '(' || v == '[' || v == '{' }, {
+				depth: depth + 1;
+			}, {
+				if({ v == ')' || v == ']' || v == '}' }, {
+					depth: depth - 1;
+					if({ depth == 0 }, {
+						if({ v != ')' }, { return false; });
+						closeOff: off;
+					});
+				}, {
+					if({ depth == 1 }, {
+						if({ v == ',' }, {
+							segCount: segCount + 1;
+							if({ !segHasIs || segHasNonTypeOp }, { allSegsHaveIs: false; });
+							segHasIs: false;
+							segHasNonTypeOp: false;
+						}, {
+							if({ t:getTokenKind() == TokenKind:KEYWORD && v == Keyword:IS:value() }, {
+								segHasIs: true;
+							}, {
+								if({ t:getTokenKind() == TokenKind:SYMBOL
+									&& v != ':' && v != '|' && v != '*' }, {
+									segHasNonTypeOp: true;
+								});
+							});
+						});
+					});
+				});
+			});
+			off: off + 1;
+		});
+		if({ closeOff <= 1 }, { return false; });
+		if({ !segHasIs || segHasNonTypeOp || !allSegsHaveIs }, { return false; });
+		local Token is afterClose: parser:peekAhead(offset: closeOff + 1);
+		local String is av: afterClose:getValue();
+		# `of RetType` after `)` is unambiguously a block parameter list.
+		if({ afterClose:getTokenKind() == TokenKind:KEYWORD && av == Keyword:OF:value() }, {
+			return true;
+		});
+		# If followed by a binary/postfix operator or `;`, it's a parenthesized expression (e.g. `(a is b) && c`).
+		if({ av == ';' || av == '&&' || av == '||' || av == '==' || av == '!='
+			|| av == '+' || av == '-' || av == '*' || av == '/' || av == '%'
+			|| av == '<' || av == '<=' || av == '>' || av == '>=' || av == '.'
+			|| av == '&' || av == '^' || av == '|' || av == ':' || av == '[' }, {
+			return false;
+		});
+		# If the block body is empty (`{ (Int is i) }`), require the first token inside `(`
+		# to be a type-like token (`[` or uppercase identifier) so `{ (a is b) }` stays equality.
+		if({ av == '}' }, {
+			local Token is firstIn: parser:peekAhead(offset: 1);
+			local String is fv: firstIn:getValue();
+			if({ fv == '[' }, { return true; });
+			if({ firstIn:getTokenKind() == TokenKind:IDENTIFIER && fv:length() > 0 }, {
+				local String is c0: fv:charAt(index: 0, default: '');
+				return c0 >= 'A' && c0 <= 'Z';
+			});
+			return false;
+		});
+		return true;
+	}
+
 	Function of Expression is parseFunctionBlock(){
 		parser:matchPunct(p: Punctuation:BLOCK_OPEN);
 		local [Statement] is body: [];
 		local [Parameter] is params: [];
 		local Type is returnType: Type(name: names:voidName());
+
+		if({ isBlockParamListStart() }, {
+			parser:advance();
+			params: parser:parseParams();
+			parser:matchPunct(p: Punctuation:GROUP_CLOSE);
+			if({ parser:checkKeyword(kw: Keyword:OF) }, {
+				parser:advance();
+				returnType: parser:parseType();
+			});
+		});
 
 		while({ !parser:checkPunct(p: Punctuation:BLOCK_CLOSE) && !parser:check(kind: TokenKind:EOF, value: '') }, {
 			local Int is stmtLine: parser:peek():getLine();
@@ -689,7 +778,14 @@ Class is ExprParser{
 						retS:setLine(line: stmtLine);
 						body:push(item: retS);
 					}, {
-						parser:matchPunct(p: Punctuation:TERMINATOR);
+						local Boolean is blockTerm: exprEndsWithBlock(e: expr);
+						if({ blockTerm }, {
+							if({ parser:checkPunct(p: Punctuation:TERMINATOR) }, {
+								parser:advance();
+							});
+						}, {
+							parser:matchPunct(p: Punctuation:TERMINATOR);
+						});
 						local Statement is exprS: Statement:Expr(exprStmt: expr);
 						exprS:setLine(line: stmtLine);
 						body:push(item: exprS);

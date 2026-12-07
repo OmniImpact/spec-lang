@@ -549,11 +549,15 @@ Class is IrStmtLowerer{
 
 	local Function is lowerReturnStmt(Expression is returnExpr, Boolean is hasReturnExpr){
 		if({ b:inlineReturnEndLbl != '' }, {
-			if({ hasReturnExpr && b:inlineReturnSlot != '' }, {
-				local String is ival: b:lowerExpr(expr: returnExpr);
-				local IrType is ivalTy: b:irTypeForSem(st: returnExpr:getSemType());
-				ival: b:castIfNeeded(val: ival, fromTy: ivalTy, toTy: b:inlineReturnTy);
-				b:emit(inst: IrInst:Store(slot: b:inlineReturnSlot, val: ival, ty: b:inlineReturnTy));
+			if({ hasReturnExpr }, {
+				if({ b:inlineReturnSlot != '' }, {
+					local String is ival: b:lowerExpr(expr: returnExpr);
+					local IrType is ivalTy: b:irTypeForSem(st: returnExpr:getSemType());
+					ival: b:castIfNeeded(val: ival, fromTy: ivalTy, toTy: b:inlineReturnTy);
+					b:emit(inst: IrInst:Store(slot: b:inlineReturnSlot, val: ival, ty: b:inlineReturnTy));
+				}, {
+					b:lowerExpr(expr: returnExpr);
+				});
 			});
 			b:terminate(inst: IrInst:Br(target: b:inlineReturnEndLbl));
 			return;

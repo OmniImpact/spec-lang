@@ -96,7 +96,7 @@ Class of SpecUnitTest is TestSpeclint{
 	}
 
 	Function is testLoopConstructionWarns(){
-		local [LintIssue] is issues: :lintSource(src: "Class is F{\n\tFunction is go(){\n\t\twhile(evaluate: { true }, iteration: {\n\t\t\tlocal Widget is w: Widget:init();\n\t\t});\n\t}\n}\n");
+		local [LintIssue] is issues: :lintSource(src: "Class is F{\n\tFunction is go(){\n\t\twhile { true } {\n\t\t\tlocal Widget is w: Widget:init();\n\t\t}\n\t}\n}\n");
 		Assert:areEqualInt(1, :countKind(issues: issues, wantWarnings: true));
 		Assert:areEqualInt(1, :countKind(issues: issues, wantWarnings: false));
 	}
@@ -114,7 +114,7 @@ Class of SpecUnitTest is TestSpeclint{
 	}
 
 	Function is testBareIfStaysClean(){
-		local [LintIssue] is issues: :lintSource(src: "Class is F{\n\tFunction is go(){\n\t\tif(check: { true }, then: {\n\t\t\tlocal Int is x: 1;\n\t\t});\n\t}\n}\n");
+		local [LintIssue] is issues: :lintSource(src: "Class is F{\n\tFunction is go(){\n\t\tif { true } {\n\t\t\tlocal Int is x: 1;\n\t\t}\n\t}\n}\n");
 		Assert:areEqualInt(0, :countKind(issues: issues, wantWarnings: true));
 		Assert:areEqualInt(0, :countKind(issues: issues, wantWarnings: false));
 	}

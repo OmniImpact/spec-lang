@@ -81,22 +81,39 @@ Class of SpecUnitTest is TestInfixFunctions{
 		Assert:areEqualInt(10, rep);
 
 		local Int is tSum: 0;
-		times 4 Function(Int is i){
-			tSum: tSum + i;
+		times 4 { (Int is i)
+			if { i >= 0 } {
+				tSum: tSum + i;
+			}
 		}
 		Assert:areEqualInt(6, tSum);
 
 		local Int is rSum: 0;
-		range 2 5 Function(Int is i){
+		range 2 5 { (Int is i)
 			rSum: rSum + i;
 		}
 		Assert:areEqualInt(9, rSum);
 
 		local Int is dSum: 0;
-		downto 3 1 Function(Int is i){
+		downto 3 1 { (Int is i)
 			dSum: dSum + i;
 		}
 		Assert:areEqualInt(6, dSum);
+
+		# Block with typed parameter and explicit `of Ret` return type.
+		local Function[Int, Boolean] is isEven: { (Int is n) of Boolean
+			(n % 2) == 0
+		};
+		Assert:isTrue(isEven(4));
+		Assert:isFalse(isEven(5));
+
+		# Disambiguation: parenthesized expressions inside 0-param `{ ... }` stay expressions.
+		local Int is x: 3;
+		local Int is y: 3;
+		local Function of Int is calc: { (x + y) * 2 };
+		local Function of Boolean is eq: { (x is y) };
+		Assert:areEqualInt(12, calc());
+		Assert:isTrue(eq());
 	}
 
 	Function is testCustomAsFunctionInfixAndBlockInlining(){
