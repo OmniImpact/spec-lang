@@ -155,7 +155,7 @@ Class is SpecBuild{
 
 	local Function of String is injectCliMetadata(String is rawJson, String is appName, String is appVersion, String is appDescription){
 		if({ rawJson:trim() == '' }, { return rawJson; });
-		local Map of String to Any is root: Json:parseObjectText(text: rawJson);
+		local Map of Any is root: Json:parseObjectText(text: rawJson);
 		local String is finalName: if({ appName != '' }, { appName }, { Json:getString(obj: root, key: 'name', default: '') });
 		local String is finalVer: if({ appVersion != '' }, { appVersion }, { Json:getString(obj: root, key: 'version', default: '') });
 		local String is finalDesc: if({ appDescription != '' }, { appDescription }, { Json:getString(obj: root, key: 'description', default: '') });
@@ -172,7 +172,7 @@ Class is SpecBuild{
 		local Int is oi: 0;
 		while({ oi < optsArr:length() }, {
 			if({ oi > 0 }, { out: out . ','; });
-			local Map of String to Any is o: Json:getObjectAt(arr: optsArr, index: oi);
+			local Map of Any is o: Json:getObjectAt(arr: optsArr, index: oi);
 			local String is oShort: Json:getString(obj: o, key: 'short', default: '');
 			local String is oLong: Json:getString(obj: o, key: 'long', default: '');
 			local String is oType: Json:getString(obj: o, key: 'type', default: 'string');
@@ -320,7 +320,7 @@ Class is SpecBuild{
 		return fallback;
 	}
 
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local Cli is cli: Cli():parseOrExit();
 
 		local String is configPath: cli:getString(name: 'config', default: '');
@@ -379,10 +379,10 @@ Class is SpecBuild{
 		});
 
 		local String is rawText: fileRead(path: configPath, default: '');
-		local Result of Map of String to Any to JsonError is cfgR: Json:parseMapResult(text: rawText);
+		local Result[Map of Any, JsonError] is cfgR: Json:parseMapResult(text: rawText);
 		local String is parseMsg: '';
 		match(on: cfgR, when: [
-			Result:Ok: local Function of Void(Map of String to Any is v){
+			Result:Ok: local Function of Void(Map of Any is v){
 			},
 			Result:Err: local Function of Void(SpecError of JsonError is e){
 				parseMsg: e:description;
@@ -392,9 +392,9 @@ Class is SpecBuild{
 			Stderr:line('[specbuild] Error: Failed to parse ' . configPath . ': ' . parseMsg);
 			Process:exit(status: 1);
 		});
-		local Map of String to Any is cfg: Map:init();
+		local Map of Any is cfg: Map:init();
 		match(on: cfgR, when: [
-			Result:Ok: local Function of Void(Map of String to Any is v){
+			Result:Ok: local Function of Void(Map of Any is v){
 				cfg: v;
 			},
 			Result:Err: local Function of Void(SpecError of JsonError is e){

@@ -48,7 +48,7 @@ Class of LintRule is LoopStringConcatRule{
 		return ok;
 	}
 
-	local Function is scanLoopBody([Statement] is stmts, Map of String to String is loopLocals, [LintIssue] is issues){
+	local Function is scanLoopBody([Statement] is stmts, Map of String is loopLocals, [LintIssue] is issues){
 		local Int is si: 0;
 		while({ si < stmts:length() }, {
 			local Statement is st: stmts:get(index: si);
@@ -112,7 +112,7 @@ Class of LintRule is LoopStringConcatRule{
 						if({ arg:name != 'cond' }, {
 							match(on: arg:value, when: [
 								Expression:AnonFn: local Function(Type is _rt, [Parameter] is _ps, [Statement] is body){
-									local Map of String to String is loopLocals: Map();
+									local Map of String is loopLocals: Map();
 									scanLoopBody(stmts: body, loopLocals: loopLocals, issues: issues);
 								}
 							], default: {});

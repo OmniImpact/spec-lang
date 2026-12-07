@@ -9,5 +9,5 @@ Class is SuiteDocSummary{
 	];
 
 	String is classDoc: '';
-	Map of String to String is methodDocs: [:];
+	Map of String is methodDocs: [:];
 }

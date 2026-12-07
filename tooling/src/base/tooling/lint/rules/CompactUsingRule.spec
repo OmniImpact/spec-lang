@@ -186,9 +186,9 @@ Class of LintRule is CompactUsingRule{
 		times(count: classDef:members:length(), worker: local Function(Int is mi){
 			local Member is m: classDef:members:get(index: mi);
 			if({ m:name == 'using' && m:hasInit }, {
-				local Map of String to Int is pkgCounts: Map();
-				local Map of String to Int is pkgFirstLine: Map();
-				local Map of String to String is pkgDisplay: Map();
+				local Map of Int is pkgCounts: Map();
+				local Map of Int is pkgFirstLine: Map();
+				local Map of String is pkgDisplay: Map();
 				local [String] is pkgOrder: [];
 
 				match(on: m:initExpr, when: [

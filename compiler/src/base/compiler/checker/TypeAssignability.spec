@@ -208,7 +208,7 @@ Class is TypeAssignability{
 	## @param subName: Candidate subtype.
 	## @param baseName: Candidate base type.
 	## @return: Subclass relationship.
-	Function of Boolean is isSubclassOf(String is subName, String is baseName, Map of String to String is visited: Map:init()){
+	Function of Boolean is isSubclassOf(String is subName, String is baseName, Map of String is visited: Map:init()){
 		if({ subName == '' || baseName == '' }, {
 			return false;
 		});
@@ -266,7 +266,7 @@ Class is TypeAssignability{
 	## @param className: Starting class name.
 	## @param visited: Cycle/revisit guard map.
 	## @param acc: Output array of ancestor class names.
-	Function is collectUserAncestors(String is className, Map of String to String is visited: Map:init(), Array of String is acc){
+	Function is collectUserAncestors(String is className, Map of String is visited: Map:init(), Array of String is acc){
 		if({ className == '' || isImplicitRootClass(name: className) }, {
 			return;
 		});

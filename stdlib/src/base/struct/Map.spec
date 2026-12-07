@@ -530,7 +530,7 @@ Class of Mergeable is Map[K: String, V]{
 	## Copies all entries from [other] into this map, overwriting matching keys.
 	##
 	## @param other: Source map to merge in.
-	replace Function is merge(Map of K to V is other){
+	replace Function is merge(Map[K, V] is other){
 		other:each(action: local Function(K is k, V is v){
 			:set(key: k, value: v);
 		});
@@ -540,8 +540,8 @@ Class of Mergeable is Map[K: String, V]{
 	##
 	## @param predicate: Function taking (key, value) and returning `Boolean`.
 	## @return: Filtered [Map].
-	Function of Map of K to V is filter(Function of Boolean is predicate){
-		local Map of K to V is out: Map:init(keyKind: keyKind, valKind: valKind);
+	Function of Map[K, V] is filter(Function of Boolean is predicate){
+		local Map[K, V] is out: Map:init(keyKind: keyKind, valKind: valKind);
 		:each(action: local Function(K is k, V is v){
 			if({ predicate(k, v) }, {
 				out:set(key: k, value: v);

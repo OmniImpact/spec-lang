@@ -49,7 +49,7 @@ Class is OptionsStorage{
 		numRounds: 10;
 		local String is raw: fileRead(path: filePath, default: '');
 		if({ raw == '' }, { return; });
-		local Map of String to Any is obj: parseObjectText(text: raw);
+		local Map of Any is obj: parseObjectText(text: raw);
 		if({ obj:has(key: 'cardStyle') }, {
 			cardStyle: styleFromName(name: asString(val: obj:getChecked(key: 'cardStyle')));
 		});
@@ -73,7 +73,7 @@ Class is OptionsStorage{
 		:startingAmount: startingAmount;
 		:numRounds: numRounds;
 		ensureParentDir();
-		local Map of String to Any is obj: [
+		local Map of Any is obj: [
 			'cardStyle': style:value(),
 			'startingAmount': startingAmount as String,
 			'numRounds': numRounds as String

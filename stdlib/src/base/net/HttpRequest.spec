@@ -6,7 +6,7 @@ Class is HttpRequest{
 
 	String is method: 'GET';
 	String is url: '';
-	Map of String to String is headers: Map:init();
+	Map of String is headers: Map:init();
 	String is body: '';
 	Int is timeoutMs: 15000;
 	Int is maxRedirects: 5;

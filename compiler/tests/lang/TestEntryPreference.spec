@@ -23,7 +23,7 @@ Class of SpecUnitTest is TestEntryPreference{
 	## command-line Map to the argv-capable init and not the empty one.
 	held Array of Boolean is argvEntrySeen: Array();
 
-	replace Function is onEntry(Map of String to String is args){
+	replace Function is onEntry(Map of String is args){
 		TestEntryPreference:argvEntrySeen:add(item: true);
 	}
 

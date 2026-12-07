@@ -12,7 +12,7 @@ Class of SpecUnitTest is TestXml{
 
 	Function is testParseSimpleXml(){
 		local Xml is x: Xml();
-		local Result of XmlNode to XmlError is res: x:parse(input: '<?xml version="1.0"?><root id="42"><item flag=\'ok\'>Hello &amp; World</item><empty /></root>');
+		local Result[XmlNode, XmlError] is res: x:parse(input: '<?xml version="1.0"?><root id="42"><item flag=\'ok\'>Hello &amp; World</item><empty /></root>');
 		local Boolean is ok: false;
 		local XmlNode is root: XmlNode();
 		match(on: res, when: [
@@ -33,7 +33,7 @@ Class of SpecUnitTest is TestXml{
 
 	Function is testMalformedXmlReturnsErr(){
 		local Xml is x: Xml();
-		local Result of XmlNode to XmlError is res: x:parse(input: '<root><open></wrong></root>');
+		local Result[XmlNode, XmlError] is res: x:parse(input: '<root><open></wrong></root>');
 		local Boolean is isErr: match(on: res, when: [
 			Result:Ok: local Function of Boolean(XmlNode is _v){ return false; },
 			Result:Err: local Function of Boolean(SpecError of XmlError is _e){ return true; }

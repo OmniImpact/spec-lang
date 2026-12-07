@@ -5,7 +5,7 @@ Class is SpecServePage{
 	replace [String] is namespace: ['base', 'net'];
 
 	## Initializes the page with decoded URL query ([getArgs]) and form/POST ([postArgs]) parameters.
-	replace Function is init(Map of String to String is getArgs: Map:init(), Map of String to String is postArgs: Map:init()){
+	replace Function is init(Map of String is getArgs: Map:init(), Map of String is postArgs: Map:init()){
 		return;
 	}
 
@@ -16,7 +16,7 @@ Class is SpecServePage{
 	Function of String is contentType(){ 'text/html; charset=utf-8' }
 
 	## Additional HTTP response headers.
-	Function of Map of String to String is headers(){ Map() }
+	Function of Map of String is headers(){ Map() }
 
 	## Response body content.
 	Function of String is body(){ '' }

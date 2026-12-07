@@ -21,10 +21,10 @@ Class is IrBuilder{
 	Int is anonCounter: 0;
 	String is currentClass: '';
 	ClassInfo is currentClassInfo: ClassInfo(name: '', baseClass: '', members: []);
-	Map of String to Boolean is collidingNames: Map:init();
-	Map of String to String is fullToIrName: Map:init();
-	Map of String to Array of String is nsToClasses: Map:init();
-	Map of String to String is currentImportMap: Map:init();
+	Map of Boolean is collidingNames: Map:init();
+	Map of String is fullToIrName: Map:init();
+	Map of Array of String is nsToClasses: Map:init();
+	Map of String is currentImportMap: Map:init();
 	String is currentImportMapFor: '';
 	String is currentMethod: '';
 	String is currentSourceFile: '';
@@ -32,16 +32,16 @@ Class is IrBuilder{
 	IrFunction is curFn: IrFunction:init();
 	IrBlock is curBlk: IrBlock:init();
 	Boolean is blkTerminated: false;
-	Map of String to String is localSlots: Map:init();
-	Map of String to IrType is localTypes: Map:init();
-	Map of String to Boolean is localIsArc: Map:init();
-	Map of String to String is localSpecTypes: Map:init();
-	Map of String to SemType is localSemTypes: Map:init();
-	Map of String to SemType is fieldSemTypes: Map:init();
-	Map of String to Boolean is boxedLocals: Map:init();
-	Map of String to Boolean is capturedNames: Map:init();
-	Map of String to String is lazyLocalStateSlots: Map:init();
-	Map of String to Expression is lazyLocalExprs: Map:init();
+	Map of String is localSlots: Map:init();
+	Map of IrType is localTypes: Map:init();
+	Map of Boolean is localIsArc: Map:init();
+	Map of String is localSpecTypes: Map:init();
+	Map of SemType is localSemTypes: Map:init();
+	Map of SemType is fieldSemTypes: Map:init();
+	Map of Boolean is boxedLocals: Map:init();
+	Map of Boolean is capturedNames: Map:init();
+	Map of String is lazyLocalStateSlots: Map:init();
+	Map of Expression is lazyLocalExprs: Map:init();
 	[String] is ownedSlots: [];
 	[String] is scopeVarStack: [];
 	[String] is scopeOldSlotStack: [];
@@ -75,45 +75,45 @@ Class is IrBuilder{
 	String is inlineReturnEndLbl: '';
 	IrType is inlineReturnTy: IrType:Void;
 	Boolean is inInlineLoopCallee: false;
-	Map of String to Expression is inlineFnParams: Map();
-	Map of String to Boolean is inlineActiveMethods: Map();
+	Map of Expression is inlineFnParams: Map();
+	Map of Boolean is inlineActiveMethods: Map();
 	InlineScopeSnapshot is inlineCallerSnap: InlineScopeSnapshot();
 	String is expectedMapKeyType: '';
 	String is expectedMapValType: '';
 	Expression is currentCallExpr: Expression:Unknown;
 	[CallLowerer] is callLowerers: [];
-	Map of String to ClassInfo is clsMap: Map:init();
-	Map of String to ClassInfo is sysinternalClasses: Map:init();
-	Map of String to String is specBaseMap: Map:init();
-	Map of String to [Type] is specClassArgsMap: Map();
-	Map of String to Boolean is bareTemplateUsed: Map:init();
-	Map of String to Boolean is templateNames: Map:init();
-	Map of String to String is clsQNameMap: Map:init();
-	Map of String to String is methodParamPtrMask: Map:init();
-	Map of String to Boolean is methodRetIsPtr: Map:init();
-	Map of String to IrType is methodRetTypes: Map:init();
-	Map of String to [Parameter] is methodParams: Map:init();
-	Map of String to ClassInfo is methodOwnerCls: Map:init();
-	Map of String to Boolean is curClassTypeParams: Map:init();
-	Map of String to Boolean is unitVariantSeen: Map:init();
+	Map of ClassInfo is clsMap: Map:init();
+	Map of ClassInfo is sysinternalClasses: Map:init();
+	Map of String is specBaseMap: Map:init();
+	Map of [Type] is specClassArgsMap: Map();
+	Map of Boolean is bareTemplateUsed: Map:init();
+	Map of Boolean is templateNames: Map:init();
+	Map of String is clsQNameMap: Map:init();
+	Map of String is methodParamPtrMask: Map:init();
+	Map of Boolean is methodRetIsPtr: Map:init();
+	Map of IrType is methodRetTypes: Map:init();
+	Map of [Parameter] is methodParams: Map:init();
+	Map of ClassInfo is methodOwnerCls: Map:init();
+	Map of Boolean is curClassTypeParams: Map:init();
+	Map of Boolean is unitVariantSeen: Map:init();
 	[String] is pendingUnitVariants: [];
-	Map of String to String is heldFields: Map:init();
-	Map of String to Type is heldFieldTypes: Map:init();
-	Map of String to String is lazyFields: Map:init();
-	Map of String to Boolean is heldMethods: Map:init();
-	Map of String to String is heldResolvers: Map:init();
-	Map of String to Type is heldResolverRetTypes: Map:init();
+	Map of String is heldFields: Map:init();
+	Map of Type is heldFieldTypes: Map:init();
+	Map of String is lazyFields: Map:init();
+	Map of Boolean is heldMethods: Map:init();
+	Map of String is heldResolvers: Map:init();
+	Map of Type is heldResolverRetTypes: Map:init();
 	ClassBindings is bindings: ClassBindings:init();
 	String is entryInitOwner: '';
 	Int is entryInitOverloadIndex: 0;
 	Boolean is entryInitTakesMap: false;
 	Array of String is globalVtableNames: Array();
-	Map of String to Int is globalVtableMap: Map:init();
-	Map of String to String is structToQName: Map:init();
-	Map of String to String is fieldSpecTypes: Map:init();
-	Map of String to Boolean is variadicFieldInitFns: Map:init();
-	Map of String to Boolean is canUnwindCallees: Map:init();
-	Map of String to Boolean is canUnwindMethodNames: Map:init();
+	Map of Int is globalVtableMap: Map:init();
+	Map of String is structToQName: Map:init();
+	Map of String is fieldSpecTypes: Map:init();
+	Map of Boolean is variadicFieldInitFns: Map:init();
+	Map of Boolean is canUnwindCallees: Map:init();
+	Map of Boolean is canUnwindMethodNames: Map:init();
 	String is pathObjPtr: '';
 	String is pathStructName: '';
 	Int is pathFieldIndex: -1;
@@ -734,7 +734,7 @@ Class is IrBuilder{
 			if({ tnCls:typeParams:length() > 0 }, { templateNames:set(key: tnCls:name, value: true); });
 		});
 		scanBareTemplateUse(classes: allClasses);
-		local Map of String to Boolean is instantiatedBases: Map();
+		local Map of Boolean is instantiatedBases: Map();
 		local Array of String is sbKeys: specBaseMap:keys();
 		times(count: sbKeys:length(), worker: local Function(Int is sbi){
 			instantiatedBases:set(key: specBaseMap:get(key: sbKeys:get(index: sbi, default: ''), default: ''), value: true);
@@ -757,7 +757,7 @@ Class is IrBuilder{
 		fullToIrName: Map();
 		currentImportMap: Map();
 		currentImportMapFor: '';
-		local Map of String to Int is qnameCounts: Map();
+		local Map of Int is qnameCounts: Map();
 		local Int is ci0: 0;
 		while({ ci0 < allClasses:length() }, {
 			local ClassInfo is cc0: allClasses:get(index: ci0);
@@ -769,9 +769,9 @@ Class is IrBuilder{
 			});
 			ci0++;
 		});
-		local Map of String to ClassInfo is newClsMap: Map();
-		local Map of String to String is newClsQNameMap: Map();
-		local Map of String to String is newStructToQName: Map();
+		local Map of ClassInfo is newClsMap: Map();
+		local Map of String is newClsQNameMap: Map();
+		local Map of String is newStructToQName: Map();
 		local Int is ci: 0;
 		while({ ci < allClasses:length() }, {
 			local ClassInfo is c0: allClasses:get(index: ci);
@@ -819,7 +819,7 @@ Class is IrBuilder{
 		ci: 0;
 		while({ ci < allClasses:length() }, {
 			local ClassInfo is vc: allClasses:get(index: ci);
-			local Map of String to Int is vmCounts: Map();
+			local Map of Int is vmCounts: Map();
 			times(count: vc:members:length(), worker: local Function(Int is vmi){
 				local Member is vm: vc:members:get(index: vmi);
 				if({ vm:kind == MemberKind:METHOD }, {
@@ -842,7 +842,7 @@ Class is IrBuilder{
 	}
 
 	local Function is registerClassMethodMetadata(ClassInfo is cls, String is sname){
-		local Map of String to Int is mCounts: Map();
+		local Map of Int is mCounts: Map();
 		times(count: cls:members:length(), worker: local Function(Int is mmi){
 			local Member is mm: cls:members:get(index: mmi);
 			if({ mm:kind != MemberKind:METHOD }, { return; });
@@ -867,7 +867,7 @@ Class is IrBuilder{
 		});
 	}
 
-	local Function is registerClassStruct(ClassInfo is cls, Map of String to Boolean is seenStructs){
+	local Function is registerClassStruct(ClassInfo is cls, Map of Boolean is seenStructs){
 		local String is sname: irStructNameForClass(cls: cls);
 		if({ seenStructs:has(key: sname) }, { return; });
 		seenStructs:set(key: sname, value: true);
@@ -888,7 +888,7 @@ Class is IrBuilder{
 		});
 		st:addField(name: '_type_name', ty: IrType:Ptr);
 		st:addField(name: '_vtable', ty: IrType:Ptr);
-		local Map of String to Boolean is seenFields: Map();
+		local Map of Boolean is seenFields: Map();
 		addInheritedFields(st: st, cls: cls, clsMap: clsMap, seenFields: seenFields);
 		local Boolean is hasArcField: false;
 		range(start: 2, end: st:fieldTypes:length(), worker: local Function(Int is dfi){
@@ -897,10 +897,10 @@ Class is IrBuilder{
 			});
 		});
 		local Array of String is destroyChain: Array();
-		local Map of String to Boolean is dVis: Map();
+		local Map of Boolean is dVis: Map();
 		collectDestroyChain(cls: cls, clsMap: clsMap, visited: dVis, outFns: destroyChain);
 		local Array of String is visitChain: Array();
-		local Map of String to Boolean is vVis: Map();
+		local Map of Boolean is vVis: Map();
 		collectVisitChain(cls: cls, clsMap: clsMap, visited: vVis, outFns: visitChain);
 		if({ hasArcField || destroyChain:length() > 0 || visitChain:length() > 0 }, {
 			st:destroyFn: "{{sname}}__destroy";
@@ -917,8 +917,8 @@ Class is IrBuilder{
 	local Function is emitClassMembersAndHelpers(
 		ClassInfo is cls,
 		String is entryClass,
-		Map of String to Boolean is reachableClassMethods,
-		Map of String to Boolean is seenFns
+		Map of Boolean is reachableClassMethods,
+		Map of Boolean is seenFns
 	){
 		local Boolean is isSysCls: bindings:isSysinternal(cls: cls);
 		isUnmanagedClass: isSysCls;
@@ -945,7 +945,7 @@ Class is IrBuilder{
 			});
 		});
 		local Boolean is ehDispatch: ehKinded || ehCount > 1;
-		local Map of String to Int is mCounts2: Map();
+		local Map of Int is mCounts2: Map();
 		times(count: cls:members:length(), worker: local Function(Int is mi){
 			local Member is m: cls:members:get(index: mi);
 			if({ m:kind == MemberKind:FIELD && m:hasModifier(kw: Keyword:HELD) }, {
@@ -1029,7 +1029,7 @@ Class is IrBuilder{
 		allClasses: filterEmittableClasses(allClasses: allClasses);
 		registerClassTablesAndVtables(allClasses: allClasses);
 
-		local Map of String to Boolean is seenStructs: Map();
+		local Map of Boolean is seenStructs: Map();
 		local Int is ci: 0;
 		while({ ci < allClasses:length() }, {
 			registerClassStruct(cls: allClasses:get(index: ci), seenStructs: seenStructs);
@@ -1040,15 +1040,15 @@ Class is IrBuilder{
 		while({ ci < allClasses:length() }, {
 			local ClassInfo is cls: allClasses:get(index: ci);
 			local String is sname: irStructNameForClass(cls: cls);
-			local Map of String to Boolean is hvis: Map();
+			local Map of Boolean is hvis: Map();
 			hvis:set(key: cls:qualifiedName(), value: true);
 			inheritHeldFromAncestors(cls: cls, cur: cls, sname: sname, clsMap: clsMap, hvis: hvis);
 			ci++;
 		});
 
 		computeCanUnwind(allClasses: allClasses);
-		local Map of String to Boolean is reachableClassMethods: computeReachableMethods(allClasses: allClasses, clsMap: clsMap);
-		local Map of String to Boolean is seenFns: Map();
+		local Map of Boolean is reachableClassMethods: computeReachableMethods(allClasses: allClasses, clsMap: clsMap);
+		local Map of Boolean is seenFns: Map();
 		ci: 0;
 		while({ ci < allClasses:length() }, {
 			emitClassMembersAndHelpers(
@@ -1409,15 +1409,15 @@ Class is IrBuilder{
 		return IrReachabilityAnalyzer(b: :):resolveCollidingInScope(scopeCls: scopeCls, bareName: bareName, excludeSelf: excludeSelf);
 	}
 
-	Function of ClassInfo is resolveBaseClass(ClassInfo is cls, String is bname, Map of String to ClassInfo is clsMap){
+	Function of ClassInfo is resolveBaseClass(ClassInfo is cls, String is bname, Map of ClassInfo is clsMap){
 		return IrReachabilityAnalyzer(b: :):resolveBaseClass(cls: cls, bname: bname, clsMap: clsMap);
 	}
 
-	Function is addInheritedFields(IrStruct is st, ClassInfo is cls, Map of String to ClassInfo is clsMap, Map of String to Boolean is seenFields){
+	Function is addInheritedFields(IrStruct is st, ClassInfo is cls, Map of ClassInfo is clsMap, Map of Boolean is seenFields){
 		IrReachabilityAnalyzer(b: :):addInheritedFields(st: st, cls: cls, clsMap: clsMap, seenFields: seenFields);
 	}
 
-	Function is buildVtable(IrStruct is st, ClassInfo is cls, Map of String to ClassInfo is clsMap){
+	Function is buildVtable(IrStruct is st, ClassInfo is cls, Map of ClassInfo is clsMap){
 		IrReachabilityAnalyzer(b: :):buildVtable(st: st, cls: cls, clsMap: clsMap);
 	}
 
@@ -1425,7 +1425,7 @@ Class is IrBuilder{
 		return IrReachabilityAnalyzer(b: :):isAlwaysKeepReachClass(sname: sname, isSysCls: isSysCls);
 	}
 
-	Function of Map of String to Boolean is computeReachableMethods([ClassInfo] is allClasses, Map of String to ClassInfo is clsMap){
+	Function of Map of Boolean is computeReachableMethods([ClassInfo] is allClasses, Map of ClassInfo is clsMap){
 		return IrReachabilityAnalyzer(b: :):computeReachableMethods(allClasses: allClasses, clsMap: clsMap);
 	}
 
@@ -1438,12 +1438,12 @@ Class is IrBuilder{
 	}
 
 	Function is inheritHeldFromAncestors(
-		ClassInfo is cls, ClassInfo is cur, String is sname, Map of String to ClassInfo is clsMap, Map of String to Boolean is hvis
+		ClassInfo is cls, ClassInfo is cur, String is sname, Map of ClassInfo is clsMap, Map of Boolean is hvis
 	){
 		IrClassHelperBuilder(b: :):inheritHeldFromAncestors(cls: cls, cur: cur, sname: sname, clsMap: clsMap, hvis: hvis);
 	}
 
-	Function is collectDestroyChain(ClassInfo is cls, Map of String to ClassInfo is clsMap, Map of String to Boolean is visited, Array of String is outFns){
+	Function is collectDestroyChain(ClassInfo is cls, Map of ClassInfo is clsMap, Map of Boolean is visited, Array of String is outFns){
 		IrClassHelperBuilder(b: :):collectDestroyChain(cls: cls, clsMap: clsMap, visited: visited, outFns: outFns);
 	}
 
@@ -1451,7 +1451,7 @@ Class is IrBuilder{
 		IrClassHelperBuilder(b: :):buildDestroyHelper(st: st, cls: cls, sname: sname, destroyFn: destroyFn);
 	}
 
-	Function is collectVisitChain(ClassInfo is cls, Map of String to ClassInfo is clsMap, Map of String to Boolean is visited, Array of String is outFns){
+	Function is collectVisitChain(ClassInfo is cls, Map of ClassInfo is clsMap, Map of Boolean is visited, Array of String is outFns){
 		IrClassHelperBuilder(b: :):collectVisitChain(cls: cls, clsMap: clsMap, visited: visited, outFns: outFns);
 	}
 
@@ -1467,7 +1467,7 @@ Class is IrBuilder{
 		IrClassHelperBuilder(b: :):buildMainEntry(entryClass: entryClass);
 	}
 
-	Function is collectAncestors(ClassInfo is cls, Map of String to Boolean is seen, Array of String is out){
+	Function is collectAncestors(ClassInfo is cls, Map of Boolean is seen, Array of String is out){
 		IrClassHelperBuilder(b: :):collectAncestors(cls: cls, seen: seen, out: out);
 	}
 
@@ -1475,7 +1475,7 @@ Class is IrBuilder{
 		IrClassHelperBuilder(b: :):buildRttiHelpers(allClasses: allClasses);
 	}
 
-	Function is emitFieldDefaults(ClassInfo is cls, Map of String to Boolean is seen){
+	Function is emitFieldDefaults(ClassInfo is cls, Map of Boolean is seen){
 		IrClassHelperBuilder(b: :):emitFieldDefaults(cls: cls, seen: seen);
 	}
 
@@ -1539,19 +1539,19 @@ Class is IrBuilder{
 		return IrStaticAnalysis(b: :):bodyUsesDeferInStmts(stmts: stmts);
 	}
 
-	Function is collectDeclNamesInStmts([Statement] is stmts, Map of String to Boolean is decls){
+	Function is collectDeclNamesInStmts([Statement] is stmts, Map of Boolean is decls){
 		IrStaticAnalysis(b: :):collectDeclNamesInStmts(stmts: stmts, decls: decls);
 	}
 
-	Function is collectDeclNamesInExpr(Expression is expr, Map of String to Boolean is decls){
+	Function is collectDeclNamesInExpr(Expression is expr, Map of Boolean is decls){
 		IrStaticAnalysis(b: :):collectDeclNamesInExpr(expr: expr, decls: decls);
 	}
 
-	Function is collectAllAnonCapturesInStmts([Statement] is stmts, Map of String to Boolean is decls, Map of String to Boolean is out){
+	Function is collectAllAnonCapturesInStmts([Statement] is stmts, Map of Boolean is decls, Map of Boolean is out){
 		IrStaticAnalysis(b: :):collectAllAnonCapturesInStmts(stmts: stmts, decls: decls, out: out);
 	}
 
-	Function is collectAllAnonCapturesInExpr(Expression is expr, Map of String to Boolean is decls, Map of String to Boolean is out){
+	Function is collectAllAnonCapturesInExpr(Expression is expr, Map of Boolean is decls, Map of Boolean is out){
 		IrStaticAnalysis(b: :):collectAllAnonCapturesInExpr(expr: expr, decls: decls, out: out);
 	}
 
@@ -1576,8 +1576,8 @@ Class is IrBuilder{
 	}
 
 	Function is collectFreeInStmts(
-		[Statement] is stmts, Map of String to Boolean is bound, Map of String to Boolean is outerSlots,
-		Map of String to Boolean is seen, Array of String is out
+		[Statement] is stmts, Map of Boolean is bound, Map of Boolean is outerSlots,
+		Map of Boolean is seen, Array of String is out
 	){
 		IrStaticAnalysis(b: :):collectFreeInStmts(stmts: stmts, bound: bound, outerSlots: outerSlots, seen: seen, out: out);
 	}
@@ -1598,7 +1598,7 @@ Class is IrBuilder{
 		return IrStaticAnalysis(b: :):resolveInlineTargetClass(call: call);
 	}
 
-	Function of Map of String to Boolean is computeCapturedParamNames([Parameter] is params, [Statement] is stmts){
+	Function of Map of Boolean is computeCapturedParamNames([Parameter] is params, [Statement] is stmts){
 		return IrStaticAnalysis(b: :):computeCapturedParamNames(params: params, stmts: stmts);
 	}
 

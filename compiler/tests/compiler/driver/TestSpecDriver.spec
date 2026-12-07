@@ -50,7 +50,7 @@ Class is DriverE2E{
 }";
 		fileWrite(path: 'compiler/tests/compiler/driver/.driver_app_tmp.spec', content: src);
 
-		local Map of String to String is cli: Map:init();
+		local Map of String is cli: Map:init();
 		cli:set(key: 'i', value: 'compiler/tests/compiler/driver/.driver_app_tmp.spec');
 		cli:set(key: 'emit-llvm', value: 'compiler/tests/compiler/driver/.driver_app_tmp.ll');
 		cli:set(key: 'quiet', value: 'true');

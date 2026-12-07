@@ -10,7 +10,7 @@ Class is SpecLsp{
 		['base', 'tooling', 'lsp', SpecLspServer]
 	];
 
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		Cli():parseOrExit();
 		SpecLspServer():runStdio();
 	}

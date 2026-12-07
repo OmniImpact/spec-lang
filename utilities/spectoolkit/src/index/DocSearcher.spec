@@ -101,8 +101,8 @@ Class is DocSearcher{
 		String is rootDir,
 		Array of String is linkedGuides,
 		Array of String is packageOrder,
-		Map of String to DocPackage is packagesByName,
-		Map of String to DocFileEntry is filesByPath,
+		Map of DocPackage is packagesByName,
+		Map of DocFileEntry is filesByPath,
 		String is query,
 		Int is maxResults: 40
 	){

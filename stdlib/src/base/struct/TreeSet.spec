@@ -9,7 +9,7 @@ Class is TreeSet of T{
 		['base', 'struct', TreeMap]
 	];
 
-	local TreeMap of T to Boolean is map: TreeMap();
+	local TreeMap[T, Boolean] is map: TreeMap();
 
 	## Initializes a new [TreeSet] instance.
 	replace Function is init(){

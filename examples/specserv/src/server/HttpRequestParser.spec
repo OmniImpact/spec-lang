@@ -11,9 +11,9 @@ Class is HttpRequestParser{
 	String is method: 'GET';
 	String is path: '/';
 	String is rawQuery: '';
-	Map of String to String is headers: Map();
-	Map of String to String is getArgs: Map();
-	Map of String to String is postArgs: Map();
+	Map of String is headers: Map();
+	Map of String is getArgs: Map();
+	Map of String is postArgs: Map();
 	String is body: '';
 	Int is contentLength: 0;
 	Boolean is valid: false;
@@ -46,8 +46,8 @@ Class is HttpRequestParser{
 		return out;
 	}
 
-	Function of Map of String to String is parseFormParams(String is raw){
-		local Map of String to String is out: Map();
+	Function of Map of String is parseFormParams(String is raw){
+		local Map of String is out: Map();
 		if({ raw:trim() == '' }, { return out; });
 		local Array of String is pairs: raw:split(delimiter: '&');
 		times(count: pairs:length(), worker: local Function(Int is i){

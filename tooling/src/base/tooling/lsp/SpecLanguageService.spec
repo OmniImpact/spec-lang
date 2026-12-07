@@ -42,9 +42,9 @@ Class is SpecLanguageService{
 
 	LspProtocol is proto: LspProtocol();
 	String is workspaceRoot: '';
-	Map of String to String is docTexts: [:];
-	Map of String to String is docPaths: [:];
-	Map of String to ProgramNode is docPrograms: [:];
+	Map of String is docTexts: [:];
+	Map of String is docPaths: [:];
+	Map of ProgramNode is docPrograms: [:];
 
 	local Function is addDirIfExists(Loader is loader, String is dirPath){
 		if({ dirPath != '' && fileExists(path: dirPath) }, {

@@ -16,8 +16,8 @@ Class is Fill{
 	}
 
 	## Map of property key -> [FillPropSpec] describing accepted properties and their valid ranges.
-	Function of Map of String to FillPropSpec is propertySpecs(){
-		local Map of String to FillPropSpec is specs: [:];
+	Function of Map of FillPropSpec is propertySpecs(){
+		local Map of FillPropSpec is specs: [:];
 		return specs;
 	}
 

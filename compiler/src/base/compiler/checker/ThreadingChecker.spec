@@ -47,7 +47,7 @@ Class is ThreadingChecker{
 		});
 	}
 
-	Function of Boolean is classHasInstanceFields(String is clsName, Map of String to Boolean is visited){
+	Function of Boolean is classHasInstanceFields(String is clsName, Map of Boolean is visited){
 		if({ clsName == '' || visited:has(key: clsName) }, { return false; });
 		visited:set(key: clsName, value: true);
 		local ClassInfo is cls: tc:findClass(name: clsName);
@@ -97,21 +97,21 @@ Class is ThreadingChecker{
 		if({ tc:allEnumNames:has(key: base) || tc:bindings:isClassModelEnum(c: tc:findClass(name: base)) }, {
 			return true;
 		});
-		local Map of String to Boolean is vis: Map();
+		local Map of Boolean is vis: Map();
 		if({ !classHasInstanceFields(clsName: base, visited: vis) }, {
 			return true;
 		});
 		return false;
 	}
 
-	Function is reportUnsafeSelfCapture(Map of String to Boolean is reported){
+	Function is reportUnsafeSelfCapture(Map of Boolean is reported){
 		if({ reported:has(key: '__self__') }, { return; });
 		if({ isThreadSafeCaptureType(t: tc:currentClassName) }, { return; });
 		reported:set(key: '__self__', value: true);
 		tc:addError(line: tc:currentLine, msg: "Cannot capture mutable 'self' ('{{tc:currentClassName}}') in concurrent task; wrap shared state in 'Shared of T' or 'ReadOnly of T'.");
 	}
 
-	Function is reportUnsafeLocalCapture(String is varName, Map of String to Boolean is reported){
+	Function is reportUnsafeLocalCapture(String is varName, Map of Boolean is reported){
 		if({ reported:has(key: varName) }, { return; });
 		local String is vType: tc:localVars:get(key: varName, default: SemType:Empty):toKey();
 		if({ isThreadSafeCaptureType(t: vType) }, { return; });
@@ -122,7 +122,7 @@ Class is ThreadingChecker{
 		);
 	}
 
-	Function is scanSpawnExpr(Expression is expr, Map of String to Boolean is shadowed, Map of String to Boolean is reported){
+	Function is scanSpawnExpr(Expression is expr, Map of Boolean is shadowed, Map of Boolean is reported){
 		match(on: expr, when: [
 			Expression:Ident: local Function(String is name){
 				if({ name == ':' || name == 'self' }, {
@@ -207,7 +207,7 @@ Class is ThreadingChecker{
 				});
 			},
 			Expression:AnonFn: local Function(Type is _rt, [Parameter] is innerParams, [Statement] is innerBody){
-				local Map of String to Boolean is innerShadowed: Map();
+				local Map of Boolean is innerShadowed: Map();
 				local Array of String is sKeys: shadowed:keys();
 				times(count: sKeys:length(), worker: local Function(Int is si){
 					innerShadowed:set(key: sKeys:get(index: si), value: true);
@@ -221,7 +221,7 @@ Class is ThreadingChecker{
 		]);
 	}
 
-	Function is scanSpawnStmts([Statement] is stmts, Map of String to Boolean is shadowed, Map of String to Boolean is reported){
+	Function is scanSpawnStmts([Statement] is stmts, Map of Boolean is shadowed, Map of Boolean is reported){
 		times(count: stmts:length(), worker: local Function(Int is si){
 			match(on: stmts:get(index: si), when: [
 				Statement:VarDecl: local Function([String] is _mods, Type is _vt, String is varName, Expression is initExpr, Boolean is hasInit){
@@ -261,11 +261,11 @@ Class is ThreadingChecker{
 			if({ arg:name == argName || (arg:name == '' && call:args:length() == 1) }, {
 				match(on: arg:value, when: [
 					Expression:AnonFn: local Function(Type is _rt, [Parameter] is params, [Statement] is body){
-						local Map of String to Boolean is shadowed: Map();
+						local Map of Boolean is shadowed: Map();
 						times(count: params:length(), worker: local Function(Int is pi){
 							shadowed:set(key: params:get(index: pi):name, value: true);
 						});
-						local Map of String to Boolean is reported: Map();
+						local Map of Boolean is reported: Map();
 						scanSpawnStmts(stmts: body, shadowed: shadowed, reported: reported);
 					},
 					else: {}

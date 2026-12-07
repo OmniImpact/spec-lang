@@ -12,8 +12,8 @@ Class of LintRule is NarrowingCastRule{
 		['base', 'compiler', 'ast', [Parameter, Primitive, Type]]
 	];
 
-	local Map of String to String is fieldTypes: Map:init();
-	local Map of String to String is localTypes: Map:init();
+	local Map of String is fieldTypes: Map:init();
+	local Map of String is localTypes: Map:init();
 
 	replace Function of String is id(){
 		return 'narrowing-cast';
@@ -114,7 +114,7 @@ Class of LintRule is NarrowingCastRule{
 	}
 
 	replace Function is checkClass(ClassInfo is classDef, [LintIssue] is issues){
-		local Map of String to String is savedFields: fieldTypes;
+		local Map of String is savedFields: fieldTypes;
 		fieldTypes: Map();
 		while([Int is mi: 0], { mi < classDef:members:length() }, {
 			local Member is m: classDef:members:get(index: mi);
@@ -132,7 +132,7 @@ Class of LintRule is NarrowingCastRule{
 					});
 				},
 				MemberKind:METHOD: {
-					local Map of String to String is savedLocals: localTypes;
+					local Map of String is savedLocals: localTypes;
 					localTypes: Map();
 					while([Int is pi: 0], { pi < m:params:length() }, {
 						local Parameter is p: m:params:get(index: pi);

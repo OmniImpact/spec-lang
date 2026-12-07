@@ -170,7 +170,7 @@ Class is IrHeldAndLazyBuilder{
 		b:ownedSlots: [];
 		b:resetScopes();
 
-		local Map of String to Boolean is decls: Map();
+		local Map of Boolean is decls: Map();
 		b:collectDeclNamesInExpr(expr: m:initExpr, decls: decls);
 		b:collectAllAnonCapturesInExpr(expr: m:initExpr, decls: decls, out: b:capturedNames);
 		b:curFnRetIsArc: false;
@@ -282,11 +282,11 @@ Class is IrHeldAndLazyBuilder{
 	}
 
 	Function of String is findParentMethodImpl(String is clsName, String is methodName, String is suffix){
-		local Map of String to Boolean is visited: [:];
+		local Map of Boolean is visited: [:];
 		return findParentMethodImplVisited(clsName: clsName, methodName: methodName, suffix: suffix, visited: visited);
 	}
 
-	local Function of String is findParentMethodImplVisited(String is clsName, String is methodName, String is suffix, Map of String to Boolean is visited){
+	local Function of String is findParentMethodImplVisited(String is clsName, String is methodName, String is suffix, Map of Boolean is visited){
 		local String is lookupKey: clsName;
 		if({ !b:clsMap:has(key: lookupKey) && b:structToQName:has(key: lookupKey) }, {
 			lookupKey: b:structToQName:get(key: lookupKey, default: lookupKey);

@@ -13,7 +13,7 @@ Class is SpecEdit{
 		['specedit', 'view', EditorView]
 	];
 
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local Cli is cli: Cli():parseOrExit();
 		local Int is durationMs: cli:getInt(name: 'duration-ms', default: 0);
 		local Array of String is files: cli:positionals();

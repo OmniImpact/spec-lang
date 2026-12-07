@@ -12,7 +12,7 @@ Class is TheoEdit{
 		['theoedit', 'view', EditorFrame]
 	];
 
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local Cli is cli: Cli():parseOrExit();
 
 		local String is filePath: cli:positionals():get(index: 0, default: '');

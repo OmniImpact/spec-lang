@@ -54,7 +54,7 @@ Class is TextEdit{
 	## @param source: Original source text.
 	## @param edits: Edits to apply (may be in any order).
 	## @return: `Result:Ok(updatedSource)` or `Result:Err(SpecError)` on overlap/bounds error.
-	Function of Result of String to String is applyAll(String is source, [TextEdit] is edits){
+	Function of Result[String, String] is applyAll(String is source, [TextEdit] is edits){
 		if({ edits:length() == 0 }, {
 			return Result:Ok(value: source);
 		});

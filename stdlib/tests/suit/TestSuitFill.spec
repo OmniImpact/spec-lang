@@ -13,7 +13,7 @@ Class of SpecUnitTest is TestSuitFill{
 		local ColorFill is cf: ColorFill();
 		Assert:areEqualString('Color', cf:name());
 
-		local Map of String to FillPropSpec is specs: cf:propertySpecs();
+		local Map of FillPropSpec is specs: cf:propertySpecs();
 		Assert:isTrue(specs:has(key: 'colorA'));
 		Assert:isTrue(specs:has(key: 'colorB'));
 		Assert:isTrue(specs:has(key: 'mix'));

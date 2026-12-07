@@ -80,7 +80,7 @@ Class of LintRule is UncheckedPtrDerefRule{
 		return found;
 	}
 
-	local Function is scanExpr(Expression is expr, Map of String to String is ptrParams, [Statement] is methodBody, [LintIssue] is issues){
+	local Function is scanExpr(Expression is expr, Map of String is ptrParams, [Statement] is methodBody, [LintIssue] is issues){
 		match(on: expr, when: [
 			Expression:Call: local Function(CallData is cd){
 				if({ !cd:isBareCall && isMemDerefMethod(name: cd:name) && identName(expr: cd:target) == 'Mem' }, {
@@ -132,7 +132,7 @@ Class of LintRule is UncheckedPtrDerefRule{
 		], default: {});
 	}
 
-	local Function is scanStmt(Statement is stmt, Map of String to String is ptrParams, [Statement] is methodBody, [LintIssue] is issues){
+	local Function is scanStmt(Statement is stmt, Map of String is ptrParams, [Statement] is methodBody, [LintIssue] is issues){
 		local Int is prevLine: currentLine;
 		if({ stmt:line > 0 }, { currentLine: stmt:line; });
 		match(on: stmt, when: [
@@ -153,7 +153,7 @@ Class of LintRule is UncheckedPtrDerefRule{
 		while({ mi < classDef:members:length() }, {
 			local Member is m: classDef:members:get(index: mi);
 			if({ m:kind == MemberKind:METHOD }, {
-				local Map of String to String is ptrParams: Map();
+				local Map of String is ptrParams: Map();
 				local Int is pi: 0;
 				while({ pi < m:params:length() }, {
 					local String is pn: m:params:get(index: pi):name;

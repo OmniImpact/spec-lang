@@ -50,7 +50,7 @@ Class is Tree of T{
 		if({ rootSlot:length() == 0 }, { return; });
 		local TreeNode of T is rootNode: rootSlot:get(index: 0, default: getRoot(default: rootSlot:get(index: 0)));
 		local Array of TreeNode of T is stack: Array();
-		local Map of Int to Boolean is visited: Map();
+		local Map[Int, Boolean] is visited: Map();
 		stack:add(item: rootNode);
 		while({ stack:length() > 0 }, {
 			local TreeNode of T is cur: stack:pop(default: rootNode);
@@ -74,7 +74,7 @@ Class is Tree of T{
 		local TreeNode of T is rootNode: rootSlot:get(index: 0, default: getRoot(default: rootSlot:get(index: 0)));
 		local Array of TreeNode of T is stack: Array();
 		local Array of TreeNode of T is order: Array();
-		local Map of Int to Boolean is visited: Map();
+		local Map[Int, Boolean] is visited: Map();
 		stack:add(item: rootNode);
 		while({ stack:length() > 0 }, {
 			local TreeNode of T is cur: stack:pop(default: rootNode);
@@ -100,7 +100,7 @@ Class is Tree of T{
 		if({ rootSlot:length() == 0 }, { return; });
 		local TreeNode of T is rootNode: rootSlot:get(index: 0, default: getRoot(default: rootSlot:get(index: 0)));
 		local Array of TreeNode of T is queue: Array();
-		local Map of Int to Boolean is visited: Map();
+		local Map[Int, Boolean] is visited: Map();
 		local Int is head: 0;
 		queue:add(item: rootNode);
 		while({ head < queue:length() }, {
@@ -152,7 +152,7 @@ Class is Tree of T{
 		if({ rootSlot:length() == 0 }, { return 0; });
 		local TreeNode of T is rootNode: rootSlot:get(index: 0, default: getRoot(default: rootSlot:get(index: 0)));
 		local Array of TreeNode of T is queue: Array();
-		local Map of Int to Boolean is visited: Map();
+		local Map[Int, Boolean] is visited: Map();
 		local Int is head: 0;
 		local Int is levels: 0;
 		queue:add(item: rootNode);

@@ -33,14 +33,14 @@ Class of SpecOptimizer is DevirtPass{
 	}
 
 	replace Function is runOnModule(IrModule is mod){
-		local Map of String to IrStruct is structMap: Map();
+		local Map of IrStruct is structMap: Map();
 		times(count: mod:structs:length(), worker: local Function(Int is si){
 			local IrStruct is st: mod:structs:get(index: si);
 			structMap:set(key: st:name, value: st);
 		});
 
-		local Map of String to Boolean is noOpInit: Map();
-		local Map of String to Boolean is unusedSelf: Map();
+		local Map of Boolean is noOpInit: Map();
+		local Map of Boolean is unusedSelf: Map();
 		local Int is fi: 0;
 		while({ fi < mod:functions:length() }, {
 			local IrFunction is fn: mod:functions:get(index: fi);
@@ -71,7 +71,7 @@ Class of SpecOptimizer is DevirtPass{
 		if({ fn:blocks:length() != 1 || fn:params:length() == 0 }, { return false; });
 		if({ (fn:retType as String) != (IrType:Void as String) }, { return false; });
 		local IrBlock is blk: fn:blocks:get(index: 0);
-		local Map of String to Boolean is allocas: Map();
+		local Map of Boolean is allocas: Map();
 		local Int is ii: 0;
 		while({ ii < blk:insts:length() }, {
 			local IrInst is inst: blk:insts:get(index: ii);
@@ -102,7 +102,7 @@ Class of SpecOptimizer is DevirtPass{
 	local Function of Boolean is fnNeverReadsSelf(IrFunction is fn){
 		if({ fn:params:length() == 0 }, { return false; });
 		local String is selfName: fn:params:get(index: 0):name;
-		local Map of String to Boolean is selfSlots: Map();
+		local Map of Boolean is selfSlots: Map();
 
 		# Find alloca slots that only receive selfName.
 		if({ fn:blocks:length() > 0 }, {
@@ -175,16 +175,16 @@ Class of SpecOptimizer is DevirtPass{
 
 	local Function is processFunction(
 		IrFunction is fn,
-		Map of String to IrStruct is structMap,
-		Map of String to Boolean is noOpInit,
-		Map of String to Boolean is unusedSelf
+		Map of IrStruct is structMap,
+		Map of Boolean is noOpInit,
+		Map of Boolean is unusedSelf
 	){
 		# Pass 1: Track known struct types from AllocObj and devirtualize IndirectCalls.
-		local Map of String to String is knownType: Map();
-		local Map of String to String is vtPtrType: Map();
-		local Map of String to String is vtLoadedType: Map();
-		local Map of String to String is fnSlotTarget: Map();
-		local Map of String to String is fnPtrTarget: Map();
+		local Map of String is knownType: Map();
+		local Map of String is vtPtrType: Map();
+		local Map of String is vtLoadedType: Map();
+		local Map of String is fnSlotTarget: Map();
+		local Map of String is fnPtrTarget: Map();
 
 		local Int is bi: 0;
 		while({ bi < fn:blocks:length() }, {
@@ -280,8 +280,8 @@ Class of SpecOptimizer is DevirtPass{
 
 	local Function is elideDeadAllocs(
 		IrFunction is fn,
-		Map of String to String is knownType,
-		Map of String to Boolean is noOpInit
+		Map of String is knownType,
+		Map of Boolean is noOpInit
 	){
 		# Fold Cmp(!=, allocReg, null) -> ConstBool(true) and elide AllocObj + noOpInit + spec_claim_pool.
 		local Int is bi: 0;
@@ -305,8 +305,8 @@ Class of SpecOptimizer is DevirtPass{
 			bi++;
 		});
 
-		local Map of String to Boolean is deadAllocs: Map();
-		local Map of String to Boolean is badAllocs: Map();
+		local Map of Boolean is deadAllocs: Map();
+		local Map of Boolean is badAllocs: Map();
 		bi: 0;
 		while({ bi < fn:blocks:length() }, {
 			local IrBlock is blk: fn:blocks:get(index: bi);
@@ -367,16 +367,16 @@ Class of SpecOptimizer is DevirtPass{
 
 	local Function is removeDeadVtableLoads(
 		IrFunction is fn,
-		Map of String to String is vtPtrType,
-		Map of String to String is vtLoadedType,
-		Map of String to String is fnSlotTarget,
-		Map of String to String is fnPtrTarget
+		Map of String is vtPtrType,
+		Map of String is vtLoadedType,
+		Map of String is fnSlotTarget,
+		Map of String is fnPtrTarget
 	){
 		# Iterate to drop unused fnPtr -> fnSlot -> vtLoaded -> vtPtr chain.
 		local Boolean is changed: true;
 		while({ changed }, {
 			changed: false;
-			local Map of String to Boolean is usedRegs: Map();
+			local Map of Boolean is usedRegs: Map();
 			local Int is bi: 0;
 			while({ bi < fn:blocks:length() }, {
 				local IrBlock is blk: fn:blocks:get(index: bi);
@@ -421,7 +421,7 @@ Class of SpecOptimizer is DevirtPass{
 		});
 	}
 
-	local Function is collectUsedRegs(IrInst is inst, Map of String to Boolean is usedRegs){
+	local Function is collectUsedRegs(IrInst is inst, Map of Boolean is usedRegs){
 		match(on: inst, when: [
 			IrInst:Load: local Function(String is dst, String is slot, IrType is ty){ usedRegs:set(key: slot, value: true); },
 			IrInst:Store: local Function(String is slot, String is val, IrType is ty){ usedRegs:set(key: slot, value: true); usedRegs:set(key: val, value: true); },
@@ -456,9 +456,9 @@ Class of SpecOptimizer is DevirtPass{
 
 	local Function is scanUsesForAlloc(
 		IrInst is inst,
-		Map of String to String is knownType,
-		Map of String to Boolean is noOpInit,
-		Map of String to Boolean is badAllocs
+		Map of String is knownType,
+		Map of Boolean is noOpInit,
+		Map of Boolean is badAllocs
 	){
 		match(on: inst, when: [
 			IrInst:IrCall: local Function(String is dst, Boolean is hasDst, IrType is retType, String is callee, [IrType] is argTypes, [String] is args){

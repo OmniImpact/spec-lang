@@ -6,7 +6,7 @@ Class is HttpResponse{
 
 	Int is status: 0;
 	String is statusText: '';
-	Map of String to String is headers: Map:init();
+	Map of String is headers: Map:init();
 	String is body: '';
 
 	## Initializes a new [HttpResponse] instance with [status], [statusText], [body].

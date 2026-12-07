@@ -10,7 +10,7 @@ Class of LintRule is UnusedUsingRule{
 		['base', 'compiler', 'ast', [Type, Parameter]]
 	];
 
-	local Map of String to String is refs: Map:init();
+	local Map of String is refs: Map:init();
 
 	replace Function of String is id(){
 		return 'unused-using';
@@ -124,7 +124,7 @@ Class of LintRule is UnusedUsingRule{
 			maskedLines:push(item: masker:maskLine(line: srcLines:get(index: i)));
 		});
 
-		local Map of String to String is deletedLines: Map();
+		local Map of String is deletedLines: Map();
 		local Int is ii: 0;
 		while({ ii < issues:length() }, {
 			local LintIssue is iss: issues:get(index: ii);
@@ -167,7 +167,7 @@ Class of LintRule is UnusedUsingRule{
 		String is rawLine,
 		String is sym,
 		Array of String is srcLines,
-		Map of String to String is deletedLines,
+		Map of String is deletedLines,
 		[LintFix] is fixes
 	){
 		deletedLines:set(key: lineKey, value: '1');

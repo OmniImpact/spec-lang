@@ -31,12 +31,12 @@ Class of SpecOptimizer is WrapperUnwrapPass{
 	}
 
 	replace Function is runOnModule(IrModule is mod){
-		local Map of String to String is wrapCallee: Map();
-		local Map of String to IrType is wrapRetType: Map();
-		local Map of String to Boolean is wrapHasDst: Map();
-		local Map of String to [IrType] is wrapArgTypes: Map();
-		local Map of String to [Int] is wrapParamIdx: Map();
-		local Map of String to [String] is wrapConstArg: Map();
+		local Map of String is wrapCallee: Map();
+		local Map of IrType is wrapRetType: Map();
+		local Map of Boolean is wrapHasDst: Map();
+		local Map of [IrType] is wrapArgTypes: Map();
+		local Map of [Int] is wrapParamIdx: Map();
+		local Map of [String] is wrapConstArg: Map();
 
 		local Int is fi: 0;
 		while({ fi < mod:functions:length() }, {
@@ -90,23 +90,23 @@ Class of SpecOptimizer is WrapperUnwrapPass{
 
 	local Function is tryAnalyzeWrapper(
 		IrFunction is fn,
-		Map of String to String is wrapCallee,
-		Map of String to IrType is wrapRetType,
-		Map of String to Boolean is wrapHasDst,
-		Map of String to [IrType] is wrapArgTypes,
-		Map of String to [Int] is wrapParamIdx,
-		Map of String to [String] is wrapConstArg
+		Map of String is wrapCallee,
+		Map of IrType is wrapRetType,
+		Map of Boolean is wrapHasDst,
+		Map of [IrType] is wrapArgTypes,
+		Map of [Int] is wrapParamIdx,
+		Map of [String] is wrapConstArg
 	){
 		if({ fn:blocks:length() != 1 }, { return; });
 		local IrBlock is blk: fn:blocks:get(index: 0);
 		if({ blk:insts:length() < 2 }, { return; });
 
 		# Track which registers hold parameter index i or a constant literal.
-		local Map of String to Int is regParam: Map();
-		local Map of String to String is regConst: Map();
-		local Map of String to Int is slotParam: Map();
-		local Map of String to String is slotConst: Map();
-		local Map of String to Boolean is allocas: Map();
+		local Map of Int is regParam: Map();
+		local Map of String is regConst: Map();
+		local Map of Int is slotParam: Map();
+		local Map of String is slotConst: Map();
+		local Map of Boolean is allocas: Map();
 
 		times(count: fn:params:length(), worker: local Function(Int is pi){
 			regParam:set(key: fn:params:get(index: pi):name, value: pi);
@@ -208,8 +208,8 @@ Class of SpecOptimizer is WrapperUnwrapPass{
 
 	local Function of Boolean is mapWrapperCallArgs(
 		[String] is callArgs,
-		Map of String to Int is regParam,
-		Map of String to String is regConst,
+		Map of Int is regParam,
+		Map of String is regConst,
 		[Int] is paramIndices,
 		[String] is constArgs
 	){
@@ -234,12 +234,12 @@ Class of SpecOptimizer is WrapperUnwrapPass{
 
 	local Function of Boolean is rewriteCallsInFunction(
 		IrFunction is fn,
-		Map of String to String is wrapCallee,
-		Map of String to IrType is wrapRetType,
-		Map of String to Boolean is wrapHasDst,
-		Map of String to [IrType] is wrapArgTypes,
-		Map of String to [Int] is wrapParamIdx,
-		Map of String to [String] is wrapConstArg
+		Map of String is wrapCallee,
+		Map of IrType is wrapRetType,
+		Map of Boolean is wrapHasDst,
+		Map of [IrType] is wrapArgTypes,
+		Map of [Int] is wrapParamIdx,
+		Map of [String] is wrapConstArg
 	){
 		local Boolean is anyChanged: false;
 		local Int is bi: 0;

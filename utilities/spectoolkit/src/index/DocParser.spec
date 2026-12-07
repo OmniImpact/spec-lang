@@ -183,8 +183,8 @@ Class is DocParser{
 
 	Function is parseDocsAnchors(
 		String is content,
-		Map of String to String is beforeAnchors,
-		Map of String to String is afterAnchors
+		Map of String is beforeAnchors,
+		Map of String is afterAnchors
 	){
 		local String is lf: String:fromCodePoint(code: 10);
 		local String is crlf: String:fromCodePoint(code: 13) . lf;

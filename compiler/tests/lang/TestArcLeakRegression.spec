@@ -37,7 +37,7 @@ Class of SpecUnitTest is TestArcLeakRegression{
 		local Array of String is arr: Array();
 		arr:add(item: 'k_' . (seed as String));
 		arr:add(item: 'v_' . ((seed + 1) as String));
-		local Map of String to String is mp: Map:init();
+		local Map of String is mp: Map:init();
 		mp:set(key: arr:get(index: 0, default: ''), value: arr:get(index: 1, default: ''));
 		local Int is boxed: seed;
 		local Function of Int is fn: local Function of Int(){
@@ -87,7 +87,7 @@ Class of SpecUnitTest is TestArcLeakRegression{
 		# The map stays in the loop to preserve the interposing-allocation
 		# environment and keep the raw-Int-key map path exercised (the
 		# retained raw keys once pinned these very nodes).
-		local Map of Int to Boolean is seen: Map:init();
+		local Map[Int, Boolean] is seen: Map:init();
 		local Int is prev: 0;
 		local Int is freedCount: 0;
 		local Int is i: 0;

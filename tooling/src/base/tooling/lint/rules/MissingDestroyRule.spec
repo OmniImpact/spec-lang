@@ -49,7 +49,7 @@ Class of LintRule is MissingDestroyRule{
 	}
 
 	replace Function is checkClass(ClassInfo is classDef, [LintIssue] is issues){
-		local Map of String to String is classFields: Map();
+		local Map of String is classFields: Map();
 		local Boolean is hasDestroy: false;
 		local Int is mi: 0;
 		while({ mi < classDef:members:length() }, {

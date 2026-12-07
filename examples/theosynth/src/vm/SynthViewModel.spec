@@ -11,7 +11,7 @@ Class is SynthViewModel{
 	];
 
 	Array of PianoKey is keys: Array();
-	Map of String to Int is keyIndexByChar: Map();
+	Map of Int is keyIndexByChar: Map();
 	[Int] is activeTicks: [];
 	[Int] is heldFlags: [];
 	[Int] is fallbackTicks: [];

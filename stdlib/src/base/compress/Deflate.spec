@@ -139,7 +139,7 @@ Class is Deflate{
 		writeBits(val: 1, nBits: 1);
 		writeBits(val: 1, nBits: 2);
 
-		local Map of Int to Int is headTable: Map();
+		local Map[Int, Int] is headTable: Map();
 		local Int is i: 0;
 		while({ i < n }, {
 			local Int is bestLen: 0;

@@ -37,7 +37,7 @@ Class of SpecUnitTest is TestPhase2{
 
 	# 2. Extended Map Operations
 	Function is testExtendedMapOperations(){
-		local Map of String to String is symbolTable: Map:init();
+		local Map of String is symbolTable: Map:init();
 		Assert:areEqualInt(0, symbolTable:length());
 		symbolTable:set(key: 'x', value: 'Int');
 		symbolTable:set(key: 'y', value: 'Float');

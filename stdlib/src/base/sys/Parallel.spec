@@ -20,7 +20,7 @@ Class is Parallel{
 	];
 
 	held Int is tableMutex: Thread:mutexCreate();
-	held Map of Int to Int is lockSlots: Map:init();
+	held Map[Int, Int] is lockSlots: Map:init();
 
 	local Function of Int is getLockSlot(Int is key){
 		Thread:mutexLock(handle: Parallel:tableMutex);

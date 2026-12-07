@@ -375,7 +375,7 @@ Class is SpecUnitBatchRunner{
 			local String is bin: workPath(suffix: '.neg', idx: idx, stem: 'neg');
 			local String is outPath: "{{bin}}.out";
 			local String is cmd: withTimeout(cmd: "\"{{effectiveSpecBin}}\" --quiet --threads 1{{srcDirFlags}} -i \"{{src}}\" -o \"{{bin}}\"", timeoutSec: compileTimeoutSec);
-			local Map of String to String is res: Process:measure(command: 'sh', args: Array(['-c', "cd \"{{root}}\" && {{cmd}} > \"{{outPath}}\" 2>&1"]));
+			local Map of String is res: Process:measure(command: 'sh', args: Array(['-c', "cd \"{{root}}\" && {{cmd}} > \"{{outPath}}\" 2>&1"]));
 			local Int is status: res:getInt(key: 'exit', default: -1);
 			local String is diag: fileRead(path: outPath, default: '');
 			safeRemove(path: outPath);
@@ -407,7 +407,7 @@ Class is SpecUnitBatchRunner{
 		local String is bin: workPath(suffix: exeSuffix, idx: idx, stem: fileStem(path: item:path));
 		local String is compileOut: "{{bin}}.compile";
 		local String is compileCmd: withTimeout(cmd: "\"{{effectiveSpecBin}}\" --quiet --threads 1{{srcDirFlags}} -i \"{{src}}\" -o \"{{bin}}\"", timeoutSec: compileTimeoutSec);
-		local Map of String to String is cRes: Process:measure(command: 'sh', args: Array(['-c', "cd \"{{root}}\" && {{compileCmd}} > \"{{compileOut}}\" 2>&1"]));
+		local Map of String is cRes: Process:measure(command: 'sh', args: Array(['-c', "cd \"{{root}}\" && {{compileCmd}} > \"{{compileOut}}\" 2>&1"]));
 		local Int is cStatus: cRes:getInt(key: 'exit', default: -1);
 		if({ cStatus != 0 }, {
 			local String is diag: fileRead(path: compileOut, default: '');
@@ -443,7 +443,7 @@ Class is SpecUnitBatchRunner{
 		local String is reportPath: "{{bin}}.report";
 		local String is runCmd: withTimeout(cmd: "\"{{bin}}\"", timeoutSec: runTimeoutSec);
 		local String is envCmd: "export {{SpecUnitProtocol:ENV_SPEC_BIN}}=\"{{effectiveSpecBin}}\" && export {{SpecUnitProtocol:ENV_SOURCE_DIRS}}=\"{{srcDirsEnv}}\" && export {{SpecUnitProtocol:ENV_REPORT_PATH}}=\"{{reportPath}}\"";
-		local Map of String to String is rRes: Process:measure(command: 'sh', args: Array(['-c', "cd \"{{root}}\" && {{envCmd}} && {{runCmd}} < /dev/null > \"{{runOut}}\" 2>&1"]));
+		local Map of String is rRes: Process:measure(command: 'sh', args: Array(['-c', "cd \"{{root}}\" && {{envCmd}} && {{runCmd}} < /dev/null > \"{{runOut}}\" 2>&1"]));
 		local Int is rStatus: rRes:getInt(key: 'exit', default: -1);
 		local String is out: fileRead(path: runOut, default: '');
 		local String is reportText: fileRead(path: reportPath, default: '');

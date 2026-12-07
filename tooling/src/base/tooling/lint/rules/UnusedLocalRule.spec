@@ -20,7 +20,7 @@ Class of LintRule is UnusedLocalRule{
 		return false;
 	}
 
-	local Function is markExprReads(Expression is expr, Map of String to String is reads){
+	local Function is markExprReads(Expression is expr, Map of String is reads){
 		match(on: expr, when: [
 			Expression:Ident: local Function(String is n){
 				reads:set(key: n, value: '1');
@@ -100,7 +100,7 @@ Class of LintRule is UnusedLocalRule{
 		], default: {});
 	}
 
-	local Function is markStmtReads(Statement is stmt, Map of String to String is reads){
+	local Function is markStmtReads(Statement is stmt, Map of String is reads){
 		match(on: stmt, when: [
 			Statement:VarDecl: local Function([String] is _m, Type is _t, String is _vn, Expression is ie, Boolean is hi){
 				if({ hi }, { markExprReads(expr: ie, reads: reads); });
@@ -160,7 +160,7 @@ Class of LintRule is UnusedLocalRule{
 			if({ m:kind == MemberKind:METHOD }, {
 				local [String] is declNames: [];
 				local [Int] is declLines: [];
-				local Map of String to String is reads: Map();
+				local Map of String is reads: Map();
 				collectDeclStmts(stmts: m:body, declNames: declNames, declLines: declLines);
 				local Int is si: 0;
 				while({ si < m:body:length() }, {

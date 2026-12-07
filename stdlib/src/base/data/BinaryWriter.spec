@@ -28,7 +28,7 @@ Class is BinaryWriter{
 	local Int is len: 0;
 	local Int is cap: 0;
 	Boolean is useRefs: false;
-	local Map of Int to Int is refMap: Map(keyKind: 2, valKind: 0);
+	local Map[Int, Int] is refMap: Map(keyKind: 2, valKind: 0);
 	local Int is nextRefId: 0;
 
 	## Initializes a new [BinaryWriter] instance with [initialCapacity], [useRefs].
@@ -210,7 +210,7 @@ Class is BinaryWriter{
 		});
 	}
 
-	local Function is writeMapBody(Map of Any to Any is m){
+	local Function is writeMapBody(Map[Any, Any] is m){
 		local Int is kk: Mem:objToAddr(obj: Introspection:getField(obj: m, name: 'keyKind'));
 		local Int is vk: Mem:objToAddr(obj: Introspection:getField(obj: m, name: 'valKind'));
 		local Array of Any is keys: m:keys();
@@ -273,7 +273,7 @@ Class is BinaryWriter{
 	}
 
 	## Writes a tagged [Map] (supporting both primitive and object keys/values).
-	Function is writeMap(Map of Any to Any is map){
+	Function is writeMap(Map[Any, Any] is map){
 		writeByte(v: BinaryWriter:TAG_MAP);
 		writeMapBody(m: map);
 	}

@@ -13,12 +13,12 @@ Class of SpecUnitTest is TestGenericFunction{
 		['base', 'sys', as Conditional()]
 	];
 
-	Function of Boolean is runPredicate(Function of String to Boolean is predicate, String is input){
+	Function of Boolean is runPredicate(Function[String, Boolean] is predicate, String is input){
 		return true;
 	}
 
 	Function is testFunctionTypeParameter(){
-		local Function of String to Boolean is myPred: local Function of Boolean(String is s){ return true; };
+		local Function[String, Boolean] is myPred: local Function of Boolean(String is s){ return true; };
 		local Boolean is result: :runPredicate(predicate: myPred, input: 'test');
 		Assert:isTrue(result);
 	}

@@ -111,7 +111,7 @@ Class is AutoInitWithHook{
 	String is message;
 	Boolean is ready: false;
 
-	merge Function is init(Map of String to Any is *args){
+	merge Function is init(Map of Any is *args){
 		(args);
 		:ready: true;
 	}

@@ -12,7 +12,7 @@ Class is CleoWeather{
 		['cleoweather', 'view', [CleoForecastView, CleoSelectorView]]
 	];
 
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local Cli is cli: Cli():parseOrExit();
 
 		local WeatherViewModel is vm: WeatherViewModel();

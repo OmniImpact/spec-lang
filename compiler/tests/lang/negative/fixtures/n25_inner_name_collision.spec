@@ -13,7 +13,7 @@ Class is N25Consume{
 		['wallprobe', 'libb', as LibB()]
 	];
 
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local Helper is h: LibA:Helper:init();
 		Output:line((h:value() as String));
 	}

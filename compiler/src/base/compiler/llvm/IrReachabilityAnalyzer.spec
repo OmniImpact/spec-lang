@@ -14,12 +14,12 @@ Class is IrReachabilityAnalyzer{
 	];
 
 	IrBuilder is b;
-	local Map of String to Boolean is knownStructs: Map();
-	local Map of String to [String] is parentsOf: Map();
-	local Map of String to [String] is childrenOf: Map();
-	local Map of String to Int is headByKey: Map();
-	local Map of String to [String] is ownersByName: Map();
-	local Map of String to Boolean is seenKeys: Map();
+	local Map of Boolean is knownStructs: Map();
+	local Map of [String] is parentsOf: Map();
+	local Map of [String] is childrenOf: Map();
+	local Map of Int is headByKey: Map();
+	local Map of [String] is ownersByName: Map();
+	local Map of Boolean is seenKeys: Map();
 	local [String] is queue: [];
 
 	replace Function is init(IrBuilder is b){
@@ -35,7 +35,7 @@ Class is IrReachabilityAnalyzer{
 		return false;
 	}
 
-	local Function is collectUsingBindingsFor(ClassInfo is cls, Map of String to String is out, Map of String to Boolean is visited: Map:init()){
+	local Function is collectUsingBindingsFor(ClassInfo is cls, Map of String is out, Map of Boolean is visited: Map:init()){
 		local String is clsKey: b:fullClassKey(cls: cls);
 		if({ visited:has(key: clsKey) }, { return; });
 		visited:set(key: clsKey, value: true);
@@ -217,7 +217,7 @@ Class is IrReachabilityAnalyzer{
 		if({ excludeSelf }, {
 			impQ: directUsingLookupFor(cls: scopeCls, bareName: bareName);
 		}, {
-			local Map of String to String is impMap: b:currentImportMap;
+			local Map of String is impMap: b:currentImportMap;
 			if({ scopeKey != b:currentImportMapFor }, {
 				impMap: Map();
 				collectUsingBindingsFor(cls: scopeCls, out: impMap);
@@ -241,7 +241,7 @@ Class is IrReachabilityAnalyzer{
 		return '';
 	}
 
-	Function of ClassInfo is resolveBaseClass(ClassInfo is cls, String is bname, Map of String to ClassInfo is clsMap){
+	Function of ClassInfo is resolveBaseClass(ClassInfo is cls, String is bname, Map of ClassInfo is clsMap){
 		if({ b:collidingNames:has(key: bname) }, {
 			local String is resolvedIr: resolveCollidingInScope(scopeCls: cls, bareName: bname, excludeSelf: true);
 			if({ resolvedIr != '' && clsMap:has(key: resolvedIr) }, {
@@ -266,7 +266,7 @@ Class is IrReachabilityAnalyzer{
 		return cls;
 	}
 
-	Function is addInheritedFields(IrStruct is st, ClassInfo is cls, Map of String to ClassInfo is clsMap, Map of String to Boolean is seenFields){
+	Function is addInheritedFields(IrStruct is st, ClassInfo is cls, Map of ClassInfo is clsMap, Map of Boolean is seenFields){
 		times(count: cls:baseClasses:length(), worker: local Function(Int is bi){
 			local String is bname: cls:baseClasses:get(index: bi);
 			local ClassInfo is bcls: resolveBaseClass(cls: cls, bname: bname, clsMap: clsMap);
@@ -320,7 +320,7 @@ Class is IrReachabilityAnalyzer{
 		});
 	}
 
-	Function is buildVtable(IrStruct is st, ClassInfo is cls, Map of String to ClassInfo is clsMap){
+	Function is buildVtable(IrStruct is st, ClassInfo is cls, Map of ClassInfo is clsMap){
 		if({ b:bindings:isSysinternal(cls: cls) }, { return; });
 		if({ st:vtableMethodNames:length() == 0 && b:globalVtableNames:length() > 0 }, {
 			range(start: 0, end: b:globalVtableNames:length(), worker: local Function(Int is gi){
@@ -336,7 +336,7 @@ Class is IrReachabilityAnalyzer{
 			});
 		});
 		local String is sname: b:irStructNameForClass(cls: cls);
-		local Map of String to Int is mCounts: Map();
+		local Map of Int is mCounts: Map();
 		times(count: cls:members:length(), worker: local Function(Int is mi){
 			local Member is m: cls:members:get(index: mi);
 			if({ m:kind == MemberKind:METHOD }, {
@@ -353,7 +353,7 @@ Class is IrReachabilityAnalyzer{
 		});
 	}
 
-	local Function of Boolean is reachInheritsFrom(String is sname, String is ancestor, Map of String to Boolean is visited){
+	local Function of Boolean is reachInheritsFrom(String is sname, String is ancestor, Map of Boolean is visited){
 		if({ sname == ancestor }, { return true; });
 		if({ visited:has(key: sname) }, { return false; });
 		visited:set(key: sname, value: true);
@@ -375,7 +375,7 @@ Class is IrReachabilityAnalyzer{
 		});
 	}
 
-	local Function is markMethodUp(String is sname, String is mname, Map of String to Int is headByKey, Map of String to Boolean is vis){
+	local Function is markMethodUp(String is sname, String is mname, Map of Int is headByKey, Map of Boolean is vis){
 		if({ sname == '' || vis:has(key: sname) }, { return; });
 		vis:set(key: sname, value: true);
 		local String is k: "{{sname}}:{{mname}}";
@@ -393,9 +393,9 @@ Class is IrReachabilityAnalyzer{
 	local Function is markMethodDown(
 		String is sname,
 		String is mname,
-		Map of String to [String] is childrenOf,
-		Map of String to Int is headByKey,
-		Map of String to Boolean is vis
+		Map of [String] is childrenOf,
+		Map of Int is headByKey,
+		Map of Boolean is vis
 	){
 		if({ sname == '' || vis:has(key: sname) }, { return; });
 		vis:set(key: sname, value: true);
@@ -589,7 +589,7 @@ Class is IrReachabilityAnalyzer{
 		return sb == 'Array' || sb == 'Map' || sb == 'List';
 	}
 
-	Function of Map of String to Boolean is computeReachableMethods([ClassInfo] is allClasses, Map of String to ClassInfo is clsMap){
+	Function of Map of Boolean is computeReachableMethods([ClassInfo] is allClasses, Map of ClassInfo is clsMap){
 		knownStructs: Map();
 		parentsOf: Map();
 		childrenOf: Map();
@@ -692,7 +692,7 @@ Class is IrReachabilityAnalyzer{
 			local String is sname: b:irStructNameForClass(cls: cls);
 			local Boolean is isSysCls: b:bindings:isSysinternal(cls: cls);
 			local Boolean is keepAll: isAlwaysKeepReachClass(sname: sname, isSysCls: isSysCls);
-			local Map of String to Int is mCountsSeed: Map();
+			local Map of Int is mCountsSeed: Map();
 			local Int is mi: 0;
 			while({ mi < cls:members:length() }, {
 				local Member is m: cls:members:get(index: mi);

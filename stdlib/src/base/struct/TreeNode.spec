@@ -69,7 +69,7 @@ Class is TreeNode of T{
 		if({ candAddr == 0 }, { return true; });
 		local Int is selfAddr: Mem:objToAddr(obj: :);
 		if({ candAddr == selfAddr }, { return true; });
-		local Map of Int to Boolean is visited: Map();
+		local Map[Int, Boolean] is visited: Map();
 		local Int is curAddr: parentAddr;
 		while({ curAddr != 0 }, {
 			if({ curAddr == candAddr }, { return true; });

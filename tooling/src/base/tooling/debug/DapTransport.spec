@@ -45,7 +45,7 @@ Class is DapTransport{
 	}
 
 	## Attempts to extract one complete DAP JSON message from [rxBuf], or returns an empty [Map].
-	Function of Map of String to Any is tryPopMessage(){
+	Function of Map of Any is tryPopMessage(){
 		local Int is sep: rxBuf:indexOf(search: "\r\n\r\n");
 		if({ sep < 0 }, { return Map(); });
 		local String is headerBlock: rxBuf:substring(start: 0, end: sep);
@@ -59,7 +59,7 @@ Class is DapTransport{
 		local String is body: rxBuf:substring(start: bodyStart, end: bodyStart + contentLen);
 		rxBuf: rxBuf:substring(start: bodyStart + contentLen, end: rxBuf:byteLength());
 		return match(on: json:parseMapResult(text: body), when: [
-			Result:Ok: local Function(Map of String to Any is m){ m },
+			Result:Ok: local Function(Map of Any is m){ m },
 			Result:Err: local Function(Any is _e){ Map() }
 		]);
 	}
@@ -79,12 +79,12 @@ Class is DapTransport{
 	}
 
 	## Waits up to [timeoutMs] milliseconds for the next complete DAP JSON message.
-	Function of Map of String to Any is readMessage(Int is timeoutMs: 5000){
+	Function of Map of Any is readMessage(Int is timeoutMs: 5000){
 		local Int is startMs: Time:monotonicMs();
-		local Map of String to Any is result: Map();
+		local Map of Any is result: Map();
 		forever(worker: {
 			pump();
-			local Map of String to Any is msg: tryPopMessage();
+			local Map of Any is msg: tryPopMessage();
 			if({ msg:length() > 0 }, {
 				result: msg;
 				return false;

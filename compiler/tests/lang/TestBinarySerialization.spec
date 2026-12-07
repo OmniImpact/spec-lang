@@ -34,7 +34,7 @@ Class of SpecUnitTest is TestBinarySerialization{
 		w:dispose();
 
 		local BinaryReader is r: BinaryReader:fromString(data: blob);
-		local Result of Int to BinaryError is hdr: r:readHeader(expectedMagic: 'SPCB');
+		local Result[Int, BinaryError] is hdr: r:readHeader(expectedMagic: 'SPCB');
 		local Int is ver: Conditional:match(on: hdr, when: [
 			Result:Ok: local Function of Int(Int is val){ return val; },
 			Result:Err: local Function of Int(SpecError of BinaryError is e){ return 0; }
@@ -60,7 +60,7 @@ Class of SpecUnitTest is TestBinarySerialization{
 		local BinaryWriter is w: BinaryWriter();
 		local Array of Int is nums: Array([10, -20, 300000, 0]);
 		local Array of String is strs: Array(['alpha', 'beta', 'gamma']);
-		local Map of String to Int is counts: ['a': 1, 'b': -50, 'c': 99999];
+		local Map of Int is counts: ['a': 1, 'b': -50, 'c': 99999];
 
 		w:writeArray(arr: nums);
 		w:writeArray(arr: strs);
@@ -80,7 +80,7 @@ Class of SpecUnitTest is TestBinarySerialization{
 		Assert:areEqualInt(3, strsOut:length());
 		Assert:areEqualString('beta', strsOut:get(index: 1, default: '') as String);
 
-		local Map of Any to Any is countsOut: r:readMapOr();
+		local Map[Any, Any] is countsOut: r:readMapOr();
 		Assert:areEqualInt(1, Mem:objToAddr(obj: countsOut:get(key: 'a', default: Mem:scalarToAny(val: 0))));
 		Assert:areEqualInt(-50, Mem:objToAddr(obj: countsOut:get(key: 'b', default: Mem:scalarToAny(val: 0))));
 		Assert:areEqualInt(99999, Mem:objToAddr(obj: countsOut:get(key: 'c', default: Mem:scalarToAny(val: 0))));
@@ -184,13 +184,13 @@ Class of SpecUnitTest is TestBinarySerialization{
 	Function is testErrorsAndFilePersistence(){
 		# Error: EOF
 		local BinaryReader is rEof: BinaryReader:fromString(data: '');
-		local Result of Int to BinaryError is eofRes: rEof:readI32();
+		local Result[Int, BinaryError] is eofRes: rEof:readI32();
 		Assert:areEqualInt(1, eofRes:ordinal());
 		rEof:dispose();
 
 		# Error: bad header
 		local BinaryReader is rHdr: BinaryReader:fromString(data: 'BAD!1234');
-		local Result of Int to BinaryError is hdrRes: rHdr:readHeader(expectedMagic: 'SPCB');
+		local Result[Int, BinaryError] is hdrRes: rHdr:readHeader(expectedMagic: 'SPCB');
 		Assert:areEqualInt(1, hdrRes:ordinal());
 		rHdr:dispose();
 
@@ -200,7 +200,7 @@ Class of SpecUnitTest is TestBinarySerialization{
 		local String is wrongData: w:toString();
 		w:dispose();
 		local BinaryReader is rMis: BinaryReader:fromString(data: wrongData);
-		local Result of Array of Any to BinaryError is misRes: rMis:readArray();
+		local Result[Array of Any, BinaryError] is misRes: rMis:readArray();
 		Assert:areEqualInt(1, misRes:ordinal());
 		rMis:dispose();
 

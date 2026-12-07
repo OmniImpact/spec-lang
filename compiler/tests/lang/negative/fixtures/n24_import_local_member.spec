@@ -12,7 +12,7 @@ Class is WallProbe{
 		['base', 'sys', as Output()]
 	];
 
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local Int is x: hidden(1) + 0;
 		Output:line(x as String);
 	}

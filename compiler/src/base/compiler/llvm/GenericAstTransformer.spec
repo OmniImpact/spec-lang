@@ -13,15 +13,15 @@ Class is GenericAstTransformer{
 	];
 
 	GenericSpecializer is gs;
-	Map of String to Type is subst: Map();
-	Map of String to Boolean is tplParams: Map();
+	Map of Type is subst: Map();
+	Map of Boolean is tplParams: Map();
 	String is selfTemplateName: '';
 	String is selfSpecName: '';
 
 	replace Function is init(
 		GenericSpecializer is gs,
-		Map of String to Type is subst: Map(),
-		Map of String to Boolean is tplParams: Map(),
+		Map of Type is subst: Map(),
+		Map of Boolean is tplParams: Map(),
 		String is selfTemplateName: '',
 		String is selfSpecName: ''
 	){
@@ -302,7 +302,7 @@ Class is GenericAstTransformer{
 		return 0;
 	}
 
-	local Function of Type is rebuildResolvedType(Array of String is rawParts, Map of String to Type is subst, Boolean is bareContainers){
+	local Function of Type is rebuildResolvedType(Array of String is rawParts, Map of Type is subst, Boolean is bareContainers){
 		local [Type] is stack: [];
 		rangeStep(start: rawParts:length() - 1, end: -1, step: -1, worker: local Function(Int is idx){
 			local String is seg: rawParts:get(index: idx, default: '');
@@ -605,7 +605,7 @@ Class is GenericAstTransformer{
 			if({ boundType:name != '' && gs:isConcreteType(t: boundType, tplParams: tplParams) }, {
 				local Type is specBound: transformType(t: boundType);
 				callName: gs:ensureSpecializedMethod(ownerClassName: recvCls, methodName: gm:name, argType: specBound);
-				local Map of String to Type is retSubst: Map();
+				local Map of Type is retSubst: Map();
 				retSubst:set(key: tpName, value: specBound);
 				local GenericAstTransformer is retTx: GenericAstTransformer(
 					gs: gs, subst: retSubst, tplParams: tplParams, selfTemplateName: selfTemplateName, selfSpecName: selfSpecName

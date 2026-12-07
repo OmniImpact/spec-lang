@@ -15,7 +15,7 @@ Class is SpecServUi{
 		['specserv', 'view', SpecServFrame]
 	];
 
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local Cli is cli: Cli():parseOrExit();
 		local String is cfgPath: cli:getString(name: 'config', default: 'specserv.json');
 		local String is logFilePath: cli:getString(name: 'log-file', default: '');

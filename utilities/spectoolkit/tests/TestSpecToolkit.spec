@@ -71,8 +71,8 @@ Class is Widget{
 		Assert:areEqualInt(1, links:length());
 		Assert:areEqualString('guide.md', links:get(index: 0));
 
-		local Map of String to String is bef: [:];
-		local Map of String to String is aft: [:];
+		local Map of String is bef: [:];
+		local Map of String is aft: [:];
 		local String is docsSrc: '''<!-- @before demo:core:Widget:runSteps -->
 Before note.
 <!-- @after demo:core:Widget:runSteps -->
@@ -83,8 +83,8 @@ After example.
 		Assert:areEqualString('After example.', aft:getString(key: 'demo:core:Widget:runSteps', default: ''));
 
 		# @after without @end should stop before section dividers / headings outside fences
-		local Map of String to String is bef2: [:];
-		local Map of String to String is aft2: [:];
+		local Map of String is bef2: [:];
+		local Map of String is aft2: [:];
 		local String is docsSectionSrc: '''<!-- @after demo:core:Widget:runSteps -->
 ```spec
 # comment inside fence
@@ -112,7 +112,7 @@ Class is CodeSample{
 }''';
 		local DocFileEntry is codeFe: parser:parseSpecFile(filePath: 'demo/core/CodeSample.spec', content: codeDocSrc);
 		local DocMarkdownRenderer is renderer: DocMarkdownRenderer();
-		local Map of String to String is symPaths: ['String': 'String.spec'];
+		local Map of String is symPaths: ['String': 'String.spec'];
 		local String is rendered: renderer:renderSpecFile(
 			rootDir: '',
 			filePath: 'demo/core/CodeSample.spec',

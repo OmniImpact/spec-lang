@@ -53,7 +53,7 @@ Class is FillStyle{
 	Function of FillStyle is withEffects(Float is brightness, Float is tintShiftDeg, Float is saturationShift);
 
 	## Serializes this fill style to a JSON-compatible map.
-	Function of Map of String to Any is toJsonMap();
+	Function of Map of Any is toJsonMap();
 
 	## Renders rows [yStart]..[yEnd) into [pixelsPtr] (stride [strideW]) for a rounded box
 	## ([x], [y], [w], [h], corner radius [r]) clipped to ([cX0], [cY0], [cX1], [cY1]).

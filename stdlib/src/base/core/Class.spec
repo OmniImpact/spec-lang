@@ -24,7 +24,7 @@ Class of Stringable is Class{
 	## Default initializer: assigns every named argument whose name and type
 	## match an instance field on this object; unmatched entries are ignored.
 	## Subclasses override with `replace Function is init(){}` to block it.
-	replace Function is init(Map of String to Any is *args){
+	replace Function is init(Map of Any is *args){
 		args:keys():each(action: local Function(String is name){
 			local Any is val: args:getChecked(key: name);
 			if({ Introspection:hasField(obj: :, name: name) }, {

@@ -83,7 +83,7 @@ Class of SpecUnitTest is TestPhase6Codegen{
 			'windows': { '/tmp/pure_spec_hello.exe' },
 			else: { '/tmp/pure_spec_hello' }
 		]);
-		local Map of String to String is cli: Map:init();
+		local Map of String is cli: Map:init();
 		cli:set(key: 'i', value: '/tmp/pure_spec_fixture.spec');
 		cli:set(key: 'o', value: binPath);
 		cli:set(key: 'quiet', value: 'true');

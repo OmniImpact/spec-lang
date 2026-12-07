@@ -20,7 +20,7 @@ Class is DocMarkdownRenderer{
 	}
 
 	local Function of String is lookupAnchor(
-		Map of String to String is anchors,
+		Map of String is anchors,
 		String is qualifiedName,
 		String is classAndMember,
 		String is memberName
@@ -47,7 +47,7 @@ Class is DocMarkdownRenderer{
 	}
 
 	local Function of String is resolveSpecDocCrossRefs(
-		Map of String to String is specPathBySymbol,
+		Map of String is specPathBySymbol,
 		String is docText,
 		Array of String is paramNames,
 		String is sigTag
@@ -118,8 +118,8 @@ Class is DocMarkdownRenderer{
 	## Renders a Markdown overview page for [pkgName] combining its `README.md` and indexed `.spec` types.
 	Function of String is renderPackage(
 		String is pkgName,
-		Map of String to DocPackage is packagesByName,
-		Map of String to DocFileEntry is filesByPath
+		Map of DocPackage is packagesByName,
+		Map of DocFileEntry is filesByPath
 	){
 		local String is lf: String:fromCodePoint(code: 10);
 		if({ !packagesByName:has(key: pkgName) }, {
@@ -154,9 +154,9 @@ Class is DocMarkdownRenderer{
 		String is rootDir,
 		String is filePath,
 		DocFileEntry is fe,
-		Map of String to DocPackage is packagesByName,
-		Map of String to DocFileEntry is filesByPath,
-		Map of String to String is specPathBySymbol
+		Map of DocPackage is packagesByName,
+		Map of DocFileEntry is filesByPath,
+		Map of String is specPathBySymbol
 	){
 		local String is lf: String:fromCodePoint(code: 10);
 		local String is title: stem(path: filePath);
@@ -168,8 +168,8 @@ Class is DocMarkdownRenderer{
 			out: out . lf . lf . resolveSpecDocCrossRefs(specPathBySymbol: specPathBySymbol, docText: fe:summary, paramNames: Array(), sigTag: '');
 		});
 
-		local Map of String to String is bef: [:];
-		local Map of String to String is aft: [:];
+		local Map of String is bef: [:];
+		local Map of String is aft: [:];
 		local String is docsPath: '';
 		if({ fe:packageName != '' && packagesByName:has(key: fe:packageName) }, {
 			local DocPackage is pkg: packagesByName:get(key: fe:packageName, default: DocPackage());
@@ -188,8 +188,8 @@ Class is DocMarkdownRenderer{
 		});
 
 		# Collect qualified anchors from any other indexed DOCS.md (e.g. project-root DOCS.md)
-		local Map of String to String is globalBef: [:];
-		local Map of String to String is globalAft: [:];
+		local Map of String is globalBef: [:];
+		local Map of String is globalAft: [:];
 		local Array of String is fileKeys: filesByPath:keys();
 		local Int is fi: 0;
 		while({ fi < fileKeys:length() }, {

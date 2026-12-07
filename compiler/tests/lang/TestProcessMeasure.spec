@@ -18,7 +18,7 @@ Class of SpecUnitTest is TestProcessMeasure{
 	}
 
 	Function is testMeasureSuccess(){
-		local Map of String to String is res: if({ Process:osName() == 'windows' }, {
+		local Map of String is res: if({ Process:osName() == 'windows' }, {
 			Process:measure(command: 'cmd.exe', args: Array(['/c', 'exit', '0']));
 		}, {
 			Process:measure(command: '/bin/sh', args: Array(['-c', 'exit 0']));
@@ -30,7 +30,7 @@ Class of SpecUnitTest is TestProcessMeasure{
 	}
 
 	Function is testMeasureNonZeroExit(){
-		local Map of String to String is res: if({ Process:osName() == 'windows' }, {
+		local Map of String is res: if({ Process:osName() == 'windows' }, {
 			Process:measure(command: 'cmd.exe', args: Array(['/c', 'exit', '7']));
 		}, {
 			Process:measure(command: '/bin/sh', args: Array(['-c', 'exit 7']));

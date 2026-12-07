@@ -78,8 +78,8 @@ Class of FillStyle, FillStyleBase is SolidFill{
 	}
 
 	## Computes/returns to json map (`Map of String to Any`).
-	replace Function of Map of String to Any is toJsonMap(){
-		local Map of String to Any is m: Map();
+	replace Function of Map of Any is toJsonMap(){
+		local Map of Any is m: Map();
 		m:set(key: 'mode', value: 'solid');
 		m:set(key: 'colorA', value: colorToJsonMap(c: colorA));
 		m:set(key: 'brightness', value: JsonNumber(rawText: brightness as String, isFloating: true));

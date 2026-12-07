@@ -10,7 +10,7 @@ Class is Bundle{
 	];
 
 	local String is MAGIC: 'SPECBNDL';
-	local Map of String to String is entries: Map();
+	local Map of String is entries: Map();
 	local Array of String is entryKeys: Array();
 	local Boolean is loaded: false;
 

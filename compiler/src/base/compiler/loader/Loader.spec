@@ -24,11 +24,11 @@ Class is Loader{
 		['base', 'sys', 'thread', ThreadScope]
 	];
 
-	local Map of String to String is loadedFiles: Map:init();
+	local Map of String is loadedFiles: Map:init();
 	local String is rootInputPath: '';
 	local [ClassInfo] is loadedClasses: [];
-	local Map of String to String is seenClassNames: Map();
-	local Map of String to String is seenBareNames: Map();
+	local Map of String is seenClassNames: Map();
+	local Map of String is seenBareNames: Map();
 	local [String] is parseErrors: [];
 	local ErrorText is errText: ErrorText();
 	local [String] is extraSourceDirs: [];
@@ -223,13 +223,13 @@ Class is Loader{
 	## once from the two scan trees (the input file's tree first, then the
 	## executable's tree), so an import is a single map lookup and the
 	## namespace check at load time is the acceptance test.
-	local Map of String to String is classPaths: Map:init();
+	local Map of String is classPaths: Map:init();
 
 	## Package directories seen while scanning: dir path -> ';'-joined
 	## .spec names. The wildcard form (a using entry without a trailing
 	## class) resolves through this: everything in the PACKAGE — the
 	## classes whose declared namespace matches — loads from here.
-	local Map of String to String is packageDirs: Map:init();
+	local Map of String is packageDirs: Map:init();
 
 	## True once [buildScanIndex] has run.
 	local Boolean is indexBuilt: false;

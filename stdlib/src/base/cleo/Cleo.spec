@@ -37,7 +37,7 @@ Class is Cleo{
 
 	[CleoSection] is sections: [];
 	CleoSection is defaultSection: CleoSection:init();
-	Map of Int to CleoSlot is slotMap: Map:init();
+	Map[Int, CleoSlot] is slotMap: Map:init();
 	Array of Int is idCounter: Array([0]);
 
 	Boolean is running: false;

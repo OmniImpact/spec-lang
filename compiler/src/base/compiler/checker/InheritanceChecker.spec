@@ -54,7 +54,7 @@ Class is InheritanceChecker{
 	## @param methodName: Method name to collect.
 	## @param seen: Dedup map of visited class names.
 	## @param acc: Output array of declaring class names.
-	Function is collectConcreteDeclarers(String is className, String is methodName, Map of String to String is seen, Array of String is acc){
+	Function is collectConcreteDeclarers(String is className, String is methodName, Map of String is seen, Array of String is acc){
 		if({ seen:has(key: className) }, {
 			return;
 		});
@@ -452,7 +452,7 @@ Class is InheritanceChecker{
 	##
 	## @param classDef: Class to validate.
 	Function is checkMethodConflicts(ClassInfo is classDef){
-		local Map of String to String is seenMethods: Map();
+		local Map of String is seenMethods: Map();
 		each(list: classDef:baseClasses, action: local Function(String is baseName){
 			local ClassInfo is anc: tc:findBaseClass(childCls: classDef, baseName: baseName);
 			if({ anc:name != '' }, {
@@ -475,7 +475,7 @@ Class is InheritanceChecker{
 				mi++;
 			});
 			if({ !declaredLocally }, {
-				local Map of String to String is seen: Map();
+				local Map of String is seen: Map();
 				local Array of String is declarers: Array();
 				each(list: classDef:baseClasses, action: local Function(String is baseName){
 					local ClassInfo is bCls: tc:findBaseClass(childCls: classDef, baseName: baseName);
@@ -899,7 +899,7 @@ Class is InheritanceChecker{
 			});
 		});
 		local Boolean is savedHeldFn: tc:inHeldFunction;
-		local Map of String to SemType is savedFnFields: tc:fieldTypes;
+		local Map of SemType is savedFnFields: tc:fieldTypes;
 		if({ m:hasModifier(kw: Keyword:HELD) }, {
 			tc:inHeldFunction: true;
 			tc:fieldTypes: Map();
@@ -981,11 +981,11 @@ Class is InheritanceChecker{
 				MemberKind:CLASS: {
 					local String is savedClass: tc:currentClassName;
 					local ClassInfo is savedClassDef: tc:currentClassDef;
-					local Map of String to SemType is savedFields: Map();
+					local Map of SemType is savedFields: Map();
 					tc:fieldTypes:keys():each(action: local Function(String is k){
 						savedFields:set(key: k, value: tc:fieldTypes:get(key: k, default: SemTypes:EMPTY));
 					});
-					local Map of String to String is savedUnassigned: Map();
+					local Map of String is savedUnassigned: Map();
 					tc:unassignedFields:keys():each(action: local Function(String is k){
 						savedUnassigned:set(key: k, value: tc:unassignedFields:getString(key: k));
 					});

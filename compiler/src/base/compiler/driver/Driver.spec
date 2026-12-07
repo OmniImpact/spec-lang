@@ -235,7 +235,7 @@ Class is Driver{
 		return irMod;
 	}
 
-	local Function of String is ensureRuntimeObject(Map of String to String is args, CompilationReport is report){
+	local Function of String is ensureRuntimeObject(Map of String is args, CompilationReport is report){
 		local String is cacheDir: Uri:runtimeCacheDir();
 		local String is runtimeC: "{{cacheDir}}/spec_runtime.c";
 		local String is runtimeO: "{{cacheDir}}/spec_runtime.o";
@@ -389,7 +389,7 @@ Class is Driver{
 		return llStat;
 	}
 
-	local Function of Cli is parseDriverCli(Map of String to String is args){
+	local Function of Cli is parseDriverCli(Map of String is args){
 		local Cli is cli: Cli();
 		if({ cli:options:length() <= 1 }, {
 			local String is cliFb: "{{Dir:exeDir()}}/../compiler/src/base/compiler/driver/cli.json";
@@ -415,7 +415,7 @@ Class is Driver{
 		addRaw(raw: cli:getString(name: 'source-dirs'));
 	}
 
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local Cli is cli: parseDriverCli(args: args);
 		local String is inputPath: cli:getString(name: 'input');
 		local String is outputPath: cli:getString(name: 'output');
@@ -467,7 +467,7 @@ Class is Driver{
 		if({ exitCode != 0 }, { Process:exit(status: exitCode); });
 	}
 
-	local Function is runIrOptimization(Map of String to String is args, Boolean is nativeCpu, IrModule is irMod, CompilationReport is report){
+	local Function is runIrOptimization(Map of String is args, Boolean is nativeCpu, IrModule is irMod, CompilationReport is report){
 		local Int is optT0: Process:clockMs();
 		if({ !args:has(key: 'no-opt') }, {
 			local OptimizerPipeline is optPipe: OptimizerPipeline(assumeSimd: nativeCpu);
@@ -481,7 +481,7 @@ Class is Driver{
 	}
 
 	local Function of Int is runPipeline(
-		Map of String to String is args,
+		Map of String is args,
 		String is inputPath,
 		String is outputPath,
 		String is emitLlvmPath,

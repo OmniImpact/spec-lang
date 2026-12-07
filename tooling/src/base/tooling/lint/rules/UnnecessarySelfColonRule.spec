@@ -10,7 +10,7 @@ Class of LintRule is UnnecessarySelfColonRule{
 		['base', 'compiler', 'ast', Parameter]
 	];
 
-	local Map of String to String is localNames: Map:init();
+	local Map of String is localNames: Map:init();
 	local Int is currentLine: 0;
 	local Boolean is classHasAsScope: false;
 
@@ -60,7 +60,7 @@ Class of LintRule is UnnecessarySelfColonRule{
 			maskedLines:push(item: masker:maskLine(line: srcLines:get(index: i)));
 		});
 
-		local Map of String to String is seen: Map();
+		local Map of String is seen: Map();
 		local Int is ii: 0;
 		while({ ii < issues:length() }, {
 			local LintIssue is iss: issues:get(index: ii);
@@ -95,7 +95,7 @@ Class of LintRule is UnnecessarySelfColonRule{
 		Int is scanLn,
 		Int is issLine,
 		String is sym,
-		Map of String to String is seen,
+		Map of String is seen,
 		[LintFix] is fixes
 	){
 		local Int is searchFrom: 0;
@@ -121,7 +121,7 @@ Class of LintRule is UnnecessarySelfColonRule{
 		Int is scanLn,
 		Int is _issLine,
 		String is sym,
-		Map of String to String is seen,
+		Map of String is seen,
 		[LintFix] is fixes
 	){
 		local String is prevCh: if({ idx > 0 }, { mline:charAt(index: idx - 1, default: '') }, { '' });

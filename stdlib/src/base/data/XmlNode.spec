@@ -11,7 +11,7 @@ Class is XmlNode{
 	String is tag: '';
 	String is text: '';
 	Boolean is isText: false;
-	Map of String to String is attrs: Map:init();
+	Map of String is attrs: Map:init();
 	[XmlNode] is children: [];
 
 	## Creates a text node holding [text].

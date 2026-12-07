@@ -23,7 +23,7 @@ Class of Any is Loadable{
 
 	replace [[String]] is using: [];
 
-	replace Map of Any to Function is castable: [:];
+	replace Map[Any, Function] is castable: [:];
 
 	replace Function is init(){
 		return;

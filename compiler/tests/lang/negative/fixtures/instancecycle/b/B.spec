@@ -5,5 +5,5 @@ Class is B{
 	replace [[String]] is using: [
 		['n6cycle', 'a', as A()]
 	];
-	replace Function is init(Map of String to String is args) {}
+	replace Function is init(Map of String is args) {}
 }

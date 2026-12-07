@@ -2,7 +2,7 @@
 #! Ordered balanced Red-Black map (`TreeMap of K to V`) backed by a flat,
 #! dynamically growing node pool with iterative traversals and no fixed caps.
 
-Class is TreeMap of K to V{
+Class is TreeMap[K, V]{
 	replace [String] is namespace: ['base', 'struct'];
 
 	merge [[String]] is using: [

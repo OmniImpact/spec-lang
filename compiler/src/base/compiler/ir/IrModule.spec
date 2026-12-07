@@ -12,7 +12,7 @@ Class is IrModule{
 	[IrStruct] is structs: [];
 	[IrFunction] is functions: [];
 	[String] is stringLiterals: [];
-	Map of String to Int is stringIds: Map();
+	Map of Int is stringIds: Map();
 	[String] is globalNames: [];
 	[IrType] is globalTypes: [];
 	[String] is globalInits: [];

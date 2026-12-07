@@ -61,13 +61,13 @@ Class is Process{
 	## @param command: Executable name or path.
 	## @param args: Command-line arguments passed to the child process.
 	## @return: Map with stringified integer keys `'exit'`, `'wall_us'`, `'cpu_us'`, `'rss_kb'`.
-	Function of Map of String to String is measure(String is command, Array of String is args){
+	Function of Map of String is measure(String is command, Array of String is args){
 		local Int is n: args:length();
 		local Int is argvBuf: buildCArgv(args: args);
 		local Int is outBuf: Mem:alloc(bytes: 32);
 		base:sysinternal:Process:pal_process_measure_cstr(cmd_cstr: cstrAddr(s: command), argv_addr: argvBuf, nargs: n, out_addr: outBuf);
 		if({ argvBuf != 0 }, { Mem:free(ptr: argvBuf); });
-		local Map of String to String is m: Map();
+		local Map of String is m: Map();
 		m:set(key: 'exit', value: Mem:loadI64(ptr: outBuf, byteOffset: 0) as String);
 		m:set(key: 'wall_us', value: Mem:loadI64(ptr: outBuf, byteOffset: 8) as String);
 		m:set(key: 'cpu_us', value: Mem:loadI64(ptr: outBuf, byteOffset: 16) as String);

@@ -84,7 +84,7 @@ Class is BuildRunner{
 		local Array of String is dests: Array();
 		local Array of String is payloads: Array();
 		times(count: m:bundled:length(), worker: local Function(Int is i){
-			local Map of String to Any is entry: Json:getObjectAt(arr: m:bundled, index: i);
+			local Map of Any is entry: Json:getObjectAt(arr: m:bundled, index: i);
 			local String is src: Json:getString(obj: entry, key: 'src', default: Json:getString(obj: entry, key: 'source'));
 			local String is dest: Json:getString(obj: entry, key: 'dest', default: Json:getString(obj: entry, key: 'destination', default: src));
 			if({ src != '' }, {

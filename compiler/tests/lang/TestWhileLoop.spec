@@ -99,7 +99,7 @@ Class of SpecUnitTest is TestWhileLoop{
 
 	# Case 6: Mixed scope Map mutations
 	Function is testMapMutations(){
-		local Map of String to String is counts: [:];
+		local Map of String is counts: [:];
 		Loops(
 			[Int is k: 0, Int is kMax: 4],
 			evaluate: { k < kMax },

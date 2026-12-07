@@ -134,8 +134,8 @@ Class of SpecOptimizer is ArcPeepholePass{
 		local Int is n: blk:insts:length();
 		if({ n == 0 }, { return; });
 
-		local Map of String to Boolean is nullRegs: Map();
-		local Map of String to Boolean is nullSlots: Map();
+		local Map of Boolean is nullRegs: Map();
+		local Map of Boolean is nullSlots: Map();
 		nullRegs:set(key: 'null', value: true);
 
 		local [Boolean] is drop: [];

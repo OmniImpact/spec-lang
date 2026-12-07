@@ -23,8 +23,8 @@ Class is IrClassHelperBuilder{
 		ClassInfo is cls,
 		ClassInfo is cur,
 		String is sname,
-		Map of String to ClassInfo is clsMap,
-		Map of String to Boolean is hvis
+		Map of ClassInfo is clsMap,
+		Map of Boolean is hvis
 	){
 		times(count: cur:baseClasses:length(), worker: local Function(Int is bi){
 			local String is bname: cur:baseClasses:get(index: bi);
@@ -49,7 +49,7 @@ Class is IrClassHelperBuilder{
 		});
 	}
 
-	Function is collectDestroyChain(ClassInfo is cls, Map of String to ClassInfo is clsMap, Map of String to Boolean is visited, Array of String is outFns){
+	Function is collectDestroyChain(ClassInfo is cls, Map of ClassInfo is clsMap, Map of Boolean is visited, Array of String is outFns){
 		local String is fkey: b:fullClassKey(cls: cls);
 		if({ cls:name == '' || visited:has(key: fkey) }, { return; });
 		visited:set(key: fkey, value: true);
@@ -79,7 +79,7 @@ Class is IrClassHelperBuilder{
 		b:lblCounter: 0;
 		b:curPoolMark: '';
 		local Array of String is destroyChain: Array();
-		local Map of String to Boolean is dVis: Map();
+		local Map of Boolean is dVis: Map();
 		collectDestroyChain(cls: cls, clsMap: b:clsMap, visited: dVis, outFns: destroyChain);
 		local Int is di: 0;
 		while({ di < destroyChain:length() }, {
@@ -126,7 +126,7 @@ Class is IrClassHelperBuilder{
 		b:mod:addFunction(fn: fn);
 	}
 
-	Function is collectVisitChain(ClassInfo is cls, Map of String to ClassInfo is clsMap, Map of String to Boolean is visited, Array of String is outFns){
+	Function is collectVisitChain(ClassInfo is cls, Map of ClassInfo is clsMap, Map of Boolean is visited, Array of String is outFns){
 		local String is fkey: b:fullClassKey(cls: cls);
 		if({ cls:name == '' || visited:has(key: fkey) }, { return; });
 		visited:set(key: fkey, value: true);
@@ -157,7 +157,7 @@ Class is IrClassHelperBuilder{
 		b:lblCounter: 0;
 		b:curPoolMark: '';
 		local Array of String is visitChain: Array();
-		local Map of String to Boolean is vVis: Map();
+		local Map of Boolean is vVis: Map();
 		collectVisitChain(cls: cls, clsMap: b:clsMap, visited: vVis, outFns: visitChain);
 		if({ visitChain:length() > 0 }, {
 			local String is cbAddr: b:nextTmp();
@@ -478,7 +478,7 @@ Class is IrClassHelperBuilder{
 		b:mod:addFunction(fn: mainFn);
 	}
 
-	Function is collectAncestors(ClassInfo is cls, Map of String to Boolean is seen, Array of String is out){
+	Function is collectAncestors(ClassInfo is cls, Map of Boolean is seen, Array of String is out){
 		local String is selfKey: b:fullClassKey(cls: cls);
 		times(count: cls:baseClasses:length(), worker: local Function(Int is bi){
 			local String is bn: cls:baseClasses:get(index: bi);
@@ -726,7 +726,7 @@ Class is IrClassHelperBuilder{
 		b:mod:addFunction(fn: pcFn);
 	}
 
-	Function is emitFieldDefaults(ClassInfo is cls, Map of String to Boolean is seen){
+	Function is emitFieldDefaults(ClassInfo is cls, Map of Boolean is seen){
 		local String is clsKey: '@cls:' . b:fullClassKey(cls: cls);
 		if({ seen:has(key: clsKey) }, { return; });
 		seen:set(key: clsKey, value: true);
@@ -752,7 +752,7 @@ Class is IrClassHelperBuilder{
 		emitMemberFieldDefaults(cls: cls, st: st, seen: seen, importsOnly: false);
 	}
 
-	local Function is emitMemberFieldDefaults(ClassInfo is cls, IrStruct is st, Map of String to Boolean is seen, Boolean is importsOnly){
+	local Function is emitMemberFieldDefaults(ClassInfo is cls, IrStruct is st, Map of Boolean is seen, Boolean is importsOnly){
 		times(count: cls:members:length(), worker: local Function(Int is mi){
 			local Member is m: cls:members:get(index: mi);
 			local Boolean is isNormalField: m:kind == MemberKind:FIELD && m:name != 'using' && m:name != 'namespace' && m:name != 'castable';
@@ -769,7 +769,7 @@ Class is IrClassHelperBuilder{
 		});
 	}
 
-	local Function is emitInitFieldDefault(IrStruct is st, Member is m, Map of String to Boolean is seen){
+	local Function is emitInitFieldDefault(IrStruct is st, Member is m, Map of Boolean is seen){
 		local Int is fidx: st:fieldIndex(name: m:name);
 		if({ fidx < 0 }, { return; });
 		local IrType is fty: st:fieldTypes:get(index: fidx);
@@ -857,7 +857,7 @@ Class is IrClassHelperBuilder{
 		b:switchBlock(blk: doneBlk);
 	}
 
-	local Function is emitZeroFieldDefault(IrStruct is st, Member is m, Map of String to Boolean is seen){
+	local Function is emitZeroFieldDefault(IrStruct is st, Member is m, Map of Boolean is seen){
 		local Int is fidx0: st:fieldIndex(name: m:name);
 		if({ fidx0 < 0 }, { return; });
 		local IrType is fty0: st:fieldTypes:get(index: fidx0);

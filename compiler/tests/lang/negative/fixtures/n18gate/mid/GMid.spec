@@ -5,5 +5,5 @@ Class is GMid{
 	replace [[String]] is using: [
 		['n18', 'lib', GTarget]
 	];
-	replace Function is init(Map of String to String is args){}
+	replace Function is init(Map of String is args){}
 }

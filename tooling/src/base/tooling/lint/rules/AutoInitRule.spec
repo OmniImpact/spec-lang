@@ -81,7 +81,7 @@ Class of LintRule is AutoInitRule{
 		if({ classDef:baseClass != '' && classDef:baseClass != 'Class' }, {
 			return;
 		});
-		local Map of String to String is fields: Map();
+		local Map of String is fields: Map();
 		local Boolean is hasUninitializedField: false;
 		local Int is initCount: 0;
 		while([Int is fi: 0], { fi < classDef:members:length() }, {
@@ -101,7 +101,7 @@ Class of LintRule is AutoInitRule{
 		while([Int is mi: 0], { mi < classDef:members:length() }, {
 			local Member is m: classDef:members:get(index: mi);
 			if({ initCount == 1 && m:kind == MemberKind:METHOD && m:name == 'init' && m:params:length() > 0 && m:body:length() > 0 }, {
-				local Map of String to String is paramNames: Map();
+				local Map of String is paramNames: Map();
 				local Boolean is allParamsMatchFields: true;
 				while([Int is pi: 0], { pi < m:params:length() }, {
 					local Parameter is p: m:params:get(index: pi);

@@ -12,7 +12,7 @@ Class is TheoApp{
 	Boolean is running: false;
 	Boolean is dirty: true;
 	TheoTheme is theme: TheoTheme();
-	Map of String to Int is relSlotByKey: Map();
+	Map of Int is relSlotByKey: Map();
 	[KeyEvent] is pendingRelEvents: [];
 	[Int] is pendingRelTicks: [];
 	[Int] is lastRelMs: [];

@@ -350,17 +350,17 @@ Class is StmtAndFlowChecker{
 				local String is savedClass: tc:currentClassName;
 				local ClassInfo is savedClassDef: tc:currentClassDef;
 				local String is savedRet: tc:currentMethodReturnType;
-				local Map of String to SemType is savedVars: Map();
+				local Map of SemType is savedVars: Map();
 				local Array of String is vKeys: tc:localVars:keys();
 				vKeys:each(action: local Function(String is k){
 					savedVars:set(key: k, value: tc:localVars:get(key: k, default: SemTypes:EMPTY));
 				});
-				local Map of String to SemType is savedFields: Map();
+				local Map of SemType is savedFields: Map();
 				local Array of String is fKeys: tc:fieldTypes:keys();
 				fKeys:each(action: local Function(String is k){
 					savedFields:set(key: k, value: tc:fieldTypes:get(key: k, default: SemTypes:EMPTY));
 				});
-				local Map of String to String is savedUnassigned: Map();
+				local Map of String is savedUnassigned: Map();
 				local Array of String is uKeys: tc:unassignedFields:keys();
 				uKeys:each(action: local Function(String is k){
 					savedUnassigned:set(key: k, value: tc:unassignedFields:getString(key: k));
@@ -437,7 +437,7 @@ Class is StmtAndFlowChecker{
 							});
 							if({ maxParams > m:params:length() }, {
 								local Array of String is paramNames: Array();
-								local Map of String to Boolean is seenParamNames: Map();
+								local Map of Boolean is seenParamNames: Map();
 								times(count: group:length(), worker: local Function(Int is gi){
 									local Member is g: group:get(index: gi);
 									if({ g:params:length() == maxParams }, {

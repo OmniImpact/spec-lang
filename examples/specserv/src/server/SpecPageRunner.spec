@@ -12,7 +12,7 @@ Class is SpecPageRunner{
 
 	Int is statusCode: 200;
 	String is contentType: 'text/html; charset=utf-8';
-	Map of String to String is headers: Map();
+	Map of String is headers: Map();
 	String is body: '';
 	Boolean is ok: false;
 	String is errorMessage: '';
@@ -110,7 +110,7 @@ Class is SpecPageRunner{
 		return '';
 	}
 
-	Function of String is serializeStrMap(Map of String to String is m){
+	Function of String is serializeStrMap(Map of String is m){
 		local String is out: '{';
 		local Array of String is ks: m:keys();
 		times(count: ks:length(), worker: local Function(Int is i){
@@ -122,7 +122,7 @@ Class is SpecPageRunner{
 		return "{{out}}}";
 	}
 
-	Function of SpecPageRunner is runPage(String is specPath, String is docRoot, Map of String to String is getArgs, Map of String to String is postArgs){
+	Function of SpecPageRunner is runPage(String is specPath, String is docRoot, Map of String is getArgs, Map of String is postArgs){
 		local SpecPageRunner is res: SpecPageRunner();
 		local String is src: fileRead(path: specPath, onSuccess: local Function(String is _s){}, onError: local Function(Any is _e){}, default: '');
 		local String is clsName: extractPageClass(src: src);
@@ -250,7 +250,7 @@ Class is SpecPageRunner{
 		local String is respTxt: fileRead(path: respPath, onSuccess: local Function(String is _s){}, onError: local Function(Any is _e){}, default: '');
 		fileRemove(path: respPath, onError: local Function(Any is _e){});
 
-		local Map of String to Any is ro: parseObjectText(text: respTxt);
+		local Map of Any is ro: parseObjectText(text: respTxt);
 		if({ !ro:has(key: 'status') }, {
 			res:statusCode: 500;
 			res:errorMessage: 'Invalid response from SpecServePage';
@@ -260,7 +260,7 @@ Class is SpecPageRunner{
 		res:contentType: getString(obj: ro, key: 'contentType', default: 'text/html; charset=utf-8');
 		res:body: getString(obj: ro, key: 'body', default: '');
 		if({ ro:has(key: 'headers') }, {
-			local Map of String to Any is hm: ro:get(key: 'headers', default: Map()) as Map;
+			local Map of Any is hm: ro:get(key: 'headers', default: Map()) as Map;
 			local Array of String is hks: hm:keys();
 			times(count: hks:length(), worker: local Function(Int is i){
 				local String is k: hks:get(index: i, default: '');

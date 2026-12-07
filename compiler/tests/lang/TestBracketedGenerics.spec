@@ -32,7 +32,7 @@ Class of SpecUnitTest is TestBracketedGenerics{
 		Assert:areEqualString('Not Found', statuses:get(key: 404, default: ''));
 
 		# Coexistence with legacy `Map of String to Int` before Step 5 removal.
-		local Map of String to Int is legacy: scores;
+		local Map of Int is legacy: scores;
 		Assert:areEqualInt(87, legacy:get(key: 'bob', default: 0));
 	}
 

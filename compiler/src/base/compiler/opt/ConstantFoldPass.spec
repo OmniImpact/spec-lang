@@ -34,8 +34,8 @@ Class of SpecOptimizer is ConstantFoldPass{
 	}
 
 	local Function is foldBlock(IrBlock is blk){
-		local Map of String to Int is intConsts: Map();
-		local Map of String to Boolean is hasIntConst: Map();
+		local Map of Int is intConsts: Map();
+		local Map of Boolean is hasIntConst: Map();
 		local [IrInst] is out: [];
 
 		local Int is ii: 0;

@@ -42,14 +42,14 @@ Class is SpecUnitTest{
 	## runner starts. Suites replace it (single signature — the
 	## overloaded init itself cannot be replaced) to observe entry
 	## selection; the default is inert. See TestEntryPreference.
-	Function is onEntry(Map of String to String is args){
+	Function is onEntry(Map of String is args){
 	}
 
 	## The suite entry: the generated main prefers an init that takes
 	## the command-line argv Map, so a suite binary's main constructs
 	## the root test class and lands here — stamp the entry contract,
 	## fire the hook, hand off to the runner.
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		SpecUnitTest:entryStamped:add(item: true);
 		:onEntry(args: args);
 		:runTests();

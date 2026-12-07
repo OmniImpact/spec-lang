@@ -16,7 +16,7 @@ Class is Cli{
 	String is appDescription: '';
 	String is usageLine: '';
 	[CliOption] is options: [];
-	Map of String to String is values: Map:init();
+	Map of String is values: Map:init();
 	Array of String is posArgs: Array();
 	Boolean is helpRequested: false;
 	Boolean is versionRequested: false;
@@ -71,7 +71,7 @@ Class is Cli{
 			return;
 		});
 		local Json is j: Json();
-		local Map of String to Any is root: j:parseObjectText(text: jsonText);
+		local Map of Any is root: j:parseObjectText(text: jsonText);
 		appName: j:getString(obj: root, key: 'name');
 		appVersion: j:getString(obj: root, key: 'version');
 		appDescription: j:getString(obj: root, key: 'description');
@@ -80,7 +80,7 @@ Class is Cli{
 		local Array of Any is optsArr: j:getArray(obj: root, key: 'options');
 		local Int is i: 0;
 		while({ i < optsArr:length() }, {
-			local Map of String to Any is o: j:getObjectAt(arr: optsArr, index: i);
+			local Map of Any is o: j:getObjectAt(arr: optsArr, index: i);
 			local CliOption is opt: CliOption(
 				shortName: j:getString(obj: o, key: 'short'),
 				longName: j:getString(obj: o, key: 'long'),
@@ -260,7 +260,7 @@ Class is Cli{
 
 	## Parses an already-built `Map of String to String` (such as `init(args:)`
 	## or programmatic `Driver:init(args:)` calls), normalizing aliases and defaults.
-	Function of Boolean is parseMap(Map of String to String is args){
+	Function of Boolean is parseMap(Map of String is args){
 		values: Map();
 		posArgs: Array();
 		helpRequested: false;
@@ -318,7 +318,7 @@ Class is Cli{
 	}
 
 	## Parses [args] (or `Process:rawArgs()` if [args] is empty) and exits on `--help`/errors.
-	Function is parseOrExitMap(Map of String to String is args, Int is failStatus: 1){
+	Function is parseOrExitMap(Map of String is args, Int is failStatus: 1){
 		local Boolean is ok: if({ args:keys():length() > 0 }, {
 			parseMap(args: args)
 		}, {
@@ -507,7 +507,7 @@ Class is Cli{
 	}
 
 	## Computes/returns all values (`Map of String to String`).
-	Function of Map of String to String is allValues(){
+	Function of Map of String is allValues(){
 		return values;
 	}
 }

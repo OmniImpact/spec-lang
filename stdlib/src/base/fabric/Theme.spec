@@ -1143,8 +1143,8 @@ Class is Theme{
 		return negative:withAlpha(a: alpha):toArgb();
 	}
 
-	local Function of Map of String to Any is colorToMap(Color is c){
-		local Map of String to Any is m: Map();
+	local Function of Map of Any is colorToMap(Color is c){
+		local Map of Any is m: Map();
 		m:set(key: 'r', value: JsonNumber(rawText: c:red() as String, isFloating: false));
 		m:set(key: 'g', value: JsonNumber(rawText: c:green() as String, isFloating: false));
 		m:set(key: 'b', value: JsonNumber(rawText: c:blue() as String, isFloating: false));
@@ -1152,11 +1152,11 @@ Class is Theme{
 		return m;
 	}
 
-	local Function of Color is colorFromMap(Json is j, Map of String to Any is obj, String is key, Color is fallback){
+	local Function of Color is colorFromMap(Json is j, Map of Any is obj, String is key, Color is fallback){
 		if({ !obj:has(key: key) }, { return fallback; });
 		local Any is raw: obj:get(key: key, default: '');
 		if({ Introspection:typeIdentity(obj: raw) != 'Map' }, { return fallback; });
-		local Map of String to Any is m: raw as Map;
+		local Map of Any is m: raw as Map;
 		local Int is r: j:getInt(obj: m, key: 'r', default: fallback:red());
 		local Int is g: j:getInt(obj: m, key: 'g', default: fallback:green());
 		local Int is b: j:getInt(obj: m, key: 'b', default: fallback:blue());
@@ -1164,15 +1164,15 @@ Class is Theme{
 		return Color(r: r, g: g, b: b, a: a);
 	}
 
-	local Function of Map of String to Any is fillToMap(FillStyle is fs){
+	local Function of Map of Any is fillToMap(FillStyle is fs){
 		return fs:toJsonMap();
 	}
 
-	local Function of FillStyle is fillFromMap(Json is j, Map of String to Any is obj, String is key, FillStyle is fallback){
+	local Function of FillStyle is fillFromMap(Json is j, Map of Any is obj, String is key, FillStyle is fallback){
 		if({ !obj:has(key: key) }, { return fallback; });
 		local Any is raw: obj:get(key: key, default: '');
 		if({ Introspection:typeIdentity(obj: raw) != 'Map' }, { return fallback; });
-		local Map of String to Any is m: raw as Map;
+		local Map of Any is m: raw as Map;
 		local String is modeStr: j:getString(obj: m, key: 'mode', default: 'solid');
 		local String is boundsStr: j:getString(obj: m, key: 'bounds', default: 'inscribe');
 		local GradientBounds is gb: if({ boundsStr == 'circumscribe' }, { GradientBounds:CIRCUMSCRIBE }, { GradientBounds:INSCRIBE });
@@ -1206,7 +1206,7 @@ Class is Theme{
 
 	## Serializes this theme (colors, fills, state effects, borders, shadows, metrics) to a formatted JSON string.
 	Function of String is toJson(){
-		local Map of String to Any is obj: Map();
+		local Map of Any is obj: Map();
 		obj:set(key: 'background', value: colorToMap(c: background));
 		obj:set(key: 'surface', value: colorToMap(c: surface));
 		obj:set(key: 'primary', value: colorToMap(c: primary));
@@ -1267,7 +1267,7 @@ Class is Theme{
 		return Json():format(value: obj, indent: 2);
 	}
 
-	local Function of StrokeStyle is strokeStyleFromJson(Json is j, Map of String to Any is obj, String is key, StrokeStyle is fallback){
+	local Function of StrokeStyle is strokeStyleFromJson(Json is j, Map of Any is obj, String is key, StrokeStyle is fallback){
 		if({ !obj:has(key: key) }, { return fallback; });
 		local String is raw: j:getString(obj: obj, key: key, default: fallback:value()):toLower();
 		local [StrokeStyle] is all: StrokeStyle:values();
@@ -1283,10 +1283,10 @@ Class is Theme{
 	## Restores theme properties from a JSON string produced by [toJson], returning true on valid JSON object.
 	Function of Boolean is fromJson(String is json){
 		local Json is j: Json();
-		local Map of String to Any is obj: Map();
+		local Map of Any is obj: Map();
 		local Boolean is ok: false;
 		match(on: j:parseMapResult(text: json), when: [
-			Result:Ok: local Function(Map of String to Any is m){
+			Result:Ok: local Function(Map of Any is m){
 				obj: m;
 				ok: true;
 			}

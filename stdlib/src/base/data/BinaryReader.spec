@@ -194,7 +194,7 @@ Class is BinaryReader{
 	}
 
 	## Reads one unsigned byte (0..255).
-	Function of Result of Int to BinaryError is readByte(){
+	Function of Result[Int, BinaryError] is readByte(){
 		clearError();
 		local Int is v: rawByte();
 		if({ hasErr }, { return Result:Err(error: lastErr); });
@@ -202,7 +202,7 @@ Class is BinaryReader{
 	}
 
 	## Reads a boolean byte.
-	Function of Result of Boolean to BinaryError is readBool(){
+	Function of Result[Boolean, BinaryError] is readBool(){
 		clearError();
 		local Int is v: rawByte();
 		if({ hasErr }, { return Result:Err(error: lastErr); });
@@ -210,7 +210,7 @@ Class is BinaryReader{
 	}
 
 	## Reads a 32-bit signed little-endian integer.
-	Function of Result of Int to BinaryError is readI32(){
+	Function of Result[Int, BinaryError] is readI32(){
 		clearError();
 		local Int is v: rawI32();
 		if({ hasErr }, { return Result:Err(error: lastErr); });
@@ -218,7 +218,7 @@ Class is BinaryReader{
 	}
 
 	## Reads a 64-bit signed little-endian integer.
-	Function of Result of Int to BinaryError is readI64(){
+	Function of Result[Int, BinaryError] is readI64(){
 		clearError();
 		local Int is v: rawI64();
 		if({ hasErr }, { return Result:Err(error: lastErr); });
@@ -226,7 +226,7 @@ Class is BinaryReader{
 	}
 
 	## Reads an unsigned LEB128 varint.
-	Function of Result of Int to BinaryError is readUVarint(){
+	Function of Result[Int, BinaryError] is readUVarint(){
 		clearError();
 		local Int is v: rawUVarint();
 		if({ hasErr }, { return Result:Err(error: lastErr); });
@@ -234,7 +234,7 @@ Class is BinaryReader{
 	}
 
 	## Reads a signed ZigZag + LEB128 varint.
-	Function of Result of Int to BinaryError is readVarint(){
+	Function of Result[Int, BinaryError] is readVarint(){
 		clearError();
 		local Int is v: rawVarint();
 		if({ hasErr }, { return Result:Err(error: lastErr); });
@@ -242,7 +242,7 @@ Class is BinaryReader{
 	}
 
 	## Reads a 64-bit IEEE-754 float.
-	Function of Result of Float to BinaryError is readFloat(){
+	Function of Result[Float, BinaryError] is readFloat(){
 		clearError();
 		local Int is bits: rawI64();
 		if({ hasErr }, { return Result:Err(error: lastErr); });
@@ -250,7 +250,7 @@ Class is BinaryReader{
 	}
 
 	## Reads a length-prefixed UTF-8 string.
-	Function of Result of String to BinaryError is readString(){
+	Function of Result[String, BinaryError] is readString(){
 		clearError();
 		local String is s: rawString();
 		if({ hasErr }, { return Result:Err(error: lastErr); });
@@ -258,12 +258,12 @@ Class is BinaryReader{
 	}
 
 	## Reads a length-prefixed byte blob as a binary-safe [String].
-	Function of Result of String to BinaryError is readBytes(){
+	Function of Result[String, BinaryError] is readBytes(){
 		return readString();
 	}
 
 	## Reads and validates a magic signature and returns the format version.
-	Function of Result of Int to BinaryError is readHeader(String is expectedMagic: 'SPCB'){
+	Function of Result[Int, BinaryError] is readHeader(String is expectedMagic: 'SPCB'){
 		clearError();
 		local Int is mLen: expectedMagic:byteLength();
 		if({ !need(bytes: mLen) }, { return Result:Err(error: lastErr); });
@@ -300,12 +300,12 @@ Class is BinaryReader{
 		return out;
 	}
 
-	local Function of Map of Any to Any is rawMapBody(){
+	local Function of Map[Any, Any] is rawMapBody(){
 		local Int is kk: rawByte();
 		local Int is vk: rawByte();
 		local Int is count: rawUVarint();
 		if({ hasErr }, { return Map(); });
-		local Map of Any to Any is out: Map(keyKind: kk, valKind: vk);
+		local Map[Any, Any] is out: Map(keyKind: kk, valKind: vk);
 		local Int is i: 0;
 		while({ i < count && !hasErr }, {
 			local Any is k: if({ kk == 0 }, { rawAny() }, { Mem:scalarToAny(val: rawVarint()) });
@@ -385,7 +385,7 @@ Class is BinaryReader{
 	}
 
 	## Reads a tagged [Array].
-	Function of Result of Array of Any to BinaryError is readArray(){
+	Function of Result[Array of Any, BinaryError] is readArray(){
 		clearError();
 		local Int is tag: rawByte();
 		if({ hasErr }, { return Result:Err(error: lastErr); });
@@ -399,7 +399,7 @@ Class is BinaryReader{
 	}
 
 	## Reads a tagged [Map].
-	Function of Result of Map of Any to Any to BinaryError is readMap(){
+	Function of Result[Map[Any, Any], BinaryError] is readMap(){
 		clearError();
 		local Int is tag: rawByte();
 		if({ hasErr }, { return Result:Err(error: lastErr); });
@@ -407,13 +407,13 @@ Class is BinaryReader{
 			setError(kind: BinaryError:TYPE_MISMATCH, desc: "expected TAG_MAP (7), got {{tag}}");
 			return Result:Err(error: lastErr);
 		});
-		local Map of Any to Any is m: rawMapBody();
+		local Map[Any, Any] is m: rawMapBody();
 		if({ hasErr }, { return Result:Err(error: lastErr); });
 		return Result:Ok(value: m);
 	}
 
 	## Reads any tagged Spec value (`null`, `Boolean`, `Int`, `Float`, [String], [Array], [Map], [BinaryCodable], or introspected class).
-	Function of Result of Any to BinaryError is readAny(){
+	Function of Result[Any, BinaryError] is readAny(){
 		clearError();
 		local Any is val: rawAny();
 		if({ hasErr }, { return Result:Err(error: lastErr); });
@@ -515,7 +515,7 @@ Class is BinaryReader{
 	}
 
 	## Computes/returns read map or (`Map of Any to Any`).
-	Function of Map of Any to Any is readMapOr(){
+	Function of Map[Any, Any] is readMapOr(){
 		clearError();
 		local Int is tag: rawByte();
 		if({ hasErr }, { return Map(); });
@@ -523,7 +523,7 @@ Class is BinaryReader{
 			setError(kind: BinaryError:TYPE_MISMATCH, desc: "expected TAG_MAP (7), got {{tag}}");
 			return Map();
 		});
-		local Map of Any to Any is m: rawMapBody();
+		local Map[Any, Any] is m: rawMapBody();
 		return if({ hasErr }, { Map() }, { m });
 	}
 

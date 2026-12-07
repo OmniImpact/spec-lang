@@ -9,7 +9,7 @@ Class of LintRule is MergeUsingRule{
 		['base', 'compiler', 'lexer', Keyword]
 	];
 
-	Map of String to ClassInfo is knownClasses: Map();
+	Map of ClassInfo is knownClasses: Map();
 
 	replace Function is init(){
 		knownClasses: Map();
@@ -28,7 +28,7 @@ Class of LintRule is MergeUsingRule{
 	}
 
 	## Registers loaded classes from an external class table (e.g. Linter audit) for cross-file parent lookup.
-	Function is setKnownClasses(Map of String to ClassInfo is classes){
+	Function is setKnownClasses(Map of ClassInfo is classes){
 		knownClasses: classes;
 	}
 
@@ -146,7 +146,7 @@ Class of LintRule is MergeUsingRule{
 		return baseName;
 	}
 
-	local Function is registerClassesFromProgram(ProgramNode is program, Map of String to ClassInfo is out){
+	local Function is registerClassesFromProgram(ProgramNode is program, Map of ClassInfo is out){
 		local Int is i: 0;
 		while({ i < program:classes:length() }, {
 			local ClassInfo is c: program:classes:get(index: i);
@@ -163,12 +163,12 @@ Class of LintRule is MergeUsingRule{
 		});
 	}
 
-	local Function is collectAncestorUsing(ClassInfo is classDef, Map of String to ClassInfo is classMap, Map of String to String is out){
+	local Function is collectAncestorUsing(ClassInfo is classDef, Map of ClassInfo is classMap, Map of String is out){
 		# Every non-Enum class implicitly inherits `as Conditional()` and `as Loops()` from Class.
 		out:set(key: 'base:sys:as Conditional()', value: 'Class');
 		out:set(key: 'base:sys:as Loops()', value: 'Class');
 
-		local Map of String to Boolean is visited: Map();
+		local Map of Boolean is visited: Map();
 		local ClassInfo is curClass: classDef;
 		local String is curName: classDef:baseClass;
 		while({ curName != '' && curName != 'Class' && curName != 'Enum' }, {
@@ -199,7 +199,7 @@ Class of LintRule is MergeUsingRule{
 		});
 	}
 
-	local Function is addMissingKeys(Array of String is keys, String is provider, Map of String to String is out){
+	local Function is addMissingKeys(Array of String is keys, String is provider, Map of String is out){
 		local Int is ki: 0;
 		while({ ki < keys:length() }, {
 			local String is k: keys:get(index: ki);
@@ -211,7 +211,7 @@ Class of LintRule is MergeUsingRule{
 	}
 
 	replace Function is checkProgram(ProgramNode is program, [LintIssue] is issues){
-		local Map of String to ClassInfo is classMap: Map();
+		local Map of ClassInfo is classMap: Map();
 		local Array of String is kKeys: knownClasses:keys();
 		local Int is ki: 0;
 		while({ ki < kKeys:length() }, {
@@ -241,9 +241,9 @@ Class of LintRule is MergeUsingRule{
 		return false;
 	}
 
-	local Function is checkClassWithMap(ClassInfo is classDef, Map of String to ClassInfo is classMap, [LintIssue] is issues){
+	local Function is checkClassWithMap(ClassInfo is classDef, Map of ClassInfo is classMap, [LintIssue] is issues){
 		if({ isBootstrapOrEnum(c: classDef) }, { return; });
-		local Map of String to String is inherited: Map();
+		local Map of String is inherited: Map();
 		collectAncestorUsing(classDef: classDef, classMap: classMap, out: inherited);
 
 		while([Int is mi: 0], { mi < classDef:members:length() }, {

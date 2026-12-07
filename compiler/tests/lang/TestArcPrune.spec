@@ -169,7 +169,7 @@ Class of CycleBase is CycleNode{
 	String is tag: '';
 	CycleBase is peer: CycleBase:init();
 	Array of CycleNode is list: Array();
-	Map of String to CycleNode is tbl: Map();
+	Map of CycleNode is tbl: Map();
 	Function is cb: local Function(){};
 	PruneCounter is counter: PruneCounter:init();
 

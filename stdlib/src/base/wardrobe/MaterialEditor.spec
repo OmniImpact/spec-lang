@@ -191,7 +191,7 @@ Class of Node is MaterialEditor{
 
 	local Function is rebuildFillProps(Column is propsCol, Fill is fillDef, Material is mat){
 		propsCol:clearChildren();
-		local Map of String to FillPropSpec is specs: fillDef:propertySpecs();
+		local Map of FillPropSpec is specs: fillDef:propertySpecs();
 		local Array of String is orderedKeys: Array([
 			'colorA', 'colorB', 'mix', 'bounds',
 			'centerX', 'centerY',

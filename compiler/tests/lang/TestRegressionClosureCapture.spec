@@ -34,9 +34,9 @@ Class of SpecUnitTest is TestRegressionClosureCapture{
 	## Int local — with the original hazard shape in scope: an unused
 	## Map-typed local named args that the lambda never references.
 	Function is testInitScopeIntCapture(){
-		local Map of String to String is args: Map:init();
+		local Map of String is args: Map:init();
 		local Int is offset: 10;
-		local Function of Int to Int is addOffset: local Function of Int(Int is x){
+		local Function[Int, Int] is addOffset: local Function of Int(Int is x){
 			return x + offset;
 		};
 		local Int is sum: addOffset(5);
@@ -45,7 +45,7 @@ Class of SpecUnitTest is TestRegressionClosureCapture{
 
 	## Case 2: capture of self (field access through the closure).
 	Function is testSelfCapture(){
-		local Function of Int to Int is timesThree: local Function of Int(Int is x){
+		local Function[Int, Int] is timesThree: local Function of Int(Int is x){
 			return x * :multiplier;
 		};
 		local Int is product: timesThree(7);
@@ -64,7 +64,7 @@ Class of SpecUnitTest is TestRegressionClosureCapture{
 
 	## Case 4: higher-order use - Function value passed as a parameter.
 	Function is testHigherOrderCall(){
-		local Function of Int to Int is doubler: local Function of Int(Int is x){
+		local Function[Int, Int] is doubler: local Function of Int(Int is x){
 			return x * 2;
 		};
 		local Int is applied: :apply(fn: doubler, v: 5);
@@ -79,7 +79,7 @@ Class of SpecUnitTest is TestRegressionClosureCapture{
 	}
 
 	## Higher-order helper: invokes a Function value with an argument.
-	local Function of Int is apply(Function of Int to Int is fn, Int is v){
+	local Function of Int is apply(Function[Int, Int] is fn, Int is v){
 		return fn(v);
 	}
 
@@ -88,7 +88,7 @@ Class of SpecUnitTest is TestRegressionClosureCapture{
 	local Function of Int is computeWithLocal(){
 		local Int is factor: 4;
 		local Int is base: 100;
-		local Function of Int to Int is step: local Function of Int(Int is x){
+		local Function[Int, Int] is step: local Function of Int(Int is x){
 			return x * factor + base;
 		};
 		return step(6);
@@ -129,7 +129,7 @@ Class of SpecUnitTest is TestRegressionClosureCapture{
 	}
 
 	## Case 9: Escaping closure accumulator state retention.
-	local Function of Function of Int to Int is makeAccumulator(Int is start){
+	local Function of Function[Int, Int] is makeAccumulator(Int is start){
 		local Int is total: start;
 		return local Function of Int(Int is delta){
 			total: total + delta;
@@ -138,7 +138,7 @@ Class of SpecUnitTest is TestRegressionClosureCapture{
 	}
 
 	Function is testEscapingClosure(){
-		local Function of Int to Int is acc: :makeAccumulator(start: 100);
+		local Function[Int, Int] is acc: :makeAccumulator(start: 100);
 		Assert:areEqualInt(110, acc(10));
 		Assert:areEqualInt(135, acc(25));
 		Assert:areEqualInt(130, acc(-5));

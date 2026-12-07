@@ -17,9 +17,9 @@ Class is SvgRenderer{
 
 	held SvgRenderer is shared: SvgRenderer();
 
-	Map of String to SvgDoc is docCache: Map:init();
-	Map of String to SvgBitmap is bitmapCache: Map:init();
-	Map of String to Boolean is pendingKeys: Map:init();
+	Map of SvgDoc is docCache: Map:init();
+	Map of SvgBitmap is bitmapCache: Map:init();
+	Map of Boolean is pendingKeys: Map:init();
 	Boolean is asyncEnabled: false;
 	Channel of SvgRasterJob is reqChannel: Channel:unbounded();
 	Channel of SvgRasterResult is doneChannel: Channel:unbounded();

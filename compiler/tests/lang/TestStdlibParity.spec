@@ -54,11 +54,11 @@ Class of SpecUnitTest is TestStdlibParity{
 	}
 
 	Function is testMapParity(){
-		local Map of String to String is m: ['a': '1', 'b': '2'];
+		local Map of String is m: ['a': '1', 'b': '2'];
 		Assert:isFalse(m:isEmpty());
 		Assert:areEqualInt(2, m:values():length());
 
-		local Map of String to String is extra: ['b': '20', 'c': '3'];
+		local Map of String is extra: ['b': '20', 'c': '3'];
 		m:merge(other: extra);
 		Assert:areEqualInt(3, m:length());
 		Assert:areEqualString('20', m:getString(key: 'b', default: ''));

@@ -63,12 +63,12 @@ Class is AppConfig{
 	}
 
 	## Loads and parses the JSON config object, returning an empty map if absent or invalid.
-	Function of Map of String to Any is loadMap(){
+	Function of Map of Any is loadMap(){
 		local String is raw: loadText();
-		local Map of String to Any is obj: Map();
+		local Map of Any is obj: Map();
 		if({ raw == '' }, { return obj; });
 		match(on: Json():parseMapResult(text: raw), when: [
-			Result:Ok: local Function(Map of String to Any is m){ obj: m; }
+			Result:Ok: local Function(Map of Any is m){ obj: m; }
 		], default: {});
 		return obj;
 	}
@@ -90,7 +90,7 @@ Class is AppConfig{
 	}
 
 	## Formats [obj] as indented JSON and saves it via [saveText].
-	Function is saveMap(Map of String to Any is obj){
+	Function is saveMap(Map of Any is obj){
 		saveText(content: Json():format(value: obj, indent: 2) . "\n");
 	}
 }

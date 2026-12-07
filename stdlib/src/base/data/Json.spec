@@ -13,8 +13,8 @@ Class is Json{
 	local Int is textLen: 0;
 
 	## The empty JSON object every fallback returns.
-	local Function of Map of String to Any is isEmptyMap(){
-		local Map of String to Any is out: [:];
+	local Function of Map of Any is isEmptyMap(){
+		local Map of Any is out: [:];
 		return out;
 	}
 
@@ -92,7 +92,7 @@ Class is Json{
 
 	## Parses a JSON document whose root must be an array, returning the
 	## Array or the parse failure as the full error currency.
-	Function of Result of Array to JsonError is parseArrayResult(String is text){
+	Function of Result[Array, JsonError] is parseArrayResult(String is text){
 		local SpecError of JsonError is failErr: SpecError(kind: JsonError:SYNTAX_ERROR, description: '');
 		local Array is arr: try(
 			body: local Function of Array(){
@@ -109,19 +109,19 @@ Class is Json{
 			}
 		);
 		if({ failErr:description == '' }, {
-			local Result of Array to JsonError is okR: Result:Ok(value: arr);
+			local Result[Array, JsonError] is okR: Result:Ok(value: arr);
 			return okR;
 		});
-		local Result of Array to JsonError is errR: Result:Err(error: failErr);
+		local Result[Array, JsonError] is errR: Result:Err(error: failErr);
 		return errR;
 	}
 
 	## Parses a JSON document whose root must be an object, returning the
 	## Map or the parse failure as the full error currency.
-	Function of Result of Map of String to Any to JsonError is parseMapResult(String is text){
+	Function of Result[Map of Any, JsonError] is parseMapResult(String is text){
 		local SpecError of JsonError is failErr: SpecError(kind: JsonError:SYNTAX_ERROR, description: '');
-		local Map of String to Any is m: try(
-			body: local Function of Map of String to Any(){
+		local Map of Any is m: try(
+			body: local Function of Map of Any(){
 				local Any is v: parseText(text: text);
 				local String is vt: Introspection:typeIdentity(obj: v);
 				if({ vt != 'Map' }, {
@@ -129,21 +129,21 @@ Class is Json{
 				});
 				return v;
 			},
-			guard: local Function of Map of String to Any(SpecError of JsonError is e){
+			guard: local Function of Map of Any(SpecError of JsonError is e){
 				failErr: e;
 				return isEmptyMap();
 			}
 		);
 		if({ failErr:description == '' }, {
-			local Result of Map of String to Any to JsonError is okR: Result:Ok(value: m);
+			local Result[Map of Any, JsonError] is okR: Result:Ok(value: m);
 			return okR;
 		});
-		local Result of Map of String to Any to JsonError is errR: Result:Err(error: failErr);
+		local Result[Map of Any, JsonError] is errR: Result:Err(error: failErr);
 		return errR;
 	}
 
 	## Looks up an integer value from a parsed JSON map.
-	Function of Int is getInt(Map of String to Any is obj, String is key, Int is default: 0){
+	Function of Int is getInt(Map of Any is obj, String is key, Int is default: 0){
 		if({ !obj:has(key: key) }, {
 			return default;
 		});
@@ -161,7 +161,7 @@ Class is Json{
 	}
 
 	## Looks up a floating point value from a parsed JSON map.
-	Function of Float is getFloat(Map of String to Any is obj, String is key, Float is default: 0.0){
+	Function of Float is getFloat(Map of Any is obj, String is key, Float is default: 0.0){
 		if({ !obj:has(key: key) }, {
 			return default;
 		});
@@ -180,7 +180,7 @@ Class is Json{
 	}
 
 	## Looks up a string value from a parsed JSON map.
-	Function of String is getString(Map of String to Any is obj, String is key, String is default: ''){
+	Function of String is getString(Map of Any is obj, String is key, String is default: ''){
 		if({ !obj:has(key: key) }, {
 			return default;
 		});
@@ -201,7 +201,7 @@ Class is Json{
 	}
 
 	## Looks up a boolean value from a parsed JSON map.
-	Function of Boolean is getBool(Map of String to Any is obj, String is key, Boolean is default: false){
+	Function of Boolean is getBool(Map of Any is obj, String is key, Boolean is default: false){
 		if({ !obj:has(key: key) }, {
 			return default;
 		});
@@ -224,7 +224,7 @@ Class is Json{
 	}
 
 	## Looks up a nested Map from a parsed JSON map.
-	Function of Map of String to Any is getObject(Map of String to Any is obj, String is key){
+	Function of Map of Any is getObject(Map of Any is obj, String is key){
 		if({ !obj:has(key: key) }, {
 			return isEmptyMap();
 		});
@@ -237,7 +237,7 @@ Class is Json{
 	}
 
 	## Looks up a nested Array from a parsed JSON map.
-	Function of Array is getArray(Map of String to Any is obj, String is key){
+	Function of Array is getArray(Map of Any is obj, String is key){
 		if({ !obj:has(key: key) }, {
 			return Array();
 		});
@@ -331,7 +331,7 @@ Class is Json{
 	}
 
 	## Looks up a nested Map from a parsed JSON array.
-	Function of Map of String to Any is getObjectAt(Array is arr, Int is index){
+	Function of Map of Any is getObjectAt(Array is arr, Int is index){
 		if({ index < 0 || index >= arr:length() }, {
 			return isEmptyMap();
 		});
@@ -561,8 +561,8 @@ Class is Json{
 	}
 
 	## Parses a JSON object at the current position.
-	Function of Map of String to Any is parseObject(String is text){
-		local Map of String to Any is obj: [:];
+	Function of Map of Any is parseObject(String is text){
+		local Map of Any is obj: [:];
 		parsePos: parsePos + 1;
 		skipWhitespace(text: text);
 
@@ -667,7 +667,7 @@ Class is Json{
 	}
 
 	## Parses JSON text directly into a Map.
-	Function of Map of String to Any is parseObjectText(String is text){
+	Function of Map of Any is parseObjectText(String is text){
 		local Any is res: parse(text: text, default: isEmptyMap());
 		local String is t: Introspection:typeIdentity(obj: res);
 		if({ t == 'Map' }, {
@@ -775,7 +775,7 @@ Class is Json{
 			return "[{{parts:join(separator: ',')}}]";
 		});
 		if({ t == 'Map' }, {
-			local Map of String to Any is m: value;
+			local Map of Any is m: value;
 			local Array of String is keys: m:keys();
 			local Array of String is parts: Array();
 			local Int is len: keys:length();
@@ -832,7 +832,7 @@ Class is Json{
 			return "[\n{{joined}}\n{{pad}}]";
 		});
 		if({ t == 'Map' }, {
-			local Map of String to Any is m: value;
+			local Map of Any is m: value;
 			local Array of String is keys: m:keys();
 			local Int is kLen: keys:length();
 			if({ kLen == 0 }, {

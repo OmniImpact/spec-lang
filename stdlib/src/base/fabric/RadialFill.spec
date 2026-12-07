@@ -134,8 +134,8 @@ Class of FillStyle, FillStyleBase is RadialFill{
 	}
 
 	## Computes/returns to json map (`Map of String to Any`).
-	replace Function of Map of String to Any is toJsonMap(){
-		local Map of String to Any is m: Map();
+	replace Function of Map of Any is toJsonMap(){
+		local Map of Any is m: Map();
 		local String is boundsStr: if({ bounds == GradientBounds:CIRCUMSCRIBE }, { 'circumscribe' }, { 'inscribe' });
 		m:set(key: 'mode', value: 'radial');
 		m:set(key: 'bounds', value: boundsStr);

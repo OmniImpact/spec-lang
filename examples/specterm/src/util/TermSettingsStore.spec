@@ -31,14 +31,14 @@ Class is TermSettingsStore{
 		:overridePath: overridePath;
 	}
 
-	local Function of Map of String to Any is readSettingsMap(){
-		local Map of String to Any is obj: [:];
+	local Function of Map of Any is readSettingsMap(){
+		local Map of Any is obj: [:];
 		if({ overridePath != '' }, {
 			if({ fileExists(path: overridePath) }, {
 				local String is raw: fileRead(path: overridePath, default: '', onSuccess: {}, onError: {});
 				if({ raw:trim() != '' }, {
 					match(on: Json():parseMapResult(text: raw), when: [
-						Result:Ok: local Function(Map of String to Any is m){ obj: m; }
+						Result:Ok: local Function(Map of Any is m){ obj: m; }
 					], default: {});
 				});
 			});
@@ -49,7 +49,7 @@ Class is TermSettingsStore{
 	}
 
 	local Function is writeSettings(){
-		local Map of String to Any is obj: [:];
+		local Map of Any is obj: [:];
 		obj:set(key: TermStrings:KEY_THEME, value: themeName);
 		obj:set(key: TermStrings:KEY_SCALE, value: JsonNumber(rawText: uiScale as String, isFloating: true));
 		obj:set(key: TermStrings:KEY_FONT_PT, value: JsonNumber(rawText: fontPt as String, isFloating: true));
@@ -62,7 +62,7 @@ Class is TermSettingsStore{
 
 	## Loads all saved preferences from disk.
 	Function is loadAll(){
-		local Map of String to Any is obj: readSettingsMap();
+		local Map of Any is obj: readSettingsMap();
 		local Json is j: Json();
 		local String is t: j:getString(obj: obj, key: TermStrings:KEY_THEME, default: TermStrings:VAL_DARK):trim():toLower();
 		themeName: if({ t == TermStrings:VAL_LIGHT }, { TermStrings:VAL_LIGHT }, { TermStrings:VAL_DARK });

@@ -33,8 +33,8 @@ Class is FillStyleBase{
 	}
 
 	## Serializes a [Color] to a JSON-compatible RGBA map.
-	Function of Map of String to Any is colorToJsonMap(Color is c){
-		local Map of String to Any is m: Map();
+	Function of Map of Any is colorToJsonMap(Color is c){
+		local Map of Any is m: Map();
 		m:set(key: 'r', value: JsonNumber(rawText: c:red() as String, isFloating: false));
 		m:set(key: 'g', value: JsonNumber(rawText: c:green() as String, isFloating: false));
 		m:set(key: 'b', value: JsonNumber(rawText: c:blue() as String, isFloating: false));

@@ -11,7 +11,7 @@ Class is HelloWorld{
 	];
 
 	## Entry point; reads optional [args] `'name'` and prints the formatted greeting.
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local Cli is cli: Cli():parseOrExit();
 		local String is name: cli:getString(name: 'name', default: 'User');
 		local Greeter is greeter: Greeter();

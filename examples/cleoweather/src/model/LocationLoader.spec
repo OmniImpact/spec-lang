@@ -34,11 +34,11 @@ Class is LocationLoader{
 		});
 		if({ raw == '' }, { return out; });
 
-		local Result of Map of String to Any to JsonError is rootR: parseMapResult(text: raw);
-		local Map of String to Any is root: Map();
+		local Result[Map of Any, JsonError] is rootR: parseMapResult(text: raw);
+		local Map of Any is root: Map();
 		local Boolean is ok: false;
 		match(on: rootR, when: [
-			Result:Ok: local Function of Void(Map of String to Any is v){
+			Result:Ok: local Function of Void(Map of Any is v){
 				root: v;
 				ok: true;
 			},

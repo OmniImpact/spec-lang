@@ -10,7 +10,7 @@ Class is N26FieldWall{
 		['wallprobe', 'fielddep', as FieldDep()]
 	];
 
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local String is v: FieldDep:secretField;
 		Output:line(v);
 	}

@@ -133,7 +133,7 @@ Class is TestRunnerViewModel{
 		local DocFileEntry is fe: DocParser():parseSpecFile(filePath: absFile, content: srcText);
 		local String is classDoc: filterDirectives(raw: fe:summary);
 
-		local Map of String to String is methodDocs: [:];
+		local Map of String is methodDocs: [:];
 		local Int is si: 0;
 		while({ si < fe:symbols:length() }, {
 			local DocSymbol is sym: fe:symbols:get(index: si);

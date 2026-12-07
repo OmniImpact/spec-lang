@@ -411,7 +411,7 @@ Enum is SemType {
 	}
 
 	## Recursively substitutes unbound type-parameter names found in [subst].
-	Function of SemType is substitute(Map of String to SemType is subst){
+	Function of SemType is substitute(Map of SemType is subst){
 		return match(on: :, when: [
 			SemType:Empty: { : },
 			SemType:Prim: local Function of SemType(Primitive is kind){ return :; },
@@ -479,7 +479,7 @@ Enum is SemType {
 	## Recursively unifies this pattern type against [concrete], recording any
 	## inferred bindings for names present in [typeParams] into [bindings].
 	## Returns false if a structural mismatch or conflicting binding occurs.
-	Function of Boolean is unify(SemType is concrete, Map of String to Boolean is typeParams, Map of String to SemType is bindings){
+	Function of Boolean is unify(SemType is concrete, Map of Boolean is typeParams, Map of SemType is bindings){
 		if({ :isEmpty() || concrete:isEmpty() }, { return true; });
 		return match(on: :, when: [
 			SemType:Named: local Function of Boolean([String] is path, [SemType] is params){

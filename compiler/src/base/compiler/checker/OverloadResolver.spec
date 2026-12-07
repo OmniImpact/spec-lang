@@ -213,7 +213,7 @@ Class is OverloadResolver{
 				valT: tc:substituteTypeParam(rawType: valT, cls: recvCls, typeArgs: recvTypeArgs);
 			});
 		});
-		local Map of String to String is fixedNames: Map();
+		local Map of String is fixedNames: Map();
 		times(count: pIdx, worker: local Function(Int is fni){
 			fixedNames:set(key: params:get(index: fni):name, value: '1');
 		});
@@ -623,7 +623,7 @@ Class is OverloadResolver{
 	Function is collectOverloadGroup(
 		String is className,
 		String is methodName,
-		Map of String to String is visited: Map:init(),
+		Map of String is visited: Map:init(),
 		[Member] is acc,
 		Array of String is ownerAcc
 	){
@@ -705,7 +705,7 @@ Class is OverloadResolver{
 		if({ m:name == '' || m:kind != MemberKind:METHOD }, {
 			return '';
 		});
-		local Map of String to Int is paramCounts: Map();
+		local Map of Int is paramCounts: Map();
 		times(count: m:params:length(), worker: local Function(Int is mpi){
 			local Parameter is p: m:params:get(index: mpi);
 			local Array of String is idents: Array();
@@ -877,9 +877,9 @@ Class is OverloadResolver{
 				});
 				if({ found && !bound:getSemType():isEmpty() }, {
 					local SemType is pSem: tc:semTypeFromAst(t: p:paramType);
-					local Map of String to Boolean is mTpSet: Map();
+					local Map of Boolean is mTpSet: Map();
 					mTpSet:set(key: mTp, value: true);
-					local Map of String to SemType is mBindings: Map();
+					local Map of SemType is mBindings: Map();
 					if({ pSem:unify(concrete: bound:getSemType(), typeParams: mTpSet, bindings: mBindings) && mBindings:has(key: mTp) }, {
 						tc:groundedGenericMethods:set(key: ownerName . ':' . selected:name, value: true);
 						local SemType is rawSem: tc:parseSemType(s: rawT);

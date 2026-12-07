@@ -30,9 +30,9 @@ Class of SpecOptimizer is PoolElisionPass{
 	}
 
 	replace Function is runOnModule(IrModule is mod){
-		local Map of String to IrFunction is fnMap: Map();
-		local Map of String to Boolean is mayClaimToCaller: Map();
-		local Map of String to Boolean is balancedFrame: Map();
+		local Map of IrFunction is fnMap: Map();
+		local Map of Boolean is mayClaimToCaller: Map();
+		local Map of Boolean is balancedFrame: Map();
 
 		local Int is fi: 0;
 		while({ fi < mod:functions:length() }, {
@@ -122,7 +122,7 @@ Class of SpecOptimizer is PoolElisionPass{
 		return true;
 	}
 
-	local Function of Boolean is fnBodyMayClaim(IrFunction is fn, Map of String to IrFunction is fnMap, Map of String to Boolean is mayClaimToCaller){
+	local Function of Boolean is fnBodyMayClaim(IrFunction is fn, Map of IrFunction is fnMap, Map of Boolean is mayClaimToCaller){
 		local Int is bi: 0;
 		while({ bi < fn:blocks:length() }, {
 			local IrBlock is blk: fn:blocks:get(index: bi);
@@ -138,7 +138,7 @@ Class of SpecOptimizer is PoolElisionPass{
 		return false;
 	}
 
-	local Function of Boolean is instMayClaim(IrInst is inst, Map of String to IrFunction is fnMap, Map of String to Boolean is mayClaimToCaller){
+	local Function of Boolean is instMayClaim(IrInst is inst, Map of IrFunction is fnMap, Map of Boolean is mayClaimToCaller){
 		return match(on: inst, when: [
 			IrInst:AllocObj: { return true; },
 			IrInst:IndirectCall: { return true; },
@@ -212,15 +212,15 @@ Class of SpecOptimizer is PoolElisionPass{
 		return true;
 	}
 
-	local Function is elideInFunction(IrFunction is fn, Map of String to IrFunction is fnMap, Map of String to Boolean is mayClaimToCaller){
-		local Map of String to Int is labelToIdx: Map();
+	local Function is elideInFunction(IrFunction is fn, Map of IrFunction is fnMap, Map of Boolean is mayClaimToCaller){
+		local Map of Int is labelToIdx: Map();
 		local Int is bi: 0;
 		while({ bi < fn:blocks:length() }, {
 			labelToIdx:set(key: fn:blocks:get(index: bi):label, value: bi);
 			bi++;
 		});
 
-		local Map of String to Boolean is elideMarks: Map();
+		local Map of Boolean is elideMarks: Map();
 		bi: 0;
 		while({ bi < fn:blocks:length() }, {
 			local IrBlock is blk: fn:blocks:get(index: bi);
@@ -278,12 +278,12 @@ Class of SpecOptimizer is PoolElisionPass{
 
 	local Function of Boolean is regionIsPoolFree(
 		IrFunction is fn, Int is startBlk, Int is startInst, String is mark,
-		Map of String to Int is labelToIdx, Map of String to IrFunction is fnMap,
-		Map of String to Boolean is mayClaimToCaller
+		Map of Int is labelToIdx, Map of IrFunction is fnMap,
+		Map of Boolean is mayClaimToCaller
 	){
 		local [Int] is workBlk: [startBlk];
 		local [Int] is workIdx: [startInst];
-		local Map of String to Boolean is visited: Map();
+		local Map of Boolean is visited: Map();
 		local Int is wi: 0;
 
 		while({ wi < workBlk:length() }, {

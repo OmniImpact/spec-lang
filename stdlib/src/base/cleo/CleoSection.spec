@@ -21,7 +21,7 @@ Class is CleoSection{
 	CleoColor is bgColor: CleoColor:default();
 
 	[CleoSlot] is slots: [];
-	Map of Int to CleoSlot is slotMap: Map:init();
+	Map[Int, CleoSlot] is slotMap: Map:init();
 	Array of Int is idCounter: Array([0]);
 	Array of Boolean is dirtyRef: Array([false]);
 	Array of Boolean is directRef: Array([false]);

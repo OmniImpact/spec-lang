@@ -13,7 +13,7 @@ Class is CleoPi{
 	];
 
 	## Entry point; reads optional [args] (`threads`, `points`, `refresh`) and runs the benchmark.
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local Cli is cli: Cli():parseOrExit();
 		local CleoPiViewModel is vm: CleoPiViewModel(
 			threads: cli:getInt(name: 'threads', default: 4),

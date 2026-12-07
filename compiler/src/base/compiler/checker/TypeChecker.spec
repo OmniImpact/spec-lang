@@ -29,9 +29,9 @@ Class is TypeChecker{
 		['base', 'sys', as Process()]
 	];
 	## Registered classes: name -> "true".
-	Map of String to String is registeredClasses: Map:init();
+	Map of String is registeredClasses: Map:init();
 	ErrorText is errText: ErrorText:init();
-	Map of String to SemType is semTypeCache: Map:init();
+	Map of SemType is semTypeCache: Map:init();
 
 	## the per-scope nested-type map — bare
 	## nested-class name -> ';'-joined qualified identities visible in
@@ -39,28 +39,28 @@ Class is TypeChecker{
 	## as-imported classes' nested classes, the base lattice), cleared and
 	## rebuilt when the scope changes; the per-reference cost is one
 	## lookup.
-	Map of String to String is nestedScopeMap: Map:init();
+	Map of String is nestedScopeMap: Map:init();
 
 	## The scope [nestedScopeMap] was built for ('' initially).
 	String is nestedScopeFor: '';
 
 	## All enum type names in the program.
-	Map of String to String is allEnumNames: Map:init();
+	Map of String is allEnumNames: Map:init();
 
 	## Enum variant name -> parent enum name.
-	Map of String to String is allEnumVariants: Map:init();
+	Map of String is allEnumVariants: Map:init();
 
 	## String-backed enum names.
-	Map of String to String is allStringBackedEnums: Map:init();
+	Map of String is allStringBackedEnums: Map:init();
 
 	## Local variables in the current scope: name -> semantic type.
-	Map of String to SemType is localVars: Map:init();
+	Map of SemType is localVars: Map:init();
 
 	## Field types of the current class: name -> semantic type.
-	Map of String to SemType is fieldTypes: Map:init();
+	Map of SemType is fieldTypes: Map:init();
 
 	## Fields of the current class not yet definitely assigned in init.
-	Map of String to String is unassignedFields: Map:init();
+	Map of String is unassignedFields: Map:init();
 
 	## Source line of the expression currently being checked.
 	Int is currentLine: 0;
@@ -102,12 +102,12 @@ Class is TypeChecker{
 	## Class currently being analyzed.
 	String is currentClassName: '';
 	String is currentImportMapFor: '';
-	Map of String to String is currentImportMap: Map:init();
-	Map of String to ClassInfo is classByQual: Map:init();
-	Map of String to Array of String is nsToClasses: Map:init();
-	Map of String to ClassInfo is classByBare: Map:init();
-	Map of String to ClassInfo is classByFloor: Map:init();
-	Map of String to ClassInfo is classByNested: Map:init();
+	Map of String is currentImportMap: Map:init();
+	Map of ClassInfo is classByQual: Map:init();
+	Map of Array of String is nsToClasses: Map:init();
+	Map of ClassInfo is classByBare: Map:init();
+	Map of ClassInfo is classByFloor: Map:init();
+	Map of ClassInfo is classByNested: Map:init();
 	ClassInfo is currentClassDef: ClassInfo(name: '', baseClass: '', members: []);
 
 	## Source file of the class currently being analyzed.
@@ -139,21 +139,21 @@ Class is TypeChecker{
 
 	## Local variables declared inside the current `lazy({ ... })` block,
 	## which may be freely mutated within that block.
-	Map of String to String is lazyLocalVars: Map:init();
+	Map of String is lazyLocalVars: Map:init();
 
 	## Method-level generic templates discovered during type checking (`Owner:method -> tpName`),
 	## their grounding status (`Owner:method -> true`), and their declaring source locations.
-	Map of String to String is genericMethodTemplates: Map:init();
-	Map of String to Boolean is groundedGenericMethods: Map:init();
-	Map of String to Int is genericMethodLines: Map:init();
-	Map of String to String is genericMethodFiles: Map:init();
-	Map of String to Boolean is currentMethodTypeParams: Map:init();
+	Map of String is genericMethodTemplates: Map:init();
+	Map of Boolean is groundedGenericMethods: Map:init();
+	Map of Int is genericMethodLines: Map:init();
+	Map of String is genericMethodFiles: Map:init();
+	Map of Boolean is currentMethodTypeParams: Map:init();
 
 	## Accumulated type errors.
 	[TypeError] is errors: [];
 
 	## Per-class error slices populated by parallel workers for deterministic merge.
-	Map of Int to [TypeError] is workerClassErrors: Map:init();
+	Map[Int, [TypeError]] is workerClassErrors: Map:init();
 
 	## All class definitions in the program (nested included).
 	local [ClassInfo] is programClasses: [];
@@ -478,7 +478,7 @@ Class is TypeChecker{
 		if({ tps:length() == 0 || typeArgs:length() == 0 }, {
 			return rawSem;
 		});
-		local Map of String to SemType is subst: Map();
+		local Map of SemType is subst: Map();
 		local Int is i: 0;
 		while({ i < tps:length() && i < typeArgs:length() }, {
 			subst:set(key: tps:get(index: i), value: typeArgs:get(index: i));
@@ -576,7 +576,7 @@ Class is TypeChecker{
 		[Expression] is segs,
 		ClassInfo is cls,
 		Int is mLine,
-		Map of String to String is out,
+		Map of String is out,
 		Boolean is checkDup
 	){
 		local String is nsJoined: '';
@@ -681,7 +681,7 @@ Class is TypeChecker{
 
 	## Collects bare-name -> qualified-name ('ns:Class') mappings from [cls]'s `using` declaration.
 	## When [checkDup] is true, emits an error if two different namespaces bind the same bare name without aliases.
-	Function is collectUsingBindings(ClassInfo is cls, Map of String to String is out, Boolean is checkDup, Map of String to Boolean is visited: Map:init()){
+	Function is collectUsingBindings(ClassInfo is cls, Map of String is out, Boolean is checkDup, Map of Boolean is visited: Map:init()){
 		local String is clsKey: :classLookupKey(cls: cls);
 		if({ visited:has(key: clsKey) }, { return; });
 		visited:set(key: clsKey, value: true);
@@ -778,7 +778,7 @@ Class is TypeChecker{
 	##
 	## @param classDef: Class definition.
 	Function is checkInstanceImports(ClassInfo is classDef){
-		local Map of String to String is seen: Map();
+		local Map of String is seen: Map();
 		while([Int is mi: 0], { mi < classDef:members:length() }, {
 			local Member is m: classDef:members:get(index: mi);
 			if({ m:name == 'using' && m:hasInit }, {
@@ -865,7 +865,7 @@ Class is TypeChecker{
 	## A importing as B and B importing as A would recurse construction
 	## forever at first init. DFS with gray/black coloring.
 	Function is checkInstanceImportGraph(){
-		local Map of String to String is color: Map();
+		local Map of String is color: Map();
 		times(count: programClasses:length(), worker: local Function(Int is pci){
 			:visitImportNode(c: programClasses:get(index: pci), color: color, path: '');
 		});
@@ -876,7 +876,7 @@ Class is TypeChecker{
 	## @param c: Class being visited.
 	## @param color: Node states ('g' in progress, 'b' done).
 	## @param path: Cycle-report prefix.
-	Function is visitImportNode(ClassInfo is c, Map of String to String is color, String is path){
+	Function is visitImportNode(ClassInfo is c, Map of String is color, String is path){
 		local String is state: color:getString(key: c:name);
 		if({ state == 'b' }, {
 			return;
@@ -900,10 +900,10 @@ Class is TypeChecker{
 	## into a parallel Pass 2 worker instance.
 	Function is shareFrozenTables(
 		[ClassInfo] is progClasses,
-		Map of String to String is regClasses,
-		Map of String to String is enumNames,
-		Map of String to String is enumVariants,
-		Map of String to String is strEnums
+		Map of String is regClasses,
+		Map of String is enumNames,
+		Map of String is enumVariants,
+		Map of String is strEnums
 	){
 		programClasses: progClasses;
 		:rebuildClassIndex();
@@ -944,7 +944,7 @@ Class is TypeChecker{
 		# identity — the ambiguity moves to the reference (the provider
 		# walk names the providers). The duplicate WITHIN one outer stays
 		# the declaration error.
-		local Map of String to String is innerSeen: Map();
+		local Map of String is innerSeen: Map();
 		local Int is fi: 0;
 		while({ fi < flattened:length() }, {
 			local ClassInfo is c: flattened:get(index: fi);
@@ -1112,10 +1112,10 @@ Class is TypeChecker{
 		ThreadScope is scope,
 		[Int] is myBucket,
 		ReadOnly of [ClassInfo] is roProgClasses,
-		ReadOnly of Map of String to String is roRegClasses,
-		ReadOnly of Map of String to String is roEnumNames,
-		ReadOnly of Map of String to String is roEnumVariants,
-		ReadOnly of Map of String to String is roStrEnums,
+		ReadOnly of Map of String is roRegClasses,
+		ReadOnly of Map of String is roEnumNames,
+		ReadOnly of Map of String is roEnumVariants,
+		ReadOnly of Map of String is roStrEnums,
 		ReadOnly of [ClassInfo] is roTopClasses
 	){
 		local ReadOnly of [Int] is roMyIndices: ReadOnly(value: myBucket);
@@ -1172,10 +1172,10 @@ Class is TypeChecker{
 		local [[Int]] is buckets: partitionClassesLpt(program: program, nWorkers: nWorkers);
 
 		local ReadOnly of [ClassInfo] is roProgClasses: ReadOnly(value: programClasses);
-		local ReadOnly of Map of String to String is roRegClasses: ReadOnly(value: registeredClasses);
-		local ReadOnly of Map of String to String is roEnumNames: ReadOnly(value: allEnumNames);
-		local ReadOnly of Map of String to String is roEnumVariants: ReadOnly(value: allEnumVariants);
-		local ReadOnly of Map of String to String is roStrEnums: ReadOnly(value: allStringBackedEnums);
+		local ReadOnly of Map of String is roRegClasses: ReadOnly(value: registeredClasses);
+		local ReadOnly of Map of String is roEnumNames: ReadOnly(value: allEnumNames);
+		local ReadOnly of Map of String is roEnumVariants: ReadOnly(value: allEnumVariants);
+		local ReadOnly of Map of String is roStrEnums: ReadOnly(value: allStringBackedEnums);
 		local ReadOnly of [ClassInfo] is roTopClasses: ReadOnly(value: topClasses);
 
 		local [Task of TypeChecker] is workerTasks: [];
@@ -1194,7 +1194,7 @@ Class is TypeChecker{
 			w++;
 		});
 
-		local Map of Int to [TypeError] is allClassErrs: Map();
+		local Map[Int, [TypeError]] is allClassErrs: Map();
 		local [TypeError] is emptyErrs: [];
 		times(count: workerTasks:length(), worker: local Function(Int is wi){
 			local TypeChecker is doneTc: workerTasks:get(index: wi):await();
@@ -1269,7 +1269,7 @@ Class is TypeChecker{
 		return TypeAssignability(tc: :):findBaseClass(childCls: childCls, baseName: baseName);
 	}
 
-	Function of Boolean is isSubclassOf(String is subName, String is baseName, Map of String to String is visited: Map:init()){
+	Function of Boolean is isSubclassOf(String is subName, String is baseName, Map of String is visited: Map:init()){
 		return TypeAssignability(tc: :):isSubclassOf(subName: subName, baseName: baseName, visited: visited);
 	}
 
@@ -1277,7 +1277,7 @@ Class is TypeChecker{
 		return TypeAssignability(tc: :):isImplicitRootClass(name: name);
 	}
 
-	Function is collectUserAncestors(String is className, Map of String to String is visited: Map:init(), Array of String is acc){
+	Function is collectUserAncestors(String is className, Map of String is visited: Map:init(), Array of String is acc){
 		TypeAssignability(tc: :):collectUserAncestors(className: className, visited: visited, acc: acc);
 	}
 
@@ -1388,7 +1388,7 @@ Class is TypeChecker{
 	Function is collectOverloadGroup(
 		String is className,
 		String is methodName,
-		Map of String to String is visited: Map:init(),
+		Map of String is visited: Map:init(),
 		[Member] is acc,
 		Array of String is ownerAcc
 	){
@@ -1443,7 +1443,7 @@ Class is TypeChecker{
 		return AccessAndVisibilityChecker(tc: :):shadowsAsFunction(name: name, isBareCall: isBareCall);
 	}
 
-	Function of Boolean is importsAsAnywhere(String is clsName, String is targetName, Map of String to String is visited: Map:init()){
+	Function of Boolean is importsAsAnywhere(String is clsName, String is targetName, Map of String is visited: Map:init()){
 		return AccessAndVisibilityChecker(tc: :):importsAsAnywhere(clsName: clsName, targetName: targetName, visited: visited);
 	}
 
@@ -1451,7 +1451,7 @@ Class is TypeChecker{
 		return AccessAndVisibilityChecker(tc: :):bareScopeProviders(methodName: methodName);
 	}
 
-	Function is collectBareProviders(String is clsName, String is methodName, Map of String to String is visited: Map:init(), Array of String is acc){
+	Function is collectBareProviders(String is clsName, String is methodName, Map of String is visited: Map:init(), Array of String is acc){
 		AccessAndVisibilityChecker(tc: :):collectBareProviders(clsName: clsName, methodName: methodName, visited: visited, acc: acc);
 	}
 
@@ -1459,7 +1459,7 @@ Class is TypeChecker{
 		return AccessAndVisibilityChecker(tc: :):nestedScopeResolve(className: className, typeName: typeName);
 	}
 
-	Function is collectNestedScopeEntries(String is clsName, Map of String to String is visited: Map:init()){
+	Function is collectNestedScopeEntries(String is clsName, Map of String is visited: Map:init()){
 		AccessAndVisibilityChecker(tc: :):collectNestedScopeEntries(clsName: clsName, visited: visited);
 	}
 
@@ -1467,19 +1467,19 @@ Class is TypeChecker{
 		AccessAndVisibilityChecker(tc: :):appendNestedScopeEntry(bare: bare, q: q);
 	}
 
-	Function of Boolean is ancestorDeclares(String is className, String is methodName, Map of String to String is visited: Map:init()){
+	Function of Boolean is ancestorDeclares(String is className, String is methodName, Map of String is visited: Map:init()){
 		return AccessAndVisibilityChecker(tc: :):ancestorDeclares(className: className, methodName: methodName, visited: visited);
 	}
 
-	Function of Boolean is declaresOrInherits(String is className, String is methodName, Map of String to String is visited: Map:init()){
+	Function of Boolean is declaresOrInherits(String is className, String is methodName, Map of String is visited: Map:init()){
 		return AccessAndVisibilityChecker(tc: :):declaresOrInherits(className: className, methodName: methodName, visited: visited);
 	}
 
-	Function of Boolean is ancestorOverloaded(String is className, String is methodName, Map of String to String is visited: Map:init()){
+	Function of Boolean is ancestorOverloaded(String is className, String is methodName, Map of String is visited: Map:init()){
 		return AccessAndVisibilityChecker(tc: :):ancestorOverloaded(className: className, methodName: methodName, visited: visited);
 	}
 
-	Function of Boolean is nearestGroupOverloaded(String is className, String is methodName, Map of String to String is visited: Map:init()){
+	Function of Boolean is nearestGroupOverloaded(String is className, String is methodName, Map of String is visited: Map:init()){
 		return AccessAndVisibilityChecker(tc: :):nearestGroupOverloaded(className: className, methodName: methodName, visited: visited);
 	}
 
@@ -1507,7 +1507,7 @@ Class is TypeChecker{
 		return AccessAndVisibilityChecker(tc: :):fileGrants(sourceFile: sourceFile, targetName: targetName, targetNsSegs: targetNsSegs);
 	}
 
-	Function of Boolean is accessInClass(String is className, String is targetName, Map of String to String is visited: Map:init()){
+	Function of Boolean is accessInClass(String is className, String is targetName, Map of String is visited: Map:init()){
 		return AccessAndVisibilityChecker(tc: :):accessInClass(className: className, targetName: targetName, visited: visited);
 	}
 
@@ -1575,7 +1575,7 @@ Class is TypeChecker{
 		ThreadingChecker(tc: :):checkThreadScopeOpenArgs(call: call);
 	}
 
-	Function of Boolean is classHasInstanceFields(String is clsName, Map of String to Boolean is visited){
+	Function of Boolean is classHasInstanceFields(String is clsName, Map of Boolean is visited){
 		return ThreadingChecker(tc: :):classHasInstanceFields(clsName: clsName, visited: visited);
 	}
 
@@ -1583,19 +1583,19 @@ Class is TypeChecker{
 		return ThreadingChecker(tc: :):isThreadSafeCaptureType(t: t);
 	}
 
-	Function is reportUnsafeSelfCapture(Map of String to Boolean is reported){
+	Function is reportUnsafeSelfCapture(Map of Boolean is reported){
 		ThreadingChecker(tc: :):reportUnsafeSelfCapture(reported: reported);
 	}
 
-	Function is reportUnsafeLocalCapture(String is varName, Map of String to Boolean is reported){
+	Function is reportUnsafeLocalCapture(String is varName, Map of Boolean is reported){
 		ThreadingChecker(tc: :):reportUnsafeLocalCapture(varName: varName, reported: reported);
 	}
 
-	Function is scanSpawnExpr(Expression is expr, Map of String to Boolean is shadowed, Map of String to Boolean is reported){
+	Function is scanSpawnExpr(Expression is expr, Map of Boolean is shadowed, Map of Boolean is reported){
 		ThreadingChecker(tc: :):scanSpawnExpr(expr: expr, shadowed: shadowed, reported: reported);
 	}
 
-	Function is scanSpawnStmts([Statement] is stmts, Map of String to Boolean is shadowed, Map of String to Boolean is reported){
+	Function is scanSpawnStmts([Statement] is stmts, Map of Boolean is shadowed, Map of Boolean is reported){
 		ThreadingChecker(tc: :):scanSpawnStmts(stmts: stmts, shadowed: shadowed, reported: reported);
 	}
 
@@ -1730,7 +1730,7 @@ Class is TypeChecker{
 		return InheritanceChecker(tc: :):findFirstSuperMethod(className: className, methodName: methodName);
 	}
 
-	Function is collectConcreteDeclarers(String is className, String is methodName, Map of String to String is seen, Array of String is acc){
+	Function is collectConcreteDeclarers(String is className, String is methodName, Map of String is seen, Array of String is acc){
 		InheritanceChecker(tc: :):collectConcreteDeclarers(className: className, methodName: methodName, seen: seen, acc: acc);
 	}
 

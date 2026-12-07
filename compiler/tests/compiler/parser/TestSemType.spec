@@ -109,11 +109,11 @@ Class of SpecUnitTest is TestSemType{
 		local SemType is pattern: SemTypes:mapOf(key: tVarK, val: SemTypes:arrayOf(elem: tVarV));
 		local SemType is concrete: SemTypes:mapOf(key: SemTypes:STRING, val: SemTypes:arrayOf(elem: SemTypes:INT));
 
-		local Map of String to Boolean is typeParams: Map:init();
+		local Map of Boolean is typeParams: Map:init();
 		typeParams:set(key: 'K', value: true);
 		typeParams:set(key: 'V', value: true);
 
-		local Map of String to SemType is bindings: Map:init();
+		local Map of SemType is bindings: Map:init();
 		Assert:isTrue(pattern:unify(concrete: concrete, typeParams: typeParams, bindings: bindings));
 		Assert:isTrue(bindings:get(key: 'K', default: SemTypes:EMPTY):equals(other: SemTypes:STRING));
 		Assert:isTrue(bindings:get(key: 'V', default: SemTypes:EMPTY):equals(other: SemTypes:INT));
@@ -125,9 +125,9 @@ Class of SpecUnitTest is TestSemType{
 		local SemType is tVar: SemTypes:named(name: 'T');
 		local SemType is pairPat: SemTypes:namedWithParams(name: 'Pair', params: [tVar, tVar]);
 		local SemType is pairBad: SemTypes:namedWithParams(name: 'Pair', params: [SemTypes:INT, SemTypes:STRING]);
-		local Map of String to Boolean is tpT: Map:init();
+		local Map of Boolean is tpT: Map:init();
 		tpT:set(key: 'T', value: true);
-		local Map of String to SemType is badBindings: Map:init();
+		local Map of SemType is badBindings: Map:init();
 		Assert:isFalse(pairPat:unify(concrete: pairBad, typeParams: tpT, bindings: badBindings));
 	}
 

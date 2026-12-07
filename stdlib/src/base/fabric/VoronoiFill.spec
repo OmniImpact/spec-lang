@@ -248,8 +248,8 @@ Class of FillStyle, FillStyleBase is VoronoiFill{
 	}
 
 	## Computes/returns to json map (`Map of String to Any`).
-	replace Function of Map of String to Any is toJsonMap(){
-		local Map of String to Any is m: Map();
+	replace Function of Map of Any is toJsonMap(){
+		local Map of Any is m: Map();
 		m:set(key: 'mode', value: 'voronoi');
 		m:set(key: 'colorA', value: colorToJsonMap(c: colorA));
 		m:set(key: 'colorB', value: colorToJsonMap(c: colorB));

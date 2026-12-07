@@ -26,14 +26,14 @@ Class is SettingsStore{
 		:overridePath: overridePath;
 	}
 
-	local Function of Map of String to Any is readSettingsMap(){
-		local Map of String to Any is obj: [:];
+	local Function of Map of Any is readSettingsMap(){
+		local Map of Any is obj: [:];
 		if({ overridePath != '' }, {
 			if({ fileExists(path: overridePath) }, {
 				local String is raw: fileRead(path: overridePath, default: '', onSuccess: {}, onError: {});
 				if({ raw:trim() != '' }, {
 					match(on: Json():parseMapResult(text: raw), when: [
-						Result:Ok: local Function(Map of String to Any is m){ obj: m; }
+						Result:Ok: local Function(Map of Any is m){ obj: m; }
 					], default: {});
 				});
 			});
@@ -44,7 +44,7 @@ Class is SettingsStore{
 	}
 
 	local Function is writeSettingsMap(){
-		local Map of String to Any is obj: [
+		local Map of Any is obj: [
 			'theme': themeName,
 			'scale': JsonNumber(rawText: uiScale as String, isFloating: true)
 		];
@@ -57,7 +57,7 @@ Class is SettingsStore{
 
 	## Loads saved settings from [AppConfig] (or [overridePath]) and returns the configured [ThemePreset].
 	Function of ThemePreset is loadThemePreset(){
-		local Map of String to Any is obj: readSettingsMap();
+		local Map of Any is obj: readSettingsMap();
 		local Json is j: Json();
 		local String is t: j:getString(obj: obj, key: 'theme', default: 'light'):trim():toLower();
 		themeName: if({ t == 'dark' }, { 'dark' }, { 'light' });
@@ -69,7 +69,7 @@ Class is SettingsStore{
 
 	## Loads saved UI scale multiplier from [AppConfig] (or [overridePath]), defaulting to `1.0`.
 	Function of Float is loadUiScale(){
-		local Map of String to Any is obj: readSettingsMap();
+		local Map of Any is obj: readSettingsMap();
 		local Float is s: Json():getFloat(obj: obj, key: 'scale', default: 1.0);
 		uiScale: if({ s >= 0.5 && s <= 2.5 }, { s }, { 1.0 });
 		return uiScale;

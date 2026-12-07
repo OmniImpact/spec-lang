@@ -18,7 +18,7 @@ Class is Pass2BodyParser{
 	];
 
 	## Per-class parse errors collected by a parallel Pass 2 worker, keyed by class index.
-	Map of Int to [String] is workerClassErrors: Map();
+	Map[Int, [String]] is workerClassErrors: Map();
 
 	replace Function is init(){
 		workerClassErrors: Map();
@@ -78,8 +78,8 @@ Class is Pass2BodyParser{
 	local Function is collectClassProviders(ClassInfo is c, Loader is loader, InfixRegistry is reg){
 		local String is clsKey: c:namespaceJoined() . ':' . c:name;
 		local [String] is providers: [];
-		local Map of String to String is seenProv: Map();
-		local Map of String to String is visited: Map();
+		local Map of String is seenProv: Map();
+		local Map of String is visited: Map();
 		seenProv:set(key: clsKey, value: 'true');
 		providers:push(item: clsKey);
 		walkProvidersFrom(cur: c, loader: loader, providers: providers, seenProv: seenProv, visited: visited);
@@ -96,8 +96,8 @@ Class is Pass2BodyParser{
 		ClassInfo is cur,
 		Loader is loader,
 		[String] is providers,
-		Map of String to String is seenProv,
-		Map of String to String is visited
+		Map of String is seenProv,
+		Map of String is visited
 	){
 		local String is curKey: cur:namespaceJoined() . ':' . cur:name;
 		if({ visited:has(key: curKey) }, {
@@ -122,7 +122,7 @@ Class is Pass2BodyParser{
 		ClassInfo is c,
 		Loader is loader,
 		[String] is providers,
-		Map of String to String is seenProv
+		Map of String is seenProv
 	){
 		times(count: c:members:length(), worker: local Function(Int is mi){
 			local Member is m: c:members:get(index: mi);
@@ -173,7 +173,7 @@ Class is Pass2BodyParser{
 		String is pkgPrefix,
 		Loader is loader,
 		[String] is providers,
-		Map of String to String is seenProv
+		Map of String is seenProv
 	){
 		local ClassInfo is target: if({ pkgPrefix != '' }, {
 			loader:findLoadedClassInNamespace(name: targetName, nsJoined: pkgPrefix);
@@ -348,7 +348,7 @@ Class is Pass2BodyParser{
 			w++;
 		});
 
-		local Map of Int to [String] is allClassErrs: Map();
+		local Map[Int, [String]] is allClassErrs: Map();
 		local [String] is emptyErrs: [];
 		times(count: workerTasks:length(), worker: local Function(Int is wi){
 			local Pass2BodyParser is doneWorker: workerTasks:get(index: wi):await();

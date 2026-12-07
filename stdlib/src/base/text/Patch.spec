@@ -324,7 +324,7 @@ Class is Patch{
 	}
 
 	## Parses unified diff text (one or more files) into a list of [Patch] objects.
-	Function of Result of [Patch] to String is parse(String is patchText){
+	Function of Result[[Patch], String] is parse(String is patchText){
 		local [Patch] is patches: [];
 		local Array of String is lines: patchText:split(delimiter: "\n");
 		local Int is n: lines:length();
@@ -425,7 +425,7 @@ Class is Patch{
 	}
 
 	## Applies all hunks of this [Patch] to [original] and returns the updated text.
-	Function of Result of String to String is applyTo(String is original){
+	Function of Result[String, String] is applyTo(String is original){
 		if({ hunks:length() == 0 }, {
 			return Result:Ok(value: original);
 		});

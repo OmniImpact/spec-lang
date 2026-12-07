@@ -609,12 +609,12 @@ Class is ExprTypeInferrer{
 	}
 
 	Function of String is inferAnonFnExpr(Expression is expr, Type is returnType, [Parameter] is params, [Statement] is body, String is expected){
-		local Map of String to SemType is savedVars: Map();
+		local Map of SemType is savedVars: Map();
 		local Array of String is existingKeys: tc:localVars:keys();
 		existingKeys:each(action: local Function(String is k){
 			savedVars:set(key: k, value: tc:localVars:get(key: k, default: SemTypes:EMPTY));
 		});
-		local Map of String to String is savedLazyVars: Map();
+		local Map of String is savedLazyVars: Map();
 		if({ tc:inLazyBlock }, {
 			local Array of String is lazyKeys: tc:lazyLocalVars:keys();
 			lazyKeys:each(action: local Function(String is k){

@@ -13,8 +13,8 @@ Class is LlvmInstEmitter{
 
 	Boolean is debugMode: false;
 	[String] is dbgNodes: [];
-	Map of String to Int is dbgFileIds: Map();
-	Map of String to Int is dbgLocIds: Map();
+	Map of Int is dbgFileIds: Map();
+	Map of Int is dbgLocIds: Map();
 	Int is dbgUnitId: 0;
 	Int is dbgEmptyId: 1;
 	Int is dbgSubTypeId: 2;

@@ -121,7 +121,7 @@ Class of SpecUnitTest is TestSyntacticSugar{
 	## 6. A generic Map of String to Issue.
 	Function is testGenericMap(){
 		local Issue is issue: Issue:init(line: 42, isWarning: false, message: 'Tab indentation required');
-		local Map of String to Issue is issueMap: Map:init();
+		local Map of Issue is issueMap: Map:init();
 		issueMap:set(key: 'first', value: issue);
 		local Issue is fetchedIssue: issueMap:get(key: 'first', default: issue);
 		Assert:areEqualInt(42, fetchedIssue:getLine());

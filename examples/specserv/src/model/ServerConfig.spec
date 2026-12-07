@@ -74,11 +74,11 @@ Class is ServerConfig{
 
 	Function of ServerConfig is loadFromJson(String is jsonText){
 		local ServerConfig is cfg: ServerConfig();
-		local Map of String to Any is root: parseObjectText(text: jsonText);
+		local Map of Any is root: parseObjectText(text: jsonText);
 		if({ !root:has(key: 'sites') }, { return cfg; });
 		local Array of Any is rawSites: getArray(obj: root, key: 'sites', default: Array());
 		times(count: rawSites:length(), worker: local Function(Int is i){
-			local Map of String to Any is item: getObjectAt(arr: rawSites, index: i);
+			local Map of Any is item: getObjectAt(arr: rawSites, index: i);
 			local String is nm: getString(obj: item, key: 'name', default: 'Site');
 			local String is dir: getString(obj: item, key: 'directory', default: '.');
 			local Int is pt: getInt(obj: item, key: 'port', default: 0);

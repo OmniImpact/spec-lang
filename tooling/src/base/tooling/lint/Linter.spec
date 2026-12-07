@@ -12,7 +12,7 @@ Class is Linter{
 		['base', 'sys', as Output()],
 		['base', 'tooling', 'lint', [LintIssue, LintFix, LintRule, LintFixFileResult, FixApplier, as FixApplier()]],
 		['base', 'tooling', 'lint', 'rules'],
-		['base', 'tooling', 'lint', 'rules', [TabIndentationRule, TrailingWhitespaceRule, BraceAlignmentRule, LoopConstructionRule, GetStringDefaultRule, MathRandomRule, EncourageAsConditionalRule, EncourageAsLoopsRule, BracketIndentationRule, BlankLinesRule, UnnecessarySelfColonRule, InitShorthandRule, UnusedUsingRule, HeldErrorStateRule, TemplateStringRule, MergeUsingRule, CompactUsingRule, NarrowingCastRule, AutoInitRule, BareInterfaceMethodRule, StitchEmitterBindRule, PreferCompositionRule, LockWithoutDeferRule, MissingDeferFreeRule, LoopStringConcatRule, IgnoredErrorCallbackRule, BooleanReturnIfRule, LineLengthRule, MissingDestroyRule, UncheckedPtrDerefRule, UnjoinedThreadScopeRule, SharedMutableCaptureRule, LoopAllocationRule, RepeatedMapLookupRule, DeepNestingRule, LongMethodRule, UnusedLocalRule]]
+		['base', 'tooling', 'lint', 'rules', [TabIndentationRule, TrailingWhitespaceRule, BraceAlignmentRule, LoopConstructionRule, GetStringDefaultRule, MathRandomRule, EncourageAsConditionalRule, EncourageAsLoopsRule, EncourageInfixNotationRule, MigrateToGenericsRule, BracketIndentationRule, BlankLinesRule, UnnecessarySelfColonRule, InitShorthandRule, UnusedUsingRule, HeldErrorStateRule, TemplateStringRule, MergeUsingRule, CompactUsingRule, NarrowingCastRule, AutoInitRule, BareInterfaceMethodRule, StitchEmitterBindRule, PreferCompositionRule, LockWithoutDeferRule, MissingDeferFreeRule, LoopStringConcatRule, IgnoredErrorCallbackRule, BooleanReturnIfRule, LineLengthRule, MissingDestroyRule, UncheckedPtrDerefRule, UnjoinedThreadScopeRule, SharedMutableCaptureRule, LoopAllocationRule, RepeatedMapLookupRule, DeepNestingRule, LongMethodRule, UnusedLocalRule]]
 	];
 
 	## Registered lint rules discovered via reflection or fallback.
@@ -20,8 +20,8 @@ Class is Linter{
 
 	## Audit name sets (Phase 0.5): every enum and class name in
 	## the loaded program, nested classes included.
-	local Map of String to String is auditEnums: Map:init();
-	local Map of String to String is auditClasses: Map:init();
+	local Map of String is auditEnums: Map:init();
+	local Map of String is auditClasses: Map:init();
 
 	## Worklist notices gathered by the audit pass.
 	local [LintIssue] is auditIssues: [];
@@ -31,7 +31,7 @@ Class is Linter{
 	local ClassInfo is auditOwner: ClassInfo(name: '', baseClass: '', members: []);
 
 	## Loaded class nodes by name, for the inherited-import walk.
-	local Map of String to ClassInfo is auditClassNodes: Map();
+	local Map of ClassInfo is auditClassNodes: Map();
 	local [ClassInfo] is auditClassList: [];
 
 	## Lowercase floor singletons routed by name.
@@ -83,6 +83,8 @@ Class is Linter{
 		rules:push(item: MathRandomRule());
 		rules:push(item: EncourageAsConditionalRule());
 		rules:push(item: EncourageAsLoopsRule());
+		rules:push(item: EncourageInfixNotationRule());
+		rules:push(item: MigrateToGenericsRule());
 		rules:push(item: BracketIndentationRule());
 		rules:push(item: BlankLinesRule());
 		rules:push(item: UnnecessarySelfColonRule());
@@ -464,7 +466,7 @@ Class is Linter{
 	}
 
 	## Recursive import search over the audit's ancestor lattice.
-	Function of Boolean is auditImportsAsAnywhere(String is clsName, String is targetName, Map of String to String is visited: Map:init()){
+	Function of Boolean is auditImportsAsAnywhere(String is clsName, String is targetName, Map of String is visited: Map:init()){
 		if({ clsName == '' || clsName == 'Any' || visited:has(key: clsName) }, {
 			return false;
 		});
@@ -486,7 +488,7 @@ Class is Linter{
 	}
 
 	## True when [memberName] is a held member on [clsName] or any of its ancestors.
-	Function of Boolean is isHeldMember(String is clsName, String is memberName, Map of String to String is visited: Map:init()){
+	Function of Boolean is isHeldMember(String is clsName, String is memberName, Map of String is visited: Map:init()){
 		if({ clsName == '' || clsName == 'Any' || visited:has(key: clsName) }, {
 			return false;
 		});

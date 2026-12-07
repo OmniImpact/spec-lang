@@ -68,8 +68,8 @@ Class is BuildManifest{
 			ok: false;
 			return :;
 		});
-		local Map of String to Any is cfg: match(on: Json:parseMapResult(text: raw), when: [
-			Result:Ok: local Function(Map of String to Any is m){ m },
+		local Map of Any is cfg: match(on: Json:parseMapResult(text: raw), when: [
+			Result:Ok: local Function(Map of Any is m){ m },
 			Result:Err: local Function(Any is _e){ Map() }
 		]);
 		name: Json:getString(obj: cfg, key: 'name', default: 'app');

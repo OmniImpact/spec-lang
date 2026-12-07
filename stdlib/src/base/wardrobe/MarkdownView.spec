@@ -24,12 +24,12 @@ Class of Node is MarkdownView{
 	SignalBag is signalBag: SignalBag();
 	Column is contentCol: Column();
 	ScrollView is scrollView: ScrollView();
-	Map of String to Node is anchorNodes: [:];
-	Map of String to Boolean is knownAnchors: [:];
-	Map of String to CodeEditorView is sigEditorsByTag: [:];
+	Map of Node is anchorNodes: [:];
+	Map of Boolean is knownAnchors: [:];
+	Map of CodeEditorView is sigEditorsByTag: [:];
 	String is pendingSigTag: '';
 	String is pendingAnchor: '';
-	Map of String to String is headingIcons: [:];
+	Map of String is headingIcons: [:];
 	String is pendingHeadingIcon: '';
 
 	## Initializes a new [MarkdownView] instance with [markdown].
@@ -40,7 +40,7 @@ Class of Node is MarkdownView{
 		BoolEmitter is tintColorEmoji: BoolEmitter(initial: true),
 		Function is onLinkClick: local Function(String is _target){},
 		Function of Boolean is canResolveLink: local Function of Boolean(String is _target){ return true; },
-		Map of String to String is headingIcons: [:]
+		Map of String is headingIcons: [:]
 	){
 		:markdown: markdown;
 		:markdownTheme: markdownTheme;

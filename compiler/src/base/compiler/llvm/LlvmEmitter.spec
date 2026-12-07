@@ -20,7 +20,7 @@ Class is LlvmEmitter{
 	}
 
 	local Function of String is emitExternalSpecDecls(IrModule is mod){
-		local Map of String to Boolean is known: Map();
+		local Map of Boolean is known: Map();
 		local Array of String is preludeSyms: LlvmRuntimePrelude:definedSymbols();
 		times(count: preludeSyms:length(), worker: local Function(Int is pi){
 			known:set(key: preludeSyms:get(index: pi, default: ''), value: true);
@@ -317,7 +317,7 @@ Class is LlvmEmitter{
 		[Int] is ownerShardLocal,
 		[String] is fnAvailExtLocal,
 		Int is myShard,
-		Map of String to Boolean is calledInShard
+		Map of Boolean is calledInShard
 	){
 		local Function is recordCalls: local Function(IrFunction is scanFn){
 			times(count: scanFn:blocks:length(), worker: local Function(Int is bi){
@@ -342,7 +342,7 @@ Class is LlvmEmitter{
 		calledInShard:set(key: 'Pool_claimPool', value: true);
 
 		local Int is nFn: modLocal:functions:length();
-		local Map of Int to Boolean is expanded: Map();
+		local Map[Int, Boolean] is expanded: Map();
 		local Boolean is progress: true;
 		while({ progress }, {
 			progress: false;
@@ -388,7 +388,7 @@ Class is LlvmEmitter{
 			local [Int] is myFnsLocal: roMyFns:get();
 			local IrModule is modLocal: roMod:get();
 			local Int is nFn: modLocal:functions:length();
-			local Map of String to Boolean is calledInShard: Map();
+			local Map of Boolean is calledInShard: Map();
 			if({ !dbgFlag }, {
 				wEm:collectShardCalledFns(
 					modLocal: modLocal, myFnsLocal: myFnsLocal, ownerShardLocal: ownerShardLocal,

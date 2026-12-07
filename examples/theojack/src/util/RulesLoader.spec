@@ -33,7 +33,7 @@ Class is RulesLoader{
 		local Array of Any is items: parseArrayText(text: raw);
 		local Card is parser: Card();
 		times(count: items:length(), worker: local Function(Int is i){
-			local Map of String to Any is entry: items:get(index: i);
+			local Map of Any is entry: items:get(index: i);
 			local String is typeName: if({ entry:has(key: 'type') }, { asString(val: entry:getChecked(key: 'type')) }, { '' });
 			local RuleKind is kind: RuleKind:of(value: typeName);
 			local Boolean is known: kind:value() == typeName;

@@ -56,13 +56,13 @@ Class is LspProtocol{
 	}
 
 	## Serializes [msg] to JSON and sends it over stdout.
-	Function is sendMessage(Map of String to Any is msg){
+	Function is sendMessage(Map of Any is msg){
 		sendRawMessage(body: Json:stringify(value: msg));
 	}
 
 	## Sends a JSON-RPC success response for [reqId] carrying [result].
 	Function is sendResponse(Any is reqId, Any is result){
-		local Map of String to Any is resp: [:];
+		local Map of Any is resp: [:];
 		resp['jsonrpc']: '2.0';
 		resp['id']: reqId;
 		resp['result']: result;
@@ -71,10 +71,10 @@ Class is LspProtocol{
 
 	## Sends a JSON-RPC error response for [reqId] with [code] and [message].
 	Function is sendError(Any is reqId, Int is code, String is message){
-		local Map of String to Any is errObj: [:];
+		local Map of Any is errObj: [:];
 		errObj['code']: jInt(n: code);
 		errObj['message']: message;
-		local Map of String to Any is resp: [:];
+		local Map of Any is resp: [:];
 		resp['jsonrpc']: '2.0';
 		resp['id']: reqId;
 		resp['error']: errObj;

@@ -53,14 +53,14 @@ Class is IrClosureAndCallLowerer{
 		local Boolean is savedTerm: b:blkTerminated;
 		local Int is savedTmp: b:tmpCounter;
 		local Int is savedLbl: b:lblCounter;
-		local Map of String to String is savedSlots: b:localSlots;
-		local Map of String to IrType is savedTypes: b:localTypes;
-		local Map of String to Boolean is savedIsArc: b:localIsArc;
-		local Map of String to String is savedSpecTypes: b:localSpecTypes;
-		local Map of String to Boolean is savedBoxed: b:boxedLocals;
-		local Map of String to Boolean is savedCaptured: b:capturedNames;
-		local Map of String to String is savedLazyStateSlots: b:lazyLocalStateSlots;
-		local Map of String to Expression is savedLazyExprs: b:lazyLocalExprs;
+		local Map of String is savedSlots: b:localSlots;
+		local Map of IrType is savedTypes: b:localTypes;
+		local Map of Boolean is savedIsArc: b:localIsArc;
+		local Map of String is savedSpecTypes: b:localSpecTypes;
+		local Map of Boolean is savedBoxed: b:boxedLocals;
+		local Map of Boolean is savedCaptured: b:capturedNames;
+		local Map of String is savedLazyStateSlots: b:lazyLocalStateSlots;
+		local Map of Expression is savedLazyExprs: b:lazyLocalExprs;
 		local [String] is savedOwned: b:ownedSlots;
 		local [String] is savedScopeVars: b:scopeVarStack;
 		local [String] is savedScopeOldSlots: b:scopeOldSlotStack;
@@ -74,7 +74,7 @@ Class is IrClosureAndCallLowerer{
 		local String is savedPoolMark: b:curPoolMark;
 		local Boolean is savedRetIsArc: b:curFnRetIsArc;
 		local SemType is savedRetSem: b:curFnRetSem;
-		local Map of String to SemType is savedLocalSemTypes: b:localSemTypes;
+		local Map of SemType is savedLocalSemTypes: b:localSemTypes;
 		local String is savedErrCallee: b:curFnErrHandlerCallee;
 		local String is savedErrSlot: b:curFnErrPushedSlot;
 		local Boolean is savedUsesDefer: b:curFnUsesDefer;
@@ -141,11 +141,11 @@ Class is IrClosureAndCallLowerer{
 	}
 
 	local Function of Array of String is collectAnonCaptures([Parameter] is params, [Statement] is body){
-		local Map of String to Boolean is bound: Map();
+		local Map of Boolean is bound: Map();
 		times(count: params:length(), worker: local Function(Int is bpi){
 			bound:set(key: params:get(index: bpi):name, value: true);
 		});
-		local Map of String to Boolean is outerKeys: Map();
+		local Map of Boolean is outerKeys: Map();
 		local Array of String is lsKeys: b:localSlots:keys();
 		times(count: lsKeys:length(), worker: local Function(Int is lki){
 			outerKeys:set(key: lsKeys:get(index: lki, default: ''), value: true);
@@ -191,10 +191,10 @@ Class is IrClosureAndCallLowerer{
 		[Parameter] is params,
 		[Statement] is body,
 		Array of String is captures,
-		Map of String to IrType is savedTypes,
-		Map of String to Boolean is savedIsArc,
-		Map of String to String is savedSpecTypes,
-		Map of String to Boolean is savedBoxed
+		Map of IrType is savedTypes,
+		Map of Boolean is savedIsArc,
+		Map of String is savedSpecTypes,
+		Map of Boolean is savedBoxed
 	){
 		b:curFnErrHandlerCallee: '';
 		b:curFnErrPushedSlot: '';
@@ -230,7 +230,7 @@ Class is IrClosureAndCallLowerer{
 		b:ownedSlots: [];
 		b:resetScopes();
 
-		local Map of String to Boolean is decls: Map();
+		local Map of Boolean is decls: Map();
 		times(count: params:length(), worker: local Function(Int is dpi){
 			decls:set(key: params:get(index: dpi):name, value: true);
 		});
@@ -292,8 +292,8 @@ Class is IrClosureAndCallLowerer{
 		String is destroyName,
 		String is srcFile,
 		Array of String is captures,
-		Map of String to Boolean is savedIsArc,
-		Map of String to Boolean is savedBoxed
+		Map of Boolean is savedIsArc,
+		Map of Boolean is savedBoxed
 	){
 		local IrFunction is dFn: IrFunction(name: destroyName, retType: IrType:Void);
 		dFn:sourceFile: srcFile;
@@ -1168,7 +1168,7 @@ Class is IrClosureAndCallLowerer{
 				});
 			});
 		});
-		local Map of String to Boolean is fixedNames: Map();
+		local Map of Boolean is fixedNames: Map();
 		times(count: pi, worker: local Function(Int is fni){
 			fixedNames:set(key: params:get(index: fni):name, value: true);
 		});

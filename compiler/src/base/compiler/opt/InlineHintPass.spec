@@ -43,7 +43,7 @@ Class of SpecOptimizer is InlineHintPass{
 	}
 
 	local Function of Boolean is isAcyclicNonRecursive(IrFunction is fn){
-		local Map of String to Int is blkIdx: Map();
+		local Map of Int is blkIdx: Map();
 		local Int is bi: 0;
 		while({ bi < fn:blocks:length() }, {
 			local IrBlock is blk: fn:blocks:get(index: bi);
@@ -101,7 +101,7 @@ Class of SpecOptimizer is InlineHintPass{
 	}
 
 	replace Function is runOnModule(IrModule is mod){
-		local Map of String to Boolean is modelFnSet: Map();
+		local Map of Boolean is modelFnSet: Map();
 		times(count: mod:structs:length(), worker: local Function(Int is si){
 			local IrStruct is st: mod:structs:get(index: si);
 			local Int is userFields: st:fieldNames:length() - 2;

@@ -80,7 +80,7 @@ Class is ProjectScaffolder{
 	}
 
 	local Function of String is buildManifest(String is projectName, String is entrySource, String is outputBin, Array of String is sourceDirs){
-		local Map of String to Any is manifest: [:];
+		local Map of Any is manifest: [:];
 		manifest['name']: projectName;
 		manifest['version']: '0.1.0';
 		manifest['source']: entrySource;
@@ -89,7 +89,7 @@ Class is ProjectScaffolder{
 		manifest['physicalPixelDimensions']: false;
 		manifest['flags']: Array(['--quiet']);
 
-		local Map of String to Any is tests: [:];
+		local Map of Any is tests: [:];
 		tests['dirs']: Array(['tests']);
 		tests['runner']: 'specunit';
 		manifest['tests']: tests;

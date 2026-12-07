@@ -62,13 +62,13 @@ Class of SpecOptimizer is ConcatFusionPass{
 		return loadCount >= 2 && copyCount >= 2 && strFromCount >= 1;
 	}
 
-	local Function is bumpUse(Map of String to Int is uses, String is v){
+	local Function is bumpUse(Map of Int is uses, String is v){
 		if({ v == '' || v == 'null' || !v:startsWith(prefix: '%') }, { return; });
 		uses:set(key: v, value: uses:get(key: v, default: 0) + 1);
 	}
 
-	local Function of Map of String to Int is countUses(IrFunction is fn){
-		local Map of String to Int is uses: Map();
+	local Function of Map of Int is countUses(IrFunction is fn){
+		local Map of Int is uses: Map();
 		times(count: fn:blocks:length(), worker: local Function(Int is bi){
 			local IrBlock is blk: fn:blocks:get(index: bi);
 			times(count: blk:insts:length(), worker: local Function(Int is ii){
@@ -313,7 +313,7 @@ Class of SpecOptimizer is ConcatFusionPass{
 		retBlk:append(inst: IrInst:Ret(hasVal: true, val: res, ty: IrType:Ptr));
 	}
 
-	local Function of Boolean is blkHasConcatPair(IrBlock is blk, Map of String to Boolean is concatFns){
+	local Function of Boolean is blkHasConcatPair(IrBlock is blk, Map of Boolean is concatFns){
 		local Int is hits: 0;
 		local Int is ii: 0;
 		while({ ii < blk:insts:length() }, {
@@ -330,7 +330,7 @@ Class of SpecOptimizer is ConcatFusionPass{
 		return false;
 	}
 
-	local Function of Boolean is fnHasConcatPair(IrFunction is fn, Map of String to Boolean is concatFns){
+	local Function of Boolean is fnHasConcatPair(IrFunction is fn, Map of Boolean is concatFns){
 		local Int is bi: 0;
 		while({ bi < fn:blocks:length() }, {
 			if({ blkHasConcatPair(blk: fn:blocks:get(index: bi), concatFns: concatFns) }, {
@@ -343,15 +343,15 @@ Class of SpecOptimizer is ConcatFusionPass{
 
 	local Function is fuseBlock(
 		IrBlock is blk,
-		Map of String to Int is uses,
-		Map of String to Boolean is concatFns,
-		Map of Int to Boolean is createdArities,
+		Map of Int is uses,
+		Map of Boolean is concatFns,
+		Map[Int, Boolean] is createdArities,
 		[Int] is neededArities
 	){
-		local Map of String to [String] is partsMap: Map();
-		local Map of String to [Int] is callsMap: Map();
-		local Map of String to String is calleeMap: Map();
-		local Map of String to Boolean is isRoot: Map();
+		local Map of [String] is partsMap: Map();
+		local Map of [Int] is callsMap: Map();
+		local Map of String is calleeMap: Map();
+		local Map of Boolean is isRoot: Map();
 		local [String] is rootOrder: [];
 
 		times(count: blk:insts:length(), worker: local Function(Int is ii){
@@ -401,9 +401,9 @@ Class of SpecOptimizer is ConcatFusionPass{
 			]);
 		});
 
-		local Map of Int to Boolean is deleteSet: Map();
-		local Map of Int to [String] is replaceMap: Map();
-		local Map of Int to String is replaceDstMap: Map();
+		local Map[Int, Boolean] is deleteSet: Map();
+		local Map[Int, [String]] is replaceMap: Map();
+		local Map[Int, String] is replaceDstMap: Map();
 		each(list: rootOrder, action: local Function(String is rDst){
 			if({ isRoot:get(key: rDst, default: false) }, {
 				local [Int] is cIdxs: callsMap:get(key: rDst, default: []);
@@ -454,11 +454,11 @@ Class of SpecOptimizer is ConcatFusionPass{
 		});
 	}
 
-	local Function is fuseFunction(IrFunction is fn, Map of String to Boolean is concatFns, Map of Int to Boolean is createdArities, [Int] is neededArities){
+	local Function is fuseFunction(IrFunction is fn, Map of Boolean is concatFns, Map[Int, Boolean] is createdArities, [Int] is neededArities){
 		if({ !fnHasConcatPair(fn: fn, concatFns: concatFns) }, {
 			return;
 		});
-		local Map of String to Int is uses: countUses(fn: fn);
+		local Map of Int is uses: countUses(fn: fn);
 		times(count: fn:blocks:length(), worker: local Function(Int is bi){
 			local IrBlock is blk: fn:blocks:get(index: bi);
 			if({ blkHasConcatPair(blk: blk, concatFns: concatFns) }, {
@@ -468,7 +468,7 @@ Class of SpecOptimizer is ConcatFusionPass{
 	}
 
 	replace Function is runOnModule(IrModule is mod){
-		local Map of String to Boolean is concatFns: Map();
+		local Map of Boolean is concatFns: Map();
 		local Int is fi: 0;
 		while({ fi < mod:functions:length() }, {
 			local IrFunction is fn: mod:functions:get(index: fi);
@@ -480,7 +480,7 @@ Class of SpecOptimizer is ConcatFusionPass{
 		if({ concatFns:length() == 0 }, { return; });
 
 		local [Int] is neededArities: [];
-		local Map of Int to Boolean is createdArities: Map();
+		local Map[Int, Boolean] is createdArities: Map();
 
 		fi: 0;
 		while({ fi < mod:functions:length() }, {

@@ -13,7 +13,7 @@ Class is SuitShape3D{
 		['suitshape3d', 'view', Shape3DView]
 	];
 
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local Cli is cli: Cli():parseOrExit();
 		local Int is durationMs: cli:getInt(name: 'duration-ms', default: 0);
 

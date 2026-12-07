@@ -10,7 +10,7 @@ Class is N18UnimportedType {
 		['base', 'sys', as Output()]
 	];
 
-	replace Function is init(Map of String to String is args) {
+	replace Function is init(Map of String is args) {
 		local GTarget is t: GTarget:init();
 		Output:line((t:n as String));
 	}

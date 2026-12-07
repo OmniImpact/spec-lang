@@ -377,7 +377,7 @@ Class is Xml{
 	}
 
 	## Parses strict XML [input], returning `Result:Ok(XmlNode)` or `Result:Err(SpecError of XmlError)`.
-	Function of Result of XmlNode to XmlError is parse(String is input){
+	Function of Result[XmlNode, XmlError] is parse(String is input){
 		local SpecError of XmlError is failErr: SpecError(kind: XmlError:SYNTAX_ERROR, description: '');
 		local XmlNode is root: try(
 			body: local Function of XmlNode(){
@@ -389,10 +389,10 @@ Class is Xml{
 			}
 		);
 		if({ failErr:description == '' }, {
-			local Result of XmlNode to XmlError is okR: Result:Ok(value: root);
+			local Result[XmlNode, XmlError] is okR: Result:Ok(value: root);
 			return okR;
 		});
-		local Result of XmlNode to XmlError is errR: Result:Err(error: failErr);
+		local Result[XmlNode, XmlError] is errR: Result:Err(error: failErr);
 		return errR;
 	}
 

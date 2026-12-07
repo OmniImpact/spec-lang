@@ -115,7 +115,7 @@ Class is SpecTestUi{
 	Int is testsTotal: 0;
 
 	[Int] is workerActive: [];
-	Map of String to Int is suiteNameToSlotId: Map:init();
+	Map of Int is suiteNameToSlotId: Map:init();
 	Int is startedCount: 0;
 	Int is completedCount: 0;
 	Int is passedCount: 0;
@@ -128,7 +128,7 @@ Class is SpecTestUi{
 	Int is peakRssKb: 0;
 	Int is metricSamples: 0;
 
-	replace Function is init(Cleo is ui, CleoSection is wSec, Int is wBarSlot, CleoSection is sSec, CleoSection is rSec, CleoSection is pSec, Int is pSlot, Int is total, Int is testsTotal, Int is threads, Map of String to Int is nameToSlot){
+	replace Function is init(Cleo is ui, CleoSection is wSec, Int is wBarSlot, CleoSection is sSec, CleoSection is rSec, CleoSection is pSec, Int is pSlot, Int is total, Int is testsTotal, Int is threads, Map of Int is nameToSlot){
 		:ui: ui;
 		:wSec: wSec;
 		:wBarSlot: wBarSlot;
@@ -334,12 +334,12 @@ Class is SpecTestRegistry{
 	held Array of WorkItem is queue: Array();
 	held Array of ReadyRunItem is readyRuns: Array();
 	held Array of SuiteResult is results: Array();
-	held Map of String to SuiteResult is byName: Map:init();
+	held Map of SuiteResult is byName: Map:init();
 	held Array of Int is nextIdxRef: Array([0]);
 	held Array of Int is inFlightCompilesRef: Array([0]);
 	held Array of SpecTestUi is uiHolder: Array();
 
-	held Function is setupUi(Cleo is ui, CleoSection is wSec, Int is wBarSlot, CleoSection is sSec, CleoSection is rSec, CleoSection is pSec, Int is pSlot, Int is total, Int is testsTotal, Int is threads, Map of String to Int is nameToSlot){
+	held Function is setupUi(Cleo is ui, CleoSection is wSec, Int is wBarSlot, CleoSection is sSec, CleoSection is rSec, CleoSection is pSec, Int is pSlot, Int is total, Int is testsTotal, Int is threads, Map of Int is nameToSlot){
 		local SpecTestUi is helper: SpecTestUi:init(ui: ui, wSec: wSec, wBarSlot: wBarSlot, sSec: sSec, rSec: rSec, pSec: pSec, pSlot: pSlot, total: total, testsTotal: testsTotal, threads: threads, nameToSlot: nameToSlot);
 		SpecTestRegistry:uiHolder:add(item: helper);
 	}
@@ -532,7 +532,7 @@ Class is SpecUnit{
 		return '';
 	}
 
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local Cli is cli: Cli():parseOrExit();
 
 		:timeoutTool: :detectTimeoutTool();
@@ -601,7 +601,7 @@ Class is SpecUnit{
 			fgColor: CleoColor:ansi(code: 250)
 		);
 		sSec:groupResolvedFirst: true;
-		local Map of String to Int is nameToSlot: Map:init();
+		local Map of Int is nameToSlot: Map:init();
 
 		local CleoSection is wSec: ui:addSection(
 			title: ' Workers (' . (threads as String) . '/' . (cores as String) . ' cores) ',
@@ -901,7 +901,7 @@ Class is SpecUnit{
 		local String is compileOut: bin . '.compile';
 		local String is compileCmd: :withTimeout(cmd: '"' . specBin . '" --quiet --threads 1' . srcDirFlags . ' -i "' . src . '" -o "' . bin . '"', timeoutSec: timeoutSec);
 		local Array of String is cArgs: Array(['-c', 'cd "' . root . '" && ' . compileCmd . ' > "' . compileOut . '" 2>&1']);
-		local Map of String to String is cRes: Process:measure(command: 'sh', args: cArgs);
+		local Map of String is cRes: Process:measure(command: 'sh', args: cArgs);
 		local Int is cStatus: cRes:getInt(key: 'exit', default: -1);
 		local Int is cCpu: cRes:getInt(key: 'cpu_us', default: 0);
 		local Int is cRss: cRes:getInt(key: 'rss_kb', default: 0);
@@ -929,7 +929,7 @@ Class is SpecUnit{
 		local String is runOut: bin . '.out';
 		local String is runCmd: :withTimeout(cmd: '"' . bin . '"', timeoutSec: timeoutSec);
 		local Array of String is rArgs: Array(['-c', 'cd "' . root . '" && export SPEC_BIN="' . specBin . '" && ' . runCmd . ' < /dev/null > "' . runOut . '" 2>&1']);
-		local Map of String to String is rRes: Process:measure(command: 'sh', args: rArgs);
+		local Map of String is rRes: Process:measure(command: 'sh', args: rArgs);
 		local Int is rStatus: rRes:getInt(key: 'exit', default: -1);
 		local Int is totalCpu: rItem:compileCpuUs + rRes:getInt(key: 'cpu_us', default: 0);
 		local Int is rRss: rRes:getInt(key: 'rss_kb', default: 0);
@@ -996,7 +996,7 @@ Class is SpecUnit{
 		local String is compileOut: :workPath(suffix: '.compile', idx: idx, stem: :fileStem(path: item:path));
 		local String is compileCmd: :withTimeout(cmd: '"' . specBin . '" --quiet --threads 1' . srcDirFlags . ' -i "' . src . '" -o "/dev/null"', timeoutSec: timeoutSec);
 		local Array of String is cArgs: Array(['-c', 'cd "' . root . '" && ' . compileCmd . ' > "' . compileOut . '" 2>&1']);
-		local Map of String to String is cRes: Process:measure(command: 'sh', args: cArgs);
+		local Map of String is cRes: Process:measure(command: 'sh', args: cArgs);
 		local Int is cStatus: cRes:getInt(key: 'exit', default: -1);
 		SpecTestRegistry:recordMetrics(cpuUs: cRes:getInt(key: 'cpu_us', default: 0), rssKb: cRes:getInt(key: 'rss_kb', default: 0));
 		local String is cText: fileRead(path: compileOut, default: '');

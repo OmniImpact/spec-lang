@@ -63,7 +63,7 @@ Class of SpecUnitTest is TestNextGenFeatures{
 		});
 		Assert:areEqualInt(120, product);
 		# 4. Map:each iterating key-value entries
-		local Map of String to Int is inventory: ['apples': 50, 'bananas': 120, 'oranges': 75];
+		local Map of Int is inventory: ['apples': 50, 'bananas': 120, 'oranges': 75];
 		Assert:areEqualInt(3, inventory:length());
 		local Array of String is visited: Array();
 		inventory:each(action: local Function(String is item, Int is qty){
@@ -94,7 +94,7 @@ Class of SpecUnitTest is TestNextGenFeatures{
 	## Verifies Feature 4: Map Literals and Index Assignment.
 	Function is testMapLiteralsAndIndexAssignment(){
 		# Initial map literal
-		local Map of String to Int is scores: ['alice': 95, 'bob': 88];
+		local Map of Int is scores: ['alice': 95, 'bob': 88];
 		Assert:areEqualInt(2, scores:length());
 		Assert:areEqualInt(95, scores['alice']);
 		Assert:areEqualInt(88, scores['bob']);
@@ -105,7 +105,7 @@ Class of SpecUnitTest is TestNextGenFeatures{
 		Assert:areEqualInt(100, scores['charlie']);
 		Assert:areEqualInt(98, scores['alice']);
 		# Empty map literal
-		local Map of String to String is emptyMap: [:];
+		local Map of String is emptyMap: [:];
 		Assert:areEqualInt(0, emptyMap:length());
 		emptyMap['framework']: 'Spec Standard Library';
 		Assert:areEqualInt(1, emptyMap:length());
@@ -132,11 +132,11 @@ Class of SpecUnitTest is TestNextGenFeatures{
 		intBox:set(newVal: 888);
 		Assert:areEqualInt(888, intBox:get());
 		# Multi-parameter generic Pair of String to Int
-		local Pair of String to Int is pair: Pair:init(first: 'HTTP_PORT', second: 8080);
+		local Pair[String, Int] is pair: Pair:init(first: 'HTTP_PORT', second: 8080);
 		Assert:areEqualString('HTTP_PORT', pair:getFirst());
 		Assert:areEqualInt(8080, pair:getSecond());
 		# Multi-parameter generic Pair of Int to String
-		local Pair of Int to String is statusPair: Pair:init(first: 200, second: 'OK');
+		local Pair[Int, String] is statusPair: Pair:init(first: 200, second: 'OK');
 		Assert:areEqualInt(200, statusPair:getFirst());
 		Assert:areEqualString('OK', statusPair:getSecond());
 	}
@@ -256,7 +256,7 @@ Class is Box of T{
 }
 
 ## Generic pair container class demonstrating multi-parameter user-defined generics.
-Class is Pair of A to B{
+Class is Pair[A, B]{
 
 	replace [[String]] is using: [
 		['base', 'sys', as Output()]

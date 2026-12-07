@@ -18,7 +18,7 @@ Class of SpecUnitTest is TestVariadicAndDefaultInit{
 		parts:join(separator: sep);
 	}
 
-	Function of Int is sumScores(Int is bonus: 0, Map of String to Int is *scores){
+	Function of Int is sumScores(Int is bonus: 0, Map of Int is *scores){
 		local Int is total: bonus;
 		scores:keys():each(action: local Function(String is k){
 			total: total + scores:get(key: k, default: 0);

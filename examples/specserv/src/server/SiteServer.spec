@@ -52,7 +52,7 @@ Class is SiteServer{
 		]);
 	}
 
-	local Function is sendResponse(Socket is client, Int is status, String is contentType, Map of String to String is extraHeaders, String is body){
+	local Function is sendResponse(Socket is client, Int is status, String is contentType, Map of String is extraHeaders, String is body){
 		local String is hdr: "HTTP/1.1 {{status}} {{statusReason(code: status)}}\r\nContent-Type: {{contentType}}\r\nContent-Length: {{body:byteLength()}}\r\nConnection: close\r\nServer: SpecServ/0.1\r\n";
 		local Array of String is keys: extraHeaders:keys();
 		times(count: keys:length(), worker: local Function(Int is i){

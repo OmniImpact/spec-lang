@@ -13,11 +13,11 @@ Class is InfixRegistry{
 	];
 
 	## Provider class key (`ns:ClassName`) -> all `as Function` overloads declared on that provider.
-	local Map of String to [InfixSignature] is providerSignatures: Map();
+	local Map of [InfixSignature] is providerSignatures: Map();
 
 	## Importing class key (`ns:ClassName`) -> resolved provider class keys in scope
 	## (including direct `as Provider()` imports, inherited imports, and self).
-	local Map of String to [String] is classProviders: Map();
+	local Map of [String] is classProviders: Map();
 
 	## Frozen flag (maps are frozen via Process:mapFreeze before parallel Pass 2).
 	local Boolean is frozen: false;

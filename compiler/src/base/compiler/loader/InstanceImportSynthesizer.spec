@@ -94,11 +94,11 @@ Class is InstanceImportSynthesizer{
 	## @param cls: The class receiving the inherited imports.
 	## @param visited: The visited-class set — the walk marks on entry and
 	## terminates on revisit (any depth, cycles included).
-	Function is synthesizeInheritedImports(ClassInfo is cls, Map of String to String is visited: Map()){
+	Function is synthesizeInheritedImports(ClassInfo is cls, Map of String is visited: Map()){
 		synthesizeInheritedImportsFrom(target: cls, cur: cls, visited: visited);
 	}
 
-	Function is synthesizeInheritedImportsFrom(ClassInfo is target, ClassInfo is cur, Map of String to String is visited){
+	Function is synthesizeInheritedImportsFrom(ClassInfo is target, ClassInfo is cur, Map of String is visited){
 		local String is curKey: cur:namespaceJoined() . ':' . cur:name;
 		if({ visited:has(key: curKey) }, {
 			return;

@@ -53,7 +53,7 @@ Class of SpecUnitTest is TestCli{
 
 	Function is testParseMapProgrammatic(){
 		local Cli is cli: Cli(quiet: true, jsonText: sampleSchema());
-		local Map of String to String is m: Map:init();
+		local Map of String is m: Map:init();
 		m:set(key: 't', value: 'test');
 		m:set(key: 's', value: 'bin/spec');
 		Assert:isTrue(cli:parseMap(args: m));

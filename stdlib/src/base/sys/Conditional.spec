@@ -146,7 +146,7 @@ Class is Conditional{
 	##
 	## @param on: The subject value (a String for the runtime path).
 	## @param when: The arm table.
-	Function is match(Any is on, Map of Any to Any is when){
+	Function is match(Any is on, Map[Any, Any] is when){
 		Conditional:dispatchScan(when: when, on: on, index: 0);
 	}
 
@@ -162,7 +162,7 @@ Class is Conditional{
 	## @param when: The arm table.
 	## @param on: The subject value (a String for the runtime path).
 	## @param index: The scan position over the table's key array.
-	held Function is dispatchScan(Map of Any to Any is when, Any is on, Int is index){
+	held Function is dispatchScan(Map[Any, Any] is when, Any is on, Int is index){
 		local Array of String is ks: when:keys();
 		base:sysinternal:Conditional:branch(
 			check: { return index < ks:length(); },

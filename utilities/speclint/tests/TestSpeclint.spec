@@ -81,11 +81,11 @@ Class of SpecUnitTest is TestSpeclint{
 	}
 
 	Function is testGetStringDefaultIsNotice(){
-		local [LintIssue] is issues: :lintSource(src: "Class is F{\n\tFunction of String is pick(Map of String to String is m){\n\t\treturn m:getString(key: 'k', default: '');\n\t}\n}\n");
+		local [LintIssue] is issues: :lintSource(src: "Class is F{\n\tFunction of String is pick(Map of String is m){\n\t\treturn m:getString(key: 'k', default: '');\n\t}\n}\n");
 		Assert:areEqualInt(0, :countKind(issues: issues, wantWarnings: true));
 		Assert:areEqualInt(1, :countKind(issues: issues, wantWarnings: false));
 
-		local [LintIssue] is ok: :lintSource(src: "Class is F{\n\tFunction of String is pick(Map of String to String is m){\n\t\treturn m:getString(key: 'k', default: 'x');\n\t}\n}\n");
+		local [LintIssue] is ok: :lintSource(src: "Class is F{\n\tFunction of String is pick(Map of String is m){\n\t\treturn m:getString(key: 'k', default: 'x');\n\t}\n}\n");
 		Assert:areEqualInt(0, :countKind(issues: ok, wantWarnings: false));
 	}
 
@@ -188,7 +188,7 @@ Class of SpecUnitTest is TestSpeclint{
 		local [LintIssue] is bad: :lintSource(src: "Class is F{\n\treplace [[String]] is using: [\n\t\t['base', 'sys', as Conditional()],\n\t\t['base', 'sys', as Loops()]\n\t];\n\tFunction of Int is go(){\n\t\tlocal Int is x: 1;\n\t\treturn x;\n\t}\n}\n");
 		Assert:areEqualInt(0, :countKind(issues: bad, wantWarnings: true));
 		Assert:areEqualInt(1, :countKind(issues: bad, wantWarnings: false));
-		local [LintIssue] is good: :lintSource(src: "Class is F{\n\tmerge [[String]] is using: [\n\t\t['base', 'struct', Map]\n\t];\n\tFunction of Int is go(Map of String to Int is m){\n\t\treturn m:length();\n\t}\n}\n");
+		local [LintIssue] is good: :lintSource(src: "Class is F{\n\tmerge [[String]] is using: [\n\t\t['base', 'struct', Map]\n\t];\n\tFunction of Int is go(Map of Int is m){\n\t\treturn m:length();\n\t}\n}\n");
 		Assert:areEqualInt(0, :countKind(issues: good, wantWarnings: false));
 	}
 

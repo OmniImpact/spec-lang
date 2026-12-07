@@ -22,7 +22,7 @@ Class of SpecUnitTest is TestResultCore{
 	];
 
 	Function is testOkConstructionAndUnwrap(){
-		local Result of Int to ProbeFailure is r: Result:Ok(value: 41 + 1);
+		local Result[Int, ProbeFailure] is r: Result:Ok(value: 41 + 1);
 		local Int is v: match(on: r, when: [
 			Result:Ok:  local Function of Int(Int is val){ return val; },
 			Result:Err: local Function of Int(SpecError of ProbeFailure is e){ return 0; }
@@ -37,7 +37,7 @@ Class of SpecUnitTest is TestResultCore{
 			kind: ProbeFailure:DENIED,
 			description: 'read access denied'
 		);
-		local Result of Int to ProbeFailure is r: Result:Err(error: err);
+		local Result[Int, ProbeFailure] is r: Result:Err(error: err);
 		local String is kindSeen: '';
 		local String is descSeen: '';
 		local Int is framesSeen: 0;
@@ -60,7 +60,7 @@ Class of SpecUnitTest is TestResultCore{
 
 	Function is testValueYieldComposes(){
 		# The match expression feeds a binary operand and a return position.
-		local Result of Int to ProbeFailure is r: Result:Ok(value: 20);
+		local Result[Int, ProbeFailure] is r: Result:Ok(value: 20);
 		local Int is doubled: match(on: r, when: [
 			Result:Ok:  local Function of Int(Int is val){ return val; },
 			Result:Err: local Function of Int(SpecError of ProbeFailure is e){ return 1; }
@@ -71,8 +71,8 @@ Class of SpecUnitTest is TestResultCore{
 	Function is testRefPayloadAcrossBranches(){
 		# String payload flows through Ok, then a different instantiation
 		# errors: both instantiations coexist and dispatch independently.
-		local Result of String to ProbeFailure is ok: Result:Ok(value: 'carried');
-		local Result of Int to ProbeFailure is bad: Result:Err(error: SpecError:init(kind: ProbeFailure:NOT_FOUND, description: 'missing'));
+		local Result[String, ProbeFailure] is ok: Result:Ok(value: 'carried');
+		local Result[Int, ProbeFailure] is bad: Result:Err(error: SpecError:init(kind: ProbeFailure:NOT_FOUND, description: 'missing'));
 		local String is s: match(on: ok, when: [
 			Result:Ok:  local Function of String(String is val){ return val; },
 			Result:Err: local Function of String(SpecError of ProbeFailure is e){ return e:kindName; }
@@ -88,7 +88,7 @@ Class of SpecUnitTest is TestResultCore{
 	Function is testExhaustivenessApplies(){
 		# The Result enum is a plain payload-variant enum: the checker's
 		# exhaustiveness and redundant-else rules apply to it like any enum.
-		local Result of Int to ProbeFailure is r: Result:Ok(value: 1);
+		local Result[Int, ProbeFailure] is r: Result:Ok(value: 1);
 		local Int is v: match(on: r, when: [
 			Result:Ok:  local Function of Int(Int is val){ return val; },
 			Result:Err: local Function of Int(SpecError of ProbeFailure is e){ return 0; }

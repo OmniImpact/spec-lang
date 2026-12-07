@@ -10,7 +10,7 @@ Enum is Maybe of T {
 	None
 }
 
-Enum is Result of T to E {
+Enum is Result[T, E] {
 	Ok(T is value),
 	Err(E is error)
 }
@@ -65,13 +65,13 @@ Class of SpecUnitTest is TestGenericEnum{
 	}
 
 	Function is testTwoParamResultShape(){
-		local Result of String to Int is ok: Result:Ok(value: 'fine');
+		local Result[String, Int] is ok: Result:Ok(value: 'fine');
 		local String is a: match(on: ok, when: [
 			Result:Ok:  local Function of String(String is v){ return v; },
 			Result:Err: local Function of String(Int is c){ return 'err' . (c as String); }
 		]);
 		Assert:areEqualString('fine', a);
-		local Result of String to Int is bad: Result:Err(error: 7);
+		local Result[String, Int] is bad: Result:Err(error: 7);
 		local String is b: match(on: bad, when: [
 			Result:Ok:  local Function of String(String is v){ return v; },
 			Result:Err: local Function of String(Int is c){ return 'err:' . (c as String); }

@@ -470,7 +470,7 @@ Class is LoopCallLowererHelper{
 		CallData is call,
 		Member is m,
 		Boolean is allPos,
-		Map of String to Expression is fnParams,
+		Map of Expression is fnParams,
 		[String] is bindNames,
 		[String] is bindVals,
 		[IrType] is bindTys,
@@ -530,7 +530,7 @@ Class is LoopCallLowererHelper{
 			ai++;
 		});
 
-		local Map of String to Expression is fnParams: Map();
+		local Map of Expression is fnParams: Map();
 		local [String] is bindNames: [];
 		local [String] is bindVals: [];
 		local [IrType] is bindTys: [];
@@ -550,7 +550,7 @@ Class is LoopCallLowererHelper{
 		InlineScopeSnapshot:clearActiveScope(b: b);
 		b:inlineFnParams: fnParams;
 		b:inInlineLoopCallee: true;
-		local Map of String to Boolean is calleeActive: Map();
+		local Map of Boolean is calleeActive: Map();
 		local Array of String is caKeys: callerSnap:activeMethods:keys();
 		times(count: caKeys:length(), worker: local Function(Int is ki){
 			calleeActive:set(key: caKeys:get(index: ki, default: ''), value: true);
@@ -675,7 +675,7 @@ Class is LoopCallLowererHelper{
 		match(on: fnExpr, when: [
 			Expression:AnonFn: local Function(Type is rt, [Parameter] is ps, [Statement] is bd){
 				b:pushScope();
-				local Map of String to Boolean is paramCaptured: b:computeCapturedParamNames(params: ps, stmts: bd);
+				local Map of Boolean is paramCaptured: b:computeCapturedParamNames(params: ps, stmts: bd);
 				times(count: ps:length(), worker: local Function(Int is pi){
 					local Parameter is p: ps:get(index: pi);
 					local Int is matchIdx: -1;

@@ -11,7 +11,7 @@ Class of SpecUnitTest is TestTrees{
 	];
 
 	Function is testTreeMapInsertSearchRemoveAndGrowth(){
-		local TreeMap of Int to String is tm: TreeMap();
+		local TreeMap[Int, String] is tm: TreeMap();
 		Assert:isTrue(tm:isEmpty());
 
 		# Insert 80 keys in pseudo-shuffled order to stress RB rotations and pool growth (>16)

@@ -21,7 +21,7 @@ Class is DocTreeBuilder{
 		return fullPath;
 	}
 
-	local Function of String is mdNodeLabel(Map of String to DocFileEntry is filesByPath, String is filePath, String is fallback){
+	local Function of String is mdNodeLabel(Map of DocFileEntry is filesByPath, String is filePath, String is fallback){
 		if({ filesByPath:has(key: filePath) }, {
 			local DocFileEntry is fe: filesByPath:get(key: filePath, default: DocFileEntry());
 			if({ fe:title != '' }, { return fe:title; });
@@ -39,8 +39,8 @@ Class is DocTreeBuilder{
 		String is rootDir,
 		Array of String is linkedGuides,
 		Array of String is packageOrder,
-		Map of String to DocPackage is packagesByName,
-		Map of String to DocFileEntry is filesByPath,
+		Map of DocPackage is packagesByName,
+		Map of DocFileEntry is filesByPath,
 		String is filterQuery: ''
 	){
 		local String is lowQ: filterQuery:trim():toLower();

@@ -85,10 +85,10 @@ Class of SpecUnitTest is TestSpecBuild{
 
 	Function is testSpecBuildConfigParsing(){
 		local String is manifest: '{"name": "test_app", "version": "1.2.3", "source": "src/Main.spec", "sourceDirs": ["src", "lib"], "output": "bin/test_app"}';
-		local Result of Map of String to Any to JsonError is r: Json:parseMapResult(text: manifest);
-		local Map of String to Any is cfg: [:];
+		local Result[Map of Any, JsonError] is r: Json:parseMapResult(text: manifest);
+		local Map of Any is cfg: [:];
 		match(on: r, when: [
-			Result:Ok: local Function of Void(Map of String to Any is v){
+			Result:Ok: local Function of Void(Map of Any is v){
 				cfg: v;
 			},
 			Result:Err: local Function of Void(SpecError of JsonError is e){

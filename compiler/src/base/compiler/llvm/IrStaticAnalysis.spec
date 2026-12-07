@@ -163,7 +163,7 @@ Class is IrStaticAnalysis{
 		return false;
 	}
 
-	Function is collectDeclNamesInStmts([Statement] is stmts, Map of String to Boolean is decls){
+	Function is collectDeclNamesInStmts([Statement] is stmts, Map of Boolean is decls){
 		times(count: stmts:length(), worker: local Function(Int is i){
 			local Statement is st: stmts:get(index: i);
 			match(on: st, when: [
@@ -265,7 +265,7 @@ Class is IrStaticAnalysis{
 	## ensures Function parameters are only invoked directly (never forwarded as
 	## closure values to other calls), untyped Function parameters are never
 	## consumed as values, and the body does not declare `local Any` temporaries.
-	local Function of Boolean is inlineReceiverBodySafe([Statement] is stmts, Map of String to Boolean is fnParams, Map of String to Boolean is untypedFnParams){
+	local Function of Boolean is inlineReceiverBodySafe([Statement] is stmts, Map of Boolean is fnParams, Map of Boolean is untypedFnParams){
 		local Boolean is safe: true;
 		while([Int is si: 0], { safe && si < stmts:length() }, {
 			local Statement is st: stmts:get(index: si);
@@ -296,8 +296,8 @@ Class is IrStaticAnalysis{
 
 	local Function of Boolean is inlineReceiverExprSafe(
 		Expression is expr,
-		Map of String to Boolean is fnParams,
-		Map of String to Boolean is untypedFnParams,
+		Map of Boolean is fnParams,
+		Map of Boolean is untypedFnParams,
 		Boolean is asStmt
 	){
 		local Boolean is safe: true;
@@ -394,8 +394,8 @@ Class is IrStaticAnalysis{
 		});
 		local Int is fnCount: 0;
 		local Boolean is ok: true;
-		local Map of String to Boolean is fnParamSet: Map();
-		local Map of String to Boolean is untypedFnParamSet: Map();
+		local Map of Boolean is fnParamSet: Map();
+		local Map of Boolean is untypedFnParamSet: Map();
 		while([Int is pi: 0], { ok && pi < found:params:length() }, {
 			local Parameter is p: found:params:get(index: pi);
 			local Boolean is hasArg: false;
@@ -448,7 +448,7 @@ Class is IrStaticAnalysis{
 		return empty;
 	}
 
-	Function is collectDeclNamesInExpr(Expression is expr, Map of String to Boolean is decls){
+	Function is collectDeclNamesInExpr(Expression is expr, Map of Boolean is decls){
 		match(on: expr, when: [
 			Expression:Unary: local Function(String is _op, Expression is operand){
 				collectDeclNamesInExpr(expr: operand, decls: decls);
@@ -576,7 +576,7 @@ Class is IrStaticAnalysis{
 			|| cnm == 'loop' || cnm == 'match' || cnm == 'lazy' || cnm == 'eval' || cnm == 'try';
 	}
 
-	Function is collectAllAnonCapturesInStmts([Statement] is stmts, Map of String to Boolean is decls, Map of String to Boolean is out){
+	Function is collectAllAnonCapturesInStmts([Statement] is stmts, Map of Boolean is decls, Map of Boolean is out){
 		times(count: stmts:length(), worker: local Function(Int is i){
 			local Statement is st: stmts:get(index: i);
 			match(on: st, when: [
@@ -601,17 +601,17 @@ Class is IrStaticAnalysis{
 	## by any non-inlined closure inside [stmts]. Prevents unrelated closures
 	## elsewhere in the enclosing method from forcing heap SpecBox allocation on
 	## an inlined loop parameter that happens to share the same variable name.
-	Function of Map of String to Boolean is computeCapturedParamNames([Parameter] is params, [Statement] is stmts){
-		local Map of String to Boolean is decls: Map();
+	Function of Map of Boolean is computeCapturedParamNames([Parameter] is params, [Statement] is stmts){
+		local Map of Boolean is decls: Map();
 		times(count: params:length(), worker: local Function(Int is pi){
 			decls:set(key: params:get(index: pi):name, value: true);
 		});
-		local Map of String to Boolean is out: Map();
+		local Map of Boolean is out: Map();
 		collectAllAnonCapturesInStmts(stmts: stmts, decls: decls, out: out);
 		return out;
 	}
 
-	Function is collectAllAnonCapturesInExpr(Expression is expr, Map of String to Boolean is decls, Map of String to Boolean is out){
+	Function is collectAllAnonCapturesInExpr(Expression is expr, Map of Boolean is decls, Map of Boolean is out){
 		match(on: expr, when: [
 			Expression:Unary: local Function(String is _op, Expression is operand){
 				collectAllAnonCapturesInExpr(expr: operand, decls: decls, out: out);
@@ -714,12 +714,12 @@ Class is IrStaticAnalysis{
 				});
 			},
 			Expression:AnonFn: local Function(Type is _rt, [Parameter] is subParams, [Statement] is subBody){
-				local Map of String to Boolean is subBound: Map();
+				local Map of Boolean is subBound: Map();
 				times(count: subParams:length(), worker: local Function(Int is pi){
 					local Parameter is sp: subParams:get(index: pi);
 					subBound:set(key: sp:name, value: true);
 				});
-				local Map of String to Boolean is seen: Map();
+				local Map of Boolean is seen: Map();
 				local Array of String is caps: Array();
 				collectFreeInStmts(stmts: subBody, bound: subBound, outerSlots: decls, seen: seen, out: caps);
 				times(count: caps:length(), worker: local Function(Int is ci){
@@ -737,7 +737,7 @@ Class is IrStaticAnalysis{
 		return findCustomErrorHandlerWalk(clsName: clsName, visited: Map());
 	}
 
-	local Function of String is findCustomErrorHandlerWalk(String is clsName, Map of String to Boolean is visited){
+	local Function of String is findCustomErrorHandlerWalk(String is clsName, Map of Boolean is visited){
 		if({ clsName == '' || clsName == 'Class' || clsName == 'Stringable' || clsName == 'Loadable' || clsName == 'Any' || clsName == 'Enum' }, {
 			return '';
 		});
@@ -773,7 +773,7 @@ Class is IrStaticAnalysis{
 		return '';
 	}
 
-	local Function is collectCallsInStmts([Statement] is stmts, Map of String to Boolean is fnVars, Array of String is outCalls, String is curClsName: ''){
+	local Function is collectCallsInStmts([Statement] is stmts, Map of Boolean is fnVars, Array of String is outCalls, String is curClsName: ''){
 		times(count: stmts:length(), worker: local Function(Int is i){
 			local Statement is st: stmts:get(index: i);
 			match(on: st, when: [
@@ -801,7 +801,7 @@ Class is IrStaticAnalysis{
 		});
 	}
 
-	local Function is collectCallsInExpr(Expression is expr, Map of String to Boolean is fnVars, Array of String is outCalls, String is curClsName: ''){
+	local Function is collectCallsInExpr(Expression is expr, Map of Boolean is fnVars, Array of String is outCalls, String is curClsName: ''){
 		match(on: expr, when: [
 			Expression:Unary: local Function(String is _op, Expression is opnd){
 				collectCallsInExpr(expr: opnd, fnVars: fnVars, outCalls: outCalls, curClsName: curClsName);
@@ -942,14 +942,14 @@ Class is IrStaticAnalysis{
 	){
 		if({ b:bindings:isSysinternal(cls: cls) }, { return; });
 		local String is sname: b:irStructNameForClass(cls: cls);
-		local Map of String to Int is mCounts: Map();
+		local Map of Int is mCounts: Map();
 		times(count: cls:members:length(), worker: local Function(Int is mi){
 			local Member is m: cls:members:get(index: mi);
 			if({ m:kind != MemberKind:METHOD || m:body:length() == 0 || m:name == 'destroy' }, { return; });
 			local Int is ovIdx: mCounts:get(key: m:name, default: 0);
 			mCounts:set(key: m:name, value: ovIdx + 1);
 			local String is fnSym: if({ ovIdx > 0 }, { "{{sname}}_{{m:name}}_{{(ovIdx + 1)}}" }, { "{{sname}}_{{m:name}}" });
-			local Map of String to Boolean is fnVars: Map();
+			local Map of Boolean is fnVars: Map();
 			times(count: m:params:length(), worker: local Function(Int is pi){
 				local Parameter is p: m:params:get(index: pi);
 				if({ p:paramType:isFunction() }, { fnVars:set(key: p:name, value: true); });
@@ -1220,9 +1220,9 @@ Class is IrStaticAnalysis{
 
 	Function is collectFreeInStmts(
 		[Statement] is stmts,
-		Map of String to Boolean is bound,
-		Map of String to Boolean is outerSlots,
-		Map of String to Boolean is seen,
+		Map of Boolean is bound,
+		Map of Boolean is outerSlots,
+		Map of Boolean is seen,
 		Array of String is out
 	){
 		times(count: stmts:length(), worker: local Function(Int is i){
@@ -1252,9 +1252,9 @@ Class is IrStaticAnalysis{
 
 	local Function is collectFreeInExpr(
 		Expression is expr,
-		Map of String to Boolean is bound,
-		Map of String to Boolean is outerSlots,
-		Map of String to Boolean is seen,
+		Map of Boolean is bound,
+		Map of Boolean is outerSlots,
+		Map of Boolean is seen,
 		Array of String is out
 	){
 		match(on: expr, when: [
@@ -1334,7 +1334,7 @@ Class is IrStaticAnalysis{
 				});
 			},
 			Expression:AnonFn: local Function(Type is _rt, [Parameter] is subParams, [Statement] is subBody){
-				local Map of String to Boolean is subBound: Map();
+				local Map of Boolean is subBound: Map();
 				local Array of String is bKeys: bound:keys();
 				times(count: bKeys:length(), worker: local Function(Int is bi){
 					subBound:set(key: bKeys:get(index: bi, default: ''), value: true);

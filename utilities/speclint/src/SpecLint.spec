@@ -40,7 +40,7 @@ Class is SpecLint{
 		['base', 'sys', as Time()]
 	];
 
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local Cli is cli: Cli():parseOrExit();
 
 		local Int is startMs: Time:monotonicMs();

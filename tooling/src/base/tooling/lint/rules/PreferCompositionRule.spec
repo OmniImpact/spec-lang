@@ -9,7 +9,7 @@ Class of LintRule is PreferCompositionRule{
 		['base', 'tooling', 'lint', LintRule]
 	];
 
-	local Map of String to String is localVars: Map();
+	local Map of String is localVars: Map();
 
 	replace Function of String is id(){
 		return 'prefer-composition';

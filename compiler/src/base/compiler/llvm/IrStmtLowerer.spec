@@ -51,7 +51,7 @@ Class is IrStmtLowerer{
 		b:ownedSlots: [];
 		b:resetScopes();
 
-		local Map of String to Boolean is decls: Map();
+		local Map of Boolean is decls: Map();
 		times(count: m:params:length(), worker: local Function(Int is dpi){
 			local Parameter is dp: m:params:get(index: dpi);
 			decls:set(key: dp:name, value: true);

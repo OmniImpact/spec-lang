@@ -13,11 +13,11 @@ Class is ForecastParser{
 
 	## Parses [rawJson] into a [ForecastReport], capturing any JSON error in [ForecastReport:errorMessage].
 	Function of ForecastReport is parse(String is rawJson){
-		local Result of Map of String to Any to JsonError is rootR: parseMapResult(text: rawJson);
-		local Map of String to Any is root: Map();
+		local Result[Map of Any, JsonError] is rootR: parseMapResult(text: rawJson);
+		local Map of Any is root: Map();
 		local String is parseMsg: '';
 		match(on: rootR, when: [
-			Result:Ok: local Function of Void(Map of String to Any is v){
+			Result:Ok: local Function of Void(Map of Any is v){
 				root: v;
 			},
 			Result:Err: local Function of Void(SpecError of JsonError is e){

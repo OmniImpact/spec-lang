@@ -30,10 +30,10 @@ Class is FileWatcher{
 	local Boolean is running: false;
 	local Boolean is stopRequested: false;
 	local Int is lastFallbackScanMs: 0;
-	local Map of String to Int is pendingKind: [:];
-	local Map of String to Int is pendingMs: [:];
-	local Map of String to Int is snapshotMtime: [:];
-	local Map of String to Int is snapshotSize: [:];
+	local Map of Int is pendingKind: [:];
+	local Map of Int is pendingMs: [:];
+	local Map of Int is snapshotMtime: [:];
+	local Map of Int is snapshotSize: [:];
 
 	local Function of Int is cstrOf(String is s){
 		local Int is sAddr: Mem:objToAddr(obj: s);
@@ -98,7 +98,7 @@ Class is FileWatcher{
 		});
 	}
 
-	local Function is scanSnapshotRecursive(String is dirPath, Map of String to Int is mtimes, Map of String to Int is sizes){
+	local Function is scanSnapshotRecursive(String is dirPath, Map of Int is mtimes, Map of Int is sizes){
 		local Array of String is entries: Dir:dirList(path: dirPath);
 		local Int is i: 0;
 		while({ i < entries:length() }, {
@@ -237,8 +237,8 @@ Class is FileWatcher{
 			local Int is nowMs: Time:monotonicMs();
 			if({ nowMs - lastFallbackScanMs >= fallbackPollMs }, {
 				lastFallbackScanMs: nowMs;
-				local Map of String to Int is nextMtime: [:];
-				local Map of String to Int is nextSize: [:];
+				local Map of Int is nextMtime: [:];
+				local Map of Int is nextSize: [:];
 				:scanSnapshotRecursive(dirPath: rootPath, mtimes: nextMtime, sizes: nextSize);
 				local Array of String is newKeys: nextMtime:keys();
 				local Int is i: 0;

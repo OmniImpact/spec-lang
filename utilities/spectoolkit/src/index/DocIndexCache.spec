@@ -35,7 +35,7 @@ Class is DocIndexCache{
 		return out;
 	}
 
-	local Function is writeStringMap(BinaryWriter is w, Map of String to String is m){
+	local Function is writeStringMap(BinaryWriter is w, Map of String is m){
 		local Array of String is keys: m:keys();
 		w:writeUVarint(v: keys:length());
 		local Int is i: 0;
@@ -47,9 +47,9 @@ Class is DocIndexCache{
 		});
 	}
 
-	local Function of Map of String to String is readStringMap(BinaryReader is r){
+	local Function of Map of String is readStringMap(BinaryReader is r){
 		local Int is count: r:readUVarintOr(default: 0);
-		local Map of String to String is out: [:];
+		local Map of String is out: [:];
 		local Int is i: 0;
 		while({ i < count }, {
 			local String is k: r:readStringOr(default: '');
@@ -61,7 +61,7 @@ Class is DocIndexCache{
 	}
 
 	## Persists [filesByPath] into the binary cache file at [path].
-	Function is save(String is path, Map of String to DocFileEntry is filesByPath){
+	Function is save(String is path, Map of DocFileEntry is filesByPath){
 		if({ path == '' }, { return; });
 
 		local BinaryWriter is w: BinaryWriter(initialCapacity: 4096);
@@ -109,7 +109,7 @@ Class is DocIndexCache{
 	}
 
 	## Loads cached entries from [path] into [filesByPath]; returns `true` if a valid cache was read.
-	Function of Boolean is load(String is path, Map of String to DocFileEntry is filesByPath){
+	Function of Boolean is load(String is path, Map of DocFileEntry is filesByPath){
 		if({ path == '' || !fileExists(path: path) }, { return false; });
 
 		local String is raw: fileRead(path: path, default: '', onSuccess: {}, onError: {});
@@ -152,8 +152,8 @@ Class is DocIndexCache{
 				si: si + 1;
 			});
 
-			local Map of String to String is bef: readStringMap(r: r);
-			local Map of String to String is aft: readStringMap(r: r);
+			local Map of String is bef: readStringMap(r: r);
+			local Map of String is aft: readStringMap(r: r);
 			local Array of String is lnk: readStringArray(r: r);
 
 			if({ fPath != '' }, {

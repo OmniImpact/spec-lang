@@ -12,7 +12,7 @@ Class is TheoFractal{
 		['theofractal', 'view', ExplorerFrame]
 	];
 
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		Cli():parseOrExit();
 		local TheoApp is app: TheoApp(theme: TheoTheme());
 		local ExplorerViewModel is vm: ExplorerViewModel(onQuit: { app:quit(); });

@@ -47,9 +47,9 @@ Class is SettingsModel{
 		});
 		hasPersistedConfig: true;
 		local Json is j: Json();
-		local Map of String to Any is obj: Map();
+		local Map of Any is obj: Map();
 		match(on: j:parseMapResult(text: raw), when: [
-			Result:Ok: local Function(Map of String to Any is m){ obj: m; }
+			Result:Ok: local Function(Map of Any is m){ obj: m; }
 		], default: {});
 		local String is presetStr: j:getString(obj: obj, key: 'theme', default: 'light'):toLower();
 		themePreset: if({ presetStr == 'dark' }, { ThemePreset:DARK }, { ThemePreset:LIGHT });
@@ -72,7 +72,7 @@ Class is SettingsModel{
 	}
 
 	Function is save(){
-		local Map of String to Any is obj: Map();
+		local Map of Any is obj: Map();
 		obj:set(key: 'theme', value: if({ themePreset == ThemePreset:DARK }, { 'dark' }, { 'light' }));
 		obj:set(key: 'docTextDeltaPt', value: JsonNumber(rawText: docTextDeltaPt as String, isFloating: true));
 		obj:set(key: 'baseTextPt', value: JsonNumber(rawText: baseTextPt as String, isFloating: true));

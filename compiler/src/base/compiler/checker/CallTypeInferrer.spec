@@ -279,8 +279,8 @@ Class is CallTypeInferrer{
 			]);
 		});
 		local Boolean is bareIsValue: bareIsBranch && expr:argCount() == 3 && expected != '' && !tc:isVoid(t: expected) && bareArg1Anon && bareArg2Anon;
-		local Map of String to SemType is savedLoopVars: Map();
-		local Map of String to String is savedLoopLazyVars: Map();
+		local Map of SemType is savedLoopVars: Map();
+		local Map of String is savedLoopLazyVars: Map();
 		local Boolean is bareHasLoopVars: false;
 		if({ provider == 'Loops' }, {
 			local Array of String is lvKeys: tc:localVars:keys();
@@ -472,12 +472,12 @@ Class is CallTypeInferrer{
 	}
 
 	Function of String is inferWhileLoopCall(Expression is expr, CallData is call, String is targetType, String is method){
-		local Map of String to SemType is savedWhileVars: Map();
+		local Map of SemType is savedWhileVars: Map();
 		local Array of String is existingKeys: tc:localVars:keys();
 		existingKeys:each(action: local Function(String is k){
 			savedWhileVars:set(key: k, value: tc:localVars:get(key: k, default: SemTypes:EMPTY));
 		});
-		local Map of String to String is savedWhileLazyVars: Map();
+		local Map of String is savedWhileLazyVars: Map();
 		if({ tc:inLazyBlock }, {
 			local Array of String is lExistingKeys: tc:lazyLocalVars:keys();
 			lExistingKeys:each(action: local Function(String is k){
@@ -734,9 +734,9 @@ Class is CallTypeInferrer{
 					local Parameter is hp0: heldCallFn:params:get(index: 0);
 					local SemType is hp0Sem: tc:semTypeFromAst(t: hp0:paramType);
 					local NamedArg is ca0: call:args:get(index: 0);
-					local Map of String to Boolean is hTpSet: Map();
+					local Map of Boolean is hTpSet: Map();
 					hTpSet:set(key: tp0, value: true);
-					local Map of String to SemType is hBindings: Map();
+					local Map of SemType is hBindings: Map();
 					if({ hp0Sem:unify(concrete: ca0:value:getSemType(), typeParams: hTpSet, bindings: hBindings) && hBindings:has(key: tp0) }, {
 						inferredArgT: hBindings:get(key: tp0, default: SemTypes:EMPTY):toKey();
 					});
@@ -1244,7 +1244,7 @@ Class is CallTypeInferrer{
 		local Boolean is savedValBranch: tc:inValueBranch;
 		local String is savedYieldExp: tc:currentYieldExpected;
 		local Boolean is savedInLazy: tc:inLazyBlock;
-		local Map of String to String is savedLazyLocals: tc:lazyLocalVars;
+		local Map of String is savedLazyLocals: tc:lazyLocalVars;
 
 		tc:inBranchClosure: false;
 		tc:inValueBranch: expected != '' && !tc:isVoid(t: expected);

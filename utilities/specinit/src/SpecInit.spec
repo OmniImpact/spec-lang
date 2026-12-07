@@ -14,7 +14,7 @@ Class is SpecInit{
 		['base', 'tooling', 'init', [ProjectScaffolder, ScaffoldResult]]
 	];
 
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local Cli is cli: Cli():parseOrExit();
 		local Array of String is pos: cli:positionals();
 		local String is targetPath: pos:get(index: 0, default: '');

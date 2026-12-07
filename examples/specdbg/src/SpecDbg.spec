@@ -58,7 +58,7 @@ Class is SpecDbg{
 		return last;
 	}
 
-	local Function is addBreakpointSpec(Map of String to Array of Int is bpMap, String is spec){
+	local Function is addBreakpointSpec(Map of Array of Int is bpMap, String is spec){
 		local Int is colon: lastColonIndex(s: spec);
 		if({ colon <= 0 || colon + 1 >= spec:length() }, { return; });
 		local String is file: spec:substring(start: 0, end: colon);
@@ -71,7 +71,7 @@ Class is SpecDbg{
 		lines:add(item: line);
 	}
 
-	local Function is applyAllBreakpoints(DapClient is client, Map of String to Array of Int is bpMap){
+	local Function is applyAllBreakpoints(DapClient is client, Map of Array of Int is bpMap){
 		local Array of String is files: bpMap:keys();
 		times(count: files:length(), worker: local Function(Int is i){
 			local String is file: files:get(index: i);
@@ -81,7 +81,7 @@ Class is SpecDbg{
 		});
 	}
 
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		if({ args:has(key: 'help') || args:has(key: 'h') }, {
 			printUsage();
 			Process:exit(status: 0);
@@ -96,7 +96,7 @@ Class is SpecDbg{
 		local String is gdbPath: args:get(key: 'gdb', default: DbgStrings:DEFAULT_GDB);
 		local Boolean is batchMode: args:has(key: 'batch');
 		local Boolean is stopAtEntry: args:has(key: 'stop-at-entry');
-		local Map of String to Array of Int is bpMap: Map();
+		local Map of Array of Int is bpMap: Map();
 
 		local String is rawBreaks: args:get(key: 'break', default: args:get(key: 'b', default: ''));
 		if({ rawBreaks != '' }, {

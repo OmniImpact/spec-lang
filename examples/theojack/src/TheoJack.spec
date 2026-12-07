@@ -14,7 +14,7 @@ Class is TheoJack{
 		['theojack', 'view', [HomeFrame, OptionsFrame, RulesFrame, GameFrame]]
 	];
 
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		Cli():parseOrExit();
 		local TheoApp is app: TheoApp();
 		local OptionsStorage is storage: OptionsStorage();

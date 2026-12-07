@@ -22,7 +22,7 @@ Class is SpecLspServer{
 	SpecLanguageService is service: SpecLanguageService();
 	Boolean is shutdownRequested: false;
 
-	local Function is handleInitialize(Any is reqId, Map of String to Any is params){
+	local Function is handleInitialize(Any is reqId, Map of Any is params){
 		local String is rootUri: Json:getString(obj: params, key: 'rootUri');
 		if({ rootUri != '' }, {
 			service:workspaceRoot: proto:uriToPath(uri: rootUri);
@@ -31,36 +31,36 @@ Class is SpecLspServer{
 			if({ rootPath != '' }, { service:workspaceRoot: rootPath; });
 		});
 
-		local Map of String to Any is syncOpts: [:];
+		local Map of Any is syncOpts: [:];
 		syncOpts['openClose']: proto:jBool(b: true);
 		syncOpts['change']: proto:jInt(n: 1);
 		syncOpts['save']: proto:jBool(b: true);
 
-		local Map of String to Any is compOpts: [:];
+		local Map of Any is compOpts: [:];
 		compOpts['triggerCharacters']: Array([':']);
 
-		local Map of String to Any is caps: [:];
+		local Map of Any is caps: [:];
 		caps['textDocumentSync']: syncOpts;
 		caps['hoverProvider']: proto:jBool(b: true);
 		caps['definitionProvider']: proto:jBool(b: true);
 		caps['completionProvider']: compOpts;
 
-		local Map of String to Any is info: [:];
+		local Map of Any is info: [:];
 		info['name']: 'speclsp';
 		info['version']: '0.1.0';
 
-		local Map of String to Any is result: [:];
+		local Map of Any is result: [:];
 		result['capabilities']: caps;
 		result['serverInfo']: info;
 		proto:sendResponse(reqId: reqId, result: result);
 	}
 
 	## Dispatches a single decoded JSON-RPC request/notification [req].
-	Function is handleRequest(Map of String to Any is req){
+	Function is handleRequest(Map of Any is req){
 		local String is method: Json:getString(obj: req, key: 'method');
 		local Boolean is hasId: req:has(key: 'id');
 		local Any is reqId: if({ hasId }, { req['id'] }, { JsonNull() });
-		local Map of String to Any is params: Json:getObject(obj: req, key: 'params');
+		local Map of Any is params: Json:getObject(obj: req, key: 'params');
 
 		match(on: method, when: [
 			'initialize': { handleInitialize(reqId: reqId, params: params); },
@@ -71,35 +71,35 @@ Class is SpecLspServer{
 			},
 			'exit': { Process:exit(status: if({ shutdownRequested }, { 0 }, { 1 })); },
 			'textDocument/didOpen': {
-				local Map of String to Any is td: Json:getObject(obj: params, key: 'textDocument');
+				local Map of Any is td: Json:getObject(obj: params, key: 'textDocument');
 				local String is uri: Json:getString(obj: td, key: 'uri');
 				local String is text: Json:getString(obj: td, key: 'text');
 				proto:publishDiagnostics(uri: uri, diags: service:openDocument(uri: uri, text: text));
 			},
 			'textDocument/didChange': {
-				local Map of String to Any is td: Json:getObject(obj: params, key: 'textDocument');
+				local Map of Any is td: Json:getObject(obj: params, key: 'textDocument');
 				local String is uri: Json:getString(obj: td, key: 'uri');
 				local Array is changes: Json:getArray(obj: params, key: 'contentChanges');
 				if({ changes:length() > 0 }, {
-					local Map of String to Any is ch: Json:getObjectAt(arr: changes, index: changes:length() - 1);
+					local Map of Any is ch: Json:getObjectAt(arr: changes, index: changes:length() - 1);
 					local String is text: Json:getString(obj: ch, key: 'text');
 					proto:publishDiagnostics(uri: uri, diags: service:updateDocument(uri: uri, text: text));
 				});
 			},
 			'textDocument/didSave': {
-				local Map of String to Any is td: Json:getObject(obj: params, key: 'textDocument');
+				local Map of Any is td: Json:getObject(obj: params, key: 'textDocument');
 				local String is uri: Json:getString(obj: td, key: 'uri');
 				proto:publishDiagnostics(uri: uri, diags: service:saveDocument(uri: uri));
 			},
 			'textDocument/didClose': {
-				local Map of String to Any is td: Json:getObject(obj: params, key: 'textDocument');
+				local Map of Any is td: Json:getObject(obj: params, key: 'textDocument');
 				local String is uri: Json:getString(obj: td, key: 'uri');
 				service:closeDocument(uri: uri);
 				proto:publishDiagnostics(uri: uri, diags: Array());
 			},
 			'textDocument/hover': {
-				local Map of String to Any is td: Json:getObject(obj: params, key: 'textDocument');
-				local Map of String to Any is pos: Json:getObject(obj: params, key: 'position');
+				local Map of Any is td: Json:getObject(obj: params, key: 'textDocument');
+				local Map of Any is pos: Json:getObject(obj: params, key: 'position');
 				local String is md: service:hoverAt(
 					uri: Json:getString(obj: td, key: 'uri'),
 					line0: Json:getInt(obj: pos, key: 'line', default: 0),
@@ -108,17 +108,17 @@ Class is SpecLspServer{
 				if({ md == '' }, {
 					proto:sendResponse(reqId: reqId, result: JsonNull());
 				}, {
-					local Map of String to Any is contents: [:];
+					local Map of Any is contents: [:];
 					contents['kind']: 'markdown';
 					contents['value']: md;
-					local Map of String to Any is res: [:];
+					local Map of Any is res: [:];
 					res['contents']: contents;
 					proto:sendResponse(reqId: reqId, result: res);
 				});
 			},
 			'textDocument/definition': {
-				local Map of String to Any is td: Json:getObject(obj: params, key: 'textDocument');
-				local Map of String to Any is pos: Json:getObject(obj: params, key: 'position');
+				local Map of Any is td: Json:getObject(obj: params, key: 'textDocument');
+				local Map of Any is pos: Json:getObject(obj: params, key: 'position');
 				local String is locJson: service:definitionJsonAt(
 					uri: Json:getString(obj: td, key: 'uri'),
 					line0: Json:getInt(obj: pos, key: 'line', default: 0),
@@ -131,8 +131,8 @@ Class is SpecLspServer{
 				});
 			},
 			'textDocument/completion': {
-				local Map of String to Any is td: Json:getObject(obj: params, key: 'textDocument');
-				local Map of String to Any is pos: Json:getObject(obj: params, key: 'position');
+				local Map of Any is td: Json:getObject(obj: params, key: 'textDocument');
+				local Map of Any is pos: Json:getObject(obj: params, key: 'position');
 				local Array of String is items: service:completionsAt(
 					uri: Json:getString(obj: td, key: 'uri'),
 					line0: Json:getInt(obj: pos, key: 'line', default: 0),

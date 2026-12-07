@@ -15,7 +15,7 @@ Class of SpecUnitTest is TestFlexibleMap{
 	];
 
 	Function is testIntKeysAndGrowth(){
-		local Map of Int to String is m: [1: 'one', 2: 'two'];
+		local Map[Int, String] is m: [1: 'one', 2: 'two'];
 		Assert:areEqualInt(2, m:length());
 		Assert:areEqualString('one', m:get(key: 1, default: ''));
 		Assert:areEqualString('two', m[2]);
@@ -34,7 +34,7 @@ Class of SpecUnitTest is TestFlexibleMap{
 		});
 		Assert:areEqualInt(4, sumKeys);
 
-		local Map of Int to Int is big: Map:init();
+		local Map[Int, Int] is big: Map:init();
 		local Int is i: 0;
 		while({ i < 30 }, {
 			big:set(key: i, value: i * 10);
@@ -48,7 +48,7 @@ Class of SpecUnitTest is TestFlexibleMap{
 	}
 
 	Function is testBooleanKeys(){
-		local Map of Boolean to Int is m: [true: 100, false: 200];
+		local Map[Boolean, Int] is m: [true: 100, false: 200];
 		Assert:areEqualInt(2, m:length());
 		Assert:areEqualInt(100, m:get(key: true, default: 0));
 		Assert:areEqualInt(200, m[false]);
@@ -71,7 +71,7 @@ Class of SpecUnitTest is TestFlexibleMap{
 	}
 
 	Function is testFloatKeys(){
-		local Map of Float to String is m: [1.5: 'one-half', -0.0: 'zero'];
+		local Map[Float, String] is m: [1.5: 'one-half', -0.0: 'zero'];
 		Assert:areEqualInt(2, m:length());
 		Assert:areEqualString('one-half', m:get(key: 1.5, default: ''));
 		Assert:areEqualString('zero', m:get(key: 0.0, default: ''));
@@ -91,7 +91,7 @@ Class of SpecUnitTest is TestFlexibleMap{
 	}
 
 	Function is testEnumKeys(){
-		local Map of Color to String is names: [
+		local Map[Color, String] is names: [
 			Color:Red: 'crimson',
 			Color:Green: 'emerald'
 		];
@@ -116,7 +116,7 @@ Class of SpecUnitTest is TestFlexibleMap{
 	}
 
 	Function is testStringMapGrowthFromEightBuckets(){
-		local Map of String to Int is m: [:];
+		local Map of Int is m: [:];
 		local Int is i: 0;
 		while({ i < 32 }, {
 			m:set(key: 'key_' . i, value: i * 3);

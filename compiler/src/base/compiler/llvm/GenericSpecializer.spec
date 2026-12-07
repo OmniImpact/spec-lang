@@ -13,30 +13,30 @@ Class is GenericSpecializer{
 	];
 
 	ClassBindings is bindings: ClassBindings:init();
-	Map of String to ClassInfo is templates: Map:init();
-	Map of String to Boolean is seenClassNames: Map:init();
-	Map of String to String is specKeyToMangled: Map:init();
-	Map of String to String is specBaseMap: Map:init();
+	Map of ClassInfo is templates: Map:init();
+	Map of Boolean is seenClassNames: Map:init();
+	Map of String is specKeyToMangled: Map:init();
+	Map of String is specBaseMap: Map:init();
 	## Templates whose BARE name appears in any emitted type spelling —
 	## a receiver, a parameter, a field, a local. Their template copy is
 	## still live code (no instantiation exists to serve those sites).
-	Map of String to Boolean is bareTemplateUsed: Map:init();
-	Map of String to ClassInfo is specClassMap: Map:init();
-	Map of String to [Type] is specClassArgsMap: Map();
+	Map of Boolean is bareTemplateUsed: Map:init();
+	Map of ClassInfo is specClassMap: Map:init();
+	Map of [Type] is specClassArgsMap: Map();
 	Array of String is pendingBaseNames: Array();
 	[[Type]] is pendingTypeArgs: [];
 	Array of String is pendingMangledNames: Array();
 
-	Map of String to Member is genericMethods: Map:init();
-	Map of String to String is genericMethodTypeParam: Map:init();
-	Map of String to ClassInfo is genericMethodOwners: Map:init();
-	Map of String to String is specMethodKeyToName: Map:init();
+	Map of Member is genericMethods: Map:init();
+	Map of String is genericMethodTypeParam: Map:init();
+	Map of ClassInfo is genericMethodOwners: Map:init();
+	Map of String is specMethodKeyToName: Map:init();
 	Array of String is pendingMethodOwners: Array();
 	Array of String is pendingMethodNames: Array();
 	[Type] is pendingMethodArgTypes: [];
 	Array of String is pendingMethodMangled: Array();
 	String is curOwnerClassName: '';
-	local Map of String to SemType is semTypeCache: Map:init();
+	local Map of SemType is semTypeCache: Map:init();
 
 	Function of SemType is cachedNamedSemType(String is name){
 		if({ name == '' }, { return SemTypes:EMPTY; });
@@ -116,7 +116,7 @@ Class is GenericSpecializer{
 	## type — Function, Class, containers — is implemented on top of
 	## it. A bare object derived of Any is valid, so `Map of String
 	## to Any` instantiates exactly as any typed argument does.
-	Function of Boolean is isConcreteType(Type is t, Map of String to Boolean is tplParams){
+	Function of Boolean is isConcreteType(Type is t, Map of Boolean is tplParams){
 		if({ t:name == '' || t:name == 'Void' || tplParams:has(key: t:name) || (t:name != '|' && !seenClassNames:has(key: t:name) && !templates:has(key: t:name)) }, {
 			return false;
 		});
@@ -130,7 +130,7 @@ Class is GenericSpecializer{
 		return true;
 	}
 
-	Function of Boolean is areAllConcreteTypes([Type] is types, Map of String to Boolean is tplParams){
+	Function of Boolean is areAllConcreteTypes([Type] is types, Map of Boolean is tplParams){
 		local Int is i: 0;
 		while({ i < types:length() }, {
 			if({ !:isConcreteType(t: types:get(index: i), tplParams: tplParams) }, {
@@ -192,7 +192,7 @@ Class is GenericSpecializer{
 	}
 
 	local Function of String is detectMethodTypeParam(Member is m, ClassInfo is cls){
-		local Map of String to Int is paramCounts: Map();
+		local Map of Int is paramCounts: Map();
 		times(count: m:params:length(), worker: local Function(Int is pi){
 			local Parameter is p: m:params:get(index: pi);
 			local Array of String is idents: Array();
@@ -279,14 +279,14 @@ Class is GenericSpecializer{
 		});
 	}
 
-	local Function is instantiatePendingClass(Int is wi, ProgramNode is program, [ClassInfo] is allClasses, Map of String to Boolean is emptyTpl){
+	local Function is instantiatePendingClass(Int is wi, ProgramNode is program, [ClassInfo] is allClasses, Map of Boolean is emptyTpl){
 		local String is baseName: pendingBaseNames:get(index: wi, default: '');
 		local [Type] is tArgs: pendingTypeArgs:get(index: wi);
 		local String is mangledName: pendingMangledNames:get(index: wi, default: '');
 		local ClassInfo is tpl: templates:get(key: baseName, default: ClassInfo(name: '', baseClass: '', members: []));
 		if({ tpl:name == '' }, { return; });
 		curOwnerClassName: mangledName;
-		local Map of String to Type is subst: Map();
+		local Map of Type is subst: Map();
 		local Int is ti: 0;
 		while({ ti < tpl:typeParams:length() && ti < tArgs:length() }, {
 			subst:set(key: tpl:typeParams:get(index: ti), value: tArgs:get(index: ti));
@@ -317,7 +317,7 @@ Class is GenericSpecializer{
 		enqueueNestedSpecClasses(specCls: specCls, program: program, allClasses: allClasses);
 	}
 
-	local Function is instantiatePendingMethod(Int is mwi, Map of String to Boolean is emptyTpl){
+	local Function is instantiatePendingMethod(Int is mwi, Map of Boolean is emptyTpl){
 		local String is mOwner: pendingMethodOwners:get(index: mwi, default: '');
 		local String is mName: pendingMethodNames:get(index: mwi, default: '');
 		local Type is mArgType: pendingMethodArgTypes:get(index: mwi);
@@ -325,7 +325,7 @@ Class is GenericSpecializer{
 		local String is gmKey: "{{mOwner}}:{{mName}}";
 		local String is selfTplName: '';
 		local String is selfSpName: '';
-		local Map of String to Type is mSubst: Map();
+		local Map of Type is mSubst: Map();
 		local ClassInfo is ownerCls: ClassInfo(name: '', baseClass: '', members: []);
 		if({ genericMethods:has(key: gmKey) }, {
 			ownerCls: genericMethodOwners:get(key: gmKey, default: ownerCls);
@@ -405,8 +405,8 @@ Class is GenericSpecializer{
 			return;
 		});
 
-		local Map of String to Type is emptySubst: Map();
-		local Map of String to Boolean is emptyTpl: Map();
+		local Map of Type is emptySubst: Map();
+		local Map of Boolean is emptyTpl: Map();
 		local GenericAstTransformer is baseTx: GenericAstTransformer(
 			gs: :,
 			subst: emptySubst,

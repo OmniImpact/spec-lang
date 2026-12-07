@@ -19,7 +19,7 @@ Class of Buf is Str{
 	];
 
 	## Declared casts: a Str produces an Int through its parser.
-	replace Map of Any to Function is castable: [
+	replace Map[Any, Function] is castable: [
 		Int: parseInt
 	];
 

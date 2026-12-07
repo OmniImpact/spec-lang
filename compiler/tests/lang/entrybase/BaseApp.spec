@@ -9,7 +9,7 @@ Class is BaseApp{
 		['base', 'sys', as Output()]
 	];
 
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		Output:line('[PASS] inherited entry init ran at the owner symbol');
 	}
 }
