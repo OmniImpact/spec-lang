@@ -41,7 +41,7 @@ class SpecBuildRunOptions : RunConfigurationOptions() {
 class SpecBuildConfigurationType : ConfigurationTypeBase(
     "SpecBuildConfiguration",
     "SpecBuild",
-    "Run, build, or test a Spec project using specbuild.json",
+    "Run, build, bundle, or test a Spec project using its <project>.json or specbuild.json manifest",
     AllIcons.RunConfigurations.Application
 ) {
     init {
@@ -101,7 +101,7 @@ class SpecBuildRunConfiguration(
 
 class SpecBuildSettingsEditor : SettingsEditor<SpecBuildRunConfiguration>() {
     private val manifestField = JBTextField()
-    private val subcommandBox = ComboBox(arrayOf("run", "build", "test", "lint", "clean", "specunit"))
+    private val subcommandBox = ComboBox(arrayOf("run", "build", "bundle", "install", "test", "lint", "clean", "specunit"))
     private val extraArgsField = JBTextField()
 
     override fun resetEditorFrom(s: SpecBuildRunConfiguration) {
@@ -225,7 +225,7 @@ class SpecBuildDebugRunner : ProgramRunner<RunnerSettings> {
         }
         if (sourcePath == null) return
 
-        val workDir = if (Files.isRegularFile(targetPath) && targetPath.fileName?.toString() == "specbuild.json") {
+        val workDir = if (Files.isRegularFile(targetPath) && targetPath.fileName?.toString()?.endsWith(".json") == true) {
             targetPath.parent?.toString() ?: basePath
         } else {
             basePath

@@ -8,7 +8,6 @@ Class is TheoEdit{
 		['base', 'cli', Cli],
 		['base', 'theo', [TheoApp, TheoScreen]],
 		['base', 'struct', Map],
-		['base', 'sys', as Output()],
 		['theoedit', 'vm', EditorViewModel],
 		['theoedit', 'view', EditorFrame]
 	];
@@ -26,12 +25,5 @@ Class is TheoEdit{
 		local TheoScreen is screen: TheoScreen(root: rootFrame);
 		rootFrame:bindScreen(screen: screen);
 		app:run(screen: screen);
-	}
-
-	local Function is printUsage(){
-		line(text: 'theoedit — Theo TUI text editor');
-		line(text: 'Usage: theoedit [options] [file]');
-		line(text: '  -h, --help     Show this help message');
-		line(text: '  -v, --version  Show version information');
 	}
 }

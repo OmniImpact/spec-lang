@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Install clang
-        run: sudo apt-get update && sudo apt-get install -y clang
+        run: sudo apt-get update && sudo apt-get install -y clang libstb-dev
       - name: Bootstrap compiler (clang)
         run: CLANG=clang ./bootstrap.sh
       - name: Build specbuild
@@ -29,7 +29,7 @@ jobs:
           bin/specbuild utilities/speclsp/speclsp.json
       - name: Regression suite
         run: |
-          bin/specunit -s bin/spec -t spec/tests -t testcompiler
+          bin/specunit -s bin/spec -t spec/tests -t testcompiler -t utilities/speclint/tests -t utilities/spectoolkit/tests
       - name: Package Linux Artifact
         run: |
           mkdir -p dist
@@ -47,7 +47,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Install clang
-        run: sudo apt-get update && sudo apt-get install -y clang
+        run: sudo apt-get update && sudo apt-get install -y clang libstb-dev
       - name: Bootstrap compiler (clang)
         run: CLANG=clang ./bootstrap.sh
       - name: Build specunit
@@ -56,7 +56,7 @@ jobs:
           bin/specbuild utilities/specunit/specunit.json
       - name: Regression suite
         run: |
-          bin/specunit -s bin/spec -t spec/tests -t testcompiler
+          bin/specunit -s bin/spec -t spec/tests -t testcompiler -t utilities/speclint/tests -t utilities/spectoolkit/tests
 
   macos:
     runs-on: macos-latest
@@ -75,11 +75,15 @@ jobs:
           bin/specbuild utilities/speclsp/speclsp.json
       - name: Regression suite
         run: |
-          bin/specunit -s bin/spec -t spec/tests -t testcompiler
+          bin/specunit -s bin/spec -t spec/tests -t testcompiler -t utilities/speclint/tests -t utilities/spectoolkit/tests
       - name: Build GUI apps
         run: |
-          bin/spec -i examples/specedit/src/SpecEdit.spec -o bin/specedit
-          bin/spec -i examples/suitshape3d/src/SuitShape3D.spec -o bin/suitshape3d
+          bin/specbuild examples/specedit/specedit.json
+          bin/specbuild examples/suitshape3d/suitshape3d.json
+          bin/specbuild examples/suithelloworld/suithelloworld.json
+          bin/specbuild examples/suitshowcase/suitshowcase.json
+          bin/specbuild examples/specterm/specterm.json
+          bin/specbuild utilities/spectoolkit/spectoolkit.json
       - name: Package macOS Artifact
         run: |
           ARCH=$(uname -m)
@@ -98,7 +102,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Install clang
-        run: sudo apt-get update && sudo apt-get install -y clang
+        run: sudo apt-get update && sudo apt-get install -y clang libstb-dev
         # Newer Ubuntu kernels ship vm.mmap_rnd_bits=32, which crashes
         # AddressSanitizer at startup; 28 is the known-good value.
       - name: Lower ASLR entropy for ASan compatibility

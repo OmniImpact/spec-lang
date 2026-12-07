@@ -41,17 +41,17 @@
           "patterns": []
         },
         {
-          "name": "string.interpolated.spec",
-          "begin": "`",
-          "end": "`",
+          "name": "string.quoted.triple.backtick.spec",
+          "begin": "```",
+          "end": "```",
           "patterns": [
             {
               "name": "meta.interpolation.spec",
-              "begin": "\\$\\{",
+              "begin": "\\{\\{",
               "beginCaptures": {
                 "0": { "name": "punctuation.section.embedded.begin.spec" }
               },
-              "end": "\\}",
+              "end": "\\}\\}",
               "endCaptures": {
                 "0": { "name": "punctuation.section.embedded.end.spec" }
               },
@@ -61,7 +61,7 @@
             },
             {
               "name": "constant.character.escape.spec",
-              "match": "\\\\."
+              "match": "\\\\([nrtve\\\\\"'`{]|u[0-9a-fA-F]{4}|u\\{[0-9a-fA-F]{1,6}\\})"
             }
           ]
         },
@@ -71,8 +71,22 @@
           "end": "\"",
           "patterns": [
             {
+              "name": "meta.interpolation.spec",
+              "begin": "\\{\\{",
+              "beginCaptures": {
+                "0": { "name": "punctuation.section.embedded.begin.spec" }
+              },
+              "end": "\\}\\}",
+              "endCaptures": {
+                "0": { "name": "punctuation.section.embedded.end.spec" }
+              },
+              "patterns": [
+                { "include": "$self" }
+              ]
+            },
+            {
               "name": "constant.character.escape.spec",
-              "match": "\\\\[nrt\\\\\"0]"
+              "match": "\\\\([nrtve\\\\\"'`{]|u[0-9a-fA-F]{4}|u\\{[0-9a-fA-F]{1,6}\\})"
             }
           ]
         },
@@ -105,7 +119,7 @@
         },
         {
           "name": "constant.numeric.float.spec",
-          "match": "\\b[0-9][0-9_]*\\.[0-9][0-9_]*([eE][+-]?[0-9_]+)?\\b"
+          "match": "\\b[0-9][0-9_]*\\.[0-9][0-9_]*\\b"
         },
         {
           "name": "constant.numeric.integer.spec",
@@ -130,10 +144,6 @@
         {
           "name": "keyword.other.spec",
           "match": "\\b(is|as|of|to)\\b"
-        },
-        {
-          "name": "variable.language.self.spec",
-          "match": "\\b(self)\\b"
         }
       ]
     },
@@ -141,7 +151,7 @@
       "patterns": [
         {
           "name": "support.type.primitive.spec",
-          "match": "\\b(String|Int|Byte|Float|Boolean|Array|List|Map|Any|Function)\\b"
+          "match": "\\b(String|Str|Int|Int8|Int16|Int32|Int128|ISize|UInt8|UInt16|UInt32|UInt64|UInt128|USize|Byte|Rune|Float|Float32|Boolean|RawPtr|Void|Array|List|Map|Any|Function)\\b"
         },
         {
           "name": "entity.name.type.class.spec",
@@ -161,7 +171,7 @@
       "patterns": [
         {
           "name": "support.function.control.spec",
-          "match": "\\b(if|when|cases|match|while|until|repeat|loop|run|each|map|fold|filter)\\b"
+          "match": "\\b(if|unless|match|try|noneOf|while|until|repeat|times|range|downto|rangeStep|forever|each|map|fold|filter)\\b"
         },
         {
           "name": "support.class.library.spec",
@@ -188,10 +198,6 @@
     "operators": {
       "patterns": [
         {
-          "name": "keyword.operator.assignment.spec",
-          "match": ":="
-        },
-        {
           "name": "keyword.operator.comparison.spec",
           "match": "(==|!=|<=|>=|<|>)"
         },
@@ -201,11 +207,11 @@
         },
         {
           "name": "keyword.operator.bitwise.spec",
-          "match": "(&|\\||\\^|~)"
+          "match": "(<<|>>|&|\\||\\^|~)"
         },
         {
           "name": "keyword.operator.arithmetic.spec",
-          "match": "(\\+|-|\\*|/|%)"
+          "match": "(\\+\\+|--|\\+|-|\\*|/|%)"
         }
       ]
     },

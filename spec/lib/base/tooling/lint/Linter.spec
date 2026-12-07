@@ -49,7 +49,12 @@ Class is Linter{
 		auditClassList: [];
 		auditIssues: [];
 		floorAliases: [];
-		exemptClasses: ['Int', 'Byte', 'Float', 'Boolean', 'String', 'Any', 'Hex', 'Bin', 'Oct', 'Array', 'Map', 'List'];
+		exemptClasses: [
+			'Int', 'Int8', 'Int16', 'Int32', 'Int128', 'ISize',
+			'UInt8', 'UInt16', 'UInt32', 'UInt64', 'UInt128', 'USize',
+			'Byte', 'Rune', 'Float', 'Float32', 'Boolean', 'String', 'Str',
+			'RawPtr', 'Void', 'Any', 'Hex', 'Bin', 'Oct', 'Array', 'Map', 'List'
+		];
 		discoverRules();
 	}
 

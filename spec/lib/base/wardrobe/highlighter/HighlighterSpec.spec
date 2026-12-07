@@ -1,4 +1,4 @@
-#! Package base:scrap
+#! Package base:wardrobe:highlighter
 #! Syntax highlighter for Spec source files (`.spec`), inheriting [Highlighter].
 
 Class of Highlighter is HighlighterSpec{
@@ -29,10 +29,68 @@ Class of Highlighter is HighlighterSpec{
 	}
 
 	local Function of Boolean is isKeyword(String is w){
-		return w == 'Class' || w == 'Enum' || w == 'Function' || w == 'replace' || w == 'held'
-			|| w == 'local' || w == 'is' || w == 'of' || w == 'to' || w == 'as'
-			|| w == 'return' || w == 'if' || w == 'while' || w == 'match'
-			|| w == 'true' || w == 'false' || w == 'null' || w == 'namespace' || w == 'using';
+		return w == 'Class' || w == 'Enum' || w == 'Function' || w == 'replace' || w == 'merge'
+			|| w == 'held' || w == 'local' || w == 'contained' || w == 'is' || w == 'of'
+			|| w == 'to' || w == 'as' || w == 'return' || w == 'if' || w == 'while'
+			|| w == 'match' || w == 'true' || w == 'false' || w == 'namespace' || w == 'using';
+	}
+
+	local Function of Boolean is isHexDigit(Int is b){
+		return isDigit(b: b) || (b >= 97 && b <= 102) || (b >= 65 && b <= 70);
+	}
+
+	local Function of Int is scanDelimitedString(String is lineStr, Int is start, Int is len, Int is quoteByte){
+		local Int is j: start + 1;
+		local Boolean is closedStr: false;
+		while({ j < len && !closedStr }, {
+			local Int is ch: lineStr:byteAt(index: j) & 255;
+			if({ ch == 92 && j + 1 < len }, {
+				j: j + 2;
+			}, {
+				if({ ch == quoteByte }, {
+					j: j + 1;
+					closedStr: true;
+				}, {
+					j: j + 1;
+				});
+			});
+		});
+		return j;
+	}
+
+	local Function of Int is scanTripleString(String is lineStr, Int is start, Int is len, Int is quoteByte){
+		local Int is j: start + 3;
+		local Boolean is closedStr: false;
+		while({ j < len && !closedStr }, {
+			if({ j + 2 < len
+				&& (lineStr:byteAt(index: j) & 255) == quoteByte
+				&& (lineStr:byteAt(index: j + 1) & 255) == quoteByte
+				&& (lineStr:byteAt(index: j + 2) & 255) == quoteByte }, {
+				j: j + 3;
+				closedStr: true;
+			}, {
+				j: j + 1;
+			});
+		});
+		return j;
+	}
+
+	local Function of Int is scanNumber(String is lineStr, Int is start, Int is len){
+		local Int is j: start + 1;
+		if({ (lineStr:byteAt(index: start) & 255) == 48 && j < len }, {
+			local Int is pfx: lineStr:byteAt(index: j) & 255;
+			if({ pfx == 120 || pfx == 88 || pfx == 98 || pfx == 66 || pfx == 111 || pfx == 79 }, {
+				j: j + 1;
+				while({ j < len && (isHexDigit(b: lineStr:byteAt(index: j) & 255) || (lineStr:byteAt(index: j) & 255) == 95) }, {
+					j: j + 1;
+				});
+				return j;
+			});
+		});
+		while({ j < len && (isDigit(b: lineStr:byteAt(index: j) & 255) || (lineStr:byteAt(index: j) & 255) == 46 || (lineStr:byteAt(index: j) & 255) == 95) }, {
+			j: j + 1;
+		});
+		return j;
 	}
 
 	## Executes paint line with [ctx], [theme], [x], [y], ....
@@ -46,29 +104,22 @@ Class of Highlighter is HighlighterSpec{
 				curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: lineStr:substring(start: i, end: len), color: theme:synComment, fpx: fpx, bold: false, italic: true);
 				return;
 			});
-			if({ b == 39 }, {
-				local Int is j: i + 1;
-				local Boolean is closedStr: false;
-				while({ j < len && !closedStr }, {
-					local Int is ch: lineStr:byteAt(index: j) & 255;
-					if({ ch == 92 && j + 1 < len }, {
-						j: j + 2;
-					}, {
-						if({ ch == 39 }, {
-							j: j + 1;
-							closedStr: true;
-						}, {
-							j: j + 1;
-						});
-					});
-				});
+			local Boolean is isTripleSingle: b == 39 && i + 2 < len
+				&& (lineStr:byteAt(index: i + 1) & 255) == 39
+				&& (lineStr:byteAt(index: i + 2) & 255) == 39;
+			local Boolean is isTripleBacktick: b == 96 && i + 2 < len
+				&& (lineStr:byteAt(index: i + 1) & 255) == 96
+				&& (lineStr:byteAt(index: i + 2) & 255) == 96;
+			if({ isTripleSingle || isTripleBacktick }, {
+				local Int is j: scanTripleString(lineStr: lineStr, start: i, len: len, quoteByte: b);
+				curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: lineStr:substring(start: i, end: j), color: theme:synString, fpx: fpx, bold: false, italic: true);
+				i: j;
+			}, { if({ b == 39 || b == 34 }, {
+				local Int is j: scanDelimitedString(lineStr: lineStr, start: i, len: len, quoteByte: b);
 				curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: lineStr:substring(start: i, end: j), color: theme:synString, fpx: fpx, bold: false, italic: true);
 				i: j;
 			}, { if({ isDigit(b: b) }, {
-				local Int is j: i + 1;
-				while({ j < len && (isDigit(b: lineStr:byteAt(index: j) & 255) || (lineStr:byteAt(index: j) & 255) == 46) }, {
-					j: j + 1;
-				});
+				local Int is j: scanNumber(lineStr: lineStr, start: i, len: len);
 				curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: lineStr:substring(start: i, end: j), color: theme:synNumber, fpx: fpx, bold: false, italic: false);
 				i: j;
 			}, { if({ isAlpha(b: b) }, {
@@ -105,7 +156,7 @@ Class of Highlighter is HighlighterSpec{
 				local Boolean is stopPlain: false;
 				while({ j < len && !stopPlain }, {
 					local Int is nb: lineStr:byteAt(index: j) & 255;
-					if({ nb == 35 || nb == 39 || isDigit(b: nb) || isAlpha(b: nb) || nb == 123 || nb == 125 || nb == 91 || nb == 93 || nb == 40 || nb == 41 ||
+					if({ nb == 35 || nb == 39 || nb == 34 || nb == 96 || isDigit(b: nb) || isAlpha(b: nb) || nb == 123 || nb == 125 || nb == 91 || nb == 93 || nb == 40 || nb == 41 ||
 						nb == 58 || nb == 59 || nb == 44 || nb == 46 }, {
 						stopPlain: true;
 					}, {
@@ -114,7 +165,7 @@ Class of Highlighter is HighlighterSpec{
 				});
 				curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: lineStr:substring(start: i, end: j), color: theme:textPrimary, fpx: fpx, bold: false, italic: false);
 				i: j;
-			}); }); }); });
+			}); }); }); }); });
 		});
 	}
 }

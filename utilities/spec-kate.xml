@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE language SYSTEM "language.dtd">
 <!-- Syntax highlighting definition for the Spec Programming Language (*.spec) -->
-<!-- v3: the post-flip language — if/else are methods (removed as keywords); -->
-<!-- the Loops control-flow constructs highlight as builtins; triple-quoted -->
-<!-- raw strings and backtick templates with ${...} interpolation. -->
-<language name="Spec" version="4" kateversion="5.0" section="Sources" extensions="*.spec;*.SPEC" mimetype="text/x-spec" priority="10" author="Spec Language Team" license="MIT">
+<!-- v4: if/else are methods (not keywords); Conditional/Loops constructs -->
+<!-- highlight as builtins; '''...''' raw heredocs, "..." and ```...``` -->
+<!-- template strings with {{...}} interpolation. -->
+<language name="Spec" version="5" kateversion="5.0" section="Sources" extensions="*.spec;*.SPEC" mimetype="text/x-spec" priority="10" author="Spec Language Team" license="MIT">
   <highlighting>
     <list name="keywords">
       <item>local</item>
@@ -17,14 +17,29 @@
       <item>of</item>
       <item>to</item>
       <item>return</item>
-      <item>self</item>
     </list>
     <list name="types">
       <item>String</item>
+      <item>Str</item>
       <item>Int</item>
+      <item>Int8</item>
+      <item>Int16</item>
+      <item>Int32</item>
+      <item>Int128</item>
+      <item>ISize</item>
+      <item>UInt8</item>
+      <item>UInt16</item>
+      <item>UInt32</item>
+      <item>UInt64</item>
+      <item>UInt128</item>
+      <item>USize</item>
       <item>Byte</item>
+      <item>Rune</item>
       <item>Float</item>
+      <item>Float32</item>
       <item>Boolean</item>
+      <item>RawPtr</item>
+      <item>Void</item>
       <item>Array</item>
       <item>List</item>
       <item>Map</item>
@@ -37,18 +52,22 @@
       <item>true</item>
       <item>false</item>
     </list>
-    <!-- The Loops provider's constructs and the container callbacks: bare
-         calls, highlighted as builtins (they are methods, not keywords). -->
+    <!-- Conditional/Loops constructs and container callbacks: bare calls,
+         highlighted as builtins (they are methods, not keywords). -->
     <list name="control">
       <item>if</item>
-      <item>when</item>
-      <item>cases</item>
+      <item>unless</item>
       <item>match</item>
+      <item>try</item>
+      <item>noneOf</item>
       <item>while</item>
       <item>until</item>
       <item>repeat</item>
-      <item>loop</item>
-      <item>run</item>
+      <item>times</item>
+      <item>range</item>
+      <item>downto</item>
+      <item>rangeStep</item>
+      <item>forever</item>
       <item>each</item>
       <item>map</item>
       <item>fold</item>
@@ -131,22 +150,18 @@
         <Detect2Chars attribute="SpecDoc" context="SpecDocComment" char="#" char1="!"/>
         <DetectChar attribute="Comment" context="Comment" char="#"/>
 
-        <!-- Strings: "text", 'raw', '''heredoc''', `template` -->
-        <!-- The ''' heredoc must match BEFORE the plain quote: '' is the
-             valid empty-string literal, not a heredoc opener. -->
+        <!-- Strings: "template", ```template heredoc```, 'raw', '''raw heredoc''' -->
         <Detect3Chars attribute="String" context="HeredocString" char="&apos;" char1="&apos;" char2="&apos;"/>
+        <Detect3Chars attribute="String" context="TemplateHeredoc" char="`" char1="`" char2="`"/>
         <DetectChar attribute="String" context="DoubleQuoteString" char="&quot;"/>
-        <DetectChar attribute="String" context="TemplateString" char="`"/>
         <DetectChar attribute="String" context="SingleQuoteString" char="'"/>
 
         <!-- Numbers (hex, binary, octal, floats, underscore-separated ints) -->
         <RegExpr attribute="Decimal" context="#stay" String="\b0[xX][0-9a-fA-F_]+\b"/>
         <RegExpr attribute="Decimal" context="#stay" String="\b0[bB][01_]+\b"/>
         <RegExpr attribute="Decimal" context="#stay" String="\b0[oO][0-7_]+\b"/>
-        <RegExpr attribute="Float" context="#stay" String="\b[0-9][0-9_]*\.[0-9][0-9_]*([eE][+-]?[0-9_]+)?\b"/>
+        <RegExpr attribute="Float" context="#stay" String="\b[0-9][0-9_]*\.[0-9][0-9_]*\b"/>
         <RegExpr attribute="Decimal" context="#stay" String="\b[0-9][0-9_]*\b"/>
-        <Float attribute="Float" context="#stay"/>
-        <Int attribute="Decimal" context="#stay"/>
 
         <!-- Keywords & Types -->
         <keyword attribute="Keyword" context="#stay" String="keywords"/>
@@ -172,28 +187,28 @@
         <IncludeRules context="##Comments"/>
       </context>
 
-      <!-- Double-quoted string with whitespace escapes -->
+      <!-- Double-quoted template string with escapes and {{expr}} interpolation -->
       <context name="DoubleQuoteString" attribute="String" lineEndContext="#pop">
         <LineContinue attribute="String" context="#stay"/>
-        <HlCStringChar attribute="String Char" context="#stay"/>
+        <Detect2Chars attribute="String Char" context="TemplateInterp" char="{" char1="{"/>
+        <RegExpr attribute="String Char" context="#stay" String="\\([nrtve\\&quot;&apos;`{]|u[0-9a-fA-F]{4}|u\{[0-9a-fA-F]{1,6}\})"/>
         <DetectChar attribute="String" context="#pop" char="&quot;"/>
       </context>
 
       <!-- Triple-quoted raw heredoc: no escapes, ends at ''' -->
       <context name="HeredocString" attribute="String" lineEndContext="#stay">
         <Detect3Chars attribute="String" context="#pop" char="&apos;" char1="&apos;" char2="&apos;"/>
-        <DetectChar attribute="String Char" context="#stay" char="\"/>
       </context>
 
-      <!-- Backtick template with ${expr} interpolation -->
-      <context name="TemplateString" attribute="String" lineEndContext="#pop">
-        <LineContinue attribute="String" context="#stay"/>
-        <Detect2Chars attribute="String Char" context="TemplateInterp" char="$" char1="{"/>
-        <DetectChar attribute="String" context="#pop" char="`"/>
+      <!-- Triple-backtick template heredoc with {{expr}} interpolation -->
+      <context name="TemplateHeredoc" attribute="String" lineEndContext="#stay">
+        <Detect3Chars attribute="String" context="#pop" char="`" char1="`" char2="`"/>
+        <Detect2Chars attribute="String Char" context="TemplateInterp" char="{" char1="{"/>
+        <RegExpr attribute="String Char" context="#stay" String="\\([nrtve\\&quot;&apos;`{]|u[0-9a-fA-F]{4}|u\{[0-9a-fA-F]{1,6}\})"/>
       </context>
       <context name="TemplateInterp" attribute="Operator" lineEndContext="#pop">
+        <Detect2Chars attribute="String Char" context="#pop" char="}" char1="}"/>
         <IncludeRules context="Normal"/>
-        <DetectChar attribute="Operator" context="#pop" char="}"/>
       </context>
 
       <!-- Single-quoted raw string -->

@@ -44,12 +44,17 @@ object SpecToolchain {
 
     fun findManifestFor(filePath: String, stopRoot: String? = null): Path? {
         val p = Path.of(filePath).normalize()
-        if (p.fileName?.toString() == "specbuild.json" && Files.isRegularFile(p)) {
+        if (p.fileName?.toString()?.endsWith(".json") == true && Files.isRegularFile(p) && readManifestSource(p) != null) {
             return p
         }
         var dir = if (Files.isDirectory(p)) p else p.parent
         val root = stopRoot?.let { Path.of(it).normalize() }
         while (dir != null && (root == null || dir.startsWith(root))) {
+            val dirName = dir.fileName?.toString()
+            if (!dirName.isNullOrEmpty()) {
+                val named = dir.resolve("$dirName.json")
+                if (Files.isRegularFile(named) && readManifestSource(named) != null) return named
+            }
             val cand = dir.resolve("specbuild.json")
             if (Files.isRegularFile(cand)) return cand
             if (dir == root) break

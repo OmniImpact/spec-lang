@@ -7,7 +7,7 @@
   "source": "src/SpecTerm.spec",
   "output": "../../bin/specterm",
   "physicalPixelDimensions": false,
-  "sourceDirs": [
+  "source_dirs": [
     "../../spec",
     "src"
   ],

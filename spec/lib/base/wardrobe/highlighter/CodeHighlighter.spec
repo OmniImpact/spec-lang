@@ -1,4 +1,4 @@
-#! Package base:scrap
+#! Package base:wardrobe:highlighter
 #! Data-driven syntax highlighter base for C-family and scripting languages sharing `Highlighter:paintCodeLine`.
 
 Class of Highlighter is CodeHighlighter{

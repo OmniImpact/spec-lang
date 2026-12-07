@@ -2,10 +2,10 @@
 #! The speclint entry program — the Spec code-standards linter, split out
 #! of the compiler (the specunit treatment). The binary imports the
 #! compiler's front-end by namespace (lexer, parser, ast) plus the
-#! speclint rules, so linting is in-process: no compiler subprocess, no
-#! diagnostic scraping. Editing anything in utilities/speclint/ rebuilds
-#! only this binary — the bootstrap seed never reconverges for a lint
-#! change. See KNOWLEDGE-SPECDEV.md §4b.
+#! `base:tooling:lint` rules, so linting is in-process: no compiler subprocess,
+#! no diagnostic scraping. Editing anything in utilities/speclint/ or
+#! spec/lib/base/tooling/lint/ rebuilds only this binary — the bootstrap seed
+#! never reconverges for a lint change. See KNOWLEDGE-SPECDEV.md §4a.
 #!
 #! CLI:
 #!   speclint -i <file.spec>          lint one file (the old `spec --lint`)

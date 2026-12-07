@@ -35,7 +35,9 @@ Class is SpecLanguageService{
 		'local', 'contained', 'replace', 'merge', 'held', 'is', 'as', 'of', 'to', 'return', 'Class', 'Enum'
 	]);
 	held Array of String is SPEC_PRIMITIVES: Array([
-		'Int', 'Byte', 'Float', 'Boolean', 'String', 'Function', 'Any'
+		'Int', 'Int8', 'Int16', 'Int32', 'Int128', 'ISize',
+		'UInt8', 'UInt16', 'UInt32', 'UInt64', 'UInt128', 'USize',
+		'Byte', 'Rune', 'Float', 'Float32', 'Boolean', 'String', 'RawPtr', 'Void', 'Function', 'Any'
 	]);
 
 	LspProtocol is proto: LspProtocol();
@@ -162,6 +164,20 @@ Class is SpecLanguageService{
 		local Array of String is diags: Array();
 		local Lexer is lx: Lexer(source: text);
 		local Parser is p: Parser(tokens: lx:tokenize());
+		if({ lx:hasErrors() }, {
+			local [Error] is lErrs: lx:getErrors();
+			times(count: lErrs:length(), worker: local Function(Int is lei){
+				local Error is err: lErrs:get(index: lei);
+				local SourceLocation is loc: err:getLocation();
+				diags:add(item: proto:makeDiagnosticJson(
+					line: loc:getLine(),
+					col: loc:getCol(),
+					length: loc:getLength(),
+					message: err:getMessage(),
+					severity: 1
+				));
+			});
+		});
 		p:parseProgram();
 		if({ p:hasErrors() }, {
 			local [Error] is pErrs: p:getErrors();
@@ -232,6 +248,16 @@ Class is SpecLanguageService{
 
 	local Function of String is formatType(Type is t){
 		if({ t:params:length() == 0 }, { return t:name; });
+		if({ t:name == '|' }, {
+			local Array of String is parts: Array();
+			times(count: t:params:length(), worker: local Function(Int is pi){
+				parts:add(item: formatType(t: t:params:get(index: pi)));
+			});
+			return parts:join(separator: '|');
+		});
+		if({ t:name == 'List' && t:params:length() == 1 }, {
+			return "[{{formatType(t: t:params:get(index: 0))}}]";
+		});
 		if({ t:name == 'Map' && t:params:length() == 2 }, {
 			return "Map of {{formatType(t: t:params:get(index: 0))}} to {{formatType(t: t:params:get(index: 1))}}";
 		});
@@ -301,15 +327,19 @@ Class is SpecLanguageService{
 		if({ hoverMd == '' }, {
 			local ClassInfo is cls: findClass(prog: prog, name: word);
 			if({ cls:name != '' }, {
-				local String is parents: '';
-				if({ cls:baseClasses:length() > 0 }, {
-					local Array of String is baseParts: Array();
-					times(count: cls:baseClasses:length(), worker: local Function(Int is bi){
-						baseParts:add(item: cls:baseClasses:get(index: bi));
+				if({ cls:baseClasses:length() == 1 && cls:baseClasses:get(index: 0) == 'Enum' }, {
+					hoverMd: "```spec\nEnum is {{cls:name}}\n```";
+				}, {
+					local String is parents: '';
+					if({ cls:baseClasses:length() > 0 }, {
+						local Array of String is baseParts: Array();
+						times(count: cls:baseClasses:length(), worker: local Function(Int is bi){
+							baseParts:add(item: cls:baseClasses:get(index: bi));
+						});
+						parents: " of {{baseParts:join(separator: ', ')}}";
 					});
-					parents: " of {{baseParts:join(separator: ', ')}}";
+					hoverMd: "```spec\nClass{{parents}} is {{cls:name}}\n```";
 				});
-				hoverMd: "```spec\nClass{{parents}} is {{cls:name}}\n```";
 			});
 		});
 

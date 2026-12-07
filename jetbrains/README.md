@@ -8,7 +8,7 @@ JetBrains plugin for the **Spec** programming language, compatible with **PhpSto
    - Open **Settings / Preferences -> Plugins -> Marketplace**
    - Search for **LSP4IJ** (by Red Hat) and install it, then restart the IDE.
 2. **Java 21+** (for building the plugin with Gradle).
-3. **GDB 14+** (`gdb -i dap`) for source-level `.spec` debugging.
+3. **GDB 14+** (`gdb -i dap`) and **Python 3** (`python3`) for source-level `.spec` debugging via `spec-dap.py` + `spec-gdb.py`.
 4. **Clang toolchain** (`clang`, `make`) if `../bin/spec` and the Spec utilities have not been built yet.
 
 ## Building the Plugin
@@ -35,5 +35,5 @@ During the build, Gradle automatically:
 
 - `.spec` file type, `#` line commenting, and bundled TextMate syntax highlighting
 - **LSP4IJ** integration backed by `speclsp` (diagnostics, hover, go-to-definition, completion)
-- `specbuild.json` Run/Build/Test/Clean configurations (`SpecBuild`) with context-menu run producer
-- **DAP Debugger** via LSP4IJ (`Spec Debugger (GDB DAP)`), compiling `.spec` files with `spec --debug` and launching `gdb -i dap` with `spec-gdb.py`
+- `<project>.json` / `specbuild.json` Run/Build/Bundle/Install/Test/Lint/Clean configurations (`SpecBuild`) with context-menu run producer
+- **DAP Debugger** via LSP4IJ (`Spec Debugger (GDB DAP)`), compiling `.spec` files with `spec --debug` and launching `python3 spec-dap.py -x spec-gdb.py` over `gdb -i dap`

@@ -1,5 +1,5 @@
 #! Package base:tooling:lint:rules
-#! Suggests fancy template strings (`` `...{{expr}}...` ``) instead of `.` string concatenation with expressions.
+#! Suggests template strings (`"...{{expr}}..."`) instead of `.` string concatenation with expressions.
 
 Class of LintRule is TemplateStringRule{
 	replace [String] is namespace: ['base', 'tooling', 'lint', 'rules'];
@@ -23,7 +23,7 @@ Class of LintRule is TemplateStringRule{
 	}
 
 	replace Function of String is description(){
-		return 'Suggests fancy template strings (`...{{expr}}...`) when concatenating literals with expressions.';
+		return 'Suggests template strings ("...{{expr}}...") when concatenating literals with expressions.';
 	}
 
 	replace Function of Boolean is isWarning(){

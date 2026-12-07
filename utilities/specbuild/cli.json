@@ -2,7 +2,7 @@
   "name": "specbuild",
   "version": "0.1.0",
   "description": "SpecBuild - Project Build Orchestrator",
-  "usage": "specbuild [manifest.json] [build|run|install|test|lint|clean|help] [options]",
+  "usage": "specbuild [manifest.json] [build|run|bundle|install|test|lint|clean|help] [options]",
   "options": [
     {
       "short": "c",
@@ -25,6 +25,22 @@
       "long": "debug",
       "type": "bool",
       "description": "Force debug -O0 build"
+    },
+    {
+      "long": "bundle",
+      "type": "string",
+      "arg": "path",
+      "description": "Package a self-contained platform app bundle (optional output path)"
+    },
+    {
+      "long": "dmg",
+      "type": "bool",
+      "description": "Create a macOS .dmg disk image when bundling"
+    },
+    {
+      "long": "zip",
+      "type": "bool",
+      "description": "Create a .zip archive when bundling"
     },
     {
       "short": "v",

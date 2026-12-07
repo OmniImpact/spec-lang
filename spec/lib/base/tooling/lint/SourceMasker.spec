@@ -5,8 +5,8 @@ Class is SourceMasker{
 	replace [String] is namespace: ['base', 'tooling', 'lint'];
 
 	## Quote state carried across lines: '' outside any string, or the
-	## active quote — `'` a raw string, `"` an escaped string, `'''` a raw
-	## multi-line string.
+	## active quote — `'` a raw string, `"` a template string, `'''` a raw
+	## multi-line heredoc, or ```` ``` ```` a template multi-line heredoc.
 	String is quote: '';
 
 	replace Function is init(){
@@ -33,33 +33,48 @@ Class is SourceMasker{
 		while({ i < line:length() }, {
 			local String is ch: line:charAt(index: i, default: '');
 			if({ quote != '' }, {
-				if({ quote == "'''" && matchTriple(line: line, index: i) }, {
+				if({ quote == "'''" && matchTripleChar(line: line, index: i, target: '\'') }, {
 					quote: '';
 					out: out . '   ';
 					i: i + 2;
 				}, {
-					if({ quote != "'''" && ch == "\\" }, {
-						out: out . '  ';
-						i: i + 1;
+					if({ quote == '```' && matchTripleChar(line: line, index: i, target: '`') }, {
+						quote: '';
+						out: out . '   ';
+						i: i + 2;
 					}, {
-						if({ ch == quote }, {
-							quote: '';
-							out: out . ' ';
+						if({ quote != "'''" && ch == "\\" }, {
+							out: out . '  ';
+							i: i + 1;
 						}, {
-							out: out . ' ';
+							if({ ch == quote }, {
+								quote: '';
+								out: out . ' ';
+							}, {
+								out: out . ' ';
+							});
 						});
 					});
 				});
 			}, {
 				match(on: ch, when: [
 					['"', '\'']: {
-						if({ matchTriple(line: line, index: i) }, {
+						if({ matchTripleChar(line: line, index: i, target: '\'') }, {
 							quote: "'''";
 							out: out . '   ';
 							i: i + 2;
 						}, {
 							quote: ch;
 							out: out . ' ';
+						});
+					},
+					'`': {
+						if({ matchTripleChar(line: line, index: i, target: '`') }, {
+							quote: '```';
+							out: out . '   ';
+							i: i + 2;
+						}, {
+							out: out . ch;
 						});
 					},
 					'#': {
@@ -75,11 +90,16 @@ Class is SourceMasker{
 		return out;
 	}
 
+	## True when [index] starts a triple-[target] sequence in [line].
+	Function of Boolean is matchTripleChar(String is line, Int is index, String is target){
+		return index + 2 < line:length()
+			&& line:charAt(index: index, default: '') == target
+			&& line:charAt(index: index + 1, default: '') == target
+			&& line:charAt(index: index + 2, default: '') == target;
+	}
+
 	## True when [index] starts a `'''` sequence in [line].
 	Function of Boolean is matchTriple(String is line, Int is index){
-		return index + 2 < line:length()
-			&& line:charAt(index: index, default: '') == '\''
-			&& line:charAt(index: index + 1, default: '') == '\''
-			&& line:charAt(index: index + 2, default: '') == '\'';
+		return matchTripleChar(line: line, index: index, target: '\'');
 	}
 }
