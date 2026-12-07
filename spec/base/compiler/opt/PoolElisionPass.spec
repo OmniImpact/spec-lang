@@ -108,7 +108,9 @@ Class of SpecOptimizer is PoolElisionPass{
 					if({ n < 2 }, { return false; });
 					local Boolean is hasRel: match(on: blk:insts:get(index: n - 2), when: [
 						IrInst:IrCall: local Function of Boolean(String is dst, Boolean is hasDst, IrType is retType, String is callee, [IrType] is argTypes, [String] is args){
-							return callee == 'spec_pool_release_to' && args:length() == 1 && args:get(index: 0, default: '') == entryMark;
+							local Boolean is isRel: callee == 'spec_pool_release_to' && args:length() == 1;
+							local Boolean is isRelTransfer: callee == 'spec_pool_release_to_transfer' && args:length() == 2;
+							return (isRel || isRelTransfer) && args:get(index: 0, default: '') == entryMark;
 						},
 						else: { return false; }
 					]);

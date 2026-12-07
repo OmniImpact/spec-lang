@@ -464,6 +464,10 @@ Class is Lexer{
 
 		if({ pos < length }, {
 			:advance();
+		}, {
+			if({ keepScanning }, {
+				:addError(msg: 'Unterminated string literal.');
+			});
 		});
 		if({ quote == '"' }, {
 			return Token(kind: TokenKind:TEMPLATESTRING, value: res, line: startLine, col: startCol);

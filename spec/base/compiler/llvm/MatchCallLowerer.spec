@@ -362,6 +362,10 @@ Class of CallLowerer is MatchCallLowerer{
 
 	local Function is bindVariantArmParams(IrBuilder is b, String is variantStruct, String is subjVal, Expression is v){
 		local IrStruct is vst: b:mod:findStruct(name: variantStruct);
+		if({ vst:name == '' }, {
+			b:addError(msg: "Variant struct '{{variantStruct}}' not found while binding match arm.");
+			return;
+		});
 		match(on: v, when: [
 			Expression:AnonFn: local Function(Type is _rt, [Parameter] is ps, [Statement] is _bd){
 				times(count: ps:length(), worker: local Function(Int is pi){
@@ -370,6 +374,10 @@ Class of CallLowerer is MatchCallLowerer{
 					if({ pty == IrType:Void }, { pty: IrType:Ptr; });
 					local Int is fidx: vst:fieldIndex(name: p:name);
 					if({ fidx < 0 }, { fidx: vst:fieldNames:length() - ps:length() + pi; });
+					if({ fidx < 0 }, {
+						b:addError(msg: "Variant field '{{p:name}}' out of range on '{{variantStruct}}'.");
+						return;
+					});
 					local String is fPtr: b:nextTmp();
 					b:emit(inst: IrInst:FieldPtr(dst: fPtr, objPtr: subjVal, structName: variantStruct, fieldIndex: fidx));
 					local String is pVal: b:nextTmp();

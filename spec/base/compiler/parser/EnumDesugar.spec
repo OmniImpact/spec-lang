@@ -346,13 +346,15 @@ Class is EnumDesugar{
 		params:push(item: Parameter(name: 'value', paramType: Type(name: backingType)));
 		m:params: params;
 		local [Statement] is body: [];
-		local Member is first: variants:get(index: 0);
-		times(count: variants:length(), worker: local Function(Int is vi){
-			local Member is v: variants:get(index: vi);
-			local Expression is cond: eq(left: ident(name: 'value'), right: v:initExpr);
-			body:push(item: guardIf(cond: cond, val: variantRef(enumName: name, variant: v:name)));
+		if({ variants:length() > 0 }, {
+			local Member is first: variants:get(index: 0);
+			times(count: variants:length(), worker: local Function(Int is vi){
+				local Member is v: variants:get(index: vi);
+				local Expression is cond: eq(left: ident(name: 'value'), right: v:initExpr);
+				body:push(item: guardIf(cond: cond, val: variantRef(enumName: name, variant: v:name)));
+			});
+			body:push(item: tailReturn(expr: variantRef(enumName: name, variant: first:name)));
 		});
-		body:push(item: tailReturn(expr: variantRef(enumName: name, variant: first:name)));
 		m:body: body;
 		return m;
 	}

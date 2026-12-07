@@ -418,29 +418,29 @@ Class is Driver{
 		local Array of String is sourceDirs: Array();
 		collectSourceDirs(cli: cli, sourceDirs: sourceDirs);
 
-		if({ inputPath == '' && cli:getString(name: 'emit-runtime') == '' }, {
+		local String is emitLlvmPath: args:getString(key: 'emit-llvm');
+		local String is emitRuntimePath: args:getString(key: 'emit-runtime');
+		if({ inputPath == '' && emitRuntimePath == '' }, {
 			cli:printHelp();
 			Process:exit(status: 2);
 		});
+		if({ emitRuntimePath != '' }, {
+			fileWrite(path: emitRuntimePath, content: RuntimePrelude():emitRuntime());
+		});
+		if({ outputPath == '' && emitLlvmPath == '' && emitRuntimePath != '' }, { return; });
 		if({ !fileExists(path: inputPath) }, {
 			Stderr:line("Error: Source file not found: {{inputPath}}");
 			Process:exit(status: 1);
+		});
+		if({ outputPath == '' && emitLlvmPath == '' }, {
+			Stderr:line('Error: Missing output binary path (-o <output_binary>)');
+			Process:exit(status: 2);
 		});
 
 		local String is source: fileRead(path: inputPath, default: '');
 		local Int is specLines: source:lines():length();
 		local Int is t0: Process:clockMs();
 		local CompilationReport is report: CompilationReport(quiet: quiet);
-		local String is emitLlvmPath: args:getString(key: 'emit-llvm');
-		local String is emitRuntimePath: args:getString(key: 'emit-runtime');
-		if({ emitRuntimePath != '' }, {
-			fileWrite(path: emitRuntimePath, content: RuntimePrelude():emitRuntime());
-		});
-		if({ outputPath == '' && emitLlvmPath == '' && emitRuntimePath == '' }, {
-			Stderr:line('Error: Missing output binary path (-o <output_binary>)');
-			Process:exit(status: 2);
-		});
-		if({ outputPath == '' && emitLlvmPath == '' && emitRuntimePath != '' }, { return; });
 
 		local Int is exitCode: 0;
 		ThreadScope:open(body: local Function(ThreadScope is scope){
@@ -482,7 +482,7 @@ Class is Driver{
 			OptimizerPipeline(assumeSimd: nativeCpu):run(mod: irMod);
 			local Int is optMs: Process:clockMs() - optT0;
 			report:stage(n: 4, total: 6, label: "optimizing IR · {{optMs}}ms");
-			report:substep(label: 'passes: devirt, wrap, fold, pool, arc, concat, inline', detail: "{{optMs}}ms");
+			report:substep(label: 'passes: fold, arc, pool, wrap, concat, inline, devirt', detail: "{{optMs}}ms");
 		}, {
 			report:stage(n: 4, total: 6, label: 'optimizing IR · skipped (--no-opt)');
 		});

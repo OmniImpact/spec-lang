@@ -86,6 +86,7 @@ Class is IrBuilder{
 	Map of String to IrType is inlineCallerTypes: Map();
 	Map of String to Boolean is inlineCallerIsArc: Map();
 	Map of String to String is inlineCallerSpecTypes: Map();
+	Map of String to SemType is inlineCallerLocalSemTypes: Map();
 	Map of String to Boolean is inlineCallerBoxed: Map();
 	Map of String to Boolean is inlineCallerCaptured: Map();
 	Map of String to String is inlineCallerLazyStateSlots: Map();

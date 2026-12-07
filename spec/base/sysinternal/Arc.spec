@@ -8,9 +8,8 @@
 ##                              high 16 bits = slen [0 = >64B, 1..4 = 16B..64B bucket + 1])
 ##   offset  8: destroy    (i64 function pointer: void (*)(void*))
 ##
-## TLS slots in @_spec_tls_i64:
-##   slots  6..9:  freelist head pointer (SpecHeader address) for buckets 0..3
-##   slots 10..13: freelist cached count for buckets 0..3
+## Small-object freelists live in Slab's per-thread ThreadState (TLS slot 14).
+## See Pool.spec / Cleanup.spec / Slab.spec for the @_spec_tls_i64 slot map.
 
 Class is Arc{
 	replace [String] is namespace: ['base', 'sysinternal'];

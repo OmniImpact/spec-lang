@@ -262,7 +262,6 @@ Class is CallTypeInferrer{
 
 	Function of String is inferBareScopeCall(Expression is expr, CallData is call, String is expected, String is provider){
 		if({ (provider == 'Conditional' || provider:endsWith(suffix: ':Conditional')) && call:name == 'try' && expr:argCount() == 2 }, {
-			tc:addError(line: tc:currentLine, msg: 'TRYHOOK-BARE-REACHED');
 			return inferTryCall(expr: expr, call: call, expected: expected);
 		});
 		local Boolean is bareIsBranch: provider == 'Conditional' && expr:argCount() >= 2 && expr:argCount() <= 4;

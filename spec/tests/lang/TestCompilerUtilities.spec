@@ -7,12 +7,13 @@ Class of SpecUnitTest is TestCompilerUtilities{
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, as Assert()]],
 		['base', 'compiler', 'lexer', [Lexer, Token]],
-		['base', 'compiler', 'parser', [Parser, ExprParser, TemplateStringExpander]],
+		['base', 'compiler', 'parser', [Parser, ExprParser, TemplateStringExpander, EnumDesugar]],
 		['base', 'compiler', 'ast', [Expression, ClassInfo, Member, MemberKind, Type]],
 		['base', 'compiler', 'loader', [Loader, InstanceImportSynthesizer]],
 		['base', 'compiler', 'checker', [TypeChecker, TypeAssignability, ThreadingChecker, AccessAndVisibilityChecker]],
+		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'compiler', 'ir', IrType],
-		['base', 'compiler', 'llvm', [LlvmInstEmitter, LlvmStructLayout, GenericSpecializer]],
+		['base', 'compiler', 'llvm', [IrBuilder, InlineScopeSnapshot, LlvmInstEmitter, LlvmStructLayout, GenericSpecializer]],
 		['base', 'sys', DateTime],
 		['base', 'sys', as DateTime()]
 	];
@@ -150,5 +151,33 @@ Class of SpecUnitTest is TestCompilerUtilities{
 	Function is testInstanceImportInitializedBeforeFieldDefaults(){
 		Assert:isTrue(fieldInitYear >= 2020);
 		Assert:isTrue(DateTime:now():getYear() >= 2020);
+	}
+
+	## Verifies Lexer records an error on unterminated quoted strings at EOF.
+	Function is testLexerUnterminatedStringError(){
+		local Lexer is lex: Lexer(source: "'unterminated");
+		lex:tokenize();
+		Assert:isTrue(lex:hasErrors());
+	}
+
+	## Verifies EnumDesugar safely handles an empty Enum with zero variants.
+	Function is testEnumDesugarEmptyEnumSafe(){
+		local ClassInfo is emptyEnum: ClassInfo(name: 'EmptyKind', baseClass: 'Enum', members: []);
+		local EnumDesugar is desugar: EnumDesugar();
+		local Member is ofMethod: desugar:synthOf(name: 'EmptyKind', backingType: 'Int', variants: []);
+		Assert:areEqualString('of', ofMethod:name);
+		Assert:areEqualInt(0, ofMethod:body:length());
+		Assert:areEqualString('EmptyKind', emptyEnum:name);
+	}
+
+	## Verifies InlineScopeSnapshot preserves IrBuilder:localSemTypes across clear/restore.
+	Function is testInlineScopeSnapshotPreservesLocalSemTypes(){
+		local IrBuilder is b: IrBuilder();
+		b:localSemTypes:set(key: 'u', value: SemTypes:named(name: 'Int'));
+		local InlineScopeSnapshot is snap: InlineScopeSnapshot:captureActive(b: b);
+		InlineScopeSnapshot:clearActiveScope(b: b);
+		Assert:isFalse(b:localSemTypes:has(key: 'u'));
+		snap:restoreActive(b: b);
+		Assert:isTrue(b:localSemTypes:has(key: 'u'));
 	}
 }

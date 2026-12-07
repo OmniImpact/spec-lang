@@ -7,7 +7,7 @@ Class is InlineScopeSnapshot{
 
 	merge [[String]] is using: [
 		['base', 'compiler', 'llvm', IrBuilder],
-		['base', 'compiler', 'ast', [ClassInfo, Expression]],
+		['base', 'compiler', 'ast', [ClassInfo, Expression, SemType]],
 		['base', 'compiler', 'ir', IrType],
 		['base', 'struct', Map]
 	];
@@ -21,6 +21,7 @@ Class is InlineScopeSnapshot{
 	Map of String to IrType is types: Map();
 	Map of String to Boolean is isArc: Map();
 	Map of String to String is specTypes: Map();
+	Map of String to SemType is localSemTypes: Map();
 	Map of String to Boolean is boxed: Map();
 	Map of String to Boolean is captured: Map();
 	Map of String to String is lazyState: Map();
@@ -47,6 +48,7 @@ Class is InlineScopeSnapshot{
 		s:types: b:localTypes;
 		s:isArc: b:localIsArc;
 		s:specTypes: b:localSpecTypes;
+		s:localSemTypes: b:localSemTypes;
 		s:boxed: b:boxedLocals;
 		s:captured: b:capturedNames;
 		s:lazyState: b:lazyLocalStateSlots;
@@ -75,6 +77,7 @@ Class is InlineScopeSnapshot{
 		s:types: b:inlineCallerTypes;
 		s:isArc: b:inlineCallerIsArc;
 		s:specTypes: b:inlineCallerSpecTypes;
+		s:localSemTypes: b:inlineCallerLocalSemTypes;
 		s:boxed: b:inlineCallerBoxed;
 		s:captured: b:inlineCallerCaptured;
 		s:lazyState: b:inlineCallerLazyStateSlots;
@@ -102,6 +105,7 @@ Class is InlineScopeSnapshot{
 		b:localTypes: types;
 		b:localIsArc: isArc;
 		b:localSpecTypes: specTypes;
+		b:localSemTypes: localSemTypes;
 		b:boxedLocals: boxed;
 		b:capturedNames: captured;
 		b:lazyLocalStateSlots: lazyState;
@@ -128,6 +132,7 @@ Class is InlineScopeSnapshot{
 		b:inlineCallerTypes: types;
 		b:inlineCallerIsArc: isArc;
 		b:inlineCallerSpecTypes: specTypes;
+		b:inlineCallerLocalSemTypes: localSemTypes;
 		b:inlineCallerBoxed: boxed;
 		b:inlineCallerCaptured: captured;
 		b:inlineCallerLazyStateSlots: lazyState;
@@ -149,6 +154,7 @@ Class is InlineScopeSnapshot{
 		b:localTypes: Map();
 		b:localIsArc: Map();
 		b:localSpecTypes: Map();
+		b:localSemTypes: Map();
 		b:boxedLocals: Map();
 		b:capturedNames: Map();
 		b:lazyLocalStateSlots: Map();

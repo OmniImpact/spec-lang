@@ -272,6 +272,17 @@ Class is IrExprLowerer{
 			local IrStruct is st: b:mod:findStruct(name: sname);
 			local Int is tsSlot: st:vtableSlot(mname: 'toString');
 			if({ tsSlot >= 0 }, {
+				local String is tsResSlot: b:nextTmp();
+				b:emit(inst: IrInst:Alloca(slot: tsResSlot, ty: IrType:Ptr));
+				local String is tsNnLbl: b:nextLabel(prefix: 'ts_nn');
+				local String is tsCallLbl: b:nextLabel(prefix: 'ts_call');
+				local String is tsFallbackLbl: b:nextLabel(prefix: 'ts_fb');
+				local String is tsEndLbl: b:nextLabel(prefix: 'ts_end');
+				local String is isObjNn: b:nextTmp();
+				b:emit(inst: IrInst:Cmp(dst: isObjNn, op: '!=', lhs: objVal, rhs: 'null', ty: IrType:Ptr));
+				b:terminate(inst: IrInst:CondBr(cond: isObjNn, thenLabel: tsNnLbl, elseLabel: tsFallbackLbl));
+				local IrBlock is tsNnBlk: b:curFn:addBlock(label: tsNnLbl);
+				b:switchBlock(blk: tsNnBlk);
 				local String is vtPtrAddr: b:nextTmp();
 				b:emit(inst: IrInst:FieldPtr(dst: vtPtrAddr, objPtr: objVal, structName: sname, fieldIndex: 1));
 				local String is vtBase: b:nextTmp();
@@ -282,11 +293,6 @@ Class is IrExprLowerer{
 				b:emit(inst: IrInst:Load(dst: fnPtr, slot: slotPtr, ty: IrType:Ptr));
 				local String is hasTs: b:nextTmp();
 				b:emit(inst: IrInst:Cmp(dst: hasTs, op: '!=', lhs: fnPtr, rhs: 'null', ty: IrType:Ptr));
-				local String is tsResSlot: b:nextTmp();
-				b:emit(inst: IrInst:Alloca(slot: tsResSlot, ty: IrType:Ptr));
-				local String is tsCallLbl: b:nextLabel(prefix: 'ts_call');
-				local String is tsFallbackLbl: b:nextLabel(prefix: 'ts_fb');
-				local String is tsEndLbl: b:nextLabel(prefix: 'ts_end');
 				b:terminate(inst: IrInst:CondBr(cond: hasTs, thenLabel: tsCallLbl, elseLabel: tsFallbackLbl));
 				local IrBlock is tsCallBlk: b:curFn:addBlock(label: tsCallLbl);
 				b:switchBlock(blk: tsCallBlk);

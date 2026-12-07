@@ -18,8 +18,7 @@ Class is TypeChecker{
 	merge [[String]] is using: [
 		['base', 'compiler', 'ast', [Type, SemType, Expression, CallData, Statement, Parameter, Member, MemberKind, ClassInfo, ClassBindings, NamedArg, ProgramNode, ContractMethod, Primitive]],
 		['base', 'compiler', 'lexer', Keyword],
-		['base', 'compiler', [WellKnown, Error, ErrorText]],
-		['base', 'sys', SourceLocation],
+		['base', 'compiler', [WellKnown, ErrorText]],
 		['base', 'compiler', 'checker', [TypeError, TypeAssignability, MatchChecker, OverloadResolver, AccessAndVisibilityChecker, ExprTypeInferrer, CallTypeInferrer, ThreadingChecker, StmtAndFlowChecker, InheritanceChecker]],
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'struct', [Array, Map]],
@@ -192,8 +191,6 @@ Class is TypeChecker{
 	## @param msg: Diagnostic message.
 	Function is addError(Int is line, String is msg, Int is col: 0, Int is length: 0){
 		local String is fullMsg: if({ currentSourceFile != '' }, { "[{{currentSourceFile}}] {{msg}}" }, { msg });
-		local Error is e: Error(message: fullMsg, location: SourceLocation(file: currentSourceFile, line: line, col: col, length: length));
-		e:addTraceAt(className: Reflection:class(), methodName: Reflection:method(), line: line, col: col);
 		errors:push(item: TypeError(line: line, message: fullMsg, col: col, length: length, file: currentSourceFile));
 	}
 

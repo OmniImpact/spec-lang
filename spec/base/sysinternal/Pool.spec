@@ -220,6 +220,11 @@ Class is Pool{
 			Mem:tlsSetI64(slot: 4, val: 0);
 			Mem:tlsSetI64(slot: 5, val: 0);
 		});
+		local Int is concatBuf: Mem:tlsGetI64(slot: 2);
+		if({ concatBuf != 0 }, {
+			Mem:free(ptr: concatBuf);
+			Mem:tlsSetI64(slot: 2, val: 0);
+		});
 		Arc:threadCleanup();
 	}
 }

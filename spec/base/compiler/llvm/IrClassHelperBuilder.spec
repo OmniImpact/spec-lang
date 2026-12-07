@@ -6,7 +6,7 @@ Class is IrClassHelperBuilder{
 
 	merge [[String]] is using: [
 		['base', 'compiler', 'llvm', IrBuilder],
-		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Type]],
+		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Parameter, Type]],
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'compiler', 'lexer', Keyword],
 		['base', 'compiler', 'ir', [IrType, IrInst, IrBlock, IrFunction, IrStruct]],
@@ -248,8 +248,8 @@ Class is IrClassHelperBuilder{
 		if({ handlers:length() == 1 }, {
 			# A lone catch-all needs no dispatcher; a lone KINDED handler
 			# does (it must not swallow non-matching kinds).
-			local String is onlyTy: handlers:get(index: 0):params:get(index: 0):paramType:name;
-			if({ onlyTy == 'SpecError' }, { return; });
+			local [Parameter] is onlyParams: handlers:get(index: 0):params;
+			if({ onlyParams:length() == 0 || onlyParams:get(index: 0):paramType:name == 'SpecError' }, { return; });
 		});
 		local IrStruct is specErrSt: b:mod:findStruct(name: 'SpecError');
 		local Int is kindIdx: -1;
@@ -296,14 +296,18 @@ Class is IrClassHelperBuilder{
 					catchAllIdx: hi;
 				}, {
 					local String is k: '';
-					if({ pt:name:startsWith(prefix: 'SpecError__') }, {
-						k: pt:name:substring(start: 11, end: pt:name:length());
+					if({ pt:name == 'SpecError' && pt:params:length() >= 1 }, {
+						k: pt:params:get(index: 0):name;
 					}, {
-						if({ pt:name:startsWith(prefix: 'SpecError:') }, {
-							k: pt:name:substring(start: 10, end: pt:name:length());
+						if({ pt:name:startsWith(prefix: 'SpecError__') }, {
+							k: pt:name:substring(start: 11, end: pt:name:length());
 						}, {
-							if({ pt:name:startsWith(prefix: 'SpecError of ') }, {
-								k: pt:name:substring(start: 12, end: pt:name:length());
+							if({ pt:name:startsWith(prefix: 'SpecError:') }, {
+								k: pt:name:substring(start: 10, end: pt:name:length());
+							}, {
+								if({ pt:name:startsWith(prefix: 'SpecError of ') }, {
+									k: pt:name:substring(start: 13, end: pt:name:length());
+								});
 							});
 						});
 					});
