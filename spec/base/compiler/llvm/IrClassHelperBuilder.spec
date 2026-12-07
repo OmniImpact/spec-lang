@@ -741,10 +741,20 @@ Class is IrClassHelperBuilder{
 			});
 		});
 		local IrStruct is st: b:mod:findStruct(name: b:currentClass);
+		# Initialize synthetic _import_* backing fields BEFORE user field
+		# defaults so field initializers can safely call methods on
+		# instance-imported (`as Foo()`) providers.
+		emitMemberFieldDefaults(cls: cls, st: st, seen: seen, importsOnly: true);
+		emitMemberFieldDefaults(cls: cls, st: st, seen: seen, importsOnly: false);
+	}
+
+	local Function is emitMemberFieldDefaults(ClassInfo is cls, IrStruct is st, Map of String to Boolean is seen, Boolean is importsOnly){
 		times(count: cls:members:length(), worker: local Function(Int is mi){
 			local Member is m: cls:members:get(index: mi);
 			local Boolean is isNormalField: m:kind == MemberKind:FIELD && m:name != 'using' && m:name != 'namespace' && m:name != 'castable';
 			if({ !isNormalField || m:hasModifier(kw: Keyword:HELD) }, { return; });
+			local Boolean is isImportField: m:name:startsWith(prefix: '_import_');
+			if({ isImportField != importsOnly }, { return; });
 			if({ m:hasInit && !b:isLazyCallExpr(expr: m:initExpr) }, {
 				emitInitFieldDefault(st: st, m: m, seen: seen);
 			}, {

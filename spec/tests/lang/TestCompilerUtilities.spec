@@ -12,8 +12,14 @@ Class of SpecUnitTest is TestCompilerUtilities{
 		['base', 'compiler', 'loader', [Loader, InstanceImportSynthesizer]],
 		['base', 'compiler', 'checker', [TypeChecker, TypeAssignability, ThreadingChecker, AccessAndVisibilityChecker]],
 		['base', 'compiler', 'ir', IrType],
-		['base', 'compiler', 'llvm', [LlvmInstEmitter, LlvmStructLayout, GenericSpecializer]]
+		['base', 'compiler', 'llvm', [LlvmInstEmitter, LlvmStructLayout, GenericSpecializer]],
+		['base', 'sys', DateTime],
+		['base', 'sys', as DateTime()]
 	];
+
+	# Regression guard: field defaults must run AFTER synthetic _import_* fields
+	# (here _import_DateTime, which itself depends on _import_Time).
+	Int is fieldInitYear: DateTime:now():getYear();
 
 	## Verifies TemplateStringExpander hex parsing, Unicode escapes, template holes, and error reporting.
 	Function is testTemplateStringExpander(){
@@ -138,5 +144,11 @@ Class of SpecUnitTest is TestCompilerUtilities{
 		Assert:areEqualInt(1, cloned:params:length());
 		Assert:areEqualString('Int', cloned:params:get(index: 0):name);
 		Assert:areEqualString('String', gs:cachedNamedSemType(name: 'String'):baseName());
+	}
+
+	## Verifies synthetic _import_* fields are initialized before user field defaults.
+	Function is testInstanceImportInitializedBeforeFieldDefaults(){
+		Assert:isTrue(fieldInitYear >= 2020);
+		Assert:isTrue(DateTime:now():getYear() >= 2020);
 	}
 }
