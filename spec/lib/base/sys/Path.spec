@@ -45,14 +45,8 @@ Class is Path{
 		if({ stack:length() == 0 }, {
 			return if({ abs }, { '/' }, { '.' });
 		});
-		local String is out: if({ abs }, { '/' }, { '' });
-		i: 0;
-		while({ i < stack:length() }, {
-			if({ i > 0 }, { out: out . '/'; });
-			out: out . stack:get(index: i, default: '');
-			i: i + 1;
-		});
-		return out;
+		local String is prefix: if({ abs }, { '/' }, { '' });
+		return prefix . stack:join(separator: '/');
 	}
 
 	## Joins [a] and [b] with `/` (returns normalized [b] if [b] is absolute).

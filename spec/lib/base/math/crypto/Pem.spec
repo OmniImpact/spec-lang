@@ -20,7 +20,7 @@ Class is Pem{
 	## Encodes raw bytes (`0..255`) into standard Base64 text.
 	Function of String is base64Encode(Array of Int is data){
 		local String is alpha: 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
-		local String is out: '';
+		local Array of String is outParts: Array();
 		local Int is n: data:length();
 		local Int is i: 0;
 		while({ i < n }, {
@@ -38,10 +38,10 @@ Class is Pem{
 			local String is ch1: alpha:substring(start: c1, end: c1 + 1);
 			local String is ch2: if({ has1 }, { alpha:substring(start: c2, end: c2 + 1) }, { '=' });
 			local String is ch3: if({ has2 }, { alpha:substring(start: c3, end: c3 + 1) }, { '=' });
-			out: "{{out}}{{ch0}}{{ch1}}{{ch2}}{{ch3}}";
+			outParts:add(item: "{{ch0}}{{ch1}}{{ch2}}{{ch3}}");
 			i: i + 3;
 		});
-		return out;
+		return outParts:join(separator: '');
 	}
 
 	## Decodes standard Base64 text (ignoring whitespace) into raw byte values (`0..255`).

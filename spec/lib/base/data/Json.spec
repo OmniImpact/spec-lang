@@ -765,32 +765,30 @@ Class is Json{
 		if({ t == 'Array' }, {
 			local Array of Any is arr: value as Array;
 			local String is out: '[';
+			local Array of String is parts: Array();
 			local Int is len: arr:length();
 			local Int is i: 0;
 			while({ i < len }, {
-				if({ i > 0 }, {
-					out: out . ',';
-				});
-				out: out . stringify(value: arr:get(index: i, default: ''));
+				parts:add(item: stringify(value: arr:get(index: i, default: '')));
 				i: i + 1;
 			});
-			return out . ']';
+			return "[{{parts:join(separator: ',')}}]";
 		});
 		if({ t == 'Map' }, {
 			local Map of String to Any is m: value;
 			local Array of String is keys: m:keys();
-			local String is out: '{';
+			local Array of String is parts: Array();
 			local Int is len: keys:length();
 			local Int is i: 0;
 			while({ i < len }, {
-				if({ i > 0 }, {
-					out: out . ',';
-				});
 				local String is k: keys:get(index: i, default: '');
-				out: "{{out}}\"{{escapeString(str: k)}}\":{{stringify(value: m:get(key: k, default: ''))}}";
+				parts:add(item: "\"{{escapeString(str: k)}}\":{{stringify(value: m:get(key: k, default: ''))}}");
 				i: i + 1;
 			});
-			return out . '}';
+			local String is openB: '{';
+			local String is closeB: '}';
+			local String is body: parts:join(separator: ',');
+			return "{{openB}}{{body}}{{closeB}}";
 		});
 		if({ t == '' }, {
 			return 'null';
@@ -801,11 +799,12 @@ Class is Json{
 	## Generates indentation whitespace.
 	Function of String is indentSpaces(Int is level, Int is indentStep){
 		local Int is total: level * indentStep;
-		local String is sp: '';
-		while({ sp:length() < total }, {
-			sp: sp . ' ';
+		if({ total <= 0 }, { return ''; });
+		local Array of String is parts: Array();
+		times(count: total, worker: local Function(Int is _i){
+			parts:add(item: ' ');
 		});
-		return sp;
+		return parts:join(separator: '');
 	}
 
 	## Recursive formatter for pretty-printed JSON.
@@ -821,18 +820,16 @@ Class is Json{
 			if({ aLen == 0 }, {
 				return '[]';
 			});
-			local String is out: "[\n";
+			local Array of String is parts: Array();
 			local Int is ai: 0;
 			while({ ai < aLen }, {
-				out: out . indentSpaces(level: level + 1, indentStep: indent) . formatInner(value: arr:get(index: ai, default: ''), level: level + 1, indent: indent);
-				if({ ai + 1 < aLen }, {
-					out: out . ',';
-				});
-				out: out . "\n";
+				parts:add(item: indentSpaces(level: level + 1, indentStep: indent) . formatInner(value: arr:get(index: ai, default: ''), level: level + 1, indent: indent));
 				ai: ai + 1;
 			});
-			out: out . indentSpaces(level: level, indentStep: indent) . ']';
-			return out;
+			local String is sep: ",\n";
+			local String is joined: parts:join(separator: sep);
+			local String is pad: indentSpaces(level: level, indentStep: indent);
+			return "[\n{{joined}}\n{{pad}}]";
 		});
 		if({ t == 'Map' }, {
 			local Map of String to Any is m: value;
@@ -841,19 +838,20 @@ Class is Json{
 			if({ kLen == 0 }, {
 				return '{}';
 			});
-			local String is out: "{\n";
+			local Array of String is parts: Array();
 			local Int is ki: 0;
 			while({ ki < kLen }, {
 				local String is k: keys:get(index: ki, default: '');
-				out: "{{out}}{{indentSpaces(level: level + 1, indentStep: indent)}}\"{{escapeString(str: k)}}\": {{formatInner(value: m:get(key: k, default: ''), level: level + 1, indent: indent)}}";
-				if({ ki + 1 < kLen }, {
-					out: out . ',';
-				});
-				out: out . "\n";
+				local String is itemPad: indentSpaces(level: level + 1, indentStep: indent);
+				local String is escK: escapeString(str: k);
+				local String is fmtV: formatInner(value: m:get(key: k, default: ''), level: level + 1, indent: indent);
+				parts:add(item: "{{itemPad}}\"{{escK}}\": {{fmtV}}");
 				ki: ki + 1;
 			});
-			out: out . indentSpaces(level: level, indentStep: indent) . '}';
-			return out;
+			local String is sep: ",\n";
+			local String is joined: parts:join(separator: sep);
+			local String is pad: indentSpaces(level: level, indentStep: indent);
+			return "{\n{{joined}}\n{{pad}}}";
 		});
 		return stringify(value: value);
 	}

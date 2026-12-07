@@ -32,11 +32,15 @@ Class is DapTransport{
 
 	## Drains any non-blocking stdout bytes into [rxBuf].
 	Function is pump(){
+		local Array of String is chunks: Array([rxBuf]);
 		forever(worker: {
 			local String is ch: pipe:readChunk(maxBytes: 8192);
 			if({ ch == '' }, { return false; });
-			rxBuf: "{{rxBuf}}{{ch}}";
+			chunks:add(item: ch);
 			return true;
+		});
+		if({ chunks:length() > 1 }, {
+			rxBuf: chunks:join(separator: '');
 		});
 	}
 

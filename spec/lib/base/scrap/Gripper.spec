@@ -56,7 +56,18 @@ Class is Gripper{
 	}
 
 	## Draws a [cols] x [rows] dot gripper centered inside ([x], [y], [w], [h]).
-	Function is drawCentered(DrawContext is ctx, Int is x, Int is y, Int is w, Int is h, Int is color, Int is cols: 2, Int is rows: 3, Float is baseTextPt: 10.0, Float is scaleFactor: 1.0){
+	Function is drawCentered(
+		DrawContext is ctx,
+		Int is x,
+		Int is y,
+		Int is w,
+		Int is h,
+		Int is color,
+		Int is cols: 2,
+		Int is rows: 3,
+		Float is baseTextPt: 10.0,
+		Float is scaleFactor: 1.0
+	){
 		local Int is gw: gridWidthPx(cols: cols, baseTextPt: baseTextPt, scaleFactor: scaleFactor);
 		local Int is gh: gridHeightPx(rows: rows, baseTextPt: baseTextPt, scaleFactor: scaleFactor);
 		draw(ctx: ctx, x: x + (w - gw) / 2, y: y + (h - gh) / 2, color: color, cols: cols, rows: rows, baseTextPt: baseTextPt, scaleFactor: scaleFactor);

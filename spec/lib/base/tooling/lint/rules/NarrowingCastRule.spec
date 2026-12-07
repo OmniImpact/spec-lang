@@ -43,7 +43,8 @@ Class of LintRule is NarrowingCastRule{
 	}
 
 	local Function of Boolean is isUnsignedIntPrim(Primitive is p){
-		return p == Primitive:BYTE || p == Primitive:UINT8 || p == Primitive:UINT16 || p == Primitive:UINT32 || p == Primitive:UINT64 || p == Primitive:UINT128 || p == Primitive:USIZE || p == Primitive:RUNE;
+		return p == Primitive:BYTE || p == Primitive:UINT8 || p == Primitive:UINT16 || p == Primitive:UINT32 || p == Primitive:UINT64 ||
+			p == Primitive:UINT128 || p == Primitive:USIZE || p == Primitive:RUNE;
 	}
 
 	local Function of Boolean is isFloatPrim(Primitive is p){
@@ -193,7 +194,8 @@ Class of LintRule is NarrowingCastRule{
 									Expression:NumberLit: local Function(Int is val, String is _t){
 										handledLit: true;
 										if({ !literalFitsIn(val: 0 - val, dst: dstPrim) }, {
-											issues:push(item: LintIssue(line: expr:line, isWarning: true, message: "Narrowing cast: literal -{{val}} loses precision or sign when cast to {{target}}."));
+											local String is msg: "Narrowing cast: literal -{{val}} loses precision or sign when cast to {{target}}.";
+											issues:push(item: LintIssue(line: expr:line, isWarning: true, message: msg));
 										});
 									}
 								], default: {});

@@ -7,7 +7,7 @@ Class of Node is MenuBar{
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'suit', [SuitWindow, InputEvent, KeyCode]],
-		['base', 'fabric', [AnimState, Color, DrawContext, StrokeStyle]],
+		['base', 'fabric', [AnimState, Color, DrawContext]],
 		['base', 'suit', [EffectConfig, Material, MaterialEdge]],
 		['base', 'suit', 'layout', [Node, Size, Rect, Constraints, Axis, Align, Flex]],
 		['base', 'scrap', [MenuEntry, MenuEntryKind, ParsedEvent]]
@@ -240,14 +240,14 @@ Class of Node is MenuBar{
 	}
 
 	local Function of String is computeEntriesSignature(Array of MenuEntry is items){
-		local String is sig: "{{items:length()}}[";
+		local Array of String is parts: Array();
 		local Int is i: 0;
 		while({ i < items:length() }, {
 			local MenuEntry is it: items:get(index: i);
-			sig: "{{sig}}{{entryKindToInt(kind: it:kind)}}:{{computeEntriesSignature(items: it:children)}};";
+			parts:add(item: "{{entryKindToInt(kind: it:kind)}}:{{computeEntriesSignature(items: it:children)}};");
 			i: i + 1;
 		});
-		return sig . ']';
+		return "{{items:length()}}[{{parts:join(separator: '')}}]";
 	}
 
 	local Function of String is computeOsMenuSignature(){
@@ -562,7 +562,8 @@ Class of Node is MenuBar{
 			if({ it:kind != MenuEntryKind:SEPARATOR }, {
 				local Int is bw: shortcutBadgeWidth(entry: it, ph: ph);
 				local Int is extra: if({ bw > 0 }, { bw + 10 }, { 0 });
-				local Int is tw: DrawContext:measureWidth(text: it:label, pixelHeight: ph) + extra + :px(pt: (activeTheme:sizes:baseTextPt * 2.0 + activeTheme:sizes:controlPaddingPt * 4.0) * uiSf);
+				local Int is padExtra: :px(pt: (activeTheme:sizes:baseTextPt * 2.0 + activeTheme:sizes:controlPaddingPt * 4.0) * uiSf);
+				local Int is tw: DrawContext:measureWidth(text: it:label, pixelHeight: ph) + extra + padExtra;
 				if({ tw > maxW }, { maxW: tw; });
 			});
 			i: i + 1;
@@ -678,7 +679,15 @@ Class of Node is MenuBar{
 		if({ overflowBtnRect:width > 0 }, {
 			if({ overflowOpen || hoverOverflow }, {
 				local EffectConfig is fx: if({ overflowOpen }, { activeTheme:effects:active }, { activeTheme:effects:hover });
-				activeTheme:button:render(ctx: ctx, x: overflowBtnRect:x, y: overflowBtnRect:y + 2, w: overflowBtnRect:width, h: overflowBtnRect:height - 4, scaleFactor: sf, effect: fx);
+				activeTheme:button:render(
+					ctx: ctx,
+					x: overflowBtnRect:x,
+					y: overflowBtnRect:y + 2,
+					w: overflowBtnRect:width,
+					h: overflowBtnRect:height - 4,
+					scaleFactor: sf,
+					effect: fx
+				);
 			});
 			local Int is ow: DrawContext:measureWidth(text: '...', pixelHeight: ph);
 			ctx:drawText(
@@ -739,6 +748,12 @@ Class of Node is MenuBar{
 		});
 	}
 
+	local Function is paintPopupSeparator(DrawContext is ctx, Int is x, Int is y, Int is w, Float is uiSf){
+		local Int is sepH: px(pt: 1.0 * uiSf);
+		if({ sepH < 1 }, { sepH: 1; });
+		ctx:fillRect(x: x, y: y, w: w, h: sepH, color: activeTheme:foreground:edge:color:withAlphaByte(a: 70):toArgb());
+	}
+
 	## Executes paint popup list with [ctx], [rect], [items], [hoverIdx], ....
 	Function is paintPopupList(DrawContext is ctx, Rect is rect, Array of MenuEntry is items, Int is hoverIdx, Int is activeIdx){
 		if({ rect:width <= 0 || rect:height <= 0 }, { return; });
@@ -759,25 +774,7 @@ Class of Node is MenuBar{
 			local MenuEntry is it: items:get(index: i);
 			local Int is rh: rowH(entry: it);
 			if({ it:kind == MenuEntryKind:SEPARATOR }, {
-				local Int is lineY: curY + (rh / 2);
-				local MaterialEdge is btnEd: activeTheme:button:resolvedEdge();
-				if({ btnEd:style != StrokeStyle:NONE && btnEd:thicknessPt > 0.0 }, {
-					local Float is divRatio: activeTheme:sizes:dividerRatio;
-					if({ divRatio > 0.0 }, {
-						local Float is rawDivPx: btnEd:thicknessPt * divRatio * uiSf * activeScale:factor;
-						local Int is divPx: px(pt: btnEd:thicknessPt * divRatio * uiSf);
-						if({ divPx < 1 }, { divPx: 1; });
-						local Color is edgeC: btnEd:color;
-						local Int is divEc: edgeC:toArgb();
-						if({ divPx == 1 && rawDivPx > 0.0 && rawDivPx < 1.0 }, {
-							local Int is da: ((edgeC:alpha() as Float) * rawDivPx) as Int;
-							if({ da < 0 }, { da: 0; });
-							if({ da > 255 }, { da: 255; });
-							divEc: Color(r: edgeC:red(), g: edgeC:green(), b: edgeC:blue(), a: da):toArgb();
-						});
-						ctx:fillRect(x: rect:x + pad + 4, y: lineY, w: rect:width - ((pad + 4) * 2), h: divPx, color: divEc);
-					});
-				});
+				paintPopupSeparator(ctx: ctx, x: rect:x + pad + 4, y: curY + (rh / 2), w: rect:width - ((pad + 4) * 2), uiSf: uiSf);
 			}, {
 				if({ it:enabled && (i == hoverIdx || i == activeIdx) }, {
 					local EffectConfig is fx: if({ i == activeIdx }, { activeTheme:effects:active }, { activeTheme:effects:hover });
@@ -869,6 +866,79 @@ Class of Node is MenuBar{
 	}
 
 	## Processes overlay input [ev] and returns `true` if handled.
+	local Function of Boolean is handleOverlayMove(ParsedEvent is pe, Array of MenuEntry is items1, Int is pad){
+		local Int is ti: 0;
+		while({ ti < topRects:length() }, {
+			if({ topRects:get(index: ti):contains(px: pe:x, py: pe:y) }, {
+				hoverTopIndex: ti;
+				hoverOverflow: false;
+				if({ overflowOpen || ti != openIndex }, {
+					clearClosing();
+					anim:opacity:stop(snapVal: 1.0);
+					anim:offsetY:stop(snapVal: 0.0);
+					overflowOpen: false;
+					openIndex: ti;
+					openSubIndex: -1;
+					hoverSubIndex: -1;
+					hoverSub2Index: -1;
+				});
+				return true;
+			});
+			ti: ti + 1;
+		});
+		if({ overflowBtnRect:width > 0 && overflowBtnRect:contains(px: pe:x, py: pe:y) }, {
+			hoverTopIndex: -1;
+			hoverOverflow: true;
+			if({ !overflowOpen }, {
+				clearClosing();
+				anim:opacity:stop(snapVal: 1.0);
+				anim:offsetY:stop(snapVal: 0.0);
+				overflowOpen: true;
+				openIndex: -1;
+				openSubIndex: -1;
+				hoverSubIndex: -1;
+				hoverSub2Index: -1;
+			});
+			return true;
+		});
+
+		local Int is prevSub2: hoverSub2Index;
+		if({ popup2Rect:width > 0 && popup2Rect:contains(px: pe:x, py: pe:y) && openSubIndex >= 0 && openSubIndex < items1:length() }, {
+			local MenuEntry is sub: items1:get(index: openSubIndex);
+			local Int is idx2: itemIndexAtY(items: sub:children, baseY: popup2Rect:y + pad, y: pe:y);
+			hoverSub2Index: if({ idx2 >= 0 && idx2 < sub:children:length() && sub:children:get(index: idx2):kind != MenuEntryKind:SEPARATOR }, { idx2 }, { -1 });
+			return true;
+		});
+		hoverSub2Index: -1;
+
+		local Int is prevSub1: hoverSubIndex;
+		if({ popup1Rect:contains(px: pe:x, py: pe:y) }, {
+			local Int is idx1: itemIndexAtY(items: items1, baseY: popup1Rect:y + pad, y: pe:y);
+			if({ idx1 < 0 || idx1 >= items1:length() }, {
+				hoverSubIndex: -1;
+				return true;
+			});
+			local MenuEntry is it1: items1:get(index: idx1);
+			if({ it1:kind == MenuEntryKind:SEPARATOR || !it1:enabled }, {
+				hoverSubIndex: -1;
+				return true;
+			});
+			hoverSubIndex: idx1;
+			if({ it1:hasChildren() }, {
+				local Boolean is subChanged: openSubIndex != idx1;
+				openSubIndex: idx1;
+				updatePopups();
+				if({ subChanged }, { startSubOpenAnim(); });
+			}, {
+				openSubIndex: -1;
+				updatePopups();
+			});
+			return true;
+		});
+		hoverSubIndex: -1;
+		return prevSub1 != hoverSubIndex || prevSub2 != hoverSub2Index;
+	}
+
 	replace Function of Boolean is onOverlayEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 		if({ !visible || (!overflowOpen && (openIndex < 0 || openIndex >= menus:length())) }, {
@@ -890,77 +960,7 @@ Class of Node is MenuBar{
 		local Int is pad: px(pt: activeTheme:sizes:compactControlPaddingPt * activeTheme:sizes:uiScaleFactor);
 
 		if({ pe:kind == 1 }, {
-			local Int is ti: 0;
-			while({ ti < topRects:length() }, {
-				if({ topRects:get(index: ti):contains(px: pe:x, py: pe:y) }, {
-					hoverTopIndex: ti;
-					hoverOverflow: false;
-					if({ overflowOpen || ti != openIndex }, {
-						clearClosing();
-						anim:opacity:stop(snapVal: 1.0);
-						anim:offsetY:stop(snapVal: 0.0);
-						overflowOpen: false;
-						openIndex: ti;
-						openSubIndex: -1;
-						hoverSubIndex: -1;
-						hoverSub2Index: -1;
-					});
-					return true;
-				});
-				ti: ti + 1;
-			});
-			if({ overflowBtnRect:width > 0 && overflowBtnRect:contains(px: pe:x, py: pe:y) }, {
-				hoverTopIndex: -1;
-				hoverOverflow: true;
-				if({ !overflowOpen }, {
-					clearClosing();
-					anim:opacity:stop(snapVal: 1.0);
-					anim:offsetY:stop(snapVal: 0.0);
-					overflowOpen: true;
-					openIndex: -1;
-					openSubIndex: -1;
-					hoverSubIndex: -1;
-					hoverSub2Index: -1;
-				});
-				return true;
-			});
-
-			local Int is prevSub2: hoverSub2Index;
-			if({ popup2Rect:width > 0 && popup2Rect:contains(px: pe:x, py: pe:y) && openSubIndex >= 0 && openSubIndex < items1:length() }, {
-				local MenuEntry is sub: items1:get(index: openSubIndex);
-				local Int is idx2: itemIndexAtY(items: sub:children, baseY: popup2Rect:y + pad, y: pe:y);
-				hoverSub2Index: if({ idx2 >= 0 && idx2 < sub:children:length() && sub:children:get(index: idx2):kind != MenuEntryKind:SEPARATOR }, { idx2 }, { -1 });
-				return true;
-			});
-			hoverSub2Index: -1;
-
-			local Int is prevSub1: hoverSubIndex;
-			if({ popup1Rect:contains(px: pe:x, py: pe:y) }, {
-				local Int is idx1: itemIndexAtY(items: items1, baseY: popup1Rect:y + pad, y: pe:y);
-				if({ idx1 >= 0 && idx1 < items1:length() }, {
-					local MenuEntry is it1: items1:get(index: idx1);
-					if({ it1:kind == MenuEntryKind:SEPARATOR || !it1:enabled }, {
-						hoverSubIndex: -1;
-					}, {
-						hoverSubIndex: idx1;
-						if({ it1:hasChildren() }, {
-							local Boolean is subChanged: openSubIndex != idx1;
-							openSubIndex: idx1;
-							updatePopups();
-							if({ subChanged }, { startSubOpenAnim(); });
-						}, {
-							openSubIndex: -1;
-							updatePopups();
-						});
-					});
-				}, {
-					hoverSubIndex: -1;
-				});
-				return true;
-			}, {
-				hoverSubIndex: -1;
-			});
-			return prevSub1 != hoverSubIndex || prevSub2 != hoverSub2Index;
+			return handleOverlayMove(pe: pe, items1: items1, pad: pad);
 		});
 
 		if({ pe:kind == 2 && pe:isLeftButton() && !pe:pressed }, {

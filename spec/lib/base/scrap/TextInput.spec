@@ -412,6 +412,103 @@ Class of Node is TextInput{
 		resetCaretBlink();
 	}
 
+	local Function of Boolean is handleRightClickMenu(ParsedEvent is pe){
+		setFocused(next: true);
+		local Boolean is hasSel: hasSelection();
+		local Boolean is hasClip: TextEditUtil:shared:readClipboard() != '';
+		MenuContext:openEditShared(
+			x: pe:x, y: pe:y,
+			onCut: local Function(){ cutSelection(); },
+			onCopy: local Function(){ copySelection(); },
+			onPaste: local Function(){ pasteText(); },
+			onSelectAll: local Function(){ selectAll(); },
+			canCut: hasSel, canCopy: hasSel, canPaste: hasClip, canSelectAll: text:length() > 0
+		);
+		return true;
+	}
+
+	local Function of Boolean is handleCtrlKey(Int is key, Boolean is shift){
+		if({ key == 97 || key == 65 || key == 1 }, { selectAll(); return true; });
+		if({ key == 99 || key == 67 || key == 3 }, { copySelection(); return true; });
+		if({ key == 120 || key == 88 || key == 24 }, { cutSelection(); return true; });
+		if({ key == 118 || key == 86 || key == 22 }, { pasteText(); return true; });
+		if({ key == 122 || key == 90 || key == 26 }, {
+			if({ shift }, { redo(); }, { undo(); });
+			return true;
+		});
+		if({ key == 121 || key == 89 || key == 25 }, { redo(); return true; });
+		if({ key == KeyCode:LEFT }, {
+			moveCursor(nextPos: TextEditUtil:shared:wordLeftPos(text: text, pos: cursor), extendSel: shift);
+			return true;
+		});
+		if({ key == KeyCode:RIGHT }, {
+			moveCursor(nextPos: TextEditUtil:shared:wordRightPos(text: text, pos: cursor), extendSel: shift);
+			return true;
+		});
+		if({ key == KeyCode:BACKSPACE }, {
+			if({ hasSelection() }, {
+				applyEdit(start: selStart(), end: selEnd(), inserted: '', kind: 0);
+				notifyEdited();
+			}, {
+				local Int is wl: TextEditUtil:shared:wordLeftPos(text: text, pos: cursor);
+				if({ wl < cursor }, {
+					applyEdit(start: wl, end: cursor, inserted: '', kind: 0);
+					notifyEdited();
+				});
+			});
+			return true;
+		});
+		if({ key == KeyCode:DELETE }, {
+			if({ hasSelection() }, {
+				applyEdit(start: selStart(), end: selEnd(), inserted: '', kind: 0);
+				notifyEdited();
+			}, {
+				local Int is wr: TextEditUtil:shared:wordRightPos(text: text, pos: cursor);
+				if({ wr > cursor }, {
+					applyEdit(start: cursor, end: wr, inserted: '', kind: 0);
+					notifyEdited();
+				});
+			});
+			return true;
+		});
+		return false;
+	}
+
+	local Function of Boolean is handleLeftMouseDown(ParsedEvent is pe){
+		local Boolean is inside: containsPoint(x: pe:x, y: pe:y);
+		if({ inside && clearBtnVisible() && clearBtnRect():contains(px: pe:x, py: pe:y) }, {
+			setFocused(next: true);
+			applyEdit(start: 0, end: text:length(), inserted: '', kind: 0);
+			notifyEdited();
+			return true;
+		});
+		setFocused(next: inside);
+		if({ !inside }, { return false; });
+		local Int is best: hitTestX(x: pe:x);
+		local Int is nowMs: clock:monotonicMs();
+		local Int is dist: if({ best >= lastClickPos }, { best - lastClickPos }, { lastClickPos - best });
+		if({ lastClickMs > 0 && (nowMs - lastClickMs) <= 450 && dist <= 2 }, {
+			clickStreak: clickStreak + 1;
+			if({ clickStreak > 3 }, { clickStreak: 1; });
+		}, {
+			clickStreak: 1;
+		});
+		lastClickMs: nowMs;
+		lastClickPos: best;
+		if({ clickStreak == 2 }, {
+			selAnchor: TextEditUtil:shared:wordStartAt(text: text, pos: best);
+			cursor: TextEditUtil:shared:wordEndAt(text: text, pos: best);
+		}, { if({ clickStreak == 3 }, {
+			selectAll();
+		}, {
+			cursor: best;
+			selAnchor: best;
+			selectingDrag: true;
+		}); });
+		resetCaretBlink();
+		return true;
+	}
+
 	## Handles the handle event callback with [ev].
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		if({ !enabled }, { return false; });
@@ -436,42 +533,7 @@ Class of Node is TextInput{
 
 		if({ pe:kind == 2 && pe:isLeftButton() }, {
 			if({ pe:pressed }, {
-				local Boolean is inside: containsPoint(x: pe:x, y: pe:y);
-				if({ inside && clearBtnVisible() && clearBtnRect():contains(px: pe:x, py: pe:y) }, {
-					setFocused(next: true);
-					applyEdit(start: 0, end: text:length(), inserted: '', kind: 0);
-					notifyEdited();
-					return true;
-				});
-				setFocused(next: inside);
-				if({ inside }, {
-					local Int is best: hitTestX(x: pe:x);
-					local Int is nowMs: clock:monotonicMs();
-					local Int is dist: if({ best >= lastClickPos }, { best - lastClickPos }, { lastClickPos - best });
-					if({ lastClickMs > 0 && (nowMs - lastClickMs) <= 450 && dist <= 2 }, {
-						clickStreak: clickStreak + 1;
-						if({ clickStreak > 3 }, { clickStreak: 1; });
-					}, {
-						clickStreak: 1;
-					});
-					lastClickMs: nowMs;
-					lastClickPos: best;
-					if({ clickStreak == 2 }, {
-						selAnchor: TextEditUtil:shared:wordStartAt(text: text, pos: best);
-						cursor: TextEditUtil:shared:wordEndAt(text: text, pos: best);
-					}, {
-						if({ clickStreak == 3 }, {
-							selectAll();
-						}, {
-							cursor: best;
-							selAnchor: best;
-							selectingDrag: true;
-						});
-					});
-					resetCaretBlink();
-					return true;
-				});
-				return false;
+				return handleLeftMouseDown(pe: pe);
 			}, {
 				if({ selectingDrag }, {
 					selectingDrag: false;
@@ -480,22 +542,7 @@ Class of Node is TextInput{
 			});
 		});
 		if({ pe:kind == 2 && pe:isRightButton() && !pe:pressed && containsPoint(x: pe:x, y: pe:y) }, {
-			setFocused(next: true);
-			local Boolean is hasSel: hasSelection();
-			local Boolean is hasClip: TextEditUtil:shared:readClipboard() != '';
-			MenuContext:openEditShared(
-				x: pe:x,
-				y: pe:y,
-				onCut: local Function(){ cutSelection(); },
-				onCopy: local Function(){ copySelection(); },
-				onPaste: local Function(){ pasteText(); },
-				onSelectAll: local Function(){ selectAll(); },
-				canCut: hasSel,
-				canCopy: hasSel,
-				canPaste: hasClip,
-				canSelectAll: text:length() > 0
-			);
-			return true;
+			return handleRightClickMenu(pe: pe);
 		});
 		if({ !focused }, { return false; });
 
@@ -514,50 +561,7 @@ Class of Node is TextInput{
 			local Boolean is ctrl: KeyMod:hasCtrl(mods: pe:mods);
 			local Boolean is shift: KeyMod:hasShift(mods: pe:mods);
 			if({ ctrl }, {
-				if({ pe:key == 97 || pe:key == 65 || pe:key == 1 }, { selectAll(); return true; });
-				if({ pe:key == 99 || pe:key == 67 || pe:key == 3 }, { copySelection(); return true; });
-				if({ pe:key == 120 || pe:key == 88 || pe:key == 24 }, { cutSelection(); return true; });
-				if({ pe:key == 118 || pe:key == 86 || pe:key == 22 }, { pasteText(); return true; });
-				if({ pe:key == 122 || pe:key == 90 || pe:key == 26 }, {
-					if({ shift }, { redo(); }, { undo(); });
-					return true;
-				});
-				if({ pe:key == 121 || pe:key == 89 || pe:key == 25 }, { redo(); return true; });
-				if({ pe:key == KeyCode:LEFT }, {
-					moveCursor(nextPos: TextEditUtil:shared:wordLeftPos(text: text, pos: cursor), extendSel: shift);
-					return true;
-				});
-				if({ pe:key == KeyCode:RIGHT }, {
-					moveCursor(nextPos: TextEditUtil:shared:wordRightPos(text: text, pos: cursor), extendSel: shift);
-					return true;
-				});
-				if({ pe:key == KeyCode:BACKSPACE }, {
-					if({ hasSelection() }, {
-						applyEdit(start: selStart(), end: selEnd(), inserted: '', kind: 0);
-						notifyEdited();
-					}, {
-						local Int is wl: TextEditUtil:shared:wordLeftPos(text: text, pos: cursor);
-						if({ wl < cursor }, {
-							applyEdit(start: wl, end: cursor, inserted: '', kind: 0);
-							notifyEdited();
-						});
-					});
-					return true;
-				});
-				if({ pe:key == KeyCode:DELETE }, {
-					if({ hasSelection() }, {
-						applyEdit(start: selStart(), end: selEnd(), inserted: '', kind: 0);
-						notifyEdited();
-					}, {
-						local Int is wr: TextEditUtil:shared:wordRightPos(text: text, pos: cursor);
-						if({ wr > cursor }, {
-							applyEdit(start: cursor, end: wr, inserted: '', kind: 0);
-							notifyEdited();
-						});
-					});
-					return true;
-				});
-				return false;
+				return handleCtrlKey(key: pe:key, shift: shift);
 			});
 
 			if({ pe:key == KeyCode:LEFT }, {

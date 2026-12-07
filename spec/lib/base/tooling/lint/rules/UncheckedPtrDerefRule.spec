@@ -72,7 +72,10 @@ Class of LintRule is UncheckedPtrDerefRule{
 			Statement:VarDecl: local Function([String] is _m, Type is _t, String is _vn, Expression is ie, Boolean is hi){
 				if({ hi }, { found: exprHasZeroCheck(expr: ie, name: name); });
 			},
-			Statement:Assign: local Function(Expression is _t, Expression is v){ found: exprHasZeroCheck(expr: v, name: name); }
+			Statement:Assign: local Function(Expression is _t, Expression is v){ found: exprHasZeroCheck(expr: v, name: name); },
+			Statement:Return: local Function(Expression is e, Boolean is he){
+				if({ he }, { found: exprHasZeroCheck(expr: e, name: name); });
+			}
 		], default: {});
 		return found;
 	}

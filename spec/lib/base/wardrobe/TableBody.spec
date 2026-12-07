@@ -95,16 +95,8 @@ Class of Node is TableBody{
 	}
 
 	local Function of String is flattenNewlines(String is s){
-		local Int is p: s:indexOf(search: "\n");
-		if({ p < 0 }, { return s; });
-		local String is out: '';
-		local String is rem: s;
-		while({ p >= 0 }, {
-			out: out . rem:substring(start: 0, end: p) . ' ';
-			rem: rem:substring(start: p + 1, end: rem:length());
-			p: rem:indexOf(search: "\n");
-		});
-		return out . rem;
+		if({ s:indexOf(search: "\n") < 0 }, { return s; });
+		return s:split(delimiter: "\n"):join(separator: ' ');
 	}
 
 	local Function of Array of String is wrapAndEllipsizeLines(String is text, Int is maxPx, Int is fpx, Int is maxLines){
@@ -265,7 +257,8 @@ Class of Node is TableBody{
 			ci: ci + 1;
 		});
 
-		if({ measureCacheValid && sameCols && cachedRowCount == rows:length() && cachedFpx == fpx && cachedRowHeight == rowHeight && cachedMaxCellLines == maxCellLines && cachedTrailingPadPx == trailingPadPx && cachedWidgetRowCount == hasCellWidget:length() }, {
+		if({ measureCacheValid && sameCols && cachedRowCount == rows:length() && cachedFpx == fpx && cachedRowHeight == rowHeight &&
+			cachedMaxCellLines == maxCellLines && cachedTrailingPadPx == trailingPadPx && cachedWidgetRowCount == hasCellWidget:length() }, {
 			return Size(width: c:clampW(w: cachedTotalW), height: c:clampH(h: cachedTotalH));
 		});
 		if({ colWidthsPx:length() > 0 && trailingPadPx > 0 }, {
@@ -395,88 +388,120 @@ Class of Node is TableBody{
 				r: rows:length();
 			}, {
 				if({ ry + rh >= minY }, {
-					local Boolean is isSel: r == selectedIndex;
-					local Boolean is isHov: r == hoverRow && !isSel;
-					local Int is tintKind: if({ r < rowTintKinds:length() }, { rowTintKinds:get(index: r, default: 0) }, { 0 });
-					local Int is rowTextTintKind: if({ r < rowTextTintKinds:length() }, { rowTextTintKinds:get(index: r, default: 0) }, { 0 });
-					local Array of Int is rowCellTints: if({ r < cellTextTintKinds:length() }, { cellTextTintKinds:get(index: r) }, { Array() });
-					local Color is fgColorObj: activeTheme:foreground:background:fill:baseColorA();
-					local Boolean is isDarkBg: fgColorObj:luminance() > 0.5;
-					local Boolean is isMutedRow: if({ r < rowMuted:length() }, { rowMuted:get(index: r, default: false) }, { false });
-					if({ isSel }, {
-						ctx:fillRect(x: bounds:x, y: ry, w: bounds:width, h: rh, color: accArgb);
-					}, {
-						if({ tintKind != 0 }, {
-							local Color is tc: if({ tintKind == 2 }, {
-								activeTheme:tints:neutral:baseColorA()
-							}, {
-								if({ tintKind > 0 }, {
-									activeTheme:tints:positive:baseColorA()
-								}, {
-									activeTheme:tints:negative:baseColorA()
-								})
-							});
-							ctx:fillRect(x: bounds:x, y: ry, w: bounds:width, h: rh, color: tc:withAlphaByte(a: 80):toArgb());
-						});
-						if({ isHov }, {
-							activeTheme:highlight:render(ctx: ctx, x: bounds:x, y: ry, w: bounds:width, h: rh, scaleFactor: sf);
-						});
-					});
-
-					local Array of String is row: rows:get(index: r);
-					local Int is cx: bounds:x;
-					local Int is c: 0;
-					while({ c < columns:length() && c < colWidthsPx:length() }, {
-						local Int is cw: colWidthsPx:get(index: c);
-						if({ hasWidgetAt(row: r, col: c) }, {
-							widgetAt(row: r, col: c):paint(ctx: ctx);
-						}, {
-							if({ c < row:length() && cw > padX * 2 }, {
-								local Int is cTint: if({ c < rowCellTints:length() }, { rowCellTints:get(index: c, default: 0) }, { rowTextTintKind });
-								local Int is cellFgCol: fg;
-								if({ cTint != 0 }, {
-									local Color is baseTc: if({ cTint == 3 }, {
-										activeTheme:tints:alert:baseColorA()
-									}, {
-										if({ cTint == 2 }, {
-											activeTheme:tints:neutral:baseColorA()
-										}, {
-											if({ cTint > 0 }, {
-												activeTheme:tints:positive:baseColorA()
-											}, {
-												activeTheme:tints:negative:baseColorA()
-											})
-										})
-									});
-									local Color is adjTc: if({ isDarkBg }, {
-										baseTc:saturate(amount: 0.45):lighten(amount: 0.32)
-									}, {
-										baseTc:saturate(amount: 0.45):darken(amount: 0.48)
-									});
-									cellFgCol: adjTc:toArgb();
-								});
-								local Int is tCol: if({ isSel }, { accTextCol }, { if({ isMutedRow }, { muted }, { cellFgCol }) });
-								local Array of String is lines: wrapAndEllipsizeLines(text: row:get(index: c), maxPx: cw - padX * 2, fpx: fpx, maxLines: maxCellLines);
-								local Int is totalTextH: lines:length() * lineH;
-								local Int is startY: ry + (rh - totalTextH) / 2;
-								ctx:setClip(x: cx + padX, y: ry, w: cw - padX * 2, h: rh);
-								local Int is li: 0;
-								while({ li < lines:length() }, {
-									ctx:drawText(x: cx + padX, y: startY + li * lineH, text: lines:get(index: li), color: tCol, pixelHeight: fpx);
-									li: li + 1;
-								});
-								ctx:clearClip();
-							});
-						});
-						cx: cx + cw;
-						c: c + 1;
-					});
-
-					ctx:fillRect(x: bounds:x, y: ry + rh - 1, w: bounds:width, h: 1, color: divCol);
+					paintTableRow(
+						ctx: ctx, r: r, ry: ry, rh: rh, padX: padX, fpx: fpx, lineH: lineH,
+						fg: fg, muted: muted, accArgb: accArgb, accTextCol: accTextCol, divCol: divCol, sf: sf
+					);
 				});
 				r: r + 1;
 			});
 		});
+	}
+
+	local Function is paintTableRow(
+		DrawContext is ctx, Int is r, Int is ry, Int is rh, Int is padX, Int is fpx,
+		Int is lineH, Int is fg, Int is muted, Int is accArgb, Int is accTextCol, Int is divCol, Float is sf
+	){
+		local Boolean is isSel: r == selectedIndex;
+		local Boolean is isHov: r == hoverRow && !isSel;
+		local Int is tintKind: if({ r < rowTintKinds:length() }, { rowTintKinds:get(index: r, default: 0) }, { 0 });
+		local Int is rowTextTintKind: if({ r < rowTextTintKinds:length() }, { rowTextTintKinds:get(index: r, default: 0) }, { 0 });
+		local Array of Int is rowCellTints: if({ r < cellTextTintKinds:length() }, { cellTextTintKinds:get(index: r) }, { Array() });
+		local Color is fgColorObj: activeTheme:foreground:background:fill:baseColorA();
+		local Boolean is isDarkBg: fgColorObj:luminance() > 0.5;
+		local Boolean is isMutedRow: if({ r < rowMuted:length() }, { rowMuted:get(index: r, default: false) }, { false });
+		if({ isSel }, {
+			ctx:fillRect(x: bounds:x, y: ry, w: bounds:width, h: rh, color: accArgb);
+		}, {
+			if({ tintKind != 0 }, {
+				local Color is tc: if({ tintKind == 2 }, {
+					activeTheme:tints:neutral:baseColorA()
+				}, { if({ tintKind > 0 }, {
+					activeTheme:tints:positive:baseColorA()
+				}, {
+					activeTheme:tints:negative:baseColorA()
+				}) });
+				ctx:fillRect(x: bounds:x, y: ry, w: bounds:width, h: rh, color: tc:withAlphaByte(a: 80):toArgb());
+			});
+			if({ isHov }, {
+				activeTheme:highlight:render(ctx: ctx, x: bounds:x, y: ry, w: bounds:width, h: rh, scaleFactor: sf);
+			});
+		});
+
+		local Array of String is row: rows:get(index: r);
+		local Int is cx: bounds:x;
+		local Int is c: 0;
+		while({ c < columns:length() && c < colWidthsPx:length() }, {
+			local Int is cw: colWidthsPx:get(index: c);
+			paintCell(
+				ctx: ctx, r: r, c: c, row: row, cx: cx, ry: ry, cw: cw, rh: rh, padX: padX, fpx: fpx, lineH: lineH,
+				fg: fg, muted: muted, accTextCol: accTextCol, isSel: isSel, isMutedRow: isMutedRow, isDarkBg: isDarkBg,
+				rowTextTintKind: rowTextTintKind, rowCellTints: rowCellTints
+			);
+			cx: cx + cw;
+			c: c + 1;
+		});
+
+		ctx:fillRect(x: bounds:x, y: ry + rh - 1, w: bounds:width, h: 1, color: divCol);
+	}
+
+	local Function of Int is tintedCellColor(Int is cTint, Int is fg, Boolean is isDarkBg){
+		if({ cTint == 0 }, { return fg; });
+		local Color is baseTc: if({ cTint == 3 }, {
+			activeTheme:tints:alert:baseColorA()
+		}, { if({ cTint == 2 }, {
+			activeTheme:tints:neutral:baseColorA()
+		}, { if({ cTint > 0 }, {
+			activeTheme:tints:positive:baseColorA()
+		}, {
+			activeTheme:tints:negative:baseColorA()
+		}) }) });
+		local Color is adjTc: if({ isDarkBg }, {
+			baseTc:saturate(amount: 0.45):lighten(amount: 0.32)
+		}, {
+			baseTc:saturate(amount: 0.45):darken(amount: 0.48)
+		});
+		return adjTc:toArgb();
+	}
+
+	local Function is paintCell(
+		DrawContext is ctx,
+		Int is r,
+		Int is c,
+		Array of String is row,
+		Int is cx,
+		Int is ry,
+		Int is cw,
+		Int is rh,
+		Int is padX,
+		Int is fpx,
+		Int is lineH,
+		Int is fg,
+		Int is muted,
+		Int is accTextCol,
+		Boolean is isSel,
+		Boolean is isMutedRow,
+		Boolean is isDarkBg,
+		Int is rowTextTintKind,
+		Array of Int is rowCellTints
+	){
+		if({ hasWidgetAt(row: r, col: c) }, {
+			widgetAt(row: r, col: c):paint(ctx: ctx);
+			return;
+		});
+		if({ c >= row:length() || cw <= padX * 2 }, { return; });
+		local Int is cTint: if({ c < rowCellTints:length() }, { rowCellTints:get(index: c, default: 0) }, { rowTextTintKind });
+		local Int is cellFgCol: tintedCellColor(cTint: cTint, fg: fg, isDarkBg: isDarkBg);
+		local Int is tCol: if({ isSel }, { accTextCol }, { if({ isMutedRow }, { muted }, { cellFgCol }) });
+		local Array of String is lines: wrapAndEllipsizeLines(text: row:get(index: c), maxPx: cw - padX * 2, fpx: fpx, maxLines: maxCellLines);
+		local Int is startY: ry + (rh - lines:length() * lineH) / 2;
+		ctx:setClip(x: cx + padX, y: ry, w: cw - padX * 2, h: rh);
+		local Int is li: 0;
+		while({ li < lines:length() }, {
+			ctx:drawText(x: cx + padX, y: startY + li * lineH, text: lines:get(index: li), color: tCol, pixelHeight: fpx);
+			li: li + 1;
+		});
+		ctx:clearClip();
 	}
 
 	## Executes paint overlay with [ctx].

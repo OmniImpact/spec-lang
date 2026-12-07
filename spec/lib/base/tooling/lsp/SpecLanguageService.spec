@@ -250,13 +250,12 @@ Class is SpecLanguageService{
 					sig: "{{sig}} of {{formatType(t: m:memberType)}}";
 				});
 			});
-			sig: "{{sig}} is {{cls:name}}:{{m:name}}(";
+			local Array of String is paramParts: Array();
 			times(count: m:params:length(), worker: local Function(Int is pi){
 				local Parameter is p: m:params:get(index: pi);
-				if({ pi > 0 }, { sig: "{{sig}}, "; });
-				sig: "{{sig}}{{formatType(t: p:paramType)}} is {{p:name}}";
+				paramParts:add(item: "{{formatType(t: p:paramType)}} is {{p:name}}");
 			});
-			return "{{sig}})";
+			return "{{sig}} is {{cls:name}}:{{m:name}}({{paramParts:join(separator: ', ')}})";
 		});
 		if({ m:kind == MemberKind:FIELD }, {
 			return "{{formatType(t: m:memberType)}} is {{cls:name}}:{{m:name}}";
@@ -304,12 +303,11 @@ Class is SpecLanguageService{
 			if({ cls:name != '' }, {
 				local String is parents: '';
 				if({ cls:baseClasses:length() > 0 }, {
-					local String is joinedBases: '';
+					local Array of String is baseParts: Array();
 					times(count: cls:baseClasses:length(), worker: local Function(Int is bi){
-						if({ bi > 0 }, { joinedBases: "{{joinedBases}}, "; });
-						joinedBases: "{{joinedBases}}{{cls:baseClasses:get(index: bi)}}";
+						baseParts:add(item: cls:baseClasses:get(index: bi));
 					});
-					parents: " of {{joinedBases}}";
+					parents: " of {{baseParts:join(separator: ', ')}}";
 				});
 				hoverMd: "```spec\nClass{{parents}} is {{cls:name}}\n```";
 			});
@@ -378,14 +376,10 @@ Class is SpecLanguageService{
 			while({ targetFile == '' && ci < prog:classes:length() }, {
 				local ClassInfo is c: prog:classes:get(index: ci);
 				if({ c:sourceFile == filePath }, {
-					local Int is mi: 0;
-					while({ targetFile == '' && mi < c:members:length() }, {
-						local Member is m: c:members:get(index: mi);
-						if({ m:name == word && m:line > 0 }, {
-							targetFile: if({ m:sourceFile != '' }, { m:sourceFile }, { c:sourceFile });
-							targetLine: m:line;
-						});
-						mi: mi + 1;
+					local Member is hit: findClassMember(cls: c, word: word);
+					if({ hit:line > 0 }, {
+						targetFile: if({ hit:sourceFile != '' }, { hit:sourceFile }, { c:sourceFile });
+						targetLine: hit:line;
 					});
 				});
 				ci: ci + 1;
@@ -394,6 +388,16 @@ Class is SpecLanguageService{
 
 		if({ targetFile == '' }, { return ''; });
 		return "{\"uri\":{{Json:stringify(value: proto:pathToUri(filePath: targetFile))}},\"range\":{{proto:makeRangeJson(line1Based: targetLine, col1Based: 1, length: word:length())}}}";
+	}
+
+	local Function of Member is findClassMember(ClassInfo is cls, String is word){
+		local Int is mi: 0;
+		while({ mi < cls:members:length() }, {
+			local Member is m: cls:members:get(index: mi);
+			if({ m:name == word && m:line > 0 }, { return m; });
+			mi: mi + 1;
+		});
+		return Member(name: '', line: 0);
 	}
 
 	## Computes LSP CompletionItem JSON entries at ([line0], [char0]) in [uri].

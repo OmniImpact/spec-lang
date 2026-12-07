@@ -19,7 +19,14 @@ Class of Widget is Col{
 	Array of Widget is children: Array();
 
 	## Initializes a new [Col] instance with [gap], [arrowFocus], [scrollable], [padX], ....
-	replace Function is init(Int is gap: 0, Boolean is arrowFocus: false, Boolean is scrollable: false, Int is padX: 0, Int is padY: 0, Array of Widget is children: Array()){
+	replace Function is init(
+		Int is gap: 0,
+		Boolean is arrowFocus: false,
+		Boolean is scrollable: false,
+		Int is padX: 0,
+		Int is padY: 0,
+		Array of Widget is children: Array()
+	){
 		:gap: gap;
 		:arrowFocus: arrowFocus;
 		:scrollable: scrollable;

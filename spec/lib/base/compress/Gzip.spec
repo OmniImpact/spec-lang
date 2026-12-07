@@ -83,7 +83,8 @@ Class is Gzip{
 		local Deflate is def: Deflate();
 		local Array of Int is plain: def:decompress(data: deflatePayload);
 
-		local Int is wantCrc: data:get(index: n - 8, default: 0) | (data:get(index: n - 7, default: 0) << 8) | (data:get(index: n - 6, default: 0) << 16) | (data:get(index: n - 5, default: 0) << 24);
+		local Int is wantCrc: data:get(index: n - 8, default: 0) | (data:get(index: n - 7, default: 0) << 8) | (data:get(index: n - 6, default: 0) << 16) |
+			(data:get(index: n - 5, default: 0) << 24);
 		if({ Crc32:crc32(data: plain) != wantCrc }, { return Array(); });
 		return plain;
 	}
@@ -117,7 +118,8 @@ Class is Gzip{
 		while({ i < n - 4 }, { payload:add(item: data:get(index: i, default: 0)); i: i + 1; });
 		local Deflate is def: Deflate();
 		local Array of Int is plain: def:decompress(data: payload);
-		local Int is wantAdler: (data:get(index: n - 4, default: 0) << 24) | (data:get(index: n - 3, default: 0) << 16) | (data:get(index: n - 2, default: 0) << 8) | data:get(index: n - 1, default: 0);
+		local Int is wantAdler: (data:get(index: n - 4, default: 0) << 24) | (data:get(index: n - 3, default: 0) << 16) |
+			(data:get(index: n - 2, default: 0) << 8) | data:get(index: n - 1, default: 0);
 		if({ Crc32:adler32(data: plain) != wantAdler }, { return Array(); });
 		return plain;
 	}

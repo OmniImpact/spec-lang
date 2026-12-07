@@ -88,7 +88,13 @@ Class is Theme{
 
 				layer:background: MaterialBackground(fill: SolidFill(colorA: Color(r: 249, g: 249, b: 249)));
 				layer:edge: MaterialEdge(style: StrokeStyle:SINGLE, thicknessPt: 1.0, color: Color(r: 185, g: 185, b: 185), cornerRadiusPt: 4.0);
-				layer:layer: MaterialLayer(shadowBlurPt: 0.0, shadowGrowPt: 1.0, shadowOffsetXPt: 0.0, shadowOffsetYPt: 1.0, shadowColor: Color(r: 28, g: 28, b: 28, a: 26));
+				layer:layer: MaterialLayer(
+					shadowBlurPt: 0.0,
+					shadowGrowPt: 1.0,
+					shadowOffsetXPt: 0.0,
+					shadowOffsetYPt: 1.0,
+					shadowColor: Color(r: 28, g: 28, b: 28, a: 26)
+				);
 
 				foreground:background: MaterialBackground(fill: SolidFill(colorA: Color(r: 28, g: 28, b: 28)));
 				foreground:edge: MaterialEdge(style: StrokeStyle:NONE, thicknessPt: 0.0, color: Color(r: 96, g: 96, b: 96));
@@ -131,45 +137,54 @@ Class is Theme{
 				surface:background: MaterialBackground(fill: SolidFill(colorA: Color(r: 48, g: 48, b: 48)));
 				surface:edge: MaterialEdge(style: StrokeStyle:SINGLE, thicknessPt: 1.0, color: Color(r: 76, g: 76, b: 76), cornerRadiusPt: 2.0);
 				surface:layer: MaterialLayer();
-
-				button:background: MaterialBackground(fill: SolidFill(colorA: Color(r: 35, g: 35, b: 35)));
-				button:edge: MaterialEdge(style: StrokeStyle:SINGLE, thicknessPt: 1.0, color: Color(r: 92, g: 92, b: 92), cornerRadiusPt: 2.0);
-				button:layer: MaterialLayer();
-
-				groove:background: MaterialBackground(fill: SolidFill(colorA: Color(r: 32, g: 32, b: 32)));
-				groove:edge: MaterialEdge(style: StrokeStyle:SINGLE, thicknessPt: 0.5, color: Color(r: 68, g: 68, b: 68), cornerRadiusPt: 2.0);
-				groove:layer: MaterialLayer();
-
-				layer:background: MaterialBackground(fill: SolidFill(colorA: Color(r: 46, g: 46, b: 46)));
-				layer:edge: MaterialEdge(style: StrokeStyle:SINGLE, thicknessPt: 1.0, color: Color(r: 96, g: 96, b: 96), cornerRadiusPt: 4.0);
-				layer:layer: MaterialLayer(shadowBlurPt: 0.0, shadowGrowPt: 1.0, shadowOffsetXPt: 0.0, shadowOffsetYPt: 1.0, shadowColor: Color(r: 235, g: 235, b: 235, a: 26));
-
-				foreground:background: MaterialBackground(fill: SolidFill(colorA: Color(r: 235, g: 235, b: 235)));
-				foreground:edge: MaterialEdge(style: StrokeStyle:NONE, thicknessPt: 0.0, color: Color(r: 152, g: 152, b: 152));
-				foreground:layer: MaterialLayer();
-
-				highlight:background: MaterialBackground(fill: SolidFill(colorA: Color(r: 130, g: 130, b: 130, a: 128)));
-				highlight:edge: MaterialEdge(style: StrokeStyle:NONE, thicknessPt: 0.0);
-				highlight:layer: MaterialLayer();
-
-				accent:background: MaterialBackground(fill: SolidFill(colorA: Color(r: 112, g: 112, b: 112)));
-				accent:edge: MaterialEdge(style: StrokeStyle:NONE, thicknessPt: 0.0);
-				accent:layer: MaterialLayer();
-
-				cursor: LineStyle(widthPt: 1.0, color: Color(r: 235, g: 235, b: 235));
-				tints: ThemeTints(
-					positive: SolidFill(colorA: Color(r: 58, g: 88, b: 64)) as FillStyle,
-					negative: SolidFill(colorA: Color(r: 96, g: 58, b: 58)) as FillStyle,
-					neutral: SolidFill(colorA: Color(r: 92, g: 84, b: 52)) as FillStyle,
-					alert: SolidFill(colorA: Color(r: 102, g: 72, b: 46)) as FillStyle,
-					hint: SolidFill(colorA: Color(r: 76, g: 64, b: 96)) as FillStyle,
-					passive: SolidFill(colorA: Color(r: 56, g: 76, b: 98)) as FillStyle
-				);
+				applyDarkPreset();
 			},
 			else: {
 				local Int is _noop: 0;
 			}
 		]);
 		wireAnchors();
+	}
+
+	local Function is applyDarkPreset(){
+		button:background: MaterialBackground(fill: SolidFill(colorA: Color(r: 35, g: 35, b: 35)));
+		button:edge: MaterialEdge(style: StrokeStyle:SINGLE, thicknessPt: 1.0, color: Color(r: 92, g: 92, b: 92), cornerRadiusPt: 2.0);
+		button:layer: MaterialLayer();
+
+		groove:background: MaterialBackground(fill: SolidFill(colorA: Color(r: 32, g: 32, b: 32)));
+		groove:edge: MaterialEdge(style: StrokeStyle:SINGLE, thicknessPt: 0.5, color: Color(r: 68, g: 68, b: 68), cornerRadiusPt: 2.0);
+		groove:layer: MaterialLayer();
+
+		layer:background: MaterialBackground(fill: SolidFill(colorA: Color(r: 46, g: 46, b: 46)));
+		layer:edge: MaterialEdge(style: StrokeStyle:SINGLE, thicknessPt: 1.0, color: Color(r: 96, g: 96, b: 96), cornerRadiusPt: 4.0);
+		layer:layer: MaterialLayer(
+			shadowBlurPt: 0.0,
+			shadowGrowPt: 1.0,
+			shadowOffsetXPt: 0.0,
+			shadowOffsetYPt: 1.0,
+			shadowColor: Color(r: 235, g: 235, b: 235, a: 26)
+		);
+
+		foreground:background: MaterialBackground(fill: SolidFill(colorA: Color(r: 235, g: 235, b: 235)));
+		foreground:edge: MaterialEdge(style: StrokeStyle:NONE, thicknessPt: 0.0, color: Color(r: 152, g: 152, b: 152));
+		foreground:layer: MaterialLayer();
+
+		highlight:background: MaterialBackground(fill: SolidFill(colorA: Color(r: 130, g: 130, b: 130, a: 128)));
+		highlight:edge: MaterialEdge(style: StrokeStyle:NONE, thicknessPt: 0.0);
+		highlight:layer: MaterialLayer();
+
+		accent:background: MaterialBackground(fill: SolidFill(colorA: Color(r: 112, g: 112, b: 112)));
+		accent:edge: MaterialEdge(style: StrokeStyle:NONE, thicknessPt: 0.0);
+		accent:layer: MaterialLayer();
+
+		cursor: LineStyle(widthPt: 1.0, color: Color(r: 235, g: 235, b: 235));
+		tints: ThemeTints(
+			positive: SolidFill(colorA: Color(r: 58, g: 88, b: 64)) as FillStyle,
+			negative: SolidFill(colorA: Color(r: 96, g: 58, b: 58)) as FillStyle,
+			neutral: SolidFill(colorA: Color(r: 92, g: 84, b: 52)) as FillStyle,
+			alert: SolidFill(colorA: Color(r: 102, g: 72, b: 46)) as FillStyle,
+			hint: SolidFill(colorA: Color(r: 76, g: 64, b: 96)) as FillStyle,
+			passive: SolidFill(colorA: Color(r: 56, g: 76, b: 98)) as FillStyle
+		);
 	}
 }

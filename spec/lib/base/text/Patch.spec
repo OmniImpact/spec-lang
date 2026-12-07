@@ -40,11 +40,11 @@ Class is Patch{
 	## Formats this patch in standard unified diff format (`git apply` compatible).
 	Function of String is toUnifiedString(){
 		if({ hunks:length() == 0 }, { return ''; });
-		local String is out: "--- {{oldPath}}\n+++ {{newPath}}";
+		local Array of String is parts: Array(["--- {{oldPath}}\n+++ {{newPath}}"]);
 		times(count: hunks:length(), worker: local Function(Int is i){
-			out: out . "\n" . hunks:get(index: i):toString();
+			parts:add(item: hunks:get(index: i):toString());
 		});
-		return out . "\n";
+		return parts:join(separator: "\n") . "\n";
 	}
 
 	## Formats this patch with ANSI colors for interactive terminal preview.
@@ -52,25 +52,21 @@ Class is Patch{
 		if({ hunks:length() == 0 }, { return ''; });
 		local String is bold: Ansi:bold();
 		local String is reset: Ansi:reset();
-		local String is cyan: Ansi:color256(code: 45, text: '');
-		local String is red: Ansi:color256(code: 203, text: '');
-		local String is green: Ansi:color256(code: 114, text: '');
-		local String is dim: Ansi:color256(code: 245, text: '');
-		local String is out: "{{bold}}--- {{oldPath}}{{reset}}\n{{bold}}+++ {{newPath}}{{reset}}";
+		local Array of String is parts: Array(["{{bold}}--- {{oldPath}}{{reset}}\n{{bold}}+++ {{newPath}}{{reset}}"]);
 		times(count: hunks:length(), worker: local Function(Int is hi){
 			local PatchHunk is h: hunks:get(index: hi);
-			out: out . "\n" . Ansi:color256(code: 45, text: "@@ -{{h:oldStart}},{{h:oldCount}} +{{h:newStart}},{{h:newCount}} @@");
+			parts:add(item: Ansi:color256(code: 45, text: "@@ -{{h:oldStart}},{{h:oldCount}} +{{h:newStart}},{{h:newCount}} @@"));
 			times(count: h:lines:length(), worker: local Function(Int is li){
 				local String is ln: h:lines:get(index: li);
 				local String is prefix: ln:charAt(index: 0, default: ' ');
 				match(on: prefix, when: [
-					'-': { out: out . "\n" . Ansi:color256(code: 203, text: ln); },
-					'+': { out: out . "\n" . Ansi:color256(code: 114, text: ln); },
-					else: { out: out . "\n" . Ansi:color256(code: 245, text: ln); }
+					'-': { parts:add(item: Ansi:color256(code: 203, text: ln)); },
+					'+': { parts:add(item: Ansi:color256(code: 114, text: ln)); },
+					else: { parts:add(item: Ansi:color256(code: 245, text: ln)); }
 				]);
 			});
 		});
-		return out . "\n";
+		return parts:join(separator: "\n") . "\n";
 	}
 
 	## Computes a unified diff [Patch] between [original] and [updated].
@@ -359,29 +355,7 @@ Class is Patch{
 						));
 					});
 					i++;
-					local Boolean is readingHunk: true;
-					while({ readingHunk && i < n }, {
-						local String is bodyLine: lines:get(index: i);
-						if({ bodyLine:startsWith(prefix: '@@ ') || bodyLine:startsWith(prefix: '--- ') || bodyLine:startsWith(prefix: 'diff ') }, {
-							readingHunk: false;
-						}, {
-							if({ bodyLine == "\\ No newline at end of file" }, {
-								i++;
-							}, {
-								local String is ch: bodyLine:charAt(index: 0, default: '');
-								if({ ch == ' ' || ch == '-' || ch == '+' }, {
-									hunk:lines:push(item: bodyLine);
-									i++;
-								}, {
-									if({ bodyLine == '' && i == n - 1 }, {
-										i++;
-									}, {
-										readingHunk: false;
-									});
-								});
-							});
-						});
-					});
+					i: readHunkBody(lines: lines, startIdx: i, n: n, hunk: hunk);
 					fileHunks:push(item: hunk);
 				});
 				patches:push(item: Patch(oldPath: oldP, newPath: newP, hunks: fileHunks));
@@ -391,6 +365,32 @@ Class is Patch{
 		});
 
 		return Result:Ok(value: patches);
+	}
+
+	local Function of Int is readHunkBody(Array of String is lines, Int is startIdx, Int is n, PatchHunk is hunk){
+		local Int is i: startIdx;
+		while({ i < n }, {
+			local String is bodyLine: lines:get(index: i);
+			if({ bodyLine:startsWith(prefix: '@@ ') || bodyLine:startsWith(prefix: '--- ') || bodyLine:startsWith(prefix: 'diff ') }, {
+				return i;
+			});
+			if({ bodyLine == "\\ No newline at end of file" }, {
+				i++;
+			}, {
+				local String is ch: bodyLine:charAt(index: 0, default: '');
+				if({ ch == ' ' || ch == '-' || ch == '+' }, {
+					hunk:lines:push(item: bodyLine);
+					i++;
+				}, {
+					if({ bodyLine == '' && i == n - 1 }, {
+						i++;
+					}, {
+						return i;
+					});
+				});
+			});
+		});
+		return i;
 	}
 
 	local Function of PatchHunk is parseHunkHeader(String is header){
@@ -480,11 +480,11 @@ Class is Patch{
 			cursor++;
 		});
 
-		local String is joined: '';
+		local Array of String is joinParts: Array();
 		times(count: out:length(), worker: local Function(Int is oi){
-			if({ oi > 0 }, { joined: joined . "\n"; });
-			joined: joined . out:get(index: oi);
+			joinParts:add(item: out:get(index: oi));
 		});
+		local String is joined: joinParts:join(separator: "\n");
 		if({ hadTrailingNl && out:length() > 0 }, {
 			joined: joined . "\n";
 		});

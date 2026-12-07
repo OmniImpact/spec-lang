@@ -68,7 +68,20 @@ Class is FillStyleBase{
 	}
 
 	## Alpha-blends a single RGBA pixel into [pixelsPtr] within clip ([cX0], [cY0], [cX1], [cY1]).
-	Function is blendDirect(Int is pixelsPtr, Int is strideW, Int is px, Int is py, Int is cX0, Int is cY0, Int is cX1, Int is cY1, Int is srcR, Int is srcG, Int is srcB, Int is srcA){
+	Function is blendDirect(
+		Int is pixelsPtr,
+		Int is strideW,
+		Int is px,
+		Int is py,
+		Int is cX0,
+		Int is cY0,
+		Int is cX1,
+		Int is cY1,
+		Int is srcR,
+		Int is srcG,
+		Int is srcB,
+		Int is srcA
+	){
 		if({ srcA <= 0 || px < cX0 || px >= cX1 || py < cY0 || py >= cY1 }, { return; });
 		local Int is off: (py * strideW + px) * 4;
 		if({ srcA >= 255 }, {
@@ -138,7 +151,20 @@ Class is FillStyleBase{
 				if({ cov > 0.0 }, {
 					local Color is c: style:sampleAtPx(lx: px - x, ly: py - y, w: w, h: h);
 					local Int is ab: (((c:alpha() as Float) * cov) + 0.5) as Int;
-					blendDirect(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: c:red(), srcG: c:green(), srcB: c:blue(), srcA: ab);
+					blendDirect(
+						pixelsPtr: pixelsPtr,
+						strideW: strideW,
+						px: px,
+						py: py,
+						cX0: cX0,
+						cY0: cY0,
+						cX1: cX1,
+						cY1: cY1,
+						srcR: c:red(),
+						srcG: c:green(),
+						srcB: c:blue(),
+						srcA: ab
+					);
 				});
 				px: px + 1;
 			});

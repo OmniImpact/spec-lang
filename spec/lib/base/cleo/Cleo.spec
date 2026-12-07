@@ -229,7 +229,14 @@ Class is Cleo{
 	}
 
 	## Computes/returns add shape throbber (`Int`) from [shape], [effect], [text], [color].
-	Function of Int is addShapeThrobber(ThrobberShape is shape: ThrobberShape:DOT, ThrobberEffect is effect: ThrobberEffect:BLINK, String is text: '', CleoColor is color: CleoColor:default(), Array of CleoColor is palette: Array(), String is rightText: ''){
+	Function of Int is addShapeThrobber(
+		ThrobberShape is shape: ThrobberShape:DOT,
+		ThrobberEffect is effect: ThrobberEffect:BLINK,
+		String is text: '',
+		CleoColor is color: CleoColor:default(),
+		Array of CleoColor is palette: Array(),
+		String is rightText: ''
+	){
 		local Int is sid: 0;
 		Parallel:syncWith(lock: 77, action: {
 			sid: defaultSection:addShapeThrobber(shape: shape, effect: effect, text: text, color: color, palette: palette, rightText: rightText);
@@ -239,10 +246,22 @@ Class is Cleo{
 	}
 
 	## Computes/returns add progress area (`Int`) from [text], [stage1Color].
-	Function of Int is addProgressArea(String is text: '', CleoColor is stage1Color: CleoColor:ansi(code: 252), CleoColor is stage2Color: CleoColor:ansi(code: 243), CleoColor is trackColor: CleoColor:ansi(code: 236), Boolean is showTwoStagePercent: true){
+	Function of Int is addProgressArea(
+		String is text: '',
+		CleoColor is stage1Color: CleoColor:ansi(code: 252),
+		CleoColor is stage2Color: CleoColor:ansi(code: 243),
+		CleoColor is trackColor: CleoColor:ansi(code: 236),
+		Boolean is showTwoStagePercent: true
+	){
 		local Int is sid: 0;
 		Parallel:syncWith(lock: 77, action: {
-			sid: defaultSection:addProgressArea(text: text, stage1Color: stage1Color, stage2Color: stage2Color, trackColor: trackColor, showTwoStagePercent: showTwoStagePercent);
+			sid: defaultSection:addProgressArea(
+				text: text,
+				stage1Color: stage1Color,
+				stage2Color: stage2Color,
+				trackColor: trackColor,
+				showTwoStagePercent: showTwoStagePercent
+			);
 		});
 		if({ running }, { flush(); });
 		return sid;
@@ -549,7 +568,16 @@ Class is Cleo{
 
 	# --- Rendering ---
 
-	Function of String is buildRuleLine(String is leftCap, String is fill, String is rightCap, Int is innerW, CleoColor is lineColor, String is titleText, CleoColor is tFg, CleoColor is tBg){
+	Function of String is buildRuleLine(
+		String is leftCap,
+		String is fill,
+		String is rightCap,
+		Int is innerW,
+		CleoColor is lineColor,
+		String is titleText,
+		CleoColor is tFg,
+		CleoColor is tBg
+	){
 		local String is lc: lineColor:fgSeq();
 		local String is rst: if({ lineColor:isSet() }, { Ansi:reset() }, { '' });
 		if({ titleText == '' }, {
@@ -567,7 +595,16 @@ Class is Cleo{
 	}
 
 	## Computes/returns build header row (`String`) from [leftB], [rightB], [innerW], [titleText], ....
-	Function of String is buildHeaderRow(String is leftB, String is rightB, Int is innerW, String is titleText, CleoColor is tFg, CleoColor is tBg, CleoColor is secFg, CleoColor is secBg){
+	Function of String is buildHeaderRow(
+		String is leftB,
+		String is rightB,
+		Int is innerW,
+		String is titleText,
+		CleoColor is tFg,
+		CleoColor is tBg,
+		CleoColor is secFg,
+		CleoColor is secBg
+	){
 		local CleoColor is effFg: if({ tFg:isSet() }, { tFg }, { secFg });
 		local CleoColor is effBg: if({ tBg:isSet() }, { tBg }, { secBg });
 		local String is padded: CleoText:padRight(text: titleText, width: innerW);
@@ -578,6 +615,31 @@ Class is Cleo{
 			return styled;
 		});
 		return "{{bc}}{{leftB}}{{brst}} {{styled}} {{bc}}{{rightB}}{{brst}}";
+	}
+
+	local Function is appendSlotRows(
+		Array of String is lines,
+		CleoSlot is slot,
+		Int is innerW,
+		CleoSection is sec,
+		Boolean is hasOuter,
+		String is bc,
+		String is leftB,
+		String is rightB,
+		String is brst
+	){
+		local Array of String is rows: slot:renderInnerLines(innerW: innerW, secFg: sec:fgColor, secBg: sec:bgColor, tick: tickCount);
+		local Int is ri: 0;
+		while({ ri < rows:length() }, {
+			local String is rowText: rows:get(index: ri, default: '');
+			if(check: { hasOuter }, then: {
+				local String is padBg: if({ sec:bgColor:isSet() }, { sec:bgColor:bgSeq() . ' ' . Ansi:reset() }, { ' ' });
+				lines:add(item: bc . leftB . brst . padBg . rowText . padBg . bc . rightB . brst);
+			}, else: {
+				lines:add(item: rowText);
+			});
+			ri: ri + 1;
+		});
 	}
 
 	## Computes/returns build frame lines (`Array of String`).
@@ -650,19 +712,17 @@ Class is Cleo{
 				});
 				local Int is sli: 0;
 				while({ sli < sec:slots:length() }, {
-					local CleoSlot is slot: sec:slots:get(index: sli);
-					local Array of String is rows: slot:renderInnerLines(innerW: innerW, secFg: sec:fgColor, secBg: sec:bgColor, tick: tickCount);
-					local Int is ri: 0;
-					while({ ri < rows:length() }, {
-						local String is rowText: rows:get(index: ri, default: '');
-						if(check: { hasOuter }, then: {
-							local String is padBg: if({ sec:bgColor:isSet() }, { sec:bgColor:bgSeq() . ' ' . Ansi:reset() }, { ' ' });
-							lines:add(item: bc . og:left . brst . padBg . rowText . padBg . bc . og:right . brst);
-						}, else: {
-							lines:add(item: rowText);
-						});
-						ri: ri + 1;
-					});
+					appendSlotRows(
+						lines: lines,
+						slot: sec:slots:get(index: sli),
+						innerW: innerW,
+						sec: sec,
+						hasOuter: hasOuter,
+						bc: bc,
+						leftB: og:left,
+						rightB: og:right,
+						brst: brst
+					);
 					sli: sli + 1;
 				});
 				visIdx: visIdx + 1;
@@ -736,10 +796,11 @@ Class is Cleo{
 			});
 		});
 
+		local Array of String is outParts: Array([out]);
 		# Emit any committed lines permanently above the live frame
 		local Int is ci: 0;
 		while({ ci < pendingCommits:length() }, {
-			out: out . Ansi:eraseLine() . pendingCommits:get(index: ci, default: '') . "\n";
+			outParts:add(item: Ansi:eraseLine() . pendingCommits:get(index: ci, default: '') . "\n");
 			ci: ci + 1;
 		});
 		pendingCommits: Array();
@@ -747,13 +808,14 @@ Class is Cleo{
 		# Emit live frame lines (visible window when frame exceeds terminal height)
 		local Int is li: startLineIdx;
 		while({ li < nextCount }, {
-			out: out . Ansi:eraseLine() . nextLines:get(index: li, default: '') . "\n";
+			outParts:add(item: Ansi:eraseLine() . nextLines:get(index: li, default: '') . "\n");
 			li: li + 1;
 		});
 		if({ (nextCount < prevCount && prevCount <= visCap) || resized }, {
-			out: out . Ansi:eraseToEnd();
+			outParts:add(item: Ansi:eraseToEnd());
 		});
-		out: out . Ansi:endSyncUpdate();
+		outParts:add(item: Ansi:endSyncUpdate());
+		out: outParts:join(separator: '');
 		prevLines: nextLines;
 		prevTermW: termW;
 		prevTermH: termH;
@@ -810,32 +872,33 @@ Class is Cleo{
 			local Int is termH: Ansi:terminalHeight();
 			local Int is visCap: if({ termH > 1 }, { termH - 1 }, { 23 });
 			local Boolean is resized: (prevTermW > 0 && termW != prevTermW) || (prevTermH > 0 && termH != prevTermH);
-			local String is out: Ansi:beginSyncUpdate();
+			local Array of String is outParts: Array();
+			outParts:add(item: Ansi:beginSyncUpdate());
 
 			local Int is upCount: computeRewindLines(prevCount: prevCount, prevFrameW: prevFrameW, termW: termW, visCap: visCap);
 
 			if({ upCount > 0 }, {
-				out: out . Ansi:cursorUp(n: upCount) . Ansi:carriageReturn();
+				outParts:add(item: Ansi:cursorUp(n: upCount) . Ansi:carriageReturn());
 			});
 			if({ prevCount > 0 }, {
-				out: out . Ansi:eraseToEnd();
+				outParts:add(item: Ansi:eraseToEnd());
 			});
 			local Int is ci: 0;
 			while({ ci < pendingCommits:length() }, {
-				out: out . Ansi:eraseLine() . pendingCommits:get(index: ci, default: '') . "\n";
+				outParts:add(item: Ansi:eraseLine() . pendingCommits:get(index: ci, default: '') . "\n");
 				ci: ci + 1;
 			});
 			pendingCommits: Array();
 			local Int is li: 0;
 			while({ li < nextCount }, {
-				out: out . Ansi:eraseLine() . nextLines:get(index: li, default: '') . "\n";
+				outParts:add(item: Ansi:eraseLine() . nextLines:get(index: li, default: '') . "\n");
 				li: li + 1;
 			});
-			out: out . Ansi:endSyncUpdate();
+			outParts:add(item: Ansi:endSyncUpdate());
 			prevLines: nextLines;
 			prevTermW: termW;
 			prevTermH: termH;
-			Output:consOut(text: out);
+			Output:consOut(text: outParts:join(separator: ''));
 		});
 	}
 

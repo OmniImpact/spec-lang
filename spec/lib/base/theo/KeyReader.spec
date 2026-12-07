@@ -27,6 +27,125 @@ Class is KeyReader{
 	}
 
 	## Polls stdin up to [timeoutMs] ms and decodes the next [KeyEvent] (or `kind == KeyKind:NONE`).
+	local Function of KeyEvent is pollSgrMouse(){
+		local Int is btn: 0;
+		local Int is col: 0;
+		local Int is row: 0;
+		local Int is field: 0;
+		local Int is cur: pollByte(timeoutMs: 15);
+		while({ cur >= 0 && ((cur >= 48 && cur <= 57) || cur == 59) }, {
+			if({ cur == 59 }, {
+				field: field + 1;
+			}, {
+				local Int is d: cur - 48;
+				if({ field == 0 }, { btn: (btn * 10) + d; });
+				if({ field == 1 }, { col: (col * 10) + d; });
+				if({ field == 2 }, { row: (row * 10) + d; });
+			});
+			cur: pollByte(timeoutMs: 15);
+		});
+		if({ cur != 77 && cur != 109 }, { return KeyEvent(kind: KeyKind:ESC); });
+		local Boolean is isShift: ((btn / 4) % 2) == 1;
+		local Boolean is isAlt: ((btn / 8) % 2) == 1;
+		local Boolean is isCtrl: ((btn / 16) % 2) == 1;
+		local Boolean is isMotion: ((btn / 32) % 2) == 1;
+		local Boolean is isWheel: ((btn / 64) % 2) == 1;
+		local Int is lowBtn: btn % 4;
+		local MouseKind is mKind: MouseKind:PRESS;
+		if({ isWheel }, {
+			mKind: if({ lowBtn == 0 }, { MouseKind:WHEEL_UP }, { MouseKind:WHEEL_DOWN });
+		}, {
+			if({ isMotion }, {
+				mKind: MouseKind:MOVE;
+			}, {
+				if({ cur == 109 }, { mKind: MouseKind:RELEASE; });
+			});
+		});
+		local Int is mx: col - 1;
+		if({ mx < 0 }, { mx: 0; });
+		local Int is my: row - 1;
+		if({ my < 0 }, { my: 0; });
+		lastMouse: MouseEvent(kind: mKind, x: mx, y: my, button: lowBtn, ctrl: isCtrl, alt: isAlt, shift: isShift);
+		return KeyEvent(kind: KeyKind:MOUSE);
+	}
+
+	local Function of KeyEvent is pollCsiNumeric(Int is firstDigit){
+		local Int is p1: firstDigit - 48;
+		local Int is p2: 0;
+		local Int is p3: 1;
+		local Boolean is hasSemi: false;
+		local Boolean is inEventSub: false;
+		local Boolean is skipSub: false;
+		local Int is cur: pollByte(timeoutMs: 15);
+		while({ cur >= 0 && ((cur >= 48 && cur <= 57) || cur == 59 || cur == 58) }, {
+			if({ cur == 59 }, {
+				hasSemi: true;
+				inEventSub: false;
+				skipSub: false;
+			}, {
+				if({ cur == 58 }, {
+					if({ hasSemi }, {
+						inEventSub: true;
+						p3: 0;
+					}, {
+						skipSub: true;
+					});
+				}, {
+					local Int is dig: cur - 48;
+					if({ inEventSub }, {
+						p3: (p3 * 10) + dig;
+					}, {
+						if({ hasSemi }, {
+							p2: (p2 * 10) + dig;
+						}, {
+							if({ !skipSub }, { p1: (p1 * 10) + dig; });
+						});
+					});
+				});
+			});
+			cur: pollByte(timeoutMs: 15);
+		});
+		local Int is term: cur;
+		if({ term == 65 || term == 66 || term == 67 || term == 68 || term == 72 || term == 70 || term == 90 }, {
+			local Int is modBits2: if({ hasSemi && p2 > 0 }, { p2 - 1 }, { 0 });
+			local Boolean is isCtrl2: (modBits2 % 8) >= 4;
+			local Boolean is isAlt2: (modBits2 % 4) >= 2;
+			local KeyAction is act2: actionForP3(p3: p3);
+			local KeyKind is navKind2: csiNavKind(code: term);
+			if({ navKind2 != KeyKind:NONE }, {
+				return KeyEvent(kind: navKind2, ctrl: isCtrl2, alt: isAlt2, action: act2);
+			});
+		});
+		if({ term == 126 }, {
+			local KeyAction is actT: actionForP3(p3: p3);
+			local KeyKind is tildeKind: match(when: [
+				{ p1 == 3 }: { KeyKind:DELETE },
+				{ p1 == 5 }: { KeyKind:PAGE_UP },
+				{ p1 == 6 }: { KeyKind:PAGE_DOWN },
+				{ p1 == 1 || p1 == 7 }: { KeyKind:HOME },
+				{ p1 == 4 || p1 == 8 }: { KeyKind:END },
+				else: { KeyKind:NONE }
+			]);
+			if({ tildeKind != KeyKind:NONE }, {
+				return KeyEvent(kind: tildeKind, action: actT);
+			});
+		});
+		if({ term == 117 }, {
+			local Int is modBits: if({ hasSemi && p2 > 0 }, { p2 - 1 }, { 0 });
+			local Boolean is isCtrl: (modBits % 8) >= 4;
+			local Boolean is isAlt: (modBits % 4) >= 2;
+			local KeyAction is act: actionForP3(p3: p3);
+			if({ p1 == 13 && !isCtrl && !isAlt }, { return KeyEvent(kind: KeyKind:ENTER, action: act); });
+			if({ p1 == 9 && !isCtrl && !isAlt }, { return KeyEvent(kind: KeyKind:TAB, action: act); });
+			if({ p1 == 27 && !isCtrl && !isAlt }, { return KeyEvent(kind: KeyKind:ESC, action: act); });
+			if({ p1 == 127 || p1 == 8 }, { return KeyEvent(kind: KeyKind:BACKSPACE, ctrl: isCtrl, alt: isAlt, action: act); });
+			if({ p1 >= 32 && p1 < 127 }, {
+				return KeyEvent(kind: KeyKind:CHAR, key: byteToStr(b: p1), ctrl: isCtrl, alt: isAlt, action: act);
+			});
+		});
+		return KeyEvent(kind: KeyKind:ESC);
+	}
+
 	Function of KeyEvent is pollKey(Int is timeoutMs: 16){
 		local Int is b: pollByte(timeoutMs: timeoutMs);
 		if({ b < 0 }, {
@@ -51,132 +170,10 @@ Class is KeyReader{
 				local KeyKind is navKind: csiNavKind(code: b2);
 				if({ navKind != KeyKind:NONE }, { return KeyEvent(kind: navKind); });
 				if({ b2 == 60 }, {
-					# SGR mouse event: ESC [ < btn ; col ; row M/m
-					local Int is btn: 0;
-					local Int is col: 0;
-					local Int is row: 0;
-					local Int is field: 0;
-					local Int is cur: pollByte(timeoutMs: 15);
-					while({ cur >= 0 && ((cur >= 48 && cur <= 57) || cur == 59) }, {
-						if({ cur == 59 }, {
-							field: field + 1;
-						}, {
-							local Int is d: cur - 48;
-							if({ field == 0 }, { btn: (btn * 10) + d; });
-							if({ field == 1 }, { col: (col * 10) + d; });
-							if({ field == 2 }, { row: (row * 10) + d; });
-						});
-						cur: pollByte(timeoutMs: 15);
-					});
-					if({ cur == 77 || cur == 109 }, {
-						local Boolean is isShift: ((btn / 4) % 2) == 1;
-						local Boolean is isAlt: ((btn / 8) % 2) == 1;
-						local Boolean is isCtrl: ((btn / 16) % 2) == 1;
-						local Boolean is isMotion: ((btn / 32) % 2) == 1;
-						local Boolean is isWheel: ((btn / 64) % 2) == 1;
-						local Int is lowBtn: btn % 4;
-						local MouseKind is mKind: MouseKind:PRESS;
-						if({ isWheel }, {
-							mKind: if({ lowBtn == 0 }, { MouseKind:WHEEL_UP }, { MouseKind:WHEEL_DOWN });
-						}, {
-							if({ isMotion }, {
-								mKind: MouseKind:MOVE;
-							}, {
-								if({ cur == 109 }, { mKind: MouseKind:RELEASE; });
-							});
-						});
-						local Int is mx: col - 1;
-						if({ mx < 0 }, { mx: 0; });
-						local Int is my: row - 1;
-						if({ my < 0 }, { my: 0; });
-						lastMouse: MouseEvent(
-							kind: mKind,
-							x: mx,
-							y: my,
-							button: lowBtn,
-							ctrl: isCtrl,
-							alt: isAlt,
-							shift: isShift
-						);
-						return KeyEvent(kind: KeyKind:MOUSE);
-					});
+					return pollSgrMouse();
 				});
 				if({ b2 >= 48 && b2 <= 57 }, {
-					# Parse CSI numeric params: `<code>~` or `<code>;<mod>[:<event>]u` (Kitty keyboard protocol)
-					local Int is p1: b2 - 48;
-					local Int is p2: 0;
-					local Int is p3: 1;
-					local Boolean is hasSemi: false;
-					local Boolean is inEventSub: false;
-					local Boolean is skipSub: false;
-					local Int is term: 0;
-					local Int is cur: pollByte(timeoutMs: 15);
-					while({ cur >= 0 && ((cur >= 48 && cur <= 57) || cur == 59 || cur == 58) }, {
-						if({ cur == 59 }, {
-							hasSemi: true;
-							inEventSub: false;
-							skipSub: false;
-						}, {
-							if({ cur == 58 }, {
-								if({ hasSemi }, {
-									inEventSub: true;
-									p3: 0;
-								}, {
-									skipSub: true;
-								});
-							}, {
-								local Int is dig: cur - 48;
-								if({ inEventSub }, {
-									p3: (p3 * 10) + dig;
-								}, {
-									if({ hasSemi }, {
-										p2: (p2 * 10) + dig;
-									}, {
-										if({ !skipSub }, { p1: (p1 * 10) + dig; });
-									});
-								});
-							});
-						});
-						cur: pollByte(timeoutMs: 15);
-					});
-					term: cur;
-					if({ term == 65 || term == 66 || term == 67 || term == 68 || term == 72 || term == 70 || term == 90 }, {
-						local Int is modBits2: if({ hasSemi && p2 > 0 }, { p2 - 1 }, { 0 });
-						local Boolean is isCtrl2: (modBits2 % 8) >= 4;
-						local Boolean is isAlt2: (modBits2 % 4) >= 2;
-						local KeyAction is act2: actionForP3(p3: p3);
-						local KeyKind is navKind2: csiNavKind(code: term);
-						if({ navKind2 != KeyKind:NONE }, {
-							return KeyEvent(kind: navKind2, ctrl: isCtrl2, alt: isAlt2, action: act2);
-						});
-					});
-					if({ term == 126 }, {
-						local KeyAction is actT: actionForP3(p3: p3);
-						local KeyKind is tildeKind: match(when: [
-							{ p1 == 3 }: { KeyKind:DELETE },
-							{ p1 == 5 }: { KeyKind:PAGE_UP },
-							{ p1 == 6 }: { KeyKind:PAGE_DOWN },
-							{ p1 == 1 || p1 == 7 }: { KeyKind:HOME },
-							{ p1 == 4 || p1 == 8 }: { KeyKind:END },
-							else: { KeyKind:NONE }
-						]);
-						if({ tildeKind != KeyKind:NONE }, {
-							return KeyEvent(kind: tildeKind, action: actT);
-						});
-					});
-					if({ term == 117 }, {
-						local Int is modBits: if({ hasSemi && p2 > 0 }, { p2 - 1 }, { 0 });
-						local Boolean is isCtrl: (modBits % 8) >= 4;
-						local Boolean is isAlt: (modBits % 4) >= 2;
-						local KeyAction is act: actionForP3(p3: p3);
-						if({ p1 == 13 && !isCtrl && !isAlt }, { return KeyEvent(kind: KeyKind:ENTER, action: act); });
-						if({ p1 == 9 && !isCtrl && !isAlt }, { return KeyEvent(kind: KeyKind:TAB, action: act); });
-						if({ p1 == 27 && !isCtrl && !isAlt }, { return KeyEvent(kind: KeyKind:ESC, action: act); });
-						if({ p1 == 127 || p1 == 8 }, { return KeyEvent(kind: KeyKind:BACKSPACE, ctrl: isCtrl, alt: isAlt, action: act); });
-						if({ p1 >= 32 && p1 < 127 }, {
-							return KeyEvent(kind: KeyKind:CHAR, key: byteToStr(b: p1), ctrl: isCtrl, alt: isAlt, action: act);
-						});
-					});
+					return pollCsiNumeric(firstDigit: b2);
 				});
 				return KeyEvent(kind: KeyKind:ESC);
 			});

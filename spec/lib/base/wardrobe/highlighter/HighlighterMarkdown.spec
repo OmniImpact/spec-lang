@@ -53,7 +53,8 @@ Class of Highlighter is HighlighterMarkdown{
 
 		local Int is i: 0;
 		local Int is curX: x;
-		if({ lead < len && ((lineStr:byteAt(index: lead) & 255) == 45 || (lineStr:byteAt(index: lead) & 255) == 42) && lead + 1 < len && (lineStr:byteAt(index: lead + 1) & 255) == 32 }, {
+		if({ lead < len && ((lineStr:byteAt(index: lead) & 255) == 45 || (lineStr:byteAt(index: lead) & 255) == 42) && lead + 1 < len &&
+			(lineStr:byteAt(index: lead + 1) & 255) == 32 }, {
 			curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: lineStr:substring(start: 0, end: lead + 2), color: theme:synType, fpx: fpx, bold: true, italic: false);
 			i: lead + 2;
 		});

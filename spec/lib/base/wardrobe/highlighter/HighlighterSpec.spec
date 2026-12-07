@@ -105,7 +105,8 @@ Class of Highlighter is HighlighterSpec{
 				local Boolean is stopPlain: false;
 				while({ j < len && !stopPlain }, {
 					local Int is nb: lineStr:byteAt(index: j) & 255;
-					if({ nb == 35 || nb == 39 || isDigit(b: nb) || isAlpha(b: nb) || nb == 123 || nb == 125 || nb == 91 || nb == 93 || nb == 40 || nb == 41 || nb == 58 || nb == 59 || nb == 44 || nb == 46 }, {
+					if({ nb == 35 || nb == 39 || isDigit(b: nb) || isAlpha(b: nb) || nb == 123 || nb == 125 || nb == 91 || nb == 93 || nb == 40 || nb == 41 ||
+						nb == 58 || nb == 59 || nb == 44 || nb == 46 }, {
 						stopPlain: true;
 					}, {
 						j: j + 1;

@@ -79,12 +79,14 @@ Class is AppConfig{
 		if({ !Dir():isDir(path: d) }, {
 			Dir():makeDirAll(path: d);
 		});
-		fileWrite(
+		if({ !fileWrite(
 			path: :path(),
 			content: content,
 			onSuccess: local Function(Int is _n){},
 			onError: local Function(Any is _err){}
-		);
+		) }, {
+			return;
+		});
 	}
 
 	## Formats [obj] as indented JSON and saves it via [saveText].

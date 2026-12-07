@@ -369,8 +369,19 @@ Class is Material{
 		return m - r;
 	}
 
-	local Function is paintInnerEffects(DrawContext is ctx, Int is x, Int is y, Int is w, Int is h, Int is rPx, MaterialLayer is ly, Float is scaleFactor, Boolean is useCache: true){
-		local Boolean is hasInnerShadow: (ly:innerShadowBlurPt > 0.0 || ly:innerShadowOffsetXPt != 0.0 || ly:innerShadowOffsetYPt != 0.0) && ly:innerShadowColor:alpha() > 0;
+	local Function is paintInnerEffects(
+		DrawContext is ctx,
+		Int is x,
+		Int is y,
+		Int is w,
+		Int is h,
+		Int is rPx,
+		MaterialLayer is ly,
+		Float is scaleFactor,
+		Boolean is useCache: true
+	){
+		local Boolean is hasInnerShadow: (ly:innerShadowBlurPt > 0.0 || ly:innerShadowOffsetXPt != 0.0 || ly:innerShadowOffsetYPt != 0.0) &&
+			ly:innerShadowColor:alpha() > 0;
 		local Boolean is hasInnerGlow: ly:innerGlowBlurPt > 0.0 && ly:innerGlowColor:alpha() > 0;
 		if({ !hasInnerShadow && !hasInnerGlow }, { return; });
 
@@ -416,43 +427,13 @@ Class is Material{
 				local Float is pxf: (pxIdx as Float) + 0.5;
 				local Float is d: sdfRoundRect(px: pxf, py: pyf, hw: hw, hh: hh, r: r);
 				if({ d <= 0.0 }, {
-					local Int is outA: 0;
-					local Int is outR: 0;
-					local Int is outG: 0;
-					local Int is outB: 0;
-					if({ hasInnerShadow }, {
-						local Float is ds: sdfRoundRect(px: pxf - oxF, py: pyf - oyF, hw: hw, hh: hh, r: r);
-						if({ ds > (0.0 - sBlurF) }, {
-							local Float is st: if({ ds >= 0.0 }, { 1.0 }, { (sBlurF + ds) / sBlurF });
-							st: st * st * (3.0 - 2.0 * st);
-							outA: ((sc:alpha() as Float) * st + 0.5) as Int;
-							outR: sc:red();
-							outG: sc:green();
-							outB: sc:blue();
-						});
-					});
-					if({ hasInnerGlow && d > (0.0 - gBlurF) }, {
-						local Float is gt: (gBlurF + d) / gBlurF;
-						gt: gt * gt * (3.0 - 2.0 * gt);
-						local Int is ga: ((gc:alpha() as Float) * gt + 0.5) as Int;
-						if({ ga > 0 }, {
-							if({ outA == 0 }, {
-								outA: ga;
-								outR: gc:red();
-								outG: gc:green();
-								outB: gc:blue();
-							}, {
-								local Int is invG: 255 - ga;
-								outR: (gc:red() * ga + outR * invG) / 255;
-								outG: (gc:green() * ga + outG * invG) / 255;
-								outB: (gc:blue() * ga + outB * invG) / 255;
-								outA: outA + ((255 - outA) * ga) / 255;
-							});
-						});
-					});
-					if({ outA > 0 }, {
-						if({ outA > 255 }, { outA: 255; });
-						Mem:storeI32(ptr: ptr, byteOffset: (py * w + pxIdx) * 4, val: (outA << 24) | (outR << 16) | (outG << 8) | outB);
+					local Int is pxVal: evalInnerShadowGlow(
+						pxf: pxf, pyf: pyf, hw: hw, hh: hh, r: r, d: d,
+						hasInnerShadow: hasInnerShadow, hasInnerGlow: hasInnerGlow,
+						oxF: oxF, oyF: oyF, sBlurF: sBlurF, gBlurF: gBlurF, sc: sc, gc: gc
+					);
+					if({ pxVal != 0 }, {
+						Mem:storeI32(ptr: ptr, byteOffset: (py * w + pxIdx) * 4, val: pxVal);
 					});
 				});
 				pxIdx: pxIdx + 1;
@@ -462,6 +443,50 @@ Class is Material{
 		entry:key: innerKey;
 		ctx:blitArgb(dstX: x, dstY: y, srcAddr: ptr, srcW: w, srcH: h);
 		if({ !useCache }, { entry:canvas:dispose(); });
+	}
+
+	local Function of Int is evalInnerShadowGlow(
+		Float is pxf, Float is pyf, Float is hw, Float is hh, Float is r, Float is d,
+		Boolean is hasInnerShadow, Boolean is hasInnerGlow,
+		Float is oxF, Float is oyF, Float is sBlurF, Float is gBlurF, Color is sc, Color is gc
+	){
+		local Int is outA: 0;
+		local Int is outR: 0;
+		local Int is outG: 0;
+		local Int is outB: 0;
+		if({ hasInnerShadow }, {
+			local Float is ds: sdfRoundRect(px: pxf - oxF, py: pyf - oyF, hw: hw, hh: hh, r: r);
+			if({ ds > (0.0 - sBlurF) }, {
+				local Float is st: if({ ds >= 0.0 }, { 1.0 }, { (sBlurF + ds) / sBlurF });
+				st: st * st * (3.0 - 2.0 * st);
+				outA: ((sc:alpha() as Float) * st + 0.5) as Int;
+				outR: sc:red();
+				outG: sc:green();
+				outB: sc:blue();
+			});
+		});
+		if({ hasInnerGlow && d > (0.0 - gBlurF) }, {
+			local Float is gt: (gBlurF + d) / gBlurF;
+			gt: gt * gt * (3.0 - 2.0 * gt);
+			local Int is ga: ((gc:alpha() as Float) * gt + 0.5) as Int;
+			if({ ga > 0 }, {
+				if({ outA == 0 }, {
+					outA: ga;
+					outR: gc:red();
+					outG: gc:green();
+					outB: gc:blue();
+				}, {
+					local Int is invG: 255 - ga;
+					outR: (gc:red() * ga + outR * invG) / 255;
+					outG: (gc:green() * ga + outG * invG) / 255;
+					outB: (gc:blue() * ga + outB * invG) / 255;
+					outA: outA + ((255 - outA) * ga) / 255;
+				});
+			});
+		});
+		if({ outA <= 0 }, { return 0; });
+		if({ outA > 255 }, { outA: 255; });
+		return (outA << 24) | (outR << 16) | (outG << 8) | outB;
 	}
 
 	## Renders only the outer drop shadow of this material for a rounded rectangle.
@@ -482,7 +507,16 @@ Class is Material{
 	}
 
 	## Renders only the edge stroke of this material for a rounded rectangle.
-	Function is renderEdge(DrawContext is ctx, Int is x, Int is y, Int is w, Int is h, Int is radiusPx: -1, Float is scaleFactor: 1.0, EffectConfig is effect: EffectConfig()){
+	Function is renderEdge(
+		DrawContext is ctx,
+		Int is x,
+		Int is y,
+		Int is w,
+		Int is h,
+		Int is radiusPx: -1,
+		Float is scaleFactor: 1.0,
+		EffectConfig is effect: EffectConfig()
+	){
 		local MaterialEdge is ed: resolvedEdge();
 		local Int is rPx: if({ radiusPx >= 0 }, { radiusPx }, { px(pt: ed:cornerRadiusPt, scaleFactor: scaleFactor) });
 		if({ ed:style != StrokeStyle:NONE && ed:thicknessPt > 0.0 }, {

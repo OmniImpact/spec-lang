@@ -188,15 +188,7 @@ Class of LintRule is MergeUsingRule{
 					while({ mi < parent:members:length() }, {
 						local Member is pm: parent:members:get(index: mi);
 						if({ pm:name == 'using' && pm:hasInit }, {
-							local Array of String is pKeys: extractUsingKeys(initExpr: pm:initExpr);
-							local Int is ki: 0;
-							while({ ki < pKeys:length() }, {
-								local String is k: pKeys:get(index: ki);
-								if({ !out:has(key: k) }, {
-									out:set(key: k, value: parent:name);
-								});
-								ki++;
-							});
+							addMissingKeys(keys: extractUsingKeys(initExpr: pm:initExpr), provider: parent:name, out: out);
 						});
 						mi++;
 					});
@@ -204,6 +196,17 @@ Class of LintRule is MergeUsingRule{
 					curName: parent:baseClass;
 				});
 			});
+		});
+	}
+
+	local Function is addMissingKeys(Array of String is keys, String is provider, Map of String to String is out){
+		local Int is ki: 0;
+		while({ ki < keys:length() }, {
+			local String is k: keys:get(index: ki);
+			if({ !out:has(key: k) }, {
+				out:set(key: k, value: provider);
+			});
+			ki++;
 		});
 	}
 
@@ -239,49 +242,48 @@ Class of LintRule is MergeUsingRule{
 	}
 
 	local Function is checkClassWithMap(ClassInfo is classDef, Map of String to ClassInfo is classMap, [LintIssue] is issues){
-		if({ !isBootstrapOrEnum(c: classDef) }, {
-			local Map of String to String is inherited: Map();
-			collectAncestorUsing(classDef: classDef, classMap: classMap, out: inherited);
+		if({ isBootstrapOrEnum(c: classDef) }, { return; });
+		local Map of String to String is inherited: Map();
+		collectAncestorUsing(classDef: classDef, classMap: classMap, out: inherited);
 
-			while([Int is mi: 0], { mi < classDef:members:length() }, {
-				local Member is m: classDef:members:get(index: mi);
-				if({ m:name == 'using' && m:hasInit }, {
-					local Array of String is ownKeys: extractUsingKeys(initExpr: m:initExpr);
-					local Array of String is redundant: Array();
-					local String is firstProvider: '';
-					local Int is oi: 0;
-					while({ oi < ownKeys:length() }, {
-						local String is k: ownKeys:get(index: oi);
-						if({ inherited:has(key: k) }, {
-							redundant:add(item: k);
-							if({ firstProvider == '' }, {
-								firstProvider: inherited:get(key: k, default: 'parent');
-							});
+		while([Int is mi: 0], { mi < classDef:members:length() }, {
+			local Member is m: classDef:members:get(index: mi);
+			if({ m:name == 'using' && m:hasInit }, {
+				local Array of String is ownKeys: extractUsingKeys(initExpr: m:initExpr);
+				local Array of String is redundant: Array();
+				local String is firstProvider: '';
+				local Int is oi: 0;
+				while({ oi < ownKeys:length() }, {
+					local String is k: ownKeys:get(index: oi);
+					if({ inherited:has(key: k) }, {
+						redundant:add(item: k);
+						if({ firstProvider == '' }, {
+							firstProvider: inherited:get(key: k, default: 'parent');
 						});
-						oi++;
 					});
-					if({ redundant:length() > 0 }, {
-						local String is listStr: redundant:join(separator: ', ');
-						if({ m:hasModifier(kw: Keyword:REPLACE) && !m:hasModifier(kw: Keyword:MERGE) }, {
-							issues:push(item: LintIssue(
-								line: m:line,
-								isWarning: isWarning(),
-								message: "Use 'merge' instead of 'replace' on 'using' and remove inherited import(s) from {{firstProvider}}: {{listStr}}"
-							));
-						}, { if({ m:hasModifier(kw: Keyword:MERGE) }, {
-							issues:push(item: LintIssue(
-								line: m:line,
-								isWarning: isWarning(),
-								message: "Redundant 'using' import(s) already inherited via 'merge' from {{firstProvider}}: {{listStr}}"
-							));
-						}); });
-					});
+					oi++;
 				});
-				if({ m:kind == MemberKind:CLASS }, {
-					checkClassWithMap(classDef: m:nestedClass, classMap: classMap, issues: issues);
+				if({ redundant:length() > 0 }, {
+					local String is listStr: redundant:join(separator: ', ');
+					if({ m:hasModifier(kw: Keyword:REPLACE) && !m:hasModifier(kw: Keyword:MERGE) }, {
+						issues:push(item: LintIssue(
+							line: m:line,
+							isWarning: isWarning(),
+							message: "Use 'merge' instead of 'replace' on 'using' and remove inherited import(s) from {{firstProvider}}: {{listStr}}"
+						));
+					}, { if({ m:hasModifier(kw: Keyword:MERGE) }, {
+						issues:push(item: LintIssue(
+							line: m:line,
+							isWarning: isWarning(),
+							message: "Redundant 'using' import(s) already inherited via 'merge' from {{firstProvider}}: {{listStr}}"
+						));
+					}); });
 				});
-				mi++;
 			});
+			if({ m:kind == MemberKind:CLASS }, {
+				checkClassWithMap(classDef: m:nestedClass, classMap: classMap, issues: issues);
+			});
+			mi++;
 		});
 	}
 }

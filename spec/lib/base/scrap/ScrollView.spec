@@ -664,6 +664,222 @@ Class of Node is ScrollView{
 	}
 
 	## Processes input [ev] and returns `true` if handled.
+	local Function of Boolean is handleWheelEvent(ParsedEvent is pe){
+		if({ !containsPoint(x: lastPtrX, y: lastPtrY) }, { return false; });
+		local Int is wheelStep: effStepPx() / 2;
+		if({ wheelStep < 1 }, { wheelStep: 1; });
+		local Int is nowMs: currentMs();
+		if({ needsHScrollbar() && (pe:axis == 1 || !needsScrollbar()) }, {
+			if({ pe:precise }, {
+				local Int is stepDelta: physX:applyPrecise(delta: pe:delta, nowMs: nowMs);
+				local Int is nextX: clampX(x: scrollX + stepDelta);
+				if({ nextX != scrollX }, {
+					stickyEndMs: nowMs;
+					scrollToX(x: nextX, animate: false);
+					return true;
+				});
+			}, {
+				local Int is prevTargetX: if({ physX:active }, { targetScrollX }, { scrollX });
+				anim:offsetX:stop(snapVal: :scrollX as Float);
+				local Int is nextX: physX:applyWheel(currentPos: scrollX, rawDelta: pe:delta * wheelStep, maxScroll: maxScrollX(), nowMs: nowMs, smooth: smoothScroll);
+				targetScrollX: nextX;
+				if({ nextX != prevTargetX || nextX != scrollX }, {
+					stickyEndMs: nowMs;
+					if({ !smoothScroll }, {
+						scrollX: nextX;
+						repositionChild();
+					});
+					return true;
+				});
+			});
+			if({ pe:delta != 0 && isStickyHold(nowMs: nowMs) }, { return true; });
+		});
+		if({ needsScrollbar() && pe:axis == 0 }, {
+			if({ pe:precise }, {
+				local Int is stepDelta: physY:applyPrecise(delta: pe:delta, nowMs: nowMs);
+				local Int is nextY: clampY(y: scrollY + stepDelta);
+				if({ nextY != scrollY }, {
+					stickyEndMs: nowMs;
+					scrollToY(y: nextY, animate: false);
+					return true;
+				});
+			}, {
+				local Int is prevTargetY: if({ physY:active }, { targetScrollY }, { scrollY });
+				anim:offsetY:stop(snapVal: :scrollY as Float);
+				local Int is nextY: physY:applyWheel(currentPos: scrollY, rawDelta: pe:delta * wheelStep, maxScroll: maxScrollY(), nowMs: nowMs, smooth: smoothScroll);
+				targetScrollY: nextY;
+				if({ nextY != prevTargetY || nextY != scrollY }, {
+					stickyEndMs: nowMs;
+					if({ !smoothScroll }, {
+						scrollY: nextY;
+						repositionChild();
+					});
+					return true;
+				});
+			});
+			if({ pe:delta != 0 && isStickyHold(nowMs: nowMs) }, { return true; });
+		});
+		return false;
+	}
+
+	local Function of Boolean is handleVScrollbarEvent(ParsedEvent is pe){
+		local Rect is th: thumbRect();
+		local Rect is tr: trackRect();
+		local Int is bw: barW();
+		local Int is bx: bounds:x + bounds:width - bw;
+		local Int is bs: btnSize();
+
+		if({ pe:kind == 1 }, {
+			lastPtrX: pe:x;
+			lastPtrY: pe:y;
+			thumbHovered: th:contains(px: pe:x, py: pe:y);
+			if({ thumbDragging }, {
+				local Int is travel: tr:height - th:height;
+				if({ travel > 0 }, {
+					local Int is dy: pe:y - dragStartY;
+					scrollY: dragStartScrollY + ((dy * maxScrollY()) / travel);
+					clampScroll();
+					targetScrollY: scrollY;
+					anim:offsetY:stop(snapVal: :scrollY as Float);
+					repositionChild();
+				});
+				return true;
+			});
+		});
+
+		if({ pe:kind == 2 && pe:isLeftButton() }, {
+			if({ pe:pressed }, {
+				if({ th:contains(px: pe:x, py: pe:y) }, {
+					thumbDragging: true;
+					dragStartY: pe:y;
+					dragStartScrollY: scrollY;
+					return true;
+				});
+				local Int is topY: bounds:y;
+				if({ showEndCaps }, {
+					if({ Rect(x: bx, y: topY, width: bw, height: bs):contains(px: pe:x, py: pe:y) }, {
+						local Int is baseY: if({ smoothScroll }, { targetScrollY }, { scrollY });
+						scrollToY(y: baseY - effStepPx(), animate: smoothScroll);
+						return true;
+					});
+					topY: topY + bs;
+				});
+				if({ showJumpButtons }, {
+					if({ Rect(x: bx, y: topY, width: bw, height: bs):contains(px: pe:x, py: pe:y) }, {
+						if({ hasCustomStartAction }, { onStartAction(); onArrange(bounds: bounds); }, { scrollToStart(); });
+						return true;
+					});
+				});
+				local Int is ch: viewH();
+				local Int is botY: bounds:y + ch - bs;
+				if({ showEndCaps }, {
+					if({ Rect(x: bx, y: botY, width: bw, height: bs):contains(px: pe:x, py: pe:y) }, {
+						local Int is baseY: if({ smoothScroll }, { targetScrollY }, { scrollY });
+						scrollToY(y: baseY + effStepPx(), animate: smoothScroll);
+						return true;
+					});
+					botY: botY - bs;
+				});
+				if({ showJumpButtons }, {
+					if({ Rect(x: bx, y: botY, width: bw, height: bs):contains(px: pe:x, py: pe:y) }, {
+						if({ hasCustomEndAction }, { onEndAction(); onArrange(bounds: bounds); }, { scrollToEnd(); });
+						return true;
+					});
+				});
+				if({ tr:contains(px: pe:x, py: pe:y) }, {
+					local Int is baseY: if({ smoothScroll }, { targetScrollY }, { scrollY });
+					if({ pe:y < th:y }, { scrollToY(y: baseY - bounds:height, animate: smoothScroll); }, { scrollToY(y: baseY + bounds:height, animate: smoothScroll); });
+					return true;
+				});
+			}, {
+				if({ thumbDragging }, {
+					thumbDragging: false;
+					return true;
+				});
+			});
+		});
+		return false;
+	}
+
+	local Function of Boolean is handleHScrollbarEvent(ParsedEvent is pe){
+		local Rect is hth: hThumbRect();
+		local Rect is htr: hTrackRect();
+		local Int is bw: barW();
+		local Int is by: bounds:y + bounds:height - bw;
+		local Int is bs: btnSize();
+		local Int is cw: viewW();
+
+		if({ pe:kind == 1 }, {
+			lastPtrX: pe:x;
+			lastPtrY: pe:y;
+			hThumbHovered: hth:contains(px: pe:x, py: pe:y);
+			if({ hThumbDragging }, {
+				local Int is travel: htr:width - hth:width;
+				if({ travel > 0 }, {
+					local Int is dx: pe:x - dragStartX;
+					scrollX: dragStartScrollX + ((dx * maxScrollX()) / travel);
+					clampScroll();
+					targetScrollX: scrollX;
+					anim:offsetX:stop(snapVal: :scrollX as Float);
+					onArrange(bounds: bounds);
+				});
+				return true;
+			});
+		});
+
+		if({ pe:kind == 2 && pe:isLeftButton() }, {
+			if({ pe:pressed }, {
+				if({ hth:contains(px: pe:x, py: pe:y) }, {
+					hThumbDragging: true;
+					dragStartX: pe:x;
+					dragStartScrollX: scrollX;
+					return true;
+				});
+				local Int is leftX: bounds:x;
+				if({ showEndCaps }, {
+					if({ Rect(x: leftX, y: by, width: bs, height: bw):contains(px: pe:x, py: pe:y) }, {
+						local Int is baseX: if({ smoothScroll }, { targetScrollX }, { scrollX });
+						scrollToX(x: baseX - effStepPx(), animate: smoothScroll);
+						return true;
+					});
+					leftX: leftX + bs;
+				});
+				if({ showJumpButtons }, {
+					if({ Rect(x: leftX, y: by, width: bs, height: bw):contains(px: pe:x, py: pe:y) }, {
+						scrollToX(x: 0, animate: smoothScroll);
+						return true;
+					});
+				});
+				local Int is rightX: bounds:x + cw - bs;
+				if({ showEndCaps }, {
+					if({ Rect(x: rightX, y: by, width: bs, height: bw):contains(px: pe:x, py: pe:y) }, {
+						local Int is baseX: if({ smoothScroll }, { targetScrollX }, { scrollX });
+						scrollToX(x: baseX + effStepPx(), animate: smoothScroll);
+						return true;
+					});
+					rightX: rightX - bs;
+				});
+				if({ showJumpButtons }, {
+					if({ Rect(x: rightX, y: by, width: bs, height: bw):contains(px: pe:x, py: pe:y) }, {
+						scrollToX(x: maxScrollX(), animate: smoothScroll);
+						return true;
+					});
+				});
+				if({ htr:contains(px: pe:x, py: pe:y) }, {
+					local Int is baseX: if({ smoothScroll }, { targetScrollX }, { scrollX });
+					if({ pe:x < hth:x }, { scrollToX(x: baseX - cw, animate: smoothScroll); }, { scrollToX(x: baseX + cw, animate: smoothScroll); });
+					return true;
+				});
+			}, {
+				if({ hThumbDragging }, {
+					hThumbDragging: false;
+					return true;
+				});
+			});
+		});
+		return false;
+	}
+
 	replace Function of Boolean is onEvent(InputEvent is ev){
 		if({ !visible }, { return false; });
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
@@ -677,222 +893,16 @@ Class of Node is ScrollView{
 			if({ children:length() > 0 && children:get(index: 0):onEvent(ev: ev) }, {
 				return true;
 			});
-			if({ containsPoint(x: lastPtrX, y: lastPtrY) }, {
-				local Int is wheelStep: effStepPx() / 2;
-				if({ wheelStep < 1 }, { wheelStep: 1; });
-				local Int is nowMs: currentMs();
-				if({ needsHScrollbar() && (pe:axis == 1 || !needsScrollbar()) }, {
-					if({ pe:precise }, {
-						local Int is stepDelta: physX:applyPrecise(delta: pe:delta, nowMs: nowMs);
-						local Int is nextX: clampX(x: scrollX + stepDelta);
-						if({ nextX != scrollX }, {
-							stickyEndMs: nowMs;
-							scrollToX(x: nextX, animate: false);
-							return true;
-						});
-					}, {
-						local Int is prevTargetX: if({ physX:active }, { targetScrollX }, { scrollX });
-						anim:offsetX:stop(snapVal: :scrollX as Float);
-						local Int is nextX: physX:applyWheel(currentPos: scrollX, rawDelta: pe:delta * wheelStep, maxScroll: maxScrollX(), nowMs: nowMs, smooth: smoothScroll);
-						targetScrollX: nextX;
-						if({ nextX != prevTargetX || nextX != scrollX }, {
-							stickyEndMs: nowMs;
-							if({ !smoothScroll }, {
-								scrollX: nextX;
-								repositionChild();
-							});
-							return true;
-						});
-					});
-					if({ pe:delta != 0 && isStickyHold(nowMs: nowMs) }, {
-						return true;
-					});
-				});
-				if({ needsScrollbar() && pe:axis == 0 }, {
-					if({ pe:precise }, {
-						local Int is stepDelta: physY:applyPrecise(delta: pe:delta, nowMs: nowMs);
-						local Int is nextY: clampY(y: scrollY + stepDelta);
-						if({ nextY != scrollY }, {
-							stickyEndMs: nowMs;
-							scrollToY(y: nextY, animate: false);
-							return true;
-						});
-					}, {
-						local Int is prevTargetY: if({ physY:active }, { targetScrollY }, { scrollY });
-						anim:offsetY:stop(snapVal: :scrollY as Float);
-						local Int is nextY: physY:applyWheel(currentPos: scrollY, rawDelta: pe:delta * wheelStep, maxScroll: maxScrollY(), nowMs: nowMs, smooth: smoothScroll);
-						targetScrollY: nextY;
-						if({ nextY != prevTargetY || nextY != scrollY }, {
-							stickyEndMs: nowMs;
-							if({ !smoothScroll }, {
-								scrollY: nextY;
-								repositionChild();
-							});
-							return true;
-						});
-					});
-					if({ pe:delta != 0 && isStickyHold(nowMs: nowMs) }, {
-						return true;
-					});
-				});
-			});
+			if({ handleWheelEvent(pe: pe) }, { return true; });
 			return false;
 		});
 
 		if({ needsScrollbar() }, {
-			local Rect is th: thumbRect();
-			local Rect is tr: trackRect();
-			local Int is bw: barW();
-			local Int is bx: bounds:x + bounds:width - bw;
-			local Int is bs: btnSize();
-
-			if({ pe:kind == 1 }, {
-				lastPtrX: pe:x;
-				lastPtrY: pe:y;
-				thumbHovered: th:contains(px: pe:x, py: pe:y);
-				if({ thumbDragging }, {
-					local Int is travel: tr:height - th:height;
-					if({ travel > 0 }, {
-						local Int is dy: pe:y - dragStartY;
-						scrollY: dragStartScrollY + ((dy * maxScrollY()) / travel);
-						clampScroll();
-						targetScrollY: scrollY;
-						anim:offsetY:stop(snapVal: :scrollY as Float);
-						repositionChild();
-					});
-					return true;
-				});
-			});
-
-			if({ pe:kind == 2 && pe:isLeftButton() }, {
-				if({ pe:pressed }, {
-					if({ th:contains(px: pe:x, py: pe:y) }, {
-						thumbDragging: true;
-						dragStartY: pe:y;
-						dragStartScrollY: scrollY;
-						return true;
-					});
-					local Int is topY: bounds:y;
-					if({ showEndCaps }, {
-						if({ Rect(x: bx, y: topY, width: bw, height: bs):contains(px: pe:x, py: pe:y) }, {
-							local Int is baseY: if({ smoothScroll }, { targetScrollY }, { scrollY });
-							scrollToY(y: baseY - effStepPx(), animate: smoothScroll);
-							return true;
-						});
-						topY: topY + bs;
-					});
-					if({ showJumpButtons }, {
-						if({ Rect(x: bx, y: topY, width: bw, height: bs):contains(px: pe:x, py: pe:y) }, {
-							if({ hasCustomStartAction }, { onStartAction(); onArrange(bounds: bounds); }, { scrollToStart(); });
-							return true;
-						});
-					});
-					local Int is ch: viewH();
-					local Int is botY: bounds:y + ch - bs;
-					if({ showEndCaps }, {
-						if({ Rect(x: bx, y: botY, width: bw, height: bs):contains(px: pe:x, py: pe:y) }, {
-							local Int is baseY: if({ smoothScroll }, { targetScrollY }, { scrollY });
-							scrollToY(y: baseY + effStepPx(), animate: smoothScroll);
-							return true;
-						});
-						botY: botY - bs;
-					});
-					if({ showJumpButtons }, {
-						if({ Rect(x: bx, y: botY, width: bw, height: bs):contains(px: pe:x, py: pe:y) }, {
-							if({ hasCustomEndAction }, { onEndAction(); onArrange(bounds: bounds); }, { scrollToEnd(); });
-							return true;
-						});
-					});
-					if({ tr:contains(px: pe:x, py: pe:y) }, {
-						local Int is baseY: if({ smoothScroll }, { targetScrollY }, { scrollY });
-						if({ pe:y < th:y }, { scrollToY(y: baseY - bounds:height, animate: smoothScroll); }, { scrollToY(y: baseY + bounds:height, animate: smoothScroll); });
-						return true;
-					});
-				}, {
-					if({ thumbDragging }, {
-						thumbDragging: false;
-						return true;
-					});
-				});
-			});
+			if({ handleVScrollbarEvent(pe: pe) }, { return true; });
 		});
 
 		if({ needsHScrollbar() }, {
-			local Rect is hth: hThumbRect();
-			local Rect is htr: hTrackRect();
-			local Int is bw: barW();
-			local Int is by: bounds:y + bounds:height - bw;
-			local Int is bs: btnSize();
-			local Int is cw: viewW();
-
-			if({ pe:kind == 1 }, {
-				lastPtrX: pe:x;
-				lastPtrY: pe:y;
-				hThumbHovered: hth:contains(px: pe:x, py: pe:y);
-				if({ hThumbDragging }, {
-					local Int is travel: htr:width - hth:width;
-					if({ travel > 0 }, {
-						local Int is dx: pe:x - dragStartX;
-						scrollX: dragStartScrollX + ((dx * maxScrollX()) / travel);
-						clampScroll();
-						targetScrollX: scrollX;
-						anim:offsetX:stop(snapVal: :scrollX as Float);
-						onArrange(bounds: bounds);
-					});
-					return true;
-				});
-			});
-
-			if({ pe:kind == 2 && pe:isLeftButton() }, {
-				if({ pe:pressed }, {
-					if({ hth:contains(px: pe:x, py: pe:y) }, {
-						hThumbDragging: true;
-						dragStartX: pe:x;
-						dragStartScrollX: scrollX;
-						return true;
-					});
-					local Int is leftX: bounds:x;
-					if({ showEndCaps }, {
-						if({ Rect(x: leftX, y: by, width: bs, height: bw):contains(px: pe:x, py: pe:y) }, {
-							local Int is baseX: if({ smoothScroll }, { targetScrollX }, { scrollX });
-							scrollToX(x: baseX - effStepPx(), animate: smoothScroll);
-							return true;
-						});
-						leftX: leftX + bs;
-					});
-					if({ showJumpButtons }, {
-						if({ Rect(x: leftX, y: by, width: bs, height: bw):contains(px: pe:x, py: pe:y) }, {
-							scrollToX(x: 0, animate: smoothScroll);
-							return true;
-						});
-					});
-					local Int is rightX: bounds:x + cw - bs;
-					if({ showEndCaps }, {
-						if({ Rect(x: rightX, y: by, width: bs, height: bw):contains(px: pe:x, py: pe:y) }, {
-							local Int is baseX: if({ smoothScroll }, { targetScrollX }, { scrollX });
-							scrollToX(x: baseX + effStepPx(), animate: smoothScroll);
-							return true;
-						});
-						rightX: rightX - bs;
-					});
-					if({ showJumpButtons }, {
-						if({ Rect(x: rightX, y: by, width: bs, height: bw):contains(px: pe:x, py: pe:y) }, {
-							scrollToX(x: maxScrollX(), animate: smoothScroll);
-							return true;
-						});
-					});
-					if({ htr:contains(px: pe:x, py: pe:y) }, {
-						local Int is baseX: if({ smoothScroll }, { targetScrollX }, { scrollX });
-						if({ pe:x < hth:x }, { scrollToX(x: baseX - cw, animate: smoothScroll); }, { scrollToX(x: baseX + cw, animate: smoothScroll); });
-						return true;
-					});
-				}, {
-					if({ hThumbDragging }, {
-						hThumbDragging: false;
-						return true;
-					});
-				});
-			});
+			if({ handleHScrollbarEvent(pe: pe) }, { return true; });
 		});
 
 		# Forward to child (clipping pointer motion/press/release to the visible viewport)

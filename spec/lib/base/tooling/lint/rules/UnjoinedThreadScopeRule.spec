@@ -66,41 +66,45 @@ Class of LintRule is UnjoinedThreadScopeRule{
 		return found;
 	}
 
+	local Function is checkMethodScopes(Member is m, [LintIssue] is issues){
+		local Int is si: 0;
+		while({ si < m:body:length() }, {
+			local String is scopeVar: '';
+			match(on: m:body:get(index: si), when: [
+				Statement:VarDecl: local Function([String] is _m, Type is vt, String is vn, Expression is _ie, Boolean is _hi){
+					if({ vt:name == 'ThreadScope' }, {
+						scopeVar: vn;
+					});
+				}
+			], default: {});
+			if({ scopeVar != '' }, {
+				local Boolean is hasSpawn: false;
+				local Boolean is hasJoin: false;
+				local Int is j: si + 1;
+				while({ j < m:body:length() }, {
+					local Statement is nxt: m:body:get(index: j);
+					if({ stmtCallsOn(stmt: nxt, recv: scopeVar, methodName: 'spawn') }, { hasSpawn: true; });
+					if({ stmtCallsOn(stmt: nxt, recv: scopeVar, methodName: 'join') }, { hasJoin: true; });
+					j++;
+				});
+				if({ hasSpawn && !hasJoin }, {
+					issues:push(item: LintIssue(
+						line: m:body:get(index: si):line,
+						isWarning: isWarning(),
+						message: "Local ThreadScope '{{scopeVar}}' spawns tasks without a 'join()' call in the same method."
+					));
+				});
+			});
+			si++;
+		});
+	}
+
 	replace Function is checkClass(ClassInfo is classDef, [LintIssue] is issues){
 		local Int is mi: 0;
 		while({ mi < classDef:members:length() }, {
 			local Member is m: classDef:members:get(index: mi);
 			if({ m:kind == MemberKind:METHOD }, {
-				local Int is si: 0;
-				while({ si < m:body:length() }, {
-					local String is scopeVar: '';
-					match(on: m:body:get(index: si), when: [
-						Statement:VarDecl: local Function([String] is _m, Type is vt, String is vn, Expression is _ie, Boolean is _hi){
-							if({ vt:name == 'ThreadScope' }, {
-								scopeVar: vn;
-							});
-						}
-					], default: {});
-					if({ scopeVar != '' }, {
-						local Boolean is hasSpawn: false;
-						local Boolean is hasJoin: false;
-						local Int is j: si + 1;
-						while({ j < m:body:length() }, {
-							local Statement is nxt: m:body:get(index: j);
-							if({ stmtCallsOn(stmt: nxt, recv: scopeVar, methodName: 'spawn') }, { hasSpawn: true; });
-							if({ stmtCallsOn(stmt: nxt, recv: scopeVar, methodName: 'join') }, { hasJoin: true; });
-							j++;
-						});
-						if({ hasSpawn && !hasJoin }, {
-							issues:push(item: LintIssue(
-								line: m:body:get(index: si):line,
-								isWarning: isWarning(),
-								message: "Local ThreadScope '{{scopeVar}}' spawns tasks without a 'join()' call in the same method."
-							));
-						});
-					});
-					si++;
-				});
+				checkMethodScopes(m: m, issues: issues);
 			});
 			if({ m:kind == MemberKind:CLASS }, {
 				checkClass(classDef: m:nestedClass, issues: issues);

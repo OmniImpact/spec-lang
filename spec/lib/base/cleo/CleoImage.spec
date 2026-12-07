@@ -42,7 +42,7 @@ Class is CleoImage{
 		local Array of String is rows: Array();
 		local Int is y: 0;
 		while({ y < pixelHeight }, {
-			local String is row: '';
+			local Array of String is rowParts: Array();
 			local Int is x: 0;
 			while({ x < pixelWidth }, {
 				local Int is topBase: ((y * pixelWidth) + x) * 3;
@@ -58,11 +58,11 @@ Class is CleoImage{
 					bg: pixels:get(index: botBase + 1, default: 0);
 					bb: pixels:get(index: botBase + 2, default: 0);
 				});
-				row: "{{row}}{{Ansi:fgRgb(r: tr, g: tg, b: tb)}}{{Ansi:bgRgb(r: br, g: bg, b: bb)}}▀";
+				rowParts:add(item: "{{Ansi:fgRgb(r: tr, g: tg, b: tb)}}{{Ansi:bgRgb(r: br, g: bg, b: bb)}}▀");
 				x: x + 1;
 			});
-			row: row . Ansi:reset();
-			rows:add(item: row);
+			rowParts:add(item: Ansi:reset());
+			rows:add(item: rowParts:join(separator: ''));
 			y: y + 2;
 		});
 		return rows;

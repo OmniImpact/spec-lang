@@ -261,11 +261,44 @@ Class of FillStyle, FillStyleBase is PerlinFill{
 					local Float is ry: if({ angleDeg == 0.0 }, { lyf }, { (0.0 - lxf) * uy + lyf * ux });
 					local Float is t: perlinAt(x: rx * invGw, y: ry * invGh);
 					if({ fastFx }, {
-						blendFastFxPixel(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, aR: aR, aG: aG, aB: aB, aA: aA, bR: bR, bG: bG, bB: bB, bA: bA, bri: brightness, t: t, cov: cov);
+						blendFastFxPixel(
+							pixelsPtr: pixelsPtr,
+							strideW: strideW,
+							px: px,
+							py: py,
+							cX0: cX0,
+							cY0: cY0,
+							cX1: cX1,
+							cY1: cY1,
+							aR: aR,
+							aG: aG,
+							aB: aB,
+							aA: aA,
+							bR: bR,
+							bG: bG,
+							bB: bB,
+							bA: bA,
+							bri: brightness,
+							t: t,
+							cov: cov
+						);
 					}, {
 						local Color is c: applyEffects(c: colorA:mix(other: colorB, t: t));
 						local Int is ab: (((c:alpha() as Float) * cov) + 0.5) as Int;
-						blendDirect(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: c:red(), srcG: c:green(), srcB: c:blue(), srcA: ab);
+						blendDirect(
+							pixelsPtr: pixelsPtr,
+							strideW: strideW,
+							px: px,
+							py: py,
+							cX0: cX0,
+							cY0: cY0,
+							cX1: cX1,
+							cY1: cY1,
+							srcR: c:red(),
+							srcG: c:green(),
+							srcB: c:blue(),
+							srcA: ab
+						);
 					});
 				});
 				px: px + 1;

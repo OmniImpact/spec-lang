@@ -51,8 +51,24 @@ Class of Node is TextStyleSwatch{
 		);
 		local Int is ph: sp:resolvedPx(sizes: activeTheme:sizes, windowScale: activeScale:factor);
 		local Int is y0: bounds:y + px(pt: 32.0 * uiSf);
-		sp:draw(ctx: ctx, x: bounds:x + pad, y: y0, text: 'Lorem ipsum', sizes: activeTheme:sizes, windowScale: activeScale:factor, foreground: activeTheme:foreground);
-		sp:draw(ctx: ctx, x: bounds:x + pad, y: y0 + ph + px(pt: 6.0 * uiSf), text: 'dolor sit amet', sizes: activeTheme:sizes, windowScale: activeScale:factor, foreground: activeTheme:foreground);
+		sp:draw(
+			ctx: ctx,
+			x: bounds:x + pad,
+			y: y0,
+			text: 'Lorem ipsum',
+			sizes: activeTheme:sizes,
+			windowScale: activeScale:factor,
+			foreground: activeTheme:foreground
+		);
+		sp:draw(
+			ctx: ctx,
+			x: bounds:x + pad,
+			y: y0 + ph + px(pt: 6.0 * uiSf),
+			text: 'dolor sit amet',
+			sizes: activeTheme:sizes,
+			windowScale: activeScale:factor,
+			foreground: activeTheme:foreground
+		);
 		ctx:clearClip();
 	}
 }

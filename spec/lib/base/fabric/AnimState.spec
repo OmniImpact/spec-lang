@@ -20,7 +20,8 @@ Class is AnimState{
 
 	## Returns `true` when is active.
 	Function of Boolean is isActive(){
-		return offsetX:active || offsetY:active || scaleX:active || scaleY:active || opacity:active || brightness:active || saturation:active || hoverT:active || pressT:active;
+		return offsetX:active || offsetY:active || scaleX:active || scaleY:active || opacity:active || brightness:active || saturation:active ||
+			hoverT:active || pressT:active;
 	}
 
 	## Returns `true` when has transform.

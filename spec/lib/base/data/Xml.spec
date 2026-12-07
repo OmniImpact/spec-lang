@@ -165,34 +165,35 @@ Class is Xml{
 				if({ pos < len && src:charAt(index: pos, default: '') == '=' }, {
 					pos++;
 					skipSpaces(src: src);
-					local String is val: '';
-					if({ pos < len }, {
-						local String is q: src:charAt(index: pos, default: '');
-						if({ q == '"' || q == '\'' }, {
-							pos++;
-							local Int is endQ: src:indexOfFrom(search: q, from: pos, default: -1);
-							if({ endQ < 0 }, {
-								if({ !htmlMode }, { fail(msg: 'Unterminated attribute value'); });
-								val: decodeEntities(raw: src:substring(start: pos, end: len));
-								pos: len;
-							}, {
-								val: decodeEntities(raw: src:substring(start: pos, end: endQ));
-								pos: endQ + 1;
-							});
-						}, {
-							local Int is vStart: pos;
-							while({ pos < len && !isSpace(ch: src:charAt(index: pos, default: '')) && src:charAt(index: pos, default: '') != '>' }, {
-								pos++;
-							});
-							val: decodeEntities(raw: src:substring(start: vStart, end: pos));
-						});
-					});
-					node:attrs:set(key: attrName, value: val);
+					node:attrs:set(key: attrName, value: readAttrValue(src: src));
 				}, {
 					node:attrs:set(key: attrName, value: '');
 				});
 			});
 		});
+	}
+
+	local Function of String is readAttrValue(String is src){
+		if({ pos >= len }, { return ''; });
+		local String is q: src:charAt(index: pos, default: '');
+		if({ q == '"' || q == '\'' }, {
+			pos++;
+			local Int is endQ: src:indexOfFrom(search: q, from: pos, default: -1);
+			if({ endQ < 0 }, {
+				if({ !htmlMode }, { fail(msg: 'Unterminated attribute value'); });
+				local String is v: decodeEntities(raw: src:substring(start: pos, end: len));
+				pos: len;
+				return v;
+			});
+			local String is v2: decodeEntities(raw: src:substring(start: pos, end: endQ));
+			pos: endQ + 1;
+			return v2;
+		});
+		local Int is vStart: pos;
+		while({ pos < len && !isSpace(ch: src:charAt(index: pos, default: '')) && src:charAt(index: pos, default: '') != '>' }, {
+			pos++;
+		});
+		return decodeEntities(raw: src:substring(start: vStart, end: pos));
 	}
 
 	local Function of XmlNode is parseElement(String is src, [String] is openStack){
@@ -268,22 +269,7 @@ Class is Xml{
 								openStack:pop();
 								done: true;
 							}, {
-								if({ !htmlMode }, {
-									fail(msg: "Mismatched closing tag </{{closeName}}>, expected </{{tag}}>");
-								});
-								# HTML mode: if closeName matches an ancestor, rewind and let ancestor close
-								local Boolean is matchesAncestor: false;
-								local String is closeLower: closeName:toLower();
-								times(count: openStack:length(), worker: local Function(Int is si){
-									if({ openStack:get(index: si):toLower() == closeLower }, {
-										matchesAncestor: true;
-									});
-								});
-								if({ matchesAncestor }, {
-									pos: savePos;
-									openStack:pop();
-									done: true;
-								});
+								done: handleMismatchedClose(closeName: closeName, tag: tag, savePos: savePos, openStack: openStack);
 							});
 						}, {
 							if({ pos + 2 <= len && (src:substring(start: pos, end: pos + 2) == '<?' || src:substring(start: pos, end: pos + 2) == '<!') }, {
@@ -317,6 +303,43 @@ Class is Xml{
 		return node;
 	}
 
+	local Function of Boolean is handleMismatchedClose(String is closeName, String is tag, Int is savePos, [String] is openStack){
+		if({ !htmlMode }, {
+			fail(msg: "Mismatched closing tag </{{closeName}}>, expected </{{tag}}>");
+		});
+		local Boolean is matchesAncestor: false;
+		local String is closeLower: closeName:toLower();
+		times(count: openStack:length(), worker: local Function(Int is si){
+			if({ openStack:get(index: si):toLower() == closeLower }, {
+				matchesAncestor: true;
+			});
+		});
+		if({ matchesAncestor }, {
+			pos: savePos;
+			openStack:pop();
+			return true;
+		});
+		return false;
+	}
+
+	local Function is parseHtmlSegment(String is input, XmlNode is doc, [String] is stack){
+		if({ input:charAt(index: pos, default: '') == '<' }, {
+			if({ pos + 2 <= len && input:substring(start: pos, end: pos + 2) == '</' }, {
+				local Int is endC: input:indexOfFrom(search: '>', from: pos + 2, default: -1);
+				pos: if({ endC < 0 }, { len }, { endC + 1 });
+				return;
+			});
+			local XmlNode is el: parseElement(src: input, openStack: stack);
+			if({ el:tag != '' }, { doc:addChild(node: el); });
+			return;
+		});
+		local Int is nextLt: input:indexOfFrom(search: '<', from: pos, default: -1);
+		local Int is tEnd: if({ nextLt < 0 }, { len }, { nextLt });
+		local String is txt: decodeEntities(raw: input:substring(start: pos, end: tEnd));
+		if({ txt:trim() != '' }, { doc:addChild(node: XmlNode:textNode(text: txt)); });
+		pos: tEnd;
+	}
+
 	local Function of XmlNode is parseInternal(String is input, Boolean is isHtml){
 		pos: 0;
 		len: input:length();
@@ -332,21 +355,7 @@ Class is Xml{
 			while({ pos < len }, {
 				skipMisc(src: input);
 				if({ pos < len }, {
-					if({ input:charAt(index: pos, default: '') == '<' }, {
-						if({ pos + 2 <= len && input:substring(start: pos, end: pos + 2) == '</' }, {
-							local Int is endC: input:indexOfFrom(search: '>', from: pos + 2, default: -1);
-							pos: if({ endC < 0 }, { len }, { endC + 1 });
-						}, {
-							local XmlNode is el: parseElement(src: input, openStack: stack);
-							if({ el:tag != '' }, { doc:addChild(node: el); });
-						});
-					}, {
-						local Int is nextLt: input:indexOfFrom(search: '<', from: pos, default: -1);
-						local Int is tEnd: if({ nextLt < 0 }, { len }, { nextLt });
-						local String is txt: decodeEntities(raw: input:substring(start: pos, end: tEnd));
-						if({ txt:trim() != '' }, { doc:addChild(node: XmlNode:textNode(text: txt)); });
-						pos: tEnd;
-					});
+					parseHtmlSegment(input: input, doc: doc, stack: stack);
 				});
 			});
 			if({ doc:children:length() == 1 }, {

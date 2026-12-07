@@ -40,7 +40,12 @@ Class is Socket{
 	## @param onError: Optional callback receiving the failure as the error currency
 	## (`SpecError of NetError`).
 	## @return: A new connected Socket instance, or nil/closed on failure.
-	Function of Socket is connect(String is host, Int is port, Int is timeoutMs: 5000, Function is onError: local Function(SpecError of NetError is error){ :raiseError(error: error); }){
+	Function of Socket is connect(
+		String is host,
+		Int is port,
+		Int is timeoutMs: 5000,
+		Function is onError: local Function(SpecError of NetError is error){ :raiseError(error: error); }
+	){
 		local Socket is s: Socket:init();
 		local Int is fd: base:sysinternal:Socket:pal_tcp_connect(host_cstr: s:cstrAddr(s: host), port: port, timeout_ms: timeoutMs);
 		if({ fd >= 0 }, {
@@ -60,7 +65,12 @@ Class is Socket{
 	## @param onError: Optional callback receiving the failure as the error currency
 	## (`SpecError of NetError`).
 	## @return: A listening Socket instance, or nil/closed on failure.
-	Function of Socket is listen(String is host: '', Int is port, Int is backlog: 128, Function is onError: local Function(SpecError of NetError is error){ :raiseError(error: error); }){
+	Function of Socket is listen(
+		String is host: '',
+		Int is port,
+		Int is backlog: 128,
+		Function is onError: local Function(SpecError of NetError is error){ :raiseError(error: error); }
+	){
 		local Socket is s: Socket:init();
 		local Int is fd: base:sysinternal:Socket:pal_tcp_listen(host_cstr: s:cstrAddr(s: host), port: port, backlog: backlog);
 		if({ fd >= 0 }, {
@@ -227,7 +237,14 @@ Class is Socket{
 
 	## Computes/returns raw udp recv from (`Int`) from [fd], [dstAddr], [maxBytes], [hostBuf], ....
 	held Function of Int is rawUdpRecvFrom(Int is fd, Int is dstAddr, Int is maxBytes, Int is hostBuf, Int is hostBufLen, Int is portOutAddr){
-		return base:sysinternal:Socket:pal_udp_recvfrom(fd: fd, dst_addr: dstAddr, max_bytes: maxBytes, host_buf: hostBuf, host_buf_len: hostBufLen, port_out_addr: portOutAddr);
+		return base:sysinternal:Socket:pal_udp_recvfrom(
+			fd: fd,
+			dst_addr: dstAddr,
+			max_bytes: maxBytes,
+			host_buf: hostBuf,
+			host_buf_len: hostBufLen,
+			port_out_addr: portOutAddr
+		);
 	}
 
 	## Computes/returns raw poll (`Int`) from [fd], [mode], [timeoutMs].

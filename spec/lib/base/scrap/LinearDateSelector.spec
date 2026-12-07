@@ -176,7 +176,20 @@ Class of Node is LinearDateSelector{
 		});
 	}
 
-	local Function is drawValueBox(DrawContext is ctx, Int is bx, Int is by, Int is bw, Int is bh, String is txt, Boolean is hl, Int is fg, Int is ph, Int is th, Int is rad, Float is sf){
+	local Function is drawValueBox(
+		DrawContext is ctx,
+		Int is bx,
+		Int is by,
+		Int is bw,
+		Int is bh,
+		String is txt,
+		Boolean is hl,
+		Int is fg,
+		Int is ph,
+		Int is th,
+		Int is rad,
+		Float is sf
+	){
 		activeTheme:surface:render(ctx: ctx, x: bx, y: by, w: bw, h: bh, scaleFactor: sf, effect: EffectConfig());
 		if({ hl }, {
 			ctx:fillRoundRectStyled(x: bx + 1, y: by + 1, w: bw - 2, h: bh - 2, radius: rad, fill: highlightFill);

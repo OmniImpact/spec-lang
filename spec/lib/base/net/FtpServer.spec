@@ -83,13 +83,7 @@ Class is FtpServer{
 			i: i + 1;
 		});
 		if({ stack:length() == 0 }, { return '/'; });
-		local String is out: '';
-		i: 0;
-		while({ i < stack:length() }, {
-			out: out . '/' . stack:get(index: i, default: '');
-			i: i + 1;
-		});
-		return out;
+		return '/' . stack:join(separator: '/');
 	}
 
 	local Function of String is toFsPath(String is vPath){
@@ -105,7 +99,96 @@ Class is FtpServer{
 	}
 
 	local Function is sendLine(Socket is sock, String is line){
-		sock:sendString(text: line . "\r\n", onError: local Function(SpecError of NetError is _e){});
+		if({ sock:sendString(text: line . "\r\n", onError: local Function(SpecError of NetError is _e){}) < 0 }, {
+			sock:close();
+		});
+	}
+
+	local Function is handleListCmd(Socket is ctrl, Socket is pasvListener, String is cwd, String is arg){
+		if({ !pasvListener:isOpen() }, {
+			sendLine(sock: ctrl, line: '425 Use PASV first');
+			return;
+		});
+		sendLine(sock: ctrl, line: '150 Opening data connection');
+		local Socket is dataSock: pasvListener:accept(onError: local Function(SpecError of NetError is _e){});
+		local String is listV: if({ arg == '' }, { cwd }, { normalizeVPath(cwd: cwd, arg: arg) });
+		local Array of String is entries: Dir:dirList(path: toFsPath(vPath: listV));
+		local Array of String is listParts: Array();
+		local Int is ei: 0;
+		while({ ei < entries:length() }, {
+			listParts:add(item: entries:get(index: ei, default: '') . "\r\n");
+			ei: ei + 1;
+		});
+		local String is listing: listParts:join(separator: '');
+		if({ dataSock:isOpen() }, {
+			local Int is _sent: dataSock:sendString(text: listing, onError: local Function(SpecError of NetError is _e){});
+			dataSock:close();
+		});
+		pasvListener:close();
+		sendLine(sock: ctrl, line: '226 Transfer complete');
+	}
+
+	local Function is handleRetrCmd(Socket is ctrl, Socket is pasvListener, String is cwd, String is arg){
+		local String is fFs: toFsPath(vPath: normalizeVPath(cwd: cwd, arg: arg));
+		if({ !pasvListener:isOpen() }, {
+			sendLine(sock: ctrl, line: '425 Use PASV first');
+			return;
+		});
+		if({ !File:fileExists(path: fFs) }, {
+			sendLine(sock: ctrl, line: '550 File not found');
+			return;
+		});
+		sendLine(sock: ctrl, line: '150 Opening data connection');
+		local Socket is dataSock: pasvListener:accept(onError: local Function(SpecError of NetError is _e){});
+		local String is content: File:fileRead(
+			path: fFs,
+			onSuccess: local Function(String is _s){},
+			onError: local Function(SpecError of FileError is _e){},
+			default: ''
+		);
+		if({ dataSock:isOpen() }, {
+			local Int is _sent: dataSock:sendString(text: content, onError: local Function(SpecError of NetError is _e){});
+			dataSock:close();
+		});
+		pasvListener:close();
+		sendLine(sock: ctrl, line: '226 Transfer complete');
+	}
+
+	local Function is handleStorCmd(Socket is ctrl, Socket is pasvListener, String is cwd, String is arg){
+		local String is fFs: toFsPath(vPath: normalizeVPath(cwd: cwd, arg: arg));
+		if({ !pasvListener:isOpen() }, {
+			sendLine(sock: ctrl, line: '425 Use PASV first');
+			return;
+		});
+		sendLine(sock: ctrl, line: '150 Ready to receive');
+		local Socket is dataSock: pasvListener:accept(onError: local Function(SpecError of NetError is _e){});
+		local String is payload: '';
+		if({ dataSock:isOpen() }, {
+			dataSock:setTimeout(timeoutMs: clientTimeoutMs);
+			local Boolean is readingData: true;
+			while({ readingData }, {
+				local Boolean is dErr: false;
+				local String is c: dataSock:receiveString(maxBytes: 8192, onError: local Function(SpecError of NetError is _e){ dErr: true; });
+				if({ dErr || c:byteLength() == 0 }, {
+					readingData: false;
+				}, {
+					payload: payload . c;
+				});
+			});
+			dataSock:close();
+		});
+		pasvListener:close();
+		local Boolean is wrote: File:fileWrite(
+			path: fFs,
+			content: payload,
+			onSuccess: local Function(Int is _n){},
+			onError: local Function(SpecError of FileError is _e){}
+		);
+		if({ wrote }, {
+			sendLine(sock: ctrl, line: '226 Transfer complete');
+		}, {
+			sendLine(sock: ctrl, line: '550 Write failed');
+		});
 	}
 
 	local Function is handleSession(Socket is ctrl){
@@ -187,80 +270,16 @@ Class is FtpServer{
 						sendLine(sock: ctrl, line: '425 Cannot open passive connection');
 					}, {
 						local Int is pPort: pasvListener:localPort();
-						ctrl:sendString(text: formatPasvReply(ip: pasvHost, port: pPort), onError: local Function(SpecError of NetError is _e){});
+						if({ ctrl:sendString(text: formatPasvReply(ip: pasvHost, port: pPort), onError: local Function(SpecError of NetError is _e){}) < 0 }, {
+							ctrl:close();
+						});
 					});
 				}, { if({ cmd == 'LIST' }, {
-					if({ !pasvListener:isOpen() }, {
-						sendLine(sock: ctrl, line: '425 Use PASV first');
-					}, {
-						sendLine(sock: ctrl, line: '150 Opening data connection');
-						local Socket is dataSock: pasvListener:accept(onError: local Function(SpecError of NetError is _e){});
-						local String is listV: if({ arg == '' }, { cwd }, { normalizeVPath(cwd: cwd, arg: arg) });
-						local Array of String is entries: Dir:dirList(path: toFsPath(vPath: listV));
-						local String is listing: '';
-						local Int is ei: 0;
-						while({ ei < entries:length() }, {
-							listing: listing . entries:get(index: ei, default: '') . "\r\n";
-							ei: ei + 1;
-						});
-						if({ dataSock:isOpen() }, {
-							dataSock:sendString(text: listing, onError: local Function(SpecError of NetError is _e){});
-							dataSock:close();
-						});
-						pasvListener:close();
-						sendLine(sock: ctrl, line: '226 Transfer complete');
-					});
+					handleListCmd(ctrl: ctrl, pasvListener: pasvListener, cwd: cwd, arg: arg);
 				}, { if({ cmd == 'RETR' }, {
-					local String is fV: normalizeVPath(cwd: cwd, arg: arg);
-					local String is fFs: toFsPath(vPath: fV);
-					if({ !pasvListener:isOpen() }, {
-						sendLine(sock: ctrl, line: '425 Use PASV first');
-					}, {
-						if({ !File:fileExists(path: fFs) }, {
-							sendLine(sock: ctrl, line: '550 File not found');
-						}, {
-							sendLine(sock: ctrl, line: '150 Opening data connection');
-							local Socket is dataSock: pasvListener:accept(onError: local Function(SpecError of NetError is _e){});
-							local String is content: File:fileRead(path: fFs, onSuccess: local Function(String is _s){}, onError: local Function(SpecError of FileError is _e){}, default: '');
-							if({ dataSock:isOpen() }, {
-								dataSock:sendString(text: content, onError: local Function(SpecError of NetError is _e){});
-								dataSock:close();
-							});
-							pasvListener:close();
-							sendLine(sock: ctrl, line: '226 Transfer complete');
-						});
-					});
+					handleRetrCmd(ctrl: ctrl, pasvListener: pasvListener, cwd: cwd, arg: arg);
 				}, { if({ cmd == 'STOR' }, {
-					local String is fV: normalizeVPath(cwd: cwd, arg: arg);
-					local String is fFs: toFsPath(vPath: fV);
-					if({ !pasvListener:isOpen() }, {
-						sendLine(sock: ctrl, line: '425 Use PASV first');
-					}, {
-						sendLine(sock: ctrl, line: '150 Ready to receive');
-						local Socket is dataSock: pasvListener:accept(onError: local Function(SpecError of NetError is _e){});
-						local String is payload: '';
-						if({ dataSock:isOpen() }, {
-							dataSock:setTimeout(timeoutMs: clientTimeoutMs);
-							local Boolean is readingData: true;
-							while({ readingData }, {
-								local Boolean is dErr: false;
-								local String is c: dataSock:receiveString(maxBytes: 8192, onError: local Function(SpecError of NetError is _e){ dErr: true; });
-								if({ dErr || c:byteLength() == 0 }, {
-									readingData: false;
-								}, {
-									payload: payload . c;
-								});
-							});
-							dataSock:close();
-						});
-						pasvListener:close();
-						local Boolean is wrote: File:fileWrite(path: fFs, content: payload, onSuccess: local Function(Int is _n){}, onError: local Function(SpecError of FileError is _e){});
-						if({ wrote }, {
-							sendLine(sock: ctrl, line: '226 Transfer complete');
-						}, {
-							sendLine(sock: ctrl, line: '550 Write failed');
-						});
-					});
+					handleStorCmd(ctrl: ctrl, pasvListener: pasvListener, cwd: cwd, arg: arg);
 				}, { if({ cmd == 'DELE' }, {
 					local String is fV: normalizeVPath(cwd: cwd, arg: arg);
 					local String is fFs: toFsPath(vPath: fV);

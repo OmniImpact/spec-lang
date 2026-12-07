@@ -66,7 +66,16 @@ Class of Widget is ListView{
 		Boolean | BoolEmitter is visible: true
 	){
 		:items: items;
-		initCommon(selectedIdx: selectedIdx, focusTarget: focusTarget, onActivate: onActivate, onSelectChange: onSelectChange, fg: fg, selectedFg: selectedFg, selectedBg: selectedBg, visible: visible);
+		initCommon(
+			selectedIdx: selectedIdx,
+			focusTarget: focusTarget,
+			onActivate: onActivate,
+			onSelectChange: onSelectChange,
+			fg: fg,
+			selectedFg: selectedFg,
+			selectedBg: selectedBg,
+			visible: visible
+		);
 	}
 
 	## Creates a [ListView] bound to a reactive `ListEmitter of String` [items].

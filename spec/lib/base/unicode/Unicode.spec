@@ -305,16 +305,16 @@ Class is Unicode{
 
 	## Converts UTF-8 string [s] to lowercase using Unicode case mappings.
 	Function of String is toLower(String is s){
-		local String is out: '';
+		local Array of String is parts: Array();
 		local Int is len: s:byteLength();
 		local Int is i: 0;
 		while({ i < len }, {
 			local Int is cp: s:codePointAt(byteIndex: i, default: 65533);
 			local Int is bLen: s:codePointByteLen(byteIndex: i);
-			out: out . String:fromCodePoint(code: toLowerCodePoint(cp: cp));
+			parts:add(item: String:fromCodePoint(code: toLowerCodePoint(cp: cp)));
 			i: i + bLen;
 		});
-		return out;
+		return parts:join(separator: '');
 	}
 
 	## Alias for [toLower].
@@ -324,16 +324,16 @@ Class is Unicode{
 
 	## Converts UTF-8 string [s] to uppercase using Unicode case mappings.
 	Function of String is toUpper(String is s){
-		local String is out: '';
+		local Array of String is parts: Array();
 		local Int is len: s:byteLength();
 		local Int is i: 0;
 		while({ i < len }, {
 			local Int is cp: s:codePointAt(byteIndex: i, default: 65533);
 			local Int is bLen: s:codePointByteLen(byteIndex: i);
-			out: out . String:fromCodePoint(code: toUpperCodePoint(cp: cp));
+			parts:add(item: String:fromCodePoint(code: toUpperCodePoint(cp: cp)));
 			i: i + bLen;
 		});
-		return out;
+		return parts:join(separator: '');
 	}
 
 	## Alias for [toUpper].
@@ -613,12 +613,12 @@ Class is Unicode{
 			k++;
 		});
 
-		local String is out: '';
+		local Array of String is outParts: Array();
 		while([Int is m: 0], { m < n }, {
-			out: out . String:fromCodePoint(code: cps:get(index: m, default: 0));
+			outParts:add(item: String:fromCodePoint(code: cps:get(index: m, default: 0)));
 			m++;
 		});
-		return out;
+		return outParts:join(separator: '');
 	}
 
 	## Returns the NFC (Canonical Decomposition followed by Canonical Composition, UAX #15) form of [s].
@@ -670,11 +670,11 @@ Class is Unicode{
 			});
 		});
 
-		local String is out: '';
+		local Array of String is outParts: Array();
 		while([Int is m: 0], { m < outCps:length() }, {
-			out: out . String:fromCodePoint(code: outCps:get(index: m, default: 0));
+			outParts:add(item: String:fromCodePoint(code: outCps:get(index: m, default: 0)));
 			m++;
 		});
-		return out;
+		return outParts:join(separator: '');
 	}
 }

@@ -51,6 +51,7 @@ Class is Http{
 		local Boolean is hasConn: false;
 		local Boolean is hasContentLen: false;
 
+		local Array of String is headerLines: Array();
 		local Array of String is hKeys: req:headers:keys();
 		local Int is i: 0;
 		while({ i < hKeys:length() }, {
@@ -62,19 +63,24 @@ Class is Http{
 			if({ kl == 'accept-encoding' }, { hasAcceptEnc: true; });
 			if({ kl == 'connection' }, { hasConn: true; });
 			if({ kl == 'content-length' }, { hasContentLen: true; });
-			out: "{{out}}{{k}}: {{v}}\r\n";
+			headerLines:add(item: "{{k}}: {{v}}");
 			i: i + 1;
 		});
 
-		if({ !hasUa }, { out: out . "User-Agent: SpecNet/0.1\r\n"; });
-		if({ !hasAccept }, { out: out . "Accept: application/geo+json, application/json, */*\r\n"; });
-		if({ !hasAcceptEnc }, { out: out . "Accept-Encoding: identity\r\n"; });
-		if({ !hasConn }, { out: out . "Connection: close\r\n"; });
+		if({ !hasUa }, { headerLines:add(item: "User-Agent: SpecNet/0.1"); });
+		if({ !hasAccept }, { headerLines:add(item: "Accept: application/geo+json, application/json, */*"); });
+		if({ !hasAcceptEnc }, { headerLines:add(item: "Accept-Encoding: identity"); });
+		if({ !hasConn }, { headerLines:add(item: "Connection: close"); });
 		if({ !hasContentLen && req:body:byteLength() > 0 }, {
-			out: "{{out}}Content-Length: {{req:body:byteLength()}}\r\n";
+			headerLines:add(item: "Content-Length: {{req:body:byteLength()}}");
 		});
 
-		return out . "\r\n" . req:body;
+		local String is headerBlock: '';
+		if({ headerLines:length() > 0 }, {
+			headerBlock: headerLines:join(separator: "\r\n") . "\r\n";
+		});
+
+		return out . headerBlock . "\r\n" . req:body;
 	}
 
 	local Function of HttpResponse is parseResponse(String is rawResp){
@@ -197,7 +203,9 @@ Class is Http{
 			});
 			resp: parseResponse(rawResp: rawResp);
 			if({ resp:status == 0 }, {
-				if({ Mem:hasClosure(cb: onError) }, { onError(SpecError(kind: HttpError:INVALID_RESPONSE, description: 'Invalid HTTP response from ' . curUrl:toString())); });
+				if({ Mem:hasClosure(cb: onError) }, {
+					onError(SpecError(kind: HttpError:INVALID_RESPONSE, description: 'Invalid HTTP response from ' . curUrl:toString()));
+				});
 				return false;
 			});
 			if({ resp:isRedirect() && hops < req:maxRedirects }, {
@@ -229,7 +237,12 @@ Class is Http{
 	## Sends an asynchronous [HttpRequest] inside [scope], invoking
 	## [onSuccess](HttpResponse) or [onError] (a `SpecError of HttpError`)
 	## on the worker thread.
-	Function of Task of HttpResponse is send(ThreadScope is scope, HttpRequest is request, Function is onSuccess: local Function(HttpResponse is _r){}, Function is onError: local Function(SpecError of HttpError is e){ :raiseError(error: e); }){
+	Function of Task of HttpResponse is send(
+		ThreadScope is scope,
+		HttpRequest is request,
+		Function is onSuccess: local Function(HttpResponse is _r){},
+		Function is onError: local Function(SpecError of HttpError is e){ :raiseError(error: e); }
+	){
 		local ReadOnly of HttpRequest is roReq: ReadOnly(value: request);
 		return scope:spawn(task: local Function of HttpResponse(){
 			return sendSync(req: roReq:get(), onSuccess: onSuccess, onError: onError);
@@ -239,7 +252,13 @@ Class is Http{
 	## Performs an asynchronous HTTP/HTTPS GET inside [scope], invoking
 	## [onSuccess](HttpResponse) or [onError] (a `SpecError of HttpError`)
 	## on the worker thread.
-	Function of Task of HttpResponse is get(ThreadScope is scope, String is url, Function is onSuccess: local Function(HttpResponse is _r){}, Function is onError: local Function(SpecError of HttpError is e){ :raiseError(error: e); }, String is userAgent: 'SpecNet/0.1'){
+	Function of Task of HttpResponse is get(
+		ThreadScope is scope,
+		String is url,
+		Function is onSuccess: local Function(HttpResponse is _r){},
+		Function is onError: local Function(SpecError of HttpError is e){ :raiseError(error: e); },
+		String is userAgent: 'SpecNet/0.1'
+	){
 		local HttpRequest is req: HttpRequest(method: 'GET', url: url);
 		req:setHeader(name: 'User-Agent', value: userAgent);
 		return send(scope: scope, request: req, onSuccess: onSuccess, onError: onError);
@@ -248,7 +267,15 @@ Class is Http{
 	## Performs an asynchronous HTTP/HTTPS POST inside [scope], invoking
 	## [onSuccess](HttpResponse) or [onError] (a `SpecError of HttpError`)
 	## on the worker thread.
-	Function of Task of HttpResponse is post(ThreadScope is scope, String is url, String is body, String is contentType: 'application/json', Function is onSuccess: local Function(HttpResponse is _r){}, Function is onError: local Function(SpecError of HttpError is e){ :raiseError(error: e); }, String is userAgent: 'SpecNet/0.1'){
+	Function of Task of HttpResponse is post(
+		ThreadScope is scope,
+		String is url,
+		String is body,
+		String is contentType: 'application/json',
+		Function is onSuccess: local Function(HttpResponse is _r){},
+		Function is onError: local Function(SpecError of HttpError is e){ :raiseError(error: e); },
+		String is userAgent: 'SpecNet/0.1'
+	){
 		local HttpRequest is req: HttpRequest(method: 'POST', url: url);
 		req:setHeader(name: 'User-Agent', value: userAgent);
 		req:withBody(body: body, contentType: contentType);

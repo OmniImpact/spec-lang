@@ -252,7 +252,7 @@ Class of Dialog is FileDialog{
 		return "{{bytes / 1048576}} MB";
 	}
 
-	local Function is initWidgets(){
+	local Function is initNavigationWidgets(){
 		backBtn: Button(
 			label: String:fromCodePoint(code: 8592),
 			compact: true,
@@ -315,6 +315,60 @@ Class of Dialog is FileDialog{
 			}
 		);
 		hiddenBtn:tooltip: 'Show hidden dotfiles';
+	}
+
+	local Function is initFooterWidgets(){
+		nameInput: TextInput(
+			text: fileName,
+			placeholder: 'File name...',
+			onChange: local Function(String is next){
+				fileName: next;
+				if({ !saveMode:current() }, { selectedPaths: Array(); });
+				overwritePendingPath: '';
+				setStatus(msg: '');
+				syncConfirmButton();
+			},
+			onSubmit: local Function(String is _val){ if({ canConfirm() }, { finishOpen(); }); }
+		);
+		local Array of String is filterOpts: Array(['All Files']);
+		local Int is fi: 0;
+		while({ fi < filters:length() }, {
+			filterOpts:add(item: filters:get(index: fi));
+			fi: fi + 1;
+		});
+		filterDropdown: SelectDropdown(
+			options: filterOpts,
+			selectedIndex: 0,
+			onSelect: local Function(Int is idx){
+				activeFilterIdx: idx;
+				loadDirectory(dirPath: curDir);
+			}
+		);
+		cancelBtn: Button(label: 'Cancel', onClick: local Function(){ finishCancel(); });
+		confirmBtn: Button(label: 'Open', selected: true, onClick: local Function(){ finishOpen(); });
+		newFolderBar: Column(
+			gapPt: 0.0,
+			children: Array([
+				Padding(
+					top: 3.0, right: 6.0, bottom: 3.0, left: 6.0,
+					child: Row(
+						gapPt: 6.0,
+						flexFlags: Array([false, true, false, false]),
+						children: Array([
+							Label(text: 'New Folder:'),
+							newFolderInput,
+							Button(label: 'Create', selected: true, compact: true, onClick: local Function(){ confirmNewFolder(); }),
+							Button(label: 'Cancel', compact: true, onClick: local Function(){ closeNewFolderPrompt(); })
+						])
+					)
+				)
+			])
+		);
+		newFolderBar:setVisible(next: false);
+	}
+
+	local Function is initWidgets(){
+		initNavigationWidgets();
 
 		pinnedPane: FilePinnedPane(
 			pinned: pinned,
@@ -364,70 +418,7 @@ Class of Dialog is FileDialog{
 			onSubmit: local Function(String is _val){ confirmNewFolder(); }
 		);
 
-		nameInput: TextInput(
-			text: fileName,
-			placeholder: 'File name...',
-			onChange: local Function(String is next){
-				fileName: next;
-				if({ !saveMode:current() }, {
-					selectedPaths: Array();
-				});
-				overwritePendingPath: '';
-				setStatus(msg: '');
-				syncConfirmButton();
-			},
-			onSubmit: local Function(String is _val){
-				if({ canConfirm() }, { finishOpen(); });
-			}
-		);
-
-		local Array of String is filterOpts: Array(['All Files']);
-		local Int is fi: 0;
-		while({ fi < filters:length() }, {
-			filterOpts:add(item: filters:get(index: fi));
-			fi: fi + 1;
-		});
-		filterDropdown: SelectDropdown(
-			options: filterOpts,
-			selectedIndex: 0,
-			onSelect: local Function(Int is idx){
-				activeFilterIdx: idx;
-				loadDirectory(dirPath: curDir);
-			}
-		);
-
-		cancelBtn: Button(
-			label: 'Cancel',
-			onClick: local Function(){ finishCancel(); }
-		);
-		confirmBtn: Button(
-			label: 'Open',
-			selected: true,
-			onClick: local Function(){ finishOpen(); }
-		);
-
-		newFolderBar: Column(
-			gapPt: 0.0,
-			children: Array([
-				Padding(
-					top: 3.0,
-					right: 6.0,
-					bottom: 3.0,
-					left: 6.0,
-					child: Row(
-						gapPt: 6.0,
-						flexFlags: Array([false, true, false, false]),
-						children: Array([
-							Label(text: 'New Folder:'),
-							newFolderInput,
-							Button(label: 'Create', selected: true, compact: true, onClick: local Function(){ confirmNewFolder(); }),
-							Button(label: 'Cancel', compact: true, onClick: local Function(){ closeNewFolderPrompt(); })
-						])
-					)
-				)
-			])
-		);
-		newFolderBar:setVisible(next: false);
+		initFooterWidgets();
 
 		statusLbl: Label(text: '', muted: true);
 		statusLbl:setVisible(next: false);
@@ -678,7 +669,13 @@ Class of Dialog is FileDialog{
 			local Boolean is kDir: if({ hasDirs }, { isDirs:get(index: i) }, { false });
 			local Int is kSize: if({ hasSizes }, { sizes:get(index: i) }, { 0 });
 			local Int is j: i - 1;
-			while({ j >= 0 && entryLess(aName: kName, aIsDir: kDir, aSize: kSize, bName: names:get(index: j), bIsDir: if({ hasDirs }, { isDirs:get(index: j) }, { false }), bSize: if({ hasSizes }, { sizes:get(index: j) }, { 0 }), col: col, asc: asc) }, {
+			while({ j >= 0 && entryLess(
+				aName: kName, aIsDir: kDir, aSize: kSize,
+				bName: names:get(index: j),
+				bIsDir: if({ hasDirs }, { isDirs:get(index: j) }, { false }),
+				bSize: if({ hasSizes }, { sizes:get(index: j) }, { 0 }),
+				col: col, asc: asc
+			) }, {
 				names:set(index: j + 1, item: names:get(index: j));
 				if({ hasDirs }, { isDirs:set(index: j + 1, item: isDirs:get(index: j)); });
 				if({ hasSizes }, { sizes:set(index: j + 1, item: sizes:get(index: j)); });
@@ -722,6 +719,34 @@ Class of Dialog is FileDialog{
 	}
 
 	## Executes load directory with [dirPath].
+	local Function is populateSortedEntries(Array of String is dirs, Array of String is files, Array of Int is fileSizes, Array of Int is dirSizes){
+		entryNames: Array();
+		entryIsDir: Array();
+		entrySizes: Array();
+		if({ !userSorted }, {
+			sortParallel(names: dirs, isDirs: Array(), sizes: dirSizes, col: 0, asc: true);
+			sortParallel(names: files, isDirs: Array(), sizes: fileSizes, col: 0, asc: true);
+		});
+		local Int is i: 0;
+		while({ i < dirs:length() }, {
+			entryNames:add(item: dirs:get(index: i));
+			entryIsDir:add(item: true);
+			entrySizes:add(item: -1);
+			i: i + 1;
+		});
+		i: 0;
+		while({ i < files:length() }, {
+			entryNames:add(item: files:get(index: i));
+			entryIsDir:add(item: false);
+			entrySizes:add(item: fileSizes:get(index: i));
+			i: i + 1;
+		});
+		if({ userSorted }, {
+			sortParallel(names: entryNames, isDirs: entryIsDir, sizes: entrySizes, col: sortColumn, asc: sortAscending);
+		});
+	}
+
+	## Loads directory entries from [dirPath].
 	Function is loadDirectory(String is dirPath){
 		local Dir is d: Dir();
 		local Array of String is raw: d:dirList(path: dirPath);
@@ -750,43 +775,7 @@ Class of Dialog is FileDialog{
 			i: i + 1;
 		});
 
-		entryNames: Array();
-		entryIsDir: Array();
-		entrySizes: Array();
-		if({ userSorted }, {
-			i: 0;
-			while({ i < dirs:length() }, {
-				entryNames:add(item: dirs:get(index: i));
-				entryIsDir:add(item: true);
-				entrySizes:add(item: -1);
-				i: i + 1;
-			});
-			i: 0;
-			while({ i < files:length() }, {
-				entryNames:add(item: files:get(index: i));
-				entryIsDir:add(item: false);
-				entrySizes:add(item: fileSizes:get(index: i));
-				i: i + 1;
-			});
-			sortParallel(names: entryNames, isDirs: entryIsDir, sizes: entrySizes, col: sortColumn, asc: sortAscending);
-		}, {
-			sortParallel(names: dirs, isDirs: Array(), sizes: dirSizes, col: 0, asc: true);
-			sortParallel(names: files, isDirs: Array(), sizes: fileSizes, col: 0, asc: true);
-			i: 0;
-			while({ i < dirs:length() }, {
-				entryNames:add(item: dirs:get(index: i));
-				entryIsDir:add(item: true);
-				entrySizes:add(item: -1);
-				i: i + 1;
-			});
-			i: 0;
-			while({ i < files:length() }, {
-				entryNames:add(item: files:get(index: i));
-				entryIsDir:add(item: false);
-				entrySizes:add(item: fileSizes:get(index: i));
-				i: i + 1;
-			});
-		});
+		populateSortedEntries(dirs: dirs, files: files, fileSizes: fileSizes, dirSizes: dirSizes);
 
 		local Array of Array of String is gridRows: Array();
 		i: 0;

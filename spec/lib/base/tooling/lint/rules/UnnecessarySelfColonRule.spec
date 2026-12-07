@@ -74,33 +74,9 @@ Class of LintRule is UnnecessarySelfColonRule{
 				local Boolean is stopScan: false;
 				while({ scanLn <= maxScan && !stopScan }, {
 					local String is mline: maskedLines:get(index: scanLn - 1);
-					local Int is searchFrom: 0;
-					while({ searchFrom < mline:length() }, {
-						local String is tail: mline:substring(start: searchFrom, end: mline:length());
-						local Int is relIdx: tail:indexOf(search: needle, default: -1);
-						if({ relIdx < 0 }, {
-							searchFrom: mline:length();
-						}, {
-							local Int is idx: searchFrom + relIdx;
-							local String is prevCh: if({ idx > 0 }, { mline:charAt(index: idx - 1, default: '') }, { '' });
-							local Int is afterPos: idx + needle:length();
-							local String is nextCh: if({ afterPos < mline:length() }, { mline:charAt(index: afterPos, default: '') }, { '' });
-							if({ !isIdentChar(ch: prevCh) && prevCh != ':' && !isIdentChar(ch: nextCh) }, {
-								local String is key: "{{scanLn}}:{{idx}}";
-								if({ !seen:has(key: key) }, {
-									seen:set(key: key, value: '1');
-									fixes:push(item: LintFix(
-										ruleId: id(),
-										title: "Remove redundant ':' on ':{{sym}}'",
-										safe: true,
-										edits: [TextEdit(startLine: scanLn, startCol: idx, endLine: scanLn, endCol: idx + 1, newText: '')]
-									));
-									if({ scanLn == iss:line }, { foundOnFirst: true; });
-									stopScan: true;
-								});
-							});
-							searchFrom: idx + 1;
-						});
+					if({ scanLineForSelfColon(mline: mline, needle: needle, scanLn: scanLn, issLine: iss:line, sym: sym, seen: seen, fixes: fixes) }, {
+						foundOnFirst: true;
+						stopScan: true;
 					});
 					if({ foundOnFirst || mline:contains(needle: ';') }, {
 						stopScan: true;
@@ -111,6 +87,56 @@ Class of LintRule is UnnecessarySelfColonRule{
 			ii++;
 		});
 		return fixes;
+	}
+
+	local Function of Boolean is scanLineForSelfColon(
+		String is mline,
+		String is needle,
+		Int is scanLn,
+		Int is issLine,
+		String is sym,
+		Map of String to String is seen,
+		[LintFix] is fixes
+	){
+		local Int is searchFrom: 0;
+		local Boolean is found: false;
+		while({ searchFrom < mline:length() }, {
+			local String is tail: mline:substring(start: searchFrom, end: mline:length());
+			local Int is relIdx: tail:indexOf(search: needle, default: -1);
+			if({ relIdx < 0 }, { return found; });
+			local Int is idx: searchFrom + relIdx;
+			tryRecordSelfColonFix(mline: mline, idx: idx, needleLen: needle:length(), scanLn: scanLn, _issLine: issLine, sym: sym, seen: seen, fixes: fixes);
+			if({ seen:has(key: "{{scanLn}}:{{idx}}") && scanLn == issLine }, {
+				found: true;
+			});
+			searchFrom: idx + 1;
+		});
+		return found;
+	}
+
+	local Function is tryRecordSelfColonFix(
+		String is mline,
+		Int is idx,
+		Int is needleLen,
+		Int is scanLn,
+		Int is _issLine,
+		String is sym,
+		Map of String to String is seen,
+		[LintFix] is fixes
+	){
+		local String is prevCh: if({ idx > 0 }, { mline:charAt(index: idx - 1, default: '') }, { '' });
+		local Int is afterPos: idx + needleLen;
+		local String is nextCh: if({ afterPos < mline:length() }, { mline:charAt(index: afterPos, default: '') }, { '' });
+		if({ isIdentChar(ch: prevCh) || prevCh == ':' || isIdentChar(ch: nextCh) }, { return; });
+		local String is key: "{{scanLn}}:{{idx}}";
+		if({ seen:has(key: key) }, { return; });
+		seen:set(key: key, value: '1');
+		fixes:push(item: LintFix(
+			ruleId: id(),
+			title: "Remove redundant ':' on ':{{sym}}'",
+			safe: true,
+			edits: [TextEdit(startLine: scanLn, startCol: idx, endLine: scanLn, endCol: idx + 1, newText: '')]
+		));
 	}
 
 	local Function is collectStmtLocals(Statement is stmt){
@@ -305,7 +331,8 @@ Class of LintRule is UnnecessarySelfColonRule{
 				});
 			},
 			Expression:Call: local Function(CallData is cd){
-				if({ !classHasAsScope && !cd:isBareCall && isSelfIdent(expr: cd:target) && cd:name != '' && !isKeywordCall(name: cd:name) && !localNames:has(key: cd:name) }, {
+				if({ !classHasAsScope && !cd:isBareCall && isSelfIdent(expr: cd:target) && cd:name != '' && !isKeywordCall(name: cd:name) &&
+					!localNames:has(key: cd:name) }, {
 					issues:push(item: LintIssue(
 						line: issueLine,
 						isWarning: isWarning(),

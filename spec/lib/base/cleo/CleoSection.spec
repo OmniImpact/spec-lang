@@ -79,7 +79,15 @@ Class is CleoSection{
 	}
 
 	## Computes/returns add shape throbber (`Int`) from [shape], [effect], [text], [color].
-	Function of Int is addShapeThrobber(ThrobberShape is shape: ThrobberShape:DOT, ThrobberEffect is effect: ThrobberEffect:BLINK, String is text: '', CleoColor is color: CleoColor:default(), Array of CleoColor is palette: Array(), String is rightText: '', Boolean is queued: false){
+	Function of Int is addShapeThrobber(
+		ThrobberShape is shape: ThrobberShape:DOT,
+		ThrobberEffect is effect: ThrobberEffect:BLINK,
+		String is text: '',
+		CleoColor is color: CleoColor:default(),
+		Array of CleoColor is palette: Array(),
+		String is rightText: '',
+		Boolean is queued: false
+	){
 		local CleoSlot is s: CleoSlot(id: 0, kind: 2);
 		s:shape: shape;
 		s:effect: effect;
@@ -92,7 +100,13 @@ Class is CleoSection{
 	}
 
 	## Computes/returns add progress area (`Int`) from [text], [stage1Color].
-	Function of Int is addProgressArea(String is text: '', CleoColor is stage1Color: CleoColor:ansi(code: 252), CleoColor is stage2Color: CleoColor:ansi(code: 243), CleoColor is trackColor: CleoColor:ansi(code: 236), Boolean is showTwoStagePercent: true){
+	Function of Int is addProgressArea(
+		String is text: '',
+		CleoColor is stage1Color: CleoColor:ansi(code: 252),
+		CleoColor is stage2Color: CleoColor:ansi(code: 243),
+		CleoColor is trackColor: CleoColor:ansi(code: 236),
+		Boolean is showTwoStagePercent: true
+	){
 		local CleoSlot is s: CleoSlot(id: 0, kind: 3);
 		s:text: text;
 		s:stage1Color: stage1Color;

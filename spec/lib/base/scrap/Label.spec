@@ -147,7 +147,13 @@ Class of Node is Label{
 			local Int is maxW: 0;
 			local Int is i: 0;
 			while({ i < lines:length() }, {
-				local Int is lw: DrawContext:measureWidth(text: lines:get(index: i), pixelHeight: ph, bold: effectiveBold(), italic: effectiveItalic(), mono: effectiveMono());
+				local Int is lw: DrawContext:measureWidth(
+					text: lines:get(index: i),
+					pixelHeight: ph,
+					bold: effectiveBold(),
+					italic: effectiveItalic(),
+					mono: effectiveMono()
+				);
 				if({ lw > maxW }, { maxW: lw; });
 				i: i + 1;
 			});
@@ -183,7 +189,16 @@ Class of Node is Label{
 			local Int is lineH: DrawContext:measureHeight(pixelHeight: ph);
 			local Int is i: 0;
 			while({ i < lines:length() }, {
-				ctx:drawText(x: bounds:x, y: bounds:y + i * lineH, text: lines:get(index: i), color: fgArgb, pixelHeight: ph, bold: effectiveBold(), italic: effectiveItalic(), mono: effectiveMono());
+				ctx:drawText(
+					x: bounds:x,
+					y: bounds:y + i * lineH,
+					text: lines:get(index: i),
+					color: fgArgb,
+					pixelHeight: ph,
+					bold: effectiveBold(),
+					italic: effectiveItalic(),
+					mono: effectiveMono()
+				);
 				i: i + 1;
 			});
 			return;

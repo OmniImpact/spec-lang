@@ -41,7 +41,15 @@ Class is SpecError of T{
 	}
 
 	## Initializes a new [SpecError] instance with [kind], [description], [kindName], [callerClass].
-	replace Function is init(T is kind, String is description: '', String is kindName: '', String is callerClass: Reflection:class(), String is callerMethod: Reflection:method(), String is callerFile: Reflection:file(), Int is callerLine: Reflection:line()){
+	replace Function is init(
+		T is kind,
+		String is description: '',
+		String is kindName: '',
+		String is callerClass: Reflection:class(),
+		String is callerMethod: Reflection:method(),
+		String is callerFile: Reflection:file(),
+		Int is callerLine: Reflection:line()
+	){
 		frameRecorder: local Function(Any is errObj, String is cName, String is mName, String is fName, Int is ln){
 			local SpecError is se: errObj as SpecError;
 			se:addFrameAt(className: cName, methodName: mName, file: fName, line: ln, col: 1);

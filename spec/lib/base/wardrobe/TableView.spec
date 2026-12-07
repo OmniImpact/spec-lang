@@ -646,6 +646,25 @@ Class of Node is TableView{
 		return :onHandleEvent(ev: ev);
 	}
 
+	local Function is beginHeaderResize(Int is divC, Int is mouseX){
+		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
+		local Float is divScale: activeScale:factor * uiSf;
+		if({ divScale > 0.0 }, {
+			local Int is ci: 0;
+			while({ ci < computedColWidthsPx:length() }, {
+				while({ colWidthsPt:length() <= ci }, { colWidthsPt:add(item: 80.0); });
+				colWidthsPt:set(index: ci, item: (:computedColWidthsPx:get(index: ci) as Float) / divScale);
+				ci: ci + 1;
+			});
+			userResized: true;
+		});
+		resizeCol: divC;
+		resizeStartX: mouseX;
+		didResizeDrag: false;
+		local Int is curPx: if({ divC < computedColWidthsPx:length() }, { computedColWidthsPx:get(index: divC) }, { 80 });
+		resizeStartWPt: (curPx as Float) / divScale;
+	}
+
 	## Handles the handle event callback with [ev].
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
@@ -685,22 +704,7 @@ Class of Node is TableView{
 			if({ bounds:contains(px: pe:x, py: pe:y) && pe:y >= hy && pe:y < hy + hdrH }, {
 				local Int is divC: :dividerAtX(mx: pe:x);
 				if({ divC >= 0 }, {
-					local Float is uiSf: activeTheme:sizes:uiScaleFactor;
-					local Float is divScale: activeScale:factor * uiSf;
-					if({ divScale > 0.0 }, {
-						local Int is ci: 0;
-						while({ ci < computedColWidthsPx:length() }, {
-							while({ colWidthsPt:length() <= ci }, { colWidthsPt:add(item: 80.0); });
-							colWidthsPt:set(index: ci, item: (:computedColWidthsPx:get(index: ci) as Float) / divScale);
-							ci: ci + 1;
-						});
-						userResized: true;
-					});
-					resizeCol: divC;
-					resizeStartX: pe:x;
-					didResizeDrag: false;
-					local Int is curPx: if({ divC < computedColWidthsPx:length() }, { computedColWidthsPx:get(index: divC) }, { 80 });
-					resizeStartWPt: (curPx as Float) / divScale;
+					beginHeaderResize(divC: divC, mouseX: pe:x);
 					return true;
 				});
 			});

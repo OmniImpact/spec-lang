@@ -173,19 +173,7 @@ Class of Node is Spinner{
 					while({ rel < 0.0 }, { rel: rel + twoPi; });
 					while({ rel >= twoPi }, { rel: rel - twoPi; });
 
-					local Float is arcCov: 0.0;
-					if({ sweepAng >= twoPi - 0.001 }, {
-						arcCov: 1.0;
-					}, {
-						if({ sweepAng > 0.001 }, {
-							local Float is covStart: :clamp01(v: rel / aaAng + 0.5);
-							local Float is covEnd: :clamp01(v: (sweepAng - rel) / aaAng + 0.5);
-							if({ rel <= sweepAng + aaAng }, {
-								arcCov: if({ covStart < covEnd }, { covStart }, { covEnd });
-							});
-						});
-					});
-
+					local Float is arcCov: computeArcCov(rel: rel, sweepAng: sweepAng, twoPi: twoPi, aaAng: aaAng);
 					local Int is interiorCol: :blendArgb(c0: trackCol, c1: fillCol, t: arcCov);
 					local Float is bOuter: :clamp01(v: dist - (outerR - borderW - 0.5));
 					local Float is bInner: :clamp01(v: (innerR + borderW + 0.5) - dist);
@@ -230,5 +218,13 @@ Class of Node is Spinner{
 				pixelHeight: ph
 			);
 		});
+	}
+
+	local Function of Float is computeArcCov(Float is rel, Float is sweepAng, Float is twoPi, Float is aaAng){
+		if({ sweepAng >= twoPi - 0.001 }, { return 1.0; });
+		if({ sweepAng <= 0.001 || rel > sweepAng + aaAng }, { return 0.0; });
+		local Float is covStart: :clamp01(v: rel / aaAng + 0.5);
+		local Float is covEnd: :clamp01(v: (sweepAng - rel) / aaAng + 0.5);
+		return if({ covStart < covEnd }, { covStart }, { covEnd });
 	}
 }

@@ -252,33 +252,19 @@ Class of Node is DateSelector{
 	}
 
 	## Paints this node onto [ctx].
-	replace Function is onPaint(DrawContext is ctx){
-		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
-		local Float is sf: activeScale:factor * uiSf;
-		local Int is fg: activeTheme:foreground:background:fill:baseColorA():toArgb();
-		local Int is muted: activeTheme:foreground:background:fill:baseColorA():withAlphaByte(a: 165):toArgb();
-		local Int is disabledCol: activeTheme:foreground:background:fill:baseColorA():withAlphaByte(a: 75):toArgb();
-		local Int is accentArgb: activeTheme:accent:background:fill:baseColorA():toArgb();
-		local Color is accCol: activeTheme:accent:background:fill:baseColorA();
-		local Int is accTextCol: if({ accCol:luminance() > 0.55 }, { Color(r: 20, g: 22, b: 26):toArgb() }, { Color(r: 255, g: 255, b: 255):toArgb() });
-		local Int is ph: px(pt: activeTheme:sizes:baseTextPt * uiSf);
-		local Int is sph: px(pt: activeTheme:sizes:baseTextPt * 0.85 * uiSf);
-		local Int is th: DrawContext:measureHeight(pixelHeight: ph);
-		local Int is sth: DrawContext:measureHeight(pixelHeight: sph);
-		local Int is rad: px(pt: 4.0 * uiSf);
-		if({ rad < 2 }, { rad: 2; });
-
-		local Int is pad: padPx();
-		local Int is x0: bounds:x + pad;
-		local Int is y0: bounds:y + pad;
-		local Int is innerW: bounds:width - pad * 2;
-		local Int is hdrH: :hdrH();
-		local Int is dowH: :dowH();
-		local Int is cw: cellW();
-		local Int is ch: cellH();
-		if({ cw * 7 < innerW }, { cw: innerW / 7; });
-
-		## Header: prev arrow, Month + YYYY, next arrow, Today
+	local Function is paintCalendarHeader(
+		DrawContext is ctx,
+		Int is x0,
+		Int is y0,
+		Int is innerW,
+		Int is hdrH,
+		Int is fg,
+		Int is ph,
+		Int is sph,
+		Int is th,
+		Int is sth,
+		Float is sf
+	){
 		local Int is navW: hdrH;
 		local Int is todayW: todayBtnW(hdrH: hdrH);
 		local Int is todayX: x0 + innerW - todayW;
@@ -313,36 +299,96 @@ Class of Node is DateSelector{
 			activeTheme:button:render(ctx: ctx, x: yTextX - 3, y: y0, w: yw + 6, h: hdrH, scaleFactor: sf, effect: yFx);
 		});
 		ctx:drawText(x: yTextX, y: y0 + (hdrH - th) / 2, text: yStr, color: fg, pixelHeight: ph);
+	}
+
+	local Function is paintMonthGrid(
+		DrawContext is ctx,
+		Int is x0,
+		Int is bodyY,
+		Int is innerW,
+		Int is bodyH,
+		Int is rad,
+		Int is accentArgb,
+		Int is accTextCol,
+		Int is fg,
+		Int is ph,
+		Int is th,
+		Float is sf
+	){
+		local Int is mcw: innerW / 4;
+		local Int is mch: bodyH / 3;
+		local Int is m: 1;
+		while({ m <= 12 }, {
+			local Int is row: (m - 1) / 4;
+			local Int is col: (m - 1) - row * 4;
+			local Int is mx: x0 + col * mcw + 2;
+			local Int is my: bodyY + row * mch + 2;
+			local Int is mbw: mcw - 4;
+			local Int is mbh: mch - 4;
+			local Boolean is isCurM: m == viewMonth;
+			local Boolean is isHovM: hoveredZone == 200 + m;
+			if({ isCurM }, {
+				ctx:fillRoundRect(x: mx, y: my, w: mbw, h: mbh, radius: rad, color: accentArgb);
+			}, {
+				if({ isHovM }, {
+					activeTheme:button:render(ctx: ctx, x: mx, y: my, w: mbw, h: mbh, scaleFactor: sf, effect: activeTheme:effects:hover);
+				});
+			});
+			local String is mName: DateTime:monthShortName(month: m);
+			local Int is mnw: DrawContext:measureWidth(text: mName, pixelHeight: ph);
+			local Int is mCol: if({ isCurM }, { accTextCol }, { fg });
+			ctx:drawText(x: mx + (mbw - mnw) / 2, y: my + (mbh - th) / 2, text: mName, color: mCol, pixelHeight: ph);
+			m: m + 1;
+		});
+	}
+
+	replace Function is onPaint(DrawContext is ctx){
+		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
+		local Float is sf: activeScale:factor * uiSf;
+		local Int is fg: activeTheme:foreground:background:fill:baseColorA():toArgb();
+		local Int is muted: activeTheme:foreground:background:fill:baseColorA():withAlphaByte(a: 165):toArgb();
+		local Int is disabledCol: activeTheme:foreground:background:fill:baseColorA():withAlphaByte(a: 75):toArgb();
+		local Int is accentArgb: activeTheme:accent:background:fill:baseColorA():toArgb();
+		local Color is accCol: activeTheme:accent:background:fill:baseColorA();
+		local Int is accTextCol: if({ accCol:luminance() > 0.55 }, { Color(r: 20, g: 22, b: 26):toArgb() }, { Color(r: 255, g: 255, b: 255):toArgb() });
+		local Int is ph: px(pt: activeTheme:sizes:baseTextPt * uiSf);
+		local Int is sph: px(pt: activeTheme:sizes:baseTextPt * 0.85 * uiSf);
+		local Int is th: DrawContext:measureHeight(pixelHeight: ph);
+		local Int is sth: DrawContext:measureHeight(pixelHeight: sph);
+		local Int is rad: px(pt: 4.0 * uiSf);
+		if({ rad < 2 }, { rad: 2; });
+
+		local Int is pad: padPx();
+		local Int is x0: bounds:x + pad;
+		local Int is y0: bounds:y + pad;
+		local Int is innerW: bounds:width - pad * 2;
+		local Int is hdrH: :hdrH();
+		local Int is dowH: :dowH();
+		local Int is cw: cellW();
+		local Int is ch: cellH();
+		if({ cw * 7 < innerW }, { cw: innerW / 7; });
+
+		## Header: prev arrow, Month + YYYY, next arrow, Today
+		paintCalendarHeader(ctx: ctx, x0: x0, y0: y0, innerW: innerW, hdrH: hdrH, fg: fg, ph: ph, sph: sph, th: th, sth: sth, sf: sf);
 
 		## Body: 0 = days, 1 = 4x3 month grid, 2 = year ScrollView (painted as child)
 		local Int is bodyY: y0 + hdrH + 2;
 		local Int is bodyH: dowH + ch * 6;
 		if({ viewMode == 1 }, {
-			local Int is mcw: innerW / 4;
-			local Int is mch: bodyH / 3;
-			local Int is m: 1;
-			while({ m <= 12 }, {
-				local Int is row: (m - 1) / 4;
-				local Int is col: (m - 1) - row * 4;
-				local Int is mx: x0 + col * mcw + 2;
-				local Int is my: bodyY + row * mch + 2;
-				local Int is mbw: mcw - 4;
-				local Int is mbh: mch - 4;
-				local Boolean is isCurM: m == viewMonth;
-				local Boolean is isHovM: hoveredZone == 200 + m;
-				if({ isCurM }, {
-					ctx:fillRoundRect(x: mx, y: my, w: mbw, h: mbh, radius: rad, color: accentArgb);
-				}, {
-					if({ isHovM }, {
-						activeTheme:button:render(ctx: ctx, x: mx, y: my, w: mbw, h: mbh, scaleFactor: sf, effect: activeTheme:effects:hover);
-					});
-				});
-				local String is mName: DateTime:monthShortName(month: m);
-				local Int is mnw: DrawContext:measureWidth(text: mName, pixelHeight: ph);
-				local Int is mCol: if({ isCurM }, { accTextCol }, { fg });
-				ctx:drawText(x: mx + (mbw - mnw) / 2, y: my + (mbh - th) / 2, text: mName, color: mCol, pixelHeight: ph);
-				m: m + 1;
-			});
+			paintMonthGrid(
+				ctx: ctx,
+				x0: x0,
+				bodyY: bodyY,
+				innerW: innerW,
+				bodyH: bodyH,
+				rad: rad,
+				accentArgb: accentArgb,
+				accTextCol: accTextCol,
+				fg: fg,
+				ph: ph,
+				th: th,
+				sf: sf
+			);
 			return;
 		});
 

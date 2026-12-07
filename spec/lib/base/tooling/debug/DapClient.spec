@@ -57,12 +57,11 @@ Class is DapClient{
 	}
 
 	local Function of String is buildStringArrayJson(Array of String is items){
-		local String is out: '[';
+		local Array of String is parts: Array();
 		times(count: items:length(), worker: local Function(Int is i){
-			if({ i > 0 }, { out: "{{out}},"; });
-			out: "{{out}}{{jsonEscape(s: items:get(index: i))}}";
+			parts:add(item: jsonEscape(s: items:get(index: i)));
 		});
-		return "{{out}}]";
+		return "[{{parts:join(separator: ',')}}]";
 	}
 
 	local Function is recordEvent(Map of String to Any is msg){
@@ -127,12 +126,11 @@ Class is DapClient{
 
 	## Sets line breakpoints in [file] for [lines], returning verified line numbers.
 	Function of Array of Int is setBreakpoints(String is file, Array of Int is lines){
-		local String is bps: '[';
+		local Array of String is bpParts: Array();
 		times(count: lines:length(), worker: local Function(Int is i){
-			if({ i > 0 }, { bps: "{{bps}},"; });
-			bps: "{{bps}}{\"line\":{{lines:get(index: i)}}}";
+			bpParts:add(item: "{\"line\":{{lines:get(index: i)}}}");
 		});
-		bps: "{{bps}}]";
+		local String is bps: "[{{bpParts:join(separator: ',')}}]";
 		local String is argsJson: "{\"source\":{\"path\":{{jsonEscape(s: file)}}},\"breakpoints\":{{bps}}}";
 		local Map of String to Any is resp: sendRequest(command: 'setBreakpoints', argsJson: argsJson);
 		local Array of Int is verified: Array();

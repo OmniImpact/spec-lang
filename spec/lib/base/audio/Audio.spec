@@ -24,7 +24,12 @@ Class is Audio{
 	##   error currency: `Function(SpecError of AudioError)`. Absent the
 	##   callback, failures return the closed/invalid instance (Never Null).
 	## @return: Configured Audio instance, or closed/invalid on failure.
-	Function of Audio is open(Int is sampleRate: 44100, Int is channels: 2, Int is format: 1, Function is onError: local Function(SpecError of AudioError is error){}){
+	Function of Audio is open(
+		Int is sampleRate: 44100,
+		Int is channels: 2,
+		Int is format: 1,
+		Function is onError: local Function(SpecError of AudioError is error){}
+	){
 		local Audio is a: Audio:init();
 		local Int is h: AudioDevice:open(sampleRate: sampleRate, channels: channels, format: format, onError: onError);
 		if({ h > 0 }, {

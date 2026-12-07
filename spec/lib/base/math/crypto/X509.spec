@@ -99,7 +99,8 @@ Class is X509{
 				local Int is aPos: atv:get(index: 1, default: 0);
 				local Int is aEnd: atv:get(index: 3, default: 0);
 				local Array of Int is oidTlv: readTlv(der: der, pos: aPos, limit: aEnd);
-				if({ oidTlv:get(index: 0, default: -1) == 6 && isOid(der: der, start: oidTlv:get(index: 1, default: 0), len: oidTlv:get(index: 2, default: 0), expected: oidCn) }, {
+				if({ oidTlv:get(index: 0, default: -1) == 6 &&
+					isOid(der: der, start: oidTlv:get(index: 1, default: 0), len: oidTlv:get(index: 2, default: 0), expected: oidCn) }, {
 					local Array of Int is valTlv: readTlv(der: der, pos: oidTlv:get(index: 3, default: 0), limit: aEnd);
 					if({ valTlv:get(index: 0, default: -1) >= 0 }, {
 						foundCn: bytesToAscii(src: der, start: valTlv:get(index: 1, default: 0), len: valTlv:get(index: 2, default: 0));
@@ -125,30 +126,37 @@ Class is X509{
 			local Int is ePos: ext:get(index: 1, default: 0);
 			local Int is eEnd: ext:get(index: 3, default: 0);
 			local Array of Int is oidTlv: readTlv(der: der, pos: ePos, limit: eEnd);
-			if({ oidTlv:get(index: 0, default: -1) == 6 && isOid(der: der, start: oidTlv:get(index: 1, default: 0), len: oidTlv:get(index: 2, default: 0), expected: oidSan) }, {
-				local Int is vPos: oidTlv:get(index: 3, default: 0);
-				local Array of Int is nextTlv: readTlv(der: der, pos: vPos, limit: eEnd);
-				if({ nextTlv:get(index: 0, default: -1) == 1 }, {
-					nextTlv: readTlv(der: der, pos: nextTlv:get(index: 3, default: 0), limit: eEnd);
+			if({ oidTlv:get(index: 0, default: -1) != 6 ||
+				!isOid(der: der, start: oidTlv:get(index: 1, default: 0), len: oidTlv:get(index: 2, default: 0), expected: oidSan) }, {
+				pos: eEnd;
+				return true;
+			});
+			local Int is vPos: oidTlv:get(index: 3, default: 0);
+			local Array of Int is nextTlv: readTlv(der: der, pos: vPos, limit: eEnd);
+			if({ nextTlv:get(index: 0, default: -1) == 1 }, {
+				nextTlv: readTlv(der: der, pos: nextTlv:get(index: 3, default: 0), limit: eEnd);
+			});
+			if({ nextTlv:get(index: 0, default: -1) != 4 }, {
+				pos: eEnd;
+				return true;
+			});
+			local Int is octStart: nextTlv:get(index: 1, default: 0);
+			local Int is octEnd: nextTlv:get(index: 3, default: 0);
+			local Array of Int is gnSeq: readTlv(der: der, pos: octStart, limit: octEnd);
+			if({ gnSeq:get(index: 0, default: -1) != 48 }, {
+				pos: eEnd;
+				return true;
+			});
+			local Int is gPos: gnSeq:get(index: 1, default: 0);
+			local Int is gEnd: gnSeq:get(index: 3, default: 0);
+			while({ gPos < gEnd }, local Function of Boolean(){
+				local Array of Int is gn: readTlv(der: der, pos: gPos, limit: gEnd);
+				if({ gn:get(index: 0, default: -1) < 0 }, { return false; });
+				if({ gn:get(index: 0, default: -1) == 130 }, {
+					outNames:add(item: bytesToAscii(src: der, start: gn:get(index: 1, default: 0), len: gn:get(index: 2, default: 0)));
 				});
-				if({ nextTlv:get(index: 0, default: -1) == 4 }, {
-					local Int is octStart: nextTlv:get(index: 1, default: 0);
-					local Int is octEnd: nextTlv:get(index: 3, default: 0);
-					local Array of Int is gnSeq: readTlv(der: der, pos: octStart, limit: octEnd);
-					if({ gnSeq:get(index: 0, default: -1) == 48 }, {
-						local Int is gPos: gnSeq:get(index: 1, default: 0);
-						local Int is gEnd: gnSeq:get(index: 3, default: 0);
-						while({ gPos < gEnd }, local Function of Boolean(){
-							local Array of Int is gn: readTlv(der: der, pos: gPos, limit: gEnd);
-							if({ gn:get(index: 0, default: -1) < 0 }, { return false; });
-							if({ gn:get(index: 0, default: -1) == 130 }, {
-								outNames:add(item: bytesToAscii(src: der, start: gn:get(index: 1, default: 0), len: gn:get(index: 2, default: 0)));
-							});
-							gPos: gn:get(index: 3, default: 0);
-							return true;
-						});
-					});
-				});
+				gPos: gn:get(index: 3, default: 0);
+				return true;
 			});
 			pos: eEnd;
 			return true;

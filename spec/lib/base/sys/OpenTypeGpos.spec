@@ -365,13 +365,7 @@ Class is OpenTypeGpos{
 						if({ lType == 2 }, {
 							addPairPosSubtable(p: sOff);
 						}, {
-							if({ sOff + 8 <= glen }, {
-								local Int is extType: u16(s: gposData, off: sOff + 2);
-								if({ extType == 2 }, {
-									local Int is extOff: sOff + u32(s: gposData, off: sOff + 4);
-									addPairPosSubtable(p: extOff);
-								});
-							});
+							addExtPairPosSubtable(sOff: sOff, glen: glen);
 						});
 						si: si + 1;
 					});
@@ -379,6 +373,47 @@ Class is OpenTypeGpos{
 			});
 			li: li + 1;
 		});
+	}
+
+	local Function is addExtPairPosSubtable(Int is sOff, Int is glen){
+		if({ sOff + 8 > glen }, { return; });
+		if({ u16(s: gposData, off: sOff + 2) != 2 }, { return; });
+		addPairPosSubtable(p: sOff + u32(s: gposData, off: sOff + 4));
+	}
+
+	local Function of Int is glyphIdFmt4(Int is cp){
+		local Int is segCount: u16(s: cmapData, off: cmapFmt4Off + 6) / 2;
+		local Int is endBase: cmapFmt4Off + 14;
+		local Int is startBase: endBase + segCount * 2 + 2;
+		local Int is deltaBase: startBase + segCount * 2;
+		local Int is rangeBase: deltaBase + segCount * 2;
+		local Int is lo: 0;
+		local Int is hi: segCount - 1;
+		while({ lo <= hi }, {
+			local Int is mid: (lo + hi) / 2;
+			local Int is ec: u16(s: cmapData, off: endBase + mid * 2);
+			if({ cp > ec }, {
+				lo: mid + 1;
+			}, {
+				local Int is sc: u16(s: cmapData, off: startBase + mid * 2);
+				if({ cp < sc }, {
+					hi: mid - 1;
+				}, {
+					local Int is rOffVal: u16(s: cmapData, off: rangeBase + mid * 2);
+					if({ rOffVal == 0 }, {
+						local Int is delta: i16(s: cmapData, off: deltaBase + mid * 2);
+						return (cp + delta) & 65535;
+					});
+					local Int is glyphPtr: rangeBase + mid * 2 + rOffVal + (cp - sc) * 2;
+					if({ glyphPtr + 2 > cmapData:length() }, { return 0; });
+					local Int is gid: u16(s: cmapData, off: glyphPtr);
+					if({ gid == 0 }, { return 0; });
+					local Int is delta: i16(s: cmapData, off: deltaBase + mid * 2);
+					return (gid + delta) & 65535;
+				});
+			});
+		});
+		return 0;
 	}
 
 	local Function of Int is glyphId(Int is cp){
@@ -405,40 +440,7 @@ Class is OpenTypeGpos{
 			return 0;
 		});
 		if({ cmapFmt4Off >= 0 && cp <= 65535 && cmapFmt4Off + 16 <= cmapData:length() }, {
-			local Int is segCount: u16(s: cmapData, off: cmapFmt4Off + 6) / 2;
-			local Int is endBase: cmapFmt4Off + 14;
-			local Int is startBase: endBase + segCount * 2 + 2;
-			local Int is deltaBase: startBase + segCount * 2;
-			local Int is rangeBase: deltaBase + segCount * 2;
-			local Int is lo: 0;
-			local Int is hi: segCount - 1;
-			while({ lo <= hi }, {
-				local Int is mid: (lo + hi) / 2;
-				local Int is ec: u16(s: cmapData, off: endBase + mid * 2);
-				if({ cp > ec }, {
-					lo: mid + 1;
-				}, {
-					local Int is sc: u16(s: cmapData, off: startBase + mid * 2);
-					if({ cp < sc }, {
-						hi: mid - 1;
-					}, {
-						local Int is rOffVal: u16(s: cmapData, off: rangeBase + mid * 2);
-						if({ rOffVal == 0 }, {
-							local Int is delta: i16(s: cmapData, off: deltaBase + mid * 2);
-							return (cp + delta) & 65535;
-						}, {
-							local Int is glyphPtr: rangeBase + mid * 2 + rOffVal + (cp - sc) * 2;
-							if({ glyphPtr + 2 <= cmapData:length() }, {
-								local Int is gid: u16(s: cmapData, off: glyphPtr);
-								if({ gid == 0 }, { return 0; });
-								local Int is delta: i16(s: cmapData, off: deltaBase + mid * 2);
-								return (gid + delta) & 65535;
-							});
-							return 0;
-						});
-					});
-				});
-			});
+			return glyphIdFmt4(cp: cp);
 		});
 		return 0;
 	}
@@ -556,6 +558,28 @@ Class is OpenTypeGpos{
 		return kernAdvanceByGid(g1: g1, g2: g2);
 	}
 
+	local Function of Int is kernPairSearch(Int is psOff, Int is g2, Int is vr1Size, Int is vr2Size, Int is xAdvOff1){
+		local Int is pairCount: u16(s: gposData, off: psOff);
+		local Int is recSize: 2 + vr1Size + vr2Size;
+		local Int is lo: 0;
+		local Int is hi: pairCount - 1;
+		while({ lo <= hi }, {
+			local Int is mid: (lo + hi) / 2;
+			local Int is recOff: psOff + 2 + mid * recSize;
+			local Int is sg: u16(s: gposData, off: recOff);
+			if({ g2 < sg }, {
+				hi: mid - 1;
+			}, {
+				if({ g2 > sg }, {
+					lo: mid + 1;
+				}, {
+					return i16(s: gposData, off: recOff + 2 + xAdvOff1);
+				});
+			});
+		});
+		return -999999;
+	}
+
 	local Function of Int is kernAdvanceByGid(Int is g1, Int is g2){
 		local Int is glen: gposData:length();
 		local Int is si: 0;
@@ -572,24 +596,8 @@ Class is OpenTypeGpos{
 					local Int is pairSetCount: u16(s: gposData, off: p + 8);
 					if({ covIdx < pairSetCount }, {
 						local Int is psOff: p + u16(s: gposData, off: p + 10 + covIdx * 2);
-						local Int is pairCount: u16(s: gposData, off: psOff);
-						local Int is recSize: 2 + vr1Size + vr2Size;
-						local Int is lo: 0;
-						local Int is hi: pairCount - 1;
-						while({ lo <= hi }, {
-							local Int is mid: (lo + hi) / 2;
-							local Int is recOff: psOff + 2 + mid * recSize;
-							local Int is sg: u16(s: gposData, off: recOff);
-							if({ g2 < sg }, {
-								hi: mid - 1;
-							}, {
-								if({ g2 > sg }, {
-									lo: mid + 1;
-								}, {
-									return i16(s: gposData, off: recOff + 2 + xAdvOff1);
-								});
-							});
-						});
+						local Int is hit: kernPairSearch(psOff: psOff, g2: g2, vr1Size: vr1Size, vr2Size: vr2Size, xAdvOff1: xAdvOff1);
+						if({ hit != -999999 }, { return hit; });
 					});
 				}, {
 					local Int is cd1Off: p + u16(s: gposData, off: p + 8);

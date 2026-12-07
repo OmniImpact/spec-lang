@@ -149,7 +149,8 @@ Class of Node is TabBar{
 	local Function of Int is gripReservePx(){
 		if({ !draggable }, { return 0; });
 		local Float is sf: activeScale:factor * activeTheme:sizes:uiScaleFactor;
-		return Gripper:shared:gridWidthPx(cols: 2, baseTextPt: activeTheme:sizes:baseTextPt, scaleFactor: sf) + px(pt: activeTheme:sizes:controlPaddingPt * activeTheme:sizes:uiScaleFactor);
+		local Int is gripW: Gripper:shared:gridWidthPx(cols: 2, baseTextPt: activeTheme:sizes:baseTextPt, scaleFactor: sf);
+		return gripW + px(pt: activeTheme:sizes:controlPaddingPt * activeTheme:sizes:uiScaleFactor);
 	}
 
 	local Function of Int is tabPadXPx(){
@@ -192,7 +193,10 @@ Class of Node is TabBar{
 	local Function of Int is tabWidthPx(String is label, Int is idx: -1){
 		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
 		local Int is ph: px(pt: activeTheme:sizes:baseTextPt * uiSf);
-		return DrawContext:measureWidth(text: label, pixelHeight: ph, bold: true) + (tabPadXPx() * 2) + gripReservePx() + closeReservePx() + dotReservePx(idx: idx, ph: ph);
+		return DrawContext:measureWidth(text: label, pixelHeight: ph, bold: true) + (tabPadXPx() * 2) + gripReservePx() + closeReservePx() + dotReservePx(
+			idx: idx,
+			ph: ph
+		);
 	}
 
 	local Function of Int is groovePadPx(){
@@ -497,7 +501,15 @@ Class of Node is TabBar{
 		menuPopupRect: Rect(x: popX, y: popY, width: maxW, height: popH);
 	}
 
-	local Function is paintTabFillWithOuterRadius(DrawContext is ctx, Material is baseMat, Rect is tr, Float is radPt, Int is rPx, Float is sf, EffectConfig is fx){
+	local Function is paintTabFillWithOuterRadius(
+		DrawContext is ctx,
+		Material is baseMat,
+		Rect is tr,
+		Float is radPt,
+		Int is rPx,
+		Float is sf,
+		EffectConfig is fx
+	){
 		if({ rPx <= 0 }, {
 			baseMat:render(ctx: ctx, x: tr:x, y: tr:y, w: tr:width, h: tr:height, scaleFactor: sf, effect: fx, useCache: false);
 			return;
@@ -644,6 +656,175 @@ Class of Node is TabBar{
 		});
 	}
 
+	local Function is paintSingleTab(
+		DrawContext is ctx,
+		Int is i,
+		Rect is tr,
+		Int is ph,
+		Int is thText,
+		Int is fg,
+		Int is muted,
+		Float is radPt,
+		Int is rPx,
+		Float is sf
+	){
+		local Boolean is isEn: isTabEnabled(idx: i);
+		local Boolean is isSel: i == selectedIndex;
+		local Boolean is isHov: isEn && i == hoverIndex;
+
+		if({ isSel }, {
+			local Material is tabMat: Material(
+				name: 'activeTab',
+				background: MaterialBackground(
+					fill: activeTheme:button:resolvedBackground():fill,
+					blendMode: MaterialBlendMode:NORMAL,
+					blendShape: MaterialBlendShape:LINEAR,
+					opacity: 0.9,
+					endOpacity: 0.0,
+					angleDeg: blendAngleForEdge(edge: attachedEdge)
+				),
+				edge: MaterialEdge(style: StrokeStyle:NONE, thicknessPt: 0.0),
+				layer: activeTheme:button:resolvedLayer()
+			);
+			tabMat:setAnchor(anchor: if({ useBackgroundSurface }, { activeTheme:background }, { activeTheme:surface }));
+			paintTabFillWithOuterRadius(ctx: ctx, baseMat: tabMat, tr: tr, radPt: radPt, rPx: rPx, sf: sf, fx: EffectConfig());
+		}, {
+			local EffectConfig is fx: if({ isHov }, { activeTheme:effects:hover }, { EffectConfig() });
+			local Material is inactMat: Material(
+				name: 'inactiveTab',
+				background: activeTheme:button:resolvedBackground(),
+				edge: MaterialEdge(style: StrokeStyle:NONE, thicknessPt: 0.0),
+				layer: activeTheme:button:resolvedLayer()
+			);
+			paintTabFillWithOuterRadius(ctx: ctx, baseMat: inactMat, tr: tr, radPt: radPt, rPx: rPx, sf: sf, fx: fx);
+		});
+
+		local MaterialEdge is ed: activeTheme:surface:resolvedEdge();
+		if({ ed:style != StrokeStyle:NONE && ed:thicknessPt > 0.0 }, {
+			local Int is thPx: px(pt: ed:thicknessPt * activeTheme:sizes:uiScaleFactor);
+			if({ thPx < 1 }, { thPx: 1; });
+			paintTabBorders(ctx: ctx, tr: tr, i: i, isSel: isSel, rPx: rPx, thPx: thPx, ec: ed:color:toArgb());
+		});
+
+		local Int is gripOff: gripReservePx();
+		if({ draggable }, {
+			local Int is gPad: px(pt: activeTheme:sizes:controlPaddingPt * activeTheme:sizes:uiScaleFactor);
+			local Int is gx: tr:x + gPad;
+			local Int is gy: tr:y + ((tr:height - Gripper:shared:gridHeightPx(rows: 3, baseTextPt: activeTheme:sizes:baseTextPt, scaleFactor: sf)) / 2);
+			local Int is gCol: if({ dragActive && i == dragTabIdx }, {
+				activeTheme:accent:resolvedBackground():fill:baseColorA():toArgb()
+			}, {
+				muted
+			});
+			Gripper:shared:draw(ctx: ctx, x: gx, y: gy, color: gCol, baseTextPt: activeTheme:sizes:baseTextPt, scaleFactor: sf);
+		});
+
+		local String is lbl: tabs:get(index: i, default: '');
+		local Int is tw: DrawContext:measureWidth(text: lbl, pixelHeight: ph, bold: isSel);
+		local Int is textAreaX: tr:x + gripOff;
+		local Int is textAreaW: tr:width - gripOff - closeReservePx();
+		local Int is dotCol: if({ i < tabDotColors:length() }, { tabDotColors:get(index: i, default: 0) }, { 0 });
+		local Int is dotGap: if({ dotCol != 0 }, { if({ ph / 3 < 4 }, { 4 }, { ph / 3 }) }, { 0 });
+		local Int is dotSz: if({ dotCol != 0 }, { if({ (ph * 45) / 100 < 6 }, { 6 }, { (ph * 45) / 100 }) }, { 0 });
+		local Int is totalLblW: tw + dotGap + dotSz;
+		local Int is lblX: textAreaX + ((textAreaW - totalLblW) / 2);
+		ctx:drawText(
+			x: lblX,
+			y: tr:y + ((tr:height - thText) / 2),
+			text: lbl,
+			color: if({ isSel }, { fg }, { muted }),
+			pixelHeight: ph,
+			bold: isSel
+		);
+		if({ dotCol != 0 }, {
+			ctx:fillRoundRect(x: lblX + tw + dotGap, y: tr:y + ((tr:height - dotSz) / 2), w: dotSz, h: dotSz, radius: dotSz / 2, color: dotCol);
+		});
+		if({ closable }, {
+			local Rect is cr: closeBtnRectForTab(tr: tr);
+			local Boolean is cHov: isEn && i == hoverCloseIndex;
+			local Boolean is cDown: isEn && i == pressedCloseIndex;
+			if({ cHov || cDown }, {
+				local EffectConfig is cfx: if({ cDown }, { activeTheme:effects:active }, { activeTheme:effects:hover });
+				activeTheme:button:render(ctx: ctx, x: cr:x, y: cr:y, w: cr:width, h: cr:height, scaleFactor: sf, effect: cfx);
+			});
+			local Int is iconSz: (cr:width * 7) / 10;
+			if({ iconSz < 6 }, { iconSz: 6; });
+			local Int is iconCol: if({ isSel || cHov }, { fg }, { muted });
+			SvgRenderer:shared:draw(
+				ctx: ctx, svgSrc: TabBar:ICON_CLOSE_SVG,
+				x: cr:x + ((cr:width - iconSz) / 2), y: cr:y + ((cr:height - iconSz) / 2),
+				widthPx: iconSz, heightPx: iconSz, tintColor: iconCol, useTint: true
+			);
+		});
+	}
+
+	local Function is handleTabHover(ParsedEvent is pe){
+		hoverIndex: -1;
+		hoverCloseIndex: -1;
+		hoverControl: 0;
+		if({ overflowing }, {
+			if({ leftBtnRect:contains(px: pe:x, py: pe:y) }, { hoverControl: 1; return; });
+			if({ menuBtnRect:contains(px: pe:x, py: pe:y) }, { hoverControl: 2; return; });
+			if({ rightBtnRect:contains(px: pe:x, py: pe:y) }, { hoverControl: 3; return; });
+			if({ !stripRect:contains(px: pe:x, py: pe:y) }, { return; });
+		});
+		local Int is i: 0;
+		while({ i < tabRects:length() }, {
+			local Rect is tr: tabRects:get(index: i);
+			if({ isTabEnabled(idx: i) && tr:contains(px: pe:x, py: pe:y) }, {
+				hoverIndex: i;
+				if({ closable && closeBtnRectForTab(tr: tr):contains(px: pe:x, py: pe:y) }, {
+					hoverCloseIndex: i;
+				});
+			});
+			i: i + 1;
+		});
+	}
+
+	local Function of Boolean is handleLeftRelease(ParsedEvent is pe, Int is step){
+		if({ pressedCloseIndex >= 0 }, {
+			local Int is ci: pressedCloseIndex;
+			pressedCloseIndex: -1;
+			if({ ci < tabRects:length() && isTabEnabled(idx: ci) && (!overflowing || stripRect:contains(px: pe:x, py: pe:y)) }, {
+				local Rect is cr: closeBtnRectForTab(tr: tabRects:get(index: ci));
+				if({ cr:contains(px: pe:x, py: pe:y) }, {
+					onCloseTab(ci);
+					return true;
+				});
+			});
+			return true;
+		});
+		if({ overflowing }, {
+			if({ leftBtnRect:contains(px: pe:x, py: pe:y) }, { scrollBy(delta: -step); return true; });
+			if({ rightBtnRect:contains(px: pe:x, py: pe:y) }, { scrollBy(delta: step); return true; });
+			if({ menuBtnRect:contains(px: pe:x, py: pe:y) }, {
+				if({ menuOpen }, {
+					menuOpen: false;
+				}, {
+					refreshOffscreenTabs();
+					if({ offscreenIndices:length() > 0 }, {
+						menuHoverIndex: -1;
+						updateMenuPopupBounds();
+						menuOpen: true;
+					});
+				});
+				return true;
+			});
+			if({ !stripRect:contains(px: pe:x, py: pe:y) }, { return false; });
+		});
+		local Int is i: 0;
+		while({ i < tabRects:length() }, {
+			if({ isTabEnabled(idx: i) && tabRects:get(index: i):contains(px: pe:x, py: pe:y) }, {
+				selectedIndex: i;
+				ensureTabVisible(idx: i);
+				onSelect(i);
+				return true;
+			});
+			i: i + 1;
+		});
+		return false;
+	}
+
 	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
 		local Float is sf: activeScale:factor * activeTheme:sizes:uiScaleFactor;
@@ -668,115 +849,7 @@ Class of Node is TabBar{
 			local Rect is tr: tabRects:get(index: i);
 			local Boolean is visibleInStrip: !overflowing || (tr:x + tr:width > stripRect:x && tr:x < stripRect:x + stripRect:width);
 			if({ visibleInStrip }, {
-				local Boolean is isEn: isTabEnabled(idx: i);
-				local Boolean is isSel: i == selectedIndex;
-				local Boolean is isHov: isEn && i == hoverIndex;
-
-				if({ isSel }, {
-					# Shared active tab fill: blend `theme:button` into `theme:surface`
-					local Material is tabMat: Material(
-						name: 'activeTab',
-						background: MaterialBackground(
-							fill: activeTheme:button:resolvedBackground():fill,
-							blendMode: MaterialBlendMode:NORMAL,
-							blendShape: MaterialBlendShape:LINEAR,
-							opacity: 0.9,
-							endOpacity: 0.0,
-							angleDeg: blendAngleForEdge(edge: attachedEdge)
-						),
-						edge: MaterialEdge(style: StrokeStyle:NONE, thicknessPt: 0.0),
-						layer: activeTheme:button:resolvedLayer()
-					);
-					tabMat:setAnchor(anchor: if({ useBackgroundSurface }, { activeTheme:background }, { activeTheme:surface }));
-					paintTabFillWithOuterRadius(ctx: ctx, baseMat: tabMat, tr: tr, radPt: radPt, rPx: rPx, sf: sf, fx: EffectConfig());
-				}, {
-					local EffectConfig is fx: if({ isHov }, { activeTheme:effects:hover }, { EffectConfig() });
-					local Material is inactMat: Material(
-						name: 'inactiveTab',
-						background: activeTheme:button:resolvedBackground(),
-						edge: MaterialEdge(style: StrokeStyle:NONE, thicknessPt: 0.0),
-						layer: activeTheme:button:resolvedLayer()
-					);
-					paintTabFillWithOuterRadius(ctx: ctx, baseMat: inactMat, tr: tr, radPt: radPt, rPx: rPx, sf: sf, fx: fx);
-				});
-
-				local MaterialEdge is ed: activeTheme:surface:resolvedEdge();
-				if({ ed:style != StrokeStyle:NONE && ed:thicknessPt > 0.0 }, {
-					local Int is thPx: px(pt: ed:thicknessPt * activeTheme:sizes:uiScaleFactor);
-					if({ thPx < 1 }, { thPx: 1; });
-					paintTabBorders(ctx: ctx, tr: tr, i: i, isSel: isSel, rPx: rPx, thPx: thPx, ec: ed:color:toArgb());
-				});
-
-				local Int is gripOff: gripReservePx();
-				if({ draggable }, {
-					local Int is gPad: px(pt: activeTheme:sizes:controlPaddingPt * activeTheme:sizes:uiScaleFactor);
-					local Int is gx: tr:x + gPad;
-					local Int is gy: tr:y + ((tr:height - Gripper:shared:gridHeightPx(rows: 3, baseTextPt: activeTheme:sizes:baseTextPt, scaleFactor: sf)) / 2);
-					local Int is gCol: if({ dragActive && i == dragTabIdx }, {
-						activeTheme:accent:resolvedBackground():fill:baseColorA():toArgb()
-					}, {
-						muted
-					});
-					Gripper:shared:draw(ctx: ctx, x: gx, y: gy, color: gCol, baseTextPt: activeTheme:sizes:baseTextPt, scaleFactor: sf);
-				});
-
-				local String is lbl: tabs:get(index: i, default: '');
-				local Int is tw: DrawContext:measureWidth(text: lbl, pixelHeight: ph, bold: isSel);
-				local Int is textAreaX: tr:x + gripOff;
-				local Int is textAreaW: tr:width - gripOff - closeReservePx();
-				local Int is dotCol: if({ i < tabDotColors:length() }, { tabDotColors:get(index: i, default: 0) }, { 0 });
-				local Int is dotGap: if({ dotCol != 0 }, { if({ ph / 3 < 4 }, { 4 }, { ph / 3 }) }, { 0 });
-				local Int is dotSz: if({ dotCol != 0 }, { if({ (ph * 45) / 100 < 6 }, { 6 }, { (ph * 45) / 100 }) }, { 0 });
-				local Int is totalLblW: tw + dotGap + dotSz;
-				local Int is lblX: textAreaX + ((textAreaW - totalLblW) / 2);
-				ctx:drawText(
-					x: lblX,
-					y: tr:y + ((tr:height - thText) / 2),
-					text: lbl,
-					color: if({ isSel }, { fg }, { muted }),
-					pixelHeight: ph,
-					bold: isSel
-				);
-				if({ dotCol != 0 }, {
-					ctx:fillRoundRect(
-						x: lblX + tw + dotGap,
-						y: tr:y + ((tr:height - dotSz) / 2),
-						w: dotSz,
-						h: dotSz,
-						radius: dotSz / 2,
-						color: dotCol
-					);
-				});
-				if({ closable }, {
-					local Rect is cr: closeBtnRectForTab(tr: tr);
-					local Boolean is cHov: isEn && i == hoverCloseIndex;
-					local Boolean is cDown: isEn && i == pressedCloseIndex;
-					if({ cHov || cDown }, {
-						local EffectConfig is cfx: if({ cDown }, { activeTheme:effects:active }, { activeTheme:effects:hover });
-						activeTheme:button:render(
-							ctx: ctx,
-							x: cr:x,
-							y: cr:y,
-							w: cr:width,
-							h: cr:height,
-							scaleFactor: sf,
-							effect: cfx
-						);
-					});
-					local Int is iconSz: (cr:width * 7) / 10;
-					if({ iconSz < 6 }, { iconSz: 6; });
-					local Int is iconCol: if({ isSel || cHov }, { fg }, { muted });
-					SvgRenderer:shared:draw(
-						ctx: ctx,
-						svgSrc: TabBar:ICON_CLOSE_SVG,
-						x: cr:x + ((cr:width - iconSz) / 2),
-						y: cr:y + ((cr:height - iconSz) / 2),
-						widthPx: iconSz,
-						heightPx: iconSz,
-						tintColor: iconCol,
-						useTint: true
-					);
-				});
+				paintSingleTab(ctx: ctx, i: i, tr: tr, ph: ph, thText: thText, fg: fg, muted: muted, radPt: radPt, rPx: rPx, sf: sf);
 			});
 			i: i + 1;
 		});
@@ -905,16 +978,10 @@ Class of Node is TabBar{
 					local Int is si: 0;
 					while({ si < n }, {
 						local Rect is tb: tabRects:get(index: si);
-						if({ axis == Axis:HORIZONTAL }, {
-							if({ pe:x < tb:x + (tb:width / 2) }, {
-								slot: si;
-								si: n;
-							});
-						}, {
-							if({ pe:y < tb:y + (tb:height / 2) }, {
-								slot: si;
-								si: n;
-							});
+						local Boolean is pastHalf: if({ axis == Axis:HORIZONTAL }, { pe:x < tb:x + (tb:width / 2) }, { pe:y < tb:y + (tb:height / 2) });
+						if({ pastHalf }, {
+							slot: si;
+							si: n;
 						});
 						si: si + 1;
 					});
@@ -1036,26 +1103,7 @@ Class of Node is TabBar{
 		if({ step < 40 }, { step: 40; });
 
 		if({ pe:kind == 1 }, {
-			hoverIndex: -1;
-			hoverCloseIndex: -1;
-			hoverControl: 0;
-			if({ overflowing }, {
-				if({ leftBtnRect:contains(px: pe:x, py: pe:y) }, { hoverControl: 1; return false; });
-				if({ menuBtnRect:contains(px: pe:x, py: pe:y) }, { hoverControl: 2; return false; });
-				if({ rightBtnRect:contains(px: pe:x, py: pe:y) }, { hoverControl: 3; return false; });
-				if({ !stripRect:contains(px: pe:x, py: pe:y) }, { return false; });
-			});
-			local Int is i: 0;
-			while({ i < tabRects:length() }, {
-				local Rect is tr: tabRects:get(index: i);
-				if({ isTabEnabled(idx: i) && tr:contains(px: pe:x, py: pe:y) }, {
-					hoverIndex: i;
-					if({ closable && closeBtnRectForTab(tr: tr):contains(px: pe:x, py: pe:y) }, {
-						hoverCloseIndex: i;
-					});
-				});
-				i: i + 1;
-			});
+			handleTabHover(pe: pe);
 			return false;
 		});
 
@@ -1110,54 +1158,7 @@ Class of Node is TabBar{
 		});
 
 		if({ pe:kind == 2 && pe:isLeftButton() && !pe:pressed }, {
-			if({ pressedCloseIndex >= 0 }, {
-				local Int is ci: pressedCloseIndex;
-				pressedCloseIndex: -1;
-				if({ ci < tabRects:length() && isTabEnabled(idx: ci) && (!overflowing || stripRect:contains(px: pe:x, py: pe:y)) }, {
-					local Rect is cr: closeBtnRectForTab(tr: tabRects:get(index: ci));
-					if({ cr:contains(px: pe:x, py: pe:y) }, {
-						onCloseTab(ci);
-						return true;
-					});
-				});
-				return true;
-			});
-			if({ overflowing }, {
-				if({ leftBtnRect:contains(px: pe:x, py: pe:y) }, {
-					scrollBy(delta: -step);
-					return true;
-				});
-				if({ rightBtnRect:contains(px: pe:x, py: pe:y) }, {
-					scrollBy(delta: step);
-					return true;
-				});
-				if({ menuBtnRect:contains(px: pe:x, py: pe:y) }, {
-					if({ menuOpen }, {
-						menuOpen: false;
-					}, {
-						refreshOffscreenTabs();
-						if({ offscreenIndices:length() > 0 }, {
-							menuHoverIndex: -1;
-							updateMenuPopupBounds();
-							menuOpen: true;
-						});
-					});
-					return true;
-				});
-				if({ !stripRect:contains(px: pe:x, py: pe:y) }, {
-					return false;
-				});
-			});
-			local Int is i: 0;
-			while({ i < tabRects:length() }, {
-				if({ isTabEnabled(idx: i) && tabRects:get(index: i):contains(px: pe:x, py: pe:y) }, {
-					selectedIndex: i;
-					ensureTabVisible(idx: i);
-					onSelect(i);
-					return true;
-				});
-				i: i + 1;
-			});
+			return handleLeftRelease(pe: pe, step: step);
 		});
 		if({ pe:kind == 4 && pe:pressed && focused && tabs:length() > 0 }, {
 			local Int is nTabs: tabs:length();

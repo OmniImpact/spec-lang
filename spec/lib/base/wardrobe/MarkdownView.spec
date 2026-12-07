@@ -638,6 +638,13 @@ Class of Node is MarkdownView{
 		addBlock(child: itemNode);
 	}
 
+	local Function of String is headingPrefix(Int is hl){
+		if({ hl == 1 }, { return '# '; });
+		if({ hl == 2 }, { return '## '; });
+		if({ hl == 3 }, { return '### '; });
+		return '#### ';
+	}
+
 	local Function is preScanAnchors(Array of String is lines){
 		knownAnchors:clear();
 		local Boolean is inFence: false;
@@ -646,23 +653,43 @@ Class of Node is MarkdownView{
 			local String is t: lines:get(index: i):trim();
 			if({ t:sStartsWith(prefix: '```') }, {
 				inFence: !inFence;
-			}, {
-				if({ !inFence }, {
-					local Int is hl: headingLevel(trimmed: t);
-					if({ hl > 0 }, {
-						local String is prefix: if({ hl == 1 }, { '# ' }, {
-							if({ hl == 2 }, { '## ' }, {
-								if({ hl == 3 }, { '### ' }, { '#### ' })
-							})
-						});
-						local String is body: t:sliceRunes(start: prefix:runeCount(), end: t:runeCount()):trim();
-						local String is slug: toAnchorSlug(headingText: body);
-						if({ slug != '' }, { knownAnchors:set(key: slug, value: true); });
-					});
+			}, { if({ !inFence }, {
+				local Int is hl: headingLevel(trimmed: t);
+				if({ hl > 0 }, {
+					local String is prefix: headingPrefix(hl: hl);
+					local String is body: t:sliceRunes(start: prefix:runeCount(), end: t:runeCount()):trim();
+					local String is slug: toAnchorSlug(headingText: body);
+					if({ slug != '' }, { knownAnchors:set(key: slug, value: true); });
 				});
-			});
+			}); });
 			i: i + 1;
 		});
+	}
+
+	local Function of Int is rebuildSpecialBlock(Array of String is lines, Int is startI, Int is n, String is trimmed, String is lf, Boolean is isFirstBlock){
+		local Int is i: startI;
+		if({ trimmed:sStartsWith(prefix: '<!--') }, {
+			if({ trimmed:sStartsWith(prefix: '<!-- @sig ') && trimmed:sContains(needle: '-->') }, {
+				local Int is endC: trimmed:sFind(needle: '-->');
+				pendingSigTag: trimmed:sliceRunes(start: 10, end: endC):trim();
+			});
+			if({ trimmed:sStartsWith(prefix: '<!-- @icon ') && trimmed:sContains(needle: '-->') }, {
+				local Int is endI: trimmed:sFind(needle: '-->');
+				pendingHeadingIcon: trimmed:sliceRunes(start: 11, end: endI):trim();
+			});
+			while({ i < n && !lines:get(index: i):sContains(needle: '-->') }, { i: i + 1; });
+			return i + 1;
+		});
+		local String is lang: trimmed:sliceRunes(start: 3, end: trimmed:runeCount()):trim();
+		local String is code: '';
+		i: i + 1;
+		while({ i < n && !lines:get(index: i):trim():sStartsWith(prefix: '```') }, {
+			code: if({ code == '' }, { lines:get(index: i) }, { code . lf . lines:get(index: i) });
+			i: i + 1;
+		});
+		if({ i < n }, { i: i + 1; });
+		addCodeBlock(lang: lang, code: code);
+		return i;
 	}
 
 	## Executes rebuild.
@@ -691,121 +718,93 @@ Class of Node is MarkdownView{
 			local String is line: lines:get(index: i);
 			local String is trimmed: line:trim();
 
-			if({ trimmed == '' }, {
-				i: i + 1;
+			if({ trimmed:sStartsWith(prefix: '<!--') || trimmed:sStartsWith(prefix: '```') }, {
+				local Boolean is wasFence: trimmed:sStartsWith(prefix: '```');
+				i: rebuildSpecialBlock(lines: lines, startI: i, n: n, trimmed: trimmed, lf: lf, isFirstBlock: isFirstBlock);
+				if({ wasFence }, { isFirstBlock: false; });
 			}, {
-				# HTML comments (capture <!-- @sig L42 --> and skip others)
-				if({ trimmed:sStartsWith(prefix: '<!--') }, {
-					if({ trimmed:sStartsWith(prefix: '<!-- @sig ') && trimmed:sContains(needle: '-->') }, {
-						local Int is endC: trimmed:sFind(needle: '-->');
-						pendingSigTag: trimmed:sliceRunes(start: 10, end: endC):trim();
-					});
-					if({ trimmed:sStartsWith(prefix: '<!-- @icon ') && trimmed:sContains(needle: '-->') }, {
-						local Int is endI: trimmed:sFind(needle: '-->');
-						pendingHeadingIcon: trimmed:sliceRunes(start: 11, end: endI):trim();
-					});
-					while({ i < n && !lines:get(index: i):sContains(needle: '-->') }, {
-						i: i + 1;
-					});
-					i: i + 1;
-				}, {
-					# Fenced code block
-					if({ trimmed:sStartsWith(prefix: '```') }, {
-						local String is lang: trimmed:sliceRunes(start: 3, end: trimmed:runeCount()):trim();
-						local String is code: '';
-						i: i + 1;
-						while({ i < n && !lines:get(index: i):trim():sStartsWith(prefix: '```') }, {
-							if({ code == '' }, {
-								code: lines:get(index: i);
-							}, {
-								code: code . lf . lines:get(index: i);
-							});
-							i: i + 1;
-						});
-						if({ i < n }, { i: i + 1; });
-						addCodeBlock(lang: lang, code: code);
+					local Int is hLevel: headingLevel(trimmed: trimmed);
+					if({ hLevel > 0 }, {
+						addHeading(level: hLevel, text: trimmed, isFirst: isFirstBlock);
 						isFirstBlock: false;
+						i: i + 1;
+					}, { if({ isRuleLine(trimmed: trimmed) }, {
+						addBlock(child: Line(orientation: Line:HORIZONTAL, thicknessPt: 1.0, color: markdownTheme:ruleColor));
+						isFirstBlock: false;
+						i: i + 1;
+					}, { if({ isTableLine(trimmed: trimmed) }, {
+						i: parseAndAddTable(lines: lines, startI: i, n: n);
+						isFirstBlock: false;
+					}, { if({ trimmed:sStartsWith(prefix: '>') }, {
+						i: parseAndAddQuote(lines: lines, startI: i, n: n);
+						isFirstBlock: false;
+					}, { if({ trimmed:sStartsWith(prefix: '- ') || trimmed:sStartsWith(prefix: '* ') || trimmed:sStartsWith(prefix: '+ ') }, {
+						local String is itemText: trimmed:sliceRunes(start: 2, end: trimmed:runeCount()):trim();
+						addListItem(marker: '•', text: itemText, nestLevel: listNestLevel(rawLine: line));
+						isFirstBlock: false;
+						i: i + 1;
 					}, {
-						local Int is hLevel: headingLevel(trimmed: trimmed);
-						if({ hLevel > 0 }, {
-							addHeading(level: hLevel, text: trimmed, isFirst: isFirstBlock);
+						local Int is ordEnd: orderedListPrefixEnd(trimmed: trimmed);
+						if({ ordEnd > 0 }, {
+							local String is marker: trimmed:sliceRunes(start: 0, end: ordEnd - 1);
+							local String is itemText: trimmed:sliceRunes(start: ordEnd, end: trimmed:runeCount()):trim();
+							addListItem(marker: marker, text: itemText, nestLevel: listNestLevel(rawLine: line));
 							isFirstBlock: false;
 							i: i + 1;
 						}, {
-							if({ isRuleLine(trimmed: trimmed) }, {
-								addBlock(child: Line(
-									orientation: Line:HORIZONTAL,
-									thicknessPt: 1.0,
-									color: markdownTheme:ruleColor
-								));
-								isFirstBlock: false;
-								i: i + 1;
-							}, {
-								if({ isTableLine(trimmed: trimmed) }, {
-									local Array of Array of String is rows: Array();
-									while({ i < n && isTableLine(trimmed: lines:get(index: i):trim()) }, {
-										local String is tLine: lines:get(index: i):trim();
-										if({ !isTableSeparator(trimmed: tLine) }, {
-											rows:add(item: parseTableCells(trimmed: tLine));
-										});
-										i: i + 1;
-									});
-									addTable(rows: rows);
-									isFirstBlock: false;
-								}, {
-									if({ trimmed:sStartsWith(prefix: '>') }, {
-										local String is qText: '';
-										while({ i < n && lines:get(index: i):trim():sStartsWith(prefix: '>') }, {
-											local String is qt: lines:get(index: i):trim();
-											local String is piece: qt:sliceRunes(start: 1, end: qt:runeCount()):trim();
-											if({ piece != '' }, {
-												if({ qText == '' }, { qText: piece; }, { qText: qText . ' ' . piece; });
-											});
-											i: i + 1;
-										});
-										addQuote(text: qText);
-										isFirstBlock: false;
-									}, {
-										if({ trimmed:sStartsWith(prefix: '- ') || trimmed:sStartsWith(prefix: '* ') || trimmed:sStartsWith(prefix: '+ ') }, {
-											local String is itemText: trimmed:sliceRunes(start: 2, end: trimmed:runeCount()):trim();
-											addListItem(marker: '•', text: itemText, nestLevel: listNestLevel(rawLine: line));
-											isFirstBlock: false;
-											i: i + 1;
-										}, {
-											local Int is ordEnd: orderedListPrefixEnd(trimmed: trimmed);
-											if({ ordEnd > 0 }, {
-												local String is marker: trimmed:sliceRunes(start: 0, end: ordEnd - 1);
-												local String is itemText: trimmed:sliceRunes(start: ordEnd, end: trimmed:runeCount()):trim();
-												addListItem(marker: marker, text: itemText, nestLevel: listNestLevel(rawLine: line));
-												isFirstBlock: false;
-												i: i + 1;
-											}, {
-												# Paragraph: collect consecutive prose lines
-												local String is para: trimmed;
-												i: i + 1;
-												while({ i < n && !isBlockStart(trimmed: lines:get(index: i):trim()) }, {
-													para: para . ' ' . lines:get(index: i):trim();
-													i: i + 1;
-												});
-												addBlock(child: buildInlineNode(
-													raw: para,
-													scale: markdownTheme:bodyScale,
-													bold: false,
-													muted: false,
-													prefixMarker: ''
-												));
-												isFirstBlock: false;
-											});
-										});
-									});
-								});
-							});
+							i: parseAndAddParagraph(lines: lines, startI: i, n: n, trimmed: trimmed);
+							isFirstBlock: false;
 						});
-					});
-				});
+					}); }); }); }); });
 			});
 		});
 
 		markLayoutDirty();
+	}
+
+	local Function of Int is parseAndAddTable(Array of String is lines, Int is startI, Int is n){
+		local Int is i: startI;
+		local Array of Array of String is rows: Array();
+		while({ i < n && isTableLine(trimmed: lines:get(index: i):trim()) }, {
+			local String is tLine: lines:get(index: i):trim();
+			if({ !isTableSeparator(trimmed: tLine) }, { rows:add(item: parseTableCells(trimmed: tLine)); });
+			i: i + 1;
+		});
+		addTable(rows: rows);
+		return i;
+	}
+
+	local Function of Int is parseAndAddQuote(Array of String is lines, Int is startI, Int is n){
+		local Int is i: startI;
+		local String is qText: '';
+		while({ i < n && lines:get(index: i):trim():sStartsWith(prefix: '>') }, {
+			local String is qt: lines:get(index: i):trim();
+			local String is piece: qt:sliceRunes(start: 1, end: qt:runeCount()):trim();
+			if({ piece != '' }, {
+				qText: if({ qText == '' }, { piece }, { qText . ' ' . piece });
+			});
+			i: i + 1;
+		});
+		addQuote(text: qText);
+		return i;
+	}
+
+	local Function of Int is parseAndAddParagraph(Array of String is lines, Int is startI, Int is n, String is trimmed){
+		local Int is i: startI + 1;
+		local Array of String is paraParts: Array();
+		paraParts:add(item: trimmed);
+		while({ i < n && !isBlockStart(trimmed: lines:get(index: i):trim()) }, {
+			paraParts:add(item: lines:get(index: i):trim());
+			i: i + 1;
+		});
+		local String is para: paraParts:join(separator: ' ');
+		addBlock(child: buildInlineNode(
+			raw: para,
+			scale: markdownTheme:bodyScale,
+			bold: false,
+			muted: false,
+			prefixMarker: ''
+		));
+		return i;
 	}
 }

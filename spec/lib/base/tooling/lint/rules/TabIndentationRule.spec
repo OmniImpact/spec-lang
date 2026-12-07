@@ -42,10 +42,11 @@ Class of LintRule is TabIndentationRule{
 			local Int is spaces: rest:countLeading(search: ' ');
 			if({ spaces > 0 }, {
 				local Int is tabCount: (spaces + 3) / 4;
-				local String is rep: '';
+				local Array of String is repParts: Array();
 				times(count: tabCount, worker: local Function(Int is _ti){
-					rep: rep . "\t";
+					repParts:add(item: "\t");
 				});
+				local String is rep: repParts:join(separator: '');
 				fixes:push(item: LintFix(
 					ruleId: id(),
 					title: 'Convert space indentation to tabs',

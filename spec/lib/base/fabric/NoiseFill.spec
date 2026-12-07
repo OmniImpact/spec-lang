@@ -246,6 +246,54 @@ Class of FillStyle, FillStyleBase is NoiseFill{
 		return evalCragColor(t: t);
 	}
 
+	local Function is blendHueShiftedNoisePixel(
+		Int is pixelsPtr, Int is strideW, Int is px, Int is py, Int is cX0, Int is cY0, Int is cX1, Int is cY1,
+		Int is aR, Int is aG, Int is aB, Int is aA, Int is bR, Int is bG, Int is bB, Int is bA,
+		Float is t, Float is nVar, Float is hueAmt, Float is effBri, Float is cov
+	){
+		local Float is rr: (aR as Float) + ((bR - aR) as Float) * t;
+		local Float is gg: (aG as Float) + ((bG - aG) as Float) * t;
+		local Float is bb: (aB as Float) + ((bB - aB) as Float) * t;
+		local Float is aa: (aA as Float) + ((bA - aA) as Float) * t;
+		local Float is avg: (rr + gg + bb) * 0.3333333;
+		local Float is dr: rr - avg;
+		local Float is dg: gg - avg;
+		local Float is db: bb - avg;
+		local Float is adSum: (if({ dr < 0.0 }, { 0.0 - dr }, { dr })) + (if({ dg < 0.0 }, { 0.0 - dg }, { dg })) + (if({ db < 0.0 }, { 0.0 - db }, { db }));
+		if({ adSum < 24.0 }, {
+			dr: dr + hueAmt * 42.0;
+			dg: dg - hueAmt * 21.0;
+			db: db - hueAmt * 21.0;
+		});
+		local Float is theta: nVar * hueAmt * 2.1;
+		local Float is ct: cos(value: theta);
+		local Float is st: sin(value: theta) * 0.577350269;
+		rr: avg + dr * ct + st * (db - dg);
+		gg: avg + dg * ct + st * (dr - db);
+		bb: avg + db * ct + st * (dg - dr);
+		if({ effBri > 0.0 }, {
+			local Float is amt: if({ effBri > 1.0 }, { 1.0 }, { effBri });
+			rr: rr + (255.0 - rr) * amt;
+			gg: gg + (255.0 - gg) * amt;
+			bb: bb + (255.0 - bb) * amt;
+		}, { if({ effBri < 0.0 }, {
+			local Float is amt: if({ effBri < -1.0 }, { 1.0 }, { 0.0 - effBri });
+			local Float is keep: 1.0 - amt;
+			rr: rr * keep;
+			gg: gg * keep;
+			bb: bb * keep;
+		}); });
+		local Int is ir: (rr + 0.5) as Int;
+		local Int is ig: (gg + 0.5) as Int;
+		local Int is ib: (bb + 0.5) as Int;
+		local Int is ia: ((aa * cov) + 0.5) as Int;
+		if({ ir < 0 }, { ir: 0; }); if({ ir > 255 }, { ir: 255; });
+		if({ ig < 0 }, { ig: 0; }); if({ ig > 255 }, { ig: 255; });
+		if({ ib < 0 }, { ib: 0; }); if({ ib > 255 }, { ib: 255; });
+		if({ ia < 0 }, { ia: 0; }); if({ ia > 255 }, { ia: 255; });
+		blendDirect(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: ir, srcG: ig, srcB: ib, srcA: ia);
+	}
+
 	## Computes/returns with effects (`FillStyle`) from [brightness], [tintShiftDeg], [saturationShift].
 	replace Function of FillStyle is withEffects(Float is brightness, Float is tintShiftDeg, Float is saturationShift){
 		return NoiseFill(
@@ -333,54 +381,69 @@ Class of FillStyle, FillStyleBase is NoiseFill{
 						local Float is nVar: (t - 0.5) * 2.0;
 						local Float is effBri: brightness + nVar * briAmt * 0.28;
 						if({ hueAmt <= 0.001 }, {
-							blendFastFxPixel(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, aR: aR, aG: aG, aB: aB, aA: aA, bR: bR, bG: bG, bB: bB, bA: bA, bri: effBri, t: t, cov: cov);
+							blendFastFxPixel(
+								pixelsPtr: pixelsPtr,
+								strideW: strideW,
+								px: px,
+								py: py,
+								cX0: cX0,
+								cY0: cY0,
+								cX1: cX1,
+								cY1: cY1,
+								aR: aR,
+								aG: aG,
+								aB: aB,
+								aA: aA,
+								bR: bR,
+								bG: bG,
+								bB: bB,
+								bA: bA,
+								bri: effBri,
+								t: t,
+								cov: cov
+							);
 						}, {
-							local Float is rr: (aR as Float) + ((bR - aR) as Float) * t;
-							local Float is gg: (aG as Float) + ((bG - aG) as Float) * t;
-							local Float is bb: (aB as Float) + ((bB - aB) as Float) * t;
-							local Float is aa: (aA as Float) + ((bA - aA) as Float) * t;
-							local Float is avg: (rr + gg + bb) * 0.3333333;
-							local Float is dr: rr - avg;
-							local Float is dg: gg - avg;
-							local Float is db: bb - avg;
-							local Float is adSum: (if({ dr < 0.0 }, { 0.0 - dr }, { dr })) + (if({ dg < 0.0 }, { 0.0 - dg }, { dg })) + (if({ db < 0.0 }, { 0.0 - db }, { db }));
-							if({ adSum < 24.0 }, {
-								dr: dr + hueAmt * 42.0;
-								dg: dg - hueAmt * 21.0;
-								db: db - hueAmt * 21.0;
-							});
-							local Float is theta: nVar * hueAmt * 2.1;
-							local Float is ct: cos(value: theta);
-							local Float is st: sin(value: theta) * 0.577350269;
-							rr: avg + dr * ct + st * (db - dg);
-							gg: avg + dg * ct + st * (dr - db);
-							bb: avg + db * ct + st * (dg - dr);
-							if({ effBri > 0.0 }, {
-								local Float is amt: if({ effBri > 1.0 }, { 1.0 }, { effBri });
-								rr: rr + (255.0 - rr) * amt;
-								gg: gg + (255.0 - gg) * amt;
-								bb: bb + (255.0 - bb) * amt;
-							}, { if({ effBri < 0.0 }, {
-								local Float is amt: if({ effBri < -1.0 }, { 1.0 }, { 0.0 - effBri });
-								local Float is keep: 1.0 - amt;
-								rr: rr * keep;
-								gg: gg * keep;
-								bb: bb * keep;
-							}); });
-							local Int is ir: (rr + 0.5) as Int;
-							local Int is ig: (gg + 0.5) as Int;
-							local Int is ib: (bb + 0.5) as Int;
-							local Int is ia: ((aa * cov) + 0.5) as Int;
-							if({ ir < 0 }, { ir: 0; }); if({ ir > 255 }, { ir: 255; });
-							if({ ig < 0 }, { ig: 0; }); if({ ig > 255 }, { ig: 255; });
-							if({ ib < 0 }, { ib: 0; }); if({ ib > 255 }, { ib: 255; });
-							if({ ia < 0 }, { ia: 0; }); if({ ia > 255 }, { ia: 255; });
-							blendDirect(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: ir, srcG: ig, srcB: ib, srcA: ia);
+							blendHueShiftedNoisePixel(
+								pixelsPtr: pixelsPtr,
+								strideW: strideW,
+								px: px,
+								py: py,
+								cX0: cX0,
+								cY0: cY0,
+								cX1: cX1,
+								cY1: cY1,
+								aR: aR,
+								aG: aG,
+								aB: aB,
+								aA: aA,
+								bR: bR,
+								bG: bG,
+								bB: bB,
+								bA: bA,
+								t: t,
+								nVar: nVar,
+								hueAmt: hueAmt,
+								effBri: effBri,
+								cov: cov
+							);
 						});
 					}, {
 						local Color is c: evalCragColor(t: t);
 						local Int is ab: (((c:alpha() as Float) * cov) + 0.5) as Int;
-						blendDirect(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: c:red(), srcG: c:green(), srcB: c:blue(), srcA: ab);
+						blendDirect(
+							pixelsPtr: pixelsPtr,
+							strideW: strideW,
+							px: px,
+							py: py,
+							cX0: cX0,
+							cY0: cY0,
+							cX1: cX1,
+							cY1: cY1,
+							srcR: c:red(),
+							srcG: c:green(),
+							srcB: c:blue(),
+							srcA: ab
+						);
 					});
 				});
 				px: px + 1;

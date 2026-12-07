@@ -130,7 +130,10 @@ Class is File{
 	}
 
 	## Creates a unique temporary file securely and returns its path.
-	Function of String is fileTemp(String is template: '/tmp/spec_XXXXXX.c', Function is onError: local Function(SpecError of FileError is e){ :raiseError(error: e); }){
+	Function of String is fileTemp(
+		String is template: '/tmp/spec_XXXXXX.c',
+		Function is onError: local Function(SpecError of FileError is e){ :raiseError(error: e); }
+	){
 		local Int is tc: cstrOf(s: template);
 		local Int is outAddr: base:sysinternal:File:pal_file_temp(tpl_cstr: tc);
 		if({ outAddr == 0 }, {

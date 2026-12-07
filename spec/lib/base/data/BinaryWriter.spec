@@ -363,4 +363,14 @@ Class is BinaryWriter{
 		});
 		return out;
 	}
+
+	## Releases the native buffer owned by this [BinaryWriter].
+	Function is destroy(){
+		if({ bufPtr != 0 }, {
+			Mem:free(ptr: bufPtr);
+			bufPtr: 0;
+		});
+		len: 0;
+		cap: 0;
+	}
 }

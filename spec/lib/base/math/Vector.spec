@@ -175,7 +175,11 @@ Class is Vector{
 		});
 		while({ i < n }, {
 			local Int is off2: i * 8;
-			storeF64(ptr: dPtr, byteOffset: off2, val: loadF64(ptr: aPtr, byteOffset: off2) * loadF64(ptr: bPtr, byteOffset: off2) + loadF64(ptr: cPtr, byteOffset: off2));
+			storeF64(
+				ptr: dPtr,
+				byteOffset: off2,
+				val: loadF64(ptr: aPtr, byteOffset: off2) * loadF64(ptr: bPtr, byteOffset: off2) + loadF64(ptr: cPtr, byteOffset: off2)
+			);
 			i: i + 1;
 		});
 	}

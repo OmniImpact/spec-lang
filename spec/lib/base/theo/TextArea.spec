@@ -258,6 +258,26 @@ Class of Widget is TextArea{
 		return false;
 	}
 
+	local Function is insertNewlineAtCursor(){
+		local String is cur: lines:get(index: cursorRow);
+		local String is left: cur:substring(start: 0, end: cursorCol);
+		local String is right: cur:substring(start: cursorCol, end: cur:length());
+		lines:set(index: cursorRow, item: left);
+		local Array of String is nextLines: Array();
+		local Int is i: 0;
+		while({ i < lines:length() }, {
+			nextLines:add(item: lines:get(index: i));
+			if({ i == cursorRow }, {
+				nextLines:add(item: right);
+			});
+			i: i + 1;
+		});
+		lines: nextLines;
+		cursorRow: cursorRow + 1;
+		cursorCol: 0;
+		notifyChanged();
+	}
+
 	## Performs handle key ([event]), returning `true` on success.
 	replace Function of Boolean is handleKey(KeyEvent is event){
 		if({ !focusTarget:focused }, { return false; });
@@ -306,23 +326,7 @@ Class of Widget is TextArea{
 			return true;
 		});
 		if({ event:isEnter() }, {
-			local String is cur: lines:get(index: cursorRow);
-			local String is left: cur:substring(start: 0, end: cursorCol);
-			local String is right: cur:substring(start: cursorCol, end: cur:length());
-			lines:set(index: cursorRow, item: left);
-			local Array of String is nextLines: Array();
-			local Int is i: 0;
-			while({ i < lines:length() }, {
-				nextLines:add(item: lines:get(index: i));
-				if({ i == cursorRow }, {
-					nextLines:add(item: right);
-				});
-				i: i + 1;
-			});
-			lines: nextLines;
-			cursorRow: cursorRow + 1;
-			cursorCol: 0;
-			notifyChanged();
+			insertNewlineAtCursor();
 			return true;
 		});
 		if({ event:isBackspace() }, {

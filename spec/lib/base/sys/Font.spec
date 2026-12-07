@@ -7,6 +7,7 @@ Class is Font{
 	merge [[String]] is using: [
 		['base', 'sys', as Mem()],
 		['base', 'sys', as File()],
+		['base', 'sys', as Defer()],
 		['base', 'sys', [OpenTypeGpos, SpinLock]],
 		['base', 'struct', Array],
 		['base', 'math', Math],
@@ -166,7 +167,13 @@ Class is Font{
 				local Float is shiftX: math:toFloat(value: phase) * 0.25;
 				base:sysinternal:Font:pal_font_hmetrics(handle: fh, cp: cp, out_2_i32_ptr: metricsAddr);
 				local Int is adv: Mem:loadS32(ptr: metricsAddr, byteOffset: 0);
-				local Int is boxRet: base:sysinternal:Font:pal_font_glyph_box_subpixel(handle: fh, cp: cp, pixel_height: pixelHeight, shift_x: shiftX, out_4_i32_ptr: metricsAddr);
+				local Int is boxRet: base:sysinternal:Font:pal_font_glyph_box_subpixel(
+					handle: fh,
+					cp: cp,
+					pixel_height: pixelHeight,
+					shift_x: shiftX,
+					out_4_i32_ptr: metricsAddr
+				);
 				local Int is isColor: if({ boxRet == 2 }, { 1 }, { 0 });
 				local Int is bpp: if({ isColor != 0 }, { 4 }, { 1 });
 				local Int is x0: Mem:loadS32(ptr: metricsAddr, byteOffset: 0);
@@ -592,16 +599,21 @@ Class is Font{
 		return found;
 	}
 
+	local Function of Int is resolveEmojiHandleFor(Int is cp){
+		Font:fallbackLock:lock();
+		push(action: local Function(){ Font:fallbackLock:unlock(); });
+		local Int is eh: ensureEmojiHandleLocked();
+		if({ eh > 0 && base:sysinternal:Font:pal_font_has_glyph(handle: eh, cp: cp) != 0 }, {
+			return eh;
+		});
+		return 0;
+	}
+
 	local Function of Int is resolveHandleForWithHint(Int is cp, Boolean is preferEmoji){
 		if({ cp < 128 }, { return handle; });
 		if({ preferEmoji && !isFallbackFont }, {
-			Font:fallbackLock:lock();
-			local Int is eh: ensureEmojiHandleLocked();
-			if({ eh > 0 && base:sysinternal:Font:pal_font_has_glyph(handle: eh, cp: cp) != 0 }, {
-				Font:fallbackLock:unlock();
-				return eh;
-			});
-			Font:fallbackLock:unlock();
+			local Int is eh: resolveEmojiHandleFor(cp: cp);
+			if({ eh > 0 }, { return eh; });
 		});
 		if({ hasGlyph(cp: cp) }, { return handle; });
 		local Int is i: 0;
@@ -848,6 +860,168 @@ Class is Font{
 		close();
 	}
 
+	local Function is blitGlyph(
+		Int is pixelsAddr,
+		Int is bufW,
+		Int is minX,
+		Int is maxX,
+		Int is minY,
+		Int is maxY,
+		Int is dstX0,
+		Int is dstY0,
+		Int is gw,
+		Int is gh,
+		Int is buf,
+		Int is isColor,
+		Boolean is tintColorEmoji,
+		Int is fgA,
+		Int is fgR,
+		Int is fgG,
+		Int is fgB,
+		Int is boostNum
+	){
+		local Int is gy: 0;
+		while({ gy < gh }, {
+			local Int is py: dstY0 + gy;
+			if({ py >= minY && py < maxY }, {
+				local Int is rowBase: py * bufW;
+				local Int is gRowBase: gy * gw;
+				local Int is gx: 0;
+				while({ gx < gw }, {
+					local Int is px: dstX0 + gx;
+					if({ px >= minX && px < maxX }, {
+						if({ isColor != 0 }, {
+							blitColorPixel(
+								pixelsAddr: pixelsAddr,
+								pOff: (rowBase + px) * 4,
+								src: Mem:loadI32(ptr: buf, byteOffset: (gRowBase + gx) * 4),
+								tintColorEmoji: tintColorEmoji,
+								fgA: fgA,
+								fgR: fgR,
+								fgG: fgG,
+								fgB: fgB
+							);
+						}, {
+							blitAlphaPixel(
+								pixelsAddr: pixelsAddr,
+								pOff: (rowBase + px) * 4,
+								rawCov: Mem:loadByte(ptr: buf, byteOffset: gRowBase + gx) & 255,
+								boostNum: boostNum,
+								fgA: fgA,
+								fgR: fgR,
+								fgG: fgG,
+								fgB: fgB
+							);
+						});
+					});
+					gx: gx + 1;
+				});
+			});
+			gy: gy + 1;
+		});
+	}
+
+	local Function is blitColorPixel(Int is pixelsAddr, Int is pOff, Int is src, Boolean is tintColorEmoji, Int is fgA, Int is fgR, Int is fgG, Int is fgB){
+		local Int is srcA: (src >> 24) & 255;
+		if({ srcA <= 0 }, { return; });
+		local Int is effA: (srcA * fgA) / 255;
+		local Int is invA: 255 - effA;
+		local Int is bg: Mem:loadI32(ptr: pixelsAddr, byteOffset: pOff);
+		local Int is bgA: (bg >> 24) & 255;
+		local Int is bgR: (bg >> 16) & 255;
+		local Int is bgG: (bg >> 8) & 255;
+		local Int is bgB: bg & 255;
+		local Int is outA: effA + (bgA * invA) / 255;
+		local Int is srcR: (src >> 16) & 255;
+		local Int is srcG: (src >> 8) & 255;
+		local Int is srcB: src & 255;
+		local Int is r: 0;
+		local Int is g: 0;
+		local Int is b: 0;
+		if({ tintColorEmoji }, {
+			local Int is premulLum: (77 * srcR + 150 * srcG + 29 * srcB) / 255;
+			local Int is lum: (premulLum * 255) / srcA;
+			if({ lum > 255 }, { lum: 255; });
+			local Int is invLum: 255 - lum;
+			local Int is tintEffA: (effA * invLum) / 255;
+			local Int is tintInvA: 255 - tintEffA;
+			outA: tintEffA + (bgA * tintInvA) / 255;
+			r: (fgR * tintEffA + bgR * tintInvA) / 255;
+			g: (fgG * tintEffA + bgG * tintInvA) / 255;
+			b: (fgB * tintEffA + bgB * tintInvA) / 255;
+		}, {
+			r: (srcR * fgA) / 255 + (bgR * invA) / 255;
+			g: (srcG * fgA) / 255 + (bgG * invA) / 255;
+			b: (srcB * fgA) / 255 + (bgB * invA) / 255;
+		});
+		if({ outA > 255 }, { outA: 255; });
+		if({ r > 255 }, { r: 255; });
+		if({ g > 255 }, { g: 255; });
+		if({ b > 255 }, { b: 255; });
+		Mem:storeI32(ptr: pixelsAddr, byteOffset: pOff, val: (outA << 24) | (r << 16) | (g << 8) | b);
+	}
+
+	local Function is blitAlphaPixel(Int is pixelsAddr, Int is pOff, Int is rawCov, Int is boostNum, Int is fgA, Int is fgR, Int is fgG, Int is fgB){
+		local Int is cov: rawCov;
+		if({ cov <= 0 }, { return; });
+		if({ boostNum > 0 }, {
+			cov: cov + ((cov * (255 - cov) * boostNum) >> 16);
+			if({ cov > 255 }, { cov: 255; });
+		});
+		local Int is a: (cov * fgA) / 255;
+		local Int is invA: 255 - a;
+		local Int is bg: Mem:loadI32(ptr: pixelsAddr, byteOffset: pOff);
+		local Int is bgA: (bg >> 24) & 255;
+		local Int is bgR: (bg >> 16) & 255;
+		local Int is bgG: (bg >> 8) & 255;
+		local Int is bgB: bg & 255;
+		local Int is outA: a + (bgA * invA) / 255;
+		local Int is r: (fgR * a + bgR * invA) / 255;
+		local Int is g: (fgG * a + bgG * invA) / 255;
+		local Int is b: (fgB * a + bgB * invA) / 255;
+		Mem:storeI32(ptr: pixelsAddr, byteOffset: pOff, val: (outA << 24) | (r << 16) | (g << 8) | b);
+	}
+
+	local Function of Float is drawCodePointStep(
+		Int is cp, Boolean is hasVs16, Int is pixelsAddr, Int is bufW, Int is minX, Int is maxX, Int is minY, Int is maxY,
+		Int is pixelHeight, Float is scale, Float is tracking, Float is xpos, Int is baseline,
+		Int is fgA, Int is fgR, Int is fgG, Int is fgB, Int is boostNum, Boolean is tintColorEmoji,
+		Int is prevCp, Int is prevH, Array of Int is outPrev
+	){
+		local Int is gHandle: resolveHandleForWithHint(cp: cp, preferEmoji: isEmojiCandidate(cp: cp, hasVs16: hasVs16));
+		local Float is gScale: if({ gHandle == handle }, { scale }, { base:sysinternal:Font:pal_font_scale(handle: gHandle, pixel_height: pixelHeight) });
+		local Float is nextX: xpos;
+		if({ prevCp != 0 && prevH == gHandle }, {
+			nextX: nextX + math:toFloat(value: kernAdvanceFor(fontHandle: gHandle, cp1: prevCp, cp2: cp)) * gScale;
+		});
+		local Int is basePx: math:toInt(value: math:floor(value: nextX));
+		local Int is phase: math:toInt(value: math:floor(value: (nextX - math:toFloat(value: basePx)) * 4.0));
+		if({ phase < 0 }, { phase: 0; });
+		if({ phase > 3 }, { phase: 3; });
+
+		local Int is eOff: lookupOrRasterizeGlyph(fh: gHandle, cp: cp, pixelHeight: pixelHeight, phase: phase);
+		local Int is adv: 0;
+		if({ eOff >= 0 }, {
+			local Int is x0: Mem:loadI64(ptr: glyphCachePtr, byteOffset: eOff + 8);
+			local Int is y0: Mem:loadI64(ptr: glyphCachePtr, byteOffset: eOff + 16);
+			local Int is gw: Mem:loadI64(ptr: glyphCachePtr, byteOffset: eOff + 24);
+			local Int is gh: Mem:loadI64(ptr: glyphCachePtr, byteOffset: eOff + 32);
+			local Int is buf: Mem:loadI64(ptr: glyphCachePtr, byteOffset: eOff + 40);
+			adv: Mem:loadI64(ptr: glyphCachePtr, byteOffset: eOff + 48);
+			local Int is isColor: Mem:loadI64(ptr: glyphCachePtr, byteOffset: eOff + 56);
+			if({ gw > 0 && gh > 0 && buf != 0 }, {
+				blitGlyph(
+					pixelsAddr: pixelsAddr, bufW: bufW, minX: minX, maxX: maxX, minY: minY, maxY: maxY,
+					dstX0: basePx + x0, dstY0: baseline + y0, gw: gw, gh: gh, buf: buf, isColor: isColor,
+					tintColorEmoji: tintColorEmoji, fgA: fgA, fgR: fgR, fgG: fgG, fgB: fgB, boostNum: boostNum
+				);
+			});
+		});
+		outPrev:set(index: 0, item: cp);
+		outPrev:set(index: 1, item: gHandle);
+		return nextX + math:toFloat(value: adv) * gScale + tracking;
+	}
+
 	## Alpha-blends UTF-8 [text] at ([x], [y]) into an ARGB8888 buffer at [pixelsAddr].
 	Function of Boolean is drawText(
 		Int is pixelsAddr,
@@ -867,9 +1041,9 @@ Class is Font{
 		Boolean is tintColorEmoji: false
 	){
 		cacheLock:lock();
+		push(action: local Function(){ cacheLock:unlock(); });
 		lastDrawAdvancePx: 0;
 		if({ handle <= 0 || pixelsAddr == 0 || bufW <= 0 || bufH <= 0 || pixelHeight <= 0 || text == '' }, {
-			cacheLock:unlock();
 			return false;
 		});
 		local Int is minX: if({ clipW >= 0 && clipX > 0 }, { clipX }, { 0 });
@@ -877,7 +1051,6 @@ Class is Font{
 		local Int is minY: if({ clipH >= 0 && clipY > 0 }, { clipY }, { 0 });
 		local Int is maxY: if({ clipH >= 0 && clipY + clipH < bufH }, { clipY + clipH }, { bufH });
 		if({ minX >= maxX || minY >= maxY }, {
-			cacheLock:unlock();
 			return true;
 		});
 		ensureMetricsBuf();
@@ -926,129 +1099,20 @@ Class is Font{
 				}, {
 					if({ cp >= 32 && !isVariationSelector(cp: cp) }, {
 						local Boolean is hasVs16: (idx < len) && (utf8CodeAt(text: text, idx: idx, len: len) == 65039);
-						local Int is gHandle: resolveHandleForWithHint(cp: cp, preferEmoji: isEmojiCandidate(cp: cp, hasVs16: hasVs16));
-						local Float is gScale: if({ gHandle == handle }, { scale }, { base:sysinternal:Font:pal_font_scale(handle: gHandle, pixel_height: pixelHeight) });
-						if({ prevCp != 0 && prevH == gHandle }, {
-							local Int is kern: kernAdvanceFor(fontHandle: gHandle, cp1: prevCp, cp2: cp);
-							xpos: xpos + math:toFloat(value: kern) * gScale;
-						});
-						local Int is basePx: math:toInt(value: math:floor(value: xpos));
-						local Float is fracX: xpos - math:toFloat(value: basePx);
-						local Int is phase: math:toInt(value: math:floor(value: fracX * 4.0));
-						if({ phase < 0 }, { phase: 0; });
-						if({ phase > 3 }, { phase: 3; });
-
-						local Int is eOff: lookupOrRasterizeGlyph(fh: gHandle, cp: cp, pixelHeight: pixelHeight, phase: phase);
-						local Int is adv: 0;
-						local Int is x0: 0;
-						local Int is y0: 0;
-						local Int is gw: 0;
-						local Int is gh: 0;
-						local Int is buf: 0;
-						local Int is isColor: 0;
-						if({ eOff >= 0 }, {
-							x0: Mem:loadI64(ptr: glyphCachePtr, byteOffset: eOff + 8);
-							y0: Mem:loadI64(ptr: glyphCachePtr, byteOffset: eOff + 16);
-							gw: Mem:loadI64(ptr: glyphCachePtr, byteOffset: eOff + 24);
-							gh: Mem:loadI64(ptr: glyphCachePtr, byteOffset: eOff + 32);
-							buf: Mem:loadI64(ptr: glyphCachePtr, byteOffset: eOff + 40);
-							adv: Mem:loadI64(ptr: glyphCachePtr, byteOffset: eOff + 48);
-							isColor: Mem:loadI64(ptr: glyphCachePtr, byteOffset: eOff + 56);
-						});
-
-						if({ gw > 0 && gh > 0 && buf != 0 }, {
-							local Int is dstX0: basePx + x0;
-							local Int is dstY0: baseline + y0;
-							local Int is gy: 0;
-							while({ gy < gh }, {
-								local Int is py: dstY0 + gy;
-								if({ py >= minY && py < maxY }, {
-									local Int is rowBase: py * bufW;
-									local Int is gRowBase: gy * gw;
-									local Int is gx: 0;
-									while({ gx < gw }, {
-										local Int is px: dstX0 + gx;
-										if({ px >= minX && px < maxX }, {
-											if({ isColor != 0 }, {
-												local Int is src: Mem:loadI32(ptr: buf, byteOffset: (gRowBase + gx) * 4);
-												local Int is srcA: (src >> 24) & 255;
-												if({ srcA > 0 }, {
-													local Int is effA: (srcA * fgA) / 255;
-													local Int is invA: 255 - effA;
-													local Int is pOff: (rowBase + px) * 4;
-													local Int is bg: Mem:loadI32(ptr: pixelsAddr, byteOffset: pOff);
-													local Int is bgA: (bg >> 24) & 255;
-													local Int is bgR: (bg >> 16) & 255;
-													local Int is bgG: (bg >> 8) & 255;
-													local Int is bgB: bg & 255;
-													local Int is outA: effA + (bgA * invA) / 255;
-													local Int is srcR: (src >> 16) & 255;
-													local Int is srcG: (src >> 8) & 255;
-													local Int is srcB: src & 255;
-													local Int is r: 0;
-													local Int is g: 0;
-													local Int is b: 0;
-													if({ tintColorEmoji }, {
-														local Int is premulLum: (77 * srcR + 150 * srcG + 29 * srcB) / 255;
-														local Int is lum: (premulLum * 255) / srcA;
-														if({ lum > 255 }, { lum: 255; });
-														local Int is invLum: 255 - lum;
-														local Int is tintEffA: (effA * invLum) / 255;
-														local Int is tintInvA: 255 - tintEffA;
-														outA: tintEffA + (bgA * tintInvA) / 255;
-														r: (fgR * tintEffA + bgR * tintInvA) / 255;
-														g: (fgG * tintEffA + bgG * tintInvA) / 255;
-														b: (fgB * tintEffA + bgB * tintInvA) / 255;
-													}, {
-														r: (srcR * fgA) / 255 + (bgR * invA) / 255;
-														g: (srcG * fgA) / 255 + (bgG * invA) / 255;
-														b: (srcB * fgA) / 255 + (bgB * invA) / 255;
-													});
-													if({ outA > 255 }, { outA: 255; });
-													if({ r > 255 }, { r: 255; });
-													if({ g > 255 }, { g: 255; });
-													if({ b > 255 }, { b: 255; });
-													Mem:storeI32(ptr: pixelsAddr, byteOffset: pOff, val: (outA << 24) | (r << 16) | (g << 8) | b);
-												});
-											}, {
-												local Int is cov: Mem:loadByte(ptr: buf, byteOffset: gRowBase + gx) & 255;
-												if({ cov > 0 }, {
-													if({ boostNum > 0 }, {
-														cov: cov + ((cov * (255 - cov) * boostNum) >> 16);
-														if({ cov > 255 }, { cov: 255; });
-													});
-													local Int is a: (cov * fgA) / 255;
-													local Int is invA: 255 - a;
-													local Int is pOff: (rowBase + px) * 4;
-													local Int is bg: Mem:loadI32(ptr: pixelsAddr, byteOffset: pOff);
-													local Int is bgA: (bg >> 24) & 255;
-													local Int is bgR: (bg >> 16) & 255;
-													local Int is bgG: (bg >> 8) & 255;
-													local Int is bgB: bg & 255;
-													local Int is outA: a + (bgA * invA) / 255;
-													local Int is r: (fgR * a + bgR * invA) / 255;
-													local Int is g: (fgG * a + bgG * invA) / 255;
-													local Int is b: (fgB * a + bgB * invA) / 255;
-													Mem:storeI32(ptr: pixelsAddr, byteOffset: pOff, val: (outA << 24) | (r << 16) | (g << 8) | b);
-												});
-											});
-										});
-										gx: gx + 1;
-									});
-								});
-								gy: gy + 1;
-							});
-						});
-
-						xpos: xpos + math:toFloat(value: adv) * gScale + tracking;
-						prevCp: cp;
-						prevH: gHandle;
+						local Array of Int is prevOut: Array([prevCp, prevH]);
+						xpos: drawCodePointStep(
+							cp: cp, hasVs16: hasVs16, pixelsAddr: pixelsAddr, bufW: bufW, minX: minX, maxX: maxX, minY: minY, maxY: maxY,
+							pixelHeight: pixelHeight, scale: scale, tracking: tracking, xpos: xpos, baseline: baseline,
+							fgA: fgA, fgR: fgR, fgG: fgG, fgB: fgB, boostNum: boostNum, tintColorEmoji: tintColorEmoji,
+							prevCp: prevCp, prevH: prevH, outPrev: prevOut
+						);
+						prevCp: prevOut:get(index: 0);
+						prevH: prevOut:get(index: 1);
 					});
 				});
 			});
 		});
 		lastDrawAdvancePx: math:toInt(value: math:round(value: xpos - math:toFloat(value: x)));
-		cacheLock:unlock();
 		return true;
 	}
 

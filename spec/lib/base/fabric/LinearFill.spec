@@ -189,6 +189,59 @@ Class of FillStyle, FillStyleBase is LinearFill{
 	}
 
 	## Executes render rows with [pixelsPtr], [strideW], [x], [y], ....
+	local Function of Float is evalLinearFastT(
+		Float is u,
+		Float is v,
+		Float is ux,
+		Float is uy,
+		Float is linHalfSpan,
+		Float is linEdge,
+		Float is linLo,
+		Float is linSpan,
+		Float is b,
+		Float is lo,
+		Float is spanR,
+		Boolean is reflected
+	){
+		local Float is proj: (u - centerX) * ux + (v - centerY) * uy;
+		if({ reflected }, {
+			local Float is absP: if({ proj < 0.0 }, { 0.0 - proj }, { proj });
+			local Float is dist: absP / linHalfSpan;
+			if({ b <= 0.001 }, { return if({ dist <= 0.01 }, { 1.0 }, { 0.0 }); });
+			if({ b >= 0.999 }, { return 1.0; });
+			return 1.0 - Color:clamp01(v: (dist - lo) / spanR);
+		});
+		local Float is pos: 0.5 + proj / (2.0 * linHalfSpan);
+		if({ b <= 0.001 }, { return if({ pos >= 0.5 }, { 1.0 }, { 0.0 }); });
+		if({ b >= 0.999 }, { return 0.5; });
+		if({ b > 0.5 }, {
+			if({ pos <= linEdge }, { return Color:clamp01(v: pos / linEdge) * 0.5; });
+			if({ pos >= b }, { return 0.5 + Color:clamp01(v: (pos - b) / linEdge) * 0.5; });
+			return 0.5;
+		});
+		return Color:clamp01(v: (pos - linLo) / linSpan);
+	}
+
+	local Function of Float is computeLinHalfSpan(Float is ux, Float is uy){
+		local Float is linHalfSpan: 0.5;
+		if({ bounds == GradientBounds:CIRCUMSCRIBE }, {
+			local Float is p00: (0.0 - centerX) * ux + (0.0 - centerY) * uy;
+			local Float is p10: (1.0 - centerX) * ux + (0.0 - centerY) * uy;
+			local Float is p01: (0.0 - centerX) * ux + (1.0 - centerY) * uy;
+			local Float is p11: (1.0 - centerX) * ux + (1.0 - centerY) * uy;
+			local Float is a00: if({ p00 < 0.0 }, { 0.0 - p00 }, { p00 });
+			local Float is a10: if({ p10 < 0.0 }, { 0.0 - p10 }, { p10 });
+			local Float is a01: if({ p01 < 0.0 }, { 0.0 - p01 }, { p01 });
+			local Float is a11: if({ p11 < 0.0 }, { 0.0 - p11 }, { p11 });
+			linHalfSpan: a00;
+			if({ a10 > linHalfSpan }, { linHalfSpan: a10; });
+			if({ a01 > linHalfSpan }, { linHalfSpan: a01; });
+			if({ a11 > linHalfSpan }, { linHalfSpan: a11; });
+			if({ linHalfSpan < 0.001 }, { linHalfSpan: 0.001; });
+		});
+		return linHalfSpan;
+	}
+
 	replace Function is renderRows(
 		Int is pixelsPtr, Int is strideW,
 		Int is x, Int is y, Int is w, Int is h,
@@ -214,22 +267,7 @@ Class of FillStyle, FillStyleBase is LinearFill{
 		local Float is rad: (angleDeg * pi()) / 180.0;
 		local Float is ux: cos(value: rad);
 		local Float is uy: sin(value: rad);
-		local Float is linHalfSpan: 0.5;
-		if({ bounds == GradientBounds:CIRCUMSCRIBE }, {
-			local Float is p00: (0.0 - centerX) * ux + (0.0 - centerY) * uy;
-			local Float is p10: (1.0 - centerX) * ux + (0.0 - centerY) * uy;
-			local Float is p01: (0.0 - centerX) * ux + (1.0 - centerY) * uy;
-			local Float is p11: (1.0 - centerX) * ux + (1.0 - centerY) * uy;
-			local Float is a00: if({ p00 < 0.0 }, { 0.0 - p00 }, { p00 });
-			local Float is a10: if({ p10 < 0.0 }, { 0.0 - p10 }, { p10 });
-			local Float is a01: if({ p01 < 0.0 }, { 0.0 - p01 }, { p01 });
-			local Float is a11: if({ p11 < 0.0 }, { 0.0 - p11 }, { p11 });
-			linHalfSpan: a00;
-			if({ a10 > linHalfSpan }, { linHalfSpan: a10; });
-			if({ a01 > linHalfSpan }, { linHalfSpan: a01; });
-			if({ a11 > linHalfSpan }, { linHalfSpan: a11; });
-			if({ linHalfSpan < 0.001 }, { linHalfSpan: 0.001; });
-		});
+		local Float is linHalfSpan: computeLinHalfSpan(ux: ux, uy: uy);
 		local Float is sm: Color:clamp01(v: smooth);
 		local Boolean is useQuant: sm < 0.99;
 		local Int is qSteps: 2 + (((sm * sm) * 254.0 + 0.5) as Int);
@@ -256,45 +294,62 @@ Class of FillStyle, FillStyleBase is LinearFill{
 				if({ cov > 0.0 }, {
 					local Float is u: ((px - x) as Float + 0.5) / wf;
 					if({ fastFx }, {
-						local Float is proj: (u - centerX) * ux + (v - centerY) * uy;
-						local Float is t: 0.0;
-						if({ reflected }, {
-							local Float is absP: if({ proj < 0.0 }, { 0.0 - proj }, { proj });
-							local Float is dist: absP / linHalfSpan;
-							if({ b <= 0.001 }, {
-								t: if({ dist <= 0.01 }, { 1.0 }, { 0.0 });
-							}, { if({ b >= 0.999 }, {
-								t: 1.0;
-							}, {
-								t: 1.0 - Color:clamp01(v: (dist - lo) / spanR);
-							}); });
-						}, {
-							local Float is pos: 0.5 + proj / (2.0 * linHalfSpan);
-							if({ b <= 0.001 }, {
-								t: if({ pos >= 0.5 }, { 1.0 }, { 0.0 });
-							}, { if({ b >= 0.999 }, {
-								t: 0.5;
-							}, { if({ b > 0.5 }, {
-								if({ pos <= linEdge }, {
-									t: Color:clamp01(v: pos / linEdge) * 0.5;
-								}, { if({ pos >= b }, {
-									t: 0.5 + Color:clamp01(v: (pos - b) / linEdge) * 0.5;
-								}, {
-									t: 0.5;
-								}); });
-							}, {
-								t: Color:clamp01(v: (pos - linLo) / linSpan);
-							}); }); });
-						});
+						local Float is t: evalLinearFastT(
+							u: u,
+							v: v,
+							ux: ux,
+							uy: uy,
+							linHalfSpan: linHalfSpan,
+							linEdge: linEdge,
+							linLo: linLo,
+							linSpan: linSpan,
+							b: b,
+							lo: lo,
+							spanR: spanR,
+							reflected: reflected
+						);
 						if({ useQuant }, {
 							local Int is qi: ((t * qMaxIdx) + 0.5) as Int;
 							t: (qi as Float) / qMaxIdx;
 						});
-						blendFastFxPixel(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, aR: aR, aG: aG, aB: aB, aA: aA, bR: bR, bG: bG, bB: bB, bA: bA, bri: brightness, t: t, cov: cov);
+						blendFastFxPixel(
+							pixelsPtr: pixelsPtr,
+							strideW: strideW,
+							px: px,
+							py: py,
+							cX0: cX0,
+							cY0: cY0,
+							cX1: cX1,
+							cY1: cY1,
+							aR: aR,
+							aG: aG,
+							aB: aB,
+							aA: aA,
+							bR: bR,
+							bG: bG,
+							bB: bB,
+							bA: bA,
+							bri: brightness,
+							t: t,
+							cov: cov
+						);
 					}, {
 						local Color is c: sampleAt(u: u, v: v);
 						local Int is ab: (((c:alpha() as Float) * cov) + 0.5) as Int;
-						blendDirect(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: c:red(), srcG: c:green(), srcB: c:blue(), srcA: ab);
+						blendDirect(
+							pixelsPtr: pixelsPtr,
+							strideW: strideW,
+							px: px,
+							py: py,
+							cX0: cX0,
+							cY0: cY0,
+							cX1: cX1,
+							cY1: cY1,
+							srcR: c:red(),
+							srcG: c:green(),
+							srcB: c:blue(),
+							srcA: ab
+						);
 					});
 				});
 				px: px + 1;

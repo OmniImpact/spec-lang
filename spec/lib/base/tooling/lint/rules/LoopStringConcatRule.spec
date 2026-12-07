@@ -71,6 +71,37 @@ Class of LintRule is LoopStringConcatRule{
 		});
 	}
 
+	local Function of String is classNamespace(ClassInfo is c){
+		local Int is mi: 0;
+		while({ mi < c:members:length() }, {
+			local Member is m: c:members:get(index: mi);
+			if({ m:name == 'namespace' && m:hasInit }, {
+				local Array of String is segs: Array();
+				match(on: m:initExpr, when: [
+					Expression:ArrayLit: local Function([Expression] is items){
+						local Int is ii: 0;
+						while({ ii < items:length() }, {
+							match(on: items:get(index: ii), when: [
+								Expression:StringLit: local Function(String is v){ segs:add(item: v); }
+							], default: {});
+							ii++;
+						});
+					}
+				], default: {});
+				if({ segs:length() > 0 }, { return segs:join(separator: ':'); });
+			});
+			mi++;
+		});
+		return '';
+	}
+
+	replace Function is checkClass(ClassInfo is classDef, [LintIssue] is issues){
+		if({ classNamespace(c: classDef) == 'base:core' || classDef:name == 'Array' }, {
+			return;
+		});
+		traverseClass(classDef: classDef, issues: issues);
+	}
+
 	replace Function is checkExpression(Expression is expr, [LintIssue] is issues){
 		match(on: expr, when: [
 			Expression:Call: local Function(CallData is cd){

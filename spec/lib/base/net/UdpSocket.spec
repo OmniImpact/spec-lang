@@ -34,7 +34,11 @@ Class is UdpSocket{
 	}
 
 	## Binds a UDP socket to [host]:[port] (`port: 0` requests an ephemeral OS port).
-	Function of UdpSocket is bind(String is host: '0.0.0.0', Int is port: 0, Function is onError: local Function(SpecError of NetError is error){ :raiseError(error: error); }){
+	Function of UdpSocket is bind(
+		String is host: '0.0.0.0',
+		Int is port: 0,
+		Function is onError: local Function(SpecError of NetError is error){ :raiseError(error: error); }
+	){
 		local UdpSocket is s: UdpSocket:init();
 		local Int is fd: Socket:rawUdpBind(hostCstr: s:cstrAddr(s: host), port: port);
 		if({ fd < 0 }, {
@@ -53,7 +57,12 @@ Class is UdpSocket{
 	}
 
 	## Sends raw bytes [data] to [host]:[port].
-	Function of Int is sendTo(String is host, Int is port, List of Byte is data, Function is onError: local Function(SpecError of NetError is error){ :raiseError(error: error); }){
+	Function of Int is sendTo(
+		String is host,
+		Int is port,
+		List of Byte is data,
+		Function is onError: local Function(SpecError of NetError is error){ :raiseError(error: error); }
+	){
 		if({ isClosed }, {
 			if({ Mem:hasClosure(cb: onError) }, { onError(SpecError(kind: NetError:IO_ERROR, description: 'UDP socket is closed')); });
 			return -1;
@@ -68,7 +77,12 @@ Class is UdpSocket{
 	}
 
 	## Sends UTF-8 [text] to [host]:[port].
-	Function of Int is sendStringTo(String is host, Int is port, String is text, Function is onError: local Function(SpecError of NetError is error){ :raiseError(error: error); }){
+	Function of Int is sendStringTo(
+		String is host,
+		Int is port,
+		String is text,
+		Function is onError: local Function(SpecError of NetError is error){ :raiseError(error: error); }
+	){
 		if({ isClosed }, {
 			if({ Mem:hasClosure(cb: onError) }, { onError(SpecError(kind: NetError:IO_ERROR, description: 'UDP socket is closed')); });
 			return -1;

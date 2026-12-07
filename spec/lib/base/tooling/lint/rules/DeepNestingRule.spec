@@ -28,6 +28,23 @@ Class of LintRule is DeepNestingRule{
 		return name == 'if' || name == 'unless' || name == 'while' || name == 'times' || name == 'each' || name == 'forever' || name == 'repeat' || name == 'for' || name == 'match';
 	}
 
+	local Function of Boolean is isElseIfBranch(NamedArg is arg, Int is argIndex, String is callName){
+		if({ callName != 'if' }, { return false; });
+		if({ arg:name != 'else' && !(arg:name == '' && argIndex == 2) }, { return false; });
+		return match(on: arg:value, when: [
+			Expression:AnonFn: local Function of Boolean(Type is _rt, [Parameter] is _ps, [Statement] is body){
+				if({ body:length() != 1 }, { return false; });
+				return match(on: body:get(index: 0), when: [
+					Statement:Expr: local Function of Boolean(Expression is e){
+						return match(on: e, when: [
+							Expression:Call: local Function of Boolean(CallData is inner){ return inner:name == 'if'; }
+						], default: { false });
+					}
+				], default: { false });
+			}
+		], default: { false });
+	}
+
 	local Function is walkExpr(Expression is expr, Int is depth){
 		match(on: expr, when: [
 			Expression:Call: local Function(CallData is cd){
@@ -44,7 +61,7 @@ Class of LintRule is DeepNestingRule{
 				local Int is ai: 0;
 				while({ ai < cd:args:length() }, {
 					local NamedArg is arg: cd:args:get(index: ai);
-					local Int is argDepth: if({ arg:name == 'cond' }, { depth }, { nextDepth });
+					local Int is argDepth: if({ arg:name == 'cond' || isElseIfBranch(arg: arg, argIndex: ai, callName: cd:name) }, { depth }, { nextDepth });
 					walkExpr(expr: arg:value, depth: argDepth);
 					ai++;
 				});

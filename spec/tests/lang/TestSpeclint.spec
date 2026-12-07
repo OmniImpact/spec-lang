@@ -44,7 +44,7 @@ Class of SpecUnitTest is TestSpeclint{
 	}
 
 	Function is testCleanFixtureStaysClean(){
-		local [LintIssue] is issues: :lintSource(src: "Class is F{\n\tFunction is go(){\n\t\tlocal Int is x: 1;\n\t}\n}\n");
+		local [LintIssue] is issues: :lintSource(src: "Class is F{\n\tFunction of Int is go(){\n\t\tlocal Int is x: 1;\n\t\treturn x;\n\t}\n}\n");
 		Assert:areEqualInt(0, issues:length());
 	}
 
@@ -140,7 +140,7 @@ Class of SpecUnitTest is TestSpeclint{
 	}
 
 	Function is testInitShorthandNotice(){
-		local [LintIssue] is issues: :lintSource(src: "Class is F{\n\tFunction is go(){\n\t\tlocal Widget is w: Widget:init();\n\t}\n}\n");
+		local [LintIssue] is issues: :lintSource(src: "Class is F{\n\tFunction of Widget is go(){\n\t\tlocal Widget is w: Widget:init();\n\t\treturn w;\n\t}\n}\n");
 		Assert:areEqualInt(0, :countKind(issues: issues, wantWarnings: true));
 		Assert:areEqualInt(1, :countKind(issues: issues, wantWarnings: false));
 	}
@@ -164,7 +164,7 @@ Class of SpecUnitTest is TestSpeclint{
 	}
 
 	Function is testBlankLinesNotice(){
-		local [LintIssue] is issues: :lintSource(src: "Class is F{\n\n\n\n\tFunction is go(){\n\t\tlocal Int is x: 1;\n\t}\n}");
+		local [LintIssue] is issues: :lintSource(src: "Class is F{\n\n\n\n\tFunction of Int is go(){\n\t\tlocal Int is x: 1;\n\t\treturn x;\n\t}\n}");
 		Assert:areEqualInt(0, :countKind(issues: issues, wantWarnings: true));
 		Assert:areEqualInt(2, :countKind(issues: issues, wantWarnings: false));
 	}
@@ -185,18 +185,18 @@ Class of SpecUnitTest is TestSpeclint{
 	}
 
 	Function is testMergeUsingNotice(){
-		local [LintIssue] is bad: :lintSource(src: "Class is F{\n\treplace [[String]] is using: [\n\t\t['base', 'sys', as Conditional()],\n\t\t['base', 'sys', as Loops()]\n\t];\n\tFunction is go(){\n\t\tlocal Int is x: 1;\n\t}\n}\n");
+		local [LintIssue] is bad: :lintSource(src: "Class is F{\n\treplace [[String]] is using: [\n\t\t['base', 'sys', as Conditional()],\n\t\t['base', 'sys', as Loops()]\n\t];\n\tFunction of Int is go(){\n\t\tlocal Int is x: 1;\n\t\treturn x;\n\t}\n}\n");
 		Assert:areEqualInt(0, :countKind(issues: bad, wantWarnings: true));
 		Assert:areEqualInt(1, :countKind(issues: bad, wantWarnings: false));
-		local [LintIssue] is good: :lintSource(src: "Class is F{\n\tmerge [[String]] is using: [\n\t\t['base', 'struct', Map]\n\t];\n\tFunction is go(Map of String to Int is m){\n\t\tlocal Int is x: 1;\n\t}\n}\n");
+		local [LintIssue] is good: :lintSource(src: "Class is F{\n\tmerge [[String]] is using: [\n\t\t['base', 'struct', Map]\n\t];\n\tFunction of Int is go(Map of String to Int is m){\n\t\treturn m:length();\n\t}\n}\n");
 		Assert:areEqualInt(0, :countKind(issues: good, wantWarnings: false));
 	}
 
 	Function is testCompactUsingNotice(){
-		local [LintIssue] is bad: :lintSource(src: "Class is F{\n\tmerge [[String]] is using: [\n\t\t['base', 'theo', Panel],\n\t\t['base', 'theo', Row],\n\t\t['base', 'theo', Button]\n\t];\n\tFunction is go(Panel is p, Row is r, Button is b){\n\t\tlocal Int is x: 1;\n\t}\n}\n");
+		local [LintIssue] is bad: :lintSource(src: "Class is F{\n\tmerge [[String]] is using: [\n\t\t['base', 'theo', Panel],\n\t\t['base', 'theo', Row],\n\t\t['base', 'theo', Button]\n\t];\n\tFunction of Int is go(Panel is p, Row is r, Button is b){\n\t\tlocal Int is x: 1;\n\t\treturn x;\n\t}\n}\n");
 		Assert:areEqualInt(0, :countKind(issues: bad, wantWarnings: true));
 		Assert:areEqualInt(1, :countKind(issues: bad, wantWarnings: false));
-		local [LintIssue] is good: :lintSource(src: "Class is F{\n\tmerge [[String]] is using: [\n\t\t['base', 'theo', [Panel, Row, Button]]\n\t];\n\tFunction is go(Panel is p, Row is r, Button is b){\n\t\tlocal Int is x: 1;\n\t}\n}\n");
+		local [LintIssue] is good: :lintSource(src: "Class is F{\n\tmerge [[String]] is using: [\n\t\t['base', 'theo', [Panel, Row, Button]]\n\t];\n\tFunction of Int is go(Panel is p, Row is r, Button is b){\n\t\tlocal Int is x: 1;\n\t\treturn x;\n\t}\n}\n");
 		Assert:areEqualInt(0, :countKind(issues: good, wantWarnings: false));
 	}
 
@@ -206,7 +206,7 @@ Class of SpecUnitTest is TestSpeclint{
 		Assert:areEqualInt(3, :countKind(issues: bad, wantWarnings: true));
 
 		# Lossless widening casts (Byte -> Int, UInt8 -> UInt32, Float32 -> Float) and in-range literals stay silent
-		local [LintIssue] is good: :lintSource(src: "Class is F{\n\tFunction is go(Byte is b, UInt8 is u, Float32 is f32, Int is n){\n\t\tlocal Int is i: b as Int;\n\t\tlocal UInt32 is u32: u as UInt32;\n\t\tlocal Float is f64: f32 as Float;\n\t\tlocal Float is nf: n as Float;\n\t\tlocal UInt8 is lit: 255 as UInt8;\n\t}\n}\n");
+		local [LintIssue] is good: :lintSource(src: "Class is F{\n\tFunction of Float is go(Byte is b, UInt8 is u, Float32 is f32, Int is n){\n\t\tlocal Int is i: b as Int;\n\t\tlocal UInt32 is u32: u as UInt32;\n\t\tlocal Float is f64: f32 as Float;\n\t\tlocal Float is nf: n as Float;\n\t\tlocal UInt8 is lit: 255 as UInt8;\n\t\treturn (i as Float) + (u32 as Float) + f64 + nf + (lit as Float);\n\t}\n}\n");
 		Assert:areEqualInt(0, :countKind(issues: good, wantWarnings: true));
 		Assert:areEqualInt(0, :countKind(issues: good, wantWarnings: false));
 	}

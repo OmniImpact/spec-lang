@@ -89,8 +89,9 @@ Class is FtpClient{
 		if({ !r1:startsWith(prefix: '150') }, { return false; });
 		local Socket is data: Socket():connect(host: host, port: dp, timeoutMs: timeoutMs, onError: local Function(SpecError of NetError is _e){});
 		if({ !data:isOpen() }, { return false; });
-		data:sendString(text: content, onError: local Function(SpecError of NetError is _e){});
+		local Int is sent: data:sendString(text: content, onError: local Function(SpecError of NetError is _e){});
 		data:close();
+		if({ sent < 0 }, { return false; });
 		local String is r2: readReply();
 		return r2:startsWith(prefix: '226');
 	}

@@ -25,7 +25,23 @@ Class of LintRule is UnusedLocalRule{
 			Expression:Ident: local Function(String is n){
 				reads:set(key: n, value: '1');
 			},
+			Expression:Path: local Function([String] is segs){
+				if({ segs:length() > 0 }, {
+					reads:set(key: segs:get(index: 0), value: '1');
+				});
+			},
 			Expression:Call: local Function(CallData is cd){
+				local Boolean is bareCall: match(on: cd:target, when: [
+					Expression:Ident: local Function of Boolean(String is n){ return n == '' || n == ':' || n == 'this' || n == 'self'; },
+					Expression:Path: { false },
+					Expression:Call: { false },
+					Expression:FieldAccess: { false },
+					Expression:Index: { false },
+					Expression:Cast: { false }
+				], default: { true });
+				if({ bareCall && cd:name != '' }, {
+					reads:set(key: cd:name, value: '1');
+				});
 				markExprReads(expr: cd:target, reads: reads);
 				local Int is ai: 0;
 				while({ ai < cd:args:length() }, {
@@ -37,8 +53,8 @@ Class of LintRule is UnusedLocalRule{
 				markExprReads(expr: l, reads: reads);
 				markExprReads(expr: r, reads: reads);
 			},
-			Expression:Unary: local Function(String is _op, Expression is op){
-				markExprReads(expr: op, reads: reads);
+			Expression:Unary: local Function(String is _op, Expression is operand){
+				markExprReads(expr: operand, reads: reads);
 			},
 			Expression:FieldAccess: local Function(Expression is t, String is _f){
 				markExprReads(expr: t, reads: reads);
@@ -93,6 +109,11 @@ Class of LintRule is UnusedLocalRule{
 				# Only count rhs (and non-bare lhs targets like arr[i] or obj:field).
 				match(on: lhs, when: [
 					Expression:Ident: local Function(String is _n){},
+					Expression:Path: local Function([String] is segs){
+						if({ segs:length() > 1 }, {
+							reads:set(key: segs:get(index: 0), value: '1');
+						});
+					},
 					Expression:FieldAccess: local Function(Expression is t, String is _f){ markExprReads(expr: t, reads: reads); },
 					Expression:Index: local Function(Expression is t, Expression is idx){
 						markExprReads(expr: t, reads: reads);
@@ -106,6 +127,13 @@ Class of LintRule is UnusedLocalRule{
 			},
 			Statement:Return: local Function(Expression is e, Boolean is he){
 				if({ he }, { markExprReads(expr: e, reads: reads); });
+			},
+			Statement:Forward: local Function([NamedArg] is forwardArgs){
+				local Int is fi: 0;
+				while({ fi < forwardArgs:length() }, {
+					markExprReads(expr: forwardArgs:get(index: fi):value, reads: reads);
+					fi++;
+				});
 			}
 		], default: {});
 	}

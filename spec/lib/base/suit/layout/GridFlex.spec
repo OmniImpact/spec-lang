@@ -105,7 +105,8 @@ Class of Node is GridFlex{
 			local GridFlexPanel is p: panels:get(index: i);
 			if({ p:visible }, {
 				if({ !p:flex || p:sizePt > 0.0 }, {
-					local Int is px: if({ p:sizePt > 0.0 }, { :px(pt: p:sizePt * activeTheme:sizes:uiScaleFactor) }, { :px(pt: p:minSizePt * activeTheme:sizes:uiScaleFactor) });
+					local Float is szPt: if({ p:sizePt > 0.0 }, { p:sizePt }, { p:minSizePt });
+					local Int is px: :px(pt: szPt * activeTheme:sizes:uiScaleFactor);
 					px: clampPanelPx(p: p, px: px, totalAvail: avail);
 					sizes:set(index: i, item: px);
 					fixedSum: fixedSum + px;

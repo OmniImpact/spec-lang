@@ -152,6 +152,122 @@ Class of FillStyle, FillStyleBase is RadialFill{
 		return m;
 	}
 
+	local Function is renderScalarPixel(
+		Int is pixelsPtr, Int is strideW, Int is px, Int is py, Int is cX0, Int is cY0, Int is cX1, Int is cY1,
+		Float is u, Float is v, Float is cov, Boolean is fastFx, Float is radMaxD, Float is b, Float is lo, Float is spanR,
+		Boolean is reflected, Boolean is useQuant, Float is qMaxIdx,
+		Int is aR, Int is aG, Int is aB, Int is aA, Int is bR, Int is bG, Int is bB, Int is bA
+	){
+		if({ !fastFx }, {
+			local Color is c: sampleAt(u: u, v: v);
+			local Int is ab: (((c:alpha() as Float) * cov) + 0.5) as Int;
+			blendDirect(
+				pixelsPtr: pixelsPtr,
+				strideW: strideW,
+				px: px,
+				py: py,
+				cX0: cX0,
+				cY0: cY0,
+				cX1: cX1,
+				cY1: cY1,
+				srcR: c:red(),
+				srcG: c:green(),
+				srcB: c:blue(),
+				srcA: ab
+			);
+			return;
+		});
+		local Float is dx: u - centerX;
+		local Float is dy: v - centerY;
+		local Float is dist: sqrt(value: dx * dx + dy * dy) / radMaxD;
+		local Float is t: 0.0;
+		if({ b <= 0.001 }, {
+			t: if({ dist <= 0.001 }, { 0.0 }, { 1.0 });
+		}, { if({ b >= 0.999 }, {
+			t: 0.0;
+		}, {
+			t: Color:clamp01(v: (dist - lo) / spanR);
+		}); });
+		if({ reflected }, { t: 1.0 - t; });
+		if({ useQuant }, {
+			local Int is qi: ((t * qMaxIdx) + 0.5) as Int;
+			t: (qi as Float) / qMaxIdx;
+		});
+		blendFastFxPixel(
+			pixelsPtr: pixelsPtr,
+			strideW: strideW,
+			px: px,
+			py: py,
+			cX0: cX0,
+			cY0: cY0,
+			cX1: cX1,
+			cY1: cY1,
+			aR: aR,
+			aG: aG,
+			aB: aB,
+			aA: aA,
+			bR: bR,
+			bG: bG,
+			bB: bB,
+			bA: bA,
+			bri: brightness,
+			t: t,
+			cov: cov
+		);
+	}
+
+	local Function is renderSimdRow4(
+		Int is pixelsPtr, Int is strideW, Int is px, Int is py, Int is cX0, Int is cY0, Int is cX1, Int is cY1,
+		Float is invWf, Float is centerX, Float is invRadMaxD, Float is invSpanR,
+		Int is sDx, Int is sDist, Int is sDy2, Int is sT, Int is sLo,
+		Boolean is reflected, Boolean is useQuant, Float is qMaxIdx,
+		Int is aR, Int is aG, Int is aB, Int is aA, Int is bR, Int is bG, Int is bB, Int is bA, Int is x, Float is wf
+	){
+		local Float is dx0: ((px - x) as Float + 0.5) * invWf - centerX;
+		Mem:storeF64(ptr: sDx, byteOffset: 0, val: dx0);
+		Mem:storeF64(ptr: sDx, byteOffset: 8, val: dx0 + invWf);
+		Mem:storeF64(ptr: sDx, byteOffset: 16, val: dx0 + invWf * 2.0);
+		Mem:storeF64(ptr: sDx, byteOffset: 24, val: dx0 + invWf * 3.0);
+		Simd:mul4(dst: sDist, a: sDx, b: sDx);
+		Simd:add4(dst: sDist, a: sDist, b: sDy2);
+		Simd:sqrt4(dst: sDist, a: sDist);
+		Simd:scale4(dst: sDist, a: sDist, scalar: invRadMaxD);
+		Simd:sub4(dst: sT, a: sDist, b: sLo);
+		Simd:scale4(dst: sT, a: sT, scalar: invSpanR);
+		Simd:clamp4(dst: sT, a: sT, lo: 0.0, hi: 1.0);
+		local Int is lane: 0;
+		while({ lane < 4 }, {
+			local Float is tl: Mem:loadF64(ptr: sT, byteOffset: lane * 8);
+			if({ reflected }, { tl: 1.0 - tl; });
+			if({ useQuant }, {
+				local Int is qi: ((tl * qMaxIdx) + 0.5) as Int;
+				tl: (qi as Float) / qMaxIdx;
+			});
+			blendFastFxPixel(
+				pixelsPtr: pixelsPtr,
+				strideW: strideW,
+				px: px + lane,
+				py: py,
+				cX0: cX0,
+				cY0: cY0,
+				cX1: cX1,
+				cY1: cY1,
+				aR: aR,
+				aG: aG,
+				aB: aB,
+				aA: aA,
+				bR: bR,
+				bG: bG,
+				bB: bB,
+				bA: bA,
+				bri: brightness,
+				t: tl,
+				cov: 1.0
+			);
+			lane: lane + 1;
+		});
+	}
+
 	## Executes render rows with [pixelsPtr], [strideW], [x], [y], ....
 	replace Function is renderRows(
 		Int is pixelsPtr, Int is strideW,
@@ -228,29 +344,13 @@ Class of FillStyle, FillStyleBase is RadialFill{
 			local Int is px: cX0;
 			while({ px < cX1 }, {
 				if({ useRadialSimd && px >= inX0 && px + 4 <= inX1 }, {
-					local Float is dx0: ((px - x) as Float + 0.5) * invWf - centerX;
-					Mem:storeF64(ptr: sDx, byteOffset: 0, val: dx0);
-					Mem:storeF64(ptr: sDx, byteOffset: 8, val: dx0 + invWf);
-					Mem:storeF64(ptr: sDx, byteOffset: 16, val: dx0 + invWf * 2.0);
-					Mem:storeF64(ptr: sDx, byteOffset: 24, val: dx0 + invWf * 3.0);
-					Simd:mul4(dst: sDist, a: sDx, b: sDx);
-					Simd:add4(dst: sDist, a: sDist, b: sDy2);
-					Simd:sqrt4(dst: sDist, a: sDist);
-					Simd:scale4(dst: sDist, a: sDist, scalar: invRadMaxD);
-					Simd:sub4(dst: sT, a: sDist, b: sLo);
-					Simd:scale4(dst: sT, a: sT, scalar: invSpanR);
-					Simd:clamp4(dst: sT, a: sT, lo: 0.0, hi: 1.0);
-					local Int is lane: 0;
-					while({ lane < 4 }, {
-						local Float is tl: Mem:loadF64(ptr: sT, byteOffset: lane * 8);
-						if({ reflected }, { tl: 1.0 - tl; });
-						if({ useQuant }, {
-							local Int is qi: ((tl * qMaxIdx) + 0.5) as Int;
-							tl: (qi as Float) / qMaxIdx;
-						});
-						blendFastFxPixel(pixelsPtr: pixelsPtr, strideW: strideW, px: px + lane, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, aR: aR, aG: aG, aB: aB, aA: aA, bR: bR, bG: bG, bB: bB, bA: bA, bri: brightness, t: tl, cov: 1.0);
-						lane: lane + 1;
-					});
+					renderSimdRow4(
+						pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1,
+						invWf: invWf, centerX: centerX, invRadMaxD: invRadMaxD, invSpanR: invSpanR,
+						sDx: sDx, sDist: sDist, sDy2: sDy2, sT: sT, sLo: sLo,
+						reflected: reflected, useQuant: useQuant, qMaxIdx: qMaxIdx,
+						aR: aR, aG: aG, aB: aB, aA: aA, bR: bR, bG: bG, bB: bB, bA: bA, x: x, wf: wf
+					);
 					px: px + 4;
 				}, {
 					local Float is cov: 1.0;
@@ -260,29 +360,12 @@ Class of FillStyle, FillStyleBase is RadialFill{
 					});
 					if({ cov > 0.0 }, {
 						local Float is u: ((px - x) as Float + 0.5) / wf;
-						if({ fastFx }, {
-							local Float is dx: u - centerX;
-							local Float is dy: v - centerY;
-							local Float is dist: sqrt(value: dx * dx + dy * dy) / radMaxD;
-							local Float is t: 0.0;
-							if({ b <= 0.001 }, {
-								t: if({ dist <= 0.001 }, { 0.0 }, { 1.0 });
-							}, { if({ b >= 0.999 }, {
-								t: 0.0;
-							}, {
-								t: Color:clamp01(v: (dist - lo) / spanR);
-							}); });
-							if({ reflected }, { t: 1.0 - t; });
-							if({ useQuant }, {
-								local Int is qi: ((t * qMaxIdx) + 0.5) as Int;
-								t: (qi as Float) / qMaxIdx;
-							});
-							blendFastFxPixel(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, aR: aR, aG: aG, aB: aB, aA: aA, bR: bR, bG: bG, bB: bB, bA: bA, bri: brightness, t: t, cov: cov);
-						}, {
-							local Color is c: sampleAt(u: u, v: v);
-							local Int is ab: (((c:alpha() as Float) * cov) + 0.5) as Int;
-							blendDirect(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: c:red(), srcG: c:green(), srcB: c:blue(), srcA: ab);
-						});
+						renderScalarPixel(
+							pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1,
+							u: u, v: v, cov: cov, fastFx: fastFx, radMaxD: radMaxD, b: b, lo: lo, spanR: spanR,
+							reflected: reflected, useQuant: useQuant, qMaxIdx: qMaxIdx,
+							aR: aR, aG: aG, aB: aB, aA: aA, bR: bR, bG: bG, bB: bB, bA: bA
+						);
 					});
 					px: px + 1;
 				});

@@ -107,23 +107,15 @@ Class is Uri{
 		while([Int is i: 0], { i < rawLen }, {
 			local String is seg: rawSegs:get(index: i, default: '');
 			if({ seg != '' && seg != '.' }, {
-				if({ seg == '..' }, {
-					if({ segs:length() > 0 }, {
-						local String is top: segs:get(index: segs:length() - 1, default: '');
-						if({ top == '..' }, {
-							if({ !isAbs }, {
-								segs:add(item: '..');
-							});
-						}, {
-							segs:pop(default: '');
-						});
-					}, {
-						if({ !isAbs }, {
-							segs:add(item: '..');
-						});
-					});
-				}, {
+				if({ seg != '..' }, {
 					segs:add(item: seg);
+				}, {
+					local String is top: if({ segs:length() > 0 }, { segs:get(index: segs:length() - 1, default: '') }, { '' });
+					if({ segs:length() > 0 && top != '..' }, {
+						segs:pop(default: '');
+					}, {
+						if({ !isAbs }, { segs:add(item: '..'); });
+					});
 				});
 			});
 			i++;

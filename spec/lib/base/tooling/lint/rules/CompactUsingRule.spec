@@ -71,6 +71,24 @@ Class of LintRule is CompactUsingRule{
 		});
 	}
 
+	local Function is collectPrefixEntry(String is raw, String is prefixPat, Int is ln, [String] is items, [Int] is matchLines){
+		local Int is pIdx: raw:indexOf(search: prefixPat, default: -1);
+		local Int is closeIdx: raw:length() - 1;
+		while({ closeIdx >= 0 && raw:charAt(index: closeIdx, default: '') != ']' }, {
+			closeIdx--;
+		});
+		if({ pIdx < 0 || closeIdx <= pIdx + prefixPat:length() }, { return; });
+		local String is targetPart: raw:substring(start: pIdx + prefixPat:length(), end: closeIdx):trim();
+		if({ targetPart:contains(needle: "'") || targetPart:contains(needle: 'as ') }, { return; });
+		if({ targetPart:startsWith(prefix: '[') && targetPart:endsWith(suffix: ']') }, {
+			local String is inner: targetPart:substring(start: 1, end: targetPart:length() - 1):trim();
+			if({ inner != '' }, { items:push(item: inner); });
+		}, {
+			items:push(item: targetPart);
+		});
+		matchLines:push(item: ln);
+	}
+
 	replace Function of [LintFix] is collectFixes(String is source, ProgramNode is program, [LintIssue] is issues){
 		local [LintFix] is fixes: [];
 		local Array of String is srcLines: source:lines();
@@ -116,25 +134,7 @@ Class of LintRule is CompactUsingRule{
 					local String is raw: srcLines:get(index: ln - 1);
 					local String is trimmed: raw:trim();
 					if({ trimmed:startsWith(prefix: prefixPat) }, {
-						local Int is pIdx: raw:indexOf(search: prefixPat, default: -1);
-						local Int is closeIdx: raw:length() - 1;
-						while({ closeIdx >= 0 && raw:charAt(index: closeIdx, default: '') != ']' }, {
-							closeIdx--;
-						});
-						if({ pIdx >= 0 && closeIdx > pIdx + prefixPat:length() }, {
-							local String is targetPart: raw:substring(start: pIdx + prefixPat:length(), end: closeIdx):trim();
-							if({ !targetPart:contains(needle: "'") && !targetPart:contains(needle: 'as ') }, {
-								if({ targetPart:startsWith(prefix: '[') && targetPart:endsWith(suffix: ']') }, {
-									local String is inner: targetPart:substring(start: 1, end: targetPart:length() - 1):trim();
-									if({ inner != '' }, {
-										items:push(item: inner);
-									});
-								}, {
-									items:push(item: targetPart);
-								});
-								matchLines:push(item: ln);
-							});
-						});
+						collectPrefixEntry(raw: raw, prefixPat: prefixPat, ln: ln, items: items, matchLines: matchLines);
 					}, {
 						if({ matchLines:length() > 0 && trimmed:startsWith(prefix: '[') }, {
 							entryCountAfterFirst++;
@@ -150,13 +150,13 @@ Class of LintRule is CompactUsingRule{
 					local Int is lastLn: matchLines:get(index: matchLines:length() - 1);
 					local Boolean is lastMatchHadComma: srcLines:get(index: lastLn - 1):trim():endsWith(suffix: ',');
 					local String is trailingComma: if({ lastMatchHadComma || entryCountAfterFirst > 0 }, { ',' }, { '' });
-					local String is joinedItems: '';
+					local Array of String is itemParts: Array();
 					local Int is ti: 0;
 					while({ ti < items:length() }, {
-						if({ ti > 0 }, { joinedItems: joinedItems . ', '; });
-						joinedItems: joinedItems . items:get(index: ti);
+						itemParts:add(item: items:get(index: ti));
 						ti++;
 					});
+					local String is joinedItems: itemParts:join(separator: ', ');
 					local String is replacement: "{{indent}}[{{disp}}, [{{joinedItems}}]]{{trailingComma}}";
 					local [TextEdit] is edits: [
 						TextEdit(startLine: firstLn, startCol: 0, endLine: firstLn, endCol: firstRaw:length(), newText: replacement)
@@ -218,22 +218,20 @@ Class of LintRule is CompactUsingRule{
 										], default: {});
 									});
 									if({ nsSegs:length() > 0 && hasTarget && !isWildcard }, {
-										local String is key: '';
+										local Array of String is keyParts: Array();
+										local Array of String is dispParts: Array();
 										times(count: nsSegs:length(), worker: local Function(Int is ni){
-											if({ ni > 0 }, { key: key . ':'; });
-											key: key . nsSegs:get(index: ni);
+											local String is seg: nsSegs:get(index: ni);
+											keyParts:add(item: seg);
+											dispParts:add(item: "'{{seg}}'");
 										});
+										local String is key: keyParts:join(separator: ':');
 										if({ !pkgCounts:has(key: key) }, {
 											pkgOrder:push(item: key);
 											pkgCounts:set(key: key, value: 1);
 											local Int is firstLn: if({ item:line > 0 }, { item:line }, { m:line });
 											pkgFirstLine:set(key: key, value: firstLn);
-											local String is dispStr: '';
-											times(count: nsSegs:length(), worker: local Function(Int is ni){
-												if({ ni > 0 }, { dispStr: dispStr . ', '; });
-												dispStr: "{{dispStr}}'{{nsSegs:get(index: ni)}}'";
-											});
-											pkgDisplay:set(key: key, value: dispStr);
+											pkgDisplay:set(key: key, value: dispParts:join(separator: ', '));
 										}, {
 											pkgCounts:set(key: key, value: pkgCounts:get(key: key, default: 0) + 1);
 										});

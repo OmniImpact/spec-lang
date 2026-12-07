@@ -128,7 +128,8 @@ Class is SyntaxHighlighter{
 						st: 1;
 						i: i + 2;
 					}, {
-						if({ language == 'python' && i + 2 < n && (ch == '"' || ch == "'") && ln:charAt(index: i + 1, default: '') == ch && ln:charAt(index: i + 2, default: '') == ch }, {
+						if({ language == 'python' && i + 2 < n && (ch == '"' || ch == "'") && ln:charAt(index: i + 1, default: '') == ch &&
+							ln:charAt(index: i + 2, default: '') == ch }, {
 							st: if({ ch == '"' }, { 3 }, { 4 });
 							i: i + 3;
 						}, {
@@ -209,7 +210,12 @@ Class is SyntaxHighlighter{
 				if({ isDigit(ch: ch) || (ch == '-' && i + 1 < n && isDigit(ch: ln:charAt(index: i + 1, default: ' '))) }, {
 					local Int is start: i;
 					i: i + 1;
-					while({ i < n && (isDigit(ch: ln:charAt(index: i, default: ' ')) || ln:charAt(index: i, default: '') == '.' || ln:charAt(index: i, default: '') == 'e' || ln:charAt(index: i, default: '') == 'E' || ln:charAt(index: i, default: '') == '+' || ln:charAt(index: i, default: '') == '-') }, {
+					while({ i < n && (isDigit(ch: ln:charAt(index: i, default: ' ')) ||
+						ln:charAt(index: i, default: '') == '.' ||
+						ln:charAt(index: i, default: '') == 'e' ||
+						ln:charAt(index: i, default: '') == 'E' ||
+						ln:charAt(index: i, default: '') == '+' ||
+						ln:charAt(index: i, default: '') == '-') }, {
 						i: i + 1;
 					});
 					drawSpan(buf: buf, x: x, y: y, maxW: maxW, scrollX: scrollX, pos: start, text: ln:substring(start: start, end: i), fg: theme:number);
@@ -233,7 +239,17 @@ Class is SyntaxHighlighter{
 		});
 	}
 
-	local Function is paintMarkdownInline(TheoBuffer is buf, Int is x, Int is y, Int is maxW, Int is scrollX, String is ln, Int is startIdx, TheoColor is baseFg, SyntaxTheme is theme){
+	local Function is paintMarkdownInline(
+		TheoBuffer is buf,
+		Int is x,
+		Int is y,
+		Int is maxW,
+		Int is scrollX,
+		String is ln,
+		Int is startIdx,
+		TheoColor is baseFg,
+		SyntaxTheme is theme
+	){
 		local Int is n: ln:length();
 		local Int is i: startIdx;
 		while({ i < n }, {
@@ -289,7 +305,9 @@ Class is SyntaxHighlighter{
 			drawSpan(buf: buf, x: x, y: y, maxW: maxW, scrollX: scrollX, pos: 0, text: ln, fg: theme:comment);
 			return;
 		});
-		if({ i + 1 < n && (ln:charAt(index: i, default: '') == '-' || ln:charAt(index: i, default: '') == '*' || ln:charAt(index: i, default: '') == '+') && ln:charAt(index: i + 1, default: '') == ' ' }, {
+		if({ i + 1 < n &&
+			(ln:charAt(index: i, default: '') == '-' || ln:charAt(index: i, default: '') == '*' || ln:charAt(index: i, default: '') == '+') &&
+			ln:charAt(index: i + 1, default: '') == ' ' }, {
 			drawSpan(buf: buf, x: x, y: y, maxW: maxW, scrollX: scrollX, pos: 0, text: ln:substring(start: 0, end: i + 1), fg: theme:keyword);
 			paintMarkdownInline(buf: buf, x: x, y: y, maxW: maxW, scrollX: scrollX, ln: ln, startIdx: i + 1, baseFg: theme:plain, theme: theme);
 			return;
@@ -348,7 +366,8 @@ Class is SyntaxHighlighter{
 						drawSpan(buf: buf, x: x, y: y, maxW: maxW, scrollX: scrollX, pos: i, text: '/*', fg: theme:comment);
 						i: i + 2;
 					}, {
-						if({ language == 'python' && i + 2 < n && (ch == '"' || ch == "'") && ln:charAt(index: i + 1, default: '') == ch && ln:charAt(index: i + 2, default: '') == ch }, {
+						if({ language == 'python' && i + 2 < n && (ch == '"' || ch == "'") && ln:charAt(index: i + 1, default: '') == ch &&
+							ln:charAt(index: i + 2, default: '') == ch }, {
 							st: if({ ch == '"' }, { 3 }, { 4 });
 							drawSpan(buf: buf, x: x, y: y, maxW: maxW, scrollX: scrollX, pos: i, text: ln:substring(start: i, end: i + 3), fg: theme:string);
 							i: i + 3;

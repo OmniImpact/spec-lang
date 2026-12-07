@@ -110,9 +110,29 @@ Class of Node is Line{
 			activeTheme:foreground:edge:color:toArgb()
 		});
 		if({ orientation == 0 }, {
-			Line:draw(ctx: ctx, x: bounds:x, y: bounds:y, length: bounds:width, thickness: bounds:height, color: col, orientation: 0, style: style, secondaryColor: secondaryColor);
+			Line:draw(
+				ctx: ctx,
+				x: bounds:x,
+				y: bounds:y,
+				length: bounds:width,
+				thickness: bounds:height,
+				color: col,
+				orientation: 0,
+				style: style,
+				secondaryColor: secondaryColor
+			);
 		}, {
-			Line:draw(ctx: ctx, x: bounds:x, y: bounds:y, length: bounds:height, thickness: bounds:width, color: col, orientation: 1, style: style, secondaryColor: secondaryColor);
+			Line:draw(
+				ctx: ctx,
+				x: bounds:x,
+				y: bounds:y,
+				length: bounds:height,
+				thickness: bounds:width,
+				color: col,
+				orientation: 1,
+				style: style,
+				secondaryColor: secondaryColor
+			);
 		});
 	}
 }

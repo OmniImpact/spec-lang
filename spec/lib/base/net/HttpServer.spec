@@ -58,7 +58,13 @@ Class is HttpServer{
 	}
 
 	## Starts listening for HTTPS (TLS 1.3) on [host]:[port] with DER [certChain] and 32-byte [ed25519Seed].
-	Function of Boolean is listenTls(String is host: '0.0.0.0', Int is port: 8443, Array of Array of Int is certChain, Array of Int is ed25519Seed, Int is backlog: 128){
+	Function of Boolean is listenTls(
+		String is host: '0.0.0.0',
+		Int is port: 8443,
+		Array of Array of Int is certChain,
+		Array of Int is ed25519Seed,
+		Int is backlog: 128
+	){
 		useTls: true;
 		tlsListener: TlsServer();
 		tlsListener:setCredentials(certChain: certChain, ed25519Seed: ed25519Seed);
@@ -143,6 +149,7 @@ Class is HttpServer{
 		local String is out: "HTTP/1.1 {{code}} {{stText}}\r\n";
 		local Boolean is hasLen: false;
 		local Boolean is hasConn: false;
+		local Array of String is outParts: Array([out]);
 		local Array of String is ks: resp:headers:keys();
 		local Int is i: 0;
 		while({ i < ks:length() }, {
@@ -150,16 +157,18 @@ Class is HttpServer{
 			local String is kl: k:toLower();
 			if({ kl == 'content-length' }, { hasLen: true; });
 			if({ kl == 'connection' }, { hasConn: true; });
-			out: "{{out}}{{k}}: {{resp:headers:getString(key: k)}}\r\n";
+			outParts:add(item: "{{k}}: {{resp:headers:getString(key: k)}}\r\n");
 			i: i + 1;
 		});
 		if({ !hasLen }, {
-			out: "{{out}}Content-Length: {{resp:body:byteLength()}}\r\n";
+			outParts:add(item: "Content-Length: {{resp:body:byteLength()}}\r\n");
 		});
 		if({ !hasConn }, {
-			out: out . "Connection: close\r\n";
+			outParts:add(item: "Connection: close\r\n");
 		});
-		return out . "\r\n" . resp:body;
+		outParts:add(item: "\r\n");
+		outParts:add(item: resp:body);
+		return outParts:join(separator: '');
 	}
 
 	local Function of HttpResponse is dispatchRequest(HttpRequest is req){
@@ -192,7 +201,12 @@ Class is HttpServer{
 		if({ !File:fileExists(path: fullPath) }, {
 			return HttpResponse(status: 404, statusText: 'Not Found', body: 'Not Found');
 		});
-		local String is content: File:fileRead(path: fullPath, onSuccess: local Function(String is _s){}, onError: local Function(SpecError of FileError is _e){}, default: '');
+		local String is content: File:fileRead(
+			path: fullPath,
+			onSuccess: local Function(String is _s){},
+			onError: local Function(SpecError of FileError is _e){},
+			default: ''
+		);
 		local HttpResponse is resp: HttpResponse(status: 200, statusText: 'OK', body: content);
 		resp:headers:set(key: 'Content-Type', value: 'application/octet-stream');
 		if({ fullPath:endsWith(suffix: '.html') }, { resp:headers:set(key: 'Content-Type', value: 'text/html; charset=utf-8'); });
@@ -229,7 +243,10 @@ Class is HttpServer{
 		if({ raw:byteLength() > 0 }, {
 			local HttpRequest is req: parseRawRequest(raw: raw);
 			local HttpResponse is resp: dispatchRequest(req: req);
-			client:sendString(text: serializeResponse(resp: resp), onError: local Function(SpecError of NetError is _e){});
+			if({ client:sendString(text: serializeResponse(resp: resp), onError: local Function(SpecError of NetError is _e){}) < 0 }, {
+				client:close();
+				return;
+			});
 		});
 		client:close();
 	}

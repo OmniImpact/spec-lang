@@ -189,7 +189,9 @@ Class is Theme{
 
 	## Sets base text pt using [pt].
 	Function is setBaseTextPt(Float is pt){
-		local Float is clamped: if({ pt < Theme:MIN_BASE_TEXT_PT }, { Theme:MIN_BASE_TEXT_PT }, { if({ pt > Theme:MAX_BASE_TEXT_PT }, { Theme:MAX_BASE_TEXT_PT }, { pt }) });
+		local Float is clamped: if({ pt < Theme:MIN_BASE_TEXT_PT }, { Theme:MIN_BASE_TEXT_PT }, {
+			if({ pt > Theme:MAX_BASE_TEXT_PT }, { Theme:MAX_BASE_TEXT_PT }, { pt })
+		});
 		if({ clamped != baseTextPt }, {
 			baseTextPt: clamped;
 			if({ !customMetrics }, {
@@ -207,7 +209,9 @@ Class is Theme{
 
 	## Sets base padding pt using [pt].
 	Function is setBasePaddingPt(Float is pt){
-		local Float is clamped: if({ pt < Theme:MIN_BASE_PADDING_PT }, { Theme:MIN_BASE_PADDING_PT }, { if({ pt > Theme:MAX_BASE_PADDING_PT }, { Theme:MAX_BASE_PADDING_PT }, { pt }) });
+		local Float is clamped: if({ pt < Theme:MIN_BASE_PADDING_PT }, { Theme:MIN_BASE_PADDING_PT }, {
+			if({ pt > Theme:MAX_BASE_PADDING_PT }, { Theme:MAX_BASE_PADDING_PT }, { pt })
+		});
 		if({ clamped != basePaddingPt }, {
 			basePaddingPt: clamped;
 			if({ !customMetrics }, {
@@ -274,7 +278,9 @@ Class is Theme{
 		}); });
 		if({ !customMetrics }, {
 			panelBorderThicknessPt: borderThicknessPt;
-			dividerThicknessPt: if({ style == 'none' }, { 0.0 }, { if({ style == 'bold' }, { Theme:DEFAULT_DIVIDER_THICKNESS_PT * 2.0 }, { Theme:DEFAULT_DIVIDER_THICKNESS_PT }) });
+			dividerThicknessPt: if({ style == 'none' }, { 0.0 }, {
+				if({ style == 'bold' }, { Theme:DEFAULT_DIVIDER_THICKNESS_PT * 2.0 }, { Theme:DEFAULT_DIVIDER_THICKNESS_PT })
+			});
 			buttonBorderThicknessPt: borderThicknessPt;
 		});
 		deriveColors();
@@ -854,97 +860,105 @@ Class is Theme{
 		customLayeredShadowColor: false;
 		layeredShadowColor: 0;
 		if({ preset == ThemePreset:MARBLE }, {
-			customMetrics: true;
-			uiScaleFactor: 1.0;
-			baseTextPt: 10.0;
-			borderStyle: 'solid';
-			customSurfaceFill: true;
-			surfaceFill: LinearFill(
-				bounds: GradientBounds:INSCRIBE,
-				colorA: Color(r: 255, g: 255, b: 255, a: 255),
-				colorB: Color(r: 220, g: 233, b: 251, a: 255),
-				centerX: 0.5,
-				centerY: 0.5,
-				angleDeg: 90.0,
-				blendWidth: 0.5,
-				reflected: false,
-				smooth: 0.5
-			);
-			customButtonFill: true;
-			buttonFill: PerlinFill(
-				colorA: Color(r: 244, g: 244, b: 244, a: 255),
-				colorB: Color(r: 206, g: 214, b: 227, a: 255),
-				scaleX: 0.5,
-				scaleY: 0.5,
-				angleDeg: 35.0,
-				contrast: 0.06,
-				smoothness: 0.06
-			);
-			hoverBrightness: -0.16;
-			hoverTintShiftDeg: 0.0;
-			hoverSaturationShift: 0.0;
-			selectedBrightness: -0.01;
-			selectedTintShiftDeg: 0.0;
-			selectedSaturationShift: -1.0;
-			focusBrightness: -0.10;
-			focusTintShiftDeg: 0.0;
-			focusSaturationShift: 0.0;
-			panelBorderStyle: StrokeStyle:GROOVE;
-			panelBorderThicknessPt: 1.1;
-			panelCornerRadiusPt: 0.0;
-			panelShadowBlurPt: 0.0;
-			panelShadowOffsetXPt: 0.0;
-			panelShadowOffsetYPt: 0.0;
-			panelInnerShadowBlurPt: 0.0;
-			panelInnerShadowOffsetXPt: 0.0;
-			panelInnerShadowOffsetYPt: 0.0;
-			dividerStyle: StrokeStyle:SINGLE;
-			dividerThicknessPt: 0.5;
-			buttonBorderStyle: StrokeStyle:SINGLE;
-			buttonBorderThicknessPt: 0.7;
-			buttonCornerRadiusPt: 7.8;
-			buttonShadowBlurPt: 0.0;
-			buttonShadowOffsetXPt: 1.0;
-			buttonShadowOffsetYPt: 0.8;
-			layeredSurfaceShadow: true;
-			layeredShadowBlurPt: 0.5;
-			layeredShadowOffsetXPt: 0.0;
-			layeredShadowOffsetYPt: 0.5;
-			layeredShadowSpreadPt: 0.5;
+			applyMarbleMetrics();
 		}, {
-			customMetrics: false;
-			customSurfaceFill: false;
-			customButtonFill: false;
-			hoverBrightness: if({ preset == ThemePreset:LIGHT }, { -0.08 }, { 0.12 });
-			hoverTintShiftDeg: 0.0;
-			hoverSaturationShift: 0.0;
-			selectedBrightness: if({ preset == ThemePreset:LIGHT }, { -0.16 }, { 0.22 });
-			selectedTintShiftDeg: 0.0;
-			selectedSaturationShift: 0.0;
-			focusBrightness: if({ preset == ThemePreset:LIGHT }, { -0.10 }, { 0.14 });
-			focusTintShiftDeg: 0.0;
-			focusSaturationShift: 0.0;
-			panelBorderStyle: StrokeStyle:SINGLE;
-			panelCornerRadiusPt: 0.0;
-			panelShadowBlurPt: 0.0;
-			panelShadowOffsetXPt: 0.0;
-			panelShadowOffsetYPt: 0.0;
-			panelInnerShadowBlurPt: 0.0;
-			panelInnerShadowOffsetXPt: 0.0;
-			panelInnerShadowOffsetYPt: 0.0;
-			dividerStyle: StrokeStyle:SINGLE;
-			buttonBorderStyle: StrokeStyle:SINGLE;
-			buttonCornerRadiusPt: 2.0;
-			buttonShadowBlurPt: 0.0;
-			buttonShadowOffsetXPt: 0.0;
-			buttonShadowOffsetYPt: 0.0;
-			layeredSurfaceShadow: true;
-			layeredShadowBlurPt: 0.5;
-			layeredShadowOffsetXPt: 0.0;
-			layeredShadowOffsetYPt: 0.5;
-			layeredShadowSpreadPt: 0.5;
+			applyStandardMetrics(preset: preset);
 		});
 		deriveTokens();
+	}
+
+	local Function is applyMarbleMetrics(){
+		customMetrics: true;
+		uiScaleFactor: 1.0;
+		baseTextPt: 10.0;
+		borderStyle: 'solid';
+		customSurfaceFill: true;
+		surfaceFill: LinearFill(
+			bounds: GradientBounds:INSCRIBE,
+			colorA: Color(r: 255, g: 255, b: 255, a: 255),
+			colorB: Color(r: 220, g: 233, b: 251, a: 255),
+			centerX: 0.5,
+			centerY: 0.5,
+			angleDeg: 90.0,
+			blendWidth: 0.5,
+			reflected: false,
+			smooth: 0.5
+		);
+		customButtonFill: true;
+		buttonFill: PerlinFill(
+			colorA: Color(r: 244, g: 244, b: 244, a: 255),
+			colorB: Color(r: 206, g: 214, b: 227, a: 255),
+			scaleX: 0.5,
+			scaleY: 0.5,
+			angleDeg: 35.0,
+			contrast: 0.06,
+			smoothness: 0.06
+		);
+		hoverBrightness: -0.16;
+		hoverTintShiftDeg: 0.0;
+		hoverSaturationShift: 0.0;
+		selectedBrightness: -0.01;
+		selectedTintShiftDeg: 0.0;
+		selectedSaturationShift: -1.0;
+		focusBrightness: -0.10;
+		focusTintShiftDeg: 0.0;
+		focusSaturationShift: 0.0;
+		panelBorderStyle: StrokeStyle:GROOVE;
+		panelBorderThicknessPt: 1.1;
+		panelCornerRadiusPt: 0.0;
+		panelShadowBlurPt: 0.0;
+		panelShadowOffsetXPt: 0.0;
+		panelShadowOffsetYPt: 0.0;
+		panelInnerShadowBlurPt: 0.0;
+		panelInnerShadowOffsetXPt: 0.0;
+		panelInnerShadowOffsetYPt: 0.0;
+		dividerStyle: StrokeStyle:SINGLE;
+		dividerThicknessPt: 0.5;
+		buttonBorderStyle: StrokeStyle:SINGLE;
+		buttonBorderThicknessPt: 0.7;
+		buttonCornerRadiusPt: 7.8;
+		buttonShadowBlurPt: 0.0;
+		buttonShadowOffsetXPt: 1.0;
+		buttonShadowOffsetYPt: 0.8;
+		layeredSurfaceShadow: true;
+		layeredShadowBlurPt: 0.5;
+		layeredShadowOffsetXPt: 0.0;
+		layeredShadowOffsetYPt: 0.5;
+		layeredShadowSpreadPt: 0.5;
+	}
+
+	local Function is applyStandardMetrics(ThemePreset is preset){
+		customMetrics: false;
+		customSurfaceFill: false;
+		customButtonFill: false;
+		hoverBrightness: if({ preset == ThemePreset:LIGHT }, { -0.08 }, { 0.12 });
+		hoverTintShiftDeg: 0.0;
+		hoverSaturationShift: 0.0;
+		selectedBrightness: if({ preset == ThemePreset:LIGHT }, { -0.16 }, { 0.22 });
+		selectedTintShiftDeg: 0.0;
+		selectedSaturationShift: 0.0;
+		focusBrightness: if({ preset == ThemePreset:LIGHT }, { -0.10 }, { 0.14 });
+		focusTintShiftDeg: 0.0;
+		focusSaturationShift: 0.0;
+		panelBorderStyle: StrokeStyle:SINGLE;
+		panelCornerRadiusPt: 0.0;
+		panelShadowBlurPt: 0.0;
+		panelShadowOffsetXPt: 0.0;
+		panelShadowOffsetYPt: 0.0;
+		panelInnerShadowBlurPt: 0.0;
+		panelInnerShadowOffsetXPt: 0.0;
+		panelInnerShadowOffsetYPt: 0.0;
+		dividerStyle: StrokeStyle:SINGLE;
+		buttonBorderStyle: StrokeStyle:SINGLE;
+		buttonCornerRadiusPt: 2.0;
+		buttonShadowBlurPt: 0.0;
+		buttonShadowOffsetXPt: 0.0;
+		buttonShadowOffsetYPt: 0.0;
+		layeredSurfaceShadow: true;
+		layeredShadowBlurPt: 0.5;
+		layeredShadowOffsetXPt: 0.0;
+		layeredShadowOffsetYPt: 0.5;
+		layeredShadowSpreadPt: 0.5;
 	}
 
 	## Computes/returns from palette (`Theme`) from [background], [surface], [primary], [secondary], ....
@@ -1069,7 +1083,9 @@ Class is Theme{
 		}); });
 		lineThicknessPt: baseBorder;
 		panelBorderThicknessPt: borderThicknessPt;
-		dividerThicknessPt: if({ borderStyle == 'none' }, { 0.0 }, { if({ borderStyle == 'bold' }, { Theme:DEFAULT_DIVIDER_THICKNESS_PT * 2.0 }, { Theme:DEFAULT_DIVIDER_THICKNESS_PT }) });
+		dividerThicknessPt: if({ borderStyle == 'none' }, { 0.0 }, {
+			if({ borderStyle == 'bold' }, { Theme:DEFAULT_DIVIDER_THICKNESS_PT * 2.0 }, { Theme:DEFAULT_DIVIDER_THICKNESS_PT })
+		});
 		buttonBorderThicknessPt: borderThicknessPt;
 		buttonCornerRadiusPt: paddingSmallPt;
 	}

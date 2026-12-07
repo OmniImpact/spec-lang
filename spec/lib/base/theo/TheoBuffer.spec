@@ -85,7 +85,16 @@ Class is TheoBuffer{
 	Function of TheoCell is cellAt(Int is x, Int is y){ cells:get(index: y * width + x) }
 
 	## Sets cell using [x], [y], [ch], [fg].
-	Function is setCell(Int is x, Int is y, String is ch, TheoColor is fg: TheoColor:none(), TheoColor is bg: TheoColor:none(), Boolean is bold: false, Boolean is underline: false, Boolean is reverse: false){
+	Function is setCell(
+		Int is x,
+		Int is y,
+		String is ch,
+		TheoColor is fg: TheoColor:none(),
+		TheoColor is bg: TheoColor:none(),
+		Boolean is bold: false,
+		Boolean is underline: false,
+		Boolean is reverse: false
+	){
 		if({ x < clipX || x >= clipX + clipW || y < clipY || y >= clipY + clipH }, {
 			return;
 		});
@@ -172,7 +181,16 @@ Class is TheoBuffer{
 	}
 
 	## Executes draw text with [x], [y], [text], [fg].
-	Function is drawText(Int is x, Int is y, String is text, TheoColor is fg: TheoColor:none(), TheoColor is bg: TheoColor:none(), Boolean is bold: false, Boolean is underline: false, Boolean is reverse: false){
+	Function is drawText(
+		Int is x,
+		Int is y,
+		String is text,
+		TheoColor is fg: TheoColor:none(),
+		TheoColor is bg: TheoColor:none(),
+		Boolean is bold: false,
+		Boolean is underline: false,
+		Boolean is reverse: false
+	){
 		local Int is n: text:length();
 		local Int is i: 0;
 		local Int is col: 0;
@@ -194,7 +212,15 @@ Class is TheoBuffer{
 	}
 
 	## Executes draw box with [x], [y], [w], [h], ....
-	Function is drawBox(Int is x, Int is y, Int is w, Int is h, TheoColor is borderColor: TheoColor:none(), TheoColor is bg: TheoColor:none(), Boolean is rounded: true){
+	Function is drawBox(
+		Int is x,
+		Int is y,
+		Int is w,
+		Int is h,
+		TheoColor is borderColor: TheoColor:none(),
+		TheoColor is bg: TheoColor:none(),
+		Boolean is rounded: true
+	){
 		if({ w < 2 || h < 2 }, { return; });
 		local String is tl: if({ rounded }, { '╭' }, { '┌' });
 		local String is tr: if({ rounded }, { '╮' }, { '┐' });
@@ -221,12 +247,12 @@ Class is TheoBuffer{
 	## Renders row [y] as plain unstyled text (useful for unit-test assertions).
 	Function of String is rowText(Int is y){
 		if({ y < 0 || y >= height }, { return ''; });
-		local String is s: '';
+		local Array of String is parts: Array();
 		local Int is x: 0;
 		while({ x < width }, {
-			s: "{{s}}{{cellAt(x: x, y: y):ch}}";
+			parts:add(item: cellAt(x: x, y: y):ch);
 			x: x + 1;
 		});
-		return s;
+		return parts:join(separator: '');
 	}
 }

@@ -117,10 +117,7 @@ Class of Node is NumberInput{
 		local Int is imult: roundFloat(v: mult);
 		local Int is whole: scaled / imult;
 		local Int is frac: scaled - whole * imult;
-		local String is fracStr: frac as String;
-		while({ fracStr:length() < decimals }, {
-			fracStr: '0' . fracStr;
-		});
+		local String is fracStr: (frac as String):padStart(width: decimals, fill: '0');
 		local String is sign: if({ neg && (whole > 0 || frac > 0) }, { '-' }, { '' });
 		return "{{sign}}{{whole}}.{{fracStr}}{{suffix}}";
 	}
@@ -250,8 +247,22 @@ Class of Node is NumberInput{
 
 		local Int is mw: DrawContext:measureWidth(text: '-', pixelHeight: ph);
 		local Int is pw: DrawContext:measureWidth(text: '+', pixelHeight: ph);
-		ctx:drawText(x: minusRect:x + ((minusRect:width - mw) / 2), y: minusRect:y + ((minusRect:height - th) / 2), text: '-', color: if({ value <= minVal }, { muted }, { fg }), pixelHeight: ph);
-		ctx:drawText(x: plusRect:x + ((plusRect:width - pw) / 2), y: plusRect:y + ((plusRect:height - th) / 2), text: '+', color: if({ value >= maxVal }, { muted }, { fg }), pixelHeight: ph);
+		local Int is minusCol: if({ value <= minVal }, { muted }, { fg });
+		ctx:drawText(
+			x: minusRect:x + ((minusRect:width - mw) / 2),
+			y: minusRect:y + ((minusRect:height - th) / 2),
+			text: '-',
+			color: minusCol,
+			pixelHeight: ph
+		);
+		local Int is plusCol: if({ value >= maxVal }, { muted }, { fg });
+		ctx:drawText(
+			x: plusRect:x + ((plusRect:width - pw) / 2),
+			y: plusRect:y + ((plusRect:height - th) / 2),
+			text: '+',
+			color: plusCol,
+			pixelHeight: ph
+		);
 
 		if({ ch > 0 }, {
 			local Int is divCol: ed:color:toArgb();
@@ -278,6 +289,38 @@ Class of Node is NumberInput{
 			});
 			ctx:clearClip();
 		});
+	}
+
+	local Function of Boolean is handleCtrlKey(Int is key){
+		if({ key == 97 || key == 65 || key == 1 }, {
+			if({ !editing }, { editing: true; editBuffer: formatValue(v: value); });
+			allSelected: true;
+			caret:resetBlink();
+			caretVisible: caret:visibleBlink;
+			return true;
+		});
+		if({ key == 99 || key == 67 || key == 3 }, {
+			local String is txt: if({ editing }, { editBuffer }, { formatValue(v: value) });
+			if({ txt != '' }, { TextEditUtil:shared:writeClipboard(text: txt); });
+			return true;
+		});
+		if({ key == 120 || key == 88 || key == 24 }, {
+			local String is txt: if({ editing }, { editBuffer }, { formatValue(v: value) });
+			if({ txt != '' }, { TextEditUtil:shared:writeClipboard(text: txt); });
+			editing: true;
+			editBuffer: '';
+			allSelected: false;
+			return true;
+		});
+		if({ key == 118 || key == 86 || key == 22 }, {
+			local String is clip: TextEditUtil:shared:readClipboard();
+			if({ clip != '' }, {
+				if({ !editing || allSelected }, { editing: true; editBuffer: clip; }, { editBuffer: editBuffer . clip; });
+				allSelected: false;
+			});
+			return true;
+		});
+		return false;
 	}
 
 	## Handles the handle event callback with [ev].
@@ -364,35 +407,7 @@ Class of Node is NumberInput{
 
 		if({ pe:kind == 4 && pe:pressed }, {
 			if({ KeyMod:hasCtrl(mods: pe:mods) }, {
-				if({ pe:key == 97 || pe:key == 65 || pe:key == 1 }, {
-					if({ !editing }, { editing: true; editBuffer: formatValue(v: value); });
-					allSelected: true;
-					caret:resetBlink();
-					caretVisible: caret:visibleBlink;
-					return true;
-				});
-				if({ pe:key == 99 || pe:key == 67 || pe:key == 3 }, {
-					local String is txt: if({ editing }, { editBuffer }, { formatValue(v: value) });
-					if({ txt != '' }, { TextEditUtil:shared:writeClipboard(text: txt); });
-					return true;
-				});
-				if({ pe:key == 120 || pe:key == 88 || pe:key == 24 }, {
-					local String is txt: if({ editing }, { editBuffer }, { formatValue(v: value) });
-					if({ txt != '' }, { TextEditUtil:shared:writeClipboard(text: txt); });
-					editing: true;
-					editBuffer: '';
-					allSelected: false;
-					return true;
-				});
-				if({ pe:key == 118 || pe:key == 86 || pe:key == 22 }, {
-					local String is clip: TextEditUtil:shared:readClipboard();
-					if({ clip != '' }, {
-						if({ !editing || allSelected }, { editing: true; editBuffer: clip; }, { editBuffer: editBuffer . clip; });
-						allSelected: false;
-					});
-					return true;
-				});
-				return false;
+				return handleCtrlKey(key: pe:key);
 			});
 			if({ pe:key == KeyCode:UP || pe:key == KeyCode:RIGHT }, {
 				stepBy(delta: step);

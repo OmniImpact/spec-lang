@@ -197,13 +197,31 @@ Class is ProjectScaffolder{
 			local String is libFile: "{{pascalName}}.spec";
 			local String is testClass: "{{pascalName}}Test";
 			local String is testFile: "{{testClass}}.spec";
-			if({ !writeTracked(path: manifestPath, content: buildManifest(projectName: projectName, entrySource: "tests/{{testFile}}", outputBin: "bin/{{pkgName}}_tests", sourceDirs: Array(['src', 'tests'])), res: res) }, { return res; });
-			if({ !writeTracked(path: joinPath(baseDir: srcDir, relPath: libFile), content: buildLibSpec(projectName: projectName, pkgName: pkgName, className: pascalName), res: res) }, { return res; });
-			if({ !writeTracked(path: joinPath(baseDir: testsDir, relPath: testFile), content: buildLibTestSpec(projectName: projectName, pkgName: pkgName, className: pascalName, testClass: testClass), res: res) }, { return res; });
+			local String is manifestStr: buildManifest(
+				projectName: projectName,
+				entrySource: "tests/{{testFile}}",
+				outputBin: "bin/{{pkgName}}_tests",
+				sourceDirs: Array(['src', 'tests'])
+			);
+			if({ !writeTracked(path: manifestPath, content: manifestStr, res: res) }, { return res; });
+			local String is libStr: buildLibSpec(projectName: projectName, pkgName: pkgName, className: pascalName);
+			if({ !writeTracked(path: joinPath(baseDir: srcDir, relPath: libFile), content: libStr, res: res) }, { return res; });
+			local String is testStr: buildLibTestSpec(projectName: projectName, pkgName: pkgName, className: pascalName, testClass: testClass);
+			if({ !writeTracked(path: joinPath(baseDir: testsDir, relPath: testFile), content: testStr, res: res) }, { return res; });
 		}, {
-			if({ !writeTracked(path: manifestPath, content: buildManifest(projectName: projectName, entrySource: 'src/Main.spec', outputBin: "bin/{{pkgName}}", sourceDirs: Array(['src'])), res: res) }, { return res; });
-			if({ !writeTracked(path: joinPath(baseDir: srcDir, relPath: 'Main.spec'), content: buildMainSpec(projectName: projectName, pkgName: pkgName), res: res) }, { return res; });
-			if({ !writeTracked(path: joinPath(baseDir: testsDir, relPath: 'MainTest.spec'), content: buildAppTestSpec(projectName: projectName, pkgName: pkgName), res: res) }, { return res; });
+			local String is manifestStr: buildManifest(
+				projectName: projectName,
+				entrySource: 'src/Main.spec',
+				outputBin: "bin/{{pkgName}}",
+				sourceDirs: Array(['src'])
+			);
+			if({ !writeTracked(path: manifestPath, content: manifestStr, res: res) }, { return res; });
+			local String is mainStr: buildMainSpec(projectName: projectName, pkgName: pkgName);
+			if({ !writeTracked(path: joinPath(baseDir: srcDir, relPath: 'Main.spec'), content: mainStr, res: res) }, {
+				return res;
+			});
+			local String is appTestStr: buildAppTestSpec(projectName: projectName, pkgName: pkgName);
+			if({ !writeTracked(path: joinPath(baseDir: testsDir, relPath: 'MainTest.spec'), content: appTestStr, res: res) }, { return res; });
 		});
 
 		res:ok: true;

@@ -80,7 +80,9 @@ Class is ThreadScope{
 		});
 		local Boolean is handled: false;
 		local Int is raisedAddr: Mem:callCatching(action: local Function(){
-			handled: invokeErrorHandler(cb: Mem:addrToObj(addr: errorHandlerAddr, default: local Function of Boolean(Any is _e){ false }), err: Mem:addrToObj(addr: errAddr, default: Mem:scalarToAny(val: 0)));
+			local Function is errCb: Mem:addrToObj(addr: errorHandlerAddr, default: local Function of Boolean(Any is _e){ false });
+			local Any is errVal: Mem:addrToObj(addr: errAddr, default: Mem:scalarToAny(val: 0));
+			handled: invokeErrorHandler(cb: errCb, err: errVal);
 		});
 		if({ raisedAddr != 0 }, {
 			return raisedAddr;

@@ -5,8 +5,18 @@ Class of LintRule is LockWithoutDeferRule{
 	replace [String] is namespace: ['base', 'tooling', 'lint', 'rules'];
 
 	merge [[String]] is using: [
-		['base', 'tooling', 'lint', LintRule]
+		['base', 'tooling', 'lint', [LintRule, SourceMasker]]
 	];
+
+	local [String] is maskedLines: [];
+
+	replace Function is checkSource(String is source, [LintIssue] is issues){
+		maskedLines: [];
+		local SourceMasker is masker: SourceMasker();
+		source:lines():each(action: local Function(String is line){
+			maskedLines:push(item: masker:maskLine(line: line));
+		});
+	}
 
 	replace Function of String is id(){
 		return 'lock-without-defer-unlock';
@@ -18,6 +28,20 @@ Class of LintRule is LockWithoutDeferRule{
 
 	replace Function of Boolean is isWarning(){
 		return true;
+	}
+
+	local Function of Boolean is isDirectMethodCall(Statement is stmt, String is methodName){
+		local Boolean is found: false;
+		match(on: stmt, when: [
+			Statement:Expr: local Function(Expression is e){
+				match(on: e, when: [
+					Expression:Call: local Function(CallData is cd){
+						if({ cd:name == methodName }, { found: true; });
+					}
+				], default: {});
+			}
+		], default: {});
+		return found;
 	}
 
 	local Function of Boolean is exprCallsMethod(Expression is expr, String is methodName){
@@ -82,7 +106,7 @@ Class of LintRule is LockWithoutDeferRule{
 			Statement:Expr: local Function(Expression is e){
 				match(on: e, when: [
 					Expression:Call: local Function(CallData is cd){
-						if({ cd:name == 'defer' && exprCallsMethod(expr: e, methodName: 'unlock') }, {
+						if({ (cd:name == 'defer' || cd:name == 'push') && exprCallsMethod(expr: e, methodName: 'unlock') }, {
 							ok: true;
 						});
 					}
@@ -90,6 +114,11 @@ Class of LintRule is LockWithoutDeferRule{
 			}
 		], default: {});
 		return ok;
+	}
+
+	local Function of Boolean is lineHasReturnKeyword(Int is ln){
+		if({ ln < 1 || ln > maskedLines:length() }, { return false; });
+		return maskedLines:get(index: ln - 1):contains(needle: 'return');
 	}
 
 	local Function of Boolean is stmtHasReturn(Statement is stmt){
@@ -107,7 +136,8 @@ Class of LintRule is LockWithoutDeferRule{
 								Expression:AnonFn: local Function(Type is _rt, [Parameter] is _ps, [Statement] is body){
 									local Int is si: 0;
 									while({ !found && si < body:length() }, {
-										if({ stmtHasReturn(stmt: body:get(index: si)) }, { found: true; });
+										local Statement is bs: body:get(index: si);
+										if({ lineHasReturnKeyword(ln: bs:line) && stmtHasReturn(stmt: bs) }, { found: true; });
 										si++;
 									});
 								}
@@ -125,7 +155,7 @@ Class of LintRule is LockWithoutDeferRule{
 		local Int is si: 0;
 		while({ si < stmts:length() }, {
 			local Statement is st: stmts:get(index: si);
-			if({ stmtCallsMethod(stmt: st, methodName: 'lock') }, {
+			if({ isDirectMethodCall(stmt: st, methodName: 'lock') }, {
 				local Boolean is hasDefer: false;
 				local Boolean is hasUnlock: false;
 				local Boolean is hasEarlyReturn: false;
@@ -133,7 +163,7 @@ Class of LintRule is LockWithoutDeferRule{
 				while({ j < stmts:length() }, {
 					local Statement is nxt: stmts:get(index: j);
 					if({ isDeferUnlock(stmt: nxt) }, { hasDefer: true; });
-					if({ stmtCallsMethod(stmt: nxt, methodName: 'unlock') }, { hasUnlock: true; });
+					if({ isDirectMethodCall(stmt: nxt, methodName: 'unlock') }, { hasUnlock: true; });
 					if({ !hasUnlock && stmtHasReturn(stmt: nxt) }, { hasEarlyReturn: true; });
 					j++;
 				});

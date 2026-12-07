@@ -32,7 +32,15 @@ Class is Logger{
 		if({ level < minLevel }, { return; });
 		local String is formatted: formatLine(level: level, message: message);
 		if({ filePath != '' }, {
-			File:fileAppend(path: filePath, content: formatted . "\n", onSuccess: local Function(Int is _n){}, onError: local Function(SpecError of FileError is _e){});
+			local Boolean is appended: File:fileAppend(
+				path: filePath,
+				content: formatted . "\n",
+				onSuccess: local Function(Int is _n){},
+				onError: local Function(SpecError of FileError is _e){}
+			);
+			if({ !appended }, {
+				Stderr:line("Logger: failed to write '{{filePath}}'");
+			});
 			return;
 		});
 		if({ useStderr }, {

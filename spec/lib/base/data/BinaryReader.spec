@@ -92,6 +92,11 @@ Class is BinaryReader{
 		clearError();
 	}
 
+	## Releases any owned native buffer when this [BinaryReader] is destroyed.
+	Function is destroy(){
+		dispose();
+	}
+
 	## Current byte read offset.
 	Function of Int is position(){
 		return pos;

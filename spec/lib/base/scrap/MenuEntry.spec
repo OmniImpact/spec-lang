@@ -37,14 +37,13 @@ Class is MenuEntry{
 		if({ shortcut == '' }, { return ''; });
 		local Array of String is parts: shortcut:split(delimiter: '+');
 		if({ parts:length() <= 1 }, { return ''; });
-		local String is out: '';
+		local Array of String is outParts: Array();
 		local Int is i: 0;
 		while({ i < parts:length() - 1 }, {
-			if({ i > 0 }, { out: out . '+'; });
-			out: out . parts:get(index: i);
+			outParts:add(item: parts:get(index: i));
 			i: i + 1;
 		});
-		return out;
+		return outParts:join(separator: '+');
 	}
 
 	## Index of the shortcut key character in [label] (case-insensitive), or `-1` if not present.

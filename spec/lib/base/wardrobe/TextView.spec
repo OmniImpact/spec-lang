@@ -547,43 +547,42 @@ Class of Node is TextView{
 		});
 		local Int is pos: 0;
 		while({ pos < len }, {
-			local Int is baseAdv: Mem:loadI32(ptr: advBuf, byteOffset: pos * 4);
-			local Int is totalAdv: Mem:loadI32(ptr: advBuf, byteOffset: len * 4);
-			local Int is segEnd: len;
-			if({ totalAdv - baseAdv > availTextW }, {
-				local Int is lo: pos + 1;
-				local Int is hi: len - 1;
-				local Int is maxFit: pos + 1;
-				while({ lo <= hi }, {
-					local Int is mid: lo + (hi - lo) / 2;
-					if({ Mem:loadI32(ptr: advBuf, byteOffset: mid * 4) - baseAdv <= availTextW }, {
-						maxFit: mid;
-						lo: mid + 1;
-					}, {
-						hi: mid - 1;
-					});
-				});
-				segEnd: maxFit;
-				if({ segEnd < len }, {
-					local Int is si: segEnd - 1;
-					local Boolean is foundSpace: false;
-					while({ si >= pos && !foundSpace }, {
-						if({ line:byteAt(index: si) == 32 }, {
-							if({ si + 1 > pos }, {
-								segEnd: si + 1;
-								foundSpace: true;
-							});
-						});
-						si: si - 1;
-					});
-				});
-				if({ segEnd <= pos }, { segEnd: pos + 1; });
-			});
+			local Int is segEnd: findWrapSegEnd(line: line, advBuf: advBuf, pos: pos, len: len, availTextW: availTextW);
 			outSegs:add(item: line:substring(start: pos, end: segEnd));
 			outStarts:add(item: pos);
 			pos: segEnd;
 		});
 		Mem:free(ptr: advBuf);
+	}
+
+	local Function of Int is findWrapSegEnd(String is line, Int is advBuf, Int is pos, Int is len, Int is availTextW){
+		local Int is baseAdv: Mem:loadI32(ptr: advBuf, byteOffset: pos * 4);
+		local Int is totalAdv: Mem:loadI32(ptr: advBuf, byteOffset: len * 4);
+		if({ totalAdv - baseAdv <= availTextW }, { return len; });
+		local Int is lo: pos + 1;
+		local Int is hi: len - 1;
+		local Int is maxFit: pos + 1;
+		while({ lo <= hi }, {
+			local Int is mid: lo + (hi - lo) / 2;
+			if({ Mem:loadI32(ptr: advBuf, byteOffset: mid * 4) - baseAdv <= availTextW }, {
+				maxFit: mid;
+				lo: mid + 1;
+			}, {
+				hi: mid - 1;
+			});
+		});
+		local Int is segEnd: maxFit;
+		if({ segEnd < len }, {
+			local Int is si: segEnd - 1;
+			while({ si >= pos }, {
+				if({ line:byteAt(index: si) == 32 && si + 1 > pos }, {
+					return si + 1;
+				});
+				si: si - 1;
+			});
+		});
+		if({ segEnd <= pos }, { return pos + 1; });
+		return segEnd;
 	}
 
 	local Function is wrapLineRanges(
@@ -619,38 +618,7 @@ Class of Node is TextView{
 		local Int is cnt: 0;
 		local Int is pos: 0;
 		while({ pos < len }, {
-			local Int is baseAdv: Mem:loadI32(ptr: advBuf, byteOffset: pos * 4);
-			local Int is totalAdv: Mem:loadI32(ptr: advBuf, byteOffset: len * 4);
-			local Int is segEnd: len;
-			if({ totalAdv - baseAdv > availTextW }, {
-				local Int is lo: pos + 1;
-				local Int is hi: len - 1;
-				local Int is maxFit: pos + 1;
-				while({ lo <= hi }, {
-					local Int is mid: lo + (hi - lo) / 2;
-					if({ Mem:loadI32(ptr: advBuf, byteOffset: mid * 4) - baseAdv <= availTextW }, {
-						maxFit: mid;
-						lo: mid + 1;
-					}, {
-						hi: mid - 1;
-					});
-				});
-				segEnd: maxFit;
-				if({ segEnd < len }, {
-					local Int is si: segEnd - 1;
-					local Boolean is foundSpace: false;
-					while({ si >= pos && !foundSpace }, {
-						if({ line:byteAt(index: si) == 32 }, {
-							if({ si + 1 > pos }, {
-								segEnd: si + 1;
-								foundSpace: true;
-							});
-						});
-						si: si - 1;
-					});
-				});
-				if({ segEnd <= pos }, { segEnd: pos + 1; });
-			});
+			local Int is segEnd: findWrapSegEnd(line: line, advBuf: advBuf, pos: pos, len: len, availTextW: availTextW);
 			if({ cnt >= cap }, {
 				local Int is newCap: cap * 2;
 				local Int is newBuf: Mem:alloc(bytes: newCap * 8);
@@ -674,6 +642,90 @@ Class of Node is TextView{
 		Mem:storeI64(ptr: slotPtrs, byteOffset: rIdx * 8, val: buf);
 	}
 
+	local Function is rebuildDisplayLinesParallel(Int is rcount, Int is availTextW, Int is fpx, Int is maxAsciiW, Int is tabW){
+		DrawContext:shared:measureTextWidth(text: ' ', pixelHeight: fpx, mono: monoCached);
+		DrawContext:shared:measureTextWidth(text: ' ', pixelHeight: fpx, bold: true, mono: monoCached);
+		DrawContext:shared:measureTextWidth(text: ' ', pixelHeight: fpx, italic: true, mono: monoCached);
+		DrawContext:shared:measureTextWidth(text: ' ', pixelHeight: fpx, bold: true, italic: true, mono: monoCached);
+		DrawContext:shared:measureTextWidth(text: '...', pixelHeight: fpx, mono: monoCached);
+		local Int is pw: 0;
+		while({ pw < rcount }, {
+			local String is pl: rawLines:get(index: pw);
+			if({ lineHasNonAscii(line: pl) }, {
+				DrawContext:shared:prewarmText(text: pl, mono: monoCached);
+			});
+			pw: pw + 1;
+		});
+		local Int is slotPtrs: Mem:alloc(bytes: rcount * 8);
+		local Int is slotCounts: Mem:alloc(bytes: rcount * 4);
+		local Int is nThreads: Process():threadCount();
+		if({ nThreads < 2 }, { nThreads: 2; });
+		if({ nThreads > 8 }, { nThreads: 8; });
+		if({ nThreads > rcount }, { nThreads: rcount; });
+		local Int is baseCount: rcount / nThreads;
+		local Int is remCount: rcount % nThreads;
+		local Boolean is monoVal: monoCached;
+		Parallel():runScoped(
+			threads: nThreads,
+			iterations: rcount,
+			worker: local Function of Int(Int is tid, Int is cnt){
+				local Int is startR: tid * baseCount + if({ tid < remCount }, { tid }, { remCount });
+				local Int is endR: startR + cnt;
+				local Int is scratch: Mem:alloc(bytes: 8);
+				local Highlighter is wrapCtx: createWrapContext();
+				local Int is r: startR;
+				while({ r < endR }, {
+					wrapLineRanges(
+						wrapCtx: wrapCtx, line: rawLines:get(index: r), availTextW: availTextW, fpx: fpx, mono: monoVal,
+						scratchPtr: scratch, slotPtrs: slotPtrs, slotCounts: slotCounts, rIdx: r, maxAsciiW: maxAsciiW, tabW: tabW
+					);
+					r: r + 1;
+				});
+				wrapCtx:destroy();
+				Mem:free(ptr: scratch);
+				return 0;
+			}
+		);
+		cachedLineSegs: Array();
+		cachedLineStarts: Array();
+		local Int is mr: 0;
+		while({ mr < rcount }, {
+			local String is line: rawLines:get(index: mr);
+			local Int is cnt: Mem:loadI32(ptr: slotCounts, byteOffset: mr * 4);
+			local Int is bufPtr: Mem:loadI64(ptr: slotPtrs, byteOffset: mr * 8);
+			local Array of String is lineSegs: Array();
+			local Array of Int is lineStarts: Array();
+			if({ bufPtr == 0 }, {
+				lineSegs:add(item: line);
+				lineStarts:add(item: 0);
+				dispLines:add(item: line);
+				dispRawLine:add(item: mr);
+				dispRawStart:add(item: 0);
+			}, {
+				local Int is j: 0;
+				while({ j < cnt }, {
+					local Int is sp: Mem:loadI32(ptr: bufPtr, byteOffset: j * 8);
+					local Int is ep: Mem:loadI32(ptr: bufPtr, byteOffset: j * 8 + 4);
+					local String is segStr: line:substring(start: sp, end: ep);
+					lineSegs:add(item: segStr);
+					lineStarts:add(item: sp);
+					dispLines:add(item: segStr);
+					dispRawLine:add(item: mr);
+					dispRawStart:add(item: sp);
+					j: j + 1;
+				});
+				Mem:free(ptr: bufPtr);
+			});
+			cachedLineSegs:add(item: lineSegs);
+			cachedLineStarts:add(item: lineStarts);
+			mr: mr + 1;
+		});
+		Mem:free(ptr: slotPtrs);
+		Mem:free(ptr: slotCounts);
+		lastWrapW: availTextW;
+		lastWrapFpx: fpx;
+	}
+
 	local Function is rebuildDisplayLines(Int is availTextW, Int is fpx){
 		dispLines: Array();
 		dispRawLine: Array();
@@ -686,96 +738,7 @@ Class of Node is TextView{
 		local Int is tabW: DrawContext:shared:measureTextWidth(text: "\t", pixelHeight: fpx, bold: true, mono: monoCached) + 2;
 		if({ tabW < maxAsciiW * 2 }, { tabW: maxAsciiW * 2; });
 		if({ wrapCached && availTextW > fpx && rcount >= 64 }, {
-			DrawContext:shared:measureTextWidth(text: ' ', pixelHeight: fpx, mono: monoCached);
-			DrawContext:shared:measureTextWidth(text: ' ', pixelHeight: fpx, bold: true, mono: monoCached);
-			DrawContext:shared:measureTextWidth(text: ' ', pixelHeight: fpx, italic: true, mono: monoCached);
-			DrawContext:shared:measureTextWidth(text: ' ', pixelHeight: fpx, bold: true, italic: true, mono: monoCached);
-			DrawContext:shared:measureTextWidth(text: '...', pixelHeight: fpx, mono: monoCached);
-			local Int is pw: 0;
-			while({ pw < rcount }, {
-				local String is pl: rawLines:get(index: pw);
-				if({ lineHasNonAscii(line: pl) }, {
-					DrawContext:shared:prewarmText(text: pl, mono: monoCached);
-				});
-				pw: pw + 1;
-			});
-			local Int is slotPtrs: Mem:alloc(bytes: rcount * 8);
-			local Int is slotCounts: Mem:alloc(bytes: rcount * 4);
-			local Int is nThreads: Process():threadCount();
-			if({ nThreads < 2 }, { nThreads: 2; });
-			if({ nThreads > 8 }, { nThreads: 8; });
-			if({ nThreads > rcount }, { nThreads: rcount; });
-			local Int is baseCount: rcount / nThreads;
-			local Int is remCount: rcount % nThreads;
-			local Boolean is monoVal: monoCached;
-			Parallel():runScoped(
-				threads: nThreads,
-				iterations: rcount,
-				worker: local Function of Int(Int is tid, Int is cnt){
-					local Int is startR: tid * baseCount + if({ tid < remCount }, { tid }, { remCount });
-					local Int is endR: startR + cnt;
-					local Int is scratch: Mem:alloc(bytes: 8);
-					local Highlighter is wrapCtx: createWrapContext();
-					local Int is r: startR;
-					while({ r < endR }, {
-						wrapLineRanges(
-							wrapCtx: wrapCtx,
-							line: rawLines:get(index: r),
-							availTextW: availTextW,
-							fpx: fpx,
-							mono: monoVal,
-							scratchPtr: scratch,
-							slotPtrs: slotPtrs,
-							slotCounts: slotCounts,
-							rIdx: r,
-							maxAsciiW: maxAsciiW,
-							tabW: tabW
-						);
-						r: r + 1;
-					});
-					wrapCtx:destroy();
-					Mem:free(ptr: scratch);
-					return 0;
-				}
-			);
-			cachedLineSegs: Array();
-			cachedLineStarts: Array();
-			local Int is mr: 0;
-			while({ mr < rcount }, {
-				local String is line: rawLines:get(index: mr);
-				local Int is cnt: Mem:loadI32(ptr: slotCounts, byteOffset: mr * 4);
-				local Int is bufPtr: Mem:loadI64(ptr: slotPtrs, byteOffset: mr * 8);
-				local Array of String is lineSegs: Array();
-				local Array of Int is lineStarts: Array();
-				if({ bufPtr == 0 }, {
-					lineSegs:add(item: line);
-					lineStarts:add(item: 0);
-					dispLines:add(item: line);
-					dispRawLine:add(item: mr);
-					dispRawStart:add(item: 0);
-				}, {
-					local Int is j: 0;
-					while({ j < cnt }, {
-						local Int is sp: Mem:loadI32(ptr: bufPtr, byteOffset: j * 8);
-						local Int is ep: Mem:loadI32(ptr: bufPtr, byteOffset: j * 8 + 4);
-						local String is segStr: line:substring(start: sp, end: ep);
-						lineSegs:add(item: segStr);
-						lineStarts:add(item: sp);
-						dispLines:add(item: segStr);
-						dispRawLine:add(item: mr);
-						dispRawStart:add(item: sp);
-						j: j + 1;
-					});
-					Mem:free(ptr: bufPtr);
-				});
-				cachedLineSegs:add(item: lineSegs);
-				cachedLineStarts:add(item: lineStarts);
-				mr: mr + 1;
-			});
-			Mem:free(ptr: slotPtrs);
-			Mem:free(ptr: slotCounts);
-			lastWrapW: availTextW;
-			lastWrapFpx: fpx;
+			rebuildDisplayLinesParallel(rcount: rcount, availTextW: availTextW, fpx: fpx, maxAsciiW: maxAsciiW, tabW: tabW);
 			return;
 		});
 
@@ -896,41 +859,45 @@ Class of Node is TextView{
 		return ans;
 	}
 
+	local Function of Boolean is updateUnwrappedEditCache(Int is sl, Int is el, Int is newEndLine){
+		local Int is rc: rawLines:length();
+		if({ sl == el && newEndLine == sl && dispLines:length() == rc }, {
+			local String is edited: rawLines:get(index: sl);
+			dispLines:set(index: sl, item: edited);
+			if({ cachedLineSegs:length() == rc }, {
+				cachedLineSegs:set(index: sl, item: Array([edited]));
+				cachedLineStarts:set(index: sl, item: Array([0]));
+			});
+			local Int is lw: measureStr(s: edited, fpx: lastWrapFpx);
+			if({ lw > maxDispW }, { maxDispW: lw; });
+			return true;
+		});
+		dispLines: Array();
+		dispRawLine: Array();
+		dispRawStart: Array();
+		cachedLineSegs: Array();
+		cachedLineStarts: Array();
+		local Int is r: 0;
+		while({ r < rc }, {
+			local String is ln: rawLines:get(index: r);
+			dispLines:add(item: ln);
+			dispRawLine:add(item: r);
+			dispRawStart:add(item: 0);
+			cachedLineSegs:add(item: Array([ln]));
+			cachedLineStarts:add(item: Array([0]));
+			if({ r >= sl && r <= newEndLine }, {
+				local Int is lw: measureStr(s: ln, fpx: lastWrapFpx);
+				if({ lw > maxDispW }, { maxDispW: lw; });
+			});
+			r: r + 1;
+		});
+		return true;
+	}
+
 	local Function of Boolean is updateWrapCacheForEdit(Int is sl, Int is el, Int is newEndLine){
 		if({ lastWrapW < 0 || lastWrapFpx <= 0 }, { return false; });
 		if({ !wrapCached }, {
-			local Int is rc: rawLines:length();
-			if({ sl == el && newEndLine == sl && dispLines:length() == rc }, {
-				local String is edited: rawLines:get(index: sl);
-				dispLines:set(index: sl, item: edited);
-				if({ cachedLineSegs:length() == rc }, {
-					cachedLineSegs:set(index: sl, item: Array([edited]));
-					cachedLineStarts:set(index: sl, item: Array([0]));
-				});
-				local Int is lw: measureStr(s: edited, fpx: lastWrapFpx);
-				if({ lw > maxDispW }, { maxDispW: lw; });
-				return true;
-			});
-			dispLines: Array();
-			dispRawLine: Array();
-			dispRawStart: Array();
-			cachedLineSegs: Array();
-			cachedLineStarts: Array();
-			local Int is r: 0;
-			while({ r < rc }, {
-				local String is ln: rawLines:get(index: r);
-				dispLines:add(item: ln);
-				dispRawLine:add(item: r);
-				dispRawStart:add(item: 0);
-				cachedLineSegs:add(item: Array([ln]));
-				cachedLineStarts:add(item: Array([0]));
-				if({ r >= sl && r <= newEndLine }, {
-					local Int is lw: measureStr(s: ln, fpx: lastWrapFpx);
-					if({ lw > maxDispW }, { maxDispW: lw; });
-				});
-				r: r + 1;
-			});
-			return true;
+			return updateUnwrappedEditCache(sl: sl, el: el, newEndLine: newEndLine);
 		});
 		if({ lastWrapW <= lastWrapFpx || cachedLineSegs:length() == 0 }, { return false; });
 		local Int is maxAsciiW: DrawContext:shared:measureTextWidth(text: 'W', pixelHeight: lastWrapFpx, bold: true, mono: monoCached) + 2;
@@ -1075,14 +1042,15 @@ Class of Node is TextView{
 		if({ sl == el }, {
 			return rawLines:get(index: sl):substring(start: sc, end: ec);
 		});
-		local String is out: rawLines:get(index: sl):substring(start: sc, end: rawLines:get(index: sl):length());
+		local Array of String is outLines: Array();
+		outLines:add(item: rawLines:get(index: sl):substring(start: sc, end: rawLines:get(index: sl):length()));
 		local Int is i: sl + 1;
 		while({ i < el }, {
-			out: out . "\n" . rawLines:get(index: i);
+			outLines:add(item: rawLines:get(index: i));
 			i: i + 1;
 		});
-		out: out . "\n" . rawLines:get(index: el):substring(start: 0, end: ec);
-		return out;
+		outLines:add(item: rawLines:get(index: el):substring(start: 0, end: ec));
+		return outLines:join(separator: "\n");
 	}
 
 	## Computes/returns undo history (`UndoHistory`).
@@ -1829,6 +1797,191 @@ Class of Node is TextView{
 		return ctx:measureTextWidth(text: lineStr:substring(start: 0, end: target), pixelHeight: fpx, mono: monoCached);
 	}
 
+	local Function is paintGutterRow(
+		DrawContext is ctx,
+		Int is gi,
+		Int is gly,
+		Int is halfExtra,
+		Int is hlH,
+		Int is linePx,
+		Int is minX,
+		Int is gw,
+		Int is fpx,
+		Int is fg,
+		Int is muted
+	){
+		local Int is gRawLine: dispRawLine:get(index: gi);
+		local Int is bi: 0;
+		while({ bi < gutterBgStarts:length() }, {
+			if({ gRawLine >= gutterBgStarts:get(index: bi) && gRawLine <= gutterBgEnds:get(index: bi) }, {
+				ctx:fillRoundRectStyled(x: minX, y: gly - halfExtra, w: gw - linePx, h: hlH, radius: 0, fill: gutterBgFills:get(index: bi));
+			});
+			bi: bi + 1;
+		});
+		local Int is ri: 0;
+		while({ ri < gutterBarStarts:length() }, {
+			if({ gRawLine >= gutterBarStarts:get(index: ri) && gRawLine <= gutterBarEnds:get(index: ri) }, {
+				local Int is barW: px(pt: gutterBarWidthsPt:get(index: ri) * activeTheme:sizes:uiScaleFactor);
+				if({ barW < 1 }, { barW: 1; });
+				ctx:fillRoundRectStyled(x: minX + gw - linePx - barW, y: gly - halfExtra, w: barW, h: hlH, radius: 0, fill: gutterBarFills:get(index: ri));
+			});
+			ri: ri + 1;
+		});
+		if({ dispRawStart:get(index: gi) == 0 }, {
+			local Int is ii: 0;
+			while({ ii < gutterIconLines:length() }, {
+				if({ gutterIconLines:get(index: ii) == gRawLine }, {
+					local Int is ix: minX + px(pt: 4.0 * activeTheme:sizes:uiScaleFactor);
+					local Int is itint: gutterIconColors:get(index: ii);
+					SvgRenderer:shared:draw(
+						ctx: ctx, svgSrc: gutterIconSvgs:get(index: ii), x: ix, y: gly,
+						widthPx: fpx, heightPx: fpx, tintColor: if({ itint != 0 }, { itint }, { fg }), useTint: true
+					);
+				});
+				ii: ii + 1;
+			});
+			local String is numStr: '' . (gRawLine + 1);
+			local Int is nw: ctx:measureTextWidth(text: numStr, pixelHeight: fpx);
+			local Int is nx: minX + gw - px(pt: 8.0 * activeTheme:sizes:uiScaleFactor) - nw;
+			ctx:drawText(x: nx, y: gly, text: numStr, color: muted, pixelHeight: fpx);
+		});
+	}
+
+	local Function is paintGutter(
+		DrawContext is ctx,
+		Int is firstIdx,
+		Int is lastIdx,
+		Int is padPx,
+		Int is rowH,
+		Int is halfExtra,
+		Int is hlH,
+		Int is minX,
+		Int is minY,
+		Int is maxY,
+		Int is gw,
+		Int is fpx,
+		Int is fg,
+		Int is muted,
+		Int is gutterLine
+	){
+		local Int is linePx: px(pt: 1.0 * activeTheme:sizes:uiScaleFactor);
+		if({ linePx < 1 }, { linePx: 1; });
+		if({ showGutterBgCached }, {
+			ctx:fillRoundRectStyled(x: minX, y: minY, w: gw, h: maxY - minY, radius: 0, fill: gutterMaterial:resolvedBackground():fill);
+		});
+		local Int is gi: firstIdx;
+		while({ gi <= lastIdx }, {
+			local Int is gly: bounds:y + padPx + gi * rowH;
+			if({ gly + rowH >= minY && gly - 1 <= maxY }, {
+				paintGutterRow(ctx: ctx, gi: gi, gly: gly, halfExtra: halfExtra, hlH: hlH, linePx: linePx, minX: minX, gw: gw, fpx: fpx, fg: fg, muted: muted);
+			});
+			gi: gi + 1;
+		});
+		ctx:fillRect(x: minX + gw - linePx, y: minY, w: linePx, h: maxY - minY, color: gutterLine);
+	}
+
+	local Function is paintLineSelection(
+		DrawContext is ctx,
+		String is lineStr,
+		Int is rLine,
+		Int is rStart,
+		Int is rEnd,
+		Int is sl,
+		Int is sc,
+		Int is el,
+		Int is ec,
+		Int is textStartX,
+		Int is ly,
+		Int is halfExtra,
+		Int is hlH,
+		Int is fpx,
+		Int is selCol
+	){
+		local Int is segS: 0;
+		local Int is segE: lineStr:length();
+		if({ rLine == sl && sc > rStart }, { segS: sc - rStart; });
+		if({ rLine == el && ec < rEnd }, { segE: ec - rStart; });
+		if({ segS < 0 }, { segS: 0; });
+		if({ segE > lineStr:length() }, { segE: lineStr:length(); });
+		if({ segE <= segS && !(rLine < el && segE == lineStr:length() && segS <= lineStr:length()) }, { return; });
+		local Int is hx1: textStartX + measureLinePrefix(ctx: ctx, lineStr: lineStr, col: segS, fpx: fpx);
+		local Int is hx2: textStartX + measureLinePrefix(ctx: ctx, lineStr: lineStr, col: segE, fpx: fpx);
+		if({ rLine < el && segE == lineStr:length() }, { hx2: hx2 + fpx / 2; });
+		if({ hx2 > hx1 }, { ctx:fillRect(x: hx1, y: ly - halfExtra, w: hx2 - hx1, h: hlH, color: selCol); });
+	}
+
+	local Function is paintDragDropCaret(
+		DrawContext is ctx,
+		Int is i,
+		Int is count,
+		String is lineStr,
+		Int is rLine,
+		Int is rStart,
+		Int is rEnd,
+		Int is textStartX,
+		Int is ly,
+		Int is fpx,
+		Int is minX,
+		Int is gw,
+		Int is accArgb
+	){
+		if({ !draggingSelection || !didDragSelectionMove || rLine != dragDropLine || dragDropCol < rStart || dragDropCol > rEnd }, { return; });
+		local Boolean is isLastDropSeg: (i + 1 >= count) || (dispRawLine:get(index: i + 1) != rLine);
+		if({ dragDropCol >= rEnd && !isLastDropSeg }, { return; });
+		local Int is dcx: textStartX + measureLinePrefix(ctx: ctx, lineStr: lineStr, col: dragDropCol - rStart, fpx: fpx);
+		if({ dcx < minX + gw }, { return; });
+		local Int is dropW: px(pt: 2.0 * activeTheme:sizes:uiScaleFactor);
+		if({ dropW < 2 }, { dropW: 2; });
+		ctx:fillRect(x: dcx, y: ly, w: dropW, h: fpx, color: accArgb);
+	}
+
+	local Function is paintEmptyGutter(DrawContext is ctx, Int is minX, Int is minY, Int is maxY, Int is gw, Int is gutterLine){
+		if({ !lineNumsCached || gw <= 0 }, { return; });
+		local Int is linePx: px(pt: 1.0 * activeTheme:sizes:uiScaleFactor);
+		if({ linePx < 1 }, { linePx: 1; });
+		if({ showGutterBgCached }, {
+			ctx:fillRoundRectStyled(x: minX, y: minY, w: gw, h: maxY - minY, radius: 0, fill: gutterMaterial:resolvedBackground():fill);
+		});
+		ctx:fillRect(x: minX + gw - linePx, y: minY, w: linePx, h: maxY - minY, color: gutterLine);
+	}
+
+	local Function is paintInlineHighlightsForLine(
+		DrawContext is ctx,
+		String is lineStr,
+		Int is rLine,
+		Int is rStart,
+		Int is rEnd,
+		Int is textStartX,
+		Int is ly,
+		Int is halfExtra,
+		Int is hlH,
+		Int is fpx
+	){
+		local Int is hli: 0;
+		while({ hli < inlineHlStartLines:length() }, {
+			local Int is hsl: inlineHlStartLines:get(index: hli);
+			local Int is hel: inlineHlEndLines:get(index: hli);
+			if({ rLine >= hsl && rLine <= hel }, {
+				local Int is hsc: inlineHlStartCols:get(index: hli);
+				local Int is hec: inlineHlEndCols:get(index: hli);
+				local Int is segS: 0;
+				local Int is segE: lineStr:length();
+				if({ rLine == hsl && hsc > rStart }, { segS: hsc - rStart; });
+				if({ rLine == hel && hec < rEnd }, { segE: hec - rStart; });
+				if({ segS < 0 }, { segS: 0; });
+				if({ segE > lineStr:length() }, { segE: lineStr:length(); });
+				if({ segE > segS }, {
+					local Int is hx1: textStartX + measureLinePrefix(ctx: ctx, lineStr: lineStr, col: segS, fpx: fpx);
+					local Int is hx2: textStartX + measureLinePrefix(ctx: ctx, lineStr: lineStr, col: segE, fpx: fpx);
+					if({ hx2 > hx1 }, {
+						ctx:fillRect(x: hx1, y: ly - halfExtra, w: hx2 - hx1, h: hlH, color: inlineHlColors:get(index: hli));
+					});
+				});
+			});
+			hli++;
+		});
+	}
+
 	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
 		syncFabricTheme(theme: activeTheme);
@@ -1840,8 +1993,6 @@ Class of Node is TextView{
 		local Int is extraPx: if({ rowH > textH }, { rowH - textH }, { 0 });
 		local Int is halfExtra: extraPx / 2;
 		local Int is hlH: textH + extraPx;
-		local Float is docPt: activeTheme:sizes:baseTextPt + docTextDeltaPt;
-		local Float is clampedDocPt: if({ docPt < 8.0 }, { 8.0 }, { docPt });
 		local Float is basePt: activeTheme:sizes:baseTextPt;
 		local Float is caretScale: (fpx as Float) / (if({ basePt > 0.0 }, { basePt }, { 10.0 }));
 		local Int is gw: gutterWidthPx(fpx: fpx);
@@ -1863,186 +2014,111 @@ Class of Node is TextView{
 		});
 
 		local Int is count: dispLines:length();
-		if({ count > 0 && rowH > 0 }, {
-			local Int is firstIdx: (minY - (bounds:y + padPx)) / rowH;
-			if({ firstIdx < 0 }, { firstIdx: 0; });
-			local Int is lastIdx: ((maxY - (bounds:y + padPx)) / rowH) + 1;
-			if({ lastIdx >= count }, { lastIdx: count - 1; });
+		if({ count <= 0 || rowH <= 0 }, {
+			paintEmptyGutter(ctx: ctx, minX: minX, minY: minY, maxY: maxY, gw: gw, gutterLine: gutterLine);
+			return;
+		});
 
-			local Boolean is hasSel: hasNonEmptySelection();
-			local Int is sl: 0;
-			local Int is sc: 0;
-			local Int is el: 0;
-			local Int is ec: 0;
-			if({ hasSel }, {
-				local Array of Int is r: orderedSelection();
-				sl: r:get(index: 0);
-				sc: r:get(index: 1);
-				el: r:get(index: 2);
-				ec: r:get(index: 3);
+		local Int is firstIdx: (minY - (bounds:y + padPx)) / rowH;
+		if({ firstIdx < 0 }, { firstIdx: 0; });
+		local Int is lastIdx: ((maxY - (bounds:y + padPx)) / rowH) + 1;
+		if({ lastIdx >= count }, { lastIdx: count - 1; });
+
+		local Boolean is hasSel: hasNonEmptySelection();
+		local Int is sl: 0;
+		local Int is sc: 0;
+		local Int is el: 0;
+		local Int is ec: 0;
+		if({ hasSel }, {
+			local Array of Int is r: orderedSelection();
+			sl: r:get(index: 0);
+			sc: r:get(index: 1);
+			el: r:get(index: 2);
+			ec: r:get(index: 3);
+		});
+
+		local Int is i: firstIdx;
+		while({ i <= lastIdx }, {
+			local Int is ly: bounds:y + padPx + i * rowH;
+			if({ ly - halfExtra + hlH >= minY && ly - halfExtra <= maxY }, {
+				local String is lineStr: dispLines:get(index: i);
+				local Int is rLine: dispRawLine:get(index: i);
+				local Int is rStart: dispRawStart:get(index: i);
+				local Int is rEnd: rStart + lineStr:length();
+
+				# Full-width line background tints
+				paintLineBgTints(ctx: ctx, rLine: rLine, minX: minX, maxX: maxX, gw: gw, ly: ly, halfExtra: halfExtra, hlH: hlH);
+
+				# Inline character-span highlights
+				paintInlineHighlightsForLine(
+					ctx: ctx, lineStr: lineStr, rLine: rLine, rStart: rStart, rEnd: rEnd,
+					textStartX: textStartX, ly: ly, halfExtra: halfExtra, hlH: hlH, fpx: fpx
+				);
+
+				if({ hasSel && rLine >= sl && rLine <= el }, {
+					paintLineSelection(
+						ctx: ctx, lineStr: lineStr, rLine: rLine, rStart: rStart, rEnd: rEnd,
+						sl: sl, sc: sc, el: el, ec: ec, textStartX: textStartX, ly: ly,
+						halfExtra: halfExtra, hlH: hlH, fpx: fpx, selCol: selCol
+					);
+				});
+
+				if({ lineStr != '' }, {
+					paintLineText(ctx: ctx, x: textStartX, y: ly, lineStr: lineStr, rLine: rLine, rStart: rStart, fpx: fpx);
+				});
+
+				if({ focused && rLine == cursorLine && cursorCol >= rStart && cursorCol <= rEnd }, {
+					paintLineCaret(
+						ctx: ctx, i: i, count: count, lineStr: lineStr, rLine: rLine, rStart: rStart, rEnd: rEnd,
+						textStartX: textStartX, ly: ly, halfExtra: halfExtra, hlH: hlH, minX: minX, gw: gw, fpx: fpx, caretScale: caretScale
+					);
+				});
+
+				paintDragDropCaret(
+					ctx: ctx, i: i, count: count, lineStr: lineStr, rLine: rLine, rStart: rStart, rEnd: rEnd,
+					textStartX: textStartX, ly: ly, fpx: fpx, minX: minX, gw: gw, accArgb: accArgb
+				);
 			});
+			i: i + 1;
+		});
 
-			local Int is i: firstIdx;
-			while({ i <= lastIdx }, {
-				local Int is ly: bounds:y + padPx + i * rowH;
-				if({ ly - halfExtra + hlH >= minY && ly - halfExtra <= maxY }, {
-					local String is lineStr: dispLines:get(index: i);
-					local Int is rLine: dispRawLine:get(index: i);
-					local Int is rStart: dispRawStart:get(index: i);
-					local Int is rEnd: rStart + lineStr:length();
+		if({ lineNumsCached && gw > 0 }, {
+			paintGutter(
+				ctx: ctx, firstIdx: firstIdx, lastIdx: lastIdx, padPx: padPx, rowH: rowH,
+				halfExtra: halfExtra, hlH: hlH, minX: minX, minY: minY, maxY: maxY,
+				gw: gw, fpx: fpx, fg: fg, muted: muted, gutterLine: gutterLine
+			);
+		});
+	}
 
-					# Full-width line background tints
-					local Int is lbi: 0;
-					while({ lbi < lineBgStarts:length() }, {
-						if({ rLine >= lineBgStarts:get(index: lbi) && rLine <= lineBgEnds:get(index: lbi) }, {
-							local Int is bgW: maxX - (minX + gw);
-							if({ bgW > 0 }, {
-								ctx:fillRect(x: minX + gw, y: ly - halfExtra, w: bgW, h: hlH, color: lineBgColors:get(index: lbi));
-							});
-						});
-						lbi++;
-					});
-
-					# Inline character-span highlights
-					local Int is hli: 0;
-					while({ hli < inlineHlStartLines:length() }, {
-						local Int is hsl: inlineHlStartLines:get(index: hli);
-						local Int is hel: inlineHlEndLines:get(index: hli);
-						if({ rLine >= hsl && rLine <= hel }, {
-							local Int is hsc: inlineHlStartCols:get(index: hli);
-							local Int is hec: inlineHlEndCols:get(index: hli);
-							local Int is segS: 0;
-							local Int is segE: lineStr:length();
-							if({ rLine == hsl && hsc > rStart }, { segS: hsc - rStart; });
-							if({ rLine == hel && hec < rEnd }, { segE: hec - rStart; });
-							if({ segS < 0 }, { segS: 0; });
-							if({ segE > lineStr:length() }, { segE: lineStr:length(); });
-							if({ segE > segS }, {
-								local Int is hx1: textStartX + measureLinePrefix(ctx: ctx, lineStr: lineStr, col: segS, fpx: fpx);
-								local Int is hx2: textStartX + measureLinePrefix(ctx: ctx, lineStr: lineStr, col: segE, fpx: fpx);
-								if({ hx2 > hx1 }, {
-									ctx:fillRect(x: hx1, y: ly - halfExtra, w: hx2 - hx1, h: hlH, color: inlineHlColors:get(index: hli));
-								});
-							});
-						});
-						hli++;
-					});
-
-					if({ hasSel && rLine >= sl && rLine <= el }, {
-						local Int is segS: 0;
-						local Int is segE: lineStr:length();
-						if({ rLine == sl && sc > rStart }, { segS: sc - rStart; });
-						if({ rLine == el && ec < rEnd }, { segE: ec - rStart; });
-						if({ segS < 0 }, { segS: 0; });
-						if({ segE > lineStr:length() }, { segE: lineStr:length(); });
-						if({ segE > segS || (rLine < el && segE == lineStr:length() && segS <= lineStr:length()) }, {
-							local Int is hx1: textStartX + measureLinePrefix(ctx: ctx, lineStr: lineStr, col: segS, fpx: fpx);
-							local Int is hx2: textStartX + measureLinePrefix(ctx: ctx, lineStr: lineStr, col: segE, fpx: fpx);
-							if({ rLine < el && segE == lineStr:length() }, {
-								hx2: hx2 + fpx / 2;
-							});
-							if({ hx2 > hx1 }, {
-								ctx:fillRect(x: hx1, y: ly - halfExtra, w: hx2 - hx1, h: hlH, color: selCol);
-							});
-						});
-					});
-
-					if({ lineStr != '' }, {
-						paintLineText(ctx: ctx, x: textStartX, y: ly, lineStr: lineStr, rLine: rLine, rStart: rStart, fpx: fpx);
-					});
-
-					if({ focused && rLine == cursorLine && cursorCol >= rStart && cursorCol <= rEnd }, {
-						local Boolean is isLastSegForLine: (i + 1 >= count) || (dispRawLine:get(index: i + 1) != rLine);
-						if({ cursorCol < rEnd || isLastSegForLine }, {
-							local Int is localCol: cursorCol - rStart;
-							local Int is cx: textStartX + measureLinePrefix(ctx: ctx, lineStr: lineStr, col: localCol, fpx: fpx);
-							if({ cx >= minX + gw }, {
-								caret:paintAt(ctx: ctx, x: cx, y: ly - halfExtra, h: hlH, theme: activeTheme, scaleFactor: caretScale);
-							});
-						});
-					});
-
-					if({ draggingSelection && didDragSelectionMove && rLine == dragDropLine && dragDropCol >= rStart && dragDropCol <= rEnd }, {
-						local Boolean is isLastDropSeg: (i + 1 >= count) || (dispRawLine:get(index: i + 1) != rLine);
-						if({ dragDropCol < rEnd || isLastDropSeg }, {
-							local Int is dLocalCol: dragDropCol - rStart;
-							local Int is dcx: textStartX + measureLinePrefix(ctx: ctx, lineStr: lineStr, col: dLocalCol, fpx: fpx);
-							if({ dcx >= minX + gw }, {
-								local Int is dropW: px(pt: 2.0 * activeTheme:sizes:uiScaleFactor);
-								if({ dropW < 2 }, { dropW: 2; });
-								ctx:fillRect(x: dcx, y: ly, w: dropW, h: fpx, color: accArgb);
-							});
-						});
-					});
+	local Function is paintLineBgTints(
+		DrawContext is ctx, Int is rLine, Int is minX, Int is maxX,
+		Int is gw, Int is ly, Int is halfExtra, Int is hlH
+	){
+		local Int is lbi: 0;
+		while({ lbi < lineBgStarts:length() }, {
+			if({ rLine >= lineBgStarts:get(index: lbi) && rLine <= lineBgEnds:get(index: lbi) }, {
+				local Int is bgW: maxX - (minX + gw);
+				if({ bgW > 0 }, {
+					ctx:fillRect(x: minX + gw, y: ly - halfExtra, w: bgW, h: hlH, color: lineBgColors:get(index: lbi));
 				});
-				i: i + 1;
 			});
+			lbi++;
+		});
+	}
 
-			if({ lineNumsCached && gw > 0 }, {
-				local Int is linePx: px(pt: 1.0 * activeTheme:sizes:uiScaleFactor);
-				if({ linePx < 1 }, { linePx: 1; });
-				if({ showGutterBgCached }, {
-					ctx:fillRoundRectStyled(x: minX, y: minY, w: gw, h: maxY - minY, radius: 0, fill: gutterMaterial:resolvedBackground():fill);
-				});
-				local Int is gi: firstIdx;
-				while({ gi <= lastIdx }, {
-					local Int is gly: bounds:y + padPx + gi * rowH;
-					if({ gly + rowH >= minY && gly - 1 <= maxY }, {
-						local Int is gRawLine: dispRawLine:get(index: gi);
-						local Int is bi: 0;
-						while({ bi < gutterBgStarts:length() }, {
-							if({ gRawLine >= gutterBgStarts:get(index: bi) && gRawLine <= gutterBgEnds:get(index: bi) }, {
-								ctx:fillRoundRectStyled(x: minX, y: gly - halfExtra, w: gw - linePx, h: hlH, radius: 0, fill: gutterBgFills:get(index: bi));
-							});
-							bi: bi + 1;
-						});
-						local Int is ri: 0;
-						while({ ri < gutterBarStarts:length() }, {
-							if({ gRawLine >= gutterBarStarts:get(index: ri) && gRawLine <= gutterBarEnds:get(index: ri) }, {
-								local Int is barW: px(pt: gutterBarWidthsPt:get(index: ri) * activeTheme:sizes:uiScaleFactor);
-								if({ barW < 1 }, { barW: 1; });
-								ctx:fillRoundRectStyled(x: minX + gw - linePx - barW, y: gly - halfExtra, w: barW, h: hlH, radius: 0, fill: gutterBarFills:get(index: ri));
-							});
-							ri: ri + 1;
-						});
-						if({ dispRawStart:get(index: gi) == 0 }, {
-							local Int is ii: 0;
-							while({ ii < gutterIconLines:length() }, {
-								if({ gutterIconLines:get(index: ii) == gRawLine }, {
-									local Int is ix: minX + px(pt: 4.0 * activeTheme:sizes:uiScaleFactor);
-									local Int is iy: gly;
-									local Int is itint: gutterIconColors:get(index: ii);
-									SvgRenderer:shared:draw(
-										ctx: ctx,
-										svgSrc: gutterIconSvgs:get(index: ii),
-										x: ix,
-										y: iy,
-										widthPx: fpx,
-										heightPx: fpx,
-										tintColor: if({ itint != 0 }, { itint }, { fg }),
-										useTint: true
-									);
-								});
-								ii: ii + 1;
-							});
-							local String is numStr: '' . (gRawLine + 1);
-							local Int is nw: ctx:measureTextWidth(text: numStr, pixelHeight: fpx);
-							local Int is nx: minX + gw - px(pt: 8.0 * activeTheme:sizes:uiScaleFactor) - nw;
-							ctx:drawText(x: nx, y: gly, text: numStr, color: muted, pixelHeight: fpx);
-						});
-					});
-					gi: gi + 1;
-				});
-				ctx:fillRect(x: minX + gw - linePx, y: minY, w: linePx, h: maxY - minY, color: gutterLine);
-			});
-		}, {
-			if({ lineNumsCached && gw > 0 }, {
-				local Int is linePx: px(pt: 1.0 * activeTheme:sizes:uiScaleFactor);
-				if({ linePx < 1 }, { linePx: 1; });
-				if({ showGutterBgCached }, {
-					ctx:fillRoundRectStyled(x: minX, y: minY, w: gw, h: maxY - minY, radius: 0, fill: gutterMaterial:resolvedBackground():fill);
-				});
-				ctx:fillRect(x: minX + gw - linePx, y: minY, w: linePx, h: maxY - minY, color: gutterLine);
+	local Function is paintLineCaret(
+		DrawContext is ctx, Int is i, Int is count, String is lineStr,
+		Int is rLine, Int is rStart, Int is rEnd, Int is textStartX,
+		Int is ly, Int is halfExtra, Int is hlH, Int is minX, Int is gw,
+		Int is fpx, Float is caretScale
+	){
+		local Boolean is isLastSegForLine: (i + 1 >= count) || (dispRawLine:get(index: i + 1) != rLine);
+		if({ cursorCol < rEnd || isLastSegForLine }, {
+			local Int is localCol: cursorCol - rStart;
+			local Int is cx: textStartX + measureLinePrefix(ctx: ctx, lineStr: lineStr, col: localCol, fpx: fpx);
+			if({ cx >= minX + gw }, {
+				caret:paintAt(ctx: ctx, x: cx, y: ly - halfExtra, h: hlH, theme: activeTheme, scaleFactor: caretScale);
 			});
 		});
 	}

@@ -253,7 +253,11 @@ Class is Matrix{
 		});
 		while({ i < n }, {
 			local Int is off2: i * 8;
-			storeF64(ptr: dPtr, byteOffset: off2, val: loadF64(ptr: aPtr, byteOffset: off2) * loadF64(ptr: bPtr, byteOffset: off2) + loadF64(ptr: cPtr, byteOffset: off2));
+			storeF64(
+				ptr: dPtr,
+				byteOffset: off2,
+				val: loadF64(ptr: aPtr, byteOffset: off2) * loadF64(ptr: bPtr, byteOffset: off2) + loadF64(ptr: cPtr, byteOffset: off2)
+			);
 			i: i + 1;
 		});
 	}
@@ -522,38 +526,55 @@ Class is Matrix{
 				while({ jj < n }, {
 					local Int is jEnd: jj + tile;
 					if({ jEnd > n }, { jEnd: n; });
-					local Int is i: ii;
-					while({ i < iEnd }, {
-						local Int is aRowOff: i * kDim;
-						local Int is cRowPtr: cPtr + i * n * 8;
-						local Int is k: kk;
-						while({ k < kEnd }, {
-							local Float is aik: loadF64(ptr: aPtr, byteOffset: (aRowOff + k) * 8);
-							if({ aik != 0.0 }, {
-								local Int is bRowPtr: bPtr + k * n * 8;
-								local Int is j: jj;
-								if({ simdOn }, {
-									while({ j + 4 <= jEnd }, {
-										local Int is jOff: j * 8;
-										axpy4(dst: cRowPtr + jOff, a: bRowPtr + jOff, scalar: aik, c: cRowPtr + jOff);
-										j: j + 4;
-									});
-								});
-								while({ j < jEnd }, {
-									local Int is jOff2: j * 8;
-									storeF64(ptr: cRowPtr, byteOffset: jOff2, val: loadF64(ptr: cRowPtr, byteOffset: jOff2) + aik * loadF64(ptr: bRowPtr, byteOffset: jOff2));
-									j: j + 1;
-								});
-							});
-							k: k + 1;
-						});
-						i: i + 1;
-					});
+					mulTile(aPtr: aPtr, bPtr: bPtr, cPtr: cPtr, kDim: kDim, n: n, ii: ii, iEnd: iEnd, kk: kk, kEnd: kEnd, jj: jj, jEnd: jEnd, simdOn: simdOn);
 					jj: jj + tile;
 				});
 				kk: kk + tile;
 			});
 			ii: ii + tile;
+		});
+	}
+
+	local Function is mulTile(
+		Int is aPtr,
+		Int is bPtr,
+		Int is cPtr,
+		Int is kDim,
+		Int is n,
+		Int is ii,
+		Int is iEnd,
+		Int is kk,
+		Int is kEnd,
+		Int is jj,
+		Int is jEnd,
+		Boolean is simdOn
+	){
+		local Int is i: ii;
+		while({ i < iEnd }, {
+			local Int is aRowOff: i * kDim;
+			local Int is cRowPtr: cPtr + i * n * 8;
+			local Int is k: kk;
+			while({ k < kEnd }, {
+				local Float is aik: loadF64(ptr: aPtr, byteOffset: (aRowOff + k) * 8);
+				if({ aik != 0.0 }, {
+					local Int is bRowPtr: bPtr + k * n * 8;
+					local Int is j: jj;
+					if({ simdOn }, {
+						while({ j + 4 <= jEnd }, {
+							local Int is jOff: j * 8;
+							axpy4(dst: cRowPtr + jOff, a: bRowPtr + jOff, scalar: aik, c: cRowPtr + jOff);
+							j: j + 4;
+						});
+					});
+					while({ j < jEnd }, {
+						local Int is jOff2: j * 8;
+						storeF64(ptr: cRowPtr, byteOffset: jOff2, val: loadF64(ptr: cRowPtr, byteOffset: jOff2) + aik * loadF64(ptr: bRowPtr, byteOffset: jOff2));
+						j: j + 1;
+					});
+				});
+				k: k + 1;
+			});
+			i: i + 1;
 		});
 	}
 

@@ -90,10 +90,11 @@ Class is DragDropState{
 		local Color is borderCol: if({ dropAccepted }, {
 			theme:accent:resolvedBackground():fill:baseColorA()
 		}, { ed:color });
+		local Float is edgeThick: if({ ed:thicknessPt > 0.0 }, { ed:thicknessPt }, { 1.0 });
 		local Material is badgeMat: Material(
 			name: 'dragBadge',
 			background: btn:resolvedBackground(),
-			edge: MaterialEdge(style: ed:style, thicknessPt: if({ ed:thicknessPt > 0.0 }, { ed:thicknessPt }, { 1.0 }), color: borderCol, cornerRadiusPt: ed:cornerRadiusPt),
+			edge: MaterialEdge(style: ed:style, thicknessPt: edgeThick, color: borderCol, cornerRadiusPt: ed:cornerRadiusPt),
 			layer: theme:layer:resolvedLayer()
 		);
 		if({ btn:hasAnchor() }, { badgeMat:setAnchor(anchor: btn:anchorMaterial()); });

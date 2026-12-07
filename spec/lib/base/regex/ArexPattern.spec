@@ -172,7 +172,8 @@ Class is ArexPattern{
 	local Function of Int is foldCodepoint(Int is cp){
 		if({ cp >= 65 && cp <= 90 }, { return cp + 32; });
 		if({ !flagU }, { return cp; });
-		if({ (cp >= 192 && cp <= 214) || (cp >= 216 && cp <= 222) || (cp >= 913 && cp <= 937 && cp != 930) || (cp >= 1040 && cp <= 1071) || (cp >= 65313 && cp <= 65338) }, {
+		if({ (cp >= 192 && cp <= 214) || (cp >= 216 && cp <= 222) || (cp >= 913 && cp <= 937 && cp != 930) || (cp >= 1040 && cp <= 1071) ||
+			(cp >= 65313 && cp <= 65338) }, {
 			return cp + 32;
 		});
 		if({ cp == 930 }, { return 962; });
@@ -537,11 +538,12 @@ Class is ArexPattern{
 					return singleNodeFrag(op: lbOp, arg1: sub:get(index: 0), arg2: 0);
 				});
 				# Named capturing group (?<name>...)
-				local String is gName: '';
+				local Array of String is gParts: Array();
 				while({ pos < pLen && peekUnit() != 62 }, {
 					local Int is ch: readUnit();
-					gName: gName . String:fromCodePoint(code: ch);
+					gParts:add(item: String:fromCodePoint(code: ch));
 				});
+				local String is gName: gParts:join(separator: '');
 				if({ peekUnit() == 62 }, { readUnit(); }, { setError(msg: 'Unclosed named group \'(?<...>\' in regex pattern.'); });
 				numGroups: numGroups + 1;
 				local Int is gIdx: numGroups;
@@ -988,6 +990,78 @@ Class is ArexPattern{
 		});
 	}
 
+	local Function of Int is stepPikeThreads(
+		Array of Int is units,
+		Int is idx,
+		Int is uLen,
+		Int is capStride,
+		Array of Int is currStates,
+		Array of Int is currCaps,
+		Array of Int is nextStates,
+		Array of Int is nextCaps,
+		Array of Int is stamps,
+		Int is stamp,
+		Array of Int is stackStates,
+		Array of Int is stackCaps
+	){
+		local Int is u: units:get(index: idx);
+		local Int is nextStamp: stamp + 1;
+		nextStates:clear();
+		nextCaps:clear();
+		local Int is k: 0;
+		while({ k < currStates:length() }, {
+			local Int is s: currStates:get(index: k);
+			if({ unitMatchesNode(s: s, u: u) }, {
+				local Array of Int is tCaps: Array();
+				local Int is cBase: k * capStride;
+				local Int is ci: 0;
+				while({ ci < capStride }, {
+					tCaps:add(item: currCaps:get(index: cBase + ci));
+					ci: ci + 1;
+				});
+				pikeAddThread(
+					state: out1s:get(index: s),
+					pos: idx + 1,
+					units: units,
+					uLen: uLen,
+					baseCaps: tCaps,
+					capStride: capStride,
+					listStates: nextStates,
+					listCaps: nextCaps,
+					stamps: stamps,
+					stamp: nextStamp,
+					stackStates: stackStates,
+					stackCaps: stackCaps
+				);
+			});
+			k: k + 1;
+		});
+		currStates:clear();
+		currCaps:clear();
+		k: 0;
+		while({ k < nextStates:length() }, {
+			currStates:add(item: nextStates:get(index: k));
+			k: k + 1;
+		});
+		local Int is ci2: 0;
+		while({ ci2 < nextCaps:length() }, {
+			currCaps:add(item: nextCaps:get(index: ci2));
+			ci2: ci2 + 1;
+		});
+		return nextStamp;
+	}
+
+	local Function is truncateLowerPriorityThreads(Int is limitThreads, Int is capStride, Array of Int is currStates, Array of Int is currCaps){
+		while({ currStates:length() > limitThreads }, {
+			currStates:removeAt(index: currStates:length() - 1);
+			local Int is ci: 0;
+			while({ ci < capStride }, {
+				currCaps:removeAt(index: currCaps:length() - 1);
+				ci: ci + 1;
+			});
+		});
+	}
+
 	local Function of Array of Int is pikeMatchUnits(
 		Array of Int is units,
 		Int is startOffset,
@@ -1075,64 +1149,20 @@ Class is ArexPattern{
 
 			# Truncate lower-priority threads after a MATCH.
 			if({ limitThreads < currStates:length() }, {
-				while({ currStates:length() > limitThreads }, {
-					currStates:removeAt(index: currStates:length() - 1);
-					ci: 0;
-					while({ ci < capStride }, {
-						currCaps:removeAt(index: currCaps:length() - 1);
-						ci: ci + 1;
-					});
-				});
+				truncateLowerPriorityThreads(limitThreads: limitThreads, capStride: capStride, currStates: currStates, currCaps: currCaps);
 			});
 
 			if({ currStates:length() == 0 && (found || anchorStart) }, {
 				idx: uLen + 1;
 			}, {
 				if({ idx < uLen }, {
-					local Int is u: units:get(index: idx);
-					stamp: stamp + 1;
-					nextStates:clear();
-					nextCaps:clear();
-					k: 0;
-					while({ k < currStates:length() }, {
-						local Int is s: currStates:get(index: k);
-						if({ unitMatchesNode(s: s, u: u) }, {
-							local Array of Int is tCaps: Array();
-							local Int is cBase: k * capStride;
-							ci: 0;
-							while({ ci < capStride }, {
-								tCaps:add(item: currCaps:get(index: cBase + ci));
-								ci: ci + 1;
-							});
-							pikeAddThread(
-								state: out1s:get(index: s),
-								pos: idx + 1,
-								units: units,
-								uLen: uLen,
-								baseCaps: tCaps,
-								capStride: capStride,
-								listStates: nextStates,
-								listCaps: nextCaps,
-								stamps: stamps,
-								stamp: stamp,
-								stackStates: stackStates,
-								stackCaps: stackCaps
-							);
-						});
-						k: k + 1;
-					});
-					currStates:clear();
-					currCaps:clear();
-					k: 0;
-					while({ k < nextStates:length() }, {
-						currStates:add(item: nextStates:get(index: k));
-						k: k + 1;
-					});
-					ci: 0;
-					while({ ci < nextCaps:length() }, {
-						currCaps:add(item: nextCaps:get(index: ci));
-						ci: ci + 1;
-					});
+					stamp: stepPikeThreads(
+						units: units, idx: idx, uLen: uLen, capStride: capStride,
+						currStates: currStates, currCaps: currCaps,
+						nextStates: nextStates, nextCaps: nextCaps,
+						stamps: stamps, stamp: stamp,
+						stackStates: stackStates, stackCaps: stackCaps
+					);
 				});
 				idx: idx + 1;
 			});

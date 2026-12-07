@@ -210,7 +210,14 @@ Class is SpecUnitBatchRunner{
 			local String is seg: if({ segRaw:endsWith(suffix: "\r") }, { segRaw:substring(start: 0, end: segRaw:length() - 1) }, { segRaw });
 			if({ seg:startsWith(prefix: SpecUnitProtocol:DIRECTIVE_CASE) }, {
 				if({ curCase != '' }, {
-					out:add(item: SpecUnitSuiteWork(path: "{{relPath}}#{{curCase}}", kind: SpecUnitProtocol:KIND_NEGATIVE_CASE, expect: curExpect, inlineSource: curSrc, expectedTests: 1, priorityPosition: prio));
+					out:add(item: SpecUnitSuiteWork(
+						path: "{{relPath}}#{{curCase}}",
+						kind: SpecUnitProtocol:KIND_NEGATIVE_CASE,
+						expect: curExpect,
+						inlineSource: curSrc,
+						expectedTests: 1,
+						priorityPosition: prio
+					));
 				});
 				curCase: seg:substring(start: casePrefixLen, end: seg:length()):trim();
 				curExpect: [];
@@ -226,7 +233,14 @@ Class is SpecUnitBatchRunner{
 			});
 		});
 		if({ curCase != '' }, {
-			out:add(item: SpecUnitSuiteWork(path: "{{relPath}}#{{curCase}}", kind: SpecUnitProtocol:KIND_NEGATIVE_CASE, expect: curExpect, inlineSource: curSrc, expectedTests: 1, priorityPosition: prio));
+			out:add(item: SpecUnitSuiteWork(
+				path: "{{relPath}}#{{curCase}}",
+				kind: SpecUnitProtocol:KIND_NEGATIVE_CASE,
+				expect: curExpect,
+				inlineSource: curSrc,
+				expectedTests: 1,
+				priorityPosition: prio
+			));
 		});
 	}
 
@@ -255,7 +269,14 @@ Class is SpecUnitBatchRunner{
 			});
 		});
 		local Int is estTests: estimateTestCount(content: content);
-		out:add(item: SpecUnitSuiteWork(path: relPath, kind: SpecUnitProtocol:KIND_SUITE, expect: [], inlineSource: '', expectedTests: estTests, priorityPosition: prio));
+		out:add(item: SpecUnitSuiteWork(
+			path: relPath,
+			kind: SpecUnitProtocol:KIND_SUITE,
+			expect: [],
+			inlineSource: '',
+			expectedTests: estTests,
+			priorityPosition: prio
+		));
 	}
 
 	local Function is enqueueTree(Array of SpecUnitSuiteWork is out, String is root, String is absDir, String is relDir){
@@ -341,7 +362,11 @@ Class is SpecUnitBatchRunner{
 			local Boolean is tempSrc: false;
 			if({ item:kind == SpecUnitProtocol:KIND_NEGATIVE_CASE }, {
 				src: workPath(suffix: '.spec', idx: idx, stem: 'negcase');
-				fileWrite(path: src, content: item:inlineSource, onSuccess: local Function(Int is _n){}, onError: local Function(SpecError of FileError is _e){});
+				if({ !fileWrite(path: src, content: item:inlineSource, onSuccess: local Function(Int is _n){}, onError: local Function(SpecError of FileError is _e){}) }, {
+					outcome:passed: false;
+					outcome:note: "Failed to write temp source '{{src}}'";
+					return SpecUnitReadyRun(hasOutcome: true, outcome: outcome);
+				});
 				tempSrc: true;
 			}, {
 				src: item:path;

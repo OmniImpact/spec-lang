@@ -44,17 +44,10 @@ Class of LintRule is IgnoredErrorCallbackRule{
 		});
 	}
 
-	replace Function is checkStatement(Statement is stmt, [LintIssue] is issues){
-		local Int is prevLine: currentLine;
-		if({ stmt:line > 0 }, { currentLine: stmt:line; });
-		traverseStatement(stmt: stmt, issues: issues);
-		currentLine: prevLine;
-	}
-
-	replace Function is checkExpression(Expression is expr, [LintIssue] is issues){
-		if({ currentMethod != 'destroy' && currentMethod != 'close' }, {
-			match(on: expr, when: [
-				Expression:Call: local Function(CallData is cd){
+	local Function is checkCallExpr(Expression is expr, [LintIssue] is issues){
+		match(on: expr, when: [
+			Expression:Call: local Function(CallData is cd){
+				if({ cd:name != 'fileRemove' && cd:name != 'fileDelete' }, {
 					local Int is ai: 0;
 					while({ ai < cd:args:length() }, {
 						local NamedArg is arg: cd:args:get(index: ai);
@@ -66,7 +59,7 @@ Class of LintRule is IgnoredErrorCallbackRule{
 										issues:push(item: LintIssue(
 											line: ln,
 											isWarning: isWarning(),
-											message: "Empty 'onError:' callback silently swallows errors."
+											message: "Empty 'onError:' callback on discarded call silently swallows errors."
 										));
 									});
 								}
@@ -74,9 +67,26 @@ Class of LintRule is IgnoredErrorCallbackRule{
 						});
 						ai++;
 					});
+				});
+			}
+		], default: {});
+	}
+
+	replace Function is checkStatement(Statement is stmt, [LintIssue] is issues){
+		local Int is prevLine: currentLine;
+		if({ stmt:line > 0 }, { currentLine: stmt:line; });
+		if({ currentMethod != 'destroy' && currentMethod != 'close' }, {
+			match(on: stmt, when: [
+				Statement:Expr: local Function(Expression is e){
+					checkCallExpr(expr: e, issues: issues);
 				}
 			], default: {});
 		});
+		traverseStatement(stmt: stmt, issues: issues);
+		currentLine: prevLine;
+	}
+
+	replace Function is checkExpression(Expression is expr, [LintIssue] is issues){
 		traverseExpression(expr: expr, issues: issues);
 	}
 }

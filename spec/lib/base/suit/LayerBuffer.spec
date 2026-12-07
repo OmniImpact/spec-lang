@@ -6,6 +6,7 @@ Class is LayerBuffer{
 
 	merge [[String]] is using: [
 		['base', 'sys', SpinLock],
+		['base', 'sys', as Defer()],
 		['base', 'sys', as Mem()],
 		['base', 'suit', SuitCanvas]
 	];
@@ -79,6 +80,7 @@ Class is LayerBuffer{
 	Function is compositeInto(SuitCanvas is dst){
 		if({ !visible }, { return; });
 		lock:lock();
+		push(action: local Function(){ lock:unlock(); });
 		local Int is sw: front:width;
 		local Int is sh: front:height;
 		local Int is srcPtr: front:pixelsAddr();
@@ -86,7 +88,6 @@ Class is LayerBuffer{
 		local Int is dw: dst:width;
 		local Int is dh: dst:height;
 		if({ srcPtr == 0 || dstPtr == 0 || sw <= 0 || sh <= 0 || dw <= 0 || dh <= 0 }, {
-			lock:unlock();
 			return;
 		});
 
@@ -102,7 +103,6 @@ Class is LayerBuffer{
 		if({ dy0 + copyH > dh }, { copyH: dh - dy0; });
 
 		if({ copyW <= 0 || copyH <= 0 }, {
-			lock:unlock();
 			return;
 		});
 
@@ -148,7 +148,6 @@ Class is LayerBuffer{
 				row: row + 1;
 			});
 		});
-		lock:unlock();
 	}
 
 	## True when either front or back canvas holds an allocated pixel buffer.

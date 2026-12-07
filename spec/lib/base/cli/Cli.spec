@@ -207,40 +207,7 @@ Class is Cli{
 						i: i + 1;
 					}, {
 						if({ tok:startsWith(prefix: '-') && tok:length() > 1 }, {
-							local String is body: tok:substring(start: 1, end: tok:length());
-							local Int is eq: body:indexOf(search: '=', default: -1);
-							if({ eq > 0 }, {
-								local String is sname: body:substring(start: 0, end: eq);
-								local String is val: body:substring(start: eq + 1, end: body:length());
-								local CliOption is opt: findByShort(name: sname);
-								if({ opt:canonicalKey() != '' }, {
-									storeOptionValue(opt: opt, val: val);
-								}, {
-									values:set(key: sname, value: val);
-								});
-							}, {
-								local CliOption is opt: findByShort(name: body);
-								if({ opt:canonicalKey() != '' }, {
-									if({ opt:optType == 'bool' }, {
-										storeOptionValue(opt: opt, val: 'true');
-									}, {
-										if({ i + 1 < n }, {
-											i: i + 1;
-											storeOptionValue(opt: opt, val: rawArgs:get(index: i, default: ''));
-										}, {
-											errorMessage: 'missing value for -' . body;
-										});
-									});
-								}, {
-									if({ i + 1 < n && !rawArgs:get(index: i + 1, default: ''):startsWith(prefix: '-') }, {
-										i: i + 1;
-										values:set(key: body, value: rawArgs:get(index: i, default: ''));
-									}, {
-										values:set(key: body, value: 'true');
-									});
-								});
-							});
-							i: i + 1;
+							i: parseShortOption(rawArgs: rawArgs, idx: i, n: n, tok: tok);
 						}, {
 							posArgs:add(item: tok);
 							i: i + 1;
@@ -251,6 +218,44 @@ Class is Cli{
 		});
 
 		return finalizeParse();
+	}
+
+	local Function of Int is parseShortOption(Array of String is rawArgs, Int is idx, Int is n, String is tok){
+		local Int is i: idx;
+		local String is body: tok:substring(start: 1, end: tok:length());
+		local Int is eq: body:indexOf(search: '=', default: -1);
+		if({ eq > 0 }, {
+			local String is sname: body:substring(start: 0, end: eq);
+			local String is val: body:substring(start: eq + 1, end: body:length());
+			local CliOption is opt: findByShort(name: sname);
+			if({ opt:canonicalKey() != '' }, {
+				storeOptionValue(opt: opt, val: val);
+			}, {
+				values:set(key: sname, value: val);
+			});
+			return i + 1;
+		});
+		local CliOption is opt: findByShort(name: body);
+		if({ opt:canonicalKey() != '' }, {
+			if({ opt:optType == 'bool' }, {
+				storeOptionValue(opt: opt, val: 'true');
+				return i + 1;
+			});
+			if({ i + 1 < n }, {
+				i: i + 1;
+				storeOptionValue(opt: opt, val: rawArgs:get(index: i, default: ''));
+			}, {
+				errorMessage: 'missing value for -' . body;
+			});
+			return i + 1;
+		});
+		if({ i + 1 < n && !rawArgs:get(index: i + 1, default: ''):startsWith(prefix: '-') }, {
+			i: i + 1;
+			values:set(key: body, value: rawArgs:get(index: i, default: ''));
+		}, {
+			values:set(key: body, value: 'true');
+		});
+		return i + 1;
 	}
 
 	## Parses an already-built `Map of String to String` (such as `init(args:)`
@@ -422,14 +427,15 @@ Class is Cli{
 			});
 
 			local Int is padTarget: maxLeft + 2;
+			local Array of String is optLines: Array();
 			i: 0;
 			while({ i < options:length() }, {
 				local CliOption is opt: options:get(index: i);
 				local String is left: leftCols:get(index: i, default: '');
-				local String is pad: '';
+				local Array of String is padParts: Array();
 				local Int is p: left:length();
 				while({ p < padTarget }, {
-					pad: pad . ' ';
+					padParts:add(item: ' ');
 					p: p + 1;
 				});
 				local String is desc: opt:description;
@@ -439,8 +445,11 @@ Class is Cli{
 				if({ opt:defaultVal != '' }, {
 					desc: "{{desc}} (default: {{opt:defaultVal}})";
 				});
-				out: out . left . pad . desc . "\n";
+				optLines:add(item: left . padParts:join(separator: '') . desc);
 				i: i + 1;
+			});
+			if({ optLines:length() > 0 }, {
+				out: out . optLines:join(separator: "\n") . "\n";
 			});
 		});
 		return out;

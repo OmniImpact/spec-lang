@@ -120,25 +120,27 @@ Class is XmlNode{
 	Function of String is toXmlString(){
 		if({ isText }, { return text; });
 		if({ tag == '' }, {
-			local String is out: '';
+			local Array of String is parts: Array();
 			times(count: children:length(), worker: local Function(Int is i){
-				out: out . children:get(index: i):toXmlString();
+				parts:add(item: children:get(index: i):toXmlString());
 			});
-			return out;
+			return parts:join(separator: '');
 		});
-		local String is out: '<' . tag;
+		local Array of String is outParts: Array(['<' . tag]);
 		local Array of String is aKeys: attrs:keys();
 		times(count: aKeys:length(), worker: local Function(Int is ai){
 			local String is k: aKeys:get(index: ai, default: '');
-			out: "{{out}} {{k}}=\"{{attrs:getString(key: k)}}\"";
+			outParts:add(item: " {{k}}=\"{{attrs:getString(key: k)}}\"");
 		});
 		if({ children:length() == 0 }, {
-			return out . ' />';
+			outParts:add(item: ' />');
+			return outParts:join(separator: '');
 		});
-		out: out . '>';
+		outParts:add(item: '>');
 		times(count: children:length(), worker: local Function(Int is i){
-			out: out . children:get(index: i):toXmlString();
+			outParts:add(item: children:get(index: i):toXmlString());
 		});
-		return "{{out}}</{{tag}}>";
+		outParts:add(item: "</{{tag}}>");
+		return outParts:join(separator: '');
 	}
 }

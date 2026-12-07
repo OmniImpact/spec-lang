@@ -231,4 +231,141 @@ Class of SpecUnitTest is TestSpecLintFix{
 		Assert:isTrue(fixed:contains(needle: "\tInt is val: 1;\n"));
 		Assert:isTrue(fixed:contains(needle: "\t\tval: val + 1;\n"));
 	}
+
+	local Function of Boolean is hasRule([LintIssue] is issues, String is ruleId){
+		local Int is i: 0;
+		while({ i < issues:length() }, {
+			if({ issues:get(index: i):ruleId == ruleId }, { return true; });
+			i++;
+		});
+		return false;
+	}
+
+	## Verifies UnusedLocalRule handles unary !x, Path LHS/RHS, bare local calls, and Forward, while flagging dead locals.
+	Function is testUnusedLocalRuleFixes(){
+		local String is src: "Class is Sample{\n"
+			. "\tFunction is helper(){}\n"
+			. "\tFunction is run(Boolean is flag, Any is obj){\n"
+			. "\t\tlocal Boolean is ok: !flag;\n"
+			. "\t\tlocal Int is usedByPath: 0;\n"
+			. "\t\tusedByPath: 1;\n"
+			. "\t\tobj:val: usedByPath;\n"
+			. "\t\tif({ ok }, { helper(); });\n"
+			. "\t\tlocal Int is deadVar: 42;\n"
+			. "\t}\n"
+			. "}\n";
+		local ProgramNode is prog: :parseStrict(src: src);
+		local Linter is linter: Linter();
+		local [LintIssue] is issues: linter:lint(source: src, program: prog);
+		local Int is unusedCount: 0;
+		local Boolean is flaggedDeadVar: false;
+		local Int is i: 0;
+		while({ i < issues:length() }, {
+			local LintIssue is iss: issues:get(index: i);
+			if({ iss:ruleId == 'unused-local' }, {
+				unusedCount++;
+				if({ iss:message:contains(needle: 'deadVar') }, { flaggedDeadVar: true; });
+			});
+			i++;
+		});
+		Assert:areEqualInt(1, unusedCount);
+		Assert:isTrue(flaggedDeadVar);
+	}
+
+	## Verifies DeepNestingRule does not penalize else-if chains while still flagging 6-deep nested blocks.
+	Function is testDeepNestingElseIfChain(){
+		local String is chainSrc: "Class is Chain{\n"
+			. "\tFunction of Int is f(Int is x){\n"
+			. "\t\tif({ x == 1 }, { return 1; }, { if({ x == 2 }, { return 2; }, { if({ x == 3 }, { return 3; }, {\n"
+			. "\t\t\tif({ x == 4 }, { return 4; }, { if({ x == 5 }, { return 5; }, { if({ x == 6 }, { return 6; }, { return 0; }); }); });\n"
+			. "\t\t}); }); });\n"
+			. "\t}\n"
+			. "}\n";
+		local Linter is linter: Linter();
+		local [LintIssue] is chainIssues: linter:lint(source: chainSrc, program: :parseStrict(src: chainSrc));
+		Assert:isFalse(hasRule(issues: chainIssues, ruleId: 'deep-nesting'));
+
+		local String is deepSrc: "Class is Deep{\n"
+			. "\tFunction is f(Boolean is a){\n"
+			. "\t\tif({ a }, { if({ a }, { if({ a }, { if({ a }, { if({ a }, { if({ a }, { local Int is z: 1; }); }); }); }); }); });\n"
+			. "\t}\n"
+			. "}\n";
+		local [LintIssue] is deepIssues: linter:lint(source: deepSrc, program: :parseStrict(src: deepSrc));
+		Assert:isTrue(hasRule(issues: deepIssues, ruleId: 'deep-nesting'));
+	}
+
+	## Verifies LockWithoutDeferRule accepts Defer:push unlock and flags unguarded lock calls.
+	Function is testLockWithoutDeferRule(){
+		local String is goodSrc: "Class is GoodLock{\n"
+			. "\tFunction is f(Any is m){\n"
+			. "\t\tm:lock();\n"
+			. "\t\tDefer:push(fn: local Function(){ m:unlock(); });\n"
+			. "\t}\n"
+			. "}\n";
+		local Linter is linter: Linter();
+		Assert:isFalse(hasRule(issues: linter:lint(source: goodSrc, program: :parseStrict(src: goodSrc)), ruleId: 'lock-without-defer-unlock'));
+
+		local String is badSrc: "Class is BadLock{\n"
+			. "\tFunction is f(Any is m){\n"
+			. "\t\tm:lock();\n"
+			. "\t}\n"
+			. "}\n";
+		Assert:isTrue(hasRule(issues: linter:lint(source: badSrc, program: :parseStrict(src: badSrc)), ruleId: 'lock-without-defer-unlock'));
+	}
+
+	## Verifies MissingDeferFreeRule and UncheckedPtrDerefRule handle zero-checks and Defer:push/storeI64 escapes.
+	Function is testMissingDeferFreeAndUncheckedPtr(){
+		local String is goodSrc: "Class is GoodPtr{\n"
+			. "\tFunction is f(Int is table){\n"
+			. "\t\tlocal Int is p: Mem:alloc(bytes: 64);\n"
+			. "\t\tif({ p == 0 }, { return; });\n"
+			. "\t\tMem:storeI64(ptr: table, byteOffset: 0, val: p);\n"
+			. "\t}\n"
+			. "}\n";
+		local Linter is linter: Linter();
+		local [LintIssue] is goodIssues: linter:lint(source: goodSrc, program: :parseStrict(src: goodSrc));
+		Assert:isFalse(hasRule(issues: goodIssues, ruleId: 'missing-defer-free'));
+		Assert:isFalse(hasRule(issues: goodIssues, ruleId: 'unchecked-ptr-deref'));
+
+		local String is badSrc: "Class is BadPtr{\n"
+			. "\tFunction of Int is f(Int is rawPtr){\n"
+			. "\t\tlocal Int is buf: Mem:alloc(bytes: 64);\n"
+			. "\t\tlocal Int is v: Mem:readI32(ptr: rawPtr, offset: 0);\n"
+			. "\t\treturn v;\n"
+			. "\t}\n"
+			. "}\n";
+		local [LintIssue] is badIssues: linter:lint(source: badSrc, program: :parseStrict(src: badSrc));
+		Assert:isTrue(hasRule(issues: badIssues, ruleId: 'missing-defer-free'));
+		Assert:isTrue(hasRule(issues: badIssues, ruleId: 'unchecked-ptr-deref'));
+	}
+
+	## Verifies IgnoredErrorCallbackRule and LoopStringConcatRule detection and clean alternatives.
+	Function is testIgnoredErrorCallbackAndLoopConcat(){
+		local String is goodSrc: "Class is GoodIo{\n"
+			. "\tFunction of String is f(Int is n){\n"
+			. "\t\tlocal String is s: File:fileRead(path: 'a', onSuccess: local Function(String is _v){}, onError: local Function(Any is _e){}, default: '');\n"
+			. "\t\tlocal Array of String is parts: Array();\n"
+			. "\t\tlocal Int is i: 0;\n"
+			. "\t\twhile({ i < n }, { parts:add(item: s); i++; });\n"
+			. "\t\treturn parts:join(separator: ',');\n"
+			. "\t}\n"
+			. "}\n";
+		local Linter is linter: Linter();
+		local [LintIssue] is goodIssues: linter:lint(source: goodSrc, program: :parseStrict(src: goodSrc));
+		Assert:isFalse(hasRule(issues: goodIssues, ruleId: 'ignored-error-callback'));
+		Assert:isFalse(hasRule(issues: goodIssues, ruleId: 'loop-string-concat'));
+
+		local String is badSrc: "Class is BadIo{\n"
+			. "\tFunction of String is f(Int is n){\n"
+			. "\t\tFile:fileRead(path: 'a', onSuccess: local Function(String is _v){}, onError: local Function(Any is _e){});\n"
+			. "\t\tlocal String is out: '';\n"
+			. "\t\tlocal Int is i: 0;\n"
+			. "\t\twhile({ i < n }, { out: out . 'x'; i++; });\n"
+			. "\t\treturn out;\n"
+			. "\t}\n"
+			. "}\n";
+		local [LintIssue] is badIssues: linter:lint(source: badSrc, program: :parseStrict(src: badSrc));
+		Assert:isTrue(hasRule(issues: badIssues, ruleId: 'ignored-error-callback'));
+		Assert:isTrue(hasRule(issues: badIssues, ruleId: 'loop-string-concat'));
+	}
 }

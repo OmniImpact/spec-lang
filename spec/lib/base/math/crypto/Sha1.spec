@@ -50,12 +50,16 @@ Class is Sha1{
 			wi: 0;
 			while({ wi < 16 }, {
 				local Int is base: off + wi * 4;
-				local Int is word: (padded:get(index: base, default: 0) << 24) | (padded:get(index: base + 1, default: 0) << 16) | (padded:get(index: base + 2, default: 0) << 8) | padded:get(index: base + 3, default: 0);
+				local Int is word: (padded:get(index: base, default: 0) << 24) | (padded:get(index: base + 1, default: 0) << 16) |
+					(padded:get(index: base + 2, default: 0) << 8) | padded:get(index: base + 3, default: 0);
 				w:set(index: wi, item: u32(x: word));
 				wi: wi + 1;
 			});
 			while({ wi < 80 }, {
-				local Int is xw: w:get(index: wi - 3, default: 0) ^ w:get(index: wi - 8, default: 0) ^ w:get(index: wi - 14, default: 0) ^ w:get(index: wi - 16, default: 0);
+				local Int is xw: w:get(index: wi - 3, default: 0) ^ w:get(index: wi - 8, default: 0) ^ w:get(index: wi - 14, default: 0) ^ w:get(
+					index: wi - 16,
+					default: 0
+				);
 				w:set(index: wi, item: rotl32(x: xw, n: 1));
 				wi: wi + 1;
 			});

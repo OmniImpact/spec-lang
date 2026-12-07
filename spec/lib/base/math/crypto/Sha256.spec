@@ -239,15 +239,15 @@ Class is Sha256{
 	## Helper: encodes a byte array as lowercase hex string.
 	Function of String is toHex(Array of Int is bytes){
 		local String is digits: '0123456789abcdef';
-		local String is out: '';
+		local Array of String is outParts: Array();
 		local Int is i: 0;
 		while({ i < bytes:length() }, {
 			local Int is b: bytes:get(index: i, default: 0) & 255;
 			local Int is hi: (b >> 4) & 15;
 			local Int is lo: b & 15;
-			out: out . digits:substring(start: hi, end: hi + 1) . digits:substring(start: lo, end: lo + 1);
+			outParts:add(item: digits:substring(start: hi, end: hi + 1) . digits:substring(start: lo, end: lo + 1));
 			i: i + 1;
 		});
-		return out;
+		return outParts:join(separator: '');
 	}
 }

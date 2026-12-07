@@ -90,6 +90,78 @@ Class of Node is TreeBody{
 	}
 
 	## Paints this node onto [ctx].
+	local Function is paintTreeExpandBox(
+		DrawContext is ctx,
+		Int is bx,
+		Int is by,
+		Int is cx,
+		Int is cy,
+		Int is boxSz,
+		Int is linePx,
+		Int is curLineCol,
+		Int is curFg,
+		Boolean is expanded
+	){
+		Line:draw(ctx: ctx, x: bx, y: by, length: boxSz, thickness: linePx, color: curLineCol, orientation: Line:HORIZONTAL);
+		Line:draw(ctx: ctx, x: bx, y: by + boxSz - linePx, length: boxSz, thickness: linePx, color: curLineCol, orientation: Line:HORIZONTAL);
+		Line:draw(ctx: ctx, x: bx, y: by, length: boxSz, thickness: linePx, color: curLineCol, orientation: Line:VERTICAL);
+		Line:draw(ctx: ctx, x: bx + boxSz - linePx, y: by, length: boxSz, thickness: linePx, color: curLineCol, orientation: Line:VERTICAL);
+		local Int is innerW: boxSz - linePx * 2;
+		local Int is arm: innerW / 2;
+		if({ (arm & 1) == 0 }, { arm: arm + 1; });
+		if({ arm > innerW - 2 }, { arm: innerW - 2; });
+		if({ arm < 3 }, { arm: 3; });
+		local Int is armThick: linePx;
+		if({ armThick > 1 && (armThick & 1) == 0 }, { armThick: armThick - 1; });
+		if({ armThick < 1 }, { armThick: 1; });
+		local Int is armOff: (boxSz - arm) / 2;
+		Line:draw(ctx: ctx, x: bx + armOff, y: cy - armThick / 2, length: arm, thickness: armThick, color: curFg, orientation: Line:HORIZONTAL);
+		if({ !expanded }, {
+			Line:draw(ctx: ctx, x: cx - armThick / 2, y: by + armOff, length: arm, thickness: armThick, color: curFg, orientation: Line:VERTICAL);
+		});
+	}
+
+	local Function is paintRowHighlight(DrawContext is ctx, Int is ry, Int is rowH, Float is sf, Boolean is isSel, Boolean is isHov){
+		if({ isSel }, {
+			activeTheme:highlight:render(ctx: ctx, x: bounds:x, y: ry, w: bounds:width, h: rowH, scaleFactor: sf, effect: activeTheme:effects:active);
+			return;
+		});
+		if({ isHov }, {
+			activeTheme:highlight:render(ctx: ctx, x: bounds:x, y: ry, w: bounds:width, h: rowH, scaleFactor: sf);
+		});
+	}
+
+	local Function is paintTreeGuides(
+		DrawContext is ctx,
+		Int is i,
+		Int is ry,
+		Int is rowH,
+		Int is padX,
+		Int is ind,
+		Int is linePx,
+		Int is curLineCol,
+		Int is d,
+		Boolean is isLast,
+		Array of Boolean is anc
+	){
+		local Int is cy: ry + rowH / 2;
+		local Int is ad: 0;
+		while({ ad < d && ad < anc:length() }, {
+			if({ anc:get(index: ad) }, {
+				local Int is ax: bounds:x + padX + ad * ind + ind / 2;
+				Line:draw(ctx: ctx, x: ax, y: ry, length: rowH, thickness: linePx, color: curLineCol, orientation: Line:VERTICAL, style: StrokeStyle:SINGLE);
+			});
+			ad: ad + 1;
+		});
+		local Int is cx: bounds:x + padX + d * ind + ind / 2;
+		if({ d > 0 || i > 0 }, {
+			Line:draw(ctx: ctx, x: cx, y: ry, length: cy - ry + linePx, thickness: linePx, color: curLineCol, orientation: Line:VERTICAL, style: StrokeStyle:SINGLE);
+		});
+		if({ !isLast }, {
+			Line:draw(ctx: ctx, x: cx, y: cy, length: ry + rowH - cy, thickness: linePx, color: curLineCol, orientation: Line:VERTICAL, style: StrokeStyle:SINGLE);
+		});
+	}
+
 	replace Function is onPaint(DrawContext is ctx){
 		if({ bounds:width <= 0 || bounds:height <= 0 }, { return; });
 		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
@@ -143,36 +215,13 @@ Class of Node is TreeBody{
 			local Boolean is isHov: i == hoverIdx && !isSel;
 
 			local Int is rowBg: panelBg;
-			if({ isSel }, {
-				activeTheme:highlight:render(ctx: ctx, x: bounds:x, y: ry, w: bounds:width, h: rowH, scaleFactor: sf, effect: activeTheme:effects:active);
-			}, {
-				if({ isHov }, {
-					activeTheme:highlight:render(ctx: ctx, x: bounds:x, y: ry, w: bounds:width, h: rowH, scaleFactor: sf);
-				});
-			});
+			paintRowHighlight(ctx: ctx, ry: ry, rowH: rowH, sf: sf, isSel: isSel, isHov: isHov);
 
 			local Int is curLineCol: lineCol;
 			local Int is curFg: fg;
 			local Int is cy: ry + rowH / 2;
-
-			# Solid vertical guide lines for ancestor depths with remaining siblings
-			local Int is ad: 0;
-			while({ ad < d && ad < anc:length() }, {
-				if({ anc:get(index: ad) }, {
-					local Int is ax: bounds:x + padX + ad * ind + ind / 2;
-					Line:draw(ctx: ctx, x: ax, y: ry, length: rowH, thickness: linePx, color: curLineCol, orientation: Line:VERTICAL, style: StrokeStyle:SINGLE);
-				});
-				ad: ad + 1;
-			});
-
-			# Vertical connector at this node's own depth
+			paintTreeGuides(ctx: ctx, i: i, ry: ry, rowH: rowH, padX: padX, ind: ind, linePx: linePx, curLineCol: curLineCol, d: d, isLast: isLast, anc: anc);
 			local Int is cx: bounds:x + padX + d * ind + ind / 2;
-			if({ d > 0 || i > 0 }, {
-				Line:draw(ctx: ctx, x: cx, y: ry, length: cy - ry + linePx, thickness: linePx, color: curLineCol, orientation: Line:VERTICAL, style: StrokeStyle:SINGLE);
-			});
-			if({ !isLast }, {
-				Line:draw(ctx: ctx, x: cx, y: cy, length: ry + rowH - cy, thickness: linePx, color: curLineCol, orientation: Line:VERTICAL, style: StrokeStyle:SINGLE);
-			});
 
 			local Int is labelX: bounds:x + padX + (d + 1) * ind + 2;
 			local Int is hEnd: labelX - 4;
@@ -187,31 +236,22 @@ Class of Node is TreeBody{
 				if({ boxSvg:length() > 0 }, {
 					SvgRenderer:shared:draw(ctx: ctx, svgSrc: boxSvg, x: bx, y: by, widthPx: boxSz, heightPx: boxSz, tintColor: curFg, useTint: true);
 				}, {
-					# Draw [+]/[-] box border and arms using Line primitive
-					Line:draw(ctx: ctx, x: bx, y: by, length: boxSz, thickness: linePx, color: curLineCol, orientation: Line:HORIZONTAL);
-					Line:draw(ctx: ctx, x: bx, y: by + boxSz - linePx, length: boxSz, thickness: linePx, color: curLineCol, orientation: Line:HORIZONTAL);
-					Line:draw(ctx: ctx, x: bx, y: by, length: boxSz, thickness: linePx, color: curLineCol, orientation: Line:VERTICAL);
-					Line:draw(ctx: ctx, x: bx + boxSz - linePx, y: by, length: boxSz, thickness: linePx, color: curLineCol, orientation: Line:VERTICAL);
-
-					local Int is innerW: boxSz - linePx * 2;
-					local Int is arm: innerW / 2;
-					if({ (arm & 1) == 0 }, { arm: arm + 1; });
-					if({ arm > innerW - 2 }, { arm: innerW - 2; });
-					if({ arm < 3 }, { arm: 3; });
-					local Int is armThick: linePx;
-					if({ armThick > 1 && (armThick & 1) == 0 }, { armThick: armThick - 1; });
-					if({ armThick < 1 }, { armThick: 1; });
-					local Int is armOff: (boxSz - arm) / 2;
-					Line:draw(ctx: ctx, x: bx + armOff, y: cy - armThick / 2, length: arm, thickness: armThick, color: curFg, orientation: Line:HORIZONTAL);
-					if({ !n:expanded }, {
-						Line:draw(ctx: ctx, x: cx - armThick / 2, y: by + armOff, length: arm, thickness: armThick, color: curFg, orientation: Line:VERTICAL);
-					});
+					paintTreeExpandBox(ctx: ctx, bx: bx, by: by, cx: cx, cy: cy, boxSz: boxSz, linePx: linePx, curLineCol: curLineCol, curFg: curFg, expanded: n:expanded);
 				});
 			}, {
 				# Dotted horizontal line connecting vertical line to leaf label
 				local Int is dotStart: cx + linePx * 2;
 				if({ hEnd > dotStart }, {
-					Line:draw(ctx: ctx, x: dotStart, y: cy, length: hEnd - dotStart, thickness: linePx, color: curLineCol, orientation: Line:HORIZONTAL, style: StrokeStyle:DOTTED);
+					Line:draw(
+						ctx: ctx,
+						x: dotStart,
+						y: cy,
+						length: hEnd - dotStart,
+						thickness: linePx,
+						color: curLineCol,
+						orientation: Line:HORIZONTAL,
+						style: StrokeStyle:DOTTED
+					);
 				});
 			});
 

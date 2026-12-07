@@ -221,21 +221,33 @@ Class of Node is MaterialEditor{
 					}));
 				}, { if({ sp:kind == FillPropKind:INT }, {
 					if({ sp:options:length() > 0 }, {
-						addFormRow(cells: targetCells, label: sp:label . ':', ctrl: makeSelectCtrl(options: sp:options, selectedIdx: fillDef:getIntProp(key: k), onUpdate: local Function(Int is idx){
-							fillDef:setIntProp(key: k, value: idx);
-							mat:background:fill: fillDef:toFillStyle();
-						}));
+						addFormRow(
+							cells: targetCells,
+							label: sp:label . ':',
+							ctrl: makeSelectCtrl(options: sp:options, selectedIdx: fillDef:getIntProp(key: k), onUpdate: local Function(Int is idx){
+								fillDef:setIntProp(key: k, value: idx);
+								mat:background:fill: fillDef:toFillStyle();
+							})
+						);
 					}, {
-						addFormRow(cells: targetCells, label: sp:label . ':', ctrl: makeIntCtrl(val: fillDef:getIntProp(key: k), minVal: sp:minVal as Int, maxVal: sp:maxVal as Int, onUpdate: local Function(Int is iv){
-							fillDef:setIntProp(key: k, value: iv);
-							mat:background:fill: fillDef:toFillStyle();
-						}));
+						addFormRow(
+							cells: targetCells,
+							label: sp:label . ':',
+							ctrl: makeIntCtrl(val: fillDef:getIntProp(key: k), minVal: sp:minVal as Int, maxVal: sp:maxVal as Int, onUpdate: local Function(Int is iv){
+								fillDef:setIntProp(key: k, value: iv);
+								mat:background:fill: fillDef:toFillStyle();
+							})
+						);
 					});
 				}, {
-					addFormRow(cells: targetCells, label: sp:label . ':', ctrl: makeFloatCtrl(val: fillDef:getFloatProp(key: k), minVal: sp:minVal, maxVal: sp:maxVal, step: sp:step, onUpdate: local Function(Float is v){
-						fillDef:setFloatProp(key: k, value: v);
-						mat:background:fill: fillDef:toFillStyle();
-					}));
+					addFormRow(
+						cells: targetCells,
+						label: sp:label . ':',
+						ctrl: makeFloatCtrl(val: fillDef:getFloatProp(key: k), minVal: sp:minVal, maxVal: sp:maxVal, step: sp:step, onUpdate: local Function(Float is v){
+							fillDef:setFloatProp(key: k, value: v);
+							mat:background:fill: fillDef:toFillStyle();
+						})
+					);
 				}); });
 			});
 			i: i + 1;
@@ -257,14 +269,8 @@ Class of Node is MaterialEditor{
 	local Function of Node is buildBackgroundEditor(){
 		local Material is mat: material;
 		local Array of FillMode is fillModes: Array([
-			FillMode:SOLID,
-			FillMode:LINEAR,
-			FillMode:RADIAL,
-			FillMode:GRAIN,
-			FillMode:VORONOI,
-			FillMode:CLOUDS,
-			FillMode:NOISE,
-			FillMode:PERLIN
+			FillMode:SOLID, FillMode:LINEAR, FillMode:RADIAL, FillMode:GRAIN,
+			FillMode:VORONOI, FillMode:CLOUDS, FillMode:NOISE, FillMode:PERLIN
 		]);
 		local FillMode is curMode: mat:background:fill:fillMode();
 		local Int is fillModeIdx: 0;
@@ -279,11 +285,8 @@ Class of Node is MaterialEditor{
 		rebuildFillProps(propsCol: propsCol, fillDef: fillDef, mat: mat);
 
 		local Array of MaterialBlendMode is modes: Array([
-			MaterialBlendMode:NONE,
-			MaterialBlendMode:NORMAL,
-			MaterialBlendMode:MULTIPLY,
-			MaterialBlendMode:SCREEN,
-			MaterialBlendMode:OVERLAY
+			MaterialBlendMode:NONE, MaterialBlendMode:NORMAL, MaterialBlendMode:MULTIPLY,
+			MaterialBlendMode:SCREEN, MaterialBlendMode:OVERLAY
 		]);
 		local Int is modeIdx: 0;
 		local Int is mi: 0;
@@ -343,18 +346,34 @@ Class of Node is MaterialEditor{
 				if({ idx >= 0 && idx < shapes:length() }, { mat:background:blendShape: shapes:get(index: idx); });
 			}
 		));
-		addFormRow(cells: blendCells, label: 'Opacity:', ctrl: makeFloatCtrl(val: mat:background:opacity, minVal: 0.0, maxVal: 1.0, step: 0.05, onUpdate: local Function(Float is v){
-			mat:background:opacity: v;
-		}));
-		addFormRow(cells: blendCells, label: 'End Opacity:', ctrl: makeFloatCtrl(val: mat:background:endOpacity, minVal: 0.0, maxVal: 1.0, step: 0.05, onUpdate: local Function(Float is v){
-			mat:background:endOpacity: v;
-		}));
-		addFormRow(cells: blendCells, label: 'Angle Deg:', ctrl: makeFloatCtrl(val: mat:background:angleDeg, minVal: 0.0, maxVal: 360.0, step: 5.0, onUpdate: local Function(Float is v){
-			mat:background:angleDeg: v;
-		}));
-		addFormRow(cells: blendCells, label: 'Smooth:', ctrl: makeFloatCtrl(val: mat:background:smooth, minVal: 0.0, maxVal: 1.0, step: 0.05, onUpdate: local Function(Float is v){
-			mat:background:smooth: v;
-		}));
+		addFormRow(
+			cells: blendCells,
+			label: 'Opacity:',
+			ctrl: makeFloatCtrl(val: mat:background:opacity, minVal: 0.0, maxVal: 1.0, step: 0.05, onUpdate: local Function(Float is v){
+				mat:background:opacity: v;
+			})
+		);
+		addFormRow(
+			cells: blendCells,
+			label: 'End Opacity:',
+			ctrl: makeFloatCtrl(val: mat:background:endOpacity, minVal: 0.0, maxVal: 1.0, step: 0.05, onUpdate: local Function(Float is v){
+				mat:background:endOpacity: v;
+			})
+		);
+		addFormRow(
+			cells: blendCells,
+			label: 'Angle Deg:',
+			ctrl: makeFloatCtrl(val: mat:background:angleDeg, minVal: 0.0, maxVal: 360.0, step: 5.0, onUpdate: local Function(Float is v){
+				mat:background:angleDeg: v;
+			})
+		);
+		addFormRow(
+			cells: blendCells,
+			label: 'Smooth:',
+			ctrl: makeFloatCtrl(val: mat:background:smooth, minVal: 0.0, maxVal: 1.0, step: 0.05, onUpdate: local Function(Float is v){
+				mat:background:smooth: v;
+			})
+		);
 		addFormRow(cells: blendCells, label: 'Inherit Fill:', ctrl: makeSwitchCtrl(checked: mat:background:inheritFill, onUpdate: local Function(Boolean is next){
 			mat:background:inheritFill: next;
 		}));
@@ -393,7 +412,8 @@ Class of Node is MaterialEditor{
 		local Float is radMax: if({ textPreview }, { 8.0 }, { 24.0 });
 		local Float is radStep: if({ textPreview }, { 0.1 }, { 0.5 });
 
-		local Color is initSecCol: if({ mat:edge:hasSecondaryColor && mat:edge:secondaryColor:alpha() > 0 }, { mat:edge:secondaryColor }, { Color(r: 90, g: 110, b: 140) });
+		local Color is initSecCol: if({ mat:edge:hasSecondaryColor &&
+			mat:edge:secondaryColor:alpha() > 0 }, { mat:edge:secondaryColor }, { Color(r: 90, g: 110, b: 140) });
 		local ColorSwatchDropdown is primColorDd: ColorSwatchDropdown(
 			color: mat:edge:color,
 			linearPicker: compactColorPicker,
@@ -430,18 +450,30 @@ Class of Node is MaterialEditor{
 				if({ idx >= 0 && idx < styles:length() }, { mat:edge:style: styles:get(index: idx); });
 			}
 		));
-		addFormRow(cells: edgeCells, label: 'Thickness Pt:', ctrl: makeFloatCtrl(val: mat:edge:thicknessPt, minVal: 0.0, maxVal: thickMax, step: thickStep, onUpdate: local Function(Float is v){
-			mat:edge:thicknessPt: v;
-			if({ v > 0.0 && mat:edge:style == StrokeStyle:NONE }, { mat:edge:style: StrokeStyle:SINGLE; });
-		}));
+		addFormRow(
+			cells: edgeCells,
+			label: 'Thickness Pt:',
+			ctrl: makeFloatCtrl(val: mat:edge:thicknessPt, minVal: 0.0, maxVal: thickMax, step: thickStep, onUpdate: local Function(Float is v){
+				mat:edge:thicknessPt: v;
+				if({ v > 0.0 && mat:edge:style == StrokeStyle:NONE }, { mat:edge:style: StrokeStyle:SINGLE; });
+			})
+		);
 		addFormRow(cells: edgeCells, label: 'Primary Color:', ctrl: primColorDd);
 		addFormRow(cells: edgeCells, label: 'Secondary Color:', ctrl: Row(children: Array([secColorDd, secSwitch]), gapPt: 8.0));
-		addFormRow(cells: edgeCells, label: 'Corner Radius Pt:', ctrl: makeFloatCtrl(val: mat:edge:cornerRadiusPt, minVal: 0.0, maxVal: radMax, step: radStep, onUpdate: local Function(Float is v){
-			mat:edge:cornerRadiusPt: v;
-		}));
-		addFormRow(cells: edgeCells, label: 'Inherit From Anchor:', ctrl: makeSwitchCtrl(checked: mat:edge:inheritFromAnchor, onUpdate: local Function(Boolean is next){
-			mat:edge:inheritFromAnchor: next;
-		}));
+		addFormRow(
+			cells: edgeCells,
+			label: 'Corner Radius Pt:',
+			ctrl: makeFloatCtrl(val: mat:edge:cornerRadiusPt, minVal: 0.0, maxVal: radMax, step: radStep, onUpdate: local Function(Float is v){
+				mat:edge:cornerRadiusPt: v;
+			})
+		);
+		addFormRow(
+			cells: edgeCells,
+			label: 'Inherit From Anchor:',
+			ctrl: makeSwitchCtrl(checked: mat:edge:inheritFromAnchor, onUpdate: local Function(Boolean is next){
+				mat:edge:inheritFromAnchor: next;
+			})
+		);
 		col:addChild(child: makeFormGrid(cells: edgeCells));
 		return ScrollView(child: col, horizontal: true, showEndCaps: true, showJumpButtons: true);
 	}
@@ -460,18 +492,34 @@ Class of Node is MaterialEditor{
 
 		col:addChild(child: Label(text: 'Drop Shadow', bold: true));
 		local Array of Node is dsCells: Array();
-		addFormRow(cells: dsCells, label: 'Shadow Blur Pt:', ctrl: makeFloatCtrl(val: mat:layer:shadowBlurPt, minVal: 0.0, maxVal: blurMax, step: blurStep, onUpdate: local Function(Float is v){
-			mat:layer:shadowBlurPt: v;
-		}));
-		addFormRow(cells: dsCells, label: 'Shadow Grow Pt:', ctrl: makeFloatCtrl(val: mat:layer:shadowGrowPt, minVal: 0.0 - spreadMax, maxVal: spreadMax, step: blurStep, onUpdate: local Function(Float is v){
-			mat:layer:shadowGrowPt: v;
-		}));
-		addFormRow(cells: dsCells, label: 'Shadow Offset X:', ctrl: makeFloatCtrl(val: mat:layer:shadowOffsetXPt, minVal: 0.0 - offMax, maxVal: offMax, step: offStep, onUpdate: local Function(Float is v){
-			mat:layer:shadowOffsetXPt: v;
-		}));
-		addFormRow(cells: dsCells, label: 'Shadow Offset Y:', ctrl: makeFloatCtrl(val: mat:layer:shadowOffsetYPt, minVal: 0.0 - offMax, maxVal: offMax, step: offStep, onUpdate: local Function(Float is v){
-			mat:layer:shadowOffsetYPt: v;
-		}));
+		addFormRow(
+			cells: dsCells,
+			label: 'Shadow Blur Pt:',
+			ctrl: makeFloatCtrl(val: mat:layer:shadowBlurPt, minVal: 0.0, maxVal: blurMax, step: blurStep, onUpdate: local Function(Float is v){
+				mat:layer:shadowBlurPt: v;
+			})
+		);
+		addFormRow(
+			cells: dsCells,
+			label: 'Shadow Grow Pt:',
+			ctrl: makeFloatCtrl(val: mat:layer:shadowGrowPt, minVal: 0.0 - spreadMax, maxVal: spreadMax, step: blurStep, onUpdate: local Function(Float is v){
+				mat:layer:shadowGrowPt: v;
+			})
+		);
+		addFormRow(
+			cells: dsCells,
+			label: 'Shadow Offset X:',
+			ctrl: makeFloatCtrl(val: mat:layer:shadowOffsetXPt, minVal: 0.0 - offMax, maxVal: offMax, step: offStep, onUpdate: local Function(Float is v){
+				mat:layer:shadowOffsetXPt: v;
+			})
+		);
+		addFormRow(
+			cells: dsCells,
+			label: 'Shadow Offset Y:',
+			ctrl: makeFloatCtrl(val: mat:layer:shadowOffsetYPt, minVal: 0.0 - offMax, maxVal: offMax, step: offStep, onUpdate: local Function(Float is v){
+				mat:layer:shadowOffsetYPt: v;
+			})
+		);
 		addFormRow(cells: dsCells, label: 'Shadow Color:', ctrl: makeColorCtrl(col: mat:layer:shadowColor, onUpdate: local Function(Color is next){
 			mat:layer:shadowColor: next;
 		}));
@@ -479,15 +527,27 @@ Class of Node is MaterialEditor{
 
 		col:addChild(child: Label(text: 'Inner Shadow', bold: true));
 		local Array of Node is isCells: Array();
-		addFormRow(cells: isCells, label: 'Inner Blur Pt:', ctrl: makeFloatCtrl(val: mat:layer:innerShadowBlurPt, minVal: 0.0, maxVal: blurMax, step: blurStep, onUpdate: local Function(Float is v){
-			mat:layer:innerShadowBlurPt: v;
-		}));
-		addFormRow(cells: isCells, label: 'Inner Offset X:', ctrl: makeFloatCtrl(val: mat:layer:innerShadowOffsetXPt, minVal: 0.0 - offMax, maxVal: offMax, step: offStep, onUpdate: local Function(Float is v){
-			mat:layer:innerShadowOffsetXPt: v;
-		}));
-		addFormRow(cells: isCells, label: 'Inner Offset Y:', ctrl: makeFloatCtrl(val: mat:layer:innerShadowOffsetYPt, minVal: 0.0 - offMax, maxVal: offMax, step: offStep, onUpdate: local Function(Float is v){
-			mat:layer:innerShadowOffsetYPt: v;
-		}));
+		addFormRow(
+			cells: isCells,
+			label: 'Inner Blur Pt:',
+			ctrl: makeFloatCtrl(val: mat:layer:innerShadowBlurPt, minVal: 0.0, maxVal: blurMax, step: blurStep, onUpdate: local Function(Float is v){
+				mat:layer:innerShadowBlurPt: v;
+			})
+		);
+		addFormRow(
+			cells: isCells,
+			label: 'Inner Offset X:',
+			ctrl: makeFloatCtrl(val: mat:layer:innerShadowOffsetXPt, minVal: 0.0 - offMax, maxVal: offMax, step: offStep, onUpdate: local Function(Float is v){
+				mat:layer:innerShadowOffsetXPt: v;
+			})
+		);
+		addFormRow(
+			cells: isCells,
+			label: 'Inner Offset Y:',
+			ctrl: makeFloatCtrl(val: mat:layer:innerShadowOffsetYPt, minVal: 0.0 - offMax, maxVal: offMax, step: offStep, onUpdate: local Function(Float is v){
+				mat:layer:innerShadowOffsetYPt: v;
+			})
+		);
 		addFormRow(cells: isCells, label: 'Inner Color:', ctrl: makeColorCtrl(col: mat:layer:innerShadowColor, onUpdate: local Function(Color is next){
 			mat:layer:innerShadowColor: next;
 		}));
@@ -495,13 +555,21 @@ Class of Node is MaterialEditor{
 
 		col:addChild(child: Label(text: 'Outer Glow', bold: true));
 		local Array of Node is ogCells: Array();
-		addFormRow(cells: ogCells, label: 'Glow Blur Pt:', ctrl: makeFloatCtrl(val: mat:layer:glowBlurPt, minVal: 0.0, maxVal: blurMax, step: blurStep, onUpdate: local Function(Float is v){
-			mat:layer:glowBlurPt: v;
-			if({ v > 0.0 && mat:layer:glowColor:alpha() == 0 }, { mat:layer:glowColor: Color(r: 100, g: 160, b: 255, a: 140); });
-		}));
-		addFormRow(cells: ogCells, label: 'Glow Spread Pt:', ctrl: makeFloatCtrl(val: mat:layer:glowSpreadPt, minVal: 0.0, maxVal: spreadMax, step: blurStep, onUpdate: local Function(Float is v){
-			mat:layer:glowSpreadPt: v;
-		}));
+		addFormRow(
+			cells: ogCells,
+			label: 'Glow Blur Pt:',
+			ctrl: makeFloatCtrl(val: mat:layer:glowBlurPt, minVal: 0.0, maxVal: blurMax, step: blurStep, onUpdate: local Function(Float is v){
+				mat:layer:glowBlurPt: v;
+				if({ v > 0.0 && mat:layer:glowColor:alpha() == 0 }, { mat:layer:glowColor: Color(r: 100, g: 160, b: 255, a: 140); });
+			})
+		);
+		addFormRow(
+			cells: ogCells,
+			label: 'Glow Spread Pt:',
+			ctrl: makeFloatCtrl(val: mat:layer:glowSpreadPt, minVal: 0.0, maxVal: spreadMax, step: blurStep, onUpdate: local Function(Float is v){
+				mat:layer:glowSpreadPt: v;
+			})
+		);
 		addFormRow(cells: ogCells, label: 'Glow Color:', ctrl: makeColorCtrl(col: mat:layer:glowColor, onUpdate: local Function(Color is next){
 			mat:layer:glowColor: next;
 		}));
@@ -509,15 +577,23 @@ Class of Node is MaterialEditor{
 
 		col:addChild(child: Label(text: 'Inner Glow', bold: true));
 		local Array of Node is igCells: Array();
-		addFormRow(cells: igCells, label: 'Inner Glow Blur:', ctrl: makeFloatCtrl(val: mat:layer:innerGlowBlurPt, minVal: 0.0, maxVal: blurMax, step: blurStep, onUpdate: local Function(Float is v){
-			mat:layer:innerGlowBlurPt: v;
-		}));
+		addFormRow(
+			cells: igCells,
+			label: 'Inner Glow Blur:',
+			ctrl: makeFloatCtrl(val: mat:layer:innerGlowBlurPt, minVal: 0.0, maxVal: blurMax, step: blurStep, onUpdate: local Function(Float is v){
+				mat:layer:innerGlowBlurPt: v;
+			})
+		);
 		addFormRow(cells: igCells, label: 'Inner Glow Color:', ctrl: makeColorCtrl(col: mat:layer:innerGlowColor, onUpdate: local Function(Color is next){
 			mat:layer:innerGlowColor: next;
 		}));
-		addFormRow(cells: igCells, label: 'Inherit From Anchor:', ctrl: makeSwitchCtrl(checked: mat:layer:inheritFromAnchor, onUpdate: local Function(Boolean is next){
-			mat:layer:inheritFromAnchor: next;
-		}));
+		addFormRow(
+			cells: igCells,
+			label: 'Inherit From Anchor:',
+			ctrl: makeSwitchCtrl(checked: mat:layer:inheritFromAnchor, onUpdate: local Function(Boolean is next){
+				mat:layer:inheritFromAnchor: next;
+			})
+		);
 		col:addChild(child: makeFormGrid(cells: igCells));
 		return ScrollView(child: col, horizontal: true, showEndCaps: true, showJumpButtons: true);
 	}

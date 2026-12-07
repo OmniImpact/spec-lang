@@ -190,6 +190,174 @@ Class is SvgRenderer{
 		});
 	}
 
+	local Function is execMoveTo(
+		Int is cmd,
+		Array of Float is nums,
+		XmlNode is node,
+		Array of SvgShape is shapes,
+		Array of Float is xs,
+		Array of Float is ys,
+		[Float] is posOut
+	){
+		local Float is curX: posOut:get(index: 0);
+		local Float is curY: posOut:get(index: 1);
+		local Int is ni: 0;
+		local Int is nCount: nums:length();
+		while({ ni + 1 < nCount }, {
+			local Float is nx: nums:get(index: ni);
+			local Float is ny: nums:get(index: ni + 1);
+			if({ cmd == 109 }, { nx: curX + nx; ny: curY + ny; });
+			if({ ni == 0 }, {
+				if({ xs:length() > 0 }, {
+					local SvgShape is prev: SvgShape(xs: xs, ys: ys, closed: false);
+					appendStyleFromNode(node: node, shape: prev);
+					shapes:add(item: prev);
+					xs:clear();
+					ys:clear();
+				});
+				posOut:set(index: 2, item: nx);
+				posOut:set(index: 3, item: ny);
+			});
+			curX: nx;
+			curY: ny;
+			xs:add(item: curX);
+			ys:add(item: curY);
+			ni: ni + 2;
+		});
+		posOut:set(index: 0, item: curX);
+		posOut:set(index: 1, item: curY);
+	}
+
+	local Function is execLineTo(Int is cmd, Array of Float is nums, Array of Float is xs, Array of Float is ys, [Float] is curPos){
+		local Float is curX: curPos:get(index: 0);
+		local Float is curY: curPos:get(index: 1);
+		local Int is ni: 0;
+		local Int is nCount: nums:length();
+		while({ ni + 1 < nCount }, {
+			local Float is nx: nums:get(index: ni);
+			local Float is ny: nums:get(index: ni + 1);
+			if({ cmd == 108 }, { nx: curX + nx; ny: curY + ny; });
+			curX: nx;
+			curY: ny;
+			xs:add(item: curX);
+			ys:add(item: curY);
+			ni: ni + 2;
+		});
+		curPos:set(index: 0, item: curX);
+		curPos:set(index: 1, item: curY);
+	}
+
+	local Function is execCubicBezier(Int is cmd, Array of Float is nums, Array of Float is xs, Array of Float is ys, [Float] is curPos){
+		local Float is curX: curPos:get(index: 0);
+		local Float is curY: curPos:get(index: 1);
+		local Int is ni: 0;
+		local Int is nCount: nums:length();
+		while({ ni + 5 < nCount }, {
+			local Float is c1x: nums:get(index: ni);
+			local Float is c1y: nums:get(index: ni + 1);
+			local Float is c2x: nums:get(index: ni + 2);
+			local Float is c2y: nums:get(index: ni + 3);
+			local Float is ex: nums:get(index: ni + 4);
+			local Float is ey: nums:get(index: ni + 5);
+			if({ cmd == 99 }, {
+				c1x: curX + c1x; c1y: curY + c1y;
+				c2x: curX + c2x; c2y: curY + c2y;
+				ex: curX + ex; ey: curY + ey;
+			});
+			emitCubicSegs(curX: curX, curY: curY, c1x: c1x, c1y: c1y, c2x: c2x, c2y: c2y, ex: ex, ey: ey, xs: xs, ys: ys);
+			curX: ex;
+			curY: ey;
+			ni: ni + 6;
+		});
+		curPos:set(index: 0, item: curX);
+		curPos:set(index: 1, item: curY);
+	}
+
+	local Function of Float is execHorizOrVert(
+		Int is cmd,
+		Array of Float is nums,
+		Array of Float is xs,
+		Array of Float is ys,
+		Float is curVal,
+		Float is fixedVal,
+		Boolean is isHoriz
+	){
+		local Float is v: curVal;
+		local Int is ni: 0;
+		local Int is nCount: nums:length();
+		while({ ni < nCount }, {
+			local Float is nv: nums:get(index: ni);
+			if({ cmd == 104 || cmd == 118 }, { nv: v + nv; });
+			v: nv;
+			xs:add(item: if({ isHoriz }, { v }, { fixedVal }));
+			ys:add(item: if({ isHoriz }, { fixedVal }, { v }));
+			ni: ni + 1;
+		});
+		return v;
+	}
+
+	local Function is execQuadBezier(Int is cmd, Array of Float is nums, Array of Float is xs, Array of Float is ys, [Float] is curPos){
+		local Float is curX: curPos:get(index: 0);
+		local Float is curY: curPos:get(index: 1);
+		local Int is ni: 0;
+		local Int is nCount: nums:length();
+		while({ ni + 3 < nCount }, {
+			local Float is cx1: nums:get(index: ni);
+			local Float is cy1: nums:get(index: ni + 1);
+			local Float is ex: nums:get(index: ni + 2);
+			local Float is ey: nums:get(index: ni + 3);
+			if({ cmd == 113 }, { cx1: curX + cx1; cy1: curY + cy1; ex: curX + ex; ey: curY + ey; });
+			emitQuadraticSegs(curX: curX, curY: curY, cx1: cx1, cy1: cy1, ex: ex, ey: ey, xs: xs, ys: ys);
+			curX: ex;
+			curY: ey;
+			ni: ni + 4;
+		});
+		curPos:set(index: 0, item: curX);
+		curPos:set(index: 1, item: curY);
+	}
+
+	local Function is emitQuadraticSegs(
+		Float is curX,
+		Float is curY,
+		Float is cx1,
+		Float is cy1,
+		Float is ex,
+		Float is ey,
+		Array of Float is xs,
+		Array of Float is ys
+	){
+		local Int is seg: 1;
+		while({ seg <= 6 }, {
+			local Float is t: (seg as Float) / 6.0;
+			local Float is u: 1.0 - t;
+			xs:add(item: u * u * curX + 2.0 * u * t * cx1 + t * t * ex);
+			ys:add(item: u * u * curY + 2.0 * u * t * cy1 + t * t * ey);
+			seg: seg + 1;
+		});
+	}
+
+	local Function is emitCubicSegs(
+		Float is curX,
+		Float is curY,
+		Float is c1x,
+		Float is c1y,
+		Float is c2x,
+		Float is c2y,
+		Float is ex,
+		Float is ey,
+		Array of Float is xs,
+		Array of Float is ys
+	){
+		local Int is seg: 1;
+		while({ seg <= 8 }, {
+			local Float is t: (seg as Float) / 8.0;
+			local Float is u: 1.0 - t;
+			xs:add(item: u * u * u * curX + 3.0 * u * u * t * c1x + 3.0 * u * t * t * c2x + t * t * t * ex);
+			ys:add(item: u * u * u * curY + 3.0 * u * u * t * c1y + 3.0 * u * t * t * c2y + t * t * t * ey);
+			seg: seg + 1;
+		});
+	}
+
 	local Function is parsePathData(String is d, XmlNode is node, Array of SvgShape is shapes){
 		local Int is len: d:length();
 		local Int is i: 0;
@@ -238,105 +406,32 @@ Class is SvgRenderer{
 					local Int is nCount: nums:length();
 					## M / m
 					if({ cmd == 77 || cmd == 109 }, {
-						while({ ni + 1 < nCount }, {
-							local Float is nx: nums:get(index: ni);
-							local Float is ny: nums:get(index: ni + 1);
-							if({ cmd == 109 }, { nx: curX + nx; ny: curY + ny; });
-							if({ ni == 0 }, {
-								if({ xs:length() > 0 }, {
-									local SvgShape is prev: SvgShape(xs: xs, ys: ys, closed: false);
-									appendStyleFromNode(node: node, shape: prev);
-									shapes:add(item: prev);
-									xs: Array();
-									ys: Array();
-								});
-								startX: nx;
-								startY: ny;
-							});
-							curX: nx;
-							curY: ny;
-							xs:add(item: curX);
-							ys:add(item: curY);
-							ni: ni + 2;
-						});
+						local [Float] is posOut: [curX, curY, startX, startY];
+						execMoveTo(cmd: cmd, nums: nums, node: node, shapes: shapes, xs: xs, ys: ys, posOut: posOut);
+						curX: posOut:get(index: 0);
+						curY: posOut:get(index: 1);
+						startX: posOut:get(index: 2);
+						startY: posOut:get(index: 3);
 						if({ cmd == 77 }, { cmd: 76; }, { cmd: 108; });
 					}, { if({ cmd == 76 || cmd == 108 }, { # L / l
-						while({ ni + 1 < nCount }, {
-							local Float is nx: nums:get(index: ni);
-							local Float is ny: nums:get(index: ni + 1);
-							if({ cmd == 108 }, { nx: curX + nx; ny: curY + ny; });
-							curX: nx;
-							curY: ny;
-							xs:add(item: curX);
-							ys:add(item: curY);
-							ni: ni + 2;
-						});
+						local [Float] is lp: [curX, curY];
+						execLineTo(cmd: cmd, nums: nums, xs: xs, ys: ys, curPos: lp);
+						curX: lp:get(index: 0);
+						curY: lp:get(index: 1);
 					}, { if({ cmd == 72 || cmd == 104 }, { # H / h
-						while({ ni < nCount }, {
-							local Float is nx: nums:get(index: ni);
-							if({ cmd == 104 }, { nx: curX + nx; });
-							curX: nx;
-							xs:add(item: curX);
-							ys:add(item: curY);
-							ni: ni + 1;
-						});
+						curX: execHorizOrVert(cmd: cmd, nums: nums, xs: xs, ys: ys, curVal: curX, fixedVal: curY, isHoriz: true);
 					}, { if({ cmd == 86 || cmd == 118 }, { # V / v
-						while({ ni < nCount }, {
-							local Float is ny: nums:get(index: ni);
-							if({ cmd == 118 }, { ny: curY + ny; });
-							curY: ny;
-							xs:add(item: curX);
-							ys:add(item: curY);
-							ni: ni + 1;
-						});
+						curY: execHorizOrVert(cmd: cmd, nums: nums, xs: xs, ys: ys, curVal: curY, fixedVal: curX, isHoriz: false);
 					}, { if({ cmd == 81 || cmd == 113 }, { # Q / q (quadratic bezier flattened to 6 segments)
-						while({ ni + 3 < nCount }, {
-							local Float is cx1: nums:get(index: ni);
-							local Float is cy1: nums:get(index: ni + 1);
-							local Float is ex: nums:get(index: ni + 2);
-							local Float is ey: nums:get(index: ni + 3);
-							if({ cmd == 113 }, { cx1: curX + cx1; cy1: curY + cy1; ex: curX + ex; ey: curY + ey; });
-							local Int is seg: 1;
-							while({ seg <= 6 }, {
-								local Float is t: (seg as Float) / 6.0;
-								local Float is u: 1.0 - t;
-								local Float is px: u * u * curX + 2.0 * u * t * cx1 + t * t * ex;
-								local Float is py: u * u * curY + 2.0 * u * t * cy1 + t * t * ey;
-								xs:add(item: px);
-								ys:add(item: py);
-								seg: seg + 1;
-							});
-							curX: ex;
-							curY: ey;
-							ni: ni + 4;
-						});
+						local [Float] is qp: [curX, curY];
+						execQuadBezier(cmd: cmd, nums: nums, xs: xs, ys: ys, curPos: qp);
+						curX: qp:get(index: 0);
+						curY: qp:get(index: 1);
 					}, { if({ cmd == 67 || cmd == 99 }, { # C / c (cubic bezier flattened to 8 segments)
-						while({ ni + 5 < nCount }, {
-							local Float is c1x: nums:get(index: ni);
-							local Float is c1y: nums:get(index: ni + 1);
-							local Float is c2x: nums:get(index: ni + 2);
-							local Float is c2y: nums:get(index: ni + 3);
-							local Float is ex: nums:get(index: ni + 4);
-							local Float is ey: nums:get(index: ni + 5);
-							if({ cmd == 99 }, {
-								c1x: curX + c1x; c1y: curY + c1y;
-								c2x: curX + c2x; c2y: curY + c2y;
-								ex: curX + ex; ey: curY + ey;
-							});
-							local Int is seg: 1;
-							while({ seg <= 8 }, {
-								local Float is t: (seg as Float) / 8.0;
-								local Float is u: 1.0 - t;
-								local Float is px: u * u * u * curX + 3.0 * u * u * t * c1x + 3.0 * u * t * t * c2x + t * t * t * ex;
-								local Float is py: u * u * u * curY + 3.0 * u * u * t * c1y + 3.0 * u * t * t * c2y + t * t * t * ey;
-								xs:add(item: px);
-								ys:add(item: py);
-								seg: seg + 1;
-							});
-							curX: ex;
-							curY: ey;
-							ni: ni + 6;
-						});
+						local [Float] is cp: [curX, curY];
+						execCubicBezier(cmd: cmd, nums: nums, xs: xs, ys: ys, curPos: cp);
+						curX: cp:get(index: 0);
+						curY: cp:get(index: 1);
 					}); }); }); }); }); });
 				});
 			});
@@ -391,24 +486,7 @@ Class is SvgRenderer{
 				shapes:add(item: sh);
 			});
 		}, { if({ t == 'circle' }, {
-			local Float is cx: parseFloatStr(s: node:attr(name: 'cx', default: '0'));
-			local Float is cy: parseFloatStr(s: node:attr(name: 'cy', default: '0'));
-			local Float is r: parseFloatStr(s: node:attr(name: 'r', default: '0'));
-			if({ r > 0.0 }, {
-				local Array of Float is cxs: Array();
-				local Array of Float is cys: Array();
-				local Int is segs: 20;
-				local Int is si: 0;
-				while({ si < segs }, {
-					local Float is ang: ((si as Float) * 6.283185307) / (segs as Float);
-					cxs:add(item: cx + r * Math:cos(value: ang));
-					cys:add(item: cy + r * Math:sin(value: ang));
-					si: si + 1;
-				});
-				local SvgShape is sh: SvgShape(xs: cxs, ys: cys, closed: true);
-				appendStyleFromNode(node: node, shape: sh);
-				shapes:add(item: sh);
-			});
+			addCircleShape(node: node, shapes: shapes);
 		}); }); }); }); });
 
 		local Int is ci: 0;
@@ -416,6 +494,26 @@ Class is SvgRenderer{
 			collectXmlShapes(node: node:children:get(index: ci), shapes: shapes);
 			ci: ci + 1;
 		});
+	}
+
+	local Function is addCircleShape(XmlNode is node, Array of SvgShape is shapes){
+		local Float is cx: parseFloatStr(s: node:attr(name: 'cx', default: '0'));
+		local Float is cy: parseFloatStr(s: node:attr(name: 'cy', default: '0'));
+		local Float is r: parseFloatStr(s: node:attr(name: 'r', default: '0'));
+		if({ r <= 0.0 }, { return; });
+		local Array of Float is cxs: Array();
+		local Array of Float is cys: Array();
+		local Int is segs: 20;
+		local Int is si: 0;
+		while({ si < segs }, {
+			local Float is ang: ((si as Float) * 6.283185307) / (segs as Float);
+			cxs:add(item: cx + r * Math:cos(value: ang));
+			cys:add(item: cy + r * Math:sin(value: ang));
+			si: si + 1;
+		});
+		local SvgShape is sh: SvgShape(xs: cxs, ys: cys, closed: true);
+		appendStyleFromNode(node: node, shape: sh);
+		shapes:add(item: sh);
 	}
 
 	## Computes/returns parse (`SvgDoc`) from [svgSrc].
@@ -512,6 +610,22 @@ Class is SvgRenderer{
 		return false;
 	}
 
+	local Function of Int is sampleDocAt(SvgDoc is doc, Float is vpx, Float is vpy){
+		local Int is sampleColor: -1;
+		local Int is si: 0;
+		while({ si < doc:shapes:length() }, {
+			local SvgShape is sh: doc:shapes:get(index: si);
+			if({ sh:hasFill && pointInPolygon(px: vpx, py: vpy, xs: sh:xs, ys: sh:ys) }, {
+				sampleColor: sh:fillColor;
+			});
+			if({ sh:hasStroke && pointOnStroke(px: vpx, py: vpy, sh: sh, halfW: sh:strokeWidth * 0.5) }, {
+				sampleColor: sh:strokeColor;
+			});
+			si: si + 1;
+		});
+		return sampleColor;
+	}
+
 	## Computes/returns rasterize (`SvgBitmap`) from [svgSrc], [widthPx], [heightPx].
 	Function of SvgBitmap is rasterize(String is svgSrc, Int is widthPx, Int is heightPx){
 		if({ widthPx <= 0 || heightPx <= 0 }, { return SvgBitmap(); });
@@ -543,22 +657,8 @@ Class is SvgRenderer{
 					local Int is sx: 0;
 					while({ sx < 4 }, {
 						local Float is vpx: doc:viewX + (((px as Float) + (((sx as Float) + 0.5) / 4.0)) * sxScale);
-						local Int is sampleColor: 0;
-						local Boolean is hit: false;
-						local Int is si: 0;
-						while({ si < doc:shapes:length() }, {
-							local SvgShape is sh: doc:shapes:get(index: si);
-							if({ sh:hasFill && pointInPolygon(px: vpx, py: vpy, xs: sh:xs, ys: sh:ys) }, {
-								hit: true;
-								sampleColor: sh:fillColor;
-							});
-							if({ sh:hasStroke && pointOnStroke(px: vpx, py: vpy, sh: sh, halfW: sh:strokeWidth * 0.5) }, {
-								hit: true;
-								sampleColor: sh:strokeColor;
-							});
-							si: si + 1;
-						});
-						if({ hit }, {
+						local Int is sampleColor: sampleDocAt(doc: doc, vpx: vpx, vpy: vpy);
+						if({ sampleColor != -1 }, {
 							hits: hits + 1;
 							rSum: rSum + ((sampleColor >> 16) & 255);
 							gSum: gSum + ((sampleColor >> 8) & 255);

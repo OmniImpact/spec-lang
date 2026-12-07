@@ -71,7 +71,14 @@ Class of Node is MaterialSwatch{
 
 			ctx:setClip(x: bounds:x + 4, y: bounds:y + 4, w: bounds:width - 8, h: bounds:height - 8);
 			hSp:draw(ctx: ctx, x: bounds:x + pad, y: textY, text: 'Lorem ipsum', sizes: activeTheme:sizes, windowScale: activeScale:factor);
-			bSp:draw(ctx: ctx, x: bounds:x + pad, y: textY + hPx + px(pt: 6.0 * uiSf), text: 'dolor sit amet,', sizes: activeTheme:sizes, windowScale: activeScale:factor);
+			bSp:draw(
+				ctx: ctx,
+				x: bounds:x + pad,
+				y: textY + hPx + px(pt: 6.0 * uiSf),
+				text: 'dolor sit amet,',
+				sizes: activeTheme:sizes,
+				windowScale: activeScale:factor
+			);
 			ctx:drawText(
 				x: bounds:x + pad,
 				y: textY + hPx + bPx + px(pt: 12.0 * uiSf),

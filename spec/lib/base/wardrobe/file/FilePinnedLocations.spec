@@ -173,22 +173,26 @@ Class is FilePinnedLocations{
 	## Executes save.
 	Function is save(){
 		local Json is j: Json();
-		local String is jsonStr: "[\n";
+		local Array of String is entries: Array();
 		local Int is i: 0;
 		while({ i < paths:length() }, {
 			local String is nm: names:get(index: i);
 			local String is pp: paths:get(index: i);
-			jsonStr: "{{jsonStr}}  {\n    \"name\": {{j:stringify(value: nm)}},\n    \"path\": {{j:stringify(value: pp)}}\n  }";
-			if({ i + 1 < paths:length() }, { jsonStr: jsonStr . ','; });
-			jsonStr: jsonStr . "\n";
+			entries:add(item: "  {\n    \"name\": {{j:stringify(value: nm)}},\n    \"path\": {{j:stringify(value: pp)}}\n  }");
 			i: i + 1;
 		});
-		jsonStr: jsonStr . "]\n";
-		fileWrite(
+		local String is joined: entries:join(separator: ",\n");
+		local String is jsonStr: "[\n{{joined}}\n]\n";
+		if({ entries:length() == 0 }, {
+			jsonStr: "[\n]\n";
+		});
+		if({ !fileWrite(
 			path: :configPath(),
 			content: jsonStr,
 			onSuccess: local Function(Int is _n){},
 			onError: local Function(Any is _err){}
-		);
+		) }, {
+			return;
+		});
 	}
 }

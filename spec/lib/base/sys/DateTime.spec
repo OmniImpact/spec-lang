@@ -122,7 +122,16 @@ Class is DateTime{
 	}
 
 	## Constructs a DateTime from explicit calendar components.
-	Function of DateTime is of(Int is year, Int is month, Int is day, Int is hour: 0, Int is minute: 0, Int is second: 0, Int is millisecond: 0, Int is offsetSec: 0){
+	Function of DateTime is of(
+		Int is year,
+		Int is month,
+		Int is day,
+		Int is hour: 0,
+		Int is minute: 0,
+		Int is second: 0,
+		Int is millisecond: 0,
+		Int is offsetSec: 0
+	){
 		local Int is z: daysFromCivil(y: year, m: month, d: day);
 		local Int is localSec: z * 86400 + hour * 3600 + minute * 60 + second;
 		local Int is utcSec: localSec - offsetSec;

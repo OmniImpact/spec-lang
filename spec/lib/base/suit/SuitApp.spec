@@ -313,7 +313,8 @@ Class is SuitApp{
 								});
 							});
 							local Boolean is menuAlreadyHandled: if({ pressed && hasMenuBar }, { activeMenuBar:consumeHandledInOnEvent() }, { false });
-							if({ !inputConsumed && !menuAlreadyHandled && keyboardNav && pressed && hasMenuBar && (KeyMod:hasCtrl(mods: mods) || KeyMod:hasAlt(mods: mods) || KeyMod:hasSuper(mods: mods)) }, {
+							if({ !inputConsumed && !menuAlreadyHandled && keyboardNav && pressed && hasMenuBar &&
+								(KeyMod:hasCtrl(mods: mods) || KeyMod:hasAlt(mods: mods) || KeyMod:hasSuper(mods: mods)) }, {
 								if({ activeMenuBar:handleShortcut(key: key, mods: mods) }, {
 									requestUiRedraw();
 								});
@@ -402,20 +403,7 @@ Class is SuitApp{
 	}
 
 	## Executes run with [durationMs].
-	Function is run(Int is durationMs: 0){
-		local Int is openW: if({ screenWidthRatio > 0.0 }, { -((screenWidthRatio * 1000.0) as Int) }, { width });
-		local Int is openH: if({ screenHeightRatio > 0.0 }, { -((screenHeightRatio * 1000.0) as Int) }, { height });
-		local SuitWindow is win: SuitWindow(
-			title: title,
-			width: openW,
-			height: openH,
-			decorated: decorated,
-			useVulkan: useVulkan
-		);
-		if({ !win:open() }, { return; });
-		windowThreadId: Thread:currentId();
-		activeWin: win;
-		hasActiveWin: true;
+	local Function is configureInitialWindow(SuitWindow is win){
 		if({ interceptClose }, { win:setInterceptClose(enabled: true); });
 		if({ screenWidthRatio > 0.0 || screenHeightRatio > 0.0 }, {
 			local Int is sw: win:screenWidth();
@@ -445,6 +433,116 @@ Class is SuitApp{
 				win:setIcon(pixelsAddr: iconBmp:argbAddr, width: iconBmp:width, height: iconBmp:height);
 			});
 		});
+	}
+
+	local Function is pumpEventsAndDialogs(SuitWindow is win, Int is nowMs){
+		local Boolean is polling: true;
+		local Int is drained: 0;
+		while({ polling && drained < 512 }, {
+			local InputEvent is ev: win:pollEvent();
+			if({ ev:ordinal() == 0 }, {
+				polling: false;
+			}, {
+				inputQueue:push(ev: ev);
+				drained: drained + 1;
+			});
+		});
+		if({ hasMenuBar && win:supportsOsMenuBar() }, {
+			local Int is actUid: win:pollMenuAction();
+			while({ actUid > 0 }, {
+				if({ activeMenuBar:handleOsMenuAction(uid: actUid) }, { requestUiRedraw(); });
+				actUid: win:pollMenuAction();
+			});
+			activeMenuBar:syncOsMenuStates(win: win, appTitle: title);
+		});
+		local Int is di: 0;
+		while({ di < dialogs:length() }, {
+			local Dialog is dlg: dialogs:get(index: di);
+			if({ !dlg:isShown && dlg:open:current() }, {
+				local Float is curWinSc: win:scaleFactor();
+				if({ curWinSc > 0.0 && curWinSc != dlg:scale:factor }, {
+					dlg:setScale(scale: Scale(factor: curWinSc));
+				});
+			});
+			dlg:tick(nowMs: nowMs);
+			dlg:poll();
+			di: di + 1;
+		});
+		local String is clipW: clipWriteCh:tryReceive(default: '__CLIP_NONE__');
+		while({ clipW != '__CLIP_NONE__' }, {
+			win:setClipboard(text: clipW);
+			clipW: clipWriteCh:tryReceive(default: '__CLIP_NONE__');
+		});
+		if({ clipReqCh:tryReceive(default: false) }, {
+			clipRespCh:send(item: win:getClipboard());
+		});
+	}
+
+	local Function of Int is renderAppFrame(
+		SuitWindow is win,
+		SuitCanvas is presentCanvas,
+		Int is nowMs,
+		Int is lastFrameUs,
+		Float is smoothFps,
+		Int is lastAppliedCursor
+	){
+		local Int is curW: win:width();
+		local Int is curH: win:height();
+		local Float is curSc: win:scaleFactor();
+		stateLock:lock();
+		local Int is wantCur: targetCursor;
+		local Boolean is forceCur: cursorDirty;
+		cursorDirty: false;
+		if({ curW != targetW || curH != targetH || curSc != targetScale }, {
+			targetW: curW;
+			targetH: curH;
+			targetScale: curSc;
+			scaleFactor: curSc;
+			uiDirty: true;
+		});
+		stateLock:unlock();
+		if({ wantCur != lastAppliedCursor || forceCur }, {
+			win:setCursor(kind: wantCur);
+		});
+		if({ curW <= 0 || curH <= 0 }, { return lastFrameUs; });
+		presentCanvas:resize(width: curW, height: curH);
+		if({ hasVulkan }, {
+			compositor:vulkanLayer:visible: true;
+			onRenderVulkan(compositor:vulkanLayer, curW, curH, nowMs);
+		}, {
+			if({ compositor:vulkanLayer:hasBuffers() }, { compositor:vulkanLayer:dispose(); });
+		});
+		local Int is nowUs: Time:monotonicUs();
+		local Int is dtUs: nowUs - lastFrameUs;
+		if({ hasOverlay }, {
+			compositor:overlayLayer:visible: true;
+			local SuitCanvas is ovBack: compositor:overlayLayer:acquireBack(width: 0, height: 0);
+			onRenderOverlay(ovBack, curW, curH, smoothFps, dtUs);
+			compositor:overlayLayer:publish();
+		}, {
+			if({ compositor:overlayLayer:hasBuffers() }, { compositor:overlayLayer:dispose(); });
+		});
+		if({ compositor:composite(target: presentCanvas) }, {
+			win:present(canvas: presentCanvas);
+		});
+		return nowUs;
+	}
+
+	Function is run(Int is durationMs: 0){
+		local Int is openW: if({ screenWidthRatio > 0.0 }, { -((screenWidthRatio * 1000.0) as Int) }, { width });
+		local Int is openH: if({ screenHeightRatio > 0.0 }, { -((screenHeightRatio * 1000.0) as Int) }, { height });
+		local SuitWindow is win: SuitWindow(
+			title: title,
+			width: openW,
+			height: openH,
+			decorated: decorated,
+			useVulkan: useVulkan
+		);
+		if({ !win:open() }, { return; });
+		windowThreadId: Thread:currentId();
+		activeWin: win;
+		hasActiveWin: true;
+		configureInitialWindow(win: win);
 
 		if({ hasMenuBar && win:supportsOsMenuBar() }, {
 			activeMenuBar:syncToOsMenuBar(win: win, appTitle: title);
@@ -491,105 +589,24 @@ Class is SuitApp{
 							local Function of Boolean is closeCb: onCloseRequest;
 							if({ closeCb() }, { stop(); });
 						}, {
-							# Forward all pending OS events to the UI thread
-							local Boolean is polling: true;
-							local Int is drained: 0;
-							while({ polling && drained < 512 }, {
-								local InputEvent is ev: win:pollEvent();
-								if({ ev:ordinal() == 0 }, {
-									polling: false;
-								}, {
-									inputQueue:push(ev: ev);
-									drained: drained + 1;
-								});
-							});
-							if({ hasMenuBar && win:supportsOsMenuBar() }, {
-								local Int is actUid: win:pollMenuAction();
-								while({ actUid > 0 }, {
-									if({ activeMenuBar:handleOsMenuAction(uid: actUid) }, { requestUiRedraw(); });
-									actUid: win:pollMenuAction();
-								});
-								activeMenuBar:syncOsMenuStates(win: win, appTitle: title);
-							});
-							local Int is di: 0;
-							while({ di < dialogs:length() }, {
-								local Dialog is dlg: dialogs:get(index: di);
-								if({ !dlg:isShown && dlg:open:current() }, {
-									local Float is curWinSc: win:scaleFactor();
-									if({ curWinSc > 0.0 && curWinSc != dlg:scale:factor }, {
-										dlg:setScale(scale: Scale(factor: curWinSc));
-									});
-								});
-								dlg:tick(nowMs: nowMs);
-								dlg:poll();
-								di: di + 1;
-							});
+							pumpEventsAndDialogs(win: win, nowMs: nowMs);
 
-							local String is clipW: clipWriteCh:tryReceive(default: '__CLIP_NONE__');
-							while({ clipW != '__CLIP_NONE__' }, {
-								win:setClipboard(text: clipW);
-								clipW: clipWriteCh:tryReceive(default: '__CLIP_NONE__');
+							# Propagate resize and render frame
+							local Int is nextFrameUs: renderAppFrame(
+								win: win,
+								presentCanvas: presentCanvas,
+								nowMs: nowMs,
+								lastFrameUs: lastFrameUs,
+								smoothFps: smoothFps,
+								lastAppliedCursor: lastAppliedCursor
+							);
+							local Int is dtUs: nextFrameUs - lastFrameUs;
+							lastFrameUs: nextFrameUs;
+							if({ dtUs > 0 }, {
+								local Float is instFps: 1000000.0 / (dtUs as Float);
+								smoothFps: (smoothFps * 0.9) + (instFps * 0.1);
 							});
-							if({ clipReqCh:tryReceive(default: false) }, {
-								clipRespCh:send(item: win:getClipboard());
-							});
-
-							# Propagate resize to UI thread if window dimensions changed
-							local Int is curW: win:width();
-							local Int is curH: win:height();
-							local Float is curSc: win:scaleFactor();
-							stateLock:lock();
-							local Int is wantCur: targetCursor;
-							local Boolean is forceCur: cursorDirty;
-							cursorDirty: false;
-							if({ curW != targetW || curH != targetH || curSc != targetScale }, {
-								targetW: curW;
-								targetH: curH;
-								targetScale: curSc;
-								scaleFactor: curSc;
-								uiDirty: true;
-							});
-							stateLock:unlock();
-							if({ wantCur != lastAppliedCursor || forceCur }, {
-								lastAppliedCursor: wantCur;
-								win:setCursor(kind: wantCur);
-							});
-
-							if({ curW > 0 && curH > 0 }, {
-								presentCanvas:resize(width: curW, height: curH);
-
-								if({ hasVulkan }, {
-									compositor:vulkanLayer:visible: true;
-									onRenderVulkan(compositor:vulkanLayer, curW, curH, nowMs);
-								}, {
-									if({ compositor:vulkanLayer:hasBuffers() }, {
-										compositor:vulkanLayer:dispose();
-									});
-								});
-
-								local Int is nowUs: Time:monotonicUs();
-								local Int is dtUs: nowUs - lastFrameUs;
-								lastFrameUs: nowUs;
-								if({ dtUs > 0 }, {
-									local Float is instFps: 1000000.0 / (dtUs as Float);
-									smoothFps: (smoothFps * 0.9) + (instFps * 0.1);
-								});
-
-								if({ hasOverlay }, {
-									compositor:overlayLayer:visible: true;
-									local SuitCanvas is ovBack: compositor:overlayLayer:acquireBack(width: 0, height: 0);
-									onRenderOverlay(ovBack, curW, curH, smoothFps, dtUs);
-									compositor:overlayLayer:publish();
-								}, {
-									if({ compositor:overlayLayer:hasBuffers() }, {
-										compositor:overlayLayer:dispose();
-									});
-								});
-
-								if({ compositor:composite(target: presentCanvas) }, {
-									win:present(canvas: presentCanvas);
-								});
-							});
+							lastAppliedCursor: targetCursor;
 						});
 					});
 				});

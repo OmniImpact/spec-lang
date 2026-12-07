@@ -192,7 +192,13 @@ Class is TlsClient{
 		return ChaCha20Poly1305:seal(key: key, nonce: nonce, aad: aad, plaintext: plaintext);
 	}
 
-	local Function of Array of Int is aeadOpen(Array of Int is key, Array of Int is nonce, Array of Int is aad, Array of Int is ctWithTag, Array of Boolean is okOut){
+	local Function of Array of Int is aeadOpen(
+		Array of Int is key,
+		Array of Int is nonce,
+		Array of Int is aad,
+		Array of Int is ctWithTag,
+		Array of Boolean is okOut
+	){
 		if({ cipherSuite == 4865 }, {
 			return Aes128Gcm:open(key: key, nonce: nonce, aad: aad, ctWithTag: ctWithTag, okOut: okOut);
 		});
@@ -317,34 +323,7 @@ Class is TlsClient{
 	## Connects to [host]:[port] over TCP and performs the TLS 1.3 handshake.
 	## Internal handshake implementation: sets the failure plumbing;
 	## the public face delivers the currency at the call boundary.
-	Function of Boolean is connectImpl(String is host, Int is port: 443, Int is timeoutMs: 15000, Boolean is verifyCert: true){
-		local String is errMsg: '';
-		sock: Socket():connect(host: host, port: port, timeoutMs: timeoutMs, onError: local Function(SpecError of NetError is e){
-			errMsg: e:description;
-		});
-		if({ !sock:isOpen() }, {
-			local String is failMsg: if({ errMsg != '' }, { errMsg }, { 'TCP connect failed to ' . host });
-			setFail(kind: TlsError:CONNECT_FAILED, msg: failMsg);
-			return false;
-		});
-		sock:setTimeout(timeoutMs: timeoutMs);
-
-		local Array of Int is clientPriv: makeRandom32();
-		local Array of Int is clientPub: X25519:publicKey(privateKey: clientPriv);
-		local Array of Int is chMsg: buildClientHello(host: host, clientPub: clientPub);
-
-		# Send ClientHello record (type 22, legacy version 0x0301)
-		local Array of Int is chRec: Array([22, 3, 1, (chMsg:length() >> 8) & 255, chMsg:length() & 255]);
-		appendBytes(dst: chRec, src: chMsg);
-		if({ !sendRawBytes(data: chRec) }, {
-			close();
-			return false;
-		});
-
-		local Array of Int is transcript: Array();
-		appendBytes(dst: transcript, src: chMsg);
-
-		# Read ServerHello
+	local Function of Array of Int is readServerHello(){
 		local Array of Int is shMsg: Array();
 		local Boolean is gotSh: false;
 		while({ !gotSh }, {
@@ -354,14 +333,14 @@ Class is TlsClient{
 				local String is failMsg: if({ lastErr != '' }, { lastErr }, { 'EOF waiting for ServerHello' });
 				setFail(kind: TlsError:HANDSHAKE_FAILED, msg: failMsg);
 				close();
-				return false;
+				return Array();
 			});
 			local Int is rType: hdr:get(index: 0, default: 0);
 			if({ rType == 21 }, {
 				local Int is alertDesc: payload:get(index: 1, default: 0);
 				setFail(kind: TlsError:HANDSHAKE_FAILED, msg: "TLS alert during handshake (desc={{alertDesc}})");
 				close();
-				return false;
+				return Array();
 			});
 			if({ rType == 22 && payload:length() >= 4 && payload:get(index: 0, default: 0) == 2 }, {
 				local Int is mLen: (payload:get(index: 1, default: 0) << 16) | (payload:get(index: 2, default: 0) << 8) | payload:get(index: 3, default: 0);
@@ -369,71 +348,20 @@ Class is TlsClient{
 				gotSh: true;
 			});
 		});
+		return shMsg;
+	}
 
-		appendBytes(dst: transcript, src: shMsg);
-
-		# Parse ServerHello to extract server X25519 public key
-		local Int is pos: 4 + 2 + 32;
-		local Int is sidLen: shMsg:get(index: pos, default: 0);
-		pos: pos + 1 + sidLen;
-		local Int is csHi: shMsg:get(index: pos, default: 0);
-		local Int is csLo: shMsg:get(index: pos + 1, default: 0);
-		if({ csHi != 19 || (csLo != 1 && csLo != 3) }, {
-			setFail(kind: TlsError:HANDSHAKE_FAILED, msg: "Server selected unsupported cipher suite ({{csHi}},{{csLo}})");
-			close();
-			return false;
-		});
-		cipherSuite: (csHi << 8) | csLo;
-		local Int is keyLen: if({ cipherSuite == 4865 }, { 16 }, { 32 });
-		pos: pos + 3; # cipher_suite(2) + compression(1)
-		local Int is extsLen: (shMsg:get(index: pos, default: 0) << 8) | shMsg:get(index: pos + 1, default: 0);
-		pos: pos + 2;
-		local Int is extsEnd: pos + extsLen;
-		local Array of Int is serverPub: Array();
-		while({ pos + 4 <= extsEnd }, {
-			local Int is eType: (shMsg:get(index: pos, default: 0) << 8) | shMsg:get(index: pos + 1, default: 0);
-			local Int is eLen: (shMsg:get(index: pos + 2, default: 0) << 8) | shMsg:get(index: pos + 3, default: 0);
-			pos: pos + 4;
-			if({ eType == 51 && eLen >= 36 }, {
-				local Int is grp: (shMsg:get(index: pos, default: 0) << 8) | shMsg:get(index: pos + 1, default: 0);
-				local Int is kLen: (shMsg:get(index: pos + 2, default: 0) << 8) | shMsg:get(index: pos + 3, default: 0);
-				if({ grp == 29 && kLen == 32 }, {
-					serverPub: sliceBytes(src: shMsg, start: pos + 4, count: 32);
-				});
-			});
-			pos: pos + eLen;
-		});
-		if({ serverPub:length() != 32 }, {
-			setFail(kind: TlsError:HANDSHAKE_FAILED, msg: 'ServerHello missing X25519 key_share');
-			close();
-			return false;
-		});
-
-		# TLS 1.3 Handshake Key Schedule (RFC 8446 §7.1)
-		local Array of Int is zeros32: Array();
-		local Int is zi: 0;
-		while({ zi < 32 }, { zeros32:add(item: 0); zi: zi + 1; });
-		local Array of Int is emptyHash: Sha256:digest(data: Array());
-		local Array of Int is earlySecret: Sha256:hkdfExtract(salt: zeros32, ikm: zeros32);
-		local Array of Int is derived1: Sha256:deriveSecret(secret: earlySecret, label: 'derived', transcriptHash: emptyHash);
-		local Array of Int is sharedSecret: X25519:scalarMult(scalar: clientPriv, uCoord: serverPub);
-		local Array of Int is hsSecret: Sha256:hkdfExtract(salt: derived1, ikm: sharedSecret);
-
-		local Array of Int is chShHash: Sha256:digest(data: transcript);
-		local Array of Int is cHsTraffic: Sha256:deriveSecret(secret: hsSecret, label: 'c hs traffic', transcriptHash: chShHash);
-		local Array of Int is sHsTraffic: Sha256:deriveSecret(secret: hsSecret, label: 's hs traffic', transcriptHash: chShHash);
-
-		local Array of Int is sHsKey: Sha256:hkdfExpandLabel(secret: sHsTraffic, label: 'key', context: Array(), length: keyLen);
-		local Array of Int is sHsIv: Sha256:hkdfExpandLabel(secret: sHsTraffic, label: 'iv', context: Array(), length: 12);
-		local Array of Int is cHsKey: Sha256:hkdfExpandLabel(secret: cHsTraffic, label: 'key', context: Array(), length: keyLen);
-		local Array of Int is cHsIv: Sha256:hkdfExpandLabel(secret: cHsTraffic, label: 'iv', context: Array(), length: 12);
-
-		# Decrypt server encrypted handshake flight until server Finished (type 20)
+	local Function of Boolean is readServerHandshakeFlight(
+		Array of Int is sHsKey,
+		Array of Int is sHsIv,
+		Array of Int is sHsTraffic,
+		Array of Int is transcript,
+		Array of Array of Int is serverCertChain
+	){
 		local Int is sHsSeq: 0;
 		local Array of Int is hsStream: Array();
 		local Int is hsPos: 0;
 		local Boolean is gotFinished: false;
-		local Array of Array of Int is serverCertChain: Array();
 
 		while({ !gotFinished }, {
 			local Array of Int is hdr: Array();
@@ -480,44 +408,165 @@ Class is TlsClient{
 						hsStream:add(item: inner:get(index: pi, default: 0));
 						pi: pi + 1;
 					});
-					while({ !gotFinished && (hsStream:length() - hsPos) >= 4 }, local Function of Boolean(){
-						local Int is mType: hsStream:get(index: hsPos, default: 0);
-						local Int is mLen: (hsStream:get(index: hsPos + 1, default: 0) << 16) | (hsStream:get(index: hsPos + 2, default: 0) << 8) | hsStream:get(index: hsPos + 3, default: 0);
-						if({ (hsStream:length() - hsPos) < (4 + mLen) }, {
-							return false;
-						});
-						local Array of Int is fullMsg: sliceBytes(src: hsStream, start: hsPos, count: 4 + mLen);
-						hsPos: hsPos + 4 + mLen;
-						if({ mType == 20 }, {
-							# Verify server Finished MAC
-							local Array of Int is sFinKey: Sha256:hkdfExpandLabel(secret: sHsTraffic, label: 'finished', context: Array(), length: 32);
-							local Array of Int is expMac: Sha256:hmac(key: sFinKey, msg: Sha256:digest(data: transcript));
-							local Int is diff: 0;
-							local Int is fi: 0;
-							while({ fi < 32 }, {
-								diff: diff | (expMac:get(index: fi, default: 0) ^ fullMsg:get(index: 4 + fi, default: 0));
-								fi: fi + 1;
-							});
-							if({ mLen != 32 || diff != 0 }, {
-								setFail(kind: TlsError:HANDSHAKE_FAILED, msg: 'Server Finished MAC verification failed');
-								close();
-								return false;
-							});
-							appendBytes(dst: transcript, src: fullMsg);
-							gotFinished: true;
-							return false;
-						});
-						if({ mType == 11 }, {
-							parseCertificateMessage(fullMsg: fullMsg, outChain: serverCertChain);
-						});
-						appendBytes(dst: transcript, src: fullMsg);
-						return true;
-					});
-					if({ lastErr != '' }, {
-						return false;
-					});
+					local Array of Int is hsPosRef: Array([hsPos]);
+					local Array of Boolean is gotFinOut: Array([gotFinished]);
+					local Boolean is okHs: processHandshakeStream(
+						hsStream: hsStream, hsPosRef: hsPosRef, sHsTraffic: sHsTraffic,
+						transcript: transcript, serverCertChain: serverCertChain, gotFinOut: gotFinOut
+					);
+					hsPos: hsPosRef:get(index: 0, default: hsPos);
+					gotFinished: gotFinOut:get(index: 0, default: gotFinished);
+					if({ !okHs }, { return false; });
 				});
 			});
+		});
+		return true;
+	}
+
+	local Function of Boolean is processHandshakeStream(
+		Array of Int is hsStream, Array of Int is hsPosRef, Array of Int is sHsTraffic,
+		Array of Int is transcript, Array of Array of Int is serverCertChain, Array of Boolean is gotFinOut
+	){
+		local Int is hsPos: hsPosRef:get(index: 0, default: 0);
+		local Boolean is gotFinished: gotFinOut:get(index: 0, default: false);
+		while({ !gotFinished && (hsStream:length() - hsPos) >= 4 }, local Function of Boolean(){
+			local Int is mType: hsStream:get(index: hsPos, default: 0);
+			local Int is mLen: (hsStream:get(index: hsPos + 1, default: 0) << 16) | (hsStream:get(index: hsPos + 2, default: 0) << 8) | hsStream:get(
+				index: hsPos + 3,
+				default: 0
+			);
+			if({ (hsStream:length() - hsPos) < (4 + mLen) }, {
+				return false;
+			});
+			local Array of Int is fullMsg: sliceBytes(src: hsStream, start: hsPos, count: 4 + mLen);
+			hsPos: hsPos + 4 + mLen;
+			if({ mType == 20 }, {
+				local Array of Int is sFinKey: Sha256:hkdfExpandLabel(secret: sHsTraffic, label: 'finished', context: Array(), length: 32);
+				local Array of Int is expMac: Sha256:hmac(key: sFinKey, msg: Sha256:digest(data: transcript));
+				local Int is diff: 0;
+				local Int is fi: 0;
+				while({ fi < 32 }, {
+					diff: diff | (expMac:get(index: fi, default: 0) ^ fullMsg:get(index: 4 + fi, default: 0));
+					fi: fi + 1;
+				});
+				if({ mLen != 32 || diff != 0 }, {
+					setFail(kind: TlsError:HANDSHAKE_FAILED, msg: 'Server Finished MAC verification failed');
+					close();
+					return false;
+				});
+				appendBytes(dst: transcript, src: fullMsg);
+				gotFinished: true;
+				return false;
+			});
+			if({ mType == 11 }, {
+				parseCertificateMessage(fullMsg: fullMsg, outChain: serverCertChain);
+			});
+			appendBytes(dst: transcript, src: fullMsg);
+			return true;
+		});
+		hsPosRef:set(index: 0, item: hsPos);
+		gotFinOut:set(index: 0, item: gotFinished);
+		return lastErr == '';
+	}
+
+	local Function of Array of Int is extractServerHelloKey(Array of Int is shMsg){
+		local Int is pos: 4 + 2 + 32;
+		local Int is sidLen: shMsg:get(index: pos, default: 0);
+		pos: pos + 1 + sidLen;
+		local Int is csHi: shMsg:get(index: pos, default: 0);
+		local Int is csLo: shMsg:get(index: pos + 1, default: 0);
+		if({ csHi != 19 || (csLo != 1 && csLo != 3) }, {
+			setFail(kind: TlsError:HANDSHAKE_FAILED, msg: "Server selected unsupported cipher suite ({{csHi}},{{csLo}})");
+			close();
+			return Array();
+		});
+		cipherSuite: (csHi << 8) | csLo;
+		pos: pos + 3;
+		local Int is extsLen: (shMsg:get(index: pos, default: 0) << 8) | shMsg:get(index: pos + 1, default: 0);
+		pos: pos + 2;
+		local Int is extsEnd: pos + extsLen;
+		local Array of Int is serverPub: Array();
+		while({ pos + 4 <= extsEnd }, {
+			local Int is eType: (shMsg:get(index: pos, default: 0) << 8) | shMsg:get(index: pos + 1, default: 0);
+			local Int is eLen: (shMsg:get(index: pos + 2, default: 0) << 8) | shMsg:get(index: pos + 3, default: 0);
+			pos: pos + 4;
+			if({ eType == 51 && eLen >= 36 }, {
+				local Int is grp: (shMsg:get(index: pos, default: 0) << 8) | shMsg:get(index: pos + 1, default: 0);
+				local Int is kLen: (shMsg:get(index: pos + 2, default: 0) << 8) | shMsg:get(index: pos + 3, default: 0);
+				if({ grp == 29 && kLen == 32 }, {
+					serverPub: sliceBytes(src: shMsg, start: pos + 4, count: 32);
+				});
+			});
+			pos: pos + eLen;
+		});
+		if({ serverPub:length() != 32 }, {
+			setFail(kind: TlsError:HANDSHAKE_FAILED, msg: 'ServerHello missing X25519 key_share');
+			close();
+			return Array();
+		});
+		return serverPub;
+	}
+
+	Function of Boolean is connectImpl(String is host, Int is port: 443, Int is timeoutMs: 15000, Boolean is verifyCert: true){
+		local String is errMsg: '';
+		sock: Socket():connect(host: host, port: port, timeoutMs: timeoutMs, onError: local Function(SpecError of NetError is e){
+			errMsg: e:description;
+		});
+		if({ !sock:isOpen() }, {
+			local String is failMsg: if({ errMsg != '' }, { errMsg }, { 'TCP connect failed to ' . host });
+			setFail(kind: TlsError:CONNECT_FAILED, msg: failMsg);
+			return false;
+		});
+		sock:setTimeout(timeoutMs: timeoutMs);
+
+		local Array of Int is clientPriv: makeRandom32();
+		local Array of Int is clientPub: X25519:publicKey(privateKey: clientPriv);
+		local Array of Int is chMsg: buildClientHello(host: host, clientPub: clientPub);
+
+		# Send ClientHello record (type 22, legacy version 0x0301)
+		local Array of Int is chRec: Array([22, 3, 1, (chMsg:length() >> 8) & 255, chMsg:length() & 255]);
+		appendBytes(dst: chRec, src: chMsg);
+		if({ !sendRawBytes(data: chRec) }, {
+			close();
+			return false;
+		});
+
+		local Array of Int is transcript: Array();
+		appendBytes(dst: transcript, src: chMsg);
+
+		# Read ServerHello
+		local Array of Int is shMsg: readServerHello();
+		if({ shMsg:length() == 0 }, { return false; });
+
+		appendBytes(dst: transcript, src: shMsg);
+
+		local Array of Int is serverPub: extractServerHelloKey(shMsg: shMsg);
+		if({ serverPub:length() != 32 }, { return false; });
+		local Int is keyLen: if({ cipherSuite == 4865 }, { 16 }, { 32 });
+
+		# TLS 1.3 Handshake Key Schedule (RFC 8446 §7.1)
+		local Array of Int is zeros32: Array();
+		local Int is zi: 0;
+		while({ zi < 32 }, { zeros32:add(item: 0); zi: zi + 1; });
+		local Array of Int is emptyHash: Sha256:digest(data: Array());
+		local Array of Int is earlySecret: Sha256:hkdfExtract(salt: zeros32, ikm: zeros32);
+		local Array of Int is derived1: Sha256:deriveSecret(secret: earlySecret, label: 'derived', transcriptHash: emptyHash);
+		local Array of Int is sharedSecret: X25519:scalarMult(scalar: clientPriv, uCoord: serverPub);
+		local Array of Int is hsSecret: Sha256:hkdfExtract(salt: derived1, ikm: sharedSecret);
+
+		local Array of Int is chShHash: Sha256:digest(data: transcript);
+		local Array of Int is cHsTraffic: Sha256:deriveSecret(secret: hsSecret, label: 'c hs traffic', transcriptHash: chShHash);
+		local Array of Int is sHsTraffic: Sha256:deriveSecret(secret: hsSecret, label: 's hs traffic', transcriptHash: chShHash);
+
+		local Array of Int is sHsKey: Sha256:hkdfExpandLabel(secret: sHsTraffic, label: 'key', context: Array(), length: keyLen);
+		local Array of Int is sHsIv: Sha256:hkdfExpandLabel(secret: sHsTraffic, label: 'iv', context: Array(), length: 12);
+		local Array of Int is cHsKey: Sha256:hkdfExpandLabel(secret: cHsTraffic, label: 'key', context: Array(), length: keyLen);
+		local Array of Int is cHsIv: Sha256:hkdfExpandLabel(secret: cHsTraffic, label: 'iv', context: Array(), length: 12);
+
+		# Decrypt server encrypted handshake flight until server Finished (type 20)
+		local Array of Array of Int is serverCertChain: Array();
+		if({ !readServerHandshakeFlight(sHsKey: sHsKey, sHsIv: sHsIv, sHsTraffic: sHsTraffic, transcript: transcript, serverCertChain: serverCertChain) }, {
+			return false;
 		});
 
 		if({ verifyCert }, {
@@ -564,7 +613,13 @@ Class is TlsClient{
 	## [onError] as the full error currency (`SpecError of TlsError` —
 	## the variant names the failing phase, the description carries the
 	## detail). The Boolean return observes the outcome regardless.
-	Function of Boolean is connect(String is host, Int is port: 443, Int is timeoutMs: 15000, Boolean is verifyCert: true, Function is onError: local Function(SpecError of TlsError is error){}){
+	Function of Boolean is connect(
+		String is host,
+		Int is port: 443,
+		Int is timeoutMs: 15000,
+		Boolean is verifyCert: true,
+		Function is onError: local Function(SpecError of TlsError is error){}
+	){
 		local Boolean is ok: connectImpl(host: host, port: port, timeoutMs: timeoutMs, verifyCert: verifyCert);
 		if({ !ok && lastErr != '' && Mem:hasClosure(cb: onError) }, {
 			onError(SpecError(kind: lastKind, description: lastErr));

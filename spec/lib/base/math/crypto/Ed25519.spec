@@ -255,7 +255,12 @@ Class is Ed25519{
 
 	local Function of Array of Array of Int is scalarMult(Array of Array of Int is qIn, Array of Int is s){
 		local Array of Array of Int is p: Array([gfZero(), gfOne(), gfOne(), gfZero()]);
-		local Array of Array of Int is q: Array([gfCopy(a: qIn:get(index: 0)), gfCopy(a: qIn:get(index: 1)), gfCopy(a: qIn:get(index: 2)), gfCopy(a: qIn:get(index: 3))]);
+		local Array of Array of Int is q: Array([
+			gfCopy(a: qIn:get(index: 0)),
+			gfCopy(a: qIn:get(index: 1)),
+			gfCopy(a: qIn:get(index: 2)),
+			gfCopy(a: qIn:get(index: 3))
+		]);
 		local Int is i: 255;
 		while({ i >= 0 }, {
 			local Int is bit: (s:get(index: i >> 3, default: 0) >> (i & 7)) & 1;

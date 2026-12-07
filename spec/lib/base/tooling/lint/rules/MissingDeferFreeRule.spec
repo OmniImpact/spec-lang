@@ -134,11 +134,45 @@ Class of LintRule is MissingDeferFreeRule{
 		return ok;
 	}
 
+	local Function of Boolean is exprTransfersOwnership(Expression is expr, String is varName){
+		local Boolean is transferred: false;
+		match(on: expr, when: [
+			Expression:Call: local Function(CallData is cd){
+				local Boolean is isMemHelper: false;
+				if({ !cd:isBareCall }, {
+					match(on: cd:target, when: [
+						Expression:Ident: local Function(String is t){
+							if({ t == 'Mem' && cd:name != 'storeI64' && cd:name != 'storeI32' && cd:name != 'storePtr' }, {
+								isMemHelper: true;
+							});
+						}
+					], default: {});
+				});
+				if({ !isMemHelper }, {
+					local Int is ai: 0;
+					while({ !transferred && ai < cd:args:length() }, {
+						if({ exprMentions(expr: cd:args:get(index: ai):value, name: varName) }, {
+							transferred: true;
+						});
+						ai++;
+					});
+				});
+			}
+		], default: {});
+		return transferred;
+	}
+
 	local Function of Boolean is escapesScope(Statement is stmt, String is varName){
 		local Boolean is esc: false;
 		match(on: stmt, when: [
 			Statement:Return: local Function(Expression is e, Boolean is hasE){
 				if({ hasE && exprMentions(expr: e, name: varName) }, { esc: true; });
+			},
+			Statement:VarDecl: local Function([String] is _m, Type is _t, String is _vn, Expression is ie, Boolean is hi){
+				if({ hi && exprTransfersOwnership(expr: ie, varName: varName) }, { esc: true; });
+			},
+			Statement:Expr: local Function(Expression is e){
+				if({ exprTransfersOwnership(expr: e, varName: varName) }, { esc: true; });
 			},
 			Statement:Assign: local Function(Expression is lhs, Expression is rhs){
 				if({ exprMentions(expr: rhs, name: varName) }, {

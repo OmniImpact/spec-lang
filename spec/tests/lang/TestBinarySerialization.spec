@@ -221,6 +221,21 @@ Class of SpecUnitTest is TestBinarySerialization{
 		Assert:areEqualString('persisted', fr:readStringOr(default: ''));
 		fr:dispose();
 	}
+
+	Function is testBinaryWriterAndReaderDestroy(){
+		local BinaryWriter is w: BinaryWriter();
+		w:writeHeader(magic: 'SPCB', version: 1);
+		w:writeString(s: 'cleanup');
+		local String is blob: w:toString();
+		w:destroy();
+		w:destroy();
+
+		local BinaryReader is r: BinaryReader:fromString(data: blob);
+		Assert:areEqualInt(1, r:readHeaderOr(expectedMagic: 'SPCB', default: 0));
+		Assert:areEqualString('cleanup', r:readStringOr(default: ''));
+		r:destroy();
+		r:destroy();
+	}
 }
 
 Class is PlainModel{

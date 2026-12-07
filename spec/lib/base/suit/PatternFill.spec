@@ -96,31 +96,110 @@ Class of Fill is PatternFill{
 			FillMode:SOLID: { ColorFill(colorA: ca, colorB: ca, mix: 0.0) as Fill },
 			FillMode:LINEAR: {
 				local LinearFill is lf: fs as LinearFill;
-				PatternFill(mode: m, colorA: lf:colorA, colorB: lf:colorB, centerX: lf:centerX, centerY: lf:centerY, angleDeg: lf:angleDeg, blendWidth: lf:blendWidth, smooth: lf:smooth, gradientBounds: lf:bounds:ordinal()) as Fill
+				PatternFill(
+					mode: m,
+					colorA: lf:colorA,
+					colorB: lf:colorB,
+					centerX: lf:centerX,
+					centerY: lf:centerY,
+					angleDeg: lf:angleDeg,
+					blendWidth: lf:blendWidth,
+					smooth: lf:smooth,
+					gradientBounds: lf:bounds:ordinal()
+				) as Fill
 			},
 			FillMode:RADIAL: {
 				local RadialFill is rf: fs as RadialFill;
-				PatternFill(mode: m, colorA: rf:colorA, colorB: rf:colorB, centerX: rf:centerX, centerY: rf:centerY, blendWidth: rf:blendWidth, smooth: rf:smooth, gradientBounds: rf:bounds:ordinal()) as Fill
+				PatternFill(
+					mode: m,
+					colorA: rf:colorA,
+					colorB: rf:colorB,
+					centerX: rf:centerX,
+					centerY: rf:centerY,
+					blendWidth: rf:blendWidth,
+					smooth: rf:smooth,
+					gradientBounds: rf:bounds:ordinal()
+				) as Fill
 			},
 			FillMode:GRAIN: {
 				local GrainFill is gf: fs as GrainFill;
-				PatternFill(mode: m, colorA: gf:colorA, colorB: gf:colorB, centerX: gf:grainWidth, centerY: gf:grainHeight, angleDeg: gf:angleDeg, blendWidth: gf:colorVariation, smooth: gf:edgeSoftness, hueVariation: gf:hueVariation, seed: gf:seed) as Fill
+				PatternFill(
+					mode: m,
+					colorA: gf:colorA,
+					colorB: gf:colorB,
+					centerX: gf:grainWidth,
+					centerY: gf:grainHeight,
+					angleDeg: gf:angleDeg,
+					blendWidth: gf:colorVariation,
+					smooth: gf:edgeSoftness,
+					hueVariation: gf:hueVariation,
+					seed: gf:seed
+				) as Fill
 			},
 			FillMode:NOISE: {
 				local NoiseFill is nf: fs as NoiseFill;
-				PatternFill(mode: m, colorA: nf:colorA, colorB: nf:colorB, centerX: nf:tileWidth, centerY: nf:tileHeight, angleDeg: nf:angleDeg, blendWidth: nf:colorVariation, smooth: nf:smoothness, roughness: nf:roughness, seed: nf:seed) as Fill
+				PatternFill(
+					mode: m,
+					colorA: nf:colorA,
+					colorB: nf:colorB,
+					centerX: nf:tileWidth,
+					centerY: nf:tileHeight,
+					angleDeg: nf:angleDeg,
+					blendWidth: nf:colorVariation,
+					smooth: nf:smoothness,
+					roughness: nf:roughness,
+					seed: nf:seed
+				) as Fill
 			},
 			FillMode:PERLIN: {
 				local PerlinFill is pf: fs as PerlinFill;
-				PatternFill(mode: m, colorA: pf:colorA, colorB: pf:colorB, centerX: pf:scaleX, centerY: pf:scaleY, angleDeg: pf:angleDeg, blendWidth: pf:contrast, smooth: pf:smoothness, octaves: pf:octaves, seed: pf:seed) as Fill
+				PatternFill(
+					mode: m,
+					colorA: pf:colorA,
+					colorB: pf:colorB,
+					centerX: pf:scaleX,
+					centerY: pf:scaleY,
+					angleDeg: pf:angleDeg,
+					blendWidth: pf:contrast,
+					smooth: pf:smoothness,
+					octaves: pf:octaves,
+					seed: pf:seed
+				) as Fill
 			},
 			FillMode:CLOUDS: {
 				local CloudsFill is cf: fs as CloudsFill;
-				PatternFill(mode: m, colorA: cf:colorA, colorB: cf:colorB, centerX: cf:cloudWidth, centerY: cf:cloudHeight, angleDeg: cf:angleDeg, blendWidth: cf:contrast, smooth: cf:smoothness, octaves: cf:octaves, persistence: cf:persistence, lacunarity: cf:lacunarity, seed: cf:seed) as Fill
+				PatternFill(
+					mode: m,
+					colorA: cf:colorA,
+					colorB: cf:colorB,
+					centerX: cf:cloudWidth,
+					centerY: cf:cloudHeight,
+					angleDeg: cf:angleDeg,
+					blendWidth: cf:contrast,
+					smooth: cf:smoothness,
+					octaves: cf:octaves,
+					persistence: cf:persistence,
+					lacunarity: cf:lacunarity,
+					seed: cf:seed
+				) as Fill
 			},
 			FillMode:VORONOI: {
 				local VoronoiFill is vf: fs as VoronoiFill;
-				PatternFill(mode: m, colorA: vf:colorA, colorB: vf:colorB, centerX: vf:cellWidth, centerY: vf:cellHeight, angleDeg: vf:angleDeg, blendWidth: vf:colorVariation, smooth: vf:borderBlend, jitter: vf:jitter, distanceMetric: vf:distanceMetric, borderWidth: vf:borderWidth, borderColor: vf:borderColor, seed: vf:seed) as Fill
+				PatternFill(
+					mode: m,
+					colorA: vf:colorA,
+					colorB: vf:colorB,
+					centerX: vf:cellWidth,
+					centerY: vf:cellHeight,
+					angleDeg: vf:angleDeg,
+					blendWidth: vf:colorVariation,
+					smooth: vf:borderBlend,
+					jitter: vf:jitter,
+					distanceMetric: vf:distanceMetric,
+					borderWidth: vf:borderWidth,
+					borderColor: vf:borderColor,
+					seed: vf:seed
+				) as Fill
 			}
 		]);
 	}
@@ -147,23 +226,29 @@ Class of Fill is PatternFill{
 
 		if({ mode == FillMode:GRAIN }, {
 			specs:set(key: 'grainWidth', value: FillPropSpec(key: 'grainWidth', label: 'Grain Width', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 1.0, step: 0.02));
-			specs:set(key: 'grainHeight', value: FillPropSpec(key: 'grainHeight', label: 'Grain Height', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 1.0, step: 0.02));
+			specs:set(
+				key: 'grainHeight',
+				value: FillPropSpec(key: 'grainHeight', label: 'Grain Height', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 1.0, step: 0.02)
+			);
 			specs:set(key: 'angleDeg', value: FillPropSpec(key: 'angleDeg', label: 'Angle Deg', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 360.0, step: 5.0));
-			specs:set(key: 'colorVariation', value: FillPropSpec(key: 'colorVariation', label: 'Color Variation', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 1.0, step: 0.02));
-			specs:set(key: 'edgeSoftness', value: FillPropSpec(key: 'edgeSoftness', label: 'Edge Softness', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 1.0, step: 0.02));
-			specs:set(key: 'hueVariation', value: FillPropSpec(key: 'hueVariation', label: 'Hue Variation', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 1.0, step: 0.02, advanced: true));
+			specs:set(
+				key: 'colorVariation',
+				value: FillPropSpec(key: 'colorVariation', label: 'Color Variation', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 1.0, step: 0.02)
+			);
+			specs:set(
+				key: 'edgeSoftness',
+				value: FillPropSpec(key: 'edgeSoftness', label: 'Edge Softness', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 1.0, step: 0.02)
+			);
+			specs:set(
+				key: 'hueVariation',
+				value: FillPropSpec(key: 'hueVariation', label: 'Hue Variation', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 1.0, step: 0.02, advanced: true)
+			);
 			specs:set(key: 'seed', value: FillPropSpec(key: 'seed', label: 'Seed', kind: FillPropKind:INT, minVal: 0.0, maxVal: 999.0, step: 1.0, advanced: true));
 			return specs;
 		});
 
 		if({ mode == FillMode:NOISE }, {
-			specs:set(key: 'tileWidth', value: FillPropSpec(key: 'tileWidth', label: 'Tile Width', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 1.0, step: 0.02));
-			specs:set(key: 'tileHeight', value: FillPropSpec(key: 'tileHeight', label: 'Tile Height', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 1.0, step: 0.02));
-			specs:set(key: 'angleDeg', value: FillPropSpec(key: 'angleDeg', label: 'Angle Deg', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 360.0, step: 5.0));
-			specs:set(key: 'colorVariation', value: FillPropSpec(key: 'colorVariation', label: 'Color Variation', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 1.0, step: 0.02));
-			specs:set(key: 'smoothness', value: FillPropSpec(key: 'smoothness', label: 'Smoothness', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 1.0, step: 0.02));
-			specs:set(key: 'roughness', value: FillPropSpec(key: 'roughness', label: 'Roughness', kind: FillPropKind:FLOAT, minVal: 0.1, maxVal: 1.5, step: 0.05, advanced: true));
-			specs:set(key: 'seed', value: FillPropSpec(key: 'seed', label: 'Seed', kind: FillPropKind:INT, minVal: 0.0, maxVal: 999.0, step: 1.0, advanced: true));
+			addNoisePropSpecs(specs: specs);
 			return specs;
 		});
 
@@ -173,21 +258,16 @@ Class of Fill is PatternFill{
 			specs:set(key: 'angleDeg', value: FillPropSpec(key: 'angleDeg', label: 'Angle Deg', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 360.0, step: 5.0));
 			specs:set(key: 'contrast', value: FillPropSpec(key: 'contrast', label: 'Contrast', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 1.0, step: 0.02));
 			specs:set(key: 'smoothness', value: FillPropSpec(key: 'smoothness', label: 'Smoothness', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 1.0, step: 0.02));
-			specs:set(key: 'octaves', value: FillPropSpec(key: 'octaves', label: 'Octaves', kind: FillPropKind:INT, minVal: 1.0, maxVal: 4.0, step: 1.0, advanced: true));
+			specs:set(
+				key: 'octaves',
+				value: FillPropSpec(key: 'octaves', label: 'Octaves', kind: FillPropKind:INT, minVal: 1.0, maxVal: 4.0, step: 1.0, advanced: true)
+			);
 			specs:set(key: 'seed', value: FillPropSpec(key: 'seed', label: 'Seed', kind: FillPropKind:INT, minVal: 0.0, maxVal: 999.0, step: 1.0, advanced: true));
 			return specs;
 		});
 
 		if({ mode == FillMode:CLOUDS }, {
-			specs:set(key: 'cloudWidth', value: FillPropSpec(key: 'cloudWidth', label: 'Cloud Width', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 1.0, step: 0.02));
-			specs:set(key: 'cloudHeight', value: FillPropSpec(key: 'cloudHeight', label: 'Cloud Height', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 1.0, step: 0.02));
-			specs:set(key: 'angleDeg', value: FillPropSpec(key: 'angleDeg', label: 'Angle Deg', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 360.0, step: 5.0));
-			specs:set(key: 'contrast', value: FillPropSpec(key: 'contrast', label: 'Contrast', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 1.0, step: 0.02));
-			specs:set(key: 'smoothness', value: FillPropSpec(key: 'smoothness', label: 'Smoothness', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 1.0, step: 0.02));
-			specs:set(key: 'octaves', value: FillPropSpec(key: 'octaves', label: 'Octaves', kind: FillPropKind:INT, minVal: 1.0, maxVal: 6.0, step: 1.0, advanced: true));
-			specs:set(key: 'persistence', value: FillPropSpec(key: 'persistence', label: 'Persistence', kind: FillPropKind:FLOAT, minVal: 0.1, maxVal: 0.9, step: 0.05, advanced: true));
-			specs:set(key: 'lacunarity', value: FillPropSpec(key: 'lacunarity', label: 'Lacunarity', kind: FillPropKind:FLOAT, minVal: 1.2, maxVal: 3.5, step: 0.05, advanced: true));
-			specs:set(key: 'seed', value: FillPropSpec(key: 'seed', label: 'Seed', kind: FillPropKind:INT, minVal: 0.0, maxVal: 999.0, step: 1.0, advanced: true));
+			addCloudsPropSpecs(specs: specs);
 			return specs;
 		});
 
@@ -195,17 +275,46 @@ Class of Fill is PatternFill{
 			specs:set(key: 'cellWidth', value: FillPropSpec(key: 'cellWidth', label: 'Cell Width', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 1.0, step: 0.02));
 			specs:set(key: 'cellHeight', value: FillPropSpec(key: 'cellHeight', label: 'Cell Height', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 1.0, step: 0.02));
 			specs:set(key: 'angleDeg', value: FillPropSpec(key: 'angleDeg', label: 'Angle Deg', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 360.0, step: 5.0));
-			specs:set(key: 'colorVariation', value: FillPropSpec(key: 'colorVariation', label: 'Color Variation', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 1.0, step: 0.02));
-			specs:set(key: 'borderBlend', value: FillPropSpec(key: 'borderBlend', label: 'Border Blend', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 1.0, step: 0.02));
-			specs:set(key: 'jitter', value: FillPropSpec(key: 'jitter', label: 'Jitter', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 1.0, step: 0.02, advanced: true));
-			specs:set(key: 'distanceMetric', value: FillPropSpec(key: 'distanceMetric', label: 'Distance Metric', kind: FillPropKind:INT, minVal: 0.0, maxVal: 2.0, step: 1.0, advanced: true, options: Array(['Euclidean', 'Manhattan', 'Chebyshev'])));
-			specs:set(key: 'borderWidth', value: FillPropSpec(key: 'borderWidth', label: 'Border Width', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 0.3, step: 0.01, advanced: true));
+			specs:set(
+				key: 'colorVariation',
+				value: FillPropSpec(key: 'colorVariation', label: 'Color Variation', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 1.0, step: 0.02)
+			);
+			specs:set(
+				key: 'borderBlend',
+				value: FillPropSpec(key: 'borderBlend', label: 'Border Blend', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 1.0, step: 0.02)
+			);
+			specs:set(
+				key: 'jitter',
+				value: FillPropSpec(key: 'jitter', label: 'Jitter', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 1.0, step: 0.02, advanced: true)
+			);
+			specs:set(key: 'distanceMetric', value: FillPropSpec(
+				key: 'distanceMetric',
+				label: 'Distance Metric',
+				kind: FillPropKind:INT,
+				minVal: 0.0,
+				maxVal: 2.0,
+				step: 1.0,
+				advanced: true,
+				options: Array(['Euclidean', 'Manhattan', 'Chebyshev'])
+			));
+			specs:set(
+				key: 'borderWidth',
+				value: FillPropSpec(key: 'borderWidth', label: 'Border Width', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 0.3, step: 0.01, advanced: true)
+			);
 			specs:set(key: 'borderColor', value: FillPropSpec(key: 'borderColor', label: 'Border Color', kind: FillPropKind:COLOR, advanced: true));
 			specs:set(key: 'seed', value: FillPropSpec(key: 'seed', label: 'Seed', kind: FillPropKind:INT, minVal: 0.0, maxVal: 999.0, step: 1.0, advanced: true));
 			return specs;
 		});
 
-		specs:set(key: 'bounds', value: FillPropSpec(key: 'bounds', label: 'Bounds', kind: FillPropKind:INT, minVal: 0.0, maxVal: 1.0, step: 1.0, options: Array(['Inscribe', 'Circumscribe'])));
+		specs:set(key: 'bounds', value: FillPropSpec(
+			key: 'bounds',
+			label: 'Bounds',
+			kind: FillPropKind:INT,
+			minVal: 0.0,
+			maxVal: 1.0,
+			step: 1.0,
+			options: Array(['Inscribe', 'Circumscribe'])
+		));
 		specs:set(key: 'centerX', value: FillPropSpec(key: 'centerX', label: 'Center X', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 1.0, step: 0.02));
 		specs:set(key: 'centerY', value: FillPropSpec(key: 'centerY', label: 'Center Y', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 1.0, step: 0.02));
 		if({ mode != FillMode:RADIAL }, {
@@ -291,13 +400,86 @@ Class of Fill is PatternFill{
 	## Computes/returns to fill style (`FillStyle`).
 	replace Function of FillStyle is toFillStyle(){
 		local GradientBounds is gb: if({ gradientBounds == 1 }, { GradientBounds:CIRCUMSCRIBE }, { GradientBounds:INSCRIBE });
-		if({ mode == FillMode:LINEAR }, { return LinearFill(bounds: gb, colorA: :colorA, colorB: :colorB, centerX: :centerX, centerY: :centerY, angleDeg: :angleDeg, blendWidth: :blendWidth, smooth: :smooth) as FillStyle; });
-		if({ mode == FillMode:RADIAL }, { return RadialFill(bounds: gb, colorA: :colorA, colorB: :colorB, centerX: :centerX, centerY: :centerY, blendWidth: :blendWidth, smooth: :smooth) as FillStyle; });
-		if({ mode == FillMode:GRAIN }, { return GrainFill(colorA: :colorA, colorB: :colorB, grainWidth: :centerX, grainHeight: :centerY, angleDeg: :angleDeg, colorVariation: :blendWidth, edgeSoftness: :smooth, hueVariation: :hueVariation, seed: :seed) as FillStyle; });
-		if({ mode == FillMode:VORONOI }, { return VoronoiFill(colorA: :colorA, colorB: :colorB, cellWidth: :centerX, cellHeight: :centerY, angleDeg: :angleDeg, colorVariation: :blendWidth, borderBlend: :smooth, jitter: :jitter, distanceMetric: :distanceMetric, borderWidth: :borderWidth, borderColor: :borderColor, seed: :seed) as FillStyle; });
-		if({ mode == FillMode:CLOUDS }, { return CloudsFill(colorA: :colorA, colorB: :colorB, cloudWidth: :centerX, cloudHeight: :centerY, angleDeg: :angleDeg, contrast: :blendWidth, smoothness: :smooth, octaves: :octaves, persistence: :persistence, lacunarity: :lacunarity, seed: :seed) as FillStyle; });
-		if({ mode == FillMode:NOISE }, { return NoiseFill(colorA: :colorA, colorB: :colorB, tileWidth: :centerX, tileHeight: :centerY, angleDeg: :angleDeg, colorVariation: :blendWidth, smoothness: :smooth, roughness: :roughness, seed: :seed) as FillStyle; });
-		if({ mode == FillMode:PERLIN }, { return PerlinFill(colorA: :colorA, colorB: :colorB, scaleX: :centerX, scaleY: :centerY, angleDeg: :angleDeg, contrast: :blendWidth, smoothness: :smooth, octaves: :octaves, seed: :seed) as FillStyle; });
+		if({ mode == FillMode:LINEAR }, {
+			return LinearFill(
+				bounds: gb, colorA: :colorA, colorB: :colorB, centerX: :centerX, centerY: :centerY,
+				angleDeg: :angleDeg, blendWidth: :blendWidth, smooth: :smooth
+			) as FillStyle;
+		});
+		if({ mode == FillMode:RADIAL }, {
+			return RadialFill(bounds: gb, colorA: :colorA, colorB: :colorB, centerX: :centerX, centerY: :centerY, blendWidth: :blendWidth, smooth: :smooth) as FillStyle;
+		});
+		if({ mode == FillMode:GRAIN }, {
+			return GrainFill(
+				colorA: :colorA, colorB: :colorB, grainWidth: :centerX, grainHeight: :centerY,
+				angleDeg: :angleDeg, colorVariation: :blendWidth, edgeSoftness: :smooth, hueVariation: :hueVariation, seed: :seed
+			) as FillStyle;
+		});
+		if({ mode == FillMode:VORONOI }, {
+			return VoronoiFill(
+				colorA: :colorA, colorB: :colorB, cellWidth: :centerX, cellHeight: :centerY, angleDeg: :angleDeg,
+				colorVariation: :blendWidth, borderBlend: :smooth, jitter: :jitter, distanceMetric: :distanceMetric,
+				borderWidth: :borderWidth, borderColor: :borderColor, seed: :seed
+			) as FillStyle;
+		});
+		if({ mode == FillMode:CLOUDS }, {
+			return CloudsFill(
+				colorA: :colorA, colorB: :colorB, cloudWidth: :centerX, cloudHeight: :centerY, angleDeg: :angleDeg,
+				contrast: :blendWidth, smoothness: :smooth, octaves: :octaves, persistence: :persistence, lacunarity: :lacunarity, seed: :seed
+			) as FillStyle;
+		});
+		if({ mode == FillMode:NOISE }, {
+			return NoiseFill(
+				colorA: :colorA, colorB: :colorB, tileWidth: :centerX, tileHeight: :centerY, angleDeg: :angleDeg,
+				colorVariation: :blendWidth, smoothness: :smooth, roughness: :roughness, seed: :seed
+			) as FillStyle;
+		});
+		if({ mode == FillMode:PERLIN }, {
+			return PerlinFill(
+				colorA: :colorA, colorB: :colorB, scaleX: :centerX, scaleY: :centerY, angleDeg: :angleDeg,
+				contrast: :blendWidth, smoothness: :smooth, octaves: :octaves, seed: :seed
+			) as FillStyle;
+		});
 		return SolidFill(colorA: :colorA) as FillStyle;
+	}
+
+	local Function is addNoisePropSpecs(Map of FillPropSpec is specs){
+		specs:set(key: 'tileWidth', value: FillPropSpec(key: 'tileWidth', label: 'Tile Width', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 1.0, step: 0.02));
+		specs:set(key: 'tileHeight', value: FillPropSpec(key: 'tileHeight', label: 'Tile Height', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 1.0, step: 0.02));
+		specs:set(key: 'angleDeg', value: FillPropSpec(key: 'angleDeg', label: 'Angle Deg', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 360.0, step: 5.0));
+		specs:set(
+			key: 'colorVariation',
+			value: FillPropSpec(key: 'colorVariation', label: 'Color Variation', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 1.0, step: 0.02)
+		);
+		specs:set(key: 'smoothness', value: FillPropSpec(key: 'smoothness', label: 'Smoothness', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 1.0, step: 0.02));
+		specs:set(
+			key: 'roughness',
+			value: FillPropSpec(key: 'roughness', label: 'Roughness', kind: FillPropKind:FLOAT, minVal: 0.1, maxVal: 1.5, step: 0.05, advanced: true)
+		);
+		specs:set(key: 'seed', value: FillPropSpec(key: 'seed', label: 'Seed', kind: FillPropKind:INT, minVal: 0.0, maxVal: 999.0, step: 1.0, advanced: true));
+	}
+
+	local Function is addCloudsPropSpecs(Map of FillPropSpec is specs){
+		specs:set(key: 'cloudWidth', value: FillPropSpec(key: 'cloudWidth', label: 'Cloud Width', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 1.0, step: 0.02));
+		specs:set(
+			key: 'cloudHeight',
+			value: FillPropSpec(key: 'cloudHeight', label: 'Cloud Height', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 1.0, step: 0.02)
+		);
+		specs:set(key: 'angleDeg', value: FillPropSpec(key: 'angleDeg', label: 'Angle Deg', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 360.0, step: 5.0));
+		specs:set(key: 'contrast', value: FillPropSpec(key: 'contrast', label: 'Contrast', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 1.0, step: 0.02));
+		specs:set(key: 'smoothness', value: FillPropSpec(key: 'smoothness', label: 'Smoothness', kind: FillPropKind:FLOAT, minVal: 0.0, maxVal: 1.0, step: 0.02));
+		specs:set(
+			key: 'octaves',
+			value: FillPropSpec(key: 'octaves', label: 'Octaves', kind: FillPropKind:INT, minVal: 1.0, maxVal: 6.0, step: 1.0, advanced: true)
+		);
+		specs:set(
+			key: 'persistence',
+			value: FillPropSpec(key: 'persistence', label: 'Persistence', kind: FillPropKind:FLOAT, minVal: 0.1, maxVal: 0.9, step: 0.05, advanced: true)
+		);
+		specs:set(
+			key: 'lacunarity',
+			value: FillPropSpec(key: 'lacunarity', label: 'Lacunarity', kind: FillPropKind:FLOAT, minVal: 1.2, maxVal: 3.5, step: 0.05, advanced: true)
+		);
+		specs:set(key: 'seed', value: FillPropSpec(key: 'seed', label: 'Seed', kind: FillPropKind:INT, minVal: 0.0, maxVal: 999.0, step: 1.0, advanced: true));
 	}
 }

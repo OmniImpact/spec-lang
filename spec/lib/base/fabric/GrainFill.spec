@@ -244,6 +244,54 @@ Class of FillStyle, FillStyleBase is GrainFill{
 		return m;
 	}
 
+	local Function is blendHueShiftedGrainPixel(
+		Int is pixelsPtr, Int is strideW, Int is px, Int is py, Int is cX0, Int is cY0, Int is cX1, Int is cY1,
+		Int is aR, Int is aG, Int is aB, Int is aA, Int is bR, Int is bG, Int is bB, Int is bA,
+		Float is nMix, Float is nHue, Float is hueAmt, Float is effBri, Float is cov
+	){
+		local Float is rr: (aR as Float) + ((bR - aR) as Float) * nMix;
+		local Float is gg: (aG as Float) + ((bG - aG) as Float) * nMix;
+		local Float is bb: (aB as Float) + ((bB - aB) as Float) * nMix;
+		local Float is aa: (aA as Float) + ((bA - aA) as Float) * nMix;
+		local Float is avg: (rr + gg + bb) * 0.3333333;
+		local Float is dr: rr - avg;
+		local Float is dg: gg - avg;
+		local Float is db: bb - avg;
+		local Float is adSum: (if({ dr < 0.0 }, { 0.0 - dr }, { dr })) + (if({ dg < 0.0 }, { 0.0 - dg }, { dg })) + (if({ db < 0.0 }, { 0.0 - db }, { db }));
+		if({ adSum < 24.0 }, {
+			dr: dr + hueAmt * 42.0;
+			dg: dg - hueAmt * 21.0;
+			db: db - hueAmt * 21.0;
+		});
+		local Float is theta: nHue * hueAmt * 2.1;
+		local Float is ct: cos(value: theta);
+		local Float is st: sin(value: theta) * 0.577350269;
+		rr: avg + dr * ct + st * (db - dg);
+		gg: avg + dg * ct + st * (dr - db);
+		bb: avg + db * ct + st * (dg - dr);
+		if({ effBri > 0.0 }, {
+			local Float is amt: if({ effBri > 1.0 }, { 1.0 }, { effBri });
+			rr: rr + (255.0 - rr) * amt;
+			gg: gg + (255.0 - gg) * amt;
+			bb: bb + (255.0 - bb) * amt;
+		}, { if({ effBri < 0.0 }, {
+			local Float is amt: if({ effBri < -1.0 }, { 1.0 }, { 0.0 - effBri });
+			local Float is keep: 1.0 - amt;
+			rr: rr * keep;
+			gg: gg * keep;
+			bb: bb * keep;
+		}); });
+		local Int is ir: (rr + 0.5) as Int;
+		local Int is ig: (gg + 0.5) as Int;
+		local Int is ib: (bb + 0.5) as Int;
+		local Int is ia: ((aa * cov) + 0.5) as Int;
+		if({ ir < 0 }, { ir: 0; }); if({ ir > 255 }, { ir: 255; });
+		if({ ig < 0 }, { ig: 0; }); if({ ig > 255 }, { ig: 255; });
+		if({ ib < 0 }, { ib: 0; }); if({ ib > 255 }, { ib: 255; });
+		if({ ia < 0 }, { ia: 0; }); if({ ia > 255 }, { ia: 255; });
+		blendDirect(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: ir, srcG: ig, srcB: ib, srcA: ia);
+	}
+
 	## Executes render rows with [pixelsPtr], [strideW], [x], [y], ....
 	replace Function is renderRows(
 		Int is pixelsPtr, Int is strideW,
@@ -291,101 +339,89 @@ Class of FillStyle, FillStyleBase is GrainFill{
 					local Float is lxf: (px - x) as Float;
 					local Float is rx: if({ angleDeg == 0.0 }, { lxf }, { lxf * ux + lyf * uy });
 					local Float is ry: if({ angleDeg == 0.0 }, { lyf }, { (0.0 - lxf) * uy + lyf * ux });
-					if({ fastFx }, {
-						local Float is gcx: rx * invGw;
-						local Float is gcy: ry * invGh;
-						local Int is gx: floorToInt(v: gcx);
-						local Int is gyc: floorToInt(v: gcy);
-						local Float is sx: blendAxis(f: gcx - (gx as Float), s: sm);
-						local Float is sy: blendAxis(f: gcy - (gyc as Float), s: sm);
-						local Int is h00: grainHash(gx: gx, gy: gyc);
-						local Float is nMix: ((h00 & 65535) as Float) / 65535.0;
-						local Float is nBri: ((((h00 >> 15) & 65535) as Float) / 32767.5) - 1.0;
-						local Int is j00: ((h00 ^ (h00 >> 7)) * 2246822519) & 2147483647;
-						local Float is nHue: (((j00 & 65535) as Float) / 32767.5) - 1.0;
-						if({ sx > 0.0001 || sy > 0.0001 }, {
-							local Int is h10: grainHash(gx: gx + 1, gy: gyc);
-							local Int is h01: grainHash(gx: gx, gy: gyc + 1);
-							local Int is h11: grainHash(gx: gx + 1, gy: gyc + 1);
-							local Float is m10: ((h10 & 65535) as Float) / 65535.0;
-							local Float is m01: ((h01 & 65535) as Float) / 65535.0;
-							local Float is m11: ((h11 & 65535) as Float) / 65535.0;
-							local Float is m0: nMix + (m10 - nMix) * sx;
-							local Float is m1: m01 + (m11 - m01) * sx;
-							nMix: m0 + (m1 - m0) * sy;
-							local Float is b10: ((((h10 >> 15) & 65535) as Float) / 32767.5) - 1.0;
-							local Float is b01: ((((h01 >> 15) & 65535) as Float) / 32767.5) - 1.0;
-							local Float is b11: ((((h11 >> 15) & 65535) as Float) / 32767.5) - 1.0;
-							local Float is br0: nBri + (b10 - nBri) * sx;
-							local Float is br1: b01 + (b11 - b01) * sx;
-							nBri: br0 + (br1 - br0) * sy;
-							if({ hueAmt > 0.001 }, {
-								local Int is j10: ((h10 ^ (h10 >> 7)) * 2246822519) & 2147483647;
-								local Int is j01: ((h01 ^ (h01 >> 7)) * 2246822519) & 2147483647;
-								local Int is j11: ((h11 ^ (h11 >> 7)) * 2246822519) & 2147483647;
-								local Float is u10: (((j10 & 65535) as Float) / 32767.5) - 1.0;
-								local Float is u01: (((j01 & 65535) as Float) / 32767.5) - 1.0;
-								local Float is u11: (((j11 & 65535) as Float) / 32767.5) - 1.0;
-								local Float is hu0: nHue + (u10 - nHue) * sx;
-								local Float is hu1: u01 + (u11 - u01) * sx;
-								nHue: hu0 + (hu1 - hu0) * sy;
-							});
-						});
-						local Float is effBri: brightness + nBri * briAmt * 0.28;
-						if({ hueAmt <= 0.001 }, {
-							blendFastFxPixel(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, aR: aR, aG: aG, aB: aB, aA: aA, bR: bR, bG: bG, bB: bB, bA: bA, bri: effBri, t: nMix, cov: cov);
-						}, {
-							local Float is rr: (aR as Float) + ((bR - aR) as Float) * nMix;
-							local Float is gg: (aG as Float) + ((bG - aG) as Float) * nMix;
-							local Float is bb: (aB as Float) + ((bB - aB) as Float) * nMix;
-							local Float is aa: (aA as Float) + ((bA - aA) as Float) * nMix;
-							local Float is avg: (rr + gg + bb) * 0.3333333;
-							local Float is dr: rr - avg;
-							local Float is dg: gg - avg;
-							local Float is db: bb - avg;
-							local Float is adSum: (if({ dr < 0.0 }, { 0.0 - dr }, { dr })) + (if({ dg < 0.0 }, { 0.0 - dg }, { dg })) + (if({ db < 0.0 }, { 0.0 - db }, { db }));
-							if({ adSum < 24.0 }, {
-								dr: dr + hueAmt * 42.0;
-								dg: dg - hueAmt * 21.0;
-								db: db - hueAmt * 21.0;
-							});
-							local Float is theta: nHue * hueAmt * 2.1;
-							local Float is ct: cos(value: theta);
-							local Float is st: sin(value: theta) * 0.577350269;
-							rr: avg + dr * ct + st * (db - dg);
-							gg: avg + dg * ct + st * (dr - db);
-							bb: avg + db * ct + st * (dg - dr);
-							if({ effBri > 0.0 }, {
-								local Float is amt: if({ effBri > 1.0 }, { 1.0 }, { effBri });
-								rr: rr + (255.0 - rr) * amt;
-								gg: gg + (255.0 - gg) * amt;
-								bb: bb + (255.0 - bb) * amt;
-							}, { if({ effBri < 0.0 }, {
-								local Float is amt: if({ effBri < -1.0 }, { 1.0 }, { 0.0 - effBri });
-								local Float is keep: 1.0 - amt;
-								rr: rr * keep;
-								gg: gg * keep;
-								bb: bb * keep;
-							}); });
-							local Int is ir: (rr + 0.5) as Int;
-							local Int is ig: (gg + 0.5) as Int;
-							local Int is ib: (bb + 0.5) as Int;
-							local Int is ia: ((aa * cov) + 0.5) as Int;
-							if({ ir < 0 }, { ir: 0; }); if({ ir > 255 }, { ir: 255; });
-							if({ ig < 0 }, { ig: 0; }); if({ ig > 255 }, { ig: 255; });
-							if({ ib < 0 }, { ib: 0; }); if({ ib > 255 }, { ib: 255; });
-							if({ ia < 0 }, { ia: 0; }); if({ ia > 255 }, { ia: 255; });
-							blendDirect(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: ir, srcG: ig, srcB: ib, srcA: ia);
-						});
-					}, {
-						local Color is gc: sampleAtCoord(rx: rx, ry: ry);
-						local Int is ab: (((gc:alpha() as Float) * cov) + 0.5) as Int;
-						blendDirect(pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: gc:red(), srcG: gc:green(), srcB: gc:blue(), srcA: ab);
-					});
+					paintGrainPixel(
+						pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1,
+						rx: rx, ry: ry, cov: cov, fastFx: fastFx, invGw: invGw, invGh: invGh, sm: sm,
+						briAmt: briAmt, hueAmt: hueAmt, aR: aR, aG: aG, aB: aB, aA: aA, bR: bR, bG: bG, bB: bB, bA: bA
+					);
 				});
 				px: px + 1;
 			});
 			py: py + 1;
+		});
+	}
+
+	local Function is paintGrainPixel(
+		Int is pixelsPtr, Int is strideW, Int is px, Int is py, Int is cX0, Int is cY0, Int is cX1, Int is cY1,
+		Float is rx, Float is ry, Float is cov, Boolean is fastFx, Float is invGw, Float is invGh, Float is sm,
+		Float is briAmt, Float is hueAmt, Int is aR, Int is aG, Int is aB, Int is aA, Int is bR, Int is bG, Int is bB, Int is bA
+	){
+		if({ fastFx }, {
+			local Float is gcx: rx * invGw;
+			local Float is gcy: ry * invGh;
+			local Int is gx: floorToInt(v: gcx);
+			local Int is gyc: floorToInt(v: gcy);
+			local Float is sx: blendAxis(f: gcx - (gx as Float), s: sm);
+			local Float is sy: blendAxis(f: gcy - (gyc as Float), s: sm);
+			local Int is h00: grainHash(gx: gx, gy: gyc);
+			local Float is nMix: ((h00 & 65535) as Float) / 65535.0;
+			local Float is nBri: ((((h00 >> 15) & 65535) as Float) / 32767.5) - 1.0;
+			local Int is j00: ((h00 ^ (h00 >> 7)) * 2246822519) & 2147483647;
+			local Float is nHue: (((j00 & 65535) as Float) / 32767.5) - 1.0;
+			if({ sx > 0.0001 || sy > 0.0001 }, {
+				local Int is h10: grainHash(gx: gx + 1, gy: gyc);
+				local Int is h01: grainHash(gx: gx, gy: gyc + 1);
+				local Int is h11: grainHash(gx: gx + 1, gy: gyc + 1);
+				local Float is m10: ((h10 & 65535) as Float) / 65535.0;
+				local Float is m01: ((h01 & 65535) as Float) / 65535.0;
+				local Float is m11: ((h11 & 65535) as Float) / 65535.0;
+				local Float is m0: nMix + (m10 - nMix) * sx;
+				local Float is m1: m01 + (m11 - m01) * sx;
+				nMix: m0 + (m1 - m0) * sy;
+				local Float is b10: ((((h10 >> 15) & 65535) as Float) / 32767.5) - 1.0;
+				local Float is b01: ((((h01 >> 15) & 65535) as Float) / 32767.5) - 1.0;
+				local Float is b11: ((((h11 >> 15) & 65535) as Float) / 32767.5) - 1.0;
+				local Float is br0: nBri + (b10 - nBri) * sx;
+				local Float is br1: b01 + (b11 - b01) * sx;
+				nBri: br0 + (br1 - br0) * sy;
+				if({ hueAmt > 0.001 }, {
+					local Int is j10: ((h10 ^ (h10 >> 7)) * 2246822519) & 2147483647;
+					local Int is j01: ((h01 ^ (h01 >> 7)) * 2246822519) & 2147483647;
+					local Int is j11: ((h11 ^ (h11 >> 7)) * 2246822519) & 2147483647;
+					local Float is u10: (((j10 & 65535) as Float) / 32767.5) - 1.0;
+					local Float is u01: (((j01 & 65535) as Float) / 32767.5) - 1.0;
+					local Float is u11: (((j11 & 65535) as Float) / 32767.5) - 1.0;
+					local Float is hu0: nHue + (u10 - nHue) * sx;
+					local Float is hu1: u01 + (u11 - u01) * sx;
+					nHue: hu0 + (hu1 - hu0) * sy;
+				});
+			});
+			local Float is effBri: brightness + nBri * briAmt * 0.28;
+			if({ hueAmt <= 0.001 }, {
+				blendFastFxPixel(
+					pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py,
+					cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1,
+					aR: aR, aG: aG, aB: aB, aA: aA,
+					bR: bR, bG: bG, bB: bB, bA: bA,
+					bri: effBri, t: nMix, cov: cov
+				);
+			}, {
+				blendHueShiftedGrainPixel(
+					pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py,
+					cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1,
+					aR: aR, aG: aG, aB: aB, aA: aA,
+					bR: bR, bG: bG, bB: bB, bA: bA,
+					nMix: nMix, nHue: nHue, hueAmt: hueAmt, effBri: effBri, cov: cov
+				);
+			});
+		}, {
+			local Color is gc: sampleAtCoord(rx: rx, ry: ry);
+			local Int is ab: (((gc:alpha() as Float) * cov) + 0.5) as Int;
+			blendDirect(
+				pixelsPtr: pixelsPtr, strideW: strideW, px: px, py: py,
+				cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1,
+				srcR: gc:red(), srcG: gc:green(), srcB: gc:blue(), srcA: ab
+			);
 		});
 	}
 }
