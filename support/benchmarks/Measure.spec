@@ -17,10 +17,10 @@ Class is Measure{
 
 	replace Function is init(Map of String is args){
 		local Array of String is argv: rawArgs();
-		if({ argv:length() == 0 }, {
+		if { argv:length() == 0 } then {
 			line('Usage: measure <command> [args...]');
 			exit(status: 1);
-		});
+		}
 
 		local String is cmd: argv:get(index: 0, default: '');
 		local Array of String is cmdArgs: Array();
@@ -46,13 +46,13 @@ Class is Measure{
 		local Int is sec: ms / 1000;
 		local Int is rem: ms % 1000;
 		local String is pad: '';
-		if({ rem < 10 }, {
+		if { rem < 10 } then {
 			pad: '00';
-		}, {
-			if({ rem < 100 }, {
+		} else {
+			if { rem < 100 } then {
 				pad: '0';
-			});
-		});
+			}
+		}
 		return '' . sec . '.' . pad . rem;
 	}
 }

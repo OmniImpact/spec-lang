@@ -21,10 +21,10 @@ Class is WordFreq{
 	replace Function is init(Map of String is args){
 		local Array of String is argv: rawArgs();
 		local Int is count: 1000000;
-		if({ argv:length() > 0 }, {
+		if { argv:length() > 0 } then {
 			count: argv:get(index: 0, default: '1000000'):parseInt(base: 10, default: 1000000);
-		});
-		if({ count < 1 }, { count: 1; });
+		}
+		if { count < 1 } then { count: 1; }
 
 		local Array of Str is services: Array([
 			'auth', 'api', 'billing', 'cache',
@@ -44,7 +44,7 @@ Class is WordFreq{
 
 		local Int is t0: clockMs();
 		local Int is i: 0;
-		while({ i < count }, {
+		while { i < count } {
 			st: st ^ (st << 13); st: st ^ (st >> 7); st: st ^ (st << 17);
 			local Int is r1: (st & (15 as UInt64)) as Int;
 			st: st ^ (st << 13); st: st ^ (st >> 7); st: st ^ (st << 17);
@@ -60,21 +60,21 @@ Class is WordFreq{
 			local Int is cur: counts:get(key: key, default: 0);
 			counts:set(key: key, value: cur + 1);
 			i++;
-		});
+		}
 
 		local Int is total: 0;
 		local Int is maxCount: 0;
 		local Array of String is ks: counts:keys();
 		local Int is kIdx: 0;
-		while({ kIdx < ks:length() }, {
+		while { kIdx < ks:length() } {
 			local Int is v: counts:get(key: ks:get(index: kIdx, default: ''), default: 0);
 			total: total + v;
-			if({ v > maxCount }, { maxCount: v; });
+			if { v > maxCount } then { maxCount: v; }
 			kIdx++;
-		});
+		}
 
 		local Int is ms: clockMs() - t0;
-		if({ ms < 1 }, { ms: 1; });
+		if { ms < 1 } then { ms: 1; }
 		local Float is rate: (count as Float) / ((ms as Float) / 1000.0);
 		line('unique=' . ks:length() . ' total=' . total . ' max=' . maxCount . ' count=' . count . ' ms=' . ms . ' rate=' . rate);
 	}

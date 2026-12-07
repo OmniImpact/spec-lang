@@ -28,15 +28,15 @@ Class is BinaryTrees{
 		local Array of String is argv: rawArgs();
 		local Int is threads: 1;
 		local Int is maxDepth: 18;
-		if({ argv:length() > 0 }, {
+		if { argv:length() > 0 } then {
 			threads: argv:get(index: 0, default: '1'):parseInt(base: 10, default: 1);
-		});
-		if({ argv:length() > 1 }, {
+		}
+		if { argv:length() > 1 } then {
 			maxDepth: argv:get(index: 1, default: '18'):parseInt(base: 10, default: 18);
-		});
-		if({ threads < 1 }, { threads: 1; });
+		}
+		if { threads < 1 } then { threads: 1; }
 		local Int is minDepth: 4;
-		if({ maxDepth < minDepth + 2 }, { maxDepth: minDepth + 2; });
+		if { maxDepth < minDepth + 2 } then { maxDepth: minDepth + 2; }
 
 		local Int is t0: clockMs();
 		local Int is totalChecks: 0;
@@ -48,49 +48,49 @@ Class is BinaryTrees{
 		local TreeNode is longLived: :makeTree(depth: maxDepth);
 
 		local Int is d: minDepth;
-		while({ d <= maxDepth }, {
+		while { d <= maxDepth } {
 			local Int is iterations: 1 << (maxDepth - d + minDepth);
 			local Int is depthSum: 0;
-			if({ threads <= 1 }, {
+			if { threads <= 1 } then {
 				local Int is i: 0;
-				while({ i < iterations }, {
+				while { i < iterations } {
 					local TreeNode is t: :makeTree(depth: d);
 					depthSum: depthSum + :checkTree(node: t);
 					i++;
-				});
-			}, {
+				}
+			} else {
 				atomicPut(slot: 0, value: 0);
 				local Int is depthVal: d;
 				ThreadScope:open(body: local Function(ThreadScope is scope){
 					Parallel:run(scope: scope, threads: threads, iterations: iterations, worker: local Function(Int is start, Int is count){
 						local Int is localSum: 0;
 						local Int is k: 0;
-						while({ k < count }, {
+						while { k < count } {
 							local TreeNode is t: :makeTree(depth: depthVal);
 							localSum: localSum + :checkTree(node: t);
 							k++;
-						});
+						}
 						atomicAdd(slot: 0, value: localSum);
 					});
 				});
 				depthSum: atomicGet(slot: 0);
-			});
+			}
 			totalChecks: totalChecks + depthSum;
 			d: d + 2;
-		});
+		}
 
 		totalChecks: totalChecks + :checkTree(node: longLived);
 
 		local Int is ms: clockMs() - t0;
-		if({ ms < 1 }, { ms: 1; });
+		if { ms < 1 } then { ms: 1; }
 		local Float is rate: (totalChecks as Float) / ((ms as Float) / 1000.0);
 		line('checksum=' . totalChecks . ' threads=' . threads . ' depth=' . maxDepth . ' ms=' . ms . ' rate=' . rate);
 	}
 
 	Function of TreeNode is makeTree(Int is depth){
-		if({ depth <= 0 }, {
+		if { depth <= 0 } then {
 			return TreeNode:Leaf;
-		});
+		}
 		return TreeNode:Branch(left: :makeTree(depth: depth - 1), right: :makeTree(depth: depth - 1));
 	}
 

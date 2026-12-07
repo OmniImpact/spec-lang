@@ -474,7 +474,7 @@ Class is LlvmEmitter{
 			}
 			weights:push(item: w0);
 			fnDecls:push(item: emitFunctionDecl(fn: f0));
-			if { !dbgFlag && !f0:isExternal && f0:name != 'main' && (f0:alwaysInline || w0 <= 40) } then {
+			if { !dbgFlag && !f0:isExternal && f0:name != 'main' && (w0 <= 40 || (f0:alwaysInline && w0 <= 80)) } then {
 				fnAvailExt:push(item: instEm:emitFunction(fn: f0, availableExternally: true));
 			} else {
 				fnAvailExt:push(item: '');

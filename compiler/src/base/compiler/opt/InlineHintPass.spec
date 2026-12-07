@@ -1,6 +1,6 @@
 #! Package base:compiler:opt
-#! Marks acyclic non-recursive single-block functions and model-class methods
-#! (userFields > 0 && userFields >= userMethods) for inlining on IrFunction.
+#! Marks small acyclic non-recursive functions (<= 40 IR instructions) and
+#! hot allocator fast-paths for inlining on IrFunction.
 
 Class of SpecOptimizer is InlineHintPass{
 	replace [String] is namespace: ['base', 'compiler', 'opt'];
@@ -100,6 +100,16 @@ Class of SpecOptimizer is InlineHintPass{
 		return true;
 	}
 
+	local Function of Int is countInsts(IrFunction is fn){
+		local Int is total: 0;
+		local Int is bi: 0;
+		while { bi < fn:blocks:length() } {
+			total: total + fn:blocks:get(index: bi):insts:length();
+			bi++;
+		}
+		return total;
+	}
+
 	replace Function is runOnModule(IrModule is mod){
 		local Map of Boolean is modelFnSet: Map();
 		times mod:structs:length() { (Int is si)
@@ -124,12 +134,18 @@ Class of SpecOptimizer is InlineHintPass{
 
 		times mod:functions:length() { (Int is fi)
 			local IrFunction is fn: mod:functions:get(index: fi);
-			if { !fn:isExternal && fn:blocks:length() > 0 && fn:name != 'main' && fn:name != 'Arc_destroyObj' && fn:name != 'Arc_release' } then {
-				local Boolean is isSingleBlock: fn:blocks:length() == 1;
-				local Boolean is isModelFn: modelFnSet:has(key: fn:name);
+			if { !fn:isExternal && fn:blocks:length() > 0 && fn:name != 'main' && fn:name != 'Arc_destroyObj' && fn:name != 'Arc_release' && fn:name != 'spec_is_subclass_of' } then {
 				local Boolean is isSlabFast: fn:name == 'Slab_allocSlot' || fn:name == 'Slab_classForSize' || fn:name == 'Slab_slotSizeForClass';
-				if { isSlabFast || (isAcyclicNonRecursive(fn: fn) && (isSingleBlock || isModelFn || isIntrinsicLeaf(fn: fn))) } then {
+				if { isSlabFast } then {
 					fn:alwaysInline: true;
+				} else {
+					if { countInsts(fn: fn) <= 40 } then {
+						local Boolean is isSingleBlock: fn:blocks:length() == 1;
+						local Boolean is isModelFn: modelFnSet:has(key: fn:name);
+						if { isAcyclicNonRecursive(fn: fn) && (isSingleBlock || isModelFn || isIntrinsicLeaf(fn: fn)) } then {
+							fn:alwaysInline: true;
+						}
+					}
 				}
 			}
 		}
