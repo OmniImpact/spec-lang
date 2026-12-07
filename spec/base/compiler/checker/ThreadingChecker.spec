@@ -15,7 +15,11 @@ Class is ThreadingChecker{
 		['base', 'sys', as Output()]
 	];
 
-	TypeChecker is tc: TypeChecker();
+	TypeChecker is tc;
+
+	replace Function is init(TypeChecker is tc){
+		:tc: tc;
+	}
 
 	Function is checkThreadScopeOpenArgs(CallData is call){
 		if({ tc:namespaceEquals(segs: tc:currentClassDef:namespaceSegments(), want: Array(['base', 'sys', 'thread'])) }, {

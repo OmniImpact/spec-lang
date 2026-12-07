@@ -15,7 +15,11 @@ Class is TypeAssignability{
 		['base', 'sys', as Output()]
 	];
 
-	TypeChecker is tc: TypeChecker();
+	TypeChecker is tc;
+
+	replace Function is init(TypeChecker is tc){
+		:tc: tc;
+	}
 
 	Function is rebuildClassIndex(){
 		tc:classByQual: Map();

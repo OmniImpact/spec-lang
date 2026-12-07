@@ -15,7 +15,11 @@ Class is InheritanceChecker{
 		['base', 'sys', as Output()]
 	];
 
-	TypeChecker is tc: TypeChecker();
+	TypeChecker is tc;
+
+	replace Function is init(TypeChecker is tc){
+		:tc: tc;
+	}
 
 	## Finds the nearest parent implementation of a method (merge target),
 	## walking base classes in declaration order.

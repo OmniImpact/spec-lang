@@ -15,7 +15,11 @@ Class is MatchChecker{
 		['base', 'sys', as Output()]
 	];
 
-	TypeChecker is tc: TypeChecker();
+	TypeChecker is tc;
+
+	replace Function is init(TypeChecker is tc){
+		:tc: tc;
+	}
 
 	## Type-checks a Conditional:match arm table: keys
 	## resolve against the subject class's held members (an array key

@@ -13,9 +13,13 @@ Class is ExprParser{
 		['base', 'struct', Array]
 	];
 
-	Parser is parser: Parser(tokens: []);
+	Parser is parser;
 	local WellKnown is names: WellKnown();
 	local ErrorText is errText: ErrorText();
+
+	replace Function is init(Parser is parser){
+		:parser: parser;
+	}
 
 	## Parses one full expression (entry at the loosest precedence).
 	##

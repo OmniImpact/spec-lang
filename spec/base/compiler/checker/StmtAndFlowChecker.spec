@@ -15,7 +15,11 @@ Class is StmtAndFlowChecker{
 		['base', 'sys', as Output()]
 	];
 
-	TypeChecker is tc: TypeChecker();
+	TypeChecker is tc;
+
+	replace Function is init(TypeChecker is tc){
+		:tc: tc;
+	}
 
 	## True when [expr] is rooted in a local variable declared inside the
 	## current `lazy({ ... })` block (`:lazyLocalVars`).

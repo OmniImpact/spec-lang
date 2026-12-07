@@ -13,8 +13,12 @@ Class is InstanceImportSynthesizer{
 		['base', 'iterator']
 	];
 
-	Loader is loader: Loader();
+	Loader is loader;
 	local ErrorText is errText: ErrorText();
+
+	replace Function is init(Loader is loader){
+		:loader: loader;
+	}
 
 	## Recursive synthesis walk over a class list (nested classes included).
 	##

@@ -14,7 +14,11 @@ Class is AccessAndVisibilityChecker{
 		['base', 'sys', as Output()]
 	];
 
-	TypeChecker is tc: TypeChecker();
+	TypeChecker is tc;
+
+	replace Function is init(TypeChecker is tc){
+		:tc: tc;
+	}
 
 	## True when the current class, or any ancestor (all parents,
 	## transitively), instance-imports [className] — as-imports are

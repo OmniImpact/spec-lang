@@ -12,11 +12,25 @@ Class is GenericAstTransformer{
 		['base', 'struct', [Array, Map]]
 	];
 
-	GenericSpecializer is gs: GenericSpecializer();
+	GenericSpecializer is gs;
 	Map of String to Type is subst: Map();
 	Map of String to Boolean is tplParams: Map();
 	String is selfTemplateName: '';
 	String is selfSpecName: '';
+
+	replace Function is init(
+		GenericSpecializer is gs,
+		Map of String to Type is subst: Map(),
+		Map of String to Boolean is tplParams: Map(),
+		String is selfTemplateName: '',
+		String is selfSpecName: ''
+	){
+		:gs: gs;
+		:subst: subst;
+		:tplParams: tplParams;
+		:selfTemplateName: selfTemplateName;
+		:selfSpecName: selfSpecName;
+	}
 
 	## Transforms a structured [Type] AST node directly over its [params] array.
 	Function of Type is transformType(Type is t){

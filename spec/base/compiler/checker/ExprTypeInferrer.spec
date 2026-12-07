@@ -14,7 +14,11 @@ Class is ExprTypeInferrer{
 		['base', 'sys', as Output()]
 	];
 
-	TypeChecker is tc: TypeChecker();
+	TypeChecker is tc;
+
+	replace Function is init(TypeChecker is tc){
+		:tc: tc;
+	}
 
 	## Types anonymous-function callback parameters for the container
 	## higher-order methods whose signatures the string type format cannot

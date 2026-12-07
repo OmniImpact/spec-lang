@@ -15,7 +15,11 @@ Class is OverloadResolver{
 		['base', 'sys', as Output()]
 	];
 
-	TypeChecker is tc: TypeChecker();
+	TypeChecker is tc;
+
+	replace Function is init(TypeChecker is tc){
+		:tc: tc;
+	}
 
 	## Validates call-site argument types against the resolved signature.
 	##

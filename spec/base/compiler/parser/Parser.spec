@@ -42,6 +42,7 @@ Class is Parser{
 	# inside a template hole (inner strings stay plain — no nested
 	# template expansion).
 	local Int is templateDepth: 0;
+	local TemplateStringExpander is tplExpander: TemplateStringExpander();
 
 	## Well-known names (builtin types, sentinels).
 	local WellKnown is names: WellKnown:init();
@@ -1114,6 +1115,6 @@ Class is Parser{
 	## Next byte position in `raw` after `expandUnicodeEscape` completes.
 	## Desugars template-family string content ("..." and backtick heredocs).
 	Function of Expression is expandFancyString(String is raw, Token is originTok, Int is depth){
-		return TemplateStringExpander():expandFancyString(raw: raw, originTok: originTok, depth: depth, parser: :);
+		return tplExpander:expandFancyString(raw: raw, originTok: originTok, depth: depth, parser: :);
 	}
 }
