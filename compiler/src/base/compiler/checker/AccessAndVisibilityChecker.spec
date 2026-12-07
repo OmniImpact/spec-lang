@@ -830,7 +830,7 @@ Class is AccessAndVisibilityChecker{
 			return;
 		});
 		if({ t:name:startsWith(prefix: 'Function:') }, {
-			tc:addError(line: line, msg: "Function type must use 'Function of <Ret>' or 'Function of <Arg> to <Ret>', not colon syntax.");
+			tc:addError(line: line, msg: "Function type must use 'Function of <Ret>' or 'Function[<Arg>, <Ret>]', not colon syntax.");
 			return;
 		});
 		# the bare nested-class

@@ -14830,7 +14830,7 @@ define i32 @spec_visit_registry_count() {
 @.str.cache.98 = internal global ptr null, align 8
 @.str.99 = private unnamed_addr constant [21 x i8] c"Error: Entry class '\00"
 @.str.cache.99 = internal global ptr null, align 8
-@.str.100 = private unnamed_addr constant [74 x i8] c"' requires an init that takes 'Map of String to String' or an empty init.\00"
+@.str.100 = private unnamed_addr constant [64 x i8] c"' requires an init that takes 'Map of String' or an empty init.\00"
 @.str.cache.100 = internal global ptr null, align 8
 @.str.101 = private unnamed_addr constant [7 x i8] c"Driver\00"
 @.str.cache.101 = internal global ptr null, align 8
@@ -16272,7 +16272,7 @@ define i32 @spec_visit_registry_count() {
 @.str.cache.819 = internal global ptr null, align 8
 @.str.820 = private unnamed_addr constant [14 x i8] c"accessInClass\00"
 @.str.cache.820 = internal global ptr null, align 8
-@.str.821 = private unnamed_addr constant [94 x i8] c"Function type must use 'Function of <Ret>' or 'Function of <Arg> to <Ret>', not colon syntax.\00"
+@.str.821 = private unnamed_addr constant [90 x i8] c"Function type must use 'Function of <Ret>' or 'Function[<Arg>, <Ret>]', not colon syntax.\00"
 @.str.cache.821 = internal global ptr null, align 8
 @.str.822 = private unnamed_addr constant [6 x i8] c" and \00"
 @.str.cache.822 = internal global ptr null, align 8

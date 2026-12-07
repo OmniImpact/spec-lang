@@ -24,7 +24,7 @@ Class is BinaryTrees{
 		return false;
 	}
 
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local Array of String is argv: rawArgs();
 		local Int is threads: 1;
 		local Int is maxDepth: 18;

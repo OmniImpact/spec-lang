@@ -120,7 +120,7 @@ Class is Driver{
 		local Array of String is latticeVisited: Array();
 		resolveEntryInit(c: entryClassInfo, all: program:classes, visited: latticeVisited);
 		if({ entryInitOwner == '' && entryInitSawAny }, {
-			Stderr:line("Error: Entry class '{{entryName}}' requires an init that takes 'Map of String to String' or an empty init.");
+			Stderr:line("Error: Entry class '{{entryName}}' requires an init that takes 'Map of String' or an empty init.");
 			return '';
 		});
 		return entryName;

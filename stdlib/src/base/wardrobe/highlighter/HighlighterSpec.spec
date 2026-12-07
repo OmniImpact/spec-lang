@@ -31,7 +31,7 @@ Class of Highlighter is HighlighterSpec{
 	local Function of Boolean is isKeyword(String is w){
 		return w == 'Class' || w == 'Enum' || w == 'Function' || w == 'replace' || w == 'merge'
 			|| w == 'held' || w == 'local' || w == 'contained' || w == 'is' || w == 'of'
-			|| w == 'to' || w == 'as' || w == 'return' || w == 'if' || w == 'while'
+			|| w == 'as' || w == 'return' || w == 'if' || w == 'else' || w == 'while'
 			|| w == 'match' || w == 'true' || w == 'false' || w == 'namespace' || w == 'using';
 	}
 

@@ -12,7 +12,7 @@ Class is Linter{
 		['base', 'sys', as Output()],
 		['base', 'tooling', 'lint', [LintIssue, LintFix, LintRule, LintFixFileResult, FixApplier, as FixApplier()]],
 		['base', 'tooling', 'lint', 'rules'],
-		['base', 'tooling', 'lint', 'rules', [TabIndentationRule, TrailingWhitespaceRule, BraceAlignmentRule, LoopConstructionRule, GetStringDefaultRule, MathRandomRule, EncourageAsConditionalRule, EncourageAsLoopsRule, EncourageInfixNotationRule, MigrateToGenericsRule, BracketIndentationRule, BlankLinesRule, UnnecessarySelfColonRule, InitShorthandRule, UnusedUsingRule, HeldErrorStateRule, TemplateStringRule, MergeUsingRule, CompactUsingRule, NarrowingCastRule, AutoInitRule, BareInterfaceMethodRule, StitchEmitterBindRule, PreferCompositionRule, LockWithoutDeferRule, MissingDeferFreeRule, LoopStringConcatRule, IgnoredErrorCallbackRule, BooleanReturnIfRule, LineLengthRule, MissingDestroyRule, UncheckedPtrDerefRule, UnjoinedThreadScopeRule, SharedMutableCaptureRule, LoopAllocationRule, RepeatedMapLookupRule, DeepNestingRule, LongMethodRule, UnusedLocalRule]]
+		['base', 'tooling', 'lint', 'rules', [TabIndentationRule, TrailingWhitespaceRule, BraceAlignmentRule, LoopConstructionRule, GetStringDefaultRule, MathRandomRule, EncourageAsConditionalRule, EncourageAsLoopsRule, EncourageInfixNotationRule, BracketIndentationRule, BlankLinesRule, UnnecessarySelfColonRule, InitShorthandRule, UnusedUsingRule, HeldErrorStateRule, TemplateStringRule, MergeUsingRule, CompactUsingRule, NarrowingCastRule, AutoInitRule, BareInterfaceMethodRule, StitchEmitterBindRule, PreferCompositionRule, LockWithoutDeferRule, MissingDeferFreeRule, LoopStringConcatRule, IgnoredErrorCallbackRule, BooleanReturnIfRule, LineLengthRule, MissingDestroyRule, UncheckedPtrDerefRule, UnjoinedThreadScopeRule, SharedMutableCaptureRule, LoopAllocationRule, RepeatedMapLookupRule, DeepNestingRule, LongMethodRule, UnusedLocalRule]]
 	];
 
 	## Registered lint rules discovered via reflection or fallback.
@@ -84,7 +84,6 @@ Class is Linter{
 		rules:push(item: EncourageAsConditionalRule());
 		rules:push(item: EncourageAsLoopsRule());
 		rules:push(item: EncourageInfixNotationRule());
-		rules:push(item: MigrateToGenericsRule());
 		rules:push(item: BracketIndentationRule());
 		rules:push(item: BlankLinesRule());
 		rules:push(item: UnnecessarySelfColonRule());

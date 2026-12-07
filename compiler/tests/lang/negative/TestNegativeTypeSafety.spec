@@ -316,7 +316,7 @@ Class is N24FunctionColonSyntax{
 	}
 }
 ''',
-			expect: "Function type must use 'Function of <Ret>' or 'Function of <Arg> to <Ret>', not colon syntax."
+			expect: "Function type must use 'Function of <Ret>' or 'Function[<Arg>, <Ret>]', not colon syntax."
 		);
 	}
 

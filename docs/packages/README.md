@@ -67,7 +67,7 @@ API decides which they should use:
 
 ## 1. `base:core`
 
-The root class lattice (`spec/lib/base/core/`): `Any`, `Stringable`, `Class`, `Str`, `String`, `Enum`, `Mergeable`, `SpecError`, and `Result of T to E` (`Loadable` lives in `base:sys`).
+The root class lattice (`spec/lib/base/core/`): `Any`, `Stringable`, `Class`, `Str`, `String`, `Enum`, `Mergeable`, `SpecError`, and `Result[T, E]` (`Loadable` lives in `base:sys`).
 
 - **Use cases**: Root contract (`toString()`, `typeName()`, `init()`), value/sum-type enums (`Enum`), and structured error transport (`Result` + `SpecError`).
 
@@ -295,10 +295,10 @@ Maps can be initialized with inline map literals and accessed via bracket notati
 
 ```spec
 # Map literal
-local Map of String to Int is scores: ["alice": 95, "bob": 88];
+local Map of Int is scores: ["alice": 95, "bob": 88];
 
 # Empty map literal
-local Map of String to String is cache: [:];
+local Map of String is cache: [:];
 
 # Bracket indexing (R-value)
 local Int is aScore: scores["alice"];
@@ -438,7 +438,7 @@ Registers an input handler for interactive console entries — the console-in ha
 
 ```spec
 Class is InputExample{
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		consIn(handler);
 	}
 }
@@ -544,7 +544,7 @@ merge [[String]] is using: [
 	['base', 'struct', Map]
 ];
 
-local Map of String to Any is cfg: Json:parseObjectText(text: '{"port":8080}');
+local Map of Any is cfg: Json:parseObjectText(text: '{"port":8080}');
 local Int is port: cfg:getInt(key: 'port', default: 80);
 ```
 

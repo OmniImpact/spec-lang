@@ -10,7 +10,7 @@
 
 - **Constructs Are Libraries, Not Keywords**: The grammar is frozen at **10 keywords**. Control flow (`if`, `unless`, `try`, `noneOf`, `match`, `while`, `repeat`, `until`, `times`, `range`, `each`) enters as ordinary standard-library facility classes (`as Conditional()`, `as Loops()`) whose literal-closure calls inline directly to native LLVM IR basic blocks with zero allocation.
 - **Never Null**: `null` does not exist. Fallible lookups require explicit `default:` fallbacks or structured `Result` / `SpecError` handling.
-- **One Error Currency**: Sync expected failures return `Result of T to E`, async/scoped operations invoke `onError(SpecError of E)`, and `try` catches unwinds inline.
+- **One Error Currency**: Sync expected failures return `Result[T, E]`, async/scoped operations invoke `onError(SpecError of E)`, and `try` catches unwinds inline.
 - **Full-Stack Standard Library**: Pure-Spec networking & TLS 1.3 (`base:net`), cryptography (`base:math:crypto`), JSON (`base:data`), regex & compression (`base:regex`, `base:compress`), structured concurrency (`ThreadScope`, `Task`, `Parallel`), audio (`base:audio`), TUI (`base:theo`, `base:cleo`), and a retained GPU/software-composited desktop GUI stack (`base:fabric`, `base:suit`, `base:scrap`, `base:wardrobe`, `base:mold`).
 
 ---
@@ -24,7 +24,7 @@ Class is HelloWorld{
 		['base', 'sys', as Output()]
 	];
 
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local String is name: args:getString(key: 'name', default: 'User');
 		line('Hello, ' . name);
 	}
@@ -88,7 +88,7 @@ local Array of Int is doubled: numbers:map(transform: local Function of Int(Int 
 | `is` | Bind a name to a declaration/value; equality check in comparisons |
 | `as` | Type cast, numeric/base cast (`Hex`/`Bin`/`Oct`), instance import (`as Output()`), or scoped region desugaring (`as: call;`) |
 | `of` | Parent class list (before name) or generic type parameters (after name) |
-| `to` | Second generic type parameter (`Map of K to V`, `Result of T to E`, `Function of A to B`) |
+| `to` | Second generic type parameter (`Map[K, V]`, `Result[T, E]`, `Function[A, B]`) |
 | `return` | Return from a method (optional for a single trailing expression before `}`) |
 
 `Class` and `Enum` are declaration types, not keywords.

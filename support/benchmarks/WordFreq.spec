@@ -18,7 +18,7 @@ Class is WordFreq{
 		['base', 'sys', as Process()]
 	];
 
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local Array of String is argv: rawArgs();
 		local Int is count: 1000000;
 		if({ argv:length() > 0 }, {
@@ -40,7 +40,7 @@ Class is WordFreq{
 		st: st ^ (st << 13); st: st ^ (st >> 7); st: st ^ (st << 17);
 		st: st ^ (st << 13); st: st ^ (st >> 7); st: st ^ (st << 17);
 
-		local Map of String to Int is counts: Map:init();
+		local Map of Int is counts: Map:init();
 
 		local Int is t0: clockMs();
 		local Int is i: 0;

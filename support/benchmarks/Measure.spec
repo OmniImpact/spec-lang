@@ -15,7 +15,7 @@ Class is Measure{
 		['base', 'sys', as Process()]
 	];
 
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		local Array of String is argv: rawArgs();
 		if({ argv:length() == 0 }, {
 			line('Usage: measure <command> [args...]');
@@ -29,7 +29,7 @@ Class is Measure{
 			i++;
 		});
 
-		local Map of String to String is res: measure(command: cmd, args: cmdArgs);
+		local Map of String is res: measure(command: cmd, args: cmdArgs);
 		local Int is wallUs: res:getInt(key: 'wall_us', default: 0);
 		local Int is cpuUs: res:getInt(key: 'cpu_us', default: 0);
 		local Int is rssKb: res:getInt(key: 'rss_kb', default: 0);

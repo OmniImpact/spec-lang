@@ -58,7 +58,7 @@ Class is HelloWorld{
 		['base', 'sys', as Output()]
 	];
 
-	replace Function is init(Map of String to String is args){
+	replace Function is init(Map of String is args){
 		line("Hello, World!");
 	}
 
@@ -85,7 +85,7 @@ Class is Box of T{
 	}
 }
 
-Class is Pair of A to B{
+Class is Pair[A, B]{
 	local A is first;
 	local B is second;
 
@@ -113,7 +113,7 @@ local String is msg: strBox:get();
 local Box of Int is intBox: Box:init(val: 42);
 local Int is num: intBox:get();
 
-local Pair of String to Int is pair: Pair:init(first: "port", second: 8080);
+local Pair[String, Int] is pair: Pair:init(first: "port", second: 8080);
 local String is key: pair:getFirst();
 local Int is val: pair:getSecond();
 ```
@@ -129,7 +129,7 @@ valueless fields compose into interface contracts. A shared base reached via
 multiple paths counts once (diamond sharing is not a conflict).
 
 ### The Root Classes (`Class` and `Any`)
-`Any` (`Class is Any{}`) is the universal top type for heterogeneous containers (`Map of String to Any`). Every class without explicit parents implicitly extends `Class` (`Class of Stringable is Class`), which supplies:
+`Any` (`Class is Any{}`) is the universal top type for heterogeneous containers (`Map of Any`). Every class without explicit parents implicitly extends `Class` (`Class of Stringable is Class`), which supplies:
 - `toString()` — default rendering via the declaring class name (override with `replace`)
 - `init()` — default constructor with named-argument field assignment
 - `raiseError()` and `SpecErrorHandler` support
@@ -232,7 +232,7 @@ Function is logMessage(String is msg){
 ```
 
 #### Field Initialization & Default `init`
-Every class inherits `Class:init(Map of String to Any is *args)`, which automatically assigns any named argument whose name and type match an instance field. For plain data classes, omit `init` completely:
+Every class inherits `Class:init(Map of Any is *args)`, which automatically assigns any named argument whose name and type match an instance field. For plain data classes, omit `init` completely:
 
 ```spec
 Class is Issue{
@@ -244,7 +244,7 @@ Class is Issue{
 local Issue is issue: Issue(line: 42, isWarning: false, message: 'Tab indentation required');
 ```
 
-To keep `Class:init`'s named-argument auto-assignment while adding post-initialization logic, use `merge Function is init(Map of String to Any is *args)` and forward `(args);`:
+To keep `Class:init`'s named-argument auto-assignment while adding post-initialization logic, use `merge Function is init(Map of Any is *args)` and forward `(args);`:
 
 ```spec
 Class is Issue{
@@ -257,7 +257,7 @@ Class is Issue{
 	String is message: '';
 	Boolean is validated: false;
 
-	merge Function is init(Map of String to Any is *args){
+	merge Function is init(Map of Any is *args){
 		(args);
 		:validated: true;
 	}
@@ -565,25 +565,25 @@ local Array of String is fruits: ["Apple", "Banana", "Cherry"];
 local Array of Int is emptyList: [];
 
 # Map literal
-local Map of String to Int is scores: ["alice": 95, "bob": 88];
-local Map of String to String is config: [
+local Map of Int is scores: ["alice": 95, "bob": 88];
+local Map of String is config: [
 	"host": "localhost",
 	"port": "8080"
 ];
 
 # Empty map literal
-local Map of String to Int is emptyMap: [:];
+local Map of Int is emptyMap: [:];
 ```
 
 ### The `Function` Type
 `Function` is a first-class type in Spec. It is used both for declaring method signatures and for storing and passing callables, event handlers, and callbacks as parameters or variables:
 - `Function`: Represents a void or generic callable.
 - `Function of ReturnType`: Callable returning a value of type `ReturnType`.
-- `Function of ParamType to ReturnType`: Callable accepting `ParamType` and returning `ReturnType`.
+- `Function[ParamType, ReturnType]`: Callable accepting `ParamType` and returning `ReturnType`.
 
 ```spec
 # Storing a callback or predicate in a variable
-local Function of String to Boolean is validator;
+local Function[String, Boolean] is validator;
 
 # Passing a function as a parameter
 replace Function is execute(Function is callback){
@@ -695,7 +695,7 @@ Spec provides bracket indexing syntax for both `Array` and `Map` collections:
 
 ```spec
 # Map indexing and assignment
-local Map of String to Int is scores: ["alice": 95, "bob": 88];
+local Map of Int is scores: ["alice": 95, "bob": 88];
 local Int is aScore: scores["alice"]; # 95
 scores["charlie"]: 100; # Insert new key
 scores["alice"]: 98;   # Update existing key

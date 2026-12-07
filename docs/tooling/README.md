@@ -188,7 +188,7 @@ This copies `support/spec-kate.xml` to KDE syntax definition directories:
 ### XML Definition Rules
 The syntax definition provides:
 - **File Matching**: Automatically activates for all `*.spec` files.
-- **Keywords**: Highlights the 10 keywords (`local`, `contained`, `replace`, `merge`, `held`, `is`, `as`, `of`, `to`, `return`), with `Conditional`/`Loops` methods (`if`, `unless`, `match`, `while`, `repeat`, `times`, `range`, etc.) highlighted as control builtins.
+- **Keywords**: Highlights the 10 keywords (`local`, `contained`, `replace`, `merge`, `held`, `is`, `as`, `of`, `return`), with `Conditional`/`Loops` methods (`if`, `unless`, `match`, `while`, `repeat`, `times`, `range`, etc.) highlighted as control builtins.
 - **Types**: Highlights primitive and object types (`Int`, `Int8`–`Int128`, `UInt8`–`UInt128`, `Float`, `Float32`, `String`, `Str`, `Boolean`, `Rune`, `RawPtr`, `Void`, `Function`, `Any`, `Array`, `List`, `Map`).
 - **Packages**: Context-aware coloring for package paths (`base:math`, `base:struct`, `base:iterator`, `base:sys`).
 - **Comments**: Highlights `#` line comments, `##` doc comments, and `#!` file/package headers.
