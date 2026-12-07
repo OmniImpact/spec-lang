@@ -9,7 +9,8 @@ Class is InlineScopeSnapshot{
 		['base', 'compiler', 'llvm', IrBuilder],
 		['base', 'compiler', 'ast', [ClassInfo, Expression, SemType]],
 		['base', 'compiler', 'ir', IrType],
-		['base', 'struct', Map]
+		['base', 'struct', [Array, Map]],
+		['base', 'sys', [Conditional, Loops]]
 	];
 
 	Boolean is inInline: false;
@@ -122,5 +123,49 @@ Class is InlineScopeSnapshot{
 		b:scopeOldLazyStateStack: [];
 		b:scopeOldLazyExprStack: [];
 		b:scopeMarkStack: [];
+	}
+
+	## Runs [body] inside a fresh hygienic callee scope for an inlined method,
+	## preserving the caller's lexical scope and restoring all state on exit.
+	held Function is inCalleeScope(
+		IrBuilder is b,
+		Map of Expression is fnParams,
+		String is activeKey,
+		Boolean is hasRecv,
+		String is clsName,
+		ClassInfo is clsInfo,
+		Function is body
+	){
+		local InlineScopeSnapshot is prevCallerSnap: InlineScopeSnapshot:captureCaller(b: b);
+		local InlineScopeSnapshot is callerSnap: InlineScopeSnapshot:captureActive(b: b);
+		callerSnap:restoreCaller(b: b);
+		InlineScopeSnapshot:clearActiveScope(b: b);
+		b:inlineFnParams: fnParams;
+		b:inInlineLoopCallee: true;
+		local Map of Boolean is calleeActive: Map();
+		local Array of String is caKeys: callerSnap:activeMethods:keys();
+		Loops:times(count: caKeys:length(), worker: { (Int is ki)
+			calleeActive:set(key: caKeys:get(index: ki, default: ''), value: true);
+		});
+		calleeActive:set(key: activeKey, value: true);
+		b:inlineActiveMethods: calleeActive;
+		Conditional:if(check: { hasRecv }, then: {
+			b:currentClass: clsName;
+			b:currentClassInfo: clsInfo;
+		});
+		b:pushScope();
+		body();
+		b:popScope();
+		callerSnap:restoreActive(b: b);
+		prevCallerSnap:restoreCaller(b: b);
+	}
+
+	## Runs [body] in the saved caller lexical scope (used when expanding an inlined
+	## closure parameter from inside a callee body), restoring the callee scope on exit.
+	held Function is inCallerScope(IrBuilder is b, Function is body){
+		local InlineScopeSnapshot is calleeSnap: InlineScopeSnapshot:captureActive(b: b);
+		InlineScopeSnapshot:captureCaller(b: b):restoreActive(b: b);
+		body();
+		calleeSnap:restoreActive(b: b);
 	}
 }

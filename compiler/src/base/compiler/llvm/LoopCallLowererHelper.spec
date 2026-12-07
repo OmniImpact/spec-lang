@@ -7,9 +7,17 @@ Class is LoopCallLowererHelper{
 	merge [[String]] is using: [
 		['base', 'compiler', 'llvm', [ControlFlowCallLowerer, IrBuilder, InlineScopeSnapshot]],
 		['base', 'compiler', 'ast', [ClassInfo, Member, Expression, Statement, Parameter, Type, CallData, NamedArg]],
-		['base', 'compiler', 'ir', [IrType, IrInst, IrBlock]],
-		['base', 'struct', [Array, Map]]
+		['base', 'compiler', 'ir', [IrType, IrInst]],
+		['base', 'struct', Map]
 	];
+
+	# Parameter names mirrored from base:sys:Loops / base:sysinternal:Loops.
+	held String is PARAM_VARS: 'vars';
+	held String is PARAM_EVALUATE: 'evaluate';
+	held String is PARAM_ITERATE: 'iterate';
+	held String is PARAM_ITERATION: 'iteration';
+	held String is PARAM_COUNT: 'count';
+	held String is PARAM_WORKER: 'worker';
 
 	ControlFlowCallLowerer is cf: ControlFlowCallLowerer();
 
@@ -96,6 +104,80 @@ Class is LoopCallLowererHelper{
 		return hit;
 	}
 
+	## Finds the index of the first argument whose name matches any entry in [names],
+	## or returns -1 if none matched.
+	local Function of Int is findNamedArgIndex(CallData is call, [String] is names){
+		local Int is ai: 0;
+		while { ai < call:args:length() } {
+			local String is aname: call:args:get(index: ai):name;
+			if { aname != '' } then {
+				local Int is ni: 0;
+				while { ni < names:length() } {
+					if { aname == names:get(index: ni) } then { return ai; }
+					ni++;
+				}
+			}
+			ai++;
+		}
+		return -1;
+	}
+
+	## Resolves a call argument by [names], falling back to positional [fallbackIdx].
+	local Function of Expression is resolveArgExpr(CallData is call, [String] is names, Int is fallbackIdx){
+		local Int is idx: findNamedArgIndex(call: call, names: names);
+		if { idx >= 0 } then { return call:args:get(index: idx):value; }
+		return call:args:get(index: fallbackIdx):value;
+	}
+
+	## Binds a single local variable (boxed or unboxed) and stores its initial value.
+	local Function is bindLocalSlot(
+		IrBuilder is b,
+		String is name,
+		String is slotPrefix,
+		IrType is ty,
+		Boolean is isArc,
+		String is specType,
+		Boolean is isBoxed,
+		String is initVal
+	){
+		local String is slot: b:nextSlot(prefix: slotPrefix);
+		b:bindLocal(name: name, slot: slot, ty: ty, isArc: isArc, specType: specType, isBoxed: isBoxed);
+		if { isBoxed } then {
+			local String is boxPtr: b:emitNewBox(initVal: initVal, ty: ty, isArc: isArc);
+			b:emitAllocaInit(slot: slot, ty: IrType:Ptr, val: boxPtr);
+		} else {
+			b:emitAllocaInit(slot: slot, ty: ty, val: initVal);
+		}
+	}
+
+	## Binds loop-scoped state parameters declared in a `vars` closure literal.
+	local Function is bindLoopVars(IrBuilder is b, Expression is varsExpr, String is slotPrefix){
+		match(on: varsExpr, when: [
+			Expression:AnonFn: local Function(Type is _rt, [Parameter] is ps, [Statement] is bd){
+				times ps:length() { (Int is pi)
+					local Parameter is p: ps:get(index: pi);
+					local IrType is pty: b:irTypeFor(specType: p:paramType:name);
+					local Boolean is pArc: b:isArcTypeNode(t: p:paramType);
+					local Boolean is pBoxed: b:capturedNames:has(key: p:name);
+					local String is val: b:emitDefaultVal(ty: pty);
+					if { p:hasDefault } then {
+						val: b:lowerExpr(expr: p:defaultExpr);
+						local IrType is vty: b:irTypeForSem(st: p:defaultExpr:getSemType());
+						val: b:castIfNeeded(val: val, fromTy: vty, toTy: pty);
+						if { val == '' } then { val: b:emitDefaultVal(ty: pty); }
+					}
+					bindLocalSlot(
+						b: b, name: p:name, slotPrefix: "{{slotPrefix}}_{{p:name}}",
+						ty: pty, isArc: pArc, specType: p:paramType:name, isBoxed: pBoxed, initVal: val
+					);
+				}
+				if { bd:length() > 0 } then {
+					b:lowerStmts(stmts: bd);
+				}
+			}
+		], default: {});
+	}
+
 	local Function is lowerLoopBody(IrBuilder is b, Expression is bodyExpr, String is contLbl, String is breakLbl){
 		local String is iterMark: '';
 		if { b:curPoolMark != '' && !b:inInlineLoopCallee && !exprAssignsOuterUnboxedArcLocal(b: b, expr: bodyExpr) } then {
@@ -104,41 +186,31 @@ Class is LoopCallLowererHelper{
 		}
 		local Boolean is returnsBool: false;
 		match(on: bodyExpr, when: [
-			Expression:AnonFn: local Function(Type is rt, [Parameter] is ps, [Statement] is bd){
-				if { rt:name == 'Boolean' } then {
+			Expression:AnonFn: local Function(Type is rt, [Parameter] is _ps, [Statement] is _bd){
+				if { b:irTypeForNode(t: rt) == IrType:I1 } then {
 					returnsBool: true;
 				}
 			}
 		], default: {});
 		if { returnsBool } then {
-			local String is _lrtmp: b:nextTmp();
-			local String is loopRetSlot: "%loop_ret_{{b:tmpCounter}}";
+			local String is loopRetSlot: b:nextSlot(prefix: 'loop_ret');
 			local String is loopRetEnd: b:nextLabel(prefix: 'loop_ret');
-			b:emit(inst: IrInst:Alloca(slot: loopRetSlot, ty: IrType:I1));
-			b:emit(inst: IrInst:Store(slot: loopRetSlot, val: '1', ty: IrType:I1));
-			local String is prevRetSlot: b:inlineReturnSlot;
-			local String is prevRetEnd: b:inlineReturnEndLbl;
-			local IrType is prevRetTy: b:inlineReturnTy;
-			b:inlineReturnSlot: loopRetSlot;
-			b:inlineReturnEndLbl: loopRetEnd;
-			b:inlineReturnTy: IrType:I1;
-			local String is contVal: cf:lowerBlockExprVal(b: b, blkExpr: bodyExpr, expectedTy: IrType:I1);
-			b:inlineReturnSlot: prevRetSlot;
-			b:inlineReturnEndLbl: prevRetEnd;
-			b:inlineReturnTy: prevRetTy;
+			b:emitAllocaInit(slot: loopRetSlot, ty: IrType:I1, val: '1');
+			local String is contVal: '';
+			b:withInlineReturn(slot: loopRetSlot, endLbl: loopRetEnd, retTy: IrType:I1, body: {
+				contVal: cf:lowerBlockExprVal(b: b, blkExpr: bodyExpr, expectedTy: IrType:I1);
+			});
 			if { !b:blkTerminated } then {
 				if { contVal != '' } then {
 					b:emit(inst: IrInst:Store(slot: loopRetSlot, val: contVal, ty: IrType:I1));
 				}
 				b:terminate(inst: IrInst:Br(target: loopRetEnd));
 			}
-			local IrBlock is retBlk: b:curFn:addBlock(label: loopRetEnd);
-			b:switchBlock(blk: retBlk);
+			b:enterBlock(label: loopRetEnd);
 			if { iterMark != '' } then {
 				b:emit(inst: IrInst:IrCall(dst: '', hasDst: false, retType: IrType:Void, callee: 'spec_pool_release_to', argTypes: [IrType:I64], args: [iterMark]));
 			}
-			local String is finalCont: b:nextTmp();
-			b:emit(inst: IrInst:Load(dst: finalCont, slot: loopRetSlot, ty: IrType:I1));
+			local String is finalCont: b:emitLoadSlot(slot: loopRetSlot, ty: IrType:I1);
 			b:terminate(inst: IrInst:CondBr(cond: finalCont, thenLabel: contLbl, elseLabel: breakLbl));
 		} else {
 			cf:lowerBlockExpr(b: b, blkExpr: bodyExpr);
@@ -151,109 +223,57 @@ Class is LoopCallLowererHelper{
 		}
 	}
 
-	Function is lowerWhileCall(IrBuilder is b, CallData is call){
-		local Boolean is hasVars: false;
-		local Boolean is hasEval: false;
-		local Boolean is hasIter: false;
-		local NamedArg is arg0: call:args:get(index: 0);
-		local NamedArg is arg1: call:args:get(index: 1);
-		local Expression is varsExpr: arg0:value;
-		local Expression is evalExpr: arg0:value;
-		local Expression is iterExpr: arg1:value;
-		times call:args:length() { (Int is ai)
-			local NamedArg is na: call:args:get(index: ai);
-			if { na:name == 'evaluate' } then { evalExpr: na:value; hasEval: true; }
-			if { na:name == 'iterate' || na:name == 'iteration' } then { iterExpr: na:value; hasIter: true; }
-			if { na:name == 'vars' || na:name == 'state' } then { varsExpr: na:value; hasVars: true; }
-		}
-		if { !hasEval && call:args:length() >= 3 } then {
-			evalExpr: arg1:value;
-			hasEval: true;
-		}
-		if { !hasIter && call:args:length() >= 3 } then {
-			local NamedArg is arg2: call:args:get(index: 2);
-			iterExpr: arg2:value;
-			hasIter: true;
-		}
-		if { !hasVars && call:args:length() >= 3 } then {
-			varsExpr: arg0:value;
-			hasVars: true;
-		}
+	## Shared lowering for pre-tested conditional loops (`while` and `loop`),
+	## supporting both 2-argument `(evaluate, iterate)` and 3-argument `(vars, evaluate, iterate)` forms.
+	local Function is lowerConditionalLoop(IrBuilder is b, CallData is call, String is lblPrefix, String is varPrefix){
+		local Boolean is hasThreeArgs: call:args:length() >= 3;
+		local Int is varsIdx: findNamedArgIndex(call: call, names: [LoopCallLowererHelper:PARAM_VARS]);
+		local Boolean is hasVars: varsIdx >= 0 || hasThreeArgs;
+		local Expression is evalExpr: resolveArgExpr(
+			call: call, names: [LoopCallLowererHelper:PARAM_EVALUATE], fallbackIdx: if({ hasThreeArgs }, { 1 }, { 0 })
+		);
+		local Expression is iterExpr: resolveArgExpr(
+			call: call, names: [LoopCallLowererHelper:PARAM_ITERATE, LoopCallLowererHelper:PARAM_ITERATION], fallbackIdx: if({ hasThreeArgs }, { 2 }, { 1 })
+		);
+
 		b:pushScope();
 		if { hasVars } then {
-			match(on: varsExpr, when: [
-				Expression:AnonFn: local Function(Type is rt, [Parameter] is ps, [Statement] is bd){
-					times ps:length() { (Int is pi)
-						local Parameter is p: ps:get(index: pi);
-						local IrType is pty: b:irTypeFor(specType: p:paramType:name);
-						local Boolean is pArc: b:isArcTypeNode(t: p:paramType);
-						local String is _wtmp: b:nextTmp();
-						local String is slot: "%wvar_{{p:name}}_{{b:tmpCounter}}";
-						local Boolean is pBoxed: b:capturedNames:has(key: p:name);
-						b:bindLocal(name: p:name, slot: slot, ty: pty, isArc: pArc, specType: p:paramType:name, isBoxed: pBoxed);
-						local Boolean is pInEntry: b:curBlk:label == 'entry';
-						if { pBoxed } then {
-							b:emit(inst: IrInst:Alloca(slot: slot, ty: IrType:Ptr));
-						} else {
-							b:emit(inst: IrInst:Alloca(slot: slot, ty: pty));
-						}
-						local String is val: b:emitDefaultVal(ty: pty);
-						if { p:hasDefault } then {
-							val: b:lowerExpr(expr: p:defaultExpr);
-							local IrType is vty: b:irTypeForSem(st: p:defaultExpr:getSemType());
-							val: b:castIfNeeded(val: val, fromTy: vty, toTy: pty);
-							if { val == '' } then { val: b:emitDefaultVal(ty: pty); }
-						}
-						if { pBoxed } then {
-							local String is boxPtr: b:emitNewBox(initVal: val, ty: pty, isArc: pArc);
-							b:emit(inst: IrInst:Store(slot: slot, val: boxPtr, ty: IrType:Ptr));
-						} else {
-							b:emit(inst: IrInst:Store(slot: slot, val: val, ty: pty));
-						}
-					}
-					if { bd:length() > 0 } then {
-						b:lowerStmts(stmts: bd);
-					}
-				}
-			], default: {});
+			local Expression is varsExpr: resolveArgExpr(call: call, names: [LoopCallLowererHelper:PARAM_VARS], fallbackIdx: 0);
+			bindLoopVars(b: b, varsExpr: varsExpr, slotPrefix: varPrefix);
 		}
 
-		local String is hdrLbl: b:nextLabel(prefix: 'while_hdr');
-		local String is bodyLbl: b:nextLabel(prefix: 'while_body');
-		local String is endLbl: b:nextLabel(prefix: 'while_end');
+		local String is hdrLbl: b:nextLabel(prefix: "{{lblPrefix}}_hdr");
+		local String is bodyLbl: b:nextLabel(prefix: "{{lblPrefix}}_body");
+		local String is endLbl: b:nextLabel(prefix: "{{lblPrefix}}_end");
 
 		b:terminate(inst: IrInst:Br(target: hdrLbl));
 
-		local IrBlock is hdrBlk: b:curFn:addBlock(label: hdrLbl);
-		b:switchBlock(blk: hdrBlk);
+		b:enterBlock(label: hdrLbl);
 		local String is condVal: cf:lowerCondExpr(b: b, condExpr: evalExpr);
 		b:terminate(inst: IrInst:CondBr(cond: condVal, thenLabel: bodyLbl, elseLabel: endLbl));
 
-		local IrBlock is bodyBlk: b:curFn:addBlock(label: bodyLbl);
-		b:switchBlock(blk: bodyBlk);
+		b:enterBlock(label: bodyLbl);
 		lowerLoopBody(b: b, bodyExpr: iterExpr, contLbl: hdrLbl, breakLbl: endLbl);
 
-		local IrBlock is endBlk: b:curFn:addBlock(label: endLbl);
-		b:switchBlock(blk: endBlk);
+		b:enterBlock(label: endLbl);
 		b:popScope();
 	}
 
+	Function is lowerWhileCall(IrBuilder is b, CallData is call){
+		lowerConditionalLoop(b: b, call: call, lblPrefix: 'while', varPrefix: 'wvar');
+	}
+
+	Function is lowerLoopCall(IrBuilder is b, CallData is call){
+		lowerConditionalLoop(b: b, call: call, lblPrefix: 'loop', varPrefix: 'lvar');
+	}
+
 	Function is lowerRepeatCall(IrBuilder is b, CallData is call){
-		local NamedArg is na0: call:args:get(index: 0);
-		local NamedArg is na1: call:args:get(index: 1);
-		local Expression is countExpr: na0:value;
-		local Expression is workerExpr: na1:value;
-		times call:args:length() { (Int is ai)
-			local NamedArg is na: call:args:get(index: ai);
-			if { na:name == 'count' } then { countExpr: na:value; }
-			if { na:name == 'worker' } then { workerExpr: na:value; }
-		}
+		local Expression is countExpr: resolveArgExpr(call: call, names: [LoopCallLowererHelper:PARAM_COUNT], fallbackIdx: 0);
+		local Expression is workerExpr: resolveArgExpr(call: call, names: [LoopCallLowererHelper:PARAM_WORKER], fallbackIdx: 1);
 
 		local String is countVal: b:lowerExpr(expr: countExpr);
-		local String is _dtmp: b:nextTmp();
-		local String is doneSlot: "%rep_done_{{b:tmpCounter}}";
-		b:emit(inst: IrInst:Alloca(slot: doneSlot, ty: IrType:I64));
-		b:emit(inst: IrInst:Store(slot: doneSlot, val: '0', ty: IrType:I64));
+		local String is doneSlot: b:nextSlot(prefix: 'rep_done');
+		b:emitAllocaInit(slot: doneSlot, ty: IrType:I64, val: '0');
 
 		local String is hdrLbl: b:nextLabel(prefix: 'rep_hdr');
 		local String is bodyLbl: b:nextLabel(prefix: 'rep_body');
@@ -262,41 +282,28 @@ Class is LoopCallLowererHelper{
 
 		b:terminate(inst: IrInst:Br(target: hdrLbl));
 
-		local IrBlock is hdrBlk: b:curFn:addBlock(label: hdrLbl);
-		b:switchBlock(blk: hdrBlk);
-		local String is curDone: b:nextTmp();
-		b:emit(inst: IrInst:Load(dst: curDone, slot: doneSlot, ty: IrType:I64));
+		b:enterBlock(label: hdrLbl);
+		local String is curDone: b:emitLoadSlot(slot: doneSlot, ty: IrType:I64);
 		local String is condVal: b:nextTmp();
 		b:emit(inst: IrInst:Cmp(dst: condVal, op: '<', lhs: curDone, rhs: countVal, ty: IrType:I64));
 		b:terminate(inst: IrInst:CondBr(cond: condVal, thenLabel: bodyLbl, elseLabel: endLbl));
 
-		local IrBlock is bodyBlk: b:curFn:addBlock(label: bodyLbl);
-		b:switchBlock(blk: bodyBlk);
+		b:enterBlock(label: bodyLbl);
 		lowerLoopBody(b: b, bodyExpr: workerExpr, contLbl: stepLbl, breakLbl: endLbl);
 
-		local IrBlock is stepBlk: b:curFn:addBlock(label: stepLbl);
-		b:switchBlock(blk: stepBlk);
-		local String is dLoad: b:nextTmp();
-		b:emit(inst: IrInst:Load(dst: dLoad, slot: doneSlot, ty: IrType:I64));
+		b:enterBlock(label: stepLbl);
+		local String is dLoad: b:emitLoadSlot(slot: doneSlot, ty: IrType:I64);
 		local String is dNext: b:nextTmp();
 		b:emit(inst: IrInst:BinOp(dst: dNext, op: '+', lhs: dLoad, rhs: '1', ty: IrType:I64));
 		b:emit(inst: IrInst:Store(slot: doneSlot, val: dNext, ty: IrType:I64));
 		b:terminate(inst: IrInst:Br(target: hdrLbl));
 
-		local IrBlock is endBlk: b:curFn:addBlock(label: endLbl);
-		b:switchBlock(blk: endBlk);
+		b:enterBlock(label: endLbl);
 	}
 
 	Function is lowerUntilCall(IrBuilder is b, CallData is call){
-		local NamedArg is na0: call:args:get(index: 0);
-		local NamedArg is na1: call:args:get(index: 1);
-		local Expression is evalExpr: na0:value;
-		local Expression is iterExpr: na1:value;
-		times call:args:length() { (Int is ai)
-			local NamedArg is na: call:args:get(index: ai);
-			if { na:name == 'evaluate' } then { evalExpr: na:value; }
-			if { na:name == 'iteration' || na:name == 'iterate' } then { iterExpr: na:value; }
-		}
+		local Expression is evalExpr: resolveArgExpr(call: call, names: [LoopCallLowererHelper:PARAM_EVALUATE], fallbackIdx: 0);
+		local Expression is iterExpr: resolveArgExpr(call: call, names: [LoopCallLowererHelper:PARAM_ITERATION, LoopCallLowererHelper:PARAM_ITERATE], fallbackIdx: 1);
 
 		local String is bodyLbl: b:nextLabel(prefix: 'until_body');
 		local String is evalLbl: b:nextLabel(prefix: 'until_eval');
@@ -304,167 +311,18 @@ Class is LoopCallLowererHelper{
 
 		b:terminate(inst: IrInst:Br(target: bodyLbl));
 
-		local IrBlock is bodyBlk: b:curFn:addBlock(label: bodyLbl);
-		b:switchBlock(blk: bodyBlk);
+		b:enterBlock(label: bodyLbl);
 		lowerLoopBody(b: b, bodyExpr: iterExpr, contLbl: evalLbl, breakLbl: endLbl);
 
-		local IrBlock is evalBlk: b:curFn:addBlock(label: evalLbl);
-		b:switchBlock(blk: evalBlk);
+		b:enterBlock(label: evalLbl);
 		local String is condVal: cf:lowerCondExpr(b: b, condExpr: evalExpr);
 		b:terminate(inst: IrInst:CondBr(cond: condVal, thenLabel: endLbl, elseLabel: bodyLbl));
 
-		local IrBlock is endBlk: b:curFn:addBlock(label: endLbl);
-		b:switchBlock(blk: endBlk);
+		b:enterBlock(label: endLbl);
 	}
 
-	Function is lowerLoopCall(IrBuilder is b, CallData is call){
-		local NamedArg is firstArg: call:args:get(index: 0);
-		local Expression is varsExpr: firstArg:value;
-		local Expression is evalExpr: firstArg:value;
-		local Expression is iterExpr: firstArg:value;
-		local Boolean is hasVars: false;
-		local Boolean is hasEval: false;
-		local Boolean is hasIter: false;
-		times call:args:length() { (Int is ai)
-			local NamedArg is na: call:args:get(index: ai);
-			if { na:name == 'vars' || na:name == 'state' } then {
-				varsExpr: na:value;
-				hasVars: true;
-			}
-			if { na:name == 'evaluate' } then {
-				evalExpr: na:value;
-				hasEval: true;
-			}
-			if { na:name == 'iterate' || na:name == 'iteration' } then {
-				iterExpr: na:value;
-				hasIter: true;
-			}
-		}
-		if { !hasVars && call:args:length() >= 3 } then {
-			local NamedArg is na0: call:args:get(index: 0);
-			varsExpr: na0:value;
-			hasVars: true;
-		}
-		if { !hasEval } then {
-			if { call:args:length() >= 3 } then {
-				local NamedArg is na1: call:args:get(index: 1);
-				evalExpr: na1:value;
-			} else {
-				local NamedArg is na0: call:args:get(index: 0);
-				evalExpr: na0:value;
-			}
-		}
-		if { !hasIter } then {
-			if { call:args:length() >= 3 } then {
-				local NamedArg is na2: call:args:get(index: 2);
-				iterExpr: na2:value;
-			} else {
-				local NamedArg is na1: call:args:get(index: 1);
-				iterExpr: na1:value;
-			}
-		}
-
-		b:pushScope();
-		if { hasVars } then {
-			match(on: varsExpr, when: [
-				Expression:AnonFn: local Function(Type is rt, [Parameter] is params, [Statement] is bd){
-					times params:length() { (Int is pi)
-						local Parameter is p: params:get(index: pi);
-						local IrType is vty: b:irTypeFor(specType: p:paramType:name);
-						local String is _vtmp: b:nextTmp();
-						local String is slot: "%lvar_{{p:name}}_{{b:tmpCounter}}";
-						local Boolean is vArc: b:isArcTypeNode(t: p:paramType);
-						local Boolean is vBoxed: b:capturedNames:has(key: p:name);
-						local Boolean is vInEntry: b:curBlk:label == 'entry';
-						b:bindLocal(name: p:name, slot: slot, ty: vty, isArc: vArc, specType: p:paramType:name, isBoxed: vBoxed);
-						if { vBoxed } then {
-							b:emit(inst: IrInst:Alloca(slot: slot, ty: IrType:Ptr));
-						} else {
-							b:emit(inst: IrInst:Alloca(slot: slot, ty: vty));
-						}
-						local String is ival: b:emitDefaultVal(ty: vty);
-						if { p:hasDefault } then {
-							local IrType is ity: b:irTypeForSem(st: p:defaultExpr:getSemType());
-							ival: b:lowerExpr(expr: p:defaultExpr);
-							ival: b:castIfNeeded(val: ival, fromTy: ity, toTy: vty);
-						}
-						if { vBoxed } then {
-							local String is boxPtr: b:emitNewBox(initVal: ival, ty: vty, isArc: vArc);
-							b:emit(inst: IrInst:Store(slot: slot, val: boxPtr, ty: IrType:Ptr));
-						} else {
-							b:emit(inst: IrInst:Store(slot: slot, val: ival, ty: vty));
-						}
-					}
-				}
-			], default: {});
-		}
-
-		local String is hdrLbl: b:nextLabel(prefix: 'loop_hdr');
-		local String is bodyLbl: b:nextLabel(prefix: 'loop_body');
-		local String is endLbl: b:nextLabel(prefix: 'loop_end');
-
-		b:terminate(inst: IrInst:Br(target: hdrLbl));
-
-		local IrBlock is hdrBlk: b:curFn:addBlock(label: hdrLbl);
-		b:switchBlock(blk: hdrBlk);
-		local String is condVal: cf:lowerCondExpr(b: b, condExpr: evalExpr);
-		b:terminate(inst: IrInst:CondBr(cond: condVal, thenLabel: bodyLbl, elseLabel: endLbl));
-
-		local IrBlock is bodyBlk: b:curFn:addBlock(label: bodyLbl);
-		b:switchBlock(blk: bodyBlk);
-		lowerLoopBody(b: b, bodyExpr: iterExpr, contLbl: hdrLbl, breakLbl: endLbl);
-
-		local IrBlock is endBlk: b:curFn:addBlock(label: endLbl);
-		b:switchBlock(blk: endBlk);
-		b:popScope();
-	}
-
-	## Lowers a value-yielding inlined closure body in the caller's already-pushed
-	## scope, evaluating the final statement as the yielded value when present.
-	local Function of String is lowerInlineAnonBodyVal(IrBuilder is b, [Statement] is bd, IrType is expectedTy){
-		local String is resVal: '';
-		if { expectedTy != IrType:Void && bd:length() > 0 } then {
-			local Int is lastIdx: bd:length() - 1;
-			while([Int is i: 0], { i < lastIdx && !b:blkTerminated }, {
-				b:lowerStmt(stmt: bd:get(index: i));
-				i++;
-			});
-			if { !b:blkTerminated } then {
-				local Statement is lastStmt: bd:get(index: lastIdx);
-				match(on: lastStmt, when: [
-					Statement:Expr: local Function(Expression is es){
-						local IrType is ety: b:irTypeForSem(st: es:getSemType());
-						if { ety == IrType:Void } then {
-							b:lowerStmt(stmt: lastStmt);
-						} else {
-							local String is ev: b:lowerExpr(expr: es);
-							resVal: b:castIfNeeded(val: ev, fromTy: ety, toTy: expectedTy);
-						}
-					},
-					Statement:Return: local Function(Expression is re, Boolean is hr){
-						if { hr } then {
-							local IrType is rty: b:irTypeForSem(st: re:getSemType());
-							local String is rv: b:lowerExpr(expr: re);
-							resVal: b:castIfNeeded(val: rv, fromTy: rty, toTy: expectedTy);
-						} else {
-							b:lowerStmt(stmt: lastStmt);
-						}
-					}
-				], default: {
-					b:lowerStmt(stmt: lastStmt);
-				});
-			}
-		} else {
-			b:lowerStmts(stmts: bd);
-		}
-		return resVal;
-	}
-
-	## Structurally inlines any [Loops] method whose `Function`-typed parameters
-	## are supplied as inline closure literals: evaluates non-closure arguments in
-	## the caller's scope, lowers the callee's AST body in an isolated hygienic
-	## scope, and expands invocations of its `Function` parameters inline in the
-	## caller's lexical scope (zero closure allocation).
+	## Evaluates non-closure arguments of a structurally-inlined call in the caller's
+	## scope and collects closure-typed arguments into [fnParams].
 	local Function is evalInlineLoopArgs(
 		IrBuilder is b,
 		CallData is call,
@@ -487,14 +345,11 @@ Class is LoopCallLowererHelper{
 					argExpr: call:args:get(index: pi):value;
 				}
 			} else {
-				while([Int is ai: 0], { !hasArg && ai < call:args:length() }, {
-					local NamedArg is na: call:args:get(index: ai);
-					if { na:name == p:name } then {
-						hasArg: true;
-						argExpr: na:value;
-					}
-					ai++;
-				});
+				local Int is matchIdx: findNamedArgIndex(call: call, names: [p:name]);
+				if { matchIdx >= 0 } then {
+					hasArg: true;
+					argExpr: call:args:get(index: matchIdx):value;
+				}
 			}
 			if { p:paramType:name == 'Function' } then {
 				fnParams:set(key: p:name, value: argExpr);
@@ -514,11 +369,15 @@ Class is LoopCallLowererHelper{
 		}
 	}
 
+	## Structurally inlines any method whose `Function`-typed parameters are supplied
+	## as inline closure literals: evaluates non-closure arguments in the caller's
+	## scope, lowers the callee's AST body in an isolated hygienic scope, and expands
+	## invocations of its `Function` parameters inline in the caller's lexical scope.
 	Function of String is lowerStructuralLoopCall(IrBuilder is b, Expression is expr, CallData is call, Member is m){
 		local Int is wantIdx: if({ call:overloadIndex >= 0 }, { call:overloadIndex }, { 0 });
 		local String is clsName: b:resolveInlineTargetClass(call: call);
 		local ClassInfo is targetCls: b:clsMap:get(key: clsName, default: ClassInfo:EMPTY);
-		local Boolean is hasRecv: clsName != 'Loops' && clsName != 'Conditional' && !call:isBareCall;
+		local Boolean is hasRecv: !call:isBareCall && !cf:isControlFlowProvider(clsName: clsName);
 		local String is mKey: "{{clsName}}:{{m:name}}#{{wantIdx}}";
 
 		local String is recvVal: '';
@@ -541,108 +400,63 @@ Class is LoopCallLowererHelper{
 			bindNames: bindNames, bindVals: bindVals, bindTys: bindTys, bindArcs: bindArcs, bindSpecs: bindSpecs
 		);
 
-		# 2. Snapshot caller's lexical scope and any outer inline-loop state.
-		local InlineScopeSnapshot is prevCallerSnap: InlineScopeSnapshot:captureCaller(b: b);
-		local InlineScopeSnapshot is callerSnap: InlineScopeSnapshot:captureActive(b: b);
-
-		# 3. Install caller snapshot and a clean lexical scope for the callee body.
-		callerSnap:restoreCaller(b: b);
-		InlineScopeSnapshot:clearActiveScope(b: b);
-		b:inlineFnParams: fnParams;
-		b:inInlineLoopCallee: true;
-		local Map of Boolean is calleeActive: Map();
-		local Array of String is caKeys: callerSnap:activeMethods:keys();
-		times caKeys:length() { (Int is ki)
-			calleeActive:set(key: caKeys:get(index: ki, default: ''), value: true);
-		}
-		calleeActive:set(key: mKey, value: true);
-		b:inlineActiveMethods: calleeActive;
-
-		# 4. Bind receiver (if any) and non-Function parameters into the callee's clean scope.
-		if { hasRecv } then {
-			b:currentClass: clsName;
-			b:currentClassInfo: targetCls;
-		}
-		b:pushScope();
-		if { hasRecv } then {
-			local String is _stmp: b:nextTmp();
-			local String is selfSlot: "%ilp_self_{{b:tmpCounter}}";
-			b:bindLocal(name: ':', slot: selfSlot, ty: IrType:Ptr, isArc: false, specType: clsName, isBoxed: false);
-			b:emit(inst: IrInst:Alloca(slot: selfSlot, ty: IrType:Ptr));
-			b:emit(inst: IrInst:Store(slot: selfSlot, val: recvVal, ty: IrType:Ptr));
-		}
-		times bindNames:length() { (Int is bi)
-			local String is bn: bindNames:get(index: bi);
-			local String is bv: bindVals:get(index: bi);
-			local IrType is bty: bindTys:get(index: bi);
-			local Boolean is barc: bindArcs:get(index: bi);
-			local String is bspec: bindSpecs:get(index: bi);
-			local String is _btmp: b:nextTmp();
-			local String is slot: "%ilp_{{bn}}_{{b:tmpCounter}}";
-			b:bindLocal(name: bn, slot: slot, ty: bty, isArc: barc, specType: bspec, isBoxed: false);
-			b:emit(inst: IrInst:Alloca(slot: slot, ty: bty));
-			b:emit(inst: IrInst:Store(slot: slot, val: bv, ty: bty));
-		}
-
-		# 5. Lower the callee's body with an inline return target so any `return`
-		#    in the loop method exits the inlined loop rather than the caller.
-		local IrType is retTy: b:irTypeForSem(st: expr:getSemType());
-		local String is endLbl: b:nextLabel(prefix: 'iloop_end');
-		local String is resSlot: '';
-		if { retTy != IrType:Void } then {
-			local String is _rtmp: b:nextTmp();
-			resSlot: "%iloop_res_{{b:tmpCounter}}";
-			b:emit(inst: IrInst:Alloca(slot: resSlot, ty: retTy));
-			b:emit(inst: IrInst:Store(slot: resSlot, val: b:emitDefaultVal(ty: retTy), ty: retTy));
-		}
-		local String is prevRetSlot: b:inlineReturnSlot;
-		local String is prevRetEnd: b:inlineReturnEndLbl;
-		local IrType is prevRetTy: b:inlineReturnTy;
-		b:inlineReturnSlot: resSlot;
-		b:inlineReturnEndLbl: endLbl;
-		b:inlineReturnTy: retTy;
-
-		b:lowerStmts(stmts: m:body);
-		if { !b:blkTerminated } then {
-			b:terminate(inst: IrInst:Br(target: endLbl));
-		}
-
-		b:inlineReturnSlot: prevRetSlot;
-		b:inlineReturnEndLbl: prevRetEnd;
-		b:inlineReturnTy: prevRetTy;
-
-		local IrBlock is endBlk: b:curFn:addBlock(label: endLbl);
-		b:switchBlock(blk: endBlk);
 		local String is outVal: '0';
-		if { retTy != IrType:Void } then {
-			outVal: b:nextTmp();
-			b:emit(inst: IrInst:Load(dst: outVal, slot: resSlot, ty: retTy));
-		}
+		InlineScopeSnapshot:inCalleeScope(
+			b: b, fnParams: fnParams, activeKey: mKey,
+			hasRecv: hasRecv, clsName: clsName, clsInfo: targetCls,
+			body: {
+				if { hasRecv } then {
+					bindLocalSlot(
+						b: b, name: ':', slotPrefix: 'ilp_self',
+						ty: IrType:Ptr, isArc: false, specType: clsName, isBoxed: false, initVal: recvVal
+					);
+				}
+				times bindNames:length() { (Int is bi)
+					local String is bn: bindNames:get(index: bi);
+					bindLocalSlot(
+						b: b, name: bn, slotPrefix: "ilp_{{bn}}",
+						ty: bindTys:get(index: bi), isArc: bindArcs:get(index: bi),
+						specType: bindSpecs:get(index: bi), isBoxed: false, initVal: bindVals:get(index: bi)
+					);
+				}
 
-		b:popScope();
+				local IrType is retTy: b:irTypeForSem(st: expr:getSemType());
+				local String is endLbl: b:nextLabel(prefix: 'iloop_end');
+				local String is resSlot: '';
+				if { retTy != IrType:Void } then {
+					resSlot: b:nextSlot(prefix: 'iloop_res');
+					b:emitAllocaInit(slot: resSlot, ty: retTy, val: b:emitDefaultVal(ty: retTy));
+				}
 
-		# 6. Restore caller's lexical scope and outer inline-loop state.
-		callerSnap:restoreActive(b: b);
-		prevCallerSnap:restoreCaller(b: b);
+				b:withInlineReturn(slot: resSlot, endLbl: endLbl, retTy: retTy, body: {
+					b:lowerStmts(stmts: m:body);
+					if { !b:blkTerminated } then {
+						b:terminate(inst: IrInst:Br(target: endLbl));
+					}
+				});
+
+				b:enterBlock(label: endLbl);
+				if { retTy != IrType:Void } then {
+					outVal: b:emitLoadSlot(slot: resSlot, ty: retTy);
+				}
+			}
+		);
 
 		return outVal;
 	}
 
-	## Expands an invocation of an inlined `Function` parameter (e.g. `worker(idx)`
-	## or `action(list:get(index: idx))`) inside an inlined [Loops] body: evaluates
-	## arguments in the callee's scope, then switches to the caller's lexical scope
-	## to bind the closure's parameters and lower its body inline.
+	## Expands an invocation of an inlined `Function` parameter inside an inlined
+	## callee body: evaluates arguments in the callee's scope, then switches to the
+	## caller's lexical scope to bind the closure's parameters and lower its body.
 	Function of String is lowerInlineFnParamCall(IrBuilder is b, Expression is expr, CallData is call){
-		# 1. Evaluate call arguments in the callee's scope.
 		local [String] is argNames: [];
 		local [String] is argVals: [];
 		local [IrType] is argTys: [];
 		local [String] is argSpecs: [];
 		times call:args:length() { (Int is ai)
 			local NamedArg is na: call:args:get(index: ai);
-			local String is av: b:lowerExpr(expr: na:value);
 			argNames:push(item: na:name);
-			argVals:push(item: av);
+			argVals:push(item: b:lowerExpr(expr: na:value));
 			argTys:push(item: b:irTypeForSem(st: na:value:getSemType()));
 			argSpecs:push(item: na:value:getSemType():toKey());
 		}
@@ -665,100 +479,71 @@ Class is LoopCallLowererHelper{
 		Boolean is isAnyRet
 	){
 		local Expression is fnExpr: b:inlineFnParams:get(key: fnName, default: Expression:Unknown);
-
-		# 2. Save callee scope and switch to caller's lexical scope.
-		local InlineScopeSnapshot is calleeSnap: InlineScopeSnapshot:captureActive(b: b);
-		InlineScopeSnapshot:captureCaller(b: b):restoreActive(b: b);
-
-		# 3. Bind the closure's parameters and lower its body in the caller's scope.
 		local String is resVal: '0';
-		match(on: fnExpr, when: [
-			Expression:AnonFn: local Function(Type is rt, [Parameter] is ps, [Statement] is bd){
-				b:pushScope();
-				local Map of Boolean is paramCaptured: b:computeCapturedParamNames(params: ps, stmts: bd);
-				times ps:length() { (Int is pi)
-					local Parameter is p: ps:get(index: pi);
-					local Int is matchIdx: -1;
-					while([Int is aj: 0], { matchIdx < 0 && aj < argNames:length() }, {
-						if { argNames:get(index: aj) == p:name } then { matchIdx: aj; }
-						aj++;
-					});
-					if { matchIdx < 0 && pi < argVals:length() } then { matchIdx: pi; }
-					if { matchIdx >= 0 } then {
-						local String is av: argVals:get(index: matchIdx);
-						local IrType is aty: argTys:get(index: matchIdx);
-						local String is aspec: argSpecs:get(index: matchIdx);
-						local Boolean is hasDeclTy: p:paramType:name != '' && p:paramType:name != 'Any';
-						local IrType is pty: if({ hasDeclTy }, { b:irTypeForNode(t: p:paramType) }, { aty });
-						local String is pSpec: if({ hasDeclTy }, { p:paramType:name }, { aspec });
-						local Boolean is pArc: if({ hasDeclTy }, { b:isArcTypeNode(t: p:paramType) }, { pty == IrType:Ptr });
-						local Boolean is pBoxed: paramCaptured:has(key: p:name);
-						local String is boundVal: b:castIfNeeded(val: av, fromTy: aty, toTy: pty);
-						local String is _ptmp: b:nextTmp();
-						local String is slot: "%lidx_{{p:name}}_{{b:tmpCounter}}";
-						b:bindLocal(name: p:name, slot: slot, ty: pty, isArc: pArc, specType: pSpec, isBoxed: pBoxed);
-						if { pBoxed } then {
-							b:emit(inst: IrInst:Alloca(slot: slot, ty: IrType:Ptr));
-							local String is boxPtr: b:emitNewBox(initVal: boundVal, ty: pty, isArc: pArc);
-							b:emit(inst: IrInst:Store(slot: slot, val: boxPtr, ty: IrType:Ptr));
-						} else {
-							b:emit(inst: IrInst:Alloca(slot: slot, ty: pty));
-							b:emit(inst: IrInst:Store(slot: slot, val: boundVal, ty: pty));
+
+		InlineScopeSnapshot:inCallerScope(b: b, body: {
+			match(on: fnExpr, when: [
+				Expression:AnonFn: local Function(Type is rt, [Parameter] is ps, [Statement] is bd){
+					b:pushScope();
+					local Map of Boolean is paramCaptured: b:computeCapturedParamNames(params: ps, stmts: bd);
+					times ps:length() { (Int is pi)
+						local Parameter is p: ps:get(index: pi);
+						local Int is matchIdx: -1;
+						while([Int is aj: 0], { matchIdx < 0 && aj < argNames:length() }, {
+							if { argNames:get(index: aj) == p:name } then { matchIdx: aj; }
+							aj++;
+						});
+						if { matchIdx < 0 && pi < argVals:length() } then { matchIdx: pi; }
+						if { matchIdx >= 0 } then {
+							local String is av: argVals:get(index: matchIdx);
+							local IrType is aty: argTys:get(index: matchIdx);
+							local String is aspec: argSpecs:get(index: matchIdx);
+							local Boolean is hasDeclTy: p:paramType:name != '' && p:paramType:name != 'Any';
+							local IrType is pty: if({ hasDeclTy }, { b:irTypeForNode(t: p:paramType) }, { aty });
+							local String is pSpec: if({ hasDeclTy }, { p:paramType:name }, { aspec });
+							local Boolean is pArc: if({ hasDeclTy }, { b:isArcTypeNode(t: p:paramType) }, { pty == IrType:Ptr });
+							local String is boundVal: b:castIfNeeded(val: av, fromTy: aty, toTy: pty);
+							bindLocalSlot(
+								b: b, name: p:name, slotPrefix: "lidx_{{p:name}}",
+								ty: pty, isArc: pArc, specType: pSpec,
+								isBoxed: paramCaptured:has(key: p:name), initVal: boundVal
+							);
 						}
 					}
-				}
 
-				local IrType is effRetTy: retTy;
-				if { isAnyRet && (rt:name == '' || rt:name == 'Void') } then {
-					effRetTy: IrType:Void;
-				}
-				local String is fnEndLbl: b:nextLabel(prefix: 'inlfn_end');
-				local String is prevRetSlot: b:inlineReturnSlot;
-				local String is prevRetEnd: b:inlineReturnEndLbl;
-				local IrType is prevRetTy: b:inlineReturnTy;
-				if { effRetTy != IrType:Void } then {
-					local String is _ftmp: b:nextTmp();
-					local String is fnResSlot: "%inlfn_res_{{b:tmpCounter}}";
-					b:emit(inst: IrInst:Alloca(slot: fnResSlot, ty: effRetTy));
-					b:emit(inst: IrInst:Store(slot: fnResSlot, val: b:emitDefaultVal(ty: effRetTy), ty: effRetTy));
-					b:inlineReturnSlot: fnResSlot;
-					b:inlineReturnEndLbl: fnEndLbl;
-					b:inlineReturnTy: effRetTy;
-					local String is yielded: lowerInlineAnonBodyVal(b: b, bd: bd, expectedTy: effRetTy);
-					if { !b:blkTerminated } then {
-						if { yielded != '' } then {
-							b:emit(inst: IrInst:Store(slot: fnResSlot, val: yielded, ty: effRetTy));
-						}
-						b:terminate(inst: IrInst:Br(target: fnEndLbl));
+					local IrType is effRetTy: retTy;
+					if { isAnyRet && (rt:name == '' || b:irTypeForNode(t: rt) == IrType:Void) } then {
+						effRetTy: IrType:Void;
 					}
-					b:inlineReturnSlot: prevRetSlot;
-					b:inlineReturnEndLbl: prevRetEnd;
-					b:inlineReturnTy: prevRetTy;
-					local IrBlock is fnEndBlk: b:curFn:addBlock(label: fnEndLbl);
-					b:switchBlock(blk: fnEndBlk);
-					resVal: b:nextTmp();
-					b:emit(inst: IrInst:Load(dst: resVal, slot: fnResSlot, ty: effRetTy));
-				} else {
-					b:inlineReturnSlot: '';
-					b:inlineReturnEndLbl: fnEndLbl;
-					b:inlineReturnTy: IrType:Void;
-					b:lowerStmts(stmts: bd);
-					if { !b:blkTerminated } then {
-						b:terminate(inst: IrInst:Br(target: fnEndLbl));
+					local String is fnEndLbl: b:nextLabel(prefix: 'inlfn_end');
+					if { effRetTy != IrType:Void } then {
+						local String is fnResSlot: b:nextSlot(prefix: 'inlfn_res');
+						b:emitAllocaInit(slot: fnResSlot, ty: effRetTy, val: b:emitDefaultVal(ty: effRetTy));
+						b:withInlineReturn(slot: fnResSlot, endLbl: fnEndLbl, retTy: effRetTy, body: {
+							local String is yielded: cf:lowerAnonBodyVal(b: b, bd: bd, expectedTy: effRetTy);
+							if { !b:blkTerminated } then {
+								if { yielded != '' } then {
+									b:emit(inst: IrInst:Store(slot: fnResSlot, val: yielded, ty: effRetTy));
+								}
+								b:terminate(inst: IrInst:Br(target: fnEndLbl));
+							}
+						});
+						b:enterBlock(label: fnEndLbl);
+						resVal: b:emitLoadSlot(slot: fnResSlot, ty: effRetTy);
+					} else {
+						b:withInlineReturn(slot: '', endLbl: fnEndLbl, retTy: IrType:Void, body: {
+							b:lowerStmts(stmts: bd);
+							if { !b:blkTerminated } then {
+								b:terminate(inst: IrInst:Br(target: fnEndLbl));
+							}
+						});
+						b:enterBlock(label: fnEndLbl);
+						if { retTy == IrType:Ptr } then { resVal: 'null'; }
 					}
-					b:inlineReturnSlot: prevRetSlot;
-					b:inlineReturnEndLbl: prevRetEnd;
-					b:inlineReturnTy: prevRetTy;
-					local IrBlock is fnEndBlk: b:curFn:addBlock(label: fnEndLbl);
-					b:switchBlock(blk: fnEndBlk);
-					if { retTy == IrType:Ptr } then { resVal: 'null'; }
+					b:popScope();
 				}
-				b:popScope();
-			}
-		], default: {});
-
-		# 4. Restore callee scope.
-		calleeSnap:restoreActive(b: b);
+			], default: {});
+		});
 
 		return resVal;
 	}

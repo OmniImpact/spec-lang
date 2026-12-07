@@ -1,5 +1,5 @@
 #! Package base:compiler:llvm
-#! Plugin manifest and loader for CallLowerer subclasses.
+#! Plugin manifest and type-safe loader for CallLowerer subclasses.
 
 Class is CallLowererRegistry{
 	replace [String] is namespace: ['base', 'compiler', 'llvm'];
@@ -17,13 +17,16 @@ Class is CallLowererRegistry{
 			ArrayCallLowerer,
 			ByteCallLowerer,
 			MapCallLowerer
-		]],
-		['base', 'struct', Array],
-		['base', 'struct', as Sort()]
+		]]
 	];
 
+	local Function of Boolean is precedes(CallLowerer is a, CallLowerer is b){
+		if { a:order() != b:order() } then { return a:order() < b:order(); }
+		return a:name() < b:name();
+	}
+
 	Function of [CallLowerer] is loadAll(){
-		local Array of Any is found: Array([
+		local [CallLowerer] is all: [
 			ControlFlowCallLowerer(),
 			SysinternalCallLowerer(),
 			MemCallLowerer(),
@@ -34,20 +37,17 @@ Class is CallLowererRegistry{
 			ArrayCallLowerer(),
 			ByteCallLowerer(),
 			MapCallLowerer()
-		]);
-		Sort:sortBy(values: found, compare: local Function of Int(Any is a, Any is b){
-			local CallLowerer is ca: a as CallLowerer;
-			local CallLowerer is cb: b as CallLowerer;
-			if { ca:order() != cb:order() } then { return ca:order() - cb:order(); }
-			if { ca:name() < cb:name() } then { return -1; }
-			if { ca:name() > cb:name() } then { return 1; }
-			return 0;
-		});
+		];
 		local [CallLowerer] is out: [];
-		local Int is i: 0;
-		while { i < found:length() } {
-			out:push(item: found:get(index: i) as CallLowerer);
-			i++;
+		times all:length() { (Int is i)
+			local CallLowerer is item: all:get(index: i);
+			out:push(item: item);
+			local Int is j: out:length() - 1;
+			while { j > 0 && precedes(a: item, b: out:get(index: j - 1)) } {
+				out:set(index: j, item: out:get(index: j - 1));
+				j--;
+			}
+			out:set(index: j, item: item);
 		}
 		return out;
 	}

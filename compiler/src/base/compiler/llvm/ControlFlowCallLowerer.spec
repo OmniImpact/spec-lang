@@ -7,7 +7,7 @@ Class of CallLowerer is ControlFlowCallLowerer{
 	merge [[String]] is using: [
 		['base', 'compiler', 'llvm', [CallLowerer, IrBuilder, LoopCallLowererHelper]],
 		['base', 'compiler', 'ast', [Member, Expression, Statement, Parameter, Type, CallData, NamedArg]],
-		['base', 'compiler', 'ir', [IrType, IrInst, IrBlock]]
+		['base', 'compiler', 'ir', [IrType, IrInst]]
 	];
 
 	replace Function is init(){
@@ -283,6 +283,53 @@ Class of CallLowerer is ControlFlowCallLowerer{
 		}
 	}
 
+	## Returns true if [clsName] is one of the stateless control-flow provider classes
+	## (`Loops` or `Conditional`) whose methods do not take an instance receiver.
+	Function of Boolean is isControlFlowProvider(String is clsName){
+		return clsName == 'Loops' || clsName == 'Conditional';
+	}
+
+	## Lowers a value-yielding anonymous-function body in the caller's already-pushed
+	## scope, evaluating the final statement as the yielded value when present.
+	Function of String is lowerAnonBodyVal(IrBuilder is b, [Statement] is bd, IrType is expectedTy){
+		local String is resVal: '';
+		if { expectedTy != IrType:Void && bd:length() > 0 } then {
+			local Int is lastIdx: bd:length() - 1;
+			while([Int is i: 0], { i < lastIdx && !b:blkTerminated }, {
+				b:lowerStmt(stmt: bd:get(index: i));
+				i++;
+			});
+			if { !b:blkTerminated } then {
+				local Statement is lastStmt: bd:get(index: lastIdx);
+				match(on: lastStmt, when: [
+					Statement:Expr: local Function(Expression is es){
+						local IrType is ety: b:irTypeForSem(st: es:getSemType());
+						if { ety == IrType:Void } then {
+							b:lowerStmt(stmt: lastStmt);
+						} else {
+							local String is ev: b:lowerExpr(expr: es);
+							resVal: b:castIfNeeded(val: ev, fromTy: ety, toTy: expectedTy);
+						}
+					},
+					Statement:Return: local Function(Expression is re, Boolean is hr){
+						if { hr } then {
+							local IrType is rty: b:irTypeForSem(st: re:getSemType());
+							local String is rv: b:lowerExpr(expr: re);
+							resVal: b:castIfNeeded(val: rv, fromTy: rty, toTy: expectedTy);
+						} else {
+							b:lowerStmt(stmt: lastStmt);
+						}
+					}
+				], default: {
+					b:lowerStmt(stmt: lastStmt);
+				});
+			}
+		} else {
+			b:lowerStmts(stmts: bd);
+		}
+		return resVal;
+	}
+
 	Function of String is lowerBlockExprVal(IrBuilder is b, Expression is blkExpr, IrType is expectedTy){
 		local String is resVal: '';
 		local Boolean is handled: false;
@@ -290,33 +337,7 @@ Class of CallLowerer is ControlFlowCallLowerer{
 			Expression:AnonFn: local Function(Type is rt, [Parameter] is ps, [Statement] is bd){
 				handled: true;
 				b:pushScope();
-				if { expectedTy != IrType:Void && bd:length() > 0 } then {
-					local Int is lastIdx: bd:length() - 1;
-					times lastIdx { (Int is i)
-						b:lowerStmt(stmt: bd:get(index: i));
-					}
-					local Statement is lastStmt: bd:get(index: lastIdx);
-					match(on: lastStmt, when: [
-						Statement:Expr: local Function(Expression is es){
-							local IrType is ety: b:irTypeForSem(st: es:getSemType());
-							local String is ev: b:lowerExpr(expr: es);
-							resVal: b:castIfNeeded(val: ev, fromTy: ety, toTy: expectedTy);
-						},
-						Statement:Return: local Function(Expression is re, Boolean is hr){
-							if { hr } then {
-								local IrType is rty: b:irTypeForSem(st: re:getSemType());
-								local String is rv: b:lowerExpr(expr: re);
-								resVal: b:castIfNeeded(val: rv, fromTy: rty, toTy: expectedTy);
-							} else {
-								b:lowerStmt(stmt: lastStmt);
-							}
-						}
-					], default: {
-						b:lowerStmt(stmt: lastStmt);
-					});
-				} else {
-					b:lowerStmts(stmts: bd);
-				}
+				resVal: lowerAnonBodyVal(b: b, bd: bd, expectedTy: expectedTy);
 				b:popScope();
 			},
 			Expression:Ident: local Function(String is idNm){
@@ -372,8 +393,7 @@ Class of CallLowerer is ControlFlowCallLowerer{
 		local Boolean is yieldVal: resTy != IrType:Void && hasElse;
 		local String is resSlot: '';
 		if { yieldVal } then {
-			local String is _rtmp: b:nextTmp();
-			resSlot: "%if_res_{{b:tmpCounter}}";
+			resSlot: b:nextSlot(prefix: 'if_res');
 			b:emit(inst: IrInst:Alloca(slot: resSlot, ty: resTy));
 		}
 
@@ -385,19 +405,12 @@ Class of CallLowerer is ControlFlowCallLowerer{
 
 		b:terminate(inst: IrInst:CondBr(cond: condVal, thenLabel: thenLbl, elseLabel: elseLbl));
 
-		local IrBlock is thenBlk: b:curFn:addBlock(label: thenLbl);
-		b:switchBlock(blk: thenBlk);
+		b:enterBlock(label: thenLbl);
 		if { yieldVal } then {
-			local String is prevRetSlot: b:inlineReturnSlot;
-			local String is prevRetEnd: b:inlineReturnEndLbl;
-			local IrType is prevRetTy: b:inlineReturnTy;
-			b:inlineReturnSlot: resSlot;
-			b:inlineReturnEndLbl: endLbl;
-			b:inlineReturnTy: resTy;
-			local String is tv: lowerBlockExprVal(b: b, blkExpr: thenNa:value, expectedTy: resTy);
-			b:inlineReturnSlot: prevRetSlot;
-			b:inlineReturnEndLbl: prevRetEnd;
-			b:inlineReturnTy: prevRetTy;
+			local String is tv: '';
+			b:withInlineReturn(slot: resSlot, endLbl: endLbl, retTy: resTy, body: {
+				tv: lowerBlockExprVal(b: b, blkExpr: thenNa:value, expectedTy: resTy);
+			});
 			if { !b:blkTerminated } then {
 				if { tv != '' } then {
 					b:emit(inst: IrInst:Store(slot: resSlot, val: tv, ty: resTy));
@@ -412,19 +425,12 @@ Class of CallLowerer is ControlFlowCallLowerer{
 		}
 
 		if { hasElse } then {
-			local IrBlock is elseBlk: b:curFn:addBlock(label: elseLbl);
-			b:switchBlock(blk: elseBlk);
+			b:enterBlock(label: elseLbl);
 			if { yieldVal } then {
-				local String is prevRetSlot2: b:inlineReturnSlot;
-				local String is prevRetEnd2: b:inlineReturnEndLbl;
-				local IrType is prevRetTy2: b:inlineReturnTy;
-				b:inlineReturnSlot: resSlot;
-				b:inlineReturnEndLbl: endLbl;
-				b:inlineReturnTy: resTy;
-				local String is ev: lowerBlockExprVal(b: b, blkExpr: elseNa:value, expectedTy: resTy);
-				b:inlineReturnSlot: prevRetSlot2;
-				b:inlineReturnEndLbl: prevRetEnd2;
-				b:inlineReturnTy: prevRetTy2;
+				local String is ev: '';
+				b:withInlineReturn(slot: resSlot, endLbl: endLbl, retTy: resTy, body: {
+					ev: lowerBlockExprVal(b: b, blkExpr: elseNa:value, expectedTy: resTy);
+				});
 				if { !b:blkTerminated } then {
 					if { ev != '' } then {
 						b:emit(inst: IrInst:Store(slot: resSlot, val: ev, ty: resTy));
@@ -439,15 +445,12 @@ Class of CallLowerer is ControlFlowCallLowerer{
 			}
 		}
 
-		local IrBlock is endBlk: b:curFn:addBlock(label: endLbl);
-		b:switchBlock(blk: endBlk);
+		b:enterBlock(label: endLbl);
 		if { hasFinally } then {
 			lowerBlockExpr(b: b, blkExpr: finallyNa:value);
 		}
 		if { yieldVal } then {
-			local String is outVal: b:nextTmp();
-			b:emit(inst: IrInst:Load(dst: outVal, slot: resSlot, ty: resTy));
-			return outVal;
+			return b:emitLoadSlot(slot: resSlot, ty: resTy);
 		}
 		return '0';
 	}
@@ -486,22 +489,16 @@ Class of CallLowerer is ControlFlowCallLowerer{
 		# raiseError statements branch to the local catch while the catch
 		# context is set.
 		local String is savedCatch: b:curInlineCatchLbl;
-		local String is prevRetSlot: b:inlineReturnSlot;
-		local String is prevRetEnd: b:inlineReturnEndLbl;
-		local IrType is prevRetTy: b:inlineReturnTy;
 		b:curInlineCatchLbl: catchLbl;
+		local String is bodyVal: '';
 		if { yieldVal } then {
-			b:inlineReturnSlot: resSlot;
-			b:inlineReturnEndLbl: endLbl;
-			b:inlineReturnTy: resTy;
+			b:withInlineReturn(slot: resSlot, endLbl: endLbl, retTy: resTy, body: {
+				bodyVal: lowerBlockExprVal(b: b, blkExpr: bodyNa:value, expectedTy: resTy);
+			});
+		} else {
+			bodyVal: lowerBlockExprVal(b: b, blkExpr: bodyNa:value, expectedTy: resTy);
 		}
-		local String is bodyVal: lowerBlockExprVal(b: b, blkExpr: bodyNa:value, expectedTy: resTy);
 		b:curInlineCatchLbl: savedCatch;
-		if { yieldVal } then {
-			b:inlineReturnSlot: prevRetSlot;
-			b:inlineReturnEndLbl: prevRetEnd;
-			b:inlineReturnTy: prevRetTy;
-		}
 		if { !b:blkTerminated } then {
 			if { yieldVal && bodyVal != '' } then {
 				b:emit(inst: IrInst:Store(slot: resSlot, val: bodyVal, ty: resTy));
@@ -517,8 +514,7 @@ Class of CallLowerer is ControlFlowCallLowerer{
 			b:terminate(inst: IrInst:CondBr(cond: noPend, thenLabel: endLbl, elseLabel: catchLbl));
 		}
 
-		local IrBlock is catchBlk: b:curFn:addBlock(label: catchLbl);
-		b:switchBlock(blk: catchBlk);
+		b:enterBlock(label: catchLbl);
 		local String is errAddr: b:nextTmp();
 		b:emit(inst: IrInst:IrCall(dst: errAddr, hasDst: true, retType: IrType:I64, callee: 'Pool_takePendingError', argTypes: [IrType:Ptr], args: ['null']));
 		local String is errPtr: b:nextTmp();
@@ -530,21 +526,17 @@ Class of CallLowerer is ControlFlowCallLowerer{
 					local Parameter is p: ps:get(index: 0);
 					local String is slot: b:nextTmp();
 					b:bindLocal(name: p:name, slot: slot, ty: IrType:Ptr, isArc: true, specType: 'SpecError', isBoxed: false);
-					b:emit(inst: IrInst:Alloca(slot: slot, ty: IrType:Ptr));
-					b:emit(inst: IrInst:Store(slot: slot, val: errPtr, ty: IrType:Ptr));
+					b:emitAllocaInit(slot: slot, ty: IrType:Ptr, val: errPtr);
 				}
 			}
 		], default: {});
+		local String is guardVal: '';
 		if { yieldVal } then {
-			b:inlineReturnSlot: resSlot;
-			b:inlineReturnEndLbl: endLbl;
-			b:inlineReturnTy: resTy;
-		}
-		local String is guardVal: lowerBlockExprVal(b: b, blkExpr: guardNa:value, expectedTy: resTy);
-		if { yieldVal } then {
-			b:inlineReturnSlot: prevRetSlot;
-			b:inlineReturnEndLbl: prevRetEnd;
-			b:inlineReturnTy: prevRetTy;
+			b:withInlineReturn(slot: resSlot, endLbl: endLbl, retTy: resTy, body: {
+				guardVal: lowerBlockExprVal(b: b, blkExpr: guardNa:value, expectedTy: resTy);
+			});
+		} else {
+			guardVal: lowerBlockExprVal(b: b, blkExpr: guardNa:value, expectedTy: resTy);
 		}
 		if { !b:blkTerminated } then {
 			if { yieldVal && guardVal != '' } then {
@@ -553,12 +545,9 @@ Class of CallLowerer is ControlFlowCallLowerer{
 			b:terminate(inst: IrInst:Br(target: endLbl));
 		}
 
-		local IrBlock is endBlk: b:curFn:addBlock(label: endLbl);
-		b:switchBlock(blk: endBlk);
+		b:enterBlock(label: endLbl);
 		if { yieldVal } then {
-			local String is rv: b:nextTmp();
-			b:emit(inst: IrInst:Load(dst: rv, slot: resSlot, ty: resTy));
-			return rv;
+			return b:emitLoadSlot(slot: resSlot, ty: resTy);
 		}
 		return '0';
 	}

@@ -7,7 +7,7 @@
 ## `if(...)`. THE IMPLEMENTATION LIVES HERE, composed from the
 ## iteration floor's single primitive (base:sysinternal:Loops:while —
 ## the loop-shape counterpart of the conditional floor's branch). The
-## compiler additionally inlines the literal-closure forms as native C
+## compiler additionally inlines the literal-closure forms as native
 ## loops (zero allocation) — the same two-tier shape as Conditional:if:
 ## the inline is the fast path for inline literals, and THIS body is
 ## the runtime path a call follows when its closures are not inline
@@ -35,18 +35,11 @@ Class is Loops{
 	## The Loop protocol, composed from the floor's while: run while
 	## [loop] evaluates true, the iteration's `false` return breaks,
 	## a halt on [control] breaks, and the completion callback fires
-	## after the loop ends either way — the same tail the compile-time
-	## inline emits. The continue flag rides a reference cell (an
-	## Array box): the runtime closures capture frame locals by value,
-	## and a shared flag must be reachable through a pointer capture.
+	## after the loop ends either way.
 	##
 	## @param loop: The [Loop] instance executing iterations.
 	## @param control: Optional [LoopControl] coordinator.
 	Function is run(Loop is loop, LoopControl is control: LoopControl()){
-		# BRIDGE (transitional): the completion poll re-enters with the
-		# control's real methods in the next landing; LoopControl is
-		# graduating from a runtime-bound declaration to a real class and
-		# the prelude accessors die in the same landing.
 		local Boolean is running: true;
 		base:sysinternal:Loops:while(
 			evaluate: { return running && loop:evaluate(); },
@@ -60,7 +53,8 @@ Class is Loops{
 	## Repeatedly executes [iteration] while [evaluate] returns `true`.
 	##
 	## The floor primitive directly: the construct IS the primitive's
-	## shape.
+	## shape. Also supports the 3-argument compile-time scoping form
+	## `while([Type is name: init, ...], { evaluate }, { iteration })`.
 	##
 	## @param evaluate: Predicate closure returning `true` to continue.
 	## @param iteration: Body closure executed on each step.
@@ -86,11 +80,8 @@ Class is Loops{
 
 	## Executes [worker] exactly [count] times.
 	##
-	## Composed from the floor's while over a counter. The counter
-	## rides a reference cell (an Array box): the runtime closures
-	## capture frame locals by value, and the counter must be shared
-	## between the predicate and the step — a plain frame local would
-	## live in two snapshots and never advance.
+	## Composed from the floor's while over a local counter shared
+	## between the predicate and step closures.
 	##
 	## @param count: The iteration count.
 	## @param worker: Body closure executed on each step.

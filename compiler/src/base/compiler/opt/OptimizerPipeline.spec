@@ -1,6 +1,6 @@
 #! Package base:compiler:opt
-#! Registers SpecOptimizer passes explicitly and runs them in deterministic
-#! (order, name) order over an IrModule.
+#! Registers SpecOptimizer passes in a type-safe list and runs them in
+#! deterministic (order, name) order over an IrModule.
 
 Class is OptimizerPipeline{
 	replace [String] is namespace: ['base', 'compiler', 'opt'];
@@ -11,8 +11,7 @@ Class is OptimizerPipeline{
 			WrapperUnwrapPass, ConcatFusionPass, InlineHintPass, DevirtPass
 		]],
 		['base', 'compiler', 'ir', IrModule],
-		['base', 'struct', Array],
-		['base', 'struct', as Sort()]
+		['base', 'struct', Array]
 	];
 
 	[SpecOptimizer] is passes: [];
@@ -22,50 +21,49 @@ Class is OptimizerPipeline{
 		if { assumeSimd } then {
 			foldPass:foldSimdTrue: true;
 		}
-		local Array of Any is found: Array([
+		local [SpecOptimizer] is defaults: [
 			foldPass,
+			DevirtPass(),
 			ArcPeepholePass(),
-			PoolElisionPass(),
+			PoolElisionPass(passOrder: 20, passName: 'pool-elision'),
 			WrapperUnwrapPass(),
 			ConcatFusionPass(),
-			InlineHintPass(),
-			DevirtPass()
-		]);
-		Sort:sortBy(values: found, compare: local Function of Int(Any is a, Any is b){
-			local SpecOptimizer is pa: a as SpecOptimizer;
-			local SpecOptimizer is pb: b as SpecOptimizer;
-			if { pa:order() != pb:order() } then { return pa:order() - pb:order(); }
-			if { pa:name() < pb:name() } then { return -1; }
-			if { pa:name() > pb:name() } then { return 1; }
-			return 0;
-		});
-		local Int is i: 0;
-		while { i < found:length() } {
-			local SpecOptimizer is p: found:get(index: i) as SpecOptimizer;
-			passes:push(item: p);
-			i++;
+			PoolElisionPass(passOrder: 34, passName: 'pool-elision-cleanup'),
+			InlineHintPass()
+		];
+		times defaults:length() { (Int is i)
+			register(pass: defaults:get(index: i));
 		}
+	}
+
+	## Inserts [pass] into [passes] maintaining deterministic (order, name) order.
+	Function is register(SpecOptimizer is pass){
+		passes:push(item: pass);
+		local Int is j: passes:length() - 1;
+		while { j > 0 && precedes(a: pass, b: passes:get(index: j - 1)) } {
+			passes:set(index: j, item: passes:get(index: j - 1));
+			j--;
+		}
+		passes:set(index: j, item: pass);
+	}
+
+	local Function of Boolean is precedes(SpecOptimizer is a, SpecOptimizer is b){
+		if { a:order() != b:order() } then { return a:order() < b:order(); }
+		return a:name() < b:name();
 	}
 
 	## Returns a comma-separated summary of the active pass names in execution order.
 	Function of String is passNames(){
 		local Array of String is names: Array();
-		local Int is i: 0;
-		while { i < passes:length() } {
+		times passes:length() { (Int is i)
 			names:add(item: passes:get(index: i):name());
-			i++;
 		}
 		return names:join(separator: ', ');
 	}
 
 	Function is run(IrModule is mod){
-		local Int is i: 0;
-		while { i < passes:length() } {
-			local SpecOptimizer is pass: passes:get(index: i);
-			pass:runOnModule(mod: mod);
-			i++;
+		times passes:length() { (Int is i)
+			passes:get(index: i):runOnModule(mod: mod);
 		}
-		local PoolElisionPass is cleanupPool: PoolElisionPass();
-		cleanupPool:runOnModule(mod: mod);
 	}
 }

@@ -201,6 +201,11 @@ Class is IrBuilder{
 		return "%t{{tmpCounter}}";
 	}
 
+	Function of String is nextSlot(String is prefix){
+		tmpCounter: tmpCounter + 1;
+		return "%{{prefix}}_{{tmpCounter}}";
+	}
+
 	Function of String is nextLabel(String is prefix){
 		lblCounter: lblCounter + 1;
 		return "{{prefix}}_{{lblCounter}}";
@@ -564,6 +569,39 @@ Class is IrBuilder{
 	Function is switchBlock(IrBlock is blk){
 		curBlk: blk;
 		blkTerminated: false;
+	}
+
+	## Creates a new basic block with [label] on the current function and switches to it.
+	Function is enterBlock(String is label){
+		switchBlock(blk: curFn:addBlock(label: label));
+	}
+
+	## Emits an Alloca + initial Store for [slot] of type [ty].
+	Function is emitAllocaInit(String is slot, IrType is ty, String is val){
+		emit(inst: IrInst:Alloca(slot: slot, ty: ty));
+		emit(inst: IrInst:Store(slot: slot, val: val, ty: ty));
+	}
+
+	## Emits a Load from [slot] of type [ty] into a fresh temporary and returns its name.
+	Function of String is emitLoadSlot(String is slot, IrType is ty){
+		local String is dst: nextTmp();
+		emit(inst: IrInst:Load(dst: dst, slot: slot, ty: ty));
+		return dst;
+	}
+
+	## Runs [body] with inline-return target redirected to ([slot], [endLbl], [retTy]),
+	## restoring the previous inline-return state unconditionally on exit.
+	Function is withInlineReturn(String is slot, String is endLbl, IrType is retTy, Function is body){
+		local String is prevSlot: inlineReturnSlot;
+		local String is prevEnd: inlineReturnEndLbl;
+		local IrType is prevTy: inlineReturnTy;
+		inlineReturnSlot: slot;
+		inlineReturnEndLbl: endLbl;
+		inlineReturnTy: retTy;
+		body();
+		inlineReturnSlot: prevSlot;
+		inlineReturnEndLbl: prevEnd;
+		inlineReturnTy: prevTy;
 	}
 
 	Function is resetScopes(){

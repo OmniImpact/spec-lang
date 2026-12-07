@@ -13,16 +13,20 @@ Class of SpecOptimizer is PoolElisionPass{
 		['base', 'struct', Map]
 	];
 
-	replace Function is init(){
-		return;
+	Int is passOrder: 20;
+	String is passName: 'pool-elision';
+
+	replace Function is init(Int is passOrder: 20, String is passName: 'pool-elision'){
+		:passOrder: passOrder;
+		:passName: passName;
 	}
 
 	replace Function of String is name(){
-		return 'pool-elision';
+		return passName;
 	}
 
 	replace Function of Int is order(){
-		return 20;
+		return passOrder;
 	}
 
 	replace Function is runOnFunction(IrFunction is fn){
