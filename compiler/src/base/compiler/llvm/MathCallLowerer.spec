@@ -23,7 +23,7 @@ Class of SysinternalCallLowerer is MathCallLowerer{
 	}
 
 	replace Function of Boolean is matches(IrBuilder is b, Expression is expr, CallData is call){
-		if({ !isFloorTarget(call: call, domain: 'Math') }, { return false; });
+		if { !isFloorTarget(call: call, domain: 'Math') } then { return false; }
 		local Int is argc: call:args:length();
 		local Boolean is ok: false;
 		match(on: call:name, when: [

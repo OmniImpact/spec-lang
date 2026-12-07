@@ -35,20 +35,20 @@ Class is OverloadResolver{
 			else: { CallData(target: Expression:Unknown, name: '', args: emptyArgs) }
 		]);
 		local String is targetType: cd:target:getSemType():toKey();
-		if({ targetType == tc:names:selfIdent() || targetType == '' }, {
+		if { targetType == tc:names:selfIdent() || targetType == '' } then {
 			targetType: tc:currentClassName;
-		});
-		if({ targetType == '' || targetType == Primitive:ANY:value() || tc:allEnumNames:has(key: targetType) }, {
+		}
+		if { targetType == '' || targetType == Primitive:ANY:value() || tc:allEnumNames:has(key: targetType) } then {
 			return;
-		});
+		}
 		local Array of String is parts: targetType:split(delimiter: ':');
 		local String is baseClassName: parts:get(index: 0);
-		if({ baseClassName == '' || baseClassName == Primitive:ANY:value() || baseClassName == 'Loops' }, {
+		if { baseClassName == '' || baseClassName == Primitive:ANY:value() || baseClassName == 'Loops' } then {
 			return;
-		});
+		}
 		local Member is m: lookupOverloadedMember(className: tc:memberLookupRoot(className: targetType), methodName: cd:name, idx: cd:overloadIndex);
 		local String is sigDisplay: baseClassName;
-		if({ m:kind != MemberKind:METHOD }, {
+		if { m:kind != MemberKind:METHOD } then {
 			# No instance method: the receiver shape
 			# may still reach a held function — a bare class-name root,
 			# never self or an instance-typed name.
@@ -56,34 +56,34 @@ Class is OverloadResolver{
 			match(on: cd:target, when: [
 				Expression:Ident: local Function(String is name){ sigRoot: name; },
 				Expression:Path: local Function([String] is segments){
-					if({ segments:length() > 0 }, {
+					if { segments:length() > 0 } then {
 						sigRoot: segments:get(index: 0);
-					});
+					}
 				}
 			], default: {});
 			local Boolean is isKnownClassRoot: sigRoot != '' && sigRoot != tc:names:selfIdent()
 				&& !tc:localVars:has(key: sigRoot) && !tc:fieldTypes:has(key: sigRoot)
 				&& tc:registeredClasses:has(key: sigRoot);
-			if({ isKnownClassRoot }, {
+			if { isKnownClassRoot } then {
 				m: tc:findHeldMethod(className: sigRoot, methodName: cd:name);
-				if({ m:name != '' }, {
+				if { m:name != '' } then {
 					sigDisplay: sigRoot;
-				});
-			});
-		});
-		if({ m:kind != MemberKind:METHOD || m:name == '' }, {
+				}
+			}
+		}
+		if { m:kind != MemberKind:METHOD || m:name == '' } then {
 			return;
-		});
+		}
 		local String is groundedTarget: targetType;
-		if({ (cd:name == 'init' || m:hasModifier(kw: Keyword:HELD)) && !callExpr:getSemType():isEmpty() }, {
+		if { (cd:name == 'init' || m:hasModifier(kw: Keyword:HELD)) && !callExpr:getSemType():isEmpty() } then {
 			groundedTarget: callExpr:getSemType():toKey();
-		});
+		}
 		local SemType is gSem: tc:parseSemType(s: groundedTarget);
 		local [SemType] is gArgs: gSem:allArgs();
 		local Array of String is recvTypeArgs: Array();
-		times(count: gArgs:length(), worker: local Function(Int is pti){
+		times gArgs:length() { (Int is pti)
 			recvTypeArgs:add(item: gArgs:get(index: pti):toKey());
-		});
+		}
 		local ClassInfo is recvClsInfo: tc:findClass(name: baseClassName);
 		local String is mTp: detectMethodTypeParamForMember(m: m, cls: recvClsInfo);
 		validateArgsAgainstSignature(
@@ -94,17 +94,17 @@ Class is OverloadResolver{
 			recvTypeArgs: recvTypeArgs,
 			methodTypeParam: mTp
 		);
-		if({ cd:name == 'init' && m:params:length() > 0 }, {
+		if { cd:name == 'init' && m:params:length() > 0 } then {
 			local Parameter is lastP: m:params:get(index: m:params:length() - 1);
-			if({ lastP:isVariadic && lastP:paramType:name == 'Map' }, {
+			if { lastP:isVariadic && lastP:paramType:name == 'Map' } then {
 				checkVariadicInitRequiredFields(recvCls: recvClsInfo, cd: cd);
-			});
-		});
+			}
+		}
 	}
 
 	Function is checkVariadicInitRequiredFields(ClassInfo is recvCls, CallData is cd){
-		if({ recvCls:name == '' || tc:isBindingDeclaration(cls: recvCls) }, { return; });
-		times(count: recvCls:members:length(), worker: local Function(Int is mi){
+		if { recvCls:name == '' || tc:isBindingDeclaration(cls: recvCls) } then { return; }
+		times recvCls:members:length() { (Int is mi)
 			local Member is fm: recvCls:members:get(index: mi);
 			# Required-field validation covers PUBLIC fields only: `local`/
 			# `contained` fields are invisible outside the declaring class,
@@ -114,24 +114,24 @@ Class is OverloadResolver{
 				&& !fm:hasModifier(kw: Keyword:HELD) && !fm:hasModifier(kw: Keyword:LOCAL)
 				&& !fm:hasModifier(kw: Keyword:CONTAINED) && fm:name != 'using'
 				&& fm:name != 'namespace' && fm:name != 'castable' && fm:name != 'group';
-			if({ isPublicRequiredField }, {
+			if { isPublicRequiredField } then {
 				local String is fTypeStr: tc:formatVarTypeString(t: fm:memberType);
 				local Boolean is supplied: false;
 				while([Int is ai: 0], { !supplied && ai < cd:args:length() }, {
 					local NamedArg is a: cd:args:get(index: ai);
-					if({ a:name == fm:name }, {
+					if { a:name == fm:name } then {
 						local String is argT: a:value:getSemType():toKey();
-						if({ argT != '' && (argT == fTypeStr || tc:isAssignable(target: fTypeStr, source: argT)) }, {
+						if { argT != '' && (argT == fTypeStr || tc:isAssignable(target: fTypeStr, source: argT)) } then {
 							supplied: true;
-						});
-					});
+						}
+					}
 					ai++;
 				});
-				if({ !supplied }, {
+				if { !supplied } then {
 					tc:addError(line: tc:currentLine, msg: "Field '{{fm:name}}' of '{{recvCls:name}}' has no default value and is not assigned with matching type '{{tc:displayType(t: fTypeStr)}}' in constructor call.");
-				});
-			});
-		});
+				}
+			}
+		}
 	}
 
 	## Validates a call's arguments against an explicit parameter list:
@@ -147,27 +147,27 @@ Class is OverloadResolver{
 	## @param methodTypeParam: Method-level type parameter name ('' when none).
 	Function is checkUnknownNamedArgs(CallData is cd, [Parameter] is params, String is displayTarget){
 		local Boolean is hasVarMap: false;
-		times(count: params:length(), worker: local Function(Int is vpi){
+		times params:length() { (Int is vpi)
 			local Parameter is vp: params:get(index: vpi);
-			if({ vp:isVariadic && vp:paramType:name != 'Array' }, {
+			if { vp:isVariadic && vp:paramType:name != 'Array' } then {
 				hasVarMap: true;
-			});
-		});
-		if({ hasVarMap }, { return; });
-		times(count: cd:args:length(), worker: local Function(Int is uai){
+			}
+		}
+		if { hasVarMap } then { return; }
+		times cd:args:length() { (Int is uai)
 			local NamedArg is ua: cd:args:get(index: uai);
-			if({ ua:name != '' }, {
+			if { ua:name != '' } then {
 				local Boolean is matchedParam: false;
-				times(count: params:length(), worker: local Function(Int is upi){
-					if({ params:get(index: upi):name == ua:name }, {
+				times params:length() { (Int is upi)
+					if { params:get(index: upi):name == ua:name } then {
 						matchedParam: true;
-					});
-				});
-				if({ !matchedParam }, {
+					}
+				}
+				if { !matchedParam } then {
 					tc:addError(line: tc:currentLine, msg: "Unknown named argument '{{ua:name}}' in call to '{{displayTarget}}.{{cd:name}}'.");
-				});
-			});
-		});
+				}
+			}
+		}
 	}
 
 	Function is validateVariadicParam(
@@ -180,19 +180,19 @@ Class is OverloadResolver{
 		Array of String is recvTypeArgs
 	){
 		local [String] is recvTypeParams: recvCls:typeParams;
-		if({ p:paramType:name == 'Array' }, {
+		if { p:paramType:name == 'Array' } then {
 			local String is elemT: Primitive:ANY:value();
-			if({ p:paramType:params:length() >= 1 }, {
+			if { p:paramType:params:length() >= 1 } then {
 				elemT: tc:formatVarTypeString(t: p:paramType:params:get(index: 0));
-				if({ recvTypeParams:length() > 0 && recvTypeArgs:length() > 0 }, {
+				if { recvTypeParams:length() > 0 && recvTypeArgs:length() > 0 } then {
 					elemT: tc:substituteTypeParam(rawType: elemT, cls: recvCls, typeArgs: recvTypeArgs);
-				});
-			});
-			times(count: cd:args:length(), worker: local Function(Int is ai){
+				}
+			}
+			times cd:args:length() { (Int is ai)
 				local NamedArg is a: cd:args:get(index: ai);
-				if({ ai >= pIdx && a:name == '' }, {
+				if { ai >= pIdx && a:name == '' } then {
 					local String is argT: a:value:getSemType():toKey();
-					if({ elemT != Primitive:ANY:value() && argT != '' && argT != Primitive:ANY:value() && !tc:isAssignable(target: elemT, source: argT) }, {
+					if { elemT != Primitive:ANY:value() && argT != '' && argT != Primitive:ANY:value() && !tc:isAssignable(target: elemT, source: argT) } then {
 						local String is msg: tc:errText:errCannotAssignArg(
 							label: 'position ' . (ai + 1),
 							target: displayTarget,
@@ -201,27 +201,27 @@ Class is OverloadResolver{
 							toType: tc:displayType(t: elemT)
 						);
 						tc:addError(line: tc:currentLine, msg: msg);
-					});
-				});
-			});
+					}
+				}
+			}
 			return;
-		});
+		}
 		local String is valT: Primitive:ANY:value();
-		if({ p:paramType:params:length() >= 2 }, {
+		if { p:paramType:params:length() >= 2 } then {
 			valT: tc:formatVarTypeString(t: p:paramType:params:get(index: 1));
-			if({ recvTypeParams:length() > 0 && recvTypeArgs:length() > 0 }, {
+			if { recvTypeParams:length() > 0 && recvTypeArgs:length() > 0 } then {
 				valT: tc:substituteTypeParam(rawType: valT, cls: recvCls, typeArgs: recvTypeArgs);
-			});
-		});
+			}
+		}
 		local Map of String is fixedNames: Map();
-		times(count: pIdx, worker: local Function(Int is fni){
+		times pIdx { (Int is fni)
 			fixedNames:set(key: params:get(index: fni):name, value: '1');
-		});
-		times(count: cd:args:length(), worker: local Function(Int is ai){
+		}
+		times cd:args:length() { (Int is ai)
 			local NamedArg is a: cd:args:get(index: ai);
-			if({ a:name != '' && !fixedNames:has(key: a:name) }, {
+			if { a:name != '' && !fixedNames:has(key: a:name) } then {
 				local String is argT: a:value:getSemType():toKey();
-				if({ valT != Primitive:ANY:value() && argT != '' && argT != Primitive:ANY:value() && !tc:isAssignable(target: valT, source: argT) }, {
+				if { valT != Primitive:ANY:value() && argT != '' && argT != Primitive:ANY:value() && !tc:isAssignable(target: valT, source: argT) } then {
 					local String is msg: tc:errText:errCannotAssignArg(
 						label: a:name,
 						target: displayTarget,
@@ -230,9 +230,9 @@ Class is OverloadResolver{
 						toType: tc:displayType(t: valT)
 					);
 					tc:addError(line: tc:currentLine, msg: msg);
-				});
-			});
-		});
+				}
+			}
+		}
 	}
 
 	Function is validateArgsAgainstSignature(
@@ -248,22 +248,22 @@ Class is OverloadResolver{
 			Expression:Call: local Function of CallData(CallData is call){ return call; },
 			else: { CallData(target: Expression:Unknown, name: '', args: emptyArgs) }
 		]);
-		if({ params:length() == 0 }, {
-			if({ cd:args:length() > 0 && !tc:isBindingDeclaration(cls: recvCls) && displayTarget != 'Conditional' && displayTarget != 'Loops' }, {
+		if { params:length() == 0 } then {
+			if { cd:args:length() > 0 && !tc:isBindingDeclaration(cls: recvCls) && displayTarget != 'Conditional' && displayTarget != 'Loops' } then {
 				tc:addError(line: tc:currentLine, msg: "No signature of '{{displayTarget}}.{{cd:name}}' takes {{cd:args:length()}} argument(s).");
-			});
+			}
 			return;
-		});
-		if({ !tc:isBindingDeclaration(cls: recvCls) && displayTarget != 'Conditional' && displayTarget != 'Loops' }, {
+		}
+		if { !tc:isBindingDeclaration(cls: recvCls) && displayTarget != 'Conditional' && displayTarget != 'Loops' } then {
 			checkUnknownNamedArgs(cd: cd, params: params, displayTarget: displayTarget);
-		});
+		}
 		local [String] is recvTypeParams: recvCls:typeParams;
 		local Int is pIdx: 0;
-		while({ pIdx < params:length() }, {
+		while { pIdx < params:length() } {
 			local Parameter is p: params:get(index: pIdx);
 			local String is pName: p:name;
 			local String is pT: p:paramType:name;
-			if({ p:isVariadic }, {
+			if { p:isVariadic } then {
 				validateVariadicParam(
 					cd: cd,
 					params: params,
@@ -274,24 +274,24 @@ Class is OverloadResolver{
 					recvTypeArgs: recvTypeArgs
 				);
 				return;
-			});
+			}
 			# a Function-typed param enforces assignability in the colon form.
 			local String is pTF: pT;
-			if({ pT:startsWith(prefix: 'Function') || p:paramType:params:length() > 0 }, {
+			if { pT:startsWith(prefix: 'Function') || p:paramType:params:length() > 0 } then {
 				pTF: tc:formatVarTypeString(t: p:paramType);
-			});
-			if({ recvTypeParams:length() > 0 && recvTypeArgs:length() > 0 }, {
+			}
+			if { recvTypeParams:length() > 0 && recvTypeArgs:length() > 0 } then {
 				pTF: tc:substituteTypeParam(rawType: pTF, cls: recvCls, typeArgs: recvTypeArgs);
-			});
+			}
 			local Boolean is isMethodGenericParam: methodTypeParam != '' && (pTF == methodTypeParam || pTF == 'Function:' . methodTypeParam);
 			local Boolean is isExternalGeneric: recvTypeArgs:length() == 0 && recvCls:name != tc:currentClassName
 				&& tc:strListHas(xs: recvTypeParams, target: pTF);
 			local Boolean is isUngroundedExternalGeneric: isMethodGenericParam || isExternalGeneric;
-			if({ pTF != Primitive:ANY:value() && pTF != '' && !isUngroundedExternalGeneric }, {
+			if { pTF != Primitive:ANY:value() && pTF != '' && !isUngroundedExternalGeneric } then {
 				validateFixedParamArg(cd: cd, p: p, pIdx: pIdx, pTF: pTF, recvCls: recvCls, displayTarget: displayTarget);
-			});
+			}
 			pIdx: pIdx + 1;
-		});
+		}
 	}
 
 	Function is validateFixedParamArg(
@@ -306,28 +306,28 @@ Class is OverloadResolver{
 		local Expression is matchedValue: Expression:Unknown;
 		local Boolean is found: false;
 		local Int is ai: 0;
-		while({ !found && ai < cd:args:length() }, {
+		while { !found && ai < cd:args:length() } {
 			local NamedArg is a: cd:args:get(index: ai);
-			if({ pName != '' && a:name == pName }, {
+			if { pName != '' && a:name == pName } then {
 				matchedValue: a:value;
 				found: true;
-			});
+			}
 			ai++;
-		});
-		if({ !found }, {
+		}
+		if { !found } then {
 			local Int is posIdx: 0;
-			while({ !found && posIdx < cd:args:length() }, {
+			while { !found && posIdx < cd:args:length() } {
 				local NamedArg is a: cd:args:get(index: posIdx);
-				if({ a:name == '' && posIdx == pIdx }, {
+				if { a:name == '' && posIdx == pIdx } then {
 					matchedValue: a:value;
 					found: true;
-				});
+				}
 				posIdx++;
-			});
-		});
-		if({ found }, {
+			}
+		}
+		if { found } then {
 			local String is argT: matchedValue:getSemType():toKey();
-			if({ argT != '' && argT != Primitive:ANY:value() && !tc:isAssignable(target: pTF, source: argT) }, {
+			if { argT != '' && argT != Primitive:ANY:value() && !tc:isAssignable(target: pTF, source: argT) } then {
 				local String is label: if({ pName != '' }, { pName }, { 'position ' . (pIdx + 1) });
 				local String is msg: tc:errText:errCannotAssignArg(
 					label: label,
@@ -337,13 +337,13 @@ Class is OverloadResolver{
 					toType: tc:displayType(t: pTF)
 				);
 				tc:addError(line: tc:currentLine, msg: msg);
-			});
+			}
 			return;
-		});
-		if({ !p:hasDefault && !tc:isBindingDeclaration(cls: recvCls) }, {
+		}
+		if { !p:hasDefault && !tc:isBindingDeclaration(cls: recvCls) } then {
 			local String is msg: tc:errText:errMissingArg(paramName: pName, target: displayTarget, method: cd:name);
 			tc:addError(line: tc:currentLine, msg: msg);
-		});
+		}
 	}
 
 	## §I.2: resolves one same-name member group to the
@@ -364,25 +364,25 @@ Class is OverloadResolver{
 		local Parameter is vp: m:params:get(index: m:params:length() - 1);
 		local Int is fixedCount: m:params:length() - 1;
 		local Int is wantCount: args:length();
-		if({ allPos }, {
-			if({ vp:paramType:name != 'Array' && wantCount != 0 }, { return false; });
+		if { allPos } then {
+			if { vp:paramType:name != 'Array' && wantCount != 0 } then { return false; }
 			local Boolean is fixedOk: true;
 			while([Int is pi: wantCount], { fixedOk && pi < fixedCount }, {
-				if({ !m:params:get(index: pi):hasDefault }, { fixedOk: false; });
+				if { !m:params:get(index: pi):hasDefault } then { fixedOk: false; }
 				pi++;
 			});
 			return fixedOk;
-		});
-		if({ vp:paramType:name != 'Map' }, { return false; });
+		}
+		if { vp:paramType:name != 'Map' } then { return false; }
 		local Boolean is fixedMatch: true;
 		while([Int is fi: 0], { fixedMatch && fi < fixedCount }, {
 			local Parameter is fp: m:params:get(index: fi);
 			local Boolean is present: false;
 			while([Int is pai: 0], { !present && pai < args:length() }, {
-				if({ args:get(index: pai):name == fp:name }, { present: true; });
+				if { args:get(index: pai):name == fp:name } then { present: true; }
 				pai++;
 			});
-			if({ !present && !fp:hasDefault }, { fixedMatch: false; });
+			if { !present && !fp:hasDefault } then { fixedMatch: false; }
 			fi++;
 		});
 		return fixedMatch;
@@ -393,62 +393,62 @@ Class is OverloadResolver{
 		while([Int is nai: 0], { namesMatch && nai < args:length() }, {
 			local NamedArg is a: args:get(index: nai);
 			local Boolean is known: false;
-			times(count: m:params:length(), worker: local Function(Int is mpi){
-				if({ m:params:get(index: mpi):name == a:name }, {
+			times m:params:length() { (Int is mpi)
+				if { m:params:get(index: mpi):name == a:name } then {
 					known: true;
-				});
-			});
-			if({ !known }, { namesMatch: false; });
+				}
+			}
+			if { !known } then { namesMatch: false; }
 			nai++;
 		});
-		if({ !namesMatch }, { return false; });
-		times(count: m:params:length(), worker: local Function(Int is npIdx){
+		if { !namesMatch } then { return false; }
+		times m:params:length() { (Int is npIdx)
 			local Parameter is p: m:params:get(index: npIdx);
-			if({ namesMatch && !(isScoped && npIdx == m:params:length() - 1) }, {
+			if { namesMatch && !(isScoped && npIdx == m:params:length() - 1) } then {
 				local Boolean is present: false;
 				while([Int is pai: 0], { !present && pai < args:length() }, {
-					if({ args:get(index: pai):name == p:name }, { present: true; });
+					if { args:get(index: pai):name == p:name } then { present: true; }
 					pai++;
 				});
-				if({ !present && !p:hasDefault }, { namesMatch: false; });
-			});
-		});
+				if { !present && !p:hasDefault } then { namesMatch: false; }
+			}
+		}
 		return namesMatch;
 	}
 
 	Function of Boolean is matchesOverloadCandidate(Member is m, [NamedArg] is args, Boolean is allPos, Boolean is isScoped){
 		local Boolean is hasVar: m:params:length() > 0 && m:params:get(index: m:params:length() - 1):isVariadic;
-		if({ hasVar && !isScoped }, {
+		if { hasVar && !isScoped } then {
 			return matchesVariadicCandidate(m: m, args: args, allPos: allPos);
-		});
+		}
 		local Int is wantCount: args:length();
-		if({ m:params:length() < wantCount || (isScoped && m:params:length() != wantCount) }, {
+		if { m:params:length() < wantCount || (isScoped && m:params:length() != wantCount) } then {
 			return false;
-		});
-		if({ allPos }, {
+		}
+		if { allPos } then {
 			local Boolean is tailDefaulted: true;
 			while([Int is pi: wantCount], { tailDefaulted && pi < m:params:length() }, {
-				if({ !m:params:get(index: pi):hasDefault }, { tailDefaulted: false; });
+				if { !m:params:get(index: pi):hasDefault } then { tailDefaulted: false; }
 				pi++;
 			});
 			return tailDefaulted;
-		});
+		}
 		return matchesNamedOverloadCandidate(m: m, args: args, isScoped: isScoped);
 	}
 
 	Function of Member is findSingleScopeSlot([Member] is group, Int is explicitCount, CallData is cd){
 		local [Member] is slots: [];
-		times(count: group:length(), worker: local Function(Int is gi){
+		times group:length() { (Int is gi)
 			local Member is m: group:get(index: gi);
-			if({ scopeSlotOk(m: m, explicitCount: explicitCount) }, {
+			if { scopeSlotOk(m: m, explicitCount: explicitCount) } then {
 				slots:push(item: m);
-			});
-		});
-		if({ slots:length() == 1 }, {
+			}
+		}
+		if { slots:length() == 1 } then {
 			local Member is sel: slots:get(index: 0);
 			cd:overloadIndex: indexOfMember(group: group, m: sel);
 			return sel;
-		});
+		}
 		return Member(kind: MemberKind:METHOD);
 	}
 
@@ -464,49 +464,49 @@ Class is OverloadResolver{
 	){
 		local Member is none: Member(kind: MemberKind:METHOD);
 		local [Member] is exact: [];
-		times(count: survivors:length(), worker: local Function(Int is si){
+		times survivors:length() { (Int is si)
 			local Member is m: survivors:get(index: si);
-			if({ exactTypeMatch(m: m, expr: expr) }, {
+			if { exactTypeMatch(m: m, expr: expr) } then {
 				exact:push(item: m);
-			});
-		});
-		if({ exact:length() == 1 }, {
+			}
+		}
+		if { exact:length() == 1 } then {
 			local Member is sel: exact:get(index: 0);
-			if({ isScoped && !scopeSlotOk(m: sel, explicitCount: args:length()) }, {
+			if { isScoped && !scopeSlotOk(m: sel, explicitCount: args:length()) } then {
 				tc:addError(line: tc:currentLine, msg: "The scoped region has no open scope slot in '{{baseName}}.{{methodName}}': every parameter is already bound (§as).");
 				return none;
-			});
+			}
 			cd:overloadIndex: indexOfMember(group: group, m: sel);
 			return sel;
-		});
-		if({ isScoped && exact:length() == 0 }, {
+		}
+		if { isScoped && exact:length() == 0 } then {
 			local Member is slotSel: findSingleScopeSlot(group: group, explicitCount: args:length(), cd: cd);
-			if({ slotSel:name != '' }, { return slotSel; });
-		});
-		if({ exact:length() > 1 }, {
+			if { slotSel:name != '' } then { return slotSel; }
+		}
+		if { exact:length() > 1 } then {
 			local [Member] is exactArity: [];
-			times(count: exact:length(), worker: local Function(Int is ei){
+			times exact:length() { (Int is ei)
 				local Member is m: exact:get(index: ei);
-				if({ m:params:length() == args:length() }, { exactArity:push(item: m); });
-			});
-			if({ exactArity:length() == 1 }, {
+				if { m:params:length() == args:length() } then { exactArity:push(item: m); }
+			}
+			if { exactArity:length() == 1 } then {
 				local Member is sel: exactArity:get(index: 0);
-				if({ isScoped && !scopeSlotOk(m: sel, explicitCount: args:length()) }, {
+				if { isScoped && !scopeSlotOk(m: sel, explicitCount: args:length()) } then {
 					tc:addError(line: tc:currentLine, msg: "The scoped region has no open scope slot in '{{baseName}}.{{methodName}}': every parameter is already bound (§as).");
 					return none;
-				});
+				}
 				cd:overloadIndex: indexOfMember(group: group, m: sel);
 				return sel;
-			});
+			}
 			tc:addError(line: tc:currentLine, msg: "Ambiguous call to '{{baseName}}.{{methodName}}': the arguments match multiple overloads; use named arguments (§I.2).");
 			return none;
-		});
+		}
 		local Array of String is argTypeParts: Array();
-		times(count: args:length(), worker: local Function(Int is ati){
+		times args:length() { (Int is ati)
 			local String is at: args:get(index: ati):value:getSemType():toKey();
-			if({ at == '' }, { at: 'Any'; });
+			if { at == '' } then { at: 'Any'; }
 			argTypeParts:add(item: at);
-		});
+		}
 		local String is argTypes: argTypeParts:join(separator: ', ');
 		tc:addError(line: tc:currentLine, msg: "No exact overload of '{{baseName}}.{{methodName}}' for ({{argTypes}}); cast the arguments or give the signatures distinct names (§I.2).");
 		return none;
@@ -518,7 +518,7 @@ Class is OverloadResolver{
 		local [Member] is group: [];
 		local Array of String is ownerAcc: Array();
 		collectOverloadGroup(className: baseName, methodName: methodName, acc: group, ownerAcc: ownerAcc);
-		if({ group:length() == 0 }, { return none; });
+		if { group:length() == 0 } then { return none; }
 		local [NamedArg] is emptyArgs: [];
 		local CallData is cd: match(on: expr, when: [
 			Expression:Call: local Function of CallData(CallData is call){ return call; },
@@ -526,63 +526,63 @@ Class is OverloadResolver{
 		]);
 		local [NamedArg] is args: cd:args;
 		local Boolean is isScoped: cd:scopedRemainder;
-		if({ isScoped }, {
+		if { isScoped } then {
 			local [NamedArg] is sliced: [];
-			times(count: cd:args:length() - 1, worker: local Function(Int is si){
+			times (cd:args:length() - 1) { (Int is si)
 				sliced:push(item: cd:args:get(index: si));
-			});
+			}
 			args: sliced;
-		});
+		}
 		local Boolean is allPos: true;
 		local Boolean is allNamed: true;
-		times(count: args:length(), worker: local Function(Int is aIdx){
-			if({ args:get(index: aIdx):name == '' }, { allNamed: false; }, { allPos: false; });
-		});
-		if({ !allPos && !allNamed }, {
+		times args:length() { (Int is aIdx)
+			if { args:get(index: aIdx):name == '' } then { allNamed: false; } else { allPos: false; }
+		}
+		if { !allPos && !allNamed } then {
 			tc:addError(line: tc:currentLine, msg: 'Mixed positional and named arguments are not supported; use one form (§I.3).');
 			return none;
-		});
-		if({ group:length() == 1 }, {
+		}
+		if { group:length() == 1 } then {
 			local Member is only: group:get(index: 0);
-			if({ isScoped && !scopeSlotOk(m: only, explicitCount: args:length()) }, {
+			if { isScoped && !scopeSlotOk(m: only, explicitCount: args:length()) } then {
 				tc:addError(line: tc:currentLine, msg: "The scoped region requires exactly one unbound Function parameter at the end of '{{baseName}}.{{methodName}}' (§as).");
 				return none;
-			});
+			}
 			cd:overloadIndex: 0;
 			return only;
-		});
-		if({ allNamed && hasDuplicateNamedArg(args: args) }, {
+		}
+		if { allNamed && hasDuplicateNamedArg(args: args) } then {
 			tc:addError(line: tc:currentLine, msg: "Duplicate named argument in call to '{{baseName}}.{{methodName}}'.");
 			return none;
-		});
+		}
 		local [Member] is survivors: [];
-		times(count: group:length(), worker: local Function(Int is gi){
+		times group:length() { (Int is gi)
 			local Member is m: group:get(index: gi);
-			if({ matchesOverloadCandidate(m: m, args: args, allPos: allPos, isScoped: isScoped) }, {
+			if { matchesOverloadCandidate(m: m, args: args, allPos: allPos, isScoped: isScoped) } then {
 				survivors:push(item: m);
-			});
-		});
-		if({ survivors:length() == 0 && isScoped }, {
+			}
+		}
+		if { survivors:length() == 0 && isScoped } then {
 			local Member is slotSel: findSingleScopeSlot(group: group, explicitCount: args:length(), cd: cd);
-			if({ slotSel:name != '' }, { return slotSel; });
-		});
-		if({ survivors:length() == 0 }, {
-			if({ allPos }, {
+			if { slotSel:name != '' } then { return slotSel; }
+		}
+		if { survivors:length() == 0 } then {
+			if { allPos } then {
 				tc:addError(line: tc:currentLine, msg: "No signature of '{{baseName}}.{{methodName}}' takes {{args:length()}} argument(s).");
-			}, {
+			} else {
 				tc:addError(line: tc:currentLine, msg: "No signature of '{{baseName}}.{{methodName}}' matches the named arguments.");
-			});
+			}
 			return none;
-		});
-		if({ survivors:length() == 1 }, {
+		}
+		if { survivors:length() == 1 } then {
 			local Member is sel: survivors:get(index: 0);
-			if({ isScoped && !scopeSlotOk(m: sel, explicitCount: args:length()) }, {
+			if { isScoped && !scopeSlotOk(m: sel, explicitCount: args:length()) } then {
 				tc:addError(line: tc:currentLine, msg: "The scoped region has no open scope slot in '{{baseName}}.{{methodName}}': every parameter is already bound (§as).");
 				return none;
-			});
+			}
 			cd:overloadIndex: indexOfMember(group: group, m: sel);
 			return sel;
-		});
+		}
 		return disambiguateOverloadSurvivors(
 			group: group,
 			survivors: survivors,
@@ -599,9 +599,9 @@ Class is OverloadResolver{
 		local Boolean is dupArg: false;
 		while([Int is ai: 0], { !dupArg && ai < args:length() }, {
 			while([Int is aj: ai + 1], { !dupArg && aj < args:length() }, {
-				if({ args:get(index: ai):name == args:get(index: aj):name }, {
+				if { args:get(index: ai):name == args:get(index: aj):name } then {
 					dupArg: true;
-				});
+				}
 				aj++;
 			});
 			ai++;
@@ -627,39 +627,39 @@ Class is OverloadResolver{
 		[Member] is acc,
 		Array of String is ownerAcc
 	){
-		if({ ownerAcc:length() > 0 || acc:length() > 0 || className == '' || className == 'Any' || visited:has(key: className) }, {
+		if { ownerAcc:length() > 0 || acc:length() > 0 || className == '' || className == 'Any' || visited:has(key: className) } then {
 			return;
-		});
+		}
 		visited:set(key: className, value: 'true');
 		# the qualified nested-class name walks the inner class
 		# itself; container forms don't resolve qualified and fall back to
 		# the bare root.
 		local ClassInfo is cls: tc:findClass(name: className);
-		if({ cls:name == '' }, {
+		if { cls:name == '' } then {
 			cls: tc:findClass(name: className:split(delimiter: ':'):get(index: 0));
-		});
-		if({ cls:name == '' }, {
+		}
+		if { cls:name == '' } then {
 			return;
-		});
-		times(count: cls:members:length(), worker: local Function(Int is mi){
+		}
+		times cls:members:length() { (Int is mi)
 			local Member is m: cls:members:get(index: mi);
 			# Instance overloads are held-blind: the
 			# class-name prefix reaches exactly the held members.
-			if({ m:kind == MemberKind:METHOD && m:name == methodName && !m:hasModifier(kw: Keyword:HELD) }, {
+			if { m:kind == MemberKind:METHOD && m:name == methodName && !m:hasModifier(kw: Keyword:HELD) } then {
 				acc:push(item: m);
-			});
-		});
-		if({ acc:length() > 0 }, {
+			}
+		}
+		if { acc:length() > 0 } then {
 			# the owner's qualified identity — the bare name of a
 			# nested class is not unique across outers.
 			ownerAcc:add(item: cls:qualifiedName());
 			return;
-		});
+		}
 		each(list: cls:baseClasses, action: local Function(String is baseName){
 			local ClassInfo is bCls: tc:findBaseClass(childCls: cls, baseName: baseName);
-			if({ bCls:name != '' }, {
+			if { bCls:name != '' } then {
 				collectOverloadGroup(className: tc:classLookupKey(cls: bCls), methodName: methodName, visited: visited, acc: acc, ownerAcc: ownerAcc);
-			});
+			}
 		});
 	}
 
@@ -671,30 +671,30 @@ Class is OverloadResolver{
 	## @param explicitCount: The explicit argument count.
 	## @return: true when the scope slot is open and valid.
 	Function of Boolean is scopeSlotOk(Member is m, Int is explicitCount){
-		if({ m:params:length() != explicitCount + 1 }, {
+		if { m:params:length() != explicitCount + 1 } then {
 			return false;
-		});
+		}
 		local Parameter is slot: m:params:get(index: m:params:length() - 1);
 		return slot:paramType:name == 'Function';
 	}
 
 	Function of Boolean is isUnboundTypeIdent(String is tp, ClassInfo is cls){
-		if({ tp == '' || tc:isPrimitive(t: tp) || tc:registeredClasses:has(key: tp) || tc:allEnumNames:has(key: tp) }, {
+		if { tp == '' || tc:isPrimitive(t: tp) || tc:registeredClasses:has(key: tp) || tc:allEnumNames:has(key: tp) } then {
 			return false;
-		});
-		if({ tc:strListHas(xs: cls:typeParams, target: tp) }, {
+		}
+		if { tc:strListHas(xs: cls:typeParams, target: tp) } then {
 			return false;
-		});
+		}
 		return true;
 	}
 
 	Function is collectUnboundTypeIdents(Type is t, ClassInfo is cls, Array of String is out){
-		if({ isUnboundTypeIdent(tp: t:name, cls: cls) && out:indexOf(search: t:name, default: -1) < 0 }, {
+		if { isUnboundTypeIdent(tp: t:name, cls: cls) && out:indexOf(search: t:name, default: -1) < 0 } then {
 			out:add(item: t:name);
-		});
-		times(count: t:params:length(), worker: local Function(Int is pi){
+		}
+		times t:params:length() { (Int is pi)
 			collectUnboundTypeIdents(t: t:params:get(index: pi), cls: cls, out: out);
-		});
+		}
 	}
 
 	## Detects a valid method-level type parameter on [m] in [cls]: an unbound
@@ -702,29 +702,29 @@ Class is OverloadResolver{
 	## one other parameter type or the method's return type. A single-position
 	## unknown identifier is NOT a method type parameter (it is an unknown/typo'd type).
 	Function of String is detectMethodTypeParamForMember(Member is m, ClassInfo is cls){
-		if({ m:name == '' || m:kind != MemberKind:METHOD }, {
+		if { m:name == '' || m:kind != MemberKind:METHOD } then {
 			return '';
-		});
+		}
 		local Map of Int is paramCounts: Map();
-		times(count: m:params:length(), worker: local Function(Int is mpi){
+		times m:params:length() { (Int is mpi)
 			local Parameter is p: m:params:get(index: mpi);
 			local Array of String is idents: Array();
 			collectUnboundTypeIdents(t: p:paramType, cls: cls, out: idents);
 			idents:each(action: local Function(String is id){
 				paramCounts:set(key: id, value: paramCounts:get(key: id, default: 0) + 1);
 			});
-		});
+		}
 		local Array of String is retIdents: Array();
 		collectUnboundTypeIdents(t: m:memberType, cls: cls, out: retIdents);
 		local String is foundTp: '';
 		local Array of String is pKeys: paramCounts:keys();
 		pKeys:each(action: local Function(String is id){
-			if({ foundTp == '' }, {
+			if { foundTp == '' } then {
 				local Int is cnt: paramCounts:get(key: id, default: 0);
-				if({ cnt >= 2 || retIdents:indexOf(search: id, default: -1) >= 0 }, {
+				if { cnt >= 2 || retIdents:indexOf(search: id, default: -1) >= 0 } then {
 					foundTp: id;
-				});
-			});
+				}
+			}
 		});
 		return foundTp;
 	}
@@ -735,12 +735,12 @@ Class is OverloadResolver{
 		ClassInfo is cls: ClassInfo(name: '', baseClass: '', members: [])
 	){
 		local ClassInfo is effCls: if({ cls:name != '' }, { cls }, { tc:currentClassDef });
-		if({ !isUnboundTypeIdent(tp: tp, cls: effCls) }, {
+		if { !isUnboundTypeIdent(tp: tp, cls: effCls) } then {
 			return false;
-		});
-		if({ m:name != '' }, {
+		}
+		if { m:name != '' } then {
 			return detectMethodTypeParamForMember(m: m, cls: effCls) == tp;
-		});
+		}
 		return tc:currentMethodTypeParams:has(key: tp);
 	}
 
@@ -751,48 +751,48 @@ Class is OverloadResolver{
 	## @param expr: The CALL expression.
 	## @return: true when all argument types match exactly.
 	Function of Boolean is matchParamArgExact(Member is m, Parameter is p, CallData is cd, Int is posIdx){
-		if({ p:isVariadic }, { return true; });
+		if { p:isVariadic } then { return true; }
 		local Expression is bound: Expression:Unknown;
 		local Boolean is found: false;
-		if({ p:name != '' }, {
+		if { p:name != '' } then {
 			local Int is ai: 0;
-			while({ !found && ai < cd:args:length() }, {
+			while { !found && ai < cd:args:length() } {
 				local NamedArg is a: cd:args:get(index: ai);
-				if({ a:name == p:name }, {
+				if { a:name == p:name } then {
 					bound: a:value;
 					found: true;
-				});
+				}
 				ai++;
-			});
-		});
-		if({ !found && posIdx < cd:args:length() }, {
+			}
+		}
+		if { !found && posIdx < cd:args:length() } then {
 			local NamedArg is pa: cd:args:get(index: posIdx);
-			if({ pa:name == '' }, {
+			if { pa:name == '' } then {
 				bound: pa:value;
 				found: true;
-			});
-		});
-		if({ !found }, { return p:hasDefault; });
+			}
+		}
+		if { !found } then { return p:hasDefault; }
 		local String is pT: p:paramType:name;
-		if({ p:paramType:isFunction() }, {
+		if { p:paramType:isFunction() } then {
 			pT: tc:formatVarTypeString(t: p:paramType);
-		});
+		}
 		local SemType is boundSem: bound:getSemType();
-		if({ boundSem:isEmpty() }, { return false; });
+		if { boundSem:isEmpty() } then { return false; }
 		local String is boundKey: boundSem:toKey();
-		if({ boundKey == pT }, { return true; });
-		if({ p:paramType:isGeneric() && boundSem:baseName() == p:paramType:name }, { return true; });
+		if { boundKey == pT } then { return true; }
+		if { p:paramType:isGeneric() && boundSem:baseName() == p:paramType:name } then { return true; }
 		local SemType is pSem: tc:semTypeFromAst(t: p:paramType);
-		if({ pSem:hasFunctionReturn() && boundSem:hasFunctionReturn() }, {
+		if { pSem:hasFunctionReturn() && boundSem:hasFunctionReturn() } then {
 			local String is pRet: pSem:functionReturn():toKey();
 			local SemType is bRetSem: boundSem:functionReturn();
-			if({ isMethodTypeParam(tp: pRet, m: m) && !bRetSem:isEmpty() && !bRetSem:isVoid() }, {
+			if { isMethodTypeParam(tp: pRet, m: m) && !bRetSem:isEmpty() && !bRetSem:isVoid() } then {
 				return true;
-			});
-		});
-		if({ pSem:isUnion() && tc:isAssignableSem(targetSem: pSem, sourceSem: boundSem) }, { return true; });
-		if({ pT == 'Function' && boundKey == 'Function:Any' }, { return true; });
-		if({ isMethodTypeParam(tp: pT, m: m) && !boundSem:isVoid() }, { return true; });
+			}
+		}
+		if { pSem:isUnion() && tc:isAssignableSem(targetSem: pSem, sourceSem: boundSem) } then { return true; }
+		if { pT == 'Function' && boundKey == 'Function:Any' } then { return true; }
+		if { isMethodTypeParam(tp: pT, m: m) && !boundSem:isVoid() } then { return true; }
 		return false;
 	}
 
@@ -804,13 +804,13 @@ Class is OverloadResolver{
 		]);
 		local Boolean is allMatch: true;
 		local Int is posIdx: 0;
-		while({ allMatch && posIdx < m:params:length() }, {
+		while { allMatch && posIdx < m:params:length() } {
 			local Parameter is p: m:params:get(index: posIdx);
-			if({ !matchParamArgExact(m: m, p: p, cd: cd, posIdx: posIdx) }, {
+			if { !matchParamArgExact(m: m, p: p, cd: cd, posIdx: posIdx) } then {
 				allMatch: false;
-			});
+			}
 			posIdx: posIdx + 1;
-		});
+		}
 		return allMatch;
 	}
 
@@ -821,11 +821,11 @@ Class is OverloadResolver{
 	## @return: The overload index.
 	Function of Int is indexOfMember([Member] is group, Member is m){
 		local Int is hit: 0;
-		times(count: group:length(), worker: local Function(Int is idx){
-			if({ group:get(index: idx) == m }, {
+		times group:length() { (Int is idx)
+			if { group:get(index: idx) == m } then {
 				hit: idx;
-			});
-		});
+			}
+		}
 		return hit;
 	}
 
@@ -852,51 +852,51 @@ Class is OverloadResolver{
 			Expression:Call: local Function of CallData(CallData is call){ return call; },
 			else: { CallData(target: Expression:Unknown, name: '', args: emptyArgs) }
 		]);
-		if({ cd:args:length() > 0 && rawT != '' && mTp != '' }, {
-			times(count: selected:params:length(), worker: local Function(Int is posIdx){
+		if { cd:args:length() > 0 && rawT != '' && mTp != '' } then {
+			times selected:params:length() { (Int is posIdx)
 				local Parameter is p: selected:params:get(index: posIdx);
 				local Expression is bound: Expression:Unknown;
 				local Boolean is found: false;
-				if({ p:name != '' }, {
+				if { p:name != '' } then {
 					local Int is ai: 0;
-					while({ !found && ai < cd:args:length() }, {
+					while { !found && ai < cd:args:length() } {
 						local NamedArg is a: cd:args:get(index: ai);
-						if({ a:name == p:name }, {
+						if { a:name == p:name } then {
 							bound: a:value;
 							found: true;
-						});
+						}
 						ai++;
-					});
-				});
-				if({ !found && posIdx < cd:args:length() }, {
+					}
+				}
+				if { !found && posIdx < cd:args:length() } then {
 					local NamedArg is pa: cd:args:get(index: posIdx);
-					if({ pa:name == '' }, {
+					if { pa:name == '' } then {
 						bound: pa:value;
 						found: true;
-					});
-				});
-				if({ found && !bound:getSemType():isEmpty() }, {
+					}
+				}
+				if { found && !bound:getSemType():isEmpty() } then {
 					local SemType is pSem: tc:semTypeFromAst(t: p:paramType);
 					local Map of Boolean is mTpSet: Map();
 					mTpSet:set(key: mTp, value: true);
 					local Map of SemType is mBindings: Map();
-					if({ pSem:unify(concrete: bound:getSemType(), typeParams: mTpSet, bindings: mBindings) && mBindings:has(key: mTp) }, {
+					if { pSem:unify(concrete: bound:getSemType(), typeParams: mTpSet, bindings: mBindings) && mBindings:has(key: mTp) } then {
 						tc:groundedGenericMethods:set(key: ownerName . ':' . selected:name, value: true);
 						local SemType is rawSem: tc:parseSemType(s: rawT);
 						rawT: rawSem:substitute(subst: mBindings):toKey();
-					});
-				});
-			});
-		});
-		if({ group:length() <= 1 || ownerAcc:length() == 0 }, {
-			if({ rawT != tc:formatTypeString(t: selected:memberType) }, {
+					}
+				}
+			}
+		}
+		if { group:length() <= 1 || ownerAcc:length() == 0 } then {
+			if { rawT != tc:formatTypeString(t: selected:memberType) } then {
 				return rawT;
-			});
+			}
 			return tc:lookupMethodReturnType(className: className, methodName: selected:name);
-		});
-		if({ ownerCls:name == '' }, {
+		}
+		if { ownerCls:name == '' } then {
 			return '';
-		});
+		}
 		local SemType is recvSem: tc:parseSemType(s: className);
 		local SemType is rawSem: tc:parseSemType(s: rawT);
 		local SemType is subSem: tc:substituteSemType(rawSem: rawSem, cls: ownerCls, typeArgs: recvSem:allArgs());
@@ -916,16 +916,16 @@ Class is OverloadResolver{
 		local [Member] is group: [];
 		local Array of String is ownerAcc: Array();
 		collectOverloadGroup(className: tc:memberLookupRoot(className: className), methodName: methodName, acc: group, ownerAcc: ownerAcc);
-		if({ group:length() == 0 }, {
+		if { group:length() == 0 } then {
 			return none;
-		});
+		}
 		local Int is use: idx;
-		if({ use < 0 }, {
+		if { use < 0 } then {
 			use: 0;
-		});
-		if({ use >= group:length() }, {
+		}
+		if { use >= group:length() } then {
 			use: group:length() - 1;
-		});
+		}
 		local Member is cand: group:get(index: use);
 		return cand;
 	}

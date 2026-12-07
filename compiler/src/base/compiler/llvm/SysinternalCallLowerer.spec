@@ -27,66 +27,66 @@ Class of CallLowerer is SysinternalCallLowerer{
 	}
 
 	Function of Boolean is isFloorTarget(CallData is call, String is domain){
-		if({ call:bareProvider:endsWith(suffix: ':sysinternal:' . domain) }, { return true; });
+		if { call:bareProvider:endsWith(suffix: ':sysinternal:' . domain) } then { return true; }
 		local Boolean is isPathMatch: false;
 		local Boolean is isIdentMatch: false;
 		match(on: call:target, when: [
 			Expression:Path: local Function([String] is segs){
 				local Int is n: segs:length();
-				if({ n >= 2 && segs:get(index: n - 1) == domain && segs:get(index: n - 2) == 'sysinternal' }, {
+				if { n >= 2 && segs:get(index: n - 1) == domain && segs:get(index: n - 2) == 'sysinternal' } then {
 					isPathMatch: true;
-				});
+				}
 			},
 			Expression:Ident: local Function(String is tn){
-				if({ tn == domain }, { isIdentMatch: true; });
+				if { tn == domain } then { isIdentMatch: true; }
 			}
 		], default: {});
-		if({ isPathMatch }, { return true; });
-		if({ domain == 'Console' || domain == 'Terminal' || domain == 'Reflection' || domain == 'Mem' }, {
-			if({ isIdentMatch || call:bareProvider == domain }, { return true; });
-		});
+		if { isPathMatch } then { return true; }
+		if { domain == 'Console' || domain == 'Terminal' || domain == 'Reflection' || domain == 'Mem' } then {
+			if { isIdentMatch || call:bareProvider == domain } then { return true; }
+		}
 		return false;
 	}
 
 	Function of Boolean is isTargetClass(CallData is call, String is clsName){
-		if({ call:bareProvider == clsName || call:bareProvider:endsWith(suffix: ':' . clsName) }, { return true; });
+		if { call:bareProvider == clsName || call:bareProvider:endsWith(suffix: ':' . clsName) } then { return true; }
 		local SemType is rtSem: call:target:getSemType();
-		if({ rtSem:baseName() == clsName || rtSem:leafName() == clsName }, { return true; });
+		if { rtSem:baseName() == clsName || rtSem:leafName() == clsName } then { return true; }
 		local Boolean is ok: false;
 		match(on: call:target, when: [
 			Expression:Ident: local Function(String is tn){
-				if({ tn == clsName }, { ok: true; });
+				if { tn == clsName } then { ok: true; }
 			},
 			Expression:Path: local Function([String] is segs){
-				if({ segs:length() > 0 && segs:get(index: segs:length() - 1) == clsName }, {
+				if { segs:length() > 0 && segs:get(index: segs:length() - 1) == clsName } then {
 					ok: true;
-				});
+				}
 			}
 		], default: {});
 		return ok;
 	}
 
 	Function of String is receiverName(CallData is call){
-		if({ call:bareProvider != '' }, {
+		if { call:bareProvider != '' } then {
 			local String is bp: call:bareProvider;
-			if({ bp:contains(needle: ':') }, {
+			if { bp:contains(needle: ':') } then {
 				local Array of String is parts: bp:split(delimiter: ':');
-				if({ parts:length() > 0 }, { return parts:get(index: parts:length() - 1); });
-			});
+				if { parts:length() > 0 } then { return parts:get(index: parts:length() - 1); }
+			}
 			return bp;
-		});
+		}
 		local SemType is rtSem: call:target:getSemType();
 		local String is rtBase: rtSem:baseName();
-		if({ !rtSem:isEmpty() && !rtSem:isAny() && !rtSem:isVoid() && rtBase != 'Class' && rtBase != 'Unknown' }, {
+		if { !rtSem:isEmpty() && !rtSem:isAny() && !rtSem:isVoid() && rtBase != 'Class' && rtBase != 'Unknown' } then {
 			return rtSem:leafName();
-		});
+		}
 		local String is res: '';
 		match(on: call:target, when: [
 			Expression:Ident: local Function(String is n){ res: n; },
 			Expression:Path: local Function([String] is segs){
-				if({ segs:length() > 0 }, {
+				if { segs:length() > 0 } then {
 					res: segs:get(index: segs:length() - 1);
-				});
+				}
 			},
 			Expression:FieldAccess: local Function(Expression is t, String is fn){ res: fn; }
 		], default: {});
@@ -94,7 +94,7 @@ Class of CallLowerer is SysinternalCallLowerer{
 	}
 
 	Function of Boolean is matchesSys(CallData is call, String is recvName, String is methodName, Int is minArgs){
-		if({ call:name != methodName || call:args:length() < minArgs }, { return false; });
+		if { call:name != methodName || call:args:length() < minArgs } then { return false; }
 		return isFloorTarget(call: call, domain: recvName);
 	}
 
@@ -107,28 +107,28 @@ Class of CallLowerer is SysinternalCallLowerer{
 		local Int is i: 0;
 		local Boolean is found: false;
 		local String is res: defVal;
-		while({ i < call:args:length() && !found }, {
+		while { i < call:args:length() && !found } {
 			local NamedArg is na: call:args:get(index: i);
-			if({ na:name == argName }, {
+			if { na:name == argName } then {
 				res: b:lowerExpr(expr: na:value);
 				found: true;
-			});
+			}
 			i++;
-		});
-		if({ !found && posIdx >= 0 && posIdx < call:args:length() }, {
+		}
+		if { !found && posIdx >= 0 && posIdx < call:args:length() } then {
 			local NamedArg is pna: call:args:get(index: posIdx);
-			if({ pna:name == '' }, {
+			if { pna:name == '' } then {
 				res: b:lowerExpr(expr: pna:value);
-			});
-		});
+			}
+		}
 		return res;
 	}
 
 	Function of String is emitSysCall(IrBuilder is b, IrType is retType, String is callee, [IrType] is argTypes, [String] is args){
-		if({ retType == IrType:Void }, {
+		if { retType == IrType:Void } then {
 			b:emit(inst: IrInst:IrCall(dst: '', hasDst: false, retType: IrType:Void, callee: callee, argTypes: argTypes, args: args));
 			return '0';
-		});
+		}
 		local String is dst: b:nextTmp();
 		b:emit(inst: IrInst:IrCall(dst: dst, hasDst: true, retType: retType, callee: callee, argTypes: argTypes, args: args));
 		return dst;
@@ -139,102 +139,102 @@ Class of CallLowerer is SysinternalCallLowerer{
 		local String is out: '';
 		local Int is i: 0;
 		local Int is n: s:length();
-		while({ i < n }, {
+		while { i < n } {
 			local Int is chByte: s:byteAt(index: i, default: 0);
-			if({ chByte >= 65 && chByte <= 90 }, {
-				if({ i > 0 }, {
+			if { chByte >= 65 && chByte <= 90 } then {
+				if { i > 0 } then {
 					out: out . '_';
-				});
+				}
 				out: out . lowerAlpha:substring(start: chByte - 65, end: chByte - 64);
-			}, {
+			} else {
 				out: out . s:substring(start: i, end: i + 1);
-			});
+			}
 			i++;
-		});
+		}
 		return out;
 	}
 
 	local Function of String is floorDomain(IrBuilder is b, CallData is call){
 		local String is cand: '';
-		if({ call:bareProvider:contains(needle: ':sysinternal:') }, {
+		if { call:bareProvider:contains(needle: ':sysinternal:') } then {
 			local Array of String is parts: call:bareProvider:split(delimiter: ':');
-			if({ parts:length() > 0 }, {
+			if { parts:length() > 0 } then {
 				cand: parts:get(index: parts:length() - 1, default: '');
-			});
-		});
-		if({ cand == '' }, {
+			}
+		}
+		if { cand == '' } then {
 			match(on: call:target, when: [
 				Expression:Path: local Function([String] is segs){
 					local Int is n: segs:length();
-					if({ n >= 2 && segs:get(index: n - 2) == 'sysinternal' }, {
+					if { n >= 2 && segs:get(index: n - 2) == 'sysinternal' } then {
 						cand: segs:get(index: n - 1);
-					});
+					}
 				},
 				Expression:Ident: local Function(String is tn){
-					if({ tn == 'Console' || tn == 'Terminal' }, {
+					if { tn == 'Console' || tn == 'Terminal' } then {
 						cand: tn;
-					});
+					}
 				}
 			], default: {});
-		});
-		if({ cand == '' && (call:bareProvider == 'Console' || call:bareProvider == 'Terminal') }, {
+		}
+		if { cand == '' && (call:bareProvider == 'Console' || call:bareProvider == 'Terminal') } then {
 			cand: call:bareProvider;
-		});
-		if({ cand == '' || cand == 'Mem' || cand == 'Math' || cand == 'Reflection' || cand == 'Conditional' || cand == 'Loops' || cand == 'Loadable' }, {
+		}
+		if { cand == '' || cand == 'Mem' || cand == 'Math' || cand == 'Reflection' || cand == 'Conditional' || cand == 'Loops' || cand == 'Loadable' } then {
 			return '';
-		});
-		if({ !b:sysinternalClasses:has(key: cand) || !isFloorTarget(call: call, domain: cand) }, {
+		}
+		if { !b:sysinternalClasses:has(key: cand) || !isFloorTarget(call: call, domain: cand) } then {
 			return '';
-		});
+		}
 		return cand;
 	}
 
 	replace Function of Boolean is matches(IrBuilder is b, Expression is expr, CallData is call){
 		local String is dom: floorDomain(b: b, call: call);
-		if({ dom == '' }, { return false; });
-		if({ call:name == 'init' }, { return true; });
+		if { dom == '' } then { return false; }
+		if { call:name == 'init' } then { return true; }
 		local ClassInfo is cls: b:sysinternalClasses:get(key: dom, default: ClassInfo(name: '', baseClass: '', members: []));
 		local Int is mi: 0;
-		while({ mi < cls:members:length() }, {
+		while { mi < cls:members:length() } {
 			local Member is m: cls:members:get(index: mi);
-			if({ m:kind == MemberKind:METHOD && (m:name == call:name || toSnakeCase(s: m:name) == call:name) }, {
+			if { m:kind == MemberKind:METHOD && (m:name == call:name || toSnakeCase(s: m:name) == call:name) } then {
 				return true;
-			});
+			}
 			mi++;
-		});
+		}
 		return false;
 	}
 
 	replace Function of String is lower(IrBuilder is b, Expression is expr, CallData is call){
-		if({ call:name == 'init' }, { return 'null'; });
+		if { call:name == 'init' } then { return 'null'; }
 		local String is dom: floorDomain(b: b, call: call);
 		local ClassInfo is cls: b:sysinternalClasses:get(key: dom, default: ClassInfo(name: '', baseClass: '', members: []));
 		local Int is mi: 0;
-		while({ mi < cls:members:length() }, {
+		while { mi < cls:members:length() } {
 			local Member is m: cls:members:get(index: mi);
-			if({ m:kind == MemberKind:METHOD && (m:name == call:name || toSnakeCase(s: m:name) == call:name) }, {
+			if { m:kind == MemberKind:METHOD && (m:name == call:name || toSnakeCase(s: m:name) == call:name) } then {
 				local [IrType] is argTypes: [];
 				local [String] is args: [];
-				times(count: m:params:length(), worker: local Function(Int is pi){
+				times m:params:length() { (Int is pi)
 					local Parameter is p: m:params:get(index: pi);
 					local IrType is pty: b:irTypeFor(specType: p:paramType:name);
 					local String is defVal: 'null';
-					if({ pty == IrType:I64 || pty == IrType:I1 }, { defVal: '0'; });
-					if({ pty == IrType:F64 }, { defVal: '0.0'; });
+					if { pty == IrType:I64 || pty == IrType:I1 } then { defVal: '0'; }
+					if { pty == IrType:F64 } then { defVal: '0.0'; }
 					local String is av: lowerNamedArg(b: b, call: call, argName: p:name, posIdx: pi, defVal: defVal);
 					argTypes:push(item: pty);
 					args:push(item: av);
-				});
+				}
 				local IrType is retTy: b:methodReturnType(mt: m:memberType);
 				local String is callee: 'spec_' . toSnakeCase(s: m:name);
 				local String is res: emitSysCall(b: b, retType: retTy, callee: callee, argTypes: argTypes, args: args);
-				if({ b:isArcTypeNode(t: b:methodReturnTypeNode(mt: m:memberType)) }, {
+				if { b:isArcTypeNode(t: b:methodReturnTypeNode(mt: m:memberType)) } then {
 					b:emitClaimPool(val: res);
-				});
+				}
 				return res;
-			});
+			}
 			mi++;
-		});
+		}
 		return '0';
 	}
 }

@@ -22,63 +22,63 @@ Class is LlvmEmitter{
 	local Function of String is emitExternalSpecDecls(IrModule is mod){
 		local Map of Boolean is known: Map();
 		local Array of String is preludeSyms: LlvmRuntimePrelude:definedSymbols();
-		times(count: preludeSyms:length(), worker: local Function(Int is pi){
+		times preludeSyms:length() { (Int is pi)
 			known:set(key: preludeSyms:get(index: pi, default: ''), value: true);
-		});
-		times(count: mod:functions:length(), worker: local Function(Int is fi){
+		}
+		times mod:functions:length() { (Int is fi)
 			known:set(key: mod:functions:get(index: fi):name, value: true);
-		});
+		}
 		local Array of String is out: Array();
-		times(count: mod:functions:length(), worker: local Function(Int is fi){
+		times mod:functions:length() { (Int is fi)
 			local IrFunction is fn: mod:functions:get(index: fi);
-			times(count: fn:blocks:length(), worker: local Function(Int is bi){
+			times fn:blocks:length() { (Int is bi)
 				local IrBlock is blk: fn:blocks:get(index: bi);
-				times(count: blk:insts:length(), worker: local Function(Int is ii){
+				times blk:insts:length() { (Int is ii)
 					match(on: blk:insts:get(index: ii), when: [
 						IrInst:IrCall: local Function(String is _dst, Boolean is _hasDst, IrType is retType, String is callee, [IrType] is argTypes, [String] is _args){
-							if({ callee:startsWith(prefix: 'spec_') && !known:has(key: callee) }, {
+							if { callee:startsWith(prefix: 'spec_') && !known:has(key: callee) } then {
 								known:set(key: callee, value: true);
 								local Array of String is sigParts: Array();
-								times(count: argTypes:length(), worker: local Function(Int is ai){
+								times argTypes:length() { (Int is ai)
 									sigParts:add(item: instEm:llvmType(ty: argTypes:get(index: ai)));
-								});
+								}
 								local String is sig: sigParts:join(separator: ', ');
 								out:add(item: "declare {{instEm:llvmType(ty: retType)}} @{{callee}}({{sig}})\n");
-							});
+							}
 						}
 					], default: {});
-				});
-			});
-		});
+				}
+			}
+		}
 		return out:join(separator: '');
 	}
 
 	local Function of Boolean is blockUsesArcPrune(IrBlock is blk){
 		local Boolean is found: false;
-		times(count: blk:insts:length(), worker: local Function(Int is ii){
-			if({ !found }, {
+		times blk:insts:length() { (Int is ii)
+			if { !found } then {
 				match(on: blk:insts:get(index: ii), when: [
 					IrInst:IrCall: local Function(String is _dst, Boolean is _hasDst, IrType is _ret, String is callee, [IrType] is _at, [String] is _av){
-						if({ callee == 'Arc_prune' || callee == 'Mem_prune' }, { found: true; });
+						if { callee == 'Arc_prune' || callee == 'Mem_prune' } then { found: true; }
 					}
 				], default: {});
-			});
-		});
+			}
+		}
 		return found;
 	}
 
 	local Function of Boolean is moduleUsesArcPrune(IrModule is mod){
 		local Boolean is found: false;
-		times(count: mod:functions:length(), worker: local Function(Int is fi){
-			if({ !found }, {
+		times mod:functions:length() { (Int is fi)
+			if { !found } then {
 				local IrFunction is fn: mod:functions:get(index: fi);
-				if({ fn:name != 'Mem_prune' && fn:name != 'Arc_prune' }, {
-					times(count: fn:blocks:length(), worker: local Function(Int is bi){
-						if({ !found && blockUsesArcPrune(blk: fn:blocks:get(index: bi)) }, { found: true; });
-					});
-				});
-			});
-		});
+				if { fn:name != 'Mem_prune' && fn:name != 'Arc_prune' } then {
+					times fn:blocks:length() { (Int is bi)
+						if { !found && blockUsesArcPrune(blk: fn:blocks:get(index: bi)) } then { found: true; }
+					}
+				}
+			}
+		}
 		return found;
 	}
 
@@ -96,21 +96,21 @@ Class is LlvmEmitter{
 		local String is fieldMetaType: fieldMetaLayout:llvmType();
 		out:add(item: instEm:emitCStrGlobal(sym: "@.src.{{st:name}}", val: st:sourceFileBase));
 		local String is basesRef: 'null';
-		if({ st:baseNames:length() > 0 }, {
+		if { st:baseNames:length() > 0 } then {
 			local Array of String is bItems: Array();
-			range(start: 0, end: st:baseNames:length(), worker: local Function(Int is bi){
+			range 0 st:baseNames:length() { (Int is bi)
 				local String is bSym: "@.bname.{{st:name}}.{{bi}}";
 				out:add(item: instEm:emitCStrGlobal(sym: bSym, val: st:baseNames:get(index: bi)));
 				bItems:add(item: "ptr {{bSym}}");
-			});
+			}
 			out:add(item: "@.bases.{{st:name}} = private constant [{{st:baseNames:length()}} x ptr] [{{bItems:join(separator: ', ')}}]\n");
 			basesRef: "@.bases.{{st:name}}";
-		});
+		}
 
 		local String is methodsRef: 'null';
-		if({ st:metaMethodNames:length() > 0 }, {
+		if { st:metaMethodNames:length() > 0 } then {
 			local Array of String is mItems: Array();
-			range(start: 0, end: st:metaMethodNames:length(), worker: local Function(Int is mi){
+			range 0 st:metaMethodNames:length() { (Int is mi)
 				local String is mSym: "@.mname.{{st:name}}.{{mi}}";
 				out:add(item: instEm:emitCStrGlobal(sym: mSym, val: st:metaMethodNames:get(index: mi)));
 				local String is mfn: st:metaMethodFns:get(index: mi);
@@ -118,16 +118,16 @@ Class is LlvmEmitter{
 				local Int is mfl: st:metaMethodFlags:get(index: mi);
 				local Int is mln: st:metaMethodLines:get(index: mi);
 				mItems:add(item: methodMetaLayout:formatConst(values: [mSym, mfnRef, mfl as String, mln as String]));
-			});
+			}
 			local String is mJoined: mItems:join(separator: ', ');
 			out:add(item: "@.methods.{{st:name}} = private constant [{{st:metaMethodNames:length()}} x {{methodMetaType}}] [{{mJoined}}]\n");
 			methodsRef: "@.methods.{{st:name}}";
-		});
+		}
 
 		local String is fieldsRef: 'null';
-		if({ st:metaFieldNames:length() > 0 }, {
+		if { st:metaFieldNames:length() > 0 } then {
 			local Array of String is mfItems: Array();
-			range(start: 0, end: st:metaFieldNames:length(), worker: local Function(Int is mfi){
+			range 0 st:metaFieldNames:length() { (Int is mfi)
 				local String is fnSym: "@.fname.{{st:name}}.{{mfi}}";
 				local String is ftSym: "@.ftype.{{st:name}}.{{mfi}}";
 				out:add(item: instEm:emitCStrGlobal(sym: fnSym, val: st:metaFieldNames:get(index: mfi)));
@@ -136,11 +136,11 @@ Class is LlvmEmitter{
 				local Int is mffl: st:metaFieldFlags:get(index: mfi);
 				local String is offExpr: "ptrtoint (ptr getelementptr (%struct.{{st:name}}, ptr null, i32 0, i32 {{mfidx}}) to i32)";
 				mfItems:add(item: fieldMetaLayout:formatConst(values: [fnSym, ftSym, offExpr, mffl as String]));
-			});
+			}
 			local String is mfJoined: mfItems:join(separator: ', ');
 			out:add(item: "@.fields.{{st:name}} = private constant [{{st:metaFieldNames:length()}} x {{fieldMetaType}}] [{{mfJoined}}]\n");
 			fieldsRef: "@.fields.{{st:name}}";
-		});
+		}
 
 		local String is ctorPtr: if({ st:constructFn == 'null' }, { 'null' }, { "@{{st:constructFn}}" });
 		local [String] is metaVals: [
@@ -150,17 +150,17 @@ Class is LlvmEmitter{
 		out:add(item: "@.meta.{{st:name}} = private constant {{classMetaLayout:formatConst(values: metaVals)}}\n");
 		classMetaRefs:add(item: "ptr @.meta.{{st:name}}");
 
-		if({ st:heldNames:length() > 0 }, {
+		if { st:heldNames:length() > 0 } then {
 			local Array of String is hnItems: Array();
 			local Array of String is hgItems: Array();
-			range(start: 0, end: st:heldNames:length(), worker: local Function(Int is hi){
+			range 0 st:heldNames:length() { (Int is hi)
 				local String is hSym: "@.hname.{{st:name}}.{{hi}}";
 				out:add(item: instEm:emitCStrGlobal(sym: hSym, val: st:heldNames:get(index: hi)));
 				local String is hg: st:heldGetters:get(index: hi);
 				local String is hgPtr: if({ hg == 'null' }, { 'null' }, { "@{{hg}}" });
 				hnItems:add(item: "ptr {{hSym}}");
 				hgItems:add(item: "ptr {{hgPtr}}");
-			});
+			}
 			out:add(item: "@.held_names.{{st:name}} = private constant [{{st:heldNames:length()}} x ptr] [{{hnItems:join(separator: ', ')}}]\n");
 			out:add(item: "@.held_getters.{{st:name}} = private constant [{{st:heldGetters:length()}} x ptr] [{{hgItems:join(separator: ', ')}}]\n");
 			local [String] is heVals: [
@@ -168,7 +168,7 @@ Class is LlvmEmitter{
 				st:heldNames:length() as String, "@.held_getters.{{st:name}}"
 			];
 			heldEntryItems:add(item: heldEntryLayout:formatConst(values: heVals));
-		});
+		}
 	}
 
 	local Function of String is emitPrimaryBody(IrModule is mod, Boolean is isShard){
@@ -177,13 +177,13 @@ Class is LlvmEmitter{
 		local String is vtLink: if({ isShard }, { 'hidden ' }, { '' });
 		local String is strLink: if({ isShard }, { 'hidden' }, { 'private' });
 
-		range(start: 0, end: mod:globalNames:length(), worker: local Function(Int is gi){
+		range 0 mod:globalNames:length() { (Int is gi)
 			local String is gn: mod:globalNames:get(index: gi);
 			local IrType is gt: mod:globalTypes:get(index: gi);
 			local String is giv: mod:globalInits:get(index: gi);
 			out:add(item: "@{{gn}} = {{gLink}} global {{instEm:llvmType(ty: gt)}} {{giv}}\n");
-		});
-		if({ mod:globalNames:length() > 0 }, { out:add(item: "\n"); });
+		}
+		if { mod:globalNames:length() > 0 } then { out:add(item: "\n"); }
 
 		local LlvmStructLayout is methodMetaLayout: LlvmStructLayout:methodMeta();
 		local LlvmStructLayout is fieldMetaLayout: LlvmStructLayout:fieldMeta();
@@ -193,51 +193,51 @@ Class is LlvmEmitter{
 		local Array of String is classMetaRefs: Array();
 		local Array of String is heldEntryItems: Array();
 
-		times(count: mod:structs:length(), worker: local Function(Int is si){
+		times mod:structs:length() { (Int is si)
 			local IrStruct is st: mod:structs:get(index: si);
 			local Array of String is fieldParts: Array();
-			range(start: 0, end: st:fieldTypes:length(), worker: local Function(Int is fi){
+			range 0 st:fieldTypes:length() { (Int is fi)
 				fieldParts:add(item: instEm:llvmType(ty: st:fieldTypes:get(index: fi)));
-			});
+			}
 			out:add(item: "%struct.{{st:name}} = type { {{fieldParts:join(separator: ', ')}} }\n");
 			local String is qn: if({ st:qualifiedName != '' }, { st:qualifiedName }, { st:name });
 			out:add(item: instEm:emitCStrGlobal(sym: "@.typename.{{st:name}}", val: qn, linkage: strLink));
 			local Int is vtLen: st:vtableFns:length();
-			if({ vtLen > 0 }, {
+			if { vtLen > 0 } then {
 				local Array of String is vtParts: Array();
-				range(start: 0, end: vtLen, worker: local Function(Int is vi){
+				range 0 vtLen { (Int is vi)
 					local String is vfn: st:vtableFns:get(index: vi);
 					vtParts:add(item: if({ vfn == 'null' }, { 'ptr null' }, { "ptr @{{vfn}}" }));
-				});
+				}
 				out:add(item: "@.vtable.{{st:name}} = {{vtLink}}constant [{{vtLen}} x ptr] [{{vtParts:join(separator: ', ')}}]\n");
-			}, {
+			} else {
 				out:add(item: "@.vtable.{{st:name}} = {{vtLink}}constant [1 x ptr] zeroinitializer\n");
-			});
+			}
 			emitStructReflectionMeta(
 				st: st, out: out, classMetaRefs: classMetaRefs, heldEntryItems: heldEntryItems,
 				methodMetaLayout: methodMetaLayout, fieldMetaLayout: fieldMetaLayout,
 				classMetaLayout: classMetaLayout, heldEntryLayout: heldEntryLayout
 			);
-		});
-		if({ mod:structs:length() > 0 }, { out:add(item: "\n"); });
+		}
+		if { mod:structs:length() > 0 } then { out:add(item: "\n"); }
 
 		local Int is cmCount: classMetaRefs:length();
-		if({ cmCount > 0 }, {
+		if { cmCount > 0 } then {
 			out:add(item: "@spec_class_registry = constant [{{cmCount}} x ptr] [{{classMetaRefs:join(separator: ', ')}}]\n");
-		}, {
+		} else {
 			out:add(item: "@spec_class_registry = constant [1 x ptr] zeroinitializer\n");
-		});
+		}
 		out:add(item: "define i32 @spec_class_registry_count() {\n  ret i32 {{cmCount}}\n}\n");
 		out:add(item: emitVisitRegistry(mod: mod));
 
 		heldEntryItems:add(item: "{{heldEntryType}} zeroinitializer");
 		out:add(item: "@spec_held_registry = constant [{{heldEntryItems:length()}} x {{heldEntryType}}] [{{heldEntryItems:join(separator: ', ')}}]\n\n");
 
-		range(start: 0, end: mod:stringLiterals:length(), worker: local Function(Int is li){
+		range 0 mod:stringLiterals:length() { (Int is li)
 			out:add(item: instEm:emitCStrGlobal(sym: "@.str.{{li}}", val: mod:stringLiterals:get(index: li), linkage: strLink));
 			out:add(item: "@.str.cache.{{li}} = {{gLink}} global ptr null, align 8\n");
-		});
-		if({ mod:stringLiterals:length() > 0 }, { out:add(item: "\n"); });
+		}
+		if { mod:stringLiterals:length() > 0 } then { out:add(item: "\n"); }
 		return out:join(separator: '');
 	}
 
@@ -255,32 +255,32 @@ Class is LlvmEmitter{
 		local Boolean is hasPrune: moduleUsesArcPrune(mod: mod);
 		local Str is preText: prelude:emitAllForShard(isPrimary: isPrimary, enablePrune: hasPrune);
 		local String is extDecls: emitExternalSpecDecls(mod: mod);
-		if({ isPrimary }, {
+		if { isPrimary } then {
 			local String is body: emitPrimaryBody(mod: mod, isShard: true);
 			return "; Spec LLVM IR (shard)\n{{preText}}\n{{extDecls}}\n{{body}}";
-		});
+		}
 		local Array of String is out: Array(["; Spec LLVM IR (shard)\n{{preText}}\n{{extDecls}}\n"]);
-		range(start: 0, end: mod:globalNames:length(), worker: local Function(Int is egi){
+		range 0 mod:globalNames:length() { (Int is egi)
 			local String is egn: mod:globalNames:get(index: egi);
 			local IrType is egt: mod:globalTypes:get(index: egi);
 			out:add(item: "@{{egn}} = external hidden global {{instEm:llvmType(ty: egt)}}\n");
-		});
-		times(count: mod:structs:length(), worker: local Function(Int is esi){
+		}
+		times mod:structs:length() { (Int is esi)
 			local IrStruct is est: mod:structs:get(index: esi);
 			local Array of String is eParts: Array();
-			range(start: 0, end: est:fieldTypes:length(), worker: local Function(Int is efi){
+			range 0 est:fieldTypes:length() { (Int is efi)
 				eParts:add(item: instEm:llvmType(ty: est:fieldTypes:get(index: efi)));
-			});
+			}
 			out:add(item: "%struct.{{est:name}} = type { {{eParts:join(separator: ', ')}} }\n");
 			out:add(item: "@.typename.{{est:name}} = external hidden unnamed_addr constant i8\n");
 			out:add(item: "@.vtable.{{est:name}} = external hidden constant i8\n");
-		});
+		}
 		out:add(item: "@spec_class_registry = external constant i8\n@spec_held_registry = external constant i8\n"
 			. "@spec_visit_registry = external constant i8\ndeclare i32 @spec_class_registry_count()\n"
 			. "declare i32 @spec_visit_registry_count()\n");
-		range(start: 0, end: mod:stringLiterals:length(), worker: local Function(Int is eli){
+		range 0 mod:stringLiterals:length() { (Int is eli)
 			out:add(item: "@.str.{{eli}} = external hidden unnamed_addr constant i8\n@.str.cache.{{eli}} = external hidden global ptr\n");
-		});
+		}
 		out:add(item: "\n");
 		return out:join(separator: '');
 	}
@@ -292,11 +292,11 @@ Class is LlvmEmitter{
 			'{ ptr, ptr } { ptr @__spec_box_destroy, ptr @__spec_box_visit }',
 			'{ ptr, ptr } { ptr @__spec_closure_destroy, ptr @__spec_closure_visit }'
 		]);
-		range(start: 0, end: nMod, worker: local Function(Int is vi){
+		range 0 nMod { (Int is vi)
 			local String is dfn: mod:visitDestroyFns:get(index: vi);
 			local String is vfn: mod:visitFns:get(index: vi);
 			items:add(item: "{ ptr, ptr } { ptr @{{dfn}}, ptr @{{vfn}} }");
-		});
+		}
 		local String is joinedItems: items:join(separator: ', ');
 		return "@spec_visit_registry = constant [{{total}} x { ptr, ptr }] [{{joinedItems}}]\ndefine i32 @spec_visit_registry_count() {\n  ret i32 {{total}}\n}\n";
 	}
@@ -304,10 +304,10 @@ Class is LlvmEmitter{
 	local Function of String is emitFunctionDecl(IrFunction is fn){
 		local String is retStr: instEm:llvmType(ty: fn:retType);
 		local Array of String is paramParts: Array();
-		times(count: fn:params:length(), worker: local Function(Int is pi){
+		times fn:params:length() { (Int is pi)
 			local IrParam is p: fn:params:get(index: pi);
 			paramParts:add(item: "{{instEm:llvmType(ty: p:ty)}} {{p:name}}");
-		});
+		}
 		return "declare {{retStr}} @{{fn:name}}({{paramParts:join(separator: ', ')}})\n";
 	}
 
@@ -320,20 +320,20 @@ Class is LlvmEmitter{
 		Map of Boolean is calledInShard
 	){
 		local Function is recordCalls: local Function(IrFunction is scanFn){
-			times(count: scanFn:blocks:length(), worker: local Function(Int is bi){
+			times scanFn:blocks:length() { (Int is bi)
 				local IrBlock is blk: scanFn:blocks:get(index: bi);
-				times(count: blk:insts:length(), worker: local Function(Int is ii){
+				times blk:insts:length() { (Int is ii)
 					match(on: blk:insts:get(index: ii), when: [
 						IrInst:IrCall: local Function(String is _d, Boolean is _hd, IrType is _rt, String is callee, [IrType] is _at, [String] is _av){
 							calledInShard:set(key: callee, value: true);
 						}
 					], default: {});
-				});
-			});
+				}
+			}
 		};
-		range(start: 0, end: myFnsLocal:length(), worker: local Function(Int is k){
+		range 0 myFnsLocal:length() { (Int is k)
 			recordCalls(scanFn: modLocal:functions:get(index: myFnsLocal:get(index: k)));
-		});
+		}
 		calledInShard:set(key: 'Arc_allocObj', value: true);
 		calledInShard:set(key: 'Arc_retain', value: true);
 		calledInShard:set(key: 'Arc_release', value: true);
@@ -344,24 +344,24 @@ Class is LlvmEmitter{
 		local Int is nFn: modLocal:functions:length();
 		local Map[Int, Boolean] is expanded: Map();
 		local Boolean is progress: true;
-		while({ progress }, {
+		while { progress } {
 			progress: false;
 			local [Int] is hopFns: [];
-			range(start: 0, end: nFn, worker: local Function(Int is hi){
-				if({ !expanded:has(key: hi) && ownerShardLocal:get(index: hi) != myShard && fnAvailExtLocal:get(index: hi) != '' }, {
-					if({ calledInShard:has(key: modLocal:functions:get(index: hi):name) }, {
+			range 0 nFn { (Int is hi)
+				if { !expanded:has(key: hi) && ownerShardLocal:get(index: hi) != myShard && fnAvailExtLocal:get(index: hi) != '' } then {
+					if { calledInShard:has(key: modLocal:functions:get(index: hi):name) } then {
 						expanded:set(key: hi, value: true);
 						hopFns:push(item: hi);
-					});
-				});
-			});
-			if({ hopFns:length() > 0 }, {
+					}
+				}
+			}
+			if { hopFns:length() > 0 } then {
 				progress: true;
-				range(start: 0, end: hopFns:length(), worker: local Function(Int is hj){
+				range 0 hopFns:length() { (Int is hj)
 					recordCalls(scanFn: modLocal:functions:get(index: hopFns:get(index: hj)));
-				});
-			});
-		});
+				}
+			}
+		}
 	}
 
 	local Function of Task of String is spawnShardWorker(
@@ -380,7 +380,7 @@ Class is LlvmEmitter{
 			local LlvmEmitter is wEm: LlvmEmitter();
 			wEm:debugMode: dbgFlag;
 			wEm:instEm:debugMode: dbgFlag;
-			if({ dbgFlag }, { wEm:instEm:initDebugState(); });
+			if { dbgFlag } then { wEm:instEm:initDebugState(); }
 			local Array of String is out: Array([myHdr]);
 			local [Int] is ownerShardLocal: roOwnerShard:get();
 			local [String] is fnDeclsLocal: roFnDecls:get();
@@ -389,27 +389,27 @@ Class is LlvmEmitter{
 			local IrModule is modLocal: roMod:get();
 			local Int is nFn: modLocal:functions:length();
 			local Map of Boolean is calledInShard: Map();
-			if({ !dbgFlag }, {
+			if { !dbgFlag } then {
 				wEm:collectShardCalledFns(
 					modLocal: modLocal, myFnsLocal: myFnsLocal, ownerShardLocal: ownerShardLocal,
 					fnAvailExtLocal: fnAvailExtLocal, myShard: myShard, calledInShard: calledInShard
 				);
-			});
-			range(start: 0, end: nFn, worker: local Function(Int is di){
-				if({ ownerShardLocal:get(index: di) != myShard }, {
+			}
+			range 0 nFn { (Int is di)
+				if { ownerShardLocal:get(index: di) != myShard } then {
 					local String is aeBody: fnAvailExtLocal:get(index: di);
-					if({ !dbgFlag && aeBody != '' && calledInShard:has(key: modLocal:functions:get(index: di):name) }, {
+					if { !dbgFlag && aeBody != '' && calledInShard:has(key: modLocal:functions:get(index: di):name) } then {
 						out:add(item: aeBody);
-					}, {
+					} else {
 						out:add(item: fnDeclsLocal:get(index: di));
-					});
-				});
-			});
+					}
+				}
+			}
 			out:add(item: "\n");
-			range(start: 0, end: myFnsLocal:length(), worker: local Function(Int is k){
+			range 0 myFnsLocal:length() { (Int is k)
 				out:add(item: "{{wEm:instEm:emitFunction(fn: modLocal:functions:get(index: myFnsLocal:get(index: k)))}}\n");
-			});
-			if({ dbgFlag }, { out:add(item: wEm:instEm:emitDebugMetadata()); });
+			}
+			if { dbgFlag } then { out:add(item: wEm:instEm:emitDebugMetadata()); }
 			return out:join(separator: '');
 		});
 	}
@@ -422,64 +422,64 @@ Class is LlvmEmitter{
 	){
 		local Int is nFn: weights:length();
 		local [Int] is sortedIdx: [];
-		times(count: nFn, worker: local Function(Int is i){ sortedIdx:push(item: i); });
-		range(start: 1, end: nFn, worker: local Function(Int is si){
+		times nFn { (Int is i) sortedIdx:push(item: i); }
+		range 1 nFn { (Int is si)
 			local Int is keyIdx: sortedIdx:get(index: si);
 			local Int is keyW: weights:get(index: keyIdx);
 			local Int is sj: si - 1;
-			while({ sj >= 0 && weights:get(index: sortedIdx:get(index: sj)) < keyW }, {
+			while { sj >= 0 && weights:get(index: sortedIdx:get(index: sj)) < keyW } {
 				sortedIdx:set(index: sj + 1, item: sortedIdx:get(index: sj));
 				sj: sj - 1;
-			});
+			}
 			sortedIdx:set(index: sj + 1, item: keyIdx);
-		});
+		}
 		local [Int] is bucketWeights: [];
-		repeat(count: nShards, worker: {
+		repeat nShards {
 			local [Int] is emptyBucket: [];
 			buckets:push(item: emptyBucket);
 			bucketWeights:push(item: 0);
-		});
-		repeat(count: nFn, worker: { ownerShard:push(item: 0); });
-		times(count: nFn, worker: local Function(Int is pi){
+		}
+		repeat nFn { ownerShard:push(item: 0); }
+		times nFn { (Int is pi)
 			local Int is fi: sortedIdx:get(index: pi);
 			local Int is fw: weights:get(index: fi);
 			local Int is bestB: 0;
 			local Int is bestL: bucketWeights:get(index: 0);
-			range(start: 1, end: nShards, worker: local Function(Int is bi){
+			range 1 nShards { (Int is bi)
 				local Int is curL: bucketWeights:get(index: bi);
-				if({ curL < bestL }, { bestL: curL; bestB: bi; });
-			});
+				if { curL < bestL } then { bestL: curL; bestB: bi; }
+			}
 			buckets:get(index: bestB):push(item: fi);
 			bucketWeights:set(index: bestB, item: bestL + fw);
 			ownerShard:set(index: fi, item: bestB);
-		});
+		}
 	}
 
 	## Emits [mod] split across [shards] independent LLVM IR translation units
 	## for parallel clang -c compilation.
 	Function of [String] is emitShardsScoped(IrModule is mod, ThreadScope is scope, Int is shards: 1){
 		local Int is nFn: mod:functions:length();
-		if({ shards <= 1 || nFn <= 1 }, { return [emitModule(mod: mod)]; });
+		if { shards <= 1 || nFn <= 1 } then { return [emitModule(mod: mod)]; }
 		local Int is nShards: if({ shards < nFn }, { shards }, { nFn });
 		local Boolean is dbgFlag: debugMode;
 		instEm:debugMode: dbgFlag;
 		local [Int] is weights: [];
 		local [String] is fnDecls: [];
 		local [String] is fnAvailExt: [];
-		times(count: nFn, worker: local Function(Int is i){
+		times nFn { (Int is i)
 			local IrFunction is f0: mod:functions:get(index: i);
 			local Int is w0: 1;
-			range(start: 0, end: f0:blocks:length(), worker: local Function(Int is bi0){
+			range 0 f0:blocks:length() { (Int is bi0)
 				w0: w0 + f0:blocks:get(index: bi0):insts:length();
-			});
+			}
 			weights:push(item: w0);
 			fnDecls:push(item: emitFunctionDecl(fn: f0));
-			if({ !dbgFlag && !f0:isExternal && f0:name != 'main' && (f0:alwaysInline || w0 <= 40) }, {
+			if { !dbgFlag && !f0:isExternal && f0:name != 'main' && (f0:alwaysInline || w0 <= 40) } then {
 				fnAvailExt:push(item: instEm:emitFunction(fn: f0, availableExternally: true));
-			}, {
+			} else {
 				fnAvailExt:push(item: '');
-			});
-		});
+			}
+		}
 
 		local [[Int]] is buckets: [];
 		local [Int] is ownerShard: [];
@@ -494,29 +494,29 @@ Class is LlvmEmitter{
 
 		local [Task of String] is shardTasks: [];
 		local Int is s: 0;
-		while({ s < nShards }, {
+		while { s < nShards } {
 			local String is myHdr: if({ s == 0 }, { primaryHdr }, { secondaryHdr });
 			shardTasks:push(item: spawnShardWorker(
 				scope: scope, myShard: s, myHdr: myHdr, dbgFlag: dbgFlag, myBucket: buckets:get(index: s),
 				roMod: roMod, roOwnerShard: roOwnerShard, roFnDecls: roFnDecls, roFnAvailExt: roFnAvailExt
 			));
 			s++;
-		});
+		}
 		local [String] is results: [];
-		range(start: 0, end: shardTasks:length(), worker: local Function(Int is ri){
+		range 0 shardTasks:length() { (Int is ri)
 			results:push(item: shardTasks:get(index: ri):await());
-		});
+		}
 		return results;
 	}
 
 	Function of String is emitModule(IrModule is mod){
 		instEm:debugMode: debugMode;
 		local Array of String is out: Array([emitModuleHeader(mod: mod)]);
-		if({ debugMode }, { instEm:initDebugState(); });
-		range(start: 0, end: mod:functions:length(), worker: local Function(Int is fi){
+		if { debugMode } then { instEm:initDebugState(); }
+		range 0 mod:functions:length() { (Int is fi)
 			out:add(item: "{{instEm:emitFunction(fn: mod:functions:get(index: fi))}}\n");
-		});
-		if({ debugMode }, { out:add(item: instEm:emitDebugMetadata()); });
+		}
+		if { debugMode } then { out:add(item: instEm:emitDebugMetadata()); }
 		return out:join(separator: '');
 	}
 
@@ -530,9 +530,9 @@ Class is LlvmEmitter{
 			local LlvmInstEmitter is wInst: LlvmInstEmitter();
 			local IrModule is modLocal: roMod:get();
 			local Array of String is chunk: Array();
-			range(start: sIdx, end: eIdx, worker: local Function(Int is k){
+			range sIdx eIdx { (Int is k)
 				chunk:add(item: "{{wInst:emitFunction(fn: modLocal:functions:get(index: k))}}\n");
-			});
+			}
 			return chunk:join(separator: '');
 		});
 	}
@@ -540,9 +540,9 @@ Class is LlvmEmitter{
 	## Emits an [IrModule] to LLVM IR text, parallelizing per-function emission
 	## across [threads] tasks inside [scope] when debug metadata is disabled.
 	Function of String is emitModuleScoped(IrModule is mod, ThreadScope is scope, Int is threads: 1){
-		if({ debugMode || threads <= 1 || mod:functions:length() <= 1 }, {
+		if { debugMode || threads <= 1 || mod:functions:length() <= 1 } then {
 			return emitModule(mod: mod);
-		});
+		}
 		local Int is nFn: mod:functions:length();
 		local Int is nWorkers: if({ threads < nFn }, { threads }, { nFn });
 		local Int is baseCount: nFn / nWorkers;
@@ -551,18 +551,18 @@ Class is LlvmEmitter{
 		local [Task of String] is workerTasks: [];
 		local Int is curStart: 0;
 		local Int is w: 0;
-		while({ w < nWorkers }, {
+		while { w < nWorkers } {
 			local Int is cnt: baseCount + if({ w < rem }, { 1 }, { 0 });
 			local Int is sIdx: curStart;
 			local Int is eIdx: curStart + cnt;
 			curStart: eIdx;
 			workerTasks:push(item: spawnModuleChunkWorker(scope: scope, roMod: roMod, sIdx: sIdx, eIdx: eIdx));
 			w++;
-		});
+		}
 		local Array of String is out: Array([emitModuleHeader(mod: mod)]);
-		times(count: workerTasks:length(), worker: local Function(Int is wi){
+		times workerTasks:length() { (Int is wi)
 			out:add(item: workerTasks:get(index: wi):await());
-		});
+		}
 		return out:join(separator: '');
 	}
 }

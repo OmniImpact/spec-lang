@@ -72,7 +72,7 @@ Class is ClassInfo{
 		local Boolean is found: false;
 		while([Int is mi: 0], { !found && mi < members:length() }, {
 			local Member is m: members:get(index: mi);
-			if({ m:name == 'using' && m:hasInit }, {
+			if { m:name == 'using' && m:hasInit } then {
 				match(on: m:initExpr, when: [
 					Expression:ArrayLit: local Function([Expression] is items){
 						while([Int is ii: 0], { !found && ii < items:length() }, {
@@ -82,9 +82,9 @@ Class is ClassInfo{
 										local Expression is seg: subItems:get(index: si);
 										match(on: seg, when: [
 											Expression:UsingAs: local Function(String is className, [NamedArg] is args){
-												if({ className == name && seg:usingAsAlias == '' }, {
+												if { className == name && seg:usingAsAlias == '' } then {
 													found: true;
-												});
+												}
 											},
 											else: {}
 										]);
@@ -98,7 +98,7 @@ Class is ClassInfo{
 					},
 					else: {}
 				]);
-			});
+			}
 			mi++;
 		});
 		return found;
@@ -116,7 +116,7 @@ Class is ClassInfo{
 			{
 				local Member is m: members:get(index: idx);
 				idx++;
-				if({ m:name == 'namespace' && m:hasInit }, {
+				if { m:name == 'namespace' && m:hasInit } then {
 					match(on: m:initExpr, when: [
 						Expression:ArrayLit: local Function([Expression] is items){
 							while([Int is ii: 0], { ii < items:length() }, {
@@ -126,17 +126,17 @@ Class is ClassInfo{
 									Expression:Ident: local Function of String(String is name){ return name; },
 									else: { '' }
 								]);
-								if({ joined == '' }, {
+								if { joined == '' } then {
 									joined: segText;
-								}, {
+								} else {
 									joined: joined . ':' . segText;
-								});
+								}
 								ii++;
 							});
 						},
 						else: {}
 					]);
-				});
+				}
 			}
 		);
 		return joined:copy();
@@ -158,7 +158,7 @@ Class is ClassInfo{
 			{
 				local Member is m: members:get(index: idx);
 				idx++;
-				if({ m:name == 'namespace' && m:hasInit }, {
+				if { m:name == 'namespace' && m:hasInit } then {
 					match(on: m:initExpr, when: [
 						Expression:ArrayLit: local Function([Expression] is items){
 							while([Int is ii: 0], { ii < items:length() }, {
@@ -174,7 +174,7 @@ Class is ClassInfo{
 						},
 						else: {}
 					]);
-				});
+				}
 			}
 		);
 		return segs;
@@ -194,9 +194,9 @@ Class is ClassInfo{
 	Function of Boolean is declaresMember(Member is member){
 		local Boolean is found: false;
 		while([Int is mi: 0], { !found && mi < members:length() }, {
-			if({ members:get(index: mi) == member }, {
+			if { members:get(index: mi) == member } then {
 				found: true;
-			});
+			}
 			mi++;
 		});
 		return found;
@@ -208,9 +208,9 @@ Class is ClassInfo{
 	##
 	## @return: The qualified class name.
 	Function of String is qualifiedName(){
-		if({ outerName != '' }, {
+		if { outerName != '' } then {
 			return outerName . ':' . name;
-		});
+		}
 		return name;
 	}
 
@@ -243,36 +243,36 @@ Class is ClassInfo{
 	Function of [Type] is expandTypeArgs([Type] is supplied){
 		local Int is total: typeParams:length();
 		local Int is supLen: supplied:length();
-		if({ supLen == total || supLen == 0 || supLen > total || typeParamDefaults:length() != total }, {
+		if { supLen == total || supLen == 0 || supLen > total || typeParamDefaults:length() != total } then {
 			return supplied;
-		});
+		}
 		local Int is reqCount: 0;
-		times(count: total, worker: local Function(Int is i){
-			if({ typeParamDefaults:get(index: i):isEmpty() }, {
+		times total { (Int is i)
+			if { typeParamDefaults:get(index: i):isEmpty() } then {
 				reqCount: reqCount + 1;
-			});
-		});
-		if({ supLen < reqCount }, {
+			}
+		}
+		if { supLen < reqCount } then {
 			return supplied;
-		});
+		}
 		local Int is extra: supLen - reqCount;
 		local [Type] is out: [];
 		local Int is si: 0;
-		times(count: total, worker: local Function(Int is i){
+		times total { (Int is i)
 			local Type is defT: typeParamDefaults:get(index: i);
-			if({ !defT:isEmpty() }, {
-				if({ extra > 0 }, {
+			if { !defT:isEmpty() } then {
+				if { extra > 0 } then {
 					out:push(item: supplied:get(index: si));
 					si: si + 1;
 					extra: extra - 1;
-				}, {
+				} else {
 					out:push(item: defT:clone());
-				});
-			}, {
+				}
+			} else {
 				out:push(item: supplied:get(index: si));
 				si: si + 1;
-			});
-		});
+			}
+		}
 		return out;
 	}
 

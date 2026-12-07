@@ -30,48 +30,48 @@ Class of SpecOptimizer is ConcatFusionPass{
 	}
 
 	local Function of Boolean is isBufferConcatFn(IrFunction is fn){
-		if({ fn:isExternal || fn:retType != IrType:Ptr || fn:params:length() != 2 }, {
+		if { fn:isExternal || fn:retType != IrType:Ptr || fn:params:length() != 2 } then {
 			return false;
-		});
-		if({ fn:params:get(index: 0):ty != IrType:Ptr || fn:params:get(index: 1):ty != IrType:Ptr }, {
+		}
+		if { fn:params:get(index: 0):ty != IrType:Ptr || fn:params:get(index: 1):ty != IrType:Ptr } then {
 			return false;
-		});
+		}
 		local Int is loadCount: 0;
 		local Int is copyCount: 0;
 		local Int is strFromCount: 0;
 		local Int is bi: 0;
-		while({ bi < fn:blocks:length() }, {
+		while { bi < fn:blocks:length() } {
 			local IrBlock is blk: fn:blocks:get(index: bi);
 			local Int is ii: 0;
-			while({ ii < blk:insts:length() }, {
+			while { ii < blk:insts:length() } {
 				local Boolean is rec: match(on: blk:insts:get(index: ii), when: [
 					IrInst:IrCall: local Function of Boolean(String is dst, Boolean is hasDst, IrType is retType, String is callee, [IrType] is argTypes, [String] is args){
-						if({ callee == fn:name }, { return true; });
-						if({ callee == '__spec_mem_load_i64' }, { loadCount++; });
-						if({ callee == '__spec_mem_copy' || callee == 'memcpy' }, { copyCount++; });
-						if({ callee == '__spec_mem_str_from_bytes' || callee == 'spec_string_from_bytes' }, { strFromCount++; });
+						if { callee == fn:name } then { return true; }
+						if { callee == '__spec_mem_load_i64' } then { loadCount++; }
+						if { callee == '__spec_mem_copy' || callee == 'memcpy' } then { copyCount++; }
+						if { callee == '__spec_mem_str_from_bytes' || callee == 'spec_string_from_bytes' } then { strFromCount++; }
 						return false;
 					},
 					else: { return false; }
 				]);
-				if({ rec }, { return false; });
+				if { rec } then { return false; }
 				ii++;
-			});
+			}
 			bi++;
-		});
+		}
 		return loadCount >= 2 && copyCount >= 2 && strFromCount >= 1;
 	}
 
 	local Function is bumpUse(Map of Int is uses, String is v){
-		if({ v == '' || v == 'null' || !v:startsWith(prefix: '%') }, { return; });
+		if { v == '' || v == 'null' || !v:startsWith(prefix: '%') } then { return; }
 		uses:set(key: v, value: uses:get(key: v, default: 0) + 1);
 	}
 
 	local Function of Map of Int is countUses(IrFunction is fn){
 		local Map of Int is uses: Map();
-		times(count: fn:blocks:length(), worker: local Function(Int is bi){
+		times fn:blocks:length() { (Int is bi)
 			local IrBlock is blk: fn:blocks:get(index: bi);
-			times(count: blk:insts:length(), worker: local Function(Int is ii){
+			times blk:insts:length() { (Int is ii)
 				match(on: blk:insts:get(index: ii), when: [
 					IrInst:Load: local Function(String is dst, String is slot, IrType is ty){
 						bumpUse(uses: uses, v: slot);
@@ -91,15 +91,15 @@ Class of SpecOptimizer is ConcatFusionPass{
 						bumpUse(uses: uses, v: rhs);
 					},
 					IrInst:IrCall: local Function(String is dst, Boolean is hasDst, IrType is retType, String is callee, [IrType] is argTypes, [String] is args){
-						times(count: args:length(), worker: local Function(Int is ai){
+						times args:length() { (Int is ai)
 							bumpUse(uses: uses, v: args:get(index: ai, default: ''));
-						});
+						}
 					},
 					IrInst:IndirectCall: local Function(String is dst, Boolean is hasDst, IrType is retType, String is fnPtr, [IrType] is argTypes, [String] is args){
 						bumpUse(uses: uses, v: fnPtr);
-						times(count: args:length(), worker: local Function(Int is ai){
+						times args:length() { (Int is ai)
 							bumpUse(uses: uses, v: args:get(index: ai, default: ''));
-						});
+						}
 					},
 					IrInst:FieldPtr: local Function(String is dst, String is objPtr, String is structName, Int is fieldIndex){
 						bumpUse(uses: uses, v: objPtr);
@@ -117,15 +117,15 @@ Class of SpecOptimizer is ConcatFusionPass{
 						bumpUse(uses: uses, v: val);
 					},
 					IrInst:Ret: local Function(Boolean is hasVal, String is val, IrType is ty){
-						if({ hasVal }, { bumpUse(uses: uses, v: val); });
+						if { hasVal } then { bumpUse(uses: uses, v: val); }
 					},
 					IrInst:CondBr: local Function(String is cond, String is thenLabel, String is elseLabel){
 						bumpUse(uses: uses, v: cond);
 					},
 					else: {}
 				]);
-			});
-		});
+			}
+		}
 		return uses;
 	}
 
@@ -133,15 +133,15 @@ Class of SpecOptimizer is ConcatFusionPass{
 		local String is kStr: k as String;
 		local IrFunction is fn: IrFunction(name: '__spec_concat_' . kStr, retType: IrType:Ptr);
 		local Int is i: 0;
-		while({ i < k }, {
+		while { i < k } {
 			fn:addParam(name: "%p{{i}}", ty: IrType:Ptr);
 			i++;
-		});
+		}
 
 		local IrBlock is entry: fn:addBlock(label: 'entry');
 		local [String] is lenSlots: [];
 		local [String] is dataSlots: [];
-		times(count: k, worker: local Function(Int is ti){
+		times k { (Int is ti)
 			local String is iStr: ti as String;
 			local String is ls: '%len_slot_' . iStr;
 			local String is ds: '%data_slot_' . iStr;
@@ -149,12 +149,12 @@ Class of SpecOptimizer is ConcatFusionPass{
 			entry:append(inst: IrInst:Alloca(slot: ds, ty: IrType:Ptr));
 			lenSlots:push(item: ls);
 			dataSlots:push(item: ds);
-		});
+		}
 		local String is zeroI64: '%zero_i64';
 		entry:append(inst: IrInst:ConstInt(dst: zeroI64, value: 0));
 		entry:append(inst: IrInst:Br(target: 'chk_0'));
 
-		times(count: k, worker: local Function(Int is ti){
+		times k { (Int is ti)
 			local String is iStr: ti as String;
 			local String is nextLbl: if({ ti + 1 < k }, { "chk_{{ti + 1}}" }, { 'alloc_buf' });
 			local IrBlock is chkBlk: fn:addBlock(label: 'chk_' . iStr);
@@ -182,13 +182,13 @@ Class of SpecOptimizer is ConcatFusionPass{
 			okBlk:append(inst: IrInst:Load(dst: dv, slot: dp, ty: IrType:Ptr));
 			okBlk:append(inst: IrInst:Store(slot: dataSlots:get(index: ti), val: dv, ty: IrType:Ptr));
 			okBlk:append(inst: IrInst:Br(target: nextLbl));
-		});
+		}
 
 		local IrBlock is allocBlk: fn:addBlock(label: 'alloc_buf');
 		local [String] is lens: [];
 		local [String] is datas: [];
 		local String is totalVal: '';
-		times(count: k, worker: local Function(Int is ti){
+		times k { (Int is ti)
 			local String is iStr: ti as String;
 			local String is lv: '%l_' . iStr;
 			local String is dv: '%d_' . iStr;
@@ -196,14 +196,14 @@ Class of SpecOptimizer is ConcatFusionPass{
 			allocBlk:append(inst: IrInst:Load(dst: dv, slot: dataSlots:get(index: ti), ty: IrType:Ptr));
 			lens:push(item: lv);
 			datas:push(item: dv);
-			if({ ti == 0 }, {
+			if { ti == 0 } then {
 				totalVal: lv;
-			}, {
+			} else {
 				local String is sumTmp: '%sum_' . iStr;
 				allocBlk:append(inst: IrInst:BinOp(dst: sumTmp, op: '+', lhs: totalVal, rhs: lv, ty: IrType:I64));
 				totalVal: sumTmp;
-			});
-		});
+			}
+		}
 
 		local String is c256: '%c256';
 		local String is isSmall: '%is_small';
@@ -263,15 +263,15 @@ Class of SpecOptimizer is ConcatFusionPass{
 	){
 		local String is curOff: zeroI64;
 		local Int is i: 0;
-		while({ i < k }, {
+		while { i < k } {
 			local String is iStr: i as String;
 			local String is nextCopyLbl: if({ i + 1 < k }, { "copy_{{i + 1}}" }, { 'finish' });
 			local IrBlock is copyChk: fn:addBlock(label: 'copy_' . iStr);
-			if({ i > 0 }, {
+			if { i > 0 } then {
 				local String is nextOff: '%off_' . iStr;
 				copyChk:append(inst: IrInst:BinOp(dst: nextOff, op: '+', lhs: curOff, rhs: lens:get(index: i - 1), ty: IrType:I64));
 				curOff: nextOff;
-			});
+			}
 			local String is hasBytes: '%has_bytes_' . iStr;
 			copyChk:append(inst: IrInst:Cmp(dst: hasBytes, op: '>', lhs: lens:get(index: i), rhs: zeroI64, ty: IrType:I64));
 			copyChk:append(inst: IrInst:CondBr(cond: hasBytes, thenLabel: 'do_copy_' . iStr, elseLabel: nextCopyLbl));
@@ -290,7 +290,7 @@ Class of SpecOptimizer is ConcatFusionPass{
 			));
 			doCopy:append(inst: IrInst:Br(target: nextCopyLbl));
 			i++;
-		});
+		}
 
 		local IrBlock is finBlk: fn:addBlock(label: 'finish');
 		local String is finAddr: '%fin_addr';
@@ -316,28 +316,28 @@ Class of SpecOptimizer is ConcatFusionPass{
 	local Function of Boolean is blkHasConcatPair(IrBlock is blk, Map of Boolean is concatFns){
 		local Int is hits: 0;
 		local Int is ii: 0;
-		while({ ii < blk:insts:length() }, {
+		while { ii < blk:insts:length() } {
 			match(on: blk:insts:get(index: ii), when: [
 				IrInst:IrCall: local Function(String is _dst, Boolean is hasDst, IrType is retType, String is callee, [IrType] is _argTypes, [String] is args){
-					if({ hasDst && retType == IrType:Ptr && concatFns:has(key: callee) && args:length() == 2 }, {
+					if { hasDst && retType == IrType:Ptr && concatFns:has(key: callee) && args:length() == 2 } then {
 						hits++;
-					});
+					}
 				}
 			], default: {});
-			if({ hits >= 2 }, { return true; });
+			if { hits >= 2 } then { return true; }
 			ii++;
-		});
+		}
 		return false;
 	}
 
 	local Function of Boolean is fnHasConcatPair(IrFunction is fn, Map of Boolean is concatFns){
 		local Int is bi: 0;
-		while({ bi < fn:blocks:length() }, {
-			if({ blkHasConcatPair(blk: fn:blocks:get(index: bi), concatFns: concatFns) }, {
+		while { bi < fn:blocks:length() } {
+			if { blkHasConcatPair(blk: fn:blocks:get(index: bi), concatFns: concatFns) } then {
 				return true;
-			});
+			}
 			bi++;
-		});
+		}
 		return false;
 	}
 
@@ -354,11 +354,11 @@ Class of SpecOptimizer is ConcatFusionPass{
 		local Map of Boolean is isRoot: Map();
 		local [String] is rootOrder: [];
 
-		times(count: blk:insts:length(), worker: local Function(Int is ii){
+		times blk:insts:length() { (Int is ii)
 			local Int is curIdx: ii;
 			match(on: blk:insts:get(index: ii), when: [
 				IrInst:IrCall: local Function(String is dst, Boolean is hasDst, IrType is retType, String is callee, [IrType] is argTypes, [String] is args){
-					if({ hasDst && retType == IrType:Ptr && concatFns:has(key: callee) && args:length() == 2 }, {
+					if { hasDst && retType == IrType:Ptr && concatFns:has(key: callee) && args:length() == 2 } then {
 						local String is a0: args:get(index: 0, default: '');
 						local String is a1: args:get(index: 1, default: '');
 						local [String] is parts: [];
@@ -369,25 +369,25 @@ Class of SpecOptimizer is ConcatFusionPass{
 						local Boolean is fuseRight: a1 != a0 && isRoot:get(key: a1, default: false)
 							&& uses:get(key: a1, default: 0) == 1 && calleeMap:get(key: a1, default: '') == callee;
 
-						if({ fuseLeft }, {
+						if { fuseLeft } then {
 							local [String] is lp: partsMap:get(key: a0, default: []);
 							local [Int] is lc: callsMap:get(key: a0, default: []);
 							each(list: lp, action: local Function(String is p){ parts:push(item: p); });
-							range(start: 0, end: lc:length(), worker: local Function(Int is li){ cIdxs:push(item: lc:get(index: li)); });
+							range 0 lc:length() { (Int is li) cIdxs:push(item: lc:get(index: li)); }
 							isRoot:set(key: a0, value: false);
-						}, {
+						} else {
 							parts:push(item: a0);
-						});
+						}
 
-						if({ fuseRight }, {
+						if { fuseRight } then {
 							local [String] is rp: partsMap:get(key: a1, default: []);
 							local [Int] is rc: callsMap:get(key: a1, default: []);
 							each(list: rp, action: local Function(String is p){ parts:push(item: p); });
-							range(start: 0, end: rc:length(), worker: local Function(Int is ri){ cIdxs:push(item: rc:get(index: ri)); });
+							range 0 rc:length() { (Int is ri) cIdxs:push(item: rc:get(index: ri)); }
 							isRoot:set(key: a1, value: false);
-						}, {
+						} else {
 							parts:push(item: a1);
-						});
+						}
 
 						cIdxs:push(item: curIdx);
 						partsMap:set(key: dst, value: parts);
@@ -395,40 +395,40 @@ Class of SpecOptimizer is ConcatFusionPass{
 						calleeMap:set(key: dst, value: callee);
 						isRoot:set(key: dst, value: true);
 						rootOrder:push(item: dst);
-					});
+					}
 				},
 				else: {}
 			]);
-		});
+		}
 
 		local Map[Int, Boolean] is deleteSet: Map();
 		local Map[Int, [String]] is replaceMap: Map();
 		local Map[Int, String] is replaceDstMap: Map();
 		each(list: rootOrder, action: local Function(String is rDst){
-			if({ isRoot:get(key: rDst, default: false) }, {
+			if { isRoot:get(key: rDst, default: false) } then {
 				local [Int] is cIdxs: callsMap:get(key: rDst, default: []);
-				if({ cIdxs:length() >= 2 }, {
-					range(start: 0, end: cIdxs:length() - 1, worker: local Function(Int is ci){
+				if { cIdxs:length() >= 2 } then {
+					range 0 (cIdxs:length() - 1) { (Int is ci)
 						deleteSet:set(key: cIdxs:get(index: ci), value: true);
-					});
+					}
 					local Int is lastIdx: cIdxs:get(index: cIdxs:length() - 1);
 					local [String] is rParts: partsMap:get(key: rDst, default: []);
 					replaceMap:set(key: lastIdx, value: rParts);
 					replaceDstMap:set(key: lastIdx, value: rDst);
 					local Int is k: rParts:length();
-					if({ !createdArities:has(key: k) }, {
+					if { !createdArities:has(key: k) } then {
 						createdArities:set(key: k, value: true);
 						neededArities:push(item: k);
-					});
-				});
-			});
+					}
+				}
+			}
 		});
 
-		if({ deleteSet:length() > 0 || replaceMap:length() > 0 }, {
+		if { deleteSet:length() > 0 || replaceMap:length() > 0 } then {
 			local [IrInst] is newInsts: [];
-			range(start: 0, end: blk:insts:length(), worker: local Function(Int is i2){
-				if({ !deleteSet:get(key: i2, default: false) }, {
-					if({ replaceMap:has(key: i2) }, {
+			range 0 blk:insts:length() { (Int is i2)
+				if { !deleteSet:get(key: i2, default: false) } then {
+					if { replaceMap:has(key: i2) } then {
 						local [String] is rParts: replaceMap:get(key: i2, default: []);
 						local String is rDst: replaceDstMap:get(key: i2, default: '');
 						local [IrType] is rTys: [];
@@ -445,55 +445,55 @@ Class of SpecOptimizer is ConcatFusionPass{
 							argTypes: rTys,
 							args: rArgs
 						));
-					}, {
+					} else {
 						newInsts:push(item: blk:insts:get(index: i2));
-					});
-				});
-			});
+					}
+				}
+			}
 			blk:insts: newInsts;
-		});
+		}
 	}
 
 	local Function is fuseFunction(IrFunction is fn, Map of Boolean is concatFns, Map[Int, Boolean] is createdArities, [Int] is neededArities){
-		if({ !fnHasConcatPair(fn: fn, concatFns: concatFns) }, {
+		if { !fnHasConcatPair(fn: fn, concatFns: concatFns) } then {
 			return;
-		});
+		}
 		local Map of Int is uses: countUses(fn: fn);
-		times(count: fn:blocks:length(), worker: local Function(Int is bi){
+		times fn:blocks:length() { (Int is bi)
 			local IrBlock is blk: fn:blocks:get(index: bi);
-			if({ blkHasConcatPair(blk: blk, concatFns: concatFns) }, {
+			if { blkHasConcatPair(blk: blk, concatFns: concatFns) } then {
 				fuseBlock(blk: blk, uses: uses, concatFns: concatFns, createdArities: createdArities, neededArities: neededArities);
-			});
-		});
+			}
+		}
 	}
 
 	replace Function is runOnModule(IrModule is mod){
 		local Map of Boolean is concatFns: Map();
 		local Int is fi: 0;
-		while({ fi < mod:functions:length() }, {
+		while { fi < mod:functions:length() } {
 			local IrFunction is fn: mod:functions:get(index: fi);
-			if({ isBufferConcatFn(fn: fn) }, {
+			if { isBufferConcatFn(fn: fn) } then {
 				concatFns:set(key: fn:name, value: true);
-			});
+			}
 			fi++;
-		});
-		if({ concatFns:length() == 0 }, { return; });
+		}
+		if { concatFns:length() == 0 } then { return; }
 
 		local [Int] is neededArities: [];
 		local Map[Int, Boolean] is createdArities: Map();
 
 		fi: 0;
-		while({ fi < mod:functions:length() }, {
+		while { fi < mod:functions:length() } {
 			local IrFunction is fn: mod:functions:get(index: fi);
-			if({ !fn:isExternal && !fn:name:startsWith(prefix: '__spec_concat_') }, {
+			if { !fn:isExternal && !fn:name:startsWith(prefix: '__spec_concat_') } then {
 				fuseFunction(fn: fn, concatFns: concatFns, createdArities: createdArities, neededArities: neededArities);
-			});
+			}
 			fi++;
-		});
+		}
 
-		times(count: neededArities:length(), worker: local Function(Int is ai){
+		times neededArities:length() { (Int is ai)
 			local Int is k: neededArities:get(index: ai);
 			mod:functions:push(item: buildConcatHelper(k: k));
-		});
+		}
 	}
 }

@@ -21,35 +21,35 @@ Class is CallTypeInferrer{
 	}
 
 	Function is validateCallReceiverModel(String is recvName, CallData is call, Boolean is targetIsPath, [String] is targetPathSegs){
-		if({ recvName != '' && call:name != 'init' }, {
+		if { recvName != '' && call:name != 'init' } then {
 			local Boolean is isSysinternalPath: targetIsPath && tc:strListHas(xs: targetPathSegs, target: 'sysinternal');
 			local Boolean is isTypeLevel: isSysinternalPath || tc:allEnumNames:has(key: recvName)
 				|| tc:isPrimitive(t: recvName) || recvName == 'Array' || recvName == 'Map'
 				|| recvName == 'List' || recvName == 'Str' || recvName == 'String'
 				|| recvName == 'Function' || recvName == 'LoopControl'
 				|| tc:bindings:isClassModelEnum(c: tc:findClass(name: recvName));
-			if({ tc:findHeldMethod(className: recvName, methodName: call:name):name != '' }, {
+			if { tc:findHeldMethod(className: recvName, methodName: call:name):name != '' } then {
 				isTypeLevel: true;
-			});
-			if({ !isTypeLevel }, {
-				if({ !tc:isAsImportedInherited(className: recvName) }, {
-					if({ recvName == tc:currentClassName }, {
+			}
+			if { !isTypeLevel } then {
+				if { !tc:isAsImportedInherited(className: recvName) } then {
+					if { recvName == tc:currentClassName } then {
 						tc:addError(line: tc:currentLine, msg: "Cannot call members of '{{recvName}}' through the class name inside '{{recvName}}' itself; use : (§2.2).");
-					}, {
+					} else {
 						tc:addError(line: tc:currentLine, msg: "Members of '{{recvName}}' are callable only through an instance; instance-import it ('as {{recvName}}()') (§I.6).");
-					});
-				});
-			});
-		});
-		if({ recvName == '' && call:name == 'init' }, {
+					}
+				}
+			}
+		}
+		if { recvName == '' && call:name == 'init' } then {
 			tc:addError(line: tc:currentLine, msg: '\'init\' is construct-only; call it on the class name (E7).');
-		});
+		}
 	}
 
 	Function of String is inferMatchCall(Expression is expr, CallData is call, String is expected, Boolean is targetIsSelf){
-		if({ targetIsSelf }, {
+		if { targetIsSelf } then {
 			call:bareProvider: 'Conditional';
-		});
+		}
 		local Expression is matchSubj: Expression:Unknown;
 		local Expression is matchArms: Expression:Unknown;
 		local Expression is matchDefault: Expression:Unknown;
@@ -57,31 +57,31 @@ Class is CallTypeInferrer{
 		local Boolean is hasMatchArms: false;
 		local Boolean is hasMatchDefault: false;
 		local Boolean is matchArmsIsMap: false;
-		times(count: call:args:length(), worker: local Function(Int is mai){
+		times call:args:length() { (Int is mai)
 			local NamedArg is arg: call:args:get(index: mai);
-			if({ arg:name == 'on' }, {
+			if { arg:name == 'on' } then {
 				matchSubj: arg:value;
 				hasMatchSubj: true;
-			});
-			if({ arg:name == 'when' }, {
+			}
+			if { arg:name == 'when' } then {
 				matchArms: arg:value;
 				hasMatchArms: true;
-			});
-			if({ arg:name == 'default' }, {
+			}
+			if { arg:name == 'default' } then {
 				matchDefault: arg:value;
 				hasMatchDefault: true;
-			});
-		});
-		if({ hasMatchArms }, {
+			}
+		}
+		if { hasMatchArms } then {
 			match(on: matchArms, when: [
 				Expression:MapLit: local Function([Expression] is keys, [Expression] is values){
 					matchArmsIsMap: true;
 				}
 			], default: {});
-		});
-		if({ matchArmsIsMap }, {
+		}
+		if { matchArmsIsMap } then {
 			local Boolean is defaultActive: hasMatchDefault && tc:isNonEmptyMatchDefault(expr: matchDefault);
-			if({ hasMatchSubj }, {
+			if { hasMatchSubj } then {
 				local String is matchRes: tc:checkMatchArms(
 					subj: matchSubj,
 					arms: matchArms,
@@ -92,16 +92,16 @@ Class is CallTypeInferrer{
 				);
 				tc:stampExprType(expr: expr, t: matchRes);
 				return matchRes;
-			});
+			}
 			local String is predRes: tc:checkPredicateArms(arms: matchArms, expected: expected, defaultArm: matchDefault, hasDefault: defaultActive);
 			tc:stampExprType(expr: expr, t: predRes);
 			return predRes;
-		});
-		if({ !hasMatchSubj && hasMatchArms }, {
+		}
+		if { !hasMatchSubj && hasMatchArms } then {
 			tc:addError(line: tc:currentLine, msg: 'A predicate match table is compile-time: the keys are closures and the scan order matters — write the arm table as a literal.');
 			tc:stampExprType(expr: expr, t: Primitive:ANY:value());
 			return Primitive:ANY:value();
-		});
+		}
 		return '';
 	}
 
@@ -118,119 +118,119 @@ Class is CallTypeInferrer{
 				elseT: tc:resolveReturnType(t: rt);
 			}
 		], default: {});
-		if({ tc:isVoid(t: thenT) || tc:isVoid(t: elseT) }, {
+		if { tc:isVoid(t: thenT) || tc:isVoid(t: elseT) } then {
 			tc:addError(line: tc:currentLine, msg: tc:errText:errBranchRequiresExpressions());
 			return tc:names:voidName();
-		});
-		if({ !tc:isAssignable(target: thenT, source: elseT) && !tc:isAssignable(target: elseT, source: thenT) }, {
+		}
+		if { !tc:isAssignable(target: thenT, source: elseT) && !tc:isAssignable(target: elseT, source: thenT) } then {
 			tc:addError(line: tc:currentLine, msg: tc:errText:errBranchMismatchedTypes(thenType: thenT, elseType: elseT));
 			return thenT;
-		});
+		}
 		return if({ thenT == Primitive:ANY:value() }, { elseT }, { thenT });
 	}
 
 	local Function of String is expectedArgForBareIfCall(String is provider, CallData is call, NamedArg is arg, Int is argIdx){
 		local String is bareArgExp: '';
 		local Member is bpCallee: tc:lookupAnyMember(className: provider, methodName: call:name);
-		if({ bpCallee:name != '' }, {
+		if { bpCallee:name != '' } then {
 			local Int is bpIdx: 0;
-			while({ bpIdx < bpCallee:params:length() && bareArgExp == '' }, {
+			while { bpIdx < bpCallee:params:length() && bareArgExp == '' } {
 				local Parameter is bcp: bpCallee:params:get(index: bpIdx);
 				local Boolean is bpHit: if({ arg:name != '' }, { bcp:name == arg:name }, { bpIdx == argIdx });
-				if({ bpHit && bcp:paramType:name != '' && !tc:isVoid(t: bcp:paramType:name) }, {
+				if { bpHit && bcp:paramType:name != '' && !tc:isVoid(t: bcp:paramType:name) } then {
 					bareArgExp: tc:formatTypeString(t: bcp:paramType);
-				});
+				}
 				bpIdx++;
-			});
-		});
+			}
+		}
 		return if({ bareArgExp == '' }, { Primitive:ANY:value() }, { bareArgExp });
 	}
 
 	local Function of Boolean is registerBareLoopVars(CallData is call){
 		local Boolean is bareHasLoopVars: false;
-		times(count: call:args:length(), worker: local Function(Int is blvi){
+		times call:args:length() { (Int is blvi)
 			local NamedArg is arg: call:args:get(index: blvi);
 			match(on: arg:value, when: [
 				Expression:AnonFn: local Function(Type is _rt, [Parameter] is ps, [Statement] is bd){
-					if({ ps:length() > 0 && bd:length() == 0 }, {
+					if { ps:length() > 0 && bd:length() == 0 } then {
 						bareHasLoopVars: true;
-						times(count: ps:length(), worker: local Function(Int is psi){
+						times ps:length() { (Int is psi)
 							local Parameter is p: ps:get(index: psi);
 							local SemType is pSem: tc:semTypeFromAst(t: p:paramType);
-							if({ p:hasDefault }, { tc:inferExpressionType(expr: p:defaultExpr, expected: pSem); });
+							if { p:hasDefault } then { tc:inferExpressionType(expr: p:defaultExpr, expected: pSem); }
 							tc:localVars:set(key: p:name, value: pSem);
-							if({ tc:inLazyBlock }, { tc:lazyLocalVars:set(key: p:name, value: pSem:toKey()); });
-						});
-					});
+							if { tc:inLazyBlock } then { tc:lazyLocalVars:set(key: p:name, value: pSem:toKey()); }
+						}
+					}
 				}
 			], default: {});
-		});
-		times(count: call:args:length(), worker: local Function(Int is barePos){
+		}
+		times call:args:length() { (Int is barePos)
 			local NamedArg is arg: call:args:get(index: barePos);
 			local Boolean is bareClosureSlot: arg:name == 'evaluate' || arg:name == 'iterate'
 				|| arg:name == 'iteration' || (arg:name == '' && barePos > 0);
-			if({ bareHasLoopVars && bareClosureSlot }, {
+			if { bareHasLoopVars && bareClosureSlot } then {
 				local Boolean is valIsAnon: match(on: arg:value, when: [
 					Expression:AnonFn: local Function of Boolean(Type is _rt, [Parameter] is _ps, [Statement] is _bd){ return true; },
 					else: { false }
 				]);
-				if({ !valIsAnon }, { tc:addError(line: tc:currentLine, msg: tc:errText:errLoopVarsClosureLiteral()); });
-			});
-		});
+				if { !valIsAnon } then { tc:addError(line: tc:currentLine, msg: tc:errText:errLoopVarsClosureLiteral()); }
+			}
+		}
 		return bareHasLoopVars;
 	}
 
 	local Function is inferBareLoopsArgs(CallData is call, String is provider, Boolean is bareIsBranch, Boolean is bareHasLoopVars){
 		local Boolean is savedLoopBranch: tc:inBranchClosure;
 		local Boolean is isInlineLoop: call:name == 'while' || call:name == 'until' || call:name == 'repeat' || call:name == 'loop';
-		times(count: call:args:length(), worker: local Function(Int is lai){
+		times call:args:length() { (Int is lai)
 			local NamedArg is arg: call:args:get(index: lai);
 			local Boolean is isPosCond: arg:name == '' && ((bareHasLoopVars && lai == 1) || (!bareHasLoopVars && lai == 0 && call:name != 'repeat'));
 			local Boolean is isCondArg: isInlineLoop && (arg:name == 'evaluate' || arg:name == 'check' || isPosCond);
 			local Boolean is isPosBody: arg:name == '' && ((bareHasLoopVars && lai == 2) || (!bareHasLoopVars && lai == 1));
 			local Boolean is isBodyArg: isInlineLoop && !isCondArg
 				&& (arg:name == 'body' || arg:name == 'iterate' || arg:name == 'iteration' || arg:name == 'worker' || isPosBody);
-			if({ isCondArg }, {
+			if { isCondArg } then {
 				match(on: arg:value, when: [
 					Expression:AnonFn: local Function(Type is returnType, [Parameter] is _ps, [Statement] is _bd){
-						if({ returnType:name == '' || returnType:name == tc:names:voidName() }, {
+						if { returnType:name == '' || returnType:name == tc:names:voidName() } then {
 							returnType:name: Primitive:BOOLEAN:value();
-						});
+						}
 					}
 				], default: {});
-			});
+			}
 			local String is bareArgExp: if(
 				{ !bareIsBranch && tc:isIfCallExpr(e: arg:value) },
 				{ expectedArgForBareIfCall(provider: provider, call: call, arg: arg, argIdx: lai) },
 				{ '' }
 			);
 			local Boolean is bodyIsVoidBlock: false;
-			if({ isBodyArg }, {
+			if { isBodyArg } then {
 				match(on: arg:value, when: [
 					Expression:AnonFn: local Function(Type is returnType, [Parameter] is _ps, [Statement] is _bd){
-						if({ returnType:name == '' || returnType:name == tc:names:voidName() }, { bodyIsVoidBlock: true; });
+						if { returnType:name == '' || returnType:name == tc:names:voidName() } then { bodyIsVoidBlock: true; }
 					}
 				], default: {});
-			});
+			}
 			tc:inBranchClosure: bodyIsVoidBlock;
 			tc:inferExpressionType(expr: arg:value, expected: tc:parseSemType(s: bareArgExp));
-		});
+		}
 		tc:inBranchClosure: savedLoopBranch;
 	}
 
 	local Function is inferBareNonLoopArgs(CallData is call, String is provider, String is expected, Boolean is bareIsBranch, Boolean is bareIsValue){
 		local Int is bareIdx: 0;
-		while({ bareIdx < call:args:length() }, {
+		while { bareIdx < call:args:length() } {
 			local NamedArg is arg: call:args:get(index: bareIdx);
-			if({ bareIsBranch && bareIdx == 0 }, {
+			if { bareIsBranch && bareIdx == 0 } then {
 				match(on: arg:value, when: [
 					Expression:AnonFn: local Function(Type is returnType, [Parameter] is _ps, [Statement] is _bd){
-						if({ returnType:name == '' || returnType:name == tc:names:voidName() }, {
+						if { returnType:name == '' || returnType:name == tc:names:voidName() } then {
 							returnType:name: Primitive:BOOLEAN:value();
-						});
+						}
 					}
 				], default: {});
-			});
+			}
 			local Boolean is isUntypedBlock: match(on: arg:value, when: [
 				Expression:AnonFn: local Function of Boolean(Type is rt, [Parameter] is ps, [Statement] is _bd){
 					return ps:length() == 0 && (rt:name == '' || rt:name == 'Void');
@@ -240,13 +240,13 @@ Class is CallTypeInferrer{
 			local Boolean is prevInBranch: tc:inBranchClosure;
 			local Boolean is prevInValueBranch: tc:inValueBranch;
 			local String is prevYieldExpected: tc:currentYieldExpected;
-			if({ bareIsBranch && bareIdx >= 1 && (bareIsValue || isUntypedBlock) }, {
+			if { bareIsBranch && bareIdx >= 1 && (bareIsValue || isUntypedBlock) } then {
 				tc:inBranchClosure: true;
-				if({ bareIsValue }, {
+				if { bareIsValue } then {
 					tc:inValueBranch: true;
 					tc:currentYieldExpected: expected;
-				});
-			});
+				}
+			}
 			local String is bareArgExp: if(
 				{ !bareIsBranch && tc:isIfCallExpr(e: arg:value) },
 				{ expectedArgForBareIfCall(provider: provider, call: call, arg: arg, argIdx: bareIdx) },
@@ -257,18 +257,18 @@ Class is CallTypeInferrer{
 			tc:inValueBranch: prevInValueBranch;
 			tc:currentYieldExpected: prevYieldExpected;
 			bareIdx++;
-		});
+		}
 	}
 
 	Function of String is inferBareScopeCall(Expression is expr, CallData is call, String is expected, String is provider){
-		if({ (provider == 'Conditional' || provider:endsWith(suffix: ':Conditional')) && call:name == 'try' && expr:argCount() == 2 }, {
+		if { (provider == 'Conditional' || provider:endsWith(suffix: ':Conditional')) && call:name == 'try' && expr:argCount() == 2 } then {
 			return inferTryCall(expr: expr, call: call, expected: expected);
-		});
+		}
 		local Boolean is bareIsBranch: provider == 'Conditional' && expr:argCount() >= 2 && expr:argCount() <= 4;
 		local Boolean is bareIsLazy: provider == 'Lazy' && call:name == 'lazy';
 		local Boolean is bareArg1Anon: false;
 		local Boolean is bareArg2Anon: false;
-		if({ bareIsBranch && expr:argCount() == 3 }, {
+		if { bareIsBranch && expr:argCount() == 3 } then {
 			bareArg1Anon: match(on: expr:argValue(index: 1), when: [
 				Expression:AnonFn: local Function of Boolean(Type is _rt, [Parameter] is _ps, [Statement] is _bd){ return true; },
 				else: { false }
@@ -277,72 +277,72 @@ Class is CallTypeInferrer{
 				Expression:AnonFn: local Function of Boolean(Type is _rt, [Parameter] is _ps, [Statement] is _bd){ return true; },
 				else: { false }
 			]);
-		});
+		}
 		local Boolean is bareIsValue: bareIsBranch && expr:argCount() == 3 && expected != '' && !tc:isVoid(t: expected) && bareArg1Anon && bareArg2Anon;
 		local Map of SemType is savedLoopVars: Map();
 		local Map of String is savedLoopLazyVars: Map();
 		local Boolean is bareHasLoopVars: false;
-		if({ provider == 'Loops' }, {
+		if { provider == 'Loops' } then {
 			local Array of String is lvKeys: tc:localVars:keys();
 			lvKeys:each(action: local Function(String is k){
 				savedLoopVars:set(key: k, value: tc:localVars:get(key: k, default: SemTypes:EMPTY));
 			});
-			if({ tc:inLazyBlock }, {
+			if { tc:inLazyBlock } then {
 				local Array of String is llvKeys: tc:lazyLocalVars:keys();
 				llvKeys:each(action: local Function(String is k){
 					savedLoopLazyVars:set(key: k, value: tc:lazyLocalVars:getString(key: k));
 				});
-			});
+			}
 			bareHasLoopVars: registerBareLoopVars(call: call);
-		});
+		}
 		local String is bareLazyRet: 'Any';
-		if({ bareIsLazy }, {
+		if { bareIsLazy } then {
 			bareLazyRet: inferLazyCall(call: call, expected: expected);
-		}, {
-			if({ provider == 'Loops' }, {
+		} else {
+			if { provider == 'Loops' } then {
 				inferBareLoopsArgs(call: call, provider: provider, bareIsBranch: bareIsBranch, bareHasLoopVars: bareHasLoopVars);
-			}, {
+			} else {
 				inferBareNonLoopArgs(call: call, provider: provider, expected: expected, bareIsBranch: bareIsBranch, bareIsValue: bareIsValue);
-			});
-		});
+			}
+		}
 		tc:selectOverload(className: provider, methodName: call:name, expr: expr);
 		local Member is bareSelected: tc:lookupOverloadedMember(className: provider, methodName: call:name, idx: call:overloadIndex);
-		if({ bareSelected:name != '' }, {
+		if { bareSelected:name != '' } then {
 			tc:checkMemberVisibility(ownerClass: provider, member: bareSelected, memberName: call:name);
-		});
-		if({ provider == 'Loops' }, {
+		}
+		if { provider == 'Loops' } then {
 			tc:localVars: savedLoopVars;
-			if({ tc:inLazyBlock }, { tc:lazyLocalVars: savedLoopLazyVars; });
+			if { tc:inLazyBlock } then { tc:lazyLocalVars: savedLoopLazyVars; }
 			call:bareProvider: provider;
 			tc:stampExprType(expr: expr, t: 'Void');
 			return 'Void';
-		});
-		if({ bareIsLazy }, {
+		}
+		if { bareIsLazy } then {
 			call:bareProvider: provider;
 			tc:stampExprType(expr: expr, t: bareLazyRet);
 			return bareLazyRet;
-		});
+		}
 		call:bareProvider: provider;
 		local String is providerRet: if(
 			{ bareSelected:name != '' },
 			{ tc:selectedReturnType(className: provider, selected: bareSelected, expr: expr) },
 			{ '' }
 		);
-		if({ providerRet == '' }, { providerRet: tc:lookupMethodReturnType(className: provider, methodName: call:name); });
-		if({ providerRet == '' }, {
+		if { providerRet == '' } then { providerRet: tc:lookupMethodReturnType(className: provider, methodName: call:name); }
+		if { providerRet == '' } then {
 			local ClassInfo is provCls: tc:findClass(name: provider);
-			if({ provCls:name != '' && !tc:isBindingDeclaration(cls: provCls) }, {
+			if { provCls:name != '' && !tc:isBindingDeclaration(cls: provCls) } then {
 				tc:addError(line: tc:currentLine, msg: tc:errText:errMemberNotDeclared(member: call:name, targetType: provider));
 				tc:stampExprType(expr: expr, t: '');
 				return '';
-			});
+			}
 			providerRet: 'Any';
-		});
-		if({ bareIsValue }, {
+		}
+		if { bareIsValue } then {
 			local String is valRes: unifyValueBranchTypes(expr: expr);
 			tc:stampExprType(expr: expr, t: valRes);
 			return valRes;
-		});
+		}
 		tc:stampExprType(expr: expr, t: providerRet);
 		return providerRet;
 	}
@@ -356,16 +356,16 @@ Class is CallTypeInferrer{
 	Function of String is inferTryCall(Expression is expr, CallData is call, String is expected){
 		local NamedArg is bodyNa: call:args:get(index: 0);
 		local NamedArg is guardNa: call:args:get(index: 1);
-		times(count: call:args:length(), worker: local Function(Int is nai){
+		times call:args:length() { (Int is nai)
 			local NamedArg is na: call:args:get(index: nai);
-			if({ na:name == 'body' }, {
+			if { na:name == 'body' } then {
 				bodyNa: na;
-			}, {
-				if({ na:name == 'guard' }, {
+			} else {
+				if { na:name == 'guard' } then {
 					guardNa: na;
-				});
-			});
-		});
+				}
+			}
+		}
 		local Boolean is bodyAnon: false;
 		local Boolean is guardAnon: false;
 		local Type is bodyRet: Type(name: '');
@@ -384,38 +384,38 @@ Class is CallTypeInferrer{
 				guardParams: ps;
 			}
 		], default: {});
-		if({ !bodyAnon || !guardAnon }, {
+		if { !bodyAnon || !guardAnon } then {
 			tc:addError(line: tc:currentLine, msg: 'try requires literal body and guard regions — a plain call cannot catch and resume.');
 			tc:stampExprType(expr: expr, t: '');
 			return '';
-		});
-		if({ bodyParams:length() != 0 }, {
+		}
+		if { bodyParams:length() != 0 } then {
 			tc:addError(line: tc:currentLine, msg: 'try body region takes no parameters.');
 			tc:stampExprType(expr: expr, t: '');
 			return '';
-		});
+		}
 		local Boolean is guardOk: guardParams:length() == 1;
-		if({ guardOk }, {
+		if { guardOk } then {
 			local SemType is gSem: tc:semTypeFromAst(t: guardParams:get(index: 0):paramType);
 			guardOk: gSem:baseName() == 'SpecError' && !gSem:isGeneric();
-			if({ !guardOk && gSem:baseName() == 'SpecError' && gSem:isGeneric() }, {
+			if { !guardOk && gSem:baseName() == 'SpecError' && gSem:isGeneric() } then {
 				local String is kindTy: gSem:elemType():baseName();
 				local ClassInfo is kindCls: tc:findClass(name: kindTy);
 				guardOk: kindCls:name != '' && kindCls:baseClass == tc:names:enumHeader();
-			});
-		});
-		if({ !guardOk }, {
+			}
+		}
+		if { !guardOk } then {
 			tc:addError(line: tc:currentLine, msg: 'try guard region takes exactly one SpecError or SpecError of <kind enum> parameter.');
 			tc:stampExprType(expr: expr, t: '');
 			return '';
-		});
+		}
 		local String is resTy: expected;
-		if({ resTy == '' }, {
+		if { resTy == '' } then {
 			resTy: bodyRet:name;
-			if({ resTy == '' || tc:isVoid(t: resTy) }, {
+			if { resTy == '' || tc:isVoid(t: resTy) } then {
 				resTy: 'Any';
-			});
-		});
+			}
+		}
 		# Both regions declare their own return type (`of T`), so their
 		# returns type against that declaration — no ambient yield context
 		# is needed, and nested calls inside the regions cannot disturb it.
@@ -427,9 +427,9 @@ Class is CallTypeInferrer{
 	}
 
 	Function of Boolean is isValueBranchCall(Expression is expr, Boolean is isBranchCall, String is expected){
-		if({ !isBranchCall || expr:argCount() != 3 || expected == '' || tc:isVoid(t: expected) }, {
+		if { !isBranchCall || expr:argCount() != 3 || expected == '' || tc:isVoid(t: expected) } then {
 			return false;
-		});
+		}
 		local Boolean is arg1IsAnon: false;
 		local Boolean is arg2IsAnon: false;
 		local [Statement] is tAnonBody: [];
@@ -446,14 +446,14 @@ Class is CallTypeInferrer{
 				eAnonBody: bd;
 			}
 		], default: {});
-		if({ !arg1IsAnon || !arg2IsAnon }, {
+		if { !arg1IsAnon || !arg2IsAnon } then {
 			return false;
-		});
+		}
 		local Int is tLen: tAnonBody:length();
 		local Int is eLen: eAnonBody:length();
-		if({ tLen == 0 || eLen == 0 }, {
+		if { tLen == 0 || eLen == 0 } then {
 			return false;
-		});
+		}
 		local Statement is tLast: tAnonBody:get(index: tLen - 1);
 		local Statement is eLast: eAnonBody:get(index: eLen - 1);
 		local Boolean is tHasRet: match(on: tLast, when: [
@@ -478,31 +478,31 @@ Class is CallTypeInferrer{
 			savedWhileVars:set(key: k, value: tc:localVars:get(key: k, default: SemTypes:EMPTY));
 		});
 		local Map of String is savedWhileLazyVars: Map();
-		if({ tc:inLazyBlock }, {
+		if { tc:inLazyBlock } then {
 			local Array of String is lExistingKeys: tc:lazyLocalVars:keys();
 			lExistingKeys:each(action: local Function(String is k){
 				savedWhileLazyVars:set(key: k, value: tc:lazyLocalVars:getString(key: k));
 			});
-		});
+		}
 		local Boolean is hasLoopVars: false;
-		times(count: call:args:length(), worker: local Function(Int is posIdx){
+		times call:args:length() { (Int is posIdx)
 			local NamedArg is arg: call:args:get(index: posIdx);
 			match(on: arg:value, when: [
 				Expression:AnonFn: local Function(Type is rt, [Parameter] is ps, [Statement] is bd){
-					if({ ps:length() > 0 && bd:length() == 0 }, {
+					if { ps:length() > 0 && bd:length() == 0 } then {
 						hasLoopVars: true;
-						times(count: ps:length(), worker: local Function(Int is psi){
+						times ps:length() { (Int is psi)
 							local Parameter is p: ps:get(index: psi);
 							local SemType is pSem: tc:semTypeFromAst(t: p:paramType);
-							if({ p:hasDefault }, {
+							if { p:hasDefault } then {
 								tc:inferExpressionType(expr: p:defaultExpr, expected: pSem);
-							});
+							}
 							tc:localVars:set(key: p:name, value: pSem);
-							if({ tc:inLazyBlock }, {
+							if { tc:inLazyBlock } then {
 								tc:lazyLocalVars:set(key: p:name, value: pSem:toKey());
-							});
-						});
-					});
+							}
+						}
+					}
 				}
 			], default: {});
 			local Boolean is isPosClosureSlot: arg:name == ''
@@ -513,28 +513,28 @@ Class is CallTypeInferrer{
 			match(on: arg:value, when: [
 				Expression:AnonFn: local Function(Type is returnType, [Parameter] is ps, [Statement] is bd){
 					argIsAnon: true;
-					if({ arg:name == 'evaluate' }, {
-						if({ returnType:name == '' || returnType:name == tc:names:voidName() }, {
+					if { arg:name == 'evaluate' } then {
+						if { returnType:name == '' || returnType:name == tc:names:voidName() } then {
 							returnType:name: Primitive:BOOLEAN:value();
-						});
-					}, {
-						if({ arg:name == '' }, {
-							if({ (hasLoopVars && posIdx == 1) || (!hasLoopVars && posIdx == 0) }, {
-								if({ returnType:name == '' || returnType:name == tc:names:voidName() }, {
+						}
+					} else {
+						if { arg:name == '' } then {
+							if { (hasLoopVars && posIdx == 1) || (!hasLoopVars && posIdx == 0) } then {
+								if { returnType:name == '' || returnType:name == tc:names:voidName() } then {
 									returnType:name: Primitive:BOOLEAN:value();
-								});
-							});
-						});
-					});
+								}
+							}
+						}
+					}
 				}
 			], default: {});
-			if({ hasLoopVars && closureSlot && !argIsAnon }, {
+			if { hasLoopVars && closureSlot && !argIsAnon } then {
 				tc:addError(line: tc:currentLine, msg: tc:errText:errLoopVarsClosureLiteral());
-			});
-		});
+			}
+		}
 		tc:bindContainerCallbackParams(targetType: targetType, method: method, expr: expr);
 		local Boolean is savedLoopBranch: tc:inBranchClosure;
-		times(count: call:args:length(), worker: local Function(Int is loopArgIdx){
+		times call:args:length() { (Int is loopArgIdx)
 			local NamedArg is arg: call:args:get(index: loopArgIdx);
 			local Boolean is isPosCond: arg:name == ''
 				&& ((hasLoopVars && loopArgIdx == 1) || (!hasLoopVars && loopArgIdx == 0 && method != 'repeat'));
@@ -543,33 +543,33 @@ Class is CallTypeInferrer{
 				&& ((hasLoopVars && loopArgIdx == 2) || (!hasLoopVars && loopArgIdx == 1));
 			local Boolean is isBodyArg: !isCondArg
 				&& (arg:name == 'body' || arg:name == 'iterate' || arg:name == 'iteration' || arg:name == 'worker' || isPosBody);
-			if({ isCondArg }, {
+			if { isCondArg } then {
 				match(on: arg:value, when: [
 					Expression:AnonFn: local Function(Type is returnType, [Parameter] is ps, [Statement] is bd){
-						if({ returnType:name == '' || returnType:name == tc:names:voidName() }, {
+						if { returnType:name == '' || returnType:name == tc:names:voidName() } then {
 							returnType:name: Primitive:BOOLEAN:value();
-						});
+						}
 					}
 				], default: {});
-			});
+			}
 			local Boolean is bodyIsVoidBlock: false;
-			if({ isBodyArg }, {
+			if { isBodyArg } then {
 				match(on: arg:value, when: [
 					Expression:AnonFn: local Function(Type is returnType, [Parameter] is ps, [Statement] is bd){
-						if({ returnType:name == '' || returnType:name == tc:names:voidName() }, {
+						if { returnType:name == '' || returnType:name == tc:names:voidName() } then {
 							bodyIsVoidBlock: true;
-						});
+						}
 					}
 				], default: {});
-			});
+			}
 			tc:inBranchClosure: bodyIsVoidBlock;
 			tc:inferExpressionType(expr: arg:value);
-		});
+		}
 		tc:inBranchClosure: savedLoopBranch;
 		tc:localVars: savedWhileVars;
-		if({ tc:inLazyBlock }, {
+		if { tc:inLazyBlock } then {
 			tc:lazyLocalVars: savedWhileLazyVars;
-		});
+		}
 		tc:stampExprType(expr: expr, t: 'Void');
 		return 'Void';
 	}
@@ -582,37 +582,37 @@ Class is CallTypeInferrer{
 		Int is argIdx
 	){
 		local String is paramOwner: targetType;
-		if({ paramOwner == '' || paramOwner == tc:names:selfIdent() }, {
+		if { paramOwner == '' || paramOwner == tc:names:selfIdent() } then {
 			paramOwner: if({ call:isBareCall && call:bareProvider != '' }, { call:bareProvider }, { tc:currentClassName });
-		});
+		}
 		local SemType is ownerSem: tc:parseSemType(s: paramOwner);
 		local Boolean is isNonLitArg: match(on: arg:value, when: [
 			Expression:ArrayLit: local Function of Boolean([Expression] is _items){ return false; },
 			else: { true }
 		]);
-		if({ ownerSem:isArray() && ownerSem:isGeneric() && method == 'add' && argIdx == 0 && isNonLitArg }, {
+		if { ownerSem:isArray() && ownerSem:isGeneric() && method == 'add' && argIdx == 0 && isNonLitArg } then {
 			return ownerSem:elemType():toKey();
-		});
+		}
 		local String is paramRoot: tc:memberLookupRoot(className: paramOwner);
 		local Member is pCallee: tc:lookupAnyMember(className: paramRoot, methodName: method);
-		if({ pCallee:name == '' }, {
+		if { pCallee:name == '' } then {
 			pCallee: tc:findHeldMethod(className: paramRoot, methodName: method);
-		});
-		if({ pCallee:name != '' }, {
+		}
+		if { pCallee:name != '' } then {
 			local ClassInfo is ownerCls: tc:findClass(name: ownerSem:baseName());
-			if({ ownerCls:typeParams:length() == 0 || ownerSem:allArgs():length() >= ownerCls:typeParams:length() }, {
+			if { ownerCls:typeParams:length() == 0 || ownerSem:allArgs():length() >= ownerCls:typeParams:length() } then {
 				local Int is pIdx: 0;
-				while({ pIdx < pCallee:params:length() }, {
+				while { pIdx < pCallee:params:length() } {
 					local Parameter is cp2: pCallee:params:get(index: pIdx);
 					local Boolean is pHit: if({ arg:name != '' }, { cp2:name == arg:name }, { pIdx == argIdx });
-					if({ pHit && cp2:paramType:name != '' && !tc:isVoid(t: cp2:paramType:name) }, {
+					if { pHit && cp2:paramType:name != '' && !tc:isVoid(t: cp2:paramType:name) } then {
 						local SemType is rawPSem: tc:parseSemType(s: tc:formatTypeString(t: cp2:paramType));
 						return tc:substituteSemType(rawSem: rawPSem, cls: ownerCls, typeArgs: ownerSem:allArgs()):toKey();
-					});
+					}
 					pIdx++;
-				});
-			});
-		});
+				}
+			}
+		}
 		return if({ tc:isIfCallExpr(e: arg:value) }, { Primitive:ANY:value() }, { '' });
 	}
 
@@ -625,30 +625,30 @@ Class is CallTypeInferrer{
 	){
 		local SemType is expSem: tc:parseSemType(s: expected);
 		local [SemType] is expArgs: expSem:allArgs();
-		if({ expArgs:length() != 1 }, { return ''; });
+		if { expArgs:length() != 1 } then { return ''; }
 		local SemType is expArg0: expArgs:get(index: 0);
-		if({ expArg0:isEmpty() || expArg0:isVoid() || expArg0:isAny() }, { return ''; });
+		if { expArg0:isEmpty() || expArg0:isVoid() || expArg0:isAny() } then { return ''; }
 		local Boolean is paramExpectsTypedFn: false;
 		local Member is expCallee: tc:lookupAnyMember(className: targetType, methodName: method);
-		if({ expCallee:name == '' }, {
+		if { expCallee:name == '' } then {
 			expCallee: tc:findHeldMethod(className: targetType, methodName: method);
-		});
+		}
 		local Member is expTypedCallee: tc:lookupAnyMember(className: targetType, methodName: method . 'Typed');
 		local [Member] is expCandidates: [expCallee, expTypedCallee];
 		while([Int is eci: 0], { !paramExpectsTypedFn && eci < expCandidates:length() }, {
 			local Member is cm: expCandidates:get(index: eci);
-			if({ cm:name != '' }, {
-				times(count: cm:params:length(), worker: local Function(Int is pi){
+			if { cm:name != '' } then {
+				times cm:params:length() { (Int is pi)
 					local Parameter is cp: cm:params:get(index: pi);
 					local Boolean is pMatch: if({ arg:name != '' }, { cp:name == arg:name }, { pi == argIdx });
-					if({ pMatch && cp:paramType:name == 'Function' && cp:paramType:params:length() > 0 }, {
+					if { pMatch && cp:paramType:name == 'Function' && cp:paramType:params:length() > 0 } then {
 						paramExpectsTypedFn: true;
-					});
-				});
-			});
+					}
+				}
+			}
 			eci++;
 		});
-		if({ !paramExpectsTypedFn }, { return ''; });
+		if { !paramExpectsTypedFn } then { return ''; }
 		local String is res: '';
 		match(on: arg:value, when: [
 			Expression:AnonFn: local Function(Type is _fnRt, [Parameter] is _fnPs, [Statement] is _fnBd){
@@ -671,30 +671,30 @@ Class is CallTypeInferrer{
 		local Boolean is savedBranch: tc:inBranchClosure;
 		local Boolean is savedValue: tc:inValueBranch;
 		local String is savedYieldExp: tc:currentYieldExpected;
-		while({ argIdx < call:args:length() }, {
+		while { argIdx < call:args:length() } {
 			local NamedArg is arg: call:args:get(index: argIdx);
-			if({ isBranchCall && argIdx == 0 }, {
+			if { isBranchCall && argIdx == 0 } then {
 				match(on: arg:value, when: [
 					Expression:AnonFn: local Function(Type is returnType, [Parameter] is ps, [Statement] is bd){
-						if({ returnType:name == '' || returnType:name == tc:names:voidName() }, {
+						if { returnType:name == '' || returnType:name == tc:names:voidName() } then {
 							returnType:name: Primitive:BOOLEAN:value();
-						});
+						}
 					}
 				], default: {});
-			});
+			}
 			local String is callArgExp: '';
-			if({ targetType == 'Array' && method == 'init' && argIdx == 0 && tc:parseSemType(s: expected):isList() }, {
+			if { targetType == 'Array' && method == 'init' && argIdx == 0 && tc:parseSemType(s: expected):isList() } then {
 				callArgExp: expected;
-			});
-			if({ isBranchCall && argIdx >= 1 }, {
+			}
+			if { isBranchCall && argIdx >= 1 } then {
 				tc:inBranchClosure: true;
 				tc:inValueBranch: isValueBranch;
 				tc:currentYieldExpected: '';
-				if({ isValueBranch }, {
+				if { isValueBranch } then {
 					tc:currentYieldExpected: expected;
-				});
-			});
-			if({ !isBranchCall && expected != '' && !tc:isVoid(t: expected) }, {
+				}
+			}
+			if { !isBranchCall && expected != '' && !tc:isVoid(t: expected) } then {
 				local String is fnExp: expectedFnArgFromGenericExpected(
 					targetType: targetType,
 					method: method,
@@ -702,17 +702,17 @@ Class is CallTypeInferrer{
 					arg: arg,
 					argIdx: argIdx
 				);
-				if({ fnExp != '' }, { callArgExp: fnExp; });
-			});
-			if({ !isBranchCall && callArgExp == '' }, {
+				if { fnExp != '' } then { callArgExp: fnExp; }
+			}
+			if { !isBranchCall && callArgExp == '' } then {
 				callArgExp: expectedParamTypeForCallArg(call: call, targetType: targetType, method: method, arg: arg, argIdx: argIdx);
-			});
+			}
 			tc:inferExpressionType(expr: arg:value, expected: tc:parseSemType(s: callArgExp));
 			tc:inBranchClosure: savedBranch;
 			tc:inValueBranch: savedValue;
 			tc:currentYieldExpected: savedYieldExp;
 			argIdx++;
-		});
+		}
 		tc:inBranchClosure: savedBranch;
 		tc:inValueBranch: savedValue;
 		tc:currentYieldExpected: savedYieldExp;
@@ -721,56 +721,56 @@ Class is CallTypeInferrer{
 	Function of String is inferHeldCall(Expression is expr, CallData is call, String is heldRoot, String is method, Member is heldCallFn, String is expected){
 		local String is heldOwner: tc:findHeldMethodOwner(className: heldRoot, methodName: method);
 		tc:checkMemberVisibility(ownerClass: heldOwner, member: heldCallFn, memberName: method);
-		if({ heldRoot == 'ThreadScope' && method == 'open' }, {
+		if { heldRoot == 'ThreadScope' && method == 'open' } then {
 			tc:checkThreadScopeOpenArgs(call: call);
-		});
+		}
 		local String is heldRet: tc:resolveReturnType(t: heldCallFn:memberType);
 		local ClassInfo is hOwnerCls: tc:findClass(name: heldOwner);
-		if({ hOwnerCls:typeParams:length() > 0 }, {
+		if { hOwnerCls:typeParams:length() > 0 } then {
 			local String is tp0: hOwnerCls:typeParams:get(index: 0);
-			if({ heldRet == hOwnerCls:name . ':' . tp0 || heldRet == hOwnerCls:name }, {
+			if { heldRet == hOwnerCls:name . ':' . tp0 || heldRet == hOwnerCls:name } then {
 				local String is inferredArgT: '';
-				if({ heldCallFn:params:length() > 0 && call:args:length() > 0 }, {
+				if { heldCallFn:params:length() > 0 && call:args:length() > 0 } then {
 					local Parameter is hp0: heldCallFn:params:get(index: 0);
 					local SemType is hp0Sem: tc:semTypeFromAst(t: hp0:paramType);
 					local NamedArg is ca0: call:args:get(index: 0);
 					local Map of Boolean is hTpSet: Map();
 					hTpSet:set(key: tp0, value: true);
 					local Map of SemType is hBindings: Map();
-					if({ hp0Sem:unify(concrete: ca0:value:getSemType(), typeParams: hTpSet, bindings: hBindings) && hBindings:has(key: tp0) }, {
+					if { hp0Sem:unify(concrete: ca0:value:getSemType(), typeParams: hTpSet, bindings: hBindings) && hBindings:has(key: tp0) } then {
 						inferredArgT: hBindings:get(key: tp0, default: SemTypes:EMPTY):toKey();
-					});
-				});
-				if({ inferredArgT != '' && inferredArgT != tp0 }, {
+					}
+				}
+				if { inferredArgT != '' && inferredArgT != tp0 } then {
 					heldRet: "{{hOwnerCls:name}}:{{inferredArgT}}";
-				}, {
-					if({ expected:startsWith(prefix: hOwnerCls:name . ':') || expected:startsWith(prefix: hOwnerCls:name . ' of ') }, {
+				} else {
+					if { expected:startsWith(prefix: hOwnerCls:name . ':') || expected:startsWith(prefix: hOwnerCls:name . ' of ') } then {
 						heldRet: expected;
-					});
-				});
-			});
-		});
+					}
+				}
+			}
+		}
 		tc:stampExprType(expr: expr, t: heldRet);
 		return heldRet;
 	}
 
 	Function of String is inferRegisteredClassCall(Expression is expr, CallData is call, String is targetType, String is method, Boolean is targetIsSelf){
 		local Member is selected: tc:selectOverload(className: targetType, methodName: method, expr: expr);
-		if({ selected:name != '' && call:args:length() > 0 }, {
+		if { selected:name != '' && call:args:length() > 0 } then {
 			local Member is typedVariant: tc:lookupAnyMember(className: targetType, methodName: method . 'Typed');
-			if({ typedVariant:name != '' }, {
+			if { typedVariant:name != '' } then {
 				local NamedArg is tvArg0: call:args:get(index: 0);
-				if({ tvArg0:value:getSemType():hasFunctionReturn() }, {
+				if { tvArg0:value:getSemType():hasFunctionReturn() } then {
 					selected: typedVariant;
-				});
-			});
-		});
+				}
+			}
+		}
 		local String is res: '';
-		if({ selected:name != '' }, {
+		if { selected:name != '' } then {
 			res: tc:selectedReturnType(className: targetType, selected: selected, expr: expr);
-		});
+		}
 		local SemType is targetSem: tc:parseSemType(s: targetType);
-		if({ res == '' }, {
+		if { res == '' } then {
 			res: targetType;
 			# Member existence: a real (non-binding) class whose call
 			# resolves to NOTHING (no method or held member) is a compile
@@ -778,32 +778,32 @@ Class is CallTypeInferrer{
 			# let removed members keep compiling.
 			local String is existBase: targetSem:baseName();
 			local Boolean is memberExists: tc:lookupAnyMember(className: existBase, methodName: method):name != '';
-			if({ !memberExists }, {
+			if { !memberExists } then {
 				memberExists: tc:findHeldMethod(className: existBase, methodName: method):name != '';
-			});
+			}
 			local ClassInfo is existCls: tc:findClass(name: existBase);
-			if({ !memberExists && existCls:name != '' && !tc:isBindingDeclaration(cls: existCls) }, {
+			if { !memberExists && existCls:name != '' && !tc:isBindingDeclaration(cls: existCls) } then {
 				tc:addError(line: tc:currentLine, msg: tc:errText:errMemberNotDeclared(member: method, targetType: targetType));
 				tc:stampExprType(expr: expr, t: '');
 				return '';
-			});
-		});
-		if({ targetSem:isMap() && method == 'keys' && (tc:currentClassName != 'Map' || !targetIsSelf) }, {
+			}
+		}
+		if { targetSem:isMap() && method == 'keys' && (tc:currentClassName != 'Map' || !targetIsSelf) } then {
 			local String is kRaw: targetSem:mapKeyType():toKey();
 			local String is kType: if({ kRaw != '' && kRaw != 'Any' }, { kRaw }, { Primitive:STRING:value() });
 			res: ('Array:' . kType):intern();
-		});
-		if({ targetSem:baseName() == 'Flow' }, {
-			if({ method == 'map' && call:args:length() > 0 }, {
+		}
+		if { targetSem:baseName() == 'Flow' } then {
+			if { method == 'map' && call:args:length() > 0 } then {
 				local String is mFnRet: call:args:get(index: 0):value:getSemType():functionReturn():toKey();
-				if({ mFnRet != '' }, {
+				if { mFnRet != '' } then {
 					res: ('Flow:' . mFnRet):intern();
-				});
-			});
-			if({ (method == 'filter' || method == 'take' || method == 'onEach' || method == 'onCompletion' || method == 'buffer') && targetSem:isGeneric() }, {
+				}
+			}
+			if { (method == 'filter' || method == 'take' || method == 'onEach' || method == 'onCompletion' || method == 'buffer') && targetSem:isGeneric() } then {
 				res: targetType;
-			});
-		});
+			}
+		}
 		return res;
 	}
 
@@ -823,26 +823,26 @@ Class is CallTypeInferrer{
 		String is qualLazyRet
 	){
 		local String is qJoined: Array(targetPathSegs):join(separator: ':');
-		if({ !qJoined:contains(needle: ':sysinternal:') }, { return ''; });
+		if { !qJoined:contains(needle: ':sysinternal:') } then { return ''; }
 		local ClassInfo is callerCls: tc:currentClassDef;
 		local Array of String is callerSegs: callerCls:namespaceSegments();
 		local String is floorClsName: targetPathSegs:get(index: targetPathSegs:length() - 1);
 		local Boolean is sysWrapper: callerSegs:length() >= 2 && callerSegs:get(index: 0) == 'base'
 			&& (callerSegs:get(index: 1) == 'sys' || callerSegs:get(index: 1) == 'sysinternal' || callerCls:name == floorClsName);
-		if({ !sysWrapper }, {
+		if { !sysWrapper } then {
 			tc:addError(line: tc:currentLine, msg: tc:errText:errSysinternalRestricted(caller: callerCls:namespaceJoined()));
-		});
+		}
 		local String is res: if({ isLazyCall }, { qualLazyRet }, { tc:lookupMethodReturnType(className: qJoined, methodName: method) });
 		tc:stampExprType(expr: expr, t: res);
 		return res;
 	}
 
 	local Function of String is resolveUnknownCallTarget(CallData is call, String is method, Boolean is targetIsPath){
-		if({ targetIsPath }, {
+		if { targetIsPath } then {
 			local ClassInfo is qCls: tc:findClass(name: method);
-			if({ qCls:name == method }, { return method; });
+			if { qCls:name == method } then { return method; }
 			return '';
-		});
+		}
 		local String is found: '';
 		match(on: call:target, when: [
 			Expression:Call: local Function(CallData is qInnerCall){
@@ -850,7 +850,7 @@ Class is CallTypeInferrer{
 					Expression:Path: local Function([String] is _qSegs){
 						local String is qCand: qInnerCall:name;
 						local ClassInfo is qCls: tc:findClass(name: qCand);
-						if({ qCand != '' && qCls:name == qCand }, { found: qCand; });
+						if { qCand != '' && qCls:name == qCand } then { found: qCand; }
 					}
 				], default: {});
 			}
@@ -867,49 +867,49 @@ Class is CallTypeInferrer{
 		Boolean is targetIsSelf,
 		SemType is fnVarSem
 	){
-		if({ targetType == 'Parallel' && (method == 'sync' || method == 'syncWith' || method == 'run') }, {
+		if { targetType == 'Parallel' && (method == 'sync' || method == 'syncWith' || method == 'run') } then {
 			return tc:inferParallelCall(call: call, method: method);
-		});
-		if({ fnVarSem:isFunction() }, {
+		}
+		if { fnVarSem:isFunction() } then {
 			return if({ fnVarSem:hasFunctionReturn() }, { fnVarSem:functionReturn():toKey() }, { 'Any' });
-		});
-		if({ tc:allEnumVariants:has(key: method) && (tc:allEnumNames:has(key: targetType) || targetType == tc:currentClassName) }, {
+		}
+		if { tc:allEnumVariants:has(key: method) && (tc:allEnumNames:has(key: targetType) || targetType == tc:currentClassName) } then {
 			return tc:allEnumVariants:getString(key: method, default: Primitive:ANY:value());
-		});
-		if({ method == 'typeName' && tc:registeredClasses:has(key: targetType) }, {
+		}
+		if { method == 'typeName' && tc:registeredClasses:has(key: targetType) } then {
 			return Primitive:STRING:value();
-		});
-		if({ method == 'init' && tc:registeredClasses:has(key: targetType) && !tc:allEnumNames:has(key: targetType) }, {
+		}
+		if { method == 'init' && tc:registeredClasses:has(key: targetType) && !tc:allEnumNames:has(key: targetType) } then {
 			local Member is selInit: tc:selectOverload(className: targetType, methodName: 'init', expr: expr);
 			local String is initBaseName: tc:parseSemType(s: targetType):rootName();
-			if({ !tc:classHasAccess(className: tc:currentClassName, targetName: initBaseName) }, {
+			if { !tc:classHasAccess(className: tc:currentClassName, targetName: initBaseName) } then {
 				tc:addError(line: tc:currentLine, msg: tc:errText:errTypeNotImported(targetType: targetType, currentClass: tc:currentClassName));
-			});
+			}
 			return tc:inferGenericInitType(baseClassName: initBaseName, targetType: targetType, initMem: selInit, call: call, expected: expected);
-		});
+		}
 		local SemType is tCallSem: tc:parseSemType(s: targetType);
 		local String is tCallBase: tCallSem:baseName();
-		if({ tc:registeredClasses:has(key: tCallBase) && !tc:allEnumNames:has(key: targetType) }, {
+		if { tc:registeredClasses:has(key: tCallBase) && !tc:allEnumNames:has(key: targetType) } then {
 			return inferRegisteredClassCall(expr: expr, call: call, targetType: targetType, method: method, targetIsSelf: targetIsSelf);
-		});
-		if({ tCallSem:isArray() && method == 'map' }, {
+		}
+		if { tCallSem:isArray() && method == 'map' } then {
 			local String is mappedElem: Primitive:ANY:value();
-			if({ call:args:length() > 0 }, {
+			if { call:args:length() > 0 } then {
 				match(on: call:args:get(index: 0):value, when: [
 					Expression:AnonFn: local Function(Type is fnRetType, [Parameter] is _ps, [Statement] is _bd){
 						local String is fnRet: fnRetType:name;
-						if({ fnRet != '' && !tc:isVoid(t: fnRet) && fnRet != Primitive:ANY:value() }, {
+						if { fnRet != '' && !tc:isVoid(t: fnRet) && fnRet != Primitive:ANY:value() } then {
 							mappedElem: tc:formatTypeString(t: fnRetType);
-						});
+						}
 					}
 				], default: {});
-			});
+			}
 			return if({ mappedElem != Primitive:ANY:value() }, { ('Array:' . mappedElem):intern() }, { 'Array' });
-		});
-		if({ tCallSem:isArray() && method == 'fold' }, {
+		}
+		if { tCallSem:isArray() && method == 'fold' } then {
 			return if({ call:args:length() > 0 }, { call:args:get(index: 0):value:getSemType():toKey() }, { 'Any' });
-		});
-		if({ tc:allEnumNames:has(key: targetType) }, {
+		}
+		if { tc:allEnumNames:has(key: targetType) } then {
 			return match(on: method, when: [
 				'name': { Primitive:STRING:value() },
 				'ordinal': { Primitive:INT:value() },
@@ -918,17 +918,17 @@ Class is CallTypeInferrer{
 				'value': { if({ tc:allStringBackedEnums:has(key: targetType) }, { 'String' }, { Primitive:INT:value() }) },
 				else: { 'Any' }
 			]);
-		});
-		if({ targetType == Primitive:INT:value() && method == 'toBase' }, { return Primitive:STRING:value(); });
-		if({ targetType == Primitive:BYTE:value() }, {
+		}
+		if { targetType == Primitive:INT:value() && method == 'toBase' } then { return Primitive:STRING:value(); }
+		if { targetType == Primitive:BYTE:value() } then {
 			local String is bRet: tc:lookupByteMethodReturnType(methodName: method);
-			if({ bRet != '' }, { return bRet; });
+			if { bRet != '' } then { return bRet; }
 			tc:addError(line: tc:currentLine, msg: tc:errText:errMemberNotDeclared(member: method, targetType: targetType));
 			return 'Any';
-		});
-		if({ tc:registeredClasses:has(key: tCallBase) && tc:findClass(name: tCallBase):name != '' }, {
+		}
+		if { tc:registeredClasses:has(key: tCallBase) && tc:findClass(name: tCallBase):name != '' } then {
 			tc:addError(line: tc:currentLine, msg: tc:errText:errMemberNotDeclared(member: method, targetType: targetType));
-		});
+		}
 		return 'Any';
 	}
 
@@ -936,7 +936,7 @@ Class is CallTypeInferrer{
 		local String is ownOwner: tc:findMemberOwnerClass(className: tc:currentClassName, memberName: call:name);
 		local Array of String is bsProviders: if({ call:isBareCall }, { tc:bareScopeProviders(methodName: call:name) }, { Array() });
 		local Int is providerTotal: bsProviders:length() + if({ ownOwner != '' }, { 1 }, { 0 });
-		if({ providerTotal > 1 }, {
+		if { providerTotal > 1 } then {
 			local String is listed: if({ ownOwner != '' }, { 'the enclosing class' }, { '' });
 			bsProviders:each(action: local Function(String is prov){
 				listed: if({ listed == '' }, { prov }, { "{{listed}} and {{prov}}" });
@@ -944,27 +944,27 @@ Class is CallTypeInferrer{
 			tc:addError(line: tc:currentLine, msg: "Function '{{call:name}}' is provided by {{listed}}; qualify the call (:{{call:name}} or the class name) (§2.3).");
 			tc:stampExprType(expr: expr, t: '');
 			return '__ERROR__';
-		});
-		if({ providerTotal == 0 }, {
+		}
+		if { providerTotal == 0 } then {
 			tc:addError(line: tc:currentLine, msg: "Undefined function '{{call:name}}' on class '{{tc:currentClassName}}' (E9).");
 			tc:stampExprType(expr: expr, t: '');
 			return '__ERROR__';
-		});
-		if({ ownOwner == '' }, {
+		}
+		if { ownOwner == '' } then {
 			return inferBareScopeCall(expr: expr, call: call, expected: expected, provider: bsProviders:get(index: 0));
-		});
+		}
 		return '';
 	}
 
 	local Function of Boolean is classHasNestedClass(String is className, String is nestedName){
 		local ClassInfo is ncCls: tc:findClass(name: className);
-		if({ ncCls:name == '' }, { return false; });
+		if { ncCls:name == '' } then { return false; }
 		local Int is mi: 0;
-		while({ mi < ncCls:members:length() }, {
+		while { mi < ncCls:members:length() } {
 			local Member is m: ncCls:members:get(index: mi);
-			if({ m:kind == MemberKind:CLASS && m:nestedClass:name == nestedName }, { return true; });
+			if { m:kind == MemberKind:CLASS && m:nestedClass:name == nestedName } then { return true; }
 			mi++;
-		});
+		}
 		return false;
 	}
 
@@ -975,12 +975,12 @@ Class is CallTypeInferrer{
 		String is targetName,
 		String is method
 	){
-		if({ !targetIsIdent && !targetIsPath }, { return ''; });
+		if { !targetIsIdent && !targetIsPath } then { return ''; }
 		local Boolean is isEnumVariantTarget: false;
-		if({ method != 'init' && targetIsPath && targetPathSegs:length() >= 2 }, {
+		if { method != 'init' && targetIsPath && targetPathSegs:length() >= 2 } then {
 			local String is prevSeg: targetPathSegs:get(index: targetPathSegs:length() - 2);
 			isEnumVariantTarget: tc:allEnumNames:has(key: prevSeg) || tc:bindings:isClassModelEnum(c: tc:findClass(name: prevSeg));
-		});
+		}
 		local Boolean is isStaticRecv: !isEnumVariantTarget && targetName != '' && targetName != tc:names:selfIdent()
 			&& tc:registeredClasses:has(key: targetName) && !tc:localVars:has(key: targetName) && !tc:fieldTypes:has(key: targetName);
 		return if({ isStaticRecv }, { targetName }, { '' });
@@ -1006,37 +1006,37 @@ Class is CallTypeInferrer{
 		local String is targetType: targetTypeIn;
 		tc:bindContainerCallbackParams(targetType: targetType, method: method, expr: expr);
 		local String is qualLazyRet: 'Any';
-		if({ isLazyCall }, {
+		if { isLazyCall } then {
 			qualLazyRet: inferLazyCall(call: call, expected: expected);
-		}, {
+		} else {
 			local String is argExpected: expected;
-			if({ targetType == 'Array' && method == 'init' && call:args:length() == 1 }, {
+			if { targetType == 'Array' && method == 'init' && call:args:length() == 1 } then {
 				local SemType is expArrSem: tc:parseSemType(s: expected);
 				argExpected: if({ expArrSem:isArray() && expArrSem:isGeneric() }, { ('List:' . expArrSem:elemType():toKey()):intern() }, { 'List' });
-			});
+			}
 			inferCallArgs(call: call, targetType: targetType, method: method, expected: argExpected, isBranchCall: isBranchCall, isValueBranch: isValueBranch);
-		});
-		if({ targetType == tc:names:selfIdent() || targetType == '' }, {
+		}
+		if { targetType == tc:names:selfIdent() || targetType == '' } then {
 			targetType: tc:currentClassName;
-			if({ tc:inHeldInit || tc:inHeldFunction }, { tc:addError(line: tc:currentLine, msg: tc:errText:errHeldNoInstance(method: method)); });
-		});
+			if { tc:inHeldInit || tc:inHeldFunction } then { tc:addError(line: tc:currentLine, msg: tc:errText:errHeldNoInstance(method: method)); }
+		}
 		local Member is heldCallFn: Member(kind: MemberKind:METHOD);
 		local String is heldRoot: '';
-		if({ targetIsIdent || targetIsPath }, {
+		if { targetIsIdent || targetIsPath } then {
 			heldRoot: if({ targetIsPath && targetPathSegs:length() > 0 }, { targetPathSegs:get(index: 0) }, { targetStr });
 			local Boolean is isHeldCandidate: heldRoot != '' && heldRoot != tc:names:selfIdent()
 				&& !tc:localVars:has(key: heldRoot) && !tc:fieldTypes:has(key: heldRoot)
 				&& tc:registeredClasses:has(key: heldRoot) && method != 'init';
-			if({ isHeldCandidate }, { heldCallFn: tc:findHeldMethod(className: heldRoot, methodName: method); });
-		});
-		if({ heldCallFn:name != '' }, {
-			if({ isValueBranch }, {
+			if { isHeldCandidate } then { heldCallFn: tc:findHeldMethod(className: heldRoot, methodName: method); }
+		}
+		if { heldCallFn:name != '' } then {
+			if { isValueBranch } then {
 				local String is vbRes: unifyValueBranchTypes(expr: expr);
 				tc:stampExprType(expr: expr, t: vbRes);
 				return vbRes;
-			});
+			}
 			return inferHeldCall(expr: expr, call: call, heldRoot: heldRoot, method: method, heldCallFn: heldCallFn, expected: expected);
-		});
+		}
 		return finishNonHeldCall(
 			expr: expr,
 			call: call,
@@ -1076,7 +1076,7 @@ Class is CallTypeInferrer{
 			&& !tc:allEnumNames:has(key: call:name) && !tc:shadowsAsFunction(name: call:name, isBareCall: true)
 			&& tc:findMemberOwnerClass(className: tc:currentClassName, memberName: call:name) == ''
 			&& tc:bareScopeProviders(methodName: call:name):length() == 0;
-		if({ isBareCtorCall }, {
+		if { isBareCtorCall } then {
 			local String is ctorCls: call:name;
 			call:target: Expression:Ident(name: ctorCls);
 			call:name: 'init';
@@ -1084,10 +1084,10 @@ Class is CallTypeInferrer{
 			targetIsIdent: true;
 			targetIsSelf: false;
 			targetStr: ctorCls;
-		});
-		if({ targetIsSelf && call:isBareCall && tc:localVars:get(key: call:name, default: SemTypes:EMPTY):isFunction() }, {
+		}
+		if { targetIsSelf && call:isBareCall && tc:localVars:get(key: call:name, default: SemTypes:EMPTY):isFunction() } then {
 			tc:inHeldFnVarTarget: true;
-		});
+		}
 		local String is targetType: tc:inferExpressionType(expr: call:target):toKey();
 		tc:inHeldFnVarTarget: savedFnVarTarget;
 		local String is method: call:name;
@@ -1097,7 +1097,7 @@ Class is CallTypeInferrer{
 
 		local Boolean is isNestedCtorTarget: (targetIsIdent || targetIsPath) && method != 'init'
 			&& tc:registeredClasses:has(key: targetName) && !tc:localVars:has(key: targetName) && !tc:fieldTypes:has(key: targetName);
-		if({ isNestedCtorTarget && classHasNestedClass(className: targetName, nestedName: method) }, {
+		if { isNestedCtorTarget && classHasNestedClass(className: targetName, nestedName: method) } then {
 			local [String] is segs: [targetName, method];
 			call:target: Expression:Path(segments: segs);
 			call:name: 'init';
@@ -1108,7 +1108,7 @@ Class is CallTypeInferrer{
 			targetName: method;
 			method: 'init';
 			targetType: tc:inferExpressionType(expr: call:target):toKey();
-		});
+		}
 
 		local String is recvName: resolveStaticRecvName(
 			targetIsIdent: targetIsIdent, targetIsPath: targetIsPath, targetPathSegs: targetPathSegs, targetName: targetName, method: method
@@ -1119,21 +1119,21 @@ Class is CallTypeInferrer{
 		local Boolean is isMatchCall: method == 'match'
 			&& (call:bareProvider == 'Conditional' || targetType == 'Conditional'
 				|| (targetIsIdent && condImported && (targetStr == 'match' || (targetIsSelf && call:isBareCall))));
-		if({ isMatchCall }, {
+		if { isMatchCall } then {
 			local String is matchRes: inferMatchCall(expr: expr, call: call, expected: expected, targetIsSelf: targetIsSelf);
-			if({ matchRes != '' }, { return matchRes; });
-		});
+			if { matchRes != '' } then { return matchRes; }
+		}
 		local Boolean is isTryCall: method == 'try' && expr:argCount() == 2
 			&& (condImported || call:bareProvider:endsWith(suffix: ':Conditional') || targetType == 'Conditional');
-		if({ isTryCall }, { return inferTryCall(expr: expr, call: call, expected: expected); });
+		if { isTryCall } then { return inferTryCall(expr: expr, call: call, expected: expected); }
 
 		local Boolean is checkBareSelf: recvName == '' && targetIsSelf && call:name != 'init' && call:name != 'typeName'
 			&& !tc:shadowsAsFunction(name: call:name, isBareCall: call:isBareCall);
-		if({ checkBareSelf }, {
+		if { checkBareSelf } then {
 			local String is bareRes: inferBareSelfCall(expr: expr, call: call, expected: expected);
-			if({ bareRes == '__ERROR__' }, { return ''; });
-			if({ bareRes != '' }, { return bareRes; });
-		});
+			if { bareRes == '__ERROR__' } then { return ''; }
+			if { bareRes != '' } then { return bareRes; }
+		}
 
 		local Boolean is isCondTarget: (targetType == 'Conditional' && targetIsIdent)
 			|| (targetIsSelf && tc:currentClassName == 'Conditional')
@@ -1145,7 +1145,7 @@ Class is CallTypeInferrer{
 			|| (targetIsSelf && tc:currentClassName == 'Lazy' && method == 'lazy');
 		local Boolean is isWhileLoop: (targetType == 'Loops' || targetName == 'Loops')
 			&& (method == 'loop' || method == 'init' || method == 'while' || method == 'until' || method == 'repeat');
-		if({ isWhileLoop }, { return inferWhileLoopCall(expr: expr, call: call, targetType: targetType, method: method); });
+		if { isWhileLoop } then { return inferWhileLoopCall(expr: expr, call: call, targetType: targetType, method: method); }
 
 		return inferCallArgsAndHeld(
 			expr: expr, call: call, targetTypeIn: targetType, recvName: recvName, targetName: targetName, targetStr: targetStr,
@@ -1171,15 +1171,15 @@ Class is CallTypeInferrer{
 	){
 		local String is targetType: targetTypeIn;
 		local String is targetBase: tc:parseSemType(s: targetType):baseName();
-		if({ targetType != '' && targetType != Primitive:ANY:value() && !tc:allEnumNames:has(key: targetType) }, {
+		if { targetType != '' && targetType != Primitive:ANY:value() && !tc:allEnumNames:has(key: targetType) } then {
 			local Boolean is isHeldOnInst: tc:registeredClasses:has(key: targetBase)
 				&& tc:lookupMethodReturnType(className: targetBase, methodName: method) == ''
 				&& tc:findHeldMethod(className: targetBase, methodName: method):name != '';
-			if({ isHeldOnInst }, {
+			if { isHeldOnInst } then {
 				tc:addError(line: tc:currentLine, msg: tc:errText:errHeldClassScoped(className: targetBase, method: method));
-			});
-		});
-		if({ targetIsPath }, {
+			}
+		}
+		if { targetIsPath } then {
 			local String is sysRes: resolveSysinternalCall(
 				expr: expr,
 				targetPathSegs: targetPathSegs,
@@ -1187,35 +1187,35 @@ Class is CallTypeInferrer{
 				isLazyCall: isLazyCall,
 				qualLazyRet: qualLazyRet
 			);
-			if({ sysRes != '' }, { return sysRes; });
-		});
-		if({ targetType == Primitive:ANY:value() || targetType == '' }, {
+			if { sysRes != '' } then { return sysRes; }
+		}
+		if { targetType == Primitive:ANY:value() || targetType == '' } then {
 			local String is resolvedTarget: resolveUnknownCallTarget(call: call, method: method, targetIsPath: targetIsPath);
-			if({ resolvedTarget != '' }, { targetType: resolvedTarget; });
-		});
-		if({ !tc:allEnumNames:has(key: targetType) && targetType != '' && targetType != 'Any' }, {
+			if { resolvedTarget != '' } then { targetType: resolvedTarget; }
+		}
+		if { !tc:allEnumNames:has(key: targetType) && targetType != '' && targetType != 'Any' } then {
 			local String is cBase: tc:parseSemType(s: targetType):baseName();
 			local String is mOwner: tc:findMemberOwnerClass(className: cBase, memberName: method);
-			if({ mOwner != '' }, {
+			if { mOwner != '' } then {
 				tc:checkMemberVisibility(ownerClass: mOwner, member: tc:lookupAnyMember(className: cBase, methodName: method), memberName: method);
-			});
-		});
-		if({ targetType == Primitive:ANY:value() && method != 'toString' && method != 'typeName' && method != 'init' }, {
+			}
+		}
+		if { targetType == Primitive:ANY:value() && method != 'toString' && method != 'typeName' && method != 'init' } then {
 			tc:addError(line: tc:currentLine, msg: tc:errText:errMemberNotRootContract(member: method));
-		});
+		}
 		local SemType is fnVarSem: SemTypes:EMPTY;
-		if({ targetIsSelf }, {
+		if { targetIsSelf } then {
 			fnVarSem: if(
 				{ call:isBareCall && tc:localVars:has(key: method) },
 				{ tc:localVars:get(key: method, default: SemTypes:EMPTY) },
 				{ tc:fieldTypes:get(key: method, default: SemTypes:EMPTY) }
 			);
-		}, {
-			if({ targetType != '' && targetType != Primitive:ANY:value() && !tc:allEnumNames:has(key: targetType) }, {
+		} else {
+			if { targetType != '' && targetType != Primitive:ANY:value() && !tc:allEnumNames:has(key: targetType) } then {
 				local SemType is ftSem: tc:parseSemType(s: tc:lookupFieldType(className: tc:parseSemType(s: targetType):baseName(), fieldName: method));
-				if({ ftSem:isFunction() }, { fnVarSem: ftSem; });
-			});
-		});
+				if { ftSem:isFunction() } then { fnVarSem: ftSem; }
+			}
+		}
 		tc:checkThreadingCallRules(targetType: targetType, recvName: recvName, call: call, method: method);
 		local String is res: resolveCallReturnType(
 			expr: expr,
@@ -1226,9 +1226,9 @@ Class is CallTypeInferrer{
 			targetIsSelf: targetIsSelf,
 			fnVarSem: fnVarSem
 		);
-		if({ isValueBranch }, { return unifyValueBranchTypes(expr: expr); });
-		if({ isBranchCall }, { return tc:names:voidName(); });
-		if({ isLazyCall }, { return qualLazyRet; });
+		if { isValueBranch } then { return unifyValueBranchTypes(expr: expr); }
+		if { isBranchCall } then { return tc:names:voidName(); }
+		if { isLazyCall } then { return qualLazyRet; }
 		return res;
 	}
 
@@ -1252,9 +1252,9 @@ Class is CallTypeInferrer{
 		tc:inLazyBlock: true;
 		tc:lazyLocalVars: Map();
 
-		times(count: call:args:length(), worker: local Function(Int is lai){
+		times call:args:length() { (Int is lai)
 			tc:inferExpressionType(expr: call:args:get(index: lai):value);
-		});
+		}
 
 		tc:inBranchClosure: savedBranch;
 		tc:inValueBranch: savedValBranch;
@@ -1263,17 +1263,17 @@ Class is CallTypeInferrer{
 		tc:lazyLocalVars: savedLazyLocals;
 
 		local String is lazyRet: 'Any';
-		if({ call:args:length() > 0 }, {
+		if { call:args:length() > 0 } then {
 			local NamedArg is a0: call:args:get(index: 0);
 			local SemType is fnSem: a0:value:getSemType();
-			if({ fnSem:hasFunctionReturn() }, {
+			if { fnSem:hasFunctionReturn() } then {
 				lazyRet: fnSem:functionReturn():toKey();
-			}, {
-				if({ fnSem:isFunction() }, {
+			} else {
+				if { fnSem:isFunction() } then {
 					lazyRet: tc:names:voidName();
-				});
-			});
-		});
+				}
+			}
+		}
 		return lazyRet;
 	}
 
@@ -1283,35 +1283,35 @@ Class is CallTypeInferrer{
 	}
 
 	Function of Boolean is classHasCustomErrorHandlerWalk(String is className, Array of String is visited){
-		if({ className == '' || className == 'Class' || className == 'Stringable' || className == 'Loadable' || className == 'Any' || className == 'Enum' }, {
+		if { className == '' || className == 'Class' || className == 'Stringable' || className == 'Loadable' || className == 'Any' || className == 'Enum' } then {
 			return false;
-		});
-		if({ visited:indexOf(search: className, default: -1) >= 0 }, {
+		}
+		if { visited:indexOf(search: className, default: -1) >= 0 } then {
 			return false;
-		});
+		}
 		visited:add(item: className);
 		local ClassInfo is cls: tc:findClass(name: className);
-		if({ cls:name == '' || tc:isImplicitRootClass(name: cls:name) }, {
+		if { cls:name == '' || tc:isImplicitRootClass(name: cls:name) } then {
 			return false;
-		});
+		}
 		local Boolean is found: false;
 		while([Int is mi: 0], { !found && mi < cls:members:length() }, {
 			local Member is m: cls:members:get(index: mi);
-			if({ m:kind == MemberKind:METHOD && m:name == 'SpecErrorHandler' }, {
+			if { m:kind == MemberKind:METHOD && m:name == 'SpecErrorHandler' } then {
 				found: true;
-			});
+			}
 			mi++;
 		});
-		if({ found }, {
+		if { found } then {
 			return true;
-		});
+		}
 		each(list: cls:baseClasses, action: local Function(String is baseName){
-			if({ !found }, {
+			if { !found } then {
 				local ClassInfo is bCls: tc:findBaseClass(childCls: cls, baseName: baseName);
-				if({ bCls:name != '' && classHasCustomErrorHandlerWalk(className: tc:classLookupKey(cls: bCls), visited: visited) }, {
+				if { bCls:name != '' && classHasCustomErrorHandlerWalk(className: tc:classLookupKey(cls: bCls), visited: visited) } then {
 					found: true;
-				});
-			});
+				}
+			}
 		});
 		return found;
 	}

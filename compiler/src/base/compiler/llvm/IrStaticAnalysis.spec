@@ -21,9 +21,9 @@ Class is IrStaticAnalysis{
 	## True when [call] resolves to a Defer facility call (the base:sys
 	## wrapper or the sysinternal floor — both bare-named Defer).
 	local Function of Boolean is callTargetsDefer(CallData is call){
-		if({ call:bareProvider == 'Defer' }, { return true; });
-		if({ call:bareProvider:endsWith(suffix: ':Defer') }, { return true; });
-		if({ call:target:getSemType():baseName() == 'Defer' }, { return true; });
+		if { call:bareProvider == 'Defer' } then { return true; }
+		if { call:bareProvider:endsWith(suffix: ':Defer') } then { return true; }
+		if { call:target:getSemType():baseName() == 'Defer' } then { return true; }
 		return false;
 	}
 
@@ -44,95 +44,95 @@ Class is IrStaticAnalysis{
 		local Boolean is found: false;
 		match(on: expr, when: [
 			Expression:Unary: local Function(String is _op, Expression is operand){
-				if({ bodyUsesDeferInExpr(expr: operand) }, { found: true; });
+				if { bodyUsesDeferInExpr(expr: operand) } then { found: true; }
 			},
 			Expression:Binary: local Function(String is _op, Expression is left, Expression is right){
-				if({ bodyUsesDeferInExpr(expr: left) }, { found: true; });
-				if({ !found && bodyUsesDeferInExpr(expr: right) }, { found: true; });
+				if { bodyUsesDeferInExpr(expr: left) } then { found: true; }
+				if { !found && bodyUsesDeferInExpr(expr: right) } then { found: true; }
 			},
 			Expression:Cast: local Function(Expression is inner, String is _t, [Expression] is args){
-				if({ bodyUsesDeferInExpr(expr: inner) }, { found: true; });
+				if { bodyUsesDeferInExpr(expr: inner) } then { found: true; }
 				local Int is ai: 0;
-				while({ ai < args:length() && !found }, {
-					if({ bodyUsesDeferInExpr(expr: args:get(index: ai)) }, { found: true; });
+				while { ai < args:length() && !found } {
+					if { bodyUsesDeferInExpr(expr: args:get(index: ai)) } then { found: true; }
 					ai++;
-				});
+				}
 			},
 			Expression:FieldAccess: local Function(Expression is target, String is _f){
-				if({ bodyUsesDeferInExpr(expr: target) }, { found: true; });
+				if { bodyUsesDeferInExpr(expr: target) } then { found: true; }
 			},
 			Expression:Index: local Function(Expression is target, Expression is index){
-				if({ bodyUsesDeferInExpr(expr: target) }, { found: true; });
-				if({ !found && bodyUsesDeferInExpr(expr: index) }, { found: true; });
+				if { bodyUsesDeferInExpr(expr: target) } then { found: true; }
+				if { !found && bodyUsesDeferInExpr(expr: index) } then { found: true; }
 			},
 			Expression:ArrayLit: local Function([Expression] is items){
 				local Int is ii: 0;
-				while({ ii < items:length() && !found }, {
-					if({ bodyUsesDeferInExpr(expr: items:get(index: ii)) }, { found: true; });
+				while { ii < items:length() && !found } {
+					if { bodyUsesDeferInExpr(expr: items:get(index: ii)) } then { found: true; }
 					ii++;
-				});
+				}
 			},
 			Expression:MapLit: local Function([Expression] is keys, [Expression] is values){
 				local Int is mi: 0;
-				while({ mi < keys:length() && !found }, {
-					if({ bodyUsesDeferInExpr(expr: keys:get(index: mi)) }, { found: true; });
-					if({ !found && bodyUsesDeferInExpr(expr: values:get(index: mi)) }, { found: true; });
+				while { mi < keys:length() && !found } {
+					if { bodyUsesDeferInExpr(expr: keys:get(index: mi)) } then { found: true; }
+					if { !found && bodyUsesDeferInExpr(expr: values:get(index: mi)) } then { found: true; }
 					mi++;
-				});
+				}
 			},
 			Expression:Call: local Function(CallData is call){
-				if({ callTargetsDefer(call: call) }, { found: true; });
+				if { callTargetsDefer(call: call) } then { found: true; }
 				local String is cnm: call:name;
 				local Boolean is isInlineCf: cnm == 'if' || cnm == 'branch' || cnm == 'while' || cnm == 'repeat' || cnm == 'until' || cnm == 'loop' || cnm == 'match' || cnm == 'lazy' || cnm == 'eval' || cnm == 'try';
 				local Int is ci: 0;
-				while({ ci < call:args:length() && !found }, {
+				while { ci < call:args:length() && !found } {
 					local NamedArg is na: call:args:get(index: ci);
-					if({ isInlineCf }, {
+					if { isInlineCf } then {
 						match(on: na:value, when: [
 							Expression:AnonFn: local Function(Type is _rt, [Parameter] is _sp, [Statement] is subBody){
-								if({ bodyUsesDeferInStmts(stmts: subBody) }, { found: true; });
+								if { bodyUsesDeferInStmts(stmts: subBody) } then { found: true; }
 							},
 							Expression:MapLit: local Function([Expression] is keys, [Expression] is values){
 								local Int is mi: 0;
-								while({ mi < keys:length() && !found }, {
+								while { mi < keys:length() && !found } {
 									match(on: keys:get(index: mi), when: [
 										Expression:AnonFn: local Function(Type is _krt, [Parameter] is _kp, [Statement] is kBody){
-											if({ bodyUsesDeferInStmts(stmts: kBody) }, { found: true; });
+											if { bodyUsesDeferInStmts(stmts: kBody) } then { found: true; }
 										}
 									], default: {
-										if({ bodyUsesDeferInExpr(expr: keys:get(index: mi)) }, { found: true; });
+										if { bodyUsesDeferInExpr(expr: keys:get(index: mi)) } then { found: true; }
 									});
 									match(on: values:get(index: mi), when: [
 										Expression:AnonFn: local Function(Type is _vrt, [Parameter] is _vp, [Statement] is vBody){
-											if({ bodyUsesDeferInStmts(stmts: vBody) }, { found: true; });
+											if { bodyUsesDeferInStmts(stmts: vBody) } then { found: true; }
 										}
 									], default: {
-										if({ !found && bodyUsesDeferInExpr(expr: values:get(index: mi)) }, { found: true; });
+										if { !found && bodyUsesDeferInExpr(expr: values:get(index: mi)) } then { found: true; }
 									});
 									mi++;
-								});
+								}
 							},
 							Expression:ArrayLit: local Function([Expression] is items){
 								local Int is bi: 0;
-								while({ bi < items:length() && !found }, {
+								while { bi < items:length() && !found } {
 									match(on: items:get(index: bi), when: [
 										Expression:AnonFn: local Function(Type is _prt, [Parameter] is _pp, [Statement] is pBody){
-											if({ bodyUsesDeferInStmts(stmts: pBody) }, { found: true; });
+											if { bodyUsesDeferInStmts(stmts: pBody) } then { found: true; }
 										}
 									], default: {
-										if({ bodyUsesDeferInExpr(expr: items:get(index: bi)) }, { found: true; });
+										if { bodyUsesDeferInExpr(expr: items:get(index: bi)) } then { found: true; }
 									});
 									bi++;
-								});
+								}
 							}
 						], default: {
-							if({ bodyUsesDeferInExpr(expr: na:value) }, { found: true; });
+							if { bodyUsesDeferInExpr(expr: na:value) } then { found: true; }
 						});
-					}, {
-						if({ bodyUsesDeferInExpr(expr: na:value) }, { found: true; });
-					});
+					} else {
+						if { bodyUsesDeferInExpr(expr: na:value) } then { found: true; }
+					}
 					ci++;
-				});
+				}
 			}
 		], default: {});
 		return found;
@@ -140,36 +140,36 @@ Class is IrStaticAnalysis{
 
 	Function of Boolean is bodyUsesDeferInStmts([Statement] is stmts){
 		local Int is i: 0;
-		while({ i < stmts:length() }, {
+		while { i < stmts:length() } {
 			local Statement is st: stmts:get(index: i);
 			local Boolean is hit: false;
 			match(on: st, when: [
 				Statement:VarDecl: local Function([String] is _m, Type is _t, String is _n, Expression is initExpr, Boolean is hasInit){
-					if({ hasInit && bodyUsesDeferInExpr(expr: initExpr) }, { hit: true; });
+					if { hasInit && bodyUsesDeferInExpr(expr: initExpr) } then { hit: true; }
 				},
 				Statement:Assign: local Function(Expression is t, Expression is v){
-					if({ bodyUsesDeferInExpr(expr: t) || bodyUsesDeferInExpr(expr: v) }, { hit: true; });
+					if { bodyUsesDeferInExpr(expr: t) || bodyUsesDeferInExpr(expr: v) } then { hit: true; }
 				},
 				Statement:Return: local Function(Expression is e, Boolean is hr){
-					if({ hr && bodyUsesDeferInExpr(expr: e) }, { hit: true; });
+					if { hr && bodyUsesDeferInExpr(expr: e) } then { hit: true; }
 				},
 				Statement:Expr: local Function(Expression is e){
-					if({ bodyUsesDeferInExpr(expr: e) }, { hit: true; });
+					if { bodyUsesDeferInExpr(expr: e) } then { hit: true; }
 				}
 			], default: {});
-			if({ hit }, { return true; });
+			if { hit } then { return true; }
 			i++;
-		});
+		}
 		return false;
 	}
 
 	Function is collectDeclNamesInStmts([Statement] is stmts, Map of Boolean is decls){
-		times(count: stmts:length(), worker: local Function(Int is i){
+		times stmts:length() { (Int is i)
 			local Statement is st: stmts:get(index: i);
 			match(on: st, when: [
 				Statement:VarDecl: local Function([String] is _m, Type is _t, String is varName, Expression is initExpr, Boolean is hasInit){
 					decls:set(key: varName, value: true);
-					if({ hasInit }, { collectDeclNamesInExpr(expr: initExpr, decls: decls); });
+					if { hasInit } then { collectDeclNamesInExpr(expr: initExpr, decls: decls); }
 				},
 				Statement:Assign: local Function(Expression is t, Expression is v){
 					collectDeclNamesInExpr(expr: t, decls: decls);
@@ -179,10 +179,10 @@ Class is IrStaticAnalysis{
 					collectDeclNamesInExpr(expr: e, decls: decls);
 				},
 				Statement:Return: local Function(Expression is e, Boolean is hr){
-					if({ hr }, { collectDeclNamesInExpr(expr: e, decls: decls); });
+					if { hr } then { collectDeclNamesInExpr(expr: e, decls: decls); }
 				}
 			], default: {});
-		});
+		}
 	}
 
 	## Resolves the target class key in [clsMap] for a call eligible for
@@ -190,58 +190,58 @@ Class is IrStaticAnalysis{
 	## `Conditional`, or a leaf `Array` / `Array__*` specialization).
 	Function of String is resolveInlineTargetClass(CallData is call){
 		local String is nm: call:name;
-		if({ nm == '' || nm == 'init' }, { return ''; });
-		if({ call:bareProvider:endsWith(suffix: ':sysinternal:Loops') || call:bareProvider:endsWith(suffix: ':sysinternal:Conditional') }, { return ''; });
+		if { nm == '' || nm == 'init' } then { return ''; }
+		if { call:bareProvider:endsWith(suffix: ':sysinternal:Loops') || call:bareProvider:endsWith(suffix: ':sysinternal:Conditional') } then { return ''; }
 		local String is clsName: '';
-		if({ call:bareProvider == 'Loops' || call:bareProvider:endsWith(suffix: ':Loops') || call:target:getSemType():baseName() == 'Loops' }, {
+		if { call:bareProvider == 'Loops' || call:bareProvider:endsWith(suffix: ':Loops') || call:target:getSemType():baseName() == 'Loops' } then {
 			clsName: 'Loops';
-		});
+		}
 		local Boolean is isCondProv: call:bareProvider == 'Conditional' || call:bareProvider:endsWith(suffix: ':Conditional');
-		if({ clsName == '' && (isCondProv || call:target:getSemType():baseName() == 'Conditional') }, {
+		if { clsName == '' && (isCondProv || call:target:getSemType():baseName() == 'Conditional') } then {
 			clsName: 'Conditional';
-		});
-		if({ clsName == '' }, {
+		}
+		if { clsName == '' } then {
 			match(on: call:target, when: [
 				Expression:Ident: local Function(String is tn){
-					if({ tn == 'Loops' || tn == 'Conditional' }, { clsName: tn; });
+					if { tn == 'Loops' || tn == 'Conditional' } then { clsName: tn; }
 				},
 				Expression:Path: local Function([String] is segs){
 					local Int is n: segs:length();
-					if({ n >= 1 && !(n >= 2 && segs:get(index: n - 2) == 'sysinternal') }, {
+					if { n >= 1 && !(n >= 2 && segs:get(index: n - 2) == 'sysinternal') } then {
 						local String is last: segs:get(index: n - 1);
-						if({ last == 'Loops' || last == 'Conditional' }, { clsName: last; });
-					});
+						if { last == 'Loops' || last == 'Conditional' } then { clsName: last; }
+					}
 				},
 				Expression:FieldAccess: local Function(Expression is _obj, String is mem){
-					if({ mem == 'Loops' || mem == '_import_Loops' }, { clsName: 'Loops'; });
-					if({ mem == 'Conditional' || mem == '_import_Conditional' }, { clsName: 'Conditional'; });
+					if { mem == 'Loops' || mem == '_import_Loops' } then { clsName: 'Loops'; }
+					if { mem == 'Conditional' || mem == '_import_Conditional' } then { clsName: 'Conditional'; }
 				}
 			], default: {});
-		});
-		if({ clsName == '' && !call:isBareCall }, {
+		}
+		if { clsName == '' && !call:isBareCall } then {
 			local SemType is recvSem: call:target:getSemType();
 			local String is recvKey: recvSem:toKey();
 			local Boolean is isArrRecv: recvKey == 'Array' || b:specBaseMap:get(key: recvKey, default: '') == 'Array';
-			if({ isArrRecv && b:clsMap:has(key: recvKey) }, {
+			if { isArrRecv && b:clsMap:has(key: recvKey) } then {
 				clsName: recvKey;
-			});
-		});
+			}
+		}
 		# Generalized `as Function` infix/block-inlining: any concrete `as Provider()`
 		# class in `clsMap` (bare provider or explicit receiver) is eligible if the
 		# resolved method carries the `as` modifier (checked in resolveInlineLoopMember).
-		if({ clsName == '' && call:bareProvider != '' }, {
-			if({ b:clsMap:has(key: call:bareProvider) }, {
+		if { clsName == '' && call:bareProvider != '' } then {
+			if { b:clsMap:has(key: call:bareProvider) } then {
 				clsName: call:bareProvider;
-			}, {
+			} else {
 				local Array of String is pParts: call:bareProvider:split(delimiter: ':');
-				if({ pParts:length() > 1 }, {
+				if { pParts:length() > 1 } then {
 					local String is bareName: pParts:get(index: pParts:length() - 1, default: '');
-					if({ bareName != '' && b:clsMap:has(key: bareName) }, {
+					if { bareName != '' && b:clsMap:has(key: bareName) } then {
 						clsName: bareName;
-					});
-				});
-			});
-		});
+					}
+				}
+			}
+		}
 		return clsName;
 	}
 
@@ -250,14 +250,14 @@ Class is IrStaticAnalysis{
 	Function of Boolean is isFieldlessInlineProvider(ClassInfo is cls){
 		local Boolean is hasField: false;
 		local Int is mi: 0;
-		while({ !hasField && mi < cls:members:length() }, {
+		while { !hasField && mi < cls:members:length() } {
 			local Member is m: cls:members:get(index: mi);
 			if({ m:kind == MemberKind:FIELD && !m:hasModifier(kw: Keyword:HELD)
 				&& m:name != 'namespace' && m:name != 'using' }, {
 				hasField: true;
 			});
 			mi++;
-		});
+		}
 		return !hasField;
 	}
 
@@ -271,10 +271,10 @@ Class is IrStaticAnalysis{
 			local Statement is st: stmts:get(index: si);
 			match(on: st, when: [
 				Statement:VarDecl: local Function([String] is _m, Type is vt, String is _vn, Expression is initExpr, Boolean is hasInit){
-					if({ vt:name == 'Any' }, { safe: false; });
-					if({ safe && hasInit }, {
+					if { vt:name == 'Any' } then { safe: false; }
+					if { safe && hasInit } then {
 						safe: inlineReceiverExprSafe(expr: initExpr, fnParams: fnParams, untypedFnParams: untypedFnParams, asStmt: false);
-					});
+					}
 				},
 				Statement:Assign: local Function(Expression is t, Expression is v){
 					safe: inlineReceiverExprSafe(expr: t, fnParams: fnParams, untypedFnParams: untypedFnParams, asStmt: false) &&
@@ -284,9 +284,9 @@ Class is IrStaticAnalysis{
 					safe: inlineReceiverExprSafe(expr: e, fnParams: fnParams, untypedFnParams: untypedFnParams, asStmt: true);
 				},
 				Statement:Return: local Function(Expression is e, Boolean is hr){
-					if({ hr }, {
+					if { hr } then {
 						safe: inlineReceiverExprSafe(expr: e, fnParams: fnParams, untypedFnParams: untypedFnParams, asStmt: false);
-					});
+					}
 				}
 			], default: {});
 			si++;
@@ -303,7 +303,7 @@ Class is IrStaticAnalysis{
 		local Boolean is safe: true;
 		match(on: expr, when: [
 			Expression:Ident: local Function(String is id){
-				if({ fnParams:has(key: id) }, { safe: false; });
+				if { fnParams:has(key: id) } then { safe: false; }
 			},
 			Expression:Unary: local Function(String is _op, Expression is operand){
 				safe: inlineReceiverExprSafe(expr: operand, fnParams: fnParams, untypedFnParams: untypedFnParams, asStmt: false);
@@ -327,11 +327,11 @@ Class is IrStaticAnalysis{
 					inlineReceiverExprSafe(expr: index, fnParams: fnParams, untypedFnParams: untypedFnParams, asStmt: false);
 			},
 			Expression:Call: local Function(CallData is c){
-				if({ c:isBareCall && fnParams:has(key: c:name) }, {
-					if({ !asStmt && untypedFnParams:has(key: c:name) }, { safe: false; });
-				}, {
+				if { c:isBareCall && fnParams:has(key: c:name) } then {
+					if { !asStmt && untypedFnParams:has(key: c:name) } then { safe: false; }
+				} else {
 					safe: inlineReceiverExprSafe(expr: c:target, fnParams: fnParams, untypedFnParams: untypedFnParams, asStmt: false);
-				});
+				}
 				while([Int is ai: 0], { safe && ai < c:args:length() }, {
 					safe: inlineReceiverExprSafe(expr: c:args:get(index: ai):value, fnParams: fnParams, untypedFnParams: untypedFnParams, asStmt: false);
 					ai++;
@@ -353,43 +353,43 @@ Class is IrStaticAnalysis{
 		local Member is empty: Member(kind: MemberKind:METHOD);
 		local String is nm: call:name;
 		local String is clsName: resolveInlineTargetClass(call: call);
-		if({ clsName == '' }, { return empty; });
-		if({ clsName == 'Loops' && (nm == 'while' || nm == 'loop' || nm == 'repeat' || nm == 'until') }, {
+		if { clsName == '' } then { return empty; }
+		if { clsName == 'Loops' && (nm == 'while' || nm == 'loop' || nm == 'repeat' || nm == 'until') } then {
 			return empty;
-		});
-		if({ clsName == 'Conditional' && (nm == 'if' || nm == 'branch' || nm == 'try' || nm == 'match' || nm == 'noneOf' || nm == 'noneOfScan' || nm == 'dispatchScan') }, {
+		}
+		if { clsName == 'Conditional' && (nm == 'if' || nm == 'branch' || nm == 'try' || nm == 'match' || nm == 'noneOf' || nm == 'noneOfScan' || nm == 'dispatchScan') } then {
 			return empty;
-		});
+		}
 		local ClassInfo is targetCls: b:clsMap:get(key: clsName, default: ClassInfo:EMPTY);
-		if({ targetCls:name == '' }, { return empty; });
+		if { targetCls:name == '' } then { return empty; }
 		local Int is wantIdx: if({ call:overloadIndex >= 0 }, { call:overloadIndex }, { 0 });
 		local Int is seenIdx: 0;
 		local Member is found: empty;
 		while([Int is mi: 0], { found:name == '' && mi < targetCls:members:length() }, {
 			local Member is cand: targetCls:members:get(index: mi);
-			if({ cand:kind == MemberKind:METHOD && cand:name == nm && !cand:hasModifier(kw: Keyword:HELD) }, {
-				if({ seenIdx == wantIdx }, {
+			if { cand:kind == MemberKind:METHOD && cand:name == nm && !cand:hasModifier(kw: Keyword:HELD) } then {
+				if { seenIdx == wantIdx } then {
 					found: cand;
-				});
+				}
 				seenIdx++;
-			});
+			}
 			mi++;
 		});
-		if({ found:name == '' || found:body:length() == 0 || found:params:length() == 0 }, {
+		if { found:name == '' || found:body:length() == 0 || found:params:length() == 0 } then {
 			return empty;
-		});
+		}
 		local Boolean is isArrCls: clsName == 'Array' || b:specBaseMap:get(key: clsName, default: '') == 'Array';
-		if({ clsName != 'Loops' && clsName != 'Conditional' && !isArrCls }, {
+		if { clsName != 'Loops' && clsName != 'Conditional' && !isArrCls } then {
 			# Generalized non-builtin structural inlining applies only to `as Function`
 			# methods on field-less `as Provider()` classes (or explicit-receiver calls).
-			if({ !found:hasModifier(kw: Keyword:AS) }, { return empty; });
-			if({ call:isBareCall && !isFieldlessInlineProvider(cls: targetCls) }, { return empty; });
-		});
+			if { !found:hasModifier(kw: Keyword:AS) } then { return empty; }
+			if { call:isBareCall && !isFieldlessInlineProvider(cls: targetCls) } then { return empty; }
+		}
 		local String is mKey: "{{clsName}}:{{found:name}}#{{wantIdx}}";
-		if({ b:inlineActiveMethods:has(key: mKey) }, { return empty; });
+		if { b:inlineActiveMethods:has(key: mKey) } then { return empty; }
 		local Boolean is allPos: true;
 		while([Int is ai: 0], { allPos && ai < call:args:length() }, {
-			if({ call:args:get(index: ai):name != '' }, { allPos: false; });
+			if { call:args:get(index: ai):name != '' } then { allPos: false; }
 			ai++;
 		});
 		local Int is fnCount: 0;
@@ -400,51 +400,51 @@ Class is IrStaticAnalysis{
 			local Parameter is p: found:params:get(index: pi);
 			local Boolean is hasArg: false;
 			local Expression is argVal: Expression:Unknown;
-			if({ allPos }, {
-				if({ pi < call:args:length() }, {
+			if { allPos } then {
+				if { pi < call:args:length() } then {
 					hasArg: true;
 					argVal: call:args:get(index: pi):value;
-				});
-			}, {
+				}
+			} else {
 				while([Int is ai: 0], { !hasArg && ai < call:args:length() }, {
 					local NamedArg is na: call:args:get(index: ai);
-					if({ na:name == p:name }, {
+					if { na:name == p:name } then {
 						hasArg: true;
 						argVal: na:value;
-					});
+					}
 					ai++;
 				});
-			});
-			if({ p:paramType:name == 'Function' }, {
+			}
+			if { p:paramType:name == 'Function' } then {
 				local Boolean is isAnon: hasArg && match(on: argVal, when: [
 					Expression:AnonFn: local Function of Boolean(Type is _rt, [Parameter] is _ps, [Statement] is _bd){ return true; },
 					else: { false }
 				]);
-				if({ isAnon }, {
+				if { isAnon } then {
 					fnCount++;
 					fnParamSet:set(key: p:name, value: true);
-					if({ p:paramType:params:length() == 0 }, {
+					if { p:paramType:params:length() == 0 } then {
 						untypedFnParamSet:set(key: p:name, value: true);
-					});
-				}, {
+					}
+				} else {
 					ok: false;
-				});
-			}, {
-				if({ !hasArg && !p:hasDefault }, {
+				}
+			} else {
+				if { !hasArg && !p:hasDefault } then {
 					ok: false;
-				});
-			});
+				}
+			}
 			pi++;
 		});
-		if({ ok && fnCount > 0 }, {
-			if({ clsName != 'Loops' && clsName != 'Conditional' }, {
-				if({ found:memberType:name == 'Any' }, { return empty; });
-				if({ !inlineReceiverBodySafe(stmts: found:body, fnParams: fnParamSet, untypedFnParams: untypedFnParamSet) }, {
+		if { ok && fnCount > 0 } then {
+			if { clsName != 'Loops' && clsName != 'Conditional' } then {
+				if { found:memberType:name == 'Any' } then { return empty; }
+				if { !inlineReceiverBodySafe(stmts: found:body, fnParams: fnParamSet, untypedFnParams: untypedFnParamSet) } then {
 					return empty;
-				});
-			});
+				}
+			}
 			return found;
-		});
+		}
 		return empty;
 	}
 
@@ -459,9 +459,9 @@ Class is IrStaticAnalysis{
 			},
 			Expression:Cast: local Function(Expression is inner, String is _t, [Expression] is args){
 				collectDeclNamesInExpr(expr: inner, decls: decls);
-				times(count: args:length(), worker: local Function(Int is ai){
+				times args:length() { (Int is ai)
 					collectDeclNamesInExpr(expr: args:get(index: ai), decls: decls);
-				});
+				}
 			},
 			Expression:FieldAccess: local Function(Expression is target, String is _f){
 				collectDeclNamesInExpr(expr: target, decls: decls);
@@ -471,45 +471,45 @@ Class is IrStaticAnalysis{
 				collectDeclNamesInExpr(expr: index, decls: decls);
 			},
 			Expression:ArrayLit: local Function([Expression] is items){
-				times(count: items:length(), worker: local Function(Int is ii){
+				times items:length() { (Int is ii)
 					collectDeclNamesInExpr(expr: items:get(index: ii), decls: decls);
-				});
+				}
 			},
 			Expression:MapLit: local Function([Expression] is keys, [Expression] is values){
-				times(count: keys:length(), worker: local Function(Int is mi){
+				times keys:length() { (Int is mi)
 					collectDeclNamesInExpr(expr: keys:get(index: mi), decls: decls);
 					collectDeclNamesInExpr(expr: values:get(index: mi), decls: decls);
-				});
+				}
 			},
 			Expression:Call: local Function(CallData is call){
 				collectDeclNamesInExpr(expr: call:target, decls: decls);
 				local String is cnm: call:name;
 				local Boolean is isInlineCf: isInlineControlFlowName(cnm: cnm) || resolveInlineLoopMember(call: call):name != '';
-				times(count: call:args:length(), worker: local Function(Int is ci){
+				times call:args:length() { (Int is ci)
 					local NamedArg is na: call:args:get(index: ci);
-					if({ isInlineCf }, {
+					if { isInlineCf } then {
 						local Boolean is handledInl: false;
 						match(on: na:value, when: [
 							Expression:AnonFn: local Function(Type is _rt, [Parameter] is subParams, [Statement] is subBody){
 								handledInl: true;
-								times(count: subParams:length(), worker: local Function(Int is pi){
+								times subParams:length() { (Int is pi)
 									local Parameter is sp: subParams:get(index: pi);
 									decls:set(key: sp:name, value: true);
-								});
+								}
 								collectDeclNamesInStmts(stmts: subBody, decls: decls);
 							},
 							Expression:MapLit: local Function([Expression] is keys, [Expression] is values){
-								if({ cnm == 'match' }, {
+								if { cnm == 'match' } then {
 									handledInl: true;
-									times(count: keys:length(), worker: local Function(Int is mi){
+									times keys:length() { (Int is mi)
 										local Expression is mk: keys:get(index: mi);
 										local Expression is mv: values:get(index: mi);
 										match(on: mk, when: [
 											Expression:AnonFn: local Function(Type is _krt, [Parameter] is kParams, [Statement] is kBody){
-												times(count: kParams:length(), worker: local Function(Int is kpi){
+												times kParams:length() { (Int is kpi)
 													local Parameter is kp: kParams:get(index: kpi);
 													decls:set(key: kp:name, value: true);
-												});
+												}
 												collectDeclNamesInStmts(stmts: kBody, decls: decls);
 											}
 										], default: {
@@ -517,54 +517,54 @@ Class is IrStaticAnalysis{
 										});
 										match(on: mv, when: [
 											Expression:AnonFn: local Function(Type is _vrt, [Parameter] is vParams, [Statement] is vBody){
-												times(count: vParams:length(), worker: local Function(Int is vpi){
+												times vParams:length() { (Int is vpi)
 													local Parameter is vp: vParams:get(index: vpi);
 													decls:set(key: vp:name, value: true);
-												});
+												}
 												collectDeclNamesInStmts(stmts: vBody, decls: decls);
 											}
 										], default: {
 											collectDeclNamesInExpr(expr: mv, decls: decls);
 										});
-									});
-								});
+									}
+								}
 							},
 							Expression:ArrayLit: local Function([Expression] is items){
-								if({ cnm == 'branch' }, {
+								if { cnm == 'branch' } then {
 									handledInl: true;
-									times(count: items:length(), worker: local Function(Int is bi){
+									times items:length() { (Int is bi)
 										local Expression is bItem: items:get(index: bi);
 										match(on: bItem, when: [
 											Expression:ArrayLit: local Function([Expression] is pair){
-												times(count: pair:length(), worker: local Function(Int is pi){
+												times pair:length() { (Int is pi)
 													local Expression is pItem: pair:get(index: pi);
 													match(on: pItem, when: [
 														Expression:AnonFn: local Function(Type is _prt, [Parameter] is pParams, [Statement] is pBody){
-															times(count: pParams:length(), worker: local Function(Int is ppi){
+															times pParams:length() { (Int is ppi)
 																local Parameter is pp: pParams:get(index: ppi);
 																decls:set(key: pp:name, value: true);
-															});
+															}
 															collectDeclNamesInStmts(stmts: pBody, decls: decls);
 														}
 													], default: {
 														collectDeclNamesInExpr(expr: pItem, decls: decls);
 													});
-												});
+												}
 											}
 										], default: {
 											collectDeclNamesInExpr(expr: bItem, decls: decls);
 										});
-									});
-								});
+									}
+								}
 							}
 						], default: {});
-						if({ !handledInl }, {
+						if { !handledInl } then {
 							collectDeclNamesInExpr(expr: na:value, decls: decls);
-						});
-					}, {
+						}
+					} else {
 						collectDeclNamesInExpr(expr: na:value, decls: decls);
-					});
-				});
+					}
+				}
 			},
 			Expression:AnonFn: local Function(Type is _rt, [Parameter] is _subParams, [Statement] is _subBody){
 			}
@@ -577,11 +577,11 @@ Class is IrStaticAnalysis{
 	}
 
 	Function is collectAllAnonCapturesInStmts([Statement] is stmts, Map of Boolean is decls, Map of Boolean is out){
-		times(count: stmts:length(), worker: local Function(Int is i){
+		times stmts:length() { (Int is i)
 			local Statement is st: stmts:get(index: i);
 			match(on: st, when: [
 				Statement:VarDecl: local Function([String] is _m, Type is _t, String is _vn, Expression is initExpr, Boolean is hasInit){
-					if({ hasInit }, { collectAllAnonCapturesInExpr(expr: initExpr, decls: decls, out: out); });
+					if { hasInit } then { collectAllAnonCapturesInExpr(expr: initExpr, decls: decls, out: out); }
 				},
 				Statement:Assign: local Function(Expression is t, Expression is v){
 					collectAllAnonCapturesInExpr(expr: t, decls: decls, out: out);
@@ -591,10 +591,10 @@ Class is IrStaticAnalysis{
 					collectAllAnonCapturesInExpr(expr: e, decls: decls, out: out);
 				},
 				Statement:Return: local Function(Expression is e, Boolean is hr){
-					if({ hr }, { collectAllAnonCapturesInExpr(expr: e, decls: decls, out: out); });
+					if { hr } then { collectAllAnonCapturesInExpr(expr: e, decls: decls, out: out); }
 				}
 			], default: {});
-		});
+		}
 	}
 
 	## Returns the set of parameter names in [params] that are actually captured
@@ -603,9 +603,9 @@ Class is IrStaticAnalysis{
 	## an inlined loop parameter that happens to share the same variable name.
 	Function of Map of Boolean is computeCapturedParamNames([Parameter] is params, [Statement] is stmts){
 		local Map of Boolean is decls: Map();
-		times(count: params:length(), worker: local Function(Int is pi){
+		times params:length() { (Int is pi)
 			decls:set(key: params:get(index: pi):name, value: true);
-		});
+		}
 		local Map of Boolean is out: Map();
 		collectAllAnonCapturesInStmts(stmts: stmts, decls: decls, out: out);
 		return out;
@@ -622,9 +622,9 @@ Class is IrStaticAnalysis{
 			},
 			Expression:Cast: local Function(Expression is inner, String is _t, [Expression] is args){
 				collectAllAnonCapturesInExpr(expr: inner, decls: decls, out: out);
-				times(count: args:length(), worker: local Function(Int is ai){
+				times args:length() { (Int is ai)
 					collectAllAnonCapturesInExpr(expr: args:get(index: ai), decls: decls, out: out);
-				});
+				}
 			},
 			Expression:FieldAccess: local Function(Expression is target, String is _f){
 				collectAllAnonCapturesInExpr(expr: target, decls: decls, out: out);
@@ -634,23 +634,23 @@ Class is IrStaticAnalysis{
 				collectAllAnonCapturesInExpr(expr: index, decls: decls, out: out);
 			},
 			Expression:ArrayLit: local Function([Expression] is items){
-				times(count: items:length(), worker: local Function(Int is ii){
+				times items:length() { (Int is ii)
 					collectAllAnonCapturesInExpr(expr: items:get(index: ii), decls: decls, out: out);
-				});
+				}
 			},
 			Expression:MapLit: local Function([Expression] is keys, [Expression] is values){
-				times(count: keys:length(), worker: local Function(Int is mi){
+				times keys:length() { (Int is mi)
 					collectAllAnonCapturesInExpr(expr: keys:get(index: mi), decls: decls, out: out);
 					collectAllAnonCapturesInExpr(expr: values:get(index: mi), decls: decls, out: out);
-				});
+				}
 			},
 			Expression:Call: local Function(CallData is call){
 				collectAllAnonCapturesInExpr(expr: call:target, decls: decls, out: out);
 				local String is cnm: call:name;
 				local Boolean is isInlineCf: isInlineControlFlowName(cnm: cnm) || resolveInlineLoopMember(call: call):name != '';
-				times(count: call:args:length(), worker: local Function(Int is ci){
+				times call:args:length() { (Int is ci)
 					local NamedArg is na: call:args:get(index: ci);
-					if({ isInlineCf }, {
+					if { isInlineCf } then {
 						local Boolean is handledInl: false;
 						match(on: na:value, when: [
 							Expression:AnonFn: local Function(Type is _rt, [Parameter] is _sp, [Statement] is subBody){
@@ -658,9 +658,9 @@ Class is IrStaticAnalysis{
 								collectAllAnonCapturesInStmts(stmts: subBody, decls: decls, out: out);
 							},
 							Expression:MapLit: local Function([Expression] is keys, [Expression] is values){
-								if({ cnm == 'match' }, {
+								if { cnm == 'match' } then {
 									handledInl: true;
-									times(count: keys:length(), worker: local Function(Int is mi){
+									times keys:length() { (Int is mi)
 										local Expression is mk: keys:get(index: mi);
 										local Expression is mv: values:get(index: mi);
 										match(on: mk, when: [
@@ -677,17 +677,17 @@ Class is IrStaticAnalysis{
 										], default: {
 											collectAllAnonCapturesInExpr(expr: mv, decls: decls, out: out);
 										});
-									});
-								});
+									}
+								}
 							},
 							Expression:ArrayLit: local Function([Expression] is items){
-								if({ cnm == 'branch' }, {
+								if { cnm == 'branch' } then {
 									handledInl: true;
-									times(count: items:length(), worker: local Function(Int is bi){
+									times items:length() { (Int is bi)
 										local Expression is bItem: items:get(index: bi);
 										match(on: bItem, when: [
 											Expression:ArrayLit: local Function([Expression] is pair){
-												times(count: pair:length(), worker: local Function(Int is pi){
+												times pair:length() { (Int is pi)
 													local Expression is pItem: pair:get(index: pi);
 													match(on: pItem, when: [
 														Expression:AnonFn: local Function(Type is _prt, [Parameter] is _psp, [Statement] is pBody){
@@ -696,38 +696,38 @@ Class is IrStaticAnalysis{
 													], default: {
 														collectAllAnonCapturesInExpr(expr: pItem, decls: decls, out: out);
 													});
-												});
+												}
 											}
 										], default: {
 											collectAllAnonCapturesInExpr(expr: bItem, decls: decls, out: out);
 										});
-									});
-								});
+									}
+								}
 							}
 						], default: {});
-						if({ !handledInl }, {
+						if { !handledInl } then {
 							collectAllAnonCapturesInExpr(expr: na:value, decls: decls, out: out);
-						});
-					}, {
+						}
+					} else {
 						collectAllAnonCapturesInExpr(expr: na:value, decls: decls, out: out);
-					});
-				});
+					}
+				}
 			},
 			Expression:AnonFn: local Function(Type is _rt, [Parameter] is subParams, [Statement] is subBody){
 				local Map of Boolean is subBound: Map();
-				times(count: subParams:length(), worker: local Function(Int is pi){
+				times subParams:length() { (Int is pi)
 					local Parameter is sp: subParams:get(index: pi);
 					subBound:set(key: sp:name, value: true);
-				});
+				}
 				local Map of Boolean is seen: Map();
 				local Array of String is caps: Array();
 				collectFreeInStmts(stmts: subBody, bound: subBound, outerSlots: decls, seen: seen, out: caps);
-				times(count: caps:length(), worker: local Function(Int is ci){
+				times caps:length() { (Int is ci)
 					local String is cname: caps:get(index: ci, default: '');
-					if({ cname != ':' }, {
+					if { cname != ':' } then {
 						out:set(key: cname, value: true);
-					});
-				});
+					}
+				}
 				collectAllAnonCapturesInStmts(stmts: subBody, decls: decls, out: out);
 			}
 		], default: {});
@@ -738,67 +738,67 @@ Class is IrStaticAnalysis{
 	}
 
 	local Function of String is findCustomErrorHandlerWalk(String is clsName, Map of Boolean is visited){
-		if({ clsName == '' || clsName == 'Class' || clsName == 'Stringable' || clsName == 'Loadable' || clsName == 'Any' || clsName == 'Enum' }, {
+		if { clsName == '' || clsName == 'Class' || clsName == 'Stringable' || clsName == 'Loadable' || clsName == 'Any' || clsName == 'Enum' } then {
 			return '';
-		});
+		}
 		local String is qn: clsName;
-		if({ b:clsQNameMap:has(key: clsName) }, {
+		if { b:clsQNameMap:has(key: clsName) } then {
 			qn: '' . b:clsQNameMap:get(key: clsName, default: '');
-		});
-		if({ visited:has(key: qn) || !b:clsMap:has(key: qn) }, {
+		}
+		if { visited:has(key: qn) || !b:clsMap:has(key: qn) } then {
 			return '';
-		});
+		}
 		visited:set(key: qn, value: true);
 		local ClassInfo is cls: b:clsMap:get(key: qn, default: ClassInfo(name: '', baseClass: '', members: []));
 		local Int is mi: 0;
-		while({ mi < cls:members:length() }, {
+		while { mi < cls:members:length() } {
 			local Member is m: cls:members:get(index: mi);
-			if({ m:kind == MemberKind:METHOD && m:name == 'SpecErrorHandler' && !m:hasModifier(kw: Keyword:HELD) }, {
+			if { m:kind == MemberKind:METHOD && m:name == 'SpecErrorHandler' && !m:hasModifier(kw: Keyword:HELD) } then {
 				return b:irStructNameForClass(cls: cls) . '_SpecErrorHandler';
-			});
+			}
 			mi++;
-		});
+		}
 		local Int is bi: 0;
-		while({ bi < cls:baseClasses:length() }, {
+		while { bi < cls:baseClasses:length() } {
 			local String is bname: cls:baseClasses:get(index: bi);
 			local ClassInfo is bcls: b:resolveBaseClass(cls: cls, bname: bname, clsMap: b:clsMap);
-			if({ b:fullClassKey(cls: bcls) != b:fullClassKey(cls: cls) }, {
+			if { b:fullClassKey(cls: bcls) != b:fullClassKey(cls: cls) } then {
 				local String is found: findCustomErrorHandlerWalk(clsName: b:irStructNameForClass(cls: bcls), visited: visited);
-				if({ found != '' }, {
+				if { found != '' } then {
 					return found;
-				});
-			});
+				}
+			}
 			bi++;
-		});
+		}
 		return '';
 	}
 
 	local Function is collectCallsInStmts([Statement] is stmts, Map of Boolean is fnVars, Array of String is outCalls, String is curClsName: ''){
-		times(count: stmts:length(), worker: local Function(Int is i){
+		times stmts:length() { (Int is i)
 			local Statement is st: stmts:get(index: i);
 			match(on: st, when: [
 				Statement:VarDecl: local Function([String] is _m, Type is vt, String is vn, Expression is ie, Boolean is hi){
-					if({ vt:isFunction() }, {
+					if { vt:isFunction() } then {
 						fnVars:set(key: vn, value: true);
-					});
-					if({ hi }, {
+					}
+					if { hi } then {
 						collectCallsInExpr(expr: ie, fnVars: fnVars, outCalls: outCalls, curClsName: curClsName);
-					});
+					}
 				},
 				Statement:Assign: local Function(Expression is at, Expression is av){
 					collectCallsInExpr(expr: at, fnVars: fnVars, outCalls: outCalls, curClsName: curClsName);
 					collectCallsInExpr(expr: av, fnVars: fnVars, outCalls: outCalls, curClsName: curClsName);
 				},
 				Statement:Return: local Function(Expression is re, Boolean is hr){
-					if({ hr }, {
+					if { hr } then {
 						collectCallsInExpr(expr: re, fnVars: fnVars, outCalls: outCalls, curClsName: curClsName);
-					});
+					}
 				},
 				Statement:Expr: local Function(Expression is es){
 					collectCallsInExpr(expr: es, fnVars: fnVars, outCalls: outCalls, curClsName: curClsName);
 				}
 			], default: {});
-		});
+		}
 	}
 
 	local Function is collectCallsInExpr(Expression is expr, Map of Boolean is fnVars, Array of String is outCalls, String is curClsName: ''){
@@ -812,9 +812,9 @@ Class is IrStaticAnalysis{
 			},
 			Expression:Cast: local Function(Expression is inner, String is _t, [Expression] is args){
 				collectCallsInExpr(expr: inner, fnVars: fnVars, outCalls: outCalls, curClsName: curClsName);
-				times(count: args:length(), worker: local Function(Int is ai){
+				times args:length() { (Int is ai)
 					collectCallsInExpr(expr: args:get(index: ai), fnVars: fnVars, outCalls: outCalls, curClsName: curClsName);
-				});
+				}
 			},
 			Expression:FieldAccess: local Function(Expression is t, String is _f){
 				collectCallsInExpr(expr: t, fnVars: fnVars, outCalls: outCalls, curClsName: curClsName);
@@ -824,83 +824,83 @@ Class is IrStaticAnalysis{
 				collectCallsInExpr(expr: idx, fnVars: fnVars, outCalls: outCalls, curClsName: curClsName);
 			},
 			Expression:ArrayLit: local Function([Expression] is items){
-				times(count: items:length(), worker: local Function(Int is ii){
+				times items:length() { (Int is ii)
 					collectCallsInExpr(expr: items:get(index: ii), fnVars: fnVars, outCalls: outCalls, curClsName: curClsName);
-				});
+				}
 			},
 			Expression:MapLit: local Function([Expression] is keys, [Expression] is vals){
-				times(count: keys:length(), worker: local Function(Int is mi){
+				times keys:length() { (Int is mi)
 					collectCallsInExpr(expr: keys:get(index: mi), fnVars: fnVars, outCalls: outCalls, curClsName: curClsName);
 					collectCallsInExpr(expr: vals:get(index: mi), fnVars: fnVars, outCalls: outCalls, curClsName: curClsName);
-				});
+				}
 			},
 			Expression:AnonFn: local Function(Type is _rt, [Parameter] is subParams, [Statement] is subBody){
-				times(count: subParams:length(), worker: local Function(Int is pi){
+				times subParams:length() { (Int is pi)
 					local Parameter is sp: subParams:get(index: pi);
-					if({ sp:paramType:isFunction() }, {
+					if { sp:paramType:isFunction() } then {
 						fnVars:set(key: sp:name, value: true);
-					});
-				});
+					}
+				}
 				collectCallsInStmts(stmts: subBody, fnVars: fnVars, outCalls: outCalls, curClsName: curClsName);
 			},
 			Expression:Call: local Function(CallData is call){
 				local String is cnm: call:name;
-				if({ cnm == 'callCatching' }, {
+				if { cnm == 'callCatching' } then {
 					return;
-				});
-				if({ cnm == 'raiseError' || cnm == 'raisePendingError' || cnm == 'raisePendingErrorAddr' || cnm == 'invokeVoid' || cnm == 'invoke_void' }, {
+				}
+				if { cnm == 'raiseError' || cnm == 'raisePendingError' || cnm == 'raisePendingErrorAddr' || cnm == 'invokeVoid' || cnm == 'invoke_void' } then {
 					outCalls:add(item: '__UNWIND_SEED__');
-				});
-				if({ call:isBareCall && fnVars:has(key: cnm) }, {
+				}
+				if { call:isBareCall && fnVars:has(key: cnm) } then {
 					outCalls:add(item: '__UNWIND_SEED__');
-				});
-				if({ cnm == 'init' }, {
+				}
+				if { cnm == 'init' } then {
 					match(on: call:target, when: [
 						Expression:Ident: local Function(String is tname){
-							if({ tname != ':' && tname != '' }, {
+							if { tname != ':' && tname != '' } then {
 								outCalls:add(item: b:cStructName(qname: tname) . '_init');
-							});
+							}
 						}
 					], default: {});
-				}, {
-					if({ cnm != 'if' && cnm != 'while' && cnm != 'until' && cnm != 'repeat' && cnm != 'match' && cnm != 'branch' && cnm != 'lazy' && cnm != 'eval' && cnm != 'get' && cnm != 'set' && cnm != 'add' && cnm != 'length' && cnm != 'has' && cnm != 'toString' && cnm != 'destroy' }, {
+				} else {
+					if { cnm != 'if' && cnm != 'while' && cnm != 'until' && cnm != 'repeat' && cnm != 'match' && cnm != 'branch' && cnm != 'lazy' && cnm != 'eval' && cnm != 'get' && cnm != 'set' && cnm != 'add' && cnm != 'length' && cnm != 'has' && cnm != 'toString' && cnm != 'destroy' } then {
 						local SemType is rtSem: call:target:getSemType();
 						local String is recvStruct: '';
-						if({ !rtSem:isEmpty() && !rtSem:isAny() }, {
+						if { !rtSem:isEmpty() && !rtSem:isAny() } then {
 							local String is rBase: rtSem:baseName();
-							if({ !b:clsMap:has(key: rBase) }, {
+							if { !b:clsMap:has(key: rBase) } then {
 								rBase: rtSem:rootName();
-							});
-							if({ b:clsMap:has(key: rBase) }, {
+							}
+							if { b:clsMap:has(key: rBase) } then {
 								recvStruct: b:cStructName(qname: rBase);
-							});
-						});
-						if({ recvStruct == '' }, {
+							}
+						}
+						if { recvStruct == '' } then {
 							match(on: call:target, when: [
 								Expression:Ident: local Function(String is tname){
-									if({ tname == ':' && curClsName != '' }, {
+									if { tname == ':' && curClsName != '' } then {
 										recvStruct: curClsName;
-									}, {
-										if({ tname != '' && b:clsMap:has(key: tname) }, {
+									} else {
+										if { tname != '' && b:clsMap:has(key: tname) } then {
 											recvStruct: b:cStructName(qname: tname);
-										});
-									});
+										}
+									}
 								}
 							], default: {});
-						});
-						if({ recvStruct != '' }, {
+						}
+						if { recvStruct != '' } then {
 							local String is ovSuf: if({ call:overloadIndex > 0 }, { "_{{(call:overloadIndex + 1)}}" }, { '' });
 							outCalls:add(item: "{{recvStruct}}_{{cnm}}{{ovSuf}}");
-						}, {
+						} else {
 							outCalls:add(item: '__ANY__:' . cnm);
-						});
-					});
-				});
+						}
+					}
+				}
 				collectCallsInExpr(expr: call:target, fnVars: fnVars, outCalls: outCalls, curClsName: curClsName);
-				times(count: call:args:length(), worker: local Function(Int is cai){
+				times call:args:length() { (Int is cai)
 					local NamedArg is cna: call:args:get(index: cai);
 					collectCallsInExpr(expr: cna:value, fnVars: fnVars, outCalls: outCalls, curClsName: curClsName);
-				});
+				}
 			}
 		], default: {});
 	}
@@ -911,23 +911,23 @@ Class is IrStaticAnalysis{
 		local String is ovSuf: if({ fnSym:length() > basePrefix:length() && fnSym:startsWith(prefix: basePrefix) }, {
 			fnSym:substring(start: basePrefix:length(), end: fnSym:length())
 		}, { '' });
-		if({ bareName != 'init' }, {
+		if { bareName != 'init' } then {
 			b:canUnwindMethodNames:set(key: bareName, value: true);
 			local Array of String is ancs: Array();
 			b:collectAncestors(cls: cls, seen: Map(), out: ancs);
-			if({ b:specBaseMap:has(key: cls:qualifiedName()) }, {
+			if { b:specBaseMap:has(key: cls:qualifiedName()) } then {
 				local String is gb: b:specBaseMap:get(key: cls:qualifiedName(), default: '');
-				if({ gb != '' }, {
+				if { gb != '' } then {
 					ancs:add(item: gb);
-				});
-			});
-			times(count: ancs:length(), worker: local Function(Int is ai){
+				}
+			}
+			times ancs:length() { (Int is ai)
 				local String is anc: ancs:get(index: ai, default: '');
-				if({ anc != '' }, {
+				if { anc != '' } then {
 					b:canUnwindCallees:set(key: "{{b:cStructName(qname: anc)}}_{{bareName}}{{ovSuf}}", value: true);
-				});
-			});
-		});
+				}
+			}
+		}
 	}
 
 	local Function is scanClassUnwindCalls(
@@ -940,38 +940,38 @@ Class is IrStaticAnalysis{
 		[Int] is methodCallEnds,
 		Array of String is flatCalls
 	){
-		if({ b:bindings:isSysinternal(cls: cls) }, { return; });
+		if { b:bindings:isSysinternal(cls: cls) } then { return; }
 		local String is sname: b:irStructNameForClass(cls: cls);
 		local Map of Int is mCounts: Map();
-		times(count: cls:members:length(), worker: local Function(Int is mi){
+		times cls:members:length() { (Int is mi)
 			local Member is m: cls:members:get(index: mi);
-			if({ m:kind != MemberKind:METHOD || m:body:length() == 0 || m:name == 'destroy' }, { return; });
+			if { m:kind != MemberKind:METHOD || m:body:length() == 0 || m:name == 'destroy' } then { return; }
 			local Int is ovIdx: mCounts:get(key: m:name, default: 0);
 			mCounts:set(key: m:name, value: ovIdx + 1);
 			local String is fnSym: if({ ovIdx > 0 }, { "{{sname}}_{{m:name}}_{{(ovIdx + 1)}}" }, { "{{sname}}_{{m:name}}" });
 			local Map of Boolean is fnVars: Map();
-			times(count: m:params:length(), worker: local Function(Int is pi){
+			times m:params:length() { (Int is pi)
 				local Parameter is p: m:params:get(index: pi);
-				if({ p:paramType:isFunction() }, { fnVars:set(key: p:name, value: true); });
-			});
+				if { p:paramType:isFunction() } then { fnVars:set(key: p:name, value: true); }
+			}
 			local Int is startIdx: flatCalls:length();
 			collectCallsInStmts(stmts: m:body, fnVars: fnVars, outCalls: flatCalls, curClsName: sname);
 			local Int is endIdx: flatCalls:length();
 			local Boolean is hasSeed: false;
-			range(start: startIdx, end: endIdx, worker: local Function(Int is ki){
-				if({ flatCalls:get(index: ki, default: '') == '__UNWIND_SEED__' }, { hasSeed: true; });
-			});
-			if({ hasSeed }, {
+			range startIdx endIdx { (Int is ki)
+				if { flatCalls:get(index: ki, default: '') == '__UNWIND_SEED__' } then { hasSeed: true; }
+			}
+			if { hasSeed } then {
 				markMethodCanUnwind(cls: cls, sname: sname, bareName: m:name, fnSym: fnSym);
-			}, {
+			} else {
 				methodSyms:add(item: fnSym);
 				methodBareNames:add(item: m:name);
 				methodSnames:add(item: sname);
 				methodClasses:push(item: cls);
 				methodCallStarts:push(item: startIdx);
 				methodCallEnds:push(item: endIdx);
-			});
-		});
+			}
+		}
 	}
 
 	Function is computeCanUnwind([ClassInfo] is allClasses){
@@ -985,7 +985,7 @@ Class is IrStaticAnalysis{
 		local [Int] is methodCallEnds: [];
 		local Array of String is flatCalls: Array();
 
-		times(count: allClasses:length(), worker: local Function(Int is ci){
+		times allClasses:length() { (Int is ci)
 			scanClassUnwindCalls(
 				cls: allClasses:get(index: ci),
 				methodSyms: methodSyms,
@@ -996,65 +996,65 @@ Class is IrStaticAnalysis{
 				methodCallEnds: methodCallEnds,
 				flatCalls: flatCalls
 			);
-		});
+		}
 
 		local Boolean is changed: true;
-		while({ changed }, {
+		while { changed } {
 			changed: false;
-			times(count: methodSyms:length(), worker: local Function(Int is idx){
+			times methodSyms:length() { (Int is idx)
 				local String is sym: methodSyms:get(index: idx, default: '');
-				if({ !b:canUnwindCallees:has(key: sym) }, {
+				if { !b:canUnwindCallees:has(key: sym) } then {
 					local Int is sIdx: methodCallStarts:get(index: idx);
 					local Int is eIdx: methodCallEnds:get(index: idx);
-					if({ rangeCallsUnwind(sIdx: sIdx, eIdx: eIdx, flatCalls: flatCalls) }, {
+					if { rangeCallsUnwind(sIdx: sIdx, eIdx: eIdx, flatCalls: flatCalls) } then {
 						local String is bname: methodBareNames:get(index: idx, default: '');
 						local String is msname: methodSnames:get(index: idx, default: '');
 						local ClassInfo is mcls: methodClasses:get(index: idx);
 						markMethodCanUnwind(cls: mcls, sname: msname, bareName: bname, fnSym: sym);
 						changed: true;
-					});
-				});
-			});
-		});
+					}
+				}
+			}
+		}
 	}
 
 	local Function of Boolean is rangeCallsUnwind(Int is sIdx, Int is eIdx, Array of String is flatCalls){
 		local Int is ki: sIdx;
-		while({ ki < eIdx }, {
+		while { ki < eIdx } {
 			local String is c: flatCalls:get(index: ki, default: '');
-			if({ c:startsWith(prefix: '__ANY__:') }, {
-				if({ b:canUnwindMethodNames:has(key: c:substring(start: 8, end: c:length())) }, {
+			if { c:startsWith(prefix: '__ANY__:') } then {
+				if { b:canUnwindMethodNames:has(key: c:substring(start: 8, end: c:length())) } then {
 					return true;
-				});
-			}, {
-				if({ b:canUnwindCallees:has(key: c) }, {
+				}
+			} else {
+				if { b:canUnwindCallees:has(key: c) } then {
 					return true;
-				});
-			});
+				}
+			}
 			ki++;
-		});
+		}
 		return false;
 	}
 
 	local Function of Boolean is shouldEmitUnwindCheck(String is callee){
-		if({ b:isUnmanagedClass }, { return false; });
-		if({ !b:clsQNameMap:has(key: 'Pool') }, { return false; });
+		if { b:isUnmanagedClass } then { return false; }
+		if { !b:clsQNameMap:has(key: 'Pool') } then { return false; }
 		local Boolean is isInternalMethod: b:currentMethod == 'destroy' || b:currentMethod == 'visitArc'
 			|| b:currentMethod:endsWith(suffix: '__ensure') || b:currentMethod:endsWith(suffix: '__lazy_init');
-		if({ isInternalMethod }, {
+		if { isInternalMethod } then {
 			return false;
-		});
-		if({ callee == '__indirect__' }, {
+		}
+		if { callee == '__indirect__' } then {
 			return true;
-		});
-		if({ b:canUnwindCallees:has(key: callee) }, {
+		}
+		if { b:canUnwindCallees:has(key: callee) } then {
 			return true;
-		});
+		}
 		return false;
 	}
 
 	Function is emitUnwindCurrentFrame(Boolean is recordFrame){
-		if({ b:curLazyStateResetSlot != '' }, {
+		if { b:curLazyStateResetSlot != '' } then {
 			local String is rsp: b:nextTmp();
 			b:emit(inst: IrInst:Load(dst: rsp, slot: b:curLazyStateResetSlot, ty: IrType:I64));
 			local String is rstate: b:nextTmp();
@@ -1077,8 +1077,8 @@ Class is IrStaticAnalysis{
 			b:terminate(inst: IrInst:Br(target: rSkipLbl));
 			local IrBlock is rSkipBlk: b:curFn:addBlock(label: rSkipLbl);
 			b:switchBlock(blk: rSkipBlk);
-		});
-		if({ recordFrame && b:clsQNameMap:has(key: 'Pool') }, {
+		}
+		if { recordFrame && b:clsQNameMap:has(key: 'Pool') } then {
 			local String is cStr: b:emitConstStrVal(value: b:currentClass);
 			local String is mStr: b:emitConstStrVal(value: b:currentMethod);
 			local String is fStr: b:emitConstStrVal(value: b:curFn:sourceFile);
@@ -1089,15 +1089,15 @@ Class is IrStaticAnalysis{
 				argTypes: [IrType:Ptr, IrType:Ptr, IrType:Ptr, IrType:Ptr, IrType:I64],
 				args: ['null', cStr, mStr, fStr, lVal]
 			));
-		});
+		}
 		# Deferred cleanups run BEFORE the handler walk:
 		# both unwind entries (raise sites and post-call pending checks)
 		# funnel through here.
-		if({ b:curFnUsesDefer && !b:curFnDeferExitRan }, {
+		if { b:curFnUsesDefer && !b:curFnDeferExitRan } then {
 			b:emitDeferFrameExit();
 			b:curFnDeferExitRan: true;
-		});
-		if({ b:curFnErrHandlerCallee != '' && b:curFnErrPushedSlot != '' }, {
+		}
+		if { b:curFnErrHandlerCallee != '' && b:curFnErrPushedSlot != '' } then {
 			local String is pushedVal: b:nextTmp();
 			b:emit(inst: IrInst:Load(dst: pushedVal, slot: b:curFnErrPushedSlot, ty: IrType:I1));
 			local String is handleLbl: b:nextLabel(prefix: 'err_handle');
@@ -1124,7 +1124,7 @@ Class is IrStaticAnalysis{
 			local String is handledVal: b:nextTmp();
 			local IrStruct is curSt: b:mod:findStruct(name: b:currentClass);
 			local Int is ehSlot: curSt:vtableSlot(mname: 'SpecErrorHandler');
-			if({ ehSlot >= 0 }, {
+			if { ehSlot >= 0 } then {
 				local String is vtPtrAddr: b:nextTmp();
 				b:emit(inst: IrInst:FieldPtr(dst: vtPtrAddr, objPtr: selfVal, structName: b:currentClass, fieldIndex: 1));
 				local String is vtBase: b:nextTmp();
@@ -1137,12 +1137,12 @@ Class is IrStaticAnalysis{
 					dst: handledVal, hasDst: true, retType: IrType:I1,
 					fnPtr: fnPtr, argTypes: [IrType:Ptr, IrType:Ptr], args: [selfVal, errPtr]
 				));
-			}, {
+			} else {
 				b:emit(inst: IrInst:IrCall(
 					dst: handledVal, hasDst: true, retType: IrType:I1,
 					callee: b:curFnErrHandlerCallee, argTypes: [IrType:Ptr, IrType:Ptr], args: [selfVal, errPtr]
 				));
-			});
+			}
 			b:emit(inst: IrInst:IrCall(
 				dst: '', hasDst: false, retType: IrType:Void,
 				callee: 'Pool_finishErrorHandler', argTypes: [IrType:Ptr, IrType:I64, IrType:I1], args: ['null', errAddr, handledVal]
@@ -1151,23 +1151,23 @@ Class is IrStaticAnalysis{
 
 			local IrBlock is exitBlk: b:curFn:addBlock(label: exitLbl);
 			b:switchBlock(blk: exitBlk);
-		});
+		}
 		emitReleaseOwnedLocals();
 		b:emitPoolExit();
 		# The defer-exit dedup flag is scoped to THIS unwind block: every
 		# unwind block and every normal return is an independent exit
 		# path, and each must run this frame's cleanups.
 		b:curFnDeferExitRan: false;
-		if({ b:curFn:retType == IrType:Void }, {
+		if { b:curFn:retType == IrType:Void } then {
 			b:terminate(inst: IrInst:Ret(hasVal: false, val: '', ty: IrType:Void));
-		}, {
+		} else {
 			local String is defVal: b:emitDefaultVal(ty: b:curFn:retType);
 			b:terminate(inst: IrInst:Ret(hasVal: true, val: defVal, ty: b:curFn:retType));
-		});
+		}
 	}
 
 	Function is emitCheckUnwindAfterCall(String is callee){
-		if({ !shouldEmitUnwindCheck(callee: callee) }, { return; });
+		if { !shouldEmitUnwindCheck(callee: callee) } then { return; }
 		local String is fifteenVal: b:nextTmp();
 		b:emit(inst: IrInst:ConstInt(dst: fifteenVal, value: 15));
 		local String is pendAddr: b:nextTmp();
@@ -1179,17 +1179,17 @@ Class is IrStaticAnalysis{
 		# Inside a try body region the local catch consumes the pending
 		# error instead of the frame's unwind path.
 		local String is unwindLbl: b:curInlineCatchLbl;
-		if({ unwindLbl == '' }, {
+		if { unwindLbl == '' } then {
 			unwindLbl: b:nextLabel(prefix: 'err_unwind');
-		});
+		}
 		local String is contLbl: b:nextLabel(prefix: 'err_cont');
 		b:terminate(inst: IrInst:CondBr(cond: hasPend, thenLabel: unwindLbl, elseLabel: contLbl));
 
-		if({ b:curInlineCatchLbl == '' }, {
+		if { b:curInlineCatchLbl == '' } then {
 			local IrBlock is unwindBlk: b:curFn:addBlock(label: unwindLbl);
 			b:switchBlock(blk: unwindBlk);
 			emitUnwindCurrentFrame(recordFrame: true);
-		});
+		}
 
 		local IrBlock is contBlk: b:curFn:addBlock(label: contLbl);
 		b:switchBlock(blk: contBlk);
@@ -1200,10 +1200,10 @@ Class is IrStaticAnalysis{
 		# exits. On the unwind path the frame-exit emission has already run
 		# them (before the handler walk) and set curFnDeferExitRan, so this
 		# is a no-op there.
-		if({ b:curFnUsesDefer && !b:curFnDeferExitRan }, {
+		if { b:curFnUsesDefer && !b:curFnDeferExitRan } then {
 			b:emitDeferFrameExit();
-		});
-		if({ b:curFnErrPushedSlot != '' }, {
+		}
+		if { b:curFnErrPushedSlot != '' } then {
 			local String is pushedNow: b:nextTmp();
 			b:emit(inst: IrInst:Load(dst: pushedNow, slot: b:curFnErrPushedSlot, ty: IrType:I1));
 			b:emit(inst: IrInst:IrCall(
@@ -1213,7 +1213,7 @@ Class is IrStaticAnalysis{
 			local String is falseVal: b:nextTmp();
 			b:emit(inst: IrInst:ConstBool(dst: falseVal, value: false));
 			b:emit(inst: IrInst:Store(slot: b:curFnErrPushedSlot, val: falseVal, ty: IrType:I1));
-		});
+		}
 		# Autorelease ownership: locals own NOTHING; every fresh allocation is
 		# claimed once to the frame pool and released by emitPoolExit().
 	}
@@ -1225,13 +1225,13 @@ Class is IrStaticAnalysis{
 		Map of Boolean is seen,
 		Array of String is out
 	){
-		times(count: stmts:length(), worker: local Function(Int is i){
+		times stmts:length() { (Int is i)
 			local Statement is st: stmts:get(index: i);
 			match(on: st, when: [
 				Statement:VarDecl: local Function([String] is _m, Type is _t, String is varName, Expression is initExpr, Boolean is hasInit){
-					if({ hasInit }, {
+					if { hasInit } then {
 						collectFreeInExpr(expr: initExpr, bound: bound, outerSlots: outerSlots, seen: seen, out: out);
-					});
+					}
 					bound:set(key: varName, value: true);
 				},
 				Statement:Assign: local Function(Expression is assignTarget, Expression is assignValue){
@@ -1239,15 +1239,15 @@ Class is IrStaticAnalysis{
 					collectFreeInExpr(expr: assignValue, bound: bound, outerSlots: outerSlots, seen: seen, out: out);
 				},
 				Statement:Return: local Function(Expression is returnExpr, Boolean is hasReturnExpr){
-					if({ hasReturnExpr }, {
+					if { hasReturnExpr } then {
 						collectFreeInExpr(expr: returnExpr, bound: bound, outerSlots: outerSlots, seen: seen, out: out);
-					});
+					}
 				},
 				Statement:Expr: local Function(Expression is exprStmt){
 					collectFreeInExpr(expr: exprStmt, bound: bound, outerSlots: outerSlots, seen: seen, out: out);
 				}
 			], default: {});
-		});
+		}
 	}
 
 	local Function is collectFreeInExpr(
@@ -1259,19 +1259,19 @@ Class is IrStaticAnalysis{
 	){
 		match(on: expr, when: [
 			Expression:Ident: local Function(String is name){
-				if({ !bound:has(key: name) }, {
-					if({ outerSlots:has(key: name) }, {
-						if({ !seen:has(key: name) }, {
+				if { !bound:has(key: name) } then {
+					if { outerSlots:has(key: name) } then {
+						if { !seen:has(key: name) } then {
 							seen:set(key: name, value: true);
 							out:add(item: name);
-						});
-					}, {
-						if({ outerSlots:has(key: ':') && !seen:has(key: ':') && b:mod:findStruct(name: b:currentClass):fieldIndex(name: name) >= 0 }, {
+						}
+					} else {
+						if { outerSlots:has(key: ':') && !seen:has(key: ':') && b:mod:findStruct(name: b:currentClass):fieldIndex(name: name) >= 0 } then {
 							seen:set(key: ':', value: true);
 							out:add(item: ':');
-						});
-					});
-				});
+						}
+					}
+				}
 			},
 			Expression:Unary: local Function(String is _op, Expression is operand){
 				collectFreeInExpr(expr: operand, bound: bound, outerSlots: outerSlots, seen: seen, out: out);
@@ -1282,67 +1282,67 @@ Class is IrStaticAnalysis{
 			},
 			Expression:Cast: local Function(Expression is inner, String is _t, [Expression] is args){
 				collectFreeInExpr(expr: inner, bound: bound, outerSlots: outerSlots, seen: seen, out: out);
-				times(count: args:length(), worker: local Function(Int is ai){
+				times args:length() { (Int is ai)
 					collectFreeInExpr(expr: args:get(index: ai), bound: bound, outerSlots: outerSlots, seen: seen, out: out);
-				});
+				}
 			},
 			Expression:FieldAccess: local Function(Expression is target, String is _f){
 				collectFreeInExpr(expr: target, bound: bound, outerSlots: outerSlots, seen: seen, out: out);
 			},
 			Expression:Path: local Function([String] is segments){
-				if({ segments:length() > 0 }, {
+				if { segments:length() > 0 } then {
 					local String is seg0: segments:get(index: 0);
-					if({ !bound:has(key: seg0) }, {
-						if({ outerSlots:has(key: seg0) }, {
-							if({ !seen:has(key: seg0) }, {
+					if { !bound:has(key: seg0) } then {
+						if { outerSlots:has(key: seg0) } then {
+							if { !seen:has(key: seg0) } then {
 								seen:set(key: seg0, value: true);
 								out:add(item: seg0);
-							});
-						}, {
-							if({ outerSlots:has(key: ':') && !seen:has(key: ':') && b:mod:findStruct(name: b:currentClass):fieldIndex(name: seg0) >= 0 }, {
+							}
+						} else {
+							if { outerSlots:has(key: ':') && !seen:has(key: ':') && b:mod:findStruct(name: b:currentClass):fieldIndex(name: seg0) >= 0 } then {
 								seen:set(key: ':', value: true);
 								out:add(item: ':');
-							});
-						});
-					});
-				});
+							}
+						}
+					}
+				}
 			},
 			Expression:Index: local Function(Expression is target, Expression is index){
 				collectFreeInExpr(expr: target, bound: bound, outerSlots: outerSlots, seen: seen, out: out);
 				collectFreeInExpr(expr: index, bound: bound, outerSlots: outerSlots, seen: seen, out: out);
 			},
 			Expression:ArrayLit: local Function([Expression] is items){
-				times(count: items:length(), worker: local Function(Int is ii){
+				times items:length() { (Int is ii)
 					collectFreeInExpr(expr: items:get(index: ii), bound: bound, outerSlots: outerSlots, seen: seen, out: out);
-				});
+				}
 			},
 			Expression:MapLit: local Function([Expression] is keys, [Expression] is values){
-				times(count: keys:length(), worker: local Function(Int is mi){
+				times keys:length() { (Int is mi)
 					collectFreeInExpr(expr: keys:get(index: mi), bound: bound, outerSlots: outerSlots, seen: seen, out: out);
 					collectFreeInExpr(expr: values:get(index: mi), bound: bound, outerSlots: outerSlots, seen: seen, out: out);
-				});
+				}
 			},
 			Expression:Call: local Function(CallData is call){
-				if({ call:isBareCall && !bound:has(key: call:name) && outerSlots:has(key: call:name) && !seen:has(key: call:name) }, {
+				if { call:isBareCall && !bound:has(key: call:name) && outerSlots:has(key: call:name) && !seen:has(key: call:name) } then {
 					seen:set(key: call:name, value: true);
 					out:add(item: call:name);
-				});
+				}
 				collectFreeInExpr(expr: call:target, bound: bound, outerSlots: outerSlots, seen: seen, out: out);
-				times(count: call:args:length(), worker: local Function(Int is ci){
+				times call:args:length() { (Int is ci)
 					local NamedArg is na: call:args:get(index: ci);
 					collectFreeInExpr(expr: na:value, bound: bound, outerSlots: outerSlots, seen: seen, out: out);
-				});
+				}
 			},
 			Expression:AnonFn: local Function(Type is _rt, [Parameter] is subParams, [Statement] is subBody){
 				local Map of Boolean is subBound: Map();
 				local Array of String is bKeys: bound:keys();
-				times(count: bKeys:length(), worker: local Function(Int is bi){
+				times bKeys:length() { (Int is bi)
 					subBound:set(key: bKeys:get(index: bi, default: ''), value: true);
-				});
-				times(count: subParams:length(), worker: local Function(Int is pi){
+				}
+				times subParams:length() { (Int is pi)
 					local Parameter is sp: subParams:get(index: pi);
 					subBound:set(key: sp:name, value: true);
-				});
+				}
 				collectFreeInStmts(stmts: subBody, bound: subBound, outerSlots: outerSlots, seen: seen, out: out);
 			}
 		], default: {});

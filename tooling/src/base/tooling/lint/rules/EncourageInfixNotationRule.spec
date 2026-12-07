@@ -90,11 +90,11 @@ Class of LintRule is EncourageInfixNotationRule{
 	}
 
 	local Function of String is formatSuggestion(String is name, Int is argCount){
-		if({ name == 'if' && argCount == 2 }, { return 'if { ... } { ... }'; });
-		if({ name == 'if' && argCount == 3 }, { return 'if { ... } { ... } else { ... }'; });
-		if({ name == 'if' && argCount == 4 }, { return 'if { ... } { ... } else { ... } finally { ... }'; });
-		if({ name == 'unless' && argCount == 2 }, { return 'unless { ... } { ... }'; });
-		if({ name == 'unless' && argCount == 3 }, { return 'unless { ... } { ... } else { ... }'; });
+		if({ name == 'if' && argCount == 2 }, { return 'if { ... } then { ... }'; });
+		if({ name == 'if' && argCount == 3 }, { return 'if { ... } then { ... } else { ... }'; });
+		if({ name == 'if' && argCount == 4 }, { return 'if { ... } then { ... } else { ... } finally { ... }'; });
+		if({ name == 'unless' && argCount == 2 }, { return 'unless { ... } then { ... }'; });
+		if({ name == 'unless' && argCount == 3 }, { return 'unless { ... } then { ... } else { ... }'; });
 		if({ name == 'while' && argCount == 2 }, { return 'while { ... } { ... }'; });
 		if({ name == 'until' && argCount == 2 }, { return 'until { ... } { ... }'; });
 		if({ name == 'repeat' && argCount == 2 }, { return 'repeat <count> { ... }'; });
@@ -263,16 +263,19 @@ Class of LintRule is EncourageInfixNotationRule{
 				local Int is brDepth: 0;
 				local Int is j: i + 2;
 				while({ j < n && depth > 0 }, {
-					local String is vj: toks:get(index: j):getValue();
-					if({ vj == '(' }, { depth: depth + 1; });
-					if({ vj == ')' }, { depth: depth - 1; });
-					if({ vj == '{' }, { bDepth: bDepth + 1; });
-					if({ vj == '}' }, { bDepth: bDepth - 1; });
-					if({ vj == '[' }, { brDepth: brDepth + 1; });
-					if({ vj == ']' }, { brDepth: brDepth - 1; });
-					if({ depth == 1 && bDepth == 0 && brDepth == 0 && vj == ',' }, {
-						argEnds:push(item: j - 1);
-						argStarts:push(item: j + 1);
+					local Token is tj: toks:get(index: j);
+					if({ tj:getTokenKind() == TokenKind:SYMBOL }, {
+						local String is vj: tj:getValue();
+						if({ vj == '(' }, { depth: depth + 1; });
+						if({ vj == ')' }, { depth: depth - 1; });
+						if({ vj == '{' }, { bDepth: bDepth + 1; });
+						if({ vj == '}' }, { bDepth: bDepth - 1; });
+						if({ vj == '[' }, { brDepth: brDepth + 1; });
+						if({ vj == ']' }, { brDepth: brDepth - 1; });
+						if({ depth == 1 && bDepth == 0 && brDepth == 0 && vj == ',' }, {
+							argEnds:push(item: j - 1);
+							argStarts:push(item: j + 1);
+						});
 					});
 					j: j + 1;
 				});
@@ -423,11 +426,15 @@ Class of LintRule is EncourageInfixNotationRule{
 									local Token is prevEndTok: toks:get(index: ae);
 									local Token is nextStartTok: toks:get(index: valStarts:get(index: ak + 1));
 									local String is sep: ' ';
-									if({ (nm == 'if' || nm == 'unless') && ak + 1 == 2 }, {
-										sep: ' else ';
+									if({ (nm == 'if' || nm == 'unless') && ak + 1 == 1 }, {
+										sep: ' then ';
 									}, {
-										if({ nm == 'if' && ak + 1 == 3 }, {
-											sep: ' finally ';
+										if({ (nm == 'if' || nm == 'unless') && ak + 1 == 2 }, {
+											sep: ' else ';
+										}, {
+											if({ nm == 'if' && ak + 1 == 3 }, {
+												sep: ' finally ';
+											});
 										});
 									});
 									local String is pre: if({ wrapParens:get(index: ak) }, { ')' }, { '' });
@@ -448,7 +455,8 @@ Class of LintRule is EncourageInfixNotationRule{
 							local Token is semiTok: toks:get(index: closeIdx + 1);
 							local Boolean is lastIsBlock: lastArgEndTok:getValue() == '}';
 							local String is tailClose: if({ wrapParens:get(index: argc - 1) }, { ')' }, { '' });
-							if({ lastIsBlock }, {
+							local Boolean is isExprPos: i > 0 && (toks:get(index: i - 1):getValue() == 'return' || toks:get(index: i - 1):getValue() == ':');
+							if({ lastIsBlock && !isExprPos }, {
 								edits:push(item: TextEdit(
 									startLine: lastArgEndTok:getLine(),
 									startCol: lastArgEndTok:getCol() - 1 + lastArgEndTok:getValue():length(),

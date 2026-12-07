@@ -72,25 +72,25 @@ Class is SemTypes{
 
 	## Constructs a [SemType:Array], reusing [BARE_ARRAY] when [elem] is empty.
 	Function of SemType is arrayOf(SemType is elem){
-		if({ elem:isEmpty() }, { return SemTypes:BARE_ARRAY; });
+		if { elem:isEmpty() } then { return SemTypes:BARE_ARRAY; }
 		return SemType:ArrayOf(elem: elem);
 	}
 
 	## Constructs a [SemType:List], reusing [BARE_LIST] when [elem] is empty.
 	Function of SemType is listOf(SemType is elem){
-		if({ elem:isEmpty() }, { return SemTypes:BARE_LIST; });
+		if { elem:isEmpty() } then { return SemTypes:BARE_LIST; }
 		return SemType:ListOf(elem: elem);
 	}
 
 	## Constructs a [SemType:Map], reusing [BARE_MAP] when [key] or [val] is empty.
 	Function of SemType is mapOf(SemType is key, SemType is val){
-		if({ key:isEmpty() || val:isEmpty() }, { return SemTypes:BARE_MAP; });
+		if { key:isEmpty() || val:isEmpty() } then { return SemTypes:BARE_MAP; }
 		return SemType:MapOf(key: key, val: val);
 	}
 
 	## Constructs a [SemType:Fn], reusing [BARE_FN] when [ret] is empty or Void.
 	Function of SemType is fnOf(SemType is ret){
-		if({ ret:isEmpty() || ret:isVoid() }, { return SemTypes:BARE_FN; });
+		if { ret:isEmpty() || ret:isVoid() } then { return SemTypes:BARE_FN; }
 		return SemType:FnOf(ret: ret);
 	}
 
@@ -99,75 +99,75 @@ Class is SemTypes{
 	Function of SemType is unionOf([SemType] is members){
 		local [SemType] is flat: [];
 		local [String] is keys: [];
-		times(count: members:length(), worker: local Function(Int is i){
+		times members:length() { (Int is i)
 			local SemType is m: members:get(index: i);
-			if({ !m:isEmpty() }, {
+			if { !m:isEmpty() } then {
 				local [SemType] is sub: if({ m:isUnion() }, { m:unionMembers() }, { [m] });
-				times(count: sub:length(), worker: local Function(Int is si){
+				times sub:length() { (Int is si)
 					local SemType is sm: sub:get(index: si);
 					local String is sk: sm:toKey();
 					local Boolean is seen: false;
 					local Int is ki: 0;
-					while({ !seen && ki < keys:length() }, {
-						if({ keys:get(index: ki) == sk }, { seen: true; });
+					while { !seen && ki < keys:length() } {
+						if { keys:get(index: ki) == sk } then { seen: true; }
 						ki++;
-					});
-					if({ !seen && sk != '' }, {
+					}
+					if { !seen && sk != '' } then {
 						flat:push(item: sm);
 						keys:push(item: sk);
-					});
-				});
-			});
-		});
-		if({ flat:length() == 0 }, { return SemTypes:EMPTY; });
-		if({ flat:length() == 1 }, { return flat:get(index: 0); });
+					}
+				}
+			}
+		}
+		if { flat:length() == 0 } then { return SemTypes:EMPTY; }
+		if { flat:length() == 1 } then { return flat:get(index: 0); }
 		# Insertion sort by canonical key for deterministic order-independent union identity.
 		local Int is si: 1;
-		while({ si < flat:length() }, {
+		while { si < flat:length() } {
 			local SemType is curM: flat:get(index: si);
 			local String is curK: keys:get(index: si);
 			local Int is j: si - 1;
-			while({ j >= 0 && keys:get(index: j) > curK }, {
+			while { j >= 0 && keys:get(index: j) > curK } {
 				flat:set(index: j + 1, item: flat:get(index: j));
 				keys:set(index: j + 1, item: keys:get(index: j));
 				j: j - 1;
-			});
+			}
 			flat:set(index: j + 1, item: curM);
 			keys:set(index: j + 1, item: curK);
 			si++;
-		});
+		}
 		return SemType:UnionOf(members: flat);
 	}
 
 	## Splits a qualified class name ('Outer:Inner') into path segments.
 	Function of [String] is splitPath(String is name){
-		if({ name == '' }, { return []; });
-		if({ !name:contains(needle: ':') }, { return [name]; });
+		if { name == '' } then { return []; }
+		if { !name:contains(needle: ':') } then { return [name]; }
 		local Array of String is parts: name:split(delimiter: ':');
 		local [String] is out: [];
-		times(count: parts:length(), worker: local Function(Int is i){
+		times parts:length() { (Int is i)
 			local String is seg: parts:get(index: i, default: '');
-			if({ seg != '' }, { out:push(item: seg); });
-		});
+			if { seg != '' } then { out:push(item: seg); }
+		}
 		return out;
 	}
 
 	## Constructs a [SemType:Named] from a class name (possibly qualified like 'Outer:Inner').
 	Function of SemType is named(String is name){
-		if({ name == '' }, { return SemTypes:EMPTY; });
-		if({ name == 'Str' }, { return SemTypes:STR; });
+		if { name == '' } then { return SemTypes:EMPTY; }
+		if { name == 'Str' } then { return SemTypes:STR; }
 		local Primitive is p: Primitive:of(name);
-		if({ p != Primitive:NONE }, { return prim(kind: p); });
-		if({ name == 'Array' }, { return SemTypes:BARE_ARRAY; });
-		if({ name == 'List' }, { return SemTypes:BARE_LIST; });
-		if({ name == 'Map' }, { return SemTypes:BARE_MAP; });
+		if { p != Primitive:NONE } then { return prim(kind: p); }
+		if { name == 'Array' } then { return SemTypes:BARE_ARRAY; }
+		if { name == 'List' } then { return SemTypes:BARE_LIST; }
+		if { name == 'Map' } then { return SemTypes:BARE_MAP; }
 		return SemType:Named(path: splitPath(name: name), params: []);
 	}
 
 	## Constructs a parameterized [SemType:Named] (or builtin container/Fn when applicable).
 	Function of SemType is namedWithParams(String is name, [SemType] is params){
-		if({ name == '' }, { return SemTypes:EMPTY; });
-		if({ params:length() == 0 }, { return named(name: name); });
+		if { name == '' } then { return SemTypes:EMPTY; }
+		if { params:length() == 0 } then { return named(name: name); }
 		return match(on: name, when: [
 			'Array': { arrayOf(elem: params:get(index: 0)) },
 			'List': { listOf(elem: params:get(index: 0)) },
@@ -193,23 +193,23 @@ Class is SemTypes{
 
 	## Constructs a [SemType:Named] directly from explicit path segments and params.
 	Function of SemType is namedPath([String] is path, [SemType] is params){
-		if({ path:length() == 0 }, { return SemTypes:EMPTY; });
-		if({ path:length() == 1 }, {
+		if { path:length() == 0 } then { return SemTypes:EMPTY; }
+		if { path:length() == 1 } then {
 			return namedWithParams(name: path:get(index: 0), params: params);
-		});
+		}
 		return SemType:Named(path: path, params: params);
 	}
 
 	## Converts a parser AST [Type] tree into a canonical [SemType] tree.
 	Function of SemType is fromAstType(Type is t){
-		if({ t:name == '' }, { return SemTypes:EMPTY; });
-		if({ t:params:length() == 0 }, {
+		if { t:name == '' } then { return SemTypes:EMPTY; }
+		if { t:params:length() == 0 } then {
 			return named(name: t:name);
-		});
+		}
 		local [SemType] is ps: [];
-		times(count: t:params:length(), worker: local Function(Int is i){
+		times t:params:length() { (Int is i)
 			ps:push(item: fromAstType(t: t:params:get(index: i)));
-		});
+		}
 		return namedWithParams(name: t:name, params: ps);
 	}
 }

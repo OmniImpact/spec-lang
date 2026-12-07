@@ -29,13 +29,13 @@ Class is SpecOptimizer{
 	## for each non-external function in [mod].
 	Function is runOnModule(IrModule is mod){
 		local Int is i: 0;
-		while({ i < mod:functions:length() }, {
+		while { i < mod:functions:length() } {
 			local IrFunction is fn: mod:functions:get(index: i);
-			if({ !fn:isExternal }, {
+			if { !fn:isExternal } then {
 				runOnFunction(fn: fn);
-			});
+			}
 			i++;
-		});
+		}
 	}
 
 	## Function-level optimization hook.

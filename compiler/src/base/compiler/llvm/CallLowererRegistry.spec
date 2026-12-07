@@ -38,17 +38,17 @@ Class is CallLowererRegistry{
 		Sort:sortBy(values: found, compare: local Function of Int(Any is a, Any is b){
 			local CallLowerer is ca: a as CallLowerer;
 			local CallLowerer is cb: b as CallLowerer;
-			if({ ca:order() != cb:order() }, { return ca:order() - cb:order(); });
-			if({ ca:name() < cb:name() }, { return -1; });
-			if({ ca:name() > cb:name() }, { return 1; });
+			if { ca:order() != cb:order() } then { return ca:order() - cb:order(); }
+			if { ca:name() < cb:name() } then { return -1; }
+			if { ca:name() > cb:name() } then { return 1; }
 			return 0;
 		});
 		local [CallLowerer] is out: [];
 		local Int is i: 0;
-		while({ i < found:length() }, {
+		while { i < found:length() } {
 			out:push(item: found:get(index: i) as CallLowerer);
 			i++;
-		});
+		}
 		return out;
 	}
 }

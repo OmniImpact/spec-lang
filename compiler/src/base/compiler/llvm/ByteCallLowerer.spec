@@ -72,9 +72,9 @@ Class of CallLowerer is ByteCallLowerer{
 	}
 
 	local Function of String is lowerArgI8(IrBuilder is b, CallData is call){
-		if({ call:args:length() == 0 }, {
+		if { call:args:length() == 0 } then {
 			return constI8(b: b, v: 0);
-		});
+		}
 		local NamedArg is na0: call:args:get(index: 0);
 		local String is raw: b:lowerExpr(expr: na0:value);
 		local IrType is aTy: b:irTypeForSem(st: na0:value:getSemType());
@@ -166,13 +166,13 @@ Class of CallLowerer is ByteCallLowerer{
 				b:emit(inst: IrInst:BinOp(dst: comp, op: '&', lhs: diff, rhs: c7, ty: IrType:I8));
 				local String is p1: b:nextTmp();
 				local String is p2: b:nextTmp();
-				if({ m == 'rotateLeft' }, {
+				if { m == 'rotateLeft' } then {
 					b:emit(inst: IrInst:BinOp(dst: p1, op: '<<', lhs: bv, rhs: n, ty: IrType:I8));
 					b:emit(inst: IrInst:BinOp(dst: p2, op: '>>>', lhs: bv, rhs: comp, ty: IrType:I8));
-				}, {
+				} else {
 					b:emit(inst: IrInst:BinOp(dst: p1, op: '>>>', lhs: bv, rhs: n, ty: IrType:I8));
 					b:emit(inst: IrInst:BinOp(dst: p2, op: '<<', lhs: bv, rhs: comp, ty: IrType:I8));
-				});
+				}
 				local String is res: b:nextTmp();
 				b:emit(inst: IrInst:BinOp(dst: res, op: '|', lhs: p1, rhs: p2, ty: IrType:I8));
 				res

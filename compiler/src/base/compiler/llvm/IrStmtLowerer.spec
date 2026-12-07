@@ -27,15 +27,15 @@ Class is IrStmtLowerer{
 		fn:line: m:line;
 		b:currentLine: m:line;
 		b:currentMethod: m:name;
-		if({ !isHeldMethod }, {
+		if { !isHeldMethod } then {
 			fn:addParam(name: '%self', ty: IrType:Ptr);
-		});
+		}
 		local Int is pi: 0;
-		while({ pi < m:params:length() }, {
+		while { pi < m:params:length() } {
 			local Parameter is p: m:params:get(index: pi);
 			fn:addParam(name: '%p_' . p:name, ty: b:irTypeFor(specType: p:paramType:name));
 			pi++;
-		});
+		}
 
 		local IrBlock is entry: fn:addBlock(label: 'entry');
 		b:curFn: fn;
@@ -52,10 +52,10 @@ Class is IrStmtLowerer{
 		b:resetScopes();
 
 		local Map of Boolean is decls: Map();
-		times(count: m:params:length(), worker: local Function(Int is dpi){
+		times m:params:length() { (Int is dpi)
 			local Parameter is dp: m:params:get(index: dpi);
 			decls:set(key: dp:name, value: true);
-		});
+		}
 		b:collectDeclNamesInStmts(stmts: m:body, decls: decls);
 		b:collectAllAnonCapturesInStmts(stmts: m:body, decls: decls, out: b:capturedNames);
 		local Type is retTypeNodeM: b:methodReturnTypeNode(mt: m:memberType);
@@ -67,7 +67,7 @@ Class is IrStmtLowerer{
 		b:emitPoolEnter();
 		b:emitDeferFrameEnter(bodyStmts: m:body);
 
-		if({ !isHeldMethod }, {
+		if { !isHeldMethod } then {
 			# Bind ':' receiver into stack slot
 			b:localSlots:set(key: ':', value: '%self_slot');
 			b:localTypes:set(key: ':', value: IrType:Ptr);
@@ -75,9 +75,9 @@ Class is IrStmtLowerer{
 			b:localSpecTypes:set(key: ':', value: b:currentClass);
 			b:emit(inst: IrInst:Alloca(slot: '%self_slot', ty: IrType:Ptr));
 			b:emit(inst: IrInst:Store(slot: '%self_slot', val: '%self', ty: IrType:Ptr));
-			if({ !b:isUnmanagedClass && b:clsQNameMap:has(key: 'Pool') && m:name != 'SpecErrorHandler' && m:name != 'destroy' && m:name != 'visitArc' }, {
+			if { !b:isUnmanagedClass && b:clsQNameMap:has(key: 'Pool') && m:name != 'SpecErrorHandler' && m:name != 'destroy' && m:name != 'visitArc' } then {
 				local String is errCallee: b:findCustomErrorHandlerCallee(clsName: cls:qualifiedName());
-				if({ errCallee != '' }, {
+				if { errCallee != '' } then {
 					b:curFnErrHandlerCallee: errCallee;
 					b:curFnErrPushedSlot: '%err_pushed_slot';
 					b:emit(inst: IrInst:Alloca(slot: '%err_pushed_slot', ty: IrType:I1));
@@ -89,28 +89,28 @@ Class is IrStmtLowerer{
 						callee: 'Pool_pushErrorHandler', argTypes: [IrType:Ptr, IrType:I64], args: ['null', selfAddr]
 					));
 					b:emit(inst: IrInst:Store(slot: '%err_pushed_slot', val: pushedVal, ty: IrType:I1));
-				});
-			});
-		});
+				}
+			}
+		}
 
 		bindMethodParams(m: m);
 
-		if({ m:name == 'init' }, {
+		if { m:name == 'init' } then {
 			b:emitFieldDefaults(cls: cls, seen: Map());
-		});
+		}
 
 		lowerFnBody(stmts: m:body, retTy: retTy);
 
-		if({ !b:blkTerminated }, {
+		if { !b:blkTerminated } then {
 			b:emitReleaseOwnedLocals();
 			b:emitPoolExit();
-			if({ retTy == IrType:Void }, {
+			if { retTy == IrType:Void } then {
 				b:terminate(inst: IrInst:Ret(hasVal: false, val: '', ty: IrType:Void));
-			}, {
+			} else {
 				local String is defVal: b:emitDefaultVal(ty: retTy);
 				b:terminate(inst: IrInst:Ret(hasVal: true, val: defVal, ty: retTy));
-			});
-		});
+			}
+		}
 		b:curPoolMark: '';
 		b:curFnErrHandlerCallee: '';
 		b:curFnErrPushedSlot: '';
@@ -122,7 +122,7 @@ Class is IrStmtLowerer{
 
 	local Function is bindMethodParams(Member is m){
 		local Int is pi: 0;
-		while({ pi < m:params:length() }, {
+		while { pi < m:params:length() } {
 			local Parameter is p: m:params:get(index: pi);
 			local IrType is pty: b:irTypeFor(specType: p:paramType:name);
 			local Boolean is pArc: b:isArcTypeNode(t: p:paramType);
@@ -131,65 +131,65 @@ Class is IrStmtLowerer{
 			b:localTypes:set(key: p:name, value: pty);
 			b:localIsArc:set(key: p:name, value: pArc);
 			b:localSpecTypes:set(key: p:name, value: p:paramType:name);
-			if({ p:paramType:isUnion() }, {
+			if { p:paramType:isUnion() } then {
 				b:localSemTypes:set(key: p:name, value: SemTypes:fromAstType(t: p:paramType));
-			});
-			if({ b:capturedNames:has(key: p:name) }, {
+			}
+			if { b:capturedNames:has(key: p:name) } then {
 				b:boxedLocals:set(key: p:name, value: true);
 				b:emit(inst: IrInst:Alloca(slot: slot, ty: IrType:Ptr));
 				local String is boxPtr: b:emitNewBox(initVal: '%p_' . p:name, ty: pty, isArc: pArc);
 				b:emit(inst: IrInst:Store(slot: slot, val: boxPtr, ty: IrType:Ptr));
-			}, {
+			} else {
 				b:emit(inst: IrInst:Alloca(slot: slot, ty: pty));
 				b:emit(inst: IrInst:Store(slot: slot, val: '%p_' . p:name, ty: pty));
-			});
+			}
 			pi++;
-		});
+		}
 	}
 
 	Function is lowerStmts([Statement] is stmts){
 		local Int is i: 0;
-		while({ i < stmts:length() && !b:blkTerminated }, {
+		while { i < stmts:length() && !b:blkTerminated } {
 			lowerStmt(stmt: stmts:get(index: i));
 			i++;
-		});
+		}
 	}
 
 	Function is lowerFnBody([Statement] is stmts, IrType is retTy){
 		local Int is n: stmts:length();
-		if({ retTy == IrType:Void || n == 0 }, {
+		if { retTy == IrType:Void || n == 0 } then {
 			lowerStmts(stmts: stmts);
 			return;
-		});
+		}
 		local Int is i: 0;
-		while({ i < n - 1 && !b:blkTerminated }, {
+		while { i < n - 1 && !b:blkTerminated } {
 			lowerStmt(stmt: stmts:get(index: i));
 			i++;
-		});
-		if({ !b:blkTerminated }, {
+		}
+		if { !b:blkTerminated } then {
 			local Statement is lastStmt: stmts:get(index: n - 1);
 			local Boolean is promoted: false;
 			match(on: lastStmt, when: [
 				Statement:Expr: local Function(Expression is exprStmt){
 					local SemType is rtSem: exprStmt:getSemType();
-					if({ !rtSem:isEmpty() && !rtSem:isVoid() }, {
+					if { !rtSem:isEmpty() && !rtSem:isVoid() } then {
 						promoted: true;
 						local Statement is retStmt: Statement:Return(returnExpr: exprStmt, hasReturnExpr: true);
 						retStmt:line: lastStmt:line;
 						lowerStmt(stmt: retStmt);
-					});
+					}
 				},
 				else: {}
 			]);
-			if({ !promoted }, {
+			if { !promoted } then {
 				lowerStmt(stmt: lastStmt);
-			});
-		});
+			}
+		}
 	}
 
 	Function is lowerStmt(Statement is stmt){
 		local Int is prevLine: b:currentLine;
-		if({ stmt:line > 0 }, { b:currentLine: stmt:line; });
+		if { stmt:line > 0 } then { b:currentLine: stmt:line; }
 		match(on: stmt, when: [
 			Statement:VarDecl: local Function([String] is _modifiers, Type is varType, String is varName, Expression is initExpr, Boolean is hasInit){
 				lowerVarDeclStmt(varType: varType, varName: varName, initExpr: initExpr, hasInit: hasInit);
@@ -217,16 +217,16 @@ Class is IrStmtLowerer{
 		local String is slot: "%var_{{varName}}_{{b:tmpCounter}}";
 		local Boolean is isBoxed: b:capturedNames:has(key: varName);
 		b:bindLocal(name: varName, slot: slot, ty: vty, isArc: vIsArc, specType: varType:name, isBoxed: isBoxed);
-		if({ isBoxed }, {
+		if { isBoxed } then {
 			b:emit(inst: IrInst:Alloca(slot: slot, ty: IrType:Ptr));
-		}, {
+		} else {
 			b:emit(inst: IrInst:Alloca(slot: slot, ty: vty));
-		});
-		if({ hasInit }, {
+		}
+		if { hasInit } then {
 			lowerVarDeclWithInit(varType: varType, varName: varName, slot: slot, vty: vty, vIsArc: vIsArc, isBoxed: isBoxed, initExpr: initExpr);
-		}, {
+		} else {
 			lowerVarDeclDefault(varType: varType, varName: varName, slot: slot, vty: vty, vIsArc: vIsArc, isBoxed: isBoxed);
-		});
+		}
 	}
 
 	local Function is lowerVarDeclWithInit(
@@ -238,7 +238,7 @@ Class is IrStmtLowerer{
 		Boolean is isBoxed,
 		Expression is initExpr
 	){
-		if({ b:isLazyCallExpr(expr: initExpr) }, {
+		if { b:isLazyCallExpr(expr: initExpr) } then {
 			local String is _stmp: b:nextTmp();
 			local String is stateSlot: "%lazy_state_{{varName}}_{{b:tmpCounter}}";
 			b:emit(inst: IrInst:Alloca(slot: stateSlot, ty: IrType:I64));
@@ -248,46 +248,46 @@ Class is IrStmtLowerer{
 			b:lazyLocalStateSlots:set(key: varName, value: stateSlot);
 			b:lazyLocalExprs:set(key: varName, value: b:getLazyBodyExpr(expr: initExpr));
 			local String is lDefVal: b:emitDefaultVal(ty: vty);
-			if({ isBoxed }, {
+			if { isBoxed } then {
 				local String is lBoxPtr: b:emitNewBox(initVal: lDefVal, ty: vty, isArc: vIsArc);
 				b:emit(inst: IrInst:Store(slot: slot, val: lBoxPtr, ty: IrType:Ptr));
-			}, {
+			} else {
 				b:emit(inst: IrInst:Store(slot: slot, val: lDefVal, ty: vty));
-			});
+			}
 			return;
-		});
+		}
 		local String is prevMapK: b:expectedMapKeyType;
 		local String is prevMapV: b:expectedMapValType;
-		if({ varType:name == 'Map' && varType:params:length() >= 1 }, {
+		if { varType:name == 'Map' && varType:params:length() >= 1 } then {
 			local Type is mkp0: varType:params:get(index: 0);
 			b:expectedMapKeyType: mkp0:name;
-			if({ varType:params:length() >= 2 }, {
+			if { varType:params:length() >= 2 } then {
 				local Type is mkp1: varType:params:get(index: 1);
 				b:expectedMapValType: mkp1:name;
-			});
-		});
+			}
+		}
 		local String is val: b:lowerExpr(expr: initExpr);
 		b:expectedMapKeyType: prevMapK;
 		b:expectedMapValType: prevMapV;
 		local IrType is initTy: b:irTypeForSem(st: initExpr:getSemType());
-		if({ varType:isUnion() }, {
+		if { varType:isUnion() } then {
 			local SemType is varUnionSem: SemTypes:fromAstType(t: varType);
 			b:localSemTypes:set(key: varName, value: varUnionSem);
 			val: b:emitPackUnionIfNeeded(val: val, valTy: initTy, srcSem: initExpr:getSemType(), targetSem: varUnionSem);
 			initTy: IrType:Ptr;
-		});
+		}
 		val: b:castIfNeeded(val: val, fromTy: initTy, toTy: vty);
-		if({ val == '' }, {
-			if({ vty == IrType:Ptr }, {
+		if { val == '' } then {
+			if { vty == IrType:Ptr } then {
 				b:addError(msg: "Variable initializer for '{{varName}}' lowered to empty value.");
-			});
+			}
 			val: b:emitDefaultVal(ty: vty);
-		});
+		}
 		local Boolean is isStrLitInit: false;
 		match(on: initExpr, when: [
 			Expression:StringLit: local Function(String is _sv){ isStrLitInit: true; }
 		], default: {});
-		if({ varType:name == 'String' && isStrLitInit && val != '' && val != 'null' }, {
+		if { varType:name == 'String' && isStrLitInit && val != '' && val != 'null' } then {
 			local String is strCopy: b:nextTmp();
 			b:emit(inst: IrInst:IrCall(
 				dst: strCopy, hasDst: true, retType: IrType:Ptr,
@@ -295,37 +295,37 @@ Class is IrStmtLowerer{
 			));
 			b:emitClaimPool(val: strCopy);
 			val: strCopy;
-		});
-		if({ isBoxed }, {
+		}
+		if { isBoxed } then {
 			local String is boxPtr: b:emitNewBox(initVal: val, ty: vty, isArc: vIsArc);
 			b:emit(inst: IrInst:Store(slot: slot, val: boxPtr, ty: IrType:Ptr));
-		}, {
-			if({ vIsArc && vty == IrType:Ptr && b:curPoolMark != '' && val != '' && val != 'null' }, {
+		} else {
+			if { vIsArc && vty == IrType:Ptr && b:curPoolMark != '' && val != '' && val != 'null' } then {
 				b:emit(inst: IrInst:Retain(val: val));
 				b:emitClaimPool(val: val);
-			});
+			}
 			b:emit(inst: IrInst:Store(slot: slot, val: val, ty: vty));
-		});
+		}
 	}
 
 	local Function is lowerVarDeclDefault(Type is varType, String is varName, String is slot, IrType is vty, Boolean is vIsArc, Boolean is isBoxed){
 		local String is defVal: b:emitDefaultVal(ty: vty);
-		if({ varType:isUnion() }, {
+		if { varType:isUnion() } then {
 			b:localSemTypes:set(key: varName, value: SemTypes:fromAstType(t: varType));
-		});
+		}
 		local String is varBase: b:specBaseMap:get(key: varType:name, default: '');
 		local Type is listElemNode: varType:elemType();
-		if({ listElemNode:name == '' && varBase == 'List' && b:specClassArgsMap:has(key: varType:name) }, {
+		if { listElemNode:name == '' && varBase == 'List' && b:specClassArgsMap:has(key: varType:name) } then {
 			local [Type] is emptyTypes: [];
 			local [Type] is lArgs: b:specClassArgsMap:get(key: varType:name, default: emptyTypes);
-			if({ lArgs:length() >= 1 }, {
+			if { lArgs:length() >= 1 } then {
 				listElemNode: lArgs:get(index: 0);
-			});
-		});
+			}
+		}
 		local Boolean is isByteListVar: (varType:isList() || varBase == 'List') && Primitive:of(listElemNode:name) == Primitive:BYTE;
-		if({ varType:isList() || varBase == 'List' }, {
+		if { varType:isList() || varBase == 'List' } then {
 			local String is listStruct: b:cStructName(qname: varType:name);
-			if({ b:mod:findStruct(name: listStruct):name != '' }, {
+			if { b:mod:findStruct(name: listStruct):name != '' } then {
 				defVal: b:nextTmp();
 				b:emit(inst: IrInst:AllocObj(dst: defVal, structName: listStruct, destroyFn: b:destroyFnFor(structName: listStruct)));
 				local String is bmV: b:nextTmp();
@@ -339,31 +339,31 @@ Class is IrStmtLowerer{
 					callee: listStruct . '_init', argTypes: [IrType:Ptr, IrType:I1, IrType:I64], args: [defVal, bmV, ekV]
 				));
 				b:emitClaimPool(val: defVal);
-			}, {
+			} else {
 				b:addError(msg: "Cannot allocate List struct '{{listStruct}}'.");
-			});
-		});
-		if({ isBoxed }, {
+			}
+		}
+		if { isBoxed } then {
 			local String is boxPtr: b:emitNewBox(initVal: defVal, ty: vty, isArc: vIsArc);
 			b:emit(inst: IrInst:Store(slot: slot, val: boxPtr, ty: IrType:Ptr));
-		}, {
+		} else {
 			b:emit(inst: IrInst:Store(slot: slot, val: defVal, ty: vty));
-		});
+		}
 	}
 
 	local Function is emitAssignHeldField(String is owner, String is fieldName, String is val, IrType is valTy){
 		local Type is hTypeNode: b:heldFieldTypes:get(key: "{{owner}}:{{fieldName}}", default: Type:EMPTY);
 		local IrType is hty: b:irTypeForNode(t: hTypeNode);
-		if({ hty == IrType:Void }, { hty: IrType:Ptr; });
+		if { hty == IrType:Void } then { hty: IrType:Ptr; }
 		local String is hcval: b:castIfNeeded(val: val, fromTy: valTy, toTy: hty);
-		if({ b:isArcTypeNode(t: hTypeNode) && hty == IrType:Ptr }, {
-			if({ hcval != '' && hcval != 'null' }, {
+		if { b:isArcTypeNode(t: hTypeNode) && hty == IrType:Ptr } then {
+			if { hcval != '' && hcval != 'null' } then {
 				b:emit(inst: IrInst:Retain(val: hcval));
-			});
+			}
 			local String is oldHVal: b:nextTmp();
 			b:emit(inst: IrInst:Load(dst: oldHVal, slot: "@.held_val.{{owner}}.{{fieldName}}", ty: IrType:Ptr));
 			b:emitClaimPool(val: oldHVal);
-		});
+		}
 		b:emit(inst: IrInst:Store(slot: "@.held_val.{{owner}}.{{fieldName}}", val: hcval, ty: hty));
 		local String is hStateAddr: b:nextTmp();
 		b:emit(inst: IrInst:IrCast(dst: hStateAddr, val: "@.held_init.{{owner}}.{{fieldName}}", fromType: IrType:Ptr, toType: IrType:I64));
@@ -390,46 +390,46 @@ Class is IrStmtLowerer{
 		local String is cval: val;
 		local IrType is cvalTy: valTy;
 		local String is fKey: "{{sname}}:{{fieldName}}";
-		if({ b:fieldSemTypes:has(key: fKey) }, {
+		if { b:fieldSemTypes:has(key: fKey) } then {
 			local SemType is fU: b:fieldSemTypes:get(key: fKey, default: SemTypes:EMPTY);
-			if({ fU:isUnion() }, {
+			if { fU:isUnion() } then {
 				cval: b:emitPackUnionIfNeeded(val: cval, valTy: cvalTy, srcSem: assignValue:getSemType(), targetSem: fU);
 				cvalTy: IrType:Ptr;
-			});
-		});
+			}
+		}
 		cval: b:castIfNeeded(val: cval, fromTy: cvalTy, toTy: fty);
 		local String is ptr: b:nextTmp();
 		b:emit(inst: IrInst:FieldPtr(dst: ptr, objPtr: obj, structName: sname, fieldIndex: fidx));
-		if({ fIsArc }, {
-			if({ cval != '' && cval != 'null' }, {
+		if { fIsArc } then {
+			if { cval != '' && cval != 'null' } then {
 				b:emit(inst: IrInst:Retain(val: cval));
-			});
+			}
 			local String is oldFVal: b:nextTmp();
 			b:emit(inst: IrInst:Load(dst: oldFVal, slot: ptr, ty: IrType:Ptr));
 			b:emitClaimPool(val: oldFVal);
-		}, {
+		} else {
 			b:emitStoreAnyFieldArc(
 				objPtr: obj, sname: sname, st: st,
 				fieldName: fieldName, fPtr: ptr, newVal: cval, valExpr: assignValue
 			);
-		});
+		}
 		b:emit(inst: IrInst:Store(slot: ptr, val: cval, ty: fty));
 		b:emitMarkLazyFieldDone(objPtr: obj, sname: sname, st: st, fieldName: fieldName);
 	}
 
 	local Function is lowerAssignIdent(String is name, String is val, IrType is valTy, Expression is assignValue){
-		if({ b:localSlots:has(key: name) }, {
+		if { b:localSlots:has(key: name) } then {
 			local IrType is ty: b:localTypes:get(key: name, default: IrType:I64);
 			local Boolean is isArc: b:localIsArc:get(key: name, default: false);
 			local String is cval: val;
 			local IrType is cvalTy: valTy;
-			if({ b:localSemTypes:has(key: name) }, {
+			if { b:localSemTypes:has(key: name) } then {
 				local SemType is locU: b:localSemTypes:get(key: name, default: SemTypes:EMPTY);
-				if({ locU:isUnion() }, {
+				if { locU:isUnion() } then {
 					cval: b:emitPackUnionIfNeeded(val: cval, valTy: cvalTy, srcSem: assignValue:getSemType(), targetSem: locU);
 					cvalTy: IrType:Ptr;
-				});
-			});
+				}
+			}
 			cval: b:castIfNeeded(val: cval, fromTy: cvalTy, toTy: ty);
 			local Boolean is isStrLitAsgn: false;
 			match(on: assignValue, when: [
@@ -437,13 +437,13 @@ Class is IrStmtLowerer{
 			], default: {});
 			local String is locSpec: b:localSpecTypes:get(key: name, default: '');
 			local Boolean is isStrLoc: locSpec == 'String' || locSpec == 'Str';
-			if({ isStrLitAsgn && !b:boxedLocals:has(key: name) && isStrLoc && cval != '' && cval != 'null' }, {
-				if({ b:lazyLocalStateSlots:has(key: name) }, {
+			if { isStrLitAsgn && !b:boxedLocals:has(key: name) && isStrLoc && cval != '' && cval != 'null' } then {
+				if { b:lazyLocalStateSlots:has(key: name) } then {
 					local String is stSlot: b:lazyLocalStateSlots:get(key: name, default: '');
 					local String is twoV: b:nextTmp();
 					b:emit(inst: IrInst:ConstInt(dst: twoV, value: 2));
 					b:emit(inst: IrInst:Store(slot: stSlot, val: twoV, ty: IrType:I64));
-				});
+				}
 				local String is slot: b:localSlots:get(key: name, default: '');
 				local String is strCopy: b:nextTmp();
 				b:emit(inst: IrInst:IrCall(
@@ -452,31 +452,31 @@ Class is IrStmtLowerer{
 				));
 				b:emitClaimPool(val: strCopy);
 				b:emit(inst: IrInst:Store(slot: slot, val: strCopy, ty: IrType:Ptr));
-			}, {
+			} else {
 				b:emitStoreLocal(name: name, val: cval, ty: ty, isArc: isArc);
-			});
+			}
 			return;
-		});
+		}
 		local String is hk: "{{b:currentClass}}:{{name}}";
-		if({ b:heldFields:has(key: hk) }, {
+		if { b:heldFields:has(key: hk) } then {
 			emitAssignHeldField(owner: b:heldFields:get(key: hk, default: ''), fieldName: name, val: val, valTy: valTy);
 			return;
-		});
-		if({ b:localSlots:has(key: ':') }, {
+		}
+		if { b:localSlots:has(key: ':') } then {
 			local IrStruct is selfSt: b:mod:findStruct(name: b:currentClass);
 			local Int is sfidx: selfSt:fieldIndex(name: name);
-			if({ sfidx >= 0 }, {
+			if { sfidx >= 0 } then {
 				local String is selfObj: b:emitLoadLocal(name: ':', ty: IrType:Ptr);
 				emitAssignObjectField(
 					obj: selfObj, sname: b:currentClass, st: selfSt, fidx: sfidx,
 					fieldName: name, val: val, valTy: valTy, assignValue: assignValue
 				);
-			});
-		});
+			}
+		}
 	}
 
 	local Function is lowerAssignStmt(Expression is assignTarget, Expression is assignValue){
-		if({ tryLowerAppendChain(assignTarget: assignTarget, assignValue: assignValue) }, { return; });
+		if { tryLowerAppendChain(assignTarget: assignTarget, assignValue: assignValue) } then { return; }
 		local String is prevMapK: b:expectedMapKeyType;
 		local String is prevMapV: b:expectedMapValType;
 		setAssignTargetMapHints(assignTarget: assignTarget);
@@ -493,22 +493,22 @@ Class is IrStmtLowerer{
 				local String is sname: b:structNameForExpr(expr: target);
 				local IrStruct is st: b:mod:findStruct(name: sname);
 				local Int is fidx: st:fieldIndex(name: fieldName);
-				if({ fidx >= 0 }, {
+				if { fidx >= 0 } then {
 					emitAssignObjectField(
 						obj: obj, sname: sname, st: st, fidx: fidx,
 						fieldName: fieldName, val: val, valTy: valTy, assignValue: assignValue
 					);
-				});
+				}
 			},
 			Expression:Path: local Function([String] is segments){
-				if({ segments:length() < 2 }, { return; });
+				if { segments:length() < 2 } then { return; }
 				local String is seg0: segments:get(index: 0);
 				local String is seg1: segments:get(index: 1);
-				if({ segments:length() == 2 && !b:localSlots:has(key: seg0) && b:heldFields:has(key: "{{seg0}}:{{seg1}}") }, {
+				if { segments:length() == 2 && !b:localSlots:has(key: seg0) && b:heldFields:has(key: "{{seg0}}:{{seg1}}") } then {
 					emitAssignHeldField(owner: b:heldFields:get(key: "{{seg0}}:{{seg1}}", default: ''), fieldName: seg1, val: val, valTy: valTy);
-				}, {
+				} else {
 					local Int is fidx: b:resolvePathField(segments: segments);
-					if({ fidx >= 0 }, {
+					if { fidx >= 0 } then {
 						local String is sname: b:pathStructName;
 						local IrStruct is st: b:mod:findStruct(name: sname);
 						local String is lastSeg: segments:get(index: segments:length() - 1);
@@ -516,15 +516,15 @@ Class is IrStmtLowerer{
 							obj: b:pathObjPtr, sname: sname, st: st, fidx: fidx,
 							fieldName: lastSeg, val: val, valTy: valTy, assignValue: assignValue
 						);
-					});
-				});
+					}
+				}
 			},
 			Expression:Index: local Function(Expression is target, Expression is index){
 				local String is tv: b:lowerExpr(expr: target);
 				local String is iv: b:lowerExpr(expr: index);
 				local SemType is tSem: target:getSemType();
 				local String is tType: tSem:baseName();
-				if({ tSem:isMap() || b:isMapRecvType(specType: tType) }, {
+				if { tSem:isMap() || b:isMapRecvType(specType: tType) } then {
 					local String is kp: b:castIfNeeded(val: iv, fromTy: b:irTypeForSem(st: index:getSemType()), toTy: IrType:Ptr);
 					local String is vp: b:castIfNeeded(val: val, fromTy: valTy, toTy: IrType:Ptr);
 					local String is isArcV: b:nextTmp();
@@ -534,7 +534,7 @@ Class is IrStmtLowerer{
 						callee: 'Map_setEntry', argTypes: [IrType:Ptr, IrType:Ptr, IrType:Ptr, IrType:I1],
 						args: [tv, kp, vp, isArcV]
 					));
-				}, {
+				} else {
 					local String is idxV: b:castIfNeeded(val: iv, fromTy: b:irTypeForSem(st: index:getSemType()), toTy: IrType:I64);
 					local String is vp: b:castIfNeeded(val: val, fromTy: valTy, toTy: IrType:Ptr);
 					local String is setCallee: if({ b:isListSem(st: tSem) }, { 'List_set' }, { 'Array_set' });
@@ -542,151 +542,151 @@ Class is IrStmtLowerer{
 						dst: '', hasDst: false, retType: IrType:Void,
 						callee: setCallee, argTypes: [IrType:Ptr, IrType:I64, IrType:Ptr], args: [tv, idxV, vp]
 					));
-				});
+				}
 			}
 		], default: {});
 	}
 
 	local Function is lowerReturnStmt(Expression is returnExpr, Boolean is hasReturnExpr){
-		if({ b:inlineReturnEndLbl != '' }, {
-			if({ hasReturnExpr }, {
-				if({ b:inlineReturnSlot != '' }, {
+		if { b:inlineReturnEndLbl != '' } then {
+			if { hasReturnExpr } then {
+				if { b:inlineReturnSlot != '' } then {
 					local String is ival: b:lowerExpr(expr: returnExpr);
 					local IrType is ivalTy: b:irTypeForSem(st: returnExpr:getSemType());
 					ival: b:castIfNeeded(val: ival, fromTy: ivalTy, toTy: b:inlineReturnTy);
 					b:emit(inst: IrInst:Store(slot: b:inlineReturnSlot, val: ival, ty: b:inlineReturnTy));
-				}, {
+				} else {
 					b:lowerExpr(expr: returnExpr);
-				});
-			});
+				}
+			}
 			b:terminate(inst: IrInst:Br(target: b:inlineReturnEndLbl));
 			return;
-		});
-		if({ hasReturnExpr && b:curFn:retType != IrType:Void }, {
+		}
+		if { hasReturnExpr && b:curFn:retType != IrType:Void } then {
 			local String is val: b:lowerExpr(expr: returnExpr);
 			local IrType is valTy: b:irTypeForSem(st: returnExpr:getSemType());
-			if({ b:curFnRetSem:isUnion() }, {
+			if { b:curFnRetSem:isUnion() } then {
 				val: b:emitPackUnionIfNeeded(val: val, valTy: valTy, srcSem: returnExpr:getSemType(), targetSem: b:curFnRetSem);
 				valTy: IrType:Ptr;
-			});
+			}
 			val: b:castIfNeeded(val: val, fromTy: valTy, toTy: b:curFn:retType);
-			if({ val == '' }, {
-				if({ b:curFn:retType == IrType:Ptr }, {
+			if { val == '' } then {
+				if { b:curFn:retType == IrType:Ptr } then {
 					b:addError(msg: 'Return expression lowered to empty value.');
-				});
+				}
 				val: b:emitDefaultVal(ty: b:curFn:retType);
-			});
-			if({ val == '0' && b:curFn:retType == IrType:Ptr }, {
+			}
+			if { val == '0' && b:curFn:retType == IrType:Ptr } then {
 				b:addError(msg: 'Cannot return Void expression from pointer-returning method.');
 				val: 'null';
-			});
+			}
 			local Boolean is retExprIsArc: b:isArcTypeSem(st: returnExpr:getSemType());
 			local Boolean is retNeedsTransfer: (b:curFnRetIsArc || retExprIsArc) && b:curFn:retType == IrType:Ptr && val != 'null';
-			if({ retNeedsTransfer }, {
+			if { retNeedsTransfer } then {
 				b:emit(inst: IrInst:Retain(val: val));
 				b:emitReleaseOwnedLocals();
 				b:emitPoolExit();
 				b:emitClaimPool(val: val);
-			}, {
+			} else {
 				b:emitReleaseOwnedLocals();
-				if({ b:curFn:retType == IrType:Ptr && b:curPoolMark != '' && val != 'null' }, {
+				if { b:curFn:retType == IrType:Ptr && b:curPoolMark != '' && val != 'null' } then {
 					b:emit(inst: IrInst:IrCall(
 						dst: '', hasDst: false, retType: IrType:Void,
 						callee: 'spec_pool_release_to_transfer', argTypes: [IrType:I64, IrType:Ptr], args: [b:curPoolMark, val]
 					));
-				}, {
+				} else {
 					b:emitPoolExit();
-				});
-			});
+				}
+			}
 			b:terminate(inst: IrInst:Ret(hasVal: true, val: val, ty: b:curFn:retType));
-		}, {
-			if({ hasReturnExpr }, {
+		} else {
+			if { hasReturnExpr } then {
 				local String is _unusedRet: b:lowerExpr(expr: returnExpr);
-			});
+			}
 			b:emitReleaseOwnedLocals();
 			b:emitPoolExit();
 			b:terminate(inst: IrInst:Ret(hasVal: false, val: '', ty: IrType:Void));
-		});
+		}
 	}
 
 	local Function is lowerForwardStmt([NamedArg] is args){
 		local String is parentFn: b:findParentMethodImpl(clsName: b:currentClass, methodName: b:currentMethod, suffix: '');
-		if({ parentFn == '' }, { return; });
+		if { parentFn == '' } then { return; }
 		local [IrType] is fArgT: [IrType:Ptr];
 		local [String] is fArgV: [b:emitLoadLocal(name: ':', ty: IrType:Ptr)];
 		b:lowerCallArgs(fnKey: parentFn, callArgs: args, argTypes: fArgT, argVals: fArgV);
 		local IrType is fRetTy: b:methodRetTypes:get(key: parentFn, default: IrType:Void);
 		local Boolean is fHasDst: fRetTy != IrType:Void;
 		local String is fDst: '';
-		if({ fHasDst }, { fDst: b:nextTmp(); });
+		if { fHasDst } then { fDst: b:nextTmp(); }
 		b:emit(inst: IrInst:IrCall(dst: fDst, hasDst: fHasDst, retType: fRetTy, callee: parentFn, argTypes: fArgT, args: fArgV));
-		if({ fHasDst }, {
-			if({ b:curFnRetIsArc && fRetTy == IrType:Ptr && fDst != 'null' }, {
+		if { fHasDst } then {
+			if { b:curFnRetIsArc && fRetTy == IrType:Ptr && fDst != 'null' } then {
 				b:emit(inst: IrInst:Retain(val: fDst));
-			});
+			}
 			b:emitReleaseOwnedLocals();
 			b:emitPoolExit();
-			if({ b:curFnRetIsArc && fRetTy == IrType:Ptr && fDst != 'null' }, {
+			if { b:curFnRetIsArc && fRetTy == IrType:Ptr && fDst != 'null' } then {
 				b:emitClaimPool(val: fDst);
-			});
+			}
 			b:terminate(inst: IrInst:Ret(hasVal: true, val: fDst, ty: fRetTy));
-		});
+		}
 	}
 
 	Function is setMapHintsFromTypeStr(String is t){
 		local Int is toIdx: t:indexOf(search: ' to ', default: -1);
-		if({ t:startsWith(prefix: 'Map of ') && toIdx > 7 }, {
+		if { t:startsWith(prefix: 'Map of ') && toIdx > 7 } then {
 			b:expectedMapKeyType: t:substring(start: 7, end: toIdx);
 			b:expectedMapValType: t:substring(start: toIdx + 4, end: t:length());
 			return;
-		});
-		if({ t:startsWith(prefix: 'Map:') }, {
+		}
+		if { t:startsWith(prefix: 'Map:') } then {
 			local String is afterMap: t:substring(start: 4, end: t:length());
 			local Int is cIdx: afterMap:indexOf(search: ':', default: -1);
-			if({ cIdx > 0 }, {
+			if { cIdx > 0 } then {
 				b:expectedMapKeyType: afterMap:substring(start: 0, end: cIdx);
 				b:expectedMapValType: afterMap:substring(start: cIdx + 1, end: afterMap:length());
-			});
-		});
+			}
+		}
 	}
 
 	local Function is setMapHintsFromTypeNode(Type is t){
-		if({ t:isMap() && t:params:length() >= 2 }, {
+		if { t:isMap() && t:params:length() >= 2 } then {
 			b:expectedMapKeyType: t:mapKeyType():name;
 			b:expectedMapValType: t:mapValType():name;
-		});
+		}
 	}
 
 	local Function is setAssignTargetMapHints(Expression is assignTarget){
 		local SemType is atSem: assignTarget:getSemType();
-		if({ atSem:isMap() && atSem:isGeneric() }, {
+		if { atSem:isMap() && atSem:isGeneric() } then {
 			b:expectedMapKeyType: atSem:mapKeyType():baseName();
 			b:expectedMapValType: atSem:mapValType():baseName();
-			if({ b:expectedMapKeyType != '' }, { return; });
-		});
+			if { b:expectedMapKeyType != '' } then { return; }
+		}
 		match(on: assignTarget, when: [
 			Expression:Ident: local Function(String is name){
-				if({ b:localSpecTypes:has(key: name) }, {
+				if { b:localSpecTypes:has(key: name) } then {
 					setMapHintsFromTypeStr(t: b:localSpecTypes:get(key: name, default: ''));
-				}, {
-					if({ b:fieldSpecTypes:has(key: "{{b:currentClass}}:{{name}}") }, {
+				} else {
+					if { b:fieldSpecTypes:has(key: "{{b:currentClass}}:{{name}}") } then {
 						setMapHintsFromTypeStr(t: b:fieldSpecTypes:get(key: "{{b:currentClass}}:{{name}}", default: ''));
-					});
-				});
+					}
+				}
 			},
 			Expression:FieldAccess: local Function(Expression is target, String is fieldName){
 				local String is sname: b:structNameForExpr(expr: target);
-				if({ b:fieldSpecTypes:has(key: "{{sname}}:{{fieldName}}") }, {
+				if { b:fieldSpecTypes:has(key: "{{sname}}:{{fieldName}}") } then {
 					setMapHintsFromTypeStr(t: b:fieldSpecTypes:get(key: "{{sname}}:{{fieldName}}", default: ''));
-				});
+				}
 			},
 			Expression:Path: local Function([String] is segs){
-				if({ segs:length() == 2 && segs:get(index: 0) == ':' }, {
+				if { segs:length() == 2 && segs:get(index: 0) == ':' } then {
 					local String is fn: segs:get(index: 1);
-					if({ b:fieldSpecTypes:has(key: "{{b:currentClass}}:{{fn}}") }, {
+					if { b:fieldSpecTypes:has(key: "{{b:currentClass}}:{{fn}}") } then {
 						setMapHintsFromTypeStr(t: b:fieldSpecTypes:get(key: "{{b:currentClass}}:{{fn}}", default: ''));
-					});
-				});
+					}
+				}
 			}
 		], default: {});
 	}
@@ -694,19 +694,19 @@ Class is IrStmtLowerer{
 	local Function of Boolean is collectAppendChainRhs(Expression is expr, String is targetName, [Expression] is rhsOut){
 		return match(on: expr, when: [
 			Expression:Binary: local Function of Boolean(String is op, Expression is left, Expression is right){
-				if({ op != '.' }, { return false; });
+				if { op != '.' } then { return false; }
 				local Boolean is leftIsTarget: match(on: left, when: [
 					Expression:Ident: local Function of Boolean(String is nm){ return nm == targetName; },
 					else: { false }
 				]);
-				if({ leftIsTarget }, {
+				if { leftIsTarget } then {
 					rhsOut:push(item: right);
 					return true;
-				});
-				if({ collectAppendChainRhs(expr: left, targetName: targetName, rhsOut: rhsOut) }, {
+				}
+				if { collectAppendChainRhs(expr: left, targetName: targetName, rhsOut: rhsOut) } then {
 					rhsOut:push(item: right);
 					return true;
-				});
+				}
 				return false;
 			},
 			else: { false }
@@ -714,25 +714,25 @@ Class is IrStmtLowerer{
 	}
 
 	Function of String is emitScalarToString(String is val, IrType is fromTy, String is fromSpec, Boolean is claimPool){
-		if({ fromTy == IrType:F32 }, {
+		if { fromTy == IrType:F32 } then {
 			local String is f64v: b:castIfNeeded(val: val, fromTy: IrType:F32, toTy: IrType:F64);
 			local String is dstF32: b:nextTmp();
 			b:emit(inst: IrInst:IrCall(dst: dstF32, hasDst: true, retType: IrType:Ptr, callee: 'spec_to_string_float', argTypes: [IrType:F64], args: [f64v]));
-			if({ claimPool }, { b:emitClaimPool(val: dstF32); });
+			if { claimPool } then { b:emitClaimPool(val: dstF32); }
 			return dstF32;
-		});
-		if({ fromTy == IrType:F64 }, {
+		}
+		if { fromTy == IrType:F64 } then {
 			local String is dstF64: b:nextTmp();
 			b:emit(inst: IrInst:IrCall(dst: dstF64, hasDst: true, retType: IrType:Ptr, callee: 'spec_to_string_float', argTypes: [IrType:F64], args: [val]));
-			if({ claimPool }, { b:emitClaimPool(val: dstF64); });
+			if { claimPool } then { b:emitClaimPool(val: dstF64); }
 			return dstF64;
-		});
-		if({ fromTy == IrType:I1 }, {
+		}
+		if { fromTy == IrType:I1 } then {
 			local String is dstB: b:nextTmp();
 			b:emit(inst: IrInst:IrCall(dst: dstB, hasDst: true, retType: IrType:Ptr, callee: 'spec_to_string_bool', argTypes: [IrType:I1], args: [val]));
-			if({ claimPool }, { b:emitClaimPool(val: dstB); });
+			if { claimPool } then { b:emitClaimPool(val: dstB); }
 			return dstB;
-		});
+		}
 		local String is i64v: if({ b:isUnsignedSpecType(specType: fromSpec) || fromSpec == Primitive:RAWPTR:value() }, {
 			b:castIfNeededUnsigned(val: val, fromTy: fromTy, toTy: IrType:I64)
 		}, {
@@ -750,42 +750,42 @@ Class is IrStmtLowerer{
 		local String is r: b:lowerExpr(expr: right);
 		local SemType is rSem: right:getSemType();
 		local IrType is rTy: b:irTypeForSem(st: rSem);
-		if({ b:isIntIrType(ty: rTy) || rTy == IrType:F32 || rTy == IrType:F64 || rTy == IrType:I1 || rSem:isRawPtr() }, {
+		if { b:isIntIrType(ty: rTy) || rTy == IrType:F32 || rTy == IrType:F64 || rTy == IrType:I1 || rSem:isRawPtr() } then {
 			return emitScalarToString(val: r, fromTy: rTy, fromSpec: rSem:baseName(), claimPool: true);
-		});
+		}
 		local String is rKey: rSem:toKey();
-		if({ rTy == IrType:Ptr && !rSem:isStringLike() && (b:clsMap:has(key: rKey) || rSem:isAny()) }, {
+		if { rTy == IrType:Ptr && !rSem:isStringLike() && (b:clsMap:has(key: rKey) || rSem:isAny()) } then {
 			return b:emitObjectToString(objVal: r, specType: rKey);
-		});
+		}
 		return r;
 	}
 
 	Function of String is lowerConcatChainNoClaim(Expression is expr){
 		return match(on: expr, when: [
 			Expression:Binary: local Function of String(String is op, Expression is left, Expression is right){
-				if({ op == '.' }, {
+				if { op == '.' } then {
 					local Boolean is leftIsDot: match(on: left, when: [
 						Expression:Binary: local Function of Boolean(String is lop, Expression is _ll, Expression is _lr){ return lop == '.'; },
 						else: { false }
 					]);
 					local String is ls: '';
-					if({ leftIsDot }, {
+					if { leftIsDot } then {
 						ls: lowerConcatChainNoClaim(expr: left);
-					}, {
+					} else {
 						local String is l: b:lowerExpr(expr: left);
 						local SemType is lSem: left:getSemType();
 						local IrType is lTy: b:irTypeForSem(st: lSem);
-						if({ b:isIntIrType(ty: lTy) || lTy == IrType:F32 || lTy == IrType:F64 || lTy == IrType:I1 || lSem:isRawPtr() }, {
+						if { b:isIntIrType(ty: lTy) || lTy == IrType:F32 || lTy == IrType:F64 || lTy == IrType:I1 || lSem:isRawPtr() } then {
 							ls: emitScalarToString(val: l, fromTy: lTy, fromSpec: lSem:baseName(), claimPool: true);
-						}, {
+						} else {
 							ls: l;
-						});
-					});
+						}
+					}
 					local String is rs: lowerConcatRight(right: right);
 					local String is dst: b:nextTmp();
 					b:emit(inst: IrInst:IrCall(dst: dst, hasDst: true, retType: IrType:Ptr, callee: 'String_concat', argTypes: [IrType:Ptr, IrType:Ptr], args: [ls, rs]));
 					return dst;
-				});
+				}
 				return b:lowerExpr(expr: expr);
 			},
 			else: { b:lowerExpr(expr: expr) }
@@ -797,20 +797,20 @@ Class is IrStmtLowerer{
 			Expression:Ident: local Function of String(String is nm){ return nm; },
 			else: { '' }
 		]);
-		if({ targetName == '' || !b:localSlots:has(key: targetName) || b:boxedLocals:has(key: targetName) || b:lazyLocalStateSlots:has(key: targetName) }, {
+		if { targetName == '' || !b:localSlots:has(key: targetName) || b:boxedLocals:has(key: targetName) || b:lazyLocalStateSlots:has(key: targetName) } then {
 			return false;
-		});
-		if({ b:localSpecTypes:get(key: targetName, default: '') != 'String' && b:localSpecTypes:get(key: targetName, default: '') != 'Str' }, {
+		}
+		if { b:localSpecTypes:get(key: targetName, default: '') != 'String' && b:localSpecTypes:get(key: targetName, default: '') != 'Str' } then {
 			return false;
-		});
+		}
 		local [Expression] is rhsList: [];
-		if({ !collectAppendChainRhs(expr: assignValue, targetName: targetName, rhsOut: rhsList) || rhsList:length() == 0 }, {
+		if { !collectAppendChainRhs(expr: assignValue, targetName: targetName, rhsOut: rhsList) || rhsList:length() == 0 } then {
 			return false;
-		});
+		}
 		local String is slot: b:localSlots:get(key: targetName, default: '');
 		local String is curVal: b:nextTmp();
 		b:emit(inst: IrInst:Load(dst: curVal, slot: slot, ty: IrType:Ptr));
-		times(count: rhsList:length(), worker: local Function(Int is ri){
+		times rhsList:length() { (Int is ri)
 			local String is rs: lowerConcatRight(right: rhsList:get(index: ri));
 			local String is nextVal: b:nextTmp();
 			b:emit(inst: IrInst:IrCall(
@@ -818,7 +818,7 @@ Class is IrStmtLowerer{
 				callee: 'spec_string_concat', argTypes: [IrType:Ptr, IrType:Ptr], args: [curVal, rs]
 			));
 			curVal: nextVal;
-		});
+		}
 		b:emit(inst: IrInst:Store(slot: slot, val: curVal, ty: IrType:Ptr));
 		return true;
 	}

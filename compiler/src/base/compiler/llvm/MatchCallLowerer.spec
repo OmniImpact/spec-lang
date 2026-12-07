@@ -24,18 +24,18 @@ Class of CallLowerer is MatchCallLowerer{
 	}
 
 	replace Function of Boolean is matches(IrBuilder is b, Expression is expr, CallData is call){
-		if({ call:name != 'match' }, { return false; });
+		if { call:name != 'match' } then { return false; }
 		local Boolean is isMapLit: false;
-		times(count: call:args:length(), worker: local Function(Int is i){
+		times call:args:length() { (Int is i)
 			local NamedArg is na: call:args:get(index: i);
-			if({ na:name == 'when' || (na:name == '' && i == 1) }, {
+			if { na:name == 'when' || (na:name == '' && i == 1) } then {
 				match(on: na:value, when: [
 					Expression:MapLit: local Function([Expression] is _ks, [Expression] is _vs){
 						isMapLit: true;
 					}
 				], default: {});
-			});
-		});
+			}
+		}
 		return isMapLit;
 	}
 
@@ -49,10 +49,10 @@ Class of CallLowerer is MatchCallLowerer{
 		local Boolean is stored: false;
 		match(on: st, when: [
 			Statement:Return: local Function(Expression is re, Boolean is hr){
-				if({ hr }, {
+				if { hr } then {
 					local String is rv: b:lowerExpr(expr: re);
 					b:emit(inst: IrInst:Store(slot: resSlot, val: rv, ty: resTy));
-				});
+				}
 				stored: true;
 			},
 			Statement:Expr: local Function(Expression is es){
@@ -68,42 +68,42 @@ Class of CallLowerer is MatchCallLowerer{
 		local String is prevRetSlot: b:inlineReturnSlot;
 		local String is prevRetEnd: b:inlineReturnEndLbl;
 		local IrType is prevRetTy: b:inlineReturnTy;
-		if({ hasResult }, {
+		if { hasResult } then {
 			b:inlineReturnSlot: resSlot;
 			b:inlineReturnEndLbl: endLbl;
 			b:inlineReturnTy: resTy;
-		});
+		}
 		local Boolean is handledAnon: false;
 		match(on: armExpr, when: [
 			Expression:AnonFn: local Function(Type is _rt, [Parameter] is _ps, [Statement] is bd){
 				handledAnon: true;
 				local Int is i: 0;
-				while({ i < bd:length() && !b:blkTerminated }, {
+				while { i < bd:length() && !b:blkTerminated } {
 					local Statement is st: bd:get(index: i);
 					local Boolean is isLast: i == (bd:length() - 1);
-					if({ hasResult && isLast }, {
-						if({ !storeLastStmt(b: b, st: st, resSlot: resSlot, resTy: resTy) }, {
+					if { hasResult && isLast } then {
+						if { !storeLastStmt(b: b, st: st, resSlot: resSlot, resTy: resTy) } then {
 							b:lowerStmts(stmts: [st]);
-						});
-					}, {
+						}
+					} else {
 						b:lowerStmts(stmts: [st]);
-					});
+					}
 					i++;
-				});
+				}
 			}
 		], default: {});
-		if({ !handledAnon }, {
+		if { !handledAnon } then {
 			local String is v: b:lowerExpr(expr: armExpr);
-			if({ hasResult }, {
+			if { hasResult } then {
 				b:emit(inst: IrInst:Store(slot: resSlot, val: v, ty: resTy));
-			});
-		});
+			}
+		}
 		b:inlineReturnSlot: prevRetSlot;
 		b:inlineReturnEndLbl: prevRetEnd;
 		b:inlineReturnTy: prevRetTy;
-		if({ !b:blkTerminated }, {
+		if { !b:blkTerminated } then {
 			b:terminate(inst: IrInst:Br(target: endLbl));
-		});
+		}
 	}
 
 	local Function of String is emitKeyMatchCond(IrBuilder is b, Expression is onExpr, String is subjVal, IrType is subjTy, Expression is k){
@@ -115,39 +115,39 @@ Class of CallLowerer is MatchCallLowerer{
 				arrItems: items;
 			}
 		], default: {});
-		if({ isArrKey }, {
-			if({ arrItems:length() == 0 }, {
+		if { isArrKey } then {
+			if { arrItems:length() == 0 } then {
 				local String is fTmp: b:nextTmp();
 				b:emit(inst: IrInst:ConstBool(dst: fTmp, value: false));
 				return fTmp;
-			});
+			}
 			local String is accCond: emitKeyMatchCond(b: b, onExpr: onExpr, subjVal: subjVal, subjTy: subjTy, k: arrItems:get(index: 0));
-			range(start: 1, end: arrItems:length(), worker: local Function(Int is ai){
+			range 1 arrItems:length() { (Int is ai)
 				local String is nxtCond: emitKeyMatchCond(b: b, onExpr: onExpr, subjVal: subjVal, subjTy: subjTy, k: arrItems:get(index: ai));
 				local String is orTmp: b:nextTmp();
 				b:emit(inst: IrInst:BinOp(dst: orTmp, op: '||', lhs: accCond, rhs: nxtCond, ty: IrType:I1));
 				accCond: orTmp;
-			});
+			}
 			return accCond;
-		});
+		}
 
 		local String is variantStruct: '';
 		match(on: k, when: [
 			Expression:Path: local Function([String] is segs){
 				local String is joined: Array(segs):join(separator: '_');
-				if({ joined != '' && b:mod:findStruct(name: joined):name != '' }, {
+				if { joined != '' && b:mod:findStruct(name: joined):name != '' } then {
 					variantStruct: joined;
-				});
+				}
 				local String is onKey: onExpr:getSemType():toKey();
-				if({ segs:length() >= 2 && b:specBaseMap:has(key: onKey) }, {
+				if { segs:length() >= 2 && b:specBaseMap:has(key: onKey) } then {
 					local String is alt: "{{onKey}}_{{segs:get(index: segs:length() - 1)}}";
-					if({ b:mod:findStruct(name: alt):name != '' }, {
+					if { b:mod:findStruct(name: alt):name != '' } then {
 						variantStruct: alt;
-					});
-				});
+					}
+				}
 			}
 		], default: {});
-		if({ variantStruct != '' }, {
+		if { variantStruct != '' } then {
 			local String is vSlot: b:nextTmp();
 			b:emit(inst: IrInst:Alloca(slot: vSlot, ty: IrType:I1));
 			local String is falseConst: b:nextTmp();
@@ -175,14 +175,14 @@ Class of CallLowerer is MatchCallLowerer{
 			local String is resCond: b:nextTmp();
 			b:emit(inst: IrInst:Load(dst: resCond, slot: vSlot, ty: IrType:I1));
 			return resCond;
-		});
+		}
 
 		local String is kVal: '';
 		local Boolean is resolvedEnumIdent: false;
 		local String is subjStruct: b:cStructName(qname: onExpr:getSemType():baseName());
 		match(on: k, when: [
 			Expression:Ident: local Function(String is kn){
-				if({ !b:localSlots:has(key: kn) && subjStruct != '' && b:heldFields:has(key: subjStruct . ':' . kn) }, {
+				if { !b:localSlots:has(key: kn) && subjStruct != '' && b:heldFields:has(key: subjStruct . ':' . kn) } then {
 					kVal: b:nextTmp();
 					b:emit(inst: IrInst:IrCall(
 						dst: kVal,
@@ -194,14 +194,14 @@ Class of CallLowerer is MatchCallLowerer{
 					));
 					b:emitClaimPool(val: kVal);
 					resolvedEnumIdent: true;
-				});
+				}
 			}
 		], default: {});
-		if({ !resolvedEnumIdent }, {
+		if { !resolvedEnumIdent } then {
 			kVal: b:lowerExpr(expr: k);
-		});
+		}
 		local String is condVal: b:nextTmp();
-		if({ subjTy == IrType:Ptr && (onExpr:getSemType():isStringLike() || k:getSemType():isStringLike()) }, {
+		if { subjTy == IrType:Ptr && (onExpr:getSemType():isStringLike() || k:getSemType():isStringLike()) } then {
 			b:emit(inst: IrInst:IrCall(
 				dst: condVal,
 				hasDst: true,
@@ -210,58 +210,58 @@ Class of CallLowerer is MatchCallLowerer{
 				argTypes: [IrType:Ptr, IrType:Ptr, IrType:Ptr],
 				args: ['null', subjVal, kVal]
 			));
-		}, {
-			if({ subjTy == IrType:Ptr && kVal == '0' }, {
+		} else {
+			if { subjTy == IrType:Ptr && kVal == '0' } then {
 				b:addError(msg: 'Invalid zero/void match key compared against pointer subject.');
 				kVal: 'null';
-			});
+			}
 			b:emit(inst: IrInst:Cmp(dst: condVal, op: '==', lhs: subjVal, rhs: kVal, ty: subjTy));
-		});
+		}
 		return condVal;
 	}
 
 	local Function is bindUnionArmParam(IrBuilder is b, String is subjVal, SemType is memSem, Expression is v){
 		match(on: v, when: [
 			Expression:AnonFn: local Function(Type is _rt, [Parameter] is ps, [Statement] is _bd){
-				if({ ps:length() < 1 }, { return; });
+				if { ps:length() < 1 } then { return; }
 				local Parameter is p: ps:get(index: 0);
 				local IrType is pty: b:irTypeForSem(st: memSem);
-				if({ pty == IrType:Void }, { pty: IrType:Ptr; });
+				if { pty == IrType:Void } then { pty: IrType:Ptr; }
 				local String is pVal: '';
-				if({ pty == IrType:Ptr }, {
+				if { pty == IrType:Ptr } then {
 					local String is fPtr: b:nextTmp();
 					b:emit(inst: IrInst:FieldPtr(dst: fPtr, objPtr: subjVal, structName: 'SpecUnion', fieldIndex: 5));
 					pVal: b:nextTmp();
 					b:emit(inst: IrInst:Load(dst: pVal, slot: fPtr, ty: IrType:Ptr));
-				}, {
-					if({ pty == IrType:F64 || pty == IrType:F32 }, {
+				} else {
+					if { pty == IrType:F64 || pty == IrType:F32 } then {
 						local String is fPtr: b:nextTmp();
 						b:emit(inst: IrInst:FieldPtr(dst: fPtr, objPtr: subjVal, structName: 'SpecUnion', fieldIndex: 4));
 						local String is rawF: b:nextTmp();
 						b:emit(inst: IrInst:Load(dst: rawF, slot: fPtr, ty: IrType:F64));
 						pVal: b:castIfNeeded(val: rawF, fromTy: IrType:F64, toTy: pty);
-					}, {
+					} else {
 						local String is fPtr: b:nextTmp();
 						b:emit(inst: IrInst:FieldPtr(dst: fPtr, objPtr: subjVal, structName: 'SpecUnion', fieldIndex: 3));
 						local String is rawI: b:nextTmp();
 						b:emit(inst: IrInst:Load(dst: rawI, slot: fPtr, ty: IrType:I64));
 						pVal: b:castIfNeeded(val: rawI, fromTy: IrType:I64, toTy: pty);
-					});
-				});
+					}
+				}
 				b:nextTmp();
 				local String is pSlot: "%arm_{{p:name}}_{{b:tmpCounter}}";
 				local Boolean is pIsArc: b:isArcTypeSem(st: memSem);
 				local Boolean is pBoxed: b:capturedNames:has(key: p:name);
 				local String is pSpecTy: if({ p:paramType:name != '' }, { p:paramType:name }, { memSem:baseName() });
 				b:bindLocal(name: p:name, slot: pSlot, ty: pty, isArc: pIsArc, specType: pSpecTy, isBoxed: pBoxed);
-				if({ pBoxed }, {
+				if { pBoxed } then {
 					b:emit(inst: IrInst:Alloca(slot: pSlot, ty: IrType:Ptr));
 					local String is boxPtr: b:emitNewBox(initVal: pVal, ty: pty, isArc: pIsArc);
 					b:emit(inst: IrInst:Store(slot: pSlot, val: boxPtr, ty: IrType:Ptr));
-				}, {
+				} else {
 					b:emit(inst: IrInst:Alloca(slot: pSlot, ty: pty));
 					b:emit(inst: IrInst:Store(slot: pSlot, val: pVal, ty: pty));
-				});
+				}
 			}
 		], default: {});
 	}
@@ -304,13 +304,13 @@ Class of CallLowerer is MatchCallLowerer{
 		local String is uTagVal: b:nextTmp();
 		b:emit(inst: IrInst:Load(dst: uTagVal, slot: tagSlot, ty: IrType:I64));
 
-		times(count: keys:length(), worker: local Function(Int is ki){
+		times keys:length() { (Int is ki)
 			local Expression is k: keys:get(index: ki);
 			local Expression is v: vals:get(index: ki);
-			if({ isElseKey(key: k) }, {
+			if { isElseKey(key: k) } then {
 				hasElse: true;
 				elseExpr: v;
-			}, {
+			} else {
 				local String is keyTypeName: match(on: k, when: [
 					Expression:Ident: local Function of String(String is kn){ return kn; },
 					Expression:Path: local Function of String([String] is segs){ return Array(segs):join(separator: ':'); },
@@ -319,16 +319,16 @@ Class of CallLowerer is MatchCallLowerer{
 				local Int is uIdx: -1;
 				local SemType is memSem: SemType:Empty;
 				local Int is mi: 0;
-				while({ uIdx < 0 && mi < uMems:length() }, {
+				while { uIdx < 0 && mi < uMems:length() } {
 					local SemType is cm: uMems:get(index: mi);
 					local Boolean is hitMem: cm:baseName() == keyTypeName || cm:toKey() == keyTypeName
 						|| cm:leafName() == keyTypeName || cm:leafName():startsWith(prefix: "{{keyTypeName}}__");
-					if({ hitMem }, {
+					if { hitMem } then {
 						uIdx: mi;
 						memSem: cm;
-					});
+					}
 					mi++;
-				});
+				}
 				local String is expTag: b:nextTmp();
 				b:emit(inst: IrInst:ConstInt(dst: expTag, value: uIdx));
 				local String is condVal: b:nextTmp();
@@ -338,46 +338,46 @@ Class of CallLowerer is MatchCallLowerer{
 				b:terminate(inst: IrInst:CondBr(cond: condVal, thenLabel: armLbl, elseLabel: nextLbl));
 				b:switchBlock(blk: b:curFn:addBlock(label: armLbl));
 				b:pushScope();
-				if({ uIdx >= 0 }, { bindUnionArmParam(b: b, subjVal: subjVal, memSem: memSem, v: v); });
+				if { uIdx >= 0 } then { bindUnionArmParam(b: b, subjVal: subjVal, memSem: memSem, v: v); }
 				lowerArmBody(b: b, armExpr: v, resSlot: resSlot, resTy: resTy, hasResult: hasResult, endLbl: endLbl);
 				b:popScope();
 				b:switchBlock(blk: b:curFn:addBlock(label: nextLbl));
-			});
-		});
-		if({ hasElse }, {
+			}
+		}
+		if { hasElse } then {
 			b:pushScope();
 			lowerArmBody(b: b, armExpr: elseExpr, resSlot: resSlot, resTy: resTy, hasResult: hasResult, endLbl: endLbl);
 			b:popScope();
-		}, {
-			if({ !b:blkTerminated }, { b:terminate(inst: IrInst:Br(target: endLbl)); });
-		});
+		} else {
+			if { !b:blkTerminated } then { b:terminate(inst: IrInst:Br(target: endLbl)); }
+		}
 		b:switchBlock(blk: b:curFn:addBlock(label: endLbl));
-		if({ hasResult }, {
+		if { hasResult } then {
 			local String is outValU: b:nextTmp();
 			b:emit(inst: IrInst:Load(dst: outValU, slot: resSlot, ty: resTy));
 			return outValU;
-		});
+		}
 		return '0';
 	}
 
 	local Function is bindVariantArmParams(IrBuilder is b, String is variantStruct, String is subjVal, Expression is v){
 		local IrStruct is vst: b:mod:findStruct(name: variantStruct);
-		if({ vst:name == '' }, {
+		if { vst:name == '' } then {
 			b:addError(msg: "Variant struct '{{variantStruct}}' not found while binding match arm.");
 			return;
-		});
+		}
 		match(on: v, when: [
 			Expression:AnonFn: local Function(Type is _rt, [Parameter] is ps, [Statement] is _bd){
-				times(count: ps:length(), worker: local Function(Int is pi){
+				times ps:length() { (Int is pi)
 					local Parameter is p: ps:get(index: pi);
 					local IrType is pty: b:irTypeFor(specType: p:paramType:name);
-					if({ pty == IrType:Void }, { pty: IrType:Ptr; });
+					if { pty == IrType:Void } then { pty: IrType:Ptr; }
 					local Int is fidx: vst:fieldIndex(name: p:name);
-					if({ fidx < 0 }, { fidx: vst:fieldNames:length() - ps:length() + pi; });
-					if({ fidx < 0 }, {
+					if { fidx < 0 } then { fidx: vst:fieldNames:length() - ps:length() + pi; }
+					if { fidx < 0 } then {
 						b:addError(msg: "Variant field '{{p:name}}' out of range on '{{variantStruct}}'.");
 						return;
-					});
+					}
 					local String is fPtr: b:nextTmp();
 					b:emit(inst: IrInst:FieldPtr(dst: fPtr, objPtr: subjVal, structName: variantStruct, fieldIndex: fidx));
 					local String is pVal: b:nextTmp();
@@ -387,15 +387,15 @@ Class of CallLowerer is MatchCallLowerer{
 					local Boolean is pIsArc: b:isArcTypeNode(t: p:paramType);
 					local Boolean is pBoxed: b:capturedNames:has(key: p:name);
 					b:bindLocal(name: p:name, slot: pSlot, ty: pty, isArc: pIsArc, specType: p:paramType:name, isBoxed: pBoxed);
-					if({ pBoxed }, {
+					if { pBoxed } then {
 						b:emit(inst: IrInst:Alloca(slot: pSlot, ty: IrType:Ptr));
 						local String is boxPtr: b:emitNewBox(initVal: pVal, ty: pty, isArc: pIsArc);
 						b:emit(inst: IrInst:Store(slot: pSlot, val: boxPtr, ty: IrType:Ptr));
-					}, {
+					} else {
 						b:emit(inst: IrInst:Alloca(slot: pSlot, ty: pty));
 						b:emit(inst: IrInst:Store(slot: pSlot, val: pVal, ty: pty));
-					});
-				});
+					}
+				}
 			}
 		], default: {});
 	}
@@ -407,24 +407,24 @@ Class of CallLowerer is MatchCallLowerer{
 			Expression:AnonFn: local Function(Type is _rt, [Parameter] is _ps, [Statement] is kbd){
 				unwrapped: true;
 				b:pushScope();
-				if({ kbd:length() > 0 }, {
+				if { kbd:length() > 0 } then {
 					local Int is kbi: 0;
-					while({ kbi < (kbd:length() - 1) && !b:blkTerminated }, {
+					while { kbi < (kbd:length() - 1) && !b:blkTerminated } {
 						b:lowerStmt(stmt: kbd:get(index: kbi));
 						kbi++;
-					});
-					if({ !b:blkTerminated }, {
+					}
+					if { !b:blkTerminated } then {
 						local Statement is ks: kbd:get(index: kbd:length() - 1);
 						match(on: ks, when: [
 							Statement:Return: local Function(Expression is re, Boolean is hr){
-								if({ hr }, { condVal: b:lowerExpr(expr: re); });
+								if { hr } then { condVal: b:lowerExpr(expr: re); }
 							},
 							Statement:Expr: local Function(Expression is es){
 								condVal: b:lowerExpr(expr: es);
 							}
 						], default: {});
-					});
-				});
+					}
+				}
 				b:popScope();
 			}
 		], default: {});
@@ -439,98 +439,98 @@ Class of CallLowerer is MatchCallLowerer{
 		local Boolean is hasElse: false;
 		local Expression is elseExpr: Expression:Unknown;
 
-		times(count: call:args:length(), worker: local Function(Int is ai){
+		times call:args:length() { (Int is ai)
 			local NamedArg is na: call:args:get(index: ai);
-			if({ na:name == 'on' }, { hasOn: true; onExpr: na:value; });
-			if({ na:name == 'when' }, { hasWhen: true; whenExpr: na:value; });
-			if({ na:name == 'default' }, { hasElse: true; elseExpr: na:value; });
-		});
+			if { na:name == 'on' } then { hasOn: true; onExpr: na:value; }
+			if { na:name == 'when' } then { hasWhen: true; whenExpr: na:value; }
+			if { na:name == 'default' } then { hasElse: true; elseExpr: na:value; }
+		}
 
 		local IrType is resTy: b:irTypeForSem(st: expr:getSemType());
 		local Boolean is hasResult: resTy != IrType:Void;
 		local String is resSlot: '';
-		if({ hasResult }, {
+		if { hasResult } then {
 			b:nextTmp();
 			resSlot: "%match_res_{{b:tmpCounter}}";
 			b:emit(inst: IrInst:Alloca(slot: resSlot, ty: resTy));
 			local String is initDef: b:emitDefaultVal(ty: resTy);
 			b:emit(inst: IrInst:Store(slot: resSlot, val: initDef, ty: resTy));
-		});
+		}
 
 		local String is subjVal: '0';
 		local IrType is subjTy: IrType:I64;
-		if({ hasOn }, {
+		if { hasOn } then {
 			subjVal: b:lowerExpr(expr: onExpr);
 			subjTy: b:irTypeForSem(st: onExpr:getSemType());
-			if({ subjTy == IrType:Void }, { subjTy: IrType:I64; });
-		});
+			if { subjTy == IrType:Void } then { subjTy: IrType:I64; }
+		}
 
 		local String is endLbl: b:nextLabel(prefix: 'match_end');
 		local [Expression] is keys: [];
 		local [Expression] is vals: [];
-		if({ hasWhen }, {
+		if { hasWhen } then {
 			match(on: whenExpr, when: [
 				Expression:MapLit: local Function([Expression] is ks, [Expression] is vs){
 					keys: ks;
 					vals: vs;
 				}
 			], default: {});
-		});
+		}
 
-		if({ hasOn && onExpr:getSemType():isUnion() }, {
+		if { hasOn && onExpr:getSemType():isUnion() } then {
 			return lowerUnionMatch(
 				b: b, onExpr: onExpr, subjVal: subjVal, keys: keys, vals: vals,
 				hasElseIn: hasElse, elseExprIn: elseExpr, resSlot: resSlot, resTy: resTy, hasResult: hasResult, endLbl: endLbl
 			);
-		});
+		}
 
-		times(count: keys:length(), worker: local Function(Int is ki){
+		times keys:length() { (Int is ki)
 			local Expression is k: keys:get(index: ki);
 			local Expression is v: vals:get(index: ki);
-			if({ isElseKey(key: k) }, {
+			if { isElseKey(key: k) } then {
 				hasElse: true;
 				elseExpr: v;
-			}, {
+			} else {
 				local String is condVal: '0';
 				local String is variantStruct: '';
-				if({ hasOn }, {
+				if { hasOn } then {
 					match(on: k, when: [
 						Expression:Path: local Function([String] is segs){
 							local String is joined: Array(segs):join(separator: '_');
-							if({ joined != '' && b:mod:findStruct(name: joined):name != '' }, { variantStruct: joined; });
+							if { joined != '' && b:mod:findStruct(name: joined):name != '' } then { variantStruct: joined; }
 						}
 					], default: {});
 					condVal: emitKeyMatchCond(b: b, onExpr: onExpr, subjVal: subjVal, subjTy: subjTy, k: k);
-				}, {
+				} else {
 					condVal: lowerPredicateMatchCond(b: b, k: k);
-				});
+				}
 				local String is armLbl: b:nextLabel(prefix: 'match_arm');
 				local String is nextLbl: b:nextLabel(prefix: 'match_next');
 				b:terminate(inst: IrInst:CondBr(cond: condVal, thenLabel: armLbl, elseLabel: nextLbl));
 				b:switchBlock(blk: b:curFn:addBlock(label: armLbl));
 				b:pushScope();
-				if({ variantStruct != '' }, {
+				if { variantStruct != '' } then {
 					bindVariantArmParams(b: b, variantStruct: variantStruct, subjVal: subjVal, v: v);
-				});
+				}
 				lowerArmBody(b: b, armExpr: v, resSlot: resSlot, resTy: resTy, hasResult: hasResult, endLbl: endLbl);
 				b:popScope();
 				b:switchBlock(blk: b:curFn:addBlock(label: nextLbl));
-			});
-		});
+			}
+		}
 
-		if({ hasElse }, {
+		if { hasElse } then {
 			b:pushScope();
 			lowerArmBody(b: b, armExpr: elseExpr, resSlot: resSlot, resTy: resTy, hasResult: hasResult, endLbl: endLbl);
 			b:popScope();
-		}, {
-			if({ !b:blkTerminated }, { b:terminate(inst: IrInst:Br(target: endLbl)); });
-		});
+		} else {
+			if { !b:blkTerminated } then { b:terminate(inst: IrInst:Br(target: endLbl)); }
+		}
 		b:switchBlock(blk: b:curFn:addBlock(label: endLbl));
-		if({ hasResult }, {
+		if { hasResult } then {
 			local String is outVal: b:nextTmp();
 			b:emit(inst: IrInst:Load(dst: outVal, slot: resSlot, ty: resTy));
 			return outVal;
-		});
+		}
 		return '0';
 	}
 }

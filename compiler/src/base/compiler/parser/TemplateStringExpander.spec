@@ -22,11 +22,11 @@ Class is TemplateStringExpander{
 
 	## Maps a single hex character to 0..15, or -1 if not hex.
 	Function of Int is hexDigitVal(String is ch){
-		if({ ch:length() == 0 }, { return -1; });
+		if { ch:length() == 0 } then { return -1; }
 		local Int is b: ch:charCodeAt(index: 0, default: -1);
-		if({ b >= 48 && b <= 57 }, { return b - 48; });
-		if({ b >= 97 && b <= 102 }, { return b - 97 + 10; });
-		if({ b >= 65 && b <= 70 }, { return b - 65 + 10; });
+		if { b >= 48 && b <= 57 } then { return b - 48; }
+		if { b >= 97 && b <= 102 } then { return b - 97 + 10; }
+		if { b >= 65 && b <= 70 } then { return b - 65 + 10; }
 		return -1;
 	}
 
@@ -38,71 +38,71 @@ Class is TemplateStringExpander{
 		local Int is val: 0;
 		local Boolean is closed: false;
 		local Boolean is badChar: false;
-		while({ p < rlen && !closed && !badChar }, {
+		while { p < rlen && !closed && !badChar } {
 			local String is ch: raw:charAt(index: p, default: '');
-			if({ ch == '}' }, {
+			if { ch == '}' } then {
 				closed: true;
 				p: p + 1;
-			}, {
+			} else {
 				local Int is d: hexDigitVal(ch: ch);
-				if({ d < 0 }, {
+				if { d < 0 } then {
 					badChar: true;
-				}, {
+				} else {
 					digits: digits + 1;
-					if({ digits <= 6 }, { val: (val * 16) + d; });
+					if { digits <= 6 } then { val: (val * 16) + d; }
 					p: p + 1;
-				});
-			});
-		});
+				}
+			}
+		}
 		unicodeEscEndPos: p;
-		if({ !closed || badChar || digits == 0 || digits > 6 }, {
+		if { !closed || badChar || digits == 0 || digits > 6 } then {
 			parser:addError(tok: originTok, message: "Invalid Unicode escape: \\u{...} requires 1 to 6 hexadecimal digits.");
 			return '';
-		});
-		if({ val > 1114111 }, {
+		}
+		if { val > 1114111 } then {
 			parser:addError(tok: originTok, message: "Invalid Unicode escape: code point exceeds maximum U+10FFFF.");
 			return '';
-		});
-		if({ val >= 55296 && val <= 57343 }, {
+		}
+		if { val >= 55296 && val <= 57343 } then {
 			parser:addError(tok: originTok, message: "Invalid Unicode escape: lone surrogate code points (U+D800..U+DFFF) are not valid Unicode scalar values.");
 			return '';
-		});
+		}
 		return String:fromCodePoint(code: val);
 	}
 
 	## Parses `\uXXXX` or `\u{...}` starting immediately after `\u` at [uPos].
 	Function of String is expandUnicodeEscape(String is raw, Int is uPos, Token is originTok, Parser is parser){
 		local Int is rlen: raw:length();
-		if({ uPos >= rlen }, {
+		if { uPos >= rlen } then {
 			unicodeEscEndPos: uPos;
 			parser:addError(tok: originTok, message: "Invalid Unicode escape: expected 4 hex digits (\\uXXXX) or braced hex (\\u{...}).");
 			return '';
-		});
-		if({ raw:charAt(index: uPos, default: '') == '{' }, {
+		}
+		if { raw:charAt(index: uPos, default: '') == '{' } then {
 			return expandBracedUnicode(raw: raw, uPos: uPos, originTok: originTok, parser: parser);
-		});
-		if({ uPos + 4 > rlen }, {
+		}
+		if { uPos + 4 > rlen } then {
 			unicodeEscEndPos: rlen;
 			parser:addError(tok: originTok, message: "Invalid Unicode escape: \\uXXXX requires 4 hexadecimal digits.");
 			return '';
-		});
+		}
 		local Int is val4: 0;
 		local Int is k: 0;
 		local Boolean is ok4: true;
-		while({ k < 4 }, {
+		while { k < 4 } {
 			local Int is d: hexDigitVal(ch: raw:charAt(index: uPos + k, default: ''));
-			if({ d < 0 }, { ok4: false; }, { val4: (val4 * 16) + d; });
+			if { d < 0 } then { ok4: false; } else { val4: (val4 * 16) + d; }
 			k: k + 1;
-		});
+		}
 		unicodeEscEndPos: uPos + 4;
-		if({ !ok4 }, {
+		if { !ok4 } then {
 			parser:addError(tok: originTok, message: "Invalid Unicode escape: \\uXXXX requires 4 hexadecimal digits.");
 			return '';
-		});
-		if({ val4 >= 55296 && val4 <= 57343 }, {
+		}
+		if { val4 >= 55296 && val4 <= 57343 } then {
 			parser:addError(tok: originTok, message: "Invalid Unicode escape: lone surrogate code points (U+D800..U+DFFF) are not valid Unicode scalar values.");
 			return '';
-		});
+		}
 		return String:fromCodePoint(code: val4);
 	}
 
@@ -112,26 +112,26 @@ Class is TemplateStringExpander{
 		local Int is pos: 0;
 		local Int is rlen: raw:length();
 		local TemplateEscapes is esc: TemplateEscapes();
-		while({ pos < rlen }, {
+		while { pos < rlen } {
 			local String is ch: raw:charAt(index: pos, default: '');
 			pos: pos + 1;
-			if({ ch == "\\" }, {
-				if({ pos < rlen }, {
+			if { ch == "\\" } then {
+				if { pos < rlen } then {
 					local String is nextCh: raw:charAt(index: pos, default: '');
 					pos: pos + 1;
-					if({ nextCh == 'u' }, {
+					if { nextCh == 'u' } then {
 						parts:add(item: expandUnicodeEscape(raw: raw, uPos: pos, originTok: originTok, parser: parser));
 						pos: unicodeEscEndPos;
-					}, {
+					} else {
 						parts:add(item: esc:expand(escaped: nextCh));
-					});
-				}, {
+					}
+				} else {
 					parts:add(item: "\\");
-				});
-			}, {
+				}
+			} else {
 				parts:add(item: ch);
-			});
-		});
+			}
+		}
 		return parts:join(separator: '');
 	}
 
@@ -143,46 +143,46 @@ Class is TemplateStringExpander{
 		local String is quoteCh: '';
 		local Int is braceDepth: 0;
 		holeScanClosed: false;
-		while({ pos < rlen && !holeScanClosed }, {
+		while { pos < rlen && !holeScanClosed } {
 			local String is ch: raw:charAt(index: pos, default: '');
-			if({ quoteCh != '' }, {
+			if { quoteCh != '' } then {
 				holeParts:add(item: ch);
 				pos: pos + 1;
-				if({ ch == "\\" && pos < rlen }, {
+				if { ch == "\\" && pos < rlen } then {
 					holeParts:add(item: raw:charAt(index: pos, default: ''));
 					pos: pos + 1;
-				}, { if({ ch == quoteCh }, {
+				} else { if { ch == quoteCh } then {
 					quoteCh: '';
-				}); });
-			}, { if({ ch == '\'' || ch == '"' }, {
+				} }
+			} else { if { ch == '\'' || ch == '"' } then {
 				quoteCh: ch;
 				holeParts:add(item: ch);
 				pos: pos + 1;
-			}, { if({ ch == "{" }, {
+			} else { if { ch == "{" } then {
 				braceDepth: braceDepth + 1;
 				holeParts:add(item: ch);
 				pos: pos + 1;
-			}, { if({ ch == "}" && braceDepth > 0 }, {
+			} else { if { ch == "}" && braceDepth > 0 } then {
 				braceDepth: braceDepth - 1;
 				holeParts:add(item: ch);
 				pos: pos + 1;
-			}, { if({ ch == "}" && pos + 1 < rlen && raw:charAt(index: pos + 1, default: '') == "}" }, {
+			} else { if { ch == "}" && pos + 1 < rlen && raw:charAt(index: pos + 1, default: '') == "}" } then {
 				holeScanClosed: true;
 				pos: pos + 2;
-			}, {
+			} else {
 				holeParts:add(item: ch);
 				pos: pos + 1;
-			}); }); }); }); });
-		});
+			} } } } }
+		}
 		holeScanEndPos: pos;
 		return holeParts:join(separator: '');
 	}
 
 	## Desugars template-family string content ("..." and backtick heredocs).
 	Function of Expression is expandFancyString(String is raw, Token is originTok, Int is depth, Parser is parser){
-		if({ depth > 0 }, {
+		if { depth > 0 } then {
 			return Expression:StringLit(value: expandEscapesOnly(raw: raw, originTok: originTok, parser: parser));
-		});
+		}
 
 		local Int is sPos: 0;
 		local Int is rlen: raw:length();
@@ -191,73 +191,73 @@ Class is TemplateStringExpander{
 		local Array of String is holes: Array();
 		local TemplateEscapes is esc: TemplateEscapes();
 
-		while({ sPos < rlen }, {
+		while { sPos < rlen } {
 			local String is ch: raw:charAt(index: sPos, default: '');
-			if({ ch == "{" && sPos + 1 < rlen && raw:charAt(index: sPos + 1, default: '') == "{" }, {
+			if { ch == "{" && sPos + 1 < rlen && raw:charAt(index: sPos + 1, default: '') == "{" } then {
 				lits:add(item: litParts:join(separator: ''));
 				litParts: Array();
 				local String is holeTxt: scanHole(raw: raw, startPos: sPos + 2);
 				sPos: holeScanEndPos;
-				if({ !holeScanClosed }, {
+				if { !holeScanClosed } then {
 					parser:addError(tok: originTok, message: errText:errUnterminatedTemplateHole());
 					return Expression:StringLit(value: '');
-				});
+				}
 				holes:add(item: holeTxt);
-			}, { if({ ch == "\\" }, {
-				if({ sPos + 1 < rlen }, {
+			} else { if { ch == "\\" } then {
+				if { sPos + 1 < rlen } then {
 					local String is nextCh: raw:charAt(index: sPos + 1, default: '');
-					if({ nextCh == 'u' }, {
+					if { nextCh == 'u' } then {
 						litParts:add(item: expandUnicodeEscape(raw: raw, uPos: sPos + 2, originTok: originTok, parser: parser));
 						sPos: unicodeEscEndPos;
-					}, {
+					} else {
 						litParts:add(item: esc:expand(escaped: nextCh));
 						sPos: sPos + 2;
-					});
-				}, {
+					}
+				} else {
 					litParts:add(item: "\\");
 					sPos: sPos + 1;
-				});
-			}, {
+				}
+			} else {
 				litParts:add(item: ch);
 				sPos: sPos + 1;
-			}); });
-		});
+			} }
+		}
 
 		lits:add(item: litParts:join(separator: ''));
 		local Expression is acc: Expression:StringLit(value: lits:get(index: 0));
-		if({ holes:length() == 0 }, { return acc; });
+		if { holes:length() == 0 } then { return acc; }
 
 		local Int is k: 0;
-		repeat(count: holes:length(), worker: {
+		repeat holes:length() {
 			local Expression is holeE: parseTemplateExpression(text: holes:get(index: k), parser: parser);
 			local Expression is withHole: Expression:Binary(op: '.', left: acc, right: holeE);
 			local Expression is litE: Expression:StringLit(value: lits:get(index: k + 1));
 			acc: Expression:Binary(op: '.', left: withHole, right: litE);
 			k: k + 1;
-		});
+		}
 		return acc;
 	}
 
 	## Parses one template hole's text as a full Spec expression.
 	Function of Expression is parseTemplateExpression(String is text, Parser is parser){
 		local Expression is emptyE: Expression:StringLit(value: '');
-		if({ text:trim():length() == 0 }, {
+		if { text:trim():length() == 0 } then {
 			parser:addError(tok: parser:peek(), message: errText:errEmptyTemplateExpression());
 			return emptyE;
-		});
+		}
 		local Lexer is subLexer: Lexer(source: text);
 		local [Token] is subTokens: subLexer:tokenize();
-		if({ subLexer:hasErrors() }, {
+		if { subLexer:hasErrors() } then {
 			parser:addError(tok: parser:peek(), message: errText:errInvalidTemplateExpression());
 			return emptyE;
-		});
+		}
 		local Parser is subParser: Parser(tokens: subTokens);
 		subParser:setTemplateDepth(depth: 1);
 		local Expression is e: subParser:parseExpression();
-		if({ subParser:hasErrors() || subParser:peek():getTokenKind() != TokenKind:EOF }, {
+		if { subParser:hasErrors() || subParser:peek():getTokenKind() != TokenKind:EOF } then {
 			parser:addError(tok: parser:peek(), message: errText:errInvalidTemplateExpression());
 			return emptyE;
-		});
+		}
 		return e;
 	}
 }

@@ -31,84 +31,84 @@ Class is ExprTypeInferrer{
 	Function is bindContainerCallbackParams(String is targetType, String is method, Expression is expr){
 		local SemType is targetSem: tc:parseSemType(s: targetType);
 		local SemType is cbElemSem: SemTypes:ANY;
-		if({ targetSem:isArray() || targetSem:isList() }, {
+		if { targetSem:isArray() || targetSem:isList() } then {
 			local SemType is eSem: targetSem:elemType();
-			if({ !eSem:isEmpty() }, {
+			if { !eSem:isEmpty() } then {
 				cbElemSem: eSem;
-			});
-		});
+			}
+		}
 		local [NamedArg] is emptyArgs: [];
 		local CallData is cd: match(on: expr, when: [
 			Expression:Call: local Function of CallData(CallData is call){ return call; },
 			else: { CallData(target: Expression:Unknown, name: '', args: emptyArgs) }
 		]);
-		if({ !cbElemSem:isAny() && !cbElemSem:isEmpty() }, {
-			if({ method == 'fold' && cd:args:length() >= 2 }, {
+		if { !cbElemSem:isAny() && !cbElemSem:isEmpty() } then {
+			if { method == 'fold' && cd:args:length() >= 2 } then {
 				local NamedArg is a0: cd:args:get(index: 0);
 				local SemType is initSem: inferExpressionType(expr: a0:value);
 				local NamedArg is a1: cd:args:get(index: 1);
 				local Expression is av: a1:value;
 				match(on: av, when: [
 					Expression:AnonFn: local Function(Type is returnType, [Parameter] is params, [Statement] is body){
-						if({ params:length() >= 1 }, {
+						if { params:length() >= 1 } then {
 							local Parameter is p0: params:get(index: 0);
-							if({ p0:paramType:name == Primitive:ANY:value() || p0:paramType:name == '' }, {
+							if { p0:paramType:name == Primitive:ANY:value() || p0:paramType:name == '' } then {
 								p0:paramType: initSem:toAstType();
-							});
-						});
-						if({ params:length() >= 2 }, {
+							}
+						}
+						if { params:length() >= 2 } then {
 							local Parameter is p1: params:get(index: 1);
-							if({ p1:paramType:name == Primitive:ANY:value() || p1:paramType:name == '' }, {
+							if { p1:paramType:name == Primitive:ANY:value() || p1:paramType:name == '' } then {
 								p1:paramType: cbElemSem:toAstType();
-							});
-						});
+							}
+						}
 					},
 					else: {}
 				]);
-			}, {
-				times(count: cd:args:length(), worker: local Function(Int is ai){
+			} else {
+				times cd:args:length() { (Int is ai)
 					local Expression is av: cd:args:get(index: ai):value;
 					match(on: av, when: [
 						Expression:AnonFn: local Function(Type is returnType, [Parameter] is params, [Statement] is body){
-							times(count: params:length(), worker: local Function(Int is pi){
+							times params:length() { (Int is pi)
 								local Parameter is p: params:get(index: pi);
-								if({ p:paramType:name == Primitive:ANY:value() || p:paramType:name == '' }, {
+								if { p:paramType:name == Primitive:ANY:value() || p:paramType:name == '' } then {
 									p:paramType: cbElemSem:toAstType();
-								});
-							});
+								}
+							}
 						},
 						else: {}
 					]);
-				});
-			});
-		}, {
-			if({ targetSem:isMap() && method == 'each' }, {
+				}
+			}
+		} else {
+			if { targetSem:isMap() && method == 'each' } then {
 				local SemType is keySem: targetSem:mapKeyType();
 				local SemType is valSem: targetSem:mapValType();
 				local Type is keyNode: if({ !keySem:isEmpty() }, { keySem:toAstType() }, { Type(name: 'String') });
 				local Type is valNode: if({ !valSem:isEmpty() }, { valSem:toAstType() }, { Type(name: Primitive:STRING:value()) });
-				times(count: cd:args:length(), worker: local Function(Int is ai){
+				times cd:args:length() { (Int is ai)
 					local Expression is av: cd:args:get(index: ai):value;
 					match(on: av, when: [
 						Expression:AnonFn: local Function(Type is returnType, [Parameter] is params, [Statement] is body){
-							if({ params:length() >= 1 }, {
+							if { params:length() >= 1 } then {
 								local Parameter is p0: params:get(index: 0);
-								if({ p0:paramType:name == Primitive:ANY:value() || p0:paramType:name == '' }, {
+								if { p0:paramType:name == Primitive:ANY:value() || p0:paramType:name == '' } then {
 									p0:paramType: keyNode:clone();
-								});
-							});
-							if({ params:length() >= 2 }, {
+								}
+							}
+							if { params:length() >= 2 } then {
 								local Parameter is p1: params:get(index: 1);
-								if({ p1:paramType:name == Primitive:ANY:value() || p1:paramType:name == '' }, {
+								if { p1:paramType:name == Primitive:ANY:value() || p1:paramType:name == '' } then {
 									p1:paramType: valNode:clone();
-								});
-							});
+								}
+							}
 						},
 						else: {}
 					]);
-				});
-			});
-		});
+				}
+			}
+		}
 	}
 
 	## Infers and resolves the resulting type of an expression node,
@@ -129,53 +129,53 @@ Class is ExprTypeInferrer{
 
 	## directly, replacing the previous compiler's mutable container hint.
 	Function of SemType is inferIdentExpr(String is name){
-		if({ name == tc:names:selfIdent() }, {
+		if { name == tc:names:selfIdent() } then {
 			# A held member body has no instance
 			# — except a function-variable call target: the closure
 			# invocation never touches the instance.
-			if({ (tc:inHeldInit || tc:inHeldFunction) && !tc:inHeldFnVarTarget }, {
+			if { (tc:inHeldInit || tc:inHeldFunction) && !tc:inHeldFnVarTarget } then {
 				tc:addError(line: tc:currentLine, msg: 'A held member body has no instance: \':\' is not available.');
-			});
+			}
 			return tc:parseSemType(s: tc:currentClassName);
-		});
-		if({ tc:localVars:has(key: name) }, {
+		}
+		if { tc:localVars:has(key: name) } then {
 			return tc:localVars:get(key: name, default: SemTypes:ANY);
-		});
-		if({ tc:fieldTypes:has(key: name) }, {
+		}
+		if { tc:fieldTypes:has(key: name) } then {
 			# A held initializer has no instance: instance fields
 			# are not reachable from it.
-			if({ tc:inHeldInit }, {
+			if { tc:inHeldInit } then {
 				tc:addError(line: tc:currentLine, msg: "A held initializer has no instance: field '{{name}}' is not reachable from it.");
-			});
-			if({ tc:unassignedFields:has(key: name) }, {
+			}
+			if { tc:unassignedFields:has(key: name) } then {
 				tc:addError(line: tc:currentLine, msg: "Field '{{name}}' in class '{{tc:currentClassName}}' is read before being initialized.");
-			});
+			}
 			local String is owner: tc:findMemberOwnerClass(className: tc:currentClassName, memberName: name);
-			if({ owner != '' }, {
+			if { owner != '' } then {
 				tc:checkMemberVisibility(ownerClass: owner, member: tc:findAncestorMember(className: tc:currentClassName, memberName: name), memberName: name);
-			});
+			}
 			return tc:fieldTypes:get(key: name, default: SemTypes:ANY);
-		});
-		if({ tc:allEnumVariants:has(key: name) }, {
+		}
+		if { tc:allEnumVariants:has(key: name) } then {
 			return tc:parseSemType(s: tc:allEnumVariants:getString(key: name, default: Primitive:ANY:value()));
-		});
-		if({ tc:registeredClasses:has(key: name) }, {
+		}
+		if { tc:registeredClasses:has(key: name) } then {
 			return tc:parseSemType(s: name);
-		});
-		if({ tc:isPrimitive(t: name) }, {
+		}
+		if { tc:isPrimitive(t: name) } then {
 			return SemTypes:named(name: name);
-		});
-		if({ name != '' }, {
+		}
+		if { name != '' } then {
 			tc:addError(line: tc:currentLine, msg: "Undefined identifier '{{name}}'.");
-		});
+		}
 		return SemTypes:ANY;
 	}
 
 	Function of String is inferPathExpr([String] is segs){
 		local String is res: 'Any';
-		if({ segs:length() == 0 }, {
+		if { segs:length() == 0 } then {
 			return res;
-		});
+		}
 		local String is root: segs:get(index: 0);
 		local String is rootType: '';
 		# Held admission: the first segment after a class-name root resolved as a held field —
@@ -184,34 +184,34 @@ Class is ExprTypeInferrer{
 		local Boolean is chainResolved: false;
 		match(when: [
 			{ root == tc:names:selfIdent() }: {
-				if({ tc:inHeldInit || tc:inHeldFunction }, {
+				if { tc:inHeldInit || tc:inHeldFunction } then {
 					tc:addError(line: tc:currentLine, msg: 'A held member body has no instance: \':\' is not available.');
-				});
+				}
 				rootType: tc:currentClassName;
-				if({ segs:length() >= 2 && tc:unassignedFields:has(key: segs:get(index: 1)) }, {
+				if { segs:length() >= 2 && tc:unassignedFields:has(key: segs:get(index: 1)) } then {
 					tc:addError(line: tc:currentLine, msg: "Field '{{segs:get(index: 1)}}' in class '{{tc:currentClassName}}' is read before being initialized.");
-				});
-				if({ segs:length() >= 2 }, {
+				}
+				if { segs:length() >= 2 } then {
 					local String is fName: segs:get(index: 1);
-					if({ tc:lookupFieldType(className: tc:currentClassName, fieldName: fName) != '' }, {
+					if { tc:lookupFieldType(className: tc:currentClassName, fieldName: fName) != '' } then {
 						local String is fOwner: tc:findMemberOwnerClass(className: tc:currentClassName, memberName: fName);
-						if({ fOwner != '' }, {
+						if { fOwner != '' } then {
 							tc:checkMemberVisibility(ownerClass: fOwner, member: tc:findAncestorMember(className: tc:currentClassName, memberName: fName), memberName: fName);
-						});
-					}, {
-						if({ tc:findHeldMember(className: tc:currentClassName, memberName: fName):name != '' }, {
+						}
+					} else {
+						if { tc:findHeldMember(className: tc:currentClassName, memberName: fName):name != '' } then {
 							tc:addError(line: tc:currentLine, msg: "Held member '{{tc:currentClassName}}:{{fName}}' is class-scoped: reach it through the class name, not an instance.");
-						});
-					});
-				});
+						}
+					}
+				}
 			},
 			{ tc:localVars:has(key: root) }: {
 				rootType: tc:localVars:get(key: root, default: SemTypes:EMPTY):toKey();
 			},
 			{ tc:fieldTypes:has(key: root) }: {
-				if({ tc:unassignedFields:has(key: root) }, {
+				if { tc:unassignedFields:has(key: root) } then {
 					tc:addError(line: tc:currentLine, msg: "Field '{{root}}' in class '{{tc:currentClassName}}' is read before being initialized.");
-				});
+				}
 				rootType: tc:fieldTypes:get(key: root, default: SemTypes:EMPTY):toKey();
 			},
 			{ tc:allEnumNames:has(key: root) }: {
@@ -219,23 +219,23 @@ Class is ExprTypeInferrer{
 			},
 			{ tc:registeredClasses:has(key: root) }: {
 				rootType: root;
-				if({ segs:length() >= 2 }, {
+				if { segs:length() >= 2 } then {
 					local String is nestedQ: resolveNestedClassChain(root: root, segs: segs);
-					if({ nestedQ != '' }, {
+					if { nestedQ != '' } then {
 						rootType: nestedQ;
 						chainResolved: true;
-					});
-				});
+					}
+				}
 				local Member is heldM: Member(kind: MemberKind:FIELD);
-				if({ segs:length() >= 2 && !chainResolved }, {
+				if { segs:length() >= 2 && !chainResolved } then {
 					heldM: tc:findHeldMember(className: root, memberName: segs:get(index: 1));
-				});
+				}
 				match(when: [
 					{ heldM:name != '' && heldM:kind == MemberKind:FIELD }: {
 						local String is heldOwner: tc:findHeldOwnerClass(className: root, memberName: heldM:name);
-						if({ tc:inHeldInit && heldOwner == tc:currentClassName }, {
+						if { tc:inHeldInit && heldOwner == tc:currentClassName } then {
 							tc:addError(line: tc:currentLine, msg: "Held initializer of '{{tc:currentClassName}}' cannot reference held member '{{root}}:{{heldM:name}}' of the same class; the once-guards would deadlock.");
-						});
+						}
 						tc:checkMemberVisibility(ownerClass: heldOwner, member: heldM, memberName: heldM:name);
 						heldAdmitted: true;
 					},
@@ -250,16 +250,16 @@ Class is ExprTypeInferrer{
 							|| tc:lookupAnyMember(className: root, methodName: seg1):kind == MemberKind:METHOD;
 						local Boolean is builtinRoot: tc:isPrimitive(t: root) || root == 'Array' || root == 'Map' || root == 'List'
 							|| root == 'Str' || root == 'String' || root == 'SpecError' || root == 'Function' || root == 'LoopControl';
-						if({ !chainResolved && !tc:allEnumNames:has(key: root) && !builtinRoot && (resolver:name == '' || declaredInstance) }, {
+						if { !chainResolved && !tc:allEnumNames:has(key: root) && !builtinRoot && (resolver:name == '' || declaredInstance) } then {
 							tc:addError(line: tc:currentLine, msg: "Fields are not reachable through the class-name prefix '{{root}}'; only held members are (§2.3).");
 							rootType: '';
-						}, { if({ resolver:name != '' && !declaredInstance }, {
-							if({ tc:inHeldFunction && tc:currentMethodName == ContractMethod:RESOLVE_HELD:value() && root == tc:currentClassName }, {
+						} else { if { resolver:name != '' && !declaredInstance } then {
+							if { tc:inHeldFunction && tc:currentMethodName == ContractMethod:RESOLVE_HELD:value() && root == tc:currentClassName } then {
 								tc:addError(
 									line: tc:currentLine,
 									msg: "The resolution hook cannot resolve through its own class prefix ('{{root}}:{{seg1}}'); declare the member, or return it from the resolver directly."
 								);
-							});
+							}
 							tc:checkMemberVisibility(
 								ownerClass: tc:findHeldMethodOwner(className: root, methodName: ContractMethod:RESOLVE_HELD:value()),
 								member: resolver,
@@ -267,7 +267,7 @@ Class is ExprTypeInferrer{
 							);
 							res: tc:formatTypeString(t: resolver:memberType);
 							heldAdmitted: true;
-						}); });
+						} }
 					},
 					else: {}
 				]);
@@ -281,25 +281,25 @@ Class is ExprTypeInferrer{
 		local ClassInfo is chainCls: tc:findClass(name: root);
 		local Boolean is chainOk: chainCls:name != '';
 		local Int is chainIdx: 1;
-		while({ chainOk && chainIdx < segs:length() }, {
+		while { chainOk && chainIdx < segs:length() } {
 			local String is nextType: '';
-			times(count: chainCls:members:length(), worker: local Function(Int is mi){
+			times chainCls:members:length() { (Int is mi)
 				local Member is m: chainCls:members:get(index: mi);
-				if({ m:kind == MemberKind:CLASS && m:nestedClass:name == segs:get(index: chainIdx) }, {
+				if { m:kind == MemberKind:CLASS && m:nestedClass:name == segs:get(index: chainIdx) } then {
 					nextType: "{{chainCls:qualifiedName()}}:{{segs:get(index: chainIdx)}}";
-				});
-			});
-			if({ nextType != '' }, {
+				}
+			}
+			if { nextType != '' } then {
 				chainCls: tc:findClass(name: nextType);
-				if({ chainCls:name == '' }, { chainOk: false; });
+				if { chainCls:name == '' } then { chainOk: false; }
 				chainIdx: chainIdx + 1;
-			}, {
+			} else {
 				chainOk: false;
-			});
-		});
-		if({ chainOk && chainIdx == segs:length() }, {
+			}
+		}
+		if { chainOk && chainIdx == segs:length() } then {
 			return chainCls:qualifiedName();
-		});
+		}
 		return '';
 	}
 
@@ -308,34 +308,34 @@ Class is ExprTypeInferrer{
 	){
 		local String is currType: rootType;
 		local Int is pIdx: 1;
-		while({ !chainResolved && currType != '' && pIdx < segs:length() }, {
+		while { !chainResolved && currType != '' && pIdx < segs:length() } {
 			local String is seg: segs:get(index: pIdx);
 			local String is prevType: currType;
 			pIdx: pIdx + 1;
-			if({ !tc:allEnumNames:has(key: currType) }, {
+			if { !tc:allEnumNames:has(key: currType) } then {
 				currType: if({ heldAdmitted && pIdx == 2 }, {
 					tc:lookupHeldFieldType(className: currType, fieldName: seg)
 				}, {
 					tc:lookupFieldType(className: currType, fieldName: seg)
 				});
-				if({ currType == '' && !(heldAdmitted && pIdx == 2) }, {
+				if { currType == '' && !(heldAdmitted && pIdx == 2) } then {
 					local String is pBase: prevType:split(delimiter: ':'):get(index: 0);
 					if({ pBase != '' && pBase != Primitive:ANY:value() && tc:registeredClasses:has(key: pBase)
 						&& !isBindingDeclaration(cls: tc:findClass(name: pBase))
 						&& tc:findHeldMember(className: pBase, memberName: seg):name == '' }, {
 						tc:addError(line: tc:currentLine, msg: tc:errText:errMemberNotDeclared(member: seg, targetType: pBase));
 					});
-				});
-			});
-		});
-		if({ currType != '' }, { return currType; });
-		if({ segs:length() >= 2 && !heldAdmitted && rootType != '' && rootType != Primitive:ANY:value() }, {
+				}
+			}
+		}
+		if { currType != '' } then { return currType; }
+		if { segs:length() >= 2 && !heldAdmitted && rootType != '' && rootType != Primitive:ANY:value() } then {
 			local String is rBase: rootType:split(delimiter: ':'):get(index: 0);
 			local String is seg1: segs:get(index: 1);
-			if({ tc:registeredClasses:has(key: rBase) && tc:findHeldMember(className: rBase, memberName: seg1):name != '' }, {
+			if { tc:registeredClasses:has(key: rBase) && tc:findHeldMember(className: rBase, memberName: seg1):name != '' } then {
 				tc:addError(line: tc:currentLine, msg: "Held member '{{rBase}}:{{seg1}}' is class-scoped: reach it through the class name, not an instance.");
-			});
-		});
+			}
+		}
 		return fallback;
 	}
 
@@ -350,14 +350,14 @@ Class is ExprTypeInferrer{
 
 	Function of SemType is inferBinaryExpr(String is op, Expression is left, Expression is right, SemType is expected){
 		local SemType is leftExp: expected;
-		if({ leftExp:isEmpty() && isIfCallExpr(e: left) }, {
+		if { leftExp:isEmpty() && isIfCallExpr(e: left) } then {
 			leftExp: SemTypes:ANY;
-		});
+		}
 		local SemType is leftSem: inferExpressionType(expr: left, expected: leftExp);
 		local SemType is rightExp: expected;
-		if({ rightExp:isEmpty() && isIfCallExpr(e: right) }, {
+		if { rightExp:isEmpty() && isIfCallExpr(e: right) } then {
 			rightExp: if({ !leftSem:isEmpty() && !leftSem:isVoid() }, { leftSem }, { SemTypes:ANY });
-		});
+		}
 		local SemType is rightSem: inferExpressionType(expr: right, expected: rightExp);
 		local SemType is res: SemTypes:INT;
 		match(on: op, when: [
@@ -369,29 +369,29 @@ Class is ExprTypeInferrer{
 				local Boolean is isRel: op == '<' || op == '<=' || op == '>' || op == '>=';
 				local Boolean is leftStr: leftSem:isStringLike();
 				local Boolean is rightStr: rightSem:isStringLike();
-				if({ isRel && (leftStr || rightStr) && !(leftStr && rightStr) }, {
+				if { isRel && (leftStr || rightStr) && !(leftStr && rightStr) } then {
 					tc:addError(line: tc:currentLine, msg: "Relational operator '{{op}}' requires two String operands (got '{{leftSem:toKey()}}' and '{{rightSem:toKey()}}').");
-				});
-				if({ op != 'is' && leftSem:isNumeric() && rightSem:isNumeric() && !leftSem:equals(other: rightSem) }, {
+				}
+				if { op != 'is' && leftSem:isNumeric() && rightSem:isNumeric() && !leftSem:equals(other: rightSem) } then {
 					tc:addError(line: tc:currentLine, msg: "Operator '{{op}}' cannot mix '{{leftSem:toKey()}}' and '{{rightSem:toKey()}}'; cast both operands to the same numeric type.");
-				});
+				}
 			},
 			['&&', '||']: {
 				res: SemTypes:BOOLEAN;
 			},
 			['+', '-', '*', '/', '%']: {
-				if({ leftSem:isNumeric() && rightSem:isNumeric() && !leftSem:equals(other: rightSem) }, {
+				if { leftSem:isNumeric() && rightSem:isNumeric() && !leftSem:equals(other: rightSem) } then {
 					tc:addError(line: tc:currentLine, msg: "Operator '{{op}}' cannot mix '{{leftSem:toKey()}}' and '{{rightSem:toKey()}}'; cast both operands to the same numeric type.");
-				});
-				if({ leftSem:isNumeric() }, {
+				}
+				if { leftSem:isNumeric() } then {
 					res: leftSem;
-				}, {
-					if({ rightSem:isNumeric() }, {
+				} else {
+					if { rightSem:isNumeric() } then {
 						res: rightSem;
-					}, {
+					} else {
 						res: SemTypes:INT;
-					});
-				});
+					}
+				}
 			},
 			['&', '|', '^']: {
 				res: if({ leftSem:isIntLike() }, { leftSem }, { if({ rightSem:isIntLike() }, { rightSem }, { SemTypes:INT }) });
@@ -400,9 +400,9 @@ Class is ExprTypeInferrer{
 					local String is msg: tc:errText:errBitwiseOperandsInt(op: op, leftT: leftSem:toKey(), rightT: rightSem:toKey());
 					tc:addError(line: tc:currentLine, msg: msg);
 				}, {
-					if({ leftSem:isIntLike() && rightSem:isIntLike() && !leftSem:equals(other: rightSem) }, {
+					if { leftSem:isIntLike() && rightSem:isIntLike() && !leftSem:equals(other: rightSem) } then {
 						tc:addError(line: tc:currentLine, msg: "Operator '{{op}}' cannot mix '{{leftSem:toKey()}}' and '{{rightSem:toKey()}}'; cast both operands to the same integer type.");
-					});
+					}
 				});
 			},
 			['<<', '>>']: {
@@ -424,75 +424,75 @@ Class is ExprTypeInferrer{
 		local SemType is innerSem: inferExpressionType(expr: inner);
 		local String is src: if({ !innerSem:isEmpty() }, { innerSem:toKey() }, { Primitive:ANY:value() });
 		local Boolean is isFormat: target == 'Hex' || target == 'Bin' || target == 'Oct';
-		if({ args:length() > 0 && !isFormat }, {
+		if { args:length() > 0 && !isFormat } then {
 			tc:addError(line: tc:currentLine, msg: "Cast 'as {{target}}' takes no arguments.");
-		});
-		if({ isFormat }, {
-			if({ args:length() > 1 }, {
+		}
+		if { isFormat } then {
+			if { args:length() > 1 } then {
 				tc:addError(line: tc:currentLine, msg: "Cast 'as {{target}}' accepts at most one width argument.");
-			});
-			if({ src != 'Any' && src != 'String' && src != 'Str' && src != Primitive:INT:value() }, {
+			}
+			if { src != 'Any' && src != 'String' && src != 'Str' && src != Primitive:INT:value() } then {
 				tc:addError(line: tc:currentLine, msg: "Cast 'as {{target}}' requires an Int or String operand (got '{{src}}').");
-			});
+			}
 			return if({ src == 'String' || src == 'Str' }, { Primitive:INT:value() }, { 'String' });
-		});
-		if({ tc:allEnumNames:has(key: target) }, {
+		}
+		if { tc:allEnumNames:has(key: target) } then {
 			tc:addError(line: tc:currentLine, msg: "Cannot cast to enum '{{target}}'; construct a variant instead.");
 			return target;
-		});
-		if({ tc:castableMethod(srcType: src, target: target) != '' }, {
+		}
+		if { tc:castableMethod(srcType: src, target: target) != '' } then {
 			return target;
-		});
-		if({ tc:isPrimitive(t: target) && target != Primitive:ANY:value() }, {
-			if({ !tc:isCastable(src: src, target: target) }, {
+		}
+		if { tc:isPrimitive(t: target) && target != Primitive:ANY:value() } then {
+			if { !tc:isCastable(src: src, target: target) } then {
 				tc:addError(line: tc:currentLine, msg: "Cannot cast '{{src}}' to '{{target}}'.");
-			});
+			}
 			return target;
-		});
+		}
 		local String is castRoot: target;
 		local Int is castOf: castRoot:indexOf(search: ' of ', default: -1);
-		if({ castOf > 0 }, {
+		if { castOf > 0 } then {
 			castRoot: castRoot:substring(start: 0, end: castOf);
-		});
+		}
 		local Boolean is knownCastCls: tc:registeredClasses:has(key: target)
 			|| tc:registeredClasses:has(key: target:split(delimiter: ':'):get(index: 0))
 			|| tc:registeredClasses:has(key: castRoot);
-		if({ knownCastCls }, {
+		if { knownCastCls } then {
 			local Boolean is related: src == Primitive:ANY:value()
 				|| tc:isSubclassOf(subName: src, baseName: target)
 				|| tc:isSubclassOf(subName: target, baseName: src)
 				|| tc:isSubclassOf(subName: src, baseName: castRoot)
 				|| tc:isSubclassOf(subName: castRoot, baseName: src);
-			if({ !related }, {
+			if { !related } then {
 				tc:addError(line: tc:currentLine, msg: "Cannot cast '{{src}}' to unrelated class '{{target}}'.");
-			});
+			}
 			return target;
-		});
-		if({ tc:strListHas(xs: tc:currentClassDef:typeParams, target: target) || tc:currentMethodTypeParams:has(key: target) }, {
+		}
+		if { tc:strListHas(xs: tc:currentClassDef:typeParams, target: target) || tc:currentMethodTypeParams:has(key: target) } then {
 			return target;
-		});
+		}
 		tc:addError(line: tc:currentLine, msg: "Unknown cast target '{{target}}'.");
 		return 'Any';
 	}
 
 	Function of SemType is inferUnaryExpr(String is op, Expression is operand){
 		local SemType is innerSem: inferExpressionType(expr: operand);
-		if({ op == '~' && !innerSem:isEmpty() && !innerSem:isAny() && !innerSem:isIntLike() }, {
+		if { op == '~' && !innerSem:isEmpty() && !innerSem:isAny() && !innerSem:isIntLike() } then {
 			local String is msg: tc:errText:errBitwiseComplementInt(innerT: innerSem:toKey());
 			tc:addError(line: tc:currentLine, msg: msg);
-		});
-		if({ op == '++' || op == '--' || op == 'post++' || op == 'post--' }, {
-			if({ !innerSem:isEmpty() && !innerSem:isAny() && !innerSem:isIntLike() }, {
+		}
+		if { op == '++' || op == '--' || op == 'post++' || op == 'post--' } then {
+			if { !innerSem:isEmpty() && !innerSem:isAny() && !innerSem:isIntLike() } then {
 				local String is msg: tc:errText:errOperatorRequiresInt(op: op, innerT: innerSem:toKey());
 				tc:addError(line: tc:currentLine, msg: msg);
-			});
-			if({ tc:inLazyBlock && !tc:isLazyLocalTarget(expr: operand) }, {
+			}
+			if { tc:inLazyBlock && !tc:isLazyLocalTarget(expr: operand) } then {
 				tc:addError(line: tc:currentLine, msg: "Cannot modify external state inside a 'lazy' initializer; 'lazy' blocks have read-only access to outer variables and fields.");
-			});
-		});
-		if({ op == '!' }, {
+			}
+		}
+		if { op == '!' } then {
 			return SemTypes:BOOLEAN;
-		});
+		}
 		return innerSem;
 	}
 
@@ -501,110 +501,110 @@ Class is ExprTypeInferrer{
 		local SemType is elemSem: if({ hasExpectedList }, { expSem:elemType() }, { SemTypes:EMPTY });
 		local String is elemT: elemSem:toKey();
 		local Array of String is itemTypes: Array();
-		times(count: items:length(), worker: local Function(Int is ii){
+		times items:length() { (Int is ii)
 			local SemType is itemSem: inferExpressionType(expr: items:get(index: ii), expected: elemSem);
-			if({ itemSem:isVoid() }, {
+			if { itemSem:isVoid() } then {
 				tc:addError(line: tc:currentLine, msg: 'List elements cannot be void.');
-			}, {
-				if({ !itemSem:isEmpty() && !itemSem:isAny() }, {
+			} else {
+				if { !itemSem:isEmpty() && !itemSem:isAny() } then {
 					itemTypes:add(item: itemSem:toKey());
-				});
-			});
-		});
+				}
+			}
+		}
 		local String is unifiedElemType: if({ hasExpectedList && elemSem:isUnion() }, { elemT }, { tc:unifyArrayElementTypes(elemTypes: itemTypes) });
-		if({ hasExpectedList }, {
-			if({ elemT != '' && elemT != Primitive:ANY:value() }, {
+		if { hasExpectedList } then {
+			if { elemT != '' && elemT != Primitive:ANY:value() } then {
 				itemTypes:each(action: local Function(String is itemT){
 					local Boolean is elemOk: tc:isAssignable(target: elemT, source: itemT);
-					if({ elemSem:isPrimitive() && !elemSem:isFunction() && itemT != elemT }, {
+					if { elemSem:isPrimitive() && !elemSem:isFunction() && itemT != elemT } then {
 						elemOk: false;
-					});
-					if({ !elemOk }, {
+					}
+					if { !elemOk } then {
 						tc:addError(line: tc:currentLine, msg: "Cannot assign 'List:{{itemT}}' to 'List:{{elemT}}'.");
-					});
+					}
 				});
-			});
-			if({ elemSem:isEmpty() && unifiedElemType != '' }, {
+			}
+			if { elemSem:isEmpty() && unifiedElemType != '' } then {
 				return ('List:' . unifiedElemType):intern();
-			});
+			}
 			return expSem:toKey();
-		});
-		if({ unifiedElemType != '' }, {
+		}
+		if { unifiedElemType != '' } then {
 			return ('List:' . unifiedElemType):intern();
-		});
+		}
 		return 'List';
 	}
 
 	Function of SemType is inferMapLitExpr([Expression] is keys, [Expression] is values, SemType is expSem){
-		if({ expSem:isMap() }, {
+		if { expSem:isMap() } then {
 			local SemType is keySem: expSem:mapKeyType();
 			local SemType is valSem: expSem:mapValType();
-			times(count: keys:length(), worker: local Function(Int is ki){
+			times keys:length() { (Int is ki)
 				local SemType is kSem: inferExpressionType(expr: keys:get(index: ki));
-				if({ !keySem:isEmpty() && !kSem:isEmpty() && !kSem:isAny() && !tc:isAssignableSem(targetSem: keySem, sourceSem: kSem) }, {
+				if { !keySem:isEmpty() && !kSem:isEmpty() && !kSem:isAny() && !tc:isAssignableSem(targetSem: keySem, sourceSem: kSem) } then {
 					local String is kDisplay: if({ !keySem:isEmpty() }, { keySem:toKey() }, { 'String' });
 					tc:addError(line: tc:currentLine, msg: "Cannot assign '{{kSem:toKey()}}' key to 'Map:{{kDisplay}}:{{valSem:toKey()}}'.");
-				});
-			});
-			times(count: values:length(), worker: local Function(Int is vi){
+				}
+			}
+			times values:length() { (Int is vi)
 				local SemType is vSem: inferExpressionType(expr: values:get(index: vi));
-				if({ !valSem:isEmpty() && !vSem:isEmpty() && !vSem:isAny() && !tc:isAssignableSem(targetSem: valSem, sourceSem: vSem) }, {
+				if { !valSem:isEmpty() && !vSem:isEmpty() && !vSem:isAny() && !tc:isAssignableSem(targetSem: valSem, sourceSem: vSem) } then {
 					local String is kDisplay: if({ !keySem:isEmpty() }, { keySem:toKey() }, { 'String' });
 					tc:addError(line: tc:currentLine, msg: "Cannot assign 'Map:{{kDisplay}}:{{vSem:toKey()}}' to 'Map:{{kDisplay}}:{{valSem:toKey()}}'.");
-				});
-			});
+				}
+			}
 			return expSem;
-		});
+		}
 		local SemType is firstKeySem: SemTypes:EMPTY;
 		local SemType is firstValSem: SemTypes:EMPTY;
-		times(count: keys:length(), worker: local Function(Int is ki){
+		times keys:length() { (Int is ki)
 			local SemType is kSem: inferExpressionType(expr: keys:get(index: ki));
-			if({ firstKeySem:isEmpty() && !kSem:isEmpty() && !kSem:isAny() }, {
+			if { firstKeySem:isEmpty() && !kSem:isEmpty() && !kSem:isAny() } then {
 				firstKeySem: kSem;
-			});
-		});
-		times(count: values:length(), worker: local Function(Int is vi){
+			}
+		}
+		times values:length() { (Int is vi)
 			local SemType is vSem: inferExpressionType(expr: values:get(index: vi));
-			if({ firstValSem:isEmpty() && !vSem:isEmpty() && !vSem:isAny() }, {
+			if { firstValSem:isEmpty() && !vSem:isEmpty() && !vSem:isAny() } then {
 				firstValSem: vSem;
-			});
-		});
+			}
+		}
 		return SemTypes:mapOf(key: firstKeySem, val: firstValSem);
 	}
 
 	Function of SemType is inferFieldAccessExpr(Expression is target, String is fName){
 		local SemType is leftSem: inferExpressionType(expr: target);
-		if({ leftSem:isEmpty() || leftSem:isAny() || leftSem:isPrimitive() }, {
+		if { leftSem:isEmpty() || leftSem:isAny() || leftSem:isPrimitive() } then {
 			return SemTypes:ANY;
-		});
+		}
 		local String is faBase: leftSem:baseName();
 		local String is fOwner: tc:findMemberOwnerClass(className: faBase, memberName: fName);
-		if({ fOwner != '' }, {
+		if { fOwner != '' } then {
 			tc:checkMemberVisibility(ownerClass: fOwner, member: tc:findAncestorMember(className: faBase, memberName: fName), memberName: fName);
-		});
+		}
 		local SemType is fSem: tc:lookupFieldSemType(recvSem: leftSem, fieldName: fName);
-		if({ fSem:isEmpty() && tc:registeredClasses:has(key: faBase) }, {
-			if({ tc:findHeldMember(className: faBase, memberName: fName):name != '' }, {
+		if { fSem:isEmpty() && tc:registeredClasses:has(key: faBase) } then {
+			if { tc:findHeldMember(className: faBase, memberName: fName):name != '' } then {
 				tc:addError(line: tc:currentLine, msg: "Held member '{{faBase}}:{{fName}}' is class-scoped: reach it through the class name, not an instance.");
-			}, {
-				if({ !tc:allEnumNames:has(key: faBase) && !isBindingDeclaration(cls: tc:findClass(name: faBase)) }, {
+			} else {
+				if { !tc:allEnumNames:has(key: faBase) && !isBindingDeclaration(cls: tc:findClass(name: faBase)) } then {
 					tc:addError(line: tc:currentLine, msg: tc:errText:errMemberNotDeclared(member: fName, targetType: faBase));
-				});
-			});
-		});
+				}
+			}
+		}
 		return if({ !fSem:isEmpty() }, { fSem }, { SemTypes:ANY });
 	}
 
 	Function of SemType is inferIndexExpr(Expression is target, Expression is index){
 		local SemType is leftSem: inferExpressionType(expr: target);
 		inferExpressionType(expr: index);
-		if({ leftSem:isArray() && leftSem:isGeneric() }, {
+		if { leftSem:isArray() && leftSem:isGeneric() } then {
 			return leftSem:elemType();
-		});
-		if({ leftSem:isMap() }, {
+		}
+		if { leftSem:isMap() } then {
 			local SemType is mvSem: leftSem:mapValType();
 			return if({ !mvSem:isEmpty() }, { mvSem }, { SemTypes:STRING });
-		});
+		}
 		return SemTypes:ANY;
 	}
 
@@ -615,12 +615,12 @@ Class is ExprTypeInferrer{
 			savedVars:set(key: k, value: tc:localVars:get(key: k, default: SemTypes:EMPTY));
 		});
 		local Map of String is savedLazyVars: Map();
-		if({ tc:inLazyBlock }, {
+		if { tc:inLazyBlock } then {
 			local Array of String is lazyKeys: tc:lazyLocalVars:keys();
 			lazyKeys:each(action: local Function(String is k){
 				savedLazyVars:set(key: k, value: tc:lazyLocalVars:getString(key: k));
 			});
-		});
+		}
 		local String is savedRet: tc:currentMethodReturnType;
 		local Expression is savedAnonNode: tc:currentAnonNode;
 		tc:currentAnonNode: expr;
@@ -629,71 +629,71 @@ Class is ExprTypeInferrer{
 
 		local Boolean is savedInBranch: tc:inBranchClosure;
 		local Boolean is savedInValueBranch: tc:inValueBranch;
-		if({ !tc:inBranchClosure }, {
+		if { !tc:inBranchClosure } then {
 			local SemType is expSem: tc:parseSemType(s: expected);
-			if({ expSem:hasFunctionReturn() && tc:isVoid(t: tc:resolveReturnType(t: returnType)) }, {
+			if { expSem:hasFunctionReturn() && tc:isVoid(t: tc:resolveReturnType(t: returnType)) } then {
 				returnType:name: expSem:functionReturn():toKey();
 				returnType:params: [];
-			});
+			}
 			tc:currentMethodReturnType: tc:resolveReturnType(t: returnType);
-		});
+		}
 		tc:inBranchClosure: false;
 		tc:inValueBranch: false;
-		times(count: params:length(), worker: local Function(Int is pi){
+		times params:length() { (Int is pi)
 			local Parameter is p: params:get(index: pi);
 			local SemType is pSem: tc:semTypeFromAst(t: p:paramType);
 			tc:localVars:set(key: p:name, value: pSem);
-			if({ tc:inLazyBlock }, {
+			if { tc:inLazyBlock } then {
 				tc:lazyLocalVars:set(key: p:name, value: pSem:toKey());
-			});
-		});
+			}
+		}
 		local Int is bodyLen: body:length();
-		times(count: bodyLen, worker: local Function(Int is bodyIdx){
+		times bodyLen { (Int is bodyIdx)
 			local Statement is s: body:get(index: bodyIdx);
 			tc:anonDepth: tc:anonDepth + 1;
-			if({ savedInValueBranch && bodyIdx == bodyLen - 1 }, {
+			if { savedInValueBranch && bodyIdx == bodyLen - 1 } then {
 				tc:checkingValueYield: true;
-			});
+			}
 			tc:checkStatement(stmt: s);
 			tc:checkingValueYield: false;
 			tc:anonDepth: tc:anonDepth - 1;
-		});
+		}
 		tc:inBranchClosure: savedInBranch;
 		tc:inValueBranch: savedInValueBranch;
 
 		tc:localVars: savedVars;
-		if({ tc:inLazyBlock }, {
+		if { tc:inLazyBlock } then {
 			tc:lazyLocalVars: savedLazyVars;
-		});
+		}
 		tc:currentMethodReturnType: savedRet;
 		local Int is lastIdx: body:length() - 1;
-		if({ lastIdx >= 0 }, {
+		if { lastIdx >= 0 } then {
 			local Statement is lastStmt: body:get(index: lastIdx);
 			match(on: lastStmt, when: [
 				Statement:Expr: local Function(Expression is exprStmt){
 					local String is lastT: exprStmt:getSemType():toKey();
 					local String is curRetT: tc:resolveReturnType(t: returnType);
-					if({ tc:isVoid(t: curRetT) }, {
-						if({ lastT != '' && !tc:isVoid(t: lastT) }, {
+					if { tc:isVoid(t: curRetT) } then {
+						if { lastT != '' && !tc:isVoid(t: lastT) } then {
 							returnType:name: lastT;
 							returnType:params: [];
-						});
-					}, {
-						if({ lastT != '' && !tc:isAssignable(target: curRetT, source: lastT) }, {
+						}
+					} else {
+						if { lastT != '' && !tc:isAssignable(target: curRetT, source: lastT) } then {
 							local String is msg: tc:errText:errClosureReturnType(actual: lastT, expected: curRetT);
 							tc:addError(line: tc:currentLine, msg: msg);
-						});
-					});
+						}
+					}
 				},
 				else: {}
 			]);
-		});
+		}
 		tc:currentAnonNode: savedAnonNode;
 		tc:checkingValueYield: savedYieldFlag;
 		local String is anonRetStr: tc:resolveReturnType(t: returnType);
-		if({ anonRetStr != '' && !tc:isVoid(t: anonRetStr) }, {
+		if { anonRetStr != '' && !tc:isVoid(t: anonRetStr) } then {
 			return "Function:{{anonRetStr}}";
-		});
+		}
 		return 'Function';
 	}
 
@@ -712,9 +712,9 @@ Class is ExprTypeInferrer{
 				isUsingAs: true;
 			}
 		], default: {});
-		if({ isUsingAs }, {
+		if { isUsingAs } then {
 			return SemTypes:EMPTY;
-		});
+		}
 
 		local Boolean is stampedDirect: false;
 		match(on: expr, when: [
@@ -772,9 +772,9 @@ Class is ExprTypeInferrer{
 			}
 		], default: {});
 
-		if({ !stampedDirect }, {
+		if { !stampedDirect } then {
 			expr:setSemType(st: resSem);
-		});
+		}
 		return resSem;
 	}
 }

@@ -29,35 +29,35 @@ Class is TypeAssignability{
 		tc:classByNested: Map();
 		local Int is count: tc:programClasses:length();
 		local Int is i: 0;
-		while({ i < count }, {
+		while { i < count } {
 			local ClassInfo is c: tc:programClasses:get(index: i);
 			local String is cNs: c:namespaceJoined();
-			if({ cNs != '' && c:outerName == '' }, {
+			if { cNs != '' && c:outerName == '' } then {
 				local Array of String is nsArr: tc:nsToClasses:get(key: cNs, default: Array());
 				nsArr:add(item: c:name);
 				tc:nsToClasses:set(key: cNs, value: nsArr);
-			});
+			}
 			local String is q: "{{c:namespaceJoined()}}:{{c:name}}";
-			if({ !tc:classByQual:has(key: q) }, {
+			if { !tc:classByQual:has(key: q) } then {
 				tc:classByQual:set(key: q, value: c);
-			});
+			}
 			local String is nq: c:qualifiedName();
-			if({ nq != c:name && !tc:classByNested:has(key: nq) }, {
+			if { nq != c:name && !tc:classByNested:has(key: nq) } then {
 				tc:classByNested:set(key: nq, value: c);
-			});
+			}
 			local Array of String is cSegs: c:namespaceSegments();
 			local Boolean is isFloor: cSegs:length() > 0 && cSegs:get(index: cSegs:length() - 1) == 'sysinternal';
-			if({ !isFloor }, {
-				if({ !tc:classByBare:has(key: c:name) }, {
+			if { !isFloor } then {
+				if { !tc:classByBare:has(key: c:name) } then {
 					tc:classByBare:set(key: c:name, value: c);
-				});
-			}, {
-				if({ !tc:classByFloor:has(key: c:name) }, {
+				}
+			} else {
+				if { !tc:classByFloor:has(key: c:name) } then {
 					tc:classByFloor:set(key: c:name, value: c);
-				});
-			});
+				}
+			}
 			i++;
-		});
+		}
 	}
 
 	## Finds a class descriptor by name.
@@ -67,37 +67,37 @@ Class is TypeAssignability{
 	Function of ClassInfo is findClass(String is name){
 		local ClassInfo is emptyRes: ClassInfo(name: '', baseClass: '', members: []);
 		local Boolean is hasColon: name:contains(needle: ':');
-		if({ hasColon }, {
-			if({ tc:classByQual:has(key: name) }, {
+		if { hasColon } then {
+			if { tc:classByQual:has(key: name) } then {
 				return tc:classByQual:get(key: name, default: emptyRes);
-			});
-			if({ tc:classByNested:has(key: name) }, {
+			}
+			if { tc:classByNested:has(key: name) } then {
 				return tc:classByNested:get(key: name, default: emptyRes);
-			});
+			}
 			return emptyRes;
-		});
-		if({ tc:currentClassDef:name != '' }, {
-			if({ tc:currentClassDef:name == name }, {
+		}
+		if { tc:currentClassDef:name != '' } then {
+			if { tc:currentClassDef:name == name } then {
 				return tc:currentClassDef;
-			});
+			}
 			local String is impQ: tc:currentImportQualified(bareName: name);
-			if({ impQ != '' && !impQ:contains(needle: 'sysinternal:') && tc:classByQual:has(key: impQ) }, {
+			if { impQ != '' && !impQ:contains(needle: 'sysinternal:') && tc:classByQual:has(key: impQ) } then {
 				return tc:classByQual:get(key: impQ, default: emptyRes);
-			});
+			}
 			local String is curNs: tc:currentClassDef:namespaceJoined();
-			if({ curNs != '' && !curNs:endsWith(suffix: 'sysinternal') }, {
+			if { curNs != '' && !curNs:endsWith(suffix: 'sysinternal') } then {
 				local String is sameQ: "{{curNs}}:{{name}}";
-				if({ tc:classByQual:has(key: sameQ) }, {
+				if { tc:classByQual:has(key: sameQ) } then {
 					return tc:classByQual:get(key: sameQ, default: emptyRes);
-				});
-			});
-		});
-		if({ tc:classByBare:has(key: name) }, {
+				}
+			}
+		}
+		if { tc:classByBare:has(key: name) } then {
 			return tc:classByBare:get(key: name, default: emptyRes);
-		});
-		if({ tc:classByFloor:has(key: name) }, {
+		}
+		if { tc:classByFloor:has(key: name) } then {
 			return tc:classByFloor:get(key: name, default: emptyRes);
-		});
+		}
 		return emptyRes;
 	}
 
@@ -105,9 +105,9 @@ Class is TypeAssignability{
 	## `using` imports first and never returning [childCls] itself.
 	## Returns a unique lookup key for [cls] that round-trips through [findClass].
 	Function of String is classLookupKey(ClassInfo is cls){
-		if({ cls:outerName != '' }, { return cls:qualifiedName(); });
+		if { cls:outerName != '' } then { return cls:qualifiedName(); }
 		local String is ns: cls:namespaceJoined();
-		if({ ns != '' }, { return ns . ':' . cls:name; });
+		if { ns != '' } then { return ns . ':' . cls:name; }
 		return cls:name;
 	}
 
@@ -115,50 +115,50 @@ Class is TypeAssignability{
 	Function of String is directImportQualifiedFor(ClassInfo is cls, String is bareName){
 		local String is found: '';
 		local Int is mi: 0;
-		while({ found == '' && mi < cls:members:length() }, {
+		while { found == '' && mi < cls:members:length() } {
 			local Member is m: cls:members:get(index: mi);
-			if({ m:name == 'using' && m:hasInit }, {
+			if { m:name == 'using' && m:hasInit } then {
 				match(on: m:initExpr, when: [
 					Expression:ArrayLit: local Function([Expression] is items){
 						local Int is ii: 0;
-						while({ found == '' && ii < items:length() }, {
+						while { found == '' && ii < items:length() } {
 							match(on: items:get(index: ii), when: [
 								Expression:ArrayLit: local Function([Expression] is segs){
 									local String is nsJoined: '';
 									local Boolean is hasName: false;
-									times(count: segs:length(), worker: local Function(Int is si){
+									times segs:length() { (Int is si)
 										match(on: segs:get(index: si), when: [
 											Expression:StringLit: local Function(String is s){
-												if({ s != '*' }, {
+												if { s != '*' } then {
 													nsJoined: if({ nsJoined == '' }, { s }, { nsJoined . ':' . s });
-												});
+												}
 											},
 											Expression:Ident: local Function(String is s){
-												if({ s == bareName }, { hasName: true; });
+												if { s == bareName } then { hasName: true; }
 											},
 											Expression:ArrayLit: local Function([Expression] is grpItems){
-												times(count: grpItems:length(), worker: local Function(Int is gi){
+												times grpItems:length() { (Int is gi)
 													match(on: grpItems:get(index: gi), when: [
 														Expression:Ident: local Function(String is gs){
-															if({ gs == bareName }, { hasName: true; });
+															if { gs == bareName } then { hasName: true; }
 														}
 													], default: {});
-												});
+												}
 											}
 										], default: {});
-									});
-									if({ hasName && nsJoined != '' }, {
+									}
+									if { hasName && nsJoined != '' } then {
 										found: "{{nsJoined}}:{{bareName}}";
-									});
+									}
 								}
 							], default: {});
 							ii++;
-						});
+						}
 					}
 				], default: {});
-			});
+			}
 			mi++;
-		});
+		}
 		return found;
 	}
 
@@ -166,40 +166,40 @@ Class is TypeAssignability{
 	## `using` imports first and never returning [childCls] itself.
 	Function of ClassInfo is findBaseClass(ClassInfo is childCls, String is baseName){
 		local ClassInfo is emptyRes: ClassInfo(name: '', baseClass: '', members: []);
-		if({ baseName == '' }, { return emptyRes; });
+		if { baseName == '' } then { return emptyRes; }
 		local String is selfQ: classLookupKey(cls: childCls);
-		if({ baseName:contains(needle: ':') }, {
-			if({ tc:classByQual:has(key: baseName) }, {
+		if { baseName:contains(needle: ':') } then {
+			if { tc:classByQual:has(key: baseName) } then {
 				local ClassInfo is cand: tc:classByQual:get(key: baseName, default: emptyRes);
-				if({ classLookupKey(cls: cand) != selfQ }, { return cand; });
-			});
-			if({ tc:classByNested:has(key: baseName) }, {
+				if { classLookupKey(cls: cand) != selfQ } then { return cand; }
+			}
+			if { tc:classByNested:has(key: baseName) } then {
 				local ClassInfo is cand: tc:classByNested:get(key: baseName, default: emptyRes);
-				if({ classLookupKey(cls: cand) != selfQ }, { return cand; });
-			});
+				if { classLookupKey(cls: cand) != selfQ } then { return cand; }
+			}
 			return emptyRes;
-		});
+		}
 		local String is impQ: directImportQualifiedFor(cls: childCls, bareName: baseName);
-		if({ impQ != '' && !impQ:contains(needle: 'sysinternal:') && tc:classByQual:has(key: impQ) }, {
+		if { impQ != '' && !impQ:contains(needle: 'sysinternal:') && tc:classByQual:has(key: impQ) } then {
 			local ClassInfo is cand: tc:classByQual:get(key: impQ, default: emptyRes);
-			if({ classLookupKey(cls: cand) != selfQ }, { return cand; });
-		});
+			if { classLookupKey(cls: cand) != selfQ } then { return cand; }
+		}
 		local String is curNs: childCls:namespaceJoined();
-		if({ curNs != '' && !curNs:endsWith(suffix: 'sysinternal') }, {
+		if { curNs != '' && !curNs:endsWith(suffix: 'sysinternal') } then {
 			local String is sameQ: "{{curNs}}:{{baseName}}";
-			if({ tc:classByQual:has(key: sameQ) }, {
+			if { tc:classByQual:has(key: sameQ) } then {
 				local ClassInfo is cand: tc:classByQual:get(key: sameQ, default: emptyRes);
-				if({ classLookupKey(cls: cand) != selfQ }, { return cand; });
-			});
-		});
-		if({ tc:classByBare:has(key: baseName) }, {
+				if { classLookupKey(cls: cand) != selfQ } then { return cand; }
+			}
+		}
+		if { tc:classByBare:has(key: baseName) } then {
 			local ClassInfo is cand: tc:classByBare:get(key: baseName, default: emptyRes);
-			if({ classLookupKey(cls: cand) != selfQ }, { return cand; });
-		});
-		if({ tc:classByFloor:has(key: baseName) }, {
+			if { classLookupKey(cls: cand) != selfQ } then { return cand; }
+		}
+		if { tc:classByFloor:has(key: baseName) } then {
 			local ClassInfo is cand: tc:classByFloor:get(key: baseName, default: emptyRes);
-			if({ classLookupKey(cls: cand) != selfQ }, { return cand; });
-		});
+			if { classLookupKey(cls: cand) != selfQ } then { return cand; }
+		}
 		return emptyRes;
 	}
 
@@ -209,42 +209,42 @@ Class is TypeAssignability{
 	## @param baseName: Candidate base type.
 	## @return: Subclass relationship.
 	Function of Boolean is isSubclassOf(String is subName, String is baseName, Map of String is visited: Map:init()){
-		if({ subName == '' || baseName == '' }, {
+		if { subName == '' || baseName == '' } then {
 			return false;
-		});
-		if({ subName == baseName }, {
+		}
+		if { subName == baseName } then {
 			return true;
-		});
+		}
 		local ClassInfo is subCls: findClass(name: subName);
-		if({ subCls:name == '' }, {
+		if { subCls:name == '' } then {
 			return false;
-		});
+		}
 		local String is subQ: classLookupKey(cls: subCls);
-		if({ visited:has(key: subQ) }, {
+		if { visited:has(key: subQ) } then {
 			return false;
-		});
+		}
 		visited:set(key: subQ, value: 'true');
-		if({ subQ == baseName }, {
+		if { subQ == baseName } then {
 			return true;
-		});
+		}
 		local ClassInfo is baseCls: findClass(name: baseName);
-		if({ baseCls:name != '' && subQ == classLookupKey(cls: baseCls) }, {
+		if { baseCls:name != '' && subQ == classLookupKey(cls: baseCls) } then {
 			return true;
-		});
+		}
 		local Boolean is matched: false;
 		each(list: subCls:baseClasses, action: local Function(String is pName){
-			if({ !matched }, {
+			if { !matched } then {
 				local ClassInfo is pCls: findBaseClass(childCls: subCls, baseName: pName);
-				if({ pCls:name != '' }, {
+				if { pCls:name != '' } then {
 					local String is pQ: classLookupKey(cls: pCls);
 					local Boolean is parentMatches: (baseCls:name != '' && pQ == classLookupKey(cls: baseCls))
 						|| (baseCls:name == '' && pName == baseName)
 						|| isSubclassOf(subName: pQ, baseName: baseName, visited: visited);
-					if({ parentMatches }, {
+					if { parentMatches } then {
 						matched: true;
-					});
-				});
-			});
+					}
+				}
+			}
 		});
 		return matched;
 	}
@@ -267,40 +267,40 @@ Class is TypeAssignability{
 	## @param visited: Cycle/revisit guard map.
 	## @param acc: Output array of ancestor class names.
 	Function is collectUserAncestors(String is className, Map of String is visited: Map:init(), Array of String is acc){
-		if({ className == '' || isImplicitRootClass(name: className) }, {
+		if { className == '' || isImplicitRootClass(name: className) } then {
 			return;
-		});
+		}
 		local ClassInfo is cls: findClass(name: className);
-		if({ cls:name == '' }, {
+		if { cls:name == '' } then {
 			return;
-		});
+		}
 		local String is clsQ: classLookupKey(cls: cls);
-		if({ visited:has(key: clsQ) }, {
+		if { visited:has(key: clsQ) } then {
 			return;
-		});
+		}
 		visited:set(key: clsQ, value: 'true');
 		each(list: cls:baseClasses, action: local Function(String is baseName){
-			if({ !isImplicitRootClass(name: baseName) }, {
+			if { !isImplicitRootClass(name: baseName) } then {
 				local ClassInfo is bCls: findBaseClass(childCls: cls, baseName: baseName);
 				local String is bKey: if({ bCls:name != '' }, { classLookupKey(cls: bCls) }, { baseName });
-				if({ !visited:has(key: bKey) }, {
+				if { !visited:has(key: bKey) } then {
 					local Boolean is present: false;
 					acc:each(action: local Function(String is existing){
-						if({ existing == bKey }, {
+						if { existing == bKey } then {
 							present: true;
-						});
+						}
 					});
-					if({ !present }, {
+					if { !present } then {
 						acc:add(item: bKey);
-					});
-				});
-			});
+					}
+				}
+			}
 		});
 		each(list: cls:baseClasses, action: local Function(String is baseName){
 			local ClassInfo is bCls: findBaseClass(childCls: cls, baseName: baseName);
-			if({ bCls:name != '' }, {
+			if { bCls:name != '' } then {
 				collectUserAncestors(className: classLookupKey(cls: bCls), visited: visited, acc: acc);
-			});
+			}
 		});
 	}
 
@@ -313,15 +313,15 @@ Class is TypeAssignability{
 	Function of String is normalizeContainerType(String is t){
 		local String is norm: t;
 		local Int is ofIdx: norm:indexOf(search: ' of ', default: -1);
-		while({ ofIdx > 0 }, {
+		while { ofIdx > 0 } {
 			norm: "{{norm:substring(start: 0, end: ofIdx)}}:{{norm:substring(start: ofIdx + 4, end: norm:length())}}";
 			ofIdx: norm:indexOf(search: ' of ', default: -1);
-		});
+		}
 		local Int is toIdx: norm:indexOf(search: ' to ', default: -1);
-		while({ toIdx > 0 }, {
+		while { toIdx > 0 } {
 			norm: "{{norm:substring(start: 0, end: toIdx)}}:{{norm:substring(start: toIdx + 4, end: norm:length())}}";
 			toIdx: norm:indexOf(search: ' to ', default: -1);
-		});
+		}
 		return norm;
 	}
 
@@ -335,96 +335,96 @@ Class is TypeAssignability{
 	Function of String is unifyArrayElementTypes(Array of String is elemTypes){
 		local Array of String is concrete: Array();
 		elemTypes:each(action: local Function(String is rawT){
-			if({ rawT != '' && rawT != Primitive:ANY:value() }, {
+			if { rawT != '' && rawT != Primitive:ANY:value() } then {
 				concrete:add(item: normalizeContainerType(t: rawT));
-			});
+			}
 		});
-		if({ concrete:length() == 0 }, {
+		if { concrete:length() == 0 } then {
 			return '';
-		});
+		}
 		local String is firstT: concrete:get(index: 0);
-		if({ concrete:length() == 1 }, {
+		if { concrete:length() == 1 } then {
 			return firstT;
-		});
+		}
 		local Boolean is allSame: true;
 		concrete:each(action: local Function(String is ct){
-			if({ ct != firstT }, {
+			if { ct != firstT } then {
 				allSame: false;
-			});
+			}
 		});
-		if({ allSame }, {
+		if { allSame } then {
 			return firstT;
-		});
+		}
 		local SemType is firstSem: tc:parseSemType(s: firstT);
 		# Function references / closures.
-		if({ firstSem:isFunction() }, {
+		if { firstSem:isFunction() } then {
 			local String is badFn: '';
 			concrete:each(action: local Function(String is ct){
-				if({ badFn == '' && !tc:parseSemType(s: ct):isFunction() }, {
+				if { badFn == '' && !tc:parseSemType(s: ct):isFunction() } then {
 					badFn: ct;
-				});
+				}
 			});
-			if({ badFn != '' }, {
+			if { badFn != '' } then {
 				reportIncompatibleArrayElem(firstT: firstT, otherT: badFn);
 				return '';
-			});
+			}
 			return 'Function';
-		});
+		}
 		# Primitive types must all be the exact same primitive type.
-		if({ firstSem:isPrimitive() }, {
+		if { firstSem:isPrimitive() } then {
 			local String is badPrim: '';
 			concrete:each(action: local Function(String is ct){
-				if({ badPrim == '' && ct != firstT }, {
+				if { badPrim == '' && ct != firstT } then {
 					badPrim: ct;
-				});
+				}
 			});
 			reportIncompatibleArrayElem(firstT: firstT, otherT: badPrim);
 			return '';
-		});
+		}
 		# Nested container types (Array, List, Map).
-		if({ firstSem:isContainer() }, {
+		if { firstSem:isContainer() } then {
 			return unifyContainerArrayElemTypes(firstT: firstT, firstSem: firstSem, concrete: concrete);
-		});
+		}
 		# Class / enum types: check that none of the remaining elements are
 		# primitives, containers, or distinct traditional enums.
 		local String is mismatchT: '';
 		concrete:each(action: local Function(String is ct){
-			if({ mismatchT == '' && ct != firstT }, {
+			if { mismatchT == '' && ct != firstT } then {
 				local SemType is ctSem: tc:parseSemType(s: ct);
-				if({ ctSem:isPrimitive() || ctSem:isFunction() || ctSem:isContainer() || tc:allEnumNames:has(key: firstT) || tc:allEnumNames:has(key: ct) }, {
+				if { ctSem:isPrimitive() || ctSem:isFunction() || ctSem:isContainer() || tc:allEnumNames:has(key: firstT) || tc:allEnumNames:has(key: ct) } then {
 					mismatchT: ct;
-				});
-			});
+				}
+			}
 		});
-		if({ mismatchT != '' }, {
+		if { mismatchT != '' } then {
 			reportIncompatibleArrayElem(firstT: firstT, otherT: mismatchT);
 			return '';
-		});
+		}
 		# Search for a shared user parent class across single and multiple inheritance.
 		local Array of String is candidates: Array([firstT]);
 		collectUserAncestors(className: firstT, acc: candidates);
 		local String is sharedParent: '';
 		candidates:each(action: local Function(String is cand){
-			if({ sharedParent == '' && !isImplicitRootClass(name: cand) }, {
+			if { sharedParent == '' && !isImplicitRootClass(name: cand) } then {
 				local Boolean is allMatch: true;
 				concrete:each(action: local Function(String is ct){
-					if({ allMatch && !isSubclassOf(subName: ct, baseName: cand) }, {
+					if { allMatch && !isSubclassOf(subName: ct, baseName: cand) } then {
 						allMatch: false;
-					});
+					}
 				});
-				if({ allMatch }, {
+				if { allMatch } then {
 					sharedParent: cand;
-				});
-			});
+				}
+			}
 		});
-		if({ sharedParent != '' }, {
+		if { sharedParent != '' } then {
 			return sharedParent;
-		});
+		}
 		local String is badCls: '';
 		concrete:each(action: local Function(String is ct){
-			if({ badCls == '' && ct != firstT }, {
+			if { badCls == '' && ct != firstT } then {
 				badCls: ct;
-			});
+			}
 		});
 		reportIncompatibleArrayElem(firstT: firstT, otherT: badCls);
 		return '';
@@ -434,25 +434,25 @@ Class is TypeAssignability{
 		local String is firstBase: firstSem:baseName();
 		local String is badCont: '';
 		concrete:each(action: local Function(String is ct){
-			if({ badCont == '' && tc:parseSemType(s: ct):baseName() != firstBase }, {
+			if { badCont == '' && tc:parseSemType(s: ct):baseName() != firstBase } then {
 				badCont: ct;
-			});
+			}
 		});
-		if({ badCont != '' }, {
+		if { badCont != '' } then {
 			reportIncompatibleArrayElem(firstT: firstT, otherT: badCont);
 			return '';
-		});
-		if({ firstBase == 'Array' || firstBase == 'List' }, {
+		}
+		if { firstBase == 'Array' || firstBase == 'List' } then {
 			local Array of String is innerTypes: Array();
 			concrete:each(action: local Function(String is ct){
 				local String is et: tc:parseSemType(s: ct):elemType():toKey();
-				if({ et != '' }, { innerTypes:add(item: et); });
+				if { et != '' } then { innerTypes:add(item: et); }
 			});
-			if({ innerTypes:length() == 0 }, { return firstBase; });
+			if { innerTypes:length() == 0 } then { return firstBase; }
 			local String is innerU: unifyArrayElementTypes(elemTypes: innerTypes);
-			if({ innerU == '' }, { return ''; });
+			if { innerU == '' } then { return ''; }
 			return (firstBase . ':' . innerU):intern();
-		});
+		}
 		return firstT;
 	}
 
@@ -463,72 +463,72 @@ Class is TypeAssignability{
 
 	## Determines whether a structured source [SemType] is assignable to a target [SemType].
 	Function of Boolean is isAssignableSem(SemType is targetSem, SemType is sourceSem){
-		if({ targetSem:isEmpty() || sourceSem:isEmpty() || targetSem:isAny() || sourceSem:isAny() }, {
+		if { targetSem:isEmpty() || sourceSem:isEmpty() || targetSem:isAny() || sourceSem:isAny() } then {
 			return true;
-		});
-		if({ targetSem:equals(other: sourceSem) }, {
+		}
+		if { targetSem:equals(other: sourceSem) } then {
 			return true;
-		});
-		if({ sourceSem:isUnion() }, {
+		}
+		if { sourceSem:isUnion() } then {
 			local [SemType] is smems: sourceSem:unionMembers();
 			local Boolean is allOk: smems:length() > 0;
 			local Int is si: 0;
-			while({ allOk && si < smems:length() }, {
-				if({ !isAssignableSem(targetSem: targetSem, sourceSem: smems:get(index: si)) }, {
+			while { allOk && si < smems:length() } {
+				if { !isAssignableSem(targetSem: targetSem, sourceSem: smems:get(index: si)) } then {
 					allOk: false;
-				});
+				}
 				si++;
-			});
+			}
 			return allOk;
-		});
-		if({ targetSem:isUnion() }, {
+		}
+		if { targetSem:isUnion() } then {
 			local [SemType] is tmems: targetSem:unionMembers();
 			local Int is ti: 0;
-			while({ ti < tmems:length() }, {
-				if({ isAssignableSem(targetSem: tmems:get(index: ti), sourceSem: sourceSem) }, {
+			while { ti < tmems:length() } {
+				if { isAssignableSem(targetSem: tmems:get(index: ti), sourceSem: sourceSem) } then {
 					return true;
-				});
+				}
 				ti++;
-			});
+			}
 			return false;
-		});
+		}
 		local String is tBase: targetSem:baseName();
 		local String is sBase: sourceSem:baseName();
-		if({ tBase == 'Float' && sBase == Primitive:INT:value() }, {
+		if { tBase == 'Float' && sBase == Primitive:INT:value() } then {
 			return true;
-		});
-		if({ targetSem:isFunction() && sourceSem:isFunction() }, {
-			if({ !targetSem:hasFunctionReturn() }, {
+		}
+		if { targetSem:isFunction() && sourceSem:isFunction() } then {
+			if { !targetSem:hasFunctionReturn() } then {
 				return true;
-			});
-			if({ !sourceSem:hasFunctionReturn() }, {
+			}
+			if { !sourceSem:hasFunctionReturn() } then {
 				return false;
-			});
+			}
 			local SemType is tRet: targetSem:functionReturn();
 			local SemType is sRet: sourceSem:functionReturn();
-			if({ tRet:isAny() || sRet:isAny() || tRet:equals(other: sRet) }, {
+			if { tRet:isAny() || sRet:isAny() || tRet:equals(other: sRet) } then {
 				return true;
-			});
+			}
 			return false;
-		});
-		if({ tBase == sBase || isSubclassOf(subName: sBase, baseName: tBase) }, {
+		}
+		if { tBase == sBase || isSubclassOf(subName: sBase, baseName: tBase) } then {
 			local [SemType] is tArgs: targetSem:allArgs();
 			local [SemType] is sArgs: sourceSem:allArgs();
-			if({ tArgs:length() > 0 && sArgs:length() > 0 }, {
+			if { tArgs:length() > 0 && sArgs:length() > 0 } then {
 				local Boolean is argsOk: true;
 				local Int is pIdx: 0;
-				while({ argsOk && pIdx < tArgs:length() && pIdx < sArgs:length() }, {
+				while { argsOk && pIdx < tArgs:length() && pIdx < sArgs:length() } {
 					local SemType is tp: tArgs:get(index: pIdx);
 					local SemType is sp: sArgs:get(index: pIdx);
-					if({ !isAssignableSem(targetSem: tp, sourceSem: sp) }, {
+					if { !isAssignableSem(targetSem: tp, sourceSem: sp) } then {
 						argsOk: false;
-					});
+					}
 					pIdx: pIdx + 1;
-				});
+				}
 				return argsOk;
-			});
+			}
 			return true;
-		});
+		}
 		return false;
 	}
 
@@ -538,9 +538,9 @@ Class is TypeAssignability{
 	## @param source: Source type name.
 	## @return: true when compatible.
 	Function of Boolean is isAssignable(String is target, String is source){
-		if({ target == source || target == Primitive:ANY:value() || source == Primitive:ANY:value() || target == '' || source == '' }, {
+		if { target == source || target == Primitive:ANY:value() || source == Primitive:ANY:value() || target == '' || source == '' } then {
 			return true;
-		});
+		}
 		return isAssignableSem(targetSem: tc:parseSemType(s: target), sourceSem: tc:parseSemType(s: source));
 	}
 
@@ -555,12 +555,12 @@ Class is TypeAssignability{
 	## @return: The class name to start the member walk from.
 	Function of String is memberLookupRoot(String is className){
 		local String is root: className:split(delimiter: ':'):get(index: 0);
-		if({ className:contains(needle: ':') }, {
+		if { className:contains(needle: ':') } then {
 			local ClassInfo is qCls: findClass(name: className);
-			if({ qCls:name != '' && (classLookupKey(cls: qCls) == className || qCls:qualifiedName() == className) }, {
+			if { qCls:name != '' && (classLookupKey(cls: qCls) == className || qCls:qualifiedName() == className) } then {
 				root: className;
-			});
-		});
+			}
+		}
 		return root;
 	}
 
@@ -570,33 +570,33 @@ Class is TypeAssignability{
 	## @param methodName: Member name to locate.
 	## @return: The member, or an empty-named one when absent.
 	Function of Member is lookupAnyMember(String is className, String is methodName){
-		if({ className == '' || className == Primitive:ANY:value() }, {
+		if { className == '' || className == Primitive:ANY:value() } then {
 			return Member(kind: MemberKind:FIELD);
-		});
+		}
 		local String is baseClassName: memberLookupRoot(className: className);
 		local ClassInfo is cls: findClass(name: baseClassName);
-		if({ cls:name == '' }, {
+		if { cls:name == '' } then {
 			return Member(kind: MemberKind:FIELD);
-		});
+		}
 		local Member is res: Member(kind: MemberKind:FIELD);
 		while([Int is mi: 0], { res:name == '' && mi < cls:members:length() }, {
 			local Member is m: cls:members:get(index: mi);
-			if({ !m:hasModifier(kw: Keyword:HELD) && m:kind == MemberKind:METHOD && m:name == methodName }, {
+			if { !m:hasModifier(kw: Keyword:HELD) && m:kind == MemberKind:METHOD && m:name == methodName } then {
 				res: m;
-			});
+			}
 			mi++;
 		});
-		if({ res:name != '' }, {
+		if { res:name != '' } then {
 			return res;
-		});
+		}
 		local Member is inherited: Member(kind: MemberKind:FIELD);
 		each(list: cls:baseClasses, action: local Function(String is baseName){
-			if({ inherited:name == '' }, {
+			if { inherited:name == '' } then {
 				local ClassInfo is bCls: findBaseClass(childCls: cls, baseName: baseName);
-				if({ bCls:name != '' }, {
+				if { bCls:name != '' } then {
 					inherited: lookupAnyMember(className: classLookupKey(cls: bCls), methodName: methodName);
-				});
-			});
+				}
+			}
 		});
 		return inherited;
 	}
@@ -611,9 +611,9 @@ Class is TypeAssignability{
 		local Member is res: Member(kind: MemberKind:FIELD);
 		while([Int is mi: 0], { res:name == '' && mi < cls:members:length() }, {
 			local Member is m: cls:members:get(index: mi);
-			if({ m:kind == MemberKind:FIELD && m:name == variantName }, {
+			if { m:kind == MemberKind:FIELD && m:name == variantName } then {
 				res: m;
-			});
+			}
 			mi++;
 		});
 		return res;
@@ -621,34 +621,34 @@ Class is TypeAssignability{
 
 	## Looks up a field's static [SemType] on a receiver [SemType] and its ancestors.
 	Function of SemType is lookupFieldSemType(SemType is recvSem, String is fieldName){
-		if({ recvSem:isEmpty() || recvSem:isAny() }, {
+		if { recvSem:isEmpty() || recvSem:isAny() } then {
 			return SemTypes:EMPTY;
-		});
+		}
 		local [SemType] is recvArgs: recvSem:allArgs();
 		local String is baseClassName: recvSem:baseName();
 		local ClassInfo is cls: findClass(name: baseClassName);
-		if({ cls:name == '' }, {
+		if { cls:name == '' } then {
 			return SemTypes:EMPTY;
-		});
+		}
 		local Member is foundM: Member(kind: MemberKind:FIELD);
 		while([Int is mi: 0], { foundM:name == '' && mi < cls:members:length() }, {
 			local Member is m: cls:members:get(index: mi);
-			if({ !m:hasModifier(kw: Keyword:HELD) && m:kind == MemberKind:FIELD && m:name == fieldName }, {
+			if { !m:hasModifier(kw: Keyword:HELD) && m:kind == MemberKind:FIELD && m:name == fieldName } then {
 				foundM: m;
-			});
+			}
 			mi++;
 		});
-		if({ foundM:name != '' }, {
+		if { foundM:name != '' } then {
 			return tc:substituteSemType(rawSem: tc:semTypeFromAst(t: foundM:memberType), cls: cls, typeArgs: recvArgs);
-		});
+		}
 		local SemType is inherited: SemTypes:EMPTY;
 		each(list: cls:baseClasses, action: local Function(String is baseName){
-			if({ inherited:isEmpty() }, {
+			if { inherited:isEmpty() } then {
 				local ClassInfo is bCls: findBaseClass(childCls: cls, baseName: baseName);
-				if({ bCls:name != '' }, {
+				if { bCls:name != '' } then {
 					inherited: lookupFieldSemType(recvSem: SemTypes:named(name: classLookupKey(cls: bCls)), fieldName: fieldName);
-				});
-			});
+				}
+			}
 		});
 		return inherited;
 	}
@@ -659,9 +659,9 @@ Class is TypeAssignability{
 	## @param fieldName: Field name.
 	## @return: The field type name, or '' when absent.
 	Function of String is lookupFieldType(String is className, String is fieldName){
-		if({ className == '' || className == Primitive:ANY:value() }, {
+		if { className == '' || className == Primitive:ANY:value() } then {
 			return '';
-		});
+		}
 		return lookupFieldSemType(recvSem: tc:parseSemType(s: className), fieldName: fieldName):toKey();
 	}
 
@@ -671,45 +671,45 @@ Class is TypeAssignability{
 	## @param methodName: Method name.
 	## @return: The return type name, or '' when absent.
 	Function of String is lookupMethodReturnType(String is className, String is methodName){
-		if({ className == '' || className == Primitive:ANY:value() }, {
+		if { className == '' || className == Primitive:ANY:value() } then {
 			return '';
-		});
+		}
 		local SemType is recvSem: tc:parseSemType(s: className);
 		local [SemType] is recvArgs: recvSem:allArgs();
 		local String is baseClassName: if({ recvArgs:length() > 0 }, { recvSem:baseName() }, { memberLookupRoot(className: className) });
-		if({ methodName == ContractMethod:INIT:value() && tc:registeredClasses:has(key: baseClassName) && !tc:allEnumNames:has(key: baseClassName) }, {
+		if { methodName == ContractMethod:INIT:value() && tc:registeredClasses:has(key: baseClassName) && !tc:allEnumNames:has(key: baseClassName) } then {
 			return className;
-		});
+		}
 		local ClassInfo is cls: findClass(name: baseClassName);
-		if({ cls:name == '' }, {
+		if { cls:name == '' } then {
 			return '';
-		});
+		}
 		local Member is foundM: Member(kind: MemberKind:FIELD);
 		while([Int is mi: 0], { foundM:name == '' && mi < cls:members:length() }, {
 			local Member is m: cls:members:get(index: mi);
-			if({ !m:hasModifier(kw: Keyword:HELD) && m:kind == MemberKind:METHOD && m:name == methodName }, {
+			if { !m:hasModifier(kw: Keyword:HELD) && m:kind == MemberKind:METHOD && m:name == methodName } then {
 				foundM: m;
-			});
+			}
 			mi++;
 		});
-		if({ foundM:name != '' }, {
+		if { foundM:name != '' } then {
 			local SemType is subSem: tc:substituteSemType(rawSem: tc:semTypeFromAst(t: foundM:memberType), cls: cls, typeArgs: recvArgs);
-			if({ subSem:isFunction() }, {
-				if({ subSem:hasFunctionReturn() }, {
+			if { subSem:isFunction() } then {
+				if { subSem:hasFunctionReturn() } then {
 					return subSem:functionReturn():toKey();
-				});
+				}
 				return tc:names:voidName();
-			});
+			}
 			return subSem:toKey();
-		});
+		}
 		local String is inherited: '';
 		each(list: cls:baseClasses, action: local Function(String is baseName){
-			if({ inherited == '' }, {
+			if { inherited == '' } then {
 				local ClassInfo is bCls: findBaseClass(childCls: cls, baseName: baseName);
-				if({ bCls:name != '' }, {
+				if { bCls:name != '' } then {
 					inherited: lookupMethodReturnType(className: classLookupKey(cls: bCls), methodName: methodName);
-				});
-			});
+				}
+			}
 		});
 		return inherited;
 	}

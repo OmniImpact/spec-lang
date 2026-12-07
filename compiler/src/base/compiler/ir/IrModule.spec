@@ -35,9 +35,9 @@ Class is IrModule{
 	}
 
 	Function of Int is internStringLiteral(String is value){
-		if({ stringIds:has(key: value) }, {
+		if { stringIds:has(key: value) } then {
 			return stringIds:get(key: value, default: 0);
-		});
+		}
 		local Int is id: stringLiterals:length();
 		stringLiterals:push(item: value);
 		stringIds:set(key: value, value: id);
@@ -56,14 +56,14 @@ Class is IrModule{
 		local Int is i: 0;
 		local Boolean is found: false;
 		local IrStruct is res: IrStruct(name: '');
-		while({ i < structs:length() && !found }, {
+		while { i < structs:length() && !found } {
 			local IrStruct is s: structs:get(index: i);
-			if({ s:name == name }, {
+			if { s:name == name } then {
 				res: s;
 				found: true;
-			});
+			}
 			i++;
-		});
+		}
 		return res;
 	}
 }

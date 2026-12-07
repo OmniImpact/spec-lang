@@ -38,31 +38,31 @@ Class is Type{
 
 	## Structural equality over the [Type] tree (`:name` and `:params`).
 	Function of Boolean is equals(Type is other){
-		if({ name != other:name || params:length() != other:params:length() }, {
+		if { name != other:name || params:length() != other:params:length() } then {
 			return false;
-		});
+		}
 		local Int is i: 0;
-		while({ i < params:length() }, {
+		while { i < params:length() } {
 			local Type is pA: params:get(index: i);
 			local Type is pB: other:params:get(index: i);
-			if({ !pA:equals(other: pB) }, {
+			if { !pA:equals(other: pB) } then {
 				return false;
-			});
+			}
 			i++;
-		});
+		}
 		return true;
 	}
 
 	## Deep clone of this [Type] tree.
 	Function of Type is clone(){
-		if({ params:length() == 0 }, {
+		if { params:length() == 0 } then {
 			return Type:init(name: name);
-		});
+		}
 		local [Type] is cp: [];
-		times(count: params:length(), worker: local Function(Int is i){
+		times params:length() { (Int is i)
 			local Type is p: params:get(index: i);
 			cp:push(item: p:clone());
-		});
+		}
 		return Type:withParams(name: name, params: cp);
 	}
 
@@ -169,33 +169,33 @@ Class is Type{
 
 	## Returns the single element type of a 1-arg generic, or an empty [Type].
 	Function of Type is elemType(){
-		if({ params:length() >= 1 }, {
+		if { params:length() >= 1 } then {
 			return params:get(index: 0);
-		});
+		}
 		return Type:EMPTY;
 	}
 
 	## Returns the key type of a parameterized Map, or an empty [Type].
 	Function of Type is mapKeyType(){
-		if({ name == 'Map' && params:length() >= 1 }, {
+		if { name == 'Map' && params:length() >= 1 } then {
 			return params:get(index: 0);
-		});
+		}
 		return Type:EMPTY;
 	}
 
 	## Returns the value type of a parameterized Map, or an empty [Type].
 	Function of Type is mapValType(){
-		if({ name == 'Map' && params:length() >= 2 }, {
+		if { name == 'Map' && params:length() >= 2 } then {
 			return params:get(index: 1);
-		});
+		}
 		return Type:EMPTY;
 	}
 
 	## Returns the return type of a Function type, or an empty [Type].
 	Function of Type is functionReturn(){
-		if({ Primitive:of(name) == Primitive:FUNCTION && params:length() >= 1 }, {
+		if { Primitive:of(name) == Primitive:FUNCTION && params:length() >= 1 } then {
 			return params:get(index: 0);
-		});
+		}
 		return Type:EMPTY;
 	}
 
@@ -206,19 +206,19 @@ Class is Type{
 	##
 	## @return: Canonical type string.
 	replace Function of String is toString(){
-		if({ params:length() == 0 }, {
+		if { params:length() == 0 } then {
 			return name;
-		});
-		if({ params:length() == 1 }, {
+		}
+		if { params:length() == 1 } then {
 			local Type is p0: params:get(index: 0);
 			return "{{name}} {{Keyword:OF:value()}} {{p0:toString()}}";
-		});
+		}
 		local Array of String is formatted: Array();
 		local Int is pi: 0;
-		while({ pi < params:length() }, {
+		while { pi < params:length() } {
 			formatted:add(item: params:get(index: pi):toString());
 			pi++;
-		});
+		}
 		return "{{name}}[{{formatted:join(separator: ', ')}}]";
 	}
 }

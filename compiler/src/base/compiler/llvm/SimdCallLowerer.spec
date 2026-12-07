@@ -23,7 +23,7 @@ Class of SysinternalCallLowerer is SimdCallLowerer{
 	}
 
 	replace Function of Boolean is matches(IrBuilder is b, Expression is expr, CallData is call){
-		if({ !isFloorTarget(call: call, domain: 'Simd') }, { return false; });
+		if { !isFloorTarget(call: call, domain: 'Simd') } then { return false; }
 		local Int is argc: call:args:length();
 		local Boolean is ok: false;
 		match(on: call:name, when: [

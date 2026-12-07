@@ -396,7 +396,7 @@ Class of SpecUnitTest is TestSpecLintFix{
 			ruleFilter: 'encourage-infix-notation'
 		);
 		Assert:areEqualInt(4, res:appliedFixes:length());
-		Assert:isTrue(res:updatedSource:contains(needle: "\t\tif { a < b } {\n\t\t\ta++;\n\t\t} else {\n\t\t\tb++;\n\t\t}\n"));
+		Assert:isTrue(res:updatedSource:contains(needle: "\t\tif { a < b } then {\n\t\t\ta++;\n\t\t} else {\n\t\t\tb++;\n\t\t}\n"));
 		Assert:isTrue(res:updatedSource:contains(needle: "\t\trepeat 5 {\n\t\t\ta++;\n\t\t}\n"));
 		Assert:isTrue(res:updatedSource:contains(needle: "\t\ttimes b { (Int is i)\n\t\t\ta: a + i;\n\t\t}\n"));
 		Assert:isTrue(res:updatedSource:contains(needle: "\t\trange (a + 1) b { (Int is i)\n\t\t\tb: b + i;\n\t\t}\n"));

@@ -25,9 +25,9 @@ Class is LlvmStructLayout{
 	Function of Int is fieldIndex(String is name){
 		local Int is found: -1;
 		while([Int is i: 0], { found < 0 && i < fieldNames:length() }, {
-			if({ fieldNames:get(index: i) == name }, {
+			if { fieldNames:get(index: i) == name } then {
 				found: i;
-			});
+			}
 			i++;
 		});
 		return found;
@@ -35,21 +35,21 @@ Class is LlvmStructLayout{
 
 	Function of String is llvmType(){
 		local String is body: '';
-		range(start: 0, end: fieldTypes:length(), worker: local Function(Int is i){
-			if({ i > 0 }, { body: body . ', '; });
+		range 0 fieldTypes:length() { (Int is i)
+			if { i > 0 } then { body: body . ', '; }
 			body: body . fieldTypes:get(index: i);
-		});
+		}
 		return "{ {{body}} }";
 	}
 
 	Function of String is formatConst([String] is values){
 		local String is body: '';
-		range(start: 0, end: fieldTypes:length(), worker: local Function(Int is i){
-			if({ i > 0 }, { body: body . ', '; });
+		range 0 fieldTypes:length() { (Int is i)
+			if { i > 0 } then { body: body . ', '; }
 			local String is ty: fieldTypes:get(index: i);
 			local String is val: if({ i < values:length() }, { values:get(index: i) }, { 'null' });
 			body: "{{body}}{{ty}} {{val}}";
-		});
+		}
 		return "{{llvmType()}} { {{body}} }";
 	}
 

@@ -46,6 +46,8 @@ Class is Parser{
 	local Boolean is headersOnly: false;
 	local InfixRegistry is infixRegistry: InfixRegistry();
 	local String is currentClassKey: '';
+	local Int is prevTokLine: 0;
+	local Int is prevTokEndCol: 0;
 
 	# Nesting depth of template desugaring: 0 at statement level, >= 1
 	# inside a template hole (inner strings stay plain — no nested
@@ -75,6 +77,8 @@ Class is Parser{
 		headersOnly: false;
 		infixRegistry: InfixRegistry();
 		currentClassKey: '';
+		prevTokLine: 0;
+		prevTokEndCol: 0;
 	}
 
 	## Configures the parser to stream tokens on-demand from a lexer.
@@ -116,32 +120,32 @@ Class is Parser{
 	## Resolves [name] against the active [InfixRegistry] (Pass 2) or the
 	## standalone same-file / built-in fallback signatures (single-pass mode).
 	Function of [InfixSignature] is lookupInfix(String is name){
-		if({ currentClassKey != '' }, {
+		if { currentClassKey != '' } then {
 			return infixRegistry:lookupInfix(classKey: currentClassKey, name: name);
-		});
+		}
 		local [InfixSignature] is localSigs: infixRegistry:lookupInfix(classKey: '__standalone__', name: name);
-		if({ localSigs:length() > 0 }, {
+		if { localSigs:length() > 0 } then {
 			return localSigs;
-		});
+		}
 		return infixRegistry:lookupBuiltinInfix(name: name);
 	}
 
 	local Function is registerStandaloneInfix(Member is m){
-		if({ headersOnly || currentClassKey != '' || !m:hasModifier(kw: Keyword:AS) }, {
+		if { headersOnly || currentClassKey != '' || !m:hasModifier(kw: Keyword:AS) } then {
 			return;
-		});
+		}
 		local Int is minArity: 0;
 		local Int is maxArity: m:params:length();
 		local [String] is paramNames: [];
 		local [Boolean] is paramIsFn: [];
-		times(count: maxArity, worker: local Function(Int is pi){
+		times maxArity { (Int is pi)
 			local Parameter is p: m:params:get(index: pi);
-			if({ !p:hasDefault && !p:isVariadic }, {
+			if { !p:hasDefault && !p:isVariadic } then {
 				minArity: minArity + 1;
-			});
+			}
 			paramNames:push(item: p:name);
 			paramIsFn:push(item: p:paramType:name == 'Function');
-		});
+		}
 		infixRegistry:addProviderSignature(
 			providerKey: '__standalone__',
 			sig: InfixSignature(
@@ -192,12 +196,12 @@ Class is Parser{
 	##
 	## @return: The current token; EOF past the end.
 	Function of Token is peek(){
-		if({ streaming }, {
+		if { streaming } then {
 			return :peekAhead(offset: 0);
-		});
-		if({ pos < length }, {
+		}
+		if { pos < length } then {
 			return tokens:get(index: pos);
-		});
+		}
 		return Token(kind: TokenKind:EOF, value: '', line: 0, col: 0);
 	}
 
@@ -206,24 +210,24 @@ Class is Parser{
 	## @param offset: Lookahead distance.
 	## @return: The token; EOF past the end.
 	Function of Token is peekAhead(Int is offset){
-		if({ streaming }, {
+		if { streaming } then {
 			local Boolean is pulling: true;
-			while({ pulling && (lookahead:length() - lookaheadHead) <= offset }, {
+			while { pulling && (lookahead:length() - lookaheadHead) <= offset } {
 				local Token is tok: lexer:nextToken();
 				lookahead:push(item: tok);
-				if({ tok:getTokenKind() == TokenKind:EOF }, {
+				if { tok:getTokenKind() == TokenKind:EOF } then {
 					pulling: false;
-				});
-			});
-			if({ (lookaheadHead + offset) < lookahead:length() }, {
+				}
+			}
+			if { (lookaheadHead + offset) < lookahead:length() } then {
 				return lookahead:get(index: lookaheadHead + offset);
-			});
+			}
 			return Token(kind: TokenKind:EOF, value: '', line: 0, col: 0);
-		});
+		}
 		local Int is idx: pos + offset;
-		if({ idx < length }, {
+		if { idx < length } then {
 			return tokens:get(index: idx);
-		});
+		}
 		return Token(kind: TokenKind:EOF, value: '', line: 0, col: 0);
 	}
 
@@ -231,22 +235,43 @@ Class is Parser{
 	##
 	## @return: The consumed token.
 	Function of Token is advance(){
-		if({ streaming }, {
+		if { streaming } then {
 			local Token is tok: :peekAhead(offset: 0);
-			if({ lookaheadHead < lookahead:length() }, {
+			if { lookaheadHead < lookahead:length() } then {
 				lookaheadHead: lookaheadHead + 1;
-				if({ lookaheadHead >= lookahead:length() }, {
+				if { lookaheadHead >= lookahead:length() } then {
 					lookahead: [];
 					lookaheadHead: 0;
-				});
-			});
+				}
+			}
+			prevTokLine: tok:getLine();
+			prevTokEndCol: tok:getCol() + tok:getValue():length();
 			return tok;
-		});
+		}
 		local Token is tok: :peek();
-		if({ pos < length }, {
+		if { pos < length } then {
 			pos: pos + 1;
-		});
+		}
+		prevTokLine: tok:getLine();
+		prevTokEndCol: tok:getCol() + tok:getValue():length();
 		return tok;
+	}
+
+	## True when a newline separates the previously consumed token from the current token.
+	Function of Boolean is isNewLineBeforeCurrent(){
+		if { prevTokLine == 0 } then { return false; }
+		local Token is cur: :peek();
+		if { cur:getTokenKind() == TokenKind:EOF } then { return true; }
+		return cur:getLine() > prevTokLine;
+	}
+
+	## True when whitespace or a newline separates the previously consumed token
+	## from the current peeked token.
+	Function of Boolean is hasWhitespaceBeforeCurrent(){
+		if { prevTokLine == 0 } then { return false; }
+		local Token is cur: :peek();
+		if { cur:getTokenKind() == TokenKind:EOF } then { return true; }
+		return cur:getLine() > prevTokLine || cur:getCol() > prevTokEndCol;
 	}
 
 	## True when the token [offset] ahead starts on a new line or column
@@ -257,9 +282,9 @@ Class is Parser{
 	Function of Boolean is hasWhitespaceAfter(Int is offset){
 		local Token is cur: :peekAhead(offset: offset);
 		local Token is nxt: :peekAhead(offset: offset + 1);
-		if({ nxt:getTokenKind() == TokenKind:EOF }, {
+		if { nxt:getTokenKind() == TokenKind:EOF } then {
 			return true;
-		});
+		}
 		return nxt:getLine() > cur:getLine() || nxt:getCol() > (cur:getCol() + cur:getValue():length());
 	}
 
@@ -271,12 +296,12 @@ Class is Parser{
 	## @return: true on match.
 	Function of Boolean is check(TokenKind is kind, String is value){
 		local Token is tok: :peek();
-		if({ tok:getTokenKind() != kind }, {
+		if { tok:getTokenKind() != kind } then {
 			return false;
-		});
-		if({ value != '' && tok:getValue() != value }, {
+		}
+		if { value != '' && tok:getValue() != value } then {
 			return false;
-		});
+		}
 		return true;
 	}
 
@@ -286,10 +311,10 @@ Class is Parser{
 	## @param value: Expected symbol lexeme.
 	## @return: true on match.
 	Function of Boolean is matchSymbol(String is value){
-		if({ :check(kind: TokenKind:SYMBOL, value: value) }, {
+		if { :check(kind: TokenKind:SYMBOL, value: value) } then {
 			:advance();
 			return true;
-		});
+		}
 		local Token is tok: :peek();
 		:addError(tok: tok, message: errText:errExpectedFound(expected: value, found: tok:getValue()));
 		return false;
@@ -309,10 +334,10 @@ Class is Parser{
 	## @param p: Expected punctuation.
 	## @return: true on match.
 	Function of Boolean is matchPunct(Punctuation is p){
-		if({ :check(kind: TokenKind:SYMBOL, value: p:value()) }, {
+		if { :check(kind: TokenKind:SYMBOL, value: p:value()) } then {
 			:advance();
 			return true;
-		});
+		}
 		local Token is tok: :peek();
 		:addError(tok: tok, message: errText:errExpectedFound(expected: p:value(), found: tok:getValue()));
 		return false;
@@ -340,10 +365,10 @@ Class is Parser{
 	## @param kw: Expected keyword.
 	## @return: true on match.
 	Function of Boolean is matchKeyword(Keyword is kw){
-		if({ :check(kind: TokenKind:KEYWORD, value: kw:value()) }, {
+		if { :check(kind: TokenKind:KEYWORD, value: kw:value()) } then {
 			:advance();
 			return true;
-		});
+		}
 		local Token is tok: :peek();
 		:addError(tok: tok, message: errText:errExpectedFound(expected: kw:value(), found: tok:getValue()));
 		return false;
@@ -353,35 +378,35 @@ Class is Parser{
 	Function of [NamedArg] is parseArgs(){
 		local [NamedArg] is args: [];
 		local Boolean is keepGoing: true;
-		while({ keepGoing && !:checkPunct(p: Punctuation:GROUP_CLOSE) && !:check(kind: TokenKind:EOF, value: '') }, {
+		while { keepGoing && !:checkPunct(p: Punctuation:GROUP_CLOSE) && !:check(kind: TokenKind:EOF, value: '') } {
 			local String is argName: '';
 			local Token is tok0: :peekAhead(offset: 0);
-			if({ tok0:getTokenKind() == TokenKind:IDENTIFIER && :peekAhead(offset: 1):getValue() == Punctuation:NAMED_ARG:value() }, {
+			if { tok0:getTokenKind() == TokenKind:IDENTIFIER && :peekAhead(offset: 1):getValue() == Punctuation:NAMED_ARG:value() } then {
 				local String is nameVal: tok0:getValue();
 				local Boolean is isUpper: chars:isUpper(ch: nameVal:charAt(index: 0, default: ''));
-				if({ !isUpper }, {
+				if { !isUpper } then {
 					local Token is nextTok: :peekAhead(offset: 2);
 					local Boolean is isNamed: false;
-					if({ nextTok:getTokenKind() != TokenKind:IDENTIFIER }, {
+					if { nextTok:getTokenKind() != TokenKind:IDENTIFIER } then {
 						isNamed: true;
-					}, {
+					} else {
 						isNamed: :hasWhitespaceAfter(offset: 1);
-					});
-					if({ isNamed }, {
+					}
+					if { isNamed } then {
 						local Token is aTok: :advance();
 						argName: aTok:getValue();
 						:advance();
-					});
-				});
-			});
+					}
+				}
+			}
 			local Expression is val: :parseExpression();
 			args:push(item: NamedArg(name: argName, value: val));
-			if({ :checkPunct(p: Punctuation:SEPARATOR) }, {
+			if { :checkPunct(p: Punctuation:SEPARATOR) } then {
 				:advance();
-			}, {
+			} else {
 				keepGoing: false;
-			});
-		});
+			}
+		}
 		return args;
 	}
 
@@ -390,39 +415,39 @@ Class is Parser{
 	Function of [Parameter] is parseParams(){
 		local [Parameter] is params: [];
 		local Boolean is keepGoing: true;
-		while({ keepGoing && !:checkPunct(p: Punctuation:GROUP_CLOSE) && !:check(kind: TokenKind:EOF, value: '') }, {
+		while { keepGoing && !:checkPunct(p: Punctuation:GROUP_CLOSE) && !:check(kind: TokenKind:EOF, value: '') } {
 			# Shorthand: a bare identifier is an Any-typed parameter.
-			if({ :peekAhead(offset: 1):getValue() == Punctuation:SEPARATOR:value() || :peekAhead(offset: 1):getValue() == Punctuation:GROUP_CLOSE:value() }, {
+			if { :peekAhead(offset: 1):getValue() == Punctuation:SEPARATOR:value() || :peekAhead(offset: 1):getValue() == Punctuation:GROUP_CLOSE:value() } then {
 				local Token is pTok: :advance();
 				params:push(item: Parameter(name: pTok:getValue(), paramType: Type(name: names:anyName())));
-				if({ :checkPunct(p: Punctuation:SEPARATOR) }, {
+				if { :checkPunct(p: Punctuation:SEPARATOR) } then {
 					:advance();
-				}, {
+				} else {
 					keepGoing: false;
-				});
-			}, {
+				}
+			} else {
 				local Type is pType: :parseType();
 				:matchKeyword(kw: Keyword:IS);
 				local Boolean is isVar: false;
-				if({ :peek():getValue() == '*' }, {
+				if { :peek():getValue() == '*' } then {
 					:advance();
 					isVar: true;
-				});
+				}
 				local Token is pTok: :advance();
 				local Parameter is param: Parameter(name: pTok:getValue(), paramType: pType);
 				param:isVariadic: isVar;
-				if({ :checkPunct(p: Punctuation:DEFAULT) }, {
+				if { :checkPunct(p: Punctuation:DEFAULT) } then {
 					:advance();
 					param:setDefault(expr: :parseExpression());
-				});
+				}
 				params:push(item: param);
-				if({ :checkPunct(p: Punctuation:SEPARATOR) }, {
+				if { :checkPunct(p: Punctuation:SEPARATOR) } then {
 					:advance();
-				}, {
+				} else {
 					keepGoing: false;
-				});
-			});
-		});
+				}
+			}
+		}
 		return params;
 	}
 
@@ -449,13 +474,13 @@ Class is Parser{
 
 	local Function of ProgramNode is parseProgramInternal(){
 		local [ClassInfo] is classes: [];
-		while({ !:check(kind: TokenKind:EOF, value: '') }, {
-			if({ :atEnumHeader() }, {
+		while { !:check(kind: TokenKind:EOF, value: '') } {
+			if { :atEnumHeader() } then {
 				classes:push(item: :parseEnum());
-			}, {
+			} else {
 				classes:push(item: :parseClass());
-			});
-		});
+			}
+		}
 		:linkNestedClasses(classes: classes);
 		return ProgramNode(classes: classes);
 	}
@@ -467,21 +492,21 @@ Class is Parser{
 	##
 	## @param classes: The classes at this nesting level.
 	Function is linkNestedClasses([ClassInfo] is classes){
-		times(count: classes:length(), worker: local Function(Int is ci){
+		times classes:length() { (Int is ci)
 			local ClassInfo is c: classes:get(index: ci);
 			local String is qualifiedOuter: c:name;
-			if({ c:outerName != '' }, {
+			if { c:outerName != '' } then {
 				qualifiedOuter: c:outerName . ':' . c:name;
-			});
-			times(count: c:members:length(), worker: local Function(Int is mi){
+			}
+			times c:members:length() { (Int is mi)
 				local Member is m: c:members:get(index: mi);
-				if({ m:kind == MemberKind:CLASS }, {
+				if { m:kind == MemberKind:CLASS } then {
 					m:nestedClass:setOuter(name: qualifiedOuter);
 					m:nestedClass:baseClasses:push(item: c:name);
 					:linkNestedClasses(classes: [m:nestedClass]);
-				});
-			});
-		});
+				}
+			}
+		}
 	}
 
 	## True when the cursor sits on a class declaration header. `Class` is
@@ -507,31 +532,31 @@ Class is Parser{
 	##
 	## @return: The class descriptor.
 	Function of ClassInfo is parseClass(){
-		if({ :peek():getValue() == names:legacyClassSpelling() }, {
+		if { :peek():getValue() == names:legacyClassSpelling() } then {
 			:addError(tok: :peek(), message: errText:errObsoleteClassKeyword());
-		});
+		}
 		:advance();
 
 		# Pre-binder `of`: parent classes.
 		local [String] is baseClasses: [];
-		if({ :checkKeyword(kw: Keyword:OF) }, {
+		if { :checkKeyword(kw: Keyword:OF) } then {
 			:advance();
 			local Boolean is keepGoing: true;
-			while({ keepGoing && !:checkPunct(p: Punctuation:BLOCK_OPEN) && !:check(kind: TokenKind:EOF, value: '') }, {
+			while { keepGoing && !:checkPunct(p: Punctuation:BLOCK_OPEN) && !:check(kind: TokenKind:EOF, value: '') } {
 				local Token is tok: :advance();
 				local Array of String is baseParts: Array([tok:getValue()]);
-				while({ :checkPunct(p: Punctuation:DEFAULT) }, {
+				while { :checkPunct(p: Punctuation:DEFAULT) } {
 					:advance();
 					baseParts:add(item: :advance():getValue());
-				});
+				}
 				baseClasses:push(item: baseParts:join(separator: ':'));
-				if({ :checkPunct(p: Punctuation:SEPARATOR) }, {
+				if { :checkPunct(p: Punctuation:SEPARATOR) } then {
 					:advance();
-				}, {
+				} else {
 					keepGoing: false;
-				});
-			});
-		});
+				}
+			}
+		}
 
 		:matchKeyword(kw: Keyword:IS);
 		local Token is nameTok: :advance();
@@ -545,9 +570,9 @@ Class is Parser{
 
 		:matchPunct(p: Punctuation:BLOCK_OPEN);
 		local [Member] is members: [];
-		while({ !:checkPunct(p: Punctuation:BLOCK_CLOSE) && !:check(kind: TokenKind:EOF, value: '') }, {
+		while { !:checkPunct(p: Punctuation:BLOCK_CLOSE) && !:check(kind: TokenKind:EOF, value: '') } {
 			members:push(item: :parseMember());
-		});
+		}
 		:matchPunct(p: Punctuation:BLOCK_CLOSE);
 
 		local ClassInfo is c: ClassInfo(name: name, baseClass: '', members: members);
@@ -564,58 +589,58 @@ Class is Parser{
 	##   - Fast-path single parameter: `of T`
 	##   - [LEGACY-TO] Two-parameter `of A to B` (to be removed in Step 5)
 	local Function is parseDeclTypeParams([String] is outParams, [Type] is outDefaults){
-		if({ :checkPunct(p: Punctuation:BRACKET_OPEN) }, {
+		if { :checkPunct(p: Punctuation:BRACKET_OPEN) } then {
 			:advance();
 			local Boolean is hasAnyDefault: false;
 			local [Type] is rawDefaults: [];
 			local Boolean is keepGoing: true;
-			while({ keepGoing && !:checkPunct(p: Punctuation:BRACKET_CLOSE) && !:check(kind: TokenKind:EOF, value: '') }, {
+			while { keepGoing && !:checkPunct(p: Punctuation:BRACKET_CLOSE) && !:check(kind: TokenKind:EOF, value: '') } {
 				local Token is tpTok: :advance();
 				outParams:push(item: tpTok:getValue());
-				if({ :checkPunct(p: Punctuation:DEFAULT) }, {
+				if { :checkPunct(p: Punctuation:DEFAULT) } then {
 					:advance();
 					rawDefaults:push(item: :parseType());
 					hasAnyDefault: true;
-				}, {
+				} else {
 					rawDefaults:push(item: Type:EMPTY);
-				});
-				if({ :checkPunct(p: Punctuation:SEPARATOR) }, {
+				}
+				if { :checkPunct(p: Punctuation:SEPARATOR) } then {
 					:advance();
-				}, {
+				} else {
 					keepGoing: false;
-				});
-			});
+				}
+			}
 			:matchPunct(p: Punctuation:BRACKET_CLOSE);
-			if({ hasAnyDefault }, {
-				times(count: rawDefaults:length(), worker: local Function(Int is di){
+			if { hasAnyDefault } then {
+				times rawDefaults:length() { (Int is di)
 					outDefaults:push(item: rawDefaults:get(index: di));
-				});
-			});
+				}
+			}
 			return;
-		});
-		if({ :checkKeyword(kw: Keyword:OF) }, {
+		}
+		if { :checkKeyword(kw: Keyword:OF) } then {
 			:advance();
 			local Token is tp1: :advance();
 			outParams:push(item: tp1:getValue());
-		});
+		}
 	}
 
 	local Function of Boolean is isParenFollowedByBlock(){
 		local Int is depth: 1;
 		local Int is i: 2;
-		while({ true }, {
+		while { true } {
 			local Token is t: peekAhead(offset: i);
 			local String is tv: t:getValue();
-			if({ t:getTokenKind() == TokenKind:EOF || tv == '}' }, { return false; });
-			if({ tv == '(' }, { depth: depth + 1; });
-			if({ tv == ')' }, {
+			if { t:getTokenKind() == TokenKind:EOF || tv == '}' } then { return false; }
+			if { tv == '(' } then { depth: depth + 1; }
+			if { tv == ')' } then {
 				depth: depth - 1;
-				if({ depth == 0 }, {
+				if { depth == 0 } then {
 					return peekAhead(offset: i + 1):getValue() == '{';
-				});
-			});
+				}
+			}
 			i: i + 1;
-		});
+		}
 		return false;
 	}
 
@@ -630,21 +655,21 @@ Class is Parser{
 			|| :checkKeyword(kw: Keyword:HELD) || :checkKeyword(kw: Keyword:AS) }, {
 			return true;
 		});
-		if({ :atClassHeader() || :atEnumHeader() }, {
+		if { :atClassHeader() || :atEnumHeader() } then {
 			return true;
-		});
-		if({ :peek():getValue() == names:fnName() }, {
+		}
+		if { :peek():getValue() == names:fnName() } then {
 			return true;
-		});
-		if({ :checkPunct(p: Punctuation:BRACKET_OPEN) }, {
+		}
+		if { :checkPunct(p: Punctuation:BRACKET_OPEN) } then {
 			return true;
-		});
+		}
 
 		# If next token is followed by '(':
 		# Could be untyped method name(...) { or variant Name(...).
-		if({ :peekAhead(offset: 1):getValue() == '(' }, {
+		if { :peekAhead(offset: 1):getValue() == '(' } then {
 			return :isParenFollowedByBlock();
-		});
+		}
 
 		local Boolean is isMember: false;
 
@@ -655,44 +680,44 @@ Class is Parser{
 		local Int is bDepth: 0;
 		local Int is pDepth: 0;
 		local Boolean is scanning: true;
-		while({ scanning }, {
+		while { scanning } {
 			local Token is tok: :peekAhead(offset: j);
 			local String is val: tok:getValue();
-			if({ tok:getTokenKind() == TokenKind:EOF }, {
+			if { tok:getTokenKind() == TokenKind:EOF } then {
 				scanning: false;
-			}, {
-				if({ bDepth == 0 && pDepth == 0 && val == '}' }, {
+			} else {
+				if { bDepth == 0 && pDepth == 0 && val == '}' } then {
 					scanning: false;
-				}, {
-					if({ val == '[' }, {
+				} else {
+					if { val == '[' } then {
 						bDepth: bDepth + 1;
-					});
-					if({ val == ']' && bDepth > 0 }, {
+					}
+					if { val == ']' && bDepth > 0 } then {
 						bDepth: bDepth - 1;
-					});
-					if({ val == '(' }, {
+					}
+					if { val == '(' } then {
 						pDepth: pDepth + 1;
-					});
-					if({ val == ')' && pDepth > 0 }, {
+					}
+					if { val == ')' && pDepth > 0 } then {
 						pDepth: pDepth - 1;
-					});
-					if({ bDepth == 0 && pDepth == 0 }, {
-						if({ tok:getTokenKind() == TokenKind:KEYWORD && val == 'is' }, {
+					}
+					if { bDepth == 0 && pDepth == 0 } then {
+						if { tok:getTokenKind() == TokenKind:KEYWORD && val == 'is' } then {
 							isMember: true;
 							scanning: false;
-						});
-						if({ !isMember && tok:getTokenKind() == TokenKind:SYMBOL && val == ';' }, {
+						}
+						if { !isMember && tok:getTokenKind() == TokenKind:SYMBOL && val == ';' } then {
 							isMember: true;
 							scanning: false;
-						});
-						if({ !isMember && tok:getTokenKind() == TokenKind:SYMBOL && (val == ',' || val == '{') }, {
+						}
+						if { !isMember && tok:getTokenKind() == TokenKind:SYMBOL && (val == ',' || val == '{') } then {
 							scanning: false;
-						});
-					});
-				});
-			});
+						}
+					}
+				}
+			}
 			j: j + 1;
-		});
+		}
 
 		return isMember;
 	}
@@ -704,11 +729,11 @@ Class is Parser{
 	Function of ClassInfo is parseEnum(){
 		:advance();
 		local String is backingType: names:intName();
-		if({ :checkKeyword(kw: Keyword:OF) }, {
+		if { :checkKeyword(kw: Keyword:OF) } then {
 			:advance();
 			local Type is bt: :parseType();
 			backingType: bt:name;
-		});
+		}
 		:matchKeyword(kw: Keyword:IS);
 		local Token is nameTok: :advance();
 		local String is name: nameTok:getValue();
@@ -724,35 +749,35 @@ Class is Parser{
 
 		local [Member] is members: [];
 		local Int is count: 0;
-		while({ !:checkPunct(p: Punctuation:BLOCK_CLOSE) && !:check(kind: TokenKind:EOF, value: '') }, {
+		while { !:checkPunct(p: Punctuation:BLOCK_CLOSE) && !:check(kind: TokenKind:EOF, value: '') } {
 			# Stray terminator between body members: shorthand metadata
 			# (`namespace: [...]`) may end with ';' while the variant branch
 			# consumes only separators — skip it rather than reading it as
 			# a variant.
-			if({ :checkPunct(p: Punctuation:TERMINATOR) }, {
+			if { :checkPunct(p: Punctuation:TERMINATOR) } then {
 				:advance();
-			});
-			if({ :atEnumMember() }, {
+			}
+			if { :atEnumMember() } then {
 				members:push(item: :parseMember());
-			}, {
+			} else {
 				local Token is vTok: :advance();
 				local String is vName: vTok:getValue();
 				local [Parameter] is vParams: [];
-				if({ :checkPunct(p: Punctuation:GROUP_OPEN) }, {
+				if { :checkPunct(p: Punctuation:GROUP_OPEN) } then {
 					:advance();
 					vParams: :parseParams();
 					:matchPunct(p: Punctuation:GROUP_CLOSE);
-				});
+				}
 				local Expression is valExpr: Expression:Unknown;
 				local Boolean is hasInit: false;
-				if({ :checkPunct(p: Punctuation:TAG) }, {
+				if { :checkPunct(p: Punctuation:TAG) } then {
 					:advance();
 					valExpr: :parseExpression();
 					hasInit: true;
-				}, {
+				} else {
 					valExpr: Expression:NumberLit(value: count, text: '' . count);
 					hasInit: true;
-				});
+				}
 				count: count + 1;
 
 				local Member is m: Member(kind: MemberKind:FIELD);
@@ -765,15 +790,15 @@ Class is Parser{
 				m:hasInit: hasInit;
 				members:push(item: m);
 
-				if({ :checkPunct(p: Punctuation:SEPARATOR) }, {
+				if { :checkPunct(p: Punctuation:SEPARATOR) } then {
 					:advance();
-				});
-			});
-		});
+				}
+			}
+		}
 		:matchPunct(p: Punctuation:BLOCK_CLOSE);
-		if({ :checkPunct(p: Punctuation:TERMINATOR) }, {
+		if { :checkPunct(p: Punctuation:TERMINATOR) } then {
 			:advance();
-		});
+		}
 
 		# every enum desugars to the class model —
 		# value enums to held variants + the synthesized contract methods;
@@ -809,7 +834,7 @@ Class is Parser{
 			modifiers:push(item: tok:getValue());
 		});
 
-	if({ :atClassHeader() }, {
+	if { :atClassHeader() } then {
 		local ClassInfo is nested: :parseClass();
 		local Member is m: Member(kind: MemberKind:CLASS);
 		m:setLine(line: startLine);
@@ -818,19 +843,19 @@ Class is Parser{
 		m:name: nested:name;
 		m:nestedClass: nested;
 		return m;
-	});
+	}
 
-	if({ :atEnumHeader() }, {
+	if { :atEnumHeader() } then {
 		local ClassInfo is edef: :parseEnum();
 		local Member is m: Member(kind: MemberKind:CLASS);
 		m:setLine(line: startLine);
 		m:name: edef:name;
 		m:nestedClass: edef;
 		return m;
-	});
+	}
 
 		# Untyped (void) method: `name(params) { ... }`.
-		if({ :peek():getTokenKind() == TokenKind:IDENTIFIER && :peekAhead(offset: 1):getValue() == Punctuation:GROUP_OPEN:value() }, {
+		if { :peek():getTokenKind() == TokenKind:IDENTIFIER && :peekAhead(offset: 1):getValue() == Punctuation:GROUP_OPEN:value() } then {
 			local Token is nameTok: :advance();
 			local String is name: nameTok:getValue();
 			:advance();
@@ -845,27 +870,27 @@ Class is Parser{
 			m:memberType: Type(name: names:voidMemberType());
 			m:name: name;
 			m:params: params;
-			if({ headersOnly }, {
+			if { headersOnly } then {
 				m:deferredBodyTokens: :skipMethodBody();
 				m:hasDeferredBody: m:deferredBodyTokens:length() > 0;
-			}, {
+			} else {
 				m:body: :parseMethodBody(params: params);
-			});
+			}
 			return m;
-		});
+		}
 
 		local Type is mType: :parseType();
 		:matchKeyword(kw: Keyword:IS);
 		local Token is nameTok: :advance();
 		local String is name: nameTok:getValue();
 
-		if({ :checkPunct(p: Punctuation:GROUP_OPEN) }, {
+		if { :checkPunct(p: Punctuation:GROUP_OPEN) } then {
 			:advance();
 			local [Parameter] is params: :parseParams();
 			:matchPunct(p: Punctuation:GROUP_CLOSE);
 			# Interface-style declaration: a `;`-terminated signature with no
 			# body — the sysinternal floor-binding form.
-			if({ :checkPunct(p: Punctuation:TERMINATOR) }, {
+			if { :checkPunct(p: Punctuation:TERMINATOR) } then {
 				:advance();
 				local Member is m: Member(kind: MemberKind:METHOD);
 				m:setLine(line: nameTok:getLine());
@@ -875,7 +900,7 @@ Class is Parser{
 				m:name: name;
 				m:params: params;
 				return m;
-			});
+			}
 
 			local Member is m: Member(kind: MemberKind:METHOD);
 			m:setLine(line: nameTok:getLine());
@@ -885,32 +910,32 @@ Class is Parser{
 			m:name: name;
 			m:params: params;
 			:registerStandaloneInfix(m: m);
-			if({ headersOnly }, {
+			if { headersOnly } then {
 				m:deferredBodyTokens: :skipMethodBody();
 				m:hasDeferredBody: m:deferredBodyTokens:length() > 0;
-			}, {
+			} else {
 				m:body: :parseMethodBody(params: params);
-			});
+			}
 			return m;
-		});
+		}
 
 		# Field
 		local Expression is initExpr: Expression:Unknown;
 		local Boolean is hasInit: false;
-		if({ :checkPunct(p: Punctuation:ASSIGN) }, {
+		if { :checkPunct(p: Punctuation:ASSIGN) } then {
 			:advance();
 			initExpr: :parseExpression();
 			hasInit: true;
-		});
+		}
 		:matchPunct(p: Punctuation:TERMINATOR);
 
 		local Member is m: Member(kind: MemberKind:FIELD);
 		m:setLine(line: nameTok:getLine());
 		m:setSourceFile(file: sourceFile);
 		m:modifiers: modifiers;
-		if({ m:hasModifier(kw: Keyword:AS) }, {
+		if { m:hasModifier(kw: Keyword:AS) } then {
 			:addError(tok: nameTok, message: "'as' modifier is only valid on Function method declarations.");
-		});
+		}
 		m:memberType: mType;
 		m:name: name;
 		m:initExpr: initExpr;
@@ -924,28 +949,28 @@ Class is Parser{
 	##
 	## @return: Raw tokens from the opening `{` through the matching `}`.
 	Function of [Token] is skipMethodBody(){
-		if({ !:checkPunct(p: Punctuation:BLOCK_OPEN) }, {
+		if { !:checkPunct(p: Punctuation:BLOCK_OPEN) } then {
 			:matchPunct(p: Punctuation:BLOCK_OPEN);
 			return [];
-		});
+		}
 		local [Token] is bodyTokens: [];
 		local Token is openTok: :advance();
 		bodyTokens:push(item: openTok);
 		local Int is depth: 1;
-		while({ depth > 0 && !:check(kind: TokenKind:EOF, value: '') }, {
+		while { depth > 0 && !:check(kind: TokenKind:EOF, value: '') } {
 			local Token is tok: :advance();
 			bodyTokens:push(item: tok);
-			if({ tok:getTokenKind() == TokenKind:SYMBOL }, {
+			if { tok:getTokenKind() == TokenKind:SYMBOL } then {
 				local String is val: tok:getValue();
-				if({ val == '{' }, {
+				if { val == '{' } then {
 					depth: depth + 1;
-				}, {
-					if({ val == '}' }, {
+				} else {
+					if { val == '}' } then {
 						depth: depth - 1;
-					});
-				});
-			});
-		});
+					}
+				}
+			}
+		}
 		return bodyTokens;
 	}
 
@@ -956,9 +981,9 @@ Class is Parser{
 	Function of [Statement] is parseMethodBody([Parameter] is params){
 		:matchPunct(p: Punctuation:BLOCK_OPEN);
 		local [Statement] is body: [];
-		while({ !:checkPunct(p: Punctuation:BLOCK_CLOSE) && !:check(kind: TokenKind:EOF, value: '') }, {
+		while { !:checkPunct(p: Punctuation:BLOCK_CLOSE) && !:check(kind: TokenKind:EOF, value: '') } {
 			body:push(item: :parseStatement());
-		});
+		}
 		:matchPunct(p: Punctuation:BLOCK_CLOSE);
 		return body;
 	}
@@ -968,123 +993,123 @@ Class is Parser{
 	##
 	## @return: The type descriptor.
 	Function of Type is parseSingleType(){
-		if({ :checkPunct(p: Punctuation:GROUP_OPEN) }, {
+		if { :checkPunct(p: Punctuation:GROUP_OPEN) } then {
 			:advance();
 			local Type is inner: :parseType();
 			:matchPunct(p: Punctuation:GROUP_CLOSE);
 			return inner;
-		});
-		if({ :checkPunct(p: Punctuation:BRACKET_OPEN) }, {
+		}
+		if { :checkPunct(p: Punctuation:BRACKET_OPEN) } then {
 			:advance();
 			local Type is elem: :parseType();
 			:matchPunct(p: Punctuation:BRACKET_CLOSE);
 			local Type is lnode: Type(name: names:listName());
 			lnode:params: [elem];
 			return lnode;
-		});
+		}
 		local Token is baseTok: :advance();
 		local Array of String is typeParts: Array([baseTok:getValue()]);
 
 		# the qualified nested-class reference —
 		# `Outer:Inner` chains consume the glued colon segments into the
 		# type name, so declaration positions can spell the full path.
-		while({ :checkPunct(p: Punctuation:ACCESSOR) && :hasWhitespaceAfter(offset: 0) == false && :peekAhead(offset: 1):getTokenKind() == TokenKind:IDENTIFIER }, {
+		while { :checkPunct(p: Punctuation:ACCESSOR) && :hasWhitespaceAfter(offset: 0) == false && :peekAhead(offset: 1):getTokenKind() == TokenKind:IDENTIFIER } {
 			:advance();
 			local Token is segTok: :advance();
 			typeParts:add(item: segTok:getValue());
-		});
+		}
 		local String is typeName: typeParts:join(separator: ':');
 
-		if({ :checkPunct(p: Punctuation:BRACKET_OPEN) }, {
+		if { :checkPunct(p: Punctuation:BRACKET_OPEN) } then {
 			:advance();
 			local [Type] is bParams: [];
 			local Boolean is keepGoing: true;
-			while({ keepGoing && !:checkPunct(p: Punctuation:BRACKET_CLOSE) && !:check(kind: TokenKind:EOF, value: '') }, {
+			while { keepGoing && !:checkPunct(p: Punctuation:BRACKET_CLOSE) && !:check(kind: TokenKind:EOF, value: '') } {
 				bParams:push(item: :parseType());
-				if({ :checkPunct(p: Punctuation:SEPARATOR) }, {
+				if { :checkPunct(p: Punctuation:SEPARATOR) } then {
 					:advance();
-				}, {
+				} else {
 					keepGoing: false;
-				});
-			});
+				}
+			}
 			:matchPunct(p: Punctuation:BRACKET_CLOSE);
 			local Type is bNode: Type(name: typeName);
 			bNode:params: bParams;
 			return bNode;
-		});
+		}
 
-		if({ :checkKeyword(kw: Keyword:OF) }, {
+		if { :checkKeyword(kw: Keyword:OF) } then {
 			:advance();
 			local [Type] is params: [];
-			if({ typeName == 'Function' }, {
+			if { typeName == 'Function' } then {
 				params:push(item: :parseType());
-			}, {
+			} else {
 				params:push(item: :parseSingleType());
-			});
+			}
 
 			local Type is node: Type(name: typeName);
 			node:params: params;
 			return node;
-		});
+		}
 
 		return Type(name: typeName);
 	}
 
 	Function of Type is parseType(){
 		local Type is first: :parseSingleType();
-		if({ :peek():getTokenKind() != TokenKind:SYMBOL || :peek():getValue() != '|' }, {
+		if { :peek():getTokenKind() != TokenKind:SYMBOL || :peek():getValue() != '|' } then {
 			return first;
-		});
+		}
 		local [Type] is members: [];
-		if({ first:name == '|' }, {
-			times(count: first:params:length(), worker: local Function(Int is i){
+		if { first:name == '|' } then {
+			times first:params:length() { (Int is i)
 				members:push(item: first:params:get(index: i));
-			});
-		}, {
+			}
+		} else {
 			members:push(item: first);
-		});
-		while({ :peek():getTokenKind() == TokenKind:SYMBOL && :peek():getValue() == '|' }, {
+		}
+		while { :peek():getTokenKind() == TokenKind:SYMBOL && :peek():getValue() == '|' } {
 			:advance();
 			local Type is nxt: :parseSingleType();
-			if({ nxt:name == '|' }, {
-				times(count: nxt:params:length(), worker: local Function(Int is i){
+			if { nxt:name == '|' } then {
+				times nxt:params:length() { (Int is i)
 					members:push(item: nxt:params:get(index: i));
-				});
-			}, {
+				}
+			} else {
 				members:push(item: nxt);
-			});
-		});
+			}
+		}
 		return Type:withParams(name: '|', params: members);
 	}
 
 	## Parses one statement.
 	##
 	local Function of Boolean is isForwardStatementStart(){
-		if({ !:checkPunct(p: Punctuation:GROUP_OPEN) }, {
+		if { !:checkPunct(p: Punctuation:GROUP_OPEN) } then {
 			return false;
-		});
+		}
 		local Int is depth: 0;
 		local Int is off: 0;
-		while({ true }, {
+		while { true } {
 			local Token is tok: :peekAhead(offset: off);
 			local String is val: tok:getValue();
-			if({ tok:getTokenKind() == TokenKind:EOF }, {
+			if { tok:getTokenKind() == TokenKind:EOF } then {
 				return false;
-			});
-			if({ val == Punctuation:GROUP_OPEN:value() }, {
+			}
+			if { val == Punctuation:GROUP_OPEN:value() } then {
 				depth++;
-			}, {
-				if({ val == Punctuation:GROUP_CLOSE:value() }, {
+			} else {
+				if { val == Punctuation:GROUP_CLOSE:value() } then {
 					depth--;
-					if({ depth == 0 }, {
+					if { depth == 0 } then {
 						local Token is afterTok: :peekAhead(offset: off + 1);
 						local String is afterVal: afterTok:getValue();
 						return afterVal == Punctuation:TERMINATOR:value() || afterVal == Punctuation:BLOCK_CLOSE:value();
-					});
-				});
-			});
+					}
+				}
+			}
 			off++;
-		});
+		}
 		return false;
 	}
 
@@ -1093,33 +1118,33 @@ Class is Parser{
 		local Int is startLine: :peek():getLine();
 
 		# Merge-forward statement: `(arg, name: arg, ...)`.
-		if({ :isForwardStatementStart() }, {
+		if { :isForwardStatementStart() } then {
 			return :parseForwardStatement(startLine: startLine);
-		});
+		}
 
 		# Scoped callback statement: `as: call;` or `as (params): call;`.
-		if({ :checkKeyword(kw: Keyword:AS) }, {
+		if { :checkKeyword(kw: Keyword:AS) } then {
 			return :parseAsStatement(startLine: startLine);
-		});
+		}
 
-		if({ :atClassHeader() }, {
+		if { :atClassHeader() } then {
 			local ClassInfo is cls: :parseClass();
 			local Statement is s: Statement:ClassDecl(nestedClass: cls);
 			s:setLine(line: startLine);
 			return s;
-		});
+		}
 
-		if({ :atEnumHeader() }, {
+		if { :atEnumHeader() } then {
 			local ClassInfo is edef: :parseEnum();
 			local Statement is s: Statement:ClassDecl(nestedClass: edef);
 			s:setLine(line: startLine);
 			return s;
-		});
+		}
 
 
-		if({ :checkKeyword(kw: Keyword:RETURN) }, {
+		if { :checkKeyword(kw: Keyword:RETURN) } then {
 			:advance();
-			if({ :checkKeyword(kw: Keyword:AS) }, {
+			if { :checkKeyword(kw: Keyword:AS) } then {
 				local Statement is asStmt: :parseAsStatement(startLine: startLine);
 				local Expression is asExpr: match(on: asStmt, when: [
 					Statement:Expr: local Function of Expression(Expression is exprStmt){
@@ -1130,21 +1155,21 @@ Class is Parser{
 				local Statement is s: Statement:Return(returnExpr: asExpr, hasReturnExpr: true);
 				s:setLine(line: startLine);
 				return s;
-			});
+			}
 			local Expression is retExpr: Expression:Unknown;
 			local Boolean is hasExpr: false;
-			if({ !:checkPunct(p: Punctuation:TERMINATOR) }, {
+			if { !:checkPunct(p: Punctuation:TERMINATOR) } then {
 				retExpr: :parseExpression();
 				hasExpr: true;
-			});
+			}
 			:matchPunct(p: Punctuation:TERMINATOR);
 
 			local Statement is s: Statement:Return(returnExpr: retExpr, hasReturnExpr: hasExpr);
 			s:setLine(line: startLine);
 			return s;
-		});
+		}
 
-		if({ :checkKeyword(kw: Keyword:LOCAL) }, {
+		if { :checkKeyword(kw: Keyword:LOCAL) } then {
 			:advance();
 			local Type is vType: :parseType();
 			:matchKeyword(kw: Keyword:IS);
@@ -1153,31 +1178,21 @@ Class is Parser{
 
 			local Expression is initExpr: Expression:Unknown;
 			local Boolean is hasInit: false;
-			if({ :checkPunct(p: Punctuation:ASSIGN) }, {
+			if { :checkPunct(p: Punctuation:ASSIGN) } then {
 				:advance();
 				initExpr: :parseExpression();
 				hasInit: true;
-			});
+			}
 			:matchPunct(p: Punctuation:TERMINATOR);
 
 			local Statement is s: Statement:VarDecl(modifiers: ['local'], varType: vType, varName: name, initExpr: initExpr, hasInit: hasInit);
 			s:setLine(line: startLine);
 			return s;
-		});
+		}
 
 		# Expression or assignment: `target: value;` assigns, anything else
 		# evaluates for effect.
 		local Expression is expr: :parseExpression();
-
-		if({ :checkPunct(p: Punctuation:ASSIGN) }, {
-			:advance();
-			local Expression is val: :parseExpression();
-			:matchPunct(p: Punctuation:TERMINATOR);
-
-			local Statement is s: Statement:Assign(assignTarget: expr, assignValue: val);
-			s:setLine(line: startLine);
-			return s;
-		});
 
 		local Boolean is blockTerm: match(on: expr, when: [
 			Expression:Call: local Function of Boolean(CallData is cd){
@@ -1185,15 +1200,25 @@ Class is Parser{
 			},
 			else: { false }
 		]);
-		if({ blockTerm }, {
-			if({ :checkPunct(p: Punctuation:TERMINATOR) }, {
+		if { !blockTerm && :checkPunct(p: Punctuation:ASSIGN) } then {
+			:advance();
+			local Expression is val: :parseExpression();
+			:matchPunct(p: Punctuation:TERMINATOR);
+
+			local Statement is s: Statement:Assign(assignTarget: expr, assignValue: val);
+			s:setLine(line: startLine);
+			return s;
+		}
+
+		if { blockTerm } then {
+			if { :checkPunct(p: Punctuation:TERMINATOR) } then {
 				:advance();
-			});
-		}, {
-			if({ !:checkPunct(p: Punctuation:BLOCK_CLOSE) }, {
+			}
+		} else {
+			if { !:checkPunct(p: Punctuation:BLOCK_CLOSE) } then {
 				:matchPunct(p: Punctuation:TERMINATOR);
-			});
-		});
+			}
+		}
 		local Statement is s: Statement:Expr(exprStmt: expr);
 		s:setLine(line: startLine);
 		return s;
@@ -1209,9 +1234,9 @@ Class is Parser{
 		:advance();
 		local [NamedArg] is args: :parseArgs();
 		:matchPunct(p: Punctuation:GROUP_CLOSE);
-		if({ :checkPunct(p: Punctuation:TERMINATOR) }, {
+		if { :checkPunct(p: Punctuation:TERMINATOR) } then {
 			:advance();
-		});
+		}
 		local Statement is s: Statement:Forward(forwardArgs: args);
 		s:setLine(line: startLine);
 		return s;
@@ -1231,31 +1256,31 @@ Class is Parser{
 		:advance();
 		local [Parameter] is params: [];
 		local Boolean is hasParams: false;
-		if({ :checkPunct(p: Punctuation:GROUP_OPEN) }, {
+		if { :checkPunct(p: Punctuation:GROUP_OPEN) } then {
 			:advance();
 			hasParams: true;
 			params: :parseParams();
 			:matchPunct(p: Punctuation:GROUP_CLOSE);
-		});
+		}
 		local Type is returnType: Type(name: names:voidName());
-		if({ :checkKeyword(kw: Keyword:OF) }, {
+		if { :checkKeyword(kw: Keyword:OF) } then {
 			:advance();
 			returnType: :parseType();
-		});
-		if({ :checkPunct(p: Punctuation:ACCESSOR) }, {
+		}
+		if { :checkPunct(p: Punctuation:ACCESSOR) } then {
 			:advance();
-		}, {
-			if({ !hasParams }, {
+		} else {
+			if { !hasParams } then {
 				:matchPunct(p: Punctuation:ACCESSOR);
-			});
-		});
+			}
+		}
 		local Expression is callExpr: :parseExpression();
 		:matchPunct(p: Punctuation:TERMINATOR);
 
 		local [Statement] is closureBody: [];
-		while({ !:checkPunct(p: Punctuation:BLOCK_CLOSE) && !:check(kind: TokenKind:EOF, value: '') }, {
+		while { !:checkPunct(p: Punctuation:BLOCK_CLOSE) && !:check(kind: TokenKind:EOF, value: '') } {
 			closureBody:push(item: :parseStatement());
-		});
+		}
 
 		local Expression is anonFn: Expression:AnonFn(returnType: returnType, params: params, body: closureBody);
 

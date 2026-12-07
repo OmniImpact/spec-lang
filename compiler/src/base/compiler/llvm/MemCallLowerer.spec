@@ -23,7 +23,7 @@ Class of SysinternalCallLowerer is MemCallLowerer{
 	}
 
 	replace Function of Boolean is matches(IrBuilder is b, Expression is expr, CallData is call){
-		if({ !isFloorTarget(call: call, domain: 'Mem') }, { return false; });
+		if { !isFloorTarget(call: call, domain: 'Mem') } then { return false; }
 		local Int is argc: call:args:length();
 		local Boolean is ok: false;
 		match(on: call:name, when: [
@@ -39,36 +39,36 @@ Class of SysinternalCallLowerer is MemCallLowerer{
 		local Int is i: 0;
 		local Boolean is found: false;
 		local Expression is valExpr: Expression:Unknown;
-		while({ i < call:args:length() && !found }, {
+		while { i < call:args:length() && !found } {
 			local NamedArg is na: call:args:get(index: i);
-			if({ na:name == argName }, {
+			if { na:name == argName } then {
 				valExpr: na:value;
 				found: true;
-			});
+			}
 			i++;
-		});
-		if({ !found && posIdx >= 0 && posIdx < call:args:length() }, {
+		}
+		if { !found && posIdx >= 0 && posIdx < call:args:length() } then {
 			local NamedArg is pna: call:args:get(index: posIdx);
 			valExpr: pna:value;
 			found: true;
-		});
-		if({ !found }, { return 'null'; });
+		}
+		if { !found } then { return 'null'; }
 		local String is raw: b:lowerExpr(expr: valExpr);
 		local IrType is fromTy: b:irTypeForSem(st: valExpr:getSemType());
 		return b:castIfNeeded(val: raw, fromTy: fromTy, toTy: IrType:Ptr);
 	}
 
 	local Function of Boolean is isInternalMemCall(IrBuilder is b, CallData is call){
-		if({ call:bareProvider:endsWith(suffix: ':sysinternal:Mem') }, { return true; });
+		if { call:bareProvider:endsWith(suffix: ':sysinternal:Mem') } then { return true; }
 		local Array of String is ns: b:currentClassInfo:namespaceSegments();
-		if({ ns:length() >= 2 && ns:get(index: 0) == 'base' && ns:get(index: 1) == 'sysinternal' }, { return true; });
+		if { ns:length() >= 2 && ns:get(index: 0) == 'base' && ns:get(index: 1) == 'sysinternal' } then { return true; }
 		local Boolean is isPathInternal: false;
 		match(on: call:target, when: [
 			Expression:Path: local Function([String] is segs){
 				local Int is n: segs:length();
-				if({ n >= 2 && segs:get(index: n - 1) == 'Mem' && segs:get(index: n - 2) == 'sysinternal' }, {
+				if { n >= 2 && segs:get(index: n - 1) == 'Mem' && segs:get(index: n - 2) == 'sysinternal' } then {
 					isPathInternal: true;
-				});
+				}
 			},
 			else: {}
 		]);
@@ -76,15 +76,15 @@ Class of SysinternalCallLowerer is MemCallLowerer{
 	}
 
 	local Function is emitCheckPtr(IrBuilder is b, Boolean is isInt, String is p){
-		if({ !isInt }, {
+		if { !isInt } then {
 			emitSysCall(b: b, retType: IrType:Void, callee: '__spec_mem_check_ptr', argTypes: [IrType:I64], args: [p]);
-		});
+		}
 	}
 
 	local Function is emitCheckPtrNz(IrBuilder is b, Boolean is isInt, String is p, String is bytes){
-		if({ !isInt }, {
+		if { !isInt } then {
 			emitSysCall(b: b, retType: IrType:Void, callee: '__spec_mem_check_ptr_nz', argTypes: [IrType:I64, IrType:I64], args: [p, bytes]);
-		});
+		}
 	}
 
 	local Function of String is lowerAllocAndBulk(IrBuilder is b, CallData is call, Boolean is isInt){
@@ -434,9 +434,9 @@ Class of SysinternalCallLowerer is MemCallLowerer{
 	replace Function of String is lower(IrBuilder is b, Expression is expr, CallData is call){
 		local Boolean is isInt: isInternalMemCall(b: b, call: call);
 		local String is r1: lowerAllocAndBulk(b: b, call: call, isInt: isInt);
-		if({ r1 != '' }, { return r1; });
+		if { r1 != '' } then { return r1; }
 		local String is r2: lowerLoadStoreAndConv(b: b, expr: expr, call: call, isInt: isInt);
-		if({ r2 != '' }, { return r2; });
+		if { r2 != '' } then { return r2; }
 		return lowerAtomicsAndRuntime(b: b, call: call, isInt: isInt);
 	}
 }

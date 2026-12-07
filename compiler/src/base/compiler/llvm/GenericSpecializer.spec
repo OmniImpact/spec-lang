@@ -39,19 +39,19 @@ Class is GenericSpecializer{
 	local Map of SemType is semTypeCache: Map:init();
 
 	Function of SemType is cachedNamedSemType(String is name){
-		if({ name == '' }, { return SemTypes:EMPTY; });
+		if { name == '' } then { return SemTypes:EMPTY; }
 		local SemType is hit: semTypeCache:get(key: name, default: SemTypes:EMPTY);
-		if({ !hit:isEmpty() }, { return hit; });
+		if { !hit:isEmpty() } then { return hit; }
 		local SemType is st: SemTypes:named(name: name);
 		semTypeCache:set(key: name, value: st);
 		return st;
 	}
 
 	Function of SemType is cachedSemType(Type is t){
-		if({ t:name == '' }, { return SemTypes:EMPTY; });
-		if({ t:params:length() == 0 }, {
+		if { t:name == '' } then { return SemTypes:EMPTY; }
+		if { t:params:length() == 0 } then {
 			return :cachedNamedSemType(name: t:name);
-		});
+		}
 		return SemTypes:fromAstType(t: t);
 	}
 
@@ -63,51 +63,51 @@ Class is GenericSpecializer{
 
 	Function of Type is cloneType(Type is t){
 		local [Type] is cps: [];
-		times(count: t:params:length(), worker: local Function(Int is i){
+		times t:params:length() { (Int is i)
 			cps:push(item: :cloneType(t: t:params:get(index: i)));
-		});
+		}
 		return :makeType(name: t:name, params: cps);
 	}
 
 	Function of String is typeToSymbolSegment(Type is t){
 		local Array of String is parts: Array([if({ t:name == '|' }, { 'Union' }, { t:name })]);
-		times(count: t:params:length(), worker: local Function(Int is i){
+		times t:params:length() { (Int is i)
 			parts:add(item: typeToSymbolSegment(t: t:params:get(index: i)));
-		});
+		}
 		return parts:join(separator: '_');
 	}
 
 	Function of String is typeToResolvedStr(Type is t){
-		if({ t:params:length() == 0 }, {
+		if { t:params:length() == 0 } then {
 			return t:name;
-		});
+		}
 		local Array of String is parts: Array([t:name]);
-		times(count: t:params:length(), worker: local Function(Int is i){
+		times t:params:length() { (Int is i)
 			parts:add(item: typeToResolvedStr(t: t:params:get(index: i)));
-		});
+		}
 		return parts:join(separator: ':');
 	}
 
 	local Function of String is specKeyFor(String is baseName, [Type] is typeArgs){
 		local Array of String is parts: Array([baseName]);
-		times(count: typeArgs:length(), worker: local Function(Int is i){
+		times typeArgs:length() { (Int is i)
 			parts:add(item: typeToResolvedStr(t: typeArgs:get(index: i)));
-		});
+		}
 		return parts:join(separator: ':');
 	}
 
 	local Function of String is allocateMangledClassName(String is baseName, [Type] is typeArgs){
 		local Array of String is parts: Array([baseName]);
-		times(count: typeArgs:length(), worker: local Function(Int is i){
+		times typeArgs:length() { (Int is i)
 			parts:add(item: typeToSymbolSegment(t: typeArgs:get(index: i)));
-		});
+		}
 		local String is stem: parts:join(separator: '__');
 		local String is cand: stem;
 		local Int is suffix: 1;
-		while({ seenClassNames:has(key: cand) }, {
+		while { seenClassNames:has(key: cand) } {
 			cand: "{{stem}}_{{suffix}}";
 			suffix: suffix + 1;
-		});
+		}
 		seenClassNames:set(key: cand, value: true);
 		return cand;
 	}
@@ -117,35 +117,35 @@ Class is GenericSpecializer{
 	## it. A bare object derived of Any is valid, so `Map of String
 	## to Any` instantiates exactly as any typed argument does.
 	Function of Boolean is isConcreteType(Type is t, Map of Boolean is tplParams){
-		if({ t:name == '' || t:name == 'Void' || tplParams:has(key: t:name) || (t:name != '|' && !seenClassNames:has(key: t:name) && !templates:has(key: t:name)) }, {
+		if { t:name == '' || t:name == 'Void' || tplParams:has(key: t:name) || (t:name != '|' && !seenClassNames:has(key: t:name) && !templates:has(key: t:name)) } then {
 			return false;
-		});
+		}
 		local Int is i: 0;
-		while({ i < t:params:length() }, {
-			if({ !:isConcreteType(t: t:params:get(index: i), tplParams: tplParams) }, {
+		while { i < t:params:length() } {
+			if { !:isConcreteType(t: t:params:get(index: i), tplParams: tplParams) } then {
 				return false;
-			});
+			}
 			i++;
-		});
+		}
 		return true;
 	}
 
 	Function of Boolean is areAllConcreteTypes([Type] is types, Map of Boolean is tplParams){
 		local Int is i: 0;
-		while({ i < types:length() }, {
-			if({ !:isConcreteType(t: types:get(index: i), tplParams: tplParams) }, {
+		while { i < types:length() } {
+			if { !:isConcreteType(t: types:get(index: i), tplParams: tplParams) } then {
 				return false;
-			});
+			}
 			i++;
-		});
+		}
 		return true;
 	}
 
 	Function of String is ensureSpecialized(String is baseName, [Type] is typeArgs){
 		local String is key: :specKeyFor(baseName: baseName, typeArgs: typeArgs);
-		if({ specKeyToMangled:has(key: key) }, {
+		if { specKeyToMangled:has(key: key) } then {
 			return specKeyToMangled:get(key: key, default: baseName);
-		});
+		}
 		local String is mangled: :allocateMangledClassName(baseName: baseName, typeArgs: typeArgs);
 		specKeyToMangled:set(key: key, value: mangled);
 		specBaseMap:set(key: mangled, value: baseName);
@@ -158,9 +158,9 @@ Class is GenericSpecializer{
 
 	Function of String is ensureSpecializedMethod(String is ownerClassName, String is methodName, Type is argType){
 		local String is key: "{{ownerClassName}}:{{methodName}}:{{typeToResolvedStr(t: argType)}}";
-		if({ specMethodKeyToName:has(key: key) }, {
+		if { specMethodKeyToName:has(key: key) } then {
 			return specMethodKeyToName:get(key: key, default: methodName);
-		});
+		}
 		local String is mangled: "{{methodName}}__{{typeToSymbolSegment(t: argType)}}";
 		specMethodKeyToName:set(key: key, value: mangled);
 		pendingMethodOwners:add(item: ownerClassName);
@@ -172,10 +172,10 @@ Class is GenericSpecializer{
 
 	local Function of Boolean is strListHas([String] is xs, String is target){
 		local Int is idx: 0;
-		while({ idx < xs:length() }, {
-			if({ xs:get(index: idx) == target }, { return true; });
+		while { idx < xs:length() } {
+			if { xs:get(index: idx) == target } then { return true; }
 			idx++;
-		});
+		}
 		return false;
 	}
 
@@ -183,37 +183,37 @@ Class is GenericSpecializer{
 		local Boolean is isUnbound: t:name != '' && t:name != '|' && t:name != ':field'
 			&& !seenClassNames:has(key: t:name) && !strListHas(xs: cls:typeParams, target: t:name)
 			&& out:indexOf(search: t:name, default: -1) < 0;
-		if({ isUnbound }, {
+		if { isUnbound } then {
 			out:add(item: t:name);
-		});
-		times(count: t:params:length(), worker: local Function(Int is i){
+		}
+		times t:params:length() { (Int is i)
 			:collectUnboundTypeIdents(t: t:params:get(index: i), cls: cls, out: out);
-		});
+		}
 	}
 
 	local Function of String is detectMethodTypeParam(Member is m, ClassInfo is cls){
 		local Map of Int is paramCounts: Map();
-		times(count: m:params:length(), worker: local Function(Int is pi){
+		times m:params:length() { (Int is pi)
 			local Parameter is p: m:params:get(index: pi);
 			local Array of String is idents: Array();
 			:collectUnboundTypeIdents(t: p:paramType, cls: cls, out: idents);
-			times(count: idents:length(), worker: local Function(Int is ii){
+			times idents:length() { (Int is ii)
 				local String is id: idents:get(index: ii, default: '');
 				paramCounts:set(key: id, value: paramCounts:get(key: id, default: 0) + 1);
-			});
-		});
+			}
+		}
 		local Array of String is retIdents: Array();
 		:collectUnboundTypeIdents(t: m:memberType, cls: cls, out: retIdents);
 		local Array of String is pKeys: paramCounts:keys();
 		local Int is ki: 0;
-		while({ ki < pKeys:length() }, {
+		while { ki < pKeys:length() } {
 			local String is id: pKeys:get(index: ki, default: '');
 			local Int is cnt: paramCounts:get(key: id, default: 0);
-			if({ cnt >= 2 || retIdents:indexOf(search: id, default: -1) >= 0 }, {
+			if { cnt >= 2 || retIdents:indexOf(search: id, default: -1) >= 0 } then {
 				return id;
-			});
+			}
 			ki++;
-		});
+		}
 		return '';
 	}
 
@@ -225,58 +225,58 @@ Class is GenericSpecializer{
 			'RawPtr', 'Void', 'Any', 'Function', 'Array', 'List', 'Map',
 			'Class', 'Enum', 'Stringable', 'Loadable'
 		];
-		times(count: builtins:length(), worker: local Function(Int is bi){
+		times builtins:length() { (Int is bi)
 			seenClassNames:set(key: builtins:get(index: bi), value: true);
-		});
+		}
 	}
 
 	local Function is discoverGenericMethodTemplates([ClassInfo] is allClasses){
 		local Int is ci: 0;
-		while({ ci < allClasses:length() }, {
+		while { ci < allClasses:length() } {
 			local ClassInfo is cls: allClasses:get(index: ci);
-			if({ !bindings:isSysinternal(cls: cls) }, {
+			if { !bindings:isSysinternal(cls: cls) } then {
 				local [Member] is kept: [];
-				times(count: cls:members:length(), worker: local Function(Int is mi){
+				times cls:members:length() { (Int is mi)
 					local Member is m: cls:members:get(index: mi);
-					if({ m:kind == MemberKind:METHOD }, {
+					if { m:kind == MemberKind:METHOD } then {
 						local String is mtp: detectMethodTypeParam(m: m, cls: cls);
-						if({ mtp != '' }, {
+						if { mtp != '' } then {
 							local String is gmKey: "{{cls:name}}:{{m:name}}";
 							genericMethods:set(key: gmKey, value: m);
 							genericMethodTypeParam:set(key: gmKey, value: mtp);
 							genericMethodOwners:set(key: gmKey, value: cls);
-						}, {
+						} else {
 							kept:push(item: m);
-						});
-					}, {
+						}
+					} else {
 						kept:push(item: m);
-					});
-				});
+					}
+				}
 				cls:members: kept;
-			});
+			}
 			ci++;
-		});
+		}
 	}
 
 	local Function is enqueueNestedSpecClasses(ClassInfo is specCls, ProgramNode is program, [ClassInfo] is allClasses){
 		local [ClassInfo] is nestedQueue: [];
-		times(count: specCls:members:length(), worker: local Function(Int is nqi){
+		times specCls:members:length() { (Int is nqi)
 			local Member is qm: specCls:members:get(index: nqi);
-			if({ qm:kind == MemberKind:CLASS }, {
+			if { qm:kind == MemberKind:CLASS } then {
 				nestedQueue:push(item: qm:nestedClass);
-			});
-		});
-		while({ nestedQueue:length() > 0 }, {
+			}
+		}
+		while { nestedQueue:length() > 0 } {
 			local ClassInfo is nq: nestedQueue:pop();
 			allClasses:push(item: nq);
 			program:classes:push(item: nq);
-			times(count: nq:members:length(), worker: local Function(Int is dmi){
+			times nq:members:length() { (Int is dmi)
 				local Member is dm: nq:members:get(index: dmi);
-				if({ dm:kind == MemberKind:CLASS }, {
+				if { dm:kind == MemberKind:CLASS } then {
 					nestedQueue:push(item: dm:nestedClass);
-				});
-			});
-		});
+				}
+			}
+		}
 	}
 
 	local Function is instantiatePendingClass(Int is wi, ProgramNode is program, [ClassInfo] is allClasses, Map of Boolean is emptyTpl){
@@ -284,14 +284,14 @@ Class is GenericSpecializer{
 		local [Type] is tArgs: pendingTypeArgs:get(index: wi);
 		local String is mangledName: pendingMangledNames:get(index: wi, default: '');
 		local ClassInfo is tpl: templates:get(key: baseName, default: ClassInfo(name: '', baseClass: '', members: []));
-		if({ tpl:name == '' }, { return; });
+		if { tpl:name == '' } then { return; }
 		curOwnerClassName: mangledName;
 		local Map of Type is subst: Map();
 		local Int is ti: 0;
-		while({ ti < tpl:typeParams:length() && ti < tArgs:length() }, {
+		while { ti < tpl:typeParams:length() && ti < tArgs:length() } {
 			subst:set(key: tpl:typeParams:get(index: ti), value: tArgs:get(index: ti));
 			ti++;
-		});
+		}
 		local GenericAstTransformer is tx: GenericAstTransformer(
 			gs: :,
 			subst: subst,
@@ -300,9 +300,9 @@ Class is GenericSpecializer{
 			selfSpecName: mangledName
 		);
 		local [Member] is specMembers: [];
-		times(count: tpl:members:length(), worker: local Function(Int is mi){
+		times tpl:members:length() { (Int is mi)
 			specMembers:push(item: tx:transformMember(m: tpl:members:get(index: mi)));
-		});
+		}
 		local ClassInfo is specCls: ClassInfo(name: mangledName, baseClass: tpl:baseClass, members: specMembers);
 		specCls:withBaseClasses(name: mangledName, baseClasses: tpl:baseClasses, members: specMembers);
 		specCls:setOuter(name: tpl:outerName);
@@ -327,10 +327,10 @@ Class is GenericSpecializer{
 		local String is selfSpName: '';
 		local Map of Type is mSubst: Map();
 		local ClassInfo is ownerCls: ClassInfo(name: '', baseClass: '', members: []);
-		if({ genericMethods:has(key: gmKey) }, {
+		if { genericMethods:has(key: gmKey) } then {
 			ownerCls: genericMethodOwners:get(key: gmKey, default: ownerCls);
-		}, {
-			if({ specBaseMap:has(key: mOwner) }, {
+		} else {
+			if { specBaseMap:has(key: mOwner) } then {
 				local String is bOwner: specBaseMap:get(key: mOwner, default: '');
 				gmKey: "{{bOwner}}:{{mName}}";
 				ownerCls: specClassMap:get(key: mOwner, default: ownerCls);
@@ -340,15 +340,15 @@ Class is GenericSpecializer{
 				local [Type] is emptyTypes: [];
 				local [Type] is bArgs: specClassArgsMap:get(key: mOwner, default: emptyTypes);
 				local Int is bti: 0;
-				while({ bti < bTpl:typeParams:length() && bti < bArgs:length() }, {
+				while { bti < bTpl:typeParams:length() && bti < bArgs:length() } {
 					mSubst:set(key: bTpl:typeParams:get(index: bti, default: ''), value: bArgs:get(index: bti));
 					bti++;
-				});
-			});
-		});
+				}
+			}
+		}
 		local Member is gm: genericMethods:get(key: gmKey, default: Member(kind: MemberKind:METHOD));
 		local String is tpName: genericMethodTypeParam:get(key: gmKey, default: '');
-		if({ gm:name != '' && ownerCls:name != '' }, {
+		if { gm:name != '' && ownerCls:name != '' } then {
 			curOwnerClassName: ownerCls:name;
 			mSubst:set(key: tpName, value: mArgType);
 			local GenericAstTransformer is tx: GenericAstTransformer(
@@ -361,7 +361,7 @@ Class is GenericSpecializer{
 			local Member is specM: tx:transformMember(m: gm);
 			specM:name: mMangled;
 			ownerCls:members:push(item: specM);
-		});
+		}
 	}
 
 	Function is specialize(ProgramNode is program, [ClassInfo] is allClasses){
@@ -383,27 +383,27 @@ Class is GenericSpecializer{
 		seedBuiltinClassNames();
 
 		local Int is ci: 0;
-		while({ ci < program:classes:length() }, {
+		while { ci < program:classes:length() } {
 			local ClassInfo is pcls: program:classes:get(index: ci);
 			seenClassNames:set(key: pcls:name, value: true);
 			seenClassNames:set(key: pcls:qualifiedName(), value: true);
 			ci++;
-		});
+		}
 		ci: 0;
-		while({ ci < allClasses:length() }, {
+		while { ci < allClasses:length() } {
 			local ClassInfo is cls: allClasses:get(index: ci);
 			seenClassNames:set(key: cls:name, value: true);
 			seenClassNames:set(key: cls:qualifiedName(), value: true);
-			if({ cls:typeParams:length() > 0 && !bindings:isSysinternal(cls: cls) }, {
+			if { cls:typeParams:length() > 0 && !bindings:isSysinternal(cls: cls) } then {
 				templates:set(key: cls:name, value: cls);
-			});
+			}
 			ci++;
-		});
+		}
 
 		discoverGenericMethodTemplates(allClasses: allClasses);
-		if({ templates:keys():length() == 0 && genericMethods:keys():length() == 0 }, {
+		if { templates:keys():length() == 0 && genericMethods:keys():length() == 0 } then {
 			return;
-		});
+		}
 
 		local Map of Type is emptySubst: Map();
 		local Map of Boolean is emptyTpl: Map();
@@ -415,31 +415,31 @@ Class is GenericSpecializer{
 			selfSpecName: ''
 		);
 		ci: 0;
-		while({ ci < allClasses:length() }, {
+		while { ci < allClasses:length() } {
 			local ClassInfo is cls: allClasses:get(index: ci);
-			if({ cls:typeParams:length() == 0 && !bindings:isSysinternal(cls: cls) }, {
+			if { cls:typeParams:length() == 0 && !bindings:isSysinternal(cls: cls) } then {
 				curOwnerClassName: cls:name;
 				local [Member] is newMembers: [];
-				times(count: cls:members:length(), worker: local Function(Int is mi){
+				times cls:members:length() { (Int is mi)
 					newMembers:push(item: baseTx:transformMember(m: cls:members:get(index: mi)));
-				});
+				}
 				cls:members: newMembers;
-			});
+			}
 			ci++;
-		});
+		}
 
 		local Int is wi: 0;
 		local Int is mwi: 0;
-		while({ wi < pendingMangledNames:length() || mwi < pendingMethodMangled:length() }, {
-			while({ wi < pendingMangledNames:length() }, {
+		while { wi < pendingMangledNames:length() || mwi < pendingMethodMangled:length() } {
+			while { wi < pendingMangledNames:length() } {
 				instantiatePendingClass(wi: wi, program: program, allClasses: allClasses, emptyTpl: emptyTpl);
 				wi++;
-			});
-			while({ mwi < pendingMethodMangled:length() }, {
+			}
+			while { mwi < pendingMethodMangled:length() } {
 				instantiatePendingMethod(mwi: mwi, emptyTpl: emptyTpl);
 				mwi++;
-			});
-		});
+			}
+		}
 		curOwnerClassName: '';
 	}
 }

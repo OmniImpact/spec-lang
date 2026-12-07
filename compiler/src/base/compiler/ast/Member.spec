@@ -83,7 +83,7 @@ Class is Member{
 		local String is target: kw:value();
 		local Boolean is found: false;
 		while([Int is i: 0], { !found && i < modifiers:length() }, {
-			if({ modifiers:get(index: i) == target }, { found: true; });
+			if { modifiers:get(index: i) == target } then { found: true; }
 			i++;
 		});
 		return found;

@@ -24,28 +24,28 @@ Class is IrClosureAndCallLowerer{
 		local String is fnName: "__anon_{{anonId}}";
 		local Type is retTypeNode: returnType;
 		local IrType is retTy: b:irTypeForNode(t: returnType);
-		if({ returnType:name == 'Function' }, {
-			if({ returnType:params:length() > 0 }, {
+		if { returnType:name == 'Function' } then {
+			if { returnType:params:length() > 0 } then {
 				local Type is rt: returnType:params:get(index: 0);
 				retTy: b:irTypeForNode(t: rt);
 				retTypeNode: rt;
-			}, {
+			} else {
 				retTy: IrType:Void;
 				retTypeNode: Type(name: '');
-			});
-		});
+			}
+		}
 
 		local Array of String is captures: collectAnonCaptures(params: params, body: body);
 		local String is envStructName: "__env_{{anonId}}";
-		if({ captures:length() > 0 }, {
+		if { captures:length() > 0 } then {
 			local IrStruct is envSt: IrStruct(name: envStructName);
 			envSt:addField(name: '_type_name', ty: IrType:Ptr);
 			envSt:addField(name: '_vtable', ty: IrType:Ptr);
-			times(count: captures:length(), worker: local Function(Int is ci){
+			times captures:length() { (Int is ci)
 				envSt:addField(name: captures:get(index: ci, default: ''), ty: IrType:Ptr);
-			});
+			}
 			b:mod:addStruct(s: envSt);
-		});
+		}
 
 		# Save outer method builder state
 		local IrFunction is savedFn: b:curFn;
@@ -90,12 +90,12 @@ Class is IrClosureAndCallLowerer{
 			savedTypes: savedTypes, savedIsArc: savedIsArc, savedSpecTypes: savedSpecTypes, savedBoxed: savedBoxed
 		);
 		local String is destroyName: envStructName . '_destroy';
-		if({ captures:length() > 0 }, {
+		if { captures:length() > 0 } then {
 			emitAnonEnvHelpers(
 				envStructName: envStructName, destroyName: destroyName, srcFile: savedFn:sourceFile,
 				captures: captures, savedIsArc: savedIsArc, savedBoxed: savedBoxed
 			);
-		});
+		}
 
 		# Restore outer method builder state
 		b:curFn: savedFn;
@@ -142,14 +142,14 @@ Class is IrClosureAndCallLowerer{
 
 	local Function of Array of String is collectAnonCaptures([Parameter] is params, [Statement] is body){
 		local Map of Boolean is bound: Map();
-		times(count: params:length(), worker: local Function(Int is bpi){
+		times params:length() { (Int is bpi)
 			bound:set(key: params:get(index: bpi):name, value: true);
-		});
+		}
 		local Map of Boolean is outerKeys: Map();
 		local Array of String is lsKeys: b:localSlots:keys();
-		times(count: lsKeys:length(), worker: local Function(Int is lki){
+		times lsKeys:length() { (Int is lki)
 			outerKeys:set(key: lsKeys:get(index: lki, default: ''), value: true);
-		});
+		}
 		local Array of String is captures: Array();
 		b:collectFreeInStmts(stmts: body, bound: bound, outerSlots: outerKeys, seen: Map(), out: captures);
 		return captures;
@@ -157,7 +157,7 @@ Class is IrClosureAndCallLowerer{
 
 	local Function is bindAnonParams([Parameter] is params){
 		local Int is pi: 0;
-		while({ pi < params:length() }, {
+		while { pi < params:length() } {
 			local Parameter is p: params:get(index: pi);
 			local IrType is pty: b:irTypeFor(specType: p:paramType:name);
 			local Boolean is pArc: b:isArcTypeNode(t: p:paramType);
@@ -166,20 +166,20 @@ Class is IrClosureAndCallLowerer{
 			b:localTypes:set(key: p:name, value: pty);
 			b:localIsArc:set(key: p:name, value: pArc);
 			b:localSpecTypes:set(key: p:name, value: p:paramType:name);
-			if({ p:paramType:isUnion() }, {
+			if { p:paramType:isUnion() } then {
 				b:localSemTypes:set(key: p:name, value: SemTypes:fromAstType(t: p:paramType));
-			});
-			if({ b:capturedNames:has(key: p:name) }, {
+			}
+			if { b:capturedNames:has(key: p:name) } then {
 				b:boxedLocals:set(key: p:name, value: true);
 				b:emit(inst: IrInst:Alloca(slot: slot, ty: IrType:Ptr));
 				local String is boxPtr: b:emitNewBox(initVal: '%p_' . p:name, ty: pty, isArc: pArc);
 				b:emit(inst: IrInst:Store(slot: slot, val: boxPtr, ty: IrType:Ptr));
-			}, {
+			} else {
 				b:emit(inst: IrInst:Alloca(slot: slot, ty: pty));
 				b:emit(inst: IrInst:Store(slot: slot, val: '%p_' . p:name, ty: pty));
-			});
+			}
 			pi++;
-		});
+		}
 	}
 
 	local Function is emitAnonFnBody(
@@ -210,11 +210,11 @@ Class is IrClosureAndCallLowerer{
 		fn:line: b:currentLine;
 		fn:addParam(name: '%env', ty: IrType:Ptr);
 		local Int is pi: 0;
-		while({ pi < params:length() }, {
+		while { pi < params:length() } {
 			local Parameter is p: params:get(index: pi);
 			fn:addParam(name: '%p_' . p:name, ty: b:irTypeFor(specType: p:paramType:name));
 			pi++;
-		});
+		}
 
 		local IrBlock is entry: fn:addBlock(label: 'entry');
 		b:curFn: fn;
@@ -231,9 +231,9 @@ Class is IrClosureAndCallLowerer{
 		b:resetScopes();
 
 		local Map of Boolean is decls: Map();
-		times(count: params:length(), worker: local Function(Int is dpi){
+		times params:length() { (Int is dpi)
 			decls:set(key: params:get(index: dpi):name, value: true);
-		});
+		}
 		b:collectDeclNamesInStmts(stmts: body, decls: decls);
 		b:collectAllAnonCapturesInStmts(stmts: body, decls: decls, out: b:capturedNames);
 		b:curFnRetIsArc: b:isArcTypeNode(t: retTypeNode);
@@ -241,7 +241,7 @@ Class is IrClosureAndCallLowerer{
 		b:emitDeferFrameEnter(bodyStmts: body);
 
 		# Unpack captured variables from %env into local slots
-		times(count: captures:length(), worker: local Function(Int is uci){
+		times captures:length() { (Int is uci)
 			local String is cname: captures:get(index: uci, default: '');
 			local IrType is cty: savedTypes:get(key: cname, default: IrType:I64);
 			local Boolean is cArc: savedIsArc:get(key: cname, default: false);
@@ -252,37 +252,37 @@ Class is IrClosureAndCallLowerer{
 			b:localTypes:set(key: cname, value: cty);
 			b:localIsArc:set(key: cname, value: cArc);
 			b:localSpecTypes:set(key: cname, value: savedSpecTypes:get(key: cname, default: ''));
-			if({ cname == ':' }, {
+			if { cname == ':' } then {
 				local String is capSlot: '%cap__recv';
 				b:localSlots:set(key: cname, value: capSlot);
 				b:emit(inst: IrInst:Alloca(slot: capSlot, ty: cty));
 				b:emit(inst: IrInst:Store(slot: capSlot, val: loaded, ty: cty));
-			}, {
-				if({ savedBoxed:has(key: cname) }, {
+			} else {
+				if { savedBoxed:has(key: cname) } then {
 					local String is capSlot: '%cap_' . cname;
 					b:localSlots:set(key: cname, value: capSlot);
 					b:boxedLocals:set(key: cname, value: true);
 					b:emit(inst: IrInst:Alloca(slot: capSlot, ty: IrType:Ptr));
 					b:emit(inst: IrInst:Store(slot: capSlot, val: loaded, ty: IrType:Ptr));
-				}, {
+				} else {
 					b:localSlots:set(key: cname, value: loaded);
-				});
-			});
-		});
+				}
+			}
+		}
 
 		bindAnonParams(params: params);
 
 		b:lowerFnBody(stmts: body, retTy: retTy);
-		if({ !b:blkTerminated }, {
+		if { !b:blkTerminated } then {
 			b:emitReleaseOwnedLocals();
 			b:emitPoolExit();
-			if({ retTy == IrType:Void }, {
+			if { retTy == IrType:Void } then {
 				b:terminate(inst: IrInst:Ret(hasVal: false, val: '', ty: IrType:Void));
-			}, {
+			} else {
 				local String is defVal: b:emitDefaultVal(ty: retTy);
 				b:terminate(inst: IrInst:Ret(hasVal: true, val: defVal, ty: retTy));
-			});
-		});
+			}
+		}
 		b:curPoolMark: '';
 		b:mod:addFunction(fn: fn);
 	}
@@ -303,17 +303,17 @@ Class is IrClosureAndCallLowerer{
 		b:curFn: dFn;
 		b:switchBlock(blk: dEntry);
 		b:tmpCounter: 0;
-		times(count: captures:length(), worker: local Function(Int is dci){
+		times captures:length() { (Int is dci)
 			local String is cname: captures:get(index: dci, default: '');
 			local Boolean is cArc: savedIsArc:get(key: cname, default: false);
-			if({ (cname == ':' && cArc) || savedBoxed:has(key: cname) }, {
+			if { (cname == ':' && cArc) || savedBoxed:has(key: cname) } then {
 				local String is dfPtr: b:nextTmp();
 				b:emit(inst: IrInst:FieldPtr(dst: dfPtr, objPtr: '%env', structName: envStructName, fieldIndex: dci + 2));
 				local String is dVal: b:nextTmp();
 				b:emit(inst: IrInst:Load(dst: dVal, slot: dfPtr, ty: IrType:Ptr));
 				b:emit(inst: IrInst:Release(val: dVal));
-			});
-		});
+			}
+		}
 		b:emit(inst: IrInst:IrCall(dst: '', hasDst: false, retType: IrType:Void, callee: 'spec_rt_release', argTypes: [IrType:Ptr], args: ['%env']));
 		b:terminate(inst: IrInst:Ret(hasVal: false, val: '', ty: IrType:Void));
 		b:mod:addFunction(fn: dFn);
@@ -329,10 +329,10 @@ Class is IrClosureAndCallLowerer{
 		b:switchBlock(blk: vEntry);
 		b:tmpCounter: 0;
 		b:lblCounter: 0;
-		times(count: captures:length(), worker: local Function(Int is vci){
+		times captures:length() { (Int is vci)
 			local String is cname: captures:get(index: vci, default: '');
 			local Boolean is cArc: savedIsArc:get(key: cname, default: false);
-			if({ (cname == ':' && cArc) || savedBoxed:has(key: cname) }, {
+			if { (cname == ':' && cArc) || savedBoxed:has(key: cname) } then {
 				local String is vfPtr: b:nextTmp();
 				b:emit(inst: IrInst:FieldPtr(dst: vfPtr, objPtr: '%env', structName: envStructName, fieldIndex: vci + 2));
 				local String is vVal: b:nextTmp();
@@ -350,8 +350,8 @@ Class is IrClosureAndCallLowerer{
 				b:terminate(inst: IrInst:Br(target: vNextLbl));
 				local IrBlock is vNextBlk: vFn:addBlock(label: vNextLbl);
 				b:switchBlock(blk: vNextBlk);
-			});
-		});
+			}
+		}
 		b:terminate(inst: IrInst:Ret(hasVal: false, val: '', ty: IrType:Void));
 		b:mod:addFunction(fn: vFn);
 		b:mod:addVisitEntry(destroyFn: destroyName, visitFn: visitName);
@@ -366,41 +366,41 @@ Class is IrClosureAndCallLowerer{
 	){
 		local String is envVal: 'null';
 		local String is destroyPtr: 'null';
-		if({ captures:length() > 0 }, {
+		if { captures:length() > 0 } then {
 			envVal: b:nextTmp();
 			b:emit(inst: IrInst:AllocObj(dst: envVal, structName: envStructName, destroyFn: 'null'));
-			times(count: captures:length(), worker: local Function(Int is oci){
+			times captures:length() { (Int is oci)
 				local String is cname: captures:get(index: oci, default: '');
 				local String is oSlot: b:localSlots:get(key: cname, default: '');
 				local IrType is oTy: b:localTypes:get(key: cname, default: IrType:I64);
 				local Boolean is oArc: b:localIsArc:get(key: cname, default: false);
-				if({ b:lazyLocalStateSlots:has(key: cname) }, {
+				if { b:lazyLocalStateSlots:has(key: cname) } then {
 					local String is _ensuredLazy: b:emitLoadLocal(name: cname, ty: oTy);
-				});
+				}
 				local String is dstPtr: b:nextTmp();
 				b:emit(inst: IrInst:FieldPtr(dst: dstPtr, objPtr: envVal, structName: envStructName, fieldIndex: oci + 2));
-				if({ cname == ':' || b:boxedLocals:has(key: cname) }, {
+				if { cname == ':' || b:boxedLocals:has(key: cname) } then {
 					local String is oVal: b:nextTmp();
 					local IrType is loadTy: if({ cname == ':' }, { oTy }, { IrType:Ptr });
 					b:emit(inst: IrInst:Load(dst: oVal, slot: oSlot, ty: loadTy));
-					if({ oArc || b:boxedLocals:has(key: cname) }, {
+					if { oArc || b:boxedLocals:has(key: cname) } then {
 						b:emit(inst: IrInst:Retain(val: oVal));
-					});
+					}
 					b:emit(inst: IrInst:Store(slot: dstPtr, val: oVal, ty: IrType:Ptr));
-				}, {
+				} else {
 					b:emit(inst: IrInst:Store(slot: dstPtr, val: oSlot, ty: IrType:Ptr));
-				});
-			});
+				}
+			}
 			destroyPtr: b:nextTmp();
 			b:emit(inst: IrInst:GlobalAddr(dst: destroyPtr, globalName: destroyName));
-		});
+		}
 
 		local String is fnPtr: b:nextTmp();
 		b:emit(inst: IrInst:GlobalAddr(dst: fnPtr, globalName: fnName));
 		local Int is reqArity: 0;
-		times(count: params:length(), worker: local Function(Int is api){
-			if({ !params:get(index: api):hasDefault }, { reqArity++; });
-		});
+		times params:length() { (Int is api)
+			if { !params:get(index: api):hasDefault } then { reqArity++; }
+		}
 		local String is arityV: b:nextTmp();
 		b:emit(inst: IrInst:ConstInt(dst: arityV, value: reqArity));
 		local String is clsTmp: b:nextTmp();
@@ -430,11 +430,11 @@ Class is IrClosureAndCallLowerer{
 		local [IrType] is cArgT: [IrType:Ptr];
 		local [String] is cArgV: [envVal];
 		local Int is cai: 0;
-		while({ cai < call:args:length() }, {
+		while { cai < call:args:length() } {
 			local NamedArg is cna: call:args:get(index: cai);
 			local Expression is cav: cna:value;
 			local IrType is caty: b:irTypeForSem(st: cav:getSemType());
-			if({ caty == IrType:Void }, {
+			if { caty == IrType:Void } then {
 				caty: match(on: cav, when: [
 					Expression:StringLit: local Function of IrType(String is s){ return IrType:Ptr; },
 					Expression:ArrayLit: local Function of IrType([Expression] is items){ return IrType:Ptr; },
@@ -444,42 +444,42 @@ Class is IrClosureAndCallLowerer{
 					Expression:BoolLit: local Function of IrType(Boolean is b){ return IrType:I1; },
 					else: { IrType:I64 }
 				]);
-			});
+			}
 			cArgT:push(item: caty);
 			cArgV:push(item: b:lowerExpr(expr: cav));
 			cai++;
-		});
+		}
 		local Boolean is cHasDst: cRetTy != IrType:Void;
 		local String is cDst: '';
-		if({ cHasDst }, { cDst: b:nextTmp(); });
+		if { cHasDst } then { cDst: b:nextTmp(); }
 		b:emit(inst: IrInst:IndirectCall(dst: cDst, hasDst: cHasDst, retType: cRetTy, fnPtr: fnPtrVal, argTypes: cArgT, args: cArgV));
 		b:emitCheckUnwindAfterCall(callee: '__indirect__');
 		return cDst;
 	}
 
 	local Function of Boolean is isPathWithReceiver([String] is segs){
-		if({ segs:length() < 2 }, { return false; });
+		if { segs:length() < 2 } then { return false; }
 		local String is s0: segs:get(index: 0);
 		local String is s1: segs:get(index: 1);
-		if({ s0 == ':' || b:localSlots:has(key: s0) }, { return true; });
-		if({ b:heldFields:has(key: "{{b:currentClass}}:{{s0}}") || b:heldFields:has(key: "{{s0}}:{{s1}}") }, { return true; });
+		if { s0 == ':' || b:localSlots:has(key: s0) } then { return true; }
+		if { b:heldFields:has(key: "{{b:currentClass}}:{{s0}}") || b:heldFields:has(key: "{{s0}}:{{s1}}") } then { return true; }
 		return b:localSlots:has(key: ':') && b:mod:findStruct(name: b:currentClass):fieldIndex(name: s0) >= 0;
 	}
 
 	local Function of String is tryLowerSpecialOrClosureCall(Expression is expr, CallData is call){
 		local String is nm: call:name;
-		if({ nm == 'toBase' && call:target:getSemType():primitive() == Primitive:INT }, {
+		if { nm == 'toBase' && call:target:getSemType():primitive() == Primitive:INT } then {
 			local String is iv: b:lowerExpr(expr: call:target);
 			local String is baseV: '10';
 			local String is digV: '0';
-			if({ call:args:length() >= 1 }, {
+			if { call:args:length() >= 1 } then {
 				local NamedArg is na0: call:args:get(index: 0);
-				if({ na0:name == 'digits' }, { digV: b:lowerExpr(expr: na0:value); }, { baseV: b:lowerExpr(expr: na0:value); });
-			});
-			if({ call:args:length() >= 2 }, {
+				if { na0:name == 'digits' } then { digV: b:lowerExpr(expr: na0:value); } else { baseV: b:lowerExpr(expr: na0:value); }
+			}
+			if { call:args:length() >= 2 } then {
 				local NamedArg is na1: call:args:get(index: 1);
-				if({ na1:name == 'base' }, { baseV: b:lowerExpr(expr: na1:value); }, { digV: b:lowerExpr(expr: na1:value); });
-			});
+				if { na1:name == 'base' } then { baseV: b:lowerExpr(expr: na1:value); } else { digV: b:lowerExpr(expr: na1:value); }
+			}
 			local String is dst: b:nextTmp();
 			b:emit(inst: IrInst:IrCall(
 				dst: dst, hasDst: true, retType: IrType:Ptr,
@@ -487,12 +487,12 @@ Class is IrClosureAndCallLowerer{
 				args: ['null', iv, baseV, digV]
 			));
 			return dst;
-		});
-		if({ b:isLazyCallExpr(expr: expr) }, {
+		}
+		if { b:isLazyCallExpr(expr: expr) } then {
 			local IrType is lTy: b:irTypeForSem(st: expr:getSemType());
 			return b:lowerLazyBodyVal(blkExpr: b:getLazyBodyExpr(expr: expr), expectedTy: lTy);
-		});
-		if({ nm == 'raiseError' && call:args:length() == 1 && b:clsQNameMap:has(key: 'Pool') }, {
+		}
+		if { nm == 'raiseError' && call:args:length() == 1 && b:clsQNameMap:has(key: 'Pool') } then {
 			local NamedArg is rArg0: call:args:get(index: 0);
 			local String is errObj: b:lowerExpr(expr: rArg0:value);
 			local String is errAddr: b:nextTmp();
@@ -501,59 +501,59 @@ Class is IrClosureAndCallLowerer{
 				dst: '', hasDst: false, retType: IrType:Void,
 				callee: 'Pool_raisePendingError', argTypes: [IrType:Ptr, IrType:I64], args: ['null', errAddr]
 			));
-			if({ b:curInlineCatchLbl != '' }, {
+			if { b:curInlineCatchLbl != '' } then {
 				b:terminate(inst: IrInst:Br(target: b:curInlineCatchLbl));
 				return '0';
-			});
+			}
 			b:emitUnwindCurrentFrame(recordFrame: false);
 			return '0';
-		});
+		}
 		# Pluggable call lowerers (control flow, String, Array, Map, etc.)
 		local Int is cli: 0;
-		while({ cli < b:callLowerers:length() }, {
+		while { cli < b:callLowerers:length() } {
 			local CallLowerer is cl: b:callLowerers:get(index: cli);
-			if({ cl:matches(b: b, expr: expr, call: call) }, {
+			if { cl:matches(b: b, expr: expr, call: call) } then {
 				return cl:lower(b: b, expr: expr, call: call);
-			});
+			}
 			cli++;
-		});
+		}
 		# Closure local variable call: fn(...)
-		if({ call:isBareCall && b:localSlots:has(key: nm) && b:localTypes:get(key: nm, default: IrType:I64) == IrType:Ptr }, {
+		if { call:isBareCall && b:localSlots:has(key: nm) && b:localTypes:get(key: nm, default: IrType:I64) == IrType:Ptr } then {
 			local String is cObj: b:emitLoadLocal(name: nm, ty: IrType:Ptr);
 			return emitClosureCall(cObj: cObj, expr: expr, call: call);
-		});
+		}
 		local String is recvType: call:target:getSemType():baseName();
 		local Boolean is targetIsSelfCall: call:isBareCall || match(on: call:target, when: [
 			Expression:Ident: local Function of Boolean(String is tname){ return tname == ':'; },
 			else: { false }
 		]);
-		if({ targetIsSelfCall && b:localSlots:has(key: ':') && b:fieldSpecTypes:get(key: "{{b:currentClass}}:{{nm}}", default: '') == 'Function' }, {
+		if { targetIsSelfCall && b:localSlots:has(key: ':') && b:fieldSpecTypes:get(key: "{{b:currentClass}}:{{nm}}", default: '') == 'Function' } then {
 			local IrStruct is curSt: b:mod:findStruct(name: b:currentClass);
 			local Int is cfIdx: curSt:fieldIndex(name: nm);
-			if({ cfIdx >= 0 }, {
+			if { cfIdx >= 0 } then {
 				local String is selfObj: b:emitLoadLocal(name: ':', ty: IrType:Ptr);
 				local String is cfPtr: b:nextTmp();
 				b:emit(inst: IrInst:FieldPtr(dst: cfPtr, objPtr: selfObj, structName: b:currentClass, fieldIndex: cfIdx));
 				local String is cObj: b:nextTmp();
 				b:emit(inst: IrInst:Load(dst: cObj, slot: cfPtr, ty: IrType:Ptr));
 				return emitClosureCall(cObj: cObj, expr: expr, call: call);
-			});
-		});
-		if({ !targetIsSelfCall && recvType != '' }, {
+			}
+		}
+		if { !targetIsSelfCall && recvType != '' } then {
 			local String is recvStName: b:cStructName(qname: recvType);
-			if({ b:fieldSpecTypes:get(key: "{{recvStName}}:{{nm}}", default: '') == 'Function' }, {
+			if { b:fieldSpecTypes:get(key: "{{recvStName}}:{{nm}}", default: '') == 'Function' } then {
 				local IrStruct is recvSt: b:mod:findStruct(name: recvStName);
 				local Int is rfIdx: recvSt:fieldIndex(name: nm);
-				if({ rfIdx >= 0 }, {
+				if { rfIdx >= 0 } then {
 					local String is recvObj: b:lowerExpr(expr: call:target);
 					local String is rfPtr: b:nextTmp();
 					b:emit(inst: IrInst:FieldPtr(dst: rfPtr, objPtr: recvObj, structName: recvStName, fieldIndex: rfIdx));
 					local String is cObj: b:nextTmp();
 					b:emit(inst: IrInst:Load(dst: cObj, slot: rfPtr, ty: IrType:Ptr));
 					return emitClosureCall(cObj: cObj, expr: expr, call: call);
-				});
-			});
-		});
+				}
+			}
+		}
 		return '__UNHANDLED__';
 	}
 
@@ -567,50 +567,50 @@ Class is IrClosureAndCallLowerer{
 		[String] is argVals
 	){
 		local String is clsName: b:currentClass;
-		if({ isVariantCtor }, {
+		if { isVariantCtor } then {
 			clsName: pathWithNm;
-		}, {
-			if({ pathCName != '' }, { clsName: b:cStructName(qname: pathCName); });
-		});
-		if({ b:mod:findStruct(name: clsName):name == '' }, {
+		} else {
+			if { pathCName != '' } then { clsName: b:cStructName(qname: pathCName); }
+		}
+		if { b:mod:findStruct(name: clsName):name == '' } then {
 			local String is resCName: b:cStructName(qname: expr:getSemType():baseName());
-			if({ resCName != '' && b:mod:findStruct(name: resCName):name != '' }, {
+			if { resCName != '' && b:mod:findStruct(name: resCName):name != '' } then {
 				clsName: resCName;
-			}, {
-				if({ b:currentClass != '' && b:mod:findStruct(name: "{{b:currentClass}}_{{clsName}}"):name != '' }, {
+			} else {
+				if { b:currentClass != '' && b:mod:findStruct(name: "{{b:currentClass}}_{{clsName}}"):name != '' } then {
 					clsName: "{{b:currentClass}}_{{clsName}}";
-				});
-			});
-		});
+				}
+			}
+		}
 		local String is obj: b:nextTmp();
 		b:emit(inst: IrInst:AllocObj(dst: obj, structName: clsName, destroyFn: b:destroyFnFor(structName: clsName)));
 		argTypes:push(item: IrType:Ptr);
 		argVals:push(item: obj);
 		local String is ctorSuf: if({ call:overloadIndex > 0 }, { "_{{(call:overloadIndex + 1)}}" }, { '' });
 		local String is ctorKey: "{{clsName}}_init{{ctorSuf}}";
-		if({ !b:methodParams:has(key: ctorKey) }, {
+		if { !b:methodParams:has(key: ctorKey) } then {
 			local String is qLookup: clsName;
 			local String is exprBase: expr:getSemType():baseName();
-			if({ exprBase != '' && b:clsMap:has(key: exprBase) }, {
+			if { exprBase != '' && b:clsMap:has(key: exprBase) } then {
 				qLookup: exprBase;
-			});
+			}
 			local String is parentInit: b:findParentMethodImpl(clsName: qLookup, methodName: 'init', suffix: ctorSuf);
-			if({ parentInit != '' }, {
-				if({ !b:methodParams:has(key: clsName . '_init') && b:mod:findStruct(name: clsName):name != '' }, {
+			if { parentInit != '' } then {
+				if { !b:methodParams:has(key: clsName . '_init') && b:mod:findStruct(name: clsName):name != '' } then {
 					b:emit(inst: IrInst:IrCall(dst: '', hasDst: false, retType: IrType:Void, callee: clsName . '_init', argTypes: [IrType:Ptr], args: [obj]));
-				});
+				}
 				ctorKey: parentInit;
-			}, {
-				if({ call:args:length() == 0 && b:mod:findStruct(name: clsName):name != '' }, {
+			} else {
+				if { call:args:length() == 0 && b:mod:findStruct(name: clsName):name != '' } then {
 					ctorKey: clsName . '_init';
-				});
-			});
-		});
-		if({ b:variadicFieldInitFns:has(key: ctorKey) }, {
+				}
+			}
+		}
+		if { b:variadicFieldInitFns:has(key: ctorKey) } then {
 			emitUnwrappedFieldAssigns(obj: obj, structName: clsName, callArgs: call:args);
 			b:emitClaimPool(val: obj);
 			return obj;
-		});
+		}
 		local Expression is prevCtorCallExpr: b:currentCallExpr;
 		b:currentCallExpr: expr;
 		lowerCallArgs(fnKey: ctorKey, callArgs: call:args, argTypes: argTypes, argVals: argVals);
@@ -627,52 +627,52 @@ Class is IrClosureAndCallLowerer{
 			Expression:FieldAccess: local Function(Expression is objExpr, String is _mem){
 				local String is objBase: objExpr:getSemType():baseName();
 				local String is objKey: if({ objBase != '' }, { b:cStructName(qname: objBase) }, { '' });
-				if({ objKey != '' && !b:clsMap:has(key: objKey) && b:structToQName:has(key: objKey) }, {
+				if { objKey != '' && !b:clsMap:has(key: objKey) && b:structToQName:has(key: objKey) } then {
 					objKey: b:structToQName:get(key: objKey, default: objKey);
-				});
-				if({ objKey == '' || !b:clsMap:has(key: objKey) }, {
+				}
+				if { objKey == '' || !b:clsMap:has(key: objKey) } then {
 					match(on: objExpr, when: [
 						Expression:FieldAccess: local Function(Expression is innerObj, String is _im){
 							local String is innerBase: innerObj:getSemType():baseName();
-							if({ innerBase != '' }, { objKey: b:cStructName(qname: innerBase); });
+							if { innerBase != '' } then { objKey: b:cStructName(qname: innerBase); }
 						},
 						Expression:Path: local Function([String] is segs){
-							if({ segs:length() >= 2 }, {
+							if { segs:length() >= 2 } then {
 								local String is rname: segs:get(index: 0);
-								if({ b:localSpecTypes:has(key: rname) }, {
+								if { b:localSpecTypes:has(key: rname) } then {
 									objKey: b:cStructName(qname: b:localSpecTypes:get(key: rname, default: ''));
-								}, {
+								} else {
 									objKey: b:currentClass;
-								});
-							});
+								}
+							}
 						}
 					], default: {});
-					if({ objKey != '' && !b:clsMap:has(key: objKey) && b:structToQName:has(key: objKey) }, {
+					if { objKey != '' && !b:clsMap:has(key: objKey) && b:structToQName:has(key: objKey) } then {
 						objKey: b:structToQName:get(key: objKey, default: objKey);
-					});
-				});
-				if({ b:clsMap:has(key: objKey) }, {
+					}
+				}
+				if { b:clsMap:has(key: objKey) } then {
 					local ClassInfo is objCls: b:clsMap:get(key: objKey, default: ClassInfo(name: '', baseClass: '', members: []));
 					local String is resolvedRecv: b:resolveCollidingInScope(scopeCls: objCls, bareName: recvType);
-					if({ resolvedRecv != '' }, { res: resolvedRecv; });
-				});
+					if { resolvedRecv != '' } then { res: resolvedRecv; }
+				}
 			},
 			Expression:Path: local Function([String] is segments){
-				if({ segments:length() >= 2 }, {
+				if { segments:length() >= 2 } then {
 					local String is rootName: segments:get(index: 0);
 					local String is curKey: b:currentClass;
-					if({ b:localSpecTypes:has(key: rootName) }, {
+					if { b:localSpecTypes:has(key: rootName) } then {
 						curKey: b:cStructName(qname: b:localSpecTypes:get(key: rootName, default: ''));
-					});
-					if({ !b:clsMap:has(key: curKey) && b:structToQName:has(key: curKey) }, {
+					}
+					if { !b:clsMap:has(key: curKey) && b:structToQName:has(key: curKey) } then {
 						curKey: b:structToQName:get(key: curKey, default: curKey);
-					});
-					if({ b:clsMap:has(key: curKey) }, {
+					}
+					if { b:clsMap:has(key: curKey) } then {
 						local ClassInfo is rootCls: b:clsMap:get(key: curKey, default: ClassInfo(name: '', baseClass: '', members: []));
 						local String is resolvedRecv: b:resolveCollidingInScope(scopeCls: rootCls, bareName: recvType);
-						if({ resolvedRecv != '' }, { res: resolvedRecv; });
-					});
-				});
+						if { resolvedRecv != '' } then { res: resolvedRecv; }
+					}
+				}
 			}
 		], default: {});
 		return res;
@@ -689,18 +689,18 @@ Class is IrClosureAndCallLowerer{
 	){
 		local Boolean is hasDst: callRetTy != IrType:Void;
 		local String is dst: '';
-		if({ hasDst }, { dst: b:nextTmp(); });
-		if({ vslot >= 0 }, {
+		if { hasDst } then { dst: b:nextTmp(); }
+		if { vslot >= 0 } then {
 			local String is recvPtr: if({ argVals:length() > 0 }, { argVals:get(index: 0) }, { 'null' });
-			if({ recvPtr == 'null' }, {
+			if { recvPtr == 'null' } then {
 				b:emit(inst: IrInst:IrCall(dst: dst, hasDst: hasDst, retType: callRetTy, callee: dirCallee, argTypes: argTypes, args: argVals));
 				b:emitCheckUnwindAfterCall(callee: dirCallee);
-			}, {
+			} else {
 				local String is resSlot: '';
-				if({ hasDst }, {
+				if { hasDst } then {
 					resSlot: b:nextTmp();
 					b:emit(inst: IrInst:Alloca(slot: resSlot, ty: callRetTy));
-				});
+				}
 				local String is isNonNull: b:nextTmp();
 				b:emit(inst: IrInst:Cmp(dst: isNonNull, op: '!=', lhs: recvPtr, rhs: 'null', ty: IrType:Ptr));
 				local String is vtLbl: b:nextLabel(prefix: 'vt_call');
@@ -719,43 +719,43 @@ Class is IrClosureAndCallLowerer{
 				local String is fnPtr: b:nextTmp();
 				b:emit(inst: IrInst:Load(dst: fnPtr, slot: slotPtr, ty: IrType:Ptr));
 				local String is vtDst: '';
-				if({ hasDst }, { vtDst: b:nextTmp(); });
+				if { hasDst } then { vtDst: b:nextTmp(); }
 				b:emit(inst: IrInst:IndirectCall(dst: vtDst, hasDst: hasDst, retType: callRetTy, fnPtr: fnPtr, argTypes: argTypes, args: argVals));
-				if({ hasDst }, {
+				if { hasDst } then {
 					b:emit(inst: IrInst:Store(slot: resSlot, val: vtDst, ty: callRetTy));
-				});
+				}
 				b:terminate(inst: IrInst:Br(target: endLbl));
 
 				local IrBlock is dirBlk: b:curFn:addBlock(label: dirLbl);
 				b:switchBlock(blk: dirBlk);
 				local String is dirDst: '';
-				if({ hasDst }, { dirDst: b:nextTmp(); });
+				if { hasDst } then { dirDst: b:nextTmp(); }
 				b:emit(inst: IrInst:IrCall(dst: dirDst, hasDst: hasDst, retType: callRetTy, callee: dirCallee, argTypes: argTypes, args: argVals));
-				if({ hasDst }, {
+				if { hasDst } then {
 					b:emit(inst: IrInst:Store(slot: resSlot, val: dirDst, ty: callRetTy));
-				});
+				}
 				b:terminate(inst: IrInst:Br(target: endLbl));
 
 				local IrBlock is endBlk: b:curFn:addBlock(label: endLbl);
 				b:switchBlock(blk: endBlk);
-				if({ hasDst }, {
+				if { hasDst } then {
 					b:emit(inst: IrInst:Load(dst: dst, slot: resSlot, ty: callRetTy));
-				});
+				}
 				b:emitCheckUnwindAfterCall(callee: dirCallee);
-			});
-		}, {
+			}
+		} else {
 			b:emit(inst: IrInst:IrCall(dst: dst, hasDst: hasDst, retType: callRetTy, callee: dirCallee, argTypes: argTypes, args: argVals));
 			b:emitCheckUnwindAfterCall(callee: dirCallee);
-		});
-		if({ callRetTy != retTy && hasDst }, {
+		}
+		if { callRetTy != retTy && hasDst } then {
 			dst: b:castIfNeeded(val: dst, fromTy: callRetTy, toTy: retTy);
-		});
+		}
 		return dst;
 	}
 
 	Function of String is lowerCall(Expression is expr, CallData is call){
 		local String is specialRes: tryLowerSpecialOrClosureCall(expr: expr, call: call);
-		if({ specialRes != '__UNHANDLED__' }, { return specialRes; });
+		if { specialRes != '__UNHANDLED__' } then { return specialRes; }
 
 		local String is nm: call:name;
 		local String is recvType: call:target:getSemType():baseName();
@@ -765,29 +765,29 @@ Class is IrClosureAndCallLowerer{
 
 		local String is calleeName: match(on: call:target, when: [
 			Expression:Ident: local Function of String(String is tname){
-				if({ tname != ':' && b:localSlots:has(key: tname) && recvType != '' }, {
+				if { tname != ':' && b:localSlots:has(key: tname) && recvType != '' } then {
 					return "{{b:cStructName(qname: recvType)}}_{{nm}}";
-				});
+				}
 				local Boolean is isSelfField: b:localSlots:has(key: ':') && b:mod:findStruct(name: b:currentClass):fieldIndex(name: tname) >= 0;
-				if({ tname != ':' && !b:localSlots:has(key: tname) && isSelfField && recvType != '' }, {
+				if { tname != ':' && !b:localSlots:has(key: tname) && isSelfField && recvType != '' } then {
 					return "{{b:cStructName(qname: recvType)}}_{{nm}}";
-				});
-				if({ tname != ':' && !b:localSlots:has(key: tname) }, {
+				}
+				if { tname != ':' && !b:localSlots:has(key: tname) } then {
 					return "{{b:cStructName(qname: tname)}}_{{nm}}";
-				});
+				}
 				return "{{b:currentClass}}_{{nm}}";
 			},
 			Expression:Path: local Function of String([String] is segs){
-				if({ isPathWithReceiver(segs: segs) && recvType != '' }, {
+				if { isPathWithReceiver(segs: segs) && recvType != '' } then {
 					return "{{b:cStructName(qname: recvType)}}_{{nm}}";
-				});
-				if({ segs:length() > 0 }, {
+				}
+				if { segs:length() > 0 } then {
 					return segs:get(index: segs:length() - 1) . '_' . nm;
-				});
+				}
 				return "{{b:currentClass}}_{{nm}}";
 			}
 		], default: {
-			if({ recvType != '' }, { return "{{b:cStructName(qname: recvType)}}_{{nm}}"; });
+			if { recvType != '' } then { return "{{b:cStructName(qname: recvType)}}_{{nm}}"; }
 			return "{{b:currentClass}}_{{nm}}";
 		});
 
@@ -795,19 +795,19 @@ Class is IrClosureAndCallLowerer{
 		local Boolean is hasRecv: match(on: call:target, when: [
 			Expression:Ident: local Function of Boolean(String is tname){
 				local Boolean is isSelfField: b:localSlots:has(key: ':') && b:mod:findStruct(name: b:currentClass):fieldIndex(name: tname) >= 0;
-				if({ tname == ':' || b:localSlots:has(key: tname) || isSelfField }, {
+				if { tname == ':' || b:localSlots:has(key: tname) || isSelfField } then {
 					argTypes:push(item: IrType:Ptr);
 					argVals:push(item: b:lowerExpr(expr: call:target));
 					return true;
-				});
+				}
 				return false;
 			},
 			Expression:Path: local Function of Boolean([String] is segs){
-				if({ isPathWithReceiver(segs: segs) }, {
+				if { isPathWithReceiver(segs: segs) } then {
 					argTypes:push(item: IrType:Ptr);
 					argVals:push(item: b:lowerExpr(expr: call:target));
 					return true;
-				});
+				}
 				return false;
 			}
 		], default: {
@@ -817,60 +817,60 @@ Class is IrClosureAndCallLowerer{
 		});
 
 		local String is staticTargetName: '';
-		if({ !hasRecv }, {
+		if { !hasRecv } then {
 			local String is pathCName: '';
 			local String is pathWithNm: '';
 			match(on: call:target, when: [
 				Expression:Ident: local Function(String is tname){
-					if({ tname != ':' && !b:localSlots:has(key: tname) }, {
+					if { tname != ':' && !b:localSlots:has(key: tname) } then {
 						pathCName: tname;
 						pathWithNm: "{{tname}}_{{nm}}";
-					});
+					}
 				},
 				Expression:Path: local Function([String] is segs){
 					pathCName: Array(segs):join(separator: '_');
-					if({ pathCName != '' }, { pathWithNm: "{{pathCName}}_{{nm}}"; });
+					if { pathCName != '' } then { pathWithNm: "{{pathCName}}_{{nm}}"; }
 				}
 			], default: {});
 			staticTargetName: pathCName;
 			local Boolean is isVariantCtor: (pathWithNm != '') && (b:mod:findStruct(name: pathWithNm):name != '');
-			if({ nm == 'init' || isVariantCtor }, {
+			if { nm == 'init' || isVariantCtor } then {
 				return lowerConstructorCall(
 					expr: expr, call: call, pathCName: pathCName, pathWithNm: pathWithNm,
 					isVariantCtor: isVariantCtor, argTypes: argTypes, argVals: argVals
 				);
-			});
-		});
+			}
+		}
 
-		if({ call:bareProvider != '' }, {
+		if { call:bareProvider != '' } then {
 			local String is provStruct: b:cStructName(qname: call:bareProvider);
-			if({ b:mod:findStruct(name: provStruct):name != '' }, {
+			if { b:mod:findStruct(name: provStruct):name != '' } then {
 				local String is provObj: emitImportFieldOrAlloc(provStruct: provStruct, rawName: call:bareProvider);
 				argTypes: [IrType:Ptr];
 				argVals: [provObj];
 				hasRecv: true;
 				recvType: call:bareProvider;
 				calleeName: "{{provStruct}}_{{nm}}";
-			});
-		});
+			}
+		}
 
-		if({ !hasRecv && !b:heldMethods:has(key: calleeName) }, {
+		if { !hasRecv && !b:heldMethods:has(key: calleeName) } then {
 			local String is provStruct: '';
-			if({ staticTargetName != '' }, {
+			if { staticTargetName != '' } then {
 				provStruct: b:cStructName(qname: staticTargetName);
-				if({ b:mod:findStruct(name: provStruct):name == '' && b:clsQNameMap:has(key: staticTargetName) }, {
+				if { b:mod:findStruct(name: provStruct):name == '' && b:clsQNameMap:has(key: staticTargetName) } then {
 					provStruct: b:cStructName(qname: b:clsQNameMap:get(key: staticTargetName, default: staticTargetName));
-				});
-			});
-			if({ provStruct != '' && b:mod:findStruct(name: provStruct):name != '' }, {
+				}
+			}
+			if { provStruct != '' && b:mod:findStruct(name: provStruct):name != '' } then {
 				local String is provObj: emitImportFieldOrAlloc(provStruct: provStruct, rawName: staticTargetName);
 				argTypes:push(item: IrType:Ptr);
 				argVals:push(item: provObj);
-			}, {
+			} else {
 				argTypes:push(item: IrType:Ptr);
 				argVals:push(item: 'null');
-			});
-		});
+			}
+		}
 
 		return dispatchResolvedCall(
 			expr: expr, call: call, nm: nm, calleeName: calleeName, hasRecv: hasRecv,
@@ -892,67 +892,67 @@ Class is IrClosureAndCallLowerer{
 		[String] is argVals
 	){
 		local String is fullCallee: calleeName;
-		if({ call:overloadIndex > 0 }, {
+		if { call:overloadIndex > 0 } then {
 			fullCallee: "{{fullCallee}}_{{(call:overloadIndex + 1)}}";
-		});
+		}
 		local Int is vslot: -1;
 		local String is dirCallee: fullCallee;
 		local String is recvStruct: b:currentClass;
 		local String is ovSuf: if({ call:overloadIndex > 0 }, { "_{{(call:overloadIndex + 1)}}" }, { '' });
-		if({ !hasRecv && staticTargetName != '' && !b:heldMethods:has(key: fullCallee) && !b:methodParams:has(key: dirCallee) }, {
+		if { !hasRecv && staticTargetName != '' && !b:heldMethods:has(key: fullCallee) && !b:methodParams:has(key: dirCallee) } then {
 			local String is stStruct: b:cStructName(qname: staticTargetName);
-			if({ b:mod:findStruct(name: stStruct):name == '' && b:clsQNameMap:has(key: staticTargetName) }, {
+			if { b:mod:findStruct(name: stStruct):name == '' && b:clsQNameMap:has(key: staticTargetName) } then {
 				stStruct: b:cStructName(qname: b:clsQNameMap:get(key: staticTargetName, default: staticTargetName));
-			});
+			}
 			local String is parentStFn: b:findParentMethodImpl(clsName: stStruct, methodName: nm, suffix: ovSuf);
-			if({ parentStFn != 'null' && parentStFn != '' }, {
+			if { parentStFn != 'null' && parentStFn != '' } then {
 				dirCallee: parentStFn;
-			});
-		});
-		if({ hasRecv && nm != 'init' && nm != 'destroy' && !b:heldMethods:has(key: fullCallee) }, {
+			}
+		}
+		if { hasRecv && nm != 'init' && nm != 'destroy' && !b:heldMethods:has(key: fullCallee) } then {
 			local Boolean is isSelfTarget: match(on: call:target, when: [
 				Expression:Ident: local Function of Boolean(String is tname){ return tname == ':'; },
 				else: { false }
 			]);
-			if({ (!isSelfTarget || call:bareProvider != '') && recvType != '' }, {
+			if { (!isSelfTarget || call:bareProvider != '') && recvType != '' } then {
 				recvStruct: b:cStructName(qname: recvType);
-				if({ b:mod:findStruct(name: recvStruct):name == '' && b:clsQNameMap:has(key: recvType) }, {
+				if { b:mod:findStruct(name: recvStruct):name == '' && b:clsQNameMap:has(key: recvType) } then {
 					recvStruct: b:cStructName(qname: b:clsQNameMap:get(key: recvType, default: recvType));
-				});
-				if({ b:mod:findStruct(name: recvStruct):name == '' && b:collidingNames:has(key: recvType) }, {
+				}
+				if { b:mod:findStruct(name: recvStruct):name == '' && b:collidingNames:has(key: recvType) } then {
 					recvStruct: resolveCollidingRecvStruct(target: call:target, recvType: recvType, recvStruct: recvStruct);
-				});
-			});
+				}
+			}
 			local String is recvBase: b:specBaseMap:get(key: recvStruct, default: '');
-			if({ recvBase == '' }, { recvBase: b:specBaseMap:get(key: recvType, default: ''); });
+			if { recvBase == '' } then { recvBase: b:specBaseMap:get(key: recvType, default: ''); }
 			local Boolean is finalContainerRecv: recvBase == 'Map' || recvBase == 'Array';
 			local Boolean is isBuiltinRecv: recvStruct == 'String' || recvStruct == 'Str' || recvStruct == 'Array'
 				|| recvStruct == 'Map' || recvStruct == 'Math' || recvStruct == 'List';
-			if({ !isBuiltinRecv && !finalContainerRecv }, {
+			if { !isBuiltinRecv && !finalContainerRecv } then {
 				local IrStruct is rst: b:mod:findStruct(name: recvStruct);
 				local String is vkey: if({ call:overloadIndex > 0 }, { "{{nm}}_{{(call:overloadIndex + 1)}}" }, { nm });
 				vslot: rst:vtableSlot(mname: vkey);
-				if({ vslot >= 0 && vslot < rst:vtableFns:length() }, {
+				if { vslot >= 0 && vslot < rst:vtableFns:length() } then {
 					local String is vtFn: rst:vtableFns:get(index: vslot);
-					if({ vtFn != '' && vtFn != 'null' }, { dirCallee: vtFn; });
-				}, {
-					if({ !b:methodParams:has(key: dirCallee) }, {
+					if { vtFn != '' && vtFn != 'null' } then { dirCallee: vtFn; }
+				} else {
+					if { !b:methodParams:has(key: dirCallee) } then {
 						local String is directRecvFn: "{{recvStruct}}_{{nm}}{{ovSuf}}";
-						if({ b:methodParams:has(key: directRecvFn) }, {
+						if { b:methodParams:has(key: directRecvFn) } then {
 							dirCallee: directRecvFn;
-						}, {
+						} else {
 							local String is parentFn: b:findParentMethodImpl(clsName: recvStruct, methodName: nm, suffix: ovSuf);
-							if({ parentFn != 'null' && parentFn != '' }, { dirCallee: parentFn; });
-						});
-					});
-				});
-			}, {
-				if({ !b:methodParams:has(key: dirCallee) }, {
+							if { parentFn != 'null' && parentFn != '' } then { dirCallee: parentFn; }
+						}
+					}
+				}
+			} else {
+				if { !b:methodParams:has(key: dirCallee) } then {
 					local String is parentFn: b:findParentMethodImpl(clsName: recvStruct, methodName: nm, suffix: ovSuf);
-					if({ parentFn != 'null' && parentFn != '' }, { dirCallee: parentFn; });
-				});
-			});
-		});
+					if { parentFn != 'null' && parentFn != '' } then { dirCallee: parentFn; }
+				}
+			}
+		}
 
 		local Expression is prevCallExpr: b:currentCallExpr;
 		b:currentCallExpr: expr;
@@ -960,9 +960,9 @@ Class is IrClosureAndCallLowerer{
 		b:currentCallExpr: prevCallExpr;
 
 		local IrType is callRetTy: retTy;
-		if({ b:methodRetTypes:has(key: dirCallee) }, {
+		if { b:methodRetTypes:has(key: dirCallee) } then {
 			callRetTy: b:methodRetTypes:get(key: dirCallee, default: retTy);
-		});
+		}
 		return emitVtableOrDirectCall(
 			vslot: vslot, recvStruct: recvStruct, dirCallee: dirCallee,
 			callRetTy: callRetTy, retTy: retTy, argTypes: argTypes, argVals: argVals
@@ -970,30 +970,30 @@ Class is IrClosureAndCallLowerer{
 	}
 
 	local Function of String is emitImportFieldOrAlloc(String is provStruct, String is rawName){
-		if({ b:mod:findStruct(name: provStruct):fieldNames:length() <= 2 }, {
+		if { b:mod:findStruct(name: provStruct):fieldNames:length() <= 2 } then {
 			return 'null';
-		});
-		if({ b:clsMap:has(key: provStruct) }, {
+		}
+		if { b:clsMap:has(key: provStruct) } then {
 			local ClassInfo is pcls: b:clsMap:get(key: provStruct, default: ClassInfo(name: '', baseClass: '', members: []));
-			if({ b:bindings:isSysinternal(cls: pcls) }, {
+			if { b:bindings:isSysinternal(cls: pcls) } then {
 				return 'null';
-			});
-		});
-		if({ b:currentClass != '' && b:localSlots:has(key: ':') }, {
+			}
+		}
+		if { b:currentClass != '' && b:localSlots:has(key: ':') } then {
 			local IrStruct is curSt: b:mod:findStruct(name: b:currentClass);
 			local Int is impIdx: curSt:fieldIndex(name: '_import_' . provStruct);
-			if({ impIdx < 0 && rawName != '' }, {
+			if { impIdx < 0 && rawName != '' } then {
 				impIdx: curSt:fieldIndex(name: '_import_' . rawName);
-			});
-			if({ impIdx >= 0 }, {
+			}
+			if { impIdx >= 0 } then {
 				local String is selfPtr: b:emitLoadLocal(name: ':', ty: IrType:Ptr);
 				local String is fPtr: b:nextTmp();
 				b:emit(inst: IrInst:FieldPtr(dst: fPtr, objPtr: selfPtr, structName: b:currentClass, fieldIndex: impIdx));
 				local String is fVal: b:nextTmp();
 				b:emit(inst: IrInst:Load(dst: fVal, slot: fPtr, ty: IrType:Ptr));
 				return fVal;
-			});
-		});
+			}
+		}
 		local String is provObj: b:nextTmp();
 		b:emit(inst: IrInst:AllocObj(dst: provObj, structName: provStruct, destroyFn: b:destroyFnFor(structName: provStruct)));
 		b:emit(inst: IrInst:IrCall(dst: '', hasDst: false, retType: IrType:Void, callee: provStruct . '_init', argTypes: [IrType:Ptr], args: [provObj]));
@@ -1003,7 +1003,7 @@ Class is IrClosureAndCallLowerer{
 
 	Function of Boolean is stmtsCallMethod([Statement] is stmts, String is methodName){
 		local Int is si: 0;
-		while({ si < stmts:length() }, {
+		while { si < stmts:length() } {
 			local Boolean is hit: match(on: stmts:get(index: si), when: [
 				Statement:Expr: local Function of Boolean(Expression is e){ return exprCallsMethod(expr: e, methodName: methodName); },
 				Statement:VarDecl: local Function of Boolean([String] is _m, Type is _t, String is _n, Expression is initE, Boolean is hasI){
@@ -1015,22 +1015,22 @@ Class is IrClosureAndCallLowerer{
 				},
 				else: { false }
 			]);
-			if({ hit }, { return true; });
+			if { hit } then { return true; }
 			si++;
-		});
+		}
 		return false;
 	}
 
 	local Function of Boolean is exprCallsMethod(Expression is expr, String is methodName){
 		return match(on: expr, when: [
 			Expression:Call: local Function of Boolean(CallData is cd){
-				if({ cd:name == methodName }, { return true; });
-				if({ exprCallsMethod(expr: cd:target, methodName: methodName) }, { return true; });
+				if { cd:name == methodName } then { return true; }
+				if { exprCallsMethod(expr: cd:target, methodName: methodName) } then { return true; }
 				local Int is ai: 0;
-				while({ ai < cd:args:length() }, {
-					if({ exprCallsMethod(expr: cd:args:get(index: ai):value, methodName: methodName) }, { return true; });
+				while { ai < cd:args:length() } {
+					if { exprCallsMethod(expr: cd:args:get(index: ai):value, methodName: methodName) } then { return true; }
 					ai++;
-				});
+				}
 				return false;
 			},
 			Expression:AnonFn: local Function of Boolean(Type is _rt, [Parameter] is _ps, [Statement] is bd){
@@ -1041,15 +1041,15 @@ Class is IrClosureAndCallLowerer{
 	}
 
 	local Function is emitUnwrappedFieldAssigns(String is obj, String is structName, [NamedArg] is callArgs){
-		if({ callArgs:length() == 0 }, { return; });
+		if { callArgs:length() == 0 } then { return; }
 		local IrStruct is st: b:mod:findStruct(name: structName);
-		if({ st:name == '' }, { return; });
+		if { st:name == '' } then { return; }
 		local Int is ai: 0;
-		while({ ai < callArgs:length() }, {
+		while { ai < callArgs:length() } {
 			local NamedArg is na: callArgs:get(index: ai);
-			if({ na:name != '' }, {
+			if { na:name != '' } then {
 				local Int is fidx: st:fieldIndex(name: na:name);
-				if({ fidx >= 2 }, {
+				if { fidx >= 2 } then {
 					local String is fSpec: b:fieldSpecTypes:get(key: "{{structName}}:{{na:name}}", default: '');
 					local SemType is argSem: na:value:getSemType();
 					local String is argSpec: argSem:toKey();
@@ -1061,68 +1061,68 @@ Class is IrClosureAndCallLowerer{
 					]);
 					local Boolean is baseMatch: fBase != '' && aBase != '' && (fBase == aBase || fBase:startsWith(prefix: aBase . '__'));
 					local Boolean is fnMatch: fBase == 'Function' && (isAnonVal || argSem:isFunction());
-					if({ fSpec == argSpec || baseMatch || fnMatch }, {
+					if { fSpec == argSpec || baseMatch || fnMatch } then {
 						local IrType is fty: st:fieldTypes:get(index: fidx);
 						local IrType is aty: b:irTypeForSem(st: argSem);
-						if({ aty == IrType:Void }, { aty: fty; });
+						if { aty == IrType:Void } then { aty: fty; }
 						local String is val: b:lowerExpr(expr: na:value);
-						if({ aty != fty }, {
+						if { aty != fty } then {
 							val: b:castIfNeeded(val: val, fromTy: aty, toTy: fty);
-						});
+						}
 						local String is fPtr: b:nextTmp();
 						b:emit(inst: IrInst:FieldPtr(dst: fPtr, objPtr: obj, structName: structName, fieldIndex: fidx));
-						if({ st:fieldIsArc:get(index: fidx) }, {
+						if { st:fieldIsArc:get(index: fidx) } then {
 							b:emit(inst: IrInst:Retain(val: val));
 							local String is oldVal: b:nextTmp();
 							b:emit(inst: IrInst:Load(dst: oldVal, slot: fPtr, ty: IrType:Ptr));
 							b:emitClaimPool(val: oldVal);
-						});
+						}
 						b:emit(inst: IrInst:Store(slot: fPtr, val: val, ty: fty));
-					});
-				});
-			});
+					}
+				}
+			}
 			ai++;
-		});
+		}
 	}
 
 	Function is lowerCallArgs(String is fnKey, [NamedArg] is callArgs, [IrType] is argTypes, [String] is argVals){
 		local Expression is callExprForDefaults: b:currentCallExpr;
-		if({ !b:methodParams:has(key: fnKey) }, {
+		if { !b:methodParams:has(key: fnKey) } then {
 			local Int is ai: 0;
 			local String is calleeMask: b:methodParamPtrMask:get(key: fnKey, default: '');
-			while({ ai < callArgs:length() }, {
+			while { ai < callArgs:length() } {
 				local NamedArg is na2: callArgs:get(index: ai);
 				local Expression is av: na2:value;
 				local IrType is aty: b:irTypeForSem(st: av:getSemType());
-				if({ aty == IrType:Void }, { aty: IrType:I64; });
+				if { aty == IrType:Void } then { aty: IrType:I64; }
 				local String is aval: b:lowerExpr(expr: av);
-				if({ ai < calleeMask:length() && calleeMask:charAt(index: ai, default: '0') == '1' }, {
-					if({ aty != IrType:Ptr }, {
+				if { ai < calleeMask:length() && calleeMask:charAt(index: ai, default: '0') == '1' } then {
+					if { aty != IrType:Ptr } then {
 						aval: b:castIfNeeded(val: aval, fromTy: aty, toTy: IrType:Ptr);
 						aty: IrType:Ptr;
-					});
-				});
+					}
+				}
 				argTypes:push(item: aty);
 				argVals:push(item: aval);
 				ai++;
-			});
+			}
 			return;
-		});
+		}
 		local [Parameter] is emptyParams: [];
 		local [Parameter] is params: b:methodParams:get(key: fnKey, default: emptyParams);
 		local Int is pi: 0;
-		while({ pi < params:length() }, {
+		while { pi < params:length() } {
 			local Parameter is p: params:get(index: pi);
-			if({ p:isVariadic }, {
+			if { p:isVariadic } then {
 				lowerVariadicArg(p: p, pi: pi, params: params, callArgs: callArgs, argTypes: argTypes, argVals: argVals);
-			}, {
+			} else {
 				lowerSingleCallArg(
 					fnKey: fnKey, p: p, pi: pi, params: params, callArgs: callArgs,
 					callExprForDefaults: callExprForDefaults, argTypes: argTypes, argVals: argVals
 				);
-			});
+			}
 			pi++;
-		});
+		}
 	}
 
 	local Function is lowerVariadicArg(
@@ -1133,13 +1133,13 @@ Class is IrClosureAndCallLowerer{
 		[IrType] is argTypes,
 		[String] is argVals
 	){
-		if({ p:paramType:name == 'Array' || b:specBaseMap:get(key: p:paramType:name, default: '') == 'Array' }, {
+		if { p:paramType:name == 'Array' || b:specBaseMap:get(key: p:paramType:name, default: '') == 'Array' } then {
 			local [Expression] is vItems: [];
 			while([Int is vi: pi], { vi < callArgs:length() }, {
 				local NamedArg is vna: callArgs:get(index: vi);
-				if({ vna:name == '' }, {
+				if { vna:name == '' } then {
 					vItems:push(item: vna:value);
-				});
+				}
 				vi++;
 			});
 			local Expression is arrExpr: Expression:ArrayLit(items: vItems);
@@ -1147,42 +1147,42 @@ Class is IrClosureAndCallLowerer{
 			argTypes:push(item: IrType:Ptr);
 			argVals:push(item: b:lowerExpr(expr: arrExpr));
 			return;
-		});
-		if({ callArgs:length() == pi + 1 }, {
+		}
+		if { callArgs:length() == pi + 1 } then {
 			local NamedArg is lastNa: callArgs:get(index: pi);
-			if({ lastNa:name == '' || lastNa:name == p:name }, {
+			if { lastNa:name == '' || lastNa:name == p:name } then {
 				local SemType is lSem: lastNa:value:getSemType();
 				local Boolean is isMapExpr: lSem:isMap() || b:isMapRecvType(specType: lSem:baseName());
-				if({ !isMapExpr }, {
+				if { !isMapExpr } then {
 					match(on: lastNa:value, when: [
 						Expression:Ident: local Function(String is idName){
 							isMapExpr: b:isMapRecvType(specType: b:localSpecTypes:get(key: idName, default: ''));
 						},
 						else: {}
 					]);
-				});
-				if({ isMapExpr }, {
+				}
+				if { isMapExpr } then {
 					argTypes:push(item: IrType:Ptr);
 					argVals:push(item: b:lowerExpr(expr: lastNa:value));
 					return;
-				});
-			});
-		});
+				}
+			}
+		}
 		local Map of Boolean is fixedNames: Map();
-		times(count: pi, worker: local Function(Int is fni){
+		times pi { (Int is fni)
 			fixedNames:set(key: params:get(index: fni):name, value: true);
-		});
+		}
 		local [Expression] is vKeys: [];
 		local [Expression] is vVals: [];
-		times(count: callArgs:length(), worker: local Function(Int is vi){
+		times callArgs:length() { (Int is vi)
 			local NamedArg is vna: callArgs:get(index: vi);
-			if({ vna:name != '' && !fixedNames:has(key: vna:name) }, {
+			if { vna:name != '' && !fixedNames:has(key: vna:name) } then {
 				local Expression is kExpr: Expression:StringLit(value: vna:name);
 				kExpr:setSemType(st: SemTypes:STRING);
 				vKeys:push(item: kExpr);
 				vVals:push(item: vna:value);
-			});
-		});
+			}
+		}
 		local Expression is mapExpr: Expression:MapLit(keys: vKeys, values: vVals);
 		mapExpr:setSemType(st: SemTypes:fromAstType(t: p:paramType));
 		argTypes:push(item: IrType:Ptr);
@@ -1213,70 +1213,70 @@ Class is IrClosureAndCallLowerer{
 		[String] is argVals
 	){
 		local IrType is pty: b:irTypeFor(specType: p:paramType:name);
-		if({ pty == IrType:Void }, { pty: IrType:Ptr; });
+		if { pty == IrType:Void } then { pty: IrType:Ptr; }
 		local Boolean is found: false;
 		local Int is ai: 0;
 		local NamedArg is matched: NamedArg(name: '', value: Expression:Unknown);
-		while({ ai < callArgs:length() && !found }, {
+		while { ai < callArgs:length() && !found } {
 			local NamedArg is na: callArgs:get(index: ai);
-			if({ na:name == p:name || (na:name == '' && ai == pi) }, {
+			if { na:name == p:name || (na:name == '' && ai == pi) } then {
 				matched: na;
 				found: true;
-			});
+			}
 			ai++;
-		});
-		if({ !found && pi < callArgs:length() }, {
+		}
+		if { !found && pi < callArgs:length() } then {
 			local NamedArg is posNa: callArgs:get(index: pi);
 			local Boolean is matchesOtherParam: false;
-			if({ posNa:name != '' }, {
+			if { posNa:name != '' } then {
 				local Int is opi: 0;
-				while({ opi < params:length() && !matchesOtherParam }, {
-					if({ params:get(index: opi):name == posNa:name }, { matchesOtherParam: true; });
+				while { opi < params:length() && !matchesOtherParam } {
+					if { params:get(index: opi):name == posNa:name } then { matchesOtherParam: true; }
 					opi++;
-				});
-			});
-			if({ !matchesOtherParam }, {
+				}
+			}
+			if { !matchesOtherParam } then {
 				matched: posNa;
 				found: true;
-			});
-		});
+			}
+		}
 		local String is aval: '';
 		local IrType is aty: pty;
-		if({ found }, {
+		if { found } then {
 			local Expression is av: matched:value;
 			aty: b:irTypeForSem(st: av:getSemType());
-			if({ aty == IrType:Void }, { aty: inferFallbackArgType(e: av, fallback: pty); });
+			if { aty == IrType:Void } then { aty: inferFallbackArgType(e: av, fallback: pty); }
 			aval: b:lowerExpr(expr: av);
-			if({ p:paramType:isUnion() }, {
+			if { p:paramType:isUnion() } then {
 				aval: b:emitPackUnionIfNeeded(val: aval, valTy: aty, srcSem: av:getSemType(), targetSem: SemTypes:fromAstType(t: p:paramType));
 				aty: IrType:Ptr;
-			});
-		}, {
-			if({ p:hasDefault }, {
+			}
+		} else {
+			if { p:hasDefault } then {
 				b:currentCallExpr: callExprForDefaults;
 				aty: b:irTypeForSem(st: p:defaultExpr:getSemType());
-				if({ aty == IrType:Void }, { aty: inferFallbackArgType(e: p:defaultExpr, fallback: pty); });
+				if { aty == IrType:Void } then { aty: inferFallbackArgType(e: p:defaultExpr, fallback: pty); }
 				local ClassInfo is savedDefCls: b:currentClassInfo;
-				if({ b:methodOwnerCls:has(key: fnKey) }, {
+				if { b:methodOwnerCls:has(key: fnKey) } then {
 					b:currentClassInfo: b:methodOwnerCls:get(key: fnKey, default: savedDefCls);
-				});
+				}
 				aval: b:lowerExpr(expr: p:defaultExpr);
 				b:currentClassInfo: savedDefCls;
-				if({ p:paramType:isUnion() }, {
+				if { p:paramType:isUnion() } then {
 					aval: b:emitPackUnionIfNeeded(val: aval, valTy: aty, srcSem: p:defaultExpr:getSemType(), targetSem: SemTypes:fromAstType(t: p:paramType));
 					aty: IrType:Ptr;
-				});
-			}, {
-				if({ pty == IrType:Ptr && p:paramType:name != 'Function' }, {
+				}
+			} else {
+				if { pty == IrType:Ptr && p:paramType:name != 'Function' } then {
 					b:addError(msg: "Missing required pointer argument '{{p:name}}'.");
-				});
+				}
 				aval: b:emitDefaultVal(ty: pty);
 				aty: pty;
-			});
-		});
-		if({ aty != pty }, {
+			}
+		}
+		if { aty != pty } then {
 			aval: b:castIfNeeded(val: aval, fromTy: aty, toTy: pty);
-		});
+		}
 		argTypes:push(item: pty);
 		argVals:push(item: aval);
 	}

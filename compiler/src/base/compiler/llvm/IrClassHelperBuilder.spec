@@ -26,47 +26,47 @@ Class is IrClassHelperBuilder{
 		Map of ClassInfo is clsMap,
 		Map of Boolean is hvis
 	){
-		times(count: cur:baseClasses:length(), worker: local Function(Int is bi){
+		times cur:baseClasses:length() { (Int is bi)
 			local String is bname: cur:baseClasses:get(index: bi);
 			local ClassInfo is bcls: b:resolveBaseClass(cls: cur, bname: bname, clsMap: clsMap);
 			local String is bKey: b:fullClassKey(cls: bcls);
-			if({ bcls:name != '' && !hvis:has(key: bKey) }, {
+			if { bcls:name != '' && !hvis:has(key: bKey) } then {
 				hvis:set(key: bKey, value: true);
 				local String is bsname: b:irStructNameForClass(cls: bcls);
-				times(count: bcls:members:length(), worker: local Function(Int is bmi){
+				times bcls:members:length() { (Int is bmi)
 					local Member is bm: bcls:members:get(index: bmi);
-					if({ bm:kind == MemberKind:FIELD && bm:hasModifier(kw: Keyword:HELD) }, {
+					if { bm:kind == MemberKind:FIELD && bm:hasModifier(kw: Keyword:HELD) } then {
 						local String is hkS: "{{sname}}:{{bm:name}}";
-						if({ !b:heldFields:has(key: hkS) }, {
+						if { !b:heldFields:has(key: hkS) } then {
 							local String is owner: b:heldFields:get(key: "{{bsname}}:{{bm:name}}", default: bsname);
 							b:heldFields:set(key: hkS, value: owner);
 							b:heldFields:set(key: "{{cls:name}}:{{bm:name}}", value: owner);
-						});
-					});
-				});
+						}
+					}
+				}
 				inheritHeldFromAncestors(cls: cls, cur: bcls, sname: sname, clsMap: clsMap, hvis: hvis);
-			});
-		});
+			}
+		}
 	}
 
 	Function is collectDestroyChain(ClassInfo is cls, Map of ClassInfo is clsMap, Map of Boolean is visited, Array of String is outFns){
 		local String is fkey: b:fullClassKey(cls: cls);
-		if({ cls:name == '' || visited:has(key: fkey) }, { return; });
+		if { cls:name == '' || visited:has(key: fkey) } then { return; }
 		visited:set(key: fkey, value: true);
 		local String is csname: b:irStructNameForClass(cls: cls);
-		times(count: cls:members:length(), worker: local Function(Int is dmi){
+		times cls:members:length() { (Int is dmi)
 			local Member is dm: cls:members:get(index: dmi);
-			if({ dm:kind == MemberKind:METHOD && dm:name == 'destroy' && dm:params:length() == 0 && !dm:hasModifier(kw: Keyword:HELD) }, {
+			if { dm:kind == MemberKind:METHOD && dm:name == 'destroy' && dm:params:length() == 0 && !dm:hasModifier(kw: Keyword:HELD) } then {
 				outFns:add(item: csname . '_destroy');
-			});
-		});
-		times(count: cls:baseClasses:length(), worker: local Function(Int is bi){
+			}
+		}
+		times cls:baseClasses:length() { (Int is bi)
 			local String is bname: cls:baseClasses:get(index: bi);
 			local ClassInfo is bcls: b:resolveBaseClass(cls: cls, bname: bname, clsMap: clsMap);
-			if({ b:fullClassKey(cls: bcls) != fkey }, {
+			if { b:fullClassKey(cls: bcls) != fkey } then {
 				collectDestroyChain(cls: bcls, clsMap: clsMap, visited: visited, outFns: outFns);
-			});
-		});
+			}
+		}
 	}
 
 	Function is buildDestroyHelper(IrStruct is st, ClassInfo is cls, String is sname, String is destroyFn){
@@ -82,24 +82,24 @@ Class is IrClassHelperBuilder{
 		local Map of Boolean is dVis: Map();
 		collectDestroyChain(cls: cls, clsMap: b:clsMap, visited: dVis, outFns: destroyChain);
 		local Int is di: 0;
-		while({ di < destroyChain:length() }, {
+		while { di < destroyChain:length() } {
 			b:emit(inst: IrInst:IrCall(
 				dst: '', hasDst: false, retType: IrType:Void,
 				callee: destroyChain:get(index: di), argTypes: [IrType:Ptr], args: ['%self']
 			));
 			di++;
-		});
-		range(start: 2, end: st:fieldTypes:length(), worker: local Function(Int is fi){
-			if({ st:fieldIsArc:get(index: fi) }, {
+		}
+		range 2 st:fieldTypes:length() { (Int is fi)
+			if { st:fieldIsArc:get(index: fi) } then {
 				local String is fptr: b:nextTmp();
 				b:emit(inst: IrInst:FieldPtr(dst: fptr, objPtr: '%self', structName: st:name, fieldIndex: fi));
 				local String is fval: b:nextTmp();
 				b:emit(inst: IrInst:Load(dst: fval, slot: fptr, ty: IrType:Ptr));
 				b:emit(inst: IrInst:Release(val: fval));
 				b:emit(inst: IrInst:Store(slot: fptr, val: 'null', ty: IrType:Ptr));
-			}, {
+			} else {
 				local Int is anyArcIdx: st:fieldIndex(name: '_arc_' . st:fieldNames:get(index: fi));
-				if({ anyArcIdx >= 0 }, {
+				if { anyArcIdx >= 0 } then {
 					local String is tagPtr: b:nextTmp();
 					b:emit(inst: IrInst:FieldPtr(dst: tagPtr, objPtr: '%self', structName: st:name, fieldIndex: anyArcIdx));
 					local String is tagVal: b:nextTmp();
@@ -119,31 +119,31 @@ Class is IrClassHelperBuilder{
 					b:terminate(inst: IrInst:Br(target: skipLbl));
 					local IrBlock is skipBlk: fn:addBlock(label: skipLbl);
 					b:switchBlock(blk: skipBlk);
-				});
-			});
-		});
+				}
+			}
+		}
 		b:terminate(inst: IrInst:Ret(hasVal: false, val: '', ty: IrType:Void));
 		b:mod:addFunction(fn: fn);
 	}
 
 	Function is collectVisitChain(ClassInfo is cls, Map of ClassInfo is clsMap, Map of Boolean is visited, Array of String is outFns){
 		local String is fkey: b:fullClassKey(cls: cls);
-		if({ cls:name == '' || visited:has(key: fkey) }, { return; });
+		if { cls:name == '' || visited:has(key: fkey) } then { return; }
 		visited:set(key: fkey, value: true);
 		local String is csname: b:irStructNameForClass(cls: cls);
-		times(count: cls:members:length(), worker: local Function(Int is vmi){
+		times cls:members:length() { (Int is vmi)
 			local Member is vm: cls:members:get(index: vmi);
-			if({ vm:kind == MemberKind:METHOD && vm:name == 'visitArc' && vm:params:length() == 1 && !vm:hasModifier(kw: Keyword:HELD) }, {
+			if { vm:kind == MemberKind:METHOD && vm:name == 'visitArc' && vm:params:length() == 1 && !vm:hasModifier(kw: Keyword:HELD) } then {
 				outFns:add(item: csname . '_visitArc');
-			});
-		});
-		times(count: cls:baseClasses:length(), worker: local Function(Int is bi){
+			}
+		}
+		times cls:baseClasses:length() { (Int is bi)
 			local String is bname: cls:baseClasses:get(index: bi);
 			local ClassInfo is bcls: b:resolveBaseClass(cls: cls, bname: bname, clsMap: clsMap);
-			if({ b:fullClassKey(cls: bcls) != fkey }, {
+			if { b:fullClassKey(cls: bcls) != fkey } then {
 				collectVisitChain(cls: bcls, clsMap: clsMap, visited: visited, outFns: outFns);
-			});
-		});
+			}
+		}
 	}
 
 	Function is buildVisitHelper(IrStruct is st, ClassInfo is cls, String is sname, String is visitFn){
@@ -159,20 +159,20 @@ Class is IrClassHelperBuilder{
 		local Array of String is visitChain: Array();
 		local Map of Boolean is vVis: Map();
 		collectVisitChain(cls: cls, clsMap: b:clsMap, visited: vVis, outFns: visitChain);
-		if({ visitChain:length() > 0 }, {
+		if { visitChain:length() > 0 } then {
 			local String is cbAddr: b:nextTmp();
 			b:emit(inst: IrInst:IrCast(dst: cbAddr, val: '%cb', fromType: IrType:Ptr, toType: IrType:I64));
 			local Int is vi: 0;
-			while({ vi < visitChain:length() }, {
+			while { vi < visitChain:length() } {
 				b:emit(inst: IrInst:IrCall(
 					dst: '', hasDst: false, retType: IrType:Void,
 					callee: visitChain:get(index: vi), argTypes: [IrType:Ptr, IrType:I64], args: ['%self', cbAddr]
 				));
 				vi++;
-			});
-		});
-		range(start: 2, end: st:fieldTypes:length(), worker: local Function(Int is fi){
-			if({ st:fieldIsArc:get(index: fi) }, {
+			}
+		}
+		range 2 st:fieldTypes:length() { (Int is fi)
+			if { st:fieldIsArc:get(index: fi) } then {
 				local String is fptr: b:nextTmp();
 				b:emit(inst: IrInst:FieldPtr(dst: fptr, objPtr: '%self', structName: st:name, fieldIndex: fi));
 				local String is fval: b:nextTmp();
@@ -190,9 +190,9 @@ Class is IrClassHelperBuilder{
 				b:terminate(inst: IrInst:Br(target: nextLbl));
 				local IrBlock is nextBlk: fn:addBlock(label: nextLbl);
 				b:switchBlock(blk: nextBlk);
-			}, {
+			} else {
 				local Int is anyArcIdx: st:fieldIndex(name: '_arc_' . st:fieldNames:get(index: fi));
-				if({ anyArcIdx >= 0 }, {
+				if { anyArcIdx >= 0 } then {
 					local String is tagPtr: b:nextTmp();
 					b:emit(inst: IrInst:FieldPtr(dst: tagPtr, objPtr: '%self', structName: st:name, fieldIndex: anyArcIdx));
 					local String is tagVal: b:nextTmp();
@@ -218,9 +218,9 @@ Class is IrClassHelperBuilder{
 					b:terminate(inst: IrInst:Br(target: vSkipLbl));
 					local IrBlock is vSkipBlk: fn:addBlock(label: vSkipLbl);
 					b:switchBlock(blk: vSkipBlk);
-				});
-			});
-		});
+				}
+			}
+		}
 		b:terminate(inst: IrInst:Ret(hasVal: false, val: '', ty: IrType:Void));
 		b:mod:addFunction(fn: fn);
 	}
@@ -238,24 +238,24 @@ Class is IrClassHelperBuilder{
 	## walk and the vtable bind the canonical slot unchanged.
 	Function is buildSpecErrorHandlerDispatcher(ClassInfo is cls, String is sname){
 		local [Member] is handlers: [];
-		times(count: cls:members:length(), worker: local Function(Int is hmi){
+		times cls:members:length() { (Int is hmi)
 			local Member is m: cls:members:get(index: hmi);
-			if({ m:kind == MemberKind:METHOD && m:name == 'SpecErrorHandler' && !m:hasModifier(kw: Keyword:HELD) }, {
+			if { m:kind == MemberKind:METHOD && m:name == 'SpecErrorHandler' && !m:hasModifier(kw: Keyword:HELD) } then {
 				handlers:push(item: m);
-			});
-		});
-		if({ handlers:length() == 0 }, { return; });
-		if({ handlers:length() == 1 }, {
+			}
+		}
+		if { handlers:length() == 0 } then { return; }
+		if { handlers:length() == 1 } then {
 			# A lone catch-all needs no dispatcher; a lone KINDED handler
 			# does (it must not swallow non-matching kinds).
 			local [Parameter] is onlyParams: handlers:get(index: 0):params;
-			if({ onlyParams:length() == 0 || onlyParams:get(index: 0):paramType:name == 'SpecError' }, { return; });
-		});
+			if { onlyParams:length() == 0 || onlyParams:get(index: 0):paramType:name == 'SpecError' } then { return; }
+		}
 		local IrStruct is specErrSt: b:mod:findStruct(name: 'SpecError');
 		local Int is kindIdx: -1;
-		if({ specErrSt:name != '' }, {
+		if { specErrSt:name != '' } then {
 			kindIdx: specErrSt:fieldIndex(name: 'kind');
-		});
+		}
 		local IrFunction is fn: IrFunction(name: sname . '_SpecErrorHandler', retType: IrType:I1);
 		fn:sourceFile: cls:sourceFile;
 		fn:addParam(name: '%self', ty: IrType:Ptr);
@@ -273,61 +273,61 @@ Class is IrClassHelperBuilder{
 		b:curInlineCatchLbl: '';
 
 		local String is kindVal: '';
-		if({ kindIdx >= 0 }, {
+		if { kindIdx >= 0 } then {
 			local String is kindPtr: b:nextTmp();
 			b:emit(inst: IrInst:FieldPtr(dst: kindPtr, objPtr: '%err', structName: 'SpecError', fieldIndex: kindIdx));
 			local String is kv: b:nextTmp();
 			b:emit(inst: IrInst:Load(dst: kv, slot: kindPtr, ty: IrType:Ptr));
 			kindVal: kv;
-		});
+		}
 
 		local [Member] is kinded: [];
 		local Array of String is kindedTypes: Array();
 		local Int is catchAllIdx: -1;
-		times(count: handlers:length(), worker: local Function(Int is hi){
+		times handlers:length() { (Int is hi)
 			local Member is m: handlers:get(index: hi);
-			if({ m:params:length() == 1 }, {
+			if { m:params:length() == 1 } then {
 				local Type is pt: m:params:get(index: 0):paramType;
 				# The bare 'SpecError' (no type params) is the catch-all.
 				# A kinded parameter arrives under the specializer's
 				# mangled instantiation name ('SpecError__Pk') or, before
 				# specialization spellings, 'SpecError:K' / 'SpecError of K'.
-				if({ pt:name == 'SpecError' && pt:params:length() == 0 }, {
+				if { pt:name == 'SpecError' && pt:params:length() == 0 } then {
 					catchAllIdx: hi;
-				}, {
+				} else {
 					local String is k: '';
-					if({ pt:name == 'SpecError' && pt:params:length() >= 1 }, {
+					if { pt:name == 'SpecError' && pt:params:length() >= 1 } then {
 						k: pt:params:get(index: 0):name;
-					}, {
-						if({ pt:name:startsWith(prefix: 'SpecError__') }, {
+					} else {
+						if { pt:name:startsWith(prefix: 'SpecError__') } then {
 							k: pt:name:substring(start: 11, end: pt:name:length());
-						}, {
-							if({ pt:name:startsWith(prefix: 'SpecError:') }, {
+						} else {
+							if { pt:name:startsWith(prefix: 'SpecError:') } then {
 								k: pt:name:substring(start: 10, end: pt:name:length());
-							}, {
-								if({ pt:name:startsWith(prefix: 'SpecError of ') }, {
+							} else {
+								if { pt:name:startsWith(prefix: 'SpecError of ') } then {
 									k: pt:name:substring(start: 13, end: pt:name:length());
-								});
-							});
-						});
-					});
-					if({ k != '' }, {
+								}
+							}
+						}
+					}
+					if { k != '' } then {
 						kinded:push(item: m);
 						kindedTypes:add(item: k);
-					});
-				});
-			});
-		});
+					}
+				}
+			}
+		}
 
 		local String is doneLbl: b:nextLabel(prefix: 'eh_tail');
-		if({ kindIdx < 0 || kinded:length() == 0 }, {
+		if { kindIdx < 0 || kinded:length() == 0 } then {
 			b:terminate(inst: IrInst:Br(target: doneLbl));
-		}, {
+		} else {
 			emitKindedErrorHandlerChain(sname: sname, kindVal: kindVal, kindedTypes: kindedTypes, doneLbl: doneLbl);
-		});
+		}
 		local IrBlock is tailBlk: b:curFn:addBlock(label: doneLbl);
 		b:switchBlock(blk: tailBlk);
-		if({ catchAllIdx >= 0 }, {
+		if { catchAllIdx >= 0 } then {
 			local String is cres: b:nextTmp();
 			b:emit(inst: IrInst:IrCall(
 				dst: cres, hasDst: true, retType: IrType:I1,
@@ -335,10 +335,10 @@ Class is IrClassHelperBuilder{
 				argTypes: [IrType:Ptr, IrType:Ptr], args: ['%self', '%err']
 			));
 			b:terminate(inst: IrInst:Ret(hasVal: true, val: cres, ty: IrType:I1));
-		}, {
+		} else {
 			local String is fv: b:emitDefaultVal(ty: IrType:I1);
 			b:terminate(inst: IrInst:Ret(hasVal: true, val: fv, ty: IrType:I1));
-		});
+		}
 		b:mod:addFunction(fn: fn);
 	}
 
@@ -346,7 +346,7 @@ Class is IrClassHelperBuilder{
 		local String is curLbl: b:nextLabel(prefix: 'eh_chk');
 		b:terminate(inst: IrInst:Br(target: curLbl));
 		local Int is ki: 0;
-		while({ ki < kindedTypes:length() }, {
+		while { ki < kindedTypes:length() } {
 			local IrBlock is chkBlk: b:curFn:addBlock(label: curLbl);
 			b:switchBlock(blk: chkBlk);
 			local String is k: kindedTypes:get(index: ki, default: '');
@@ -355,23 +355,23 @@ Class is IrClassHelperBuilder{
 			# '<Enum>_<Variant>__ensure' (the match-lowering primitive).
 			local ClassInfo is kcls: b:clsMap:get(key: k, default: ClassInfo(name: '', baseClass: '', members: []));
 			local Array of String is variants: Array();
-			times(count: kcls:members:length(), worker: local Function(Int is vmi){
+			times kcls:members:length() { (Int is vmi)
 				local Member is vm: kcls:members:get(index: vmi);
-				if({ vm:kind == MemberKind:FIELD && vm:hasModifier(kw: Keyword:HELD) }, {
+				if { vm:kind == MemberKind:FIELD && vm:hasModifier(kw: Keyword:HELD) } then {
 					variants:add(item: vm:name);
-				});
-			});
+				}
+			}
 			local String is afterLbl: b:nextLabel(prefix: 'eh_next');
 			# The variant compare chain is loop-carried: each variant's
 			# else target IS the next variant's block label.
 			local String is vCurLbl: curLbl;
-			times(count: variants:length(), worker: local Function(Int is vi){
+			times variants:length() { (Int is vi)
 				local String is vName: variants:get(index: vi, default: '');
 				local String is getter: "{{k}}_{{vName}}__ensure";
-				if({ vi > 0 }, {
+				if { vi > 0 } then {
 					local IrBlock is vBlk: b:curFn:addBlock(label: vCurLbl);
 					b:switchBlock(blk: vBlk);
-				});
+				}
 				local String is v: b:nextTmp();
 				b:emit(inst: IrInst:IrCall(dst: v, hasDst: true, retType: IrType:Ptr, callee: getter, argTypes: [], args: []));
 				b:emit(inst: IrInst:Release(val: v));
@@ -391,21 +391,21 @@ Class is IrClassHelperBuilder{
 				));
 				b:terminate(inst: IrInst:Ret(hasVal: true, val: hres, ty: IrType:I1));
 				vCurLbl: vNxtLbl;
-			});
-			if({ variants:length() == 0 }, {
+			}
+			if { variants:length() == 0 } then {
 				b:terminate(inst: IrInst:Br(target: afterLbl));
-			});
+			}
 			local IrBlock is nextBlk: b:curFn:addBlock(label: afterLbl);
 			b:switchBlock(blk: nextBlk);
 			ki++;
-			if({ ki < kindedTypes:length() }, {
+			if { ki < kindedTypes:length() } then {
 				local String is nxt: b:nextLabel(prefix: 'eh_chk');
 				b:terminate(inst: IrInst:Br(target: nxt));
 				curLbl: nxt;
-			}, {
+			} else {
 				b:terminate(inst: IrInst:Br(target: doneLbl));
-			});
-		});
+			}
+		}
 	}
 
 	Function is buildMainEntry(String is entryClass){
@@ -445,29 +445,29 @@ Class is IrClassHelperBuilder{
 		local String is obj: b:nextTmp();
 		b:emit(inst: IrInst:AllocObj(dst: obj, structName: entryClass, destroyFn: b:destroyFnFor(structName: entryClass)));
 		local String is initOwner: entryClass;
-		if({ b:entryInitOwner != '' }, {
+		if { b:entryInitOwner != '' } then {
 			initOwner: b:cStructName(qname: b:clsQNameMap:get(key: b:entryInitOwner, default: b:entryInitOwner));
-		});
+		}
 		local String is initSuf: if({ b:entryInitOverloadIndex > 0 }, { "_{{(b:entryInitOverloadIndex + 1)}}" }, { '' });
-		if({ b:entryInitTakesMap }, {
+		if { b:entryInitTakesMap } then {
 			local [IrType] is initArgTypes: [IrType:Ptr, IrType:Ptr];
 			local [String] is initArgs: [obj, argsMap];
 			b:emit(inst: IrInst:IrCall(
 				dst: '', hasDst: false, retType: IrType:Void,
 				callee: "{{initOwner}}_init{{initSuf}}", argTypes: initArgTypes, args: initArgs
 			));
-		}, {
+		} else {
 			local [IrType] is initArgTypes: [IrType:Ptr];
 			local [String] is initArgs: [obj];
 			b:emit(inst: IrInst:IrCall(
 				dst: '', hasDst: false, retType: IrType:Void,
 				callee: "{{initOwner}}_init{{initSuf}}", argTypes: initArgTypes, args: initArgs
 			));
-		});
+		}
 		b:emit(inst: IrInst:IrCall(dst: '', hasDst: false, retType: IrType:Void, callee: 'spec_drain_async_tasks', argTypes: [], args: []));
-		if({ b:clsQNameMap:has(key: 'Pool') }, {
+		if { b:clsQNameMap:has(key: 'Pool') } then {
 			b:emit(inst: IrInst:IrCall(dst: '', hasDst: false, retType: IrType:Void, callee: 'Pool_panicPending', argTypes: [IrType:Ptr], args: ['null']));
-		});
+		}
 		b:emitPoolExit();
 		# argsMap/obj are claim-owned: the pool drain releases them (spec_pool_unclaim_addr
 		# pairing) — explicit releases here would double-decrement.
@@ -480,23 +480,23 @@ Class is IrClassHelperBuilder{
 
 	Function is collectAncestors(ClassInfo is cls, Map of Boolean is seen, Array of String is out){
 		local String is selfKey: b:fullClassKey(cls: cls);
-		times(count: cls:baseClasses:length(), worker: local Function(Int is bi){
+		times cls:baseClasses:length() { (Int is bi)
 			local String is bn: cls:baseClasses:get(index: bi);
-			if({ bn != '' }, {
+			if { bn != '' } then {
 				local ClassInfo is bcls: b:resolveBaseClass(cls: cls, bname: bn, clsMap: b:clsMap);
 				local String is bKey: b:fullClassKey(cls: bcls);
-				if({ bKey != selfKey && !seen:has(key: bKey) }, {
+				if { bKey != selfKey && !seen:has(key: bKey) } then {
 					seen:set(key: bKey, value: true);
 					out:add(item: bn);
 					collectAncestors(cls: bcls, seen: seen, out: out);
-				}, {
-					if({ bKey == selfKey && !seen:has(key: bn) }, {
+				} else {
+					if { bKey == selfKey && !seen:has(key: bn) } then {
 						seen:set(key: bn, value: true);
 						out:add(item: bn);
-					});
-				});
-			});
-		});
+					}
+				}
+			}
+		}
 	}
 
 	Function is buildRttiHelpers([ClassInfo] is allClasses){
@@ -585,18 +585,18 @@ Class is IrClassHelperBuilder{
 	}
 
 	local Function is emitRttiClassAncestorChecks(IrFunction is subFn, [ClassInfo] is allClasses, String is retTrueLbl){
-		times(count: allClasses:length(), worker: local Function(Int is ci){
+		times allClasses:length() { (Int is ci)
 			local ClassInfo is cls: allClasses:get(index: ci);
-			if({ b:isStdlibClass(cls: cls) && cls:baseClasses:length() == 0 }, { return; });
+			if { b:isStdlibClass(cls: cls) && cls:baseClasses:length() == 0 } then { return; }
 			local Array of String is ancs: Array();
 			collectAncestors(cls: cls, seen: Map(), out: ancs);
-			if({ b:specBaseMap:has(key: cls:qualifiedName()) }, {
+			if { b:specBaseMap:has(key: cls:qualifiedName()) } then {
 				local String is genBase: b:specBaseMap:get(key: cls:qualifiedName(), default: '');
-				if({ genBase != '' }, {
+				if { genBase != '' } then {
 					ancs:add(item: genBase);
-				});
-			});
-			if({ ancs:length() == 0 }, { return; });
+				}
+			}
+			if { ancs:length() == 0 } then { return; }
 			local Int is qnId: b:mod:internStringLiteral(value: cls:qualifiedName());
 			local String is qnPtr: b:nextTmp();
 			b:emit(inst: IrInst:GlobalAddr(dst: qnPtr, globalName: ".str.{{qnId}}"));
@@ -611,7 +611,7 @@ Class is IrClassHelperBuilder{
 
 			local IrBlock is mBlk: subFn:addBlock(label: matchClsLbl);
 			b:switchBlock(blk: mBlk);
-			times(count: ancs:length(), worker: local Function(Int is ai){
+			times ancs:length() { (Int is ai)
 				local String is aname: ancs:get(index: ai, default: '');
 				local Int is aId: b:mod:internStringLiteral(value: aname);
 				local String is aPtr: b:nextTmp();
@@ -625,12 +625,12 @@ Class is IrClassHelperBuilder{
 				b:terminate(inst: IrInst:CondBr(cond: eqAnc, thenLabel: retTrueLbl, elseLabel: nextAncLbl));
 				local IrBlock is aBlk: subFn:addBlock(label: nextAncLbl);
 				b:switchBlock(blk: aBlk);
-			});
+			}
 			b:terminate(inst: IrInst:Br(target: skipClsLbl));
 
 			local IrBlock is curChkBlk: subFn:addBlock(label: skipClsLbl);
 			b:switchBlock(blk: curChkBlk);
-		});
+		}
 	}
 
 	local Function is buildCastCheckHelper(Int is nullScalarStrId){
@@ -728,22 +728,22 @@ Class is IrClassHelperBuilder{
 
 	Function is emitFieldDefaults(ClassInfo is cls, Map of Boolean is seen){
 		local String is clsKey: '@cls:' . b:fullClassKey(cls: cls);
-		if({ seen:has(key: clsKey) }, { return; });
+		if { seen:has(key: clsKey) } then { return; }
 		seen:set(key: clsKey, value: true);
-		times(count: cls:baseClasses:length(), worker: local Function(Int is bi){
+		times cls:baseClasses:length() { (Int is bi)
 			local String is bname: cls:baseClasses:get(index: bi);
 			local Boolean is isEnclosing: cls:outerName != '' && (cls:outerName == bname || cls:outerName:endsWith(suffix: ':' . bname));
 			local ClassInfo is bcls: b:resolveBaseClass(cls: cls, bname: bname, clsMap: b:clsMap);
-			if({ b:fullClassKey(cls: bcls) != b:fullClassKey(cls: cls) }, {
+			if { b:fullClassKey(cls: bcls) != b:fullClassKey(cls: cls) } then {
 				local Boolean is bIsEnum: false;
-				times(count: bcls:baseClasses:length(), worker: local Function(Int is ebi){
-					if({ bcls:baseClasses:get(index: ebi) == 'Enum' }, { bIsEnum: true; });
-				});
-				if({ !isEnclosing || bIsEnum }, {
+				times bcls:baseClasses:length() { (Int is ebi)
+					if { bcls:baseClasses:get(index: ebi) == 'Enum' } then { bIsEnum: true; }
+				}
+				if { !isEnclosing || bIsEnum } then {
 					emitFieldDefaults(cls: bcls, seen: seen);
-				});
-			});
-		});
+				}
+			}
+		}
 		local IrStruct is st: b:mod:findStruct(name: b:currentClass);
 		# Initialize synthetic _import_* backing fields BEFORE user field
 		# defaults so field initializers can safely call methods on
@@ -753,71 +753,71 @@ Class is IrClassHelperBuilder{
 	}
 
 	local Function is emitMemberFieldDefaults(ClassInfo is cls, IrStruct is st, Map of Boolean is seen, Boolean is importsOnly){
-		times(count: cls:members:length(), worker: local Function(Int is mi){
+		times cls:members:length() { (Int is mi)
 			local Member is m: cls:members:get(index: mi);
 			local Boolean is isNormalField: m:kind == MemberKind:FIELD && m:name != 'using' && m:name != 'namespace' && m:name != 'castable';
-			if({ !isNormalField || m:hasModifier(kw: Keyword:HELD) }, { return; });
+			if { !isNormalField || m:hasModifier(kw: Keyword:HELD) } then { return; }
 			local Boolean is isImportField: m:name:startsWith(prefix: '_import_');
-			if({ isImportField != importsOnly }, { return; });
-			if({ m:hasInit && !b:isLazyCallExpr(expr: m:initExpr) }, {
+			if { isImportField != importsOnly } then { return; }
+			if { m:hasInit && !b:isLazyCallExpr(expr: m:initExpr) } then {
 				emitInitFieldDefault(st: st, m: m, seen: seen);
-			}, {
-				if({ !m:hasInit && !seen:has(key: m:name) }, {
+			} else {
+				if { !m:hasInit && !seen:has(key: m:name) } then {
 					emitZeroFieldDefault(st: st, m: m, seen: seen);
-				});
-			});
-		});
+				}
+			}
+		}
 	}
 
 	local Function is emitInitFieldDefault(IrStruct is st, Member is m, Map of Boolean is seen){
 		local Int is fidx: st:fieldIndex(name: m:name);
-		if({ fidx < 0 }, { return; });
+		if { fidx < 0 } then { return; }
 		local IrType is fty: st:fieldTypes:get(index: fidx);
 		local String is ptr: b:nextTmp();
 		b:emit(inst: IrInst:FieldPtr(dst: ptr, objPtr: '%self', structName: b:currentClass, fieldIndex: fidx));
 		local String is prevMapK: b:expectedMapKeyType;
 		local String is prevMapV: b:expectedMapValType;
-		if({ m:memberType:name == 'Map' && m:memberType:params:length() >= 1 }, {
+		if { m:memberType:name == 'Map' && m:memberType:params:length() >= 1 } then {
 			local Type is mkp0: m:memberType:params:get(index: 0);
 			b:expectedMapKeyType: mkp0:name;
-			if({ m:memberType:params:length() >= 2 }, {
+			if { m:memberType:params:length() >= 2 } then {
 				local Type is mkp1: m:memberType:params:get(index: 1);
 				b:expectedMapValType: mkp1:name;
-			});
-		});
+			}
+		}
 		local String is val: b:lowerExpr(expr: m:initExpr);
 		b:expectedMapKeyType: prevMapK;
 		b:expectedMapValType: prevMapV;
 		local IrType is vty: b:irTypeForSem(st: m:initExpr:getSemType());
-		if({ m:memberType:isUnion() }, {
+		if { m:memberType:isUnion() } then {
 			val: b:emitPackUnionIfNeeded(
 				val: val, valTy: vty,
 				srcSem: m:initExpr:getSemType(), targetSem: SemTypes:fromAstType(t: m:memberType)
 			);
 			vty: IrType:Ptr;
-		});
+		}
 		val: b:castIfNeeded(val: val, fromTy: vty, toTy: fty);
-		if({ m:hasModifier(kw: Keyword:MERGE) && seen:has(key: m:name) }, {
+		if { m:hasModifier(kw: Keyword:MERGE) && seen:has(key: m:name) } then {
 			emitMergeFieldDefault(st: st, m: m, fidx: fidx, fty: fty, ptr: ptr, val: val);
-		}, {
-			if({ st:fieldIsArc:get(index: fidx) }, {
-				if({ val != '' && val != 'null' }, {
+		} else {
+			if { st:fieldIsArc:get(index: fidx) } then {
+				if { val != '' && val != 'null' } then {
 					b:emit(inst: IrInst:Retain(val: val));
-				});
-				if({ seen:has(key: m:name) }, {
+				}
+				if { seen:has(key: m:name) } then {
 					local String is oldF: b:nextTmp();
 					b:emit(inst: IrInst:Load(dst: oldF, slot: ptr, ty: IrType:Ptr));
 					b:emitClaimPool(val: oldF);
-				});
-			}, {
+				}
+			} else {
 				b:emitStoreAnyFieldArc(
 					objPtr: '%self', sname: b:currentClass, st: st,
 					fieldName: m:name, fPtr: ptr, newVal: val, valExpr: m:initExpr
 				);
-			});
+			}
 			seen:set(key: m:name, value: true);
 			b:emit(inst: IrInst:Store(slot: ptr, val: val, ty: fty));
-		});
+		}
 	}
 
 	local Function is emitMergeFieldDefault(IrStruct is st, Member is m, Int is fidx, IrType is fty, String is ptr, String is val){
@@ -827,12 +827,12 @@ Class is IrClassHelperBuilder{
 		local String is fQName: b:clsQNameMap:get(key: fTypeName, default: fTypeName);
 		local String is fStruct: b:cStructName(qname: fQName);
 		local String is mergeCallee: fStruct . '_merge';
-		if({ !b:methodParams:has(key: mergeCallee) }, {
+		if { !b:methodParams:has(key: mergeCallee) } then {
 			local String is inheritedMerge: b:findParentMethodImpl(clsName: fQName, methodName: 'merge', suffix: '');
-			if({ inheritedMerge != '' }, {
+			if { inheritedMerge != '' } then {
 				mergeCallee: inheritedMerge;
-			});
-		});
+			}
+		}
 		local String is isNull: b:nextTmp();
 		b:emit(inst: IrInst:Cmp(dst: isNull, op: '==', ty: IrType:Ptr, lhs: oldF, rhs: 'null'));
 		local String is doMergeLbl: b:nextLabel(prefix: 'fmerge_call');
@@ -848,9 +848,9 @@ Class is IrClassHelperBuilder{
 		b:terminate(inst: IrInst:Br(target: doneLbl));
 		local IrBlock is doStoreBlk: b:curFn:addBlock(label: doStoreLbl);
 		b:switchBlock(blk: doStoreBlk);
-		if({ st:fieldIsArc:get(index: fidx) && val != '' && val != 'null' }, {
+		if { st:fieldIsArc:get(index: fidx) && val != '' && val != 'null' } then {
 			b:emit(inst: IrInst:Retain(val: val));
-		});
+		}
 		b:emit(inst: IrInst:Store(slot: ptr, val: val, ty: fty));
 		b:terminate(inst: IrInst:Br(target: doneLbl));
 		local IrBlock is doneBlk: b:curFn:addBlock(label: doneLbl);
@@ -859,17 +859,17 @@ Class is IrClassHelperBuilder{
 
 	local Function is emitZeroFieldDefault(IrStruct is st, Member is m, Map of Boolean is seen){
 		local Int is fidx0: st:fieldIndex(name: m:name);
-		if({ fidx0 < 0 }, { return; });
+		if { fidx0 < 0 } then { return; }
 		local IrType is fty0: st:fieldTypes:get(index: fidx0);
 		local String is ptr0: b:nextTmp();
 		b:emit(inst: IrInst:FieldPtr(dst: ptr0, objPtr: '%self', structName: b:currentClass, fieldIndex: fidx0));
 		local String is defVal0: b:emitDefaultVal(ty: fty0);
-		if({ m:memberType:name == 'String' || m:memberType:name == 'Str' }, {
+		if { m:memberType:name == 'String' || m:memberType:name == 'Str' } then {
 			defVal0: b:nextTmp();
 			local Int is esid0: b:mod:internStringLiteral(value: '');
 			b:emit(inst: IrInst:ConstString(dst: defVal0, strId: esid0));
 			b:emit(inst: IrInst:Retain(val: defVal0));
-		});
+		}
 		seen:set(key: m:name, value: true);
 		b:emit(inst: IrInst:Store(slot: ptr0, val: defVal0, ty: fty0));
 	}
@@ -877,11 +877,11 @@ Class is IrClassHelperBuilder{
 	Function is registerClassMetaAndHeld(IrStruct is st, ClassInfo is cls, String is sname){
 		local Boolean is hasInitMember: false;
 		local Boolean is hasZeroArgInit: false;
-		times(count: cls:members:length(), worker: local Function(Int is mi){
+		times cls:members:length() { (Int is mi)
 			local Member is m: cls:members:get(index: mi);
-			if({ m:kind == MemberKind:FIELD && m:hasModifier(kw: Keyword:HELD) }, {
+			if { m:kind == MemberKind:FIELD && m:hasModifier(kw: Keyword:HELD) } then {
 				local IrType is hty: b:irTypeFor(specType: m:memberType:name);
-				if({ hty == IrType:Void }, { hty: IrType:Ptr; });
+				if { hty == IrType:Void } then { hty: IrType:Ptr; }
 				local String is valGlob: ".held_val.{{sname}}.{{m:name}}";
 				local String is initGlob: ".held_init.{{sname}}.{{m:name}}";
 				b:mod:addGlobal(name: valGlob, ty: hty, initVal: 'zeroinitializer');
@@ -891,40 +891,40 @@ Class is IrClassHelperBuilder{
 				b:heldFieldTypes:set(key: "{{sname}}:{{m:name}}", value: m:memberType);
 				st:heldNames:push(item: m:name);
 				st:heldGetters:push(item: "{{sname}}_{{m:name}}__ensure");
-			});
-			if({ m:kind == MemberKind:METHOD }, {
-				if({ m:hasModifier(kw: Keyword:HELD) }, {
+			}
+			if { m:kind == MemberKind:METHOD } then {
+				if { m:hasModifier(kw: Keyword:HELD) } then {
 					b:heldMethods:set(key: "{{sname}}_{{m:name}}", value: true);
-					if({ m:name == 'resolveHeld' }, {
+					if { m:name == 'resolveHeld' } then {
 						b:heldResolvers:set(key: sname, value: sname);
 						b:heldResolvers:set(key: cls:name, value: sname);
 						b:heldResolverRetTypes:set(key: sname, value: b:methodReturnTypeNode(mt: m:memberType));
-					});
+					}
 					st:heldNames:push(item: m:name);
 					st:heldGetters:push(item: 'null');
-				}, {
-					if({ m:name == 'init' }, {
+				} else {
+					if { m:name == 'init' } then {
 						hasInitMember: true;
-						if({ m:params:length() == 0 }, { hasZeroArgInit: true; });
-					});
+						if { m:params:length() == 0 } then { hasZeroArgInit: true; }
+					}
 					local Int is flags: 0;
-					if({ m:memberType:name == 'Void' }, { flags: flags + 1; });
-					if({ m:params:length() == 0 }, { flags: flags + 2; });
-					if({ m:memberType:name == 'Function' && m:memberType:params:length() == 0 }, { flags: flags + 4; });
+					if { m:memberType:name == 'Void' } then { flags: flags + 1; }
+					if { m:params:length() == 0 } then { flags: flags + 2; }
+					if { m:memberType:name == 'Function' && m:memberType:params:length() == 0 } then { flags: flags + 4; }
 					st:metaMethodNames:push(item: m:name);
-					if({ b:bindings:isSysinternal(cls: cls) && m:body:length() == 0 }, {
+					if { b:bindings:isSysinternal(cls: cls) && m:body:length() == 0 } then {
 						st:metaMethodFns:push(item: 'null');
-					}, {
+					} else {
 						st:metaMethodFns:push(item: "{{sname}}_{{m:name}}");
-					});
+					}
 					st:metaMethodFlags:push(item: flags);
 					st:metaMethodLines:push(item: m:line);
-				});
-			});
-		});
-		if({ (!hasInitMember || hasZeroArgInit) && !b:bindings:isSysinternal(cls: cls) && cls:baseClass != 'Enum' }, {
+				}
+			}
+		}
+		if { (!hasInitMember || hasZeroArgInit) && !b:bindings:isSysinternal(cls: cls) && cls:baseClass != 'Enum' } then {
 			st:constructFn: sname . '__spec_construct';
-		});
+		}
 	}
 
 	Function is buildConstructHelper(ClassInfo is cls, String is sname, String is ctorFn){
@@ -937,18 +937,18 @@ Class is IrClassHelperBuilder{
 		b:emit(inst: IrInst:AllocObj(dst: obj, structName: sname, destroyFn: b:destroyFnFor(structName: sname)));
 		local Boolean is hasZeroInit: false;
 		local Boolean is hasAnyInit: false;
-		times(count: cls:members:length(), worker: local Function(Int is mi){
+		times cls:members:length() { (Int is mi)
 			local Member is m: cls:members:get(index: mi);
-			if({ m:kind == MemberKind:METHOD && m:name == 'init' }, {
+			if { m:kind == MemberKind:METHOD && m:name == 'init' } then {
 				hasAnyInit: true;
-				if({ m:params:length() == 0 }, {
+				if { m:params:length() == 0 } then {
 					hasZeroInit: true;
-				});
-			});
-		});
-		if({ hasZeroInit || !hasAnyInit }, {
+				}
+			}
+		}
+		if { hasZeroInit || !hasAnyInit } then {
 			b:emit(inst: IrInst:IrCall(dst: '', hasDst: false, retType: IrType:Void, callee: sname . '_init', argTypes: [IrType:Ptr], args: [obj]));
-		});
+		}
 		b:terminate(inst: IrInst:Ret(hasVal: true, val: obj, ty: IrType:Ptr));
 		b:mod:addFunction(fn: fn);
 	}

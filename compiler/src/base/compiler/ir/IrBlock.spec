@@ -33,11 +33,11 @@ Class is IrBlock{
 		insts:push(item: inst);
 		instLines:push(item: line);
 		local Int is i: n;
-		while({ i > 0 }, {
+		while { i > 0 } {
 			insts:set(index: i, item: insts:get(index: i - 1));
 			instLines:set(index: i, item: instLines:get(index: i - 1));
 			i--;
-		});
+		}
 		insts:set(index: 0, item: inst);
 		instLines:set(index: 0, item: line);
 	}

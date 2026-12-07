@@ -31,12 +31,12 @@ Class is InfixRegistry{
 	## Records an `as Function` signature declared on [providerKey].
 	Function is addProviderSignature(String is providerKey, InfixSignature is sig){
 		local [InfixSignature] is empty: [];
-		if({ providerSignatures:has(key: providerKey) }, {
+		if { providerSignatures:has(key: providerKey) } then {
 			local [InfixSignature] is list: providerSignatures:get(key: providerKey, default: empty);
 			list:push(item: sig);
-		}, {
+		} else {
 			providerSignatures:set(key: providerKey, value: [sig]);
-		});
+		}
 	}
 
 	## Records the resolved list of provider class keys available in [classKey].
@@ -46,11 +46,11 @@ Class is InfixRegistry{
 
 	## Freezes internal maps for lock-free concurrent reads during parallel Pass 2.
 	Function is freeze(){
-		if({ !frozen }, {
+		if { !frozen } then {
 			Process:mapFreeze(m: providerSignatures);
 			Process:mapFreeze(m: classProviders);
 			frozen: true;
-		});
+		}
 	}
 
 	## True when no `as Function` signatures are registered anywhere in the program.
@@ -61,60 +61,60 @@ Class is InfixRegistry{
 	## Returns all `as Function` overloads named [name] visible in [classKey].
 	Function of [InfixSignature] is lookupInfix(String is classKey, String is name){
 		local [InfixSignature] is out: [];
-		if({ providerSignatures:length() == 0 || classKey == '' }, {
+		if { providerSignatures:length() == 0 || classKey == '' } then {
 			return out;
-		});
+		}
 		local [String] is emptyProv: [];
-		if({ !classProviders:has(key: classKey) }, {
+		if { !classProviders:has(key: classKey) } then {
 			return out;
-		});
+		}
 		local [String] is providers: classProviders:get(key: classKey, default: emptyProv);
 		local [InfixSignature] is emptySigs: [];
 		local Int is pi: 0;
-		while({ pi < providers:length() }, {
+		while { pi < providers:length() } {
 			local String is pKey: providers:get(index: pi);
-			if({ providerSignatures:has(key: pKey) }, {
+			if { providerSignatures:has(key: pKey) } then {
 				local [InfixSignature] is sigs: providerSignatures:get(key: pKey, default: emptySigs);
 				local Int is si: 0;
-				while({ si < sigs:length() }, {
+				while { si < sigs:length() } {
 					local InfixSignature is sig: sigs:get(index: si);
-					if({ sig:name == name }, {
+					if { sig:name == name } then {
 						out:push(item: sig);
-					});
+					}
 					si++;
-				});
-			});
+				}
+			}
 			pi++;
-		});
+		}
 		return out;
 	}
 
 	## True when [name] resolves to at least one `as Function` overload in [classKey].
 	Function of Boolean is hasInfix(String is classKey, String is name){
-		if({ providerSignatures:length() == 0 || classKey == '' }, {
+		if { providerSignatures:length() == 0 || classKey == '' } then {
 			return false;
-		});
-		if({ !classProviders:has(key: classKey) }, {
+		}
+		if { !classProviders:has(key: classKey) } then {
 			return false;
-		});
+		}
 		local [String] is emptyProv: [];
 		local [String] is providers: classProviders:get(key: classKey, default: emptyProv);
 		local [InfixSignature] is emptySigs: [];
 		local Int is pi: 0;
-		while({ pi < providers:length() }, {
+		while { pi < providers:length() } {
 			local String is pKey: providers:get(index: pi);
-			if({ providerSignatures:has(key: pKey) }, {
+			if { providerSignatures:has(key: pKey) } then {
 				local [InfixSignature] is sigs: providerSignatures:get(key: pKey, default: emptySigs);
 				local Int is si: 0;
-				while({ si < sigs:length() }, {
-					if({ sigs:get(index: si):name == name }, {
+				while { si < sigs:length() } {
+					if { sigs:get(index: si):name == name } then {
 						return true;
-					});
+					}
 					si++;
-				});
-			});
+				}
+			}
 			pi++;
-		});
+		}
 		return false;
 	}
 
@@ -122,54 +122,54 @@ Class is InfixRegistry{
 	## (`Conditional` and `Loops`), used by standalone single-file `Parser`
 	## callers (`speclint`, `speclsp`, parser tests) when no `Loader` table is attached.
 	Function of [InfixSignature] is lookupBuiltinInfix(String is name){
-		if({ name == 'if' }, {
+		if { name == 'if' } then {
 			return [
 				InfixSignature(name: 'if', minArity: 2, maxArity: 2, paramNames: ['check', 'then'], paramIsFunction: [true, true]),
 				InfixSignature(name: 'if', minArity: 3, maxArity: 3, paramNames: ['check', 'then', 'else'], paramIsFunction: [true, true, true]),
 				InfixSignature(name: 'if', minArity: 4, maxArity: 4, paramNames: ['check', 'then', 'else', 'finally'], paramIsFunction: [true, true, true, true])
 			];
-		});
-		if({ name == 'unless' }, {
+		}
+		if { name == 'unless' } then {
 			return [
 				InfixSignature(name: 'unless', minArity: 2, maxArity: 2, paramNames: ['check', 'then'], paramIsFunction: [true, true]),
 				InfixSignature(name: 'unless', minArity: 3, maxArity: 3, paramNames: ['check', 'then', 'else'], paramIsFunction: [true, true, true])
 			];
-		});
-		if({ name == 'try' }, {
+		}
+		if { name == 'try' } then {
 			return [
 				InfixSignature(name: 'try', minArity: 2, maxArity: 2, paramNames: ['body', 'guard'], paramIsFunction: [true, true])
 			];
-		});
-		if({ name == 'while' }, {
+		}
+		if { name == 'while' } then {
 			return [
 				InfixSignature(name: 'while', minArity: 2, maxArity: 2, paramNames: ['evaluate', 'iteration'], paramIsFunction: [true, true])
 			];
-		});
-		if({ name == 'until' }, {
+		}
+		if { name == 'until' } then {
 			return [
 				InfixSignature(name: 'until', minArity: 2, maxArity: 2, paramNames: ['evaluate', 'iteration'], paramIsFunction: [true, true])
 			];
-		});
-		if({ name == 'repeat' }, {
+		}
+		if { name == 'repeat' } then {
 			return [
 				InfixSignature(name: 'repeat', minArity: 2, maxArity: 2, paramNames: ['count', 'worker'], paramIsFunction: [false, true])
 			];
-		});
-		if({ name == 'times' }, {
+		}
+		if { name == 'times' } then {
 			return [
 				InfixSignature(name: 'times', minArity: 2, maxArity: 2, paramNames: ['count', 'worker'], paramIsFunction: [false, true])
 			];
-		});
-		if({ name == 'range' }, {
+		}
+		if { name == 'range' } then {
 			return [
 				InfixSignature(name: 'range', minArity: 3, maxArity: 3, paramNames: ['start', 'end', 'worker'], paramIsFunction: [false, false, true])
 			];
-		});
-		if({ name == 'downto' }, {
+		}
+		if { name == 'downto' } then {
 			return [
 				InfixSignature(name: 'downto', minArity: 3, maxArity: 3, paramNames: ['start', 'end', 'worker'], paramIsFunction: [false, false, true])
 			];
-		});
+		}
 		return [];
 	}
 }

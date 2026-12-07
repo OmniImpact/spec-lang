@@ -64,52 +64,52 @@ Class is Driver{
 	local Boolean is builtFailed: false;
 
 	local Function of String is resolveEntryClass(ProgramNode is program, String is inputPath){
-		if({ builtClassCount == 0 }, {
+		if { builtClassCount == 0 } then {
 			Stderr:line('Error: No class definitions found in source file.');
 			return '';
-		});
+		}
 		local [ClassInfo] is rootClasses: [];
-		times(count: program:classes:length(), worker: local Function(Int is rci){
+		times program:classes:length() { (Int is rci)
 			local ClassInfo is c: program:classes:get(index: rci);
-			if({ c:sourceFile == inputPath }, {
+			if { c:sourceFile == inputPath } then {
 				rootClasses:push(item: c);
-			});
-		});
-		if({ rootClasses:length() == 0 }, {
+			}
+		}
+		if { rootClasses:length() == 0 } then {
 			Stderr:line("Error: No entry class found in {{inputPath}}; a runnable program declares at least one non-enum class.");
 			return '';
-		});
+		}
 		local String is entryName: '';
 		local ClassInfo is entryClassInfo: rootClasses:get(index: 0);
 		while([Int is eci: 0], { entryName == '' && eci < rootClasses:length() }, {
 			local ClassInfo is c: rootClasses:get(index: eci);
 			while([Int is mi: 0], { entryName == '' && mi < c:members:length() }, {
 				local Member is m: c:members:get(index: mi);
-				if({ m:name == 'init' && m:kind == MemberKind:METHOD && m:params:length() == 1 }, {
+				if { m:name == 'init' && m:kind == MemberKind:METHOD && m:params:length() == 1 } then {
 					local Parameter is p: m:params:get(index: 0);
-					if({ p:paramType:name == 'Map' && !p:isVariadic }, {
+					if { p:paramType:name == 'Map' && !p:isVariadic } then {
 						entryName: c:name;
 						entryClassInfo: c;
-					});
-				});
+					}
+				}
 				mi++;
 			});
 			eci++;
 		});
-		if({ entryName == '' }, {
+		if { entryName == '' } then {
 			while([Int is eci: 0], { entryName == '' && eci < rootClasses:length() }, {
 				local ClassInfo is c: rootClasses:get(index: eci);
-				if({ c:baseClass != 'Enum' }, {
+				if { c:baseClass != 'Enum' } then {
 					entryName: c:name;
 					entryClassInfo: c;
-				});
+				}
 				eci++;
 			});
-		});
-		if({ entryName == '' }, {
+		}
+		if { entryName == '' } then {
 			Stderr:line("Error: No entry class found in {{inputPath}}; a runnable program declares at least one non-enum class.");
 			return '';
-		});
+		}
 
 		entryInitOwner: '';
 		entryInitParams: 0;
@@ -119,10 +119,10 @@ Class is Driver{
 		entryInitSawAny: false;
 		local Array of String is latticeVisited: Array();
 		resolveEntryInit(c: entryClassInfo, all: program:classes, visited: latticeVisited);
-		if({ entryInitOwner == '' && entryInitSawAny }, {
+		if { entryInitOwner == '' && entryInitSawAny } then {
 			Stderr:line("Error: Entry class '{{entryName}}' requires an init that takes 'Map of String' or an empty init.");
 			return '';
-		});
+		}
 		return entryName;
 	}
 
@@ -156,24 +156,24 @@ Class is Driver{
 
 		local Int is classCount: program:classes:length();
 		local Int is methodCount: 0;
-		times(count: classCount, worker: local Function(Int is ci){
+		times classCount { (Int is ci)
 			local ClassInfo is c: program:classes:get(index: ci);
 			local String is qn: c:qualifiedName();
-			if({ qn == 'base:audio:Audio' }, { builtUsesAudio: true; });
-			if({ qn == 'base:sys:Window' }, { builtUsesWindow: true; });
-			times(count: c:members:length(), worker: local Function(Int is mi){
-				if({ c:members:get(index: mi):kind == MemberKind:METHOD }, {
+			if { qn == 'base:audio:Audio' } then { builtUsesAudio: true; }
+			if { qn == 'base:sys:Window' } then { builtUsesWindow: true; }
+			times c:members:length() { (Int is mi)
+				if { c:members:get(index: mi):kind == MemberKind:METHOD } then {
 					methodCount: methodCount + 1;
-				});
-			});
-		});
+				}
+			}
+		}
 		builtClassCount: classCount;
 		builtMethodCount: methodCount;
 		local Int is loadedFiles: loader:loadedFileCount();
 		local Int is loadPeakMb: Process:peakMemoryKb() / 1024;
 		report:stage(n: 1, total: 6, label: "loading packages · {{loadedFiles}} files, {{classCount}} classes · {{loadPeakMb}} MB");
 		report:substep(label: "parsed {{methodCount}} methods across {{threadCount}} thread(s) & synthesized instance imports", detail: "{{builtLoadMs}}ms");
-		if({ loader:getParseErrors():length() > 0 }, {
+		if { loader:getParseErrors():length() > 0 } then {
 			Stderr:line('Compilation errors encountered during loading:');
 			local [String] is loadErrors: loader:getParseErrors();
 			each(list: loadErrors, action: local Function(String is err){
@@ -183,7 +183,7 @@ Class is Driver{
 			loader:cleanup();
 			builtFailed: true;
 			return IrModule();
-		});
+		}
 		loader:cleanup();
 
 		# 2. Semantic static type checking.
@@ -196,22 +196,22 @@ Class is Driver{
 		local Int is checkPeakMb: Process:peakMemoryKb() / 1024;
 		report:stage(n: 2, total: 6, label: "type checking · {{errCount}} errors · {{checkPeakMb}} MB");
 		report:substep(label: "checked {{classCount}} classes across {{threadCount}} thread(s)", detail: "{{builtCheckMs}}ms");
-		if({ errCount > 0 }, {
+		if { errCount > 0 } then {
 			Stderr:line('Type errors encountered during compilation:');
-			times(count: errCount, worker: local Function(Int is tei){
+			times errCount { (Int is tei)
 				Stderr:line(typeErrors:get(index: tei):toString());
-			});
+			}
 			Stderr:line('Compilation aborted due to type errors.');
 			builtFailed: true;
 			return IrModule();
-		});
+		}
 
 		# 3. Entry resolution + IR construction.
 		local String is entryName: resolveEntryClass(program: program, inputPath: inputPath);
-		if({ entryName == '' }, {
+		if { entryName == '' } then {
 			builtFailed: true;
 			return IrModule();
-		});
+		}
 
 		builtIrGenT0: Process:clockMs();
 		local IrBuilder is irb: IrBuilder();
@@ -223,15 +223,15 @@ Class is Driver{
 		local Int is irPeakMb: Process:peakMemoryKb() / 1024;
 		report:stage(n: 3, total: 6, label: "building IR · {{irMod:functions:length()}} functions, {{irMod:structs:length()}} structs · {{irPeakMb}} MB");
 		report:substep(label: "entry '{{entryName}}' lowered to Spec IR", detail: "{{irBuildMs}}ms");
-		if({ irb:errors:length() > 0 }, {
+		if { irb:errors:length() > 0 } then {
 			Stderr:line('Code generation errors encountered during compilation:');
-			times(count: irb:errors:length(), worker: local Function(Int is iei){
+			times irb:errors:length() { (Int is iei)
 				Stderr:line(irb:errors:get(index: iei):toString());
-			});
+			}
 			Stderr:line('Compilation aborted due to code generation errors.');
 			builtFailed: true;
 			return IrModule();
-		});
+		}
 		return irMod;
 	}
 
@@ -240,38 +240,38 @@ Class is Driver{
 		local String is runtimeC: "{{cacheDir}}/spec_runtime.c";
 		local String is runtimeO: "{{cacheDir}}/spec_runtime.o";
 		local Boolean is cleanCache: args:has(key: 'clean-cache');
-		if({ cleanCache }, {
+		if { cleanCache } then {
 			fileRemove(path: runtimeO, onError: local Function(SpecError of FileError is _e){});
 			fileRemove(path: runtimeC, onError: local Function(SpecError of FileError is _e){});
-		});
+		}
 		local RuntimePrelude is rp: RuntimePrelude();
 		local String is rtText: rp:emitRuntime();
-		if({ !fileExists(path: runtimeO) || Dir:fileSize(path: runtimeC) != rtText:length() || cleanCache }, {
+		if { !fileExists(path: runtimeO) || Dir:fileSize(path: runtimeC) != rtText:length() || cleanCache } then {
 			local Int is rtT0: Process:clockMs();
 			local Int is pid: Process:getPid();
 			local String is tmpC: "{{cacheDir}}/spec_runtime_tmp_{{pid}}.c";
 			Dir:makeDirAll(path: cacheDir);
-			if({ !fileWrite(path: tmpC, content: rtText) }, {
+			if { !fileWrite(path: tmpC, content: rtText) } then {
 				cacheDir: "{{Uri:systemTempDir()}}/spec_cache/runtime";
 				runtimeC: "{{cacheDir}}/spec_runtime.c";
 				runtimeO: "{{cacheDir}}/spec_runtime.o";
 				tmpC: "{{cacheDir}}/spec_runtime_tmp_{{pid}}.c";
 				Dir:makeDirAll(path: cacheDir);
 				fileWrite(path: tmpC, content: rtText);
-			});
+			}
 			local String is tmpO: "{{cacheDir}}/spec_runtime_tmp_{{pid}}.o";
 			local Int is rtCc: Process:execute(command: 'clang', args: Array(['-O2', '-ffunction-sections', '-fdata-sections', '-c', tmpC, '-o', tmpO, '-pthread']));
-			if({ rtCc != 0 }, {
+			if { rtCc != 0 } then {
 				Stderr:line("Error: Failed to compile C runtime prelude (exit {{rtCc}}).");
 				return '';
-			});
+			}
 			Process:execute(command: 'mv', args: Array(['-f', tmpC, runtimeC]));
 			Process:execute(command: 'mv', args: Array(['-f', tmpO, runtimeO]));
 			local Int is rtMs: Process:clockMs() - rtT0;
 			report:substep(label: 'runtime cache rebuilt (spec_runtime.o)', detail: "{{rtMs}}ms");
-		}, {
+		} else {
 			report:substep(label: 'runtime cache hit (spec_runtime.o)', detail: 'cached');
-		});
+		}
 		return runtimeO;
 	}
 
@@ -284,18 +284,18 @@ Class is Driver{
 		Boolean is withSections
 	){
 		llOsFlags:each(action: local Function(String is fl){ args:add(item: fl); });
-		if({ usesWindow && Process:osName() == 'windows' }, { args:add(item: '-mwindows'); });
-		if({ extraLinkArg != '' }, { args:add(item: extraLinkArg); });
-		if({ debugMode }, {
+		if { usesWindow && Process:osName() == 'windows' } then { args:add(item: '-mwindows'); }
+		if { extraLinkArg != '' } then { args:add(item: extraLinkArg); }
+		if { debugMode } then {
 			args:add(item: '-g');
-		}, {
-			if({ withSections }, {
+		} else {
+			if { withSections } then {
 				args:add(item: '-ffunction-sections');
 				args:add(item: '-fdata-sections');
-			});
+			}
 			local String is gcFlag: if({ Process:osName() == 'macos' }, { '-Wl,-dead_strip' }, { '-Wl,--gc-sections' });
 			args:add(item: gcFlag);
-		});
+		}
 	}
 
 	local Function of Int is compileShardsWithClang(
@@ -315,35 +315,35 @@ Class is Driver{
 		local Array of String is shardObjPaths: Array();
 		local [Task of Int] is ccTasks: [];
 		local Int is ci: 0;
-		while({ ci < shardLlPaths:length() }, {
+		while { ci < shardLlPaths:length() } {
 			local String is sLl: shardLlPaths:get(index: ci, default: '');
 			local String is sObj: "{{sLl}}.o";
 			shardObjPaths:add(item: sObj);
 			local Array of String is cArgs: Array([optFlag, '-Wno-override-module', '-c', sLl, '-o', sObj]);
-			if({ !debugMode }, {
+			if { !debugMode } then {
 				cArgs:add(item: '-ffunction-sections');
 				cArgs:add(item: '-fdata-sections');
-			});
-			if({ nativeCpu }, { cArgs:add(item: '-march=native'); });
-			if({ debugMode }, { cArgs:add(item: '-g'); });
+			}
+			if { nativeCpu } then { cArgs:add(item: '-march=native'); }
+			if { debugMode } then { cArgs:add(item: '-g'); }
 			local ReadOnly of Array of String is roCArgs: ReadOnly(value: cArgs);
 			local Task of Int is ct: scope:spawn(task: local Function of Int(){
 				return Process:execute(command: 'clang', args: roCArgs:get());
 			});
 			ccTasks:push(item: ct);
 			ci++;
-		});
+		}
 		local Int is llStat: 0;
-		times(count: ccTasks:length(), worker: local Function(Int is wi){
+		times ccTasks:length() { (Int is wi)
 			local Int is stCode: ccTasks:get(index: wi):await();
-			if({ stCode != 0 && llStat == 0 }, { llStat: stCode; });
-		});
+			if { stCode != 0 && llStat == 0 } then { llStat: stCode; }
+		}
 		shardLlPaths:each(action: local Function(String is sp){
 			fileRemove(path: sp, onError: local Function(SpecError of FileError is _e){});
 		});
 		local Int is objMs: Process:clockMs() - ccT0;
 		report:substep(label: "compiled {{shardLlPaths:length()}} LLVM shard(s) with clang {{optFlag}}", detail: "{{objMs}}ms");
-		if({ llStat == 0 }, {
+		if { llStat == 0 } then {
 			local Int is linkT0: Process:clockMs();
 			local Array of String is linkArgs: Array();
 			shardObjPaths:each(action: local Function(String is op){ linkArgs:add(item: op); });
@@ -359,7 +359,7 @@ Class is Driver{
 			llStat: Process:execute(command: 'clang', args: linkArgs);
 			local Int is linkMs: Process:clockMs() - linkT0;
 			report:substep(label: "linked native binary -> {{outputPath}}", detail: "{{linkMs}}ms");
-		});
+		}
 		shardObjPaths:each(action: local Function(String is op){
 			fileRemove(path: op, onError: local Function(SpecError of FileError is _e){});
 		});
@@ -379,37 +379,37 @@ Class is Driver{
 		Array of String is llOsFlags
 	){
 		local Array of String is llArgs: Array([optFlag, '-Wno-override-module', tempLlPath, runtimeO, '-o', outputPath, '-pthread', '-lm']);
-		if({ nativeCpu }, { llArgs:add(item: '-march=native'); });
+		if { nativeCpu } then { llArgs:add(item: '-march=native'); }
 		appendCommonLinkFlags(
 			args: llArgs, llOsFlags: llOsFlags, usesWindow: usesWindow,
 			extraLinkArg: extraLinkArg, debugMode: debugMode, withSections: true
 		);
 		local Int is llStat: Process:execute(command: 'clang', args: llArgs);
-		if({ emitLlvmPath == '' }, { fileRemove(path: tempLlPath, onError: local Function(SpecError of FileError is _e){}); });
+		if { emitLlvmPath == '' } then { fileRemove(path: tempLlPath, onError: local Function(SpecError of FileError is _e){}); }
 		return llStat;
 	}
 
 	local Function of Cli is parseDriverCli(Map of String is args){
 		local Cli is cli: Cli();
-		if({ cli:options:length() <= 1 }, {
+		if { cli:options:length() <= 1 } then {
 			local String is cliFb: "{{Dir:exeDir()}}/../compiler/src/base/compiler/driver/cli.json";
-			if({ !fileExists(path: cliFb) }, { cliFb: 'compiler/src/base/compiler/driver/cli.json'; });
-			if({ fileExists(path: cliFb) }, { cli:loadSchema(jsonText: fileRead(path: cliFb, default: '')); });
-		});
+			if { !fileExists(path: cliFb) } then { cliFb: 'compiler/src/base/compiler/driver/cli.json'; }
+			if { fileExists(path: cliFb) } then { cli:loadSchema(jsonText: fileRead(path: cliFb, default: '')); }
+		}
 		cli:parseOrExitMap(args: args, failStatus: 2);
 		return cli;
 	}
 
 	local Function is collectSourceDirs(Cli is cli, Array of String is sourceDirs){
 		local Function is addRaw: local Function(String is raw){
-			if({ raw != '' }, {
+			if { raw != '' } then {
 				raw:split(delimiter: "\n"):each(action: local Function(String is line){
 					line:split(delimiter: ','):each(action: local Function(String is item){
 						local String is trimmed: item:trim();
-						if({ trimmed != '' }, { sourceDirs:add(item: trimmed); });
+						if { trimmed != '' } then { sourceDirs:add(item: trimmed); }
 					});
 				});
-			});
+			}
 		};
 		addRaw(raw: cli:getString(name: 'source-dir'));
 		addRaw(raw: cli:getString(name: 'source-dirs'));
@@ -424,32 +424,32 @@ Class is Driver{
 		local Boolean is nativeCpu: cli:getString(name: 'cpu') == 'native';
 		local Boolean is quiet: cli:getBool(name: 'quiet');
 		local Int is defaultThreads: Process:threadCount() / 2;
-		if({ defaultThreads < 1 }, { defaultThreads: 1; });
+		if { defaultThreads < 1 } then { defaultThreads: 1; }
 		local Int is threadCount: if({ cli:has(name: 'threads') }, {
 			cli:getInt(name: 'threads', default: defaultThreads)
 		}, { defaultThreads });
-		if({ threadCount < 1 }, { threadCount: 1; });
+		if { threadCount < 1 } then { threadCount: 1; }
 		local Array of String is sourceDirs: Array();
 		collectSourceDirs(cli: cli, sourceDirs: sourceDirs);
 
 		local String is emitLlvmPath: args:getString(key: 'emit-llvm');
 		local String is emitRuntimePath: args:getString(key: 'emit-runtime');
-		if({ inputPath == '' && emitRuntimePath == '' }, {
+		if { inputPath == '' && emitRuntimePath == '' } then {
 			cli:printHelp();
 			Process:exit(status: 2);
-		});
-		if({ emitRuntimePath != '' }, {
+		}
+		if { emitRuntimePath != '' } then {
 			fileWrite(path: emitRuntimePath, content: RuntimePrelude():emitRuntime());
-		});
-		if({ outputPath == '' && emitLlvmPath == '' && emitRuntimePath != '' }, { return; });
-		if({ !fileExists(path: inputPath) }, {
+		}
+		if { outputPath == '' && emitLlvmPath == '' && emitRuntimePath != '' } then { return; }
+		if { !fileExists(path: inputPath) } then {
 			Stderr:line("Error: Source file not found: {{inputPath}}");
 			Process:exit(status: 1);
-		});
-		if({ outputPath == '' && emitLlvmPath == '' }, {
+		}
+		if { outputPath == '' && emitLlvmPath == '' } then {
 			Stderr:line('Error: Missing output binary path (-o <output_binary>)');
 			Process:exit(status: 2);
-		});
+		}
 
 		local String is source: fileRead(path: inputPath, default: '');
 		local Int is specLines: source:lines():length();
@@ -464,20 +464,20 @@ Class is Driver{
 				nativeCpu: nativeCpu, threadCount: threadCount, scope: scope, report: report
 			);
 		});
-		if({ exitCode != 0 }, { Process:exit(status: exitCode); });
+		if { exitCode != 0 } then { Process:exit(status: exitCode); }
 	}
 
 	local Function is runIrOptimization(Map of String is args, Boolean is nativeCpu, IrModule is irMod, CompilationReport is report){
 		local Int is optT0: Process:clockMs();
-		if({ !args:has(key: 'no-opt') }, {
+		if { !args:has(key: 'no-opt') } then {
 			local OptimizerPipeline is optPipe: OptimizerPipeline(assumeSimd: nativeCpu);
 			optPipe:run(mod: irMod);
 			local Int is optMs: Process:clockMs() - optT0;
 			report:stage(n: 4, total: 6, label: "optimizing IR · {{optMs}}ms");
 			report:substep(label: "passes: {{optPipe:passNames()}}", detail: "{{optMs}}ms");
-		}, {
+		} else {
 			report:stage(n: 4, total: 6, label: 'optimizing IR · skipped (--no-opt)');
-		});
+		}
 	}
 
 	local Function of Int is runPipeline(
@@ -498,10 +498,10 @@ Class is Driver{
 		local IrModule is irMod: loadCheckAndBuildIr(
 			inputPath: inputPath, sourceDirs: sourceDirs, scope: scope, threadCount: threadCount, report: report
 		);
-		if({ builtFailed }, {
+		if { builtFailed } then {
 			Process:monitorStop();
 			return 1;
-		});
+		}
 
 		# 4. IR optimization passes.
 		runIrOptimization(args: args, nativeCpu: nativeCpu, irMod: irMod, report: report);
@@ -517,23 +517,23 @@ Class is Driver{
 		local String is tempLlPath: emitLlvmPath;
 		local Array of String is shardLlPaths: Array();
 		local Int is pid: Process:getPid();
-		if({ useShards }, {
+		if { useShards } then {
 			local Int is nShards: if({ threadCount > 8 }, { 8 }, { threadCount });
 			local [String] is shardTexts: emitter:emitShardsScoped(mod: irMod, scope: scope, shards: nShards);
 			local String is shardPrefix: "{{Uri:systemTempDir()}}/_spec_shard_{{pid}}_";
-			range(start: 0, end: shardTexts:length(), worker: local Function(Int is si){
+			range 0 shardTexts:length() { (Int is si)
 				local String is sText: shardTexts:get(index: si);
 				llLines: llLines + sText:countByte(byteVal: 10);
 				local String is sPath: "{{shardPrefix}}{{si}}.ll";
 				fileWrite(path: sPath, content: sText);
 				shardLlPaths:add(item: sPath);
-			});
-		}, {
+			}
+		} else {
 			local String is llText: emitter:emitModuleScoped(mod: irMod, scope: scope, threads: threadCount);
 			llLines: llText:countByte(byteVal: 10);
-			if({ tempLlPath == '' }, { tempLlPath: "{{Uri:systemTempDir()}}/_spec_stage_{{pid}}.ll"; });
+			if { tempLlPath == '' } then { tempLlPath: "{{Uri:systemTempDir()}}/_spec_stage_{{pid}}.ll"; }
 			fileWrite(path: tempLlPath, content: llText);
-		});
+		}
 		local Int is genMs: Process:clockMs() - builtIrGenT0;
 		local Int is emitMs: Process:clockMs() - emitT0;
 		local Int is emitPeakMb: Process:peakMemoryKb() / 1024;
@@ -541,8 +541,8 @@ Class is Driver{
 		local String is shardLabel: if({ useShards }, { "{{shardLlPaths:length()}} parallel shard(s)" }, { 'single module' });
 		report:substep(label: "wrote {{shardLabel}}", detail: "{{emitMs}}ms");
 
-		if({ outputPath == '' || outputPath == '/dev/null' || outputPath == 'nul' || outputPath == 'NUL' }, {
-			if({ emitLlvmPath == '' }, { fileRemove(path: tempLlPath, onError: local Function(SpecError of FileError is _e){}); });
+		if { outputPath == '' || outputPath == '/dev/null' || outputPath == 'nul' || outputPath == 'NUL' } then {
+			if { emitLlvmPath == '' } then { fileRemove(path: tempLlPath, onError: local Function(SpecError of FileError is _e){}); }
 			Process:monitorStop();
 			report:summary(
 				inputPath: inputPath, outputPath: emitLlvmPath, classCount: builtClassCount, methodCount: builtMethodCount,
@@ -551,17 +551,17 @@ Class is Driver{
 				avgCpuPct: Process:monitorAvgCpuPct(), peakCpuPct: Process:monitorPeakCpuPct(), binKb: -1
 			);
 			return 0;
-		});
+		}
 
 		# 6. Native compilation & linking via clang.
 		local String is runtimeO: ensureRuntimeObject(args: args, report: report);
-		if({ runtimeO == '' }, {
+		if { runtimeO == '' } then {
 			Process:monitorStop();
 			return 1;
-		});
-		if({ Process:osName() == 'linux' && builtUsesAudio && !fileExists(path: '/usr/include/alsa/asoundlib.h') }, {
+		}
+		if { Process:osName() == 'linux' && builtUsesAudio && !fileExists(path: '/usr/include/alsa/asoundlib.h') } then {
 			Stderr:line("Notice: Program uses base:audio. Install libasound2-dev (Debian/Ubuntu) or alsa-lib-devel (Fedora/RHEL) if headers are missing.");
-		});
+		}
 		local String is optFlag: if({ debugMode }, { '-O0' }, { '-O2' });
 		local String is extraLinkArg: args:getString(key: 'link-arg');
 		local Array of String is llOsFlags: OsLinkFlags(noPie: true):flags();
@@ -580,11 +580,11 @@ Class is Driver{
 			)
 		});
 		local Int is ccMs: Process:clockMs() - llCcT0;
-		if({ llStat != 0 }, {
+		if { llStat != 0 } then {
 			Process:monitorStop();
 			Stderr:line("Error: clang failed on LLVM IR with exit status {{llStat}}");
 			return 1;
-		});
+		}
 		local Int is binBytes: Dir:fileSize(path: outputPath);
 		report:stage(n: 6, total: 6, label: "compiling (clang {{optFlag}}) · {{ccMs}}ms");
 		Process:monitorStop();
@@ -613,59 +613,59 @@ Class is Driver{
 	## @param visited: Names already probed on this walk.
 	Function is resolveEntryInit(ClassInfo is c, [ClassInfo] is all, Array of String is visited){
 		local String is cKey: c:namespaceJoined() . ':' . c:qualifiedName();
-		if({ visited:indexOf(search: cKey, default: -1) >= 0 || entryInitTakesMap }, {
+		if { visited:indexOf(search: cKey, default: -1) >= 0 || entryInitTakesMap } then {
 			return;
-		});
-		if({ c:name == 'Loadable' || c:name == 'Class' || c:name == 'Stringable' || c:name == 'Any' || c:name == 'Enum' }, {
+		}
+		if { c:name == 'Loadable' || c:name == 'Class' || c:name == 'Stringable' || c:name == 'Any' || c:name == 'Enum' } then {
 			return;
-		});
+		}
 		visited:add(item: cKey);
 		local Int is initSeen: 0;
-		times(count: c:members:length(), worker: local Function(Int is mi){
+		times c:members:length() { (Int is mi)
 			local Member is m: c:members:get(index: mi);
-			if({ m:name == 'init' && m:kind == MemberKind:METHOD }, {
+			if { m:name == 'init' && m:kind == MemberKind:METHOD } then {
 				entryInitSawAny: true;
 				local Int is arity: m:params:length();
 				local String is first: '';
-				if({ arity == 1 }, {
+				if { arity == 1 } then {
 					local Parameter is p: m:params:get(index: 0);
 					first: p:paramType:name;
-				});
-				if({ arity == 1 && first == 'Map' && !entryInitTakesMap }, {
+				}
+				if { arity == 1 && first == 'Map' && !entryInitTakesMap } then {
 					# The argv-capable form: overrides any empty choice.
 					entryInitOwner: c:qualifiedName();
 					entryInitParams: arity;
 					entryInitFirstParam: first;
 					entryInitOverloadIndex: initSeen;
 					entryInitTakesMap: true;
-				}, {
-					if({ arity == 0 && entryInitOwner == '' }, {
+				} else {
+					if { arity == 0 && entryInitOwner == '' } then {
 						# Empty fallback: provisional until an argv-capable
 						# init appears further along the lattice.
 						entryInitOwner: c:qualifiedName();
 						entryInitParams: arity;
 						entryInitFirstParam: first;
 						entryInitOverloadIndex: initSeen;
-					});
-				});
+					}
+				}
 				# The declaration-order index among the owner's init
 				# overloads rides the chosen member: the C symbol for an
 				# overload is the owner's base symbol with an (idx+1)
 				# suffix, first overload unsuffixed — the generator's
 				# overloadIndexOf counts exactly this order.
 				initSeen: initSeen + 1;
-			});
-		});
-		if({ !entryInitTakesMap }, {
+			}
+		}
+		if { !entryInitTakesMap } then {
 			each(list: c:baseClasses, action: local Function(String is baseName){
 				while([Int is ai: 0], { !entryInitTakesMap && ai < all:length() }, {
 					local ClassInfo is cand: all:get(index: ai);
-					if({ cand:name == baseName && (cand:namespaceJoined() . ':' . cand:qualifiedName()) != cKey }, {
+					if { cand:name == baseName && (cand:namespaceJoined() . ':' . cand:qualifiedName()) != cKey } then {
 						:resolveEntryInit(c: cand, all: all, visited: visited);
-					});
+					}
 					ai++;
 				});
 			});
-		});
+		}
 	}
 }

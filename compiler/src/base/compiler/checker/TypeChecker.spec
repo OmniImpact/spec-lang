@@ -256,14 +256,14 @@ Class is TypeChecker{
 	## @param t: Type descriptor.
 	## @return: Type name string.
 	Function of String is formatVarTypeString(Type is t){
-		if({ Primitive:of(t:name) == Primitive:FUNCTION }, {
-			if({ t:params:length() > 0 }, {
+		if { Primitive:of(t:name) == Primitive:FUNCTION } then {
+			if { t:params:length() > 0 } then {
 				local Type is ret: if({ t:params:length() >= 2 }, { t:params:get(index: 1) }, { t:params:get(index: 0) });
 				local String is retStr: :formatTypeString(t: ret);
 				return if({ retStr != '' && retStr != names:voidName() }, { ('Function:' . retStr):intern() }, { 'Function' });
-			});
+			}
 			return 'Function';
-		});
+		}
 		return :formatTypeString(t: t);
 	}
 
@@ -271,16 +271,16 @@ Class is TypeChecker{
 	## class's declared [typeParamDefaults] (e.g. `Map of Int` -> `Map[String, Int]`,
 	## `Result of String` -> `Result[String, Any]`).
 	local Function of [Type] is expandAstTypeParams(Type is t){
-		if({ t:params:length() == 0 }, {
+		if { t:params:length() == 0 } then {
 			return t:params;
-		});
+		}
 		local ClassInfo is cls: :findClass(name: t:name);
-		if({ cls:name != '' && cls:typeParamDefaults:length() > 0 && t:params:length() < cls:typeParams:length() }, {
+		if { cls:name != '' && cls:typeParamDefaults:length() > 0 && t:params:length() < cls:typeParams:length() } then {
 			return cls:expandTypeArgs(supplied: t:params);
-		});
-		if({ t:name == 'Map' && t:params:length() == 1 }, {
+		}
+		if { t:name == 'Map' && t:params:length() == 1 } then {
 			return [Type(name: 'String'), t:params:get(index: 0)];
-		});
+		}
 		return t:params;
 	}
 
@@ -291,45 +291,45 @@ Class is TypeChecker{
 	## @return: Type name string.
 	Function of String is formatTypeString(Type is t){
 		local String is baseName: t:name;
-		if({ baseName == '|' }, {
+		if { baseName == '|' } then {
 			return :semTypeFromAst(t: t):toKey();
-		});
-		if({ Primitive:of(baseName) == Primitive:FUNCTION }, {
-			if({ t:params:length() > 0 }, {
+		}
+		if { Primitive:of(baseName) == Primitive:FUNCTION } then {
+			if { t:params:length() > 0 } then {
 				local Type is ret: if({ t:params:length() >= 2 }, { t:params:get(index: 1) }, { t:params:get(index: 0) });
-				if({ Primitive:of(ret:name) == Primitive:FUNCTION }, {
+				if { Primitive:of(ret:name) == Primitive:FUNCTION } then {
 					return :formatVarTypeString(t: ret);
-				});
+				}
 				return :formatTypeString(t: ret);
-			});
+			}
 			return names:voidName();
-		});
+		}
 		local [Type] is expParams: :expandAstTypeParams(t: t);
-		if({ expParams:length() == 1 }, {
+		if { expParams:length() == 1 } then {
 			local Type is p0: expParams:get(index: 0);
 			# the stamp vocabulary repeats — the
 			# interning collapses the retained copies to one object.
 			return (baseName . ':' . :formatVarTypeString(t: p0)):intern();
-		});
-		if({ expParams:length() >= 2 }, {
+		}
+		if { expParams:length() >= 2 } then {
 			local Array of String is parts: Array();
 			parts:add(item: baseName);
 			local Int is pi: 0;
-			while({ pi < expParams:length() }, {
+			while { pi < expParams:length() } {
 				parts:add(item: :formatVarTypeString(t: expParams:get(index: pi)));
 				pi++;
-			});
+			}
 			return parts:join(separator: ':'):intern();
-		});
+		}
 		return baseName;
 	}
 
 	Function of Int is strListIndexOf([String] is xs, String is target){
 		local Int is i: 0;
-		while({ i < xs:length() }, {
-			if({ xs:get(index: i) == target }, { return i; });
+		while { i < xs:length() } {
+			if { xs:get(index: i) == target } then { return i; }
 			i++;
-		});
+		}
 		return -1;
 	}
 
@@ -338,53 +338,53 @@ Class is TypeChecker{
 	}
 
 	local Function of Boolean is isTopLevelUnionTypeStr(String is s){
-		if({ !s:contains(needle: '|') }, { return false; });
-		if({ s:startsWith(prefix: 'Array:') || s:startsWith(prefix: 'List:') || s:startsWith(prefix: 'Map:') || s:startsWith(prefix: 'Function:') }, {
+		if { !s:contains(needle: '|') } then { return false; }
+		if { s:startsWith(prefix: 'Array:') || s:startsWith(prefix: 'List:') || s:startsWith(prefix: 'Map:') || s:startsWith(prefix: 'Function:') } then {
 			return false;
-		});
-		if({ s:startsWith(prefix: 'Array of ') || s:startsWith(prefix: 'List of ') || s:startsWith(prefix: 'Map of ') || s:startsWith(prefix: 'Function of ') }, {
+		}
+		if { s:startsWith(prefix: 'Array of ') || s:startsWith(prefix: 'List of ') || s:startsWith(prefix: 'Map of ') || s:startsWith(prefix: 'Function of ') } then {
 			return false;
-		});
+		}
 		return true;
 	}
 
 	## Converts a canonical type name string into a cached [SemType] sum-type tree
 	## directly (no intermediate AST [Type] tree allocation).
 	Function of SemType is parseSemType(String is s){
-		if({ s == '' }, { return SemTypes:EMPTY; });
+		if { s == '' } then { return SemTypes:EMPTY; }
 		local SemType is cached: semTypeCache:get(key: s, default: SemTypes:EMPTY);
-		if({ !cached:isEmpty() }, {
+		if { !cached:isEmpty() } then {
 			return cached;
-		});
-		if({ isTopLevelUnionTypeStr(s: s) }, {
+		}
+		if { isTopLevelUnionTypeStr(s: s) } then {
 			local Array of String is uparts: s:split(delimiter: '|');
 			local [SemType] is umems: [];
-			times(count: uparts:length(), worker: local Function(Int is ui){
+			times uparts:length() { (Int is ui)
 				local String is part: uparts:get(index: ui, default: ''):trim();
-				if({ part != '' }, {
+				if { part != '' } then {
 					umems:push(item: :parseSemType(s: part));
-				});
-			});
+				}
+			}
 			local SemType is uSem: SemTypes:unionOf(members: umems);
 			semTypeCache:set(key: s, value: uSem);
 			return uSem;
-		});
-		if({ !s:contains(needle: ':') && !s:contains(needle: ' of ') }, {
+		}
+		if { !s:contains(needle: ':') && !s:contains(needle: ' of ') } then {
 			local SemType is simpleS: SemTypes:named(name: s);
 			semTypeCache:set(key: s, value: simpleS);
 			return simpleS;
-		});
-		if({ registeredClasses:has(key: s) }, {
+		}
+		if { registeredClasses:has(key: s) } then {
 			local SemType is clsS: SemTypes:named(name: s);
 			semTypeCache:set(key: s, value: clsS);
 			return clsS;
-		});
+		}
 		local String is norm: :normalizeContainerType(t: s);
 		local Array of String is rawParts: norm:split(delimiter: ':');
 		local SemType is parsedS: :rebuildSemType(rawParts: rawParts, bareContainers: false);
-		if({ parsedS:isEmpty() }, {
+		if { parsedS:isEmpty() } then {
 			parsedS: :rebuildSemType(rawParts: rawParts, bareContainers: true);
-		});
+		}
 		semTypeCache:set(key: s, value: parsedS);
 		return parsedS;
 	}
@@ -392,22 +392,22 @@ Class is TypeChecker{
 	## Converts an AST [Type] into a cached [SemType], reusing [semTypeCache]
 	## for 0-param types so repeated class names share one arena node.
 	Function of SemType is semTypeFromAst(Type is t){
-		if({ t:name == '' }, { return SemTypes:EMPTY; });
-		if({ t:name == '|' }, {
+		if { t:name == '' } then { return SemTypes:EMPTY; }
+		if { t:name == '|' } then {
 			local [SemType] is umems: [];
-			times(count: t:params:length(), worker: local Function(Int is i){
+			times t:params:length() { (Int is i)
 				umems:push(item: :semTypeFromAst(t: t:params:get(index: i)));
-			});
+			}
 			return SemTypes:unionOf(members: umems);
-		});
-		if({ t:params:length() == 0 }, {
+		}
+		if { t:params:length() == 0 } then {
 			return :parseSemType(s: t:name);
-		});
+		}
 		local [Type] is expParams: :expandAstTypeParams(t: t);
 		local [SemType] is ps: [];
-		times(count: expParams:length(), worker: local Function(Int is i){
+		times expParams:length() { (Int is i)
 			ps:push(item: :semTypeFromAst(t: expParams:get(index: i)));
-		});
+		}
 		return SemTypes:namedWithParams(name: t:name, params: ps);
 	}
 
@@ -422,68 +422,68 @@ Class is TypeChecker{
 		rangeStep(start: rawParts:length() - 1, end: -1, step: -1, worker: local Function(Int is idx){
 			local String is seg: rawParts:get(index: idx, default: '');
 			local Int is arity: 0;
-			if({ seg == 'Array' || seg == 'List' || seg == 'Function' }, {
+			if { seg == 'Array' || seg == 'List' || seg == 'Function' } then {
 				arity: if({ bareContainers }, { 0 }, { 1 });
-			}, {
-				if({ seg == 'Map' }, {
+			} else {
+				if { seg == 'Map' } then {
 					arity: 2;
-				}, {
+				} else {
 					local ClassInfo is cls: :findClass(name: seg);
-					if({ cls:name != '' && cls:typeParams:length() > 0 }, {
+					if { cls:name != '' && cls:typeParams:length() > 0 } then {
 						arity: cls:typeParams:length();
-					});
-				});
-			});
-			if({ arity > 0 && stack:length() >= arity }, {
+					}
+				}
+			}
+			if { arity > 0 && stack:length() >= arity } then {
 				local [SemType] is tArgs: [];
-				repeat(count: arity, worker: {
+				repeat arity {
 					tArgs:push(item: stack:pop());
-				});
+				}
 				stack:push(item: SemTypes:namedWithParams(name: seg, params: tArgs));
-			}, {
-				if({ seg:contains(needle: '|') }, {
+			} else {
+				if { seg:contains(needle: '|') } then {
 					stack:push(item: :parseSemType(s: seg));
-				}, {
+				} else {
 					stack:push(item: SemTypes:named(name: seg));
-				});
-			});
+				}
+			}
 		});
-		if({ stack:length() == 0 }, {
+		if { stack:length() == 0 } then {
 			return SemTypes:EMPTY;
-		});
+		}
 		local SemType is top: stack:get(index: stack:length() - 1);
 		local String is topName: top:baseName();
 		local Int is topArity: 0;
-		if({ topName == 'Array' || topName == 'List' || topName == 'Function' }, {
+		if { topName == 'Array' || topName == 'List' || topName == 'Function' } then {
 			topArity: if({ bareContainers }, { 0 }, { 1 });
-		}, {
-			if({ topName == 'Map' }, {
+		} else {
+			if { topName == 'Map' } then {
 				topArity: 2;
-			}, {
+			} else {
 				local ClassInfo is cls: :findClass(name: topName);
-				if({ cls:name != '' && cls:typeParams:length() > 0 }, {
+				if { cls:name != '' && cls:typeParams:length() > 0 } then {
 					topArity: cls:typeParams:length();
-				});
-			});
-		});
-		if({ topArity > 0 && top:allArgs():length() != topArity }, {
+				}
+			}
+		}
+		if { topArity > 0 && top:allArgs():length() != topArity } then {
 			return SemTypes:EMPTY;
-		});
+		}
 		return top;
 	}
 
 	## Substitutes [cls]'s generic type parameters in [rawSem] using [typeArgs].
 	Function of SemType is substituteSemType(SemType is rawSem, ClassInfo is cls, [SemType] is typeArgs){
 		local [String] is tps: cls:typeParams;
-		if({ tps:length() == 0 || typeArgs:length() == 0 }, {
+		if { tps:length() == 0 || typeArgs:length() == 0 } then {
 			return rawSem;
-		});
+		}
 		local Map of SemType is subst: Map();
 		local Int is i: 0;
-		while({ i < tps:length() && i < typeArgs:length() }, {
+		while { i < tps:length() && i < typeArgs:length() } {
 			subst:set(key: tps:get(index: i), value: typeArgs:get(index: i));
 			i++;
-		});
+		}
 		return rawSem:substitute(subst: subst);
 	}
 
@@ -495,9 +495,9 @@ Class is TypeChecker{
 	## @return: The substituted type name.
 	Function of String is substituteTypeParam(String is rawType, ClassInfo is cls, Array of String is typeArgs){
 		local [String] is tps: cls:typeParams;
-		if({ tps:length() == 0 || typeArgs:length() == 0 }, {
+		if { tps:length() == 0 || typeArgs:length() == 0 } then {
 			return rawType;
-		});
+		}
 		local [SemType] is argSems: [];
 		typeArgs:each(action: local Function(String is ta){
 			argSems:push(item: :parseSemType(s: ta));
@@ -508,33 +508,33 @@ Class is TypeChecker{
 
 	local Function of SemType is matchInitArgForTypeParam(Parameter is p, Int is pIdx, Boolean is directMatch, CallData is call){
 		local Int is posIdx: 0;
-		while({ posIdx < call:args:length() }, {
+		while { posIdx < call:args:length() } {
 			local NamedArg is a: call:args:get(index: posIdx);
-			if({ (p:name != '' && a:name == p:name) || (a:name == '' && posIdx == pIdx) }, {
+			if { (p:name != '' && a:name == p:name) || (a:name == '' && posIdx == pIdx) } then {
 				local SemType is aSem: a:value:getSemType();
-				if({ directMatch && !aSem:isEmpty() && !aSem:isAny() }, { return aSem; });
-				if({ !directMatch && aSem:baseName() == p:paramType:name && aSem:isGeneric() }, {
+				if { directMatch && !aSem:isEmpty() && !aSem:isAny() } then { return aSem; }
+				if { !directMatch && aSem:baseName() == p:paramType:name && aSem:isGeneric() } then {
 					local SemType is elemS: aSem:elemType();
-					if({ !elemS:isEmpty() && !elemS:isAny() }, { return elemS; });
-				});
-			});
+					if { !elemS:isEmpty() && !elemS:isAny() } then { return elemS; }
+				}
+			}
 			posIdx++;
-		});
+		}
 		return SemTypes:EMPTY;
 	}
 
 	local Function of SemType is inferTypeParamFromInitArgs(String is tpName, Member is initMem, CallData is call){
 		local Int is pIdx: 0;
-		while({ pIdx < initMem:params:length() }, {
+		while { pIdx < initMem:params:length() } {
 			local Parameter is p: initMem:params:get(index: pIdx);
 			local Boolean is directMatch: p:paramType:name == tpName;
 			local Boolean is wrappedMatch: !directMatch && p:paramType:isGeneric() && p:paramType:elemType():name == tpName;
-			if({ directMatch || wrappedMatch }, {
+			if { directMatch || wrappedMatch } then {
 				local SemType is found: matchInitArgForTypeParam(p: p, pIdx: pIdx, directMatch: directMatch, call: call);
-				if({ !found:isEmpty() }, { return found; });
-			});
+				if { !found:isEmpty() } then { return found; }
+			}
 			pIdx++;
-		});
+		}
 		return SemTypes:EMPTY;
 	}
 
@@ -543,32 +543,32 @@ Class is TypeChecker{
 	## operating over structured [SemType] trees.
 	Function of String is inferGenericInitType(String is baseClassName, String is targetType, Member is initMem, CallData is call, String is expected){
 		local ClassInfo is cls: :findClass(name: baseClassName);
-		if({ cls:name == '' || cls:typeParams:length() == 0 }, {
+		if { cls:name == '' || cls:typeParams:length() == 0 } then {
 			return targetType;
-		});
+		}
 		local SemType is expSem: :parseSemType(s: expected);
 		local [SemType] is emptyExp: [];
 		local [SemType] is expParams: if({ expSem:baseName() == cls:name }, { expSem:allArgs() }, { emptyExp });
 		local [SemType] is resolvedArgs: [];
 		local Boolean is allResolved: true;
-		times(count: cls:typeParams:length(), worker: local Function(Int is tpIdx){
+		times cls:typeParams:length() { (Int is tpIdx)
 			local String is tpName: cls:typeParams:get(index: tpIdx);
 			local SemType is argSem: if({ expParams:length() > tpIdx }, { expParams:get(index: tpIdx) }, { SemTypes:EMPTY });
-			if({ argSem:isEmpty() || argSem:isAny() }, {
+			if { argSem:isEmpty() || argSem:isAny() } then {
 				argSem: inferTypeParamFromInitArgs(tpName: tpName, initMem: initMem, call: call);
-			});
-			if({ argSem:isEmpty() || argSem:isAny() }, {
+			}
+			if { argSem:isEmpty() || argSem:isAny() } then {
 				allResolved: false;
-			}, {
+			} else {
 				resolvedArgs:push(item: argSem);
-			});
-		});
-		if({ allResolved && resolvedArgs:length() == cls:typeParams:length() }, {
+			}
+		}
+		if { allResolved && resolvedArgs:length() == cls:typeParams:length() } then {
 			return SemTypes:namedWithParams(name: cls:name, params: resolvedArgs):toKey();
-		});
-		if({ expSem:baseName() == cls:name && expParams:length() > 0 }, {
+		}
+		if { expSem:baseName() == cls:name && expParams:length() > 0 } then {
 			return expSem:toKey();
-		});
+		}
 		return targetType;
 	}
 
@@ -583,13 +583,13 @@ Class is TypeChecker{
 		local Array of String is bareNames: Array();
 		local Array of String is aliasKeys: Array();
 		local Array of String is aliasOrigs: Array();
-		times(count: segs:length(), worker: local Function(Int is si){
+		times segs:length() { (Int is si)
 			local Expression is seg: segs:get(index: si);
 			match(on: seg, when: [
 				Expression:StringLit: local Function(String is s){
-					if({ s != '*' }, {
+					if { s != '*' } then {
 						nsJoined: if({ nsJoined == '' }, { s }, { nsJoined . ':' . s });
-					});
+					}
 				},
 				Expression:Ident: local Function(String is s){
 					bareNames:add(item: s);
@@ -597,20 +597,20 @@ Class is TypeChecker{
 				Expression:Cast: local Function(Expression is ctarget, String is calias, [Expression] is _cargs){
 					match(on: ctarget, when: [
 						Expression:Ident: local Function(String is orig){
-							if({ orig != '' && calias != '' }, {
+							if { orig != '' && calias != '' } then {
 								aliasKeys:add(item: calias);
 								aliasOrigs:add(item: orig);
-							});
+							}
 						}
 					], default: {});
 				},
 				Expression:UsingAs: local Function(String is className, [NamedArg] is args){
-					if({ seg:usingAsAlias == '' }, {
+					if { seg:usingAsAlias == '' } then {
 						bareNames:add(item: className);
-					});
+					}
 				},
 				Expression:ArrayLit: local Function([Expression] is grpItems){
-					times(count: grpItems:length(), worker: local Function(Int is gi){
+					times grpItems:length() { (Int is gi)
 						local Expression is gseg: grpItems:get(index: gi);
 						match(on: gseg, when: [
 							Expression:Ident: local Function(String is gs){
@@ -619,114 +619,114 @@ Class is TypeChecker{
 							Expression:Cast: local Function(Expression is ctarget, String is calias, [Expression] is _cargs){
 								match(on: ctarget, when: [
 									Expression:Ident: local Function(String is orig){
-										if({ orig != '' && calias != '' }, {
+										if { orig != '' && calias != '' } then {
 											aliasKeys:add(item: calias);
 											aliasOrigs:add(item: orig);
-										});
+										}
 									}
 								], default: {});
 							},
 							Expression:UsingAs: local Function(String is gclassName, [NamedArg] is gargs){
-								if({ gseg:usingAsAlias == '' }, {
+								if { gseg:usingAsAlias == '' } then {
 									bareNames:add(item: gclassName);
-								});
+								}
 							}
 						], default: {});
-					});
+					}
 				}
 			], default: {});
-		});
-		if({ bareNames:length() == 0 && aliasKeys:length() == 0 && nsJoined != '' && nsToClasses:has(key: nsJoined) }, {
+		}
+		if { bareNames:length() == 0 && aliasKeys:length() == 0 && nsJoined != '' && nsToClasses:has(key: nsJoined) } then {
 			local Array of String is pkgClasses: nsToClasses:get(key: nsJoined, default: Array());
 			local String is selfNs: cls:namespaceJoined();
 			pkgClasses:each(action: local Function(String is pkgClsName){
-				if({ !(nsJoined == selfNs && pkgClsName == cls:name) }, {
+				if { !(nsJoined == selfNs && pkgClsName == cls:name) } then {
 					local String is qKey: "{{nsJoined}}:{{pkgClsName}}";
-					if({ out:has(key: pkgClsName) }, {
+					if { out:has(key: pkgClsName) } then {
 						local String is prevQ: out:getString(key: pkgClsName);
-						if({ checkDup && prevQ != qKey }, {
+						if { checkDup && prevQ != qKey } then {
 							:addError(line: mLine, msg: "Ambiguous import of '{{pkgClsName}}' in '{{cls:name}}': both '{{prevQ}}' and '{{qKey}}' are imported without aliases.");
-						});
-					}, {
+						}
+					} else {
 						out:set(key: pkgClsName, value: qKey);
-					});
-				});
+					}
+				}
 			});
-		});
+		}
 		local Int is ai: 0;
-		while({ ai < aliasKeys:length() }, {
+		while { ai < aliasKeys:length() } {
 			local String is ak: aliasKeys:get(index: ai);
 			local String is ao: aliasOrigs:get(index: ai);
 			local String is aqKey: if({ nsJoined != '' }, { nsJoined . ':' . ao }, { ao });
-			if({ !out:has(key: ak) }, {
+			if { !out:has(key: ak) } then {
 				out:set(key: ak, value: aqKey);
-			});
+			}
 			ai++;
-		});
+		}
 		local Int is bi: 0;
-		while({ bi < bareNames:length() }, {
+		while { bi < bareNames:length() } {
 			local String is bname: bareNames:get(index: bi);
 			local String is qKey: if({ nsJoined != '' }, { nsJoined . ':' . bname }, { bname });
-			if({ out:has(key: bname) }, {
+			if { out:has(key: bname) } then {
 				local String is prevQ: out:getString(key: bname);
-				if({ checkDup && prevQ != qKey }, {
+				if { checkDup && prevQ != qKey } then {
 					:addError(line: mLine, msg: "Ambiguous import of '{{bname}}' in '{{cls:name}}': both '{{prevQ}}' and '{{qKey}}' are imported without aliases.");
-				});
-			}, {
+				}
+			} else {
 				out:set(key: bname, value: qKey);
-			});
+			}
 			bi++;
-		});
+		}
 	}
 
 	## Collects bare-name -> qualified-name ('ns:Class') mappings from [cls]'s `using` declaration.
 	## When [checkDup] is true, emits an error if two different namespaces bind the same bare name without aliases.
 	Function is collectUsingBindings(ClassInfo is cls, Map of String is out, Boolean is checkDup, Map of Boolean is visited: Map:init()){
 		local String is clsKey: :classLookupKey(cls: cls);
-		if({ visited:has(key: clsKey) }, { return; });
+		if { visited:has(key: clsKey) } then { return; }
 		visited:set(key: clsKey, value: true);
 		local Boolean is hasReplaceUsing: false;
 		local Int is mi: 0;
-		while({ mi < cls:members:length() }, {
+		while { mi < cls:members:length() } {
 			local Member is m: cls:members:get(index: mi);
-			if({ m:name == 'using' && m:hasInit }, {
-				if({ m:hasModifier(kw: Keyword:REPLACE) }, {
+			if { m:name == 'using' && m:hasInit } then {
+				if { m:hasModifier(kw: Keyword:REPLACE) } then {
 					hasReplaceUsing: true;
-				});
+				}
 				match(on: m:initExpr, when: [
 					Expression:ArrayLit: local Function([Expression] is items){
 						local Int is ii: 0;
-						while({ ii < items:length() }, {
+						while { ii < items:length() } {
 							match(on: items:get(index: ii), when: [
 								Expression:ArrayLit: local Function([Expression] is segs){
 									collectUsingEntry(segs: segs, cls: cls, mLine: m:line, out: out, checkDup: checkDup);
 								}
 							], default: {});
 							ii++;
-						});
+						}
 					}
 				], default: {});
-			});
+			}
 			mi++;
-		});
-		if({ !hasReplaceUsing }, {
+		}
+		if { !hasReplaceUsing } then {
 			each(list: cls:baseClasses, action: local Function(String is baseName){
 				local ClassInfo is bCls: :findBaseClass(childCls: cls, baseName: baseName);
-				if({ bCls:name != '' }, {
+				if { bCls:name != '' } then {
 					:collectUsingBindings(cls: bCls, out: out, checkDup: false, visited: visited);
-				});
+				}
 			});
-		});
+		}
 	}
 
 	Function of String is importQualifiedFor(ClassInfo is cls, String is bareName){
-		if({ cls:name == '' }, { return ''; });
+		if { cls:name == '' } then { return ''; }
 		local String is curKey: "{{cls:namespaceJoined()}}:{{cls:name}}";
-		if({ currentImportMapFor != curKey }, {
+		if { currentImportMapFor != curKey } then {
 			currentImportMap: Map();
 			currentImportMapFor: curKey;
 			:collectUsingBindings(cls: cls, out: currentImportMap, checkDup: false);
-		});
+		}
 		return currentImportMap:getString(key: bareName);
 	}
 
@@ -753,20 +753,20 @@ Class is TypeChecker{
 	## @param acc: Output array.
 	Function is collectClasses(ClassInfo is c, [ClassInfo] is acc){
 		acc:push(item: c);
-		times(count: c:members:length(), worker: local Function(Int is mi){
+		times c:members:length() { (Int is mi)
 			local Member is m: c:members:get(index: mi);
 			match(on: m:kind, when: [
 				MemberKind:CLASS: {
 					:collectClasses(c: m:nestedClass, acc: acc);
 				},
 				MemberKind:METHOD: {
-					times(count: m:body:length(), worker: local Function(Int is sbi){
+					times m:body:length() { (Int is sbi)
 						:collectClassesFromStatement(stmt: m:body:get(index: sbi), acc: acc);
-					});
+					}
 				},
 				else: {}
 			]);
-		});
+		}
 	}
 
 	## Validates one class's instance imports (as-form using entries,
@@ -781,7 +781,7 @@ Class is TypeChecker{
 		local Map of String is seen: Map();
 		while([Int is mi: 0], { mi < classDef:members:length() }, {
 			local Member is m: classDef:members:get(index: mi);
-			if({ m:name == 'using' && m:hasInit }, {
+			if { m:name == 'using' && m:hasInit } then {
 				match(on: m:initExpr, when: [
 					Expression:ArrayLit: local Function([Expression] is items){
 						while([Int is ii: 0], { ii < items:length() }, {
@@ -789,7 +789,7 @@ Class is TypeChecker{
 								Expression:ArrayLit: local Function([Expression] is segs){
 									local String is asName: '';
 									local String is asAlias: '';
-									times(count: segs:length(), worker: local Function(Int is si){
+									times segs:length() { (Int is si)
 										local Expression is seg: segs:get(index: si);
 										match(on: seg, when: [
 											Expression:UsingAs: local Function(String is className, [NamedArg] is args){
@@ -797,35 +797,35 @@ Class is TypeChecker{
 												asAlias: seg:usingAsAlias;
 											}
 										], default: {});
-									});
-									if({ asName == '' }, {
+									}
+									if { asName == '' } then {
 										return;
-									});
+									}
 									local String is seenKey: if({ asAlias != '' }, { asAlias }, { asName });
-									if({ seen:has(key: seenKey) }, {
+									if { seen:has(key: seenKey) } then {
 										:addError(line: m:line, msg: errText:errDuplicateInstanceImport(className: classDef:name, asName: seenKey));
 										return;
-									});
+									}
 									seen:set(key: seenKey, value: 'true');
 									local ClassInfo is target: :findClass(name: asName);
-									if({ target:name == '' }, {
+									if { target:name == '' } then {
 										return;
-									});
-									if({ target:baseClass == names:enumHeader() }, {
+									}
+									if { target:baseClass == names:enumHeader() } then {
 										:addError(line: m:line, msg: errText:errCannotInstanceImportEnum(asName: asName));
 										return;
-									});
-									if({ target:typeParams:length() > 0 }, {
+									}
+									if { target:typeParams:length() > 0 } then {
 										:addError(line: m:line, msg: 'Generic classes cannot be instance-imported yet (§10).');
 										return;
-									});
+									}
 								}
 							], default: {});
 							ii++;
 						});
 					}
 				], default: {});
-			});
+			}
 			mi++;
 		});
 	}
@@ -836,28 +836,28 @@ Class is TypeChecker{
 	## @return: The as-form target class names, declaration order.
 	Function of Array of String is instanceImportTargets(ClassInfo is classDef){
 		local Array of String is out: Array();
-		times(count: classDef:members:length(), worker: local Function(Int is mi){
+		times classDef:members:length() { (Int is mi)
 			local Member is m: classDef:members:get(index: mi);
-			if({ m:name == 'using' && m:hasInit }, {
+			if { m:name == 'using' && m:hasInit } then {
 				match(on: m:initExpr, when: [
 					Expression:ArrayLit: local Function([Expression] is items){
-						times(count: items:length(), worker: local Function(Int is ii){
+						times items:length() { (Int is ii)
 							match(on: items:get(index: ii), when: [
 								Expression:ArrayLit: local Function([Expression] is segs){
-									times(count: segs:length(), worker: local Function(Int is si){
+									times segs:length() { (Int is si)
 										match(on: segs:get(index: si), when: [
 											Expression:UsingAs: local Function(String is className, [NamedArg] is args){
 												out:add(item: className);
 											}
 										], default: {});
-									});
+									}
 								}
 							], default: {});
-						});
+						}
 					}
 				], default: {});
-			});
-		});
+			}
+		}
 		return out;
 	}
 
@@ -866,9 +866,9 @@ Class is TypeChecker{
 	## forever at first init. DFS with gray/black coloring.
 	Function is checkInstanceImportGraph(){
 		local Map of String is color: Map();
-		times(count: programClasses:length(), worker: local Function(Int is pci){
+		times programClasses:length() { (Int is pci)
 			:visitImportNode(c: programClasses:get(index: pci), color: color, path: '');
-		});
+		}
 	}
 
 	## One DFS visit of the import graph.
@@ -878,20 +878,20 @@ Class is TypeChecker{
 	## @param path: Cycle-report prefix.
 	Function is visitImportNode(ClassInfo is c, Map of String is color, String is path){
 		local String is state: color:getString(key: c:name);
-		if({ state == 'b' }, {
+		if { state == 'b' } then {
 			return;
-		});
-		if({ state == 'g' }, {
+		}
+		if { state == 'g' } then {
 			:addError(line: 0, msg: errText:errInstanceImportCycle(cycle: path . c:name));
 			return;
-		});
+		}
 		color:set(key: c:name, value: 'g');
 		local Array of String is targets: :instanceImportTargets(classDef: c);
 		targets:each(action: local Function(String is t){
 			local ClassInfo is next: :findClass(name: t);
-			if({ next:name != '' }, {
+			if { next:name != '' } then {
 				:visitImportNode(c: next, color: color, path: path . c:name . ' -> ');
-			});
+			}
 		});
 		color:set(key: c:name, value: 'b');
 	}
@@ -917,28 +917,28 @@ Class is TypeChecker{
 	## (`evaluate`/`iteration` Boolean return types) so all method signatures
 	## are immutable before parallel Pass 2.
 	local Function is resolveMethodSignaturePrepass([ClassInfo] is classes){
-		times(count: classes:length(), worker: local Function(Int is ci){
+		times classes:length() { (Int is ci)
 			local ClassInfo is c: classes:get(index: ci);
-			times(count: c:members:length(), worker: local Function(Int is mi){
+			times c:members:length() { (Int is mi)
 				local Member is m: c:members:get(index: mi);
-				if({ m:kind == MemberKind:METHOD }, {
+				if { m:kind == MemberKind:METHOD } then {
 					local String is rType: :resolveReturnType(t: m:memberType);
-					if({ rType == '' || :isVoid(t: rType) }, {
-						if({ m:name == ContractMethod:EVALUATE:value() || m:name == ContractMethod:ITERATION:value() }, {
+					if { rType == '' || :isVoid(t: rType) } then {
+						if { m:name == ContractMethod:EVALUATE:value() || m:name == ContractMethod:ITERATION:value() } then {
 							m:memberType: Type(name: 'Boolean');
-						});
-					});
-				});
-			});
-		});
+						}
+					}
+				}
+			}
+		}
 	}
 
 	local Function is runPhase1(ProgramNode is program){
 		errors: [];
 		local [ClassInfo] is flattened: [];
-		times(count: program:classes:length(), worker: local Function(Int is pci){
+		times program:classes:length() { (Int is pci)
 			:collectClasses(c: program:classes:get(index: pci), acc: flattened);
-		});
+		}
 		# the same-named inner classes
 		# under DIFFERENT enclosing classes are distinct by qualified
 		# identity — the ambiguity moves to the reference (the provider
@@ -946,18 +946,18 @@ Class is TypeChecker{
 		# the declaration error.
 		local Map of String is innerSeen: Map();
 		local Int is fi: 0;
-		while({ fi < flattened:length() }, {
+		while { fi < flattened:length() } {
 			local ClassInfo is c: flattened:get(index: fi);
-			if({ c:outerName != '' }, {
-				if({ innerSeen:has(key: c:qualifiedName()) }, {
+			if { c:outerName != '' } then {
+				if { innerSeen:has(key: c:qualifiedName()) } then {
 					local String is msg: "Inner class '{{c:qualifiedName()}}' is declared more than once in '{{c:outerName}}'; rename one.";
 					:addError(line: c:line, msg: msg);
-				}, {
+				} else {
 					innerSeen:set(key: c:qualifiedName(), value: c:outerName);
-				});
-			});
+				}
+			}
 			fi++;
-		});
+		}
 		programClasses: flattened;
 		:rebuildClassIndex();
 
@@ -980,46 +980,46 @@ Class is TypeChecker{
 			registeredClasses:set(key: bn, value: bn);
 		});
 		fi: 0;
-		while({ fi < flattened:length() }, {
+		while { fi < flattened:length() } {
 			local ClassInfo is c: flattened:get(index: fi);
 			registeredClasses:set(key: c:name, value: c:name);
 			# the nested classes register under
 			# their qualified identity too — 'Outer:Inner' resolves in the
 			# constructor and static-call paths.
-			if({ c:outerName != '' }, {
+			if { c:outerName != '' } then {
 				registeredClasses:set(key: c:qualifiedName(), value: c:qualifiedName());
-			});
-			if({ c:baseClass == names:enumHeader() && !bindings:isClassModelEnum(c: c) }, {
+			}
+			if { c:baseClass == names:enumHeader() && !bindings:isClassModelEnum(c: c) } then {
 				allEnumNames:set(key: c:name, value: 'true');
-				times(count: c:members:length(), worker: local Function(Int is mi){
+				times c:members:length() { (Int is mi)
 					local Member is m: c:members:get(index: mi);
 					# The namespace declaration is metadata, not a variant.
 					local Boolean is isArrayInit: false;
-					if({ m:hasInit }, {
+					if { m:hasInit } then {
 						match(on: m:initExpr, when: [
 							Expression:ArrayLit: local Function([Expression] is items){
 								isArrayInit: true;
 							}
 						], default: {});
-					});
-					if({ !isArrayInit }, {
+					}
+					if { !isArrayInit } then {
 						allEnumVariants:set(key: m:name, value: c:name);
-						if({ m:memberType:name == Primitive:STRING:value() }, {
+						if { m:memberType:name == Primitive:STRING:value() } then {
 							allStringBackedEnums:set(key: c:name, value: 'true');
-						});
-					});
-				});
-			});
+						}
+					}
+				}
+			}
 			fi++;
-		});
+		}
 
 		# E2/E3: validate as-form instance imports per class.
 		fi: 0;
-		while({ fi < flattened:length() }, {
+		while { fi < flattened:length() } {
 			:checkInstanceImports(classDef: flattened:get(index: fi));
 			:collectUsingBindings(cls: flattened:get(index: fi), out: Map(), checkDup: true);
 			fi++;
-		});
+		}
 		# E4: the instance-import graph must be a DAG.
 		:checkInstanceImportGraph();
 		# §I.1: overload legality across all classes.
@@ -1027,31 +1027,31 @@ Class is TypeChecker{
 
 		# Pass 1: Inheritance contract validation & type propagation
 		fi: 0;
-		while({ fi < flattened:length() }, {
+		while { fi < flattened:length() } {
 			:checkInheritance(classDef: flattened:get(index: fi));
 			fi++;
-		});
+		}
 	}
 
 	local Function is checkUngroundedGenericMethods(){
 		local Array of String is gmKeys: genericMethodTemplates:keys();
 		gmKeys:each(action: local Function(String is gmKey){
-			if({ !groundedGenericMethods:has(key: gmKey) }, {
+			if { !groundedGenericMethods:has(key: gmKey) } then {
 				local Int is cIdx: gmKey:indexOf(search: ':', default: -1);
 				local String is ownerName: if({ cIdx > 0 }, { gmKey:substring(start: 0, end: cIdx) }, { gmKey });
 				local String is mName: if({ cIdx > 0 }, { gmKey:substring(start: cIdx + 1, end: gmKey:length()) }, { gmKey });
 				local ClassInfo is ownerCls: :findClass(name: ownerName);
 				local Array of String is nsSegs: ownerCls:namespaceSegments();
 				local Boolean is isStdlibOwner: nsSegs:length() > 0 && nsSegs:get(index: 0) == 'base';
-				if({ !isStdlibOwner }, {
+				if { !isStdlibOwner } then {
 					local String is tpName: genericMethodTemplates:getString(key: gmKey);
 					local Int is ln: genericMethodLines:get(key: gmKey, default: 0);
 					local String is savedFile: currentSourceFile;
 					currentSourceFile: genericMethodFiles:getString(key: gmKey);
 					:addError(line: ln, msg: "Generic method '{{ownerName}}:{{mName}}' (type parameter '{{tpName}}') is defined but never grounded by any concrete call.");
 					currentSourceFile: savedFile;
-				});
-			});
+				}
+			}
 		});
 	}
 
@@ -1059,9 +1059,9 @@ Class is TypeChecker{
 		:runPhase1(program: program);
 
 		# Pass 2: Full expression type inference & AST annotation
-		times(count: program:classes:length(), worker: local Function(Int is ci){
+		times program:classes:length() { (Int is ci)
 			:checkClass(classDef: program:classes:get(index: ci));
-		});
+		}
 
 		:checkUngroundedGenericMethods();
 		return errors;
@@ -1070,41 +1070,41 @@ Class is TypeChecker{
 	local Function of [[Int]] is partitionClassesLpt(ProgramNode is program, Int is nWorkers){
 		local Int is nCls: program:classes:length();
 		local [Int] is sortedIdx: [];
-		times(count: nCls, worker: local Function(Int is idx0){
+		times nCls { (Int is idx0)
 			sortedIdx:push(item: idx0);
-		});
-		range(start: 1, end: nCls, worker: local Function(Int is si){
+		}
+		range 1 nCls { (Int is si)
 			local Int is keyIdx: sortedIdx:get(index: si);
 			local Int is keyW: program:classes:get(index: keyIdx):members:length();
 			local Int is sj: si - 1;
-			while({ sj >= 0 && program:classes:get(index: sortedIdx:get(index: sj)):members:length() < keyW }, {
+			while { sj >= 0 && program:classes:get(index: sortedIdx:get(index: sj)):members:length() < keyW } {
 				sortedIdx:set(index: sj + 1, item: sortedIdx:get(index: sj));
 				sj: sj - 1;
-			});
+			}
 			sortedIdx:set(index: sj + 1, item: keyIdx);
-		});
+		}
 		local [[Int]] is buckets: [];
 		local [Int] is bucketWeights: [];
-		repeat(count: nWorkers, worker: {
+		repeat nWorkers {
 			local [Int] is emptyBucket: [];
 			buckets:push(item: emptyBucket);
 			bucketWeights:push(item: 0);
-		});
-		times(count: nCls, worker: local Function(Int is pi){
+		}
+		times nCls { (Int is pi)
 			local Int is ci: sortedIdx:get(index: pi);
 			local Int is wVal: program:classes:get(index: ci):members:length() + 1;
 			local Int is bestW: 0;
 			local Int is bestLoad: bucketWeights:get(index: 0);
-			range(start: 1, end: nWorkers, worker: local Function(Int is bi){
+			range 1 nWorkers { (Int is bi)
 				local Int is curLoad: bucketWeights:get(index: bi);
-				if({ curLoad < bestLoad }, {
+				if { curLoad < bestLoad } then {
 					bestLoad: curLoad;
 					bestW: bi;
-				});
-			});
+				}
+			}
 			buckets:get(index: bestW):push(item: ci);
 			bucketWeights:set(index: bestW, item: bestLoad + wVal);
-		});
+		}
 		return buckets;
 	}
 
@@ -1130,19 +1130,19 @@ Class is TypeChecker{
 			);
 			local [Int] is myIndicesLocal: roMyIndices:get();
 			local [ClassInfo] is topClassesLocal: roTopClasses:get();
-			times(count: myIndicesLocal:length(), worker: local Function(Int is k){
+			times myIndicesLocal:length() { (Int is k)
 				local Int is clsIdx: myIndicesLocal:get(index: k);
 				local Int is errStart: wTc:errors:length();
 				wTc:checkClass(classDef: topClassesLocal:get(index: clsIdx));
 				local Int is errEnd: wTc:errors:length();
-				if({ errEnd > errStart }, {
+				if { errEnd > errStart } then {
 					local [TypeError] is slice: [];
-					range(start: errStart, end: errEnd, worker: local Function(Int is ei){
+					range errStart errEnd { (Int is ei)
 						slice:push(item: wTc:errors:get(index: ei));
-					});
+					}
 					wTc:workerClassErrors:set(key: clsIdx, value: slice);
-				});
-			});
+				}
+			}
 			return wTc;
 		});
 	}
@@ -1152,17 +1152,17 @@ Class is TypeChecker{
 	## method grounding are merged in deterministic class order.
 	Function of [TypeError] is checkProgramScoped(ProgramNode is program, ThreadScope is scope, Int is threads: 1){
 		local Int is nCls: program:classes:length();
-		if({ threads <= 1 || nCls <= 1 }, {
+		if { threads <= 1 || nCls <= 1 } then {
 			return :checkProgram(program: program);
-		});
+		}
 
 		:runPhase1(program: program);
 		:resolveMethodSignaturePrepass(classes: programClasses);
 
 		local [ClassInfo] is topClasses: [];
-		times(count: nCls, worker: local Function(Int is tci){
+		times nCls { (Int is tci)
 			topClasses:push(item: program:classes:get(index: tci));
-		});
+		}
 		Process:mapFreeze(m: registeredClasses);
 		Process:mapFreeze(m: allEnumNames);
 		Process:mapFreeze(m: allEnumVariants);
@@ -1180,7 +1180,7 @@ Class is TypeChecker{
 
 		local [Task of TypeChecker] is workerTasks: [];
 		local Int is w: 0;
-		while({ w < nWorkers }, {
+		while { w < nWorkers } {
 			workerTasks:push(item: spawnCheckWorker(
 				scope: scope,
 				myBucket: buckets:get(index: w),
@@ -1192,11 +1192,11 @@ Class is TypeChecker{
 				roTopClasses: roTopClasses
 			));
 			w++;
-		});
+		}
 
 		local Map[Int, [TypeError]] is allClassErrs: Map();
 		local [TypeError] is emptyErrs: [];
-		times(count: workerTasks:length(), worker: local Function(Int is wi){
+		times workerTasks:length() { (Int is wi)
 			local TypeChecker is doneTc: workerTasks:get(index: wi):await();
 			local Array of Int is errKeys: doneTc:workerClassErrors:keys();
 			errKeys:each(action: local Function(Int is ck){
@@ -1212,16 +1212,16 @@ Class is TypeChecker{
 			gKeys:each(action: local Function(String is gk){
 				groundedGenericMethods:set(key: gk, value: true);
 			});
-		});
+		}
 
-		times(count: nCls, worker: local Function(Int is mi){
-			if({ allClassErrs:has(key: mi) }, {
+		times nCls { (Int is mi)
+			if { allClassErrs:has(key: mi) } then {
 				local [TypeError] is clsErrs: allClassErrs:get(key: mi, default: emptyErrs);
-				times(count: clsErrs:length(), worker: local Function(Int is cei){
+				times clsErrs:length() { (Int is cei)
 					errors:push(item: clsErrs:get(index: cei));
-				});
-			});
-		});
+				}
+			}
+		}
 
 		:checkUngroundedGenericMethods();
 		return errors;

@@ -134,9 +134,9 @@ Class is IrBuilder{
 	## Choke point: rejects an unbound enclosing type parameter in a map's
 	## key or value kind slot instead of silently guessing a storage kind.
 	Function is checkConcreteMapKindType(String is specType, String is role){
-		if({ specType != '' && curClassTypeParams:has(key: specType) }, {
+		if { specType != '' && curClassTypeParams:has(key: specType) } then {
 			addError(msg: "Cannot resolve map {{role}} kind for unbound type parameter '{{specType}}'.");
-		});
+		}
 	}
 
 	## Resolves the map key storage kind (0 String/Any, 1 Int/Boolean, 2 Float, 3 object)
@@ -145,22 +145,22 @@ Class is IrBuilder{
 	Function of Int is resolveMapKeyKind(SemType is resSem){
 		local String is resName: resSem:baseName();
 		local String is kName: '';
-		if({ specBaseMap:get(key: resName, default: '') == 'Map' && specClassArgsMap:has(key: resName) }, {
+		if { specBaseMap:get(key: resName, default: '') == 'Map' && specClassArgsMap:has(key: resName) } then {
 			local [Type] is emptyTypes: [];
 			local [Type] is mArgs: specClassArgsMap:get(key: resName, default: emptyTypes);
-			if({ mArgs:length() >= 1 }, {
+			if { mArgs:length() >= 1 } then {
 				kName: mArgs:get(index: 0):name;
-			});
-		}, {
-			if({ resSem:isMap() && !resSem:mapKeyType():isEmpty() }, {
+			}
+		} else {
+			if { resSem:isMap() && !resSem:mapKeyType():isEmpty() } then {
 				kName: resSem:mapKeyType():baseName();
-			}, {
-				if({ (resName == 'Map' || resName == '') && expectedMapKeyType != '' }, {
+			} else {
+				if { (resName == 'Map' || resName == '') && expectedMapKeyType != '' } then {
 					kName: expectedMapKeyType;
-				});
-			});
-		});
-		if({ kName == '' }, { return 0; });
+				}
+			}
+		}
+		if { kName == '' } then { return 0; }
 		:checkConcreteMapKindType(specType: kName, role: 'key');
 		return :mapKeyKindFor(specType: kName);
 	}
@@ -170,29 +170,29 @@ Class is IrBuilder{
 	## or contextual expectedMapValType fallback).
 	Function of Int is resolveMapValKind(SemType is resSem){
 		local String is resName: resSem:baseName();
-		if({ specBaseMap:get(key: resName, default: '') == 'Map' && specClassArgsMap:has(key: resName) }, {
+		if { specBaseMap:get(key: resName, default: '') == 'Map' && specClassArgsMap:has(key: resName) } then {
 			local [Type] is emptyTypes: [];
 			local [Type] is mArgs: specClassArgsMap:get(key: resName, default: emptyTypes);
-			if({ mArgs:length() >= 2 }, {
+			if { mArgs:length() >= 2 } then {
 				local Type is vNode: mArgs:get(index: 1);
-				if({ vNode:isEmpty() }, { return 0; });
+				if { vNode:isEmpty() } then { return 0; }
 				:checkConcreteMapKindType(specType: vNode:name, role: 'value');
-				if({ :isArcTypeNode(t: vNode) || vNode:isAny() }, { return 1; });
+				if { :isArcTypeNode(t: vNode) || vNode:isAny() } then { return 1; }
 				return 0;
-			});
+			}
 			return 0;
-		});
-		if({ resSem:isMap() && !resSem:mapValType():isEmpty() }, {
+		}
+		if { resSem:isMap() && !resSem:mapValType():isEmpty() } then {
 			local SemType is vSem: resSem:mapValType();
 			:checkConcreteMapKindType(specType: vSem:baseName(), role: 'value');
-			if({ :isArcTypeSem(st: vSem) || vSem:isAny() }, { return 1; });
+			if { :isArcTypeSem(st: vSem) || vSem:isAny() } then { return 1; }
 			return 0;
-		});
-		if({ (resName == 'Map' || resName == '') && expectedMapValType != '' }, {
+		}
+		if { (resName == 'Map' || resName == '') && expectedMapValType != '' } then {
 			:checkConcreteMapKindType(specType: expectedMapValType, role: 'value');
 			local SemType is evSem: SemTypes:named(name: expectedMapValType);
-			if({ :isArcTypeSem(st: evSem) || evSem:isAny() }, { return 1; });
-		});
+			if { :isArcTypeSem(st: evSem) || evSem:isAny() } then { return 1; }
+		}
 		return 0;
 	}
 
@@ -207,7 +207,7 @@ Class is IrBuilder{
 	}
 
 	Function of IrType is irTypeFor(String is specType){
-		if({ specType == '' }, { return IrType:Void; });
+		if { specType == '' } then { return IrType:Void; }
 		return match(on: Primitive:of(specType), when: [
 			[Primitive:INT8, Primitive:BYTE, Primitive:UINT8]: { IrType:I8 },
 			[Primitive:INT16, Primitive:UINT16]: { IrType:I16 },
@@ -255,15 +255,15 @@ Class is IrBuilder{
 
 	## Semantic-type check: whether [st] is an ARC-managed heap object pointer.
 	Function of Boolean is isArcTypeSem(SemType is st){
-		if({ isUnmanagedClass || st:isEmpty() }, { return false; });
+		if { isUnmanagedClass || st:isEmpty() } then { return false; }
 		return match(on: st, when: [
 			SemType:Prim: local Function of Boolean(Primitive is kind){
 				return kind == Primitive:STRING || kind == Primitive:FUNCTION;
 			},
 			SemType:Named: local Function of Boolean([String] is path, [SemType] is params){
-				if({ path:length() == 1 && params:length() == 0 && curClassTypeParams:has(key: path:get(index: 0)) }, {
+				if { path:length() == 1 && params:length() == 0 && curClassTypeParams:has(key: path:get(index: 0)) } then {
 					return false;
-				});
+				}
 				return true;
 			},
 			else: { true }
@@ -273,9 +273,9 @@ Class is IrBuilder{
 	## Structured Type-node check: whether [t] is an ARC-managed heap object pointer.
 	Function of Boolean is isArcTypeNode(Type is t){
 		local String is specType: t:name;
-		if({ isUnmanagedClass || specType == '' || curClassTypeParams:has(key: specType) }, {
+		if { isUnmanagedClass || specType == '' || curClassTypeParams:has(key: specType) } then {
 			return false;
-		});
+		}
 		return match(on: Primitive:of(specType), when: [
 			[
 				Primitive:VOID, Primitive:ANY, Primitive:INT, Primitive:INT8, Primitive:INT16,
@@ -290,7 +290,7 @@ Class is IrBuilder{
 	## Registers the canonical `%struct.SpecUnion` runtime struct and its ARC destroy/visit
 	## helpers once on demand. Preserves the active function/block builder cursor.
 	Function is ensureSpecUnionStruct(){
-		if({ mod:findStruct(name: 'SpecUnion'):name != '' }, { return; });
+		if { mod:findStruct(name: 'SpecUnion'):name != '' } then { return; }
 		local IrStruct is uSt: IrStruct(name: 'SpecUnion');
 		mod:addStruct(s: uSt);
 		uSt:addField(name: '_type_name', ty: IrType:Ptr);
@@ -327,30 +327,30 @@ Class is IrBuilder{
 	## exact match, subclass match, and Int -> Float widening.
 	Function of Int is resolveUnionTag(SemType is srcSem, SemType is targetSem){
 		local Int is exact: targetSem:unionMemberIndex(member: srcSem);
-		if({ exact >= 0 }, { return exact; });
+		if { exact >= 0 } then { return exact; }
 		local [SemType] is mems: targetSem:unionMembers();
 		local String is sBase: srcSem:baseName();
 		local Int is i: 0;
-		while({ i < mems:length() }, {
+		while { i < mems:length() } {
 			local SemType is m: mems:get(index: i);
 			local String is mBase: m:baseName();
-			if({ mBase == sBase || (sBase == 'Int' && mBase == 'Float') }, {
+			if { mBase == sBase || (sBase == 'Int' && mBase == 'Float') } then {
 				return i;
-			});
+			}
 			i++;
-		});
+		}
 		return 0;
 	}
 
 	## Packs [val] (of type [srcSem] / [valTy]) into a `%struct.SpecUnion` when [targetSem]
 	## is a union type; returns [val] unchanged if [targetSem] is not a union or already matches.
 	Function of String is emitPackUnionIfNeeded(String is val, IrType is valTy, SemType is srcSem, SemType is targetSem){
-		if({ !targetSem:isUnion() }, { return val; });
-		if({ srcSem:isEmpty() || srcSem:isAny() }, { return val; });
-		if({ srcSem:isUnion() && srcSem:equals(other: targetSem) }, { return val; });
+		if { !targetSem:isUnion() } then { return val; }
+		if { srcSem:isEmpty() || srcSem:isAny() } then { return val; }
+		if { srcSem:isUnion() && srcSem:equals(other: targetSem) } then { return val; }
 		:ensureSpecUnionStruct();
 
-		if({ srcSem:isUnion() }, {
+		if { srcSem:isUnion() } then {
 			# Sub-union widening: allocate new SpecUnion, copy payload, remap tag.
 			local String is newU: :nextTmp();
 			:emit(inst: IrInst:AllocObj(dst: newU, structName: 'SpecUnion', destroyFn: '@SpecUnion__destroy'));
@@ -386,7 +386,7 @@ Class is IrBuilder{
 			:emit(inst: IrInst:Alloca(slot: mappedSlot, ty: IrType:I64));
 			:emit(inst: IrInst:Store(slot: mappedSlot, val: oldTag, ty: IrType:I64));
 			local [SemType] is srcMems: srcSem:unionMembers();
-			times(count: srcMems:length(), worker: local Function(Int is si){
+			times srcMems:length() { (Int is si)
 				local Int is dstIdx: :resolveUnionTag(srcSem: srcMems:get(index: si), targetSem: targetSem);
 				local String is siConst: :nextTmp();
 				:emit(inst: IrInst:ConstInt(dst: siConst, value: si));
@@ -403,7 +403,7 @@ Class is IrBuilder{
 				:terminate(inst: IrInst:Br(target: nxtLbl));
 				local IrBlock is nxtBlk: curFn:addBlock(label: nxtLbl);
 				:switchBlock(blk: nxtBlk);
-			});
+			}
 			local String is mappedTag: :nextTmp();
 			:emit(inst: IrInst:Load(dst: mappedTag, slot: mappedSlot, ty: IrType:I64));
 			local String is newTagPtr: :nextTmp();
@@ -411,7 +411,7 @@ Class is IrBuilder{
 			:emit(inst: IrInst:Store(slot: newTagPtr, val: mappedTag, ty: IrType:I64));
 			:emitClaimPool(val: newU);
 			return newU;
-		});
+		}
 
 		local Int is tagIdx: :resolveUnionTag(srcSem: srcSem, targetSem: targetSem);
 		local [SemType] is mems: targetSem:unionMembers();
@@ -437,27 +437,27 @@ Class is IrBuilder{
 		local String is oPtr: :nextTmp();
 		:emit(inst: IrInst:FieldPtr(dst: oPtr, objPtr: uObj, structName: 'SpecUnion', fieldIndex: 5));
 
-		if({ memTy == IrType:Ptr }, {
+		if { memTy == IrType:Ptr } then {
 			local String is pval: :castIfNeeded(val: val, fromTy: valTy, toTy: IrType:Ptr);
-			if({ :isArcTypeSem(st: memSem) && pval != '' && pval != 'null' }, {
+			if { :isArcTypeSem(st: memSem) && pval != '' && pval != 'null' } then {
 				:emit(inst: IrInst:Retain(val: pval));
-			});
+			}
 			:emit(inst: IrInst:Store(slot: iPtr, val: zeroI, ty: IrType:I64));
 			:emit(inst: IrInst:Store(slot: fPtr, val: zeroF, ty: IrType:F64));
 			:emit(inst: IrInst:Store(slot: oPtr, val: pval, ty: IrType:Ptr));
-		}, {
-			if({ memTy == IrType:F64 || memTy == IrType:F32 }, {
+		} else {
+			if { memTy == IrType:F64 || memTy == IrType:F32 } then {
 				local String is fv: :castIfNeeded(val: val, fromTy: valTy, toTy: IrType:F64);
 				:emit(inst: IrInst:Store(slot: iPtr, val: zeroI, ty: IrType:I64));
 				:emit(inst: IrInst:Store(slot: fPtr, val: fv, ty: IrType:F64));
 				:emit(inst: IrInst:Store(slot: oPtr, val: 'null', ty: IrType:Ptr));
-			}, {
+			} else {
 				local String is iv: :castIfNeeded(val: val, fromTy: valTy, toTy: IrType:I64);
 				:emit(inst: IrInst:Store(slot: iPtr, val: iv, ty: IrType:I64));
 				:emit(inst: IrInst:Store(slot: fPtr, val: zeroF, ty: IrType:F64));
 				:emit(inst: IrInst:Store(slot: oPtr, val: 'null', ty: IrType:Ptr));
-			});
-		});
+			}
+		}
 		:emitClaimPool(val: uObj);
 		return uObj;
 	}
@@ -490,16 +490,16 @@ Class is IrBuilder{
 	## through — so synthesized call artifacts carry the parameter's
 	## own types instead of a hardcoded erased shape.
 	Function of String is typeSpelling(Type is t){
-		if({ t:params:length() == 0 }, { return t:name; });
-		if({ t:name == 'Map' && t:params:length() == 2 }, {
+		if { t:params:length() == 0 } then { return t:name; }
+		if { t:name == 'Map' && t:params:length() == 2 } then {
 			local String is kSp: typeSpelling(t: t:params:get(index: 0));
 			local String is vSp: typeSpelling(t: t:params:get(index: 1));
 			return "{{t:name}} of {{kSp}} to {{vSp}}";
-		});
+		}
 		local Array of String is parts: Array([t:name]);
-		times(count: t:params:length(), worker: local Function(Int is i){
+		times t:params:length() { (Int is i)
 			parts:add(item: typeSpelling(t: t:params:get(index: i)));
-		});
+		}
 		return parts:join(separator: ' of ');
 	}
 
@@ -509,66 +509,66 @@ Class is IrBuilder{
 	}
 
 	Function of Boolean is isMapRecvType(String is specType){
-		if({ specType == 'Map' || specType:startsWith(prefix: 'Map:') || specType:startsWith(prefix: 'Map of ') }, {
+		if { specType == 'Map' || specType:startsWith(prefix: 'Map:') || specType:startsWith(prefix: 'Map of ') } then {
 			return true;
-		});
+		}
 		return specBaseMap:get(key: specType, default: '') == 'Map';
 	}
 
 	Function of Boolean is hasMethodBodies(ClassInfo is cls){
 		local Int is i: 0;
-		while({ i < cls:members:length() }, {
+		while { i < cls:members:length() } {
 			local Member is m: cls:members:get(index: i);
-			if({ m:kind == MemberKind:METHOD && m:body:length() > 0 }, {
+			if { m:kind == MemberKind:METHOD && m:body:length() > 0 } then {
 				return true;
-			});
+			}
 			i++;
-		});
+		}
 		return false;
 	}
 
 	Function of String is castIfNeeded(String is val, IrType is fromTy, IrType is toTy){
-		if({ fromTy == toTy || fromTy == IrType:Void || toTy == IrType:Void || val == '' }, { return val; });
+		if { fromTy == toTy || fromTy == IrType:Void || toTy == IrType:Void || val == '' } then { return val; }
 		local String is dst: :nextTmp();
 		:emit(inst: IrInst:IrCast(dst: dst, val: val, fromType: fromTy, toType: toTy));
 		return dst;
 	}
 
 	Function of String is castIfNeededUnsigned(String is val, IrType is fromTy, IrType is toTy){
-		if({ fromTy == toTy || fromTy == IrType:Void || toTy == IrType:Void || val == '' }, { return val; });
+		if { fromTy == toTy || fromTy == IrType:Void || toTy == IrType:Void || val == '' } then { return val; }
 		local String is dst: :nextTmp();
 		:emit(inst: IrInst:IrCastU(dst: dst, val: val, fromType: fromTy, toType: toTy));
 		return dst;
 	}
 
 	Function is emit(IrInst is inst){
-		if({ !blkTerminated }, {
+		if { !blkTerminated } then {
 			local Boolean is hoisted: false;
 			match(on: inst, when: [
 				IrInst:Alloca: local Function(String is slot, IrType is ty){
-					if({ curFn:blocks:length() > 0 }, {
+					if { curFn:blocks:length() > 0 } then {
 						local IrBlock is entryBlk: curFn:blocks:get(index: 0);
-						if({ curBlk:label != entryBlk:label }, {
-							if({ ty == IrType:Ptr }, {
+						if { curBlk:label != entryBlk:label } then {
+							if { ty == IrType:Ptr } then {
 								entryBlk:prependAt(inst: IrInst:Store(slot: slot, val: 'null', ty: IrType:Ptr), line: currentLine);
-							});
+							}
 							entryBlk:prependAt(inst: inst, line: currentLine);
 							hoisted: true;
-						});
-					});
+						}
+					}
 				}
 			], default: {});
-			if({ !hoisted }, {
+			if { !hoisted } then {
 				curBlk:appendAt(inst: inst, line: currentLine);
-			});
-		});
+			}
+		}
 	}
 
 	Function is terminate(IrInst is inst){
-		if({ !blkTerminated }, {
+		if { !blkTerminated } then {
 			curBlk:appendAt(inst: inst, line: currentLine);
 			blkTerminated: true;
-		});
+		}
 	}
 
 	Function is switchBlock(IrBlock is blk){
@@ -595,9 +595,9 @@ Class is IrBuilder{
 	}
 
 	Function is bindLocal(String is name, String is slot, IrType is ty, Boolean is isArc, String is specType, Boolean is isBoxed){
-		if({ scopeMarkStack:length() > 0 }, {
+		if { scopeMarkStack:length() > 0 } then {
 			scopeVarStack:push(item: name);
-			if({ localSlots:has(key: name) }, {
+			if { localSlots:has(key: name) } then {
 				scopeOldSlotStack:push(item: localSlots:get(key: name, default: ''));
 				scopeOldTypeStack:push(item: localTypes:get(key: name, default: IrType:I64));
 				scopeOldArcStack:push(item: localIsArc:get(key: name, default: false));
@@ -605,7 +605,7 @@ Class is IrBuilder{
 				scopeOldBoxedStack:push(item: boxedLocals:has(key: name));
 				scopeOldLazyStateStack:push(item: lazyLocalStateSlots:get(key: name, default: ''));
 				scopeOldLazyExprStack:push(item: lazyLocalExprs:get(key: name, default: Expression:Unknown));
-			}, {
+			} else {
 				scopeOldSlotStack:push(item: '');
 				scopeOldTypeStack:push(item: IrType:I64);
 				scopeOldArcStack:push(item: false);
@@ -613,29 +613,29 @@ Class is IrBuilder{
 				scopeOldBoxedStack:push(item: false);
 				scopeOldLazyStateStack:push(item: '');
 				scopeOldLazyExprStack:push(item: Expression:Unknown);
-			});
-		});
+			}
+		}
 		localSlots:set(key: name, value: slot);
 		localTypes:set(key: name, value: ty);
 		localIsArc:set(key: name, value: isArc);
 		localSpecTypes:set(key: name, value: specType);
-		if({ lazyLocalStateSlots:has(key: name) }, {
+		if { lazyLocalStateSlots:has(key: name) } then {
 			lazyLocalStateSlots:remove(key: name);
 			lazyLocalExprs:remove(key: name);
-		});
-		if({ isBoxed }, {
+		}
+		if { isBoxed } then {
 			boxedLocals:set(key: name, value: true);
-		}, {
-			if({ boxedLocals:has(key: name) }, {
+		} else {
+			if { boxedLocals:has(key: name) } then {
 				boxedLocals:remove(key: name);
-			});
-		});
+			}
+		}
 	}
 
 	Function is popScope(){
-		if({ scopeMarkStack:length() == 0 }, { return; });
+		if { scopeMarkStack:length() == 0 } then { return; }
 		local Int is mark: scopeMarkStack:pop();
-		while({ scopeVarStack:length() > mark }, {
+		while { scopeVarStack:length() > mark } {
 			local String is name: scopeVarStack:pop();
 			local String is oldSlot: scopeOldSlotStack:pop();
 			local IrType is oldTy: scopeOldTypeStack:pop();
@@ -644,111 +644,111 @@ Class is IrBuilder{
 			local Boolean is oldBoxed: scopeOldBoxedStack:pop();
 			local String is oldLazyState: scopeOldLazyStateStack:pop();
 			local Expression is oldLazyExpr: scopeOldLazyExprStack:pop();
-			if({ oldSlot == '' }, {
+			if { oldSlot == '' } then {
 				localSlots:remove(key: name);
 				localTypes:remove(key: name);
 				localIsArc:remove(key: name);
 				localSpecTypes:remove(key: name);
-				if({ boxedLocals:has(key: name) }, {
+				if { boxedLocals:has(key: name) } then {
 					boxedLocals:remove(key: name);
-				});
-				if({ lazyLocalStateSlots:has(key: name) }, {
+				}
+				if { lazyLocalStateSlots:has(key: name) } then {
 					lazyLocalStateSlots:remove(key: name);
 					lazyLocalExprs:remove(key: name);
-				});
-			}, {
+				}
+			} else {
 				localSlots:set(key: name, value: oldSlot);
 				localTypes:set(key: name, value: oldTy);
 				localIsArc:set(key: name, value: oldArc);
 				localSpecTypes:set(key: name, value: oldSpec);
-				if({ oldBoxed }, {
+				if { oldBoxed } then {
 					boxedLocals:set(key: name, value: true);
-				}, {
-					if({ boxedLocals:has(key: name) }, {
+				} else {
+					if { boxedLocals:has(key: name) } then {
 						boxedLocals:remove(key: name);
-					});
-				});
-				if({ oldLazyState != '' }, {
+					}
+				}
+				if { oldLazyState != '' } then {
 					lazyLocalStateSlots:set(key: name, value: oldLazyState);
 					lazyLocalExprs:set(key: name, value: oldLazyExpr);
-				}, {
-					if({ lazyLocalStateSlots:has(key: name) }, {
+				} else {
+					if { lazyLocalStateSlots:has(key: name) } then {
 						lazyLocalStateSlots:remove(key: name);
 						lazyLocalExprs:remove(key: name);
-					});
-				});
-			});
-		});
+					}
+				}
+			}
+		}
 	}
 
 	Function of String is baseTypeName(String is t){
 		local String is res: t;
 		local Int is ofIdx: res:indexOf(search: ' of ', default: -1);
-		if({ ofIdx > 0 }, {
+		if { ofIdx > 0 } then {
 			res: res:substring(start: 0, end: ofIdx);
-		});
-		if({ res:contains(needle: ':') && !clsQNameMap:has(key: res) }, {
+		}
+		if { res:contains(needle: ':') && !clsQNameMap:has(key: res) } then {
 			local Int is cIdx: res:indexOf(search: ':', default: -1);
-			if({ cIdx > 0 }, {
+			if { cIdx > 0 } then {
 				local String is cand: res:substring(start: 0, end: cIdx);
-				if({ cand == 'Array' || cand == 'Map' || cand == 'List' || clsQNameMap:has(key: cand) }, {
+				if { cand == 'Array' || cand == 'Map' || cand == 'List' || clsQNameMap:has(key: cand) } then {
 					res: cand;
-				});
-			});
-		});
+				}
+			}
+		}
 		return res;
 	}
 
 	Function of String is fullClassKey(ClassInfo is cls){
 		local String is ns: cls:namespaceJoined();
 		local String is q: cls:qualifiedName();
-		if({ ns != '' }, { return "{{ns}}:{{q}}"; });
+		if { ns != '' } then { return "{{ns}}:{{q}}"; }
 		return q;
 	}
 
 	Function of String is irStructNameForClass(ClassInfo is cls){
 		local String is q: cls:qualifiedName();
-		if({ collidingNames:has(key: q) }, {
+		if { collidingNames:has(key: q) } then {
 			local String is ns: cls:namespaceJoined();
-			if({ ns != '' }, {
+			if { ns != '' } then {
 				return ("{{ns}}:{{q}}"):replaceAll(search: ':', replacement: '_');
-			});
-		});
+			}
+		}
 		return q:replaceAll(search: ':', replacement: '_');
 	}
 
 	Function of String is cStructName(String is qname){
-		if({ fullToIrName:has(key: qname) }, {
+		if { fullToIrName:has(key: qname) } then {
 			return fullToIrName:get(key: qname, default: '');
-		});
-		if({ collidingNames:has(key: qname) || !clsMap:has(key: qname) }, {
+		}
+		if { collidingNames:has(key: qname) || !clsMap:has(key: qname) } then {
 			local String is resolved: :resolveCollidingInScope(scopeCls: currentClassInfo, bareName: qname);
-			if({ resolved != '' }, { return resolved; });
-		});
+			if { resolved != '' } then { return resolved; }
+		}
 		return qname:replaceAll(search: ':', replacement: '_');
 	}
 
 	local Function of [ClassInfo] is filterEmittableClasses([ClassInfo] is allClasses){
-		times(count: allClasses:length(), worker: local Function(Int is tni){
+		times allClasses:length() { (Int is tni)
 			local ClassInfo is tnCls: allClasses:get(index: tni);
-			if({ tnCls:typeParams:length() > 0 }, { templateNames:set(key: tnCls:name, value: true); });
-		});
+			if { tnCls:typeParams:length() > 0 } then { templateNames:set(key: tnCls:name, value: true); }
+		}
 		scanBareTemplateUse(classes: allClasses);
 		local Map of Boolean is instantiatedBases: Map();
 		local Array of String is sbKeys: specBaseMap:keys();
-		times(count: sbKeys:length(), worker: local Function(Int is sbi){
+		times sbKeys:length() { (Int is sbi)
 			instantiatedBases:set(key: specBaseMap:get(key: sbKeys:get(index: sbi, default: ''), default: ''), value: true);
-		});
+		}
 		local [ClassInfo] is emittableClasses: [];
 		local Int is eci: 0;
-		while({ eci < allClasses:length() }, {
+		while { eci < allClasses:length() } {
 			local ClassInfo is ec: allClasses:get(index: eci);
 			local Boolean is isDeadTemplate: ec:typeParams:length() > 0 && ec:name != 'Array'
 				&& ec:name != 'Map' && ec:name != 'List'
 				&& instantiatedBases:has(key: ec:name) && !bareTemplateUsed:has(key: ec:name);
-			if({ !isDeadTemplate }, { emittableClasses:push(item: ec); });
+			if { !isDeadTemplate } then { emittableClasses:push(item: ec); }
 			eci++;
-		});
+		}
 		return emittableClasses;
 	}
 
@@ -759,46 +759,46 @@ Class is IrBuilder{
 		currentImportMapFor: '';
 		local Map of Int is qnameCounts: Map();
 		local Int is ci0: 0;
-		while({ ci0 < allClasses:length() }, {
+		while { ci0 < allClasses:length() } {
 			local ClassInfo is cc0: allClasses:get(index: ci0);
-			if({ !bindings:isSysinternal(cls: cc0) }, {
+			if { !bindings:isSysinternal(cls: cc0) } then {
 				local String is cq: cc0:qualifiedName();
 				local Int is prevCnt: qnameCounts:get(key: cq, default: 0);
 				qnameCounts:set(key: cq, value: prevCnt + 1);
-				if({ prevCnt >= 1 }, { collidingNames:set(key: cq, value: true); });
-			});
+				if { prevCnt >= 1 } then { collidingNames:set(key: cq, value: true); }
+			}
 			ci0++;
-		});
+		}
 		local Map of ClassInfo is newClsMap: Map();
 		local Map of String is newClsQNameMap: Map();
 		local Map of String is newStructToQName: Map();
 		local Int is ci: 0;
-		while({ ci < allClasses:length() }, {
+		while { ci < allClasses:length() } {
 			local ClassInfo is c0: allClasses:get(index: ci);
 			local String is fkey0: fullClassKey(cls: c0);
 			local String is ir0: irStructNameForClass(cls: c0);
 			fullToIrName:set(key: fkey0, value: ir0);
 			local String is ns0: c0:namespaceJoined();
-			if({ ns0 != '' && c0:outerName == '' }, {
+			if { ns0 != '' && c0:outerName == '' } then {
 				local Array of String is nsArr: nsToClasses:get(key: ns0, default: Array());
 				nsArr:add(item: c0:name);
 				nsToClasses:set(key: ns0, value: nsArr);
-			});
+			}
 			newClsMap:set(key: fkey0, value: c0);
 			newClsMap:set(key: ir0, value: c0);
 			newClsQNameMap:set(key: fkey0, value: fkey0);
 			newClsQNameMap:set(key: ir0, value: fkey0);
 			newStructToQName:set(key: ir0, value: fkey0);
-			if({ !collidingNames:has(key: c0:qualifiedName()) }, {
+			if { !collidingNames:has(key: c0:qualifiedName()) } then {
 				newClsMap:set(key: c0:qualifiedName(), value: c0);
 				newClsQNameMap:set(key: c0:qualifiedName(), value: c0:qualifiedName());
-				if({ c0:outerName == '' }, {
+				if { c0:outerName == '' } then {
 					newClsMap:set(key: c0:name, value: c0);
 					newClsQNameMap:set(key: c0:name, value: c0:qualifiedName());
-				});
-			});
+				}
+			}
 			ci++;
-		});
+		}
 		clsMap: newClsMap;
 		clsQNameMap: newClsQNameMap;
 		structToQName: newStructToQName;
@@ -817,97 +817,97 @@ Class is IrBuilder{
 		globalVtableMap:set(key: 'SpecErrorHandler', value: 1);
 
 		ci: 0;
-		while({ ci < allClasses:length() }, {
+		while { ci < allClasses:length() } {
 			local ClassInfo is vc: allClasses:get(index: ci);
 			local Map of Int is vmCounts: Map();
-			times(count: vc:members:length(), worker: local Function(Int is vmi){
+			times vc:members:length() { (Int is vmi)
 				local Member is vm: vc:members:get(index: vmi);
-				if({ vm:kind == MemberKind:METHOD }, {
+				if { vm:kind == MemberKind:METHOD } then {
 					local Int is vOv: vmCounts:get(key: vm:name, default: 0);
 					vmCounts:set(key: vm:name, value: vOv + 1);
 					local Boolean is isVtableCandidate: vm:name != 'init' && vm:name != 'destroy'
 						&& !vm:hasModifier(kw: Keyword:HELD)
 						&& (vm:hasModifier(kw: Keyword:REPLACE) || vm:hasModifier(kw: Keyword:MERGE));
-					if({ isVtableCandidate }, {
+					if { isVtableCandidate } then {
 						local String is vk: if({ vOv > 0 }, { "{{vm:name}}_{{vOv + 1}}" }, { vm:name });
-						if({ !globalVtableMap:has(key: vk) }, {
+						if { !globalVtableMap:has(key: vk) } then {
 							globalVtableMap:set(key: vk, value: globalVtableNames:length());
 							globalVtableNames:add(item: vk);
-						});
-					});
-				});
-			});
+						}
+					}
+				}
+			}
 			ci++;
-		});
+		}
 	}
 
 	local Function is registerClassMethodMetadata(ClassInfo is cls, String is sname){
 		local Map of Int is mCounts: Map();
-		times(count: cls:members:length(), worker: local Function(Int is mmi){
+		times cls:members:length() { (Int is mmi)
 			local Member is mm: cls:members:get(index: mmi);
-			if({ mm:kind != MemberKind:METHOD }, { return; });
+			if { mm:kind != MemberKind:METHOD } then { return; }
 			local Int is ovIdx: mCounts:get(key: mm:name, default: 0);
 			mCounts:set(key: mm:name, value: ovIdx + 1);
 			local String is mSym: if({ ovIdx > 0 }, { "{{sname}}_{{mm:name}}_{{ovIdx + 1}}" }, { "{{sname}}_{{mm:name}}" });
 			local Array of String is maskParts: Array();
-			times(count: mm:params:length(), worker: local Function(Int is mpi){
+			times mm:params:length() { (Int is mpi)
 				local Parameter is mp: mm:params:get(index: mpi);
 				maskParts:add(item: if({ irTypeFor(specType: mp:paramType:name) == IrType:Ptr }, { '1' }, { '0' }));
-			});
+			}
 			methodParamPtrMask:set(key: mSym, value: maskParts:join(separator: ''));
 			methodParams:set(key: mSym, value: mm:params);
 			methodOwnerCls:set(key: mSym, value: cls);
 			local Boolean is isVarMapInit: mm:params:length() == 1 && mm:params:get(index: 0):isVariadic
 				&& (mm:params:get(index: 0):paramType:name == 'Map' || mm:params:get(index: 0):paramType:name:startsWith(prefix: 'Map__'))
 				&& stmtsCallMethod(stmts: mm:body, methodName: 'setField');
-			if({ isVarMapInit }, { variadicFieldInitFns:set(key: mSym, value: true); });
+			if { isVarMapInit } then { variadicFieldInitFns:set(key: mSym, value: true); }
 			local IrType is mRetTy: methodReturnType(mt: mm:memberType);
 			methodRetTypes:set(key: mSym, value: mRetTy);
-			if({ mRetTy == IrType:Ptr }, { methodRetIsPtr:set(key: mSym, value: true); });
-		});
+			if { mRetTy == IrType:Ptr } then { methodRetIsPtr:set(key: mSym, value: true); }
+		}
 	}
 
 	local Function is registerClassStruct(ClassInfo is cls, Map of Boolean is seenStructs){
 		local String is sname: irStructNameForClass(cls: cls);
-		if({ seenStructs:has(key: sname) }, { return; });
+		if { seenStructs:has(key: sname) } then { return; }
 		seenStructs:set(key: sname, value: true);
 		local IrStruct is st: IrStruct(name: sname);
 		local String is qnName: cls:qualifiedName();
-		if({ sname == 'List__Byte' }, { qnName: 'ByteBuf'; });
-		if({ sname == 'Array' || specBaseMap:get(key: sname, default: '') == 'Array' }, { qnName: 'Array'; });
-		if({ sname == 'Map' || specBaseMap:get(key: sname, default: '') == 'Map' }, { qnName: 'Map'; });
+		if { sname == 'List__Byte' } then { qnName: 'ByteBuf'; }
+		if { sname == 'Array' || specBaseMap:get(key: sname, default: '') == 'Array' } then { qnName: 'Array'; }
+		if { sname == 'Map' || specBaseMap:get(key: sname, default: '') == 'Map' } then { qnName: 'Map'; }
 		st:qualifiedName: qnName;
-		if({ cls:sourceFile != '' }, {
+		if { cls:sourceFile != '' } then {
 			local Array of String is srcSegs: cls:sourceFile:split(delimiter: '/');
-			if({ srcSegs:length() > 0 }, {
+			if { srcSegs:length() > 0 } then {
 				st:sourceFileBase: srcSegs:get(index: srcSegs:length() - 1, default: '');
-			});
-		});
-		range(start: 0, end: cls:baseClasses:length(), worker: local Function(Int is bni){
+			}
+		}
+		range 0 cls:baseClasses:length() { (Int is bni)
 			st:baseNames:push(item: cls:baseClasses:get(index: bni));
-		});
+		}
 		st:addField(name: '_type_name', ty: IrType:Ptr);
 		st:addField(name: '_vtable', ty: IrType:Ptr);
 		local Map of Boolean is seenFields: Map();
 		addInheritedFields(st: st, cls: cls, clsMap: clsMap, seenFields: seenFields);
 		local Boolean is hasArcField: false;
-		range(start: 2, end: st:fieldTypes:length(), worker: local Function(Int is dfi){
-			if({ st:fieldIsArc:get(index: dfi) || st:fieldNames:get(index: dfi):startsWith(prefix: '_arc_') }, {
+		range 2 st:fieldTypes:length() { (Int is dfi)
+			if { st:fieldIsArc:get(index: dfi) || st:fieldNames:get(index: dfi):startsWith(prefix: '_arc_') } then {
 				hasArcField: true;
-			});
-		});
+			}
+		}
 		local Array of String is destroyChain: Array();
 		local Map of Boolean is dVis: Map();
 		collectDestroyChain(cls: cls, clsMap: clsMap, visited: dVis, outFns: destroyChain);
 		local Array of String is visitChain: Array();
 		local Map of Boolean is vVis: Map();
 		collectVisitChain(cls: cls, clsMap: clsMap, visited: vVis, outFns: visitChain);
-		if({ hasArcField || destroyChain:length() > 0 || visitChain:length() > 0 }, {
+		if { hasArcField || destroyChain:length() > 0 || visitChain:length() > 0 } then {
 			st:destroyFn: "{{sname}}__destroy";
-		});
-		if({ hasArcField || visitChain:length() > 0 }, {
+		}
+		if { hasArcField || visitChain:length() > 0 } then {
 			st:visitFn: "{{sname}}__visit";
-		});
+		}
 		registerClassMethodMetadata(cls: cls, sname: sname);
 		buildVtable(st: st, cls: cls, clsMap: clsMap);
 		registerClassMetaAndHeld(st: st, cls: cls, sname: sname);
@@ -927,99 +927,99 @@ Class is IrBuilder{
 		currentClassInfo: cls;
 		currentSourceFile: cls:sourceFile;
 		curClassTypeParams: Map();
-		times(count: cls:typeParams:length(), worker: local Function(Int is tpi){
+		times cls:typeParams:length() { (Int is tpi)
 			curClassTypeParams:set(key: cls:typeParams:get(index: tpi), value: true);
-		});
+		}
 		local Int is ehCount: 0;
 		local Boolean is ehKinded: false;
-		times(count: cls:members:length(), worker: local Function(Int is ehScan){
+		times cls:members:length() { (Int is ehScan)
 			local Member is em: cls:members:get(index: ehScan);
-			if({ em:kind == MemberKind:METHOD && em:name == 'SpecErrorHandler' && !em:hasModifier(kw: Keyword:HELD) }, {
+			if { em:kind == MemberKind:METHOD && em:name == 'SpecErrorHandler' && !em:hasModifier(kw: Keyword:HELD) } then {
 				ehCount: ehCount + 1;
-				if({ em:params:length() == 1 }, {
+				if { em:params:length() == 1 } then {
 					local String is en: em:params:get(index: 0):paramType:name;
-					if({ en:startsWith(prefix: 'SpecError__') || en:startsWith(prefix: 'SpecError:') || en:startsWith(prefix: 'SpecError of ') }, {
+					if { en:startsWith(prefix: 'SpecError__') || en:startsWith(prefix: 'SpecError:') || en:startsWith(prefix: 'SpecError of ') } then {
 						ehKinded: true;
-					});
-				});
-			});
-		});
+					}
+				}
+			}
+		}
 		local Boolean is ehDispatch: ehKinded || ehCount > 1;
 		local Map of Int is mCounts2: Map();
-		times(count: cls:members:length(), worker: local Function(Int is mi){
+		times cls:members:length() { (Int is mi)
 			local Member is m: cls:members:get(index: mi);
-			if({ m:kind == MemberKind:FIELD && m:hasModifier(kw: Keyword:HELD) }, {
+			if { m:kind == MemberKind:FIELD && m:hasModifier(kw: Keyword:HELD) } then {
 				local String is ensureFn: "{{sname}}_{{m:name}}__ensure";
-				if({ !seenFns:has(key: ensureFn) }, {
+				if { !seenFns:has(key: ensureFn) } then {
 					seenFns:set(key: ensureFn, value: true);
 					buildHeldEnsure(sname: sname, m: m);
-				});
-			});
-			if({ m:kind == MemberKind:FIELD && !m:hasModifier(kw: Keyword:HELD) && m:hasInit && isLazyCallExpr(expr: m:initExpr) }, {
+				}
+			}
+			if { m:kind == MemberKind:FIELD && !m:hasModifier(kw: Keyword:HELD) && m:hasInit && isLazyCallExpr(expr: m:initExpr) } then {
 				local String is lazyFn: "{{sname}}_{{m:name}}__lazy_init";
-				if({ !seenFns:has(key: lazyFn) }, {
+				if { !seenFns:has(key: lazyFn) } then {
 					seenFns:set(key: lazyFn, value: true);
 					buildLazyFieldEnsure(cls: cls, sname: sname, m: m);
-				});
-			});
-			if({ m:kind == MemberKind:METHOD }, {
+				}
+			}
+			if { m:kind == MemberKind:METHOD } then {
 				local Int is ovIdx: mCounts2:get(key: m:name, default: 0);
 				mCounts2:set(key: m:name, value: ovIdx + 1);
 				local String is fnName: if({ ovIdx > 0 }, { "{{sname}}_{{m:name}}_{{ovIdx + 1}}" }, { "{{sname}}_{{m:name}}" });
-				if({ m:name == 'SpecErrorHandler' && ehDispatch }, { fnName: "{{sname}}_{{m:name}}_{{ovIdx + 1}}"; });
+				if { m:name == 'SpecErrorHandler' && ehDispatch } then { fnName: "{{sname}}_{{m:name}}_{{ovIdx + 1}}"; }
 				local String is vkeyChk: if({ ovIdx > 0 }, { "{{m:name}}_{{ovIdx + 1}}" }, { m:name });
 				local Boolean is isSpecialMethod: m:name == 'init' || m:name == 'destroy' || m:name == 'visitArc'
 					|| m:name == 'toString' || m:name == 'SpecErrorHandler' || m:name == 'resolveHeld';
 				local Boolean is isKeepMethod: entryClass == '' || isAlwaysKeepReachClass(sname: sname, isSysCls: isSysCls)
 					|| isSpecialMethod || globalVtableMap:has(key: vkeyChk) || reachableClassMethods:has(key: "{{sname}}:{{m:name}}");
-				if({ isKeepMethod && (!isSysCls || m:body:length() > 0) && !seenFns:has(key: fnName) }, {
+				if { isKeepMethod && (!isSysCls || m:body:length() > 0) && !seenFns:has(key: fnName) } then {
 					seenFns:set(key: fnName, value: true);
 					buildMethod(cls: cls, m: m, fnName: fnName);
-				});
-			});
-		});
-		if({ ehDispatch }, { buildSpecErrorHandlerDispatcher(cls: cls, sname: sname); });
-		if({ !isSysCls }, {
+				}
+			}
+		}
+		if { ehDispatch } then { buildSpecErrorHandlerDispatcher(cls: cls, sname: sname); }
+		if { !isSysCls } then {
 			local String is initFnName: "{{sname}}_init";
-			if({ !seenFns:has(key: initFnName) }, {
+			if { !seenFns:has(key: initFnName) } then {
 				seenFns:set(key: initFnName, value: true);
 				buildDefaultInit(cls: cls, sname: sname, initFn: initFnName);
-			});
-		});
+			}
+		}
 		local IrStruct is st2: mod:findStruct(name: sname);
-		if({ st2:destroyFn != 'null' && !seenFns:has(key: st2:destroyFn) }, {
+		if { st2:destroyFn != 'null' && !seenFns:has(key: st2:destroyFn) } then {
 			seenFns:set(key: st2:destroyFn, value: true);
 			buildDestroyHelper(st: st2, cls: cls, sname: sname, destroyFn: st2:destroyFn);
-		});
-		if({ st2:visitFn != 'null' && !seenFns:has(key: st2:visitFn) }, {
+		}
+		if { st2:visitFn != 'null' && !seenFns:has(key: st2:visitFn) } then {
 			seenFns:set(key: st2:visitFn, value: true);
 			buildVisitHelper(st: st2, cls: cls, sname: sname, visitFn: st2:visitFn);
 			mod:addVisitEntry(destroyFn: st2:destroyFn, visitFn: st2:visitFn);
-		});
-		if({ st2:constructFn != 'null' && !seenFns:has(key: st2:constructFn) }, {
+		}
+		if { st2:constructFn != 'null' && !seenFns:has(key: st2:constructFn) } then {
 			seenFns:set(key: st2:constructFn, value: true);
 			buildConstructHelper(cls: cls, sname: sname, ctorFn: st2:constructFn);
-		});
+		}
 	}
 
 	Function of IrModule is buildProgram(ProgramNode is program, String is entryClass){
-		if({ callLowerers:length() == 0 }, {
+		if { callLowerers:length() == 0 } then {
 			callLowerers: CallLowererRegistry():loadAll();
-		});
+		}
 		mod: IrModule();
 		mod:entryFunction: entryClass;
 
 		sysinternalClasses: Map();
 		local [ClassInfo] is allClasses: [];
-		times(count: program:classes:length(), worker: local Function(Int is pci){
+		times program:classes:length() { (Int is pci)
 			local ClassInfo is pc0: program:classes:get(index: pci);
-			if({ bindings:isSysinternal(cls: pc0) && !hasMethodBodies(cls: pc0) }, {
+			if { bindings:isSysinternal(cls: pc0) && !hasMethodBodies(cls: pc0) } then {
 				sysinternalClasses:set(key: pc0:name, value: pc0);
-			});
-			if({ !isStdlibClass(cls: pc0) }, {
+			}
+			if { !isStdlibClass(cls: pc0) } then {
 				collectAllClasses(cls: pc0, out: allClasses);
-			});
-		});
+			}
+		}
 		local GenericSpecializer is specializer: GenericSpecializer();
 		specializer:specialize(program: program, allClasses: allClasses);
 		specBaseMap: specializer:specBaseMap;
@@ -1031,26 +1031,26 @@ Class is IrBuilder{
 
 		local Map of Boolean is seenStructs: Map();
 		local Int is ci: 0;
-		while({ ci < allClasses:length() }, {
+		while { ci < allClasses:length() } {
 			registerClassStruct(cls: allClasses:get(index: ci), seenStructs: seenStructs);
 			ci++;
-		});
+		}
 
 		ci: 0;
-		while({ ci < allClasses:length() }, {
+		while { ci < allClasses:length() } {
 			local ClassInfo is cls: allClasses:get(index: ci);
 			local String is sname: irStructNameForClass(cls: cls);
 			local Map of Boolean is hvis: Map();
 			hvis:set(key: cls:qualifiedName(), value: true);
 			inheritHeldFromAncestors(cls: cls, cur: cls, sname: sname, clsMap: clsMap, hvis: hvis);
 			ci++;
-		});
+		}
 
 		computeCanUnwind(allClasses: allClasses);
 		local Map of Boolean is reachableClassMethods: computeReachableMethods(allClasses: allClasses, clsMap: clsMap);
 		local Map of Boolean is seenFns: Map();
 		ci: 0;
-		while({ ci < allClasses:length() }, {
+		while { ci < allClasses:length() } {
 			emitClassMembersAndHelpers(
 				cls: allClasses:get(index: ci),
 				entryClass: entryClass,
@@ -1058,7 +1058,7 @@ Class is IrBuilder{
 				seenFns: seenFns
 			);
 			ci++;
-		});
+		}
 		isUnmanagedClass: false;
 		currentClass: '';
 		currentClassInfo: ClassInfo(name: '', baseClass: '', members: []);
@@ -1066,50 +1066,50 @@ Class is IrBuilder{
 		currentSourceFile: '';
 		currentLine: 0;
 
-		times(count: pendingUnitVariants:length(), worker: local Function(Int is uvi){
+		times pendingUnitVariants:length() { (Int is uvi)
 			buildUnitVariantSingleton(varStruct: pendingUnitVariants:get(index: uvi));
-		});
+		}
 
 		local Int is rsti: 0;
-		while({ rsti < mod:structs:length() }, {
+		while { rsti < mod:structs:length() } {
 			local IrStruct is rstM: mod:structs:get(index: rsti);
 			local Int is rmi: 0;
-			while({ rmi < rstM:metaMethodFns:length() }, {
+			while { rmi < rstM:metaMethodFns:length() } {
 				local String is rfn: rstM:metaMethodFns:get(index: rmi);
-				if({ rfn != 'null' && !seenFns:has(key: rfn) }, {
+				if { rfn != 'null' && !seenFns:has(key: rfn) } then {
 					rstM:metaMethodFns:set(index: rmi, item: 'null');
-				});
+				}
 				rmi++;
-			});
+			}
 			rsti++;
-		});
+		}
 
 		buildHeldResolvers();
 		buildRttiHelpers(allClasses: allClasses);
-		if({ entryClass != '' }, { buildMainEntry(entryClass: entryClass); });
+		if { entryClass != '' } then { buildMainEntry(entryClass: entryClass); }
 		return mod;
 	}
 
 	Function is emitPoolEnter(){
-		if({ isUnmanagedClass }, {
+		if { isUnmanagedClass } then {
 			curPoolMark: '';
 			return;
-		});
+		}
 		local String is mark: :nextTmp();
 		:emit(inst: IrInst:IrCall(dst: mark, hasDst: true, retType: IrType:I64, callee: 'spec_pool_frame', argTypes: [], args: []));
 		curPoolMark: mark;
 	}
 
 	Function is emitPoolExit(){
-		if({ curPoolMark != '' }, {
+		if { curPoolMark != '' } then {
 			:emit(inst: IrInst:IrCall(dst: '', hasDst: false, retType: IrType:Void, callee: 'spec_pool_release_to', argTypes: [IrType:I64], args: [curPoolMark]));
-		});
+		}
 	}
 
 	Function is emitClaimPool(String is val){
-		if({ !isUnmanagedClass && val != '' && val != 'null' }, {
+		if { !isUnmanagedClass && val != '' && val != 'null' } then {
 			:emit(inst: IrInst:IrCall(dst: '', hasDst: false, retType: IrType:Ptr, callee: 'spec_claim_pool', argTypes: [IrType:Ptr], args: [val]));
-		});
+		}
 	}
 
 	## Frame prologue for defer-ful frames: scan the body for Defer facility
@@ -1118,8 +1118,8 @@ Class is IrBuilder{
 	Function is emitDeferFrameEnter([Statement] is bodyStmts){
 		curFnUsesDefer: false;
 		curFnDeferExitRan: false;
-		if({ :frameDeferExcluded() }, { return; });
-		if({ !:bodyUsesDeferInStmts(stmts: bodyStmts) }, { return; });
+		if { :frameDeferExcluded() } then { return; }
+		if { !:bodyUsesDeferInStmts(stmts: bodyStmts) } then { return; }
 		curFnUsesDefer: true;
 		:emit(inst: IrInst:IrCall(dst: '', hasDst: false, retType: IrType:Void, callee: 'Cleanup_frameEnter', argTypes: [IrType:Ptr], args: ['null']));
 	}
@@ -1128,25 +1128,25 @@ Class is IrBuilder{
 	## per exit path: on the unwind path it runs BEFORE the handler walk and
 	## sets curFnDeferExitRan so the later teardown emission skips it.
 	Function is emitDeferFrameExit(){
-		if({ !curFnUsesDefer || curFnDeferExitRan }, { return; });
+		if { !curFnUsesDefer || curFnDeferExitRan } then { return; }
 		:emit(inst: IrInst:IrCall(dst: '', hasDst: false, retType: IrType:Void, callee: 'Cleanup_frameExit', argTypes: [IrType:Ptr], args: ['null']));
 	}
 
 	Function of String is destroyFnFor(String is structName){
 		local IrStruct is st: mod:findStruct(name: structName);
-		if({ st:name != '' && st:destroyFn != 'null' }, {
+		if { st:name != '' && st:destroyFn != 'null' } then {
 			return '@' . st:destroyFn;
-		});
+		}
 		return 'null';
 	}
 
 	Function of Type is methodReturnTypeNode(Type is mt){
-		if({ mt:name == 'Function' }, {
-			if({ mt:params:length() > 0 }, {
+		if { mt:name == 'Function' } then {
+			if { mt:params:length() > 0 } then {
 				return mt:params:get(index: 0);
-			});
+			}
 			return Type(name: 'Void');
-		});
+		}
 		return mt;
 	}
 
@@ -1155,13 +1155,13 @@ Class is IrBuilder{
 	}
 
 	Function of IrType is methodReturnType(Type is mt){
-		if({ mt:name == 'Function' }, {
-			if({ mt:params:length() > 0 }, {
+		if { mt:name == 'Function' } then {
+			if { mt:params:length() > 0 } then {
 				local Type is rt: mt:params:get(index: 0);
 				return :irTypeFor(specType: rt:name);
-			});
+			}
 			return IrType:Void;
-		});
+		}
 		return :irTypeFor(specType: mt:name);
 	}
 
@@ -1182,11 +1182,11 @@ Class is IrBuilder{
 		String is objPtr, String is sname, IrStruct is st, String is fieldName, String is fPtr, String is newVal, Expression is valExpr
 	){
 		local Int is arcIdx: st:fieldIndex(name: '_arc_' . fieldName);
-		if({ arcIdx < 0 }, { return; });
+		if { arcIdx < 0 } then { return; }
 		local Boolean is newIsArc: :isExprArcManaged(expr: valExpr) && newVal != '' && newVal != 'null';
-		if({ newIsArc }, {
+		if { newIsArc } then {
 			:emit(inst: IrInst:Retain(val: newVal));
-		});
+		}
 		local String is tagPtr: :nextTmp();
 		:emit(inst: IrInst:FieldPtr(dst: tagPtr, objPtr: objPtr, structName: sname, fieldIndex: arcIdx));
 		local String is oldTag: :nextTmp();
@@ -1198,11 +1198,11 @@ Class is IrBuilder{
 		:switchBlock(blk: relBlk);
 		local String is oldVal: :nextTmp();
 		:emit(inst: IrInst:Load(dst: oldVal, slot: fPtr, ty: IrType:Ptr));
-		if({ curPoolMark != '' }, {
+		if { curPoolMark != '' } then {
 			:emitClaimPool(val: oldVal);
-		}, {
+		} else {
 			:emit(inst: IrInst:Release(val: oldVal));
-		});
+		}
 		:terminate(inst: IrInst:Br(target: doneLbl));
 		local IrBlock is doneBlk: curFn:addBlock(label: doneLbl);
 		:switchBlock(blk: doneBlk);
@@ -1214,7 +1214,7 @@ Class is IrBuilder{
 	Function of String is emitLoadField(String is objPtr, String is sname, IrStruct is st, Int is fidx, String is fieldName){
 		local IrType is fty: st:fieldTypes:get(index: fidx);
 		local Int is stateIdx: st:fieldIndex(name: '_lazy_state_' . fieldName);
-		if({ stateIdx >= 0 && lazyFields:has(key: "{{sname}}:{{fieldName}}") }, {
+		if { stateIdx >= 0 && lazyFields:has(key: "{{sname}}:{{fieldName}}") } then {
 			local String is ownerSname: lazyFields:get(key: "{{sname}}:{{fieldName}}", default: sname);
 			local String is statePtr: :nextTmp();
 			:emit(inst: IrInst:FieldPtr(dst: statePtr, objPtr: objPtr, structName: sname, fieldIndex: stateIdx));
@@ -1256,7 +1256,7 @@ Class is IrBuilder{
 			local String is finalVal: :nextTmp();
 			:emit(inst: IrInst:Load(dst: finalVal, slot: resSlot, ty: fty));
 			return finalVal;
-		});
+		}
 		local String is ptr: :nextTmp();
 		local String is dst: :nextTmp();
 		:emit(inst: IrInst:FieldPtr(dst: ptr, objPtr: objPtr, structName: sname, fieldIndex: fidx));
@@ -1265,7 +1265,7 @@ Class is IrBuilder{
 	}
 
 	Function of String is emitLoadLocal(String is name, IrType is ty){
-		if({ lazyLocalStateSlots:has(key: name) }, {
+		if { lazyLocalStateSlots:has(key: name) } then {
 			local String is stateSlot: lazyLocalStateSlots:get(key: name, default: '');
 			local Expression is lazyExpr: lazyLocalExprs:get(key: name, default: Expression:Unknown);
 			local String is curSt: :nextTmp();
@@ -1290,12 +1290,12 @@ Class is IrBuilder{
 			local String is initVal: :lowerLazyBodyVal(blkExpr: lazyExpr, expectedTy: ty);
 			expectedMapKeyType: prevMapK;
 			expectedMapValType: prevMapV;
-			if({ initVal == '' }, {
-				if({ ty == IrType:Ptr }, {
+			if { initVal == '' } then {
+				if { ty == IrType:Ptr } then {
 					addError(msg: "Lazy local initializer for '{{name}}' lowered to empty value.");
-				});
+				}
 				initVal: :emitDefaultVal(ty: ty);
-			});
+			}
 			:emitStoreLocal(name: name, val: initVal, ty: ty, isArc: isArc);
 			:emit(inst: IrInst:Store(slot: stateSlot, val: twoV, ty: IrType:I64));
 			lazyLocalStateSlots:set(key: name, value: stateSlot);
@@ -1303,68 +1303,68 @@ Class is IrBuilder{
 
 			local IrBlock is doneBlk: curFn:addBlock(label: doneLbl);
 			:switchBlock(blk: doneBlk);
-		});
+		}
 		local String is slot: localSlots:get(key: name, default: '');
-		if({ boxedLocals:has(key: name) }, {
+		if { boxedLocals:has(key: name) } then {
 			local String is boxPtr: :nextTmp();
 			:emit(inst: IrInst:Load(dst: boxPtr, slot: slot, ty: IrType:Ptr));
 			local String is raw: :nextTmp();
 			:emit(inst: IrInst:IrCall(dst: raw, hasDst: true, retType: IrType:Ptr, callee: 'spec_rt_box_get', argTypes: [IrType:Ptr], args: [boxPtr]));
-			if({ ty == IrType:Ptr }, { return raw; });
+			if { ty == IrType:Ptr } then { return raw; }
 			local String is dst: :nextTmp();
 			:emit(inst: IrInst:IrCast(dst: dst, val: raw, fromType: IrType:Ptr, toType: ty));
 			return dst;
-		});
+		}
 		local String is dst: :nextTmp();
 		:emit(inst: IrInst:Load(dst: dst, slot: slot, ty: ty));
 		return dst;
 	}
 
 	Function is emitStoreLocal(String is name, String is val, IrType is ty, Boolean is isArc){
-		if({ lazyLocalStateSlots:has(key: name) }, {
+		if { lazyLocalStateSlots:has(key: name) } then {
 			local String is stSlot: lazyLocalStateSlots:get(key: name, default: '');
 			local String is twoV: :nextTmp();
 			:emit(inst: IrInst:ConstInt(dst: twoV, value: 2));
 			:emit(inst: IrInst:Store(slot: stSlot, val: twoV, ty: IrType:I64));
-		});
+		}
 		local String is slot: localSlots:get(key: name, default: '');
-		if({ boxedLocals:has(key: name) }, {
+		if { boxedLocals:has(key: name) } then {
 			local String is boxPtr: :nextTmp();
 			:emit(inst: IrInst:Load(dst: boxPtr, slot: slot, ty: IrType:Ptr));
 			local String is vPtr: val;
-			if({ ty != IrType:Ptr }, {
+			if { ty != IrType:Ptr } then {
 				vPtr: :nextTmp();
 				:emit(inst: IrInst:IrCast(dst: vPtr, val: val, fromType: ty, toType: IrType:Ptr));
-			});
+			}
 			emit(inst: IrInst:IrCall(
 				dst: '', hasDst: false, retType: IrType:Void, callee: 'spec_rt_box_set',
 				argTypes: [IrType:Ptr, IrType:Ptr], args: [boxPtr, vPtr]
 			));
 			return;
-		});
-		if({ isArc && ty == IrType:Ptr && curPoolMark != '' && val != '' && val != 'null' }, {
+		}
+		if { isArc && ty == IrType:Ptr && curPoolMark != '' && val != '' && val != 'null' } then {
 			:emit(inst: IrInst:Retain(val: val));
 			:emitClaimPool(val: val);
-		});
+		}
 		:emit(inst: IrInst:Store(slot: slot, val: val, ty: ty));
 	}
 
 	Function of String is emitNewBox(String is initVal, IrType is ty, Boolean is isArc){
-		if({ isArc && initVal != '' && initVal != 'null' }, {
+		if { isArc && initVal != '' && initVal != 'null' } then {
 			:emit(inst: IrInst:Retain(val: initVal));
-		});
+		}
 		local String is valI64: initVal;
-		if({ ty == IrType:F64 }, {
+		if { ty == IrType:F64 } then {
 			local String is pTmp: :nextTmp();
 			:emit(inst: IrInst:IrCast(dst: pTmp, val: initVal, fromType: IrType:F64, toType: IrType:Ptr));
 			valI64: :nextTmp();
 			:emit(inst: IrInst:IrCast(dst: valI64, val: pTmp, fromType: IrType:Ptr, toType: IrType:I64));
-		}, {
-			if({ ty != IrType:I64 }, {
+		} else {
+			if { ty != IrType:I64 } then {
 				valI64: :nextTmp();
 				:emit(inst: IrInst:IrCast(dst: valI64, val: initVal, fromType: ty, toType: IrType:I64));
-			});
-		});
+			}
+		}
 		local String is arcConst: :nextTmp();
 		:emit(inst: IrInst:ConstBool(dst: arcConst, value: isArc));
 		local String is boxPtr: :nextTmp();
@@ -1378,26 +1378,26 @@ Class is IrBuilder{
 
 	Function of String is emitDefaultVal(IrType is ty){
 		local String is tmp: :nextTmp();
-		if({ ty == IrType:I64 }, {
+		if { ty == IrType:I64 } then {
 			:emit(inst: IrInst:ConstInt(dst: tmp, value: 0));
 			return tmp;
-		});
-		if({ ty == IrType:I8 || ty == IrType:I16 || ty == IrType:I32 || ty == IrType:I128 }, {
+		}
+		if { ty == IrType:I8 || ty == IrType:I16 || ty == IrType:I32 || ty == IrType:I128 } then {
 			:emit(inst: IrInst:ConstIntTy(dst: tmp, value: 0, ty: ty));
 			return tmp;
-		});
-		if({ ty == IrType:F64 }, {
+		}
+		if { ty == IrType:F64 } then {
 			:emit(inst: IrInst:ConstFloat(dst: tmp, text: '0.0'));
 			return tmp;
-		});
-		if({ ty == IrType:F32 }, {
+		}
+		if { ty == IrType:F32 } then {
 			:emit(inst: IrInst:ConstFloat32(dst: tmp, text: '0.0'));
 			return tmp;
-		});
-		if({ ty == IrType:I1 }, {
+		}
+		if { ty == IrType:I1 } then {
 			:emit(inst: IrInst:ConstBool(dst: tmp, value: false));
 			return tmp;
-		});
+		}
 		return 'null';
 	}
 

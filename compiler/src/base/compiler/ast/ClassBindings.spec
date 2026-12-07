@@ -33,24 +33,24 @@ Class is ClassBindings{
 			{
 				local Member is m: members:get(index: idx);
 				idx++;
-				if({ m:name == 'namespace' && m:hasInit }, {
+				if { m:name == 'namespace' && m:hasInit } then {
 					match(on: m:initExpr, when: [
 						Expression:ArrayLit: local Function([Expression] is segs){
-							if({ segs:length() > 0 }, {
+							if { segs:length() > 0 } then {
 								local Expression is last: segs:get(index: segs:length() - 1);
 								local String is lastText: match(on: last, when: [
 									Expression:StringLit: local Function of String(String is value){ return value; },
 									Expression:Ident: local Function of String(String is name){ return name; },
 									else: { '' }
 								]);
-								if({ lastText == 'sysinternal' }, {
+								if { lastText == 'sysinternal' } then {
 									isFloor: true;
-								});
-							});
+								}
+							}
 						},
 						else: {}
 					]);
-				});
+				}
 			}
 		);
 		return isFloor;
@@ -81,20 +81,20 @@ Class is ClassBindings{
 	## @param c: The class.
 	## @return: true when Enum-rooted with held members.
 	Function of Boolean is isClassModelEnum(ClassInfo is c){
-		if({ c:baseClass != 'Enum' }, {
+		if { c:baseClass != 'Enum' } then {
 			return false;
-		});
+		}
 		local Boolean is found: false;
 		while([Int is mi: 0], { !found && mi < c:members:length() }, {
 			local Member is m: c:members:get(index: mi);
-			if({ m:hasModifier(kw: Keyword:HELD) }, {
+			if { m:hasModifier(kw: Keyword:HELD) } then {
 				found: true;
-			});
+			}
 			# The tagged desugaring: the variants are
 			# nested subclasses — the base carries the tag machinery.
-			if({ !found && m:kind == MemberKind:CLASS && m:nestedClass:name != '' }, {
+			if { !found && m:kind == MemberKind:CLASS && m:nestedClass:name != '' } then {
 				found: true;
-			});
+			}
 			mi++;
 		});
 		return found;

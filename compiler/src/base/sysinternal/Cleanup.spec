@@ -41,12 +41,12 @@ Class is Cleanup{
 	Function is frameEnter(){
 		local Int is top: base:sysinternal:Mem:tlsGetI64(slot: 10);
 		local Int is cap: base:sysinternal:Mem:tlsGetI64(slot: 11);
-		if({ top == cap }, {
+		if { top == cap } then {
 			local Int is ncap: if({ cap == 0 }, { 8 }, { cap * 2 });
 			local Int is nstk: base:sysinternal:Mem:realloc(ptr: base:sysinternal:Mem:tlsGetI64(slot: 9), bytes: ncap * 8);
 			base:sysinternal:Mem:tlsSetI64(slot: 9, val: nstk);
 			base:sysinternal:Mem:tlsSetI64(slot: 11, val: ncap);
-		});
+		}
 		local Int is stk: base:sysinternal:Mem:tlsGetI64(slot: 9);
 		base:sysinternal:Mem:storeI64(ptr: stk, byteOffset: top * 8, val: 0);
 		base:sysinternal:Mem:tlsSetI64(slot: 10, val: top + 1);
@@ -60,16 +60,16 @@ Class is Cleanup{
 	## registration) and pushes it above the innermost live barrier.
 	Function is pushCleanup(Function is action){
 		local Int is addr: base:sysinternal:Mem:objToAddr(obj: action);
-		if({ addr == 0 }, { return; });
+		if { addr == 0 } then { return; }
 		base:sysinternal:Mem:retainAddr(objAddr: addr);
 		local Int is top: base:sysinternal:Mem:tlsGetI64(slot: 10);
 		local Int is cap: base:sysinternal:Mem:tlsGetI64(slot: 11);
-		if({ top == cap }, {
+		if { top == cap } then {
 			local Int is ncap: if({ cap == 0 }, { 8 }, { cap * 2 });
 			local Int is nstk: base:sysinternal:Mem:realloc(ptr: base:sysinternal:Mem:tlsGetI64(slot: 9), bytes: ncap * 8);
 			base:sysinternal:Mem:tlsSetI64(slot: 9, val: nstk);
 			base:sysinternal:Mem:tlsSetI64(slot: 11, val: ncap);
-		});
+		}
 		local Int is stk: base:sysinternal:Mem:tlsGetI64(slot: 9);
 		base:sysinternal:Mem:storeI64(ptr: stk, byteOffset: top * 8, val: addr);
 		base:sysinternal:Mem:tlsSetI64(slot: 10, val: top + 1);
@@ -82,52 +82,52 @@ Class is Cleanup{
 	## frames would unwind instantly) and restored afterwards.
 	Function is frameExit(){
 		local Int is top: base:sysinternal:Mem:tlsGetI64(slot: 10);
-		if({ top == 0 }, { return; });
+		if { top == 0 } then { return; }
 		local Int is stk: base:sysinternal:Mem:tlsGetI64(slot: 9);
 		local Int is barrierIdx: -1;
 		local Int is i: top - 1;
-		while({ i >= 0 && barrierIdx == -1 }, {
-			if({ base:sysinternal:Mem:loadI64(ptr: stk, byteOffset: i * 8) == 0 }, {
+		while { i >= 0 && barrierIdx == -1 } {
+			if { base:sysinternal:Mem:loadI64(ptr: stk, byteOffset: i * 8) == 0 } then {
 				barrierIdx: i;
-			});
+			}
 			i: i - 1;
-		});
+		}
 		local Int is stop: if({ barrierIdx == -1 }, { 0 }, { barrierIdx });
 		local Int is pend: base:sysinternal:Mem:tlsGetI64(slot: 15);
-		if({ pend != 0 }, {
+		if { pend != 0 } then {
 			base:sysinternal:Mem:tlsSetI64(slot: 15, val: 0);
-		});
+		}
 		local Int is j: top - 1;
-		while({ j >= stop }, {
+		while { j >= stop } {
 			local Int is addr: base:sysinternal:Mem:loadI64(ptr: stk, byteOffset: j * 8);
-			if({ addr != 0 }, {
+			if { addr != 0 } then {
 				:invokeCleanup(cb: base:sysinternal:Mem:addrToObj(addr: addr));
 				base:sysinternal:Mem:releaseAddr(objAddr: addr);
-			});
+			}
 			j: j - 1;
-		});
+		}
 		base:sysinternal:Mem:tlsSetI64(slot: 10, val: stop);
-		if({ pend != 0 }, {
+		if { pend != 0 } then {
 			base:sysinternal:Mem:tlsSetI64(slot: 15, val: pend);
-		});
+		}
 	}
 
 	Function is threadCleanup(){
 		local Int is top: base:sysinternal:Mem:tlsGetI64(slot: 10);
 		local Int is stk: base:sysinternal:Mem:tlsGetI64(slot: 9);
-		if({ stk != 0 }, {
+		if { stk != 0 } then {
 			local Int is i: top - 1;
-			while({ i >= 0 }, {
+			while { i >= 0 } {
 				local Int is addr: base:sysinternal:Mem:loadI64(ptr: stk, byteOffset: i * 8);
-				if({ addr != 0 }, {
+				if { addr != 0 } then {
 					base:sysinternal:Mem:releaseAddr(objAddr: addr);
-				});
+				}
 				i: i - 1;
-			});
+			}
 			base:sysinternal:Mem:free(ptr: stk);
 			base:sysinternal:Mem:tlsSetI64(slot: 9, val: 0);
 			base:sysinternal:Mem:tlsSetI64(slot: 10, val: 0);
 			base:sysinternal:Mem:tlsSetI64(slot: 11, val: 0);
-		});
+		}
 	}
 }

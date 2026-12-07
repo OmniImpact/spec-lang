@@ -21,7 +21,7 @@ Class is IrHeldAndLazyBuilder{
 
 	Function is buildHeldEnsure(String is sname, Member is m){
 		local IrType is hty: b:irTypeFor(specType: m:memberType:name);
-		if({ hty == IrType:Void }, { hty: IrType:Ptr; });
+		if { hty == IrType:Void } then { hty: IrType:Ptr; }
 		local String is fnName: "{{sname}}_{{m:name}}__ensure";
 		local IrFunction is fn: IrFunction(name: fnName, retType: hty);
 		fn:sourceFile: b:currentSourceFile;
@@ -82,35 +82,35 @@ Class is IrHeldAndLazyBuilder{
 
 		local IrBlock is initBlk: fn:addBlock(label: initLbl);
 		b:switchBlock(blk: initBlk);
-		if({ m:hasInit }, {
+		if { m:hasInit } then {
 			local String is prevMapK: b:expectedMapKeyType;
 			local String is prevMapV: b:expectedMapValType;
-			if({ m:memberType:name == 'Map' && m:memberType:params:length() >= 1 }, {
+			if { m:memberType:name == 'Map' && m:memberType:params:length() >= 1 } then {
 				local Type is kp: m:memberType:params:get(index: 0);
 				b:expectedMapKeyType: kp:name;
-				if({ m:memberType:params:length() >= 2 }, {
+				if { m:memberType:params:length() >= 2 } then {
 					local Type is vp: m:memberType:params:get(index: 1);
 					b:expectedMapValType: vp:name;
-				});
-			});
+				}
+			}
 			local String is iv: b:lowerExpr(expr: m:initExpr);
 			b:expectedMapKeyType: prevMapK;
 			b:expectedMapValType: prevMapV;
-			if({ iv == '' }, {
-				if({ hty == IrType:Ptr }, {
+			if { iv == '' } then {
+				if { hty == IrType:Ptr } then {
 					b:addError(msg: "Held field initializer for {{sname}}:{{m:name}} lowered to empty value.");
-				});
+				}
 				iv: b:emitDefaultVal(ty: hty);
-			});
-			if({ hty == IrType:Ptr && iv != 'null' }, {
+			}
+			if { hty == IrType:Ptr && iv != 'null' } then {
 				b:emit(inst: IrInst:Retain(val: iv));
 				b:emit(inst: IrInst:IrCall(
 					dst: '', hasDst: false, retType: IrType:Void,
 					callee: 'spec_rt_mark_immortal', argTypes: [IrType:Ptr], args: [iv]
 				));
-			});
+			}
 			b:emit(inst: IrInst:Store(slot: valGlob, val: iv, ty: hty));
-		});
+		}
 		b:emit(inst: IrInst:IrCall(
 			dst: '', hasDst: false, retType: IrType:Void,
 			callee: '__spec_mem_atomic_store_i64', argTypes: [IrType:I64, IrType:I64], args: [stateAddr, twoVal]
@@ -132,9 +132,9 @@ Class is IrHeldAndLazyBuilder{
 		b:switchBlock(blk: doneBlk);
 		local String is res: b:nextTmp();
 		b:emit(inst: IrInst:Load(dst: res, slot: valGlob, ty: hty));
-		if({ hty == IrType:Ptr }, {
+		if { hty == IrType:Ptr } then {
 			b:emit(inst: IrInst:Retain(val: res));
-		});
+		}
 		b:emitPoolExit();
 		b:curPoolMark: '';
 		b:terminate(inst: IrInst:Ret(hasVal: true, val: res, ty: hty));
@@ -145,7 +145,7 @@ Class is IrHeldAndLazyBuilder{
 		local IrStruct is st: b:mod:findStruct(name: sname);
 		local Int is valIdx: st:fieldIndex(name: m:name);
 		local Int is stateIdx: st:fieldIndex(name: '_lazy_state_' . m:name);
-		if({ valIdx < 0 || stateIdx < 0 }, { return; });
+		if { valIdx < 0 || stateIdx < 0 } then { return; }
 		local IrType is fty: st:fieldTypes:get(index: valIdx);
 		local Boolean is fIsArc: st:fieldIsArc:get(index: valIdx);
 		local String is fnName: "{{sname}}_{{m:name}}__lazy_init";
@@ -252,27 +252,27 @@ Class is IrHeldAndLazyBuilder{
 		b:curLazyStateResetSlot: resetSlot;
 		local String is prevMapK: b:expectedMapKeyType;
 		local String is prevMapV: b:expectedMapValType;
-		if({ m:memberType:name == 'Map' && m:memberType:params:length() >= 1 }, {
+		if { m:memberType:name == 'Map' && m:memberType:params:length() >= 1 } then {
 			local Type is mkp0: m:memberType:params:get(index: 0);
 			b:expectedMapKeyType: mkp0:name;
-			if({ m:memberType:params:length() >= 2 }, {
+			if { m:memberType:params:length() >= 2 } then {
 				local Type is mkp1: m:memberType:params:get(index: 1);
 				b:expectedMapValType: mkp1:name;
-			});
-		});
+			}
+		}
 		local String is iv: lowerLazyBodyVal(blkExpr: getLazyBodyExpr(expr: m:initExpr), expectedTy: fty);
 		b:expectedMapKeyType: prevMapK;
 		b:expectedMapValType: prevMapV;
-		if({ iv == '' }, {
-			if({ fty == IrType:Ptr }, {
+		if { iv == '' } then {
+			if { fty == IrType:Ptr } then {
 				b:addError(msg: "Lazy field initializer for {{sname}}:{{m:name}} lowered to empty value.");
-			});
+			}
 			iv: b:emitDefaultVal(ty: fty);
-		});
+		}
 		b:curLazyStateResetSlot: '';
-		if({ fIsArc && iv != '' && iv != 'null' }, {
+		if { fIsArc && iv != '' && iv != 'null' } then {
 			b:emit(inst: IrInst:Retain(val: iv));
-		});
+		}
 		b:emit(inst: IrInst:Store(slot: valPtr, val: iv, ty: fty));
 		b:emit(inst: IrInst:IrCall(
 			dst: '', hasDst: false, retType: IrType:Void,
@@ -288,84 +288,84 @@ Class is IrHeldAndLazyBuilder{
 
 	local Function of String is findParentMethodImplVisited(String is clsName, String is methodName, String is suffix, Map of Boolean is visited){
 		local String is lookupKey: clsName;
-		if({ !b:clsMap:has(key: lookupKey) && b:structToQName:has(key: lookupKey) }, {
+		if { !b:clsMap:has(key: lookupKey) && b:structToQName:has(key: lookupKey) } then {
 			lookupKey: b:structToQName:get(key: lookupKey, default: lookupKey);
-		});
-		if({ !b:clsMap:has(key: lookupKey) || visited:has(key: lookupKey) }, { return ''; });
+		}
+		if { !b:clsMap:has(key: lookupKey) || visited:has(key: lookupKey) } then { return ''; }
 		visited:set(key: lookupKey, value: true);
 		local ClassInfo is cls: b:clsMap:get(key: lookupKey, default: ClassInfo(name: '', baseClass: '', members: []));
 		local String is selfKey: b:fullClassKey(cls: cls);
 		visited:set(key: selfKey, value: true);
 		local String is found: '';
 		local Int is bi: 0;
-		while({ found == '' && bi < cls:baseClasses:length() }, {
+		while { found == '' && bi < cls:baseClasses:length() } {
 			local String is bname: cls:baseClasses:get(index: bi);
 			local ClassInfo is bcls: b:resolveBaseClass(cls: cls, bname: bname, clsMap: b:clsMap);
 			local String is bkey: b:fullClassKey(cls: bcls);
-			if({ bcls:name != '' && bkey != selfKey && !visited:has(key: bkey) }, {
+			if { bcls:name != '' && bkey != selfKey && !visited:has(key: bkey) } then {
 				local Int is mi: 0;
-				while({ found == '' && mi < bcls:members:length() }, {
+				while { found == '' && mi < bcls:members:length() } {
 					local Member is m: bcls:members:get(index: mi);
-					if({ m:kind == MemberKind:METHOD && m:name == methodName && !m:hasModifier(kw: Keyword:HELD) }, {
+					if { m:kind == MemberKind:METHOD && m:name == methodName && !m:hasModifier(kw: Keyword:HELD) } then {
 						found: "{{b:irStructNameForClass(cls: bcls)}}_{{methodName}}{{suffix}}";
-					});
+					}
 					mi++;
-				});
-				if({ found == '' }, {
+				}
+				if { found == '' } then {
 					found: findParentMethodImplVisited(clsName: bkey, methodName: methodName, suffix: suffix, visited: visited);
-				});
-			});
+				}
+			}
 			bi++;
-		});
-		if({ found == '' && cls:baseClasses:length() == 0 && cls:name != 'Class' && cls:name != 'Any' && b:clsMap:has(key: 'Class') }, {
+		}
+		if { found == '' && cls:baseClasses:length() == 0 && cls:name != 'Class' && cls:name != 'Any' && b:clsMap:has(key: 'Class') } then {
 			local ClassInfo is rootCls: b:clsMap:get(key: 'Class', default: ClassInfo(name: '', baseClass: '', members: []));
 			local Int is rmi: 0;
-			while({ found == '' && rmi < rootCls:members:length() }, {
+			while { found == '' && rmi < rootCls:members:length() } {
 				local Member is rm: rootCls:members:get(index: rmi);
-				if({ rm:kind == MemberKind:METHOD && rm:name == methodName && !rm:hasModifier(kw: Keyword:HELD) }, {
+				if { rm:kind == MemberKind:METHOD && rm:name == methodName && !rm:hasModifier(kw: Keyword:HELD) } then {
 					found: "{{b:irStructNameForClass(cls: rootCls)}}_{{methodName}}{{suffix}}";
-				});
+				}
 				rmi++;
-			});
-		});
+			}
+		}
 		return found;
 	}
 
 	Function of String is findHeldResolver(String is clsName){
 		local String is qn: '' . clsName;
-		if({ b:clsQNameMap:has(key: clsName) }, {
+		if { b:clsQNameMap:has(key: clsName) } then {
 			qn: b:clsQNameMap:get(key: clsName, default: '');
-		});
+		}
 		local String is sn: b:cStructName(qname: qn);
-		if({ b:heldResolvers:has(key: sn) }, {
+		if { b:heldResolvers:has(key: sn) } then {
 			return b:heldResolvers:get(key: sn, default: '');
-		});
-		if({ !b:clsMap:has(key: qn) }, { return ''; });
+		}
+		if { !b:clsMap:has(key: qn) } then { return ''; }
 		local ClassInfo is cls: b:clsMap:get(key: qn, default: ClassInfo(name: '', baseClass: '', members: []));
 		local String is found: '';
 		local Int is bi: 0;
-		while({ found == '' && bi < cls:baseClasses:length() }, {
+		while { found == '' && bi < cls:baseClasses:length() } {
 			local String is bname: cls:baseClasses:get(index: bi);
 			local ClassInfo is bcls: b:resolveBaseClass(cls: cls, bname: bname, clsMap: b:clsMap);
-			if({ b:fullClassKey(cls: bcls) != b:fullClassKey(cls: cls) }, {
+			if { b:fullClassKey(cls: bcls) != b:fullClassKey(cls: cls) } then {
 				found: findHeldResolver(clsName: b:irStructNameForClass(cls: bcls));
-			});
+			}
 			bi++;
-		});
+		}
 		return found;
 	}
 
 	Function is buildHeldResolvers(){
 		local Array of String is rKeys: b:heldResolverRetTypes:keys();
-		times(count: rKeys:length(), worker: local Function(Int is ri){
+		times rKeys:length() { (Int is ri)
 			local String is rSym: rKeys:get(index: ri, default: '');
 			local Type is retTypeNode: b:heldResolverRetTypes:get(key: rSym, default: Type:EMPTY);
 			local IrType is resTy: b:irTypeForNode(t: retTypeNode);
-			if({ resTy == IrType:Void }, { resTy: IrType:Ptr; });
+			if { resTy == IrType:Void } then { resTy: IrType:Ptr; }
 			local Boolean is resArc: b:isArcTypeNode(t: retTypeNode);
 			buildHeldMissingFn(rSym: rSym, resTy: resTy);
 			buildHeldResolveWrapper(rSym: rSym, resTy: resTy, resArc: resArc);
-		});
+		}
 	}
 
 	local Function is buildHeldMissingFn(String is rSym, IrType is resTy){
@@ -440,7 +440,7 @@ Class is IrHeldAndLazyBuilder{
 		b:emit(inst: IrInst:ConstInt(dst: kk, value: 0));
 		local String is vk: b:nextTmp();
 		local Int is vkVal: 0;
-		if({ resArc }, { vkVal: 1; });
+		if { resArc } then { vkVal: 1; }
 		b:emit(inst: IrInst:ConstInt(dst: vk, value: vkVal));
 		local String is newMap: b:nextTmp();
 		b:emit(inst: IrInst:AllocObj(dst: newMap, structName: 'Map', destroyFn: b:destroyFnFor(structName: 'Map')));
@@ -472,7 +472,7 @@ Class is IrHeldAndLazyBuilder{
 			callee: 'Map_get', argTypes: [IrType:Ptr, IrType:Ptr, IrType:Ptr], args: [cache1, '%p_name', 'null']
 		));
 		local String is hitVal: b:castIfNeeded(val: hitRaw, fromTy: IrType:Ptr, toTy: resTy);
-		if({ resArc && hitVal != 'null' }, { b:emit(inst: IrInst:Retain(val: hitVal)); });
+		if { resArc && hitVal != 'null' } then { b:emit(inst: IrInst:Retain(val: hitVal)); }
 		b:emitPoolExit();
 		b:terminate(inst: IrInst:Ret(hasVal: true, val: hitVal, ty: resTy));
 
@@ -496,7 +496,7 @@ Class is IrHeldAndLazyBuilder{
 			dst: '', hasDst: false, retType: IrType:Void,
 			callee: 'Map_set', argTypes: [IrType:Ptr, IrType:Ptr, IrType:Ptr], args: [cache1, '%p_name', setRaw]
 		));
-		if({ resArc && resolved != 'null' }, { b:emit(inst: IrInst:Retain(val: resolved)); });
+		if { resArc && resolved != 'null' } then { b:emit(inst: IrInst:Retain(val: resolved)); }
 		b:emitPoolExit();
 		b:curPoolMark: '';
 		b:terminate(inst: IrInst:Ret(hasVal: true, val: resolved, ty: resTy));
@@ -507,22 +507,22 @@ Class is IrHeldAndLazyBuilder{
 		local Boolean is res: false;
 		match(on: expr, when: [
 			Expression:Call: local Function(CallData is call){
-				if({ call:args:length() >= 1 }, {
+				if { call:args:length() >= 1 } then {
 					local Boolean is isLazyProv: call:bareProvider == 'Lazy' || call:bareProvider:endsWith(suffix: ':Lazy');
-					if({ call:name == 'lazy' && (isLazyProv || call:target:getSemType():baseName() == 'Lazy' || call:isBareCall) }, {
+					if { call:name == 'lazy' && (isLazyProv || call:target:getSemType():baseName() == 'Lazy' || call:isBareCall) } then {
 						res: true;
-					});
-					if({ call:name == 'eval' }, {
+					}
+					if { call:name == 'eval' } then {
 						match(on: call:target, when: [
 							Expression:Path: local Function([String] is segs){
 								local Int is n: segs:length();
-								if({ n >= 2 && segs:get(index: n - 1) == 'Lazy' && segs:get(index: n - 2) == 'sysinternal' }, {
+								if { n >= 2 && segs:get(index: n - 1) == 'Lazy' && segs:get(index: n - 2) == 'sysinternal' } then {
 									res: true;
-								});
+								}
 							}
 						], default: {});
-					});
-				});
+					}
+				}
 			}
 		], default: {});
 		return res;
@@ -531,9 +531,9 @@ Class is IrHeldAndLazyBuilder{
 	Function of Expression is getLazyBodyExpr(Expression is expr){
 		return match(on: expr, when: [
 			Expression:Call: local Function of Expression(CallData is call){
-				if({ call:args:length() > 0 }, {
+				if { call:args:length() > 0 } then {
 					return call:args:get(index: 0):value;
-				});
+				}
 				return Expression:Unknown;
 			},
 			else: { Expression:Unknown }
@@ -542,7 +542,7 @@ Class is IrHeldAndLazyBuilder{
 
 	Function of String is lowerLazyBodyVal(Expression is blkExpr, IrType is expectedTy){
 		local IrType is resTy: expectedTy;
-		if({ resTy == IrType:Void }, { resTy: IrType:Ptr; });
+		if { resTy == IrType:Void } then { resTy: IrType:Ptr; }
 		local String is _rtmp: b:nextTmp();
 		local String is resSlot: "%lazy_res_{{b:tmpCounter}}";
 		b:emit(inst: IrInst:Alloca(slot: resSlot, ty: resTy));
@@ -562,35 +562,35 @@ Class is IrHeldAndLazyBuilder{
 				b:pushScope();
 				local Int is lastIdx: bd:length() - 1;
 				local Int is i: 0;
-				while({ i < lastIdx && !b:blkTerminated }, {
+				while { i < lastIdx && !b:blkTerminated } {
 					b:lowerStmt(stmt: bd:get(index: i));
 					i++;
-				});
-				if({ lastIdx >= 0 && !b:blkTerminated }, {
+				}
+				if { lastIdx >= 0 && !b:blkTerminated } then {
 					local Statement is lastStmt: bd:get(index: lastIdx);
 					match(on: lastStmt, when: [
 						Statement:Expr: local Function(Expression is es){
 							local IrType is ety: b:irTypeForSem(st: es:getSemType());
 							local String is ev: b:lowerExpr(expr: es);
 							ev: b:castIfNeeded(val: ev, fromTy: ety, toTy: resTy);
-							if({ ev != '' }, {
+							if { ev != '' } then {
 								b:emit(inst: IrInst:Store(slot: resSlot, val: ev, ty: resTy));
-							});
+							}
 						},
 						Statement:Return: local Function(Expression is re, Boolean is hr){
-							if({ hr }, {
+							if { hr } then {
 								local IrType is rty: b:irTypeForSem(st: re:getSemType());
 								local String is rv: b:lowerExpr(expr: re);
 								rv: b:castIfNeeded(val: rv, fromTy: rty, toTy: resTy);
-								if({ rv != '' }, {
+								if { rv != '' } then {
 									b:emit(inst: IrInst:Store(slot: resSlot, val: rv, ty: resTy));
-								});
-							});
+								}
+							}
 						}
 					], default: {
 						b:lowerStmt(stmt: lastStmt);
 					});
-				});
+				}
 				b:popScope();
 			}
 		], default: {
@@ -612,9 +612,9 @@ Class is IrHeldAndLazyBuilder{
 		b:inlineReturnEndLbl: prevRetEnd;
 		b:inlineReturnTy: prevRetTy;
 
-		if({ !b:blkTerminated }, {
+		if { !b:blkTerminated } then {
 			b:terminate(inst: IrInst:Br(target: endLbl));
-		});
+		}
 		local IrBlock is endBlk: b:curFn:addBlock(label: endLbl);
 		b:switchBlock(blk: endBlk);
 		local String is finalVal: b:nextTmp();
@@ -624,7 +624,7 @@ Class is IrHeldAndLazyBuilder{
 
 	Function is emitMarkLazyFieldDone(String is objPtr, String is sname, IrStruct is st, String is fieldName){
 		local Int is stateIdx: st:fieldIndex(name: '_lazy_state_' . fieldName);
-		if({ stateIdx >= 0 }, {
+		if { stateIdx >= 0 } then {
 			local String is statePtr: b:nextTmp();
 			b:emit(inst: IrInst:FieldPtr(dst: statePtr, objPtr: objPtr, structName: sname, fieldIndex: stateIdx));
 			local String is stateAddr: b:nextTmp();
@@ -635,7 +635,7 @@ Class is IrHeldAndLazyBuilder{
 				dst: '', hasDst: false, retType: IrType:Void,
 				callee: '__spec_mem_atomic_store_i64', argTypes: [IrType:I64, IrType:I64], args: [stateAddr, twoV]
 			));
-		});
+		}
 	}
 
 }

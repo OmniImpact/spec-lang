@@ -12,20 +12,20 @@ Class is RuntimePrelude{
 	];
 
 	local Function of String is resolveRuntimeDir(){
-		if({ fileExists(path: 'compiler/runtime/pal_headers.h') }, {
+		if { fileExists(path: 'compiler/runtime/pal_headers.h') } then {
 			return 'compiler/runtime';
-		});
+		}
 		local String is exeDir: Dir:exeDir();
-		if({ exeDir != '' }, {
+		if { exeDir != '' } then {
 			local String is sibling: exeDir . '/../compiler/runtime';
-			if({ fileExists(path: sibling . '/pal_headers.h') }, {
+			if { fileExists(path: sibling . '/pal_headers.h') } then {
 				return sibling;
-			});
+			}
 			local String is localSub: exeDir . '/compiler/runtime';
-			if({ fileExists(path: localSub . '/pal_headers.h') }, {
+			if { fileExists(path: localSub . '/pal_headers.h') } then {
 				return localSub;
-			});
-		});
+			}
+		}
 		return '';
 	}
 
@@ -35,13 +35,13 @@ Class is RuntimePrelude{
 
 	Function of String is emitHeader(){
 		local Str is dir: :resolveRuntimeDir();
-		if({ dir == '' }, { return ''; });
+		if { dir == '' } then { return ''; }
 		return :readPart(dir: dir, name: 'pal_headers.h');
 	}
 
 	Function of String is emitBody(){
 		local Str is dir: :resolveRuntimeDir();
-		if({ dir == '' }, { return ''; });
+		if { dir == '' } then { return ''; }
 		local [Str] is parts: [
 			'pal_core.c',
 			'pal_dir.c',
@@ -56,24 +56,24 @@ Class is RuntimePrelude{
 			'pal_vulkan.c'
 		];
 		local Array of String is chunks: Array();
-		times(count: parts:length(), worker: local Function(Int is i){
+		times parts:length() { (Int is i)
 			chunks:add(item: :readPart(dir: dir, name: parts:get(index: i)));
-		});
+		}
 		return chunks:join(separator: '');
 	}
 
 	Function of String is emitRuntime(){
 		local String is dir: :resolveRuntimeDir();
-		if({ dir != '' }, {
+		if { dir != '' } then {
 			return :emitHeader() . "\n" . :emitBody();
-		});
-		if({ fileExists(path: 'bootstrap/spec_runtime.c') }, {
+		}
+		if { fileExists(path: 'bootstrap/spec_runtime.c') } then {
 			return fileRead(path: 'bootstrap/spec_runtime.c', default: '');
-		});
+		}
 		local String is exeDir: Dir:exeDir();
-		if({ exeDir != '' && fileExists(path: exeDir . '/../bootstrap/spec_runtime.c') }, {
+		if { exeDir != '' && fileExists(path: exeDir . '/../bootstrap/spec_runtime.c') } then {
 			return fileRead(path: exeDir . '/../bootstrap/spec_runtime.c', default: '');
-		});
+		}
 		return '';
 	}
 }

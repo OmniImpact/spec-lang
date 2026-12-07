@@ -67,68 +67,68 @@ Class is LlvmInstEmitter{
 		local Int is tBits: irIntBits(ty: toType);
 		local Boolean is fFloat: isFloatIr(ty: fromType);
 		local Boolean is tFloat: isFloatIr(ty: toType);
-		if({ fromType == toType }, {
-			if({ fFloat }, { return "{{dst}} = fadd {{tt}} 0.0, {{val}}"; });
-			if({ fBits > 0 }, { return "{{dst}} = add {{tt}} 0, {{val}}"; });
+		if { fromType == toType } then {
+			if { fFloat } then { return "{{dst}} = fadd {{tt}} 0.0, {{val}}"; }
+			if { fBits > 0 } then { return "{{dst}} = add {{tt}} 0, {{val}}"; }
 			return "{{dst}} = bitcast {{ft}} {{val}} to {{tt}}";
-		});
-		if({ fBits > 0 && tBits > 0 }, {
-			if({ toType == IrType:I1 }, { return "{{dst}} = icmp ne {{ft}} {{val}}, 0"; });
-			if({ fromType == IrType:I1 }, { return "{{dst}} = zext i1 {{val}} to {{tt}}"; });
-			if({ fBits > tBits }, { return "{{dst}} = trunc {{ft}} {{val}} to {{tt}}"; });
-			if({ isUnsigned }, { return "{{dst}} = zext {{ft}} {{val}} to {{tt}}"; });
+		}
+		if { fBits > 0 && tBits > 0 } then {
+			if { toType == IrType:I1 } then { return "{{dst}} = icmp ne {{ft}} {{val}}, 0"; }
+			if { fromType == IrType:I1 } then { return "{{dst}} = zext i1 {{val}} to {{tt}}"; }
+			if { fBits > tBits } then { return "{{dst}} = trunc {{ft}} {{val}} to {{tt}}"; }
+			if { isUnsigned } then { return "{{dst}} = zext {{ft}} {{val}} to {{tt}}"; }
 			return "{{dst}} = sext {{ft}} {{val}} to {{tt}}";
-		});
-		if({ fFloat && tFloat }, {
-			if({ fromType == IrType:F32 }, { return "{{dst}} = fpext float {{val}} to double"; });
+		}
+		if { fFloat && tFloat } then {
+			if { fromType == IrType:F32 } then { return "{{dst}} = fpext float {{val}} to double"; }
 			return "{{dst}} = fptrunc double {{val}} to float";
-		});
-		if({ fBits > 0 && tFloat }, {
-			if({ isUnsigned || fromType == IrType:I1 }, { return "{{dst}} = uitofp {{ft}} {{val}} to {{tt}}"; });
+		}
+		if { fBits > 0 && tFloat } then {
+			if { isUnsigned || fromType == IrType:I1 } then { return "{{dst}} = uitofp {{ft}} {{val}} to {{tt}}"; }
 			return "{{dst}} = sitofp {{ft}} {{val}} to {{tt}}";
-		});
-		if({ fFloat && tBits > 0 }, {
-			if({ toType == IrType:I1 }, { return "{{dst}} = fcmp one {{ft}} {{val}}, 0.0"; });
-			if({ isUnsigned }, { return "{{dst}} = fptoui {{ft}} {{val}} to {{tt}}"; });
+		}
+		if { fFloat && tBits > 0 } then {
+			if { toType == IrType:I1 } then { return "{{dst}} = fcmp one {{ft}} {{val}}, 0.0"; }
+			if { isUnsigned } then { return "{{dst}} = fptoui {{ft}} {{val}} to {{tt}}"; }
 			return "{{dst}} = fptosi {{ft}} {{val}} to {{tt}}";
-		});
-		if({ fBits > 0 && toType == IrType:Ptr }, { return "{{dst}} = inttoptr {{ft}} {{val}} to ptr"; });
-		if({ fromType == IrType:Ptr && tBits > 0 }, { return "{{dst}} = ptrtoint ptr {{val}} to {{tt}}"; });
-		if({ fromType == IrType:F64 && toType == IrType:Ptr }, {
+		}
+		if { fBits > 0 && toType == IrType:Ptr } then { return "{{dst}} = inttoptr {{ft}} {{val}} to ptr"; }
+		if { fromType == IrType:Ptr && tBits > 0 } then { return "{{dst}} = ptrtoint ptr {{val}} to {{tt}}"; }
+		if { fromType == IrType:F64 && toType == IrType:Ptr } then {
 			local String is bits64: "{{dst}}_bits";
 			return "{{bits64}} = bitcast double {{val}} to i64\n  {{dst}} = inttoptr i64 {{bits64}} to ptr";
-		});
-		if({ fromType == IrType:Ptr && toType == IrType:F64 }, {
+		}
+		if { fromType == IrType:Ptr && toType == IrType:F64 } then {
 			local String is bits64: "{{dst}}_bits";
 			return "{{bits64}} = ptrtoint ptr {{val}} to i64\n  {{dst}} = bitcast i64 {{bits64}} to double";
-		});
-		if({ fromType == IrType:F32 && toType == IrType:Ptr }, {
+		}
+		if { fromType == IrType:F32 && toType == IrType:Ptr } then {
 			local String is bits32: "{{dst}}_bits";
 			return "{{bits32}} = bitcast float {{val}} to i32\n  {{dst}} = inttoptr i32 {{bits32}} to ptr";
-		});
-		if({ fromType == IrType:Ptr && toType == IrType:F32 }, {
+		}
+		if { fromType == IrType:Ptr && toType == IrType:F32 } then {
 			local String is bits32: "{{dst}}_bits";
 			return "{{bits32}} = ptrtoint ptr {{val}} to i32\n  {{dst}} = bitcast i32 {{bits32}} to float";
-		});
+		}
 		return "{{dst}} = bitcast {{ft}} {{val}} to {{tt}}";
 	}
 
 	Function of Int is internDebugFile(String is path){
 		local String is norm: if({ path != '' }, { path }, { '<spec>' });
-		if({ dbgFileIds:has(key: norm) }, {
+		if { dbgFileIds:has(key: norm) } then {
 			return dbgFileIds:get(key: norm, default: 0);
-		});
+		}
 		local Int is lastSlash: -1;
 		local Int is n: norm:length();
-		times(count: n, worker: local Function(Int is idx){
-			if({ norm:byteAt(index: idx, default: 0) == 47 }, { lastSlash: idx; });
-		});
+		times n { (Int is idx)
+			if { norm:byteAt(index: idx, default: 0) == 47 } then { lastSlash: idx; }
+		}
 		local String is dir: '.';
 		local String is file: norm;
-		if({ lastSlash >= 0 }, {
+		if { lastSlash >= 0 } then {
 			dir: if({ lastSlash == 0 }, { '/' }, { norm:substring(start: 0, end: lastSlash) });
 			file: norm:substring(start: lastSlash + 1, end: n);
-		});
+		}
 		local Int is id: dbgNodes:length();
 		local String is escFile: escapeDebugStr(s: file);
 		local String is escDir: escapeDebugStr(s: dir);
@@ -140,9 +140,9 @@ Class is LlvmInstEmitter{
 	Function of Int is internDebugLoc(Int is spId, Int is line){
 		local Int is effLine: if({ line > 0 }, { line }, { 1 });
 		local String is key: "{{spId}}:{{effLine}}";
-		if({ dbgLocIds:has(key: key) }, {
+		if { dbgLocIds:has(key: key) } then {
 			return dbgLocIds:get(key: key, default: 0);
-		});
+		}
 		local Int is id: dbgNodes:length();
 		dbgNodes:push(item: "!{{id}} = !DILocation(line: {{effLine}}, column: 1, scope: !{{spId}})");
 		dbgLocIds:set(key: key, value: id);
@@ -152,31 +152,31 @@ Class is LlvmInstEmitter{
 	local Function of String is escapeDebugStr(String is s){
 		local Array of String is parts: Array();
 		local Int is len: s:length();
-		times(count: len, worker: local Function(Int is i){
+		times len { (Int is i)
 			local Int is b: s:byteAt(index: i, default: 0);
-			if({ b == 34 }, {
+			if { b == 34 } then {
 				parts:add(item: '\\"');
-			}, {
-				if({ b == 92 }, {
+			} else {
+				if { b == 92 } then {
 					parts:add(item: '\\\\');
-				}, {
+				} else {
 					parts:add(item: s:substring(start: i, end: i + 1));
-				});
-			});
-		});
+				}
+			}
+		}
 		return parts:join(separator: '');
 	}
 
 	local Function of String is appendDbgToInst(String is ir, Int is locId){
 		local String is suffix: ", !dbg !{{locId}}";
 		local Array of String is parts: ir:split(delimiter: "\n");
-		if({ parts:length() <= 1 }, {
+		if { parts:length() <= 1 } then {
 			return "{{ir}}{{suffix}}";
-		});
+		}
 		local Array of String is out: Array();
-		times(count: parts:length(), worker: local Function(Int is pi){
+		times parts:length() { (Int is pi)
 			out:add(item: "{{parts:get(index: pi, default: '')}}{{suffix}}");
-		});
+		}
 		return out:join(separator: "\n");
 	}
 
@@ -209,36 +209,36 @@ Class is LlvmInstEmitter{
 		local Str is hex: '0123456789ABCDEF';
 		local Array of String is parts: Array();
 		local Int is len: s:length();
-		times(count: len, worker: local Function(Int is i){
+		times len { (Int is i)
 			local Int is b: s:byteAt(index: i, default: 0);
-			if({ b < 32 || b >= 127 || b == 34 || b == 92 }, {
+			if { b < 32 || b >= 127 || b == 34 || b == 92 } then {
 				local Int is hi: (b >> 4) & 15;
 				local Int is lo: b & 15;
 				parts:add(item: "\\{{hex:substring(start: hi, end: hi + 1)}}{{hex:substring(start: lo, end: lo + 1)}}");
-			}, {
+			} else {
 				parts:add(item: s:substring(start: i, end: i + 1));
-			});
-		});
+			}
+		}
 		return parts:join(separator: '');
 	}
 
 	Function of String is emitFunction(IrFunction is fn, Boolean is availableExternally: false){
 		local String is retStr: llvmType(ty: fn:retType);
 		local Array of String is paramParts: Array();
-		times(count: fn:params:length(), worker: local Function(Int is pi){
+		times fn:params:length() { (Int is pi)
 			local IrParam is p: fn:params:get(index: pi);
 			paramParts:add(item: "{{llvmType(ty: p:ty)}} {{p:name}}");
-		});
+		}
 		local String is paramsStr: paramParts:join(separator: ', ');
 
-		if({ fn:isExternal }, {
+		if { fn:isExternal } then {
 			return "declare {{retStr}} @{{fn:name}}({{paramsStr}})\n";
-		});
+		}
 
 		local String is inlineAttr: if({ fn:alwaysInline && !debugMode }, { ' alwaysinline' }, { '' });
 		local Int is spId: -1;
 		local String is spAttr: '';
-		if({ debugMode && fn:sourceFile != '' }, {
+		if { debugMode && fn:sourceFile != '' } then {
 			local Int is fileId: internDebugFile(path: fn:sourceFile);
 			local Int is fnLine: if({ fn:line > 0 }, { fn:line }, { 1 });
 			spId: dbgNodes:length();
@@ -246,33 +246,33 @@ Class is LlvmInstEmitter{
 			local String is spNode: "!{{spId}} = distinct !DISubprogram(name: \"{{escFn}}\", scope: !{{fileId}}, file: !{{fileId}}, line: {{fnLine}}, type: !2, scopeLine: {{fnLine}}, spFlags: DISPFlagDefinition, unit: !0)";
 			dbgNodes:push(item: spNode);
 			spAttr: " !dbg !{{spId}}";
-		});
+		}
 
 		local String is linkage: if({ availableExternally }, { 'available_externally ' }, { '' });
 		local Array of String is out: Array(["define {{linkage}}{{retStr}} @{{fn:name}}({{paramsStr}}){{inlineAttr}}{{spAttr}} {\n"]);
-		times(count: fn:blocks:length(), worker: local Function(Int is bi){
+		times fn:blocks:length() { (Int is bi)
 			local IrBlock is blk: fn:blocks:get(index: bi);
 			out:add(item: "{{blk:label}}:\n");
-			times(count: blk:insts:length(), worker: local Function(Int is ii){
+			times blk:insts:length() { (Int is ii)
 				local String is instStr: emitInst(inst: blk:insts:get(index: ii));
-				if({ spId >= 0 }, {
+				if { spId >= 0 } then {
 					local Int is ln: blk:instLines:get(index: ii);
-					if({ ln <= 0 }, { ln: fn:line; });
+					if { ln <= 0 } then { ln: fn:line; }
 					local Int is locId: internDebugLoc(spId: spId, line: ln);
 					instStr: appendDbgToInst(ir: instStr, locId: locId);
-				});
+				}
 				out:add(item: "  {{instStr}}\n");
-			});
-		});
+			}
+		}
 		out:add(item: "}\n");
 		return out:join(separator: '');
 	}
 
 	local Function of String is formatCallArgs([IrType] is argTypes, [String] is args){
 		local Array of String is parts: Array();
-		times(count: args:length(), worker: local Function(Int is ai){
+		times args:length() { (Int is ai)
 			parts:add(item: "{{llvmType(ty: argTypes:get(index: ai))}} {{args:get(index: ai, default: '')}}");
-		});
+		}
 		return parts:join(separator: ', ');
 	}
 
@@ -298,7 +298,7 @@ Class is LlvmInstEmitter{
 
 	local Function of String is emitCmpInst(String is dst, String is op, String is lhs, String is rhs, IrType is ty){
 		local String is t: llvmType(ty: ty);
-		if({ isFloatIr(ty: ty) }, {
+		if { isFloatIr(ty: ty) } then {
 			local String is fpred: match(on: op, when: [
 				'!=': { 'one' },
 				'<': { 'olt' },
@@ -308,7 +308,7 @@ Class is LlvmInstEmitter{
 				else: { 'oeq' }
 			]);
 			return "{{dst}} = fcmp {{fpred}} {{t}} {{lhs}}, {{rhs}}";
-		});
+		}
 		local String is ipred: match(on: op, when: [
 			'!=': { 'ne' },
 			'<': { 'slt' },
@@ -359,11 +359,11 @@ Class is LlvmInstEmitter{
 			},
 			IrInst:UnaryOp: local Function of String(String is dst, String is op, String is operand, IrType is ty){
 				local String is t: llvmType(ty: ty);
-				if({ op == '-' }, {
+				if { op == '-' } then {
 					return if({ isFloatIr(ty: ty) }, { "{{dst}} = fneg {{t}} {{operand}}" }, { "{{dst}} = sub {{t}} 0, {{operand}}" });
-				});
-				if({ op == '!' }, { return "{{dst}} = xor i1 {{operand}}, 1"; });
-				if({ op == '~' }, { return "{{dst}} = xor {{t}} {{operand}}, -1"; });
+				}
+				if { op == '!' } then { return "{{dst}} = xor i1 {{operand}}, 1"; }
+				if { op == '~' } then { return "{{dst}} = xor {{t}} {{operand}}, -1"; }
 				return "{{dst}} = add {{t}} 0, {{operand}}";
 			},
 			IrInst:Cmp: local Function of String(String is dst, String is op, String is lhs, String is rhs, IrType is ty){
@@ -410,7 +410,7 @@ Class is LlvmInstEmitter{
 	}
 
 	local Function of String is llvmBinOp(String is op, IrType is ty){
-		if({ isFloatIr(ty: ty) }, {
+		if { isFloatIr(ty: ty) } then {
 			return match(on: op, when: [
 				'+': { 'fadd' },
 				'-': { 'fsub' },
@@ -419,7 +419,7 @@ Class is LlvmInstEmitter{
 				'%': { 'frem' },
 				else: { 'fadd' }
 			]);
-		});
+		}
 		return match(on: op, when: [
 			'+': { 'add' },
 			'-': { 'sub' },

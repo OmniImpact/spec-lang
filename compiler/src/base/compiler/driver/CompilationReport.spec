@@ -27,16 +27,16 @@ Class is CompilationReport{
 	}
 
 	local Function is ensureStarted(){
-		if({ !uiStarted }, {
+		if { !uiStarted } then {
 			uiStarted: true;
 			stageSec: ui:addToolSection(title: ' Stages ');
 			ui:startDirect();
-		});
+		}
 	}
 
 	## One stage-progress line, e.g. `[1/6] loading packages · 6 files`.
 	Function is stage(Int is n, Int is total, String is label){
-		if({ quiet }, { return; });
+		if { quiet } then { return; }
 		ensureStarted();
 		local Int is pct: if({ total > 0 }, { (n * 100) / total }, { 100 });
 		stageSec:addLine(
@@ -48,7 +48,7 @@ Class is CompilationReport{
 
 	## Indented sub-step line under the current stage for fine-grained feedback.
 	Function is substep(String is label, String is detail: ''){
-		if({ quiet }, { return; });
+		if { quiet } then { return; }
 		ensureStarted();
 		stageSec:addLine(
 			text: "  └─ {{label}}",
@@ -59,7 +59,7 @@ Class is CompilationReport{
 
 	## One-line progress note inside a stage (no numbering).
 	Function is note(String is label){
-		if({ quiet }, { return; });
+		if { quiet } then { return; }
 		ensureStarted();
 		stageSec:addLine(text: label, color: CleoColor:ansi(code: 245));
 	}
@@ -83,7 +83,7 @@ Class is CompilationReport{
 		Int is peakCpuPct,
 		Int is binKb
 	){
-		if({ quiet }, { return; });
+		if { quiet } then { return; }
 		ensureStarted();
 		local CleoSection is bSec: ui:addToolSection(title: ' Build ');
 		bSec:addLine(

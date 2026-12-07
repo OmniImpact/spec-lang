@@ -19,9 +19,9 @@ Class is OptimizerPipeline{
 
 	replace Function is init(Boolean is assumeSimd: false){
 		local ConstantFoldPass is foldPass: ConstantFoldPass();
-		if({ assumeSimd }, {
+		if { assumeSimd } then {
 			foldPass:foldSimdTrue: true;
-		});
+		}
 		local Array of Any is found: Array([
 			foldPass,
 			ArcPeepholePass(),
@@ -34,37 +34,37 @@ Class is OptimizerPipeline{
 		Sort:sortBy(values: found, compare: local Function of Int(Any is a, Any is b){
 			local SpecOptimizer is pa: a as SpecOptimizer;
 			local SpecOptimizer is pb: b as SpecOptimizer;
-			if({ pa:order() != pb:order() }, { return pa:order() - pb:order(); });
-			if({ pa:name() < pb:name() }, { return -1; });
-			if({ pa:name() > pb:name() }, { return 1; });
+			if { pa:order() != pb:order() } then { return pa:order() - pb:order(); }
+			if { pa:name() < pb:name() } then { return -1; }
+			if { pa:name() > pb:name() } then { return 1; }
 			return 0;
 		});
 		local Int is i: 0;
-		while({ i < found:length() }, {
+		while { i < found:length() } {
 			local SpecOptimizer is p: found:get(index: i) as SpecOptimizer;
 			passes:push(item: p);
 			i++;
-		});
+		}
 	}
 
 	## Returns a comma-separated summary of the active pass names in execution order.
 	Function of String is passNames(){
 		local Array of String is names: Array();
 		local Int is i: 0;
-		while({ i < passes:length() }, {
+		while { i < passes:length() } {
 			names:add(item: passes:get(index: i):name());
 			i++;
-		});
+		}
 		return names:join(separator: ', ');
 	}
 
 	Function is run(IrModule is mod){
 		local Int is i: 0;
-		while({ i < passes:length() }, {
+		while { i < passes:length() } {
 			local SpecOptimizer is pass: passes:get(index: i);
 			pass:runOnModule(mod: mod);
 			i++;
-		});
+		}
 		local PoolElisionPass is cleanupPool: PoolElisionPass();
 		cleanupPool:runOnModule(mod: mod);
 	}

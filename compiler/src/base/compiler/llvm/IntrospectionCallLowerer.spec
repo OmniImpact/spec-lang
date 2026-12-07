@@ -24,18 +24,18 @@ Class of SysinternalCallLowerer is IntrospectionCallLowerer{
 
 	replace Function of Boolean is matches(IrBuilder is b, Expression is expr, CallData is call){
 		local SemType is rtSem: call:target:getSemType();
-		if({ call:name == 'typeName' && call:args:length() == 0 && !rtSem:isEmpty() && rtSem:baseName() != 'Class' }, {
+		if { call:name == 'typeName' && call:args:length() == 0 && !rtSem:isEmpty() && rtSem:baseName() != 'Class' } then {
 			return true;
-		});
-		if({ isFloorTarget(call: call, domain: 'Reflection') }, {
-			if({ call:name == 'init' || call:name == 'class' || call:name == 'method' || call:name == 'file' || call:name == 'line' }, { return true; });
+		}
+		if { isFloorTarget(call: call, domain: 'Reflection') } then {
+			if { call:name == 'init' || call:name == 'class' || call:name == 'method' || call:name == 'file' || call:name == 'line' } then { return true; }
 			return false;
-		});
+		}
 		return false;
 	}
 
 	replace Function of String is lower(IrBuilder is b, Expression is expr, CallData is call){
-		if({ isFloorTarget(call: call, domain: 'Reflection') }, {
+		if { isFloorTarget(call: call, domain: 'Reflection') } then {
 			return match(on: call:name, when: [
 				'init': { 'null' },
 				'class': {
@@ -66,7 +66,7 @@ Class of SysinternalCallLowerer is IntrospectionCallLowerer{
 					emitSysCall(b: b, retType: IrType:Ptr, callee: 'spec_type_name', argTypes: [IrType:Ptr], args: [o])
 				}
 			]);
-		});
+		}
 		local String is o: b:lowerExpr(expr: call:target);
 		return emitSysCall(b: b, retType: IrType:Ptr, callee: 'spec_type_name', argTypes: [IrType:Ptr], args: [o]);
 	}

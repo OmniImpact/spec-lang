@@ -98,26 +98,26 @@ Class is Lexer{
 	## @return: The token stream.
 	Function of [Token] is tokenize(){
 		local [Token] is tokens: [];
-		while({ pos < length }, {
+		while { pos < length } {
 			:skipWhitespaceAndComments();
-			if({ pos < length }, {
+			if { pos < length } then {
 				local String is ch: source:charAt(index: pos, default: '');
 				match(when: [
 					{ ch == '"' || ch == '\'' }: {
 						local String is triple: source:substring(start: pos, end: pos + 3);
-						if({ triple == "'''" }, {
+						if { triple == "'''" } then {
 							tokens:push(item: :readTriple(quote: "'''", kind: TokenKind:RAWSTRING));
-						}, {
+						} else {
 							tokens:push(item: :readString(quote: ch));
-						});
+						}
 					},
 					{ ch == '`' }: {
 						local String is triple: source:substring(start: pos, end: pos + 3);
-						if({ triple == "```" }, {
+						if { triple == "```" } then {
 							tokens:push(item: :readTriple(quote: "```", kind: TokenKind:TEMPLATESTRING));
-						}, {
+						} else {
 							tokens:push(item: :readSymbol());
-						});
+						}
 					},
 					{ ch:isDigit() }: {
 						tokens:push(item: :readNumber());
@@ -129,8 +129,8 @@ Class is Lexer{
 						tokens:push(item: :readSymbol());
 					}
 				]);
-			});
-		});
+			}
+		}
 		tokens:push(item: Token(kind: TokenKind:EOF, value: '', line: line, col: col));
 		return tokens;
 	}
@@ -141,31 +141,31 @@ Class is Lexer{
 	## @return: The next Token.
 	Function of Token is nextToken(){
 		:skipWhitespaceAndComments();
-		if({ pos >= length }, {
+		if { pos >= length } then {
 			return Token(kind: TokenKind:EOF, value: '', line: line, col: col);
-		});
+		}
 
 		local String is ch: source:charAt(index: pos, default: '');
-		if({ ch == '"' || ch == '\'' }, {
+		if { ch == '"' || ch == '\'' } then {
 			local String is triple: source:substring(start: pos, end: pos + 3);
-			if({ triple == "'''" }, {
+			if { triple == "'''" } then {
 				return :readTriple(quote: "'''", kind: TokenKind:RAWSTRING);
-			});
+			}
 			return :readString(quote: ch);
-		});
-		if({ ch == '`' }, {
+		}
+		if { ch == '`' } then {
 			local String is triple: source:substring(start: pos, end: pos + 3);
-			if({ triple == "```" }, {
+			if { triple == "```" } then {
 				return :readTriple(quote: "```", kind: TokenKind:TEMPLATESTRING);
-			});
+			}
 			return :readSymbol();
-		});
-		if({ ch:isDigit() }, {
+		}
+		if { ch:isDigit() } then {
 			return :readNumber();
-		});
-		if({ :isIdentifierStart(ch: ch) }, {
+		}
+		if { :isIdentifierStart(ch: ch) } then {
 			return :readIdentifierOrKeyword();
-		});
+		}
 		return :readSymbol();
 	}
 
@@ -176,14 +176,14 @@ Class is Lexer{
 	Function of Int is digitValue(Str is ch){
 		local Str is lower: '0123456789abcdef';
 		local Int is d: lower:indexOf(search: ch, default: -1);
-		if({ d >= 0 }, {
+		if { d >= 0 } then {
 			return d;
-		});
+		}
 		local Str is upper: 'ABCDEF';
 		local Int is u: upper:indexOf(search: ch, default: -1);
-		if({ u >= 0 }, {
+		if { u >= 0 } then {
 			return u + 10;
-		});
+		}
 		return -1;
 	}
 
@@ -192,14 +192,14 @@ Class is Lexer{
 	## @return: The consumed character ('' at end of source).
 	Function of String is advance(){
 		local Int is b: source:byteAt(index: pos, default: -1);
-		if({ b < 0 }, { return ''; });
+		if { b < 0 } then { return ''; }
 		pos: pos + 1;
-		if({ b == 10 }, {
+		if { b == 10 } then {
 			line: line + 1;
 			col: 1;
-		}, {
+		} else {
 			col: col + 1;
-		});
+		}
 		return String:fromCharCode(code: b);
 	}
 
@@ -228,34 +228,34 @@ Class is Lexer{
 			{ skipping && p < len },
 			{
 				local Int is b: source:byteAt(index: p, default: -1);
-				if({ b == 32 || b == 9 || b == 13 }, {
+				if { b == 32 || b == 9 || b == 13 } then {
 					p++;
 					col++;
-				}, {
-					if({ b == 10 }, {
+				} else {
+					if { b == 10 } then {
 						p++;
 						line++;
 						col: 1;
-					}, {
-						if({ b == 35 }, {
+					} else {
+						if { b == 35 } then {
 							p++;
 							local Boolean is inComment: true;
 							while(
 								{ inComment && p < len },
 								{
 									local Int is cb: source:byteAt(index: p, default: -1);
-									if({ cb == 10 }, {
+									if { cb == 10 } then {
 										inComment: false;
-									}, {
+									} else {
 										p++;
-									});
+									}
 								}
 							);
-						}, {
+						} else {
 							skipping: false;
-						});
-					});
-				});
+						}
+					}
+				}
 			}
 		);
 		pos: p;
@@ -278,12 +278,12 @@ Class is Lexer{
 			{
 				local Int is b: source:byteAt(index: p, default: -1);
 				local Boolean is isId: (b >= 97 && b <= 122) || (b >= 65 && b <= 90) || (b >= 48 && b <= 57) || b == 95;
-				if({ isId }, {
+				if { isId } then {
 					p++;
 					col++;
-				}, {
+				} else {
 					scanning: false;
-				});
+				}
 			}
 		);
 		pos: p;
@@ -291,17 +291,17 @@ Class is Lexer{
 		local String is text: source:substring(start: startPos, end: pos);
 		local Keyword is kw: Keyword:of(text);
 		local TokenKind is kind: TokenKind:IDENTIFIER;
-		if({ kw != Keyword:NONE }, {
+		if { kw != Keyword:NONE } then {
 			kind: TokenKind:KEYWORD;
-		});
+		}
 		# Boolean literals are identifier-shaped but scan as their own kind.
-		if({ text == names:boolTrue() || text == 'false' }, {
+		if { text == names:boolTrue() || text == 'false' } then {
 			kind: TokenKind:BOOL;
-		});
+		}
 		local Token is t: Token(kind: kind, value: text:intern(), line: startLine, col: startCol);
-		if({ kw != Keyword:NONE }, {
+		if { kw != Keyword:NONE } then {
 			t:setKeyword(kw: kw);
-		});
+		}
 		return t;
 	}
 
@@ -316,7 +316,7 @@ Class is Lexer{
 
 		local String is ch: source:charAt(index: pos, default: '');
 		local String is nextCh: source:charAt(index: pos + 1, default: '');
-		if({ ch == '0' && nextCh != '' && nextCh != '.' && !nextCh:isDigit() }, {
+		if { ch == '0' && nextCh != '' && nextCh != '.' && !nextCh:isDigit() } then {
 			# the base prefix table: 0x/0b/0o (case-insensitive) ground the
 			# literal's base; any other byte falls through to decimal.
 			local Int is base: match(on: nextCh, when: [
@@ -325,82 +325,82 @@ Class is Lexer{
 				['o', 'O']: { 8 },
 				else: { 0 }
 			]);
-			if({ base > 0 }, {
+			if { base > 0 } then {
 				:advance();
 				:advance();
 				local Int is val: 0;
 				local Int is digitCount: 0;
 				local Boolean is hadInvalid: false;
 				local Boolean is keepGoing: true;
-				while({ keepGoing && pos < length }, {
+				while { keepGoing && pos < length } {
 					local String is dch: source:charAt(index: pos, default: '');
-					if({ dch == '_' }, {
+					if { dch == '_' } then {
 						:advance();
-					}, {
+					} else {
 						local Int is d: :digitValue(ch: dch);
-						if({ d >= 0 && d < base }, {
+						if { d >= 0 && d < base } then {
 							val: (val * base) + d;
 							digitCount: digitCount + 1;
 							:advance();
-						}, {
-							if({ chars:isIdentifierContinue(ch: dch) }, {
+						} else {
+							if { chars:isIdentifierContinue(ch: dch) } then {
 								hadInvalid: true;
 								:advance();
-							}, {
+							} else {
 								keepGoing: false;
-							});
-						});
-					});
-				});
-				if({ hadInvalid }, {
+							}
+						}
+					}
+				}
+				if { hadInvalid } then {
 					:addError(msg: errText:errInvalidDigitInBase(base: base));
-				});
-				if({ digitCount == 0 }, {
+				}
+				if { digitCount == 0 } then {
 					:addError(msg: errText:errMissingDigitsAfterPrefix());
-				});
+				}
 				return Token(kind: TokenKind:INT, value: '' . val, line: startLine, col: startCol);
-			});
-		});
+			}
+		}
 
 		local Int is startPos: pos;
 		local Boolean is isFloat: false;
 		local Boolean is keepScanning: true;
-		while({ keepScanning && pos < length }, {
+		while { keepScanning && pos < length } {
 			local String is dch: source:charAt(index: pos, default: '');
-			if({ dch == '_' }, {
+			if { dch == '_' } then {
 				local String is nextD: source:charAt(index: pos + 1, default: '');
-				if({ nextD:isDigit() }, {
+				if { nextD:isDigit() } then {
 					:advance();
-				}, {
+				} else {
 					keepScanning: false;
-				});
-			}, {
-				if({ dch:isDigit() }, {
+				}
+			} else {
+				if { dch:isDigit() } then {
 					:advance();
-				}, {
-					if({ dch == '.' && !isFloat }, {
+				} else {
+					if { dch == '.' && !isFloat } then {
 						local String is nextD: source:charAt(index: pos + 1, default: '');
-						if({ nextD:isDigit() }, {
+						if { nextD:isDigit() } then {
 							isFloat: true;
 							:advance();
-						}, {
+						} else {
 							keepScanning: false;
-						});
-					}, {
+						}
+					} else {
 						keepScanning: false;
-					});
-				});
-			});
-		});
+					}
+				}
+			}
+		}
 
 		local String is text: source:substring(start: startPos, end: pos);
 		text: text:replaceAll(search: '_', replacement: '');
 
 		local TokenKind is kind: TokenKind:INT;
-		if({ isFloat }, {
+		if { isFloat } then {
 			kind: TokenKind:FLOAT;
-		});
-		if({ kind == TokenKind:INT && text:length() > 1 && text:charAt(index: 0, default: '') == '0' }, {
+		}
+		if { kind == TokenKind:INT && text:length() > 1 && text:charAt(index: 0, default: '') == '0' } then {
 			# A bare leading zero stays decimal in Spec; strip it so C does
 			# not reinterpret the emitted literal as octal.
 			while(
@@ -409,7 +409,7 @@ Class is Lexer{
 					text: text:substring(start: 1, end: text:length());
 				}
 			);
-		});
+		}
 		return Token(kind: kind, value: text, line: startLine, col: startCol);
 	}
 
@@ -428,50 +428,50 @@ Class is Lexer{
 
 		local String is res: '';
 		local Boolean is keepScanning: true;
-		while({ keepScanning && pos < length }, {
+		while { keepScanning && pos < length } {
 			local String is sch: source:charAt(index: pos, default: '');
-			if({ sch == quote }, {
+			if { sch == quote } then {
 				keepScanning: false;
-			}, {
-				if({ sch == "\\" }, {
-					if({ quote == '\'' }, {
+			} else {
+				if { sch == "\\" } then {
+					if { quote == '\'' } then {
 						:advance();
-						if({ pos < length }, {
+						if { pos < length } then {
 							local String is nextCh: :advance();
-							if({ nextCh == '\'' || nextCh == "\\" }, {
+							if { nextCh == '\'' || nextCh == "\\" } then {
 								res: res . nextCh;
-							}, {
+							} else {
 								res: res . "\\" . nextCh;
-							});
-						});
-					}, {
+							}
+						}
+					} else {
 						res: res . "\\";
 						:advance();
-						if({ pos < length }, {
+						if { pos < length } then {
 							local String is nextCh: :advance();
 							res: res . nextCh;
-							if({ nextCh == 'u' }, {
+							if { nextCh == 'u' } then {
 								:validateUnicodeEscapeAt(uPos: pos);
-							});
-						});
-					});
-				}, {
+							}
+						}
+					}
+				} else {
 					res: res . sch;
 					:advance();
-				});
-			});
-		});
+				}
+			}
+		}
 
-		if({ pos < length }, {
+		if { pos < length } then {
 			:advance();
-		}, {
-			if({ keepScanning }, {
+		} else {
+			if { keepScanning } then {
 				:addError(msg: 'Unterminated string literal.');
-			});
-		});
-		if({ quote == '"' }, {
+			}
+		}
+		if { quote == '"' } then {
 			return Token(kind: TokenKind:TEMPLATESTRING, value: res, line: startLine, col: startCol);
-		});
+		}
 		return Token(kind: TokenKind:STRING, value: res, line: startLine, col: startCol);
 	}
 
@@ -480,71 +480,71 @@ Class is Lexer{
 	## if the hex sequence is malformed, out of range (`> 0x10FFFF`), or a lone
 	## surrogate (`0xD800..0xDFFF`).
 	Function is validateUnicodeEscapeAt(Int is uPos){
-		if({ uPos >= length }, {
+		if { uPos >= length } then {
 			:addError(msg: "Invalid Unicode escape: expected 4 hex digits (\\uXXXX) or braced hex (\\u{...}).");
 			return;
-		});
+		}
 		local String is first: source:charAt(index: uPos, default: '');
-		if({ first == '{' }, {
+		if { first == '{' } then {
 			local Int is p: uPos + 1;
 			local Int is digits: 0;
 			local Int is val: 0;
 			local Boolean is closed: false;
 			local Boolean is badChar: false;
-			while({ p < length && !closed && !badChar }, {
+			while { p < length && !closed && !badChar } {
 				local String is ch: source:charAt(index: p, default: '');
-				if({ ch == '}' }, {
+				if { ch == '}' } then {
 					closed: true;
-				}, {
+				} else {
 					local Int is d: :digitValue(ch: ch);
-					if({ d < 0 }, {
+					if { d < 0 } then {
 						badChar: true;
-					}, {
+					} else {
 						digits: digits + 1;
-						if({ digits <= 6 }, {
+						if { digits <= 6 } then {
 							val: (val * 16) + d;
-						});
+						}
 						p: p + 1;
-					});
-				});
-			});
-			if({ !closed || badChar || digits == 0 || digits > 6 }, {
+					}
+				}
+			}
+			if { !closed || badChar || digits == 0 || digits > 6 } then {
 				:addError(msg: "Invalid Unicode escape: \\u{...} requires 1 to 6 hexadecimal digits.");
 				return;
-			});
-			if({ val > 1114111 }, {
+			}
+			if { val > 1114111 } then {
 				:addError(msg: "Invalid Unicode escape: code point exceeds maximum U+10FFFF.");
 				return;
-			});
-			if({ val >= 55296 && val <= 57343 }, {
+			}
+			if { val >= 55296 && val <= 57343 } then {
 				:addError(msg: "Invalid Unicode escape: lone surrogate code points (U+D800..U+DFFF) are not valid Unicode scalar values.");
 				return;
-			});
+			}
 			return;
-		});
-		if({ uPos + 4 > length }, {
+		}
+		if { uPos + 4 > length } then {
 			:addError(msg: "Invalid Unicode escape: \\uXXXX requires 4 hexadecimal digits.");
 			return;
-		});
+		}
 		local Int is val4: 0;
 		local Int is k: 0;
 		local Boolean is ok4: true;
-		while({ k < 4 }, {
+		while { k < 4 } {
 			local Int is d: :digitValue(ch: source:charAt(index: uPos + k, default: ''));
-			if({ d < 0 }, {
+			if { d < 0 } then {
 				ok4: false;
-			}, {
+			} else {
 				val4: (val4 * 16) + d;
-			});
+			}
 			k: k + 1;
-		});
-		if({ !ok4 }, {
+		}
+		if { !ok4 } then {
 			:addError(msg: "Invalid Unicode escape: \\uXXXX requires 4 hexadecimal digits.");
 			return;
-		});
-		if({ val4 >= 55296 && val4 <= 57343 }, {
+		}
+		if { val4 >= 55296 && val4 <= 57343 } then {
 			:addError(msg: "Invalid Unicode escape: lone surrogate code points (U+D800..U+DFFF) are not valid Unicode scalar values.");
-		});
+		}
 	}
 
 	## Scans a triple-delimiter heredoc. The delimiter line's own newline is
@@ -560,27 +560,27 @@ Class is Lexer{
 		:advance();
 		:advance();
 		:advance();
-		if({ pos < length && source:charAt(index: pos, default: '') == "\n" }, {
+		if { pos < length && source:charAt(index: pos, default: '') == "\n" } then {
 			:advance();
-		});
+		}
 
 		local String is res: '';
 		local Boolean is closed: false;
-		while({ !closed && pos < length }, {
+		while { !closed && pos < length } {
 			local String is triple: source:substring(start: pos, end: pos + 3);
-			if({ triple == quote }, {
+			if { triple == quote } then {
 				:advance();
 				:advance();
 				:advance();
 				closed: true;
-			}, {
+			} else {
 				res: res . :advance();
-			});
-		});
+			}
+		}
 
-		if({ !closed }, {
+		if { !closed } then {
 			:addError(msg: errText:errUnterminatedHeredoc(quote: quote));
-		});
+		}
 		return Token(kind: kind, value: res, line: startLine, col: startCol);
 	}
 
@@ -597,12 +597,12 @@ Class is Lexer{
 		local String is pair: ch . nextCh;
 
 		local Operator is op: Operator:of(pair);
-		if({ op != Operator:NONE }, {
+		if { op != Operator:NONE } then {
 			:advance();
 			local Token is t: Token(kind: TokenKind:SYMBOL, value: pair:intern(), line: startLine, col: startCol);
 			t:setOperator(op: op);
 			return t;
-		});
+		}
 		return Token(kind: TokenKind:SYMBOL, value: ch:intern(), line: startLine, col: startCol);
 	}
 

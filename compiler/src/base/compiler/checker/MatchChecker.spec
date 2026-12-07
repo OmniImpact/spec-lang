@@ -44,20 +44,20 @@ Class is MatchChecker{
 	Function of String is checkMatchArmYield(Expression is val, String is expected){
 		local Boolean is savedArmValue: tc:inValueBranch;
 		local String is savedArmExpected: tc:currentYieldExpected;
-		if({ expected != '' && !tc:isVoid(t: expected) }, {
+		if { expected != '' && !tc:isVoid(t: expected) } then {
 			tc:inValueBranch: true;
 			tc:currentYieldExpected: expected;
-		});
+		}
 		tc:inferExpressionType(expr: val);
 		tc:inValueBranch: savedArmValue;
 		tc:currentYieldExpected: savedArmExpected;
 		local SemType is valSem: val:getSemType();
-		if({ valSem:hasFunctionReturn() }, {
+		if { valSem:hasFunctionReturn() } then {
 			local String is yieldT: valSem:functionReturn():toKey();
-			if({ !tc:isVoid(t: yieldT) }, {
+			if { !tc:isVoid(t: yieldT) } then {
 				return yieldT;
-			});
-		});
+			}
+		}
 		return '';
 	}
 
@@ -78,49 +78,49 @@ Class is MatchChecker{
 		local SemType is matchedMem: SemTypes:EMPTY;
 		local Int is foundIdx: -1;
 		local Int is mi: 0;
-		while({ foundIdx < 0 && mi < members:length() }, {
+		while { foundIdx < 0 && mi < members:length() } {
 			local SemType is m: members:get(index: mi);
-			if({ m:baseName() == keyTypeName || m:toKey() == keyTypeName || m:leafName() == keyTypeName }, {
+			if { m:baseName() == keyTypeName || m:toKey() == keyTypeName || m:leafName() == keyTypeName } then {
 				foundIdx: mi;
 				matchedMem: m;
-			});
+			}
 			mi++;
-		});
-		if({ foundIdx < 0 }, {
+		}
+		if { foundIdx < 0 } then {
 			tc:addError(line: tc:currentLine, msg: "Type '{{keyTypeName}}' is not a member of union '{{subjSem:toDisplayString()}}'.");
 			return true;
-		});
+		}
 		local String is covKey: matchedMem:toKey();
-		if({ covered:indexOf(search: covKey, default: -1) >= 0 }, {
+		if { covered:indexOf(search: covKey, default: -1) >= 0 } then {
 			tc:addError(line: tc:currentLine, msg: "Duplicate match arm for union member '{{matchedMem:toDisplayString()}}'.");
 			return true;
-		});
+		}
 		covered:add(item: covKey);
 		local Boolean is bad: false;
 		match(on: val, when: [
 			Expression:AnonFn: local Function(Type is _rt, [Parameter] is params, [Statement] is _bd){
-				if({ params:length() > 1 }, {
+				if { params:length() > 1 } then {
 					tc:addError(
 						line: tc:currentLine,
 						msg: "Union match arm for '{{matchedMem:toDisplayString()}}' expects at most 1 parameter, got {{params:length()}}."
 					);
 					bad: true;
-				});
-				if({ params:length() == 1 }, {
+				}
+				if { params:length() == 1 } then {
 					local Parameter is bp: params:get(index: 0);
-					if({ bp:paramType:name == '' || bp:paramType:name == Primitive:ANY:value() }, {
+					if { bp:paramType:name == '' || bp:paramType:name == Primitive:ANY:value() } then {
 						bp:paramType: matchedMem:toAstType();
-					}, {
+					} else {
 						local SemType is bpSem: tc:semTypeFromAst(t: bp:paramType);
-						if({ !tc:isAssignableSem(targetSem: bpSem, sourceSem: matchedMem) }, {
+						if { !tc:isAssignableSem(targetSem: bpSem, sourceSem: matchedMem) } then {
 							tc:addError(
 								line: tc:currentLine,
 								msg: "Union match arm parameter '{{bp:name}}' has type '{{bpSem:toDisplayString()}}', expected '{{matchedMem:toDisplayString()}}'."
 							);
 							bad: true;
-						});
-					});
-				});
+						}
+					}
+				}
 			},
 			else: {}
 		]);
@@ -145,7 +145,7 @@ Class is MatchChecker{
 			else: {}
 		]);
 		local Int is ki: 0;
-		repeat(count: armKeys:length(), worker: {
+		repeat armKeys:length() {
 			local Expression is key: armKeys:get(index: ki);
 			local Expression is val: armVals:get(index: ki);
 			ki: ki + 1;
@@ -153,105 +153,105 @@ Class is MatchChecker{
 				Expression:Ident: local Function of Boolean(String is name){ return name == 'else'; },
 				else: { false }
 			]);
-			if({ hasElse && !keyIsElse }, {
+			if { hasElse && !keyIsElse } then {
 				tc:addError(line: tc:currentLine, msg: 'Match arms after else are unreachable; move else last.');
 				bad: true;
-			});
-			if({ keyIsElse }, {
-				if({ hasElse }, {
+			}
+			if { keyIsElse } then {
+				if { hasElse } then {
 					tc:addError(line: tc:currentLine, msg: 'Duplicate else arm in the match table.');
-				});
+				}
 				hasElse: true;
-			}, {
-				if({ checkUnionMatchArmKey(key: key, val: val, subjSem: subjSem, members: members, covered: covered) }, {
+			} else {
+				if { checkUnionMatchArmKey(key: key, val: val, subjSem: subjSem, members: members, covered: covered) } then {
 					bad: true;
-				});
-			});
+				}
+			}
 			local Boolean is valIsAnon: match(on: val, when: [
 				Expression:AnonFn: local Function of Boolean(Type is _rt, [Parameter] is _ps, [Statement] is _bd){ return true; },
 				else: { false }
 			]);
-			if({ !valIsAnon }, {
+			if { !valIsAnon } then {
 				tc:addError(line: tc:currentLine, msg: 'Match arm bodies must be closures: \'Type: { ... }\'.');
 				bad: true;
-			}, {
+			} else {
 				local String is yieldT: checkMatchArmYield(val: val, expected: expected);
-				if({ yieldT == '' || tc:isVoid(t: yieldT) }, {
+				if { yieldT == '' || tc:isVoid(t: yieldT) } then {
 					anyVoid: true;
-				}, {
+				} else {
 					anyValue: true;
-					if({ resT == '' }, {
+					if { resT == '' } then {
 						resT: yieldT;
-					}, {
-						if({ !tc:isAssignable(target: resT, source: yieldT) && !tc:isAssignable(target: yieldT, source: resT) }, {
+					} else {
+						if { !tc:isAssignable(target: resT, source: yieldT) && !tc:isAssignable(target: yieldT, source: resT) } then {
 							tc:addError(line: tc:currentLine, msg: "The match arms yield incompatible types ('{{resT}}' and '{{yieldT}}').");
 							bad: true;
-						});
-					});
-				});
-			});
-		});
-		if({ hasDefault }, {
+						}
+					}
+				}
+			}
+		}
+		if { hasDefault } then {
 			local String is defYieldT: checkMatchArmYield(val: defaultArm, expected: expected);
-			if({ defYieldT == '' || tc:isVoid(t: defYieldT) }, {
+			if { defYieldT == '' || tc:isVoid(t: defYieldT) } then {
 				anyVoid: true;
-			}, {
+			} else {
 				anyValue: true;
-				if({ resT == '' }, {
+				if { resT == '' } then {
 					resT: defYieldT;
-				}, {
-					if({ !tc:isAssignable(target: resT, source: defYieldT) && !tc:isAssignable(target: defYieldT, source: resT) }, {
+				} else {
+					if { !tc:isAssignable(target: resT, source: defYieldT) && !tc:isAssignable(target: defYieldT, source: resT) } then {
 						tc:addError(line: tc:currentLine, msg: "The match default arm yields '{{defYieldT}}', incompatible with '{{resT}}'.");
 						bad: true;
-					});
-				});
-			});
-		});
-		if({ !hasElse && !hasDefault }, {
+					}
+				}
+			}
+		}
+		if { !hasElse && !hasDefault } then {
 			local Array of String is missingParts: Array();
-			times(count: members:length(), worker: local Function(Int is mi){
+			times members:length() { (Int is mi)
 				local SemType is m: members:get(index: mi);
-				if({ covered:indexOf(search: m:toKey(), default: -1) < 0 }, {
+				if { covered:indexOf(search: m:toKey(), default: -1) < 0 } then {
 					missingParts:add(item: m:toDisplayString());
-				});
-			});
-			if({ missingParts:length() > 0 }, {
+				}
+			}
+			if { missingParts:length() > 0 } then {
 				local String is missing: missingParts:join(separator: ', ');
 				tc:addError(line: tc:currentLine, msg: "Non-exhaustive match on union '{{subjSem:toDisplayString()}}': missing {{missing}}.");
 				bad: true;
-			});
-		});
-		if({ bad }, { return 'Any'; });
-		if({ anyValue && !anyVoid && resT != '' }, { return resT; });
+			}
+		}
+		if { bad } then { return 'Any'; }
+		if { anyValue && !anyVoid && resT != '' } then { return resT; }
 		return Primitive:VOID:value();
 	}
 
 	local Function of String is resolveSubjectKeyOwner(String is subjT, String is keyName){
 		local String is owner: tc:findHeldOwnerClass(className: subjT, memberName: keyName);
-		if({ owner != '' }, { return owner; });
-		if({ tc:allEnumNames:has(key: subjT) }, {
+		if { owner != '' } then { return owner; }
+		if { tc:allEnumNames:has(key: subjT) } then {
 			local ClassInfo is enumCls: tc:findClass(name: subjT);
 			local Int is mi: 0;
-			while({ mi < enumCls:members:length() }, {
+			while { mi < enumCls:members:length() } {
 				local Member is m: enumCls:members:get(index: mi);
 				local Boolean is initIsArr: m:hasInit && match(on: m:initExpr, when: [
 					Expression:ArrayLit: local Function of Boolean([Expression] is items){ return true; },
 					else: { false }
 				]);
-				if({ m:name == keyName && !initIsArr }, { return subjT; });
+				if { m:name == keyName && !initIsArr } then { return subjT; }
 				mi++;
-			});
+			}
 			return '';
-		});
-		if({ tc:bindings:isClassModelEnum(c: tc:findClass(name: subjT)) }, {
+		}
+		if { tc:bindings:isClassModelEnum(c: tc:findClass(name: subjT)) } then {
 			local ClassInfo is cmCls: tc:findClass(name: subjT);
 			local Int is mi: 0;
-			while({ mi < cmCls:members:length() }, {
+			while { mi < cmCls:members:length() } {
 				local Member is m: cmCls:members:get(index: mi);
-				if({ m:kind == MemberKind:CLASS && m:nestedClass:name == keyName }, { return subjT; });
+				if { m:kind == MemberKind:CLASS && m:nestedClass:name == keyName } then { return subjT; }
 				mi++;
-			});
-		});
+			}
+		}
 		return '';
 	}
 
@@ -261,11 +261,11 @@ Class is MatchChecker{
 		String is subjFull,
 		[Parameter] is params
 	){
-		if({ params:length() == 0 }, { return false; });
+		if { params:length() == 0 } then { return false; }
 		local Boolean is bad: false;
 		local Member is pvMem: Member(kind: MemberKind:FIELD);
 		local ClassInfo is subCls: tc:findClass(name: "{{owner}}:{{keyName}}");
-		if({ tc:allEnumNames:has(key: owner) }, {
+		if { tc:allEnumNames:has(key: owner) } then {
 			local ClassInfo is pvCls: tc:findClass(name: owner);
 			while([Int is mi: 0], { pvMem:name == '' && mi < pvCls:members:length() }, {
 				local Member is m: pvCls:members:get(index: mi);
@@ -273,61 +273,61 @@ Class is MatchChecker{
 					Expression:ArrayLit: local Function of Boolean([Expression] is items){ return true; },
 					else: { false }
 				]);
-				if({ m:name == keyName && !initIsArr }, { pvMem: m; });
+				if { m:name == keyName && !initIsArr } then { pvMem: m; }
 				mi++;
 			});
-		}, {
-			if({ subCls:name != '' }, {
+		} else {
+			if { subCls:name != '' } then {
 				while([Int is mi: 0], { pvMem:name == '' && mi < subCls:members:length() }, {
 					local Member is m: subCls:members:get(index: mi);
-					if({ m:kind == MemberKind:METHOD && m:name == 'init' }, { pvMem: m; });
+					if { m:kind == MemberKind:METHOD && m:name == 'init' } then { pvMem: m; }
 					mi++;
 				});
-			});
-		});
-		if({ params:length() > pvMem:params:length() }, {
+			}
+		}
+		if { params:length() > pvMem:params:length() } then {
 			tc:addError(
 				line: tc:currentLine,
 				msg: "Match arm for '{{owner}}:{{keyName}}' binds {{params:length()}} parameter(s), but the variant declares {{pvMem:params:length()}}."
 			);
 			bad: true;
-		});
+		}
 		local Array of String is groundedArgs: Array();
-		if({ subCls:typeParams:length() > 0 }, {
+		if { subCls:typeParams:length() > 0 } then {
 			local SemType is subjSem: tc:parseSemType(s: subjFull);
-			if({ subjSem:baseName() == subCls:name || subjSem:baseName() == owner }, {
+			if { subjSem:baseName() == subCls:name || subjSem:baseName() == owner } then {
 				local [SemType] is subjArgs: subjSem:allArgs();
-				times(count: subjArgs:length(), worker: local Function(Int is pai){
+				times subjArgs:length() { (Int is pai)
 					groundedArgs:add(item: subjArgs:get(index: pai):toKey());
-				});
-			});
-		});
-		times(count: params:length(), worker: local Function(Int is pbi){
+				}
+			}
+		}
+		times params:length() { (Int is pbi)
 			local Parameter is bp: params:get(index: pbi);
-			if({ pbi < pvMem:params:length() }, {
+			if { pbi < pvMem:params:length() } then {
 				local Parameter is vp: pvMem:params:get(index: pbi);
-				if({ bp:paramType:name == '' || bp:paramType:name == Primitive:ANY:value() }, {
-					if({ groundedArgs:length() > pbi }, {
+				if { bp:paramType:name == '' || bp:paramType:name == Primitive:ANY:value() } then {
+					if { groundedArgs:length() > pbi } then {
 						bp:paramType: tc:parseSemType(s: groundedArgs:get(index: pbi)):toAstType();
-					}, {
+					} else {
 						bp:paramType: vp:paramType;
-					});
-				}, {
+					}
+				} else {
 					local String is bpT: tc:formatVarTypeString(t: bp:paramType);
 					local String is vpT: tc:formatVarTypeString(t: vp:paramType);
-					if({ groundedArgs:length() > 0 }, {
+					if { groundedArgs:length() > 0 } then {
 						vpT: tc:substituteTypeParam(rawType: vpT, cls: subCls, typeArgs: groundedArgs);
-					});
-					if({ !tc:isAssignable(target: bpT, source: vpT) }, {
+					}
+					if { !tc:isAssignable(target: bpT, source: vpT) } then {
 						tc:addError(
 							line: tc:currentLine,
 							msg: "Match arm parameter '{{bp:name}}' for '{{owner}}:{{keyName}}' has type '{{bpT}}', expected '{{vpT}}'."
 						);
 						bad: true;
-					});
-				});
-			});
-		});
+					}
+				}
+			}
+		}
 		return bad;
 	}
 
@@ -341,23 +341,23 @@ Class is MatchChecker{
 		local Boolean is bad: false;
 		local Boolean is handledStr: match(on: one, when: [
 			Expression:StringLit: local Function of Boolean(String is value){
-				if({ subjT != Primitive:STRING:value() }, {
+				if { subjT != Primitive:STRING:value() } then {
 					tc:addError(line: tc:currentLine, msg: "String-literal match keys match String subjects; '{{subjT}}' is not one.");
 					bad: true;
-				}, {
+				} else {
 					local String is target: "str:{{value}}";
-					if({ covered:indexOf(search: target, default: -1) >= 0 }, {
+					if { covered:indexOf(search: target, default: -1) >= 0 } then {
 						tc:addError(line: tc:currentLine, msg: "Duplicate match key '{{value}}'.");
 						bad: true;
-					}, {
+					} else {
 						covered:add(item: target);
-					});
-				});
+					}
+				}
 				return true;
 			},
 			else: { false }
 		]);
-		if({ handledStr }, { return bad; });
+		if { handledStr } then { return bad; }
 		local String is keyName: match(on: one, when: [
 			Expression:Ident: local Function of String(String is name){ return name; },
 			Expression:Path: local Function of String([String] is segments){
@@ -365,33 +365,33 @@ Class is MatchChecker{
 			},
 			else: { '' }
 		]);
-		if({ keyName == '' }, {
+		if { keyName == '' } then {
 			tc:addError(line: tc:currentLine, msg: 'Match keys must be held-member references.');
 			return true;
-		});
+		}
 		local String is owner: resolveSubjectKeyOwner(subjT: subjT, keyName: keyName);
-		if({ owner == '' }, {
+		if { owner == '' } then {
 			tc:addError(line: tc:currentLine, msg: "Match key '{{keyName}}' is not a held member of '{{subjT}}'.");
 			return true;
-		});
+		}
 		local String is target: "{{owner}}:{{keyName}}";
-		if({ covered:indexOf(search: target, default: -1) >= 0 }, {
+		if { covered:indexOf(search: target, default: -1) >= 0 } then {
 			tc:addError(line: tc:currentLine, msg: "Duplicate match key '{{keyName}}'.");
 			return true;
-		});
+		}
 		covered:add(item: target);
-		if({ tc:allEnumNames:has(key: owner) || tc:bindings:isClassModelEnum(c: tc:findClass(name: owner)) }, {
+		if { tc:allEnumNames:has(key: owner) || tc:bindings:isClassModelEnum(c: tc:findClass(name: owner)) } then {
 			match(on: val, when: [
 				Expression:AnonFn: local Function(Type is _rt, [Parameter] is params, [Statement] is _bd){
-					if({ bindVariantArmParams(owner: owner, keyName: keyName, subjFull: subjFull, params: params) }, {
+					if { bindVariantArmParams(owner: owner, keyName: keyName, subjFull: subjFull, params: params) } then {
 						bad: true;
-					});
+					}
 				},
 				else: {}
 			]);
-		}, {
+		} else {
 			tc:checkMemberVisibility(ownerClass: owner, member: tc:findHeldMember(className: subjT, memberName: keyName), memberName: keyName);
-		});
+		}
 		return bad;
 	}
 
@@ -415,21 +415,21 @@ Class is MatchChecker{
 				{ !initIsArr },
 				{ m:kind == MemberKind:CLASS || (m:kind == MemberKind:FIELD && m:hasModifier(kw: Keyword:HELD)) }
 			);
-			if({ variantMember }, {
+			if { variantMember } then {
 				local String is vName: if({ m:kind == MemberKind:CLASS }, { m:nestedClass:name }, { m:name });
-				if({ covered:indexOf(search: "{{subjT}}:{{vName}}", default: -1) < 0 }, {
+				if { covered:indexOf(search: "{{subjT}}:{{vName}}", default: -1) < 0 } then {
 					missingParts:add(item: "{{subjT}}:{{vName}}");
-				});
-			});
+				}
+			}
 			mi++;
 		});
 		local String is missing: missingParts:join(separator: ', ');
-		if({ missing != '' && !hasElse && !hasExplicitDefault }, {
+		if { missing != '' && !hasElse && !hasExplicitDefault } then {
 			tc:addError(line: tc:currentLine, msg: "Non-exhaustive match: missing arm(s) {{missing}} of '{{subjT}}'; add arms or an else.");
-		});
-		if({ missing == '' && (hasElse || hasExplicitDefault) }, {
+		}
+		if { missing == '' && (hasElse || hasExplicitDefault) } then {
 			tc:addError(line: tc:currentLine, msg: "Redundant else arm in exhaustive match on '{{subjT}}'; all variants are already covered.");
-		});
+		}
 	}
 
 	local Function of Boolean is validateMatchDefaultClosure(Expression is defaultArm){
@@ -437,17 +437,17 @@ Class is MatchChecker{
 		local Boolean is bad: false;
 		match(on: defaultArm, when: [
 			Expression:AnonFn: local Function(Type is _rt, [Parameter] is params, [Statement] is _bd){
-				if({ params:length() > 0 }, {
+				if { params:length() > 0 } then {
 					tc:addError(line: tc:currentLine, msg: 'Match default arm takes no parameters.');
 					bad: true;
-				});
+				}
 				defIsAnon: true;
 			}
 		], default: {});
-		if({ !defIsAnon }, {
+		if { !defIsAnon } then {
 			tc:addError(line: tc:currentLine, msg: 'Match arm bodies must be closures: \'key: { ... }\'.');
 			return false;
-		});
+		}
 		return !bad;
 	}
 
@@ -456,10 +456,10 @@ Class is MatchChecker{
 			Expression:AnonFn: local Function of Boolean(Type is _rt, [Parameter] is _ps, [Statement] is _bd){ return true; },
 			else: { false }
 		]);
-		if({ !valIsAnon }, {
+		if { !valIsAnon } then {
 			tc:addError(line: tc:currentLine, msg: 'Match arm bodies must be closures: \'key: { ... }\'.');
 			return false;
-		});
+		}
 		return true;
 	}
 
@@ -472,19 +472,19 @@ Class is MatchChecker{
 		Boolean is hasExplicitDefault: false
 	){
 		local SemType is subjSem: tc:inferExpressionType(expr: subj);
-		if({ subjSem:isUnion() }, {
+		if { subjSem:isUnion() } then {
 			return checkUnionMatchArms(subjSem: subjSem, arms: arms, expected: expected, defaultArm: defaultArm, hasDefault: hasDefault);
-		});
+		}
 		local String is subjFull: subjSem:toKey();
 		local String is subjT: subjSem:baseName();
-		if({ subjT == '' || subjT == Primitive:ANY:value() || !tc:registeredClasses:has(key: subjT) }, {
+		if { subjT == '' || subjT == Primitive:ANY:value() || !tc:registeredClasses:has(key: subjT) } then {
 			tc:addError(line: tc:currentLine, msg: "Conditional:match subjects must be class-typed values; '{{subjT}}' cannot be matched.");
 			return 'Any';
-		});
-		if({ tc:isPrimitive(t: subjT) && subjT != Primitive:STRING:value() && subjT != 'Str' }, {
+		}
+		if { tc:isPrimitive(t: subjT) && subjT != Primitive:STRING:value() && subjT != 'Str' } then {
 			tc:addError(line: tc:currentLine, msg: 'Match subjects are class instances; primitive-typed held constants are compared directly with == or spec_string_equals.');
 			return 'Any';
-		});
+		}
 		local Boolean is rooted: tc:isSubclassOf(subName: subjT, baseName: tc:names:enumHeader());
 		local Array of String is covered: Array();
 		local Boolean is hasElse: false;
@@ -502,7 +502,7 @@ Class is MatchChecker{
 			else: {}
 		]);
 		local Int is ki: 0;
-		repeat(count: armKeys:length(), worker: {
+		repeat armKeys:length() {
 			local Expression is key: armKeys:get(index: ki);
 			local Expression is val: armVals:get(index: ki);
 			ki: ki + 1;
@@ -510,64 +510,64 @@ Class is MatchChecker{
 				Expression:Ident: local Function of Boolean(String is name){ return name == 'else'; },
 				else: { false }
 			]);
-			if({ hasElse && !keyIsElse }, {
+			if { hasElse && !keyIsElse } then {
 				tc:addError(line: tc:currentLine, msg: 'Match arms after else are unreachable; move else last.');
 				bad: true;
-			});
-			if({ keyIsElse }, {
-				if({ hasElse }, { tc:addError(line: tc:currentLine, msg: 'Duplicate else arm in the match table.'); });
+			}
+			if { keyIsElse } then {
+				if { hasElse } then { tc:addError(line: tc:currentLine, msg: 'Duplicate else arm in the match table.'); }
 				hasElse: true;
-			}, {
+			} else {
 				local [Expression] is keyTargets: match(on: key, when: [
 					Expression:ArrayLit: local Function of [Expression]([Expression] is items){ return items; },
 					else: { [key] }
 				]);
 				while([Int is kti: 0], { kti < keyTargets:length() }, {
-					if({ checkSubjectMatchKey(one: keyTargets:get(index: kti), val: val, subjT: subjT, subjFull: subjFull, covered: covered) }, { bad: true; });
+					if { checkSubjectMatchKey(one: keyTargets:get(index: kti), val: val, subjT: subjT, subjFull: subjFull, covered: covered) } then { bad: true; }
 					kti++;
 				});
-			});
-			if({ !checkArmBodyClosure(val: val) }, {
+			}
+			if { !checkArmBodyClosure(val: val) } then {
 				bad: true;
-			}, {
+			} else {
 				local String is yieldT: checkMatchArmYield(val: val, expected: expected);
-				if({ yieldT == '' || tc:isVoid(t: yieldT) }, {
+				if { yieldT == '' || tc:isVoid(t: yieldT) } then {
 					anyVoid: true;
-				}, {
+				} else {
 					anyValue: true;
-					if({ resT == '' }, { resT: yieldT; }, {
-						if({ !tc:isAssignable(target: resT, source: yieldT) && !tc:isAssignable(target: yieldT, source: resT) }, {
+					if { resT == '' } then { resT: yieldT; } else {
+						if { !tc:isAssignable(target: resT, source: yieldT) && !tc:isAssignable(target: yieldT, source: resT) } then {
 							tc:addError(line: tc:currentLine, msg: "The match arms yield incompatible types ('{{resT}}' and '{{yieldT}}').");
 							bad: true;
-						});
-					});
-				});
-			});
-		});
-		if({ hasDefault }, {
-			if({ hasElse }, {
+						}
+					}
+				}
+			}
+		}
+		if { hasDefault } then {
+			if { hasElse } then {
 				tc:addError(line: tc:currentLine, msg: 'Match has both an else arm and a non-empty default; use only one.');
 				bad: true;
-			}, {
+			} else {
 				hasElse: true;
-				if({ !validateMatchDefaultClosure(defaultArm: defaultArm) }, { bad: true; }, {
+				if { !validateMatchDefaultClosure(defaultArm: defaultArm) } then { bad: true; } else {
 					local String is defYieldT: checkMatchArmYield(val: defaultArm, expected: expected);
-					if({ defYieldT != '' }, {
+					if { defYieldT != '' } then {
 						anyValue: true;
-						if({ resT == '' }, { resT: defYieldT; }, {
-							if({ !tc:isAssignable(target: resT, source: defYieldT) && !tc:isAssignable(target: defYieldT, source: resT) }, {
+						if { resT == '' } then { resT: defYieldT; } else {
+							if { !tc:isAssignable(target: resT, source: defYieldT) && !tc:isAssignable(target: defYieldT, source: resT) } then {
 								tc:addError(line: tc:currentLine, msg: "The match arms yield incompatible types ('{{resT}}' and '{{defYieldT}}').");
 								bad: true;
-							});
-						});
-					}, { anyVoid: true; });
-				});
-			});
-		});
-		if({ bad }, { return if({ anyValue && resT != '' }, { resT }, { 'Void' }); });
-		if({ anyValue && anyVoid }, { tc:addError(line: tc:currentLine, msg: 'The match arms mix value-yielding and void closures.'); });
-		if({ rooted }, { checkRootedMatchExhaustive(subjT: subjT, covered: covered, hasElse: hasElse, hasExplicitDefault: hasExplicitDefault); });
-		if({ anyValue && !hasElse && !rooted }, { tc:addError(line: tc:currentLine, msg: 'A value-yielding match requires an else arm (the subject may match no key).'); });
+							}
+						}
+					} else { anyVoid: true; }
+				}
+			}
+		}
+		if { bad } then { return if { anyValue && resT != '' } then { resT } else { 'Void' }; }
+		if { anyValue && anyVoid } then { tc:addError(line: tc:currentLine, msg: 'The match arms mix value-yielding and void closures.'); }
+		if { rooted } then { checkRootedMatchExhaustive(subjT: subjT, covered: covered, hasElse: hasElse, hasExplicitDefault: hasExplicitDefault); }
+		if { anyValue && !hasElse && !rooted } then { tc:addError(line: tc:currentLine, msg: 'A value-yielding match requires an else arm (the subject may match no key).'); }
 		return if({ anyValue && resT != '' }, { resT }, { 'Void' });
 	}
 
@@ -587,7 +587,7 @@ Class is MatchChecker{
 			else: {}
 		]);
 		local Int is ki: 0;
-		repeat(count: armKeys:length(), worker: {
+		repeat armKeys:length() {
 			local Expression is key: armKeys:get(index: ki);
 			local Expression is val: armVals:get(index: ki);
 			ki: ki + 1;
@@ -595,81 +595,81 @@ Class is MatchChecker{
 				Expression:Ident: local Function of Boolean(String is name){ return name == 'else'; },
 				else: { false }
 			]);
-			if({ hasElse && !keyIsElse }, {
+			if { hasElse && !keyIsElse } then {
 				tc:addError(line: tc:currentLine, msg: 'Match arms after else are unreachable; move else last.');
 				bad: true;
-			});
-			if({ keyIsElse }, {
-				if({ hasElse }, {
+			}
+			if { keyIsElse } then {
+				if { hasElse } then {
 					tc:addError(line: tc:currentLine, msg: 'Duplicate else arm in the match table.');
-				});
+				}
 				hasElse: true;
-			}, {
-				if({ !validatePredicateKey(key: key) }, { bad: true; });
-			});
+			} else {
+				if { !validatePredicateKey(key: key) } then { bad: true; }
+			}
 			local Boolean is valIsAnon: match(on: val, when: [
 				Expression:AnonFn: local Function of Boolean(Type is _rt, [Parameter] is params, [Statement] is _bd){
-					if({ params:length() > 0 }, {
+					if { params:length() > 0 } then {
 						tc:addError(line: tc:currentLine, msg: 'Predicate match arms take no parameters (there is no subject to bind).');
 						bad: true;
-					});
+					}
 					return true;
 				},
 				else: { false }
 			]);
-			if({ !valIsAnon }, {
+			if { !valIsAnon } then {
 				tc:addError(line: tc:currentLine, msg: 'Match arm bodies must be closures: \'key: { ... }\'.');
 				bad: true;
-			}, {
+			} else {
 				local String is yieldT: checkMatchArmYield(val: val, expected: expected);
-				if({ yieldT == '' || tc:isVoid(t: yieldT) }, {
+				if { yieldT == '' || tc:isVoid(t: yieldT) } then {
 					anyVoid: true;
-				}, {
+				} else {
 					anyValue: true;
-					if({ resT == '' }, {
+					if { resT == '' } then {
 						resT: yieldT;
-					}, {
-						if({ !tc:isAssignable(target: resT, source: yieldT) && !tc:isAssignable(target: yieldT, source: resT) }, {
+					} else {
+						if { !tc:isAssignable(target: resT, source: yieldT) && !tc:isAssignable(target: yieldT, source: resT) } then {
 							tc:addError(line: tc:currentLine, msg: "The match arms yield incompatible types ('{{resT}}' and '{{yieldT}}').");
 							bad: true;
-						});
-					});
-				});
-			});
-		});
-		if({ hasDefault }, {
-			if({ hasElse }, {
+						}
+					}
+				}
+			}
+		}
+		if { hasDefault } then {
+			if { hasElse } then {
 				tc:addError(line: tc:currentLine, msg: 'Match has both an else arm and a non-empty default; use only one.');
 				bad: true;
-			}, {
+			} else {
 				hasElse: true;
-				if({ !validateMatchDefaultClosure(defaultArm: defaultArm) }, {
+				if { !validateMatchDefaultClosure(defaultArm: defaultArm) } then {
 					bad: true;
-				}, {
+				} else {
 					local String is defYieldT: checkMatchArmYield(val: defaultArm, expected: expected);
-					if({ defYieldT != '' }, {
+					if { defYieldT != '' } then {
 						anyValue: true;
-						if({ resT == '' }, {
+						if { resT == '' } then {
 							resT: defYieldT;
-						}, {
-							if({ !tc:isAssignable(target: resT, source: defYieldT) && !tc:isAssignable(target: defYieldT, source: resT) }, {
+						} else {
+							if { !tc:isAssignable(target: resT, source: defYieldT) && !tc:isAssignable(target: defYieldT, source: resT) } then {
 								tc:addError(line: tc:currentLine, msg: "The match arms yield incompatible types ('{{resT}}' and '{{defYieldT}}').");
 								bad: true;
-							});
-						});
-					}, {
+							}
+						}
+					} else {
 						anyVoid: true;
-					});
-				});
-			});
-		});
-		if({ bad }, { return if({ anyValue && resT != '' }, { resT }, { 'Void' }); });
-		if({ anyValue && anyVoid }, {
+					}
+				}
+			}
+		}
+		if { bad } then { return if { anyValue && resT != '' } then { resT } else { 'Void' }; }
+		if { anyValue && anyVoid } then {
 			tc:addError(line: tc:currentLine, msg: 'The match arms mix value-yielding and void closures.');
-		});
-		if({ anyValue && !hasElse }, {
+		}
+		if { anyValue && !hasElse } then {
 			tc:addError(line: tc:currentLine, msg: 'A value-yielding predicate match requires an else arm (no key may hold).');
-		});
+		}
 		return if({ anyValue && resT != '' }, { resT }, { 'Void' });
 	}
 
@@ -678,20 +678,20 @@ Class is MatchChecker{
 		local Boolean is bad: false;
 		match(on: key, when: [
 			Expression:AnonFn: local Function(Type is returnType, [Parameter] is params, [Statement] is _bd){
-				if({ params:length() > 0 }, {
+				if { params:length() > 0 } then {
 					tc:addError(line: tc:currentLine, msg: 'Predicate match keys take no parameters.');
 					bad: true;
-				});
-				if({ returnType:name == '' || returnType:name == tc:names:voidName() }, {
+				}
+				if { returnType:name == '' || returnType:name == tc:names:voidName() } then {
 					returnType:name: Primitive:BOOLEAN:value();
-				});
+				}
 				keyOk: true;
 			}
 		], default: {});
-		if({ !keyOk }, {
+		if { !keyOk } then {
 			tc:addError(line: tc:currentLine, msg: 'Predicate match keys must be closures: `{ condition }`.');
 			return false;
-		});
+		}
 		tc:inferExpressionType(expr: key);
 		return !bad;
 	}
