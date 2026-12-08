@@ -564,6 +564,51 @@ Class is SpecUnit{
 			threads: total;
 		}
 
+		local Cleo is ui: :createRunnerUi(
+			prettyMode: prettyMode,
+			threads: threads,
+			cores: cores,
+			total: total,
+			testsTotal: testsTotal,
+			specBin: specBin
+		);
+		local Int is startMs: Time:monotonicMs();
+		local ReadOnly of SpecUnit is roRunner: (value: :);
+		ThreadScope:open(body: local Function(ThreadScope is scope){
+			ui:start(scope: scope);
+
+			local Array of Task is workers: Array();
+			times threads { (Int is ti)
+				local Task is wt: scope:spawn(task: local Function(){
+					local SpecUnit is runner: roRunner:get();
+					runner:runWorkerLoop(
+						threadIndex: ti,
+						specBin: specBin,
+						root: root,
+						srcDirFlags: srcDirFlags,
+						timeoutSec: timeoutSec,
+						compileTimeoutSec: compileTimeoutSec
+					);
+				});
+				workers:add(item: wt);
+			}
+			scope:awaitAll(group: workers);
+
+			local Int is wallMs: Time:monotonicMs() - startMs;
+			SpecTestRegistry:showResults(wallMs: wallMs);
+			ui:finish();
+		});
+		:report();
+	}
+
+	local Function of Cleo is createRunnerUi(
+		Boolean is prettyMode,
+		Int is threads,
+		Int is cores,
+		Int is total,
+		Int is testsTotal,
+		String is specBin
+	){
 		# Grayscale Cleo UI at 100% terminal width (direct line-by-line by default; interactive with --pretty)
 		local Cleo is ui: (
 			title: ' specunit ',
@@ -584,7 +629,7 @@ Class is SpecUnit{
 			fgColor: CleoColor:ansi(code: 250)
 		);
 		sSec:groupResolvedFirst: true;
-		local Map of Int is nameToSlot: Map:init();
+		local Map of Int is nameToSlot: Map();
 
 		local CleoSection is wSec: ui:addSection(
 			title: ' Workers (' . (threads as String) . '/' . (cores as String) . ' cores) ',
@@ -624,50 +669,45 @@ Class is SpecUnit{
 			);
 		}
 
-		SpecTestRegistry:setupUi(ui: ui, wSec: wSec, wBarSlot: wBarSlot, sSec: sSec, rSec: rSec, pSec: pSec, pSlot: pSlot, total: total, testsTotal: testsTotal, threads: threads, nameToSlot: nameToSlot);
-		local Int is startMs: Time:monotonicMs();
-		local ReadOnly of SpecUnit is roRunner: (value: :);
-		ThreadScope:open(body: local Function(ThreadScope is scope){
-			ui:start(scope: scope);
+		SpecTestRegistry:setupUi(
+			ui: ui, wSec: wSec, wBarSlot: wBarSlot, sSec: sSec, rSec: rSec, pSec: pSec,
+			pSlot: pSlot, total: total, testsTotal: testsTotal, threads: threads, nameToSlot: nameToSlot
+		);
+		return ui;
+	}
 
-			local Array of Task is workers: Array();
-			times threads { (Int is ti)
-				local Task is wt: scope:spawn(task: local Function(){
-					local SpecUnit is runner: roRunner:get();
-					local Boolean is keepGoing: true;
-					while { keepGoing } {
-						# Running takes precedence over compiling whenever a compiled test is ready.
-						local ReadyRunItem is rItem: SpecTestRegistry:nextReadyRun();
-						if { rItem:idx >= 0 } then {
-							SpecTestRegistry:markRunning(threadIndex: ti, itemPath: rItem:item:path);
-							runner:executeReadyItem(rItem: rItem, specBin: specBin, root: root, timeoutSec: timeoutSec);
-							SpecTestRegistry:markWorkerIdle(threadIndex: ti);
-						} else {
-							local Int is idx: SpecTestRegistry:nextCompileIndex();
-							if { idx >= 0 } then {
-								local WorkItem is item: SpecTestRegistry:queue:get(index: idx);
-								SpecTestRegistry:markStarted(threadIndex: ti, itemPath: item:path);
-								runner:compileItem(item: item, idx: idx, specBin: specBin, root: root, srcDirFlags: srcDirFlags, timeoutSec: compileTimeoutSec);
-								SpecTestRegistry:markWorkerIdle(threadIndex: ti);
-							} else {
-								if { SpecTestRegistry:hasPendingWork() } then {
-									Process:sleep(milliseconds: 10);
-								} else {
-									keepGoing: false;
-								}
-							}
-						}
+	local Function is runWorkerLoop(
+		Int is threadIndex,
+		String is specBin,
+		String is root,
+		String is srcDirFlags,
+		Int is timeoutSec,
+		Int is compileTimeoutSec
+	){
+		local Boolean is keepGoing: true;
+		while { keepGoing } {
+			# Running takes precedence over compiling whenever a compiled test is ready.
+			local ReadyRunItem is rItem: SpecTestRegistry:nextReadyRun();
+			if { rItem:idx >= 0 } then {
+				SpecTestRegistry:markRunning(threadIndex: threadIndex, itemPath: rItem:item:path);
+				:executeReadyItem(rItem: rItem, specBin: specBin, root: root, timeoutSec: timeoutSec);
+				SpecTestRegistry:markWorkerIdle(threadIndex: threadIndex);
+			} else {
+				local Int is idx: SpecTestRegistry:nextCompileIndex();
+				if { idx >= 0 } then {
+					local WorkItem is item: SpecTestRegistry:queue:get(index: idx);
+					SpecTestRegistry:markStarted(threadIndex: threadIndex, itemPath: item:path);
+					:compileItem(item: item, idx: idx, specBin: specBin, root: root, srcDirFlags: srcDirFlags, timeoutSec: compileTimeoutSec);
+					SpecTestRegistry:markWorkerIdle(threadIndex: threadIndex);
+				} else {
+					if { SpecTestRegistry:hasPendingWork() } then {
+						Process:sleep(milliseconds: 10);
+					} else {
+						keepGoing: false;
 					}
-				});
-				workers:add(item: wt);
+				}
 			}
-			scope:awaitAll(group: workers);
-
-			local Int is wallMs: Time:monotonicMs() - startMs;
-			SpecTestRegistry:showResults(wallMs: wallMs);
-			ui:finish();
-		});
-		:report();
+		}
 	}
 
 	Function of String is buildSourceDirFlags(String is raw){

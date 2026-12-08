@@ -120,6 +120,58 @@ Class is LintAnalysisViewModel{
 		}
 	}
 
+	local Function is appendBrokenRows(
+		LintFileResult is fr,
+		String is relPath,
+		Array of Boolean is ruleChecked,
+		Boolean is allowBroken
+	){
+		local Int is srIdx: ruleIndexMap:get(key: BrowserStrings:LINT_RULE_SYNTAX_ERROR, default: -1);
+		local Boolean is srOk: srIdx < 0 || srIdx >= ruleChecked:length() || ruleChecked:get(index: srIdx, default: true);
+		if { !srOk || !allowBroken } then { return; }
+		local Int is sei: 0;
+		while { sei < fr:syntaxErrors:length() } {
+			local String is errMsg: fr:syntaxErrors:get(index: sei);
+			tableRows:add(item: Array([
+				BrowserStrings:LINT_SEV_ERROR,
+				BrowserStrings:LINT_RULE_SYNTAX_ERROR,
+				relPath,
+				BrowserStrings:LINT_NO_LINE,
+				errMsg
+			]));
+			rowPaths:add(item: fr:path);
+			rowLines:add(item: 1);
+			rowIssues:add(item: LintIssue(line: 1, isWarning: true, message: errMsg));
+			sei: sei + 1;
+		}
+	}
+
+	local Function is appendIssueRows(
+		LintFileResult is fr,
+		String is relPath,
+		Array of Boolean is ruleChecked,
+		Boolean is allowWarn,
+		Boolean is allowNotice
+	){
+		local Int is ii: 0;
+		while { ii < fr:issues:length() } {
+			local LintIssue is iss: fr:issues:get(index: ii);
+			local String is rName: ruleDisplayName(iss: iss);
+			local Int is rIdx: ruleIndexMap:get(key: rName, default: -1);
+			local Boolean is ruleOk: rIdx < 0 || rIdx >= ruleChecked:length() || ruleChecked:get(index: rIdx, default: true);
+			local Boolean is typeOk: (iss:isWarning && allowWarn) || (!iss:isWarning && allowNotice);
+			if { ruleOk && typeOk } then {
+				local String is sev: if({ iss:isWarning }, { BrowserStrings:LINT_SEV_WARNING }, { BrowserStrings:LINT_SEV_NOTICE });
+				local String is lineStr: if({ iss:line > 0 }, { "{{iss:line}}" }, { BrowserStrings:LINT_NO_LINE });
+				tableRows:add(item: Array([sev, rName, relPath, lineStr, iss:message]));
+				rowPaths:add(item: fr:path);
+				rowLines:add(item: if({ iss:line > 0 }, { iss:line }, { 1 }));
+				rowIssues:add(item: iss);
+			}
+			ii: ii + 1;
+		}
+	}
+
 	## Rebuilds [tableRows], [rowPaths], [rowLines], and [filterSummary] for the selected [ruleChecked], [fileChecked], and [typeChecked] masks.
 	Function is rebuildFiltered(Array of Boolean is ruleChecked, Array of Boolean is fileChecked, Array of Boolean is typeChecked: Array()){
 		lastRuleChecked: ruleChecked;
@@ -140,35 +192,15 @@ Class is LintAnalysisViewModel{
 			if { fileOk } then {
 				local String is relPath: displayPath(fullPath: fr:path);
 				if { fr:broken } then {
-					local Int is srIdx: ruleIndexMap:get(key: BrowserStrings:LINT_RULE_SYNTAX_ERROR, default: -1);
-					local Boolean is srOk: srIdx < 0 || srIdx >= ruleChecked:length() || ruleChecked:get(index: srIdx, default: true);
-					if { srOk && allowBroken } then {
-						local Int is sei: 0;
-						while { sei < fr:syntaxErrors:length() } {
-							tableRows:add(item: Array([BrowserStrings:LINT_SEV_ERROR, BrowserStrings:LINT_RULE_SYNTAX_ERROR, relPath, BrowserStrings:LINT_NO_LINE, fr:syntaxErrors:get(index: sei)]));
-							rowPaths:add(item: fr:path);
-							rowLines:add(item: 1);
-							rowIssues:add(item: LintIssue(line: 1, isWarning: true, message: fr:syntaxErrors:get(index: sei)));
-							sei: sei + 1;
-						}
-					}
+					appendBrokenRows(fr: fr, relPath: relPath, ruleChecked: ruleChecked, allowBroken: allowBroken);
 				} else {
-					local Int is ii: 0;
-					while { ii < fr:issues:length() } {
-						local LintIssue is iss: fr:issues:get(index: ii);
-						local String is rName: ruleDisplayName(iss: iss);
-						local Int is rIdx: ruleIndexMap:get(key: rName, default: -1);
-						local Boolean is ruleOk: rIdx < 0 || rIdx >= ruleChecked:length() || ruleChecked:get(index: rIdx, default: true);
-						if { ruleOk && ((iss:isWarning && allowWarn) || (!iss:isWarning && allowNotice)) } then {
-							local String is sev: if({ iss:isWarning }, { BrowserStrings:LINT_SEV_WARNING }, { BrowserStrings:LINT_SEV_NOTICE });
-							local String is lineStr: if({ iss:line > 0 }, { "{{iss:line}}" }, { BrowserStrings:LINT_NO_LINE });
-							tableRows:add(item: Array([sev, rName, relPath, lineStr, iss:message]));
-							rowPaths:add(item: fr:path);
-							rowLines:add(item: if({ iss:line > 0 }, { iss:line }, { 1 }));
-							rowIssues:add(item: iss);
-						}
-						ii: ii + 1;
-					}
+					appendIssueRows(
+						fr: fr,
+						relPath: relPath,
+						ruleChecked: ruleChecked,
+						allowWarn: allowWarn,
+						allowNotice: allowNotice
+					);
 				}
 			}
 			fi: fi + 1;

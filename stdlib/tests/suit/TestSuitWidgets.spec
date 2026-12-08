@@ -656,21 +656,11 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:isTrue(sv:bounds:height > 600);
 	}
 
-	Function is testShowcaseSurfaceAndThemeLayout(){
-		local Theme is theme: Theme:forPreset(preset: ThemePreset:LIGHT);
-		local MaterialEditor is med: (material: theme:background, anchorChoices: Array([theme:background, theme:panel]));
-		local TabContainer is tbTabs: (titles: Array(['Background', 'Panel', 'Surface', 'Button', 'Groove', 'Layer', 'Foreground', 'Text Styles', 'Numbers', 'Effects']), pages: Array([
-			med, Label(text: 'P'), Label(text: 'S'), Label(text: 'B'), Label(text: 'G'), Label(text: 'L'), Label(text: 'F'), Label(text: 'T'), Label(text: 'N'), Label(text: 'E')
-		]));
-		local Column is themePage: (gapPt: 10.0);
-		themePage:setPaddingPt(all: 12.0);
-		themePage:addChildFlex(child: Panel(heightPt: 90.0), expand: false);
-		themePage:addChildFlex(child: tbTabs, expand: true);
-
+	local Function of ScrollView is buildShowcaseSurfacePage(){
 		local Array of Node is svItems: Array();
 		local Int is svi: 0;
 		while { svi < 12 } {
-			svItems:add(item: Label(text: 'Row ' . ((svi + 1) as String)));
+			svItems:add(item: Label(text: "Row {{svi + 1}}"));
 			svi: svi + 1;
 		}
 		local Column is svInner: (gapPt: 4.0, children: svItems);
@@ -678,7 +668,13 @@ Class of SpecUnitTest is TestSuitWidgets{
 			gapPt: 12.0,
 			children: Array([
 				Label(text: 'Surface & Container', sizeMultiplier: 1.25, bold: true),
-				Panel(child: Padding(child: Row(children: Array([Label(text: 'A'), Button(label: 'B')]), gapPt: 8.0, flexFlags: Array([true, false])), all: 8.0), heightPt: 54.0),
+				Panel(
+					child: Padding(
+						child: Row(children: Array([Label(text: 'A'), Button(label: 'B')]), gapPt: 8.0, flexFlags: Array([true, false])),
+						all: 8.0
+					),
+					heightPt: 54.0
+				),
 				Panel(child: Center(child: Button(label: 'Centered')), heightPt: 64.0),
 				SectionH(segmented: true, options: Array(['Alpha', 'Beta', 'Gamma', 'Delta']), selectedIndex: 0),
 				Row(children: Array([
@@ -712,7 +708,24 @@ Class of SpecUnitTest is TestSuitWidgets{
 			])
 		);
 		surfaceCol:setPaddingPt(all: 12.0);
-		local ScrollView is surfacePage: (child: surfaceCol, showEndCaps: true, showJumpButtons: true);
+		return ScrollView(child: surfaceCol, showEndCaps: true, showJumpButtons: true);
+	}
+
+	Function is testShowcaseSurfaceAndThemeLayout(){
+		local Theme is theme: Theme:forPreset(preset: ThemePreset:LIGHT);
+		local MaterialEditor is med: (material: theme:background, anchorChoices: Array([theme:background, theme:panel]));
+		local TabContainer is tbTabs: (
+			titles: Array(['Background', 'Panel', 'Surface', 'Button', 'Groove', 'Layer', 'Foreground', 'Text Styles', 'Numbers', 'Effects']),
+			pages: Array([
+				med, Label(text: 'P'), Label(text: 'S'), Label(text: 'B'), Label(text: 'G'), Label(text: 'L'), Label(text: 'F'), Label(text: 'T'), Label(text: 'N'), Label(text: 'E')
+			])
+		);
+		local Column is themePage: (gapPt: 10.0);
+		themePage:setPaddingPt(all: 12.0);
+		themePage:addChildFlex(child: Panel(heightPt: 90.0), expand: false);
+		themePage:addChildFlex(child: tbTabs, expand: true);
+
+		local ScrollView is surfacePage: buildShowcaseSurfacePage();
 
 		local Column is intro: (children: Array([Label(text: 'Intro')]));
 		local NavStack is ns: (route: TextEmitter(initial: 'intro'), routes: Array([
@@ -883,6 +896,12 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:isTrue(((leftPx >> 16) & 255) > (leftPx & 255));
 		Assert:isTrue((rightPx & 255) > ((rightPx >> 16) & 255));
 		tintCanvas:dispose();
+		canvas:dispose();
+	}
+
+	Function is testDraggableReorderAndScrollPrimitives(){
+		local SuitCanvas is canvas: (width: 240, height: 160);
+		local DrawContext is ctx: (canvas: canvas);
 
 		# 5. Draggable TabContainer & Segmented SectionH reordering
 		local Int is tabFrom: -1;
@@ -1005,6 +1024,12 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:isTrue(upSd:stepAnimations(nowMs: 140));
 		Assert:isTrue(upSd:stepAnimations(nowMs: 190));
 		Assert:isTrue(upSd:anim:offsetY:current > 0.0);
+		canvas:dispose();
+	}
+
+	Function is testMenuAndTooltipOverlayAnimations(){
+		local SuitCanvas is canvas: (width: 320, height: 240);
+		local DrawContext is ctx: (canvas: canvas);
 
 		# 2. MenuBar open/close animation
 		local MenuBar is mb: (menus: Array([
@@ -1615,6 +1640,12 @@ Class of SpecUnitTest is TestSuitWidgets{
 			maxTime: DateTime:of(year: 2000, month: 1, day: 1, hour: 17, minute: 0, second: 0)
 		);
 		Assert:areEqualInt(9, limTs:value:getHour());
+		canvas:dispose();
+	}
+
+	Function is testWardrobeOverlayAndCollectionWidgets(){
+		local SuitCanvas is canvas: (width: 480, height: 480);
+		local DrawContext is ctx: (canvas: canvas);
 
 		# Wardrobe Toast, Popover, ListView, and TableView
 		local Int is toastDismisses: 0;
@@ -1723,6 +1754,12 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:isTrue(ftv:treeView:roots:length() > 0);
 		ftv:setDirtyPaths(paths: Array(['stdlib/src/base/wardrobe/TreeView.spec']));
 		ftv:refreshOpenNodes();
+		canvas:dispose();
+	}
+
+	Function is testWardrobeCodeEditorWidgets(){
+		local SuitCanvas is canvas: (width: 480, height: 480);
+		local DrawContext is ctx: (canvas: canvas);
 
 		# Wardrobe CodeEditorView: syntax highlighting, wrap, line numbers, edit + undo/redo
 		local CodeEditorView is cev: (

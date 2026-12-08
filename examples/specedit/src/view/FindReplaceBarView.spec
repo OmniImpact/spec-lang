@@ -48,10 +48,7 @@ Class of BaseView is FindReplaceBarView{
 	local Int is searchOriginCol: 0;
 	local String is regexError: '';
 
-	replace Function is init(EditorViewModel is vm, CodeEditorView is editorBody){
-		:vm: vm;
-		:editorBody: editorBody;
-
+	local Function is initFindControls(){
 		replaceSwitch: Switch(
 			checked: false,
 			onChange: local Function(Boolean is next){
@@ -152,7 +149,9 @@ Class of BaseView is FindReplaceBarView{
 				closeBtn
 			])
 		);
+	}
 
+	local Function is initReplaceControls(){
 		replaceInput: TextInput(
 			placeholder: SpecEditStrings:REPLACE_PLACEHOLDER,
 			minWidthPt: 100.0,
@@ -181,6 +180,14 @@ Class of BaseView is FindReplaceBarView{
 			gapPt: 4.0,
 			children: Array([replaceBtn, replaceAllBtn])
 		);
+	}
+
+	replace Function is init(EditorViewModel is vm, CodeEditorView is editorBody){
+		:vm: vm;
+		:editorBody: editorBody;
+
+		initFindControls();
+		initReplaceControls();
 
 		inputsCol: Column(
 			gapPt: 4.0,

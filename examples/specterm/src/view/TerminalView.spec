@@ -300,11 +300,7 @@ Class of Node is TerminalView{
 		}
 	}
 
-	## Handles SGR mouse reporting (for TUI apps like theoedit) and keyboard forwarding to the PTY.
-	replace Function of Boolean is onEvent(InputEvent is ev){
-		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
-		local TerminalBuffer is buf: vm:buffer;
-
+	local Function of Boolean is handleMouseEvent(ParsedEvent is pe, TerminalBuffer is buf){
 		# Pointer motion -> SGR mouse move/drag when requested by child TUI
 		if { pe:kind == 1 && buf:mouseTracking && (buf:mouseAnyEvent || mouseBtnDown) && containsPoint(x: pe:x, y: pe:y) } then {
 			local Int is moveCode: if({ mouseBtnDown }, { 32 + lastMouseBtn }, { 35 });
@@ -342,129 +338,143 @@ Class of Node is TerminalView{
 			}
 		}
 
-		# Text input (UTF-8 printable characters)
-		if { pe:kind == 5 && pe:codepoint >= 32 } then {
-			if { !focused } then { return false; }
-			if { KeyMod:hasCtrl(mods: pe:mods) || KeyMod:hasAlt(mods: pe:mods) } then { return false; }
-			local String is ch: String:fromCodePoint(code: pe:codepoint);
-			if { overwriteMode && !buf:inAltScreen } then {
-				local Boolean is hasCharAhead: false;
-				if { buf:cursorRow >= 0 && buf:cursorRow < buf:screen:length() } then {
-					local Array of TerminalCell is rowArr: buf:screen:get(index: buf:cursorRow);
-					local Int is ci: buf:cursorCol;
-					while { ci < rowArr:length() && !hasCharAhead } {
-						local String is cch: rowArr:get(index: ci):ch;
-						if { cch != ' ' && cch != '' } then { hasCharAhead: true; }
-						ci: ci + 1;
-					}
-				}
-				if { hasCharAhead } then {
-					local String is esc: String:fromCodePoint(code: 27);
-					sendAndNotify(seq: "{{esc}}[3~{{ch}}");
-					return true;
+		return false;
+	}
+
+	local Function of Boolean is handleTextInput(ParsedEvent is pe, TerminalBuffer is buf){
+		if { !focused } then { return false; }
+		if { KeyMod:hasCtrl(mods: pe:mods) || KeyMod:hasAlt(mods: pe:mods) } then { return false; }
+		local String is ch: String:fromCodePoint(code: pe:codepoint);
+		if { overwriteMode && !buf:inAltScreen } then {
+			local Boolean is hasCharAhead: false;
+			if { buf:cursorRow >= 0 && buf:cursorRow < buf:screen:length() } then {
+				local Array of TerminalCell is rowArr: buf:screen:get(index: buf:cursorRow);
+				local Int is ci: buf:cursorCol;
+				while { ci < rowArr:length() && !hasCharAhead } {
+					local String is cch: rowArr:get(index: ci):ch;
+					if { cch != ' ' && cch != '' } then { hasCharAhead: true; }
+					ci: ci + 1;
 				}
 			}
-			sendAndNotify(seq: ch);
-			return true;
+			if { hasCharAhead } then {
+				local String is esc: String:fromCodePoint(code: 27);
+				sendAndNotify(seq: "{{esc}}[3~{{ch}}");
+				return true;
+			}
 		}
+		sendAndNotify(seq: ch);
+		return true;
+	}
 
-		# Key press (special keys, Ctrl/Alt chords, modified arrows, and Kitty keyboard protocol)
-		if { pe:kind == 4 && pe:pressed } then {
-			if { !focused } then { return false; }
-			local Boolean is ctrl: KeyMod:hasCtrl(mods: pe:mods);
-			local Boolean is shift: KeyMod:hasShift(mods: pe:mods);
-			local Boolean is alt: KeyMod:hasAlt(mods: pe:mods);
-			local Int is kittyMod: 1 + (if({ shift }, { 1 }, { 0 })) + (if({ alt }, { 2 }, { 0 })) + (if({ ctrl }, { 4 }, { 0 }));
-			local Boolean is kitty: buf:kittyKeyboardFlags > 0;
-			local String is esc: String:fromCodePoint(code: 27);
+	local Function of Boolean is handleKeyPress(ParsedEvent is pe, TerminalBuffer is buf){
+		if { !focused } then { return false; }
+		local Boolean is ctrl: KeyMod:hasCtrl(mods: pe:mods);
+		local Boolean is shift: KeyMod:hasShift(mods: pe:mods);
+		local Boolean is alt: KeyMod:hasAlt(mods: pe:mods);
+		local Int is kittyMod: 1 + (if({ shift }, { 1 }, { 0 })) + (if({ alt }, { 2 }, { 0 })) + (if({ ctrl }, { 4 }, { 0 }));
+		local Boolean is kitty: buf:kittyKeyboardFlags > 0;
+		local String is esc: String:fromCodePoint(code: 27);
 
-			if { ctrl } then {
-				if { pe:key == 61 || pe:key == 43 } then {
-					local Function is fd: onFontDelta;
-					fd(1.0);
-					return true;
-				}
-				if { pe:key == 45 && !shift } then {
-					local Function is fd: onFontDelta;
-					fd(-1.0);
-					return true;
-				}
-				if { pe:key == 48 } then {
-					local Function is fr: onFontReset;
-					fr();
-					return true;
-				}
-				if { pe:key >= 1 && pe:key <= 26 } then {
-					if { kitty } then {
-						local Int is lc: 96 + pe:key;
-						sendAndNotify(seq: "{{esc}}[{{lc}};{{kittyMod}}u");
-					} else {
-						sendAndNotify(seq: String:fromCodePoint(code: pe:key));
-					}
-					return true;
-				}
-				if { pe:key >= 97 && pe:key <= 122 } then {
-					if { kitty } then {
-						sendAndNotify(seq: "{{esc}}[{{pe:key}};{{kittyMod}}u");
-					} else {
-						sendAndNotify(seq: String:fromCodePoint(code: pe:key - 96));
-					}
-					return true;
-				}
-				if { pe:key >= 65 && pe:key <= 90 } then {
-					local Int is lc: pe:key + 32;
-					if { kitty } then {
-						sendAndNotify(seq: "{{esc}}[{{lc}};{{kittyMod}}u");
-					} else {
-						sendAndNotify(seq: String:fromCodePoint(code: pe:key - 64));
-					}
-					return true;
-				}
-				if { pe:key >= 91 && pe:key <= 95 } then {
-					if { kitty } then {
-						sendAndNotify(seq: "{{esc}}[{{pe:key}};{{kittyMod}}u");
-					} else {
-						sendAndNotify(seq: String:fromCodePoint(code: pe:key - 64));
-					}
-					return true;
-				}
+		if { ctrl } then {
+			if { pe:key == 61 || pe:key == 43 } then {
+				local Function is fd: onFontDelta;
+				fd(1.0);
+				return true;
 			}
-
-			if { alt && !ctrl && pe:key >= 32 && pe:key < 127 } then {
+			if { pe:key == 45 && !shift } then {
+				local Function is fd: onFontDelta;
+				fd(-1.0);
+				return true;
+			}
+			if { pe:key == 48 } then {
+				local Function is fr: onFontReset;
+				fr();
+				return true;
+			}
+			if { pe:key >= 1 && pe:key <= 26 } then {
+				if { kitty } then {
+					local Int is lc: 96 + pe:key;
+					sendAndNotify(seq: "{{esc}}[{{lc}};{{kittyMod}}u");
+				} else {
+					sendAndNotify(seq: String:fromCodePoint(code: pe:key));
+				}
+				return true;
+			}
+			if { pe:key >= 97 && pe:key <= 122 } then {
 				if { kitty } then {
 					sendAndNotify(seq: "{{esc}}[{{pe:key}};{{kittyMod}}u");
 				} else {
-					sendAndNotify(seq: "{{esc}}{{String:fromCodePoint(code: pe:key)}}");
+					sendAndNotify(seq: String:fromCodePoint(code: pe:key - 96));
 				}
 				return true;
 			}
-
-			local String is modPfx: if({ kittyMod > 1 }, { "1;{{kittyMod}}" }, { '' });
-			local String is tildeMod: if({ kittyMod > 1 }, { ";{{kittyMod}}" }, { '' });
-			local String is specialSeq: match(when: [
-				{ KeyCode:isEnter(key: pe:key) }: { "\r" },
-				{ pe:key == KeyCode:BACKSPACE }: {
-					if({ kitty && kittyMod > 1 }, { "{{esc}}[127;{{kittyMod}}u" }, { String:fromCodePoint(code: if({ ctrl }, { 8 }, { 127 })) })
-				},
-				{ pe:key == KeyCode:TAB }: { if({ shift }, { "{{esc}}[Z" }, { "\t" }) },
-				{ pe:key == KeyCode:ESC }: { esc },
-				{ pe:key == KeyCode:UP }: { "{{esc}}[{{modPfx}}A" },
-				{ pe:key == KeyCode:DOWN }: { "{{esc}}[{{modPfx}}B" },
-				{ pe:key == KeyCode:RIGHT }: { "{{esc}}[{{modPfx}}C" },
-				{ pe:key == KeyCode:LEFT }: { "{{esc}}[{{modPfx}}D" },
-				{ pe:key == KeyCode:HOME }: { "{{esc}}[{{modPfx}}H" },
-				{ pe:key == KeyCode:END }: { "{{esc}}[{{modPfx}}F" },
-				{ pe:key == KeyCode:DELETE }: { "{{esc}}[3{{tildeMod}}~" },
-				{ pe:key == KeyCode:PAGE_UP }: { "{{esc}}[5{{tildeMod}}~" },
-				{ pe:key == KeyCode:PAGE_DOWN }: { "{{esc}}[6{{tildeMod}}~" },
-				else: { '' }
-			]);
-			if { specialSeq != '' } then {
-				sendAndNotify(seq: specialSeq);
+			if { pe:key >= 65 && pe:key <= 90 } then {
+				local Int is lc: pe:key + 32;
+				if { kitty } then {
+					sendAndNotify(seq: "{{esc}}[{{lc}};{{kittyMod}}u");
+				} else {
+					sendAndNotify(seq: String:fromCodePoint(code: pe:key - 64));
+				}
+				return true;
+			}
+			if { pe:key >= 91 && pe:key <= 95 } then {
+				if { kitty } then {
+					sendAndNotify(seq: "{{esc}}[{{pe:key}};{{kittyMod}}u");
+				} else {
+					sendAndNotify(seq: String:fromCodePoint(code: pe:key - 64));
+				}
 				return true;
 			}
 		}
 
+		if { alt && !ctrl && pe:key >= 32 && pe:key < 127 } then {
+			if { kitty } then {
+				sendAndNotify(seq: "{{esc}}[{{pe:key}};{{kittyMod}}u");
+			} else {
+				sendAndNotify(seq: "{{esc}}{{String:fromCodePoint(code: pe:key)}}");
+			}
+			return true;
+		}
+
+		local String is modPfx: if({ kittyMod > 1 }, { "1;{{kittyMod}}" }, { '' });
+		local String is tildeMod: if({ kittyMod > 1 }, { ";{{kittyMod}}" }, { '' });
+		local String is specialSeq: match(when: [
+			{ KeyCode:isEnter(key: pe:key) }: { "\r" },
+			{ pe:key == KeyCode:BACKSPACE }: {
+				if({ kitty && kittyMod > 1 }, { "{{esc}}[127;{{kittyMod}}u" }, { String:fromCodePoint(code: if({ ctrl }, { 8 }, { 127 })) })
+			},
+			{ pe:key == KeyCode:TAB }: { if({ shift }, { "{{esc}}[Z" }, { "\t" }) },
+			{ pe:key == KeyCode:ESC }: { esc },
+			{ pe:key == KeyCode:UP }: { "{{esc}}[{{modPfx}}A" },
+			{ pe:key == KeyCode:DOWN }: { "{{esc}}[{{modPfx}}B" },
+			{ pe:key == KeyCode:RIGHT }: { "{{esc}}[{{modPfx}}C" },
+			{ pe:key == KeyCode:LEFT }: { "{{esc}}[{{modPfx}}D" },
+			{ pe:key == KeyCode:HOME }: { "{{esc}}[{{modPfx}}H" },
+			{ pe:key == KeyCode:END }: { "{{esc}}[{{modPfx}}F" },
+			{ pe:key == KeyCode:DELETE }: { "{{esc}}[3{{tildeMod}}~" },
+			{ pe:key == KeyCode:PAGE_UP }: { "{{esc}}[5{{tildeMod}}~" },
+			{ pe:key == KeyCode:PAGE_DOWN }: { "{{esc}}[6{{tildeMod}}~" },
+			else: { '' }
+		]);
+		if { specialSeq != '' } then {
+			sendAndNotify(seq: specialSeq);
+			return true;
+		}
+		return false;
+	}
+
+	## Handles SGR mouse reporting (for TUI apps like theoedit) and keyboard forwarding to the PTY.
+	replace Function of Boolean is onEvent(InputEvent is ev){
+		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
+		local TerminalBuffer is buf: vm:buffer;
+
+		if { handleMouseEvent(pe: pe, buf: buf) } then { return true; }
+		if { pe:kind == 5 && pe:codepoint >= 32 } then {
+			return handleTextInput(pe: pe, buf: buf);
+		}
+		if { pe:kind == 4 && pe:pressed } then {
+			return handleKeyPress(pe: pe, buf: buf);
+		}
 		return false;
 	}
 }

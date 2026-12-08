@@ -235,6 +235,207 @@ Class of LintRule is EncourageInfixNotationRule{
 		return '';
 	}
 
+	local Function of String is separatorForInfixArg(String is nm, Int is nextIdx){
+		if { (nm == 'if' || nm == 'unless') && nextIdx == 1 } then { return ' then '; }
+		if { (nm == 'if' || nm == 'unless') && nextIdx == 2 } then { return ' else '; }
+		if { nm == 'if' && nextIdx == 3 } then { return ' finally '; }
+		if { nm == 'try' && nextIdx == 1 } then { return ' guard '; }
+		if { nm == 'match' && nextIdx == 1 } then { return ' when '; }
+		if { nm == 'match' && nextIdx == 2 } then { return ' default '; }
+		return ' ';
+	}
+
+	local Function is collectFnSlotEdit([Token] is toks, Array of String is srcLines, Int is vs, Int is ae, [TextEdit] is edits){
+		local Int is fnIdx: vs;
+		if { fnIdx <= ae && toks:get(index: fnIdx):getValue() == 'local' } then { fnIdx: fnIdx + 1; }
+		if { fnIdx + 2 > ae || toks:get(index: fnIdx):getValue() != 'Function' } then { return; }
+		local Int is pOpen: fnIdx + 1;
+		local Int is retStart: -1;
+		local Int is retEnd: -1;
+		if { pOpen <= ae && toks:get(index: pOpen):getValue() == 'of' } then {
+			retStart: pOpen;
+			while { pOpen <= ae && toks:get(index: pOpen):getValue() != '(' } { pOpen: pOpen + 1; }
+			retEnd: pOpen - 1;
+		}
+		if { pOpen > ae || toks:get(index: pOpen):getValue() != '(' } then { return; }
+		local Int is pClose: pOpen + 1;
+		local Int is pD: 1;
+		while { pClose <= ae && pD > 0 } {
+			local String is pv: toks:get(index: pClose):getValue();
+			if { pv == '(' } then { pD: pD + 1; }
+			if { pv == ')' } then { pD: pD - 1; }
+			pClose: pClose + 1;
+		}
+		pClose: pClose - 1;
+		if { pD != 0 || pClose + 1 > ae || toks:get(index: pClose + 1):getValue() != '{' } then { return; }
+		local String is paramTxt: if({ pClose > pOpen + 1 }, {
+			extractSlice(srcLines: srcLines, fromTok: toks:get(index: pOpen), toTok: toks:get(index: pClose))
+		}, { '' });
+		local String is retTxt: if({ retStart >= 0 && retEnd >= retStart }, {
+			extractSlice(srcLines: srcLines, fromTok: toks:get(index: retStart), toTok: toks:get(index: retEnd))
+		}, { '' });
+		local Token is startFnTok: toks:get(index: vs);
+		local Token is braceTok: toks:get(index: pClose + 1);
+		local String is hdrRep: '{';
+		if { paramTxt != '' } then {
+			hdrRep: if({ retTxt != '' }, { "{ {{paramTxt}} {{retTxt}}" }, { "{ {{paramTxt}}" });
+		} else if { retTxt != '' } then {
+			hdrRep: "{ () {{retTxt}}";
+		}
+		edits:push(item: TextEdit(
+			startLine: startFnTok:getLine(),
+			startCol: startFnTok:getCol() - 1,
+			endLine: braceTok:getLine(),
+			endCol: braceTok:getCol(),
+			newText: hdrRep
+		));
+	}
+
+	local Function of Boolean is prepareInfixArgs(
+		[Token] is toks, Array of String is srcLines, InfixSignature is sig, Int is nameLine, Int is nameTabs,
+		[Int] is argStarts, [Int] is argEnds, [Int] is valStarts, [Boolean] is wrapParens
+	){
+		local Int is argc: argStarts:length();
+		local Int is k: 0;
+		while { k < argc } {
+			local Int is aStart: argStarts:get(index: k);
+			local Int is aEnd: argEnds:get(index: k);
+			if { aStart > aEnd } then { return false; }
+			local Int is vStart: aStart;
+			if { aStart + 2 <= aEnd
+				&& toks:get(index: aStart):getTokenKind() == TokenKind:IDENTIFIER
+				&& toks:get(index: aStart + 1):getValue() == ':'
+				&& k < sig:paramNames:length()
+				&& toks:get(index: aStart):getValue() == sig:paramNames:get(index: k) } then {
+				vStart: aStart + 2;
+			}
+			valStarts:push(item: vStart);
+			local Boolean is expectsFn: k < sig:paramIsFunction:length() && sig:paramIsFunction:get(index: k);
+			if { expectsFn } then {
+				wrapParens:push(item: false);
+				local Token is endTok: toks:get(index: aEnd);
+				if { endTok:getValue() == '}' && endTok:getLine() != nameLine } then {
+					local Int is closeLine: endTok:getLine();
+					local Int is closeTabs: if({ closeLine >= 1 && closeLine <= srcLines:length() }, {
+						srcLines:get(index: closeLine - 1, default: ''):countLeading(search: "\t")
+					}, { 0 });
+					if { closeTabs != nameTabs } then { return false; }
+				}
+			} else {
+				local Boolean is needsP: (hasTopLevelBinaryOp(toks: toks, sIdx: vStart, eIdx: aEnd)
+					|| toks:get(index: vStart):getValue() == ':')
+					&& !isAlreadyGrouped(toks: toks, sIdx: vStart, eIdx: aEnd);
+				wrapParens:push(item: needsP);
+			}
+			k: k + 1;
+		}
+		return true;
+	}
+
+	local Function is tryCollectCallFix([Token] is toks, Array of String is srcLines, Int is i, String is nm, [InfixSignature] is sigs, [LintFix] is fixes){
+		local Int is n: toks:length();
+		local [Int] is argStarts: [i + 2];
+		local [Int] is argEnds: [];
+		local Int is depth: 1;
+		local Int is bDepth: 0;
+		local Int is brDepth: 0;
+		local Int is j: i + 2;
+		while { j < n && depth > 0 } {
+			local Token is tj: toks:get(index: j);
+			if { tj:getTokenKind() == TokenKind:SYMBOL } then {
+				local String is vj: tj:getValue();
+				if { vj == '(' } then { depth: depth + 1; }
+				if { vj == ')' } then { depth: depth - 1; }
+				if { vj == '{' } then { bDepth: bDepth + 1; }
+				if { vj == '}' } then { bDepth: bDepth - 1; }
+				if { vj == '[' } then { brDepth: brDepth + 1; }
+				if { vj == ']' } then { brDepth: brDepth - 1; }
+				if { depth == 1 && bDepth == 0 && brDepth == 0 && vj == ',' } then {
+					argEnds:push(item: j - 1);
+					argStarts:push(item: j + 1);
+				}
+			}
+			j: j + 1;
+		}
+		local Int is closeIdx: j - 1;
+		local Boolean is trailingSemi: closeIdx + 1 < n && toks:get(index: closeIdx + 1):getValue() == ';';
+		if { depth != 0 || closeIdx <= i + 2 || !trailingSemi } then { return; }
+		argEnds:push(item: closeIdx - 1);
+		local Int is argc: argStarts:length();
+		local Int is matchSigIdx: -1;
+		local Int is si: 0;
+		while { matchSigIdx < 0 && si < sigs:length() } {
+			local InfixSignature is candSig: sigs:get(index: si);
+			if { argc >= candSig:minArity && argc <= candSig:maxArity } then { matchSigIdx: si; }
+			si: si + 1;
+		}
+		if { matchSigIdx < 0 } then { return; }
+		local InfixSignature is sig: sigs:get(index: matchSigIdx);
+		local [Int] is valStarts: [];
+		local [Boolean] is wrapParens: [];
+		local Int is nameLine: toks:get(index: i):getLine();
+		local Int is nameTabs: if({ nameLine >= 1 && nameLine <= srcLines:length() }, {
+			srcLines:get(index: nameLine - 1, default: ''):countLeading(search: "\t")
+		}, { 0 });
+		if { !prepareInfixArgs(
+			toks: toks, srcLines: srcLines, sig: sig, nameLine: nameLine, nameTabs: nameTabs,
+			argStarts: argStarts, argEnds: argEnds, valStarts: valStarts, wrapParens: wrapParens
+		) } then {
+			return;
+		}
+
+		local [TextEdit] is edits: [];
+		local Token is openTok: toks:get(index: i + 1);
+		local Token is v0Tok: toks:get(index: valStarts:get(index: 0));
+		edits:push(item: TextEdit(
+			startLine: openTok:getLine(), startCol: openTok:getCol() - 1,
+			endLine: v0Tok:getLine(), endCol: v0Tok:getCol() - 1,
+			newText: if({ wrapParens:get(index: 0) }, { ' (' }, { ' ' })
+		));
+
+		local Int is ak: 0;
+		while { ak < argc } {
+			local Int is vs: valStarts:get(index: ak);
+			local Int is ae: argEnds:get(index: ak);
+			if { ak < sig:paramIsFunction:length() && sig:paramIsFunction:get(index: ak) } then {
+				collectFnSlotEdit(toks: toks, srcLines: srcLines, vs: vs, ae: ae, edits: edits);
+			}
+			if { ak + 1 < argc } then {
+				local Token is prevEndTok: toks:get(index: ae);
+				local Token is nextStartTok: toks:get(index: valStarts:get(index: ak + 1));
+				local String is sep: separatorForInfixArg(nm: nm, nextIdx: ak + 1);
+				local String is pre: if({ wrapParens:get(index: ak) }, { ')' }, { '' });
+				local String is post: if({ wrapParens:get(index: ak + 1) }, { '(' }, { '' });
+				edits:push(item: TextEdit(
+					startLine: prevEndTok:getLine(), startCol: prevEndTok:getCol() - 1 + prevEndTok:getValue():length(),
+					endLine: nextStartTok:getLine(), endCol: nextStartTok:getCol() - 1,
+					newText: "{{pre}}{{sep}}{{post}}"
+				));
+			}
+			ak: ak + 1;
+		}
+
+		local Token is lastArgEndTok: toks:get(index: argEnds:get(index: argc - 1));
+		local Token is closeTok: toks:get(index: closeIdx);
+		local Token is semiTok: toks:get(index: closeIdx + 1);
+		local Boolean is lastIsBlock: lastArgEndTok:getValue() == '}' || lastArgEndTok:getValue() == ']';
+		local String is tailClose: if({ wrapParens:get(index: argc - 1) }, { ')' }, { '' });
+		local Boolean is isExprPos: i > 0 && (toks:get(index: i - 1):getValue() == 'return' || toks:get(index: i - 1):getValue() == ':');
+		if { lastIsBlock && !isExprPos } then {
+			edits:push(item: TextEdit(
+				startLine: lastArgEndTok:getLine(), startCol: lastArgEndTok:getCol() - 1 + lastArgEndTok:getValue():length(),
+				endLine: semiTok:getLine(), endCol: semiTok:getCol(), newText: ''
+			));
+		} else {
+			edits:push(item: TextEdit(
+				startLine: lastArgEndTok:getLine(), startCol: lastArgEndTok:getCol() - 1 + lastArgEndTok:getValue():length(),
+				endLine: closeTok:getLine(), endCol: closeTok:getCol(), newText: tailClose
+			));
+		}
+
+		fixes:push(item: LintFix(ruleId: id(), title: "Convert '{{nm}}(...)' to infix notation", safe: true, edits: edits));
+	}
+
 	## Produces safe token-level auto-fixes for statement-level `if`, `unless`,
 	## `while`, `until`, `repeat`, `times`, `range`, and `downto` calls (both
 	## positional and declaration-order named args, single-line and multi-line,
@@ -263,234 +464,7 @@ Class of LintRule is EncourageInfixNotationRule{
 					|| nm == 'rangeStep' || nm == 'each' || nm == 'forever'
 					|| nm == 'try' || nm == 'match')
 				&& toks:get(index: i + 1):getValue() == '(' } then {
-				local [Int] is argStarts: [i + 2];
-				local [Int] is argEnds: [];
-				local Int is depth: 1;
-				local Int is bDepth: 0;
-				local Int is brDepth: 0;
-				local Int is j: i + 2;
-				while { j < n && depth > 0 } {
-					local Token is tj: toks:get(index: j);
-					if { tj:getTokenKind() == TokenKind:SYMBOL } then {
-						local String is vj: tj:getValue();
-						if { vj == '(' } then { depth: depth + 1; }
-						if { vj == ')' } then { depth: depth - 1; }
-						if { vj == '{' } then { bDepth: bDepth + 1; }
-						if { vj == '}' } then { bDepth: bDepth - 1; }
-						if { vj == '[' } then { brDepth: brDepth + 1; }
-						if { vj == ']' } then { brDepth: brDepth - 1; }
-						if { depth == 1 && bDepth == 0 && brDepth == 0 && vj == ',' } then {
-							argEnds:push(item: j - 1);
-							argStarts:push(item: j + 1);
-						}
-					}
-					j: j + 1;
-				}
-				local Int is closeIdx: j - 1;
-				local Boolean is trailingSemi: closeIdx + 1 < n && toks:get(index: closeIdx + 1):getValue() == ';';
-				if { depth == 0 && closeIdx > i + 2 && trailingSemi } then {
-					argEnds:push(item: closeIdx - 1);
-					local Int is argc: argStarts:length();
-					# Find matching signature for argc.
-					local Int is matchSigIdx: -1;
-					local Int is si: 0;
-					while { matchSigIdx < 0 && si < sigs:length() } {
-						local InfixSignature is candSig: sigs:get(index: si);
-						if { argc >= candSig:minArity && argc <= candSig:maxArity } then {
-							matchSigIdx: si;
-						}
-						si: si + 1;
-					}
-					if { matchSigIdx >= 0 } then {
-						local InfixSignature is sig: sigs:get(index: matchSigIdx);
-						local [Int] is valStarts: [];
-						local [Boolean] is wrapParens: [];
-						local Boolean is canRewrite: true;
-						local Int is nameLine: nameTok:getLine();
-						local Int is nameTabs: if({ nameLine >= 1 && nameLine <= srcLines:length() }, {
-							srcLines:get(index: nameLine - 1, default: ''):countLeading(search: "\t")
-						}, { 0 });
-
-						local Int is k: 0;
-						while { canRewrite && k < argc } {
-							local Int is aStart: argStarts:get(index: k);
-							local Int is aEnd: argEnds:get(index: k);
-							if { aStart > aEnd } then {
-								canRewrite: false;
-							} else {
-								local Int is vStart: aStart;
-								# Strip matching declaration-order named-arg label `paramName:`.
-								if { aStart + 2 <= aEnd
-									&& toks:get(index: aStart):getTokenKind() == TokenKind:IDENTIFIER
-									&& toks:get(index: aStart + 1):getValue() == ':'
-									&& k < sig:paramNames:length()
-									&& toks:get(index: aStart):getValue() == sig:paramNames:get(index: k) } then {
-									vStart: aStart + 2;
-								}
-								valStarts:push(item: vStart);
-								local Boolean is expectsFn: k < sig:paramIsFunction:length() && sig:paramIsFunction:get(index: k);
-								if { expectsFn } then {
-									wrapParens:push(item: false);
-									local Token is endTok: toks:get(index: aEnd);
-									if { endTok:getValue() == '}' && endTok:getLine() != nameLine } then {
-										local Int is closeLine: endTok:getLine();
-										local Int is closeTabs: if({ closeLine >= 1 && closeLine <= srcLines:length() }, {
-											srcLines:get(index: closeLine - 1, default: ''):countLeading(search: "\t")
-										}, { 0 });
-										# Keep closing-brace alignment clean: skip if block closer is indented deeper than call line.
-										if { closeTabs != nameTabs } then {
-											canRewrite: false;
-										}
-									}
-								} else {
-									local Boolean is needsP: (hasTopLevelBinaryOp(toks: toks, sIdx: vStart, eIdx: aEnd)
-										|| toks:get(index: vStart):getValue() == ':')
-										&& !isAlreadyGrouped(toks: toks, sIdx: vStart, eIdx: aEnd);
-									wrapParens:push(item: needsP);
-								}
-							}
-							k: k + 1;
-						}
-
-						if { canRewrite } then {
-							local [TextEdit] is edits: [];
-							local Token is openTok: toks:get(index: i + 1);
-							local Token is v0Tok: toks:get(index: valStarts:get(index: 0));
-							local String is openRep: if({ wrapParens:get(index: 0) }, { ' (' }, { ' ' });
-							edits:push(item: TextEdit(
-								startLine: openTok:getLine(),
-								startCol: openTok:getCol() - 1,
-								endLine: v0Tok:getLine(),
-								endCol: v0Tok:getCol() - 1,
-								newText: openRep
-							));
-
-							local Int is ak: 0;
-							while { ak < argc } {
-								local Int is vs: valStarts:get(index: ak);
-								local Int is ae: argEnds:get(index: ak);
-								local Boolean is isFnSlot: ak < sig:paramIsFunction:length() && sig:paramIsFunction:get(index: ak);
-
-								# Convert `[local] Function [of Ret] (params){ ... }` -> `{ (params)[ of Ret] ... }`.
-								if { isFnSlot } then {
-									local Int is fnIdx: vs;
-									if { fnIdx <= ae && toks:get(index: fnIdx):getValue() == 'local' } then {
-										fnIdx: fnIdx + 1;
-									}
-									if { fnIdx + 2 <= ae && toks:get(index: fnIdx):getValue() == 'Function' } then {
-										local Int is pOpen: fnIdx + 1;
-										local Int is retStart: -1;
-										local Int is retEnd: -1;
-										if { pOpen <= ae && toks:get(index: pOpen):getValue() == 'of' } then {
-											retStart: pOpen;
-											while { pOpen <= ae && toks:get(index: pOpen):getValue() != '(' } {
-												pOpen: pOpen + 1;
-											}
-											retEnd: pOpen - 1;
-										}
-										if { pOpen <= ae && toks:get(index: pOpen):getValue() == '(' } then {
-											local Int is pClose: pOpen + 1;
-											local Int is pD: 1;
-											while { pClose <= ae && pD > 0 } {
-												local String is pv: toks:get(index: pClose):getValue();
-												if { pv == '(' } then { pD: pD + 1; }
-												if { pv == ')' } then { pD: pD - 1; }
-												pClose: pClose + 1;
-											}
-											pClose: pClose - 1;
-											if { pD == 0 && pClose + 1 <= ae && toks:get(index: pClose + 1):getValue() == '{' } then {
-												local String is paramTxt: if({ pClose > pOpen + 1 }, {
-													extractSlice(srcLines: srcLines, fromTok: toks:get(index: pOpen), toTok: toks:get(index: pClose))
-												}, { '' });
-												local String is retTxt: if({ retStart >= 0 && retEnd >= retStart }, {
-													extractSlice(srcLines: srcLines, fromTok: toks:get(index: retStart), toTok: toks:get(index: retEnd))
-												}, { '' });
-												local Token is startFnTok: toks:get(index: vs);
-												local Token is braceTok: toks:get(index: pClose + 1);
-												local String is hdrRep: '{';
-												if { paramTxt != '' } then {
-													hdrRep: "{ {{paramTxt}}";
-													if { retTxt != '' } then {
-														hdrRep: "{{hdrRep}} {{retTxt}}";
-													}
-												} else if { retTxt != '' } then {
-													hdrRep: "{ () {{retTxt}}";
-												}
-												edits:push(item: TextEdit(
-													startLine: startFnTok:getLine(),
-													startCol: startFnTok:getCol() - 1,
-													endLine: braceTok:getLine(),
-													endCol: braceTok:getCol(),
-													newText: hdrRep
-												));
-											}
-										}
-									}
-								}
-
-								if { ak + 1 < argc } then {
-									local Token is prevEndTok: toks:get(index: ae);
-									local Token is nextStartTok: toks:get(index: valStarts:get(index: ak + 1));
-									local String is sep: ' ';
-									if { (nm == 'if' || nm == 'unless') && ak + 1 == 1 } then {
-										sep: ' then ';
-									} else if { (nm == 'if' || nm == 'unless') && ak + 1 == 2 } then {
-										sep: ' else ';
-									} else if { nm == 'if' && ak + 1 == 3 } then {
-										sep: ' finally ';
-									} else if { nm == 'try' && ak + 1 == 1 } then {
-										sep: ' guard ';
-									} else if { nm == 'match' && ak + 1 == 1 } then {
-										sep: ' when ';
-									} else if { nm == 'match' && ak + 1 == 2 } then {
-										sep: ' default ';
-									}
-									local String is pre: if({ wrapParens:get(index: ak) }, { ')' }, { '' });
-									local String is post: if({ wrapParens:get(index: ak + 1) }, { '(' }, { '' });
-									edits:push(item: TextEdit(
-										startLine: prevEndTok:getLine(),
-										startCol: prevEndTok:getCol() - 1 + prevEndTok:getValue():length(),
-										endLine: nextStartTok:getLine(),
-										endCol: nextStartTok:getCol() - 1,
-										newText: "{{pre}}{{sep}}{{post}}"
-									));
-								}
-								ak: ak + 1;
-							}
-
-							local Token is lastArgEndTok: toks:get(index: argEnds:get(index: argc - 1));
-							local Token is closeTok: toks:get(index: closeIdx);
-							local Token is semiTok: toks:get(index: closeIdx + 1);
-							local Boolean is lastIsBlock: lastArgEndTok:getValue() == '}' || lastArgEndTok:getValue() == ']';
-							local String is tailClose: if({ wrapParens:get(index: argc - 1) }, { ')' }, { '' });
-							local Boolean is isExprPos: i > 0 && (toks:get(index: i - 1):getValue() == 'return' || toks:get(index: i - 1):getValue() == ':');
-							if { lastIsBlock && !isExprPos } then {
-								edits:push(item: TextEdit(
-									startLine: lastArgEndTok:getLine(),
-									startCol: lastArgEndTok:getCol() - 1 + lastArgEndTok:getValue():length(),
-									endLine: semiTok:getLine(),
-									endCol: semiTok:getCol(),
-									newText: ''
-								));
-							} else {
-								edits:push(item: TextEdit(
-									startLine: lastArgEndTok:getLine(),
-									startCol: lastArgEndTok:getCol() - 1 + lastArgEndTok:getValue():length(),
-									endLine: closeTok:getLine(),
-									endCol: closeTok:getCol(),
-									newText: tailClose
-								));
-							}
-
-							fixes:push(item: LintFix(
-								ruleId: id(),
-								title: "Convert '{{nm}}(...)' to infix notation",
-								safe: true,
-								edits: edits
-							));
-						}
-					}
-				}
+				tryCollectCallFix(toks: toks, srcLines: srcLines, i: i, nm: nm, sigs: sigs, fixes: fixes);
 			}
 			i: i + 1;
 		}

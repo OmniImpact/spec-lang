@@ -79,18 +79,7 @@ Class is SpecLint{
 		if { fixMode || patchOutPath != '' } then {
 			local Array of String is targetDirs: Array();
 			if { inputPath == '' } then {
-				local Array of String is segs: dirsRaw:split(delimiter: "\n");
-				local Int is si: 0;
-				while { si < segs:length() } {
-					local Array of String is parts: segs:get(index: si):split(delimiter: ',');
-					local Int is pi: 0;
-					while { pi < parts:length() } {
-						local String is d: parts:get(index: pi):trim();
-						if { d != '' } then { targetDirs:add(item: d); }
-						pi: pi + 1;
-					}
-					si: si + 1;
-				}
+				targetDirs: parseDirList(dirsRaw: dirsRaw);
 				if { targetDirs:length() == 0 } then {
 					Stderr:line('Usage: speclint --fix [-y] [-r <rule-id>] [-p <file.patch>] (-i <file.spec> | -t <dir>)');
 					Process:exit(status: 2);
@@ -108,36 +97,22 @@ Class is SpecLint{
 		}
 
 		if { inputPath != '' } then {
-			if { !fileExists(path: inputPath) } then {
-				Stderr:line("Error: Source file not found: {{inputPath}}");
-				Process:exit(status: 1);
-			}
-			local LintFileResult is res: runner:lintFile(path: inputPath);
-			if { res:broken } then {
-				Stderr:line('Errors encountered during linting:');
-				times res:syntaxErrors:length() { (Int is sei)
-					Stderr:line(res:syntaxErrors:get(index: sei));
-				}
-				Process:exit(status: 1);
-			}
-			local LintReport is report: (rootDir: inputPath);
-			report:files: 1;
-			report:warnings: res:warningCount;
-			report:notices: res:noticeCount;
-			report:elapsedMs: Time:monotonicMs() - startMs;
-			report:fileResults:add(item: res);
-			local Cleo is ui: Cleo:toolUi(title: ' speclint ');
-			renderFileResult(res: res, strict: true, ui: ui);
-			local CleoSection is sumSec: ui:addToolSection(title: ' Lint Summary ');
-			populateSummary(sumSec: sumSec, report: report);
-			ui:render();
-			if { report:warnings > 0 } then {
-				Process:exit(status: 1);
-			}
-			Process:exit(status: 0);
+			lintSingleFile(runner: runner, inputPath: inputPath, startMs: startMs);
+			return;
 		}
 
-		local Array of String is rootDirs: Array();
+		local Array of String is rootDirs: parseDirList(dirsRaw: dirsRaw);
+		if { rootDirs:length() == 0 } then {
+			Output:line('SpecLint (Pure Spec)');
+			Stderr:line('Usage: speclint <file_or_dir> | speclint -i <file.spec> | speclint -t <dir> [-t <dir> ...] | speclint -a -i <file.spec>');
+			Process:exit(status: 2);
+		}
+
+		lintDirTrees(runner: runner, rootDirs: rootDirs);
+	}
+
+	local Function of Array of String is parseDirList(String is dirsRaw){
+		local Array of String is out: Array();
 		local Array of String is segs: dirsRaw:split(delimiter: "\n");
 		local Int is si: 0;
 		while { si < segs:length() } {
@@ -145,17 +120,45 @@ Class is SpecLint{
 			local Int is pi: 0;
 			while { pi < parts:length() } {
 				local String is d: parts:get(index: pi):trim();
-				if { d != '' } then { rootDirs:add(item: d); }
+				if { d != '' } then { out:add(item: d); }
 				pi: pi + 1;
 			}
 			si: si + 1;
 		}
-		if { rootDirs:length() == 0 } then {
-			Output:line('SpecLint (Pure Spec)');
-			Stderr:line('Usage: speclint <file_or_dir> | speclint -i <file.spec> | speclint -t <dir> [-t <dir> ...] | speclint -a -i <file.spec>');
-			Process:exit(status: 2);
-		}
+		return out;
+	}
 
+	local Function is lintSingleFile(LintRunner is runner, String is inputPath, Int is startMs){
+		if { !fileExists(path: inputPath) } then {
+			Stderr:line("Error: Source file not found: {{inputPath}}");
+			Process:exit(status: 1);
+		}
+		local LintFileResult is res: runner:lintFile(path: inputPath);
+		if { res:broken } then {
+			Stderr:line('Errors encountered during linting:');
+			times res:syntaxErrors:length() { (Int is sei)
+				Stderr:line(res:syntaxErrors:get(index: sei));
+			}
+			Process:exit(status: 1);
+		}
+		local LintReport is report: (rootDir: inputPath);
+		report:files: 1;
+		report:warnings: res:warningCount;
+		report:notices: res:noticeCount;
+		report:elapsedMs: Time:monotonicMs() - startMs;
+		report:fileResults:add(item: res);
+		local Cleo is ui: Cleo:toolUi(title: ' speclint ');
+		renderFileResult(res: res, strict: true, ui: ui);
+		local CleoSection is sumSec: ui:addToolSection(title: ' Lint Summary ');
+		populateSummary(sumSec: sumSec, report: report);
+		ui:render();
+		if { report:warnings > 0 } then {
+			Process:exit(status: 1);
+		}
+		Process:exit(status: 0);
+	}
+
+	local Function is lintDirTrees(LintRunner is runner, Array of String is rootDirs){
 		local LintReport is report: runner:lintDirectories(dirs: rootDirs);
 		local Cleo is ui: Cleo:toolUi(title: ' speclint ');
 		local Int is total: report:fileResults:length();

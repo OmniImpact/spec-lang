@@ -159,6 +159,33 @@ Class is DocIndex{
 		return mdEntry;
 	}
 
+	local Function is enqueueMarkdownLinks(String is filePath, DocFileEntry is fe, Array of String is linkQueue){
+		local String is baseDir: dirname(path: filePath);
+		local Int is li: 0;
+		while { li < fe:links:length() } {
+			local String is rel: fe:links:get(index: li);
+			local String is target: normalize(path: join(a: baseDir, b: rel));
+			if { isDir(path: target) } then {
+				target: join(a: target, b: 'README.md');
+			}
+			if { target:sEndsWith(suffix: '.md') && fileExists(path: target) } then {
+				linkQueue:add(item: target);
+			}
+			li: li + 1;
+		}
+	}
+
+	local Function is collectFileEntry(String is full, String is name, Array of String is discovered, Array of String is linkQueue){
+		if { !name:sEndsWith(suffix: '.spec') && name != 'README.md' && name != 'DOCS.md' } then {
+			return;
+		}
+		local DocFileEntry is fe: indexSingleFile(filePath: full, forceKind: '');
+		discovered:add(item: full);
+		if { fe:kind == 'readme' || fe:kind == 'docs' } then {
+			enqueueMarkdownLinks(filePath: full, fe: fe, linkQueue: linkQueue);
+		}
+	}
+
 	local Function is collectFilesRecursive(String is dirPath, Array of String is discovered, Array of String is linkQueue){
 		local Array of String is entries: dirList(path: dirPath);
 		local Int is i: 0;
@@ -171,25 +198,7 @@ Class is DocIndex{
 					if { info:isDir } then {
 						collectFilesRecursive(dirPath: full, discovered: discovered, linkQueue: linkQueue);
 					} else {
-						if { name:sEndsWith(suffix: '.spec') || name == 'README.md' || name == 'DOCS.md' } then {
-							local DocFileEntry is fe: indexSingleFile(filePath: full, forceKind: '');
-							discovered:add(item: full);
-							if { fe:kind == 'readme' || fe:kind == 'docs' } then {
-								local String is baseDir: dirname(path: full);
-								local Int is li: 0;
-								while { li < fe:links:length() } {
-									local String is rel: fe:links:get(index: li);
-									local String is target: normalize(path: join(a: baseDir, b: rel));
-									if { isDir(path: target) } then {
-										target: join(a: target, b: 'README.md');
-									}
-									if { target:sEndsWith(suffix: '.md') && fileExists(path: target) } then {
-										linkQueue:add(item: target);
-									}
-									li: li + 1;
-								}
-							}
-						}
+						collectFileEntry(full: full, name: name, discovered: discovered, linkQueue: linkQueue);
 					}
 				}
 			}

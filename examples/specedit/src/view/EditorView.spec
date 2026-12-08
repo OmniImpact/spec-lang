@@ -148,6 +148,101 @@ Class of BaseView, EditorHost is EditorView{
 		fileSearchView:popover
 	}
 
+	local Function is bindSettingsHandlers(
+		SuitApp is app,
+		Column is root,
+		AboutDialogView is aboutDlg,
+		SettingsDialogView is settingsDlg,
+		ConflictAlertDialogView is conflictDlg,
+		FileDialog is fileDlg
+	){
+		vm:settingsVm:bindHandlers(
+			onThemeChange: local Function(ThemePreset is preset, Float is baseTextPt){
+				local Theme is t: buildTheme(preset: preset, baseTextPt: baseTextPt);
+				activeTheme: t;
+				app:setTheme(theme: t);
+				root:applyTheme(theme: t);
+				aboutDlg:applyTheme(theme: t);
+				settingsDlg:applyTheme(theme: t);
+				conflictDlg:applyTheme(theme: t);
+				fileDlg:applyTheme(theme: t);
+				app:requestUiRedraw();
+			},
+			onZoomChange: local Function(Float is z){
+				activeTheme:sizes:uiScaleFactor: z;
+				root:applyTheme(theme: activeTheme);
+				root:markLayoutDirty();
+				aboutDlg:applyTheme(theme: activeTheme);
+				settingsDlg:applyTheme(theme: activeTheme);
+				conflictDlg:applyTheme(theme: activeTheme);
+				fileDlg:applyTheme(theme: activeTheme);
+				app:requestUiRedraw();
+			},
+			onDocTextDeltaChange: local Function(Float is d){
+				editorBody:setDocTextDeltaPt(deltaPt: d);
+				app:requestUiRedraw();
+			},
+			onPinnedChange: local Function(){
+				fileTree:markLayoutDirty();
+				app:requestUiRedraw();
+			},
+			onDefaultsChange: local Function(Boolean is mono, Boolean is wrap, Boolean is showTree){
+				vm:applyInterfaceDefaults(mono: mono, wrap: wrap, showTree: showTree);
+				app:requestUiRedraw();
+			},
+			onAddLocation: local Function(){ vm:requestPinLocation(); },
+			getActiveDir: local Function of String(){ fileTree:rootDir }
+		);
+	}
+
+	local Function is wireAppCallbacks(SuitApp is app, Column is root){
+		app:onInput: local Function(InputEvent is ev){
+			local Boolean is handled: false;
+			match ev when [
+				InputEvent:Key: local Function(Int is key, Boolean is pressed, Int is mods){
+					if { pressed } then {
+						local Boolean is shift: KeyMod:hasShift(mods: mods);
+						local Boolean is ctrl: KeyMod:hasCtrl(mods: mods);
+						if { key == KeyCode:ESC } then {
+							if { fileSearchView:popover:isOpen } then {
+								fileSearchView:close();
+								handled: true;
+							} else if { findReplaceBar:open } then {
+								findReplaceBar:close();
+								handled: true;
+							}
+						} else if { key == 292 && vm:hasOpenDocument() } then {
+							if { shift } then {
+								findReplaceBar:findPrev();
+							} else {
+								findReplaceBar:findNext();
+							}
+							handled: true;
+						} else if { vm:handleShortcut(key: key, ctrl: ctrl, shift: shift) } then {
+							handled: true;
+						}
+					}
+				},
+				else: {}
+			]
+			if { !handled } then {
+				handled: root:onOverlayEvent(ev: ev) || root:onEvent(ev: ev);
+			}
+			if { handled } then {
+				app:markInputHandled();
+				vm:refreshMenuStates();
+				app:requestUiRedraw();
+			}
+		};
+
+		app:onBeforeRenderUi: local Function(Int is w, Int is h, Float is _scale){
+			if { !vm:running:current() } then { app:stop(); return; }
+			vm:stepFileMonitor(nowMs: historyClock:nowMs());
+			ctxMenu:viewportW: w;
+			ctxMenu:viewportH: h;
+		};
+	}
+
 	Function of SuitApp is build(){
 		local Boolean is hadConfig: vm:settingsVm:model:hasPersistedConfig;
 		if { !hadConfig } then {
@@ -241,89 +336,15 @@ Class of BaseView, EditorHost is EditorView{
 		app:addDialog(dlg: conflictDlg);
 		app:addDialog(dlg: fileDlg);
 
-		vm:settingsVm:bindHandlers(
-			onThemeChange: local Function(ThemePreset is preset, Float is baseTextPt){
-				local Theme is t: buildTheme(preset: preset, baseTextPt: baseTextPt);
-				activeTheme: t;
-				app:setTheme(theme: t);
-				root:applyTheme(theme: t);
-				aboutDlg:applyTheme(theme: t);
-				settingsDlg:applyTheme(theme: t);
-				conflictDlg:applyTheme(theme: t);
-				fileDlg:applyTheme(theme: t);
-				app:requestUiRedraw();
-			},
-			onZoomChange: local Function(Float is z){
-				activeTheme:sizes:uiScaleFactor: z;
-				root:applyTheme(theme: activeTheme);
-				root:markLayoutDirty();
-				aboutDlg:applyTheme(theme: activeTheme);
-				settingsDlg:applyTheme(theme: activeTheme);
-				conflictDlg:applyTheme(theme: activeTheme);
-				fileDlg:applyTheme(theme: activeTheme);
-				app:requestUiRedraw();
-			},
-			onDocTextDeltaChange: local Function(Float is d){
-				editorBody:setDocTextDeltaPt(deltaPt: d);
-				app:requestUiRedraw();
-			},
-			onPinnedChange: local Function(){
-				fileTree:markLayoutDirty();
-				app:requestUiRedraw();
-			},
-			onDefaultsChange: local Function(Boolean is mono, Boolean is wrap, Boolean is showTree){
-				vm:applyInterfaceDefaults(mono: mono, wrap: wrap, showTree: showTree);
-				app:requestUiRedraw();
-			},
-			onAddLocation: local Function(){ vm:requestPinLocation(); },
-			getActiveDir: local Function of String(){ fileTree:rootDir }
+		bindSettingsHandlers(
+			app: app,
+			root: root,
+			aboutDlg: aboutDlg,
+			settingsDlg: settingsDlg,
+			conflictDlg: conflictDlg,
+			fileDlg: fileDlg
 		);
-
-		app:onInput: local Function(InputEvent is ev){
-			local Boolean is handled: false;
-			match ev when [
-				InputEvent:Key: local Function(Int is key, Boolean is pressed, Int is mods){
-					if { pressed } then {
-						local Boolean is shift: KeyMod:hasShift(mods: mods);
-						local Boolean is ctrl: KeyMod:hasCtrl(mods: mods);
-						if { key == KeyCode:ESC } then {
-							if { fileSearchView:popover:isOpen } then {
-								fileSearchView:close();
-								handled: true;
-							} else if { findReplaceBar:open } then {
-								findReplaceBar:close();
-								handled: true;
-							}
-						} else if { key == 292 && vm:hasOpenDocument() } then {
-							if { shift } then {
-								findReplaceBar:findPrev();
-							} else {
-								findReplaceBar:findNext();
-							}
-							handled: true;
-						} else if { vm:handleShortcut(key: key, ctrl: ctrl, shift: shift) } then {
-							handled: true;
-						}
-					}
-				},
-				else: {}
-			]
-			if { !handled } then {
-				handled: root:onOverlayEvent(ev: ev) || root:onEvent(ev: ev);
-			}
-			if { handled } then {
-				app:markInputHandled();
-				vm:refreshMenuStates();
-				app:requestUiRedraw();
-			}
-		};
-
-		app:onBeforeRenderUi: local Function(Int is w, Int is h, Float is _scale){
-			if { !vm:running:current() } then { app:stop(); return; }
-			vm:stepFileMonitor(nowMs: historyClock:nowMs());
-			ctxMenu:viewportW: w;
-			ctxMenu:viewportH: h;
-		};
+		wireAppCallbacks(app: app, root: root);
 
 		app
 	}

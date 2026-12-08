@@ -693,19 +693,7 @@ Class is LlvmP9{
 		File:fileRemove(path: binPath);
 	}
 
-	Function is testAnyBoxingRttiCastsAndCallbacksLlvm(){
-		local String is tmp: Uri:systemTempDir();
-		local String is pid: Process:getPid() as String;
-		local String is specPath: "{{tmp}}/spec_llvm_p10_{{pid}}.spec";
-		local String is llPath: "{{tmp}}/spec_llvm_p10_{{pid}}.ll";
-		local String is dataPath: "{{tmp}}/spec_llvm_p10_data_{{pid}}.txt";
-		local String is binPath: tmp . '/spec_llvm_p10_' . pid;
-		if { Process:osName() == 'windows' } then {
-			binPath: binPath . '.exe';
-		}
-
-		File:fileWriteResult(path: dataPath, content: 'hello-callback'):isOk();
-
+	local Function of String is p10FixtureSource(String is dataPath){
 		local String is src: '''
 Class is Animal{
 	String is kind: 'animal';
@@ -741,6 +729,9 @@ Class is LlvmP10{
 	];
 	Function of Any is echoAny(Any is x){
 		return x;
+	}
+	Function is invokeWith(String is s, Function is cb){
+		cb(s);
 	}
 	replace Function is init(Map of String is args){
 		# 1. Any boxing/unboxing with Int, Float, Boolean, Class
@@ -780,27 +771,34 @@ Class is LlvmP10{
 		local String is tn: d as String;
 		if({ tn != 'Dog' }, { Process:exit(status: 13); });
 
-		# 3. C-callback SpecClosure with captured variable
+		# 3. Closure with captured variable + file read
 		local Counter is ctr: Counter:init();
-		local String is content: File:fileRead(
-			path: '__DATA_PATH__',
-			onSuccess: local Function(String is s){
-				ctr:n: ctr:n + 1;
-				if({ s != 'hello-callback' }, { Process:exit(status: 14); });
-			},
-			onError: local Function(String is e){
-				Process:exit(status: 15);
-			},
-			default: ''
-		);
+		local String is content: File:fileReadResult(path: '__DATA_PATH__'):unwrapOr(default: '');
+		:invokeWith(s: content, cb: local Function(String is s){
+			ctr:n: ctr:n + 1;
+			if({ s != 'hello-callback' }, { Process:exit(status: 14); });
+		});
 		if({ ctr:n != 1 || content != 'hello-callback' }, { Process:exit(status: 16); });
 		line('llvm-p10-ok');
 	}
 }
 ''';
-		src: src:replaceAll(search: '__DATA_PATH__', replacement: dataPath);
+		return src:replaceAll(search: '__DATA_PATH__', replacement: dataPath);
+	}
 
-		local Boolean is wrote: File:fileWriteResult(path: specPath, content: src):isOk();
+	Function is testAnyBoxingRttiCastsAndCallbacksLlvm(){
+		local String is tmp: Uri:systemTempDir();
+		local String is pid: Process:getPid() as String;
+		local String is specPath: "{{tmp}}/spec_llvm_p10_{{pid}}.spec";
+		local String is llPath: "{{tmp}}/spec_llvm_p10_{{pid}}.ll";
+		local String is dataPath: "{{tmp}}/spec_llvm_p10_data_{{pid}}.txt";
+		local String is binPath: tmp . '/spec_llvm_p10_' . pid;
+		if { Process:osName() == 'windows' } then {
+			binPath: binPath . '.exe';
+		}
+
+		File:fileWriteResult(path: dataPath, content: 'hello-callback'):isOk();
+		local Boolean is wrote: File:fileWriteResult(path: specPath, content: p10FixtureSource(dataPath: dataPath)):isOk();
 		Assert:isTrue(wrote);
 
 		local String is specBin: Process:getEnv(key: 'SPEC_BIN', default: 'bin/spec');

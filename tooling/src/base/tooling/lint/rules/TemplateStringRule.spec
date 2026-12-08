@@ -111,45 +111,40 @@ Class of LintRule is TemplateStringRule{
 		return '"' . outParts:join(separator: '') . '"';
 	}
 
+	local Function is collectLineFix(LintIssue is iss, Array of String is srcLines, [LintFix] is fixes){
+		if { !iss:message:startsWith(prefix: 'Consider using a template string') || iss:line < 1 || iss:line > srcLines:length() } then { return; }
+		local String is line: srcLines:get(index: iss:line - 1);
+		if { !line:contains(needle: ' . ') || !line:trim():endsWith(suffix: ';') } then { return; }
+		local Int is semiPos: line:length() - 1;
+		while { semiPos > 0 && line:charAt(index: semiPos, default: '') != ';' } {
+			semiPos: semiPos - 1;
+		}
+		local Int is rhsStart: -1;
+		local Int is retPos: line:indexOf(search: 'return ', default: -1);
+		if { retPos >= 0 && retPos < semiPos } then {
+			rhsStart: retPos + 7;
+		} else {
+			local Int is colPos: line:indexOf(search: ': ', default: -1);
+			if { colPos >= 0 && colPos < semiPos && !line:substring(start: 0, end: colPos):contains(needle: '(') } then {
+				rhsStart: colPos + 2;
+			}
+		}
+		if { rhsStart < 0 || rhsStart >= semiPos } then { return; }
+		local String is tpl: tryConvertConcatToTemplate(rawExpr: line:substring(start: rhsStart, end: semiPos));
+		if { tpl == '' } then { return; }
+		fixes:push(item: LintFix(
+			ruleId: id(),
+			title: 'Convert string concatenation to template string',
+			safe: true,
+			edits: [TextEdit(startLine: iss:line, startCol: rhsStart, endLine: iss:line, endCol: semiPos, newText: tpl)]
+		));
+	}
+
 	replace Function of [LintFix] is collectFixes(String is source, ProgramNode is program, [LintIssue] is issues){
 		local [LintFix] is fixes: [];
 		local Array of String is srcLines: source:lines();
 		times issues:length() { (Int is ii)
-			local LintIssue is iss: issues:get(index: ii);
-			if { iss:message:startsWith(prefix: 'Consider using a template string') && iss:line >= 1 && iss:line <= srcLines:length() } then {
-				local String is line: srcLines:get(index: iss:line - 1);
-				if { line:contains(needle: ' . ') && line:trim():endsWith(suffix: ';') } then {
-					local Int is semiPos: line:length() - 1;
-					while { semiPos > 0 && line:charAt(index: semiPos, default: '') != ';' } {
-						semiPos: semiPos - 1;
-					}
-					local Int is rhsStart: -1;
-					local Int is retPos: line:indexOf(search: 'return ', default: -1);
-					if { retPos >= 0 && retPos < semiPos } then {
-						rhsStart: retPos + 7;
-					} else {
-						local Int is colPos: line:indexOf(search: ': ', default: -1);
-						if { colPos >= 0 && colPos < semiPos } then {
-							local String is beforeCol: line:substring(start: 0, end: colPos);
-							if { !beforeCol:contains(needle: '(') } then {
-								rhsStart: colPos + 2;
-							}
-						}
-					}
-					if { rhsStart >= 0 && rhsStart < semiPos } then {
-						local String is rawExpr: line:substring(start: rhsStart, end: semiPos);
-						local String is tpl: tryConvertConcatToTemplate(rawExpr: rawExpr);
-						if { tpl != '' } then {
-							fixes:push(item: LintFix(
-								ruleId: id(),
-								title: 'Convert string concatenation to template string',
-								safe: true,
-								edits: [TextEdit(startLine: iss:line, startCol: rhsStart, endLine: iss:line, endCol: semiPos, newText: tpl)]
-							));
-						}
-					}
-				}
-			}
+			collectLineFix(iss: issues:get(index: ii), srcLines: srcLines, fixes: fixes);
 		}
 		return fixes;
 	}

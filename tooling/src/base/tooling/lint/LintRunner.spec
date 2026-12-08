@@ -69,6 +69,25 @@ Class is LintRunner{
 		}
 	}
 
+	local Function is registerInfixFromFile(Parser is parser, String is sibPath){
+		local String is sibSrc: fileRead(path: sibPath, default: '');
+		if { !sibSrc:contains(needle: 'as Function') } then { return; }
+		local Lexer is sibLex: (source: sibSrc);
+		local Parser is sibParser: (tokens: []);
+		sibParser:setLexer(lexer: sibLex);
+		sibParser:setSourceFile(file: sibPath);
+		local ProgramNode is sibProg: sibParser:parseProgram();
+		times sibProg:classes:length() { (Int is ci)
+			local ClassInfo is cls: sibProg:classes:get(index: ci);
+			times cls:members:length() { (Int is mi)
+				local Member is m: cls:members:get(index: mi);
+				if { m:kind == MemberKind:METHOD && m:hasModifier(kw: Keyword:AS) } then {
+					parser:registerStandaloneInfix(m: m);
+				}
+			}
+		}
+	}
+
 	## Pre-registers custom `as Function` infix signatures declared in sibling
 	## `.spec` files within the same directory so standalone parsing handles
 	## cross-file custom infix DSLs (e.g. `TestInfixFunctions.spec`).
@@ -83,27 +102,9 @@ Class is LintRunner{
 		local Array of String is entries: Dir:dirList(path: dirPath);
 		times entries:length() { (Int is ei)
 			local String is entry: entries:get(index: ei);
-			if { entry:endsWith(suffix: LintRunner:SPEC_EXT) } then {
-				local String is sibPath: "{{dirPath}}/{{entry}}";
-				if { sibPath != path } then {
-					local String is sibSrc: fileRead(path: sibPath, default: '');
-					if { sibSrc:contains(needle: 'as Function') } then {
-						local Lexer is sibLex: (source: sibSrc);
-						local Parser is sibParser: (tokens: []);
-						sibParser:setLexer(lexer: sibLex);
-						sibParser:setSourceFile(file: sibPath);
-						local ProgramNode is sibProg: sibParser:parseProgram();
-						times sibProg:classes:length() { (Int is ci)
-							local ClassInfo is cls: sibProg:classes:get(index: ci);
-							times cls:members:length() { (Int is mi)
-								local Member is m: cls:members:get(index: mi);
-								if { m:kind == MemberKind:METHOD && m:hasModifier(kw: Keyword:AS) } then {
-									parser:registerStandaloneInfix(m: m);
-								}
-							}
-						}
-					}
-				}
+			local String is sibPath: "{{dirPath}}/{{entry}}";
+			if { entry:endsWith(suffix: LintRunner:SPEC_EXT) && sibPath != path } then {
+				registerInfixFromFile(parser: parser, sibPath: sibPath);
 			}
 		}
 	}

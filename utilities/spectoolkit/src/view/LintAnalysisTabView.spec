@@ -18,55 +18,50 @@ Class of SuitView is LintAnalysisTabView{
 		['spectoolkit', 'view', MultiCheckDropdown]
 	];
 
-	## Builds the [LintAnalysisTabView] for [report].
-	Function of Node is build(LintReport is report){
-		local LintAnalysisViewModel is lintVm: (report: report);
+	local Function of Color is kindColor(Theme is th, String is kind){
+		if { kind == 'remove' } then { return th:tints:negative:baseColorA(); }
+		if { kind == 'add' } then { return th:tints:positive:baseColorA(); }
+		return th:tints:neutral:baseColorA();
+	}
 
-		local CodeEditorView is codeViewer: (
-			text: lintVm:codeText,
-			filePath: lintVm:codeFilePath,
-			lineNumbers: BoolEmitter(initial: true),
-			monospace: BoolEmitter(initial: true),
-			readOnly: BoolEmitter(initial: true),
-			lineHeightMultiplier: 1.04
-		);
-		local ScrollView is codeScroll: (
-			child: codeViewer,
-			horizontal: true,
-			compact: true
-		);
-		local Panel is codePanel: (
-			child: codeScroll,
-			paddingPt: 1.0
-		);
+	local Function is clearViewerHighlights(CodeEditorView is viewer){
+		viewer:clearGutterLineBackgrounds();
+		viewer:clearGutterBars();
+		viewer:clearLineBackgrounds();
+		viewer:clearInlineHighlights();
+	}
 
-		local CodeEditorView is beforeViewer: (
-			text: lintVm:fixBeforeText,
-			filePath: lintVm:codeFilePath,
-			lineNumbers: BoolEmitter(initial: false),
-			monospace: BoolEmitter(initial: true),
-			readOnly: BoolEmitter(initial: true),
-			lineHeightMultiplier: 1.04
-		);
-		local CodeEditorView is afterViewer: (
-			text: lintVm:fixAfterText,
-			filePath: lintVm:codeFilePath,
-			lineNumbers: BoolEmitter(initial: false),
-			monospace: BoolEmitter(initial: true),
-			readOnly: BoolEmitter(initial: true),
-			lineHeightMultiplier: 1.04
-		);
-		local ScrollView is beforeScroll: (
-			child: beforeViewer,
-			horizontal: true,
-			compact: true
-		);
-		local ScrollView is afterScroll: (
-			child: afterViewer,
-			horizontal: true,
-			compact: true
-		);
+	local Function is applyDiffHighlights(
+		CodeEditorView is viewer,
+		Int is chStart,
+		Int is chEnd,
+		String is lineKind,
+		Array of TextEdit is spans,
+		Array of String is spanKinds
+	){
+		clearViewerHighlights(viewer: viewer);
+		local Theme is th: viewer:activeTheme;
+		if { chStart >= 0 && chEnd >= chStart && lineKind != '' } then {
+			local Color is lineTint: kindColor(th: th, kind: lineKind);
+			viewer:addLineBackground(startLine: chStart, endLine: chEnd, color: lineTint:withAlpha(a: 0.45));
+		}
+		local Int is si: 0;
+		while { si < spans:length() } {
+			local TextEdit is sp: spans:get(index: si);
+			local String is sk: spanKinds:get(index: si, default: lineKind);
+			local Color is spTint: kindColor(th: th, kind: sk);
+			viewer:addInlineHighlight(
+				startLine: sp:startLine,
+				startCol: sp:startCol,
+				endLine: sp:endLine,
+				endCol: sp:endCol,
+				color: spTint:withAlpha(a: 0.85)
+			);
+			si++;
+		}
+	}
 
+	local Function is wireSyncedFixScroll(ScrollView is beforeScroll, ScrollView is afterScroll){
 		local Boolean is syncingFixScroll: false;
 		local Function is syncScrollByPct: local Function(ScrollView is src, ScrollView is dst, Int is sx, Int is sy){
 			if { syncingFixScroll } then { return; }
@@ -86,132 +81,94 @@ Class of SuitView is LintAnalysisTabView{
 		afterScroll:setOnScroll(action: local Function(Int is sx, Int is sy){
 			syncScrollByPct(src: afterScroll, dst: beforeScroll, sx: sx, sy: sy);
 		});
+	}
 
-		local Function is kindColor: local Function of Color(Theme is th, String is kind){
-			if { kind == 'remove' } then { return th:tints:negative:baseColorA(); }
-			if { kind == 'add' } then { return th:tints:positive:baseColorA(); }
-			return th:tints:neutral:baseColorA();
-		};
-
-		local Function is applyDiffHighlights: local Function(CodeEditorView is viewer, Int is chStart, Int is chEnd, String is lineKind, Array of TextEdit is spans, Array of String is spanKinds){
-			viewer:clearGutterLineBackgrounds();
-			viewer:clearGutterBars();
-			viewer:clearLineBackgrounds();
-			viewer:clearInlineHighlights();
-			local Theme is th: viewer:activeTheme;
-			if { chStart >= 0 && chEnd >= chStart && lineKind != '' } then {
-				local Color is lineTint: kindColor(th: th, kind: lineKind);
-				viewer:addLineBackground(startLine: chStart, endLine: chEnd, color: lineTint:withAlpha(a: 0.45));
-			}
-			local Int is si: 0;
-			while { si < spans:length() } {
-				local TextEdit is sp: spans:get(index: si);
-				local String is sk: spanKinds:get(index: si, default: lineKind);
-				local Color is spTint: kindColor(th: th, kind: sk);
-				viewer:addInlineHighlight(
-					startLine: sp:startLine,
-					startCol: sp:startCol,
-					endLine: sp:endLine,
-					endCol: sp:endCol,
-					color: spTint:withAlpha(a: 0.85)
-				);
-				si++;
-			}
-		};
-
-		local GridFlexV is rightColumn: (
-			spacingPt: 6.0,
-			movable: true
+	local Function is highlightSelectedCodeLine(CodeEditorView is codeViewer, ScrollView is codeScroll, Int is lineNum){
+		codeViewer:clearGutterLineBackgrounds();
+		codeViewer:clearGutterBars();
+		codeViewer:clearLineBackgrounds();
+		local Int is zeroLine: lineNum - 1;
+		codeViewer:hasSelection: false;
+		local Theme is topTh: codeViewer:activeTheme;
+		local Color is topNeg: topTh:tints:negative:baseColorA();
+		codeViewer:addLineBackground(
+			startLine: zeroLine,
+			endLine: zeroLine,
+			color: topNeg:withAlpha(a: 0.45)
 		);
-		local GridFlexH is splitPane: (
-			spacingPt: 6.0,
-			movable: true
+		codeViewer:addGutterLineBackground(
+			startLine: zeroLine,
+			endLine: zeroLine,
+			fill: SolidFill(colorA: topNeg:withAlpha(a: 0.55))
 		);
-
-		local TableView is grid: (
-			columns: Array([
-				BrowserStrings:LINT_COL_SEVERITY,
-				BrowserStrings:LINT_COL_RULE,
-				BrowserStrings:LINT_COL_FILE,
-				BrowserStrings:LINT_COL_LINE,
-				BrowserStrings:LINT_COL_MESSAGE
-			]),
-			colWidthsPt: Array([64.0, 130.0, 150.0, 48.0, 160.0]),
-			rows: lintVm:tableRows,
-			flexCol: 4,
-			maxCellLines: 1,
-			sortable: false,
-			emptyText: BrowserStrings:LINT_CLEAN_MSG,
-			onSelect: local Function(Int is idx){
-				local Int is lineNum: lintVm:selectRow(idx: idx);
-				if { lineNum <= 0 } then { return; }
-				splitPane:setPanelVisible(index: 1, visible: true);
-				rightColumn:setPanelVisible(index: 1, visible: lintVm:hasActiveFix());
-				splitPane:onArrange(bounds: splitPane:bounds);
-				rightColumn:onArrange(bounds: rightColumn:bounds);
-				codeScroll:onArrange(bounds: codeScroll:bounds);
-				beforeScroll:scrollTo(x: 0, y: 0, animate: false);
-				afterScroll:scrollTo(x: 0, y: 0, animate: false);
-				if { lintVm:hasActiveFix() } then {
-					applyDiffHighlights(
-						viewer: beforeViewer,
-						chStart: lintVm:fixBeforeChangeStart,
-						chEnd: lintVm:fixBeforeChangeEnd,
-						lineKind: lintVm:fixBeforeLineKind,
-						spans: lintVm:fixBeforeInlineSpans,
-						spanKinds: lintVm:fixBeforeSpanKinds
-					);
-					applyDiffHighlights(
-						viewer: afterViewer,
-						chStart: lintVm:fixAfterChangeStart,
-						chEnd: lintVm:fixAfterChangeEnd,
-						lineKind: lintVm:fixAfterLineKind,
-						spans: lintVm:fixAfterInlineSpans,
-						spanKinds: lintVm:fixAfterSpanKinds
-					);
-				} else {
-					beforeViewer:clearGutterLineBackgrounds();
-					beforeViewer:clearGutterBars();
-					beforeViewer:clearLineBackgrounds();
-					beforeViewer:clearInlineHighlights();
-					afterViewer:clearGutterLineBackgrounds();
-					afterViewer:clearGutterBars();
-					afterViewer:clearLineBackgrounds();
-					afterViewer:clearInlineHighlights();
-				}
-				codeViewer:clearGutterLineBackgrounds();
-				codeViewer:clearGutterBars();
-				codeViewer:clearLineBackgrounds();
-				local Int is zeroLine: lineNum - 1;
-				codeViewer:hasSelection: false;
-				local Theme is topTh: codeViewer:activeTheme;
-				local Color is topNeg: topTh:tints:negative:baseColorA();
-				codeViewer:addLineBackground(
-					startLine: zeroLine,
-					endLine: zeroLine,
-					color: topNeg:withAlpha(a: 0.45)
-				);
-				codeViewer:addGutterLineBackground(
-					startLine: zeroLine,
-					endLine: zeroLine,
-					fill: SolidFill(colorA: topNeg:withAlpha(a: 0.55))
-				);
-				codeViewer:addGutterBar(
-					startLine: zeroLine,
-					endLine: zeroLine,
-					fill: SolidFill(colorA: topNeg),
-					widthPt: 3.0
-				);
-				local Int is lineCount: codeViewer:rawLines:length();
-				local Int is lineH: if({ lineCount > 0 && codeViewer:bounds:height > 0 }, { codeViewer:bounds:height / lineCount }, { 18 });
-				if { lineH < 12 } then { lineH: 18; }
-				local Int is viewH: codeScroll:bounds:height;
-				local Int is targetY: (zeroLine * lineH) - (viewH / 3);
-				if { targetY < 0 } then { targetY: 0; }
-				codeScroll:scrollTo(x: 0, y: targetY, animate: false);
-			}
+		codeViewer:addGutterBar(
+			startLine: zeroLine,
+			endLine: zeroLine,
+			fill: SolidFill(colorA: topNeg),
+			widthPt: 3.0
 		);
+		local Int is lineCount: codeViewer:rawLines:length();
+		local Int is lineH: if({ lineCount > 0 && codeViewer:bounds:height > 0 }, { codeViewer:bounds:height / lineCount }, { 18 });
+		if { lineH < 12 } then { lineH: 18; }
+		local Int is viewH: codeScroll:bounds:height;
+		local Int is targetY: (zeroLine * lineH) - (viewH / 3);
+		if { targetY < 0 } then { targetY: 0; }
+		codeScroll:scrollTo(x: 0, y: targetY, animate: false);
+	}
 
+	local Function is handleRowSelect(
+		Int is idx,
+		LintAnalysisViewModel is lintVm,
+		GridFlexH is splitPane,
+		GridFlexV is rightColumn,
+		CodeEditorView is codeViewer,
+		ScrollView is codeScroll,
+		CodeEditorView is beforeViewer,
+		ScrollView is beforeScroll,
+		CodeEditorView is afterViewer,
+		ScrollView is afterScroll
+	){
+		local Int is lineNum: lintVm:selectRow(idx: idx);
+		if { lineNum <= 0 } then { return; }
+		splitPane:setPanelVisible(index: 1, visible: true);
+		rightColumn:setPanelVisible(index: 1, visible: lintVm:hasActiveFix());
+		splitPane:onArrange(bounds: splitPane:bounds);
+		rightColumn:onArrange(bounds: rightColumn:bounds);
+		codeScroll:onArrange(bounds: codeScroll:bounds);
+		beforeScroll:scrollTo(x: 0, y: 0, animate: false);
+		afterScroll:scrollTo(x: 0, y: 0, animate: false);
+		if { lintVm:hasActiveFix() } then {
+			applyDiffHighlights(
+				viewer: beforeViewer,
+				chStart: lintVm:fixBeforeChangeStart,
+				chEnd: lintVm:fixBeforeChangeEnd,
+				lineKind: lintVm:fixBeforeLineKind,
+				spans: lintVm:fixBeforeInlineSpans,
+				spanKinds: lintVm:fixBeforeSpanKinds
+			);
+			applyDiffHighlights(
+				viewer: afterViewer,
+				chStart: lintVm:fixAfterChangeStart,
+				chEnd: lintVm:fixAfterChangeEnd,
+				lineKind: lintVm:fixAfterLineKind,
+				spans: lintVm:fixAfterInlineSpans,
+				spanKinds: lintVm:fixAfterSpanKinds
+			);
+		} else {
+			clearViewerHighlights(viewer: beforeViewer);
+			clearViewerHighlights(viewer: afterViewer);
+		}
+		highlightSelectedCodeLine(codeViewer: codeViewer, codeScroll: codeScroll, lineNum: lineNum);
+	}
+
+	local Function of Panel is buildFixPanel(
+		LintAnalysisViewModel is lintVm,
+		ScrollView is beforeScroll,
+		ScrollView is afterScroll,
+		TableView is grid,
+		GridFlexV is rightColumn,
+		CodeEditorView is codeViewer
+	){
 		local Column is beforeCol: (
 			gapPt: 2.0,
 			crossAlign: Align:STRETCH,
@@ -234,10 +191,7 @@ Class of SuitView is LintAnalysisTabView{
 			gapPt: 6.0,
 			crossAlign: Align:STRETCH,
 			flexFlags: Array([true, true]),
-			children: Array([
-				beforeCol as Node,
-				afterCol as Node
-			])
+			children: Array([beforeCol as Node, afterCol as Node])
 		);
 		local Button is applyFixBtn: (
 			label: BrowserStrings:LINT_FIX_APPLY,
@@ -261,10 +215,7 @@ Class of SuitView is LintAnalysisTabView{
 			gapPt: 6.0,
 			crossAlign: Align:CENTER,
 			flexFlags: Array([true, false]),
-			children: Array([
-				Node(),
-				applyFixBtn as Node
-			])
+			children: Array([Node(), applyFixBtn as Node])
 		);
 		local Column is fixCol: (
 			gapPt: 4.0,
@@ -276,52 +227,16 @@ Class of SuitView is LintAnalysisTabView{
 				applyRow as Node
 			])
 		);
-		local Panel is fixPanel: (
-			child: fixCol,
-			paddingPt: 6.0
-		);
+		return Panel(child: fixCol, paddingPt: 6.0);
+	}
 
-		rightColumn:setPanels(newPanels: Array([
-			GridFlexPanel(child: codePanel, minSizePt: 140.0, flex: true),
-			GridFlexPanel(child: fixPanel, minSizePt: 130.0, sizePt: 190.0, flex: false, visible: false)
-		]));
-
-		splitPane:setPanels(newPanels: Array([
-			GridFlexPanel(child: grid, minSizePt: 260.0, flex: true),
-			GridFlexPanel(child: rightColumn, minSizePt: 260.0, flex: true, visible: false)
-		]));
-
-		local MultiCheckDropdown is typeDropdown: (
-			allLabel: BrowserStrings:LINT_ALL_TYPES,
-			items: lintVm:typeNames
-		);
-		local MultiCheckDropdown is ruleDropdown: (
-			allLabel: BrowserStrings:LINT_ALL_LINTERS,
-			items: lintVm:ruleNames
-		);
-		local MultiCheckDropdown is fileDropdown: (
-			allLabel: BrowserStrings:LINT_ALL_FILES,
-			items: lintVm:fileDisplayNames
-		);
-
-		local Function is rebuildFiltered: local Function(){
-			lintVm:rebuildFiltered(
-				ruleChecked: ruleDropdown:checkedItemMask(),
-				fileChecked: fileDropdown:checkedItemMask(),
-				typeChecked: typeDropdown:checkedItemMask()
-			);
-			grid:setRows(next: lintVm:tableRows);
-			grid:setSelectedIndex(index: -1);
-			splitPane:setPanelVisible(index: 1, visible: false);
-			rightColumn:setPanelVisible(index: 1, visible: false);
-			lintVm:closePreview();
-		};
-
-		typeDropdown:onChange: rebuildFiltered;
-		ruleDropdown:onChange: rebuildFiltered;
-		fileDropdown:onChange: rebuildFiltered;
-		rebuildFiltered();
-
+	local Function of Row is buildHeaderRow(
+		LintAnalysisViewModel is lintVm,
+		TableView is grid,
+		GridFlexH is splitPane,
+		GridFlexV is rightColumn,
+		CodeEditorView is codeViewer
+	){
 		local Button is closePreviewBtn: (
 			label: BrowserStrings:BTN_CLOSE_GLYPH,
 			compact: true,
@@ -343,8 +258,7 @@ Class of SuitView is LintAnalysisTabView{
 				lintVm:closePreview();
 			}
 		);
-
-		local Row is headerRow: (
+		return Row(
 			gapPt: 6.0,
 			crossAlign: Align:CENTER,
 			flexFlags: Array([false, false]),
@@ -358,8 +272,35 @@ Class of SuitView is LintAnalysisTabView{
 				closePreviewBtn as Node
 			])
 		);
+	}
 
-		local Row is filterBar: (
+	local Function of Row is buildFilterBar(
+		LintAnalysisViewModel is lintVm,
+		TableView is grid,
+		GridFlexH is splitPane,
+		GridFlexV is rightColumn
+	){
+		local MultiCheckDropdown is typeDropdown: (allLabel: BrowserStrings:LINT_ALL_TYPES, items: lintVm:typeNames);
+		local MultiCheckDropdown is ruleDropdown: (allLabel: BrowserStrings:LINT_ALL_LINTERS, items: lintVm:ruleNames);
+		local MultiCheckDropdown is fileDropdown: (allLabel: BrowserStrings:LINT_ALL_FILES, items: lintVm:fileDisplayNames);
+		local Function is rebuildFiltered: local Function(){
+			lintVm:rebuildFiltered(
+				ruleChecked: ruleDropdown:checkedItemMask(),
+				fileChecked: fileDropdown:checkedItemMask(),
+				typeChecked: typeDropdown:checkedItemMask()
+			);
+			grid:setRows(next: lintVm:tableRows);
+			grid:setSelectedIndex(index: -1);
+			splitPane:setPanelVisible(index: 1, visible: false);
+			rightColumn:setPanelVisible(index: 1, visible: false);
+			lintVm:closePreview();
+		};
+		typeDropdown:onChange: rebuildFiltered;
+		ruleDropdown:onChange: rebuildFiltered;
+		fileDropdown:onChange: rebuildFiltered;
+		rebuildFiltered();
+
+		return Row(
 			gapPt: 8.0,
 			crossAlign: Align:CENTER,
 			flexFlags: Array([false, false, false, true]),
@@ -370,17 +311,106 @@ Class of SuitView is LintAnalysisTabView{
 				Label(text: lintVm:filterSummary, muted: true, wrap: true) as Node
 			])
 		);
+	}
 
+	## Builds the [LintAnalysisTabView] for [report].
+	Function of Node is build(LintReport is report){
+		local LintAnalysisViewModel is lintVm: (report: report);
+
+		local CodeEditorView is codeViewer: (
+			text: lintVm:codeText,
+			filePath: lintVm:codeFilePath,
+			lineNumbers: BoolEmitter(initial: true),
+			monospace: BoolEmitter(initial: true),
+			readOnly: BoolEmitter(initial: true),
+			lineHeightMultiplier: 1.04
+		);
+		local ScrollView is codeScroll: (child: codeViewer, horizontal: true, compact: true);
+		local Panel is codePanel: (child: codeScroll, paddingPt: 1.0);
+
+		local CodeEditorView is beforeViewer: (
+			text: lintVm:fixBeforeText,
+			filePath: lintVm:codeFilePath,
+			lineNumbers: BoolEmitter(initial: false),
+			monospace: BoolEmitter(initial: true),
+			readOnly: BoolEmitter(initial: true),
+			lineHeightMultiplier: 1.04
+		);
+		local CodeEditorView is afterViewer: (
+			text: lintVm:fixAfterText,
+			filePath: lintVm:codeFilePath,
+			lineNumbers: BoolEmitter(initial: false),
+			monospace: BoolEmitter(initial: true),
+			readOnly: BoolEmitter(initial: true),
+			lineHeightMultiplier: 1.04
+		);
+		local ScrollView is beforeScroll: (child: beforeViewer, horizontal: true, compact: true);
+		local ScrollView is afterScroll: (child: afterViewer, horizontal: true, compact: true);
+		wireSyncedFixScroll(beforeScroll: beforeScroll, afterScroll: afterScroll);
+
+		local GridFlexV is rightColumn: (spacingPt: 6.0, movable: true);
+		local GridFlexH is splitPane: (spacingPt: 6.0, movable: true);
+
+		local TableView is grid: (
+			columns: Array([
+				BrowserStrings:LINT_COL_SEVERITY,
+				BrowserStrings:LINT_COL_RULE,
+				BrowserStrings:LINT_COL_FILE,
+				BrowserStrings:LINT_COL_LINE,
+				BrowserStrings:LINT_COL_MESSAGE
+			]),
+			colWidthsPt: Array([64.0, 130.0, 150.0, 48.0, 160.0]),
+			rows: lintVm:tableRows,
+			flexCol: 4,
+			maxCellLines: 1,
+			sortable: false,
+			emptyText: BrowserStrings:LINT_CLEAN_MSG,
+			onSelect: local Function(Int is idx){
+				handleRowSelect(
+					idx: idx,
+					lintVm: lintVm,
+					splitPane: splitPane,
+					rightColumn: rightColumn,
+					codeViewer: codeViewer,
+					codeScroll: codeScroll,
+					beforeViewer: beforeViewer,
+					beforeScroll: beforeScroll,
+					afterViewer: afterViewer,
+					afterScroll: afterScroll
+				);
+			}
+		);
+
+		local Panel is fixPanel: buildFixPanel(
+			lintVm: lintVm,
+			beforeScroll: beforeScroll,
+			afterScroll: afterScroll,
+			grid: grid,
+			rightColumn: rightColumn,
+			codeViewer: codeViewer
+		);
+		rightColumn:setPanels(newPanels: Array([
+			GridFlexPanel(child: codePanel, minSizePt: 140.0, flex: true),
+			GridFlexPanel(child: fixPanel, minSizePt: 130.0, sizePt: 190.0, flex: false, visible: false)
+		]));
+		splitPane:setPanels(newPanels: Array([
+			GridFlexPanel(child: grid, minSizePt: 260.0, flex: true),
+			GridFlexPanel(child: rightColumn, minSizePt: 260.0, flex: true, visible: false)
+		]));
+
+		local Row is filterBar: buildFilterBar(lintVm: lintVm, grid: grid, splitPane: splitPane, rightColumn: rightColumn);
+		local Row is headerRow: buildHeaderRow(
+			lintVm: lintVm,
+			grid: grid,
+			splitPane: splitPane,
+			rightColumn: rightColumn,
+			codeViewer: codeViewer
+		);
 		local Column is col: (
 			gapPt: 8.0,
 			crossAlign: Align:STRETCH,
 			flexFlags: Array([false, false, false, true]),
-			children: Array([
-				headerRow as Node,
-				filterBar as Node,
-				Line(thicknessPt: 1.0) as Node,
-				splitPane as Node
-			])
+			children: Array([headerRow as Node, filterBar as Node, Line(thicknessPt: 1.0) as Node, splitPane as Node])
 		);
 		col:setPaddingPt(all: 8.0);
 		return col as Node;

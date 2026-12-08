@@ -762,33 +762,8 @@ Class is IrClosureAndCallLowerer{
 		]);
 	}
 
-	Function of String is lowerCall(Expression is expr, CallData is call){
-		if { call:name == 'init' } then {
-			local String is primTarget: match(on: call:target, when: [
-				Expression:Ident: local Function of String(String is tname){ return tname; },
-				else: { '' }
-			]);
-			if { primTarget != '' && isScalarPrimitiveName(nm: primTarget) } then {
-				local IrType is pty: b:irTypeFor(specType: primTarget);
-				if { call:args:length() == 0 } then {
-					return b:emitDefaultVal(ty: pty);
-				}
-				local Expression is a0: call:args:get(index: 0):value;
-				local String is v: b:lowerExpr(expr: a0);
-				local IrType is vty: b:irTypeForSem(st: a0:getSemType());
-				return b:castIfNeeded(val: v, fromTy: vty, toTy: pty);
-			}
-		}
-		local String is specialRes: tryLowerSpecialOrClosureCall(expr: expr, call: call);
-		if { specialRes != '__UNHANDLED__' } then { return specialRes; }
-
-		local String is nm: call:name;
-		local String is recvType: call:target:getSemType():baseName();
-		local IrType is retTy: b:irTypeForSem(st: expr:getSemType());
-		local [IrType] is argTypes: [];
-		local [String] is argVals: [];
-
-		local String is calleeName: match(on: call:target, when: [
+	local Function of String is resolveCallCalleeName(CallData is call, String is nm, String is recvType){
+		return match(on: call:target, when: [
 			Expression:Ident: local Function of String(String is tname){
 				if { tname != ':' && b:localSlots:has(key: tname) && recvType != '' } then {
 					return "{{b:cStructName(qname: recvType)}}_{{nm}}";
@@ -815,9 +790,10 @@ Class is IrClosureAndCallLowerer{
 			if { recvType != '' } then { return "{{b:cStructName(qname: recvType)}}_{{nm}}"; }
 			return "{{b:currentClass}}_{{nm}}";
 		});
+	}
 
-		# Receiver: ':' or local variable, else static class Path (or held field receiver)
-		local Boolean is hasRecv: match(on: call:target, when: [
+	local Function of Boolean is pushCallReceiverArg(CallData is call, [IrType] is argTypes, [String] is argVals){
+		return match(on: call:target, when: [
 			Expression:Ident: local Function of Boolean(String is tname){
 				local Boolean is isSelfField: b:localSlots:has(key: ':') && b:mod:findStruct(name: b:currentClass):fieldIndex(name: tname) >= 0;
 				if { tname == ':' || b:localSlots:has(key: tname) || isSelfField } then {
@@ -840,6 +816,32 @@ Class is IrClosureAndCallLowerer{
 			argVals:push(item: b:lowerExpr(expr: call:target));
 			return true;
 		});
+	}
+
+	Function of String is lowerCall(Expression is expr, CallData is call){
+		if { call:name == 'init' } then {
+			local String is primTarget: match(on: call:target, when: [
+				Expression:Ident: local Function of String(String is tname){ return tname; },
+				else: { '' }
+			]);
+			if { primTarget != '' && isScalarPrimitiveName(nm: primTarget) } then {
+				local IrType is pty: b:irTypeFor(specType: primTarget);
+				if { call:args:length() == 0 } then { return b:emitDefaultVal(ty: pty); }
+				local Expression is a0: call:args:get(index: 0):value;
+				local String is v: b:lowerExpr(expr: a0);
+				return b:castIfNeeded(val: v, fromTy: b:irTypeForSem(st: a0:getSemType()), toTy: pty);
+			}
+		}
+		local String is specialRes: tryLowerSpecialOrClosureCall(expr: expr, call: call);
+		if { specialRes != '__UNHANDLED__' } then { return specialRes; }
+
+		local String is nm: call:name;
+		local String is recvType: call:target:getSemType():baseName();
+		local IrType is retTy: b:irTypeForSem(st: expr:getSemType());
+		local [IrType] is argTypes: [];
+		local [String] is argVals: [];
+		local String is calleeName: resolveCallCalleeName(call: call, nm: nm, recvType: recvType);
+		local Boolean is hasRecv: pushCallReceiverArg(call: call, argTypes: argTypes, argVals: argVals);
 
 		local String is staticTargetName: '';
 		if { !hasRecv } then {

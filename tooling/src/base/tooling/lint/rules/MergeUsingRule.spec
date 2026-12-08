@@ -55,47 +55,47 @@ Class of LintRule is MergeUsingRule{
 				}
 			}
 			if { iss:message:contains(needle: 'as Conditional()') || iss:message:contains(needle: 'as Loops()') } then {
-				local Int is scanLn: iss:line + 1;
-				while { scanLn <= srcLines:length() } {
-					local String is sLine: srcLines:get(index: scanLn - 1);
-					local String is sTrim: sLine:trim();
-					if { sTrim == '];' } then {
-						scanLn: srcLines:length() + 1;
-					} else {
-						local Boolean is isRedundCond: iss:message:contains(needle: 'as Conditional()') && sTrim == "['base', 'sys', as Conditional()],";
-						local Boolean is isRedundLoops: iss:message:contains(needle: 'as Loops()') && sTrim == "['base', 'sys', as Loops()],";
-						local Boolean is isLastCond: iss:message:contains(needle: 'as Conditional()') && sTrim == "['base', 'sys', as Conditional()]";
-						local Boolean is isLastLoops: iss:message:contains(needle: 'as Loops()') && sTrim == "['base', 'sys', as Loops()]";
-						if { isRedundCond || isRedundLoops } then {
-							fixes:push(item: LintFix(
-								ruleId: id(),
-								title: "Remove redundant inherited import from 'using'",
-								safe: true,
-								edits: [TextEdit(startLine: scanLn, startCol: 0, endLine: scanLn + 1, endCol: 0, newText: '')]
-							));
-						} else {
-							if { (isLastCond || isLastLoops) && scanLn > iss:line + 1 } then {
-								local String is prevLine: srcLines:get(index: scanLn - 2);
-								local Int is commaIdx: prevLine:length() - 1;
-								if { commaIdx >= 0 && prevLine:charAt(index: commaIdx, default: '') == ',' } then {
-									fixes:push(item: LintFix(
-										ruleId: id(),
-										title: "Remove trailing redundant inherited import from 'using'",
-										safe: true,
-										edits: [
-											TextEdit(startLine: scanLn - 1, startCol: commaIdx, endLine: scanLn - 1, endCol: commaIdx + 1, newText: ''),
-											TextEdit(startLine: scanLn, startCol: 0, endLine: scanLn + 1, endCol: 0, newText: '')
-										]
-									));
-								}
-							}
-						}
-						scanLn: scanLn + 1;
-					}
-				}
+				collectRedundantUsingFixes(iss: iss, srcLines: srcLines, fixes: fixes);
 			}
 		}
 		return fixes;
+	}
+
+	local Function is collectRedundantUsingFixes(LintIssue is iss, Array of String is srcLines, [LintFix] is fixes){
+		local Boolean is hasCond: iss:message:contains(needle: 'as Conditional()');
+		local Boolean is hasLoops: iss:message:contains(needle: 'as Loops()');
+		local Int is scanLn: iss:line + 1;
+		while { scanLn <= srcLines:length() } {
+			local String is sTrim: srcLines:get(index: scanLn - 1):trim();
+			if { sTrim == '];' } then { return; }
+			local Boolean is isRedund: (hasCond && sTrim == "['base', 'sys', as Conditional()],")
+				|| (hasLoops && sTrim == "['base', 'sys', as Loops()],");
+			local Boolean is isLast: (hasCond && sTrim == "['base', 'sys', as Conditional()]")
+				|| (hasLoops && sTrim == "['base', 'sys', as Loops()]");
+			if { isRedund } then {
+				fixes:push(item: LintFix(
+					ruleId: id(),
+					title: "Remove redundant inherited import from 'using'",
+					safe: true,
+					edits: [TextEdit(startLine: scanLn, startCol: 0, endLine: scanLn + 1, endCol: 0, newText: '')]
+				));
+			} else { if { isLast && scanLn > iss:line + 1 } then {
+				local String is prevLine: srcLines:get(index: scanLn - 2);
+				local Int is commaIdx: prevLine:length() - 1;
+				if { commaIdx >= 0 && prevLine:charAt(index: commaIdx, default: '') == ',' } then {
+					fixes:push(item: LintFix(
+						ruleId: id(),
+						title: "Remove trailing redundant inherited import from 'using'",
+						safe: true,
+						edits: [
+							TextEdit(startLine: scanLn - 1, startCol: commaIdx, endLine: scanLn - 1, endCol: commaIdx + 1, newText: ''),
+							TextEdit(startLine: scanLn, startCol: 0, endLine: scanLn + 1, endCol: 0, newText: '')
+						]
+					));
+				}
+			} }
+			scanLn: scanLn + 1;
+		}
 	}
 
 	## Registers loaded classes from an external class table (e.g. Linter audit) for cross-file parent lookup.

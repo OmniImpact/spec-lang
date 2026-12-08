@@ -153,6 +153,47 @@ Class of LintRule is PreferShorthandInitializerRule{
 		}
 	}
 
+	local Function is collectIssueFix(LintIssue is iss, [String] is maskedLines, [LintFix] is fixes){
+		if { iss:line < 1 || iss:line > maskedLines:length() } then { return; }
+		local Int is q1: iss:message:indexOf(search: "'", default: -1);
+		if { q1 < 0 } then { return; }
+		local String is rest: iss:message:substring(start: q1 + 1, end: iss:message:length());
+		local Int is q2: rest:indexOf(search: "'", default: -1);
+		if { q2 <= 0 } then { return; }
+
+		local String is declType: rest:substring(start: 0, end: q2);
+		local String is initPat: ": {{declType}}:init(";
+		local String is barePat: ": {{declType}}(";
+		local Int is maxScan: iss:line + 25;
+		if { maxScan > maskedLines:length() } then { maxScan: maskedLines:length(); }
+		local Int is scanLn: iss:line;
+		while { scanLn <= maxScan } {
+			local String is mline: maskedLines:get(index: scanLn - 1);
+			local Int is pos: mline:indexOf(search: initPat, default: -1);
+			local Int is patLen: initPat:length();
+			if { pos < 0 } then {
+				pos: mline:indexOf(search: barePat, default: -1);
+				patLen: barePat:length();
+			}
+			if { pos >= 0 } then {
+				fixes:push(item: LintFix(
+					ruleId: id(),
+					title: "Use shorthand initializer '(...)'",
+					safe: true,
+					edits: [TextEdit(
+						startLine: scanLn,
+						startCol: pos + 2,
+						endLine: scanLn,
+						endCol: pos + patLen - 1,
+						newText: ''
+					)]
+				));
+				return;
+			}
+			scanLn: scanLn + 1;
+		}
+	}
+
 	replace Function of [LintFix] is collectFixes(String is source, ProgramNode is program, [LintIssue] is issues){
 		local [LintFix] is fixes: [];
 		local Array of String is srcLines: source:lines();
@@ -163,48 +204,7 @@ Class of LintRule is PreferShorthandInitializerRule{
 		}
 
 		times issues:length() { (Int is ii)
-			local LintIssue is iss: issues:get(index: ii);
-			if { iss:line >= 1 && iss:line <= maskedLines:length() } then {
-				local Int is q1: iss:message:indexOf(search: "'", default: -1);
-				if { q1 >= 0 } then {
-					local String is rest: iss:message:substring(start: q1 + 1, end: iss:message:length());
-					local Int is q2: rest:indexOf(search: "'", default: -1);
-					if { q2 > 0 } then {
-						local String is declType: rest:substring(start: 0, end: q2);
-						local String is initPat: ": {{declType}}:init(";
-						local String is barePat: ": {{declType}}(";
-						local Int is maxScan: iss:line + 25;
-						if { maxScan > maskedLines:length() } then { maxScan: maskedLines:length(); }
-						local Int is scanLn: iss:line;
-						local Boolean is matched: false;
-						while { !matched && scanLn <= maxScan } {
-							local String is mline: maskedLines:get(index: scanLn - 1);
-							local Int is pos: mline:indexOf(search: initPat, default: -1);
-							local Int is patLen: initPat:length();
-							if { pos < 0 } then {
-								pos: mline:indexOf(search: barePat, default: -1);
-								patLen: barePat:length();
-							}
-							if { pos >= 0 } then {
-								matched: true;
-								fixes:push(item: LintFix(
-									ruleId: id(),
-									title: "Use shorthand initializer '(...)'",
-									safe: true,
-									edits: [TextEdit(
-										startLine: scanLn,
-										startCol: pos + 2,
-										endLine: scanLn,
-										endCol: pos + patLen - 1,
-										newText: ''
-									)]
-								));
-							}
-							scanLn: scanLn + 1;
-						}
-					}
-				}
-			}
+			collectIssueFix(iss: issues:get(index: ii), maskedLines: maskedLines, fixes: fixes);
 		}
 		return fixes;
 	}

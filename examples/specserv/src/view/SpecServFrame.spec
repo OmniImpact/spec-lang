@@ -146,6 +146,60 @@ Class of Frame, SpecServHost is SpecServFrame{
 		return false;
 	}
 
+	local Function of Widget is buildEditorPanel(
+		SpecServViewModel is model,
+		TextInput is nameIn,
+		TextInput is dirIn,
+		TextInput is portIn,
+		TextInput is cfgIn
+	){
+		return Panel(
+			border: true,
+			padX: 1,
+			padY: 0,
+			topTitle: ' Site & Config Editor ',
+			child: Col(
+				gap: 0,
+				children: Array([
+					Row(gap: 1, children: Array([TextLine(value: 'Name:  '), nameIn])),
+					Row(gap: 1, children: Array([TextLine(value: 'Dir:   '), dirIn])),
+					Row(gap: 1, children: Array([TextLine(value: 'Port:  '), portIn])),
+					Row(
+						gap: 1,
+						arrowFocus: true,
+						children: Array([
+							Button(label: ' Add ', focusTarget: addFocus, onClick: {
+								model:addSite(name: nameIn:text, directory: dirIn:text, portText: portIn:text);
+							}),
+							Button(label: ' Update ', focusTarget: updateFocus, onClick: {
+								model:updateSelectedSite(name: nameIn:text, directory: dirIn:text, portText: portIn:text);
+							}),
+							Button(label: ' Enable/Disable ', focusTarget: toggleFocus, onClick: {
+								model:toggleSelectedEnabled();
+							}),
+							Button(label: ' Remove ', focusTarget: removeFocus, onClick: {
+								model:removeSelectedSite();
+							})
+						])
+					),
+					Row(gap: 1, children: Array([TextLine(value: 'Config:'), cfgIn])),
+					Row(
+						gap: 1,
+						arrowFocus: true,
+						children: Array([
+							Button(label: ' Save JSON ', focusTarget: saveFocus, onClick: {
+								model:saveConfig(path: cfgIn:text);
+							}),
+							Button(label: ' Load JSON ', focusTarget: loadFocus, onClick: {
+								model:loadConfig(path: cfgIn:text);
+							})
+						])
+					)
+				])
+			)
+		);
+	}
+
 	replace Function of Widget is ui(){
 		local SpecServViewModel is model: vm;
 		local TextLine is statusLine: (value: formattedStatus(), bold: true);
@@ -215,50 +269,12 @@ Class of Frame, SpecServHost is SpecServFrame{
 			child: siteList
 		);
 
-		local Widget is editorPanel: Panel(
-			border: true,
-			padX: 1,
-			padY: 0,
-			topTitle: ' Site & Config Editor ',
-			child: Col(
-				gap: 0,
-				children: Array([
-					Row(gap: 1, children: Array([TextLine(value: 'Name:  '), nameIn])),
-					Row(gap: 1, children: Array([TextLine(value: 'Dir:   '), dirIn])),
-					Row(gap: 1, children: Array([TextLine(value: 'Port:  '), portIn])),
-					Row(
-						gap: 1,
-						arrowFocus: true,
-						children: Array([
-							Button(label: ' Add ', focusTarget: addFocus, onClick: {
-								model:addSite(name: nameIn:text, directory: dirIn:text, portText: portIn:text);
-							}),
-							Button(label: ' Update ', focusTarget: updateFocus, onClick: {
-								model:updateSelectedSite(name: nameIn:text, directory: dirIn:text, portText: portIn:text);
-							}),
-							Button(label: ' Enable/Disable ', focusTarget: toggleFocus, onClick: {
-								model:toggleSelectedEnabled();
-							}),
-							Button(label: ' Remove ', focusTarget: removeFocus, onClick: {
-								model:removeSelectedSite();
-							})
-						])
-					),
-					Row(gap: 1, children: Array([TextLine(value: 'Config:'), cfgIn])),
-					Row(
-						gap: 1,
-						arrowFocus: true,
-						children: Array([
-							Button(label: ' Save JSON ', focusTarget: saveFocus, onClick: {
-								model:saveConfig(path: cfgIn:text);
-							}),
-							Button(label: ' Load JSON ', focusTarget: loadFocus, onClick: {
-								model:loadConfig(path: cfgIn:text);
-							})
-						])
-					)
-				])
-			)
+		local Widget is editorPanel: buildEditorPanel(
+			model: model,
+			nameIn: nameIn,
+			dirIn: dirIn,
+			portIn: portIn,
+			cfgIn: cfgIn
 		);
 
 		local Widget is topSplit: Grid(

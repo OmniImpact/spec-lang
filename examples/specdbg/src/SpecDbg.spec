@@ -81,59 +81,7 @@ Class is SpecDbg{
 		}
 	}
 
-	replace Function is init(Map of String is args){
-		if { args:has(key: 'help') || args:has(key: 'h') } then {
-			printUsage();
-			Process:exit(status: 0);
-		}
-
-		local String is program: args:get(key: '0', default: args:get(key: 'program', default: ''));
-		if { program == '' } then {
-			printUsage();
-			Process:exit(status: 1);
-		}
-
-		local String is gdbPath: args:get(key: 'gdb', default: DbgStrings:DEFAULT_GDB);
-		local Boolean is batchMode: args:has(key: 'batch');
-		local Boolean is stopAtEntry: args:has(key: 'stop-at-entry');
-		local Map of Array of Int is bpMap: Map();
-
-		local String is rawBreaks: args:get(key: 'break', default: args:get(key: 'b', default: ''));
-		if { rawBreaks != '' } then {
-			local Array of String is specs: rawBreaks:split(delimiter: "\n");
-			times specs:length() { (Int is i)
-				addBreakpointSpec(bpMap: bpMap, spec: specs:get(index: i):trim());
-			}
-		}
-
-		local DapClient is client: ();
-		if { !client:start(gdbPath: gdbPath) } then {
-			Stderr:line("Failed to launch {{gdbPath}} -i dap");
-			Process:exit(status: 1);
-		}
-		if { !client:initialize() } then {
-			Stderr:line("DAP initialize failed: {{client:lastError}}");
-			client:close();
-			Process:exit(status: 1);
-		}
-
-		client:launch(program: program, args: Array(), stopAtEntry: stopAtEntry);
-		applyAllBreakpoints(client: client, bpMap: bpMap);
-		client:configurationDone();
-
-		local DapStopEvent is ev: client:waitForStop(timeoutMs: 10000);
-		printLocationAndLocals(client: client, ev: ev);
-
-		if { batchMode || ev:exited } then {
-			if { client:lastOutput != '' } then {
-				Output:line('--- program output ---');
-				Output:consOut(text: client:lastOutput);
-			}
-			client:close();
-			return;
-		}
-
-		# Interactive REPL
+	local Function is runRepl(DapClient is client, Map of Array of Int is bpMap){
 		forever {
 			Output:consOut(text: DbgStrings:PROMPT);
 			local Boolean is gotLine: false;
@@ -204,7 +152,61 @@ Class is SpecDbg{
 				}
 			]);
 		}
+	}
 
+	replace Function is init(Map of String is args){
+		if { args:has(key: 'help') || args:has(key: 'h') } then {
+			printUsage();
+			Process:exit(status: 0);
+		}
+
+		local String is program: args:get(key: '0', default: args:get(key: 'program', default: ''));
+		if { program == '' } then {
+			printUsage();
+			Process:exit(status: 1);
+		}
+
+		local String is gdbPath: args:get(key: 'gdb', default: DbgStrings:DEFAULT_GDB);
+		local Boolean is batchMode: args:has(key: 'batch');
+		local Boolean is stopAtEntry: args:has(key: 'stop-at-entry');
+		local Map of Array of Int is bpMap: Map();
+
+		local String is rawBreaks: args:get(key: 'break', default: args:get(key: 'b', default: ''));
+		if { rawBreaks != '' } then {
+			local Array of String is specs: rawBreaks:split(delimiter: "\n");
+			times specs:length() { (Int is i)
+				addBreakpointSpec(bpMap: bpMap, spec: specs:get(index: i):trim());
+			}
+		}
+
+		local DapClient is client: ();
+		if { !client:start(gdbPath: gdbPath) } then {
+			Stderr:line("Failed to launch {{gdbPath}} -i dap");
+			Process:exit(status: 1);
+		}
+		if { !client:initialize() } then {
+			Stderr:line("DAP initialize failed: {{client:lastError}}");
+			client:close();
+			Process:exit(status: 1);
+		}
+
+		client:launch(program: program, args: Array(), stopAtEntry: stopAtEntry);
+		applyAllBreakpoints(client: client, bpMap: bpMap);
+		client:configurationDone();
+
+		local DapStopEvent is ev: client:waitForStop(timeoutMs: 10000);
+		printLocationAndLocals(client: client, ev: ev);
+
+		if { batchMode || ev:exited } then {
+			if { client:lastOutput != '' } then {
+				Output:line('--- program output ---');
+				Output:consOut(text: client:lastOutput);
+			}
+			client:close();
+			return;
+		}
+
+		runRepl(client: client, bpMap: bpMap);
 		client:close();
 	}
 }

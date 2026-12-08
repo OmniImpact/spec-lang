@@ -330,7 +330,7 @@ Class is SpecBuild{
 					command: pos1;
 				}
 			} else {
-				if { pos0 == 'build' || pos0 == 'run' || pos0 == 'bundle' || pos0 == 'install' || pos0 == 'test' || pos0 == 'clean' || pos0 == 'lint' || pos0 == 'help' } then {
+				if { :isKnownCommand(cmd: pos0) } then {
 					command: pos0;
 					if { pos1 != '' && pos1:endsWith(suffix: '.json') && configPath == '' } then {
 						configPath: pos1;
@@ -351,6 +351,66 @@ Class is SpecBuild{
 			Process:exit(status: 0);
 		}
 
+		configPath: :resolveConfigPath(rawConfigPath: configPath);
+		local Map of Any is cfg: :loadConfig(configPath: configPath);
+
+		local String is name: Json:getString(obj: cfg, key: 'name', default: 'app');
+		local String is rawOutput: Json:getString(obj: cfg, key: 'output');
+		local Array is sourceDirs: Json:getArray(obj: cfg, key: 'sourceDirs');
+		if { sourceDirs:length() == 0 } then {
+			sourceDirs: Json:getArray(obj: cfg, key: 'source_dirs');
+		}
+		local Map is testsCfg: Json:getObject(obj: cfg, key: 'tests');
+
+		local String is configDir: :dirOf(path: configPath);
+		local String is output: :resolvePath(baseDir: configDir, relPath: rawOutput);
+
+		local String is rawCompiler: Json:getString(obj: cfg, key: 'compiler');
+		local String is customCompiler: '';
+		if { rawCompiler != '' } then {
+			customCompiler: :resolvePath(baseDir: configDir, relPath: rawCompiler);
+		}
+		local String is rawLinter: Json:getString(obj: cfg, key: 'linter');
+		local String is customLinter: '';
+		if { rawLinter != '' } then {
+			customLinter: :resolvePath(baseDir: configDir, relPath: rawLinter);
+		}
+
+		if { command == 'clean' } then {
+			:runCleanCommand(output: output, configDir: configDir, name: name);
+			return;
+		}
+		if { command == 'lint' } then {
+			:runLintCommand(name: name, configDir: configDir, customLinter: customLinter, sourceDirs: sourceDirs);
+			return;
+		}
+		if { command == 'test' } then {
+			:runTestCommand(name: name, configDir: configDir, customCompiler: customCompiler, sourceDirs: sourceDirs, testsCfg: testsCfg);
+			return;
+		}
+
+		:runBuildFlow(
+			cli: cli,
+			args: args,
+			command: command,
+			verbose: verbose,
+			configPath: configPath,
+			configDir: configDir,
+			cfg: cfg,
+			name: name,
+			output: output,
+			sourceDirs: sourceDirs,
+			customCompiler: customCompiler
+		);
+	}
+
+	local Function of Boolean is isKnownCommand(String is cmd){
+		return cmd == 'build' || cmd == 'run' || cmd == 'bundle' || cmd == 'install'
+			|| cmd == 'test' || cmd == 'clean' || cmd == 'lint' || cmd == 'help';
+	}
+
+	local Function of String is resolveConfigPath(String is rawConfigPath){
+		local String is configPath: rawConfigPath;
 		if { configPath == '' } then {
 			configPath: resolveDirManifest(dir: '.');
 		} else {
@@ -367,7 +427,10 @@ Class is SpecBuild{
 				Process:exit(status: 1);
 			}
 		}
+		return configPath;
+	}
 
+	local Function of Map of Any is loadConfig(String is configPath){
 		local String is rawText: fileRead(path: configPath, default: '');
 		local Result[Map of Any, JsonError] is cfgR: Json:parseMapResult(text: rawText);
 		local String is parseMsg: '';
@@ -382,7 +445,7 @@ Class is SpecBuild{
 			Stderr:line('[specbuild] Error: Failed to parse ' . configPath . ': ' . parseMsg);
 			Process:exit(status: 1);
 		}
-		local Map of Any is cfg: Map:init();
+		local Map of Any is cfg: Map();
 		match cfgR when [
 			Result:Ok: local Function of Void(Map of Any is v){
 				cfg: v;
@@ -395,8 +458,251 @@ Class is SpecBuild{
 			Stderr:line('[specbuild] Error: Configuration root in ' . configPath . ' must be a JSON object');
 			Process:exit(status: 1);
 		}
+		return cfg;
+	}
 
-		local String is name: Json:getString(obj: cfg, key: 'name', default: 'app');
+	local Function is runCleanCommand(String is output, String is configDir, String is name){
+		local String is target: output;
+		if { target == '' } then {
+			target: :resolvePath(baseDir: configDir, relPath: 'bin/' . name);
+		}
+		local Boolean is cleanedAny: false;
+		if { fileExists(path: target) } then {
+			File:fileRemove(path: target);
+			Output:line('[specbuild] Removed: ' . target);
+			cleanedAny: true;
+		}
+		if { fileExists(path: target . '.exe') } then {
+			File:fileRemove(path: target . '.exe');
+			Output:line('[specbuild] Removed: ' . target . '.exe');
+			cleanedAny: true;
+		}
+		if { Process:osName() == 'macos' && fileExists(path: target . '.app/Contents/Info.plist') } then {
+			Process:execute(command: 'rm', args: Array(['-rf', target . '.app']));
+			Output:line('[specbuild] Removed: ' . target . '.app');
+			cleanedAny: true;
+		}
+		if { !cleanedAny } then {
+			Output:line('[specbuild] Clean: target ' . target . ' does not exist.');
+		}
+		Process:exit(status: 0);
+	}
+
+	local Function is runLintCommand(String is name, String is configDir, String is customLinter, Array is sourceDirs){
+		local String is linter: :resolveLinter(custom: customLinter);
+		local Array of String is lintArgs: Array();
+		local Int is dirCount: sourceDirs:length();
+		if { dirCount == 0 } then {
+			lintArgs:add(item: '-t');
+			if { configDir != '' } then {
+				lintArgs:add(item: configDir);
+			} else {
+				lintArgs:add(item: '.');
+			}
+		} else {
+			times dirCount { (Int is di)
+				local String is sd: Json:getStringAt(arr: sourceDirs, index: di, default: '');
+				if { sd != '' } then {
+					lintArgs:add(item: '-t');
+					lintArgs:add(item: :resolvePath(baseDir: configDir, relPath: sd));
+				}
+			}
+		}
+		Output:line('[specbuild] Linting ' . name . ' via ' . linter);
+		local Int is lintCode: Process:execute(command: linter, args: lintArgs);
+		Process:exit(status: lintCode);
+	}
+
+	local Function is runTestCommand(String is name, String is configDir, String is customCompiler, Array is sourceDirs, Map is testsCfg){
+		local String is runnerName: Json:getString(obj: testsCfg, key: 'runner', default: 'specunit');
+		local String is resolvedRunner: runnerName;
+		if { runnerName != '' && runnerName != 'specunit' } then {
+			resolvedRunner: :resolvePath(baseDir: configDir, relPath: runnerName);
+		}
+		local String is runner: :resolveRunner(custom: resolvedRunner);
+		local String is testCompiler: :resolveCompiler(custom: customCompiler);
+		local Array is testDirs: Json:getArray(obj: testsCfg, key: 'dirs');
+		local Array of String is testArgs: Array(['-s', testCompiler]);
+		local Int is sdCount: sourceDirs:length();
+		times sdCount { (Int is si)
+			local String is sd: Json:getStringAt(arr: sourceDirs, index: si, default: '');
+			if { sd != '' } then {
+				testArgs:add(item: '-S');
+				testArgs:add(item: :resolvePath(baseDir: configDir, relPath: sd));
+			}
+		}
+		local Int is tdCount: testDirs:length();
+		if { tdCount == 0 } then {
+			testArgs:add(item: '-t');
+			testArgs:add(item: :resolvePath(baseDir: configDir, relPath: 'tests'));
+		} else {
+			times tdCount { (Int is ti)
+				local String is td: Json:getStringAt(arr: testDirs, index: ti, default: '');
+				if { td != '' } then {
+					testArgs:add(item: '-t');
+					testArgs:add(item: :resolvePath(baseDir: configDir, relPath: td));
+				}
+			}
+		}
+		Output:line('[specbuild] Running tests for ' . name . ' via ' . runner);
+		local Int is testCode: Process:execute(command: runner, args: testArgs);
+		Process:exit(status: testCode);
+	}
+
+	local Function of Array of String is buildCompilerArgs(
+		Map of String is args,
+		String is resolvedSource,
+		String is output,
+		String is configDir,
+		Array is sourceDirs,
+		Array is flags,
+		String is winResObj
+	){
+		local Array of String is specArgs: Array(['-i', resolvedSource, '-o', output]);
+		if { (args:has(key: 'release') || args:has(key: 'prod')) && !args:has(key: 'debug') } then {
+			specArgs:add(item: '--release');
+		}
+		if { args:has(key: 'debug') } then {
+			specArgs:add(item: '--debug');
+		}
+		local Int is sLen: sourceDirs:length();
+		times sLen { (Int is si)
+			local String is sd: Json:getStringAt(arr: sourceDirs, index: si, default: '');
+			if { sd != '' } then {
+				specArgs:add(item: '-s');
+				specArgs:add(item: :resolvePath(baseDir: configDir, relPath: sd));
+			}
+		}
+		local Int is fLen: flags:length();
+		times fLen { (Int is fi)
+			local String is flg: Json:getStringAt(arr: flags, index: fi, default: '');
+			if { flg != '' } then {
+				specArgs:add(item: flg);
+			}
+		}
+		if { winResObj != '' } then {
+			specArgs:add(item: '--link-arg');
+			specArgs:add(item: winResObj);
+		}
+		return specArgs;
+	}
+
+	local Function of Int is compileTarget(
+		String is compiler,
+		Array of String is specArgs,
+		String is name,
+		String is version,
+		String is resolvedSource,
+		String is output,
+		String is winResObj,
+		Boolean is verbose
+	){
+		local Cleo is prepUi: Cleo:toolUi(title: ' specbuild ', directOutput: true);
+		local CleoSection is prepSec: prepUi:addToolSection(title: ' Building · ' . name . ' v' . version . ' ');
+		prepSec:addLine(text: 'Source: ' . resolvedSource, color: CleoColor:ansi(code: 250), rightText: 'Output: ' . output);
+		if { verbose } then {
+			local Array of String is cmdParts: Array([compiler]);
+			local Int is aiLen: specArgs:length();
+			times aiLen { (Int is ai)
+				cmdParts:add(item: specArgs:get(index: ai, default: ''));
+			}
+			prepSec:addLine(text: "Command: {{cmdParts:join(separator: ' ')}}", color: CleoColor:ansi(code: 245));
+		}
+		prepUi:startDirect();
+		prepUi:finish();
+
+		local Int is exitCode: Process:execute(command: compiler, args: specArgs);
+		if { winResObj != '' } then {
+			fileRemove(path: winResObj);
+		}
+		return exitCode;
+	}
+
+	local Function of String is resolveBundleFormat(Cli is cli, String is command){
+		local String is bundleFmt: cli:getString(name: 'bundle'):toLower();
+		if { cli:getBool(name: 'zip') } then {
+			return 'zip';
+		}
+		if { bundleFmt == '' && (command == 'bundle' || cli:getBool(name: 'dmg') || cli:getBool(name: 'bundle')) } then {
+			return 'dmg';
+		}
+		return bundleFmt;
+	}
+
+	local Function is packageMacosArchive(
+		String is bundleFmt,
+		String is builtAppBundle,
+		String is output,
+		String is name,
+		Cleo is ui,
+		CleoSection is bSec
+	){
+		if { bundleFmt == 'zip' } then {
+			local String is zipPath: output . '.zip';
+			local Int is zRc: Process:execute(command: '/bin/sh', args: Array([
+				'-c',
+				'rm -f "$2" && ditto -c -k --sequesterRsrc --keepParent "$1" "$2"',
+				'_', builtAppBundle, zipPath
+			]));
+			if { zRc == 0 } then {
+				bSec:addLine(text: 'ZIP bundle -> ' . zipPath, color: CleoColor:ansi(code: 250), rightText: 'ZIP');
+			} else {
+				bSec:addLine(text: 'ZIP bundle failed -> ' . zipPath, color: CleoColor:ansi(code: 203), rightText: '✖ FAILED');
+				ui:render();
+				Process:exit(status: 1);
+			}
+			return;
+		}
+		local String is dmgPath: output . '.dmg';
+		local String is stageDir: "{{Uri:systemTempDir()}}/specbuild_dmg_{{Process:getPid()}}";
+		local String is icnsPath: "{{builtAppBundle}}/Contents/Resources/{{name}}.icns";
+		local String is dmgCmd: 'rm -rf "$3" "$3.mnt" "$2" "$2.rw.dmg" && mkdir -p "$3" && cp -R "$1" "$3/" && ln -s /Applications "$3/Applications"; '
+			. 'if [ -f "$5" ]; then '
+			. 'cp -f "$5" "$3/.VolumeIcon.icns" && '
+			. 'hdiutil create -volname "$4" -srcfolder "$3" -ov -format UDRW "$2.rw.dmg" >/dev/null && '
+			. 'mkdir -p "$3.mnt" && '
+			. 'hdiutil attach -nobrowse -noautoopen -mountpoint "$3.mnt" "$2.rw.dmg" >/dev/null && '
+			. '(/usr/bin/SetFile -a C "$3.mnt" >/dev/null 2>&1 || true) && '
+			. '(hdiutil detach "$3.mnt" >/dev/null 2>&1 || hdiutil detach -force "$3.mnt" >/dev/null 2>&1 || true) && '
+			. 'hdiutil convert "$2.rw.dmg" -format UDZO -imagekey zlib-level=9 -o "$2" >/dev/null; '
+			. 'rc=$?; '
+			. 'else '
+			. 'hdiutil create -volname "$4" -srcfolder "$3" -ov -format UDZO "$2" >/dev/null; '
+			. 'rc=$?; '
+			. 'fi; '
+			. 'rm -rf "$3" "$3.mnt" "$2.rw.dmg"; exit $rc';
+		local Int is dRc: Process:execute(command: '/bin/sh', args: Array([
+			'-c', dmgCmd, '_', builtAppBundle, dmgPath, stageDir, name, icnsPath
+		]));
+		if { dRc == 0 && fileExists(path: icnsPath) } then {
+			Process:execute(command: '/usr/bin/osascript', args: Array([
+				'-l', 'JavaScript', '-e',
+				'function run(argv){ObjC.import("AppKit");var img=$.NSImage.alloc.initWithContentsOfFile(argv[0]);if(img){$.NSWorkspace.sharedWorkspace.setIconForFileOptions(img,argv[1],0);}}',
+				icnsPath, dmgPath
+			]));
+		}
+		if { dRc == 0 } then {
+			bSec:addLine(text: 'DMG bundle -> ' . dmgPath, color: CleoColor:ansi(code: 250), rightText: 'DMG');
+		} else {
+			bSec:addLine(text: 'DMG bundle failed -> ' . dmgPath, color: CleoColor:ansi(code: 203), rightText: '✖ FAILED');
+			ui:render();
+			Process:exit(status: 1);
+		}
+	}
+
+	local Function is runBuildFlow(
+		Cli is cli,
+		Map of String is args,
+		String is command,
+		Boolean is verbose,
+		String is configPath,
+		String is configDir,
+		Map of Any is cfg,
+		String is name,
+		String is output,
+		Array is sourceDirs,
+		String is customCompiler
+	){
 		local String is version: Json:getString(obj: cfg, key: 'version', default: '0.1.0');
 		local String is description: Json:getString(obj: cfg, key: 'description');
 		local String is rawIcon: Json:getString(obj: cfg, key: 'icon');
@@ -416,314 +722,88 @@ Class is SpecBuild{
 		if { source == '' } then {
 			source: Json:getString(obj: cfg, key: 'entry');
 		}
-		local String is rawOutput: Json:getString(obj: cfg, key: 'output');
-		local Array is sourceDirs: Json:getArray(obj: cfg, key: 'sourceDirs');
-		if { sourceDirs:length() == 0 } then {
-			sourceDirs: Json:getArray(obj: cfg, key: 'source_dirs');
-		}
 		local Array is flags: Json:getArray(obj: cfg, key: 'flags');
 		local Array is bundledCfg: Json:getArray(obj: cfg, key: 'bundled');
 		local Boolean is physicalPixelDimensions: Json:getBool(obj: cfg, key: 'physicalPixelDimensions', default: false);
-		local Map is testsCfg: Json:getObject(obj: cfg, key: 'tests');
-
-		local String is configDir: :dirOf(path: configPath);
 		local String is resolvedSource: :resolvePath(baseDir: configDir, relPath: source);
-		local String is output: :resolvePath(baseDir: configDir, relPath: rawOutput);
 
-		local String is rawCompiler: Json:getString(obj: cfg, key: 'compiler');
-		local String is customCompiler: '';
-		if { rawCompiler != '' } then {
-			customCompiler: :resolvePath(baseDir: configDir, relPath: rawCompiler);
-		}
-		local String is rawLinter: Json:getString(obj: cfg, key: 'linter');
-		local String is customLinter: '';
-		if { rawLinter != '' } then {
-			customLinter: :resolvePath(baseDir: configDir, relPath: rawLinter);
-		}
-
-		if { command == 'clean' } then {
-			if { output == '' } then {
-				output: :resolvePath(baseDir: configDir, relPath: 'bin/' . name);
-			}
-			local Boolean is cleanedAny: false;
-			if { fileExists(path: output) } then {
-				File:fileRemove(path: output);
-				Output:line('[specbuild] Removed: ' . output);
-				cleanedAny: true;
-			}
-			if { fileExists(path: output . '.exe') } then {
-				File:fileRemove(path: output . '.exe');
-				Output:line('[specbuild] Removed: ' . output . '.exe');
-				cleanedAny: true;
-			}
-			if { Process:osName() == 'macos' && fileExists(path: output . '.app/Contents/Info.plist') } then {
-				Process:execute(command: 'rm', args: Array(['-rf', output . '.app']));
-				Output:line('[specbuild] Removed: ' . output . '.app');
-				cleanedAny: true;
-			}
-			if { !cleanedAny } then {
-				Output:line('[specbuild] Clean: target ' . output . ' does not exist.');
-			}
-			Process:exit(status: 0);
-		}
-
-		if { command == 'lint' } then {
-			local String is linter: :resolveLinter(custom: customLinter);
-			local Array of String is lintArgs: Array();
-			local Int is dirCount: sourceDirs:length();
-			if { dirCount == 0 } then {
-				lintArgs:add(item: '-t');
-				if { configDir != '' } then {
-					lintArgs:add(item: configDir);
-				} else {
-					lintArgs:add(item: '.');
-				}
-			} else {
-				times dirCount { (Int is di)
-					local String is sd: Json:getStringAt(arr: sourceDirs, index: di, default: '');
-					if { sd != '' } then {
-						lintArgs:add(item: '-t');
-						lintArgs:add(item: :resolvePath(baseDir: configDir, relPath: sd));
-					}
-				}
-			}
-			Output:line('[specbuild] Linting ' . name . ' via ' . linter);
-			local Int is lintCode: Process:execute(command: linter, args: lintArgs);
-			Process:exit(status: lintCode);
-		}
-
-		if { command == 'test' } then {
-			local String is runnerName: Json:getString(obj: testsCfg, key: 'runner', default: 'specunit');
-			local String is resolvedRunner: runnerName;
-			if { runnerName != '' && runnerName != 'specunit' } then {
-				resolvedRunner: :resolvePath(baseDir: configDir, relPath: runnerName);
-			}
-			local String is runner: :resolveRunner(custom: resolvedRunner);
-			local String is testCompiler: :resolveCompiler(custom: customCompiler);
-			local Array is testDirs: Json:getArray(obj: testsCfg, key: 'dirs');
-			local Array of String is testArgs: Array(['-s', testCompiler]);
-			local Int is sdCount: sourceDirs:length();
-			times sdCount { (Int is si)
-				local String is sd: Json:getStringAt(arr: sourceDirs, index: si, default: '');
-				if { sd != '' } then {
-					testArgs:add(item: '-S');
-					testArgs:add(item: :resolvePath(baseDir: configDir, relPath: sd));
-				}
-			}
-			local Int is tdCount: testDirs:length();
-			if { tdCount == 0 } then {
-				testArgs:add(item: '-t');
-				testArgs:add(item: :resolvePath(baseDir: configDir, relPath: 'tests'));
-			} else {
-				times tdCount { (Int is ti)
-					local String is td: Json:getStringAt(arr: testDirs, index: ti, default: '');
-					if { td != '' } then {
-						testArgs:add(item: '-t');
-						testArgs:add(item: :resolvePath(baseDir: configDir, relPath: td));
-					}
-				}
-			}
-			Output:line('[specbuild] Running tests for ' . name . ' via ' . runner);
-			local Int is testCode: Process:execute(command: runner, args: testArgs);
-			Process:exit(status: testCode);
-		}
-
-		# Default command: build
 		if { resolvedSource == '' } then {
 			Stderr:line('[specbuild] Error: Missing required property \"source\" in ' . configPath);
 			Process:exit(status: 1);
 		}
-
 		if { !fileExists(path: resolvedSource) } then {
 			Stderr:line('[specbuild] Error: Source file not found: ' . resolvedSource);
 			Process:exit(status: 1);
 		}
 
-		if { output == '' } then {
-			output: :resolvePath(baseDir: configDir, relPath: 'bin/' . name);
+		local String is targetOut: output;
+		if { targetOut == '' } then {
+			targetOut: :resolvePath(baseDir: configDir, relPath: 'bin/' . name);
 		}
-		if { Process:osName() == 'windows' && !output:toLower():endsWith(suffix: '.exe') } then {
-			output: output . '.exe';
+		if { Process:osName() == 'windows' && !targetOut:toLower():endsWith(suffix: '.exe') } then {
+			targetOut: targetOut . '.exe';
 		}
-
-		local String is outParent: :dirOf(path: output);
+		local String is outParent: :dirOf(path: targetOut);
 		if { outParent != '' && !fileExists(path: outParent) } then {
 			Process:execute(command: 'mkdir', args: Array(['-p', outParent]));
 		}
 
 		local String is compiler: :resolveCompiler(custom: customCompiler);
-		local Array of String is specArgs: Array(['-i', resolvedSource, '-o', output]);
-		if { (args:has(key: 'release') || args:has(key: 'prod')) && !args:has(key: 'debug') } then {
-			specArgs:add(item: '--release');
-		}
-		if { args:has(key: 'debug') } then {
-			specArgs:add(item: '--debug');
-		}
-
-		local Int is sLen: sourceDirs:length();
-		times sLen { (Int is si)
-			local String is sd: Json:getStringAt(arr: sourceDirs, index: si, default: '');
-			if { sd != '' } then {
-				specArgs:add(item: '-s');
-				specArgs:add(item: :resolvePath(baseDir: configDir, relPath: sd));
-			}
-		}
-
-		local Int is fLen: flags:length();
-		times fLen { (Int is fi)
-			local String is flg: Json:getStringAt(arr: flags, index: fi, default: '');
-			if { flg != '' } then {
-				specArgs:add(item: flg);
-			}
-		}
-
 		local String is resolvedIcon: if({ rawIcon != '' }, { :resolvePath(baseDir: configDir, relPath: rawIcon) }, { '' });
 		local String is winResObj: :buildWindowsIconResource(iconPath: resolvedIcon);
-		if { winResObj != '' } then {
-			specArgs:add(item: '--link-arg');
-			specArgs:add(item: winResObj);
-		}
-
-		local Cleo is prepUi: Cleo:toolUi(title: ' specbuild ', directOutput: true);
-		local CleoSection is prepSec: prepUi:addToolSection(title: ' Building · ' . name . ' v' . version . ' ');
-		prepSec:addLine(text: 'Source: ' . resolvedSource, color: CleoColor:ansi(code: 250), rightText: 'Output: ' . output);
-		if { verbose } then {
-			local Array of String is cmdParts: Array([compiler]);
-			local Int is aiLen: specArgs:length();
-			times aiLen { (Int is ai)
-				cmdParts:add(item: specArgs:get(index: ai, default: ''));
-			}
-			prepSec:addLine(text: "Command: {{cmdParts:join(separator: ' ')}}", color: CleoColor:ansi(code: 245));
-		}
-		prepUi:startDirect();
-		prepUi:finish();
-
-		local Int is exitCode: Process:execute(command: compiler, args: specArgs);
-		if { winResObj != '' } then {
-			fileRemove(path: winResObj);
-		}
+		local Array of String is specArgs: :buildCompilerArgs(
+			args: args, resolvedSource: resolvedSource, output: targetOut,
+			configDir: configDir, sourceDirs: sourceDirs, flags: flags, winResObj: winResObj
+		);
+		local Int is exitCode: :compileTarget(
+			compiler: compiler, specArgs: specArgs, name: name, version: version,
+			resolvedSource: resolvedSource, output: targetOut, winResObj: winResObj, verbose: verbose
+		);
 
 		local Cleo is ui: Cleo:toolUi(title: ' specbuild ');
 		local CleoSection is bSec: ui:addToolSection(title: ' Build · ' . name . ' v' . version . ' ');
-		bSec:addLine(text: 'Source: ' . resolvedSource, color: CleoColor:ansi(code: 250), rightText: 'Output: ' . output);
+		bSec:addLine(text: 'Source: ' . resolvedSource, color: CleoColor:ansi(code: 250), rightText: 'Output: ' . targetOut);
 		if { exitCode != 0 } then {
 			bSec:addLine(text: 'Build failed (exit ' . (exitCode as String) . ')', color: CleoColor:ansi(code: 203), rightText: '✖ FAILED');
 			ui:render();
 			Process:exit(status: exitCode);
 		}
 		local String is bundleBlob: :buildBundleBlob(
-			configDir: configDir,
-			bundledCfg: bundledCfg,
-			appName: name,
-			appVersion: version,
-			appDescription: description,
-			physicalPixelDimensions: physicalPixelDimensions,
-			bSec: bSec
+			configDir: configDir, bundledCfg: bundledCfg, appName: name, appVersion: version,
+			appDescription: description, physicalPixelDimensions: physicalPixelDimensions, bSec: bSec
 		);
-		local String is bundleFmt: cli:getString(name: 'bundle'):toLower();
-		if { cli:getBool(name: 'zip') } then {
-			bundleFmt: 'zip';
-		} else {
-			if { bundleFmt == '' && (command == 'bundle' || cli:getBool(name: 'dmg') || cli:getBool(name: 'bundle')) } then {
-				bundleFmt: 'dmg';
-			}
-		}
+		local String is bundleFmt: :resolveBundleFormat(cli: cli, command: command);
 		local Boolean is wantBundle: bundleFmt != '';
 
 		local String is builtAppBundle: '';
 		if { Process:osName() == 'macos' && (resolvedIcon != '' || category != '' || fileExtsCfg:length() > 0 || wantBundle) } then {
-			local String is appBundlePath: output . '.app';
+			local String is appBundlePath: targetOut . '.app';
 			local Boolean is bundledApp: :packageMacosAppBundle(
-				bundlePath: appBundlePath,
-				name: name,
-				version: version,
-				description: description,
-				cleanExe: output,
-				bundleBlob: bundleBlob,
-				iconPath: resolvedIcon,
-				fileExtsCfg: fileExtsCfg
+				bundlePath: appBundlePath, name: name, version: version, description: description,
+				cleanExe: targetOut, bundleBlob: bundleBlob, iconPath: resolvedIcon, fileExtsCfg: fileExtsCfg
 			);
 			if { bundledApp } then {
 				builtAppBundle: appBundlePath;
 				bSec:addLine(text: 'App bundle -> ' . appBundlePath, color: CleoColor:ansi(code: 250), rightText: 'APP');
 			}
 		}
-		local String is cleanMacExe: if({ builtAppBundle != '' }, { builtAppBundle . '/Contents/MacOS/' . name }, { output });
-		:appendBundleBlob(output: output, blob: bundleBlob, bSec: bSec);
+		local String is cleanMacExe: if({ builtAppBundle != '' }, { builtAppBundle . '/Contents/MacOS/' . name }, { targetOut });
+		:appendBundleBlob(output: targetOut, blob: bundleBlob, bSec: bSec);
 		if { wantBundle && Process:osName() == 'macos' && builtAppBundle != '' } then {
-			if { bundleFmt == 'zip' } then {
-				local String is zipPath: output . '.zip';
-				local Int is zRc: Process:execute(command: '/bin/sh', args: Array([
-					'-c',
-					'rm -f "$2" && ditto -c -k --sequesterRsrc --keepParent "$1" "$2"',
-					'_', builtAppBundle, zipPath
-				]));
-				if { zRc == 0 } then {
-					bSec:addLine(text: 'ZIP bundle -> ' . zipPath, color: CleoColor:ansi(code: 250), rightText: 'ZIP');
-				} else {
-					bSec:addLine(text: 'ZIP bundle failed -> ' . zipPath, color: CleoColor:ansi(code: 203), rightText: '✖ FAILED');
-					ui:render();
-					Process:exit(status: 1);
-				}
-			} else {
-				local String is dmgPath: output . '.dmg';
-				local String is stageDir: "{{Uri:systemTempDir()}}/specbuild_dmg_{{Process:getPid()}}";
-				local String is icnsPath: "{{builtAppBundle}}/Contents/Resources/{{name}}.icns";
-				local String is dmgCmd: 'rm -rf "$3" "$3.mnt" "$2" "$2.rw.dmg" && mkdir -p "$3" && cp -R "$1" "$3/" && ln -s /Applications "$3/Applications"; '
-					. 'if [ -f "$5" ]; then '
-					. 'cp -f "$5" "$3/.VolumeIcon.icns" && '
-					. 'hdiutil create -volname "$4" -srcfolder "$3" -ov -format UDRW "$2.rw.dmg" >/dev/null && '
-					. 'mkdir -p "$3.mnt" && '
-					. 'hdiutil attach -nobrowse -noautoopen -mountpoint "$3.mnt" "$2.rw.dmg" >/dev/null && '
-					. '(/usr/bin/SetFile -a C "$3.mnt" >/dev/null 2>&1 || true) && '
-					. '(hdiutil detach "$3.mnt" >/dev/null 2>&1 || hdiutil detach -force "$3.mnt" >/dev/null 2>&1 || true) && '
-					. 'hdiutil convert "$2.rw.dmg" -format UDZO -imagekey zlib-level=9 -o "$2" >/dev/null; '
-					. 'rc=$?; '
-					. 'else '
-					. 'hdiutil create -volname "$4" -srcfolder "$3" -ov -format UDZO "$2" >/dev/null; '
-					. 'rc=$?; '
-					. 'fi; '
-					. 'rm -rf "$3" "$3.mnt" "$2.rw.dmg"; exit $rc';
-				local Int is dRc: Process:execute(command: '/bin/sh', args: Array([
-					'-c', dmgCmd, '_', builtAppBundle, dmgPath, stageDir, name, icnsPath
-				]));
-				if { dRc == 0 && fileExists(path: icnsPath) } then {
-					Process:execute(command: '/usr/bin/osascript', args: Array([
-						'-l', 'JavaScript', '-e',
-						'function run(argv){ObjC.import("AppKit");var img=$.NSImage.alloc.initWithContentsOfFile(argv[0]);if(img){$.NSWorkspace.sharedWorkspace.setIconForFileOptions(img,argv[1],0);}}',
-						icnsPath, dmgPath
-					]));
-				}
-				if { dRc == 0 } then {
-					bSec:addLine(text: 'DMG bundle -> ' . dmgPath, color: CleoColor:ansi(code: 250), rightText: 'DMG');
-				} else {
-					bSec:addLine(text: 'DMG bundle failed -> ' . dmgPath, color: CleoColor:ansi(code: 203), rightText: '✖ FAILED');
-					ui:render();
-					Process:exit(status: 1);
-				}
-			}
+			:packageMacosArchive(bundleFmt: bundleFmt, builtAppBundle: builtAppBundle, output: targetOut, name: name, ui: ui, bSec: bSec);
 		}
-		bSec:addLine(text: 'Build succeeded -> ' . output, color: CleoColor:ansi(code: 252), rightText: '✔ BUILT');
+		bSec:addLine(text: 'Build succeeded -> ' . targetOut, color: CleoColor:ansi(code: 252), rightText: '✔ BUILT');
 		ui:render();
 
 		if { command == 'run' } then {
-			local Int is runCode: Process:execute(command: output, args: Array());
+			local Int is runCode: Process:execute(command: targetOut, args: Array());
 			Process:exit(status: runCode);
 		}
-
 		if { command == 'install' } then {
-			local String is iconPath: if({ rawIcon != '' }, { :resolvePath(baseDir: configDir, relPath: rawIcon) }, { '' });
 			:installApp(
-				name: name,
-				version: version,
-				description: description,
-				output: output,
-				cleanMacExe: cleanMacExe,
-				bundleBlob: bundleBlob,
-				iconPath: iconPath,
-				category: category,
-				fileExtsCfg: fileExtsCfg,
-				defaultExtsCfg: defaultExtsCfg
+				name: name, version: version, description: description, output: targetOut,
+				cleanMacExe: cleanMacExe, bundleBlob: bundleBlob, iconPath: resolvedIcon,
+				category: category, fileExtsCfg: fileExtsCfg, defaultExtsCfg: defaultExtsCfg
 			);
 		}
 	}
@@ -1088,6 +1168,24 @@ Class is SpecBuild{
 			hasIcon: :buildMacosIcns(iconPath: iconPath, destIcns: destIcns);
 		}
 
+		local String is plist: :buildMacosInfoPlist(
+			name: name, version: version, description: description, hasIcon: hasIcon, fileExtsCfg: fileExtsCfg
+		);
+		local String is plistPath: contentsDir . '/Info.plist';
+		if { !fileWrite(path: plistPath, content: plist) } then {
+			return false;
+		}
+		Process:execute(command: '/bin/sh', args: Array(['-c', 'codesign --force --deep -s - "$1" >/dev/null 2>&1; touch "$1"; /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$1" >/dev/null 2>&1 || true', '_', bundlePath]));
+		return true;
+	}
+
+	local Function of String is buildMacosInfoPlist(
+		String is name,
+		String is version,
+		String is description,
+		Boolean is hasIcon,
+		Array is fileExtsCfg
+	){
 		local String is safeName: :escapeXml(s: name);
 		local String is safeVer: :escapeXml(s: if({ version != '' }, { version }, { '0.1.0' }));
 		local String is bundleId: 'org.speclang.' . name:toLower():replaceAll(search: ' ', replacement: '-');
@@ -1165,13 +1263,7 @@ Class is SpecBuild{
 				. "  </array>\n";
 		}
 
-		plist: plist . "</dict>\n</plist>\n";
-		local String is plistPath: contentsDir . '/Info.plist';
-		if { !fileWrite(path: plistPath, content: plist) } then {
-			return false;
-		}
-		Process:execute(command: '/bin/sh', args: Array(['-c', 'codesign --force --deep -s - "$1" >/dev/null 2>&1; touch "$1"; /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$1" >/dev/null 2>&1 || true', '_', bundlePath]));
-		return true;
+		return plist . "</dict>\n</plist>\n";
 	}
 
 	local Function is installApp(
@@ -1380,17 +1472,7 @@ Class is SpecBuild{
 		Process:execute(command: 'chmod', args: Array(['755', destBin]));
 
 		## 2. Install icon into ~/.local/share/icons/hicolor/...
-		local String is iconEntry: '';
-		if { iconPath != '' && fileExists(path: iconPath) } then {
-			local String is lowIcon: iconPath:toLower();
-			local Boolean is isSvg: lowIcon:endsWith(suffix: '.svg');
-			local String is iconSubDir: if({ isSvg }, { iconRootDir . '/scalable/apps' }, { iconRootDir . '/256x256/apps' });
-			local String is iconExt: if({ isSvg }, { '.svg' }, { '.png' });
-			Process:execute(command: 'mkdir', args: Array(['-p', iconSubDir]));
-			local String is destIcon: "{{iconSubDir}}/{{name}}{{iconExt}}";
-			Process:execute(command: 'cp', args: Array(['-f', iconPath, destIcon]));
-			iconEntry: destIcon;
-		}
+		local String is iconEntry: :installLinuxIcon(name: name, iconPath: iconPath, iconRootDir: iconRootDir);
 
 		## 3. Collect file extensions, MIME types, and defaults
 		local Array of String is defaultExts: Array();
@@ -1436,24 +1518,86 @@ Class is SpecBuild{
 
 		## 4. Write custom MIME XML if any custom extensions exist
 		if { customMimes:length() > 0 } then {
-			local Array of String is xmlParts: Array(["<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<mime-info xmlns=\"http://www.freedesktop.org/standards/shared-mime-info\">\n"]);
-			local Int is ci: 0;
-			while { ci < customMimes:length() } {
-				local String is cm: customMimes:get(index: ci, default: '');
-				local String is ce: customExts:get(index: ci, default: '');
-				xmlParts:add(item: "  <mime-type type=\"" . cm . "\">\n"
-					. "    <comment>" . name . " file (" . ce . ")</comment>\n"
-					. "    <glob pattern=\"*" . ce . "\"/>\n"
-					. "  </mime-type>\n");
-				ci: ci + 1;
-			}
-			xmlParts:add(item: "</mime-info>\n");
-			local String is mimeXmlPath: "{{mimePkgDir}}/{{name}}.xml";
-			local Boolean is _mw: File:fileWriteResult(path: mimeXmlPath, content: xmlParts:join(separator: '')):isOk();
-			Process:execute(command: 'update-mime-database', args: Array([mimeRootDir]));
+			:writeLinuxCustomMimeXml(
+				name: name, mimePkgDir: mimePkgDir, mimeRootDir: mimeRootDir,
+				customMimes: customMimes, customExts: customExts
+			);
 		}
 
 		## 5. Write ~/.local/share/applications/<name>.desktop
+		local String is desktopFile: name . '.desktop';
+		local String is desktopPath: :writeLinuxDesktopEntry(
+			name: name, description: description, destBin: destBin, iconEntry: iconEntry,
+			category: category, appDir: appDir, desktopFile: desktopFile, mimeTypes: mimeTypes
+		);
+
+		## 6. Register default MIME associations and refresh Linux desktop menu caches
+		:refreshLinuxDesktopCaches(
+			home: home, appDir: appDir, iconRootDir: iconRootDir,
+			iconEntry: iconEntry, desktopFile: desktopFile, defaultMimes: defaultMimes
+		);
+
+		local Cleo is instUi: Cleo:toolUi(title: ' specbuild ');
+		local CleoSection is iSec: instUi:addToolSection(title: ' Install · ' . name . ' (Linux) ');
+		iSec:addLine(text: 'Binary -> ' . destBin, color: CleoColor:ansi(code: 250), rightText: '✔ BIN');
+		if { iconEntry != '' } then {
+			iSec:addLine(text: 'Icon -> ' . iconEntry, color: CleoColor:ansi(code: 250), rightText: '✔ ICON');
+		}
+		iSec:addLine(text: 'Desktop -> ' . desktopPath, color: CleoColor:ansi(code: 250), rightText: '✔ DESKTOP');
+		if { defaultMimes:length() > 0 } then {
+			iSec:addLine(text: 'Default MIME count: ' . (defaultMimes:length() as String), color: CleoColor:ansi(code: 250), rightText: '✔ XDG');
+		}
+		instUi:render();
+	}
+
+	local Function of String is installLinuxIcon(String is name, String is iconPath, String is iconRootDir){
+		if { iconPath == '' || !fileExists(path: iconPath) } then {
+			return '';
+		}
+		local String is lowIcon: iconPath:toLower();
+		local Boolean is isSvg: lowIcon:endsWith(suffix: '.svg');
+		local String is iconSubDir: if({ isSvg }, { iconRootDir . '/scalable/apps' }, { iconRootDir . '/256x256/apps' });
+		local String is iconExt: if({ isSvg }, { '.svg' }, { '.png' });
+		Process:execute(command: 'mkdir', args: Array(['-p', iconSubDir]));
+		local String is destIcon: "{{iconSubDir}}/{{name}}{{iconExt}}";
+		Process:execute(command: 'cp', args: Array(['-f', iconPath, destIcon]));
+		return destIcon;
+	}
+
+	local Function is writeLinuxCustomMimeXml(
+		String is name,
+		String is mimePkgDir,
+		String is mimeRootDir,
+		Array of String is customMimes,
+		Array of String is customExts
+	){
+		local Array of String is xmlParts: Array(["<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<mime-info xmlns=\"http://www.freedesktop.org/standards/shared-mime-info\">\n"]);
+		local Int is ci: 0;
+		while { ci < customMimes:length() } {
+			local String is cm: customMimes:get(index: ci, default: '');
+			local String is ce: customExts:get(index: ci, default: '');
+			xmlParts:add(item: "  <mime-type type=\"" . cm . "\">\n"
+				. "    <comment>" . name . " file (" . ce . ")</comment>\n"
+				. "    <glob pattern=\"*" . ce . "\"/>\n"
+				. "  </mime-type>\n");
+			ci: ci + 1;
+		}
+		xmlParts:add(item: "</mime-info>\n");
+		local String is mimeXmlPath: "{{mimePkgDir}}/{{name}}.xml";
+		local Boolean is _mw: File:fileWriteResult(path: mimeXmlPath, content: xmlParts:join(separator: '')):isOk();
+		Process:execute(command: 'update-mime-database', args: Array([mimeRootDir]));
+	}
+
+	local Function of String is writeLinuxDesktopEntry(
+		String is name,
+		String is description,
+		String is destBin,
+		String is iconEntry,
+		String is category,
+		String is appDir,
+		String is desktopFile,
+		Array of String is mimeTypes
+	){
 		local String is normCat: :normalizeCategory(cat: category);
 		local Array of String is mimeParts: Array();
 		local Int is mi: 0;
@@ -1479,11 +1623,19 @@ Class is SpecBuild{
 			desktop: desktop . "MimeType=" . mimeLine . "\n";
 		}
 
-		local String is desktopFile: name . '.desktop';
 		local String is desktopPath: appDir . '/' . desktopFile;
 		File:fileWriteResult(path: desktopPath, content: desktop):isOk();
+		return desktopPath;
+	}
 
-		## 6. Register default MIME associations and refresh Linux desktop menu caches
+	local Function is refreshLinuxDesktopCaches(
+		String is home,
+		String is appDir,
+		String is iconRootDir,
+		String is iconEntry,
+		String is desktopFile,
+		Array of String is defaultMimes
+	){
 		local Int is dmi: 0;
 		while { dmi < defaultMimes:length() } {
 			local String is dm: defaultMimes:get(index: dmi, default: '');
@@ -1505,17 +1657,5 @@ Class is SpecBuild{
 				Process:execute(command: 'kbuildsycoca5', args: Array(['--noincremental']));
 			}
 		}
-
-		local Cleo is instUi: Cleo:toolUi(title: ' specbuild ');
-		local CleoSection is iSec: instUi:addToolSection(title: ' Install · ' . name . ' (Linux) ');
-		iSec:addLine(text: 'Binary -> ' . destBin, color: CleoColor:ansi(code: 250), rightText: '✔ BIN');
-		if { iconEntry != '' } then {
-			iSec:addLine(text: 'Icon -> ' . iconEntry, color: CleoColor:ansi(code: 250), rightText: '✔ ICON');
-		}
-		iSec:addLine(text: 'Desktop -> ' . desktopPath, color: CleoColor:ansi(code: 250), rightText: '✔ DESKTOP');
-		if { defaultMimes:length() > 0 } then {
-			iSec:addLine(text: 'Default MIME count: ' . (defaultMimes:length() as String), color: CleoColor:ansi(code: 250), rightText: '✔ XDG');
-		}
-		instUi:render();
 	}
 }

@@ -347,41 +347,70 @@ Class is IrExprLowerer{
 		return tnDst;
 	}
 
+	local Function of String is lowerImplicitCtorExpr(Expression is expr){
+		local String is ctorType: expr:implicitCtorType;
+		local Int is ctorOvl: expr:implicitCtorOverload;
+		local SemType is ctorSem: expr:getSemType();
+		local SemType is innerSem: expr:implicitCtorInnerSem;
+		expr:implicitCtorType: '';
+		expr:setSemType(st: innerSem);
+		local Expression is targetExpr: Expression:Ident(name: ctorType);
+		if { ctorType:contains(needle: ':') } then {
+			local [String] is segs: [];
+			local Array of String is parts: ctorType:split(delimiter: ':');
+			times parts:length() { (Int is pi)
+				segs:push(item: parts:get(index: pi));
+			}
+			targetExpr: Expression:Path(segments: segs);
+		}
+		local CallData is synthCall: (
+			target: targetExpr,
+			name: 'init',
+			args: [NamedArg(name: '', value: expr)]
+		);
+		synthCall:overloadIndex: ctorOvl;
+		local Expression is synthExpr: Expression:Call(call: synthCall);
+		synthExpr:setLine(line: expr:line);
+		synthExpr:setSemType(st: ctorSem);
+		local String is res: b:lowerCall(expr: synthExpr, call: synthCall);
+		expr:implicitCtorType: ctorType;
+		expr:setSemType(st: ctorSem);
+		return res;
+	}
+
+	local Function of String is lowerIdentExpr(String is name){
+		if { b:localSlots:has(key: name) } then {
+			local IrType is ty: b:localTypes:get(key: name, default: IrType:I64);
+			return b:emitLoadLocal(name: name, ty: ty);
+		}
+		local String is hk: "{{b:currentClass}}:{{name}}";
+		if { b:heldFields:has(key: hk) } then {
+			local String is owner: b:heldFields:get(key: hk, default: '');
+			local IrType is hty: b:irTypeForNode(t: b:heldFieldTypes:get(key: "{{owner}}:{{name}}", default: Type:EMPTY));
+			if { hty == IrType:Void } then { hty: IrType:Ptr; }
+			local String is dst: b:nextTmp();
+			b:emit(inst: IrInst:IrCall(dst: dst, hasDst: true, retType: hty, callee: "{{owner}}_{{name}}__ensure", argTypes: [], args: []));
+			if { hty == IrType:Ptr } then { b:emitClaimPool(val: dst); }
+			return dst;
+		}
+		if { b:localSlots:has(key: ':') } then {
+			local IrStruct is selfSt: b:mod:findStruct(name: b:currentClass);
+			local Int is sfidx: selfSt:fieldIndex(name: name);
+			if { sfidx >= 0 } then {
+				local String is selfObj: b:emitLoadLocal(name: ':', ty: IrType:Ptr);
+				return b:emitLoadField(objPtr: selfObj, sname: b:currentClass, st: selfSt, fidx: sfidx, fieldName: name);
+			}
+		}
+		return '0';
+	}
+
 	Function of String is lowerExpr(Expression is expr){
 		if { expr:implicitCtorType != '' } then {
-			local String is ctorType: expr:implicitCtorType;
-			local Int is ctorOvl: expr:implicitCtorOverload;
-			local SemType is ctorSem: expr:getSemType();
-			local SemType is innerSem: expr:implicitCtorInnerSem;
-			expr:implicitCtorType: '';
-			expr:setSemType(st: innerSem);
-			local Expression is targetExpr: Expression:Ident(name: ctorType);
-			if { ctorType:contains(needle: ':') } then {
-				local [String] is segs: [];
-				local Array of String is parts: ctorType:split(delimiter: ':');
-				times parts:length() { (Int is pi)
-					segs:push(item: parts:get(index: pi));
-				}
-				targetExpr: Expression:Path(segments: segs);
-			}
-			local CallData is synthCall: (
-				target: targetExpr,
-				name: 'init',
-				args: [NamedArg(name: '', value: expr)]
-			);
-			synthCall:overloadIndex: ctorOvl;
-			local Expression is synthExpr: Expression:Call(call: synthCall);
-			synthExpr:setLine(line: expr:line);
-			synthExpr:setSemType(st: ctorSem);
-			local String is res: b:lowerCall(expr: synthExpr, call: synthCall);
-			expr:implicitCtorType: ctorType;
-			expr:setSemType(st: ctorSem);
-			return res;
+			return lowerImplicitCtorExpr(expr: expr);
 		}
 		return match(on: expr, when: [
 			Expression:NumberLit: local Function(Int is value, String is text){
-				local Int is v: value;
-				if { text != '' } then { v: text as Int; }
+				local Int is v: if({ text != '' }, { text as Int }, { value });
 				local String is dst: b:nextTmp();
 				b:emit(inst: IrInst:ConstInt(dst: dst, value: v));
 				return dst;
@@ -403,29 +432,7 @@ Class is IrExprLowerer{
 				return dst;
 			},
 			Expression:Ident: local Function(String is name){
-				if { b:localSlots:has(key: name) } then {
-					local IrType is ty: b:localTypes:get(key: name, default: IrType:I64);
-					return b:emitLoadLocal(name: name, ty: ty);
-				}
-				local String is hk: "{{b:currentClass}}:{{name}}";
-				if { b:heldFields:has(key: hk) } then {
-					local String is owner: b:heldFields:get(key: hk, default: '');
-					local IrType is hty: b:irTypeForNode(t: b:heldFieldTypes:get(key: "{{owner}}:{{name}}", default: Type:EMPTY));
-					if { hty == IrType:Void } then { hty: IrType:Ptr; }
-					local String is dst: b:nextTmp();
-					b:emit(inst: IrInst:IrCall(dst: dst, hasDst: true, retType: hty, callee: "{{owner}}_{{name}}__ensure", argTypes: [], args: []));
-					if { hty == IrType:Ptr } then { b:emitClaimPool(val: dst); }
-					return dst;
-				}
-				if { b:localSlots:has(key: ':') } then {
-					local IrStruct is selfSt: b:mod:findStruct(name: b:currentClass);
-					local Int is sfidx: selfSt:fieldIndex(name: name);
-					if { sfidx >= 0 } then {
-						local String is selfObj: b:emitLoadLocal(name: ':', ty: IrType:Ptr);
-						return b:emitLoadField(objPtr: selfObj, sname: b:currentClass, st: selfSt, fidx: sfidx, fieldName: name);
-					}
-				}
-				return '0';
+				return lowerIdentExpr(name: name);
 			},
 			Expression:Unary: local Function(String is op, Expression is operand){
 				local IrType is ty: b:irTypeForSem(st: expr:getSemType());

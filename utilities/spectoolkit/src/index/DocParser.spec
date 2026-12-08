@@ -285,6 +285,57 @@ Class is DocParser{
 		flushActive();
 	}
 
+	local Function of String is qualifiedMemberName(String is pkgName, String is currentClass, String is name){
+		if { pkgName != '' } then {
+			return "{{pkgName}}:{{currentClass}}:{{name}}";
+		}
+		return "{{currentClass}}:{{name}}";
+	}
+
+	local Function is parseMemberDecl(
+		String is trimmed,
+		String is pkgName,
+		String is currentClass,
+		String is pendingDoc,
+		Int is lineNumber,
+		Array of DocSymbol is symbols
+	){
+		local Boolean is isLocal: trimmed:sStartsWith(prefix: 'local ');
+		if { isLocal || !trimmed:sContains(needle: ' is ') } then { return; }
+		local Boolean is isFn: trimmed:sStartsWith(prefix: 'Function ')
+			|| trimmed:sStartsWith(prefix: 'held Function ')
+			|| trimmed:sStartsWith(prefix: 'replace Function ');
+		if { isFn } then {
+			local String is fnName: extractNameAfterIs(trimmed: trimmed, stopChars: '( ');
+			if { fnName != '' } then {
+				local String is sig: cleanSignature(trimmed: trimmed);
+				symbols:add(item: DocSymbol(
+					kind: 'method',
+					name: fnName,
+					qualifiedName: qualifiedMemberName(pkgName: pkgName, currentClass: currentClass, name: fnName),
+					signature: sig,
+					docComment: pendingDoc,
+					lineNumber: lineNumber,
+					paramNames: extractParamNames(sig: sig)
+				));
+			}
+			return;
+		}
+		if { pendingDoc != '' && trimmed:sEndsWith(suffix: ';') && !trimmed:sContains(needle: '(') } then {
+			local String is fldName: extractNameAfterIs(trimmed: trimmed, stopChars: ':; ');
+			if { fldName != '' } then {
+				symbols:add(item: DocSymbol(
+					kind: 'field',
+					name: fldName,
+					qualifiedName: qualifiedMemberName(pkgName: pkgName, currentClass: currentClass, name: fldName),
+					signature: cleanSignature(trimmed: trimmed),
+					docComment: pendingDoc,
+					lineNumber: lineNumber
+				));
+			}
+		}
+	}
+
 	Function of DocFileEntry is parseSpecFile(
 		String is filePath,
 		String is content,
@@ -357,41 +408,15 @@ Class is DocParser{
 						}
 						pendingDoc: '';
 					} else {
-						local Boolean is isLocal: trimmed:sStartsWith(prefix: 'local ');
-						local Boolean is isFn: !isLocal && (trimmed:sStartsWith(prefix: 'Function ') || trimmed:sStartsWith(prefix: 'held Function ') || trimmed:sStartsWith(prefix: 'replace Function '));
-						if { isFn && trimmed:sContains(needle: ' is ') } then {
-							local String is fnName: extractNameAfterIs(trimmed: trimmed, stopChars: '( ');
-							if { fnName != '' } then {
-								local String is qName: if({ pkgName != '' }, { "{{pkgName}}:{{currentClass}}:{{fnName}}" }, { "{{currentClass}}:{{fnName}}" });
-								local String is sig: cleanSignature(trimmed: trimmed);
-								symbols:add(item: DocSymbol(
-									kind: 'method',
-									name: fnName,
-									qualifiedName: qName,
-									signature: sig,
-									docComment: pendingDoc,
-									lineNumber: i + 1,
-									paramNames: extractParamNames(sig: sig)
-								));
-							}
-							pendingDoc: '';
-						} else {
-							if { !isLocal && pendingDoc != '' && trimmed:sContains(needle: ' is ') && trimmed:sEndsWith(suffix: ';') && !trimmed:sContains(needle: '(') } then {
-								local String is fldName: extractNameAfterIs(trimmed: trimmed, stopChars: ':; ');
-								if { fldName != '' } then {
-									local String is qName: if({ pkgName != '' }, { "{{pkgName}}:{{currentClass}}:{{fldName}}" }, { "{{currentClass}}:{{fldName}}" });
-									symbols:add(item: DocSymbol(
-										kind: 'field',
-										name: fldName,
-										qualifiedName: qName,
-										signature: cleanSignature(trimmed: trimmed),
-										docComment: pendingDoc,
-										lineNumber: i + 1
-									));
-								}
-							}
-							pendingDoc: '';
-						}
+						parseMemberDecl(
+							trimmed: trimmed,
+							pkgName: pkgName,
+							currentClass: currentClass,
+							pendingDoc: pendingDoc,
+							lineNumber: i + 1,
+							symbols: symbols
+						);
+						pendingDoc: '';
 					}
 				}
 			}
