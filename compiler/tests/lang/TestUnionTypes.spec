@@ -14,7 +14,7 @@ Class of SpecUnitTest is TestUnionTypes{
 	local Function of String is describeBox(){
 		return match(on: boxValue, when: [
 			String: local Function of String(String is s){ return 'str:' . s; },
-			Int: local Function of String(Int is n){ return 'int:' . (n as String); }
+			Int: local Function of String(Int is n){ return "int:{{n}}"; }
 		]);
 	}
 
@@ -28,8 +28,8 @@ Class of SpecUnitTest is TestUnionTypes{
 	local Function of String is formatScalar(Boolean | Int | Float is v){
 		return match(on: v, when: [
 			Boolean: local Function of String(Boolean is b){ return if({ b }, { 'bool:true' }, { 'bool:false' }); },
-			Int: local Function of String(Int is n){ return 'int:' . (n as String); },
-			Float: local Function of String(Float is f){ return 'float:' . ((f as Int) as String); }
+			Int: local Function of String(Int is n){ return "int:{{n}}"; },
+			Float: local Function of String(Float is f){ return "float:{{f as Int}}"; }
 		]);
 	}
 
@@ -48,7 +48,7 @@ Class of SpecUnitTest is TestUnionTypes{
 	local Function of String is acceptWider(Boolean | Int | String is v){
 		return match(on: v, when: [
 			Boolean: local Function of String(Boolean is b){ return if({ b }, { 'T' }, { 'F' }); },
-			Int: local Function of String(Int is n){ return 'I:' . (n as String); },
+			Int: local Function of String(Int is n){ return "I:{{n}}"; },
 			else: { 'OTHER' }
 		]);
 	}

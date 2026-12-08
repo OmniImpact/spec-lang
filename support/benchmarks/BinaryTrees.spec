@@ -82,7 +82,7 @@ Class is BinaryTrees{
 		local Int is ms: clockMs() - t0;
 		if { ms < 1 } then { ms: 1; }
 		local Float is rate: (totalChecks as Float) / ((ms as Float) / 1000.0);
-		line('checksum=' . totalChecks . ' threads=' . threads . ' depth=' . maxDepth . ' ms=' . ms . ' rate=' . rate);
+		line("checksum={{totalChecks}} threads={{threads}} depth={{maxDepth}} ms={{ms}} rate={{rate}}");
 	}
 
 	Function of TreeNode is makeTree(Int is depth){

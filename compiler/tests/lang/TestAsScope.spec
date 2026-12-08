@@ -82,7 +82,14 @@ Class of SpecUnitTest is TestAsScope{
 	Function is testNestedResources(){
 		local Array of String is resLog: Array();
 		:runNestedResources(log: resLog);
-		Assert:isTrue(resLog:length() == 5 && resLog:get(index: 0) == 'open:A' && resLog:get(index: 1) == 'open:B' && resLog:get(index: 2) == 'work' && resLog:get(index: 3) == 'close:B' && resLog:get(index: 4) == 'close:A');
+		Assert:isTrue(
+			resLog:length() == 5
+			&& resLog:get(index: 0) == 'open:A'
+			&& resLog:get(index: 1) == 'open:B'
+			&& resLog:get(index: 2) == 'work'
+			&& resLog:get(index: 3) == 'close:B'
+			&& resLog:get(index: 4) == 'close:A'
+		);
 	}
 
 	Function is runContainerEach(Array of Int is nums, Array of Int is collected){

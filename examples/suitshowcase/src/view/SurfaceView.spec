@@ -30,7 +30,13 @@ Class of SuitView is SurfaceView{
 			kids:add(item: Button(label: "Item {{i + 1}}"));
 		});
 		Panel(
-			child: ScrollView(child: Padding(all: 6.0, child: Row(gapPt: 8.0, children: kids)), horizontal: true, compact: compact, showEndCaps: true, showJumpButtons: true),
+			child: ScrollView(
+				child: Padding(all: 6.0, child: Row(gapPt: 8.0, children: kids)),
+				horizontal: true,
+				compact: compact,
+				showEndCaps: true,
+				showJumpButtons: true
+			),
 			heightPt: 66.0
 		)
 	}
@@ -45,7 +51,13 @@ Class of SuitView is SurfaceView{
 			rows:add(item: Row(gapPt: 8.0, children: cells));
 		});
 		Panel(
-			child: ScrollView(child: Padding(all: 4.0, child: Column(gapPt: 4.0, children: rows)), horizontal: true, compact: compact, showEndCaps: true, showJumpButtons: true),
+			child: ScrollView(
+				child: Padding(all: 4.0, child: Column(gapPt: 4.0, children: rows)),
+				horizontal: true,
+				compact: compact,
+				showEndCaps: true,
+				showJumpButtons: true
+			),
 			heightPt: 110.0
 		)
 	}

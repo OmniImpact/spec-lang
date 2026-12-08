@@ -40,17 +40,17 @@ Class of SpecUnitTest is TestCollections{
 		local HashSet of Int is iset: ();
 		local Int is i: 0;
 		while { i < 60 } {
-			Assert:isTrue(ds:add(item: 'key_' . (i as String)));
+			Assert:isTrue(ds:add(item: "key_{{i}}"));
 			Assert:isTrue(iset:add(item: i * 13));
 			i: i + 1;
 		}
 		Assert:areEqualInt(60, ds:length());
 		Assert:areEqualInt(60, iset:length());
-		Assert:isTrue(ds:has(item: 'key_' . (42 as String)));
+		Assert:isTrue(ds:has(item: "key_{{42}}"));
 		Assert:isTrue(iset:has(item: 42 * 13));
 		i: 0;
 		while { i < 30 } {
-			Assert:isTrue(ds:remove(item: 'key_' . (i as String)));
+			Assert:isTrue(ds:remove(item: "key_{{i}}"));
 			Assert:isTrue(iset:remove(item: i * 13));
 			i: i + 1;
 		}

@@ -64,7 +64,7 @@ Class is Assert{
 		files:fileRemove(path: outPath);
 
 		local Boolean is ok: status != 0 && output:contains(needle: expect);
-		local String is msg: 'expected compile error containing \'' . expect . '\', exit ' . (status as String) . ', got: ' . output;
+		local String is msg: "expected compile error containing '{{expect}}', exit {{status}}, got: {{output}}";
 		SpecUnitState:checks:add(item: CheckRecord(ok: ok, msg: msg));
 	}
 
@@ -87,7 +87,7 @@ Class is Assert{
 		files:fileRemove(path: outPath);
 
 		local Boolean is ok: status != 0 && output:contains(needle: expect);
-		local String is msg: 'expected compile error for ' . filePath . ' containing \'' . expect . '\', exit ' . (status as String) . ', got: ' . output;
+		local String is msg: "expected compile error for {{filePath}} containing '{{expect}}', exit {{status}}, got: {{output}}";
 		SpecUnitState:checks:add(item: CheckRecord(ok: ok, msg: msg));
 	}
 
@@ -121,7 +121,7 @@ Class is Assert{
 	## @param expected: The expected value.
 	## @param actual: The actual value.
 	held Function is areEqualInt(Int is expected, Int is actual){
-		SpecUnitState:checks:add(item: CheckRecord(ok: expected == actual, msg: 'expected ' . (expected as String) . ', got ' . (actual as String) . ' (areEqualInt)'));
+		SpecUnitState:checks:add(item: CheckRecord(ok: expected == actual, msg: "expected {{expected}}, got {{actual}} (areEqualInt)"));
 	}
 
 	## Integer inequality: [notExpected] must differ from [actual].
@@ -129,7 +129,7 @@ Class is Assert{
 	## @param notExpected: The forbidden value.
 	## @param actual: The actual value.
 	held Function is areNotEqualInt(Int is notExpected, Int is actual){
-		SpecUnitState:checks:add(item: CheckRecord(ok: notExpected != actual, msg: 'expected anything but ' . (actual as String) . ' (areNotEqualInt)'));
+		SpecUnitState:checks:add(item: CheckRecord(ok: notExpected != actual, msg: "expected anything but {{actual}} (areNotEqualInt)"));
 	}
 
 	## String equality: [expected] must equal [actual].
@@ -137,7 +137,7 @@ Class is Assert{
 	## @param expected: The expected value.
 	## @param actual: The actual value.
 	held Function is areEqualString(String is expected, String is actual){
-		SpecUnitState:checks:add(item: CheckRecord(ok: expected == actual, msg: 'expected \'' . expected . '\', got \'' . actual . '\' (areEqualString)'));
+		SpecUnitState:checks:add(item: CheckRecord(ok: expected == actual, msg: "expected '{{expected}}', got '{{actual}}' (areEqualString)"));
 	}
 
 	## Float closeness within [delta] — never raw == on doubles.
@@ -146,7 +146,8 @@ Class is Assert{
 	## @param actual: The actual value.
 	## @param delta: The inclusive tolerance.
 	held Function is areClose(Float is expected, Float is actual, Float is delta){
-		SpecUnitState:checks:add(item: CheckRecord(ok: !((expected - actual) > delta || (actual - expected) > delta), msg: 'expected ' . (expected as String) . ' +/- ' . (delta as String) . ', got ' . (actual as String) . ' (areClose)'));
+		local Boolean is ok: !((expected - actual) > delta || (actual - expected) > delta);
+		SpecUnitState:checks:add(item: CheckRecord(ok: ok, msg: "expected {{expected}} +/- {{delta}}, got {{actual}} (areClose)"));
 	}
 
 	## Boolean truth.

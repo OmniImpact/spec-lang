@@ -341,7 +341,12 @@ Class is SyntaxHighlighter{
 						if { ln:charAt(index: i, default: '') == "\\" } then {
 							i: i + 2;
 						} else {
-							if { i + 2 < n && ln:charAt(index: i, default: '') == q && ln:charAt(index: i + 1, default: '') == q && ln:charAt(index: i + 2, default: '') == q } then {
+							if {
+								i + 2 < n
+								&& ln:charAt(index: i, default: '') == q
+								&& ln:charAt(index: i + 1, default: '') == q
+								&& ln:charAt(index: i + 2, default: '') == q
+							} then {
 								i: i + 3;
 								st: 0;
 								closed: true;

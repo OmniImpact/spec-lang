@@ -32,8 +32,8 @@ Class of SpecUnitTest is TestArcLeakRegression{
 
 	local Function of Int is churnContainersAndClosures(Int is seed){
 		local Array of String is arr: Array();
-		arr:add(item: 'k_' . (seed as String));
-		arr:add(item: 'v_' . ((seed + 1) as String));
+		arr:add(item: "k_{{seed}}");
+		arr:add(item: "v_{{seed + 1}}");
 		local Map of String is mp: Map();
 		mp:set(key: arr:get(index: 0, default: ''), value: arr:get(index: 1, default: ''));
 		local Int is boxed: seed;
@@ -51,7 +51,7 @@ Class of SpecUnitTest is TestArcLeakRegression{
 	}
 
 	local Function is overwriteHolderField(LeakHolder is h, Int is idx){
-		h:node: LeakNode(tag: 'item_' . (idx as String));
+		h:node: LeakNode(tag: "item_{{idx}}");
 	}
 
 	## A single-object allocation that does not escape its frame must be freed

@@ -23,7 +23,15 @@ Class is DirectoryScanner{
 		return a < b;
 	}
 
-	local Function is mergeRange(Array of String is items, Array of String is lows, Array of String is tmpItems, Array of String is tmpLows, Int is left, Int is mid, Int is right){
+	local Function is mergeRange(
+		Array of String is items,
+		Array of String is lows,
+		Array of String is tmpItems,
+		Array of String is tmpLows,
+		Int is left,
+		Int is mid,
+		Int is right
+	){
 		local Int is i: left;
 		local Int is j: mid;
 		local Int is k: left;
@@ -63,7 +71,14 @@ Class is DirectoryScanner{
 		}
 	}
 
-	local Function is mergeSortRange(Array of String is items, Array of String is lows, Array of String is tmpItems, Array of String is tmpLows, Int is left, Int is right){
+	local Function is mergeSortRange(
+		Array of String is items,
+		Array of String is lows,
+		Array of String is tmpItems,
+		Array of String is tmpLows,
+		Int is left,
+		Int is right
+	){
 		if { right - left <= 1 } then { return; }
 		local Int is mid: left + (right - left) / 2;
 		mergeSortRange(items: items, lows: lows, tmpItems: tmpItems, tmpLows: tmpLows, left: left, right: mid);

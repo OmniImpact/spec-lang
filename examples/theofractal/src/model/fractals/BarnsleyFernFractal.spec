@@ -196,8 +196,12 @@ Class of Fractal is BarnsleyFernFractal{
 					pickIdx: lo;
 				}
 				local Int is off: pickIdx * 56;
-				local Float is wx: loadF64(ptr: branchPtr, byteOffset: off) * x + loadF64(ptr: branchPtr, byteOffset: off + 8) * y + loadF64(ptr: branchPtr, byteOffset: off + 16);
-				local Float is wy: loadF64(ptr: branchPtr, byteOffset: off + 24) * x + loadF64(ptr: branchPtr, byteOffset: off + 32) * y + loadF64(ptr: branchPtr, byteOffset: off + 40);
+				local Float is wx: loadF64(ptr: branchPtr, byteOffset: off) * x
+					+ loadF64(ptr: branchPtr, byteOffset: off + 8) * y
+					+ loadF64(ptr: branchPtr, byteOffset: off + 16);
+				local Float is wy: loadF64(ptr: branchPtr, byteOffset: off + 24) * x
+					+ loadF64(ptr: branchPtr, byteOffset: off + 32) * y
+					+ loadF64(ptr: branchPtr, byteOffset: off + 40);
 				if { wx >= xMin && wx < xMax && wy > yMin && wy <= yMax } then {
 					local Int is ix: toInt(value: (wx - xMin) * scaleX);
 					local Int is iy: toInt(value: (yMax - wy) * scaleY);

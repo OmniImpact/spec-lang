@@ -817,7 +817,8 @@ Class is ExprTypeInferrer{
 			expr:setSemType(st: resSem);
 		}
 
-		if { !wasImplicitCtor && expr:parenthesized && !expected:isEmpty() && !expected:isAny() && !expected:isVoid() && !expected:isUnion() && !expected:isFunction() && !tc:isPrimitive(t: expected:baseName()) && !tc:isAssignableSem(targetSem: expected, sourceSem: resSem) } then {
+		if { !wasImplicitCtor && expr:parenthesized && !expected:isEmpty() && !expected:isAny() && !expected:isVoid() && !expected:isUnion()
+			&& !expected:isFunction() && !tc:isPrimitive(t: expected:baseName()) && !tc:isAssignableSem(targetSem: expected, sourceSem: resSem) } then {
 			local SemType is innerSem: resSem;
 			expr:parenthesized: false;
 			local CallData is synthCall: (

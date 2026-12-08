@@ -45,13 +45,25 @@ Class of Dialog is SettingsDialogView{
 		});
 	}
 
+	local Function of NavRoute is makeScrollRoute(String is name, Node is child){
+		NavRoute(
+			name: name,
+			child: ScrollView(
+				child: Padding(all: 8.0, child: child),
+				compact: true,
+				showEndCaps: true,
+				showJumpButtons: true
+			)
+		)
+	}
+
 	local Function of Node is buildContent(){
 		navStack: NavStack(
 			route: vm:selectedRoute,
 			routes: Array([
-				NavRoute(name: SpecEditStrings:SETTINGS_ROUTE_APPEARANCE, child: ScrollView(child: Padding(all: 8.0, child: appearanceView:build()), compact: true, showEndCaps: true, showJumpButtons: true)),
-				NavRoute(name: SpecEditStrings:SETTINGS_ROUTE_LOCATIONS, child: ScrollView(child: Padding(all: 8.0, child: locationsView:build()), compact: true, showEndCaps: true, showJumpButtons: true)),
-				NavRoute(name: SpecEditStrings:SETTINGS_ROUTE_INTERFACE, child: ScrollView(child: Padding(all: 8.0, child: interfaceView:build()), compact: true, showEndCaps: true, showJumpButtons: true))
+				makeScrollRoute(name: SpecEditStrings:SETTINGS_ROUTE_APPEARANCE, child: appearanceView:build()),
+				makeScrollRoute(name: SpecEditStrings:SETTINGS_ROUTE_LOCATIONS, child: locationsView:build()),
+				makeScrollRoute(name: SpecEditStrings:SETTINGS_ROUTE_INTERFACE, child: interfaceView:build())
 			])
 		);
 

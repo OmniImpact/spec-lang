@@ -30,7 +30,12 @@ Class of SpecUnitTest is TestSuitTheme{
 		Assert:isTrue(t:highlight:hasAnchor());
 		Assert:isTrue(t:accent:hasAnchor());
 		Assert:isTrue(t:layer:layer:shadowBlurPt == 0.0 && t:layer:layer:shadowGrowPt > 0.9 && t:layer:layer:shadowOffsetYPt > 0.9);
-		Assert:isTrue(t:button:layer:shadowBlurPt == 0.0 && t:button:layer:shadowGrowPt == 0.0 && t:button:layer:shadowOffsetXPt == 0.0 && t:button:layer:shadowOffsetYPt == 0.0);
+		Assert:isTrue(
+			t:button:layer:shadowBlurPt == 0.0
+			&& t:button:layer:shadowGrowPt == 0.0
+			&& t:button:layer:shadowOffsetXPt == 0.0
+			&& t:button:layer:shadowOffsetYPt == 0.0
+		);
 
 		Assert:isTrue(t:effects:hover:brightness < -0.07);
 		Assert:isTrue(t:effects:active:brightness < -0.15);

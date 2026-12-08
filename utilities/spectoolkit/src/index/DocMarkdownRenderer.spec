@@ -61,7 +61,9 @@ Class is DocMarkdownRenderer{
 
 			# Preserve single-backtick inline code and triple-backtick multi-line code blocks verbatim
 			if { bt >= 0 && (lb < 0 || bt < lb) } then {
-				local Boolean is isTriple: (bt + 2 < len) && (docText:runeAt(runeIndex: bt + 1, default: '') == '`') && (docText:runeAt(runeIndex: bt + 2, default: '') == '`');
+				local Boolean is isTriple: (bt + 2 < len)
+					&& (docText:runeAt(runeIndex: bt + 1, default: '') == '`')
+					&& (docText:runeAt(runeIndex: bt + 2, default: '') == '`');
 				if { isTriple } then {
 					local Int is closeTriple: docText:sFind(needle: '```', fromRune: bt + 3);
 					if { closeTriple < 0 } then {
@@ -239,7 +241,13 @@ Class is DocMarkdownRenderer{
 				symParts:add(item: "{{lf}}{{lf}}<!-- @sig {{sigTag}} -->{{lf}}```spec{{lf}}{{sym:signature}}{{lf}}```");
 			}
 			if { sym:docComment != '' } then {
-				symParts:add(item: lf . lf . resolveSpecDocCrossRefs(specPathBySymbol: specPathBySymbol, docText: sym:docComment, paramNames: sym:paramNames, sigTag: sigTag));
+				local String is resolvedDoc: resolveSpecDocCrossRefs(
+					specPathBySymbol: specPathBySymbol,
+					docText: sym:docComment,
+					paramNames: sym:paramNames,
+					sigTag: sigTag
+				);
+				symParts:add(item: "{{lf}}{{lf}}{{resolvedDoc}}");
 			}
 
 			local String is afterText: lookupAnchor(

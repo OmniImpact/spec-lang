@@ -83,7 +83,12 @@ Class of SpecUnitTest is TestSuitLayout{
 		Assert:areEqualInt(0, f1:bounds:y);
 		Assert:areEqualInt(25, f2:bounds:y);
 
-		local Grid is grid: (children: Array([FixedBox(prefW: 20, prefH: 15), FixedBox(prefW: 20, prefH: 30), FixedBox(prefW: 20, prefH: 10)]), columns: 2, colGapPt: 10.0, rowGapPt: 10.0);
+		local Grid is grid: (
+			children: Array([FixedBox(prefW: 20, prefH: 15), FixedBox(prefW: 20, prefH: 30), FixedBox(prefW: 20, prefH: 10)]),
+			columns: 2,
+			colGapPt: 10.0,
+			rowGapPt: 10.0
+		);
 		local Size is gsz: grid:measure(c: Constraints(minW: 0, maxW: 110, minH: 0, maxH: 200));
 		Assert:areEqualInt(110, gsz:width);
 		Assert:areEqualInt(50, gsz:height);

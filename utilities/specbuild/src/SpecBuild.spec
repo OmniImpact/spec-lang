@@ -188,7 +188,15 @@ Class is SpecBuild{
 		return out;
 	}
 
-	local Function of String is buildBundleBlob(String is configDir, Array is bundledCfg, String is appName, String is appVersion, String is appDescription, Boolean is physicalPixelDimensions, CleoSection is bSec){
+	local Function of String is buildBundleBlob(
+		String is configDir,
+		Array is bundledCfg,
+		String is appName,
+		String is appVersion,
+		String is appDescription,
+		Boolean is physicalPixelDimensions,
+		CleoSection is bSec
+	){
 		local Array of String is dests: Array();
 		local Array of String is payloads: Array();
 		local Boolean is hasCliJson: false;
@@ -442,7 +450,7 @@ Class is SpecBuild{
 			}
 		]
 		if { parseMsg != '' } then {
-			Stderr:line('[specbuild] Error: Failed to parse ' . configPath . ': ' . parseMsg);
+			Stderr:line("[specbuild] Error: Failed to parse {{configPath}}: {{parseMsg}}");
 			Process:exit(status: 1);
 		}
 		local Map of Any is cfg: Map();
@@ -455,7 +463,7 @@ Class is SpecBuild{
 		]
 
 		if { !rawText:trim():startsWith(prefix: '{') } then {
-			Stderr:line('[specbuild] Error: Configuration root in ' . configPath . ' must be a JSON object');
+			Stderr:line("[specbuild] Error: Configuration root in {{configPath}} must be a JSON object");
 			Process:exit(status: 1);
 		}
 		return cfg;
@@ -474,16 +482,16 @@ Class is SpecBuild{
 		}
 		if { fileExists(path: target . '.exe') } then {
 			File:fileRemove(path: target . '.exe');
-			Output:line('[specbuild] Removed: ' . target . '.exe');
+			Output:line("[specbuild] Removed: {{target}}.exe");
 			cleanedAny: true;
 		}
 		if { Process:osName() == 'macos' && fileExists(path: target . '.app/Contents/Info.plist') } then {
 			Process:execute(command: 'rm', args: Array(['-rf', target . '.app']));
-			Output:line('[specbuild] Removed: ' . target . '.app');
+			Output:line("[specbuild] Removed: {{target}}.app");
 			cleanedAny: true;
 		}
 		if { !cleanedAny } then {
-			Output:line('[specbuild] Clean: target ' . target . ' does not exist.');
+			Output:line("[specbuild] Clean: target {{target}} does not exist.");
 		}
 		Process:exit(status: 0);
 	}
@@ -508,7 +516,7 @@ Class is SpecBuild{
 				}
 			}
 		}
-		Output:line('[specbuild] Linting ' . name . ' via ' . linter);
+		Output:line("[specbuild] Linting {{name}} via {{linter}}");
 		local Int is lintCode: Process:execute(command: linter, args: lintArgs);
 		Process:exit(status: lintCode);
 	}
@@ -544,7 +552,7 @@ Class is SpecBuild{
 				}
 			}
 		}
-		Output:line('[specbuild] Running tests for ' . name . ' via ' . runner);
+		Output:line("[specbuild] Running tests for {{name}} via {{runner}}");
 		local Int is testCode: Process:execute(command: runner, args: testArgs);
 		Process:exit(status: testCode);
 	}
@@ -598,7 +606,7 @@ Class is SpecBuild{
 		Boolean is verbose
 	){
 		local Cleo is prepUi: Cleo:toolUi(title: ' specbuild ', directOutput: true);
-		local CleoSection is prepSec: prepUi:addToolSection(title: ' Building · ' . name . ' v' . version . ' ');
+		local CleoSection is prepSec: prepUi:addToolSection(title: " Building · {{name}} v{{version}} ");
 		prepSec:addLine(text: 'Source: ' . resolvedSource, color: CleoColor:ansi(code: 250), rightText: 'Output: ' . output);
 		if { verbose } then {
 			local Array of String is cmdParts: Array([compiler]);
@@ -761,10 +769,10 @@ Class is SpecBuild{
 		);
 
 		local Cleo is ui: Cleo:toolUi(title: ' specbuild ');
-		local CleoSection is bSec: ui:addToolSection(title: ' Build · ' . name . ' v' . version . ' ');
+		local CleoSection is bSec: ui:addToolSection(title: " Build · {{name}} v{{version}} ");
 		bSec:addLine(text: 'Source: ' . resolvedSource, color: CleoColor:ansi(code: 250), rightText: 'Output: ' . targetOut);
 		if { exitCode != 0 } then {
-			bSec:addLine(text: 'Build failed (exit ' . (exitCode as String) . ')', color: CleoColor:ansi(code: 203), rightText: '✖ FAILED');
+			bSec:addLine(text: "Build failed (exit {{exitCode}})", color: CleoColor:ansi(code: 203), rightText: '✖ FAILED');
 			ui:render();
 			Process:exit(status: exitCode);
 		}
@@ -1218,9 +1226,7 @@ Class is SpecBuild{
 			. "  <key>NSSupportsAutomaticGraphicsSwitching</key>\n"
 			. "  <true/>\n";
 		if { hasIcon } then {
-			plist: plist
-				. "  <key>CFBundleIconFile</key>\n"
-				. "  <string>" . safeName . ".icns</string>\n";
+			plist: "{{plist}}  <key>CFBundleIconFile</key>\n  <string>{{safeName}}.icns</string>\n";
 		}
 
 		local Array of String is bareExts: Array();
@@ -1241,26 +1247,25 @@ Class is SpecBuild{
 		}
 		if { bareExts:length() > 0 } then {
 			local String is roleName: if({ description != '' }, { :escapeXml(s: description) }, { safeName . ' Document' });
-			plist: plist
-				. "  <key>CFBundleDocumentTypes</key>\n"
-				. "  <array>\n"
-				. "    <dict>\n"
-				. "      <key>CFBundleTypeName</key>\n"
-				. "      <string>" . roleName . "</string>\n"
-				. "      <key>CFBundleTypeRole</key>\n"
-				. "      <string>Editor</string>\n"
-				. "      <key>CFBundleTypeExtensions</key>\n"
-				. "      <array>\n";
-			local Array of String is extLines: Array();
+			local Array of String is docParts: Array([
+				plist,
+				"  <key>CFBundleDocumentTypes</key>\n",
+				"  <array>\n",
+				"    <dict>\n",
+				"      <key>CFBundleTypeName</key>\n",
+				"      <string>{{roleName}}</string>\n",
+				"      <key>CFBundleTypeRole</key>\n",
+				"      <string>Editor</string>\n",
+				"      <key>CFBundleTypeExtensions</key>\n",
+				"      <array>\n"
+			]);
 			local Int is bi: 0;
 			while { bi < bareExts:length() } {
-				extLines:add(item: "        <string>{{:escapeXml(s: bareExts:get(index: bi, default: ''))}}</string>\n");
+				docParts:add(item: "        <string>{{:escapeXml(s: bareExts:get(index: bi, default: ''))}}</string>\n");
 				bi: bi + 1;
 			}
-			plist: plist . extLines:join(separator: '')
-				. "      </array>\n"
-				. "    </dict>\n"
-				. "  </array>\n";
+			docParts:add(item: "      </array>\n    </dict>\n  </array>\n");
+			plist: docParts:join(separator: '');
 		}
 
 		return plist . "</dict>\n</plist>\n";
@@ -1343,7 +1348,7 @@ Class is SpecBuild{
 			Process:exit(status: 1);
 		}
 		local Cleo is instUi: Cleo:toolUi(title: ' specbuild ');
-		local CleoSection is iSec: instUi:addToolSection(title: ' Install · ' . name . ' (macOS) ');
+		local CleoSection is iSec: instUi:addToolSection(title: " Install · {{name}} (macOS) ");
 		iSec:addLine(text: 'App bundle -> ' . bundlePath, color: CleoColor:ansi(code: 250), rightText: '✔ APP');
 		instUi:render();
 	}
@@ -1385,8 +1390,18 @@ Class is SpecBuild{
 		if { appData != '' } then {
 			local String is startMenuDir: appData:replaceAll(search: '\\', replacement: '/') . '/Microsoft/Windows/Start Menu/Programs';
 			Process:execute(command: 'mkdir', args: Array(['-p', startMenuDir]));
-			local String is lnkPath: (startMenuDir . '/' . name . '.lnk'):replaceAll(search: '/', replacement: '\\');
-			local String is psCmd: "$ws = New-Object -ComObject WScript.Shell; $s = $ws.CreateShortcut('" . lnkPath . "'); $s.TargetPath = '" . destBinWin . "'; $s.WorkingDirectory = '" . installDirWin . "'; $s.Description = '" . descStr:replaceAll(search: "'", replacement: "''") . "'; $s.IconLocation = '" . destBinWin . ",0'; $s.Save()";
+			local String is rawLnk: "{{startMenuDir}}/{{name}}.lnk";
+			local String is lnkPath: rawLnk:replaceAll(search: '/', replacement: '\\');
+			local String is safeDesc: descStr:replaceAll(search: "'", replacement: "''");
+			local String is psCmd: Array([
+				'$ws = New-Object -ComObject WScript.Shell',
+				"$s = $ws.CreateShortcut('{{lnkPath}}')",
+				"$s.TargetPath = '{{destBinWin}}'",
+				"$s.WorkingDirectory = '{{installDirWin}}'",
+				"$s.Description = '{{safeDesc}}'",
+				"$s.IconLocation = '{{destBinWin}},0'",
+				'$s.Save()'
+			]):join(separator: '; ');
 			Process:execute(command: 'powershell', args: Array(['-NoProfile', '-NonInteractive', '-Command', psCmd]));
 			Process:execute(command: 'ie4uinit.exe', args: Array(['-show']));
 		}
@@ -1538,14 +1553,14 @@ Class is SpecBuild{
 		);
 
 		local Cleo is instUi: Cleo:toolUi(title: ' specbuild ');
-		local CleoSection is iSec: instUi:addToolSection(title: ' Install · ' . name . ' (Linux) ');
+		local CleoSection is iSec: instUi:addToolSection(title: " Install · {{name}} (Linux) ");
 		iSec:addLine(text: 'Binary -> ' . destBin, color: CleoColor:ansi(code: 250), rightText: '✔ BIN');
 		if { iconEntry != '' } then {
 			iSec:addLine(text: 'Icon -> ' . iconEntry, color: CleoColor:ansi(code: 250), rightText: '✔ ICON');
 		}
 		iSec:addLine(text: 'Desktop -> ' . desktopPath, color: CleoColor:ansi(code: 250), rightText: '✔ DESKTOP');
 		if { defaultMimes:length() > 0 } then {
-			iSec:addLine(text: 'Default MIME count: ' . (defaultMimes:length() as String), color: CleoColor:ansi(code: 250), rightText: '✔ XDG');
+			iSec:addLine(text: "Default MIME count: {{defaultMimes:length()}}", color: CleoColor:ansi(code: 250), rightText: '✔ XDG');
 		}
 		instUi:render();
 	}
@@ -1607,21 +1622,23 @@ Class is SpecBuild{
 		}
 		local String is mimeLine: mimeParts:join(separator: '');
 
-		local String is desktop: "[Desktop Entry]\n"
-			. "Type=Application\n"
-			. "Name=" . name . "\n";
+		local Array of String is desktopParts: Array([
+			"[Desktop Entry]\n",
+			"Type=Application\n",
+			"Name={{name}}\n"
+		]);
 		if { description != '' } then {
-			desktop: desktop . "Comment=" . description . "\n";
+			desktopParts:add(item: "Comment={{description}}\n");
 		}
-		desktop: desktop . "Exec=" . destBin . " %F\n";
+		desktopParts:add(item: "Exec={{destBin}} %F\n");
 		if { iconEntry != '' } then {
-			desktop: desktop . "Icon=" . iconEntry . "\n";
+			desktopParts:add(item: "Icon={{iconEntry}}\n");
 		}
-		desktop: desktop . "Terminal=false\n"
-			. "Categories=" . normCat . ";\n";
+		desktopParts:add(item: "Terminal=false\nCategories={{normCat}};\n");
 		if { mimeLine != '' } then {
-			desktop: desktop . "MimeType=" . mimeLine . "\n";
+			desktopParts:add(item: "MimeType={{mimeLine}}\n");
 		}
+		local String is desktop: desktopParts:join(separator: '');
 
 		local String is desktopPath: appDir . '/' . desktopFile;
 		File:fileWriteResult(path: desktopPath, content: desktop):isOk();

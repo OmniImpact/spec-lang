@@ -240,7 +240,12 @@ Class of SpecOptimizer is PoolElisionPass{
 				]);
 				if { mark != '' } then {
 					if { markOnlyUsedInRelease(fn: fn, mark: mark) } then {
-						if { regionIsPoolFree(fn: fn, startBlk: bi, startInst: ii + 1, mark: mark, labelToIdx: labelToIdx, fnMap: fnMap, mayClaimToCaller: mayClaimToCaller) } then {
+						if {
+							regionIsPoolFree(
+								fn: fn, startBlk: bi, startInst: ii + 1, mark: mark,
+								labelToIdx: labelToIdx, fnMap: fnMap, mayClaimToCaller: mayClaimToCaller
+							)
+						} then {
 							elideMarks:set(key: mark, value: true);
 						}
 					}

@@ -24,17 +24,17 @@ Class of SpecUnitTest is TestNextGenFeatures{
 		return (a * b) + c;
 	}
 
-	## Helper method to pattern match a Result variant in a when statement,
+	## Helper method to pattern match an Outcome variant in a when statement,
 	## accumulating a tag per variant into [log].
-	local Function is inspectResult(Result is res, Array of String is log){
+	local Function is inspectOutcome(Outcome is res, Array of String is log){
 		match res when [
-			Result:Ok: local Function(String is d){
+			Outcome:Ok: local Function(String is d){
 				log:add(item: 'Ok:' . d);
 			},
-			Result:Err: local Function(Int is c, String is m){
-				log:add(item: 'Err:' . c . ':' . m);
+			Outcome:Err: local Function(Int is c, String is m){
+				log:add(item: "Err:{{c}}:{{m}}");
 			},
-			Result:Pending: {
+			Outcome:Pending: {
 				log:add(item: 'Pending');
 			}
 		]
@@ -160,35 +160,35 @@ Class of SpecUnitTest is TestNextGenFeatures{
 
 	## Verifies Feature 7: Tagged Union Enums and Destructuring when.
 	Function is testTaggedUnionEnums(){
-		local Result is resOk: Result:Ok(data: 'Payload verified');
-		local Result is resErr: Result:Err(code: 404, msg: 'Endpoint missing');
-		local Result is resPending: Result:Pending;
+		local Outcome is resOk: Outcome:Ok(data: 'Payload verified');
+		local Outcome is resErr: Outcome:Err(code: 404, msg: 'Endpoint missing');
+		local Outcome is resPending: Outcome:Pending;
 		# When statement destructuring, accumulated into a log
 		local Array of String is log: Array();
-		:inspectResult(res: resOk, log: log);
-		:inspectResult(res: resErr, log: log);
-		:inspectResult(res: resPending, log: log);
+		:inspectOutcome(res: resOk, log: log);
+		:inspectOutcome(res: resErr, log: log);
+		:inspectOutcome(res: resPending, log: log);
 		Assert:areEqualInt(3, log:length());
 		Assert:areEqualString('Ok:Payload verified', log:get(index: 0));
 		Assert:areEqualString('Err:404:Endpoint missing', log:get(index: 1));
 		Assert:areEqualString('Pending', log:get(index: 2));
 		# When expression destructuring
 		local String is descOk: match(on: resOk, when: [
-			Result:Ok: local Function(String is d){ return 'Handled OK -> ' . d; },
-			Result:Err: local Function(Int is c, String is m){ return 'Handled ERR ' . c . ': ' . m; },
-			Result:Pending: { 'Awaiting resolution' }
+			Outcome:Ok: local Function(String is d){ return 'Handled OK -> ' . d; },
+			Outcome:Err: local Function(Int is c, String is m){ return "Handled ERR {{c}}: {{m}}"; },
+			Outcome:Pending: { 'Awaiting resolution' }
 		]);
 		Assert:areEqualString('Handled OK -> Payload verified', descOk);
 		local String is descErr: match(on: resErr, when: [
-			Result:Ok: local Function(String is d){ return 'Handled OK -> ' . d; },
-			Result:Err: local Function(Int is c, String is m){ return 'Handled ERR ' . c . ': ' . m; },
-			Result:Pending: { 'Awaiting resolution' }
+			Outcome:Ok: local Function(String is d){ return 'Handled OK -> ' . d; },
+			Outcome:Err: local Function(Int is c, String is m){ return "Handled ERR {{c}}: {{m}}"; },
+			Outcome:Pending: { 'Awaiting resolution' }
 		]);
 		Assert:areEqualString('Handled ERR 404: Endpoint missing', descErr);
 		local String is descPending: match(on: resPending, when: [
-			Result:Ok: local Function(String is d){ return 'Handled OK -> ' . d; },
-			Result:Err: local Function(Int is c, String is m){ return 'Handled ERR ' . c . ': ' . m; },
-			Result:Pending: { 'Awaiting resolution' }
+			Outcome:Ok: local Function(String is d){ return 'Handled OK -> ' . d; },
+			Outcome:Err: local Function(Int is c, String is m){ return "Handled ERR {{c}}: {{m}}"; },
+			Outcome:Pending: { 'Awaiting resolution' }
 		]);
 		Assert:areEqualString('Awaiting resolution', descPending);
 		# Option tagged enum testing
@@ -208,7 +208,7 @@ Class of SpecUnitTest is TestNextGenFeatures{
 }
 
 ## Tagged union enum representing an operation outcome with payload variants.
-Enum is Result {
+Enum is Outcome {
 	Ok(String is data),
 	Err(Int is code, String is msg),
 	Pending

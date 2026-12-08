@@ -36,7 +36,7 @@ Class of SpecUnitTest is TestSpecParser{
 	Function is testPrecedenceFolding(){
 		local Lexer is lx: (source: 'Class is T{ Function is go(){ local Int is n: 1 + 2 * 3; } }');
 		local Parser is p: (tokens: lx:tokenize());
-		p:parseProgram();
+		local ProgramNode is prog: p:parseProgram();
 		local ClassInfo is cls: prog:classes:get(index: 0);
 		local Member is go: cls:members:get(index: 0);
 		local Statement is vd: go:body:get(index: 0);

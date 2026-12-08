@@ -788,7 +788,11 @@ Class of Node is ScrollView{
 				}
 				if { tr:contains(px: pe:x, py: pe:y) } then {
 					local Int is baseY: if({ smoothScroll }, { targetScrollY }, { scrollY });
-					if { pe:y < th:y } then { scrollToY(y: baseY - bounds:height, animate: smoothScroll); } else { scrollToY(y: baseY + bounds:height, animate: smoothScroll); }
+					if { pe:y < th:y } then {
+						scrollToY(y: baseY - bounds:height, animate: smoothScroll);
+					} else {
+						scrollToY(y: baseY + bounds:height, animate: smoothScroll);
+					}
 					return true;
 				}
 			} else {

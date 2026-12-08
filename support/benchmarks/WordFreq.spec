@@ -74,6 +74,6 @@ Class is WordFreq{
 		local Int is ms: clockMs() - t0;
 		if { ms < 1 } then { ms: 1; }
 		local Float is rate: (count as Float) / ((ms as Float) / 1000.0);
-		line('unique=' . ks:length() . ' total=' . total . ' max=' . maxCount . ' count=' . count . ' ms=' . ms . ' rate=' . rate);
+		line("unique={{ks:length()}} total={{total}} max={{maxCount}} count={{count}} ms={{ms}} rate={{rate}}");
 	}
 }

@@ -67,7 +67,7 @@ Class of SpecUnitTest is TestSpecLsp{
 
 	local Function of String is lspFrame(String is jsonBody){
 		local Int is byteLen: jsonBody:length();
-		return "Content-Length: " . (byteLen as String) . "\r\n\r\n" . jsonBody;
+		return "Content-Length: {{byteLen}}\r\n\r\n{{jsonBody}}";
 	}
 
 	Function is testInitializeDiagnosticsHoverDefinitionCompletionAndShutdown(){
@@ -107,9 +107,9 @@ Class of SpecUnitTest is TestSpecLsp{
 			local String is lspWin: lsp:replaceAll(search: '/', replacement: '\\');
 			local String is inWin: inPath:replaceAll(search: '/', replacement: '\\');
 			local String is outWin: outPath:replaceAll(search: '/', replacement: '\\');
-			code: Process:execute(command: 'cmd.exe', args: Array(['/c', lspWin . ' < ' . inWin . ' > ' . outWin]));
+			code: Process:execute(command: 'cmd.exe', args: Array(['/c', "{{lspWin}} < {{inWin}} > {{outWin}}"]));
 		} else {
-			code: Process:execute(command: '/bin/sh', args: Array(['-c', lsp . ' < ' . inPath . ' > ' . outPath]));
+			code: Process:execute(command: '/bin/sh', args: Array(['-c', "{{lsp}} < {{inPath}} > {{outPath}}"]));
 		}
 		Assert:areEqualInt(0, code);
 

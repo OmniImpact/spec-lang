@@ -318,7 +318,8 @@ Class is TypeAssignability{
 			ofIdx: norm:indexOf(search: ' of ', default: -1);
 		}
 		if { norm:contains(needle: '[') && norm:endsWith(suffix: ']') } then {
-			norm: norm:replaceAll(search: '[', replacement: ':'):replaceAll(search: ', ', replacement: ':'):replaceAll(search: ',', replacement: ':'):replaceAll(search: ']', replacement: '');
+			norm: norm:replaceAll(search: '[', replacement: ':'):replaceAll(search: ', ', replacement: ':');
+			norm: norm:replaceAll(search: ',', replacement: ':'):replaceAll(search: ']', replacement: '');
 		}
 		return norm;
 	}

@@ -78,8 +78,14 @@ Class of Fractal is DragonFractal{
 		local Float is my: (y1 + y2) * 0.5 - sign * (x2 - x1) * 0.5;
 		local Float is tMid: (tStart + tEnd) * 0.5;
 		local Int is nd: depth + 1;
-		drawSegment(grid: grid, w: w, h: h, xMin: xMin, yMax: yMax, invSpanX: invSpanX, invSpanY: invSpanY, x1: x1, y1: y1, x2: mx, y2: my, sign: 1.0, depth: nd, tStart: tStart, tEnd: tMid);
-		drawSegment(grid: grid, w: w, h: h, xMin: xMin, yMax: yMax, invSpanX: invSpanX, invSpanY: invSpanY, x1: mx, y1: my, x2: x2, y2: y2, sign: -1.0, depth: nd, tStart: tMid, tEnd: tEnd);
+		drawSegment(
+			grid: grid, w: w, h: h, xMin: xMin, yMax: yMax, invSpanX: invSpanX, invSpanY: invSpanY,
+			x1: x1, y1: y1, x2: mx, y2: my, sign: 1.0, depth: nd, tStart: tStart, tEnd: tMid
+		);
+		drawSegment(
+			grid: grid, w: w, h: h, xMin: xMin, yMax: yMax, invSpanX: invSpanX, invSpanY: invSpanY,
+			x1: mx, y1: my, x2: x2, y2: y2, sign: -1.0, depth: nd, tStart: tMid, tEnd: tEnd
+		);
 	}
 
 	replace Function of [Float] is sampleGrid(FractalViewport is viewport, Int is w, Int is h){

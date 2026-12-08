@@ -66,8 +66,9 @@ Class of LintRule is TrailingWhitespaceRule{
 				return;
 			}
 			masker:maskLine(line: line);
-			if { !masker:isInsideString() } then {
-				if { line:length() > 0 && (line:charAt(index: line:length() - 1, default: ' ') == ' ' || line:charAt(index: line:length() - 1, default: ' ') == "\t") } then {
+			if { !masker:isInsideString() && line:length() > 0 } then {
+				local String is lastCh: line:charAt(index: line:length() - 1, default: '');
+				if { lastCh == ' ' || lastCh == "\t" } then {
 					issues:push(item: LintIssue(line: lineNum, isWarning: true, message: 'Trailing whitespace detected.'));
 				}
 			}

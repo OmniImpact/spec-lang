@@ -121,7 +121,7 @@ Class of SpecUnitTest is TestArcPrune{
 		local PruneCounter is ctr: ();
 		local Int is i: 0;
 		while { i < 50 } {
-			local CycleNode is tmp: (tag: 'iter_' . (i as String), counter: ctr);
+			local CycleNode is tmp: (tag: "iter_{{i}}", counter: ctr);
 			local String is _s: tmp:tag;
 			i: i + 1;
 		}

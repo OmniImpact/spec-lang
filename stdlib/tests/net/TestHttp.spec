@@ -81,7 +81,9 @@ Class of SpecUnitTest is TestHttp{
 							} else {
 								local Int is sep: raw:indexOf(search: "\r\n\r\n", default: -1);
 								local String is reqBody: if({ sep >= 0 }, { raw:substring(start: sep + 4, end: raw:length()) }, { '' });
-								local String is respStr: "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " . (reqBody:byteLength() as String) . "\r\nConnection: close\r\n\r\n" . reqBody;
+								local Int is bodyLen: reqBody:byteLength();
+								local String is respStr:
+									"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {{bodyLen}}\r\nConnection: close\r\n\r\n{{reqBody}}";
 								c:sendString(text: respStr);
 							}
 						}

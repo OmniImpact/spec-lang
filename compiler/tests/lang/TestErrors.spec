@@ -474,7 +474,7 @@ Class is InnerWorker{
 
 	Function is middleFrame(){
 		local Array of String is midArc: Array(['a', 'b', 'c']);
-		steps:add(item: 'middle-enter:' . (midArc:length() as String));
+		steps:add(item: "middle-enter:{{midArc:length()}}");
 		leafRaise();
 		steps:add(item: 'middle-after-unreachable');
 	}

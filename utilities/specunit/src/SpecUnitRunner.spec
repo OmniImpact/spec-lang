@@ -87,7 +87,7 @@ Class is SpecUnitRunner{
 		if { cell:length() > 0 } then {
 			local TestResult is r: cell:get(index: 0);
 			r:passed: false;
-			r:failures:push(item: 'Unhandled SpecError in ' . phase . ': ' . err:toString());
+			r:failures:push(item: "Unhandled SpecError in {{phase}}: {{err:toString()}}");
 		}
 		Mem:releaseAddr(objAddr: errAddr);
 	}
@@ -161,7 +161,7 @@ Class is SpecUnitRunner{
 			r:durationMs: clockMs() - r:startedAtMs;
 			if { timeoutMs > 0 && r:durationMs > timeoutMs } then {
 				r:passed: false;
-				r:failures:push(item: 'test exceeded timeout of ' . (timeoutMs as String) . 'ms (' . (r:durationMs as String) . 'ms)');
+				r:failures:push(item: "test exceeded timeout of {{timeoutMs}}ms ({{r:durationMs}}ms)");
 			}
 			range r:checksBefore SpecUnitState:checks:length() { (Int is idx)
 				local CheckRecord is rec: SpecUnitState:checks:get(index: idx);
@@ -215,7 +215,7 @@ Class is SpecUnitRunner{
 		SpecUnitState:results:each(action: local Function(TestResult is r){
 			local String is status: if(check: { r:passed }, then: { '[PASS]' }, else: { '[FAIL]' });
 			local CleoColor is c: if(check: { r:passed }, then: { CleoColor:ansi(code: 114) }, else: { CleoColor:ansi(code: 203) });
-			rSec:addLine(text: status . ' ' . r:name, color: c, rightText: (r:durationMs as String) . 'ms');
+			rSec:addLine(text: "{{status}} {{r:name}}", color: c, rightText: "{{r:durationMs}}ms");
 			if { !r:passed } then {
 				each r:failures { (String is f)
 					rSec:addLine(text: '       - ' . f, color: CleoColor:ansi(code: 203), wrap: true);
@@ -241,7 +241,11 @@ Class is SpecUnitRunner{
 			}
 		});
 		local CleoSection is sumSec: ui:addToolSection(title: ' Summary ');
-		sumSec:addLine(text: (groups as String) . ' test groups · ' . (passed as String) . ' passed · ' . (failed as String) . ' failed · ' . (totalMs as String) . 'ms', color: vColor, rightText: verdict);
+		sumSec:addLine(
+			text: "{{groups}} test groups · {{passed}} passed · {{failed}} failed · {{totalMs}}ms",
+			color: vColor,
+			rightText: verdict
+		);
 		ui:render();
 		# the branch-yield works in local-init position; nested as a call
 		# argument the builtin if emits statement-form, so bind first.

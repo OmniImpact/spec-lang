@@ -61,7 +61,14 @@ Class is WorkItem{
 	Int is expectedTests: 1;
 	Int is priorityPosition: 0;
 
-	replace Function is init(String is itemPath, String is itemKind, [String] is itemExpect, String is source: '', Int is expectedTests: 1, Int is priorityPosition: 0){
+	replace Function is init(
+		String is itemPath,
+		String is itemKind,
+		[String] is itemExpect,
+		String is source: '',
+		Int is expectedTests: 1,
+		Int is priorityPosition: 0
+	){
 		path: itemPath;
 		kind: itemKind;
 		expect: itemExpect;
@@ -122,7 +129,19 @@ Class is SpecTestUi{
 	Int is peakRssKb: 0;
 	Int is metricSamples: 0;
 
-	replace Function is init(Cleo is ui, CleoSection is wSec, Int is wBarSlot, CleoSection is sSec, CleoSection is rSec, CleoSection is pSec, Int is pSlot, Int is total, Int is testsTotal, Int is threads, Map of Int is nameToSlot){
+	replace Function is init(
+		Cleo is ui,
+		CleoSection is wSec,
+		Int is wBarSlot,
+		CleoSection is sSec,
+		CleoSection is rSec,
+		CleoSection is pSec,
+		Int is pSlot,
+		Int is total,
+		Int is testsTotal,
+		Int is threads,
+		Map of Int is nameToSlot
+	){
 		:ui: ui;
 		:wSec: wSec;
 		:wBarSlot: wBarSlot;
@@ -159,7 +178,14 @@ Class is SpecTestUi{
 	}
 
 	Function is syncProgress(){
-		local Float is s1: if({ testsTotal > 0 }, { (:testsCompleted as Float) / (testsTotal as Float) }, { if({ total > 0 }, { (:completedCount as Float) / (total as Float) }, { 1.0 }) });
+		local Float is s1: 1.0;
+		if { testsTotal > 0 } then {
+			s1: (:testsCompleted as Float) / (testsTotal as Float);
+		} else {
+			if { total > 0 } then {
+				s1: (:completedCount as Float) / (total as Float);
+			}
+		}
 		local Float is s2: if({ total > 0 }, { (:startedCount as Float) / (total as Float) }, { 1.0 });
 		if { s1 > 1.0 } then { s1: 1.0; }
 		if { s2 > 1.0 } then { s2: 1.0; }
@@ -276,7 +302,7 @@ Class is SpecTestUi{
 	Function of String is fmtSec(Int is ms){
 		local Int is whole: ms / 1000;
 		local Int is frac: (ms % 1000) / 10;
-		local String is fStr: if({ frac < 10 }, { '0' . (frac as String) }, { (frac as String) });
+		local String is fStr: if({ frac < 10 }, { "0{{frac}}" }, { (frac as String) });
 		return "{{whole}}.{{fStr}}s";
 	}
 
@@ -288,10 +314,10 @@ Class is SpecTestUi{
 	}
 
 	Function is showResults(Int is wallMs){
-		local String is badge: if({ failedCount == 0 }, { '✔ ALL PASSED' }, { '✘ ' . (failedCount as String) . ' FAILED' });
+		local String is badge: if({ failedCount == 0 }, { '✔ ALL PASSED' }, { "✘ {{failedCount}} FAILED" });
 		local CleoColor is c: if({ failedCount == 0 }, { CleoColor:ansi(code: 254) }, { CleoColor:ansi(code: 255) });
 		rSec:addLine(
-			text: (:passedCount as String) . ' passed, ' . (:failedCount as String) . ' failed  (' . (:completedCount as String) . ' suites, ' . (:testsPassed as String) . '/' . (:testsCompleted as String) . ' tests)',
+			text: "{{passedCount}} passed, {{failedCount}} failed  ({{completedCount}} suites, {{testsPassed}}/{{testsCompleted}} tests)",
 			color: c,
 			rightText: badge,
 			bold: true
@@ -332,8 +358,32 @@ Class is SpecTestRegistry{
 	held Array of Int is inFlightCompilesRef: Array([0]);
 	held Array of SpecTestUi is uiHolder: Array();
 
-	held Function is setupUi(Cleo is ui, CleoSection is wSec, Int is wBarSlot, CleoSection is sSec, CleoSection is rSec, CleoSection is pSec, Int is pSlot, Int is total, Int is testsTotal, Int is threads, Map of Int is nameToSlot){
-		local SpecTestUi is helper: (ui: ui, wSec: wSec, wBarSlot: wBarSlot, sSec: sSec, rSec: rSec, pSec: pSec, pSlot: pSlot, total: total, testsTotal: testsTotal, threads: threads, nameToSlot: nameToSlot);
+	held Function is setupUi(
+		Cleo is ui,
+		CleoSection is wSec,
+		Int is wBarSlot,
+		CleoSection is sSec,
+		CleoSection is rSec,
+		CleoSection is pSec,
+		Int is pSlot,
+		Int is total,
+		Int is testsTotal,
+		Int is threads,
+		Map of Int is nameToSlot
+	){
+		local SpecTestUi is helper: (
+			ui: ui,
+			wSec: wSec,
+			wBarSlot: wBarSlot,
+			sSec: sSec,
+			rSec: rSec,
+			pSec: pSec,
+			pSlot: pSlot,
+			total: total,
+			testsTotal: testsTotal,
+			threads: threads,
+			nameToSlot: nameToSlot
+		);
 		SpecTestRegistry:uiHolder:add(item: helper);
 	}
 
@@ -632,7 +682,7 @@ Class is SpecUnit{
 		local Map of Int is nameToSlot: Map();
 
 		local CleoSection is wSec: ui:addSection(
-			title: ' Workers (' . (threads as String) . '/' . (cores as String) . ' cores) ',
+			title: " Workers ({{threads}}/{{cores}} cores) ",
 			titleColor: CleoColor:ansi(code: 254),
 			titleBgColor: CleoColor:ansi(code: 237),
 			titlePlacement: TitlePlacement:INLINE_BORDER,
@@ -640,7 +690,7 @@ Class is SpecUnit{
 		);
 		local Int is wBarSlot: -1;
 		if { prettyMode } then {
-			wBarSlot: wSec:addLine(text: '', color: CleoColor:ansi(code: 252), rightText: '0/' . (threads as String) . ' active');
+			wBarSlot: wSec:addLine(text: '', color: CleoColor:ansi(code: 252), rightText: "0/{{threads}} active");
 		}
 
 		local CleoSection is rSec: ui:addSection(
@@ -661,7 +711,7 @@ Class is SpecUnit{
 		local Int is pSlot: -1;
 		if { prettyMode } then {
 			pSlot: pSec:addProgressArea(
-				text: '0/' . (total as String) . ' suites · 0/' . (testsTotal as String) . ' tests (' . specBin . ')',
+				text: "0/{{total}} suites · 0/{{testsTotal}} tests ({{specBin}})",
 				stage1Color: CleoColor:ansi(code: 252),
 				stage2Color: CleoColor:ansi(code: 243),
 				trackColor: CleoColor:ansi(code: 236),
@@ -863,7 +913,14 @@ Class is SpecUnit{
 			local String is seg: if(check: { segRaw:endsWith(suffix: "\r") }, then: { segRaw:substring(start: 0, end: segRaw:length() - 1); }, else: { segRaw; });
 			if { seg:startsWith(prefix: '#! case: ') } then {
 				if { curCase != '' } then {
-					SpecTestRegistry:queue:add(item: WorkItem(itemPath: relPath . '#' . curCase, itemKind: 'negative-case', itemExpect: curExpect, source: curSrc, expectedTests: 1, priorityPosition: prio));
+					SpecTestRegistry:queue:add(item: WorkItem(
+						itemPath: "{{relPath}}#{{curCase}}",
+						itemKind: 'negative-case',
+						itemExpect: curExpect,
+						source: curSrc,
+						expectedTests: 1,
+						priorityPosition: prio
+					));
 				}
 				curCase: seg:substring(start: 9, end: seg:length()):trim();
 				curExpect: [];
@@ -879,7 +936,14 @@ Class is SpecUnit{
 			}
 		});
 		if { curCase != '' } then {
-			SpecTestRegistry:queue:add(item: WorkItem(itemPath: relPath . '#' . curCase, itemKind: 'negative-case', itemExpect: curExpect, source: curSrc, expectedTests: 1, priorityPosition: prio));
+			SpecTestRegistry:queue:add(item: WorkItem(
+				itemPath: "{{relPath}}#{{curCase}}",
+				itemKind: 'negative-case',
+				itemExpect: curExpect,
+				source: curSrc,
+				expectedTests: 1,
+				priorityPosition: prio
+			));
 		}
 	}
 
@@ -931,8 +995,20 @@ Class is SpecUnit{
 		if { cStatus != 0 } then {
 			SpecTestRegistry:recordMetrics(cpuUs: cCpu, rssKb: cRss);
 			local String is diag: fileRead(path: compileOut, default: '');
-			local String is note: if(check: { cStatus == 124 || cStatus == 137 }, then: { 'compilation timed out after ' . (timeoutSec as String) . 's (killed)'; }, else: { 'compilation failed: ' . :firstLine(text: diag); });
-			SpecTestRegistry:addResult(name: item:path, passed: false, note: note, report: diag, expectedTests: item:expectedTests, tPassed: 0, tFailed: item:expectedTests);
+			local String is note: if(
+				check: { cStatus == 124 || cStatus == 137 },
+				then: { "compilation timed out after {{timeoutSec}}s (killed)"; },
+				else: { "compilation failed: {{:firstLine(text: diag)}}"; }
+			);
+			SpecTestRegistry:addResult(
+				name: item:path,
+				passed: false,
+				note: note,
+				report: diag,
+				expectedTests: item:expectedTests,
+				tPassed: 0,
+				tFailed: item:expectedTests
+			);
 			:safeRemove(path: compileOut);
 			if { File:fileExists(path: bin) } then {
 				:safeRemove(path: bin);
@@ -1078,7 +1154,7 @@ Class is SpecUnit{
 			line(bold() . color256(code: 203, text: '== Failures =='));
 			SpecTestRegistry:results:each(action: local Function(SuiteResult is r){
 				if { !r:passed } then {
-					line(color256(code: 203, text: '[FAIL] ' . r:name . '  ' . r:note));
+					line(color256(code: 203, text: "[FAIL] {{r:name}}  {{r:note}}"));
 					if { r:report != '' } then {
 						line(color256(code: 203, text: r:report));
 					}

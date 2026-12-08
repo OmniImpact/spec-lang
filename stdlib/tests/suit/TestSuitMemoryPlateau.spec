@@ -56,7 +56,16 @@ Class of SpecUnitTest is TestSuitMemoryPlateau{
 							ColorDropdown(color: Color(r: 90, g: 130, b: 190)),
 							dec,
 							Icon(svg: starSvg, sizePt: 20.0, tintMaterial: theme:accent),
-							MaterialSwatch(material: Material(name: 'Lin', background: MaterialBackground:fromFill(fillDef: PatternFill(mode: FillMode:LINEAR, colorA: Color(r: 30, g: 50, b: 90), colorB: Color(r: 90, g: 170, b: 230)))))
+							MaterialSwatch(material: Material(
+								name: 'Lin',
+								background: MaterialBackground:fromFill(
+									fillDef: PatternFill(
+										mode: FillMode:LINEAR,
+										colorA: Color(r: 30, g: 50, b: 90),
+										colorB: Color(r: 90, g: 170, b: 230)
+									)
+								)
+							))
 						])
 					);
 					return ScrollView(child: col, showEndCaps: true, showJumpButtons: true);

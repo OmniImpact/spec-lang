@@ -99,7 +99,7 @@ Class is AssertHelper{
 		local Boolean is statusOk: if({ expectZeroExit }, { rStatus == 0 }, { rStatus != 0 });
 		local Boolean is ok: cStatus == 0 && statusOk && rOut:contains(needle: expect);
 		local String is kindLabel: if({ expectZeroExit }, { 'success' }, { 'error' });
-		local String is msg: 'expected run ' . kindLabel . ' containing \'' . expect . '\', compile ' . (cStatus as String) . ', exit ' . (rStatus as String) . ', got: ' . rOut;
+		local String is msg: "expected run {{kindLabel}} containing '{{expect}}', compile {{cStatus}}, exit {{rStatus}}, got: {{rOut}}";
 		return CheckRecord(ok: ok, msg: msg);
 	}
 }

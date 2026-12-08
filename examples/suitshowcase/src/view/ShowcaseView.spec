@@ -51,25 +51,19 @@ Class of SuitView, ShowcaseHost is ShowcaseView{
 		)
 	}
 
-	held Function of SuitApp is build(ShowcaseViewModel is vm){
-		local Theme is theme: vm:theme;
-		local ShowcaseView is shell: ();
-		local SuitApp is app: (
-			title: ShowcaseStrings:APP_TITLE,
-			minWidth: ShowcaseNumerics:WINDOW_MIN_WIDTH_PX,
-			minHeight: ShowcaseNumerics:WINDOW_MIN_HEIGHT_PX,
-			useVulkan: false,
-			iconSvg: ShowcaseIcons:APP_ICON_SVG
+	local held Function of MenuBar is buildTopBar(ShowcaseViewModel is vm, Dialog is aboutDlg, Theme is theme){
+		local MenuEntry is lightThemeItem: (
+			label: ShowcaseStrings:THEME_LIGHT,
+			kind: MenuEntryKind:RADIO,
+			checked: true,
+			shortcut: ShowcaseStrings:THEME_LIGHT_SHORTCUT
 		);
-		shell:app: app;
-		vm:bindHost(host: shell);
-
-		local Dialog is aboutDlg: AboutDialogView:build(vm: vm:aboutVm, theme: theme);
-		app:addDialog(dlg: aboutDlg);
-
-		# Top menu bar: View -> Theme -> [Light, Dark], Menu Bar Key Hints; Help -> About
-		local MenuEntry is lightThemeItem: (label: ShowcaseStrings:THEME_LIGHT, kind: MenuEntryKind:RADIO, checked: true, shortcut: ShowcaseStrings:THEME_LIGHT_SHORTCUT);
-		local MenuEntry is darkThemeItem: (label: ShowcaseStrings:THEME_DARK, kind: MenuEntryKind:RADIO, checked: false, shortcut: ShowcaseStrings:THEME_DARK_SHORTCUT);
+		local MenuEntry is darkThemeItem: (
+			label: ShowcaseStrings:THEME_DARK,
+			kind: MenuEntryKind:RADIO,
+			checked: false,
+			shortcut: ShowcaseStrings:THEME_DARK_SHORTCUT
+		);
 		lightThemeItem:onSelect: {
 			vm:applyThemePreset(preset: ThemePreset:LIGHT);
 			aboutDlg:applyTheme(theme: theme);
@@ -91,6 +85,27 @@ Class of SuitView, ShowcaseHost is ShowcaseView{
 			topBar:setShowTopShortcutBadges(next: keyHintsItem:checked);
 			vm:requestRedraw();
 		};
+		return topBar;
+	}
+
+	held Function of SuitApp is build(ShowcaseViewModel is vm){
+		local Theme is theme: vm:theme;
+		local ShowcaseView is shell: ();
+		local SuitApp is app: (
+			title: ShowcaseStrings:APP_TITLE,
+			minWidth: ShowcaseNumerics:WINDOW_MIN_WIDTH_PX,
+			minHeight: ShowcaseNumerics:WINDOW_MIN_HEIGHT_PX,
+			useVulkan: false,
+			iconSvg: ShowcaseIcons:APP_ICON_SVG
+		);
+		shell:app: app;
+		vm:bindHost(host: shell);
+
+		local Dialog is aboutDlg: AboutDialogView:build(vm: vm:aboutVm, theme: theme);
+		app:addDialog(dlg: aboutDlg);
+
+		# Top menu bar: View -> Theme -> [Light, Dark], Menu Bar Key Hints; Help -> About
+		local MenuBar is topBar: ShowcaseView:buildTopBar(vm: vm, aboutDlg: aboutDlg, theme: theme);
 
 		# Left segmented scrollable sidebar driven by ShowcaseRoute enum
 		local SectionV is navSection: (
@@ -112,11 +127,22 @@ Class of SuitView, ShowcaseHost is ShowcaseView{
 			flexFlags: Array([true]),
 			children: Array([bottomStatusLabel])
 		);
-		bottomBar:setPaddingPt(top: ShowcaseNumerics:STATUS_BAR_PAD_Y_PT, right: ShowcaseNumerics:STATUS_BAR_PAD_X_PT, bottom: ShowcaseNumerics:STATUS_BAR_PAD_Y_PT, left: ShowcaseNumerics:STATUS_BAR_PAD_X_PT);
+		bottomBar:setPaddingPt(
+			top: ShowcaseNumerics:STATUS_BAR_PAD_Y_PT,
+			right: ShowcaseNumerics:STATUS_BAR_PAD_X_PT,
+			bottom: ShowcaseNumerics:STATUS_BAR_PAD_Y_PT,
+			left: ShowcaseNumerics:STATUS_BAR_PAD_X_PT
+		);
 
 		local GridFlexH is midSplit: (
 			panels: Array([
-				GridFlexPanel(child: sidebarScroll, sizePt: ShowcaseNumerics:SIDEBAR_WIDTH_PT, minSizePt: ShowcaseNumerics:SIDEBAR_MIN_WIDTH_PT, maxSizePt: ShowcaseNumerics:SIDEBAR_MAX_WIDTH_PT, flex: false),
+				GridFlexPanel(
+					child: sidebarScroll,
+					sizePt: ShowcaseNumerics:SIDEBAR_WIDTH_PT,
+					minSizePt: ShowcaseNumerics:SIDEBAR_MIN_WIDTH_PT,
+					maxSizePt: ShowcaseNumerics:SIDEBAR_MAX_WIDTH_PT,
+					flex: false
+				),
 				GridFlexPanel(child: contentNav, minSizePt: ShowcaseNumerics:CONTENT_MIN_WIDTH_PT, flex: true)
 			]),
 			spacingPt: ShowcaseNumerics:SPLIT_SPACING_PT,

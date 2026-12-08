@@ -691,7 +691,12 @@ Class is AccessAndVisibilityChecker{
 													granted: true;
 												}
 											});
-											if { terminal == '' && terminals:length() == 0 && targetNsSegs:length() > 0 && namespaceHasPrefix(fullSegs: targetNsSegs, prefixSegs: nsSegs) } then {
+											if {
+												terminal == ''
+												&& terminals:length() == 0
+												&& targetNsSegs:length() > 0
+												&& namespaceHasPrefix(fullSegs: targetNsSegs, prefixSegs: nsSegs)
+											} then {
 												granted: true;
 											}
 										}

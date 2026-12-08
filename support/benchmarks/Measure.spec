@@ -37,7 +37,7 @@ Class is Measure{
 		local String is wallS: :formatSeconds(us: wallUs);
 		local String is cpuS: :formatSeconds(us: cpuUs);
 
-		line('__MEASURE__ wall_s=' . wallS . ' cpu_s=' . cpuS . ' rss_kb=' . rssKb . ' exit=' . exitCode);
+		line("__MEASURE__ wall_s={{wallS}} cpu_s={{cpuS}} rss_kb={{rssKb}} exit={{exitCode}}");
 	}
 
 	local Function of String is formatSeconds(Int is us){

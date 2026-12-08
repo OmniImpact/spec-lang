@@ -354,7 +354,7 @@ Class of SpecUnitTest is TestArex{
 			input: 'a,b,',
 			pattern: ',',
 			result: local Function(Array of Str is parts){
-				ch3:send(item: (parts:length() as String) . ':' . parts:join(separator: '|'));
+				ch3:send(item: "{{parts:length()}}:{{parts:join(separator: '|')}}");
 				return;
 			}
 		);
@@ -422,7 +422,14 @@ Class of SpecUnitTest is TestArex{
 		Assert:areEqualInt(2, raw:count(needle: 'hello', caseSensitive: false));
 		Assert:areEqualString('Hello|hello', raw:findAll(needle: 'hello', caseSensitive: false):join(separator: '|'));
 		Assert:areEqualString('Hi Spec hello', raw:replaceFirst(search: 'hello', replacement: 'Hi', caseSensitive: false));
-		Assert:areEqualString('[Hello] Spec [hello]', raw:replaceAllWith(search: 'hello', replacer: local Function of Str(Str is m, Int is s, Int is e){ return '[' . (m as String) . ']'; }, caseSensitive: false));
+		Assert:areEqualString(
+			'[Hello] Spec [hello]',
+			raw:replaceAllWith(
+				search: 'hello',
+				replacer: local Function of Str(Str is m, Int is s, Int is e){ return "[{{m}}]"; },
+				caseSensitive: false
+			)
+		);
 		Assert:areEqualString('a|b=c', ('a=b=c' as Str):split(delimiter: '=', limit: 2):join(separator: '|'));
 
 		local String is uni: 'Café café';
@@ -437,7 +444,14 @@ Class of SpecUnitTest is TestArex{
 		Assert:areEqualString('Tea café', uni:sReplace(search: 'CAFÉ', replacement: 'Tea', caseSensitive: false));
 		Assert:areEqualString('Tea Tea', uni:sReplaceAll(search: 'CAFÉ', replacement: 'Tea', caseSensitive: false));
 		Assert:areEqualString('C|a|f|é', ('Café':sSplit(delimiter: '')):join(separator: '|'));
-		Assert:areEqualString('<Café> <café>', uni:sReplaceAllWith(search: 'café', replacer: local Function of Str(String is m, Int is s, Int is e){ return '<' . m . '>'; }, caseSensitive: false));
+		Assert:areEqualString(
+			'<Café> <café>',
+			uni:sReplaceAllWith(
+				search: 'café',
+				replacer: local Function of Str(String is m, Int is s, Int is e){ return "<{{m}}>"; },
+				caseSensitive: false
+			)
+		);
 
 		Assert:areEqualString('  hi', ('hi' as Str):padStart(width: 4));
 		Assert:areEqualString('hi..', ('hi' as Str):padEnd(width: 4, fill: '.'));
@@ -502,7 +516,7 @@ Class of SpecUnitTest is TestArex{
 			pattern: '(\\S+)\\s+(?:\\S+)\\s+(?<last>\\S+)',
 			result: local Function(Boolean is found, Array of Str is groups){
 				if { found } then {
-					capCh:send(item: (groups:length() as String) . ':' . groups:get(index: 1) . ':' . groups:get(index: 2));
+					capCh:send(item: "{{groups:length()}}:{{groups:get(index: 1)}}:{{groups:get(index: 2)}}");
 				} else {
 					capCh:send(item: 'MISS');
 				}

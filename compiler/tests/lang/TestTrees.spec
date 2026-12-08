@@ -14,7 +14,7 @@ Class of SpecUnitTest is TestTrees{
 		local Int is i: 0;
 		while { i < 80 } {
 			local Int is k: (i * 37) % 80;
-			tm:set(key: k, value: 'v' . (k as String));
+			tm:set(key: k, value: "v{{k}}");
 			i: i + 1;
 		}
 		Assert:areEqualInt(80, tm:length());

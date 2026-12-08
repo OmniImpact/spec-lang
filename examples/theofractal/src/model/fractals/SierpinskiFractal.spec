@@ -82,9 +82,18 @@ Class of Fractal is SierpinskiFractal{
 		local Float is cax: (cx + ax) * 0.5;
 		local Float is cay: (cy + ay) * 0.5;
 
-		subdivide(grid: grid, w: w, h: h, xMin: xMin, yMax: yMax, invSpanX: invSpanX, invSpanY: invSpanY, ax: ax, ay: ay, bx: abx, by: aby, cx: cax, cy: cay, depth: depth + 1);
-		subdivide(grid: grid, w: w, h: h, xMin: xMin, yMax: yMax, invSpanX: invSpanX, invSpanY: invSpanY, ax: abx, ay: aby, bx: bx, by: by, cx: bcx, cy: bcy, depth: depth + 1);
-		subdivide(grid: grid, w: w, h: h, xMin: xMin, yMax: yMax, invSpanX: invSpanX, invSpanY: invSpanY, ax: cax, ay: cay, bx: bcx, by: bcy, cx: cx, cy: cy, depth: depth + 1);
+		subdivide(
+			grid: grid, w: w, h: h, xMin: xMin, yMax: yMax, invSpanX: invSpanX, invSpanY: invSpanY,
+			ax: ax, ay: ay, bx: abx, by: aby, cx: cax, cy: cay, depth: depth + 1
+		);
+		subdivide(
+			grid: grid, w: w, h: h, xMin: xMin, yMax: yMax, invSpanX: invSpanX, invSpanY: invSpanY,
+			ax: abx, ay: aby, bx: bx, by: by, cx: bcx, cy: bcy, depth: depth + 1
+		);
+		subdivide(
+			grid: grid, w: w, h: h, xMin: xMin, yMax: yMax, invSpanX: invSpanX, invSpanY: invSpanY,
+			ax: cax, ay: cay, bx: bcx, by: bcy, cx: cx, cy: cy, depth: depth + 1
+		);
 	}
 
 	replace Function of [Float] is sampleGrid(FractalViewport is viewport, Int is w, Int is h){

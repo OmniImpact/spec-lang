@@ -178,11 +178,17 @@ Class of SuitView is ThemeBuilderView{
 									])
 								),
 								Label(text: 'Primary Color:', wrap: true, maxWidthPt: 82.0),
-								ColorSwatchDropdown(color: theme:cursor:getLineColor(), linearPicker: true, compactPicker: true, showAlpha: true, onChange: local Function(Color is nextCol){
-									theme:cursor:lineColor: nextCol;
-									theme:cursor:hasColor: true;
-									vm:requestRedraw();
-								}),
+								ColorSwatchDropdown(
+									color: theme:cursor:getLineColor(),
+									linearPicker: true,
+									compactPicker: true,
+									showAlpha: true,
+									onChange: local Function(Color is nextCol){
+										theme:cursor:lineColor: nextCol;
+										theme:cursor:hasColor: true;
+										vm:requestRedraw();
+									}
+								),
 								Label(text: 'Secondary Color:', wrap: true, maxWidthPt: 82.0),
 								Row(
 									gapPt: 8.0,

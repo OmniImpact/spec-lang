@@ -46,7 +46,7 @@ Class of SpecUnitTest is TestSuitWidgets{
 		local Array of Node is contentItems: Array();
 		local Int is i: 0;
 		while { i < 20 } {
-			contentItems:add(item: Label(text: 'Row ' . (i as String)));
+			contentItems:add(item: Label(text: "Row {{i}}"));
 			i: i + 1;
 		}
 		local Column is content: (children: contentItems);
@@ -70,7 +70,7 @@ Class of SpecUnitTest is TestSuitWidgets{
 		local Array of Node is innerItems: Array();
 		local Int is ii: 0;
 		while { ii < 15 } {
-			innerItems:add(item: Label(text: 'Inner ' . (ii as String)));
+			innerItems:add(item: Label(text: "Inner {{ii}}"));
 			ii: ii + 1;
 		}
 		local Column is innerCol: (children: innerItems);
@@ -78,7 +78,7 @@ Class of SpecUnitTest is TestSuitWidgets{
 		local Array of Node is outerItems: Array([Panel(child: innerSv, heightPt: 80.0)]);
 		local Int is oi: 0;
 		while { oi < 20 } {
-			outerItems:add(item: Label(text: 'Outer ' . (oi as String)));
+			outerItems:add(item: Label(text: "Outer {{oi}}"));
 			oi: oi + 1;
 		}
 		local Column is outerCol: (children: outerItems);
@@ -456,7 +456,7 @@ Class of SpecUnitTest is TestSuitWidgets{
 		ta:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: 10, y: 10));
 		ta:onEvent(ev: InputEvent:Key(key: KeyCode:ENTER, pressed: true, mods: 0));
 		ta:onEvent(ev: InputEvent:TextChar(codepoint: 66, mods: 0));
-		Assert:areEqualString('A' . '':fromCharCode(code: 10) . 'B', ta:text);
+		Assert:areEqualString("A\nB", ta:text);
 		# Shift+Left highlights selection in TextArea
 		ta:onEvent(ev: InputEvent:Key(key: KeyCode:LEFT, pressed: true, mods: KeyMod:SHIFT));
 		Assert:isTrue(ta:hasSelection());
@@ -610,7 +610,7 @@ Class of SpecUnitTest is TestSuitWidgets{
 		local Array of Node is tallItems: Array();
 		local Int is i: 0;
 		while { i < 30 } {
-			tallItems:add(item: Button(label: 'Item ' . (i as String)));
+			tallItems:add(item: Button(label: "Item {{i}}"));
 			i: i + 1;
 		}
 		local Column is tall: (gapPt: 10.0, children: tallItems);
@@ -717,7 +717,8 @@ Class of SpecUnitTest is TestSuitWidgets{
 		local TabContainer is tbTabs: (
 			titles: Array(['Background', 'Panel', 'Surface', 'Button', 'Groove', 'Layer', 'Foreground', 'Text Styles', 'Numbers', 'Effects']),
 			pages: Array([
-				med, Label(text: 'P'), Label(text: 'S'), Label(text: 'B'), Label(text: 'G'), Label(text: 'L'), Label(text: 'F'), Label(text: 'T'), Label(text: 'N'), Label(text: 'E')
+				med, Label(text: 'P'), Label(text: 'S'), Label(text: 'B'), Label(text: 'G'),
+				Label(text: 'L'), Label(text: 'F'), Label(text: 'T'), Label(text: 'N'), Label(text: 'E')
 			])
 		);
 		local Column is themePage: (gapPt: 10.0);
@@ -775,7 +776,10 @@ Class of SpecUnitTest is TestSuitWidgets{
 			local Int is ci: 0;
 			while { ci < pr:children:length() } {
 				local Node is ch: pr:children:get(index: ci);
-				Assert:areEqualInt(150 + pi * 10 + ci, if({ ch:bounds:width > 4 && ch:bounds:height > 4 }, { 150 + pi * 10 + ci }, { ch:bounds:height * 1000 + ch:bounds:width }));
+				Assert:areEqualInt(
+					150 + pi * 10 + ci,
+					if({ ch:bounds:width > 4 && ch:bounds:height > 4 }, { 150 + pi * 10 + ci }, { ch:bounds:height * 1000 + ch:bounds:width })
+				);
 				ci: ci + 1;
 			}
 			pi: pi + 1;
@@ -793,7 +797,10 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:areEqualInt(301, if({ surfacePage:bounds:height > 600 }, { 301 }, { surfacePage:bounds:height }));
 		Assert:areEqualInt(302, if({ surfacePage:contentH > surfacePage:bounds:height }, { 302 }, { surfacePage:contentH }));
 		Assert:areEqualInt(303, if({ surfacePage:bounds:x == ns:bounds:x && surfacePage:bounds:width == ns:bounds:width }, { 303 }, { surfacePage:bounds:width }));
-		Assert:areEqualInt(304, if({ surfacePage:bounds:x + surfacePage:bounds:width <= r:bounds:width }, { 304 }, { surfacePage:bounds:x + surfacePage:bounds:width }));
+		Assert:areEqualInt(
+			304,
+			if({ surfacePage:bounds:x + surfacePage:bounds:width <= r:bounds:width }, { 304 }, { surfacePage:bounds:x + surfacePage:bounds:width })
+		);
 		r:paint(ctx: ctx);
 		Assert:isFalse(ctx:hasClip);
 		Assert:areEqualInt(0, ctx:clipStackHas:length());
@@ -886,7 +893,9 @@ Class of SpecUnitTest is TestSuitWidgets{
 		tintCanvas:clear(color: 0);
 		local Material is gradMat: (
 			name: 'testGrad',
-			background: MaterialBackground:fromFill(fillDef: PatternFill(mode: FillMode:LINEAR, colorA: Color(r: 240, g: 20, b: 20), colorB: Color(r: 20, g: 20, b: 240)))
+			background: MaterialBackground:fromFill(
+				fillDef: PatternFill(mode: FillMode:LINEAR, colorA: Color(r: 240, g: 20, b: 20), colorB: Color(r: 20, g: 20, b: 240))
+			)
 		);
 		local Icon is gradIcon: (svg: "<svg viewBox=\"0 0 24 16\"><rect x=\"0\" y=\"0\" width=\"24\" height=\"16\" fill=\"#ffffff\"/></svg>", sizePt: 24.0, tintMaterial: gradMat);
 		gradIcon:arrange(bounds: Rect(x: 0, y: 0, width: 24, height: 16));
@@ -1139,7 +1148,7 @@ Class of SpecUnitTest is TestSuitWidgets{
 		local Array of Node is items: Array();
 		local Int is i: 0;
 		while { i < 40 } {
-			items:add(item: Label(text: 'Item ' . (i as String)));
+			items:add(item: Label(text: "Item {{i}}"));
 			i: i + 1;
 		}
 		local Column is content: (children: items);
@@ -1189,7 +1198,7 @@ Class of SpecUnitTest is TestSuitWidgets{
 		local Array of Node is outerItems: Array([Panel(child: innerH, heightPt: 60.0)]);
 		local Int is oi: 0;
 		while { oi < 25 } {
-			outerItems:add(item: Label(text: 'Outer Row ' . (oi as String)));
+			outerItems:add(item: Label(text: "Outer Row {{oi}}"));
 			oi: oi + 1;
 		}
 		local Column is outerCol: (children: outerItems);
@@ -1205,7 +1214,7 @@ Class of SpecUnitTest is TestSuitWidgets{
 		local Array of Node is innerItems: Array();
 		local Int is ii: 0;
 		while { ii < 8 } {
-			innerItems:add(item: Label(text: 'Inner ' . (ii as String)));
+			innerItems:add(item: Label(text: "Inner {{ii}}"));
 			ii: ii + 1;
 		}
 		local Column is innerCol: (children: innerItems);
@@ -1213,7 +1222,7 @@ Class of SpecUnitTest is TestSuitWidgets{
 		local Array of Node is hostItems: Array([Panel(child: innerV, heightPt: 60.0)]);
 		local Int is hi: 0;
 		while { hi < 25 } {
-			hostItems:add(item: Label(text: 'Host ' . (hi as String)));
+			hostItems:add(item: Label(text: "Host {{hi}}"));
 			hi: hi + 1;
 		}
 		local Column is hostCol: (children: hostItems);
@@ -1243,7 +1252,7 @@ Class of SpecUnitTest is TestSuitWidgets{
 		local Array of Node is grid2dItems: Array();
 		local Int is r2: 0;
 		while { r2 < 20 } {
-			grid2dItems:add(item: Label(text: '2D Scrollable Row ' . (r2 as String) . ' with very wide horizontal content that overflows'));
+			grid2dItems:add(item: Label(text: "2D Scrollable Row {{r2}} with very wide horizontal content that overflows"));
 			r2: r2 + 1;
 		}
 		local Column is grid2d: (gapPt: 4.0, children: grid2dItems);

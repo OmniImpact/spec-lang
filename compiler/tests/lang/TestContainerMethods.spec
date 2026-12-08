@@ -187,7 +187,7 @@ Class of SpecUnitTest is TestContainerMethods{
 		local Map of String is bigMap: [:];
 		local Int is i: 0;
 		while { i < 50 } {
-			bigMap:set(key: 'k_' . (i as String), value: 'v_' . (i as String));
+			bigMap:set(key: "k_{{i}}", value: "v_{{i}}");
 			i: i + 1;
 		}
 		Assert:areEqualInt(50, bigMap:length());
@@ -195,15 +195,15 @@ Class of SpecUnitTest is TestContainerMethods{
 
 		local Int is j: 0;
 		while { j < 50 } {
-			Assert:isTrue(bigMap:has(key: 'k_' . (j as String)));
-			Assert:areEqualString('v_' . (j as String), bigMap:getString(key: 'k_' . (j as String)));
+			Assert:isTrue(bigMap:has(key: "k_{{j}}"));
+			Assert:areEqualString("v_{{j}}", bigMap:getString(key: "k_{{j}}"));
 			j: j + 1;
 		}
 
 		# Remove 25 entries
 		local Int is r: 0;
 		while { r < 25 } {
-			Assert:isTrue(bigMap:remove(key: 'k_' . (r as String)));
+			Assert:isTrue(bigMap:remove(key: "k_{{r}}"));
 			r: r + 1;
 		}
 		Assert:areEqualInt(25, bigMap:length());

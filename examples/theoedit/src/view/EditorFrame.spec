@@ -29,7 +29,16 @@ Class of Frame is EditorFrame{
 		vm:onRebuild: { rebuild(); };
 
 		local [FocusTarget] is targets: [editorFocus, saveFocus, saveAsFocus, openFocus, exitFocus, msgSaveFocus, msgDiscardFocus, msgCancelFocus];
-		local [EditorFocus] is focusIds: [EditorFocus:EDITOR, EditorFocus:SAVE, EditorFocus:SAVE_AS, EditorFocus:OPEN, EditorFocus:QUIT, EditorFocus:PROMPT_SAVE, EditorFocus:PROMPT_DISCARD, EditorFocus:PROMPT_CANCEL];
+		local [EditorFocus] is focusIds: [
+			EditorFocus:EDITOR,
+			EditorFocus:SAVE,
+			EditorFocus:SAVE_AS,
+			EditorFocus:OPEN,
+			EditorFocus:QUIT,
+			EditorFocus:PROMPT_SAVE,
+			EditorFocus:PROMPT_DISCARD,
+			EditorFocus:PROMPT_CANCEL
+		];
 
 		times targets:length() { (Int is i)
 			local FocusTarget is ft: targets:get(index: i);

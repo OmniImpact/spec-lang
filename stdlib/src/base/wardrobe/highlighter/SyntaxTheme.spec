@@ -32,13 +32,33 @@ Class is SyntaxTheme{
 		local Color is headTint: t:tints:hint:baseColorA():mix(other: t:tints:positive:baseColorA(), t: 0.5):saturate(amount: 0.50);
 		out:textPrimary: fg:toArgb();
 		out:textMuted: fg:withAlphaByte(a: 150):toArgb();
-		out:synKeyword: Conditional:if({ light }, { kwTint:darken(amount: 0.46):saturate(amount: 0.25):toArgb() }, { kwTint:lighten(amount: 0.52):saturate(amount: 0.40):toArgb() });
-		out:synType: Conditional:if({ light }, { typeTint:darken(amount: 0.46):saturate(amount: 0.25):toArgb() }, { typeTint:lighten(amount: 0.52):saturate(amount: 0.40):toArgb() });
-		out:synString: Conditional:if({ light }, { strTint:darken(amount: 0.46):saturate(amount: 0.25):toArgb() }, { strTint:lighten(amount: 0.52):saturate(amount: 0.40):toArgb() });
-		out:synNumber: Conditional:if({ light }, { numTint:darken(amount: 0.42):saturate(amount: 0.25):toArgb() }, { numTint:lighten(amount: 0.52):saturate(amount: 0.40):toArgb() });
+		out:synKeyword: Conditional:if(
+			{ light },
+			{ kwTint:darken(amount: 0.46):saturate(amount: 0.25):toArgb() },
+			{ kwTint:lighten(amount: 0.52):saturate(amount: 0.40):toArgb() }
+		);
+		out:synType: Conditional:if(
+			{ light },
+			{ typeTint:darken(amount: 0.46):saturate(amount: 0.25):toArgb() },
+			{ typeTint:lighten(amount: 0.52):saturate(amount: 0.40):toArgb() }
+		);
+		out:synString: Conditional:if(
+			{ light },
+			{ strTint:darken(amount: 0.46):saturate(amount: 0.25):toArgb() },
+			{ strTint:lighten(amount: 0.52):saturate(amount: 0.40):toArgb() }
+		);
+		out:synNumber: Conditional:if(
+			{ light },
+			{ numTint:darken(amount: 0.42):saturate(amount: 0.25):toArgb() },
+			{ numTint:lighten(amount: 0.52):saturate(amount: 0.40):toArgb() }
+		);
 		out:synComment: Conditional:if({ light }, { fg:mix(other: bg, t: 0.48):toArgb() }, { fg:mix(other: bg, t: 0.36):toArgb() });
 		out:synPunct: Conditional:if({ light }, { fg:withAlphaByte(a: 190):toArgb() }, { fg:withAlphaByte(a: 215):toArgb() });
-		out:synHeading: Conditional:if({ light }, { headTint:darken(amount: 0.46):saturate(amount: 0.25):toArgb() }, { headTint:lighten(amount: 0.52):saturate(amount: 0.40):toArgb() });
+		out:synHeading: Conditional:if(
+			{ light },
+			{ headTint:darken(amount: 0.46):saturate(amount: 0.25):toArgb() },
+			{ headTint:lighten(amount: 0.52):saturate(amount: 0.40):toArgb() }
+		);
 		return out;
 	}
 }

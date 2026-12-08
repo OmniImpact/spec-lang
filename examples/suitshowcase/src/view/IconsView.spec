@@ -17,11 +17,23 @@ Class of SuitView is IconsView{
 		local Theme is theme: vm:theme;
 		local Material is gradTintMat: (
 			name: 'iconGradTint',
-			background: MaterialBackground:fromFill(fillDef: PatternFill(mode: FillMode:LINEAR, colorA: Color(r: 36, g: 86, b: 200), colorB: Color(r: 235, g: 120, b: 60)))
+			background: MaterialBackground:fromFill(
+				fillDef: PatternFill(
+					mode: FillMode:LINEAR,
+					colorA: Color(r: 36, g: 86, b: 200),
+					colorB: Color(r: 235, g: 120, b: 60)
+				)
+			)
 		);
 		local Material is texTintMat: (
 			name: 'iconTexTint',
-			background: MaterialBackground:fromFill(fillDef: PatternFill(mode: FillMode:PERLIN, colorA: Color(r: 24, g: 64, b: 74), colorB: Color(r: 90, g: 205, b: 180)))
+			background: MaterialBackground:fromFill(
+				fillDef: PatternFill(
+					mode: FillMode:PERLIN,
+					colorA: Color(r: 24, g: 64, b: 74),
+					colorB: Color(r: 90, g: 205, b: 180)
+				)
+			)
 		);
 
 		ScrollView(

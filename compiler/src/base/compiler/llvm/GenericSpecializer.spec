@@ -117,7 +117,10 @@ Class is GenericSpecializer{
 	## it. A bare object derived of Any is valid, so `Map of String
 	## to Any` instantiates exactly as any typed argument does.
 	Function of Boolean is isConcreteType(Type is t, Map of Boolean is tplParams){
-		if { t:name == '' || t:name == 'Void' || tplParams:has(key: t:name) || (t:name != '|' && !seenClassNames:has(key: t:name) && !templates:has(key: t:name)) } then {
+		if {
+			t:name == '' || t:name == 'Void' || tplParams:has(key: t:name)
+			|| (t:name != '|' && !seenClassNames:has(key: t:name) && !templates:has(key: t:name))
+		} then {
 			return false;
 		}
 		local Int is i: 0;

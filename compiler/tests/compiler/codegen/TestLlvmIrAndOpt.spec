@@ -316,30 +316,33 @@ Class of SpecUnitTest is TestLlvmIrAndOpt{
 			binPath: binPath . '.exe';
 		}
 
-		local String is src: "Class is LlvmSys{\n"
-			. "\treplace [[String]] is using: [\n"
-			. "\t\t['base', 'struct', Map],\n"
-			. "\t\t['base', 'sys', as Conditional()],\n"
-			. "\t\t['base', 'sys', as Output()],\n"
-			. "\t\t['base', 'sys', as Process()],\n"
-			. "\t\t['base', 'sys', as File()]\n"
-			. "\t];\n"
-			. "\treplace Function is init(Map of String is args){\n"
-			. "\t\tlocal String is os: Process:osName();\n"
-			. "\t\tlocal Int is p: Process:getPid();\n"
-			. "\t\tlocal Int is t: Process:clockMs();\n"
-			. "\t\tlocal String is path: '" . dataPath . "';\n"
-			. "\t\tlocal Boolean is w: File:fileWriteResult(path: path, content: 'sys-ok'):isOk();\n"
-			. "\t\tlocal Boolean is ex: File:fileExists(path: path);\n"
-			. "\t\tlocal String is txt: File:fileReadResult(path: path):unwrapOr(default: '');\n"
-			. "\t\tlocal Boolean is rm: File:fileRemove(path: path);\n"
-			. "\t\tif({ os != '' && p > 0 && t >= 0 && w && ex && txt == 'sys-ok' && rm }, {\n"
-			. "\t\t\tline('llvm-sys-ok');\n"
-			. "\t\t}, {\n"
-			. "\t\t\tProcess:exit(status: 2);\n"
-			. "\t\t});\n"
-			. "\t}\n"
-			. "}\n";
+		local String is src: Array([
+			"Class is LlvmSys{",
+			"\treplace [[String]] is using: [",
+			"\t\t['base', 'struct', Map],",
+			"\t\t['base', 'sys', as Conditional()],",
+			"\t\t['base', 'sys', as Output()],",
+			"\t\t['base', 'sys', as Process()],",
+			"\t\t['base', 'sys', as File()]",
+			"\t];",
+			"\treplace Function is init(Map of String is args){",
+			"\t\tlocal String is os: Process:osName();",
+			"\t\tlocal Int is p: Process:getPid();",
+			"\t\tlocal Int is t: Process:clockMs();",
+			"\t\tlocal String is path: '{{dataPath}}';",
+			"\t\tlocal Boolean is w: File:fileWriteResult(path: path, content: 'sys-ok'):isOk();",
+			"\t\tlocal Boolean is ex: File:fileExists(path: path);",
+			"\t\tlocal String is txt: File:fileReadResult(path: path):unwrapOr(default: '');",
+			"\t\tlocal Boolean is rm: File:fileRemove(path: path);",
+			"\t\tif({ os != '' && p > 0 && t >= 0 && w && ex && txt == 'sys-ok' && rm }, {",
+			"\t\t\tline('llvm-sys-ok');",
+			"\t\t}, {",
+			"\t\t\tProcess:exit(status: 2);",
+			"\t\t});",
+			"\t}",
+			"}",
+			""
+		]):join(separator: "\n");
 
 		local Boolean is wrote: File:fileWriteResult(path: specPath, content: src):isOk();
 		Assert:isTrue(wrote);

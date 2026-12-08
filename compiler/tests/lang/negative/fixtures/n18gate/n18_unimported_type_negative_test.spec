@@ -6,11 +6,12 @@
 
 Class is N18UnimportedType {
 	replace [[String]] is using: [
+		['n18', 'mid', GMid],
 		['base', 'sys', as Output()]
 	];
 
 	replace Function is init(Map of String is args) {
-		local GTarget is t: ();
+		local GTarget is t: GTarget:init();
 		Output:line((t:n as String));
 	}
 }
