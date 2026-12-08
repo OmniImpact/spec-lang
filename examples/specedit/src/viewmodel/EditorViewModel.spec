@@ -65,7 +65,7 @@ Class of BaseViewModel is EditorViewModel{
 		# Seed editor toggles from persisted interface defaults so new sessions match user preferences.
 		wrapEnabled: BoolEmitter(initial: settingsVm:model:defaultWrap);
 		monospaceEnabled: BoolEmitter(initial: settingsVm:model:defaultMonospace);
-		fileTreeEnabled: BoolEmitter(initial: settingsVm:model:defaultShowFileTree);
+		fileTreeEnabled: BoolEmitter(initial: false);
 		title: TextEmitter(initial: computeTitle());
 		menuBarMenus: buildMenuBarMenus();
 		refreshMenuStates();
@@ -252,6 +252,12 @@ Class of BaseViewModel is EditorViewModel{
 		syncSyntaxState();
 		syncTabs();
 		syncFileTreeDirtyPaths();
+		if { settingsVm:model:defaultShowFileTree && !fileTreeEnabled:current() } then {
+			fileTreeEnabled:emit(value: true);
+			menuController:fileTreeItem:checked: true;
+		} else if { hasHost && fileTreeEnabled:current() } then {
+			host:onMatchFileTreeToDocument(path: model:filePath);
+		}
 		refreshMenuStates();
 		# Check for external disk edits immediately when a tab gains focus, and sync FileWatcher.
 		syncFileWatcher();
@@ -527,6 +533,12 @@ Class of BaseViewModel is EditorViewModel{
 		syncSyntaxState();
 		syncTabs();
 		syncFileTreeDirtyPaths();
+		if { settingsVm:model:defaultShowFileTree && !fileTreeEnabled:current() } then {
+			fileTreeEnabled:emit(value: true);
+			menuController:fileTreeItem:checked: true;
+		} else if { hasHost && fileTreeEnabled:current() } then {
+			host:onMatchFileTreeToDocument(path: model:filePath);
+		}
 		refreshMenuStates();
 	}
 

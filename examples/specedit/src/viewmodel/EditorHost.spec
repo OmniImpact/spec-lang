@@ -18,6 +18,9 @@ Class is EditorHost{
 	## Refreshes open nodes in the workspace file tree.
 	Function is onFileTreeRefresh();
 
+	## Matches the workspace file tree root to the closest pinned location for [path].
+	Function is onMatchFileTreeToDocument(String is path);
+
 	## Replaces the active undo history instance in the code editor widget.
 	Function is onUndoHistoryChanged(UndoHistory is next);
 

@@ -340,6 +340,10 @@ Class of BaseView, EditorHost is EditorView{
 		fileTree:refreshOpenNodes();
 	}
 
+	replace Function is onMatchFileTreeToDocument(String is path){
+		fileTree:matchDocumentPath(filePath: path);
+	}
+
 	replace Function is onUndoHistoryChanged(UndoHistory is next){
 		editorBody:setUndoHistory(next: next);
 	}

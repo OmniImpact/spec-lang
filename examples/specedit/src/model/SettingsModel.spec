@@ -20,7 +20,7 @@ Class is SettingsModel{
 	Int is uiZoomPct: SpecEditNumerics:DEFAULT_UI_ZOOM_PCT;
 	Boolean is defaultMonospace: false;
 	Boolean is defaultWrap: false;
-	Boolean is defaultShowFileTree: true;
+	Boolean is defaultShowFileTree: false;
 	Int is undoLimit: SpecEditNumerics:UNDO_LIMIT_DEFAULT;
 	Boolean is hasPersistedConfig: false;
 	AppConfig is cfg: (
@@ -64,7 +64,7 @@ Class is SettingsModel{
 		}
 		defaultMonospace: j:getBool(obj: obj, key: 'defaultMonospace', default: false);
 		defaultWrap: j:getBool(obj: obj, key: 'defaultWrap', default: false);
-		defaultShowFileTree: j:getBool(obj: obj, key: 'defaultShowFileTree', default: true);
+		defaultShowFileTree: j:getBool(obj: obj, key: 'defaultShowFileTree', default: false);
 		local Int is ul: j:getInt(obj: obj, key: 'undoLimit', default: SpecEditNumerics:UNDO_LIMIT_DEFAULT);
 		if { ul < SpecEditNumerics:UNDO_LIMIT_MIN } then { ul: SpecEditNumerics:UNDO_LIMIT_MIN; }
 		if { ul > SpecEditNumerics:UNDO_LIMIT_MAX } then { ul: SpecEditNumerics:UNDO_LIMIT_MAX; }

@@ -121,6 +121,7 @@ Class of SpecUnitTest is TestSpecEdit{
 		local EditorViewModel is vm: ();
 		local EditorView is ev: (vm: vm);
 		local SuitApp is app: ev:build();
+		Assert:isFalse(vm:fileTreeEnabled:current());
 
 		# Open a document with repeated text
 		vm:newDocument();
@@ -188,6 +189,8 @@ Class of SpecUnitTest is TestSpecEdit{
 		Assert:isTrue(frames > 0);
 
 		# 4. FileTreeView locationDropdown inside EditorView receives overlay/click events through Popover
+		vm:toggleFileTree();
+		app:runHeadless(durationMs: 30);
 		local Int is ddX: ev:fileTree:locationDropdown:bounds:x + 10;
 		local Int is ddY: ev:fileTree:locationDropdown:bounds:y + 10;
 		ev:fileSearchView:popover:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: true, x: ddX, y: ddY));
