@@ -24,7 +24,7 @@ This guide covers building, running, linting, and configuring editor support for
 
 ## Compiler CLI (`spec`)
 
-The Spec compiler (`bin/spec`) is **100% self-hosted in pure Spec** (`spec/base/compiler/`). It compiles Spec source files directly to LLVM IR and links them with the scalar OS PAL into native executable binaries using `clang`.
+The Spec compiler (`bin/spec`) is **100% self-hosted in pure Spec** (`compiler/src/base/compiler/`). It compiles Spec source files directly to LLVM IR and links them with the scalar OS PAL into native executable binaries using `clang`.
 
 ### Bootstrapping & Building the Compiler
 Building Spec requires `clang` with standard POSIX threads:
@@ -38,7 +38,7 @@ This compiles the canonical converged LLVM IR seed at `bootstrap/spec.ll` and sc
 The bootstrap verifies the self-hosting fixed point on every run: the freshly
 built compiler recompiles its own sources and the emitted LLVM IR and C PAL must match the
 canonical seeds byte-for-byte. After modifying compiler files under
-`spec/base/compiler/`, `./bootstrap.sh` automatically converges and verifies the seeds across up to 3 cycles:
+`compiler/src/base/compiler/`, `./bootstrap.sh` automatically converges and verifies the seeds across up to 3 cycles:
 
 ```bash
 ./bootstrap.sh
@@ -56,7 +56,7 @@ clang -O1 -g -Wno-override-module -fsanitize=address,undefined -fno-sanitize-rec
 ASAN_OPTIONS=detect_leaks=0 bin/spec-asan --quiet \
     -i utilities/specunit/src/SpecUnit.spec -o bin/specunit-asan
 ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
-    bin/specunit-asan -s bin/spec-asan -t spec/tests -t utilities -j 2
+    bin/specunit-asan -s bin/spec-asan -t compiler/tests -t stdlib/tests -t utilities -j 2
 ```
 Leak detection is off by default: the ARC engine reclaims the compiler's object graph, while interned strings are immortal by design; opt in with `ASAN_OPTIONS=detect_leaks=1` on the runner invocation.
 
@@ -102,7 +102,7 @@ replace [[String]] is using: [
 ];
 ```
 
-The module loader (`spec/base/compiler/loader/Loader.spec`) scans two trees —
+The module loader (`compiler/src/base/compiler/loader/Loader.spec`) scans two trees —
 the directory of the `.spec` file being compiled and the compiler executable's
 directory (plus the working directory) — and indexes every class it finds. An
 import's segments name the package; the namespace declared inside a file is
@@ -113,12 +113,12 @@ everything in the package.
 All resolved classes are merged into an AST with per-file source provenance before type checking and code generation, allowing seamless multi-file compilation without manual linker flags.
 
 ### Compilation Pipeline & Memory Model
-1. **Lexical Analysis (`spec/base/compiler/lexer/Lexer.spec`)**: Tokenizes input source files (`Token.spec`) using $O(1)$ cached string length lookups and a static 256-entry character table with zero per-character heap allocations.
-2. **Multi-File Loader (`spec/base/compiler/loader/Loader.spec`)**: Recursively discovers and parses dependent modules specified in `using` blocks, preloading the root lattice and pure-Spec runtime floor (`Arc`, `Pool`, `Arena`, `Intern`, `CliArgs`).
-3. **Syntactic Parsing (`spec/base/compiler/parser/`)**: Constructs the abstract syntax tree (`spec/base/compiler/ast/`) across `Parser.spec`, `ExprParser.spec`, `TemplateStringExpander.spec`, and `InstanceImportSynthesizer.spec`, with statement-boundary error recovery and `[file:line:col]` diagnostics.
-4. **Static Type Checking (`spec/base/compiler/checker/`)**: `TypeChecker.spec` coordinates specialized checkers (`AccessAndVisibilityChecker`, `CallTypeInferrer`, `ExprTypeInferrer`, `InheritanceChecker`, `MatchChecker`, `OverloadResolver`, `SemTypes`, `StmtAndFlowChecker`, `ThreadingChecker`, `TypeAssignability`) to validate types, generic substitutions, definite field assignment, interface contracts, and `replace` override rules.
-5. **Typed SSA IR & Structural Optimization (`spec/base/compiler/ir/`, `spec/base/compiler/opt/`)**: Lowers the AST into typed SSA IR (`IrModule`, `IrFunction`, `IrBlock`, `IrInst`, `IrStruct`) and runs 7 structural `OptimizerPipeline` passes (`ConstantFoldPass`, `DevirtPass`, `ArcPeepholePass`, `PoolElisionPass`, `WrapperUnwrapPass`, `ConcatFusionPass`, `InlineHintPass`).
-6. **LLVM IR Emission & Native Clang Compilation (`spec/base/compiler/llvm/`, `spec/base/compiler/pal/`, `spec/runtime/`)**: Lowers and emits LLVM IR (`IrBuilder` + `LlvmEmitter` + call-lowerer plugins) and links it with the cached scalar C OS PAL object (`spec_runtime.o`, concatenated from `spec/runtime/pal_*.c` by `RuntimePrelude.spec`) via `clang -O2`, producing a standalone native executable. Intermediate `.ll` files are automatically removed upon success unless `--emit-llvm` is specified.
+1. **Lexical Analysis (`compiler/src/base/compiler/lexer/Lexer.spec`)**: Tokenizes input source files (`Token.spec`) using $O(1)$ cached string length lookups and a static 256-entry character table with zero per-character heap allocations.
+2. **Multi-File Loader (`compiler/src/base/compiler/loader/Loader.spec`)**: Recursively discovers and parses dependent modules specified in `using` blocks, preloading the root lattice and pure-Spec runtime floor (`Arc`, `Pool`, `Arena`, `Intern`, `CliArgs`).
+3. **Syntactic Parsing (`compiler/src/base/compiler/parser/`)**: Constructs the abstract syntax tree (`compiler/src/base/compiler/ast/`) across `Parser.spec`, `ExprParser.spec`, `TemplateStringExpander.spec`, and `InstanceImportSynthesizer.spec`, with statement-boundary error recovery and `[file:line:col]` diagnostics.
+4. **Static Type Checking (`compiler/src/base/compiler/checker/`)**: `TypeChecker.spec` coordinates specialized checkers (`AccessAndVisibilityChecker`, `CallTypeInferrer`, `ExprTypeInferrer`, `InheritanceChecker`, `MatchChecker`, `OverloadResolver`, `SemTypes`, `StmtAndFlowChecker`, `ThreadingChecker`, `TypeAssignability`) to validate types, generic substitutions, definite field assignment, interface contracts, and `replace` override rules.
+5. **Typed SSA IR & Structural Optimization (`compiler/src/base/compiler/ir/`, `compiler/src/base/compiler/opt/`)**: Lowers the AST into typed SSA IR (`IrModule`, `IrFunction`, `IrBlock`, `IrInst`, `IrStruct`) and runs 8 structural `OptimizerPipeline` passes (`ConstantFoldPass`, `DevirtPass`, `ArcPeepholePass`, `PoolElisionPass`, `WrapperUnwrapPass`, `ConcatFusionPass`, `PoolElisionPass` cleanup, `InlineHintPass`).
+6. **LLVM IR Emission & Native Clang Compilation (`compiler/src/base/compiler/llvm/`, `compiler/src/base/compiler/pal/`, `runtime/`)**: Lowers and emits LLVM IR (`IrBuilder` + `LlvmEmitter` + call-lowerer plugins) and links it with the cached scalar C OS PAL object (`spec_runtime.o`, concatenated from `runtime/pal_*.c` by `RuntimePrelude.spec`) via `clang -O2`, producing a standalone native executable. Intermediate `.ll` files are automatically removed upon success unless `--emit-llvm` is specified.
 
 ---
 
@@ -137,7 +137,7 @@ Build the linter binary, then lint one file or whole trees:
 bin/spec --quiet -i utilities/speclint/src/SpecLint.spec -o bin/speclint
 
 bin/speclint -i path/to/file.spec
-bin/speclint -t examples -t spec/tests
+bin/speclint -t examples -t compiler/tests -t stdlib/tests
 ```
 
 `-t` is a directory, repeatable or comma-separated, scanned recursively
@@ -188,7 +188,7 @@ This copies `support/spec-kate.xml` to KDE syntax definition directories:
 ### XML Definition Rules
 The syntax definition provides:
 - **File Matching**: Automatically activates for all `*.spec` files.
-- **Keywords**: Highlights the 10 keywords (`local`, `contained`, `replace`, `merge`, `held`, `is`, `as`, `of`, `return`), with `Conditional`/`Loops` methods (`if`, `unless`, `match`, `while`, `repeat`, `times`, `range`, etc.) highlighted as control builtins.
+- **Keywords**: Highlights the 9 keywords (`local`, `contained`, `replace`, `merge`, `held`, `is`, `as`, `of`, `return`), with `Conditional`/`Loops` methods (`if`, `unless`, `match`, `while`, `repeat`, `times`, `range`, etc.) highlighted as control builtins.
 - **Types**: Highlights primitive and object types (`Int`, `Int8`–`Int128`, `UInt8`–`UInt128`, `Float`, `Float32`, `String`, `Str`, `Boolean`, `Rune`, `RawPtr`, `Void`, `Function`, `Any`, `Array`, `List`, `Map`).
 - **Packages**: Context-aware coloring for package paths (`base:math`, `base:struct`, `base:iterator`, `base:sys`).
 - **Comments**: Highlights `#` line comments, `##` doc comments, and `#!` file/package headers.
@@ -201,8 +201,8 @@ The syntax definition provides:
 | Target | Description | Path |
 |---|---|---|
 | 🏠 **Repository Root** | Project home & overview | [README.md](../../README.md) |
-| 📚 **Documentation Portal** | Docs index | [spec/README.md](../README.md) |
-| 📖 **Language Guide** | Syntax, types, and control flow | [spec/language/README.md](../language/README.md) |
-| 📦 **Standard Packages** | Standard library API reference | [spec/packages/README.md](../packages/README.md) |
+| 📚 **Documentation Portal** | Docs index | [docs/README.md](../README.md) |
+| 📖 **Language Guide** | Syntax, types, and control flow | [docs/language/README.md](../language/README.md) |
+| 📦 **Standard Packages** | Standard library API reference | [docs/packages/README.md](../packages/README.md) |
 | 📂 **Examples** | Demo programs | [examples/](../../examples) |
-| 🧪 **Tests** | Positive test suites (`spec/tests/`, `utilities/*/tests/`) and must-fail suites (`spec/tests/lang/negative/`) | [spec/tests/](../tests) |
+| 🧪 **Tests** | Positive test suites (`compiler/tests/`, `stdlib/tests/`, `utilities/*/tests/`) and must-fail suites (`compiler/tests/lang/negative/`) | [compiler/tests/](../../compiler/tests), [stdlib/tests/](../../stdlib/tests) |

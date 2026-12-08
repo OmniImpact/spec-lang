@@ -33,7 +33,7 @@ Spec prohibits `null` references. Fallible operations and finite state machines 
 
 - [`Enum`](Enum.spec) — Base class for both value enums (`Enum of String is ...`) and tagged-union sum types (`Some(T is value), None`). Exhaustively dispatched with `match(on:, when:)`.
 - [`SpecError`](SpecError.spec) — Structured error currency carrying a typed `kind` enum, human-readable `description`, and captured stack trace.
-- [`Result`](Result.spec) (`Result of T to E`) — Synchronous result-return enum with variants `Ok(T is value)` and `Err(SpecError of E is error)`, consumed via `match` or `try(...)`.
+- [`Result`](Result.spec) (`Result[T, E: Any]`) — Synchronous result-return enum with variants `Ok(T is value)` and `Err(SpecError of E is error)`, consumed via `match` or `try(...)`.
 
 ---
 

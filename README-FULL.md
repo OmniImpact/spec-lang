@@ -29,8 +29,8 @@ compares to the languages it draws on.
 
 ### 1. Minimal Core & Maximum Standard Library
 Spec is architected with a strict philosophy: **keep the compiler minimal, and build the language in the standard library**.
-- **Ultra-Lean Compiler**: The entire grammar is the ten-keyword table in the overview (`local`, `contained`, `replace`, `merge`, `held`, `is`, `as`, `of`, `to`, `return`), plus the primitive types (`Int`, `Int8`/`Int16`/`Int32`/`Int128`, `ISize`, `Byte`/`UInt8`, `UInt16`/`UInt32`/`UInt64`/`UInt128`, `USize`, `Float`/`Float32`, `Boolean`, `Rune`, `RawPtr`, `Void`, `Str`, `String`, `Function`, `Any`, `[T]`). Structural conventions such as `using` and `namespace` are Loader-recognized typed metadata fields, not keywords.
-- **Userland Implementation**: Rich language features live in the standard library (`spec/lib/`) written in pure Spec — including dynamic collections (`Array`, `Map`, `List`), filesystem operations (`File`), process management (`Process`), the conditional provider (`Conditional` — `if`, `unless`, `try`, `noneOf`, and `match` tables), and concurrency/iteration runners (`Loops`, `Loop`, `Parallel`, `ThreadScope`).
+- **Ultra-Lean Compiler**: The entire grammar is the nine-keyword table in the overview (`local`, `contained`, `replace`, `merge`, `held`, `is`, `as`, `of`, `return`), plus the primitive types (`Int`, `Int8`/`Int16`/`Int32`/`Int128`, `ISize`, `Byte`/`UInt8`, `UInt16`/`UInt32`/`UInt64`/`UInt128`, `USize`, `Float`/`Float32`, `Boolean`, `Rune`, `RawPtr`, `Void`, `Str`, `String`, `Function`, `Any`, `[T]`). Structural conventions such as `using` and `namespace` are Loader-recognized typed metadata fields, not keywords.
+- **Userland Implementation**: Rich language features live in the standard library (`stdlib/src/`) written in pure Spec — including dynamic collections (`Array`, `Map`, `List`), filesystem operations (`File`), process management (`Process`), the conditional provider (`Conditional` — `if`, `unless`, `try`, `noneOf`, and `match` tables), and concurrency/iteration runners (`Loops`, `Loop`, `Parallel`, `ThreadScope`).
 - **No Magic**: Language abstractions are not compiler special cases; they can be inspected, extended, or replaced using ordinary Spec code.
 
 ### 2. Classes and Functions as First-Class Types (Uniform Declarations)
@@ -48,17 +48,17 @@ In Spec, both `Class` and `Function` are **types**, not keywords. This establish
   - Variable: `<modifiers> <Type> is <name>: <value>;`
     ```spec
     local Int is score: 100;
-    local Function of String to Boolean is validator;
+    local Function of Boolean is validator;
     ```
   - Method: `<modifiers> <Type> is <name>(<parameters>) { <body> }`
     ```spec
-    replace Function is init(Map of String to String is args){ ... }
+    replace Function is init(Map[String, String] is args){ ... }
     replace Function of Boolean is evaluate(){ ... }
     ```
 
-- **First-Class Callables**: Because `Function` is a type, functions and closures can be stored in variables, passed to higher-order functions, and typed generically (`Function of Param to Return`).
+- **First-Class Callables**: Because `Function` is a type, functions and closures can be stored in variables, passed to higher-order functions, and typed with their return type (`Function of Return`).
 
-- **The Root Classes `Class` and `Any`**: `Any` (`Class is Any{}`) is the universal top type for heterogeneous containers (`Map of String to Any`), while every class without explicit parents implicitly extends `Class` (`Class of Stringable is Class`), which supplies default `toString()`, `init()`, `raiseError()`, and inherits `using`/`namespace` via `Stringable -> Loadable`. Any-typed references dispatch only root-contract members — cast to a concrete class for the rest.
+- **The Root Classes `Class` and `Any`**: `Any` (`Class is Any{}`) is the universal top type for heterogeneous containers (`Map[String, Any]`), while every class without explicit parents implicitly extends `Class` (`Class of Stringable is Class`), which supplies default `toString()`, `init()`, `raiseError()`, and inherits `using`/`namespace` via `Stringable -> Loadable`. Any-typed references dispatch only root-contract members — cast to a concrete class for the rest.
 
 ### 3. The "Never Null" Safety Standard
 In Spec, `null` does not exist as a runtime value, pointer, or type:
@@ -70,7 +70,7 @@ In Spec, `null` does not exist as a runtime value, pointer, or type:
 
 ### 4. Concurrency-First Iteration
 Spec has no primitive loop keywords (`while`, `for`, `do`). Iteration is decoupled into lifecycle objects or inlined scoped loops through the `Loops` provider (`['base', 'sys', as Loops()]`):
-- **`while({ cond }, { step })`**: The bare predicate loop, inlined directly to native LLVM IR basic blocks with zero closures and zero heap allocations.
+- **`while { cond } { step }`**: The bare predicate loop (`as Function` infix call), inlined directly to native LLVM IR basic blocks with zero closures and zero heap allocations.
 - **`while([vars], { cond }, { step })`**: The scoped-variable loop. Variables are scoped strictly to the loop construct:
   ```spec
   replace [[String]] is using: [
@@ -82,17 +82,17 @@ Spec has no primitive loop keywords (`while`, `for`, `do`). Iteration is decoupl
   	i++;
   });
   ```
-- **`repeat(count: n, worker: { ... })`**: The fixed counting loop for index-independent repetitions:
+- **`repeat n { ... }`**: The fixed counting loop for index-independent repetitions:
   ```spec
   replace [[String]] is using: [
   	['base', 'sys', as Loops()]
   ];
 
-  repeat(count: 4, worker: {
+  repeat 4 {
   	deck:add(item: drawCard());
-  });
+  }
   ```
-- **`times(count: n, worker:)`, `range(start:, end:, worker:)`, `downto(start:, end:, worker:)`, `rangeStep(start:, end:, step:, worker:)`, `each(list:, action:)`, `forever(worker:)`, and `until({ cond }, { step })`**: Complete zero-allocation loop combinators in `base:sys:Loops`.
+- **`times n { (Int is i) ... }`, `range start end { (Int is i) ... }`, `downto start end { (Int is i) ... }`, `rangeStep(start:, end:, step:, worker:)`, `each(list:, action:)`, `forever(worker:)`, and `until { cond } { step }`**: Complete zero-allocation loop combinators in `base:sys:Loops`.
 - **Mixed Scope & Operator Ergonomics**: Scoped loops freely read and mutate outer variables and collections, paired with prefix and postfix increment/decrement operators (`++`, `--`).
 - **`base:iterator:Loop`**: Implements `evaluate() -> Boolean` and `iteration(LoopControl is control) -> Boolean`. Returning `false` from `iteration` or `evaluate` cleanly terminates the loop.
 - **`base:iterator:LoopControl`**: Supports non-blocking halts (`stop()`) and asynchronous completion triggers (`onComplete`).
@@ -148,19 +148,24 @@ replace [[String]] is using: [
 
 - **Instance-Based Call Model**: members are callable only through instances; `['pkg', as ClassName()]` imports materialize an owned instance whose members answer to the class-name prefix, with bare calls for unambiguous names and compile-time collision enforcement. No NULL receivers, no hidden allocations — enforced by the compiler, not by convention.
 
-- **User-Defined Generic Classes**: Express reusable parametric types with automated type parameter substitution and casting:
+- **User-Defined Generic Classes**: Express reusable parametric types (`of T` for single parameters or `[T1, T2, ...]` with optional defaults) with automated type parameter substitution and casting:
   ```spec
   Class is Box of T {
   	local T is item;
   	replace Function is init(T is item){ :item: item; }
   	Function of T is get(){ return item; }
   }
+
+  Class is Pair[A, B: String] {
+  	local A is first;
+  	local B is second;
+  }
   ```
 
-- **First-Class Capturing Closures & Direct Invocation**: Anonymous function expressions capture outer local variables and `self` automatically, and `Function` variables can be invoked directly:
+- **First-Class Capturing Closures & Direct Invocation**: Anonymous function expressions (including the concise block-parameter shorthand `{ (Type is param) [of Ret] ... }`) capture outer local variables and `self` automatically, and `Function` variables can be invoked directly:
   ```spec
   local Int is factor: 2;
-  local Function of Int is multiplier: local Function of Int(Int is x){
+  local Function of Int is multiplier: { (Int is x) of Int
   	return x * factor;
   };
   local Int is result: multiplier(x: 4);
@@ -183,8 +188,8 @@ replace [[String]] is using: [
   ];
 
   match(on: res, when: [
-  	Result:Ok: local Function(String is data){ line("Success: " . data); },
-  	Result:Err: local Function(Int is code, String is msg){ line("Error " . code . ": " . msg); },
+  	Result:Ok: { (String is data) line("Success: {{data}}"); },
+  	Result:Err: { (Int is code, String is msg) line("Error {{code}}: {{msg}}"); },
   	Result:Pending: { line("Pending..."); }
   ]);
   ```
@@ -218,15 +223,15 @@ replace [[String]] is using: [
 
 - **Map Literals & Index Assignment**: First-class map literals, bracket indexing, and index assignment:
   ```spec
-  local Map of String to Int is scores: ["alice": 95, "bob": 88];
+  local Map[String, Int] is scores: ["alice": 95, "bob": 88];
   scores["charlie"]: 100;
   local Int is top: scores["alice"];
   ```
 
 - **Functional Collection Combinators**: Transform and reduce collections fluently using higher-order combinators:
   ```spec
-  local Array of Int is doubled: numbers:map(transform: local Function of Int(Int is n){ return n * 2; });
-  local Int is total: numbers:fold(initial: 0, accumulate: local Function of Int(Int is acc, Int is n){ return acc + n; });
+  local [Int] is doubled: numbers:map(transform: { (Int is n) of Int return n * 2; });
+  local Int is total: numbers:fold(initial: 0, accumulate: { (Int is acc, Int is n) of Int return acc + n; });
   ```
 
 - **Parser Error Recovery & Source Provenance**: Syntax errors report precise source coordinates with recovery, while type errors retain multi-file provenance and abort cleanly:
@@ -278,7 +283,7 @@ replace [[String]] is using: [
   );
   ```
 
-- **High-Efficiency LLVM IR Backend & Pure-Spec Runtime**: 24-byte `SpecBuf` small-buffer optimization (SBO), 16-byte packed `SpecHeader`, 10-class 64 KiB aligned slab cartons (`Slab.spec`, `32..4096` bytes) with single-threaded non-atomic fast paths in `Arc` and `Slab`, general raw heap (`Heap.spec`) over `Slab` and OS virtual memory (`mmap`/`mremap`/`VirtualAlloc`, zero glibc `malloc`/`free` in Spec-managed memory), 7 structural `OptimizerPipeline` passes (`ConstantFoldPass`, `DevirtPass`, `ArcPeepholePass`, `PoolElisionPass`, `WrapperUnwrapPass`, `ConcatFusionPass`, `InlineHintPass`), and zero-allocation character table lookups.
+- **High-Efficiency LLVM IR Backend & Pure-Spec Runtime**: 24-byte `SpecBuf` small-buffer optimization (SBO), 16-byte packed `SpecHeader`, 10-class 64 KiB aligned slab cartons (`Slab.spec`, `32..4096` bytes) with single-threaded non-atomic fast paths in `Arc` and `Slab`, general raw heap (`Heap.spec`) over `Slab` and OS virtual memory (`mmap`/`mremap`/`VirtualAlloc`, zero glibc `malloc`/`free` in Spec-managed memory), 8 structural `OptimizerPipeline` passes (`ConstantFoldPass`, `DevirtPass`, `ArcPeepholePass`, `PoolElisionPass`, `WrapperUnwrapPass`, `ConcatFusionPass`, `PoolElisionPass` cleanup, `InlineHintPass`), and zero-allocation character table lookups.
 - **One Uniform Memory Path — Pure-Spec ARC with Claim Pools, Compiler Included**: Memory is automatic reference counting (`base:sysinternal:Arc`) over thread-local claim pools (`base:sysinternal:Pool`) drained at scope exit. `Arc`, `Slab`, `Heap`, `Pool`, `Arena`, and `Intern` are all written in pure Spec over `base:sysinternal:Mem`'s OS virtual memory floor and compiled inside the same `IrModule` as user code. There is no garbage collector and no separate compiler arena: the compiler runs on the exact same ARC machinery it generates for user programs.
 
 - **Scope-Merged Imports (`as ClassName()`)**: Instance imports materialize an owned singleton instance scoped to the declaring class, merging its methods directly into bare scope with zero global namespace pollution:
@@ -289,9 +294,9 @@ replace [[String]] is using: [
   	['base', 'sys', as Loops()]
   ];
 
-  # Members are directly available bare:
+  # Members are directly available bare (and `as Function` methods work in infix form):
   line('Hello, Spec!');
-  if({ score > 50 }, { line('Pass'); });
+  if { score > 50 } then { line('Pass'); }
   while([Int is i: 0], { i < 3 }, { i++; });
   ```
   Where collisions occur, the qualified class-name prefix (`Output:line(...)`, `Loops:while(...)`) remains fully supported for unambiguous resolution.
@@ -331,16 +336,16 @@ The **`Conditional` provider** replaces `if`/`else` keywords the same way
 `Loops` replaces loop keywords: conditionals are calls, and the compiler
 inlines them into native LLVM IR branches with zero closure allocation.
 
-- **Statement form**: `if({ ... }, { ... }, { ... })` — served bare through the as-import — the check closure returns `Boolean`; the branch bodies are statements that may read and mutate the enclosing scope. Single-branch form `if({ ... }, { ... })` is also supported.
+- **Statement form**: `if { cond } then { ... } else { ... }` (and single-branch `if { cond } then { ... }`, plus optional `finally { ... }`) — served bare through the `as Conditional()` import — the check closure returns `Boolean`; the branch bodies are statements that may read and mutate the enclosing scope. Parenthesized calls (`if({ ... }, { ... })`) are equally valid.
 - **Value form**: a value-yielding call supplies both branches, and the arms' yields unify into the call's type:
   ```spec
   replace [[String]] is using: [
   	['base', 'sys', as Conditional()]
   ];
 
-  local String is grade: if({ score >= 90 }, { 'A' }, { 'B' });
+  local String is grade: if { score >= 90 } then { 'A' } else { 'B' };
   ```
-- **Match tables**: `match(on: value, when: [key: { body }, ...])` — the arm-table form with held-member keys, array keys for multiple matching, `else` as a plain identifier key, and payload arms whose closure parameters bind a tagged variant's fields. See the [Language Guide](spec/language/README.md#matching-with-match).
+- **Match tables**: `match(on: value, when: [key: { body }, ...])` — the arm-table form with held-member keys, array keys for multiple matching, `else` as a plain identifier key, and payload arms whose closure parameters bind a tagged variant's fields. See the [Language Guide](docs/language/README.md#matching-with-match).
 - **Predicate tables**: `match(when: [{ cond }: { body }, ...])` — drops `on:` so each key is a closure predicate; the first matching branch runs, replacing nested else-if pyramids with flat, zero-allocation decision tables.
 
 ---
@@ -370,7 +375,7 @@ bin/spec -i examples/helloworld/src/HelloWorld.spec -s examples/helloworld/src -
 ./helloworld --name "Spec Developer"
 
 # Run the strict whitespace and style linter:
-bin/speclint -i spec/base/compiler/driver/Driver.spec
+bin/speclint -i compiler/src/base/compiler/driver/Driver.spec
 ```
 
 ---
@@ -391,12 +396,12 @@ rebuilds itself from its canonical LLVM IR (`bootstrap/spec.ll`) and scalar OS P
 | **Dispatch** | Virtual tables (vtables), most-derived wins; root-typed `Any` refs dispatch dynamically; held functions and the held enum contract (`of`/`values`) dispatch through the class name; the enum identity contract (`name`/`ordinal`) lives on the shared Enum root, reflectively over the metadata floor | Whatever you build — switches or hand-made vtables | All methods virtual by default | Static by default; `dyn` trait objects |
 | **Override safety** | `replace` mandatory on overrides; `merge` for data/behavior composition; non-public members cannot be shadowed | None — nothing to override | `@Override` optional (advisory) | No override concept (no inheritance) |
 | **Enums & matching** | Enhanced Enum algebraic sum types with payloads (used throughout the compiler's own AST); `match` with compile-time exhaustiveness, `default:` closures, and nested early returns | Plain `int` constants, no namespacing or checking | Enums + pattern `switch` (recent) | Enums + `match`, exhaustiveness enforced |
-| **Generics** | `Class is Name of T`, monomorphized per concrete type argument (`GenericSpecializer`) | None — macro and `_Generic` tricks | Erasure with bounds | Monomorphized, bounds-checked |
-| **Error handling** | Required defaults, callback pairs, `Result`-style ADTs, `SpecError` / `SpecErrorHandler` | Return codes and `errno`, trivially ignored | Checked / unchecked exceptions | `Result<T, E>` + `?` propagation |
-| **Iteration & scopes** | Loop keywords retired; the `Loops` provider's bare `while`, `repeat`, and `until` inline to native LLVM IR basic blocks with zero allocation and `Function of Boolean` early break/continue; scoped `as` eliminates callback pyramids | Primitive `while`/`for`/`break`; callbacks drift rightward | Primitive loops; `try-with-resources` | Primitive loops; `Drop` RAII |
-| **Conditionals** | `if({ ... }, { ... }, { ... })`, `match(on:, when:)`, and `match(when:)` calls through the `Conditional` as-import, inlined to native branches; match tables as arm literals | Primitive `if`/`else` | Primitive `if`/`else` | Primitive `if`/`else`, expression-form |
+| **Generics** | `Class is Name of T` or `Class is Name[T1, T2: Default]`, monomorphized per concrete type argument (`GenericSpecializer`) | None — macro and `_Generic` tricks | Erasure with bounds | Monomorphized, bounds-checked |
+| **Error handling** | Required defaults, callback pairs, `Result[T, E]`, `SpecError` / `SpecErrorHandler` | Return codes and `errno`, trivially ignored | Checked / unchecked exceptions | `Result<T, E>` + `?` propagation |
+| **Iteration & scopes** | Loop keywords retired; `Loops` `as Function` methods (`while`, `repeat`, `until`, `times`, `range`, `downto`) inline to native LLVM IR basic blocks with zero allocation and `Function of Boolean` early break/continue; scoped `as` eliminates callback pyramids | Primitive `while`/`for`/`break`; callbacks drift rightward | Primitive loops; `try-with-resources` | Primitive loops; `Drop` RAII |
+| **Conditionals** | `if { ... } then { ... } else { ... }`, `unless`, `match(on:, when:)`, and `match(when:)` calls through the `Conditional` as-import, inlined to native branches; match tables as arm literals | Primitive `if`/`else` | Primitive `if`/`else` | Primitive `if`/`else`, expression-form |
 | **Concurrency** | Structured concurrency via `ThreadScope:open` + `Task` over pthreads; unified shared mutable closure captures (`Box`); `Parallel:run`, `Parallel:sync`/`syncWith` (striped mutexes); async `File`/`Time`/`Http`; atomics | pthreads; no memory-model guarantees | Memory model + `java.util.concurrent` | Data races are compile errors |
-| **Build model** | Compiles directly to LLVM IR with a cached OS PAL object (`spec_runtime.o` built from `spec/runtime/*.c`); `specinit`, `specbuild`, `specunit`, `speclint`, and `speclsp`; self-hosted fixed point verified across Linux, macOS, and Windows | Native compilers, headers, make | Bytecode + JIT on the JVM | Native, Cargo ecosystem |
+| **Build model** | Compiles directly to LLVM IR with a cached OS PAL object (`spec_runtime.o` built from `runtime/*.c`); `specinit`, `specbuild`, `specunit`, `speclint`, and `speclsp`; self-hosted fixed point verified across Linux, macOS, and Windows | Native compilers, headers, make | Bytecode + JIT on the JVM | Native, Cargo ecosystem |
 | **Runtime footprint** | Single static binary, no VM | Single binary, no VM | JVM required | Single binary, no VM |
 
 Spec's distinguishing ground: the override discipline (`replace`/`merge`), never-null

@@ -28,7 +28,7 @@ local String is pkg: 'base/sys/thread':sReplaceAll(search: '/', replacement: ':'
 ```
 
 <!-- @before base:core:Result -->
-`Result of T to E` models fallible operations without null: pattern-match with `match(on: res, when: [Result:Ok: ..., Result:Err: ...])` or unwrap with `try(...)`.
+`Result[T, E]` models fallible operations without null: pattern-match with `match(on: res, when: [Result:Ok: ..., Result:Err: ...])` or unwrap with `try(...)`.
 <!-- @after base:core:Result -->
 ```spec
 merge [[String]] is using: [
@@ -36,12 +36,12 @@ merge [[String]] is using: [
 	['base', 'data', [Json, JsonError]]
 ];
 
-local Result of Map of String to Any to JsonError is parsed: Json():parseMapResult(text: '{"ok":true}');
+local Result[Map[String, Any], JsonError] is parsed: Json():parseMapResult(text: '{"ok":true}');
 match(on: parsed, when: [
-	Result:Ok: local Function(Map of String to Any is obj){
+	Result:Ok: { (Map[String, Any] is obj)
 		# Use obj safely
 	},
-	Result:Err: local Function(SpecError of JsonError is err){
+	Result:Err: { (SpecError of JsonError is err)
 		# Inspect err:description
 	}
 ]);

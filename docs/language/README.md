@@ -58,7 +58,7 @@ Class is HelloWorld{
 		['base', 'sys', as Output()]
 	];
 
-	replace Function is init(Map of String is args){
+	replace Function is init(Map[String, String] is args){
 		line("Hello, World!");
 	}
 
@@ -66,7 +66,7 @@ Class is HelloWorld{
 ```
 
 ### User-Defined Generic Classes
-Classes can declare one or more generic type parameters using the `of <Type>` or `of <Type1> to <Type2>` clauses:
+Classes can declare one or more generic type parameters using `of <Type>` for a single parameter or bracketed `Class is Name[T1, T2, ...]` (with optional default type arguments) for arbitrary-length type parameter lists:
 
 ```spec
 Class is Box of T{
@@ -85,7 +85,7 @@ Class is Box of T{
 	}
 }
 
-Class is Pair[A, B]{
+Class is Pair[A, B: String]{
 	local A is first;
 	local B is second;
 
@@ -116,6 +116,9 @@ local Int is num: intBox:get();
 local Pair[String, Int] is pair: Pair:init(first: "port", second: 8080);
 local String is key: pair:getFirst();
 local Int is val: pair:getSecond();
+
+# Default type argument for B (defaults to String)
+local Pair[Int] is tagged: Pair:init(first: 1, second: 'ok');
 ```
 The compiler automatically substitutes generic type parameters across field storage and method return signatures.
 
@@ -280,20 +283,52 @@ Class is Issue{
 }
 ```
 
-#### Anonymous Function Literals
-Functions can be passed inline as first-class expressions using keyword-based anonymous function syntax:
+#### Anonymous Function Literals & Block-Parameter Shorthand
+Functions can be passed inline as first-class expressions either with `local Function ...` or using the concise **block-parameter shorthand** `{ (Type is param, ...) [of ReturnType] ... }`:
 
 ```spec
-# Anonymous function expression
-words:each(action: local Function(word){
+# Block-parameter shorthand (preferred for inline callbacks and combinators)
+words:each(action: { (String is word)
 	line(word);
 });
 
-# Anonymous function with explicit return type
-local Boolean is hasMatch: words:any(predicate: local Function of Boolean(String is word){
+# Block-parameter shorthand with explicit return type
+local Boolean is hasMatch: words:any(predicate: { (String is word) of Boolean
 	return word is "target";
 });
+
+# Explicit Function literal syntax (also supported)
+local Function of Boolean is checker: local Function of Boolean(String is word){
+	return word is "target";
+};
 ```
+
+#### `as Function` Infix Calls
+Methods declared with `as Function` (such as `Conditional:if`, `Conditional:unless`, `Loops:while`, `Loops:until`, `Loops:repeat`, `Loops:times`, `Loops:range`, `Loops:downto`, or user-defined DSL methods) can be called in **infix notation** as well as standard parenthesized syntax:
+
+```spec
+# Infix form (preferred)
+if { score >= 90 } then {
+	line("Excellent!");
+} else {
+	line("Keep going");
+}
+
+times 5 { (Int is i)
+	line("Step {{i}}");
+}
+
+# Custom user-defined infix DSL method
+as Function is withFallback(Boolean is ok, Function is primary, Function is fallback){ ... }
+
+withFallback ok {
+	primaryAction();
+} fallback {
+	fallbackAction();
+}
+```
+
+At an infix call site, positional arguments are passed space-separated after the method name, and named parameters act as inline continuation labels (`then`, `else`, `finally`, `fallback`, etc.).
 
 #### Default Parameter Values & Named-Argument Reordering
 Method and function parameters can declare default fallback values using `: <default_expr>` syntax:
@@ -382,7 +417,7 @@ Enum of String is LogLevel {
 
 #### Enum Reflection & Methods
 The enum contract splits by where it lives:
-- On the **Enum root** (`spec/lib/base/core/Enum.spec`), implemented once, reflectively, over the Introspection metadata floor — the desugared variants are held singletons in declaration order, so a runtime identity scan (`Introspection:heldIndexOf`) answers both:
+- On the **Enum root** (`stdlib/src/base/core/Enum.spec`), implemented once, reflectively, over the Introspection metadata floor — the desugared variants are held singletons in declaration order, so a runtime identity scan (`Introspection:heldIndexOf`) answers both:
   - `instance:name() -> String`: The variant's identifier name (e.g. `"NOT_FOUND"`).
   - `instance:ordinal() -> Int`: The 0-indexed declaration-order position.
 - Synthesized **per enum** by the desugarer (they need the variant types and the backing field):
@@ -427,9 +462,9 @@ A class declaring `held Function of <T> is resolveHeld(String is name, Function 
 
 ```spec
 held Function of HeldEntry is resolveHeld(String is name, Function of HeldEntry is missing){
-	if({ name == 'phantom' }, {
+	if { name == 'phantom' } then {
 		return missing();
-	});
+	}
 	return HeldEntry:init(n: name);
 }
 ```
@@ -472,7 +507,7 @@ replace [[String]] is using: [
 	['base', 'sys', as Loops()]
 ];
 ```
-Imports map directly to `.spec` files in the standard library (`lib/`) or project directory.
+Imports map directly to `.spec` files in the standard library (`stdlib/src/`) or project directory.
 
 **The call model:** members are callable only through instances. A plain
 entry (`['pkg', X]`) is a *type import* — `X` works in type positions and
@@ -556,23 +591,23 @@ local Int is port: "1F90":parseInt(base: 16, default: 0);
 
 ### Generic Collections & Map Literals
 Spec provides dynamic array collections and hash map collections with first-class literal initializers:
-- `Array of <ElementType>`: Initialized via `[elem1, elem2, ...]`. Empty array: `[]`.
-- `Map of <KeyType> to <ValueType>`: Initialized via `["key1": val1, "key2": val2, ...]`. Empty map: `[:]`.
+- `Array of <ElementType>` (or `[<ElementType>]`): Initialized via `[elem1, elem2, ...]`. Empty array: `[]`.
+- `Map[<KeyType>, <ValueType>]` (or `Map of <ValueType>` when `KeyType` defaults to `String`): Initialized via `["key1": val1, "key2": val2, ...]`. Empty map: `[:]`.
 
 ```spec
 # Array literal
-local Array of String is fruits: ["Apple", "Banana", "Cherry"];
-local Array of Int is emptyList: [];
+local [String] is fruits: ["Apple", "Banana", "Cherry"];
+local [Int] is emptyList: [];
 
 # Map literal
-local Map of Int is scores: ["alice": 95, "bob": 88];
-local Map of String is config: [
+local Map[String, Int] is scores: ["alice": 95, "bob": 88];
+local Map[String, String] is config: [
 	"host": "localhost",
 	"port": "8080"
 ];
 
 # Empty map literal
-local Map of Int is emptyMap: [:];
+local Map[String, Int] is emptyMap: [:];
 ```
 
 ### The `Function` Type
@@ -695,13 +730,13 @@ Spec provides bracket indexing syntax for both `Array` and `Map` collections:
 
 ```spec
 # Map indexing and assignment
-local Map of Int is scores: ["alice": 95, "bob": 88];
+local Map[String, Int] is scores: ["alice": 95, "bob": 88];
 local Int is aScore: scores["alice"]; # 95
 scores["charlie"]: 100; # Insert new key
 scores["alice"]: 98;   # Update existing key
 
 # Array indexing and assignment
-local Array of String is languages: ["C", "Java", "Spec"];
+local [String] is languages: ["C", "Java", "Spec"];
 local String is first: languages[0]; # "C"
 languages[1]: "Spec C11"; # Replaces "Java"
 ```
@@ -714,7 +749,7 @@ replace [[String]] is using: [
 	['base', 'sys', as Conditional()]
 ];
 
-local String is status: if({ isReady }, { 'Ready' }, { 'Pending' });
+local String is status: if { isReady } then { 'Ready' } else { 'Pending' };
 
 # Multi-branch expressions are cleanly written with match(when: ...)
 local String is grade: match(when: [
@@ -746,17 +781,17 @@ replace [[String]] is using: [
 	['base', 'sys', as Conditional()]
 ];
 
-if({ score is 21 }, {
+if { score is 21 } then {
 	line("Blackjack!");
-}, {
+} else {
 	match(when: [
 		{ score > 21 }: { line("Bust!"); },
 		else:           { line("Continue play"); }
 	]);
-});
+}
 
 # The value form: both branches yield, and the call's type is the unified yield.
-local String is grade: if({ score >= 90 }, { 'A' }, { 'B' });
+local String is grade: if { score >= 90 } then { 'A' } else { 'B' };
 ```
 
 #### Matching with `match`
@@ -820,17 +855,17 @@ replace [[String]] is using: [
 ];
 
 local String is statusSummary: match(on: res, when: [
-	Result:Ok: local Function(String is data){ return 'Done: ' . data; },
-	Result:Err: local Function(Int is code, String is msg){ return 'Failed (' . code . '): ' . msg; },
+	Result:Ok: { (String is data) of String return "Done: {{data}}"; },
+	Result:Err: { (Int is code, String is msg) of String return "Failed ({{code}}): {{msg}}"; },
 	Result:Pending: { 'In Progress' }
 ]);
 
 match(on: res, when: [
-	Result:Ok: local Function(String is data){
-		line('Success: ' . data);
+	Result:Ok: { (String is data)
+		line("Success: {{data}}");
 	},
-	Result:Err: local Function(Int is code, String is msg){
-		line('Error code ' . code . ': ' . msg);
+	Result:Err: { (Int is code, String is msg)
+		line("Error code {{code}}: {{msg}}");
 	},
 	Result:Pending: {
 		line('Operation pending...');
@@ -850,7 +885,7 @@ The Spec compiler coordinates multi-file compilation with precise diagnostics:
 - **Clean Synchronization**: The parser records syntax errors, synchronizes at statement boundaries, and cleanly halts without cascading crashes.
 - **Semantic Type Provenance**: The semantic type checker annotates diagnostics with source file provenance:
   ```text
-  [spec/lib/base/struct/Array.spec] Incompatible assignment type
+  [stdlib/src/base/struct/Array.spec] Incompatible assignment type
   ```
 
 ---
@@ -885,10 +920,11 @@ Loops:run(loop: CounterLoop(), control: LoopControl());
 
 ### The `Loops` Provider
 One as-import (`['base', 'sys', as Loops()]`) serves the loop constructs bare. Like the conditionals, the constructs are **real wrapper implementations** — composed in `base:sys:Loops` from the iteration floor's single `while` primitive (`base:sysinternal:Loops`, the loop-shape counterpart of the conditional floor's `branch`) — with the compiler inlining the literal-closure forms as native LLVM IR basic blocks (zero closure allocation) as the fast path. A call whose closures are not inline literals (Function variables, callbacks held as values) flows to the runtime body:
-- `while({ cond }, { ... })` — the predicate loop; inlined into native LLVM IR basic blocks with zero closure allocation for literal closures.
+- `while { cond } { ... }` — the predicate loop (`as Function` infix call); inlined into native LLVM IR basic blocks with zero closure allocation for literal closures.
 - `while([Int is i: 0], { i < n }, { ... i++; })` — the scoped-variable loop.
-- `repeat(count: 10, worker: { ... })` — the counting loop.
-- `until({ cond }, { ... })` — the body-always-runs-once form (do-while).
+- `repeat n { ... }` — the counting loop.
+- `until { cond } { ... }` — the body-always-runs-once form (do-while).
+- `times n { (Int is i) ... }`, `range start end { (Int is i) ... }`, `downto start end { (Int is i) ... }` — indexed integer loops.
 - `Loops:run(loop:, control:)` — drives the `Loop` protocol directly.
 
 The two tiers' capture semantics: the literal closures inline into the enclosing frame and share its locals (the counter idiom — a local mutated by both closures — is theirs). Runtime closures share mutable frame locals via heap-allocated cells (`SpecBox`). A `[vars]` loop form requires inline literal closures: the variables were built before the loop's parameters existed and cannot capture them.
@@ -901,14 +937,14 @@ replace [[String]] is using: [
 
 # Scoped while loop with index variable
 while([Int is i: 0], { i < 5 }, {
-	line('step: ' . (i as String));
+	line("step: {{i}}");
 	i++;
 });
 
 # Counting repetition
-repeat(count: 10, worker: {
+repeat 10 {
 	line('tick');
-});
+}
 ```
 
 - **Zero Overhead**: Inlined directly by the compiler into native LLVM IR loop blocks with zero heap allocations, zero closure wrappers, and pure register loop performance.
@@ -955,9 +991,9 @@ Because loops are evaluated explicitly per iteration:
 # With ['base', 'sys', as Conditional()]:
 replace Function of Boolean is iteration(LoopControl is control){
 	count: count + 1;
-	if({ count == 5 }, {
+	if { count == 5 } then {
 		return false; # Halts loop execution cleanly
-	});
+	}
 	return true;
 }
 ```
@@ -981,9 +1017,9 @@ consIn(ActionHandler());
 | Target | Description | Path |
 |---|---|---|
 | 🏠 **Repository Root** | Project home & overview | [README.md](../../README.md) |
-| 📚 **Documentation Portal** | Docs index | [spec/README.md](../README.md) |
-| 📦 **Standard Packages** | Standard library API reference | [spec/packages/README.md](../packages/README.md) |
-| 🛠️ **Tooling Guide** | Compiler CLI, linter, editor plugins | [spec/tooling/README.md](../tooling/README.md) |
+| 📚 **Documentation Portal** | Docs index | [docs/README.md](../README.md) |
+| 📦 **Standard Packages** | Standard library API reference | [docs/packages/README.md](../packages/README.md) |
+| 🛠️ **Tooling Guide** | Compiler CLI, linter, editor plugins | [docs/tooling/README.md](../tooling/README.md) |
 | 📂 **Examples** | Demo programs | [examples/](../../examples) |
-| 🧪 **Tests** | Positive, negative, and compiler test suites | [spec/tests/](../tests) |
+| 🧪 **Tests** | Compiler and stdlib test suites | [compiler/tests/](../../compiler/tests), [stdlib/tests/](../../stdlib/tests) |
 

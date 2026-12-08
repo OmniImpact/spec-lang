@@ -17,7 +17,7 @@ Comprehensive reference for the Spec language syntax, typing rules, and executio
 ---
 
 ### 2. [Standard Library Packages](packages/README.md)
-Reference manual for the standard library implemented in Spec (`spec/lib/`):
+Reference manual for the standard library implemented in Spec (`stdlib/src/`):
 - **[`base:math`](packages/README.md#2-basemath)** & **`base:math:crypto`**: Trigonometry, rounding, random generation, pure Spec helpers (`abs`, `min`, `max`, `clamp`), plus SHA-256/HMAC/HKDF, X25519, ChaCha20-Poly1305, AES-128-GCM, and X.509 DER/PEM/CA verification.
 - **[`base:struct`](packages/README.md#3-basestruct)**: Dynamic arrays (`Array` with `map`, `fold`, `filter`, `each`), growing hash tables (`Map` with `each`, literals, and bracket indexing), and typed `List` (with `List of Byte` binary helpers).
 - **[`base:iterator`](packages/README.md#4-baseiterator)**: The decoupled iteration abstractions (`Loop`, `LoopControl`).
@@ -52,8 +52,8 @@ Official code style conventions, architectural idioms, and documentation standar
 | Target | Description | Path |
 |---|---|---|
 | 🏠 **Repository Root** | Project home & quickstart | [README.md](../README.md) |
-| 📖 **Language Guide** | Syntax, types, control flow | [spec/language/README.md](language/README.md) |
-| 📦 **Standard Packages** | Standard library API reference | [spec/packages/README.md](packages/README.md) |
+| 📖 **Language Guide** | Syntax, types, control flow | [docs/language/README.md](language/README.md) |
+| 📦 **Standard Packages** | Standard library API reference | [docs/packages/README.md](packages/README.md) |
 | 📚 **Standard Library (`stdlib/`)** | Per-package READMEs, DOCS guides & `.spec` APIs | [stdlib/README.md](../stdlib/README.md) |
 | 🛠️ **Tooling Guide** | Compiler, linter, editor plugins | [docs/tooling/README.md](tooling/README.md) |
 | 📜 **Code Style & SpecDoc** | Style guide and SpecDoc documentation standard | [docs/STYLE_GUIDE.md](STYLE_GUIDE.md) |

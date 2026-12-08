@@ -75,7 +75,7 @@ merge [[String]] is using: [
 	['base', 'struct', Map]
 ];
 
-local Map of String to Any is cfg: ['host': 'localhost', 'port': 8080];
+local Map[String, Any] is cfg: ['host': 'localhost', 'port': 8080];
 local String is host: cfg:getString(key: 'host', default: '127.0.0.1');
 local Int is port: cfg:getInt(key: 'port', default: 80);
 ```
@@ -89,9 +89,9 @@ merge [[String]] is using: [
 	['base', 'sys', as Output()]
 ];
 
-local Map of String to Int is scores: ['alice': 10, 'bob': 15];
-scores:each(action: local Function(String is k, Int is v){
-	line(k . ': ' . (v as String));
+local Map[String, Int] is scores: ['alice': 10, 'bob': 15];
+scores:each(action: { (String is k, Int is v)
+	line("{{k}}: {{v}}");
 });
 ```
 
@@ -162,16 +162,16 @@ local Int is first: xs:get(index: 0);
 ```
 
 <!-- @before base:struct:Map -->
-`Map of K to V` is Spec's hash table mapping keys to values in amortized O(1) time (`set`, `get`, `has`, `remove`, `keys`). Literal syntax is `['key': value]` (or `[:]` for an empty map).
+`Map[K: String, V]` is Spec's hash table mapping keys to values in amortized O(1) time (`set`, `get`, `has`, `remove`, `keys`). Literal syntax is `['key': value]` (or `[:]` for an empty map).
 
 Use `Map` for fast lookups, caches, and JSON objects; if you need keys in sorted order, use [TreeMap].
 <!-- @after base:struct:Map -->
 ```spec
-local Map of String to Int is ages: ['alice': 30, 'bob': 25];
+local Map[String, Int] is ages: ['alice': 30, 'bob': 25];
 ages:set(key: 'carol', value: 28);
-if({ ages:has(key: 'alice') }, {
+if { ages:has(key: 'alice') } then {
 	local Int is a: ages:getInt(key: 'alice', default: 0);
-});
+}
 ```
 
 <!-- @before base:struct:HashSet -->
@@ -184,10 +184,10 @@ local Boolean is dup: seen:has(item: 'Spec.spec');
 ```
 
 <!-- @before base:struct:TreeMap -->
-`TreeMap of K to V` is an ordered balanced-tree map keeping keys in sorted order (`firstKey`, `lastKey`, ordered iteration). Use `TreeMap` when you need deterministic sorted key traversal or range queries instead of hash order.
+`TreeMap[K: String, V]` is an ordered balanced-tree map keeping keys in sorted order (`firstKey`, `lastKey`, ordered iteration). Use `TreeMap` when you need deterministic sorted key traversal or range queries instead of hash order.
 <!-- @after base:struct:TreeMap -->
 ```spec
-local TreeMap of String to Int is tm: TreeMap();
+local TreeMap[String, Int] is tm: TreeMap();
 tm:set(key: 'z', value: 1);
 tm:set(key: 'a', value: 2);
 ```

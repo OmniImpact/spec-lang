@@ -27,9 +27,9 @@ local ScaffoldResult is res: ProjectScaffolder():scaffold(
 	isLib: false,
 	force: false
 );
-if({ res:ok }, {
+if { res:ok } then {
 	Output:line("Created {{res:manifestPath}}");
-});
+}
 ```
 
 ### 2. Build a Manifest (`base:tooling:build`)
@@ -39,9 +39,9 @@ local BuildResult is res: BuildRunner():build(
 	debug: false,
 	quiet: true
 );
-if({ res:ok }, {
+if { res:ok } then {
 	Output:line("Built {{res:outputPath}} ({{res:bundledCount}} bundled)");
-});
+}
 ```
 
 ### 3. Lint a Directory (`base:tooling:lint`)
@@ -74,9 +74,9 @@ client:launch(program: '/tmp/app_dbg', args: Array());
 client:setBreakpoints(file: 'src/Main.spec', lines: Array([15]));
 client:configurationDone();
 local DapStopEvent is ev: client:waitForStop(timeoutMs: 8000);
-if({ ev:stopped }, {
+if { ev:stopped } then {
 	local Array of DapFrame is frames: client:stackTrace(threadId: ev:threadId);
 	Output:line("Stopped at {{frames:get(index: 0):file}}:{{frames:get(index: 0):line}}");
-});
+}
 client:close();
 ```

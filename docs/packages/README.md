@@ -67,7 +67,7 @@ API decides which they should use:
 
 ## 1. `base:core`
 
-The root class lattice (`spec/lib/base/core/`): `Any`, `Stringable`, `Class`, `Str`, `String`, `Enum`, `Mergeable`, `SpecError`, and `Result[T, E]` (`Loadable` lives in `base:sys`).
+The root class lattice (`stdlib/src/base/core/`): `Any`, `Stringable`, `Class`, `Str`, `String`, `Enum`, `Mergeable`, `SpecError`, and `Result[T, E]` (`Loadable` lives in `base:sys`).
 
 - **Use cases**: Root contract (`toString()`, `typeName()`, `init()`), value/sum-type enums (`Enum`), and structured error transport (`Result` + `SpecError`).
 
@@ -79,8 +79,8 @@ Enum is ParseOutcome {
 
 local ParseOutcome is out: ParseOutcome:Ok(value: 42);
 match(on: out, when: [
-	ParseOutcome:Ok:     local Function(Int is value){ line('Parsed: ' . (value as String)); },
-	ParseOutcome:Failed: local Function(String is reason){ line('Error: ' . reason); }
+	ParseOutcome:Ok:     { (Int is value) line("Parsed: {{value}}"); },
+	ParseOutcome:Failed: { (String is reason) line("Error: {{reason}}"); }
 ]);
 ```
 
@@ -137,7 +137,7 @@ Implemented in pure Spec (`lib/base/math/Math.spec`):
 - **`Math:max(Float is a, Float is b) -> Float`**: Returns the maximum of two values.
 - **`Math:clamp(Float is val, Float is minVal, Float is maxVal) -> Float`**: Clamps `val` to `[minVal, maxVal]`.
 
-### `base:math:crypto` (`spec/lib/base/math/crypto/`)
+### `base:math:crypto` (`stdlib/src/base/math/crypto/`)
 Pure-Spec cryptographic primitives (`Sha256`, `X25519`, `ChaCha20Poly1305`, `Aes128Gcm`, `X509`, `X509Cert`) backing `base:net:tls` and general hashing/AEAD use cases.
 
 ```spec
@@ -233,7 +233,7 @@ local Array of Int is primes: [2, 3, 5, 7];
 - **`each(Function is action)`**:
   Iterates through each element in the array, invoking `action` with the item.
   ```spec
-  fruits:each(action: local Function(item){
+  fruits:each(action: { (String is item)
   	line(item);
   });
   ```
@@ -241,7 +241,7 @@ local Array of Int is primes: [2, 3, 5, 7];
 - **`any(Function is predicate) -> Boolean`**:
   Returns `true` if any element satisfies the `predicate`.
   ```spec
-  local Boolean is hasApple: fruits:any(predicate: local Function of Boolean(item){
+  local Boolean is hasApple: fruits:any(predicate: { (String is item) of Boolean
   	return item is "Apple";
   });
   ```
@@ -249,7 +249,7 @@ local Array of Int is primes: [2, 3, 5, 7];
 - **`count(Function is predicate) -> Int`**:
   Counts how many elements satisfy the `predicate`.
   ```spec
-  local Int is count: fruits:count(predicate: local Function of Boolean(item){
+  local Int is count: fruits:count(predicate: { (String is item) of Boolean
   	return item:startsWith(prefix: "A");
   });
   ```
@@ -257,7 +257,7 @@ local Array of Int is primes: [2, 3, 5, 7];
 - **`filter(Function is predicate) -> Array`**:
   Returns a new array containing all elements that satisfy the `predicate`.
   ```spec
-  local Array of String is filtered: fruits:filter(predicate: local Function of Boolean(item){
+  local [String] is filtered: fruits:filter(predicate: { (String is item) of Boolean
   	return item:startsWith(prefix: "A");
   });
   ```
@@ -265,8 +265,8 @@ local Array of Int is primes: [2, 3, 5, 7];
 - **`map(Function is transform) -> Array`**:
   Transforms each element in the array using `transform`, returning a new mapped array.
   ```spec
-  local Array of Int is nums: [1, 2, 3, 4];
-  local Array of Int is doubled: nums:map(transform: local Function of Int(Int is x){
+  local [Int] is nums: [1, 2, 3, 4];
+  local [Int] is doubled: nums:map(transform: { (Int is x) of Int
   	return x * 2;
   });
   ```
@@ -274,7 +274,7 @@ local Array of Int is primes: [2, 3, 5, 7];
 - **`fold(Any is initial, Function is accumulate) -> Any`**:
   Reduces all elements of the array to a single accumulated value starting from `initial`.
   ```spec
-  local Int is sum: nums:fold(initial: 0, accumulate: local Function of Int(Int is acc, Int is x){
+  local Int is sum: nums:fold(initial: 0, accumulate: { (Int is acc, Int is x) of Int
   	return acc + x;
   });
   ```
@@ -288,7 +288,7 @@ local Array of Int is primes: [2, 3, 5, 7];
 ---
 
 ### `base:struct:Map`
-A thread-safe, dynamically growing FNV-1a key-value hash table container (starting at 8 buckets and doubling on load) supporting `String`, `Int`, `Float`, `Boolean`, and arbitrary object key and value types (`spec/lib/base/struct/Map.spec`).
+A thread-safe, dynamically growing FNV-1a key-value hash table container (starting at 8 buckets and doubling on load) supporting `String`, `Int`, `Float`, `Boolean`, and arbitrary object key and value types (`stdlib/src/base/struct/Map.spec`).
 
 #### Literal Initialization & Bracket Syntax
 Maps can be initialized with inline map literals and accessed via bracket notation:
@@ -362,8 +362,8 @@ scores["alice"]: 98;   # Updates existing entry
 - **`each(Function is action)`**:
   Iterates through each entry in the map, invoking `action` with `(key, value)`.
   ```spec
-  scores:each(action: local Function(String is name, Int is score){
-  	line("Student: " . name . " => " . score);
+  scores:each(action: { (String is name, Int is score)
+  	line("Student: {{name}} => {{score}}");
   });
   ```
 
@@ -404,22 +404,22 @@ replace [[String]] is using: [
 
 The system package: the control-flow providers (the conditional and the loop constructs — same-name wrappers over their `base:sysinternal` floors), the console/file/terminal surfaces, process execution, timing, and parallelism.
 
-### `base:sys:Conditional` (`spec/lib/base/sys/Conditional.spec`)
+### `base:sys:Conditional` (`stdlib/src/base/sys/Conditional.spec`)
 The conditional provider — served bare through the as-import (`['base', 'sys', as Conditional()]`, inherited by subclasses of `Class`):
-- **`if({ cond }, { then })`** / **`if({ cond }, { then }, { else })`** / **`if(check:, then:, else:, finally:)`**: Single-branch, two-branch (value-yielding when both arms unify), and `finally` forms.
-- **`unless({ cond }, { then })`** / **`unless({ cond }, { then }, { else })`**: Negated condition form.
-- **`try({ body }, local Function of Any(SpecError is err){ fallback })`**: Inline `SpecError` unwind guard.
+- **`if { cond } then { ... }`** / **`if { cond } then { ... } else { ... }`** / **`if { cond } then { ... } else { ... } finally { ... }`**: Single-branch, two-branch (value-yielding when both arms unify), and `finally` forms (parenthesized calls `if(check:, then:, else:, finally:)` are also supported).
+- **`unless { cond } then { ... }`** / **`unless { cond } then { ... } else { ... }`**: Negated condition form.
+- **`try({ body }, { (SpecError is err) of Any fallback })`**: Inline `SpecError` unwind guard.
 - **`noneOf(checks: [...])`**: Returns `true` iff every boolean in `checks` is `false` (literal arrays inline to short-circuiting C `&&` checks).
 - **`match(on:, when:)`**: The arm-table dispatch — a map literal whose keys are held-member references (an array key matches several) and whose values are the arm bodies; `else` names the fallback. Literal tables lower at compile time (exhaustiveness-checked for value-yielding matches over enum subjects); a runtime-built Map flows to the held dispatch scan (string keys, `else` fallback).
 - **`match(when:)` — the predicate table** (no `on:`): the keys are closures and the first that holds runs its arm — the else-if ladder without the pyramid. The value form requires `else`; compile-time only (a runtime map can neither preserve scan order nor carry closure keys).
 
-### `base:sys:Loops` (`spec/lib/base/sys/Loops.spec`)
+### `base:sys:Loops` (`stdlib/src/base/sys/Loops.spec`)
 The loop provider — served bare through the as-import (`['base', 'sys', as Loops()]`, inherited by subclasses of `Class`):
-- **`while({ cond }, { ... })`** (or `while(evaluate:, iteration:)`): The bare predicate loop; inlines directly to native LLVM IR basic blocks with zero closures and zero heap allocations for literal closures.
+- **`while { cond } { ... }`** (or `while(evaluate:, iteration:)`): The bare predicate loop; inlines directly to native LLVM IR basic blocks with zero closures and zero heap allocations for literal closures.
 - **`while([vars], { cond }, { iterate })`**: The scoped-variable loop — binds typed loop variables at block scope (e.g. `while([Int is i: 0], { i < len }, { i++; })`).
-- **`repeat(count: n, worker: { ... })`**: Executes the worker exactly `count` times.
-- **`until({ cond }, { ... })`**: The body-always-runs-once form (do-while).
-- **`times(count:, worker:)`, `range(start:, end:, worker:)`, `downto(start:, end:, worker:)`, `rangeStep(start:, end:, step:, worker:)`**: Indexed range loops passing each `Int` index to `worker(i)`.
+- **`repeat n { ... }`**: Executes the worker `n` times.
+- **`until { cond } { ... }`**: The body-always-runs-once form (do-while).
+- **`times n { (Int is i) ... }`, `range start end { (Int is i) ... }`, `downto start end { (Int is i) ... }`, `rangeStep(start:, end:, step:, worker:)`**: Indexed range loops passing each `Int` index to the worker block.
 - **`each(list:, action:)`**: Iterates `[String]` elements in order.
 - **`forever(worker:)`**: Repeats `worker() -> Boolean` until it returns `false`.
 - **`loop(vars:, evaluate:, iterate:)`** / **`Loops:run(Loop is loop, LoopControl is control)`**: Scoped loop / decoupled `base:iterator:Loop` runner.
@@ -485,13 +485,13 @@ Provides external process execution and operating system invocation:
 - **`Process:getPid() -> Int`**:
   Returns the operating system process identifier (PID) of the current running process.
 
-### `base:sys:OsDispatch` (`spec/lib/base/sys/OsDispatch.spec`)
+### `base:sys:OsDispatch` (`stdlib/src/base/sys/OsDispatch.spec`)
 Base class for OS-specific value dispatch (`linux()`, `macos()`, `windows()`):
 - **`value() -> String`**: Returns the overridden string for the current host OS (`Process:osName()`).
 - **`forOs(String is os) -> String`**: Returns the overridden string for an explicit target OS name (`'linux'`, `'macos'`, or `'windows'`).
 - **`getOsBlock(Boolean is separatePosix: false) -> String`**: Joins the OS-specific strings inside `#if defined(_WIN32)` / `#elif defined(__APPLE__) && defined(__MACH__)` / `#else` / `#endif` blocks.
 
-### `base:sys:SourceLocation` (`spec/lib/base/sys/SourceLocation.spec`)
+### `base:sys:SourceLocation` (`stdlib/src/base/sys/SourceLocation.spec`)
 Encapsulates source file provenance, line numbers, and column offsets:
 - `SourceLocation(file: String, line: Int, col: Int)`
 - `loc:getFile() -> String`
@@ -499,7 +499,7 @@ Encapsulates source file provenance, line numbers, and column offsets:
 - `loc:getCol() -> Int`
 - `loc:toString() -> String` (e.g. `"Player.spec:42:15"`)
 
-### `base:sys:StackFrame` (`spec/lib/base/sys/StackFrame.spec`)
+### `base:sys:StackFrame` (`stdlib/src/base/sys/StackFrame.spec`)
 Represents a call frame in a runtime call stack or debugging trace:
 - `StackFrame(location: SourceLocation, className: String, methodName: String)`
 - `frame:getLocation() -> SourceLocation`
@@ -577,7 +577,7 @@ local SignalBag is bag: SignalBag();
 bag:track(
 	slot: 'status',
 	emitter: status,
-	collector: status:collect(onEmit: local Function(String is next){
+	collector: status:collect(onEmit: { (String is next)
 		line('Status: ' . next);
 	})
 );
@@ -625,7 +625,7 @@ app:setRoot(root: Padding(
 		crossAlign: Align:START,
 		children: Array([
 			Label(text: 'Welcome to Suit'),
-			Button(label: 'Quit', onClick: local Function(){ app:stop(); })
+			Button(label: 'Quit', onClick: { app:stop(); })
 		])
 	)
 ));
@@ -639,9 +639,9 @@ app:run();
 | Target | Description | Path |
 |---|---|---|
 | 🏠 **Repository Root** | Project home & overview | [README.md](../../README.md) |
-| 📚 **Documentation Portal** | Docs index | [spec/README.md](../README.md) |
-| 📖 **Language Guide** | Syntax, types, and control flow | [spec/language/README.md](../language/README.md) |
-| 🛠️ **Tooling Guide** | Compiler CLI, linter, editor plugins | [spec/tooling/README.md](../tooling/README.md) |
+| 📚 **Documentation Portal** | Docs index | [docs/README.md](../README.md) |
+| 📖 **Language Guide** | Syntax, types, and control flow | [docs/language/README.md](../language/README.md) |
+| 🛠️ **Tooling Guide** | Compiler CLI, linter, editor plugins | [docs/tooling/README.md](../tooling/README.md) |
 | 📂 **Examples** | Demo programs | [examples/](../../examples) |
-| 🧪 **Tests** | Positive, negative, and compiler test suites | [spec/tests/](../tests) |
+| 🧪 **Tests** | Compiler and stdlib test suites | [compiler/tests/](../../compiler/tests), [stdlib/tests/](../../stdlib/tests) |
 

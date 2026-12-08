@@ -8,7 +8,7 @@
 
 ## Key Highlights
 
-- **Constructs Are Libraries, Not Keywords**: The grammar is frozen at **10 keywords**. Control flow (`if`, `unless`, `try`, `noneOf`, `match`, `while`, `repeat`, `until`, `times`, `range`, `each`) enters as ordinary standard-library facility classes (`as Conditional()`, `as Loops()`) whose literal-closure calls inline directly to native LLVM IR basic blocks with zero allocation.
+- **Constructs Are Libraries, Not Keywords**: The grammar is frozen at **9 keywords**. Control flow (`if`, `unless`, `try`, `noneOf`, `match`, `while`, `repeat`, `until`, `times`, `range`, `each`) enters as ordinary standard-library `as Function` facility methods (`as Conditional()`, `as Loops()`) whose infix and literal-closure calls inline directly to native LLVM IR basic blocks with zero allocation.
 - **Never Null**: `null` does not exist. Fallible lookups require explicit `default:` fallbacks or structured `Result` / `SpecError` handling.
 - **One Error Currency**: Sync expected failures return `Result[T, E]`, async/scoped operations invoke `onError(SpecError of E)`, and `try` catches unwinds inline.
 - **Full-Stack Standard Library**: Pure-Spec networking & TLS 1.3 (`base:net`), cryptography (`base:math:crypto`), JSON (`base:data`), regex & compression (`base:regex`, `base:compress`), structured concurrency (`ThreadScope`, `Task`, `Parallel`), audio (`base:audio`), TUI (`base:theo`, `base:cleo`), and a retained GPU/software-composited desktop GUI stack (`base:fabric`, `base:suit`, `base:scrap`, `base:wardrobe`, `base:mold`).
@@ -24,9 +24,9 @@ Class is HelloWorld{
 		['base', 'sys', as Output()]
 	];
 
-	replace Function is init(Map of String is args){
+	replace Function is init(Map[String, String] is args){
 		local String is name: args:getString(key: 'name', default: 'User');
-		line('Hello, ' . name);
+		line("Hello, {{name}}");
 	}
 }
 ```
@@ -40,7 +40,7 @@ merge [[String]] is using: [
 ];
 
 # Subclasses of Class inherit `as Conditional()` and `as Loops()` automatically:
-local String is grade: if({ score >= 90 }, { 'A' }, { 'B' });
+local String is grade: if { score >= 90 } then { 'A' } else { 'B' };
 
 # Predicate table matching (replaces nested if/else pyramids)
 match(when: [
@@ -57,26 +57,26 @@ Enum is Outcome {
 }
 
 match(on: res, when: [
-	Outcome:Ok:      local Function(String is data){ line('OK: ' . data); },
-	Outcome:Err:     local Function(Int is code, String is msg){ line('Err ' . (code as String) . ': ' . msg); },
+	Outcome:Ok:      { (String is data) line("OK: {{data}}"); },
+	Outcome:Err:     { (Int is code, String is msg) line("Err {{code}}: {{msg}}"); },
 	Outcome:Pending: { line('Pending...'); }
 ]);
 
 # Zero-allocation inlined loops
 while([Int is i: 0], { i < 5 }, {
-	line('count: ' . (i as String));
+	line("count: {{i}}");
 	i++;
 });
 
-repeat(count: 3, worker: {
+repeat 3 {
 	line('hello!');
-});
+}
 
-# Collection combinators
-local Array of Int is doubled: numbers:map(transform: local Function of Int(Int is n){ return n * 2; });
+# Collection combinators with block-parameter shorthand
+local [Int] is doubled: numbers:map(transform: { (Int is n) of Int return n * 2; });
 ```
 
-### The 10 Keywords
+### The 9 Keywords
 
 | Keyword | Role |
 |---|---|
@@ -86,12 +86,11 @@ local Array of Int is doubled: numbers:map(transform: local Function of Int(Int 
 | `merge` | Compose with an ancestor member (concatenate `Array`/`List` fields or delegate via `(args...)`) |
 | `held` | Class-scoped singleton member (`ClassName:member`) |
 | `is` | Bind a name to a declaration/value; equality check in comparisons |
-| `as` | Type cast, numeric/base cast (`Hex`/`Bin`/`Oct`), instance import (`as Output()`), or scoped region desugaring (`as: call;`) |
-| `of` | Parent class list (before name) or generic type parameters (after name) |
-| `to` | Second generic type parameter (`Map[K, V]`, `Result[T, E]`, `Function[A, B]`) |
+| `as` | Type cast, numeric/base cast (`Hex`/`Bin`/`Oct`), instance import (`as Output()`), infix callable modifier (`as Function`), or scoped region desugaring (`as: call;`) |
+| `of` | Parent class list (before name) or single generic type / function return parameter (`Box of T`, `Function of Int`) |
 | `return` | Return from a method (optional for a single trailing expression before `}`) |
 
-`Class` and `Enum` are declaration types, not keywords.
+`Class` and `Enum` are declaration types, not keywords. Multi-argument generics use square brackets (`Map[K, V]`, `Result[T, E]`, `Pair[A, B]`).
 
 ---
 
@@ -142,11 +141,11 @@ gdb -ex "source support/spec-gdb.py" ./helloworld_dbg
 ## Documentation
 
 - **[README-FULL.md](README-FULL.md)** — Detailed design philosophies, full feature list, module resolution, and language comparison.
-- **[Documentation Portal](spec/README.md)** — Central index for language, standard library, tooling, and style docs:
-  - **[Language Guide](spec/language/README.md)**
-  - **[Standard Library Reference](spec/packages/README.md)**
-  - **[Tooling & Compiler Guide](spec/tooling/README.md)**
-  - **[Code Style & SpecDoc Guide](spec/STYLE_GUIDE.md)**
+- **[Documentation Portal](docs/README.md)** — Central index for language, standard library, tooling, and style docs:
+  - **[Language Guide](docs/language/README.md)**
+  - **[Standard Library Reference](docs/packages/README.md)**
+  - **[Tooling & Compiler Guide](docs/tooling/README.md)**
+  - **[Code Style & SpecDoc Guide](docs/STYLE_GUIDE.md)**
 - **[DEPENDENCIES.md](DEPENDENCIES.md)** — Build and runtime dependencies across Linux, macOS, and Windows.
 - **[README-PERFORMANCE.md](README-PERFORMANCE.md)** — Cross-language benchmarks (`support/run_benchmarks.sh`).
 

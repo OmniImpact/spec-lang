@@ -50,4 +50,4 @@ The `base` namespace provides Spec's complete standard library. Every package be
 | Package | Summary | Docs |
 |---|---|---|
 | `base:tooling` | Pure-Spec APIs for `build`, `init`, `lint` (+ `lint:rules`), `unit`, `lsp`, `debug` | [README](tooling/README.md) |
-| `base:stitch` | Pure-Spec document, rich-text, and layout engine (`spec/lib/base/stitch/`) | `stitch/` |
+| `base:stitch` | Pure-Spec document, rich-text, and layout engine (`stdlib/src/base/stitch/`) | `stitch/` |

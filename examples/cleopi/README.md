@@ -1,6 +1,6 @@
 # CleoPi
 
-Multi-threaded Monte Carlo π estimator with a live [`base:cleo`](../../spec/lib/base/cleo/README.md) terminal dashboard showing the unit-circle domain, active worker markers, throughput, and progress.
+Multi-threaded Monte Carlo π estimator with a live [`base:cleo`](../../stdlib/src/base/cleo/README.md) terminal dashboard showing the unit-circle domain, active worker markers, throughput, and progress.
 
 ## Highlights
 

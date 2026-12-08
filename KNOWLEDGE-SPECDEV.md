@@ -109,10 +109,10 @@ check, and emit the NEXT generation's sources. Consequences:
 
 - Spec sources: tab indentation, one statement per line. Match the
   surrounding code exactly.
-- Control flow calls (`if`, `while`, `until`) prefer shorthand
-  positional arguments (`if({ cond }, { then })`, `while({ cond }, { step })`);
+- Control flow calls (`if`, `unless`, `while`, `until`, `repeat`, `times`, `range`, `downto`)
+  prefer `as Function` infix notation (`if { cond } then { ... }`, `while { cond } { step }`);
   regular domain method calls use named arguments (`get(index: i, default: '')`).
-  Never mix positional and named arguments in the same call (§I.3).
+  Never mix positional and named arguments in the same parenthesized call (§I.3).
 - The emitted LLVM IR or C PAL lives inside string literals / heredocs:
   verify the generated IR/C compiles by emitting (`--emit-llvm` / `--emit-runtime`)
   and eyeballing the changed region before bootstrapping. Note that `'''...'''`
@@ -281,7 +281,7 @@ check, and emit the NEXT generation's sources. Consequences:
   zero warnings.
 - **Linter layout**: `utilities/speclint/` holds the CLI entry program
   (`SpecLint.spec`, `cli.json`, `speclint.json`, and `tests/TestSpecLintFix.spec`),
-  while the reusable lint engine and rules live in `spec/lib/base/tooling/lint/`
+  while the reusable lint engine and rules live in `tooling/src/base/tooling/lint/`
   (`Linter.spec`, `LintIssue.spec`, `LintRule.spec`, `LintRunner.spec`,
   `SourceMasker.spec`, `FixApplier.spec`, and `rules/*.spec`).
   `spec/tests/lang/TestSpeclint.spec` and `utilities/speclint/tests/TestSpecLintFix.spec`
@@ -403,22 +403,22 @@ legible, and fast:
 - **Replace if-else cascades with `match` & `unless`/`noneOf`**:
   - For discrete values, variant enums, or strings: `match(on: val, when: [ ... ])`.
   - For multi-condition ladders: `match(when: [ { c1 }: { a1 }, { c2 }: { a2 }, else: { fallback } ])` (zero-allocation C11 else-if chain).
-  - Use `unless({ cond }, { ... })` for negated guards and `noneOf(checks: [...])` for multi-flag false checks.
+  - Use `unless { cond } then { ... }` for negated guards and `noneOf(checks: [...])` for multi-flag false checks.
 - **Use dedicated loop structures**:
-  - `while({ cond }, { ... })` or scoped `while([Int is i: 0], { i < limit }, { ... i++; })` for stateful iteration.
-  - `times(count: n, worker: local Function(Int is i){ ... })`, `range(start:, end:, worker:)`, `downto(start:, end:, worker:)`, `rangeStep(start:, end:, step:, worker:)` for indexed ranges.
-  - `repeat(count: n, worker: { ... })` for index-free count loops; `until({ cond }, { ... })` for post-test; `each(list:, action:)` for `[String]`; `forever(worker:)` for `Boolean`-terminated loops.
+  - `while { cond } { ... }` or scoped `while([Int is i: 0], { i < limit }, { ... i++; })` for stateful iteration.
+  - `times n { (Int is i) ... }`, `range start end { (Int is i) ... }`, `downto start end { (Int is i) ... }`, `rangeStep(start:, end:, step:, worker:)` for indexed ranges.
+  - `repeat n { ... }` for index-free count loops; `until { cond } { ... }` for post-test; `each(list:, action:)` for `[String]`; `forever(worker:)` for `Boolean`-terminated loops.
 - **Enums, `held` constants, and UI composition**:
   - Use `Enum` (simple/value or payload sum types) and `held` constants over raw strings or magic numbers so `match` exhaustiveness and type checking catch drift at compile time.
   - Keep UI views composable: small `Node`/`Widget` subviews and private `local Function of Node` section builders, with MVVM separating `model/`, `util/`, `vm/`, and `view/`.
-- **Positional shorthand for conditionals**:
-  - Single branch: `if({ cond }, { ... })`.
-  - Two branches: `if({ cond }, { ... }, { ... })`.
-  - Value-yielding expressions: `local T is res: if({ cond }, { val1 }, { val2 });`.
+- **Infix notation for conditionals**:
+  - Single branch: `if { cond } then { ... }`.
+  - Two branches: `if { cond } then { ... } else { ... }`.
+  - Value-yielding expressions: `local T is res: if { cond } then { val1 } else { val2 };`.
   - Direct returns: return `match` or `if` expressions directly rather
     than mutating temporary variables and returning after.
 - **Argument discipline**: Never mix positional and named forms in one
-  call (e.g. `if({ cond }, { then }, else: { ... })` is rejected by §I.3).
+  parenthesized call (e.g. `if({ cond }, { then }, else: { ... })` is rejected by §I.3).
 
 ### Traps on record
 

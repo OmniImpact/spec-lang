@@ -27,18 +27,19 @@ Strictly typed, class-based, never-null, tab-indented, self-hosted (`compiler/sr
 - `support/` — non-Spec editor/IDE plugins (`jetbrains/`, `textmate/`, `spec-kate.xml`), GDB/DAP scripts, and cross-language benchmarks.
 
 ## Grammar, Types & Metadata
-- **Keywords (frozen at 10)**: `local` `contained` `replace` `merge` `held` `is` `as` `of` `to` `return`.
+- **Keywords (frozen at 9)**: `local` `contained` `replace` `merge` `held` `is` `as` `of` `return`.
 - **Declaration types (not keywords)**: `Class`, `Enum`. Conversion targets of `as`: `Hex`, `Bin`, `Oct`.
 - **Primitives**: `Int` `Int8` `Int16` `Int32` `Int128` `ISize` `Byte` `UInt8` `UInt16` `UInt32` `UInt64` `UInt128` `USize` `Float` `Float32` `Boolean` `Rune` `RawPtr` `Void` `Str` `String` `Function` `Any` `[T]` (`List of T`).
 - **Syntax**: `<modifiers> <Type> is <name>`.
-  - Class: `Class of Parent1, Parent2 is Name of T { ... }` (`of` before name = parents; `of` after name = generics).
+  - Class: `Class of Parent1, Parent2 is Name of T { ... }` or `Class is Name[T1, T2: Default] { ... }` (`of` before name = parents; `of` or `[...]` after name = generics).
   - Field/local: `local Int is count: 0;` (uninitialized fields must be set in `init`; `[T]` auto-initializes to `[]`).
-  - Default & merged `init`: omitting `init` inherits `Class:init(Map of String to Any is *args)`, which auto-assigns named arguments matching field names & types (`Issue(line: 42, message: 'err')`). Use `merge Function is init(Map of String to Any is *args){ (args); ... }` to keep auto-assignment and run post-init setup; use `replace Function is init(...)` for strict typed constructors with explicit `:field: param;` assignments.
-  - Method: `replace Function of Ret is name(Type is param: defaultVal){ ... }`. Single/trailing expression before `}` auto-returns and may omit `;` (parenthesized `||` at block start needs explicit `return`).
+  - Default & merged `init`: omitting `init` inherits `Class:init(Map[String, Any] is *args)`, which auto-assigns named arguments matching field names & types (`Issue(line: 42, message: 'err')`). Use `merge Function is init(Map[String, Any] is *args){ (args); ... }` to keep auto-assignment and run post-init setup; use `replace Function is init(...)` for strict typed constructors with explicit `:field: param;` assignments.
+  - Method / `as Function` infix: `replace Function of Ret is name(Type is param: defaultVal){ ... }`, or `as Function is ...` for infix-callable DSL methods (`if { c } then { ... } else { ... }`). Single/trailing expression before `}` auto-returns and may omit `;` (parenthesized `||` at block start needs explicit `return`).
+  - Block-parameter shorthand: `{ (Type is name) [of Ret] ... }` (alternative to `local Function [of Ret](Type is name){ ... }`).
   - **Typed loader metadata** (use `[[String]]`, not `Array of Array of String`):
     - `replace [String] is namespace: ['pkg', 'sub'];`
     - `replace [[String]] is using: [...];` or `merge [[String]] is using: [...];` (subclasses of `Class` inherit `as Conditional()` + `as Loops()` via `merge`)
-    - `replace Map of Any to Function is castable: [Target: method];`
+    - `replace Map[Any, Function] is castable: [Target: method];`
 - **Operators**: `++ --`; `+ - * / %`; `& | ^ << >> ~`; `.` (concat); `== != < <= > >= is`; `&& || !`; `as`.
 - **Strings**: `"..."` (escapes + `{{expr}}`), `'...'` (raw), `'''...'''` (raw multiline), ```` ```...{{expr}}...``` ```` (interpolated multiline).
 - **Visibility & Overrides**: none = public; `local` = private; `contained` = protected + final. `replace` mandatory on public overrides. `merge` concatenates Array/List fields or delegates methods via `(args...)`. `held` = class-scoped singleton (`ClassName:member`).
@@ -57,28 +58,28 @@ merge [[String]] is using: [
 - `['pkg', '*']` imports all classes in a namespace. Directories are organization only; `namespace` is identity.
 
 ## Control Flow (`base:sys:Conditional` & `base:sys:Loops`)
-**Always use bare `Conditional` and `Loops` constructs via `as Conditional()` / `as Loops()` (inherited from `Class`!). Never mix positional and named args in one call.**
+**Always use bare `Conditional` and `Loops` constructs via `as Conditional()` / `as Loops()` (inherited from `Class`!). Prefer infix notation for `as Function` control-flow methods; never mix positional and named args in parenthesized calls.**
 - **Conditionals (`Conditional`)**:
-  - `if({ cond }, { then })` / `if({ cond }, { then }, { else })` / `if({ cond }, { then }, { else }, { finally })` — value-yielding when both arms yield same type.
-  - `unless({ cond }, { then })` / `unless({ cond }, { then }, { else })` — negated condition.
-  - `try({ body }, local Function of Any(SpecError is err){ fallback })` — inline unwind guard.
+  - `if { cond } then { ... }` / `if { cond } then { ... } else { ... }` / `if { cond } then { ... } else { ... } finally { ... }` — value-yielding when both arms yield same type.
+  - `unless { cond } then { ... }` / `unless { cond } then { ... } else { ... }` — negated condition.
+  - `try({ body }, { (SpecError is err) of Any fallback })` — inline unwind guard.
   - `noneOf(checks: [a, b, c])` — true iff all booleans are false (short-circuits on literal arrays).
-  - `match(on: val, when: [ A: { ... }, [B, C]: { ... }, else: { ... } ])` — enum match is exhaustiveness-checked; payload arms bind variant fields (`Enum:Variant: local Function(T is x){ ... }`).
+  - `match(on: val, when: [ A: { ... }, [B, C]: { ... }, else: { ... } ])` — enum match is exhaustiveness-checked; payload arms bind variant fields (`Enum:Variant: { (T is x) ... }`).
   - `match(when: [ { x < 0 }: { ... }, { x == 0 }: { ... }, else: { ... } ])` — flat predicate ladder (replaces nested `if/else`).
 - **Loops (`Loops` — literal closures inline to zero-alloc LLVM IR loops)**:
-  - `while({ cond }, { body })`
+  - `while { cond } { body }`
   - Scoped-var while: `while([Int is i: 0], { i < n }, { ... i++; })`
   - `loop(vars: ..., evaluate: { cond }, iterate: { body })`
-  - `repeat(count: n, worker: { ... })` — fixed count, no index.
-  - `until({ cond }, { body })` — post-test (runs body at least once).
-  - `times(count: n, worker: local Function(Int is i){ ... })` — `0..n-1`.
-  - `range(start: a, end: b, worker: local Function(Int is i){ ... })` — `[a, b)`.
-  - `downto(start: a, end: b, worker: local Function(Int is i){ ... })` — `[a, b]` descending.
-  - `rangeStep(start: a, end: b, step: s, worker: local Function(Int is i){ ... })`
-  - `each(list: xs, action: local Function(String is s){ ... })` — `[String]` iteration.
-  - `forever(worker: local Function of Boolean(){ ... })` — repeats until `false`.
+  - `repeat n { ... }` — fixed count, no index.
+  - `until { cond } { body }` — post-test (runs body at least once).
+  - `times n { (Int is i) ... }` — `0..n-1`.
+  - `range a b { (Int is i) ... }` — `[a, b)`.
+  - `downto a b { (Int is i) ... }` — `[a, b]` descending.
+  - `rangeStep(start: a, end: b, step: s, worker: { (Int is i) ... })`
+  - `each(list: xs, action: { (String is s) ... })` — `[String]` iteration.
+  - `forever(worker: { () of Boolean ... })` — repeats until `false`.
   - `run(loop: myLoop, control: myCtrl)` — `base:iterator:Loop` + `LoopControl`.
-  - `Parallel:run(scope: s, threads: n, iterations: count, worker: local Function(Int is threadIndex, Int is count){ ... })` (or `Parallel:runScoped(threads: n, iterations: count, worker: ...)`).
+  - `Parallel:run(scope: s, threads: n, iterations: count, worker: { (Int is threadIndex, Int is count) ... })` (or `Parallel:runScoped(threads: n, iterations: count, worker: ...)`).
 - **Scoped region desugaring (`as`)**: `as: call(...);` or `as (T is x): call(...);` passes the rest of the block as the trailing callback arg.
 
 ## Enums & Constants Discipline
@@ -91,7 +92,7 @@ merge [[String]] is using: [
   Provides `:name()`, `:ordinal()`, `:value()`, `:of(v:)`, `:values()`. Do NOT add methods to a value enum if you need `:value()` (methods trigger Enhanced Enum desugaring).
 - **Enhanced / Sum-Type Enums**:
   ```spec
-  Enum is Result of T to E {
+  Enum is Result[T, E: Any] {
   	Ok(T is value),
   	Err(SpecError of E is error)
   }
@@ -102,8 +103,8 @@ merge [[String]] is using: [
 ## Collections & Data
 - **`[T]` (`List of T`)**: `[]`, `['a', 'b']`, `push(item:)`, `get(index:)`, `set(index:, item:)`, `pop()`, `length()`, `clear()` (for `join`/`each`/`map`/`filter`/`fold`, use `Array of T`).
 - **`Array of T`**: `Array()`, `Array(['a'])`, `add(item:)`, `get(index:, default:)`, `set(index:, item:)`, `removeAt(index:, default:)`, `slice(start:, end:)`, `pop(default:)`, `length()`, `clear()`, `join(separator:)`, `each(action:)`, `map(transform:)`, `filter(predicate:)`, `fold(initial:, accumulate:)`, `count(predicate:)`, `any(predicate:)`. *(Note: `Array:add` with an `Array` concatenates elements — use indexed `set` on pre-sized slots for nested arrays.)*
-- **`Map of K to V`**: `[:]`, `['k': v]`, `getString(key:, default:)`, `getInt`, `getFloat`, `getBool`, `get(key:, default:)`, `getChecked(key:)`, `set(key:, value:)`, `has(key:)`, `remove(key:)`, `keys()`, `length()`, `each(action:)`, `filter(predicate:)`, `any(predicate:)`, `count(predicate:)`.
-- **`Json`** (`['base', 'data', as Json()]`): `parseObjectText(text:) -> Map of String to Any`, `parseArrayText(text:) -> Array of Any`, `stringify(value:) -> String`, `format(value:) -> String`.
+- **`Map[K, V]`** (`K` defaults to `String` via `Map[K: String, V]`): `[:]`, `['k': v]`, `getString(key:, default:)`, `getInt`, `getFloat`, `getBool`, `get(key:, default:)`, `getChecked(key:)`, `set(key:, value:)`, `has(key:)`, `remove(key:)`, `keys()`, `length()`, `each(action:)`, `filter(predicate:)`, `any(predicate:)`, `count(predicate:)`.
+- **`Json`** (`['base', 'data', as Json()]`): `parseObjectText(text:) -> Map[String, Any]`, `parseArrayText(text:) -> Array of Any`, `stringify(value:) -> String`, `format(value:) -> String`.
 
 ## UI Architecture & Composition (`suit`/`scrap`/`wardrobe` & `theo`)
 - **Composition over monoliths**: break views into small, focused view classes and private `local Function of Node` (or `Widget` for Theo) builder helpers so `build()` / `ui()` stays a flat declarative layout tree (`Column`, `Row`, `Stack`, `Grid`, `Padding`, `NavStack`, `Panel`, `ScrollView`).

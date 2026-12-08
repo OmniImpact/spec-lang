@@ -33,7 +33,7 @@ This document establishes the official code style conventions, architectural idi
 
 ## 1. Core Design Principles
 
-1. **Minimalist Grammar**: Spec relies on only **10 keywords** (`local`, `contained`, `replace`, `merge`, `held`, `is`, `as`, `of`, `return`) and core primitive types (`Int`, `Int8`–`Int128`, `ISize`, `Byte`/`UInt8`–`UInt128`, `USize`, `Float`/`Float32`, `Boolean`, `Rune`, `RawPtr`, `Void`, `String`, `Function`, `Any`). Control flow (`if`, `match`, `while`, `repeat`, `until`) is served as library methods on standard providers (`Conditional`, `Loops`), inlined to zero-allocation native LLVM IR basic blocks by the compiler.
+1. **Minimalist Grammar**: Spec relies on only **9 keywords** (`local`, `contained`, `replace`, `merge`, `held`, `is`, `as`, `of`, `return`) and core primitive types (`Int`, `Int8`–`Int128`, `ISize`, `Byte`/`UInt8`–`UInt128`, `USize`, `Float`/`Float32`, `Boolean`, `Rune`, `RawPtr`, `Void`, `String`, `Function`, `Any`). Control flow (`if`, `unless`, `match`, `while`, `repeat`, `until`, `times`, `range`, `downto`) is served as `as Function` library methods on standard providers (`Conditional`, `Loops`), inlined to zero-allocation native LLVM IR basic blocks by the compiler.
 2. **Never Null**: Null does not exist in Spec grammar or runtime. Every potentially fallible lookup, query, or extraction accepts a caller-provided `default` fallback or returns an empty representation.
 3. **Decoupled Iteration & Modern Control Flow**: Spec has no primitive `while`, `for`, `if`, or `break` keywords. Iteration and branching are provided by `Loops` and `Conditional` in `base:sys`, merged directly into scope with `as` (`['base', 'sys', as Loops()]`, `['base', 'sys', as Conditional()]`).
 4. **Declarative & English-Like**: Code reads as explicit statements of intent: `local String is name: "Hero";`, `Function of Boolean is isAlive()`.
@@ -64,7 +64,7 @@ Spec follows the **One True Brace Style (OTBS)**:
   ```spec
   Class is Player{
   replace Function is takeDamage(Int is amount){
-  if({ amount > 0 }, {
+  if { amount > 0 } then {
   ```
 * Closing braces `}` sit on their **own line**, aligned with the indentation of the enclosing construct.
 
@@ -137,7 +137,7 @@ replace [[String]] is using: [
 ```
 
 #### Conditionals & Matching
-* Use positional shorthand for `if`: `if({ cond }, { ... })` and `if({ cond }, { then }, { else })`.
+* Prefer **infix notation** for `as Function` control flow (`if { cond } then { ... }`, `if { cond } then { ... } else { ... }`, `unless { cond } then { ... }`).
 * Prefer `match(when: ...)` over nested if-else ladders:
   ```spec
   match(when: [
@@ -157,11 +157,11 @@ replace [[String]] is using: [
   	i++;
   });
   ```
-* Use `repeat` for fixed count repetitions without an index:
+* Use `repeat` in infix form for fixed count repetitions without an index:
   ```spec
-  repeat(count: 10, worker: {
+  repeat 10 {
   	line("Tick");
-  });
+  }
   ```
 * Complex asynchronous or decoupled loop lifecycles extend `base:iterator:Loop` and execute via `Loops:run(loop:, control:)`.
 
@@ -180,7 +180,7 @@ replace [[String]] is using: [
   ```
   Each entry is pure package segments plus the class to load; an entry
   ending at the package imports the whole package.
-* **One Primary Class Per File**: The primary class name must match the file name (e.g. `spec/lib/base/sys/SourceLocation.spec` defines `Class is SourceLocation`). The declared namespace — not the directory — is what makes the file's package.
+* **One Primary Class Per File**: The primary class name must match the file name (e.g. `stdlib/src/base/sys/SourceLocation.spec` defines `Class is SourceLocation`). The declared namespace — not the directory — is what makes the file's package.
 
 ---
 
@@ -279,10 +279,10 @@ Class is SourceLocation{
 	## local String is s: loc:toString(); # Returns "Player.spec:42:15"
 	## ```
 	replace Function of String is toString(){
-		if({ file:length() > 0 }, {
-			return file . ":" . (line as String) . ":" . (col as String);
-		});
-		return (line as String) . ":" . (col as String);
+		if { file:length() > 0 } then {
+			return "{{file}}:{{line}}:{{col}}";
+		}
+		return "{{line}}:{{col}}";
 	}
 }
 ```

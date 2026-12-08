@@ -1,6 +1,6 @@
 # TheoEdit
 
-Multi-screen terminal text editor and directory browser built on [`base:theo`](../../spec/lib/base/theo/README.md).
+Multi-screen terminal text editor and directory browser built on [`base:theo`](../../stdlib/src/base/theo/README.md).
 
 ## Highlights
 

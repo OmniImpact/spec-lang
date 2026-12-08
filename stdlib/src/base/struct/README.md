@@ -10,7 +10,7 @@ Generic, growable, never-null collections, trees, and sorting utilities. All con
 
 - [`List`](List.spec) (`[T]`) — Lightweight growable list (`push`, `get`, `set`, `pop`, `length`, `clear`, `join`, `each`, `map`, `filter`, `fold`), plus `List of Byte` binary helpers (`appendBytes`, `pushU16BE` / `pushU32BE` / `pushU32LE`, `readU16BE` / `readU32BE` / `readU32LE`).
 - [`Array`](Array.spec) — Dynamic generic array (`[a, b, c]`) with `add`, `get(index:, default:)`, `set`, `removeAt`, `slice`, `pop(default:)`, `each`, `map`, `filter`, `fold`, `count`, `any`, `all`, `none`, `find`, `take`, `drop`, `reverse`.
-- [`Map`](Map.spec) (`Map of K to V`) — Growing open-addressed hash table (`[:]`, `['k': v]`, `m['k']`) with typed fallbacks (`getString`, `getInt`, `getFloat`, `getBool`), `get(key:, default:)`, `set`, `has`, `remove`, `keys`, `each`, `filter`, `any`, `count`.
+- [`Map`](Map.spec) (`Map[K: String, V]`) — Growing open-addressed hash table (`[:]`, `['k': v]`, `m['k']`) with typed fallbacks (`getString`, `getInt`, `getFloat`, `getBool`), `get(key:, default:)`, `set`, `has`, `remove`, `keys`, `each`, `filter`, `any`, `count`.
 
 ## Queues, Sets, Trees & Sorting
 
@@ -31,9 +31,9 @@ merge [[String]] is using: [
 ];
 
 local Array of Int is nums: [1, 2, 3, 4, 5, 6];
-local Array of Int is evens: nums:filter(predicate: local Function of Boolean(Int is n){ n % 2 == 0 });
-local Int is sum: evens:fold(initial: 0, accumulate: local Function of Int(Int is acc, Int is n){ acc + n });
+local Array of Int is evens: nums:filter(predicate: { (Int is n) of Boolean n % 2 == 0 });
+local Int is sum: evens:fold(initial: 0, accumulate: { (Int is acc, Int is n) of Int acc + n });
 
-local Map of String to Int is counts: ['apples': 2, 'oranges': 5];
+local Map[String, Int] is counts: ['apples': 2, 'oranges': 5];
 local Int is apples: counts:getInt(key: 'apples', default: 0);
 ```
