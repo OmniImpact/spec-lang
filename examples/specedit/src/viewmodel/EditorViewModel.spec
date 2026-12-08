@@ -897,7 +897,7 @@ Class of BaseViewModel is EditorViewModel{
 			}
 			return true;
 		}
-		if { key == 104 || key == 72 } then { requestReplace(); return true; }
+		if { key == 114 || key == 82 } then { requestReplace(); return true; }
 		if { key == 110 || key == 78 } then { newDocument(); return true; }
 		if { key == 111 || key == 79 } then { requestOpen(); return true; }
 		if { key == 115 || key == 83 } then {

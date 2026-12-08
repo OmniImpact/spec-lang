@@ -119,7 +119,7 @@ Class is SpecEditMenus{
 	}
 
 	held Function of MenuEntry is replace(Boolean is enabled: false, Function is onSelect: local Function(){}){
-		return SpecEditMenus:action(label: SpecEditStrings:ITEM_REPLACE_LABEL, shortcut: 'Ctrl+H', enabled: enabled, onSelect: onSelect);
+		return SpecEditMenus:action(label: SpecEditStrings:ITEM_REPLACE_LABEL, shortcut: 'Ctrl+R', enabled: enabled, onSelect: onSelect);
 	}
 
 	held Function of MenuEntry is wrap(Boolean is checked: false, Function is onSelect: local Function(){}){

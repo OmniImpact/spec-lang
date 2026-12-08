@@ -74,13 +74,6 @@ Class of BaseView is FileSearchPopoverView{
 				runSearch();
 			}
 		);
-		local Button is closeBtn: (
-			label: SpecEditStrings:FIND_CLOSE_LABEL,
-			compact: true,
-			onClick: local Function(){
-				close();
-			}
-		);
 
 		locationDropdown: SelectDropdown();
 		filterInput: TextInput(
@@ -101,10 +94,9 @@ Class of BaseView is FileSearchPopoverView{
 
 		local Row is hdrRow: (
 			gapPt: 6.0,
-			flexFlags: Array([true, false]),
+			flexFlags: Array([true]),
 			children: Array([
-				Label(text: SpecEditStrings:FILE_SEARCH_TITLE, style: TextStyle:SUBTITLE, useTextStyle: true),
-				closeBtn
+				Label(text: SpecEditStrings:FILE_SEARCH_TITLE, style: TextStyle:SUBTITLE, useTextStyle: true)
 			])
 		);
 		local Row is queryRow: (

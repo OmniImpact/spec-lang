@@ -146,8 +146,8 @@ Class of SpecUnitTest is TestSpecEdit{
 		ev:findReplaceBar:refreshMatches(jumpToNearest: true);
 		Assert:areEqualString('1 of 1', ev:findReplaceBar:countLabel:text);
 
-		# Switch to Replace mode (Ctrl+H when in Find mode expands Replace row)
-		Assert:isTrue(vm:handleShortcut(key: 104, ctrl: true, shift: false));
+		# Switch to Replace mode (Ctrl+R when in Find mode expands Replace row)
+		Assert:isTrue(vm:handleShortcut(key: 114, ctrl: true, shift: false));
 		Assert:isTrue(ev:findReplaceBar:open);
 		Assert:isTrue(ev:findReplaceBar:replaceMode);
 
@@ -156,8 +156,8 @@ Class of SpecUnitTest is TestSpecEdit{
 		Assert:isTrue(ev:editorBody:lineText(index: 0):startsWith(prefix: 'omega'));
 		Assert:areEqualString('No results', ev:findReplaceBar:countLabel:text);
 
-		# Ctrl+H again closes Replace panel
-		Assert:isTrue(vm:handleShortcut(key: 104, ctrl: true, shift: false));
+		# Ctrl+R again closes Replace panel
+		Assert:isTrue(vm:handleShortcut(key: 114, ctrl: true, shift: false));
 		Assert:isFalse(ev:findReplaceBar:open);
 
 		# 2. File Search across files popover

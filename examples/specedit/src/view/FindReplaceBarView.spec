@@ -22,12 +22,16 @@ Class of BaseView is FindReplaceBarView{
 	Button is caseBtn: ();
 	Button is wordBtn: ();
 	Button is regexBtn: ();
-	Button is toggleReplaceBtn: ();
+	Switch is replaceSwitch: ();
 	Button is prevBtn: ();
 	Button is nextBtn: ();
 	Button is replaceBtn: ();
 	Button is replaceAllBtn: ();
-	Row is replaceRow: ();
+	Grid is formGrid: (columns: 3, colGapPt: 6.0, rowGapPt: 4.0, fitColumns: true);
+	Row is switchCell: ();
+	Row is findActionsCell: ();
+	Label is replaceLabelCell: ();
+	Row is replaceActionsCell: ();
 
 	Boolean is open: false;
 	Boolean is replaceMode: false;
@@ -48,16 +52,22 @@ Class of BaseView is FindReplaceBarView{
 		:vm: vm;
 		:editorBody: editorBody;
 
-		toggleReplaceBtn: Button(
-			label: '>',
-			compact: true,
-			tooltip: SpecEditStrings:TOOLTIP_TOGGLE_REPLACE,
-			onClick: local Function(){
-				setReplaceMode(next: !replaceMode);
+		replaceSwitch: Switch(
+			checked: false,
+			onChange: local Function(Boolean is next){
+				setReplaceMode(next: next);
 			}
+		);
+		switchCell: Row(
+			gapPt: 4.0,
+			children: Array([
+				replaceSwitch,
+				Label(text: SpecEditStrings:REPLACE_ONE_LABEL, muted: true)
+			])
 		);
 		findInput: TextInput(
 			placeholder: SpecEditStrings:FIND_PLACEHOLDER,
+			minWidthPt: 220.0,
 			clearable: true,
 			onChange: local Function(String is _next){
 				refreshMatches(jumpToNearest: true);
@@ -125,20 +135,19 @@ Class of BaseView is FindReplaceBarView{
 			}
 		);
 		local Button is closeBtn: (
-			label: SpecEditStrings:FIND_CLOSE_LABEL,
+			label: '×',
 			compact: true,
+			padXPt: 3.0,
+			padYPt: 0.0,
 			tooltip: SpecEditStrings:TOOLTIP_FIND_CLOSE,
 			onClick: local Function(){
 				close();
 			}
 		);
 
-		local Row is findRow: (
+		findActionsCell: Row(
 			gapPt: 4.0,
-			flexFlags: Array([false, true, false, false, false, false, false, false, false]),
 			children: Array([
-				toggleReplaceBtn,
-				findInput,
 				countLabel,
 				caseBtn,
 				wordBtn,
@@ -149,8 +158,10 @@ Class of BaseView is FindReplaceBarView{
 			])
 		);
 
+		replaceLabelCell: Label(text: '', muted: true);
 		replaceInput: TextInput(
 			placeholder: SpecEditStrings:REPLACE_PLACEHOLDER,
+			minWidthPt: 220.0,
 			clearable: true,
 			onSubmit: local Function(String is _val){
 				replaceOne();
@@ -172,24 +183,19 @@ Class of BaseView is FindReplaceBarView{
 				replaceAll();
 			}
 		);
-		replaceRow: Row(
+		replaceActionsCell: Row(
 			gapPt: 4.0,
-			flexFlags: Array([false, true, false, false]),
-			children: Array([
-				Label(text: '  '),
-				replaceInput,
-				replaceBtn,
-				replaceAllBtn
-			])
+			children: Array([replaceBtn, replaceAllBtn])
 		);
-		replaceRow:setVisible(next: false);
 
-		local Column is bodyCol: (
-			gapPt: 4.0,
-			flexFlags: Array([false, false]),
-			children: Array([findRow, replaceRow])
+		formGrid: Grid(
+			columns: 3,
+			colGapPt: 6.0,
+			rowGapPt: 4.0,
+			fitColumns: true,
+			children: Array([switchCell, findInput, findActionsCell])
 		);
-		container: Panel(paddingPt: 6.0, child: bodyCol);
+		container: Panel(paddingPt: 6.0, child: formGrid);
 		container:setVisible(next: false);
 	}
 
@@ -209,8 +215,17 @@ Class of BaseView is FindReplaceBarView{
 
 	local Function is setReplaceMode(Boolean is next){
 		replaceMode: next;
-		toggleReplaceBtn:label: if({ next }, { 'v' }, { '>' });
-		replaceRow:setVisible(next: next);
+		replaceSwitch:checked: next;
+		if { next } then {
+			formGrid:setChildren(children: Array([
+				switchCell, findInput, findActionsCell,
+				replaceLabelCell, replaceInput, replaceActionsCell
+			]));
+		} else {
+			formGrid:setChildren(children: Array([switchCell, findInput, findActionsCell]));
+		}
+		formGrid:applyTheme(theme: formGrid:activeTheme);
+		formGrid:setScale(scale: formGrid:activeScale);
 		updateButtons();
 		container:markLayoutDirty();
 	}
