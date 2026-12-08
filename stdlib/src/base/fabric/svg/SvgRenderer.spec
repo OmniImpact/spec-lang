@@ -19,10 +19,10 @@ Class is SvgRenderer{
 	held SvgRenderer is shared: ();
 
 	Bundle is bundle: ();
-	Map of SvgDoc is docCache: Map:init();
-	Map of SvgBitmap is bitmapCache: Map:init();
-	Map of SvgAsset is bundleCache: Map:init();
-	Map of Boolean is pendingKeys: Map:init();
+	Map of SvgDoc is docCache: Map();
+	Map of SvgBitmap is bitmapCache: Map();
+	Map of SvgAsset is bundleCache: Map();
+	Map of Boolean is pendingKeys: Map();
 	Boolean is asyncEnabled: false;
 	Channel of SvgRasterJob is reqChannel: Channel:unbounded();
 	Channel of SvgRasterResult is doneChannel: Channel:unbounded();
@@ -30,10 +30,10 @@ Class is SvgRenderer{
 	## Initializes a new [SvgRenderer] instance.
 	replace Function is init(){
 		bundle: Bundle();
-		docCache: Map:init();
-		bitmapCache: Map:init();
-		bundleCache: Map:init();
-		pendingKeys: Map:init();
+		docCache: Map();
+		bitmapCache: Map();
+		bundleCache: Map();
+		pendingKeys: Map();
 	}
 
 	## Enables or disables asynchronous off-thread SVG rasterization.

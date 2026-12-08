@@ -5,6 +5,7 @@ Class of LintRule is InitShorthandRule{
 	replace [String] is namespace: ['base', 'tooling', 'lint', 'rules'];
 
 	merge [[String]] is using: [
+		['base', 'compiler', 'ast', Parameter],
 		['base', 'text', TextEdit],
 		['base', 'tooling', 'lint', [LintRule, SourceMasker]]
 	];
@@ -72,13 +73,30 @@ Class of LintRule is InitShorthandRule{
 		local Int is mi: 0;
 		while { mi < classDef:members:length() } {
 			local Member is m: classDef:members:get(index: mi);
+			if { m:kind == MemberKind:FIELD && m:hasInit } then {
+				if { classDef:baseClass != 'Enum' } then {
+					local Int is prevLine: currentLine;
+					if { m:line > 0 } then { currentLine: m:line; }
+					checkExpression(expr: m:initExpr, issues: issues);
+					currentLine: prevLine;
+				}
+			}
 			if { m:kind == MemberKind:METHOD } then {
-				if { m:name != 'init' } then {
-					local Int is si: 0;
-					while { si < m:body:length() } {
-						checkStatement(stmt: m:body:get(index: si), issues: issues);
-						si++;
+				local Int is pi: 0;
+				while { pi < m:params:length() } {
+					local Parameter is p: m:params:get(index: pi);
+					if { p:hasDefault } then {
+						local Int is prevLine: currentLine;
+						if { m:line > 0 } then { currentLine: m:line; }
+						checkExpression(expr: p:defaultExpr, issues: issues);
+						currentLine: prevLine;
 					}
+					pi++;
+				}
+				local Int is si: 0;
+				while { si < m:body:length() } {
+					checkStatement(stmt: m:body:get(index: si), issues: issues);
+					si++;
 				}
 			}
 			if { m:kind == MemberKind:CLASS } then {
@@ -92,7 +110,7 @@ Class of LintRule is InitShorthandRule{
 	replace Function is checkExpression(Expression is expr, [LintIssue] is issues){
 		match expr when [
 			Expression:Call: local Function(CallData is cd){
-				if { cd:name == 'init' } then {
+				if { !cd:isImplicitCtor && cd:name == 'init' } then {
 					match cd:target when [
 						Expression:Ident: local Function(String is tname){
 							if { tname != ':' && tname != curClassName } then {
