@@ -86,7 +86,7 @@ Class of SpecUnitTest is TestSpecInit{
 
 		local String is appManifestRaw: fileReadResult(path: "{{appDir}}/specinit_app_{{pid}}.json"):unwrapOr(default: '');
 		local Any is parsedApp: Json:parse(text: appManifestRaw);
-		Assert:areEqualString('src/Main.spec', Json:getString(obj: parsedApp, key: 'source', default: ''));
+		Assert:areEqualString('src/Main.spec', Json:getString(obj: parsedApp, key: 'source'));
 
 		# Without --force, re-running on existing project must fail cleanly (exit 1)
 		local Int is dupCode: Process:execute(command: si, args: Array([appDir]));
@@ -98,6 +98,6 @@ Class of SpecUnitTest is TestSpecInit{
 		Assert:isTrue(fileExists(path: libDir . '/.gitignore'));
 		local String is libManifestRaw: fileReadResult(path: "{{libDir}}/specinit_lib_{{pid}}.json"):unwrapOr(default: '');
 		local Any is parsedLib: Json:parse(text: libManifestRaw);
-		Assert:areEqualString('0.1.0', Json:getString(obj: parsedLib, key: 'version', default: ''));
+		Assert:areEqualString('0.1.0', Json:getString(obj: parsedLib, key: 'version'));
 	}
 }

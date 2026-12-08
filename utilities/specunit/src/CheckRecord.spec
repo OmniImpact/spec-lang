@@ -13,13 +13,4 @@ Class is CheckRecord{
 
 	## The failure message (meaningful only when ok is false).
 	String is msg: '';
-
-	## Creates a record for one assertion.
-	##
-	## @param ok: Whether the assertion held.
-	## @param msg: The failure message.
-	replace Function is init(Boolean is ok, String is msg){
-		:ok: ok;
-		:msg: msg;
-	}
 }

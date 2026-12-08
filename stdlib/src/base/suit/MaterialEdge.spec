@@ -21,7 +21,7 @@ Class is MaterialEdge{
 		StrokeStyle is style: StrokeStyle:NONE,
 		Float is thicknessPt: 1.0,
 		Color is color: (r: 180, g: 180, b: 180, a: 255),
-		Color is secondaryColor: Color(r: 0, g: 0, b: 0, a: 0),
+		Color is secondaryColor: (r: 0, g: 0, b: 0, a: 0),
 		Boolean is hasSecondaryColor: false,
 		Float is cornerRadiusPt: 0.0,
 		Boolean is inheritFromAnchor: false

@@ -58,7 +58,7 @@ Class of Node is ColorSelector{
 	## Initializes a new [ColorSelector] instance with [color].
 	replace Function is init(
 		Color is color: (r: 100, g: 180, b: 255),
-		Color is currentColor: Color(r: 100, g: 180, b: 255),
+		Color is currentColor: (r: 100, g: 180, b: 255),
 		Boolean is hasCurrent: false,
 		Boolean is linear: false,
 		Boolean is compact: false,

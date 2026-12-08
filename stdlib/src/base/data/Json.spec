@@ -94,12 +94,14 @@ Class is Json{
 	## Array or the parse failure as the full error currency.
 	Function of Result[Array, JsonError] is parseArrayResult(String is text){
 		local SpecError of JsonError is failErr: (kind: JsonError:SYNTAX_ERROR, description: '');
+		local Boolean is hasTypeErr: false;
 		local Array is arr: try(
 			body: local Function of Array(){
 				local Any is v: parseText(text: text);
 				local String is vt: Introspection:typeIdentity(obj: v);
 				if { vt != 'Array' } then {
-					raiseError(error: SpecError(kind: JsonError:TYPE_MISMATCH, description: 'document root is not an array'));
+					hasTypeErr: true;
+					return Array();
 				}
 				return v as Array;
 			},
@@ -108,6 +110,9 @@ Class is Json{
 				return Array();
 			}
 		);
+		if { hasTypeErr } then {
+			return Result:Err(error: SpecError(kind: JsonError:TYPE_MISMATCH, description: 'document root is not an array'));
+		}
 		if { failErr:description == '' } then {
 			local Result[Array, JsonError] is okR: Result:Ok(value: arr);
 			return okR;
@@ -120,12 +125,14 @@ Class is Json{
 	## Map or the parse failure as the full error currency.
 	Function of Result[Map of Any, JsonError] is parseMapResult(String is text){
 		local SpecError of JsonError is failErr: (kind: JsonError:SYNTAX_ERROR, description: '');
+		local Boolean is hasTypeErr: false;
 		local Map of Any is m: try(
 			body: local Function of Map of Any(){
 				local Any is v: parseText(text: text);
 				local String is vt: Introspection:typeIdentity(obj: v);
 				if { vt != 'Map' } then {
-					raiseError(error: SpecError(kind: JsonError:TYPE_MISMATCH, description: 'document root is not an object'));
+					hasTypeErr: true;
+					return isEmptyMap();
 				}
 				return v;
 			},
@@ -134,6 +141,9 @@ Class is Json{
 				return isEmptyMap();
 			}
 		);
+		if { hasTypeErr } then {
+			return Result:Err(error: SpecError(kind: JsonError:TYPE_MISMATCH, description: 'document root is not an object'));
+		}
 		if { failErr:description == '' } then {
 			local Result[Map of Any, JsonError] is okR: Result:Ok(value: m);
 			return okR;

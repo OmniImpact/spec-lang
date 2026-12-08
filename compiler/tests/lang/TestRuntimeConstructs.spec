@@ -15,8 +15,7 @@ Class of SpecUnitTest is TestRuntimeConstructs{
 	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
 		['specunit', as Assert()],
-		['base', 'sys', as Output()],
-		['base', 'sys', as Conditional()]
+		['base', 'sys', as Output()]
 	];
 
 	local Int is ticks: 0;

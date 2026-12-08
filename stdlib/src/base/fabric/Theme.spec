@@ -970,9 +970,9 @@ Class is Theme{
 		Color is accent,
 		Color is highlight,
 		Color is detail: (r: 78, g: 84, b: 98),
-		Color is positive: Color(r: 76, g: 175, b: 80),
-		Color is negative: Color(r: 239, g: 83, b: 80),
-		Color is neutral: Color(r: 140, g: 148, b: 164)
+		Color is positive: (r: 76, g: 175, b: 80),
+		Color is negative: (r: 239, g: 83, b: 80),
+		Color is neutral: (r: 140, g: 148, b: 164)
 	){
 		local Theme is t: ();
 		t:background: background;

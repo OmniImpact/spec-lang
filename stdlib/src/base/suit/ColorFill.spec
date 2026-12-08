@@ -17,7 +17,7 @@ Class of Fill is ColorFill{
 	## Initializes a new [ColorFill] instance with [colorA].
 	replace Function is init(
 		Color is colorA: (r: 238, g: 238, b: 238, a: 255),
-		Color is colorB: Color(r: 238, g: 238, b: 238, a: 255),
+		Color is colorB: (r: 238, g: 238, b: 238, a: 255),
 		Float is mix: 0.0
 	){
 		:colorA: colorA;

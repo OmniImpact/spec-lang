@@ -163,7 +163,7 @@ Class is SpecTestUi{
 		local Float is s2: if({ total > 0 }, { (:startedCount as Float) / (total as Float) }, { 1.0 });
 		if { s1 > 1.0 } then { s1: 1.0; }
 		if { s2 > 1.0 } then { s2: 1.0; }
-		local String is msg: "{{:completedCount}}/{{:total}} suites · {{:testsCompleted}}/{{:testsTotal}} tests ({{:failedCount}} failed)";
+		local String is msg: "{{completedCount}}/{{total}} suites · {{testsCompleted}}/{{testsTotal}} tests ({{failedCount}} failed)";
 		pSec:updateProgress(index: pSlot, text: msg, stage1: s1, stage2: s2);
 	}
 
@@ -248,7 +248,7 @@ Class is SpecTestUi{
 			local String is rt: if({ passed }, { 'passed' }, { 'failed' });
 			if { ui:directOutput } then {
 				local Int is pct: if({ total > 0 }, { (completedCount * 100) / total }, { 100 });
-				rt: "{{rt}} · {{pct}}% ({{:completedCount}}/{{:total}})";
+				rt: "{{rt}} · {{pct}}% ({{completedCount}}/{{total}})";
 			}
 			local String is badge: if({ passed }, { '●' }, { '✘' });
 			local CleoColor is c: if({ passed }, { CleoColor:ansi(code: 255) }, { CleoColor:ansi(code: 242) });

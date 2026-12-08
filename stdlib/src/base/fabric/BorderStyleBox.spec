@@ -23,7 +23,7 @@ Class of LineStyle is BorderStyleBox{
 		Boolean is hasStyle: false,
 		Float is radiusPt: -1.0,
 		ShadowStyle is shadow: (specified: false),
-		ShadowStyle is innerShadow: ShadowStyle(inset: true, specified: false)
+		ShadowStyle is innerShadow: (inset: true, specified: false)
 	){
 		if { widthPt >= 0.0 } then {
 			:widthPt: widthPt;

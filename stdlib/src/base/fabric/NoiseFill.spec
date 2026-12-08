@@ -28,7 +28,7 @@ Class of FillStyle, FillStyleBase is NoiseFill{
 	## Initializes a new [NoiseFill] instance with [colorA].
 	replace Function is init(
 		Color is colorA: (r: 40, g: 44, b: 56),
-		Color is colorB: Color(r: 90, g: 150, b: 235),
+		Color is colorB: (r: 90, g: 150, b: 235),
 		Float is tileWidth: 0.5,
 		Float is tileHeight: 0.5,
 		Float is angleDeg: 0.0,

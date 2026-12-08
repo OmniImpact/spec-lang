@@ -79,8 +79,8 @@ Before note.
 After example.
 <!-- @end -->''';
 		parser:parseDocsAnchors(content: docsSrc, beforeAnchors: bef, afterAnchors: aft);
-		Assert:areEqualString('Before note.', bef:getString(key: 'demo:core:Widget:runSteps', default: ''));
-		Assert:areEqualString('After example.', aft:getString(key: 'demo:core:Widget:runSteps', default: ''));
+		Assert:areEqualString('Before note.', bef:getString(key: 'demo:core:Widget:runSteps'));
+		Assert:areEqualString('After example.', aft:getString(key: 'demo:core:Widget:runSteps'));
 
 		# @after without @end should stop before section dividers / headings outside fences
 		local Map of String is bef2: [:];
@@ -96,7 +96,7 @@ runSteps();
 ## Next Section
 Should not leak into after anchor.''';
 		parser:parseDocsAnchors(content: docsSectionSrc, beforeAnchors: bef2, afterAnchors: aft2);
-		local String is gotAfter: aft2:getString(key: 'demo:core:Widget:runSteps', default: '');
+		local String is gotAfter: aft2:getString(key: 'demo:core:Widget:runSteps');
 		Assert:isTrue(gotAfter:sContains(needle: 'runSteps();'));
 		Assert:isFalse(gotAfter:sContains(needle: 'Next Section'));
 

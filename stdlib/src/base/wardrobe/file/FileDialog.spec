@@ -79,10 +79,10 @@ Class of Dialog is FileDialog{
 	replace Function is init(
 		String is title: 'Open File',
 		BoolEmitter is open: (initial: false),
-		BoolEmitter is saveMode: BoolEmitter(initial: false),
-		BoolEmitter is directoryMode: BoolEmitter(initial: false),
+		BoolEmitter is saveMode: (initial: false),
+		BoolEmitter is directoryMode: (initial: false),
 		TextEmitter is dialogTitle: (initial: ''),
-		TextEmitter is suggestedName: TextEmitter(initial: ''),
+		TextEmitter is suggestedName: (initial: ''),
 		Boolean is allowMultiple: false,
 		String is initialDir: '.',
 		Array of String is filters: Array(),

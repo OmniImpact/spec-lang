@@ -56,7 +56,7 @@ Class of DropdownBase is Popover{
 	## Initializes a new [Popover] instance with [anchor].
 	replace Function is init(
 		Node is anchor: (),
-		Node is content: Node(),
+		Node is content: (),
 		Boolean is open: false,
 		Boolean is toggleOnAnchorClick: true,
 		Boolean is closeOnOutsideClick: false,
@@ -67,8 +67,8 @@ Class of DropdownBase is Popover{
 		Boolean is draggable: true,
 		Boolean is resizable: false,
 		Boolean is showCloseButton: true,
-		Node is leftButton: Node(),
-		Node is rightButton: Node(),
+		Node is leftButton: (),
+		Node is rightButton: (),
 		Function is onOpenChange: local Function(Boolean is _open){}
 	){
 		:anchor: anchor;

@@ -37,7 +37,7 @@ Class of Fill is PatternFill{
 	replace Function is init(
 		FillMode is mode: FillMode:LINEAR,
 		Color is colorA: (r: 40, g: 44, b: 56),
-		Color is colorB: Color(r: 90, g: 150, b: 235),
+		Color is colorB: (r: 90, g: 150, b: 235),
 		Float is centerX: 0.5,
 		Float is centerY: 0.5,
 		Float is angleDeg: 0.0,
@@ -52,7 +52,7 @@ Class of Fill is PatternFill{
 		Int is distanceMetric: 0,
 		Int is gradientBounds: 0,
 		Float is borderWidth: 0.0,
-		Color is borderColor: Color(r: 0, g: 0, b: 0, a: 255),
+		Color is borderColor: (r: 0, g: 0, b: 0, a: 255),
 		Int is seed: 0
 	){
 		:mode: mode;

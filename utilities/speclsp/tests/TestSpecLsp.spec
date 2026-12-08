@@ -86,17 +86,19 @@ Class of SpecUnitTest is TestSpecLsp{
 
 		local String is docUri: Uri:fromFilePath(filePath: samplePath):toString();
 
-		local String is reqs: '';
-		reqs: reqs . :lspFrame(jsonBody: '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}');
-		reqs: reqs . :lspFrame(jsonBody: '{"jsonrpc":"2.0","method":"initialized","params":{}}');
-		reqs: reqs . :lspFrame(jsonBody: '{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":' . Json:stringify(value: docUri) . ',"languageId":"spec","version":1,"text":' . Json:stringify(value: sampleSrc) . '}}}');
-		reqs: reqs . :lspFrame(jsonBody: '{"jsonrpc":"2.0","id":2,"method":"textDocument/hover","params":{"textDocument":{"uri":' . Json:stringify(value: docUri) . '},"position":{"line":5,"character":18}}}');
-		reqs: reqs . :lspFrame(jsonBody: '{"jsonrpc":"2.0","id":3,"method":"textDocument/definition","params":{"textDocument":{"uri":' . Json:stringify(value: docUri) . '},"position":{"line":5,"character":18}}}');
-		reqs: reqs . :lspFrame(jsonBody: '{"jsonrpc":"2.0","id":4,"method":"textDocument/completion","params":{"textDocument":{"uri":' . Json:stringify(value: docUri) . '},"position":{"line":5,"character":18}}}');
-		reqs: reqs . :lspFrame(jsonBody: '{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":' . Json:stringify(value: docUri) . ',"version":2},"contentChanges":[{"text":"Class is Bad {\n\tFunction is x( {\n}"}]}}');
-		reqs: reqs . :lspFrame(jsonBody: '{"jsonrpc":"2.0","method":"textDocument/didClose","params":{"textDocument":{"uri":' . Json:stringify(value: docUri) . '}}}');
-		reqs: reqs . :lspFrame(jsonBody: '{"jsonrpc":"2.0","id":5,"method":"shutdown","params":{}}');
-		reqs: reqs . :lspFrame(jsonBody: '{"jsonrpc":"2.0","method":"exit","params":{}}');
+		local Array of String is reqParts: Array([
+			:lspFrame(jsonBody: '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}'),
+			:lspFrame(jsonBody: '{"jsonrpc":"2.0","method":"initialized","params":{}}'),
+			:lspFrame(jsonBody: '{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":' . Json:stringify(value: docUri) . ',"languageId":"spec","version":1,"text":' . Json:stringify(value: sampleSrc) . '}}}'),
+			:lspFrame(jsonBody: '{"jsonrpc":"2.0","id":2,"method":"textDocument/hover","params":{"textDocument":{"uri":' . Json:stringify(value: docUri) . '},"position":{"line":5,"character":18}}}'),
+			:lspFrame(jsonBody: '{"jsonrpc":"2.0","id":3,"method":"textDocument/definition","params":{"textDocument":{"uri":' . Json:stringify(value: docUri) . '},"position":{"line":5,"character":18}}}'),
+			:lspFrame(jsonBody: '{"jsonrpc":"2.0","id":4,"method":"textDocument/completion","params":{"textDocument":{"uri":' . Json:stringify(value: docUri) . '},"position":{"line":5,"character":18}}}'),
+			:lspFrame(jsonBody: '{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":' . Json:stringify(value: docUri) . ',"version":2},"contentChanges":[{"text":"Class is Bad {\n\tFunction is x( {\n}"}]}}'),
+			:lspFrame(jsonBody: '{"jsonrpc":"2.0","method":"textDocument/didClose","params":{"textDocument":{"uri":' . Json:stringify(value: docUri) . '}}}'),
+			:lspFrame(jsonBody: '{"jsonrpc":"2.0","id":5,"method":"shutdown","params":{}}'),
+			:lspFrame(jsonBody: '{"jsonrpc":"2.0","method":"exit","params":{}}')
+		]);
+		local String is reqs: reqParts:join(separator: '');
 
 		fileWriteResult(path: inPath, content: reqs):isOk();
 

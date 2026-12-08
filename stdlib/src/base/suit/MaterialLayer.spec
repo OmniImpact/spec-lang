@@ -38,12 +38,12 @@ Class is MaterialLayer{
 		Float is innerShadowBlurPt: 0.0,
 		Float is innerShadowOffsetXPt: 0.0,
 		Float is innerShadowOffsetYPt: 0.0,
-		Color is innerShadowColor: Color(r: 0, g: 0, b: 0, a: 60),
+		Color is innerShadowColor: (r: 0, g: 0, b: 0, a: 60),
 		Float is glowBlurPt: 0.0,
 		Float is glowSpreadPt: 0.0,
-		Color is glowColor: Color(r: 255, g: 255, b: 255, a: 0),
+		Color is glowColor: (r: 255, g: 255, b: 255, a: 0),
 		Float is innerGlowBlurPt: 0.0,
-		Color is innerGlowColor: Color(r: 255, g: 255, b: 255, a: 0),
+		Color is innerGlowColor: (r: 255, g: 255, b: 255, a: 0),
 		Boolean is inheritFromAnchor: false
 	){
 		:shadowBlurPt: shadowBlurPt;
