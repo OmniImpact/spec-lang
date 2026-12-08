@@ -5,6 +5,7 @@ Class is SvgRenderer{
 	replace [String] is namespace: ['base', 'fabric', 'svg'];
 
 	merge [[String]] is using: [
+		['base', 'sys', Bundle],
 		['base', 'sys', as Mem()],
 		['base', 'sys', 'thread', Channel],
 		['base', 'math', as Math()],
@@ -17,8 +18,10 @@ Class is SvgRenderer{
 
 	held SvgRenderer is shared: ();
 
+	Bundle is bundle: ();
 	Map of SvgDoc is docCache: Map:init();
 	Map of SvgBitmap is bitmapCache: Map:init();
+	Map of SvgAsset is bundleCache: Map:init();
 	Map of Boolean is pendingKeys: Map:init();
 	Boolean is asyncEnabled: false;
 	Channel of SvgRasterJob is reqChannel: Channel:unbounded();
@@ -26,8 +29,10 @@ Class is SvgRenderer{
 
 	## Initializes a new [SvgRenderer] instance.
 	replace Function is init(){
+		bundle: Bundle();
 		docCache: Map:init();
 		bitmapCache: Map:init();
+		bundleCache: Map:init();
 		pendingKeys: Map:init();
 	}
 
@@ -37,6 +42,17 @@ Class is SvgRenderer{
 		if { !enabled } then {
 			pendingKeys:clear();
 		}
+	}
+
+	## Loads and caches a bundled SVG at [path] as an [SvgAsset].
+	Function of SvgAsset is loadBundleAsset(String is path){
+		if { path == '' } then { return SvgAsset(); }
+		if { bundleCache:has(key: path) } then {
+			return bundleCache:get(key: path, default: SvgAsset());
+		}
+		local SvgAsset is asset: (svgSrc: bundle:readText(path: path));
+		bundleCache:set(key: path, value: asset);
+		return asset;
 	}
 
 	## Signals [workerLoop] to exit cleanly.

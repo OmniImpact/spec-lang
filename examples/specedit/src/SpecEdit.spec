@@ -13,7 +13,6 @@ Class is SpecEdit{
 	];
 
 	replace Function is init(Map of String is args){
-		local EditorIcons is icons: ();
 		local EditorViewModel is vm: (
 			files: Cli():parseOrExit():positionals()
 		);
@@ -25,11 +24,11 @@ Class is SpecEdit{
 			screenHeightRatio: SpecEditNumerics:WINDOW_SCREEN_HEIGHT_RATIO,
 			centerOnOpen: true,
 			useVulkan: false,
-			iconSvg: icons:get(icon: EditorIcon:APP_ICON),
+			iconSvg: EditorIcons:get(icon: EditorIcon:APP_ICON),
 			interceptClose: true,
 			onCloseRequest: local Function of Boolean(){ return vm:requestWindowClose(); }
 		):setRootView(
-			view: EditorView(vm: vm, icons: icons)
+			view: EditorView(vm: vm)
 		):run();
 	}
 }

@@ -25,6 +25,11 @@ Class is SvgAsset{
 		svgSrc == ''
 	}
 
+	## Loads and caches a bundled SVG at [path] as an [SvgAsset].
+	held Function of SvgAsset is fromBundle(String is path){
+		return SvgRenderer:shared:loadBundleAsset(path: path);
+	}
+
 	## Normalizes a `String | SvgAsset` value into an [SvgAsset].
 	held Function of SvgAsset is from(String | SvgAsset is svg){
 		return Conditional:match(on: svg, when: [
