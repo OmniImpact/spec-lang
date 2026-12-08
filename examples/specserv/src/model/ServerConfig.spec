@@ -93,7 +93,7 @@ Class is ServerConfig{
 		if { !fileExists(path: path) } then {
 			return ServerConfig();
 		}
-		local String is text: fileRead(path: path, onSuccess: local Function(String is _s){}, onError: local Function(Any is _e){}, default: '');
+		local String is text: fileReadResult(path: path):unwrapOr(default: '');
 		if { text:trim() == '' } then { return ServerConfig(); }
 		return loadFromJson(jsonText: text);
 	}

@@ -105,7 +105,7 @@ Class is DocIndexCache{
 
 		local String is payload: w:toString();
 		w:dispose();
-		fileWrite(path: path, content: payload, onSuccess: {}, onError: {});
+		fileWriteResult(path: path, content: payload):isOk();
 	}
 
 	## Loads cached entries from [path] into [filesByPath]; returns `true` if a valid cache was read.

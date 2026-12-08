@@ -70,7 +70,7 @@ Class is ProjectScaffolder{
 	}
 
 	local Function of Boolean is writeTracked(String is path, String is content, ScaffoldResult is res){
-		local Boolean is ok: File:fileWrite(path: path, content: content, onSuccess: {}, onError: {});
+		local Boolean is ok: File:fileWriteResult(path: path, content: content):isOk();
 		if { ok } then {
 			res:createdFiles:add(item: path);
 			return true;

@@ -9,11 +9,9 @@
 
 Class is WordFreq{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'struct', Map],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
 		['base', 'sys', as Output()],
 		['base', 'sys', as Process()]
 	];
@@ -26,13 +24,13 @@ Class is WordFreq{
 		}
 		if { count < 1 } then { count: 1; }
 
-		local Array of Str is services: Array([
+		local Array of Str is _services: Array([
 			'auth', 'api', 'billing', 'cache',
 			'db', 'edge', 'feed', 'gateway',
 			'ingest', 'jobs', 'kv', 'logs',
 			'metrics', 'notify', 'proxy', 'search'
 		]);
-		local Array of Str is levels: Array(['INFO', 'WARN', 'ERR']);
+		local Array of Str is _levels: Array(['INFO', 'WARN', 'ERR']);
 
 		# Deterministic xorshift64 (unsigned 64-bit) seeded identically across languages
 		local UInt64 is st: 11400714819323198485 as UInt64; # 0x9E3779B97F4A7C15
@@ -52,11 +50,11 @@ Class is WordFreq{
 			st: st ^ (st << 13); st: st ^ (st >> 7); st: st ^ (st << 17);
 			local Int is r3: ((st & (2147483647 as UInt64)) as Int) % 500;
 
-			local String is logLine: services:get(index: r1, default: 'api') . ':' . levels:get(index: r2, default: 'INFO') . ':' . r3;
+			local String is logLine: "::{{r3}}";
 			local Array of String is parts: logLine:split(delimiter: ':');
 			local Int is code: parts:get(index: 2, default: '0'):parseInt(base: 10, default: 0);
 			local Int is bucket: code & 63;
-			local String is key: parts:get(index: 0, default: '') . ':' . parts:get(index: 1, default: '') . ':' . bucket;
+			local String is key: "::{{bucket}}";
 			local Int is cur: counts:get(key: key, default: 0);
 			counts:set(key: key, value: cur + 1);
 			i++;

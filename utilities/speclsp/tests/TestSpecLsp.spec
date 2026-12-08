@@ -82,7 +82,7 @@ Class of SpecUnitTest is TestSpecLsp{
 		local String is outPath: "{{tmpDir}}/speclsp_out_{{pid}}.bin";
 
 		local String is sampleSrc: "Class is Foo{\n\tFunction of Int is bar(Int is x){\n\t\treturn x + 1;\n\t}\n\tFunction is main(){\n\t\tlocal Int is v: bar(x: 2);\n\t}\n}\n";
-		fileWrite(path: samplePath, content: sampleSrc, onSuccess: {}, onError: {});
+		fileWriteResult(path: samplePath, content: sampleSrc):isOk();
 
 		local String is docUri: Uri:fromFilePath(filePath: samplePath):toString();
 
@@ -98,7 +98,7 @@ Class of SpecUnitTest is TestSpecLsp{
 		reqs: reqs . :lspFrame(jsonBody: '{"jsonrpc":"2.0","id":5,"method":"shutdown","params":{}}');
 		reqs: reqs . :lspFrame(jsonBody: '{"jsonrpc":"2.0","method":"exit","params":{}}');
 
-		fileWrite(path: inPath, content: reqs, onSuccess: {}, onError: {});
+		fileWriteResult(path: inPath, content: reqs):isOk();
 
 		local Int is code: 1;
 		if { Process:osName() == 'windows' } then {
@@ -111,7 +111,7 @@ Class of SpecUnitTest is TestSpecLsp{
 		}
 		Assert:areEqualInt(0, code);
 
-		local String is outRaw: fileRead(path: outPath, default: '', onSuccess: {}, onError: {});
+		local String is outRaw: fileReadResult(path: outPath):unwrapOr(default: '');
 		Assert:isTrue(outRaw:contains(needle: '"hoverProvider":true'));
 		Assert:isTrue(outRaw:contains(needle: '"definitionProvider":true'));
 		Assert:isTrue(outRaw:contains(needle: '"name":"speclsp"'));

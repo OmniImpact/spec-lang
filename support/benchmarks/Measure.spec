@@ -6,11 +6,9 @@
 
 Class is Measure{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'struct', Map],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
 		['base', 'sys', as Output()],
 		['base', 'sys', as Process()]
 	];
@@ -54,6 +52,6 @@ Class is Measure{
 				pad: '0';
 			}
 		}
-		return '' . sec . '.' . pad . rem;
+		return "{{sec}}.{{pad}}{{rem}}";
 	}
 }

@@ -1486,7 +1486,7 @@ Class is SpecBuild{
 
 		local String is desktopFile: name . '.desktop';
 		local String is desktopPath: appDir . '/' . desktopFile;
-		File:fileWrite(path: desktopPath, content: desktop, onSuccess: {}, onError: {});
+		File:fileWriteResult(path: desktopPath, content: desktop):isOk();
 
 		## 6. Register default MIME associations and refresh Linux desktop menu caches
 		local Int is dmi: 0;

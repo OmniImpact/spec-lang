@@ -20,7 +20,6 @@ Class is X509{
 		['base', 'math', 'crypto', X509Cert],
 		['base', 'math', 'crypto', as Sha256()],
 		['base', 'struct', [Array, List]],
-		['base', 'sys', FileError],
 		['base', 'sys', as File()],
 		['base', 'sys', as Parallel()]
 	];
@@ -278,7 +277,7 @@ Class is X509{
 			while { pi < paths:length() && pemText == '' } {
 				local String is cand: paths:get(index: pi, default: '');
 				if { File:fileExists(path: cand) } then {
-					pemText: File:fileRead(path: cand, onSuccess: local Function(String is _s){}, onError: local Function(SpecError of FileError is _e){}, default: '');
+					pemText: File:fileReadResult(path: cand):unwrapOr(default: '');
 				}
 				pi: pi + 1;
 			}

@@ -80,7 +80,7 @@ Class of SpecUnitTest is TestSysAndData{
 		logger:info(message: 'should-skip');
 		logger:warn(message: 'warn-msg');
 		logger:error(message: 'err-msg');
-		local String is logOut: File:fileRead(path: logPath, onSuccess: local Function(String is _s){}, onError: local Function(SpecError of FileError is _e){}, default: '');
+		local String is logOut: File:fileReadResult(path: logPath):unwrapOr(default: '');
 		Assert:isFalse(logOut:contains(needle: 'should-skip'));
 		Assert:isTrue(logOut:contains(needle: '[WARN] [net] warn-msg'));
 		Assert:isTrue(logOut:contains(needle: '[ERROR] [net] err-msg'));

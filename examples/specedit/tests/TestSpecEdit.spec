@@ -165,12 +165,7 @@ Class of SpecUnitTest is TestSpecEdit{
 		local String is tmpDir: '/tmp/specedit_search_test';
 		makeDir(path: tmpDir);
 		local String is sampleFile: "{{tmpDir}}/hello.spec";
-		fileWrite(
-			path: sampleFile,
-			content: "first line\nsecond needle line\n",
-			onSuccess: local Function(Int is _n){},
-			onError: local Function(Any is _e){}
-		);
+		fileWriteResult(path: sampleFile, content: "first line\nsecond needle line\n"):isOk();
 		ev:fileTree:setRootDir(dirPath: tmpDir);
 		Assert:isTrue(vm:handleShortcut(key: 102, ctrl: true, shift: true));
 		Assert:isTrue(ev:fileSearchView:popover:isOpen);

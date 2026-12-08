@@ -84,7 +84,7 @@ Class of SpecUnitTest is TestSpecInit{
 		Assert:isTrue(fileExists(path: appDir . '/src/Main.spec'));
 		Assert:isTrue(fileExists(path: appDir . '/tests/MainTest.spec'));
 
-		local String is appManifestRaw: fileRead(path: "{{appDir}}/specinit_app_{{pid}}.json", default: '', onSuccess: {}, onError: {});
+		local String is appManifestRaw: fileReadResult(path: "{{appDir}}/specinit_app_{{pid}}.json"):unwrapOr(default: '');
 		local Any is parsedApp: Json:parse(text: appManifestRaw);
 		Assert:areEqualString('src/Main.spec', Json:getString(obj: parsedApp, key: 'source', default: ''));
 
@@ -96,7 +96,7 @@ Class of SpecUnitTest is TestSpecInit{
 		Assert:areEqualInt(0, libCode);
 		Assert:isTrue(fileExists(path: "{{libDir}}/specinit_lib_{{pid}}.json"));
 		Assert:isTrue(fileExists(path: libDir . '/.gitignore'));
-		local String is libManifestRaw: fileRead(path: "{{libDir}}/specinit_lib_{{pid}}.json", default: '', onSuccess: {}, onError: {});
+		local String is libManifestRaw: fileReadResult(path: "{{libDir}}/specinit_lib_{{pid}}.json"):unwrapOr(default: '');
 		local Any is parsedLib: Json:parse(text: libManifestRaw);
 		Assert:areEqualString('0.1.0', Json:getString(obj: parsedLib, key: 'version', default: ''));
 	}

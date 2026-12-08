@@ -23,7 +23,7 @@ Class of SpecUnitTest is TestFileWatcher{
 	Function is testFileInfoMetadata(){
 		local String is dir: :freshWatchDir(suffix: 'meta');
 		local String is p: dir . '/sample.txt';
-		Assert:isTrue(File:fileWrite(path: p, content: 'hello metadata!', onSuccess: {}, onError: {}));
+		Assert:isTrue(File:fileWriteResult(path: p, content: 'hello metadata!'):isOk());
 
 		local FileInfo is info: Dir:fileInfo(path: p);
 		Assert:isTrue(info:exists);
@@ -64,9 +64,9 @@ Class of SpecUnitTest is TestFileWatcher{
 		Assert:isTrue(watcher:activeBackend == FileWatchBackend:LINUX);
 
 		# Burst: create + immediate append should coalesce into a single CREATED event
-		File:fileWrite(path: target, content: 'v1', onSuccess: {}, onError: {});
+		File:fileWriteResult(path: target, content: 'v1'):isOk();
 		watcher:pollOnce(timeoutMs: 25);
-		File:fileAppend(path: target, content: '+v2', onSuccess: {}, onError: {});
+		File:fileAppendResult(path: target, content: '+v2'):isOk();
 		watcher:pollOnce(timeoutMs: 10);
 		Time:sleepMs(ms: 55);
 		watcher:pollOnce(timeoutMs: 10);
@@ -82,7 +82,7 @@ Class of SpecUnitTest is TestFileWatcher{
 
 		# Modify existing file
 		events:clear();
-		File:fileWrite(path: target, content: 'updated-content', onSuccess: {}, onError: {});
+		File:fileWriteResult(path: target, content: 'updated-content'):isOk();
 		watcher:pollOnce(timeoutMs: 25);
 		Time:sleepMs(ms: 55);
 		watcher:pollOnce(timeoutMs: 10);
@@ -128,7 +128,7 @@ Class of SpecUnitTest is TestFileWatcher{
 		Assert:isTrue(fb:start());
 		Assert:isTrue(fb:activeBackend == FileWatchBackend:FALLBACK);
 
-		File:fileWrite(path: target, content: '# Manual', onSuccess: {}, onError: {});
+		File:fileWriteResult(path: target, content: '# Manual'):isOk();
 		Time:sleepMs(ms: 20);
 		fb:pollOnce(timeoutMs: 0);
 		Time:sleepMs(ms: 30);
@@ -154,7 +154,7 @@ Class of SpecUnitTest is TestFileWatcher{
 		ThreadScope:open(body: local Function(ThreadScope is scope){
 			local Task of Void is t: aw:startAsync(scope: scope);
 			Time:sleepMs(ms: 30);
-			File:fileWrite(path: asyncTarget, content: 'async', onSuccess: {}, onError: {});
+			File:fileWriteResult(path: asyncTarget, content: 'async'):isOk();
 			Time:sleepMs(ms: 100);
 			aw:stop();
 			t:await();

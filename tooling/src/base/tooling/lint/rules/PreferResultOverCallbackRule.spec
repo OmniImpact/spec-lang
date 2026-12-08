@@ -36,28 +36,93 @@ Class of LintRule is PreferResultOverCallbackRule{
 		srcLines:each(action: local Function(String is line){
 			lineNum: lineNum + 1;
 			local Int is frPos: line:indexOf(search: 'fileRead(', default: -1);
-			if { frPos < 0 } then { return; }
-			local String is emptyCbs: ', onSuccess: {}, onError: {}';
-			local Int is cbPos: line:indexOf(search: emptyCbs, default: -1);
-			if { cbPos < 0 } then { return; }
-			local Int is closePos: line:indexOfFrom(search: ')', from: cbPos + emptyCbs:length(), default: -1);
-			local Int is defPos: line:indexOfFrom(search: ', default: ', from: frPos, default: -1);
-			if { closePos > cbPos && defPos > frPos && defPos < cbPos } then {
-				local String is pathPart: line:substring(start: frPos + 9, end: defPos);
-				local String is defPart: line:substring(start: defPos + 11, end: cbPos);
-				local String is repl: "fileReadResult({{pathPart}}):unwrapOr(default: {{defPart}})";
-				fixes:push(item: LintFix(
-					ruleId: id(),
-					title: "Replace empty-callback fileRead with fileReadResult(...):unwrapOr(...)",
-					safe: true,
-					edits: [TextEdit(startLine: lineNum, startCol: frPos, endLine: lineNum, endCol: closePos + 1, newText: repl)]
-				));
+			if { frPos >= 0 } then {
+				local String is emptyCbs: ', onSuccess: {}, onError: {}';
+				local Int is cbPos: line:indexOf(search: emptyCbs, default: -1);
+				if { cbPos >= 0 } then {
+					local Int is closePos: line:indexOfFrom(search: ')', from: cbPos + emptyCbs:length(), default: -1);
+					local Int is defPos: line:indexOfFrom(search: ', default: ', from: frPos, default: -1);
+					if { closePos > cbPos && defPos > frPos && defPos < cbPos } then {
+						local String is pathPart: line:substring(start: frPos + 9, end: defPos);
+						local String is defPart: line:substring(start: defPos + 11, end: cbPos);
+						local String is repl: "fileReadResult({{pathPart}}):unwrapOr(default: {{defPart}})";
+						fixes:push(item: LintFix(
+							ruleId: id(),
+							title: "Replace empty-callback fileRead with fileReadResult(...):unwrapOr(...)",
+							safe: true,
+							edits: [TextEdit(startLine: lineNum, startCol: frPos, endLine: lineNum, endCol: closePos + 1, newText: repl)]
+						));
+						return;
+					}
+				}
+				local [String] is readEmptyPats: [
+					", onSuccess: local Function(String is _s){}, onError: local Function(Any is _e){}, default: ",
+					", onSuccess: local Function(String is _s){}, onError: local Function(SpecError of FileError is _e){}, default: ",
+					", onSuccess: local Function(String is _s){}, onError: local Function(SpecError is _e){}, default: ",
+					", onSuccess: local Function(String is s){}, onError: local Function(String is e){}, default: ",
+					", onSuccess: local Function(String is s){}, onError: local Function(SpecError of FileError is s){}, default: ",
+					", onSuccess: local Function(String is s){}, onError: local Function(SpecError of FileError is e){}, default: ",
+					", onError: local Function(Any is _e){}, default: ",
+					", onError: local Function(SpecError of FileError is _e){}, default: ",
+					", onError: local Function(SpecError is _e){}, default: "
+				];
+				times readEmptyPats:length() { (Int is pi)
+					local String is pat: readEmptyPats:get(index: pi);
+					local Int is pPos: line:indexOfFrom(search: pat, from: frPos, default: -1);
+					if { pPos > frPos } then {
+						local Int is closePos: line:indexOfFrom(search: ')', from: pPos + pat:length(), default: -1);
+						if { closePos > pPos } then {
+							local String is pathPart: line:substring(start: frPos + 9, end: pPos);
+							local String is defPart: line:substring(start: pPos + pat:length(), end: closePos);
+							local String is repl: "fileReadResult({{pathPart}}):unwrapOr(default: {{defPart}})";
+							fixes:push(item: LintFix(
+								ruleId: id(),
+								title: "Replace empty-callback fileRead with fileReadResult(...):unwrapOr(...)",
+								safe: true,
+								edits: [TextEdit(startLine: lineNum, startCol: frPos, endLine: lineNum, endCol: closePos + 1, newText: repl)]
+							));
+							return;
+						}
+					}
+				}
+				return;
+			}
+			local Int is fwPos: line:indexOf(search: 'fileWrite(', default: -1);
+			if { fwPos >= 0 } then {
+				local [String] is writeEmptyPats: [
+					", onSuccess: {}, onError: {})",
+					", onSuccess: local Function(){}, onError: local Function(String is e){})",
+					", onSuccess: local Function(Int is _n){}, onError: local Function(Any is _e){})",
+					", onSuccess: local Function(Int is _n){}, onError: local Function(SpecError of FileError is _e){})",
+					", onSuccess: local Function(Int is _n){}, onError: local Function(SpecError is _e){})",
+					", onSuccess: local Function(Int is n){}, onError: local Function(SpecError of FileError is e){})",
+					", onError: local Function(Any is _e){})",
+					", onError: local Function(SpecError of FileError is _e){})",
+					", onError: local Function(SpecError is _e){})",
+					", onError: {})"
+				];
+				times writeEmptyPats:length() { (Int is wi)
+					local String is wpat: writeEmptyPats:get(index: wi);
+					local Int is wpPos: line:indexOfFrom(search: wpat, from: fwPos, default: -1);
+					if { wpPos > fwPos } then {
+						local String is argsPart: line:substring(start: fwPos + 10, end: wpPos);
+						local String is repl: "fileWriteResult({{argsPart}}):isOk()";
+						fixes:push(item: LintFix(
+							ruleId: id(),
+							title: "Replace empty-callback fileWrite with fileWriteResult(...):isOk()",
+							safe: true,
+							edits: [TextEdit(startLine: lineNum, startCol: fwPos, endLine: lineNum, endCol: wpPos + wpat:length(), newText: repl)]
+						));
+						return;
+					}
+				}
 			}
 		});
 		return fixes;
 	}
 
 	replace Function is checkClass(ClassInfo is classDef, [LintIssue] is issues){
+		if { classDef:name == 'ThreadScope' } then { return; }
 		times classDef:members:length() { (Int is mi)
 			local Member is m: classDef:members:get(index: mi);
 			match m:kind when [

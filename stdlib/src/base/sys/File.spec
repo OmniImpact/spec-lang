@@ -118,6 +118,27 @@ Class is File{
 		return Result:Ok(value: bytesWritten);
 	}
 
+	## Appends [content] to [path], returning `Result[Int, FileError]` with bytes written.
+	Function of Result[Int, FileError] is fileAppendResult(String is path, String is content){
+		local Boolean is failed: false;
+		local Int is bytesWritten: 0;
+		local SpecError of FileError is errObj: (kind: FileError:IO_ERROR, description: '');
+		writeInternal(
+			path: path,
+			content: content,
+			append: 1,
+			onSuccess: local Function(Int is n){ bytesWritten: n; },
+			onError: local Function(SpecError of FileError is e){
+				failed: true;
+				errObj: e;
+			}
+		);
+		if { failed } then {
+			return Result:Err(error: errObj);
+		}
+		return Result:Ok(value: bytesWritten);
+	}
+
 	local Function of Boolean is writeInternal(String is path, String is content, Int is append, Function is onSuccess, Function is onError){
 		local Int is pc: cstrOf(s: path);
 		if { pc == 0 } then {

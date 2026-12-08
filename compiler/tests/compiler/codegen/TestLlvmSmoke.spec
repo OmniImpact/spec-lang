@@ -39,7 +39,7 @@ Class of SpecUnitTest is TestLlvmSmoke{
 		}
 
 		local String is ir: "define i32 @main() {\nentry:\n  ret i32 42\n}\n";
-		local Boolean is wrote: File:fileWrite(path: llPath, content: ir, onSuccess: local Function(){}, onError: local Function(String is e){});
+		local Boolean is wrote: File:fileWriteResult(path: llPath, content: ir):isOk();
 		Assert:isTrue(wrote);
 
 		local Int is ccRc: Process:execute(command: 'clang', args: Array([llPath, '-o', binPath]));

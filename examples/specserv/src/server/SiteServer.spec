@@ -63,9 +63,9 @@ Class is SiteServer{
 			}
 		}
 		hdr: "{{hdr}}\r\n";
-		client:sendString(text: hdr, onError: local Function(SpecError is _e){});
+		local Int is _hdrSent: client:sendString(text: hdr, onError: local Function(SpecError is _e){});
 		if { body:byteLength() > 0 } then {
-			client:sendString(text: body, onError: local Function(SpecError is _e){});
+			local Int is _bodySent: client:sendString(text: body, onError: local Function(SpecError is _e){});
 		}
 	}
 
@@ -160,7 +160,7 @@ Class is SiteServer{
 			return;
 		}
 
-		local String is content: fileRead(path: fsPath, onSuccess: local Function(String is _s){}, onError: local Function(Any is _e){}, default: '');
+		local String is content: fileReadResult(path: fsPath):unwrapOr(default: '');
 		local String is mime: MimeTypes():forPath(path: fsPath);
 		sendResponse(client: client, status: 200, contentType: mime, extraHeaders: Map(), body: content);
 		client:close();

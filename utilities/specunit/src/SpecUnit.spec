@@ -972,7 +972,7 @@ Class is SpecUnit{
 		local Boolean is tempSrc: false;
 		if { item:kind == 'negative-case' } then {
 			src: :workPath(suffix: '.spec', idx: idx, stem: 'negcase');
-			fileWrite(path: src, content: item:inlineSource, onSuccess: local Function(Int is _n){}, onError: local Function(SpecError of FileError is _e){});
+			fileWriteResult(path: src, content: item:inlineSource):isOk();
 			tempSrc: true;
 		} else {
 			src: :resolveItemPath(root: root, relOrAbs: item:path);

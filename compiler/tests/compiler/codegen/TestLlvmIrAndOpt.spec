@@ -83,14 +83,14 @@ Class of SpecUnitTest is TestLlvmIrAndOpt{
 			. "\t}\n"
 			. "}\n";
 
-		local Boolean is wrote: File:fileWrite(path: specPath, content: src, onSuccess: local Function(){}, onError: local Function(String is e){});
+		local Boolean is wrote: File:fileWriteResult(path: specPath, content: src):isOk();
 		Assert:isTrue(wrote);
 
 		local String is specBin: Process:getEnv(key: 'SPEC_BIN', default: 'bin/spec');
 		local Int is compRc: Process:execute(command: specBin, args: Array(['--llvm', '--emit-llvm', llPath, '--quiet', '-i', specPath, '-o', binPath]));
 		Assert:areEqualInt(0, compRc);
 
-		local String is ll: File:fileRead(path: llPath, onSuccess: local Function(String is s){}, onError: local Function(String is e){}, default: '');
+		local String is ll: File:fileReadResult(path: llPath):unwrapOr(default: '');
 		Assert:isTrue(ll:contains(needle: 'define i64 @main('));
 		Assert:isTrue(ll:contains(needle: 'add i64 0, 14'));
 
@@ -139,14 +139,14 @@ Class of SpecUnitTest is TestLlvmIrAndOpt{
 			. "\t}\n"
 			. "}\n";
 
-		local Boolean is wrote: File:fileWrite(path: specPath, content: src, onSuccess: local Function(){}, onError: local Function(String is e){});
+		local Boolean is wrote: File:fileWriteResult(path: specPath, content: src):isOk();
 		Assert:isTrue(wrote);
 
 		local String is specBin: Process:getEnv(key: 'SPEC_BIN', default: 'bin/spec');
 		local Int is compRc: Process:execute(command: specBin, args: Array(['--llvm', '--emit-llvm', llPath, '--quiet', '-i', specPath, '-o', binPath]));
 		Assert:areEqualInt(0, compRc);
 
-		local String is ll: File:fileRead(path: llPath, onSuccess: local Function(String is s){}, onError: local Function(String is e){}, default: '');
+		local String is ll: File:fileReadResult(path: llPath):unwrapOr(default: '');
 		Assert:isTrue(ll:contains(needle: 'call ptr @spec_rt_alloc('));
 		Assert:isTrue(ll:contains(needle: 'call void @spec_rt_release('));
 		Assert:isTrue(ll:contains(needle: 'call ptr @spec_rt_closure_new'));
@@ -204,14 +204,14 @@ Class of SpecUnitTest is TestLlvmIrAndOpt{
 			. "\t}\n"
 			. "}\n";
 
-		local Boolean is wrote: File:fileWrite(path: specPath, content: src, onSuccess: local Function(){}, onError: local Function(String is e){});
+		local Boolean is wrote: File:fileWriteResult(path: specPath, content: src):isOk();
 		Assert:isTrue(wrote);
 
 		local String is specBin: Process:getEnv(key: 'SPEC_BIN', default: 'bin/spec');
 		local Int is compRc: Process:execute(command: specBin, args: Array(['--llvm', '--emit-llvm', llPath, '--quiet', '-i', specPath, '-o', binPath]));
 		Assert:areEqualInt(0, compRc);
 
-		local String is ll: File:fileRead(path: llPath, onSuccess: local Function(String is s){}, onError: local Function(String is e){}, default: '');
+		local String is ll: File:fileReadResult(path: llPath):unwrapOr(default: '');
 		Assert:isTrue(ll:contains(needle: '%struct.__env_'));
 		Assert:isTrue(ll:contains(needle: '_destroy('));
 
@@ -286,14 +286,14 @@ Class of SpecUnitTest is TestLlvmIrAndOpt{
 			. "\t}\n"
 			. "}\n";
 
-		local Boolean is wrote: File:fileWrite(path: specPath, content: src, onSuccess: local Function(){}, onError: local Function(String is e){});
+		local Boolean is wrote: File:fileWriteResult(path: specPath, content: src):isOk();
 		Assert:isTrue(wrote);
 
 		local String is specBin: Process:getEnv(key: 'SPEC_BIN', default: 'bin/spec');
 		local Int is compRc: Process:execute(command: specBin, args: Array(['--llvm', '--emit-llvm', llPath, '--quiet', '-i', specPath, '-o', binPath]));
 		Assert:areEqualInt(0, compRc);
 
-		local String is ll: File:fileRead(path: llPath, onSuccess: local Function(String is s){}, onError: local Function(String is e){}, default: '');
+		local String is ll: File:fileReadResult(path: llPath):unwrapOr(default: '');
 		Assert:isTrue(ll:contains(needle: '%struct.Expr_Num = type'));
 		Assert:isTrue(ll:contains(needle: '%struct.SubBox = type'));
 
@@ -329,9 +329,9 @@ Class of SpecUnitTest is TestLlvmIrAndOpt{
 			. "\t\tlocal Int is p: Process:getPid();\n"
 			. "\t\tlocal Int is t: Process:clockMs();\n"
 			. "\t\tlocal String is path: '" . dataPath . "';\n"
-			. "\t\tlocal Boolean is w: File:fileWrite(path: path, content: 'sys-ok', onSuccess: local Function(){}, onError: local Function(String is e){});\n"
+			. "\t\tlocal Boolean is w: File:fileWriteResult(path: path, content: 'sys-ok'):isOk();\n"
 			. "\t\tlocal Boolean is ex: File:fileExists(path: path);\n"
-			. "\t\tlocal String is txt: File:fileRead(path: path, onSuccess: local Function(String is s){}, onError: local Function(String is e){}, default: '');\n"
+			. "\t\tlocal String is txt: File:fileReadResult(path: path):unwrapOr(default: '');\n"
 			. "\t\tlocal Boolean is rm: File:fileRemove(path: path);\n"
 			. "\t\tif({ os != '' && p > 0 && t >= 0 && w && ex && txt == 'sys-ok' && rm }, {\n"
 			. "\t\t\tline('llvm-sys-ok');\n"
@@ -341,14 +341,14 @@ Class of SpecUnitTest is TestLlvmIrAndOpt{
 			. "\t}\n"
 			. "}\n";
 
-		local Boolean is wrote: File:fileWrite(path: specPath, content: src, onSuccess: local Function(){}, onError: local Function(String is e){});
+		local Boolean is wrote: File:fileWriteResult(path: specPath, content: src):isOk();
 		Assert:isTrue(wrote);
 
 		local String is specBin: Process:getEnv(key: 'SPEC_BIN', default: 'bin/spec');
 		local Int is compRc: Process:execute(command: specBin, args: Array(['--llvm', '--emit-llvm', llPath, '--quiet', '-i', specPath, '-o', binPath]));
 		Assert:areEqualInt(0, compRc);
 
-		local String is ll: File:fileRead(path: llPath, onSuccess: local Function(String is s){}, onError: local Function(String is e){}, default: '');
+		local String is ll: File:fileReadResult(path: llPath):unwrapOr(default: '');
 		Assert:isTrue(ll:contains(needle: 'call i64 @spec_pal_os_name()'));
 		Assert:isTrue(ll:contains(needle: 'call i1 @spec_pal_file_exists('));
 
@@ -396,14 +396,14 @@ Class of SpecUnitTest is TestLlvmIrAndOpt{
 			. "\t}\n"
 			. "}\n";
 
-		local Boolean is wrote: File:fileWrite(path: specPath, content: src, onSuccess: local Function(){}, onError: local Function(String is e){});
+		local Boolean is wrote: File:fileWriteResult(path: specPath, content: src):isOk();
 		Assert:isTrue(wrote);
 
 		local String is specBin: Process:getEnv(key: 'SPEC_BIN', default: 'bin/spec');
 		local Int is compRc: Process:execute(command: specBin, args: Array(['--llvm', '--emit-llvm', llPath, '--quiet', '-i', specPath, '-o', binPath]));
 		Assert:areEqualInt(0, compRc);
 
-		local String is ll: File:fileRead(path: llPath, onSuccess: local Function(String is s){}, onError: local Function(String is e){}, default: '');
+		local String is ll: File:fileReadResult(path: llPath):unwrapOr(default: '');
 		Assert:isTrue(ll:contains(needle: '@.vtable.Dog = constant'));
 		Assert:isTrue(ll:contains(needle: 'getelementptr ptr, ptr'));
 
@@ -466,15 +466,15 @@ Class is LlvmP7{
 }
 ```;
 
-		local Boolean is wroteHelper: File:fileWrite(path: helperPath, content: helperSrc, onSuccess: local Function(){}, onError: local Function(String is e){});
-		local Boolean is wrote: File:fileWrite(path: specPath, content: src, onSuccess: local Function(){}, onError: local Function(String is e){});
+		local Boolean is wroteHelper: File:fileWriteResult(path: helperPath, content: helperSrc):isOk();
+		local Boolean is wrote: File:fileWriteResult(path: specPath, content: src):isOk();
 		Assert:isTrue(wroteHelper && wrote);
 
 		local String is specBin: Process:getEnv(key: 'SPEC_BIN', default: 'bin/spec');
 		local Int is compRc: Process:execute(command: specBin, args: Array(['--llvm', '--emit-llvm', llPath, '--quiet', '-s', srcDir, '-i', specPath, '-o', binPath]));
 		Assert:areEqualInt(0, compRc);
 
-		local String is ll: File:fileRead(path: llPath, onSuccess: local Function(String is s){}, onError: local Function(String is e){}, default: '');
+		local String is ll: File:fileReadResult(path: llPath):unwrapOr(default: '');
 		Assert:isTrue(ll:contains(needle: 'call double @sqrt('));
 		Assert:isTrue(ll:contains(needle: 'call i64 @spec_time_monotonic_ns()'));
 		Assert:isTrue(ll:contains(needle: 'call i64 @spec_pal_exe_dir('));
@@ -530,14 +530,14 @@ Class is LlvmP8{
 }
 ''';
 
-		local Boolean is wrote: File:fileWrite(path: specPath, content: src, onSuccess: local Function(){}, onError: local Function(String is e){});
+		local Boolean is wrote: File:fileWriteResult(path: specPath, content: src):isOk();
 		Assert:isTrue(wrote);
 
 		local String is specBin: Process:getEnv(key: 'SPEC_BIN', default: 'bin/spec');
 		local Int is compRc: Process:execute(command: specBin, args: Array(['--llvm', '--emit-llvm', llPath, '--quiet', '-i', specPath, '-o', binPath]));
 		Assert:areEqualInt(0, compRc);
 
-		local String is ll: File:fileRead(path: llPath, onSuccess: local Function(String is s){}, onError: local Function(String is e){}, default: '');
+		local String is ll: File:fileReadResult(path: llPath):unwrapOr(default: '');
 		Assert:isTrue(ll:contains(needle: '@.meta.Counter = private constant'));
 		Assert:isTrue(ll:contains(needle: '@spec_class_registry = constant ['));
 		Assert:isTrue(ll:contains(needle: '@spec_held_registry = constant ['));
@@ -671,14 +671,14 @@ Class is LlvmP9{
 }
 ''';
 
-		local Boolean is wrote: File:fileWrite(path: specPath, content: src, onSuccess: local Function(){}, onError: local Function(String is e){});
+		local Boolean is wrote: File:fileWriteResult(path: specPath, content: src):isOk();
 		Assert:isTrue(wrote);
 
 		local String is specBin: Process:getEnv(key: 'SPEC_BIN', default: 'bin/spec');
 		local Int is compRc: Process:execute(command: specBin, args: Array(['--llvm', '--emit-llvm', llPath, '--quiet', '-i', specPath, '-o', binPath]));
 		Assert:areEqualInt(0, compRc);
 
-		local String is ll: File:fileRead(path: llPath, onSuccess: local Function(String is s){}, onError: local Function(String is e){}, default: '');
+		local String is ll: File:fileReadResult(path: llPath):unwrapOr(default: '');
 		Assert:isTrue(ll:contains(needle: 'define void @Holder__destroy(ptr %self)'));
 		Assert:isTrue(ll:contains(needle: 'define void @Res__destroy(ptr %self)'));
 		Assert:isTrue(ll:contains(needle: '@spec_pool_frame()'));
@@ -704,7 +704,7 @@ Class is LlvmP9{
 			binPath: binPath . '.exe';
 		}
 
-		File:fileWrite(path: dataPath, content: 'hello-callback', onSuccess: local Function(){}, onError: local Function(String is e){});
+		File:fileWriteResult(path: dataPath, content: 'hello-callback'):isOk();
 
 		local String is src: '''
 Class is Animal{
@@ -800,14 +800,14 @@ Class is LlvmP10{
 ''';
 		src: src:replaceAll(search: '__DATA_PATH__', replacement: dataPath);
 
-		local Boolean is wrote: File:fileWrite(path: specPath, content: src, onSuccess: local Function(){}, onError: local Function(String is e){});
+		local Boolean is wrote: File:fileWriteResult(path: specPath, content: src):isOk();
 		Assert:isTrue(wrote);
 
 		local String is specBin: Process:getEnv(key: 'SPEC_BIN', default: 'bin/spec');
 		local Int is compRc: Process:execute(command: specBin, args: Array(['--llvm', '--emit-llvm', llPath, '--quiet', '-i', specPath, '-o', binPath]));
 		Assert:areEqualInt(0, compRc);
 
-		local String is ll: File:fileRead(path: llPath, onSuccess: local Function(String is s){}, onError: local Function(String is e){}, default: '');
+		local String is ll: File:fileReadResult(path: llPath):unwrapOr(default: '');
 		Assert:isTrue(ll:contains(needle: 'define ptr @spec_cast_check('));
 		Assert:isTrue(ll:contains(needle: 'define i1 @spec_is_subclass_of('));
 		Assert:isTrue(ll:contains(needle: '@spec_to_string_float('));
@@ -860,14 +860,14 @@ Class is LlvmP10{
 	}
 }
 ''';
-		local Boolean is wrote: File:fileWrite(path: specPath, content: src, onSuccess: local Function(){}, onError: local Function(String is e){});
+		local Boolean is wrote: File:fileWriteResult(path: specPath, content: src):isOk();
 		Assert:isTrue(wrote);
 
 		local String is specBin: Process:getEnv(key: 'SPEC_BIN', default: 'bin/spec');
 		local Int is compRc: Process:execute(command: specBin, args: Array(['--emit-llvm', llPath, '--quiet', '-i', specPath, '-o', binPath]));
 		Assert:areEqualInt(0, compRc);
 
-		local String is ll: File:fileRead(path: llPath, onSuccess: local Function(String is s){}, onError: local Function(String is e){}, default: '');
+		local String is ll: File:fileReadResult(path: llPath):unwrapOr(default: '');
 		Assert:isTrue(ll:contains(needle: 'define internal void @spec_simd_axpy4('));
 		Assert:isTrue(ll:contains(needle: 'define internal double @spec_simd_sum4('));
 		Assert:isTrue(ll:contains(needle: 'define internal void @spec_simd_sqrt4('));

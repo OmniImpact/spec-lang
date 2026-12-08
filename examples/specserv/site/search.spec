@@ -51,7 +51,7 @@ Class of SpecServePage is SearchPage{
 				local String is fname: entries:get(index: i, default: '');
 				if { fname:toLower():endsWith(suffix: '.html') } then {
 					local String is fullPath: "{{docRoot}}/{{fname}}";
-					local String is html: fileRead(path: fullPath, onSuccess: local Function(String is _s){}, onError: local Function(Any is _e){}, default: '');
+					local String is html: fileReadResult(path: fullPath):unwrapOr(default: '');
 					local XmlNode is doc: xml:parseHtml(input: html);
 					local String is title: doc:firstByTag(tagName: 'title'):visibleText():trim();
 					if { title == '' } then { title: fname; }

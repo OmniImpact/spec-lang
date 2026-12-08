@@ -156,7 +156,7 @@ Class is SpecPageRunner{
 
 		if { existingMeta != expectedMeta || !fileExists(path: binPath) } then {
 			local String is stagedPagePath: "{{nsDir}}/{{clsName}}.spec";
-			fileWrite(path: stagedPagePath, content: src, onSuccess: local Function(Int is _n){}, onError: local Function(Any is _e){});
+			fileWriteResult(path: stagedPagePath, content: src):isOk();
 			local String is runnerPath: "{{cacheDir}}/{{key}}_runner.spec";
 			local String is runnerSrc: "#! Package specserv:runner\n"
 				. "Class is SpecServRunner{\n"
@@ -175,7 +175,7 @@ Class is SpecPageRunner{
 				. "\t\tlocal Map of String is gArgs: Map();\n"
 				. "\t\tlocal Map of String is pArgs: Map();\n"
 				. "\t\tif({ reqPath != '' && fileExists(path: reqPath) }, {\n"
-				. "\t\t\tlocal String is reqTxt: fileRead(path: reqPath, onSuccess: local Function(String is _s){}, onError: local Function(Any is _e){}, default: '');\n"
+				. "\t\t\tlocal String is reqTxt: fileReadResult(path: reqPath):unwrapOr(default: '');\n"
 				. "\t\t\tlocal Map of Any is root: parseObjectText(text: reqTxt);\n"
 				. "\t\t\tif({ root:has(key: 'get') }, {\n"
 				. "\t\t\t\tlocal Map of Any is gm: root:get(key: 'get', default: Map()) as Map;\n"
@@ -209,11 +209,11 @@ Class is SpecPageRunner{
 				. "\t\t\t. ',\"headers\":' . hdrJson\n"
 				. "\t\t\t. ',\"body\":\"' . escapeString(str: page:body()) . '\"}';\n"
 				. "\t\tif({ respPath != '' }, {\n"
-				. "\t\t\tfileWrite(path: respPath, content: outJson, onSuccess: local Function(Int is _n){}, onError: local Function(Any is _e){});\n"
+				. "\t\t\tfileWriteResult(path: respPath, content: outJson):isOk();\n"
 				. "\t\t});\n"
 				. "\t}\n"
 				. "}\n";
-			fileWrite(path: runnerPath, content: runnerSrc, onSuccess: local Function(Int is _n){}, onError: local Function(Any is _e){});
+			fileWriteResult(path: runnerPath, content: runnerSrc):isOk();
 			local String is compiler: findSpecCompiler();
 			local String is stdlib: findStdlibDir();
 			local String is pDir: parentDir(path: specPath);
@@ -227,7 +227,7 @@ Class is SpecPageRunner{
 				res:errorMessage: "Failed to compile SpecServePage: {{specPath}}";
 				return res;
 			}
-			fileWrite(path: metaPath, content: expectedMeta, onSuccess: local Function(Int is _n){}, onError: local Function(Any is _e){});
+			fileWriteResult(path: metaPath, content: expectedMeta):isOk();
 		}
 
 		local String is seq: monotonicNs() as String;
@@ -235,7 +235,7 @@ Class is SpecPageRunner{
 		local String is respPath: "{{cacheDir}}/resp_{{seq}}.json";
 
 		local String is reqJson: "{\"get\":{{serializeStrMap(m: getArgs)}},\"post\":{{serializeStrMap(m: postArgs)}}}";
-		fileWrite(path: reqPath, content: reqJson, onSuccess: local Function(Int is _n){}, onError: local Function(Any is _e){});
+		fileWriteResult(path: reqPath, content: reqJson):isOk();
 
 		local String is cmd: "SPECSERV_ROOT={{shellQuote(s: docRoot)}} SPECSERV_REQ={{shellQuote(s: reqPath)}} SPECSERV_RESP={{shellQuote(s: respPath)}} {{shellQuote(s: binPath)}}";
 		local Int is runCode: execute(command: 'sh', args: Array(['-c', cmd]));
@@ -250,7 +250,7 @@ Class is SpecPageRunner{
 			return res;
 		}
 
-		local String is respTxt: fileRead(path: respPath, onSuccess: local Function(String is _s){}, onError: local Function(Any is _e){}, default: '');
+		local String is respTxt: fileReadResult(path: respPath):unwrapOr(default: '');
 		fileRemove(path: respPath, onError: local Function(Any is _e){});
 
 		local Map of Any is ro: parseObjectText(text: respTxt);

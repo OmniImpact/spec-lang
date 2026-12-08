@@ -61,7 +61,7 @@ Class is SpecServ{
 			pruneOldRequests(nowMs: nowMs);
 		}
 		if { logFile != '' } then {
-			fileAppend(path: logFile, content: "{{msg}}\n", onSuccess: local Function(Int is _n){}, onError: local Function(Any is _e){});
+			fileAppendResult(path: logFile, content: "{{msg}}\n"):isOk();
 		}
 	}
 
@@ -69,7 +69,7 @@ Class is SpecServ{
 		client:setTimeout(timeoutMs: 1000);
 		local String is cmd: client:receiveString(maxBytes: 1024, onError: local Function(SpecError is _e){}):trim();
 		if { cmd == 'STOP' } then {
-			client:sendString(text: "OK\n", onError: local Function(SpecError is _e){});
+			local Int is _okSent: client:sendString(text: "OK\n", onError: local Function(SpecError is _e){});
 			client:close();
 			return true;
 		}
@@ -95,7 +95,7 @@ Class is SpecServ{
 			local Int is reqCount: reqTimestamps:length();
 			outParts:add(item: "STATS {{cpuTenths}} {{rssKb}} {{reqCount}}\n");
 			outParts:add(item: "END {{total}}\n");
-			client:sendString(text: outParts:join(separator: ''), onError: local Function(SpecError is _e){});
+			local Int is _logSent: client:sendString(text: outParts:join(separator: ''), onError: local Function(SpecError is _e){});
 		}
 		client:close();
 		return false;

@@ -54,7 +54,7 @@ Class is TermSettingsStore{
 		obj:set(key: TermStrings:KEY_SCALE, value: JsonNumber(rawText: uiScale as String, isFloating: true));
 		obj:set(key: TermStrings:KEY_FONT_PT, value: JsonNumber(rawText: fontPt as String, isFloating: true));
 		if { overridePath != '' } then {
-			fileWrite(path: overridePath, content: Json():stringify(value: obj), onSuccess: {}, onError: {});
+			fileWriteResult(path: overridePath, content: Json():stringify(value: obj)):isOk();
 		} else {
 			config:saveMap(obj: obj);
 		}

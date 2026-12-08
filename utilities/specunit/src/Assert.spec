@@ -12,8 +12,7 @@ Class is Assert{
 
 	replace [[String]] is using: [
 		['specunit', [SpecUnitState, CheckRecord, AssertHelper]],
-		['base', 'core', SpecError],
-		['base', 'sys', [FileError, File, Process]],
+		['base', 'sys', [File, Process]],
 		['base', 'struct', Array]
 	];
 
@@ -55,12 +54,12 @@ Class is Assert{
 		local String is stem: helper:nextStem();
 		local String is tmp: helper:workPath(suffix: '.spec', stem: stem);
 		local String is outPath: helper:workPath(suffix: '.out', stem: stem);
-		files:fileWrite(path: tmp, content: source, onSuccess: local Function(Int is n){}, onError: local Function(SpecError of FileError is s){});
+		files:fileWriteResult(path: tmp, content: source):isOk();
 		local String is bin: helper:resolveSpecBin();
 		local String is srcFlags: helper:resolveSourceDirFlags();
 		local Array of String is args: Array(['-c', 'cd "." && "' . bin . '" --quiet --threads 1' . srcFlags . ' -i "' . tmp . '" -o /dev/null > "' . outPath . '" 2>&1']);
 		local Int is status: proc:execute(command: 'sh', args: args);
-		local String is output: files:fileRead(path: outPath, onSuccess: local Function(String is s){}, onError: local Function(SpecError of FileError is s){}, default: '');
+		local String is output: files:fileReadResult(path: outPath):unwrapOr(default: '');
 		files:fileRemove(path: tmp);
 		files:fileRemove(path: outPath);
 
@@ -84,7 +83,7 @@ Class is Assert{
 		local String is inPath: filePath:replaceAll(search: '\\', replacement: '/');
 		local Array of String is args: Array(['-c', 'cd "." && "' . bin . '" --quiet --threads 1' . srcFlags . ' -i "' . inPath . '" -o /dev/null > "' . outPath . '" 2>&1']);
 		local Int is status: proc:execute(command: 'sh', args: args);
-		local String is output: files:fileRead(path: outPath, onSuccess: local Function(String is s){}, onError: local Function(SpecError of FileError is s){}, default: '');
+		local String is output: files:fileReadResult(path: outPath):unwrapOr(default: '');
 		files:fileRemove(path: outPath);
 
 		local Boolean is ok: status != 0 && output:contains(needle: expect);

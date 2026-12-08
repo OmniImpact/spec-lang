@@ -83,7 +83,7 @@ Class is AssertHelper{
 		local String is tmp: :workPath(suffix: '.spec', stem: stem);
 		local String is targetBin: :workPath(suffix: :resolveExeSuffix(), stem: stem);
 		local String is outPath: :workPath(suffix: '.out', stem: stem);
-		files:fileWrite(path: tmp, content: source, onSuccess: local Function(Int is _n){}, onError: local Function(SpecError of FileError is _e){});
+		files:fileWriteResult(path: tmp, content: source):isOk();
 		local String is bin: :resolveSpecBin();
 		local String is srcFlags: :resolveSourceDirFlags();
 		local Array of String is cArgs: Array(['-c', 'cd "." && "' . bin . '" --quiet --threads 1' . srcFlags . ' -i "' . tmp . '" -o "' . targetBin . '" > "' . outPath . '" 2>&1']);
@@ -93,7 +93,7 @@ Class is AssertHelper{
 			local Array of String is rArgs: Array(['-c', 'cd "." && "' . targetBin . '" < /dev/null > "' . outPath . '" 2>&1']);
 			rStatus: proc:execute(command: 'sh', args: rArgs);
 		}
-		local String is rOut: files:fileRead(path: outPath, onSuccess: local Function(String is _s){}, onError: local Function(SpecError of FileError is _e){}, default: '');
+		local String is rOut: files:fileReadResult(path: outPath):unwrapOr(default: '');
 		if { File:fileExists(path: tmp) } then { files:fileRemove(path: tmp, onError: local Function(SpecError of FileError is _e){}); }
 		if { File:fileExists(path: targetBin) } then { files:fileRemove(path: targetBin, onError: local Function(SpecError of FileError is _e){}); }
 		if { File:fileExists(path: outPath) } then { files:fileRemove(path: outPath, onError: local Function(SpecError of FileError is _e){}); }

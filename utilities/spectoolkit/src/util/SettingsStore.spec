@@ -49,7 +49,7 @@ Class is SettingsStore{
 			'scale': JsonNumber(rawText: uiScale as String, isFloating: true)
 		];
 		if { overridePath != '' } then {
-			fileWrite(path: overridePath, content: Json():stringify(value: obj), onSuccess: {}, onError: {});
+			fileWriteResult(path: overridePath, content: Json():stringify(value: obj)):isOk();
 		} else {
 			config:saveMap(obj: obj);
 		}

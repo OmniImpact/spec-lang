@@ -363,7 +363,7 @@ Class is SpecUnitBatchRunner{
 			local Boolean is tempSrc: false;
 			if { item:kind == SpecUnitProtocol:KIND_NEGATIVE_CASE } then {
 				src: workPath(suffix: '.spec', idx: idx, stem: 'negcase');
-				if { !fileWrite(path: src, content: item:inlineSource, onSuccess: local Function(Int is _n){}, onError: local Function(SpecError of FileError is _e){}) } then {
+				if { !fileWriteResult(path: src, content: item:inlineSource):isOk() } then {
 					outcome:passed: false;
 					outcome:note: "Failed to write temp source '{{src}}'";
 					return SpecUnitReadyRun(hasOutcome: true, outcome: outcome);
