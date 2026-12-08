@@ -4,7 +4,6 @@
 Class of SpecUnitTest is TestLowLevelPrimitives{
 	replace [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'sys', as Mem()]
 	];

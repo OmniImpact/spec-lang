@@ -4,36 +4,35 @@
 #! reassigned) without use-after-free panics or crashing during release/destroy.
 
 Class of SpecUnitTest is TestAnyFieldArc{
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'sys', as Loops()],
 		['base', 'sys', as Mem()]
 	];
 
 	Function is storeTemporaryViaMethod(AnyHolder is h){
-		local AnyPayload is p: AnyPayload(label: 'retained-method', tag: 77);
+		local AnyPayload is p: (label: 'retained-method', tag: 77);
 		h:setPayload(p: p);
 	}
 
 	Function is storeTemporaryDirectField(AnyHolder is h){
-		local AnyPayload is p: AnyPayload(label: 'retained-direct', tag: 99);
+		local AnyPayload is p: (label: 'retained-direct', tag: 99);
 		h:slot: p;
 	}
 
 	Function is churnPool(){
 		local Int is i: 0;
-		while({ i < 200 }, {
-			local AnyPayload is tmp: AnyPayload(label: 'churn_' . i, tag: i);
+		while { i < 200 } {
+			local AnyPayload is tmp: (label: 'churn_' . i, tag: i);
 			i: i + 1;
-		});
+		}
 	}
 
 	## Heap object stored in an `Any` field via a method (`:slot: p`) must stay
 	## alive after the caller's local goes out of scope and pool slots churn.
 	Function is testAnyFieldRetainsHeapObjectViaMethod(){
-		local AnyHolder is h: AnyHolder();
+		local AnyHolder is h: ();
 		:storeTemporaryViaMethod(h: h);
 		:churnPool();
 		local AnyPayload is got: h:slot as AnyPayload;
@@ -44,7 +43,7 @@ Class of SpecUnitTest is TestAnyFieldArc{
 	## Heap object stored via direct member assignment (`h:slot: p`) must also
 	## be ARC-retained across scope exit.
 	Function is testAnyFieldRetainsHeapObjectDirectAssign(){
-		local AnyHolder is h: AnyHolder();
+		local AnyHolder is h: ();
 		:storeTemporaryDirectField(h: h);
 		:churnPool();
 		local AnyPayload is got: h:slot as AnyPayload;
@@ -56,7 +55,7 @@ Class of SpecUnitTest is TestAnyFieldArc{
 	## and destroying a holder whose `Any` field holds either a heap object or a
 	## raw non-ARC address, must never crash or corrupt refcounts.
 	Function is testAnyFieldReassignAndRawAddrSafety(){
-		local AnyHolder is h: AnyHolder();
+		local AnyHolder is h: ();
 		Assert:areEqualInt(42, Mem:objToAddr(obj: h:rawSlot));
 
 		# Heap -> Heap -> RawAddr -> RawAddr -> Heap
@@ -73,7 +72,7 @@ Class of SpecUnitTest is TestAnyFieldArc{
 		Assert:areEqualInt(3, got:tag);
 
 		# Holder ending with a raw non-ARC address must destroy cleanly
-		local AnyHolder is rawOnly: AnyHolder();
+		local AnyHolder is rawOnly: ();
 		rawOnly:slot: Mem:scalarToAny(val: 777);
 		Assert:areEqualInt(777, Mem:objToAddr(obj: rawOnly:slot));
 	}
@@ -98,6 +97,6 @@ Class is AnyHolder{
 	Any is rawSlot: Mem:scalarToAny(val: 42);
 
 	Function is setPayload(AnyPayload is p){
-		:slot: p;
+		slot: p;
 	}
 }

@@ -3,14 +3,10 @@
 
 Class of SpecUnitTest is TestSemType{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
-		['base', 'compiler', 'ast', Primitive],
-		['base', 'compiler', 'ast', SemType],
-		['base', 'compiler', 'ast', Type],
-		['base', 'compiler', 'ast', Expression],
+		['base', 'compiler', 'ast', [Primitive, SemType, Type, Expression]],
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'struct', Map],
 		['base', 'sys', as Conditional()]
@@ -85,7 +81,7 @@ Class of SpecUnitTest is TestSemType{
 
 	Function is testQualifiedNestedClassVsGeneric(){
 		# Outer:Inner (nested class) must preserve path segments separately from generic params.
-		local Type is astNested: Type:withParams(name: 'Outer:Inner', params: [Type:init(name: 'Int')]);
+		local Type is astNested: Type:withParams(name: 'Outer:Inner', params: [Type(name: 'Int')]);
 		local SemType is nested: SemTypes:fromAstType(t: astNested);
 		Assert:isTrue(nested:isNamed());
 		Assert:isTrue(nested:isGeneric());
@@ -109,11 +105,11 @@ Class of SpecUnitTest is TestSemType{
 		local SemType is pattern: SemTypes:mapOf(key: tVarK, val: SemTypes:arrayOf(elem: tVarV));
 		local SemType is concrete: SemTypes:mapOf(key: SemTypes:STRING, val: SemTypes:arrayOf(elem: SemTypes:INT));
 
-		local Map of Boolean is typeParams: Map:init();
+		local Map of Boolean is typeParams: Map();
 		typeParams:set(key: 'K', value: true);
 		typeParams:set(key: 'V', value: true);
 
-		local Map of SemType is bindings: Map:init();
+		local Map of SemType is bindings: Map();
 		Assert:isTrue(pattern:unify(concrete: concrete, typeParams: typeParams, bindings: bindings));
 		Assert:isTrue(bindings:get(key: 'K', default: SemTypes:EMPTY):equals(other: SemTypes:STRING));
 		Assert:isTrue(bindings:get(key: 'V', default: SemTypes:EMPTY):equals(other: SemTypes:INT));
@@ -125,9 +121,9 @@ Class of SpecUnitTest is TestSemType{
 		local SemType is tVar: SemTypes:named(name: 'T');
 		local SemType is pairPat: SemTypes:namedWithParams(name: 'Pair', params: [tVar, tVar]);
 		local SemType is pairBad: SemTypes:namedWithParams(name: 'Pair', params: [SemTypes:INT, SemTypes:STRING]);
-		local Map of Boolean is tpT: Map:init();
+		local Map of Boolean is tpT: Map();
 		tpT:set(key: 'T', value: true);
-		local Map of SemType is badBindings: Map:init();
+		local Map of SemType is badBindings: Map();
 		Assert:isFalse(pairPat:unify(concrete: pairBad, typeParams: tpT, bindings: badBindings));
 	}
 

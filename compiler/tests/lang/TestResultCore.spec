@@ -12,9 +12,8 @@ Enum is ProbeFailure {
 
 Class of SpecUnitTest is TestResultCore{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'core', SpecError],
 		['base', 'core', Result],
@@ -33,7 +32,7 @@ Class of SpecUnitTest is TestResultCore{
 	}
 
 	Function is testErrCarriesFullCurrency(){
-		local SpecError of ProbeFailure is err: SpecError:init(
+		local SpecError of ProbeFailure is err: (
 			kind: ProbeFailure:DENIED,
 			description: 'read access denied'
 		);
@@ -72,7 +71,7 @@ Class of SpecUnitTest is TestResultCore{
 		# String payload flows through Ok, then a different instantiation
 		# errors: both instantiations coexist and dispatch independently.
 		local Result[String, ProbeFailure] is ok: Result:Ok(value: 'carried');
-		local Result[Int, ProbeFailure] is bad: Result:Err(error: SpecError:init(kind: ProbeFailure:NOT_FOUND, description: 'missing'));
+		local Result[Int, ProbeFailure] is bad: Result:Err(error: SpecError(kind: ProbeFailure:NOT_FOUND, description: 'missing'));
 		local String is s: match(on: ok, when: [
 			Result:Ok:  local Function of String(String is val){ return val; },
 			Result:Err: local Function of String(SpecError of ProbeFailure is e){ return e:kindName; }

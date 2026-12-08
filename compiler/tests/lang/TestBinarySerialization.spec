@@ -11,11 +11,11 @@ Class of SpecUnitTest is TestBinarySerialization{
 		['base', 'sys', as Introspection()],
 		['base', 'struct', Array],
 		['base', 'struct', Map],
-		['base', 'data', [BinaryError, BinaryCodable, BinaryCodecRegistry, BinaryWriter, BinaryReader]]
+		['base', 'data', [BinaryError, BinaryCodecRegistry, BinaryWriter, BinaryReader]]
 	];
 
 	Function is testPrimitivesAndHeaderRoundTrip(){
-		local BinaryWriter is w: BinaryWriter();
+		local BinaryWriter is w: ();
 		w:writeHeader(magic: 'SPCB', version: 3);
 		w:writeByte(v: 255);
 		w:writeBool(v: true);
@@ -57,7 +57,7 @@ Class of SpecUnitTest is TestBinarySerialization{
 	}
 
 	Function is testContainersAndBytesRoundTrip(){
-		local BinaryWriter is w: BinaryWriter();
+		local BinaryWriter is w: ();
 		local Array of Int is nums: Array([10, -20, 300000, 0]);
 		local Array of String is strs: Array(['alpha', 'beta', 'gamma']);
 		local Map of Int is counts: ['a': 1, 'b': -50, 'c': 99999];
@@ -88,7 +88,7 @@ Class of SpecUnitTest is TestBinarySerialization{
 	}
 
 	Function is testIntrospectedPlainObjectRoundTrip(){
-		local PlainModel is leaf: PlainModel();
+		local PlainModel is leaf: ();
 		leaf:id: 7;
 		leaf:score: 9.5;
 		leaf:active: false;
@@ -97,7 +97,7 @@ Class of SpecUnitTest is TestBinarySerialization{
 
 		local Array of PlainModel is kids: Array();
 		kids:add(item: leaf);
-		local PlainModel is root: PlainModel();
+		local PlainModel is root: ();
 		root:id: 42;
 		root:score: 123.25;
 		root:active: true;
@@ -105,7 +105,7 @@ Class of SpecUnitTest is TestBinarySerialization{
 		root:tags: Array(['base:data', 'binary']);
 		root:children: kids;
 
-		local BinaryWriter is w: BinaryWriter();
+		local BinaryWriter is w: ();
 		w:writeObject(obj: root);
 		local String is encoded: w:toString();
 		w:dispose();
@@ -139,8 +139,8 @@ Class of SpecUnitTest is TestBinarySerialization{
 			}
 		);
 
-		local CustomModel is orig: CustomModel(key: 'doc-index', revision: 14);
-		local BinaryWriter is w: BinaryWriter();
+		local CustomModel is orig: (key: 'doc-index', revision: 14);
+		local BinaryWriter is w: ();
 		w:writeAny(value: orig);
 		local String is data: w:toString();
 		w:dispose();
@@ -155,16 +155,16 @@ Class of SpecUnitTest is TestBinarySerialization{
 	}
 
 	Function is testCyclicGraphWithObjectRefs(){
-		local PlainModel is a: PlainModel();
+		local PlainModel is a: ();
 		a:id: 1;
 		a:label: 'A';
-		local PlainModel is b: PlainModel();
+		local PlainModel is b: ();
 		b:id: 2;
 		b:label: 'B';
 		b:children:add(item: a);
 		a:children:add(item: b);
 
-		local BinaryWriter is w: BinaryWriter(useRefs: true);
+		local BinaryWriter is w: (useRefs: true);
 		w:writeObject(obj: a);
 		local String is data: w:toString();
 		w:dispose();
@@ -195,7 +195,7 @@ Class of SpecUnitTest is TestBinarySerialization{
 		rHdr:dispose();
 
 		# Error: type mismatch
-		local BinaryWriter is w: BinaryWriter();
+		local BinaryWriter is w: ();
 		w:writeString(s: 'not-an-array');
 		local String is wrongData: w:toString();
 		w:dispose();
@@ -205,7 +205,7 @@ Class of SpecUnitTest is TestBinarySerialization{
 		rMis:dispose();
 
 		# File round-trip with binary payload containing embedded 0x00 bytes
-		local BinaryWriter is fw: BinaryWriter();
+		local BinaryWriter is fw: ();
 		fw:writeHeader(magic: 'SPCB', version: 1);
 		fw:writeI32(v: 0);
 		fw:writeString(s: 'persisted');
@@ -223,7 +223,7 @@ Class of SpecUnitTest is TestBinarySerialization{
 	}
 
 	Function is testBinaryWriterAndReaderDestroy(){
-		local BinaryWriter is w: BinaryWriter();
+		local BinaryWriter is w: ();
 		w:writeHeader(magic: 'SPCB', version: 1);
 		w:writeString(s: 'cleanup');
 		local String is blob: w:toString();
@@ -262,7 +262,7 @@ Class of BinaryCodable is CustomModel{
 	Int is revision: 0;
 
 	replace Function is writeBinary(BinaryWriter is writer){
-		writer:writeString(s: :key);
-		writer:writeVarint(v: :revision);
+		writer:writeString(s: key);
+		writer:writeVarint(v: revision);
 	}
 }

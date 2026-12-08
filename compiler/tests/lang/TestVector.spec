@@ -10,9 +10,9 @@ Class of SpecUnitTest is TestVector{
 
 	Function is testVectorOpsAndTails(){
 		# Test non-multiple-of-4 length (7 = 4 SIMD + 3 scalar tail)
-		local Vector is a: Vector(length: 7, initial: 2.0);
-		local Vector is b: Vector(length: 7, initial: 3.0);
-		local Vector is out: Vector(length: 7);
+		local Vector is a: (length: 7, initial: 2.0);
+		local Vector is b: (length: 7, initial: 3.0);
+		local Vector is out: (length: 7);
 
 		a:set(index: 5, value: 10.0);
 		Assert:areClose(10.0, a:get(index: 5), 0.0001);
@@ -34,7 +34,7 @@ Class of SpecUnitTest is TestVector{
 		Assert:areClose(1.0, out:get(index: 0), 0.0001);
 		Assert:areClose(5.0, out:get(index: 5), 0.0001);
 
-		local Vector is c: Vector(length: 7, initial: 1.0);
+		local Vector is c: (length: 7, initial: 1.0);
 		a:fma(b: b, c: c, out: out);
 		Assert:areClose(7.0, out:get(index: 0), 0.0001);
 		Assert:areClose(31.0, out:get(index: 5), 0.0001);
@@ -47,7 +47,7 @@ Class of SpecUnitTest is TestVector{
 		Assert:areClose(5.0, out:get(index: 5), 0.0001);
 
 		# New SIMD ops on non-multiple-of-4 length (7 = 4 SIMD + 3 scalar tail)
-		local Vector is neg: Vector(length: 7, initial: -4.0);
+		local Vector is neg: (length: 7, initial: -4.0);
 		neg:set(index: 5, value: -16.0);
 		neg:abs(out: out);
 		Assert:areClose(4.0, out:get(index: 0), 0.0001);
@@ -78,7 +78,7 @@ Class of SpecUnitTest is TestVector{
 		Assert:areClose(11.1355287, a:norm(), 0.0001);
 
 		# Stats Vector overloads
-		local Vector is sv: Vector(length: 5, initial: 0.0);
+		local Vector is sv: (length: 5, initial: 0.0);
 		sv:set(index: 0, value: 2.0);
 		sv:set(index: 1, value: 4.0);
 		sv:set(index: 2, value: 4.0);

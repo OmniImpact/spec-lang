@@ -6,11 +6,9 @@ Class of SpecUnitTest is TestSpecLoader{
 
 	replace [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'compiler', 'loader', Loader],
 		['base', 'compiler', 'ast', ProgramNode],
-		['base', 'compiler', 'ast', ClassInfo],
 		['base', 'sys', as File()]
 	];
 
@@ -51,7 +49,7 @@ Class is LoaderE2E{
 	Function is testMultiFileLoadWithZeroErrors(){
 		fileWrite(path: 'compiler/tests/compiler/semantic/.loader_app_tmp.spec', content: :sampleAppSource());
 
-		local Loader is loader: Loader:init();
+		local Loader is loader: ();
 		local ProgramNode is prog: loader:loadProgram(rootPath: 'compiler/tests/compiler/semantic/.loader_app_tmp.spec');
 
 		Assert:isTrue(loader:loadedFileCount() >= 6);
@@ -63,9 +61,9 @@ Class is LoaderE2E{
 	Function is testRootLatticeAndImplicitAny(){
 		fileWrite(path: 'compiler/tests/compiler/semantic/.loader_app_tmp.spec', content: :sampleAppSource());
 
-		local Loader is probe: Loader:init();
+		local Loader is probe: ();
 		local ProgramNode is classes: probe:loadProgram(rootPath: 'compiler/tests/compiler/semantic/.loader_app_tmp.spec');
-		local LoaderE2EHelper is h: LoaderE2EHelper:init();
+		local LoaderE2EHelper is h: ();
 
 		Assert:isTrue(h:hasClass(classes: classes, name: 'String'));
 		Assert:isTrue(h:hasClass(classes: classes, name: 'Any'));
@@ -90,7 +88,7 @@ Class is LoaderE2E{
 		['base', 'sys', as Output()]
 	];
 }");
-		local Loader is bloader: Loader:init();
+		local Loader is bloader: ();
 		bloader:loadProgram(rootPath: 'compiler/tests/compiler/semantic/.loader_bad_tmp.spec');
 
 		Assert:isTrue(bloader:getParseErrors():length() > 0);
@@ -103,7 +101,7 @@ Class is LoaderE2E{
 Class is LoaderE2EHelper{
 	replace [String] is namespace: ['test'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'sys', as Conditional()],
 		['base', 'sys', as Loops()],
 		['base', 'compiler', 'ast', ProgramNode],

@@ -33,8 +33,8 @@ Class of SpecUnitTest is TestTwoPassParser{
 		}
 	}
 }''';
-		local Lexer is lex: Lexer(source: src);
-		local Parser is p: Parser(tokens: []);
+		local Lexer is lex: (source: src);
+		local Parser is p: (tokens: []);
 		p:setLexer(lexer: lex);
 		local ProgramNode is prog: p:parseProgramHeaders();
 
@@ -46,50 +46,50 @@ Class of SpecUnitTest is TestTwoPassParser{
 
 		local Boolean is sawGreet: false;
 		local Boolean is sawInnerOne: false;
-		times(count: cls:members:length(), worker: local Function(Int is mi){
+		times cls:members:length() { (Int is mi)
 			local Member is m: cls:members:get(index: mi);
-			if({ m:kind == MemberKind:METHOD && m:name == 'greet' }, {
+			if { m:kind == MemberKind:METHOD && m:name == 'greet' } then {
 				sawGreet: true;
 				Assert:isTrue(m:hasDeferredBody);
 				Assert:areEqualInt(0, m:body:length());
 				Assert:isTrue(m:deferredBodyTokens:length() > 0);
-			});
-			if({ m:kind == MemberKind:CLASS && m:name == 'Inner' }, {
+			}
+			if { m:kind == MemberKind:CLASS && m:name == 'Inner' } then {
 				local ClassInfo is inner: m:nestedClass;
-				times(count: inner:members:length(), worker: local Function(Int is imi){
+				times inner:members:length() { (Int is imi)
 					local Member is im: inner:members:get(index: imi);
-					if({ im:kind == MemberKind:METHOD && im:name == 'one' }, {
+					if { im:kind == MemberKind:METHOD && im:name == 'one' } then {
 						sawInnerOne: true;
 						Assert:isTrue(im:hasDeferredBody);
 						Assert:areEqualInt(0, im:body:length());
-					});
-				});
-			});
-		});
+					}
+				}
+			}
+		}
 		Assert:isTrue(sawGreet);
 		Assert:isTrue(sawInnerOne);
 
 		local [String] is errs: Pass2BodyParser():parseBodiesSerial(classes: prog:classes, registry: InfixRegistry());
 		Assert:areEqualInt(0, errs:length());
 
-		times(count: cls:members:length(), worker: local Function(Int is mi){
+		times cls:members:length() { (Int is mi)
 			local Member is m: cls:members:get(index: mi);
-			if({ m:kind == MemberKind:METHOD && m:name == 'greet' }, {
+			if { m:kind == MemberKind:METHOD && m:name == 'greet' } then {
 				Assert:isFalse(m:hasDeferredBody);
 				Assert:areEqualInt(0, m:deferredBodyTokens:length());
 				Assert:areEqualInt(4, m:body:length());
-			});
-			if({ m:kind == MemberKind:CLASS && m:name == 'Inner' }, {
+			}
+			if { m:kind == MemberKind:CLASS && m:name == 'Inner' } then {
 				local ClassInfo is inner: m:nestedClass;
-				times(count: inner:members:length(), worker: local Function(Int is imi){
+				times inner:members:length() { (Int is imi)
 					local Member is im: inner:members:get(index: imi);
-					if({ im:kind == MemberKind:METHOD && im:name == 'one' }, {
+					if { im:kind == MemberKind:METHOD && im:name == 'one' } then {
 						Assert:isFalse(im:hasDeferredBody);
 						Assert:areEqualInt(1, im:body:length());
-					});
-				});
-			});
-		});
+					}
+				}
+			}
+		}
 	}
 
 	Function is testParallelPass2ScopedLoad(){
@@ -111,23 +111,23 @@ Class is Delta{
 		local Int is errCount: -1;
 		local Int is foundBodies: 0;
 		ThreadScope:open(body: local Function(ThreadScope is scope){
-			local Loader is loader: Loader();
+			local Loader is loader: ();
 			local ProgramNode is prog: loader:loadProgramScoped(rootPath: tmpPath, scope: scope, threads: 4);
 			errCount: loader:getParseErrors():length();
-			times(count: prog:classes:length(), worker: local Function(Int is ci){
+			times prog:classes:length() { (Int is ci)
 				local ClassInfo is c: prog:classes:get(index: ci);
-				if({ c:name == 'Alpha' || c:name == 'Beta' || c:name == 'Gamma' || c:name == 'Delta' }, {
-					times(count: c:members:length(), worker: local Function(Int is mi){
+				if { c:name == 'Alpha' || c:name == 'Beta' || c:name == 'Gamma' || c:name == 'Delta' } then {
+					times c:members:length() { (Int is mi)
 						local Member is m: c:members:get(index: mi);
-						if({ m:kind == MemberKind:METHOD }, {
+						if { m:kind == MemberKind:METHOD } then {
 							Assert:isFalse(m:hasDeferredBody);
-							if({ m:body:length() == 1 }, {
+							if { m:body:length() == 1 } then {
 								foundBodies: foundBodies + 1;
-							});
-						});
-					});
-				});
-			});
+							}
+						}
+					}
+				}
+			}
 		});
 
 		fileRemove(path: tmpPath);
@@ -136,17 +136,17 @@ Class is Delta{
 	}
 
 	Function is testInfixRegistryLookupAndFreeze(){
-		local InfixRegistry is reg: InfixRegistry();
+		local InfixRegistry is reg: ();
 		Assert:isTrue(reg:isEmpty());
 
-		local InfixSignature is sig2: InfixSignature(
+		local InfixSignature is sig2: (
 			name: 'if',
 			minArity: 2,
 			maxArity: 2,
 			paramNames: ['check', 'then'],
 			paramIsFunction: [true, true]
 		);
-		local InfixSignature is sig3: InfixSignature(
+		local InfixSignature is sig3: (
 			name: 'if',
 			minArity: 3,
 			maxArity: 3,

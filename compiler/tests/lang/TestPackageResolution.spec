@@ -6,7 +6,6 @@ Class of SpecUnitTest is TestPackageResolution{
 
 	replace [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['pkgres', 'widget', Widget]
 	];
@@ -14,7 +13,7 @@ Class of SpecUnitTest is TestPackageResolution{
 	## The array-form using resolved the class from the package tree:
 	## construct it and dispatch into the imported file's method.
 	Function is testArrayFormUsingResolution(){
-		local Widget is w: Widget:init();
+		local Widget is w: ();
 		local String is msg: w:speak();
 		Assert:areEqualString('widget online', msg);
 	}

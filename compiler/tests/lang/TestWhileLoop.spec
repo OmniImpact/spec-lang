@@ -6,9 +6,8 @@
 
 Class of SpecUnitTest is TestWhileLoop{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'struct', Array],
 		['base', 'struct', Map],
@@ -35,10 +34,10 @@ Class of SpecUnitTest is TestWhileLoop{
 		local Int is prod2: 1;
 		local Int is n: 1;
 		local Int is limit: 6;
-		while({ n < limit }, {
+		while { n < limit } {
 			prod2: prod2 * n;
 			n: n + 1;
-		});
+		}
 		Assert:areEqualInt(120, prod2);
 	}
 

@@ -18,10 +18,10 @@ Class is StatefulCounter{
 	}
 
 	Function is tick(){
-		:n: :n + 1;
+		n: n + 1;
 	}
 
 	Function of String is report(){
-		return :label . '=' . (:n as String);
+		return label . '=' . (:n as String);
 	}
 }

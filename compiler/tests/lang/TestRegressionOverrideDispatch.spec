@@ -18,9 +18,8 @@
 
 Class of SpecUnitTest is TestRegressionOverrideDispatch{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'struct', Array],
 		['base', 'sys', as Output()],
@@ -29,14 +28,14 @@ Class of SpecUnitTest is TestRegressionOverrideDispatch{
 
 	## Case 1 (control): one-level override through a base-typed reference.
 	Function is testOneLevelOverride(){
-		local Animal is dogAsAnimal: Dog:init();
+		local Animal is dogAsAnimal: Dog();
 		local String is dogSound: dogAsAnimal:speak();
 		Assert:areEqualString('woof', dogSound);
 	}
 
 	## Case 2 (the regression): two-level override, no re-override in Puppy.
 	Function is testTwoLevelOverride(){
-		local Animal is puppyAsAnimal: Puppy:init();
+		local Animal is puppyAsAnimal: Puppy();
 		local String is puppySound: puppyAsAnimal:speak();
 		Assert:areEqualString('woof', puppySound);
 	}
@@ -44,7 +43,7 @@ Class of SpecUnitTest is TestRegressionOverrideDispatch{
 	## Case 3 (the regression): three-level chain, override declared two
 	## levels up.
 	Function is testThreeLevelOverride(){
-		local Animal is labAsAnimal: Lab:init();
+		local Animal is labAsAnimal: Lab();
 		local String is labSound: labAsAnimal:speak();
 		Assert:areEqualString('woof', labSound);
 	}
@@ -53,7 +52,7 @@ Class of SpecUnitTest is TestRegressionOverrideDispatch{
 	## every resident must dispatch to Dog's override via Animal's
 	## trampoline.
 	Function is testHeterogeneousCollectionDispatch(){
-		local Array of Animal is kennel: Array([Dog:init(), Puppy:init(), Lab:init()]);
+		local Array of Animal is kennel: Array([Dog(), Puppy:init(), Lab:init()]);
 		local Int is woofCount: kennel:count(predicate: local Function of Boolean(Animal is resident){
 			return resident:speak() == 'woof';
 		});
@@ -64,7 +63,7 @@ Class of SpecUnitTest is TestRegressionOverrideDispatch{
 ## Base class declaring the polymorphic contract.
 Class is Animal{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'sys', as Conditional()],
 		['base', 'sys', as Output()]
 	];
@@ -76,7 +75,7 @@ Class is Animal{
 ## Mid-chain class whose override must remain visible to subclasses.
 Class of Animal is Dog{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'sys', as Conditional()],
 		['base', 'sys', as Output()]
 	];
@@ -88,7 +87,7 @@ Class of Animal is Dog{
 ## Leaf class that does NOT re-declare speak; must inherit Dog's override.
 Class of Dog is Puppy{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'sys', as Conditional()],
 		['base', 'sys', as Output()]
 	];
@@ -98,7 +97,7 @@ Class of Dog is Puppy{
 ## Deeper leaf class that does NOT re-declare speak.
 Class of Dog is Lab{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'sys', as Conditional()],
 		['base', 'sys', as Output()]
 	];

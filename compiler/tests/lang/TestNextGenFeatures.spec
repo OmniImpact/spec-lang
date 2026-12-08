@@ -6,9 +6,8 @@
 
 Class of SpecUnitTest is TestNextGenFeatures{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'struct', Array],
 		['base', 'struct', Map],
@@ -122,21 +121,21 @@ Class of SpecUnitTest is TestNextGenFeatures{
 	## Verifies Feature 5: User-Defined Generic Classes.
 	Function is testGenericClasses(){
 		# Single-parameter generic with String
-		local Box of String is stringBox: Box:init(val: 'Generics in Spec');
+		local Box of String is stringBox: (val: 'Generics in Spec');
 		Assert:areEqualString('Generics in Spec', stringBox:get());
 		stringBox:set(newVal: 'Updated Generic String');
 		Assert:areEqualString('Updated Generic String', stringBox:get());
 		# Single-parameter generic with Int
-		local Box of Int is intBox: Box:init(val: 777);
+		local Box of Int is intBox: (val: 777);
 		Assert:areEqualInt(777, intBox:get());
 		intBox:set(newVal: 888);
 		Assert:areEqualInt(888, intBox:get());
 		# Multi-parameter generic Pair[String, Int]
-		local Pair[String, Int] is pair: Pair:init(first: 'HTTP_PORT', second: 8080);
+		local Pair[String, Int] is pair: (first: 'HTTP_PORT', second: 8080);
 		Assert:areEqualString('HTTP_PORT', pair:getFirst());
 		Assert:areEqualInt(8080, pair:getSecond());
 		# Multi-parameter generic Pair[Int, String]
-		local Pair[Int, String] is statusPair: Pair:init(first: 200, second: 'OK');
+		local Pair[Int, String] is statusPair: (first: 200, second: 'OK');
 		Assert:areEqualInt(200, statusPair:getFirst());
 		Assert:areEqualString('OK', statusPair:getSecond());
 	}
@@ -243,14 +242,14 @@ Class is Box of T{
 	##
 	## @return: Stored value of type T.
 	Function of T is get(){
-		return :val;
+		return val;
 	}
 
 	## Updates the stored value.
 	##
 	## @param newVal: New value to store.
 	Function is set(T is newVal){
-		:val: newVal;
+		val: newVal;
 	}
 
 }
@@ -281,14 +280,14 @@ Class is Pair[A, B]{
 	##
 	## @return: Value of type A.
 	Function of A is getFirst(){
-		return :first;
+		return first;
 	}
 
 	## Retrieves the second value.
 	##
 	## @return: Value of type B.
 	Function of B is getSecond(){
-		return :second;
+		return second;
 	}
 
 }

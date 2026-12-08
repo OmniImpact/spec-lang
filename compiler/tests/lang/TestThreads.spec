@@ -4,9 +4,8 @@
 
 Class of SpecUnitTest is TestThreads{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'sys', 'thread', [ThreadScope, Task, Channel, Flow, ReadOnly]],
 		['base', 'sys', as Process()],
@@ -94,21 +93,21 @@ Class of SpecUnitTest is TestThreads{
 			# 4 producers each sending 25 integers (total 100 items -> grows ring buffer past 16)
 			local Array of Task is producers: Array();
 			local Int is p: 0;
-			while({ p < 4 }, {
+			while { p < 4 } {
 				local Int is pIdx: p;
 				local Task is pt: scope:spawn(task: local Function(){
 					local Int is k: 1;
-					while({ k <= 25 }, {
+					while { k <= 25 } {
 						intChan:send(item: (pIdx * 100) + k);
 						k: k + 1;
-					});
+					}
 				});
 				producers:add(item: pt);
 				p: p + 1;
-			});
+			}
 
 			# Close channel once all producers finish
-			local ReadOnly of Array of Task is roProducers: ReadOnly(value: producers);
+			local ReadOnly of Array of Task is roProducers: (value: producers);
 			scope:spawn(task: local Function(){
 				scope:awaitAll(group: roProducers:get());
 				intChan:close();

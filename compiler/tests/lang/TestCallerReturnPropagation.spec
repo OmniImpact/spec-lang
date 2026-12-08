@@ -31,7 +31,7 @@ Class of SpecUnitTest is TestCallerReturnPropagation{
 	replace [String] is namespace: ['test', 'lang'];
 
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, SpecUnitRunner, as Assert()]],
+		['specunit', [SpecUnitTest, as Assert()]],
 		['base', 'core', [Result, SpecError]],
 		['base', 'sys', [as Conditional(), as Defer(), as Control()]]
 	];
@@ -40,16 +40,16 @@ Class of SpecUnitTest is TestCallerReturnPropagation{
 
 	local Function of Result[Int, PropErr] is parsePositive(Int is n){
 		if { n <= 0 } then {
-			return Result:Err(error: SpecError:init(kind: PropErr:BAD_INPUT, description: 'non-positive'));
+			return Result:Err(error: SpecError(kind: PropErr:BAD_INPUT, description: 'non-positive'));
 		}
 		if { n > 100 } then {
-			return Result:Err(error: SpecError:init(kind: PropErr:OUT_OF_RANGE, description: 'too large'));
+			return Result:Err(error: SpecError(kind: PropErr:OUT_OF_RANGE, description: 'too large'));
 		}
 		return Result:Ok(value: n);
 	}
 
 	local Function of Result[String, PropErr] is formatDoubled(Int is n){
-		push(action: { :deferRanCount: :deferRanCount + 1; });
+		push(action: { deferRanCount: deferRanCount + 1; });
 		local Int is v: :parsePositive(n: n):try();
 		return Result:Ok(value: "val={{v * 2}}");
 	}

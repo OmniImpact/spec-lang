@@ -4,25 +4,13 @@
 
 Class of SpecUnitTest is TestPhase6Loader{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
-		['base', 'struct', Array],
-		['base', 'struct', Map],
 		['base', 'iterator'],
-		['base', 'compiler', 'ast', ClassInfo],
-		['base', 'compiler', 'lexer', Token],
-		['base', 'compiler', 'lexer', Lexer],
-		['base', 'compiler', 'parser', Parser],
 		['base', 'compiler', 'loader', Loader],
 		['base', 'sys', as Output()],
 		['base', 'compiler', 'ast', ProgramNode],
-		['base', 'compiler', 'checker', TypeError],
-		['base', 'compiler', 'checker', TypeChecker],
-		['base', 'compiler', 'ast', Member],
-		['base', 'compiler', 'ast', Expression],
-		['base', 'compiler', Error],
 		['base', 'sys', as Conditional()]
 	];
 
@@ -30,7 +18,7 @@ Class of SpecUnitTest is TestPhase6Loader{
 	# resolution — the hello program's array-form using pulled the io
 	# package through the resolver cascade (spec/lib stdlib first).
 	Function is testLoadHelloWorldProgram(){
-		local Loader is loader: Loader:init();
+		local Loader is loader: ();
 		local ProgramNode is helloProg: loader:loadProgram(rootPath: 'examples/helloworld/src/HelloWorld.spec');
 		Assert:isTrue(helloProg:classes:length() >= 1);
 		Assert:isTrue(loader:loadedFileCount() >= 1);

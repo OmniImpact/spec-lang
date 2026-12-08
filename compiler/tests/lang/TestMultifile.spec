@@ -5,13 +5,11 @@
 
 Class of SpecUnitTest is TestMultifile{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'sys', as Conditional()],
 		['base', 'struct', Array],
-		['base', 'struct', Map],
 		['base', 'math'],
 		['base', 'iterator'],
 		['base', 'math', as Math()],
@@ -51,15 +49,15 @@ Class of SpecUnitTest is TestMultifile{
 	## The declared field: uninitialized at declaration, assigned before
 	## the read.
 	Function is testDeclaredFieldInitBeforeUse(){
-		:title: '=== Multi-File & Pure Spec Library Test ===';
-		Assert:areEqualString('=== Multi-File & Pure Spec Library Test ===', :title);
+		title: '=== Multi-File & Pure Spec Library Test ===';
+		Assert:areEqualString('=== Multi-File & Pure Spec Library Test ===', title);
 	}
 
 	## 3. Decoupled Loop and Control: the loop logic lives in
 	## StepCounterLoop, the runner drives it, the stop at five lands.
 	Function is testDecoupledIteratorLoop(){
-		Loops:run(loop: StepCounterLoop:init(app: :));
-		Assert:areEqualInt(5, :counter);
+		Loops:run(loop: StepCounterLoop(app: :));
+		Assert:areEqualInt(5, counter);
 	}
 }
 
@@ -70,7 +68,7 @@ Class of SpecUnitTest is TestMultifile{
 ## link). Holds the app reference and stops the run at five.
 Class of Loop is StepCounterLoop{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'math', as Math()],
 		['base', 'sys', as Output()],
 		['base', 'sys', as Loops()],

@@ -9,10 +9,8 @@ Class of SpecUnitTest is TestFeatures{
 
 	replace [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'struct', Array],
-		['base', 'struct', Map],
 		['base', 'math'],
 		['base', 'math', as Math()]
 	];

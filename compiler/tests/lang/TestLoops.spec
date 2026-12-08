@@ -6,11 +6,10 @@
 
 Class of SpecUnitTest is TestLoops{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'iterator', LoopControl],
 		['base', 'iterator', LoopCallback],
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'sys', as Loops()],
 		['base', 'sys', as Conditional()],
@@ -100,7 +99,7 @@ Class of SpecUnitTest is TestLoops{
 ## LoopControl is a real ARC class: stop raises the flag, isStopped
 	## reads it, and complete fires the assigned completion callback.
 	Function is testLoopControlLifecycle(){
-		local LoopControl is c: LoopControl();
+		local LoopControl is c: ();
 		Assert:isFalse(c:isStopped());
 		c:stop();
 		Assert:isTrue(c:isStopped());
@@ -114,7 +113,7 @@ Class of SpecUnitTest is TestLoops{
 		Assert:areEqualInt(2, fired);
 
 		## A fresh control with the default callback completes as a no-op.
-		local LoopControl is fresh: LoopControl();
+		local LoopControl is fresh: ();
 		fresh:complete();
 		Assert:isFalse(fresh:isStopped());
 	}
@@ -122,12 +121,12 @@ Class of SpecUnitTest is TestLoops{
 	## LoopCallback is a real Spec class: subclassable with virtual
 	## dispatch through onComplete(control:).
 	Function is testLoopCallbackLifecycle(){
-		local LoopControl is ctrl: LoopControl();
-		local LoopCallback is baseCb: LoopCallback();
+		local LoopControl is ctrl: ();
+		local LoopCallback is baseCb: ();
 		baseCb:onComplete(control: ctrl);
 		Assert:isFalse(ctrl:isStopped());
 
-		local TestCallbackSub is sub: TestCallbackSub();
+		local TestCallbackSub is sub: ();
 		local LoopCallback is asBase: sub;
 		asBase:onComplete(control: ctrl);
 		Assert:areEqualInt(1, sub:calls);
@@ -139,83 +138,83 @@ Class of SpecUnitTest is TestLoops{
 	Function is testTimesInlinedAndHygiene(){
 		local Int is idx: 100;
 		local Int is sum: 0;
-		times(count: 6, worker: local Function(Int is i){
-			if({ i == 3 }, { return; });
+		times 6 { (Int is i)
+			if { i == 3 } then { return; }
 			sum: sum + i;
-		});
+		}
 		# 0 + 1 + 2 + 4 + 5 = 12, and caller's `idx` is untouched.
 		Assert:areEqualInt(12, sum);
 		Assert:areEqualInt(100, idx);
 
 		local Int is ticks: 0;
-		times(count: 4, worker: { ticks++; });
+		times 4 { ticks++; }
 		Assert:areEqualInt(4, ticks);
 	}
 
 	## Structurally inlined Loops:range, including nested ranges and empty range.
 	Function is testRangeNestedAndEmpty(){
 		local Int is sum: 0;
-		range(start: 1, end: 4, worker: local Function(Int is r){
-			range(start: 0, end: r, worker: local Function(Int is c){
+		range 1 4 { (Int is r)
+			range 0 r { (Int is c)
 				sum: sum + r * 10 + c;
-			});
-		});
+			}
+		}
 		# r=1: 10; r=2: 20+21=41; r=3: 30+31+32=93 -> 144
 		Assert:areEqualInt(144, sum);
 
 		local Int is emptyRuns: 0;
-		range(start: 5, end: 5, worker: local Function(Int is _i){ emptyRuns++; });
+		range 5 5 { (Int is _i) emptyRuns++; }
 		Assert:areEqualInt(0, emptyRuns);
 
 		# Nested range mutating a local declared inside the outer range's worker.
 		local String is rows: '';
-		range(start: 1, end: 4, worker: local Function(Int is r){
+		range 1 4 { (Int is r)
 			local String is row: '';
-			range(start: 0, end: r, worker: local Function(Int is c){
-				if({ c > 0 }, { row: row . ','; });
+			range 0 r { (Int is c)
+				if { c > 0 } then { row: row . ','; }
 				row: row . (c as String);
-			});
-			if({ r > 1 }, { rows: rows . ';'; });
+			}
+			if { r > 1 } then { rows: rows . ';'; }
 			rows: rows . row;
-		});
+		}
 		Assert:areEqualString('0;0,1;0,1,2', rows);
 	}
 
 	## Structurally inlined Loops:rangeStep with positive, negative, and zero step.
 	Function is testRangeStep(){
 		local Int is posSum: 0;
-		rangeStep(start: 0, end: 10, step: 3, worker: local Function(Int is i){
+		rangeStep 0 10 3 { (Int is i)
 			posSum: posSum + i;
-		});
+		}
 		# 0 + 3 + 6 + 9 = 18
 		Assert:areEqualInt(18, posSum);
 
 		local Int is negSum: 0;
-		rangeStep(start: 10, end: 0, step: -4, worker: local Function(Int is i){
+		rangeStep 10 0 (-4) { (Int is i)
 			negSum: negSum + i;
-		});
+		}
 		# 10 + 6 + 2 = 18
 		Assert:areEqualInt(18, negSum);
 
 		local Int is zeroRuns: 0;
-		rangeStep(start: 0, end: 5, step: 0, worker: local Function(Int is _i){ zeroRuns++; });
+		rangeStep 0 5 0 { (Int is _i) zeroRuns++; }
 		Assert:areEqualInt(0, zeroRuns);
 	}
 
 	## Structurally inlined Loops:forever (value-yielding Boolean worker).
 	Function is testForever(){
 		local Int is n: 0;
-		forever(worker: {
+		forever {
 			n++;
 			return n < 5;
-		});
+		}
 		Assert:areEqualInt(5, n);
 
 		local Int is m: 0;
-		forever(worker: {
+		forever {
 			m++;
 			m < 3
-		});
+		}
 		Assert:areEqualInt(3, m);
 	}
 
@@ -223,10 +222,10 @@ Class of SpecUnitTest is TestLoops{
 	Function is testEachStringList(){
 		local [String] is words: ['alpha', 'beta', 'gamma'];
 		local String is joined: '';
-		each(list: words, action: local Function(String is w){
-			if({ joined != '' }, { joined: joined . '-'; });
+		each words { (String is w)
+			if { joined != '' } then { joined: joined . '-'; }
 			joined: joined . w;
-		});
+		}
 		Assert:areEqualString('alpha-beta-gamma', joined);
 	}
 
@@ -234,19 +233,19 @@ Class of SpecUnitTest is TestLoops{
 	Function is testDownto(){
 		local Int is sum: 0;
 		local Int is last: -1;
-		downto(start: 4, end: 1, worker: local Function(Int is i){
+		downto 4 1 { (Int is i)
 			sum: sum + i;
 			last: i;
-		});
+		}
 		# 4 + 3 + 2 + 1 = 10
 		Assert:areEqualInt(10, sum);
 		Assert:areEqualInt(1, last);
 
 		# Empty when start < end.
 		local Int is ran: 0;
-		downto(start: 0, end: 3, worker: local Function(Int is _i){
+		downto 0 3 { (Int is _i)
 			ran: ran + 1;
-		});
+		}
 		Assert:areEqualInt(0, ran);
 	}
 
@@ -266,7 +265,7 @@ Class of LoopCallback is TestCallbackSub{
 	Int is calls: 0;
 
 	replace Function is onComplete(LoopControl is control){
-		:calls: :calls + 1;
+		calls: calls + 1;
 		control:stop();
 	}
 }

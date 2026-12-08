@@ -15,7 +15,6 @@ Class of SpecUnitTest is TestEntryPreference{
 
 	replace [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()]
 	];
 

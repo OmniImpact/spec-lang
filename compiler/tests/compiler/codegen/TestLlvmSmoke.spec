@@ -10,9 +10,8 @@
 Class of SpecUnitTest is TestLlvmSmoke{
 	replace [String] is namespace: ['testllvm'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'compiler', 'lexer', Lexer],
 		['base', 'compiler', 'lexer', Token],
@@ -36,9 +35,9 @@ Class of SpecUnitTest is TestLlvmSmoke{
 		local String is pid: Process:getPid() as String;
 		local String is llPath: tmp . '/spec_llvm_smoke_' . pid . '.ll';
 		local String is binPath: tmp . '/spec_llvm_smoke_' . pid;
-		if({ Process:osName() == 'windows' }, {
+		if { Process:osName() == 'windows' } then {
 			binPath: binPath . '.exe';
-		});
+		}
 
 		local String is ir: "define i32 @main() {\nentry:\n  ret i32 42\n}\n";
 		local Boolean is wrote: File:fileWrite(path: llPath, content: ir, onSuccess: local Function(){}, onError: local Function(String is e){});
@@ -56,13 +55,13 @@ Class of SpecUnitTest is TestLlvmSmoke{
 
 	Function is testFrontendParsesAndTypeChecks(){
 		local String is src: "Class is Sample{\n\tFunction of Int is add(Int is a, Int is b){\n\t\treturn a + b;\n\t}\n}\n";
-		local Lexer is lex: Lexer:init(source: src);
+		local Lexer is lex: (source: src);
 		local [Token] is tokens: lex:tokenize();
-		local Parser is parser: Parser:init(tokens: tokens);
+		local Parser is parser: (tokens: tokens);
 		local ProgramNode is prog: parser:parseProgram();
 		Assert:areEqualInt(0, parser:errors:length());
 
-		local TypeChecker is tc: TypeChecker:init();
+		local TypeChecker is tc: ();
 		local [TypeError] is errs: tc:checkProgram(program: prog);
 		Assert:areEqualInt(0, errs:length());
 	}

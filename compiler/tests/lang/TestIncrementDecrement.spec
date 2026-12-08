@@ -5,9 +5,8 @@
 
 Class of SpecUnitTest is TestIncrementDecrement{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'iterator'],
 		['base', 'sys', as Loops()]
@@ -73,10 +72,10 @@ Class of SpecUnitTest is TestIncrementDecrement{
 
 	## Case 5: field access increment and decrement.
 	Function is testFieldIncrementDecrement(){
-		:count: 42;
-		:count++;
-		Assert:areEqualInt(43, :count);
-		:count--;
-		Assert:areEqualInt(42, :count);
+		count: 42;
+		count++;
+		Assert:areEqualInt(43, count);
+		count--;
+		Assert:areEqualInt(42, count);
 	}
 }

@@ -7,7 +7,6 @@ Class of SpecUnitTest is TestAsScope{
 
 	replace [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'struct', Array]
 	];

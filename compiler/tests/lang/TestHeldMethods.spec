@@ -7,7 +7,6 @@ Class of SpecUnitTest is TestHeldMethods{
 
 	replace [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()]
 	];
 
@@ -36,7 +35,7 @@ Class of SpecUnitTest is TestHeldMethods{
 	Function is testCrossClassHeldCall(){
 		# A public held function called through the class-name prefix
 		# from another class's instance method.
-		local HeldMathUser is u: HeldMathUser:init();
+		local HeldMathUser is u: ();
 		Assert:isTrue(u:crossClassCall());
 	}
 
@@ -64,7 +63,7 @@ Class is HeldMath{
 	held Function of HeldCounter is freshCounter(){
 		# Construction inside a held function: the declaring class's
 		# import rules gate it (same-file grant here).
-		return HeldCounter:init();
+		return HeldCounter();
 	}
 
 	held Function of Int is withDefault(Int is n : 5){
@@ -78,11 +77,11 @@ Class is HeldCounter{
 	local Int is value: 0;
 
 	Function is bump(){
-		:value: :value + 1;
+		value: value + 1;
 	}
 
 	Function of Int is get(){
-		return :value;
+		return value;
 	}
 }
 

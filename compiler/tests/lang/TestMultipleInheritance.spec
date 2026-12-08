@@ -8,24 +8,23 @@ Class of SpecUnitTest is TestMultipleInheritance{
 
 	replace [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()]
 	];
 
 	Function is testInheritedFieldsFromContracts(){
-		local ServiceAccount is svc: ServiceAccount:init();
+		local ServiceAccount is svc: ();
 		Assert:areEqualString('AdminService', svc:name);
 		Assert:areEqualInt(9001, svc:id);
 	}
 
 	Function is testAbstractMethodsImplemented(){
-		local ServiceAccount is svc: ServiceAccount:init();
+		local ServiceAccount is svc: ();
 		Assert:areEqualString('AdminService (ID: 9001)', svc:describe());
 		Assert:areEqualString('[AdminService]', svc:getTag());
 	}
 
 	Function is testPolymorphicDispatchOnInterfaceTypes(){
-		local ServiceAccount is svc: ServiceAccount:init();
+		local ServiceAccount is svc: ();
 		local NamedContract is namedRef: svc;
 		local IdentifiableContract is idRef: svc;
 		Assert:areEqualString('AdminService (ID: 9001)', namedRef:describe());
@@ -53,10 +52,10 @@ Class of NamedContract, IdentifiableContract is ServiceAccount{
 	replace Int is id: 9001;
 
 	replace Function of String is describe(){
-		return :name . ' (ID: ' . :id . ')';
+		return name . ' (ID: ' . id . ')';
 	}
 
 	replace Function of String is getTag(){
-		return '[' . :name . ']';
+		return '[' . name . ']';
 	}
 }

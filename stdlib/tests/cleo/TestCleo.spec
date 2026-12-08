@@ -4,7 +4,7 @@
 
 Class of SpecUnitTest is TestCleo{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
 		['specunit', as Assert()],
 		['base', 'cleo', [Cleo, CleoSection, CleoColor, CleoWidth, CleoText, CleoImage, BorderStyle, BorderGlyphs, ThrobberShape, ThrobberEffect, TitlePlacement]],

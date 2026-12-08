@@ -10,9 +10,9 @@ Class of SpecUnitTest is TestMatrix{
 
 	Function is testElementwiseAndNewSimdIntrinsics(){
 		# 3 x 5 = 15 elements (3 * 4 SIMD + 3 scalar tail)
-		local Matrix is a: Matrix(rows: 3, cols: 5, initial: 4.0);
-		local Matrix is b: Matrix(rows: 3, cols: 5, initial: 9.0);
-		local Matrix is out: Matrix(rows: 3, cols: 5);
+		local Matrix is a: (rows: 3, cols: 5, initial: 4.0);
+		local Matrix is b: (rows: 3, cols: 5, initial: 9.0);
+		local Matrix is out: (rows: 3, cols: 5);
 
 		a:set(row: 2, col: 4, value: -16.0);
 		Assert:areClose(-16.0, a:get(row: 2, col: 4), 0.0001);
@@ -83,8 +83,8 @@ Class of SpecUnitTest is TestMatrix{
 		Assert:areClose(38.0, c:get(row: 1, col: 2), 0.0001);
 
 		# Matrix * Vector
-		local Vector is v: Vector(length: 5, initial: 1.0);
-		local Vector is vOut: Vector(length: 2);
+		local Vector is v: (length: 5, initial: 1.0);
+		local Vector is vOut: (length: 2);
 		a:mulVec(vec: v, out: vOut);
 		Assert:areClose(15.0, vOut:get(index: 0), 0.0001);
 		Assert:areClose(40.0, vOut:get(index: 1), 0.0001);
@@ -104,17 +104,17 @@ Class of SpecUnitTest is TestMatrix{
 		local Matrix is id: Matrix:identity(size: n);
 		Assert:areClose(37.0, id:trace(), 0.0001);
 
-		local Matrix is m: Matrix(rows: n, cols: n);
+		local Matrix is m: (rows: n, cols: n);
 		local Int is i: 0;
-		while({ i < n }, {
+		while { i < n } {
 			local Int is j: 0;
-			while({ j < n }, {
+			while { j < n } {
 				m:set(row: i, col: j, value: ((i * 7 + j) % 11) as Float);
 				j: j + 1;
-			});
+			}
 			i: i + 1;
-		});
-		local Matrix is out: Matrix(rows: n, cols: n);
+		}
+		local Matrix is out: (rows: n, cols: n);
 		m:mul(other: id, out: out);
 		Assert:isTrue(m:equals(other: out));
 	}

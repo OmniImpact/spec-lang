@@ -2,9 +2,8 @@
 #! helpers, while early break/continue via Function of Boolean, and OS CSPRNG.
 
 Class of SpecUnitTest is TestUnsignedAndByteList{
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'struct', List],
 		['base', 'sys', as Conditional()],
@@ -100,17 +99,17 @@ Class of SpecUnitTest is TestUnsignedAndByteList{
 	Function is testWhileEarlyBreakAndContinue(){
 		local Int is sum: 0;
 		local Int is i: 0;
-		while({ i < 100 }, local Function of Boolean(){
+		while { i < 100 } { () of Boolean
 			i: i + 1;
-			if({ i == 3 }, {
+			if { i == 3 } then {
 				return true;
-			});
-			if({ i == 6 }, {
+			}
+			if { i == 6 } then {
 				return false;
-			});
+			}
 			sum: sum + i;
 			return true;
-		});
+		}
 		# Added 1 + 2 + 4 + 5 = 12, broke at i == 6
 		Assert:areEqualInt(6, i);
 		Assert:areEqualInt(12, sum);

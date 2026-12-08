@@ -8,7 +8,6 @@ Class of SpecUnitTest is TestNestedImport{
 
 	replace [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['wallprobe', 'liba', as LibA()],
 		['wallprobe', 'libb', as LibB()]

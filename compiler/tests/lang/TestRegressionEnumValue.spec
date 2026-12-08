@@ -16,9 +16,8 @@
 
 Class of SpecUnitTest is TestRegressionEnumValue{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'sys', as Output()],
 		['base', 'sys', as Conditional()]
@@ -54,7 +53,7 @@ Class of SpecUnitTest is TestRegressionEnumValue{
 	}
 
 	Function of Priority is pickPriority(Boolean is high){
-		if({ high }, { return Priority:HIGH; });
+		if { high } then { return Priority:HIGH; }
 		return Priority:LOW;
 	}
 

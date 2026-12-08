@@ -8,7 +8,6 @@ Class of SpecUnitTest is TestNumericBases{
 
 	replace [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()]
 	];
 

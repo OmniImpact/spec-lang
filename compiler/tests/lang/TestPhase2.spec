@@ -6,7 +6,6 @@ Class of SpecUnitTest is TestPhase2{
 
 	replace [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'struct', Array],
 		['base', 'struct', Map],
@@ -37,7 +36,7 @@ Class of SpecUnitTest is TestPhase2{
 
 	# 2. Extended Map Operations
 	Function is testExtendedMapOperations(){
-		local Map of String is symbolTable: Map:init();
+		local Map of String is symbolTable: Map();
 		Assert:areEqualInt(0, symbolTable:length());
 		symbolTable:set(key: 'x', value: 'Int');
 		symbolTable:set(key: 'y', value: 'Float');

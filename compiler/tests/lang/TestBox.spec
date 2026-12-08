@@ -2,9 +2,8 @@
 
 Class of SpecUnitTest is TestBox{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'sys', Box],
 		['base', 'sys', as Loops()]
@@ -22,7 +21,7 @@ Class of SpecUnitTest is TestBox{
 
 	## Case 1: Primitive Int box operations.
 	Function is testPrimitiveIntBox(){
-		local Box of Int is b: Box:init(value: 42);
+		local Box of Int is b: (value: 42);
 		Assert:areEqualInt(42, b:get());
 
 		b:set(value: 100);
@@ -32,13 +31,13 @@ Class of SpecUnitTest is TestBox{
 
 	## Case 2: Primitive Boolean and Float box operations.
 	Function is testPrimitiveBooleanAndFloatBox(){
-		local Box of Boolean is b: Box:init(value: true);
+		local Box of Boolean is b: (value: true);
 		Assert:isTrue(b:get());
 
 		b:set(value: false);
 		Assert:isFalse(b:get());
 
-		local Box of Float is fb: Box:init(value: 3.5);
+		local Box of Float is fb: (value: 3.5);
 		Assert:isTrue(fb:get() > 3.4 && fb:get() < 3.6);
 		fb:set(value: 7.25);
 		Assert:isTrue(fb:get() > 7.2 && fb:get() < 7.3);
@@ -46,7 +45,7 @@ Class of SpecUnitTest is TestBox{
 
 	## Case 3: ARC-managed String box operations and cross-frame lifetime retention.
 	Function is testArcStringBox(){
-		local Box of String is b: Box:init(value: 'hello');
+		local Box of String is b: (value: 'hello');
 		Assert:areEqualString('hello', b:get());
 
 		b:set(value: 'world');
@@ -59,7 +58,7 @@ Class of SpecUnitTest is TestBox{
 
 	## Case 4: Multiple references sharing the same box mutate jointly.
 	Function is testSharedReferenceMutation(){
-		local Box of Int is b1: Box:init(value: 10);
+		local Box of Int is b1: (value: 10);
 		local Box of Int is b2: b1;
 
 		b2:set(value: 99);
@@ -69,7 +68,7 @@ Class of SpecUnitTest is TestBox{
 
 	## Case 5: Pass-by-reference out-parameter simulation via Box.
 	Function is testPassByReferenceHelper(){
-		local Box of Int is counter: Box:init(value: 0);
+		local Box of Int is counter: (value: 0);
 		:incrementBox(b: counter);
 		:incrementBox(b: counter);
 		:incrementBox(b: counter);
@@ -78,7 +77,7 @@ Class of SpecUnitTest is TestBox{
 
 	## Case 6: Box mutations inside loops and closures.
 	Function is testBoxInLoopClosure(){
-		local Box of Int is total: Box:init(value: 0);
+		local Box of Int is total: (value: 0);
 		repeat(times: 5, action: local Function(Int is i){
 			total:set(value: total:get() + 10);
 		});

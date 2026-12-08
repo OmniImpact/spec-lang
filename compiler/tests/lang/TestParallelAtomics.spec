@@ -6,9 +6,8 @@
 
 Class of SpecUnitTest is TestParallelAtomics{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'math', as Math()],
 		['base', 'sys', as Output()],
@@ -149,7 +148,7 @@ Class of SpecUnitTest is TestParallelAtomics{
 		local String is caughtKind: try(
 			body: local Function of String(){
 				Parallel:syncWith(lock: 7, action: local Function(){
-					:raiseError(error: SpecError:init(kind: ParallelProbeKind:WORKER_FAILED, description: 'inside critical section'));
+					:raiseError(error: SpecError(kind: ParallelProbeKind:WORKER_FAILED, description: 'inside critical section'));
 				});
 				return 'no-raise';
 			},
@@ -168,9 +167,9 @@ Class of SpecUnitTest is TestParallelAtomics{
 	## the run's join point with its kind intact.
 	Function is testRunSurfacesWorkerErrorAtJoin(){
 		local Function of Int is failingWorker: local Function of Int(Int is threadIndex, Int is count){
-			if({ threadIndex == 0 }, {
-				:raiseError(error: SpecError:init(kind: ParallelProbeKind:WORKER_FAILED, description: 'worker boom'));
-			});
+			if { threadIndex == 0 } then {
+				:raiseError(error: SpecError(kind: ParallelProbeKind:WORKER_FAILED, description: 'worker boom'));
+			}
 			return count;
 		};
 		local String is caughtDesc: '';

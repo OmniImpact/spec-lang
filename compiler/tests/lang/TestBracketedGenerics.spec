@@ -53,22 +53,22 @@ Class of SpecUnitTest is TestBracketedGenerics{
 	}
 
 	Function is testArbitraryArityTriple(){
-		local Triple[Int, String, Boolean] is t1: Triple(first: 7, second: 'seven', third: true);
+		local Triple[Int, String, Boolean] is t1: (first: 7, second: 'seven', third: true);
 		Assert:areEqualInt(7, t1:first);
 		Assert:areEqualString('seven', t1:second);
 		Assert:isTrue(t1:third);
 
-		local Triple[String, Int, Int] is t2: Triple(first: 'sum', second: 10, third: 25);
+		local Triple[String, Int, Int] is t2: (first: 'sum', second: 10, third: 25);
 		Assert:areEqualString('sum', t2:first);
 		Assert:areEqualInt(35, t2:second + t2:third);
 	}
 
 	Function is testCustomLeadingDefaultTypeParam(){
-		local KeyedBox of Int is b1: KeyedBox(key: 'k', val: 123);
+		local KeyedBox of Int is b1: (key: 'k', val: 123);
 		Assert:areEqualString('k', b1:key);
 		Assert:areEqualInt(123, b1:val);
 
-		local KeyedBox[Int, String] is b2: KeyedBox(key: 9, val: 'nine');
+		local KeyedBox[Int, String] is b2: (key: 9, val: 'nine');
 		Assert:areEqualInt(9, b2:key);
 		Assert:areEqualString('nine', b2:val);
 	}

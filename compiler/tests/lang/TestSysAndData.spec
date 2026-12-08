@@ -32,7 +32,7 @@ Class of SpecUnitTest is TestSysAndData{
 		Assert:isTrue(Path:isAbsolute(path: '/a/c'));
 		Assert:isFalse(Path:isAbsolute(path: 'rel/path'));
 
-		local FileStream is ws: FileStream:init();
+		local FileStream is ws: ();
 		Assert:isTrue(ws:open(path: fPath, mode: 'wb'));
 		Assert:areEqualInt(11, ws:writeString(text: 'hello-world'));
 		Assert:areEqualInt(11, ws:tell());
@@ -40,7 +40,7 @@ Class of SpecUnitTest is TestSysAndData{
 		ws:close();
 		Assert:isFalse(ws:isOpen());
 
-		local FileStream is rs: FileStream:init();
+		local FileStream is rs: ();
 		Assert:isTrue(rs:open(path: fPath, mode: 'rb'));
 		Assert:areEqualString('hello', rs:readString(maxBytes: 5));
 		Assert:isTrue(rs:seek(offset: 6, whence: 0));
@@ -76,7 +76,7 @@ Class of SpecUnitTest is TestSysAndData{
 		# Logger level filtering + file sink
 		local String is logPath: Uri:systemTempDir() . '/spec_log_test_' . (Process:getPid() as String) . '.log';
 		File:fileRemove(path: logPath, onError: local Function(SpecError of FileError is _e){});
-		local Logger is logger: Logger(tag: 'net', minLevel: 2, filePath: logPath);
+		local Logger is logger: (tag: 'net', minLevel: 2, filePath: logPath);
 		logger:info(message: 'should-skip');
 		logger:warn(message: 'warn-msg');
 		logger:error(message: 'err-msg');

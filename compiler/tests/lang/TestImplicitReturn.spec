@@ -1,7 +1,7 @@
 #! specunit: suite
 
 Class of SpecUnitTest is TestImplicitReturn{
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
 		['specunit', as Assert()],
 		['base', 'sys', as Conditional()]
@@ -12,13 +12,13 @@ Class of SpecUnitTest is TestImplicitReturn{
 	}
 
 	Function of String is describe(Int is n){
-		if({ n > 0 }, { 'positive' }, { 'non-positive' });
+		if { n > 0 } then { 'positive' } else { 'non-positive' }
 	}
 
 	Function of Int is withEarlierReturn(Int is n){
-		if({ n < 0 }, {
+		if { n < 0 } then {
 			return -1;
-		});
+		}
 		n * 2;
 	}
 

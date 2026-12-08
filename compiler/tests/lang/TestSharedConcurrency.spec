@@ -3,32 +3,31 @@
 #! Shared of T, ReadOnly of T, RowSlice, and ParallelBatch of R.
 
 Class of SpecUnitTest is TestSharedConcurrency{
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
-		['base', 'sys', 'thread', [ThreadScope, Task, Shared, ReadOnly, RowSlice, ParallelBatch]],
+		['base', 'sys', 'thread', [ThreadScope, Shared, ReadOnly, RowSlice, ParallelBatch]],
 		['base', 'sys', as Loops()],
 		['base', 'struct', Array]
 	];
 
 	## Concurrent mutations through Shared of T must be race-free.
 	Function is testSharedConcurrentCounter(){
-		local Shared of SharedCounter is counter: Shared(value: SharedCounter());
+		local Shared of SharedCounter is counter: (value: SharedCounter());
 		ThreadScope:open(body: local Function(ThreadScope is scope){
 			local Int is t: 0;
-			while({ t < 4 }, {
+			while { t < 4 } {
 				scope:spawn(task: local Function(){
 					local Int is i: 0;
-					while({ i < 250 }, {
+					while { i < 250 } {
 						counter:with(action: local Function(SharedCounter is c){
 							c:count: c:count + 1;
 						});
 						i: i + 1;
-					});
+					}
 				});
 				t: t + 1;
-			});
+			}
 		});
 		local Int is finalCount: 0;
 		counter:with(action: local Function(SharedCounter is c){
@@ -39,7 +38,7 @@ Class of SpecUnitTest is TestSharedConcurrency{
 
 	## Reentrant Shared:with on the same thread must not deadlock, and Shared:get/set work cleanly.
 	Function is testSharedReentrantAndGetSet(){
-		local Shared of SharedCounter is counter: Shared(value: SharedCounter());
+		local Shared of SharedCounter is counter: (value: SharedCounter());
 		counter:with(action: local Function(SharedCounter is c){
 			c:count: 10;
 			counter:with(action: local Function(SharedCounter is inner){
@@ -48,7 +47,7 @@ Class of SpecUnitTest is TestSharedConcurrency{
 		});
 		Assert:areEqualInt(15, counter:get():count);
 
-		local Shared of Int is num: Shared(value: 7);
+		local Shared of Int is num: (value: 7);
 		Assert:areEqualInt(7, num:get());
 		num:set(value: 42);
 		Assert:areEqualInt(42, num:get());
@@ -56,14 +55,14 @@ Class of SpecUnitTest is TestSharedConcurrency{
 
 	## Raising a SpecError inside Shared:with must release the mutex via Defer so subsequent calls do not deadlock.
 	Function is testSharedUnlocksOnError(){
-		local Shared of SharedCounter is counter: Shared(value: SharedCounter());
+		local Shared of SharedCounter is counter: (value: SharedCounter());
 		local Boolean is caught: false;
 		ThreadScope:open(
 			body: local Function(ThreadScope is scope){
 				scope:spawn(task: local Function(){
 					counter:with(action: local Function(SharedCounter is c){
 						c:count: 1;
-						:raiseError(error: SpecError:init(kind: SharedErrKind:BOOM, description: 'boom inside with'));
+						:raiseError(error: SpecError(kind: SharedErrKind:BOOM, description: 'boom inside with'));
 					});
 				});
 			},
@@ -83,18 +82,18 @@ Class of SpecUnitTest is TestSharedConcurrency{
 	## ReadOnly of T shares pre-built inputs across tasks cleanly.
 	Function is testReadOnlySharing(){
 		local Array of String is words: Array(['alpha', 'beta', 'gamma', 'delta']);
-		local ReadOnly of Array of String is ro: ReadOnly(value: words);
-		local Shared of Int is totalLen: Shared(value: 0);
+		local ReadOnly of Array of String is ro: (value: words);
+		local Shared of Int is totalLen: (value: 0);
 		ThreadScope:open(body: local Function(ThreadScope is scope){
 			local Int is i: 0;
-			while({ i < 4 }, {
+			while { i < 4 } {
 				local Int is idx: i;
 				scope:spawn(task: local Function(){
 					local String is w: ro:get():get(index: idx);
 					totalLen:update(action: local Function of Int(Int is cur){ cur + w:length() });
 				});
 				i: i + 1;
-			});
+			}
 		});
 		Assert:areEqualInt(19, totalLen:get());
 	}
@@ -127,7 +126,7 @@ Class of SpecUnitTest is TestSharedConcurrency{
 
 	## ParallelBatch:collect returns results in deterministic index order.
 	Function is testParallelBatchCollect(){
-		local ParallelBatch of String is batch: ParallelBatch();
+		local ParallelBatch of String is batch: ();
 		local Array of String is out: Array();
 		ThreadScope:open(body: local Function(ThreadScope is scope){
 			out: batch:collect(scope: scope, count: 6, worker: local Function of String(Int is i){

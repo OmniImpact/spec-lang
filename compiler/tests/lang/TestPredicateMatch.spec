@@ -8,9 +8,8 @@
 
 Class of SpecUnitTest is TestPredicateMatch{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'sys', as Output()],
 		['base', 'sys', as Conditional()]
@@ -33,11 +32,11 @@ Class of SpecUnitTest is TestPredicateMatch{
 	## later keys are not evaluated.
 	Function is testStatementForm(){
 		local Int is hits: 0;
-		match(when: [
+		match [
 			{ 1 < 1 }: { hits: hits + 100; },
 			{ 2 > 1 }: { hits: hits + 1; },
 			{ 3 > 1 }: { hits: hits + 10; }
-		]);
+		]
 		Assert:areEqualInt(1, hits);
 	}
 
@@ -54,9 +53,9 @@ Class of SpecUnitTest is TestPredicateMatch{
 	## simply runs nothing.
 	Function is testNoElseFallthrough(){
 		local Int is touched: 0;
-		match(when: [
+		match [
 			{ 1 < 1 }: { touched: touched + 1; }
-		]);
+		]
 		Assert:areEqualInt(0, touched);
 	}
 
@@ -77,11 +76,11 @@ Class of SpecUnitTest is TestPredicateMatch{
 	Function is testKeyPrefix(){
 		local Int is n: 5;
 		local Int is hits: 0;
-		match(when: [
+		match [
 			{ n > 100 }: { hits: hits + 1; },
 			{ local Int is t: n * 2; t > 8 }: { hits: hits + 10; },
 			else: { hits: hits + 100; }
-		]);
+		]
 		Assert:areEqualInt(10, hits);
 	}
 

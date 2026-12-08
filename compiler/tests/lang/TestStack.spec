@@ -4,7 +4,6 @@ Class of SpecUnitTest is TestStack{
 
 	replace [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'struct', Stack],
 		['base', 'struct', Array]
@@ -12,7 +11,7 @@ Class of SpecUnitTest is TestStack{
 
 	## Case 1: Empty stack query behaviors and fallbacks.
 	Function is testEmptyStack(){
-		local Stack of String is s: Stack:init();
+		local Stack of String is s: ();
 		Assert:areEqualInt(0, s:length());
 		Assert:isTrue(s:isEmpty());
 		Assert:areEqualString('none', s:peek(default: 'none'));
@@ -21,7 +20,7 @@ Class of SpecUnitTest is TestStack{
 
 	## Case 2: Pushing elements and peeking top element without removing.
 	Function is testPushAndPeek(){
-		local Stack of String is s: Stack:init();
+		local Stack of String is s: ();
 		s:push(item: 'first');
 		Assert:areEqualInt(1, s:length());
 		Assert:isFalse(s:isEmpty());
@@ -38,7 +37,7 @@ Class of SpecUnitTest is TestStack{
 
 	## Case 3: LIFO order verification via successive pops.
 	Function is testLIFOOrder(){
-		local Stack of String is s: Stack:init();
+		local Stack of String is s: ();
 		s:push(item: 'alpha');
 		s:push(item: 'beta');
 		s:push(item: 'gamma');
@@ -59,7 +58,7 @@ Class of SpecUnitTest is TestStack{
 
 	## Case 4: Clear empties the stack.
 	Function is testClear(){
-		local Stack of String is s: Stack:init();
+		local Stack of String is s: ();
 		s:push(item: 'x');
 		s:push(item: 'y');
 		s:push(item: 'z');
@@ -73,7 +72,7 @@ Class of SpecUnitTest is TestStack{
 
 	## Case 5: toArray snapshot returns elements from bottom to top.
 	Function is testToArray(){
-		local Stack of String is s: Stack:init();
+		local Stack of String is s: ();
 		s:push(item: 'bottom');
 		s:push(item: 'middle');
 		s:push(item: 'top');

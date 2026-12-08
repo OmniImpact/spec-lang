@@ -17,9 +17,8 @@ Enum is Result[T, E] {
 
 Class of SpecUnitTest is TestGenericEnum{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'sys', as Conditional()]
 	];

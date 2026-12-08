@@ -5,7 +5,6 @@ Class of SpecUnitTest is TestUri{
 
 	replace [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'sys', as Uri()]
 	];
@@ -114,9 +113,9 @@ Class of SpecUnitTest is TestUri{
 		Assert:isFalse(td:endsWith(suffix: '/'));
 
 		local String is hd: Uri:homeDir();
-		if({ hd:length() > 0 }, {
+		if { hd:length() > 0 } then {
 			Assert:isFalse(hd:endsWith(suffix: '/'));
-		});
+		}
 
 		local String is cd: Uri:configDir();
 		Assert:isTrue(cd:length() > 0);

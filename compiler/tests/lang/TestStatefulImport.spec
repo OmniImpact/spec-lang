@@ -8,7 +8,6 @@ Class of SpecUnitTest is TestStatefulImport{
 
 	replace [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['instimport', 'counter', as StatefulCounter(label: 'owned')]
 	];
@@ -30,7 +29,7 @@ Class of SpecUnitTest is TestStatefulImport{
 	## Importing with `as` automatically grants the class itself for
 	## type annotations and direct construction without a separate plain import.
 	Function is testAsImportGrantsClass(){
-		local StatefulCounter is standalone: StatefulCounter:init(label: 'direct');
+		local StatefulCounter is standalone: (label: 'direct');
 		standalone:tick();
 		Assert:areEqualString('direct=1', standalone:report());
 	}

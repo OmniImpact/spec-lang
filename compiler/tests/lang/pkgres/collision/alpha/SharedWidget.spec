@@ -11,7 +11,7 @@ Class is SharedWidget{
 	}
 
 	Function of String is greet(){
-		return 'alpha:' . :label;
+		return 'alpha:' . label;
 	}
 
 	Function of String is tag(){

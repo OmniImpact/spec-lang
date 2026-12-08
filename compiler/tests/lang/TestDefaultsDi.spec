@@ -7,26 +7,25 @@ Class of SpecUnitTest is TestDefaultsDi{
 
 	replace [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['dimath', Math2]
 	];
 
 	## Omitted arguments: both defaults auto-instantiate/apply.
 	Function is testOmittedDefaults(){
-		local DiService is a: DiService:init();
+		local DiService is a: ();
 		Assert:areEqualInt(10, a:compute(10));
 	}
 
 	## Partial binding by name: only scale overridden.
 	Function is testPartialBindingByName(){
-		local DiService is b: DiService:init(scale: 3);
+		local DiService is b: (scale: 3);
 		Assert:areEqualInt(15, b:compute(10));
 	}
 
 	## Full injection: the caller supplies the dependency.
 	Function is testFullInjection(){
-		local DiService is c: DiService:init(m: Math2:init(), scale: 5);
+		local DiService is c: (m: Math2:init(), scale: 5);
 		Assert:areEqualInt(25, c:compute(10));
 	}
 }
@@ -40,12 +39,12 @@ Class is DiService{
 	Math2 is dep;
 	Int is scale: 1;
 
-	replace Function is init(Math2 is m : Math2:init(), Int is scale : 2){
-		:dep: m;
+	replace Function is init(Math2 is m : (), Int is scale : 2){
+		dep: m;
 		:scale: scale;
 	}
 
 	Function of Int is compute(Int is n){
-		return :dep:half(n) * :scale;
+		return dep:half(n) * scale;
 	}
 }

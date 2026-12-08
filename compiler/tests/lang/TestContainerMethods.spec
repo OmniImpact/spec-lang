@@ -5,9 +5,8 @@
 
 Class of SpecUnitTest is TestContainerMethods{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'sys', as Loops()],
 		['base', 'struct', Array],
@@ -77,7 +76,7 @@ Class of SpecUnitTest is TestContainerMethods{
 		Assert:areEqualInt(3, dict:length());
 		Assert:isTrue(dict:has(key: 'name'));
 		Assert:isFalse(dict:has(key: 'missing'));
-		Assert:areEqualString('Spec', dict:getString(key: 'name', default: ''));
+		Assert:areEqualString('Spec', dict:getString(key: 'name'));
 		Assert:areEqualString('fallback', dict:getString(key: 'foo', default: 'fallback'));
 		Assert:areEqualInt(1, dict:getInt(key: 'version', default: 0));
 		Assert:areEqualInt(42, dict:getInt(key: 'absent_num', default: 42));
@@ -160,12 +159,12 @@ Class of SpecUnitTest is TestContainerMethods{
 		m:set(key: 'key1', value: 'val1');
 		Assert:areEqualInt(1, m:length());
 		Assert:isTrue(m:has(key: 'key1'));
-		Assert:areEqualString('val1', m:getString(key: 'key1', default: ''));
+		Assert:areEqualString('val1', m:getString(key: 'key1'));
 
 		# Overwrite key
 		m:set(key: 'key1', value: 'val1_updated');
 		Assert:areEqualInt(1, m:length());
-		Assert:areEqualString('val1_updated', m:getString(key: 'key1', default: ''));
+		Assert:areEqualString('val1_updated', m:getString(key: 'key1'));
 
 		# Booleans
 		m:set(key: 'bool_true', value: 'true');
@@ -188,26 +187,26 @@ Class of SpecUnitTest is TestContainerMethods{
 		# Growth and scale (50 entries)
 		local Map of String is bigMap: [:];
 		local Int is i: 0;
-		while({ i < 50 }, {
+		while { i < 50 } {
 			bigMap:set(key: 'k_' . (i as String), value: 'v_' . (i as String));
 			i: i + 1;
-		});
+		}
 		Assert:areEqualInt(50, bigMap:length());
 		Assert:areEqualInt(50, bigMap:keys():length());
 
 		local Int is j: 0;
-		while({ j < 50 }, {
+		while { j < 50 } {
 			Assert:isTrue(bigMap:has(key: 'k_' . (j as String)));
-			Assert:areEqualString('v_' . (j as String), bigMap:getString(key: 'k_' . (j as String), default: ''));
+			Assert:areEqualString('v_' . (j as String), bigMap:getString(key: 'k_' . (j as String)));
 			j: j + 1;
-		});
+		}
 
 		# Remove 25 entries
 		local Int is r: 0;
-		while({ r < 25 }, {
+		while { r < 25 } {
 			Assert:isTrue(bigMap:remove(key: 'k_' . (r as String)));
 			r: r + 1;
-		});
+		}
 		Assert:areEqualInt(25, bigMap:length());
 		Assert:isFalse(bigMap:has(key: 'k_0'));
 		Assert:isTrue(bigMap:has(key: 'k_25'));

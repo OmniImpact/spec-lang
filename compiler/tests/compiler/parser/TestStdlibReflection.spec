@@ -7,25 +7,17 @@ Class of SpecUnitTest is TestStdlibReflection{
 
 	replace [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
-		['base', 'struct', Array],
 		['base', 'sys', SourceLocation],
 		['base', 'sys', StackFrame],
-		['base', 'compiler', 'ast', Type],
-		['base', 'compiler', 'ast', Parameter],
-		['base', 'compiler', 'ast', Member],
-		['base', 'compiler', 'ast', MemberKind],
-		['base', 'compiler', 'ast', ClassInfo],
-		['base', 'compiler', 'ast', Statement],
-		['base', 'compiler', 'ast', Expression]
+		['base', 'compiler', 'ast', [Type, Parameter, Member, MemberKind, ClassInfo, Statement, Expression]]
 	];
 
 	## 1. SourceLocation & StackFrame: the frame carries its class and
 	## method identity.
 	Function is testStackFrameIdentity(){
-		local SourceLocation is loc: SourceLocation:init(file: 'Player.spec', line: 42, col: 15);
-		local StackFrame is frame: StackFrame:init(location: loc, className: 'Player', methodName: 'takeDamage');
+		local SourceLocation is loc: (file: 'Player.spec', line: 42, col: 15);
+		local StackFrame is frame: (location: loc, className: 'Player', methodName: 'takeDamage');
 		Assert:areEqualString('Player', frame:getClassName());
 		Assert:areEqualString('takeDamage', frame:getMethodName());
 	}
@@ -33,10 +25,10 @@ Class of SpecUnitTest is TestStdlibReflection{
 	## 2. Type reflection: genericity flags on simple and parameterized
 	## types.
 	Function is testTypeReflection(){
-		local Type is intType: Type(name: 'Int');
+		local Type is intType: (name: 'Int');
 		local [Type] is arrParams: [];
 		arrParams:push(item: Type(name: 'String'));
-		local Type is arrType: Type(name: 'Array');
+		local Type is arrType: (name: 'Array');
 		arrType:params: arrParams;
 		Assert:isTrue(arrType:isGeneric());
 		Assert:isFalse(intType:isGeneric());
@@ -44,15 +36,15 @@ Class of SpecUnitTest is TestStdlibReflection{
 
 	## 2b. The parameterized type renderings the old run printed.
 	Function is testTypeRendering(){
-		local Type is intType: Type(name: 'Int');
+		local Type is intType: (name: 'Int');
 		local [Type] is arrParams: [];
 		arrParams:push(item: Type(name: 'String'));
-		local Type is arrType: Type(name: 'Array');
+		local Type is arrType: (name: 'Array');
 		arrType:params: arrParams;
 		local [Type] is mapParams: [];
 		mapParams:push(item: Type(name: 'String'));
 		mapParams:push(item: Type(name: 'Int'));
-		local Type is mapType: Type(name: 'Map');
+		local Type is mapType: (name: 'Map');
 		mapType:params: mapParams;
 		Assert:areEqualString('Int', intType:toString());
 		Assert:areEqualString('Array of String', arrType:toString());
@@ -62,13 +54,13 @@ Class of SpecUnitTest is TestStdlibReflection{
 	## 3. ClassInfo & Member reflection: the record fields hold what was
 	## constructed into them.
 	Function is testClassInfoAndMember(){
-		local Type is intType: Type(name: 'Int');
-		local Parameter is param1: Parameter(name: 'amount', paramType: intType);
+		local Type is intType: (name: 'Int');
+		local Parameter is param1: (name: 'amount', paramType: intType);
 		local [Parameter] is params: [];
 		params:push(item: param1);
 
 		local [Statement] is body: [];
-		local Member is methodMem: Member(kind: MemberKind:METHOD);
+		local Member is methodMem: (kind: MemberKind:METHOD);
 		methodMem:modifiers: ['replace', 'local'];
 		methodMem:memberType: intType;
 		methodMem:name: 'heal';
@@ -78,7 +70,7 @@ Class of SpecUnitTest is TestStdlibReflection{
 		local [Member] is members: [];
 		members:push(item: methodMem);
 
-		local ClassInfo is cls: ClassInfo(name: 'Healer', baseClass: 'Entity', members: members);
+		local ClassInfo is cls: (name: 'Healer', baseClass: 'Entity', members: members);
 		Assert:areEqualString('Healer', cls:name);
 		Assert:areEqualString('Entity', cls:baseClass);
 		Assert:areEqualInt(1, cls:members:length());

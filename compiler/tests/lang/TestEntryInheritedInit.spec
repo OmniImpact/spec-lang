@@ -16,7 +16,6 @@ Class of EntryBaseChain is TestEntryInheritedInit{
 
 	replace [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()]
 	];
 

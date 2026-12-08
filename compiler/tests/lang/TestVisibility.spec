@@ -8,32 +8,31 @@ Class of SpecUnitTest is TestVisibility{
 
 	replace [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()]
 	];
 
 	Function is testPublicExternalCallAndVirtualOverride(){
-		local VisBase is base: VisBase:init();
-		local VisChild is child: VisChild:init();
+		local VisBase is base: ();
+		local VisChild is child: ();
 		Assert:areEqualInt(10, base:openValue());
 		Assert:areEqualInt(99, child:openValue());
 	}
 
 	Function is testLocalMemberInternalUse(){
 		# `local` members work inside the declaring class.
-		local VisBase is base: VisBase:init();
+		local VisBase is base: ();
 		Assert:areEqualInt(21, base:publicViaSecret());
 	}
 
 	Function is testContainedSubclassAccess(){
 		# `contained` members are visible to subclasses.
-		local VisChild is child: VisChild:init();
+		local VisChild is child: ();
 		Assert:areEqualInt(60, child:viaHelper());
 	}
 
 	Function is testContainedReferenceAccessFromSubclass(){
 		# Contained access through a reference, from within a subclass.
-		local VisChild is child: VisChild:init();
+		local VisChild is child: ();
 		Assert:areEqualInt(30, child:viaHelperRef(ref: child as VisBase));
 	}
 }
@@ -57,7 +56,7 @@ Class is VisBase{
 
 	## Uses the private member internally.
 	Function of Int is publicViaSecret(){
-		return :secret() + 1;
+		return secret() + 1;
 	}
 }
 
@@ -68,7 +67,7 @@ Class of VisBase is VisChild{
 
 	## Contained members are visible here, including through references.
 	Function of Int is viaHelper(){
-		return :helper() * 2;
+		return helper() * 2;
 	}
 
 	Function of Int is viaHelperRef(VisBase is ref){

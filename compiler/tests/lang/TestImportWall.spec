@@ -11,7 +11,6 @@ Class of SpecUnitTest, WallParentA, WallParentB is TestImportWall{
 
 	replace [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()]
 	];
 

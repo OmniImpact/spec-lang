@@ -6,7 +6,6 @@ Class of SpecUnitTest is TestCasesMatch{
 
 	replace [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()]
 	];
 
@@ -38,7 +37,7 @@ Class of SpecUnitTest is TestCasesMatch{
 	}
 
 	Function is testElseOverFreshInstance(){
-		local MachineState is ghost: MachineState:init();
+		local MachineState is ghost: ();
 		local String is label4: Conditional:match(on: ghost, when: [
 			idle: { 'waiting' },
 			running: { 'go' },
@@ -59,14 +58,14 @@ Class of SpecUnitTest is TestCasesMatch{
 
 	Function is testStatementForm(){
 		local Int is hits: 0;
-		match(on: JobKind:sync, when: [
+		match JobKind:sync when [
 			JobKind:async: { hits: hits + 1; }
-		]);
+		]
 		Assert:areEqualInt(0, hits);
-		match(on: JobKind:sync, when: [
+		match JobKind:sync when [
 			JobKind:sync: { hits: hits + 1; },
 			JobKind:async: { hits: hits + 10; }
-		]);
+		]
 		Assert:areEqualInt(1, hits);
 	}
 
@@ -91,9 +90,9 @@ Class of SpecUnitTest is TestCasesMatch{
 Class of Enum is MachineState{
 	replace [String] is namespace: ['test'];
 
-	held MachineState is idle: MachineState:init();
-	held MachineState is running: MachineState:init();
-	held MachineState is failed: MachineState:init();
+	held MachineState is idle: ();
+	held MachineState is running: ();
+	held MachineState is failed: ();
 
 	replace Function of String is toString(){
 		return 'MachineState';
@@ -103,8 +102,8 @@ Class of Enum is MachineState{
 Class is JobKind{
 	replace [String] is namespace: ['test'];
 
-	held JobKind is sync: JobKind:init();
-	held JobKind is async: JobKind:init();
+	held JobKind is sync: ();
+	held JobKind is async: ();
 	held String is label: 'jobs';
 }
 

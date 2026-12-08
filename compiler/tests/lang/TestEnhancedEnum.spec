@@ -6,11 +6,9 @@
 
 Class of SpecUnitTest is TestEnhancedEnum {
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
-		['base', 'struct', Array],
 		['base', 'sys', as Conditional()]
 	];
 
@@ -138,11 +136,11 @@ Enum is Expr {
 	String is file: 'main.spec';
 
 	Function of String is describe(){
-		return :name() . ' at ' . :file . ':' . :line;
+		return name() . ' at ' . file . ':' . line;
 	}
 
 	Function of Expr is withLine(Int is newLine){
-		:line: newLine;
+		line: newLine;
 		return :;
 	}
 }
@@ -155,6 +153,6 @@ Enum is SimpleState {
 	Int is retryCount: 0;
 
 	Function of Boolean is isRunning(){
-		return :name() == 'Running';
+		return name() == 'Running';
 	}
 }

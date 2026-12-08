@@ -4,9 +4,8 @@
 
 Class of SpecUnitTest is TestConditional{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'sys', as Conditional()]
 	];
@@ -76,9 +75,9 @@ Class of SpecUnitTest is TestConditional{
 
 	Function is testBareCalls(){
 		local Int is bareHits: 0;
-		if(check: { true; }, then: {
+		if { true; } then {
 			bareHits: bareHits + 1;
-		});
+		}
 		Assert:areEqualInt(1, bareHits);
 	}
 

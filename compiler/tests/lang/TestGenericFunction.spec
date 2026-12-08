@@ -5,9 +5,8 @@
 
 Class of SpecUnitTest is TestGenericFunction{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'sys', as Output()],
 		['base', 'sys', as Conditional()]

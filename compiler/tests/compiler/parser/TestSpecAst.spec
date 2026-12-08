@@ -4,17 +4,10 @@
 
 Class of SpecUnitTest is TestSpecAst{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
-		['base', 'compiler', 'ast', Expression],
-		['base', 'compiler', 'ast', Statement],
-		['base', 'compiler', 'ast', Type],
-		['base', 'compiler', 'ast', ClassInfo],
-		['base', 'compiler', 'ast', MemberKind],
-		['base', 'compiler', 'ast', Member],
-		['base', 'compiler', 'ast', ProgramNode],
+		['base', 'compiler', 'ast', [Expression, Statement, Type, ClassInfo, MemberKind, Member, ProgramNode]],
 		['base', 'sys', as Output()],
 		['base', 'sys', as Conditional()],
 		['base', 'sys', as Loops()]
@@ -58,8 +51,8 @@ Class of SpecUnitTest is TestSpecAst{
 
 	# Types format canonically.
 	Function is testCanonicalTypeFormatting(){
-		local Type is elem: Type(name: 'String');
-		local Type is arr: Type(name: 'Array');
+		local Type is elem: (name: 'String');
+		local Type is arr: (name: 'Array');
 		arr:params: [elem];
 		Assert:areEqualString('Array of String', arr:toString());
 		Assert:isTrue(arr:isGeneric());
@@ -70,10 +63,10 @@ Class of SpecUnitTest is TestSpecAst{
 	# (Implicit-Any parenting is the loader's appendImplicitAny job, not
 	# the record's — a bare init carries no bases.)
 	Function is testClassMemberGraph(){
-		local Member is m: Member(kind: MemberKind:METHOD);
+		local Member is m: (kind: MemberKind:METHOD);
 		m:name: 'speak';
-		local ClassInfo is cls: ClassInfo(name: 'Widget', baseClass: '', members: [m]);
-		local ProgramNode is prog: ProgramNode(classes: [cls]);
+		local ClassInfo is cls: (name: 'Widget', baseClass: '', members: [m]);
+		local ProgramNode is prog: (classes: [cls]);
 		local String is found: '';
 		local Int is ci: 0;
 		while { ci < prog:classes:length() } {
@@ -101,14 +94,14 @@ Class of SpecUnitTest is TestSpecAst{
 		Assert:areEqualInt(9, st:line);
 		Assert:areEqualString('Return', st:name());
 		local Boolean is matched: false;
-		match(on: st, when: [
+		match st when [
 			Statement:Return: local Function(Expression is returnExpr, Boolean is hasReturnExpr){
 				Assert:isTrue(hasReturnExpr);
 				Assert:areEqualString('Binary', returnExpr:name());
 				matched: true;
 			},
 			else: {}
-		]);
+		]
 		Assert:isTrue(matched);
 	}
 }

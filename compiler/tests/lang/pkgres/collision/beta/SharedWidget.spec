@@ -16,7 +16,7 @@ Class of SharedWidget is SharedWidget{
 	}
 
 	Function of String is summary(){
-		return :greet() . ':' . (:count as String);
+		return greet() . ':' . (:count as String);
 	}
 
 	replace Function of String is tag(){

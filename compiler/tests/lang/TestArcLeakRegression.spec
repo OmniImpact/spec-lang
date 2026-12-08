@@ -7,9 +7,8 @@
 
 Class of SpecUnitTest is TestArcLeakRegression{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'sys', as Mem()],
 		['base', 'sys', as Conditional()],
@@ -22,14 +21,14 @@ Class of SpecUnitTest is TestArcLeakRegression{
 
 	local Function of Int is readRssPages(){
 		local String is statm: fileRead(path: '/proc/self/statm', default: '');
-		if({ statm == '' }, { return -1; });
+		if { statm == '' } then { return -1; }
 		local Array of String is parts: statm:trim():split(delimiter: ' ');
-		if({ parts:length() < 2 }, { return -1; });
+		if { parts:length() < 2 } then { return -1; }
 		return parts:get(index: 1, default: '0'):parseInt(base: 10, default: -1);
 	}
 
 	local Function of Int is churnOneNode(){
-		local LeakNode is n: LeakNode:init(tag: 'probe');
+		local LeakNode is n: (tag: 'probe');
 		return Mem:objToAddr(obj: n);
 	}
 
@@ -37,7 +36,7 @@ Class of SpecUnitTest is TestArcLeakRegression{
 		local Array of String is arr: Array();
 		arr:add(item: 'k_' . (seed as String));
 		arr:add(item: 'v_' . ((seed + 1) as String));
-		local Map of String is mp: Map:init();
+		local Map of String is mp: Map();
 		mp:set(key: arr:get(index: 0, default: ''), value: arr:get(index: 1, default: ''));
 		local Int is boxed: seed;
 		local Function of Int is fn: local Function of Int(){
@@ -47,14 +46,14 @@ Class of SpecUnitTest is TestArcLeakRegression{
 		local Int is res: fn();
 		local Any is parsed: Json:parse(text: '{"a":[1,2,"three"],"b":true}');
 		local Map is obj: parsed as Map;
-		if({ obj:has(key: 'a') }, {
+		if { obj:has(key: 'a') } then {
 			return res;
-		});
+		}
 		return 0;
 	}
 
 	local Function is overwriteHolderField(LeakHolder is h, Int is idx){
-		h:node: LeakNode:init(tag: 'item_' . (idx as String));
+		h:node: LeakNode(tag: 'item_' . (idx as String));
 	}
 
 	## A single-object allocation that does not escape its frame must be freed
@@ -80,28 +79,28 @@ Class of SpecUnitTest is TestArcLeakRegression{
 	## in the slab header is checked before any interposing allocation can
 	## reclaim the slot, so a leaked (pinned) old node fails this test.
 	Function is testFieldOverwriteFreesOldObject(){
-		local LeakNode is k1: LeakNode:init(tag: 'k1');
-		local LeakNode is k2: LeakNode:init(tag: 'k2');
-		local LeakNode is k3: LeakNode:init(tag: 'k3');
-		local LeakHolder is holder: LeakHolder:init(node: LeakNode:init(tag: 'init'));
+		local LeakNode is k1: (tag: 'k1');
+		local LeakNode is k2: (tag: 'k2');
+		local LeakNode is k3: (tag: 'k3');
+		local LeakHolder is holder: (node: LeakNode:init(tag: 'init'));
 		# The map stays in the loop to preserve the interposing-allocation
 		# environment and keep the raw-Int-key map path exercised (the
 		# retained raw keys once pinned these very nodes).
-		local Map[Int, Boolean] is seen: Map:init();
+		local Map[Int, Boolean] is seen: Map();
 		local Int is prev: 0;
 		local Int is freedCount: 0;
 		local Int is i: 0;
-		while({ i < 50 }, {
+		while { i < 50 } {
 			:overwriteHolderField(h: holder, idx: i);
-			if({ prev != 0 }, {
-				if({ Mem:loadI64(ptr: prev - 8, byteOffset: 0) == 73083690742142 }, {
+			if { prev != 0 } then {
+				if { Mem:loadI64(ptr: prev - 8, byteOffset: 0) == 73083690742142 } then {
 					freedCount: freedCount + 1;
-				});
-			});
+				}
+			}
 			prev: Mem:objToAddr(obj: holder:node);
 			seen:set(key: prev, value: true);
 			i++;
-		});
+		}
 		# 49 overwritten predecessors must all have been released.
 		Assert:areEqualInt(49, freedCount);
 		# The survivor holds exactly one reference: the field's own.
@@ -113,25 +112,25 @@ Class of SpecUnitTest is TestArcLeakRegression{
 	Function is testHighIterationChurnBoundedRss(){
 		local Int is i: 0;
 		local Int is acc: 0;
-		while({ i < 2000 }, {
+		while { i < 2000 } {
 			acc: acc + :churnContainersAndClosures(seed: i);
 			i++;
-		});
+		}
 		local Int is rssBefore: :readRssPages();
 		i: 0;
-		while({ i < 40000 }, {
+		while { i < 40000 } {
 			acc: acc + :churnContainersAndClosures(seed: i);
 			i++;
-		});
+		}
 		local Int is rssAfter: :readRssPages();
 		Assert:isTrue(acc > 0);
-		if({ rssBefore >= 0 && rssAfter >= 0 }, {
+		if { rssBefore >= 0 && rssAfter >= 0 } then {
 			local Int is deltaPages: rssAfter - rssBefore;
 			# 40,000 iterations of strings + arrays + maps + closures + JSON
 			# would leak tens of thousands of pages if pools or containers leaked.
 			# Allow at most 2048 pages (~8 MB) of slab/allocator headroom.
 			Assert:isTrue(deltaPages < 2048);
-		});
+		}
 	}
 }
 

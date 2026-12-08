@@ -3,7 +3,7 @@
 #! unbounded memory growth.
 
 Class of SpecUnitTest is TestSuitMemoryPlateau{
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
 		['specunit', as Assert()],
 		['base', 'sys', as Process()],

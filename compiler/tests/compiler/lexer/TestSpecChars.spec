@@ -4,9 +4,8 @@
 
 Class of SpecUnitTest is TestSpecChars{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'compiler', 'utils', Chars],
 		['base', 'sys', as Output()],
@@ -14,21 +13,21 @@ Class of SpecUnitTest is TestSpecChars{
 	];
 
 	Function is testIdentifierStart(){
-		local Chars is ch: Chars:init();
+		local Chars is ch: ();
 		Assert:isTrue(ch:isIdentifierStart(ch: '_'));
 		Assert:isTrue(ch:isIdentifierStart(ch: 'a'));
 		Assert:isFalse(ch:isIdentifierStart(ch: '7'));
 	}
 
 	Function is testIdentifierContinue(){
-		local Chars is ch: Chars:init();
+		local Chars is ch: ();
 		Assert:isTrue(ch:isIdentifierContinue(ch: '7'));
 		Assert:isTrue(ch:isIdentifierContinue(ch: '_'));
 		Assert:isFalse(ch:isIdentifierContinue(ch: '-'));
 	}
 
 	Function is testUppercaseClassification(){
-		local Chars is ch: Chars:init();
+		local Chars is ch: ();
 		Assert:isTrue(ch:isUpper(ch: 'A'));
 		Assert:isFalse(ch:isUpper(ch: 'a'));
 	}

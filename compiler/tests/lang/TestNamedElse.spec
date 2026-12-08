@@ -9,43 +9,42 @@
 
 Class of SpecUnitTest is TestNamedElse{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'sys', as Conditional()]
 	];
 
 	Function is testThenBranchByName(){
 		local Int is v: 0;
-		if(check: { v == 0 }, then: {
+		if { v == 0 } then {
 			v: 1;
-		}, else: {
+		} else {
 			v: 2;
-		});
+		}
 		Assert:areEqualInt(1, v);
 	}
 
 	Function is testElseBranchByName(){
 		local Int is v: 5;
-		if(check: { v == 0 }, then: {
+		if { v == 0 } then {
 			v: 1;
-		}, else: {
+		} else {
 			v: 2;
-		});
+		}
 		Assert:areEqualInt(2, v);
 	}
 
 	Function is testFinallyByName(){
 		local Int is v: 0;
 		local Int is cleanup: 0;
-		if(check: { v == 0 }, then: {
+		if { v == 0 } then {
 			v: 1;
-		}, else: {
+		} else {
 			v: 2;
-		}, finally: {
+		} finally {
 			cleanup: 9;
-		});
+		}
 		Assert:areEqualInt(1, v);
 		Assert:areEqualInt(9, cleanup);
 	}

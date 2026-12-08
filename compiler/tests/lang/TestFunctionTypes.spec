@@ -9,7 +9,6 @@ Class of SpecUnitTest is TestFunctionTypes{
 
 	replace [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()]
 	];
 
@@ -22,7 +21,7 @@ Class of SpecUnitTest is TestFunctionTypes{
 	## under flag 4 (not the Void flag), and the runner invokes it.
 	Function is testParamlessFunctionDeclaration(){
 		:mark(v: 1);
-		Assert:areEqualInt(1, :marked);
+		Assert:areEqualInt(1, marked);
 	}
 
 	## Declared bare — the parser normalizes the untyped form to the
@@ -30,10 +29,10 @@ Class of SpecUnitTest is TestFunctionTypes{
 	## paramless form above.
 	testVoidDeclaration(){
 		:mark(v: 2);
-		Assert:areEqualInt(2, :marked);
+		Assert:areEqualInt(2, marked);
 	}
 
 	Function is mark(Int is v){
-		:marked: v;
+		marked: v;
 	}
 }

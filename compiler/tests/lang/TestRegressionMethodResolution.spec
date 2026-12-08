@@ -19,9 +19,8 @@
 
 Class of SpecUnitTest is TestRegressionMethodResolution{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'sys', as Output()],
 		['base', 'sys', as Conditional()]
@@ -30,7 +29,7 @@ Class of SpecUnitTest is TestRegressionMethodResolution{
 	## Case 1 (the regression): a user class with its own get() method
 	## must dispatch to the user method, not spec_array_get.
 	Function is testUserGetDispatch(){
-		local UserRecord is rec: UserRecord:init();
+		local UserRecord is rec: ();
 		local Int is got: rec:get();
 		Assert:areEqualInt(42, got);
 	}
@@ -38,7 +37,7 @@ Class of SpecUnitTest is TestRegressionMethodResolution{
 	## Case 2 (the regression): a user length() with custom semantics
 	## must dispatch to the user method, not spec_array_length.
 	Function is testUserLengthDispatch(){
-		local LogStore is store: LogStore:init();
+		local LogStore is store: ();
 		local Int is len: store:length();
 		Assert:areEqualInt(7, len);
 	}
@@ -46,7 +45,7 @@ Class of SpecUnitTest is TestRegressionMethodResolution{
 	## Case 3 (control): identical shape with non-colliding method names
 	## must keep working.
 	Function is testNonCollidingMethodControl(){
-		local UserRecord is rec2: UserRecord:init();
+		local UserRecord is rec2: ();
 		local Int is safe: rec2:fetchIdentifier();
 		Assert:areEqualInt(42, safe);
 	}
@@ -55,7 +54,7 @@ Class of SpecUnitTest is TestRegressionMethodResolution{
 ## User class intentionally declaring a method named like an Array builtin.
 Class is UserRecord{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'sys', as Conditional()],
 		['base', 'sys', as Output()]
 	];
@@ -63,19 +62,19 @@ Class is UserRecord{
 
 	## Returns the record identifier. Must NOT be lowered to spec_array_get.
 	Function of Int is get(){
-		return :identifier;
+		return identifier;
 	}
 
 	## Control accessor with a non-colliding name.
 	Function of Int is fetchIdentifier(){
-		return :identifier;
+		return identifier;
 	}
 }
 
 ## User class intentionally declaring a method named like an Array builtin.
 Class is LogStore{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'sys', as Conditional()],
 		['base', 'sys', as Output()]
 	];
@@ -83,6 +82,6 @@ Class is LogStore{
 
 	## Returns the configured capacity. Must NOT be lowered to spec_array_length.
 	Function of Int is length(){
-		return :maxEntries;
+		return maxEntries;
 	}
 }

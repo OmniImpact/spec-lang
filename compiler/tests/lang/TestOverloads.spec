@@ -6,7 +6,6 @@ Class of SpecUnitTest is TestOverloads{
 
 	replace [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		# IV.6 strictness: the plain form grants construction; the as-form
 		# grants the bare function calls (twice).
@@ -31,8 +30,8 @@ Class of SpecUnitTest is TestOverloads{
 	}
 
 	Function is testInitOverloads(){
-		local Over is a: Over:init();
-		local Over is b: Over:init(start: 9);
+		local Over is a: ();
+		local Over is b: (start: 9);
 		Assert:areEqualInt(0, a:seedValue());
 		Assert:areEqualInt(9, b:seedValue());
 	}

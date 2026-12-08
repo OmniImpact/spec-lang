@@ -8,7 +8,6 @@ Class of SpecUnitTest is TestSpecDriver{
 
 	replace [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'compiler', 'driver', Driver],
 		['base', 'struct', Map],
@@ -50,11 +49,11 @@ Class is DriverE2E{
 }";
 		fileWrite(path: 'compiler/tests/compiler/driver/.driver_app_tmp.spec', content: src);
 
-		local Map of String is cli: Map:init();
+		local Map of String is cli: Map();
 		cli:set(key: 'i', value: 'compiler/tests/compiler/driver/.driver_app_tmp.spec');
 		cli:set(key: 'emit-llvm', value: 'compiler/tests/compiler/driver/.driver_app_tmp.ll');
 		cli:set(key: 'quiet', value: 'true');
-		local Driver is d: Driver:init(args: cli);
+		local Driver is d: (args: cli);
 
 		local String is llSrc: fileRead(path: 'compiler/tests/compiler/driver/.driver_app_tmp.ll', default: '');
 		Assert:isTrue(llSrc:contains(needle: '@main('));

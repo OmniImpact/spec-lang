@@ -12,7 +12,7 @@ Class of SpecUnitTest is TestUnionTypes{
 	String | Int is boxValue: 'default';
 
 	local Function of String is describeBox(){
-		return match(on: :boxValue, when: [
+		return match(on: boxValue, when: [
 			String: local Function of String(String is s){ return 'str:' . s; },
 			Int: local Function of String(Int is n){ return 'int:' . (n as String); }
 		]);
@@ -34,7 +34,7 @@ Class of SpecUnitTest is TestUnionTypes{
 	}
 
 	local Function of String | Int is makeUnion(Boolean is wantInt){
-		if({ wantInt }, { return 42; });
+		if { wantInt } then { return 42; }
 		return 'hello';
 	}
 
@@ -56,7 +56,7 @@ Class of SpecUnitTest is TestUnionTypes{
 	Function is testStringOrEmitterParamAndDefault(){
 		Assert:areEqualString('static:fallback', :formatProp());
 		Assert:areEqualString('static:hello', :formatProp(prop: 'hello'));
-		local TextEmitter is em: TextEmitter(initial: 'live');
+		local TextEmitter is em: (initial: 'live');
 		Assert:areEqualString('emitter:live', :formatProp(prop: em));
 		em:emit(value: 'updated');
 		Assert:areEqualString('emitter:updated', :formatProp(prop: em));
@@ -86,13 +86,13 @@ Class of SpecUnitTest is TestUnionTypes{
 	Function is testUnionFieldsAndClassInit(){
 		Assert:areEqualString('str:default', :describeBox());
 
-		:boxValue: 7;
+		boxValue: 7;
 		Assert:areEqualString('int:7', :describeBox());
 
-		:boxValue: 'changed';
+		boxValue: 'changed';
 		Assert:areEqualString('str:changed', :describeBox());
 
-		:boxValue: 15;
+		boxValue: 15;
 		Assert:areEqualString('int:15', :describeBox());
 	}
 

@@ -5,14 +5,10 @@
 
 Class of SpecUnitTest is TestSpecLexer{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
-		['base', 'compiler', 'lexer', Lexer],
-		['base', 'compiler', 'lexer', TokenKind],
-		['base', 'compiler', 'lexer', Token],
-		['base', 'compiler', 'lexer', Keyword],
+		['base', 'compiler', 'lexer', [Lexer, TokenKind, Token, Keyword]],
 		['base', 'sys', as Output()],
 		['base', 'compiler', Error],
 		['base', 'sys', as Conditional()]
@@ -28,12 +24,12 @@ local String is h: ' . "'''\nheredoc\n'''" . ';';
 	}
 
 	Function of [Token] is scanFixture(){
-		local Lexer is lx: Lexer:init(source: :fixtureSource());
+		local Lexer is lx: (source: :fixtureSource());
 		return lx:tokenize();
 	}
 
 	Function is testCleanScanAndCount(){
-		local Lexer is lx: Lexer:init(source: :fixtureSource());
+		local Lexer is lx: (source: :fixtureSource());
 		local [Token] is toks: lx:tokenize();
 		Assert:isTrue(!lx:hasErrors());
 		Assert:areEqualInt(31, toks:length());
@@ -85,7 +81,7 @@ local String is h: ' . "'''\nheredoc\n'''" . ';';
 	# fancy-family contract) and the frame names come from Reflection,
 	# so they always match the real enclosing class/method.
 	Function is testErrorProvenance(){
-		local Lexer is bad: Lexer:init(source: "``` unterminated");
+		local Lexer is bad: (source: "``` unterminated");
 		local [Token] is dead: bad:tokenize();
 		local Error is first: bad:getErrors():get(index: 0);
 		local String is rendered: first:toString();

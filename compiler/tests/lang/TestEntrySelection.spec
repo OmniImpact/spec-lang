@@ -6,7 +6,6 @@ Class of SpecUnitTest is TestEntrySelection{
 
 	replace [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()]
 	];
 

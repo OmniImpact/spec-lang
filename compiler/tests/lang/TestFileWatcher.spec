@@ -14,9 +14,9 @@ Class of SpecUnitTest is TestFileWatcher{
 
 	local Function of String is freshWatchDir(String is suffix){
 		local String is root: '/tmp/spec_fw_' . suffix;
-		if({ !Dir:isDir(path: root) }, {
+		if { !Dir:isDir(path: root) } then {
 			Dir:makeDirAll(path: root);
-		});
+		}
 		return root;
 	}
 
@@ -51,9 +51,9 @@ Class of SpecUnitTest is TestFileWatcher{
 		local String is sub: root . '/sub';
 		Dir:makeDirAll(path: sub);
 		local String is target: sub . '/doc.spec';
-		if({ File:fileExists(path: target) }, { File:fileRemove(path: target); });
+		if { File:fileExists(path: target) } then { File:fileRemove(path: target); }
 
-		local FileWatcher is watcher: FileWatcher(rootPath: root, debounceMs: 40);
+		local FileWatcher is watcher: (rootPath: root, debounceMs: 40);
 		local Array of FileWatchEvent is events: Array();
 		watcher:subscribe(handler: local Function(FileWatchEvent is ev){
 			events:add(item: ev);
@@ -113,9 +113,9 @@ Class of SpecUnitTest is TestFileWatcher{
 	Function is testFallbackWatcherAndAsyncScope(){
 		local String is root: :freshWatchDir(suffix: 'fallback');
 		local String is target: root . '/manual.md';
-		if({ File:fileExists(path: target) }, { File:fileRemove(path: target); });
+		if { File:fileExists(path: target) } then { File:fileRemove(path: target); }
 
-		local FileWatcher is fb: FileWatcher(
+		local FileWatcher is fb: (
 			rootPath: root,
 			debounceMs: 20,
 			fallbackPollMs: 10,
@@ -144,8 +144,8 @@ Class of SpecUnitTest is TestFileWatcher{
 
 		# Async ThreadScope test
 		local String is asyncTarget: root . '/async.spec';
-		if({ File:fileExists(path: asyncTarget) }, { File:fileRemove(path: asyncTarget); });
-		local FileWatcher is aw: FileWatcher(rootPath: root, debounceMs: 20);
+		if { File:fileExists(path: asyncTarget) } then { File:fileRemove(path: asyncTarget); }
+		local FileWatcher is aw: (rootPath: root, debounceMs: 20);
 		local Array of FileWatchEvent is asyncEvents: Array();
 		aw:subscribe(handler: local Function(FileWatchEvent is ev){
 			asyncEvents:add(item: ev);

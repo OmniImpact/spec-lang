@@ -13,9 +13,8 @@ Enum is DeferProbeKind{
 
 Class of SpecUnitTest is TestDeferCleanup{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'sys', as Defer()],
 		['base', 'sys', as Mem()],
@@ -29,19 +28,19 @@ Class of SpecUnitTest is TestDeferCleanup{
 	## Consumes only the unwind-probe error; assert failures and any other
 	## error pass through untouched.
 	replace Function of Boolean is SpecErrorHandler(SpecError is error){
-		if({ error:description == 'defer-unwind-probe' }, {
-			:log:add(item: 'handler');
+		if { error:description == 'defer-unwind-probe' } then {
+			log:add(item: 'handler');
 			return true;
-		});
+		}
 		return false;
 	}
 
 	Function is testNormalExitRunsNewestFirst(){
-		:log: Array();
-		:inlinePushHelper(lg: :log);
-		Assert:areEqualInt(2, :log:length());
-		Assert:areEqualString('b', :log:get(index: 0, default: ''));
-		Assert:areEqualString('a', :log:get(index: 1, default: ''));
+		log: Array();
+		:inlinePushHelper(lg: log);
+		Assert:areEqualInt(2, log:length());
+		Assert:areEqualString('b', log:get(index: 0, default: ''));
+		Assert:areEqualString('a', log:get(index: 1, default: ''));
 	}
 
 	## Pushes two registrations and returns; both belong to THIS frame, so
@@ -54,12 +53,12 @@ Class of SpecUnitTest is TestDeferCleanup{
 	}
 
 	Function is testScopingAcrossNestedFrames(){
-		:log: Array();
-		:nestedScopeHelper(lg: :log);
-		Assert:areEqualInt(3, :log:length());
-		Assert:areEqualString('inner', :log:get(index: 0, default: ''));
-		Assert:areEqualString('mid', :log:get(index: 1, default: ''));
-		Assert:areEqualString('outer', :log:get(index: 2, default: ''));
+		log: Array();
+		:nestedScopeHelper(lg: log);
+		Assert:areEqualInt(3, log:length());
+		Assert:areEqualString('inner', log:get(index: 0, default: ''));
+		Assert:areEqualString('mid', log:get(index: 1, default: ''));
+		Assert:areEqualString('outer', log:get(index: 2, default: ''));
 	}
 
 	## Outer registers 'outer', calls inner (which registers 'inner').
@@ -79,11 +78,11 @@ Class of SpecUnitTest is TestDeferCleanup{
 	}
 
 	Function is testUnwindRunsCleanupBeforeHandler(){
-		:log: Array();
-		:unwindHelper(lg: :log);
-		Assert:areEqualInt(2, :log:length());
-		Assert:areEqualString('cleanup', :log:get(index: 0, default: ''));
-		Assert:areEqualString('handler', :log:get(index: 1, default: ''));
+		log: Array();
+		:unwindHelper(lg: log);
+		Assert:areEqualInt(2, log:length());
+		Assert:areEqualString('cleanup', log:get(index: 0, default: ''));
+		Assert:areEqualString('handler', log:get(index: 1, default: ''));
 	}
 
 	## Registers a cleanup, then raises: the frame's unwind block must run
@@ -91,16 +90,16 @@ Class of SpecUnitTest is TestDeferCleanup{
 	local Function is unwindHelper(Array of String is lg){
 		local Function is cAct: local Function(){ lg:add(item: 'cleanup'); };
 		Defer:push(action: cAct);
-		:raiseError(error: SpecError:init(kind: DeferProbeKind:PROBE, description: 'defer-unwind-probe'));
+		:raiseError(error: SpecError(kind: DeferProbeKind:PROBE, description: 'defer-unwind-probe'));
 	}
 
 	Function is testHelperFrameOwnsItsPushes(){
-		:log: Array();
-		:pushLog(lg: :log, tag: 'a');
-		:pushLog(lg: :log, tag: 'b');
-		Assert:areEqualInt(2, :log:length());
-		Assert:areEqualString('a', :log:get(index: 0, default: ''));
-		Assert:areEqualString('b', :log:get(index: 1, default: ''));
+		log: Array();
+		:pushLog(lg: log, tag: 'a');
+		:pushLog(lg: log, tag: 'b');
+		Assert:areEqualInt(2, log:length());
+		Assert:areEqualString('a', log:get(index: 0, default: ''));
+		Assert:areEqualString('b', log:get(index: 1, default: ''));
 	}
 
 	## The registration belongs to pushLog's frame (its body performs the

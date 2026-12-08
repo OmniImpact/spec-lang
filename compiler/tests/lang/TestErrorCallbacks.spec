@@ -3,9 +3,8 @@
 
 Class of SpecUnitTest is TestErrorCallbacks{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'struct', Array],
 		['base', 'struct', List],
@@ -25,9 +24,9 @@ Class of SpecUnitTest is TestErrorCallbacks{
 		local Boolean is ok: fileRemove(
 			path: '/tmp/spec_nonexistent_remove_target_xyz_987.txt',
 			onError: local Function(SpecError of FileError is error){
-				if({ error:description:length() > 0 }, {
+				if { error:description:length() > 0 } then {
 					Process:atomicPut(slot: 65, value: 1);
-				});
+				}
 			}
 		);
 		Assert:isFalse(ok);
@@ -39,9 +38,9 @@ Class of SpecUnitTest is TestErrorCallbacks{
 		local String is tmpPath: fileTemp(
 			template: '/non_existent_dir_xyz_987/spec_XXXXXX.txt',
 			onError: local Function(SpecError of FileError is error){
-				if({ error:description:length() > 0 }, {
+				if { error:description:length() > 0 } then {
 					Process:atomicPut(slot: 66, value: 1);
-				});
+				}
 			}
 		);
 		Assert:areEqualString('', tmpPath);
@@ -53,9 +52,9 @@ Class of SpecUnitTest is TestErrorCallbacks{
 		local Array of String is entries: dirList(
 			path: '/non_existent_dir_xyz_987',
 			onError: local Function(SpecError of FileError is error){
-				if({ error:kindName == 'IO_ERROR' && error:description:length() > 0 }, {
+				if { error:kindName == 'IO_ERROR' && error:description:length() > 0 } then {
 					Process:atomicPut(slot: 67, value: 1);
-				});
+				}
 			}
 		);
 		Assert:areEqualInt(0, entries:length());
@@ -69,9 +68,9 @@ Class of SpecUnitTest is TestErrorCallbacks{
 			port: 0,
 			timeoutMs: 100,
 			onError: local Function(SpecError of NetError is error){
-				if({ error:description:length() > 0 }, {
+				if { error:description:length() > 0 } then {
 					Process:atomicPut(slot: 68, value: 1);
-				});
+				}
 			}
 		);
 		Assert:isFalse(sock:isOpen());
@@ -81,9 +80,9 @@ Class of SpecUnitTest is TestErrorCallbacks{
 		local Int is sent: sock:sendString(
 			text: 'hello',
 			onError: local Function(SpecError of NetError is error){
-				if({ error:description:length() > 0 }, {
+				if { error:description:length() > 0 } then {
 					Process:atomicPut(slot: 69, value: 1);
-				});
+				}
 			}
 		);
 		Assert:areEqualInt(-1, sent);
@@ -93,9 +92,9 @@ Class of SpecUnitTest is TestErrorCallbacks{
 		local String is recvd: sock:receiveString(
 			maxBytes: 64,
 			onError: local Function(SpecError of NetError is error){
-				if({ error:description:length() > 0 }, {
+				if { error:description:length() > 0 } then {
 					Process:atomicPut(slot: 70, value: 1);
-				});
+				}
 			}
 		);
 		Assert:areEqualString('', recvd);
@@ -123,14 +122,14 @@ Class of SpecUnitTest is TestErrorCallbacks{
 
 	Function is testClosedAudioWriteOnError(){
 		Process:atomicPut(slot: 71, value: 0);
-		local Audio is audio: Audio:init();
+		local Audio is audio: ();
 		local [Byte] is buf;
 		local Int is written: audio:write(
 			samples: buf,
 			onError: local Function(String is error){
-				if({ error:length() > 0 }, {
+				if { error:length() > 0 } then {
 					Process:atomicPut(slot: 71, value: 1);
-				});
+				}
 			}
 		);
 		Assert:areEqualInt(-1, written);

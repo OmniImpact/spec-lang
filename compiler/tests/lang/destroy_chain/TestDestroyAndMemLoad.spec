@@ -14,7 +14,7 @@ Class of SpecUnitTest is TestDestroyAndMemLoad{
 	held Array of Int is sharedNums: Array([10, 20, 30, 40]);
 
 	local Function is createAndDropChild(){
-		local DestroyChild is c: DestroyChild();
+		local DestroyChild is c: ();
 		return;
 	}
 
@@ -42,10 +42,10 @@ Class of SpecUnitTest is TestDestroyAndMemLoad{
 			worker: local Function of Int(Int is tid, Int is _cnt){
 				local Int is sum: 0;
 				local Int is i: 0;
-				while({ i < 1000 }, {
+				while { i < 1000 } {
 					sum: sum + TestDestroyAndMemLoad:sharedNums:get(index: i % 4);
 					i: i + 1;
-				});
+				}
 				Mem:storeI64(ptr: outBuf, byteOffset: tid * 8, val: sum);
 				return 0;
 			}

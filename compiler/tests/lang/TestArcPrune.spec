@@ -1,48 +1,45 @@
 #! SpecUnit test suite for on-demand ARC cycle collection via Mem:prune().
 
 Class of SpecUnitTest is TestArcPrune{
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
-		['base', 'struct', Array],
-		['base', 'struct', Map],
 		['base', 'sys', as Mem()],
 		['base', 'sys', as Conditional()],
 		['base', 'sys', as Loops()]
 	];
 
 	local Function is makeDirectCycle(PruneCounter is ctr){
-		local CycleNode is a: CycleNode:init(tag: 'a', counter: ctr);
-		local CycleNode is b: CycleNode:init(tag: 'b', counter: ctr);
+		local CycleNode is a: (tag: 'a', counter: ctr);
+		local CycleNode is b: (tag: 'b', counter: ctr);
 		a:peer: b;
 		b:peer: a;
 	}
 
 	local Function is makeMixedCycle(PruneCounter is ctr, CycleNode is shared){
-		local CycleNode is a: CycleNode:init(tag: 'deadA', counter: ctr);
-		local CycleNode is b: CycleNode:init(tag: 'deadB', counter: ctr);
+		local CycleNode is a: (tag: 'deadA', counter: ctr);
+		local CycleNode is b: (tag: 'deadB', counter: ctr);
 		a:peer: b;
 		b:peer: a;
 		a:list:add(item: shared);
 	}
 
 	local Function is makeContainerCycle(PruneCounter is ctr){
-		local CycleNode is a: CycleNode:init(tag: 'arrA', counter: ctr);
-		local CycleNode is b: CycleNode:init(tag: 'mapB', counter: ctr);
+		local CycleNode is a: (tag: 'arrA', counter: ctr);
+		local CycleNode is b: (tag: 'mapB', counter: ctr);
 		a:list:add(item: b);
 		b:tbl:set(key: 'back', value: a);
 	}
 
 	local Function is makeClosureCycle(PruneCounter is ctr){
-		local CycleNode is w: CycleNode:init(tag: 'widget', counter: ctr);
+		local CycleNode is w: (tag: 'widget', counter: ctr);
 		w:cb: local Function(){
 			local String is _t: w:tag;
 		};
 	}
 
 	Function is testDirectTwoNodeCycle(){
-		local PruneCounter is ctr: PruneCounter:init();
+		local PruneCounter is ctr: ();
 		:makeDirectCycle(ctr: ctr);
 		Assert:areEqualInt(0, ctr:destroyed);
 		local Int is reclaimed: Mem:prune();
@@ -53,9 +50,9 @@ Class of SpecUnitTest is TestArcPrune{
 	}
 
 	Function is testLiveCycleNotCollected(){
-		local PruneCounter is ctr: PruneCounter:init();
-		local CycleNode is liveA: CycleNode:init(tag: 'liveA', counter: ctr);
-		local CycleNode is liveB: CycleNode:init(tag: 'liveB', counter: ctr);
+		local PruneCounter is ctr: ();
+		local CycleNode is liveA: (tag: 'liveA', counter: ctr);
+		local CycleNode is liveB: (tag: 'liveB', counter: ctr);
 		liveA:peer: liveB;
 		liveB:peer: liveA;
 		Mem:prune();
@@ -65,14 +62,14 @@ Class of SpecUnitTest is TestArcPrune{
 		Assert:areEqualString('liveB', pA:tag);
 		Assert:areEqualString('liveA', pB:tag);
 		# Break cycle so teardown is clean
-		liveA:peer: CycleBase:init();
-		liveB:peer: CycleBase:init();
+		liveA:peer: CycleBase();
+		liveB:peer: CycleBase();
 	}
 
 	Function is testMixedLiveAndDeadSubgraph(){
-		local PruneCounter is sharedCtr: PruneCounter:init();
-		local PruneCounter is deadCtr: PruneCounter:init();
-		local CycleNode is shared: CycleNode:init(tag: 'shared', counter: sharedCtr);
+		local PruneCounter is sharedCtr: ();
+		local PruneCounter is deadCtr: ();
+		local CycleNode is shared: (tag: 'shared', counter: sharedCtr);
 		:makeMixedCycle(ctr: deadCtr, shared: shared);
 		Assert:areEqualInt(0, deadCtr:destroyed);
 		Mem:prune();
@@ -82,7 +79,7 @@ Class of SpecUnitTest is TestArcPrune{
 	}
 
 	Function is testContainerCycleArrayAndMap(){
-		local PruneCounter is ctr: PruneCounter:init();
+		local PruneCounter is ctr: ();
 		:makeContainerCycle(ctr: ctr);
 		Assert:areEqualInt(0, ctr:destroyed);
 		Mem:prune();
@@ -90,7 +87,7 @@ Class of SpecUnitTest is TestArcPrune{
 	}
 
 	Function is testSelfCapturingClosureCycle(){
-		local PruneCounter is ctr: PruneCounter:init();
+		local PruneCounter is ctr: ();
 		:makeClosureCycle(ctr: ctr);
 		Assert:areEqualInt(0, ctr:destroyed);
 		Mem:prune();
@@ -98,20 +95,20 @@ Class of SpecUnitTest is TestArcPrune{
 	}
 
 	local Function is makeRingCycle(PruneCounter is ctr, Int is count){
-		local CycleNode is first: CycleNode:init(tag: 'n0', counter: ctr);
+		local CycleNode is first: (tag: 'n0', counter: ctr);
 		local CycleNode is prev: first;
 		local Int is i: 1;
-		while({ i < count }, {
-			local CycleNode is cur: CycleNode:init(tag: 'n', counter: ctr);
+		while { i < count } {
+			local CycleNode is cur: (tag: 'n', counter: ctr);
 			prev:peer: cur;
 			prev: cur;
 			i: i + 1;
-		});
+		}
 		prev:peer: first;
 	}
 
 	Function is testLargeRingAndTableGrowth(){
-		local PruneCounter is ctr: PruneCounter:init();
+		local PruneCounter is ctr: ();
 		:makeRingCycle(ctr: ctr, count: 250);
 		Assert:areEqualInt(0, ctr:destroyed);
 		local Int is reclaimed: Mem:prune();
@@ -123,20 +120,20 @@ Class of SpecUnitTest is TestArcPrune{
 	## Inlined while loops that do not mutate outer unboxed ARC locals must drain
 	## their per-iteration claim pool so temporaries are freed on each iteration.
 	Function is testWhileLoopDrainsClaimPoolPerIteration(){
-		local PruneCounter is ctr: PruneCounter:init();
+		local PruneCounter is ctr: ();
 		local Int is i: 0;
-		while({ i < 50 }, {
-			local CycleNode is tmp: CycleNode:init(tag: 'iter_' . (i as String), counter: ctr);
+		while { i < 50 } {
+			local CycleNode is tmp: (tag: 'iter_' . (i as String), counter: ctr);
 			local String is _s: tmp:tag;
 			i: i + 1;
-		});
+		}
 		# All 50 non-cyclic CycleNode temporaries must already be destroyed before the function returns
 		Assert:areEqualInt(50, ctr:destroyed);
 	}
 }
 
 Class is PruneCounter{
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'sys', as Conditional()]
 	];
 
@@ -146,12 +143,12 @@ Class is PruneCounter{
 	}
 
 	Function is inc(){
-		:destroyed: :destroyed + 1;
+		destroyed: destroyed + 1;
 	}
 }
 
 Class is CycleBase{
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'sys', as Conditional()]
 	];
 
@@ -160,18 +157,18 @@ Class is CycleBase{
 }
 
 Class of CycleBase is CycleNode{
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'struct', Map],
 		['base', 'sys', as Conditional()]
 	];
 
 	String is tag: '';
-	CycleBase is peer: CycleBase:init();
+	CycleBase is peer: ();
 	Array of CycleNode is list: Array();
 	Map of CycleNode is tbl: Map();
 	Function is cb: local Function(){};
-	PruneCounter is counter: PruneCounter:init();
+	PruneCounter is counter: ();
 
 	replace Function is init(String is tag, PruneCounter is counter){
 		:tag: tag;
@@ -179,6 +176,6 @@ Class of CycleBase is CycleNode{
 	}
 
 	Function is destroy(){
-		:counter:inc();
+		counter:inc();
 	}
 }

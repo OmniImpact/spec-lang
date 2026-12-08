@@ -5,13 +5,11 @@ Class of SpecUnitTest is TestJson{
 
 	replace [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'core', Result],
 		['base', 'core', SpecError],
 		['base', 'data', as Json()],
 		['base', 'data', JsonError],
-		['base', 'data', JsonNull],
 		['base', 'data', JsonBool],
 		['base', 'data', JsonNumber]
 	];
@@ -116,7 +114,7 @@ Class of SpecUnitTest is TestJson{
 		local String is msg1: '';
 		local String is kind1: '';
 		local Int is frames1: 0;
-		match(on: r1, when: [
+		match r1 when [
 			Result:Ok: local Function of Void(Map of Any is v){
 			},
 			Result:Err: local Function of Void(SpecError of JsonError is e){
@@ -124,7 +122,7 @@ Class of SpecUnitTest is TestJson{
 				kind1: e:kindName;
 				frames1: e:stackTrace:length();
 			}
-		]);
+		]
 		Assert:areEqualString('SYNTAX_ERROR', kind1);
 		Assert:isTrue(msg1:length() > 0);
 		Assert:isTrue(frames1 > 0);
@@ -132,13 +130,13 @@ Class of SpecUnitTest is TestJson{
 		# A type-mismatched root is its own kind.
 		local Result[Map of Any, JsonError] is r2: Json:parseMapResult(text: '[1, 2]');
 		local String is kind2: '';
-		match(on: r2, when: [
+		match r2 when [
 			Result:Ok: local Function of Void(Map of Any is v){
 			},
 			Result:Err: local Function of Void(SpecError of JsonError is e){
 				kind2: e:kindName;
 			}
-		]);
+		]
 		Assert:areEqualString('TYPE_MISMATCH', kind2);
 
 		# The default-parameter form stays the sugar face: failures fall
@@ -148,13 +146,13 @@ Class of SpecUnitTest is TestJson{
 
 		local Result[Map of Any, JsonError] is okR: Json:parseMapResult(text: '{"k": 7}');
 		local Int is okVal: 0 - 1;
-		match(on: okR, when: [
+		match okR when [
 			Result:Ok: local Function of Void(Map of Any is v){
 				okVal: Json:getInt(obj: v, key: 'k', default: 0 - 1);
 			},
 			Result:Err: local Function of Void(SpecError of JsonError is e){
 			}
-		]);
+		]
 		Assert:areEqualInt(7, okVal);
 
 		# The side channel is removed, not deprecated: the pollable fields
@@ -195,35 +193,35 @@ Class is SilentCaller{
 	Function is testParseArrayResult(){
 		local Result[Array, JsonError] is okR: Json:parseArrayResult(text: '[1, 2, 3]');
 		local Int is count: 0 - 1;
-		match(on: okR, when: [
+		match okR when [
 			Result:Ok: local Function of Void(Array is a){
 				count: a:length();
 			},
 			Result:Err: local Function of Void(SpecError of JsonError is e){
 			}
-		]);
+		]
 		Assert:areEqualInt(3, count);
 
 		local Result[Array, JsonError] is badR: Json:parseArrayResult(text: '[1, 2,');
 		local String is kind: '';
-		match(on: badR, when: [
+		match badR when [
 			Result:Ok: local Function of Void(Array is a){
 			},
 			Result:Err: local Function of Void(SpecError of JsonError is e){
 				kind: e:kindName;
 			}
-		]);
+		]
 		Assert:areEqualString('SYNTAX_ERROR', kind);
 
 		local Result[Array, JsonError] is mismatchR: Json:parseArrayResult(text: '{"not": "an array"}');
 		local String is mismatchKind: '';
-		match(on: mismatchR, when: [
+		match mismatchR when [
 			Result:Ok: local Function of Void(Array is a){
 			},
 			Result:Err: local Function of Void(SpecError of JsonError is e){
 				mismatchKind: e:kindName;
 			}
-		]);
+		]
 		Assert:areEqualString('TYPE_MISMATCH', mismatchKind);
 	}
 

@@ -25,14 +25,14 @@ Class of SpecUnitTest is TestCompilerUtilities{
 
 	## Verifies TemplateStringExpander hex parsing, Unicode escapes, template holes, and error reporting.
 	Function is testTemplateStringExpander(){
-		local TemplateStringExpander is exp: TemplateStringExpander();
+		local TemplateStringExpander is exp: ();
 		Assert:areEqualInt(0, exp:hexDigitVal(ch: '0'));
 		Assert:areEqualInt(10, exp:hexDigitVal(ch: 'a'));
 		Assert:areEqualInt(15, exp:hexDigitVal(ch: 'F'));
 		Assert:areEqualInt(-1, exp:hexDigitVal(ch: 'g'));
 
-		local Lexer is lex: Lexer(source: '');
-		local Parser is p: Parser(tokens: lex:tokenize());
+		local Lexer is lex: (source: '');
+		local Parser is p: (tokens: lex:tokenize());
 		local Token is tok: p:peek();
 		local String is escaped: exp:expandEscapesOnly(raw: 'A\u0042\u{43}\n', originTok: tok, parser: p);
 		Assert:isFalse(p:hasErrors());
@@ -46,7 +46,7 @@ Class of SpecUnitTest is TestCompilerUtilities{
 		Assert:isTrue(isBin);
 
 		# Unterminated hole must report a parser error
-		local Parser is pErr: Parser(tokens: Lexer(source: ''):tokenize());
+		local Parser is pErr: (tokens: Lexer(source: ''):tokenize());
 		exp:expandFancyString(raw: 'broken {{1 + 2', originTok: pErr:peek(), depth: 0, parser: pErr);
 		Assert:isTrue(pErr:hasErrors());
 	}
@@ -54,12 +54,12 @@ Class of SpecUnitTest is TestCompilerUtilities{
 	## Verifies ExprParser handles operator precedence (1 + 2 * 3 -> Binary('+', 1, Binary('*', 2, 3))).
 	Function is testExprParserPrecedence(){
 		local [Token] is toks: Lexer(source: '1 + 2 * 3'):tokenize();
-		local Parser is p: Parser(tokens: toks);
+		local Parser is p: (tokens: toks);
 		local Expression is e: ExprParser(parser: p):parseExpression();
 		Assert:isFalse(p:hasErrors());
 		local Boolean is ok: match(on: e, when: [
 			Expression:Binary: local Function of Boolean(String is op, Expression is _l, Expression is right){
-				if({ op != '+' }, { return false; });
+				if { op != '+' } then { return false; }
 				return match(on: right, when: [
 					Expression:Binary: local Function of Boolean(String is rop, Expression is _rl, Expression is _rr){ return rop == '*'; }
 				], default: { false });
@@ -70,19 +70,19 @@ Class of SpecUnitTest is TestCompilerUtilities{
 
 	## Verifies InstanceImportSynthesizer:isFieldFul distinguishes field-ful vs field-less classes.
 	Function is testInstanceImportSynthesizerIsFieldFul(){
-		local InstanceImportSynthesizer is synth: InstanceImportSynthesizer(loader: Loader());
-		local ClassInfo is emptyCls: ClassInfo(name: 'Empty', baseClass: '', members: []);
+		local InstanceImportSynthesizer is synth: (loader: Loader());
+		local ClassInfo is emptyCls: (name: 'Empty', baseClass: '', members: []);
 		Assert:isFalse(synth:isFieldFul(c: emptyCls));
 
-		local Member is fieldM: Member(kind: MemberKind:FIELD, name: 'count');
-		local ClassInfo is statefulCls: ClassInfo(name: 'Counter', baseClass: '', members: [fieldM]);
+		local Member is fieldM: (kind: MemberKind:FIELD, name: 'count');
+		local ClassInfo is statefulCls: (name: 'Counter', baseClass: '', members: [fieldM]);
 		Assert:isTrue(synth:isFieldFul(c: statefulCls));
 	}
 
 	## Verifies TypeAssignability container normalization, implicit root checks, and primitive assignability.
 	Function is testTypeAssignabilityPrimitivesAndContainers(){
-		local TypeChecker is tc: TypeChecker();
-		local TypeAssignability is ta: TypeAssignability(tc: tc);
+		local TypeChecker is tc: ();
+		local TypeAssignability is ta: (tc: tc);
 		Assert:areEqualString('Array:String', ta:normalizeContainerType(t: 'Array of String'));
 		Assert:areEqualString('Map:String:Int', ta:normalizeContainerType(t: 'Map[String, Int]'));
 		Assert:isTrue(ta:isImplicitRootClass(name: 'Any'));
@@ -95,8 +95,8 @@ Class of SpecUnitTest is TestCompilerUtilities{
 
 	## Verifies ThreadingChecker identifies immutable/thread-safe capture types.
 	Function is testThreadingCheckerSafeCaptureTypes(){
-		local TypeChecker is tc: TypeChecker();
-		local ThreadingChecker is th: ThreadingChecker(tc: tc);
+		local TypeChecker is tc: ();
+		local ThreadingChecker is th: (tc: tc);
 		Assert:isTrue(th:isThreadSafeCaptureType(t: 'Int'));
 		Assert:isTrue(th:isThreadSafeCaptureType(t: 'String'));
 		Assert:isTrue(th:isThreadSafeCaptureType(t: 'Shared:Int'));
@@ -106,8 +106,8 @@ Class of SpecUnitTest is TestCompilerUtilities{
 
 	## Verifies AccessAndVisibilityChecker namespace prefix matching and builtin type access.
 	Function is testAccessAndVisibilityNamespacePrefix(){
-		local TypeChecker is tc: TypeChecker();
-		local AccessAndVisibilityChecker is av: AccessAndVisibilityChecker(tc: tc);
+		local TypeChecker is tc: ();
+		local AccessAndVisibilityChecker is av: (tc: tc);
 		Assert:isTrue(av:namespaceHasPrefix(fullSegs: Array(['base', 'sys', 'thread']), prefixSegs: Array(['base', 'sys'])));
 		Assert:isFalse(av:namespaceHasPrefix(fullSegs: Array(['base', 'net']), prefixSegs: Array(['base', 'sys'])));
 		Assert:isTrue(av:classHasAccess(className: 'AnyClass', targetName: 'String'));
@@ -116,7 +116,7 @@ Class of SpecUnitTest is TestCompilerUtilities{
 
 	## Verifies LlvmInstEmitter type formatting and C-string global emission.
 	Function is testLlvmInstEmitterTypesAndGlobals(){
-		local LlvmInstEmitter is em: LlvmInstEmitter();
+		local LlvmInstEmitter is em: ();
 		Assert:areEqualString('i64', em:llvmType(ty: IrType:I64));
 		Assert:areEqualString('double', em:llvmType(ty: IrType:F64));
 		Assert:areEqualString('ptr', em:llvmType(ty: IrType:Ptr));
@@ -138,7 +138,7 @@ Class of SpecUnitTest is TestCompilerUtilities{
 
 	## Verifies GenericSpecializer type cloning and cached SemType resolution.
 	Function is testGenericSpecializerTypeHelpers(){
-		local GenericSpecializer is gs: GenericSpecializer();
+		local GenericSpecializer is gs: ();
 		local Type is inner: gs:makeType(name: 'Int', params: []);
 		local Type is boxT: gs:makeType(name: 'Box', params: [inner]);
 		local Type is cloned: gs:cloneType(t: boxT);
@@ -156,15 +156,15 @@ Class of SpecUnitTest is TestCompilerUtilities{
 
 	## Verifies Lexer records an error on unterminated quoted strings at EOF.
 	Function is testLexerUnterminatedStringError(){
-		local Lexer is lex: Lexer(source: "'unterminated");
+		local Lexer is lex: (source: "'unterminated");
 		lex:tokenize();
 		Assert:isTrue(lex:hasErrors());
 	}
 
 	## Verifies EnumDesugar safely handles an empty Enum with zero variants.
 	Function is testEnumDesugarEmptyEnumSafe(){
-		local ClassInfo is emptyEnum: ClassInfo(name: 'EmptyKind', baseClass: 'Enum', members: []);
-		local EnumDesugar is desugar: EnumDesugar();
+		local ClassInfo is emptyEnum: (name: 'EmptyKind', baseClass: 'Enum', members: []);
+		local EnumDesugar is desugar: ();
 		local Member is ofMethod: desugar:synthOf(name: 'EmptyKind', backingType: 'Int', variants: []);
 		Assert:areEqualString('of', ofMethod:name);
 		Assert:areEqualInt(0, ofMethod:body:length());
@@ -173,7 +173,7 @@ Class of SpecUnitTest is TestCompilerUtilities{
 
 	## Verifies InlineScopeSnapshot preserves IrBuilder:localSemTypes across clear/restore.
 	Function is testInlineScopeSnapshotPreservesLocalSemTypes(){
-		local IrBuilder is b: IrBuilder();
+		local IrBuilder is b: ();
 		b:localSemTypes:set(key: 'u', value: SemTypes:named(name: 'Int'));
 		local InlineScopeSnapshot is snap: InlineScopeSnapshot:captureActive(b: b);
 		InlineScopeSnapshot:clearActiveScope(b: b);
@@ -184,14 +184,14 @@ Class of SpecUnitTest is TestCompilerUtilities{
 
 	## Verifies Type:toString() preserves 3+ generic type parameters instead of truncating.
 	Function is testTypeToStringThreeGenericParams(){
-		local Type is t: Type(name: 'Triple');
+		local Type is t: (name: 'Triple');
 		t:params: [Type(name: 'Int'), Type(name: 'String'), Type(name: 'Boolean')];
 		Assert:areEqualString('Triple[Int, String, Boolean]', t:toString());
 	}
 
 	## Verifies OptimizerPipeline registers all 7 passes explicitly and reports live order.
 	Function is testOptimizerPipelineExplicitRegistration(){
-		local OptimizerPipeline is pipe: OptimizerPipeline(assumeSimd: false);
+		local OptimizerPipeline is pipe: (assumeSimd: false);
 		Assert:areEqualInt(8, pipe:passes:length());
 		local String is names: pipe:passNames();
 		Assert:isTrue(names:contains(needle: 'constant-fold'));
@@ -203,7 +203,7 @@ Class of SpecUnitTest is TestCompilerUtilities{
 
 	## Verifies parseSemType distinguishes top-level unions from container union arguments.
 	Function is testParseSemTypeUnionVsContainer(){
-		local TypeChecker is tc: TypeChecker();
+		local TypeChecker is tc: ();
 		Assert:isTrue(tc:parseSemType(s: 'Int | String'):isUnion());
 		Assert:isTrue(tc:parseSemType(s: 'EnumEmitter:TabEdge|TabEdge'):isUnion());
 		Assert:isFalse(tc:parseSemType(s: 'Array of Int | String'):isUnion());
@@ -211,7 +211,7 @@ Class of SpecUnitTest is TestCompilerUtilities{
 
 	## Verifies InlineScopeSnapshot caller capture/restore uses IrBuilder's single snapshot field.
 	Function is testInlineCallerSnapshotRoundTrip(){
-		local IrBuilder is b: IrBuilder();
+		local IrBuilder is b: ();
 		b:currentClass: 'OuterCls';
 		local InlineScopeSnapshot is snap: InlineScopeSnapshot:captureActive(b: b);
 		snap:restoreCaller(b: b);

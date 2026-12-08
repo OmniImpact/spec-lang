@@ -51,14 +51,14 @@ Class of SpecUnitTest is TestShorthandInitializer{
 	}
 
 	Function is testPrimitivesAndGrouping(){
-		local Int is a: Int(1 + 2);
-		local Int is b: Int();
+		local Int is a: (1 + 2);
+		local Int is b: ();
 		local Int is c: (1 + 2);
 		local Int is d: (1 + 2) * 3;
 		local Int is e: ();
-		local Boolean is f: Boolean(true);
-		local Boolean is g: Boolean();
-		local Float is h: Float(2.5);
+		local Boolean is f: (true);
+		local Boolean is g: ();
+		local Float is h: (2.5);
 		Assert:areEqualInt(3, a);
 		Assert:areEqualInt(0, b);
 		Assert:areEqualInt(3, c);
@@ -113,7 +113,7 @@ Class is FlagBox{
 	Boolean is flag: false;
 
 	replace Function is init(Boolean is initial: false){
-		:flag: initial;
+		flag: initial;
 	}
 }
 

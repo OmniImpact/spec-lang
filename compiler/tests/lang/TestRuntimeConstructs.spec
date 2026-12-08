@@ -12,9 +12,8 @@
 
 Class of SpecUnitTest is TestRuntimeConstructs{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'sys', as Output()],
 		['base', 'sys', as Loops()],
@@ -29,44 +28,44 @@ Class of SpecUnitTest is TestRuntimeConstructs{
 	## Verifies the runtime while: closures held as variables flow to
 	## the wrapper body composed from the floor while.
 	Function is testRuntimeWhile(){
-		:ticks: 0;
-		local Function of Boolean is keepGoing: local Function of Boolean(){ return :ticks < 3; };
-		local Function is step: local Function(){ :ticks: :ticks + 1; };
+		ticks: 0;
+		local Function of Boolean is keepGoing: local Function of Boolean(){ return ticks < 3; };
+		local Function is step: local Function(){ ticks: ticks + 1; };
 		Loops:while(evaluate: keepGoing, iteration: step);
-		Assert:areEqualInt(3, :ticks);
+		Assert:areEqualInt(3, ticks);
 	}
 
 	## Verifies the runtime until: one unconditional run, then the
 	## negated predicate — the do-while composition.
 	Function is testRuntimeUntil(){
-		:tries: 0;
-		local Function of Boolean is enough: local Function of Boolean(){ return :tries >= 2; };
-		local Function is attempt: local Function(){ :tries: :tries + 1; };
+		tries: 0;
+		local Function of Boolean is enough: local Function of Boolean(){ return tries >= 2; };
+		local Function is attempt: local Function(){ tries: tries + 1; };
 		Loops:until(evaluate: enough, iteration: attempt);
-		Assert:areEqualInt(2, :tries);
+		Assert:areEqualInt(2, tries);
 	}
 
 	## Verifies the runtime repeat: the counting composition over the
 	## floor while (the counter rides a reference cell).
 	Function is testRuntimeRepeat(){
-		:hits: 0;
-		local Function is strike: local Function(){ :hits: :hits + 1; };
+		hits: 0;
+		local Function is strike: local Function(){ hits: hits + 1; };
 		Loops:repeat(count: 4, worker: strike);
-		Assert:areEqualInt(4, :hits);
+		Assert:areEqualInt(4, hits);
 	}
 
 	## Verifies the runtime match: a table built with set() flows to
 	## the held dispatch scan — string keys, the else fallback, and
 	## first-match-wins.
 	Function is testRuntimeMatch(){
-		:log: '';
+		log: '';
 		local Map[Any, Any] is table: [:];
-		table:set(key: 'a', value: local Function(){ :log: :log . 'A'; });
-		table:set(key: 'b', value: local Function(){ :log: :log . 'B'; });
-		table:set(key: 'else', value: local Function(){ :log: :log . '?'; });
+		table:set(key: 'a', value: local Function(){ log: log . 'A'; });
+		table:set(key: 'b', value: local Function(){ log: log . 'B'; });
+		table:set(key: 'else', value: local Function(){ log: log . '?'; });
 		Conditional:match(on: 'b', when: table);
 		Conditional:match(on: 'zzz', when: table);
-		Assert:areEqualString('B?', :log);
+		Assert:areEqualString('B?', log);
 	}
 }
 

@@ -8,7 +8,7 @@ Class is AlphaUser{
 	];
 
 	Function of Int is run(){
-		local DupType is d: DupType(x: 42);
+		local DupType is d: (x: 42);
 		return d:value();
 	}
 }

@@ -19,7 +19,7 @@ Class of SpecUnitTest is TestCli{
 	}
 
 	Function is testParseShortLongAndDefaults(){
-		local Cli is cli: Cli(quiet: true, jsonText: sampleSchema());
+		local Cli is cli: (quiet: true, jsonText: sampleSchema());
 		local Boolean is ok: cli:parse(rawArgs: Array(['-s', '/usr/bin/spec', '-t', 'test', '--tests=testcompiler', '--pretty', 'extra']));
 		Assert:isTrue(ok);
 		Assert:areEqualString('/usr/bin/spec', cli:getString(name: 'spec'));
@@ -34,7 +34,7 @@ Class of SpecUnitTest is TestCli{
 	}
 
 	Function is testHelpAndRequiredValidation(){
-		local Cli is cli: Cli(quiet: true, jsonText: sampleSchema());
+		local Cli is cli: (quiet: true, jsonText: sampleSchema());
 		local Boolean is helpOk: cli:parse(rawArgs: Array(['--help']));
 		Assert:isFalse(helpOk);
 		Assert:isTrue(cli:helpRequested);
@@ -44,7 +44,7 @@ Class of SpecUnitTest is TestCli{
 		Assert:isTrue(helpTxt:contains(needle: '--pretty'));
 		Assert:isTrue(helpTxt:contains(needle: '-h, --help'));
 
-		local Cli is cli2: Cli(quiet: true, jsonText: sampleSchema());
+		local Cli is cli2: (quiet: true, jsonText: sampleSchema());
 		local Boolean is reqOk: cli2:parse(rawArgs: Array(['--pretty']));
 		Assert:isFalse(reqOk);
 		Assert:isFalse(cli2:helpRequested);
@@ -52,8 +52,8 @@ Class of SpecUnitTest is TestCli{
 	}
 
 	Function is testParseMapProgrammatic(){
-		local Cli is cli: Cli(quiet: true, jsonText: sampleSchema());
-		local Map of String is m: Map:init();
+		local Cli is cli: (quiet: true, jsonText: sampleSchema());
+		local Map of String is m: Map();
 		m:set(key: 't', value: 'test');
 		m:set(key: 's', value: 'bin/spec');
 		Assert:isTrue(cli:parseMap(args: m));

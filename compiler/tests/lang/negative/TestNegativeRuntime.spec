@@ -1,8 +1,7 @@
 Class of SpecUnitTest is TestNegativeRuntime{
 	replace [[String]] is using: [
 		['specunit', Assert],
-		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner]
+		['specunit', SpecUnitTest]
 	];
 
 	Function is testByteRangePanic(){

@@ -9,7 +9,6 @@ Class of SpecUnitTest is TestAnyRoot{
 
 	replace [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()]
 	];
 
@@ -17,31 +16,31 @@ Class of SpecUnitTest is TestAnyRoot{
 		# The Class root's default rendering is the documented
 		# `TypeName@hash` (the identity hash distinguishes instances);
 		# the bare-typeName form is the CAST-to-String conversion.
-		local RootProbe is probe: RootProbe:init(id: 5);
+		local RootProbe is probe: (id: 5);
 		local String is label: 'probe: ' . probe;
 		Assert:isTrue(label:startsWith(prefix: 'probe: RootProbe@'));
 	}
 
 	Function is testTypeNameBuiltin(){
-		local RootProbe is probe: RootProbe:init(id: 5);
+		local RootProbe is probe: (id: 5);
 		Assert:areEqualString('RootProbe', probe:typeName());
 	}
 
 	Function is testTypeNameViaAny(){
-		local RootProbe is probe: RootProbe:init(id: 5);
+		local RootProbe is probe: (id: 5);
 		local Any is asAny: probe;
 		Assert:areEqualString('RootProbe', asAny:typeName());
 	}
 
 	Function is testToStringViaAny(){
-		local RootProbe is probe: RootProbe:init(id: 5);
+		local RootProbe is probe: (id: 5);
 		local Any is asAny: probe;
 		local String is strAny: asAny as String;
 		Assert:areEqualString('RootProbe', strAny);
 	}
 
 	Function is testRoundTrip(){
-		local RootProbe is probe: RootProbe:init(id: 5);
+		local RootProbe is probe: (id: 5);
 		local Any is up: probe as Any;
 		local RootProbe is down: up as RootProbe;
 		Assert:areEqualInt(5, down:id);

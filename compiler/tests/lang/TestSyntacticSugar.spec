@@ -7,9 +7,8 @@
 
 Class of SpecUnitTest is TestSyntacticSugar{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'struct', Array],
 		['base', 'struct', Map],
@@ -37,7 +36,7 @@ Class of SpecUnitTest is TestSyntacticSugar{
 
 	## 1. The self:field constructor shorthand.
 	Function is testSelfFieldConstructorShorthand(){
-		local Issue is issue: Issue:init(line: 42, isWarning: false, message: 'Tab indentation required');
+		local Issue is issue: (line: 42, isWarning: false, message: 'Tab indentation required');
 		Assert:areEqualInt(42, issue:getLine());
 		Assert:areEqualString('Tab indentation required', issue:getMessage());
 		Assert:isFalse(issue:getIsWarning());
@@ -120,8 +119,8 @@ Class of SpecUnitTest is TestSyntacticSugar{
 
 	## 6. A generic Map of String to Issue.
 	Function is testGenericMap(){
-		local Issue is issue: Issue:init(line: 42, isWarning: false, message: 'Tab indentation required');
-		local Map of Issue is issueMap: Map:init();
+		local Issue is issue: (line: 42, isWarning: false, message: 'Tab indentation required');
+		local Map of Issue is issueMap: Map();
 		issueMap:set(key: 'first', value: issue);
 		local Issue is fetchedIssue: issueMap:get(key: 'first', default: issue);
 		Assert:areEqualInt(42, fetchedIssue:getLine());
@@ -144,7 +143,7 @@ Class of SpecUnitTest is TestSyntacticSugar{
 
 Class is Issue{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'sys', as Conditional()],
 		['base', 'sys', as Output()],
 		['base', 'sys', as Loops()]
@@ -161,14 +160,14 @@ Class is Issue{
 	}
 
 	Function of Int is getLine(){
-		return :line;
+		return line;
 	}
 
 	Function of String is getMessage(){
-		return :message;
+		return message;
 	}
 
 	Function of Boolean is getIsWarning(){
-		return :isWarning;
+		return isWarning;
 	}
 }

@@ -7,13 +7,12 @@ Class of SpecUnitTest is TestVtableDispatch{
 
 	replace [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()]
 	];
 
 	Function is testLayoutAllLevelsIntact(){
 		# Struct fields are laid out bases-first: every level round-trips.
-		local LayoutLeaf is leaf: LayoutLeaf:init();
+		local LayoutLeaf is leaf: ();
 		Assert:areEqualInt(11, leaf:baseField);
 		Assert:areEqualInt(22, leaf:midField);
 		Assert:areEqualInt(33, leaf:leafField);
@@ -21,37 +20,37 @@ Class of SpecUnitTest is TestVtableDispatch{
 
 	Function is testInheritedMethodReadsBaseField(){
 		# Base-declared method reading the base field via a leaf object.
-		local LayoutLeaf is leaf: LayoutLeaf:init();
+		local LayoutLeaf is leaf: ();
 		Assert:areEqualInt(11, leaf:describeBase());
 	}
 
 	Function is testBaseTypedVirtualDispatch(){
 		# Base-typed reference dispatches to the most-derived override.
-		local LayoutLeaf is leaf: LayoutLeaf:init();
+		local LayoutLeaf is leaf: ();
 		local LayoutBase is asBase: leaf;
 		Assert:areEqualInt(3, asBase:poly());
 	}
 
 	Function is testMidTypedVirtualDispatch(){
 		# Mid-typed reference also reaches the leaf override.
-		local LayoutLeaf is leaf: LayoutLeaf:init();
+		local LayoutLeaf is leaf: ();
 		local LayoutMid is asMid: leaf;
 		Assert:areEqualInt(3, asMid:poly());
 	}
 
 	Function is testMIOverrideWinsOverBothParents(){
-		local MiChild is mi: MiChild:init();
+		local MiChild is mi: ();
 		Assert:areEqualString('child-mia', mi:label());
 	}
 
 	Function is testMIFirstWinsUndeclaredMethod(){
 		# Undeclared on the child: resolves to the declaring parent.
-		local MiChild is mi: MiChild:init();
+		local MiChild is mi: ();
 		Assert:areEqualString('mib', mi:tag());
 	}
 
 	Function is testMIBaseTypedDispatch(){
-		local MiChild is mi: MiChild:init();
+		local MiChild is mi: ();
 		local MiaFeature is miAsBase: mi;
 		Assert:areEqualString('child-mia', miAsBase:label());
 	}
@@ -61,7 +60,7 @@ Class is LayoutBase{
 	local Int is baseField: 11;
 
 	Function of Int is describeBase(){
-		return :baseField;
+		return baseField;
 	}
 
 	Function of Int is poly(){

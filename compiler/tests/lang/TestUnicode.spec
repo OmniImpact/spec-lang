@@ -4,9 +4,8 @@
 
 Class of SpecUnitTest is TestUnicode{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'core', Str],
 		['base', 'unicode', as Unicode()],
@@ -112,10 +111,10 @@ Class of SpecUnitTest is TestUnicode{
 		# 3a. Long pure-ASCII string (> 64 bytes) uses the -1 ASCII sentinel
 		local String is longAscii: '';
 		local Int is i: 0;
-		while({ i < 100 }, {
+		while { i < 100 } {
 			longAscii: longAscii . String:fromCharCode(code: 65 + (i % 26));
 			i: i + 1;
-		});
+		}
 		Assert:areEqualInt(100, longAscii:byteLength());
 		Assert:areEqualInt(100, longAscii:runeCount());
 		Assert:areEqualInt(65 + (64 % 26), longAscii:codePointAtRune(runeIndex: 64));
@@ -124,23 +123,23 @@ Class of SpecUnitTest is TestUnicode{
 		# 3b. Long multi-byte string (> 64 bytes, 120 runes across 4 checkpoint chunks)
 		local String is longUtf8: '';
 		i: 0;
-		while({ i < 120 }, {
+		while { i < 120 } {
 			local Int is kind: i % 4;
-			if({ kind == 0 }, {
+			if { kind == 0 } then {
 				longUtf8: longUtf8 . 'a';
-			}, {
-				if({ kind == 1 }, {
+			} else {
+				if { kind == 1 } then {
 					longUtf8: longUtf8 . "\u00E9";
-				}, {
-					if({ kind == 2 }, {
+				} else {
+					if { kind == 2 } then {
 						longUtf8: longUtf8 . "\u65E5";
-					}, {
+					} else {
 						longUtf8: longUtf8 . "\u{1F680}";
-					});
-				});
-			});
+					}
+				}
+			}
 			i: i + 1;
-		});
+		}
 		# Each group of 4 runes is 1 + 2 + 3 + 4 = 10 bytes -> 30 groups = 300 bytes, 120 runes
 		Assert:areEqualInt(300, longUtf8:byteLength());
 
@@ -158,9 +157,9 @@ Class of SpecUnitTest is TestUnicode{
 					local Int is cp32: longUtf8:codePointAtRune(runeIndex: 32);
 					local Int is cp64: longUtf8:codePointAtRune(runeIndex: 64);
 					local Int is cp99: longUtf8:codePointAtRune(runeIndex: 99);
-					if({ rc == 120 && cp0 == 97 && cp31 == 128640 && cp32 == 97 && cp64 == 97 && cp99 == 128640 }, {
+					if { rc == 120 && cp0 == 97 && cp31 == 128640 && cp32 == 97 && cp64 == 97 && cp99 == 128640 } then {
 						return 1;
-					});
+					}
 					return 0;
 				}
 			);

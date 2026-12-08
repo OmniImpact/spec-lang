@@ -7,12 +7,9 @@
 
 Class of SpecUnitTest is TestFileManagement{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
-		['base', 'struct', Array],
-		['base', 'struct', Map],
 		['base', 'core', SpecError],
 		['base', 'sys', FileError],
 		['base', 'sys', as File()],

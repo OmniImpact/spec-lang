@@ -8,49 +8,48 @@ Class of SpecUnitTest is TestMergeFunction{
 
 	replace [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()]
 	];
 
 	Function is testChainedForwardWithAdaptation(){
 		# Chained forward with adaptation: (1+100)+2 = 103.
-		local GrandLogger is gl: GrandLogger:init(tag: 'grand');
+		local GrandLogger is gl: (tag: 'grand');
 		Assert:areEqualInt(103, gl:add(a: 1, b: 2));
 	}
 
 	Function is testPartialNamedForwardWithParentDefault(){
 		# Partial named forward: parent default supplies factor (7 * 2 = 14).
-		local GrandLogger is gl: GrandLogger:init(tag: 'grand');
+		local GrandLogger is gl: (tag: 'grand');
 		Assert:areEqualInt(14, gl:scale(n: 7));
 	}
 
 	Function is testMergeInitChainsParentConstructor(){
-		local GrandLogger is gl: GrandLogger:init(tag: 'grand');
+		local GrandLogger is gl: (tag: 'grand');
 		Assert:areEqualString('grand', gl:tag);
 	}
 
 	Function is testInheritedInitRoundTrips(){
 		# ChildLogger inherits LoggerBase:init unchanged; tag round-trips.
-		local ChildLogger is cl: ChildLogger:init(tag: 'x');
+		local ChildLogger is cl: (tag: 'x');
 		Assert:areEqualString('x', cl:tag);
 	}
 
 	Function is testBaseTypedVirtualForward(){
 		# Merge overrides are virtual: the base-typed call applies the
 		# forward identically (no recursion).
-		local GrandLogger is gl: GrandLogger:init(tag: 'grand');
+		local GrandLogger is gl: (tag: 'grand');
 		local LoggerBase is asBase: gl;
 		Assert:areEqualInt(103, asBase:add(a: 1, b: 2));
 	}
 
 	Function is testSubclassTypedForward(){
 		# Subclass-typed call goes through the merge forward.
-		local ChildLogger is asChild: GrandLogger:init(tag: 'c');
+		local ChildLogger is asChild: GrandLogger(tag: 'c');
 		Assert:areEqualInt(103, asChild:add(a: 1, b: 2));
 	}
 
 	Function is testMergeInitPreservesClassAutoAssignment(){
-		local AutoInitWithHook is box: AutoInitWithHook(line: 42, isWarning: true, message: 'tab');
+		local AutoInitWithHook is box: (line: 42, isWarning: true, message: 'tab');
 		Assert:areEqualInt(42, box:line);
 		Assert:isTrue(box:isWarning);
 		Assert:areEqualString('tab', box:message);
@@ -113,6 +112,6 @@ Class is AutoInitWithHook{
 
 	merge Function is init(Map of Any is *args){
 		(args);
-		:ready: true;
+		ready: true;
 	}
 }

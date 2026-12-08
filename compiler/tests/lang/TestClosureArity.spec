@@ -8,7 +8,6 @@
 Class of SpecUnitTest is TestClosureArity{
 	replace [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()]
 	];
 

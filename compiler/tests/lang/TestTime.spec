@@ -4,9 +4,8 @@
 
 Class of SpecUnitTest is TestTime{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'sys', as Time()],
 		['base', 'sys', as DateTime()],

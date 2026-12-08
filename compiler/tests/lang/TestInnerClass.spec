@@ -13,9 +13,8 @@
 
 Class of SpecUnitTest is TestInnerClass{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'sys', as Conditional()]
 	];
@@ -33,14 +32,14 @@ Class of SpecUnitTest is TestInnerClass{
 	## enclosing class.
 	Class is Helper{
 		Function of Int is viaParent(Int is n){
-			return :doubled(n);
+			return doubled(n);
 		}
 
 		Function of Int is parentFieldTimes(Int is n){
 			# the inherited field starts empty on the inner's instances; the
 			# inner's methods set what they need.
-			:shared: :shared + n;
-			return :shared;
+			shared: shared + n;
+			return shared;
 		}
 
 		## The outer's as-import (Conditional) used bare inside the inner:
@@ -83,46 +82,46 @@ Class of SpecUnitTest is TestInnerClass{
 
 		Class is Deep{
 			Function of Int is all(){
-				return :doubled(5) + :midValue() + :shadowed();
+				return doubled(5) + midValue() + shadowed();
 			}
 
 			Function of Int is shadowPick(){
-				return :shadowed();
+				return shadowed();
 			}
 		}
 	}
 
 	## 1. The parent's method through the link.
 	Function is testParentMethodThroughLink(){
-		local Helper is h: Helper:init();
+		local Helper is h: ();
 		Assert:areEqualInt(42, h:viaParent(21));
 	}
 
 	## 2. The parent's field on the inner's own instance.
 	Function is testParentFieldOnInnerInstance(){
-		local Helper is h: Helper:init();
+		local Helper is h: ();
 		local Int is fieldVal: h:parentFieldTimes(3);
 		Assert:areEqualInt(3, fieldVal);
 	}
 
 	## 3. The outer's as-import (Conditional) bare inside the inner.
 	Function is testInheritedImportBareInInner(){
-		local Helper is h: Helper:init();
+		local Helper is h: ();
 		Assert:areEqualString('yes', h:pick(true));
 		Assert:areEqualString('no', h:pick(false));
 	}
 
 	## 4. The inner's OWN additional import (base:math on MathUser).
 	Function is testOwnImportScopesToInner(){
-		local MathUser is mu: MathUser:init();
+		local MathUser is mu: ();
 		Assert:areClose(4.0, mu:halved(8.0), 0.0001);
 	}
 
 	## 5. The shadowing rule: the inner's own member wins; the inners
 	## without their own shadowed() walk out to the enclosing one.
 	Function is testShadowingRule(){
-		local Helper is h: Helper:init();
-		local MathUser is mu: MathUser:init();
+		local Helper is h: ();
+		local MathUser is mu: ();
 		Assert:areEqualInt(1, h:shadowed());
 		Assert:areEqualInt(1, mu:shadowed());
 	}

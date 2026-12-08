@@ -10,14 +10,14 @@ Class of SpecUnitTest is TestPackageNameCollision{
 	];
 
 	Function is testSameShortNameInDifferentPackages(){
-		local AlphaUser is au: AlphaUser();
-		local BetaUser is bu: BetaUser();
+		local AlphaUser is au: ();
+		local BetaUser is bu: ();
 		Assert:areEqualInt(42, au:run());
 		Assert:areEqualString('second', bu:run());
 	}
 
 	Function is testCrossNamespaceSameNameInheritance(){
-		local SharedWidgetUser is su: SharedWidgetUser();
+		local SharedWidgetUser is su: ();
 		Assert:areEqualString('alpha:stitch:7', su:runSummary());
 		Assert:areEqualString('beta', su:runTag());
 	}

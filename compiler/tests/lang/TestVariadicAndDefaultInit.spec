@@ -41,7 +41,7 @@ Class of SpecUnitTest is TestVariadicAndDefaultInit{
 	}
 
 	Function is testIntrospectionFieldAccess(){
-		local VarBox is b: VarBox(title: 'hello', count: 7);
+		local VarBox is b: (title: 'hello', count: 7);
 		Assert:isTrue(Introspection:hasField(obj: b, name: 'title'));
 		Assert:isTrue(Introspection:hasField(obj: b, name: 'count'));
 		Assert:isFalse(Introspection:hasField(obj: b, name: 'missing'));
@@ -53,19 +53,19 @@ Class of SpecUnitTest is TestVariadicAndDefaultInit{
 	}
 
 	Function is testDefaultClassInitAssignsMatchingFields(){
-		local VarBox is b: VarBox(title: 'spec', count: 42, ignored: 'nope', count2: 99);
+		local VarBox is b: (title: 'spec', count: 42, ignored: 'nope', count2: 99);
 		Assert:areEqualString('spec', b:title);
 		Assert:areEqualInt(42, b:count);
 		Assert:isTrue(b:active);
 
 		# Override defaulted field too
-		local VarBox is b2: VarBox(title: 'off', count: 1, active: false);
+		local VarBox is b2: (title: 'off', count: 1, active: false);
 		Assert:areEqualString('off', b2:title);
 		Assert:areEqualInt(1, b2:count);
 		Assert:isFalse(b2:active);
 
 		# Blocked default init
-		local BlockedBox is bb: BlockedBox();
+		local BlockedBox is bb: ();
 		Assert:areEqualInt(99, bb:code);
 	}
 }

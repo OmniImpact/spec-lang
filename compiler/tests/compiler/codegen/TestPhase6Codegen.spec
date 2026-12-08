@@ -6,9 +6,8 @@
 
 Class of SpecUnitTest is TestPhase6Codegen{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'struct', Array],
 		['base', 'struct', Map],
@@ -39,9 +38,9 @@ Class of SpecUnitTest is TestPhase6Codegen{
 
 	# Step 1: lexing & parsing the target program.
 	Function is testParseFixtureProgram(){
-		local Lexer is lexer: Lexer:init(source: :fixtureSource());
+		local Lexer is lexer: (source: :fixtureSource());
 		local [Token] is tokens: lexer:tokenize();
-		local Parser is parser: Parser:init(tokens: tokens);
+		local Parser is parser: (tokens: tokens);
 		local ProgramNode is prog: parser:parseProgram();
 		Assert:areEqualInt(1, prog:classes:length());
 	}
@@ -49,10 +48,10 @@ Class of SpecUnitTest is TestPhase6Codegen{
 	# Step 2: the loaded program passes static type checking.
 	Function is testLoadedProgramTypechecks(){
 		fileWrite(path: '/tmp/pure_spec_fixture.spec', content: :fixtureSource());
-		local Loader is loader: Loader:init();
+		local Loader is loader: ();
 		local ProgramNode is prog: loader:loadProgram(rootPath: '/tmp/pure_spec_fixture.spec');
 		Assert:isTrue(prog:classes:length() >= 1);
-		local TypeChecker is tc: TypeChecker:init();
+		local TypeChecker is tc: ();
 		local [TypeError] is errors: tc:checkProgram(program: prog);
 		Assert:areEqualInt(0, errors:length());
 	}
@@ -60,17 +59,17 @@ Class of SpecUnitTest is TestPhase6Codegen{
 	# Steps 3-4: generate the LLVM IR module and write it out.
 	Function is testCodegenEmitsAndWritesLlvm(){
 		fileWrite(path: '/tmp/pure_spec_fixture.spec', content: :fixtureSource());
-		local Loader is loader: Loader:init();
+		local Loader is loader: ();
 		local ProgramNode is prog: loader:loadProgram(rootPath: '/tmp/pure_spec_fixture.spec');
-		local TypeChecker is tc: TypeChecker:init();
+		local TypeChecker is tc: ();
 		local [TypeError] is errors: tc:checkProgram(program: prog);
 		Assert:areEqualInt(0, errors:length());
-		local IrBuilder is irb: IrBuilder:init();
+		local IrBuilder is irb: ();
 		irb:entryInitOwner: 'HelloCodegen';
 		irb:entryInitOverloadIndex: 0;
 		irb:entryInitTakesMap: true;
 		local IrModule is irMod: irb:buildProgram(program: prog, entryClass: 'HelloCodegen');
-		local LlvmEmitter is emitter: LlvmEmitter:init();
+		local LlvmEmitter is emitter: ();
 		local String is llText: emitter:emitModule(mod: irMod);
 		fileWrite(path: '/tmp/pure_spec_hello.ll', content: llText);
 		Assert:isTrue(llText:length() > 0);
@@ -83,21 +82,21 @@ Class of SpecUnitTest is TestPhase6Codegen{
 			'windows': { '/tmp/pure_spec_hello.exe' },
 			else: { '/tmp/pure_spec_hello' }
 		]);
-		local Map of String is cli: Map:init();
+		local Map of String is cli: Map();
 		cli:set(key: 'i', value: '/tmp/pure_spec_fixture.spec');
 		cli:set(key: 'o', value: binPath);
 		cli:set(key: 'quiet', value: 'true');
-		local Driver is d: Driver:init(args: cli);
+		local Driver is d: (args: cli);
 		local Int is runCode: Process:execute(command: binPath, args: Array());
 		Assert:areEqualInt(0, runCode);
-		if({ fileExists(path: binPath) }, {
+		if { fileExists(path: binPath) } then {
 			fileRemove(path: binPath);
-		});
-		if({ fileExists(path: '/tmp/pure_spec_hello.ll') }, {
+		}
+		if { fileExists(path: '/tmp/pure_spec_hello.ll') } then {
 			fileRemove(path: '/tmp/pure_spec_hello.ll');
-		});
-		if({ fileExists(path: '/tmp/pure_spec_fixture.spec') }, {
+		}
+		if { fileExists(path: '/tmp/pure_spec_fixture.spec') } then {
 			fileRemove(path: '/tmp/pure_spec_fixture.spec');
-		});
+		}
 	}
 }

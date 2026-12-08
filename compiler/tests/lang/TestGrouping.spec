@@ -7,23 +7,22 @@ Class of SpecUnitTest is TestGrouping{
 
 	replace [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()]
 	];
 
 	Function is testMIAssemblyExposesBothParents(){
-		local Calc is calc: Calc:init();
+		local Calc is calc: ();
 		Assert:areEqualInt(42, calc:add(a: 2, b: 40));
 	}
 
 	Function is testSecondParentMembersReachable(){
-		local Calc is calc: Calc:init();
+		local Calc is calc: ();
 		Assert:areEqualString('grouped!', calc:shout(msg: 'grouped'));
 	}
 
 	Function is testSharedStateInClass(){
 		# Shared state: the field and the method that touches it in one class.
-		local Accumulator is acc: Accumulator:init(start: 100);
+		local Accumulator is acc: (start: 100);
 		acc:bump(by: 1);
 		Assert:areEqualInt(101, acc:total);
 	}
@@ -50,10 +49,10 @@ Class is Accumulator{
 	local Int is total: 0;
 
 	replace Function is init(Int is start){
-		:total: start;
+		total: start;
 	}
 
 	Function is bump(Int is by){
-		:total: :total + by;
+		total: total + by;
 	}
 }

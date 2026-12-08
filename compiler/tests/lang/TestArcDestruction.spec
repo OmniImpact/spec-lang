@@ -6,9 +6,8 @@
 
 Class of SpecUnitTest is TestArcDestruction{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'sys', as Conditional()],
 		['base', 'sys', as Output()],
@@ -17,29 +16,29 @@ Class of SpecUnitTest is TestArcDestruction{
 
 	## Initial, replaced, and constructor-transfer field references.
 	Function is testFieldReferenceReassignment(){
-		local Resource is r1: Resource:init(name: 'First');
-		local Container is c: Container:init(res: r1);
+		local Resource is r1: (name: 'First');
+		local Container is c: (res: r1);
 		Assert:areEqualString('First', c:getRes():getName());
 
-		local Resource is r2: Resource:init(name: 'Second');
+		local Resource is r2: (name: 'Second');
 		c:setRes(newRes: r2);
 		Assert:areEqualString('Second', c:getRes():getName());
 
 		# Reassignment with a direct constructor call (transfer ownership)
-		c:setRes(newRes: Resource:init(name: 'Third'));
+		c:setRes(newRes: Resource(name: 'Third'));
 		Assert:areEqualString('Third', c:getRes():getName());
 	}
 
 	## Repeated loop reassignment must leave the reference on the last
 	## assigned resource, with no refcount corruption along the way.
 	Function is testLoopReassignmentNoCorruption(){
-		local Resource is r1: Resource:init(name: 'First');
-		local Container is c: Container:init(res: r1);
+		local Resource is r1: (name: 'First');
+		local Container is c: (res: r1);
 		local Int is count: 0;
 		while(
 			evaluate: local Function of Boolean(){ return count < 5; },
 			iteration: local Function(){
-				c:setRes(newRes: Resource:init(name: 'Loop_' . count));
+				c:setRes(newRes: Resource(name: 'Loop_' . count));
 				count: count + 1;
 			}
 		);
@@ -49,7 +48,7 @@ Class of SpecUnitTest is TestArcDestruction{
 
 Class is Resource{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'sys', as Output()],
 		['base', 'sys', as Loops()],
 		['base', 'sys', as Conditional()]
@@ -61,13 +60,13 @@ Class is Resource{
 	}
 
 	Function of String is getName(){
-		return :name;
+		return name;
 	}
 }
 
 Class is Container{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'sys', as Conditional()],
 		['base', 'sys', as Output()],
 		['base', 'sys', as Loops()]
@@ -79,10 +78,10 @@ Class is Container{
 	}
 
 	Function is setRes(Resource is newRes){
-		:res: newRes;
+		res: newRes;
 	}
 
 	Function of Resource is getRes(){
-		return :res;
+		return res;
 	}
 }

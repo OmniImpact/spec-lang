@@ -3,7 +3,7 @@
 #! and ChaCha20-Poly1305 AEAD (RFC 8439).
 
 Class of SpecUnitTest is TestTlsCrypto{
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
 		['specunit', as Assert()],
 		['base', 'math', 'crypto', as Sha256()],

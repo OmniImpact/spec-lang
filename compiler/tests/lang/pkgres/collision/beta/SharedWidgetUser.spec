@@ -9,12 +9,12 @@ Class is SharedWidgetUser{
 	];
 
 	Function of String is runSummary(){
-		local SharedWidget is w: SharedWidget(label: 'stitch', count: 7);
+		local SharedWidget is w: (label: 'stitch', count: 7);
 		return w:summary();
 	}
 
 	Function of String is runTag(){
-		local SharedWidget is w: SharedWidget(label: 'stitch', count: 7);
+		local SharedWidget is w: (label: 'stitch', count: 7);
 		return w:tag();
 	}
 }

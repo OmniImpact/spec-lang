@@ -5,14 +5,13 @@
 
 Class of SpecUnitTest is TestAnsiColor{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
 		['base', 'sys', as Ansi()],
 		['base', 'sys', as Output()],
 		['base', 'sys', as Loops()],
 		['base', 'sys', as Conditional()],
 		['base', 'core', String],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()]
 	];
 
@@ -33,9 +32,9 @@ Class of SpecUnitTest is TestAnsiColor{
 
 	Function is testRampsSmoke(){
 		local Int is c: 0;
-		repeat(count: 16, worker: {
+		repeat 16 {
 			c: c + 1;
-		});
+		}
 		Assert:areEqualInt(16, c);
 	}
 }

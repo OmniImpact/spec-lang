@@ -22,10 +22,10 @@ Class of SpecUnitTest is TestCompression{
 		local String is text: 'The quick brown fox jumps over the lazy dog. ';
 		local String is big: '';
 		local Int is i: 0;
-		while({ i < 20 }, {
+		while { i < 20 } {
 			big: big . text;
 			i: i + 1;
-		});
+		}
 		local Array of Int is gz: Gzip:compressString(text: big);
 		# 900 bytes of repetitive text must compress well below 200 bytes
 		Assert:isTrue(gz:length() < 200);
@@ -34,7 +34,7 @@ Class of SpecUnitTest is TestCompression{
 		# Zlib round-trip
 		local Array of Int is raw: Array();
 		i: 0;
-		while({ i < big:byteLength() }, { raw:add(item: big:byteAt(index: i, default: 0)); i: i + 1; });
+		while { i < big:byteLength() } { raw:add(item: big:byteAt(index: i, default: 0)); i: i + 1; }
 		local Array of Int is zl: Gzip:zlibCompress(data: raw);
 		Assert:isTrue(zl:length() < 190);
 		local Array of Int is zlPlain: Gzip:zlibDecompress(data: zl);

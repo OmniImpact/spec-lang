@@ -2,7 +2,7 @@
 #! HttpResponse, and async Http:get / Http:post with redirects & chunked bodies).
 
 Class of SpecUnitTest is TestHttp{
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
 		['specunit', as Assert()],
 		['base', 'core', SpecError],

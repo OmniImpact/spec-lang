@@ -8,7 +8,6 @@ Class of SpecUnitTest is TestHeldResolver{
 
 	replace [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'sys', as Introspection()]
 	];
@@ -45,11 +44,11 @@ Class is HeldEntry{
 	local String is name;
 
 	replace Function is init(String is n){
-		:name: n;
+		name: n;
 	}
 
 	replace Function of String is toString(){
-		return 'Entry(' . :name . ')';
+		return 'Entry(' . name . ')';
 	}
 }
 
@@ -66,10 +65,10 @@ Class is HeldRegistry{
 		Conditional:if(check: { name == 'phantom' }, then: {
 			return missing();
 		});
-		return HeldEntry:init(n: name);
+		return HeldEntry(n: name);
 	}
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'sys', as Conditional()]
 	];
 }

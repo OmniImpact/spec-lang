@@ -9,9 +9,8 @@
 
 Class of SpecUnitTest is TestValueYield{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'sys', as Conditional()],
 		['base', 'sys', as Output()]

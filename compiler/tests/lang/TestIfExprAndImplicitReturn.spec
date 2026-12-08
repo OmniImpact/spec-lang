@@ -21,7 +21,7 @@ Class of SpecUnitTest is TestIfExprAndImplicitReturn{
 	}
 
 	Function is testIfAsCallArgument(){
-		local Vector is vec: Vector(length: 4);
+		local Vector is vec: (length: 4);
 		local Float is x: -3.5;
 		vec:set(index: 0, value: if({ x < 0.0 }, { -x }, { x }));
 		vec:set(index: 1, value: if({ x > 0.0 }, { 1.0 }, { 2.5 }));

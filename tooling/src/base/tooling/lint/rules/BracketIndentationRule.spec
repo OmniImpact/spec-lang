@@ -44,17 +44,17 @@ Class of LintRule is BracketIndentationRule{
 
 		srcLines:each(action: local Function(String is line){
 			lineNum: lineNum + 1;
-			if { masker:isInsideString() } then {
-				masker:maskLine(line: line);
+			local Boolean is wasInStr: masker:isInsideString();
+			local String is masked: masker:maskLine(line: line);
+			if { wasInStr && masker:isInsideString() } then {
 				return;
 			}
-			local String is masked: masker:maskLine(line: line);
 			local Int is tabs: line:countLeading(search: "\t");
 			local String is trimmed: masked:trim();
 			local String is firstCh: trimmed:charAt(index: 0, default: '');
 			local Int is effectiveTabs: tabs;
 
-			if { trimmed:length() > 0 && openTabs:length() > 0 } then {
+			if { !wasInStr && trimmed:length() > 0 && openTabs:length() > 0 } then {
 				local Int is topIdx: openTabs:length() - 1;
 				local Int is expBase: openTabs:get(index: topIdx);
 				local Int is openedAt: openLines:get(index: topIdx);
@@ -116,16 +116,16 @@ Class of LintRule is BracketIndentationRule{
 
 		srcLines:each(action: local Function(String is line){
 			lineNum: lineNum + 1;
-			if { masker:isInsideString() } then {
-				masker:maskLine(line: line);
+			local Boolean is wasInStr: masker:isInsideString();
+			local String is masked: masker:maskLine(line: line);
+			if { wasInStr && masker:isInsideString() } then {
 				return;
 			}
-			local String is masked: masker:maskLine(line: line);
 			local Int is tabs: line:countLeading(search: "\t");
 			local String is trimmed: masked:trim();
 			local String is firstCh: trimmed:charAt(index: 0, default: '');
 
-			if { trimmed:length() > 0 && openTabs:length() > 0 } then {
+			if { !wasInStr && trimmed:length() > 0 && openTabs:length() > 0 } then {
 				local Int is topIdx: openTabs:length() - 1;
 				local Int is expBase: openTabs:get(index: topIdx);
 				local Int is openedAt: openLines:get(index: topIdx);

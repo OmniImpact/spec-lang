@@ -3,24 +3,20 @@
 Class of SpecUnitTest is TestTrees{
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, as Assert()]],
-		['base', 'struct', Array],
-		['base', 'struct', TreeMap],
-		['base', 'struct', TreeSet],
-		['base', 'struct', TreeNode],
-		['base', 'struct', Tree]
+		['base', 'struct', [Array, TreeMap, TreeSet, TreeNode, Tree]]
 	];
 
 	Function is testTreeMapInsertSearchRemoveAndGrowth(){
-		local TreeMap[Int, String] is tm: TreeMap();
+		local TreeMap[Int, String] is tm: ();
 		Assert:isTrue(tm:isEmpty());
 
 		# Insert 80 keys in pseudo-shuffled order to stress RB rotations and pool growth (>16)
 		local Int is i: 0;
-		while({ i < 80 }, {
+		while { i < 80 } {
 			local Int is k: (i * 37) % 80;
 			tm:set(key: k, value: 'v' . (k as String));
 			i: i + 1;
-		});
+		}
 		Assert:areEqualInt(80, tm:length());
 		Assert:areEqualInt(0, tm:minKey(default: -1));
 		Assert:areEqualInt(79, tm:maxKey(default: -1));
@@ -37,10 +33,10 @@ Class of SpecUnitTest is TestTrees{
 
 		# Remove half the keys
 		i: 0;
-		while({ i < 80 }, {
+		while { i < 80 } {
 			Assert:isTrue(tm:remove(key: i));
 			i: i + 2;
-		});
+		}
 		Assert:areEqualInt(40, tm:length());
 		Assert:isFalse(tm:has(key: 0));
 		Assert:isTrue(tm:has(key: 1));
@@ -53,14 +49,14 @@ Class of SpecUnitTest is TestTrees{
 		local Array of Int is ks: tm:keys();
 		Assert:areEqualInt(40, ks:length());
 		i: 1;
-		while({ i < ks:length() }, {
+		while { i < ks:length() } {
 			Assert:isTrue(ks:get(index: i - 1, default: 0) < ks:get(index: i, default: 0));
 			i: i + 1;
-		});
+		}
 	}
 
 	Function is testTreeSetAndSetAlgebra(){
-		local TreeSet of String is a: TreeSet();
+		local TreeSet of String is a: ();
 		Assert:isTrue(a:add(item: 'banana'));
 		Assert:isTrue(a:add(item: 'apple'));
 		Assert:isFalse(a:add(item: 'apple'));
@@ -69,7 +65,7 @@ Class of SpecUnitTest is TestTrees{
 		Assert:areEqualString('apple', a:min(default: ''));
 		Assert:areEqualString('cherry', a:max(default: ''));
 
-		local TreeSet of String is b: TreeSet();
+		local TreeSet of String is b: ();
 		b:add(item: 'banana');
 		b:add(item: 'date');
 
@@ -85,11 +81,11 @@ Class of SpecUnitTest is TestTrees{
 	}
 
 	Function is testTreeAndTreeNode(){
-		local Tree of String is t: Tree(rootValue: 'root');
+		local Tree of String is t: (rootValue: 'root');
 		local TreeNode of String is root: t:getRoot(default: TreeNode(value: ''));
-		local TreeNode of String is c1: TreeNode(value: 'c1');
-		local TreeNode of String is c2: TreeNode(value: 'c2');
-		local TreeNode of String is g1: TreeNode(value: 'g1');
+		local TreeNode of String is c1: (value: 'c1');
+		local TreeNode of String is c2: (value: 'c2');
+		local TreeNode of String is g1: (value: 'g1');
 
 		Assert:isTrue(root:addChild(child: c1));
 		Assert:isTrue(root:addChild(child: c2));

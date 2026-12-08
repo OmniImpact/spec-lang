@@ -17,9 +17,8 @@
 
 Class of SpecUnitTest is TestRegressionClosureCapture{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'sys', as Output()],
 		['base', 'sys', as Conditional()],
@@ -34,7 +33,7 @@ Class of SpecUnitTest is TestRegressionClosureCapture{
 	## Int local — with the original hazard shape in scope: an unused
 	## Map-typed local named args that the lambda never references.
 	Function is testInitScopeIntCapture(){
-		local Map of String is args: Map:init();
+		local Map of String is args: Map();
 		local Int is offset: 10;
 		local Function[Int, Int] is addOffset: local Function of Int(Int is x){
 			return x + offset;
@@ -46,7 +45,7 @@ Class of SpecUnitTest is TestRegressionClosureCapture{
 	## Case 2: capture of self (field access through the closure).
 	Function is testSelfCapture(){
 		local Function[Int, Int] is timesThree: local Function of Int(Int is x){
-			return x * :multiplier;
+			return x * multiplier;
 		};
 		local Int is product: timesThree(7);
 		Assert:areEqualInt(21, product);

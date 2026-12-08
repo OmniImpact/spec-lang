@@ -4,11 +4,9 @@
 
 Class of SpecUnitTest is TestLazy{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
-		['base', 'core', SpecError],
 		['base', 'sys', as Lazy()],
 		['base', 'sys', as Conditional()],
 		['base', 'sys', as Loops()],
@@ -19,7 +17,7 @@ Class of SpecUnitTest is TestLazy{
 
 	## 1. Unread local lazy binding never executes its initializer.
 	Function is testUnreadLocalLazyNeverRuns(){
-		local LazyCounter is c: LazyCounter:init();
+		local LazyCounter is c: ();
 		local Int is unused: lazy({
 			return c:bump(delta: 99);
 		});
@@ -28,7 +26,7 @@ Class of SpecUnitTest is TestLazy{
 
 	## 2. Local lazy binding runs once on first read, caches result, and allows mutating inner locals.
 	Function is testLocalLazyRunsOnceAndCaches(){
-		local LazyCounter is c: LazyCounter:init();
+		local LazyCounter is c: ();
 		local Int is base: 5;
 		local String is msg: lazy({
 			local Int is step: c:bump(delta: base);
@@ -44,7 +42,7 @@ Class of SpecUnitTest is TestLazy{
 
 	## 3. Assigning to a local lazy variable before reading it skips the lazy initializer.
 	Function is testLocalLazyAssignBeforeReadSkipsInit(){
-		local LazyCounter is c: LazyCounter:init();
+		local LazyCounter is c: ();
 		local Int is val: lazy({
 			return c:bump(delta: 500);
 		});
@@ -56,7 +54,7 @@ Class of SpecUnitTest is TestLazy{
 
 	## 4. Assigning to a local lazy variable after reading overwrites the cached value.
 	Function is testLocalLazyAssignAfterReadOverwrites(){
-		local LazyCounter is c: LazyCounter:init();
+		local LazyCounter is c: ();
 		local String is s: lazy({
 			local Int is n: c:bump(delta: 7);
 			return 'init-' . (n as String);
@@ -70,7 +68,7 @@ Class of SpecUnitTest is TestLazy{
 
 	## 5. Instance lazy fields do not run during init, evaluate once on first read, and cache across reads.
 	Function is testInstanceFieldLazyEvaluation(){
-		local LazySample is sample: LazySample:init(seed: 20);
+		local LazySample is sample: (seed: 20);
 		Assert:areEqualInt(0, sample:counter:calls);
 
 		Assert:areEqualInt(30, sample:readIntViaColon());
@@ -92,13 +90,13 @@ Class of SpecUnitTest is TestLazy{
 
 	## 6. Assigning to a lazy instance field before reading skips its initializer; assigning after updates it.
 	Function is testInstanceFieldLazyAssignBeforeAndAfterRead(){
-		local LazySample is s1: LazySample:init(seed: 10);
+		local LazySample is s1: (seed: 10);
 		s1:overwriteInt(v: 999);
 		Assert:areEqualInt(0, s1:counter:calls);
 		Assert:areEqualInt(999, s1:computedInt);
 		Assert:areEqualInt(0, s1:counter:calls);
 
-		local LazySample is s2: LazySample:init(seed: 10);
+		local LazySample is s2: (seed: 10);
 		Assert:areEqualInt(20, s2:computedInt);
 		Assert:areEqualInt(1, s2:counter:calls);
 		s2:computedInt: 777;
@@ -108,9 +106,9 @@ Class of SpecUnitTest is TestLazy{
 
 	## 7. Concurrent reads of a lazy instance field across threads initialize once and return consistent values.
 	Function is testConcurrentLazyFieldInit(){
-		local LazySample is shared: LazySample:init(seed: 50);
-		local ReadOnly of LazySample is roShared: ReadOnly(value: shared);
-		local Shared of Array of Int is shResults: Shared(value: Array([0, 0, 0, 0]));
+		local LazySample is shared: (seed: 50);
+		local ReadOnly of LazySample is roShared: (value: shared);
+		local Shared of Array of Int is shResults: (value: Array([0, 0, 0, 0]));
 		local Int is sum: 0;
 		ThreadScope:open(body: local Function(ThreadScope is scope){
 			sum: Parallel:run(
@@ -201,19 +199,19 @@ Class is LazyCounter{
 	}
 
 	Function of Int is bump(Int is delta){
-		:calls: :calls + 1;
+		calls: calls + 1;
 		return delta;
 	}
 }
 
 Class is LazySample{
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'sys', as Lazy()],
 		['base', 'sys', as Loops()],
 		['base', 'struct', Array]
 	];
 
-	LazyCounter is counter: LazyCounter:init();
+	LazyCounter is counter: ();
 	Int is seed: 10;
 
 	Int is computedInt: lazy({
@@ -238,11 +236,11 @@ Class is LazySample{
 
 	replace Function is init(Int is seed){
 		:seed: seed;
-		:counter: LazyCounter:init();
+		counter: LazyCounter:init();
 	}
 
 	Function of Int is readIntViaColon(){
-		return :computedInt;
+		return computedInt;
 	}
 
 	Function of Int is readIntBare(){
@@ -250,14 +248,14 @@ Class is LazySample{
 	}
 
 	Function is overwriteInt(Int is v){
-		:computedInt: v;
+		computedInt: v;
 	}
 
 ## A lazy initializer that unwinds resets the once-state, so the next
 	## read retries the initializer instead of spinning forever on the
 	## in-progress state.
 	Function is testFailedInitRetriesOnNextRead(){
-		local FailingLazy is f: FailingLazy:init();
+		local FailingLazy is f: ();
 		local Int is first: try(
 			body: local Function of Int(){ return f:prized; },
 			guard: local Function of Int(SpecError is e){ return 0 - 1; }
@@ -276,14 +274,13 @@ Enum is LazyProbeKind{
 }
 
 Class is FailingLazy{
-	Int is prized: lazy({ 
+	Int is prized: lazy({
 		:raiseError(error: SpecError:init(kind: LazyProbeKind:INIT_FAILED, description: 'init boom'));
 		return 0;
 	});
 
 	replace [[String]] is using: [
 		['base', 'core', SpecError],
-		['base', 'sys', as Lazy()],
-		['base', 'struct', Map]
+		['base', 'sys', as Lazy()]
 	];
 }

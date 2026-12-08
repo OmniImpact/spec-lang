@@ -6,7 +6,6 @@ Class of SpecUnitTest is TestBitwise{
 
 	replace [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()]
 	];
 

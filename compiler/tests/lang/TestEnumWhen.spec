@@ -5,12 +5,10 @@
 
 Class of SpecUnitTest is TestEnumWhen{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'struct', Array],
-		['base', 'struct', Map],
 		['base', 'sys', as Output()],
 		['base', 'sys', as Conditional()]
 	];
@@ -133,9 +131,9 @@ Class of SpecUnitTest is TestEnumWhen{
 				HttpStatus:OK: { 'ok' },
 				HttpStatus:NOT_FOUND: {
 					local String is prefix: 'miss:';
-					if({ s == HttpStatus:NOT_FOUND }, {
+					if { s == HttpStatus:NOT_FOUND } then {
 						return prefix . '404';
-					});
+					}
 					return 'other';
 				},
 				else: { 'err' }

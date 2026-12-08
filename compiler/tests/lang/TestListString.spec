@@ -8,7 +8,6 @@ Class of SpecUnitTest is TestListString{
 
 	replace [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'struct', List]
 	];
@@ -46,16 +45,16 @@ Class of SpecUnitTest is TestListString{
 
 	## Case 5: object elements — push retains, get returns usable instance.
 	Function is testObjectElements(){
-		local [Greeting] is seen: [Greeting:init(text: 'hello')];
-		seen:push(item: Greeting:init(text: 'world'));
+		local [Greeting] is seen: [Greeting(text: 'hello')];
+		seen:push(item: Greeting(text: 'world'));
 		local Greeting is g1: seen:get(index: 1);
 		Assert:areEqualString('world', g1:getValue());
 	}
 
 	## Case 6: aliasing — assignment shares the vector.
 	Function is testAliasPopObserved(){
-		local [Greeting] is seen: [Greeting:init(text: 'hello')];
-		seen:push(item: Greeting:init(text: 'world'));
+		local [Greeting] is seen: [Greeting(text: 'hello')];
+		seen:push(item: Greeting(text: 'world'));
 		local [Greeting] is alias: seen;
 		alias:pop();
 		Assert:areEqualInt(1, seen:length());
@@ -74,13 +73,13 @@ Class of SpecUnitTest is TestListString{
 	## into the container (no orphan), mixed with borrowed inserts in one
 	## literal.
 	Function is testFreshAndBorrowedInserts(){
-		local [Greeting] is seen: [Greeting:init(text: 'hello')];
-		seen:push(item: Greeting:init(text: 'world'));
+		local [Greeting] is seen: [Greeting(text: 'hello')];
+		seen:push(item: Greeting(text: 'world'));
 		local Greeting is g1: seen:get(index: 1);
 
-		local [Greeting] is fresh: [Greeting:init(text: 'lit1'), g1];
-		fresh:push(item: Greeting:init(text: 'lit2'));
-		fresh:set(index: 2, item: Greeting:init(text: 'lit3'));
+		local [Greeting] is fresh: [Greeting(text: 'lit1'), g1];
+		fresh:push(item: Greeting(text: 'lit2'));
+		fresh:set(index: 2, item: Greeting(text: 'lit3'));
 		local Greeting is f1: fresh:get(index: 0);
 		local Greeting is f2: fresh:get(index: 1);
 		local Greeting is f3: fresh:get(index: 2);
@@ -92,7 +91,7 @@ Class of SpecUnitTest is TestListString{
 
 Class is Greeting{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'sys', as Conditional()],
 		['base', 'sys', as Output()],
 		['base', 'sys', as Loops()]
@@ -100,10 +99,10 @@ Class is Greeting{
 	local String is value: '';
 
 	replace Function is init(String is text){
-		:value: text;
+		value: text;
 	}
 
 	Function of String is getValue(){
-		return :value;
+		return value;
 	}
 }

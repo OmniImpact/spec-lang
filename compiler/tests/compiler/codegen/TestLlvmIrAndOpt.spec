@@ -5,28 +5,18 @@
 Class of SpecUnitTest is TestLlvmIrAndOpt{
 	replace [String] is namespace: ['testllvm'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'compiler', 'lexer', Lexer],
-		['base', 'compiler', 'lexer', Token],
 		['base', 'compiler', 'parser', Parser],
 		['base', 'compiler', 'ast', ProgramNode],
 		['base', 'compiler', 'checker', TypeChecker],
 		['base', 'compiler', 'checker', TypeError],
 		['base', 'compiler', 'ir', IrModule],
-		['base', 'compiler', 'ir', IrFunction],
-		['base', 'compiler', 'ir', IrBlock],
-		['base', 'compiler', 'ir', IrInst],
 		['base', 'compiler', 'opt', SpecOptimizer],
-		['base', 'compiler', 'opt', ConstantFoldPass],
 		['base', 'compiler', 'opt', OptimizerPipeline],
-		['base', 'compiler', 'llvm', IrBuilder],
-		['base', 'compiler', 'llvm', LlvmEmitter],
-		['base', 'compiler', 'llvm', CallLowerer],
-		['base', 'compiler', 'llvm', CallLowererRegistry],
-		['base', 'compiler', 'llvm', LlvmStructLayout],
+		['base', 'compiler', 'llvm', [IrBuilder, LlvmEmitter, CallLowerer, CallLowererRegistry, LlvmStructLayout]],
 		['base', 'sys', as Conditional()],
 		['base', 'sys', as Loops()],
 		['base', 'sys', as Dir()],
@@ -38,25 +28,25 @@ Class of SpecUnitTest is TestLlvmIrAndOpt{
 
 	Function is testOptimizerPipelineDiscoversAndFoldsConstants(){
 		local String is src: "Class is FoldSample{\n\tFunction of Int is compute(){\n\t\treturn 2 + 3 * 4;\n\t}\n}\n";
-		local Lexer is lex: Lexer:init(source: src);
-		local Parser is parser: Parser:init(tokens: lex:tokenize());
+		local Lexer is lex: (source: src);
+		local Parser is parser: (tokens: lex:tokenize());
 		local ProgramNode is prog: parser:parseProgram();
 		Assert:areEqualInt(0, parser:errors:length());
 
-		local TypeChecker is tc: TypeChecker:init();
+		local TypeChecker is tc: ();
 		local [TypeError] is errs: tc:checkProgram(program: prog);
 		Assert:areEqualInt(0, errs:length());
 
-		local IrBuilder is builder: IrBuilder:init();
+		local IrBuilder is builder: ();
 		local IrModule is mod: builder:buildProgram(program: prog, entryClass: '');
 
-		local OptimizerPipeline is pipe: OptimizerPipeline:init();
+		local OptimizerPipeline is pipe: ();
 		Assert:isTrue(pipe:passes:length() >= 1);
 		local SpecOptimizer is p0: pipe:passes:get(index: 0);
 		Assert:areEqualString('constant-fold', p0:name());
 		pipe:run(mod: mod);
 
-		local LlvmEmitter is emitter: LlvmEmitter:init();
+		local LlvmEmitter is emitter: ();
 		local String is ll: emitter:emitModule(mod: mod);
 		# 3 * 4 = 12, 2 + 12 = 14 must appear as a folded ConstInt in the emitted IR
 		Assert:isTrue(ll:contains(needle: 'add i64 0, 14'));
@@ -68,9 +58,9 @@ Class of SpecUnitTest is TestLlvmIrAndOpt{
 		local String is specPath: tmp . '/spec_llvm_e2e_' . pid . '.spec';
 		local String is llPath: tmp . '/spec_llvm_e2e_' . pid . '.ll';
 		local String is binPath: tmp . '/spec_llvm_e2e_' . pid;
-		if({ Process:osName() == 'windows' }, {
+		if { Process:osName() == 'windows' } then {
 			binPath: binPath . '.exe';
-		});
+		}
 
 		local String is src: "Class is LlvmE2E{\n"
 			. "\treplace [[String]] is using: [\n"
@@ -120,9 +110,9 @@ Class of SpecUnitTest is TestLlvmIrAndOpt{
 		local String is specPath: tmp . '/spec_llvm_cca_' . pid . '.spec';
 		local String is llPath: tmp . '/spec_llvm_cca_' . pid . '.ll';
 		local String is binPath: tmp . '/spec_llvm_cca_' . pid;
-		if({ Process:osName() == 'windows' }, {
+		if { Process:osName() == 'windows' } then {
 			binPath: binPath . '.exe';
-		});
+		}
 
 		local String is src: "Class is LlvmCCA{\n"
 			. "\treplace [[String]] is using: [\n"
@@ -177,9 +167,9 @@ Class of SpecUnitTest is TestLlvmIrAndOpt{
 		local String is specPath: tmp . '/spec_llvm_mcap_' . pid . '.spec';
 		local String is llPath: tmp . '/spec_llvm_mcap_' . pid . '.ll';
 		local String is binPath: tmp . '/spec_llvm_mcap_' . pid;
-		if({ Process:osName() == 'windows' }, {
+		if { Process:osName() == 'windows' } then {
 			binPath: binPath . '.exe';
-		});
+		}
 
 		local String is src: "Class is LlvmMatchCap{\n"
 			. "\treplace [[String]] is using: [\n"
@@ -241,9 +231,9 @@ Class of SpecUnitTest is TestLlvmIrAndOpt{
 		local String is specPath: tmp . '/spec_llvm_adt_' . pid . '.spec';
 		local String is llPath: tmp . '/spec_llvm_adt_' . pid . '.ll';
 		local String is binPath: tmp . '/spec_llvm_adt_' . pid;
-		if({ Process:osName() == 'windows' }, {
+		if { Process:osName() == 'windows' } then {
 			binPath: binPath . '.exe';
-		});
+		}
 
 		local String is src: "Enum is Expr {\n"
 			. "\tNum(Int is v),\n"
@@ -324,9 +314,9 @@ Class of SpecUnitTest is TestLlvmIrAndOpt{
 		local String is llPath: tmp . '/spec_llvm_sys_' . pid . '.ll';
 		local String is binPath: tmp . '/spec_llvm_sys_' . pid;
 		local String is dataPath: tmp . '/spec_llvm_sys_data_' . pid . '.txt';
-		if({ Process:osName() == 'windows' }, {
+		if { Process:osName() == 'windows' } then {
 			binPath: binPath . '.exe';
-		});
+		}
 
 		local String is src: "Class is LlvmSys{\n"
 			. "\treplace [[String]] is using: [\n"
@@ -378,9 +368,9 @@ Class of SpecUnitTest is TestLlvmIrAndOpt{
 		local String is specPath: tmp . '/spec_llvm_vt_' . pid . '.spec';
 		local String is llPath: tmp . '/spec_llvm_vt_' . pid . '.ll';
 		local String is binPath: tmp . '/spec_llvm_vt_' . pid;
-		if({ Process:osName() == 'windows' }, {
+		if { Process:osName() == 'windows' } then {
 			binPath: binPath . '.exe';
-		});
+		}
 
 		local String is src: "Class is Animal {\n"
 			. "\treplace Function is init(){ return; }\n"
@@ -435,9 +425,9 @@ Class of SpecUnitTest is TestLlvmIrAndOpt{
 		local String is specPath: srcDir . '/LlvmP7.spec';
 		local String is llPath: tmp . '/spec_llvm_p7_' . pid . '.ll';
 		local String is binPath: tmp . '/spec_llvm_p7_bin_' . pid;
-		if({ Process:osName() == 'windows' }, {
+		if { Process:osName() == 'windows' } then {
 			binPath: binPath . '.exe';
-		});
+		}
 
 		Process:execute(command: 'mkdir', args: Array(['-p', srcDir]));
 
@@ -507,9 +497,9 @@ Class is LlvmP7{
 		local String is specPath: tmp . '/spec_llvm_p8_' . pid . '.spec';
 		local String is llPath: tmp . '/spec_llvm_p8_' . pid . '.ll';
 		local String is binPath: tmp . '/spec_llvm_p8_' . pid;
-		if({ Process:osName() == 'windows' }, {
+		if { Process:osName() == 'windows' } then {
 			binPath: binPath . '.exe';
-		});
+		}
 
 		local String is src: '''
 Class is Counter {
@@ -564,36 +554,36 @@ Class is LlvmP8{
 	}
 
 	Function is testCallLowererPluginsRegistered(){
-		local [CallLowerer] is loaded: CallLowererRegistry:init():loadAll();
+		local [CallLowerer] is loaded: CallLowererRegistry():loadAll();
 		local Array of String is loadedTypes: Array();
 		local Int is li: 0;
-		while({ li < loaded:length() }, {
+		while { li < loaded:length() } {
 			loadedTypes:add(item: Introspection:typeIdentity(obj: loaded:get(index: li)));
 			li++;
-		});
+		}
 
 		local Array of String is entries: Dir:dirList(path: 'compiler/src/base/compiler/llvm');
 		local Int is ei: 0;
 		local Int is checked: 0;
-		while({ ei < entries:length() }, {
+		while { ei < entries:length() } {
 			local String is f: entries:get(index: ei, default: '');
-			if({ f:endsWith(suffix: 'CallLowerer.spec') && f != 'CallLowerer.spec' && f != 'IrClosureAndCallLowerer.spec' && f != 'MatchCallLowerer.spec' }, {
+			if { f:endsWith(suffix: 'CallLowerer.spec') && f != 'CallLowerer.spec' && f != 'IrClosureAndCallLowerer.spec' && f != 'MatchCallLowerer.spec' } then {
 				local String is clsName: f:substring(start: 0, end: f:length() - 5);
 				local String is qname: 'base:compiler:llvm:' . clsName;
 				local Boolean is found: false;
 				local Int is ti: 0;
-				while({ ti < loadedTypes:length() }, {
+				while { ti < loadedTypes:length() } {
 					local String is tid: loadedTypes:get(index: ti, default: '');
-					if({ tid == clsName || tid == qname }, {
+					if { tid == clsName || tid == qname } then {
 						found: true;
-					});
+					}
 					ti++;
-				});
+				}
 				Assert:isTrue(found);
 				checked++;
-			});
+			}
 			ei++;
-		});
+		}
 		Assert:isTrue(checked >= 8);
 	}
 
@@ -624,9 +614,9 @@ Class is LlvmP8{
 		local String is specPath: tmp . '/spec_llvm_p9_' . pid . '.spec';
 		local String is llPath: tmp . '/spec_llvm_p9_' . pid . '.ll';
 		local String is binPath: tmp . '/spec_llvm_p9_bin_' . pid;
-		if({ Process:osName() == 'windows' }, {
+		if { Process:osName() == 'windows' } then {
 			binPath: binPath . '.exe';
-		});
+		}
 
 		local String is src: '''
 Class is Res{
@@ -712,9 +702,9 @@ Class is LlvmP9{
 		local String is llPath: tmp . '/spec_llvm_p10_' . pid . '.ll';
 		local String is dataPath: tmp . '/spec_llvm_p10_data_' . pid . '.txt';
 		local String is binPath: tmp . '/spec_llvm_p10_' . pid;
-		if({ Process:osName() == 'windows' }, {
+		if { Process:osName() == 'windows' } then {
 			binPath: binPath . '.exe';
-		});
+		}
 
 		File:fileWrite(path: dataPath, content: 'hello-callback', onSuccess: local Function(){}, onError: local Function(String is e){});
 
@@ -840,9 +830,9 @@ Class is LlvmP10{
 		local String is specPath: tmp . '/spec_llvm_simd_' . pid . '.spec';
 		local String is llPath: tmp . '/spec_llvm_simd_' . pid . '.ll';
 		local String is binPath: tmp . '/spec_llvm_simd_' . pid;
-		if({ Process:osName() == 'windows' }, {
+		if { Process:osName() == 'windows' } then {
 			binPath: binPath . '.exe';
-		});
+		}
 
 		local String is src: '''Class is LlvmSimdCheck{
 	replace [[String]] is using: [

@@ -5,9 +5,8 @@
 Class of SpecUnitTest is TestSpecChecker{
 	replace [String] is namespace: ['test'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'compiler', 'checker', TypeChecker],
 		['base', 'compiler', 'checker', TypeError],
@@ -17,7 +16,6 @@ Class of SpecUnitTest is TestSpecChecker{
 		['base', 'compiler', 'ast', ClassInfo],
 		['base', 'compiler', 'ast', ProgramNode],
 		['base', 'struct', Array],
-		['base', 'struct', Map],
 		['base', 'sys', as File()],
 		['base', 'sys', as Conditional()],
 		['base', 'sys', as Loops()]
@@ -54,8 +52,8 @@ Class of SpecUnitTest is TestSpecChecker{
 			'stdlib/src/base/struct/Map.spec'
 		]);
 		preloads:each(action: local Function(String is path){
-			local Lexer is plex: Lexer(source: fileRead(path: path, default: ''));
-			local Parser is ppar: Parser(tokens: plex:tokenize());
+			local Lexer is plex: (source: fileRead(path: path, default: ''));
+			local Parser is ppar: (tokens: plex:tokenize());
 			local ProgramNode is pprog: ppar:parseProgram();
 			local Int is ci: 0;
 			while { ci < pprog:classes:length() } {
@@ -63,8 +61,8 @@ Class of SpecUnitTest is TestSpecChecker{
 				ci++;
 			}
 		});
-		local Lexer is lx: Lexer(source: src);
-		local Parser is p: Parser(tokens: lx:tokenize());
+		local Lexer is lx: (source: src);
+		local Parser is p: (tokens: lx:tokenize());
 		local ProgramNode is prog: p:parseProgram();
 		local Int is ci: 0;
 		while { ci < prog:classes:length() } {
@@ -90,13 +88,13 @@ Class of SpecUnitTest is TestSpecChecker{
 			}
 			return msgs;
 		});
-		local TypeChecker is tc: TypeChecker:init();
+		local TypeChecker is tc: ();
 		local [TypeError] is errs: tc:checkProgram(program: prog);
 		local Int is ei: 0;
-		while({ ei < errs:length() }, {
+		while { ei < errs:length() } {
 			msgs:add(item: errs:get(index: ei):toString());
 			ei++;
-		});
+		}
 		return msgs;
 	}
 

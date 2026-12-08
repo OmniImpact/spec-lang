@@ -14,9 +14,8 @@ Enum is TryProbeKind{
 
 Class of SpecUnitTest is TestTryGuard{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'sys', as Conditional()],
 		['base', 'sys', as Defer()],
@@ -35,7 +34,7 @@ Class of SpecUnitTest is TestTryGuard{
 	Function is testInRegionRaiseYieldsGuardValue(){
 		local String is v: try(
 			body: local Function of String(){
-				:raiseError(error: SpecError:init(kind: TryProbeKind:PROBE, description: 'boom'));
+				:raiseError(error: SpecError(kind: TryProbeKind:PROBE, description: 'boom'));
 				return 'unreached';
 			},
 			guard: local Function of String(SpecError is e){ return 'caught:' . e:description; }
@@ -44,7 +43,7 @@ Class of SpecUnitTest is TestTryGuard{
 	}
 
 	local Function is doRaise(){
-		:raiseError(error: SpecError:init(kind: TryProbeKind:PROBE, description: 'deep'));
+		:raiseError(error: SpecError(kind: TryProbeKind:PROBE, description: 'deep'));
 	}
 
 	Function is testCalledFunctionUnwindCaught(){
@@ -64,11 +63,11 @@ Class of SpecUnitTest is TestTryGuard{
 			body: local Function of String(){
 				return try(
 					body: local Function of String(){
-						:raiseError(error: SpecError:init(kind: TryProbeKind:PROBE, description: 'first'));
+						:raiseError(error: SpecError(kind: TryProbeKind:PROBE, description: 'first'));
 						return 'x';
 					},
 					guard: local Function of String(SpecError is e){
-						:raiseError(error: SpecError:init(kind: TryProbeKind:PROBE, description: 'second'));
+						:raiseError(error: SpecError(kind: TryProbeKind:PROBE, description: 'second'));
 						return 'y';
 					}
 				);
@@ -90,7 +89,7 @@ Class of SpecUnitTest is TestTryGuard{
 		Assert:areEqualInt(7, n);
 		local Int is m: try(
 			body: local Function of Int(){
-				:raiseError(error: SpecError:init(kind: TryProbeKind:PROBE, description: 'n'));
+				:raiseError(error: SpecError(kind: TryProbeKind:PROBE, description: 'n'));
 				return 1;
 			},
 			guard: local Function of Int(SpecError is e){ return 42; }
@@ -103,7 +102,7 @@ Class of SpecUnitTest is TestTryGuard{
 			body: local Function of String(){
 				local Function is act: local Function(){ lg:add(item: 'cleanup'); };
 				Defer:push(action: act);
-				:raiseError(error: SpecError:init(kind: TryProbeKind:PROBE, description: 'd'));
+				:raiseError(error: SpecError(kind: TryProbeKind:PROBE, description: 'd'));
 				return 'unreached';
 			},
 			guard: local Function of String(SpecError is e){

@@ -8,7 +8,6 @@ Class of SpecUnitTest is TestHeldMembers{
 
 	replace [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'sys', as Introspection()]
 	];
@@ -31,14 +30,14 @@ Class of SpecUnitTest is TestHeldMembers{
 	Function is testHeldLocalVisibleInDeclaringClass(){
 		# held local: visible inside the declaring class, read through a
 		# declaring-class member.
-		local HeldConfig is cfg: HeldConfig:init();
+		local HeldConfig is cfg: ();
 		Assert:areEqualInt(42, cfg:readSecret());
 	}
 
 	Function is testInheritedHeldViaSubclassPrefix(){
 		# Inherited held members through the subclass name (public root),
 		# and the subclass reads its ancestor's `held contained`.
-		local HeldChild is child: HeldChild:init();
+		local HeldChild is child: ();
 		Assert:isTrue(HeldChild:root == 'shared-root' && child:checkInherited());
 	}
 
@@ -51,7 +50,7 @@ Class of SpecUnitTest is TestHeldMembers{
 	Function is testCrossClassHeldRead(){
 		# A public held member reads from another class through the
 		# class-name prefix (cross-class access in instance code).
-		local HeldProbe is probe: HeldProbe:init();
+		local HeldProbe is probe: ();
 		Assert:isTrue(probe:checkApp(name: 'HeldApp'));
 	}
 }

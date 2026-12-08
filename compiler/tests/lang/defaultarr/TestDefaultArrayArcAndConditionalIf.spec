@@ -7,12 +7,11 @@ Class of SpecUnitTest is TestDefaultArrayArcAndConditionalIf{
 		['specunit', [SpecUnitTest, as Assert()]],
 		['base', 'sys', Conditional],
 		['base', 'sys', Loops],
-		['base', 'struct', Array],
 		['test', 'lang', 'defaultarr', [DefArrItem, DefArrHolder]]
 	];
 
 	local Function of DefArrHolder is buildHolder(){
-		local DefArrHolder is h: DefArrHolder();
+		local DefArrHolder is h: ();
 		h:items:add(item: DefArrItem(label: 'alpha'));
 		h:items:add(item: DefArrItem(label: 'beta'));
 		return h;

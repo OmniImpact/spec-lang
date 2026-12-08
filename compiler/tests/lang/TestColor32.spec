@@ -32,7 +32,7 @@ Class of SpecUnitTest is TestColor32{
 	}
 
 	Function is testTheoBufferSetCellRgb(){
-		local TheoBuffer is buf: TheoBuffer(width: 4, height: 2);
+		local TheoBuffer is buf: (width: 4, height: 2);
 		local Int is fg: Color32:pack(r: 10, g: 20, b: 30);
 		local Int is bg: Color32:pack(r: 40, g: 50, b: 60);
 		buf:setCellRgb(x: 1, y: 1, ch: '▀', fgRgb: fg, bgRgb: bg);

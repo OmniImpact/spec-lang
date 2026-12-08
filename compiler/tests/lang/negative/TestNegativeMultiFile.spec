@@ -2,13 +2,12 @@ Class of SpecUnitTest is TestNegativeMultiFile{
 	replace [[String]] is using: [
 		['base', 'sys', as File()],
 		['specunit', Assert],
-		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner]
+		['specunit', SpecUnitTest]
 	];
 
 	local Function of String is fixturePath(String is rel){
 		local String is fromSpecRoot: "tests/lang/negative/fixtures/{{rel}}";
-		if({ fileExists(path: fromSpecRoot) }, { return fromSpecRoot; });
+		if { fileExists(path: fromSpecRoot) } then { return fromSpecRoot; }
 		return "compiler/tests/lang/negative/fixtures/{{rel}}";
 	}
 

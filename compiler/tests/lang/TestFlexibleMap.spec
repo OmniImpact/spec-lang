@@ -4,9 +4,8 @@
 
 Class of SpecUnitTest is TestFlexibleMap{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'struct', Array],
 		['base', 'struct', Map],
@@ -34,12 +33,12 @@ Class of SpecUnitTest is TestFlexibleMap{
 		});
 		Assert:areEqualInt(4, sumKeys);
 
-		local Map[Int, Int] is big: Map:init();
+		local Map[Int, Int] is big: Map();
 		local Int is i: 0;
-		while({ i < 30 }, {
+		while { i < 30 } {
 			big:set(key: i, value: i * 10);
 			i: i + 1;
-		});
+		}
 		Assert:areEqualInt(30, big:length());
 		Assert:areEqualInt(290, big:get(key: 29, default: -1));
 		Assert:areEqualInt(0, big:get(key: 0, default: -1));
@@ -59,9 +58,9 @@ Class of SpecUnitTest is TestFlexibleMap{
 
 		local Int is trueCount: 0;
 		m:each(action: local Function(Boolean is k, Int is v){
-			if({ k }, {
+			if { k } then {
 				trueCount: trueCount + 1;
-			});
+			}
 		});
 		Assert:areEqualInt(1, trueCount);
 
@@ -80,9 +79,9 @@ Class of SpecUnitTest is TestFlexibleMap{
 
 		local Int is count: 0;
 		m:each(action: local Function(Float is k, String is v){
-			if({ k > 1.0 }, {
+			if { k > 1.0 } then {
 				count: count + 1;
-			});
+			}
 		});
 		Assert:areEqualInt(1, count);
 
@@ -118,10 +117,10 @@ Class of SpecUnitTest is TestFlexibleMap{
 	Function is testStringMapGrowthFromEightBuckets(){
 		local Map of Int is m: [:];
 		local Int is i: 0;
-		while({ i < 32 }, {
+		while { i < 32 } {
 			m:set(key: 'key_' . i, value: i * 3);
 			i: i + 1;
-		});
+		}
 		Assert:areEqualInt(32, m:length());
 		Assert:areEqualInt(0, m:get(key: 'key_0', default: -1));
 		Assert:areEqualInt(93, m:get(key: 'key_31', default: -1));

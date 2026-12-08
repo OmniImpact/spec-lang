@@ -1,7 +1,7 @@
 #! specunit: suite
 
 Class of SpecUnitTest is TestCompilerErgonomics{
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, as Assert()]],
 		['base', 'sys', [as Conditional(), as Loops()]],
 		['base', 'signal', '*'],
@@ -10,7 +10,7 @@ Class of SpecUnitTest is TestCompilerErgonomics{
 
 	Function is testDirectFunctionFieldCalls(){
 		local String is seen: '';
-		local ErgoCallbackHost is host: ErgoCallbackHost(
+		local ErgoCallbackHost is host: (
 			onNotify: local Function(String is m){
 				seen: m;
 			},
@@ -34,17 +34,17 @@ Class of SpecUnitTest is TestCompilerErgonomics{
 		callbacks:add(item: { sum: sum + 10; });
 		callbacks:add(item: { sum: sum + 100; });
 		local Int is i: 0;
-		while({ i < callbacks:length() }, {
+		while { i < callbacks:length() } {
 			local Function is fn: callbacks:get(index: i);
 			fn();
 			i++;
-		});
+		}
 		Assert:areEqualInt(111, sum);
 	}
 
 	Function is testDefaultClosureParameters(){
 		# Omit both closure params -> defaults must lower cleanly without corrupting ptr
-		local ErgoCallbackHost is host: ErgoCallbackHost();
+		local ErgoCallbackHost is host: ();
 		host:fire(msg: 'noop');
 		Assert:areEqualString('noop', host:lastMsg);
 		Assert:areEqualInt(14, host:runTransform(v: 7));
@@ -52,13 +52,13 @@ Class of SpecUnitTest is TestCompilerErgonomics{
 
 	Function is testSynthesizedSubclassFieldDefaults(){
 		# 0-arg inherited init
-		local ErgoHelperSub is sub0: ErgoHelperSub();
+		local ErgoHelperSub is sub0: ();
 		Assert:areEqualInt(10, sub0:baseTag);
 		Assert:areEqualInt(42, sub0:subDefault);
 		Assert:areEqualString('ready', sub0:subLabel);
 
 		# Parameterized inherited init
-		local ErgoHelperSub is sub1: ErgoHelperSub(baseTag: 99);
+		local ErgoHelperSub is sub1: (baseTag: 99);
 		Assert:areEqualInt(99, sub1:baseTag);
 		Assert:areEqualInt(42, sub1:subDefault);
 		Assert:areEqualString('ready', sub1:subLabel);
@@ -66,12 +66,12 @@ Class of SpecUnitTest is TestCompilerErgonomics{
 
 	Function is testGroupedAndWildcardImports(){
 		# Wildcard ['base', 'signal', '*'] grants TextEmitter & IntEmitter
-		local TextEmitter is te: TextEmitter(initial: 'ok');
-		local IntEmitter is ie: IntEmitter(initial: 7);
+		local TextEmitter is te: (initial: 'ok');
+		local IntEmitter is ie: (initial: 7);
 		Assert:areEqualString('ok', te:current());
 		Assert:areEqualInt(7, ie:current());
 		# Grouped ['base', 'theo', [TheoColor, TheoCell]] grants both
-		local TheoCell is cell: TheoCell();
+		local TheoCell is cell: ();
 		cell:ch: 'A';
 		cell:fg: TheoColor:ansi(code: 7);
 		Assert:areEqualString('A', cell:ch);
@@ -79,19 +79,19 @@ Class of SpecUnitTest is TestCompilerErgonomics{
 	}
 
 	Function is testOverloadedWithDefaultedTrailingParams(){
-		local ErgoOverloaded is a: ErgoOverloaded();
+		local ErgoOverloaded is a: ();
 		Assert:areEqualString('string', a:kind);
 		Assert:areEqualString('', a:text);
 		Assert:areEqualInt(7, a:color);
 
-		local ErgoOverloaded is b: ErgoOverloaded(value: 'hi');
+		local ErgoOverloaded is b: (value: 'hi');
 		Assert:areEqualString('string', b:kind);
 		Assert:areEqualString('hi', b:text);
 		Assert:areEqualInt(7, b:color);
 		Assert:isFalse(b:bold);
 
-		local TextEmitter is em: TextEmitter(initial: 'live');
-		local ErgoOverloaded is c: ErgoOverloaded(value: em, bold: true);
+		local TextEmitter is em: (initial: 'live');
+		local ErgoOverloaded is c: (value: em, bold: true);
 		Assert:areEqualString('emitter', c:kind);
 		Assert:areEqualString('live', c:text);
 		Assert:areEqualInt(7, c:color);
@@ -103,7 +103,7 @@ Class of SpecUnitTest is TestCompilerErgonomics{
 }
 
 Class is ErgoHelperBase{
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'sys', as Conditional()]
 	];
 
@@ -115,7 +115,7 @@ Class is ErgoHelperBase{
 }
 
 Class of ErgoHelperBase is ErgoHelperSub{
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'sys', as Conditional()]
 	];
 
@@ -124,7 +124,7 @@ Class of ErgoHelperBase is ErgoHelperSub{
 }
 
 Class is ErgoCallbackHost{
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'sys', as Conditional()]
 	];
 
@@ -141,12 +141,12 @@ Class is ErgoCallbackHost{
 	}
 
 	Function is fire(String is msg){
-		:lastMsg: msg;
+		lastMsg: msg;
 		onNotify(msg);
 	}
 
 	Function of Int is runTransform(Int is v){
-		:transform(v);
+		transform(v);
 	}
 
 	Function is fireFromClosure(String is msg){
@@ -158,7 +158,7 @@ Class is ErgoCallbackHost{
 }
 
 Class is ErgoOverloaded{
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'signal', TextEmitter],
 		['base', 'sys', as Conditional()]
 	];
@@ -169,15 +169,15 @@ Class is ErgoOverloaded{
 	Boolean is bold: false;
 
 	replace Function is init(String is value: '', Int is color: 7, Boolean is bold: false){
-		:kind: 'string';
-		:text: value;
+		kind: 'string';
+		text: value;
 		:color: color;
 		:bold: bold;
 	}
 
 	replace Function is init(TextEmitter is value, Int is color: 7, Boolean is bold: false){
-		:kind: 'emitter';
-		:text: value:current();
+		kind: 'emitter';
+		text: value:current();
 		:color: color;
 		:bold: bold;
 	}

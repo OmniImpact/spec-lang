@@ -5,18 +5,17 @@ Class of SpecUnitTest is TestAsCast{
 
 	replace [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()]
 	];
 
 	Function is testUpcastDispatch(){
-		local Dog is dog: Dog:init();
+		local Dog is dog: ();
 		local Animal is asAnimal: dog as Animal;
 		Assert:areEqualString('woof', asAnimal:speak());
 	}
 
 	Function is testDowncastReach(){
-		local Dog is dog: Dog:init();
+		local Dog is dog: ();
 		local Animal is asAnimal: dog as Animal;
 		local Dog is back: asAnimal as Dog;
 		Assert:areEqualString('ball', back:fetch());
@@ -44,7 +43,7 @@ Class of SpecUnitTest is TestAsCast{
 	}
 
 	Function is testToStringRenders(){
-		local Dog is dog: Dog:init();
+		local Dog is dog: ();
 		local String is label: 'instance: ' . dog;
 		# Concat goes through toString(): the documented TypeName@hash default.
 		Assert:isTrue(label:startsWith(prefix: 'instance: Dog@'));
@@ -57,13 +56,13 @@ Class of SpecUnitTest is TestAsCast{
 	}
 
 	Function is testExplicitStringCast(){
-		local Dog is dog: Dog:init();
+		local Dog is dog: ();
 		local String is explicit: dog as String;
 		Assert:areEqualString('Dog', explicit);
 	}
 
 	Function is testCheckedDowncastFromAny(){
-		local Any is anyDog: Dog:init();
+		local Any is anyDog: Dog();
 		local Dog is checkedDog: anyDog as Dog;
 		Assert:areEqualString('ball', checkedDog:fetch());
 	}

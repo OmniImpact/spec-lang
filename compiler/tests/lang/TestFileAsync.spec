@@ -8,14 +8,10 @@
 
 Class of SpecUnitTest is TestFileAsync{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
-		['base', 'struct', Array],
-		['base', 'struct', Map],
-		['base', 'sys', 'thread', ThreadScope],
-		['base', 'sys', 'thread', Task],
+		['base', 'sys', 'thread', [Task, ThreadScope]],
 		['base', 'sys', as Time()],
 		['base', 'core', SpecError],
 		['base', 'sys', FileError],
@@ -82,20 +78,21 @@ Class of SpecUnitTest is TestFileAsync{
 		# mismatch, -2 on error.
 		Process:atomicPut(slot: 51, value: -1);
 		ThreadScope:open(body: local Function(ThreadScope is scope){
-			fileReadAsync(
+			local Task of String is readTask: fileReadAsync(
 				scope: scope,
 				path: asyncFile,
 				onSuccess: local Function(String is data){
-					if(check: { data == content }, then: {
+					if { data == content } then {
 						Process:atomicPut(slot: 51, value: 1);
-					}, else: {
+					} else {
 						Process:atomicPut(slot: 51, value: 0);
-					});
+					}
 				},
 				onError: local Function(SpecError of FileError is err){
 					Process:atomicPut(slot: 51, value: -2);
 				}
 			);
+			readTask:await();
 		});
 
 		local Int is readOutcome: Process:atomicGet(slot: 51);

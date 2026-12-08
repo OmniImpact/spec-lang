@@ -6,10 +6,8 @@ Class of SpecUnitTest is TestPhase1{
 
 	replace [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'struct', Array],
-		['base', 'struct', Map],
 		['base', 'sys'],
 		['base', 'sys', as File()],
 		['base', 'sys', as Output()],

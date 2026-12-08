@@ -4,9 +4,8 @@
 
 Class of SpecUnitTest is TestStdlibParity{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'struct', Array],
 		['base', 'struct', Map],
@@ -61,8 +60,8 @@ Class of SpecUnitTest is TestStdlibParity{
 		local Map of String is extra: ['b': '20', 'c': '3'];
 		m:merge(other: extra);
 		Assert:areEqualInt(3, m:length());
-		Assert:areEqualString('20', m:getString(key: 'b', default: ''));
-		Assert:areEqualString('3', m:getString(key: 'c', default: ''));
+		Assert:areEqualString('20', m:getString(key: 'b'));
+		Assert:areEqualString('3', m:getString(key: 'c'));
 
 		local Map is filtered: m:filter(predicate: local Function of Boolean(String is k, String is v){
 			return k != 'a';
@@ -80,57 +79,57 @@ Class of SpecUnitTest is TestStdlibParity{
 
 	Function is testConditionalHelpers(){
 		local Int is x: 0;
-		unless(check: { return false; }, then: {
+		unless { return false; } then {
 			x: 10;
-		});
+		}
 		Assert:areEqualInt(10, x);
 
-		unless(check: { return true; }, then: {
+		unless { return true; } then {
 			x: 99;
-		}, else: {
+		} else {
 			x: 20;
-		});
+		}
 		Assert:areEqualInt(20, x);
 
 		# Verify check() is evaluated exactly once in 3-arg unless.
 		local Int is evals: 0;
 		local Int is branch: 0;
-		unless(check: {
+		unless {
 			evals: evals + 1;
 			return false;
-		}, then: {
+		} then {
 			branch: 1;
-		}, else: {
+		} else {
 			branch: 2;
-		});
+		}
 		Assert:areEqualInt(1, evals);
 		Assert:areEqualInt(1, branch);
 	}
 
 	Function is testLoopHelpers(){
 		local Int is sumTimes: 0;
-		times(count: 4, worker: local Function(Int is i){
+		times 4 { (Int is i)
 			sumTimes: sumTimes + i;
-		});
+		}
 		Assert:areEqualInt(6, sumTimes);
 
 		local Int is sumRange: 0;
-		range(start: 2, end: 5, worker: local Function(Int is i){
+		range 2 5 { (Int is i)
 			sumRange: sumRange + i;
-		});
+		}
 		Assert:areEqualInt(9, sumRange);
 
 		local Int is sumDown: 0;
-		rangeStep(start: 6, end: 0, step: -2, worker: local Function(Int is i){
+		rangeStep 6 0 (-2) { (Int is i)
 			sumDown: sumDown + i;
-		});
+		}
 		Assert:areEqualInt(12, sumDown);
 
 		local Int is ticks: 0;
-		forever(worker: local Function of Boolean(){
+		forever { () of Boolean
 			ticks: ticks + 1;
 			return ticks < 3;
-		});
+		}
 		Assert:areEqualInt(3, ticks);
 	}
 
