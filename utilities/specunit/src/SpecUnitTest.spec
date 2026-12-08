@@ -103,7 +103,7 @@ Class is SpecUnitTest{
 	##
 	## @return: The test description.
 	Function of String is description(){
-		return 'Unit test: ' . :name() . ' has ' . (:methodCount() as String) . ' tests';
+		return "Unit test: {{:name()}} has {{:methodCount()}} tests";
 	}
 
 	## The number of test methods this class declares or inherits.

@@ -256,7 +256,7 @@ Class is BadUnscopedParallelRun{
 			eachSum: eachSum + n;
 		});
 		local Flow of String is mapped: tracked:map(transform: local Function of String(Int is n){
-			return 'item-' . (n as String);
+			return "item-{{n}}";
 		});
 		local Flow of String is finalFlow: mapped:buffer(capacity: 2):onCompletion(action: local Function(){
 			completed: true;

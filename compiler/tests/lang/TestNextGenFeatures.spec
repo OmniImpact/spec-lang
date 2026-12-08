@@ -16,7 +16,7 @@ Class of SpecUnitTest is TestNextGenFeatures{
 
 	## Helper method demonstrating default parameter values and call-site reordering.
 	local Function of String is greet(String is name, String is prefix: 'Hello', String is suffix: '!'){
-		return prefix . ', ' . name . suffix;
+		return "{{prefix}}, {{name}}{{suffix}}";
 	}
 
 	## Helper method demonstrating multiple numeric default parameters.

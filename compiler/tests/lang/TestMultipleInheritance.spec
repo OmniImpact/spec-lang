@@ -52,10 +52,10 @@ Class of NamedContract, IdentifiableContract is ServiceAccount{
 	replace Int is id: 9001;
 
 	replace Function of String is describe(){
-		return name . ' (ID: ' . id . ')';
+		return "{{name}} (ID: {{id}})";
 	}
 
 	replace Function of String is getTag(){
-		return '[' . name . ']';
+		return "[{{name}}]";
 	}
 }

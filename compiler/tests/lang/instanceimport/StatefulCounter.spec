@@ -22,6 +22,6 @@ Class is StatefulCounter{
 	}
 
 	Function of String is report(){
-		return label . '=' . (:n as String);
+		return "{{label}}={{:n}}";
 	}
 }

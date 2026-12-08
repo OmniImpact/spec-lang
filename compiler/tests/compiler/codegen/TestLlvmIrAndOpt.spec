@@ -53,8 +53,8 @@ Class of SpecUnitTest is TestLlvmIrAndOpt{
 	Function is testEndToEndLlvmCompileAndRun(){
 		local String is tmp: Uri:systemTempDir();
 		local String is pid: Process:getPid() as String;
-		local String is specPath: tmp . '/spec_llvm_e2e_' . pid . '.spec';
-		local String is llPath: tmp . '/spec_llvm_e2e_' . pid . '.ll';
+		local String is specPath: "{{tmp}}/spec_llvm_e2e_{{pid}}.spec";
+		local String is llPath: "{{tmp}}/spec_llvm_e2e_{{pid}}.ll";
 		local String is binPath: tmp . '/spec_llvm_e2e_' . pid;
 		if { Process:osName() == 'windows' } then {
 			binPath: binPath . '.exe';
@@ -105,8 +105,8 @@ Class of SpecUnitTest is TestLlvmIrAndOpt{
 	Function is testContainersClosuresAndArcLlvm(){
 		local String is tmp: Uri:systemTempDir();
 		local String is pid: Process:getPid() as String;
-		local String is specPath: tmp . '/spec_llvm_cca_' . pid . '.spec';
-		local String is llPath: tmp . '/spec_llvm_cca_' . pid . '.ll';
+		local String is specPath: "{{tmp}}/spec_llvm_cca_{{pid}}.spec";
+		local String is llPath: "{{tmp}}/spec_llvm_cca_{{pid}}.ll";
 		local String is binPath: tmp . '/spec_llvm_cca_' . pid;
 		if { Process:osName() == 'windows' } then {
 			binPath: binPath . '.exe';
@@ -162,8 +162,8 @@ Class of SpecUnitTest is TestLlvmIrAndOpt{
 	Function is testClosureCapturesAndMatchLlvm(){
 		local String is tmp: Uri:systemTempDir();
 		local String is pid: Process:getPid() as String;
-		local String is specPath: tmp . '/spec_llvm_mcap_' . pid . '.spec';
-		local String is llPath: tmp . '/spec_llvm_mcap_' . pid . '.ll';
+		local String is specPath: "{{tmp}}/spec_llvm_mcap_{{pid}}.spec";
+		local String is llPath: "{{tmp}}/spec_llvm_mcap_{{pid}}.ll";
 		local String is binPath: tmp . '/spec_llvm_mcap_' . pid;
 		if { Process:osName() == 'windows' } then {
 			binPath: binPath . '.exe';
@@ -226,8 +226,8 @@ Class of SpecUnitTest is TestLlvmIrAndOpt{
 	Function is testEnumsInheritanceAndEachLlvm(){
 		local String is tmp: Uri:systemTempDir();
 		local String is pid: Process:getPid() as String;
-		local String is specPath: tmp . '/spec_llvm_adt_' . pid . '.spec';
-		local String is llPath: tmp . '/spec_llvm_adt_' . pid . '.ll';
+		local String is specPath: "{{tmp}}/spec_llvm_adt_{{pid}}.spec";
+		local String is llPath: "{{tmp}}/spec_llvm_adt_{{pid}}.ll";
 		local String is binPath: tmp . '/spec_llvm_adt_' . pid;
 		if { Process:osName() == 'windows' } then {
 			binPath: binPath . '.exe';
@@ -308,10 +308,10 @@ Class of SpecUnitTest is TestLlvmIrAndOpt{
 	Function is testSysinternalPluginsLlvm(){
 		local String is tmp: Uri:systemTempDir();
 		local String is pid: Process:getPid() as String;
-		local String is specPath: tmp . '/spec_llvm_sys_' . pid . '.spec';
-		local String is llPath: tmp . '/spec_llvm_sys_' . pid . '.ll';
+		local String is specPath: "{{tmp}}/spec_llvm_sys_{{pid}}.spec";
+		local String is llPath: "{{tmp}}/spec_llvm_sys_{{pid}}.ll";
 		local String is binPath: tmp . '/spec_llvm_sys_' . pid;
-		local String is dataPath: tmp . '/spec_llvm_sys_data_' . pid . '.txt';
+		local String is dataPath: "{{tmp}}/spec_llvm_sys_data_{{pid}}.txt";
 		if { Process:osName() == 'windows' } then {
 			binPath: binPath . '.exe';
 		}
@@ -363,8 +363,8 @@ Class of SpecUnitTest is TestLlvmIrAndOpt{
 	Function is testVtableDispatchAndUsingAsLlvm(){
 		local String is tmp: Uri:systemTempDir();
 		local String is pid: Process:getPid() as String;
-		local String is specPath: tmp . '/spec_llvm_vt_' . pid . '.spec';
-		local String is llPath: tmp . '/spec_llvm_vt_' . pid . '.ll';
+		local String is specPath: "{{tmp}}/spec_llvm_vt_{{pid}}.spec";
+		local String is llPath: "{{tmp}}/spec_llvm_vt_{{pid}}.ll";
 		local String is binPath: tmp . '/spec_llvm_vt_' . pid;
 		if { Process:osName() == 'windows' } then {
 			binPath: binPath . '.exe';
@@ -421,7 +421,7 @@ Class of SpecUnitTest is TestLlvmIrAndOpt{
 		local String is srcDir: tmp . '/spec_llvm_p7_' . pid;
 		local String is helperPath: srcDir . '/MathHelper.spec';
 		local String is specPath: srcDir . '/LlvmP7.spec';
-		local String is llPath: tmp . '/spec_llvm_p7_' . pid . '.ll';
+		local String is llPath: "{{tmp}}/spec_llvm_p7_{{pid}}.ll";
 		local String is binPath: tmp . '/spec_llvm_p7_bin_' . pid;
 		if { Process:osName() == 'windows' } then {
 			binPath: binPath . '.exe';
@@ -492,8 +492,8 @@ Class is LlvmP7{
 	Function is testHeldMembersAndReflectionLlvm(){
 		local String is tmp: Uri:systemTempDir();
 		local String is pid: Process:getPid() as String;
-		local String is specPath: tmp . '/spec_llvm_p8_' . pid . '.spec';
-		local String is llPath: tmp . '/spec_llvm_p8_' . pid . '.ll';
+		local String is specPath: "{{tmp}}/spec_llvm_p8_{{pid}}.spec";
+		local String is llPath: "{{tmp}}/spec_llvm_p8_{{pid}}.ll";
 		local String is binPath: tmp . '/spec_llvm_p8_' . pid;
 		if { Process:osName() == 'windows' } then {
 			binPath: binPath . '.exe';
@@ -609,8 +609,8 @@ Class is LlvmP8{
 	Function is testArcDestructionAndPoolLlvm(){
 		local String is tmp: Uri:systemTempDir();
 		local String is pid: Process:getPid() as String;
-		local String is specPath: tmp . '/spec_llvm_p9_' . pid . '.spec';
-		local String is llPath: tmp . '/spec_llvm_p9_' . pid . '.ll';
+		local String is specPath: "{{tmp}}/spec_llvm_p9_{{pid}}.spec";
+		local String is llPath: "{{tmp}}/spec_llvm_p9_{{pid}}.ll";
 		local String is binPath: tmp . '/spec_llvm_p9_bin_' . pid;
 		if { Process:osName() == 'windows' } then {
 			binPath: binPath . '.exe';
@@ -696,9 +696,9 @@ Class is LlvmP9{
 	Function is testAnyBoxingRttiCastsAndCallbacksLlvm(){
 		local String is tmp: Uri:systemTempDir();
 		local String is pid: Process:getPid() as String;
-		local String is specPath: tmp . '/spec_llvm_p10_' . pid . '.spec';
-		local String is llPath: tmp . '/spec_llvm_p10_' . pid . '.ll';
-		local String is dataPath: tmp . '/spec_llvm_p10_data_' . pid . '.txt';
+		local String is specPath: "{{tmp}}/spec_llvm_p10_{{pid}}.spec";
+		local String is llPath: "{{tmp}}/spec_llvm_p10_{{pid}}.ll";
+		local String is dataPath: "{{tmp}}/spec_llvm_p10_data_{{pid}}.txt";
 		local String is binPath: tmp . '/spec_llvm_p10_' . pid;
 		if { Process:osName() == 'windows' } then {
 			binPath: binPath . '.exe';
@@ -825,8 +825,8 @@ Class is LlvmP10{
 	Function is testNewSimdIntrinsicsLlvmLowering(){
 		local String is tmp: Uri:systemTempDir();
 		local String is pid: Process:getPid() as String;
-		local String is specPath: tmp . '/spec_llvm_simd_' . pid . '.spec';
-		local String is llPath: tmp . '/spec_llvm_simd_' . pid . '.ll';
+		local String is specPath: "{{tmp}}/spec_llvm_simd_{{pid}}.spec";
+		local String is llPath: "{{tmp}}/spec_llvm_simd_{{pid}}.ll";
 		local String is binPath: tmp . '/spec_llvm_simd_' . pid;
 		if { Process:osName() == 'windows' } then {
 			binPath: binPath . '.exe';

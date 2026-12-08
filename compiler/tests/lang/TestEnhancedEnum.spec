@@ -135,7 +135,7 @@ Enum is Expr {
 	String is file: 'main.spec';
 
 	Function of String is describe(){
-		return name() . ' at ' . file . ':' . line;
+		return "{{name()}} at {{file}}:{{line}}";
 	}
 
 	Function of Expr is withLine(Int is newLine){

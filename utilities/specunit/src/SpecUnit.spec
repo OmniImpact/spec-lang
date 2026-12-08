@@ -154,7 +154,7 @@ Class is SpecTestUi{
 				boxes: boxes . '□';
 			}
 		}
-		local String is rt: (activeCount as String) . '/' . (n as String) . ' active';
+		local String is rt: "{{activeCount}}/{{n}} active";
 		wSec:updateText(index: wBarSlot, text: boxes, rightText: rt);
 	}
 
@@ -163,7 +163,7 @@ Class is SpecTestUi{
 		local Float is s2: if({ total > 0 }, { (:startedCount as Float) / (total as Float) }, { 1.0 });
 		if { s1 > 1.0 } then { s1: 1.0; }
 		if { s2 > 1.0 } then { s2: 1.0; }
-		local String is msg: (:completedCount as String) . '/' . (:total as String) . ' suites · ' . (:testsCompleted as String) . '/' . (:testsTotal as String) . ' tests (' . (:failedCount as String) . ' failed)';
+		local String is msg: "{{:completedCount}}/{{:total}} suites · {{:testsCompleted}}/{{:testsTotal}} tests ({{:failedCount}} failed)";
 		pSec:updateProgress(index: pSlot, text: msg, stage1: s1, stage2: s2);
 	}
 
@@ -248,7 +248,7 @@ Class is SpecTestUi{
 			local String is rt: if({ passed }, { 'passed' }, { 'failed' });
 			if { ui:directOutput } then {
 				local Int is pct: if({ total > 0 }, { (completedCount * 100) / total }, { 100 });
-				rt: rt . ' · ' . (pct as String) . '% (' . (:completedCount as String) . '/' . (:total as String) . ')';
+				rt: "{{rt}} · {{pct}}% ({{:completedCount}}/{{:total}})";
 			}
 			local String is badge: if({ passed }, { '●' }, { '✘' });
 			local CleoColor is c: if({ passed }, { CleoColor:ansi(code: 255) }, { CleoColor:ansi(code: 242) });
@@ -277,14 +277,14 @@ Class is SpecTestUi{
 		local Int is whole: ms / 1000;
 		local Int is frac: (ms % 1000) / 10;
 		local String is fStr: if({ frac < 10 }, { '0' . (frac as String) }, { (frac as String) });
-		return (whole as String) . '.' . fStr . 's';
+		return "{{whole}}.{{fStr}}s";
 	}
 
 	Function of String is fmtMb(Int is kb){
 		local Int is mb10: (kb * 10) / 1024;
 		local Int is whole: mb10 / 10;
 		local Int is frac: mb10 % 10;
-		return (whole as String) . '.' . (frac as String) . ' MB';
+		return "{{whole}}.{{frac}} MB";
 	}
 
 	Function is showResults(Int is wallMs){
@@ -851,7 +851,7 @@ Class is SpecUnit{
 		if { timeoutTool == '' } then {
 			return cmd;
 		}
-		return timeoutTool . ' --kill-after=5 ' . (timeoutSec as String) . 's ' . cmd;
+		return "{{timeoutTool}} --kill-after=5 {{timeoutSec}}s {{cmd}}";
 	}
 
 	## Parses `[PASS]` and `[FAIL]` counts from SpecUnit suite output.
@@ -928,7 +928,7 @@ Class is SpecUnit{
 		if { item:kind == 'run-fail' } then {
 			if { timedOut } then {
 				passed: false;
-				note: 'timed out after ' . (timeoutSec as String) . 's (killed)';
+				note: "timed out after {{timeoutSec}}s (killed)";
 			} else {
 				if { rStatus == 0 } then {
 					passed: false;
@@ -949,14 +949,14 @@ Class is SpecUnit{
 			tFailed: counts:get(index: 1);
 			if { timedOut } then {
 				passed: false;
-				note: 'timed out after ' . (timeoutSec as String) . 's (killed)';
+				note: "timed out after {{timeoutSec}}s (killed)";
 			} else {
 				if { passed && !out:contains(needle: 'SpecUnit') } then {
 					passed: false;
 					note: 'exited 0 but produced no SpecUnit report table';
 				}
 				if { !passed && note == '' } then {
-					note: 'exit ' . (rStatus as String) . ' — ' . :firstLine(text: out);
+					note: "exit {{rStatus}} — {{:firstLine(text: out)}}";
 				}
 			}
 		}
@@ -988,7 +988,7 @@ Class is SpecUnit{
 		local String is note: '';
 		if { cStatus == 124 || cStatus == 137 } then {
 			passed: false;
-			note: 'compilation timed out after ' . (timeoutSec as String) . 's (killed)';
+			note: "compilation timed out after {{timeoutSec}}s (killed)";
 		} else {
 			if { cStatus == 0 } then {
 				passed: false;
@@ -1020,7 +1020,7 @@ Class is SpecUnit{
 	## The flat work path for one item's artifacts: pid + queue
 	## index + stem keeps concurrent compiles collision-free.
 	Function of String is workPath(String is suffix, Int is idx, String is stem){
-		return Uri:systemTempDir() . '/specrun_' . (Process:getPid() as String) . '_' . (idx as String) . '_' . stem . suffix;
+		return "{{Uri:systemTempDir()}}/specrun_{{Process:getPid()}}_{{idx}}_{{stem}}{{suffix}}";
 	}
 
 	## The report: failed items' evidence printed (if any), then the CI exit.

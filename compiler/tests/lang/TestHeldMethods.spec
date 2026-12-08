@@ -57,7 +57,7 @@ Class is HeldMath{
 
 	held Function of String is describe(Int is n){
 		# A held function calling a sibling held function.
-		return 'n=' . (HeldMath:triple(n: n) as String);
+		return "n={{HeldMath:triple(n: n)}}";
 	}
 
 	held Function of HeldCounter is freshCounter(){

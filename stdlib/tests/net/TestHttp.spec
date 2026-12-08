@@ -98,7 +98,7 @@ Class of SpecUnitTest is TestHttp{
 				}
 			});
 
-			local String is baseUrl: 'http://127.0.0.1:' . (port as String);
+			local String is baseUrl: "http://127.0.0.1:{{port}}";
 			local Task of HttpResponse is t1: Http:get(
 				scope: scope,
 				url: baseUrl . '/old',

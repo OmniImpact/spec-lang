@@ -73,7 +73,7 @@ Class is AssertHelper{
 
 	Function of String is workPath(String is suffix, String is stem){
 		local String is dir: :resolveTempDir();
-		return dir . '/spec_assert_' . (Process:getPid() as String) . '_' . stem . suffix;
+		return "{{dir}}/spec_assert_{{Process:getPid()}}_{{stem}}{{suffix}}";
 	}
 
 	Function of CheckRecord is runSnippetCheck(String is source, String is expect, Boolean is expectZeroExit){

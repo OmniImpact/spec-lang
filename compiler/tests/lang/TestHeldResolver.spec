@@ -48,7 +48,7 @@ Class is HeldEntry{
 	}
 
 	replace Function of String is toString(){
-		return 'Entry(' . name . ')';
+		return "Entry({{name}})";
 	}
 }
 

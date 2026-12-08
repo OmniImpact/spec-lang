@@ -32,7 +32,7 @@ Class of SpecUnitTest is TestLlvmSmoke{
 	Function is testClangCompilesMinimalLlvmIr(){
 		local String is tmp: Uri:systemTempDir();
 		local String is pid: Process:getPid() as String;
-		local String is llPath: tmp . '/spec_llvm_smoke_' . pid . '.ll';
+		local String is llPath: "{{tmp}}/spec_llvm_smoke_{{pid}}.ll";
 		local String is binPath: tmp . '/spec_llvm_smoke_' . pid;
 		if { Process:osName() == 'windows' } then {
 			binPath: binPath . '.exe';

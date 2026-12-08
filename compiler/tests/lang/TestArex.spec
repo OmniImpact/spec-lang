@@ -396,7 +396,7 @@ Class of SpecUnitTest is TestArex{
 						input: '[10] + [20]',
 						pattern: numPat,
 						replacer: local Function of Str(Str is m, Int is start, Int is end){
-							return '<' . (m as String) . '>';
+							return "<{{m}}>";
 						},
 						result: local Function(Str is out){
 							ch3:send(item: out);

@@ -5,6 +5,7 @@ Class of LintRule is TemplateStringRule{
 	replace [String] is namespace: ['base', 'tooling', 'lint', 'rules'];
 
 	merge [[String]] is using: [
+		['base', 'text', TextEdit],
 		['base', 'tooling', 'lint', [LintRule, SourceMasker]]
 	];
 
@@ -28,6 +29,129 @@ Class of LintRule is TemplateStringRule{
 
 	replace Function of Boolean is isWarning(){
 		return false;
+	}
+
+	replace Function of Boolean is canFix(){
+		return true;
+	}
+
+	local Function of String is tryConvertConcatToTemplate(String is rawExpr){
+		local [String] is parts: [];
+		local Int is start: 0;
+		local Int is parenD: 0;
+		local Int is brackD: 0;
+		local Boolean is inSingle: false;
+		local Boolean is inDouble: false;
+		local Int is n: rawExpr:length();
+		local Int is i: 0;
+		while { i < n } {
+			local String is ch: rawExpr:charAt(index: i, default: '');
+			if { inSingle } then {
+				if { ch == "\\" } then { return ''; }
+				if { ch == "'" } then { inSingle: false; }
+			} else {
+				if { inDouble } then {
+					return '';
+				} else {
+					if { ch == "'" } then {
+						inSingle: true;
+					} else {
+						if { ch == '"' } then {
+							return '';
+						} else {
+							if { ch == '(' } then { parenD: parenD + 1; }
+							if { ch == ')' } then { parenD: parenD - 1; }
+							if { ch == '[' } then { brackD: brackD + 1; }
+							if { ch == ']' } then { brackD: brackD - 1; }
+							if { parenD == 0 && brackD == 0 && ch == '.' && i > 0 && i + 1 < n } then {
+								local String is prevCh: rawExpr:charAt(index: i - 1, default: '');
+								local String is nextCh: rawExpr:charAt(index: i + 1, default: '');
+								if { prevCh == ' ' && nextCh == ' ' } then {
+									parts:push(item: rawExpr:substring(start: start, end: i):trim());
+									start: i + 1;
+								}
+							}
+						}
+					}
+				}
+			}
+			i: i + 1;
+		}
+		if { inSingle || inDouble || parenD != 0 || brackD != 0 } then { return ''; }
+		parts:push(item: rawExpr:substring(start: start, end: n):trim());
+		if { parts:length() < 2 } then { return ''; }
+
+		local Array of String is outParts: Array();
+		local Int is litCount: 0;
+		local Int is exprCount: 0;
+		times parts:length() { (Int is pi)
+			local String is part: parts:get(index: pi);
+			if { part == '' } then { return ''; }
+			local Int is plen: part:length();
+			if { plen >= 2 && part:startsWith(prefix: "'") && part:endsWith(suffix: "'") } then {
+				local String is inner: part:substring(start: 1, end: plen - 1);
+				if { inner:contains(needle: '"') || inner:contains(needle: '{{') || inner:contains(needle: "'") || inner:contains(needle: "\\") } then {
+					return '';
+				}
+				outParts:add(item: inner);
+				litCount: litCount + 1;
+			} else {
+				if { part:contains(needle: '"') || part:contains(needle: "'") || part:contains(needle: '{') || part:contains(needle: '}') } then {
+					return '';
+				}
+				local String is cleanPart: part;
+				if { cleanPart:startsWith(prefix: '(') && cleanPart:endsWith(suffix: ' as String)') } then {
+					cleanPart: cleanPart:substring(start: 1, end: cleanPart:length() - 11):trim();
+				}
+				outParts:add(item: '{{' . cleanPart . '}}');
+				exprCount: exprCount + 1;
+			}
+		}
+		if { litCount == 0 || exprCount == 0 } then { return ''; }
+		return '"' . outParts:join(separator: '') . '"';
+	}
+
+	replace Function of [LintFix] is collectFixes(String is source, ProgramNode is program, [LintIssue] is issues){
+		local [LintFix] is fixes: [];
+		local Array of String is srcLines: source:lines();
+		times issues:length() { (Int is ii)
+			local LintIssue is iss: issues:get(index: ii);
+			if { iss:message:startsWith(prefix: 'Consider using a template string') && iss:line >= 1 && iss:line <= srcLines:length() } then {
+				local String is line: srcLines:get(index: iss:line - 1);
+				if { line:contains(needle: ' . ') && line:trim():endsWith(suffix: ';') } then {
+					local Int is semiPos: line:length() - 1;
+					while { semiPos > 0 && line:charAt(index: semiPos, default: '') != ';' } {
+						semiPos: semiPos - 1;
+					}
+					local Int is rhsStart: -1;
+					local Int is retPos: line:indexOf(search: 'return ', default: -1);
+					if { retPos >= 0 && retPos < semiPos } then {
+						rhsStart: retPos + 7;
+					} else {
+						local Int is colPos: line:indexOf(search: ': ', default: -1);
+						if { colPos >= 0 && colPos < semiPos } then {
+							local String is beforeCol: line:substring(start: 0, end: colPos);
+							if { !beforeCol:contains(needle: '(') } then {
+								rhsStart: colPos + 2;
+							}
+						}
+					}
+					if { rhsStart >= 0 && rhsStart < semiPos } then {
+						local String is rawExpr: line:substring(start: rhsStart, end: semiPos);
+						local String is tpl: tryConvertConcatToTemplate(rawExpr: rawExpr);
+						if { tpl != '' } then {
+							fixes:push(item: LintFix(
+								ruleId: id(),
+								title: 'Convert string concatenation to template string',
+								safe: true,
+								edits: [TextEdit(startLine: iss:line, startCol: rhsStart, endLine: iss:line, endCol: semiPos, newText: tpl)]
+							));
+						}
+					}
+				}
+			}
+		}
+		return fixes;
 	}
 
 	local Function of Int is countStrLits(Expression is expr){

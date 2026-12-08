@@ -18,7 +18,7 @@ Class of SpecUnitTest is TestSysAndData{
 	];
 
 	Function is testFileStreamAndDirAndPath(){
-		local String is baseDir: Uri:systemTempDir() . '/spec_sys_test_' . (Process:getPid() as String);
+		local String is baseDir: "{{Uri:systemTempDir()}}/spec_sys_test_{{Process:getPid()}}";
 		local String is subDir: Path:join(a: baseDir, b: 'nested/leaf');
 		Assert:isTrue(Dir:makeDirAll(path: subDir));
 		Assert:isTrue(Dir:isDir(path: subDir));
@@ -74,7 +74,7 @@ Class of SpecUnitTest is TestSysAndData{
 		Assert:areEqualInt(2000, bad:getYear());
 
 		# Logger level filtering + file sink
-		local String is logPath: Uri:systemTempDir() . '/spec_log_test_' . (Process:getPid() as String) . '.log';
+		local String is logPath: "{{Uri:systemTempDir()}}/spec_log_test_{{Process:getPid()}}.log";
 		File:fileRemove(path: logPath, onError: local Function(SpecError of FileError is _e){});
 		local Logger is logger: (tag: 'net', minLevel: 2, filePath: logPath);
 		logger:info(message: 'should-skip');

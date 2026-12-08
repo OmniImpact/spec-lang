@@ -29,7 +29,7 @@ Class of SpecUnitTest is TestLazy{
 		local String is msg: lazy({
 			local Int is step: c:bump(delta: base);
 			step: step + 10;
-			return 'val=' . (step as String);
+			return "val={{step}}";
 		});
 		Assert:areEqualInt(0, c:calls);
 		Assert:areEqualString('val=15', msg);
@@ -55,7 +55,7 @@ Class of SpecUnitTest is TestLazy{
 		local LazyCounter is c: ();
 		local String is s: lazy({
 			local Int is n: c:bump(delta: 7);
-			return 'init-' . (n as String);
+			return "init-{{n}}";
 		});
 		Assert:areEqualString('init-7', s);
 		Assert:areEqualInt(1, c:calls);

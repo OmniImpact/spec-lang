@@ -671,8 +671,8 @@ Class is SpecBuild{
 				}
 			} else {
 				local String is dmgPath: output . '.dmg';
-				local String is stageDir: Uri:systemTempDir() . '/specbuild_dmg_' . (Process:getPid() as String);
-				local String is icnsPath: builtAppBundle . '/Contents/Resources/' . name . '.icns';
+				local String is stageDir: "{{Uri:systemTempDir()}}/specbuild_dmg_{{Process:getPid()}}";
+				local String is icnsPath: "{{builtAppBundle}}/Contents/Resources/{{name}}.icns";
 				local String is dmgCmd: 'rm -rf "$3" "$3.mnt" "$2" "$2.rw.dmg" && mkdir -p "$3" && cp -R "$1" "$3/" && ln -s /Applications "$3/Applications"; '
 					. 'if [ -f "$5" ]; then '
 					. 'cp -f "$5" "$3/.VolumeIcon.icns" && '
@@ -911,13 +911,13 @@ Class is SpecBuild{
 				ico:appendString(value: dibBlobs:get(index: di));
 				di: di + 1;
 			}
-			icoPath: tmpDir . '/spec_icon_' . pidStr . '.ico';
+			icoPath: "{{tmpDir}}/spec_icon_{{pidStr}}.ico";
 			if { !fileWrite(path: icoPath, content: ico:toString()) } then { return ''; }
 			tempIco: true;
 		}
 
-		local String is rcPath: tmpDir . '/spec_icon_' . pidStr . '.rc';
-		local String is resPath: tmpDir . '/spec_icon_' . pidStr . '.res.o';
+		local String is rcPath: "{{tmpDir}}/spec_icon_{{pidStr}}.rc";
+		local String is resPath: "{{tmpDir}}/spec_icon_{{pidStr}}.res.o";
 		local String is icoEsc: icoPath:replaceAll(search: '\\', replacement: '/');
 		if { !fileWrite(path: rcPath, content: '1 ICON "' . icoEsc . '"' . "\n") } then {
 			if { tempIco } then { fileRemove(path: icoPath, onError: local Function(SpecError of FileError is _e){}); }
@@ -998,11 +998,11 @@ Class is SpecBuild{
 			local Int is sz: sizes:get(index: si, default: 0);
 			local String is tag: tags:get(index: si, default: '');
 			local String is szStr: sz as String;
-			local String is pngPath: tmpDir . '/spec_icon_' . pidStr . '_' . szStr . '.png';
+			local String is pngPath: "{{tmpDir}}/spec_icon_{{pidStr}}_{{szStr}}.png";
 			local Boolean is madePng: false;
 			if { svgText != '' } then {
 				local SvgBitmap is bmp: SvgRenderer:shared:rasterize(svgSrc: svgText, widthPx: sz, heightPx: sz);
-				local String is tgaPath: tmpDir . '/spec_icon_' . pidStr . '_' . szStr . '.tga';
+				local String is tgaPath: "{{tmpDir}}/spec_icon_{{pidStr}}_{{szStr}}.tga";
 				if { :writeTgaFromBitmap(bmp: bmp, tgaPath: tgaPath) } then {
 					local Int is sc: Process:execute(command: '/bin/sh', args: Array(['-c', 'sips -s format png "$1" --out "$2" >/dev/null 2>&1', '_', tgaPath, pngPath]));
 					fileRemove(path: tgaPath, onError: local Function(SpecError of FileError is _e){});
@@ -1088,7 +1088,7 @@ Class is SpecBuild{
 
 		local Boolean is hasIcon: false;
 		if { iconPath != '' && fileExists(path: iconPath) } then {
-			local String is destIcns: resDir . '/' . name . '.icns';
+			local String is destIcns: "{{resDir}}/{{name}}.icns";
 			hasIcon: :buildMacosIcns(iconPath: iconPath, destIcns: destIcns);
 		}
 
@@ -1239,7 +1239,7 @@ Class is SpecBuild{
 		}
 		local String is appsDir: home . '/Applications';
 		Process:execute(command: 'mkdir', args: Array(['-p', appsDir]));
-		local String is bundlePath: appsDir . '/' . name . '.app';
+		local String is bundlePath: "{{appsDir}}/{{name}}.app";
 		if { !:packageMacosAppBundle(
 			bundlePath: bundlePath,
 			name: name,
@@ -1390,7 +1390,7 @@ Class is SpecBuild{
 			local String is iconSubDir: if({ isSvg }, { iconRootDir . '/scalable/apps' }, { iconRootDir . '/256x256/apps' });
 			local String is iconExt: if({ isSvg }, { '.svg' }, { '.png' });
 			Process:execute(command: 'mkdir', args: Array(['-p', iconSubDir]));
-			local String is destIcon: iconSubDir . '/' . name . iconExt;
+			local String is destIcon: "{{iconSubDir}}/{{name}}{{iconExt}}";
 			Process:execute(command: 'cp', args: Array(['-f', iconPath, destIcon]));
 			iconEntry: destIcon;
 		}
@@ -1451,7 +1451,7 @@ Class is SpecBuild{
 				ci: ci + 1;
 			}
 			xml: xml . "</mime-info>\n";
-			local String is mimeXmlPath: mimePkgDir . '/' . name . '.xml';
+			local String is mimeXmlPath: "{{mimePkgDir}}/{{name}}.xml";
 			File:fileWrite(path: mimeXmlPath, content: xml, onSuccess: {}, onError: {});
 			Process:execute(command: 'update-mime-database', args: Array([mimeRootDir]));
 		}

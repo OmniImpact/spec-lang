@@ -77,9 +77,9 @@ Class of SpecUnitTest is TestSpecLsp{
 
 		local String is pid: Process:getPid() as String;
 		local String is tmpDir: :dirOf(path: Uri:tempFile());
-		local String is samplePath: tmpDir . '/speclsp_sample_' . pid . '.spec';
-		local String is inPath: tmpDir . '/speclsp_in_' . pid . '.bin';
-		local String is outPath: tmpDir . '/speclsp_out_' . pid . '.bin';
+		local String is samplePath: "{{tmpDir}}/speclsp_sample_{{pid}}.spec";
+		local String is inPath: "{{tmpDir}}/speclsp_in_{{pid}}.bin";
+		local String is outPath: "{{tmpDir}}/speclsp_out_{{pid}}.bin";
 
 		local String is sampleSrc: "Class is Foo{\n\tFunction of Int is bar(Int is x){\n\t\treturn x + 1;\n\t}\n\tFunction is main(){\n\t\tlocal Int is v: bar(x: 2);\n\t}\n}\n";
 		fileWrite(path: samplePath, content: sampleSrc, onSuccess: {}, onError: {});
