@@ -31,9 +31,9 @@ Spec separates raw UTF-8 byte operations from Unicode scalar-value (rune) indexi
 
 Spec prohibits `null` references. Fallible operations and finite state machines use explicit algebraic types instead of sentinel values or unchecked exceptions:
 
-- [`Enum`](Enum.spec) — Base class for both value enums (`Enum of String is ...`) and tagged-union sum types (`Some(T is value), None`). Exhaustively dispatched with `match(on:, when:)`.
+- [`Enum`](Enum.spec) — Base class for both value enums (`Enum of String is ...`) and tagged-union sum types (`Some(T is value), None`). Exhaustively dispatched with `match val when [ ... ]`.
 - [`SpecError`](SpecError.spec) — Structured error currency carrying a typed `kind` enum, human-readable `description`, and captured stack trace.
-- [`Result`](Result.spec) (`Result[T, E: Any]`) — Synchronous result-return enum with variants `Ok(T is value)` and `Err(SpecError of E is error)`, consumed via `match` or `try(...)`.
+- [`Result`](Result.spec) (`Result[T, E: Any]`) — Synchronous result-return enum with variants `Ok(T is value)` and `Err(SpecError of E is error)`, consumed via `match` or `try { ... } guard { ... }`.
 
 ---
 
@@ -50,11 +50,11 @@ merge [[String]] is using: [
 Enum is Mode { EDIT, PREVIEW, DIFF }
 
 local Mode is mode: Mode:EDIT;
-match(on: mode, when: [
+match mode when [
 	Mode:EDIT:    { line('Editing'); },
 	Mode:PREVIEW: { line('Previewing'); },
 	Mode:DIFF:    { line('Diffing'); }
-]);
+]
 ```
 
 ### Safe Unicode Slicing with [`String`](String.spec)

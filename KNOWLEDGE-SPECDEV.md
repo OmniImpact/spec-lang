@@ -399,15 +399,17 @@ legible, and fast:
       ['base', 'sys', as Loops()]
   ];
   ```
-  This brings `if`, `unless`, `try`, `noneOf`, `match`, `while`, `loop`, `repeat`, `until`, `times`, `range`, `downto`, `rangeStep`, `each`, and `forever` directly into bare scope. Avoid redundant qualifier prefixes (`Conditional:if`, `Loops:repeat`, `Loops:while`).
-- **Replace if-else cascades with `match` & `unless`/`noneOf`**:
-  - For discrete values, variant enums, or strings: `match(on: val, when: [ ... ])`.
-  - For multi-condition ladders: `match(when: [ { c1 }: { a1 }, { c2 }: { a2 }, else: { fallback } ])` (zero-allocation C11 else-if chain).
-  - Use `unless { cond } then { ... }` for negated guards and `noneOf(checks: [...])` for multi-flag false checks.
+  This brings `if`, `unless`, `try`, `noneOf`, `match`, `while`, `repeat`, `until`, `times`, `range`, `downto`, `rangeStep`, `each`, and `forever` directly into bare scope. Avoid redundant qualifier prefixes (`Conditional:if`, `Loops:repeat`, `Loops:while`).
+- **Replace if-else cascades with `else if`, `match`, & `unless`/`noneOf`**:
+  - For discrete values, variant enums, or strings: `match val when [ ... ]` (with optional `default { ... }`).
+  - For multi-condition ladders: `match [ { c1 }: { a1 }, { c2 }: { a2 }, else: { fallback } ]` (zero-allocation C11 else-if chain) or `if { c1 } then { a1 } else if { c2 } then { a2 } else { fallback }`.
+  - Use `unless { cond } then { ... }` for negated guards, `try { ... } guard { (SpecError is err) ... }` for unwind guards, and `noneOf(checks: [...])` for multi-flag false checks.
 - **Use dedicated loop structures**:
-  - `while { cond } { ... }` or scoped `while([Int is i: 0], { i < limit }, { ... i++; })` for stateful iteration.
-  - `times n { (Int is i) ... }`, `range start end { (Int is i) ... }`, `downto start end { (Int is i) ... }`, `rangeStep(start:, end:, step:, worker:)` for indexed ranges.
-  - `repeat n { ... }` for index-free count loops; `until { cond } { ... }` for post-test; `each(list:, action:)` for `[String]`; `forever(worker:)` for `Boolean`-terminated loops.
+  - `while { cond } { ... }` for stateful iteration (declare loop state as `local` variables before the loop).
+  - `times n { (Int is i) ... }`, `range start end { (Int is i) ... }`, `downto start end { (Int is i) ... }`, `rangeStep start end step { (Int is i) ... }` for indexed ranges.
+  - `repeat n { ... }` for index-free count loops; `until { cond } { ... }` for post-test; `each list { (String is s) ... }` for `[String]`; `forever { () of Boolean ... }` for `Boolean`-terminated loops.
+- **Target-typed shorthand initializers**:
+  - Prefer `Type is x: ()` / `Type is x: (k: v)` / `Type is x: (a, b)` over repeating `Type is x: Type(...)` (enforced by `PreferShorthandInitializerRule`).
 - **Enums, `held` constants, and UI composition**:
   - Use `Enum` (simple/value or payload sum types) and `held` constants over raw strings or magic numbers so `match` exhaustiveness and type checking catch drift at compile time.
   - Keep UI views composable: small `Node`/`Widget` subviews and private `local Function of Node` section builders, with MVVM separating `model/`, `util/`, `vm/`, and `view/`.

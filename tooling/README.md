@@ -11,7 +11,7 @@ Pure-Spec backing APIs for building, scaffolding, linting, testing, debugging, a
 | `base:tooling:build` | Manifest loading, compilation, `SPECBNDL` packing, and clean | `BuildManifest`, `BuildRunner`, `BuildResult` |
 | `base:tooling:init` | Application & library project scaffolding | `ProjectScaffolder`, `ScaffoldResult` |
 | `base:tooling:lint` | AST/source code-standards linter engine | `LintRunner`, `Linter`, `LintReport`, `LintFileResult`, `LintIssue`, `SourceMasker`, `FixApplier` |
-| `base:tooling:lint:rules` | Built-in reflection-discovered lint rules (37 rules) | `TabIndentationRule`, `BraceAlignmentRule`, `TemplateStringRule`, `EncourageAsConditionalRule`, etc. |
+| `base:tooling:lint:rules` | Built-in reflection-discovered lint rules (39 rules) | `EncourageInfixNotationRule`, `PreferShorthandInitializerRule`, `TabIndentationRule`, `TemplateStringRule`, etc. |
 | `base:tooling:unit` | Parallel test discovery & batch execution | `SpecUnitBatchRunner`, `SpecUnitBatchListener`, `SpecUnitSuiteWork`, `SpecUnitSuiteOutcome` |
 | `base:tooling:lsp` | In-process diagnostics, hover, go-to-definition, completions & JSON-RPC server | `SpecLanguageService`, `LspProtocol`, `SpecLspServer` |
 | `base:tooling:debug` | Pure-Spec DAP client driving `gdb -i dap` / `lldb-dap` (zero Python) | `DapClient`, `DapTransport`, `SpecValueFormatter`, `DapFrame`, `DapVariable`, `DapStopEvent` |
@@ -52,13 +52,13 @@ Output:line("Warnings: {{report:totalWarnings()}}, Notices: {{report:totalNotice
 
 ### 4. Run Unit Test Suites (`base:tooling:unit`)
 ```spec
-local SpecUnitBatchRunner is runner: SpecUnitBatchRunner();
+local SpecUnitBatchRunner is runner: ();
 local Array of SpecUnitSuiteWork is suites: runner:discoverDefaultDirs(root: 'examples/specterm');
 ```
 
 ### 5. In-Process Semantic Analysis (`base:tooling:lsp`)
 ```spec
-local SpecLanguageService is svc: SpecLanguageService();
+local SpecLanguageService is svc: ();
 svc:workspaceRoot: '/path/to/repo';
 local Array of String is diags: svc:openDocument(uri: 'file:///path/to/Main.spec', text: src);
 local String is hoverMd: svc:hoverAt(uri: 'file:///path/to/Main.spec', line0: 10, char0: 14);
@@ -67,7 +67,7 @@ local Array of String is items: svc:completionsAt(uri: 'file:///path/to/Main.spe
 
 ### 6. Debug a `--debug` Binary via DAP (`base:tooling:debug`)
 ```spec
-local DapClient is client: DapClient();
+local DapClient is client: ();
 client:start();
 client:initialize();
 client:launch(program: '/tmp/app_dbg', args: Array());

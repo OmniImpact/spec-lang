@@ -70,17 +70,18 @@ In Spec, `null` does not exist as a runtime value, pointer, or type:
 
 ### 4. Concurrency-First Iteration
 Spec has no primitive loop keywords (`while`, `for`, `do`). Iteration is decoupled into lifecycle objects or inlined scoped loops through the `Loops` provider (`['base', 'sys', as Loops()]`):
-- **`while { cond } { step }`**: The bare predicate loop (`as Function` infix call), inlined directly to native LLVM IR basic blocks with zero closures and zero heap allocations.
-- **`while([vars], { cond }, { step })`**: The scoped-variable loop. Variables are scoped strictly to the loop construct:
+- **`while { cond } { step }`**: The bare predicate loop (`as Function` infix call), inlined directly to native LLVM IR basic blocks with zero closures and zero heap allocations:
   ```spec
   replace [[String]] is using: [
   	['base', 'sys', as Loops()]
   ];
 
-  while([Int is i: 0, Int is total: 0], { i < 10 }, {
+  local Int is i: 0;
+  local Int is total: 0;
+  while { i < 10 } {
   	total: total + i;
   	i++;
-  });
+  }
   ```
 - **`repeat n { ... }`**: The fixed counting loop for index-independent repetitions:
   ```spec
@@ -92,7 +93,7 @@ Spec has no primitive loop keywords (`while`, `for`, `do`). Iteration is decoupl
   	deck:add(item: drawCard());
   }
   ```
-- **`times n { (Int is i) ... }`, `range start end { (Int is i) ... }`, `downto start end { (Int is i) ... }`, `rangeStep(start:, end:, step:, worker:)`, `each(list:, action:)`, `forever(worker:)`, and `until { cond } { step }`**: Complete zero-allocation loop combinators in `base:sys:Loops`.
+- **`times n { (Int is i) ... }`, `range start end { (Int is i) ... }`, `downto start end { (Int is i) ... }`, `rangeStep start end step { (Int is i) ... }`, `each list { (String is item) ... }`, `forever { () of Boolean ... }`, and `until { cond } { step }`**: Complete zero-allocation `as Function` infix loop combinators in `base:sys:Loops`.
 - **Mixed Scope & Operator Ergonomics**: Scoped loops freely read and mutate outer variables and collections, paired with prefix and postfix increment/decrement operators (`++`, `--`).
 - **`base:iterator:Loop`**: Implements `evaluate() -> Boolean` and `iteration(LoopControl is control) -> Boolean`. Returning `false` from `iteration` or `evaluate` cleanly terminates the loop.
 - **`base:iterator:LoopControl`**: Supports non-blocking halts (`stop()`) and asynchronous completion triggers (`onComplete`).
@@ -187,11 +188,11 @@ replace [[String]] is using: [
   	['base', 'sys', as Conditional()]
   ];
 
-  match(on: res, when: [
+  match res when [
   	Result:Ok: { (String is data) line("Success: {{data}}"); },
   	Result:Err: { (Int is code, String is msg) line("Error {{code}}: {{msg}}"); },
   	Result:Pending: { line("Pending..."); }
-  ]);
+  ]
   ```
 
 - **Held Members (Class-Scoped State)**: One copy per class, reached through the class-name prefix; lazily constructed behind a CAS once-guard with pointer identity forever, and strictly resolved (an instance reference never reaches a held member):
@@ -297,7 +298,8 @@ replace [[String]] is using: [
   # Members are directly available bare (and `as Function` methods work in infix form):
   line('Hello, Spec!');
   if { score > 50 } then { line('Pass'); }
-  while([Int is i: 0], { i < 3 }, { i++; });
+  local Int is i: 0;
+  while { i < 3 } { i++; }
   ```
   Where collisions occur, the qualified class-name prefix (`Output:line(...)`, `Loops:while(...)`) remains fully supported for unambiguous resolution.
 
@@ -307,18 +309,20 @@ replace [[String]] is using: [
   - `replace`: Mandatory and compiler-verified when overriding any ancestor field or method (including root contracts `toString()`, `typeName()`, and `init()`).
   - `merge`: Enables structured composition. On methods, the body forwards delegation to the parent implementation via `(args...);`. On Array fields, child items automatically concatenate after parent elements.
 
-- **Predicate Table Matching (`match(when: ...)`)**: Dropping `on:` turns match keys into closures, evaluating each condition in sequence. The first matching predicate executes its arm, returning a value or executing statements with zero allocation and lowering directly to an inlined LLVM IR branch ladder:
+- **Target-Typed Shorthand Initializers**: When the declared type is already written on the left-hand side of a variable, field, or default parameter, you can omit the redundant constructor name and write `Type is x: ()`, `Type is x: (k: v)`, or `Type is x: (a, b)` (supported for both classes and primitives, with identity-return wrappers unwrapped by the optimizer).
+
+- **Predicate Table Matching (`match [ ... ]`)**: Omitting the subject turns match keys into closures, evaluating each condition in sequence. The first matching predicate executes its arm, returning a value or executing statements with zero allocation and lowering directly to an inlined LLVM IR branch ladder:
   ```spec
   replace [[String]] is using: [
   	['base', 'sys', as Conditional()]
   ];
 
-  local String is rating: match(when: [
+  local String is rating: match [
   	{ score >= 90 }: { 'Outstanding' },
   	{ score >= 75 }: { 'Good' },
   	{ score >= 50 }: { 'Pass' },
   	else:            { 'Retry' }
-  ]);
+  ];
   ```
 
 - **Structural `sysinternal` Floor Isolation**: Low-level memory intrinsics (`Mem`), unmanaged runtime primitives (`Arc`, `Slab`, `Heap`, `Pool`, `Arena`, `Intern`), and scalar/byte-slice OS PAL declarations live in `base:sysinternal:*` floor classes. The compiler structurally enforces that only classes whose declared namespace begins with `['base', 'sys', ...]` (plus `base:core`, `base:struct`, `base:math`, `base:net`, `base:audio` stdlib wrappers) may invoke the floor, ensuring all userland code interacts through clean, type-safe Spec wrappers.
@@ -345,8 +349,8 @@ inlines them into native LLVM IR branches with zero closure allocation.
 
   local String is grade: if { score >= 90 } then { 'A' } else { 'B' };
   ```
-- **Match tables**: `match(on: value, when: [key: { body }, ...])` — the arm-table form with held-member keys, array keys for multiple matching, `else` as a plain identifier key, and payload arms whose closure parameters bind a tagged variant's fields. See the [Language Guide](docs/language/README.md#matching-with-match).
-- **Predicate tables**: `match(when: [{ cond }: { body }, ...])` — drops `on:` so each key is a closure predicate; the first matching branch runs, replacing nested else-if pyramids with flat, zero-allocation decision tables.
+- **Match tables**: `match value when [key: { body }, ...]` (with optional `default { ... }`) — the arm-table form with held-member keys, array keys for multiple matching, `else` as a plain identifier key, and payload arms whose closure parameters bind a tagged variant's fields. See the [Language Guide](docs/language/README.md#matching-with-match).
+- **Predicate tables**: `match [{ cond }: { body }, ...]` — omits the subject so each key is a closure predicate; the first matching branch runs, replacing nested else-if pyramids with flat, zero-allocation decision tables.
 
 ---
 
@@ -398,8 +402,8 @@ rebuilds itself from its canonical LLVM IR (`bootstrap/spec.ll`) and scalar OS P
 | **Enums & matching** | Enhanced Enum algebraic sum types with payloads (used throughout the compiler's own AST); `match` with compile-time exhaustiveness, `default:` closures, and nested early returns | Plain `int` constants, no namespacing or checking | Enums + pattern `switch` (recent) | Enums + `match`, exhaustiveness enforced |
 | **Generics** | `Class is Name of T` or `Class is Name[T1, T2: Default]`, monomorphized per concrete type argument (`GenericSpecializer`) | None — macro and `_Generic` tricks | Erasure with bounds | Monomorphized, bounds-checked |
 | **Error handling** | Required defaults, callback pairs, `Result[T, E]`, `SpecError` / `SpecErrorHandler` | Return codes and `errno`, trivially ignored | Checked / unchecked exceptions | `Result<T, E>` + `?` propagation |
-| **Iteration & scopes** | Loop keywords retired; `Loops` `as Function` methods (`while`, `repeat`, `until`, `times`, `range`, `downto`) inline to native LLVM IR basic blocks with zero allocation and `Function of Boolean` early break/continue; scoped `as` eliminates callback pyramids | Primitive `while`/`for`/`break`; callbacks drift rightward | Primitive loops; `try-with-resources` | Primitive loops; `Drop` RAII |
-| **Conditionals** | `if { ... } then { ... } else { ... }`, `unless`, `match(on:, when:)`, and `match(when:)` calls through the `Conditional` as-import, inlined to native branches; match tables as arm literals | Primitive `if`/`else` | Primitive `if`/`else` | Primitive `if`/`else`, expression-form |
+| **Iteration & scopes** | Loop keywords retired; `Loops` `as Function` methods (`while`, `repeat`, `until`, `times`, `range`, `downto`, `rangeStep`, `each`, `forever`) inline to native LLVM IR basic blocks with zero allocation and `Function of Boolean` early break/continue; scoped `as` eliminates callback pyramids | Primitive `while`/`for`/`break`; callbacks drift rightward | Primitive loops; `try-with-resources` | Primitive loops; `Drop` RAII |
+| **Conditionals** | `if { ... } then { ... } else if { ... } then { ... } else { ... }`, `unless`, `try { ... } guard { ... }`, `match val when [ ... ]`, and `match [ ... ]` calls through the `Conditional` as-import, inlined to native branches; match tables as arm literals | Primitive `if`/`else` | Primitive `if`/`else` | Primitive `if`/`else`, expression-form |
 | **Concurrency** | Structured concurrency via `ThreadScope:open` + `Task` over pthreads; unified shared mutable closure captures (`Box`); `Parallel:run`, `Parallel:sync`/`syncWith` (striped mutexes); async `File`/`Time`/`Http`; atomics | pthreads; no memory-model guarantees | Memory model + `java.util.concurrent` | Data races are compile errors |
 | **Build model** | Compiles directly to LLVM IR with a cached OS PAL object (`spec_runtime.o` built from `runtime/*.c`); `specinit`, `specbuild`, `specunit`, `speclint`, and `speclsp`; self-hosted fixed point verified across Linux, macOS, and Windows | Native compilers, headers, make | Bytecode + JIT on the JVM | Native, Cargo ecosystem |
 | **Runtime footprint** | Single static binary, no VM | Single binary, no VM | JVM required | Single binary, no VM |

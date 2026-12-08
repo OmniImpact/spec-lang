@@ -4,7 +4,7 @@ Terminal Blackjack game built on `base:theo` with bundled JSON rules, persisted 
 
 ## Highlights
 
-- Enums (`Suit`, `Rank`, `CardStyle`, `GamePhase`, `RuleKind`) and `match(on:when:)` dispatch.
+- Enums (`Suit`, `Rank`, `CardStyle`, `GamePhase`, `RuleKind`) and `match ... when [ ... ]` dispatch.
 - Full MVVM across 4 screens (`HomeFrame`, `GameFrame`, `OptionsFrame`, `RulesFrame`).
 
 ## Build, Run & Test

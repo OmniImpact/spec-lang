@@ -751,12 +751,12 @@ replace [[String]] is using: [
 
 local String is status: if { isReady } then { 'Ready' } else { 'Pending' };
 
-# Multi-branch expressions are cleanly written with match(when: ...)
-local String is grade: match(when: [
+# Multi-branch expressions are cleanly written with `else if` or infix `match [ ... ]`
+local String is grade: match [
 	{ score >= 90 }: { 'A' },
 	{ score >= 80 }: { 'B' },
 	else:            { 'C' }
-]);
+];
 ```
 
 ### String Inspection Primitives
@@ -783,11 +783,10 @@ replace [[String]] is using: [
 
 if { score is 21 } then {
 	line("Blackjack!");
+} else if { score > 21 } then {
+	line("Bust!");
 } else {
-	match(when: [
-		{ score > 21 }: { line("Bust!"); },
-		else:           { line("Continue play"); }
-	]);
+	line("Continue play");
 }
 
 # The value form: both branches yield, and the call's type is the unified yield.
@@ -797,8 +796,8 @@ local String is grade: if { score >= 90 } then { 'A' } else { 'B' };
 #### Matching with `match`
 `match` is the pattern matching construct — a member of the `Conditional` provider (`base:sys`), served bare through the as-import (`['base', 'sys', as Conditional()]`). The arm table is a **map literal whose keys are held-member references and whose values are closures**. There is no fallthrough; the compiler inlines the table into a comparison chain with zero closure allocation. That lowering is the fast path — and the only path that can bind payload arms and match identity/array keys. A table that is NOT a literal (a Map built with `set()`) flows to the runtime dispatch — the wrapper's held scan: string keys against String subjects, `else` as the fallback arm, first match wins.
 
-##### The Predicate Table (no `on:`)
-Dropping `on:` turns the keys into **closures** — a self-contained predicate per arm, the first that holds runs its arm. This is the else-if ladder without the pyramid, sharing the arm-table contract (first match wins, `else` is the fallback, the value form's yields unify):
+##### The Predicate Table (`match [ ... ]`)
+Omitting the subject turns the keys into **closures** — a self-contained predicate per arm, the first that holds runs its arm. This is the else-if ladder without the pyramid, sharing the arm-table contract (first match wins, `else` is the fallback, the value form's yields unify):
 
 ```spec
 replace [[String]] is using: [
@@ -806,18 +805,18 @@ replace [[String]] is using: [
 	['base', 'sys', as Conditional()]
 ];
 
-local String is grade: match(when: [
+local String is grade: match [
 	{ score >= 90 }: { 'A' },
 	{ score >= 80 }: { 'B' },
 	{ score >= 70 }: { 'C' },
 	else: { 'F' }
-]);
+];
 
-match(when: [
+match [
 	{ x > 10 }: { line('big'); },
 	{ x > 5 }:  { line('mid'); },
 	else:       { line('small'); }
-]);
+]
 ```
 
 The keys coerce to Boolean before their bodies check, and the table lowers to the zero-allocation else-if ladder — each key closure inlines into the enclosing frame. The value form requires `else` (no exhaustive-predicate notion exists to prove coverage); the statement form falls through freely when nothing holds. The predicate table is **compile-time only** — a runtime map can neither preserve scan order nor carry closure keys — so a non-literal predicate table is a compile error rather than silent garbage.
@@ -827,15 +826,15 @@ replace [[String]] is using: [
 	['base', 'sys', as Conditional()]
 ];
 
-local String is label: match(on: state, when: [
+local String is label: match state when [
 	idle:   { 'waiting' },
 	MachineState:running: {
 		ticks: ticks + 1;
-		'running (' . (ticks as String) . ')'
+		"running ({{ticks}})"
 	},
 	[idle, failed]: { 'not-going' },        # array key = several cases, one body
 	else:   { '?' }
-]);
+];
 ```
 
 The rules:
@@ -854,13 +853,13 @@ replace [[String]] is using: [
 	['base', 'sys', as Conditional()]
 ];
 
-local String is statusSummary: match(on: res, when: [
+local String is statusSummary: match res when [
 	Result:Ok: { (String is data) of String return "Done: {{data}}"; },
 	Result:Err: { (Int is code, String is msg) of String return "Failed ({{code}}): {{msg}}"; },
 	Result:Pending: { 'In Progress' }
-]);
+];
 
-match(on: res, when: [
+match res when [
 	Result:Ok: { (String is data)
 		line("Success: {{data}}");
 	},
@@ -870,7 +869,7 @@ match(on: res, when: [
 	Result:Pending: {
 		line('Operation pending...');
 	}
-]);
+]
 ```
 
 ---
@@ -921,13 +920,14 @@ Loops:run(loop: CounterLoop(), control: LoopControl());
 ### The `Loops` Provider
 One as-import (`['base', 'sys', as Loops()]`) serves the loop constructs bare. Like the conditionals, the constructs are **real wrapper implementations** — composed in `base:sys:Loops` from the iteration floor's single `while` primitive (`base:sysinternal:Loops`, the loop-shape counterpart of the conditional floor's `branch`) — with the compiler inlining the literal-closure forms as native LLVM IR basic blocks (zero closure allocation) as the fast path. A call whose closures are not inline literals (Function variables, callbacks held as values) flows to the runtime body:
 - `while { cond } { ... }` — the predicate loop (`as Function` infix call); inlined into native LLVM IR basic blocks with zero closure allocation for literal closures.
-- `while([Int is i: 0], { i < n }, { ... i++; })` — the scoped-variable loop.
 - `repeat n { ... }` — the counting loop.
 - `until { cond } { ... }` — the body-always-runs-once form (do-while).
-- `times n { (Int is i) ... }`, `range start end { (Int is i) ... }`, `downto start end { (Int is i) ... }` — indexed integer loops.
+- `times n { (Int is i) ... }`, `range start end { (Int is i) ... }`, `downto start end { (Int is i) ... }`, `rangeStep start end step { (Int is i) ... }` — indexed integer loops.
+- `each list { (String is s) ... }` — iterates `[String]` elements.
+- `forever { () of Boolean ... }` — repeats until the block returns `false`.
 - `Loops:run(loop:, control:)` — drives the `Loop` protocol directly.
 
-The two tiers' capture semantics: the literal closures inline into the enclosing frame and share its locals (the counter idiom — a local mutated by both closures — is theirs). Runtime closures share mutable frame locals via heap-allocated cells (`SpecBox`). A `[vars]` loop form requires inline literal closures: the variables were built before the loop's parameters existed and cannot capture them.
+The two tiers' capture semantics: the literal closures inline into the enclosing frame and share its locals (the counter idiom — a local mutated by both closures — is theirs). Runtime closures share mutable frame locals via heap-allocated cells (`SpecBox`).
 
 ```spec
 replace [[String]] is using: [
@@ -935,11 +935,12 @@ replace [[String]] is using: [
 	['base', 'sys', as Loops()]
 ];
 
-# Scoped while loop with index variable
-while([Int is i: 0], { i < 5 }, {
+# Predicate while loop
+local Int is i: 0;
+while { i < 5 } {
 	line("step: {{i}}");
 	i++;
-});
+}
 
 # Counting repetition
 repeat 10 {

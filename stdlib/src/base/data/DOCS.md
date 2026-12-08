@@ -25,12 +25,12 @@ merge [[String]] is using: [
 	['base', 'data', [Json, JsonError]]
 ];
 
-match(on: Json():parseMapResult(text: '{"name":"spec"}'), when: [
-	Result:Ok: local Function(Map of String to Any is m){
+match Json():parseMapResult(text: '{"name":"spec"}') when [
+	Result:Ok: { (Map of String to Any is m)
 		local String is name: m:getString(key: 'name', default: '');
 	},
-	Result:Err: local Function(SpecError of JsonError is _e){}
-]);
+	Result:Err: { (SpecError of JsonError is _e) }
+]
 ```
 
 <!-- @before base:data:BinaryWriter:writeString -->

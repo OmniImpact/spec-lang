@@ -17,16 +17,6 @@ while { n > 0 } {
 }
 ```
 
-<!-- @before base:sys:Loops:loop -->
-Scoped `while` loop that declares loop-local state (`vars`) initialized once before the first `evaluate` check.
-<!-- @after base:sys:Loops:loop -->
-```spec
-loop([Int is i: 0, Int is sum: 0], { i < 5 }, {
-	sum: sum + i;
-	i: i + 1;
-});
-```
-
 <!-- @before base:sys:Loops:repeat -->
 Executes `worker` exactly `count` times with no index parameter; returning `false` from `worker` breaks early.
 <!-- @after base:sys:Loops:repeat -->
@@ -79,18 +69,18 @@ downto 3 1 { (Int is i)
 Iterates from `start` to `end` advancing by `step` (positive or negative).
 <!-- @after base:sys:Loops:rangeStep -->
 ```spec
-rangeStep(start: 0, end: 10, step: 2, worker: { (Int is i)
+rangeStep 0 10 2 { (Int is i)
 	line("Even: {{i}}");
-});
+}
 ```
 
 <!-- @before base:sys:Loops:each -->
 Iterates over each element in a list, passing each item to `action`.
 <!-- @after base:sys:Loops:each -->
 ```spec
-each(list: ['alpha', 'beta', 'gamma'], action: { (String is item)
+each ['alpha', 'beta', 'gamma'] { (String is item)
 	line(item);
-});
+}
 ```
 
 <!-- @before base:sys:Loops:forever -->
@@ -98,10 +88,10 @@ Loops until `worker` returns `false`, useful for event or polling loops.
 <!-- @after base:sys:Loops:forever -->
 ```spec
 local Int is ticks: 0;
-forever(worker: { () of Boolean
+forever { () of Boolean
 	ticks++;
 	return ticks < 3;
-});
+}
 ```
 
 <!-- @before base:sys:Loops:run -->
@@ -133,11 +123,11 @@ Pattern-matches `on` against a map of `when` branches (supports enum variants wi
 Enum is Status { OK, RETRY, FAIL }
 
 local Status is st: Status:OK;
-match(on: st, when: [
+match st when [
 	Status:OK:    { line('Succeeded'); },
 	Status:RETRY: { line('Retrying'); },
 	Status:FAIL:  { line('Failed'); }
-]);
+]
 ```
 
 ---

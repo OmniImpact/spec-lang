@@ -137,27 +137,28 @@ replace [[String]] is using: [
 ```
 
 #### Conditionals & Matching
-* Prefer **infix notation** for `as Function` control flow (`if { cond } then { ... }`, `if { cond } then { ... } else { ... }`, `unless { cond } then { ... }`).
-* Prefer `match(when: ...)` over nested if-else ladders:
+* Prefer **infix notation** for `as Function` control flow (`if { cond } then { ... }`, `if { cond } then { ... } else if { ... } then { ... } else { ... }`, `unless { cond } then { ... }`, `try { ... } guard { (SpecError is err) ... }`).
+* Prefer target-typed shorthand initializers (`Type is x: ()`, `Type is x: (k: v)`) over repeating the type name (`Type is x: Type(k: v)`).
+* Prefer infix `match [ ... ]` over deeply nested if-else ladders:
   ```spec
-  match(when: [
+  match [
   	{ score >= 90 }: { line("Grade A"); },
   	{ score >= 80 }: { line("Grade B"); },
   	else:            { line("Grade C or lower"); }
-  ]);
+  ]
   ```
-* For variant enums and value switching, use `match(on: val, when: [ ... ])`.
+* For variant enums and value switching, use `match val when [ ... ]` (with optional `default { ... }`).
 
 #### Iteration
 * Use bare `while` for stateful iteration:
   ```spec
-  # Bare while loop with scoped variable
-  while([Int is i: 0], { i < 10 }, {
-  	line("Count: " . i);
+  local Int is i: 0;
+  while { i < 10 } {
+  	line("Count: {{i}}");
   	i++;
-  });
+  }
   ```
-* Use `repeat` in infix form for fixed count repetitions without an index:
+* Use `repeat`, `times`, `range`, `downto`, `rangeStep`, `each`, and `forever` in infix form:
   ```spec
   repeat 10 {
   	line("Tick");

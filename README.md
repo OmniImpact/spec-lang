@@ -40,14 +40,17 @@ merge [[String]] is using: [
 ];
 
 # Subclasses of Class inherit `as Conditional()` and `as Loops()` automatically:
-local String is grade: if { score >= 90 } then { 'A' } else { 'B' };
+local String is grade: if { score >= 90 } then { 'A' } else if { score >= 70 } then { 'B' } else { 'C' };
+
+# Target-typed shorthand initializers omit redundant constructor names
+local Array of Int is numbers: ();
 
 # Predicate table matching (replaces nested if/else pyramids)
-match(when: [
+match [
 	{ score >= 90 }: { line('Excellent'); },
 	{ score >= 70 }: { line('Good'); },
 	else:            { line('Needs work'); }
-]);
+]
 
 # Algebraic tagged-union enums with exhaustiveness-checked match
 Enum is Outcome {
@@ -56,17 +59,18 @@ Enum is Outcome {
 	Pending
 }
 
-match(on: res, when: [
+match res when [
 	Outcome:Ok:      { (String is data) line("OK: {{data}}"); },
 	Outcome:Err:     { (Int is code, String is msg) line("Err {{code}}: {{msg}}"); },
 	Outcome:Pending: { line('Pending...'); }
-]);
+]
 
 # Zero-allocation inlined loops
-while([Int is i: 0], { i < 5 }, {
+local Int is i: 0;
+while { i < 5 } {
 	line("count: {{i}}");
 	i++;
-});
+}
 
 repeat 3 {
 	line('hello!');

@@ -60,26 +60,25 @@ merge [[String]] is using: [
 ## Control Flow (`base:sys:Conditional` & `base:sys:Loops`)
 **Always use bare `Conditional` and `Loops` constructs via `as Conditional()` / `as Loops()` (inherited from `Class`!). Prefer infix notation for `as Function` control-flow methods; never mix positional and named args in parenthesized calls.**
 - **Conditionals (`Conditional`)**:
-  - `if { cond } then { ... }` / `if { cond } then { ... } else { ... }` / `if { cond } then { ... } else { ... } finally { ... }` — value-yielding when both arms yield same type.
+  - `if { cond } then { ... }` / `if { cond } then { ... } else if { ... } then { ... } else { ... }` / `... finally { ... }` — value-yielding when both arms yield same type.
   - `unless { cond } then { ... }` / `unless { cond } then { ... } else { ... }` — negated condition.
-  - `try({ body }, { (SpecError is err) of Any fallback })` — inline unwind guard.
+  - `try { body } guard { (SpecError is err) of Any fallback }` — inline unwind guard.
   - `noneOf(checks: [a, b, c])` — true iff all booleans are false (short-circuits on literal arrays).
-  - `match(on: val, when: [ A: { ... }, [B, C]: { ... }, else: { ... } ])` — enum match is exhaustiveness-checked; payload arms bind variant fields (`Enum:Variant: { (T is x) ... }`).
-  - `match(when: [ { x < 0 }: { ... }, { x == 0 }: { ... }, else: { ... } ])` — flat predicate ladder (replaces nested `if/else`).
+  - `match val when [ A: { ... }, [B, C]: { ... }, else: { ... } ]` (or `... default { ... }`) — enum match is exhaustiveness-checked; payload arms bind variant fields (`Enum:Variant: { (T is x) ... }`).
+  - `match [ { x < 0 }: { ... }, { x == 0 }: { ... }, else: { ... } ]` — flat predicate ladder (replaces nested `if/else`).
 - **Loops (`Loops` — literal closures inline to zero-alloc LLVM IR loops)**:
   - `while { cond } { body }`
-  - Scoped-var while: `while([Int is i: 0], { i < n }, { ... i++; })`
-  - `loop(vars: ..., evaluate: { cond }, iterate: { body })`
   - `repeat n { ... }` — fixed count, no index.
   - `until { cond } { body }` — post-test (runs body at least once).
   - `times n { (Int is i) ... }` — `0..n-1`.
   - `range a b { (Int is i) ... }` — `[a, b)`.
   - `downto a b { (Int is i) ... }` — `[a, b]` descending.
-  - `rangeStep(start: a, end: b, step: s, worker: { (Int is i) ... })`
-  - `each(list: xs, action: { (String is s) ... })` — `[String]` iteration.
-  - `forever(worker: { () of Boolean ... })` — repeats until `false`.
+  - `rangeStep a b s { (Int is i) ... }` — stepped range.
+  - `each xs { (String is s) ... }` — `[String]` iteration.
+  - `forever { () of Boolean ... }` — repeats until `false`.
   - `run(loop: myLoop, control: myCtrl)` — `base:iterator:Loop` + `LoopControl`.
   - `Parallel:run(scope: s, threads: n, iterations: count, worker: { (Int is threadIndex, Int is count) ... })` (or `Parallel:runScoped(threads: n, iterations: count, worker: ...)`).
+- **Target-typed shorthand initializers**: `Type is x: ()`, `Type is x: (k: v)`, `Type is x: (a, b)` omit the redundant constructor name on variables, fields, and parameter defaults (supported for classes and primitives).
 - **Scoped region desugaring (`as`)**: `as: call(...);` or `as (T is x): call(...);` passes the rest of the block as the trailing callback arg.
 
 ## Enums & Constants Discipline
@@ -97,7 +96,7 @@ merge [[String]] is using: [
   	Err(SpecError of E is error)
   }
   ```
-  Consume with `match(on: r, when: [ ... ])` for compile-time exhaustiveness and payload destructuring.
+  Consume with `match r when [ ... ]` for compile-time exhaustiveness and payload destructuring.
 - **Centralized constants**: put shared UI labels, route IDs, keys, and numeric constants in `held` members on a dedicated `util/` class (e.g. `SpecEditStrings`, `SpecEditNumerics`) or `Enum`s — never scatter magic strings/numbers across views and viewmodels.
 
 ## Collections & Data

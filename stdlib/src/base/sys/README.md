@@ -9,8 +9,8 @@ Core system I/O, control-flow providers, high-resolution timing, filesystem & na
 ## Key Types
 
 ### Control Flow (Auto-Merged into Every `Class`)
-- [`Conditional`](Conditional.spec) — `if`, `unless`, `try`, `noneOf`, `match(on:, when:)`, `match(when:)`.
-- [`Loops`](Loops.spec) — `while`, scoped `while`, `loop`, `repeat`, `until`, `times`, `range`, `downto`, `rangeStep`, `each`, `forever`, `run`.
+- [`Conditional`](Conditional.spec) — `if` (with `else if` / `else` / `finally`), `unless`, `try ... guard`, `noneOf`, `match val when [ ... ]`, `match [ ... ]`.
+- [`Loops`](Loops.spec) — `while`, `repeat`, `until`, `times`, `range`, `downto`, `rangeStep`, `each`, `forever`, `run`.
 
 ### Console, Filesystem & Native File Watching
 - [`Output`](Output.spec), [`Stderr`](Stderr.spec), [`Input`](Input.spec), [`Ansi`](Ansi.spec) — Console streams and ANSI terminal styling.
@@ -38,13 +38,14 @@ merge [[String]] is using: [
 	['base', 'sys', 'thread', [ThreadScope, Task]]
 ];
 
-if({ fileExists(path: 'config.json') }, {
+if { fileExists(path: 'config.json') } then {
 	local String is raw: fileRead(path: 'config.json', default: '{}');
 	line("Loaded {{raw:length()}} bytes");
-});
+}
 
-while([Int is i: 0], { i < 3 }, {
+local Int is i: 0;
+while { i < 3 } {
 	line("Step {{i}}");
 	i++;
-});
+}
 ```

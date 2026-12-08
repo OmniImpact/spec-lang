@@ -78,10 +78,10 @@ Enum is ParseOutcome {
 }
 
 local ParseOutcome is out: ParseOutcome:Ok(value: 42);
-match(on: out, when: [
+match out when [
 	ParseOutcome:Ok:     { (Int is value) line("Parsed: {{value}}"); },
 	ParseOutcome:Failed: { (String is reason) line("Error: {{reason}}"); }
-]);
+]
 ```
 
 ---
@@ -406,23 +406,22 @@ The system package: the control-flow providers (the conditional and the loop con
 
 ### `base:sys:Conditional` (`stdlib/src/base/sys/Conditional.spec`)
 The conditional provider — served bare through the as-import (`['base', 'sys', as Conditional()]`, inherited by subclasses of `Class`):
-- **`if { cond } then { ... }`** / **`if { cond } then { ... } else { ... }`** / **`if { cond } then { ... } else { ... } finally { ... }`**: Single-branch, two-branch (value-yielding when both arms unify), and `finally` forms (parenthesized calls `if(check:, then:, else:, finally:)` are also supported).
+- **`if { cond } then { ... }`** / **`if { cond } then { ... } else if { ... } then { ... } else { ... }`** / **`... finally { ... }`**: Single-branch, chained `else if`, two-branch (value-yielding when both arms unify), and `finally` forms (parenthesized calls `if(check:, then:, else:, finally:)` are also supported).
 - **`unless { cond } then { ... }`** / **`unless { cond } then { ... } else { ... }`**: Negated condition form.
-- **`try({ body }, { (SpecError is err) of Any fallback })`**: Inline `SpecError` unwind guard.
+- **`try { body } guard { (SpecError is err) of Any fallback }`**: Inline `SpecError` unwind guard.
 - **`noneOf(checks: [...])`**: Returns `true` iff every boolean in `checks` is `false` (literal arrays inline to short-circuiting C `&&` checks).
-- **`match(on:, when:)`**: The arm-table dispatch — a map literal whose keys are held-member references (an array key matches several) and whose values are the arm bodies; `else` names the fallback. Literal tables lower at compile time (exhaustiveness-checked for value-yielding matches over enum subjects); a runtime-built Map flows to the held dispatch scan (string keys, `else` fallback).
-- **`match(when:)` — the predicate table** (no `on:`): the keys are closures and the first that holds runs its arm — the else-if ladder without the pyramid. The value form requires `else`; compile-time only (a runtime map can neither preserve scan order nor carry closure keys).
+- **`match val when [ ... ]`** (with optional **`default { ... }`**): The arm-table dispatch — a map literal whose keys are held-member references (an array key matches several) and whose values are the arm bodies; `else` names the fallback. Literal tables lower at compile time (exhaustiveness-checked for value-yielding matches over enum subjects); a runtime-built Map flows to the held dispatch scan (string keys, `else` fallback).
+- **`match [ ... ]` — the predicate table**: omitting the subject makes the keys closures and the first that holds runs its arm — the else-if ladder without the pyramid. The value form requires `else`; compile-time only (a runtime map can neither preserve scan order nor carry closure keys).
 
 ### `base:sys:Loops` (`stdlib/src/base/sys/Loops.spec`)
 The loop provider — served bare through the as-import (`['base', 'sys', as Loops()]`, inherited by subclasses of `Class`):
 - **`while { cond } { ... }`** (or `while(evaluate:, iteration:)`): The bare predicate loop; inlines directly to native LLVM IR basic blocks with zero closures and zero heap allocations for literal closures.
-- **`while([vars], { cond }, { iterate })`**: The scoped-variable loop — binds typed loop variables at block scope (e.g. `while([Int is i: 0], { i < len }, { i++; })`).
 - **`repeat n { ... }`**: Executes the worker `n` times.
 - **`until { cond } { ... }`**: The body-always-runs-once form (do-while).
-- **`times n { (Int is i) ... }`, `range start end { (Int is i) ... }`, `downto start end { (Int is i) ... }`, `rangeStep(start:, end:, step:, worker:)`**: Indexed range loops passing each `Int` index to the worker block.
-- **`each(list:, action:)`**: Iterates `[String]` elements in order.
-- **`forever(worker:)`**: Repeats `worker() -> Boolean` until it returns `false`.
-- **`loop(vars:, evaluate:, iterate:)`** / **`Loops:run(Loop is loop, LoopControl is control)`**: Scoped loop / decoupled `base:iterator:Loop` runner.
+- **`times n { (Int is i) ... }`, `range start end { (Int is i) ... }`, `downto start end { (Int is i) ... }`, `rangeStep start end step { (Int is i) ... }`**: Indexed range loops passing each `Int` index to the worker block.
+- **`each list { (String is s) ... }`**: Iterates `[String]` elements in order.
+- **`forever { () of Boolean ... }`**: Repeats until the block returns `false`.
+- **`Loops:run(Loop is loop, LoopControl is control)`**: Decoupled `base:iterator:Loop` runner.
 
 ### `Output:line` / `Output:consOut`
 Writes a string representation of an expression to standard output: `line` follows it with a newline; `consOut` writes inline and flushes. The console functions are named `consOut`/`consIn` so the generic I/O verbs (`read`/`write`) stay unambiguous for File under the merged as-import scope:
