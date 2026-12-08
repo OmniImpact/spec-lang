@@ -3,7 +3,6 @@
 Class of SpecUnitTest is TestSysAndData{
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, as Assert()]],
-		['base', 'core', SpecError],
 		['base', 'struct', Array],
 		['base', 'data', as Csv()],
 		['base', 'math', as Math()],
@@ -48,7 +47,7 @@ Class of SpecUnitTest is TestSysAndData{
 		Assert:areEqualString('world', rs:readString(maxBytes: 10));
 		rs:close();
 
-		File:fileRemove(path: fPath, onError: local Function(SpecError of FileError is _e){});
+		File:fileRemove(path: fPath);
 		Assert:isTrue(Dir:removeDir(path: subDir));
 		Assert:isTrue(Dir:removeDir(path: Path:join(a: baseDir, b: 'nested')));
 		Assert:isTrue(Dir:removeDir(path: baseDir));
@@ -75,7 +74,7 @@ Class of SpecUnitTest is TestSysAndData{
 
 		# Logger level filtering + file sink
 		local String is logPath: "{{Uri:systemTempDir()}}/spec_log_test_{{Process:getPid()}}.log";
-		File:fileRemove(path: logPath, onError: local Function(SpecError of FileError is _e){});
+		File:fileRemove(path: logPath);
 		local Logger is logger: (tag: 'net', minLevel: 2, filePath: logPath);
 		logger:info(message: 'should-skip');
 		logger:warn(message: 'warn-msg');
@@ -84,7 +83,7 @@ Class of SpecUnitTest is TestSysAndData{
 		Assert:isFalse(logOut:contains(needle: 'should-skip'));
 		Assert:isTrue(logOut:contains(needle: '[WARN] [net] warn-msg'));
 		Assert:isTrue(logOut:contains(needle: '[ERROR] [net] err-msg'));
-		File:fileRemove(path: logPath, onError: local Function(SpecError of FileError is _e){});
+		File:fileRemove(path: logPath);
 	}
 
 	Function is testCsvAndMathEdgeCases(){

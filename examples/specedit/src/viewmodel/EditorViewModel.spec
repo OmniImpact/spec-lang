@@ -389,12 +389,7 @@ Class of BaseViewModel is EditorViewModel{
 
 	local Function is saveDocumentToPath(String is path){
 		if { !hasOpenDocument() || path == '' } then { return; }
-		local Boolean is ok: fileWrite(
-			path: path,
-			content: model:text,
-			onSuccess: local Function(Int is _written){},
-			onError: local Function(Any is _err){}
-		);
+		local Boolean is ok: fileWriteResult(path: path, content: model:text):isOk();
 		if { ok } then {
 			model:filePath: path;
 			model:documentName: baseName(path: path);
@@ -431,12 +426,7 @@ Class of BaseViewModel is EditorViewModel{
 			if { existingIdx >= 0 } then {
 				activateDocument(idx: existingIdx);
 			} else {
-				local String is content: fileRead(
-					path: path,
-					onSuccess: local Function(String is _s){},
-					onError: local Function(Any is _err){},
-					default: ''
-				);
+				local String is content: fileReadResult(path: path):unwrapOr(default: '');
 				local Boolean is reuseEmpty: (documents:length() == 1) && (model:filePath == '') && (model:text == '') && (!model:dirty);
 				if { reuseEmpty } then {
 					model:filePath: path;
@@ -643,12 +633,7 @@ Class of BaseViewModel is EditorViewModel{
 	Function is checkActiveFileChanges(){
 		if { !hasOpenDocument() || model:filePath == '' || model:conflictPending } then { return; }
 		if { !fileExists(path: model:filePath) } then { return; }
-		local String is diskNow: fileRead(
-			path: model:filePath,
-			onSuccess: local Function(String is _s){},
-			onError: local Function(Any is _err){},
-			default: model:diskText
-		);
+		local String is diskNow: fileReadResult(path: model:filePath):unwrapOr(default: model:diskText);
 		if { diskNow != model:diskText } then {
 			conflictVm:triggerConflict(doc: model);
 			refreshMenuStates();
@@ -703,12 +688,7 @@ Class of BaseViewModel is EditorViewModel{
 
 	local Function is reloadActiveFromDisk(){
 		if { !hasOpenDocument() || model:filePath == '' } then { return; }
-		local String is diskNow: fileRead(
-			path: model:filePath,
-			onSuccess: local Function(String is _s){},
-			onError: local Function(Any is _err){},
-			default: model:diskText
-		);
+		local String is diskNow: fileReadResult(path: model:filePath):unwrapOr(default: model:diskText);
 		model:text: diskNow;
 		model:diskText: diskNow;
 		model:diskSize: Dir():fileSize(path: model:filePath);

@@ -6,7 +6,6 @@ Class is WebSocket{
 
 	merge [[String]] is using: [
 		['base', 'net', Socket],
-		['base', 'net', NetError],
 		['base', 'math', 'crypto', as Sha1()],
 		['base', 'math', 'crypto', as Pem()],
 		['base', 'struct', Array],
@@ -33,18 +32,16 @@ Class is WebSocket{
 
 	## Connects as a WebSocket client to `ws://[host]:[port][path]`.
 	Function of Boolean is connect(String is host, Int is port: 80, String is path: '/', Int is timeoutMs: 10000){
-		local Boolean is err: false;
-		sock: Socket():connect(host: host, port: port, timeoutMs: timeoutMs, onError: local Function(SpecError of NetError is _e){ err: true; });
-		if { err || !sock:isOpen() } then { return false; }
+		sock: Socket():connect(host: host, port: port, timeoutMs: timeoutMs);
+		if { !sock:isOpen() } then { return false; }
 		sock:setTimeout(timeoutMs: timeoutMs);
 		local String is wsKey: 'dGhlIHNhbXBsZSBub25jZQ==';
 		local String is req: "GET {{path}} HTTP/1.1\r\nHost: {{host}}:{{port}}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: {{wsKey}}\r\nSec-WebSocket-Version: 13\r\n\r\n";
-		sock:sendString(text: req, onError: local Function(SpecError of NetError is _e){ err: true; });
-		if { err } then { sock:close(); return false; }
+		if { sock:sendString(text: req) < 0 } then { sock:close(); return false; }
 
-		local String is resp: sock:receiveString(maxBytes: 4096, onError: local Function(SpecError of NetError is _e){ err: true; });
+		local String is resp: sock:receiveString(maxBytes: 4096);
 		local String is expectedAccept: computeAcceptKey(clientKey: wsKey);
-		if { err || !resp:contains(needle: '101') || !resp:contains(needle: expectedAccept) } then {
+		if { !resp:contains(needle: '101') || !resp:contains(needle: expectedAccept) } then {
 			sock:close();
 			return false;
 		}
@@ -57,9 +54,8 @@ Class is WebSocket{
 	Function of Boolean is acceptHandshake(Socket is clientSocket, Int is timeoutMs: 10000){
 		sock: clientSocket;
 		sock:setTimeout(timeoutMs: timeoutMs);
-		local Boolean is err: false;
-		local String is req: sock:receiveString(maxBytes: 4096, onError: local Function(SpecError of NetError is _e){ err: true; });
-		if { err || req:byteLength() == 0 } then { sock:close(); return false; }
+		local String is req: sock:receiveString(maxBytes: 4096);
+		if { req:byteLength() == 0 } then { sock:close(); return false; }
 		local String is low: req:toLower();
 		local Int is kIdx: low:indexOf(search: 'sec-websocket-key:', default: -1);
 		if { kIdx < 0 } then { sock:close(); return false; }
@@ -68,8 +64,7 @@ Class is WebSocket{
 		local String is clientKey: req:substring(start: vStart, end: vEnd):trim();
 		local String is acceptVal: computeAcceptKey(clientKey: clientKey);
 		local String is resp: "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: {{acceptVal}}\r\n\r\n";
-		sock:sendString(text: resp, onError: local Function(SpecError of NetError is _e){ err: true; });
-		if { err } then { sock:close(); return false; }
+		if { sock:sendString(text: resp) < 0 } then { sock:close(); return false; }
 		isClient: false;
 		open: true;
 		return true;
@@ -113,9 +108,7 @@ Class is WebSocket{
 				i2: i2 + 1;
 			}
 		}
-		local Boolean is err: false;
-		local Int is sent: sock:send(data: frame, onError: local Function(SpecError of NetError is _e){ err: true; });
-		return !err && sent >= 0;
+		return sock:send(data: frame) >= 0;
 	}
 
 	## Sends a UTF-8 text WebSocket frame (opcode 0x1).
@@ -132,22 +125,21 @@ Class is WebSocket{
 	## Receives one WebSocket text/binary frame as a String (returns '' on close/EOF).
 	Function of String is receiveText(){
 		if { !open } then { return ''; }
-		local Boolean is err: false;
-		local List of Byte is hdr: sock:receive(maxBytes: 2, onError: local Function(SpecError of NetError is _e){ err: true; });
-		if { err || hdr:length() < 2 } then { open: false; return ''; }
+		local List of Byte is hdr: sock:receive(maxBytes: 2);
+		if { hdr:length() < 2 } then { open: false; return ''; }
 		local Int is b0: hdr:get(0, 0 as Byte) as Int;
 		local Int is b1: hdr:get(1, 0 as Byte) as Int;
 		local Int is opcode: b0 & 15;
 		local Boolean is masked: (b1 & 128) != 0;
 		local Int is pLen: b1 & 127;
 		if { pLen == 126 } then {
-			local List of Byte is ext2: sock:receive(maxBytes: 2, onError: local Function(SpecError of NetError is _e){ err: true; });
-			if { err || ext2:length() < 2 } then { open: false; return ''; }
+			local List of Byte is ext2: sock:receive(maxBytes: 2);
+			if { ext2:length() < 2 } then { open: false; return ''; }
 			pLen: ((ext2:get(0, 0 as Byte) as Int) << 8) | (ext2:get(1, 0 as Byte) as Int);
 		} else {
 			if { pLen == 127 } then {
-				local List of Byte is ext8: sock:receive(maxBytes: 8, onError: local Function(SpecError of NetError is _e){ err: true; });
-				if { err || ext8:length() < 8 } then { open: false; return ''; }
+				local List of Byte is ext8: sock:receive(maxBytes: 8);
+				if { ext8:length() < 8 } then { open: false; return ''; }
 				pLen: 0;
 				local Int is ei: 0;
 				while { ei < 8 } {
@@ -158,15 +150,15 @@ Class is WebSocket{
 		}
 		local Array of Int is mask: Array([0, 0, 0, 0]);
 		if { masked } then {
-			local List of Byte is mBytes: sock:receive(maxBytes: 4, onError: local Function(SpecError of NetError is _e){ err: true; });
-			if { err || mBytes:length() < 4 } then { open: false; return ''; }
+			local List of Byte is mBytes: sock:receive(maxBytes: 4);
+			if { mBytes:length() < 4 } then { open: false; return ''; }
 			local Int is mi: 0;
 			while { mi < 4 } { mask:set(index: mi, item: mBytes:get(mi, 0 as Byte) as Int); mi: mi + 1; }
 		}
 		local [Byte] is raw;
 		while { raw:length() < pLen } {
-			local List of Byte is chunk: sock:receive(maxBytes: pLen - raw:length(), onError: local Function(SpecError of NetError is _e){ err: true; });
-			if { err || chunk:length() == 0 } then { open: false; return ''; }
+			local List of Byte is chunk: sock:receive(maxBytes: pLen - raw:length());
+			if { chunk:length() == 0 } then { open: false; return ''; }
 			raw:appendBytes(chunk);
 		}
 		if { opcode == 8 } then {

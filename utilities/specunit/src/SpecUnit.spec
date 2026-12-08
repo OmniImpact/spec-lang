@@ -485,7 +485,6 @@ Class is SpecUnit{
 		['base', 'sys', as Ansi()],
 		['base', 'sys', as Parallel()],
 		['base', 'sys', as Dir()],
-		['base', 'sys', FileError],
 		['base', 'sys', as File()],
 		['base', 'sys', as Uri()],
 		['base', 'sys', as Time()],
@@ -1014,7 +1013,7 @@ Class is SpecUnit{
 		if { path == '' || !File:fileExists(path: path) } then {
 			return;
 		}
-		fileRemove(path: path, onError: local Function(SpecError of FileError is _e){});
+		fileRemove(path: path);
 	}
 
 	## The flat work path for one item's artifacts: pid + queue

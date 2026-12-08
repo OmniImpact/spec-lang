@@ -271,12 +271,7 @@ Class is Font{
 
 	## Loads a TrueType/OpenType font from [path] using `base:sys:File`.
 	Function of Boolean is load(String is path){
-		local String is bytes: fileRead(
-			path: path,
-			onSuccess: local Function(String is _s){},
-			onError: local Function(Any is _e){},
-			default: ''
-		);
+		local String is bytes: fileReadResult(path: path):unwrapOr(default: '');
 		if { bytes:length() == 0 } then { return false; }
 		if { !loadMemory(dataAddr: cstrAddr(s: bytes), byteLen: bytes:length()) } then {
 			return false;
@@ -518,12 +513,7 @@ Class is Font{
 		}
 		Font:cachedFallbackPaths:add(item: p);
 		if { !fileExists(path: p) } then { return -1; }
-		local String is bytes: fileRead(
-			path: p,
-			onSuccess: local Function(String is _s){},
-			onError: local Function(Any is _e){},
-			default: ''
-		);
+		local String is bytes: fileReadResult(path: p):unwrapOr(default: '');
 		if { bytes:length() <= 0 } then { return -1; }
 		local Int is fh: base:sysinternal:Font:pal_font_init_memory(data_ptr: cstrAddr(s: bytes), data_len: bytes:length());
 		if { fh > 0 } then {

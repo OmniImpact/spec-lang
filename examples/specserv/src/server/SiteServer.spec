@@ -7,7 +7,7 @@ Class is SiteServer{
 	merge [[String]] is using: [
 		['specserv', 'model', SiteConfig],
 		['specserv', 'server', [HttpRequestParser, MimeTypes, SpecPageRunner]],
-		['base', 'core', SpecError],
+		['base', 'core', [Result, SpecError]],
 		['base', 'net', [as Socket(), NetError]],
 		['base', 'struct', [Array, Map]],
 		['base', 'sys', [as File(), as Process(), as Time()]],
@@ -63,9 +63,9 @@ Class is SiteServer{
 			}
 		}
 		hdr: "{{hdr}}\r\n";
-		local Int is _hdrSent: client:sendString(text: hdr, onError: local Function(SpecError is _e){});
+		local Int is _hdrSent: client:sendString(text: hdr);
 		if { body:byteLength() > 0 } then {
-			local Int is _bodySent: client:sendString(text: body, onError: local Function(SpecError is _e){});
+			local Int is _bodySent: client:sendString(text: body);
 		}
 	}
 
@@ -91,7 +91,7 @@ Class is SiteServer{
 		local Int is sep: -1;
 		local Int is reads: 0;
 		while { sep < 0 && reads < 16 } {
-			local String is chunk: client:receiveString(maxBytes: 8192, onError: local Function(SpecError is _e){});
+			local String is chunk: client:receiveString(maxBytes: 8192);
 			if { chunk == '' } then {
 				reads: 16;
 			} else {
@@ -115,7 +115,7 @@ Class is SiteServer{
 		}
 
 		while { bodyBuf:byteLength() < req:contentLength } {
-			local String is more: client:receiveString(maxBytes: 8192, onError: local Function(SpecError is _e){});
+			local String is more: client:receiveString(maxBytes: 8192);
 			if { more == '' } then {
 				req:contentLength: bodyBuf:byteLength();
 			} else {
@@ -168,12 +168,14 @@ Class is SiteServer{
 	}
 
 	Function is serveLoop(){
-		local Boolean is listenOk: true;
-		local Socket is listener: listen(host: '127.0.0.1', port: site:port, onError: local Function(SpecError of NetError is err){
-			listenOk: false;
-			emitLog(msg: "Failed to bind :{{site:port}}: {{err:description}}");
-		});
-		if { !listenOk || !listener:isOpen() } then {
+		local Socket is listener: ();
+		match listenResult(host: '127.0.0.1', port: site:port) when [
+			Result:Ok: local Function(Socket is s){ listener: s; },
+			Result:Err: local Function(SpecError of NetError is err){
+				emitLog(msg: "Failed to bind :{{site:port}}: {{err:description}}");
+			}
+		];
+		if { !listener:isOpen() } then {
 			running: false;
 			return;
 		}
@@ -186,11 +188,8 @@ Class is SiteServer{
 				running: false;
 			} else {
 				if { listener:poll(mode: 1, timeoutMs: 80) } then {
-					local Boolean is accOk: true;
-					local Socket is client: listener:accept(onError: local Function(SpecError of NetError is _e){
-						accOk: false;
-					});
-					if { accOk && client:isOpen() } then {
+					local Socket is client: listener:accept();
+					if { client:isOpen() } then {
 						handleClient(client: client);
 					}
 				}

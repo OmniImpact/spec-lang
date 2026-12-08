@@ -6,8 +6,7 @@ Class is ServerControlClient{
 
 	merge [[String]] is using: [
 		['specserv', 'model', ServerConfig],
-		['base', 'core', SpecError],
-		['base', 'net', [as Socket(), NetError]],
+		['base', 'net', [as Socket()]],
 		['base', 'struct', Array],
 		['base', 'sys', [as Dir(), as File(), as Process(), as Time()]],
 		['base', 'sys', 'thread', [Channel, ThreadScope]]
@@ -52,22 +51,17 @@ Class is ServerControlClient{
 	## Sends a single-line command [cmd] to the active control port and returns the response body.
 	Function of String is sendControl(String is cmd){
 		if { controlPort <= 0 } then { return ''; }
-		local Boolean is ok: true;
-		local Socket is sock: connect(host: '127.0.0.1', port: controlPort, timeoutMs: 250, onError: local Function(SpecError of NetError is _e){
-			ok: false;
-		});
-		if { !ok || !sock:isOpen() } then {
+		local Socket is sock: connect(host: '127.0.0.1', port: controlPort, timeoutMs: 250);
+		if { !sock:isOpen() } then {
 			return '';
 		}
 		sock:setTimeout(timeoutMs: 500);
-		sock:sendString(text: "{{cmd}}\n", onError: local Function(SpecError of NetError is _e){
-			ok: false;
-		});
+		local Boolean is ok: sock:sendString(text: "{{cmd}}\n") >= 0;
 		local String is out: '';
 		if { ok } then {
 			local Boolean is reading: true;
 			while { reading } {
-				local String is chunk: sock:receiveString(maxBytes: 8192, onError: local Function(SpecError of NetError is _e){});
+				local String is chunk: sock:receiveString(maxBytes: 8192);
 				if { chunk == '' } then {
 					reading: false;
 				} else {

@@ -7,7 +7,9 @@ Class is EditorViewModel{
 	replace [String] is namespace: ['theoedit', 'vm'];
 
 	merge [[String]] is using: [
+		['base', 'core', [Result, SpecError]],
 		['base', 'signal', [EnumEmitter, TextEmitter]],
+		['base', 'sys', FileError],
 		['theoedit', 'model', EditorDocument],
 		['theoedit', 'util', [EditorFocus, EditorMessageMode, EditorStrings, FileDialogMode, FileStorage, PathTransformer]],
 		['theoedit', 'vm', FileManagerViewModel]
@@ -83,14 +85,12 @@ Class is EditorViewModel{
 	}
 
 	Function of Boolean is saveTo(String is path){
+		local Boolean is ok: false;
 		local String is errMsg: '';
-		local Boolean is ok: storage:writeText(
-			path: path,
-			content: doc:text,
-			onError: local Function(String is msg){
-				errMsg: msg;
-			}
-		);
+		match storage:writeText(path: path, content: doc:text) when [
+			Result:Ok: local Function(Int is _bytes){ ok: true; },
+			Result:Err: local Function(SpecError of FileError is err){ errMsg: err:description; }
+		];
 		if { ok } then {
 			doc:markSaved(path: path);
 			messageMode: EditorMessageMode:NONE;

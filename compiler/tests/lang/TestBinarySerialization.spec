@@ -213,7 +213,7 @@ Class of SpecUnitTest is TestBinarySerialization{
 
 		local String is tmpPath: '/tmp/spec_binary_test.spcb';
 		Assert:isTrue(File:fileWriteResult(path: tmpPath, content: payload):isOk());
-		local String is loaded: File:fileRead(path: tmpPath, onSuccess: {}, onError: {});
+		local String is loaded: File:fileReadResult(path: tmpPath):unwrapOr(default: '');
 		local BinaryReader is fr: BinaryReader:fromString(data: loaded);
 		Assert:areEqualInt(1, fr:readHeaderOr(expectedMagic: 'SPCB', default: 0));
 		Assert:areEqualInt(0, fr:readI32Or(default: -1));

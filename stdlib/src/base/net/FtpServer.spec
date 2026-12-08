@@ -7,7 +7,6 @@ Class is FtpServer{
 
 	merge [[String]] is using: [
 		['base', 'net', Socket],
-		['base', 'net', NetError],
 		['base', 'struct', Array],
 		['base', 'sys', as File()],
 		['base', 'sys', as Dir()],
@@ -42,11 +41,8 @@ Class is FtpServer{
 
 	## Starts listening on [host]:[port] (`port: 0` selects an ephemeral OS port).
 	Function of Boolean is listen(String is host: '0.0.0.0', Int is port: 2121, Int is backlog: 64){
-		local Boolean is failed: false;
-		listener: Socket():listen(host: host, port: port, backlog: backlog, onError: local Function(SpecError of NetError is _e){
-			failed: true;
-		});
-		if { failed || !listener:isOpen() } then { return false; }
+		listener: Socket():listen(host: host, port: port, backlog: backlog);
+		if { !listener:isOpen() } then { return false; }
 		running: true;
 		return true;
 	}
@@ -99,7 +95,7 @@ Class is FtpServer{
 	}
 
 	local Function is sendLine(Socket is sock, String is line){
-		if { sock:sendString(text: line . "\r\n", onError: local Function(SpecError of NetError is _e){}) < 0 } then {
+		if { sock:sendString(text: line . "\r\n") < 0 } then {
 			sock:close();
 		}
 	}
@@ -110,7 +106,7 @@ Class is FtpServer{
 			return;
 		}
 		sendLine(sock: ctrl, line: '150 Opening data connection');
-		local Socket is dataSock: pasvListener:accept(onError: local Function(SpecError of NetError is _e){});
+		local Socket is dataSock: pasvListener:accept();
 		local String is listV: if({ arg == '' }, { cwd }, { normalizeVPath(cwd: cwd, arg: arg) });
 		local Array of String is entries: Dir:dirList(path: toFsPath(vPath: listV));
 		local Array of String is listParts: Array();
@@ -121,7 +117,7 @@ Class is FtpServer{
 		}
 		local String is listing: listParts:join(separator: '');
 		if { dataSock:isOpen() } then {
-			local Int is _sent: dataSock:sendString(text: listing, onError: local Function(SpecError of NetError is _e){});
+			local Int is _sent: dataSock:sendString(text: listing);
 			dataSock:close();
 		}
 		pasvListener:close();
@@ -139,15 +135,10 @@ Class is FtpServer{
 			return;
 		}
 		sendLine(sock: ctrl, line: '150 Opening data connection');
-		local Socket is dataSock: pasvListener:accept(onError: local Function(SpecError of NetError is _e){});
-		local String is content: File:fileRead(
-			path: fFs,
-			onSuccess: local Function(String is _s){},
-			onError: local Function(SpecError of FileError is _e){},
-			default: ''
-		);
+		local Socket is dataSock: pasvListener:accept();
+		local String is content: File:fileReadResult(path: fFs):unwrapOr(default: '');
 		if { dataSock:isOpen() } then {
-			local Int is _sent: dataSock:sendString(text: content, onError: local Function(SpecError of NetError is _e){});
+			local Int is _sent: dataSock:sendString(text: content);
 			dataSock:close();
 		}
 		pasvListener:close();
@@ -161,15 +152,14 @@ Class is FtpServer{
 			return;
 		}
 		sendLine(sock: ctrl, line: '150 Ready to receive');
-		local Socket is dataSock: pasvListener:accept(onError: local Function(SpecError of NetError is _e){});
+		local Socket is dataSock: pasvListener:accept();
 		local String is payload: '';
 		if { dataSock:isOpen() } then {
 			dataSock:setTimeout(timeoutMs: clientTimeoutMs);
 			local Boolean is readingData: true;
 			while { readingData } {
-				local Boolean is dErr: false;
-				local String is c: dataSock:receiveString(maxBytes: 8192, onError: local Function(SpecError of NetError is _e){ dErr: true; });
-				if { dErr || c:byteLength() == 0 } then {
+				local String is c: dataSock:receiveString(maxBytes: 8192);
+				if { c:byteLength() == 0 } then {
 					readingData: false;
 				} else {
 					payload: payload . c;
@@ -178,12 +168,7 @@ Class is FtpServer{
 			dataSock:close();
 		}
 		pasvListener:close();
-		local Boolean is wrote: File:fileWrite(
-			path: fFs,
-			content: payload,
-			onSuccess: local Function(Int is _n){},
-			onError: local Function(SpecError of FileError is _e){}
-		);
+		local Boolean is wrote: File:fileWriteResult(path: fFs, content: payload):isOk();
 		if { wrote } then {
 			sendLine(sock: ctrl, line: '226 Transfer complete');
 		} else {
@@ -204,9 +189,8 @@ Class is FtpServer{
 		while { sessionOpen } {
 			local Int is nl: rx:indexOf(search: "\n", default: -1);
 			while { nl < 0 && sessionOpen } {
-				local Boolean is err: false;
-				local String is chunk: ctrl:receiveString(maxBytes: 4096, onError: local Function(SpecError of NetError is _e){ err: true; });
-				if { err || chunk:byteLength() == 0 } then {
+				local String is chunk: ctrl:receiveString(maxBytes: 4096);
+				if { chunk:byteLength() == 0 } then {
 					sessionOpen: false;
 				} else {
 					rx: rx . chunk;
@@ -264,13 +248,12 @@ Class is FtpServer{
 					sendLine(sock: ctrl, line: '250 Directory changed');
 				} else { if { cmd == 'PASV' } then {
 					pasvListener:close();
-					local Boolean is pErr: false;
-					pasvListener: Socket():listen(host: pasvHost, port: 0, backlog: 4, onError: local Function(SpecError of NetError is _e){ pErr: true; });
-					if { pErr || !pasvListener:isOpen() } then {
+					pasvListener: Socket():listen(host: pasvHost, port: 0, backlog: 4);
+					if { !pasvListener:isOpen() } then {
 						sendLine(sock: ctrl, line: '425 Cannot open passive connection');
 					} else {
 						local Int is pPort: pasvListener:localPort();
-						if { ctrl:sendString(text: formatPasvReply(ip: pasvHost, port: pPort), onError: local Function(SpecError of NetError is _e){}) < 0 } then {
+						if { ctrl:sendString(text: formatPasvReply(ip: pasvHost, port: pPort)) < 0 } then {
 							ctrl:close();
 						}
 					}
@@ -283,7 +266,7 @@ Class is FtpServer{
 				} else { if { cmd == 'DELE' } then {
 					local String is fV: normalizeVPath(cwd: cwd, arg: arg);
 					local String is fFs: toFsPath(vPath: fV);
-					local Boolean is ok: File:fileRemove(path: fFs, onError: local Function(SpecError of FileError is _e){});
+					local Boolean is ok: File:fileRemove(path: fFs);
 					if { ok } then { sendLine(sock: ctrl, line: '250 File deleted'); } else { sendLine(sock: ctrl, line: '550 Delete failed'); }
 				} else { if { cmd == 'SIZE' } then {
 					local String is fV: normalizeVPath(cwd: cwd, arg: arg);
@@ -313,9 +296,8 @@ Class is FtpServer{
 	## Accepts and handles one FTP client session synchronously.
 	Function of Boolean is serveOne(){
 		if { !running } then { return false; }
-		local Boolean is err: false;
-		local Socket is client: listener:accept(onError: local Function(SpecError of NetError is _e){ err: true; });
-		if { err || !client:isOpen() } then { return false; }
+		local Socket is client: listener:accept();
+		if { !client:isOpen() } then { return false; }
 		handleSession(ctrl: client);
 		return true;
 	}
@@ -325,9 +307,8 @@ Class is FtpServer{
 		local ReadOnly of FtpServer is roSrv: (value: :);
 		while { running } {
 			if { listener:poll(mode: 1, timeoutMs: 100) } then {
-				local Boolean is err: false;
-				local Socket is client: listener:accept(onError: local Function(SpecError of NetError is _e){ err: true; });
-				if { !err && client:isOpen() } then {
+				local Socket is client: listener:accept();
+				if { client:isOpen() } then {
 					local Shared of Socket is shClient: (value: client);
 					scope:spawn(task: local Function(){
 						roSrv:get():handleSession(ctrl: shClient:get());

@@ -97,7 +97,7 @@ Class is BuildRunner{
 		}
 		if { dests:length() > 0 } then {
 			local String is blob: Bundle(autoLoad: false):pack(destPaths: dests, payloads: payloads);
-			if { !File:fileAppend(path: outPath, content: blob, onSuccess: {}, onError: {}) } then {
+			if { !File:fileAppendResult(path: outPath, content: blob):isOk() } then {
 				res:exitCode: 1;
 				res:errorMessage: "Failed to append SPECBNDL to '{{outPath}}'";
 				return res;

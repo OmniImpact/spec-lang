@@ -6,7 +6,6 @@ Class is TlsServer{
 
 	merge [[String]] is using: [
 		['base', 'net', Socket],
-		['base', 'net', NetError],
 		['base', 'net', 'tls', TlsServerSession],
 		['base', 'math', 'crypto', as Pem()],
 		['base', 'struct', Array]
@@ -45,11 +44,8 @@ Class is TlsServer{
 
 	## Binds and listens on [host]:[port] (`port: 0` selects an ephemeral OS port).
 	Function of Boolean is listen(String is host: '0.0.0.0', Int is port: 443, Int is backlog: 128){
-		local Boolean is failed: false;
-		listener: Socket():listen(host: host, port: port, backlog: backlog, onError: local Function(SpecError of NetError is _e){
-			failed: true;
-		});
-		if { failed || !listener:isOpen() } then { return false; }
+		listener: Socket():listen(host: host, port: port, backlog: backlog);
+		if { !listener:isOpen() } then { return false; }
 		running: true;
 		return true;
 	}
@@ -68,9 +64,8 @@ Class is TlsServer{
 	Function of TlsServerSession is accept(Int is timeoutMs: 15000){
 		local TlsServerSession is sess: ();
 		if { !running } then { return sess; }
-		local Boolean is err: false;
-		local Socket is client: listener:accept(onError: local Function(SpecError of NetError is _e){ err: true; });
-		if { err || !client:isOpen() } then { return sess; }
+		local Socket is client: listener:accept();
+		if { !client:isOpen() } then { return sess; }
 		sess:acceptHandshake(clientSocket: client, certChain: certChain, ed25519Seed: ed25519Seed, timeoutMs: timeoutMs);
 		return sess;
 	}

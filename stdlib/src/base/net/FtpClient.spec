@@ -6,7 +6,6 @@ Class is FtpClient{
 
 	merge [[String]] is using: [
 		['base', 'net', Socket],
-		['base', 'net', NetError],
 		['base', 'struct', Array]
 	];
 
@@ -22,17 +21,13 @@ Class is FtpClient{
 	}
 
 	local Function of String is readReply(){
-		local Boolean is err: false;
-		local String is r: ctrl:receiveString(maxBytes: 4096, onError: local Function(SpecError of NetError is _e){ err: true; });
-		if { err } then { lastReply: ''; return ''; }
+		local String is r: ctrl:receiveString(maxBytes: 4096);
 		lastReply: r:trim();
 		return lastReply;
 	}
 
 	local Function of String is sendCmd(String is cmd){
-		local Boolean is err: false;
-		ctrl:sendString(text: cmd . "\r\n", onError: local Function(SpecError of NetError is _e){ err: true; });
-		if { err } then { return ''; }
+		if { ctrl:sendString(text: cmd . "\r\n") < 0 } then { return ''; }
 		return readReply();
 	}
 
@@ -49,9 +44,8 @@ Class is FtpClient{
 	## Performs connect ([host], [port]), returning `true` on success.
 	Function of Boolean is connect(String is host, Int is port: 21){
 		:host: host;
-		local Boolean is err: false;
-		ctrl: Socket():connect(host: host, port: port, timeoutMs: timeoutMs, onError: local Function(SpecError of NetError is _e){ err: true; });
-		if { err || !ctrl:isOpen() } then { return false; }
+		ctrl: Socket():connect(host: host, port: port, timeoutMs: timeoutMs);
+		if { !ctrl:isOpen() } then { return false; }
 		ctrl:setTimeout(timeoutMs: timeoutMs);
 		local String is greet: readReply();
 		return greet:startsWith(prefix: '220');
@@ -87,9 +81,9 @@ Class is FtpClient{
 		if { dp <= 0 } then { return false; }
 		local String is r1: sendCmd(cmd: 'STOR ' . remotePath);
 		if { !r1:startsWith(prefix: '150') } then { return false; }
-		local Socket is data: Socket():connect(host: host, port: dp, timeoutMs: timeoutMs, onError: local Function(SpecError of NetError is _e){});
+		local Socket is data: Socket():connect(host: host, port: dp, timeoutMs: timeoutMs);
 		if { !data:isOpen() } then { return false; }
-		local Int is sent: data:sendString(text: content, onError: local Function(SpecError of NetError is _e){});
+		local Int is sent: data:sendString(text: content);
 		data:close();
 		if { sent < 0 } then { return false; }
 		local String is r2: readReply();
@@ -102,15 +96,14 @@ Class is FtpClient{
 		if { dp <= 0 } then { return ''; }
 		local String is r1: sendCmd(cmd: 'RETR ' . remotePath);
 		if { !r1:startsWith(prefix: '150') } then { return ''; }
-		local Socket is data: Socket():connect(host: host, port: dp, timeoutMs: timeoutMs, onError: local Function(SpecError of NetError is _e){});
+		local Socket is data: Socket():connect(host: host, port: dp, timeoutMs: timeoutMs);
 		local String is out: '';
 		if { data:isOpen() } then {
 			data:setTimeout(timeoutMs: timeoutMs);
 			local Boolean is reading: true;
 			while { reading } {
-				local Boolean is dErr: false;
-				local String is c: data:receiveString(maxBytes: 8192, onError: local Function(SpecError of NetError is _e){ dErr: true; });
-				if { dErr || c:byteLength() == 0 } then { reading: false; } else { out: out . c; }
+				local String is c: data:receiveString(maxBytes: 8192);
+				if { c:byteLength() == 0 } then { reading: false; } else { out: out . c; }
 			}
 			data:close();
 		}
@@ -125,15 +118,14 @@ Class is FtpClient{
 		local String is cmd: if({ path == '' }, { 'LIST' }, { 'LIST ' . path });
 		local String is r1: sendCmd(cmd: cmd);
 		if { !r1:startsWith(prefix: '150') } then { return ''; }
-		local Socket is data: Socket():connect(host: host, port: dp, timeoutMs: timeoutMs, onError: local Function(SpecError of NetError is _e){});
+		local Socket is data: Socket():connect(host: host, port: dp, timeoutMs: timeoutMs);
 		local String is out: '';
 		if { data:isOpen() } then {
 			data:setTimeout(timeoutMs: timeoutMs);
 			local Boolean is reading: true;
 			while { reading } {
-				local Boolean is dErr: false;
-				local String is c: data:receiveString(maxBytes: 8192, onError: local Function(SpecError of NetError is _e){ dErr: true; });
-				if { dErr || c:byteLength() == 0 } then { reading: false; } else { out: out . c; }
+				local String is c: data:receiveString(maxBytes: 8192);
+				if { c:byteLength() == 0 } then { reading: false; } else { out: out . c; }
 			}
 			data:close();
 		}

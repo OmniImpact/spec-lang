@@ -10,8 +10,6 @@ Class is AssertHelper{
 		['base', 'sys', as Path()],
 		['base', 'sys', as Process()],
 		['base', 'sys', as Uri()],
-		['base', 'core', SpecError],
-		['base', 'sys', FileError],
 		['base', 'struct', Array],
 		['base', 'tooling', 'unit', SpecUnitProtocol],
 		['specunit', CheckRecord]
@@ -94,9 +92,9 @@ Class is AssertHelper{
 			rStatus: proc:execute(command: 'sh', args: rArgs);
 		}
 		local String is rOut: files:fileReadResult(path: outPath):unwrapOr(default: '');
-		if { File:fileExists(path: tmp) } then { files:fileRemove(path: tmp, onError: local Function(SpecError of FileError is _e){}); }
-		if { File:fileExists(path: targetBin) } then { files:fileRemove(path: targetBin, onError: local Function(SpecError of FileError is _e){}); }
-		if { File:fileExists(path: outPath) } then { files:fileRemove(path: outPath, onError: local Function(SpecError of FileError is _e){}); }
+		if { File:fileExists(path: tmp) } then { files:fileRemove(path: tmp); }
+		if { File:fileExists(path: targetBin) } then { files:fileRemove(path: targetBin); }
+		if { File:fileExists(path: outPath) } then { files:fileRemove(path: outPath); }
 
 		local Boolean is statusOk: if({ expectZeroExit }, { rStatus == 0 }, { rStatus != 0 });
 		local Boolean is ok: cStatus == 0 && statusOk && rOut:contains(needle: expect);

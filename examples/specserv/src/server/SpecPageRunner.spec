@@ -239,11 +239,11 @@ Class is SpecPageRunner{
 
 		local String is cmd: "SPECSERV_ROOT={{shellQuote(s: docRoot)}} SPECSERV_REQ={{shellQuote(s: reqPath)}} SPECSERV_RESP={{shellQuote(s: respPath)}} {{shellQuote(s: binPath)}}";
 		local Int is runCode: execute(command: 'sh', args: Array(['-c', cmd]));
-		fileRemove(path: reqPath, onError: local Function(Any is _e){});
+		fileRemove(path: reqPath);
 
 		if { runCode != 0 || !fileExists(path: respPath) } then {
 			if { fileExists(path: respPath) } then {
-				fileRemove(path: respPath, onError: local Function(Any is _e){});
+				fileRemove(path: respPath);
 			}
 			res:statusCode: 500;
 			res:errorMessage: 'Error executing SpecServePage';
@@ -251,7 +251,7 @@ Class is SpecPageRunner{
 		}
 
 		local String is respTxt: fileReadResult(path: respPath):unwrapOr(default: '');
-		fileRemove(path: respPath, onError: local Function(Any is _e){});
+		fileRemove(path: respPath);
 
 		local Map of Any is ro: parseObjectText(text: respTxt);
 		if { !ro:has(key: 'status') } then {

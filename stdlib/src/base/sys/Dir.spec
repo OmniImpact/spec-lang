@@ -5,7 +5,7 @@ Class is Dir{
 	replace [String] is namespace: ['base', 'sys'];
 
 	replace [[String]] is using: [
-		['base', 'core', SpecError],
+		['base', 'core', [Result, SpecError]],
 		['base', 'sys', FileError],
 		['base', 'struct', Array],
 		['base', 'sys', as Conditional()],
@@ -23,31 +23,19 @@ Class is Dir{
 		return Mem:loadI64(ptr: sAddr, byteOffset: 0);
 	}
 
-	## Names of the entries in directory [path] ('.' and '..' excluded).
-	## Order is filesystem-dependent; consumers must not rely on it.
-	##
-	## @param path: Directory to list.
-	## @param onError: Optional callback receiving the failure as the full
-	##   error currency: `Function(SpecError of FileError)`. Absent the
-	##   callback, failures return the empty listing (Never Null).
-	## @return: Entry names.
-	Function of Array of String is dirList(String is path, Function is onError: local Function(SpecError of FileError is error){}){
+	## Names of the entries in directory [path] ('.' and '..' excluded),
+	## returning `Result[Array of String, FileError]`.
+	Function of Result[Array of String, FileError] is dirListResult(String is path){
 		local Array of String is out: Array();
 		local Int is pc: cstrOf(s: path);
 		if { pc == 0 } then {
-			if { Mem:hasClosure(cb: onError) } then {
-				onError(SpecError(kind: FileError:INVALID_PATH, description: 'invalid path'));
-			}
-			return out;
+			return Result:Err(error: SpecError(kind: FileError:INVALID_PATH, description: 'invalid path'));
 		}
 		local Int is handle: base:sysinternal:Dir:pal_dir_open_cstr(path_cstr: pc);
 		if { handle == 0 } then {
 			local Int is ec: base:sysinternal:Dir:pal_last_error_cstr();
 			local Int is elen: Mem:cstrLen(cstrAddr: ec);
-			if { Mem:hasClosure(cb: onError) } then {
-				onError(SpecError(kind: FileError:IO_ERROR, description: Mem:strFromBytes(srcAddr: ec, len: elen)));
-			}
-			return out;
+			return Result:Err(error: SpecError(kind: FileError:IO_ERROR, description: Mem:strFromBytes(srcAddr: ec, len: elen)));
 		}
 		local Int is nameAddr: base:sysinternal:Dir:pal_dir_next(handle: handle);
 		while { nameAddr != 0 } {
@@ -56,7 +44,16 @@ Class is Dir{
 			nameAddr: base:sysinternal:Dir:pal_dir_next(handle: handle);
 		}
 		base:sysinternal:Dir:pal_dir_close(handle: handle);
-		return out;
+		return Result:Ok(value: out);
+	}
+
+	## Names of the entries in directory [path] ('.' and '..' excluded).
+	## Order is filesystem-dependent; failures return the empty listing (Never Null).
+	##
+	## @param path: Directory to list.
+	## @return: Entry names.
+	Function of Array of String is dirList(String is path){
+		return dirListResult(path: path):unwrapOr(default: Array());
 	}
 
 	## Directory containing the running spec executable.

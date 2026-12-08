@@ -244,8 +244,8 @@ Class is Driver{
 		local String is runtimeO: "{{cacheDir}}/spec_runtime.o";
 		local Boolean is cleanCache: args:has(key: 'clean-cache');
 		if { cleanCache } then {
-			fileRemove(path: runtimeO, onError: local Function(SpecError of FileError is _e){});
-			fileRemove(path: runtimeC, onError: local Function(SpecError of FileError is _e){});
+			fileRemove(path: runtimeO);
+			fileRemove(path: runtimeC);
 		}
 		local RuntimePrelude is rp: ();
 		local String is rtText: rp:emitRuntime();
@@ -342,7 +342,7 @@ Class is Driver{
 			if { stCode != 0 && llStat == 0 } then { llStat: stCode; }
 		}
 		shardLlPaths:each(action: local Function(String is sp){
-			fileRemove(path: sp, onError: local Function(SpecError of FileError is _e){});
+			fileRemove(path: sp);
 		});
 		local Int is objMs: Process:clockMs() - ccT0;
 		report:substep(label: "compiled {{shardLlPaths:length()}} LLVM shard(s) with clang {{optFlag}}", detail: "{{objMs}}ms");
@@ -364,7 +364,7 @@ Class is Driver{
 			report:substep(label: "linked native binary -> {{outputPath}}", detail: "{{linkMs}}ms");
 		}
 		shardObjPaths:each(action: local Function(String is op){
-			fileRemove(path: op, onError: local Function(SpecError of FileError is _e){});
+			fileRemove(path: op);
 		});
 		return llStat;
 	}
@@ -388,7 +388,7 @@ Class is Driver{
 			extraLinkArg: extraLinkArg, debugMode: debugMode, withSections: true
 		);
 		local Int is llStat: Process:execute(command: 'clang', args: llArgs);
-		if { emitLlvmPath == '' } then { fileRemove(path: tempLlPath, onError: local Function(SpecError of FileError is _e){}); }
+		if { emitLlvmPath == '' } then { fileRemove(path: tempLlPath); }
 		return llStat;
 	}
 
@@ -549,7 +549,7 @@ Class is Driver{
 		report:substep(label: "wrote {{shardLabel}}", detail: "{{emitMs}}ms");
 
 		if { outputPath == '' || outputPath == '/dev/null' || outputPath == 'nul' || outputPath == 'NUL' } then {
-			if { emitLlvmPath == '' } then { fileRemove(path: tempLlPath, onError: local Function(SpecError of FileError is _e){}); }
+			if { emitLlvmPath == '' } then { fileRemove(path: tempLlPath); }
 			Process:monitorStop();
 			report:summary(
 				inputPath: inputPath, outputPath: emitLlvmPath, classCount: builtClassCount, methodCount: builtMethodCount,

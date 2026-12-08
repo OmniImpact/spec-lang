@@ -26,19 +26,14 @@ Class is Audio{
 		Int is channels: 2,
 		Int is format: 1
 	){
-		local Boolean is failed: false;
+		local Int is h: -1;
 		local SpecError of AudioError is errObj: (kind: AudioError:OPEN_FAILED, description: 'Failed to open audio device');
-		local Audio is a: ();
-		local Int is h: AudioDevice:open(
-			sampleRate: sampleRate,
-			channels: channels,
-			format: format,
-			onError: local Function(SpecError of AudioError is e){
-				failed: true;
-				errObj: e;
-			}
-		);
-		if { h > 0 && !failed } then {
+		match AudioDevice:open(sampleRate: sampleRate, channels: channels, format: format) when [
+			Result:Ok: local Function(Int is handleVal){ h: handleVal; },
+			Result:Err: local Function(SpecError of AudioError is e){ errObj: e; }
+		];
+		if { h > 0 } then {
+			local Audio is a: ();
 			a:handle: h;
 			a:isClosed: false;
 			a:sampleRate: sampleRate;
@@ -51,20 +46,7 @@ Class is Audio{
 	## Writes raw PCM audio samples from [samples] to the output stream,
 	## returning `Result[Int, AudioError]` with bytes written.
 	Function of Result[Int, AudioError] is write(List of Byte is samples){
-		local Boolean is failed: false;
-		local SpecError of AudioError is errObj: (kind: AudioError:WRITE_FAILED, description: 'Audio write failed');
-		local Int is written: AudioDevice:write(
-			handle: handle,
-			buffer: samples,
-			onError: local Function(SpecError of AudioError is e){
-				failed: true;
-				errObj: e;
-			}
-		);
-		if { failed || written < 0 } then {
-			return Result:Err(error: errObj);
-		}
-		return Result:Ok(value: written);
+		return AudioDevice:write(handle: handle, buffer: samples);
 	}
 
 	## Drains the output queue, blocking until all buffered audio finishes playing.

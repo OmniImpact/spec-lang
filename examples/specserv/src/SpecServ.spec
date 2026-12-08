@@ -6,7 +6,7 @@ Class is SpecServ{
 
 	merge [[String]] is using: [
 		['base', 'cli', Cli],
-		['base', 'core', SpecError],
+		['base', 'core', [Result, SpecError]],
 		['base', 'net', [as Socket(), NetError]],
 		['base', 'struct', [Array, Map]],
 		['base', 'sys', [as Dir(), as File(), as Output(), as Process(), as Time()]],
@@ -67,9 +67,9 @@ Class is SpecServ{
 
 	local Function of Boolean is handleControlClient(Socket is client, Array of String is history){
 		client:setTimeout(timeoutMs: 1000);
-		local String is cmd: client:receiveString(maxBytes: 1024, onError: local Function(SpecError is _e){}):trim();
+		local String is cmd: client:receiveString(maxBytes: 1024):trim();
 		if { cmd == 'STOP' } then {
-			local Int is _okSent: client:sendString(text: "OK\n", onError: local Function(SpecError is _e){});
+			local Int is _okSent: client:sendString(text: "OK\n");
 			client:close();
 			return true;
 		}
@@ -95,7 +95,7 @@ Class is SpecServ{
 			local Int is reqCount: reqTimestamps:length();
 			outParts:add(item: "STATS {{cpuTenths}} {{rssKb}} {{reqCount}}\n");
 			outParts:add(item: "END {{total}}\n");
-			local Int is _logSent: client:sendString(text: outParts:join(separator: ''), onError: local Function(SpecError is _e){});
+			local Int is _logSent: client:sendString(text: outParts:join(separator: ''));
 		}
 		client:close();
 		return false;
@@ -136,12 +136,13 @@ Class is SpecServ{
 		local Boolean is hasControl: false;
 		local Socket is controlListener: ();
 		if { controlPort > 0 } then {
-			local Boolean is ctrlOk: true;
-			controlListener: listen(host: '127.0.0.1', port: controlPort, onError: local Function(SpecError of NetError is err){
-				ctrlOk: false;
-				recordLog(history: history, logFile: logFile, msg: "Control socket error: {{err:description}}");
-			});
-			if { ctrlOk && controlListener:isOpen() } then {
+			match listenResult(host: '127.0.0.1', port: controlPort) when [
+				Result:Ok: local Function(Socket is s){ controlListener: s; },
+				Result:Err: local Function(SpecError of NetError is err){
+					recordLog(history: history, logFile: logFile, msg: "Control socket error: {{err:description}}");
+				}
+			];
+			if { controlListener:isOpen() } then {
 				hasControl: true;
 			}
 		}
@@ -173,11 +174,8 @@ Class is SpecServ{
 					}
 					if { hasControl } then {
 						if { controlListener:poll(mode: 1, timeoutMs: 30) } then {
-							local Boolean is accOk: true;
-							local Socket is client: controlListener:accept(onError: local Function(SpecError of NetError is _e){
-								accOk: false;
-							});
-							if { accOk && client:isOpen() } then {
+							local Socket is client: controlListener:accept();
+							if { client:isOpen() } then {
 								if { handleControlClient(client: client, history: history) } then {
 									keepRunning: false;
 								}

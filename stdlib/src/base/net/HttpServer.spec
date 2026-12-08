@@ -5,7 +5,7 @@ Class is HttpServer{
 	replace [String] is namespace: ['base', 'net'];
 
 	merge [[String]] is using: [
-		['base', 'net', [Socket, NetError, HttpRequest, HttpResponse]],
+		['base', 'net', [Socket, HttpRequest, HttpResponse]],
 		['base', 'net', 'tls', TlsServer],
 		['base', 'net', 'tls', TlsServerSession],
 		['base', 'struct', Array],
@@ -48,11 +48,8 @@ Class is HttpServer{
 	## Starts listening for plain HTTP/1.1 on [host]:[port] (`port: 0` selects an ephemeral port).
 	Function of Boolean is listen(String is host: '0.0.0.0', Int is port: 8080, Int is backlog: 128){
 		useTls: false;
-		local Boolean is failed: false;
-		tcpListener: Socket():listen(host: host, port: port, backlog: backlog, onError: local Function(SpecError of NetError is _e){
-			failed: true;
-		});
-		if { failed || !tcpListener:isOpen() } then { return false; }
+		tcpListener: Socket():listen(host: host, port: port, backlog: backlog);
+		if { !tcpListener:isOpen() } then { return false; }
 		running: true;
 		return true;
 	}
@@ -201,12 +198,7 @@ Class is HttpServer{
 		if { !File:fileExists(path: fullPath) } then {
 			return HttpResponse(status: 404, statusText: 'Not Found', body: 'Not Found');
 		}
-		local String is content: File:fileRead(
-			path: fullPath,
-			onSuccess: local Function(String is _s){},
-			onError: local Function(SpecError of FileError is _e){},
-			default: ''
-		);
+		local String is content: File:fileReadResult(path: fullPath):unwrapOr(default: '');
 		local HttpResponse is resp: (status: 200, statusText: 'OK', body: content);
 		resp:headers:set(key: 'Content-Type', value: 'application/octet-stream');
 		if { fullPath:endsWith(suffix: '.html') } then { resp:headers:set(key: 'Content-Type', value: 'text/html; charset=utf-8'); }
@@ -223,9 +215,8 @@ Class is HttpServer{
 		local Int is expectedTotal: -1;
 		local Boolean is reading: true;
 		while { reading } {
-			local Boolean is err: false;
-			local String is chunk: client:receiveString(maxBytes: 8192, onError: local Function(SpecError of NetError is _e){ err: true; });
-			if { err || chunk:byteLength() == 0 } then {
+			local String is chunk: client:receiveString(maxBytes: 8192);
+			if { chunk:byteLength() == 0 } then {
 				reading: false;
 			} else {
 				raw: raw . chunk;
@@ -243,7 +234,7 @@ Class is HttpServer{
 		if { raw:byteLength() > 0 } then {
 			local HttpRequest is req: parseRawRequest(raw: raw);
 			local HttpResponse is resp: dispatchRequest(req: req);
-			if { client:sendString(text: serializeResponse(resp: resp), onError: local Function(SpecError of NetError is _e){}) < 0 } then {
+			if { client:sendString(text: serializeResponse(resp: resp)) < 0 } then {
 				client:close();
 				return;
 			}
@@ -296,9 +287,8 @@ Class is HttpServer{
 			handleTlsClient(sess: sess);
 			return true;
 		}
-		local Boolean is err: false;
-		local Socket is client: tcpListener:accept(onError: local Function(SpecError of NetError is _e){ err: true; });
-		if { err || !client:isOpen() } then { return false; }
+		local Socket is client: tcpListener:accept();
+		if { !client:isOpen() } then { return false; }
 		handlePlainClient(client: client);
 		return true;
 	}
@@ -319,9 +309,8 @@ Class is HttpServer{
 				}
 			} else {
 				if { tcpListener:poll(mode: 1, timeoutMs: 100) } then {
-					local Boolean is err: false;
-					local Socket is client: tcpListener:accept(onError: local Function(SpecError of NetError is _e){ err: true; });
-					if { !err && client:isOpen() } then {
+					local Socket is client: tcpListener:accept();
+					if { client:isOpen() } then {
 						local Shared of Socket is shClient: (value: client);
 						scope:spawn(task: local Function(){
 							roSrv:get():handlePlainClient(client: shClient:get());

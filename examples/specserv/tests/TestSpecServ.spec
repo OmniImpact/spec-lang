@@ -6,7 +6,7 @@ Class of SpecUnitTest is TestSpecServ{
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, as Assert()]],
 		['base', 'core', SpecError],
-		['base', 'net', [as Socket(), NetError]],
+		['base', 'net', [as Socket()]],
 		['base', 'theo', [TheoBuffer, TheoRenderer]],
 		['base', 'sys', [as File(), as Process()]],
 		['base', 'sys', 'thread', [ThreadScope, ReadOnly]],
@@ -23,7 +23,7 @@ Class of SpecUnitTest is TestSpecServ{
 		local String is out: '';
 		local Boolean is reading: true;
 		while { reading } {
-			local String is chunk: sock:receiveString(maxBytes: 8192, onError: local Function(SpecError of NetError is _e){});
+			local String is chunk: sock:receiveString(maxBytes: 8192);
 			if { chunk == '' } then {
 				reading: false;
 			} else {
@@ -46,7 +46,7 @@ Class of SpecUnitTest is TestSpecServ{
 		local String is tmpPath: '/tmp/test_specserv_cfg.json';
 		Assert:isTrue(cfg:saveToFile(path: tmpPath));
 		local ServerConfig is loaded: ServerConfig():loadFromFile(path: tmpPath);
-		fileRemove(path: tmpPath, onError: local Function(SpecError is _e){});
+		fileRemove(path: tmpPath);
 		Assert:isTrue(loaded:sites:length() == 3);
 		Assert:isTrue(loaded:sites:get(index: 0):name == 'Docs');
 		Assert:isTrue(loaded:sites:get(index: 1):port == 47322);
@@ -215,7 +215,7 @@ Class of SpecUnitTest is TestSpecServ{
 
 				vm:stopServers();
 				Assert:isFalse(vm:serversRunning);
-				fileRemove(path: '/tmp/nonexistent_vm_ctrl.json', onError: local Function(SpecError is _e){});
+				fileRemove(path: '/tmp/nonexistent_vm_ctrl.json');
 			}
 		);
 	}

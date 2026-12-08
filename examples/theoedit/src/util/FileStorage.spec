@@ -5,30 +5,19 @@ Class is FileStorage{
 	replace [String] is namespace: ['theoedit', 'util'];
 
 	merge [[String]] is using: [
-		['base', 'core', SpecError],
+		['base', 'core', Result],
 		['base', 'sys', FileError],
 		['base', 'sys', as File()]
 	];
 
 	Function of String is readText(String is path){
 		if { path != '' && fileExists(path: path) } then {
-			return fileRead(path: path, default: '');
+			return fileReadResult(path: path):unwrapOr(default: '');
 		}
 		return '';
 	}
 
-	Function of Boolean is writeText(String is path, String is content, Function is onError){
-		local Boolean is ok: false;
-		fileWrite(
-			path: path,
-			content: content,
-			onSuccess: local Function(Int is _bytes){
-				ok: true;
-			},
-			onError: local Function(SpecError of FileError is err){
-				onError(err:description);
-			}
-		);
-		return ok;
+	Function of Result[Int, FileError] is writeText(String is path, String is content){
+		return fileWriteResult(path: path, content: content);
 	}
 }

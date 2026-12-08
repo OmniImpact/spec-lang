@@ -159,12 +159,7 @@ Class is BrowserViewModel{
 			navTitle:emit(value: basename(path: filePath));
 			statusText:emit(value: filePath);
 			if { fileExists(path: filePath) } then {
-				local String is content: fileRead(
-					path: filePath,
-					default: "# Error{{lf}}{{lf}}Could not read `{{filePath}}`.",
-					onSuccess: {},
-					onError: {}
-				);
+				local String is content: fileReadResult(path: filePath):unwrapOr(default: "# Error{{lf}}{{lf}}Could not read `{{filePath}}`.");
 				markdownText:emit(value: content);
 			} else {
 				markdownText:emit(value: "# File Not Found{{lf}}{{lf}}Could not find `{{filePath}}`.");
@@ -852,12 +847,7 @@ Class is BrowserViewModel{
 		if { baseId:sStartsWith(prefix: 'md:') } then {
 			local String is filePath: normalize(path: baseId:sliceRunes(start: 3, end: baseId:runeCount()));
 			if { fileExists(path: filePath) } then {
-				return fileRead(
-					path: filePath,
-					default: "# Error{{lf}}{{lf}}Could not read `{{filePath}}`.",
-					onSuccess: {},
-					onError: {}
-				);
+				return fileReadResult(path: filePath):unwrapOr(default: "# Error{{lf}}{{lf}}Could not read `{{filePath}}`.");
 			}
 			return "# File Not Found{{lf}}{{lf}}Could not find `{{filePath}}`.";
 		}

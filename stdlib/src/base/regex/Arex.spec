@@ -79,12 +79,11 @@ Class is Arex{
 	}
 
 	## Compiles [pattern] into a reusable [ArexPattern] and invokes [result] with it.
-	## Optional [flags] (`i`, `m`, `s`, `u`) and [onError] callback `(Str is err)`.
+	## Optional [flags] (`i`, `m`, `s`, `u`). Compilation errors are reported to [setOnError].
 	Function is rCompile(
 		Str is pattern,
 		Function is result,
-		Str is flags: '',
-		Function is onError: local Function(SpecError of RegexError is _err){}
+		Str is flags: ''
 	){
 		local Str is effFlags: defaultFlags . flags;
 		local Boolean is la: lookaroundEnabled;
@@ -100,7 +99,6 @@ Class is Arex{
 			);
 			if { compiled:hasError() } then {
 				local Str is msg: compiled:errorMessage();
-				onError(SpecError(kind: RegexError:COMPILE_FAILED, description: 'regex compile failed: ' . msg));
 				if { hasDefErr } then {
 					defErr(SpecError(kind: RegexError:COMPILE_FAILED, description: 'regex compile failed: ' . msg));
 				}

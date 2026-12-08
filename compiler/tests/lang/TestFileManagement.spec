@@ -1,109 +1,44 @@
 #! SpecUnit sweep (from file_management_test.spec): the synchronous file
-#! callback surface — fileWrite/fileRead round-trip through onSuccess,
-#! and the onError path catching missing-file reads and unwritable
-#! directories. Callback outcomes are signaled through atomic slots
-#! (closure capture does not write back into the enclosing frame); the
-#! synchronous return values carry the written/read data directly.
+#! Result surface — fileWriteResult/fileReadResult round-trip, and
+#! Err results for missing-file reads and unwritable directories.
 
 Class of SpecUnitTest is TestFileManagement{
 
 	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
 		['specunit', as Assert()],
-		['base', 'core', SpecError],
+		['base', 'core', Result],
 		['base', 'sys', FileError],
-		['base', 'sys', as File()],
-		['base', 'sys', as Output()],
-		['base', 'sys', as Process()]
+		['base', 'sys', as File()]
 	];
 
-	## Write with callbacks, then read with callbacks: onSuccess fires on
-	## both, the write reports the full byte count, and the read delivers
-	## exactly the written content (through both the callback comparison
-	## and the synchronous return value).
-	Function is testWriteReadCallbacks(){
+	## Write with Result, then read with Result: both return Ok, the write
+	## reports the full byte count, and the read delivers the written content.
+	Function is testWriteReadResult(){
 		local String is testFile: '/tmp/spec_file_test.txt';
-		local String is testContent: 'Hello from Spec File Management with Callbacks!';
+		local String is testContent: 'Hello from Spec File Management with Result!';
 
-		# Slot 60: -1 pending, byte count on success, -2 on error.
-		Process:atomicPut(slot: 60, value: -1);
-		local Boolean is writeOk: fileWrite(
-			path: testFile,
-			content: testContent,
-			onSuccess: local Function(Int is bytes){
-				Process:atomicPut(slot: 60, value: bytes);
-			},
-			onError: local Function(SpecError of FileError is err){
-				Process:atomicPut(slot: 60, value: -2);
-			}
-		);
-		Assert:isTrue(writeOk);
-		local Int is wrote: Process:atomicGet(slot: 60);
-		local Int is expectedBytes: testContent:length();
-		Assert:areEqualInt(expectedBytes, wrote);
+		local Result[Int, FileError] is wr: fileWriteResult(path: testFile, content: testContent);
+		Assert:isTrue(wr:isOk());
+		Assert:areEqualInt(testContent:length(), wr:unwrapOr(default: -1));
 
-		# Slot 61: -1 pending, 1 when the delivered content matches, 0 on
-		# mismatch, -2 on error.
-		Process:atomicPut(slot: 61, value: -1);
-		local String is readBack: fileRead(
-			path: testFile,
-			default: '',
-			onSuccess: local Function(String is content){
-				if { content == testContent } then {
-					Process:atomicPut(slot: 61, value: 1);
-				} else {
-					Process:atomicPut(slot: 61, value: 0);
-				}
-			},
-			onError: local Function(SpecError of FileError is err){
-				Process:atomicPut(slot: 61, value: -2);
-			}
-		);
-		Assert:areEqualString(testContent, readBack);
-		local Int is readOutcome: Process:atomicGet(slot: 61);
-		Assert:areEqualInt(1, readOutcome);
+		local Result[String, FileError] is rr: fileReadResult(path: testFile);
+		Assert:isTrue(rr:isOk());
+		Assert:areEqualString(testContent, rr:unwrapOr(default: ''));
 	}
 
-	## Reading a non-existent file must trigger onError, never onSuccess.
-	Function is testReadNonExistentTriggersOnError(){
+	## Reading a non-existent file must return Err.
+	Function is testReadNonExistentReturnsErr(){
 		local String is nonExistent: '/tmp/non_existent_spec_file_xyz123.txt';
-
-		# Slot 60: -1 pending, 1 when onError fired, -2 when onSuccess fired.
-		Process:atomicPut(slot: 60, value: -1);
-		fileRead(
-			path: nonExistent,
-			default: '',
-			onSuccess: local Function(String is content){
-				Process:atomicPut(slot: 60, value: -2);
-			},
-			onError: local Function(SpecError of FileError is err){
-				Process:atomicPut(slot: 60, value: 1);
-			}
-		);
-
-		local Int is errorCaught: Process:atomicGet(slot: 60);
-		Assert:areEqualInt(1, errorCaught);
+		local Result[String, FileError] is rr: fileReadResult(path: nonExistent);
+		Assert:isTrue(rr:isErr());
+		Assert:areEqualString('fallback', rr:unwrapOr(default: 'fallback'));
 	}
 
-	## Writing into a non-existent directory must trigger onError, never
-	## onSuccess, and the write call itself reports failure.
-	Function is testWriteInvalidPathTriggersOnError(){
+	## Writing into a non-existent directory must return Err.
+	Function is testWriteInvalidPathReturnsErr(){
 		local String is invalidPath: '/non_existent_directory_xyz/file.txt';
-
-		# Slot 60: -1 pending, 1 when onError fired, -2 when onSuccess fired.
-		Process:atomicPut(slot: 60, value: -1);
-		local Boolean is writeOk: fileWrite(
-			path: invalidPath,
-			content: 'data',
-			onSuccess: local Function(Int is bytes){
-				Process:atomicPut(slot: 60, value: -2);
-			},
-			onError: local Function(SpecError of FileError is err){
-				Process:atomicPut(slot: 60, value: 1);
-			}
-		);
-		Assert:isFalse(writeOk);
-		local Int is errorCaught: Process:atomicGet(slot: 60);
-		Assert:areEqualInt(1, errorCaught);
+		local Result[Int, FileError] is wr: fileWriteResult(path: invalidPath, content: 'data');
+		Assert:isTrue(wr:isErr());
 	}
 }

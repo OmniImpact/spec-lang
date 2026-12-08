@@ -6,7 +6,7 @@ Class is SpecUnitBatchRunner{
 	replace [String] is namespace: ['base', 'tooling', 'unit'];
 
 	merge [[String]] is using: [
-		['base', 'sys', [SpinLock, FileError]],
+		['base', 'sys', [SpinLock]],
 		['base', 'sys', as Process()],
 		['base', 'sys', as Dir()],
 		['base', 'sys', as File()],
@@ -14,7 +14,6 @@ Class is SpecUnitBatchRunner{
 		['base', 'sys', as Uri()],
 		['base', 'sys', 'thread', [ThreadScope, Task, ReadOnly]],
 		['base', 'struct', Array],
-		['base', 'core', SpecError],
 		['base', 'tooling', 'unit', [SpecUnitBatchListener, SpecUnitCaseResult, SpecUnitProtocol, SpecUnitReadyRun, SpecUnitSuiteOutcome, SpecUnitSuiteWork]]
 	];
 
@@ -67,7 +66,7 @@ Class is SpecUnitBatchRunner{
 
 	local Function is safeRemove(String is path){
 		if { path == '' || !File:fileExists(path: path) } then { return; }
-		fileRemove(path: path, onError: local Function(SpecError of FileError is _e){});
+		fileRemove(path: path);
 	}
 
 	## Resolves the `spec` compiler binary path for [root].

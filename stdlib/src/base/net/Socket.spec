@@ -5,6 +5,7 @@ Class is Socket{
 	replace [String] is namespace: ['base', 'net'];
 
 	merge [[String]] is using: [
+		['base', 'core', [Result, SpecError]],
 		['base', 'net', NetError],
 		['base', 'struct', List],
 		['base', 'sys', as Mem()],
@@ -19,131 +20,121 @@ Class is Socket{
 		return if({ sAddr != 0 }, { Mem:loadI64(ptr: sAddr, byteOffset: 0) }, { 0 });
 	}
 
-	## Reports a failure through [onError] as the full error currency:
-	## a `SpecError of NetError` whose description carries the OS-level
-	## error text.
-	local Function is emitLastError(NetError is kind, Function is onError){
+	local Function of SpecError of NetError is lastError(NetError is kind){
 		local Int is errCstr: base:sysinternal:Socket:pal_socket_last_error();
 		local String is msg: if({ errCstr != 0 }, {
 			Mem:strFromBytes(srcAddr: errCstr, len: Mem:cstrLen(cstrAddr: errCstr))
 		}, {
 			'Socket error'
 		});
-		onError(SpecError(kind: kind, description: msg));
+		return SpecError(kind: kind, description: msg);
 	}
 
-	## Connects to a remote TCP server at [host]:[port].
-	##
-	## @param host: Target hostname or IP address.
-	## @param port: Target TCP port number.
-	## @param timeoutMs: Connection timeout in milliseconds (default 5000).
-	## @param onError: Optional callback receiving the failure as the error currency
-	## (`SpecError of NetError`).
-	## @return: A new connected Socket instance, or nil/closed on failure.
-	Function of Socket is connect(
+	## Connects to a remote TCP server at [host]:[port], returning `Result[Socket, NetError]`.
+	Function of Result[Socket, NetError] is connectResult(
 		String is host,
 		Int is port,
-		Int is timeoutMs: 5000,
-		Function is onError: local Function(SpecError of NetError is error){ :raiseError(error: error); }
+		Int is timeoutMs: 5000
 	){
 		local Socket is s: ();
 		local Int is fd: base:sysinternal:Socket:pal_tcp_connect(host_cstr: s:cstrAddr(s: host), port: port, timeout_ms: timeoutMs);
 		if { fd >= 0 } then {
 			s:descriptor: fd;
 			s:isClosed: false;
-		} else {
-			s:emitLastError(kind: NetError:CONNECT_FAILED, onError: onError);
+			return Result:Ok(value: s);
 		}
-		return s;
+		return Result:Err(error: s:lastError(kind: NetError:CONNECT_FAILED));
 	}
 
-	## Binds and listens for incoming TCP connections on [port].
-	##
-	## @param host: Interface to bind (empty string for all interfaces).
-	## @param port: TCP port to listen on.
-	## @param backlog: Pending connection queue depth (default 128).
-	## @param onError: Optional callback receiving the failure as the error currency
-	## (`SpecError of NetError`).
-	## @return: A listening Socket instance, or nil/closed on failure.
-	Function of Socket is listen(
+	## Connects to a remote TCP server at [host]:[port], returning a closed Socket on failure.
+	Function of Socket is connect(
+		String is host,
+		Int is port,
+		Int is timeoutMs: 5000
+	){
+		return connectResult(host: host, port: port, timeoutMs: timeoutMs):unwrapOr(default: Socket());
+	}
+
+	## Binds and listens for incoming TCP connections on [port], returning `Result[Socket, NetError]`.
+	Function of Result[Socket, NetError] is listenResult(
 		String is host: '',
 		Int is port,
-		Int is backlog: 128,
-		Function is onError: local Function(SpecError of NetError is error){ :raiseError(error: error); }
+		Int is backlog: 128
 	){
 		local Socket is s: ();
 		local Int is fd: base:sysinternal:Socket:pal_tcp_listen(host_cstr: s:cstrAddr(s: host), port: port, backlog: backlog);
 		if { fd >= 0 } then {
 			s:descriptor: fd;
 			s:isClosed: false;
-		} else {
-			s:emitLastError(kind: NetError:LISTEN_FAILED, onError: onError);
+			return Result:Ok(value: s);
 		}
-		return s;
+		return Result:Err(error: s:lastError(kind: NetError:LISTEN_FAILED));
 	}
 
-	## Accepts an incoming connection on this listening socket.
-	##
-	## @param onError: Optional callback receiving the failure as the error currency
-	## (`SpecError of NetError`).
-	## @return: Connected client Socket instance.
-	Function of Socket is accept(Function is onError: local Function(SpecError of NetError is error){ :raiseError(error: error); }){
+	## Binds and listens for incoming TCP connections on [port], returning a closed Socket on failure.
+	Function of Socket is listen(
+		String is host: '',
+		Int is port,
+		Int is backlog: 128
+	){
+		return listenResult(host: host, port: port, backlog: backlog):unwrapOr(default: Socket());
+	}
+
+	## Accepts an incoming connection on this listening socket, returning `Result[Socket, NetError]`.
+	Function of Result[Socket, NetError] is acceptResult(){
 		local Socket is client: ();
 		local Int is clientFd: base:sysinternal:Socket:pal_socket_accept(fd: descriptor);
 		if { clientFd >= 0 } then {
 			client:descriptor: clientFd;
 			client:isClosed: false;
-		} else {
-			emitLastError(kind: NetError:IO_ERROR, onError: onError);
+			return Result:Ok(value: client);
 		}
-		return client;
+		return Result:Err(error: lastError(kind: NetError:IO_ERROR));
 	}
 
-	## Sends binary data from [data] over this socket.
-	##
-	## @param data: ByteBuffer with data to transmit.
-	## @param onError: Optional callback receiving the failure as the error currency
-	## (`SpecError of NetError`).
-	## @return: Number of bytes sent, or -1 on error.
-	Function of Int is send(List of Byte is data, Function is onError: local Function(SpecError of NetError is error){ :raiseError(error: error); }){
+	## Accepts an incoming connection on this listening socket, returning a closed Socket on failure.
+	Function of Socket is accept(){
+		return acceptResult():unwrapOr(default: Socket());
+	}
+
+	## Sends binary data from [data] over this socket, returning `Result[Int, NetError]`.
+	Function of Result[Int, NetError] is sendResult(List of Byte is data){
 		local Int is ptr: data:rawDataAddr();
 		local Int is len: data:length();
 		local Int is n: base:sysinternal:Socket:pal_socket_send(fd: descriptor, data_addr: ptr, len: len);
 		if { n < 0 } then {
-			emitLastError(kind: NetError:IO_ERROR, onError: onError);
+			return Result:Err(error: lastError(kind: NetError:IO_ERROR));
 		}
-		return n;
+		return Result:Ok(value: n);
 	}
 
-	## Sends string text [text] over this socket.
-	##
-	## @param text: String to transmit.
-	## @param onError: Optional callback receiving the failure as the error currency
-	## (`SpecError of NetError`).
-	## @return: Number of bytes sent, or -1 on error.
-	Function of Int is sendString(String is text, Function is onError: local Function(SpecError of NetError is error){ :raiseError(error: error); }){
+	## Sends binary data from [data] over this socket, returning bytes sent or -1 on error.
+	Function of Int is send(List of Byte is data){
+		return sendResult(data: data):unwrapOr(default: -1);
+	}
+
+	## Sends string text [text] over this socket, returning `Result[Int, NetError]`.
+	Function of Result[Int, NetError] is sendStringResult(String is text){
 		local Int is sAddr: Mem:objToAddr(obj: text);
 		local Int is ptr: if({ sAddr != 0 }, { Mem:loadI64(ptr: sAddr, byteOffset: 0) }, { 0 });
 		local Int is len: if({ sAddr != 0 }, { Mem:loadI64(ptr: sAddr, byteOffset: 8) }, { 0 });
 		local Int is n: base:sysinternal:Socket:pal_socket_send(fd: descriptor, data_addr: ptr, len: len);
 		if { n < 0 } then {
-			emitLastError(kind: NetError:IO_ERROR, onError: onError);
+			return Result:Err(error: lastError(kind: NetError:IO_ERROR));
 		}
-		return n;
+		return Result:Ok(value: n);
 	}
 
-	## Receives up to [maxBytes] into a new ByteBuffer.
-	##
-	## @param maxBytes: Maximum buffer size to read (default 4096).
-	## @param onError: Optional callback receiving the failure as the error currency
-	## (`SpecError of NetError`).
-	## @return: Received ByteBuffer.
-	Function of List of Byte is receive(Int is maxBytes: 4096, Function is onError: local Function(SpecError of NetError is error){ :raiseError(error: error); }){
-		local [Byte] is empty;
+	## Sends string text [text] over this socket, returning bytes sent or -1 on error.
+	Function of Int is sendString(String is text){
+		return sendStringResult(text: text):unwrapOr(default: -1);
+	}
+
+	## Receives up to [maxBytes] into a new ByteBuffer, returning `Result[List of Byte, NetError]`.
+	Function of Result[List of Byte, NetError] is receiveResult(Int is maxBytes: 4096){
 		if { isClosed } then {
 			base:sysinternal:Socket:pal_socket_recv(fd: -1, dst_addr: 0, max_bytes: 0);
-			emitLastError(kind: NetError:IO_ERROR, onError: onError);
-			return empty;
+			return Result:Err(error: lastError(kind: NetError:IO_ERROR));
 		}
 		local Int is cap: maxBytes;
 		if { cap <= 0 } then { cap: 4096; }
@@ -153,22 +144,27 @@ Class is Socket{
 		local Int is n: base:sysinternal:Socket:pal_socket_recv(fd: descriptor, dst_addr: dataPtr, max_bytes: cap);
 		if { n < 0 } then {
 			Mem:free(ptr: dataPtr);
-			emitLastError(kind: NetError:IO_ERROR, onError: onError);
-			return empty;
+			return Result:Err(error: lastError(kind: NetError:IO_ERROR));
 		}
 		b:adoptRawBuffer(dataPtr: dataPtr, length: n, capacity: cap);
-		return b;
+		return Result:Ok(value: b);
 	}
 
-	## Receives up to [maxBytes] as a String.
-	##
-	## @param maxBytes: Maximum buffer size to read (default 4096).
-	## @param onError: Optional callback receiving the failure as the error currency
-	## (`SpecError of NetError`).
-	## @return: Received String.
-	Function of String is receiveString(Int is maxBytes: 4096, Function is onError: local Function(SpecError of NetError is error){ :raiseError(error: error); }){
-		local List of Byte is b: receive(maxBytes: maxBytes, onError: onError);
-		return b:toString();
+	## Receives up to [maxBytes] into a new ByteBuffer, returning empty on error.
+	Function of List of Byte is receive(Int is maxBytes: 4096){
+		local [Byte] is empty;
+		return receiveResult(maxBytes: maxBytes):unwrapOr(default: empty);
+	}
+
+	## Receives up to [maxBytes] as a String, returning `Result[String, NetError]`.
+	Function of Result[String, NetError] is receiveStringResult(Int is maxBytes: 4096){
+		local List of Byte is b: receiveResult(maxBytes: maxBytes):try();
+		return Result:Ok(value: b:toString());
+	}
+
+	## Receives up to [maxBytes] as a String, returning `''` on error.
+	Function of String is receiveString(Int is maxBytes: 4096){
+		return receiveStringResult(maxBytes: maxBytes):unwrapOr(default: '');
 	}
 
 	## Polls the socket for I/O readiness.

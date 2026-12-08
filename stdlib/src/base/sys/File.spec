@@ -22,27 +22,20 @@ Class is File{
 		return Mem:loadI64(ptr: sAddr, byteOffset: 0);
 	}
 
-	## Reports a failure through [onError] as the full error currency:
-	## a `SpecError of FileError` whose kind is [kind] and whose
-	## description is the OS errno text when available, else [fallback].
-	local Function is emitLastError(FileError is kind, Function is onError, String is fallback){
-		if { !Mem:hasClosure(cb: onError) } then { return; }
-		local String is detail: fallback;
+	local Function of String is lastErrorText(String is fallback){
 		local Int is ec: base:sysinternal:File:pal_last_error_cstr();
 		if { ec != 0 } then {
 			local Int is elen: Mem:cstrLen(cstrAddr: ec);
-			detail: Mem:strFromBytes(srcAddr: ec, len: elen);
+			return Mem:strFromBytes(srcAddr: ec, len: elen);
 		}
-		onError(SpecError(kind: kind, description: detail));
+		return fallback;
 	}
 
-	## Reads the entire contents of a file with optional success and error callback handlers.
-	Function of String is fileRead(String is path, Function is onSuccess, Function is onError, String is default: ''){
-		local String is defStr: if({ Mem:objToAddr(obj: default) != 0 }, { default }, { '' });
+	## Reads the entire contents of [path], returning `Result[String, FileError]`.
+	Function of Result[String, FileError] is fileReadResult(String is path){
 		local Int is pc: cstrOf(s: path);
 		if { pc == 0 } then {
-			if { Mem:hasClosure(cb: onError) } then { onError(SpecError(kind: FileError:INVALID_PATH, description: 'invalid path')); }
-			return defStr;
+			return Result:Err(error: SpecError(kind: FileError:INVALID_PATH, description: 'invalid path'));
 		}
 		local Int is lenBuf: Mem:alloc(bytes: 8);
 		local Int is bufAddr: base:sysinternal:File:pal_file_read(path_cstr: pc, out_len_addr: lenBuf);
@@ -50,129 +43,72 @@ Class is File{
 		Mem:free(ptr: lenBuf);
 		if { bufAddr < 0 } then {
 			if { bufAddr == -2 } then {
-				if { Mem:hasClosure(cb: onError) } then { onError(SpecError(kind: FileError:OUT_OF_MEMORY, description: 'out of memory')); }
-			} else {
-				emitLastError(kind: FileError:IO_ERROR, onError: onError, fallback: 'read failed');
+				return Result:Err(error: SpecError(kind: FileError:OUT_OF_MEMORY, description: 'out of memory'));
 			}
-			return defStr;
+			return Result:Err(error: SpecError(kind: FileError:IO_ERROR, description: lastErrorText(fallback: 'read failed')));
 		}
 		local String is res: Mem:strFromBytes(srcAddr: bufAddr, len: len);
 		base:sysinternal:File:pal_file_free(ptr: bufAddr);
-		if { Mem:hasClosure(cb: onSuccess) } then {
-			onSuccess(res);
-		}
-		return res;
+		return Result:Ok(value: res);
 	}
 
-	## Reads a file asynchronously inside [scope], notifying completion via callbacks and returning the [Task].
-	Function of Task of String is fileReadAsync(ThreadScope is scope, String is path, Function is onSuccess, Function is onError, String is default: ''){
-		return scope:spawn(task: local Function of String(){
-			return fileRead(path: path, onSuccess: onSuccess, onError: onError, default: default);
-		});
-	}
-
-	## Reads the entire contents of [path], returning `Result[String, FileError]`.
-	Function of Result[String, FileError] is fileReadResult(String is path){
-		local Boolean is failed: false;
-		local SpecError of FileError is errObj: (kind: FileError:IO_ERROR, description: '');
-		local String is content: fileRead(
-			path: path,
-			onSuccess: local Function(String is _s){},
-			onError: local Function(SpecError of FileError is e){
-				failed: true;
-				errObj: e;
-			},
-			default: ''
-		);
-		if { failed } then {
-			return Result:Err(error: errObj);
-		}
-		return Result:Ok(value: content);
+	## Reads the entire contents of [path], returning [default] on error.
+	Function of String is fileRead(String is path, String is default: ''){
+		local String is defStr: if({ Mem:objToAddr(obj: default) != 0 }, { default }, { '' });
+		return fileReadResult(path: path):unwrapOr(default: defStr);
 	}
 
 	## Reads [path] asynchronously inside [scope], returning `Task of Result[String, FileError]`.
-	Function of Task of Result[String, FileError] is fileReadAsyncResult(ThreadScope is scope, String is path){
+	Function of Task of Result[String, FileError] is fileReadAsync(ThreadScope is scope, String is path){
 		return scope:spawn(task: local Function of Result[String, FileError](){
 			return fileReadResult(path: path);
 		});
 	}
 
-	## Writes [content] to [path], returning `Result[Int, FileError]` with bytes written.
-	Function of Result[Int, FileError] is fileWriteResult(String is path, String is content){
-		local Boolean is failed: false;
-		local Int is bytesWritten: 0;
-		local SpecError of FileError is errObj: (kind: FileError:IO_ERROR, description: '');
-		writeInternal(
-			path: path,
-			content: content,
-			append: 0,
-			onSuccess: local Function(Int is n){ bytesWritten: n; },
-			onError: local Function(SpecError of FileError is e){
-				failed: true;
-				errObj: e;
-			}
-		);
-		if { failed } then {
-			return Result:Err(error: errObj);
-		}
-		return Result:Ok(value: bytesWritten);
+	## Reads [path] asynchronously inside [scope], returning `Task of Result[String, FileError]`.
+	Function of Task of Result[String, FileError] is fileReadAsyncResult(ThreadScope is scope, String is path){
+		return fileReadAsync(scope: scope, path: path);
 	}
 
-	## Appends [content] to [path], returning `Result[Int, FileError]` with bytes written.
-	Function of Result[Int, FileError] is fileAppendResult(String is path, String is content){
-		local Boolean is failed: false;
-		local Int is bytesWritten: 0;
-		local SpecError of FileError is errObj: (kind: FileError:IO_ERROR, description: '');
-		writeInternal(
-			path: path,
-			content: content,
-			append: 1,
-			onSuccess: local Function(Int is n){ bytesWritten: n; },
-			onError: local Function(SpecError of FileError is e){
-				failed: true;
-				errObj: e;
-			}
-		);
-		if { failed } then {
-			return Result:Err(error: errObj);
-		}
-		return Result:Ok(value: bytesWritten);
-	}
-
-	local Function of Boolean is writeInternal(String is path, String is content, Int is append, Function is onSuccess, Function is onError){
+	local Function of Result[Int, FileError] is writeInternal(String is path, String is content, Int is append){
 		local Int is pc: cstrOf(s: path);
 		if { pc == 0 } then {
-			if { Mem:hasClosure(cb: onError) } then { onError(SpecError(kind: FileError:INVALID_PATH, description: 'invalid path')); }
-			return false;
+			return Result:Err(error: SpecError(kind: FileError:INVALID_PATH, description: 'invalid path'));
 		}
 		local Int is cAddr: Mem:objToAddr(obj: content);
 		local Int is dAddr: if({ cAddr != 0 }, { Mem:loadI64(ptr: cAddr, byteOffset: 0) }, { 0 });
 		local Int is cLen: if({ cAddr != 0 }, { Mem:loadI64(ptr: cAddr, byteOffset: 8) }, { 0 });
 		local Int is written: base:sysinternal:File:pal_file_write(path_cstr: pc, data_addr: dAddr, len: cLen, append: append);
 		if { written < 0 } then {
-			emitLastError(kind: FileError:IO_ERROR, onError: onError, fallback: 'write failed');
-			return false;
+			return Result:Err(error: SpecError(kind: FileError:IO_ERROR, description: lastErrorText(fallback: 'write failed')));
 		}
-		if { Mem:hasClosure(cb: onSuccess) } then {
-			onSuccess(written);
-		}
-		return true;
+		return Result:Ok(value: written);
 	}
 
-	## Writes string content to a file with optional success and error callback handlers.
-	Function of Boolean is fileWrite(String is path, String is content, Function is onSuccess, Function is onError){
-		return writeInternal(path: path, content: content, append: 0, onSuccess: onSuccess, onError: onError);
+	## Writes [content] to [path], returning `Result[Int, FileError]` with bytes written.
+	Function of Result[Int, FileError] is fileWriteResult(String is path, String is content){
+		return writeInternal(path: path, content: content, append: 0);
 	}
 
-	## Appends string content to a file with optional success and error callback handlers.
-	Function of Boolean is fileAppend(String is path, String is content, Function is onSuccess, Function is onError){
-		return writeInternal(path: path, content: content, append: 1, onSuccess: onSuccess, onError: onError);
+	## Appends [content] to [path], returning `Result[Int, FileError]` with bytes written.
+	Function of Result[Int, FileError] is fileAppendResult(String is path, String is content){
+		return writeInternal(path: path, content: content, append: 1);
 	}
 
-	## Writes string content to a file asynchronously inside [scope], notifying completion via callbacks and returning the [Task].
-	Function of Task of Boolean is fileWriteAsync(ThreadScope is scope, String is path, String is content, Function is onSuccess, Function is onError){
-		return scope:spawn(task: local Function of Boolean(){
-			return fileWrite(path: path, content: content, onSuccess: onSuccess, onError: onError);
+	## Writes string content to [path], returning `true` on success.
+	Function of Boolean is fileWrite(String is path, String is content){
+		return writeInternal(path: path, content: content, append: 0):isOk();
+	}
+
+	## Appends string content to [path], returning `true` on success.
+	Function of Boolean is fileAppend(String is path, String is content){
+		return writeInternal(path: path, content: content, append: 1):isOk();
+	}
+
+	## Writes [content] to [path] asynchronously inside [scope], returning `Task of Result[Int, FileError]`.
+	Function of Task of Result[Int, FileError] is fileWriteAsync(ThreadScope is scope, String is path, String is content){
+		return scope:spawn(task: local Function of Result[Int, FileError](){
+			return fileWriteResult(path: path, content: content);
 		});
 	}
 
@@ -183,35 +119,39 @@ Class is File{
 		return base:sysinternal:File:pal_file_exists(path_cstr: pc);
 	}
 
-	## Deletes a file at the specified filesystem path.
-	Function of Boolean is fileRemove(String is path, Function is onError: local Function(SpecError of FileError is e){ :raiseError(error: e); }){
+	## Deletes a file at [path], returning `Result[Boolean, FileError]`.
+	Function of Result[Boolean, FileError] is fileRemoveResult(String is path){
 		local Int is pc: cstrOf(s: path);
 		if { pc == 0 } then {
-			if { Mem:hasClosure(cb: onError) } then { onError(SpecError(kind: FileError:INVALID_PATH, description: 'invalid path')); }
-			return false;
+			return Result:Err(error: SpecError(kind: FileError:INVALID_PATH, description: 'invalid path'));
 		}
 		if { base:sysinternal:File:pal_file_remove(path_cstr: pc) } then {
-			return true;
+			return Result:Ok(value: true);
 		}
-		emitLastError(kind: FileError:IO_ERROR, onError: onError, fallback: 'remove failed');
-		return false;
+		return Result:Err(error: SpecError(kind: FileError:IO_ERROR, description: lastErrorText(fallback: 'remove failed')));
 	}
 
-	## Creates a unique temporary file securely and returns its path.
-	Function of String is fileTemp(
-		String is template: '/tmp/spec_XXXXXX.c',
-		Function is onError: local Function(SpecError of FileError is e){ :raiseError(error: e); }
-	){
+	## Deletes a file at [path], returning `true` on success.
+	Function of Boolean is fileRemove(String is path){
+		return fileRemoveResult(path: path):isOk();
+	}
+
+	## Creates a unique temporary file securely, returning `Result[String, FileError]` with its path.
+	Function of Result[String, FileError] is fileTempResult(String is template: '/tmp/spec_XXXXXX.c'){
 		local Int is tc: cstrOf(s: template);
 		local Int is outAddr: base:sysinternal:File:pal_file_temp(tpl_cstr: tc);
 		if { outAddr == 0 } then {
-			emitLastError(kind: FileError:IO_ERROR, onError: onError, fallback: 'mkstemp failed');
-			return '';
+			return Result:Err(error: SpecError(kind: FileError:IO_ERROR, description: lastErrorText(fallback: 'mkstemp failed')));
 		}
 		local Int is olen: Mem:cstrLen(cstrAddr: outAddr);
 		local String is res: Mem:strFromBytes(srcAddr: outAddr, len: olen);
 		base:sysinternal:File:pal_file_free(ptr: outAddr);
-		return res;
+		return Result:Ok(value: res);
+	}
+
+	## Creates a unique temporary file securely and returns its path, or `''` on failure.
+	Function of String is fileTemp(String is template: '/tmp/spec_XXXXXX.c'){
+		return fileTempResult(template: template):unwrapOr(default: '');
 	}
 
 	## Computes/returns raw open (`Int`) from [pathCstr], [modeCstr].

@@ -7,7 +7,8 @@ Class is TlsClient{
 	replace [String] is namespace: ['base', 'net', 'tls'];
 
 	merge [[String]] is using: [
-		['base', 'net', Socket],
+		['base', 'core', [Result, SpecError]],
+		['base', 'net', [NetError, Socket]],
 		['base', 'net', 'tls', TlsError],
 		['base', 'net', 'tls', as TlsVerifier()],
 		['base', 'math', 'crypto', as Sha256()],
@@ -119,10 +120,12 @@ Class is TlsClient{
 			buf:push((data:get(index: i, default: 0) & 255) as Byte);
 			i: i + 1;
 		}
+		local Int is sent: -1;
 		local String is errMsg: '';
-		local Int is sent: sock:send(data: buf, onError: local Function(SpecError of NetError is e){
-			errMsg: e:description;
-		});
+		match sock:sendResult(data: buf) when [
+			Result:Ok: local Function(Int is n){ sent: n; },
+			Result:Err: local Function(SpecError of NetError is e){ errMsg: e:description; }
+		];
 		if { sent < 0 } then {
 			local String is failMsg: if({ errMsg != '' }, { errMsg }, { 'socket send failed' });
 			setFail(kind: TlsError:SEND_FAILED, msg: failMsg);
@@ -137,10 +140,12 @@ Class is TlsClient{
 				rxBuf: rxBuf:slice(rxPos, rxBuf:length());
 				rxPos: 0;
 			}
+			local [Byte] is chunk;
 			local String is errMsg: '';
-			local List of Byte is chunk: sock:receive(maxBytes: 16384, onError: local Function(SpecError of NetError is e){
-				errMsg: e:description;
-			});
+			match sock:receiveResult(maxBytes: 16384) when [
+				Result:Ok: local Function(List of Byte is data){ chunk: data; },
+				Result:Err: local Function(SpecError of NetError is e){ errMsg: e:description; }
+			];
 			if { errMsg != '' } then {
 				setFail(kind: TlsError:RECV_FAILED, msg: errMsg);
 				return false;
@@ -509,9 +514,11 @@ Class is TlsClient{
 
 	Function of Boolean is connectImpl(String is host, Int is port: 443, Int is timeoutMs: 15000, Boolean is verifyCert: true){
 		local String is errMsg: '';
-		sock: Socket():connect(host: host, port: port, timeoutMs: timeoutMs, onError: local Function(SpecError of NetError is e){
-			errMsg: e:description;
-		});
+		sock: Socket();
+		match Socket():connectResult(host: host, port: port, timeoutMs: timeoutMs) when [
+			Result:Ok: local Function(Socket is s){ sock: s; },
+			Result:Err: local Function(SpecError of NetError is e){ errMsg: e:description; }
+		];
 		if { !sock:isOpen() } then {
 			local String is failMsg: if({ errMsg != '' }, { errMsg }, { 'TCP connect failed to ' . host });
 			setFail(kind: TlsError:CONNECT_FAILED, msg: failMsg);
@@ -608,33 +615,44 @@ Class is TlsClient{
 		return true;
 	}
 
-	## Sends [text] as encrypted TLS 1.3 application data.
-	## Establishes the TLS session to [host], reporting failure through
-	## [onError] as the full error currency (`SpecError of TlsError` —
-	## the variant names the failing phase, the description carries the
-	## detail). The Boolean return observes the outcome regardless.
+	## Establishes the TLS session to [host], returning `Result[Boolean, TlsError]`.
+	Function of Result[Boolean, TlsError] is connectResult(
+		String is host,
+		Int is port: 443,
+		Int is timeoutMs: 15000,
+		Boolean is verifyCert: true
+	){
+		local Boolean is ok: connectImpl(host: host, port: port, timeoutMs: timeoutMs, verifyCert: verifyCert);
+		if { !ok } then {
+			local String is msg: if({ lastErr != '' }, { lastErr }, { 'TLS connect failed' });
+			return Result:Err(error: SpecError(kind: lastKind, description: msg));
+		}
+		return Result:Ok(value: true);
+	}
+
+	## Establishes the TLS session to [host], returning `true` on success.
 	Function of Boolean is connect(
 		String is host,
 		Int is port: 443,
 		Int is timeoutMs: 15000,
-		Boolean is verifyCert: true,
-		Function is onError: local Function(SpecError of TlsError is error){}
+		Boolean is verifyCert: true
 	){
-		local Boolean is ok: connectImpl(host: host, port: port, timeoutMs: timeoutMs, verifyCert: verifyCert);
-		if { !ok && lastErr != '' && Mem:hasClosure(cb: onError) } then {
-			onError(SpecError(kind: lastKind, description: lastErr));
-		}
-		return ok;
+		return connectResult(host: host, port: port, timeoutMs: timeoutMs, verifyCert: verifyCert):isOk();
 	}
 
-	## Sends [text] over the established TLS session, reporting failure
-	## through [onError] as the full error currency.
-	Function of Boolean is sendString(String is text, Function is onError: local Function(SpecError of TlsError is error){}){
+	## Sends [text] over the established TLS session, returning `Result[Boolean, TlsError]`.
+	Function of Result[Boolean, TlsError] is sendStringResult(String is text){
 		local Boolean is ok: sendStringImpl(text: text);
-		if { !ok && lastErr != '' && Mem:hasClosure(cb: onError) } then {
-			onError(SpecError(kind: lastKind, description: lastErr));
+		if { !ok } then {
+			local String is msg: if({ lastErr != '' }, { lastErr }, { 'TLS send failed' });
+			return Result:Err(error: SpecError(kind: lastKind, description: msg));
 		}
-		return ok;
+		return Result:Ok(value: true);
+	}
+
+	## Sends [text] over the established TLS session, returning `true` on success.
+	Function of Boolean is sendString(String is text){
+		return sendStringResult(text: text):isOk();
 	}
 
 	## Performs send string impl ([text]), returning `true` on success.

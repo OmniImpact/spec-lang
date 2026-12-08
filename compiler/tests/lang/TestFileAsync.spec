@@ -1,99 +1,62 @@
 #! SpecUnit sweep (from file_async_test.spec): background-thread file
-#! operations — fileWriteAsync completes on the worker thread with the
-#! full byte count, and a following fileReadAsync delivers exactly the
-#! written content. Callback outcomes are signaled through atomic slots
-#! (closure capture does not write back into the enclosing frame, and
-#! the callbacks run on the worker thread), then asserted on the main
-#! thread after the join sleep.
+#! operations — fileWriteAsync completes on the worker thread returning
+#! Result[Int, FileError] with the full byte count, and a following
+#! fileReadAsync returns Result[String, FileError] with the written content.
 
 Class of SpecUnitTest is TestFileAsync{
 
 	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
 		['specunit', as Assert()],
+		['base', 'core', Result],
 		['base', 'sys', 'thread', [Task, ThreadScope]],
-		['base', 'sys', as Time()],
-		['base', 'core', SpecError],
 		['base', 'sys', FileError],
-		['base', 'sys', as File()],
-		['base', 'sys', as Output()],
-		['base', 'sys', as Process()]
+		['base', 'sys', as File()]
 	];
 
-	## Background write inside ThreadScope: onSuccess fires with the full byte count
-	## and the scope joins the task before exiting.
-	Function is testWriteAsyncCallback(){
+	## Background write inside ThreadScope returns Ok with the full byte count.
+	Function is testWriteAsyncResult(){
 		local String is asyncFile: '/tmp/spec_async_test.txt';
 		local String is content: 'Async write data from background worker!';
+		local Int is wrote: -1;
 
-		# Slot 50: -1 pending, byte count on success, -2 on error.
-		Process:atomicPut(slot: 50, value: -1);
 		ThreadScope:open(body: local Function(ThreadScope is scope){
-			fileWriteAsync(
+			local Task of Result[Int, FileError] is writeTask: fileWriteAsync(
 				scope: scope,
 				path: asyncFile,
-				content: content,
-				onSuccess: local Function(Int is bytes){
-					Process:atomicPut(slot: 50, value: bytes);
-				},
-				onError: local Function(SpecError of FileError is err){
-					Process:atomicPut(slot: 50, value: -2);
-				}
+				content: content
 			);
+			wrote: writeTask:await():unwrapOr(default: -2);
 		});
 
-		local Int is wrote: Process:atomicGet(slot: 50);
-		local Int is expectedBytes: content:length();
-		Assert:areEqualInt(expectedBytes, wrote);
+		Assert:areEqualInt(content:length(), wrote);
 	}
 
-	## Background read of a background-written file inside ThreadScope: the async-delivered
-	## content equals the written content and onError stays silent.
+	## Background read of a background-written file inside ThreadScope delivers
+	## Ok with the exact written content.
 	Function is testReadAsyncRoundTrip(){
 		local String is asyncFile: '/tmp/spec_async_test.txt';
 		local String is content: 'Async write data from background worker!';
+		local Int is wrote: -1;
 
-		Process:atomicPut(slot: 50, value: -1);
 		ThreadScope:open(body: local Function(ThreadScope is scope){
-			fileWriteAsync(
+			local Task of Result[Int, FileError] is writeTask: fileWriteAsync(
 				scope: scope,
 				path: asyncFile,
-				content: content,
-				onSuccess: local Function(Int is bytes){
-					Process:atomicPut(slot: 50, value: bytes);
-				},
-				onError: local Function(SpecError of FileError is err){
-					Process:atomicPut(slot: 50, value: -2);
-				}
+				content: content
 			);
+			wrote: writeTask:await():unwrapOr(default: -2);
 		});
+		Assert:areEqualInt(content:length(), wrote);
 
-		local Int is wrote: Process:atomicGet(slot: 50);
-		local Int is expectedBytes: content:length();
-		Assert:areEqualInt(expectedBytes, wrote);
-
-		# Slot 51: -1 pending, 1 when the delivered content matches, 0 on
-		# mismatch, -2 on error.
-		Process:atomicPut(slot: 51, value: -1);
+		local String is readBack: '';
 		ThreadScope:open(body: local Function(ThreadScope is scope){
-			local Task of String is readTask: fileReadAsync(
+			local Task of Result[String, FileError] is readTask: fileReadAsync(
 				scope: scope,
-				path: asyncFile,
-				onSuccess: local Function(String is data){
-					if { data == content } then {
-						Process:atomicPut(slot: 51, value: 1);
-					} else {
-						Process:atomicPut(slot: 51, value: 0);
-					}
-				},
-				onError: local Function(SpecError of FileError is err){
-					Process:atomicPut(slot: 51, value: -2);
-				}
+				path: asyncFile
 			);
-			readTask:await();
+			readBack: readTask:await():unwrapOr(default: '');
 		});
-
-		local Int is readOutcome: Process:atomicGet(slot: 51);
-		Assert:areEqualInt(1, readOutcome);
+		Assert:areEqualString(content, readBack);
 	}
 }

@@ -451,15 +451,15 @@ Class of SpecUnitTest is TestArex{
 	Function is testErrorCallbacks(){
 		local Arex is rx: ();
 		local Channel of Str is errCh: ();
+		rx:setOnError(handler: local Function(SpecError of RegexError is err){
+			errCh:send(item: err:description);
+			return;
+		});
 		Process:atomicPut(slot: 620, value: 0);
 		rx:rCompile(
 			pattern: '(unclosed',
 			result: local Function(ArexPattern is _p){
 				Process:atomicPut(slot: 620, value: 1);
-			},
-			onError: local Function(SpecError of RegexError is err){
-				errCh:send(item: err:description);
-				return;
 			}
 		);
 		Assert:isTrue(errCh:receive(default: ''):length() > 0);

@@ -5,40 +5,41 @@ Class is AudioDevice{
 	replace [String] is namespace: ['base', 'sys'];
 
 	merge [[String]] is using: [
+		['base', 'core', [Result, SpecError]],
 		['base', 'sys', AudioError],
 		['base', 'struct', List],
 		['base', 'sys', as Mem()],
 		['base', 'sysinternal', Audio]
 	];
 
-	local Function is emitLastError(AudioError is kind, Function is onError){
+	local Function of SpecError of AudioError is lastError(AudioError is kind){
 		local Int is errCstr: base:sysinternal:Audio:pal_audio_last_error();
 		local String is msg: if({ errCstr != 0 }, {
 			Mem:strFromBytes(srcAddr: errCstr, len: Mem:cstrLen(cstrAddr: errCstr))
 		}, {
 			'Audio error'
 		});
-		onError(SpecError(kind: kind, description: msg));
+		return SpecError(kind: kind, description: msg);
 	}
 
-	## Computes/returns open (`Int`) from [sampleRate], [channels], [format], [onError].
-	Function of Int is open(Int is sampleRate, Int is channels, Int is format, Function is onError: local Function(SpecError of AudioError is error){}){
+	## Opens a native audio playback handle, returning `Result[Int, AudioError]`.
+	Function of Result[Int, AudioError] is open(Int is sampleRate, Int is channels, Int is format){
 		local Int is h: base:sysinternal:Audio:pal_audio_open(sample_rate: sampleRate, channels: channels, format: format);
 		if { h < 0 } then {
-			emitLastError(kind: AudioError:OPEN_FAILED, onError: onError);
+			return Result:Err(error: lastError(kind: AudioError:OPEN_FAILED));
 		}
-		return h;
+		return Result:Ok(value: h);
 	}
 
-	## Computes/returns write (`Int`) from [handle], [buffer], [onError].
-	Function of Int is write(Int is handle, List of Byte is buffer, Function is onError: local Function(SpecError of AudioError is error){}){
+	## Writes PCM bytes from [buffer] to [handle], returning `Result[Int, AudioError]`.
+	Function of Result[Int, AudioError] is write(Int is handle, List of Byte is buffer){
 		local Int is ptr: buffer:rawDataAddr();
 		local Int is len: buffer:length();
 		local Int is n: base:sysinternal:Audio:pal_audio_write(handle: handle, data_addr: ptr, len: len);
 		if { n < 0 } then {
-			emitLastError(kind: AudioError:WRITE_FAILED, onError: onError);
+			return Result:Err(error: lastError(kind: AudioError:WRITE_FAILED));
 		}
-		return n;
+		return Result:Ok(value: n);
 	}
 
 	## Computes/returns drain (`Int`) from [handle].

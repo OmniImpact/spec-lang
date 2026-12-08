@@ -29,7 +29,7 @@ Class is SpecBuild{
 		['base', 'core', Result],
 		['base', 'core', SpecError],
 		['base', 'data', JsonError],
-		['base', 'sys', [Bundle, FileError]],
+		['base', 'sys', [Bundle]],
 		['base', 'data', as Json()],
 		['base', 'struct', [Array, List, Map]],
 		['base', 'fabric', 'svg', [SvgRenderer, SvgBitmap]],
@@ -133,7 +133,7 @@ Class is SpecBuild{
 	local Function is collectBundleEntry(String is srcPath, String is destPath, Array of String is dests, Array of String is payloads){
 		if { !Dir:isDir(path: srcPath) && fileExists(path: srcPath) } then {
 			dests:add(item: destPath);
-			payloads:add(item: File:fileRead(path: srcPath, onSuccess: {}, onError: {}, default: ''));
+			payloads:add(item: File:fileReadResult(path: srcPath):unwrapOr(default: ''));
 			return;
 		}
 		local Array of String is children: Dir:dirList(path: srcPath);
@@ -243,12 +243,7 @@ Class is SpecBuild{
 
 	local Function is appendBundleBlob(String is output, String is blob, CleoSection is bSec){
 		if { blob == '' } then { return; }
-		local Boolean is ok: File:fileAppend(
-			path: output,
-			content: blob,
-			onSuccess: local Function(Int is _n){ },
-			onError: local Function(SpecError of FileError is _e){ }
-		);
+		local Boolean is ok: File:fileAppendResult(path: output, content: blob):isOk();
 		if { !ok } then {
 			bSec:addLine(text: "Failed to append bundle to {{output}}", color: CleoColor:ansi(code: 203), rightText: '✖ FAILED');
 			Process:exit(status: 1);
@@ -605,7 +600,7 @@ Class is SpecBuild{
 
 		local Int is exitCode: Process:execute(command: compiler, args: specArgs);
 		if { winResObj != '' } then {
-			fileRemove(path: winResObj, onError: local Function(SpecError of FileError is _e){});
+			fileRemove(path: winResObj);
 		}
 
 		local Cleo is ui: Cleo:toolUi(title: ' specbuild ');
@@ -921,14 +916,14 @@ Class is SpecBuild{
 		local String is resPath: "{{tmpDir}}/spec_icon_{{pidStr}}.res.o";
 		local String is icoEsc: icoPath:replaceAll(search: '\\', replacement: '/');
 		if { !fileWrite(path: rcPath, content: '1 ICON "' . icoEsc . '"' . "\n") } then {
-			if { tempIco } then { fileRemove(path: icoPath, onError: local Function(SpecError of FileError is _e){}); }
+			if { tempIco } then { fileRemove(path: icoPath); }
 			return '';
 		}
 		local Int is wrCode: Process:execute(command: 'windres', args: Array(['-i', rcPath, '-O', 'coff', '-o', resPath]));
-		fileRemove(path: rcPath, onError: local Function(SpecError of FileError is _e){});
-		if { tempIco } then { fileRemove(path: icoPath, onError: local Function(SpecError of FileError is _e){}); }
+		fileRemove(path: rcPath);
+		if { tempIco } then { fileRemove(path: icoPath); }
 		if { wrCode != 0 } then {
-			fileRemove(path: resPath, onError: local Function(SpecError of FileError is _e){});
+			fileRemove(path: resPath);
 			return '';
 		}
 		return resPath;
@@ -1006,7 +1001,7 @@ Class is SpecBuild{
 				local String is tgaPath: "{{tmpDir}}/spec_icon_{{pidStr}}_{{szStr}}.tga";
 				if { :writeTgaFromBitmap(bmp: bmp, tgaPath: tgaPath) } then {
 					local Int is sc: Process:execute(command: '/bin/sh', args: Array(['-c', 'sips -s format png "$1" --out "$2" >/dev/null 2>&1', '_', tgaPath, pngPath]));
-					fileRemove(path: tgaPath, onError: local Function(SpecError of FileError is _e){});
+					fileRemove(path: tgaPath);
 					madePng: (sc == 0 && fileExists(path: pngPath));
 				}
 				bmp:destroy();
@@ -1016,7 +1011,7 @@ Class is SpecBuild{
 			}
 			if { madePng } then {
 				local String is pngBytes: fileRead(path: pngPath, default: '');
-				fileRemove(path: pngPath, onError: local Function(SpecError of FileError is _e){});
+				fileRemove(path: pngPath);
 				if { pngBytes:byteLength() > 0 } then {
 					chunkTags:add(item: tag);
 					chunkData:add(item: pngBytes);

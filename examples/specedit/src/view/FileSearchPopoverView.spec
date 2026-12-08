@@ -262,12 +262,7 @@ Class of BaseView is FileSearchPopoverView{
 		if { resultPaths:length() >= maxResults } then { return; }
 		local Int is sz: fileSize(path: filePath);
 		if { sz <= 0 || sz > maxFileBytes } then { return; }
-		local String is content: fileRead(
-			path: filePath,
-			onSuccess: local Function(String is _s){},
-			onError: local Function(Any is _err){},
-			default: ''
-		);
+		local String is content: fileReadResult(path: filePath):unwrapOr(default: '');
 		if { content == '' || isLikelyBinary(content: content) } then { return; }
 
 		local String is rel: if({ filePath:startsWith(prefix: baseRoot) }, {

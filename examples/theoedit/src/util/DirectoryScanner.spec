@@ -6,17 +6,14 @@ Class is DirectoryScanner{
 	replace [String] is namespace: ['theoedit', 'util'];
 
 	merge [[String]] is using: [
-		['base', 'sys', [as Dir(), as Uri(), FileError]],
-		['base', 'core', SpecError],
+		['base', 'sys', [as Dir(), as Uri()]],
 		['theoedit', 'model', DirectoryListing]
 	];
 
 	## A path is a directory exactly when it can be opened for listing, so an
 	## empty directory counts and a regular file does not.
 	Function of Boolean is isDirectory(String is path){
-		local Boolean is opened: true;
-		dirList(path: path, onError: local Function(SpecError of FileError is e){ opened: false; });
-		return opened;
+		return dirListResult(path: path):isOk();
 	}
 
 	Function of String is normalizeDir(String is path){ fromFilePath(filePath: path):toFilePath() }

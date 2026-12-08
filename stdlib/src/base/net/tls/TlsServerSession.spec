@@ -7,6 +7,7 @@ Class is TlsServerSession{
 	replace [String] is namespace: ['base', 'net', 'tls'];
 
 	merge [[String]] is using: [
+		['base', 'core', [Result, SpecError]],
 		['base', 'net', Socket],
 		['base', 'net', NetError],
 		['base', 'net', 'tls', TlsError],
@@ -100,8 +101,12 @@ Class is TlsServerSession{
 			buf:push((data:get(index: i, default: 0) & 255) as Byte);
 			i: i + 1;
 		}
+		local Int is sent: -1;
 		local String is errMsg: '';
-		local Int is sent: sock:send(data: buf, onError: local Function(SpecError of NetError is e){ errMsg: e:description; });
+		match sock:sendResult(data: buf) when [
+			Result:Ok: local Function(Int is n){ sent: n; },
+			Result:Err: local Function(SpecError of NetError is e){ errMsg: e:description; }
+		];
 		if { sent < 0 } then {
 			setFail(kind: TlsError:SEND_FAILED, msg: if({ errMsg != '' }, { errMsg }, { 'socket send failed' }));
 			return false;
@@ -116,8 +121,12 @@ Class is TlsServerSession{
 				rxBuf: rxBuf:slice(rxPos, rxBuf:length());
 				rxPos: 0;
 			}
+			local [Byte] is chunk;
 			local String is errMsg: '';
-			local List of Byte is chunk: sock:receive(maxBytes: 16384, onError: local Function(SpecError of NetError is e){ errMsg: e:description; });
+			match sock:receiveResult(maxBytes: 16384) when [
+				Result:Ok: local Function(List of Byte is data){ chunk: data; },
+				Result:Err: local Function(SpecError of NetError is e){ errMsg: e:description; }
+			];
 			if { errMsg != '' } then {
 				setFail(kind: TlsError:RECV_FAILED, msg: errMsg);
 				ok: false;

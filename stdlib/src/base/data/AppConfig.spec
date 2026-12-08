@@ -41,21 +41,11 @@ Class is AppConfig{
 
 	## Reads raw text from [path], falling back to [legacyPaths] if empty.
 	Function of String is loadText(){
-		local String is raw: fileRead(
-			path: :path(),
-			onSuccess: local Function(String is _s){},
-			onError: local Function(Any is _err){},
-			default: ''
-		);
+		local String is raw: fileReadResult(path: :path()):unwrapOr(default: '');
 		if { raw != '' } then { return raw; }
 		local Int is i: 0;
 		while { i < legacyPaths:length() } {
-			raw: fileRead(
-				path: legacyPaths:get(index: i),
-				onSuccess: local Function(String is _s){},
-				onError: local Function(Any is _err){},
-				default: ''
-			);
+			raw: fileReadResult(path: legacyPaths:get(index: i)):unwrapOr(default: '');
 			if { raw != '' } then { return raw; }
 			i: i + 1;
 		}
@@ -79,12 +69,7 @@ Class is AppConfig{
 		if { !Dir():isDir(path: d) } then {
 			Dir():makeDirAll(path: d);
 		}
-		if { !fileWrite(
-			path: :path(),
-			content: content,
-			onSuccess: local Function(Int is _n){},
-			onError: local Function(Any is _err){}
-		) } then {
+		if { !fileWriteResult(path: :path(), content: content):isOk() } then {
 			return;
 		}
 	}

@@ -140,12 +140,7 @@ Class is FilePinnedLocations{
 		names: Array();
 		paths: Array();
 		isDefault: Array();
-		local String is raw: fileRead(
-			path: :configPath(),
-			onSuccess: local Function(String is _s){},
-			onError: local Function(Any is _err){},
-			default: ''
-		);
+		local String is raw: fileReadResult(path: :configPath()):unwrapOr(default: '');
 		if { raw == '' } then {
 			addDefaults();
 			return;
@@ -186,12 +181,7 @@ Class is FilePinnedLocations{
 		if { entries:length() == 0 } then {
 			jsonStr: "[\n]\n";
 		}
-		if { !fileWrite(
-			path: :configPath(),
-			content: jsonStr,
-			onSuccess: local Function(Int is _n){},
-			onError: local Function(Any is _err){}
-		) } then {
+		if { !fileWriteResult(path: :configPath(), content: jsonStr):isOk() } then {
 			return;
 		}
 	}
