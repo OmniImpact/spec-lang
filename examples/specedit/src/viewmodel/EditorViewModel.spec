@@ -11,7 +11,7 @@ Class of BaseViewModel is EditorViewModel{
 		['base', 'scrap', MenuEntry],
 		['specedit', 'model', EditorModel],
 		['specedit', 'viewmodel', [AboutViewModel, ConflictViewModel, EditorHost, EditorMenuController, SettingsViewModel]],
-		['specedit', 'util', [SpecEditMenus, SpecEditNumerics, SpecEditStrings, EditorIcons]]
+		['specedit', 'util', [SpecEditMenus, SpecEditNumerics, SpecEditStrings]]
 	];
 
 	EditorModel is model: ();
@@ -19,7 +19,6 @@ Class of BaseViewModel is EditorViewModel{
 	Int is activeDocIdx: -1;
 	EditorHost is host: ();
 	Boolean is hasHost: false;
-	EditorIcons is icons: ();
 
 	TextEmitter is title: (initial: SpecEditStrings:APP_NAME);
 	BoolEmitter is running: (initial: true);
@@ -53,7 +52,6 @@ Class of BaseViewModel is EditorViewModel{
 	## Initializes ViewModel state, loads user settings defaults, builds the menu toolbar,
 	## and opens any initial [files] passed on startup.
 	replace Function is init(Array of String is files: Array()){
-		icons: EditorIcons();
 		model: EditorModel(documentName: SpecEditStrings:UNTITLED);
 		documents: Array();
 		activeDocIdx: -1;

@@ -8,28 +8,28 @@ Class is SpecEdit{
 		['base', 'cli', Cli],
 		['base', 'suit', SuitApp],
 		['specedit', 'viewmodel', EditorViewModel],
-		['specedit', 'view', EditorView]
+		['specedit', 'view', EditorView],
+		['specedit', 'util', [EditorIcons, SpecEditStrings]]
 	];
 
 	replace Function is init(Map of String is args){
+		local EditorIcons is icons: ();
 		local EditorViewModel is vm: (
 			files: Cli():parseOrExit():positionals()
 		);
 		SuitApp(
-			title: vm:title:current(),
-			width: 1024,
-			height: 680,
-			minWidth: 640,
-			minHeight: 420,
+			title: SpecEditStrings:APP_NAME,
+			minWidth: 500,
+			minHeight: 300,
 			screenWidthRatio: 0.80,
 			screenHeightRatio: 0.90,
 			centerOnOpen: true,
 			useVulkan: false,
-			iconSvg: vm:icons:appIcon,
+			iconSvg: icons:appIcon,
 			interceptClose: true,
 			onCloseRequest: local Function of Boolean(){ return vm:requestWindowClose(); }
 		):setRootView(
-			view: EditorView(vm: vm)
+			view: EditorView(vm: vm, icons: icons)
 		):run();
 	}
 }

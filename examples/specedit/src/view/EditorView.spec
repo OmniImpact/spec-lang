@@ -13,13 +13,14 @@ Class of BaseView, EditorHost is EditorView{
 		['base', 'wardrobe', [CodeEditorView, FileTreeView]],
 		['base', 'wardrobe', 'file', FileDialog],
 		['base', 'wardrobe', 'highlighter', Highlighter],
-		['specedit', 'util', SpecEditStrings],
+		['specedit', 'util', [EditorIcons, SpecEditStrings]],
 		['specedit', 'view', [AboutDialogView, ConflictAlertDialogView, ConflictBannerView, FileSearchPopoverView, FindReplaceBarView, UndoHistoryPopoverView, WelcomeView]],
 		['specedit', 'view', 'settings', SettingsDialogView],
 		['specedit', 'viewmodel', [EditorHost, EditorViewModel]]
 	];
 
 	EditorViewModel is vm: ();
+	EditorIcons is icons: ();
 	SuitApp is attachedApp: ();
 	Theme is activeTheme: ();
 	Scale is activeScale: (factor: 1.0);
@@ -43,8 +44,9 @@ Class of BaseView, EditorHost is EditorView{
 		return t;
 	}
 
-	replace Function is init(EditorViewModel is vm){
+	replace Function is init(EditorViewModel is vm, EditorIcons is icons: ()){
 		:vm: vm;
+		:icons: icons;
 		activeTheme: buildTheme(preset: vm:settingsVm:model:themePreset, baseTextPt: vm:settingsVm:model:baseTextPt);
 		activeScale: Scale(factor: 1.0);
 
@@ -304,7 +306,7 @@ Class of BaseView, EditorHost is EditorView{
 		attachedApp:setTheme(theme: activeTheme);
 		attachedApp:setMenuBar(menuBar: topBar);
 
-		local AboutDialogView is aboutDlg: (vm: vm:aboutVm, icons: vm:icons);
+		local AboutDialogView is aboutDlg: (vm: vm:aboutVm, icons: icons);
 		local SettingsDialogView is settingsDlg: (vm: vm:settingsVm);
 		local ConflictAlertDialogView is conflictDlg: (vm: vm:conflictVm);
 		local FileDialog is fileDlg: (
