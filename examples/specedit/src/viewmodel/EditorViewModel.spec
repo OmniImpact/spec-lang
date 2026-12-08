@@ -50,8 +50,9 @@ Class of BaseViewModel is EditorViewModel{
 	EditorMenuController is menuController: ();
 	Boolean is undoHistoryOpen: false;
 
-	## Initializes ViewModel state, loads user settings defaults, and builds the menu toolbar.
-	replace Function is init(){
+	## Initializes ViewModel state, loads user settings defaults, builds the menu toolbar,
+	## and opens any initial [files] passed on startup.
+	replace Function is init(Array of String is files: Array()){
 		icons: EditorIcons();
 		model: EditorModel(documentName: SpecEditStrings:UNTITLED);
 		documents: Array();
@@ -69,6 +70,9 @@ Class of BaseViewModel is EditorViewModel{
 		title: TextEmitter(initial: computeTitle());
 		menuBarMenus: buildMenuBarMenus();
 		refreshMenuStates();
+		if { files:length() > 0 } then {
+			openFiles(paths: files);
+		}
 	}
 
 	## Returns `true` when at least one document tab is open and [activeDocIdx] is valid.

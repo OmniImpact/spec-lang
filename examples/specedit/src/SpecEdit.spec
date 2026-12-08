@@ -5,22 +5,16 @@ Class is SpecEdit{
 	replace [String] is namespace: ['specedit'];
 
 	merge [[String]] is using: [
-		['base', 'struct', Array],
-		['base', 'struct', Map],
 		['base', 'cli', Cli],
 		['specedit', 'viewmodel', EditorViewModel],
 		['specedit', 'view', EditorView]
 	];
 
 	replace Function is init(Map of String is args){
-		local Cli is cli: Cli():parseOrExit();
-		local Array of String is files: cli:positionals();
-
-		local EditorViewModel is vm: ();
-		local EditorView is view: (vm: vm);
-		if { files:length() > 0 } then {
-			vm:openFiles(paths: files);
-		}
-		view:build():run();
+		EditorView(
+			vm: EditorViewModel(
+				files: Cli():parseOrExit():positionals()
+			)
+		):build():run();
 	}
 }

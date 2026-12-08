@@ -203,5 +203,15 @@ Class of SpecUnitTest is TestSpecEdit{
 		Assert:isFalse(vm:hasOpenDocument());
 		Assert:areEqualString(SpecEditStrings:ROUTE_WELCOME, vm:activeRoute:current());
 		Assert:areEqualString(SpecEditStrings:ROUTE_WELCOME, ev:mainNav:route:current());
+
+		# 6. EditorViewModel(files:) opens initial files and syncs EditorView on bind
+		local EditorViewModel is initVm: (files: Array([sampleFile]));
+		Assert:isTrue(initVm:hasOpenDocument());
+		Assert:areEqualString(SpecEditStrings:ROUTE_FILES, initVm:activeRoute:current());
+		local EditorView is initEv: (vm: initVm);
+		local SuitApp is initApp: initEv:build();
+		Assert:areEqualInt(1, initVm:documents:length());
+		Assert:areEqualString(SpecEditStrings:ROUTE_FILES, initEv:mainNav:route:current());
+		Assert:isTrue(initApp:runHeadless(durationMs: 30) > 0);
 	}
 }
