@@ -27,11 +27,10 @@ Class of BaseView is FindReplaceBarView{
 	Button is nextBtn: ();
 	Button is replaceBtn: ();
 	Button is replaceAllBtn: ();
-	Grid is formGrid: (columns: 3, colGapPt: 6.0, rowGapPt: 4.0, fitColumns: true);
-	Row is switchCell: ();
-	Row is findActionsCell: ();
-	Label is replaceLabelCell: ();
-	Row is replaceActionsCell: ();
+	Column is inputsCol: (gapPt: 4.0);
+	Column is actionsCol: (gapPt: 4.0);
+	Row is findActionsRow: ();
+	Row is replaceActionsRow: ();
 
 	Boolean is open: false;
 	Boolean is replaceMode: false;
@@ -58,16 +57,9 @@ Class of BaseView is FindReplaceBarView{
 				setReplaceMode(next: next);
 			}
 		);
-		switchCell: Row(
-			gapPt: 4.0,
-			children: Array([
-				replaceSwitch,
-				Label(text: SpecEditStrings:REPLACE_ONE_LABEL, muted: true)
-			])
-		);
 		findInput: TextInput(
 			placeholder: SpecEditStrings:FIND_PLACEHOLDER,
-			minWidthPt: 220.0,
+			minWidthPt: 100.0,
 			clearable: true,
 			onChange: local Function(String is _next){
 				refreshMatches(jumpToNearest: true);
@@ -117,7 +109,7 @@ Class of BaseView is FindReplaceBarView{
 			}
 		);
 		prevBtn: Button(
-			label: SpecEditStrings:FIND_PREV_LABEL,
+			label: '<',
 			compact: true,
 			enabled: false,
 			tooltip: SpecEditStrings:TOOLTIP_FIND_PREV,
@@ -126,7 +118,7 @@ Class of BaseView is FindReplaceBarView{
 			}
 		);
 		nextBtn: Button(
-			label: SpecEditStrings:FIND_NEXT_LABEL,
+			label: '>',
 			compact: true,
 			enabled: false,
 			tooltip: SpecEditStrings:TOOLTIP_FIND_NEXT,
@@ -145,7 +137,7 @@ Class of BaseView is FindReplaceBarView{
 			}
 		);
 
-		findActionsCell: Row(
+		findActionsRow: Row(
 			gapPt: 4.0,
 			children: Array([
 				countLabel,
@@ -154,14 +146,15 @@ Class of BaseView is FindReplaceBarView{
 				regexBtn,
 				prevBtn,
 				nextBtn,
+				replaceSwitch,
+				Label(text: SpecEditStrings:REPLACE_ONE_LABEL, muted: true),
 				closeBtn
 			])
 		);
 
-		replaceLabelCell: Label(text: '', muted: true);
 		replaceInput: TextInput(
 			placeholder: SpecEditStrings:REPLACE_PLACEHOLDER,
-			minWidthPt: 220.0,
+			minWidthPt: 100.0,
 			clearable: true,
 			onSubmit: local Function(String is _val){
 				replaceOne();
@@ -183,19 +176,27 @@ Class of BaseView is FindReplaceBarView{
 				replaceAll();
 			}
 		);
-		replaceActionsCell: Row(
+		replaceActionsRow: Row(
 			gapPt: 4.0,
 			children: Array([replaceBtn, replaceAllBtn])
 		);
 
-		formGrid: Grid(
-			columns: 3,
-			colGapPt: 6.0,
-			rowGapPt: 4.0,
-			fitColumns: true,
-			children: Array([switchCell, findInput, findActionsCell])
+		inputsCol: Column(
+			gapPt: 4.0,
+			flexFlags: Array([false]),
+			children: Array([findInput])
 		);
-		container: Panel(paddingPt: 6.0, child: formGrid);
+		actionsCol: Column(
+			gapPt: 4.0,
+			flexFlags: Array([false]),
+			children: Array([findActionsRow])
+		);
+		local Row is outerRow: (
+			gapPt: 6.0,
+			flexFlags: Array([true, false]),
+			children: Array([inputsCol, actionsCol])
+		);
+		container: Panel(paddingPt: 6.0, child: outerRow);
 		container:setVisible(next: false);
 	}
 
@@ -216,16 +217,25 @@ Class of BaseView is FindReplaceBarView{
 	local Function is setReplaceMode(Boolean is next){
 		replaceMode: next;
 		replaceSwitch:checked: next;
+		inputsCol:clearChildren();
+		actionsCol:clearChildren();
 		if { next } then {
-			formGrid:setChildren(children: Array([
-				switchCell, findInput, findActionsCell,
-				replaceLabelCell, replaceInput, replaceActionsCell
-			]));
+			inputsCol:flexFlags: Array([false, false]);
+			inputsCol:addChild(child: findInput);
+			inputsCol:addChild(child: replaceInput);
+			actionsCol:flexFlags: Array([false, false]);
+			actionsCol:addChild(child: findActionsRow);
+			actionsCol:addChild(child: replaceActionsRow);
 		} else {
-			formGrid:setChildren(children: Array([switchCell, findInput, findActionsCell]));
+			inputsCol:flexFlags: Array([false]);
+			inputsCol:addChild(child: findInput);
+			actionsCol:flexFlags: Array([false]);
+			actionsCol:addChild(child: findActionsRow);
 		}
-		formGrid:applyTheme(theme: formGrid:activeTheme);
-		formGrid:setScale(scale: formGrid:activeScale);
+		inputsCol:applyTheme(theme: inputsCol:activeTheme);
+		inputsCol:setScale(scale: inputsCol:activeScale);
+		actionsCol:applyTheme(theme: actionsCol:activeTheme);
+		actionsCol:setScale(scale: actionsCol:activeScale);
 		updateButtons();
 		container:markLayoutDirty();
 	}
