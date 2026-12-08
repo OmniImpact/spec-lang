@@ -66,6 +66,10 @@ Class is SpecEditMenus{
 		return SpecEditMenus:action(label: SpecEditStrings:ITEM_OPEN_LABEL, shortcut: 'Ctrl+O', onSelect: onSelect);
 	}
 
+	held Function of MenuEntry is searchFiles(Function is onSelect: local Function(){}){
+		return SpecEditMenus:action(label: SpecEditStrings:ITEM_SEARCH_FILES_LABEL, shortcut: 'Ctrl+Shift+F', onSelect: onSelect);
+	}
+
 	held Function of MenuEntry is save(Boolean is enabled: false, Function is onSelect: local Function(){}){
 		return SpecEditMenus:action(label: SpecEditStrings:ITEM_SAVE_LABEL, shortcut: 'Ctrl+S', enabled: enabled, onSelect: onSelect);
 	}
@@ -110,6 +114,14 @@ Class is SpecEditMenus{
 		return SpecEditMenus:action(label: SpecEditStrings:ITEM_SELECT_ALL_LABEL, shortcut: 'Ctrl+A', enabled: enabled, onSelect: onSelect);
 	}
 
+	held Function of MenuEntry is find(Boolean is enabled: false, Function is onSelect: local Function(){}){
+		return SpecEditMenus:action(label: SpecEditStrings:ITEM_FIND_LABEL, shortcut: 'Ctrl+F', enabled: enabled, onSelect: onSelect);
+	}
+
+	held Function of MenuEntry is replace(Boolean is enabled: false, Function is onSelect: local Function(){}){
+		return SpecEditMenus:action(label: SpecEditStrings:ITEM_REPLACE_LABEL, shortcut: 'Ctrl+H', enabled: enabled, onSelect: onSelect);
+	}
+
 	held Function of MenuEntry is wrap(Boolean is checked: false, Function is onSelect: local Function(){}){
 		return SpecEditMenus:toggle(label: SpecEditStrings:ITEM_WRAP_LABEL, checked: checked, onSelect: onSelect);
 	}
@@ -138,12 +150,13 @@ Class is SpecEditMenus{
 		return SpecEditMenus:action(label: SpecEditStrings:ITEM_CLOSE_ALL_LABEL, enabled: enabled, onSelect: onSelect);
 	}
 
-	## Builds the File menu with New, Open, Save, Save As, Settings, and Quit items.
+	## Builds the File menu with New, Open, Search in Files, Save, Save As, Settings, and Quit items.
 	held Function of MenuEntry is fileMenu(
 		MenuEntry is saveItem,
 		MenuEntry is saveAsItem,
 		Function is onNew,
 		Function is onOpen,
+		Function is onSearchFiles,
 		Function is onSettings,
 		Function is onQuit
 	){
@@ -153,6 +166,7 @@ Class is SpecEditMenus{
 			items: Array([
 				SpecEditMenus:newDoc(onSelect: onNew),
 				SpecEditMenus:open(onSelect: onOpen),
+				SpecEditMenus:searchFiles(onSelect: onSearchFiles),
 				saveItem,
 				saveAsItem,
 				SpecEditMenus:separator(),
@@ -162,7 +176,7 @@ Class is SpecEditMenus{
 		);
 	}
 
-	## Builds the Edit menu from pre-bound undo/history and clipboard/selection items.
+	## Builds the Edit menu from pre-bound undo/history, clipboard/selection, and find/replace items.
 	held Function of MenuEntry is editMenu(
 		MenuEntry is undoItem,
 		MenuEntry is redoItem,
@@ -170,12 +184,26 @@ Class is SpecEditMenus{
 		MenuEntry is copyItem,
 		MenuEntry is cutItem,
 		MenuEntry is pasteItem,
-		MenuEntry is selectAllItem
+		MenuEntry is selectAllItem,
+		MenuEntry is findItem,
+		MenuEntry is replaceItem
 	){
 		return SpecEditMenus:menu(
 			label: SpecEditStrings:MENU_EDIT_LABEL,
 			shortcut: 'Alt+E',
-			items: Array([undoItem, redoItem, undoHistoryItem, SpecEditMenus:separator(), copyItem, cutItem, pasteItem, selectAllItem])
+			items: Array([
+				undoItem,
+				redoItem,
+				undoHistoryItem,
+				SpecEditMenus:separator(),
+				copyItem,
+				cutItem,
+				pasteItem,
+				selectAllItem,
+				SpecEditMenus:separator(),
+				findItem,
+				replaceItem
+			])
 		);
 	}
 

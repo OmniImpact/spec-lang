@@ -335,6 +335,82 @@ Class of Node is FileTreeView{
 		layoutDirty: true;
 	}
 
+	## Selects the closest pinned location matching [filePath] (defaulting to Home) and expands to it.
+	Function is matchDocumentPath(String is filePath){
+		pinned:load();
+		local String is bestPath: '';
+		local Int is bestLen: -1;
+		if { filePath != '' } then {
+			local Int is i: 0;
+			while { i < pinned:paths:length() } {
+				local String is pp: pinned:paths:get(index: i);
+				local Boolean is matches: false;
+				if { filePath == pp } then {
+					matches: true;
+				} else if { pp == '/' } then {
+					matches: filePath:startsWith(prefix: '/');
+				} else {
+					local String is pref: if({ pp:endsWith(suffix: '/') }, { pp }, { "{{pp}}/" });
+					matches: filePath:startsWith(prefix: pref);
+				}
+				if { matches && pp:length() > bestLen } then {
+					bestLen: pp:length();
+					bestPath: pp;
+				}
+				i: i + 1;
+			}
+		}
+		if { bestPath == '' } then {
+			local Int is hi: 0;
+			while { hi < pinned:names:length() && bestPath == '' } {
+				if { pinned:names:get(index: hi) == 'Home' } then {
+					bestPath: pinned:paths:get(index: hi);
+				}
+				hi: hi + 1;
+			}
+		}
+		if { bestPath == '' } then {
+			local String is home: Process:getEnv(key: 'HOME', default: '');
+			bestPath: if({ home != '' && Dir:isDir(path: home) }, { home }, { '/' });
+		}
+		if { bestPath != rootDir } then {
+			setRootDir(dirPath: bestPath);
+		}
+		if { filePath != '' } then {
+			expandAndSelectPath(filePath: filePath);
+		}
+	}
+
+	local Function is expandAndSelectPath(String is filePath){
+		local Array of TreeNode is curList: treeView:roots;
+		local Boolean is keepGoing: true;
+		while { keepGoing } {
+			keepGoing: false;
+			local Int is i: 0;
+			while { i < curList:length() } {
+				local TreeNode is n: curList:get(index: i);
+				if { n:id == filePath } then {
+					treeView:rebuildFlat();
+					treeView:selectById(id: filePath);
+					return;
+				}
+				local String is pref: if({ n:id:endsWith(suffix: '/') }, { n:id }, { "{{n:id}}/" });
+				if { n:expandable && filePath:startsWith(prefix: pref) } then {
+					if { !n:loaded } then {
+						n:children: loadDirectoryNodes(dirPath: n:id);
+						n:loaded: true;
+					}
+					n:expanded: true;
+					curList: n:children;
+					keepGoing: true;
+					i: curList:length();
+				} else {
+					i: i + 1;
+				}
+			}
+		}
+	}
+
 	## Toggles visibility of dot-files/folders and reloads the tree.
 	Function is setShowHidden(Boolean is next){
 		showHidden: next;

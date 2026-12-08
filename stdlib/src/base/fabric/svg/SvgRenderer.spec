@@ -209,7 +209,15 @@ Class is SvgRenderer{
 			if { cmd == 109 } then { nx: curX + nx; ny: curY + ny; }
 			if { ni == 0 } then {
 				if { xs:length() > 0 } then {
-					local SvgShape is prev: (xs: xs, ys: ys, closed: false);
+					local Array of Float is pxs: Array();
+					local Array of Float is pys: Array();
+					local Int is pi: 0;
+					while { pi < xs:length() } {
+						pxs:add(item: xs:get(index: pi));
+						pys:add(item: ys:get(index: pi));
+						pi++;
+					}
+					local SvgShape is prev: (xs: pxs, ys: pys, closed: false);
 					appendStyleFromNode(node: node, shape: prev);
 					shapes:add(item: prev);
 					xs:clear();

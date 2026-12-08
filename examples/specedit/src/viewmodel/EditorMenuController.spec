@@ -21,6 +21,8 @@ Class is EditorMenuController{
 	MenuEntry is copyItem: SpecEditMenus:emptyItem();
 	MenuEntry is pasteItem: SpecEditMenus:emptyItem();
 	MenuEntry is selectAllItem: SpecEditMenus:emptyItem();
+	MenuEntry is findItem: SpecEditMenus:emptyItem();
+	MenuEntry is replaceItem: SpecEditMenus:emptyItem();
 	MenuEntry is wrapItem: SpecEditMenus:emptyItem();
 	MenuEntry is lineNumsItem: SpecEditMenus:emptyItem();
 	MenuEntry is monospaceItem: SpecEditMenus:emptyItem();
@@ -35,6 +37,7 @@ Class is EditorMenuController{
 		Boolean is fileTreeChecked,
 		Function is onNew,
 		Function is onOpen,
+		Function is onSearchFiles,
 		Function is onSave,
 		Function is onSaveAs,
 		Function is onSettings,
@@ -46,6 +49,8 @@ Class is EditorMenuController{
 		Function is onCut,
 		Function is onPaste,
 		Function is onSelectAll,
+		Function is onFind,
+		Function is onReplace,
 		Function is onToggleWrap,
 		Function is onToggleLineNums,
 		Function is onToggleMono,
@@ -61,6 +66,8 @@ Class is EditorMenuController{
 		cutItem: SpecEditMenus:cut(onSelect: onCut);
 		pasteItem: SpecEditMenus:paste(onSelect: onPaste);
 		selectAllItem: SpecEditMenus:selectAll(onSelect: onSelectAll);
+		findItem: SpecEditMenus:find(onSelect: onFind);
+		replaceItem: SpecEditMenus:replace(onSelect: onReplace);
 		wrapItem: SpecEditMenus:wrap(checked: wrapChecked, onSelect: onToggleWrap);
 		lineNumsItem: SpecEditMenus:lineNums(checked: lineNumsChecked, onSelect: onToggleLineNums);
 		monospaceItem: SpecEditMenus:monospace(checked: monoChecked, onSelect: onToggleMono);
@@ -73,7 +80,9 @@ Class is EditorMenuController{
 			copyItem: copyItem,
 			cutItem: cutItem,
 			pasteItem: pasteItem,
-			selectAllItem: selectAllItem
+			selectAllItem: selectAllItem,
+			findItem: findItem,
+			replaceItem: replaceItem
 		);
 		viewMenu: SpecEditMenus:viewMenu(
 			wrapItem: wrapItem,
@@ -88,6 +97,7 @@ Class is EditorMenuController{
 				saveAsItem: saveAsItem,
 				onNew: onNew,
 				onOpen: onOpen,
+				onSearchFiles: onSearchFiles,
 				onSettings: onSettings,
 				onQuit: onQuit
 			),
@@ -118,6 +128,8 @@ Class is EditorMenuController{
 		undoItem:enabled: hasUndo;
 		redoItem:enabled: hasRedo;
 		undoHistoryItem:enabled: hasDoc;
+		findItem:enabled: hasDoc;
+		replaceItem:enabled: writable;
 		undoHistoryItem:checked: undoHistoryOpen;
 		cutItem:enabled: hasSel && writable;
 		copyItem:enabled: hasSel;

@@ -28,6 +28,8 @@ Class is SpecEditStrings{
 	held String is ITEM_NEW_LABEL: 'New';
 	held String is ITEM_OPEN_ID: 'open';
 	held String is ITEM_OPEN_LABEL: 'Open';
+	held String is ITEM_SEARCH_FILES_ID: 'search_files';
+	held String is ITEM_SEARCH_FILES_LABEL: 'Search in Files...';
 	held String is ITEM_SAVE_ID: 'save';
 	held String is ITEM_SAVE_LABEL: 'Save';
 	held String is ITEM_SAVE_AS_ID: 'save_as';
@@ -56,6 +58,37 @@ Class is SpecEditStrings{
 	held String is ITEM_PASTE_LABEL: 'Paste';
 	held String is ITEM_SELECT_ALL_ID: 'select_all';
 	held String is ITEM_SELECT_ALL_LABEL: 'Select All';
+	held String is ITEM_FIND_ID: 'find';
+	held String is ITEM_FIND_LABEL: 'Find';
+	held String is ITEM_REPLACE_ID: 'replace';
+	held String is ITEM_REPLACE_LABEL: 'Replace';
+
+	held String is FIND_PLACEHOLDER: 'Find';
+	held String is REPLACE_PLACEHOLDER: 'Replace';
+	held String is FIND_NO_RESULTS: 'No results';
+	held String is FIND_CASE_LABEL: 'Aa';
+	held String is FIND_WORD_LABEL: 'Word';
+	held String is FIND_REGEX_LABEL: '.*';
+	held String is FIND_PREV_LABEL: 'Prev';
+	held String is FIND_NEXT_LABEL: 'Next';
+	held String is FIND_CLOSE_LABEL: 'Close';
+	held String is REPLACE_ONE_LABEL: 'Replace';
+	held String is REPLACE_ALL_LABEL: 'Replace All';
+	held String is TOOLTIP_FIND_CASE: 'Match Case';
+	held String is TOOLTIP_FIND_WORD: 'Match Whole Word';
+	held String is TOOLTIP_FIND_REGEX: 'Use Regular Expression';
+	held String is TOOLTIP_FIND_PREV: 'Previous Match (Shift+Enter)';
+	held String is TOOLTIP_FIND_NEXT: 'Next Match (Enter)';
+	held String is TOOLTIP_FIND_CLOSE: 'Close Find/Replace (Esc)';
+	held String is TOOLTIP_TOGGLE_REPLACE: 'Toggle Replace Row';
+
+	held String is FILE_SEARCH_TITLE: 'Search in Files';
+	held String is FILE_SEARCH_QUERY_PLACEHOLDER: 'Search across files...';
+	held String is FILE_SEARCH_FILTER_PLACEHOLDER: 'Filter (e.g. *.spec)';
+	held String is FILE_SEARCH_IN_LABEL: 'In:';
+	held String is FILE_SEARCH_BTN_LABEL: 'Search';
+	held String is FILE_SEARCH_EMPTY_HINT: 'Enter search text and press Enter.';
+	held String is FILE_SEARCH_NO_RESULTS: 'No matches found.';
 
 	held String is MENU_VIEW_ID: 'view';
 	held String is MENU_VIEW_LABEL: 'View';

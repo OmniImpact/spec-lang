@@ -9,10 +9,11 @@ Class of SpecUnitTest is TestSpecEdit{
 		['base', 'suit', 'layout', [Column, Constraints, Rect, Row]],
 		['base', 'scrap', MenuEntry],
 		['base', 'stitch', [MenuBar, Panel]],
-		['base', 'wardrobe', [TreeNode, TreeView]],
+		['base', 'sys', [as Dir(), as File()]],
+		['base', 'wardrobe', [FileTreeView, TreeNode, TreeView]],
 		['specedit', 'util', [SpecEditStrings, SettingsCategory]],
 		['specedit', 'viewmodel', [AboutViewModel, EditorViewModel]],
-		['specedit', 'view', EditorView]
+		['specedit', 'view', [EditorView, FileSearchPopoverView, FindReplaceBarView]]
 	];
 
 	Function is testStringsAndCategories(){
@@ -114,5 +115,76 @@ Class of SpecUnitTest is TestSpecEdit{
 		root:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: menuClickX, y: menuClickY));
 		Assert:areEqualInt(0, menuBar:openIndex);
 		Assert:areEqualString('', treeView:bodyNode:selectedId);
+	}
+
+	Function is testFindReplaceAndFileSearchAndTreeMatch(){
+		local EditorViewModel is vm: ();
+		local EditorView is ev: (vm: vm);
+		local SuitApp is app: ev:build();
+
+		# Open a document with repeated text
+		vm:newDocument();
+		vm:documentText:emit(value: "alpha beta\nAlpha gamma\nalpha_two beta");
+		vm:onDocumentEdited(text: "alpha beta\nAlpha gamma\nalpha_two beta");
+
+		# 1. Ctrl+F opens Find mode; Find -> Replace -> Replace All
+		Assert:isTrue(vm:handleShortcut(key: 102, ctrl: true, shift: false));
+		Assert:isTrue(ev:findReplaceBar:open);
+		Assert:isFalse(ev:findReplaceBar:replaceMode);
+
+		ev:findReplaceBar:findInput:setText(next: 'alpha');
+		ev:findReplaceBar:refreshMatches(jumpToNearest: true);
+		Assert:areEqualString('1 of 3', ev:findReplaceBar:countLabel:text);
+
+		# Toggle Match Case -> 2 matches ('alpha' and 'alpha_two')
+		ev:findReplaceBar:matchCase: true;
+		ev:findReplaceBar:refreshMatches(jumpToNearest: true);
+		Assert:areEqualString('1 of 2', ev:findReplaceBar:countLabel:text);
+
+		# Toggle Whole Word -> 1 match ('alpha')
+		ev:findReplaceBar:wholeWord: true;
+		ev:findReplaceBar:refreshMatches(jumpToNearest: true);
+		Assert:areEqualString('1 of 1', ev:findReplaceBar:countLabel:text);
+
+		# Switch to Replace mode (Ctrl+H when in Find mode expands Replace row)
+		Assert:isTrue(vm:handleShortcut(key: 104, ctrl: true, shift: false));
+		Assert:isTrue(ev:findReplaceBar:open);
+		Assert:isTrue(ev:findReplaceBar:replaceMode);
+
+		ev:findReplaceBar:replaceInput:setText(next: 'omega');
+		ev:findReplaceBar:replaceAll();
+		Assert:isTrue(ev:editorBody:lineText(index: 0):startsWith(prefix: 'omega'));
+		Assert:areEqualString('No results', ev:findReplaceBar:countLabel:text);
+
+		# Ctrl+H again closes Replace panel
+		Assert:isTrue(vm:handleShortcut(key: 104, ctrl: true, shift: false));
+		Assert:isFalse(ev:findReplaceBar:open);
+
+		# 2. File Search across files popover
+		local String is tmpDir: '/tmp/specedit_search_test';
+		makeDir(path: tmpDir);
+		local String is sampleFile: "{{tmpDir}}/hello.spec";
+		fileWrite(
+			path: sampleFile,
+			content: "first line\nsecond needle line\n",
+			onSuccess: local Function(Int is _n){},
+			onError: local Function(Any is _e){}
+		);
+		ev:fileTree:setRootDir(dirPath: tmpDir);
+		Assert:isTrue(vm:handleShortcut(key: 102, ctrl: true, shift: true));
+		Assert:isTrue(ev:fileSearchView:popover:isOpen);
+		ev:fileSearchView:queryInput:setText(next: 'needle');
+		ev:fileSearchView:runSearch();
+		Assert:isTrue(ev:fileSearchView:statusLabel:text:contains(needle: '1 match(es)'));
+		ev:fileSearchView:close();
+		Assert:isFalse(ev:fileSearchView:popover:isOpen);
+
+		# 3. FileTreeView:matchDocumentPath defaults to Home when path is empty
+		local FileTreeView is ft: ();
+		ft:matchDocumentPath(filePath: '');
+		Assert:isTrue(ft:rootDir != '');
+
+		local Int is frames: app:runHeadless(durationMs: 30);
+		Assert:isTrue(frames > 0);
 	}
 }

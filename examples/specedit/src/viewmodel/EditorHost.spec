@@ -48,6 +48,12 @@ Class is EditorHost{
 	Function is onCut();
 	Function is onPaste();
 	Function is onSelectAll();
+	Function is onFind();
+	Function is onReplace();
+	Function is onFindNext();
+	Function is onFindPrev();
+	Function is onFileSearch();
+	Function is onJumpToLocation(Int is line, Int is col, Int is length);
 
 	## Editor capability queries used to update menu enabled states.
 	Function of Boolean is canUndo();

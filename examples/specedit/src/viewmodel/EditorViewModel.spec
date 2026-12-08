@@ -288,6 +288,7 @@ Class of BaseViewModel is EditorViewModel{
 			fileTreeChecked: fileTreeEnabled:current(),
 			onNew: local Function(){ newDocument(); },
 			onOpen: local Function(){ requestOpen(); },
+			onSearchFiles: local Function(){ requestFileSearch(); },
 			onSave: local Function(){ requestSave(); },
 			onSaveAs: local Function(){ requestSaveAs(); },
 			onSettings: local Function(){ settingsVm:openSettings(); },
@@ -299,6 +300,8 @@ Class of BaseViewModel is EditorViewModel{
 			onCut: local Function(){ requestCut(); },
 			onPaste: local Function(){ requestPaste(); },
 			onSelectAll: local Function(){ requestSelectAll(); },
+			onFind: local Function(){ requestFind(); },
+			onReplace: local Function(){ requestReplace(); },
 			onToggleWrap: local Function(){ toggleWrap(); },
 			onToggleLineNums: local Function(){ toggleLineNumbers(); },
 			onToggleMono: local Function(){ toggleMonospace(); },
@@ -773,6 +776,39 @@ Class of BaseViewModel is EditorViewModel{
 		if { hasHost } then { host:onSelectAll(); }
 	}
 
+	## Opens or toggles the in-editor Find panel.
+	Function is requestFind(){
+		if { hasOpenDocument() && hasHost } then { host:onFind(); }
+	}
+
+	## Opens or toggles the in-editor Find & Replace panel.
+	Function is requestReplace(){
+		if { hasOpenDocument() && hasHost } then { host:onReplace(); }
+	}
+
+	## Jumps to the next in-editor search match.
+	Function is requestFindNext(){
+		if { hasOpenDocument() && hasHost } then { host:onFindNext(); }
+	}
+
+	## Jumps to the previous in-editor search match.
+	Function is requestFindPrev(){
+		if { hasOpenDocument() && hasHost } then { host:onFindPrev(); }
+	}
+
+	## Opens the Find Across Files popover.
+	Function is requestFileSearch(){
+		if { hasHost } then { host:onFileSearch(); }
+	}
+
+	## Opens [path] from a File Search result and jumps to ([line], [col]).
+	Function is openFileSearchResult(String is path, Int is line, Int is col, Int is length){
+		openFiles(paths: Array([path]));
+		if { hasHost } then {
+			host:onJumpToLocation(line: line, col: col, length: length);
+		}
+	}
+
 	## Toggles word wrapping in the editor and updates the View menu checkmark.
 	Function is toggleWrap(){
 		local Boolean is next: !wrapEnabled:current();
@@ -853,6 +889,15 @@ Class of BaseViewModel is EditorViewModel{
 	## Handles system-wide keyboard shortcuts across Welcome and Files containers.
 	Function of Boolean is handleShortcut(Int is key, Boolean is ctrl, Boolean is shift){
 		if { !ctrl } then { return false; }
+		if { key == 102 || key == 70 } then {
+			if { shift } then {
+				requestFileSearch();
+			} else {
+				requestFind();
+			}
+			return true;
+		}
+		if { key == 104 || key == 72 } then { requestReplace(); return true; }
 		if { key == 110 || key == 78 } then { newDocument(); return true; }
 		if { key == 111 || key == 79 } then { requestOpen(); return true; }
 		if { key == 115 || key == 83 } then {

@@ -1229,6 +1229,63 @@ Class of Node is TextView{
 		notifyEdited(keepWrapCache: kept);
 	}
 
+	## Returns the number of raw lines in the document.
+	Function of Int is lineCount(){ return rawLines:length(); }
+	## Returns the raw text of 0-based line [index], or `''` if out of bounds.
+	Function of String is lineText(Int is index){
+		if { index < 0 || index >= rawLines:length() } then { return ''; }
+		return rawLines:get(index: index);
+	}
+	## Returns the 0-based cursor line index.
+	Function of Int is getCursorLine(){ return cursorLine; }
+	## Returns the 0-based byte offset of the cursor on the current line.
+	Function of Int is getCursorCol(){ return cursorCol; }
+
+	## Scrolls any enclosing [ScrollView] so the current cursor line is visible.
+	Function is ensureCursorVisible(){
+		local Int is dispIdx: 0;
+		local Int is count: dispRawLine:length();
+		local Int is i: 0;
+		while { i < count } {
+			local Int is rl: dispRawLine:get(index: i);
+			local Int is rs: dispRawStart:get(index: i);
+			if { rl < cursorLine || (rl == cursorLine && rs <= cursorCol) } then {
+				dispIdx: i;
+			}
+			i++;
+		}
+		local Int is fpx: fontPx();
+		local Int is rowH: rowHeightPx(fpx: fpx, gapPx: gapPxVal());
+		local Int is padPx: padPxVal();
+		local Int is targetY: bounds:y + padPx + dispIdx * rowH;
+		notifyParentEnsureVisible(targetBounds: Rect(x: bounds:x, y: targetY, width: 40, height: rowH));
+	}
+
+	## Selects the character span from ([startLine], [startCol]) to ([endLine], [endCol]) and scrolls it into view.
+	Function is selectRange(Int is startLine, Int is startCol, Int is endLine, Int is endCol){
+		local Int is maxL: Math:max(a: rawLines:length() - 1, b: 0);
+		local Int is sl: Math:clamp(val: startLine, minVal: 0, maxVal: maxL);
+		local Int is el: Math:clamp(val: endLine, minVal: 0, maxVal: maxL);
+		local Int is sc: Math:clamp(val: startCol, minVal: 0, maxVal: rawLines:get(index: sl):length());
+		local Int is ec: Math:clamp(val: endCol, minVal: 0, maxVal: rawLines:get(index: el):length());
+		selAnchorLine: sl;
+		selAnchorCol: sc;
+		cursorLine: el;
+		cursorCol: ec;
+		hasSelection: (sl != el || sc != ec);
+		emitCursorStatus();
+		caret:resetBlink();
+		ensureCursorVisible();
+		invalidate();
+	}
+
+	## Replaces the character span from ([startLine], [startCol]) to ([endLine], [endCol]) as an undoable edit.
+	Function is replaceRange(Int is startLine, Int is startCol, Int is endLine, Int is endCol, String is replacement){
+		selectRange(startLine: startLine, startCol: startCol, endLine: endLine, endCol: endCol);
+		replaceSelection(replacement: replacement);
+		ensureCursorVisible();
+	}
+
 	## Returns `true` when has selected text.
 	Function of Boolean is hasSelectedText(){
 		return hasNonEmptySelection();

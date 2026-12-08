@@ -7,14 +7,14 @@ Class of BaseView, EditorHost is EditorView{
 	merge [[String]] is using: [
 		['base', 'sys', Time],
 		['base', 'signal', [BoolEmitter, TextEmitter, SignalBag]],
-		['base', 'suit', [SuitApp, InputEvent, KeyMod, Theme]],
+		['base', 'suit', [SuitApp, InputEvent, KeyCode, KeyMod, Theme]],
 		['base', 'fabric', ThemePreset],
 		['base', 'scrap', [MenuEntry, UndoHistory]],
 		['base', 'wardrobe', [CodeEditorView, FileTreeView]],
 		['base', 'wardrobe', 'file', FileDialog],
 		['base', 'wardrobe', 'highlighter', Highlighter],
 		['specedit', 'util', SpecEditStrings],
-		['specedit', 'view', [AboutDialogView, ConflictAlertDialogView, ConflictBannerView, UndoHistoryPopoverView, WelcomeView]],
+		['specedit', 'view', [AboutDialogView, ConflictAlertDialogView, ConflictBannerView, FileSearchPopoverView, FindReplaceBarView, UndoHistoryPopoverView, WelcomeView]],
 		['specedit', 'view', 'settings', SettingsDialogView],
 		['specedit', 'viewmodel', [EditorHost, EditorViewModel]]
 	];
@@ -29,6 +29,8 @@ Class of BaseView, EditorHost is EditorView{
 	MenuContext is ctxMenu: ();
 	GridFlexH is splitGrid: ();
 	UndoHistoryPopoverView is undoHistoryView: (vm: EditorViewModel(), editorBody: CodeEditorView(), anchor: Node());
+	FindReplaceBarView is findReplaceBar: (vm: EditorViewModel(), editorBody: CodeEditorView());
+	FileSearchPopoverView is fileSearchView: (vm: EditorViewModel(), anchor: Node());
 	Time is historyClock: ();
 	SignalBag is signalBag: ();
 
@@ -57,6 +59,7 @@ Class of BaseView, EditorHost is EditorView{
 			onTextChange: local Function(String is next){
 				vm:onDocumentEdited(text: next);
 				undoHistoryView:refreshIfOpen();
+				findReplaceBar:refreshIfOpen();
 			},
 			onRightClickMenu: local Function(Int is x, Int is y){ vm:showEditorContextMenu(x: x, y: y); },
 			defaultContextMenu: false
@@ -72,9 +75,13 @@ Class of BaseView, EditorHost is EditorView{
 			minWidthPt: SpecEditNumerics:FILE_TREE_MIN_WIDTH_PT,
 			onOpenFile: local Function(String is path){ vm:openFiles(paths: Array([path])); }
 		);
+		if { vm:fileTreeEnabled:current() } then {
+			fileTree:matchDocumentPath(filePath: vm:activeFilePath:current());
+		}
 		undoHistoryView: UndoHistoryPopoverView(vm: vm, editorBody: editorBody, anchor: editorScroll);
+		findReplaceBar: FindReplaceBarView(vm: vm, editorBody: editorBody);
 		local Column is editorPage: (
-			flexFlags: Array([false, true]),
+			flexFlags: Array([false, true, false]),
 			children: Array([
 				ConflictBannerView:build(
 					vm: :vm:conflictVm,
@@ -82,7 +89,8 @@ Class of BaseView, EditorHost is EditorView{
 					onOverwrite: local Function(){ :vm:requestOverwriteConfirm(); },
 					onOpenNew: local Function(){ :vm:openConflictAsNewTab(); }
 				),
-				undoHistoryView:popover
+				undoHistoryView:popover,
+				findReplaceBar:container
 			])
 		);
 		tabContainer: TabContainer(
@@ -130,10 +138,14 @@ Class of BaseView, EditorHost is EditorView{
 			slot: 'file_tree_visible',
 			emitter: vm:fileTreeEnabled,
 			collector: vm:fileTreeEnabled:collect(onEmit: local Function(Boolean is visible){
+				if { visible } then {
+					fileTree:matchDocumentPath(filePath: vm:activeFilePath:current());
+				}
 				splitGrid:setPanelVisible(index: 0, visible: visible);
 			})
 		);
-		splitGrid
+		fileSearchView: FileSearchPopoverView(vm: vm, anchor: splitGrid);
+		fileSearchView:popover
 	}
 
 	Function of SuitApp is build(){
@@ -271,8 +283,27 @@ Class of BaseView, EditorHost is EditorView{
 			local Boolean is handled: false;
 			match ev when [
 				InputEvent:Key: local Function(Int is key, Boolean is pressed, Int is mods){
-					if { pressed && vm:handleShortcut(key: key, ctrl: KeyMod:hasCtrl(mods: mods), shift: KeyMod:hasShift(mods: mods)) } then {
-						handled: true;
+					if { pressed } then {
+						local Boolean is shift: KeyMod:hasShift(mods: mods);
+						local Boolean is ctrl: KeyMod:hasCtrl(mods: mods);
+						if { key == KeyCode:ESC } then {
+							if { fileSearchView:popover:isOpen } then {
+								fileSearchView:close();
+								handled: true;
+							} else if { findReplaceBar:open } then {
+								findReplaceBar:close();
+								handled: true;
+							}
+						} else if { key == 292 && vm:hasOpenDocument() } then {
+							if { shift } then {
+								findReplaceBar:findPrev();
+							} else {
+								findReplaceBar:findNext();
+							}
+							handled: true;
+						} else if { vm:handleShortcut(key: key, ctrl: ctrl, shift: shift) } then {
+							handled: true;
+						}
 					}
 				},
 				else: {}
@@ -368,6 +399,17 @@ Class of BaseView, EditorHost is EditorView{
 	replace Function is onCut(){ editorBody:cutSelection(); }
 	replace Function is onPaste(){ editorBody:pasteText(); }
 	replace Function is onSelectAll(){ editorBody:selectAll(); }
+	replace Function is onFind(){ findReplaceBar:openFind(); }
+	replace Function is onReplace(){ findReplaceBar:openReplace(); }
+	replace Function is onFindNext(){ findReplaceBar:findNext(); }
+	replace Function is onFindPrev(){ findReplaceBar:findPrev(); }
+	replace Function is onFileSearch(){
+		fileSearchView:open(activeFilePath: vm:activeFilePath:current(), treeRootDir: fileTree:rootDir);
+	}
+	replace Function is onJumpToLocation(Int is line, Int is col, Int is length){
+		editorBody:selectRange(startLine: line, startCol: col, endLine: line, endCol: col + length);
+		editorBody:setFocused(next: true);
+	}
 	replace Function of Boolean is canUndo(){ editorBody:canUndo() }
 	replace Function of Boolean is canRedo(){ editorBody:canRedo() }
 	replace Function of Boolean is canCopy(){ editorBody:hasSelectedText() }
