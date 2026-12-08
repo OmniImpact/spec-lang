@@ -19,8 +19,16 @@ Class of SpecUnitTest is TestSpecUnitTestBase{
 	}
 
 	Function is testDefaultDescription(){
-		Assert:areEqualString('Unit test: TestSpecUnitTestBase has 2 tests', :description());
+		Assert:areEqualString('Unit test: TestSpecUnitTestBase has 3 tests', :description());
 		Assert:areEqualInt(30, :timeout());
 		Assert:areEqualInt(30000, :timeoutMs());
+	}
+
+	Function is testGroupAndScopeFields(){
+		Assert:areEqualInt(2, testGroup:length());
+		Assert:areEqualString('utilities', testGroup:get(index: 0));
+		Assert:areEqualString('specunit', testGroup:get(index: 1));
+		Assert:areEqualInt(0, testScope:ordinal());
+		Assert:areEqualString('SURFACE', testScope:name());
 	}
 }
